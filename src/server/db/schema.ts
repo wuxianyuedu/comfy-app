@@ -22,6 +22,7 @@ import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 import { filmProject, filmShot } from "./schema-llm";
 import type { auditLog, llmConfig, llmProvider, remoteModel, skill } from "./schema-llm";
 import type { asset, production, workshopDraft, workshopSession } from "./schema-workshop";
+import { shot } from "./schema-series";
 
 // ── 自定义 DateTime 列（库文件里存 ISO 字符串）──────────────────
 // `dateNotNull` / `dateNull` / `cuid` 都在 schema-common.ts（schema.ts 与
@@ -233,7 +234,7 @@ export const task = sqliteTable(
      * 旧行**不回填**且不能回填：提交时 `params` 没记镜头，按时间/名称猜归属会写错，代价是健康度条
      * 长期报假数。因此读侧口径是「NULL = 归属未知」，**不等于**「这一镜没出过图」。
      */
-    shotId: text("shotId"),
+    shotId: text("shotId").references(() => shot.id, { onDelete: "set null" }),
     referenceImages: text("referenceImages", { mode: "json" }).$type<
       JsonColumnType<"task.referenceImages">
     >(),

@@ -4,7 +4,8 @@ export const CONSOLE_ACTIONS = ["ai-film-start", "ai-film-open"] as const;
 /** 一条动作型预设触发的动作 id。 */
 export type ConsoleActionId = (typeof CONSOLE_ACTIONS)[number];
 
-type ConsolePresetBase = {
+/** 命令型与动作型预设共有的展示字段。 */
+export type ConsolePresetBase = {
   /** 这条预设做什么、什么时候用它。 */
   desc: string;
   /** 预设机器名（界面上按钮的 key）。 */

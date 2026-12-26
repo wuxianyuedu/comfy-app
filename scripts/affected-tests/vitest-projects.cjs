@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）
 /**
  * `vitest.config.ts` 的 `projects` 配置 ⇒ 「哪个档收哪些用例」的**唯一一份解析**。
  *
@@ -37,7 +36,7 @@ function loadConfig(root) {
   try {
     return fs.readFileSync(path.join(root, CONFIG_REL), "utf8");
   } catch (error) {
-    if (error?.code === "ENOENT") {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       return null;
     }
     throw error;
@@ -59,7 +58,7 @@ function loadConfig(root) {
  * @param {string} src 配置原文
  * @returns {string} 等长、只把注释抹成空白的文本
  */
-function blankComments(src) {
+function blankComments(/** @type {string} */ src) {
   const chars = [...src];
   let i = 0;
   const n = src.length;
@@ -137,7 +136,8 @@ function blankComments(src) {
 }
 
 /** 按括号配对把数组体切成顶层元素（不处理嵌套对象里的逗号）。 */
-function splitTopLevel(body) {
+function splitTopLevel(/** @type {string} */ body) {
+  /** @type {string[]} */
   const out = [];
   let depth = 0;
   let cur = "";
@@ -196,7 +196,11 @@ function splitTopLevel(body) {
  *
  * @returns {string[] | null} 形状不认识时 `null`
  */
-function literalArray(objText, key, configText) {
+function literalArray(
+  /** @type {string} */ objText,
+  /** @type {string} */ key,
+  /** @type {string} */ configText,
+) {
   const at = objText.indexOf(`${key}:`);
   if (at === -1) {
     return null;
@@ -236,7 +240,7 @@ function literalArray(objText, key, configText) {
 }
 
 /** 从一个 `[…]` 字面量（含方括号）里取出所有字符串条目名。 */
-function collectStringLiterals(arrayText) {
+function collectStringLiterals(/** @type {string} */ arrayText) {
   let depth = 0;
   let close = -1;
   for (let i = 0; i < arrayText.length; i += 1) {
@@ -268,10 +272,11 @@ function collectStringLiterals(arrayText) {
  * @returns {{ tiers: Map<string, {include: string[], exclude: string[]}>, found: number }}
  *   `found` = 认出来的档数；调用方必须自己判「够不够」（本仓是两个档）。
  */
-function readTiers(configText) {
+function readTiers(/** @type {string} */ configText) {
   /* ⚠️ 在**抹掉注释**的文本上找 `projects:`（偏移不变，字符串照旧）——
    * 解释性注释里正当会出现 `projects:` 这个词，直接在原文上找会命中注释那一处。 */
   const text = blankComments(configText);
+  /** @type {Map<string, {include: string[], exclude: string[]}>} */
   const tiers = new Map();
   const marker = "projects:";
   const at = text.indexOf(marker);
@@ -308,7 +313,7 @@ function readTiers(configText) {
  * @param {string} configText `vitest.config.ts` 原文
  * @returns {Record<string, string>} 档名 ⇒ 环境名；读不到的档不在表里。
  */
-function readEnvironments(configText) {
+function readEnvironments(/** @type {string} */ configText) {
   const text = blankComments(configText);
   const marker = "projects:";
   const at = text.indexOf(marker);
@@ -319,6 +324,7 @@ function readEnvironments(configText) {
   if (bracket === -1) {
     return {};
   }
+  /** @type {Record<string, string>} */
   const out = {};
   for (const item of splitTopLevel(text.slice(bracket + 1))) {
     const nameM = /name:\s*"(?<name>[^"]+)"/.exec(item);
@@ -342,7 +348,7 @@ const ESCAPE_RE = /[.+^${}()|[\]\\?]/g;
  * （实测：目录档整条失效、判据静默空转）。
  * `*` 翻 `[^/]*`（不跨目录），字面量段先转义 —— 顺序不能反。
  */
-function globToRe(g) {
+function globToRe(/** @type {string} */ g) {
   let out = "";
   for (let i = 0; i < g.length; i += 1) {
     const ch = g[i];
@@ -373,17 +379,17 @@ function globToRe(g) {
         continue;
       }
     }
-    out += escapeRe(ch);
+    out += escapeRe(ch ?? "");
   }
   return new RegExp(`^${out}$`);
 }
 
-function escapeRe(s) {
+function escapeRe(/** @type {string} */ s) {
   return s.replaceAll(ESCAPE_RE, `${String.fromCharCode(92)}$&`);
 }
 
-function matchesAny(rel, globs) {
-  return globs.some((g) => globToRe(g).test(rel));
+function matchesAny(/** @type {string} */ rel, /** @type {string[]} */ globs) {
+  return globs.some((/** @type {string} */ g) => globToRe(g).test(rel));
 }
 
 /**

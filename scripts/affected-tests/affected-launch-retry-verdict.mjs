@@ -25,7 +25,7 @@
  * 并且**永不**把它并进 `unverified`（那等于把「粒度不够」洗成「已确认没断言报错」）。
  *
  * 指纹清单沿用 `affected-launch-load-retry.mjs` 的那一份（与 `base-check/verdict.mjs`
- * 同源，由 `tests/hook-affected-launch.test.ts` 逐条核对不漂移）—— 这里不抄第二份。
+ * 同源，由 `tests/affected-launch/（按 describe 组拆分的多份）` 逐条核对不漂移）—— 这里不抄第二份。
  */
 import {
   failureSectionOf,

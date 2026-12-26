@@ -14,6 +14,7 @@ import { resolveLineStyle } from "~/lib/codefilm/builtin-line-styles";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { scopeDraftIssues, type DraftPatch } from "~/lib/codefilm/draft-edit";
 import { CodeFilmBatchFieldBar } from "./CodeFilmBatchFieldBar";
+import { CodeFilmBudgetSummary } from "./CodeFilmBudgetSummary";
 import { CodeFilmCutEditor } from "./CodeFilmCutEditor";
 import { CodeFilmShotCard } from "./CodeFilmShotCard";
 import { CodeFilmWorkspaceHeader, CodeFilmWorkspaceOutput } from "./CodeFilmWorkspaceSections";
@@ -73,6 +74,7 @@ function groupRendersByShot(renders: CodeFilmDetail["renders"]) {
 
 export const CodeFilmFilmTab = ({ c }: { c: WorkspaceController }) => {
   const parsed = useMemo(() => parseContractDraft(c.draft), [c.draft]);
+  const contract = parsed?.success === true ? parsed.data : null;
   const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
   const musicRef = parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null;
   const render = parsed?.success === true ? parsed.data.render : undefined;
@@ -127,6 +129,12 @@ export const CodeFilmFilmTab = ({ c }: { c: WorkspaceController }) => {
   return (
     <>
       <CodeFilmWorkspaceHeader c={c} version={c.detail.film.version} />
+
+      <CodeFilmBudgetSummary
+        contract={contract}
+        frames={c.streamFrames}
+        renders={c.detail.renders}
+      />
 
       {c.issues.length > 0 && (
         <ul className="border-destructive/30 bg-destructive/5 rounded-lg border px-3 py-2">

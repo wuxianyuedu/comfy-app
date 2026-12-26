@@ -129,6 +129,7 @@
 > **P0-3 / P0-4 / P0-6 是真「等外部输入」**（P0-2 配置已落地，见下条）—— 代码那一侧已就位或半就位，
 > 缺的是我们拿不到的密钥、账号与证书。它们**不按「我们没开工」读**：每条都写明
 > 「等什么」与「给到之后我做什么」，拿到输入那天是**接线**、不是从零开始。
+> **进展（2026-12-26）**：P0-3（DSN）、P0-4（release / source map）与 D4（用户上下文补零 PII 的 `run_id` 关联；离线缓冲判为取舍、非缺口）均已收口，剩 P0-2 / P0-6 仍等外部输入。
 > 另两条不同类：**P0-1（CI）** 不是缺输入，是**额度与策略**（#623 已判：出路是
 > §13.5.4 的按需召唤 —— 不 `@` 就不花核时，且 `tests/no-platform-ci-config.test.ts`
 > 守着「不许悄悄补回一份自动触发的配置」）；**P0-5（版本化迁移）已收**（#1624）。
@@ -148,42 +149,37 @@
       `tauri-plugin-updater` 2.14.1 抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新」。
       **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
-      `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚仍归 F9。
-- [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN**。
+      `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚已由 F9/7188 补上（Windows：安装前备份可执行文件 + 启动健康阈值回退）。
+- [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN（代码已接线，只差 DSN 值）**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
-      **服务端已经接线**（`src/sentry.server.config.ts`，含
-      `beforeSend` 脱掉 cookie / authorization；`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除），`src/env.js` 已收 `SENTRY_DSN`、
-      `.env.example` 留着空位。缺的是**客户端那一份**
-      （入口名按已装的 `@sentry/nextjs` 11.4 是 `src/instrumentation-client.ts`；
-      `sentry.client.config.ts` 在这个版本里只剩「检测到旧文件 + 客户端重复 `Sentry.init()`」
-      那条告警的兼容面）与它要读的 DSN —— 而 DSN 得先有一个项目。
-      **等什么**：**一个 Sentry 项目及其 DSN**（自建 / 云端都行）。
+      **服务端与客户端都已接线**：服务端 `src/sentry.server.config.ts`（含 `beforeSend` 脱掉
+      cookie / authorization；`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除）；
+      客户端 `src/instrumentation-client.ts`（Next 自己加载，不经 `register()`，读
+      `NEXT_PUBLIC_SENTRY_DSN`，未配 no-op，`beforeSend` 先删认证头再按 07 §7.18.2.1
+      值形状守卫擦 PEM / JWT / 高熵串），`ErrorBoundary.componentDidCatch` 调
+      `Sentry.captureException`（`onError` 出口保留不动，上报 `try/catch` 不承重）。
+      `src/env.js` 已收 `SENTRY_DSN` 与 `NEXT_PUBLIC_SENTRY_DSN`、`.env.example` 留空位。
+      **等什么**：**一个 Sentry 项目及其 DSN**（自建 / 云端都行）—— 填进
+      `NEXT_PUBLIC_SENTRY_DSN` 即启用浏览器侧崩溃上报，服务端填 `SENTRY_DSN`，无需再改代码。
       **与 P0-4 一起给更省事**：source map 上传要的是**组织 slug + 项目 slug +
       带 `project:releases` 的 auth token**。
-      **给到之后我做什么**：补 `src/instrumentation-client.ts` —— 这一份是 **Next 自己加载**
-      的（`next/dist/lib/require-instrumentation-client.js`），**不**经 `src/instrumentation.ts`
-      的 `register()`（那个 `register()` 只管 nodejs / edge 两支，按 `NEXT_RUNTIME` 分）；
-      把 ErrorBoundary 的
-      `componentDidCatch` 从只 `console.error` 改成**真上报**
-      （`onError` 那条对外出口保留不动）。两处都要按 07 §7.18.2.1（脱敏）与 launch-and-build §7.3（产物卫生）
-      各审一遍「敏感值不许明文落日志、也不许进包」，且 DSN 走 `NEXT_PUBLIC_` 前缀
-      —— 客户端读不到服务端 env（硬规则 17）。
-      证据：`src/sentry.server.config.ts`；`src/instrumentation.ts`；`src/components/ui/error-boundary.tsx`（`componentDidCatch`）；`src/env.js`（`SENTRY_DSN`）。
-- [ ] **P0-4 无 release / source map 关联：等外部输入 —— Sentry 组织 / 项目 slug + 上传 token**。
-      **承接单**：[7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（含 D4 的 release / tags / 用户上下文 / 离线缓冲）。
-      **它与 P0-3 是同一个账号的两半**，所以同批做：没有 P0-3 的 DSN，
-      关联上了也没有东西可符号化；没有本条的 token，P0-3 收到的是一堆地址。
-      **等什么**：**组织 slug + 项目 slug + 一个有 `project:releases` 权限的
-      auth token**（放 secret，不入库）。
-      **但要如实说明：这条有一半不卡外部** —— ① release 恒等于 **git sha**、
-      ② `.map` **不随分发包出厂**，这两件现在就能做。所以拿到 token 那天是
-      **「接上传」**，不是从零开始。
-      **给到之后我做什么**：`next.config.js` 外包一层 `withSentryConfig`，release
-      取 git sha（**不取 `package.json` 的 `version`** —— 见下方 D7：版本号三处手工
-      重复且无同步守卫，拿它当 release 会在第一次忘记升版本时把两次发布并成一条）；
-      上传完就删 `.map`，并按硬规则 17 + `launch-and-build` §7.3 确认它没落进
-      standalone 的那两层白名单后随包出厂。
-      证据：`next.config.js`（grep sentry / sourceMap = 0）；`docs/standards/07-日志系统.md` §7.18.2.1（日志脱敏口径）；`docs/standards/launch-and-build.md` §7.3（分发产物卫生：`.map` / `.env` 不许随包出厂）。
+      证据：`src/sentry.server.config.ts`；`src/instrumentation-client.ts`；`src/instrumentation.ts`；`src/components/ui/error-boundary.tsx`（`componentDidCatch`）；`src/env.js`（`SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`）。
+- [x] **P0-4 release / source map 关联 —— 已接线（外部输入已到位，承接单 7162）**。
+      **承接单**：[7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)。
+      **已落地**：组织 `readimpact` / 项目 `comfy-app-t3` 已建；带 `org:ci`（含
+      `project:releases`）的上传 token 由 `sentry token create` 生成，只放本机 `.env` 或
+      CI secret、不入库（硬规则 17）。`next.config.js` 外包 `withSentryConfig`（从
+      `@sentry/nextjs/config` 导入，ESM 兼容），release 恒取 git sha（SDK 的
+      `getGitRevision()` = `git rev-parse HEAD`，**不取 `package.json` 的 `version`**
+      —— 见下方 D7）；无 `SENTRY_AUTH_TOKEN` 时整条上传链 no-op、本地构建照常，
+      有 token 时上传后删 `.map`（`deleteSourcemapsAfterUpload`）；两端 `Sentry.init`
+      补 `initialScope.tags.app`，release 由 `@sentry/nextjs` 自动读取构建期注入的 git sha。
+      产物层另有
+      `scripts/standalone-private-inputs.mjs::stripSourceMaps` 按后缀兜底删 `.map`，
+      确认不随桌包出厂（§7.3）。
+      证据：`next.config.js`（`withSentryConfig`）；`src/sentry.server.config.ts` /
+      `src/instrumentation-client.ts`（`release` + `tags`）；`scripts/standalone-private-inputs.mjs`（`stripSourceMaps`）；`.env.example`（`SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT`）；`tests/sentry-release-sourcemaps.test.ts`。
+      **未做（归 D4，不冒充已收）**：用户上下文与离线缓冲。
 - [x] **P0-5 无版本化 DB 迁移** —— **已收（ISSUE #1624）**。两件事都落地了：① `drizzle/` 有了基线迁移（`0000_*.sql` + `meta/`），`pnpm db:migrate` 成为正路，与 `db:push` 产出的 schema **逐表逐列 + 索引等价**（`tests/db-migrate-equivalence.test.ts`）；② **无 TTY 下不再可能产出 0 字节库** —— 入口换成 `scripts/db/db-migrate.mjs`，它**在起 drizzle-kit 之前**做前置判决（没有 `.sql` 迁移就直接退非零），因为实测 `drizzle-kit migrate` 的原形态是**先建出库文件、再退 1**（与 P0-5 原先记的 `db:push` 那半是同一族，而 `push` 那半早由 `scripts/db/db-push.mjs` 修掉、`migrate` 这一路一直没修）。复核依据是**库里的真事实**（用户表数 + `__drizzle_migrations` 账本条数），不是退出码；用例 `tests/db-migrate-noninteractive.test.ts` 五条钉住，含两条变异（拿掉前置判决 / 把 `.sql` 筛换成「目录在不在」）。原先记的两条证据已过期：`package.json` 的 `db:migrate` 不再是裸 `drizzle-kit migrate`。
 - [ ] **P0-6 无代码签名 / 公证：等外部输入 —— 两套签名凭据（缺任一个就有一侧装不上）**。
       **承接单**：[7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163)。
@@ -614,7 +610,7 @@
       （statements 93.96%，未盖到的区间里已不含解释器退避那一段）。
       顺带一处形状统一：探测口的 `stderr` 现在也按行切，一次多行警告不再挤成一条带换行的事件。
       台账关系：这是 **E5 / §12.18 / 硬规则 24**「地基已有、调用点没复用」的一次现实复发与收口。
-- [ ] **B1 capability 对回环通配源开满** —— [承接单 7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166)。证据：`src-tauri/capabilities/remote.json`；`src-tauri/tauri.conf.json`（`withGlobalTauri: true`）。
+- [x] **B1 capability 对回环通配源开满（已修）** —— [承接单 7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166)：`src-tauri/capabilities/remote.json` 改为惰性模板（`local:false` + `remote.urls:[]`），由壳在主导航前用 Tauri 动态 ACL 按实际应用 URL 注入精确 origin（不再有 `127.0.0.1:*` / `localhost:*`），并把 `updater:default` / `process:default` 收窄为 `updater:allow-check` / `updater:allow-download-and-install` / `process:allow-restart`。判据：`src-tauri/src/lib.rs::remote_capability_tests` + `tests/tauri-remote-capability.test.ts`；边界口径见 [launch-and-build.md](../standards/launch-and-build.md) 的「应用自更新」节。
 - [x] **B2 生产路径 expect/unwrap 已清干净** —— 逐处扫 `src-tauri/src`：生产路径原剩 2 处，现为 0。`Builder::build(...).expect`（可达：WebView2/配置异常导致装配失败）改为显式接错：写 `mark_launch_failed` 状态 + stderr 后 `exit(1)`，走可见失败出口而非无声 panic；`create_main_window` 内 `Url::parse("about:blank")` 回退链里的 `unwrap()`（不可达：两个候选都是静态合法 URL）改为 `Result` 传播到既有 `report_window_setup_failure`。其余 `.unwrap()` / `.expect()` 均在 `#[cfg(test)]`。原记「21 处 / 4 个文件行号」已漂到无法对应（以当前逐处扫描为准）。
 - [x] **B3 `std::process::Command` 已定向：两类成文例外 + 回收补刀收成一处** —— [承接单 7168](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7168)：两类按定义不能经 `tauri-plugin-shell`（插件管的是它自己拉起的 `CommandChild`，也没有「跑脚本并等结束」的能力；保活拉起则要**逃出**插件会再挂上的 Job Object），规范已给成文例外（[launch-and-build §3.5](../standards/launch-and-build.md)，AGENTS 硬规则 3 摘要同步）。回收补刀原先在 `shell_launch.rs` 与 `lib.rs` 各写一遍命令构造，现收成唯一实现 `shell_launch::reap_command`（两处调用点只差 `extra_args` 与日志角色）。按现值的生产路径落点：`shell_launch::reap_command`（回收补刀）、`detached_spawn.rs`（保活拉起）、`lib.rs::reap_descendants_posix` 的 `pgrep`（POSIX 专属分支，属树回收实现）；其余 `Command::new` 全在 `#[cfg(test)]`（台账不再记行号 —— 行号每改一处就漂一次，记函数名）。判据：`reap_command_shapes_node_invocation`（命令形状 + 脚本不在场 ⇒ `None`）与 `detached_spawn` 的 4 条单测。
 - [x] **B4 安装型部署回收退化（已修）**：`reap_process_tree` 在 `project_root` 为空（standalone 分发形态）时退 `reap_descendants_posix(pid)`（`src-tauri/src/lib.rs` 的 `#[cfg(unix)]` 分支），Windows 侧另有 `KILL_ON_JOB_CLOSE` job 兜底（`shell_launch::attach_sidecar_kill_on_close_job`）；`kill_sidecar` 是 `#[cfg(not(debug_assertions))]` 的 release-only 档，不是被排除。详见 `launch-and-build.md` §3.3 / §3.4。
@@ -652,7 +648,10 @@
       而该函数在代码里根本不存在）一并纠偏。
 - [ ] **D2 日志级别不可运行时调整** —— [承接单 7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179)：`LOG_LEVEL` 只在 `createPinoLogger` 构造期读一次（`src/lib/core/logger.ts`），运行期无调级别入口。
 - [x] **D3 日志不出用户机器（已取舍：隐私边界，非缺口）** —— 判定为取舍并已落规范 [07 §7.33](../standards/07-日志系统.md)：本机单用户桌面应用，日志含工作流/提示词、本机路径、密钥形状与 ComfyUI 回执，与隐私契约（硬规则 17、07 §7.18.2.1 / §7.18.8 / §7.18.9）一致，不出用户机器是期望而非遗漏。三条写入面（`src/lib/core/logger.ts`、`src/lib/log/log-file-client.ts`、`src/lib/perf/runtime-collector.ts`）全部只落本机 `log/`、无远端 transport；导出/诊断/perf 三个 POST 都指向本机回环端点并回传绝对路径，排障出口完备。唯一获批的对外通道是 Sentry 崩溃上报（P0-3 / P0-4，等 DSN，只送崩溃事件、经 `beforeSend` 脱敏）；若将来要给日志加远端上报，与 Sentry 同批、不另立第二条通道。原开放态承接单随本判定闭环。
-- [ ] **D4 Sentry 缺 release / tags / 用户上下文 / 离线缓冲** —— [承接单 7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（与 P0-4 同单）：`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除（那半句无对象）。
+- [x] **D4 Sentry 上下文关联 —— 已收（用户上下文已补；离线缓冲已取舍，非缺口）** —— [承接单 7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（与 P0-4 同单）：`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除（那半句无对象）；release（git sha）与 `initialScope.tags.app` 已在两端 `Sentry.init` 就位。
+      **用户上下文（已补）**：本机单用户桌面应用，身份型 user（id / email / username）既是 PII 又对排障无意义，故不送；服务端 `src/sentry.server.config.ts::buildServerSentryTags` 只带零 PII 的 `run_id`（来自 launcher 透传的 `COMFYAPP_RUN_ID`，与 `log/runs/<日期>-<runId>` 及日志行前缀同源，拿不到不编值）。拿到一条 Sentry 崩溃后可按 run_id 翻回这一次启动的本机完整日志，把「远端崩溃」与「不出机器的本机日志」（D3）接起来，不新增外送数据。
+      **离线缓冲（已取舍，非缺口）**：崩溃上报是后台静默的，断网丢一条对用户体感无优化；本机 `log/` 已落盘崩溃信息（07 §7.18.2），D3 已判定排障出口完备。自建离线 transport（落盘队列 + 联网重放 + 脱敏 + 产物卫生 + 容量上限）成本与隐私风险大于收益，不做。
+      证据：`src/sentry.server.config.ts`（`buildServerSentryTags`）；`src/sentry.server.config.test.ts`；`docs/standards/07-日志系统.md` §7.33（D3）。
 - [x] **D5 `/api/health` 的 CORS `*` 与回显运维命令 —— 已收窄（ISSUE #1611 阶段三 D 段）**。
       收窄的是 `*` 这一半：跨域放行现在只给**启动页那一族源**
       （`src/lib/shell/splash-origin.ts`，`tauri://localhost` /
@@ -1632,7 +1631,7 @@
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
 - [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
-- [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
+- [x] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单补了回滚——安装前备份可执行文件并记录 pending，前端健康确认后清除；新版本连续启动未达健康阈值时自动回退到备份版本（Windows），安装失败清除 pending。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
       `src` 那一面 33 条 `jsx_a11y/*` 规则生效（`scripts/lib/oxlint-parity-ts-rules-a.mjs`）；
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
@@ -1782,24 +1781,24 @@
 本台账每条仍开放的 `- [ ]` 项都挂着一张承接单（平台单是唯一状态源）。上面条目的链接指向这里列出的号；
 **单的状态以平台为准**，台账只留一句话 + 链接，不再承载细节（细节在单里）。
 
-| 条目 | 承接单                                                        | 一句话                                                                     |
-| ---- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报） |
-| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）              |
-| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                            |
-| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                     |
-| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）    |
-| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限                      |
-| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）            |
-| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                      |
-| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                             |
-| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices            |
-| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
-| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                    |
-| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                     |
-| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                   |
-| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
-| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |
+| 条目 | 承接单                                                        | 一句话                                                                       |
+| ---- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报）   |
+| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）                |
+| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                              |
+| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                       |
+| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）      |
+| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限（已修）                |
+| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）              |
+| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                        |
+| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                               |
+| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices              |
+| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                     |
+| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                      |
+| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                       |
+| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                     |
+| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补最小回滚：备份 exe + 启动健康阈值回退；通道那半归 FR-MC-04） |
+| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                        |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
 平台当前 open 的工单；`pnpm ship --status` 是同一条读路径对单张单的状态回读。

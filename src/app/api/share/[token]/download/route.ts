@@ -13,6 +13,7 @@ import {
   recordShareFailure,
 } from "~/server/lib/share-access";
 import { buildReviewPackageForProject } from "~/server/review-package/build-review-package";
+import { StorageAccessDeniedError } from "~/server/lib/storage-authz";
 
 /** `/api/share/<token>/download`：只有 `download` 权限档可拿到干净母版；`view` 档在此被拒并写审计。 */
 export async function GET(
@@ -34,7 +35,18 @@ export async function GET(
   }
   const { record, target } = result;
   if (target.media.kind === "archive") {
-    const built = await buildReviewPackageForProject(record.userId, record.objectId);
+    let built: Awaited<ReturnType<typeof buildReviewPackageForProject>>;
+    try {
+      built = await buildReviewPackageForProject(record.userId, record.objectId, {
+        auditPath: "/share.download",
+        headers: request.headers,
+      });
+    } catch (error) {
+      if (error instanceof StorageAccessDeniedError) {
+        return shareJsonError(403, "forbidden", "分享对象包含无权访问的存储产物");
+      }
+      throw error;
+    }
     if (!built) {
       await recordShareFailure({
         action: "download",

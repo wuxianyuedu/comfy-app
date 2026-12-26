@@ -10,6 +10,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { hasGitMarker } from "../lib/git-dir.mjs";
 
 /**
  * 「被复算的那份检出」= **调用时的 cwd**，不是脚本自己的位置。
@@ -52,28 +53,66 @@ export const HOOK = path.join(ROOT, ".githooks", "pre-commit");
  * @returns {string | null}
  */
 export function resolveUpstreamRef(cwd = ROOT) {
-  /** @param {string} ref */
-  const tryRef = (ref) => git(["rev-parse", "--verify", "--quiet", ref], cwd).ok;
+  const tracking = resolveTrackingRef(cwd);
+  if (tracking) {
+    return tracking;
+  }
+  return resolveMergeBaseEntry(cwd)?.ref ?? null;
+}
+
+/**
+ * 当前分支的 upstream shorthand 引用（一条 git 进程）。解析不出（无上游配置 / 远端引用不在场）返回 null。
+ * `rev-parse` 带 `--symbolic-full-name` 时自己就会验证远端跟踪引用在不在盘，不必再起一条 `--verify`。
+ *
+ * @param {string} cwd
+ * @returns {string | null}
+ */
+function resolveTrackingRef(cwd) {
   const upstream = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], cwd);
-  if (upstream.ok && upstream.stdout && tryRef(upstream.stdout)) {
-    return upstream.stdout;
+  return upstream.ok && upstream.stdout ? upstream.stdout : null;
+}
+
+/**
+ * 主干候选（各 remote 的 `master` 优先，其次本地 `master`）与它们的对象号：**一条**
+ * `for-each-ref` 拿全。此前逐个候选 `rev-parse --verify` 一条一个 git 进程，而每次
+ * `base-check` 调归因都要走一遍（自测墙钟与这串进程启动同源）。
+ *
+ * @param {string} cwd
+ * @returns {Array<{ref: string, sha: string}>}
+ */
+function mergeBaseEntries(cwd) {
+  const listed = git(
+    [
+      "for-each-ref",
+      "--format=%(refname:short)\t%(objectname)",
+      "refs/remotes/*/master",
+      "refs/heads/master",
+    ],
+    cwd,
+  );
+  if (!listed.ok || !listed.stdout) {
+    return [];
   }
-  const remotes = git(["remote"], cwd);
-  if (remotes.ok) {
-    for (const remote of remotes.stdout.split("\n").map((s) => s.trim())) {
-      if (!remote) {
-        continue;
-      }
-      const ref = `${remote}/master`;
-      if (tryRef(ref)) {
-        return ref;
-      }
+  /** @type {Array<{ref: string, sha: string}>} */
+  const remotes = [];
+  /** @type {Array<{ref: string, sha: string}>} */
+  const locals = [];
+  for (const line of listed.stdout.split("\n")) {
+    const [ref, sha] = line.split("\t");
+    if (!ref || !sha) {
+      continue;
     }
+    (ref.includes("/") ? remotes : locals).push({ ref, sha });
   }
-  if (tryRef("master")) {
-    return "master";
-  }
-  return null;
+  return [...remotes, ...locals];
+}
+
+/**
+ * @param {string} cwd
+ * @returns {{ref: string, sha: string} | null}
+ */
+function resolveMergeBaseEntry(cwd) {
+  return mergeBaseEntries(cwd)[0] ?? null;
 }
 
 /**
@@ -97,24 +136,7 @@ export function resolveUpstreamRef(cwd = ROOT) {
  * @returns {string | null}
  */
 export function resolveMergeBaseRef(cwd = ROOT) {
-  /** @param {string} ref */
-  const tryRef = (ref) => git(["rev-parse", "--verify", "--quiet", ref], cwd).ok;
-  const remotes = git(["remote"], cwd);
-  if (remotes.ok) {
-    for (const remote of remotes.stdout.split("\n").map((s) => s.trim())) {
-      if (!remote) {
-        continue;
-      }
-      const ref = `${remote}/master`;
-      if (tryRef(ref)) {
-        return ref;
-      }
-    }
-  }
-  if (tryRef("master")) {
-    return "master";
-  }
-  return null;
+  return resolveMergeBaseEntry(cwd)?.ref ?? null;
 }
 
 /**
@@ -139,30 +161,46 @@ export function resolveMergeBaseRef(cwd = ROOT) {
  *   **取了哪条基线必须说出口** —— 一份写着 `up/<自己的分支>` 的输出读起来像「与主干比过」，
  *   而它一个字都没比。
  */
-export function resolveAttributionRef(cwd = ROOT) {
-  const upstream = resolveUpstreamRef(cwd);
-  const trunk = resolveMergeBaseRef(cwd);
-  const head = git(["rev-parse", "HEAD"], cwd);
-  const trunkSha = trunk ? git(["rev-parse", trunk], cwd).stdout : "";
-  if (trunk && head.ok && trunkSha && trunkSha !== head.stdout) {
+/**
+ * 归因选哪条基线的**纯决策**（不碰 git，便于把口径钉成喂数据的单测）。
+ *
+ * @param {{tracking: string | null, trunk: {ref: string, sha: string} | null, headSha: string}} input
+ * @returns {{ref: string | null, why: string | null}}
+ */
+export function chooseAttribution({ tracking, trunk, headSha }) {
+  const upstream = tracking ?? trunk?.ref ?? null;
+  if (trunk && headSha && trunk.sha !== headSha) {
     return {
-      ref: trunk,
+      ref: trunk.ref,
       /* 话术里**不许断言原因**（「不含你刚合进来的主干改动」）：主干与 HEAD 不同也可能只是
        * 本分支领先主干一笔常规提交 —— 那时 upstream 不含的是你自己的改动。这一行要说的是
        * 可比的那件事：复算对照的是**主干上有没有**，不是「我上次推过什么」。 */
-      why: `基线取的是主干 \`${trunk}\`（本分支的 upstream 是${
-        upstream && upstream !== trunk
+      why: `基线取的是主干 \`${trunk.ref}\`（本分支的 upstream 是${
+        upstream && upstream !== trunk.ref
           ? ` \`${upstream}\`，两者不同 —— 判「这红是不是本来就有的」要比主干上有没有，` +
             "不是比上次推过什么）"
           : "，本次不按它取）"
       }`,
     };
   }
-  const ref = upstream ?? trunk;
   return {
-    ref,
-    why: ref ? `基线取的是 \`${ref}\`（与主干同一份）` : null,
+    ref: upstream,
+    why: upstream ? `基线取的是 \`${upstream}\`（与主干同一份）` : null,
   };
+}
+
+export function resolveAttributionRef(cwd = ROOT) {
+  const tracking = resolveTrackingRef(cwd);
+  const trunk = resolveMergeBaseEntry(cwd);
+  if (!trunk) {
+    return chooseAttribution({ tracking, trunk: null, headSha: "" });
+  }
+  const head = git(["rev-parse", "HEAD"], cwd);
+  return chooseAttribution({
+    tracking,
+    trunk,
+    headSha: head.ok ? head.stdout : "",
+  });
 }
 
 /**
@@ -233,7 +271,19 @@ export function git(args, cwd = ROOT) {
   }
 }
 
-/** 本检出是不是 git 仓库（不在检出里就没有「上游基线」这回事）。 */
+/**
+ * 本检出是不是 git 仓库（不在检出里就没有「上游基线」这回事）。
+ * 沿目录向上找 `.git`（目录或 worktree 的 gitfile）即可判定，不起 git 进程
+ * （每个 CLI 测试都省一条 `rev-parse`；裸仓库没有 `.git`，仍按非检出处理）。
+ */
 export function isGitCheckout(cwd = ROOT) {
-  return git(["rev-parse", "--is-inside-work-tree"], cwd).ok;
+  let dir = path.resolve(cwd);
+  while (!hasGitMarker(dir)) {
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      return false;
+    }
+    dir = parent;
+  }
+  return true;
 }

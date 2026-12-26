@@ -432,6 +432,22 @@ describe("project.filmOutput / setFilmOutput", () => {
     expect(prod.find((row: { id: string }) => row.id === "p1")?.output).toEqual(saved.output);
   });
 
+  it("交付前放大开关可保存与关闭", async () => {
+    seedProject(tdb, { id: "p-up", userId: "user-a", name: "放大" });
+    const saved = await createCaller(makeCtx()).setFilmOutput({
+      projectId: "p-up",
+      upscaleToTarget: true,
+    });
+    expect(saved.output.upscaleToTarget).toBe(true);
+    const got = await createCaller(makeCtx()).filmOutput({ projectId: "p-up" });
+    expect(got.output.upscaleToTarget).toBe(true);
+    const off = await createCaller(makeCtx()).setFilmOutput({
+      projectId: "p-up",
+      upscaleToTarget: false,
+    });
+    expect(off.output).not.toHaveProperty("upscaleToTarget");
+  });
+
   it("他人项目读写均截断为 NOT_FOUND，且不改对方 production 行", async () => {
     seedProject(tdb, { id: "p-b", userId: "user-b", name: "别人的" });
     await expect(createCaller(makeCtx()).filmOutput({ projectId: "p-b" })).rejects.toMatchObject({

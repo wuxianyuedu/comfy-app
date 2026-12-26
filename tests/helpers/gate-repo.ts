@@ -114,6 +114,8 @@ export function buildRuntimeSourceIndex(scriptsDir: string, srcDir: string): Run
   return { ambiguous, sources };
 }
 
+let defaultRuntimeSourceIndex: RuntimeSourceIndex | undefined;
+
 /**
  * **按 `require("./x.cjs")` 递归补齐判据的同目录依赖**（临时仓库放好被测脚本之后调）：判据之间有依赖（`maskNonCode`、
  * `gate-scan-read.cjs`），缺一个的读数是 `MODULE_NOT_FOUND` + requireStack，像「判据坏了」其实是夹具少带。认两种同目录相对
@@ -136,10 +138,10 @@ export function copyGateDeps(
   destScriptAbs: string,
   place?: (destAbs: string, sourceAbs: string) => void,
   extraSeeds: Array<string> = [],
-  index: RuntimeSourceIndex = buildRuntimeSourceIndex(
+  index: RuntimeSourceIndex = (defaultRuntimeSourceIndex ??= buildRuntimeSourceIndex(
     path.join(REPO_ROOT, "scripts"),
     path.join(REPO_ROOT, "src"),
-  ),
+  )),
 ): Array<string> {
   const destDir = path.dirname(destScriptAbs);
   const { sources: sourceByBasename, ambiguous: ambiguousTsBasenames } = index;
@@ -549,10 +551,8 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
         stdio: ["ignore", "pipe", "pipe"],
         env: callEnv,
       });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      const stdout = res.stdout ?? "";
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      const stderr = res.stderr ?? "";
+      const stdout = res.stdout;
+      const stderr = res.stderr;
       const both = `${stdout}${stderr}`;
       const status = typeof res.status === "number" ? res.status : null;
       return {

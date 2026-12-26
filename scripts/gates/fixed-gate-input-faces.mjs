@@ -62,6 +62,7 @@ export const INPUT_FACES = [
     test: "tests/base-check.test.ts",
     face: [
       "scripts/gates/base-check.mjs",
+      "scripts/gates/base-check-parts.mjs",
       "scripts/base-check/**",
       "tests/helpers/git-sandbox-env.ts",
       "tests/base-check.test.ts",
@@ -89,6 +90,7 @@ export const INPUT_FACES = [
       "scripts/gates/.bundle-budget-baseline.json",
       "tests/check-bundle-budget.test.ts",
       "tests/helpers/gate-repo.ts",
+      "tests/helpers/shared-gate-repo-template.ts",
       "tests/helpers/git-sandbox-env.ts",
       "tests/helpers/ratchet-refusal.ts",
     ],

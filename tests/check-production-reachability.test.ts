@@ -63,4 +63,17 @@ describe("production reachability", () => {
     const { candidates } = computeProductionReachability(root);
     expect(candidates).not.toContain("src/components/used.tsx");
   });
+
+  it("Next 16 的 instrumentation-client.ts 是生产入口（不经 register 也被认）", () => {
+    const root = makeFixture();
+    write(root, "src/lib/client-sentry.ts", "export const dsn = 'x';\n");
+    write(
+      root,
+      "src/instrumentation-client.ts",
+      'import { dsn } from "~/lib/client-sentry";\nexport default dsn;\n',
+    );
+    const { candidates } = computeProductionReachability(root);
+    expect(candidates).not.toContain("src/instrumentation-client.ts");
+    expect(candidates).not.toContain("src/lib/client-sentry.ts");
+  });
 });

@@ -5,19 +5,23 @@
  *  漫画（width>=3）/速写（opacity<1）档走 Sobel + 线压感/干笔；lineQuality=enhanced
  *  走 Freestyle 墨线（方向性/曲率线宽），成本显著更高，只作增强/特写档。
  */
+import { clamp } from "~/lib/clamp";
+import { upperTokenOr } from "~/lib/upper-token";
 import { resolveLineStyle, type LineStyleSpec } from "./builtin-line-styles";
+import type { CodeFilmContract } from "./contract-schema";
 
-/** 1080p 单帧秒数（实测，本机 Blender 5.3 Eevee）：
- *  来自 120 帧 1080p 基准（干净 45.6s ≈ 0.38s/帧）与 4 分钟片 48 镜实测
- *  （角色 v2 + 新模板：墙钟 45:08 ⇒ ≈56 s/镜 = 120 帧 × 0.44 + 6s）。
- *  Freestyle enhanced：120 帧 80.2s vs Sobel 45.6s（+76%，≈+0.29s/帧），仅 enhanced 档启用。
- *  ⚠️ 12 帧小样本被启动/编码成本摊高（0.68 s/帧）；长片重测用 ≥100 帧样片。 */
+/** 1080p 单帧秒数（实测，本机 Blender 5.3 Eevee + RTX 3080 Laptop）：
+ *  用 120 帧 1920×1080 样片复测（`scripts/renderer/blender/smoke-freestyle.ts`，
+ *  samples=8）：干净档墙钟 110.5s、Freestyle enhanced 133.8s；各扣 6s 固定开销折得
+ *  clean≈0.87s/帧、freestyle≈1.06s/帧（+0.19s/帧）。线压感与干笔噪声沿用 Sobel 档
+ *  相对增量（+0.08 / +0.04s/帧）；机械负载与渲染链路变化后需用 ≥100 帧样片重测。
+ *  ⚠️ 12 帧小样本被启动/编码成本摊高，不能当长片单价。 */
 const SECONDS_PER_FRAME_1080 = {
-  clean: 0.44,
-  grain: 0.48,
-  pressure: 0.52,
-  /** Freestyle 墨线（lineQuality=enhanced），在干净 Sobel 基线上 +0.29s/帧。 */
-  freestyle: 0.73,
+  clean: 0.87,
+  grain: 0.91,
+  pressure: 0.95,
+  /** Freestyle 墨线（lineQuality=enhanced），基于 120 帧实测 133.8s 折算。 */
+  freestyle: 1.06,
 } as const;
 
 /** VRM 角色（导入 + MToon + facet AOV）实测单帧秒数（1080p，本机 Blender 5.3，120 帧样本 1.32–1.83）。 */
@@ -46,6 +50,57 @@ export type RenderCostEstimate = {
   tier: "clean" | "enhanced";
 };
 
+/** 整片 / 队列读数只依赖合同的这几块（与 `CodeFilmContract` 同源，不另起口径）。 */
+export type RenderBudgetContract = Pick<
+  CodeFilmContract,
+  "characters" | "meta" | "render" | "shots"
+>;
+
+export type FilmShotCostEstimate = {
+  /** 该镜帧数（`duration × fps` 取整，至少 1）。 */
+  frames: number;
+  id: string;
+  seconds: number;
+  tier: RenderCostEstimate["tier"];
+};
+
+export type FilmRenderCostEstimate = {
+  /** 整片帧数合计。 */
+  frames: number;
+  /** 各镜估算秒数之和（逐镜先四舍五入，与工作台逐镜读数同源）。 */
+  seconds: number;
+  shotCount: number;
+  shots: Array<FilmShotCostEstimate>;
+};
+
+/** 一镜的渲染历史行（与 `codeFilmRender` 同形的最小投影，供纯函数消费）。 */
+export type RenderQueueRender = {
+  createdAt?: Date | string;
+  id?: string;
+  progress?: number;
+  shotId: string;
+  status: string;
+};
+
+export type RenderQueueShotState = {
+  frames: number;
+  id: string;
+  progress: number;
+  remainingSeconds: number;
+  status: "cancelled" | "done" | "failed" | "queued" | "running";
+};
+
+export type RenderQueueEstimate = {
+  /** 已完成镜头（或其已推进帧）之外的帧数分布。 */
+  doneFrames: number;
+  queuedFrames: number;
+  /** 预计剩余秒数：排队中整镜 + 渲染中按进度折减。 */
+  remainingSeconds: number;
+  runningFrames: number;
+  shots: Array<RenderQueueShotState>;
+  totalFrames: number;
+};
+
 /** 把合同线稿样式解析成预算判定因子（与 blender-job.ts 同源预设展开）。 */
 export function budgetFactorsForLineStyle(
   lineStyle: LineStyleSpec | undefined,
@@ -55,9 +110,14 @@ export function budgetFactorsForLineStyle(
   return { outlineOpacity: resolved.opacity, outlineWidth: resolved.width };
 }
 
+/** 一镜帧数口径：`duration × fps` 取整，至少 1 帧。 */
+function framesForShot(durationSec: number, fps: number): number {
+  return Math.max(1, Math.round(durationSec * fps));
+}
+
 /** 估算一镜在 1080p 下的渲染耗时（四舍五入到秒）。 */
 export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstimate {
-  const frames = Math.max(1, Math.round(input.durationSec * input.fps));
+  const frames = framesForShot(input.durationSec, input.fps);
   const sketch = input.outlineOpacity < 1;
   const manga = input.outlineWidth >= 3;
   const freestyle = input.lineQuality === "enhanced";
@@ -85,5 +145,177 @@ export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstima
   return {
     seconds: Math.round(frames * perFrame + PER_SHOT_OVERHEAD_1080),
     tier: pressure ? "enhanced" : "clean",
+  };
+}
+
+/** 由合同解析出整片共用的预算因子（fps / 线稿样式展开 / VRM 角色）。 */
+function contractBudgetContext(contract: RenderBudgetContract): {
+  fps: number;
+  outlineOpacity: number;
+  outlineWidth: number;
+  vrm: boolean;
+} {
+  const lineStyle = budgetFactorsForLineStyle(
+    contract.render?.lineStyle,
+    contract.render?.outlineWidth ?? 2,
+  );
+  return {
+    fps: contract.meta.fps,
+    outlineOpacity: lineStyle.outlineOpacity,
+    outlineWidth: lineStyle.outlineWidth,
+    vrm: contract.characters.some((character) => Boolean(character.modelRef)),
+  };
+}
+
+function estimateContractShot(
+  contract: RenderBudgetContract,
+  shot: RenderBudgetContract["shots"][number],
+): FilmShotCostEstimate {
+  const context = contractBudgetContext(contract);
+  const estimate = estimateShotRenderCost({
+    durationSec: shot.duration,
+    fps: context.fps,
+    lineQuality: shot.lineQuality,
+    outlineOpacity: context.outlineOpacity,
+    outlineWidth: context.outlineWidth,
+    vrm: context.vrm,
+  });
+  return {
+    frames: framesForShot(shot.duration, context.fps),
+    id: shot.id,
+    seconds: estimate.seconds,
+    tier: estimate.tier,
+  };
+}
+
+/** 整片估算 = 各镜 `estimateShotRenderCost` 之和（与逐镜读数同源，不另起算法）。 */
+export function estimateFilmRenderCost(contract: RenderBudgetContract): FilmRenderCostEstimate {
+  const shots = contract.shots.map((shot) => estimateContractShot(contract, shot));
+  return {
+    frames: shots.reduce((sum, shot) => sum + shot.frames, 0),
+    seconds: shots.reduce((sum, shot) => sum + shot.seconds, 0),
+    shotCount: shots.length,
+    shots,
+  };
+}
+
+function createdAtMs(value: Date | string | undefined): number {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+function latestRenderByShot(
+  renders: ReadonlyArray<RenderQueueRender>,
+): Map<string, RenderQueueRender> {
+  const picked = new Map<string, { index: number; render: RenderQueueRender; time: number }>();
+  renders.forEach((render, index) => {
+    const time = createdAtMs(render.createdAt);
+    const current = picked.get(render.shotId);
+    if (
+      current === undefined ||
+      time > current.time ||
+      (time === current.time && index < current.index)
+    ) {
+      picked.set(render.shotId, { index, render, time });
+    }
+  });
+  return new Map([...picked.entries()].map(([shotId, entry]) => [shotId, entry.render]));
+}
+
+function clampProgress(progress: number | undefined): number {
+  if (progress === undefined) {
+    return 0;
+  }
+  return clamp(progress, 0, 100);
+}
+
+type QueueShotStatus = RenderQueueShotState["status"];
+
+function queueStatusOf(
+  render: RenderQueueRender | undefined,
+  statusOverride?: string,
+): QueueShotStatus {
+  const status = upperTokenOr(statusOverride ?? render?.status, "PENDING");
+  if (status === "DONE") {
+    return "done";
+  }
+  if (status === "RUNNING") {
+    return "running";
+  }
+  if (status === "FAILED") {
+    return "failed";
+  }
+  if (status === "CANCELLED") {
+    return "cancelled";
+  }
+  return "queued";
+}
+
+/**
+ * 队列读数（排期为读数不是闸门）：按每镜最近一次渲染状态（可被 SSE 实时帧覆盖）归到
+ * 已完成 / 进行中 / 排队中，并给出预计剩余秒数（进行中按进度折减、排队中整镜计入）。
+ * 未触发过渲染的镜头按排队中计；FAILED / CANCELLED 不进入队列也不计剩余时间。
+ */
+export function estimateRenderQueue(
+  contract: RenderBudgetContract,
+  renders: ReadonlyArray<RenderQueueRender>,
+  streamFrames: Readonly<Record<string, { progress: number; status: string }>> = {},
+): RenderQueueEstimate {
+  const context = contractBudgetContext(contract);
+  const latest = latestRenderByShot(renders);
+  const states: Array<RenderQueueShotState> = [];
+  let totalFrames = 0;
+  let doneFrames = 0;
+  let runningFrames = 0;
+  let queuedFrames = 0;
+  let remainingSeconds = 0;
+  for (const shot of contract.shots) {
+    const frames = framesForShot(shot.duration, context.fps);
+    const estimate = estimateShotRenderCost({
+      durationSec: shot.duration,
+      fps: context.fps,
+      lineQuality: shot.lineQuality,
+      outlineOpacity: context.outlineOpacity,
+      outlineWidth: context.outlineWidth,
+      vrm: context.vrm,
+    });
+    const render = latest.get(shot.id);
+    const live = render?.id === undefined ? undefined : streamFrames[render.id];
+    const status = queueStatusOf(render, live?.status);
+    const progress = status === "done" ? 100 : clampProgress(live?.progress ?? render?.progress);
+    totalFrames += frames;
+    let shotRemaining = 0;
+    if (status === "done") {
+      doneFrames += frames;
+    } else if (status === "running") {
+      runningFrames += frames;
+      shotRemaining = Math.round(estimate.seconds * (1 - progress / 100));
+      remainingSeconds += shotRemaining;
+    } else if (status === "queued") {
+      queuedFrames += frames;
+      shotRemaining = estimate.seconds;
+      remainingSeconds += shotRemaining;
+    }
+    states.push({
+      frames,
+      id: shot.id,
+      progress,
+      remainingSeconds: shotRemaining,
+      status,
+    });
+  }
+  return {
+    doneFrames,
+    queuedFrames,
+    remainingSeconds,
+    runningFrames,
+    shots: states,
+    totalFrames,
   };
 }

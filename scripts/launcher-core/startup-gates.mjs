@@ -19,6 +19,8 @@
  */
 import process from "node:process";
 
+import { checkStorageRoot as runStoragePreflightGate } from "./preflight.mjs";
+
 /**
  * 跑预检桥段。返回 `{ error }` 时调用方写启动页并退 1；否则带回解析出的端口。
  *
@@ -35,6 +37,7 @@ import process from "node:process";
  * @param {(root: string) => import("../dev-launcher-session.mjs").LauncherSession | null} ctx.readSession 读会话锚点
  * @param {(root: string) => { message: string } | null} ctx.checkEnvFile 环境文件门禁
  * @param {(root: string) => string | null} ctx.envInitHint 非阻断读数：`.env` 缺哪些 `env:init` 会补的键
+ * @param {(root: string) => { error: string | null, warning: string | null, root: string | null }} [ctx.checkStorageRoot] 存储根预检（注入，缺失时跳过）
  * @param {(root: string) => string | null} ctx.runToolchainGate 工具链门禁
  * @param {(root: string, deps: object) => Promise<string | null>} ctx.syncDependencies 依赖补装
  * @param {(root: string, opts: { write?: (line: string) => void }) => import("../db/db-backup-core.mjs").RestoreResult} ctx.applyPendingRestoreAtBoot 待恢复备份
@@ -81,6 +84,23 @@ export async function runStartupGates(ctx, target) {
     log(`环境配置提醒：${envHint}`, "WARN");
   }
 
+  timeline?.begin("storage-preflight", "存储根预检");
+  const storage = ctx.checkStorageRoot ? ctx.checkStorageRoot(root) : runStoragePreflightGate(root);
+  timeline?.end("storage-preflight");
+  if (storage.warning) {
+    log(storage.warning, "WARN");
+  }
+  if (storage.error) {
+    return {
+      ok: false,
+      error: {
+        message: storage.error,
+        statusMessage: "存储根预检失败：未启动服务",
+        staleShell: storage.error,
+      },
+    };
+  }
+  log(`存储根预检通过：${storage.root ?? "(未知)"}`, "OK");
   const gateProblem = ctx.runToolchainGate(root);
   timeline?.end("env-toolchain");
   if (gateProblem) {

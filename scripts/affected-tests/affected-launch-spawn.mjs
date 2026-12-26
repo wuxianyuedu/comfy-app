@@ -169,7 +169,7 @@ export function spawnVitest(entry, args, options = {}) {
   /* 噪音屏蔽（CI）：`filterLine` 给的话，把 stdout / stderr 按行过滤后再回吐；不给时逐字回吐
    * （与改动前逐字一致）。注意：本函数体内**始终保留 `process.stdout.write` /
    * `process.stderr.write` 这两个字面 token** —— 那是「输出真被抓在手里、没有退化成
-   * inherit 直通」的源码判据（见 `tests/hook-affected-launch.test.ts`；那条判据同时禁止
+   * inherit 直通」的源码判据（见 `tests/affected-launch/（按 describe 组拆分的多份）`；那条判据同时禁止
    * 本函数体出现 stdio 加 inherit 的直通写法，注释里也不行），所以这里用
    * 内联分支而不是包一层闭包把它藏没。`output`（超时 / 装载指纹的取数面）同样用过滤后的版本，
    * 由 `filterSpawnOutput` 算（噪音清单里不含任何指纹，过滤不会吞掉判决文本）。 */

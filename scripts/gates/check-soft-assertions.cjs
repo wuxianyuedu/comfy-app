@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:软断言(expect.soft)的使用面(供 .githooks/pre-commit 调用)
 /**
  * `expect.soft` 用在**哪里**才算对 —— 规范见 docs/standards/11-测试与可观测性.md §11.18。
  *
@@ -58,12 +57,16 @@ const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
 const SCAN_DIRS = ["src", "tests"];
 const TEST_FILE_RE = /\.test\.tsx?$/;
 
-function walk(dir) {
+function walk(/** @type {string} */ dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
 
 /** 嵌套模板串：从开引号之后挖到闭引号，返回闭引号之后的 index。 */
-function maskNestedTemplate(src, out, i) {
+function maskNestedTemplate(
+  /** @type {string} */ src,
+  /** @type {string[]} */ out,
+  /** @type {number} */ i,
+) {
   let k = i;
   while (k < src.length && src[k] !== "`") {
     if (src[k] === "\\") {
@@ -77,7 +80,11 @@ function maskNestedTemplate(src, out, i) {
 }
 
 /** 模板表达式 `${…}`：从 `{` 之后扫到配对的 `}`，返回收尾 `}` 之后的 index。 */
-function maskTemplateExpression(src, out, i) {
+function maskTemplateExpression(
+  /** @type {string} */ src,
+  /** @type {string[]} */ out,
+  /** @type {number} */ i,
+) {
   let k = i;
   let depth = 1;
   while (k < src.length && depth > 0) {
@@ -115,9 +122,9 @@ function maskTemplateExpression(src, out, i) {
  * 正则里即使有花括号或引号也不会影响缩进 —— 少挖一段的代价只是判定更宽松
  * （漏报），那正是可接受的方向（§11.17.4 同一条教训）。
  */
-function maskNonCode(src) {
+function maskNonCode(/** @type {string} */ src) {
   const out = src.split("");
-  const tmplStack = [];
+  const tmplStack = /** @type {string[]} */ ([]);
   let i = 0;
   let mode = "code"; // code | line | block | sq | dq | tmpl
 
@@ -243,7 +250,7 @@ const BATCH_KEYWORD_RE =
   /(?:^|[^\w.$])(?:for|while)\s*\(|\.(?:forEach|map|flatMap|filter|reduce)\s*\(/;
 
 /** 第几行（1 起）：数到某个字符偏移为止的换行数。 */
-function lineOf(src, index) {
+function lineOf(/** @type {string} */ src, /** @type {number} */ index) {
   let n = 1;
   for (let i = 0; i < index; i++) {
     if (src[i] === "\n") {
@@ -254,8 +261,8 @@ function lineOf(src, index) {
 }
 
 /** 缩进宽度（空格数；tab 按 prettier 的口径不该出现在这些文件里）。 */
-function indentOf(line) {
-  const m = /^[ \t]*/.exec(line)[0];
+function indentOf(/** @type {string} */ line) {
+  const m = /^[ \t]*/.exec(line)?.[0] ?? "";
   return m.length;
 }
 
@@ -273,12 +280,12 @@ function indentOf(line) {
  * 关键字与 `{` 隔着几行，只看那一行会漏判（漏判 = 漏报，可接受；
  * 但如果连正常折行也漏判，判据就成了噪声）。
  */
-function isInLoop(lines, siteIndex) {
+function isInLoop(/** @type {string[]} */ lines, /** @type {number} */ siteIndex) {
   const siteIndent = indentOf(lines[siteIndex] ?? "");
   let innerIndent = siteIndent;
 
   for (let i = siteIndex - 1; i >= 0; i--) {
-    const line = lines[i];
+    const line = lines[i] ?? "";
     if (line.trim() === "") {
       continue;
     }
@@ -309,7 +316,7 @@ function isInLoop(lines, siteIndex) {
     const continuation = [line];
     if (!/\{\s*$/.test(line.trimEnd())) {
       for (let j = i + 1; j < siteIndex; j++) {
-        const l = lines[j];
+        const l = lines[j] ?? "";
         if (l.trim() === "") {
           continue;
         }
@@ -342,7 +349,7 @@ function isInLoop(lines, siteIndex) {
  */
 const SOFT_SITE_RE = /expect\s*\.\s*soft\s*\(/g;
 
-function scanFile(abs) {
+function scanFile(/** @type {string} */ abs) {
   const raw = readForScan(abs);
   /* `null` = 这一轮没读到（文件在「列目录 → 读内容」之间消失）。口径与「只降级
      ENOENT、不许静默」都在 `gate-scan-read.cjs`，这里不重述。 */

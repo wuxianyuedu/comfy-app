@@ -2220,6 +2220,18 @@
     "update-manifest.mjs": {
       "what": "桌面更新发布链的清单生成器：从签名安装包与 .sig 生成静态 latest.json，由 package-desktop.yml 在发布步骤调用",
       "why": "发布构建编排零件（与 build-desktop.mjs 同族），不是质量门禁；它只校验签名产物齐不齐并写清单，不进 pre-commit / check:all。"
+    },
+    "storage-root.mjs": {
+      "what": "共享存储根解析/标记/原子写地基模块（`scripts/launcher-core/storage-root.mjs`）与存储根初始化/迁移 CLI 入口（`scripts/devtools/storage-root.mjs`）",
+      "why": "前者是被 `output-paths.ts`、启动预检与迁移模块静态 import 的地基模块，本身不判成败；后者是维护命令（`storage:init` / `storage:migrate`），只报告操作结果、不属质量门禁判定族，缺参数时退 1 属于用法错误而非门禁判决。"
+    },
+    "storage-preflight.mjs": {
+      "what": "存储根启动预检实现（挂载/标记/可写探针/空间/与 data/、DATABASE_URL 隔离），由 `launcher-core/preflight.mjs` 与迁移模块调用",
+      "why": "被启动桥段 `startup-gates.mjs` 经 `preflight.mjs` 调用，自身没有命令行入口与独立退出码；判决面在启动编排的门禁链里，不在本模块。"
+    },
+    "storage-root-migrate.mjs": {
+      "what": "存储根一次性迁移实现（copy → sha256/size 校验 → 原子切配置 → 旧根只读），由 `storage:migrate` CLI 调用",
+      "why": "模块件：被 `scripts/devtools/storage-root.mjs` 静态 import，没有自己的命令行入口或门禁判决；迁移失败抛错由 CLI 转成非零退出。"
     }
   }
 }

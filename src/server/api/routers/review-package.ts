@@ -4,11 +4,11 @@
  *
  * 导入意见不新造裁决写入口：逐条转调 `run` 路由既有的 `setHumanVerdict` /
  * `setHumanRating` / `setScriptHumanVerdict`（人工裁决与人工评分的唯一写入通道）。
- * 项目包导入写到新项目 id 名下与独立产物目录，不覆盖原项目、不覆盖原产物。
+ * 项目包导入先经 `asset-store` 写入内容寻址 CAS（同内容幂等复用），再新建项目 id
+ * 并把引用改写为 CAS 逻辑地址；不覆盖原项目、不覆盖原产物、不因失败删除共享 blob。
  */
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -19,7 +19,8 @@ import { applyReviewImportPlan, type ImportErrorRecord } from "./review-package-
 import { projectRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
-import { PROJECTS_SUBDIR, artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
+import { writeBufferIntoAssetStore } from "~/lib/media/asset-store";
+import { artifactDiskPath } from "~/lib/media/output-paths";
 import {
   collectArtifactUrls,
   normalizeReviewCharacters,
@@ -37,6 +38,12 @@ import {
 } from "~/lib/review-package/project-package";
 import { readTextEntry, readZip } from "~/lib/review-package/zip";
 import { buildReviewPackageForProject } from "~/server/review-package/build-review-package";
+import {
+  auditPermissionDenied,
+  createStorageAuthzContext,
+  enforceArtifactAccess,
+  StorageAccessDeniedError,
+} from "~/server/lib/storage-authz";
 
 const MAX_PACKAGE_BASE64 = 100_000_000;
 
@@ -94,7 +101,18 @@ export const reviewPackageRouter = createTRPCRouter({
   exportReviewPackage: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await buildReviewPackageForProject(ctx.user.id, input.projectId);
+      let result: Awaited<ReturnType<typeof buildReviewPackageForProject>>;
+      try {
+        result = await buildReviewPackageForProject(ctx.user.id, input.projectId, {
+          auditPath: "/reviewPackage.exportReviewPackage",
+          headers: ctx.headers,
+        });
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "当前角色无权导出该项目" });
+        }
+        throw error;
+      }
       if (!result) {
         throw missingProductionError();
       }
@@ -165,10 +183,26 @@ export const reviewPackageRouter = createTRPCRouter({
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const projectRow = await projectRepository.findById(input.projectId);
-      if (!projectRow || projectRow.userId !== ctx.user.id) {
+      if (!projectRow) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
-      const productionRow = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      const authorizer = await createStorageAuthzContext(ctx.user.id);
+      const projectAccess = authorizer.checkProject(input.projectId);
+      if (!projectAccess.allowed) {
+        await auditPermissionDenied({
+          action: "view",
+          headers: ctx.headers,
+          objectId: input.projectId,
+          objectType: "project",
+          path: "/reviewPackage.exportProjectPackage",
+          projectId: input.projectId,
+          reason: projectAccess.reason,
+          role: projectAccess.role,
+          userId: ctx.user.id,
+        });
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const productionRow = await productionRepository.getByProjectId(input.projectId);
       const project = {
         name: projectRow.name,
         nodes: projectRow.nodes,
@@ -176,6 +210,26 @@ export const reviewPackageRouter = createTRPCRouter({
       };
       const production = pickProductionSnapshot(productionRow);
       const urls = collectArtifactUrls({ project, production });
+      try {
+        for (const url of urls) {
+          await enforceArtifactAccess({
+            auditPath: "/reviewPackage.exportProjectPackage",
+            authorizer,
+            headers: ctx.headers,
+            target: { projectId: input.projectId },
+            url,
+            userId: ctx.user.id,
+          });
+        }
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "项目包包含当前角色无权访问的跨系列产物",
+          });
+        }
+        throw error;
+      }
       const assetBytes = await readAssetMap(urls);
       const result = buildProjectPackage({
         assetBytes,
@@ -194,7 +248,7 @@ export const reviewPackageRouter = createTRPCRouter({
       };
     }),
 
-  /** 导入项目包：新建独立项目 id，资产写到新项目目录并改写引用，原项目与原产物不动。 */
+  /** 导入项目包：新建独立项目 id，资产入 CAS 并改写引用，原项目与原产物不动。 */
   importProjectPackage: authedProcedure
     .input(z.object({ zipBase64: z.string().min(1).max(MAX_PACKAGE_BASE64) }))
     .mutation(async ({ ctx, input }) => {
@@ -205,30 +259,64 @@ export const reviewPackageRouter = createTRPCRouter({
       } catch (error) {
         throw badRequest(error instanceof Error ? error.message : "项目包无法解析");
       }
+      const authorizer = await createStorageAuthzContext(ctx.user.id);
+      const sourceAccess = authorizer.checkProject(parsed.manifest.projectId);
+      if (sourceAccess.exists && !sourceAccess.allowed) {
+        await auditPermissionDenied({
+          action: "view",
+          headers: ctx.headers,
+          objectId: parsed.manifest.projectId,
+          objectType: "project",
+          path: "/reviewPackage.importProjectPackage",
+          projectId: parsed.manifest.projectId,
+          reason: sourceAccess.reason,
+          role: sourceAccess.role,
+          userId: ctx.user.id,
+        });
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "当前角色无权导入该项目的项目包",
+        });
+      }
+      try {
+        for (const entry of parsed.manifest.assets) {
+          await enforceArtifactAccess({
+            auditPath: "/reviewPackage.importProjectPackage",
+            authorizer,
+            headers: ctx.headers,
+            url: entry.url,
+            userId: ctx.user.id,
+          });
+        }
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "项目包包含当前角色无权访问的跨系列产物",
+          });
+        }
+        throw error;
+      }
       const newProjectId = `proj_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
       const plan = buildImportAssetPlan({
         assets: parsed.manifest.assets,
         newProjectId,
       });
-      const root = generatedRoot();
-      const targetDir = path.join(root, PROJECTS_SUBDIR, newProjectId, "package");
-      if (!targetDir.startsWith(root + path.sep)) {
-        throw badRequest("项目包导入目录越界");
-      }
       const mapping = new Map<string, string>();
       try {
-        await mkdir(targetDir, { recursive: true });
         for (const item of plan) {
           const bytes = parsed.assets.get(item.path);
           if (bytes === undefined) {
             throw badRequest(`项目包缺少资产：${item.path}`);
           }
-          const target = path.join(targetDir, item.newFileName);
-          if (!target.startsWith(targetDir + path.sep)) {
-            throw badRequest(`项目包资产文件名不合法：${item.newFileName}`);
+          const storedUrl = await writeBufferIntoAssetStore(bytes);
+          if (storedUrl !== item.newUrl) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: `CAS 入库地址与清单哈希不一致：${item.path}`,
+            });
           }
-          await writeFile(target, bytes, { flag: "wx" });
-          mapping.set(item.oldUrl, item.newUrl);
+          mapping.set(item.oldUrl, storedUrl);
         }
         const nodes = rewriteArtifactUrls(parsed.project.nodes, mapping);
         const edges = rewriteArtifactUrls(parsed.project.edges, mapping);
@@ -244,7 +332,6 @@ export const reviewPackageRouter = createTRPCRouter({
           id: newProjectId,
         });
       } catch (error) {
-        await rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
         if (error instanceof TRPCError) {
           throw error;
         }

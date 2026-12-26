@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）
 /**
  * `jsx-a11y` 的规则开关 ⇄ 判据 —— 规范见 docs/standards/06-无障碍访问-a11y.md §6.12。
  *
@@ -139,7 +138,7 @@ function loadA11yPlugin() {
  * 门禁自测一处，不为一种用不上的写法多留一条分支）。缺值 = 用法错，直接退 2 ——
  * 静默退回真台账是最坏的结果：用例以为在判自己的夹具，其实在判真库（绿得毫无意义）。
  */
-function parseArgs(argv) {
+function parseArgs(/** @type {string[]} */ argv) {
   let ledger = path.join(__dirname, ".a11y-rule-ledger.json");
   let report = false;
   for (let i = 0; i < argv.length; i++) {
@@ -174,7 +173,6 @@ const PREFIX = "jsx-a11y/";
  * 直接依赖）。零网络。
  */
 async function effectiveRules() {
-  /** @type {{rules?: Record<string, unknown>}[]} */
   const config = await loadOxlintConfig();
   const overrides = Array.isArray(config.overrides) ? config.overrides : [];
   /** @type {Record<string, unknown>} */
@@ -224,7 +222,7 @@ async function officialRecommended() {
  * 退回真台账（正是 `--ledger` 那个口子要堵的失效形态）。读盘只发生在边界上
  * （bin 形态的 `readLedger(CLI_ARGS.LEDGER)`、自测的调用点）。
  */
-function registeredDialectRules(ledger) {
+function registeredDialectRules(/** @type {any} */ ledger) {
   const { dialect } = ledger;
   const out = new Set();
   for (const entry of dialect) {
@@ -245,7 +243,7 @@ function registeredDialectRules(ledger) {
   return out;
 }
 
-function readLedger(ledgerPath) {
+function readLedger(/** @type {string} */ ledgerPath) {
   try {
     const raw = JSON.parse(fs.readFileSync(ledgerPath, "utf8"));
     return {
@@ -303,9 +301,9 @@ async function officialRuleMap() {
  */
 async function rulesInNeitherConfig() {
   const plugin = await loadA11yPlugin();
-  const mentionedBy = (config) => {
+  const mentionedBy = (/** @type {any} */ config) => {
     const rules = config?.rules ? config.rules : {};
-    return (name) => rules[name] !== undefined;
+    return (/** @type {string} */ name) => rules[name] !== undefined;
   };
   const inRecommended = mentionedBy(plugin.configs.recommended);
   const inStrict = mentionedBy(plugin.configs.strict);
@@ -321,7 +319,7 @@ async function rulesInNeitherConfig() {
 }
 
 /** 把规则设置归一成可比较的形状：`"error"` 与 `["error", 5]` 不同、`"error"` 与 `["error"]` 同。 */
-function normalize(setting) {
+function normalize(/** @type {unknown} */ setting) {
   if (Array.isArray(setting)) {
     const [level, ...rest] = setting;
     if (rest.length === 0) {
@@ -377,14 +375,14 @@ async function configFacts() {
 async function judge(ledger) {
   const { effective, recommended, official, inNeither } = await configFacts();
   const registered = registeredDialectRules(ledger);
-  const isRegisteredDialect = (name) => registered.has(name);
+  const isRegisteredDialect = (/** @type {string} */ name) => registered.has(name);
 
   const problems = [];
 
   /* oxlint 侧只写「开着的」规则（没写的规则在判决配置里就是没开）。判据对外仍按
    * eslint 的语义把「缺省」读成 `off` —— 否则台账里登记为 off 的方言规则
    * 会因为「找不到这条」被误判成孤儿。 */
-  const settingOf = (name) => (name in effective ? effective[name] : "off");
+  const settingOf = (/** @type {string} */ name) => (name in effective ? effective[name] : "off");
 
   /* ① 官方 recommended 的每一条都必须开着、且 options 与官方逐字一致。
    *
@@ -521,7 +519,9 @@ async function judge(ledger) {
     }
   }
 
-  const undecidedCount = inNeither.filter((n) => !official.get(n)?.deprecated).length;
+  const undecidedCount = inNeither.filter(
+    (/** @type {string} */ n) => !official.get(n)?.deprecated,
+  ).length;
   const onCount = Object.values(effective).filter((v) => v !== "off").length;
   const summary =
     `[a11y-rules] 生效 ${onCount} 条 / 官方 recommended ${Object.keys(recommended).length} 条；` +
@@ -606,7 +606,7 @@ if (require.main === module) {
   main().then(
     (code) => process.exit(code),
     /** @param {unknown} error */ (error) => {
-      console.error(`[a11y-rules] 判据自己崩了：${error.message}`);
+      console.error(`[a11y-rules] 判据自己崩了：${String(error)}`);
       process.exit(1);
     },
   );

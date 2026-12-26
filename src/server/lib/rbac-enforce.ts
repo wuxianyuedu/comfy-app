@@ -18,7 +18,8 @@ import { teamMember, teamRoleAssignment } from "~/server/db/schema";
 import { audit } from "~/server/lib/audit";
 import { resolveScopes, type RbacScope } from "~/server/lib/rbac-scopes";
 
-type AssignmentRow = {
+/** 一条角色授权记录（用户 × 角色 × 对象范围）。 */
+export type AssignmentRow = {
   role: RbacRole;
   scopeId: string;
   scopeType: RbacScopeType;

@@ -6,12 +6,13 @@ export type ChangeRequestStatus = "pending" | "approved" | "rejected";
 
 export type ContentPatch = {
   characters?: unknown;
+  scenes?: unknown;
   scriptMarkdown?: string;
   scriptReview?: unknown;
   shots?: unknown;
 };
 
-const CONTENT_KEYS = ["scriptMarkdown", "scriptReview", "characters", "shots"] as const;
+const CONTENT_KEYS = ["scriptMarkdown", "scriptReview", "characters", "scenes", "shots"] as const;
 
 export function pickPatch(patch: ContentPatch): ContentPatch {
   const picked: ContentPatch = {};
@@ -23,6 +24,9 @@ export function pickPatch(patch: ContentPatch): ContentPatch {
   }
   if (patch.characters !== undefined) {
     picked.characters = patch.characters;
+  }
+  if (patch.scenes !== undefined) {
+    picked.scenes = patch.scenes;
   }
   if (patch.shots !== undefined) {
     picked.shots = patch.shots;
@@ -38,6 +42,7 @@ export function contentFieldsOf(row: typeof production.$inferSelect | undefined)
     scriptMarkdown: row.scriptMarkdown,
     scriptReview: row.scriptReview,
     characters: row.characters,
+    scenes: row.scenes,
     shots: row.shots,
   };
 }
@@ -76,6 +81,9 @@ export function parsePatchText(text: string): ContentPatch {
   }
   if ("characters" in parsed) {
     patch.characters = parsed.characters;
+  }
+  if ("scenes" in parsed) {
+    patch.scenes = parsed.scenes;
   }
   if ("shots" in parsed) {
     patch.shots = parsed.shots;

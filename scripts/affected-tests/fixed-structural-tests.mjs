@@ -261,10 +261,10 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 表现是「界面该刷新的时候没刷新」，而没有任何构建 / 测试会报它 ——
   // 与本次暂存改动无关也必须响，所以进固定清单。
   "tests/app-event-pairing.test.ts",
-  // 门槛自己的启动面（C 组的 vitest 是怎么被起来的）：清单是位置参数，长度随改动面
-  // 增长，一旦顶到平台命令行上限就会退化成「组 C 红、但一条用例都没跑、原因读不出」。
-  // 这是「判据在场却零执行」的门禁静默失效，必须与本次暂存改动无关也必须响。
-  "tests/hook-affected-launch.test.ts",
+  // 门槛自己的启动面（C 组的 vitest 怎么被起来的）：清单是位置参数，长度随改动面增长，顶到
+  // 平台命令行上限就退化成「组 C 红、但一条用例都没跑、原因读不出」——判据在场却零执行，与本次
+  // 暂存改动无关也必须响。这一族已拆成整目录（原单文件撞尺寸闸），vitest 收目录、existsSync 也过。
+  "tests/affected-launch/",
   // 「Storybook 基建的配置契约」：stories glob 写错、漏引 globals.css、漏主题装饰器、
   // 启动器漏 SKIP_ENV_VALIDATION —— 这四种错法**构建全都成功**（侧栏空着 / 裸 DOM /
   // 只有 dark 一态 / 崩在 env.js 却看不出是配置问题），没有任何构建期或运行期判据会红。

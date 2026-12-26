@@ -9,32 +9,31 @@ import {
 import type { TaskItem } from "./history-types";
 import type { STATUS_STYLE } from "./history-utils";
 
+/** 动作回调收成一组传入，避免动作条解构超过十二个 props。 */
+export type HistoryTaskCardActionCallbacks = Pick<
+  HistoryTaskCardProps,
+  | "onAddToLibrary"
+  | "onCancel"
+  | "onCopyForReprint"
+  | "onOpenDetail"
+  | "onOpenFolder"
+  | "onOpenLog"
+  | "onRemove"
+  | "onRetry"
+>;
+
 export const HistoryTaskActionBar = ({
+  actions,
   busy,
   failed,
-  onAddToLibrary,
-  onCancel,
-  onCopyForReprint,
-  onOpenDetail,
-  onOpenFolder,
-  onOpenLog,
-  onRemove,
-  onRetry,
   retrying,
   st,
   task,
   terminal,
 }: {
+  actions: HistoryTaskCardActionCallbacks;
   busy: boolean;
   failed: boolean;
-  onAddToLibrary: (task: TaskItem) => void;
-  onCancel: (id: string) => void;
-  onCopyForReprint: (task: TaskItem) => void;
-  onOpenDetail: (id: string) => void;
-  onOpenFolder: (task: TaskItem) => void;
-  onOpenLog: (task: TaskItem) => void;
-  onRemove: (id: string) => void;
-  onRetry: (task: TaskItem) => void;
   retrying: boolean;
   st: (typeof STATUS_STYLE)[string];
   task: TaskItem;
@@ -46,7 +45,7 @@ export const HistoryTaskActionBar = ({
         aria-label="详情：查看这一条的任务"
         className="text-ink-faint hover:text-primary-strong gap-1"
         onClick={() => {
-          onOpenDetail(task.id);
+          actions.onOpenDetail(task.id);
         }}
         size="xs"
         variant="ghost"
@@ -72,7 +71,7 @@ export const HistoryTaskActionBar = ({
         <DropdownMenuContent align="start">
           <DropdownMenuItem
             onClick={() => {
-              onOpenLog(task);
+              actions.onOpenLog(task);
             }}
           >
             <FileText aria-hidden className="size-4" />
@@ -83,7 +82,7 @@ export const HistoryTaskActionBar = ({
               <DropdownMenuItem
                 disabled={busy}
                 onClick={() => {
-                  onOpenFolder(task);
+                  actions.onOpenFolder(task);
                 }}
               >
                 <FolderOpen aria-hidden className="size-4" />
@@ -92,7 +91,7 @@ export const HistoryTaskActionBar = ({
               <DropdownMenuItem
                 disabled={busy}
                 onClick={() => {
-                  onCopyForReprint(task);
+                  actions.onCopyForReprint(task);
                 }}
               >
                 <Copy aria-hidden className="size-4" />
@@ -101,7 +100,7 @@ export const HistoryTaskActionBar = ({
               <DropdownMenuItem
                 disabled={busy}
                 onClick={() => {
-                  onAddToLibrary(task);
+                  actions.onAddToLibrary(task);
                 }}
               >
                 <FolderPlus aria-hidden className="size-4" />
@@ -117,7 +116,7 @@ export const HistoryTaskActionBar = ({
           <Button
             className="rounded-lg px-2.5"
             onClick={() => {
-              onCancel(task.id);
+              actions.onCancel(task.id);
             }}
             size="xs"
             variant="warning"
@@ -130,7 +129,7 @@ export const HistoryTaskActionBar = ({
             className="border-primary/40 text-primary-strong hover:bg-primary/10 rounded-lg border px-2.5"
             disabled={retrying}
             onClick={() => {
-              onRetry(task);
+              actions.onRetry(task);
             }}
             size="xs"
             variant="ghost"
@@ -141,7 +140,7 @@ export const HistoryTaskActionBar = ({
         <Button
           className="text-ink-faint hover:text-danger-strong rounded-lg px-2.5"
           onClick={() => {
-            onRemove(task.id);
+            actions.onRemove(task.id);
           }}
           size="xs"
           variant="ghost"

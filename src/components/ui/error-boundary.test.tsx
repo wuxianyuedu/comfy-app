@@ -7,6 +7,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ErrorBoundary } from "./error-boundary";
 
+const captureException = vi.fn();
+vi.mock("@sentry/nextjs", () => ({
+  captureException: (...args: Array<unknown>) => {
+    captureException(...args);
+  },
+}));
+
 const Boom = ({ shouldThrow }: { shouldThrow: boolean }) => {
   if (shouldThrow) {
     throw new Error("boom");
@@ -52,6 +59,29 @@ describe("ErrorBoundary", () => {
       );
       expect(screen.getByText("自定义：boom")).toBeTruthy();
     } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("componentDidCatch 真上报 Sentry.captureException，且上报失败不影响 onError", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const onError = vi.fn();
+    captureException.mockImplementation(() => {
+      throw new Error("上报通道挂了");
+    });
+    try {
+      render(
+        <ErrorBoundary onError={onError}>
+          <Boom shouldThrow />
+        </ErrorBoundary>,
+      );
+      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(captureException.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      /* 上报抛错不该吞掉 onError 出口或降级 UI（埋点不承重）。 */
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("组件渲染出错")).toBeTruthy();
+    } finally {
+      captureException.mockReset();
       consoleError.mockRestore();
     }
   });

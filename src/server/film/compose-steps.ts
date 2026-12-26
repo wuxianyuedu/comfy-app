@@ -8,7 +8,10 @@ import { filmVideoEncodeArgs, type FilmEncodeProfileId } from "~/lib/film/film-o
 import { fixed } from "~/lib/number-format";
 import { artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
 
-/** ffmpeg 滤镜表达式里的字符转义（单引号与冒号）。 */
+/** 交付前放大的缩放重采样算法（ffmpeg scale flags）。 */
+export const LANCZOS_SCALE_FLAG = "lanczos";
+
+/** ffmpeg 缩放滤镜表达式里的字符转义（单引号与冒号）。 */
 function escapeFilter(s: string): string {
   return s.replaceAll("'", String.raw`\'`).replaceAll(":", String.raw`\:`);
 }
@@ -23,13 +26,16 @@ export function buildSegmentVf(opts: {
   fadeOut?: number;
   fps: number;
   height: number;
+  /** 交付前放大：缩放到目标分辨率时用 lanczos 高质量重采样。 */
+  highQualityScale?: boolean;
   /** 显式要求运动插帧时才走 minterpolate；默认 fps 滤镜做帧保持（动漫一拍二 / 一拍三节奏）。 */
   interpolate?: boolean;
   width: number;
 }): string {
   const { width: W, height: H, fps, duration } = opts;
+  const scaleFlags = opts.highQualityScale === true ? `:flags=${LANCZOS_SCALE_FLAG}` : "";
   const filters = [
-    `scale=${W}:${H}:force_original_aspect_ratio=decrease`,
+    `scale=${W}:${H}:force_original_aspect_ratio=decrease${scaleFlags}`,
     `pad=${W}:${H}:(${W}-iw)/2:(${H}-ih)/2`,
     "setsar=1",
     opts.interpolate === true

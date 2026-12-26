@@ -7,6 +7,7 @@ import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 
 import type { AssetLibraryController } from "./hooks/use-asset-library";
 import type { AssetFoldersController } from "./hooks/use-asset-folders";
+import type { AssetRegeneratePlan } from "~/lib/workshop/asset-regenerate";
 
 afterEach(cleanup);
 
@@ -76,6 +77,9 @@ function baseLibraryController(): AssetLibraryController {
     openRemove: vi.fn(),
     q: "",
     refresh: vi.fn(),
+    regenerateError: null,
+    regenerateLoading: false,
+    regeneratePlan: null,
     removeTarget: null,
     retryDetail: vi.fn(),
     scope: "public",
@@ -165,7 +169,7 @@ describe("AssetLibrary —— 目录树版式（ISSUE #4943）", () => {
     expect(screen.getByText("资产库还是空的")).toBeTruthy();
   });
 
-  it("空态给上传与去历史入口；项目档只留去历史（#5810）", () => {
+  it("空态给上传与去历史入口；项目档同样可上传（FR-AL-04）", () => {
     const onOpenHistory = vi.fn();
     libraryController = baseLibraryController();
     foldersController = baseFoldersController();
@@ -184,8 +188,86 @@ describe("AssetLibrary —— 目录树版式（ISSUE #4943）", () => {
         <AssetLibrary onOpenHistory={onOpenHistory} />
       </ToastProvider>,
     );
-    expect(screen.queryByRole("button", { name: "上传文件" })).toBeNull();
-    expect(screen.getByText("项目资产请从历史页加入")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "上传文件" }).length).toBeGreaterThan(0);
+    expect(screen.getByText("拖入后可选归属与所属项目")).toBeTruthy();
+    expect(screen.queryByText("项目资产请从历史页加入")).toBeNull();
+  });
+
+  it("详情点「用此参数生成」→ 关闭详情并交给工作区预填通道（FR-AL-04）", () => {
+    const onRegenerateToModelTest = vi.fn();
+    const closeDetail = vi.fn();
+    const plan: AssetRegeneratePlan = {
+      assetId: "asset-1",
+      canRegenerate: true,
+      fields: [
+        {
+          id: "prompt",
+          label: "正向提示词",
+          nextValue: "雨夜",
+          snapshotValue: "雨夜",
+          status: "same",
+        },
+      ],
+      kind: "image",
+      mode: "T2I",
+      newSeed: 43,
+      newSeedPrefill: {
+        inputs: { prompt: "雨夜", seed: "43" },
+        mode: "T2I",
+        sourceAssetId: "asset-1",
+        sourceAssetName: "雨夜少女",
+        warnings: [],
+      },
+      prefill: {
+        inputs: { prompt: "雨夜", seed: "42" },
+        mode: "T2I",
+        sourceAssetId: "asset-1",
+        sourceAssetName: "雨夜少女",
+        warnings: [],
+      },
+      unmatched: [],
+      unmatchedMessage: null,
+      warnings: [],
+      workflowFound: true,
+      workflowId: "wf-1",
+      workflowMessage: null,
+      workflowName: "flux-dev",
+    };
+    libraryController = {
+      ...baseLibraryController(),
+      closeDetail,
+      detail: {
+        category: "character",
+        createdAt: new Date(0),
+        height: 1024,
+        id: "asset-1",
+        localPath: assetRow.localPath,
+        mediaType: "image",
+        name: assetRow.name,
+        negativePrompt: null,
+        params: { prompt: "雨夜", seed: 42 },
+        projectId: null,
+        prompt: "雨夜",
+        scope: "public",
+        sourceTaskId: null,
+        subdir: "少女",
+        userId: "user-a",
+        width: 1024,
+        workflowName: "flux-dev",
+      },
+      detailId: "asset-1",
+      items: [assetRow],
+      regeneratePlan: plan,
+    };
+    foldersController = baseFoldersController();
+    render(
+      <ToastProvider>
+        <AssetLibrary onRegenerateToModelTest={onRegenerateToModelTest} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "用此参数生成" }));
+    expect(closeDetail).toHaveBeenCalledTimes(1);
+    expect(onRegenerateToModelTest).toHaveBeenCalledWith(plan.prefill);
   });
 });
 

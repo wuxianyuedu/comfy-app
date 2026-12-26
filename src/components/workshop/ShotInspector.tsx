@@ -24,6 +24,7 @@ import { ShotInspectorReferenceSection } from "./ShotInspectorReferenceSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { ShotJudgementSection } from "./ShotJudgementSection";
 import { ShotInspectorGenerateSection, ShotInspectorPromptSection } from "./ShotInspectorParts";
+import { ShotReworkSection } from "./ShotReworkSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import type { Shot } from "~/lib/workshop/types";
@@ -54,6 +55,8 @@ export type ShotInspectorProps = {
   onCoverageChange: (id: string, patch: Partial<Shot>) => void;
   onGacha: (shot: Shot, count: number) => void;
   onGenerate: (shot: Shot) => void;
+  /** 写一条用户可见提示（重绘 / 放大的未落地参数提醒）。 */
+  onNotice?: (message: string) => void;
   /** 打开既有 AI 评审 / 人工裁决弹窗。 */
   onOpenReview: (shot: Shot) => void;
   /** 提示词被手改：父层记入 editedRef 并写回镜头。 */
@@ -66,6 +69,8 @@ export type ShotInspectorProps = {
   onSegmentsChange: (id: string, segments: Array<ShotSegment>) => void;
   /** 本条目的实时进度（0~100）。 */
   progress: number;
+  /** 项目 id：局部重绘 / 放大的新任务归属。 */
+  projectId?: string;
   /** 项目场景（判据提示的连续性核对）。 */
   scenes: unknown;
   shot: Shot;
@@ -89,10 +94,12 @@ export const ShotInspector = (props: ShotInspectorProps) => {
     onGacha,
     onGenerate,
     onOpenReview,
+    onNotice,
     onPromptChange,
     onReferenceImagesChange,
     onRolesChange,
     onSegmentsChange,
+    projectId = "",
     progress,
     scenes,
     shot,
@@ -155,6 +162,13 @@ export const ShotInspector = (props: ShotInspectorProps) => {
           rawRoles={shot.referenceRoles}
         />
       </Disclosure>
+
+      <ShotReworkSection
+        onNotice={onNotice}
+        patchShot={onCoverageChange}
+        projectId={projectId}
+        shot={shot}
+      />
 
       <Disclosure
         className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"

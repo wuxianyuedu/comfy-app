@@ -11,6 +11,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+import type { AssetRegeneratePlan, AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
+
 import type { AssetDetail } from "./hooks/use-asset-library";
 
 /* 剪贴板出口替身：让 copy 返回可控的 Promise，行内 alert 的成 / 败都能定向断言。 */
@@ -64,15 +66,19 @@ function makeDetail(over: Partial<AssetDetail> = {}): AssetDetail {
 function renderModal(props: {
   asset?: AssetDetail | null;
   detailError?: string | null;
+  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
   onRetry?: () => void;
+  regeneratePlan?: AssetRegeneratePlan | null;
 }) {
   return render(
     <AssetDetailModal
       asset={props.asset ?? null}
       detailError={props.detailError ?? null}
       onClose={vi.fn()}
+      onRegenerate={props.onRegenerate}
       onRetry={props.onRetry}
       open
+      regeneratePlan={props.regeneratePlan ?? null}
     />,
   );
 }
@@ -186,5 +192,68 @@ describe("AssetDetailModal 特效序列（#6613）", () => {
       asset: makeDetail({ params: { sprite: { columns: 5, fps: 12, frames: 8 } } }),
     });
     expect(screen.queryByRole("button", { name: "播放序列" })).toBeNull();
+  });
+});
+
+describe("AssetDetailModal 按参数重生成（FR-AL-04）", () => {
+  const plan: AssetRegeneratePlan = {
+    assetId: "a1",
+    canRegenerate: true,
+    fields: [
+      {
+        id: "prompt",
+        label: "正向提示词",
+        nextValue: "霓虹雨夜",
+        snapshotValue: "霓虹雨夜",
+        status: "same",
+      },
+    ],
+    kind: "image",
+    mode: "T2I",
+    newSeed: 43,
+    newSeedPrefill: {
+      inputs: { prompt: "霓虹雨夜", seed: "43" },
+      mode: "T2I",
+      sourceAssetId: "a1",
+      sourceAssetName: "demo.png",
+      warnings: [],
+    },
+    prefill: {
+      inputs: { prompt: "霓虹雨夜", seed: "42" },
+      mode: "T2I",
+      sourceAssetId: "a1",
+      sourceAssetName: "demo.png",
+      warnings: [],
+    },
+    unmatched: [],
+    unmatchedMessage: null,
+    warnings: [],
+    workflowFound: true,
+    workflowId: "wf-1",
+    workflowMessage: null,
+    workflowName: "flux-dev",
+  };
+
+  it("有生成参数的资产在详情里给「用此参数生成 / 换种子再出一张」，点击透传预填载荷", () => {
+    const onRegenerate = vi.fn();
+    renderModal({
+      asset: makeDetail({ params: { prompt: "霓虹雨夜", seed: 42 } }),
+      onRegenerate,
+      regeneratePlan: plan,
+    });
+    expect(screen.getByText("按参数重新生成")).toBeInTheDocument();
+    expect(screen.getByText("正向提示词")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "用此参数生成" }));
+    expect(onRegenerate).toHaveBeenCalledWith(plan.prefill);
+    fireEvent.click(screen.getByRole("button", { name: "换种子再出一张" }));
+    expect(onRegenerate).toHaveBeenLastCalledWith(plan.newSeedPrefill);
+  });
+
+  it("手工上传（无参数）不渲染重生成区", () => {
+    renderModal({
+      asset: makeDetail({ params: { sourceKey: "upload" } }),
+      regeneratePlan: { ...plan, canRegenerate: false },
+    });
+    expect(screen.queryByText("按参数重新生成")).toBeNull();
   });
 });

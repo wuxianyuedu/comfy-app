@@ -5,46 +5,27 @@
  */
 import { execFileSync } from "node:child_process";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
-import { defineGateRepo, describe, expectGateRan } from "./helpers/gate-repo";
+import { afterAll, defineGateRepo, describe, expectGateRan } from "./helpers/gate-repo";
+import { sharedGateRepoTemplate } from "./helpers/shared-gate-repo-template";
 import { expectActionableRefusal } from "./helpers/ratchet-refusal";
 
 /**
- * 主夹具是**真 git 检出**（一次 seed 提交）。判据的 `--update` 会拒绝在「取不到修订号」的工作区里写基线
- * （ISSUE #1988），所以「落基线、检查放行」主路径必须先有 HEAD。要「不是 git 检出」那一档的用例自己
- * `repo.remove(".git")` —— 常态与反常各自显式，而不是让常态靠一份取不到修订号的基线撑着。
+ * 夹具模板只建一次：此前 30+ 条用例每条都 `git init` + 两次 `git config`
+ * + `add` + `commit` + 重扫一次运行时源索引，平台实测单文件 174s。模板仍是**真 git 检出、
+ * 一次 seed 提交**（`--update` 要求取得到修订号），用例只把整棵目录拷一份到自己的临时工作区。
  */
-const { test, expect } = defineGateRepo({
-  script: "gates/check-bundle-budget.cjs",
-  dirs: [".next/static/chunks"],
-  setup: (repo) => {
-    repo.git("init", "-q");
-    repo.git("config", "commit.gpgsign", "false");
-    repo.git("config", "user.email", "gate@example.com");
-    repo.git("config", "user.name", "gate");
-    repo.write("README.md", "seed\n");
-    repo.git("add", "-A");
-    repo.git("commit", "-qm", "seed");
-  },
+const template = sharedGateRepoTemplate(
+  { script: "gates/check-bundle-budget.cjs", dirs: [".next/static/chunks"] },
+  "bundle-budget-main",
+);
+afterAll(() => {
+  template.dispose();
 });
-
-/**
- * 同一份判据、但工作区是**真 git 检出**（造提交历史用）。`baselineRev` 那一档要问「基线之后源码动过几次」，
- * 而哈希与计数只在有历史的检出里存在 —— 主夹具只有一次 seed 提交，造不出「其后有 N 次提交」。两档都得
- * 有人钉住：数不出来时说清是哪一档，数得出来时不许静默不说。
- */
+const { test, expect } = defineGateRepo({ ...template.options, setup: template.copyTo });
 const { test: testWithGit } = defineGateRepo({
-  script: "gates/check-bundle-budget.cjs",
-  dirs: [".next/static/chunks"],
+  ...template.options,
   workdir: "bundle-budget-git",
-  setup: (repo) => {
-    repo.git("init", "-q");
-    repo.git("config", "commit.gpgsign", "false");
-    repo.git("config", "user.email", "gate@example.com");
-    repo.git("config", "user.name", "gate");
-    repo.write("README.md", "seed\n");
-    repo.git("add", "-A");
-    repo.git("commit", "-qm", "seed");
-  },
+  setup: template.copyTo,
 });
 
 /** 在临时工作区里造一个 chunk（`.js`），返回它的相对路径。 */

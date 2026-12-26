@@ -36,8 +36,10 @@ export const RBAC_SCOPE_TYPES = [
 ] as const;
 export type RbacScopeType = (typeof RBAC_SCOPE_TYPES)[number];
 
-type ActionPermissions = Record<RbacAction, boolean>;
-type ResourcePermissions = Record<RbacResource, ActionPermissions>;
+/** 单对象上四个动作的许可绑定。 */
+export type ActionPermissions = Record<RbacAction, boolean>;
+/** 一个角色在五类对象上的许可矩阵行。 */
+export type ResourcePermissions = Record<RbacResource, ActionPermissions>;
 
 const FULL: ActionPermissions = { approve: true, delete: true, edit: true, view: true };
 const VIEW_ONLY: ActionPermissions = { approve: false, delete: false, edit: false, view: true };

@@ -46,7 +46,7 @@ import { planCreateBody, updatePullBodyOnReuse, updatePullTitleOnReuse } from ".
 import { diffBaseRef, pickTitle } from "./ship-title.mjs";
 import { cnbJson, short } from "./ship-exec.mjs";
 import { reportConflictStage, reportStage } from "./ship-stage.mjs";
-import { DEV_HANDLE_ENV_KEY, handlerLabel } from "./ship-ticket.mjs";
+import { DEV_HANDLE_ENV_KEY, handlerLabel, ticketReading } from "./ship-ticket.mjs";
 
 export { mergeAndVerify, cleanupBranch } from "./ship-platform-parts.mjs";
 
@@ -282,9 +282,8 @@ export function createOrReusePull(ctx) {
     handle,
     prBody = null,
   } = ctx;
-  /* 开放清单按页扫（ISSUE #2964）：只看第一页的匹配在「目标 PR 被更新的条目挤出
-   * 首页」时静默失效 —— 开放 PR 一多，最老那条永远匹配不到，幂等退化成「没就建」，
-   * 撞平台 409 才露头。页界与落地判定同一口径，命中行为不变。 */
+  /* 开放清单按页扫（ISSUE 2964）：只看第一页在「目标 PR 被挤出首页」时静默失效 ——
+   * 开放 PR 一多，最老那条永远匹配不到，幂等退化成「没就建」，撞平台 409 才露头。页界与落地判定同一口径。 */
   const open = scanPullPages(ctx, {
     state: "open",
     visit: (json) => findPullForBranch(json, branch),
@@ -346,6 +345,7 @@ export function createOrReusePull(ctx) {
     baseRef: baseForDiff,
     explicit: explicitTitle,
     fallback: ctx.titleFallback,
+    ticketNumbers: ticketReading({ root, fragments: ctx.frags }).numbers,
   });
   if (!title) {
     log(

@@ -10,6 +10,12 @@ import { artifactDiskPath } from "~/lib/media/output-paths";
 import { normalizeReviewCharacters, normalizeReviewShots } from "~/lib/review-package/review-doc";
 import { buildReviewPackage } from "~/lib/review-package/review-package";
 import { reviewPackageFileName } from "~/lib/review-package/project-package";
+import {
+  auditPermissionDenied,
+  createStorageAuthzContext,
+  enforceArtifactAccess,
+  StorageAccessDeniedError,
+} from "~/server/lib/storage-authz";
 
 export type BuiltReviewPackage = {
   fileName: string;
@@ -73,14 +79,46 @@ async function readAssetMap(urls: ReadonlyArray<string>): Promise<Map<string, Ui
 export async function buildReviewPackageForProject(
   userId: string,
   projectId: string,
+  options?: { auditPath?: string; headers?: Headers },
 ): Promise<BuiltReviewPackage | null> {
-  const row = await productionRepository.getForUser(userId, projectId);
+  const row =
+    (await productionRepository.getForUser(userId, projectId)) ??
+    (await productionRepository.getByProjectId(projectId));
   if (!row) {
     return null;
   }
+  const headers = options?.headers ?? new Headers();
+  const auditPath = options?.auditPath ?? "/reviewPackage.exportReviewPackage";
+  const authorizer = await createStorageAuthzContext(userId);
+  const projectAccess = authorizer.checkProject(projectId);
+  if (!projectAccess.allowed) {
+    await auditPermissionDenied({
+      action: "view",
+      headers,
+      objectId: projectId,
+      objectType: "project",
+      path: auditPath,
+      projectId,
+      reason: projectAccess.reason,
+      role: projectAccess.role,
+      userId,
+    });
+    throw new StorageAccessDeniedError("当前角色无权导出该项目", projectAccess);
+  }
+  const urls = reviewAssetUrls(row.shots, row.characters);
+  for (const url of urls) {
+    await enforceArtifactAccess({
+      auditPath,
+      authorizer,
+      headers,
+      target: { projectId },
+      url,
+      userId,
+    });
+  }
   const [projectRow, assetBytes] = await Promise.all([
     projectRepository.findById(projectId),
-    readAssetMap(reviewAssetUrls(row.shots, row.characters)),
+    readAssetMap(urls),
   ]);
   const result = buildReviewPackage({
     assetBytes,

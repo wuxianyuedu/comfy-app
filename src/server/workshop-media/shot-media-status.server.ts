@@ -72,7 +72,8 @@ function filmTaskStatus(
   return { taskId, status: "pending", pending: true, progress: target.progress };
 }
 
-type ShotVideoStatus = MediaTaskStatus & { pending?: boolean; url?: string };
+/** 镜头视频生成状态（含旧任务句柄的兼容字段）。 */
+export type ShotVideoStatus = MediaTaskStatus & { pending?: boolean; url?: string };
 
 function taskStatusOf(status: string): MediaTaskStatus["status"] {
   if (status === "SUCCEEDED") {

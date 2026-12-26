@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- `pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）
 /**
  * render-doc-placeholders.cjs — 生成「原文」文档（pnpm doc:render）
  *
@@ -53,11 +52,11 @@ const SCOPED_DOCS = ENV_ROOT
 const FACTS = docFacts.FACTS;
 const GENERATED_DOCS_DIR = docFacts.GENERATED_DOCS_DIR;
 const generatedPathFor = docFacts.generatedPathFor;
-const readText = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
-const exists = (p) => fs.existsSync(path.join(ROOT, p));
+const readText = (/** @type {string} */ p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const exists = (/** @type {string} */ p) => fs.existsSync(path.join(ROOT, p));
 
 // 生成文档顶部 banner：标注为自动生成 + 指向源文件
-function bannerFor(docRel) {
+function bannerFor(/** @type {string} */ docRel) {
   return `<!-- ⚠️ 本文件为自动生成产物（\`pnpm doc:render\`），请勿手改。
 编辑态文档（单一事实 + 占位符）见：\`${docRel}\`。改动请回源文件，再重新生成。 -->
 
@@ -66,7 +65,7 @@ function bannerFor(docRel) {
 
 // 移除编辑文档里特有的「占位符约定」引用块：生成文档已显示真实值，该段无意义。
 // 匹配以 "> **占位符约定**：" 开头、到空行结束的连续引用行。
-function stripPlaceholderNote(text) {
+function stripPlaceholderNote(/** @type {string} */ text) {
   return text.replaceAll(
     /(?:\n)?> \*\*占位符约定\*\*：[^\n]*(?:\n> [^\n]*)*\n+(?=\n|> |#|$)/g,
     "\n",
@@ -83,7 +82,10 @@ function buildPlaceholderMap() {
     try {
       realValue = f.extract();
     } catch (error) {
-      throw new Error(`无法提取 ${f.key}（${error.message}）`, { cause: error });
+      throw new Error(
+        `无法提取 ${f.key}（${error instanceof Error ? error.message : String(error)}）`,
+        { cause: error },
+      );
     }
     const vals = Array.isArray(realValue) ? realValue : [realValue];
     for (const v of vals) {
@@ -95,7 +97,7 @@ function buildPlaceholderMap() {
   return map;
 }
 
-function resolvePlaceholders(text, map) {
+function resolvePlaceholders(/** @type {string} */ text, /** @type {Map<string,string>} */ map) {
   let out = text;
   const sorted = [...map.entries()].sort((a, b) => b[0].length - a[0].length);
   for (const [placeholder, realValue] of sorted) {
@@ -110,12 +112,12 @@ function resolvePlaceholders(text, map) {
  * 就会在「两份源映射到同一个产物名」那类形状上分叉）。 */
 
 /** 一份原文文档的内容（写入模式与 `--check` 共用：判据与实现读同一份「源 → 生成物」计算）。 */
-function renderDocContent(docRel, map) {
+function renderDocContent(/** @type {string} */ docRel, /** @type {Map<string,string>} */ map) {
   return bannerFor(docRel) + resolvePlaceholders(stripPlaceholderNote(readText(docRel)), map);
 }
 
 /** 换行先归一到 LF 再比对：这条判据问的是「内容是否一致」，行尾由 .gitattributes 与 §13.7 管。 */
-function normalizeEol(text) {
+function normalizeEol(/** @type {string} */ text) {
   return text.replaceAll("\r\n", "\n");
 }
 
@@ -125,7 +127,7 @@ function normalizeEol(text) {
  * `--autofix` 复用的正是它（判定红之后的修复动作 = 跑一遍写入模式）——
  * 「修法」与「写入模式」由同一份实现承担，不另写一条只会漂移的修复路径。
  */
-function writeAll(onlyList) {
+function writeAll(/** @type {string[] | undefined} */ onlyList = undefined) {
   const map = buildPlaceholderMap();
   if (!map.size) {
     console.error("[doc:render] 未找到任何占位符事实，无法生成。");
@@ -315,25 +317,28 @@ const AUTOFIX = ARGS.has("--autofix");
  * （实测一例：改 1 份规范、`doc:render` 带出另一份镜像的 126 行整表重排）。
  * 那两个方向各自要有人答：`--only` 答「我这批该写哪几份」，`--check` 答「全量现在漂了谁」。
  */
-const ONLY = RAW_ARGS.reduce((acc, arg, index) => {
-  if (arg === "--only") {
-    const next = RAW_ARGS[index + 1] ?? "";
-    for (const item of next.split(",")) {
-      const trimmed = item.trim();
-      if (trimmed !== "") {
-        acc.push(trimmed);
+const ONLY = RAW_ARGS.reduce(
+  (/** @type {string[]} */ acc, /** @type {string} */ arg, /** @type {number} */ index) => {
+    if (arg === "--only") {
+      const next = RAW_ARGS[index + 1] ?? "";
+      for (const item of next.split(",")) {
+        const trimmed = item.trim();
+        if (trimmed !== "") {
+          acc.push(trimmed);
+        }
+      }
+    } else if (arg.startsWith("--only=")) {
+      for (const item of arg.slice("--only=".length).split(",")) {
+        const trimmed = item.trim();
+        if (trimmed !== "") {
+          acc.push(trimmed);
+        }
       }
     }
-  } else if (arg.startsWith("--only=")) {
-    for (const item of arg.slice("--only=".length).split(",")) {
-      const trimmed = item.trim();
-      if (trimmed !== "") {
-        acc.push(trimmed);
-      }
-    }
-  }
-  return acc;
-}, []);
+    return acc;
+  },
+  [],
+);
 
 if (ARGS.has("--check")) {
   const ok = AUTOFIX ? checkOrAutofix() : runCheck().ok;

@@ -6,23 +6,17 @@ import "./src/env.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+// `withSentryConfig` 由 `@sentry/nextjs/config` 子路径导出（ESM 命名导出）；
+// 主入口 `@sentry/nextjs` 是 CJS 且不含它，ESM next.config.js 须从这里导入。
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // ── 生产级安全响应头（OWASP 2025 A05/A08）────────────────────
-// 全站生效，同时覆盖 /api/*（tRPC、better-auth、文件流等）。
-// 本地开发保留 'unsafe-inline'：Next.js dev 模式需要内联脚本；
-// 严格 nonce 方案可在此基础上按需收紧（见 t3-fullstack 技能 security-hardening）。
+// CSP（含 nonce/strict-dynamic）由 `src/proxy.ts` 逐请求注入，构建逻辑在
+// `src/lib/csp.ts`（唯一出处）。这里不再静态拼 CSP：nonce 必须每次
+// 请求不同，静态常量做不到。回退开关：`COMFY_CSP_NONCE=0` 退回 unsafe-inline。
 //
-// CSP 在这里**算一次**：它的输入只有 `NODE_ENV`（只两种取值：dev / prod），
-// 而 `next dev` 与 `next build` 都会在加载本配置之前把该变量定好 —— 模块级求值
-// 与原先「每次请求各求一次」的结果完全一致；省掉的是每个响应都重新拼一遍字符串
-//（`isDev` 那一行当初也确实只取一次环境变量，结果只有两种）。
+// 其余安全响应头仍在本文件的 `headers()` 里静态返回（它们不含逐请求值）。
 const IS_DEV = process.env.NODE_ENV !== "production";
-
-/** dev 模式（Next 16 + Turbopack）依赖 eval() 做调试堆栈重构，需放行 'unsafe-eval'；
-生产环境保持严格策略不变。 */
-const SCRIPT_SRC = IS_DEV
-  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-  : "script-src 'self' 'unsafe-inline'";
 
 /**
  * 依赖缓存槽的根目录（与 `scripts/ci/ci-cache-slot.mjs` 的 `resolveCacheRoot` 同源）：
@@ -66,44 +60,8 @@ function resolveCiSlotCacheRoot() {
   }
 }
 
-const CSP = [
-  "default-src 'self'",
-  SCRIPT_SRC,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  // ComfyUI 本地服务 / SSE 流 / WebSocket（ws://127.0.0.1:8188）
-  //
-  // `ipc:` / `http://ipc.localhost` 是 **Tauri 事件系统（listen / emit）的
-  // IPC 通道**，不是业务网络请求：缺了它，`@tauri-apps/api/event` 的每一次
-  // `listen` 都会被这条 CSP 挡掉（控制台报 "violates ... connect-src"），
-  // 壳转发的日志进不了前端日志面板（LogProvider 的 log:emit）。
-  // `invoke` 不受影响 —— 它走 postMessage 通道、不经 fetch，**只有事件监听
-  // 受这条约束**，所以「命令能调通但监听静默失效」正是本条漏掉时的症状。
-  // 与 tauri.conf.json 的 connect-src 同口径（两处都要，形态不同各管一半：
-  // dev/prebuilt 走本条，standalone 走 tauri.conf.json 那条）。
-  "connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:* https:",
-  // 应用级「ComfyUI 页签」以 iframe 内嵌本地 ComfyUI（跨端口即跨源）：
-  // frame-src 不写就回退到 default-src 'self'，页签里只剩
-  // Edge 的「已阻止此内容」（WebView2 的 --disable-web-security 不豁免
-  // 嵌入方页面自己的 CSP）。与 tauri.conf.json 的 frame-src 同口径。
-  "frame-src 'self' http://127.0.0.1:* http://localhost:*",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  // 本应用没有任何 <object> / <embed> 合法用例：一律关掉（CSP 硬化项，零风险）。
-  "object-src 'none'",
-  // 生产档把 a priori insecure 的子资源请求升级为 https。本机回环（`127.0.0.1` /
-  // `localhost`）是 potentially trustworthy origin，浏览器**不会**升级它们 ——
-  // ComfyUI 页签（`http://127.0.0.1:8188`）与事件通道（`ws://127.0.0.1:*`）不受影响；
-  // dev 档刻意不加：Turbopack HMR 的 ws 通道与调试堆栈重构都跑在明文回环上，
-  // 这一条对 dev 没有收益、只有多一个变量。
-  ...(IS_DEV ? [] : ["upgrade-insecure-requests"]),
-  // CSP 违规上报：浏览器把违规 POST 到本地端点（`src/app/api/csp-report/route.ts`，
-  // 与其它写端点一样挂同源闸 + 限流），结构化写应用日志。相对地址按**页面源**解析，
-  // 所以壳内主窗（`http://127.0.0.1:<port>`）与开发浏览器都指向同一个 Next 服务。
-  "report-uri /api/csp-report",
-].join("; ");
+// CSP 已迁到 `src/lib/security/csp.ts` + `src/proxy.ts`（逐请求 nonce）。
+// 见该模块注释：为何不再在此静态拼装。
 
 /** @type {import("next").NextConfig} */
 const config = {
@@ -365,7 +323,7 @@ const config = {
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: CSP },
+          // CSP 由 `src/proxy.ts` 按请求注入（nonce），不在此静态设置。
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -389,4 +347,32 @@ const config = {
 // 与 Turbopack 不可比，已随本改动删除。快照与 JSONL 导出见 `next analyze --help`
 // （`--snapshot` 命名快照 / `analyze export` 流式导出给脚本或 AI）。
 
-export default config;
+// ── Sentry release / source map 上传（P0-4 / 台账 7162）────────────────────
+// 与 DSN / 客户端入口同口径的 no-op 纪律：**没有 SENTRY_AUTH_TOKEN 时整条上传链
+// 静默关闭**，本地开发与未配 secret 的检出照常构建、不生成也不上传 .map、不报错。
+// 有 token 时：
+//   · release 恒取 git sha（`getGitRevision()` = `git rev-parse HEAD`），**不取
+//     package.json 的 version** —— 版本号三处手工重复、无同步守卫（D7），拿它当
+//     release 会在第一次忘记升版本时把两次发布并成一条（launch-and-build §7.3）。
+//   · org / project 走 secret 环境变量（默认本仓项目），authToken 只从 env 读、不入库
+//     （硬规则 17）；带 `project:releases` 权限的 org:ci token 由 `sentry token create` 生成。
+//   · 上传后删 .map（deleteSourcemapsAfterUpload），且 standalone 产物层另有兜底删除
+//     （scripts/standalone-private-inputs.mjs），确保 .map 不随分发包出厂（§7.3）。
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+const sentryUploadEnabled = Boolean(sentryAuthToken);
+
+export default withSentryConfig(config, {
+  org: process.env.SENTRY_ORG || "readimpact",
+  project: process.env.SENTRY_PROJECT || "comfy-app-t3",
+  authToken: sentryAuthToken,
+  /* release 取 git sha（SDK 默认 getGitRevision()）；关闭自动 create release 以免
+   * 无 token 时发请求，有 token 时才创建。 */
+  release: { create: sentryUploadEnabled },
+  /* 无 token 时不生成、不上传 .map；有 token 时上传后即删。 */
+  sourcemaps: {
+    disable: !sentryUploadEnabled,
+    deleteSourcemapsAfterUpload: true,
+  },
+  silent: true,
+  telemetry: false,
+});

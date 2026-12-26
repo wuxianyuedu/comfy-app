@@ -17,6 +17,7 @@ import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import { buildNormalizeArgs, buildSegmentVf, clipPathOf } from "./compose-steps";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { SHOT_PARAM_KEYS, readShotCharacterIds } from "~/lib/film/shot-params";
 import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
 import { assembleFilmClips } from "./compose-assemble";
@@ -132,6 +133,7 @@ export async function prepareComposeContext(id: string): Promise<{
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;
+  upscaleToTarget: boolean;
 } | null> {
   const film = await claimFilmForCompose(id);
   if (film === null) {
@@ -174,10 +176,22 @@ export async function prepareComposeContext(id: string): Promise<{
   /* 成片画幅：按生效的尺寸表折算像素，不沿用编译期默认快照。 */
   const sizeTable = await loadSizePresetTable();
   const size = sizeSpecDims(toSizeSpec(film.size), "video", sizeTable);
+  const projectOutput =
+    film.projectId === null
+      ? null
+      : await productionRepository.getForUser(film.userId, film.projectId).catch(() => null);
+  const upscaleToTarget = normalizeFilmOutputSpec(projectOutput?.output).upscaleToTarget === true;
+  if (upscaleToTarget) {
+    await appendFilmLog(
+      id,
+      "info",
+      `交付前放大已启用：成片按 lanczos 放大到目标分辨率 ${size.width}×${size.height}`,
+    );
+  }
   const tmpDir = path.join(filmsRoot(), `_tmp_${id}`);
   await fs.mkdir(tmpDir, { recursive: true });
   await fs.mkdir(filmsRoot(), { recursive: true });
-  return { film, shots, size, tmpDir };
+  return { film, shots, size, tmpDir, upscaleToTarget };
 }
 
 type RenderShotArgs = {
@@ -191,6 +205,7 @@ type RenderShotArgs = {
   shotsCount: number;
   size: ComposeSizeDims;
   tmpDir: string;
+  upscaleToTarget?: boolean;
 };
 
 /** 单镜归一化：选段裁剪 / 整片首尾淡入淡出（字幕统一在成片级烧录阶段处理），失败时带镜号与原因。 */
@@ -227,6 +242,7 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     fadeOut: index === shotsCount - 1 ? FILM_EDGE_FADE_SEC : 0,
     fps: film.fps,
     height: size.height,
+    highQualityScale: args.upscaleToTarget === true,
     interpolate: args.interpolate,
     width: size.width,
   });
@@ -272,8 +288,9 @@ export async function renderNormalizedShots(args: {
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;
+  upscaleToTarget?: boolean;
 }): Promise<string> {
-  const { cwd, encodeProfile, film, id, interpolate, shots, size, tmpDir } = args;
+  const { cwd, encodeProfile, film, id, interpolate, shots, size, tmpDir, upscaleToTarget } = args;
   const durations: Array<number> = [];
   for (const [index, shot] of shots.entries()) {
     durations.push(
@@ -288,6 +305,7 @@ export async function renderNormalizedShots(args: {
         shotsCount: shots.length,
         size,
         tmpDir,
+        upscaleToTarget,
       }),
     );
   }

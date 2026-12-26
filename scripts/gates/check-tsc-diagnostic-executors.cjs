@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：类型层「声明 ⇄ 执行者」的判定档（供 .githooks/pre-commit 调用）
 /**
  * `check-tsc-diagnostic-executors.cjs` —— **声明落后于实现**这一类 tsc 红的执行者
  * （ISSUE #1591 / 规范 docs/standards/13-提交与-code-review.md §13.5.14）。
@@ -99,22 +98,20 @@ const SCAN_EXTS = new Set([".ts", ".tsx", ".mts", ".cts", ".mjs", ".cjs", ".js"]
 const MIN_ENTRIES = 1;
 
 /** `--update` 时实测值**上涨**的那些行 —— 方向上拒绝写入（见文件头）。 */
-const problems = [],
-  report = [],
-  bloated = [];
+const problems = /** @type {string[]} */ ([]),
+  report = /** @type {string[]} */ ([]),
+  bloated = /** @type {string[]} */ ([]);
 
 /* ── 读台账（判据自己不许静默降级） ─────────────────────────── */
 
-/**
- * @returns {{entries: any[] | null, source: any | null}}
- */
+/** @returns {{entries: any[] | null, source: any | null}} */
 function readLedger() {
   let parsed;
   try {
     parsed = JSON.parse(fs.readFileSync(LEDGER, "utf8"));
   } catch (error) {
     problems.push(
-      `台账不可读（${path.relative(ROOT, LEDGER)}）：${error.message}\n` +
+      `台账不可读（${path.relative(ROOT, LEDGER)}）：${error instanceof Error ? error.message : String(error)}\n` +
         "      —— 本判据的对象就是它；读不到时**判失败**，不按「没有声明要查」放过（§11.23.3 同款）。",
     );
     return { entries: null, source: null };
@@ -199,7 +196,7 @@ const SCAN_FILE_RE = new RegExp(
 /** 扫描面上的消失文件数（结论行必须带）。 */
 let vanishedScan = 0;
 
-function collectFiles(dir, out) {
+function collectFiles(/** @type {string} */ dir, /** @type {string[]} */ out) {
   /* 原来是 `try { readdirSync } catch { return; }` + `try { readFileSync } catch { continue; }`
    * —— 两处都把**所有**错误静默吞掉，「判据读不到扫描面」与「这个文件没站点」在
    * 读数上长得一样。共用件只降级 `ENOENT`，并把没读到的份数留给结论行。 */
@@ -212,7 +209,7 @@ function collectFiles(dir, out) {
  * @returns {Map<string, number>}
  */
 function scanDeclarationSites() {
-  const files = [];
+  const files = /** @type {string[]} */ ([]);
   for (const d of SCAN_DIRS) {
     collectFiles(path.join(ROOT, d), files);
   }
@@ -231,7 +228,7 @@ function scanDeclarationSites() {
   return counts;
 }
 
-// 单条台账条目的全部判定（字段 / 落点 / 执行者 / 基线零增量）。
+/** @param {any} e @param {Map<string, number>} counts @param {Set<string>} seen */
 function checkLedgerEntry(e, counts, seen) {
   const id = e?.id ?? "(缺 id)";
   if (!e?.id || !e?.name || !Array.isArray(e?.paths) || !e?.reader || !e?.executor || !e?.section) {
@@ -322,8 +319,9 @@ function checkLedgerEntry(e, counts, seen) {
 }
 
 // 与姊妹索引逐行同源核对（读者 / 载体 id 两个维度不能分叉）。
+/** @param {any[]} entries @param {any[]} carriers @param {Set<string>} seen */
 function crossCheckReaders(entries, carriers, seen) {
-  const byId = new Map(carriers.map((c) => [c.id, c]));
+  const byId = new Map(carriers.map((/** @type {any} */ c) => [c.id, c]));
   for (const e of entries) {
     if (!e?.id) {
       continue;
@@ -400,7 +398,7 @@ if (entries) {
       readerSrc = fs.readFileSync(readerPath, "utf8");
     } catch (error) {
       problems.push(
-        `「${e.name}」的 reader（${e.reader}）读不到（${error.message}）——` + "核验面没有落点可对",
+        `「${e.name}」的 reader（${e.reader}）读不到（${error instanceof Error ? error.message : String(error)}）——核验面没有落点可对`,
       );
       continue;
     }
@@ -433,7 +431,9 @@ if (entries) {
     try {
       readers = JSON.parse(fs.readFileSync(READERS_LEDGER, "utf8"));
     } catch (error) {
-      problems.push(`姊妹索引不是合法 JSON：${error.message}`);
+      problems.push(
+        `姊妹索引不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     const carriers = readers?.carriers;
     if (Array.isArray(carriers)) {
@@ -482,14 +482,14 @@ if (UPDATE) {
     process.exit(1);
   }
   for (const e of doc.entries) {
-    const fresh = entries.find((x) => x.id === e.id);
+    const fresh = (entries ?? []).find((/** @type {any} */ x) => x.id === e.id);
     if (fresh) {
       e.baseline = fresh.baseline;
     }
   }
   fs.writeFileSync(LEDGER, `${JSON.stringify(doc, null, 2)}\n`);
   process.stdout.write(
-    `[tsc-diagnostic-executors] ✓ 基线已收紧到当前实测（${entries.length} 条）\n`,
+    `[tsc-diagnostic-executors] ✓ 基线已收紧到当前实测（${(entries ?? []).length} 条）\n`,
   );
   process.exit(0);
 }

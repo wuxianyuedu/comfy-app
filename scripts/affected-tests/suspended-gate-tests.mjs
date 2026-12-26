@@ -57,51 +57,7 @@
  *
  * @type {ReadonlyArray<SuspendedTest & { executorsNow: ReadonlyArray<string>, guardNote: string }>}
  */
-export const SUSPENDED_GATE_TESTS = [
-  {
-    test: "tests/eslint-gate-canary.test.ts",
-    issue: 2948,
-    dueIssue: 7148,
-    dueBy: "2026-03-31",
-    why:
-      "635.3s（平台实测，`scripts/affected-tests/.test-file-timing.json` 里入库读数是 238.5s）：它是 eslint 档位的" +
-      "阳性对照，每次真起一次 eslint 冷启动（#2862 记过这一档的冷启动代价）",
-    executorsNow: [],
-    guardNote:
-      "判据本体（eslint 那一批）仍在推送那一跳的 `check:premerge` 与平台档里跑；" +
-      "停的是这条**阳性对照** —— 停用期间 eslint 档位合并行为没人验证，只剩人工 " +
-      "`pnpm exec vitest run tests/eslint-gate-canary.test.ts`",
-    resume: "等 #2862 的冷启动代价降下来，或这一格的墙钟预算重新有富余",
-  },
-  {
-    test: "tests/base-check.test.ts",
-    issue: 2948,
-    dueIssue: 7148,
-    dueBy: "2026-03-31",
-    why:
-      "209.0s（平台实测，入库读数 103.7s）：在临时工作区里真起 `base-check.mjs` 复算五态，" +
-      "每条用例一次子进程",
-    executorsNow: [],
-    guardNote:
-      "判据本体 `node scripts/gates/base-check.mjs` 是人随时可跑的只读入口（归因仍可用）；" +
-      "停的是它自己的四态用例 —— 停用期间它回归不了，改坏了没人拦",
-    resume: "等复算链不再逐条起子进程，或这一格墙钟预算有富余",
-  },
-  {
-    test: "tests/check-bundle-budget.test.ts",
-    issue: 2948,
-    dueIssue: 7148,
-    dueBy: "2026-03-31",
-    why:
-      "174.0s（平台实测，入库读数 247.2s）：把判据当黑盒跑在临时工作区里，`--update` / 拒绝话术" +
-      "每一格一次真跑",
-    executorsNow: [],
-    guardNote:
-      "判据本体仍在 `pnpm build` 收尾与 `pnpm check:bundle` 两处真跑；停的是它的**自检用例**" +
-      "（体积棘轮会不会阻断、是不是空转，停用期间没人验）",
-    resume: "等这一格墙钟预算有富余（这一批三条一起恢复）",
-  },
-];
+export const SUSPENDED_GATE_TESTS = [];
 
 /**
  * 台账里的用例名集合（调用点与判据共用一份，别各写一遍）。

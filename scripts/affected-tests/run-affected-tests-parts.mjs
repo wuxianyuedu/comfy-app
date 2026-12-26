@@ -126,12 +126,12 @@ export async function runChunk(chunk, deps) {
   const firstPassLimitMs = firstPassLimit(firstPassTimeoutMs);
   /* 第三参数 `firstPassOptions` 带的是第一遍的 `timeout`（真实现见 `spawnVitest` 的
    * `options.timeoutMs`）。它单独一个变量，是为了让**实参数组本身**仍留在
-   * `spawn(entry, [ … ])` 那个形状里 —— `tests/hook-affected-launch.test.ts` 按那个形状
+   * `spawn(entry, [ … ])` 那个形状里 —— `tests/affected-launch/（按 describe 组拆分的多份）` 按那个形状
    * 提取「传给 vitest 的实参」，把 options 折进数组里会让那条判据静默取不到调用点。 */
   const firstPassBase = firstPassLimitMs === null ? undefined : { timeoutMs: firstPassLimitMs };
   /* 噪音屏蔽（`COMFY_AFFECTED_NOISE_FILTER=1`）：把 `filterLine` 透传给首遍 spawn 的第三
    * 参数。它落在 `spawn(entry, [ … ])` 的实参数组**之后**，不改那个数组的形状
-   * （`tests/hook-affected-launch.test.ts` 按那个形状提取「传给 vitest 的实参」）。 */
+   * （`tests/affected-launch/（按 describe 组拆分的多份）` 按那个形状提取「传给 vitest 的实参」）。 */
   const firstPassOptions = filterLine ? { ...firstPassBase, filterLine } : firstPassBase;
   const firstPassStartedAt = Date.now();
   const res = spawn(

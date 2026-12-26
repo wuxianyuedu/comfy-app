@@ -8,16 +8,16 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(__dirname, "..");
-const nextConfig = readFileSync(path.join(root, "next.config.js"), "utf8");
+const cspSource = readFileSync(path.join(root, "src", "lib", "csp.ts"), "utf8");
 const libRs = readFileSync(path.join(root, "src-tauri", "src", "lib.rs"), "utf8");
 
 describe("ComfyUI 页签内嵌（应用页 CSP frame-src 与壳侧拖放）", () => {
-  it("next.config.js 的 CSP 用 frame-src 放行本地 ComfyUI 源", () => {
-    expect(nextConfig).toContain("frame-src 'self' http://127.0.0.1:* http://localhost:*");
+  it("CSP 构建用 frame-src 放行本地 ComfyUI 源", () => {
+    expect(cspSource).toContain("frame-src 'self' http://127.0.0.1:* http://localhost:*");
   });
 
   it("frame-ancestors 'none' 仍在（本应用不被别站内嵌的反点击劫持不放宽）", () => {
-    expect(nextConfig).toContain("frame-ancestors 'none'");
+    expect(cspSource).toContain("frame-ancestors 'none'");
   });
 
   /* 页签里的 ComfyUI 靠 HTML5 拖放接收图片 / 工作流（drop 事件的
@@ -34,7 +34,7 @@ describe("ComfyUI 页签内嵌（应用页 CSP frame-src 与壳侧拖放）", ()
     expect(
       existsSync(stale),
       "start-tauri/app.exe.manifest 是无效机制的遗留文件，请删除" +
-        "（跨源内嵌的放行点在 next.config.js 的 CSP frame-src）",
+        "（跨源内嵌的放行点在 src/lib/csp.ts 的 CSP frame-src）",
     ).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+/* sequential-await: 逐项请求坏 CAS 形状并断言状态，顺序执行便于逐条清空桩计数 */
 /**
  * `GET /api/generated/[...path]` —— 产物文件流（任意路径读取入口）的边界契约（ISSUE #3827）：
  * 无登录流程，身份解析始终可用；穿越出根 403（`../` 与兄弟目录前缀碰撞分开验）；
@@ -6,27 +7,66 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { Readable } from "node:stream";
+import type * as NodeFs from "node:fs";
 
-const { stat, open, createReadStream, createdStreams, readCalls, disk, userMock } = vi.hoisted(
-  () => ({
-    stat: vi.fn(),
-    open: vi.fn(),
-    createReadStream: vi.fn(),
-    /* 整档分支创建的 Node 流：断言「未消费 body 时也被释放」用它回读生命周期。 */
-    createdStreams: [] as Array<{ destroyed: boolean }>,
-    /* SAFETY: type assertion reviewed */
-    readCalls: [] as Array<{
-      length: number;
-      position: number;
-    }>,
-    disk: { bytes: Buffer.from("") },
-    userMock: vi.fn<() => Promise<{ id: string } | null>>(),
-  }),
-);
+const {
+  stat,
+  open,
+  createReadStream,
+  createdStreams,
+  readCalls,
+  disk,
+  userMock,
+  checkArtifactMock,
+  auditDeniedMock,
+} = vi.hoisted(() => ({
+  stat: vi.fn(),
+  open: vi.fn(),
+  createReadStream: vi.fn(),
+  /* 整档分支创建的 Node 流：断言「未消费 body 时也被释放」用它回读生命周期。 */
+  createdStreams: [] as Array<{ destroyed: boolean }>,
+  /* SAFETY: type assertion reviewed */
+  readCalls: [] as Array<{
+    length: number;
+    position: number;
+  }>,
+  disk: { bytes: Buffer.from("") },
+  userMock: vi.fn<() => Promise<{ id: string } | null>>(),
+  checkArtifactMock: vi.fn<
+    () => {
+      allowed: boolean;
+      projectId: string | null;
+      reason: string;
+      role: string | null;
+      seriesId: string | null;
+    }
+  >(),
+  auditDeniedMock: vi.fn(),
+}));
 
-vi.mock("fs", () => ({ promises: { stat, open }, createReadStream }));
+vi.mock("fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return { ...actual, promises: { stat, open }, createReadStream };
+});
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
+}));
+vi.mock("~/server/lib/storage-authz", () => ({
+  auditPermissionDenied: auditDeniedMock,
+  createStorageAuthzContext: () =>
+    Promise.resolve({
+      checkArtifact: checkArtifactMock,
+      checkProject: () => ({
+        allowed: true,
+        exists: true,
+        ownerUserId: "user-a",
+        projectId: "p",
+        reason: "allowed_owner",
+        role: "director",
+        seriesId: null,
+      }),
+      seriesIdForProject: () => null,
+    }),
 }));
 
 import { generatedRoot as generatedRootOf } from "~/lib/media/output-paths";
@@ -118,6 +158,15 @@ beforeEach(() => {
   disk.bytes = Buffer.from("");
   userMock.mockReset();
   userMock.mockResolvedValue({ id: "user-a" });
+  checkArtifactMock.mockReset();
+  checkArtifactMock.mockReturnValue({
+    allowed: true,
+    projectId: null,
+    reason: "unattributed",
+    role: null,
+    seriesId: null,
+  });
+  auditDeniedMock.mockReset();
   putFile("0123456789");
 });
 
@@ -137,6 +186,30 @@ describe("闸门顺序：每一种拒绝都发生在碰磁盘之前", () => {
     userMock.mockResolvedValueOnce(null);
     const res = await get(["t1", "a.png"]);
     expect(res.status).toBe(200);
+  });
+
+  it("跨系列产物无查看权限 → 403 + 写 permission_denied 审计且不碰磁盘", async () => {
+    checkArtifactMock.mockReturnValueOnce({
+      allowed: false,
+      projectId: "proj_other",
+      reason: "cross_series",
+      role: "observer",
+      seriesId: "series-other",
+    });
+    const res = await get(["objects", "sha256", "aa", "a".repeat(64)]);
+    expect(res.status).toBe(403);
+    expect(stat).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(auditDeniedMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "view",
+        objectType: "artifact",
+        path: "/api/generated",
+        projectId: "proj_other",
+        reason: "cross_series",
+        userId: "user-a",
+      }),
+    );
   });
 
   it("穿越出产物根 → 403 且不碰磁盘", async () => {
@@ -284,6 +357,41 @@ describe("整份读（没有 Range）", () => {
     ac.abort();
     // 断开信号传到真正干活的流：未读的 body 也被释放，不靠 GC 兜底。
     expect(createdStreams[0]?.destroyed).toBe(true);
+  });
+});
+
+describe("CAS 逻辑地址 objects/sha256/<前两位>/<完整 sha256>", () => {
+  const hash = "ab".repeat(32);
+
+  it("合法 CAS 地址只按规范路径读盘，并按文件头给 Content-Type（对象无扩展名）", async () => {
+    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    putFile(pngHeader);
+    readCalls.length = 0;
+    const res = await get(["objects", "sha256", "ab", hash]);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(pngHeader);
+    const streamArg: unknown = createReadStream.mock.calls[0]?.[0];
+    if (typeof streamArg !== "string") {
+      throw new Error("createReadStream 的首个调用参数不是路径字符串");
+    }
+    expect(normalize(streamArg)).toBe(`${artifactRoot}/objects/sha256/ab/${hash}`);
+  });
+
+  it("非规范 CAS 形状（大写 / 前两位不符 / 段数不对）→ 404 且不碰磁盘", async () => {
+    for (const bad of [
+      ["objects", "sha256", "ab", hash.toUpperCase()],
+      ["objects", "sha256", "cd", hash],
+      ["objects", "sha256", "ab", "short"],
+      ["objects", "sha256", "ab"],
+    ]) {
+      stat.mockClear();
+      open.mockClear();
+      const res = await get(bad);
+      expect(res.status).toBe(404);
+      expect(stat).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    }
   });
 });
 

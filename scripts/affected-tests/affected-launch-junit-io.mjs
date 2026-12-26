@@ -7,7 +7,7 @@
  * （§12.6 R5 / `scripts/gates/check-infra-file-size.cjs` 的 900 行硬闸，出口只有「拆」）。
  *
  * 三个形状都是实测钉住的，注释留在函数上；用例在
- * `tests/hook-affected-launch.test.ts`（它同时 import 读的那一侧 `precommit-timing.mjs`，
+ * `tests/affected-launch/（按 describe 组拆分的多份）`（它同时 import 读的那一侧 `precommit-timing.mjs`，
  * 因为只测写侧挡不住读侧改了前缀）。
  */
 import { readFileSync, writeFileSync } from "node:fs";

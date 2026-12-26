@@ -92,6 +92,19 @@ describe("ci-step-verdict.mjs（一步红了，为什么）", () => {
     ]);
   });
 
+  test("原因行也认判据证据行（文件:行 / 规则号 / [没跑起来]），不只认 [红] 标题", () => {
+    const lines = [
+      "一些上下文",
+      "    R5 超限文件(src/lib/core/repo.ts → 912 行,阈值 900)。拆分",
+      "  ✗ src/lib/foo.ts:12（规则 no-x）bad thing",
+      "tail",
+    ];
+    expect(pickReasonLines(lines)).toEqual([
+      "    R5 超限文件(src/lib/core/repo.ts → 912 行,阈值 900)。拆分",
+      "  ✗ src/lib/foo.ts:12（规则 no-x）bad thing",
+    ]);
+  });
+
   test("摘要写的是「没判」而不是「通过」，且点名 PR 形态仍会红", () => {
     const md = renderSummary({
       label: "分支守卫",

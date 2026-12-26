@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { snapshotPaths } from "./helpers/probe-restore.ts";
-import { createProbeTree } from "./helpers/probe-worktree.ts";
+import { createDocGateProbe } from "./helpers/probe-worktree.ts";
 
 /** 真实仓库根 —— 只用来**核对它没被写过**，本文件一次都不往它上面写（ISSUE #2665）。 */
 const REAL_ROOT = process.cwd();
@@ -18,7 +18,7 @@ const REAL_ROOT = process.cwd();
  * 文件），十几组会把这段抬到分钟级而隔离收益为零（vitest 文件内串行）。**文件级一棵**足够 —— 要挡的是
  * **别的用例文件**同时读同一份文档。
  */
-const PROBE = createProbeTree(REAL_ROOT);
+const PROBE = createDocGateProbe(REAL_ROOT);
 /** 本文件的「仓库根」= 那份克隆：判据、渲染件、探针写盘全部落在它里面。 */
 const REPO_ROOT = PROBE.dir;
 const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
@@ -1410,9 +1410,9 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
     expect(isRecord(raw)).toBe(true);
     const layout = isRecord(raw) ? raw : {};
     expect(layout.root).toBe("generated");
-    // 子层从他处现扫：至少含资产 / 角色 / 成片 / 素材（判据落空 = 恒绿）
+    // 子层从他处现扫：至少含内容寻址对象库 / 成片 / 素材 / 参考素材库（判据落空 = 恒绿）
     const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
-    for (const name of ["assets", "character-library", "films", "materials"]) {
+    for (const name of ["objects", "films", "materials", "reference-library"]) {
       expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
     }
     const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
@@ -1446,7 +1446,7 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
       [
         "临时探针：",
         "`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`、",
-        "`generated/assets/<assetId>/`、`generated/films/<id>.mp4`、",
+        "`generated/objects/sha256/<前两位>/<完整 sha256>`、`generated/films/<id>.mp4`、",
         "`generated/**`、`generated/*.json`、`generated/...`、`generated/[...path]`。",
       ].join(""),
     );

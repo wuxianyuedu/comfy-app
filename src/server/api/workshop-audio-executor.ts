@@ -6,6 +6,7 @@
 import "server-only";
 
 import { promises as fs } from "node:fs";
+import { atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
 import path from "node:path";
 
 import { logger } from "~/lib/core/logger";
@@ -339,7 +340,7 @@ async function uploadAudioBytes(
     throw new Error("音频落盘路径越出产物根");
   }
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(file, bytes);
+  await atomicWriteFile(file, bytes);
   return artifactUrl([...segments, fileName]);
 }
 

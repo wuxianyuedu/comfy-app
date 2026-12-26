@@ -4,6 +4,7 @@
  * mock 边界：`fs`（内存假象，写与 mkdir 调用都记下 ——「拒绝发生在落盘之前」是要断言的事）、`request-user`（鉴权两态）。
  */
 import { NextRequest } from "next/server";
+import type * as NodeFs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
@@ -19,16 +20,20 @@ const { userMock, writes } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("fs", () => ({
-  promises: {
-    mkdir: (dir: string) => {
-      writes.mkdir.push(dir);
+vi.mock("fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return {
+    ...actual,
+    promises: {
+      mkdir: (dir: string) => {
+        writes.mkdir.push(dir);
+      },
+      writeFile: (file: string) => {
+        writes.writeFile.push(file);
+      },
     },
-    writeFile: (file: string) => {
-      writes.writeFile.push(file);
-    },
-  },
-}));
+  };
+});
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
 }));

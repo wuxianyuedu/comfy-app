@@ -22,6 +22,9 @@ import { splitWorkflowIO } from "../workflow/workflow-io";
 import { graphDefaultOf } from "./graph-default-of";
 import type { TaskDetail } from "./history-types";
 import { findIoEntry } from "./history-detail-derive-parts";
+import type { ModelTestRetryPayload, ReprintPayload } from "./model-test-retry-payload";
+
+export type { ModelTestRetryPayload, ReprintPayload } from "./model-test-retry-payload";
 
 export { isImageFilenameValue } from "~/lib/history/task-card-meta";
 
@@ -467,19 +470,6 @@ export function isPromptParamRow(id: string, name?: string | null, label?: strin
   return [name, label].some((value) => typeof value === "string" && isPromptName(value));
 }
 
-/* ── 「复制去重投」的 JSON 载荷（ISSUE #4769）────────────────────────────
- * 历史页把一次提交的**全部参数**折成一个 JSON 复制走，粘贴侧是「测试模型」
- * 的 JSON 输入模式：按 `mode` 切模式页签、把 `inputs` 逐键写回统一输入表单
- * 再生成。两半共用这份形状 —— 键是模式契约口 id（= 测试页表单值键），值统一
- * 字符串化（kvValueText）。 */
-
-export type ReprintPayload = {
-  /** 契约口 id → 该次提交落在口上的值（只含有值的口）。 */
-  inputs: Record<string, string>;
-  /** 任务的模式码（T2I / T2V …）；粘贴侧按它切模式页签。 */
-  mode: string;
-};
-
 /** 尺寸族 pin 名 → 测试页表单值键。尺寸口在任务行里没有单一顶层值
  *（被封装拆进 workflowInputs 的具体 pin），聚合出的展示串没法反解回表单，
  * 所以这里逐 pin 展开；`width` / `height` 不是测试页承接的输入类型，不带。 */
@@ -534,30 +524,6 @@ export function buildReprintPayload(args: {
   return { mode: upperToken(args.mode ?? ""), inputs: out };
 }
 
-/* ── 「重试」的带参预填载荷（#4841）────────────────────────────────────
- * 历史页「重试」不再直接复投：点击后把任务参数折成这份载荷，交给工作区
- * 带到「测试模型」页 —— 按任务模式切模式页签、把契约口值预填进统一输入
- * 表单，由人确认后点「生成」才算真正重跑。原直复投端点 `task.retry` 已随
- * 本单一并退役（它唯一的消费方就是历史页直调；台账 E3′ 不留无消费方口）。
- * 折参口径与「复制去重投」同一份（`buildReprintPayload`），
- * 另带两条它没有的线索：来源任务 id（预填提示文案用）与工作流 id
- * （测试页能对上候选时顺带预选同款工作流，生成才是忠实重试）。
- * 参考图口（reference-image）的取值不进预填：它在测试页承接的是
- * 「参考图组」表单状态而不是统一输入值，data URL 长载荷折进表单反而
- * 会把旧任务的图静默带进下一次生成 —— 由用户在测试页重新添加。 */
-
-/** 「重试 → 测试模型预填」的跨页载荷（生产侧历史页，消费侧测试模型页）。
- *
- *  取值留空即「不预填」：工作流库「测试」直送（#6358）复用的是同一条预填
- *  通道 —— 它只要求「选中这条工作流」，参数由用户在测试页自己填。 */
-export type ModelTestRetryPayload = Partial<ReprintPayload> & {
-  /** 发起重试的任务 id：测试页预填提示里亮出来源，一眼知道在重跑哪一条。
-   *  工作流库直送没有来源任务，留空。 */
-  sourceTaskId?: string;
-  /** 原任务所用工作流库条目 id（`params.workflow`）：测试页候选里能对上时预选；
-   *  工作流库「测试」直送的载荷就是它。 */
-  workflowId?: string;
-};
 /** 把一次提交折成「重试预填」载荷：折参完全复用「复制去重投」那份派生，
  * 这里只补来源线索，不另抄一份键名清单。 */
 export function buildModelTestRetryPayload(args: {

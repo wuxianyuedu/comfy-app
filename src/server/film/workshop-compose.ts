@@ -13,6 +13,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { atomicCopyFile, atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
+
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
@@ -146,7 +148,7 @@ async function copyLocalClip(
   }
   const destination = clipDestination(sessionId, order, shotId, videoExtensionOf(localPath));
   await fs.mkdir(path.dirname(destination.absolute), { recursive: true });
-  await fs.copyFile(localPath, destination.absolute);
+  await atomicCopyFile(localPath, destination.absolute);
   return destination.url;
 }
 
@@ -179,7 +181,7 @@ async function downloadRemoteClip(
   }
   const destination = clipDestination(sessionId, order, shotId, remoteExtensionOf(ref));
   await fs.mkdir(path.dirname(destination.absolute), { recursive: true });
-  await fs.writeFile(destination.absolute, buffer);
+  await atomicWriteFile(destination.absolute, buffer);
   return destination.url;
 }
 

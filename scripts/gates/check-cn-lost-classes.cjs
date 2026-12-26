@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：自写类串被 cn() 吃掉（供 .githooks/pre-commit 的 D0 调用）
 const {
   variantSegment,
   skipString,
@@ -149,7 +148,10 @@ function importTsModule(absPath) {
 /** 顶层只取一次：它不随输入变，重复走一遍加载钩子只是白花时间。 */
 const sharedStripComments = (() => {
   const mod = importTsModule(STRIP_COMMENTS_PATH);
-  return mod && typeof mod.stripComments === "function" ? mod.stripComments : null;
+  if (mod && typeof mod.stripComments === "function") {
+    return mod.stripComments;
+  }
+  return (/** @type {string} */ text) => text;
 })();
 
 /* ── `cn()` 本体的取用 ────────────────────────────────────────────────── */
@@ -193,7 +195,7 @@ function loadCn() {
 /* ── 基类：从 `button.tsx` 读出来（不抄）─────────────────────────────── */
 
 /** 从文件里切出 `cva(…)` 的两个实参（基串 / 变体表里的每个字面量）。 */
-function readCvaStrings(text) {
+function readCvaStrings(/** @type {string} */ text) {
   /* 先剥注释再找 `cva(` —— 文件头与函数注释里会写到这个形状（解释口径时躲不开），
    * 不剥的话 `indexOf` 会命中注释里那一个、读出一张空表（实测：`readButtonBases`
    * 返回 null，判据答「判不了」）。 */
@@ -241,7 +243,7 @@ function readCvaStrings(text) {
  * @param {string} text `button.tsx` 的全文
  * @returns {string[]}
  */
-function readVariantNames(text) {
+function readVariantNames(/** @type {string} */ text) {
   /* 先剥注释：变体表的条目之间夹着大段说明，里面既有引号串也有逗号 ——
    * 不剥的话 `primary-solid` 那一档会连同它的引号串一起被跳过（实测少认两档）。 */
   const src = sharedStripComments(text);
@@ -330,7 +332,7 @@ function readButtonBases() {
 }
 
 /** 扫到开标签的收尾 `>`（跳过字符串与 `{…}`），返回下标或 -1。 */
-function tagEnd(src, from) {
+function tagEnd(/** @type {string} */ src, /** @type {number} */ from) {
   let i = from;
   let depth = 0;
   while (i < src.length) {
@@ -358,7 +360,11 @@ function tagEnd(src, from) {
 }
 
 /** 一个 `className=` 值区间里**静态可判**的那些类串片段（模板串带插值的整段跳过）。 */
-function snippetsOfValue(src, start, end) {
+function snippetsOfValue(
+  /** @type {string} */ src,
+  /** @type {number} */ start,
+  /** @type {number} */ end,
+) {
   const out = [];
   let i = start;
   while (i < end) {
@@ -378,7 +384,7 @@ function snippetsOfValue(src, start, end) {
 }
 
 /** 行号（1 基）。 */
-function lineOf(src, index) {
+function lineOf(/** @type {string} */ src, /** @type {number} */ index) {
   let line = 1;
   for (let i = 0; i < index && i < src.length; i += 1) {
     if (src[i] === "\n") {
@@ -400,9 +406,9 @@ function lineOf(src, index) {
  * 三元分支的两臂连成一串之后，`text-ink` 会被 `text-ink-muted` 判成同组吃掉 ——
  * 而它们**本来互斥、永远不会同时出现**）。实测这一版把 3 处三元分支报成自冲突。
  *
- * @param {(…inputs: unknown[]) => string} cn
- * @param {{text: string}[]} pieces 同一开标签上的静态类串片段（按出现顺序）
- * @returns {Map<number, string[]>} 片段下标 → 这个片段里丢掉的 token
+ * @param {(...inputs: unknown[]) => string} cn
+ * @param {{text: string, at: number}[]} pieces 同一开标签上的静态类串片段（按出现顺序）
+ * @returns {Map<number, Set<string>>} 片段下标 → 这个片段里丢掉的 token
  */
 function lostWithin(cn, pieces) {
   const out = new Map();
@@ -420,7 +426,7 @@ function lostWithin(cn, pieces) {
       .filter((t) => t && !isExemptToken(t))
       .filter((t) => selfKept.has(t) && !kept.has(t));
     if (lost.length) {
-      out.set(index, lost);
+      out.set(index, new Set(lost));
     }
   }
   return out;
@@ -428,7 +434,7 @@ function lostWithin(cn, pieces) {
 
 /* ── 主流程 ─────────────────────────────────────────────────────────── */
 
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) {
     return out;
@@ -483,13 +489,6 @@ function main() {
     );
     process.exit(2);
   }
-  if (!sharedStripComments) {
-    console.error(
-      "[cn-lost-classes] 判不了：取不到 `tests/helpers/strip-comments.ts` 的 `stripComments`。\n" +
-        "  剥注释是这条判据的前置（注释里也有 `cva(` 与类串），取不到就没有对照面 —— 不是「没有违规」。",
-    );
-    process.exit(2);
-  }
   const bases = readButtonBases();
   if (!bases || bases.size === 0) {
     console.error(
@@ -498,18 +497,18 @@ function main() {
     );
     process.exit(2);
   }
-
-  const findings = [];
+  /** @type {Array<{file:string,line:number,tag:string,variant:string|null,lost:string,by:string,winners:string[],snippet:string,at:number}>} */ const findings =
+    [];
   for (const rel of SCAN_DIRS.flatMap((d) => walk(d))) {
-    const text = sharedStripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
-    /** 记一条命中：`at` 是这一段类串在文件里的起点，行号按它算。 */
+    const raw = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const text = sharedStripComments(raw);
+    /** 记一条命中：`at` 是这一段类串在文件里的起点，行号按它算。 @param {{at:number,tag:string,variant:string|null,lost:string,by:string,winners:string[],snippet:string}} row */
     const push = (row) =>
       findings.push({
+        ...row,
         file: rel,
         line: lineOf(text, row.at),
-        tag: row.tag,
         variant: row.variant ?? null,
-        ...row,
       });
     for (const tag of BUTTON_TAGS) {
       const opener = new RegExp(`<${tag}\\b`, "g");

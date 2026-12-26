@@ -13,7 +13,7 @@
         "test": "scripts/gates/check-type-assertion-executor.cjs（D 组「类型层断言的执行者（expectTypeOf）」）"
       },
       "baseline": {
-        "scripts/gates/check-type-assertion-executor.cjs": 41
+        "scripts/gates/check-type-assertion-executor.cjs": 42
       },
       "section": "11.20"
     },

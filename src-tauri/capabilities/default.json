@@ -15,6 +15,9 @@
     "allow-report-active-tasks",
     "allow-ack-exit-confirm",
     "allow-confirm-exit",
-    "allow-cancel-exit"
+    "allow-cancel-exit",
+    "allow-prepare-app-update",
+    "allow-mark-app-update-healthy",
+    "allow-get-app-update-rollback-state"
   ]
 }

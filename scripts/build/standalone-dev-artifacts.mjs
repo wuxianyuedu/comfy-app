@@ -208,6 +208,47 @@ export function stripDevArtifacts(dir, onRemoved, runtimeScripts) {
         .join(" / ")}）`,
     );
   }
+  /* P0-4 / 台账 7162：.map 属开发期产物，同这一刀删掉（上传后删漏的兜底，
+   * 防它随桌包出厂，含源码与 dev 机路径）。 */
+  const mapRemoved = stripSourceMaps(dir, onRemoved);
+  if (mapRemoved.length > 0) {
+    removed.push(`source map 剔除 ${String(mapRemoved.length)} 份`);
+  }
+  return removed;
+}
+
+/**
+ * 产物卫生兜底：删掉 `.next/static` 下残留的 `*.map`（P0-4 / 台账 7162）。
+ *
+ * 正常路径由 `next.config.js` 的 `withSentryConfig` 在上传 source map 后删 `.map`
+ * （`deleteSourcemapsAfterUpload`）；但 `build-desktop.mjs` 会把 `.next/static/*`
+ * 整份复制进桌包 static，一旦上传被跳过或删漏，`.map` 就会随包出厂。按后缀兜底删。
+ *
+ * @param {string} dir 产物目录（`.next/standalone` 或 `src-tauri/static`）
+ * @param {(name: string) => void} [onRemoved] 每删一份的回调（相对路径）
+ * @returns {string[]} 实际删掉的 `.map` 相对路径
+ */
+export function stripSourceMaps(dir, onRemoved) {
+  /** @type {string[]} */
+  const removed = [];
+  if (!existsSync(dir)) {
+    return removed;
+  }
+  /** @param {string} abs @param {string} rel */
+  const walk = (abs, rel) => {
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      const childAbs = join(abs, entry.name);
+      const childRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(childAbs, childRel);
+      } else if (entry.name.endsWith(".map")) {
+        rmSync(childAbs, { force: true });
+        removed.push(childRel);
+        onRemoved?.(childRel);
+      }
+    }
+  };
+  walk(dir, "");
   return removed;
 }
 

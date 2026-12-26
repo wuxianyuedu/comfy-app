@@ -11,6 +11,11 @@ import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { and, eq } from "drizzle-orm";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
+import {
+  readProductionEntities,
+  syncProductionEntities,
+  type ProductionEntitiesRead,
+} from "./production-entities";
 
 /** 写一条生产数据（按 proj_* upsert）的入参；JSON 列传对象，Drizzle 负责序列化。 */
 export type ProductionInput = {
@@ -100,6 +105,25 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   async getByProjectId(id: string): Promise<Production | null> {
     const rows = await db.select().from(production).where(eq(production.id, id)).limit(1);
     return rows[0] ?? null;
+  }
+
+  /** 新读面（FR-SR-03）：从 `scene` / `shot` 独立表读场景与镜头；表为空时回落旧 JSON。 */
+  async getEntitiesForUser(
+    userId: string,
+    id: string,
+    executor?: DbExecutor,
+  ): Promise<ProductionEntitiesRead | null> {
+    const exec = executor ?? db;
+    const row = await this.getForUser(userId, id, executor);
+    if (!row) {
+      return null;
+    }
+    return readProductionEntities(exec, id, { scenes: row.scenes, shots: row.shots });
+  }
+
+  /** 新读面的服务端受信路径（按项目 id，不经用户归属过滤）。 */
+  async getEntitiesByProjectId(id: string): Promise<ProductionEntitiesRead | null> {
+    return readProductionEntities(db, id);
   }
 
   /**
@@ -319,6 +343,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     id: string,
     patch: {
       characters?: unknown;
+      scenes?: unknown;
       scriptMarkdown?: string;
       /** 剧本评审位（FR-QA-07）：评审器写判定与轮次历史；工坊自动保存不传 = 不碰。 */
       scriptReview?: unknown;
@@ -332,8 +357,17 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     if (patch.characters !== undefined) {
       set.characters = parseJsonColumn("production.characters", patch.characters, id);
     }
-    if (patch.shots !== undefined) {
-      set.shots = parseJsonColumn("production.shots", patch.shots, id);
+    const parsedScenes =
+      patch.scenes === undefined
+        ? undefined
+        : parseJsonColumn("production.scenes", patch.scenes, id);
+    if (parsedScenes !== undefined) {
+      set.scenes = parsedScenes;
+    }
+    const parsedShots =
+      patch.shots === undefined ? undefined : parseJsonColumn("production.shots", patch.shots, id);
+    if (parsedShots !== undefined) {
+      set.shots = parsedShots;
     }
     if (patch.scriptReview !== undefined) {
       set.scriptReview = parseJsonColumn("production.scriptReview", patch.scriptReview, id);
@@ -343,6 +377,9 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .set(set)
       .where(and(eq(production.id, id), eq(production.userId, userId)))
       .returning({ id: production.id });
+    if (rows.length > 0 && (parsedScenes !== undefined || parsedShots !== undefined)) {
+      await syncProductionEntities(db, id, { scenes: parsedScenes, shots: parsedShots });
+    }
     return rows.length > 0;
   }
 
@@ -362,14 +399,19 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     if (patch.progress !== undefined) {
       set.progress = parseJsonColumn("production.progress", patch.progress, id);
     }
-    if (patch.shots !== undefined) {
-      set.shots = parseJsonColumn("production.shots", patch.shots, id);
+    const parsedShots =
+      patch.shots === undefined ? undefined : parseJsonColumn("production.shots", patch.shots, id);
+    if (parsedShots !== undefined) {
+      set.shots = parsedShots;
     }
     const rows = await db
       .update(production)
       .set(set)
       .where(and(eq(production.id, id), eq(production.userId, userId)))
       .returning({ id: production.id });
+    if (rows.length > 0 && parsedShots !== undefined) {
+      await syncProductionEntities(db, id, { shots: parsedShots });
+    }
     return rows.length > 0;
   }
 
@@ -389,6 +431,12 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .onConflictDoNothing({ target: production.id })
       .returning();
     if (inserted[0]) {
+      if (data.scenes !== undefined || data.shots !== undefined) {
+        await syncProductionEntities(exec, data.id, {
+          scenes: data.scenes === undefined ? undefined : inserted[0].scenes,
+          shots: data.shots === undefined ? undefined : inserted[0].shots,
+        });
+      }
       return inserted[0];
     }
     const existing = await exec
@@ -410,6 +458,12 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     const row = rows[0];
     if (!row) {
       throw new Error("production upsert 失败：update 未返回行");
+    }
+    if (data.scenes !== undefined || data.shots !== undefined) {
+      await syncProductionEntities(exec, data.id, {
+        scenes: data.scenes === undefined ? undefined : row.scenes,
+        shots: data.shots === undefined ? undefined : row.shots,
+      });
     }
     return row;
   }

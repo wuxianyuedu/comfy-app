@@ -69,7 +69,6 @@ export {
   MAX_LINE_CHARS,
   normalizeGaDisplayText,
 } from "./ci-ga-failure-log-shape.mjs";
-
 /** 正文里给日志读数的字节预算：平台硬上限的一半，剩下的留给症状 / 根因 / 出口。 */
 export const LOG_BODY_BUDGET = Math.floor(PULL_BODY_LIMIT / 2);
 
@@ -86,16 +85,9 @@ export const WINDOW_BUDGET = Math.min(
 );
 
 /**
- * 交给共享窗口函数之前，单行先压到这个字符数。
- *
- * `capStageWindow` 对「单行几 MB」按 500 字符步进逐次让位（与判决回读那一档同形），
- * 2 MB 的一行要跑 4000 轮 × 每轮一次全串字节计数 —— 那在立案这一跳（5 分钟 job 预算）
- * 上会表现为「卡死」。这里只做**前置形状归一**：长行截到可打印的长度并标出来，
- * 窗口算法本身仍只有 `capStageWindow` 一份（§12.18）。
- */
-
-/**
  * 把过长的单行压短并明示（形状归一，不替代窗口截断）。
+ * 单行上限 {MAX_LINE_CHARS} 由 `ci-ga-failure-log-shape.mjs` 统一导出，避免两处漂移；
+ * 窗口算法本身仍只有 `capStageWindow` 一份（§12.18）。
  *
  * @param {string} text 日志正文
  * @returns {string} 每行都不超过 {@link MAX_LINE_CHARS} 的正文

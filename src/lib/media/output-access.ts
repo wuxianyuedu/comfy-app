@@ -37,12 +37,34 @@ function filmIdOf(segment: string): string {
   return bare.startsWith("_tmp_") ? bare.slice("_tmp_".length) : bare;
 }
 
-/** 项目这一族的归属（素材格 `materials/<scope>` 与产物格 `projects/<pid>` 共用）：
- *  直接吃素材库那份三态判据（`~/lib/media/materials` 的 `materialScopeOwnership`），
- *  不在这里写第二份 —— 同一个「这个目录名是谁的」问两遍、两处答案不同，就是 A12
- *  修掉的那类形态。库里没有这一行 = 未登记的新画布，不算别人的。 */
-async function isForeignProjectScope(scope: string, userId: string) {
+async function isForeignProject(scope: string | undefined, userId: string): Promise<boolean> {
+  if (scope === undefined || scope === "") {
+    return false;
+  }
   return (await materialScopeOwnership(userId, scope)) === "foreign";
+}
+
+async function isForeignFilm(segment: string | undefined, userId: string): Promise<boolean> {
+  if (segment === undefined || segment === "" || UNSCOPED_PREFIXES.has(`films/${segment}`)) {
+    return false;
+  }
+  const row = await filmRepository.findById(filmIdOf(segment));
+  return !!row && row.userId !== userId;
+}
+
+async function isForeignTask(taskId: string, userId: string): Promise<boolean> {
+  const task = await taskRepository.findById(taskId);
+  return !!task && task.userId !== userId;
+}
+
+async function isForeignTypedTask(segments: Array<string>, userId: string): Promise<boolean> {
+  /* 媒体类型段出现就一定是三级布局；段数不够时它不可能是任务 id，
+   * 不能掉到下面按 "image" 去查任务表（会误判、还多一次无谓查询）。 */
+  if (segments.length < 4) {
+    return false;
+  }
+  const taskId = segments[3];
+  return taskId === undefined ? false : isForeignTask(taskId, userId);
 }
 
 /** 这条产物**能否被确定属于请求者之外的人**（`true` 就不该给读）。
@@ -56,37 +78,22 @@ export async function isForeignOwnedArtifact(
     return false;
   }
 
-  if (first === "materials") {
-    // materials/<scope>/<folder>/<file>：scope 就是项目 id（或 _shared）
-    return second !== undefined && second !== "" ? isForeignProjectScope(second, userId) : false;
+  if (first === "objects") {
+    /* CAS 对象是共享内容寻址存储（可能被多个项目 / 用户引用），单凭哈希无法判归属；
+     * 权限隔离由逻辑引用链负责（FR-TM-06 阶段 ③），这里绝不能把 "objects" 当任务 id 查表。 */
+    return false;
   }
-  if (first === "projects") {
-    // projects/<项目 id>/<任务 id>/…
-    return second !== undefined && second !== "" ? isForeignProjectScope(second, userId) : false;
+  if (first === "materials" || first === "projects") {
+    return isForeignProject(second, userId);
   }
   if (first === "films") {
-    if (second === undefined || second === "" || UNSCOPED_PREFIXES.has(`films/${second}`)) {
-      return false;
-    }
-    const row = await filmRepository.findById(filmIdOf(second));
-    return !!row && row.userId !== userId;
+    return isForeignFilm(second, userId);
   }
   /* 三级分类下的任务产物：image / <模型> / <模式> / <任务 id> / …。
    * 迁移前的旧平铺形状 `<任务 id>/…` 仍保留在下一支，两边都认得。 */
   if (MEDIA_TYPE_PREFIXES.has(first)) {
-    /* 媒体类型段出现就一定是三级布局；段数不够时它不可能是任务 id，
-     * 不能掉到下面按 "image" 去查任务表（会误判、还多一次无谓查询）。 */
-    if (segments.length < 4) {
-      return false;
-    }
-    const taskId = segments[3];
-    if (taskId === undefined) {
-      return false;
-    }
-    const task = await taskRepository.findById(taskId);
-    return !!task && task.userId !== userId;
+    return isForeignTypedTask(segments, userId);
   }
   // 其余落点是迁移前的 `<任务 id>/…`
-  const task = await taskRepository.findById(first);
-  return !!task && task.userId !== userId;
+  return isForeignTask(first, userId);
 }

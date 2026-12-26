@@ -138,3 +138,24 @@ describe("ModelTestView 三栏封顶滚动口径（#6528）", () => {
     expect(cls).toContain("xl:overflow-y-auto");
   });
 });
+
+describe("ModelTestView 资产按参数预填提示（FR-AL-04）", () => {
+  it("亮出来源资产名与预填检查提醒，用户能核对是哪张资产、哪些参数接不上", () => {
+    viewState.controller = {
+      ...viewState.controller,
+      reprintPrefill: {
+        inputs: { prompt: "霓虹雨夜", seed: "42" },
+        mode: "T2I",
+        sourceAssetId: "asset-1",
+        sourceAssetName: "雨夜街景.png",
+        warnings: ["工作流已不存在或不可用（wf-1）；参数已带入测试模型，请重选模型后再生成"],
+      },
+    };
+    renderView();
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("已从资产");
+    expect(status.textContent).toContain("雨夜街景.png");
+    expect(status.textContent).toContain("按参数预填");
+    expect(screen.getByRole("alert").textContent).toContain("工作流已不存在或不可用");
+  });
+});

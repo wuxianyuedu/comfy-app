@@ -19,7 +19,8 @@ export type FarmDispatchExtras = Partial<
   >
 >;
 
-type DispatchRepoLike = Pick<TaskRepoImpl, "claimNextQueued"> & FarmDispatchExtras;
+/** 领活派发所需的仓储方法（真实仓储带配额扩展，旧 fake 可缺省）。 */
+export type DispatchRepoLike = Pick<TaskRepoImpl, "claimNextQueued"> & FarmDispatchExtras;
 
 export async function claimNextForDispatch(
   repo: DispatchRepoLike,

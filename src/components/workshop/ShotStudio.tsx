@@ -38,6 +38,7 @@ const ShotInspectorPanel = ({
     gachaShot: (shot: Shot, count: number) => Promise<void>;
     generateShot: (shot: Shot) => Promise<string | null>;
     onCancelShot: (shot: Shot) => void;
+    onNotice: (message: string) => void;
     patchShot: (id: string, patch: Partial<Shot>) => void;
     setReviewShotId: (id: string | null) => void;
   };
@@ -51,12 +52,14 @@ const ShotInspectorPanel = ({
     isLocal: boolean;
     modelReady: boolean;
     progress: number;
+    projectId: string;
     scenes: Array<Scene>;
     selectedShot: Shot;
     shots: Array<Shot>;
   };
 }) => {
-  const { editedRef, gachaShot, generateShot, onCancelShot, patchShot, setReviewShotId } = actions;
+  const { editedRef, gachaShot, generateShot, onCancelShot, onNotice, patchShot, setReviewShotId } =
+    actions;
   const {
     busyCount,
     characters,
@@ -67,6 +70,7 @@ const ShotInspectorPanel = ({
     isLocal,
     modelReady,
     progress,
+    projectId,
     scenes,
     selectedShot,
     shots,
@@ -95,6 +99,7 @@ const ShotInspectorPanel = ({
       onGenerate={(s) => {
         void generateShot(s);
       }}
+      onNotice={onNotice}
       onOpenReview={(s) => {
         setReviewShotId(s.id);
       }}
@@ -112,6 +117,7 @@ const ShotInspectorPanel = ({
         patchShot(id, { segments });
       }}
       progress={progress}
+      projectId={projectId}
       scenes={scenes}
       shot={selectedShot}
     />
@@ -259,6 +265,7 @@ export const ShotStudio = (props: Props) => {
                 gachaShot,
                 generateShot,
                 onCancelShot,
+                onNotice,
                 patchShot,
                 setReviewShotId,
               }}
@@ -272,6 +279,7 @@ export const ShotStudio = (props: Props) => {
                 isLocal,
                 modelReady: selectedCandidate !== null,
                 progress: progress[selectedShot.id] ?? 0,
+                projectId,
                 scenes,
                 selectedShot,
                 shots,

@@ -23,7 +23,11 @@ import {
   artifactDirDisplay,
   artifactDiskPath,
   artifactUrl,
+  casArtifactUrl,
+  casObjectDiskPath,
+  generatedPreviousRoots,
   generatedRoot,
+  isSha256Hex,
   filmBgmRoot,
   filmsRoot,
   isWithinGeneratedRoot,
@@ -73,6 +77,96 @@ describe("generatedRoot", () => {
       const root = generatedRoot("/srv/app");
       expect(materialsRoot(root)).toBe(path.join(root, "materials"));
       expect(artifactDiskPath("/api/generated/a.png", root)).toBe(path.join(root, "a.png"));
+    });
+  });
+
+  describe("data/storage.json 存储根配置与 previousRoots", () => {
+    const tempDirs: Array<string> = [];
+    const originalRoot = process.env.COMFYAPP_GENERATED_ROOT;
+
+    function makeAppRoot(): string {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "storage-root-paths-"));
+      tempDirs.push(dir);
+      return dir;
+    }
+
+    function writeConfig(appRoot: string, payload: unknown): void {
+      fs.mkdirSync(path.join(appRoot, "data"), { recursive: true });
+      fs.writeFileSync(path.join(appRoot, "data", "storage.json"), JSON.stringify(payload), "utf8");
+    }
+
+    afterEach(() => {
+      if (originalRoot === undefined) {
+        delete process.env.COMFYAPP_GENERATED_ROOT;
+      } else {
+        process.env.COMFYAPP_GENERATED_ROOT = originalRoot;
+      }
+      for (const dir of tempDirs.splice(0)) {
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      }
+    });
+
+    it("优先级：COMFYAPP_GENERATED_ROOT > data/storage.json root > 默认 generated；相对路径按 appRoot", () => {
+      const appRoot = makeAppRoot();
+      delete process.env.COMFYAPP_GENERATED_ROOT;
+      expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "generated"));
+
+      writeConfig(appRoot, {
+        root: "shared/primary",
+        previousRoots: ["../old-root", "shared/primary", "fallback"],
+      });
+      expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "shared/primary"));
+      expect(generatedPreviousRoots(appRoot)).toEqual([
+        path.resolve(appRoot, "../old-root"),
+        path.resolve(appRoot, "fallback"),
+      ]);
+
+      process.env.COMFYAPP_GENERATED_ROOT = "recovery/local";
+      expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "recovery/local"));
+    });
+
+    it("配置损坏且没有环境变量恢复出口时抛错；设置环境变量后可恢复", () => {
+      const appRoot = makeAppRoot();
+      delete process.env.COMFYAPP_GENERATED_ROOT;
+      fs.mkdirSync(path.join(appRoot, "data"), { recursive: true });
+      fs.writeFileSync(path.join(appRoot, "data", "storage.json"), "{ broken", "utf8");
+      expect(() => generatedRoot(appRoot)).toThrow(/COMFYAPP_GENERATED_ROOT/);
+
+      process.env.COMFYAPP_GENERATED_ROOT = "recovery/local";
+      expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "recovery/local"));
+    });
+
+    it("artifactDiskPath 新文件落主根、历史文件从 previousRoots 只读回退，且新写根仍是主根", () => {
+      const appRoot = makeAppRoot();
+      const primary = path.join(appRoot, "new-root");
+      const previous = path.join(appRoot, "old-root");
+      fs.mkdirSync(primary, { recursive: true });
+      fs.mkdirSync(previous, { recursive: true });
+      fs.writeFileSync(path.join(primary, "fresh.png"), "new");
+      fs.writeFileSync(path.join(previous, "legacy.png"), "old");
+      fs.writeFileSync(path.join(primary, "same.png"), "primary");
+      fs.writeFileSync(path.join(previous, "same.png"), "previous");
+      writeConfig(appRoot, {
+        root: path.relative(appRoot, primary),
+        previousRoots: [path.relative(appRoot, previous)],
+      });
+      delete process.env.COMFYAPP_GENERATED_ROOT;
+
+      expect(generatedRoot(appRoot)).toBe(primary);
+      expect(generatedPreviousRoots(appRoot)).toEqual([previous]);
+      expect(artifactDiskPath("/api/generated/fresh.png", primary, [previous])).toBe(
+        path.join(primary, "fresh.png"),
+      );
+      expect(artifactDiskPath("/api/generated/legacy.png", primary, [previous])).toBe(
+        path.join(previous, "legacy.png"),
+      );
+      expect(artifactDiskPath("/api/generated/same.png", primary, [previous])).toBe(
+        path.join(primary, "same.png"),
+      );
+      expect(artifactDiskPath("/api/generated/../../outside.png", primary, [previous])).toBeNull();
+      expect(artifactDiskPath("/api/generated/legacy.png", primary, [primary, previous])).toBe(
+        path.join(previous, "legacy.png"),
+      );
     });
   });
 
@@ -219,6 +313,67 @@ describe("artifactDiskPath —— 写侧与读侧必须落在同一个文件上"
 
   it("同级 generatedX 不算根内：判据带 path.sep 边界", () => {
     expect(artifactDiskPath("/api/generated../x", root)).toBeNull();
+  });
+
+  it("CAS 逻辑地址解析到 objects/sha256/<前两位>/<完整 sha256>", () => {
+    const hash = "ab".repeat(32);
+    const url = `/api/generated/objects/sha256/ab/${hash}`;
+    expect(artifactDiskPath(url, root)).toBe(path.join(root, "objects", "sha256", "ab", hash));
+  });
+
+  it("非规范 CAS 形状（非 64 位小写 hex / 前缀不符 / 段数不对 / 穿越）→ null", () => {
+    expect(
+      artifactDiskPath(`/api/generated/objects/sha256/ab/${"AB".repeat(32)}`, root),
+    ).toBeNull();
+    expect(
+      artifactDiskPath(`/api/generated/objects/sha256/cd/${"ab".repeat(32)}`, root),
+    ).toBeNull();
+    expect(artifactDiskPath("/api/generated/objects/sha256/ab", root)).toBeNull();
+    expect(artifactDiskPath("/api/generated/objects/sha256/ab/../x", root)).toBeNull();
+  });
+});
+
+describe("CAS 对象的主根与 previousRoots 只读回退", () => {
+  const hash = "cd".repeat(32);
+  const url = `/api/generated/objects/sha256/cd/${hash}`;
+
+  it("主根没有时从 previousRoots 读旧 CAS 对象；主根优先；跳过重复主根", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cas-prev-root-"));
+    try {
+      const primary = path.join(tmp, "primary");
+      const previous = path.join(tmp, "previous");
+      fs.mkdirSync(primary, { recursive: true });
+      fs.mkdirSync(path.join(previous, "objects", "sha256", "cd"), { recursive: true });
+      const oldObject = path.join(previous, "objects", "sha256", "cd", hash);
+      fs.writeFileSync(oldObject, "old-cas");
+      expect(artifactDiskPath(url, primary, [primary, previous])).toBe(oldObject);
+      expect(artifactDiskPath(url, primary, [previous])).toBe(oldObject);
+
+      const primaryObject = path.join(primary, "objects", "sha256", "cd", hash);
+      fs.mkdirSync(path.dirname(primaryObject), { recursive: true });
+      fs.writeFileSync(primaryObject, "new-cas");
+      expect(artifactDiskPath(url, primary, [previous])).toBe(primaryObject);
+      expect(artifactDiskPath(url, primary, [])).toBe(primaryObject);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+});
+
+describe("CAS 地址与磁盘路径唯一出口", () => {
+  const hash = "0123456789abcdef".repeat(4);
+
+  it("casArtifactUrl 拼出规范逻辑地址；非法哈希抛错", () => {
+    expect(casArtifactUrl(hash)).toBe(`/api/generated/objects/sha256/01/${hash}`);
+    expect(() => casArtifactUrl("AB".repeat(32))).toThrow("哈希不合法");
+    expect(() => casArtifactUrl("short")).toThrow("哈希不合法");
+  });
+
+  it("casObjectDiskPath 与地址同源；非法哈希返回 null", () => {
+    expect(casObjectDiskPath(hash, ROOT)).toBe(path.join(ROOT, "objects", "sha256", "01", hash));
+    expect(casObjectDiskPath("short", ROOT)).toBeNull();
+    expect(isSha256Hex(hash)).toBe(true);
+    expect(isSha256Hex(hash.toUpperCase())).toBe(false);
   });
 });
 

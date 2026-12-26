@@ -31,6 +31,40 @@ export function artifactUrl(segments: ReadonlyArray<string | number>): string {
   return `${ARTIFACT_URL_PREFIX}/${segments.join("/")}`;
 }
 
+/** 内容寻址对象库的固定段（FR-TM-06）：`objects/sha256/<前两位>/<完整 sha256>`。 */
+export const CAS_OBJECTS_SUBDIR = "objects";
+export const CAS_ALGORITHM = "sha256";
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+/** 64 位小写十六进制 SHA-256 是 CAS 唯一对象名（不依赖大小写或 Unicode 规范化）。 */
+export function isSha256Hex(value: unknown): value is string {
+  return typeof value === "string" && SHA256_HEX_RE.test(value);
+}
+
+/** CAS 逻辑地址：`/api/generated/objects/sha256/<前两位>/<完整 sha256>`（无扩展名）。 */
+export function casArtifactUrl(sha256: string): string {
+  if (!isSha256Hex(sha256)) {
+    throw new Error("CAS 对象哈希不合法（须为 64 位小写十六进制）");
+  }
+  return artifactUrl([CAS_OBJECTS_SUBDIR, CAS_ALGORITHM, sha256.slice(0, 2), sha256]);
+}
+
+/** 把路径段还原为 CAS 哈希；段数不对、前缀不符、非 64 位小写 hex、前两位不一致一律 null。 */
+export function casSha256FromSegments(segments: ReadonlyArray<string>): string | null {
+  if (
+    segments.length !== 4 ||
+    segments[0] !== CAS_OBJECTS_SUBDIR ||
+    segments[1] !== CAS_ALGORITHM
+  ) {
+    return null;
+  }
+  const sha256 = segments[3];
+  if (!isSha256Hex(sha256) || segments[2] !== sha256.slice(0, 2)) {
+    return null;
+  }
+  return sha256;
+}
+
 import type { ArtifactTaxonomy } from "./artifact-taxonomy";
 
 /** 任务产物的唯一形状：`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`。

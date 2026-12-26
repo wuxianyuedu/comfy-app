@@ -9,6 +9,6 @@
  * `CreateProcess` 的整条命令行上限是 32767，这里取 **24000**：留给 node 自身、
  * vitest 入口、`run --maxWorkers=4` 这些固定段的余量，也避免将来有人在
  * 外面再套一层 shell 时直接顶穿。数字本身不是判据，**「不丢用例」**才是 ——
- * `tests/hook-affected-launch.test.ts` 判的是分块后并集等于输入且每块不超预算。
+ * `tests/affected-launch/（按 describe 组拆分的多份）` 判的是分块后并集等于输入且每块不超预算。
  */
 export const SAFE_ARGV_BUDGET = 24_000;

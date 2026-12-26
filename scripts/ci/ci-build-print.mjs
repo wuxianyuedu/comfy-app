@@ -28,6 +28,7 @@
  * 消费方仍从 `ci-build-readout.mjs` 导入（那一份按既有写法转发），消费口一字不改。
  */
 import { downstreamSkipped, progressReadout } from "./ci-build-classify.mjs";
+import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
 import { stripAnsi } from "./ci-ansi.mjs";
 
 /** 诊断摘要里单行的最大字符数：避免超长行把终端刷屏（保留行号与可读前缀）。 */
@@ -132,7 +133,7 @@ export function stageLogExcerpt(text, opts = {}) {
       continue;
     }
     const cleaned = cleanLine(line);
-    if (FAILURE_ANCHORS.some((re) => re.test(cleaned))) {
+    if (FAILURE_ANCHORS.some((re) => re.test(cleaned)) || isFailureEvidenceLine(cleaned)) {
       anchors.push({ line: i + 1, text: cleaned });
     } else if (FAILURE_MARKERS.some((re) => re.test(cleaned))) {
       loose.push({ line: i + 1, text: cleaned });

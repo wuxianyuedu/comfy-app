@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:零消费导出扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 零消费导出扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.16。
  *
@@ -125,12 +124,12 @@ const WALK_SKIP_DIRS = new Set(["node_modules", ".next", ".git"]);
  * 写在 `try` 之外 —— 共享枚举改走 `withFileTypes`，同一次 `readdir` 就带回类型，不多一次
  * 会失败的 syscall（口径与两种窗口都在 `gate-scan-read.cjs`）。
  */
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   out.push(...walkForScan(dir, CORPUS_FILE_RE, { skipDirs: WALK_SKIP_DIRS }));
   return out;
 }
 
-function toPosix(p) {
+function toPosix(/** @type {string} */ p) {
   return p.split(path.sep).join("/");
 }
 
@@ -140,7 +139,7 @@ function toPosix(p) {
  * 刻意不认 `type` / `interface`（见头注），也不认 `export *`（转发形态，
  * 真正是否被消费由被转发模块自己判）。
  */
-function exportedValues(src) {
+function exportedValues(/** @type {string} */ src) {
   const out = [];
   const re =
     /^export\s+(?:declare\s+)?(?:async\s+)?(?:function|const|let|var|class|enum)\s+(?<name>[A-Za-z_$][\w$]*)/gm;
@@ -160,10 +159,7 @@ function exportedValues(src) {
       if (!seg) {
         continue;
       }
-      const alias = seg
-        .split(/\s+as\s+/)
-        .pop()
-        .trim();
+      const alias = (seg.split(/\s+as\s+/).pop() ?? "").trim();
       if (/^[A-Za-z_$][\w$]*$/.test(alias)) {
         out.push(alias);
       }
@@ -174,7 +170,7 @@ function exportedValues(src) {
 }
 
 /** 模块标识串：把所有可能的 import 写法归一成同一把钥匙。 */
-function moduleKeys(absPathNoExt) {
+function moduleKeys(/** @type {string} */ absPathNoExt) {
   const rel = toPosix(path.relative(ROOT, absPathNoExt));
   const keys = new Set([rel, `./${path.posix.basename(rel)}`]);
   // `~/lib/x/y` 与 `@/lib/x/y` 两种别名都归一到 `src/lib/x/y`
@@ -187,7 +183,7 @@ function moduleKeys(absPathNoExt) {
 }
 
 /** 从源码抽出**归一后的 import 说明符**（与旧 `importsModule` 同一过滤 + 归一）。 */
-function normalizeSpec(spec, fromFile) {
+function normalizeSpec(/** @type {string} */ spec, /** @type {string} */ fromFile) {
   if (!spec) {
     return "";
   }
@@ -207,7 +203,7 @@ function normalizeSpec(spec, fromFile) {
   return rel.startsWith("..") || rel === "" ? "" : rel;
 }
 
-function importSpecs(src, fromFile) {
+function importSpecs(/** @type {string} */ src, /** @type {string} */ fromFile) {
   const out = [];
   for (const im of parseImports(src)) {
     if (/^type\s/.test(im.clause) || im.unresolved) {
@@ -221,7 +217,7 @@ function importSpecs(src, fromFile) {
   return out;
 }
 
-function wildcardSpecs(src, fromFile) {
+function wildcardSpecs(/** @type {string} */ src, /** @type {string} */ fromFile) {
   const out = [];
   for (const im of parseImports(src)) {
     if (!im.clause.startsWith("export *") || im.unresolved) {
@@ -236,7 +232,7 @@ function wildcardSpecs(src, fromFile) {
 }
 
 /** 归一说明符集合是否命中某模块的钥匙（复刻旧 `importsModule` 的三分支模糊匹配）。 */
-function specsImport(specs, wantedKeys) {
+function specsImport(/** @type {string[]} */ specs, /** @type {Iterable<string>} */ wantedKeys) {
   for (const norm of specs) {
     for (const key of wantedKeys) {
       if (norm === key || key.endsWith(norm) || norm.endsWith(key)) {
@@ -264,7 +260,9 @@ let vanishedFiles = 0;
 
 /** 生产语料预加载：每份文件的词元集与归一后的 import 说明符。 */
 const PROD_FILES = (() => {
+  /** @type {Array<{rel: string, tokens: Set<string>, tokenFreq: Map<string, number>, specs: string[], wildcards: string[]}>} */
   const records = [];
+  /** @type {string[]} */
   const files = [];
   for (const r of USAGE_ROOTS) {
     walk(path.join(ROOT, r), files);
@@ -299,8 +297,9 @@ const PROD_FILES = (() => {
  *  覆盖 tests/ 与地基层内的测试文件（去重）——与旧 `testConsumersOf` 的取集合一致。 */
 const TEST_FILES = (() => {
   const seen = new Set();
+  /** @type {{rel: string, tokens: Set<string>, specs: string[]}[]} */
   const list = [];
-  const push = (file) => {
+  const push = (/** @type {string} */ file) => {
     const abs = path.resolve(file);
     if (seen.has(abs)) {
       return;
@@ -335,7 +334,7 @@ const TEST_FILES = (() => {
 
 /** 该模块的「消费测试文件」：① 同基名直连测试（存在即算，旧语义）∪ ② import 了它的测试。
  *  返回其词元并集所在的文件列表；调用方按符号名查词元是否命中。 */
-function matchedTestFilesOf(relPath) {
+function matchedTestFilesOf(/** @type {string} */ relPath) {
   const base = relPath.replace(/\.tsx?$/, "");
   const wanted = moduleKeys(path.join(ROOT, base));
   const directRel = new Set();
@@ -356,7 +355,7 @@ function matchedTestFilesOf(relPath) {
 
 /** 某符号在**导入了它所在模块的**生产文件里出现几次（按 import 说明符建图；
  *  `export *` 桶再导出沿图传递，不把无关文件里的字符串 / 属性名 / 同名导出算成消费）。 */
-function prodMentions(relPath, name) {
+function prodMentions(/** @type {string} */ relPath, /** @type {string} */ name) {
   const seen = new Set([relPath]);
   const queue = [relPath];
   let count = 0;
@@ -392,7 +391,7 @@ function prodMentions(relPath, name) {
 }
 
 /** 判定一个符号是否零消费，返回判定依据（供 `--verify` 打印）。 */
-function classify(relPath, name) {
+function classify(/** @type {string} */ relPath, /** @type {string} */ name) {
   const prod = prodMentions(relPath, name);
   // 声明处自己也贡献 1 次计数；生产侧除声明外无人提及才继续看测试。
   if (prod > 0) {
@@ -445,6 +444,10 @@ function collect() {
 function main() {
   if (verifyArg) {
     const [relPath, name] = verifyArg.split("#");
+    if (!relPath || !name) {
+      console.log("✗ --verify 需要 <相对路径>#<导出名>");
+      process.exit(1);
+    }
     const abs = path.join(ROOT, relPath);
     if (!fs.existsSync(abs)) {
       console.log(`✗ ${relPath} 不存在`);

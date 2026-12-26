@@ -6,9 +6,10 @@ import type { JsonColumnType } from "./json-columns";
  * 故只新增表、绝不改 `production` 的 `characters`/`shots` 列（走 `db:generate` + `db:migrate`）；`character` 对齐 `workshop/types.ts`。
  */
 
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { relations, sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
 import { cuid, dateNotNull, user } from "./schema-common";
+import { production } from "./schema-workshop";
 
 export const series = sqliteTable(
   "series",
@@ -96,6 +97,144 @@ export const episode = sqliteTable(
     // 不传号），唯一索引兜住并发与显式传号撞号的路径。
     uniqueIndex("episode_season_number_uniq").on(t.seasonId, t.episodeNumber),
     uniqueIndex("episode_project_uniq").on(t.projectId),
+  ],
+);
+
+/**
+ * 项目场景实体（FR-SR-03 项目内 JSON 列逐项迁移）：字段对齐 `production.scenes[]`
+ * 的 `Scene` 形状（`src/lib/workshop/types.ts`），`projectId` 指回 `production.id`，
+ * `episodeId` 可空指回 `episode.id`（未归属剧集的项目为 NULL）。
+ * `data` 保留原始场景快照（逐字段相等 + 未显式列出的扩展字段不丢）；`sortIndex`
+ * 保留数组顺序，读侧按它还原 `production.scenes`。
+ */
+export const scene = sqliteTable(
+  "scene",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("projectId")
+      .notNull()
+      .references(() => production.id, { onDelete: "cascade" }),
+    episodeId: text("episodeId").references(() => episode.id, { onDelete: "set null" }),
+    heading: text("heading").notNull().default(""),
+    location: text("location").notNull().default(""),
+    time: text("time").notNull().default(""),
+    action: text("action").notNull().default(""),
+    dialogue: text("dialogue").notNull().default(""),
+    shotCount: integer("shotCount").notNull().default(0),
+    sortIndex: integer("sortIndex").notNull().default(0),
+    data: text("data", { mode: "json" })
+      .notNull()
+      .default(sql`'{}'`)
+      .$type<JsonColumnType<"scene.data">>(),
+    createdAt: dateNotNull("createdAt")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: dateNotNull("updatedAt")
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("scene_project_sort_idx").on(t.projectId, t.sortIndex),
+    index("scene_episode_idx").on(t.episodeId),
+  ],
+);
+
+/**
+ * 项目镜头实体（FR-SR-03）：字段对齐 `production.shots[]` 的 `Shot` 形状，
+ * `sceneId` 外键指向 `scene.id`（未匹配场景的 `""` 落库为 NULL，读侧还原空串），
+ * `index` 是镜号排序列；`approved` / `status` 独立成列供按镜查询与筛选。
+ * `data` 保留原始镜头快照（逐字段相等 + 未显式列出的扩展字段不丢）。
+ */
+export const shot = sqliteTable(
+  "shot",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("projectId")
+      .notNull()
+      .references(() => production.id, { onDelete: "cascade" }),
+    episodeId: text("episodeId").references(() => episode.id, { onDelete: "set null" }),
+    sceneId: text("sceneId").references(() => scene.id, { onDelete: "set null" }),
+    index: integer("index").notNull().default(0),
+    sortIndex: integer("sortIndex").notNull().default(0),
+    sceneHeading: text("sceneHeading").notNull().default(""),
+    shotType: text("shotType").notNull().default("medium"),
+    cameraMove: text("cameraMove"),
+    description: text("description").notNull().default(""),
+    promptHints: text("promptHints", { mode: "json" }).$type<JsonColumnType<"shot.promptHints">>(),
+    negativeHints: text("negativeHints", { mode: "json" }).$type<
+      JsonColumnType<"shot.negativeHints">
+    >(),
+    characterIds: text("characterIds", { mode: "json" })
+      .notNull()
+      .default(sql`'[]'`)
+      .$type<JsonColumnType<"shot.characterIds">>(),
+    skillSlug: text("skillSlug"),
+    promptOverridden: integer("promptOverridden", { mode: "boolean" }),
+    status: text("status").notNull().default("idle"),
+    taskId: text("taskId"),
+    imageUrl: text("imageUrl"),
+    referenceImages: text("referenceImages", { mode: "json" }).$type<
+      JsonColumnType<"shot.referenceImages">
+    >(),
+    referenceRoles: text("referenceRoles", { mode: "json" }).$type<
+      JsonColumnType<"shot.referenceRoles">
+    >(),
+    dialogue: text("dialogue"),
+    voice: text("voice", { mode: "json" }).$type<JsonColumnType<"shot.voice">>(),
+    audioUrl: text("audioUrl"),
+    approved: integer("approved", { mode: "boolean" }),
+    review: text("review", { mode: "json" }).$type<JsonColumnType<"shot.review">>(),
+    videoQC: text("videoQC", { mode: "json" }).$type<JsonColumnType<"shot.videoQC">>(),
+    previewUrl: text("previewUrl"),
+    motion: text("motion"),
+    duration: real("duration"),
+    transition: text("transition"),
+    clipStatus: text("clipStatus"),
+    clipUrl: text("clipUrl"),
+    videoVia: text("videoVia"),
+    lipSyncNotice: text("lipSyncNotice"),
+    lipSync: text("lipSync"),
+    segments: text("segments", { mode: "json" }).$type<JsonColumnType<"shot.segments">>(),
+    anchors: text("anchors", { mode: "json" }).$type<JsonColumnType<"shot.anchors">>(),
+    continuityFromShotId: text("continuityFromShotId"),
+    coverageFromShotId: text("coverageFromShotId"),
+    coveragePreset: text("coveragePreset"),
+    screenDirection: text("screenDirection"),
+    axisSide: text("axisSide"),
+    actionBeat: text("actionBeat"),
+    dialogueTiming: text("dialogueTiming"),
+    soundMood: text("soundMood"),
+    notes: text("notes"),
+    cameraFocalLength: real("cameraFocalLength"),
+    reworkHistory: text("reworkHistory", { mode: "json" }).$type<
+      JsonColumnType<"shot.reworkHistory">
+    >(),
+    clipTaskId: text("clipTaskId"),
+    params: text("params", { mode: "json" })
+      .notNull()
+      .default(sql`'{}'`)
+      .$type<JsonColumnType<"shot.params">>(),
+    prompt: text("prompt").notNull().default(""),
+    negativePrompt: text("negativePrompt").notNull().default(""),
+    data: text("data", { mode: "json" })
+      .notNull()
+      .default(sql`'{}'`)
+      .$type<JsonColumnType<"shot.data">>(),
+    createdAt: dateNotNull("createdAt")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: dateNotNull("updatedAt")
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("shot_project_index_idx").on(t.projectId, t.index),
+    index("shot_scene_idx").on(t.sceneId),
+    index("shot_episode_idx").on(t.episodeId),
+    index("shot_status_idx").on(t.status),
+    index("shot_task_idx").on(t.taskId),
   ],
 );
 
@@ -189,6 +328,8 @@ export const seriesAsset = sqliteTable(
     name: text("name").notNull(),
     /** 别名 / 变体名（同义引用，创作时用任一名字指到同一资产）。 */
     alias: text("alias"),
+    /** 镜头模板引用（FR-SR-03）：`kind = "shot"` 时直接指向 `shot.id`（引用而非拷贝）。 */
+    shotId: text("shotId").references(() => shot.id, { onDelete: "set null" }),
     /** 资产正文：风格锚配置 / 场景设定 / 镜头模板（外来 JSON，逐字段消费时校验）。 */
     data: text("data", { mode: "json" })
       .notNull()
@@ -206,6 +347,7 @@ export const seriesAsset = sqliteTable(
   },
   (t) => [
     index("series_asset_series_idx").on(t.seriesId),
+    index("series_asset_shot_idx").on(t.shotId),
     uniqueIndex("series_asset_series_kind_name_uniq").on(t.seriesId, t.kind, t.name),
   ],
 );
@@ -282,3 +424,7 @@ export type SeriesAsset = InferSelectModel<typeof seriesAsset>;
 export type EpisodeAsset = InferSelectModel<typeof episodeAsset>;
 export type SeriesAssetInsert = InferInsertModel<typeof seriesAsset>;
 export type EpisodeAssetInsert = InferInsertModel<typeof episodeAsset>;
+export type SceneEntity = InferSelectModel<typeof scene>;
+export type ShotEntity = InferSelectModel<typeof shot>;
+export type SceneEntityInsert = InferInsertModel<typeof scene>;
+export type ShotEntityInsert = InferInsertModel<typeof shot>;

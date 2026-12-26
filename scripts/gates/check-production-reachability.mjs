@@ -6,6 +6,9 @@
  * 引用的非测试模块必须登记在 `scripts/gates/.production-reachability-registry.json` 里
  * （删除 / 接上入口 / 显式登记三选一）。未经登记的新增即红。
  *
+ * Next 入口包含 `instrumentation.ts`（服务端 register）与 `instrumentation-client.ts`
+ * （Next 16 自己加载的客户端入口，不经 register，见 `next/dist/lib/require-instrumentation-client.js`）。
+ *
  * 用法：
  *   node scripts/gates/check-production-reachability.mjs           # 硬闸（未登记候选即红）
  *   node scripts/gates/check-production-reachability.mjs --report  # 只读读数（恒退 0）
@@ -20,7 +23,7 @@ import { parseImports, resolveLocal, stripComments } from "./scan/module-graph.m
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const REGISTRY_REL = "scripts/gates/.production-reachability-registry.json";
 const NEXT_ENTRY_RE =
-  /(?:^|\/)(?:page|route|layout|template|not-found|error|global-error|loading|default|instrumentation|opengraph-image|icon|sitemap|robots|manifest)\.(?:tsx?|jsx?)$/;
+  /(?:^|\/)(?:page|route|layout|template|not-found|error|global-error|loading|default|instrumentation|instrumentation-client|opengraph-image|icon|sitemap|robots|manifest)\.(?:tsx?|jsx?)$/;
 /** 运行时按字符串路径加载的模块（不是 import 边，但是生产入口）。 */
 const DYNAMIC_ENTRY_RE = /^src\/server\/codefilm\/three-page-script\.tsx?$/;
 const CLI_ROOTS = ["scripts", "tools", "e2e", ".storybook"];

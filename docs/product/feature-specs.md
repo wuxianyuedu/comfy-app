@@ -1376,7 +1376,8 @@
   **生成耗时**（ISSUE #5115）。提示词这类
   长文案行定高 + 纵向滚动，完整文案始终在 DOM 里。
   弹窗内**没有编辑性入口**（#4841）：评分 / 收藏行与「放大 / 局部重绘」面板
-  已撤走（分别见 FR-QA-08 / FR-QA-09），重试走任务卡（FR-GN-05 的带参预填）。
+  已撤走（分别见 FR-QA-08 / FR-QA-09；带修改的重跑入口现位于镜头编辑器
+  「局部重绘与放大」分区），重试走任务卡（FR-GN-05 的带参预填）。
 - 落点：`src/components/studio/history/HistoryDetailModal.tsx`、
   `src/components/studio/history/history-detail-derive.ts`
 
@@ -2599,7 +2600,7 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚（启动失败 N 次自动回退）不在本条，见 `docs/guides/PRODUCTION-GAPS.md` F9。
+  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
   `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、
   `.github/workflows/package-desktop.yml`、`docs/guides/PRODUCTION-GAPS.md`（P0-2 / F9）
@@ -2643,9 +2644,8 @@
 > **系列角色库已实现（#2508）**：`character` / `episode_character` 两表 + 系列角色库 router
 > （角色 CRUD / 本集关联）+ 项目主页「系列角色库」面板 + 与 `production.characters` 的
 > 双向同步（提升 / 注入，按 `name` 幂等合并）。
-> 镜头目前仍是 `production` 的 JSON 列（破坏性抽取走 `db:migrate`，单列处理）。
-> 风格锚 / 场景库也尚未实体化（前者仅 `series.styleSlug` 档位引用，后者仍是
-> `production.scenes` JSON 列），见 FR-SR-03 的部分实现。
+> 项目内场景与镜头已拆入独立表（`scene` / `shot`，外键 + 双写 + 存量回填），
+> 系列级风格锚 / 场景 / 镜头模板见 FR-SR-03 的 `seriesAsset` 实体表。
 
 #### FR-SR-01 系列（Series）实体与层级
 
@@ -2684,8 +2684,9 @@
 
 #### FR-SR-03 跨集资产复用（角色库 / 风格锚 / 场景库）
 
-- 状态：角色库已实现（#2508 实体化 + #2801 引用提示 / 反向查询）；风格锚 / 场景 /
-  镜头模板实体表与集引用已上线（ISSUE #5215），旧 JSON 列数据可逐项录入迁移
+- 状态：角色库已实现（实体化 + 引用提示 / 反向查询）；风格锚 / 场景 /
+  镜头模板实体表与集引用已上线；项目内场景与镜头已迁移为 `scene` / `shot`
+  独立表（双写期 + 存量回填脚本 + 镜头模板直接引用 `shot` 行）
 - 需求：角色、风格、场景成为**可被多集引用**的实体（引用，不是拷贝）。
 - 行为与验收：① 在 B 集引用 A 集的角色后，改 A 集角色卡时给出「该角色被 N 集引用」的提示，
   **不静默改**（改了别的集会跟着变，这件事必须让操作者看见）；**已达标**：角色库面板聚焦
@@ -2706,6 +2707,12 @@
   （列出 / 新建 / 引用 / 解除引用 / 角色提升 / 加入资产库）；会话 `visualBible` / `negativeExtra`
   经 `workshop_set_meta` 写入后并进提示词与成片；`create_session` / `run.start` / CLI `--episode`
   支持把项目挂到 `episodeId`，成片经 `episode.projectId` 归到集；`list_series_assets` 回的资产与界面资产库同源。
+  ⑦ **项目内 JSON 列逐项迁移**：`production.scenes` / `production.shots` 的条目拆入
+  `scene` / `shot` 独立表，带 `projectId` / `episodeId` / `sceneId` 外键，`shot` 的
+  `index` / `approved` / `status` 等关键字段独立成列；写路径双写 JSON 与实体行，新读面从
+  实体表还原并在尚未回填的项目回落旧 JSON；`pnpm db:backfill-entities` 回填存量项目并校验
+  数量与字段逐项一致；`seriesAsset.kind = "shot"` 可直接保存 `shotId` 引用 `shot` 表同一行
+  （引用而非拷贝，`task.shotId` / `filmShot.shotId` 同样是指向 `shot.id` 的外键）。
 - 落点（现状）：`character` 实体表与 `episode_character` 关联表（`series` 级角色库，字段对齐
   `Character`）；系列角色库 tRPC router（`characters` / `createCharacter` / `updateCharacter` /
   `deleteCharacter` / `episodeCharacters` / `characterEpisodes` / `linkCharacter` /
@@ -2713,8 +2720,10 @@
   见 `src/server/api/routers/series.ts`）、
   UI 面板 `src/components/studio/project-home/SeriesCharacterLibrary.tsx`；与 `production.characters`
   双向同步：提升 = 项目角色按 `name` 幂等并入系列库并关联本集，注入 = 本集关联角色按 `name`
-  合并回项目（同名覆盖字段、不同名追加）。镜头仍走 `production.shots` JSON 列；
-  风格锚 / 场景 / 镜头模板的实体化见状态行 ④：实体在 `seriesAsset` + `episode_asset`，旧 JSON 列只作存量保留，不再声称「未实体化」。
+  合并回项目（同名覆盖字段、不同名追加）。项目场景 / 镜头独立表见
+  `src/server/db/schema-series.ts` 的 `scene` / `shot`、映射与同步
+  `src/lib/core/production-entities*.ts`、回填 CLI `scripts/db/backfill-production-entities.ts`；
+  系列资产镜头模板引用落 `seriesAsset.shotId`。
 
 #### FR-SR-04 剧集级排期与批量（整季调度 / 断点续跑）
 
@@ -3003,19 +3012,26 @@
 
 #### FR-QA-09 带修改的重跑（局部重绘 / 放大）
 
-- 状态：**入口已退役**（#4841：任务详情回归纯查看，蒙版重绘 / 放大重出的
-  界面入口随详情弹窗一起撤走；`task.parentId` 追溯链路与「来源任务」展示保留；
-  服务端链路（`generate.generate` + 工作流库模板）不受影响）
-- 原需求：图「方向对、局部有瑕疵」时不必整张重抽——产物 / 关键帧上可发起
-  **局部重绘（inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，
-  走既有 task 链路。
-- 现状与验收：界面入口已撤（`ImageRedrawPanel` / `MaskCanvas` /
-  `use-image-redraw(-client)` 已删）；历史详情只保留产物查看、打开目录、
-  下载工作流与参数表。历史面的重跑诉求由 FR-GN-05 的「重试 → 测试模型预填」
-  承接；`parentId` 追溯与「来源任务」展示（`ProjectOutputsMetadataSheet`）保留。
-  边界（历史口径，如实）：**不内置硬编码 inpaint / upscale 工作流模板**
-  ——工作流库是唯一模板来源（`generate.ts` 注释自证「内置模板已移除」）。
-- 落点（保留部分）：`src/server/db/schema.ts`（`task.parentId`）、
+- 状态：**已上线**（入口在镜头编辑器「局部重绘与放大」分区，以及项目设置
+  「成片规格」的「交付前放大到目标分辨率」；`task.parentId` 追溯链路保留）
+- 需求：图「方向对、局部有瑕疵」时不必整张重抽——定稿图上可发起**局部重绘
+  （inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，走既有 task 链路。
+- 现状与验收：
+  - 镜头编辑器对已有定稿图的镜头提供「局部重绘」（在图上拖框选区域 + 可选新提示词，
+    生成黑白蒙版 PNG 并上传到 ComfyUI 输入目录）与「放大 2× / 4×」；工作流只从
+    工作流库按声明模式选取（`Inpaint` / `Upscale`），不内置硬编码模板。
+  - 新任务带 `parentId` 指回原任务，局部重绘带 `mask`（已上传文件名）与
+    `maskRegion`，放大带 `upscaleFactor`；成功后新图写回镜头并把
+    `parentTaskId → taskId` 记进 `Shot.reworkHistory`，原任务行不动。
+  - 成片规格新增「交付前放大到目标分辨率」：勾选后合成阶段按 lanczos 重采样到
+    当前规格的 `W×H`，交付自检（ffprobe 质量闸）核对成片分辨率等于该目标值。
+  - 历史任务详情弹窗仍保持纯查看（重绘 / 放大入口在镜头编辑器，不在历史弹窗）。
+- 落点：`src/lib/workshop/shot-rework.ts`（模式筛选 / 蒙版矩形 / 追溯入参 / 历史）、
+  `src/components/workshop/ShotReworkSection.tsx` 与
+  `src/components/workshop/hooks/use-shot-rework.ts`（入口与上传 / 任务观察）、
+  `src/lib/film/film-output.ts` 与 `src/components/studio/project-canvas/ProjectFilmOutputSection.tsx`
+  （成片交付前放大）、`src/server/film/compose-film-prepare.ts`（lanczos 合成）、
+  `src/server/db/schema.ts`（`task.parentId`）与
   `src/components/studio/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
@@ -3250,9 +3266,9 @@
   ③ 滑块拖到不同档位，网格列宽随之变化且刷新后保持（localStorage）；
   ± 按钮与标签同义：放大 → 大图档、缩小 → 小图档，到端档时对侧按钮禁用（#5923）；
   ④ 空库 / 分类为空给出可操作空态（#5810）：标题按当前分类如实描述（不把
-  「这个分类还没有资产」冒充全局空库）；公共档主按钮「上传文件」支持点选与
-  拖拽图片、落当前分类 / 目录，次按钮「去历史页挑结果」；项目档不提供上传，
-  写明从历史页加入。
+  「这个分类还没有资产」冒充全局空库）；公共 / 项目两档都提供「上传文件」，
+  支持点选与拖拽图片，先由上传弹窗选择归属（公共 / 项目 → 所属项目）、分类与
+  子目录再提交；次按钮「去历史页挑结果」保留。
   ⑤ 内容区用**不封顶**档（`width="full"`，#5002）：左侧目录树贴齐页面内容区左边距
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
   ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
@@ -3279,9 +3295,9 @@
   项目档选项目 → 选分类 → 可选子目录。
 - 行为与验收：① 终态任务卡出现「加入资产库」按钮，点击弹窗；
   ② 项目档未选项目时不能提交；③ 入库把该任务**每张产物各存一条资产**，
-  产物文件复制进 `generated/assets/<assetId>/`（删除原任务不影响资产，反之亦然）；
-  ④ 部分产物复制失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成；
-  ⑤ 查重 → 复制 → 插行在同一写事务内（#6062）：重复点击只落一行一份文件，插行失败时库行回滚并清理已复制文件。
+  产物文件写入内容寻址对象库（CAS，`/api/generated/objects/sha256/<前两位>/<完整 sha256>`；删除原任务不影响资产，同内容只落一份对象）；
+  ④ 部分产物入库失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成；
+  ⑤ 查重 → 入 CAS → 插行在同一写事务内：重复点击只落一行一份逻辑引用，插行失败时库行回滚、不删除共享 CAS 对象（物理清理由显式维护性 GC 负责）。
   ⑥ MCP 同源可达（ISSUE 7038）：`workshop_add_to_asset_library({ sessionId, shotId, category?, scope?, subdir? })`
   走同一 `asset.createFromTask` 把镜头已生成图入库；`workshop_list_assets` 回界面资产库同一张表，
   支持范围 / 分类 / 媒体类型 / 项目 / 关键词筛选。
@@ -3308,18 +3324,31 @@
 
 #### FR-AL-04 按参数一键重生成与资产手工上传
 
-- 状态：**部分实现**（资产手工上传已上线，仅公共档；「用此参数生成」的预填入口尚未接）
+- 状态：已上线
 - 需求：资产库的两条补录 / 复用入口 —— 把一份资产按它随行保存的参数快照送回测试模型
-  预填再生成；以及把本机图片文件直接上传成一份资产。
-- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，成功后进当前分类 / 目录
-  （`src/components/studio/assets/AssetLibrary.tsx`、`hooks/use-asset-library-parts.ts`）；
+  预填再生成；以及把本机图片文件直接上传成一份资产（支持公共档与项目档）。
+- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，选中文件后由归属弹窗
+  选择公共 / 项目（项目档必选所属项目）、分类与子目录，确认后写入所选归属与目录；
+  用户当前筛选在公共 / 项目两档都可上传（`AssetUploadDialog`）；
   ② 上传只收图片、上限 20 MB、按来源键幂等（`asset.createFromUpload`，
-  `src/server/api/routers/asset-procedures-create.ts`）；项目档不提供上传，提示从历史页加入；
-  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造；
-  ④ 按参数一键重生成（资产 → 测试模型预填）**尚未接**：资产详情只提供「复制参数 JSON」。
+  `src/server/api/routers/asset-procedures-create.ts`），项目档按所选 `projectId` 隔离；
+  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造、也不渲染
+  重生成区；
+  ④ 有生成参数的资产详情提供「按参数重新生成」区：逐字段展示「快照里的值 → 将要使用的值」
+  （工作流、提示词、负向词、尺寸、种子等）；工作流已不存在或端口改名 / 未连线时，
+  对应字段标缺失 / 接不上并复用服务端入队同一条未匹配读数（
+  `buildEncapsulatedInputs` + `describeUnmatchedInputs`）；参考图不进静默预填、单独提示重选；
+  ⑤ 「用此参数生成」与「换种子再出一张」把服务端 `asset.regeneratePlan` 折好的预填载荷
+  交给「测试模型」既有预填通道（同款工作流预选 + 统一输入预填），换种子只替换种子值；
+  预填提醒（工作流缺失 / 未匹配字段）在测试模型页就地展示；新任务经该通道生成的参数
+  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`、
+  `src/components/studio/assets/AssetUploadDialog.tsx`、
+  `src/components/studio/assets/AssetDetailModal.tsx` + `AssetRegenerateSection.tsx`、
   `src/components/studio/assets/hooks/use-asset-library-parts.ts`、
-  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）
+  `src/server/api/routers/asset-procedures-regenerate.ts`（`asset.regeneratePlan`）、
+  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）、
+  `src/lib/workshop/asset-regenerate.ts` + `asset-regenerate-snapshot.ts`（纯计划与字段对照）
 
 #### FR-AL-05 子目录树形管理
 
@@ -3406,7 +3435,8 @@
   ② 自动模式只取 draft / failed，已就绪角色仅显式点名时重跑（新候选不覆盖旧图）；
   同一角色可用**同一模型或不同模型重复生成**多次：每次在弹窗重新选工作流并对
   指定 / 勾选的 ids 入队，新候选不覆盖旧图；③ 对账（`syncGeneration`）按任务终态
-  回写：SUCCEEDED → 产物复制进 `generated/character-library/<id>/`、立绘入候选
+  回写：SUCCEEDED → 产物复制进内容寻址对象库
+  `generated/objects/sha256/<前两位>/<完整 sha256>`、立绘入候选
   （最新在前）、状态 ready；FAILED / CANCELLED / 任务丢失 → 状态 failed（保留原立绘）；
   ④ 界面在存在生成中角色时每 5 秒自动对账，也可手动触发；⑤ **负面提示词两套**：
   工作流接负向口时走负向词表；不接负向口（如 minimax_h3_image）时不传负向，改把
@@ -3704,7 +3734,7 @@
 
 #### FR-TM-02 本机形态内先行能力：评审包导出 / 导入意见、项目打包
 
-- 状态：部分上线（服务端评审包 / 项目包的导出与导入已上线；项目菜单的界面按钮待接）
+- 状态：已上线（服务端评审包 / 项目包接口与项目主页界面入口均已上线）
 - 需求：不引入多用户即可在团队间交换评审意见与整个项目包。
 - 行为与验收：
   - `reviewPackage.exportReviewPackage` 导出 zip：`script.md`、`shots.csv`（镜号 / 描述 / 台词 / 时长）、
@@ -3718,9 +3748,18 @@
   - `reviewPackage.exportProjectPackage` 导出 `manifest.json` + `project.json` + `production.json` +
     `assets/`（项目与生产数据里引用的全部产物）；`reviewPackage.importProjectPackage` 新建独立项目 id，
     资产写到新项目目录并改写节点与 production 里的产物地址，原项目与原产物不动。
+  - 项目主页提供「评审包与项目包」界面入口（`ProjectPackageSection` + `useReviewPackageActions`）：
+    导出评审包 / 项目包触发 zip 下载并展示文件名、大小、摘要与缺失产物；导入评审意见上传 zip 后展示
+    `stale` 旧版提示、`notes` 与逐条 `errors`；导入项目包展示新项目 id、资产数量与 warnings，并广播
+    `comfyapp:canvas-store-changed` 刷新项目列表；动作进行中禁用按钮，失败落 toast 且不冒充成功。
   - 全程不引入登录、用户、角色或共享存储；`db-backup` 只做整库 / 整应用备份，不当作单项目包复用。
 - 落点：`src/lib/review-package/**`、`src/server/api/routers/review-package.ts`、`src/server/api/root.ts`；
-  用例 `src/lib/review-package/review-package.test.ts`、`src/server/api/routers/review-package.test.ts`；
+  `src/components/studio/project-home/ProjectPackageSection.tsx`、
+  `src/components/studio/project-home/hooks/use-review-package-actions.ts`、
+  `src/components/studio/project-home/ProjectHomePage.tsx`；
+  用例 `src/lib/review-package/review-package.test.ts`、`src/server/api/routers/review-package.test.ts`、
+  `src/components/studio/project-home/ProjectPackageSection.test.tsx`、
+  `src/components/studio/project-home/hooks/UseReviewPackageActions.test.tsx`；
   `docs/product/team-architecture-roadmap.md` §3（阶段 ①）、`docs/product/feature-catalog.md` §2.25。
 
 #### FR-TM-03 RBAC 六角色与对象级权限
@@ -3801,16 +3840,18 @@
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；规格与实施子单已定，前置未满足前不动代码）
+- 状态：计划中（存储根可配置、初始化标记、`previousRoots` 只读回退、一次性迁移与启动预检已落地；CAS 资产库与项目包 v2 去重已落地；系列级权限隔离代码与对象级用例已落地；增量备份、身份入口 / 角色管理界面、host 档与两台真实机器验收读数仍缺，状态保持计划中）
 - 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
 - 行为与验收：
   - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
   - **根校验与迁移**：新根需有初始化标记文件，拒绝直接写入任意非空未标记目录；写入采用同目录临时文件 + 原子 rename；新产物只写主根，`artifactDiskPath` 在主根缺失时按 `previousRoots` 只读回退，旧产物仍可读；切换根通过 copy → 校验 → 原子切换配置 → 旧根保留只读，中断不切主根、重跑幂等。启动预检（launcher 起服务前）必须验证挂载存在、目录可读可写、支持原子 rename 与剩余空间，失败即阻断启动并给出配置回退出口，不静默回落本机；预检项同批登记 `docs/standards/launch-and-build.md`。
-  - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用；删除资产不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
-  - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：清单逐项记录 `sha256` / `size`，完整性校验覆盖全部条目；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入资产命中 CAS 已有 blob 时复用，原项目与原产物不被覆盖。
+  - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，逻辑地址为 `/api/generated/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用（已有对象不覆盖，校验不符明确报错）；删除资产只删逻辑引用、不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
+  - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：`manifest.assets[]` 逐项记录 `sha256` / `size`，`manifest.files[]` 覆盖 `project.json` / `production.json` 等全部清单文件，完整性校验拒绝缺件、哈希 / 大小不符与未登记文件并逐条指出文件；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入的每个资产先经 `asset-store.ts` 入 CAS 再建引用，命中已有 blob 复用，不复制到项目目录、不覆盖原项目与原产物。
   - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
-  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象（NAS 上 SQLite 锁限制由「NAS 与去重模型评估单」确认；若结论变化须先改本节）。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
+  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`。
+  - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线或部分实现。
+  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
   - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
 - 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
@@ -3968,13 +4009,19 @@
 
 #### FR-CF-07 渲染成本估算与排期
 
-- 状态：部分实现
-- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，而不是承诺耗时。
-- 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
+- 状态：已上线
+- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，并给出整片求和与
+  队列读数，而不是承诺耗时。
+- 行为与验收：① 单价按 1080p 实测标定（2026-12-26 120 帧 1080p 复测：干净档约
+  0.87 秒/帧、Freestyle 增强约 1.06 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
-  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
+  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 工作台顶部显示
+  「本片预计 X 分钟」= 各镜估算之和，并显示队列读数（已完成 / 进行中 / 排队中的
+  帧数与预计剩余时间，随渲染流进度更新）；⑤ 独立使用与排期文档见
   [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
-- 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
+- 落点：`src/lib/codefilm/render-budget.ts`、`src/components/studio/codefilm/CodeFilmBudgetSummary.tsx`、
+  `src/components/studio/codefilm/CodeFilmFilmTab.tsx`、`tests/codefilm-render-budget.test.ts`、
+  `docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队
 

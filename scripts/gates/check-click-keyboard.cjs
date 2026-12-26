@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「鼠标点得开、键盘点不开」——非原生可交互元素上的 `onClick` 拦截（**硬闸**）
  * （规范 06 §6.1 / §6.11、16 §16.2.4.29、16 §16.2.4.57）。
@@ -126,7 +125,8 @@ const EXEMPT_SITES = {
     "画布参数卡：onSelect 只做**选中高亮**，连线的选中可点线本身（React Flow 的边），卡片只是鼠标便捷落点；卡片上真正的动作按钮（↺ 重置）是 <Button>。",
 };
 
-function walk(dir) {
+function walk(/** @type {string} */ dir) {
+  /** @type {string[]} */
   const out = [];
   let entries;
   try {
@@ -149,7 +149,9 @@ function walk(dir) {
 }
 
 /** `onClick` 体里只有 `stopPropagation` / `preventDefault` 调用 ⇒ 守卫，不是交互。 */
-function isGuardOnly(init) {
+function isGuardOnly(
+  /** @type {import("typescript").Expression | import("typescript").JsxAttributeValue | undefined} */ init,
+) {
   if (!init) {
     return false;
   }
@@ -164,8 +166,9 @@ function isGuardOnly(init) {
   } else {
     return false;
   }
+  /** @type {string[]} */
   const calls = [];
-  const collectCalls = (node) => {
+  const collectCalls = (/** @type {import("typescript").Node} */ node) => {
     if (ts.isCallExpression(node)) {
       calls.push(node.expression.getText());
       return;
@@ -176,7 +179,7 @@ function isGuardOnly(init) {
   if (calls.length === 0) {
     return false;
   }
-  return calls.every((c) =>
+  return calls.every((/** @type {string} */ c) =>
     /^(?:e|ev|evt|event)?\.?(?:currentTarget|target)?\.?(?:stopPropagation|preventDefault)$/.test(
       c,
     ),
@@ -188,7 +191,7 @@ function isGuardOnly(init) {
  *
  * @returns {{line:number, tag:string, kind:string}[]}
  */
-function scanSource(fileName, src) {
+function scanSource(/** @type {string} */ fileName, /** @type {string} */ src) {
   return scanTree(
     ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX),
   );
@@ -205,9 +208,10 @@ function scanSource(fileName, src) {
  * @param {import("typescript").SourceFile} sf
  * @returns {{line:number, tag:string, kind:string}[]}
  */
-function scanTree(sf) {
+function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
+  /** @type {{line:number,tag:string,kind:string}[]} */
   const sites = [];
-  const visit = (node) => {
+  const visit = (/** @type {import("typescript").Node} */ node) => {
     let opening = null;
     if (ts.isJsxElement(node)) {
       opening = node.openingElement;
@@ -220,9 +224,13 @@ function scanTree(sf) {
       const isComponent = /^[A-Z]/.test(tagName) || tagName.includes(".");
       if (!isComponent && !NATIVE_INTERACTIVE.has(tagName)) {
         const attrs = opening.attributes.properties;
-        const hasClick = attrs.some((a) => ts.isJsxAttribute(a) && a.name.text === "onClick");
+        const hasClick = attrs.some(
+          (a) => ts.isJsxAttribute(a) && ts.isIdentifier(a.name) && a.name.text === "onClick",
+        );
         if (hasClick) {
-          const hasKeyDown = attrs.some((a) => ts.isJsxAttribute(a) && a.name.text === "onKeyDown");
+          const hasKeyDown = attrs.some(
+            (a) => ts.isJsxAttribute(a) && ts.isIdentifier(a.name) && a.name.text === "onKeyDown",
+          );
           /* 只认**键盘出口**的展开：`{...simpleKeyHandler(...)}`。其余展开
            *（`{...props}` / `{...hoverEvents}` / `{...mediaProps}`）不算覆盖。 */
           const hasKeyboardSpread = attrs.some((a) => {
@@ -238,10 +246,15 @@ function scanTree(sf) {
           });
           const hasDnd = attrs.some(
             (a) =>
-              ts.isJsxAttribute(a) && (a.name.text === "onDrop" || a.name.text === "onDragOver"),
+              ts.isJsxAttribute(a) &&
+              ts.isIdentifier(a.name) &&
+              (a.name.text === "onDrop" || a.name.text === "onDragOver"),
           );
-          const clickAttr = attrs.find((a) => ts.isJsxAttribute(a) && a.name.text === "onClick");
-          const guardOnly = clickAttr ? isGuardOnly(clickAttr.initializer) : false;
+          const clickAttr = attrs.find(
+            (a) => ts.isJsxAttribute(a) && ts.isIdentifier(a.name) && a.name.text === "onClick",
+          );
+          const guardOnly =
+            clickAttr && ts.isJsxAttribute(clickAttr) ? isGuardOnly(clickAttr.initializer) : false;
           if (!hasKeyDown && !hasKeyboardSpread && !hasDnd && !guardOnly) {
             const pos = sf.getLineAndCharacterOfPosition(opening.getStart(sf));
             sites.push({ line: pos.line + 1, tag: tagName, kind: "click" });
@@ -255,7 +268,7 @@ function scanTree(sf) {
   return sites;
 }
 
-function scanFile(abs) {
+function scanFile(/** @type {string} */ abs) {
   return scanSource(abs, fs.readFileSync(abs, "utf8"));
 }
 
@@ -289,7 +302,9 @@ function collect(parsed) {
  * 不该有键」，不是「这一档不存在」。把它们打出来，人才看得见自己免了什么，
  * 也才有人会去复核那些理由还成不成立。
  */
-function collectExempt(parsed) {
+function collectExempt(
+  /** @type {Map<string, import("typescript").SourceFile> | undefined} */ parsed,
+) {
   const out = new Map();
   for (const [rel, reason] of Object.entries(EXEMPT_SITES)) {
     const abs = path.join(ROOT, rel);
@@ -305,7 +320,9 @@ function collectExempt(parsed) {
   return out;
 }
 
-function main(parsed) {
+function main(
+  /** @type {Map<string, import("typescript").SourceFile> | undefined} */ parsed = undefined,
+) {
   const sites = collect(parsed);
   const total = [...sites.values()].reduce((n, v) => n + v.length, 0);
 
@@ -314,7 +331,10 @@ function main(parsed) {
     for (const [rel, list] of [...sites.entries()].sort()) {
       console.log(
         `  · ${rel}: ${list.length} 处\n${list
-          .map((s) => `      ${s.line}: <${s.tag}>`)
+          .map(
+            (/** @type {{line:number,tag:string,kind:string}} */ s) =>
+              `      ${s.line}: <${s.tag}>`,
+          )
           .join("\n")}`,
       );
     }
@@ -326,7 +346,7 @@ function main(parsed) {
     for (const [rel, { reason, sites: list }] of [...exempt.entries()].sort()) {
       console.log(
         `  · ${rel}: ${list.length} 处\n` +
-          `      理由：${reason}\n${list.map((s) => `      ${s.line}: <${s.tag}>`).join("\n")}`,
+          `      理由：${reason}\n${list.map((/** @type {{line:number,tag:string,kind:string}} */ s) => `      ${s.line}: <${s.tag}>`).join("\n")}`,
       );
     }
     return 0;
@@ -358,7 +378,10 @@ function main(parsed) {
       console.error(
         `  · ${rel}: ${list.length} 处\n${list
           .slice(0, 8)
-          .map((s) => `      ${s.line}: <${s.tag}>`)
+          .map(
+            (/** @type {{line:number,tag:string,kind:string}} */ s) =>
+              `      ${s.line}: <${s.tag}>`,
+          )
           .join("\n")}`,
       );
     }

@@ -31,7 +31,8 @@ export type JsonColumnViolation = {
   rowId: string;
 };
 
-type JsonColumnViolationReporter = (violation: JsonColumnViolation) => void;
+/** 读侧校验失败的上报口：由宿主注册，驱动本身不带日志依赖。 */
+export type JsonColumnViolationReporter = (violation: JsonColumnViolation) => void;
 
 /* 上报口由宿主注册（Next 主库 / 工坊库 / 执行宿主各一次）：驱动本身不带日志依赖，
  * 纯 Node 脚本与测试宿主默认不注册 → 只抛错、不往仓库 `log/` 写字。 */

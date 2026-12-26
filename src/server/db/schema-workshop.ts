@@ -212,9 +212,10 @@ export const scriptRevision = sqliteTable(
  *   `projectId` 只在 `scope = 'project'` 时有值。
  * - `category`：参考素材 / 场景 / 分镜 / 风格 / 角色 / 文档 / 音乐（展示名
  *   与键的映射唯一出处是 `asset-categories.ts`，这里只存键）。
- * - `localPath`：资产自己的产物地址（`/api/generated/assets/<id>/<文件名>`）。
- *   入库时把来源任务产物**复制**进资产目录（`asset-store.ts`），不与任务共享
- *   文件 —— 删除原任务不清空资产，资产删除也不影响原任务。
+ * - `localPath`：资产的内容寻址逻辑地址（`/api/generated/objects/sha256/<前两位>/<完整 sha256>`）。
+ *   入库时把来源任务产物字节写入共享 CAS（`asset-store.ts`）：同内容只落一份 blob，
+ *   不双写旧的 `assets/<id>/`；删除原任务不影响资产引用，删除资产只删库行逻辑引用，
+ *   不删共享 blob（物理清理走显式维护性 GC）。
  * - `params`：入库那一刻的**完整生成参数快照**（提交参数 + 模型 / 种子 / 尺寸），
  *   与 `prompt` / `negativePrompt` / `workflowName` 一起构成「任何时候都能按
  *   原样重新生成」的充分输入。

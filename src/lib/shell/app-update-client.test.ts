@@ -85,6 +85,7 @@ describe("checkAppUpdate", () => {
 describe("downloadAndInstallUpdate", () => {
   it("无更新时不触发安装", async () => {
     withShell(true);
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke: vi.fn().mockResolvedValue(undefined) }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({
       check: vi.fn().mockResolvedValue(null),
     }));
@@ -96,7 +97,11 @@ describe("downloadAndInstallUpdate", () => {
 
   it("有更新时下载并安装，透出进度事件", async () => {
     withShell(true);
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
     const updateObj = {
+      version: "1.2.0",
+      currentVersion: "1.0.0",
       downloadAndInstall: vi.fn((cb: (e: unknown) => void) => {
         cb({ event: "Started", data: { contentLength: 100 } });
         cb({ event: "Progress", data: { chunkLength: 30 } });
@@ -113,6 +118,43 @@ describe("downloadAndInstallUpdate", () => {
     expect(res.triggered).toBe(true);
     expect(progress).toHaveBeenCalledWith(0, 100);
     expect(progress).toHaveBeenCalledWith(30, 100);
+    expect(invoke).toHaveBeenCalledWith("prepare_app_update", {
+      targetVersion: "1.2.0",
+      previousVersion: "1.0.0",
+    });
+  });
+  it("安装失败时清除 pending 回滚状态", async () => {
+    withShell(true);
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
+    const updateObj = {
+      version: "2.0.0",
+      currentVersion: "1.0.0",
+      downloadAndInstall: vi.fn().mockRejectedValue(new Error("installer failed")),
+    };
+    vi.doMock("@tauri-apps/plugin-updater", () => ({
+      check: vi.fn().mockResolvedValue(updateObj),
+    }));
+    const mod = await import("./app-update-client");
+    const res = await mod.downloadAndInstallUpdate();
+    expect(res.ok).toBe(false);
+    expect(res.detail).toContain("installer failed");
+    expect(invoke).toHaveBeenCalledWith("prepare_app_update", {
+      targetVersion: "2.0.0",
+      previousVersion: "1.0.0",
+    });
+    expect(invoke).toHaveBeenCalledWith("mark_app_update_healthy");
+  });
+});
+
+describe("markAppUpdateHealthy", () => {
+  it("非桌面壳环境不调用 tauri", async () => {
+    withShell(false);
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
+    const mod = await import("./app-update-client");
+    await mod.markAppUpdateHealthy();
+    expect(invoke).not.toHaveBeenCalled();
   });
 });
 

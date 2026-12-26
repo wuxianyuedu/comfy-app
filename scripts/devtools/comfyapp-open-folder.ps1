@@ -42,13 +42,59 @@ try {
 # Nested Join-Path (not -AdditionalChildPath) to stay PS 5.1 compatible.
 $allowedRoot = [System.IO.Path]::GetFullPath(
   (Join-Path (Join-Path (Join-Path $PSScriptRoot "..") "..") "generated"))
-# 多检出共享产物根：与 TS 侧 generatedRoot() 的 COMFYAPP_GENERATED_ROOT 覆盖同形。
+$appRoot = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $PSScriptRoot "..") ".."))
+$configPath = Join-Path (Join-Path $appRoot "data") "storage.json"
 $envRoot = $env:COMFYAPP_GENERATED_ROOT
+$storageConfig = $null
+if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+  try {
+    $storageConfig = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  } catch {
+    if ([string]::IsNullOrWhiteSpace($envRoot)) {
+      # 与 TS 侧一致：配置坏了且没有 COMFYAPP_GENERATED_ROOT 恢复出口时拒绝放行。
+      exit 1
+    }
+  }
+}
+# 解析优先级与 TS 侧 resolveGeneratedStorage() 一致：env > data/storage.json root > 默认根。
 if (-not [string]::IsNullOrWhiteSpace($envRoot)) {
-  $allowedRoot = [System.IO.Path]::GetFullPath($envRoot)
+  if ([System.IO.Path]::IsPathRooted($envRoot)) {
+    $allowedRoot = [System.IO.Path]::GetFullPath($envRoot)
+  } else {
+    $allowedRoot = [System.IO.Path]::GetFullPath((Join-Path $appRoot $envRoot))
+  }
+} elseif ($null -ne $storageConfig -and -not [string]::IsNullOrWhiteSpace([string]$storageConfig.root)) {
+  $configuredRoot = [string]$storageConfig.root
+  if ([System.IO.Path]::IsPathRooted($configuredRoot)) {
+    $allowedRoot = [System.IO.Path]::GetFullPath($configuredRoot)
+  } else {
+    $allowedRoot = [System.IO.Path]::GetFullPath((Join-Path $appRoot $configuredRoot))
+  }
+}
+$allowedRoots = @($allowedRoot)
+if ($null -ne $storageConfig -and $null -ne $storageConfig.previousRoots) {
+  foreach ($previous in @($storageConfig.previousRoots)) {
+    $previousText = [string]$previous
+    if ([string]::IsNullOrWhiteSpace($previousText)) { continue }
+    if ([System.IO.Path]::IsPathRooted($previousText)) {
+      $previousAbs = [System.IO.Path]::GetFullPath($previousText)
+    } else {
+      $previousAbs = [System.IO.Path]::GetFullPath((Join-Path $appRoot $previousText))
+    }
+    if ($allowedRoots -notcontains $previousAbs) {
+      $allowedRoots += $previousAbs
+    }
+  }
 }
 $sep = [System.IO.Path]::DirectorySeparatorChar
-if ($target -ne $allowedRoot -and -not $target.StartsWith($allowedRoot + $sep)) {
+$insideAllowedRoot = $false
+foreach ($candidateRoot in $allowedRoots) {
+  if ($target -eq $candidateRoot -or $target.StartsWith($candidateRoot + $sep)) {
+    $insideAllowedRoot = $true
+    break
+  }
+}
+if (-not $insideAllowedRoot) {
   # Outside the sandbox -> refuse.
   exit 1
 }

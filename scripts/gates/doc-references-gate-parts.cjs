@@ -1,5 +1,3 @@
-// @ts-nocheck -- 文档引用判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败
-
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -14,6 +12,7 @@ const {
   extractFallbackPorts,
 } = require("../docs/doc-facts.cjs");
 
+/** @type {string[]} */
 const problems = [];
 
 // 代理自动加载的唯一导航文件（AGENTS 硬规则 15 前置阅读的第一站）。
@@ -58,7 +57,7 @@ function checkScopeCoverage() {
       problems.push(`校验范围守卫：目录不存在 ${dir}（SCOPED_DOC_DIRS 需与仓库结构一致）`);
       continue;
     }
-    const walk = (abs) => {
+    const walk = (/** @type {string} */ abs) => {
       for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
         const full = path.join(abs, entry.name);
         if (entry.isDirectory()) {
@@ -91,12 +90,12 @@ function checkScopeCoverage() {
   }
 }
 
-function bareValueOccurs(text, value) {
+function bareValueOccurs(/** @type {string} */ text, /** @type {string} */ value) {
   const escaped = value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   return new RegExp(`(?<![\\w.-])${escaped}(?![\\w.-])`, "g").test(text);
 }
 
-function extractDocHostPorts(text) {
+function extractDocHostPorts(/** @type {string} */ text) {
   const ports = new Set();
   const re = /(?:localhost|127\.0\.0\.1):(?<port>\d+)/g;
   let m;
@@ -106,7 +105,11 @@ function extractDocHostPorts(text) {
   return [...ports];
 }
 
-function checkVerify(text, docPath, f) {
+function checkVerify(
+  /** @type {string} */ text,
+  /** @type {string} */ docPath,
+  /** @type {any} */ f,
+) {
   const kind = f.key;
   try {
     if (kind === "dev.host") {
@@ -163,7 +166,9 @@ function checkVerify(text, docPath, f) {
       }
     }
   } catch (error) {
-    problems.push(`[${docPath}] 无法核对 ${f.key}（${error.message}）`);
+    problems.push(
+      `[${docPath}] 无法核对 ${f.key}（${error instanceof Error ? error.message : String(error)}）`,
+    );
   }
 }
 
@@ -241,7 +246,7 @@ const RUNTIME_ABSENT_DRIVER_EXPLAIN_RE =
 /** 用户面文档集合（`docs/guide-*.md` 与 `docs/guides/*.md` 由磁盘现算，不抄名单）。 */
 function userFacingDocs() {
   const out = ["README.md", "docs/README.md", AGENTS_MD_PATH];
-  const collect = (dir, prefix) => {
+  const collect = (/** @type {string} */ dir, /** @type {string} */ prefix) => {
     const abs = path.join(ROOT, dir);
     if (!exists(dir)) {
       return;
@@ -283,7 +288,7 @@ function checkRuntimeAbsentDriverCommands() {
   }
 }
 
-function shouldApplyFactToDoc(f, docPath) {
+function shouldApplyFactToDoc(/** @type {any} */ f, /** @type {string} */ docPath) {
   // onlyDocs：事实的主适用文档组（未命中即跳过）；otherDocs：额外适用文档，
   // 与主文档组取并集（同一值在另一篇文档里以别的形态出现时用，见 doc-facts.cjs）。
   if (f.onlyDocs && !f.onlyDocs.includes(docPath) && !(f.otherDocs ?? []).includes(docPath)) {
@@ -295,7 +300,7 @@ function shouldApplyFactToDoc(f, docPath) {
   return true;
 }
 
-function checkDoc(docPath) {
+function checkDoc(/** @type {string} */ docPath) {
   if (!exists(docPath)) {
     problems.push(`试点文档不存在：${docPath}`);
     return;
@@ -308,9 +313,15 @@ function checkDoc(docPath) {
     if (f.kind === "placeholder") {
       let realValue;
       try {
+        if (typeof f.extract !== "function") {
+          problems.push(`[${docPath}] 无法提取 ${f.key}（extract 不是函数）`);
+          continue;
+        }
         realValue = f.extract();
       } catch (error) {
-        problems.push(`[${docPath}] 无法提取 ${f.key}（${error.message}）`);
+        problems.push(
+          `[${docPath}] 无法提取 ${f.key}（${error instanceof Error ? error.message : String(error)}）`,
+        );
         continue;
       }
       const vals = Array.isArray(realValue) ? realValue : [realValue];
@@ -351,16 +362,22 @@ function checkPaths() {
  *   ① 文档写的数字 == 现场计数吗？（抄错了当场红）
  *   ② 文档还写着这个数字吗？（事实还在册、文档却不再写了 ⇒ 对不上的状态，同样红）
  */
-function checkCounts(docPath, f) {
+function checkCounts(/** @type {string} */ docPath, /** @type {any} */ f) {
   if (!exists(docPath)) {
     problems.push(`[${docPath}] 计数事实 ${f.key} 指向的文档不存在`);
     return;
   }
   let live;
   try {
+    if (typeof f.extract !== "function") {
+      problems.push(`[${docPath}] 无法提取 ${f.key}（extract 不是函数）`);
+      return;
+    }
     live = Number(f.extract());
   } catch (error) {
-    problems.push(`[${docPath}] 无法提取 ${f.key}（${error.message}）`);
+    problems.push(
+      `[${docPath}] 无法提取 ${f.key}（${error instanceof Error ? error.message : String(error)}）`,
+    );
     return;
   }
   const found = [...readText(docPath).matchAll(f.pattern)].map((m) => Number(m.groups?.count));

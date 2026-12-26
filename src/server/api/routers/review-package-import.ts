@@ -10,7 +10,8 @@ export type ImportErrorRecord = { id: string; message: string; section: string }
 
 type NoteClamp = (note: string, label: string) => string;
 
-type ReviewRunCaller = {
+/** 评审写回需要的三个路由写入方法（按清单顺序逐条调用）。 */
+export type ReviewRunCaller = {
   setHumanRating: (input: {
     projectId: string;
     rating: number;

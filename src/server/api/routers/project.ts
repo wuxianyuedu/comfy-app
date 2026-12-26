@@ -179,6 +179,7 @@ export const projectRouter = createTRPCRouter({
         clarity: z.string().max(32).optional(),
         fps: z.number().int().min(1).max(120).optional(),
         ratio: z.string().max(32).optional(),
+        upscaleToTarget: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -196,6 +197,7 @@ export const projectRouter = createTRPCRouter({
         clarity: input.clarity,
         fps: input.fps,
         ratio: input.ratio,
+        upscaleToTarget: input.upscaleToTarget,
       });
       await productionRepository.upsertForUser(ctx.user.id, {
         id: input.projectId,

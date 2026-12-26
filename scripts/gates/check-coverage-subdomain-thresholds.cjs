@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 覆盖率门槛的**覆盖面**判据（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）
 /**
  * check-coverage-subdomain-thresholds.cjs —— `src/lib` 的每个子域都必须有覆盖率门槛桶
  * （ISSUE #5444，规范 §18.6）。
@@ -55,7 +54,7 @@ const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
 
 /* 静态 import 会让本文件在还没装依赖时也把 ESM 求值走一遍；而这些门槛表是纯数据，
  * 用动态 import 读它们与 `check-on-demand-duties.cjs` 读 `FRESHNESS_TRACKS` 同形。 */
-async function loadModule(absPath) {
+async function loadModule(/** @type {string} */ absPath) {
   return import(pathToFileURL(absPath).href);
 }
 
@@ -66,10 +65,11 @@ const THRESHOLD_FILES = ["thresholds-globs.mjs", "thresholds-files.mjs", "thresh
 const MIN_BUCKETS = 50;
 const MIN_SUBDOMAINS = 10;
 
-const problems = [];
+const problems = /** @type {string[]} */ ([]);
+const errMsg = (/** @type {unknown} */ e) => (e instanceof Error ? e.message : String(e));
 
 /** 目录下有没有「代码文件」（只认源码后缀，不含测试 / 快照）。 */
-function hasSourceFiles(dir) {
+function hasSourceFiles(/** @type {string} */ dir) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -90,7 +90,7 @@ function libSubdomains(libDir = LIB_DIR) {
   try {
     entries = fs.readdirSync(libDir, { withFileTypes: true });
   } catch (error) {
-    return { error: `读不到 src/lib：${error.message}` };
+    return { error: `读不到 src/lib：${errMsg(error)}` };
   }
   return {
     names: entries
@@ -103,7 +103,7 @@ function libSubdomains(libDir = LIB_DIR) {
 async function thresholdAndIncludeKeys({ coverageDir = COVERAGE_DIR, root = ROOT } = {}) {
   /** @type {Array<string>} */
   const buckets = [];
-  /** @type {Array<string>} */
+  /** @type {Array<string> | undefined} */
   let include;
   const loadProblems = THRESHOLD_FILES.filter(
     (file) => !fs.existsSync(path.join(coverageDir, file)),
@@ -143,11 +143,14 @@ async function thresholdAndIncludeKeys({ coverageDir = COVERAGE_DIR, root = ROOT
  * 子域里一个源码文件都没有（只有测试 / 空目录）就无法判 —— 那种情况按「没有对象」
  * 跳过并念出来，不冒充结论。
  */
-function probeFile(dirAbs, root = ROOT) {
+function probeFile(/** @type {string} */ dirAbs, /** @type {string} */ root = ROOT) {
   /** @type {Array<string>} */
   const stack = [dirAbs];
   while (stack.length > 0) {
     const cur = stack.pop();
+    if (!cur) {
+      continue;
+    }
     let entries;
     try {
       entries = fs.readdirSync(cur, { withFileTypes: true });
@@ -176,7 +179,7 @@ function probeFile(dirAbs, root = ROOT) {
  * （`tests/coverage-subdomain-thresholds.test.ts` 不搭临时仓库就能覆盖三种缺口形状）。
  *
  * @param {{subdomains: Array<string>, buckets: Array<string>, include: Array<string>,
- *          root: string, libDir: string}} input
+ *          root?: string, libDir?: string}} input
  * @returns {{noBucket: Array<string>, noCollect: Array<string>, noProbe: Array<string>}}
  */
 function evaluateSubdomains({ subdomains, buckets, include, root = ROOT, libDir = LIB_DIR }) {
@@ -184,7 +187,7 @@ function evaluateSubdomains({ subdomains, buckets, include, root = ROOT, libDir 
    * `tests/coverage-targets-exist.test.ts` 同一口径。 */
   /* 门槛键是 `String.raw` 形态的转义 glob，比之前先脱转义 —— 与
    * `tests/coverage-targets-exist.test.ts` 同一口径（那里叫 `unescapeGlob`）。 */
-  const unescapeGlob = (glob) => glob.replaceAll("\\", "");
+  const unescapeGlob = (/** @type {string} */ glob) => glob.replaceAll("\\", "");
   const bucketRes = buckets.map((key) => ({ key, re: globToRegExp(unescapeGlob(key)) }));
   const includeRes = include.map((glob) => ({ glob, re: globToRegExp(unescapeGlob(glob)) }));
 
@@ -225,19 +228,19 @@ function evaluateSubdomains({ subdomains, buckets, include, root = ROOT, libDir 
 
 async function main() {
   const sub = libSubdomains();
-  if (sub.error) {
+  if ("error" in sub && sub.error) {
     process.stderr.write(`[coverage-subdomain] ${sub.error}\n`);
     return 2;
   }
-  const names = sub.names ?? [];
+  const names = ("names" in sub ? sub.names : undefined) ?? [];
 
   const loaded = await thresholdAndIncludeKeys();
-  if (loaded.error) {
+  if ("error" in loaded && loaded.error) {
     process.stderr.write(`[coverage-subdomain] ${loaded.error}\n`);
     return 2;
   }
-  const buckets = loaded.buckets ?? [];
-  const include = loaded.include ?? [];
+  const buckets = ("buckets" in loaded ? loaded.buckets : undefined) ?? [];
+  const include = ("include" in loaded ? loaded.include : undefined) ?? [];
 
   if (buckets.length < MIN_BUCKETS) {
     process.stderr.write(
@@ -314,7 +317,8 @@ if (require.main === module) {
   main().then(
     (code) => process.exit(code),
     /** @param {unknown} error */ (error) => {
-      process.stderr.write(`[coverage-subdomain] 执行故障：${error?.stack ?? error}\n`);
+      const msg = error instanceof Error ? (error.stack ?? error.message) : String(error);
+      process.stderr.write(`[coverage-subdomain] 执行故障：${msg}\n`);
       process.exit(2);
     },
   );

@@ -11,7 +11,8 @@ import { lipSyncWorkflowTemplate } from "~/server/workshop/comfyui";
 
 export type LipSyncWorkflowOption = { id: string; name: string };
 
-type WorkflowRowLike = {
+/** 口型工作流判据所需的最小行形状。 */
+export type WorkflowRowLike = {
   enabled?: boolean;
   name: string;
   rawJson?: unknown;

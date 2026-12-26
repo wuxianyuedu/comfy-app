@@ -1,6 +1,7 @@
 "use client";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import type { AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
 
 import { AssetDetailModal } from "./AssetDetailModal";
 import type { AssetLibraryController, AssetRow } from "./hooks/use-asset-library";
@@ -10,6 +11,7 @@ export type AssetLibraryDialogsProps = {
   controller: AssetLibraryController;
   onBatchDeleteClose: () => void;
   onBatchDeleteConfirm: () => void;
+  onRegenerateToModelTest?: (payload: AssetRegeneratePrefill) => void;
   removeTargetAsset: AssetRow | null;
   selectedCount: number;
 };
@@ -20,6 +22,7 @@ export const AssetLibraryDialogs = ({
   controller: c,
   onBatchDeleteClose,
   onBatchDeleteConfirm,
+  onRegenerateToModelTest,
   removeTargetAsset,
   selectedCount,
 }: AssetLibraryDialogsProps) => {
@@ -30,8 +33,12 @@ export const AssetLibraryDialogs = ({
         asset={c.detail}
         detailError={c.detailError}
         onClose={c.closeDetail}
+        onRegenerate={onRegenerateToModelTest}
         onRetry={c.retryDetail}
         open={c.detailId !== null}
+        regenerateError={c.regenerateError}
+        regenerateLoading={c.regenerateLoading}
+        regeneratePlan={c.regeneratePlan}
       />
 
       {/* ── 资产删除确认（非阻塞，与历史页同一纪律） ── */}

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）
 /**
  * **AST 判据聚合档** —— 规范见 docs/standards/13-提交与-code-review.md §13.5.8.2「第四笔账」。
  *
@@ -154,13 +153,12 @@ const GATES = [
  */
 function captureProcessExit() {
   const original = process.exit;
+  /** @type {number | null} */
   let code = null;
-  process.exit = (c) => {
+  process.exit = (/** @type {number | undefined} */ c) => {
     code = typeof c === "number" ? c : 0;
     // 用哨兵打断当前判据的调用栈；由 runGate() 的 catch 识别并当作正常结束。
-    const sentinel = new Error("__gate_exit__");
-    sentinel.gateExit = true;
-    throw sentinel;
+    throw Object.assign(new Error("__gate_exit__"), { gateExit: true });
   };
   return {
     get code() {
@@ -179,6 +177,7 @@ function captureProcessExit() {
  * @returns {{lines: string[], restore: () => void}}
  */
 function captureOutput() {
+  /** @type {string[]} */
   const lines = [];
   const originals = {
     log: console.log,
@@ -187,7 +186,7 @@ function captureOutput() {
   };
   const make =
     () =>
-    (...args) => {
+    (/** @type {unknown[]} */ ...args) => {
       lines.push(args.map((a) => (typeof a === "string" ? a : String(a))).join(" "));
     };
   console.log = make();
@@ -212,8 +211,7 @@ function captureOutput() {
  * 而「少跑几条」没有任何判据会看见）。本档把 `--staged` 的判断提升到 `main()` 里
  * **按条自己算**（`gateTouchesStaged()`），模块层不需要也不该再判一次。
  *
- * @param {object} gate GATES 的一项
- * @returns {object} 判据模块（已导出 `main`）
+ * @param {{script: string, tag: string, what: string}} gate GATES 的一项
  */
 function loadGate(gate) {
   const saved = process.argv;
@@ -232,7 +230,11 @@ function loadGate(gate) {
  * @param {Map<string, import("typescript").SourceFile>} parsed 共享解析结果
  * @returns {{tag:string, what:string, code:number, lines:string[]}}
  */
-function runGate(gate, parsed, opts = {}) {
+function runGate(
+  /** @type {{script: string, tag: string, what: string}} */ gate,
+  /** @type {unknown} */ parsed,
+  /** @type {Record<string, unknown>} */ opts = {},
+) {
   const mod = loadGate(gate);
   const cap = captureOutput();
   const exit = captureProcessExit();
@@ -246,7 +248,8 @@ function runGate(gate, parsed, opts = {}) {
       code = exit.code;
     }
   } catch (error) {
-    if (error?.gateExit) {
+    const isObj = error !== null && typeof error === "object";
+    if (isObj && "gateExit" in error && error.gateExit) {
       code = exit.code ?? 0;
     } else {
       /* 判据自己抛了异常 = 判据没跑成，不能读成「通过」（§13.5.12 那一族）。
@@ -254,7 +257,7 @@ function runGate(gate, parsed, opts = {}) {
       code = 1;
       cap.lines.push(
         // 这里刻意保留 ||：异常可能没有 message（抛的是字符串或空 message），那时要念异常本身。
-        `${gate.tag} 判据抛出异常（这一条没有结论，按红处理）：${error?.message || String(error)}`,
+        `${gate.tag} 判据抛出异常（这一条没有结论，按红处理）：${isObj && "message" in error && typeof error.message === "string" && error.message ? error.message : String(error)}`,
       );
     }
   } finally {
@@ -373,7 +376,7 @@ function main() {
 }
 
 /** 按 tag 找脚本名（失败时的复验命令用）。 */
-function scriptOf(tag) {
+function scriptOf(/** @type {string} */ tag) {
   const g = GATES.find((x) => x.tag === tag);
   return g ? g.script : "run-ast-gates.cjs";
 }

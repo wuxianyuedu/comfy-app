@@ -16,13 +16,17 @@
  *      让「判据红」底下看不到是哪个文件、违反了哪条；
  *   ⑧ `H1/H2 <说明> → <文件>（<证据>）` UI/逻辑分离硬闸证据行与
  *      `· <文件>:<行> → "<说明符>"` 断链 import 证据行也是失败点，且同类证据按 code 限流
- *      （不然 45 条 H1 会挤满上限，把断链与测试失败挤掉）。
+ *      （不然 45 条 H1 会挤满上限，把断链与测试失败挤掉）；
+ *   ⑨ `  <文件>:<行>:<列>  <规则码>  <消息>` 判据诊断行（已清零 oxlint 规则集回潮）
+ *      与 `##[error]<格名> 红（退出码 N）：<原因>` 阶段级红行也是失败点 —— 否则评论只剩
+ *      「判据红：…（退出码 1 · 82 行输出）」，看不到是哪个文件哪条规则回了潮。
  */
 import { describe, expect, it } from "vitest";
 
 import {
   DIGEST_MAX_ITEMS,
   extractFailureDigest,
+  isFailureEvidenceLine,
   renderCommentDigest,
   renderFailureDigestLines,
 } from "../scripts/ship/ship-ga-logs-digest.mjs";
@@ -319,5 +323,141 @@ describe("⑧ H1/H2 与断链 import 证据行：破解「违规 0 处」与「�
     expect(body).toContain("另有");
     /* total 仍是去重前的真实命中数，折叠的 42 条体现在「另有 N 条」里。 */
     expect(digest.total).toBe(45 + 1 + 1 + 1 + 1);
+  });
+});
+
+describe("⑨ 判据诊断行与阶段级红行：破解「82 行输出」与「分文件读数 3 份」的空标题", () => {
+  /* 现场：PR 判红评论里两条「判据红：已清零 oxlint 规则集（… · 82 行输出 · …）」
+   * 底下没有证据行。判据自己的红输出是 76 行「<规则>: 报错 0 / 豁免 …」读数 +
+   * 逐条 `  <文件>:<行>:<列>  <规则码>  <消息>` 命中文，旧抽取面两条都不认。 */
+  const ZERO_RULES_LOG = [
+    "[红] 已清零 oxlint 规则集（暂存面快检）（退出码 1 · 82 行输出 · 12193ms）",
+    "[zero-rules] 每条已清规则：报错数 / 豁免数（行内禁用 + 文件级关闭）：",
+    "  unicorn/filename-case: 报错 0 / 豁免 0 条（行内 0 + 文件级 0 对） —— 已清",
+    "  no-console: 报错 0 / 豁免 2554 条（行内 31 + 文件级 2523 对） —— 未清：豁免 2554 条",
+    "已清零 oxlint 规则集回潮：2 处命中（清单 76 条，溯源见 scripts/gates/check-oxlint-zero-rules.mjs 的 ZERO_RULES）：",
+    "  scripts/gates/run-ast-gates.cjs:224:7  typescript/no-unsafe-assertion  Unsafe assertion from `any` detected.",
+    "  src/foo.ts:3:11  typescript(array-type)  Array type using 'string[]' is forbidden. Use 'Array<string>' instead.",
+    "修法：按该规则清零批的既有形态改写（读数与形态见对应 changelog 碎片），不是抬基线、不是加禁用。当前未清：豁免 9350 条。",
+    "[红] 已清零 oxlint 规则集（41 条全仓 0 命中）（退出码 1 · 82 行输出 · 11139ms）",
+  ].join("\n");
+
+  it("oxlint 零规则回潮命中文进失败点，点出文件、行列与规则码", () => {
+    const digest = extractFailureDigest(ZERO_RULES_LOG);
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("判据红：已清零 oxlint 规则集（暂存面快检）");
+    expect(body).toContain(
+      "scripts/gates/run-ast-gates.cjs(224,7) → typescript/no-unsafe-assertion Unsafe assertion from `any` detected.",
+    );
+    expect(body).toContain(
+      "src/foo.ts(3,11) → typescript(array-type) Array type using 'string[]' is forbidden.",
+    );
+    expect(digest.items.filter((x) => x.kind === "gate-red")).toHaveLength(2);
+    /* 76 行按规则的读数汇总与修法句子不是失败点。 */
+    expect(body).not.toContain("每条已清规则：报错数");
+    expect(body).not.toContain("豁免 2554 条");
+    expect(body).not.toContain("修法：按该规则清零批");
+  });
+
+  it("阶段级 `##[error]<格名> 红（退出码 N）：<原因>` 标成判据红，并与后续用例失败并列", () => {
+    const log = [
+      "##[error]固定结构用例 红（退出码 1）：[ci-affected] 收尾复述：并发 --maxWorkers=2（4 核，os）· 子进程原值退出码 1· 分文件读数 3 份",
+      "FAIL   node  tests/foo.test.ts > 某条用例",
+      "AssertionError: expected 1 to be 2",
+      "  ❯ tests/foo.test.ts:42:9",
+    ].join("\n");
+    const digest = extractFailureDigest(log);
+    const lines = renderFailureDigestLines(digest);
+    expect(digest.redGates).toContain("固定结构用例");
+    expect(lines[0]).toContain("判据红：固定结构用例（退出码 1）");
+    expect(lines[0]).toContain("[ci-affected] 收尾复述");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain(
+      "tests/foo.test.ts(42,9) → 某条用例 → AssertionError: expected 1 to be 2",
+    );
+  });
+
+  it("通用带文件行号的判据证据行（如视图热点明细）也进失败点", () => {
+    const digest = extractFailureDigest(
+      [
+        "[红] 视图热点增量判据（退出码 1 · 12 行输出 · 300ms）",
+        "  - src/components/studio/queue/QueueRowParts.tsx:296  QueueRowLineBase() 273 行（上限 200）",
+      ].join("\n"),
+    );
+    const body = renderCommentDigest(digest);
+    expect(body).toContain(
+      "src/components/studio/queue/QueueRowParts.tsx(296) → QueueRowLineBase() 273 行（上限 200）",
+    );
+  });
+});
+
+describe("⑩ 其他判据证据形状：P/Z/✗/计数/裸路径/[没跑起来]/非 TS 后缀（统一识别面）", () => {
+  it("P/Z 规则号证据行进失败点", () => {
+    const digest = extractFailureDigest(
+      [
+        "[红] UI 原语护栏（退出码 1 · 6 行输出 · 200ms）",
+        "    P1 原生 <button> → src/components/foo.tsx（3 处）",
+        "    Z2 DialogContent 缺 z-index → src/components/bar.tsx（1 处）",
+      ].join("\n"),
+    );
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("P1 原生 <button> → src/components/foo.tsx（3 处）");
+    expect(body).toContain("Z2 DialogContent 缺 z-index → src/components/bar.tsx（1 处）");
+    expect(digest.items.some((x) => x.code === "P1")).toBe(true);
+    expect(digest.items.some((x) => x.code === "Z2")).toBe(true);
+  });
+
+  it("✗ 前缀 / [标签] / commit 前缀的文件行号证据行进失败点（含 .ps1/.md/.yml）", () => {
+    const digest = extractFailureDigest(
+      [
+        "  ✗ src/lib/foo.ts:12（规则 no-x）bad thing",
+        "  · [P2] src/components/a.tsx:88 — 文字截断",
+        "  · abc1234 scripts/tools/run.ps1:9 token leak",
+        "[issue-refs] docs/guide.md:3 — 出现了 tracker 引用某号",
+      ].join("\n"),
+    );
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("src/lib/foo.ts(12) → （规则 no-x）bad thing");
+    expect(body).toContain("src/components/a.tsx(88) → — 文字截断");
+    expect(body).toContain("scripts/tools/run.ps1(9) → token leak");
+    expect(body).toContain("docs/guide.md(3) → — 出现了 tracker 引用某号");
+  });
+
+  it("文件计数与裸文件路径证据行进失败点", () => {
+    const digest = extractFailureDigest(
+      [
+        "  · src/components/studio/a.tsx（3 处）",
+        "  · 2 处  src/components/studio/b.tsx",
+        "    src/lib/core/repo.ts",
+        "    ⇄ src/lib/core/repo-copy.ts",
+      ].join("\n"),
+    );
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("src/components/studio/a.tsx → 3 处");
+    expect(body).toContain("src/components/studio/b.tsx → 2 处");
+    expect(body).toContain("src/lib/core/repo.ts → 命中");
+    expect(body).toContain("src/lib/core/repo-copy.ts → 命中");
+  });
+
+  it("[没跑起来] 标成没判（不是红证据、也不是噪声）", () => {
+    const digest = extractFailureDigest("[没跑起来] cargo 不在 PATH");
+    expect(digest.total).toBe(1);
+    expect(digest.items[0]?.kind).toBe("gate-skip");
+    expect(renderCommentDigest(digest)).toContain("判据没跑起来：cargo 不在 PATH");
+  });
+
+  it("isFailureEvidenceLine 与摘要同源：识别证据行、放过绿读数噪声", () => {
+    expect(isFailureEvidenceLine("[红] 某判据（退出码 1 · 1 行输出 · 1ms）")).toBe(true);
+    expect(
+      isFailureEvidenceLine(
+        "  scripts/gates/run-ast-gates.cjs:224:7  typescript/no-unsafe-assertion  bad",
+      ),
+    ).toBe(true);
+    expect(isFailureEvidenceLine("  ✗ src/lib/foo.ts:12（规则 no-x）bad thing")).toBe(true);
+    expect(isFailureEvidenceLine("[没跑起来] cargo 不在 PATH")).toBe(true);
+    expect(isFailureEvidenceLine("[ok] 文件结构硬规则 · R1-R12（R1-R12 全过）")).toBe(false);
+    expect(isFailureEvidenceLine("[theme-colors] 扫描 src/**：未豁免写死色值 0 处 / 0 文件")).toBe(
+      false,
+    );
   });
 });

@@ -3,6 +3,8 @@
 /* 项目设置「成片规格」区（展示件）：比例 / 清晰度 / 输出帧率三个下拉。
  * 缺省为 16:9 1080p / 24 fps；逐镜仍按 16 fps 生成，合成时按输出帧率做帧保持。 */
 import { fireAndForget } from "~/lib/async/async-action";
+import { Checkbox } from "~/components/ui/checkbox";
+import { FieldLabel } from "~/components/ui/field";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { filmOutputToSizeSpec } from "~/lib/film/film-output";
 import { SIZE_RATIO_PRESETS, sizeSpecDims } from "~/lib/media/size-presets";
@@ -127,6 +129,23 @@ export const ProjectFilmOutputSection = ({ state }: { state: SectionState }) => 
             options={fps.options}
             value={String(output.fps)}
           />
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel className="text-ink-bright flex cursor-pointer items-center gap-2 text-xs font-medium select-none">
+              <Checkbox
+                checked={output.upscaleToTarget === true}
+                className="accent-primary size-3.5 cursor-pointer"
+                disabled={state.saving}
+                onCheckedChange={(checked) => {
+                  runSave({ upscaleToTarget: checked === true });
+                }}
+              />
+              交付前放大到目标分辨率
+            </FieldLabel>
+            <div className="text-ink-muted text-2xs">
+              勾选后合成阶段按 lanczos 放大到当前规格 {dims.width}×{dims.height}
+              ；交付自检核对的成片分辨率即该目标值。
+            </div>
+          </div>
         </div>
       )}
     </div>

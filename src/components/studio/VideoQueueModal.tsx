@@ -13,33 +13,26 @@ import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { useInterval } from "~/components/ui/use-interval";
 import { runAsyncAction } from "~/lib/async-action";
+import { isRetryableTaskStatus, TASK_STATUS_LABELS } from "~/lib/task-state";
 import { fetchVideoTasks, type VideoTask } from "~/lib/media/video-queue-client";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 
-/* ── 视频队列弹窗 —— 接了真实的 VIDEO 任务 ──
- 从 /api/tasks 拉取用户的 VIDEO 类型任务（已筛选），显示实时状态（QUEUED / RUNNING / SUCCEEDED / FAILED），
- 每 4s 自动刷新，并可打开某个片段的结果 / 详情。本弹窗只读地看队列：「批量提交」草稿页签整格撤掉（ISSUE #2169）——
- 每条草稿只有提示词、没有必填的 workflow，那条通路**从来没成功过**；新视频唯一真实入口是创作台「视频」模式。 */
+/* 视频队列弹窗：从 /api/tasks 拉取 VIDEO 任务，每 4s 刷新，显示
+   QUEUED / RUNNING / SUCCEEDED / FAILED / TIMEOUT / CANCELLED；只读查看队列，
+   新视频唯一入口是创作台「视频」模式。 */
 
 type StatusMeta = { cls: string; icon: string; label: string };
 
-const STATUS_META: Record<"QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED", StatusMeta> =
-  {
-    QUEUED: { icon: "hourglass", label: "排队中", cls: "text-ink-muted" },
-    RUNNING: {
-      icon: "zap",
-      label: "生成中",
-      cls: "text-warning-strong",
-    },
-    SUCCEEDED: {
-      icon: "check",
-      label: "已完成",
-      cls: "text-success-strong",
-    },
-    FAILED: { icon: "x", label: "失败", cls: "text-destructive" },
-    CANCELLED: { icon: "ban", label: "已取消", cls: "text-ink-fainter" },
-  };
+/** 文案取自状态标签唯一出处，避免同一状态在不同视图叫法漂移。 */
+const STATUS_META: Record<keyof typeof TASK_STATUS_LABELS, StatusMeta> = {
+  QUEUED: { icon: "hourglass", label: TASK_STATUS_LABELS.QUEUED, cls: "text-ink-muted" },
+  RUNNING: { icon: "zap", label: TASK_STATUS_LABELS.RUNNING, cls: "text-warning-strong" },
+  SUCCEEDED: { icon: "check", label: TASK_STATUS_LABELS.SUCCEEDED, cls: "text-success-strong" },
+  FAILED: { icon: "x", label: TASK_STATUS_LABELS.FAILED, cls: "text-destructive" },
+  TIMEOUT: { icon: "alert", label: TASK_STATUS_LABELS.TIMEOUT, cls: "text-destructive" },
+  CANCELLED: { icon: "ban", label: TASK_STATUS_LABELS.CANCELLED, cls: "text-ink-fainter" },
+};
 
 /** 后端给的 `task.status` 是宽字符串：只有落在 `STATUS_META` 的键上才认。 */
 function isTaskStatus(status: string): status is keyof typeof STATUS_META {
@@ -51,6 +44,75 @@ function isTaskStatus(status: string): status is keyof typeof STATUS_META {
 function statusMetaFor(status: string): StatusMeta {
   return isTaskStatus(status) ? STATUS_META[status] : STATUS_META.QUEUED;
 }
+
+const VideoQueueTaskRow = ({
+  index,
+  onOpenTask,
+  task,
+}: {
+  index: number;
+  onOpenTask?: (taskId: string) => void;
+  task: VideoTask;
+}) => {
+  const meta = statusMetaFor(task.status);
+  const showError = isRetryableTaskStatus(task.status) && task.error !== null && task.error !== "";
+  return (
+    <div className="border-border-strong bg-subtle flex items-center gap-3 rounded-xl border p-3">
+      <div className="bg-canvas-deep flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+        {task.video !== null && task.video !== "" ? (
+          <MediaThumbnail
+            alt={`V${String(index + 1).padStart(2, "0")}`}
+            className="h-full w-full object-cover"
+            src={task.video}
+          />
+        ) : (
+          <Icon className="text-ink-muted" name="film" size={16} />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-0.5 flex items-center gap-2">
+          <span className="text-primary-strong font-mono text-xs">
+            V{String(index + 1).padStart(2, "0")}
+          </span>
+          <span className={`inline-flex items-center gap-1 text-xs ${meta.cls}`}>
+            <Icon name={meta.icon} size={16} />
+            {meta.label}
+          </span>
+        </div>
+        <Hint label={task.prompt}>
+          <p className="text-ink-soft truncate text-xs">{task.prompt || "（无提示词）"}</p>
+        </Hint>
+        <TruncatedText className="text-ink-fainter text-3xs mt-0.5 truncate font-mono">
+          {task.workflowName}
+        </TruncatedText>
+        {showError && (
+          <Hint label={task.error}>
+            <p className="text-destructive text-3xs mt-0.5 truncate">{task.error}</p>
+          </Hint>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <Button
+          className="border-border-strong text-ink-soft hover:bg-subtle rounded-md px-2.5"
+          onClick={() => onOpenTask?.(task.id)}
+          size="xs"
+          variant="outline"
+        >
+          详情
+        </Button>
+        {task.video !== null && task.video !== "" && (
+          <a
+            className="bg-primary/20 text-primary-strong hover:bg-primary/30 text-2xs rounded-md px-2.5 py-1 transition-colors"
+            download
+            href={task.video}
+          >
+            下载
+          </a>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export type VideoQueueModalProps = {
   onClose: () => void;
@@ -70,7 +132,7 @@ export const VideoQueueModal = ({
   const [tasks, setTasks] = useState<Array<VideoTask>>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  /* 卸载判活（ISSUE #4288）：4s 轮询的在途请求回来时弹窗可能已卸载，
+  /* 卸载判活：4s 轮询的在途请求回来时弹窗可能已卸载，
    * 不再把结果写进已消失的界面状态。 */
   const aliveRef = useRef(true);
   useEffect(() => {
@@ -85,9 +147,7 @@ export const VideoQueueModal = ({
       return;
     }
     setLoading(true);
-    /* 异步动作的结果接到反馈通道的唯一出口（`runAsyncAction`，§16.2.4.30 / P27）：
-     * 失败文案（含网络翻译）由它统一经 `errorMessage` 产出；不向外抛。
-     * 卸载后不再写状态（`aliveRef`，ISSUE #4288）。 */
+    /* 异步动作的结果接到反馈通道唯一出口（runAsyncAction），卸载后不再写状态。 */
     let videos: Array<VideoTask> = [];
     try {
       const result = await runAsyncAction(
@@ -112,7 +172,7 @@ export const VideoQueueModal = ({
         setError("");
       }
     } finally {
-      // 忙碌位复位在 `finally` 上（§16.2.4.71 / P65），卸载后不写状态
+      // 忙碌位复位在 `finally` 上，卸载后不写状态
       if (aliveRef.current) {
         setLoading(false);
       }
@@ -120,8 +180,7 @@ export const VideoQueueModal = ({
   }, [open]);
 
   // 打开时初始加载 + 每 4s 轮询（VIDEO 任务耗时较长）。挂载即先拉一次由
-  //`useInterval` 的`immediate` 给（规范 16 §16.2.4.15）—— 此前自己要
-  //`setTimeout(…, 0)` 把首次拉取延出 effect 体，现在那一层由 hook 承担。
+  // `useInterval` 的 `immediate` 给。
   useInterval(loadTasks, { ms: open ? 4000 : null });
 
   const runningCount = useMemo(
@@ -133,8 +192,7 @@ export const VideoQueueModal = ({
     return null;
   }
 
-  /* 关闭语义交给`ui/dialog`：此前这里**既没有点遮罩关闭、也没有 Esc** ——
- 只能用右上角的 ✕ 关掉，键盘用户尤其难退出。 */
+  /* 关闭语义交给 `ui/dialog`：点遮罩与 Esc 都能关掉。 */
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -162,8 +220,7 @@ export const VideoQueueModal = ({
                   {runningCount} 个进行中
                 </Badge>
               )}
-              {/* 纯图标按钮：`size="icon-xs"` 24px 命中区（WCAG 2.5.8 AA，规范 03 §3.16.2 第 10 条）；
-                  纯图标补名走 `Hint` 的 `accessibleName`（§6.1 接缝 ②） */}
+              {/* 纯图标按钮：`size="icon-xs"` 24px 命中区，补名走 Hint 的 accessibleName */}
               <Hint accessibleName label="刷新">
                 <Button
                   className="text-ink-muted hover:text-primary"
@@ -192,7 +249,7 @@ export const VideoQueueModal = ({
           <div className="flex-1 overflow-y-auto p-5">
             <div className="flex-col gap-3">
               {loading && tasks.length === 0 ? (
-                /* 骨架屏（ISSUE #4749）：与任务卡同形的占位（缩略块 + 两行文字条）。 */
+                /* 骨架屏：与任务卡同形的占位（缩略块 + 两行文字条）。 */
                 <div aria-label="加载中" className="flex flex-col gap-3" role="status">
                   {[0, 1, 2].map((i) => (
                     <div
@@ -221,74 +278,16 @@ export const VideoQueueModal = ({
                   variant="panel"
                 />
               ) : (
-                tasks.map((task, index) => {
-                  const meta = statusMetaFor(task.status);
-                  return (
-                    <div
-                      className="border-border-strong bg-subtle flex items-center gap-3 rounded-xl border p-3"
-                      key={task.id}
-                    >
-                      <div className="bg-canvas-deep flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-                        {task.video !== null && task.video !== "" ? (
-                          <MediaThumbnail
-                            alt={`V${String(index + 1).padStart(2, "0")}`}
-                            className="h-full w-full object-cover"
-                            src={task.video}
-                          />
-                        ) : (
-                          <Icon className="text-ink-muted" name="film" size={16} />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-0.5 flex items-center gap-2">
-                          <span className="text-primary-strong font-mono text-xs">
-                            V{String(index + 1).padStart(2, "0")}
-                          </span>
-                          <span className={`inline-flex items-center gap-1 text-xs ${meta.cls}`}>
-                            <Icon name={meta.icon} size={16} />
-                            {meta.label}
-                          </span>
-                        </div>
-                        <Hint label={task.prompt}>
-                          <p className="text-ink-soft truncate text-xs">
-                            {task.prompt || "（无提示词）"}
-                          </p>
-                        </Hint>
-                        <TruncatedText className="text-ink-fainter text-3xs mt-0.5 truncate font-mono">
-                          {task.workflowName}
-                        </TruncatedText>
-                        {task.status === "FAILED" && task.error !== null && task.error !== "" && (
-                          <Hint label={task.error}>
-                            <p className="text-destructive text-3xs mt-0.5 truncate">
-                              {task.error}
-                            </p>
-                          </Hint>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <Button
-                          className="border-border-strong text-ink-soft hover:bg-subtle rounded-md px-2.5"
-                          onClick={() => onOpenTask?.(task.id)}
-                          size="xs"
-                          variant="outline"
-                        >
-                          详情
-                        </Button>
-                        {task.video !== null && task.video !== "" && (
-                          <a
-                            className="bg-primary/20 text-primary-strong hover:bg-primary/30 text-2xs rounded-md px-2.5 py-1 transition-colors"
-                            download
-                            href={task.video}
-                          >
-                            下载
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
+                tasks.map((task, index) => (
+                  <VideoQueueTaskRow
+                    index={index}
+                    key={task.id}
+                    onOpenTask={onOpenTask}
+                    task={task}
+                  />
+                ))
               )}
-              {/* 加载失败：发生了什么 + 为什么 + 怎么重试（规范 03 §3.16.2 第 8 条）；重试直连 `loadTasks` */}
+              {/* 加载失败：发生了什么 + 为什么 + 怎么重试；重试直连 `loadTasks` */}
               {error !== "" && (
                 <Alert variant="destructive">
                   <AlertTitle>读取队列失败</AlertTitle>

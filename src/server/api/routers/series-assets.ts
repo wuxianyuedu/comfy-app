@@ -11,7 +11,14 @@ import { createId } from "@paralleldrive/cuid2";
 import { authedProcedure } from "~/server/api/trpc";
 import { uniqueConflict } from "./unique-conflict";
 import { assertEpisodeOwner, assertSeriesOwner, seasonSeriesId } from "./series-shared";
-import { episode, episodeAsset, season, seriesAsset, SERIES_ASSET_KINDS } from "~/server/db/schema";
+import {
+  episode,
+  episodeAsset,
+  season,
+  seriesAsset,
+  SERIES_ASSET_KINDS,
+  shot,
+} from "~/server/db/schema";
 import { parseJsonColumn } from "~/server/db/json-columns";
 
 const assetKindSchema = z.enum(SERIES_ASSET_KINDS);
@@ -25,6 +32,47 @@ async function loadAssetOwned(ctx: Parameters<typeof assertSeriesOwner>[0], id: 
     throw new TRPCError({ code: "NOT_FOUND", message: "资产不存在" });
   }
   await assertSeriesOwner(ctx, row.seriesId);
+  return row;
+}
+
+/** 镜头模板引用校验（FR-SR-03）：镜头必须存在，且经所属项目 / 集归到同一系列。 */
+async function assertShotInSeries(
+  ctx: Parameters<typeof assertSeriesOwner>[0],
+  seriesId: string,
+  shotId: string,
+) {
+  const shotRows = await ctx.db.select().from(shot).where(eq(shot.id, shotId)).limit(1);
+  const row = shotRows[0];
+  if (!row) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "镜头不存在" });
+  }
+  let episodeId = row.episodeId;
+  if (episodeId === null) {
+    const linked = await ctx.db
+      .select({ id: episode.id })
+      .from(episode)
+      .where(eq(episode.projectId, row.projectId))
+      .limit(1);
+    episodeId = linked[0]?.id ?? null;
+  }
+  if (episodeId === null) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "镜头尚未归属剧集，不能作为系列镜头模板",
+    });
+  }
+  const epRows = await ctx.db
+    .select({ seasonId: episode.seasonId })
+    .from(episode)
+    .where(eq(episode.id, episodeId))
+    .limit(1);
+  const seasonId = epRows[0]?.seasonId;
+  if (seasonId === undefined || (await seasonSeriesId(ctx, seasonId)) !== seriesId) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "该镜头不属于此系列，不能跨系列引用",
+    });
+  }
   return row;
 }
 
@@ -54,10 +102,20 @@ export const seriesAssetProcedures = {
         name: z.string().min(1).max(120),
         alias: z.string().max(200).optional(),
         data: z.unknown().optional(),
+        shotId: assetIdSchema.nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       await assertSeriesOwner(ctx, input.seriesId);
+      if (input.shotId !== undefined && input.shotId !== null) {
+        if (input.kind !== "shot") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "只有镜头模板资产可以引用镜头",
+          });
+        }
+        await assertShotInSeries(ctx, input.seriesId, input.shotId);
+      }
       try {
         const id = createId();
         const [row] = await ctx.db
@@ -68,6 +126,7 @@ export const seriesAssetProcedures = {
             kind: input.kind,
             name: input.name,
             alias: input.alias ?? null,
+            shotId: input.kind === "shot" ? (input.shotId ?? null) : null,
             data: parseJsonColumn("seriesAsset.data", input.data ?? {}, id),
           })
           .returning();
@@ -90,10 +149,20 @@ export const seriesAssetProcedures = {
         name: z.string().min(1).max(120).optional(),
         alias: z.string().max(200).nullable().optional(),
         data: z.unknown().optional(),
+        shotId: assetIdSchema.nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await loadAssetOwned(ctx, input.id);
+      const asset = await loadAssetOwned(ctx, input.id);
+      if (input.shotId !== undefined && input.shotId !== null) {
+        if (asset.kind !== "shot") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "只有镜头模板资产可以引用镜头",
+          });
+        }
+        await assertShotInSeries(ctx, asset.seriesId, input.shotId);
+      }
       try {
         /* 正文变更单独一条语句：version 用 SQL 自增（并发安全），而 patch 只装
          * 强类型字段——把 SQL 塞进 `$inferInsert` 会被 tsc 判成类型不符。 */
@@ -112,6 +181,9 @@ export const seriesAssetProcedures = {
         }
         if (input.alias !== undefined) {
           patch.alias = input.alias;
+        }
+        if (input.shotId !== undefined) {
+          patch.shotId = input.shotId;
         }
         if (Object.keys(patch).length > 0) {
           await ctx.db.update(seriesAsset).set(patch).where(eq(seriesAsset.id, input.id));

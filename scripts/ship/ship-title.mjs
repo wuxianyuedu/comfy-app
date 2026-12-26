@@ -17,6 +17,11 @@
  * 关单格会静默跳过 —— 合并完成、单子还开着。所以取数时顺手判形态
  * （类型前缀 / 长度 / #号认领形态），不合规当场退 2 并给修法；这不是门禁绿红，
  * 是「这份输入能不能用」。
+ *
+ * 这一格还管**带号碎片与标题认领号的对应**（§13.10.9）：本次 changelog.d 碎片挂了
+ * #N，标题就必须带 `(#N)` 认领形态，让全托管自动关单一次到位，而不是走到 ISSUE 7213 的
+ * 「按设计跳过」再靠人工补关。号取自碎片文件名（既成事实，不是临时随手填），所以
+ * 这条**不违背** §13.10.9「不逼无号碎片造号」：无号碎片时这一格不要求标题带号。
  */
 import process from "node:process";
 
@@ -47,10 +52,12 @@ import { CODE } from "./ship-codes.mjs";
  *   explicit?: string | null,
  *   platform?: string | null,
  *   fallback?: string | null,
+ *   ticketNumbers?: number[],
  * }} ctx
  *   `platform` 是平台上这条 PR 的现标题（只有合并那一跳回读得到，建 PR 时没有；
  *   给了它，它排在 branch-first 推导之前，ISSUE #2806）；
- *   `fallback` 是 `--no-commit` 那一跳 `--message*` 的去处（垫底，见上）
+ *   `fallback` 是 `--no-commit` 那一跳 `--message*` 的去处（垫底，见上）；
+ *   `ticketNumbers` 是本次带号碎片挂的单号（§13.10.9；标题须认领它们，见上）
  * @returns {{title:string,source:"flag"|"platform"|"branch-first"|"head"|"fallback"|"none"}} 标题与它的来源
  */
 export function pickTitle({
@@ -60,6 +67,7 @@ export function pickTitle({
   explicit = null,
   platform = null,
   fallback = null,
+  ticketNumbers = [],
 }) {
   const fbRaw = fallback;
   const subjects = baseRef
@@ -93,7 +101,7 @@ export function pickTitle({
   /* 空标题不进这格：那是「取数都取不到」的另一回事，由 ship-platform 既有的
    * 「取不到标题 ⇒ 不建 PR」守卫负责（消息与退码都是它的）—— 这里只判
    * 「取到了的标题形态合不合规」。 */
-  const violations = t.title ? titleLintViolations(t.title) : [];
+  const violations = t.title ? titleLintViolations(t.title, ticketNumbers) : [];
   if (violations.length > 0) {
     for (const v of violations) {
       log(`[ship] ✗ 标题不合规：${v}`);
@@ -171,12 +179,16 @@ export function noCommitTitleFallback(opt, read = undefined) {
  *   · 每个 `#数字` 都要落在**关单逻辑认得的认领括号形态**里 —— 判定直接复用
  *     `ship-close.mjs` 的 `issueNumbersFromText` / `claimNumbersFromTitle`
  *     （同一份出处，不在这里另写一套括号正则：两套的漂移形态正是 #4524 那次
- *     「斜杠分隔 ⇒ 关单格静默跳过」的根因）。
+ *     「斜杠分隔 ⇒ 关单格静默跳过」的根因）；
+ *   · 本次带号碎片挂的单号（`ticketNumbers`，§13.10.9）必须全部出现在标题的认领号里 ——
+ *     否则全托管关单格按 ISSUE 7213「按设计跳过」，得靠人工补关。号取自碎片文件名（既成
+ *     事实），无号碎片时这一条不生效（不逼人造号，守住 §13.10.9）。
  *
  * @param {string} title
+ * @param {number[]} [ticketNumbers] 本次带号碎片挂的单号；缺省 [] 表示无号碎片
  * @returns {string[]} 每条违规一句人话（含修法）；空数组 = 合规
  */
-export function titleLintViolations(title) {
+export function titleLintViolations(title, ticketNumbers = []) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const t = String(title ?? "").trim();
   if (t === "") {
@@ -201,6 +213,16 @@ export function titleLintViolations(title) {
       out.push(
         `#${n} 不在认领括号形态里 —— 关单格认的是 (#N) / （#N #M）（空格或逗号分隔，` +
           "全半角括号都行）；裸写或斜杠分隔（（#A/#B））会被静默跳过",
+      );
+    }
+  }
+  /* 带号碎片与标题认领号对应（§13.10.9）：碎片挂了 #N，标题就得认领它，
+   * 让全托管自动关单一次到位，不留到 ISSUE 7213「按设计跳过」再人工补关。 */
+  for (const n of ticketNumbers) {
+    if (!claimed.has(n)) {
+      out.push(
+        `本次 changelog.d 碎片挂在 #${n}，但标题没有认领 (#${n}) —— ` +
+          "全托管关单会按设计跳过、需人工补关；把 (#N) 补进标题认领括号（§13.10.9）",
       );
     }
   }

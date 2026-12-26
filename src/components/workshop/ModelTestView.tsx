@@ -9,197 +9,30 @@
 // 本文件不出现 fetch / api.*。
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { Boxes, Compass, History, ListChecks } from "lucide-react";
-
-import { Button } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/skeleton";
-import { Hint } from "~/components/ui/hint";
-import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
+import { ModelTestPrefillBanner } from "./ModelTestPrefillBanner";
+import { LeftColumn, OnboardingPanel } from "./ModelTestLeftPanel";
+import {
+  ModelTestCatalogNoticeBar,
+  ModelTestLogModal,
+  ModelTestOpenNoticeBanner,
+  modelTestLogTarget,
+  type ModelTestOpenNotice,
+} from "./ModelTestWorkspaceOverlays";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
-import { requestWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import { takePendingModelTestOpen } from "~/lib/workflow/model-test-open";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
-import {
-  candidateValue,
-  MODEL_TEST_KIND_LABELS,
-  modelTestSessionKey,
-  type ModelTestKind,
-  type UnencapsulatedWorkflow,
-} from "./model-test-config";
-import { ModelTestCatalogNotice } from "./ModelTestCatalogNotice";
-import { ModelTestComparePanel } from "./ModelTestComparePanel";
 import { ModelTestInputCard } from "./ModelTestInputCard";
-import { ModelTestTree } from "./ModelTestTree";
-import { SectionCard } from "./ModelTestSectionCard";
+import { ModelTestCenterSections } from "./ModelTestCenterSections";
 import { modelTestTargetForWorkflow } from "./model-test-open-target";
 import { useModelTest } from "./hooks/use-model-test";
 import { useModelTestTree } from "./hooks/use-model-test-tree";
 import { useUnencapsulatedWorkflows } from "./hooks/use-unencapsulated-workflows";
-import { previewCandidateEntries } from "./ui-preview-candidates";
-import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
-import { ModelTestRunHistory } from "./ModelTestRunHistory";
-import { classifyModelTestError, runsForScope } from "./model-test-runs";
-
-/* 「大屏查看日志」弹窗：与历史记录 / 队列页同一份（QueueTaskLogModal 按 taskId
- * 直连 SSE）。dynamic 加载断开它携带的重依赖（react18-json-view 等），与
- * HistoryList 的接法同款。 */
-const QueueTaskLogModal = dynamic(() =>
-  import("~/components/studio/queue/QueueTaskLogModal").then((m) => m.QueueTaskLogModal),
-);
-
-type ModelTestController = ReturnType<typeof useModelTest>;
-
-/** 工作流库「测试」直送的落位结果提示（#6358）：选中 = 报一句「点生成即可」，
- *  落不了 = 说清哪条判据没过。 */
-type ModelTestOpenNotice = { kind: "blocked" | "selected"; text: string };
-
-/** 截图预习用的候选（只在 `NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 打开时用，
- *  机制与用例见 `ui-preview-candidates.ts`）。 */
-const PREVIEW_CANDIDATES = previewCandidateEntries();
-
-/** 空态引导（还没选模型时占住中栏）：三步指路，不出现任何网络 / 导航动作。 */
-const OnboardingPanel = ({ c }: { c: ModelTestController }) => {
-  const kindLabel = MODEL_TEST_KIND_LABELS[c.kind];
-  const steps = [
-    "在左栏选用途与模式（当前：图片 / 视频 / 对话 分栏测试）",
-    "从「模型」里挑一个候选 —— 本地模型来自工作流库，远端模型来自「设置 → 远程模型」",
-    `填写提示词等统一输入，点「生成」查看${kindLabel}真实产物`,
-  ];
-  return (
-    <SectionCard
-      className="flex-1 items-center justify-center py-10"
-      icon={<Compass />}
-      title="选择一个模型开始测试"
-    >
-      <div className="flex flex-col items-center gap-1.5 text-center">
-        <span className="bg-primary-soft text-primary-strong flex size-14 items-center justify-center rounded-full">
-          <ListChecks className="size-8" />
-        </span>
-        <span className="mt-2 text-base font-semibold">三步跑通一次真实调用</span>
-      </div>
-      <ol className="mt-2 flex w-full max-w-md flex-col gap-2">
-        {steps.map((step, i) => (
-          <li
-            className="border-border bg-surface-1 text-ink flex items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-xs"
-            key={step}
-          >
-            <span className="bg-subtle text-ink-muted text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-bold tabular-nums">
-              {i + 1}
-            </span>
-            {step}
-          </li>
-        ))}
-      </ol>
-    </SectionCard>
-  );
-};
-
-/** 左栏：用途 + 模式 + 模型合并成的一棵树（ISSUE #4952）。树本身管展开、
- *  布局切换与选中回填，空态 / 骨架屏仍在这里按页面口径给。左栏是**普通静态
- *  栏**（ISSUE #4997，#4983 的三类诉求）：不吸顶、不做内部滚动容器、高度=
- *  内容自然高度（不被拉伸填补空白）——树很高时随页面整体滚动查看，页面底部
- *  的既有内边距就是栏底空隙。 */
-const LeftColumn = ({
-  c,
-  tree,
-  unencapsulated,
-}: {
-  c: ModelTestController;
-  /** 树形条目的装配（跨三种用途；ISSUE #4916 / #4952）。 */
-  tree: ReturnType<typeof useModelTestTree>;
-  /** 当前用途下未完成工坊封装、因而不可测的工作流（#5713）。 */
-  unencapsulated: Array<UnencapsulatedWorkflow>;
-}) => {
-  /* 树叶自带「用途 + 模式 + 模型」路径语义：选中即一次回填页面三态。
-   * setKind 会重置模型与模式，顺序必须 kind → mode → model；后两步拿到的
-   * 都是旧闭包也不会错 —— setMode 对已重置的选中项不再清第二遍，
-   * selectModel 最后落值。 */
-  const handleTreeSelect = (kind: ModelTestKind, mode: string, value: string) => {
-    if (c.kind !== kind) {
-      c.setKind(kind);
-    }
-    if (c.mode !== mode) {
-      c.setMode(mode);
-    }
-    c.selectModel(value);
-  };
-
-  /* 条目为空时区分「没取到」与「真的没有候选」（#5709）：前者给错误态 +
-   * 重试，后者才是「去设置页添加」的引导。 */
-  /* 本机没有可测候选时，`NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 可挂一份**示例**
-   * 候选（只为本页截图核对形态）：它替换的是「有没有候选」这一格，取数 / 选中 /
-   * 生成链路一行不改，没开环境变量时 `PREVIEW_CANDIDATES` 恒为空、行为与今天一致。 */
-  const usePreview = tree.entries.length === 0 && PREVIEW_CANDIDATES.length > 0;
-  const treeEntries = usePreview ? PREVIEW_CANDIDATES : tree.entries;
-
-  const treeHasError =
-    tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
-
-  return (
-    /* 三栏各自封顶、栏内滚动（#6528 对齐 #4983/#4991）：xl 下左栏与中/右栏同一 max-h +
-     * overflow-y-auto。此前左栏按 #4997 做成「静态栏：不设 max-h / 不内部滚动」，随树内容长高，
-     * 而中/右栏已封顶 —— 左树超出视口时把整行撑过一屏，滚到底时封顶的中/右列下方露白。
-     * 让左栏也封顶滚动后：树超出可栏内看全、页面不出滚动条、三栏底部对齐；分组头吸顶
-     * （stickyTreeHeaderClass）相对左栏这个滚动容器照常工作（#5622 口径）。 */
-    <aside
-      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:max-h-[calc(100dvh-96px)] xl:w-64 xl:overflow-y-auto"
-      id="model-test-left-column"
-    >
-      {/* 未封装工作流不进候选树（#5713）：提示放在树上方（树很长），逐条给
-          「去封装」直达入口，点击切到工作流库并选中该条。 */}
-      <ModelTestUnencapsulatedNotice onOpen={requestWorkflowOpen} workflows={unencapsulated} />
-      {/* 收窄左右内边距（#6573）：树深层模型名易被截断，卡片 p-4 的左右分量
-          是本面板可直接收窄、又不波及中/右栏与队列页的留白。`cn` 里 `px-*` 排在
-          `p-4` 之后（Tailwind v4 生成序已验证），故横向 8px、纵向仍 16px。 */}
-      <SectionCard className="px-2" icon={<Boxes />} title="用途 / 模式 / 模型">
-        {c.loading || tree.loading ? (
-          /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
-          <div aria-label="加载中" className="flex flex-col gap-2" role="status">
-            {[0, 1, 2].map((i) => (
-              <Skeleton className="h-9 w-full rounded-lg" key={i} />
-            ))}
-          </div>
-        ) : treeEntries.length === 0 ? (
-          treeHasError ? (
-            <ModelTestCatalogNotice
-              compact
-              errors={tree.errors}
-              onRetry={tree.retry}
-              retrying={tree.retrying}
-              tone="danger"
-            />
-          ) : (
-            <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs leading-relaxed">
-              {c.kind === "chat"
-                ? "还没有可测的对话模型 —— 本地模型到「设置 → 本地模型」添加 Ollama 候选；远端模型到「设置 → 远程模型」添加用途为 文本 的条目。"
-                : `还没有可测的模型 —— 本地模型到工作流库导入${
-                    c.kind === "image" ? "生图" : "视频"
-                  }工作流（工坊封装就绪后出现在这里）；远端模型到「设置 → 远程模型」添加并启用用途为 ${
-                    c.kind === "image" ? "图像" : "视频"
-                  } 的条目。`}
-            </p>
-          )
-        ) : (
-          <ModelTestTree
-            className="min-h-0 flex-1 text-sm"
-            currentKind={c.kind}
-            currentMode={c.mode}
-            entries={treeEntries}
-            generatingModels={c.generatingModels}
-            loading={false}
-            onSelect={handleTreeSelect}
-            selectedValue={c.selectedModel}
-          />
-        )}
-      </SectionCard>
-    </aside>
-  );
-};
+import { ModelTestResultPanel } from "./ModelTestResultPanel";
+import { classifyModelTestError } from "./model-test-runs";
 
 export const ModelTestView = ({
   onConsumeReprint,
@@ -283,21 +116,10 @@ export const ModelTestView = ({
   }, [locatorReady]);
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const openLogScreen = () => {
-    if (c.taskId === null || c.taskId === "") {
-      return;
+    const target = modelTestLogTarget(c, cancelled);
+    if (target !== null) {
+      setLogTarget(target);
     }
-    setLogTarget({
-      id: c.taskId,
-      /* 弹窗内的徽标会按 SSE 流自行翻面，这里只是打开那一刻的初值。 */
-      status: c.generating
-        ? "RUNNING"
-        : c.error === null
-          ? "SUCCEEDED"
-          : cancelled
-            ? "CANCELLED"
-            : "FAILED",
-      workflowName: c.selectedWorkflow?.name ?? c.selectedModel,
-    });
   };
 
   const hasModel = c.selectedModel !== "";
@@ -316,59 +138,21 @@ export const ModelTestView = ({
     <DocumentFrame className="flex flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5" width="full">
       <PageHeader srTitle={pageHeaderTitle("model-test")} />
 
-      {catalogHasError && treeCatalog.entries.length > 0 && (
-        <ModelTestCatalogNotice
-          errors={c.catalogErrors}
-          onRetry={c.retryCatalog}
-          retrying={c.catalogRetrying}
-        />
-      )}
+      <ModelTestCatalogNoticeBar
+        errors={c.catalogErrors}
+        onRetry={c.retryCatalog}
+        retrying={c.catalogRetrying}
+        visible={catalogHasError && treeCatalog.entries.length > 0}
+      />
 
-      {/* 工作流库「测试」直送的结果（#6358）：选中了就说一句「点生成即可」，
-          落不了位就说清是哪一条判据没过 —— 诉求原文是「如果不能跳转要说明原因」，
-          静默停在空态等于什么都没说。点一下即消，不常驻占版面。 */}
-      {openNotice !== null && (
-        <div
-          className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed ${
-            openNotice.kind === "selected"
-              ? "bg-info/10 text-info-strong"
-              : "bg-warning/10 text-warning-strong"
-          }`}
-          data-testid="model-test-open-notice"
-          role="status"
-        >
-          <span className="min-w-0 flex-1">{openNotice.text}</span>
-          <Button
-            className="h-auto shrink-0 p-0 text-xs underline"
-            onClick={() => {
-              setOpenNotice(null);
-            }}
-            variant="ghost"
-          >
-            知道了
-          </Button>
-        </div>
-      )}
+      <ModelTestOpenNoticeBanner
+        notice={openNotice}
+        onDismiss={() => {
+          setOpenNotice(null);
+        }}
+      />
 
-      {/* 历史页「重试」带来的预填提示（#4841）：亮出来源任务，说清下一步是
-          「点生成才算重试」；用户改任意输入后预填层退场，这条也随之消失。 */}
-      {c.reprintPrefill?.sourceTaskId !== undefined && (
-        <p
-          className="bg-info/10 text-info-strong flex items-center gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed"
-          role="status"
-        >
-          <History className="size-4 shrink-0" data-icon="inline-start" />
-          <span>
-            已从历史任务
-            <Hint label={c.reprintPrefill.sourceTaskId}>
-              <code className="bg-canvas mx-1 rounded px-1 py-0.5 font-mono">
-                {c.reprintPrefill.sourceTaskId.slice(0, 8)}
-              </code>
-            </Hint>
-            预填参数 —— 确认后点「生成」开始重试；改动任意输入即恢复普通测试。
-          </span>
-        </p>
-      )}
+      <ModelTestPrefillBanner payload={c.reprintPrefill} />
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* ── 左栏：用途 / 模式 / 模型 一棵树（拆成子组件 —— §12.13；
@@ -395,53 +179,12 @@ export const ModelTestView = ({
                     sizeFromReference={sizeFromReference}
                   />
 
-                  {/* 多模型并排对比（#5716）：复用同一组表单值并行触发各格生成，
-                      结果 / 耗时 / 状态 / 错误各格独立，单格可取消。原生 IO 表单
-                      按工作流各自暴露面填写，没有跨候选共用的一组值，故该模式不提供。 */}
-                  {c.inputMode !== "native" && (
-                    <ModelTestComparePanel
-                      candidates={c.candidates.map((candidate) => {
-                        const value = candidateValue(candidate);
-                        return { label: c.candidateLabels[value] ?? candidate.name, value };
-                      })}
-                      kind={c.kind}
-                      mode={c.mode}
-                      onCancel={c.cancelGenerate}
-                      onRun={(sessionKeys) => {
-                        for (const sessionKey of sessionKeys) {
-                          void c.generate(sessionKey, c.values, c.referenceImages);
-                        }
-                      }}
-                      runs={c.runs}
-                      sessions={c.sessions}
-                    />
-                  )}
-
-                  {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
-                  等宽字体行，不再挤在窄右栏里 */}
-                  <LogsCard
-                    failed={c.error !== null && !cancelled}
-                    logs={c.taskLogs}
-                    onOpenScreen={c.taskId === null ? undefined : openLogScreen}
-                  />
-                  <ModelTestRunHistory
-                    generating={c.generating}
-                    onClear={c.clearRuns}
-                    onRetry={(run) => {
-                      /* 只恢复参数到表单（#5715）：真实调用仍要用户再点「生成」。 */
-                      c.restoreRun(run);
-                    }}
-                    onScopeChange={setRunScope}
-                    onView={(run) => {
-                      /* 查看该次运行（#6576）：参数 / 参考图 / 产物 / 状态整份载入，不发起生成。 */
-                      c.viewRun(run);
-                    }}
-                    runs={runsForScope(
-                      c.runs,
-                      runScope,
-                      modelTestSessionKey(c.kind, c.mode, c.selectedModel),
-                    )}
-                    scope={runScope}
+                  <ModelTestCenterSections
+                    c={c}
+                    cancelled={cancelled}
+                    onOpenLogScreen={openLogScreen}
+                    runScope={runScope}
+                    setRunScope={setRunScope}
                   />
                 </>
               ) : (
@@ -462,7 +205,7 @@ export const ModelTestView = ({
       </div>
 
       {/* 大屏查看日志弹窗（与历史记录 / 队列页同一份；task 为 null 时不渲染）。 */}
-      <QueueTaskLogModal
+      <ModelTestLogModal
         onClose={() => {
           setLogTarget(null);
         }}

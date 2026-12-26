@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { performance } from "node:perf_hooks";
-import { git, ROOT } from "../base-check/git-ref.mjs";
+import { git, resolveAttributionRef, ROOT } from "../base-check/git-ref.mjs";
 import { runGate } from "../base-check/hook-steps.mjs";
 import {
   nextStepsMany,
@@ -13,6 +13,8 @@ import {
 import { didNotRunSide, judge, judgeMergeState, nextSteps } from "../base-check/verdict.mjs";
 import { linkDependencies, unlinkDependencies } from "../base-check/snapshot-link.mjs";
 import { snapshotArgvResolver } from "../base-check/snapshot-argv.mjs";
+
+const NO_TRUNK_REF = "取不到上游 master 引用 —— 先 `git fetch`（或确认克隆带了远端分支）再复算";
 
 /**
  * 同步退让等待（一次性 CLI，阻塞无害；Atomics.wait 在 Node 主线程可用）。
@@ -58,7 +60,7 @@ export function removeTempDirQuietly(dir, { attempts = 4, baseDelayMs = 250 } = 
  * `../.wt-base-check`，那会把 worktree 留在仓库的父目录里，忘记删就永久占位
  * （而且会被某些工具的目录遍历扫到）。放 `os.tmpdir()` 下不会有这个问题。
  *
- * @param {{argv: string[], label: string, ref: string, keep?: boolean, json?: boolean, mergeState?: {into: string} | null}} input
+ * @param {{argv: string[], label: string, ref: string | null, keep?: boolean, json?: boolean, mergeState?: {into: string} | null}} input
  *   （`mergeState` 是 `--merge-state` 那一档的输入：`into` 是合并目标 ref。只接
  *   单命令档；给它的那一跑问的是「分支 ⊕ 目标」那棵树，见 `evaluateMergeState()`。）
  * @returns {number} 退出码（0 = 事实已复算；1 = 复算过程失败）
@@ -76,16 +78,18 @@ export function baseCheck({ argv, label, ref, keep = false, json = false, mergeS
       json,
     });
   }
-  return baseCheckMany({
-    commands: [{ argv, label }],
-    ref,
-    keep,
-    json,
-    /* 单命令档的输出形状是**既有契约**（`--json` 的三个字段被用例与碎片里的
-     * 那句事实引用着）：一批那条入口给的是行表，这一档仍给
-     * `{label, verdict, currentCode, baseCode, commit}`。 */
-    shape: "single",
-  });
+  return ref
+    ? baseCheckMany({
+        commands: [{ argv, label }],
+        ref,
+        keep,
+        json,
+        /* 单命令档的输出形状是**既有契约**（`--json` 的三个字段被用例与碎片里的
+         * 那句事实引用着）：一批那条入口给的是行表，这一档仍给
+         * `{label, verdict, currentCode, baseCode, commit}`。 */
+        shape: "single",
+      })
+    : fail(NO_TRUNK_REF);
 }
 
 /**
@@ -154,12 +158,8 @@ export function baseCheckMany({
   /** 本检出 `node_modules` 链进快照的那个 reparse point（见 `linkDependencies`）。 */
   let dependencyLink = null;
   try {
-    // `--detach` 是必须的：上游 ref 是 remote-tracking 分支，直接 checkout 会
-    // 让 git 拒绝（「already checked out」/ 进不了分离态）。复核只需一个只读快照。
-    //
-    // **建一次、失败了换一个目录再建一次**：这一层在并发跑门禁时是环境噪声的受害者
-    // （实测 `.git/index: index file open failed: Not a directory`，见 `GIT_ENV_DENY`
-    // 那段）。两次都失败才是真失败 —— 不许把它读成「复算不出结论」。
+    // `--detach` 必须有：上游 ref 是 remote-tracking 分支，直接 checkout 会拒绝。
+    // 建一次、失败换目录再建一次：并发跑门禁时可能撞索引噪声；两次都失败才是真失败。
     const snapshotT0 = performance.now();
     for (let attempt = 0; attempt < 2 && !worktreePath; attempt++) {
       const candidate = fs.mkdtempSync(path.join(os.tmpdir(), "comfy-base-check-"));
@@ -181,18 +181,10 @@ export function baseCheckMany({
       fail(`建临时 worktree 失败（${ref}）：两次都没成功`);
       return 1;
     }
-    /* 快照里**没有 `node_modules`**（`git worktree` 只检出受版本控制的文件），
-     * 而这一批里有近一半判据要它 —— tsc / eslint / 走 TS AST 的那几条。
-     * 缺了它的表现是**最坏的一种**：`Cannot find module 'typescript'` 退出 1，
-     * 与「判据跑了且红」逐字同形（`commandTargetState` 只认得 `node <相对路径>`
-     * 那一形态，`pnpm exec` 的目标在文件系统上不存在）。实测漏这一手时，
-     * `--base` 全批里有 9 条这样「红」着报出来。
-     *
-     * 处置：把本检出的 `node_modules` **符号链接**进快照。方向是只读那一侧
-     * （判据在快照里跑，不写依赖树），而 pnpm 自己的 `node_modules/<pkg>` 本来就
-     * 是指向 store 的链接 —— 这一手不改变任何既有语义，只是让快照看得见依赖。
-     * 刻意**不**用 `cp`：那是把依赖树整份复制（本仓库实测 GB 量级），而它每次
-     * 复算都要付一遍。 */
+    /* 快照里没有 `node_modules`（git worktree 只检出受控文件），tsc / eslint 等
+     * 依赖它的判据会以「Cannot find module」退出 1 —— 与「判据跑了且红」同形。
+     * 处置：把本检出 `node_modules` 符号链接进快照（只读方向，不复制 GB 级依赖树，
+     * pnpm 自己的 `node_modules/<pkg>` 本就指向 store，语义不变）。 */
     dependencyLink = linkDependencies(ROOT, worktreePath);
     onTiming?.("快照建树(worktree add + 链依赖)", performance.now() - snapshotT0);
     const commit = git(["rev-parse", "--short", "HEAD"], worktreePath).stdout;
@@ -293,31 +285,34 @@ export function baseCheckMany({
  * 合并态复算（`--merge-state`，相关记录）—— 本检出绿、平台红的现场要量的**第三种树**。
  *
  * 平台 PR 建的是**合并态**（分支 ⊕ 目标分支），而 `baseCheckMany` 的短路在「本检出全绿」
- * 时给 `current-green`（「无需复算」）—— 那句话的隐含前提是「本地这棵树就是被判的那棵树」，
- * 合并态恰恰不是。这里把那棵树真建出来量一遍：临时 worktree 落在 `into` 上，
+ * 时给 `current-green`（「无需复算」）—— 那句话的隐含前提是「本地这棵树就是被判的那棵树」。
+ * 这里把那棵树真建出来量一遍：临时 worktree 落在 `into` 上，
  * `git merge --no-commit --no-ff <HEAD>` 合出「分支 ⊕ 目标」的工作树与索引
  * （与平台合并预览同一内容；不加 `--no-ff` 会被快进吞掉本分支），然后跑同一组命令。
- *
  * 判决走 `judgeMergeState()`（三档：current-green **带证据** / merge-red / inconclusive）；
  * 冲突建不出树 ⇒ 整档 `inconclusive` 并点名冲突面 —— 平台同样解不动（那一形 PR 不派生 CI）。
- *
  * 本地有红的现场不进这一档：退回 `baseCheckMany` 的五态归因（那条路早就能回答「谁的红」）。
- *
- * @param {{commands: Array<{argv: string[], label: string}>, into: string, ref: string, keep?: boolean, json?: boolean}} input
+ * @param {{commands: Array<{argv: string[], label: string}>, into: string, ref: string | null, keep?: boolean, json?: boolean, gitFn?: typeof git, gateFn?: typeof runGate}} input
  * @returns {number} 退出码（0 = 事实已复算；1 = 复算过程失败）
  */
-export function evaluateMergeState({ commands, into, ref, keep = false, json = false }) {
+export function evaluateMergeState(input) {
+  const { commands, into, ref, keep = false, json = false, gitFn = git, gateFn = runGate } = input;
   /* 本检出那一侧：先跑、先收（与 `baseCheckMany` 同口径）。 */
   /** @type {Array<{code: number, output: string}>} */
   const current = [];
   for (const c of commands) {
-    current.push(runGate(c.argv, ROOT));
+    current.push(gateFn(c.argv, ROOT));
   }
   if (!current.every((r) => r.code === 0)) {
-    return baseCheckMany({ commands, ref, keep, json, shape: "single" });
+    const fallbackRef = ref ?? resolveAttributionRef().ref;
+    return fallbackRef
+      ? baseCheckMany({ commands, ref: fallbackRef, keep, json, shape: "single" })
+      : fail(NO_TRUNK_REF);
   }
-  const headSha = git(["rev-parse", "HEAD"]).stdout;
-  const intoSha = git(["rev-parse", "--verify", "--quiet", into]).stdout;
+  const both = gitFn(["rev-parse", "HEAD", into]);
+  const [parsedHead = "", parsedInto = ""] = both.ok ? both.stdout.split("\n") : [];
+  const headSha = parsedHead || gitFn(["rev-parse", "HEAD"]).stdout;
+  const intoSha = parsedInto || gitFn(["rev-parse", "--verify", "--quiet", into]).stdout;
   if (!headSha || !intoSha) {
     fail(
       `取不到合并态的两端（HEAD=${headSha || "无"}，${into}=${intoSha || "无"}）—— ` +
@@ -339,7 +334,7 @@ export function evaluateMergeState({ commands, into, ref, keep = false, json = f
       const candidate = fs.mkdtempSync(path.join(os.tmpdir(), "comfy-base-check-merge-"));
       attempts.push(candidate);
       fs.rmSync(candidate, { recursive: true, force: true });
-      const add = git(["worktree", "add", "--detach", candidate, intoSha]);
+      const add = gitFn(["worktree", "add", "--detach", candidate, intoSha]);
       if (add.ok) {
         worktreePath = candidate;
       } else if (attempt === 1) {
@@ -354,11 +349,10 @@ export function evaluateMergeState({ commands, into, ref, keep = false, json = f
       return 1;
     }
     dependencyLink = linkDependencies(ROOT, worktreePath);
-    /* `--no-commit`：要的是「合并后的树」，不是一笔合并提交 —— 停在提交之前，
-     * 工作树与索引已经是那棵树，跑判据足够。 */
-    const merge = git(["merge", "--no-commit", "--no-ff", headSha], worktreePath);
+    /* 要的是「合并后的树」，停在提交之前；工作树与索引已是那棵树，跑判据足够。 */
+    const merge = gitFn(["merge", "--no-commit", "--no-ff", headSha], worktreePath);
     if (!merge.ok) {
-      const conflicts = git(
+      const conflicts = gitFn(
         ["-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U"],
         worktreePath,
       ).stdout;
@@ -387,7 +381,7 @@ export function evaluateMergeState({ commands, into, ref, keep = false, json = f
     }
     const rows = [];
     for (const [i, c] of commands.entries()) {
-      const run = runGate(snapshotArgvResolver(worktreePath)(c.label, c.argv), worktreePath);
+      const run = gateFn(snapshotArgvResolver(worktreePath)(c.label, c.argv), worktreePath);
       const verdict = judgeMergeState({
         currentCode: current[i]?.code ?? 0,
         mergeCode: run.code,
@@ -435,9 +429,8 @@ export function evaluateMergeState({ commands, into, ref, keep = false, json = f
             `继续删会穿链接删进本检出。请手工删除这个目录：${worktreePath}\n`,
         );
       } else {
-        /* 合并失败的那一档树上有 MERGE_HEAD / 未合并条目，先 abort（失败忽略）再摘。 */
-        git(["merge", "--abort"], worktreePath);
-        git(["worktree", "remove", "--force", worktreePath]);
+        /* `worktree remove --force` 可直接摘掉未提交合并态（含冲突），省掉 `merge --abort`。 */
+        gitFn(["worktree", "remove", "--force", worktreePath]);
         fs.rmSync(worktreePath, { recursive: true, force: true });
       }
     } else if (worktreePath) {
@@ -467,6 +460,7 @@ export function tail(text, lines = 20) {
  */
 export function fail(message) {
   process.stderr.write(`[base-check] ${message}\n`);
+  return 1;
 }
 
 /**

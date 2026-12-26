@@ -41,6 +41,8 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
+
 /** 本仓的「没判」退出码（与 `premerge-check.mjs` / `ci-heavy-gates.mjs` 同源口径）。 */
 export const INCONCLUSIVE_CODE = 2;
 
@@ -125,8 +127,10 @@ export function mapExit(code, markerHit) {
  * @returns {string[]}
  */
 export function pickReasonLines(lines) {
-  const shaped = lines.filter((line) =>
-    /^\[红\]|^\[skip\]|阻断|不判|Error:|::error|exit code|合计：红|[×✗]/.test(line.trim()),
+  const shaped = lines.filter(
+    (line) =>
+      /^\[红\]|^\[skip\]|阻断|不判|Error:|::error|exit code|合计：红|[×✗]/.test(line.trim()) ||
+      isFailureEvidenceLine(line),
   );
   const picked = shaped.length > 0 ? shaped : lines;
   return picked.slice(-MAX_REASON_LINES);

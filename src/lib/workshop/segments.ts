@@ -116,7 +116,8 @@ export function anchorIssues(shots: ReadonlyArray<ShotAnchors>): Array<string> {
   return issues;
 }
 
-type ContinuityShot = {
+/** 连续性检查读取的镜头字段。 */
+export type ContinuityShot = {
   characterIds?: Array<string>;
   dialogue?: string;
   duration?: number;

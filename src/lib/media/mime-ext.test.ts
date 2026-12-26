@@ -6,8 +6,30 @@ import {
   extForMime,
   extOfPath,
   mimeForExt,
+  sniffContentType,
   stemOfPath,
 } from "./mime-ext";
+
+describe("sniffContentType（无扩展名 CAS 对象按文件头）", () => {
+  it("识别常见图片 / 视频 / 音频魔数", () => {
+    expect(sniffContentType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(
+      "image/png",
+    );
+    expect(sniffContentType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffContentType(new TextEncoder().encode("GIF89a"))).toBe("image/gif");
+    expect(sniffContentType(new TextEncoder().encode("RIFFxxxxWEBP"))).toBe("image/webp");
+    expect(sniffContentType(new TextEncoder().encode("RIFFxxxxWAVE"))).toBe("audio/wav");
+    const mp4 = new Uint8Array(12);
+    mp4.set([0x66, 0x74, 0x79, 0x70], 4);
+    mp4.set(new TextEncoder().encode("mp42"), 8);
+    expect(sniffContentType(mp4)).toBe("video/mp4");
+  });
+
+  it("认不出来返回 null（由调用方 octet-stream 兜底）", () => {
+    expect(sniffContentType(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(sniffContentType(new Uint8Array())).toBeNull();
+  });
+});
 
 describe("mimeForExt", () => {
   it("带点 / 不带点 / 大小写都能取到", () => {

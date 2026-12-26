@@ -9,6 +9,7 @@ import type { JsonColumnType } from "./json-columns";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { OLLAMA_DEFAULT_BASE_URL } from "~/lib/endpoints";
 import { cuid, dateNotNull, user } from "./schema-common";
+import { shot } from "./schema-series";
 
 export const llmConfig = sqliteTable("llmConfig", {
   id: text("id").primaryKey(), // "singleton"
@@ -234,9 +235,9 @@ export const filmShot = sqliteTable(
     filmId: text("filmId")
       .notNull()
       .references(() => filmProject.id, { onDelete: "cascade" }),
-    /** 关联的统一镜头 id（production.shots[].id）。Phase 5：成片逐镜生成结果按它
-     *  回写统一项目对应 Shot 的视频态（clipUrl / clipStatus）。自由建片时为 null。 */
-    shotId: text("shotId"),
+    /** 关联的统一镜头 id（`shot.id`）。Phase 5：成片逐镜生成结果按它回写统一项目
+     *  对应 Shot 的视频态（clipUrl / clipStatus）。自由建片时为 null。 */
+    shotId: text("shotId").references(() => shot.id, { onDelete: "set null" }),
     order: integer("order").notNull(),
     heading: text("heading"),
     prompt: text("prompt").notNull(),

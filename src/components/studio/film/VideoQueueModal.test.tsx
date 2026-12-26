@@ -73,6 +73,16 @@ describe("VideoQueueModal：队列只读视图（批量提交已整格撤掉，#
     await expect.poll(() => fetchVideoTasksMock.mock.calls.length).toBeGreaterThan(callsBefore);
   });
 
+  it("TIMEOUT 任务显示「超时」而不是兜底「排队中」，并把超时原因写成错误条", async () => {
+    fetchVideoTasksMock.mockResolvedValueOnce([
+      { ...oneTask, status: "TIMEOUT", error: "等待首帧超出时限" },
+    ]);
+    renderModal();
+    expect(await screen.findByText("等待首帧超出时限")).toBeVisible();
+    expect(screen.getByText("超时")).toBeVisible();
+    expect(screen.queryByText("排队中")).toBeNull();
+  });
+
   it("加载失败：说清发生了什么 + 为什么 + 怎么重试，且重试直连 loadTasks", async () => {
     const user = userEvent.setup();
     fetchVideoTasksMock.mockRejectedValueOnce(new Error("连接被拒绝或中断，应用服务可能尚未就绪"));
