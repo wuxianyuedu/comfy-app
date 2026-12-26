@@ -61,8 +61,11 @@ function usage() {
 /** @param {string[]} argv */
 function runInit(argv) {
   const { flags, positional } = parseFlags(argv);
-  const firstPositional = positional[0];
-  const rawRoot = firstPositional === undefined ? (flags.root ?? "") : firstPositional;
+  let rawRoot = flags.root ?? "";
+  for (const arg of positional) {
+    rawRoot = arg;
+    break;
+  }
   if (rawRoot === "") {
     fail(`缺少存储根目录。\n${usage()}`);
     return;

@@ -5,6 +5,7 @@
  * mock 边界：`fs`（内存假象，读写调用都记下 ——「没落盘」与「没读盘」都是要断言的事）、`request-user`（鉴权两态）、`~/server/db`（内存库 + 真 Drizzle，项目归属真判）。
  */
 import { NextRequest } from "next/server";
+import type * as NodeFs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -26,54 +27,58 @@ const { dirEntries, fileStats, disk, userMock } = vi.hoisted(() => ({
   userMock: vi.fn<() => Promise<{ id: string } | null>>(),
 }));
 
-vi.mock("fs", () => ({
-  promises: {
-    readdir: (dir: string, opts?: { withFileTypes?: boolean }) => {
-      disk.reads.push(`readdir:${dir}`);
-      const entry = dirEntries.get(dir);
-      if (!entry) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-      if (opts?.withFileTypes === true) {
-        return (entry.subdirs ?? []).map((name) => ({
-          name,
-          isDirectory: () => true,
-        }));
-      }
-      return entry.names ?? [];
+vi.mock("fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return {
+    ...actual,
+    promises: {
+      readdir: (dir: string, opts?: { withFileTypes?: boolean }) => {
+        disk.reads.push(`readdir:${dir}`);
+        const entry = dirEntries.get(dir);
+        if (!entry) {
+          throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        }
+        if (opts?.withFileTypes === true) {
+          return (entry.subdirs ?? []).map((name) => ({
+            name,
+            isDirectory: () => true,
+          }));
+        }
+        return entry.names ?? [];
+      },
+      stat: (p: string) => {
+        disk.reads.push(`stat:${p}`);
+        const f = fileStats.get(p);
+        if (!f) {
+          throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        }
+        return { isFile: () => true, size: f.size, mtime: f.mtime };
+      },
+      mkdir: (p: string) => {
+        disk.mkdir.push(p);
+      },
+      writeFile: (p: string, _buf?: unknown, opts?: { flag?: string }) => {
+        /* 路由用 `wx` 独占创建落盘：目标已在盘上 → EEXIST，路由据此
+         * 换下一个后缀重试 —— 这正是「重名不覆盖」的机制。 */
+        if (opts?.flag === "wx" && fileStats.has(p)) {
+          throw Object.assign(new Error("EEXIST"), { code: "EEXIST" });
+        }
+        disk.writeFile.push(p);
+      },
+      unlink: (p: string) => {
+        if (!fileStats.has(p)) {
+          throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        }
+        disk.unlink.push(p);
+      },
+      access: (p: string) => {
+        if (!fileStats.has(p)) {
+          throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        }
+      },
     },
-    stat: (p: string) => {
-      disk.reads.push(`stat:${p}`);
-      const f = fileStats.get(p);
-      if (!f) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-      return { isFile: () => true, size: f.size, mtime: f.mtime };
-    },
-    mkdir: (p: string) => {
-      disk.mkdir.push(p);
-    },
-    writeFile: (p: string, _buf?: unknown, opts?: { flag?: string }) => {
-      /* 路由用 `wx` 独占创建落盘（#3836）：目标已在盘上 → EEXIST，路由据此
-       * 换下一个后缀重试 —— 这正是「重名不覆盖」的机制。 */
-      if (opts?.flag === "wx" && fileStats.has(p)) {
-        throw Object.assign(new Error("EEXIST"), { code: "EEXIST" });
-      }
-      disk.writeFile.push(p);
-    },
-    unlink: (p: string) => {
-      if (!fileStats.has(p)) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-      disk.unlink.push(p);
-    },
-    access: (p: string) => {
-      if (!fileStats.has(p)) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-    },
-  },
-}));
+  };
+});
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
