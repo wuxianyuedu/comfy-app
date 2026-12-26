@@ -70,11 +70,6 @@
       "reason": "类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败"
     },
     {
-      "path": "scripts/gates/bundle-budget-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败"
-    },
-    {
       "path": "scripts/gates/gate-executors-parts.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
