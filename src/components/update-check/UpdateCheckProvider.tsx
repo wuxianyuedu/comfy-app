@@ -13,6 +13,7 @@ import { useUpdateCheckStore } from "./update-check-store";
 import { useUpdateCheck } from "./hooks/use-update-check";
 import { useHotkey } from "~/components/ui/use-hotkey";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
+import { markAppUpdateHealthy } from "~/lib/shell/app-update-client";
 
 const STORAGE_KEY = "comfyapp.updateCheck.enabled";
 const MANUAL_SHORTCUT = "检测本地更新 (Ctrl+Shift+U)";
@@ -75,6 +76,11 @@ export const UpdateCheckProvider = () => {
   useEffect(() => {
     setEnabled(readEnabledDefault());
   }, [setEnabled]);
+
+  // 更新回滚标记：前端已成功挂载，视为本次启动健康（清除 pending 启动失败计数）。
+  useEffect(() => {
+    void markAppUpdateHealthy();
+  }, []);
 
   // 持久化：开关变化时写回 localStorage
   const enabled = useUpdateCheckStore((s) => s.enabled);
