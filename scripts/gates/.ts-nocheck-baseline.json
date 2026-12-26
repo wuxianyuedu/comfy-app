@@ -100,11 +100,6 @@
       "reason": "UI/逻辑分离判据（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/check-ui-primitives.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
-    },
-    {
       "path": "scripts/standalone-runtime.mjs",
       "kind": "纯 Node 宿主",
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
