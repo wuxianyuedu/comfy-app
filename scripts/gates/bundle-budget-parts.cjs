@@ -1,5 +1,3 @@
-// @ts-nocheck -- 预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败
-
 const fs = require("node:fs");
 const path = require("node:path");
 const { runGateStep } = require("../launcher-core/shell.mjs");
@@ -94,7 +92,7 @@ const REV_SHAPE = /^[0-9a-f]{40}$/;
  *
  * @returns {{kind: "recorded", rev: string} | {kind: "missing"} | {kind: "stale"}}
  */
-function baselineRevState(rev) {
+function baselineRevState(/** @type {string | undefined | null} */ rev) {
   if (!rev || !REV_SHAPE.test(String(rev))) {
     return { kind: "missing" };
   }
@@ -124,7 +122,10 @@ function baselineRevState(rev) {
  *
  * @returns {{count: number, recent: Array<{rev: string, title: string}>} | null}
  */
-function commitsSinceDateTouchingSource(dateStr, limit = 5) {
+function commitsSinceDateTouchingSource(
+  /** @type {string | undefined | null} */ dateStr,
+  /** @type {number} */ limit = 5,
+) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr ?? ""))) {
     return null;
   }
@@ -245,7 +246,7 @@ function commitsSinceBaseline(rev) {
   return Number.isFinite(n) ? n : null;
 }
 
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const abs = path.join(dir, e.name);
     if (e.isDirectory()) {
@@ -294,7 +295,11 @@ function readBaseline() {
   return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 }
 
-function writeBaseline(m, note, rev) {
+function writeBaseline(
+  /** @type {any} */ m,
+  /** @type {string | undefined} */ note,
+  /** @type {string | null | undefined} */ rev,
+) {
   const payload = {
     generatedAt: new Date().toISOString().slice(0, 10),
     note:
@@ -316,7 +321,7 @@ function writeBaseline(m, note, rev) {
     },
     /* 逐文件内容指纹：**只服务诊断**（哪个 chunk 变大了 / 哪个只是换了名），判定不读它。
      * 存指纹而不存名字：名字就是内容哈希，存名字等于把「同一份内容的两种显示形态」记成两笔账。 */
-    entries: m.entries.map((e) => ({
+    entries: (m.entries ?? []).map((/** @type {any} */ e) => ({
       name: e.name,
       sha: e.sha,
       raw: e.raw,
@@ -327,7 +332,7 @@ function writeBaseline(m, note, rev) {
 }
 
 /** 人类可读的字节（KB，一位小数）—— 输出里两档都打，便于贴进 PR。 */
-function kb(n) {
+function kb(/** @type {number} */ n) {
   return `${(n / 1024).toFixed(1)} KB`;
 }
 
@@ -335,7 +340,7 @@ function kb(n) {
  * 增量（带符号）—— 小到 0.0 KB 时 `kb()` 会把 +493 字节打成「+0.0 KB」，
  * 而「涨了 493 字节」正是判红理由本身，不许显示成零。所以增量一律补字节数。
  */
-function delta(n) {
+function delta(/** @type {number} */ n) {
   const sign = n > 0 ? "+" : n < 0 ? "-" : "±";
   const abs = Math.abs(n);
   return abs < 1024 ? `${sign}${abs} B` : `${sign}${(abs / 1024).toFixed(1)} KB`;
@@ -355,21 +360,21 @@ function delta(n) {
  * 基线里没有指纹（本轮之前生成的旧格式）时返回 `null`，由调用方把这一点**写在输出里**
  * —— 静默换口径会让读者拿两种语义的账互相印证。
  */
-function diagnose(cur, base) {
+function diagnose(/** @type {any} */ cur, /** @type {any} */ base) {
   const baseEntries = base?.entries;
   if (!Array.isArray(baseEntries) || baseEntries.length === 0) {
     return null;
   }
 
-  const baseBySha = new Map(baseEntries.map((e) => [e.sha, e]));
-  const baseByName = new Map(baseEntries.map((e) => [e.name, e]));
-  const curBySha = new Set(cur.entries.map((e) => e.sha));
-  const curByName = new Set(cur.entries.map((e) => e.name));
+  const baseBySha = new Map(baseEntries.map((/** @type {any} */ e) => [e.sha, e]));
+  const baseByName = new Map(baseEntries.map((/** @type {any} */ e) => [e.name, e]));
+  const curBySha = new Set((cur.entries ?? []).map((/** @type {any} */ e) => e.sha));
+  const curByName = new Set((cur.entries ?? []).map((/** @type {any} */ e) => e.name));
 
   const renamed = [];
   const added = [];
   const grown = [];
-  for (const e of cur.entries) {
+  for (const e of cur.entries ?? []) {
     const sameContent = baseBySha.get(e.sha);
     if (sameContent) {
       /* 内容一模一样 —— 变的只是名字。 */
@@ -385,8 +390,11 @@ function diagnose(cur, base) {
       added.push(e);
     }
   }
-  const gone = baseEntries.filter((e) => !curBySha.has(e.sha) && !curByName.has(e.name));
-  const sumGzip = (list) => list.reduce((a, e) => a + (e.gzip ?? 0), 0);
+  const gone = baseEntries.filter(
+    (/** @type {any} */ e) => !curBySha.has(e.sha) && !curByName.has(e.name),
+  );
+  const sumGzip = (/** @type {any[]} */ list) =>
+    list.reduce((/** @type {number} */ a, /** @type {any} */ e) => a + (e.gzip ?? 0), 0);
   return {
     renamed,
     added,
@@ -409,7 +417,12 @@ function diagnose(cur, base) {
  * @param {string} [indent] 额外缩进（`--update` 那一档嵌在「与基线的差异」下面，多两层）
  * @returns {string[]} 缩进好的输出行
  */
-function deltaLines(d, top, indent = "") {
+function deltaLines(
+  /** @type {any} */ d,
+  /** @type {number} */ top,
+  /** @type {string} */ indent = "",
+) {
+  /** @type {string[]} */
   const out = [];
   if (!d.added.length) {
     /* 只有消失（变小 / 换了实现）：单独说一句净差，别让它静默 —— 同一句里的
