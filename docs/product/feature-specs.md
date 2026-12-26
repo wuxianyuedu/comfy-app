@@ -3997,13 +3997,19 @@
 
 #### FR-CF-07 渲染成本估算与排期
 
-- 状态：部分实现
-- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，而不是承诺耗时。
-- 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
+- 状态：已上线
+- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，并给出整片求和与
+  队列读数，而不是承诺耗时。
+- 行为与验收：① 单价按 1080p 实测标定（2026-12-26 120 帧 1080p 复测：干净档约
+  0.87 秒/帧、Freestyle 增强约 1.06 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
-  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
+  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 工作台顶部显示
+  「本片预计 X 分钟」= 各镜估算之和，并显示队列读数（已完成 / 进行中 / 排队中的
+  帧数与预计剩余时间，随渲染流进度更新）；⑤ 独立使用与排期文档见
   [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
-- 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
+- 落点：`src/lib/codefilm/render-budget.ts`、`src/components/studio/codefilm/CodeFilmBudgetSummary.tsx`、
+  `src/components/studio/codefilm/CodeFilmFilmTab.tsx`、`tests/codefilm-render-budget.test.ts`、
+  `docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队
 
