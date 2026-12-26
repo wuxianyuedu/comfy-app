@@ -10,6 +10,7 @@ import type { Character, Scene, Shot } from "./types";
 import { buildShotPrompt } from "./prompt-builder";
 import { buildExtractShotsMessages, parseExtractedShots } from "./script-parse";
 import {
+  buildStoryboardScriptMessages,
   buildStoryboardSystemPrompt,
   normalizeStoryboardShot,
   parseStoryboardShots,
@@ -66,6 +67,19 @@ const DRAFT_PAYLOAD = JSON.stringify([
     negativeHints: ["多余手指"],
   },
 ]);
+
+describe("Skill 风格约束进入分镜提示词", () => {
+  it("系统提示词与批次用户消息都带 Skill 风格约束", () => {
+    const system = buildStoryboardSystemPrompt({ stylePrompt: "3D cel-shaded anime" });
+    expect(system).toContain("Skill 风格约束：3D cel-shaded anime");
+    const messages = buildStoryboardScriptMessages("## 场景1 · 天台\nΔ 小满回头。", [], {
+      partLabel: "第 1 场",
+      stylePrompt: "3D cel-shaded anime",
+    });
+    const user = messages.find((message) => message.role === "user");
+    expect(user?.content).toContain("Skill 风格约束：3D cel-shaded anime");
+  });
+});
 
 describe("分镜三条通道共用同一套字段", () => {
   it("同一份 JSON 经界面拆镜 / 剧本提取 / 结构化 schema 解析后字段集合一致", () => {

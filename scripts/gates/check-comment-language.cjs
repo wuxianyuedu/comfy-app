@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:注释语言棘轮(供 .githooks/pre-commit 的 D 组调用)
 /**
- * 注释语言判据（**硬闸**）—— 规范见 docs/standards/12-代码组织与文件结构.md §12.4.6。
+ * 注释语言判据（**硬闸**，供 .githooks/pre-commit 的 D 组调用）—— 规范见 docs/standards/12-代码组织与文件结构.md §12.4.6。
  *
  * 背景(ISSUE #678「代码中的注释尽量改成中文」):
  * 本仓库的文档、报错文案、Issue、评审结论全是中文,但源码里的注释大量是英文 ——
@@ -132,6 +131,7 @@ const JSDOC_PROSE_WORDS_RE =
   /\b(?:the|a|an|is|are|was|were|be|been|being|to|of|for|with|and|or|not|no|when|which|that|this|these|those|it|its|so|than|then|via|from|by|as|at|in|on|into|onto|over|under|use|used|uses|using|call|calls|called|must|should|can|could|may|might|will|would|have|has|had|do|does|did|only|also|both|each|every|any|all|some|one|two|three|first|second|last|next|before|after|while|until|because|since|if|else|but|however|note|means|become|becomes|instead|still|just|never|always|default|whether|same|other|another|happen|happens|appear|appears|remain|remains|keep|keeps|stay|stays|make|makes|made|give|gives|given|take|takes|taken|get|gets|point|points|points?|hold|holds|held|return|returns|returning)\b/i;
 
 /** 剥掉类型块、`[...]` 名字、`@tag`，剩下的就是标识符与标点。 */
+/** @param {string} text */
 function stripJsdocTypeSyntax(text) {
   let rest = text
     .replaceAll(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, " ")
@@ -167,6 +167,7 @@ const PARAM_TAG_RE =
  * 剥掉名字之后剩下的若真是说明句（`@param {T} x the timeout to use`），
  * 虚词照旧命中 —— 判据的拦截面没有被放宽。
  */
+/** @param {string} text */
 function jsdocStructuralOnly(text) {
   if (hasCJK(text)) {
     return false;
@@ -194,6 +195,7 @@ function jsdocStructuralOnly(text) {
  *（`version: string | null }} ProbeResult` 有 4 个词，但都是标识符）。
  * 仍以「不含英文虚词」为准 —— 说明句一定含虚词。
  */
+/** @param {string} text */
 function jsdocStructuralContinuation(text) {
   if (hasCJK(text)) {
     return false;
@@ -214,10 +216,12 @@ function jsdocStructuralContinuation(text) {
  * `@property` / `@template` 等带类型语法的行。
  * 续行（块由结构行开头，本行仍是类型语法）由调用方另行判定。
  */
+/** @param {string} text */
 function isJsdocStructuralLine(text) {
   return JSDOC_STRUCTURAL_RE.test(text) && jsdocStructuralOnly(text);
 }
 
+/** @param {string} dir */
 function walk(dir) {
   /* 点开头的**目录**不进去（`.next` / `.git` 之类），但点开头的**文件**照收 ——
    * 并发探针（`tests/.setup-cleanup-probe-*.test.tsx`）正是后者，跳掉它等于在最该
@@ -228,6 +232,7 @@ function walk(dir) {
   });
 }
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
@@ -269,6 +274,7 @@ async function asciiOnlyModules() {
  * 动词，真正的英文散文几乎必然命中；漏的那一类由 review 兜，不靠这里加码。
  * 第 ① 条的词数下限因此只作「有没有英文书写痕迹」的粗筛，不再是充分条件。
  */
+/** @param {string} text */
 function looksEnglish(text) {
   const bare = text
     .replaceAll(/`[^`]*`/g, " ")
@@ -280,6 +286,7 @@ function looksEnglish(text) {
   return JSDOC_PROSE_WORDS_RE.test(bare);
 }
 
+/** @param {string} text */
 function hasCJK(text) {
   return /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef\u3000-\u303f]/.test(text);
 }
@@ -291,6 +298,7 @@ function hasCJK(text) {
  * 这样字符串字面量里的英文天然不进统计,而代价是「代码 + 行尾注释同行」时把该
  * 行的注释一起算进来。后者是**保守**方向(宁可多算,即会拦住自己),不会漏放。
  */
+/** @param {string} src */
 function countEnglishCommentLines(src) {
   const lines = src.split("\n");
   let inBlock = false;
@@ -359,7 +367,9 @@ function countEnglishCommentLines(src) {
   return count;
 }
 
+/** @param {Set<string>} asciiOnly */
 function collect(asciiOnly) {
+  /** @type {Record<string, number>} */
   const counts = {};
   let scanned = 0;
   let total = 0;
@@ -436,9 +446,12 @@ async function main() {
   process.exit(1);
 }
 
-main().catch(
-  /** @param {unknown} error */ (error) => {
-    console.error(`✗ 注释语言棘轮执行失败:${error?.message ?? error}`);
+void (async () => {
+  try {
+    await main();
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`✗ 注释语言棘轮执行失败:${msg}`);
     process.exit(1);
-  },
-);
+  }
+})();

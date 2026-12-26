@@ -5,8 +5,10 @@ import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
-import { APPROVAL_MODES, RUN_SOURCES } from "~/lib/production/run-types";
+import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
+import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
+import { runStartBudgetShape } from "./run-start-input";
 
 const sizeArgs = z
   .object({
@@ -281,13 +283,17 @@ export const workshopRouter = createTRPCRouter({
         episodeId: z.string().min(1).optional(),
         approvalMode: z.enum(APPROVAL_MODES).optional(),
         autoReview: z.boolean().optional(),
+        draftFirst: z.boolean().optional(),
+        executionWindow: executionWindowInputSchema.nullable().optional(),
         goal: z.string().max(500).optional(),
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         source: z.enum(RUN_SOURCES).optional(),
+        relay: z.enum(RELAY_MODES).optional(),
         visualBible: z.string().max(8000).optional(),
         negativeExtra: z.string().max(4000).optional(),
         styleSlug: z.string().min(1).optional(),
+        skillSlug: z.string().min(1).optional(),
         size: z
           .object({
             ratio: z.string().min(1).optional(),
@@ -296,6 +302,8 @@ export const workshopRouter = createTRPCRouter({
           })
           .optional(),
         fps: z.number().int().positive().optional(),
+        ttsWorkflowId: z.string().max(100).optional(),
+        ...runStartBudgetShape,
       }),
     )
     .mutation(async ({ input }) => {

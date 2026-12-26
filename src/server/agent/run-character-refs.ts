@@ -24,9 +24,24 @@ import {
   repairPerformanceFrames,
   type ActingReferenceAssets,
 } from "./run-character-performance";
-import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
+import {
+  appendPromptOnce,
+  buildCharacterNegative,
+  buildCharacterPrompt,
+  type PromptMeta,
+} from "~/lib/workshop/prompt-builder";
+import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import type { Character } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
+import { resolveRunStagePolicy } from "./run-skill-policy";
+import {
+  characterPromptMeta,
+  characterRefsSummary,
+  hasCharacterWrites,
+  pendingPortraitTargets,
+  portraitCountOf,
+  primaryPortraitsOf,
+} from "./run-character-refs-helpers";
 
 export type CharacterRefsResult = {
   error?: string;
@@ -156,40 +171,49 @@ async function reviewCharacterAssets(
     : { ...nextRun, failedThreeViewReviewRev: nextFailed, unreviewedCharacterIds: [...unreviewed] };
 }
 
-type PortraitGenResult = { failures: Array<string>; made: Map<string, string> };
+type PortraitGenResult = { failures: Array<string>; made: Map<string, Array<string>> };
 
 async function generatePortraitRefs(opts: {
+  count: number;
+  meta: PromptMeta;
   projectId: string;
+  style: ReturnType<typeof stagePolicyAsStyleRef>;
   targets: Array<Character>;
   userId: string;
   workflowId: string;
 }): Promise<PortraitGenResult> {
-  const made = new Map<string, string>();
+  const made = new Map<string, Array<string>>();
   const failures: Array<string> = [];
   for (const character of opts.targets) {
-    try {
-      const { imageUrl } = await synthesizeFirstFrame({
-        negative: buildCharacterNegative(character),
-        projectId: opts.projectId,
-        prompt: buildCharacterPrompt(character),
-        seed: randomSeed(),
-        size: shotSizeFor(),
-        userId: opts.userId,
-        workflowId: opts.workflowId,
-      });
-      made.set(character.id, imageUrl);
-    } catch (error: unknown) {
-      /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
-      const detail = `角色 ${character.id} ${errorText(error, "定妆照失败")}`;
-      logger.warn(`[run] project=${opts.projectId} ${detail}`);
-      failures.push(detail);
+    const urls: Array<string> = [];
+    for (let attempt = 0; attempt < opts.count; attempt += 1) {
+      try {
+        const { imageUrl } = await synthesizeFirstFrame({
+          negative: buildCharacterNegative(character, opts.style ?? undefined, opts.meta),
+          projectId: opts.projectId,
+          prompt: buildCharacterPrompt(character, opts.style ?? undefined, opts.meta),
+          seed: randomSeed(),
+          size: shotSizeFor(),
+          userId: opts.userId,
+          workflowId: opts.workflowId,
+        });
+        urls.push(imageUrl);
+      } catch (error: unknown) {
+        /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
+        const detail = `角色 ${character.id} ${errorText(error, "定妆照失败")}`;
+        logger.warn(`[run] project=${opts.projectId} ${detail}`);
+        failures.push(detail);
+      }
+    }
+    if (urls.length > 0) {
+      made.set(character.id, urls);
     }
   }
   return { failures, made };
 }
 
 async function writeCharacterRefs(opts: {
-  made: Map<string, string>;
+  made: Map<string, Array<string>>;
   performanceMade: Map<string, ActingReferenceAssets>;
   performanceRepairs: Map<string, string>;
   projectId: string;
@@ -200,11 +224,15 @@ async function writeCharacterRefs(opts: {
     const fresh = await productionRepository.getForUser(opts.userId, opts.projectId);
     const freshCharacters = isCharacterArray(fresh?.characters) ? fresh.characters : [];
     mergedResult = freshCharacters.map((character) => {
-      const url = opts.made.get(character.id);
-      const withPortrait =
-        url === undefined
-          ? character
-          : withPortraitCandidate(character, { createdAt: Date.now(), source: "local", url });
+      const urls = opts.made.get(character.id) ?? [];
+      let withPortrait = character;
+      urls.forEach((url, index) => {
+        withPortrait = withPortraitCandidate(withPortrait, {
+          createdAt: Date.now() + index,
+          source: "local",
+          url,
+        });
+      });
       const performance = opts.performanceMade.get(character.id);
       if (performance !== undefined) {
         return {
@@ -240,25 +268,28 @@ export async function execCharacterRefs(
     };
   }
   const characters = isCharacterArray(row.characters) ? row.characters : [];
-  const targets = characters.filter(
-    (character) => !(typeof character.portraitUrl === "string" && character.portraitUrl !== ""),
-  );
+  const policy = await resolveRunStagePolicy(run, "character", { projectId });
+  const styleRef = stagePolicyAsStyleRef(policy);
+  const targets = pendingPortraitTargets(characters);
   let reviewTargets = characters;
   const { failures, made } = await generatePortraitRefs({
+    count: portraitCountOf(policy),
+    meta: characterPromptMeta(run, row),
     projectId,
+    style: styleRef,
     targets,
     userId,
     workflowId: run.imageWorkflowId,
   });
   const performanceMade = await generatePerformanceRefs({
     characters,
-    made,
+    made: primaryPortraitsOf(made),
     projectId,
     userId,
     videoWorkflowId: run.videoWorkflowId,
   });
   const performanceRepairs = await repairPerformanceFrames(characters, performanceMade);
-  if (made.size > 0 || performanceMade.size > 0 || performanceRepairs.size > 0) {
+  if (hasCharacterWrites(made, performanceMade, performanceRepairs)) {
     reviewTargets = await writeCharacterRefs({
       made,
       performanceMade,
@@ -267,14 +298,12 @@ export async function execCharacterRefs(
       userId,
     });
   }
-  const performanceNote = run.videoWorkflowId
-    ? `；表演参考：${performanceMade.size} 条`
-    : "；未配视频工作流，跳过表演参考";
-  const summary =
-    targets.length > 0
-      ? `角色定妆照：${made.size}/${targets.length} 成功${performanceNote}`
-      : "角色定妆照已齐";
-
+  const summary = characterRefsSummary(
+    targets.length,
+    made.size,
+    run.videoWorkflowId,
+    performanceMade.size,
+  );
   const runWithFailures = appendCharacterFailures(run, "render_character_refs", failures);
   const reviewed = await reviewCharacterAssets(
     userId,
@@ -318,6 +347,12 @@ export async function execCharacterThreeViews(
     };
   }
   const characters = isCharacterArray(row.characters) ? row.characters : [];
+  const policy = await resolveRunStagePolicy(run, "character", { projectId });
+  const styleRef = stagePolicyAsStyleRef(policy);
+  const promptMeta: PromptMeta = {
+    visualBible: run.visualBible || row.visualBible || "",
+    negativeExtra: run.negativeExtra || row.negativeExtra || "",
+  };
   const targets = characters.filter((character) => needsThreeView(character));
   let reviewTargets = characters;
   let summary = "角色三视图已齐";
@@ -332,9 +367,9 @@ export async function execCharacterThreeViews(
       }
       try {
         const { imageUrl } = await synthesizeFirstFrame({
-          negative: buildCharacterNegative(character),
+          negative: buildCharacterNegative(character, styleRef ?? undefined, promptMeta),
           projectId,
-          prompt: threeViewPromptOf(character),
+          prompt: appendPromptOnce(threeViewPromptOf(character), styleRef?.promptTemplate),
           referenceImages: [portrait],
           seed: randomSeed(),
           size: shotSizeFor(),

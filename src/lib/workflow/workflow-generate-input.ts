@@ -100,6 +100,8 @@ export const generateInputSchema = z.object({
   upscaleFactor: z.union([z.literal(2), z.literal(4)]).optional(),
   /** 返修源图（定稿图地址），随任务留痕用于历史对照。 */
   sourceImage: z.string().optional(),
+  /** Render Farm 任务优先级：越大越先被宿主领取，缺省 0 保持先进先出。 */
+  priority: z.number().int().optional(),
 });
 
 /**

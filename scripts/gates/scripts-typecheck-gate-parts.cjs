@@ -1,5 +1,3 @@
-// @ts-nocheck -- 脚本档类型检查的拆件分片：由 check-scripts-typecheck.cjs 静态 require，本身不判成败
-
 const fs = require("node:fs");
 const path = require("node:path");
 const { runGateStep } = require("../launcher-core/shell.mjs");
@@ -63,6 +61,7 @@ function grewEntries(cur, baseline) {
   return grows;
 }
 
+/** @param {typeof import("typescript")} ts */
 function configFace(ts) {
   const read = ts.readConfigFile(path.join(ROOT, CONFIG_REL), ts.sys.readFile);
   if (read.error) {
@@ -79,8 +78,8 @@ function configFace(ts) {
     path.join(ROOT, CONFIG_REL),
   );
   const mjs = parsed.fileNames
-    .filter((f) => f.endsWith(".mjs"))
-    .map((f) => path.relative(ROOT, f).replaceAll("\\", "/"))
+    .filter((/** @type {string} */ f) => f.endsWith(".mjs"))
+    .map((/** @type {string} */ f) => path.relative(ROOT, f).replaceAll("\\", "/"))
     .sort();
   if (!mjs.length) {
     return {
@@ -93,7 +92,7 @@ function configFace(ts) {
     mjs,
     /* 原始 exclude（`readConfigFile` 已经把 JSONC 的注释剥掉了）。它只用来回答
      * 「盘上这一份没进面，是刻意排除的还是漏了」—— 抄的是配置自己那份，不另立名单。 */
-    excludes: (read.config?.exclude ?? []).map((e) => String(e)),
+    excludes: (read.config?.exclude ?? []).map((/** @type {unknown} */ e) => String(e)),
   };
 }
 
@@ -138,10 +137,11 @@ function trackedMjs(root) {
  */
 function trackedMjsDetailed(root) {
   /** stderr 的首个非空行 —— 红的时候只念这一行就够定位，整段倒出来反而淹掉要点。 */
+  /** @param {unknown} stderr */
   const firstErrLine = (stderr) =>
     String(stderr ?? "")
       .split("\n")
-      .map((l) => l.trim())
+      .map((/** @type {string} */ l) => l.trim())
       .find(Boolean) ?? "(stderr 为空)";
   const top = runGateStep("git", ["rev-parse", "--show-toplevel"], {
     cwd: root,
@@ -154,8 +154,7 @@ function trackedMjsDetailed(root) {
    * 声明非空）。本文件自己就是「取不到 ≠ 没有」的执行者，这处 `??` 是那道防线。 */
   if (top.status !== 0) {
     /* 「不是 git 仓库」是合法的夹具形态；除此之外的非零退出（仓库损坏等）是真故障。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    if (/not a git repository/i.test(String(top.stderr ?? ""))) {
+    if (/not a git repository/i.test(typeof top.stderr === "string" ? top.stderr : "")) {
       return { kind: "not-git-top" };
     }
     return {
@@ -163,11 +162,11 @@ function trackedMjsDetailed(root) {
       reason: `git rev-parse 退出码 ${top.status}：${firstErrLine(top.stderr)}`,
     };
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  if (!String(top.stdout ?? "").trim()) {
+  if (!(typeof top.stdout === "string" ? top.stdout : "").trim()) {
     return { kind: "not-git-top" };
   }
   /* 比 realpath：Windows 上盘符大小写与 8.3 形态都会让字符串不同而目录相同。 */
+  /** @param {string} p */
   const same = (p) => {
     try {
       return fs.realpathSync(p).replaceAll("\\", "/").toLowerCase();
@@ -175,7 +174,7 @@ function trackedMjsDetailed(root) {
       return path.resolve(p).replaceAll("\\", "/").toLowerCase();
     }
   };
-  if (same(String(top.stdout).trim()) !== same(root)) {
+  if (same(String(top.stdout).trim()) !== same(String(root))) {
     return { kind: "not-git-top" };
   }
   const listed = runGateStep("git", ["ls-files", "-z", "--", "*.mjs"], {
@@ -195,8 +194,7 @@ function trackedMjsDetailed(root) {
   return {
     kind: "ok",
     files: new Set(
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      String(listed.stdout ?? "")
+      (typeof listed.stdout === "string" ? listed.stdout : "")
         .split("\0")
         .filter(Boolean)
         .map((f) => f.replaceAll("\\", "/")),
@@ -218,6 +216,7 @@ function splitTrackedFace(mjs, tracked) {
   if (tracked === null) {
     return { face: mjs, untracked: [], filtered: false };
   }
+  /** @type {string[]} */
   const face = [];
   /** @type {string[]} */
   const untracked = [];
@@ -243,6 +242,7 @@ function diskFace(configList, excludes = []) {
   const inConfig = new Set(configList);
   /** @type {string[]} */
   const out = [];
+  /** @param {string} dir */
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);
@@ -336,8 +336,7 @@ function runTsc() {
   }
   /* 同理：tsc 没跑起来 / 被掐断时 `stdout` / `stderr` 是 `undefined`，而这处正是要
    * 把「一行都没有」判成 `ok: false`（空输出不构成绿）的地方。 */
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  const output = `${typeof r.stdout === "string" ? r.stdout : ""}${typeof r.stderr === "string" ? r.stderr : ""}`;
   if (!output.trim()) {
     return {
       ok: false,
@@ -416,7 +415,8 @@ function readBaseline() {
   try {
     return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   } catch (error) {
-    return { broken: `基线文件不是合法 JSON：${error.message}` };
+    const msg = error instanceof Error ? error.message : String(error);
+    return { broken: `基线文件不是合法 JSON：${msg}` };
   }
 }
 

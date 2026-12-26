@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)
 /**
  * `check-file-structure.cjs` 的声明层 —— 判据引用的全部常量与清单表。
  *

@@ -19,6 +19,8 @@ export type RunFilmOptionsInput = {
   /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
   relay?: RelayMode;
   size?: RunSizeInput | null;
+  /** Skill 策略 slug：阶段提示词 / 负向词 / 阈值 / 张数由此 skill 决定；缺省回落项目默认。 */
+  skillSlug?: string;
   styleSlug?: string;
   /** 逐镜对白 TTS 工作流；缺省回落项目默认工作流。 */
   ttsWorkflowId?: string;
@@ -33,6 +35,8 @@ export type RunFilmOptions = {
   relay: RelayMode;
   /** 画幅（尺寸表达）；null = 未指定（沿用镜头自身 / 成片默认）。 */
   size: SizeSpec | null;
+  /** 本次 run 选定的 Skill 策略 slug（空串 = 未指定，沿用项目默认）。 */
+  skillSlug: string;
   styleSlug: string;
   ttsWorkflowId: string;
   visualBible: string;
@@ -43,6 +47,7 @@ export const DEFAULT_RUN_FILM_OPTIONS: RunFilmOptions = {
   negativeExtra: "",
   relay: "auto",
   size: null,
+  skillSlug: "",
   styleSlug: "",
   ttsWorkflowId: "",
   visualBible: "",
@@ -81,6 +86,7 @@ export function normalizeRunFilmOptions(raw: unknown): RunFilmOptions {
     visualBible: typeof rec.visualBible === "string" ? rec.visualBible : "",
     negativeExtra: typeof rec.negativeExtra === "string" ? rec.negativeExtra : "",
     relay: rec.relay === "off" ? "off" : "auto",
+    skillSlug: typeof rec.skillSlug === "string" ? rec.skillSlug.trim() : "",
     styleSlug: typeof rec.styleSlug === "string" ? rec.styleSlug : "",
     ttsWorkflowId: typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "",
     size: normalizeRunSize(rec.size),
@@ -106,6 +112,7 @@ export function applyRunFilmOptions(
     visualBible: input.visualBible ?? current.visualBible,
     negativeExtra: input.negativeExtra ?? current.negativeExtra,
     relay: nextRelay,
+    skillSlug: input.skillSlug === undefined ? current.skillSlug : input.skillSlug.trim(),
     styleSlug: input.styleSlug ?? current.styleSlug,
     ttsWorkflowId:
       input.ttsWorkflowId === undefined ? current.ttsWorkflowId : input.ttsWorkflowId.trim(),

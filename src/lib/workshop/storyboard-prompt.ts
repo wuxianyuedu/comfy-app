@@ -49,6 +49,8 @@ export type StoryboardPromptOptions = {
   projectType?: string;
   singleScene?: boolean;
   styleName?: string;
+  /** Skill 风格约束片段（promptTemplate 去掉 {subject} 占位）：进系统 / 用户提示词。 */
+  stylePrompt?: string;
   targetDurationSec?: number;
   /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
   tone?: string;
@@ -190,6 +192,11 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
     `- ${durationRule}`,
     `- ${sceneRule}`,
     projectToneRule(options),
+    ...(options.stylePrompt !== undefined && options.stylePrompt.trim() !== ""
+      ? [
+          `- Skill 风格约束：${options.stylePrompt.trim()}；镜头语言、画面描述与 promptHints 必须体现该约束。`,
+        ]
+      : []),
     "- 全程使用中文。",
   ];
   if (options.projectType === "animation") {
@@ -254,6 +261,9 @@ export function buildStoryboardScriptMessages(
       : "",
     options.partLabel ? `本批范围：${options.partLabel}` : "",
     options.previousSummary ? `前情摘要（上一场）：${options.previousSummary}` : "",
+    options.stylePrompt !== undefined && options.stylePrompt.trim() !== ""
+      ? `Skill 风格约束：${options.stylePrompt.trim()}`
+      : "",
     "",
     options.partLabel ? "本批剧本:" : "剧本全文:",
     script,

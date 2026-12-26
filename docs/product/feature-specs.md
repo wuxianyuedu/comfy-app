@@ -3096,33 +3096,63 @@
 
 #### FR-AG-03 Skill 驱动的阶段策略
 
-- 状态：计划中
-- 需求：阶段的风格模板、参数与温度由 **skill** 决定，不是硬编码状态机。
-- 行为与验收：① 改一个 skill 后，自主 run 生成的提示词随之变化（可验：同一输入两次跑，
-  提示词按 skill 差异而不同）；② 新增一种风格**不改代码**（改 skill 记录即可）；
-  ③ skill 覆盖不到的阶段有明确回落（不是静默用默认值）。
-- 落点（现状）：`skill` 表 + `src/lib/workshop/prompt-builder.ts` 已支撑文本层；
-  `run-engine.ts` 的动作仍是硬编码状态机
+- 状态：已上线
+- 需求：阶段的风格提示词 / 负向词 / 参数 / 评审阈值 / 重试与候选张数 / 定妆照张数由 **skill**
+  决定；动作规划仍沿用现有 run 引擎状态机，skill 在参数层驱动各阶段执行器。
+- 行为与验收：① 同一项目选两个不同 skill 跑 run，分镜提示词与逐镜生图负向词 / 画幅随 skill
+  不同，动作序列不变（回归：`src/server/agent/run-engine-skill-policy.test.ts`）；
+  ② 内置三条动漫阶段 skill（赛璐璐 TV 动画 / 三渲二 / 竖屏漫剧）携带风格模板、负向词、
+  `reviewThreshold` / `maxRetry` / `candidateCount` / `portraitCount` 与画幅参数；新增一种风格
+  **不改代码**（用户 skill 记录或导入 `SKILL.md` 后 run 立即可选可用，界面风格库提供导入 /
+  导出入口），`run.start` / CLI `--skill` / MCP `workshop_run_to_next_stop` 贯通 `skillSlug`；
+  ③ 阶段策略解析优先级为阶段覆盖 > skill 根配置 > 项目默认；未指定 skill、skill 缺失或未覆盖
+  某阶段时 `source` / `fallbackReason` 明示回落原因，缺失 skill 写 warn 日志（生图同时进
+  warnings），不静默用默认值；
+  ④ skill 风格约束从剧本生成、角色提取、分镜规划 / 逐镜提示词、角色定妆照 / 三视图，
+  到逐镜生图与成片风格锚（`styleSlug` 优先取 `skillSlug`）全链路注入；模型选择与评审阈值 /
+  重试上限由策略覆盖（缺省仍回落既有默认）；
+  ⑤ 技能包导入导出对齐 Agent Skills 开放规范（`SKILL.md` + YAML frontmatter
+  `name` / `description` / `metadata.comfyapp` 与正文提示词），外部最简技能包也能安装；
+  安装只创建用户 skill、不覆盖已有 slug（冲突 `CONFLICT`），导出产物可再次解析。
+- 落点：`src/lib/production/skill-stage-policy.ts`（阶段策略纯函数，绑定链在 `skill-policy.ts`）、
+  `src/server/agent/run-skill-policy.ts`（run 侧加载与回落）、
+  `src/lib/skills/skills-seed-anime-stage.ts`（三条内置阶段 skill）、
+  `src/lib/skills/skill-package.ts` + `src/server/api/routers/skill.ts`（`SKILL.md` 导入导出）、
+  `src/server/agent/run-engine-execs-script.ts` / `run-images.ts` / `run-character-refs.ts` /
+  `run-engine-execs-shot.ts` / `run-film-options.ts`（阶段执行器接入）、
+  `src/components/agent-run/RunControlBarSections.tsx`（启动面板 Skill 选择）、
+  `src/components/studio/styles/`（风格库导入 / 导出）
 
 #### FR-AG-04 MCP 工具面覆盖六阶段 + 一键跑完
 
 - 状态：已上线
-- 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列；
+- 需求：六阶段各有对应 MCP 工具；自主成片可**只用 MCP** 启动并全程管理（开始 / 状态查询 /
+  有界等待 / 暂停 / 继续 / 批准 / 取消 / 重出单镜），一键运行复用既有 run 引擎；
   长片批量工具不再产生每镜两次以上的工具往返。
 - 行为与验收：① 六阶段工具齐备（`workshop_generate_image` / `workshop_submit_video`
   支持 `shotIds` 批量与 `only: "missing" | "stale"` 过滤，`workshop_poll_task` /
   `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`）；
-  ② 复合工具 `workshop_run_to_next_stop` 薄封装应用内 `run.start`，复用既有 run 引擎
-  与 `getRunStatus` 有界轮询到 `awaiting_approval / done / failed`（含 `paused` /
-  `cancelled`）停点返回当前 run 与 action；stdio 经应用执行器启动同一份 run，
-  应用内宿主拉起引擎；返回时与界面 run 状态一致；`waitSeconds` 有界（上限 60），
-  到点未停返回 `pending: true` 可再次调用；
+  ② 自主成片起 / 管：`workshop_start_run` 薄封装应用内 `run.start`（与界面 / CLI / tRPC
+  同一份 run），入参覆盖 `approvalMode` / 图与视频工作流 / `skillSlug` / 视觉圣经 / 负向词 /
+  画幅 / 帧率 / TTS / 预算等，默认立即返回 `runId`（兼 `handle`）与当前 run，不阻塞；
+  带 `wait=true` 或 `waitSeconds`（1–60，默认 50）时复用有界轮询等到下一停点，超时回
+  `pending: true`；`approvalMode=auto` + wait 可一键跑到终态。`workshop_control_run` 的
+  `action` 覆盖 `pause | resume | approve | cancel | regenerate_shot`：前四者与 tRPC `run.*`
+  共用 `runControlDecision` 写回同一份 `production.run`，`approve` 支持 `appendBudget`；
+  `regenerate_shot` 需 `shotId` + `mode: gacha | reprompt`（可带 `newPrompt`），经应用媒体执行器
+  转调同一重出执行器。`workshop_get_run_status` 保持只读并支持 `wait` / `waitSeconds` 续等；
+  `workshop_run_to_next_stop` 与 `workshop_run_pause / resume / approve / cancel` 作为兼容入口
+  保留；stdio 经应用执行器启动同一份 run，应用内宿主拉起引擎；
   ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
   投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
   镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
-  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_run_to_next_stop`
-  的推荐用法）。
+  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_start_run` /
+  `workshop_control_run` / `workshop_run_to_next_stop` 的推荐用法）；
+  ⑤ 回归用例：`src/server/mcp/workshop-run-tool.test.ts` 覆盖 MCP 起 run → 状态工具看到
+  running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
+  `src/server/mcp/workshop-run-tool.ts`、`src/server/mcp/workshop-run-input.ts`、
+  `src/server/mcp/workshop-run-wait.ts`、`src/server/mcp/workshop-run-status-tool.ts`、
   `src/server/mcp/workshop-run-next-stop-tool.ts`、`src/server/mcp/workshop-session-projection.ts`、
   `src/server/mcp/workshop-media-batch.ts`、`src/server/workshop/orchestrator.ts`、
   `src/server/workshop/app-client.ts`、`src/server/api/routers/workshop.ts`
@@ -3454,8 +3484,8 @@
 - 行为与验收：① 侧栏有「风格库」入口且可点开（与资产库 / 角色库同族的全局视图）；
   ② 画风列表按名字 / 说明 / 标签模糊搜索，输入即时收窄；
   ③ 每条画风显示名字、说明与标签，可全选 / 清空，勾选数可见；
-  ④ 已有画风来自 Skill 系统（115 条 `style` 分类种子：108 条日系动漫画风细分 + 7 条原有风格模板，
-  #5097 扩充），不在本页再抄一份数据；
+  ④ 已有画风来自 Skill 系统（119 条 `style` 分类种子：108 条日系动漫画风细分 + 3 条动漫阶段策略 +
+  1 条作画术语与镜头语言 + 7 条原有风格模板），不在本页再抄一份数据；
   ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
   搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
 - 落点：`src/components/studio/NavItems.tsx`（入口）、
@@ -3794,11 +3824,52 @@
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
 
-- 状态：计划中
+- 状态：部分实现（地基已落地：节点注册与心跳、任务优先级、领活配额、run 执行窗口、
+  低清→高清两档、按节点实测速率的成本估算；真实多机验收读数未取得前不转「已上线」，
+  单机模拟不算完成）
 - 需求：节点池 / 多 GPU / 优先级 / 配额 / 夜间批量 / 低清→高清 / 成本估算。
-- 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
-  成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 行为与验收：
+  - **复用宿主契约，不另写调度器**：farm 只扩展 FR-QE-02 的 `task` 表与 host 领取链；
+    节点不改项目数据模型，仍按任务表 `claimedBy='host'` 领取、由同一份
+    `executor-dispatch.ts` 提交，不引入第二套队列/渲染器。
+  - **节点注册、心跳与能力**：`renderNode` 表以稳定节点 id 为主键，记录名称、
+    能力（`gpuCount` / `vramMb` / `models` / `maxConcurrency`）与实测速率
+    （`gpuSecondsPerImage` / `gpuSecondsPerVideo` / `apiCallsPerGeneration`）；宿主每次心跳
+    落一次 upsert（`lastSeenAt`），默认 30 秒未见心跳视为离线。节点能力/速率来自
+    宿主配置（`COMFYAPP_HOST_NODE_ID` / `COMFYAPP_HOST_CAPABILITIES` / `COMFYAPP_HOST_RATES`），
+    离线节点不参与在线统计但仍保留历史。
+  - **领活协议与优先级**：`task.priority` 为整数列（默认 0，越大越先领）；领取顺序
+    为 `priority DESC → sortOrder ASC → createdAt ASC → id ASC`。领取仍是一条原子
+    `UPDATE … WHERE id IN (SELECT … ORDER BY … LIMIT ?) RETURNING id`，两个宿主从
+    同一张表领取不重不漏；配额判定用纯函数在领取前过滤候选，未通过的候选留在
+    `QUEUED`（不失败、不丢弃）。
+  - **配额口径**：可由 `renderFarmConfig` 单行表配置（tRPC `farm.setQuota`）：
+    `maxActiveTotal`、`maxActiveByProject`（按项目 id）、`maxActiveByUser`（按用户 id）、
+    `timeWindows`（时段内 `maxActive`）；只统计 `RUNNING` 任务。缺项 = 不限制。
+    `src/lib/production/render-farm.ts` 纯函数先单测，仓储/派发只做取值与落用。
+  - **夜间批量执行窗口**：`run.start` 可带 `executionWindow: { start, end, days? }`
+    （本地时钟 `HH:MM`，`days` 为 0–6 的星期，支持跨午夜，`end` 开区间结束）；
+    引擎在**付费动作前**判定窗口，窗口外停在同一审批停点状态机
+    （`awaiting_approval`，原因写明窗口范围），窗口内 approve/继续可放行。
+  - **低清 → 高清**：`run.start` 可设 `draftFirst: true`。草稿档先按草图预设
+    （0.25M，保留比例）为所有镜头出低清草稿并落 `draftShotRev`；草稿齐后停在
+    `awaiting_approval(stage=shots)`，用户批准镜头（`Shot.approved=true`）并 approve run
+    后进入正式档：只对 `approved === true` 的镜头按正式画幅出高清图，未批准 / 驳回镜头
+    跳过，不重复出已批准且 rev 未变的正式图；草稿失败不覆盖已有正式图。
+  - **成本估算**：以 `cost-ledger.ts` 的 `estimateRunCost` 为唯一计价内核，按在线节点
+    实测速率加权均值标定单次 GPU 秒 / API 调用次数；缺单价 / 无实测速率时如实落
+    `null` 与 `unmeasured`（「没量到」），不冒充 0 元。读数落入 `run.farmSummary`
+    并随 run 状态返回。
+  - **验收**：① 用例证明两个宿主从同一张表领活不重不漏、高优先级先领；② 配额与
+    执行窗口纯函数及引擎停点用例；③ 低清草稿 → 批准 → 高清正式只重出批准镜头；
+    ④ 成本估算按节点速率标定并保留未量到项；⑤ 真实多机环境（节点数、并发、失败重试、
+    端到端耗时、成本）读数补齐后状态才改「已上线」。
+- 落点：`src/lib/production/render-farm.ts`、`src/lib/core/repository-render-farm.ts`、
+  `src/lib/core/repository-task-impl-queue-scan.ts`、`src/lib/comfyui/executor-dispatch.ts`、
+  `src/lib/production/run-normalize.ts`、`src/lib/production/run-types.ts`、
+  `src/server/agent/run-engine-tick.ts`、`src/server/agent/run-images.ts`、
+  `src/server/api/routers/farm.ts`、`scripts/executor-host.mjs`、`src/server/db/schema-render-farm.ts`、
+  `docs/product/team-architecture-roadmap.md` §5；真实多机验收单另立。
 
 ## 25. 代码成片（FR-CF）
 
