@@ -9,6 +9,7 @@ export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
 import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
+import { shotReworkHistorySchema } from "./shot-rework-history-schema";
 /* 整条流水线的项目元数据。 */
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
@@ -493,31 +494,7 @@ const shotBaseSchema = z.object({
   notes: z.string().optional(),
   /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
   cameraFocalLength: z.number().optional(),
-  /** 定稿图的带修改重跑历史（FR-QA-09）：局部重绘 / 放大的新任务与原任务追溯链。新的在前。 */
-  reworkHistory: z
-    .array(
-      z.object({
-        kind: z.enum(["local-redraw", "upscale"]),
-        mask: z.string().optional(),
-        maskRegion: z
-          .object({
-            height: z.number(),
-            width: z.number(),
-            x: z.number(),
-            y: z.number(),
-          })
-          .optional(),
-        parentTaskId: z.string(),
-        prompt: z.string().optional(),
-        resultImage: z.string().optional(),
-        sourceImage: z.string().optional(),
-        taskId: z.string().optional(),
-        upscaleFactor: z.union([z.literal(2), z.literal(4)]).optional(),
-      }),
-    )
-    .transform((value) => value.slice(0, 50))
-    .optional()
-    .describe("带修改重跑历史（局部重绘 / 放大）：每项 parentTaskId 指回原任务，新的在前"),
+  reworkHistory: shotReworkHistorySchema,
   /** 本机视频任务 id（随草稿持久化，重挂载后恢复失联任务）；API 直连通道 remoteTaskId 不落这里。 */
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),
@@ -541,12 +518,10 @@ export const shotListInputSchema = z.array(shotInputSchema);
 /** 读侧 / 持久化的角色卡数组（保留提示词，ISSUE #5536）。 */
 export const characterListSchema = z.array(characterSchema);
 /* ── 消费侧类型：由**读侧** schema 派生，不再另写一份声明 ─────────────────
- *
  * 两份互不引用的声明加一个字段时谁也不红，而它们喂的是同一条草稿（MCP 写入 /
  * 画布 / 仓储 / 草稿镜像）—— 于是「类型层漂移编译期看不见、运行时才炸」
  * （ISSUE #2499）。这里让 schema 成为唯一事实：类型由 `z.output` 派生，
  * 字段语义见上面 schema 内的注释。
- *
  * 从读侧 `characterSchema` / `shotSchema` 派生而不是写侧（ISSUE #5536）：
  * `Character` / `Shot` 是**持久化草稿**的形状，提示词必须保留；写侧 schema 的
  * 空串是 MCP 入参策略（服务端重算），不是这个类型的语义。

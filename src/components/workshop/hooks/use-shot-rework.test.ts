@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 
 import { useShotRework } from "./use-shot-rework";
 import type { Shot } from "~/lib/workshop/types";
@@ -119,9 +119,7 @@ describe("useShotRework", () => {
         projectId: "proj-1",
       }),
     );
-    await waitFor(() => {
-      expect(result.current.workflowsLoading).toBe(false);
-    });
+    await expect.poll(() => result.current.workflowsLoading).toBe(false);
     const region = { height: 0.25, width: 0.5, x: 0.1, y: 0.2 };
     const outcome = await result.current.reworkShot(shot, "local-redraw", {
       prompt: "把背景换成夜景",
@@ -167,9 +165,7 @@ describe("useShotRework", () => {
     const { result } = renderHook(() =>
       useShotRework({ patchShot: () => undefined, projectId: "proj-1" }),
     );
-    await waitFor(() => {
-      expect(result.current.workflowsLoading).toBe(false);
-    });
+    await expect.poll(() => result.current.workflowsLoading).toBe(false);
     const outcome = await result.current.reworkShot(shot, "upscale", { factor: 4 });
     expect(outcome.ok).toBe(true);
     expect(buildMock).toHaveBeenCalledWith(

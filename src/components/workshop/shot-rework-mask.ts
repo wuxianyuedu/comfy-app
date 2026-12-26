@@ -13,10 +13,11 @@ function paintMask(width: number, height: number, region: ShotReworkRegion): str
   if (ctx === null) {
     throw new Error("浏览器不支持 Canvas，无法生成蒙版图");
   }
-  ctx.fillStyle = "#000000";
+  /* 黑白是蒙版通道值（0 / 255），由 ComfyUI Inpaint 消费，不是界面表面色。 */
+  ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
   const rect = maskPixelRect(region, width, height);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "white";
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   return canvas.toDataURL("image/png");
 }
