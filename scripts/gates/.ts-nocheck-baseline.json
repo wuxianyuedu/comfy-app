@@ -40,11 +40,6 @@
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
     },
     {
-      "path": "scripts/gates/check-bundle-budget.cjs",
-      "kind": "判据执行者",
-      "reason": "bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）"
-    },
-    {
       "path": "scripts/gates/check-click-keyboard.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"
