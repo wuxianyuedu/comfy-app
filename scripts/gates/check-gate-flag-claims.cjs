@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 判据脚本的**散文承诺** ⇄ **真实旗标** —— 规范见
  * docs/standards/13-提交与-code-review.md §13.5.16。
@@ -222,13 +221,13 @@ function onDemandScripts() {
  * —— 把一条判据从棘轮翻成硬闸却不给它落点，得到的是「账面写着硬闸、实际连棘轮都不如」。
  * 返回缺落点的那批脚本名。
  */
-function flipsWithoutExecutor(flips) {
+function flipsWithoutExecutor(/** @type {string[]} */ flips) {
   const chain = gateChainScripts();
   const onDemand = onDemandScripts();
-  return flips.filter((name) => !chain.has(name) && !onDemand.has(name));
+  return flips.filter((/** @type {string} */ name) => !chain.has(name) && !onDemand.has(name));
 }
 
-function escapeRe(s) {
+function escapeRe(/** @type {string} */ s) {
   return s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
@@ -238,7 +237,7 @@ function escapeRe(s) {
  * **必须止于头部**：实现里的红话话术（`check-void-floats.cjs` 拒涨时打印的
  * 「……再 `--update`」）与用法行同形同词，混进来判的就是另一件事。
  */
-function headComments(src) {
+function headComments(/** @type {string} */ src) {
   const out = [];
   let inBlock = false;
   for (const line of src.split("\n")) {
@@ -276,7 +275,7 @@ function headComments(src) {
  * 行内必须点到脚本自己的名字（`scripts/<name>` 或裸 `<name>`）：叫别人去跑某条命令的
  * 那一类由 ② / ③ 判。旗标用**词边界**取（`--no` 不该被 `--no-verify` 带出来）。
  */
-function promisedFlags(scriptName, headText) {
+function promisedFlags(/** @type {string} */ scriptName, /** @type {string} */ headText) {
   const out = new Set();
   const self = new RegExp(`(?:node\\s+)?(?:scripts/)?${escapeRe(scriptName)}(?![\\w.-])`);
   for (const line of headText.split("\n")) {
@@ -296,7 +295,7 @@ function promisedFlags(scriptName, headText) {
  * 实现里真读到的翻闸旗标 —— 认法从宽（判据要抓的是「整个旗标被删掉而用法行没跟着
  * 改」，不是「读法换了就报不出来」）。每一种拼法都认，假红就越少。
  */
-function implementedFlags(src) {
+function implementedFlags(/** @type {string} */ src) {
   const out = new Set();
   for (const flag of FLIP_FLAGS) {
     const f = escapeRe(flag);
@@ -320,7 +319,7 @@ function implementedFlags(src) {
 }
 
 /** 一个脚本的「承诺 ⇄ 实现」两集合。 */
-function inspectScript(file) {
+function inspectScript(/** @type {string} */ file) {
   const src = fs.readFileSync(path.join(ROOT, SCRIPT_DIR, file), "utf8");
   return {
     file,
@@ -337,14 +336,14 @@ function inspectScript(file) {
  * 缓存在这里是安全的：`ROOT` 取自 `__dirname/..`（用例把本脚本拷进临时工作区再 spawn，
  * 一个进程一个根），所以不存在「同一进程内两次答案不同」这条路。
  */
-let scriptFilesCache = null;
+let scriptFilesCache = /** @type {string[] | null} */ (null);
 function scriptFiles() {
   if (scriptFilesCache === null) {
     /* #3930 起判据归入域子目录：递归枚举 `scripts/**`，返回「scripts/ 下相对路径」。
      * 平铺 readdir 会把搬进 `gates/` 的棘轮写回者漏光 —— 归类表里每份基线都报
      * 「今天没有任何脚本写回去」。basename 全仓唯一（迁移时已核对）。 */
-    const out = [];
-    const walk = (dir, rel = "") => {
+    /** @type {string[]} */ const out = [];
+    const walk = (/** @type {string} */ dir, /** @type {string} */ rel = "") => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const relPath = rel ? `${rel}/${e.name}` : e.name;
         if (e.isDirectory()) {
@@ -364,7 +363,7 @@ function scriptFiles() {
 }
 
 /** 读出 `tests/ratchet-update-guards.test.ts` 里某张表的函数体。 */
-function tableBody(name) {
+function tableBody(/** @type {string} */ name) {
   const src = fs.readFileSync(path.join(ROOT, RATCHET_TEST), "utf8");
   const at = src.indexOf(`const ${name}`);
   if (at === -1) {
@@ -392,7 +391,7 @@ function baselineOwners() {
   /** 基线名 → 脚本名（一个脚本可能落多份，一个基线也可能……不可能属于两个脚本）。 */
   const map = new Map();
   /* #3930：锚定合成后声明形如 "../.x.json" —— 取末段对齐归类表键（.x.json）。 */
-  const baseName = (text) => {
+  const baseName = (/** @type {string} */ text) => {
     const raw = /"(?<base>[^"]+\.json)"/.exec(text)?.groups?.base;
     return raw ? raw.split("/").pop() : undefined;
   };
@@ -404,10 +403,9 @@ function baselineOwners() {
     for (const m of src.matchAll(
       /(?:const|let|var)\s+(?<name>[A-Za-z0-9_$]+)\s*=\s*path\.join\((?<args>[^;]{0,300}?)\)/g,
     )) {
-      const name = baseName(m.groups?.args ?? "");
-      if (m.groups?.name && name) {
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        declared.set(m.groups?.name, name);
+      const name = baseName((m.groups ?? {}).args ?? "");
+      if ((m.groups ?? {}).name && name) {
+        declared.set((m.groups ?? {}).name, name);
       }
     }
     /* 真被当写入目标的变量名。 */
@@ -518,7 +516,7 @@ const RETIRED_WORDS =
  * `--update` 门同一口径」「同族先例：… 的 `--update`」）。它们说的是**另一件事**
  * 且都成立，判它们就是把判据变成噪声源（§11.18.4）。
  */
-const COMMAND_RE = (script, flag) =>
+const COMMAND_RE = (/** @type {string} */ script, /** @type {string} */ flag) =>
   new RegExp(
     `(?:node\\s+)?(?:scripts/)?${escapeRe(script)}(?![\\w.-])[^\`'"\n]{0,80}?${escapeRe(flag)}(?![\\w-])`,
   );
@@ -532,7 +530,7 @@ const COMMAND_RE = (script, flag) =>
  *
  * @param {string[]} flips
  */
-function commandMatchers(flips) {
+function commandMatchers(/** @type {string[]} */ flips) {
   return flips.flatMap((script) =>
     FLIP_FLAGS.map((flag) => ({ script, flag, re: COMMAND_RE(script, flag) })),
   );
@@ -557,10 +555,11 @@ const SOME_FLIP_FLAG = new RegExp(
  * **为什么必须收脚本自己**：#1845 里最重的一处（用户可见阻断输出）就在那里；
  * 实测只收命令清单时，把那段回放回去**命中 0** —— 射程漏掉了最该管的一处。
  */
-function staleFlipCommands(flips) {
+function staleFlipCommands(/** @type {string[]} */ flips) {
   const targets = [...COMMAND_LISTS, ...scriptFiles().map((f) => `${SCRIPT_DIR}/${f}`)];
   const matchers = commandMatchers(flips);
-  const found = [];
+  /** @type {Array<{rel:string,line:number,script:string,flag:string,text:string}>} */ const found =
+    [];
   for (const rel of targets) {
     const abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) {
