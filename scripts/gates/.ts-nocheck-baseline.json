@@ -40,11 +40,6 @@
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
     },
     {
-      "path": "scripts/standalone-runtime.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
-    },
-    {
       "path": "scripts/gates/gate-executors-parts.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"

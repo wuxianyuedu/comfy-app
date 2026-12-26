@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx
 /**
  * standalone 桌包的运行入口（P3 §5 · ISSUE #1216）。
  *
