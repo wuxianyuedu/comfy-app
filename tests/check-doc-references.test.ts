@@ -1410,9 +1410,9 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
     expect(isRecord(raw)).toBe(true);
     const layout = isRecord(raw) ? raw : {};
     expect(layout.root).toBe("generated");
-    // 子层从他处现扫：至少含资产 / 角色 / 成片 / 素材（判据落空 = 恒绿）
+    // 子层从他处现扫：至少含内容寻址对象库 / 成片 / 素材 / 参考素材库（判据落空 = 恒绿）
     const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
-    for (const name of ["assets", "character-library", "films", "materials"]) {
+    for (const name of ["objects", "films", "materials", "reference-library"]) {
       expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
     }
     const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
@@ -1446,7 +1446,7 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
       [
         "临时探针：",
         "`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`、",
-        "`generated/assets/<assetId>/`、`generated/films/<id>.mp4`、",
+        "`generated/objects/sha256/<前两位>/<完整 sha256>`、`generated/films/<id>.mp4`、",
         "`generated/**`、`generated/*.json`、`generated/...`、`generated/[...path]`。",
       ].join(""),
     );

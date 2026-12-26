@@ -4,11 +4,11 @@
  *
  * 导入意见不新造裁决写入口：逐条转调 `run` 路由既有的 `setHumanVerdict` /
  * `setHumanRating` / `setScriptHumanVerdict`（人工裁决与人工评分的唯一写入通道）。
- * 项目包导入写到新项目 id 名下与独立产物目录，不覆盖原项目、不覆盖原产物。
+ * 项目包导入先经 `asset-store` 写入内容寻址 CAS（同内容幂等复用），再新建项目 id
+ * 并把引用改写为 CAS 逻辑地址；不覆盖原项目、不覆盖原产物、不因失败删除共享 blob。
  */
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -19,7 +19,8 @@ import { applyReviewImportPlan, type ImportErrorRecord } from "./review-package-
 import { projectRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
-import { PROJECTS_SUBDIR, artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
+import { writeBufferIntoAssetStore } from "~/lib/media/asset-store";
+import { artifactDiskPath } from "~/lib/media/output-paths";
 import {
   collectArtifactUrls,
   normalizeReviewCharacters,
@@ -194,7 +195,7 @@ export const reviewPackageRouter = createTRPCRouter({
       };
     }),
 
-  /** 导入项目包：新建独立项目 id，资产写到新项目目录并改写引用，原项目与原产物不动。 */
+  /** 导入项目包：新建独立项目 id，资产入 CAS 并改写引用，原项目与原产物不动。 */
   importProjectPackage: authedProcedure
     .input(z.object({ zipBase64: z.string().min(1).max(MAX_PACKAGE_BASE64) }))
     .mutation(async ({ ctx, input }) => {
@@ -210,25 +211,21 @@ export const reviewPackageRouter = createTRPCRouter({
         assets: parsed.manifest.assets,
         newProjectId,
       });
-      const root = generatedRoot();
-      const targetDir = path.join(root, PROJECTS_SUBDIR, newProjectId, "package");
-      if (!targetDir.startsWith(root + path.sep)) {
-        throw badRequest("项目包导入目录越界");
-      }
       const mapping = new Map<string, string>();
       try {
-        await mkdir(targetDir, { recursive: true });
         for (const item of plan) {
           const bytes = parsed.assets.get(item.path);
           if (bytes === undefined) {
             throw badRequest(`项目包缺少资产：${item.path}`);
           }
-          const target = path.join(targetDir, item.newFileName);
-          if (!target.startsWith(targetDir + path.sep)) {
-            throw badRequest(`项目包资产文件名不合法：${item.newFileName}`);
+          const storedUrl = await writeBufferIntoAssetStore(bytes);
+          if (storedUrl !== item.newUrl) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: `CAS 入库地址与清单哈希不一致：${item.path}`,
+            });
           }
-          await writeFile(target, bytes, { flag: "wx" });
-          mapping.set(item.oldUrl, item.newUrl);
+          mapping.set(item.oldUrl, storedUrl);
         }
         const nodes = rewriteArtifactUrls(parsed.project.nodes, mapping);
         const edges = rewriteArtifactUrls(parsed.project.edges, mapping);
@@ -244,7 +241,6 @@ export const reviewPackageRouter = createTRPCRouter({
           id: newProjectId,
         });
       } catch (error) {
-        await rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
         if (error instanceof TRPCError) {
           throw error;
         }

@@ -42,7 +42,14 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { resolveGeneratedStorage } from "../../../scripts/launcher-core/storage-root.mjs";
-import { LEGACY_ARTIFACT_ROOT_DIRS, taskOutputSegments } from "./output-layout";
+import {
+  CAS_ALGORITHM,
+  CAS_OBJECTS_SUBDIR,
+  LEGACY_ARTIFACT_ROOT_DIRS,
+  casSha256FromSegments,
+  isSha256Hex,
+  taskOutputSegments,
+} from "./output-layout";
 import type { ArtifactTaxonomy } from "./artifact-taxonomy";
 
 /* 形状（目录名 / 子层 / URL 前缀 / 相对段）在 `./output-layout.ts`，本层只做**磁盘解析**。
@@ -52,9 +59,13 @@ import type { ArtifactTaxonomy } from "./artifact-taxonomy";
 export {
   ARTIFACT_ROOT_DIR,
   ARTIFACT_URL_PREFIX,
+  CAS_ALGORITHM,
+  CAS_OBJECTS_SUBDIR,
   PROJECTS_SUBDIR,
   artifactUrl,
   artifactDirDisplay,
+  casArtifactUrl,
+  isSha256Hex,
   taskOutputSegments,
   taskOutputUrl,
 } from "./output-layout";
@@ -120,19 +131,17 @@ export function materialsRoot(root: string = generatedRoot()): string {
   return path.join(root, "materials");
 }
 
-/** 资产库子层（ISSUE #4868）：每个资产各占 `assets/<assetId>/` 一格，文件从
- *  来源任务产物**复制**进来（与任务生命周期解耦——删原任务不动资产）。
- *  地址形状仍是 `/api/generated/assets/<assetId>/<文件名>`，由产物根的
- *  既有通道服务，不需要新开一条。 */
-export function assetsRoot(root: string = generatedRoot()): string {
-  return path.join(root, "assets");
+/** 内容寻址对象库子层（FR-TM-06）：`generated/objects/sha256/<前两位>/<完整 sha256>`。 */
+export function casObjectsRoot(root: string = generatedRoot()): string {
+  return path.join(root, CAS_OBJECTS_SUBDIR, CAS_ALGORITHM);
 }
 
-/** 角色库子层（ISSUE #5009）：每个角色各占 `character-library/<id>/` 一格，
- *  立绘从任务产物**复制**进来（与任务生命周期解耦，同资产库 `assets/` 口径）。
- *  地址形状 `/api/generated/character-library/<id>/<文件名>`，同走产物根通道。 */
-export function characterLibraryRoot(root: string = generatedRoot()): string {
-  return path.join(root, "character-library");
+/** 一个 CAS 对象的磁盘绝对路径；哈希不是 64 位小写 hex 时返回 null。 */
+export function casObjectDiskPath(sha256: string, root: string = generatedRoot()): string | null {
+  if (!isSha256Hex(sha256)) {
+    return null;
+  }
+  return path.join(casObjectsRoot(root), sha256.slice(0, 2), sha256);
 }
 
 /** 参考素材库子层（姿势 / 服装 / 人像三库）：素材一次性导入，按
@@ -172,21 +181,11 @@ export function filmBgmRoot(root: string = generatedRoot()): string {
  *  百分号编码：地址由请求方/画布数据给，坏编码不是越权，但也不能顺着半截字符串
  *  去读盘 —— 判成「不是产物地址」。`path.resolve` 会把以 `/` 开头的残留段当绝对路径，
  *  那种位置一定在根外，因此同样落到 `null`。 */
-export function artifactDiskPath(
-  url: string,
-  root: string = generatedRoot(),
-  previousRoots: ReadonlyArray<string> = generatedPreviousRoots(),
+function resolveWithinRoots(
+  decoded: string,
+  root: string,
+  previousRoots: ReadonlyArray<string>,
 ): string | null {
-  const matched = /^\/(?:api\/)?generated\/(?<matched>.+)$/.exec(url)?.groups?.matched;
-  if (matched === undefined) {
-    return null;
-  }
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(matched);
-  } catch {
-    return null;
-  }
   const normalized = path.normalize(decoded);
   const primary = path.resolve(root, normalized);
   if (!isWithinRoot(primary, root)) {
@@ -205,6 +204,56 @@ export function artifactDiskPath(
     }
   }
   return primary;
+}
+
+function resolveCasDiskPath(
+  sha256: string,
+  root: string,
+  previousRoots: ReadonlyArray<string>,
+): string | null {
+  const primaryCas = casObjectDiskPath(sha256, root);
+  if (primaryCas === null) {
+    return null;
+  }
+  if (fs.existsSync(primaryCas)) {
+    return primaryCas;
+  }
+  for (const previous of previousRoots) {
+    if (previous === root) {
+      continue;
+    }
+    const candidate = casObjectDiskPath(sha256, previous);
+    if (candidate !== null && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return primaryCas;
+}
+
+export function artifactDiskPath(
+  url: string,
+  root: string = generatedRoot(),
+  previousRoots: ReadonlyArray<string> = generatedPreviousRoots(),
+): string | null {
+  const matched = /^\/(?:api\/)?generated\/(?<matched>.+)$/.exec(url)?.groups?.matched;
+  if (matched === undefined) {
+    return null;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(matched);
+  } catch {
+    return null;
+  }
+  const slashNormalized = decoded.replaceAll("\\", "/");
+  if (
+    slashNormalized === CAS_OBJECTS_SUBDIR ||
+    slashNormalized.startsWith(`${CAS_OBJECTS_SUBDIR}/`)
+  ) {
+    const sha256 = casSha256FromSegments(slashNormalized.split("/"));
+    return sha256 === null ? null : resolveCasDiskPath(sha256, root, previousRoots);
+  }
+  return resolveWithinRoots(decoded, root, previousRoots);
 }
 
 /** 任务产物目录的绝对路径；当 `taskId` / `projectId` 的形状会让结果落到产物根
