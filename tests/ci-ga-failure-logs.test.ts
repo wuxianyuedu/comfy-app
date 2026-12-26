@@ -167,6 +167,22 @@ describe("红色失败窗口（至少贴红的那部分）", () => {
     expect(body).toContain("Route segment config");
     expect(body).toContain("Process completed with exit code 1");
   });
+
+  it("会提取疑似关键行：判据证据行（R 规则号 / ✗ 文件:行）也算关键行", () => {
+    const body = readout({
+      text: [
+        "2026-12-21T08:09:39.000Z ##[group]Run node scripts/gates/check-file-structure.cjs",
+        "[红] 文件结构硬规则(R1-R12，R5 硬闸)（退出码 1 · 8 行输出 · 681ms）",
+        "    R5 超限文件(src/lib/core/repository.part2.test.ts → 912 行,阈值 900)。拆分",
+        "  ✗ src/lib/foo.ts:12（规则 no-x）bad thing",
+        "2026-12-21T08:10:22.4474635Z ##[error]Process completed with exit code 1.",
+        "##[endgroup]",
+      ].join("\n"),
+    });
+    expect(body).toContain("疑似关键行");
+    expect(body).toContain("R5 超限文件(src/lib/core/repository.part2.test.ts → 912 行,阈值 900)");
+    expect(body).toContain("src/lib/foo.ts:12（规则 no-x）bad thing");
+  });
 });
 
 describe("取不到 ≠ 没有失败行（§13.6.2）", () => {
