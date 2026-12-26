@@ -129,12 +129,11 @@ function probeCommand(/** @type {string} */ cmd, /** @type {string[]} */ args) {
     execFileSync(cmd, args, { stdio: "pipe", timeout: PROBE_TIMEOUT_MS });
     return "ok";
   } catch (error) {
-    const err =
-      error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
+    const err = typeof error === "object" && error !== null ? error : undefined;
     if (isTimeoutLike(err)) {
       return "timeout";
     }
-    const code = typeof err.code === "string" ? err.code : "";
+    const code = err && "code" in err && typeof err.code === "string" ? err.code : "";
     if (code === NOT_FOUND || code === NO_EXEC) {
       return "missing";
     }
@@ -176,10 +175,7 @@ function measurePythonOnce(/** @type {string} */ pyChecker) {
     (c) =>
       /** @type {const} */ ([
         c,
-        probeCommand(
-          c,
-          PYTHON_PROBE_ARGS[/** @type {keyof typeof PYTHON_PROBE_ARGS} */ (c)] ?? ["--version"],
-        ),
+        probeCommand(c, c === "py" ? PYTHON_PROBE_ARGS.py : ["--version"]),
       ]),
   );
   const timedOut = probed.filter(([, s]) => s === "timeout").map(([c]) => c);
@@ -210,10 +206,9 @@ function measurePythonOnce(/** @type {string} */ pyChecker) {
     if (isTimeoutLike(error)) {
       return { state: "timeout", python, problems: [] };
     }
-    const err =
-      error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
-    const stdout = typeof err.stdout === "string" ? err.stdout : "";
-    const message = typeof err.message === "string" ? err.message : "";
+    const err = typeof error === "object" && error !== null ? error : undefined;
+    const stdout = err && "stdout" in err && typeof err.stdout === "string" ? err.stdout : "";
+    const message = err && "message" in err && typeof err.message === "string" ? err.message : "";
     return {
       state: "answered",
       python,
@@ -462,9 +457,9 @@ function report() {
 if (require.main === module) {
   main().catch(
     /** @param {unknown} error */ (error) => {
-      const err =
-        error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
-      const message = typeof err.message === "string" ? err.message : String(error);
+      const err = typeof error === "object" && error !== null ? error : undefined;
+      const message =
+        err && "message" in err && typeof err.message === "string" ? err.message : String(error);
       console.error(`[app-port-vectors] 检查脚本异常：${message}`);
       // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
       process.exitCode = 1;
