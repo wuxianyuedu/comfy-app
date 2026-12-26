@@ -12,6 +12,8 @@ import {
   type RunAction,
 } from "~/lib/production/run-types";
 import { runBudgetStopReason } from "~/lib/production/run-spend";
+import { executionWindowStopReason } from "~/lib/production/render-farm";
+import { attachRunFarmSummary } from "./run-farm-summary";
 import type { ProductionStage } from "~/lib/production/progress";
 import { execVideos } from "~/server/agent/run-videos";
 import { execImages } from "~/server/agent/run-images";
@@ -29,50 +31,9 @@ import {
   execStoryboard,
 } from "./run-engine-execs-script";
 import { execFilm, execReviewShots } from "./run-engine-execs-shot";
+import { actionLabel } from "./run-action-labels";
 
 const nowIso = () => new Date().toISOString();
-
-const STATIC_ACTION_LABELS: Record<string, string> = {
-  generate_script: "生成剧本",
-  review_script: "剧本评审",
-  revise_script: "按评审意见改写剧本",
-  extract_characters: "提取角色",
-  render_character_refs: "生成角色定妆照",
-  render_character_three_views: "生成角色三视图",
-  plan_storyboard: "规划分镜",
-  render_images: "逐镜生图",
-  review_shots: "逐镜评审",
-  render_videos: "逐镜生成视频",
-  render_film: "合成成片",
-};
-
-function redoCharacterLabel(action: Extract<RunAction, { kind: "redo_character" }>): string {
-  if (action.asset === "portrait") {
-    return "重做角色定妆照";
-  }
-  if (action.asset === "threeView") {
-    return "重做角色三视图";
-  }
-  return action.mode === "reextract" ? "重提取角色卡" : "定向改写角色卡";
-}
-
-/** 动作 kind → 日志里的动作名。 */
-function actionLabel(action: RunAction): string {
-  if (action.kind === "review_characters") {
-    return `角色卡评审（${action.characterIds.length} 个）`;
-  }
-  if (action.kind === "redo_character") {
-    return redoCharacterLabel(action);
-  }
-  if (
-    action.kind === "render_images" ||
-    action.kind === "review_shots" ||
-    action.kind === "render_videos"
-  ) {
-    return `${STATIC_ACTION_LABELS[action.kind]}（${action.shotIds.length} 个）`;
-  }
-  return STATIC_ACTION_LABELS[action.kind] ?? action.kind;
-}
 
 export function gateStageFor(action: RunAction): ProductionStage | null {
   switch (action.kind) {
@@ -200,6 +161,7 @@ async function dispatchAction(
     }
     case "render_images": {
       return execImages(userId, projectId, run, row, {
+        ...(action.imageTier === undefined ? {} : { imageTier: action.imageTier }),
         view,
         shotIds: action.shotIds,
         onProgress: async (done, total) => {
@@ -327,6 +289,48 @@ async function gateBudgetBeforeAction(
   return true;
 }
 
+/** 夜间批量 / 执行窗口：窗口外停在下一个付费动作之前（同一审批停点状态机）。 */
+async function gateExecutionWindowBeforeAction(
+  userId: string,
+  projectId: string,
+  run: ProductionRun,
+  action: RunAction,
+): Promise<boolean> {
+  if (!isPaidRunAction(action.kind)) {
+    return false;
+  }
+  const reason = executionWindowStopReason(run.executionWindow, new Date());
+  if (reason === null) {
+    return false;
+  }
+  await saveRun(userId, projectId, {
+    ...appendRunStep(run, {
+      ts: nowIso(),
+      kind: "execution_window",
+      ok: false,
+      detail: reason,
+    }),
+    status: "awaiting_approval",
+    awaitingStage: gateStageFor(action) ?? run.stage,
+    awaitingReason: reason,
+    currentStep: null,
+  });
+  return true;
+}
+
+/** 付费动作前的停点闸：预算上限与夜间执行窗口各判一次，命中即停在审批停点。 */
+async function gateBeforePaidAction(
+  userId: string,
+  projectId: string,
+  run: ProductionRun,
+  action: RunAction,
+): Promise<boolean> {
+  if (await gateBudgetBeforeAction(userId, projectId, run, action)) {
+    return true;
+  }
+  return gateExecutionWindowBeforeAction(userId, projectId, run, action);
+}
+
 async function gateAfterAction(
   userId: string,
   projectId: string,
@@ -364,13 +368,14 @@ export async function runEngineTick(
   if (normalized.status !== "running") {
     return "stop";
   }
-  const run = await syncRunSpend(projectId, normalized);
+  const synced = await syncRunSpend(projectId, normalized);
   const view = toRunView(row);
+  const run = await attachRunFarmSummary(synced, view);
   const action = planNextRunAction(view, run);
   if (await handleTerminalAction(userId, projectId, run, action)) {
     return "stop";
   }
-  if (await gateBudgetBeforeAction(userId, projectId, run, action)) {
+  if (await gateBeforePaidAction(userId, projectId, run, action)) {
     return "stop";
   }
   const current = await saveActionStarted(userId, projectId, run, action);

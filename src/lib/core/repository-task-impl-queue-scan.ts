@@ -1,3 +1,4 @@
+/* sequential-await: 逐条原子领取以保持队列顺序并避免并发重领 */
 /**
  * `repository-task-impl-queue-scan.ts` — 「队列领取 / 孤儿扫描 / 产物落表」这一组
  * （#6444 从 `repository-task-impl.ts` 拆出；切分轴与 `-logs` 同形：拆的是职责，
@@ -7,9 +8,22 @@
  * TaskImage 行），彼此只共用 `ownedBy()`；留在主工厂里的那一组是「单条任务的执行
  * 写入」形态（`writeGuard` / `classifySkipped` / `claimStamp`）。
  */
-import { and, eq, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
 
-import { generationControl, GENERATION_CONTROL_ID, task, taskImage } from "~/server/db/schema";
+import {
+  RENDER_FARM_CONFIG_ID,
+  generationControl,
+  GENERATION_CONTROL_ID,
+  renderFarmConfig,
+  task,
+  taskImage,
+} from "~/server/db/schema";
+import {
+  normalizeFarmQuotaPolicy,
+  type FarmActiveTaskRow,
+  type FarmCandidate,
+  type FarmQuotaPolicy,
+} from "~/lib/production/render-farm";
 
 import {
   KNOWN_CLAIM_MODES,
@@ -21,69 +35,141 @@ import {
 import type { TaskRepoDb } from "./repository-task-impl-types";
 
 /* ── 队列领取 / 队首窥视 / 生图暂停闸 ────────────────────────────────── */
+function queueOrder() {
+  // FR-TM-07：优先级降序优先，其余沿用 sortOrder 升序 / createdAt / id。
+  return [desc(task.priority), task.sortOrder, task.createdAt, task.id];
+}
+
 function createQueueClaimSection(db: TaskRepoDb) {
+  /** 原子领一条：UPDATE 的 WHERE 直接含子查询与 status/归属守卫，两个宿主并发
+   *  领取同一张表时最多只有一个能命中（原先先 SELECT 再 UPDATE 会让双方领到同一行）。 */
+  async function claimOneQueued(mode: TaskClaimMode): Promise<string | null> {
+    const candidates = db
+      .select({ id: task.id })
+      .from(task)
+      .where(and(eq(task.status, "QUEUED"), ownedBy(mode)))
+      .orderBy(...queueOrder())
+      .limit(1);
+    const claimed = await db
+      .update(task)
+      .set({
+        status: "RUNNING",
+        claimedBy: mode,
+        // 领走即开始：这里是**无条件覆写**（不是 `claimStamp()` 的 COALESCE），
+        // 因为一次领取就是新一轮执行的起点（崩溃后重领的行不该带着上一轮的时刻）。
+        claimedAt: new Date(),
+      })
+      .where(and(inArray(task.id, candidates), eq(task.status, "QUEUED"), ownedBy(mode)))
+      .returning({ id: task.id });
+    return claimed[0]?.id ?? null;
+  }
+
   return {
     /** 排队行的只读窥视（P3 §5 ADR §14 D1 的第二刀）：领取循环在「本进程现在还
      *  跑不动」时需要告诉用户它在等什么，而**不能**为此就把行领走（领了不跑正是
      *  这一刀要消灭的形态）。只取 id、按队列序、不改任何状态。
-     *  队列序 = sortOrder 升序，同值用 createdAt / id 决胜——与领取、窥视同一口径。 */
+     *  队列序 = priority 降序 → sortOrder 升序 → createdAt / id。 */
     async listQueuedIds(scopeOwner: TaskClaimMode, take: number): Promise<Array<string>> {
       const rows = await db
         .select({ id: task.id })
         .from(task)
         .where(and(eq(task.status, "QUEUED"), ownedBy(scopeOwner)))
-        .orderBy(task.sortOrder, task.createdAt, task.id)
+        .orderBy(...queueOrder())
         .limit(take);
       return rows.map((row) => row.id);
     },
 
+    /** 队列候选（含归属用户 / 项目 / 优先级），供派发层做配额判决后再原子领取。 */
+    async listQueuedCandidates(
+      scopeOwner: TaskClaimMode,
+      take: number,
+    ): Promise<Array<FarmCandidate>> {
+      const rows = await db
+        .select({
+          id: task.id,
+          priority: task.priority,
+          projectId: task.projectId,
+          type: task.type,
+          userId: task.userId,
+        })
+        .from(task)
+        .where(and(eq(task.status, "QUEUED"), ownedBy(scopeOwner)))
+        .orderBy(...queueOrder())
+        .limit(take);
+      return rows.map((row) => ({
+        id: row.id,
+        priority: row.priority,
+        projectId: row.projectId ?? null,
+        type: row.type,
+        userId: row.userId,
+      }));
+    },
+
+    /** 按 id 原子领取（配额选中候选后的落用）：已被其他宿主领走时返回 false。 */
+    async claimQueuedById(taskId: string, mode: TaskClaimMode): Promise<boolean> {
+      const claimed = await db
+        .update(task)
+        .set({ status: "RUNNING", claimedBy: mode, claimedAt: new Date() })
+        .where(and(eq(task.id, taskId), eq(task.status, "QUEUED"), ownedBy(mode)))
+        .returning({ id: task.id });
+      return claimed.length > 0;
+    },
+
+    /** 当前 RUNNING 任务的归属行（算项目 / 用户 / 全局配额用量）。 */
+    async listActiveTaskOwners(): Promise<Array<FarmActiveTaskRow>> {
+      const rows = await db
+        .select({ projectId: task.projectId, userId: task.userId })
+        .from(task)
+        .where(eq(task.status, "RUNNING"));
+      return rows.map((row) => ({ projectId: row.projectId ?? null, userId: row.userId }));
+    },
+
+    /** 读 Render Farm 配额配置（单行表；缺行 → 空策略）。 */
+    async getFarmQuotaPolicy(): Promise<FarmQuotaPolicy> {
+      const rows = await db
+        .select({ quota: renderFarmConfig.quota })
+        .from(renderFarmConfig)
+        .where(eq(renderFarmConfig.id, RENDER_FARM_CONFIG_ID))
+        .limit(1);
+      return normalizeFarmQuotaPolicy(rows[0]?.quota);
+    },
+
     /**
-     * 队列领取（P3 §5 ADR §6/§7 Phase 3-A）：单语句
-     * `UPDATE ... WHERE id IN (SELECT ... ORDER BY sortOrder, createdAt, id LIMIT ?) RETURNING id`。
+     * 队列领取（P3 §5 ADR §6/§7 Phase 3-A）：逐条执行原子
+     * `UPDATE ... WHERE id = (SELECT ... ORDER BY ... LIMIT 1) AND status='QUEUED' RETURNING id`。
      *
-     * 排序口径只有这一处真相：sortOrder 升序（「提前执行」把值改小），同值仍按
-     * createdAt / id 决胜——提交时刻不因重排而被篡改。
+     * 排序口径只有这一处真相：priority 降序 → sortOrder 升序（「提前执行」把值改小），
+     * 同值仍按 createdAt / id 决胜——提交时刻不因重排而被篡改。
      *
-     * 原子性由 SQLite「单写语句内子查询同语句求值」保证：inline/host 两个领取方
-     * 各自最多领走互不重叠的行。刻意不用 `db.transaction` + 先 SELECT 后 UPDATE：
-     * 本实现要同时跑在两种宿主（运行时 node:sqlite 的 sqlite-proxy / 测试 better-sqlite3
-     * 的 sqlite-proxy）上，事务语义要靠回调被 await；单语句领取不依赖任何一方的
-     * 事务实现。
+     * 原子性由 SQLite 单写语句 + 子查询同语句求值保证：inline/host 与多台机器上的
+     * 多个 host 领取方各自最多领走互不重叠的行；不再先 SELECT 再 UPDATE（那会让并发
+     * 双方同时命中同一个候选，造成同一镜头被两个宿主重跑）。
      *
      * 归属谓词跟 ADR §6：host 只领显式 `'host'` 的行；inline 领 NULL（历史行与
      * 未带归属的建行）与 `'inline'`。领取时把 `claimedBy` 覆写为 `mode`，NULL
      * 行由此转为显式归属；reaper 分片（`listStale*` 的 `owner`）用同一归属谓词。
      */
     async claimNextQueued(mode: TaskClaimMode, take: number): Promise<Array<string>> {
-      const candidates = db
-        .select({ id: task.id })
-        .from(task)
-        .where(and(eq(task.status, "QUEUED"), ownedBy(mode)))
-        .orderBy(task.sortOrder, task.createdAt, task.id)
-        .limit(take);
-      const claimed = await db
-        .update(task)
-        .set({
-          status: "RUNNING",
-          claimedBy: mode,
-          // 领走即开始：这里是**无条件覆写**（不是 `claimStamp()` 的 COALESCE），
-          // 因为一次领取就是新一轮执行的起点（崩溃后重领的行不该带着上一轮的时刻）。
-          claimedAt: new Date(),
-        })
-        .where(inArray(task.id, candidates))
-        .returning({ id: task.id });
-      return claimed.map((row) => row.id);
+      const claimed: Array<string> = [];
+      for (let i = 0; i < Math.max(0, Math.floor(take)); i += 1) {
+        const id = await claimOneQueued(mode);
+        if (id === null) {
+          break;
+        }
+        claimed.push(id);
+      }
+      return claimed;
     },
 
     /** 看一眼队首（**不领取**）：生图暂停闸用它判断「下一条
      *  是不是生图任务」再决定这一拍领不领。与 `claimNextQueued` 同一归属谓词、
-     *  同一队列序（sortOrder / createdAt / id），只是不写 RUNNING。 */
+     *  同一队列序，只是不写 RUNNING。 */
     async peekNextQueued(mode: TaskClaimMode): Promise<{ id: string; type: string } | null> {
       const rows = await db
         .select({ id: task.id, type: task.type })
         .from(task)
         .where(and(eq(task.status, "QUEUED"), ownedBy(mode)))
-        .orderBy(task.sortOrder, task.createdAt, task.id)
+        .orderBy(...queueOrder())
         .limit(1);
       return rows[0] ?? null;
     },

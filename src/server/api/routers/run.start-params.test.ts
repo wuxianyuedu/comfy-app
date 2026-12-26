@@ -70,6 +70,23 @@ describe("run.start 成片参数", () => {
     expect(stored.skillSlug).toBe("anime-cel-tv");
   });
 
+  it("draftFirst / executionWindow 落进 run 并可回读", async () => {
+    await seedProduction("proj_farm");
+    const res = await createCaller(makeCtx()).start({
+      projectId: "proj_farm",
+      draftFirst: true,
+      executionWindow: { start: "22:00", end: "06:00", days: [1, 2] },
+    });
+    expect(res.run.draftFirst).toBe(true);
+    expect(res.run.draftApproved).toBe(false);
+    expect(res.run.draftShotRev).toEqual({});
+    expect(res.run.executionWindow).toEqual({ days: [1, 2], end: "06:00", start: "22:00" });
+    const row = await productionRepository.getForUser("user-a", "proj_farm");
+    const stored = normalizeProductionRun(row?.run);
+    expect(stored.draftFirst).toBe(true);
+    expect(stored.executionWindow).toEqual({ days: [1, 2], end: "06:00", start: "22:00" });
+  });
+
   it("scriptMarkdown 在起跑前写进项目；下一步直接进入角色提取（不再生成剧本）", async () => {
     await seedProduction("proj_script");
     const res = await createCaller(makeCtx()).start({

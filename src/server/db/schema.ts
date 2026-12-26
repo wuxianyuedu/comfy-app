@@ -247,6 +247,8 @@ export const task = sqliteTable(
      * 不改 createdAt —— 提交时刻是历史事实，调整队列不该篡改它。
      */
     sortOrder: integer("sortOrder").notNull().default(0),
+    /** FR-TM-07 任务优先级：越大越先领；默认 0 保持原有 FIFO（sortOrder）语义。 */
+    priority: integer("priority").notNull().default(0),
     promptId: text("promptId"),
     progress: integer("progress").notNull().default(0),
     resultImages: text("resultImages", { mode: "json" }).$type<
@@ -305,6 +307,15 @@ export const task = sqliteTable(
     // 只新增、不替换上面那条旧索引：替换会让 drizzle-kit 产出 DROP INDEX，
     // 被启动链路判成「要人决定丢不丢得起」而拒绝自动同步。
     index("task_claim_order_idx").on(t.status, t.claimedBy, t.sortOrder, t.createdAt),
+    // FR-TM-07 优先级领取路径：priority DESC 优先，其余队列序不变；只新增索引，
+    // 不替换旧索引（避免 drizzle-kit 生成 DROP INDEX 被启动自检按危险变更拦下）。
+    index("task_priority_order_idx").on(
+      t.status,
+      t.claimedBy,
+      t.priority,
+      t.sortOrder,
+      t.createdAt,
+    ),
     // ⚠️ 刻意**没有** (projectId, shotId) 的活动任务唯一索引（#3849）：同一镜头
     // 同时至多一条 QUEUED/RUNNING 任务（重复扣款形态）的库级闸做不了 ——
     // drizzle-kit 0.31 的 SQLite diff 对部分索引（WHERE）与表达式索引都会
@@ -445,6 +456,7 @@ export * from "./schema-llm";
 export * from "./schema-workshop";
 export * from "./schema-codefilm";
 export * from "./schema-team";
+export * from "./schema-render-farm";
 
 // ── JSON 列读侧 schema 登记表出口：lib 侧数据层只允许经 schema 引用数据层成员。──
 export {

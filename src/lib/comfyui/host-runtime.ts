@@ -16,6 +16,8 @@
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 
 import { createTaskRepoImpl } from "../core/repository-task-impl";
+import * as appSchema from "~/server/db/schema";
+import { createRenderFarmRepo, type RenderFarmRepo } from "../core/repository-render-farm";
 import { logger } from "../core/logger";
 import { isSchemaReady } from "../db-schema-ready";
 import { openNodeSqlite } from "../sqlite/sqlite-driver";
@@ -49,7 +51,7 @@ import type { TaskRepoImpl } from "../core/repository-task-impl";
  *  事件循环，宿主是为执行而生的进程，Next 还要响应界面。
  *  清单的应用走 `applySqlitePragmas`（撞锁有界重试）：三处站点要的是同一件事，
  *  各写一遍就必然漏一处（ISSUE #1282）。 */
-export async function createHostRepo(dbFile: string): Promise<TaskRepoImpl> {
+export async function createHostRepo(dbFile: string): Promise<TaskRepoImpl & RenderFarmRepo> {
   const handle = openNodeSqlite(dbFile);
   await applySqlitePragmas(handle, [
     ...SQLITE_PRAGMAS,
@@ -57,7 +59,11 @@ export async function createHostRepo(dbFile: string): Promise<TaskRepoImpl> {
   ]);
   /* 读侧 JSON 列校验的注入点在 `~/lib/sqlite/sqlite-json-columns`；执行宿主不注册校验器
    * （注册实现住在数据层），只跑驱动本身。 */
-  return createTaskRepoImpl(drizzle(handle.proxy), { owner: "host" });
+  const db = drizzle(handle.proxy, { schema: appSchema });
+  return {
+    ...createTaskRepoImpl(db, { owner: "host" }),
+    ...createRenderFarmRepo(db),
+  };
 }
 
 /** 八条 seam 的注入器：入口按自己的顺序调，参数全是本进程那份 host 仓储。 */

@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import type { RunStartInput } from "~/lib/production/run-control";
+import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 
 export const runStartInputShape = {
@@ -22,6 +23,16 @@ export const runStartInputShape = {
   imageWorkflowId: z.string().optional().describe("图类工作流 id（缺省沿用项目默认）"),
   videoWorkflowId: z.string().optional().describe("视频类工作流 id（缺省沿用项目默认）"),
   autoReview: z.boolean().optional().describe("生图后是否自动评审并抽卡重出"),
+  draftFirst: z
+    .boolean()
+    .optional()
+    .describe(
+      "低清草稿 → 批准 → 高清正式档：先出 0.25M 草稿停审批，批准后只对 approved 镜头出正式图",
+    ),
+  executionWindow: executionWindowInputSchema
+    .nullable()
+    .optional()
+    .describe("夜间批量执行窗口（本地时间 HH:MM，可带 days 0-6）；窗口外停在下一个付费动作前"),
   budgetCap: z
     .number()
     .positive()
@@ -63,6 +74,8 @@ export function runStartInputOf(args: RunStartToolArgs): RunStartInput {
   return {
     approvalMode: args.approvalMode,
     autoReview: args.autoReview,
+    draftFirst: args.draftFirst,
+    executionWindow: args.executionWindow,
     budgetCap: args.budgetCap,
     budgetUnit: args.budgetUnit,
     estimatedCost: args.estimatedCost,

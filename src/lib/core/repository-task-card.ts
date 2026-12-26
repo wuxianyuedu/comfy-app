@@ -37,6 +37,7 @@ export const taskCardColumns = {
   parentId: task.parentId,
   status: task.status,
   sortOrder: task.sortOrder,
+  priority: task.priority,
   promptId: task.promptId,
   progress: task.progress,
   resultImages: task.resultImages,

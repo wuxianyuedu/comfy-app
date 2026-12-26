@@ -83,6 +83,8 @@ export const generateInputSchema = z.object({
   referenceImages: z.array(z.string()).optional(),
   /** 来源任务（#2483 FR-QA-09）：重绘 / 放大指回原任务，只作追溯展示。 */
   parentId: z.string().optional(),
+  /** Render Farm 任务优先级：越大越先被宿主领取，缺省 0 保持先进先出。 */
+  priority: z.number().int().optional(),
 });
 
 /**

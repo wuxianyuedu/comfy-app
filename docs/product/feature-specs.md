@@ -3816,11 +3816,52 @@
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
 
-- 状态：计划中
+- 状态：部分实现（地基已落地：节点注册与心跳、任务优先级、领活配额、run 执行窗口、
+  低清→高清两档、按节点实测速率的成本估算；真实多机验收读数未取得前不转「已上线」，
+  单机模拟不算完成）
 - 需求：节点池 / 多 GPU / 优先级 / 配额 / 夜间批量 / 低清→高清 / 成本估算。
-- 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
-  成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 行为与验收：
+  - **复用宿主契约，不另写调度器**：farm 只扩展 FR-QE-02 的 `task` 表与 host 领取链；
+    节点不改项目数据模型，仍按任务表 `claimedBy='host'` 领取、由同一份
+    `executor-dispatch.ts` 提交，不引入第二套队列/渲染器。
+  - **节点注册、心跳与能力**：`renderNode` 表以稳定节点 id 为主键，记录名称、
+    能力（`gpuCount` / `vramMb` / `models` / `maxConcurrency`）与实测速率
+    （`gpuSecondsPerImage` / `gpuSecondsPerVideo` / `apiCallsPerGeneration`）；宿主每次心跳
+    落一次 upsert（`lastSeenAt`），默认 30 秒未见心跳视为离线。节点能力/速率来自
+    宿主配置（`COMFYAPP_HOST_NODE_ID` / `COMFYAPP_HOST_CAPABILITIES` / `COMFYAPP_HOST_RATES`），
+    离线节点不参与在线统计但仍保留历史。
+  - **领活协议与优先级**：`task.priority` 为整数列（默认 0，越大越先领）；领取顺序
+    为 `priority DESC → sortOrder ASC → createdAt ASC → id ASC`。领取仍是一条原子
+    `UPDATE … WHERE id IN (SELECT … ORDER BY … LIMIT ?) RETURNING id`，两个宿主从
+    同一张表领取不重不漏；配额判定用纯函数在领取前过滤候选，未通过的候选留在
+    `QUEUED`（不失败、不丢弃）。
+  - **配额口径**：可由 `renderFarmConfig` 单行表配置（tRPC `farm.setQuota`）：
+    `maxActiveTotal`、`maxActiveByProject`（按项目 id）、`maxActiveByUser`（按用户 id）、
+    `timeWindows`（时段内 `maxActive`）；只统计 `RUNNING` 任务。缺项 = 不限制。
+    `src/lib/production/render-farm.ts` 纯函数先单测，仓储/派发只做取值与落用。
+  - **夜间批量执行窗口**：`run.start` 可带 `executionWindow: { start, end, days? }`
+    （本地时钟 `HH:MM`，`days` 为 0–6 的星期，支持跨午夜，`end` 开区间结束）；
+    引擎在**付费动作前**判定窗口，窗口外停在同一审批停点状态机
+    （`awaiting_approval`，原因写明窗口范围），窗口内 approve/继续可放行。
+  - **低清 → 高清**：`run.start` 可设 `draftFirst: true`。草稿档先按草图预设
+    （0.25M，保留比例）为所有镜头出低清草稿并落 `draftShotRev`；草稿齐后停在
+    `awaiting_approval(stage=shots)`，用户批准镜头（`Shot.approved=true`）并 approve run
+    后进入正式档：只对 `approved === true` 的镜头按正式画幅出高清图，未批准 / 驳回镜头
+    跳过，不重复出已批准且 rev 未变的正式图；草稿失败不覆盖已有正式图。
+  - **成本估算**：以 `cost-ledger.ts` 的 `estimateRunCost` 为唯一计价内核，按在线节点
+    实测速率加权均值标定单次 GPU 秒 / API 调用次数；缺单价 / 无实测速率时如实落
+    `null` 与 `unmeasured`（「没量到」），不冒充 0 元。读数落入 `run.farmSummary`
+    并随 run 状态返回。
+  - **验收**：① 用例证明两个宿主从同一张表领活不重不漏、高优先级先领；② 配额与
+    执行窗口纯函数及引擎停点用例；③ 低清草稿 → 批准 → 高清正式只重出批准镜头；
+    ④ 成本估算按节点速率标定并保留未量到项；⑤ 真实多机环境（节点数、并发、失败重试、
+    端到端耗时、成本）读数补齐后状态才改「已上线」。
+- 落点：`src/lib/production/render-farm.ts`、`src/lib/core/repository-render-farm.ts`、
+  `src/lib/core/repository-task-impl-queue-scan.ts`、`src/lib/comfyui/executor-dispatch.ts`、
+  `src/lib/production/run-normalize.ts`、`src/lib/production/run-types.ts`、
+  `src/server/agent/run-engine-tick.ts`、`src/server/agent/run-images.ts`、
+  `src/server/api/routers/farm.ts`、`scripts/executor-host.mjs`、`src/server/db/schema-render-farm.ts`、
+  `docs/product/team-architecture-roadmap.md` §5；真实多机验收单另立。
 
 ## 25. 代码成片（FR-CF）
 

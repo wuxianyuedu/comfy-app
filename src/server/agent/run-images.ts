@@ -11,7 +11,6 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { errorText } from "~/lib/error-message";
 import type { SizeSpec } from "~/lib/media/size-presets";
-import { planShotImage } from "~/lib/workshop/shot-media-plan";
 import {
   approvableShotIds,
   characterIdsOf,
@@ -32,6 +31,12 @@ import type { Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 import { stagePolicySize } from "~/lib/production/skill-stage-policy-ref";
 import { resolveRunStagePolicy, runRequestedSkillSlug } from "./run-skill-policy";
+import { generateOneShotDraft } from "./run-image-draft";
+import {
+  buildShotRenderPlan,
+  type ShotImageOutcome,
+  type ShotRenderPlan,
+} from "./run-shot-render-plan";
 
 export type ImageExecResult = {
   error?: string;
@@ -65,50 +70,6 @@ function summarizeWarnings(
     return { summary: baseSummary };
   }
   return { summary: `${baseSummary}；${list.join("；")}`, warnings: list };
-}
-
-type ShotImageOutcome = {
-  clearPreview?: boolean;
-  error?: string;
-  imageUrl?: string;
-  previewUrl?: string;
-  seed?: number;
-  status: "done" | "failed";
-  warnings?: Array<string>;
-};
-
-type ShotRenderPlan = {
-  loras: ReturnType<typeof planShotImage>["loras"];
-  negative: string;
-  prompt: string;
-  referenceImages: Array<string>;
-  seed: number;
-  size: SizeSpec;
-  warnings: Array<string>;
-};
-
-/** 草图与正式图共用同一份组装结果（与 MCP / 界面共享 `planShotImage` 纯口径）。 */
-function buildShotRenderPlan(
-  shot: Shot,
-  row: Production,
-  opts: { negativeExtra: string; size: SizeSpec | null; visualBible: string },
-): ShotRenderPlan {
-  const characters = Array.isArray(row.characters) ? row.characters : [];
-  const plan = planShotImage(
-    shot,
-    characters,
-    { negativeExtra: opts.negativeExtra, visualBible: opts.visualBible },
-    ...(opts.size === null ? [] : [{ size: opts.size }]),
-  );
-  return {
-    loras: plan.loras,
-    negative: plan.negative ?? "",
-    prompt: plan.prompt,
-    referenceImages: plan.referenceImages,
-    seed: plan.seed,
-    size: plan.size,
-    warnings: plan.warnings,
-  };
 }
 
 async function previewForShot(
@@ -305,12 +266,14 @@ export async function execImages(
   run: ProductionRun,
   row: Production,
   io: {
+    imageTier?: "draft" | "final";
     onProgress?: (done: number, total: number) => Promise<void>;
     shotIds: Array<string>;
     view: ProductionRunView;
   },
 ): Promise<ImageExecResult> {
   const { view, shotIds, onProgress } = io;
+  const imageTier = io.imageTier ?? "final";
   if (!run.imageWorkflowId) {
     return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
   }
@@ -335,14 +298,18 @@ export async function execImages(
     if (!want.has(shot.id)) {
       continue;
     }
-    const result = await generateOneShotImage(shot, row, {
+    const renderOpts = {
       negativeExtra: stageInputs.negativeExtra,
       projectId,
       size: stageInputs.size,
       userId,
       visualBible: stageInputs.visualBible,
       workflowId: run.imageWorkflowId,
-    });
+    };
+    const result =
+      imageTier === "draft"
+        ? await generateOneShotDraft(shot, row, renderOpts)
+        : await generateOneShotImage(shot, row, renderOpts);
     produced.set(shot.id, result);
     collectWarnings(warnings, result.warnings);
 
@@ -373,8 +340,13 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
-  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${quality.durationReadout === null ? "" : `；${quality.durationReadout.message}`}`;
-  const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
+  const tierLabel = imageTier === "draft" ? "低清草稿" : "逐镜生图";
+  const baseSummary = `${tierLabel}：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${quality.durationReadout === null ? "" : `；${quality.durationReadout.message}`}`;
+  const runBase = markActionProcessed(run, view, {
+    imageTier,
+    kind: "render_images",
+    shotIds: [...want],
+  });
   const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {
     ok: true,
