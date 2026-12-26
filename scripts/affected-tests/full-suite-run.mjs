@@ -67,7 +67,7 @@ import { pnpmCli } from "../ci/ci-install-deps.mjs";
  * 这种地方分叉，而那类分叉只会让读数偏，不会让它红。 */
 import { parseJunitXml } from "../gates/precommit-timing.mjs";
 /* 超时指纹与「等机器喘口气」这两件事**不重造**：判据与组 C 逐字同源
- * （`tests/hook-affected-launch.test.ts` 每天核对两份指纹清单不漂移），
+ * （`tests/affected-launch/（按 describe 组拆分的多份）` 每天核对两份指纹清单不漂移），
  * 复跑面的命令行切分也复用组 C 那一份（`planLaunches` 管 argv 长度预算）。
  * 触发事实：`cnb-b0l-1k59op66t` 那一跑，`每日单元测试` 只有 1 份红
  * （`tests/deps-freshness-gate.test.ts:166` 超时 30s）就把后面的
@@ -611,7 +611,7 @@ async function main(argv) {
    * 一条 `Test timed out in 30000ms`，没有任何断言报错）。
    * 判决链在这里**不重写**：档位表在 `planIsolatedRerun` / `classifyRerunOutcome`，
    * 指纹清单与等待都 import 组 C 那两份模块（两份清单漂移由
-   * `tests/hook-affected-launch.test.ts` 钉着）。
+   * `tests/affected-launch/（按 describe 组拆分的多份）` 钉着）。
    * 只在**整档那一跑**上启用：透传过参数的那次本来就不构成凭证，再复跑一遍
    * 只是把一个不可信的读数变成两个。 */
   if (exitCode !== 0 && shouldRecord({ exitCode, dryRun, extra })) {

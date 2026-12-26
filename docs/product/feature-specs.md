@@ -2644,9 +2644,8 @@
 > **系列角色库已实现（#2508）**：`character` / `episode_character` 两表 + 系列角色库 router
 > （角色 CRUD / 本集关联）+ 项目主页「系列角色库」面板 + 与 `production.characters` 的
 > 双向同步（提升 / 注入，按 `name` 幂等合并）。
-> 镜头目前仍是 `production` 的 JSON 列（破坏性抽取走 `db:migrate`，单列处理）。
-> 风格锚 / 场景库也尚未实体化（前者仅 `series.styleSlug` 档位引用，后者仍是
-> `production.scenes` JSON 列），见 FR-SR-03 的部分实现。
+> 项目内场景与镜头已拆入独立表（`scene` / `shot`，外键 + 双写 + 存量回填），
+> 系列级风格锚 / 场景 / 镜头模板见 FR-SR-03 的 `seriesAsset` 实体表。
 
 #### FR-SR-01 系列（Series）实体与层级
 
@@ -2685,8 +2684,9 @@
 
 #### FR-SR-03 跨集资产复用（角色库 / 风格锚 / 场景库）
 
-- 状态：角色库已实现（#2508 实体化 + #2801 引用提示 / 反向查询）；风格锚 / 场景 /
-  镜头模板实体表与集引用已上线（ISSUE #5215），旧 JSON 列数据可逐项录入迁移
+- 状态：角色库已实现（实体化 + 引用提示 / 反向查询）；风格锚 / 场景 /
+  镜头模板实体表与集引用已上线；项目内场景与镜头已迁移为 `scene` / `shot`
+  独立表（双写期 + 存量回填脚本 + 镜头模板直接引用 `shot` 行）
 - 需求：角色、风格、场景成为**可被多集引用**的实体（引用，不是拷贝）。
 - 行为与验收：① 在 B 集引用 A 集的角色后，改 A 集角色卡时给出「该角色被 N 集引用」的提示，
   **不静默改**（改了别的集会跟着变，这件事必须让操作者看见）；**已达标**：角色库面板聚焦
@@ -2707,6 +2707,12 @@
   （列出 / 新建 / 引用 / 解除引用 / 角色提升 / 加入资产库）；会话 `visualBible` / `negativeExtra`
   经 `workshop_set_meta` 写入后并进提示词与成片；`create_session` / `run.start` / CLI `--episode`
   支持把项目挂到 `episodeId`，成片经 `episode.projectId` 归到集；`list_series_assets` 回的资产与界面资产库同源。
+  ⑦ **项目内 JSON 列逐项迁移**：`production.scenes` / `production.shots` 的条目拆入
+  `scene` / `shot` 独立表，带 `projectId` / `episodeId` / `sceneId` 外键，`shot` 的
+  `index` / `approved` / `status` 等关键字段独立成列；写路径双写 JSON 与实体行，新读面从
+  实体表还原并在尚未回填的项目回落旧 JSON；`pnpm db:backfill-entities` 回填存量项目并校验
+  数量与字段逐项一致；`seriesAsset.kind = "shot"` 可直接保存 `shotId` 引用 `shot` 表同一行
+  （引用而非拷贝，`task.shotId` / `filmShot.shotId` 同样是指向 `shot.id` 的外键）。
 - 落点（现状）：`character` 实体表与 `episode_character` 关联表（`series` 级角色库，字段对齐
   `Character`）；系列角色库 tRPC router（`characters` / `createCharacter` / `updateCharacter` /
   `deleteCharacter` / `episodeCharacters` / `characterEpisodes` / `linkCharacter` /
@@ -2714,8 +2720,10 @@
   见 `src/server/api/routers/series.ts`）、
   UI 面板 `src/components/studio/project-home/SeriesCharacterLibrary.tsx`；与 `production.characters`
   双向同步：提升 = 项目角色按 `name` 幂等并入系列库并关联本集，注入 = 本集关联角色按 `name`
-  合并回项目（同名覆盖字段、不同名追加）。镜头仍走 `production.shots` JSON 列；
-  风格锚 / 场景 / 镜头模板的实体化见状态行 ④：实体在 `seriesAsset` + `episode_asset`，旧 JSON 列只作存量保留，不再声称「未实体化」。
+  合并回项目（同名覆盖字段、不同名追加）。项目场景 / 镜头独立表见
+  `src/server/db/schema-series.ts` 的 `scene` / `shot`、映射与同步
+  `src/lib/core/production-entities*.ts`、回填 CLI `scripts/db/backfill-production-entities.ts`；
+  系列资产镜头模板引用落 `seriesAsset.shotId`。
 
 #### FR-SR-04 剧集级排期与批量（整季调度 / 断点续跑）
 

@@ -7,6 +7,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
 import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
+import { syncProductionEntities } from "~/lib/core/production-entities";
 import { jsonEquals } from "~/lib/production/json-equals";
 import {
   normalizeProjectWorkflowDefaults,
@@ -239,6 +240,10 @@ export async function writeContentToProduction(
         target: production.id,
         set: contentColumns(content, projectId),
       });
+    await syncProductionEntities(exec, projectId, {
+      scenes: content.scenes,
+      shots: content.shots,
+    });
     await auditBridgeSave({
       after: content,
       before: existingRow ? bridgeContentOf(existingRow) : null,
@@ -263,6 +268,10 @@ export async function writeContentToProduction(
         ...contentColumns(content, projectId),
       })
       .onConflictDoNothing({ target: production.id });
+    await syncProductionEntities(exec, projectId, {
+      scenes: content.scenes,
+      shots: content.shots,
+    });
     await auditBridgeSave({
       after: content,
       before: null,
@@ -290,6 +299,12 @@ export async function writeContentToProduction(
     checked.output = parseJsonColumn("production.output", patch.output, projectId);
   }
   await exec.update(production).set(checked).where(eq(production.id, projectId));
+  if (patch.scenes !== undefined || patch.shots !== undefined) {
+    await syncProductionEntities(exec, projectId, {
+      scenes: patch.scenes,
+      shots: patch.shots,
+    });
+  }
   await auditBridgeSave({
     after: content,
     before: currentContent,

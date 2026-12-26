@@ -168,7 +168,7 @@ run_group() {
   # `ci-load.mjs` 的现场核数收敛，超时形态的隔离复跑话术仍由启动器自己负责）；
   # 2026-11-02 那一格也随 ISSUE #3052 撤到每日全量单测（增量面是全量子集），
   # 判决链脚本保留，仍可手动 / 复验时跑。
-  # ⚠️ 这一段**留着不删**：`tests/hook-affected-launch.test.ts` 钉的就是这个入口形状
+  # ⚠️ 这一段**留着不删**：`tests/affected-launch/（按 describe 组拆分的多份用例）` 钉的就是这个入口形状
   # （C 组必须走 `run-affected-tests.mjs`，不许退回 `pnpm exec vitest run $files`）。
   # 本地要跑受影响面：`pnpm check:all`（全量）或手工
   # `COMFY_AFFECTED_CHANGED=$'src/a.ts' node scripts/affected-tests/run-affected-tests.mjs`。
@@ -491,7 +491,7 @@ run_group B "oxlint（零警告；默认档 skipped，唯一执行者是平台 E
 # 2026-11-02 那一格随 ISSUE #3052 撤到每日全量单测（增量面是全量子集，覆盖不丢）。
 # 理由与边界记在 `run_group()` 里组 C 那段：共享机上它的失效形态是 forks worker
 # 调度超时而不是用例红。**这一行留着不删** ——
-# `tests/hook-affected-launch.test.ts` 钉的就是入口形状，且它是这份钩子里唯一一处
+# `tests/affected-launch/（按 describe 组拆分的多份用例）` 钉的就是入口形状，且它是这份钩子里唯一一处
 # 「受影响用例从哪起」的登记。
 #
 # 固定清单的**唯一出处**是 `scripts/affected-tests/affected-tests.mjs` 的 FIXED_STRUCTURAL_TESTS，

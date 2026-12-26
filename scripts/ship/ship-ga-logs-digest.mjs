@@ -22,7 +22,13 @@
  *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
  *   · `FAIL [环境标签] <测试文件> > <套件> > <用例>` 及其后紧随的
  *     `<错误类型>: <原因>` 与 `❯ <文件>:<行>:<列>` 堆栈首帧（vitest 失败块）；
- *   · `<文件>(<行>,<列>): error <码>: <消息>` 通用编译器诊断。
+ *   · `<文件>(<行>,<列>): error <码>: <消息>` 通用编译器诊断；
+ *   · `  <文件>:<行>:<列>  <规则码>  <消息>` 判据诊断行（如已清零 oxlint 规则集回潮明细）
+ *     与 `  - <文件>:<行> <说明>` 通用带位置证据行（如视图热点明细）：这两类明细可能落在
+ *     几十行按规则读数汇总的中段，只认上面几形会让「判据红：…（退出码 1 · 82 行输出）」
+ *     底下看不到是哪个文件、哪条规则；
+ *   · `##[error]<格名> 红（退出码 N）：<原因>` 阶段级红行（ci-step-verdict 的 GA 注解）：
+ *     标成「判据红」，与同一失败窗口里的具体失败点并列。
  *
  * 判据级那几行（`[红]` / `[skip]`）**没有文件行号**，但它们就是「红在哪」：判据整格
  * 红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着、读者分不出绿还是红。
@@ -96,6 +102,17 @@ const HARD_EVIDENCE =
  */
 const BROKEN_IMPORT =
   /^\s*·\s*(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx)):(?<line>\d+)\s*→\s*"(?<spec>[^"]+)"$/u;
+
+/** 阶段级红行：`##[error]<格名> 红（退出码 N）：<原因>`（ci-step-verdict 的 GA 注解）。 */
+const STAGE_RED = /^(?<name>.+?)\s+红（退出码\s*(?<code>\d+)）[：:]\s*(?<reason>.+)$/u;
+
+/** 判据诊断行：`  <文件>:<行>:<列>  <规则码>  <消息>`（check-oxlint-zero-rules.mjs 回潮明细）。 */
+const OXLINT_ZERO_HIT =
+  /^\s*(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json)):(?<line>\d+):(?<col>\d+)\s{2,}(?<code>[^\s]+)\s+(?<msg>.+)$/u;
+
+/** 通用带文件行号的判据证据行：`  - <文件>:<行> <说明>`（视图热点等判据明细）。 */
+const GATE_FILE_LINE =
+  /^\s*(?:[-·]\s+)?(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json)):(?<line>\d+)(?::(?<col>\d+))?\s+(?<msg>.+)$/u;
 
 /** 同类判据证据行在摘要里最多列几条（其余折叠成一条「另有 N 条」，避免 45 条 H1 挤满上限）。 */
 const EVIDENCE_PER_KIND = 3;
@@ -177,6 +194,22 @@ function parsePoint(raw) {
   }
   if (line.includes("##[error]")) {
     const body = line.split("##[error]").slice(1).join("##[error]").trim();
+    if (NOISE.some((re) => re.test(body))) {
+      return null;
+    }
+    const stage = STAGE_RED.exec(body);
+    if (stage?.groups) {
+      return {
+        code: "",
+        col: "",
+        file: "",
+        kind: "gate-red",
+        line: "",
+        text: trimLine(
+          `判据红：${gv(stage.groups, "name").trim()}（退出码 ${gv(stage.groups, "code")}）· ${gv(stage.groups, "reason").trim()}`,
+        ),
+      };
+    }
     const diag = DIAG.exec(body);
     if (diag?.groups) {
       const f = diagFields(diag.groups);
@@ -222,6 +255,30 @@ function parsePoint(raw) {
       kind: "gate-evidence",
       line: "",
       text: `${trimLine(line.trim().replace(/^\s*·\s*/u, ""))}（断链 import）`,
+    };
+  }
+  const zeroHit = OXLINT_ZERO_HIT.exec(line);
+  if (zeroHit?.groups) {
+    const g = zeroHit.groups;
+    return {
+      code: gv(g, "code"),
+      col: gv(g, "col"),
+      file: gv(g, "file"),
+      kind: "gate-evidence",
+      line: gv(g, "line"),
+      text: trimLine(`${gv(g, "code")} ${gv(g, "msg")}`),
+    };
+  }
+  const fileLine = GATE_FILE_LINE.exec(line);
+  if (fileLine?.groups) {
+    const g = fileLine.groups;
+    return {
+      code: "",
+      col: gv(g, "col"),
+      file: gv(g, "file"),
+      kind: "gate-evidence",
+      line: gv(g, "line"),
+      text: trimLine(gv(g, "msg")),
     };
   }
   const summary = GATE_SUMMARY.exec(line);
@@ -290,7 +347,7 @@ function parsePoint(raw) {
  *
  * @param {string} text 已脱敏的 GA 日志正文
  * @returns {{items: Array<{file:string, line:string, col:string, code:string, text:string, kind:string}>, redGates: string[], total: number}}
- *   `items` 是去重后的失败点（封顶 {@link DIGEST_MAX_ITEMS}）；`redGates` 是 `[红]` 判据名；
+ *   `items` 是去重后的失败点（封顶 {@link DIGEST_MAX_ITEMS}）；`redGates` 是 `[红]` 判据名与阶段级红格名；
  *   `total` 是去重前的命中总数，供「还有 N 条」读数。
  */
 export function extractFailureDigest(text) {
@@ -307,6 +364,17 @@ export function extractFailureDigest(text) {
     const gateName = gate?.groups ? gv(gate.groups, "name").trim() : "";
     if (gateName !== "" && !redGates.includes(gateName)) {
       redGates.push(gateName);
+    }
+    const errorBody = line.includes("##[error]")
+      ? line.split("##[error]").slice(1).join("##[error]").trim()
+      : "";
+    const stageRed =
+      errorBody !== "" && !NOISE.some((re) => re.test(errorBody))
+        ? STAGE_RED.exec(errorBody)
+        : null;
+    const stageName = stageRed?.groups ? gv(stageRed.groups, "name").trim() : "";
+    if (stageName !== "" && !redGates.includes(stageName)) {
+      redGates.push(stageName);
     }
     const point = parsePoint(raw);
     if (point && !NOISE.some((re) => re.test(point.text))) {

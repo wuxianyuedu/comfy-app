@@ -12,6 +12,7 @@ import {
   TERMINAL_TASK_STATUSES,
   isActiveTaskStatus,
   isFailedTaskStreamStatus,
+  isRetryableTaskStatus,
   isTerminalFailureTaskStatus,
   isTerminalTaskStatus,
   isTerminalTaskStreamStatus,
@@ -56,6 +57,17 @@ describe("isActiveTaskStatus", () => {
     for (const s of [...TERMINAL_TASK_STATUSES, "QUEUED", "RUNNING", null]) {
       expect(isActiveTaskStatus(s)).toBe(!isTerminalTaskStatus(s));
     }
+  });
+});
+
+describe("isRetryableTaskStatus", () => {
+  it("失败与超时可单条重试，已取消与在飞状态不可", () => {
+    expect(isRetryableTaskStatus("FAILED")).toBe(true);
+    expect(isRetryableTaskStatus("TIMEOUT")).toBe(true);
+    expect(isRetryableTaskStatus("CANCELLED")).toBe(false);
+    expect(isRetryableTaskStatus("SUCCEEDED")).toBe(false);
+    expect(isRetryableTaskStatus("RUNNING")).toBe(false);
+    expect(isRetryableTaskStatus(null)).toBe(false);
   });
 });
 

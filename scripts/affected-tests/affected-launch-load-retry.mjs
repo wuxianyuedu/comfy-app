@@ -13,7 +13,7 @@
  *
  * ⚠️ `isTimeoutShaped` 那份指纹清单与 `scripts/base-check/verdict.mjs` 的同名件
  * **同源**：两份是同一件事（「这个红首先是一个负载读数」）在两个执行者上的落地，
- * 改一处必须改另一处，`tests/hook-affected-launch.test.ts` 逐条核对它们不漂移。
+ * 改一处必须改另一处，`tests/affected-launch/（按 describe 组拆分的多份）` 逐条核对它们不漂移。
  */
 import os from "node:os";
 import process from "node:process";
@@ -25,7 +25,7 @@ import { setTimeout as sleep } from "node:timers/promises";
  * 逐条与 `scripts/gates/base-check.mjs` 的 `TIMEOUT_SIGNATURES` **同源** —— 两份清单是
  * 同一件事（「这个红首先是一个负载读数」）在两个执行者上的落地：`base-check` 用它
  * 把复算结果归到第五态 `load-flake`，本文件用它决定要不要隔离复跑。
- * 改一处必须改另一处：`tests/hook-affected-launch.test.ts` 逐条核对两份清单不漂移。
+ * 改一处必须改另一处：`tests/affected-launch/（按 describe 组拆分的多份）` 逐条核对两份清单不漂移。
  *
  * 各条都是《本仓库实际见到过的原文》：
  *   · vitest：`Test timed out in 30000ms.` / `Hook timed out in 45000ms.`
@@ -77,7 +77,7 @@ export function isTimeoutShaped(output) {
  *     现在直接阻断并点名 —— 「超时文本是别人的，别拿它替这一次的红签字」。
  *     唯一要盯的形状是**逐文件补跑**：一份带超时的文件被单跑时，它的超时明细照样落在
  *     失败段里，所以「未校验」那一档的判定一个字没变（实测那份 3 条 `Test timed out
- *     in 30000ms` 的文件单跑出来仍是超时形态，`tests/hook-affected-launch.test.ts` 逐条钉住）。
+ *     in 30000ms` 的文件单跑出来仍是超时形态，`tests/affected-launch/（按 describe 组拆分的多份）` 逐条钉住）。
  *
  * 取不到失败段（vitest 换了排版的极端形态）⇒ 退回整块那份**原行为**：这是刻意留的
  * 保守出口，宁可多复跑一次，也不许因为解析不到而把一次真的超时读成真断言红。

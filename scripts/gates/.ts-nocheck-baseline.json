@@ -10,11 +10,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/vitest-projects.cjs",
-      "kind": "判据执行者",
-      "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
-    },
-    {
       "path": "scripts/docs/doc-facts.cjs",
       "kind": "纯 Node 宿主",
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
@@ -40,11 +35,6 @@
       "reason": "提交门槛脚本：cn() 静默丢类（供 .githooks/pre-commit 的 D0 调用，判据见文件头与规范 16 §16.2.3.3）；纯 CJS 门禁、无类型消费方，tsc 面在 scripts 判据档"
     },
     {
-      "path": "scripts/gates/check-code-duplication.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-form-field-wiring.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）"
@@ -60,11 +50,6 @@
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-react-updater-purity.cjs",
-      "kind": "判据执行者",
-      "reason": "React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-reformat-only.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
@@ -73,11 +58,6 @@
       "path": "scripts/gates/check-scripts-typecheck.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：脚本档（`**/*.mjs`）的 tsc 判决面棘轮（供 .githooks/pre-commit 与聚合档调用）"
-    },
-    {
-      "path": "scripts/gates/check-soft-assertions.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:软断言(expect.soft)的使用面(供 .githooks/pre-commit 调用)"
     },
     {
       "path": "scripts/gates/check-theme-colors.cjs",
