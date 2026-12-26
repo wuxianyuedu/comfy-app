@@ -245,7 +245,7 @@ function runGate(
   const exit = captureProcessExit();
   let code = 0;
   try {
-    const returned = mod.main?.(parsed, opts);
+    const returned = typeof mod.main === "function" ? mod.main(parsed, opts) : undefined;
     // 有的判据 `main()` 返回数字、有的靠 `process.exit`（上面接住了）。
     if (typeof returned === "number") {
       code = returned;
@@ -253,17 +253,19 @@ function runGate(
       code = exit.code;
     }
   } catch (error) {
-    const err = /** @type {{gateExit?: boolean, message?: string}} */ (error);
-    if (err?.gateExit) {
+    const isObj = error !== null && typeof error === "object";
+    const gateExit = isObj && "gateExit" in error && Boolean(error.gateExit);
+    if (gateExit) {
       code = exit.code ?? 0;
     } else {
       /* 判据自己抛了异常 = 判据没跑成，不能读成「通过」（§13.5.12 那一族）。
        * 把异常文本收进输出、按红算，并**留下面向人的一行**。 */
       code = 1;
-      cap.lines.push(
-        // 这里刻意保留 ||：异常可能没有 message（抛的是字符串或空 message），那时要念异常本身。
-        `${gate.tag} 判据抛出异常（这一条没有结论，按红处理）：${err?.message || String(error)}`,
-      );
+      const msg =
+        isObj && "message" in error && typeof error.message === "string"
+          ? error.message
+          : String(error);
+      cap.lines.push(`${gate.tag} 判据抛出异常（这一条没有结论，按红处理）：${msg}`);
     }
   } finally {
     exit.restore();
