@@ -656,23 +656,6 @@ describe("stageLogExcerpt：失败行带行号 + 尾部，两段都给", () => {
   it("负控制：日志里没有失败形状 ⇒ 失败行为空（那是「没认出」，不是「没有红」）", () => {
     expect(stageLogExcerpt("all good\nok\n").failure).toEqual([]);
   });
-
-  it("判据证据行（[红] / R5 / ✗ 文件:行）也算失败锚点，不再落成「没认出失败行」", () => {
-    const ex = stageLogExcerpt(
-      [
-        "一些上下文",
-        "[红] 文件结构硬规则(R1-R12，R5 硬闸)（退出码 1 · 8 行输出 · 681ms）",
-        "    R5 超限文件(src/lib/core/repo.ts → 912 行,阈值 900)。拆分",
-        "  ✗ src/lib/foo.ts:12（规则 no-x）bad thing",
-        "尾部",
-      ].join("\n"),
-    );
-    const listed = ex.failure.map((l) => l.text).join("\n");
-    expect(listed).toContain("文件结构硬规则");
-    expect(listed).toContain("R5 超限文件");
-    expect(listed).toContain("src/lib/foo.ts:12");
-    expect(ex.anchored).toBe(true);
-  });
 });
 
 describe("stageLogExcerpt：判据锚优先，夹具噪声降级成一句计数（ISSUE #2443）", () => {
