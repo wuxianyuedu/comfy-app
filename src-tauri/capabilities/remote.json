@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/remote-schema.json",
   "identifier": "remote-loopback",
-  "description": "allows the loopback-hosted app content (dev / standalone) in the main window to invoke the app's shell commands over a remote origin (e.g. open_comfyui_window, get_app_service_exit) plus the updater/process plugin commands (check / downloadAndInstall / restart) needed by the settings 「应用更新」section, and activate_main_window (main window shown without stealing focus can be brought to front later by app code). App commands are only reachable from a remote origin when both declared in the AppManifest (build.rs) and granted here via their auto-generated allow-* permission.",
+  "description": "Template for the main window's remote-origin capability. It is intentionally inert as loaded (local=false, remote.urls=[]): the shell clones this template at runtime and calls Manager::add_capability with remote.urls=[exact origin of the actual app URL] before navigating the main window, so only the app's own runtime scheme+host+port can invoke IPC (no 127.0.0.1:* / localhost:* wildcard). This keeps updater/process and shell commands reachable from the app page without exposing them to other local services (including the ComfyUI iframe), another local port, or another host. Permissions are least-privilege: only the updater/process commands actually called by src/lib/shell/app-update-client.ts (updater check + download_and_install, process restart) are granted; updater download/install and process exit are not.",
   "windows": ["main"],
+  "local": false,
   "remote": {
-    "urls": ["http://127.0.0.1:*", "http://localhost:*"]
+    "urls": []
   },
   "permissions": [
     "core:default",
@@ -16,8 +17,9 @@
     "allow-ack-exit-confirm",
     "allow-confirm-exit",
     "allow-cancel-exit",
-    "updater:default",
-    "process:default",
+    "updater:allow-check",
+    "updater:allow-download-and-install",
+    "process:allow-restart",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",

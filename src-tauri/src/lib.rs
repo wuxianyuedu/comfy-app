@@ -81,6 +81,13 @@ static SIDECAR_SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 #[cfg_attr(debug_assertions, allow(dead_code))]
 const SIDECAR_RESTART_EXHAUSTED_EVENT: &str = "shell:sidecar-restart-exhausted";
 
+/// 远程源 capability 的权限模板（`src-tauri/capabilities/remote.json`）。
+///
+/// 模板本身是惰性的（`local: false`、`remote.urls: []`）；app 自己的端口要等
+/// dev 端口解析 / standalone `pick_free_port()` 之后才知道，所以由导航前的
+/// [`register_remote_capability`] 按实际应用 URL 填入精确 origin 后再动态注册。
+const REMOTE_CAPABILITY_TEMPLATE: &str = include_str!("../capabilities/remote.json");
+
 /// 应用级状态：由 launcher 通过环境变量传入项目根目录，
 /// 启动页调用 get_launch_status / navigate_to_app 时使用。
 struct AppState {
@@ -322,6 +329,53 @@ fn default_dev_url(host: &str) -> String {
     format!("http://{}:{}/", host, single_instance::resolve_app_port())
 }
 
+/// 从实际要导航到的应用 URL 推导远程 capability 的精确来源模式。
+///
+/// 只取 URL 的 origin（scheme + host + port），并补一个 `/` 让 Tauri 的
+/// `RemoteUrlPattern` 把 pathname 当作 `*`（同一 origin 下的任意路由都匹配），
+/// 但端口与主机名必须逐字一致 —— 不生成 `127.0.0.1:*` / `localhost:*` 通配。
+fn remote_capability_url(app_url: &str) -> Result<String, String> {
+    let parsed: tauri::Url = app_url
+        .parse()
+        .map_err(|e| format!("无法解析应用 URL {app_url}：{e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(format!("应用 URL 仅支持 http/https：{app_url}"));
+    }
+    if parsed.host_str().unwrap_or_default().is_empty() {
+        return Err(format!("应用 URL 缺少主机名：{app_url}"));
+    }
+    let origin = parsed.origin().ascii_serialization();
+    if origin.contains('*') {
+        return Err(format!("应用 URL 的 origin 不得含通配符：{origin}"));
+    }
+    Ok(format!("{origin}/"))
+}
+
+/// 把权限模板里的空 `remote.urls` 替换成实际应用 origin，返回可交给
+/// `Manager::add_capability` 的 capability JSON。
+fn remote_capability_json(template: &str, app_url: &str) -> Result<String, String> {
+    let pattern = remote_capability_url(app_url)?;
+    let mut capability: serde_json::Value = serde_json::from_str(template)
+        .map_err(|e| format!("远程 capability 模板不是合法 JSON：{e}"))?;
+    let object = capability
+        .as_object_mut()
+        .ok_or_else(|| "远程 capability 模板顶层必须是对象".to_string())?;
+    object.insert(
+        "remote".to_string(),
+        serde_json::json!({ "urls": [pattern] }),
+    );
+    Ok(capability.to_string())
+}
+
+/// 在主导航到应用 URL 之前，把远程源 capability 绑定到该 URL 的精确 origin。
+fn register_remote_capability(app: &tauri::AppHandle, app_url: &str) -> Result<(), String> {
+    let json = remote_capability_json(REMOTE_CAPABILITY_TEMPLATE, app_url)?;
+    app.add_capability(json)
+        .map_err(|e| format!("注册远程 capability 失败：{e}"))?;
+    log::info!("[ComfyAPP] remote capability bound to exact origin for {app_url}");
+    Ok(())
+}
+
 /// 从项目根目录读取启动状态文件 run/launch-status.json。
 ///
 /// **读不到时不再只是一句 Err**（ISSUE #784 手验反馈：「启动状态文件也没有」）：
@@ -505,6 +559,12 @@ fn navigate_to_app(
             )));
         }
     };
+    if let Err(e) = register_remote_capability(&app_handle, &url) {
+        state.navigated.store(false, Ordering::SeqCst);
+        return Err(ShellCommandError::navigate_failed(format!(
+            "注册远程源访问权限失败：{e}"
+        )));
+    }
     if let Some(win) = app_handle.get_webview_window("main") {
         if let Err(e) = win.navigate(parsed) {
             state.navigated.store(false, Ordering::SeqCst);
@@ -988,6 +1048,9 @@ fn spawn_renavigate(handle: tauri::AppHandle, url: tauri::Url, stop_when_splash_
     use std::sync::atomic::Ordering;
     if RENAVIGATING.swap(true, Ordering::SeqCst) {
         return;
+    }
+    if let Err(e) = register_remote_capability(&handle, url.as_str()) {
+        log::warn!("[ComfyAPP] 重导航前注册远程 capability 失败（{url}）：{e}");
     }
     // 置位给启动页看（ISSUE #4328）：循环期间启动页把「服务已就绪，正在加载
     // 应用…」翻成可见的失败/重试态，不再无声地等。退出（成功 / 预算耗尽 /
@@ -2410,6 +2473,9 @@ fn navigate_when_ready(handle: tauri::AppHandle, url: String) {
             return;
         }
     };
+    if let Err(e) = register_remote_capability(&handle, &url) {
+        log::warn!("[ComfyAPP] 兜底导航前注册远程 capability 失败（{url}）：{e}");
+    }
     let host = parsed.host_str().unwrap_or("127.0.0.1").to_string();
     let port = parsed.port_or_known_default().unwrap_or(80);
     // 启动页不可用，没有可保留的进度画面 —— 主窗会提前显示，因此占位就是这段时间
@@ -5821,5 +5887,81 @@ mod launch_log_section_tests {
         assert!(text.contains("编排第一行"));
         assert!(text.contains("壳侧链路第一行"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod remote_capability_tests {
+    use super::*;
+
+    #[test]
+    fn exact_origin_pattern_keeps_runtime_port_and_drops_path() {
+        assert_eq!(
+            remote_capability_url("http://127.0.0.1:43851/workspace?tab=studio#x").unwrap(),
+            "http://127.0.0.1:43851/"
+        );
+        assert_eq!(
+            remote_capability_url("http://localhost:3100/").unwrap(),
+            "http://localhost:3100/"
+        );
+        assert!(
+            !remote_capability_url("http://127.0.0.1:43851/workspace")
+                .unwrap()
+                .contains('*'),
+            "运行期 origin 模式不得含通配符"
+        );
+    }
+
+    #[test]
+    fn template_is_inert_until_runtime_origin_is_injected() {
+        let template: serde_json::Value = serde_json::from_str(REMOTE_CAPABILITY_TEMPLATE).unwrap();
+        assert_eq!(template["local"], serde_json::json!(false));
+        assert_eq!(template["remote"]["urls"], serde_json::json!([]));
+        let generated: serde_json::Value = serde_json::from_str(
+            &remote_capability_json(
+                REMOTE_CAPABILITY_TEMPLATE,
+                "http://127.0.0.1:43851/workspace",
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(generated["local"], serde_json::json!(false));
+        assert_eq!(
+            generated["remote"]["urls"],
+            serde_json::json!(["http://127.0.0.1:43851/"])
+        );
+        let permissions = generated["permissions"].as_array().unwrap();
+        assert!(permissions.contains(&serde_json::json!("updater:allow-check")));
+        assert!(permissions.contains(&serde_json::json!("updater:allow-download-and-install")));
+        assert!(permissions.contains(&serde_json::json!("process:allow-restart")));
+        assert!(!permissions.contains(&serde_json::json!("updater:default")));
+        assert!(!permissions.contains(&serde_json::json!("process:default")));
+    }
+
+    #[test]
+    fn rejects_non_http_and_wildcard_urls() {
+        assert!(remote_capability_url("file:///tmp/index.html").is_err());
+        assert!(remote_capability_url("http://127.0.0.1:*/").is_err());
+        assert!(remote_capability_url("not-a-url").is_err());
+    }
+
+    #[test]
+    fn every_main_window_navigation_registers_the_exact_runtime_origin() {
+        let src = include_str!("lib.rs");
+        for marker in [
+            "fn navigate_to_app",
+            "fn spawn_renavigate",
+            "fn navigate_when_ready",
+        ] {
+            let start = src
+                .find(marker)
+                .unwrap_or_else(|| panic!("找不到 {marker}"));
+            let rest = &src[start..];
+            let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];
+            assert!(
+                body.contains("register_remote_capability("),
+                "{marker} 必须在导航前把远程 capability 绑定到实际 origin：{body}"
+            );
+        }
     }
 }
