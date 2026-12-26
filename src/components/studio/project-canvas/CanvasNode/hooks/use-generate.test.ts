@@ -1,9 +1,9 @@
 /* 画布节点挂载对账的终态收口：陈旧 status="running" 的任务在服务端已 TIMEOUT 时，
  * 节点必须从 running 收口到 error（默认文案「生成超时」），不能永远停在「生成中…」。 */
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultData } from "~/lib/project-canvas/canvas-types";
+import { defaultData, type CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 
 const detailQueryMock = vi.fn<(args: { id: string }) => Promise<unknown>>();
 vi.mock("~/trpc/vanilla", () => ({
@@ -19,7 +19,11 @@ afterEach(() => {
   detailQueryMock.mockReset();
 });
 
-function renderReconcile(status: "running" | "idle", taskId: string, patch = vi.fn()) {
+function renderReconcile(
+  status: "running" | "idle",
+  taskId: string,
+  patch = vi.fn<(p: Partial<CanvasNodeData>) => void>(),
+) {
   const data = { ...defaultData("image"), status, taskId };
   const result = renderHook(() =>
     useGenerate({
@@ -41,25 +45,25 @@ describe("useGenerate 挂载对账（终态收口）", () => {
     detailQueryMock.mockResolvedValue({ status: "TIMEOUT", error: null });
     const { patch } = renderReconcile("running", "task-timeout");
 
-    await waitFor(() => {
-      expect(patch).toHaveBeenCalledWith({
+    await expect
+      .poll(() => patch.mock.calls.at(0)?.[0])
+      .toEqual({
         status: "error",
         error: "生成超时",
         progress: 0,
       });
-    });
   });
 
   it("服务端 TIMEOUT 带错误原因时保留后端原因", async () => {
     detailQueryMock.mockResolvedValue({ status: "TIMEOUT", error: "等待首帧超出 120s" });
     const { patch } = renderReconcile("running", "task-timeout-2");
 
-    await waitFor(() => {
-      expect(patch).toHaveBeenCalledWith({
+    await expect
+      .poll(() => patch.mock.calls.at(0)?.[0])
+      .toEqual({
         status: "error",
         error: "等待首帧超出 120s",
         progress: 0,
       });
-    });
   });
 });
