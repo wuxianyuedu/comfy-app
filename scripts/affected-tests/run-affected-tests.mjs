@@ -406,7 +406,7 @@ async function main(/** @type {string[]} */ argv) {
   /** 这一档「没拿到可信读数」的文件（未校验 ≠ 绿，结束时要点名）。 */
   const unverified = /** @type {string[]} */ ([]);
   /** 每一块一条判决记录，收尾那份账（`rerunReport`）读它。 */
-  const attempts = /** @type {any[]} */ ([]);
+  const attempts = /** @type {{outcome: string, waitedMs?: number, settled?: boolean}[]} */ ([]);
   /**
    * 从这一跑写出的 junit 里读回**逐份用时**（`fileTimingReport` 的唯一取数入口）。
    *
