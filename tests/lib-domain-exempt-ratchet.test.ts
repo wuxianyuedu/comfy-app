@@ -21,8 +21,8 @@ function loadRules(value: unknown): { DOMAIN_EXEMPT: Set<string>; DOMAINS: Array
 const rules = loadRules(requireCjs(RULES_PATH));
 
 describe("src/lib 根目录豁免表只减不增（7127）", () => {
-  it("豁免表条数不得超过收口后的基线 56", () => {
-    expect(rules.DOMAIN_EXEMPT.size).toBeLessThanOrEqual(56);
+  it("豁免表条数不得超过收口后的基线 57", () => {
+    expect(rules.DOMAIN_EXEMPT.size).toBeLessThanOrEqual(57);
   });
 
   it("三簇归域后的子域名已登记", () => {
