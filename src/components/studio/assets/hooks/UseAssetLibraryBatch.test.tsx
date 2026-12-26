@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const deleteAsync = vi.fn((_input: { id: string }) => Promise.resolve({}));
+const uploadAsync = vi.fn((_input: Record<string, unknown>) => Promise.resolve({}));
+const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 
 const trpcMock = {
   asset: {
@@ -20,10 +22,20 @@ const trpcMock = {
     detail: {
       queryOptions: () => ({ queryKey: ["asset", "detail"], queryFn: () => Promise.resolve(null) }),
     },
+    regeneratePlan: {
+      queryOptions: () => ({
+        queryKey: ["asset", "regeneratePlan"],
+        queryFn: () => Promise.resolve(null),
+      }),
+    },
     delete: {
       mutationOptions: () => ({ mutationFn: (input: { id: string }) => deleteAsync(input) }),
     },
-    createFromUpload: { mutationOptions: () => ({ mutationFn: () => Promise.resolve({}) }) },
+    createFromUpload: {
+      mutationOptions: () => ({
+        mutationFn: (input: Record<string, unknown>) => uploadAsync(input),
+      }),
+    },
     createFromTask: {
       mutationOptions: () => ({
         mutationFn: () => Promise.resolve({ created: 1, duplicated: 0, skipped: 0 }),
@@ -35,7 +47,10 @@ const trpcMock = {
 
 vi.mock("~/trpc/react", () => ({ useTRPC: () => trpcMock }));
 vi.mock("~/components/studio/panels/ToastProvider", () => ({
-  useToast: () => ({ info: vi.fn(), error: vi.fn(), success: vi.fn() }),
+  useToast: () => toast,
+}));
+vi.mock("~/lib/file-io", () => ({
+  readFileAsDataUrl: () => Promise.resolve("data:image/png;base64,AAA"),
 }));
 
 import { useAssetLibrary } from "./use-asset-library";
@@ -51,6 +66,8 @@ const makeWrapper = () => {
 
 beforeEach(() => {
   deleteAsync.mockClear();
+  uploadAsync.mockClear();
+  vi.clearAllMocks();
 });
 
 describe("useAssetLibrary.confirmRemoveMany", () => {
@@ -97,5 +114,39 @@ describe("useAssetLibrary.confirmRemoveMany", () => {
     expect(result.current.batchReport?.failed).toEqual([
       { id: "b", message: "删除失败：磁盘忙", name: "b" },
     ]);
+  });
+});
+
+describe("useAssetLibrary.uploadFiles — 项目档归属（FR-AL-04）", () => {
+  it("项目档上传把 scope / projectId / 分类 / 子目录交给 createFromUpload", async () => {
+    const { result } = renderHook(() => useAssetLibrary(), { wrapper: makeWrapper() });
+    const file = new File(["x"], "项目图.png", { type: "image/png" });
+    await act(async () => {
+      await result.current.uploadFiles([file], {
+        category: "character",
+        projectId: "proj-a",
+        scope: "project",
+        subdir: "主角",
+      });
+    });
+    expect(uploadAsync).toHaveBeenCalledWith({
+      category: "character",
+      dataUrl: "data:image/png;base64,AAA",
+      fileName: "项目图.png",
+      projectId: "proj-a",
+      scope: "project",
+      subdir: "主角",
+    });
+    expect(toast.info).toHaveBeenCalledWith("已上传 1 个文件到项目「角色」");
+  });
+
+  it("项目档缺 projectId 时拒绝上传并提示", async () => {
+    const { result } = renderHook(() => useAssetLibrary(), { wrapper: makeWrapper() });
+    const file = new File(["x"], "项目图.png", { type: "image/png" });
+    await act(async () => {
+      await result.current.uploadFiles([file], { scope: "project" });
+    });
+    expect(uploadAsync).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("项目资产上传需要先选择所属项目");
   });
 });

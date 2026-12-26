@@ -837,7 +837,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 已订阅 SSE" });
       handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       handlers.onSettled?.({ ok: true });
       return () => undefined;
     });
@@ -908,7 +907,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     startLocalGenerateMock.mockResolvedValue("task-abcd1234");
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       handlers.onSettled?.({ ok: true });
       return () => undefined;
     });
@@ -1964,7 +1962,6 @@ describe("useModelTest：工作流原生 IO", () => {
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 原生 IO" });
       handlers.onOutput?.({ kind: "image", url: "http://local/native.png" });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       handlers.onSettled?.({ ok: true });
       return () => undefined;
     });
