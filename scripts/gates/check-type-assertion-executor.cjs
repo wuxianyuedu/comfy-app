@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:类型层断言的**执行者**在场(供 .githooks/pre-commit 调用)
 /**
  * `expectTypeOf` / `assertType` 这类**类型层断言**在本仓库的唯一执行者是
  * `tsc --noEmit` —— 规范见 docs/standards/11-测试与可观测性.md §11.20。
@@ -101,7 +100,7 @@ const TYPE_ASSERTION_SITE_RE = /(?<![\w.$])(?:expectTypeOf|assertType)\s*[<(]/g;
  */
 const SCAN_FILE_RE = new RegExp(`(?:${TEST_FILE_RE.source}|${TYPE_ONLY_FILE_RE.source})`);
 
-function walk(dir) {
+function walk(/** @type {string} */ dir) {
   return walkForScan(dir, SCAN_FILE_RE);
 }
 
@@ -117,7 +116,7 @@ function walk(dir) {
  * 刻意**不处理正则字面量**：少挖一段的代价只是漏报，而漏报是可接受的方向
  * （§11.17.4 / §11.18.3.1 同一条教训）。
  */
-function maskNonCode(src) {
+function maskNonCode(/** @type {string} */ src) {
   const out = src.split("");
   /** @type {string[]} "tmpl" = 模板串本体；"interp" = 它里面的 `${…}` */
   const stack = [];
@@ -252,7 +251,7 @@ function maskNonCode(src) {
  * 的 `allowBuilds` 记账（AGENTS 硬规则 8）。tsconfig 的注释形态只有行注释与块注释
  * 两种，且**不会出现在字符串里**（路径里不会有 `//` 开头）—— 判据口径足够简单。
  */
-function blankJsonComments(src) {
+function blankJsonComments(/** @type {string} */ src) {
   const out = src.split("");
   let i = 0;
   let mode = "code"; // 状态:代码 | 行注释 | 块注释 | 字符串
@@ -326,20 +325,21 @@ function blankJsonComments(src) {
  * 「挖注释 + 去尾逗号」预处理 + `JSON.parse`。
  * 解析不出来必须**抛**（由调用方判失败）：静默退回「没有 include」＝ 判据空转。
  */
+const errMsg = (/** @type {unknown} */ e) => (e instanceof Error ? e.message : String(e));
 function readTsconfigInclude() {
   const abs = path.join(ROOT, "tsconfig.json");
   let raw;
   try {
     raw = fs.readFileSync(abs, "utf8");
   } catch (error) {
-    throw new Error(`读不到 tsconfig.json：${error.message}`, { cause: error });
+    throw new Error(`读不到 tsconfig.json：${errMsg(error)}`, { cause: error });
   }
   const stripped = blankJsonComments(raw).replaceAll(/,(?<tail>\s*[}\]])/g, "$<tail>");
   let json;
   try {
     json = JSON.parse(stripped);
   } catch (error) {
-    throw new Error(`解析 tsconfig.json 失败（挖注释后仍不是合法 JSON）：${error.message}`, {
+    throw new Error(`解析 tsconfig.json 失败（挖注释后仍不是合法 JSON）：${errMsg(error)}`, {
       cause: error,
     });
   }
@@ -356,7 +356,7 @@ function readTsconfigInclude() {
  * 刻意不引 picomatch —— 但要**认不出来就抛**，不能静默不匹配
  * （§11.17.4.1 记过的那条：`(main)` 在 glob 里不转义 = 静默不匹配）。
  */
-function includeEntryToRegExp(entry) {
+function includeEntryToRegExp(/** @type {string} */ entry) {
   const norm = entry.split(path.sep).join("/");
   let re = "";
   for (let i = 0; i < norm.length; i += 1) {
@@ -389,7 +389,7 @@ function includeEntryToRegExp(entry) {
       i = end;
       continue;
     }
-    re += ch.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+    re += (ch ?? "").replaceAll(/[.*+?^${}()|[\\]\\]/g, String.raw`\$&`);
   }
   return new RegExp(`^${re}$`);
 }
@@ -413,7 +413,7 @@ function main() {
     include = readTsconfigInclude();
   } catch (error) {
     console.error(
-      `[ERROR] 类型层断言判据**自己**没能解析出 tsconfig 的 include：${error.message}\n` +
+      `[ERROR] 类型层断言判据**自己**没能解析出 tsconfig 的 include：${errMsg(error)}\n` +
         "判据解析失败一律判失败 —— 静默退回「没有 include」会让本判据空转、照样报 OK\n" +
         "（§11.20 的判据③，与 §11.18.3 首版那个 `include: []` 却退 0 的 bug 同族）。",
     );
@@ -428,7 +428,7 @@ function main() {
   try {
     includeRes = include.map(includeEntryToRegExp);
   } catch (error) {
-    console.error(`[ERROR] 解析 tsconfig 的 include 条目失败：${error.message}`);
+    console.error(`[ERROR] 解析 tsconfig 的 include 条目失败：${errMsg(error)}`);
     return 1;
   }
 
@@ -454,7 +454,7 @@ function main() {
     const typeOnly = TYPE_ONLY_FILE_RE.test(rel);
     /* 站点所在文件**有没有人跑它的类型断言**：判据是「在 tsconfig 的 include 面里」。
        这是本判据的核心 —— 执行者是构建配置，不是 vitest。 */
-    const covered = includeRes.some((re) => re.test(rel));
+    const covered = includeRes.some((/** @type {RegExp} */ re) => re.test(rel));
     sites.push({ rel, count: found.length, covered, typeOnly });
     totalSites += found.length;
 
