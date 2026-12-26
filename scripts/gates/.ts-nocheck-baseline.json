@@ -25,11 +25,6 @@
       "reason": "提交门槛脚本：cn() 静默丢类（供 .githooks/pre-commit 的 D0 调用，判据见文件头与规范 16 §16.2.3.3）；纯 CJS 门禁、无类型消费方，tsc 面在 scripts 判据档"
     },
     {
-      "path": "scripts/gates/check-form-field-wiring.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-gate-executors.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
