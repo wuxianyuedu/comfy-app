@@ -1,4 +1,3 @@
-// @ts-nocheck -- 提交门槛脚本:文件命名/组织硬规则(供 .githooks/pre-commit 调用)
 /**
  * 文件组织硬规则(规范见 docs/standards/12-代码组织与文件结构.md):
  *   R1  src 下 .tsx 文件名必须 PascalCase(测试伙伴文件 X.test.tsx 同样以大写开头;
@@ -422,7 +421,7 @@ problems.push(...checkProxyConvention());
   /** 允许的控制字符:制表符、换行、回车(源码里的正常排版)。 */
   const ALLOWED = new Set([0x09, 0x0a, 0x0d]);
   /** C0(0x00-0x1f,除上列)、DEL(0x7f)、C1(0x80-0x9f / U+0080-U+009F)。 */
-  function isForbidden(code) {
+  function isForbidden(/** @type {number} */ code) {
     if (code <= 0x1f) {
       return !ALLOWED.has(code);
     }
@@ -431,7 +430,7 @@ problems.push(...checkProxyConvention());
     }
     return code >= 0x80 && code <= 0x9f;
   }
-  function describe(code) {
+  function describe(/** @type {number} */ code) {
     const hex = `U+00${code.toString(16).toUpperCase().padStart(2, "0")}`;
     return code === 0 ? `${hex} (NUL)` : hex;
   }
@@ -464,7 +463,7 @@ problems.push(...checkProxyConvention());
       const hits = new Set();
       for (const char of line) {
         const code = char.codePointAt(0);
-        if (isForbidden(code)) {
+        if (code !== undefined && isForbidden(code)) {
           hits.add(describe(code));
         }
       }
@@ -493,7 +492,8 @@ for (const [f, n] of Object.entries(oversizedFiles).sort((a, b) => b[1] - a[1]))
 // 新文件（基线不存在）须 ≤ NEW_FILE_MAX_LINES。触碰但没改长只出收缩建议读数。
 // 基线取自 git 合并基线（无账本 JSON）；取不到基线（非 git / 新增文件）时跳过、不误伤。
 const ratchetReadings = [];
-const ratchetAccept = (rel) => /\.(?:ts|tsx|mjs|cjs|js)$/.test(rel) && !rel.endsWith(".d.ts");
+const ratchetAccept = (/** @type {string} */ rel) =>
+  /\.(?:ts|tsx|mjs|cjs|js)$/.test(rel) && !rel.endsWith(".d.ts");
 const sizeBase = resolveBaseRef();
 if (sizeBase !== null) {
   const touched = judgeTouchedFiles({
@@ -578,7 +578,7 @@ function r1Problem(file) {
   return !reserved && !/^[A-Z]/.test(base) ? `R1 组件文件须 PascalCase:${rel}` : null;
 }
 
-function vanishedLine(count) {
+function vanishedLine(/** @type {number} */ count) {
   const note = vanishedNote(count).trim();
   return note ? [note] : [];
 }
