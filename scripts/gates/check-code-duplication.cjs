@@ -234,11 +234,11 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
 }
 
 /** 一对文件的重合判据：以行数少的那个为基准 —— 比例要回答的是「小的那半
- *  有多少能在大的那半找到」，而不是反过来(否则 5000 行的文件会被 200 行吸收)。 */
-function similarity(
-  /** @type {{rel: string, lines: string[], set: Set<string>}} */ a,
-  /** @type {{rel: string, lines: string[], set: Set<string>}} */ b,
-) {
+ *  有多少能在大的那半找到」，而不是反过来(否则 5000 行的文件会被 200 行吸收)。
+ * @param {{rel: string, lines: string[], set: Set<string>}} a 左侧文件
+ * @param {{rel: string, lines: string[], set: Set<string>}} b 右侧文件
+ */
+function similarity(a, b) {
   const [small, big] = a.lines.length <= b.lines.length ? [a, b] : [b, a];
   let hit = 0;
   for (const line of small.lines) {
