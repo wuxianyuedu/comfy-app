@@ -138,11 +138,15 @@ let heartbeatWarned = false;
 
 const bootId = process.env.COMFYAPP_HOST_BOOT_ID ?? Date.now().toString(36);
 /** FR-TM-07 节点标识：同机多宿主时用 COMFYAPP_HOST_NODE_ID 区分，缺省 hostname。 */
-const nodeId = (process.env.COMFYAPP_HOST_NODE_ID ?? os.hostname() ?? "host").trim() || "host";
+const nodeId = (process.env.COMFYAPP_HOST_NODE_ID ?? os.hostname()).trim() || "host";
 const nodeName = (process.env.COMFYAPP_HOST_NODE_NAME ?? nodeId).trim() || nodeId;
 
 /** 读 JSON 对象环境变量（节点能力 / 速率）；非法值时返回空对象并只 warn 一条。 */
 let nodeEnvWarned = false;
+/**
+ * @param {string} key
+ * @returns {Record<string, unknown>}
+ */
 function parseJsonObjectEnv(key) {
   const raw = process.env[key];
   if (raw === undefined || raw.trim() === "") {
@@ -159,32 +163,6 @@ function parseJsonObjectEnv(key) {
       );
     }
     return {};
-  }
-}
-
-/** 节点注册 / 心跳 upsert：库表未就绪（首次建表前）只 warn 一条，不阻断宿主循环。 */
-let nodeRegisterWarned = false;
-async function registerRenderNode() {
-  const runtime = hostRuntime;
-  if (!runtime?.hostRepo?.recordRenderNodeHeartbeat) {
-    return;
-  }
-  try {
-    await runtime.hostRepo.recordRenderNodeHeartbeat({
-      bootId,
-      capabilities: parseJsonObjectEnv("COMFYAPP_HOST_CAPABILITIES"),
-      name: nodeName,
-      nodeId,
-      rates: parseJsonObjectEnv("COMFYAPP_HOST_RATES"),
-      seenAt: new Date(),
-    });
-  } catch (error) {
-    if (!nodeRegisterWarned) {
-      nodeRegisterWarned = true;
-      writeLine(
-        `render-node 心跳写库失败（忽略，待 schema 就绪后重试）：${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 }
 
@@ -278,6 +256,32 @@ function resolveDbFile(url) {
 // 运行时句柄：bootRuntime 成功后填充，claim tick 与测试钩子共用。
 /** @type {HostRuntime | null} */
 let hostRuntime = null;
+
+/** 节点注册 / 心跳 upsert：库表未就绪（首次建表前）只 warn 一条，不阻断宿主循环。 */
+let nodeRegisterWarned = false;
+async function registerRenderNode() {
+  const runtime = hostRuntime;
+  if (!runtime?.hostRepo?.recordRenderNodeHeartbeat) {
+    return;
+  }
+  try {
+    await runtime.hostRepo.recordRenderNodeHeartbeat({
+      bootId,
+      capabilities: parseJsonObjectEnv("COMFYAPP_HOST_CAPABILITIES"),
+      name: nodeName,
+      nodeId,
+      rates: parseJsonObjectEnv("COMFYAPP_HOST_RATES"),
+      seenAt: new Date(),
+    });
+  } catch (error) {
+    if (!nodeRegisterWarned) {
+      nodeRegisterWarned = true;
+      writeLine(
+        `render-node 心跳写库失败（忽略，待 schema 就绪后重试）：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}
 
 /** 领取节拍（ms）。与 inline 的「点一次跑一个」语义对齐：每 tick `take=1`，
  *  串行的深队列由 dispatch 的槽位判据（MAX_CONCURRENCY）管，这里不一次领一串。 */

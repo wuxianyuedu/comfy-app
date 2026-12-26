@@ -19,6 +19,7 @@ import type {
   ReviewVerdict,
 } from "~/lib/production/review-types";
 import type { ScriptRevisionView } from "~/lib/production/script-revision";
+import type { FarmQuotaPolicy } from "~/lib/production/render-farm";
 
 export type RunSnapshot = {
   action: RunAction;
@@ -313,4 +314,14 @@ export async function autoselectShot(
     shotId,
     taskIds,
   });
+}
+
+/** 读取 Render Farm 节点在线态与配额配置（薄封装 tRPC `farm.status`）。 */
+export async function fetchFarmStatus() {
+  return vanillaApi.farm.status.query();
+}
+
+/** 更新 Render Farm 配额配置（薄封装 tRPC `farm.setQuota`）。 */
+export async function updateFarmQuota(policy: FarmQuotaPolicy) {
+  return vanillaApi.farm.setQuota.mutate(policy);
 }
