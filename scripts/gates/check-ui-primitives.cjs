@@ -405,10 +405,10 @@ function main() {
        * （此前用总数一把梭会把正当的规则引入误判成放宽）。 */
       const prevByRule = /** @type {Record<string, number>} */ ({});
       // oxfmt-ignore
-      Object.values(baseFiles ?? {}).forEach((counts) => { for (const [id, n] of Object.entries(counts && typeof counts === "object" ? counts : {})) { prevByRule[id] = (prevByRule[id] ?? 0) + Number(n); } });
+      Object.values(baseFiles ?? {}).forEach((counts) => { if (counts && typeof counts === "object") { for (const [id, n] of Object.entries(counts)) { prevByRule[id] = (prevByRule[id] ?? 0) + Number(n); } } });
       const nowByRule = /** @type {Record<string, number>} */ ({});
       // oxfmt-ignore
-      Object.values(ratchetOnly(now)).forEach((counts) => { for (const [id, n] of Object.entries(typeof counts === "object" && counts ? counts : {})) { nowByRule[id] = (nowByRule[id] ?? 0) + Number(n); } });
+      Object.values(ratchetOnly(now)).forEach((counts) => { for (const [id, n] of Object.entries(typeof counts === "object" ? counts : {})) { nowByRule[id] = (nowByRule[id] ?? 0) + Number(n); } });
       const regressions = [];
       for (const [id, afterN] of Object.entries(nowByRule)) {
         const beforeN = prevByRule[id];
@@ -522,11 +522,9 @@ function main() {
     }
   }
   for (const [rel, b] of Object.entries(baseFiles)) {
-    const cur = /** @type {Record<string, Record<string, number>>} */ (
-      /** @type {unknown} */ (now)
-    )[rel];
+    const cur = Object.entries(now).find(([k]) => k === rel)?.[1];
     for (const [id, n] of Object.entries(b)) {
-      if (cur?.[id] === undefined) {
+      if (!(cur && typeof cur === "object" && id in cur)) {
         dropped.push(`${id} ${n} → 0：${rel}`);
       }
     }
