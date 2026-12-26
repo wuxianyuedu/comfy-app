@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI/逻辑分离判据（供 .githooks/pre-commit 调用）
 /**
  * UI / 逻辑分离护栏 —— 规范见 docs/standards/17-UI与逻辑分离.md
  *
