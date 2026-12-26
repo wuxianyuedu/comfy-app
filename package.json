@@ -14,6 +14,7 @@
     "agent:index": "node scripts/platform/agent-index.mjs",
     "check": "pnpm run lint && pnpm run typecheck",
     "db:generate": "drizzle-kit generate",
+    "db:backfill-entities": "tsx scripts/db/backfill-production-entities.ts",
     "db:backup": "node scripts/db/db-backup.mjs",
     "db:migrate": "node scripts/db/db-migrate.mjs",
     "db:push": "node scripts/db/db-push.mjs",

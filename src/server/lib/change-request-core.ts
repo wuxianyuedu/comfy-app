@@ -8,6 +8,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 
 import { clampInt } from "~/lib/clamp";
 import { logger } from "~/lib/core/logger";
+import { syncProductionEntities } from "~/lib/core/production-entities";
 import type { db as AppDb } from "~/server/db";
 import { auditLog, changeRequest, production } from "~/server/db/schema";
 import { parseJsonColumn } from "~/server/db/json-columns";
@@ -22,7 +23,7 @@ import {
   type ContentPatch,
 } from "./change-request-fields";
 
-export type ChangeRequestDb = Pick<typeof AppDb, "insert" | "select" | "update">;
+export type ChangeRequestDb = Pick<typeof AppDb, "delete" | "insert" | "select" | "update">;
 
 export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields";
 
@@ -77,10 +78,26 @@ function toPatchValues(projectId: string, patch: ContentPatch): Record<string, u
   if (patch.characters !== undefined) {
     values.characters = parseJsonColumn("production.characters", patch.characters, projectId);
   }
+  if (patch.scenes !== undefined) {
+    values.scenes = parseJsonColumn("production.scenes", patch.scenes, projectId);
+  }
   if (patch.shots !== undefined) {
     values.shots = parseJsonColumn("production.shots", patch.shots, projectId);
   }
   return values;
+}
+
+async function syncPatchEntities(
+  exec: ChangeRequestDb,
+  projectId: string,
+  patch: ContentPatch,
+): Promise<void> {
+  if (patch.scenes !== undefined || patch.shots !== undefined) {
+    await syncProductionEntities(exec, projectId, {
+      scenes: patch.scenes,
+      shots: patch.shots,
+    });
+  }
 }
 
 /**
@@ -250,6 +267,7 @@ export async function decideChangeWith(
     .update(production)
     .set(toPatchValues(request.projectId, patch))
     .where(and(eq(production.id, request.projectId), eq(production.userId, input.userId)));
+  await syncPatchEntities(exec, request.projectId, patch);
   const updated = await exec
     .update(changeRequest)
     .set({

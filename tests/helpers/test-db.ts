@@ -97,6 +97,8 @@ const TABLES = [
   "shareLink",
   "renderNode",
   "renderFarmConfig",
+  "scene",
+  "shot",
 ];
 const CREATE_SQL = `CREATE TABLE IF NOT EXISTS user (
   id TEXT PRIMARY KEY, name TEXT, email TEXT NOT NULL UNIQUE, emailVerified INTEGER NOT NULL DEFAULT 0,
@@ -234,13 +236,14 @@ CREATE TABLE IF NOT EXISTS production (
   scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]', shots TEXT NOT NULL DEFAULT '[]',
   progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', workflowDefaults TEXT NOT NULL DEFAULT '{}', output TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS scene ("id" text PRIMARY KEY NOT NULL, "projectId" text NOT NULL, "episodeId" text, "heading" text DEFAULT '' NOT NULL, "location" text DEFAULT '' NOT NULL, "time" text DEFAULT '' NOT NULL, "action" text DEFAULT '' NOT NULL, "dialogue" text DEFAULT '' NOT NULL, "shotCount" integer DEFAULT 0 NOT NULL, "sortIndex" integer DEFAULT 0 NOT NULL, "data" text DEFAULT '{}' NOT NULL, "createdAt" text NOT NULL, "updatedAt" text NOT NULL);
+CREATE TABLE IF NOT EXISTS shot ("id" text PRIMARY KEY NOT NULL, "projectId" text NOT NULL, "episodeId" text, "sceneId" text, "index" integer DEFAULT 0 NOT NULL, "sortIndex" integer DEFAULT 0 NOT NULL, "sceneHeading" text DEFAULT '' NOT NULL, "shotType" text DEFAULT 'medium' NOT NULL, "cameraMove" text, "description" text DEFAULT '' NOT NULL, "promptHints" text, "negativeHints" text, "characterIds" text DEFAULT '[]' NOT NULL, "skillSlug" text, "promptOverridden" integer, "status" text DEFAULT 'idle' NOT NULL, "taskId" text, "imageUrl" text, "referenceImages" text, "referenceRoles" text, "dialogue" text, "voice" text, "audioUrl" text, "approved" integer, "review" text, "videoQC" text, "previewUrl" text, "motion" text, "duration" real, "transition" text, "clipStatus" text, "clipUrl" text, "videoVia" text, "lipSyncNotice" text, "lipSync" text, "segments" text, "anchors" text, "continuityFromShotId" text, "coverageFromShotId" text, "coveragePreset" text, "screenDirection" text, "axisSide" text, "actionBeat" text, "dialogueTiming" text, "soundMood" text, "notes" text, "cameraFocalLength" real, "reworkHistory" text, "clipTaskId" text, "params" text DEFAULT '{}' NOT NULL, "prompt" text DEFAULT '' NOT NULL, "negativePrompt" text DEFAULT '' NOT NULL, "data" text DEFAULT '{}' NOT NULL, "createdAt" text NOT NULL, "updatedAt" text NOT NULL);
 CREATE TABLE IF NOT EXISTS scriptRevision (
   id TEXT PRIMARY KEY, projectId TEXT NOT NULL, userId TEXT NOT NULL, at TEXT NOT NULL,
   reason TEXT NOT NULL, markdown TEXT NOT NULL, reviewSnapshot TEXT NOT NULL DEFAULT '{}',
   FOREIGN KEY (projectId) REFERENCES production(id) ON DELETE CASCADE,
   FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
 );
-
 CREATE TABLE IF NOT EXISTS series (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, title TEXT NOT NULL DEFAULT '未命名系列',
   description TEXT NOT NULL DEFAULT '', coverUrl TEXT, styleSlug TEXT,
@@ -269,7 +272,7 @@ CREATE TABLE IF NOT EXISTS episode_character (
   createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS seriesAsset (
-  id TEXT PRIMARY KEY, seriesId TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT,
+  id TEXT PRIMARY KEY, seriesId TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT, shotId TEXT,
   data TEXT NOT NULL DEFAULT '{}', version INTEGER NOT NULL DEFAULT 1, refCount INTEGER NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
@@ -850,10 +853,7 @@ export function seedProject(
   return getRow("project", id);
 }
 
-/**
- * 种一条生产数据（production 表，id = 项目 id）。FR-SR 双向同步用例用：
- * 给 `characters` 列预置角色卡，验证 提升 / 注入。其余列一律吃 schema 默认值。
- */
+/** 种一条生产数据（production 表，id = 项目 id），其余列吃 schema 默认值。 */
 export function seedProduction(
   _tdb: TestDb,
   input: {
