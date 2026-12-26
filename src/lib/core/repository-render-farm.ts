@@ -8,8 +8,12 @@
  */
 import { eq } from "drizzle-orm";
 
-import { RENDER_FARM_CONFIG_ID, renderFarmConfig, renderNode } from "~/server/db/schema";
-import { parseJsonColumn } from "~/server/db/json-columns";
+import {
+  RENDER_FARM_CONFIG_ID,
+  parseJsonColumn,
+  renderFarmConfig,
+  renderNode,
+} from "~/server/db/schema";
 import {
   normalizeFarmQuotaPolicy,
   normalizeRenderNodeCapabilities,
