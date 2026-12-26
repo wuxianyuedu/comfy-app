@@ -149,26 +149,20 @@
       **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
       `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚仍归 F9。
-- [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN**。
+- [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN（代码已接线，只差 DSN 值）**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
-      **服务端已经接线**（`src/sentry.server.config.ts`，含
-      `beforeSend` 脱掉 cookie / authorization；`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除），`src/env.js` 已收 `SENTRY_DSN`、
-      `.env.example` 留着空位。缺的是**客户端那一份**
-      （入口名按已装的 `@sentry/nextjs` 11.4 是 `src/instrumentation-client.ts`；
-      `sentry.client.config.ts` 在这个版本里只剩「检测到旧文件 + 客户端重复 `Sentry.init()`」
-      那条告警的兼容面）与它要读的 DSN —— 而 DSN 得先有一个项目。
-      **等什么**：**一个 Sentry 项目及其 DSN**（自建 / 云端都行）。
+      **服务端与客户端都已接线**：服务端 `src/sentry.server.config.ts`（含 `beforeSend` 脱掉
+      cookie / authorization；`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除）；
+      客户端 `src/instrumentation-client.ts`（Next 自己加载，不经 `register()`，读
+      `NEXT_PUBLIC_SENTRY_DSN`，未配 no-op，`beforeSend` 先删认证头再按 07 §7.18.2.1
+      值形状守卫擦 PEM / JWT / 高熵串），`ErrorBoundary.componentDidCatch` 调
+      `Sentry.captureException`（`onError` 出口保留不动，上报 `try/catch` 不承重）。
+      `src/env.js` 已收 `SENTRY_DSN` 与 `NEXT_PUBLIC_SENTRY_DSN`、`.env.example` 留空位。
+      **等什么**：**一个 Sentry 项目及其 DSN**（自建 / 云端都行）—— 填进
+      `NEXT_PUBLIC_SENTRY_DSN` 即启用浏览器侧崩溃上报，服务端填 `SENTRY_DSN`，无需再改代码。
       **与 P0-4 一起给更省事**：source map 上传要的是**组织 slug + 项目 slug +
       带 `project:releases` 的 auth token**。
-      **给到之后我做什么**：补 `src/instrumentation-client.ts` —— 这一份是 **Next 自己加载**
-      的（`next/dist/lib/require-instrumentation-client.js`），**不**经 `src/instrumentation.ts`
-      的 `register()`（那个 `register()` 只管 nodejs / edge 两支，按 `NEXT_RUNTIME` 分）；
-      把 ErrorBoundary 的
-      `componentDidCatch` 从只 `console.error` 改成**真上报**
-      （`onError` 那条对外出口保留不动）。两处都要按 07 §7.18.2.1（脱敏）与 launch-and-build §7.3（产物卫生）
-      各审一遍「敏感值不许明文落日志、也不许进包」，且 DSN 走 `NEXT_PUBLIC_` 前缀
-      —— 客户端读不到服务端 env（硬规则 17）。
-      证据：`src/sentry.server.config.ts`；`src/instrumentation.ts`；`src/components/ui/error-boundary.tsx`（`componentDidCatch`）；`src/env.js`（`SENTRY_DSN`）。
+      证据：`src/sentry.server.config.ts`；`src/instrumentation-client.ts`；`src/instrumentation.ts`；`src/components/ui/error-boundary.tsx`（`componentDidCatch`）；`src/env.js`（`SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`）。
 - [ ] **P0-4 无 release / source map 关联：等外部输入 —— Sentry 组织 / 项目 slug + 上传 token**。
       **承接单**：[7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（含 D4 的 release / tags / 用户上下文 / 离线缓冲）。
       **它与 P0-3 是同一个账号的两半**，所以同批做：没有 P0-3 的 DSN，
