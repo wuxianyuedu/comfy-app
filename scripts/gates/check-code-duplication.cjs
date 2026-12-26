@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 跨文件重复块扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.12。
  *
@@ -112,7 +111,7 @@ const CANDIDATE_MIN_JACCARD = 0.5;
 const CANDIDATE_MIN_SHARED = 6;
 
 /** 候选面的额外排除：story 文件（理由见上）。 */
-const isStoryFile = (rel) => /\.stories\.[cm]?[jt]sx?$/.test(rel);
+const isStoryFile = (/** @type {string} */ rel) => /\.stories\.[cm]?[jt]sx?$/.test(rel);
 
 /* ── 候选面的第二条排除：shadcn 原件之间的天然相似 ──────────────────────
  *
@@ -136,7 +135,7 @@ function loadShadcnPrimitives() {
     if (!Array.isArray(parsed?.shadcn)) {
       return null;
     }
-    return new Set(parsed.shadcn.filter((name) => typeof name === "string"));
+    return new Set(parsed.shadcn.filter((/** @type {unknown} */ name) => typeof name === "string"));
   } catch {
     return null;
   }
@@ -145,12 +144,12 @@ function loadShadcnPrimitives() {
 const SHADCN_PRIMITIVES = loadShadcnPrimitives();
 
 /** 这份文件是不是登记在册的 shadcn 原件（`src/components/ui/<名>.ts`；tsx 同口径）。 */
-function isShadcnPrimitiveFile(rel) {
+function isShadcnPrimitiveFile(/** @type {string} */ rel) {
   if (SHADCN_PRIMITIVES === null) {
     return false;
   }
   const m = /^src\/components\/ui\/(?<name>[^/]+)\.tsx?$/.exec(rel);
-  return m !== null && SHADCN_PRIMITIVES.has(m.groups.name);
+  return m !== null && SHADCN_PRIMITIVES.has(m.groups?.name ?? "");
 }
 
 /** 测试/快照不算重复源：用例之间大量雷同是正常的。
@@ -170,11 +169,11 @@ function isShadcnPrimitiveFile(rel) {
  * 顺带一条容易被那句「盲区在 tests/ 目录」的说法盖掉的事实：这条排除按**文件名**判，
  * 所以 `src/` 里那几百份 `.test.ts` 与快照同样不在面上。
  */
-const isTestFile = (rel) =>
+const isTestFile = (/** @type {string} */ rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
 
 /** 归一化：去首尾空白；丢掉空行与整行注释(缩进/注释差异不构成差异)。 */
-function normalizedLines(text) {
+function normalizedLines(/** @type {string} */ text) {
   const out = [];
   for (const raw of text.split("\n")) {
     const t = raw.trim();
@@ -189,7 +188,7 @@ function normalizedLines(text) {
   return out;
 }
 
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
@@ -204,7 +203,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const relOf = (p) =>
+const relOf = (/** @type {string} */ p) =>
   p
     .split(path.sep)
     .join("/")
@@ -212,6 +211,7 @@ const relOf = (p) =>
 
 /* ── 采集 ────────────────────────────────────────────────── */
 
+/** @type {{rel: string, lines: string[], set: Set<string>}[]} */
 const files = [];
 for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
   const rel = relOf(abs);
@@ -234,7 +234,10 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
 }
 
 /** 一对文件的重合判据：以行数少的那个为基准 —— 比例要回答的是「小的那半
- *  有多少能在大的那半找到」，而不是反过来(否则 5000 行的文件会被 200 行吸收)。 */
+ *  有多少能在大的那半找到」，而不是反过来(否则 5000 行的文件会被 200 行吸收)。
+ * @param {{rel: string, lines: string[], set: Set<string>}} a 左侧文件
+ * @param {{rel: string, lines: string[], set: Set<string>}} b 右侧文件
+ */
 function similarity(a, b) {
   const [small, big] = a.lines.length <= b.lines.length ? [a, b] : [b, a];
   let hit = 0;
@@ -262,11 +265,13 @@ const IDENTIFIER = /(?<id>[A-Za-z_$][\w$]{2,})/g;
  * @param {string[]} lines
  * @returns {Set<string>}
  */
-function identifiersOf(lines) {
+function identifiersOf(/** @type {string[]} */ lines) {
   const out = new Set();
   for (const line of lines) {
     for (const m of line.matchAll(IDENTIFIER)) {
-      out.add(m.groups.id);
+      if (m.groups?.id) {
+        out.add(m.groups.id);
+      }
     }
   }
   return out;
@@ -291,10 +296,15 @@ for (let i = 0; i < files.length; i++) {
   for (let j = i + 1; j < files.length; j++) {
     const a = files[i];
     const b = files[j];
+    if (!a || !b) {
+      continue;
+    }
     const { ratio, hits, total } = similarity(a, b);
     const pair = [a.rel, b.rel].sort();
+    const pa = pair[0] ?? a.rel;
+    const pb = pair[1] ?? b.rel;
     if (ratio >= MIN_SIMILARITY) {
-      twins.push({ a: pair[0], b: pair[1], ratio, hits, total });
+      twins.push({ a: pa, b: pb, ratio, hits, total });
       continue;
     }
     if (!CANDIDATES || ratio < CANDIDATE_MIN_SIMILARITY) {
@@ -309,8 +319,8 @@ for (let i = 0; i < files.length; i++) {
       continue;
     }
     candidates.push({
-      a: pair[0],
-      b: pair[1],
+      a: pa,
+      b: pb,
       ratio,
       hits,
       total,
@@ -318,7 +328,7 @@ for (let i = 0; i < files.length; i++) {
       jaccard,
       /* 样本只留前几个：候选是给人读的线索，不是一份要逐个过完的清单。
        * 排序后再截，否则样本随 Set 的插入顺序漂 —— 同一份树两次跑出两行读数。 */
-      sample: shared.toSorted().slice(0, 5),
+      sample: [...shared].sort().slice(0, 5),
     });
   }
 }
@@ -327,7 +337,7 @@ candidates.sort((x, y) => y.jaccard - x.jaccard || y.ratio - x.ratio);
 
 /* ── 报告 / 判定 ────────────────────────────────────────── */
 
-const listLine = (t) =>
+const listLine = (/** @type {{a?:string,b?:string,ratio:number,hits:number,total:number}} */ t) =>
   `  · ${t.a}\n    ⇄ ${t.b}\n    ${(t.ratio * 100).toFixed(1)}%（${t.hits}/${t.total} 行可对应）`;
 
 if (CANDIDATES) {
