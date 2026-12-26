@@ -53,7 +53,7 @@ import {
 import { requestJson } from "./ci-github-verdict-request.mjs";
 import { assetLink } from "./ci-cnb-attachment.mjs";
 import { PULL_BODY_LIMIT } from "../ship/ship-pull-body.mjs";
-
+import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
 /** 正文里给日志读数的字节预算：平台硬上限的一半，剩下的留给症状 / 根因 / 出口。 */
 export const LOG_BODY_BUDGET = Math.floor(PULL_BODY_LIMIT / 2);
 
@@ -200,7 +200,7 @@ export function extractKeyLines(text, limit = MAX_KEY_LINES) {
     if (!line.trim()) {
       continue;
     }
-    if (!KEY_LINE_RE.test(line)) {
+    if (!KEY_LINE_RE.test(line) && !isFailureEvidenceLine(line)) {
       continue;
     }
     // 跳过纯噪声：GH 注解时间戳前缀后的 "Process completed..." 仍保留（它说明退出码），

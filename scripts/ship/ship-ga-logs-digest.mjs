@@ -28,7 +28,10 @@
  *     几十行按规则读数汇总的中段，只认上面几形会让「判据红：…（退出码 1 · 82 行输出）」
  *     底下看不到是哪个文件、哪条规则；
  *   · `##[error]<格名> 红（退出码 N）：<原因>` 阶段级红行（ci-step-verdict 的 GA 注解）：
- *     标成「判据红」，与同一失败窗口里的具体失败点并列。
+ *     标成「判据红」，与同一失败窗口里的具体失败点并列；
+ *   · 其它判据证据族：`P<n>` / `Z[123]` / `H[1-9]` 规则号行、`✗ <文件>:<行>`、
+ *     `[标签] <文件>:<行> — …`、`<N> 行  <文件>:<行>`、`  · <文件>（N 处）` /
+ *     `  · N 处  <文件>`、gateFail 展出的裸文件路径与 `⇄ <孪生文件>`，以及 `[没跑起来]`。
  *
  * 判据级那几行（`[红]` / `[skip]`）**没有文件行号**，但它们就是「红在哪」：判据整格
  * 红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着、读者分不出绿还是红。
@@ -84,8 +87,14 @@ const GATE_RED = /\[红\]\s*(?<name>.+?)（退出码/u;
 /** 判据红整行（含括注里的计数读数）：`[红] <名字>（退出码 1 · 81 行输出 · 12202ms）`。 */
 const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
 
-/** 判据证据行：`R5 超限文件(src/… → 912 行,阈值 900)` / `R2 模块文件须 kebab-case:src/…`。 */
-const RULE_EVIDENCE = /^\s*(?<code>R\d{1,2})\s+(?<msg>.+)$/u;
+/**
+ * 相对文件路径 token（含常见源码 / 配置 / 文档 / 脚本后缀，兼容路由组括号与点目录）。
+ * 判据证据行共用这一份，不各写一套后缀表。
+ */
+const FILE_TOKEN = String.raw`(?:[\w.()-]+\/)*[\w.()-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json|rs|py|ps1|md|yml|yaml|toml|css|html)`;
+
+/** 判据证据行：`R5 …` / `P1 … → <文件>` / `Z1 … → <文件>` / `H1 … → <文件>`。 */
+const RULE_EVIDENCE = /^\s*(?<code>R\d{1,2}|P\d{1,2}|Z[123]|H\d{1,2})\s+(?<msg>.+)$/u;
 
 /**
  * UI/逻辑分离硬闸的证据行：`H1/H2 <说明> → <文件>（<反引说明符>）`。
@@ -110,15 +119,29 @@ const STAGE_RED = /^(?<name>.+?)\s+红（退出码\s*(?<code>\d+)）[：:]\s*(?<
 const OXLINT_ZERO_HIT =
   /^\s*(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json)):(?<line>\d+):(?<col>\d+)\s{2,}(?<code>[^\s]+)\s+(?<msg>.+)$/u;
 
-/** 通用带文件行号的判据证据行：`  - <文件>:<行> <说明>`（视图热点等判据明细）。 */
-const GATE_FILE_LINE =
-  /^\s*(?:[-·]\s+)?(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json)):(?<line>\d+)(?::(?<col>\d+))?\s+(?<msg>.+)$/u;
+/** 通用带文件行号的判据证据行：`  - <文件>:<行> <说明>` / `  ✗ <文件>:<行> ｜…` / `  · [P2] <文件>:<行> — …` / `  · <commit> <文件>:<行> <规则>`。 */
+const GATE_FILE_LINE = new RegExp(
+  String.raw`^\s*(?:[-·✗]\s+)?(?:\d+\s*行\s+)?(?:\[[^\]]+\]\s+)?(?:[0-9a-f]{7,}\s+)?(?<file>${FILE_TOKEN}):(?<line>\d+)(?::(?<col>\d+))?(?:[：:]\s*|\s+|(?=[^\d\s:]))(?<msg>.+)$`,
+  "u",
+);
+
+/** 带文件但无行号的判据证据行：`  · <文件>（3 处）` / `  · 3 处  <文件>` / `  · <文件>: 3 处`。 */
+const GATE_FILE_COUNT = new RegExp(
+  String.raw`^\s*[-·✗]\s+(?:(?<count>\d+)\s*处\s+(?<file>${FILE_TOKEN})|(?<file2>${FILE_TOKEN})(?:（(?<places>[^）]+)）|:\s*(?<detail>\d+\s*处)))\s*$`,
+  "u",
+);
+
+/** gateFail 展出的裸文件路径与孪生对另一侧：`    src/foo.ts` / `    ⇄ src/bar.ts`。 */
+const GATE_FILE_BARE = new RegExp(String.raw`^\s{4}(?:⇄\s+)?(?<file>${FILE_TOKEN})\s*$`, "u");
 
 /** 同类判据证据行在摘要里最多列几条（其余折叠成一条「另有 N 条」，避免 45 条 H1 挤满上限）。 */
 const EVIDENCE_PER_KIND = 3;
 
 /** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
 const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
+
+/** 判据没跑起来整行：`[没跑起来] <原因>`（执行器没起来，不是「判过」也不是「判红」）。 */
+const GATE_NOT_RUN_LINE = /^\[没跑起来\]\s*(?<why>.+)$/u;
 
 /** vitest 失败行：`FAIL   node  <文件> > <套件> > <用例>`（环境标签可省）。 */
 const TEST_FAIL =
@@ -281,6 +304,30 @@ function parsePoint(raw) {
       text: trimLine(gv(g, "msg")),
     };
   }
+  const fileCount = GATE_FILE_COUNT.exec(line);
+  if (fileCount?.groups) {
+    const g = fileCount.groups;
+    const count = gv(g, "count");
+    return {
+      code: "",
+      col: "",
+      file: gv(g, "file") || gv(g, "file2"),
+      kind: "gate-evidence",
+      line: "",
+      text: count === "" ? gv(g, "places") || gv(g, "detail") || "命中" : `${count} 处`,
+    };
+  }
+  const fileBare = GATE_FILE_BARE.exec(line);
+  if (fileBare?.groups) {
+    return {
+      code: "",
+      col: "",
+      file: gv(fileBare.groups, "file"),
+      kind: "gate-evidence",
+      line: "",
+      text: "命中",
+    };
+  }
   const summary = GATE_SUMMARY.exec(line);
   if (summary?.groups) {
     const g = summary.groups;
@@ -327,6 +374,17 @@ function parsePoint(raw) {
       text: trimLine(`判据没判：${gv(skip.groups, "name").trim()} · ${why}`),
     };
   }
+  const notRun = GATE_NOT_RUN_LINE.exec(line);
+  if (notRun?.groups) {
+    return {
+      code: "",
+      col: "",
+      file: "",
+      kind: "gate-skip",
+      line: "",
+      text: trimLine(`判据没跑起来：${gv(notRun.groups, "why")}`),
+    };
+  }
   const test = TEST_FAIL.exec(line);
   if (test?.groups) {
     const name = gv(test.groups, "test").trim();
@@ -340,6 +398,18 @@ function parsePoint(raw) {
     };
   }
   return null;
+}
+
+/**
+ * 一行是不是「失败证据 / 判据红 / 没判」——供 `--diagnose`、每日立案关键行与
+ * GA Job Summary 共用，与 `extractFailureDigest` 同一份形状表（一份实现，§12.18）。
+ *
+ * @param {string} raw 原始日志行
+ * @returns {boolean}
+ */
+export function isFailureEvidenceLine(raw) {
+  const point = parsePoint(raw);
+  return point !== null && !NOISE.some((re) => re.test(point.text));
 }
 
 /**
