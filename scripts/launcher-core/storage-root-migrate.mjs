@@ -62,7 +62,10 @@ async function fileDigest(file) {
   const hash = createHash("sha256");
   const stream = createReadStream(file);
   for await (const chunk of stream) {
-    hash.update(/** @type {Buffer} */ (chunk));
+    if (!(chunk instanceof Uint8Array)) {
+      throw new Error(`读取文件分块失败（不是字节块）：${file}`);
+    }
+    hash.update(chunk);
   }
   return { size: stat.size, sha256: hash.digest("hex") };
 }

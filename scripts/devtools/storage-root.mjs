@@ -12,17 +12,25 @@ import process from "node:process";
 import { initializeStorageRoot, storageMarkerPath } from "../launcher-core/storage-root.mjs";
 import { migrateStorageRoot } from "../launcher-core/storage-root-migrate.mjs";
 
+/** @param {string} line */
 function out(line) {
   process.stdout.write(`${line}\n`);
 }
 
+/** @param {string} message */
 function fail(message) {
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {{ flags: Record<string, string | undefined>, positional: string[] }}
+ */
 function parseFlags(argv) {
+  /** @type {Record<string, string | undefined>} */
   const flags = {};
+  /** @type {string[]} */
   const positional = [];
   for (let index = 0; index < argv.length; index += 1) {
     const item = argv[index] ?? "";
@@ -50,9 +58,11 @@ function usage() {
   ].join("\n");
 }
 
+/** @param {string[]} argv */
 function runInit(argv) {
   const { flags, positional } = parseFlags(argv);
-  const rawRoot = positional[0] ?? flags.root ?? "";
+  const firstPositional = positional[0];
+  const rawRoot = firstPositional === undefined ? (flags.root ?? "") : firstPositional;
   if (rawRoot === "") {
     fail(`缺少存储根目录。\n${usage()}`);
     return;
@@ -64,6 +74,10 @@ function runInit(argv) {
   out(`初始化标记：${storageMarkerPath(result.root)}`);
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {Promise<void>}
+ */
 async function runMigrate(argv) {
   const { flags } = parseFlags(argv);
   if (typeof flags.root !== "string" || flags.root.trim() === "") {

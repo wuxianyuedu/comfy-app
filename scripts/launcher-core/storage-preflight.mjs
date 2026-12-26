@@ -80,7 +80,7 @@ export function storageFreeSpaceReport(root) {
   }
   try {
     const stat = fs.statfsSync(root);
-    const available = Number(stat.bavail ?? stat.bfree);
+    const available = Number(stat.bavail);
     const blockSize = Number(stat.bsize);
     if (!Number.isFinite(available) || !Number.isFinite(blockSize)) {
       return { bytes: null, error: "statfs 返回的可用块或块大小不是有效数字" };
