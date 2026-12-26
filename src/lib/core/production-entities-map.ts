@@ -6,7 +6,7 @@
  * `data` 快照保证逐字段相等），读侧从行还原对象。刻意不引 `server-only`，
  * 供 Next 仓储、MCP 纯 Node 桥与回填脚本共用同一份口径。
  */
-import { isPlainRecord } from "~/lib/is-record";
+import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import type {
   SceneEntity,
   SceneEntityInsert,
@@ -41,7 +41,7 @@ function asObject(value: unknown): JsonObject | null {
 }
 
 function asArray(value: unknown): Array<unknown> | null {
-  return Array.isArray(value) ? [...value] : null;
+  return isUnknownArray(value) ? [...value] : null;
 }
 
 function asStringArray(value: unknown): Array<string> | null {
@@ -88,7 +88,8 @@ export function sceneEntityRows(
 
 /** `scene` 行的冲突更新集（主键之外全部列）。 */
 export function sceneConflictSet(row: SceneEntityInsert): Omit<SceneEntityInsert, "id"> {
-  const { id: _id, ...set } = row;
+  const set = { ...row };
+  Reflect.deleteProperty(set, "id");
   return set;
 }
 
@@ -173,7 +174,8 @@ export function shotEntityRows(
 
 /** `shot` 行的冲突更新集（主键之外全部列）。 */
 export function shotConflictSet(row: ShotEntityInsert): Omit<ShotEntityInsert, "id"> {
-  const { id: _id, ...set } = row;
+  const set = { ...row };
+  Reflect.deleteProperty(set, "id");
   return set;
 }
 

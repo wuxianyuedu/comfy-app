@@ -3,6 +3,7 @@
  * （FR-SR-03）。逐项目拆分 `production.scenes` / `production.shots` 后回读实体行，
  * 校验数量与字段逐项一致；任一不一致记入报告并由 CLI 以非零退出。
  */
+/* sequential-await: 逐项目串行回填并校验，事务与表行写入顺序不可并发打乱 */
 import { eq } from "drizzle-orm";
 
 import { isPlainRecord } from "~/lib/is-record";
@@ -163,8 +164,8 @@ export async function backfillProductionProject(
   const scenes = Array.isArray(rawScenes) ? rawScenes : [];
   const shots = Array.isArray(rawShots) ? rawShots : [];
   const summary = await syncProductionEntities(exec, projectId, { scenes, shots });
-  const rows = await readEntityRowsForProject(exec, projectId);
   const mismatches: Array<BackfillMismatch> = [];
+  const rows = await readEntityRowsForProject(exec, projectId);
   if (rows.scenes.length !== scenes.length) {
     mismatches.push({
       kind: "scene",

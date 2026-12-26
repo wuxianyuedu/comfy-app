@@ -6,6 +6,7 @@
  * 从实体表还原，表内尚无行时回落旧 JSON（未回填 / 未双写的项目行为不变）。
  * 刻意不引 `server-only`：工坊 MCP 纯 Node 桥与 Next 仓储共用同一份实现。
  */
+/* sequential-await: 逐条 upsert 需按数组顺序落库，且与清理行同事务串行，不可并发打乱写入顺序 */
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 
@@ -69,13 +70,14 @@ async function countRows(
     .select({ id: scene.id })
     .from(scene)
     .where(eq(scene.projectId, projectId));
+  const sceneCount = sceneRows.length;
   const shotRows = await exec
     .select({ id: shot.id })
     .from(shot)
     .where(eq(shot.projectId, projectId));
   return {
     episodeId: await resolveEpisodeId(exec, projectId),
-    sceneCount: sceneRows.length,
+    sceneCount,
     shotCount: shotRows.length,
   };
 }
@@ -196,16 +198,18 @@ export async function readProductionEntities(
     .from(scene)
     .where(eq(scene.projectId, projectId))
     .orderBy(asc(scene.sortIndex), asc(scene.id));
+  const sceneCount = sceneRows.length;
   const shotRows = await exec
     .select()
     .from(shot)
     .where(eq(shot.projectId, projectId))
     .orderBy(asc(shot.sortIndex), asc(shot.id));
+  const shotCount = shotRows.length;
   return {
-    scenes: sceneRows.length > 0 ? sceneRows.map(sceneObjectFromRow) : legacyScenes,
-    shots: shotRows.length > 0 ? shotRows.map(shotObjectFromRow) : legacyShots,
-    sceneSource: sceneRows.length > 0 ? "entity" : "legacy",
-    shotSource: shotRows.length > 0 ? "entity" : "legacy",
+    scenes: sceneCount > 0 ? sceneRows.map(sceneObjectFromRow) : legacyScenes,
+    shots: shotCount > 0 ? shotRows.map(shotObjectFromRow) : legacyShots,
+    sceneSource: sceneCount > 0 ? "entity" : "legacy",
+    shotSource: shotCount > 0 ? "entity" : "legacy",
   };
 }
 
@@ -219,10 +223,12 @@ export async function readEntityRowsForProject(
     .from(scene)
     .where(eq(scene.projectId, projectId))
     .orderBy(asc(scene.sortIndex), asc(scene.id));
-  const shotRows = await exec
-    .select()
-    .from(shot)
-    .where(eq(shot.projectId, projectId))
-    .orderBy(asc(shot.sortIndex), asc(shot.id));
-  return { scenes: sceneRows, shots: shotRows };
+  return {
+    scenes: sceneRows,
+    shots: await exec
+      .select()
+      .from(shot)
+      .where(eq(shot.projectId, projectId))
+      .orderBy(asc(shot.sortIndex), asc(shot.id)),
+  };
 }
