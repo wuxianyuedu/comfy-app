@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）
 /**
  * bundle size budget —— 规范见 docs/standards/13-提交与-code-review.md §13.5.4。
  *
@@ -158,6 +157,7 @@ function main() {
   }
 
   const base = readBaseline();
+  /** @param {{files:number, raw:number, gzip:number}} m */
   const fmt = (m) => `文件数 ${m.files} · raw ${kb(m.raw)} · gzip ${kb(m.gzip)}`;
   const line = `[bundle-budget] 当前：${fmt(now)}`;
 
