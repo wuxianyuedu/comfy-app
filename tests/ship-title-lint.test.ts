@@ -58,6 +58,30 @@ describe("标题形态合规：违规形状逐条红", () => {
   });
 });
 
+describe("带号碎片与标题认领号对应（§13.10.9）", () => {
+  /* 认领号形态的测试数据用变量拼 `#${n}`，避免源码里出现字面 tracker 引用（§13.13）。 */
+  const a = 7162;
+  const b = 7158;
+  const claim = (n: number) => `#${n}`;
+
+  it("碎片挂在 #N 而标题没认领 ⇒ 红，且点名 #N 与补关代价", () => {
+    const violations = titleLintViolations("fix(sentry): release 取 git sha", [a]);
+    expect(violations.some((v) => v.includes(claim(a)) && v.includes("补关"))).toBe(true);
+  });
+
+  it("标题认领了碎片的号 ⇒ 绿；多号碎片须全部认领", () => {
+    expect(titleLintViolations(`fix(sentry): release 取 git sha (${claim(a)})`, [a])).toEqual([]);
+    expect(titleLintViolations(`fix(x): 收口（${claim(a)} ${claim(b)}）`, [a, b])).toEqual([]);
+    expect(
+      titleLintViolations(`fix(x): 收口（${claim(a)}）`, [a, b]).some((v) => v.includes(claim(b))),
+    ).toBe(true);
+  });
+
+  it("无号碎片时不逼标题带号（守住 §13.10.9「不逼人造号」）", () => {
+    expect(titleLintViolations("chore(scripts): 去除 ts-nocheck", [])).toEqual([]);
+  });
+});
+
 describe("pickTitle 的 fallback 一档：--no-commit 那一跳的 --message* 去处（ISSUE #5489）", () => {
   /** 按 `git log …` 的两种调用给不同输出的假执行者（与真实现同形，不重写判据）。 */
   const runWith =
@@ -135,6 +159,25 @@ describe("pickTitle 的接线：违规当场退 2，不往下走", () => {
     });
     expect(t.title).toBe("fix(cli): 修正参数解析");
     expect(t.source).toBe("flag");
+  });
+
+  it("带号碎片不在标题认领里 ⇒ pickTitle 当场退 2（不走到 SKIPPED 补关）", () => {
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation(() => {
+      throw new Error("process.exit 哨兵");
+    });
+    const lines: Array<string> = [];
+    expect(() =>
+      pickTitle({
+        run: fakeRun,
+        log: (s: string) => lines.push(s),
+        baseRef: null,
+        explicit: "fix(sentry): release 取 git sha",
+        ticketNumbers: [7162],
+      }),
+    ).toThrow("process.exit 哨兵");
+    expect(exitSpy).toHaveBeenCalledWith(2);
+    expect(lines.some((l) => l.includes(`#${7162}`))).toBe(true);
+    exitSpy.mockRestore();
   });
 
   it("不合规标题 ⇒ process.exit(2)（NOT_RUN：这一跳没有结论）", () => {
