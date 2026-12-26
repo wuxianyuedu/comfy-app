@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）
 
 const {
   stripComments,
@@ -30,7 +29,7 @@ const STRIP_CACHE = new Map();
  * 按路径缓存会让第二条用例读到第一条的结论。文本作为键天然免疫这件事，
  * 代价只是多占一份内存（实测源文件全量文本约 7.6MB）。
  */
-function stripCommentsCached(text) {
+function stripCommentsCached(/** @type {string} */ text) {
   let hit = STRIP_CACHE.get(text);
   if (hit === undefined) {
     hit = stripComments(text);
@@ -47,7 +46,7 @@ function stripCommentsCached(text) {
  * 判断「这个路径在不在 root 里」的标准写法）。只数前者：锚点取每次
  * `path.relative(` 之后的 200 字符窗口里**没有** `startsWith("..")` / `isAbsolute`。
  */
-function countNonContainment(text) {
+function countNonContainment(/** @type {string} */ text) {
   const re = /\bpath\.relative\s*\(/g;
   let n = 0;
   let m;
@@ -65,7 +64,7 @@ function countNonContainment(text) {
 }
 
 /** 从属性段起点 `from` 扫到收尾 `>`，返回 { attrs, end } 或 null（取不到收尾）。 */
-function scanJsxAttrs(src, from) {
+function scanJsxAttrs(/** @type {string} */ src, /** @type {number} */ from) {
   let i = from;
   let depth = 0;
   while (i < src.length) {
@@ -95,7 +94,7 @@ function scanJsxAttrs(src, from) {
 
 /** 属性段文本（`scanJsxAttrs` 的只取 attrs 版本）：取不到收尾 `>` 返回 `null`。
  *  P83（屏级标题 `<h1>`）等处只关心属性段内容、不关心收尾下标，用这个更直白。 */
-function readJsxAttrsPastTag(src, from) {
+function readJsxAttrsPastTag(/** @type {string} */ src, /** @type {number} */ from) {
   const scanned = scanJsxAttrs(src, from);
   return scanned ? scanned.attrs : null;
 }
@@ -116,7 +115,7 @@ function readJsxAttrsPastTag(src, from) {
  *    · unknown —— 有 `{...props}` 展开且无显式 title       → 静态判不了 title
  *                 会不会被带进来，单列人工抽查、不计违规（**旧判据漏计**）
  *  返回值里 `violations = static + dynamic`，P82 只把它计入硬闸。 */
-function countButtonTitle(text) {
+function countButtonTitle(/** @type {string} */ text) {
   const t = stripCommentsCached(text);
   const res = {
     clean: 0,
@@ -125,7 +124,7 @@ function countButtonTitle(text) {
     dynamic: 0,
     unknown: 0,
     violations: 0,
-    unknownHits: [],
+    unknownHits: /** @type {number[]} */ ([]),
   };
   const re = /<Button(?=[\s/>])/g;
   let m;
@@ -155,8 +154,8 @@ function countButtonTitle(text) {
 
 /** 单条 `title=` 取值分档：空串 / `{undefined}` / `{null}` / `{void 0}` → empty；
  *  引号串（含空模板串）按内容判；`{…}` 表达式有非空内容 → dynamic。 */
-function classifyTitleValue(prop) {
-  const raw = (prop.raw ?? "").trim();
+function classifyTitleValue(/** @type {{raw?: string} | undefined} */ prop) {
+  const raw = (prop?.raw ?? "").trim();
   if (!raw) {
     return "empty";
   }
@@ -189,7 +188,7 @@ function classifyTitleValue(prop) {
  * **无障碍强制项**（`react/jsx-a11y` 的 `iframe-has-title` 等规则强制要求），
  * 不是浏览器画的 tooltip，换成 `<Hint>` 反而把无障碍名抹掉了。
  */
-function countHostTitle(text) {
+function countHostTitle(/** @type {string} */ text) {
   const t = stripCommentsCached(text);
   const res = {
     clean: 0,
@@ -198,7 +197,7 @@ function countHostTitle(text) {
     dynamic: 0,
     unknown: 0,
     violations: 0,
-    unknownHits: [],
+    unknownHits: /** @type {number[]} */ ([]),
   };
   const re = /<(?<tag>[a-z][a-z0-9-]*)(?=[\s/>])/g;
   let m;
@@ -271,7 +270,7 @@ const TITLE_PRIMITIVE_RE = new RegExp(
  * `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` …）此前没有任何判据认识 ——
  * 它们的 `title` 照样落到 DOM，也就照样只有鼠标悬浮才看得到。
  */
-function countPrimitiveTitle(text) {
+function countPrimitiveTitle(/** @type {string} */ text) {
   const t = stripCommentsCached(text);
   const res = {
     clean: 0,
@@ -280,7 +279,7 @@ function countPrimitiveTitle(text) {
     dynamic: 0,
     unknown: 0,
     violations: 0,
-    unknownHits: [],
+    unknownHits: /** @type {number[]} */ ([]),
   };
   const re = new RegExp(TITLE_PRIMITIVE_RE.source, "g");
   let m;
@@ -398,7 +397,7 @@ const P81_ICON_NAMES = new Set([
   "Save",
   "Power",
 ]);
-function isP81IconName(name) {
+function isP81IconName(/** @type {string} */ name) {
   if (name === "Icon" || name === "svg") {
     return true;
   }
@@ -413,7 +412,7 @@ function isP81IconName(name) {
 const TEXT_BUTTON_SIZES = new Set(["xs", "sm", "default", "lg"]);
 
 /** 静态字符串属性值：`"sm"` / `'sm'` / `` `sm` `` / `{"sm"}`；动态值返回 null。 */
-function staticStringValue(raw) {
+function staticStringValue(/** @type {unknown} */ raw) {
   const s = String(raw ?? "").trim();
   if (s.startsWith("{") && s.endsWith("}")) {
     const expr = s.slice(1, -1).trim();
@@ -433,7 +432,7 @@ function staticStringValue(raw) {
 }
 
 /** `className` 里有没有 `size-<数字>`（同一个 utility 同时给宽高，把按钮压成方形）。 */
-function hasSquareSizeClass(className) {
+function hasSquareSizeClass(/** @type {unknown} */ className) {
   return String(className ?? "")
     .split(/\s+/)
     .some((token) => /^size-(?:\d+(?:\.\d+)?|px|\[[^\]]+\])$/.test(token));
@@ -442,7 +441,7 @@ function hasSquareSizeClass(className) {
 /** `<Button>` 的直接子节点里有没有带 `data-icon=` 的起始标签（P91）。
  *  `start` 是 Button 开标签 `>` 之后的下标；深度 1 之外的 icon 不算 ——
  *  `has-data-[icon=*]` 选择器只吃直接子级（与 P81 同一条边界）。 */
-function hasDirectDataIcon(text, start) {
+function hasDirectDataIcon(/** @type {string} */ text, /** @type {number} */ start) {
   const re = /<(?<closing>\/?)(?<tagName>[A-Za-z][\w.:-]*)/g;
   re.lastIndex = start;
   let depth = 1;
@@ -483,7 +482,7 @@ function hasDirectDataIcon(text, start) {
  * 停在 `pr-0`/`pr-2`，icon 必然偏心；合规出口是 `size="icon-sm"` 等方形档。
  * 动态 `size` / `className`（`cn(...)`、变量）静态判不了，**不计**，避免误报。
  */
-function countIconOnlyButtonBox(text) {
+function countIconOnlyButtonBox(/** @type {string} */ text) {
   const t = stripCommentsCached(text);
   let n = 0;
   const re = /<Button(?=[\s/>])/g;

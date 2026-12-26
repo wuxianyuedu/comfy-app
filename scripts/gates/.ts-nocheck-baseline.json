@@ -50,11 +50,6 @@
       "reason": "覆盖率门槛的**覆盖面**判据（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
     },
     {
-      "path": "scripts/gates/check-dead-exports.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:零消费导出扫描(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-form-field-wiring.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）"
@@ -100,11 +95,6 @@
       "reason": "提交门槛脚本：类型层「声明 ⇄ 执行者」的判定档（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/check-type-assertion-executor.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:类型层断言的**执行者**在场(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-ui-logic-separation.cjs",
       "kind": "判据执行者",
       "reason": "UI/逻辑分离判据（供 .githooks/pre-commit 调用）"
@@ -115,19 +105,9 @@
       "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/run-ast-gates.cjs",
-      "kind": "判据执行者",
-      "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/standalone-runtime.mjs",
       "kind": "纯 Node 宿主",
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
-    },
-    {
-      "path": "scripts/ui-primitives/ui-primitives-engine.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
     },
     {
       "path": "scripts/gates/check-cn-lost-classes-parts.cjs",

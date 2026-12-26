@@ -15,9 +15,6 @@
  * 剪贴板被拒不再静默；徽标 / 表格 / 尾注共用同一个 `hasParams` 口径
  * （#5982 P1-b），不再同屏给出「参数完整」与「没有保存生成参数」两个相反结论。
  */
-import { useState } from "react";
-import { Check, Copy } from "lucide-react";
-
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -26,64 +23,85 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { Skeleton } from "~/components/ui/skeleton";
 import { ViewableVideo } from "~/components/ui/video-viewer";
-import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { SpriteSequenceView } from "~/components/studio/effects/SpriteSheetPreview";
-import { isPlainRecord } from "~/lib/is-record";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { cn } from "~/lib/utils";
 
+import type { AssetRegeneratePlan, AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
+
 import { assetCategoryLabel, assetScopeLabel, deriveAssetParamRows } from "./asset-categories";
+import { AssetDetailParamsPanel } from "./AssetDetailParamsPanel";
 import type { AssetDetail } from "./hooks/use-asset-library";
-import { isReferenceRecipe, referencePromptOf, type ReferenceRecipe } from "./reference-recipe";
+
+const AssetPreviewMedia = ({ asset }: { asset: AssetDetail }) => {
+  if (asset.mediaType === "video") {
+    return (
+      <ViewableVideo
+        alt={asset.name}
+        className="h-full w-full object-cover"
+        label={asset.name}
+        src={asset.localPath}
+      />
+    );
+  }
+  if (asset.mediaType === "image") {
+    return (
+      <ViewableImage
+        alt={asset.name}
+        className="h-full w-full object-cover"
+        label={asset.name}
+        src={asset.localPath}
+      />
+    );
+  }
+  return (
+    <span className="text-ink-fainter flex size-full items-center justify-center text-sm">
+      {asset.mediaType === "audio" ? "音频资产" : "文档资产"}
+    </span>
+  );
+};
+
+function detailHeaderDescription(asset: AssetDetail | null, detailError: string | null): string {
+  if (detailError !== null) {
+    return "读取失败";
+  }
+  if (asset === null) {
+    return "正在读取资产…";
+  }
+  return `${assetCategoryLabel(asset.category)} · ${assetScopeLabel(asset.scope)}`;
+}
 
 export const AssetDetailModal = ({
   asset,
   detailError = null,
   onClose,
+  onRegenerate,
   onRetry,
   open,
+  regenerateError = null,
+  regenerateLoading = false,
+  regeneratePlan = null,
 }: {
   asset: AssetDetail | null;
   /** 详情读取失败的原因（#5982 P0）：非 null 时正文换错误态并给重试出口。 */
   detailError?: string | null;
   onClose: () => void;
+  /** 把同参数 / 换种子预填载荷送入「测试模型」页；不传则重生成按钮禁用。 */
+  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
   /** 重试详情查询（#5982 P0）：由 hook 侧调 `detailQ.refetch`；不传则不渲染重试钮。 */
   onRetry?: () => void;
   /** 弹层开关：详情 id 非空才开——查询的 pending 态不能当开关（未点开时
    *  React Query 的 disabled 查询恒为 pending，按它算会把弹窗永开）。 */
   open: boolean;
+  /** 重生成计划读取失败原因；null = 无失败。 */
+  regenerateError?: string | null;
+  regenerateLoading?: boolean;
+  /** 服务端按快照 + 当前工作流算出的重生成计划（逐字段对照 + 预填载荷）。 */
+  regeneratePlan?: AssetRegeneratePlan | null;
 }) => {
-  const [paramCopied, setParamCopied] = useState(false);
-  const [paramCopyFailed, setParamCopyFailed] = useState(false);
-  const [recipeCopied, setRecipeCopied] = useState(false);
-  const [recipeCopyFailed, setRecipeCopyFailed] = useState(false);
-  /* 两枚复制各自接一份 useCopyFeedback：成功 / 失败都就地落到行内 alert，
-     剪贴板被拒不再静默（#5982 P1-a）。 */
-  const copyParam = useCopyFeedback({
-    onFailure: () => {
-      setParamCopied(false);
-      setParamCopyFailed(true);
-    },
-    onSuccess: () => {
-      setParamCopyFailed(false);
-      setParamCopied(true);
-    },
-  });
-  const copyRecipePrompt = useCopyFeedback({
-    onFailure: () => {
-      setRecipeCopied(false);
-      setRecipeCopyFailed(true);
-    },
-    onSuccess: () => {
-      setRecipeCopyFailed(false);
-      setRecipeCopied(true);
-    },
-  });
-
   const params = asset?.params ?? null;
   /* 精灵图序列（ISSUE #6613）：资产继承任务 `params`，所以特效微调出来的资产
    * 带着 `params.sprite`；读得出才播，读不出照旧当普通图片。 */
@@ -93,17 +111,7 @@ export const AssetDetailModal = ({
      实际行数，而不是 `asset.params !== null` —— 后者对 `{}` 或只含空串值的 params
      也判「参数完整」，与右侧「没有保存生成参数」同时出现就是相反结论。 */
   const hasParams = paramRows.length > 0;
-  /* 结构化参考配方随 `asset.params.referenceRecipe` 入库（ISSUE #5311）：形状不合法就
-   * 当没有，不让外部 JSON 把详情面板带崩。 */
-  const rawRecipe = isPlainRecord(params) ? params.referenceRecipe : undefined;
-  const recipe: ReferenceRecipe | null = isReferenceRecipe(rawRecipe) ? rawRecipe : null;
-
-  const headerDescription =
-    detailError === null
-      ? asset === null
-        ? "正在读取资产…"
-        : `${assetCategoryLabel(asset.category)} · ${assetScopeLabel(asset.scope)}`
-      : "读取失败";
+  const headerDescription = detailHeaderDescription(asset, detailError);
 
   return (
     <Dialog
@@ -114,7 +122,7 @@ export const AssetDetailModal = ({
       }}
       open={open}
     >
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle>资产详情</DialogTitle>
           <DialogDescription>{headerDescription}</DialogDescription>
@@ -122,7 +130,7 @@ export const AssetDetailModal = ({
         {detailError === null ? (
           asset === null ? (
             /* 加载态与真实两列布局同形（#5982 P2-a）：不再一行居中文字冒充整个视图。 */
-            <div className="flex flex-col gap-5 sm:flex-row">
+            <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
               <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
                 <Skeleton className="aspect-square w-full rounded-xl" />
                 <Skeleton className="h-4 w-3/5" />
@@ -138,29 +146,11 @@ export const AssetDetailModal = ({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-5 sm:flex-row">
+            <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
               {/* ── 左列：方形预览 + 名称与归属 ── */}
               <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
                 <div className="bg-panel-deep aspect-square w-full overflow-hidden rounded-xl">
-                  {asset.mediaType === "video" ? (
-                    <ViewableVideo
-                      alt={asset.name}
-                      className="h-full w-full object-cover"
-                      label={asset.name}
-                      src={asset.localPath}
-                    />
-                  ) : asset.mediaType === "image" ? (
-                    <ViewableImage
-                      alt={asset.name}
-                      className="h-full w-full object-cover"
-                      label={asset.name}
-                      src={asset.localPath}
-                    />
-                  ) : (
-                    <span className="text-ink-fainter flex size-full items-center justify-center text-sm">
-                      {asset.mediaType === "audio" ? "音频资产" : "文档资产"}
-                    </span>
-                  )}
+                  <AssetPreviewMedia asset={asset} />
                 </div>
                 {/* 精灵图序列（ISSUE #6613）：特效资产就是一张精灵图，方形预览只看得到
                     整张网格，这里按特效那样播 / 逐帧；上面的预览保留，仍可点开看原图。 */}
@@ -184,98 +174,16 @@ export const AssetDetailModal = ({
                   {hasParams ? "● 参数完整 · 可复现" : "● 缺生成参数"}
                 </span>
               </div>
-              {/* ── 右列：完整生成参数 ── */}
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <p className="text-ink-soft text-sm font-semibold">完整生成参数</p>
-                  {hasParams && (
-                    <span className="bg-success/15 text-success-strong text-2xs rounded-full px-2 py-0.5 font-medium">
-                      ● 随时可 1:1 重新生成
-                    </span>
-                  )}
-                </div>
-                {hasParams ? (
-                  <KeyValueRows
-                    items={paramRows.map((row) => ({ key: row.label, value: row.value }))}
-                    layout="rows"
-                  />
-                ) : (
-                  <p className="text-ink-muted text-sm">
-                    这份资产没有保存生成参数（例如手工上传的文件）。
-                  </p>
-                )}
-                {hasParams ? (
-                  <p className="text-ink-fainter flex items-center gap-1.5 text-xs">
-                    <Check aria-hidden className="size-4" />
-                    以上参数随资产一同保存，任何时候都可 1:1 重新生成
-                  </p>
-                ) : (
-                  <p className="text-warning-strong text-xs">没有保存生成参数，无法 1:1 复现。</p>
-                )}
-                {hasParams && (
-                  <div className="flex flex-col items-start gap-1">
-                    <Button
-                      className="border-border bg-subtle text-ink-strong hover:bg-surface-2 w-fit rounded-lg px-3"
-                      onClick={() => {
-                        copyParam(JSON.stringify(params ?? {}, null, 2));
-                      }}
-                      size="xs"
-                      variant="outline"
-                    >
-                      <Copy aria-hidden className="size-4" data-icon="inline-start" />
-                      {paramCopied ? "已复制" : "复制参数 JSON"}
-                    </Button>
-                    {paramCopyFailed && (
-                      <p className="text-ink-faint text-2xs" role="alert">
-                        {copyFailureText("参数 JSON")}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {recipe !== null && (
-                  <div
-                    className="border-border bg-subtle/40 flex flex-col gap-2 rounded-xl border p-3"
-                    data-component="asset-reference-recipe"
-                  >
-                    <p className="text-ink-soft text-sm font-semibold">参考素材配方</p>
-                    <ul className="text-ink-muted flex flex-col gap-1 text-xs">
-                      {recipe.slots.map((slot, index) => (
-                        <li key={`${slot.role}-${index}`}>
-                          {slot.role === "pose"
-                            ? "姿势"
-                            : slot.role === "portrait"
-                              ? "人像"
-                              : slot.role === "costume"
-                                ? "服装"
-                                : "附加参考"}
-                          ：{slot.label}
-                          {slot.useDepth === true && (
-                            <span className="text-2xs ml-1 opacity-70">· 深度位</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="flex flex-col items-start gap-1">
-                      <Button
-                        className="border-border bg-subtle text-ink-strong hover:bg-surface-2 w-fit rounded-lg px-3"
-                        onClick={() => {
-                          copyRecipePrompt(referencePromptOf(recipe).positive);
-                        }}
-                        size="xs"
-                        variant="outline"
-                      >
-                        <Copy aria-hidden className="size-4" data-icon="inline-start" />
-                        {recipeCopied ? "已复制" : "复制参考提示词"}
-                      </Button>
-                      {recipeCopyFailed && (
-                        <p className="text-ink-faint text-2xs" role="alert">
-                          {copyFailureText("参考提示词")}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              {/* ── 右列：完整生成参数 / 重生成 / 参考素材配方 ── */}
+              <AssetDetailParamsPanel
+                hasParams={hasParams}
+                onRegenerate={onRegenerate}
+                paramRows={paramRows}
+                params={params}
+                regenerateError={regenerateError}
+                regenerateLoading={regenerateLoading}
+                regeneratePlan={regeneratePlan}
+              />
             </div>
           )
         ) : (

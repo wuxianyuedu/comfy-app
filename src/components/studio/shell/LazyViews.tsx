@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 
 import { reloadOnceForChunkError } from "~/lib/shell/lazy-chunk-recovery";
+import type { AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
 
 import { withViewOpenReport } from "../panels/ViewOpenReport";
 import { registerLazyViewLoader } from "./lazy-view-prefetch";
@@ -101,7 +102,10 @@ export const ConsoleView = lazyView("console", () =>
 );
 
 /* 资产库（ISSUE #4868）：公共 / 项目资产 + 分类 + 完整生成参数，与历史同族的全局视图。 */
-export const AssetLibraryView = lazyView<{ onOpenHistory?: () => void }>("assets", () =>
+export const AssetLibraryView = lazyView<{
+  onOpenHistory?: () => void;
+  onRegenerateToModelTest?: (payload: AssetRegeneratePrefill) => void;
+}>("assets", () =>
   import("~/components/studio/assets/AssetLibrary").then((mod) => mod.AssetLibrary),
 );
 
