@@ -89,6 +89,10 @@ export const env = createEnv({
      * 示例候选，只为核对分组 / 页签 / 计数的形态 —— 开发机上通常一个候选都
      * 没有，形态改动没法截图。默认不设 ⇒ 行为与今天完全一致。 */
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES: z.enum(["1"]).optional(),
+    /* 客户端崩溃上报的 Sentry DSN（台账 P0-3）：客户端读不到服务端
+     * 的 SENTRY_DSN，必须走 NEXT_PUBLIC_ 前缀（硬规则 17）。留空 ⇒ 客户端入口
+     * no-op；填入项目 DSN 即启用浏览器侧上报（与服务端 no-op 口径对称）。 */
+    NEXT_PUBLIC_SENTRY_DSN: z.url().optional(),
   },
 
   /**
@@ -106,6 +110,7 @@ export const env = createEnv({
     NEXT_PUBLIC_PERF_COLLECT: process.env.NEXT_PUBLIC_PERF_COLLECT,
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
       process.env.NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     NODE_ENV: process.env.NODE_ENV,
     LOG_LEVEL: process.env.LOG_LEVEL,
     SENTRY_DSN: process.env.SENTRY_DSN,
