@@ -69,6 +69,11 @@ export const DOC_GATE_PROBE_SPARSE: ProbeTreeSparse = {
   ensureDirs: ["changelog.d", "src/components", "src/trpc"],
 };
 
+/** 文档引用类判据专用探针：稀疏检出只物化判据点名的目录与文件。 */
+export function createDocGateProbe(realRoot: string): ProbeTree {
+  return createProbeTree(realRoot, { sparse: DOC_GATE_PROBE_SPARSE });
+}
+
 /** 探针选项：`io` 注入落盘口；`sparse` 提供时走稀疏检出（缺省仍是全仓检出，保持通用性）。 */
 export type ProbeTreeOptions = {
   io?: ProbeTreeIo;
