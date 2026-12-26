@@ -69,6 +69,8 @@ export function buildContentSecurityPolicy(options: CspOptions): string {
 export function createCspNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
+  for (const b of bytes) {
+    binary += String.fromCharCode(b);
+  }
   return btoa(binary);
 }

@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { isPlainRecord } from "~/lib/is-record";
+
 const root = path.resolve(__dirname, "..");
 const nextConfig = readFileSync(path.join(root, "next.config.js"), "utf8");
 const proxySource = readFileSync(path.join(root, "src", "proxy.ts"), "utf8");
@@ -158,10 +160,13 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
    * 必须同口径：只改一处 = 另一半静默回退。壳侧启动页保留固定内联脚本，用 sha256
    * hash 放行（无 nonce 注入机制）；主窗用 proxy nonce。两边都不放行 unsafe-inline。 */
   it("壳内 CSP 与 Next 侧同口径（硬化指令 + 脚本不放行 unsafe-inline）", () => {
-    const tauriConf = JSON.parse(
+    const raw: unknown = JSON.parse(
       readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),
-    ) as { app?: { security?: { csp?: string } } };
-    const csp = tauriConf.app?.security?.csp ?? "";
+    );
+    const conf = isPlainRecord(raw) ? raw : {};
+    const app = isPlainRecord(conf.app) ? conf.app : {};
+    const security = isPlainRecord(app.security) ? app.security : {};
+    const csp = typeof security.csp === "string" ? security.csp : "";
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");
     expect(csp).toContain("base-uri 'self'");
