@@ -15,11 +15,6 @@
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
     },
     {
-      "path": "scripts/gates/check-app-port-vectors.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
-    },
-    {
       "path": "scripts/gates/check-click-keyboard.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"

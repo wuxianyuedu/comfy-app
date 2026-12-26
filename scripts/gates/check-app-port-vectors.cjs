@@ -1,4 +1,3 @@
-// @ts-nocheck -- 提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）
 /**
  * ISSUE #489 缺陷 4：规范 §1.1 承诺「Node / PowerShell / Python / Rust 四侧对
  * 同一路径给出同一端口」，但此前四侧各写各的固定断言，没有任何测试会发现某侧
@@ -57,6 +56,7 @@ const PYTHON_CANDIDATES =
 const PYTHON_PROBE_ARGS = { py: ["-3", "--version"] };
 /** Python 侧真跑的预算。话术里的秒数跟着它走，别写死一个会过期的数。 */
 const PY_TIMEOUT_MS = 30_000;
+/** @type {string[]} */
 const problems = [];
 /**
  * 「没有取证」的一类 —— 与 `problems` 分开放。
@@ -82,6 +82,7 @@ const problems = [];
  * 代价与触发面：只有第一遍超时才多花一趟（最坏 `PROBE_TIMEOUT_MS × 2 + PY_TIMEOUT_MS`）；一切正常时
  * 一次复跑都不跑。
  */
+/** @type {string[]} */
 const unverified = [];
 
 /**
@@ -90,7 +91,7 @@ const unverified = [];
  * `execFileSync` 带 `timeout` 到点时，不同 Node 版本落法不同：`code === "ETIMEDOUT"`，
  * 或只在 `message` 里带 `ETIMEDOUT` / `timed out`。两个都认，漏一个就又把超时读成内容失败。
  */
-function isTimeoutLike(e) {
+function isTimeoutLike(/** @type {any} */ e) {
   if (!e) {
     return false;
   }
@@ -99,7 +100,7 @@ function isTimeoutLike(e) {
   return code === "ETIMEDOUT" || /ETIMEDOUT|timed out/i.test(msg);
 }
 
-function readIfExists(rel) {
+function readIfExists(/** @type {string} */ rel) {
   try {
     return fs.readFileSync(path.join(ROOT, rel), "utf8");
   } catch {
@@ -123,15 +124,16 @@ function readIfExists(rel) {
  * 而「有文件但不可执行」与「没有文件」在下一步动作上是同一件（去修 PATH / 去装）。
  * 真正要区分的只有「起来了但形态不对」这一格。
  */
-function probeCommand(cmd, args) {
+function probeCommand(/** @type {string} */ cmd, /** @type {string[]} */ args) {
   try {
     execFileSync(cmd, args, { stdio: "pipe", timeout: PROBE_TIMEOUT_MS });
     return "ok";
   } catch (error) {
-    if (isTimeoutLike(error)) {
+    const err = /** @type {any} */ (error);
+    if (isTimeoutLike(err)) {
       return "timeout";
     }
-    if (error && (error.code === NOT_FOUND || error.code === NO_EXEC)) {
+    if (err && (err.code === NOT_FOUND || err.code === NO_EXEC)) {
       return "missing";
     }
     return "present-but-nonzero";
@@ -154,7 +156,7 @@ function probeCommand(cmd, args) {
  * @param {string} pyChecker 自检脚本的仓库相对路径
  * @returns {{state: "answered" | "timeout" | "missing" | "malformed", python: string | null, problems: string[]}}
  */
-function measurePythonOnce(pyChecker) {
+function measurePythonOnce(/** @type {string} */ pyChecker) {
   /* 候选名、顺序与启动参数**只有一处事实源**：`src/lib/process/python-candidates.ts`。
    * 这里此前自己写死 `["python3","python"]`（后来又就地补过一份带 `py` 的表），
    * 而流水线的「工具链自证」写成裸的 `python -V` —— 三份探的面在同一条链上漂成
@@ -168,10 +170,16 @@ function measurePythonOnce(pyChecker) {
    * `py` 必须带 `-3`：裸 `py` 与 `py -0` 都是「列出已装版本」并退非零，不带 `-3`
    * 会被归进 `present-but-nonzero` ⇒ `malformed`，而机器上其实有个能跑的 Python 3。
    */
-  const probed = PYTHON_CANDIDATES.map((c) => [
-    c,
-    probeCommand(c, PYTHON_PROBE_ARGS[c] ?? ["--version"]),
-  ]);
+  const probed = PYTHON_CANDIDATES.map(
+    (c) =>
+      /** @type {const} */ ([
+        c,
+        probeCommand(
+          c,
+          PYTHON_PROBE_ARGS[/** @type {keyof typeof PYTHON_PROBE_ARGS} */ (c)] ?? ["--version"],
+        ),
+      ]),
+  );
   const timedOut = probed.filter(([, s]) => s === "timeout").map(([c]) => c);
   const malformed = probed.filter(([, s]) => s === "present-but-nonzero").map(([c]) => c);
   const found = probed.find(([, s]) => s === "ok");
@@ -180,7 +188,7 @@ function measurePythonOnce(pyChecker) {
     const state = timedOut.length > 0 ? "timeout" : malformed.length > 0 ? "malformed" : "missing";
     return {
       state,
-      python: malformed.length > 0 ? malformed[0] : null,
+      python: malformed.length > 0 ? (malformed[0] ?? null) : null,
       problems: [],
     };
   }
@@ -200,11 +208,12 @@ function measurePythonOnce(pyChecker) {
     if (isTimeoutLike(error)) {
       return { state: "timeout", python, problems: [] };
     }
+    const err = /** @type {any} */ (error);
     return {
       state: "answered",
       python,
       // 这里刻意保留 ||：子进程失败时 stdout 可能是空串，空串要走 message 回退。
-      problems: [`Python 侧自检失败：${(error.stdout || error.message || "").toString().trim()}`],
+      problems: [`Python 侧自检失败：${(err.stdout || err.message || "").toString().trim()}`],
     };
   }
 }
@@ -216,7 +225,7 @@ function measurePythonOnce(pyChecker) {
  * @param {{state: string, python: string | null, problems: string[]} | null} second 第二遍（第一遍有回答时为 null）
  * @returns {{problems: string[], unverified: string[]}}
  */
-function decidePythonVerdict(first, second) {
+function decidePythonVerdict(/** @type {any} */ first, /** @type {any} */ second) {
   const sec = second ?? first;
   if (sec.state === "answered") {
     return { problems: sec.problems, unverified: [] };
@@ -257,12 +266,16 @@ function decidePythonVerdict(first, second) {
 }
 
 async function main() {
+  /** @type {any} */
   let fixture;
   try {
     fixture = JSON.parse(fs.readFileSync(path.join(ROOT, REL_VECTORS), "utf8"));
   } catch (error) {
-    problems.push(`共享向量不可读（${REL_VECTORS}）：${error.message}`);
+    problems.push(
+      `共享向量不可读（${REL_VECTORS}）：${error instanceof Error ? error.message : String(error)}`,
+    );
     report();
+    process.exitCode = 1;
     return;
   }
   const vectors = Array.isArray(fixture.vectors) ? fixture.vectors : [];
@@ -294,7 +307,7 @@ async function main() {
       }
     }
   } catch (error) {
-    problems.push(`Node 侧实现不可导入：${error.message}`);
+    problems.push(`Node 侧实现不可导入：${error instanceof Error ? error.message : String(error)}`);
   }
 
   // ── ①′ `.env` 单值解析（ISSUE #821）──
@@ -324,7 +337,9 @@ async function main() {
       }
     }
   } catch (error) {
-    problems.push(`Node 侧 .env 解析不可导入：${error.message}`);
+    problems.push(
+      `Node 侧 .env 解析不可导入：${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   // ── ② Python 侧取证（两遍，形态说话）──
@@ -442,7 +457,8 @@ function report() {
 if (require.main === module) {
   main().catch(
     /** @param {unknown} error */ (error) => {
-      console.error(`[app-port-vectors] 检查脚本异常：${error?.message}`);
+      const err = /** @type {any} */ (error);
+      console.error(`[app-port-vectors] 检查脚本异常：${err?.message ?? String(error)}`);
       // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
       process.exitCode = 1;
     },
