@@ -3848,7 +3848,7 @@
   - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：清单逐项记录 `sha256` / `size`，完整性校验覆盖全部条目；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入资产命中 CAS 已有 blob 时复用，原项目与原产物不被覆盖。
   - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
-  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象（NAS 上 SQLite 锁限制由「NAS 与去重模型评估单」确认；若结论变化须先改本节）。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
+  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
   - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
 - 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
