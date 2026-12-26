@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import React from "react";
 
 /**
@@ -27,10 +28,23 @@ export class ErrorBoundary extends React.Component<
   }
 
   override componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // 生产级：上报可观测性（pino 服务端 / Sentry 可选）
+    // 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     if (typeof window !== "undefined") {
-      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
+      // oxlint-disable-next-line no-console -- 客户端日志口：进面板，不进远端
       console.error("[ErrorBoundary]", error, info.componentStack);
+    }
+    /* 崩溃上报挂点（规范 10 §10.8）：只这一处调 SDK，不散到各组件。
+     * 未配 NEXT_PUBLIC_SENTRY_DSN 时客户端 SDK 未 init，captureException 是 no-op；
+     * 脱敏由 instrumentation-client.ts 的 beforeSend 统一负责（07 §7.18.2.1）。
+     * 上报失败不影响主流程（try/catch 包裹，埋点不承重）。 */
+    try {
+      Sentry.captureException(error, {
+        contexts: { react: { componentStack: info.componentStack } },
+      });
+    } catch (reportError: unknown) {
+      // 可观测性本身失败只留面板读数，不许把降级 UI 也打挂（07 §7.6 / §19.2 第 6 条）
+      // oxlint-disable-next-line no-console -- 客户端日志口：进面板，不进远端
+      console.error("[ErrorBoundary] Sentry 上报失败", reportError);
     }
     this.props.onError?.(error, info);
   }
