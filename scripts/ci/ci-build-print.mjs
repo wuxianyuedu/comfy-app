@@ -29,6 +29,7 @@
  */
 import { downstreamSkipped, progressReadout } from "./ci-build-classify.mjs";
 import { stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
+import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
 
 /** 诊断摘要里单行的最大字符数：避免超长行把终端刷屏（保留行号与可读前缀）。 */
 const MAX_LINE_CHARS = 4000;
@@ -117,7 +118,7 @@ export function stageLogExcerpt(text, opts = {}) {
       continue;
     }
     const cleaned = cleanLine(line);
-    if (FAILURE_ANCHORS.some((re) => re.test(cleaned))) {
+    if (FAILURE_ANCHORS.some((re) => re.test(cleaned)) || isFailureEvidenceLine(cleaned)) {
       anchors.push({ line: i + 1, text: cleaned });
     } else if (FAILURE_MARKERS.some((re) => re.test(cleaned))) {
       loose.push({ line: i + 1, text: cleaned });
