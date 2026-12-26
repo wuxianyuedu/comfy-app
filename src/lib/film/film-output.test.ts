@@ -89,6 +89,22 @@ describe("成片规格到尺寸表达", () => {
     expect(mergeFilmOutputSpec(current, { ratio: "9:16" }).ratio).toBe("9:16 竖屏");
   });
 
+  it("交付前放大开关可选持久化，关闭后归一结果不再带该键", () => {
+    expect(
+      normalizeFilmOutputSpec({ clarity: "1080p", fps: 24, ratio: "16:9", upscaleToTarget: true }),
+    ).toEqual({
+      clarity: "1080p",
+      fps: 24,
+      ratio: "16:9 横屏",
+      upscaleToTarget: true,
+    });
+    const on = mergeFilmOutputSpec(DEFAULT_FILM_OUTPUT_SPEC, { upscaleToTarget: true });
+    expect(on.upscaleToTarget).toBe(true);
+    const off = mergeFilmOutputSpec(on, { upscaleToTarget: false });
+    expect(off).toEqual(DEFAULT_FILM_OUTPUT_SPEC);
+    expect(off).not.toHaveProperty("upscaleToTarget");
+  });
+
   it("界面摘要把 2.0736M/8 还原成 1080p", () => {
     expect(filmOutputSizeSummary(filmOutputToSizeSpec(DEFAULT_FILM_OUTPUT_SPEC))).toBe(
       "16:9 / 1080p",
