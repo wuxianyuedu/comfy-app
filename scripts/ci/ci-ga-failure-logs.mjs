@@ -16,6 +16,8 @@
  *     `/actions/jobs/{id}/logs`，已带重试 / 超时 / 脱敏，与 PR 档日志搬运同一条链；
  *   · `extractFailureWindow` / `capStageWindow` / `redactSecrets` / `jobLogUrl`
  *     （`ci-github-verdict-logs.mjs`）：注解、失败窗口、字节预算截断、脱敏，判决回读那一档在用；
+ *   · `stageLogExcerpt`（`ci-build-print.mjs`）：关键行的失败锚点 / 噪声降级判据，
+ *     PR 档 `describeFailedStages()` 用的就是这一份（每日档只在 GA 形状上补 `[红]` 与 step 边界）；
  *   · `PULL_BODY_LIMIT`（`ship-pull-body.mjs`）：平台对正文的字节硬上限，PR 正文那一格在用。
  *
  * 这一份只新增纯函数（正文渲染、预算闸、入口装配）。取不到日志 ≠ 日志里没有失败行：
@@ -44,7 +46,6 @@ import process from "node:process";
 import { collectFailedJobLogs, FAILED_JOB_CONCLUSIONS } from "./ci-ga-logs-relay.mjs";
 import {
   capStageWindow,
-  extractFailureWindow,
   jobLogUrl,
   redactSecrets,
   runJobsUrl,
@@ -52,7 +53,22 @@ import {
 } from "./ci-github-verdict-logs.mjs";
 import { requestJson } from "./ci-github-verdict-request.mjs";
 import { assetLink } from "./ci-cnb-attachment.mjs";
+import {
+  failedStepFromLog,
+  gaFailureWindow,
+  keyLineReadout,
+  MAX_LINE_CHARS,
+} from "./ci-ga-failure-log-shape.mjs";
 import { PULL_BODY_LIMIT } from "../ship/ship-pull-body.mjs";
+
+export {
+  extractKeyLines,
+  failedStepFromLog,
+  keyLineReadout,
+  MAX_KEY_LINES,
+  MAX_LINE_CHARS,
+  normalizeGaDisplayText,
+} from "./ci-ga-failure-log-shape.mjs";
 
 /** 正文里给日志读数的字节预算：平台硬上限的一半，剩下的留给症状 / 根因 / 出口。 */
 export const LOG_BODY_BUDGET = Math.floor(PULL_BODY_LIMIT / 2);
@@ -77,7 +93,6 @@ export const WINDOW_BUDGET = Math.min(
  * 上会表现为「卡死」。这里只做**前置形状归一**：长行截到可打印的长度并标出来，
  * 窗口算法本身仍只有 `capStageWindow` 一份（§12.18）。
  */
-export const MAX_LINE_CHARS = 4000;
 
 /**
  * 把过长的单行压短并明示（形状归一，不替代窗口截断）。
@@ -154,7 +169,7 @@ function capErrors(errors, budget) {
  *   totalLines: number, truncated: boolean}} 红色读数
  */
 export function failureLines(text, budget = WINDOW_BUDGET + ERROR_BUDGET) {
-  const raw = extractFailureWindow(clampLongLines(text));
+  const raw = gaFailureWindow(clampLongLines(text));
   const errs = capErrors(raw.errors, Math.min(ERROR_BUDGET, Math.floor(budget / 2)));
   const windowBudget = Math.max(
     1,
@@ -170,66 +185,6 @@ export function failureLines(text, budget = WINDOW_BUDGET + ERROR_BUDGET) {
     totalLines: capped.totalLines,
     truncated: capped.truncated,
   };
-}
-
-/** 关键错误行的识别：命中这些形状的行通常就是「为什么红」的第一手证据。 */
-const KEY_LINE_RE =
-  /(?:##\[error\]|Error:|Build error occurred|Failed to compile|ELIFECYCLE|FAIL(?:\s|$)|AssertionError|TypeError|ReferenceError|SyntaxError|Cannot find module|ERR_MODULE_NOT_FOUND|ERR_PNPM|error TS\d+|\bERROR\b|panic\b|Caused by:|Traceback \(most recent call last\)|Process completed with exit code [1-9])/i;
-
-/** 关键行最多贴几条：只给定位线索，不把窗口再抄一遍。 */
-export const MAX_KEY_LINES = 12;
-
-/** 关键行总字节上限，避免超长堆栈把正文预算挤爆。 */
-export const KEY_LINES_BUDGET = 2 * 1024;
-
-/**
- * 从日志里抽出“疑似关键行”（去重、限条数/字节）。
- *
- * @param {string} text 已脱敏/已归一的日志正文
- * @param {number} [limit]
- * @returns {string[]}
- */
-export function extractKeyLines(text, limit = MAX_KEY_LINES) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（调用方可能传未声明空值）
-  const lines = String(text ?? "").split("\n");
-  /** @type {string[]} */
-  const picked = [];
-  const seen = new Set();
-  for (const raw of lines) {
-    const line = raw.trimEnd();
-    if (!line.trim()) {
-      continue;
-    }
-    if (!KEY_LINE_RE.test(line)) {
-      continue;
-    }
-    // 跳过纯噪声：GH 注解时间戳前缀后的 "Process completed..." 仍保留（它说明退出码），
-    // 但重复的同一行不重复贴。
-    const key = line.trim();
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    picked.push(
-      line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS)}…（本行已截短）` : line,
-    );
-    if (picked.length >= limit) {
-      break;
-    }
-  }
-  // 字节封顶
-  /** @type {string[]} */
-  const kept = [];
-  let bytes = 0;
-  for (const line of picked) {
-    const cost = Buffer.byteLength(line, "utf8") + 1;
-    if (bytes + cost > KEY_LINES_BUDGET) {
-      break;
-    }
-    kept.push(line);
-    bytes += cost;
-  }
-  return kept;
 }
 
 /**
@@ -292,21 +247,37 @@ export function renderLogReadout(
   /** @param {number} redBudget 红色那一节可用的字节 @param {boolean} inline 是否内联完整日志 @returns {string} 整段读数 */
   const build = (redBudget, inline) => {
     const win = failureLines(clean, redBudget);
-    const keyLines = extractKeyLines(clean);
+    const keys = keyLineReadout(clean);
+    const keyLines = keys.lines.map((item) => `L${String(item.line)} ${item.text}`);
+    const step = failedStepFromLog(clean);
     const head = [
       "## 失败日志（平台原样摘录，已脱敏）",
       "",
       `- 失败 job：${failed.map((j) => `「${String(j.name ?? "(未命名 job)")}」`).join("、") || "(读不到名字)"}`,
+      ...(step ? [`- 失败 step：Run ${step.command}`] : []),
       `- 完整日志：${bytes} 字节 · ${String(clean.split("\n").length)} 行`,
       "",
       "### 怎么看（先看关键行，再看窗口尾部）",
       "",
-      "- `失败注解` 只收 `##[error]` 行，很多时候只有 `Process completed with exit code 1`；**真实根因通常在失败窗口尾部或下方关键行里**。",
-      "- 若窗口被截断，优先看“疑似关键行”和窗口尾部；完整证据见附件/完整日志。",
+      "- 关键行命中门禁的 `[红]` 结论、失败锚点与 `##[error]` 注解；`失败注解` 只有 `Process completed with exit code 1` 时**真实根因通常在关键行或失败窗口里**。",
+      "- 失败窗口对准失败 step 的真实输出段（已去掉 step 的 env 头与下一步）；完整证据见附件/完整日志。",
       "",
     ];
     const keyBlock = keyLines.length
-      ? ["### 疑似关键行（自动提取，按出现顺序）", "", "```text", ...keyLines, "```", ""]
+      ? [
+          "### 疑似关键行（自动提取，按出现顺序）",
+          "",
+          "```text",
+          ...keyLines,
+          "```",
+          "",
+          ...(keys.demoted > 0
+            ? [
+                `另有 ${String(keys.demoted)} 行含错误字样但未列入（多为正常日志噪声）；完整正文见附件/下方。`,
+                "",
+              ]
+            : []),
+        ]
       : [
           "### 疑似关键行（自动提取，按出现顺序）",
           "",
