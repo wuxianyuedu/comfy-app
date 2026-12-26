@@ -60,11 +60,6 @@
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-react-updater-purity.cjs",
-      "kind": "判据执行者",
-      "reason": "React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-reformat-only.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
