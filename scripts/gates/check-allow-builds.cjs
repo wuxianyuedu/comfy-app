@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 构建脚本批准台账守卫 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.15。
+ * 构建脚本批准台账守卫（供 .githooks/pre-commit 的 D 组调用）—— 规范见 docs/standards/13-提交与-code-review.md §13.5.15。
  *
  * ── 立案现场 ──────────────────────────────────────────────────────
  *
