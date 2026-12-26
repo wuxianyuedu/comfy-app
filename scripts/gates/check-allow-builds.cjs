@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：依赖构建脚本与 allowBuilds 对账（供 .githooks/pre-commit 的 D 组调用）
 /**
- * 构建脚本批准台账守卫 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.15。
+ * 构建脚本批准台账守卫（供 .githooks/pre-commit 的 D 组调用）—— 规范见 docs/standards/13-提交与-code-review.md §13.5.15。
  *
  * ── 立案现场 ──────────────────────────────────────────────────────
  *
@@ -222,7 +221,7 @@ function readAllowBuildsKeys(text) {
  * @returns {{entries: Array<{name: string, absPath: string}>, vanished: number}}
  */
 function collectInstalledPackages() {
-  const entries = [];
+  const entries = /** @type {Array<{name: string, absPath: string}>} */ ([]);
   let vanished = 0;
 
   const storeDirs = readdirForScan(PNPM_DIR);
@@ -397,7 +396,7 @@ const problems = [];
 let scanned = 0;
 let unread = 0;
 let untrusted = 0;
-const untrustedPaths = [];
+const untrustedPaths = /** @type {string[]} */ ([]);
 const bearing = [];
 /**
  * store 孤儿：磁盘上还在、但**已不在当前依赖图里**的带构建脚本的包
@@ -406,7 +405,7 @@ const bearing = [];
  */
 const orphans = [];
 
-/** 扫一个已安装依赖条目：归属过滤 / 去重 / 缺失 allowBuilds 记账（结果写进模块级计数器）。 */
+/** @param {{name:string, absPath:string}} entry @param {Set<string>} keys @param {Set<string>|null} graphIds @param {Set<string>} seenNames */
 function scanInstalledEntry(entry, keys, graphIds, seenNames) {
   scanned += 1;
   const raw = readForScan(entry.absPath);
