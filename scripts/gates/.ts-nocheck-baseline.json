@@ -110,11 +110,6 @@
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-engine.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
-    },
-    {
       "path": "scripts/gates/check-cn-lost-classes-parts.cjs",
       "kind": "判据执行者",
       "reason": "类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败"
