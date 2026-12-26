@@ -5,6 +5,7 @@ import { sniffContentType } from "~/lib/media/mime-ext";
 import { casSha256FromSegments } from "~/lib/media/output-layout";
 import { artifactDiskPath, artifactUrl } from "~/lib/media/output-paths";
 import { serveFileResponse } from "~/server/lib/file-stream-response";
+import { auditPermissionDenied, createStorageAuthzContext } from "~/server/lib/storage-authz";
 import { requireRequestUser } from "~/server/auth/request-user";
 
 /**
@@ -19,7 +20,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ path?: Array<string> }> },
 ): Promise<Response> {
-  await requireRequestUser();
+  const user = await requireRequestUser();
 
   const { path: segments } = await params;
   if (!segments || segments.length === 0) {
@@ -36,11 +37,27 @@ export async function GET(
     return new Response("Forbidden", { status: 403 });
   }
 
+  if (user !== null) {
+    const authorizer = await createStorageAuthzContext(user.id);
+    const access = authorizer.checkArtifact(artifactUrl(segments.map(encodeURIComponent)));
+    if (!access.allowed) {
+      await auditPermissionDenied({
+        action: "view",
+        headers: req.headers,
+        objectId: sha256 ?? segments.join("/"),
+        objectType: "artifact",
+        path: "/api/generated",
+        projectId: access.projectId,
+        reason: access.reason,
+        role: access.role,
+        userId: user.id,
+      });
+      return new Response("Forbidden", { status: 403 });
+    }
+  }
+
   let contentType: string | undefined;
   if (isCas) {
-    if (sha256 === null) {
-      return new Response("Not found", { status: 404 });
-    }
     const head = await readHead(abs);
     if (head !== null) {
       contentType = sniffContentType(head) ?? "application/octet-stream";

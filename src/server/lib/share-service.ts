@@ -17,7 +17,8 @@ import { db } from "~/server/db";
 import { shareLink } from "~/server/db/schema";
 import { audit } from "~/server/lib/audit";
 import { sessionFor, signingSecret, type ShareLinkRow } from "./share-access";
-import { resolveShareTarget } from "./share-target";
+import { resolveShareTargetDetailed } from "./share-target";
+import { auditPermissionDenied } from "./storage-authz";
 
 export type { ShareLinkRow } from "./share-access";
 export type ShareLinkStatus = "active" | "expired" | "revoked";
@@ -100,10 +101,29 @@ export async function createShareLink(input: CreateShareLinkInput): Promise<{
   if (input.objectType === "review_package" && input.permission !== "download") {
     throw new ShareServiceError("评审包只支持可下载权限档，不支持仅预览");
   }
-  const target = await resolveShareTarget(input.userId, input.objectType, input.objectId);
-  if (!target) {
+  const resolution = await resolveShareTargetDetailed(
+    input.userId,
+    input.objectType,
+    input.objectId,
+  );
+  if (resolution.status === "denied") {
+    await auditPermissionDenied({
+      action: "view",
+      headers: input.headers,
+      objectId: resolution.info.objectId,
+      objectType: resolution.info.objectType,
+      path: "/share",
+      projectId: resolution.info.projectId,
+      reason: resolution.info.reason,
+      role: resolution.info.role,
+      userId: input.userId,
+    });
     throw new ShareServiceError("分享对象不存在或暂无可分享内容", "NOT_FOUND");
   }
+  if (resolution.status === "not_found") {
+    throw new ShareServiceError("分享对象不存在或暂无可分享内容", "NOT_FOUND");
+  }
+  const target = resolution.target;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
   const id = `shr_${randomUUID().replaceAll("-", "").slice(0, 16)}`;

@@ -9,22 +9,40 @@ import { NextRequest } from "next/server";
 import { Readable } from "node:stream";
 import type * as NodeFs from "node:fs";
 
-const { stat, open, createReadStream, createdStreams, readCalls, disk, userMock } = vi.hoisted(
-  () => ({
-    stat: vi.fn(),
-    open: vi.fn(),
-    createReadStream: vi.fn(),
-    /* 整档分支创建的 Node 流：断言「未消费 body 时也被释放」用它回读生命周期。 */
-    createdStreams: [] as Array<{ destroyed: boolean }>,
-    /* SAFETY: type assertion reviewed */
-    readCalls: [] as Array<{
-      length: number;
-      position: number;
-    }>,
-    disk: { bytes: Buffer.from("") },
-    userMock: vi.fn<() => Promise<{ id: string } | null>>(),
-  }),
-);
+const {
+  stat,
+  open,
+  createReadStream,
+  createdStreams,
+  readCalls,
+  disk,
+  userMock,
+  checkArtifactMock,
+  auditDeniedMock,
+} = vi.hoisted(() => ({
+  stat: vi.fn(),
+  open: vi.fn(),
+  createReadStream: vi.fn(),
+  /* 整档分支创建的 Node 流：断言「未消费 body 时也被释放」用它回读生命周期。 */
+  createdStreams: [] as Array<{ destroyed: boolean }>,
+  /* SAFETY: type assertion reviewed */
+  readCalls: [] as Array<{
+    length: number;
+    position: number;
+  }>,
+  disk: { bytes: Buffer.from("") },
+  userMock: vi.fn<() => Promise<{ id: string } | null>>(),
+  checkArtifactMock: vi.fn<
+    () => {
+      allowed: boolean;
+      projectId: string | null;
+      reason: string;
+      role: string | null;
+      seriesId: string | null;
+    }
+  >(),
+  auditDeniedMock: vi.fn(),
+}));
 
 vi.mock("fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
@@ -32,6 +50,23 @@ vi.mock("fs", async (importOriginal) => {
 });
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
+}));
+vi.mock("~/server/lib/storage-authz", () => ({
+  auditPermissionDenied: auditDeniedMock,
+  createStorageAuthzContext: () =>
+    Promise.resolve({
+      checkArtifact: checkArtifactMock,
+      checkProject: () => ({
+        allowed: true,
+        exists: true,
+        ownerUserId: "user-a",
+        projectId: "p",
+        reason: "allowed_owner",
+        role: "director",
+        seriesId: null,
+      }),
+      seriesIdForProject: () => null,
+    }),
 }));
 
 import { generatedRoot as generatedRootOf } from "~/lib/media/output-paths";
@@ -123,6 +158,15 @@ beforeEach(() => {
   disk.bytes = Buffer.from("");
   userMock.mockReset();
   userMock.mockResolvedValue({ id: "user-a" });
+  checkArtifactMock.mockReset();
+  checkArtifactMock.mockReturnValue({
+    allowed: true,
+    projectId: null,
+    reason: "unattributed",
+    role: null,
+    seriesId: null,
+  });
+  auditDeniedMock.mockReset();
   putFile("0123456789");
 });
 
@@ -142,6 +186,30 @@ describe("闸门顺序：每一种拒绝都发生在碰磁盘之前", () => {
     userMock.mockResolvedValueOnce(null);
     const res = await get(["t1", "a.png"]);
     expect(res.status).toBe(200);
+  });
+
+  it("跨系列产物无查看权限 → 403 + 写 permission_denied 审计且不碰磁盘", async () => {
+    checkArtifactMock.mockReturnValueOnce({
+      allowed: false,
+      projectId: "proj_other",
+      reason: "cross_series",
+      role: "observer",
+      seriesId: "series-other",
+    });
+    const res = await get(["objects", "sha256", "aa", "a".repeat(64)]);
+    expect(res.status).toBe(403);
+    expect(stat).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(auditDeniedMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "view",
+        objectType: "artifact",
+        path: "/api/generated",
+        projectId: "proj_other",
+        reason: "cross_series",
+        userId: "user-a",
+      }),
+    );
   });
 
   it("穿越出产物根 → 403 且不碰磁盘", async () => {
