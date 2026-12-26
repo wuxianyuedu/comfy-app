@@ -114,12 +114,13 @@ function readClassNameAssignment(/** @type {string} */ src, /** @type {number} *
   return null;
 }
 
-/** 找**本开标签自己的** `className=` 值区间（跳过 `{…}` 里的子表达式）。 */
-function classNameRange(
-  /** @type {string} */ src,
-  /** @type {number} */ from,
-  /** @type {number} */ to,
-) {
+/**
+ * 找**本开标签自己的** `className=` 值区间（跳过 `{…}` 里的子表达式）。
+ * @param {string} src 源码
+ * @param {number} from 起点
+ * @param {number} to 终点
+ */
+function classNameRange(src, from, to) {
   let i = from;
   while (i < to) {
     const ch = src[i];
