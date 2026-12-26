@@ -397,7 +397,7 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
-
+RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  *

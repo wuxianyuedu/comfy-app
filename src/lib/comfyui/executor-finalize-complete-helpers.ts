@@ -1,6 +1,6 @@
 /* sequential-await: 产物逐个下载并落盘，顺序写入同一目录且日志按序号输出 */
-import { promises as fs } from "node:fs";
 import path from "node:path";
+import { atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
 import type { collectOutputs, extractRuntimeParams } from "./executor-outputs";
 import { writeSuccessManifest } from "./executor-finalize-manifest";
 import { state, log, persistLogs, persistRawCli, forgetTaskFootprint } from "./runner-state";
@@ -55,7 +55,7 @@ export async function downloadArtifacts({
     const buf = await fetchArtifactBytes(getView, im);
     const ext = path.extname(im.filename) || ".png";
     const fname = `img_${i}${ext}`;
-    await fs.writeFile(path.join(dir, fname), buf);
+    await atomicWriteFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "image" });
     log(taskId, "info", `下载第 ${i + 1} 张图像`);
   }
@@ -64,7 +64,7 @@ export async function downloadArtifacts({
     const buf = await fetchArtifactBytes(getView, v);
     const ext = path.extname(v.filename) || ".mp4";
     const fname = `vid_${i}${ext}`;
-    await fs.writeFile(path.join(dir, fname), buf);
+    await atomicWriteFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "video" });
     log(taskId, "info", `下载第 ${i + 1} 个视频`);
   }
@@ -73,7 +73,7 @@ export async function downloadArtifacts({
     const buf = await fetchArtifactBytes(getView, a);
     const ext = path.extname(a.filename) || ".wav";
     const fname = `aud_${i}${ext}`;
-    await fs.writeFile(path.join(dir, fname), buf);
+    await atomicWriteFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "audio" });
     log(taskId, "info", `下载第 ${i + 1} 个音频`);
   }
@@ -82,14 +82,14 @@ export async function downloadArtifacts({
     const buf = await fetchArtifactBytes(getView, o);
     const ext = path.extname(o.filename) || ".bin";
     const fname = `file_${i}${ext}`;
-    await fs.writeFile(path.join(dir, fname), buf);
+    await atomicWriteFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "other" });
     log(taskId, "info", `下载第 ${i + 1} 个文件`);
   }
   // 文本产物（ShowText）：存成 .txt，结果可读可查。
   for (const [i, text] of texts.entries()) {
     const fname = `txt_${i}.txt`;
-    await fs.writeFile(path.join(dir, fname), text, "utf8");
+    await atomicWriteFile(path.join(dir, fname), text, "utf8");
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "text" });
     log(taskId, "info", `保存第 ${i + 1} 段文本`);
   }

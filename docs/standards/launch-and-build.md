@@ -1230,6 +1230,50 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
    > 日志：`log/current/launcher/drizzle-push-stdout/stderr.log`」——那是 `.ps1` 启动链的
    > 行为，`dev-launcher.mjs` 从未实现过（它只探哨兵表 `task`），已按实际改口径。
 
+### 2.3 存储根预检（产物根可配置，FR-TM-06）
+
+产物根从默认 `<appRoot>/generated` 扩展为可配置本机目录或已挂载 NAS 路径，URL 前缀
+`/api/generated/...` 与既有子层布局不变。**解析与预检只有一份实现**：
+`scripts/launcher-core/storage-root.mjs` —— Next / 执行器宿主经
+`src/lib/media/output-paths.ts` 的 `generatedRoot()` / `generatedPreviousRoots()` 取根，
+启动编排经 `scripts/launcher-core/preflight.mjs` 的 `checkStorageRoot()` 调
+`runStoragePreflight()`，两边共用同一优先级：`COMFYAPP_GENERATED_ROOT` >
+`<appRoot>/data/storage.json`（`root` / `previousRoots`）> 默认 `<appRoot>/generated`；
+相对路径一律按 `appRoot` 解析。`comfyapp://` 协议处理脚本
+（`scripts/devtools/comfyapp-open-folder.ps1`）同样读取该配置并接受主根与 `previousRoots`。
+
+**根校验与只读回退**：
+
+- 初始化标记为根目录下的 `.comfyapp-storage.json`（`kind: "comfyapp-storage"`、`version: 1`）。
+  默认根缺失或历史已有产物但尚无标记时，预检自动补标记；显式配置/迁移的目标根必须是
+  空目录或带合法标记的目录，**拒绝直接写入任意非空未标记目录**。
+- 新写只落主根；`artifactDiskPath()` 在主根找不到文件时按 `previousRoots` 只读回退，
+  `/api/generated/[...path]` 也走同一映射，因此换根后历史地址仍可读旧产物；越界地址仍返回
+  `null`。产物落盘走同目录临时文件 + 原子 rename（`atomicWriteFile` / `atomicCopyFile`）。
+- 切换根用 `pnpm storage:migrate --root <新根> [--from <旧根>]`：copy → 逐文件 sha256/size
+  校验 → 原子写 `data/storage.json`（把旧根记入 `previousRoots`）→ 保留旧根只读。
+  中断时配置不切换，重跑按迁移记录继续/修复并最终校验通过；配置已经切过时为幂等空转。
+  新根初始化可用 `pnpm storage:init <目录>`（Windows 薄壳 `scripts/devtools/storage-root.ps1`）。
+- SQLite 与 `data/` 仍留在本机，不随产物根迁到共享存储；不内置 NAS 协议客户端或云同步。
+  启动预检与迁移目标校验都要求存储根与 `<appRoot>/data/`、`DATABASE_URL`（SQLite 文件）路径不相交，
+  且 `DATABASE_URL` 不得是 UNC / 网络共享路径；迁移目标也不能与当前主根相互包含。
+
+**启动预检项**（`runStartupGates` 在起服务前调用；失败即写启动页并退 1）：
+
+| 检查                                                                        | 失败处理                                              | 告警 / 通过                                                        |
+| --------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| 解析存储根（配置损坏且无 env 恢复出口）                                     | 阻断，文案含配置路径与 `COMFYAPP_GENERATED_ROOT` 出口 | 有 env 覆盖时按 env 运行并念配置告警                               |
+| 显式配置根存在且为目录（挂载失联 / 未挂载）                                 | 阻断；**不静默回退本机默认根**                        | —                                                                  |
+| 初始化标记存在且合法（默认根按上自动初始化，历史默认根允许补标记）          | 阻断（未初始化 / 标记无效）                           | —                                                                  |
+| 存储根与 `data/`、`DATABASE_URL` 路径不相交；`DATABASE_URL` 非 UNC 网络路径 | 阻断（SQLite / `data/` 必须留在本机本地盘）           | —                                                                  |
+| 同目录临时文件写 + `fsync` + rename + 回读 + 清理                           | 阻断（不可写 / fsync 失败 / 原子 rename 不可用）      | 目录 `fsync` 仅 POSIX 尽力，Windows EPERM 不算失败；探针清理不残留 |
+| 剩余空间（`statfs` 可用时）                                                 | 低于 512 MiB 阻断                                     | 低于 2 GiB 记 WARN；读数失败显式记 WARN（不吞掉）                  |
+
+所有阻断文案都包含**当前存储根**与**手动恢复出口**（设置 `COMFYAPP_GENERATED_ROOT=<可写本机目录>`
+后重启，或修复 `data/storage.json` 的 `root` / `previousRoots`）。预检通过后编排日志记一行
+`存储根预检通过：<根>`；回归判据见 `tests/storage-root.test.ts`、`src/lib/media/output-paths.test.ts`
+与 `tests/artifact-layout-single-source.test.ts` 的跨语言配对。
+
 ## 3. 进程树管理规范
 
 ### 3.1 跨平台入口：`src/lib/process/kill-process-tree.ts`（Node 侧唯一收口）
@@ -4262,6 +4306,7 @@ sidecar」两种不同形态的失败。
 | 重生成 API 文档（TypeDoc → `docs/api/**`，按产物判成败）                                                                                        | `tools/docs/generate-api-docs.ps1`                                                                      | `scripts/docs/generate-api-docs.mjs`（`pnpm run docs`；跑 + 验 + 重试的唯一实现 `scripts/docs/typedoc-run.mjs`，`scripts/gates/check-docs-api.cjs` 用的是同一份）                                                                                                                                                                                                                                                                                                                                                            |
 | 端口推导跨语言自检                                                                                                                              | `scripts/gates/check-app-port-vectors.ps1`                                                              | `scripts/gates/check-app-port-vectors.cjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 生成 / 补齐 `.env`                                                                                                                              | `scripts/devtools/prepare-local-run.ps1`（第 4 步）                                                     | `scripts/devtools/env-init.mjs`（`pnpm env:init`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 存储根初始化 / 一次性迁移（FR-TM-06）                                                                                                           | `scripts/devtools/storage-root.ps1`（薄壳 → 调用 .mjs）                                                 | `scripts/devtools/storage-root.mjs`（`pnpm storage:init <目录>` / `pnpm storage:migrate --root <新根> [--from <旧根>]`；迁移 copy → 校验 → 原子切配置 → 旧根只读）                                                                                                                                                                                                                                                                                                                                                           |
 | 建库（Drizzle 表结构同步）                                                                                                                      | `scripts/devtools/prepare-local-run.ps1`（前置）/ 编排器预检                                            | `scripts/db/db-push.mjs`（`pnpm db:push`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | comfy-cli 的 Python venv（建 / 升级 / 节流，#2197 前只有 Windows 侧）                                                                           | `scripts/devtools/setup-comfy-cli-venv.ps1`（薄壳 → 调用 .mjs）                                         | `scripts/devtools/setup-comfy-cli-venv.mjs`（`pnpm setup:comfy-cli-venv`；解释器下限唯一定义在 `scripts/ci/ci-env-probe.mjs` 的 `PYTHON_MIN_VERSION`）                                                                                                                                                                                                                                                                                                                                                                       |
 | 节点镜像的操作计划（造镜像 / 装进宿主机 / 钉身份，装机提速）                                                                                    | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并给出读数）                                      | `scripts/ci/ci-image-plan.mjs`（`pnpm ci:image-plan`，契约测试 `tests/ci-image-plan.test.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                               |

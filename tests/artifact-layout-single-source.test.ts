@@ -176,6 +176,13 @@ describe("产物布局单一出处（台账 A8 第二段）", () => {
      * 那种偏移一位的错法，段数一样，只有按 $PSScriptRoot 真解析一次才露出来。 */
     const resolved = path.resolve(scriptsDir, "devtools", ...segments!);
     expect(resolved).toBe(generatedRoot(path.resolve(scriptsDir, "..")));
+    /* 存储根可配置后，PowerShell 侧也必须读同一份 data/storage.json 并接受
+     * previousRoots（否则换根后 comfyapp:// 打开历史产物目录会被第二道闸拒绝）。 */
+    expect(ps1, "ps1 未读取 data/storage.json（换根后无法打开新根内的产物目录）").toContain(
+      'Join-Path (Join-Path $appRoot "data") "storage.json"',
+    );
+    expect(ps1, "ps1 未接受只读回退根 previousRoots").toContain("previousRoots");
+    expect(ps1, "ps1 未按 COMFYAPP_GENERATED_ROOT 优先").toContain("COMFYAPP_GENERATED_ROOT");
   });
 
   it("成对判据自身可反证：旧的「拼好的 Windows 字面量」写法会被照出来", () => {

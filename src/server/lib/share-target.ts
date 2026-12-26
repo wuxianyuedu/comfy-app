@@ -5,7 +5,7 @@ import path from "node:path";
 import { and, eq } from "drizzle-orm";
 
 import { productionRepository } from "~/lib/core/repository-production";
-import { artifactDiskPath, generatedRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
+import { artifactDiskPath, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isShareObjectType, type ShareObjectType } from "~/lib/share-token/token";
 import { db } from "~/server/db";
 import { filmProject, filmShot } from "~/server/db/schema";
@@ -30,7 +30,7 @@ export function resolveShareMediaPath(raw: string): string | null {
     return null;
   }
   const abs = path.resolve(raw);
-  return isWithinGeneratedRoot(abs, generatedRoot()) ? abs : null;
+  return isWithinGeneratedRoot(abs) ? abs : null;
 }
 
 async function isFile(filePath: string): Promise<boolean> {

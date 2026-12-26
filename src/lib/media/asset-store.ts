@@ -146,7 +146,9 @@ async function publishBufferObject(
  * 返回 `null` 的三种情况由调用点处置（统一按「入库失败」跳过或回滚）：来源地址
  * 解析不出来（不是产物地址）、解析结果越出产物根、磁盘上没有这个文件。
  * `assetId` 只为兼容既有调用签名保留：CAS 不再按资产 id 分目录，也不双写旧
- * `generated/assets/<assetId>/`。
+ * `generated/assets/<assetId>/`。来源地址经 `artifactDiskPath` 解析，可读主根与
+ * 只读 `previousRoots` 里的历史产物；写入目标始终是主根 `generatedRoot()` 下的
+ * CAS 对象，不回写旧根。
  */
 export async function copyIntoAssetStore(
   sourceUrl: string,

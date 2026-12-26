@@ -146,6 +146,8 @@ const ALLOWED_SCRIPTS = new Set([
   // ——「双击没反应」而本地开发一切照旧。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/downstream.mjs",
   "launcher-core/preflight.mjs",
+  "launcher-core/storage-preflight.mjs",
+  "launcher-core/storage-root.mjs",
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
   "launcher-core/port-reap.mjs",
@@ -200,10 +202,8 @@ const ALLOWED_SCRIPTS = new Set([
   "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ]);
-
 /** Next 自带运行时脚本目录（相对产物根）。 */
 const RUNTIME_DIR = "node_modules/next/dist/compiled/next-server";
-
 /**
  * 两层产物各自允许的**顶层条目**（默认拒绝，ISSUE #1217）。
  *

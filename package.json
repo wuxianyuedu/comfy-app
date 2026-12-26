@@ -20,6 +20,8 @@
     "db:push": "node scripts/db/db-push.mjs",
     "env:init": "node scripts/devtools/env-init.mjs",
     "env:preflight": "node scripts/devtools/env-preflight-cli.mjs",
+    "storage:init": "node scripts/devtools/storage-root.mjs init",
+    "storage:migrate": "node scripts/devtools/storage-root.mjs migrate",
     "doctor": "node scripts/doctor/doctor.mjs",
     "doctor:env": "node scripts/doctor/doctor.mjs",
     "check:toolchain": "node scripts/gates/check-pnpm-available.mjs",
