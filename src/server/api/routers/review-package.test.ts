@@ -554,7 +554,7 @@ describe("reviewPackage 路由", () => {
           row.event === "permission_denied" &&
           row.objectId === foreignUrl &&
           row.userId === USER_ID &&
-          row.meta.includes("cross_series"),
+          row.meta?.includes("cross_series") === true,
       ),
     ).toBe(true);
   });

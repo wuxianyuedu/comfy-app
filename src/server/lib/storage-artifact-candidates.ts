@@ -4,7 +4,7 @@
  */
 import "server-only";
 
-import { casSha256FromSegments } from "~/lib/media/output-layout";
+import { ARTIFACT_URL_PREFIX, casSha256FromSegments } from "~/lib/media/output-layout";
 import type { ArtifactCandidate, ArtifactContext, ArtifactRef } from "./storage-authz-types";
 
 function decodeLenient(value: string): string {
@@ -17,7 +17,7 @@ function decodeLenient(value: string): string {
 
 export function buildArtifactRef(url: string): ArtifactRef {
   const pathname = (url.split(/[?#]/)[0] ?? "").replaceAll("\\", "/");
-  const marker = "/api/generated/";
+  const marker = `${ARTIFACT_URL_PREFIX}/`;
   const markerIndex = pathname.indexOf(marker);
   let relative = pathname.replace(/^\/+/u, "");
   if (markerIndex !== -1) {

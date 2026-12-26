@@ -112,7 +112,7 @@ export async function createShareLink(input: CreateShareLinkInput): Promise<{
       headers: input.headers,
       objectId: resolution.info.objectId,
       objectType: resolution.info.objectType,
-      path: "/share.create",
+      path: "/share",
       projectId: resolution.info.projectId,
       reason: resolution.info.reason,
       role: resolution.info.role,
