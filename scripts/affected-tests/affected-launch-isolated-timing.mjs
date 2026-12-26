@@ -112,8 +112,8 @@ export function recordBatchTiming({ readings, cwd, merge }) {
  * 只剩一句「规划成了没有」。
  *
  * @param {string[]} files 段裁过的清单
- * @param {{order: (files: string[], ledger: Map<string, unknown>) => string[],
- *   readLedger: (root: string) => Map<string, unknown>,
+ * @param {{order: (files: string[], ledger: Map<string, {ms:number,source:"batch"|"isolated"}>) => string[],
+ *   readLedger: (root: string) => Map<string, {ms:number,source:"batch"|"isolated"}>,
  *   plan: (files: string[]) => {kind: "fixed" | "affected", files: string[]}[],
  *   cwd: string}} deps 全部注入（用例不读真台账）
  * @returns {{ok: true, files: string[], chunks: {kind: string, files: string[]}[]} |
