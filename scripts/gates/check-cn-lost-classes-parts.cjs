@@ -1,5 +1,3 @@
-// @ts-nocheck -- 类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败
-
 /**
  * 抠某个变体的类串（`variant: { name: "…" }` 里那一串）。
  *
@@ -31,13 +29,13 @@ function variantSegment(text, variant) {
     return null;
   }
   const decl = new RegExp(`const\\s+${id[0]}\\s*=\\s*\\n?\\s*["']([^"']+)["']`).exec(text);
-  return decl ? decl[1] : null;
+  return decl?.[1] ?? null;
 }
 
 /* ── 采集：视图里的类串片段 ─────────────────────────────────────────── */
 
 /** 从 `from` 处的引号起吃掉一整串（模板串要吃平衡的 `${…}`），返回结束下标。 */
-function skipString(src, from) {
+function skipString(/** @type {string} */ src, /** @type {number} */ from) {
   const quote = src[from];
   let i = from + 1;
   while (i < src.length) {
@@ -73,7 +71,7 @@ function skipString(src, from) {
 }
 
 /** 从 `start`（`{` 起点）吃下一对平衡花括号，返回 `}` 之后的下标。 */
-function skipBraces(src, start) {
+function skipBraces(/** @type {string} */ src, /** @type {number} */ start) {
   let i = start;
   let depth = 0;
   while (i < src.length) {
@@ -96,7 +94,7 @@ function skipBraces(src, start) {
 }
 
 /** 跳过空白 / 换行 / 制表符。 */
-function skipBlankSpace(src, i) {
+function skipBlankSpace(/** @type {string} */ src, /** @type {number} */ i) {
   let k = i;
   while (src[k] === " " || src[k] === "\n" || src[k] === "\t") {
     k += 1;
@@ -105,7 +103,7 @@ function skipBlankSpace(src, i) {
 }
 
 /** 解析 `=` 之后的值区间（引号串或花括号表达式；其余形态返回 null）。 */
-function readClassNameAssignment(src, k) {
+function readClassNameAssignment(/** @type {string} */ src, /** @type {number} */ k) {
   const ch2 = src[k];
   if (ch2 === '"' || ch2 === "'" || ch2 === "`") {
     return { start: k, end: skipString(src, k) };
@@ -117,7 +115,11 @@ function readClassNameAssignment(src, k) {
 }
 
 /** 找**本开标签自己的** `className=` 值区间（跳过 `{…}` 里的子表达式）。 */
-function classNameRange(src, from, to) {
+function classNameRange(
+  /** @type {string} */ src,
+  /** @type {number} */ from,
+  /** @type {number} */ to,
+) {
   let i = from;
   while (i < to) {
     const ch = src[i];
@@ -140,7 +142,7 @@ function classNameRange(src, from, to) {
 }
 
 /** 类串压成一行给人读（输出用，不参与判定）。 */
-function compact(text) {
+function compact(/** @type {string} */ text) {
   return text.replaceAll(/\s+/g, " ").trim().slice(0, 120);
 }
 
@@ -156,12 +158,16 @@ function compact(text) {
 const GROUPED = /(?:^|:)(?:in-)?data-\[slot=button-group\]/;
 
 /** 类 token 是不是「拼不出来 / 有意覆盖」的那一类（放行）。 */
-function isExemptToken(token) {
+function isExemptToken(/** @type {string} */ token) {
   return token.includes("${") || token.includes("!") || GROUPED.test(token);
 }
 
 /** `a` 与 `b` 两个 token 落不落在同一个冲突组（问合并器：换序结果不同即同组）。 */
-function sameGroup(cn, a, b) {
+function sameGroup(
+  /** @type {(...inputs: unknown[]) => string} */ cn,
+  /** @type {string} */ a,
+  /** @type {string} */ b,
+) {
   if (a === b) {
     return true;
   }
@@ -171,13 +177,16 @@ function sameGroup(cn, a, b) {
 }
 
 /** 片段自己内部（同一遍合并里）就吃掉某个 token 的那些 —— 与基类无关。 */
-function intraSnippets(cn, snippet) {
+function intraSnippets(
+  /** @type {(...inputs: unknown[]) => string} */ cn,
+  /** @type {string} */ snippet,
+) {
   const tokens = snippet.split(/\s+/).filter(Boolean);
   if (tokens.length < 2) {
     return [];
   }
   const kept = new Set(cn(snippet).split(/\s+/).filter(Boolean));
-  return tokens.filter((t) => !isExemptToken(t) && !kept.has(t));
+  return tokens.filter((/** @type {string} */ t) => !isExemptToken(t) && !kept.has(t));
 }
 
 /**
@@ -203,12 +212,16 @@ function intraSnippets(cn, snippet) {
  * `h-*` / `size-*` 互相同组，判据比的是「这个类跟**别的档**冲不冲突」，
  * 而实际渲染只选一档。对照面必须等于**会渲染的那一条**。
  *
- * @param {(…inputs: unknown[]) => string} cn
+ * @param {(...inputs: unknown[]) => string} cn
  * @param {string} base 基串 + 该 variant + `size: "default"` 的类串
  * @param {string} snippet 调用处的一段静态类串
  * @returns {{lost: string[], winners: Record<string, string[]>} | null} 没被吞 ⇒ null
  */
-function lostVsBase(cn, base, snippet) {
+function lostVsBase(
+  /** @type {(...inputs: unknown[]) => string} */ cn,
+  /** @type {string} */ base,
+  /** @type {string} */ snippet,
+) {
   const tokens = snippet.split(/\s+/).filter(Boolean);
   const usable = tokens.filter((t) => !isExemptToken(t));
   if (usable.length < 2) {
@@ -217,7 +230,7 @@ function lostVsBase(cn, base, snippet) {
     return null;
   }
   const merged = new Set(cn(base, snippet).split(/\s+/).filter(Boolean));
-  const lost = usable.filter((t) => !merged.has(t));
+  const lost = usable.filter((/** @type {string} */ t) => !merged.has(t));
   if (lost.length === 0) {
     return null;
   }
@@ -228,7 +241,11 @@ function lostVsBase(cn, base, snippet) {
         .split(/\s+/)
         .filter(Boolean),
     );
-    winners[l] = tokens.filter((t) => t !== l && survived.has(t) && sameGroup(cn, t, l));
+    Object.assign(winners, {
+      [String(l)]: tokens.filter(
+        (/** @type {string} */ t) => t !== l && survived.has(t) && sameGroup(cn, t, l),
+      ),
+    });
   }
   return { lost, winners };
 }
@@ -252,7 +269,10 @@ function declaredVariant(src, from, to) {
   return name ? [name] : null;
 }
 
-/** 对一个 className 片段收集三类命中（自冲突 / 被后段吞 / 被基元吞）。 */
+/**
+ * 对一个 className 片段收集三类命中（自冲突 / 被后段吞 / 被基元吞）。
+ * @param {{cn:(...inputs: unknown[])=>string,bases:Map<string,string>,text:string,tag:string,matchIndex:number,end:number,pieces:Array<{at:number,text:string}>,across:Map<number,Set<string>>,push:(x:any)=>void}} param0
+ */
 function collectPieceFindings({ cn, bases, text, tag, matchIndex, end, pieces, across, push }) {
   for (const [index, piece] of pieces.entries()) {
     const snippet = compact(piece.text);
