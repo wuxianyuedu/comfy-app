@@ -71,7 +71,7 @@ function extractClauses(doc, text) {
       para.push(lines[j] ?? "");
       j += 1;
     }
-    out.push({ doc, section, line: i + 1, kind: m?.groups?.kind ?? "", text: para.join("\n") });
+    out.push({ doc, section, line: i + 1, kind: m.groups?.kind ?? "", text: para.join("\n") });
     i = j - 1;
   }
   return out;
@@ -132,7 +132,7 @@ function judgeClauses(
       matched.add(k);
     }
   }
-  for (const [k, entry] of /** @type {Map<string, any>} */ (ledgerByKey)) {
+  for (const [k, entry] of ledgerByKey) {
     if (matched.has(k)) {
       continue;
     }
