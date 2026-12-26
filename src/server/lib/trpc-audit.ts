@@ -38,7 +38,8 @@ function sanitize(value: unknown, depth = 0): unknown {
   return out;
 }
 
-type Snapshot = Record<string, unknown>;
+/** 变更前后的项目快照（脱敏后的扁平记录）。 */
+export type Snapshot = Record<string, unknown>;
 
 export async function resolveMutationProjectId(input: unknown): Promise<string | null> {
   if (!isRecord(input)) {
