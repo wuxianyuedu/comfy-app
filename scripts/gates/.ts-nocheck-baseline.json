@@ -95,11 +95,6 @@
       "reason": "提交门槛脚本：类型层「声明 ⇄ 执行者」的判定档（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/check-type-assertion-executor.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:类型层断言的**执行者**在场(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-ui-logic-separation.cjs",
       "kind": "判据执行者",
       "reason": "UI/逻辑分离判据（供 .githooks/pre-commit 调用）"
