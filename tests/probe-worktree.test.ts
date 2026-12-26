@@ -9,13 +9,21 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGateRepo, type GateRepo, type GateRepoHandle } from "./helpers/gate-repo.ts";
-import { createProbeTree, type ProbeTree } from "./helpers/probe-worktree.ts";
+import {
+  createProbeTree,
+  disposeActiveProbeTrees,
+  type ProbeTree,
+} from "./helpers/probe-worktree.ts";
 
 /** 夹具只需要一个「存在的最小 git 仓」，不跑任何判据脚本 —— 这份 script 只用来落 `scripts/` 那格。 */
 const FIXTURE_SCRIPT = "gates/check-doc-references.cjs";
 
 function worktreeLines(cwd: string): string {
   return execFileSync("git", ["worktree", "list"], { cwd, encoding: "utf8" });
+}
+
+function asGitPath(p: string): string {
+  return p.replaceAll("\\", "/");
 }
 
 describe("createProbeTree —— 一次性克隆带进工作树的脏，且不留登记", () => {
@@ -85,7 +93,6 @@ describe("createProbeTree —— 一次性克隆带进工作树的脏，且不�
     /* 比较一律用**规范化后的完整路径**：`git worktree list` 在 Windows 上打的是
      * `G:/Temp/...` 形，而 Node 给的是反斜杠形。也不要拿 "tree" 这种子串去认 ——
      * 夹具路径本身就叫 `…-gate-XXXX`，那一句会恒真（本文件第一版就是这么写的）。 */
-    const asGitPath = (p: string): string => p.replaceAll("\\", "/");
     const listed = worktreeLines(fixture.repo.dir);
     expect(listed).toContain(asGitPath(dir));
     tree.dispose();
@@ -108,8 +115,10 @@ describe("createProbeTree —— 一次性克隆带进工作树的脏，且不�
     const before = worktreeLines(fixture.repo.dir);
     expect(() =>
       createProbeTree(fixture.repo.dir, {
-        copyFile: () => {
-          throw new Error("注入的落盘失败");
+        io: {
+          copyFile: () => {
+            throw new Error("注入的落盘失败");
+          },
         },
       }),
     ).toThrow(/注入的落盘失败/);
@@ -128,5 +137,48 @@ describe("createProbeTree —— 一次性克隆带进工作树的脏，且不�
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
+  });
+
+  it("④ 稀疏检出只物化点名路径，并保留目录存在性", () => {
+    const sparseFixture = createGateRepo({
+      script: FIXTURE_SCRIPT,
+      setup: (repo: GateRepo) => {
+        repo.git("init", "-q", "-b", "master", ".");
+      },
+      files: {
+        "docs/kept.md": "# 稀疏检出里要读的文档\n",
+        "src/heavy/big.ts": "export const big = true;\n",
+        "tests/kept.test.ts": "export const kept = true;\n",
+      },
+    });
+    sparseFixture.repo.git("add", "-A");
+    sparseFixture.repo.commit("base");
+    const sparseTree = createProbeTree(sparseFixture.repo.dir, {
+      sparse: {
+        dirs: ["docs"],
+        files: ["tests/kept.test.ts"],
+        ensureDirs: ["src/components"],
+      },
+    });
+    try {
+      expect(readFileSync(join(sparseTree.dir, "docs/kept.md"), "utf8")).toContain(
+        "稀疏检出里要读的文档",
+      );
+      expect(existsSync(join(sparseTree.dir, "tests/kept.test.ts"))).toBe(true);
+      expect(existsSync(join(sparseTree.dir, "src/heavy/big.ts"))).toBe(false);
+      expect(existsSync(join(sparseTree.dir, "src/components"))).toBe(true);
+    } finally {
+      sparseTree.dispose();
+      sparseFixture.dispose();
+    }
+  });
+
+  it("⑤ 兜底清理会注销并删掉未走 dispose 的探针", () => {
+    const fallbackTree = createProbeTree(fixture.repo.dir);
+    const dir = fallbackTree.dir;
+    expect(existsSync(dir)).toBe(true);
+    disposeActiveProbeTrees();
+    expect(existsSync(dir)).toBe(false);
+    expect(worktreeLines(fixture.repo.dir)).not.toContain(asGitPath(dir));
   });
 });
