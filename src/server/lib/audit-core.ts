@@ -57,7 +57,8 @@ export type AuditDetails = {
   runId?: string | null;
 };
 
-type AuditExecutor = Pick<typeof AppDb, "insert">;
+/** 审计写入用的执行器（只取 insert）。 */
+export type AuditExecutor = Pick<typeof AppDb, "insert">;
 
 function toJsonText(value: unknown): string | null {
   if (value === undefined || value === null) {
