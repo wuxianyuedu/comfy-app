@@ -9,17 +9,22 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 const ROOT = process.cwd();
-const remoteCapability = JSON.parse(
+
+const remoteCapabilitySchema = z.object({
+  identifier: z.string(),
+  local: z.boolean().optional(),
+  permissions: z.array(z.string()),
+  remote: z.object({ urls: z.array(z.string()).optional() }).optional(),
+  windows: z.array(z.string()),
+});
+
+const parsedRemoteCapability: unknown = JSON.parse(
   readFileSync(join(ROOT, "src-tauri", "capabilities", "remote.json"), "utf8"),
-) as {
-  identifier: string;
-  local?: boolean;
-  permissions: Array<string>;
-  remote?: { urls?: Array<string> };
-  windows: Array<string>;
-};
+);
+const remoteCapability = remoteCapabilitySchema.parse(parsedRemoteCapability);
 const libRs = readFileSync(join(ROOT, "src-tauri", "src", "lib.rs"), "utf8");
 
 describe("远程 capability 按运行期精确 origin 收窄", () => {
