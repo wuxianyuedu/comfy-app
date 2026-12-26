@@ -25,11 +25,6 @@
       "reason": "`pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）"
     },
     {
-      "path": "scripts/gates/check-a11y-rules.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-app-port-vectors.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
