@@ -9,7 +9,7 @@
  *
  * 三段都是**纯函数**：入参是调用点已经算好的东西（文件清单 / 每块的判决记录 / 预算），
  * 不读盘、不起进程、不读时钟 —— 于是用例能逐字钉住每一档文案
- * （`tests/hook-affected-launch.test.ts`）。
+ * （`tests/affected-launch/（按 describe 组拆分的多份）`）。
  */
 
 /**
