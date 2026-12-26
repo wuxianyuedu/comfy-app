@@ -295,11 +295,12 @@ function readBaseline() {
   return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 }
 
-function writeBaseline(
-  /** @type {any} */ m,
-  /** @type {string | undefined} */ note,
-  /** @type {string | null | undefined} */ rev,
-) {
+/**
+ * @param {any} m 度量结果
+ * @param {string | undefined} note 备注
+ * @param {string | null | undefined} rev 修订号
+ */
+function writeBaseline(m, note, rev) {
   const payload = {
     generatedAt: new Date().toISOString().slice(0, 10),
     note:
