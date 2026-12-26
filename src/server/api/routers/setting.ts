@@ -27,7 +27,6 @@ import {
   DRIZZLE_STUDIO_DEFAULT_PORT,
 } from "~/lib/drizzle-studio/lifecycle";
 import {
-  createAppDataBackup,
   createBackup,
   importBackupFromDirectory,
   listAppDataBackupSets,
@@ -363,14 +362,15 @@ export const settingRouter = createTRPCRouter({
     };
   }),
 
-  /** 立即做一份备份（手动档）。失败**如实返回**原因而不是抛 —— 备份失败是
-   *  可预期的一档（磁盘满 / 库被独占），界面上要能看见「为什么没成」。
-   *  本机应用数据随同一刻备份（#3732）：数据库那份失败时应用数据照常备份
-   *  （两份独立），原因各自带回去。 */
+  /** 立即做一份完整备份（手动档：数据库 + 应用数据 + 共享 CAS 素材 + manifest）。
+   *  失败**如实返回**原因而不是抛 —— 备份失败是可预期的一档（磁盘满 / 库被独占），
+   *  界面上要能看见「为什么没成」；任一环节失败都不留下半个快照。 */
   backupCreate: authedProcedure.mutation(() => {
-    const db = createBackup(process.cwd());
-    const appData = createAppDataBackup(process.cwd());
-    return { ...db, appData };
+    const result = createBackup(process.cwd());
+    if (!result.ok) {
+      return { ...result, appData: { ok: false as const, nothing: true as const } };
+    }
+    return { ...result, appData: result.appData ?? { ok: false as const, nothing: true as const } };
   }),
 
   /** 请求从某一份备份恢复：**只写标记**，真正换文件在下次启动。

@@ -1925,6 +1925,18 @@
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     },
+    "backup-cas.mjs": {
+      "what": "共享 CAS 素材备份对象库实现（只复制缺失 blob、校验与回填），由 db-backup-core.mjs 与 backup-snapshot.mjs / backup-manifest.mjs 静态 import",
+      "why": "模块件：被备份核心与快照发布模块静态 import，没有独立命令行入口或门禁判决。"
+    },
+    "backup-manifest.mjs": {
+      "what": "备份快照 manifest 读写校验、未引用 CAS 对象显式清理与跨目录导入实现，由 db-backup-core.mjs / backup-snapshot.mjs / app-data-backup.mjs 静态 import",
+      "why": "模块件：被备份核心与恢复 / 导入入口静态 import，本身没有独立命令行入口或门禁判决。"
+    },
+    "backup-snapshot.mjs": {
+      "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
+      "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
+    },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
