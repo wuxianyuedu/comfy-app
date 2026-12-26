@@ -1,0 +1,3 @@
+## Added
+
+- **Sentry release / source map 上传接线（台账 P0-4 / 7162）**：`next.config.js` 外包 `withSentryConfig`（从 `@sentry/nextjs/config` 导入以兼容 ESM），release 恒取 git sha（SDK 的 `getGitRevision()`，不取 package.json version）；无 `SENTRY_AUTH_TOKEN` 时整条上传链 no-op、有 token 时上传后删 `.map`；两端 `Sentry.init` 补 `release`（`process.env._sentryRelease`）与 `initialScope.tags.app`。`scripts/standalone-private-inputs.mjs` 新增 `stripSourceMaps` 按后缀兜底删 `.map`，`build-desktop.mjs` 分发卫生段调用，确保 `.map` 不随桌包出厂（§7.3）。`.env.example` 补 `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` 空位（真 token 只入本机 .env / CI secret，不入库）。补测试与 PRODUCTION-GAPS / 10 章口径更新。

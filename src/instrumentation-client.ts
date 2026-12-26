@@ -92,6 +92,9 @@ if (dsn) {
   Sentry.init({
     dsn,
     environment: process.env.NODE_ENV,
+    /* release 由 withSentryConfig 构建期注入为 git sha，SDK 自动读取，与上传的 source map
+     * 发布标识一致（不取 package.json 的 version，见 launch-and-build §7.3）。 */
+    initialScope: { tags: { app: "comfy-app-t3" } },
     /* 与服务端同口径：生产按 10% 采样，开发/测试不上报。 */
     tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 0,
     beforeSend(event) {
