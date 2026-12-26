@@ -12,8 +12,8 @@ import { ModelTestCatalogNotice } from "./ModelTestCatalogNotice";
 import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
 import { SectionCard } from "./ModelTestSectionCard";
 import { ModelTestTree } from "./ModelTestTree";
-import { useModelTest } from "./hooks/use-model-test";
-import { useModelTestTree } from "./hooks/use-model-test-tree";
+import type { useModelTest } from "./hooks/use-model-test";
+import type { useModelTestTree } from "./hooks/use-model-test-tree";
 import {
   MODEL_TEST_KIND_LABELS,
   type ModelTestKind,

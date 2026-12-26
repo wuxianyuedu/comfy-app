@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 批量删除串行逐条（SQLite 单写者），逐条汇总成败不能并发吞错 */
 
 /**
  * 资产库删除逻辑层（单删确认 + 批量串行删除）：从 `useAssetLibrary` 拆出，

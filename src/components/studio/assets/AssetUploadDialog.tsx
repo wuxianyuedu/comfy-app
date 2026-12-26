@@ -22,6 +22,7 @@ import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { SelectChip } from "~/components/ui/select-chip";
+import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
 import { cn } from "~/lib/utils";
 
@@ -84,7 +85,7 @@ export const AssetUploadDialog = ({
   const [projectId, setProjectId] = useState("");
   const [categoryState, setCategoryState] = useState<AssetCategoryKey>(category);
   const [subdirState, setSubdirState] = useState(subdir ?? "");
-  const [submitting, setSubmitting] = useState(false);
+  const { busy, run } = useBusyAction();
   const activeProject = projects.find((project) => project.id === projectId) ?? null;
   const canSubmit = canSubmitUpload({
     fileCount: files.length,
@@ -92,28 +93,27 @@ export const AssetUploadDialog = ({
     projectId,
     scope: scopeState,
   });
-  const busy = uploading || submitting;
+  const isBusy = uploading || busy;
   const summary = uploadDialogSummary(files);
 
   const submit = () => {
-    if (!canSubmit || busy || submitting) {
+    if (!canSubmit || uploading || busy) {
       return;
     }
-    setSubmitting(true);
-    void onConfirm({
-      category: categoryState,
-      ...(scopeState === "project" ? { projectId } : {}),
-      scope: scopeState,
-      subdir: subdirState.trim() === "" ? null : subdirState.trim(),
-    }).finally(() => {
-      setSubmitting(false);
-    });
+    void run(() =>
+      onConfirm({
+        category: categoryState,
+        ...(scopeState === "project" ? { projectId } : {}),
+        scope: scopeState,
+        subdir: subdirState.trim() === "" ? null : subdirState.trim(),
+      }),
+    );
   };
 
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next && !busy) {
+        if (!next && !isBusy) {
           onClose();
         }
       }}
@@ -249,7 +249,7 @@ export const AssetUploadDialog = ({
         <div className="flex items-center justify-end gap-2.5">
           <Button
             className="rounded-lg px-4"
-            disabled={busy}
+            disabled={isBusy}
             onClick={onClose}
             size="xs"
             variant="outline"
@@ -258,12 +258,12 @@ export const AssetUploadDialog = ({
           </Button>
           <Button
             className="rounded-lg px-4"
-            disabled={!canSubmit || busy}
+            disabled={!canSubmit || isBusy}
             onClick={submit}
             size="xs"
           >
             <Upload aria-hidden className="size-4" data-icon="inline-start" />
-            {busy ? "上传中…" : `上传 ${String(files.length)} 个文件`}
+            {isBusy ? "上传中…" : `上传 ${String(files.length)} 个文件`}
           </Button>
         </div>
       </DialogContent>

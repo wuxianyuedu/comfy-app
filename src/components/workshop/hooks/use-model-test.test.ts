@@ -837,7 +837,7 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 已订阅 SSE" });
       handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
-      handlers.onSettled?.({ ok: true });
+      handlers.onSettled({ ok: true });
       return () => undefined;
     });
     const { result } = renderModelTest();
@@ -907,7 +907,7 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     startLocalGenerateMock.mockResolvedValue("task-abcd1234");
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
-      handlers.onSettled?.({ ok: true });
+      handlers.onSettled({ ok: true });
       return () => undefined;
     });
     const { result } = renderModelTest();
@@ -1962,7 +1962,7 @@ describe("useModelTest：工作流原生 IO", () => {
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 原生 IO" });
       handlers.onOutput?.({ kind: "image", url: "http://local/native.png" });
-      handlers.onSettled?.({ ok: true });
+      handlers.onSettled({ ok: true });
       return () => undefined;
     });
     const { result } = renderModelTest();

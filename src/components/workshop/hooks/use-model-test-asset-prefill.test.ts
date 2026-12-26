@@ -294,7 +294,7 @@ describe("useModelTest：资产快照预填（FR-AL-04）", () => {
     startLocalGenerateMock.mockResolvedValue("task-asset-1");
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onOutput?.({ kind: "image", url: "http://local/asset.png" });
-      handlers.onSettled?.({ ok: true });
+      handlers.onSettled({ ok: true });
       return () => undefined;
     });
     const assetPayload: ModelTestRetryPayload = {
@@ -330,7 +330,7 @@ describe("useModelTest：资产快照预填（FR-AL-04）", () => {
         negativePrompt: "模糊",
         prompt: "赛博朋克城市夜景",
         seed: 731_030_653_625_918,
-        size: expect.objectContaining({ ratio: "16:9 横屏" }),
+        size: { clarity: "1k", multiple: 64, ratio: "16:9 横屏" },
       }),
       "T2I",
       undefined,
@@ -353,7 +353,7 @@ describe("useModelTest：资产快照预填（FR-AL-04）", () => {
         negativePrompt: "模糊",
         prompt: "赛博朋克城市夜景",
         seed: 731_030_653_625_919,
-        size: expect.objectContaining({ ratio: "16:9 横屏" }),
+        size: { clarity: "1k", multiple: 64, ratio: "16:9 横屏" },
       }),
       "T2I",
       undefined,

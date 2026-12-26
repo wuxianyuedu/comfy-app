@@ -56,16 +56,18 @@ const PARAM_MAP = {
   },
 };
 
+const ASSET_PARAMS: Record<string, unknown> = {
+  seed: 871_224_519,
+  workflow: "wf-1",
+  workflowInputs: [{ name: "aspect_ratio", nodeId: "4", value: "16:9" }],
+};
+
 const ASSET: AssetRegenerateAssetInput = {
   id: "asset-1",
   mediaType: "image",
   name: "雨夜街景.png",
   negativePrompt: "模糊",
-  params: {
-    seed: 871_224_519,
-    workflow: "wf-1",
-    workflowInputs: [{ name: "aspect_ratio", nodeId: "4", value: "16:9" }],
-  },
+  params: ASSET_PARAMS,
   prompt: "霓虹雨夜的赛博朋克街景",
   sourceTaskId: "task-1",
   workflowName: "flux-dev",
@@ -198,7 +200,7 @@ describe("buildAssetRegeneratePlan — 工作流不存在 / 端口改名", () =>
     const asset: AssetRegenerateAssetInput = {
       ...ASSET,
       params: {
-        ...(ASSET.params as Record<string, unknown>),
+        ...ASSET_PARAMS,
         referenceImages: ["ref-a.png"],
       },
     };
@@ -206,7 +208,7 @@ describe("buildAssetRegeneratePlan — 工作流不存在 / 端口改名", () =>
     const ref = plan.fields.find((field) => field.id === "reference-image");
     expect(ref?.status).toBe("changed");
     expect(ref?.nextValue).toBe("需在测试模型重新选择");
-    expect(plan.prefill.inputs["image"]).toBeUndefined();
+    expect(plan.prefill.inputs.image).toBeUndefined();
   });
 
   it("手工上传资产（没有生成参数快照）不可重生成", () => {

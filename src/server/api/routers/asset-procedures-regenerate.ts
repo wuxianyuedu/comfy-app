@@ -127,15 +127,16 @@ async function loadRegenerateContext(
   params: Record<string, unknown>,
 ) {
   const workflowId = workflowIdOf(params);
-  const [sourceTask, tpl] = await Promise.all([
+  const [sourceTask, tpl, contracts, sizeTable] = await Promise.all([
     asset.sourceTaskId === null
       ? Promise.resolve(null)
       : taskRepository.findByIdForUser(userId, asset.sourceTaskId),
     workflowId === null
       ? Promise.resolve(null)
       : workflowTemplateRepository.findByIdForUser(userId, workflowId),
+    safeModeContracts(),
+    safeSizeTable(),
   ]);
-  const [contracts, sizeTable] = await Promise.all([safeModeContracts(), safeSizeTable()]);
   const mode = resolveRegenerateModeOf({ asset, sourceTask, tpl });
   const workflowFound = tpl !== null;
   return {
