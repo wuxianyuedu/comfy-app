@@ -6,6 +6,8 @@ import { isProductionStage, type ProductionStage } from "~/lib/production/progre
 import { parseRunActiveFields, parseRevMap } from "./run-current-step";
 import type { RunCurrentStep, RunLiveActivity, RunSource } from "./run-current-step";
 import { normalizeRunSpend, type RunSpend } from "./run-spend";
+import { normalizeExecutionWindow, type ExecutionWindow } from "./render-farm";
+import { normalizeRunFarmSummary, type RunFarmSummary } from "./render-farm-cost";
 import {
   DEFAULT_RUN_FILM_OPTIONS,
   normalizeRunFilmOptions,
@@ -41,13 +43,23 @@ export type ProductionRun = RunFilmOptions & {
   composeApproved: boolean;
   /** 当前正在执行的动作（running 时有值）；界面据此展示「AI 正在做什么」。 */
   currentStep: RunCurrentStep | null;
+  /** 低清 → 高清两档 run：草稿档已出完并停在审批停点时，用户 approve 后置 true。 */
+  draftApproved: boolean;
+  /** 是否启用「先低清草稿、批准后只对通过镜头出正式档」。 */
+  draftFirst: boolean;
+  /** 每个镜头「草稿档已出到哪一版 rev」的快照；与正式档 processedShotRev 分开。 */
+  draftShotRev: Record<string, number>;
   error: string | null;
+  /** 夜间批量 / 执行窗口；null = 不受窗口限制。 */
+  executionWindow: ExecutionWindow | null;
   /** 文本评审未通过的角色（id → rev 快照）；rev 变新后失效。 */
   failedCharacterReviewRev: Record<string, number>;
   /** 定妆照评审未通过的角色（id → rev 快照）；重出定妆照后清。 */
   failedPortraitReviewRev: Record<string, number>;
   /** 三视图评审未通过的角色（id → rev 快照）；重出三视图后清。 */
   failedThreeViewReviewRev: Record<string, number>;
+  /** Render Farm 成本估算摘要（按节点实测速率标定）；无在线节点时 null。 */
+  farmSummary: RunFarmSummary | null;
   /** 已触发出片的时间戳（非空=已 kick render，引擎下一步只等 rendered、不重复起）。 */
   filmStartedAt: string;
   /** 用户的一句话目标 / 意图（可选，供模型规划参考）。 */
@@ -199,6 +211,11 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   awaitingReason: "",
   clipDecisions: {},
   composeApproved: false,
+  draftApproved: false,
+  draftFirst: false,
+  draftShotRev: {},
+  executionWindow: null,
+  farmSummary: null,
   spend: normalizeRunSpend(null),
   imageWorkflowId: "",
   videoWorkflowId: "",
@@ -257,6 +274,11 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     awaitingReason: stringOr(obj.awaitingReason),
     clipDecisions: normalizeClipDecisions(obj.clipDecisions),
     composeApproved: obj.composeApproved === true,
+    draftApproved: obj.draftApproved === true,
+    draftFirst: obj.draftFirst === true,
+    draftShotRev: parseRevMap(obj.draftShotRev),
+    executionWindow: normalizeExecutionWindow(obj.executionWindow),
+    farmSummary: normalizeRunFarmSummary(obj.farmSummary),
     spend: normalizeRunSpend(obj.spend),
     imageWorkflowId: stringOr(obj.imageWorkflowId),
     videoWorkflowId: stringOr(obj.videoWorkflowId),

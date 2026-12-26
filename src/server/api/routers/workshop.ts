@@ -6,6 +6,7 @@ import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
+import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
 import { runStartBudgetShape } from "./run-start-input";
 
@@ -282,6 +283,8 @@ export const workshopRouter = createTRPCRouter({
         episodeId: z.string().min(1).optional(),
         approvalMode: z.enum(APPROVAL_MODES).optional(),
         autoReview: z.boolean().optional(),
+        draftFirst: z.boolean().optional(),
+        executionWindow: executionWindowInputSchema.nullable().optional(),
         goal: z.string().max(500).optional(),
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),

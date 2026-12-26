@@ -50,7 +50,9 @@ export type StartRunInput = {
   autoReview?: boolean;
   budgetCap?: number | null;
   budgetUnit?: "money" | "gpuSeconds";
+  draftFirst?: boolean;
   estimatedCost?: number | null;
+  executionWindow?: { days?: Array<number>; end: string; start: string } | null;
   goal?: string;
   imageWorkflowId?: string;
   relay?: RelayMode;

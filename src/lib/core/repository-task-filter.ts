@@ -75,7 +75,7 @@ export function taskListWhere(
  *  两个口径都以 id 兜底，同毫秒批量写入时翻页不重不漏。 */
 export function taskListOrderBy(activityOrder?: "newest" | "oldest") {
   if (activityOrder === undefined) {
-    return [desc(task.sortOrder), desc(task.createdAt), desc(task.id)];
+    return [desc(task.priority), desc(task.sortOrder), desc(task.createdAt), desc(task.id)];
   }
   const activityAt = sql`coalesce(${task.finishedAt}, ${task.claimedAt}, ${task.createdAt})`;
   return activityOrder === "oldest"

@@ -134,6 +134,25 @@ standalone 运行入口负责装配与拉起。中间那一层是 3-E2a 接通�
 分发口径：**桌包默认 host**（未设 `COMFY_EXECUTOR` = host；`inline` / 空串为显式回退）；
 dev 入口默认仍是 inline，需显式开启 host。
 
+## Render Farm（FR-TM-07）：多节点 / 优先级 / 配额 / 执行窗口
+
+- **节点注册与心跳**：宿主运行时每次心跳（默认 5s）向 `renderNode` 表 upsert 当前节点
+  （在线判据为 30s 内有过心跳）。节点 id / 能力 / 实测速率从环境变量读取：
+  - `COMFYAPP_HOST_NODE_ID`：节点稳定标识，缺省取主机名；同机跑多个宿主时需显式区分；
+  - `COMFYAPP_HOST_NODE_NAME`：展示名（缺省同节点 id）；
+  - `COMFYAPP_HOST_CAPABILITIES`：JSON，例如 `{"gpuCount":2,"vramMb":24000,"models":["sdxl"],"maxConcurrency":2}`；
+  - `COMFYAPP_HOST_RATES`：JSON，例如 `{"gpuSecondsPerImage":12,"gpuSecondsPerVideo":90,"apiCallsPerGeneration":1}`。
+    通过 tRPC `farm.status` 可查节点在线态与配额配置，`farm.setQuota` 可配
+    `maxActiveTotal / maxActiveByProject / maxActiveByUser / timeWindows`。
+- **领活与优先级**：任务表 `task.priority` 越大越先被领取（同优先级沿用 `sortOrder → createdAt → id`）；
+  配额在领取前按 RUNNING 任务用量判定，被挡任务留在 `QUEUED` 等下拍，不判失败。`generate.generate`
+  可传 `priority`。
+- **夜间批量与低清→高清**：`run.start` / `workshop.startRun` 支持
+  `executionWindow: { start, end, days? }`（本地时钟 `HH:MM`，支持跨午夜）与 `draftFirst: true`：
+  草稿档先出 0.25M 预览并停在 shots 审批停点；批准镜头并 `run.approve` 后仅对 `approved===true`
+  的镜头出正式档。`run.farmSummary` 保存按在线节点实测速率标定的成本估算读数（缺单价 / 速率保留
+  「没量到」）。
+
 ## 日志与状态去哪看
 
 | 通道           | 位置                                                                  | 内容                                                                              |

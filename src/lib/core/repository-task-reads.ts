@@ -7,7 +7,7 @@
  * 类里留一份 delegate，调用方视角不动。
  */
 
-import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { task } from "~/server/db/schema";
 import { taskListWhere } from "./repository-task-filter";
@@ -115,7 +115,7 @@ export function createTaskReadsSection(db: TaskRepoDb) {
         .select({ id: task.id })
         .from(task)
         .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
-        .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
+        .orderBy(desc(task.priority), asc(task.sortOrder), asc(task.createdAt), asc(task.id));
       return new Map(rows.map((row, index) => [row.id, index + 1]));
     },
 

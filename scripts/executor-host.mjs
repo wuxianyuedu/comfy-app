@@ -49,6 +49,7 @@
 // 本来看不到）；standalone 产物含 tsx 的打包验证属 3-D 灰度前置。
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -136,6 +137,56 @@ process.on("uncaughtException", (error) => {
 let heartbeatWarned = false;
 
 const bootId = process.env.COMFYAPP_HOST_BOOT_ID ?? Date.now().toString(36);
+/** FR-TM-07 节点标识：同机多宿主时用 COMFYAPP_HOST_NODE_ID 区分，缺省 hostname。 */
+const nodeId = (process.env.COMFYAPP_HOST_NODE_ID ?? os.hostname() ?? "host").trim() || "host";
+const nodeName = (process.env.COMFYAPP_HOST_NODE_NAME ?? nodeId).trim() || nodeId;
+
+/** 读 JSON 对象环境变量（节点能力 / 速率）；非法值时返回空对象并只 warn 一条。 */
+let nodeEnvWarned = false;
+function parseJsonObjectEnv(key) {
+  const raw = process.env[key];
+  if (raw === undefined || raw.trim() === "") {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    if (!nodeEnvWarned) {
+      nodeEnvWarned = true;
+      writeLine(
+        `${key} 不是合法 JSON 对象（忽略，按默认节点能力）：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return {};
+  }
+}
+
+/** 节点注册 / 心跳 upsert：库表未就绪（首次建表前）只 warn 一条，不阻断宿主循环。 */
+let nodeRegisterWarned = false;
+async function registerRenderNode() {
+  const runtime = hostRuntime;
+  if (!runtime?.hostRepo?.recordRenderNodeHeartbeat) {
+    return;
+  }
+  try {
+    await runtime.hostRepo.recordRenderNodeHeartbeat({
+      bootId,
+      capabilities: parseJsonObjectEnv("COMFYAPP_HOST_CAPABILITIES"),
+      name: nodeName,
+      nodeId,
+      rates: parseJsonObjectEnv("COMFYAPP_HOST_RATES"),
+      seenAt: new Date(),
+    });
+  } catch (error) {
+    if (!nodeRegisterWarned) {
+      nodeRegisterWarned = true;
+      writeLine(
+        `render-node 心跳写库失败（忽略，待 schema 就绪后重试）：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}
 
 /** 心跳文件（ISSUE #4604）：Next 侧 reaper 判「host 片还有没有活宿主」的读数。
  *  与日志心跳同拍写一份小 JSON（`{t, bootId}`）；落在日志通道同目录（默认
@@ -151,7 +202,7 @@ const heartbeatPath =
 function writeHeartbeat(now) {
   try {
     fs.mkdirSync(path.dirname(heartbeatPath), { recursive: true });
-    fs.writeFileSync(heartbeatPath, JSON.stringify({ t: now, bootId }));
+    fs.writeFileSync(heartbeatPath, JSON.stringify({ t: now, bootId, nodeId }));
   } catch (error) {
     // 与日志写失败同待遇：不拖垮主循环，但只 warn 一条（不刷屏）。
     if (!heartbeatWarned) {
@@ -377,6 +428,7 @@ async function bootRuntime() {
     claimAndDispatch: graph.claimAndDispatchOnce,
     killProcessTree: graph.killProcessTree,
   };
+  await registerRenderNode();
   writeLine(
     "runtime inject-ok seams=runner+cli+finalize+ws+enqueue+reaper(owner=host)+dispatch(owner=host)+trace",
   );
@@ -452,8 +504,11 @@ if (runOnce) {
 // 并同拍刷新心跳文件（ISSUE #4604 的判活读数）。
 const hb = setInterval(
   () => {
-    writeLine(`heartbeat bootId=${bootId}`);
+    writeLine(`heartbeat bootId=${bootId} node=${nodeId}`);
     writeHeartbeat(Date.now());
+    if (hostRuntime) {
+      void registerRenderNode();
+    }
   },
   Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 5000,
 );

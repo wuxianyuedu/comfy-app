@@ -16,6 +16,7 @@ import {
   type RunAction,
 } from "~/lib/production/run-types";
 import { runControlDecision, runStartDecision } from "~/lib/production/run-control";
+import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import {
   applyHumanCharacterVerdict,
   applyHumanRating,
@@ -68,6 +69,8 @@ export const runRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
+        draftFirst: z.boolean().optional(),
+        executionWindow: executionWindowInputSchema.nullable().optional(),
         ...runStartBudgetShape,
         source: z.enum(RUN_SOURCES).optional(),
         /** 视觉圣经 / 禁止清单（与 film.create 同口径）：随 run 持久化并贯通到生图与成片。 */
