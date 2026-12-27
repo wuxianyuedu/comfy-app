@@ -55,7 +55,7 @@
  *   node scripts/gates/check-reformat-only.cjs --staged        # 面上没有源文件时跳过（ISSUE #1993）
  *   node scripts/gates/check-reformat-only.cjs --strict        # 阈值降为 1(排查/盘点用)
  *   node scripts/gates/check-reformat-only.cjs --range A..B    # 按显式区间判（CI / 盘点）
- *   COMFY_FORMAT_MIGRATION=1 node …/check-reformat-only.cjs --staged
+ *   声明重排：COMFY_FORMAT_MIGRATION=1 node …/check-reformat-only.cjs --staged
  *                                              # 声明「这一笔全部是重排」（一次性全库/全目录重排）
  *
  * ── 两种口径读**两块不同的面**（ISSUE #6703，实现在 `reformat-per-commit.mjs`）──────
@@ -82,7 +82,7 @@ const { runGateStep } = require("../launcher-core/shell.mjs");
 // Windows 上批处理 Node 起不来（EINVAL），一旦走到这一档，「纯格式化」判定就对每个
 // 文件退回「无法判定」—— 门禁一声不吭地失效（ISSUE #638 同族）。
 // 判据模块是 ESM，.cjs 只能动态 import()，故声明为惰性句柄、由 main 先加载。
-/** @type {any} */ let runPnpmSync = null;
+/** @type {any} pnpm 同步执行器 */ let runPnpmSync = null;
 async function loadShell() {
   if (runPnpmSync) {
     return runPnpmSync;
@@ -102,10 +102,10 @@ async function loadShell() {
  * （`shell-gate --base` 走的是同一个函数），判定收在 `reformat-preview-range.mjs`。
  * 两份都是 ESM，`.cjs` 只能动态 `import()` —— 与 `launcher-core/shell.mjs` 同一档
  * 惰性句柄，由 `main()` 先加载。 */
-/** @type {any} */ let resolveBaseRef = null;
-/** @type {any} */ let reconcileSyntheticMergeFace = null;
-/** @type {any} */ let previewRangeEnds = null;
-/** @type {any} */ let landedTipOf = null;
+/** @type {any} 基线引用解析器 */ let resolveBaseRef = null;
+/** @type {any} 合并面协调器 */ let reconcileSyntheticMergeFace = null;
+/** @type {any} 预览区间端点 */ let previewRangeEnds = null;
+/** @type {any} 落地主干顶端 */ let landedTipOf = null;
 async function loadChangedScope() {
   if (resolveBaseRef && reconcileSyntheticMergeFace && previewRangeEnds && landedTipOf) {
     return;
@@ -214,7 +214,7 @@ const perCommitDeps = {
  * （那一处的纯格式化提交从此不再触发这条判据）。「根清单由仓库现算」也收在一处
  * （`gate-scan-read.cjs` 的 `discernRoots`），不在这里再写一遍 `readdir`。
  *
- * @param {string} [root]
+ * @param {string} [root] 根目录
  * @returns {string[]}
  */
 function stagedRoots(root = ROOT) {
@@ -263,9 +263,9 @@ function stagedRoots(root = ROOT) {
  * 「被检查的仓库」与「提供格式化器的仓库」绑死 —— 临时仓库里直接拿不到
  * oxfmt,每个文件都退回「无法判定」,门禁静默失效。解析口径见 `resolveRunner`:
  * `COMFYAPP_OXFMT_ENTRY` 接缝 → 逐级向上 resolve `oxfmt/package.json` → 兜底
- * `pnpm exec oxfmt`。
+ * `pnpm exec oxfmt` 命令。
  */
-/** @type {any} */ let runner = undefined;
+/** @type {any} 格式化执行器 */ let runner = undefined;
 
 /**
  * 找一个能跑 oxfmt 的入口。
@@ -366,7 +366,7 @@ function runOxfmt(/** @type {any} */ args, /** @type {any} */ cwd, /** @type {an
  * 于是改为**写盘前留快照、写盘后回读比对正文** —— 判定只依赖文件内容本身,
  * 不再依赖任何格式化器的输出文案(将来再换工具也不会因为文案变一次而漂)。
  *
- * @param {{file: string}[]} entries
+ * @param {{file: string}[]} entries 待检查条目
  * @param {string} dir 临时目录根
  * @param {Map<string, string>} before 写盘前正文(相对路径 → 内容,已归一化行尾)
  * @returns {Map<string, string>} 被改写文件的 `相对路径 → 规范形态`
