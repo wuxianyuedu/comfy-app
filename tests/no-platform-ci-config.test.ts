@@ -989,6 +989,11 @@ function stageScriptLine(text: string, name: string): string {
   return body.join("\n");
 }
 
+/** 从自托管 win 外壳 script 里取出内嵌的判定 sh（标记之间）。 */
+function embeddedShOf(script: string): string {
+  return script.split("# >>> ga-verdict-sh\n")[1]?.split("\n# <<< ga-verdict-sh")[0] ?? "";
+}
+
 /**
  * `.cnb.yml` 的**定时任务事件键**（`"crontab: 0 3 * * *"`）原文清单：它是**带引号的字符串键**且必须含完整五段 cron，写成 `crontab:` 映射 / `schedule:` / 段数不对时平台不报错、只是永不触发。
  * 同时带出**分支键**：定时任务不支持 glob、必须挂明确单一分支（父键 `master:` 才成立，挂 `**` / `$` 下是配置错误）。
@@ -1766,8 +1771,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；`<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
     const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
     /* 自声明流水线（镜像出口 ×2 / 判决回调 / 主列）是常驻例外：它们**刻意**
-     * 不吃任何共享模板（runner / lock 全自带）。镜像出口 2026-12-27 起与主列同批
-     * 临时在自托管 win，判决回调留在平台池（出网与可用性理由，§13.5.40）。 */
+     * 不吃任何共享模板（runner / lock 全自带）。2026-12-27 核时配额耗尽后，
+     * 镜像出口两条与判决回调也一并临时迁到自托管 win（§13.5.40）。 */
     const selfDeclaredPipelines = [
       ...SELF_HOSTED_MIRROR_PIPELINES,
       PR_GATE_PIPELINE,
@@ -2248,9 +2253,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 页面翻（#3378 03:48 贴图）。GA 侧把 sha 随 `env.GA_CALLBACK_SHA` 送进来后，
      * 这份 script 必须把它打进日志，并保留与 `CNB_COMMIT` 的交叉核对 ——
      * 平台对 `api_trigger*` 事件的 `CNB_COMMIT` 没有明文取值保证。
-     * #3529 起这条流水线在平台池 Linux：内联脚本换 sh 形态（PowerShell 残留零容忍）。 */
-    const script = stageScriptLine(readRegisteredConfig(), "GA 结论判定");
-    expect(script, "解析不出 `GA 结论判定` 的 script").not.toBe("");
+     * 2026-12-27 临时迁自托管 win 后，PowerShell 外壳用 Git Bash 执行内嵌的 POSIX sh 本体。 */
+    const script = embeddedShOf(stageScriptLine(readRegisteredConfig(), "GA 结论判定"));
+    expect(script, "解析不出 `GA 结论判定` 内嵌的 sh 正文").not.toBe("");
     expect(script).toContain("${GA_CALLBACK_SHA:-}");
     expect(script).toContain("${GA_PR_NUMBER:-}");
     expect(script).toContain("${CNB_COMMIT:-}");
@@ -2290,7 +2295,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(mismatchExit.slice(0, mismatchExit.indexOf("fi") + 2)).toContain("exit 2");
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
-    /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
+    /* 内嵌 sh 本体由 Git Bash（POSIX shell）执行：PowerShell 残留（$env: / Write-Host）零容忍。 */
     expect(script, "判定脚本残留 PowerShell 语法（$env:）—— sh 读不到这个取值形态").not.toContain(
       "$env:",
     );
@@ -2299,28 +2304,22 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
   });
 
-  it("GA 判决回调流水线（ISSUE #3529 迁平台池）：判决必经链不再等开发机醒来", () => {
-    /* #3528 现场：这条流水线是每条 PR 判决的必经链，钉在自托管上时节点离线
-     * （睡眠 / runner 连接掉）⇒ build 死在 prepare，fail-closed 把 error 送回主列，
-     * 所有 PR 的判决变红 —— 与代码无关。它是纯 env 折叠动作，不吃节点算力。
-     * 形态判据与质量门禁段同一族：平台池标签、无 namespace: group、不吃锚点、
-     * script 无 PowerShell 残留、锁仍是 ga-verdict、git.enable: false 在（不检出）。 */
+  it("GA 判决回调流水线（2026-12-27 临时迁自托管 win）：平台池核时耗尽时仍能送结论", () => {
+    /* 历史：曾为每条 PR 判决的必经链迁平台池；2026-12-27 核时余额 588 核秒 < Prepare 预冻结 600 核秒，
+     * 回调 build 死在 Prepare（cnb-559-1kaqiiq1r），与镜像出口同批临时迁自托管 win。 */
     const text = readRegisteredConfig();
     const at = text.indexOf(`- name: ${VERDICT_PIPELINE}`);
     expect(at, "GA 判决回调流水线找不到条目起点").toBeGreaterThan(-1);
-    const chunk = text
-      .slice(at, nextEventAt(text, at))
+    const rawChunk = text.slice(at, nextEventAt(text, at));
+    const chunk = rawChunk
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "判决回调没有点名平台池标签").toMatch(/^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m);
-    expect(
-      chunk,
-      "判决回调写了 namespace: group —— 迁移被静默撤销，开发机睡着时所有 PR 判红",
-    ).not.toMatch(/namespace:\s*group/);
-    expect(chunk, "判决回调引用了 `*common` —— 它会继承自托管 runner（Windows 节点）").not.toMatch(
-      /<<:\s*(?:\[\s*)?\*\w+/,
-    );
+    expect(chunk, "判决回调没有写 namespace: group").toMatch(/^\s+namespace:\s*group\s*$/m);
+    expect(chunk, "判决回调没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
+    expect(chunk, "判决回调还挂着平台池标签 cnb:arch:amd64").not.toContain("cnb:arch:amd64");
+    expect(chunk, "判决回调还留着 cpus").not.toMatch(/^\s+cpus:/m);
+    expect(chunk, "判决回调引用了共享锚点").not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
     expect(chunk, "判决回调丢了 `git.enable: false` —— 不检出是它内联判定的前提").toContain(
       "enable: false",
     );
@@ -2334,11 +2333,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const scriptLines = chunk.split("\n").filter((line) => /^\s+script:/.test(line));
     expect(scriptLines.length, "判决回调解析不出 script 行").toBeGreaterThan(0);
     for (const line of scriptLines) {
-      expect(line, "判决回调的 script 带了 Windows PowerShell 语法").not.toContain(
-        "[Text.Encoding]",
-      );
       expect(line, "判决回调的 script 还包着 ci-cp936-exit.mjs").not.toContain("ci-cp936-exit.mjs");
     }
+    expect(chunk, "自托管 win 的判定外壳缺 UTF-8 前缀").toContain("[Text.Encoding]::UTF8");
+    expect(rawChunk, "归属绑定 stage 丢了内嵌 sh 标记").toContain("# >>> ann-bind-sh");
+    expect(rawChunk, "判定 stage 丢了内嵌 sh 标记").toContain("# >>> ga-verdict-sh");
   });
 
   it("GA 判红日志正文搬到 CNB：relay step 在收尾 job，且不碰承重主列（ISSUE #3437）", () => {

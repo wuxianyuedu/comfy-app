@@ -2,9 +2,10 @@
  * `api_trigger_ga_verdict` 判定格的**同源校验**（ISSUE #6369 / #6365 现场）。
  *
  * 这一格有两个执行者：`scripts/ci/ci-ga-verdict-judge.mjs`（Node 侧，可测）与
- * `.cnb.yml` 里内联的 sh（线上真正跑的那一份，`git.enable: false` 时没有仓库代码）。
- * 两份必须逐字同形 —— 所以本文件不只判 Node 侧的三态，还把 `.cnb.yml` 的 script
- * 抽出来喂同一批输入，比日志与退码。改一边不改另一边，当场红。
+ * `.cnb.yml` 里内联的 POSIX sh（线上真正跑的那一份：自托管 win 的 PowerShell 外壳用
+ * Git Bash 执行内嵌 sh，`git.enable: false` 时没有仓库代码）。两份必须逐字同形 ——
+ * 所以本文件不只判 Node 侧的三态，还把 `.cnb.yml` 内嵌的那段 sh 抽出来喂同一批输入，
+ * 比日志与退码。改一边不改另一边，当场红。
  *
  * 钉住的事：
  *   ① 同源（sha 与 pr 都对得上）才折结论：绿词 ⇒ 0、红词/缺席 ⇒ 1；
@@ -37,24 +38,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 从 `.cnb.yml` 里抽出 `GA 结论判定` 那段 stage script（与 no-platform-ci-config 同一份解析口径）。 */
+/** 从 `.cnb.yml` 的 `GA 结论判定` stage 抽出内嵌 POSIX sh（`ga-verdict-sh` 标记之间）。 */
 function inlineScript(): string {
   const text = readFileSync(path.join(ROOT, ".cnb.yml"), "utf8");
   const lines = text.split(/\r?\n/);
   const at = lines.findIndex((line) => /^\s*- name: GA 结论判定\s*$/.test(line));
   expect(at, "`.cnb.yml` 里找不到 `GA 结论判定` 这段 stage").toBeGreaterThan(-1);
-  const scriptAt = lines.findIndex((line, i) => i > at && /^\s*script:\s*\|\s*$/.test(line));
-  expect(scriptAt, "`GA 结论判定` 里找不到 `script: |`").toBeGreaterThan(at);
-  const indent = (lines[scriptAt] ?? "").search(/\S/);
-  const body: Array<string> = [];
-  for (const line of lines.slice(scriptAt + 1)) {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    if (line.trim() !== "" && (line.search(/\S/) ?? 0) <= indent) {
-      break;
-    }
-    body.push(line);
-  }
-  return body.join("\n");
+  const start = lines.findIndex((line, i) => i > at && line.trim() === "# >>> ga-verdict-sh");
+  expect(start, "`GA 结论判定` 里找不到内嵌 sh 起始标记").toBeGreaterThan(at);
+  const end = lines.findIndex((line, i) => i > start && line.trim() === "# <<< ga-verdict-sh");
+  expect(end, "`GA 结论判定` 里找不到内嵌 sh 结束标记").toBeGreaterThan(start);
+  return lines
+    .slice(start + 1, end)
+    .map((line) => line.replace(/^\s{12}/, ""))
+    .join("\n");
 }
 
 /**
