@@ -20,11 +20,6 @@
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-theme-colors.cjs",
-      "kind": "判据执行者",
-      "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
-    },
-    {
       "path": "scripts/gates/gate-executors-parts.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
