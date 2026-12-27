@@ -1,10 +1,9 @@
 // 库就绪探测的**非 TS**实现（scripts/*.mjs 用），判据与
 // `src/lib/db-schema-ready.ts` 完全一致：读 `sqlite_master` 找哨兵表。
 //
-// 为什么要有一份 .mjs：dev.mjs / start.mjs / dev-launcher.mjs 是纯 Node 入口，
-// 不能 import `src/lib/db-schema-ready.ts`（它 `import "server-only"` 且要过
-// TS 编译）。两处判据必须同源，所以哨兵表名只在这里定义一次、由 TS 侧引用同名
-// 常量，分歧会被 tests/db-push-noninteractive.test.ts 拦下。
+// 为什么要有一份 .mjs：dev.mjs / start.mjs / dev-launcher.mjs 是纯 Node 入口，不能
+// import `src/lib/db-schema-ready.ts`（server-only + 要 TS 编译）；哨兵表名只在这里定义一次，
+// 由 TS 侧引用同名常量，分歧会被 tests/db-push-noninteractive.test.ts 拦下。
 //
 // **本文件不止「表建没建」**：`probeSchemaSync` 只回答了「有没有表」，而
 // 「表是不是当前这版 schema 建的那张」是另一件事（实测现场：`workflowTemplate`
@@ -343,12 +342,8 @@ export function ensureSchemaCurrent(root, options = {}) {
     detail,
   });
 
-  /* ── 用户确认后的强制同步（状态栏「立即同步」按钮）─────────────────────
-   *
-   * dry-run 已判过这批变更「会丢数据」，用户在确认弹窗里知情后仍要求执行 ——
-   * 这就是 `pnpm db:push`（--force）的语义，只是由本链路代跑。复核判据与上面
-   * 自动应用那一路**同源**（push 前后的库结构摘要对比），不另造一份。
-   */
+  /* 用户确认后的强制同步（状态栏「立即同步」）：dry-run 已判这批变更会丢数据，
+   * 按 `pnpm db:push`（--force）语义代跑；复核与自动应用同源（库结构摘要对比）。 */
   if (force) {
     const dbFile = resolveSqlitePath(root, databaseUrl);
     const existedBefore = fs.existsSync(dbFile);
@@ -402,7 +397,12 @@ export function ensureSchemaCurrent(root, options = {}) {
       }
       return notSynced("drizzle-kit 报「已应用」，但库的结构没有变化");
     }
-    if (!applied.converged || after === null) {
+    /* drizzle-kit 0.31.11 --force 重建表落地只输出 Warning+SQL，无收敛关键词（ISSUE 7599）。 */
+    let converged = applied.converged;
+    if (!converged && after !== null && after !== before) {
+      converged = push(root, { databaseUrl, force: false, forward }).converged;
+    }
+    if (!converged || after === null) {
       return notSynced(staleReason(applied));
     }
     if (want === null) {
