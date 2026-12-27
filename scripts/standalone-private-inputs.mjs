@@ -260,12 +260,11 @@ export const RUNTIME_SCRIPTS = [
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据备份 / 恢复的实现（ISSUE #3732，PR #3758 引入）：`db-backup-core.mjs`
-  // 顶层静态 import 它的 `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即
-  // ENOENT，而表现只是「双击没反应」。⚠️ 它当初**漏登记**过：#3732 那批把内部分件
-  // 加进了编排器闭包，却没同批补这两份清单 ⇒ 主干上的
-  // `tests/dist-artifact-hygiene.test.ts`（清单覆盖编排器的相对 import 闭包）长期红着
-  // （2026-11-14 由 #3780 那次 PR 的 CI 撞见并就地补上）。
+  // 本机应用数据备份 / 恢复的实现：`db-backup-core.mjs` 顶层静态 import 它的
+  // `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即 ENOENT，而表现只是
+  // 「双击没反应」。它当初漏登记过这一份清单，导致 `tests/dist-artifact-hygiene.test.ts`
+  // 长期红着（该测试核对清单覆盖编排器的相对 import 闭包）；新增内部分件必须同批
+  // 补这两份清单。
   "db/app-data-backup.mjs",
   // 统一的进程树回收入口：编排器收尾、Python 启动器的兜底补刀、Rust 壳的
   // `kill_sidecar` 补刀都调它（平台判据只此一份，见 AGENTS 硬规则 3），
@@ -398,6 +397,7 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
+RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  *
