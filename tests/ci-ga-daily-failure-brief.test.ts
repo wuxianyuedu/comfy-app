@@ -8,6 +8,7 @@ import { failureBrief, renderLogReadout } from "../scripts/ci/ci-ga-failure-logs
 import {
   GA_7402_LOG,
   GA_TIMEOUT_LOG,
+  GA_VERSION_SET_FAIL_LOG,
   GH_REPO,
   RUN_ID,
   SHA,
@@ -160,5 +161,43 @@ describe("每日红单超时 / Playwright 失败现场", () => {
     expect(keySection).toContain("timed out after 45 minutes");
     expect(keySection).not.toContain("workshop-compose.ts");
     expect(keySection).not.toContain("gzip 225.1 KB");
+  });
+});
+
+describe("每日红单脚本诊断行（通用 exit code）现场", () => {
+  it("通用退出码前最近的失败语义诊断行作为失败原因，并进入关键行", () => {
+    const brief = failureBrief(GA_VERSION_SET_FAIL_LOG);
+    expect(brief.step).toBe("Run mkdir -p updater");
+    expect(brief.reason?.kind).toBe("diagnostic");
+    expect(brief.reason?.text).toContain("package.json 里找不到版本号字段");
+    const keys = brief.keyLines.join("\n");
+    expect(keys).toContain("package.json 里找不到版本号字段");
+    expect(keys).toContain("Process completed with exit code 2.");
+  });
+
+  it("renderLogReadout 与 composeBody 都带出这条原因（评论里可见）", () => {
+    const brief = failureBrief(GA_VERSION_SET_FAIL_LOG);
+    const body = composeBody({
+      brief,
+      ghRepo: GH_REPO,
+      handle: "ci-ga-package-desktop",
+      runId: RUN_ID,
+      sha: SHA,
+      step: "计算并写入本次发布版本（定期发布自动递增 patch）",
+      workflowName: "Package desktop (mirror)",
+    });
+    const intro = body.split("## 当场读数（出处）")[0] ?? "";
+    expect(intro).toContain("失败原因（日志原话）：");
+    expect(intro).toContain("package.json 里找不到版本号字段");
+    const readout = renderLogReadout({
+      ghRepo: GH_REPO,
+      jobs: [{ conclusion: "failure", id: 9, name: "package" }],
+      ok: true,
+      runId: RUN_ID,
+      text: GA_VERSION_SET_FAIL_LOG,
+    });
+    expect(readout).toContain("失败原因（日志原话）：");
+    expect(readout).toContain("package.json 里找不到版本号字段");
+    expect(readout).toContain("Process completed with exit code 2.");
   });
 });
