@@ -9164,12 +9164,13 @@ GA `Daily (mirror)` 红了 ⇒ `daily.yml` 的下游 `daily-failure-issue` job�
 
 **首格与失败日志节先说清「红在哪步 / 红的原因」**：正文（含旧单下的追加评论）的
 「先看这里」与「失败日志」头都带失败 step 命令、`失败原因（日志原话）` 与 Playwright
-失败用例摘要。`失败原因` 只转述日志原话（非通用 `##[error]` → `[红]` → `Error:` 行），
-不代判根因；关键行只在失败 step 的输出段（`##[group]Run` 到下一 group）里取，不再把前序
-构建 step 的裸文件清单 / chunk 体积行误认成失败行；Playwright `✘` 失败结果按
+失败用例摘要。`失败原因` 只转述日志原话（非通用 `##[error]` → `[红]` → `Error:` 行；
+只有通用 `Process completed with exit code N` 时，取它之前最近一条带失败语义的脚本诊断行，
+并纳入关键行），不代判根因；关键行只在失败 step 的输出段（`##[group]Run` 到下一 group）里取，
+不再把前序构建 step 的裸文件清单 / chunk 体积行误认成失败行；Playwright `✘` 失败结果按
 `文件:行` + 用例标题去重（保留含重试的尝试数与 spec 分布），关键行只放最先出现的
-3 条不重复样例。回归在 `tests/ci-ga-daily-failure-brief.test.ts` 的超时 / Playwright 组
-与 `tests/ci-ga-failure-logs.test.ts`。
+3 条不重复样例。回归在 `tests/ci-ga-daily-failure-brief.test.ts` 的超时 / Playwright /
+脚本诊断行组与 `tests/ci-ga-failure-logs.test.ts`。
 
 ##### 镜像出勤也要有人问：`每日镜像出勤立案`（ISSUE #3278 方案 B）
 
