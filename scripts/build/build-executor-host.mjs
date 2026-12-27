@@ -149,6 +149,22 @@ export async function buildExecutorHostBundle(targetDir = DEFAULT_TARGET) {
   ].sort();
   const bytes = output?.bytes ?? fs.statSync(outfile).size;
 
+  /* external 包必须真的随产物 node_modules 走：Next 的追踪图只覆盖 server 侧静态
+   * 可达的依赖，宿主图是事后用 esbuild 拼的，`ws` 不会被 Next 带进 standalone。
+   * 缺它的表现不是构建失败，而是安装包里 executor-host 每次 boot 都报
+   * `Cannot find package 'ws'` 并无限重启。这里只为产物里还缺的
+   * external 补实体目录；`pino` 等已由 Next 带进来的不重复拷。 */
+  const repoRequire = createRequire(path.join(ROOT, "package.json"));
+  for (const pkg of EXTERNAL_PACKAGES) {
+    const dest = path.join(targetDir, "node_modules", ...pkg.split("/"));
+    if (fs.existsSync(path.join(dest, "package.json"))) {
+      continue;
+    }
+    const source = path.dirname(repoRequire.resolve(`${pkg}/package.json`));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.cpSync(fs.realpathSync(source), dest, { recursive: true, dereference: true });
+  }
+
   const manifest = {
     generatedBy: "scripts/build/build-executor-host.mjs",
     entry: path.relative(ROOT, RUNTIME_ENTRY).split(path.sep).join("/"),
