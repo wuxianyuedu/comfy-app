@@ -429,6 +429,10 @@
       "what": "GA 失败日志的 Playwright 失败用例解析与汇总叶子模块（parsePlaywrightFailure / playwrightFailureReadoutFromLines），由 ci-ga-failure-log-shape.mjs import",
       "why": "模块件：纯函数、零 IO，从归一后的日志行聚合失败用例摘要与样例，被形状层 import；本身没有判决、不 process.exit，所以不占判据表那一格。"
     },
+    "ci-ga-failure-step.mjs": {
+      "what": "GA 失败日志的步骤 / 窗口形状层（时间戳与 ANSI 归一、失败 step 定位、多行 shell 取实际命令、失败窗口收口），由 ci-ga-failure-log-shape.mjs import 并 re-export",
+      "why": "模块件：纯函数、零 IO，给关键行与失败原因提取提供 step 边界；本身没有判决、不 process.exit，所以不占判据表那一格。"
+    },
     "ci-ga-failure-logs.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
