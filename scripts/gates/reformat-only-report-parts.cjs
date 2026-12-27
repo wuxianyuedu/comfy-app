@@ -26,7 +26,7 @@ function missingDeclarationNote(migration) {
 
 /** 输出结论并按阈值决定是否阻断(两个口径共用,避免两份会各自漂移的判定)。 */
 /**
- * @param {string[]} files
+ * @param {any[]} files
  * @param {Set<string>} reformatOnly
  * @param {number} limit
  * @param {any} migration
