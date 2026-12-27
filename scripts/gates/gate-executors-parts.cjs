@@ -475,12 +475,12 @@ function checkEntrypoints(
             line: x.line,
             mine: ownFlags(x.line, script),
           }))
-          .filter((/** @type {{mine:string[]|null}} */ x) => x.mine !== null)
-          .map((/** @type {{call:boolean,line:string,mine:string[]}} */ x) => x)
+          .filter((/** @type {{mine:Set<string>|null}} */ x) => x.mine !== null)
+          .map((/** @type {{call:boolean,line:string,mine:Set<string>}} */ x) => x)
           .filter(
-            (/** @type {{mine:string[]}} */ x) =>
-              flags.every((/** @type {string} */ f) => x.mine.includes(f)) &&
-              others.every((/** @type {string} */ f) => !x.mine.includes(f)),
+            (/** @type {{mine:Set<string>}} */ x) =>
+              flags.every((/** @type {string} */ f) => x.mine.has(f)) &&
+              others.every((/** @type {string} */ f) => !x.mine.has(f)),
           );
         const shown =
           mineLines.find((/** @type {{call:boolean,line:string}} */ x) => !x.call)?.line.trim() ??
