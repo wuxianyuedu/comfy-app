@@ -55,21 +55,30 @@ import { requestJson } from "./ci-github-verdict-request.mjs";
 import { assetLink } from "./ci-cnb-attachment.mjs";
 import {
   failedStepFromLog,
+  failureReasonReadout,
+  formatTestFailureSummary,
   gaFailureWindow,
   keyLineReadout,
+  markdownInlineCode,
   MAX_LINE_CHARS,
+  playwrightFailureReadout,
 } from "./ci-ga-failure-log-shape.mjs";
 import { PULL_BODY_LIMIT } from "../ship/ship-pull-body.mjs";
 
 export {
   extractKeyLines,
   failedStepFromLog,
+  failedStepRange,
   failureBrief,
+  failureReasonReadout,
   formatBriefLines,
+  formatTestFailureSummary,
   keyLineReadout,
+  markdownInlineCode,
   MAX_KEY_LINES,
   MAX_LINE_CHARS,
   normalizeGaDisplayText,
+  playwrightFailureReadout,
 } from "./ci-ga-failure-log-shape.mjs";
 /** 正文里给日志读数的字节预算：平台硬上限的一半，剩下的留给症状 / 根因 / 出口。 */
 export const LOG_BODY_BUDGET = Math.floor(PULL_BODY_LIMIT / 2);
@@ -235,31 +244,38 @@ export function renderLogReadout(
   const shaped = clampLongLines(text);
   const clean = redactSecrets(shaped, "");
   const bytes = Buffer.byteLength(clean, "utf8");
+  const step = failedStepFromLog(clean);
+  const reasonReadout = failureReasonReadout(clean);
+  const testFailures = playwrightFailureReadout(clean);
+  const testSummary = formatTestFailureSummary(testFailures);
+  const keys = keyLineReadout(clean);
+  const keyLines = keys.lines.map((item) => `L${String(item.line)} ${item.text}`);
   /** 完整日志自身装得下，且给红色窗口留得出余量，才整份内联。
    * 有附件时不内联——附件本身就是完整日志，正文只留红色窗口与下载入口。 */
   const fit = attachment === null && bytes + 2 * 1024 <= LOG_BODY_BUDGET;
   /** @param {number} redBudget 红色那一节可用的字节 @param {boolean} inline 是否内联完整日志 @returns {string} 整段读数 */
   const build = (redBudget, inline) => {
     const win = failureLines(clean, redBudget);
-    const keys = keyLineReadout(clean);
-    const keyLines = keys.lines.map((item) => `L${String(item.line)} ${item.text}`);
-    const step = failedStepFromLog(clean);
     const head = [
       "## 失败日志（平台原样摘录，已脱敏）",
       "",
       `- 失败 job：${failed.map((j) => `「${String(j.name ?? "(未命名 job)")}」`).join("、") || "(读不到名字)"}`,
       ...(step ? [`- 失败 step：Run ${step.command}`] : []),
+      ...(reasonReadout
+        ? [`- 失败原因（日志原话）：${markdownInlineCode(reasonReadout.text)}`]
+        : []),
+      ...(testSummary ? [`- 失败用例：${testSummary}`] : []),
       `- 完整日志：${bytes} 字节 · ${String(clean.split("\n").length)} 行`,
       "",
-      "### 怎么看（先看关键行，再看窗口尾部）",
+      "### 怎么看（先看失败原因与关键行，再看窗口尾部）",
       "",
-      "- 关键行**从日志尾向前**取（失败块与最终断言通常在尾部），命中门禁的 `[红]` 结论、失败锚点与 `##[error]` 注解；`失败注解` 只有 `Process completed with exit code 1` 时**真实根因通常在关键行或失败窗口里**。",
-      "- 失败窗口对准失败 step 的真实输出段（已去掉 step 的 env 头与下一步）；完整证据见附件/完整日志。",
+      "- 失败原因行只转述日志原话（`##[error]` / `[红]` / `Error:` / 失败用例计数），不代判根因；`失败注解` 只有 `Process completed with exit code 1` 时**真实原因通常在失败原因行、失败用例摘要或关键行里**。",
+      "- 关键行只从失败 step 的输出段里取（不再扫前序构建日志），Playwright 失败用例取最先出现的不重复样例；失败窗口对准失败 step 的真实输出段（已去掉 step 的 env 头与下一步）；完整证据见附件/完整日志。",
       "",
     ];
     const keyBlock = keyLines.length
       ? [
-          "### 疑似关键行（自动提取，从日志尾部优先、按行号排列）",
+          "### 疑似关键行（自动提取，失败 step 内按行号排列）",
           "",
           "```text",
           ...keyLines,
@@ -273,7 +289,7 @@ export function renderLogReadout(
             : []),
         ]
       : [
-          "### 疑似关键行（自动提取，从日志尾部优先、按行号排列）",
+          "### 疑似关键行（自动提取，失败 step 内按行号排列）",
           "",
           "未自动识别到明显错误行（可直接看下方失败窗口尾部/完整日志）。",
           "",

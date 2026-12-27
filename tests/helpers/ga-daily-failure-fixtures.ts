@@ -163,3 +163,32 @@ export const GA_7402_LOG = [
   '2026-12-24T22:13:41.8662613Z ##[group]Run echo "== dmesg 的 OOM / killed 行 =="',
   "2026-12-24T22:13:41.8694841Z ##[endgroup]",
 ].join("\n");
+
+/**
+ * 超时现场样本：前序构建 step 带裸文件清单 / chunk gzip 噪声；失败 step 只留下
+ * Playwright 的 ✘ 失败结果行（带重试）与最后一条超时 `##[error]`，没有断言明细块。
+ */
+export const GA_TIMEOUT_LOG = [
+  "2026-12-26T21:04:11.0707623Z ##[group]Run pnpm build",
+  "2026-12-26T21:04:11.0712600Z     ./src/server/film/workshop-compose.ts",
+  "2026-12-26T21:04:11.0713000Z     ./src/server/api/workshop-compose-runner.ts",
+  "2026-12-26T21:04:18.9352125Z   · 395ejfovnjoaq.js（gzip 225.1 KB）",
+  "2026-12-26T21:04:18.9352414Z   · 2rbx1g98hf-sb.js（gzip 118.9 KB）",
+  "2026-12-26T21:06:00.0000000Z ##[endgroup]",
+  "2026-12-26T21:06:01.0000000Z ##[group]Run node scripts/e2e/e2e-run.mjs",
+  "2026-12-26T21:06:01.0001000Z node scripts/e2e/e2e-run.mjs",
+  "2026-12-26T21:06:01.0002000Z shell: /usr/bin/bash -e {0}",
+  "2026-12-26T21:06:01.0003000Z   SKIP_ENV_VALIDATION: 1",
+  "2026-12-26T21:06:01.0004000Z ##[endgroup]",
+  "2026-12-26T21:06:34.0000000Z [e2e-run] 全量 e2e（Playwright） → playwright test",
+  "2026-12-26T21:06:40.0000000Z   ✘   2 [chromium] › e2e/a11y-pages.spec.ts:53:3 › 页面级 a11y 审计 @a11y-pages › 关键页面 + 弹窗打开态的 serious/critical 违规与台账一致 (8.6s)",
+  "2026-12-26T21:06:49.0000000Z   ✘   3 [chromium] › e2e/a11y-pages.spec.ts:53:3 › 页面级 a11y 审计 @a11y-pages › 关键页面 + 弹窗打开态的 serious/critical 违规与台账一致 (retry #1) (9.5s)",
+  "2026-12-26T21:06:58.0000000Z   ✘   4 [chromium] › e2e/a11y-pages.spec.ts:53:3 › 页面级 a11y 审计 @a11y-pages › 关键页面 + 弹窗打开态的 serious/critical 违规与台账一致 (retry #2) (8.4s)",
+  "2026-12-26T21:07:00.0000000Z   ✓  10 [chromium] › e2e/main-journey.spec.ts:186:3 › 主链路：建项目 → 出图 @critical › @critical 走完建项目、出图，且断言的是链路产物 (811ms)",
+  "2026-12-26T21:07:10.0000000Z   ✘   5 [chromium] › e2e/appearance-steps.spec.ts:33:3 › 外观两档 @critical › 圆角改档会真的传导到卡片与按钮，且刷新后仍在 (1.0m)",
+  "2026-12-26T21:08:20.0000000Z   ✘   6 [chromium] › e2e/console-preset-layout.spec.ts:27:3 › 控制台 · 常用命令分组头排布 @critical › 组头不被挤成竖线：宽度接近侧栏、高度不失控 (5.2s)",
+  "2026-12-26T21:08:30.0000000Z   ✘   7 [chromium] › e2e/critical-flows.spec.ts:53:3 › 工作区链路 @critical › @critical 工作区首页渲染主干入口与最近项目 (5.2s)",
+  "2026-12-26T21:50:46.6138735Z ##[error]The action '全量E2E（cnb 同款判据一字不改）' has timed out after 45 minutes.",
+  '2026-12-26T21:50:46.6187832Z ##[group]Run echo "== dmesg 的 OOM / killed 行 =="',
+  "2026-12-26T21:50:46.6189018Z ##[endgroup]",
+].join("\n");
