@@ -79,14 +79,13 @@ import { formatDurationMs } from "../src/lib/time-format.ts";
 // 所以进度心跳只能来自另一个进程 —— `startProgressSync` 把「当前段 + 已跑」交给
 // 一个只读状态文件的子进程去写 stderr。完成读数仍走上面的 `formatDurationMs`。
 import { startProgressSync } from "./gates/progress-heartbeat.mjs";
-
 import { echoCommandLine, formatCommandLine } from "./launcher-core/command-echo.mjs";
 import { runGateStep } from "./launcher-core/shell.mjs";
 import { pnpmCli } from "./ci/ci-install-deps.mjs";
 // 启动页副本（`splash.html` + `index.html`）的清单与同步：与 dev-launcher 共用
 // 同一份实现，避免「少写一个副本名」这类静默失误在两处各自发生。
 import { syncSplashAssets } from "./launcher-core/splash-assets.mjs";
-
+import { ensurePlaywrightBrowsersJson } from "./build/playwright-core-assets.mjs";
 // 开发机私有输入（.env / db.sqlite*）的剔除清单与实现：与 `pnpm build` 的
 // 收尾步骤共用同一份，避免两处清单各写一套后静默漂移。
 import {
@@ -560,6 +559,7 @@ if (existsSync(storeDir)) {
   console.log(`[build-desktop]   §载荷实体化 可解析性断言通过（${mustResolve.join(", ")}）`);
 }
 
+ensurePlaywrightBrowsersJson(staticDir, root, fail);
 progress.step("2.4 静态资源与启动页");
 cpSync(join(root, ".next", "static"), join(staticDir, ".next", "static"), {
   recursive: true,

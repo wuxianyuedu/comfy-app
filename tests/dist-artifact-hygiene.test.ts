@@ -239,6 +239,7 @@ type CheckerExports = {
   checkDir: (dir: string, label: string) => boolean;
   collectFiles: (dir: string, followLinks: boolean) => Array<string>;
   FORBIDDEN: Array<[string, RegExp]>;
+  hasPlaywrightBrowsersJson: (dir: string) => boolean;
   isAllowedSrcPath: (rel: string) => boolean;
   missingRequiredRuntimeFiles: (dir: string) => Array<string>;
   REQUIRED_HOST_FILES: Array<string>;
@@ -264,6 +265,7 @@ function isCheckerExports(value: unknown): value is CheckerExports {
     "allowedTopLevelFor",
     "checkDir",
     "collectFiles",
+    "hasPlaywrightBrowsersJson",
     "isAllowedSrcPath",
     "missingRequiredRuntimeFiles",
   ];
@@ -586,6 +588,9 @@ describe("Next 运行时脚本缺件检查覆盖两层产物", () => {
       mkdirSync(dirname(abs), { recursive: true });
       writeFileSync(abs, "runtime");
     }
+    const playwrightJson = join(dir, "node_modules", "playwright-core", "browsers.json");
+    mkdirSync(dirname(playwrightJson), { recursive: true });
+    writeFileSync(playwrightJson, "[]");
   }
 
   it("齐件判 0 缺、少一件就点名那一件（不是恒绿也不是恒红）", () => {
@@ -631,6 +636,44 @@ describe("Next 运行时脚本缺件检查覆盖两层产物", () => {
       makeProduct(dir, [NAMES[0]]);
       expect(checkerExports().checkDir(dir, "static")).toBe(false);
       expect(lines.join(" ")).not.toContain("Next 运行时脚本缺件");
+    } finally {
+      logSpy.mockRestore();
+      errSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("缺 playwright-core/browsers.json 会被产物检查拦住（两种落点都认）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "comfyapp-playwright-meta-"));
+    const lines: Array<string> = [];
+    const errSpy = vi.spyOn(console, "error").mockImplementation((...args: Array<unknown>) => {
+      lines.push(args.join(" "));
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...args: Array<unknown>) => {
+      lines.push(args.join(" "));
+    });
+    try {
+      makeProduct(dir, NAMES);
+      const topJson = join(dir, "node_modules", "playwright-core", "browsers.json");
+      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(true);
+      expect(checkerExports().checkDir(dir, "static")).toBe(false);
+
+      rmSync(topJson);
+      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(false);
+      expect(checkerExports().checkDir(dir, "static")).toBe(true);
+      expect(lines.join(" ")).toContain("缺 playwright-core/browsers.json");
+
+      const syntheticJson = join(
+        dir,
+        ".next",
+        "node_modules",
+        "playwright-core-deadbeef",
+        "browsers.json",
+      );
+      mkdirSync(dirname(syntheticJson), { recursive: true });
+      writeFileSync(syntheticJson, "[]");
+      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(true);
+      expect(checkerExports().checkDir(dir, "static")).toBe(false);
     } finally {
       logSpy.mockRestore();
       errSpy.mockRestore();
@@ -798,6 +841,9 @@ describe("产物顶层的默认拒绝（ISSUE #1217）", () => {
       mkdirSync(dirname(abs), { recursive: true });
       writeFileSync(abs, "runtime");
     }
+    const playwrightJson = join(dir, "node_modules", "playwright-core", "browsers.json");
+    mkdirSync(dirname(playwrightJson), { recursive: true });
+    writeFileSync(playwrightJson, "[]");
   }
 
   /** 捕 checkDir 的两个输出通道（「✓ 产物干净」走 log，违规走 error）。 */

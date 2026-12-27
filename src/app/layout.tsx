@@ -2,6 +2,7 @@ import "~/app/globals.css";
 
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import { TRPCReactProvider } from "~/trpc/react";
@@ -44,6 +45,7 @@ const RootLayout = async ({ children }: Readonly<{ children: React.ReactNode }>)
    * Next 不会把 proxy 的 nonce 写进 script 标签，strict-dynamic 会把全部脚本拦掉。
    * 根布局等一次连接，所有子路由都按请求现渲染，nonce 才能随响应生成。 */
   await connection();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     /* suppressHydrationWarning：主题 class 由 next-themes 内联脚本在首帧前
      * 依据 localStorage 写入，需跳过 SSR 与客户端对 <html> 属性的水合告警。 */
@@ -52,7 +54,7 @@ const RootLayout = async ({ children }: Readonly<{ children: React.ReactNode }>)
         {/* 外观偏好（圆角 / 标题字阶）改的是全局 CSS 变量，必须在任何路由下都成立，
             所以引导挂在根布局而不是设置页内部。 */}
         <AppearanceBootstrap />
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <TooltipProvider>
             <TRPCReactProvider>
               {/* 底部状态栏/日志面板全局常驻：所有路由（含设置页）都可见，
