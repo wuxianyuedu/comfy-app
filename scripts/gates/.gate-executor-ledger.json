@@ -277,6 +277,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ansi.mjs": {
+      "what": "CI 日志渲染共用的 ANSI 控制码剥离叶子模块（`stripAnsi`），由 ci-build-print.mjs 与 ci-ga-failure-log-shape.mjs import",
+      "why": "模块件：纯字符串函数，被判据 / 入口 import，本身没有判决、不 process.exit，所以不占判据表那一格。"
+    },
     "ci-attribute.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -401,6 +405,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-daily-failure-body.mjs": {
+      "what": "GA 每日失败立案的正文拼装层（composeBody：症状 / 当场读数 / 首屏简报 / 日志摘录 / 根因 / 出口），被 ci-ga-daily-failure-issue.mjs import 并 re-export",
+      "why": "模块件：纯函数，无 IO、无判决、不 process.exit，只负责拼 Markdown；立案判定与写入仍在 ci-ga-daily-failure-issue.mjs，所以不占判据表那一格。"
+    },
     "ci-ga-daily-failure-issue.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -412,6 +420,10 @@
     "ci-ga-dispatch.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-failure-log-shape.mjs": {
+      "what": "GA 失败日志的形状层（时间戳 / ANSI 归一、失败 step 与失败窗口收口、关键行尾部优先提取），由 ci-ga-failure-logs.mjs import 并 re-export",
+      "why": "模块件：纯函数、零 IO，被判据 / 渲染入口 import，本身没有判决、不 process.exit，判决仍在 ci-ga-daily-failure-issue.mjs / 门禁脚本，所以不占判据表那一格。"
     },
     "ci-ga-failure-logs.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
