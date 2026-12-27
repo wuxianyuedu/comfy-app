@@ -113,7 +113,7 @@ let vanishedTests = 0;
 }
 
 for (const name of names) {
-  const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name)), "utf8");
+  const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name) || name), "utf8");
   const judge = hasExit(src);
   const referenced = hasExecutor(name, executors);
   const registered = Object.hasOwn(ledger.onDemand, name);

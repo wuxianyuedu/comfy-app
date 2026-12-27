@@ -486,7 +486,7 @@ test("真仓正控：本仓库的台账与事实相符（这一档今天不该�
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-  repoExpect(out).toContain("台账与事实相符");
+  repoExpect(/台账与事实相符|台账已清零/.test(out), "真仓台账应与事实相符（含清零态）").toBe(true);
   const counts = /带 @ts-nocheck (?<scanned>\d+) 份 · 台账 (?<ledger>\d+) 条/.exec(out)?.groups;
   repoExpect(counts?.scanned, "判据读数里带指令份数与台账条数应对得上").toBe(counts?.ledger);
 });

@@ -3,12 +3,6 @@
   "whyNotCount": "这里**不记份数**：份数是读数，由判据每次从 `scripts/` + `tests/` 现算（`parseNocheck`）；记进台账就是第二份会漂的副本（§13.5.14.1 的 `face` 字段一天被 8 个人各改一次的现场）。",
   "kindVocabulary": "kind 只用来回答「这份文件属于哪一类、退出条件是什么」：`判据执行者`（它们读 JSON、算差集，最受益于类型，优先升档）/ `纯 Node 宿主`（由 scripts/*.mjs 直接 node 起来，无 import 消费方）/ `一次性工具`（本批复核决定删或留，同 #5441 那一族）。它**不参与**判据的判决，只作收敛时的路由。",
   "whyPerEntry": "每条的 reason 是**判断**，不写「历史遗留」这类占位说法（判据按 MIN_REASON_CHARS 与占位词表拦）。它与源码那一行 `// @ts-nocheck -- <原因>` 必须同源：源码那次收敛了、台账还留着旧理由，等于这张表开始说假话。",
-  "files": [
-    {
-      "path": "scripts/gates/gate-executors-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
-    }
-  ],
+  "files": [],
   "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"
 }
