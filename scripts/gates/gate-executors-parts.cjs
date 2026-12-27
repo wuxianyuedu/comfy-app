@@ -158,7 +158,7 @@ function testFiles() {
  *     `tests/tw4-canonical-ratchet.test.ts`（它 `readFileSync` 那两份脚本、断言
  *     `--check` 分支还在）之后，两个 canonical 棘轮被判成「有执行者」，于是台账
  *     双向判定把两条正当的按需召唤登记报成负债。**「读它的文本」与「跑它」是两件事。**
- * @returns {{commandText: string, testSources: string[]}}
+ * @returns {{commandText: string, testSources: Array<{rel:string,text:string}>}}
  */
 function executorSources() {
   const commandParts = [];
@@ -258,7 +258,7 @@ function isEntrypointEntries(v) {
  * 「它是什么 + 为什么不是判据」。它的存在把「哪些文件不是判据」从散文举例变成可指出的
  * 位置 —— 散文推不出判据，一句登记推得出（而且删文件 / 改名时那句会跟着失效）。
  *
- * @returns {{onDemand: Record<string, {what: string, why: string}>, entrypoints: Record<string, Array<{flags?: string[], judges?: string, executors?: string[]}> | null | undefined> | null | undefined, notGates: Record<string, {what: string, why: string}>}}
+ * @returns {{onDemand: Record<string, {what?: string, why?: string, who?: string}>, entrypoints: Record<string, Array<{flags?: string[], judges?: string, executors?: string[]}> | null | undefined> | null | undefined, notGates: Record<string, {what?: string, why?: string}> | null | undefined}}
  */
 function readLedger() {
   if (!fs.existsSync(LEDGER)) {
@@ -606,9 +606,9 @@ const gateFileRels = (function collectGateFiles(dir, prefix = "") {
 const relByName = new Map(gateFileRels);
 
 const names = gateFileRels.map(([n]) => n).sort();
-
+/** @type {string[]} */
 const problems = [];
-
+/** @type {{judgeWithExecutor:string[], judgeOrphaned:string[], reportClaiming:string[], notGatesUnregistered:string[]}} */
 const report = {
   judgeWithExecutor: [],
   judgeOrphaned: [],
