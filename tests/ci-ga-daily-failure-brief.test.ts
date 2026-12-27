@@ -200,4 +200,22 @@ describe("每日红单脚本诊断行（通用 exit code）现场", () => {
     expect(readout).toContain("package.json 里找不到版本号字段");
     expect(readout).toContain("Process completed with exit code 2.");
   });
+
+  it("多行 shell 的首行是 if 控制流时，失败 step 取脚本里第一条实际命令", () => {
+    const log = [
+      '2026-12-27T09:22:30.0000000Z ##[group]Run if ("true" -eq "true") {',
+      '2026-12-27T09:22:30.0001000Z if ("true" -eq "true") {',
+      "2026-12-27T09:22:30.0002000Z   pnpm tauri build",
+      "2026-12-27T09:22:30.0003000Z } else {",
+      "2026-12-27T09:22:30.0004000Z   pnpm tauri build --config src-tauri/tauri.updater-off.conf.json",
+      "2026-12-27T09:22:30.0005000Z }",
+      "2026-12-27T09:22:30.0006000Z shell: pwsh",
+      "2026-12-27T09:22:30.0007000Z ##[endgroup]",
+      '2026-12-27T09:23:24.6426439Z Error: Route "/_not-found": Next.js encountered uncached or runtime data during prerendering.',
+      "2026-12-27T09:23:26.0000000Z ##[error]Process completed with exit code 1.",
+    ].join("\n");
+    const brief = failureBrief(log);
+    expect(brief.step).toBe("Run pnpm tauri build");
+    expect(brief.reason?.text).toContain('Route "/_not-found"');
+  });
 });
