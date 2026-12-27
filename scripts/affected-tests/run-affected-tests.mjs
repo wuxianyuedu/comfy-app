@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 /* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * run-affected-tests.mjs — 把「固定清单 + 受影响用例」真正起起来的那一步
  *
@@ -198,7 +197,12 @@ import {
 /* 「怎么起一次 vitest」那一层（并发怎么定、清单怎么切、入口在哪）住进自己那份文件：
  * 本层留下的是**判决链**，起进程那一层出列 —— 撞上 900 行硬闸时那条切线就是它
  * （§12.6 姊妹档 check-infra-file-size.cjs）。转出是为了既有 import 面不变。 */
-import { planLaunches, resolveMaxWorkers, resolveVitestEntry } from "./affected-launch-spawn.mjs";
+import {
+  planLaunches,
+  resolveMaxWorkers,
+  resolveVitestEntry,
+  spawnVitest,
+} from "./affected-launch-spawn.mjs";
 
 export { planLaunches, resolveMaxWorkers, resolveVitestEntry };
 
@@ -216,7 +220,7 @@ export { runChunk };
 
 export { SAFE_ARGV_BUDGET };
 
-async function main(argv) {
+async function main(/** @type {string[]} */ argv) {
   /* 旗标面与载体判决住 `affected-launch-carrier-flags.mjs`（ISSUE #2869）。 */
   const carrierCode = applyLaunchCarrier(argv);
   if (carrierCode !== null) {
@@ -243,6 +247,7 @@ async function main(argv) {
         resolveMaxWorkers,
         resolveCiWorkers,
         announceQuiet,
+        reportFileTiming: () => {},
         runChunk,
       },
     });
@@ -326,7 +331,7 @@ async function main(argv) {
     return runIsolatedTiming({
       files: segFiles,
       entry,
-      spawn,
+      spawn: spawnVitest,
       merge: mergeTimingLedger,
       cwd: process.cwd(),
       write: (text) => process.stderr.write(text),
@@ -399,9 +404,9 @@ async function main(argv) {
   }
   const stageBudget = wallClockBudget({ budgetMs: wallClock.budgetMs });
   /** 这一档「没拿到可信读数」的文件（未校验 ≠ 绿，结束时要点名）。 */
-  const unverified = [];
+  const unverified = /** @type {string[]} */ ([]);
   /** 每一块一条判决记录，收尾那份账（`rerunReport`）读它。 */
-  const attempts = [];
+  const attempts = /** @type {{outcome: string, waitedMs?: number, settled?: boolean}[]} */ ([]);
   /**
    * 从这一跑写出的 junit 里读回**逐份用时**（`fileTimingReport` 的唯一取数入口）。
    *

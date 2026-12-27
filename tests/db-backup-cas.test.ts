@@ -1,0 +1,409 @@
+/**
+ * CAS 素材增量备份 / 恢复 / 轮转显式清理 / 导入的判据。
+ * 覆盖：连续备份只复制缺失 blob、manifest 记录完整、恢复跳过匹配对象并补齐缺失 / 损坏对象、
+ * 篡改或缺失备份 blob 时校验失败并报出哈希与文件、轮转延迟清理、失败不留半成品且重跑幂等。
+ */
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  applyPendingRestore,
+  backupDir,
+  cleanupUnreferencedBackupObjects,
+  createBackup,
+  listBackups,
+  readRestoreRequest,
+  requestRestore,
+  verifyBackupFile,
+} from "../scripts/db/db-backup-core.mjs";
+import { importBackupFromDir } from "../scripts/db/app-data-backup.mjs";
+import { backupObjectsDir, snapshotKeyFromBackupName } from "../scripts/db/backup-cas.mjs";
+import { readBackupManifest } from "../scripts/db/backup-manifest.mjs";
+
+let root: string;
+let realCwd: string;
+let savedGeneratedRoot: string | undefined;
+
+function sha256(content: string): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+function putLiveBlobIn(
+  generatedRoot: string,
+  content: string,
+): { file: string; sha: string; size: number } {
+  const sha = sha256(content);
+  const file = path.join(generatedRoot, "objects", "sha256", sha.slice(0, 2), sha);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  return { sha, file, size: Buffer.byteLength(content) };
+}
+
+function putLiveBlob(
+  baseRoot: string,
+  content: string,
+): { file: string; sha: string; size: number } {
+  return putLiveBlobIn(path.join(baseRoot, "generated"), content);
+}
+
+function backupBlobPath(sha: string): string {
+  return path.join(backupObjectsDir(root), sha.slice(0, 2), sha);
+}
+
+function seedDb(values: Array<string>): void {
+  const db = new DatabaseSync(path.join(root, "db.sqlite"));
+  try {
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec("CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY, v TEXT)");
+    db.exec("DELETE FROM t");
+    const insert = db.prepare("INSERT INTO t (v) VALUES (?)");
+    for (const value of values) {
+      insert.run(value);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+function readDbValues(): Array<string> {
+  const db = new DatabaseSync(path.join(root, "db.sqlite"), { readOnly: true, open: true });
+  try {
+    return db
+      .prepare("SELECT v FROM t ORDER BY id")
+      .all()
+      .map((row) => String(row.v));
+  } finally {
+    db.close();
+  }
+}
+
+function snapshotMetaDirs(): Array<string> {
+  const dir = path.join(backupDir(root), "snapshots");
+  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+}
+
+function appDataBackupDirs(): Array<string> {
+  return fs.readdirSync(backupDir(root)).filter((name) => name.startsWith("app-data-backup-"));
+}
+
+function manifestOf(name: string) {
+  const read = readBackupManifest(root, name);
+  expect(read.ok, JSON.stringify(read)).toBe(true);
+  return read.ok ? read.manifest : null;
+}
+
+describe("CAS 增量备份与恢复", () => {
+  beforeEach(() => {
+    realCwd = process.cwd();
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "db-backup-cas-"));
+    process.chdir(root);
+    savedGeneratedRoot = process.env.COMFYAPP_GENERATED_ROOT;
+    delete process.env.COMFYAPP_GENERATED_ROOT;
+    fs.mkdirSync(path.join(root, "data"), { recursive: true });
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"light"}');
+  });
+
+  afterEach(() => {
+    process.chdir(realCwd);
+    if (savedGeneratedRoot === undefined) {
+      delete process.env.COMFYAPP_GENERATED_ROOT;
+    } else {
+      process.env.COMFYAPP_GENERATED_ROOT = savedGeneratedRoot;
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("连续两次备份只复制新增 blob，manifest 记录完整且旧对象 mtime 不变", () => {
+    const firstBlob = putLiveBlob(root, "original-blob-content");
+    seedDb([firstBlob.sha]);
+    const first = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 0),
+    });
+    expect(first.ok, JSON.stringify(first)).toBe(true);
+    if (!first.ok) {
+      return;
+    }
+    expect(first.blobs).toEqual({ count: 1, copied: 1, skipped: 0 });
+    expect(first.manifestFile).toBeTruthy();
+    const manifest1 = manifestOf(first.name);
+    expect(manifest1).not.toBeNull();
+    if (manifest1 === null) {
+      return;
+    }
+    expect(manifest1.createdAt).toBe(new Date(2026, 9, 10, 12, 0, 0).toISOString());
+    expect(manifest1.blobs).toEqual([{ sha256: firstBlob.sha, size: firstBlob.size }]);
+    expect(manifest1.integrity).toEqual({
+      algorithm: "sha256",
+      blobCount: 1,
+      totalBytes: firstBlob.size,
+    });
+    expect(manifest1.database.file).toBe(first.name);
+    expect(manifest1.database.tables).toBeGreaterThan(0);
+    expect(manifest1.appData?.dir).toMatch(/^app-data-backup-/);
+    expect(first.appData).toMatchObject({ ok: true });
+
+    const sharedFile = backupBlobPath(firstBlob.sha);
+    expect(fs.existsSync(sharedFile)).toBe(true);
+    const fixed = new Date("2020-01-01T00:00:00.000Z");
+    fs.utimesSync(sharedFile, fixed, fixed);
+    const mtimeBefore = fs.statSync(sharedFile).mtimeMs;
+
+    const secondBlob = putLiveBlob(root, "second-blob-content");
+    seedDb([firstBlob.sha, secondBlob.sha]);
+    const second = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 1),
+    });
+    expect(second.ok, JSON.stringify(second)).toBe(true);
+    if (!second.ok) {
+      return;
+    }
+    expect(second.blobs).toEqual({ count: 2, copied: 1, skipped: 1 });
+    expect(fs.statSync(sharedFile).mtimeMs).toBe(mtimeBefore);
+    expect(fs.existsSync(backupBlobPath(secondBlob.sha))).toBe(true);
+    const manifest2 = manifestOf(second.name);
+    expect(manifest2).not.toBeNull();
+    if (manifest2 === null) {
+      return;
+    }
+    expect(manifest2.blobs.map((blob) => blob.sha256).sort()).toEqual(
+      [firstBlob.sha, secondBlob.sha].sort(),
+    );
+  });
+
+  it("恢复跳过哈希一致的现有对象，补齐缺失与损坏对象并恢复 DB / 应用数据", () => {
+    const keepBlob = putLiveBlob(root, "keep-matching-blob");
+    const missingBlob = putLiveBlob(root, "missing-blob-content");
+    const corruptBlob = putLiveBlob(root, "corrupt-blob-content");
+    seedDb([keepBlob.sha, missingBlob.sha, corruptBlob.sha]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+
+    const fixed = new Date("2020-02-02T00:00:00.000Z");
+    fs.utimesSync(keepBlob.file, fixed, fixed);
+    const keepMtime = fs.statSync(keepBlob.file).mtimeMs;
+    fs.rmSync(missingBlob.file);
+    fs.writeFileSync(corruptBlob.file, "corrupt-live-content");
+    seedDb(["changed-after-backup"]);
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"dark"}');
+
+    const requested = requestRestore(root, made.name);
+    expect(requested.ok, JSON.stringify(requested)).toBe(true);
+    const pending = readRestoreRequest(root);
+    const madeAppData = made.appData;
+    const appDataName = madeAppData?.ok === true ? madeAppData.name : null;
+    expect(pending?.appDataDir).toBe(appDataName);
+
+    const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(result.status, JSON.stringify(result)).toBe("restored");
+    expect(fs.statSync(keepBlob.file).mtimeMs).toBe(keepMtime);
+    expect(fs.readFileSync(missingBlob.file, "utf8")).toBe("missing-blob-content");
+    expect(fs.readFileSync(corruptBlob.file, "utf8")).toBe("corrupt-blob-content");
+    expect(readDbValues()).toEqual([keepBlob.sha, missingBlob.sha, corruptBlob.sha]);
+    expect(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")).toBe(
+      '{"theme":"light"}',
+    );
+    expect(readRestoreRequest(root)).toBeNull();
+  });
+
+  it("备份 blob 被篡改或缺失时恢复校验失败，报出哈希与文件", () => {
+    const liveBlob = putLiveBlob(root, "original-bytes-123");
+    seedDb([liveBlob.sha]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    const sharedFile = backupBlobPath(liveBlob.sha);
+    expect(fs.statSync(sharedFile).size).toBe("tampered-bytes-123".length);
+
+    fs.writeFileSync(sharedFile, "tampered-bytes-123");
+    const tampered = requestRestore(root, made.name);
+    expect(tampered.ok).toBe(false);
+    const tamperedReason = tampered.ok ? "" : tampered.reason;
+    expect(tamperedReason).toContain(liveBlob.sha);
+    expect(tamperedReason).toContain(sharedFile);
+    expect(readRestoreRequest(root)).toBeNull();
+
+    const markerOk = requestRestore(root, made.name);
+    expect(markerOk.ok).toBe(false);
+    fs.writeFileSync(
+      path.join(backupDir(root), "restore-request.json"),
+      JSON.stringify({ file: made.name }),
+    );
+    const failedApply = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(failedApply.status).toBe("failed");
+    const failedReason = failedApply.status === "failed" ? failedApply.reason : "";
+    expect(failedReason).toContain(liveBlob.sha);
+    expect(readDbValues()).toEqual([liveBlob.sha]);
+    expect(readRestoreRequest(root)).not.toBeNull();
+
+    fs.rmSync(sharedFile);
+    const missing = requestRestore(root, made.name);
+    expect(missing.ok).toBe(false);
+    const missingReason = missing.ok ? "" : missing.reason;
+    expect(missingReason).toContain(liveBlob.sha);
+    expect(missingReason).toContain(sharedFile);
+  });
+
+  it("轮转只删旧快照元数据 / DB / 应用数据，未被引用 blob 等显式清理释放", () => {
+    const blobs: Array<{ file: string; sha: string }> = [];
+    for (let i = 0; i < 5; i += 1) {
+      fs.rmSync(path.join(root, "generated", "objects"), { recursive: true, force: true });
+      const blob = putLiveBlob(root, `rotated-blob-${String(i)}`);
+      blobs.push(blob);
+      seedDb([blob.sha]);
+      const result = createBackup(root, {
+        databaseUrl: "file:./db.sqlite",
+        now: new Date(2026, 9, 10, 12, 0, i),
+        keep: 3,
+      });
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+    }
+    const kept = listBackups(root);
+    expect(kept).toHaveLength(3);
+    const keptKeys = new Set(kept.map((entry) => snapshotKeyFromBackupName(entry.name) ?? ""));
+    expect(snapshotMetaDirs()).toHaveLength(3);
+    expect(new Set(snapshotMetaDirs())).toEqual(keptKeys);
+    expect(appDataBackupDirs()).toHaveLength(3);
+    for (const blob of blobs) {
+      expect(fs.existsSync(backupBlobPath(blob.sha))).toBe(true);
+    }
+
+    const cleaned = cleanupUnreferencedBackupObjects(root);
+    expect(cleaned.ok, JSON.stringify(cleaned)).toBe(true);
+    if (!cleaned.ok) {
+      return;
+    }
+    expect(cleaned.removed).toHaveLength(2);
+    expect(cleaned.kept).toBe(3);
+    for (let i = 0; i < blobs.length; i += 1) {
+      expect(fs.existsSync(backupBlobPath(blobs[i]!.sha)), `blob ${String(i)}`).toBe(i >= 2);
+    }
+  });
+
+  it("备份中途失败不留半成品快照，重跑幂等", () => {
+    const oldBlob = putLiveBlob(root, "atomic-old-blob");
+    seedDb([oldBlob.sha]);
+    const first = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 0),
+    });
+    expect(first.ok).toBe(true);
+
+    const newBlob = putLiveBlob(root, "atomic-new-blob");
+    seedDb([oldBlob.sha, newBlob.sha]);
+    const blockedDest = backupBlobPath(newBlob.sha);
+    fs.mkdirSync(blockedDest, { recursive: true });
+    const failed = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 1),
+    });
+    expect(failed.ok).toBe(false);
+    expect(listBackups(root)).toHaveLength(1);
+    expect(snapshotMetaDirs()).toHaveLength(1);
+    expect(appDataBackupDirs()).toHaveLength(1);
+    const leftovers = fs.readdirSync(backupDir(root)).filter((name) => name.endsWith(".partial"));
+    expect(leftovers).toEqual([]);
+
+    fs.rmSync(blockedDest, { recursive: true, force: true });
+    const retry = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 1),
+    });
+    expect(retry.ok, JSON.stringify(retry)).toBe(true);
+    if (!retry.ok) {
+      return;
+    }
+    expect(retry.blobs).toEqual({ count: 2, copied: 1, skipped: 1 });
+    expect(listBackups(root)).toHaveLength(2);
+    expect(snapshotMetaDirs()).toHaveLength(2);
+    expect(appDataBackupDirs()).toHaveLength(2);
+    const manifest = manifestOf(retry.name);
+    expect(manifest).not.toBeNull();
+    if (manifest === null) {
+      return;
+    }
+    expect(manifest.blobs.map((blob) => blob.sha256).sort()).toEqual(
+      [oldBlob.sha, newBlob.sha].sort(),
+    );
+  });
+
+  it("支持配置的共享存储根：备份缺失 blob，恢复到新机可读", () => {
+    const sharedRoot = path.join(root, "shared-generated");
+    process.env.COMFYAPP_GENERATED_ROOT = sharedRoot;
+    const blob = putLiveBlobIn(sharedRoot, "custom-storage-blob");
+    const sharedFile = path.join(sharedRoot, "objects", "sha256", blob.sha.slice(0, 2), blob.sha);
+    expect(fs.existsSync(sharedFile)).toBe(true);
+    seedDb([blob.sha]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok, JSON.stringify(made)).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    fs.rmSync(sharedRoot, { recursive: true, force: true });
+    expect(requestRestore(root, made.name).ok).toBe(true);
+    const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(result.status, JSON.stringify(result)).toBe("restored");
+    expect(fs.readFileSync(sharedFile, "utf8")).toBe("custom-storage-blob");
+  });
+
+  it("导入目录携带共享对象库与 manifest 后可在新机恢复", () => {
+    const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "db-backup-cas-source-"));
+    try {
+      fs.mkdirSync(path.join(sourceRoot, "data"), { recursive: true });
+      fs.writeFileSync(path.join(sourceRoot, "data", "app-settings.json"), '{"theme":"imported"}');
+      const blob = putLiveBlob(sourceRoot, "imported-blob-content");
+      const db = new DatabaseSync(path.join(sourceRoot, "db.sqlite"));
+      try {
+        db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+        db.prepare("INSERT INTO t (v) VALUES (?)").run(blob.sha);
+      } finally {
+        db.close();
+      }
+      const made = createBackup(sourceRoot, { databaseUrl: "file:./db.sqlite" });
+      expect(made.ok, JSON.stringify(made)).toBe(true);
+      if (!made.ok) {
+        return;
+      }
+      const key = snapshotKeyFromBackupName(made.name) ?? "";
+      const imported = importBackupFromDir(root, backupDir(sourceRoot), {
+        verify: verifyBackupFile,
+      });
+      expect(imported.ok, JSON.stringify(imported)).toBe(true);
+      if (!imported.ok) {
+        return;
+      }
+      expect(imported.imported).toContain(made.name);
+      expect(imported.imported).toContain(`objects/sha256/${blob.sha.slice(0, 2)}/${blob.sha}`);
+      expect(imported.imported).toContain(`snapshots/${key}/manifest.json`);
+      expect(fs.existsSync(path.join(root, "data", "backups", `app-data-backup-${key}`))).toBe(
+        true,
+      );
+      seedDb(["new-machine-before-restore"]);
+      expect(requestRestore(root, made.name).ok).toBe(true);
+      const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+      expect(result.status, JSON.stringify(result)).toBe("restored");
+      expect(readDbValues()).toEqual([blob.sha]);
+      expect(
+        fs.readFileSync(
+          path.join(root, "generated", "objects", "sha256", blob.sha.slice(0, 2), blob.sha),
+          "utf8",
+        ),
+      ).toBe("imported-blob-content");
+      expect(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")).toBe(
+        '{"theme":"imported"}',
+      );
+    } finally {
+      fs.rmSync(sourceRoot, { recursive: true, force: true });
+    }
+  });
+});

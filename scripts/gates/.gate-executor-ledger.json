@@ -277,6 +277,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ansi.mjs": {
+      "what": "CI 日志渲染共用的 ANSI 控制码剥离叶子模块（`stripAnsi`），由 ci-build-print.mjs 与 ci-ga-failure-log-shape.mjs import",
+      "why": "模块件：纯字符串函数，被判据 / 入口 import，本身没有判决、不 process.exit，所以不占判据表那一格。"
+    },
     "ci-attribute.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -401,6 +405,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-daily-failure-body.mjs": {
+      "what": "GA 每日失败立案的正文拼装层（composeBody：症状 / 当场读数 / 首屏简报 / 日志摘录 / 根因 / 出口），被 ci-ga-daily-failure-issue.mjs import 并 re-export",
+      "why": "模块件：纯函数，无 IO、无判决、不 process.exit，只负责拼 Markdown；立案判定与写入仍在 ci-ga-daily-failure-issue.mjs，所以不占判据表那一格。"
+    },
     "ci-ga-daily-failure-issue.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -412,6 +420,10 @@
     "ci-ga-dispatch.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-failure-log-shape.mjs": {
+      "what": "GA 失败日志的形状层（时间戳 / ANSI 归一、失败 step 与失败窗口收口、关键行尾部优先提取），由 ci-ga-failure-logs.mjs import 并 re-export",
+      "why": "模块件：纯函数、零 IO，被判据 / 渲染入口 import，本身没有判决、不 process.exit，判决仍在 ci-ga-daily-failure-issue.mjs / 门禁脚本，所以不占判据表那一格。"
     },
     "ci-ga-failure-logs.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
@@ -1924,6 +1936,18 @@
     "db-backup-core-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "backup-cas.mjs": {
+      "what": "共享 CAS 素材备份对象库实现（只复制缺失 blob、校验与回填），由 db-backup-core.mjs 与 backup-snapshot.mjs / backup-manifest.mjs 静态 import",
+      "why": "模块件：被备份核心与快照发布模块静态 import，没有独立命令行入口或门禁判决。"
+    },
+    "backup-manifest.mjs": {
+      "what": "备份快照 manifest 读写校验、未引用 CAS 对象显式清理与跨目录导入实现，由 db-backup-core.mjs / backup-snapshot.mjs / app-data-backup.mjs 静态 import",
+      "why": "模块件：被备份核心与恢复 / 导入入口静态 import，本身没有独立命令行入口或门禁判决。"
+    },
+    "backup-snapshot.mjs": {
+      "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
+      "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",

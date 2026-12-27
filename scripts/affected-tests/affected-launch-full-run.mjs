@@ -22,7 +22,7 @@
  *   resolveCiWorkers: () => {workers: number},
  *   announceQuiet: (raw: string | undefined, write: (text: string) => void) => boolean,
  *   reportFileTiming: (text: string) => void,
- *   runChunk: (files: string[], options: Record<string, unknown>) => Promise<number>,
+ *   runChunk: (chunk: string[], deps: {entry: string, workers?: number, quiet?: boolean, exclude?: string[]}) => Promise<number>,
  *   env?: Record<string, string | undefined>,
  *   stderr?: (text: string) => void,
  *   stdout?: (text: string) => void,

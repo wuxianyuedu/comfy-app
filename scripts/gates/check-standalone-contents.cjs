@@ -99,10 +99,10 @@ const ALLOWED_SCRIPTS = new Set([
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据备份 / 恢复的实现（ISSUE #3732）：`db-backup-core.mjs` 顶层静态
-  // import 它的 `restoreAppDataBackup`，缺一份即红（与 `RUNTIME_SCRIPTS` 同源，
-  // 漏登记的那次见 `scripts/standalone-private-inputs.mjs` 里同一条的说明）。
-  "db/app-data-backup.mjs",
+  "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
+  "db/backup-cas.mjs",
+  "db/backup-manifest.mjs",
+  "db/backup-snapshot.mjs",
   "reap-process.mjs",
   // ComfyUI 执行器独立宿主（P3 §5 第 2 期 · Phase 2-C）：由 dev-launcher.mjs
   // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。

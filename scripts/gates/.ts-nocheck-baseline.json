@@ -5,21 +5,6 @@
   "whyPerEntry": "每条的 reason 是**判断**，不写「历史遗留」这类占位说法（判据按 MIN_REASON_CHARS 与占位词表拦）。它与源码那一行 `// @ts-nocheck -- <原因>` 必须同源：源码那次收敛了、台账还留着旧理由，等于这张表开始说假话。",
   "files": [
     {
-      "path": "scripts/affected-tests/run-affected-tests.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
-      "path": "scripts/docs/doc-facts.cjs",
-      "kind": "纯 Node 宿主",
-      "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
-    },
-    {
-      "path": "scripts/gates/check-gate-executors.cjs",
-      "kind": "判据执行者",
-      "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-gate-flag-claims.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
@@ -30,19 +15,9 @@
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-theme-colors.cjs",
-      "kind": "判据执行者",
-      "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
-    },
-    {
       "path": "scripts/gates/gate-executors-parts.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/idempotency-scan-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "幂等/并发判据的规则本体（被 check-idempotency.cjs 与它的自测调用，自己不判成败）"
     }
   ],
   "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"

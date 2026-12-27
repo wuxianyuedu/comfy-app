@@ -28,8 +28,8 @@
  * 消费方仍从 `ci-build-readout.mjs` 导入（那一份按既有写法转发），消费口一字不改。
  */
 import { downstreamSkipped, progressReadout } from "./ci-build-classify.mjs";
-import { stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
 import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
+import { stripAnsi } from "./ci-ansi.mjs";
 
 /** 诊断摘要里单行的最大字符数：避免超长行把终端刷屏（保留行号与可读前缀）。 */
 const MAX_LINE_CHARS = 4000;
@@ -66,6 +66,23 @@ const FAILURE_ANCHORS = [
   /^\s*[×✗]\s/,
   /^\s*Failed Tests\b/,
   /\[ELIFECYCLE\]/,
+  /* GA 每日档的门禁自己会用 `[红] …` 写结论；它是失败方**为失败而写**的锚点，
+   * 不是普通日志里碰巧出现的 `error` 字样。 */
+  /^\s*\[红\]/,
+];
+
+/**
+ * 断言族的强形态：Playwright / Node 断言失败时运行器为失败写下的固定形状。
+ * 只在需要时由调用方开启（`includeAssertionAnchors`）—— PR 档构建类格子的既有契约
+ * 仍把裸 `Error:` 当宽松指纹，不能让那一条证据的档位跟着改。
+ */
+const ASSERTION_ANCHORS = [
+  /^\s*Error:\s/,
+  /^\s*AssertionError:/,
+  /^\s*(?:Expected|Received):\s/,
+  /^\s*expect\(received\)\./,
+  /^\s*\d+\)\s+\[[^\]]+\]\s+›/,
+  /^\s*at\s+\S+\.(?:[cm]?[jt]sx?|py|rs):\d+(?::\d+)?\s*$/,
 ];
 
 /** 一行像不像「失败证据」。只做**认出**，不解释它为什么失败。 */
@@ -78,6 +95,18 @@ const FAILURE_MARKERS = [
   /\bTests\s+\d+\s+failed\b/,
   /\[ELIFECYCLE\]/,
   /\bError:\s/,
+  /##\[error\]/,
+  /\bProcess completed with exit code [1-9]\b/,
+  /\berror TS\d+\b/,
+  /\bERR_PNPM\b/,
+  /\bERR_MODULE_NOT_FOUND\b/,
+  /\bCannot find module\b/,
+  /\bBuild error occurred\b/,
+  /\bFailed to compile\b/,
+  /\b(?:Type|Reference|Syntax)Error\b/,
+  /\bCaused by:\s/,
+  /\bpanic\b/,
+  /Traceback \(most recent call last\)/,
 ];
 
 /**
@@ -98,13 +127,16 @@ const FAILURE_MARKERS = [
  * 那时 `Error:` 那几行就是唯一证据，降级它们等于把「没认出」写成「没有红」。
  *
  * @param {string} text 归一后的日志正文
- * @param {{maxFailureLines?: number, tailLines?: number}} [opts]
+ * @param {{includeAssertionAnchors?: boolean, maxFailureLines?: number, tailLines?: number}} [opts]
+ *   `includeAssertionAnchors` 开启后把断言族强形态（`Expected:` / `Received:` / Playwright 块头等）
+ *   也当锚点；缺省关闭，保持构建类格子的既有宽松指纹口径。
  * @returns {{failure: Array<{line: number, text: string}>, tail: Array<{line: number, text: string}>, totalLines: number, demoted: number, anchored: boolean}}
  *   `demoted` 是「含错误字样但没列出来」的行数（`anchored` 为真时它们多数是正常日志）
  */
 export function stageLogExcerpt(text, opts = {}) {
   const maxFailureLines = opts.maxFailureLines ?? 25;
   const tailLines = opts.tailLines ?? 40;
+  const includeAssertionAnchors = opts.includeAssertionAnchors ?? false;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(text ?? "").split("\n");
   /** @type {Array<{line: number, text: string}>} */
@@ -118,7 +150,13 @@ export function stageLogExcerpt(text, opts = {}) {
       continue;
     }
     const cleaned = cleanLine(line);
-    if (FAILURE_ANCHORS.some((re) => re.test(cleaned)) || isFailureEvidenceLine(cleaned)) {
+    const isAssertionAnchor =
+      includeAssertionAnchors && ASSERTION_ANCHORS.some((re) => re.test(cleaned));
+    if (
+      FAILURE_ANCHORS.some((re) => re.test(cleaned)) ||
+      isFailureEvidenceLine(cleaned) ||
+      isAssertionAnchor
+    ) {
       anchors.push({ line: i + 1, text: cleaned });
     } else if (FAILURE_MARKERS.some((re) => re.test(cleaned))) {
       loose.push({ line: i + 1, text: cleaned });
