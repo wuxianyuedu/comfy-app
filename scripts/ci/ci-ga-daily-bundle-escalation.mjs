@@ -35,10 +35,13 @@
  *   · 其余（`cancelled` 等）⇒ `unknown`，不构成结论。
  * 当前跑的正文直接复用立案那一跳已取到的 `known.text`（同一份脱敏正文），不发第二遍日志请求。
  */
+import { stripAnsi } from "./ci-ansi.mjs";
 import { BUNDLE_GATE_RED_STREAK_DAYS, readBundleAccount } from "./ci-bundle-escalation-core.mjs";
 import { failedJobsFromJson } from "./ci-ga-failure-logs.mjs";
 import { jobLogUrl, runJobsUrl } from "./ci-github-verdict-logs.mjs";
 import { requestJson, requestText } from "./ci-github-verdict-request.mjs";
+
+export { stripAnsi };
 
 /**
  * 每日档 runs 列表 URL：`Daily (mirror)` 的全部 completed runs（不分事件）。
@@ -53,23 +56,6 @@ import { requestJson, requestText } from "./ci-github-verdict-request.mjs";
  */
 export function dailyRunsUrl(repo, perPage) {
   return `https://api.github.com/repos/${repo}/actions/workflows/daily.yml/runs?per_page=${String(perPage)}`;
-}
-
-/** ANSI 转义剥离：写不出原始控制字符（`no-control-regex` 连转义写法也拦），拼出来。 */
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "g");
-
-/**
- * 把 job 日志正文剥成纯文本：GitHub 的 job 日志里混着 ANSI 转义，与判据那边
- * 「正文已剥 ANSI」的口径对齐（`normalizeStageContent` 同一形）。**只剥、不脱敏**：
- * 这一跳的正文不进单、不进日志，脱敏由立案那一跳（`collectFailedJobLogs`）负责。
- *
- * @param {string | null | undefined} text 原始日志
- * @returns {string} 剥过 ANSI 的正文
- */
-export function stripAnsi(text) {
-  return String(text ?? "")
-    .replaceAll(ANSI_ESCAPE, "")
-    .replaceAll(/\r\n?/g, "\n");
 }
 
 /**

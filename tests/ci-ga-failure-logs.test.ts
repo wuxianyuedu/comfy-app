@@ -17,11 +17,14 @@ import {
   WINDOW_BUDGET,
   capLogWindow,
   collectFailureLogReading,
+  extractKeyLines,
   failedJobsFromJson,
+  failedStepFromLog,
   failureLines,
   renderLogReadout,
 } from "../scripts/ci/ci-ga-failure-logs.mjs";
 import { FAILED_JOB_CONCLUSIONS } from "../scripts/ci/ci-ga-logs-relay.mjs";
+import { GA_7402_LOG } from "./helpers/ga-daily-failure-fixtures";
 
 const GH_REPO = "wuxianyuedu/comfy-app";
 const RUN_ID = "43014176820";
@@ -182,6 +185,106 @@ describe("红色失败窗口（至少贴红的那部分）", () => {
     expect(body).toContain("疑似关键行");
     expect(body).toContain("R5 超限文件(src/lib/core/repository.part2.test.ts → 912 行,阈值 900)");
     expect(body).toContain("src/lib/foo.ts:12（规则 no-x）bad thing");
+  });
+});
+
+/* 形状照抄那次每日档 API 文档自检红的实跑日志：git 分支输出与 TS 源码里的 `error` 字样曾被当成关键行，
+ * 真正红的 `[红] …` 与 `##[error]` 反而没进清单；失败窗口也把 step 的 env 头与下一步带了进来。 */
+const GA_7491_LOG = [
+  "2026-12-25T22:08:55.0578717Z  * [new branch]          fix/2588-quality-gate-fail -> origin/fix/2588-quality-gate-fail",
+  "2026-12-25T22:09:14.0246639Z \t`error` text,",
+  "2026-12-25T22:12:00.0000000Z ##[group]Run pnpm lint",
+  "pnpm lint",
+  "shell: /usr/bin/bash -e {0}",
+  "##[endgroup]",
+  "lint ok",
+  "2026-12-25T22:12:33.3914581Z ##[group]Run node scripts/gates/check-docs-api.cjs",
+  "2026-12-25T22:12:33.3914879Z \u001b[36;1mnode scripts/gates/check-docs-api.cjs\u001b[0m",
+  "2026-12-25T22:12:33.3943225Z shell: /usr/bin/bash -e {0}",
+  "2026-12-25T22:12:33.3943434Z env:",
+  "2026-12-25T22:12:33.3943864Z   SKIP_ENV_VALIDATION: 1",
+  "2026-12-25T22:12:33.3946118Z ##[endgroup]",
+  "2026-12-25T22:12:47.2092442Z \u001b[93m[warning]\u001b[0m ResourcePermissions, defined in Comfy-APP-T3/src/lib/auth/rbac.ts, is referenced by src/lib/auth/rbac.RBAC_MATRIX but not included in the documentation",
+  "2026-12-25T22:12:50.2699123Z [红] API 文档生成与自检 · docs/api/**（typedoc 的日志里读不到这一格的结论）",
+  "2026-12-25T22:12:50.2699941Z     typedoc 报了 0 errors / 10 warnings —— JSDoc 漂移、死链与收不进文档的符号不许静默漂。",
+  "2026-12-25T22:12:50.2756202Z ##[error]Process completed with exit code 1.",
+  '2026-12-25T22:12:50.2797964Z ##[group]Run echo "== dmesg 的 OOM / killed 行 =="',
+  '2026-12-25T22:12:50.2798682Z sudo dmesg -T | grep -iE "out of memory|oom|killed process"',
+  "2026-12-25T22:12:50.2831466Z ##[endgroup]",
+].join("\n");
+
+describe("每日档取红对齐 PR 档（API 文档自检样本）", () => {
+  it("关键行去噪并命中真实红行：git 分支与源码 error 字样不再入选", () => {
+    const keys = extractKeyLines(GA_7491_LOG).join("\n");
+    expect(keys).toContain("[红] API 文档生成与自检");
+    expect(keys).toContain("typedoc 报了 0 errors / 10 warnings");
+    expect(keys).toContain("##[error]Process completed with exit code 1.");
+    expect(keys).not.toContain("* [new branch]");
+    expect(keys).not.toContain("`error` text,");
+  });
+
+  it("失败窗口对准失败 step 的真实输出段：不带 env 头、不带下一步", () => {
+    const win = failureLines(GA_7491_LOG);
+    const joined = win.lines.join("\n");
+    expect(win.startLine).toBe(14);
+    expect(joined).toContain("[红] API 文档生成与自检");
+    expect(joined).toContain("##[error]Process completed with exit code 1.");
+    expect(joined).not.toContain("SKIP_ENV_VALIDATION");
+    expect(joined).not.toContain("dmesg");
+    expect(joined).not.toContain("##[group]Run");
+  });
+
+  it("正文读出失败 step 的命令（红在哪个 step / 哪个命令）", () => {
+    expect(failedStepFromLog(GA_7491_LOG)).toEqual({
+      command: "node scripts/gates/check-docs-api.cjs",
+      index: 7,
+      line: 8,
+    });
+    const body = readout({ text: GA_7491_LOG });
+    expect(body).toContain("失败 step：Run node scripts/gates/check-docs-api.cjs");
+  });
+});
+
+describe("每日档现场形状：噪声在前、断言在尾", () => {
+  it("关键行包含 Playwright 断言族，不含 git 分支与 DDL 列名", () => {
+    const keys = extractKeyLines(GA_7402_LOG).join("\n");
+    expect(keys).toContain("1) [chromium] › e2e/console-preset-layout.spec.ts");
+    expect(keys).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keys).toContain("expect(received).toBeLessThan(expected)");
+    expect(keys).toContain("Expected: < 80");
+    expect(keys).toContain("Received:   84.5");
+    expect(keys).toContain(
+      "at /home/runner/work/comfy-app/comfy-app/e2e/console-preset-layout.spec.ts:49:74",
+    );
+    expect(keys).not.toContain("* [new branch]");
+    expect(keys).not.toContain("`error` text,");
+  });
+
+  it("超过名额的早段锚点不会挤掉尾部真实断言（从日志尾向前取）", () => {
+    const stale = Array.from(
+      { length: 20 },
+      (_, i) => `2026-12-24T22:08:00.0000000Z     Error: stale baseline ${String(i)}`,
+    );
+    const keys = extractKeyLines([...stale, GA_7402_LOG].join("\n")).join("\n");
+    expect(keys).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keys).toContain("Received:   84.5");
+    expect(keys).not.toContain("Error: stale baseline 0");
+  });
+
+  it("失败窗口剥掉 env 头与下一步，关键行不把噪声写进正文", () => {
+    const win = failureLines(GA_7402_LOG);
+    const joined = win.lines.join("\n");
+    expect(joined).toContain("Error: 第 1 个组头高 84.5px");
+    expect(joined).toContain("Received:   84.5");
+    expect(joined).not.toContain("SKIP_ENV_VALIDATION");
+    expect(joined).not.toContain("dmesg");
+    expect(joined).not.toContain("* [new branch]");
+    const body = readout({ text: GA_7402_LOG });
+    const keySection = body.split("### 疑似关键行")[1]?.split("### 失败注解")[0] ?? "";
+    expect(keySection).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keySection).toContain("Received:   84.5");
+    expect(keySection).not.toContain("* [new branch]");
+    expect(keySection).not.toContain("`error` text,");
   });
 });
 

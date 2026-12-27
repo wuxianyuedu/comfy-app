@@ -86,15 +86,14 @@ function repoTopLevel(): Array<string> {
  * 以文本核对（不引 YAML 解析器：本文件每次提交都跑，加依赖不划算；匹配面窄到不误伤注释措辞）。
  */
 /**
- * 平台池镜像出口（ISSUE #3346 实验转正 / #3418；push 出口见 #3426）的**常驻例外** ——
- * 这两条刻意**上平台池**（自托管出网不稳，推送整个挪过去）。它们不吃 `*common`
- * 锚点（runner / docker / lock 全自带），所以锚点计数、锁计数两处要同额扣掉；
- * 名单不许泛化成「自带 runner 的都放行」（等于关掉判据）。不再有期限：删掉哪一条，
- * 对应事件就没有推送出口了。
+ * 自托管临时镜像出口（2026-12-27 起，核时配额耗尽驱动）：两条镜像流水线**临时**迁到
+ * 自托管 win（`namespace: group` + `tags: [win]`，不参与核时计费），并保留平台池原形态的
+ * 回退留档。它们不吃 `*common` 锚点（runner / lock 全自带），所以锚点计数、锁计数两处要
+ * 同额扣掉；名单不许泛化成「自带 runner 的都放行」（等于关掉判据）。
  */
-const HOSTED_MIRROR_PIPELINES = [
-  "GitHub 镜像同步（平台池）",
-  "GitHub master 镜像（平台池）",
+const SELF_HOSTED_MIRROR_PIPELINES = [
+  "GitHub 镜像同步（自托管临时）",
+  "GitHub master 镜像（自托管临时）",
 ] as const;
 
 /** 质量门禁（§13.5.36 迁平台池；2026-12-22 按业主指令迁回自托管 win，§13.5.40）：主列只剩站内回读一格，形态见专用 describe。 */
@@ -990,6 +989,11 @@ function stageScriptLine(text: string, name: string): string {
   return body.join("\n");
 }
 
+/** 从自托管 win 外壳 script 里取出内嵌的判定 sh（标记之间）。 */
+function embeddedShOf(script: string): string {
+  return script.split("# >>> ga-verdict-sh\n")[1]?.split("\n# <<< ga-verdict-sh")[0] ?? "";
+}
+
 /**
  * `.cnb.yml` 的**定时任务事件键**（`"crontab: 0 3 * * *"`）原文清单：它是**带引号的字符串键**且必须含完整五段 cron，写成 `crontab:` 映射 / `schedule:` / 段数不对时平台不报错、只是永不触发。
  * 同时带出**分支键**：定时任务不支持 glob、必须挂明确单一分支（父键 `master:` 才成立，挂 `**` / `$` 下是配置错误）。
@@ -1767,14 +1771,16 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；`<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
     const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
     /* 自声明流水线（镜像出口 ×2 / 判决回调 / 主列）是常驻例外：它们**刻意**
-     * 不吃任何共享模板（runner / lock 全自带）。前两条与判决回调在平台池
-     * （出网与可用性理由，§13.5.40），主列（质量门禁）2026-12-22 起在自托管 win。 */
-    const poolPipelines = [...HOSTED_MIRROR_PIPELINES, PR_GATE_PIPELINE, VERDICT_PIPELINE].filter(
-      (name) => text.includes(`- name: ${name}`),
-    );
+     * 不吃任何共享模板（runner / lock 全自带）。2026-12-27 核时配额耗尽后，
+     * 镜像出口两条与判决回调也一并临时迁到自托管 win（§13.5.40）。 */
+    const selfDeclaredPipelines = [
+      ...SELF_HOSTED_MIRROR_PIPELINES,
+      PR_GATE_PIPELINE,
+      VERDICT_PIPELINE,
+    ].filter((name) => text.includes(`- name: ${name}`));
     expect(
-      refs.length + poolPipelines.length,
-      `合并键引用数（${refs.length}）+ 平台池例外流水线数（${String(poolPipelines.length)}）` +
+      refs.length + selfDeclaredPipelines.length,
+      `合并键引用数（${refs.length}）+ 自声明例外流水线数（${String(selfDeclaredPipelines.length)}）` +
         `与带 \`stages:\` 的流水线数（${stageLists.length}）对不上 ⇒ 有一条流水线的形态来路没登记`,
     ).toBe(stageLists.length);
   });
@@ -1793,7 +1799,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 只截质量门禁自己那一条（到同层的下一条流水线为止）：它与镜像出口同住
      * `pull_request`，截到下一个事件键会把镜像出口整条吞进来 —— 那条上 legitimately
      * 有着平台池标签与 docker，混在一起判「无 cnb:arch:amd64」会假红。 */
-    const mirrorAt = text.indexOf("- name: GitHub 镜像同步（平台池）");
+    const mirrorAt = text.indexOf("- name: GitHub 镜像同步（自托管临时）");
     expect(mirrorAt, "镜像出口流水线找不到 —— 截段边界没了").toBeGreaterThan(at);
     const chunk = text
       .slice(at, mirrorAt)
@@ -1862,31 +1868,35 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe("pr-$CNB_PULL_REQUEST_IID");
   });
 
-  it("平台池镜像出口（ISSUE #3418 转正）：刻意平台池、真实推送与派发、自带锁", () => {
-    /* ISSUE #3346 的实验已转正：自托管主列那一格停用，推送与派发整个由这一条承担。
-     * 例外仍只盖「不吃锚点」这一件事；锁自带且不共用 `pr-$CNB_PULL_REQUEST_IID`
-     * （同 key + cancel-in-progress 会掐停并行的「质量门禁」，#2114 同款）。
-     * 实验期的 `--once` / `--readout` 两个旗标随转正摘掉：现在是缺省重试档、退码生效。 */
+  it("自托管临时镜像出口（2026-12-27 核时配额耗尽）：win 形态、真实推送与派发、自带锁、留平台池回退档", () => {
+    /* 临时档：锁自带不共用主列，script 带 PowerShell 编码前缀 + cp936 外壳，回退留档必须在。 */
     const text = readRegisteredConfig();
-    for (const name of HOSTED_MIRROR_PIPELINES) {
-      /* 它住在 `pull_request` 的流水线列表里，不在事件键那一层 —— 按「下一份 `push:` 事件
+    for (const name of SELF_HOSTED_MIRROR_PIPELINES) {
+      /* 它住在 `pull_request` 的流水线列表里，不在事件键那一层 —— 按「下一份事件
        * 键」截取它所在的片段（比另造一个解析器便宜，且足以钉形状）。 */
       const at = text.indexOf(`- name: ${name}`);
-      expect(at, `平台池镜像流水线「${name}」找不到条目起点 —— 它是唯一的推送出口`).toBeGreaterThan(
+      expect(at, `自托管镜像流水线「${name}」找不到条目起点 —— 它是唯一的推送出口`).toBeGreaterThan(
         -1,
       );
-      const chunk = text
-        .slice(at, nextEventAt(text, at))
+      const rawChunk = text.slice(at, nextEventAt(text, at));
+      expect(rawChunk, `「${name}」缺回退留档`).toContain("回退留档");
+      const chunk = rawChunk
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
         .join("\n");
-      expect(chunk, `「${name}」没有点名平台池标签 —— 推送走的是云托管节点那条出网路径`).toMatch(
-        /^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m,
-      );
       expect(
         chunk,
-        `「${name}」写了 namespace: group —— 它就该在平台池上，写自托管等于把出网路径换回去`,
-      ).not.toMatch(/namespace:\s*group\b/);
+        `「${name}」没有写 namespace: group —— 缺了会静默回落计费平台池，核时白花`,
+      ).toMatch(/^\s+namespace:\s*group\s*$/m);
+      expect(chunk, `「${name}」没有点名 win 标签`).toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
+      expect(
+        chunk,
+        `「${name}」还挂着平台池标签 cnb:arch:amd64 —— 标签是「与」关系，挂着它会命中平台池节点`,
+      ).not.toContain("cnb:arch:amd64");
+      expect(
+        chunk,
+        `「${name}」还留着 docker:/cpus: —— 自托管上它们不生效，只会骗读配置的人`,
+      ).not.toMatch(/^\s+(?:docker|cpus):/m);
       expect(
         chunk,
         `「${name}」引用了 \`*common\` —— 它会继承自托管 runner 与 PR 模板锁，出口自己成了变量`,
@@ -1899,30 +1909,27 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         chunk,
         `「${name}」还带实验期的 --readout —— 推不出去 / 派发失败必须退非零`,
       ).not.toContain("--readout");
-
-      /* 平台池是 Linux 容器（node 镜像），stage shell 是 `sh`：自托管那句
-       * `$enc=[Text.Encoding]::UTF8; …` 是 Windows PowerShell，sh 会把它拆成
-       * `=[Text.Encoding]::UTF8: not found` 当场退 127；`ci-cp936-exit.mjs` 也只是
-       * 中文 Windows 那一跳的转码外壳（Linux 上直通）。两者都不许被照抄进平台池格
-       * —— 现场：push 出口的 `endStages` 立案格带着这两样，退出 127、整格红。 */
+      /* 自托管 Windows：script 以 `$enc=` 前缀钉 UTF-8，再包 ci-cp936-exit.mjs 按 936 写回。 */
       const scriptLines = chunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
       expect(
         scriptLines.length,
-        `「${name}」解析不出 script 行 —— 下面两条语法判据就没有对象了`,
+        `「${name}」解析不出 script 行 —— 下面两条形态判据就没有对象了`,
       ).toBeGreaterThan(0);
       for (const line of scriptLines) {
         expect(
           line,
-          `「${name}」的 script 带了 Windows PowerShell 语法（[Text.Encoding]）—— ` +
-            "这一条在平台池 Linux 容器里跑，sh 会当场退 127",
-        ).not.toContain("[Text.Encoding]");
+          `「${name}」的 script 丢了 PowerShell 编码前缀（[Text.Encoding]）—— 中文 Windows 宿主上输出会被 CP936 转码`,
+        ).toContain("[Text.Encoding]");
         expect(
           line,
-          `「${name}」的 script 还包着 ci-cp936-exit.mjs —— CP936 转码只属中文 Windows ` +
-            `自托管那一跳，Linux 上这层外壳是多余的`,
-        ).not.toContain("ci-cp936-exit.mjs");
+          `「${name}」的 script 没包 ci-cp936-exit.mjs —— 丢了按 936 写回那一跳`,
+        ).toContain("ci-cp936-exit.mjs");
+        expect(
+          chunk,
+          `「${name}」丢了临时 dev-sidecar 代理环境（自托管直连 GitHub 间歇超时）`,
+        ).toContain("HTTPS_PROXY='http://127.0.0.1:31181'");
       }
-      const isPushMirror = name === "GitHub master 镜像（平台池）";
+      const isPushMirror = name === "GitHub master 镜像（自托管临时）";
       /* 同上：按解出来的 key 判。push 出口用 `mirror-push`（不按 PR 分），PR 侧镜像出口用
        * `mirror-pr-$CNB_PULL_REQUEST_IID` —— 两把钥匙不共用。 */
       expect(
@@ -2016,15 +2023,15 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       stageKeptAsComment(text, "GitHub 镜像同步"),
       "停用后 .gates 里找不到注释形态的原文 —— 恢复时无原文可依",
     ).toBe(true);
-    const at = text.indexOf("- name: GitHub 镜像同步（平台池）");
-    expect(at, "平台池那条推送流水线不在了 —— 这一停就把出口一起停掉了").toBeGreaterThan(-1);
+    const at = text.indexOf("- name: GitHub 镜像同步（自托管临时）");
+    expect(at, "镜像推送流水线不在了 —— 这一停就把出口一起停掉了").toBeGreaterThan(-1);
     const chunk = text
       .slice(at, nextEventAt(text, at))
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "平台池出口还带 --readout —— 派发失败不会有人知道").not.toContain("--readout");
-    expect(chunk, "平台池出口不是 ci-github-mirror-push.mjs —— 推送与派发没有执行者").toContain(
+    expect(chunk, "镜像出口还带 --readout —— 派发失败不会有人知道").not.toContain("--readout");
+    expect(chunk, "镜像出口不是 ci-github-mirror-push.mjs —— 推送与派发没有执行者").toContain(
       "node scripts/ci/ci-github-mirror-push.mjs",
     );
   });
@@ -2032,11 +2039,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
   it("push 主列不再带镜像格与镜像令牌（ISSUE #3426）", () => {
     const text = readRegisteredConfig();
     const main = configEventBlock(text, "push").split(
-      "    - name: GitHub master 镜像（平台池）",
+      "    - name: GitHub master 镜像（自托管临时）",
     )[0];
     expect(
       main,
-      "`master 合并复核` 还 import 着镜像令牌 —— 那一枚只该被第二条平台池流水线读取",
+      "`master 合并复核` 还 import 着镜像令牌 —— 那一枚只该被第二条镜像流水线读取",
     ).not.toContain("GITHUB_MIRROR_TOKEN");
     expect(
       main,
@@ -2044,7 +2051,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).not.toContain("- name: GitHub master 镜像");
   });
 
-  it("push 主列已撤：CNB 侧只剩平台池镜像出口，文档链由 GA master-gate 承接（ISSUE #3378 / #3397）", () => {
+  it("push 主列已撤：CNB 侧只剩镜像出口，文档链由 GA master-gate 承接", () => {
     /* 2026-11-09（ISSUE #3378 收尾 / #3397「摘掉 GA 已跑过的格」）：push 主列整条撤掉。
      * 原先那五格分别是：形态留痕（真防线是平台分支保护）、只被文档链两格吃的安装格、
      * GA `master-gate.yml` 已同款逐字在跑的文档链两格、自托管工作区出处读数。
@@ -2060,13 +2067,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       pipelineStageNames(text, "master 合并复核"),
       "「master 合并复核」流水线又回来了 —— 它与这份清单必须同批出现或同批消失",
     ).toEqual([]);
-    /* 反向钉住出口仍在：push 事件下的平台池镜像流水线一条都不能少（它是 GA 侧
+    /* 反向钉住出口仍在：push 事件下的镜像流水线一条都不能少（它是 GA 侧
      * daily / master-gate / package-desktop 的树来源，删了那边判的是旧树）。 */
     const push = configEventBlock(text, "push");
-    expect(push, "push 事件下没有平台池镜像出口了").toContain(
-      "- name: GitHub master 镜像（平台池）",
-    );
-    expect(push, "平台池镜像出口没点名推送脚本").toContain(
+    expect(push, "push 事件下没有镜像出口了").toContain("- name: GitHub master 镜像（自托管临时）");
+    expect(push, "镜像出口没点名推送脚本").toContain(
       "node scripts/ci/ci-github-mirror-push.mjs --master",
     );
   });
@@ -2248,9 +2253,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 页面翻（#3378 03:48 贴图）。GA 侧把 sha 随 `env.GA_CALLBACK_SHA` 送进来后，
      * 这份 script 必须把它打进日志，并保留与 `CNB_COMMIT` 的交叉核对 ——
      * 平台对 `api_trigger*` 事件的 `CNB_COMMIT` 没有明文取值保证。
-     * #3529 起这条流水线在平台池 Linux：内联脚本换 sh 形态（PowerShell 残留零容忍）。 */
-    const script = stageScriptLine(readRegisteredConfig(), "GA 结论判定");
-    expect(script, "解析不出 `GA 结论判定` 的 script").not.toBe("");
+     * 2026-12-27 临时迁自托管 win 后，PowerShell 外壳用 Git Bash 执行内嵌的 POSIX sh 本体。 */
+    const script = embeddedShOf(stageScriptLine(readRegisteredConfig(), "GA 结论判定"));
+    expect(script, "解析不出 `GA 结论判定` 内嵌的 sh 正文").not.toBe("");
     expect(script).toContain("${GA_CALLBACK_SHA:-}");
     expect(script).toContain("${GA_PR_NUMBER:-}");
     expect(script).toContain("${CNB_COMMIT:-}");
@@ -2290,7 +2295,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(mismatchExit.slice(0, mismatchExit.indexOf("fi") + 2)).toContain("exit 2");
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
-    /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
+    /* 内嵌 sh 本体由 Git Bash（POSIX shell）执行：PowerShell 残留（$env: / Write-Host）零容忍。 */
     expect(script, "判定脚本残留 PowerShell 语法（$env:）—— sh 读不到这个取值形态").not.toContain(
       "$env:",
     );
@@ -2299,28 +2304,22 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
   });
 
-  it("GA 判决回调流水线（ISSUE #3529 迁平台池）：判决必经链不再等开发机醒来", () => {
-    /* #3528 现场：这条流水线是每条 PR 判决的必经链，钉在自托管上时节点离线
-     * （睡眠 / runner 连接掉）⇒ build 死在 prepare，fail-closed 把 error 送回主列，
-     * 所有 PR 的判决变红 —— 与代码无关。它是纯 env 折叠动作，不吃节点算力。
-     * 形态判据与质量门禁段同一族：平台池标签、无 namespace: group、不吃锚点、
-     * script 无 PowerShell 残留、锁仍是 ga-verdict、git.enable: false 在（不检出）。 */
+  it("GA 判决回调流水线（2026-12-27 临时迁自托管 win）：平台池核时耗尽时仍能送结论", () => {
+    /* 历史：曾为每条 PR 判决的必经链迁平台池；2026-12-27 核时余额 588 核秒 < Prepare 预冻结 600 核秒，
+     * 回调 build 死在 Prepare（cnb-559-1kaqiiq1r），与镜像出口同批临时迁自托管 win。 */
     const text = readRegisteredConfig();
     const at = text.indexOf(`- name: ${VERDICT_PIPELINE}`);
     expect(at, "GA 判决回调流水线找不到条目起点").toBeGreaterThan(-1);
-    const chunk = text
-      .slice(at, nextEventAt(text, at))
+    const rawChunk = text.slice(at, nextEventAt(text, at));
+    const chunk = rawChunk
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "判决回调没有点名平台池标签").toMatch(/^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m);
-    expect(
-      chunk,
-      "判决回调写了 namespace: group —— 迁移被静默撤销，开发机睡着时所有 PR 判红",
-    ).not.toMatch(/namespace:\s*group/);
-    expect(chunk, "判决回调引用了 `*common` —— 它会继承自托管 runner（Windows 节点）").not.toMatch(
-      /<<:\s*(?:\[\s*)?\*\w+/,
-    );
+    expect(chunk, "判决回调没有写 namespace: group").toMatch(/^\s+namespace:\s*group\s*$/m);
+    expect(chunk, "判决回调没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
+    expect(chunk, "判决回调还挂着平台池标签 cnb:arch:amd64").not.toContain("cnb:arch:amd64");
+    expect(chunk, "判决回调还留着 cpus").not.toMatch(/^\s+cpus:/m);
+    expect(chunk, "判决回调引用了共享锚点").not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
     expect(chunk, "判决回调丢了 `git.enable: false` —— 不检出是它内联判定的前提").toContain(
       "enable: false",
     );
@@ -2334,11 +2333,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const scriptLines = chunk.split("\n").filter((line) => /^\s+script:/.test(line));
     expect(scriptLines.length, "判决回调解析不出 script 行").toBeGreaterThan(0);
     for (const line of scriptLines) {
-      expect(line, "判决回调的 script 带了 Windows PowerShell 语法").not.toContain(
-        "[Text.Encoding]",
-      );
       expect(line, "判决回调的 script 还包着 ci-cp936-exit.mjs").not.toContain("ci-cp936-exit.mjs");
     }
+    expect(chunk, "自托管 win 的判定外壳缺 UTF-8 前缀").toContain("[Text.Encoding]::UTF8");
+    expect(rawChunk, "归属绑定 stage 丢了内嵌 sh 标记").toContain("# >>> ann-bind-sh");
+    expect(rawChunk, "判定 stage 丢了内嵌 sh 标记").toContain("# >>> ga-verdict-sh");
   });
 
   it("GA 判红日志正文搬到 CNB：relay step 在收尾 job，且不碰承重主列（ISSUE #3437）", () => {
@@ -3028,11 +3027,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       rows.length,
       `解析出的流水线数（${rows.length}）与带 stages: 的项（${stageLines}）对不上 —— 有一条被漏掉，它就没人判`,
     ).toBe(stageLines);
-    /* PR = 一条主列 + 平台池镜像出口（ISSUE #3418 转正后的常驻例外）。
-     * ISSUE #3378 收尾：push **主列已撤**，push 事件下只剩那条平台池镜像出口
-     * （ISSUE #3426），所以这一行从「1 + 出口」改成「出口」。 */
-    const prMirrorAlive = text.includes("- name: GitHub 镜像同步（平台池）") ? 1 : 0;
-    const pushMirrorAlive = text.includes("- name: GitHub master 镜像（平台池）") ? 1 : 0;
+    /* PR = 一条主列 + 镜像出口（2026-12-27 起两条镜像出口临时在自托管 win）。
+     * push 主列已撤，push 事件下只剩那条镜像出口，所以这一行从「1 + 出口」改成「出口」。 */
+    const prMirrorAlive = text.includes("- name: GitHub 镜像同步（自托管临时）") ? 1 : 0;
+    const pushMirrorAlive = text.includes("- name: GitHub master 镜像（自托管临时）") ? 1 : 0;
     expect(rows.filter((r) => r.event === "pull_request").length).toBe(1 + prMirrorAlive);
     expect(rows.filter((r) => r.event === "push").length).toBe(pushMirrorAlive);
     expect(rows.filter((r) => r.event !== "pull_request").length).toBeGreaterThanOrEqual(8);
