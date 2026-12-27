@@ -33,7 +33,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-import { builtinModules, createRequire } from "node:module";
+import { builtinModules } from "node:module";
 import { RUNTIME_SCRIPTS } from "../standalone-private-inputs.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -107,24 +107,21 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
   /** @type {{ externals?: string[], inputs?: string[], bytes?: number }} */
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
-  // 1) 每个非内置 external 都必须能从产物里解析到
-  const requireFromArtifact = createRequire(path.join(targetDir, "package.json"));
+  // 1) 每个非内置 external 都必须在**产物自己的** node_modules 顶层有包目录。
+  //    这里不再用 createRequire.resolve：从仓库里跑冒烟时，它会沿父目录爬到
+  //    仓库根 node_modules，把产物里根本没带的 `ws` 误判为可解析。
   const missing = (manifest.externals ?? [])
     .filter((spec) => !BUILTIN.has(spec) && !spec.startsWith("node:"))
-    .filter((spec) => {
-      try {
-        requireFromArtifact.resolve(spec);
-        return false;
-      } catch {
-        return true;
-      }
-    });
+    .filter(
+      (spec) =>
+        !fs.existsSync(path.join(targetDir, "node_modules", ...spec.split("/"), "package.json")),
+    );
   if (missing.length > 0) {
     fail(
       problems,
-      `bundle externals not resolvable from the artifact: ${missing.join(", ")} ` +
-        "- either keep them bundled or add them to the standalone node_modules " +
-        "(spec 7.4: only outputFileTracingIncludes can add files back)",
+      `bundle externals not present in the artifact node_modules: ${missing.join(", ")} ` +
+        "- either keep them bundled or copy them into the standalone node_modules " +
+        "(build-executor-host.mjs copies EXTERNAL_PACKAGES when Next tracing omitted them)",
     );
   }
   detail.push(
