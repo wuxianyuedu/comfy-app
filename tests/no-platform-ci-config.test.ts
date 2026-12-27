@@ -1904,9 +1904,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         chunk,
         `「${name}」还带实验期的 --readout —— 推不出去 / 派发失败必须退非零`,
       ).not.toContain("--readout");
-
-      /* 自托管 Windows：每格 script 必须以 `$enc=` 前缀钉 UTF-8 读码，再包
-       * ci-cp936-exit.mjs 按 936 写回（`[` 起头的纯量是 YAML 流式序列，解析不过）。 */
+      /* 自托管 Windows：script 以 `$enc=` 前缀钉 UTF-8，再包 ci-cp936-exit.mjs 按 936 写回。 */
       const scriptLines = chunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
       expect(
         scriptLines.length,
@@ -1921,6 +1919,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
           line,
           `「${name}」的 script 没包 ci-cp936-exit.mjs —— 丢了按 936 写回那一跳`,
         ).toContain("ci-cp936-exit.mjs");
+        expect(
+          chunk,
+          `「${name}」丢了临时 dev-sidecar 代理环境（自托管直连 GitHub 间歇超时）`,
+        ).toContain("HTTPS_PROXY='http://127.0.0.1:31181'");
       }
       const isPushMirror = name === "GitHub master 镜像（自托管临时）";
       /* 同上：按解出来的 key 判。push 出口用 `mirror-push`（不按 PR 分），PR 侧镜像出口用

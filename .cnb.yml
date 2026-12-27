@@ -1314,6 +1314,12 @@ master:
     # ⚠️ 出网风险仍在：自托管节点到 github.com:443 曾间歇不通（实测一次重试 6 次耗 203s
     # 全败，读数记在规范 §13.5.33.2）；临时档驻留期间若持续不通，按 §13.5.40 回退或由
     # 节点出网探针定夺。推送与派发仍由这一条整个承担（不装依赖、分钟级、单格）。
+    # ⚠️ 临时走本机 dev-sidecar 代理（127.0.0.1:31181 + 其 CA）：自托管服务以
+    # LocalSystem 跑，读不到开发机用户级 git 全局代理；直连 github.com:443 实测
+    # 间歇超时（三次构建分别在 LFS batch / LFS 核对 / LFS 推送上失败）。环境变量
+    # 同时喂给 Node fetch（NODE_USE_ENV_PROXY + NODE_EXTRA_CA_CERTS）、git/curl
+    # （HTTPS_PROXY + GIT_SSL_NO_VERIFY）与 git-lfs（SSL_CERT_FILE）。代理或 CA
+    # 路径随本机环境变；回退平台池时整段一并摘掉。
     #
     # 实验期的两个旗标随转正一起摘掉：
     #   · `--once`（四跳各只试一次、不重试）⇒ 恢复缺省的重试档：egress 抖动下按
@@ -1355,7 +1361,7 @@ master:
         - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
       stages:
         - name: GitHub 镜像同步
-          script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs
+          script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs
           # 15m 外框包住最坏账（推送预算 480s + 回读 + LFS 60s，ISSUE #3914 起
           # 预算翻倍——首刀挂满 240s 仍要留一次完整重试）与冷启动余量；
           # 与自托管主列那格同一份重试预算（常量在 `ci-mirror-retry-policy.mjs`）。
@@ -1372,6 +1378,13 @@ master:
       # 与 PR 档的「GitHub 镜像同步（自托管临时）」同一形态：2026-12-27 起因平台池核时配额
       # 耗尽（Prepare 预冻结失败）临时挪到不参与核时计费的自托管 win 节点；自托管出网历史风险
       # 仍在，2027-01 初按下方「回退留档」恢复平台池原形态。
+      #
+      # ⚠️ 临时走本机 dev-sidecar 代理（127.0.0.1:31181 + 其 CA）：自托管服务以
+      # LocalSystem 跑，读不到开发机用户级 git 全局代理；直连 github.com:443 实测
+      # 间歇超时（三次构建分别在 LFS batch / LFS 核对 / LFS 推送上失败）。环境变量
+      # 同时喂给 Node fetch（NODE_USE_ENV_PROXY + NODE_EXTRA_CA_CERTS）、git/curl
+      # （HTTPS_PROXY + GIT_SSL_NO_VERIFY）与 git-lfs（SSL_CERT_FILE）。代理或 CA
+      # 路径随本机环境变；回退平台池时整段一并摘掉。
       # 这一条不是门禁主列，是**出口动作**：把合并后的 HEAD 推成镜像仓的
       # `refs/heads/master`（`--force`，镜像语义是「跟住」），供那边 daily /
       # package-desktop 的 schedule 与 master-gate 的 push 判同一棵树。
@@ -1416,7 +1429,7 @@ master:
           timeout: 5m
       stages:
         - name: GitHub master 镜像
-          script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs --master
+          script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs --master
           # 15m 外框包住最坏账（推送预算 480s + 回读 + LFS 60s，ISSUE #3914 起
           # 预算翻倍）与冷启动余量；与 PR 出口同一份重试预算
           # （常量在 `ci-mirror-retry-policy.mjs`）。
