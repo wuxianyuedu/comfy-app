@@ -192,3 +192,27 @@ export const GA_TIMEOUT_LOG = [
   '2026-12-26T21:50:46.6187832Z ##[group]Run echo "== dmesg 的 OOM / killed 行 =="',
   "2026-12-26T21:50:46.6189018Z ##[endgroup]",
 ].join("\n");
+
+/**
+ * 桌包版本步骤现场样本：失败 step 是多行 shell（首行只是 `mkdir -p updater`），输出只有
+ * 脚本自己打印的一行诊断 + 通用 `##[error]Process completed with exit code 2.`。
+ */
+export const GA_VERSION_SET_FAIL_LOG = [
+  "2026-12-27T07:29:00.0000000Z ##[group]Run rm -f src-tauri/.cargo/config.toml",
+  "2026-12-27T07:29:00.0001000Z rm -f src-tauri/.cargo/config.toml",
+  "2026-12-27T07:29:00.0002000Z ##[endgroup]",
+  "2026-12-27T07:30:00.0000000Z ##[group]Run mkdir -p updater",
+  "2026-12-27T07:30:00.0001000Z mkdir -p updater",
+  "2026-12-27T07:30:00.0002000Z rm -f updater/previous-latest.json",
+  '2026-12-27T07:30:00.0003000Z version="$(node scripts/build/release-version.mjs)"',
+  '2026-12-27T07:30:00.0004000Z node scripts/devtools/version-set.mjs "$version"',
+  "2026-12-27T07:30:00.0005000Z shell: C:/Program Files/Git/bin/bash.EXE --noprofile --norc -e -o pipefail {0}",
+  "2026-12-27T07:30:00.0006000Z   GH_TOKEN: ***",
+  "2026-12-27T07:30:00.0007000Z ##[endgroup]",
+  "2026-12-27T07:30:12.0000000Z [version:set] package.json 里找不到版本号字段 ⇒ 三处不写。",
+  "2026-12-27T07:30:12.1000000Z ##[error]Process completed with exit code 2.",
+  "2026-12-27T07:30:12.2000000Z Post job cleanup.",
+  "2026-12-27T07:30:12.3000000Z Cache up-to-date.",
+  '2026-12-27T07:30:12.4000000Z ##[group]Run echo "== dmesg =="',
+  "2026-12-27T07:30:12.5000000Z ##[endgroup]",
+].join("\n");

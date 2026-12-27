@@ -8,6 +8,10 @@
 import { extractFailureWindow } from "./ci-github-verdict-logs.mjs";
 import { stageLogExcerpt } from "./ci-build-print.mjs";
 import { stripAnsi } from "./ci-ansi.mjs";
+import {
+  parsePlaywrightFailure,
+  playwrightFailureReadoutFromLines,
+} from "./ci-ga-failure-playwright.mjs";
 
 /** 单行显示上限：超长行截短并标出（行号不变）。 */
 export const MAX_LINE_CHARS = 4000;
@@ -213,84 +217,6 @@ export function gaFailureWindow(text) {
   };
 }
 
-/** Playwright list-reporter 的失败用例结果行（项目 / spec:line:col / 用例标题）。 */
-const PLAYWRIGHT_RESULT_LINE =
-  /^\s*[✘✗×]\s+(?:\d+\s+)?\[(?<project>[^\]]+)\]\s+›\s+(?<file>[\w./\\-]+\.(?:spec|test)\.[cm]?[jt]sx?):(?<line>\d+):(?<col>\d+)\s+›\s+(?<rest>.+?)\s*$/u;
-
-/** Playwright 结果行尾部的重试标记与耗时（两者可连续出现）。 */
-const PLAYWRIGHT_TRAILING = /\s*\((?:retry #\d+|\d+(?:\.\d+)?m?s)\)\s*$/u;
-
-/**
- * 解析一行 Playwright 失败用例结果；不是这种行返回 null。
- *
- * @param {string} text 一行日志
- * @param {number} lineNo 原日志行号（1-based）
- * @returns {{lineNo: number, file: string, specLine: string, col: string, title: string,
- *   raw: string} | null}
- */
-function parsePlaywrightFailure(text, lineNo) {
-  const raw = text.trimEnd();
-  const match = PLAYWRIGHT_RESULT_LINE.exec(raw);
-  if (!match?.groups) {
-    return null;
-  }
-  /* 显式按 `Record<string, string | undefined>` 读命名捕获组：tsconfig 的
-   * `noUncheckedIndexedAccess` 下组值可能是 undefined，而正则本体已保证必填组命中。 */
-  const groups = /** @type {Record<string, string | undefined>} */ (match.groups);
-  let title = String(groups.rest ?? "").trim();
-  let previous = "";
-  while (title !== previous) {
-    previous = title;
-    title = title.replace(PLAYWRIGHT_TRAILING, "").trim();
-  }
-  return {
-    col: String(groups.col ?? ""),
-    file: String(groups.file ?? ""),
-    lineNo,
-    raw,
-    specLine: String(groups.line ?? ""),
-    title,
-  };
-}
-
-/**
- * 从归一后的日志行里汇总 Playwright 失败用例：尝试次数（含重试）、去重用例数、
- * 逐 spec 计数与最先出现的几条样例。
- *
- * @param {string[]} lines 归一后的日志行
- * @param {number} start 0-based 起点（含）
- * @param {number} end 0-based 终点（不含）
- * @param {number} [maxSamples] 样例上限
- * @returns {{attempts: number, unique: number, specs: Array<{file: string, count: number}>,
- *   samples: Array<{lineNo: number, file: string, specLine: string, col: string,
- *   title: string, raw: string}>}}
- */
-function playwrightFailureReadoutFromLines(lines, start, end, maxSamples = 3) {
-  let attempts = 0;
-  const seen = new Set();
-  const unique = [];
-  /** @type {Map<string, number>} */
-  const specCounts = new Map();
-  for (let i = start; i < end; i += 1) {
-    const item = parsePlaywrightFailure(lines[i] ?? "", i + 1);
-    if (!item) {
-      continue;
-    }
-    attempts += 1;
-    const key = `${item.file}:${item.specLine}:${item.col}|${item.title}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    unique.push(item);
-    specCounts.set(item.file, (specCounts.get(item.file) ?? 0) + 1);
-  }
-  const specs = [...specCounts.entries()]
-    .map(([file, count]) => ({ count, file }))
-    .sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
-  return { attempts, samples: unique.slice(0, maxSamples), specs, unique: unique.length };
-}
-
 /**
  * 汇总日志里的 Playwright 失败用例（只在失败 step 的输出段里找）。
  *
@@ -309,12 +235,35 @@ export function playwrightFailureReadout(text, maxSamples = 3) {
   );
 }
 
+/** 通用 `##[error]Process completed with exit code N.` 之前可认作脚本失败诊断的文本。 */
+const FAILURE_MESSAGE_HINT =
+  /找不到|未找到|不存在|缺失|缺少|失败|错误|无法|不写|非法|不合法|拒绝|超时|未通过|不一致|不允许|读不到|回读不到|failed|failure|error|missing|invalid|not found|timeout/iu;
+
+/** 运行器收尾噪声：这些行不是脚本打印的失败诊断。 */
+const RUNNER_TAIL_NOISE =
+  /^(?:Post job cleanup\.?|Cache up-to-date\.?|Pruning is unnecessary\.?|Cleaning up orphan processes\.?|Adding repository directory|Temporarily overriding HOME=|Removing .*|\[command\])/iu;
+
+/**
+ * 一行像不像脚本打印的失败原因（只在只有通用 exit code 注解时兜底）。
+ *
+ * @param {string} line 一行日志
+ * @returns {boolean} true ⇒ 可当作诊断原话
+ */
+function looksLikeFailureMessage(line) {
+  const text = line.trim();
+  if (text === "" || text.startsWith("##[") || RUNNER_TAIL_NOISE.test(text)) {
+    return false;
+  }
+  return FAILURE_MESSAGE_HINT.test(text);
+}
+
 /**
  * 取「红的原因」的直接日志原话（不代判根因）：优先非通用的 `##[error]`（如 step 超时），
- * 其次门禁 `[红]` 结论，再次断言 `Error:` 行，最后才用失败用例计数兜底。
+ * 其次门禁 `[红]` 结论，再次断言 `Error:` 行，再失败用例计数 / 通用退出码前最近的
+ * 脚本诊断行兜底。
  *
  * @param {string} text 已脱敏/已归一的日志正文
- * @returns {{kind: "timeout"|"error"|"gate"|"assertion"|"tests", text: string,
+ * @returns {{kind: "timeout"|"error"|"gate"|"assertion"|"tests"|"diagnostic", text: string,
  *   line: number | null, synthesized?: boolean} | null} 找不到可读证据时 null
  */
 export function failureReasonReadout(text) {
@@ -324,13 +273,18 @@ export function failureReasonReadout(text) {
   const end = bounds?.end ?? lines.length;
   /** @type {ReturnType<typeof failureReasonReadout>} */
   let found = null;
+  let genericErrorLine = -1;
   for (let i = start; i < end; i += 1) {
     const raw = lines[i] ?? "";
     if (!raw.includes("##[error]")) {
       continue;
     }
     const body = raw.split("##[error]").slice(1).join("##[error]").trim();
-    if (body === "" || /^Process completed with exit code\b/i.test(body)) {
+    if (body === "") {
+      continue;
+    }
+    if (/^Process completed with exit code\b/i.test(body)) {
+      genericErrorLine = i;
       continue;
     }
     found = {
@@ -368,6 +322,19 @@ export function failureReasonReadout(text) {
       synthesized: true,
       text: `Playwright 有 ${String(tests.unique)} 条用例失败（${String(tests.attempts)} 行含重试，涉及 ${String(tests.specs.length)} 个 spec）`,
     };
+  }
+  if (genericErrorLine !== -1) {
+    let checked = 0;
+    for (let i = genericErrorLine - 1; i >= start && checked < 15; i -= 1) {
+      const line = (lines[i] ?? "").trim();
+      if (line === "" || line.startsWith("##[") || RUNNER_TAIL_NOISE.test(line)) {
+        continue;
+      }
+      checked += 1;
+      if (looksLikeFailureMessage(line)) {
+        return { kind: "diagnostic", line: i + 1, text: line };
+      }
+    }
   }
   return null;
 }
@@ -479,6 +446,19 @@ export function keyLineReadout(text, limit = MAX_KEY_LINES) {
   for (const sample of playwright.samples) {
     priorityLines.add(sample.lineNo);
     byLine.set(sample.lineNo, { line: sample.lineNo, text: keyLineText(sample.raw) });
+  }
+  const reasonReadout = failureReasonReadout(normalized);
+  if (
+    reasonReadout?.line !== null &&
+    reasonReadout?.line !== undefined &&
+    reasonReadout.line >= startLine &&
+    reasonReadout.line <= endLine
+  ) {
+    priorityLines.add(reasonReadout.line);
+    byLine.set(reasonReadout.line, {
+      line: reasonReadout.line,
+      text: keyLineText(lines[reasonReadout.line - 1] ?? reasonReadout.text),
+    });
   }
   /** @type {Set<string>} */
   const seen = new Set();
