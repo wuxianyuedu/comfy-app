@@ -125,24 +125,38 @@ describe("下载根探测：HEAD 答不了「取得下来吗」，必须真取�
 
   it("**收到第一批字节就收手** —— 它是判通不通，不是下载", async () => {
     /* 一个 8 MiB 的资源：探测若把 body 读完，这一步就从「几秒的前置判定」退化成
-     * 一次真下载（而它跑在流水线最前）。服务端把「到底写了多少」报回来。 */
+     * 一次真下载（而它跑在流水线最前）。服务端把「到底写了多少」报回来。
+     *
+     * 夹具必须按背压写，不能用 setInterval(0) 无视 res.write 返回值猛灌：那样在
+     * Windows 上会在 close 事件到达前先把几十 MiB 排进服务端内存队列，written
+     * 量的是「入队量」而非「被探测继续读走的量」，于是同一份正确实现也会随时序
+     * 假红。按背压逐块写时：正确探测收到首块就断开 ⇒ 不再 drain，written 停在
+     * 首块；错误探测把 body 读完 ⇒ 才会一路 drain 到 8 MiB。 */
     const script = `
       const { createServer } = require("node:http");
-      let written = 0;
+      const total = 8 * 1024 * 1024;
       const chunk = Buffer.alloc(64 * 1024, 3);
+      let written = 0;
+      let reported = false;
+      const report = () => {
+        if (reported) return;
+        reported = true;
+        process.stdout.write("WRITTEN " + written + String.fromCharCode(10), () => process.exit(0));
+      };
       const s = createServer((req, res) => {
-        res.writeHead(200);
-        const timer = setInterval(() => {
-          if (res.writableEnded || res.destroyed) { clearInterval(timer); return; }
+        res.writeHead(200, { "content-length": String(total) });
+        const pump = () => {
+          if (reported || res.destroyed || res.writableEnded) return;
+          if (written >= total) { res.end(); return; }
+          const ok = res.write(chunk);
           written += chunk.length;
-          res.write(chunk);
-        }, 0);
-        res.on("close", () => clearInterval(timer));
-        req.on("close", () => {
-          clearInterval(timer);
-          process.stdout.write("WRITTEN " + written + String.fromCharCode(10));
-          process.exit(0);
-        });
+          if (ok) setImmediate(pump);
+          else res.once("drain", pump);
+        };
+        pump();
+        res.on("close", report);
+        res.on("finish", report);
+        req.on("close", report);
       });
       s.listen(0, "0.0.0.0", () => { process.stdout.write("PORT " + s.address().port + String.fromCharCode(10)); });
     `;
