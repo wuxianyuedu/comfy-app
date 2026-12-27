@@ -78,6 +78,7 @@ function checkArtifactLayoutFacts(problems) {
     problems.push("文档引用判据：FACTS 里缺 artifact.layout（判据自己的登记面）");
     return;
   }
+  /** @type {any} */
   let layout;
   try {
     if (typeof fact.extract !== "function") {
