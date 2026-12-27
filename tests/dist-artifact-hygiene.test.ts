@@ -1,8 +1,4 @@
-/**
- * 分发产物卫生护栏（ISSUE #489）：`next build` 会把 `.env` 与 `db.sqlite` 复制进 `.next/standalone`
- * （前者是 Next standalone 的环境加载行为，`outputFileTracingExcludes` 删不掉），再随 `src-tauri/static`
- * 编译期内嵌进 exe —— secret 明文分发、开发库变成出厂数据；CI 不跑 `build-desktop`，只能靠「清单 + 产物层检查」两道守。
- */
+/** 分发产物卫生护栏：防 secret/开发库明文分发，以及 runtime/playwright 元数据缺件被静默漏放。 */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { createRequire } from "node:module";
@@ -11,10 +7,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
+import { writePlaywrightBrowsersJson } from "./helpers/playwright-core-fixture";
 import { symlinkDir } from "./helpers/symlink-dir";
 
 import { collectLauncherScriptClosure } from "../scripts/affected-tests/launcher-closure.mjs";
-
 // 运行时真的调用白名单剔除（不是只读源码文本）：嵌套条目 / 未登记新文件的
 // 行为只有真删一次才看得出来。
 import {
@@ -588,9 +584,7 @@ describe("Next 运行时脚本缺件检查覆盖两层产物", () => {
       mkdirSync(dirname(abs), { recursive: true });
       writeFileSync(abs, "runtime");
     }
-    const playwrightJson = join(dir, "node_modules", "playwright-core", "browsers.json");
-    mkdirSync(dirname(playwrightJson), { recursive: true });
-    writeFileSync(playwrightJson, "[]");
+    writePlaywrightBrowsersJson(dir);
   }
 
   it("齐件判 0 缺、少一件就点名那一件（不是恒绿也不是恒红）", () => {
@@ -636,44 +630,6 @@ describe("Next 运行时脚本缺件检查覆盖两层产物", () => {
       makeProduct(dir, [NAMES[0]]);
       expect(checkerExports().checkDir(dir, "static")).toBe(false);
       expect(lines.join(" ")).not.toContain("Next 运行时脚本缺件");
-    } finally {
-      logSpy.mockRestore();
-      errSpy.mockRestore();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("缺 playwright-core/browsers.json 会被产物检查拦住（两种落点都认）", () => {
-    const dir = mkdtempSync(join(tmpdir(), "comfyapp-playwright-meta-"));
-    const lines: Array<string> = [];
-    const errSpy = vi.spyOn(console, "error").mockImplementation((...args: Array<unknown>) => {
-      lines.push(args.join(" "));
-    });
-    const logSpy = vi.spyOn(console, "log").mockImplementation((...args: Array<unknown>) => {
-      lines.push(args.join(" "));
-    });
-    try {
-      makeProduct(dir, NAMES);
-      const topJson = join(dir, "node_modules", "playwright-core", "browsers.json");
-      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(true);
-      expect(checkerExports().checkDir(dir, "static")).toBe(false);
-
-      rmSync(topJson);
-      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(false);
-      expect(checkerExports().checkDir(dir, "static")).toBe(true);
-      expect(lines.join(" ")).toContain("缺 playwright-core/browsers.json");
-
-      const syntheticJson = join(
-        dir,
-        ".next",
-        "node_modules",
-        "playwright-core-deadbeef",
-        "browsers.json",
-      );
-      mkdirSync(dirname(syntheticJson), { recursive: true });
-      writeFileSync(syntheticJson, "[]");
-      expect(checkerExports().hasPlaywrightBrowsersJson(dir)).toBe(true);
-      expect(checkerExports().checkDir(dir, "static")).toBe(false);
     } finally {
       logSpy.mockRestore();
       errSpy.mockRestore();
@@ -841,9 +797,7 @@ describe("产物顶层的默认拒绝（ISSUE #1217）", () => {
       mkdirSync(dirname(abs), { recursive: true });
       writeFileSync(abs, "runtime");
     }
-    const playwrightJson = join(dir, "node_modules", "playwright-core", "browsers.json");
-    mkdirSync(dirname(playwrightJson), { recursive: true });
-    writeFileSync(playwrightJson, "[]");
+    writePlaywrightBrowsersJson(dir);
   }
 
   /** 捕 checkDir 的两个输出通道（「✓ 产物干净」走 log，违规走 error）。 */
