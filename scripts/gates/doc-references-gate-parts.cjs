@@ -329,7 +329,7 @@ function checkDoc(/** @type {string} */ docPath) {
         if (!rv) {
           continue;
         }
-        if (bareValueOccurs(text, rv)) {
+        if (typeof rv === "string" && bareValueOccurs(text, rv)) {
           problems.push(
             `[${docPath}] 发现裸值 "${rv}"（对应 ${f.key}，应改用占位符 ${f.placeholder}）。见 docs/reference-facts.md。`,
           );
@@ -343,7 +343,7 @@ function checkDoc(/** @type {string} */ docPath) {
 
 function checkPaths() {
   for (const f of FACTS) {
-    if (f.kind === "path" && !exists(f.source)) {
+    if (f.kind === "path" && typeof f.source === "string" && !exists(f.source)) {
       problems.push(`路径引用失效：${f.source}（key ${f.key}）。请核对登记表`);
     }
   }

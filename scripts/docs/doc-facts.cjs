@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里
 const { SCOPED_DOCS } = require("./doc-facts-parts.cjs");
 const { extractArtifactLayout } = require("./doc-facts-layout.cjs");
 
@@ -18,16 +17,16 @@ const ROOT = path.resolve(__dirname, "..", "..");
 // 纳入「单一事实引用校验」的文档集合（只维护编辑态；生成态 doc:render 出原文、不入库；清单本体在 doc-facts-parts.cjs）。
 // 范围：standards 规范正文（01~19 章）+ guides 规范指南 + 启动链路/含值类文档，全量纳入。
 
-function readJson(p) {
+/** @param {string} p */ function readJson(p) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
 }
-function readText(p) {
+/** @param {string} p */ function readText(p) {
   return fs.readFileSync(path.join(ROOT, p), "utf8");
 }
-function exists(p) {
+/** @param {string} p */ function exists(p) {
   return fs.existsSync(path.join(ROOT, p));
 }
-function splitHostPort(url) {
+/** @param {string} url */ function splitHostPort(url) {
   const m = url.match(/\/\/(?<host>[^:/]+):(?<port>\d+)/);
   if (!m) {
     throw new Error(`无法从 URL 提取 host:port: ${url}`);
