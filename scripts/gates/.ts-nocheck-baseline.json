@@ -10,11 +10,6 @@
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
     },
     {
-      "path": "scripts/gates/check-gate-executors.cjs",
-      "kind": "判据执行者",
-      "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-gate-flag-claims.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
