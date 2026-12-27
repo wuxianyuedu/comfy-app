@@ -3175,6 +3175,17 @@ outputFileTracingIncludes: {
   各由一条用例钉住：「不该有的」按**真文件**数（不穿符号链接），
   「必须有的」按**运行时可达**数（standalone 的 `node_modules/next` 是指向 pnpm store
   的链接，经它 require 得到就算在位，用真文件口径会把它判成缺件 = 假红）。
+- 同一道反向检查还数 Turbopack 外部包**包根的非 JS 元数据**：`playwright-core`
+  经 `src/server/codefilm/render-three.ts` 的顶层静态 import 进入 tRPC 路由图后，
+  Turbopack 只把它的 `lib/**` 拷进 `.next/node_modules/playwright-core-<hash>`，
+  包根的 `browsers.json` 不进任何 `.nft.json`。产物里缺这份文件时，服务端一加载
+  该外部包就抛 `Cannot find module …/browsers.json`，表现为**首页 200、所有 tRPC
+  接口 500 空响应**。修法仍在产物层：`scripts/build/playwright-core-assets.mjs`
+  从仓库已安装的 `playwright-core` 复制该文件，`standalone-link-repair.mjs`（构建后）
+  补齐顶层 `node_modules/playwright-core`、`.next/node_modules/playwright-core*` 与
+  `.pnpm` 存储层三处；`build-desktop` 整树复制 standalone，静态装配层继承这份文件。
+  `check-standalone-contents.cjs` 的 `hasPlaywrightBrowsersJson()` 在两层产物上
+  强制校验它可达，缺件即阻断。
 
 > **自查一行**（产物已存在时）：
 > `ls .next/standalone/node_modules/next/dist/compiled/next-server/` ——

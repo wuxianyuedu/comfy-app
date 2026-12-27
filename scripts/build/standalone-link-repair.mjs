@@ -61,6 +61,11 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import {
+  resolvePlaywrightBrowsersJson,
+  restorePlaywrightBrowsersJson,
+} from "./playwright-core-assets.mjs";
+
 /**
  * 一条链接的可跟随性：`stat` 走得通就是 `follow`。
  *
@@ -378,12 +383,22 @@ export function runLinkRepair(nodeModules, deps = {}) {
 /** 作为脚本直接执行：修 `.next/standalone/node_modules`。 */
 function main() {
   const root = join(import.meta.dirname, "../..");
-  const result = runLinkRepair(join(root, ".next", "standalone", "node_modules"));
+  const artifactDir = join(root, ".next", "standalone");
+  const result = runLinkRepair(join(artifactDir, "node_modules"));
   for (const line of result.lines) {
     if (line.startsWith("[standalone-links] ✗")) {
       console.error(line);
     } else {
       console.log(line);
+    }
+  }
+  if (existsSync(join(artifactDir, "server.js"))) {
+    const { copied } = restorePlaywrightBrowsersJson({
+      artifactDir,
+      sourceBrowsersJson: resolvePlaywrightBrowsersJson(root),
+    });
+    if (copied.length > 0) {
+      console.log(`[standalone-links] 已补齐 playwright-core/browsers.json：${copied.length} 处`);
     }
   }
   return result.blocking.length > 0 ? 1 : 0;
