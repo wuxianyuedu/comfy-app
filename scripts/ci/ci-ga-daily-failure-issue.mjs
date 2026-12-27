@@ -91,12 +91,14 @@ import {
   ghGet,
   listOpenIssues,
 } from "./ci-code-scanning-triage-platform.mjs";
-import { collectFailureLogReading, renderLogReadout } from "./ci-ga-failure-logs.mjs";
+import { collectFailureLogReading, failureBrief, renderLogReadout } from "./ci-ga-failure-logs.mjs";
+import { composeBody } from "./ci-ga-daily-failure-body.mjs";
 import { judgeBundleEscalation, readBundleAccount } from "./ci-bundle-escalation-core.mjs";
 import { fetchGaBundleRedStreak, stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
 import { uploadCnbTextFile } from "./ci-cnb-attachment.mjs";
 import { machineHandle } from "../platform/dev-handle.mjs";
-import { commentHeader } from "../ship/ship-ticket.mjs";
+
+export { composeBody };
 
 /** @typedef {import("./ci-code-scanning-triage-model.mjs").IssueRow} IssueRow */
 /** @typedef {import("./ci-code-scanning-triage-model.mjs").FetchLike} FetchLike */
@@ -199,51 +201,6 @@ export function decideAction({ existing, failedSteps }) {
 }
 
 /**
- * 拼正文：只有事实与出口。
- *
- * @param {{ghRepo: string, handle: string, logReadout?: string, runId: string, sha: string, step: string, workflowName?: string, escalation?: string}} input
- * @returns {string}
- */
-export function composeBody({
-  ghRepo,
-  handle,
-  logReadout = "",
-  runId,
-  sha,
-  step,
-  workflowName = "Daily (mirror)",
-  escalation = "",
-}) {
-  const runUrl = `https://github.com/${ghRepo}/actions/runs/${runId}`;
-  return [
-    commentHeader(handle),
-    "",
-    "## 先看这里（30 秒定位）",
-    "",
-    `- 红档：\`${workflowName}\` · 镜像仓 \`${ghRepo}\` · 红格：**「${step}」**`,
-    `- 构建：run ${runId || "(无)"} · sha \`${sha || "(无)"}\``,
-    "- 先看下方「疑似关键行」，再看失败窗口尾部；`失败注解` 只有 `Process completed with exit code 1` 时也不代表没信息。",
-    "",
-    "## 当场读数（出处）",
-    "",
-    `- GA run（完整日志/失败行出处）：${runUrl} · 复核：\`gh run view ${runId || "<runId>"} --repo ${ghRepo} --log-failed\``,
-    ...(logReadout ? ["", logReadout] : []),
-    ...(escalation ? ["", escalation] : []),
-    "",
-    "## 根因：**未判定**",
-    "",
-    "这一格只把「GA 每日档红了」变成一张单，不替任何人判「是谁的错、为什么红」。定性走既有出口：",
-    "",
-    `- \`gh run view ${runId || "<runId>"} --repo ${ghRepo} --log-failed\` —— 取失败格的日志正文`,
-    "- `node scripts/gates/base-check.mjs <那条门禁>` —— 分清「红是我的还是主干的」（§13.6.2）",
-    "- 拿不到的测量按**没有结论**处理：`2` 不算绿，也不算红",
-    "",
-    "> 本单由 `scripts/ci/ci-ga-daily-failure-issue.mjs` 建（GA 侧 `if: failure()`）。",
-    "> 同一格再次红时**不新建**，在这张单下追加一条读数 —— 号一关，欠着的东西连可见性都没了。",
-  ].join("\n");
-}
-
-/**
  * 逐格写单（**递归**：`await` 不进循环体，同 `ci-code-scanning-triage.mjs` 的 `runActions()`）。
  *
  * 为什么必须串行：同一格「有没有旧单」的判定与建单之间不能插进第二笔写
@@ -252,6 +209,7 @@ export function composeBody({
  *
  * @param {{
  *   authorLabel: string,
+ *   brief?: {step: string | null, keyLines: string[], unavailable?: boolean} | null,
  *   cnbCtx: {base: string, fetchImpl: FetchLike, slug: string, token: string},
  *   ghRepo: string,
  *   log: (s: string) => void,
@@ -276,6 +234,7 @@ async function writeStages(writeCtx, stages, index, ledger) {
   }
   const {
     authorLabel,
+    brief = null,
     cnbCtx,
     ghRepo,
     log,
@@ -288,6 +247,7 @@ async function writeStages(writeCtx, stages, index, ledger) {
     escalation = "",
   } = writeCtx;
   const body = composeBody({
+    brief,
     ghRepo,
     handle,
     logReadout,
@@ -504,6 +464,10 @@ export async function main(io = {}) {
     },
     attachment,
   );
+  const brief =
+    reading?.ok === true
+      ? failureBrief(reading.text)
+      : { keyLines: [], step: null, unavailable: true };
   if (reading?.ok === true) {
     log(
       attachment
@@ -575,6 +539,7 @@ export async function main(io = {}) {
   await writeStages(
     {
       authorLabel,
+      brief,
       cnbCtx,
       ghRepo,
       log,
