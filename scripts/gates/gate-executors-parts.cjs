@@ -1,20 +1,14 @@
-// @ts-nocheck -- 判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败
-
+/* oxlint-disable max-lines -- 存量超限脚本：去 ts-nocheck 时按逐文件行内禁用保留 */
 const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan } = require("./gate-scan-read.cjs");
 const { gateChainScripts } = require("./gate-chain-scripts.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-
 const ARGS = new Set(process.argv.slice(2));
-
 const REPORT_ONLY = ARGS.has("--report");
-
 const UPDATE = ARGS.has("--update");
-
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
-
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
 
 /**
@@ -77,7 +71,6 @@ const GATE_NAME_PREFIXES = [
   "render-doc-placeholders",
   "lib-node-only-scan",
 ];
-
 /**
  * 「步骤位置」口径的**反向判据**：只作散文举例 / 被 import 的脚本不算判据。
  *
@@ -99,13 +92,13 @@ const PROSE_ONLY_SCRIPTS = [
   "run-affected-tests.mjs", // C 组的测试启动器
   "quality-gate-shared.mjs", // 被 import 的共享常量
 ];
-
 /**
  * 是否属于扫描面：**被门禁链调用**（事实）或**名字在前缀族里**（兜底）。
  * @param {string} name
  * @param {Set<string>} chain
  */
-function isGateScript(name, chain) {
+// oxfmt-ignore
+function isGateScript(/** @type {string} */ name, /** @type {Set<string>} */ chain) {
   if (!/\.(?:cjs|mjs)$/.test(name)) {
     return false;
   }
@@ -114,7 +107,6 @@ function isGateScript(name, chain) {
   }
   return GATE_NAME_PREFIXES.some((p) => name.startsWith(p));
 }
-
 const EXECUTOR_SOURCES = [
   ".githooks/pre-commit",
   ".githooks/prepare-commit-msg",
@@ -132,7 +124,6 @@ const EXECUTOR_SOURCES = [
   "scripts/build-desktop.mjs",
   "scripts/standalone-private-inputs.mjs",
 ];
-
 /**
  * `tests/**` 下的 `.test.ts(x)` 全表（执行者来源之一）。
  *
@@ -144,7 +135,6 @@ const EXECUTOR_SOURCES = [
 function testFiles() {
   return walkForScan(path.join(ROOT, "tests"), /\.test\.tsx?$/);
 }
-
 /**
  * 汇总所有「执行者」文本 —— 判据要回答「这个脚本名有没有被哪个执行者**调用**」。
  *
@@ -161,6 +151,7 @@ function testFiles() {
  * @returns {{commandText: string, testSources: Array<{rel:string,text:string}>}}
  */
 function executorSources() {
+  let vanishedTests = 0;
   const commandParts = [];
   for (const rel of EXECUTOR_SOURCES) {
     const full = path.join(ROOT, rel);
@@ -188,20 +179,19 @@ function executorSources() {
   }
   return { commandText: commandParts.join("\n"), testSources };
 }
-
 /**
  * 某个脚本名是否被某类执行者**调用**。
  * @param {string} name
  * @param {{commandText: string, testSources: {rel: string, text: string}[]}} sources
  * @returns {boolean}
  */
-function hasExecutor(name, sources) {
+// oxfmt-ignore
+function hasExecutor(/** @type {string} */ name, /** @type {{commandText:string,testSources:Array<{rel:string,text:string}>}} */ sources) {
   if (sources.commandText.includes(name)) {
     return true;
   }
   return sources.testSources.some((t) => t.text.includes(name));
 }
-
 /* ── 判定型 / 报告型 ─────────────────────────────────────────── */
 
 /**
@@ -210,21 +200,21 @@ function hasExecutor(name, sources) {
  * 而「报告档恒 exit(0)」那类由它自己的 `--report` 分支区分，不是本脚本的事。
  * @param {string} src
  */
-function hasExit(src) {
+// oxfmt-ignore
+function hasExit(/** @type {string} */ src) {
   return /process\.exit/.test(src);
 }
-
 /**
  * 报告型是否自称「供 pre-commit 调用」—— 头部注释 / 文档里那句承诺。
  * 只在**文件头 20 行**与用户名上找：这是脚本自我介绍的位置，也让判据不受
  * 正文里「不要接 pre-commit」这种否定句的影响（那种句子不该被当成自白）。
  * @param {string} src
  */
-function claimsPreCommit(src) {
+// oxfmt-ignore
+function claimsPreCommit(/** @type {string} */ src) {
   const head = src.split("\n").slice(0, 20).join("\n");
   return /供\s*`?\.githooks\/pre-commit`?/.test(head);
 }
-
 /* ── 台账 ────────────────────────────────────────────────────── */
 
 /**
@@ -236,7 +226,6 @@ function claimsPreCommit(src) {
 function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-
 /**
  * 一条入口登记的值形状：一串执行者条目，或者干脆没写（缺一栏）。
  *
@@ -249,7 +238,6 @@ function isRecord(v) {
 function isEntrypointEntries(v) {
   return v === null || v === undefined || Array.isArray(v);
 }
-
 /**
  * 条目字段按**可缺**声明：这份 JSON 是**入库的手写台账**，缺一栏就是一句判红的话
  * （「那一形没写它判的是什么」/「一个执行者都没写」），不是崩溃点。
@@ -294,7 +282,6 @@ function readLedger() {
     notGates,
   };
 }
-
 /**
  * 一行命令里，**属于这个脚本自己**的那串旗标。
  *
@@ -319,7 +306,6 @@ function ownFlags(line, scriptName) {
   }
   return new Set([...rest.matchAll(/--[\w-]+/g)].map((m) => m[0]));
 }
-
 /**
  * 那一行是不是**调用**（而不是提到）。
  *
@@ -328,14 +314,14 @@ function ownFlags(line, scriptName) {
  * 边界：不认块注释中间的行 —— 台账条目真写错时这一层挡不住，但挡不住的方向是
  * **报红**（找不到调用行），不是放行。
  */
-function isCallLine(line) {
+// oxfmt-ignore
+function isCallLine(/** @type {string} */ line) {
   const t = line.trim();
   if (t === "") {
     return false;
   }
   return !t.startsWith("#") && !t.startsWith("//") && !t.startsWith("*");
 }
-
 /**
  * 校验台账里每一个**入口**（`脚本 + 那串旗标` 的组合）是不是真有执行者。
  *
@@ -354,10 +340,13 @@ function isCallLine(line) {
  * @param {string[]} names 判据脚本名单（反向核对用）
  * @returns {{problems: string[], forms: number}}
  */
-function checkEntrypoints(entrypoints, names) {
+function checkEntrypoints(
+  /** @type {Record<string, any>} */ entrypoints,
+  /** @type {string[]} */ names,
+) {
   const problems = [];
   const cache = new Map();
-  const readLines = (rel) => {
+  const readLines = (/** @type {string} */ rel) => {
     if (!cache.has(rel)) {
       const src = readForScan(path.join(ROOT, rel));
       cache.set(
@@ -368,7 +357,7 @@ function checkEntrypoints(entrypoints, names) {
     return cache.get(rel);
   };
   let forms = 0;
-  for (const [script, entries] of Object.entries(entrypoints ?? {})) {
+  for (const [script, entries] of Object.entries(entrypoints)) {
     if (!names.includes(script)) {
       problems.push(
         `入口台账登记了「${script}」，但 scripts/ 下没有这个判据脚本 —— ` +
@@ -414,7 +403,6 @@ function checkEntrypoints(entrypoints, names) {
     /* 注记这几个 `?.` 是给规则的：`entries` 的条目数组来自手写 JSON（`readLedger()` 原样
      * 返回 `JSON.parse` 的产物），`flags` / `judges` / `executors` 三个字段可缺 —— 缺一栏
      * 正是下面三句判红要说的事。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const declaredFlags = new Set(entries.flatMap((e) => (Array.isArray(e?.flags) ? e.flags : [])));
     /* 登记时就拒掉「两形旗标有包含关系（含相等）」：允许它存在，等于让「超集那一行同时证两形」
      * 是错还是有意在规范里没有答案 —— 上面那条排除也就没有拦头。
@@ -433,8 +421,9 @@ function checkEntrypoints(entrypoints, names) {
         if (a.size === 0 || b.size === 0) {
           continue;
         }
-        const contained = (x, y) => [...x].every((f) => y.has(f));
-        const labelOf = (s) => [...s].join(" ");
+        const contained = (/** @type {Set<string>} */ x, /** @type {Set<string>} */ y) =>
+          [...x].every((f) => y.has(f));
+        const labelOf = (/** @type {Set<string>} */ s) => [...s].join(" ");
         if (a.size === b.size && contained(a, b)) {
           problems.push(
             `「${script}」的两形旗标**完全相同**（都是 ${labelOf(a)}）⇒ 它们就是同一形：` +
@@ -451,10 +440,8 @@ function checkEntrypoints(entrypoints, names) {
     }
     for (const entry of entries) {
       forms += 1;
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const flags = entry && Array.isArray(entry.flags) ? entry.flags : [];
       const label = flags.length > 0 ? flags.join(" ") : "(无旗标)";
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const judges = entry ? entry.judges : undefined;
       if (typeof judges !== "string" || judges.trim() === "") {
         problems.push(
@@ -462,7 +449,6 @@ function checkEntrypoints(entrypoints, names) {
             `就在「这两形判的不是同一件事」那句，空着等于没登记`,
         );
       }
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const executors = entry && Array.isArray(entry.executors) ? entry.executors : [];
       if (executors.length === 0) {
         problems.push(`「${script}」那一形（${label}）一个执行者都没写`);
@@ -483,15 +469,23 @@ function checkEntrypoints(entrypoints, names) {
          * 那一份、那一份里没有这一形的命令」这条读数只剩一句「要么改了形状、要么没人跑」
          * —— 而第三成因（这份台账最不该有的那一形：一份**恢复用的停用原文**被登记成了
          * 执行者）一个字都看不出来，读者照着前两条去查，两条都不是病因。 */
-        /** @type {string | null} 第一条写着这串命令的行（不论它是不是真的调用行） */
         const mineLines = lines
-          .map(({ line, call }) => ({ call, line, mine: ownFlags(line, script) }))
-          .filter(({ mine }) => mine !== null)
+          .map((/** @type {{line:string,call:boolean}} */ x) => ({
+            call: x.call,
+            line: x.line,
+            mine: ownFlags(x.line, script),
+          }))
+          .filter((/** @type {{mine:string[]|null}} */ x) => x.mine !== null)
+          .map((/** @type {{call:boolean,line:string,mine:string[]}} */ x) => x)
           .filter(
-            ({ mine }) => flags.every((f) => mine.has(f)) && others.every((f) => !mine.has(f)),
+            (/** @type {{mine:string[]}} */ x) =>
+              flags.every((/** @type {string} */ f) => x.mine.includes(f)) &&
+              others.every((/** @type {string} */ f) => !x.mine.includes(f)),
           );
-        const shown = mineLines.find(({ call }) => !call)?.line.trim() ?? null;
-        const hit = mineLines.some(({ call }) => call);
+        const shown =
+          mineLines.find((/** @type {{call:boolean,line:string}} */ x) => !x.call)?.line.trim() ??
+          null;
+        const hit = mineLines.some((/** @type {{call:boolean}} */ x) => x.call);
         if (!hit && shown !== null) {
           problems.push(
             `「${script}」那一形（${label}）说执行者是「${rel}」，那一份里写着这串命令的行是` +
@@ -512,7 +506,6 @@ function checkEntrypoints(entrypoints, names) {
   }
   return { problems, forms };
 }
-
 /**
  * ⑤ 的两条判据（相关记录），都是**双向**的：
  *
@@ -532,7 +525,8 @@ function checkEntrypoints(entrypoints, names) {
  * @param {Record<string, {why: string, who: string}>} onDemand 判据表的「按需召唤」条目
  * @returns {{problems: string[], registered: number}}
  */
-function auditNotGates(notGates, allScriptRels, gateNames, onDemand) {
+// oxfmt-ignore
+function auditNotGates(/** @type {Record<string, any>} */ notGates, /** @type {Array<[string,string]>} */ allScriptRels, /** @type {string[]} */ gateNames, /** @type {Record<string, any>} */ onDemand) {
   const problems = [];
   const gateSet = new Set(gateNames);
   const allNames = new Set(allScriptRels.map(([n]) => n));
@@ -575,20 +569,16 @@ function auditNotGates(notGates, allScriptRels, gateNames, onDemand) {
   }
   return { problems, registered: Object.keys(notGates).length };
 }
-
 const ledger = readLedger();
-
 const executors = executorSources();
-
 const scriptsDir = path.join(ROOT, "scripts");
-
 const chainScripts = gateChainScripts();
-
 /* 相关记录起判据归入域子目录（`gates/`、`tw4/` 等）：递归枚举 `scripts/**`。
  * 名字口径不变 —— 台账键与执行者匹配都按 basename（`includes` 子串），
  * 而 `scripts/` 下文件名全仓唯一（迁移时已核对），basename ⇒ 路径的索引足够定位。 */
-const gateFileRels = (function collectGateFiles(dir, prefix = "") {
-  const out = [];
+// oxfmt-ignore
+const gateFileRels = (function collectGateFiles(/** @type {string} */ dir, /** @type {string} */ prefix = "") {
+  /** @type {Array<[string,string]>} */ const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;
     if (e.isDirectory()) {
@@ -602,9 +592,7 @@ const gateFileRels = (function collectGateFiles(dir, prefix = "") {
   }
   return out;
 })(scriptsDir);
-
 const relByName = new Map(gateFileRels);
-
 const names = gateFileRels.map(([n]) => n).sort();
 /** @type {string[]} */
 const problems = [];
@@ -615,12 +603,12 @@ const report = {
   reportClaiming: [],
   notGatesUnregistered: [],
 };
-
 /* ⑤ 的扫描面：`scripts/` 下**每一个** `.cjs` / `.mjs`（不含 `node_modules` 与点目录）。
  * 与上面 `gateFileRels` 的区别是「不按判据口径过滤」—— 正是没被过滤掉的那些要交代自己是谁。
  * 递归进子目录：判据归入域子目录之后（相关记录），顶层平铺不再是事实。 */
-const allScriptRels = (function collectAll(dir, prefix = "") {
-  const out = [];
+// oxfmt-ignore
+const allScriptRels = (function collectAll(/** @type {string} */ dir, /** @type {string} */ prefix = "") {
+  /** @type {Array<[string,string]>} */ const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;
     if (e.isDirectory()) {
@@ -634,7 +622,6 @@ const allScriptRels = (function collectAll(dir, prefix = "") {
   }
   return out;
 })(scriptsDir);
-
 /* 「按需召唤」那一格的第二道事实来源：`quality-gate.mjs` 的 gate 表里 `run: false` 的项。
  *
  * 为什么要它（相关记录首次跑 CI 时的那条红）：`referenced` 是**基名子串**匹配，
@@ -664,7 +651,7 @@ function gateArgsScripts() {
     at: m.index ?? 0,
   }));
   for (let i = 0; i < heads.length; i += 1) {
-    const body = seg.slice(heads[i].at, heads[i + 1]?.at ?? seg.length);
+    const body = seg.slice(heads[i]?.at ?? 0, heads[i + 1]?.at ?? seg.length);
     if (!/run:\s*false/.test(body)) {
       continue;
     }
@@ -675,11 +662,8 @@ function gateArgsScripts() {
   }
   return out;
 }
-
 const onDemandByGate = gateArgsScripts();
-
 // ⑤ 的扫描面见下方 `notGateAudit`（口径在「扫描面」一节，与 ① 的分界写在注释里）。
-
 /* 台账反向：登记了却不存在的脚本 ⇒ 红（防「改名后留下孤儿条目」）。
  *
  * 「存在」按 **`scripts/**` 下真有这份文件**判，不按判据表的 basename 判（相关记录）：
@@ -689,15 +673,20 @@ const onDemandByGate = gateArgsScripts();
  * 那一格：两侧按包脚本名点名、链上看不见它、按 §13.5.12 登记为按需召唤），
  * 而这里要它**必须**在判据表里 —— 两句话只能满足一句，任何一组登记都会红其中一条。 */
 const allScriptNames = new Set(allScriptRels.map(([n]) => n));
-
 /* ④ 入口级登记（相关记录）：登记过的**每一形**都要在写明的执行者里找到那行命令。
  * 放在反向核对之后、`--update` 之前 —— 它报的每一条都指得回台账那一处。 */
-const entryAudit = checkEntrypoints(ledger.entrypoints, names);
-
+const entryAudit = checkEntrypoints(
+  /** @type {Record<string, any>} */ (ledger.entrypoints ?? {}),
+  names,
+);
 /* ⑤ 「不是判据」的那张表（相关记录）：核对**登记面覆盖了没有**（全目录减去判据表）
  * 与**孤儿条目**两向。这条判据只答「每份脚本都在某张账上吗」—— 那是本案的真缺口。 */
-const notGateAudit = auditNotGates(ledger.notGates, allScriptRels, names, ledger.onDemand);
-
+const notGateAudit = auditNotGates(
+  /** @type {Record<string, any>} */ (ledger.notGates ?? {}),
+  allScriptRels,
+  names,
+  /** @type {Record<string, any>} */ (ledger.onDemand),
+);
 module.exports = {
   ROOT,
   ARGS,
