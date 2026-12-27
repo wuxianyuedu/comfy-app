@@ -245,7 +245,12 @@ jobs:
           else
             version="$(node scripts/build/release-version.mjs)"
           fi
-          node scripts/devtools/version-set.mjs "$version"
+          current="$(node scripts/build/release-version.mjs)"
+          if [ "$version" != "$current" ]; then
+            node scripts/devtools/version-set.mjs "$version"
+          else
+            echo "源码版本已是 $version，无需改写三处版本号"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "本次签名发布版本：$version" >> "$GITHUB_STEP_SUMMARY"
 

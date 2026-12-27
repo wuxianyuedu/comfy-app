@@ -2630,8 +2630,9 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   `package.json` / `tauri.conf.json` / `Cargo.toml` 三处版本（`Cargo.lock` 的 app 条目随 cargo 刷新）。
   同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。因此 `package-desktop.yml`
   在有签名私钥的发布前运行 `scripts/build/release-version.mjs`：首次发布直接使用当前版本；已有
-  上次 `latest.json` 时若当前版本更高就直接发布当前版本，否则在上一次版本上递增 patch，再调用
-  `version-set.mjs` 把版本同步写入 runner 工作区的三处文件（只影响本次构建产物，不提交回仓库）。
+  上次 `latest.json` 时若当前版本更高就直接发布当前版本，否则在上一次版本上递增 patch；当算出的
+  发布版本与源码当前版本不同时，才调用 `version-set.mjs` 把版本同步写入 runner 工作区的三处文件
+  （只影响本次构建产物，不提交回仓库，源码已是目标版本时不重复改写）。
   定时 / push 触发因此每次都会产出比上一版更高的版本号；需要升 minor / major 时仍按 D7 手工改源版本。
 - **通道未配置**：实测 `tauri-plugin-updater` 2.14.1 在 `endpoints` 为空时
   `check()` 抛 `EmptyEndpoints`（`Updater does not have any endpoints set.`），不是返回 `null`；
