@@ -1,0 +1,110 @@
+/**
+ * 每日红单正文第一格「先看这里（30 秒定位）」直接带失败 step 与关键行（Playwright 断言现场形状）。
+ */
+import { describe, expect, it } from "vitest";
+
+import { CODE, composeBody, main } from "../scripts/ci/ci-ga-daily-failure-issue.mjs";
+import { failureBrief } from "../scripts/ci/ci-ga-failure-logs.mjs";
+import {
+  GA_7402_LOG,
+  GH_REPO,
+  RUN_ID,
+  SHA,
+  SLUG,
+  env,
+  fakeFetch,
+  jobsJson,
+  logs,
+  readFields,
+  res,
+  type FetchLike,
+} from "./helpers/ga-daily-failure-fixtures";
+
+const STEP = "全量E2E（cnb 同款判据一字不改）";
+
+describe("每日红单首格简报", () => {
+  it("failureBrief 从尾部断言块取到 step 与 Error / Expected / Received", () => {
+    const brief = failureBrief(GA_7402_LOG);
+    expect(brief.step).toBe("Run node scripts/e2e/e2e-run.mjs");
+    const keys = brief.keyLines.join("\n");
+    expect(keys).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keys).toContain("Expected: < 80");
+    expect(keys).toContain("Received:   84.5");
+    expect(keys).not.toContain("* [new branch]");
+    expect(keys).not.toContain("`error` text,");
+    expect(brief.keyLines.length).toBeLessThanOrEqual(5);
+  });
+
+  it("composeBody 首格紧跟失败 step 与关键行，不把噪声放进导读", () => {
+    const body = composeBody({
+      brief: failureBrief(GA_7402_LOG),
+      ghRepo: GH_REPO,
+      handle: "ci-ga-daily",
+      runId: RUN_ID,
+      sha: SHA,
+      step: STEP,
+    });
+    const intro = body.split("## 当场读数（出处）")[0] ?? "";
+    expect(intro).toContain("失败 step：`Run node scripts/e2e/e2e-run.mjs`");
+    expect(intro).toContain("Error: 第 1 个组头高 84.5px");
+    expect(intro).toContain("Received:   84.5");
+    expect(intro).not.toContain("* [new branch]");
+    expect(intro).not.toContain("`error` text,");
+  });
+
+  it("main 建单正文首格已带关键行简报（接线不漏）", async () => {
+    const seen: { posted?: Record<string, string | undefined> } = {};
+    const { ghFetch, cnbFetch } = fakeFetch({
+      cnb: (method, path) => {
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
+          return res(200, [{ name: "提单人:ci-ga-daily" }]);
+        }
+        if (method === "GET" && path === `/${SLUG}/-/issues/3500`) {
+          return res(200, {
+            labels: [{ name: "提单人:ci-ga-daily" }],
+            number: 3500,
+            title: seen.posted?.title ?? "",
+          });
+        }
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(200, []);
+        }
+        if (method === "POST" && path === `/${SLUG}/-/issues`) {
+          return res(201, { number: 3500 });
+        }
+        if (method === "POST" && path.endsWith("/labels")) {
+          return res(200, {});
+        }
+        return res(404, { message: `${method} ${path}` });
+      },
+      gh: () => res(200, jobsJson([{ conclusion: "failure", name: STEP }])),
+    });
+    const wrapped: FetchLike = (url, init) => {
+      if ((init?.method ?? "").toUpperCase() === "POST" && url.endsWith("/issues")) {
+        seen.posted = readFields(init?.body, ["body", "title"]);
+      }
+      return cnbFetch(url, init);
+    };
+    const { log } = logs();
+    const code = await main({
+      argv: [],
+      cnbFetch: wrapped,
+      env: env(),
+      ghFetch,
+      log,
+      logReading: {
+        ghRepo: GH_REPO,
+        jobs: [{ conclusion: "failure", id: 9, name: "daily" }],
+        ok: true,
+        runId: RUN_ID,
+        text: GA_7402_LOG,
+      },
+    });
+    expect(code).toBe(CODE.DONE);
+    const body = seen.posted?.body ?? "";
+    const intro = body.split("## 当场读数（出处）")[0] ?? "";
+    expect(intro).toContain("失败 step：`Run node scripts/e2e/e2e-run.mjs`");
+    expect(intro).toContain("Error: 第 1 个组头高 84.5px");
+    expect(intro).toContain("Received:   84.5");
+  });
+});
