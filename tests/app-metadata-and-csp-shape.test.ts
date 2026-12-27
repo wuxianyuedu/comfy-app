@@ -115,6 +115,12 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
     expect(headersBlock).not.toContain("value: CSP");
   });
 
+  it("根布局显式动态渲染，保证 proxy 的逐请求 nonce 能写进脚本标签", () => {
+    expect(layout).toContain('import { connection } from "next/server"');
+    expect(layout).toMatch(/const RootLayout = async\b/u);
+    expect(layout).toContain("await connection()");
+  });
+
   it("proxy 按请求生成 nonce 并同时写入请求头与响应头", () => {
     expect(proxySource).toContain("export function proxy");
     expect(proxySource).toContain("createCspNonce");
