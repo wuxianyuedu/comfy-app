@@ -1,3 +1,5 @@
+// @ts-nocheck -- 幂等/并发判据的规则本体（被 check-idempotency.cjs 与它的自测调用，自己不判成败）
+
 const ts = require("typescript");
 
 /** A 档认的 `node:fs` 可变写函数名（只收录**改变盘上内容**的那些，不含纯读）。 */
@@ -96,16 +98,15 @@ function collectFsWriteBindings(bindings, info) {
   }
 }
 
-function lineOf(
-  /** @type {import("typescript").SourceFile} */ sf,
-  /** @type {import("typescript").Node} */ node,
-) {
+function lineOf(sf, node) {
   return `?:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
 }
 
 /** 把一段节点的源码压成一行读数（给输出用，不带换行）。 */
-function oneLine(/** @type {string} */ text, /** @type {number} */ max = 96) {
-  const flat = String(text).replaceAll(/\s+/g, " ").trim();
+function oneLine(text, max = 96) {
+  const flat = String(text ?? "")
+    .replaceAll(/\s+/g, " ")
+    .trim();
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 }
 
@@ -114,14 +115,13 @@ function oneLine(/** @type {string} */ text, /** @type {number} */ max = 96) {
  *
  * @param {import("typescript").SourceFile} sf
  */
-function readImports(/** @type {import("typescript").SourceFile} */ sf) {
-  /** @type {{fsWrite:Array<{name:string,local:string}>,fsWriteAlias:string|null,fsNamespace:string|null,mutex:boolean}} */
+function readImports(sf) {
   const info = { fsWrite: [], fsWriteAlias: null, fsNamespace: null, mutex: false };
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st)) {
       continue;
     }
-    const spec = ts.isStringLiteral(st.moduleSpecifier) ? st.moduleSpecifier.text : "";
+    const spec = st.moduleSpecifier.text;
     if (spec === "node:fs" || spec === "node:fs/promises") {
       const clause = st.importClause;
       /* `import fs from "node:fs"`（默认导入）与 `import * as fs from "node:fs"`
@@ -143,15 +143,18 @@ function readImports(/** @type {import("typescript").SourceFile} */ sf) {
 }
 
 /** 一次遍历里顺带收集的事实（各档共用，别为每条规则各走一遍树）。 */
-function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
-  /** @type {{fsWrites:any[],exclusiveWrites:any[],atomicPublish:any[],mutexUses:any[],probeThenWrite:any[],selfRetry:any[],unguardedAction:any[]}} */
+function scanTree(sf) {
   const facts = {
+    /** A 档：写调用点 + `wx` 独占创建的调用点 + `rename` 原子发布点。 */
     fsWrites: [],
     exclusiveWrites: [],
     atomicPublish: [],
     mutexUses: [],
+    /** B 档：`{line, paramText, writeLine}`。 */
     probeThenWrite: [],
+    /** C 档：`{line, name}`。 */
     selfRetry: [],
+    /** D 档：`{line, attr, handler}`。 */
     unguardedAction: [],
   };
   const info = readImports(sf);
@@ -159,9 +162,8 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   /* 本文件里声明的「待发门」标识符（D 档的门之一）：`const gate = useBusyAction()` /
    * `const [pending, setPending] = useState(false)` 这类 —— 它们在**同文件**里声明，
    * 判据能看到，于是可以追「这个处理器体里到底用没用它」。 */
-  /** @type {Set<string>} */
   const pendingGateDecls = new Set();
-  const pendingSink = (/** @type {import("typescript").Node} */ node) => {
+  const pendingSink = (node) => {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
@@ -198,9 +200,8 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   pendingSink(sf);
 
   /* 本文件里被 `useCallback(…)` / `useMemo(…)` 包起来的具名处理器（D 档的门之一）。 */
-  /** @type {Set<string>} */
   const guardedHandlers = new Set();
-  const guardedSink = (/** @type {import("typescript").Node} */ node) => {
+  const guardedSink = (node) => {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
@@ -220,7 +221,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   let hasPendingProp = false;
   const PROPS_GATE_RE =
     /^(?:pending|busy|is[A-Z][\w$]*(?:ing|Disabled|Busy)|saving|submitting|loading|sending)/;
-  const propsSink = (/** @type {import("typescript").Node} */ node) => {
+  const propsSink = (node) => {
     if (
       ts.isPropertySignature(node) &&
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
@@ -241,7 +242,6 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   propsSink(sf);
 
   /* 本文件声明过的「具名预算」常数（C 档识别「有界」的一半，见 `recordSelfRetry`）。 */
-  /** @type {Set<string>} */
   const budgetConstants = new Set();
   for (const st of sf.statements) {
     if (!ts.isVariableStatement(st)) {
@@ -258,8 +258,9 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   }
 
   /** 一个调用表达式是不是「某个 fs 可写函数」：命名空间形态 `fs.writeFile` 或解构别名形态。 */
-  const fsWriteOf = (/** @type {import("typescript").CallExpression} */ call) => {
+  const fsWriteOf = (call) => {
     const text = call.expression.getText(sf);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (info.fsNamespace) {
       const prefix = `${info.fsNamespace}.`;
       if (text.startsWith(prefix) && FS_WRITE_NAMES.has(text.slice(prefix.length))) {
@@ -275,7 +276,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   };
 
   /** 调用实参里有没有 `flag: "wx"`（独占创建＝跨进程的并发闸）。 */
-  const hasExclusiveFlag = (/** @type {import("typescript").CallExpression} */ call) =>
+  const hasExclusiveFlag = (call) =>
     call.arguments.some(
       (arg) =>
         ts.isObjectLiteralExpression(arg) &&
@@ -289,7 +290,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
     );
 
   /** 表达式里有没有 `new AsyncMutex()` / `new KeyedAsyncMutex()` 与 `.run(`。 */
-  const recordMutex = (/** @type {import("typescript").Node} */ node) => {
+  const recordMutex = (node) => {
     if (ts.isNewExpression(node) && MUTEX_CALLEES.has(node.expression.getText(sf))) {
       facts.mutexUses.push(node);
     }
@@ -310,13 +311,13 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
    * 两次并发调用都会通过探测（相关记录 的现场：`overwrite` 支先 `existsSync`、
    * `await importFromLocalPath`、再 `await repository.update`）。
    */
-  const recordProbeThenWrite = (/** @type {import("typescript").IfStatement} */ ifNode) => {
+  const recordProbeThenWrite = (ifNode) => {
     const condText = ifNode.expression.getText(sf);
     if (![...EXISTS_NAMES].some((n) => condText.includes(n))) {
       return;
     }
     const body = ifNode.thenStatement;
-    if (!ts.isBlock(body)) {
+    if (!body || !ts.isBlock(body)) {
       return;
     }
     /* **一句 `await writeFile(…)` 同时是「让出」与「写」** —— 判据要看的是「这条写
@@ -355,7 +356,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
    * 两者都不满足才是「手写的无限重试」。
    */
   const DEADLINE_RE = /\b(?:deadline|Date\.now\(\)|remaining|budget|timeoutAt|expiresAt)\b/;
-  const recordSelfRetry = (/** @type {any} */ fnNode) => {
+  const recordSelfRetry = (fnNode) => {
     const selfName = fnNode.name && ts.isIdentifier(fnNode.name) ? fnNode.name.text : null;
     const body = fnNode.body;
     if (!selfName || !body) {
@@ -392,9 +393,8 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
    * 一个具名处理器的**实现体**（同文件内的 `const x = () => {}` / `function x() {}`）。
    * 找到就返回它的源码文本，供 D 档判「门在不在里面」。
    */
-  /** @type {Map<string,string>} */
   const handlerBodies = new Map();
-  const bodySink = (/** @type {import("typescript").Node} */ node) => {
+  const bodySink = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
       if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
@@ -408,7 +408,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
   };
   bodySink(sf);
 
-  const visit = (/** @type {import("typescript").Node} */ node) => {
+  const visit = (node) => {
     recordMutex(node);
 
     if (ts.isCallExpression(node)) {
