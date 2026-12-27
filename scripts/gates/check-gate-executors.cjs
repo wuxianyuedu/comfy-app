@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 判据执行者台账（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 判据 ⇄ 执行者的双向判据 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.12。
  *
@@ -185,7 +184,7 @@ if (UPDATE) {
   }
   fs.writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
   console.log(
-    `台账已补齐：${LEDGER}（onDemand ${Object.keys(ledger.onDemand).length} / entrypoints ${Object.keys(ledger.entrypoints).length} / notGates ${Object.keys(ledger.notGates).length} 一条不删）`,
+    `台账已补齐：${LEDGER}（onDemand ${Object.keys(ledger.onDemand).length} / entrypoints ${Object.keys(ledger.entrypoints ?? {}).length} / notGates ${Object.keys(ledger.notGates ?? {}).length} 一条不删）`,
   );
   if (problems.length > 0) {
     console.log(`⚠️ ${problems.length} 个问题需人工处理（--update 只补待填项）：`);
@@ -205,7 +204,7 @@ if (REPORT_ONLY) {
   /* 入口这一层单独念，且**0 也要念出来**：它不是一张自动生成的清单，而是人逐条登记的；
    * 念成「0 形」就是明说「同一脚本的多形在账上还塌成一个」，静默才是这台判据自己的失效形态。 */
   console.log(
-    `  入口级登记：${Object.keys(ledger.entrypoints).length} 份脚本 / ${entryAudit.forms} 形` +
+    `  入口级登记：${Object.keys(ledger.entrypoints ?? {}).length} 份脚本 / ${entryAudit.forms} 形` +
       `（判定型判据共 ${report.judgeWithExecutor.length + report.judgeOrphaned.length} 份按名字有主 ——` +
       ` 多形而没登记的，这一行不会自动发现，见 §13.5.12 那条「不写启发式扫描器」的口径）`,
   );
@@ -240,6 +239,6 @@ console.log(
   `判据执行者台账：${names.length} 份判据脚本 —— ` +
     `判定型有执行者 ${report.judgeWithExecutor.length}、` +
     `按需召唤 ${Object.keys(ledger.onDemand).length}、` +
-    `入口级登记 ${Object.keys(ledger.entrypoints).length} 份 ${entryAudit.forms} 形、` +
+    `入口级登记 ${Object.keys(ledger.entrypoints ?? {}).length} 份 ${entryAudit.forms} 形、` +
     `报告型自称在跑 0 ✓${vanishedNote(vanishedTests)}`,
 );
