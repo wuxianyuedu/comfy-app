@@ -19,7 +19,6 @@
  */
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-
 import { CODE } from "../scripts/ci/ci-github-mirror-push.mjs";
 import {
   RELAY_EMPTY_DIGEST_LINE,
@@ -322,7 +321,8 @@ function cnbFetch(
     pullBody?: string;
   } = {},
 ) {
-  const calls: Array<{ auth?: string; body?: string; method: string; url: string }> = [];
+  const calls: Array<{ auth?: string; body?: string | undefined; method: string; url: string }> =
+    [];
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
     await Promise.resolve();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -333,7 +333,7 @@ function cnbFetch(
       auth = rawHeaders.get("Authorization") ?? "";
     } else if (rawHeaders && !Array.isArray(rawHeaders) && typeof rawHeaders === "object") {
       const record: Record<string, unknown> = rawHeaders;
-      auth = typeof record.Authorization === "string" ? record.Authorization : "";
+      auth = typeof record["Authorization"] === "string" ? record["Authorization"] : "";
     }
     calls.push({
       auth,
@@ -738,7 +738,7 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     let patchedBody = "";
     if (patched && typeof patched === "object" && "body" in patched) {
       const record: Record<string, unknown> = patched;
-      patchedBody = typeof record.body === "string" ? record.body : "";
+      patchedBody = typeof record["body"] === "string" ? record["body"] : "";
     }
     expect(patchedBody).toContain("人工描述，逐字保留。");
     expect(patchedBody).toContain(RELAY_DESCRIPTION_END);

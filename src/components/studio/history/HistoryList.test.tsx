@@ -177,7 +177,7 @@ describe("HistoryList 文档列几何（#5604 / #5606）", () => {
     const sticky = screen
       .getByLabelText("按状态筛选任务")
       .closest<HTMLElement>('[data-sticky-filters="true"]');
-    expect(sticky?.dataset.stickyFilters).toBe("true");
+    expect(sticky?.dataset["stickyFilters"]).toBe("true");
     expect(sticky?.className).toContain("sticky");
     expect(sticky?.className).toContain("top-0");
     expect(sticky?.className).toContain("-mx-4");
@@ -311,7 +311,7 @@ describe("HistoryList 关键词与多维筛选（#5706）", () => {
     const sticky = screen
       .getByLabelText("按状态筛选任务")
       .closest<HTMLElement>('[data-sticky-filters="true"]');
-    expect(sticky?.dataset.stickyFilters).toBe("true");
+    expect(sticky?.dataset["stickyFilters"]).toBe("true");
     expect(sticky?.contains(search)).toBe(true);
   });
 

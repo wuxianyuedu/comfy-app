@@ -21,7 +21,7 @@ type CacheEnvelope = {
 
 /** sessionStorage 缓存的运行期形状：只校验信封的两个字段确实到位。 */
 function isCacheEnvelope(v: unknown): v is CacheEnvelope {
-  return isPlainRecord(v) && typeof v.t === "number" && isPlainRecord(v.d);
+  return isPlainRecord(v) && typeof v["t"] === "number" && isPlainRecord(v["d"]);
 }
 
 /* 缓存 schema 版本后缀。每当 workflow.detailFull / subgraph 响应结构变化时就

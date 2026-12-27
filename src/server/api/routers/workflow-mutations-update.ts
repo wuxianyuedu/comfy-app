@@ -164,20 +164,20 @@ function buildRawPatch(
     return null;
   }
   const writable = nextRawJson ? { ...nextRawJson } : {};
-  const rawNodes: unknown = writable.nodes;
+  const rawNodes: unknown = writable["nodes"];
   const nodes: Array<unknown> = isUnknownArray(rawNodes) ? [...rawNodes] : [];
   if (writePositions) {
     const posMap = isPositionMap(input.positions) ? input.positions : {};
     applyNodePositions(nodes, posMap);
   }
   if (groups !== undefined) {
-    writable.groups = groups;
+    writable["groups"] = groups;
   }
   if (notes !== undefined) {
-    writable.notes = notes;
+    writable["notes"] = notes;
   }
   if (nodes.length > 0) {
-    writable.nodes = nodes;
+    writable["nodes"] = nodes;
   }
   const positions = writePositions
     ? mergedPositions(existing, input.positions, input.mergePositions)
@@ -251,12 +251,12 @@ export const updateWorkflowMutation = authedProcedure
       // notes 无需在此排除——它们的读取走下方具名变量。
       const { id, modelTags, groups, notes, ...rest } = input;
       const patch: Partial<WorkflowTemplate> = {
-        name: rest.name,
-        taskType: rest.taskType,
-        defaultMode: rest.defaultMode,
-        rawJson: rest.rawJson,
-        paramMap: rest.paramMap,
-        positions: rest.positions,
+        ...(rest.name === undefined ? {} : { name: rest.name }),
+        ...(rest.taskType === undefined ? {} : { taskType: rest.taskType }),
+        ...(rest.defaultMode === undefined ? {} : { defaultMode: rest.defaultMode }),
+        ...(rest.rawJson === undefined ? {} : { rawJson: rest.rawJson }),
+        ...(rest.paramMap === undefined ? {} : { paramMap: rest.paramMap }),
+        ...(rest.positions === undefined ? {} : { positions: rest.positions }),
         /* 保存 IO 映射时把类型 / 默认值固化进库（fix 4）：用图里当前字面量补全
          * 缺失的 type / defaultValue，离线也能做，不依赖 object_info 重算。 */
         workflowIO: workflowIOPatch(rest.workflowIO, existing),

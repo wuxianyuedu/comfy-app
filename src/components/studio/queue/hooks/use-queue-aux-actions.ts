@@ -33,7 +33,7 @@ export function useQueueAuxActions({
 }: {
   action: ReturnType<typeof useItemAction>;
   buckets: ReturnType<typeof bucketQueueRows>;
-  detailQ: { data?: RouterOutputs["task"]["detail"] | null };
+  detailQ: { data?: RouterOutputs["task"]["detail"] | null | undefined };
   expandedId: string | null;
   isTabActive: boolean;
   refresh: (showFeedback?: boolean) => void;

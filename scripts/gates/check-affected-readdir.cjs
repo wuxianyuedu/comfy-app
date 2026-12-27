@@ -72,8 +72,8 @@ function scanReaddirTargets(text, tops) {
     if (!m) {
       continue;
     }
-    const name = m.groups?.name ?? "";
-    const rhs = m.groups?.rhs ?? "";
+    const name = m.groups?.["name"] ?? "";
+    const rhs = m.groups?.["rhs"] ?? "";
     if (sandboxVars.has(name)) {
       /* 同名变量先被沙盒占用过（`let root = mkdtemp…`）：不翻案成仓库锚。 */
       continue;
@@ -85,7 +85,7 @@ function scanReaddirTargets(text, tops) {
     /** @param {string} expr @returns {string} */
     const firstSegOf = (expr) => {
       for (const sm of expr.matchAll(/["'](?<seg>[\w.-]+)["']/g)) {
-        const seg = sm.groups?.seg ?? "";
+        const seg = sm.groups?.["seg"] ?? "";
         if (TOP_CANDIDATES.includes(seg)) {
           return seg;
         }
@@ -105,7 +105,7 @@ function scanReaddirTargets(text, tops) {
       continue;
     }
     const dm = /(?:path\.|fs\.)?(?:join|resolve)\(\s*(?<base>process\.cwd\(\)|[\w$.]+)/.exec(rhs);
-    const rawBase = dm?.groups?.base ?? "";
+    const rawBase = dm?.groups?.["base"] ?? "";
     const base = rawBase === "process.cwd()" ? "__CWD__" : rawBase;
     if (base === "__CWD__") {
       repoVars.add(base);
@@ -126,21 +126,21 @@ function scanReaddirTargets(text, tops) {
   for (const am of text.matchAll(
     /(?:const|let)[ \t]+(?<n>\w+)[ \t]*=[ \t]*\[[ \t]*(?<items>(?:"[\w.-]+"[ \t]*,[ \t]*)*"[\w.-]+"[ \t]*)\]/g,
   )) {
-    const items = [...(am.groups?.items ?? "").matchAll(/"(?<w>[\w.-]+)"/g)].map(
-      (x) => x.groups?.w ?? "",
+    const items = [...(am.groups?.["items"] ?? "").matchAll(/"(?<w>[\w.-]+)"/g)].map(
+      (x) => x.groups?.["w"] ?? "",
     );
     const dirTops = items.filter((s) => tops.has(s));
     if (dirTops.length > 0 && dirTops.length === items.length) {
-      arrayRoots.set(am.groups?.n ?? "", dirTops);
+      arrayRoots.set(am.groups?.["n"] ?? "", dirTops);
     }
   }
   const loopVars = new Map();
   for (const lm of text.matchAll(
     /for\s*\(\s*(?:const|let)\s+(?<v>\w+)\s+(?:of|in)\s+(?<a>[\w$.[\]]+)\s*\)/g,
   )) {
-    const arrName = (lm.groups?.a ?? "").replace(/\[.*$/, "").trim();
+    const arrName = (lm.groups?.["a"] ?? "").replace(/\[.*$/, "").trim();
     if (arrayRoots.has(arrName)) {
-      loopVars.set(lm.groups?.v ?? "", arrName);
+      loopVars.set(lm.groups?.["v"] ?? "", arrName);
     }
   }
 
@@ -156,7 +156,7 @@ function scanReaddirTargets(text, tops) {
     }
     /* join/resolve 外壳：拆第一段与其余。 */
     const jm = /^(?:path\.|fs\.)?(?:join|resolve)\(\s*(?<rest>.*)$/s.exec(e);
-    const body = jm ? (jm.groups?.rest ?? "") : e;
+    const body = jm ? (jm.groups?.["rest"] ?? "") : e;
     const commaAt = (() => {
       if (!jm) {
         return -1;
@@ -184,11 +184,11 @@ function scanReaddirTargets(text, tops) {
         : body.slice(commaAt + 1)
       : "";
     const idm = /^(?:path\.)?(?<v>[A-Za-z_$][\w$]*)/.exec(head);
-    const v = idm?.groups?.v ?? "";
+    const v = idm?.groups?.["v"] ?? "";
     const scope = tail === "" ? head : tail;
-    const lit = /["'](?<seg>[\w.-]+)["']/.exec(scope)?.groups?.seg ?? "";
+    const lit = /["'](?<seg>[\w.-]+)["']/.exec(scope)?.groups?.["seg"] ?? "";
     const bareIdent =
-      /(?<id>[A-Za-z_$][\w$]*)/.exec(scope.replaceAll(/"[^"]*"/g, ""))?.groups?.id ?? "";
+      /(?<id>[A-Za-z_$][\w$]*)/.exec(scope.replaceAll(/"[^"]*"/g, ""))?.groups?.["id"] ?? "";
     /** @param {string} name @returns {string} */
     const classify = (name) => {
       if (name === "" || sandboxVars.has(name)) {
@@ -207,7 +207,7 @@ function scanReaddirTargets(text, tops) {
     const kind = isCwdHead ? "ANCHOR" : classify(v);
     if (kind === "") {
       /* 纯字面量：readdirSync("src")。 */
-      const litOnly = /["'](?<seg>[\w.-]+)["']/.exec(head)?.groups?.seg ?? "";
+      const litOnly = /["'](?<seg>[\w.-]+)["']/.exec(head)?.groups?.["seg"] ?? "";
       return litOnly !== "" && tops.has(litOnly) ? litOnly : "";
     }
     if (kind !== "ANCHOR") {
@@ -303,10 +303,10 @@ function scanReaddirTargets(text, tops) {
   const helperRe =
     /(?:function\s+(?<fn>[A-Za-z_$][\w$]*)\s*\(\s*(?<ps>[A-Za-z_$][\w$]*[^)]*)\)|const\s+(?<fn2>[A-Za-z_$][\w$]*)\s*=\s*\(\s*(?<ps2>[A-Za-z_$][\w$]*[^)]*)\)\s*(?::[^=]{0,120}?)?=>)\s*(?::[^{]{0,160})?\{(?<body>[\s\S]{0,900}?)\n\s*\}/g;
   for (const fm of text.matchAll(helperRe)) {
-    const fn = fm.groups?.fn ?? fm.groups?.fn2 ?? "";
-    const psRaw = fm.groups?.ps ?? fm.groups?.ps2 ?? "";
-    const p = /^\s*(?<first>[A-Za-z_$][\w$]*)/.exec(psRaw)?.groups?.first ?? "";
-    const body = fm.groups?.body ?? "";
+    const fn = fm.groups?.["fn"] ?? fm.groups?.["fn2"] ?? "";
+    const psRaw = fm.groups?.["ps"] ?? fm.groups?.["ps2"] ?? "";
+    const p = /^\s*(?<first>[A-Za-z_$][\w$]*)/.exec(psRaw)?.groups?.["first"] ?? "";
+    const body = fm.groups?.["body"] ?? "";
     if (fn === "" || p === "") {
       continue;
     }
@@ -322,7 +322,7 @@ function scanReaddirTargets(text, tops) {
     }
   }
   const declared = [...text.matchAll(/^\s*\/\/\s*@affected-source\s+(?<p>[^\s]+)\s*$/gm)].map(
-    (x) => x.groups?.p ?? "",
+    (x) => x.groups?.["p"] ?? "",
   );
   return { scanned, wholeRoot, declared };
 }

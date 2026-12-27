@@ -42,7 +42,6 @@ export function useTaskReconcile({
           guard.commit(() => {
             patch({
               status: "done",
-              error: undefined,
               progress: 100,
               ...(hasImages ? { resultImages: t.resultImages } : {}),
             });

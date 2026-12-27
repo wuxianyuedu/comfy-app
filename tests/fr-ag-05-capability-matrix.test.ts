@@ -66,7 +66,7 @@ function cellsOf(line: string): Array<string> {
 function codeOf(cell: string, label: string): string {
   const match = /^`(?<code>[^`]+)`$/.exec(cell);
   expect(match, `${label} 单元格应为单个反引号代码标识：${cell}`).not.toBeNull();
-  return match?.groups?.code ?? "";
+  return match?.groups?.["code"] ?? "";
 }
 
 function parseMatrix(section: string): Array<MatrixRow> {
@@ -99,7 +99,7 @@ function parseMatrix(section: string): Array<MatrixRow> {
 function procedureName(identifier: string): string {
   const match = /^run\.(?<name>[A-Za-z0-9_]+)$/.exec(identifier);
   expect(match, `矩阵 procedure 应为 run.<name>：${identifier}`).not.toBeNull();
-  return match?.groups?.name ?? "";
+  return match?.groups?.["name"] ?? "";
 }
 
 function toSnake(name: string): string {
@@ -115,7 +115,7 @@ function registeredMcpTools(): Set<string> {
     }
     const source = readFileSync(path.join(dir, file), "utf8");
     for (const match of source.matchAll(/registerTool\(\s*"(?<tool>[a-z0-9_]+)"/g)) {
-      const tool = match.groups?.tool;
+      const tool = match.groups?.["tool"];
       if (tool !== undefined) {
         tools.add(tool);
       }
@@ -123,7 +123,7 @@ function registeredMcpTools(): Set<string> {
   }
   const controlSource = read(path.join("src/server/mcp/workshop-run-control-tool.ts"));
   for (const match of controlSource.matchAll(/verb:\s*"(?<verb>[a-z]+)"/g)) {
-    const verb = match.groups?.verb;
+    const verb = match.groups?.["verb"];
     if (verb !== undefined) {
       tools.add(`workshop_run_${verb}`);
     }

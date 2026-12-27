@@ -55,7 +55,7 @@ async function clearTempTables() {
       "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '__new_%'",
     );
     for (const row of result.rows) {
-      const t = row.name;
+      const t = row["name"];
       try {
         await db.execute(`DROP TABLE IF EXISTS "${t}"`);
       } catch {
@@ -80,7 +80,7 @@ async function healMissingColumn(out) {
   if (!colMatch) {
     return false;
   }
-  const col = colMatch.groups?.column ?? "";
+  const col = colMatch.groups?.["column"] ?? "";
   const re = new RegExp(
     `INSERT\\s+INTO\\s+[\`"]__new_(\\w+)[\`"]\\s*\\([\\s\\S]*?\\)\\s*SELECT[\\s\\S]*?[\`"]${
       col
@@ -95,7 +95,7 @@ async function healMissingColumn(out) {
   const db = openDb();
   try {
     const result = await db.execute(`PRAGMA table_info("${table}")`);
-    const cur = new Set(result.rows.map((c) => c.name));
+    const cur = new Set(result.rows.map((c) => c["name"]));
     if (cur.has(col)) {
       return false;
     }
@@ -118,10 +118,10 @@ async function healIndexes(out) {
   const seen = new Set();
   try {
     while ((m = re.exec(out))) {
-      const unique = m.groups?.unique ? "UNIQUE " : "";
-      const idx = m.groups?.idx;
-      const tbl = m.groups?.table;
-      const cols = m.groups?.columns;
+      const unique = m.groups?.["unique"] ? "UNIQUE " : "";
+      const idx = m.groups?.["idx"];
+      const tbl = m.groups?.["table"];
+      const cols = m.groups?.["columns"];
       const key = `${idx}@${tbl}`;
       if (seen.has(key)) {
         continue;

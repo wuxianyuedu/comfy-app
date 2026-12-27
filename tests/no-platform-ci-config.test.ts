@@ -5,7 +5,6 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-
 /* 每个 stage 现在都以 `node scripts/ci/ci-cp936-exit.mjs -- <真命令>` 起（ISSUE #1977），
  * 而下面那条「这一步点名的入口在不在盘上」判据抓的是 `scripts/…` —— 不剥外壳就会
  * 抓到外壳自己（它当然在盘上），判据从「接线对不对」退化成「外壳在不在」。
@@ -40,7 +39,6 @@ import { FRESHNESS_TRACKS } from "../scripts/freshness/freshness-ledger.mjs";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-
 /**
  * 自动触发型 CI 配置的仓库相对路径（确切名字，文件形态）。
  * 只收「平台一读就无条件跑」的形态：`.cnb.yml` 与 `.github/workflows` 是当前形态（#2978 双远端镜像），其余只是「换个平台」的等价形态。
@@ -214,7 +212,7 @@ export function ps7OnlySyntaxIn(text: string): Array<string> {
   lines.forEach((raw, i) => {
     const scriptStart = /^(?<indent>\s*)(?:-\s+)?script:\s*\|\s*$/.exec(raw);
     if (scriptStart) {
-      bodyIndent = (scriptStart.groups?.indent ?? "").length + 2;
+      bodyIndent = (scriptStart.groups?.["indent"] ?? "").length + 2;
       return;
     }
     if (bodyIndent === null) {
@@ -295,14 +293,14 @@ const QUOTED_STEP_NAME_RE = /^ {6}- name: (?<quote>["'])(?<name>[^"'\n]*?)\k<quo
  */
 function stepNameValue(line: string): string | null {
   const m = QUOTED_STEP_NAME_RE.exec(line);
-  return m?.groups?.name ?? null;
+  return m?.groups?.["name"] ?? null;
 }
 
 /** 从一段 workflow 原文里取出 step 名（引号形态归一成值，裸标量原样）。 */
 function stepNames(text: string): Array<string> {
   const out: Array<string> = [];
   for (const m of text.matchAll(GA_STEP_RE)) {
-    const raw = m.groups?.name ?? "";
+    const raw = m.groups?.["name"] ?? "";
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const line = m[0] ?? "";
     out.push(stepNameValue(line) ?? raw);
@@ -855,7 +853,7 @@ const DAILY_ENV_ONLY_ON_PR: Record<string, Array<string>> = {
 /** 一行 env 赋值的键名；不是赋值形状（如脚本行 `$enc=…` / `node …`）回 `null`。 */
 function envAssignmentKey(line: string): string | null {
   const m = /^(?<key>[A-Za-z_][A-Za-z0-9_]*)\s*:/.exec(line.trim());
-  return m?.groups?.key ?? null;
+  return m?.groups?.["key"] ?? null;
 }
 
 /** 判「PR-only 例外」的形状；回 `null` = 合法，回一句字符串 = 下一动作。 */
@@ -1007,7 +1005,7 @@ export function crontabEvents(
   for (const line of text.split("\n")) {
     /* 顶层分支键：顶格、以 `:` 结尾（`master:` / `"dev/*":` / `$:`）。 */
     const top = /^(?<branchKey>[^\s#][^:]*):\s*$/.exec(line);
-    const topKey = top?.groups?.branchKey;
+    const topKey = top?.groups?.["branchKey"];
     if (topKey !== undefined && !topKey.includes(":")) {
       branch = topKey.replaceAll(/^["']|["']$/g, "").trim();
       continue;
@@ -1015,7 +1013,7 @@ export function crontabEvents(
     /* 事件键：两格缩进、带引号。**只有**引号形态能被平台当成 crontab 事件 ——
      * 裸的 `crontab:` 是映射键，不是事件名。 */
     const ev = /^ {2}"(?<event>crontab: [^"]*)":\s*$/.exec(line);
-    const eventKey = ev?.groups?.event;
+    const eventKey = ev?.groups?.["event"];
     if (eventKey === undefined) {
       continue;
     }
@@ -1040,7 +1038,7 @@ export function registeredPushGateOrder(text: string): Array<string> {
     /^[ \t]*COMFYAPP_CI_PUSH_GATES:[ \t]*>?-?[ \t]*\r?\n(?<body>(?:[ \t]+(?!#)\S[^\n]*\r?\n)+)/m.exec(
       text,
     );
-  const body = m?.groups?.body;
+  const body = m?.groups?.["body"];
   if (body === undefined) {
     return [];
   }
@@ -1063,7 +1061,7 @@ export function pipelineStageNames(text: string, pipelineName: string): Array<st
      * `- name:` —— 两边同名时（定时那条的流水线与它唯一那格就叫同一个名字）挑错了
      * 起点，解析会从「stage 的 name 行」往下走，结论变成「这条流水线一格都没有」。 */
     const m = /^\s+name:[ \t]*(?<name>\S.*?)[ \t]*$/.exec(lines[i] ?? "");
-    if (m?.groups?.name === pipelineName && (lines[i - 1] ?? "").includes("<<")) {
+    if (m?.groups?.["name"] === pipelineName && (lines[i - 1] ?? "").includes("<<")) {
       start = i;
       break;
     }
@@ -1094,7 +1092,7 @@ export function pipelineStageNames(text: string, pipelineName: string): Array<st
        * 的那一刻就是它俩开始各漂的那一刻。解析器必须认得引用，否则「手点那条跑的是不是
        * 同一份」这件事根本没有判据能问。 */
       const alias = /^stages:[ \t]*\*(?<anchor>\S+)[ \t]*$/.exec(body);
-      const anchorName = alias?.groups?.anchor;
+      const anchorName = alias?.groups?.["anchor"];
       if (anchorName !== undefined) {
         return anchorStageNames(text, anchorName);
       }
@@ -1108,7 +1106,7 @@ export function pipelineStageNames(text: string, pipelineName: string): Array<st
       break;
     }
     const item = /^- name:[ \t]*(?<name>\S.*?)[ \t]*$/.exec(body);
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName !== undefined) {
       out.push(itemName);
     }
@@ -1144,7 +1142,7 @@ export function anchorStageNames(text: string, anchor: string): Array<string> {
       break;
     }
     const item = /^-\s+name:[ \t]*(?<name>\S.*?)[ \t]*$/.exec(raw.trim());
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName !== undefined) {
       out.push(itemName);
     }
@@ -1198,10 +1196,10 @@ export function stageBlock(text: string, name: string): string | null {
   let itemIndent = 0;
   for (let i = 0; i < lines.length; i += 1) {
     const item = /^(?<indent> *)-\s+name:\s*(?<name>\S.*?)\s*$/.exec(lines[i] ?? "");
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName === name) {
       start = i;
-      itemIndent = (item?.groups?.indent ?? "").length;
+      itemIndent = (item?.groups?.["indent"] ?? "").length;
       break;
     }
   }
@@ -1213,11 +1211,11 @@ export function stageBlock(text: string, name: string): string | null {
     const raw = lines[i] ?? "";
     /* 下一个**同级或更浅**的列表项 / 更浅的键都算收尾（空行不算 —— 配置里正文之间有空行）。 */
     const nextItem = /^(?<indent> *)-\s/.exec(raw);
-    if (nextItem && (nextItem.groups?.indent ?? "").length <= itemIndent) {
+    if (nextItem && (nextItem.groups?.["indent"] ?? "").length <= itemIndent) {
       break;
     }
     const key = /^(?<indent> *)\S/.exec(raw);
-    if (key && (key.groups?.indent ?? "").length < itemIndent) {
+    if (key && (key.groups?.["indent"] ?? "").length < itemIndent) {
       break;
     }
     out.push(raw);
@@ -1235,7 +1233,7 @@ export function commentedStageBlock(text: string, name: string): string | null {
   let start = -1;
   for (let i = 0; i < lines.length; i += 1) {
     const item = /^#\s+-\s+name:\s*(?<name>\S.*?)\s*$/.exec(lines[i] ?? "");
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName === name) {
       start = i;
       break;
@@ -1403,20 +1401,20 @@ export function lockAnchorDefinitions(
   const def =
     /^\.lock-[\w-]+:[ \t]*&(?<name>lock_\w+)[ \t]*$(?<body>[\s\S]*?)(?=^\S|$(?![\s\S]))/gm;
   for (const m of text.matchAll(def)) {
-    const name = m.groups?.name;
-    const body = m.groups?.body ?? "";
-    const key = /^[ \t]+key:[ \t]*(?<key>\S.*?)[ \t]*$/m.exec(body)?.groups?.key;
+    const name = m.groups?.["name"];
+    const body = m.groups?.["body"] ?? "";
+    const key = /^[ \t]+key:[ \t]*(?<key>\S.*?)[ \t]*$/m.exec(body)?.groups?.["key"];
     if (name === undefined || key === undefined) {
       continue;
     }
     /* `null` = 这一行**没写**；`false` 是「写了、值是 false」—— 两者不同：
      * 漏写会让同一件事重复排队，而 `false` 是有意的取舍（逐笔留读数，见 R2）。 */
     const rawCancel = /^[ \t]+cancel-in-progress:[ \t]*(?<value>true|false)[ \t]*$/m.exec(body)
-      ?.groups?.value;
+      ?.groups?.["value"];
     /* `wait` 同理（ISSUE #3207）：`null` = 没写 = 吃平台默认 `false` = **不排队**。
      * 「不终止」与「排队」是两件事，而两个默认值（`cancel-in-progress: false` /
      * `wait: false`）叠在一起是「既不终止、也不等」—— 后到那一跑在 Prepare 里当场红。 */
-    const rawWait = /^[ \t]+wait:[ \t]*(?<value>true|false)[ \t]*$/m.exec(body)?.groups?.value;
+    const rawWait = /^[ \t]+wait:[ \t]*(?<value>true|false)[ \t]*$/m.exec(body)?.groups?.["value"];
     out.set(name, {
       key,
       cancelInProgress: rawCancel === undefined ? null : rawCancel === "true",
@@ -1464,7 +1462,7 @@ export function pipelineLockAssignments(text: string): Array<{
       continue;
     }
     const eventKey = /^ {2}(?<event>\S.*):[ \t]*$/.exec(raw);
-    const eventName = eventKey?.groups?.event;
+    const eventName = eventKey?.groups?.["event"];
     if (eventName !== undefined) {
       event = eventName.replaceAll(/^"|"$/g, "").trim();
       continue;
@@ -1480,20 +1478,20 @@ export function pipelineLockAssignments(text: string): Array<{
        * 以前只收缩进 6 的那行 `name:`，于是这四条在表里是空名字 —— 它们过去恰好都走
        * `lockRef === null` 那一支，没人拿名字去过判，所以这个洞一直没响。 */
       const inlineName = /^ {4}-\s+name:[ \t]*(?<name>.+?)[ \t]*$/.exec(raw);
-      if (inlineName?.groups?.name !== undefined) {
-        name = inlineName.groups.name;
+      if (inlineName?.groups?.["name"] !== undefined) {
+        name = inlineName.groups["name"];
       }
       continue;
     }
     const nameKey = /^ {6}name:[ \t]*(?<name>.+?)[ \t]*$/.exec(raw);
-    const nameValue = nameKey?.groups?.name;
+    const nameValue = nameKey?.groups?.["name"];
     if (nameValue !== undefined) {
       name = nameValue;
       lockRef = null;
       continue;
     }
     const lockKey = /^ {6}lock:[ \t]*\*(?<ref>\w+)[ \t]*$/.exec(raw);
-    const lockRefValue = lockKey?.groups?.ref;
+    const lockRefValue = lockKey?.groups?.["ref"];
     if (lockRefValue !== undefined) {
       lockRef = lockRefValue;
       continue;
@@ -1502,7 +1500,7 @@ export function pipelineLockAssignments(text: string): Array<{
     if (stagesKey !== null) {
       /* 一份 `stages:` 收尾一项；内联清单（没有 `*ref`）当作**只属于这一条**，
        * 于是「同一把锁只许给同一份工作清单」那条规则对它天然要求独占。 */
-      stagesRef = stagesKey.groups?.ref ?? `inline:${name}`;
+      stagesRef = stagesKey.groups?.["ref"] ?? `inline:${name}`;
       out.push({ event, name, lockRef, stagesRef });
     }
   }
@@ -1532,7 +1530,7 @@ function effectiveLockKey(text: string, pipelineName: string): string | null {
   }
   const next = text.indexOf("\n    - name:", at + 1);
   const chunk = next === -1 ? text.slice(at) : text.slice(at, next);
-  return /^\s+key:[ \t]*(?<key>\S.*?)[ \t]*$/mu.exec(chunk)?.groups?.key ?? null;
+  return /^\s+key:[ \t]*(?<key>\S.*?)[ \t]*$/mu.exec(chunk)?.groups?.["key"] ?? null;
 }
 
 /**
@@ -1714,7 +1712,7 @@ export function topLevelKeys(text: string): Array<string> {
     }
     if (/^\S/.test(raw)) {
       const m = /^(?<key>[^:]+):/.exec(raw.trimEnd());
-      const key = m?.groups?.key;
+      const key = m?.groups?.["key"];
       if (key !== undefined) {
         out.push(key.trim());
       }
@@ -2110,7 +2108,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 那一类名字，这条流水线在配置解析期一个字都不报，而永远没人能触发它 ——
      * 判前缀不判整串：后缀是自由命名的（官方口径），把它钉成字面量等于把实现细节当判据。 */
     const apiEvents = [...text.matchAll(/^ {2}(?<event>api_trigger\w*):$/gm)].map(
-      (m) => m.groups?.event,
+      (m) => m.groups?.["event"],
     );
     for (const target of GA_TRIGGER_TARGETS) {
       expect(
@@ -2119,7 +2117,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       ).toContain(target.eventApi);
     }
     const badApi = [...text.matchAll(/^ {2}(?<event>\w+):$/gm)]
-      .map((m) => m.groups?.event ?? "")
+      .map((m) => m.groups?.["event"] ?? "")
       .filter((k) => /api.?trigger|trigger.?api/i.test(k))
       .filter((k) => !k.startsWith("api_trigger"));
     expect(
@@ -2130,7 +2128,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 事件键与按钮：**两个方向**都要有对象。这里的失效形态都是「按了没反应」或
      * 「永远没人按」，而两种都不会让任何一边自己变红。 */
     const events = [...text.matchAll(/^ {2}(?<event>web_trigger_\w+):$/gm)].map(
-      (m) => m.groups?.event,
+      (m) => m.groups?.["event"],
     );
     expect(events.length, ".cnb.yml 里没有 `web_trigger_*` 事件键").toBeGreaterThan(0);
     const triggerFile = path.join(ROOT, ".cnb", "web_trigger.yml");
@@ -2141,7 +2139,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const buttons = readFileSync(triggerFile, "utf8");
     const bound = [
       ...buttons.matchAll(/^[ 	]*event:[ 	]*(?<event>web_trigger_\w+)[ 	]*$/gm),
-    ].map((m) => m.groups?.event);
+    ].map((m) => m.groups?.["event"]);
     expect(bound.length, "`.cnb/web_trigger.yml` 里一个 `event:` 都没有").toBeGreaterThan(0);
     for (const ev of bound) {
       expect(
@@ -2553,7 +2551,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
   it("Python 探测入口被登记在 env 里，且真的在盘上", () => {
     const text = readRegisteredConfig();
     const m = /^\s*COMFYAPP_CI_PYTHON_PROBE:\s*(?<path>\S+)\s*$/m.exec(text);
-    const declared = m?.groups?.path;
+    const declared = m?.groups?.["path"];
     expect(
       declared,
       "`.cnb.yml` 的 env 里没有 COMFYAPP_CI_PYTHON_PROBE —— 缺 Python 时「跳过的是哪几条」" +
@@ -2675,7 +2673,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         ?.split("\n")
         .find((l) => /^\s*run:/.test(l))
         ?.trim() ?? "";
-    const entry = /(?<path>scripts\/[A-Za-z0-9_\-./]+)/.exec(command)?.groups?.path;
+    const entry = /(?<path>scripts\/[A-Za-z0-9_\-./]+)/.exec(command)?.groups?.["path"];
     expect(entry, `「浏览器安装」那一步指向的不是 scripts/ 下的入口：${command}`).toBeTruthy();
     expect(
       existsSync(path.join(ROOT, entry ?? "")),
@@ -2927,9 +2925,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       if (!m) {
         continue;
       }
-      const unit = m.groups?.unit;
+      const unit = m.groups?.["unit"];
       const minutes =
-        Number(m.groups?.amount ?? 0) * (unit === "h" ? 60 : unit === "s" ? 1 / 60 : 1);
+        Number(m.groups?.["amount"] ?? 0) * (unit === "h" ? 60 : unit === "s" ? 1 / 60 : 1);
       /* `GA 回调结论回读` 的本职是**等 GA 出结论**（#3593）：下限跟着脚本预算走
        * （「脚本预算 ≥ GA 最坏路径」由 ci-ga-verdict-readout.test.ts 现算
        * `pr-gate.yml` 钉住），这里只钉「stage 外框包得住脚本预算、且不贴平台
@@ -2977,7 +2975,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     }
     // ① 代入的变量必须在白名单里 —— `CNB_BRANCH` 正是那个会退化成目标分支的。
     const used = [...template.matchAll(/\$\{?(?<name>[A-Za-z0-9_]+)\}?/g)].map(
-      (m) => m.groups?.name ?? "",
+      (m) => m.groups?.["name"] ?? "",
     );
     const stray = used.filter(
       /* 成员判断改 some + 等值（B5 清账）：不再为 includes 的参数型断言收窄。 */
@@ -3494,7 +3492,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 预算必须**大于**脚本自己的墙钟预算：否则先被掐的是 step，而那一刀不带
      * 「被预算砍 vs 判据红」的分流话术（`classifyOutcome`），读起来就像判据红。 */
     const m = /timeout-minutes:\s*(?<m>\d+)/.exec(step ?? "");
-    const minutes = m ? Number(m.groups?.m) : 0;
+    const minutes = m ? Number(m.groups?.["m"]) : 0;
     expect(
       minutes,
       "「单元测试」没有 `timeout-minutes` 预算（一天的量级，卡死要早报）",
@@ -3559,7 +3557,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 读者两边都看不全（而同一件事判两遍正是 §12.12 要拦的形状）。
      * 这一格只管**跑法形状**：点名整档入口、不带任何收窄参数、带分钟量级预算。 */
     const m = /timeout-minutes:\s*(?<m>\d+)/.exec(step ?? "");
-    const minutes = m ? Number(m.groups?.m) : 0;
+    const minutes = m ? Number(m.groups?.["m"]) : 0;
     expect(
       minutes,
       "「全量E2E」没有 `timeout-minutes` 预算 —— GA job 顶层是 300m 兜底，卡死要等满才有人知道",
@@ -4301,7 +4299,7 @@ describe("单跑口：三档 + 桌包各自派发到 GA 对应 workflow，跨档
   function duplicatedStageNames(text: string): Array<string> {
     const seen = new Map<string, number>();
     for (const m of text.matchAll(/^ {2}- name: (?<name>\S.*?)[ \t]*$/gm)) {
-      const name = m.groups?.name ?? "";
+      const name = m.groups?.["name"] ?? "";
       seen.set(name, (seen.get(name) ?? 0) + 1);
     }
     return [...seen].filter(([, n]) => n > 1).map(([k]) => k);
@@ -4423,7 +4421,9 @@ describe("单跑口：三档 + 桌包各自派发到 GA 对应 workflow，跨档
         text,
         `${target.workflow} 没有按检出 \`ref\` 用 \`inputs.head_sha\` —— 派发的是那一笔、判的是另一笔`,
       ).toContain("inputs.head_sha");
-      const group = /concurrency:\s*\n(?:\s*#[^\n]*\n)*\s*group:\s*(?<g>\S+)/.exec(text)?.groups?.g;
+      const group = /concurrency:\s*\n(?:\s*#[^\n]*\n)*\s*group:\s*(?<g>\S+)/.exec(text)?.groups?.[
+        "g"
+      ];
       expect(
         group,
         `${target.workflow} 没有 \`concurrency.group\` —— 同档连点两次会两跑同时压 runner`,

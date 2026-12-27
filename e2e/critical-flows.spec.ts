@@ -1,18 +1,15 @@
 /* sequential-await: e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位 */
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-
 import { LOG_ROW_SINGLE } from "../src/components/studio/logs/log-virtual";
 import { fakeComfyuiBaseUrl } from "./support/fake-comfyui-endpoint.mjs";
 import { expectHomeReady } from "./support/home-anchors";
 import { openSettingsView } from "./support/settings-entry";
 import { stubTrpc } from "./support/trpc-stub";
-
 /**
  * 关键链路 E2E（ISSUE #317）：登录 → 工作区 → 工作流库执行 → 工作台概览四段进 CI 的 `@critical` 门禁。
  * 不依赖真实 ComfyUI / GPU / 外网：内嵌那两条必须走假服务（`e2e/support/fake-comfyui-server.mjs`），
  * 因为能否内嵌是**服务端**探测（`setting.comfyEmbeddable`），浏览器侧 `route.fulfill` 够不到（ISSUE #310）。选择器只用用户可见的东西（getByRole/getByText），重构 DOM 不误红。
  */
-
 /**
  * 让与 ComfyUI / DB 相关的 tRPC 调用不卡住界面：它**不喂数据**，只把请求很快答掉。
  * 这里 fulfill 是 JSON 数组，客户端（`httpBatchStreamLink`，`src/trpc/link.ts`）按 JSON Lines 读，
@@ -990,7 +987,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
               const summary =
                 // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 nodes.map((n) => n.textContent?.trim() ?? "").find((t) => /^\d+ 条/.test(t)) ?? "";
-              return /^(?<count>\d+) 条/.exec(summary)?.groups?.count ?? "0";
+              return /^(?<count>\d+) 条/.exec(summary)?.groups?.["count"] ?? "0";
             }),
           ),
         )
@@ -1017,7 +1014,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
             // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             .map((n) => n.textContent?.trim() ?? "")
             .find((t) => /^\d+ 条/.test(t));
-          return /^(?<count>\d+) 条/.exec(summary ?? "")?.groups?.count ?? "0";
+          return /^(?<count>\d+) 条/.exec(summary ?? "")?.groups?.["count"] ?? "0";
         });
       /** 摘要里的「全部 / 信息 / 警告 / 错误」四个数（不读自绘的列）。 */
       const levelsOf = async (label: string) =>
@@ -1026,7 +1023,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
           const summary =
             // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             nodes.map((n) => n.textContent?.trim() ?? "").find((t) => /^\d+ 条/.test(t)) ?? "";
-          const num = (re: RegExp) => Number(re.exec(summary)?.groups?.count ?? "0");
+          const num = (re: RegExp) => Number(re.exec(summary)?.groups?.["count"] ?? "0");
           return {
             all: num(/^(?<count>\d+) 条/),
             info: num(/信息 (?<count>\d+)/),
@@ -1060,7 +1057,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
       const readTotalsInOneTurn = () =>
         page.evaluate(() => {
           const num = (text: string | null | undefined, re: RegExp) =>
-            re.exec(text ?? "")?.groups?.count ?? "";
+            re.exec(text ?? "")?.groups?.["count"] ?? "";
           const option = [...document.querySelectorAll('[role="option"]')].find((el) =>
             el.textContent.includes("全部来源（按条去重）"),
           );

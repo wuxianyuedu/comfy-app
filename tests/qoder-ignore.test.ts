@@ -161,8 +161,8 @@ describe("入库那份 ⇄ 工具会写的那份", () => {
     /* package.json 的 scripts 段用运行时守卫收窄（B5 清账，不走 as 断言）。 */
     const pkgRaw: unknown = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const scripts: Record<string, string> = {};
-    if (isRecord(pkgRaw) && isRecord(pkgRaw.scripts)) {
-      for (const [key, value] of Object.entries(pkgRaw.scripts)) {
+    if (isRecord(pkgRaw) && isRecord(pkgRaw["scripts"])) {
+      for (const [key, value] of Object.entries(pkgRaw["scripts"])) {
         if (typeof value === "string") {
           scripts[key] = value;
         }

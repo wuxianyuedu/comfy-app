@@ -199,7 +199,7 @@ export function fullTreeArgv(argv) {
  * 挪任何一块之前先确认标签仍贴着它要描述的那个声明。
  *
  * @param {string[]} argv 钩子那一步的命令
- * @param {{cwd?: string, env?: Record<string, string | undefined>}} [deps]
+ * @param {{cwd?: string, env?: Record<string, string | undefined> | undefined}} [deps]
  * @returns {{ok: true, argv: string[], via: string, notRunCodes: number[]}
  *   | {ok: false, reason: string, notRunCodes?: number[]}}
  */
@@ -363,7 +363,7 @@ export function narrowingDecision(step, changed) {
 /**
  * 跑完整张注册表。
  *
- * @param {{cwd?: string, only?: string | null, env?: Record<string, string | undefined>, changedFiles?: {files: readonly string[]} | null}} [io]
+ * @param {{cwd?: string | undefined, only?: string | null, env?: Record<string, string | undefined> | undefined, changedFiles?: {files: readonly string[]} | null}} [io]
  * @returns {{runs: {label: string, code: number, output: string, ms: number, notRunCodes: number[], noJudgement?: boolean}[], skipped: {label: string, stage: string, globs: readonly string[]}[], notJudged: {label: string, reason: string, notRunCodes?: number[]}[], unreadable: boolean}}
  *   `unreadable` = 注册表本身没读出来（钩子文件不在 / 解析零条）—— 那是
  *   「本档不构成证据」，不是「没有档要跑」。

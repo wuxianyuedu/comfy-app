@@ -12,7 +12,6 @@ const { warnMock } = vi.hoisted(() => ({ warnMock: vi.fn() }));
 vi.mock("~/lib/core/logger", () => ({
   logger: { warn: warnMock, info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 import {
@@ -36,11 +35,12 @@ const TS_SIDE = path.join(ROOT, "src", "lib", "comfyui", "executor-mode.ts");
 function isVectorsFile(value: unknown): value is {
   vectors: Array<{ mode: string; raw: string; unknown: string | null }>;
 } {
-  if (!isRecord(value) || !isUnknownArray(value.vectors)) {
+  if (!isRecord(value) || !isUnknownArray(value["vectors"])) {
     return false;
   }
-  return value.vectors.every(
-    (entry) => isRecord(entry) && typeof entry.mode === "string" && typeof entry.raw === "string",
+  return value["vectors"].every(
+    (entry) =>
+      isRecord(entry) && typeof entry["mode"] === "string" && typeof entry["raw"] === "string",
   );
 }
 

@@ -143,7 +143,7 @@ export function oldestCreateTime(builds) {
  * 一格 success）。盖不住就明说盖不住，这一格按未校验收 —— 「取不到」既不是「没有」也不是「绿」。
  *
  * @param {{run:(cmd:string,args:string[])=>any, slug:string, windowHours:number,
- *   now?:number, pageSize?:number, maxPages?:number}} input 窗口与执行者
+ *   now?:number | undefined, pageSize?:number, maxPages?:number}} input 窗口与执行者
  * @returns {{list:any[]|null, covered:boolean, pages:number, oldestMs:number|null, note:string}}
  *   `list=null` 是第一页就没取到；`covered=false` 是**没资格判「窗口内没有」**
  */

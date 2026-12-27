@@ -155,7 +155,7 @@ export type IoRef = {
   direction: "input" | "output";
   /** 宿主（外层封装）节点 id：当前视图是子工作流内部时，由画布把「从哪一层
    *  钻进来」的宿主 id 一并带上，落库后运行期据它还原 `host:inner` 拼接 id。 */
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   kind: "param" | "widget" | "output";
   name: string;
   nodeId: string;

@@ -33,10 +33,10 @@ export function useWorkflowCanvasNodePreview({
   workflowIO,
   workflowName,
 }: {
-  defaultMode?: string;
-  modes?: Array<string>;
-  onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
-  paramMap?: Record<string, unknown>;
+  defaultMode?: string | undefined;
+  modes?: Array<string> | undefined;
+  onPatchParamMap?: ((next: Record<string, unknown>) => void | Promise<void>) | undefined;
+  paramMap?: Record<string, unknown> | undefined;
   taskType: string;
   usable: boolean;
   viewModeProp?: "edit" | "use";

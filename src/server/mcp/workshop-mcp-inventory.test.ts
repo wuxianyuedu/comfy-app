@@ -63,7 +63,7 @@ function documentedToolNames(): Array<string> {
   const end = markdown.indexOf("\n## ", start + 1);
   const section = markdown.slice(start, end === -1 ? undefined : end);
   return [...section.matchAll(/^\|\s*`(?<name>(?:workshop|codefilm)_[a-z_]+)`\s*\|/gm)]
-    .map((match) => match.groups?.name ?? "")
+    .map((match) => match.groups?.["name"] ?? "")
     .sort();
 }
 

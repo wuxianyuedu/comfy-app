@@ -72,7 +72,7 @@ function effectiveValuesFor(args: {
     referenceCap !== null && refs.length > referenceCap ? refs.slice(0, referenceCap) : undefined;
   const effectiveValues: WorkshopExposedValues = {
     ...(cappedRefs === undefined ? args.values : { ...args.values, referenceImages: cappedRefs }),
-    ...(sizeFromReference ? { size: undefined } : {}),
+    ...(sizeFromReference ? {} : {}),
   };
   return { effectiveValues, sizeFromReference };
 }
@@ -216,7 +216,7 @@ function collectReportedUnmatched(args: {
  *     不凭空造端口。
  */
 export function buildEncapsulatedInputs(args: {
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
   mountReferenceCapacity?: number;

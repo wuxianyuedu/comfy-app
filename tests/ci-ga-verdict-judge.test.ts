@@ -99,7 +99,7 @@ function runInline(env: Record<string, string>): { code: number; lines: Array<st
    * 变量刻意不透传 —— 判定读数不该随执行者的进程环境漂。 */
   const clean: NodeJS.ProcessEnv = {
     NODE_ENV: "test",
-    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    PATH: process.env["PATH"] ?? "/usr/bin:/bin",
   };
   try {
     const out = execFileSync("sh", [scriptPath], {
@@ -110,8 +110,8 @@ function runInline(env: Record<string, string>): { code: number; lines: Array<st
     return { code: 0, lines: out.trim().split("\n").filter(Boolean) };
   } catch (error) {
     const failed: unknown = error;
-    const status = isRecord(failed) && typeof failed.status === "number" ? failed.status : -1;
-    const stdout = isRecord(failed) && typeof failed.stdout === "string" ? failed.stdout : "";
+    const status = isRecord(failed) && typeof failed["status"] === "number" ? failed["status"] : -1;
+    const stdout = isRecord(failed) && typeof failed["stdout"] === "string" ? failed["stdout"] : "";
     const lines = stdout.trim().split("\n").filter(Boolean);
     return { code: status, lines };
   }
@@ -185,11 +185,11 @@ describe("同源校验：别人的 failure 不再把本跑判红（ISSUE #6369�
     /* 这一档跑在 `api_trigger*` 上，平台不注入 `CNB_PULL_REQUEST_*` — 拿「环境里
      * 没有」去判「不同源」会把每一跑都判成 2，判决链整条断掉。 */
     const noPrEnv = { ...BASE, GA_VERDICT: "failure" };
-    delete (noPrEnv as Record<string, string>).CNB_PULL_REQUEST_IID;
+    delete (noPrEnv as Record<string, string>)["CNB_PULL_REQUEST_IID"];
     expect(judgeVerdict(noPrEnv).code).toBe(JUDGE_CODE.FAIL);
     const noBoth = { ...BASE, GA_VERDICT: "success" };
-    delete (noBoth as Record<string, string>).CNB_PULL_REQUEST_IID;
-    delete (noBoth as Record<string, string>).CNB_PULL_REQUEST_MERGE_SHA;
+    delete (noBoth as Record<string, string>)["CNB_PULL_REQUEST_IID"];
+    delete (noBoth as Record<string, string>)["CNB_PULL_REQUEST_MERGE_SHA"];
     expect(judgeVerdict(noBoth).code).toBe(JUDGE_CODE.OK);
   });
 
@@ -258,7 +258,7 @@ describe("跳过面本身：只对 win32 关，Linux 必须真跑（ISSUE #6653 
       defined,
       "本文件里应当还能读到 NO_LOCAL_SH 那一行定义（改了名就同步改这一档）",
     ).not.toBeNull();
-    expect(defined?.groups?.decl).toBe('process.platform === "win32"');
+    expect(defined?.groups?.["decl"]).toBe('process.platform === "win32"');
   });
   it("跳过面恰好是那 3 处站点，不掺整组暗跳", () => {
     const src = readFileSync(path.join(ROOT, "tests", "ci-ga-verdict-judge.test.ts"), "utf8");
@@ -333,8 +333,8 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       /* 值本身也必须是「和 env 对得上」的那一份：只判「认得出」会漏掉「认得是别人」。
        * 判**空串**的用例（`GA_CALLBACK_SHA` / `GA_PR_NUMBER` 缺席）在这一格认不出是
        * 对的 —— 身份缺席时什么都不自报比自报一个空值更好（`sha=` 撞不上 40 位）。 */
-      const wantSha = (env.GA_CALLBACK_SHA ?? "").toLowerCase();
-      const wantPr = env.GA_PR_NUMBER ?? "";
+      const wantSha = (env["GA_CALLBACK_SHA"] ?? "").toLowerCase();
+      const wantPr = env["GA_PR_NUMBER"] ?? "";
       const both = wantSha !== "" && wantPr !== "";
       /* `text` 一并带上（ISSUE #6487）：它是那一格**读到的正文**，只供话术分开
        * 「真没有那一行」与「有、只是判据没认下」—— 这里只判「这一格确实读到了正文」。 */

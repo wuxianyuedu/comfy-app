@@ -241,7 +241,7 @@ export function parsePs1Header(
     .slice(0, 60);
   const alt = /跨平台等价[：:]\s*(?<alt>pnpm(?: run)?\s+[A-Za-z0-9:_-]+)/u.exec(text);
   return {
-    altCommand: alt?.groups?.alt ?? null,
+    altCommand: alt?.groups?.["alt"] ?? null,
     description: text.slice(0, 2400),
     label: label || base,
   };
@@ -288,7 +288,7 @@ export function readPackageScripts(root: string): Record<string, string> {
   if (!isRecord(raw)) {
     return {};
   }
-  const scripts = raw.scripts;
+  const scripts = raw["scripts"];
   if (!isRecord(scripts)) {
     return {};
   }

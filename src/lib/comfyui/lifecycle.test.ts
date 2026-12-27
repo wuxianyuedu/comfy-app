@@ -78,7 +78,7 @@ vi.mock("~/lib/shell/open-in-browser", () => ({
  * 而那个会话根本没被拉起过。判据见 `tests/test-mock-targets.test.ts`。 */
 vi.mock("~/lib/log/log-paths", () => {
   /* 工厂会被 hoist 到 import 之前，所以这里只用全局 `process`（不引模块变量）。 */
-  const dir = `${process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"}/comfyapp-lifecycle-test`;
+  const dir = `${process.env["TEMP"] ?? process.env["TMPDIR"] ?? "/tmp"}/comfyapp-lifecycle-test`;
   return {
     COMFYUI_RUNTIME_LOG: `${dir}/comfyui-runtime.log`,
     SERVICES_LOG_DIR: dir,

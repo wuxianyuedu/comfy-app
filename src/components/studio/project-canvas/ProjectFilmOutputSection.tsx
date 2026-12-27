@@ -26,7 +26,7 @@ function withCurrent(
   base: ReadonlyArray<string>,
   current: string,
   knownLabels?: Record<string, string>,
-): { labels?: Record<string, string>; options: Array<string> } {
+): { labels?: Record<string, string> | undefined; options: Array<string> } {
   const options = [...base];
   let labels = knownLabels;
   if (!options.includes(current)) {
@@ -48,7 +48,7 @@ const Row = ({
   disabled: boolean;
   hint: string;
   label: string;
-  labels?: Record<string, string>;
+  labels?: Record<string, string> | undefined;
   onChange: (value: string) => void;
   options: ReadonlyArray<string>;
   value: string;

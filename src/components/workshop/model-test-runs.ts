@@ -100,12 +100,12 @@ const MAX_PER_SESSION = 30;
 function isStoredModelTestRun(value: unknown): value is ModelTestRun {
   return (
     isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.sessionKey === "string" &&
-    typeof value.startedAt === "number" &&
-    typeof value.durationMs === "number" &&
-    typeof value.kind === "string" &&
-    typeof value.status === "string"
+    typeof value["id"] === "string" &&
+    typeof value["sessionKey"] === "string" &&
+    typeof value["startedAt"] === "number" &&
+    typeof value["durationMs"] === "number" &&
+    typeof value["kind"] === "string" &&
+    typeof value["status"] === "string"
   );
 }
 
@@ -146,7 +146,7 @@ function trimPerSession(runs: Array<ModelTestRun>): Array<ModelTestRun> {
 /** 从 id（`<startedAt>-<序号>`）取末尾序号，用于恢复后越过已有最大值、避免新 id 撞车。 */
 function sequenceOf(id: string): number {
   const matched = /-(?<seq>\d+)$/.exec(id);
-  return matched?.groups?.seq === undefined ? 0 : Number(matched.groups.seq);
+  return matched?.groups?.["seq"] === undefined ? 0 : Number(matched.groups["seq"]);
 }
 
 export function useModelTestRuns() {

@@ -123,7 +123,7 @@ function qualityGateModes() {
   for (const line of lines) {
     const m = line.match(/^\s{2}(?<key>[a-zA-Z][\w]*):\s*\{/);
     if (m) {
-      current = m.groups?.key;
+      current = m.groups?.["key"];
       all.add(current);
       continue;
     }
@@ -183,7 +183,7 @@ async function main() {
             .readFileSync(path.join(__dirname, "..", "base-check", "chained-steps.mjs"), "utf8")
             .matchAll(/\{ script: "(?<script>[^"]+)" \}/g),
         ]
-          .map((m) => m.groups?.script)
+          .map((m) => m.groups?.["script"])
           .includes(fact.script);
       }
       default: {

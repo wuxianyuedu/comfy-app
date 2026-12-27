@@ -57,9 +57,9 @@ const DialogContent = ({
 }: DialogPrimitive.Popup.Props & {
   overlayClassName?: string;
   /** 弹窗本体（Popup）自身的 class，便于调用处只改形态、不动外层定位。 */
-  popupClassName?: string;
-  showCloseButton?: boolean;
-  showOverlay?: boolean;
+  popupClassName?: string | undefined;
+  showCloseButton?: boolean | undefined;
+  showOverlay?: boolean | undefined;
 }) => {
   return (
     <DialogPortal>

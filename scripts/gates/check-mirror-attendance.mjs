@@ -244,8 +244,7 @@ export const EGRESS_SIGNAL_NOTES = {
  * @returns {{signal:string, egress:number, present:number, seen:number, shouldFile:boolean, note:string}}
  */
 export function egressWindowSignal({ code, stats }) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-  const egress = stats.shapeCounts.egress ?? 0;
+  const egress = stats.shapeCounts["egress"] ?? 0;
   const base = { egress, present: stats.present, seen: stats.seen };
   /* `EGRESS_SIGNAL` 按 Record<string,string> 标窄，而仓内开了 noUncheckedIndexedAccess：
    * 直接 `let signal = EGRESS_SIGNAL.NO_VERDICT` 会把 undefined 一起带进类型，
@@ -298,11 +297,9 @@ export function judgeMirrorAttendance({ builds, readings, windowHours, now }) {
     shapeCounts[r.shape] = (shapeCounts[r.shape] ?? 0) + 1;
   }
   const seen = (Array.isArray(readings) ? readings : []).filter((r) => r.shape !== "no-cell");
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-  const presentCount = shapeCounts.present ?? 0;
+  const presentCount = shapeCounts["present"] ?? 0;
   const stats = {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    egress: shapeCounts.egress ?? 0,
+    egress: shapeCounts["egress"] ?? 0,
     shapeCounts,
     windowBuilds: inWindow.length,
     seen: seen.length,

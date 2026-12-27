@@ -28,8 +28,8 @@ export function useWorkflowCanvasNodePreviewMapping({
   clearFailure: () => void;
   effectiveMode: string | null;
   groupedKeys: ReadonlySet<string>;
-  onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
-  paramMap?: Record<string, unknown>;
+  onPatchParamMap?: ((next: Record<string, unknown>) => void | Promise<void>) | undefined;
+  paramMap?: Record<string, unknown> | undefined;
   workflowIO: WorkflowIOMap | null;
 }) {
   const { contracts: storedContracts, save: saveModeContracts } = useModeContracts();

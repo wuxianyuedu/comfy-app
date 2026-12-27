@@ -88,10 +88,10 @@ export const GroupedBlock = ({
   controller: DynamicWorkflowFormController;
   disabled: boolean;
   groupIsDropTarget: boolean;
-  mode?: string | null;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
+  mode?: string | null | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   visibilityMode?: string | null;
   workflowId?: string;
 }) => {

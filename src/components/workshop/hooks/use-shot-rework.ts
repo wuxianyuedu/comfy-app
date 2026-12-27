@@ -31,7 +31,7 @@ export function useShotRework({
   patchShot,
   projectId,
 }: {
-  onNotice?: (message: string) => void;
+  onNotice?: ((message: string) => void) | undefined;
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: string;
 }) {

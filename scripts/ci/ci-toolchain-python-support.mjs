@@ -77,8 +77,8 @@ export function run(cmd, args) {
  */
 export function pathDrives(env) {
   const drives = new Set();
-  for (const m of String(env.PATH ?? "").matchAll(/(?:^|;)(?<drive>[A-Za-z]:)[\\/]/g)) {
-    drives.add(`${m.groups?.drive}\\`);
+  for (const m of String(env["PATH"] ?? "").matchAll(/(?:^|;)(?<drive>[A-Za-z]:)[\\/]/g)) {
+    drives.add(`${m.groups?.["drive"]}\\`);
   }
   return [...drives];
 }
@@ -125,10 +125,10 @@ export function userRoots(env) {
  */
 export function pythonInstallRoots(env, listDirs = listDirectories) {
   const roots = [
-    path.join(env.LOCALAPPDATA ?? "", "Programs", "Python"),
-    path.join(env.ProgramFiles ?? "", "Python"),
+    path.join(env["LOCALAPPDATA"] ?? "", "Programs", "Python"),
+    path.join(env["ProgramFiles"] ?? "", "Python"),
     path.join(env["ProgramFiles(x86)"] ?? "", "Python"),
-    path.join(env.ALLUSERSPROFILE ?? "", "Python"),
+    path.join(env["ALLUSERSPROFILE"] ?? "", "Python"),
   ];
   // 本机 PATH 上出现过的盘符 ——「这台机把东西装在哪」的现成证据，比假设 `C:` 强。
   for (const drive of pathDrives(env)) {
@@ -188,7 +188,7 @@ export function viaScoop({ run: runCmd, env, existing, findExeUnder: findExe }) 
     };
   }
   // scoop 的默认落点不在 `findExeUnderAllRoots()` 的覆盖面里，单独找一遍。
-  const userProfile = env.USERPROFILE ?? env.HOME ?? "";
+  const userProfile = env["USERPROFILE"] ?? env["HOME"] ?? "";
   for (const root of [
     path.join(userProfile, "scoop", "shims"),
     path.join(userProfile, "scoop", "apps", "python", "current"),
@@ -231,7 +231,7 @@ export function viaEmbed({ env, existing, mkdir, download, unzip, cwd }) {
     return { path: exe, channel: "embed", reason: null };
   }
   const zip = path.join(
-    env.TEMP ?? env.TMP ?? root,
+    env["TEMP"] ?? env["TMP"] ?? root,
     `python-${PYTHON_EMBED_VERSION}-embed-amd64.zip`,
   );
   const url = `https://www.python.org/ftp/python/${PYTHON_EMBED_VERSION}/python-${PYTHON_EMBED_VERSION}-embed-amd64.zip`;
@@ -406,12 +406,12 @@ export function wingetCandidates(env, listDirs = listDirectories) {
   });
   const bases = [
     // 本账号的 `%LOCALAPPDATA%` 本身就已经是 `…\\AppData\\Local`。
-    env.LOCALAPPDATA,
+    env["LOCALAPPDATA"],
     // 其他账号：`<盘>:\\Users\\<名>` 还要补 `AppData\\Local`。
     ...profiles.map((profile) => path.join(profile, "AppData", "Local")),
     // 机器级：`Program Files\\WindowsApps\\`。
     ...pathDrives(env).map((drive) => path.join(drive, "Program Files")),
-    env.ProgramFiles,
+    env["ProgramFiles"],
   ];
   const out = [];
   for (const base of bases) {
@@ -435,7 +435,7 @@ export function wingetCandidates(env, listDirs = listDirectories) {
  * @returns {string | null}
  */
 export function wingetAtStandardLocation(env, existing = fs.existsSync) {
-  const base = env.LOCALAPPDATA;
+  const base = env["LOCALAPPDATA"];
   // 没有 `LOCALAPPDATA` 时**不**拼出一个相对路径来冒充绝对路径。
   if (!base) {
     return null;

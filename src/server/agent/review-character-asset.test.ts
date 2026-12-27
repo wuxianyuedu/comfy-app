@@ -78,9 +78,9 @@ describe("reviewCharacterAsset", () => {
     const verdict = await reviewCharacterAsset(USER, PROJ, "c1", "portrait");
     expect(verdict.rubricVersion).toBe("characterPortrait-v1");
     const [character] = await characterRows();
-    expect(character?.portraitReview).toEqual(verdict);
-    expect(character?.review).toBeUndefined();
-    expect(character?.threeViewReview).toBeUndefined();
+    expect(character?.["portraitReview"]).toEqual(verdict);
+    expect(character?.["review"]).toBeUndefined();
+    expect(character?.["threeViewReview"]).toBeUndefined();
   });
 
   it("三视图判定写回 threeViewReview", async () => {
@@ -97,8 +97,8 @@ describe("reviewCharacterAsset", () => {
     expect(verdict.pass).toBe(false);
     expect(verdict.rubricVersion).toBe("characterThreeView-v1");
     const [character] = await characterRows();
-    expect(character?.threeViewReview).toEqual(verdict);
-    expect(character?.portraitReview).toBeUndefined();
+    expect(character?.["threeViewReview"]).toEqual(verdict);
+    expect(character?.["portraitReview"]).toBeUndefined();
   });
 
   it("角色不存在 → 可行动错误", async () => {
@@ -115,6 +115,6 @@ describe("reviewCharacterAsset", () => {
       /未配置具备图像输入能力的多模态模型/,
     );
     const [character] = await characterRows();
-    expect(character?.portraitReview).toBeUndefined();
+    expect(character?.["portraitReview"]).toBeUndefined();
   });
 });

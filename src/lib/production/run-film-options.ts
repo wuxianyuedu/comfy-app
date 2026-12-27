@@ -14,11 +14,11 @@ export type RunSizeInput = {
 
 /** run.start 传入、随 run 持久化并贯通到逐镜生图 / 成片的成片选项。 */
 export type RunFilmOptionsInput = {
-  fps?: number;
-  negativeExtra?: string;
+  fps?: number | undefined;
+  negativeExtra?: string | undefined;
   /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
-  relay?: RelayMode;
-  size?: RunSizeInput | null;
+  relay?: RelayMode | undefined;
+  size?: RunSizeInput | null | undefined;
   /** Skill 策略 slug：阶段提示词 / 负向词 / 阈值 / 张数由此 skill 决定；缺省回落项目默认。 */
   skillSlug?: string;
   styleSlug?: string;
@@ -63,16 +63,16 @@ export function normalizeRunSize(raw: unknown): SizeSpec | null {
   if (!rec) {
     return null;
   }
-  const ratioOk = typeof rec.ratio === "string" && rec.ratio.trim() !== "";
-  const clarityOk = typeof rec.clarity === "string" && rec.clarity.trim() !== "";
-  const multipleOk = typeof rec.multiple === "number" && Number.isFinite(rec.multiple);
+  const ratioOk = typeof rec["ratio"] === "string" && rec["ratio"].trim() !== "";
+  const clarityOk = typeof rec["clarity"] === "string" && rec["clarity"].trim() !== "";
+  const multipleOk = typeof rec["multiple"] === "number" && Number.isFinite(rec["multiple"]);
   if (!ratioOk && !clarityOk && !multipleOk) {
     return null;
   }
   return resolveFilmSizeSpec({
-    ratio: ratioOk ? rec.ratio : undefined,
-    clarity: clarityOk ? rec.clarity : undefined,
-    multiple: multipleOk ? rec.multiple : undefined,
+    ratio: ratioOk ? rec["ratio"] : undefined,
+    clarity: clarityOk ? rec["clarity"] : undefined,
+    multiple: multipleOk ? rec["multiple"] : undefined,
   });
 }
 
@@ -83,14 +83,14 @@ export function normalizeRunFilmOptions(raw: unknown): RunFilmOptions {
     return { ...DEFAULT_RUN_FILM_OPTIONS };
   }
   return {
-    visualBible: typeof rec.visualBible === "string" ? rec.visualBible : "",
-    negativeExtra: typeof rec.negativeExtra === "string" ? rec.negativeExtra : "",
-    relay: rec.relay === "off" ? "off" : "auto",
-    skillSlug: typeof rec.skillSlug === "string" ? rec.skillSlug.trim() : "",
-    styleSlug: typeof rec.styleSlug === "string" ? rec.styleSlug : "",
-    ttsWorkflowId: typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "",
-    size: normalizeRunSize(rec.size),
-    fps: normalizeRunFps(rec.fps),
+    visualBible: typeof rec["visualBible"] === "string" ? rec["visualBible"] : "",
+    negativeExtra: typeof rec["negativeExtra"] === "string" ? rec["negativeExtra"] : "",
+    relay: rec["relay"] === "off" ? "off" : "auto",
+    skillSlug: typeof rec["skillSlug"] === "string" ? rec["skillSlug"].trim() : "",
+    styleSlug: typeof rec["styleSlug"] === "string" ? rec["styleSlug"] : "",
+    ttsWorkflowId: typeof rec["ttsWorkflowId"] === "string" ? rec["ttsWorkflowId"] : "",
+    size: normalizeRunSize(rec["size"]),
+    fps: normalizeRunFps(rec["fps"]),
   };
 }
 

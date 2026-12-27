@@ -67,8 +67,8 @@ function runEntry(root: string, extraEnv: Record<string, string | undefined> = {
     COMFY_APP_DATA_DIR: path.join(root, "app-data"),
     ...extraEnv,
   };
-  if (extraEnv.COMFY_EXECUTOR === undefined) {
-    delete env.COMFY_EXECUTOR;
+  if (extraEnv["COMFY_EXECUTOR"] === undefined) {
+    delete env["COMFY_EXECUTOR"];
   }
   const result = spawnSync(
     process.execPath,

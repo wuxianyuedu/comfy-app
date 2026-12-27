@@ -136,7 +136,7 @@ describe("版本号现读：锁文件里只认根 importer", () => {
 
   it("不会串到 packages: 那一段里的同名包", () => {
     const text = toolingVersionsFromLock(lock, ["playwright", "@playwright/test"]);
-    expect(text.playwright).toBeUndefined();
+    expect(text["playwright"]).toBeUndefined();
   });
 
   it("本仓真锁文件里那两件都读得到（判据别只在假数据上绿）", () => {
@@ -493,7 +493,7 @@ describe("接线：入口在盘上、被直接执行时退非零会传出去", (
   it("本文件不在 `src/**` 里，也不该 import 任何仓库内模块（构建期第一步要能跑）", () => {
     const text = readFileSync(path.join(ROOT, "scripts", "ci/ci-image-plan.mjs"), "utf8");
     const imports = [...text.matchAll(/^import .* from "(?<importPath>[^"]+)";$/gm)].map((m) =>
-      String(m.groups?.importPath ?? ""),
+      String(m.groups?.["importPath"] ?? ""),
     );
     expect(imports.every((s) => s.startsWith("node:"))).toBe(true);
   });

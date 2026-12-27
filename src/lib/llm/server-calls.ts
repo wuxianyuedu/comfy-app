@@ -3,7 +3,6 @@
 // completeLLM / streamLLM / completeLLMStructured / completeLLMTools 等。
 // 依赖配置层（server-config）的 getLLMConfig / describeFetchFailure 等。
 import { safeFetch } from "~/lib/network/outbound-url.server";
-
 import "server-only";
 import type { ZodType } from "zod";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
@@ -74,7 +73,7 @@ export function composeUpstreamSignal(
 type ChatCallOptions = {
   responseFormatJson?: boolean;
   /** 外部取消信号（如 HTTP 路由的 `req.signal`）：客户端断开时连上游一起停。 */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   stream: boolean;
   tools?: Array<LLMTool>;
 };

@@ -9,9 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import {
   beijingDateKey,
   normalizeAlert,
@@ -33,7 +31,6 @@ import {
   renderIssueBody,
   titleKey,
 } from "../scripts/ci/ci-dependabot-triage.mjs";
-
 /** 一条告警（本档 `normalizeAlert()` 之后的形状）。 */
 type Alert = {
   ecosystem: string;
@@ -50,10 +47,8 @@ type Alert = {
   updatedAt: string;
   url: string;
 };
-
 /** 平台上的已有单。 */
 type IssueRow = { labels: Array<string>; number: number; title: string };
-
 const alert = (
   number: number,
   pkg = "npm/lodash",
@@ -74,7 +69,6 @@ const alert = (
   url: `https://github.com/wuxianyuedu/comfy-app/security/dependabot/${number}`,
   updatedAt: "2026-11-16T10:00:00Z",
 });
-
 /** GitHub API 的原始形状（main 集成用例喂给假件的那一层）。 */
 const rawAlert = (number: number, name = "lodash", ecosystem = "npm", severity = "high") => ({
   number,
@@ -98,15 +92,12 @@ const rawAlert = (number: number, name = "lodash", ecosystem = "npm", severity =
     scope: "runtime",
   },
 });
-
 const issue = (number: number, title: string, labels: Array<string> = []): IssueRow => ({
   number,
   title,
   labels,
 });
-
 /* ── 一次最小可用的平台替身 ───────────────────────────────────────── */
-
 type HttpCall = { init: { body?: string; method?: string }; url: string };
 
 type FakeResponse = {

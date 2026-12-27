@@ -64,7 +64,7 @@ describe("每日红单首格简报", () => {
           return res(200, {
             labels: [{ name: "提单人:ci-ga-daily" }],
             number: 3500,
-            title: seen.posted?.title ?? "",
+            title: seen.posted?.["title"] ?? "",
           });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -102,7 +102,7 @@ describe("每日红单首格简报", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    const body = seen.posted?.body ?? "";
+    const body = seen.posted?.["body"] ?? "";
     const intro = body.split("## 当场读数（出处）")[0] ?? "";
     expect(intro).toContain("失败 step：`Run node scripts/e2e/e2e-run.mjs`");
     expect(intro).toContain("Error: 第 1 个组头高 84.5px");

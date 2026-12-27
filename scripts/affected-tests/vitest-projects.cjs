@@ -23,7 +23,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const CONFIG_REL = "vitest.config.ts";
-
 /**
  * 读 `vitest.config.ts` 原文。**读不到返回 `null`**（调用方判失败），
  * 不抛也不返回空串 —— 空串会让解析器安静地产出 `found: 0`，
@@ -258,7 +257,9 @@ function collectStringLiterals(/** @type {string} */ arrayText) {
     return null;
   }
   const inner = arrayText.slice(1, close);
-  return [...inner.matchAll(/"(?<content>(?:[^"\\]|\\.)*)"/g)].map((m) => m.groups?.content ?? "");
+  return [...inner.matchAll(/"(?<content>(?:[^"\\]|\\.)*)"/g)].map(
+    (m) => m.groups?.["content"] ?? "",
+  );
 }
 
 /**
@@ -295,7 +296,7 @@ function readTiers(/** @type {string} */ configText) {
     if (!nameM) {
       continue;
     }
-    const name = nameM.groups?.name ?? "";
+    const name = nameM.groups?.["name"] ?? "";
     const inc = literalArray(item, "include", text);
     const exc = literalArray(item, "exclude", text);
     if (inc === null) {
@@ -330,7 +331,7 @@ function readEnvironments(/** @type {string} */ configText) {
     const nameM = /name:\s*"(?<name>[^"]+)"/.exec(item);
     const envM = /environment:\s*"(?<environment>[^"]+)"/.exec(item);
     if (nameM && envM) {
-      out[nameM.groups?.name ?? ""] = envM.groups?.environment ?? "";
+      out[nameM.groups?.["name"] ?? ""] = envM.groups?.["environment"] ?? "";
     }
   }
   return out;

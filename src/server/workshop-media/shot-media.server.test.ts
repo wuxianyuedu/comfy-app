@@ -138,7 +138,7 @@ function textOf(value: unknown, fallback: string): string {
 
 function firstShotOf(sessionId: string): Record<string, unknown> {
   const state = store.get(sessionId);
-  const shots = state?.shots;
+  const shots = state?.["shots"];
   if (!isUnknownArray(shots)) {
     return {};
   }
@@ -280,9 +280,9 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     );
     expect(startFilmMock).toHaveBeenCalledWith("film-1", { skipCompose: true });
     const shotState = firstShotOf("sess1");
-    expect(shotState.clipUrl).toBe("film:film-1");
-    expect(shotState.clipStatus).toBe("running");
-    expect(shotState.prompt).toBe("镜头推近");
+    expect(shotState["clipUrl"]).toBe("film:film-1");
+    expect(shotState["clipStatus"]).toBe("running");
+    expect(shotState["prompt"]).toBe("镜头推近");
   });
 
   it("镜头已有 film 句柄且未 force ⇒ 幂等返回原任务，不再建片", async () => {
@@ -308,7 +308,7 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     const done = await getShotVideoStatus({ sessionId: "sess1", shotId: "s1" });
     expect(done).toMatchObject({ status: "succeeded", pending: false, url: "http://vid/1.mp4" });
     const shotState = firstShotOf("sess1");
-    expect(shotState.clipUrl).toBe("http://vid/1.mp4");
-    expect(shotState.clipStatus).toBe("done");
+    expect(shotState["clipUrl"]).toBe("http://vid/1.mp4");
+    expect(shotState["clipStatus"]).toBe("done");
   });
 });

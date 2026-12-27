@@ -34,8 +34,8 @@ type SplashLogTabs = {
 function isSplashLogTabs(value: unknown): value is SplashLogTabs {
   return (
     isRecord(value) &&
-    typeof value.showLog === "function" &&
-    typeof value.selectLogSection === "function"
+    typeof value["showLog"] === "function" &&
+    typeof value["selectLogSection"] === "function"
   );
 }
 

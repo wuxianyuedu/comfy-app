@@ -13,10 +13,10 @@ export type WorkshopComposeInput = {
     ttsWorkflowId?: string | null;
     wordSubtitleOn?: boolean;
   };
-  encodeProfile?: FilmEncodeProfileId;
-  fps?: number;
-  interpolate?: boolean;
-  resolution?: string;
+  encodeProfile?: FilmEncodeProfileId | undefined;
+  fps?: number | undefined;
+  interpolate?: boolean | undefined;
+  resolution?: string | undefined;
   strict?: boolean;
   title?: string;
 };
@@ -29,7 +29,7 @@ export type WorkshopMissingShot = {
 
 export type WorkshopComposeOutcome = {
   /** 成片观感自检读数：黑帧 / 冻结 / 静音秒数，随成片回包。 */
-  audit?: FilmAudit | null;
+  audit?: FilmAudit | null | undefined;
   error?: string;
   filmId?: string;
   missingShots: Array<WorkshopMissingShot>;

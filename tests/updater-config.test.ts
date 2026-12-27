@@ -24,7 +24,7 @@ describe("应用更新通道配置", () => {
       "https://github.com/wuxianyuedu/comfy-app/releases/download/nightly/latest.json",
     );
     expect(confText).not.toContain('"endpoints": []');
-    const pubkey = /"pubkey":\s*"(?<key>[^"]+)"/u.exec(confText)?.groups?.key ?? "";
+    const pubkey = /"pubkey":\s*"(?<key>[^"]+)"/u.exec(confText)?.groups?.["key"] ?? "";
     expect(pubkey).not.toBe("");
     const decoded = Buffer.from(pubkey, "base64").toString("utf8");
     expect(decoded).toContain("untrusted comment: minisign public key");

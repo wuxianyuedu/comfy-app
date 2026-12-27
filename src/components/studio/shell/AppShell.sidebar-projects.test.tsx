@@ -5,7 +5,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-
 import { AppShell } from "./AppShell";
 import { ToastProvider } from "../panels/ToastProvider";
 import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
@@ -141,9 +140,10 @@ describe("侧栏「项目」分组的缩略态", () => {
       /* 判的是**「接线接上了没」**，不是气泡里的字：基元把内容挡在 `hidden={state !== "collapsed"}`
          后面，且 base-ui 的 Popup 只在打开时挂载 —— jsdom 里没有窄窗也没有悬停，气泡永不出现。
          同时反证「名字只有这一个出口」：按钮内 `<span>` 收起后被基元压成零宽，无处悬停即无字可读。 */
-      expect(btn.dataset.baseUiTooltipTrigger !== undefined, `${project.name} 没接 tooltip`).toBe(
-        true,
-      );
+      expect(
+        btn.dataset["baseUiTooltipTrigger"] !== undefined,
+        `${project.name} 没接 tooltip`,
+      ).toBe(true);
     }
   });
 
@@ -202,7 +202,7 @@ describe("侧栏「项目」头行的入口语义（ISSUE #6232）", () => {
     renderShell({ active: "works", viewTabs: [worksTab] });
     const header = screen.getByRole("button", { name: "项目" });
     /* `data-active=""` 是「挂着」的形态；dataset 读不到 ⇒ undefined。 */
-    expect(header.dataset.active).toBeDefined();
+    expect(header.dataset["active"]).toBeDefined();
     expect(header.querySelector("[data-active]")).not.toBeNull();
   });
 });
@@ -244,7 +244,7 @@ describe("侧栏「项目」分组的打开态（ISSUE #4770）", () => {
     renderWithTabs();
     const openBtn = screen.getByRole("button", { name: "城市夜景" });
     expect(openBtn.querySelector('[data-open-state="true"]')).not.toBeNull();
-    expect(openBtn.dataset.active).toBeDefined();
+    expect(openBtn.dataset["active"]).toBeDefined();
     /* 没开页签的项目：没有胶片，也没有关闭按钮。 */
     const idleBtn = screen.getByRole("button", { name: "角色设定集" });
     expect(idleBtn.querySelector('[data-open-state="true"]')).toBeNull();
@@ -369,7 +369,7 @@ describe("侧栏「项目」行的右键菜单 → 删除项目（ISSUE #4836）
     renderShell({ onDeleteProject });
     fireEvent.contextMenu(screen.getByRole("button", { name: "城市夜景" }));
     const item = screen.getByRole("menuitem", { name: "删除项目" });
-    expect(item.dataset.variant).toBe("destructive");
+    expect(item.dataset["variant"]).toBe("destructive");
     fireEvent.click(item);
     expect(screen.getByText("删除此画布项目？")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "删除项目" }));

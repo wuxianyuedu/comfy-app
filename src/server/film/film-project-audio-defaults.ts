@@ -27,9 +27,9 @@ export function resolveLipSync(
 }
 
 export function resolveBgm(input: {
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
-  bgmLoop?: boolean;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
+  bgmLoop?: boolean | undefined;
   bgmName?: string | null;
   bgmVolume?: number;
 }) {

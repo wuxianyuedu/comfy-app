@@ -44,9 +44,9 @@ export function buildAspectSections({
   clarityOptions: Array<ClarityOption>;
   currentMp: number;
   currentMultiple: AlignMultiple;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   mpLabel: string;
-  multiple?: EnrichedWidget;
+  multiple?: EnrichedWidget | undefined;
   multipleLabel: string;
   multipleOptions: Array<MultipleOption>;
 }): Array<SegmentSection> {
@@ -116,13 +116,13 @@ export function buildAspectSections({
 
 type AspectLayoutProps = {
   activeAspect: AspectOption | null;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   footer: ReactNode;
-  mode?: string | null;
+  mode?: string | null | undefined;
   mpLabel: string;
-  multiple?: EnrichedWidget;
+  multiple?: EnrichedWidget | undefined;
   multipleLabel: string;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
   pins: Array<EnrichedWidget | undefined>;
   rowBadge?: (entry: EnrichedWidget) => ReactNode;

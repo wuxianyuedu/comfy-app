@@ -2,15 +2,15 @@
 import { skillRepository } from "~/lib/core/repository";
 
 export type StyleInput = {
-  negativeExtra?: string | null;
+  negativeExtra?: string | null | undefined;
   styleSlug?: string | null;
   visualBible?: string | null;
 };
 
 /** 风格锚（skill slug）→ 提示词 / 负面；查不到只保留 slug 不报错。 */
 export async function resolveStyleAnchor(styleSlug?: string | null): Promise<{
-  negative?: string;
-  prompt?: string;
+  negative?: string | undefined;
+  prompt?: string | undefined;
 }> {
   if (styleSlug === undefined || styleSlug === null || styleSlug === "") {
     return {};
@@ -25,7 +25,7 @@ export async function resolveStyleAnchor(styleSlug?: string | null): Promise<{
 /** 风格锚 + 视觉圣经 / 负面清单 → 剧本分镜提示词附加项。 */
 export async function resolveCreateFilmStyle(
   input: StyleInput,
-): Promise<{ styleNegative?: string; stylePrompt?: string }> {
+): Promise<{ styleNegative?: string | undefined; stylePrompt?: string | undefined }> {
   const anchor = await resolveStyleAnchor(input.styleSlug);
   const visualBible = input.visualBible?.trim() ?? "";
   const negativeExtra = input.negativeExtra?.trim() ?? "";

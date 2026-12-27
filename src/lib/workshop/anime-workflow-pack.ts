@@ -32,8 +32,8 @@ const PURPOSE_BY_MODE: Record<string, string> = {
 };
 
 function detectMode(types: ReadonlySet<string>, root: Record<string, unknown>): string | null {
-  const meta = asRecord(root.meta);
-  const declared = typeof meta?.mode === "string" ? meta.mode.toUpperCase() : "";
+  const meta = asRecord(root["meta"]);
+  const declared = typeof meta?.["mode"] === "string" ? meta["mode"].toUpperCase() : "";
   const explicit = ANIME_PACK_MODES.find((candidate) => candidate === declared);
   if (explicit !== undefined) {
     return explicit;
@@ -57,16 +57,16 @@ function detectMode(types: ReadonlySet<string>, root: Record<string, unknown>): 
  */
 export function analyzeAnimeWorkflowPack(raw: unknown): AnimePackAnalysis {
   const root = asRecord(raw) ?? {};
-  const rawNodes = Array.isArray(root.nodes) ? root.nodes : [];
+  const rawNodes = Array.isArray(root["nodes"]) ? root["nodes"] : [];
   const types = new Set<string>();
   const dependencies = new Set<string>();
   for (const item of rawNodes) {
     const node = asRecord(item);
-    const type = node?.type;
+    const type = node?.["type"];
     if (typeof type === "string" && type !== "") {
       types.add(type);
     }
-    const inputs = asRecord(node?.inputs);
+    const inputs = asRecord(node?.["inputs"]);
     if (inputs !== null) {
       for (const key of ["ckpt_name", "lora_name", "model_name", "unet_name"]) {
         const value = inputs[key];

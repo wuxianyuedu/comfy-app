@@ -117,7 +117,7 @@ export async function writeSubtitleArtifact(
 export async function burnSubtitlesOntoVideo(args: {
   artifacts: SubtitleArtifacts;
   basePath: string;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   film: SubtitleFilmRow;
   finalPath: string;
   id: string;

@@ -292,7 +292,7 @@ export function pruneAppDataBackups(root, keep, protect = []) {
  *
  * @param {string} root 应用根
  * @param {string} dirName 备份套名（`app-data-backup-…`，必须是 listAppDataBackups 里那批之一）
- * @param {{ now?: Date }} [options]
+ * @param {{ now?: Date | undefined }} [options]
  * @returns {{ ok: true, files: number, safety: string }
  *          | { ok: false, reason: string, safety: string | null }}
  */

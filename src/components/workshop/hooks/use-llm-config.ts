@@ -1,5 +1,4 @@
 "use client";
-
 // ── LLM 配置：逻辑层（规范 17 §17.2 第②层）─────────────────────────────────
 // 集中承载 LLMProvider 的 configGet 查询与设置弹窗的 configSave 提交。
 // LLMContext.tsx（provider + 弹窗视图）不再直接出现 `api.llm.*`。
@@ -37,11 +36,12 @@ function toModelNames(raw: unknown): Array<string> {
         names.push(item);
       }
     } else if (isRecord(item)) {
-      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const name = typeof item["name"] === "string" ? item["name"].trim() : "";
       if (name === "") {
         continue;
       }
-      const kind = typeof item.kind === "string" && isRemoteModelKind(item.kind) ? item.kind : null;
+      const kind =
+        typeof item["kind"] === "string" && isRemoteModelKind(item["kind"]) ? item["kind"] : null;
       if (!isChatModelKind(kind)) {
         continue;
       }
@@ -148,7 +148,7 @@ export function useLLMConfig(): LLMConfigController {
 export type LLMConfigSaveInput = {
   /** 工坊弹窗切模型与提供方；其余字段省略 → 服务端保持原值不变 */
   model: string;
-  provider?: "local" | "remote";
+  provider?: "local" | "remote" | undefined;
 };
 
 export type LLMConfigSaveController = {

@@ -11,7 +11,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 
 export async function generateShotPreview(opts: {
   loras?: ReadonlyArray<CharacterLora>;
-  negative?: string;
+  negative?: string | undefined;
   projectId: string;
   prompt: string;
   referenceImages?: Array<string>;

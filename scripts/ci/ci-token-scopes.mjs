@@ -211,7 +211,7 @@ export const OIDC_PROBE = {
  * @returns {boolean} true ⇒ 这一跑是 PR 档，构建列表查询不必发出去
  */
 export function prTokenLacksHistoryScope(env) {
-  return String(env?.CNB_PULL_REQUEST_IID ?? "").trim() !== "";
+  return String(env?.["CNB_PULL_REQUEST_IID"] ?? "").trim() !== "";
 }
 
 /**
@@ -299,7 +299,7 @@ export async function fetchFact(ctx, subPath, extra = {}) {
  *
  * @param {string} raw 平台回的响应原文
  * @param {{error?: string | null, status?: number}} [transport] 取这一条时的传输层事实
- * @returns {{state: "denied" | "granted" | "unknown", scope?: string, status?: number, why?: string}}
+ * @returns {{state: "denied" | "granted" | "unknown", scope?: string, status?: number | undefined, why?: string}} 判定结果
  */
 export function classifyReply(raw, transport = {}) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
@@ -310,7 +310,7 @@ export function classifyReply(raw, transport = {}) {
      * 平台拒了这次请求，但没把那枚 scope 的名字写出来。 */
     return {
       state: "denied",
-      scope: missing.groups?.scope || "（原话里没写出 scope 名）",
+      scope: missing.groups?.["scope"] || "（原话里没写出 scope 名）",
     };
   }
   const status = typeof transport.status === "number" ? transport.status : null;
@@ -322,7 +322,7 @@ export function classifyReply(raw, transport = {}) {
    * 这次请求、只是那个对象没有** —— 判据是「不是权限问题」而不是「码等于几」，
    * 所以这里认的是 `5` 与 `4xx` 两族，且都要求**没有**那句 `Missing required scopes`
    * （有的话上面那一支已经返回了）。 */
-  const code = envelope ? Number(envelope.groups?.code) : null;
+  const code = envelope ? Number(envelope.groups?.["code"]) : null;
   if (code === 5 || (code !== null && code >= 400 && code < 500)) {
     return { state: "granted", status: status ?? code };
   }
@@ -344,8 +344,7 @@ export function classifyReply(raw, transport = {}) {
     return {
       state: "unknown",
       status: status ?? undefined,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      why: `平台回了 ${status ?? "?"}：${errmsg.groups?.message?.replaceAll('"', "'")}`,
+      why: `平台回了 ${status ?? "?"}：${errmsg.groups?.["message"]?.replaceAll('"', "'")}`,
     };
   }
   return {
@@ -589,9 +588,9 @@ export async function main(opts = {}) {
     return i !== -1 && v !== undefined ? v : fallback;
   };
 
-  const repo = value("--repo", env.CNB_REPO_SLUG ?? "");
-  const token = env.CNB_TOKEN ?? "";
-  const base = value("--base", env.CNB_API_ENDPOINT ?? "");
+  const repo = value("--repo", env["CNB_REPO_SLUG"] ?? "");
+  const token = env["CNB_TOKEN"] ?? "";
+  const base = value("--base", env["CNB_API_ENDPOINT"] ?? "");
   if (!repo || !token || !base) {
     const missing = [!repo && "仓库", !token && "CNB_TOKEN", !base && "CNB_API_ENDPOINT"]
       .filter(Boolean)
@@ -618,7 +617,7 @@ export async function main(opts = {}) {
   if (flag("--json")) {
     log(
       JSON.stringify(
-        { repo, event: env.CNB_EVENT ?? null, branch: env.CNB_BRANCH ?? null, rows },
+        { repo, event: env["CNB_EVENT"] ?? null, branch: env["CNB_BRANCH"] ?? null, rows },
         null,
         1,
       ),
@@ -629,9 +628,9 @@ export async function main(opts = {}) {
         repo,
         /* 流水线名只用来把「在哪看」念准（`每日生产构建` / `质量门禁` / `桌面成品包`）；
          * 环境里没有它时那一行会退回按事件名指路，而不是猜一个格名。 */
-        label: env.CNB_PIPELINE_NAME ?? null,
-        event: env.CNB_EVENT ?? null,
-        branch: env.CNB_BRANCH ?? null,
+        label: env["CNB_PIPELINE_NAME"] ?? null,
+        event: env["CNB_EVENT"] ?? null,
+        branch: env["CNB_BRANCH"] ?? null,
       }).join("\n"),
     );
   }

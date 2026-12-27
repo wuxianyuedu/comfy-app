@@ -72,8 +72,8 @@ export function parseImportedCharacterCards(raw: string): Array<ParsedCharacterD
   let items: Array<unknown>;
   if (Array.isArray(data)) {
     items = data;
-  } else if (isRecord(data) && Array.isArray(data.characters)) {
-    items = data.characters;
+  } else if (isRecord(data) && Array.isArray(data["characters"])) {
+    items = data["characters"];
   } else if (isRecord(data)) {
     items = [data];
   } else {
@@ -84,25 +84,25 @@ export function parseImportedCharacterCards(raw: string): Array<ParsedCharacterD
     if (!isRecord(item)) {
       continue;
     }
-    const name = asStr(item.name).trim();
+    const name = asStr(item["name"]).trim();
     if (!name) {
       continue;
     }
-    const rawTags: unknown = item.styleTags;
+    const rawTags: unknown = item["styleTags"];
     const styleTags = Array.isArray(rawTags)
       ? rawTags.filter((t): t is string => typeof t === "string")
       : [];
-    const skillSlug = asStr(item.skillSlug).trim();
+    const skillSlug = asStr(item["skillSlug"]).trim();
     out.push({
       name,
-      ageGender: asStr(item.ageGender),
-      appearance: asStr(item.appearance),
-      costume: asStr(item.costume),
-      personality: asStr(item.personality),
-      temperament: asStr(item.temperament),
+      ageGender: asStr(item["ageGender"]),
+      appearance: asStr(item["appearance"]),
+      costume: asStr(item["costume"]),
+      personality: asStr(item["personality"]),
+      temperament: asStr(item["temperament"]),
       styleTags,
       skillSlug: skillSlug || undefined,
-      params: isRecord(item.params) ? item.params : undefined,
+      params: isRecord(item["params"]) ? item["params"] : undefined,
     });
   }
   if (out.length === 0) {

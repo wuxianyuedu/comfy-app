@@ -49,9 +49,9 @@ import { CODE } from "./ship-codes.mjs";
  *   run: (cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult,
  *   log: (s:string)=>void,
  *   baseRef: string | null,
- *   explicit?: string | null,
+ *   explicit?: string | null | undefined,
  *   platform?: string | null,
- *   fallback?: string | null,
+ *   fallback?: string | null | undefined,
  *   ticketNumbers?: number[],
  * }} ctx
  *   `platform` 是平台上这条 PR 的现标题（只有合并那一跳回读得到，建 PR 时没有；

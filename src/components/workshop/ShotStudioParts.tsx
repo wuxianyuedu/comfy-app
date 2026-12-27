@@ -84,7 +84,7 @@ export function useAutoFillPrompts(
   shots: Array<Shot>,
   inputs: {
     characters: Array<Character>;
-    meta?: PromptMeta;
+    meta?: PromptMeta | undefined;
     scenes: Array<Scene>;
     styles: Array<StyleRef>;
   },
@@ -154,8 +154,8 @@ export async function generateRemoteShot(input: {
     prompt: appendPromptOnce(shot.prompt, refs?.annotation),
     negative: shot.negativePrompt || undefined,
     size:
-      shot.params.size !== undefined && shot.params.size !== ""
-        ? paramString(shot.params.size, shotSizeToParam(shotSize))
+      shot.params["size"] !== undefined && shot.params["size"] !== ""
+        ? paramString(shot.params["size"], shotSizeToParam(shotSize))
         : shotSizeToParam(shotSize),
     model: selectedCandidate.name,
     mode,

@@ -35,7 +35,7 @@ export function useComfyOpen({
   toast,
 }: {
   comfyStatusQ: {
-    data?: { base?: string | null } | null;
+    data?: { base?: string | null } | null | undefined;
     refetch: () => Promise<{ data?: { base?: string | null } | null }>;
   };
   setComfyOpening: (value: boolean) => void;

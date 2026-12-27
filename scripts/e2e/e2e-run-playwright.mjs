@@ -199,7 +199,7 @@ export async function runChild(invocation, { spawnImpl = spawn, origin = "run" }
  * 单独抽出来是为了让「这一行长什么样」成为被测对象 —— 按字符串判进整行输出
  * 会把前缀、失败码、出处提示三件糊成一句断言，改一个字就得整组重写。
  *
- * @param {{command: string, code?: string, origin?: "run" | "test"}} input
+ * @param {{command: string, code?: string | undefined, origin?: "run" | "test"}} input
  * @returns {string} 要写到 stderr 的一整行（含行尾换行）
  */
 export function spawnFailureLine({ command, code, origin = "run" }) {

@@ -53,10 +53,10 @@ export type FilmShotInput = {
 };
 
 export type CreateFilmInput = {
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
-  bgmLoop?: boolean;
-  bgmName?: string | null;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
+  bgmLoop?: boolean | undefined;
+  bgmName?: string | null | undefined;
   bgmVolume?: number;
   fps?: number;
   framesPerShot?: number;

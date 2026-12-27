@@ -165,7 +165,7 @@ export function previewRangeEnds(deps) {
        * 该判的是**本 PR 自己那条线**：`第一父 .. 第二父`（源分支 tip）。平台给的
        * `CNB_COMMIT` 通常就是它；认不出时退回「HEAD 的两个父里不是第一父的那个」
        * （拓扑上就是本 PR 那一侧），拿不到才用 `face.head`（至少不比 `HEAD~1` 更糟）。 */
-      const tip = String(env.CNB_COMMIT ?? "").trim();
+      const tip = String(env["CNB_COMMIT"] ?? "").trim();
       const other = parents.find((p) => p !== face.firstParent && p !== "") ?? "";
       const after = tip === "" ? other || face.head : tip;
       /* 起点取**分叉点**：`第一父` 是「目标分支那一刻的顶端」，它自己也可能在分叉点
@@ -232,7 +232,7 @@ export function previewRangeEnds(deps) {
  * 那一支问「判据自己回落到 `HEAD~1..HEAD` 时该换成什么区间」，这一支问「执行者递过来的
  * 区间该是什么」。两份分开写就会各漂一次。
  *
- * @param {{cwd?: string, env?: Record<string, string | undefined>}} [deps]
+ * @param {{cwd?: string | undefined, env?: Record<string, string | undefined> | undefined}} [deps]
  *   `cwd` 缺省是**本模块所在仓库**（与 `previewRangeEnds()` 的注入面同一条约定）
  * @returns {{ok: true, range: string, landed: string} | {ok: false, reason: string}}
  *   `landed` 是目标分支那一侧的 tip（ISSUE #3035：汇总分母与合并行「目标侧」的定位件）。
@@ -240,7 +240,7 @@ export function previewRangeEnds(deps) {
 export function syntheticMergeRange(deps) {
   const cwd = deps?.cwd ?? path.resolve(import.meta.dirname, "../..");
   const env = deps?.env ?? process.env;
-  const source = String(env.CNB_COMMIT ?? "").trim();
+  const source = String(env["CNB_COMMIT"] ?? "").trim();
   /**
    * @param {string[]} args
    * @returns {string} 取不到（非零退出）⇒ 空串，由调用方按「没拿到」处理
@@ -267,7 +267,7 @@ export function syntheticMergeRange(deps) {
   /* 平台给的目标 sha 是**唯一**能算分叉点的东西（`resolveBaseRef()` 在本地会退到
    * `origin/master` 的分叉点 —— 那是「我提交到哪儿」的读法，不是「这个 PR 并进哪儿」）。
    * 两种形态都拿它当起点那一侧的定位件，所以缺了它就没有可信的判决面。 */
-  const target = String(env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim();
+  const target = String(env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim();
   /**
    * 起点：目标 sha 与本 PR 那一侧的**分叉点**。目标 sha 自己不能当起点 —— 它在分叉点
    * 之后落过的提交（别人的 PR）不该进这个 PR 的分母。算不出来（浅克隆 / 对象不全）⇒ 空串。
@@ -351,7 +351,7 @@ export function syntheticMergeRange(deps) {
  * @returns {string} 认不出给空串
  */
 export function landedTipOf({ env = process.env, gitOrEmpty }) {
-  const source = String(env.CNB_COMMIT ?? "").trim();
+  const source = String(env["CNB_COMMIT"] ?? "").trim();
   const row = gitOrEmpty(["rev-list", "--parents", "-n", "1", "HEAD"]).trim();
   const parts = row.split(/\s+/).filter(Boolean);
   const head = parts[0] ?? "";
@@ -361,7 +361,7 @@ export function landedTipOf({ env = process.env, gitOrEmpty }) {
     return parents.find((p) => p !== source) ?? "";
   }
   /* 形态二：PR 头检出 —— 平台给的目标 sha 就是目标侧的 tip。 */
-  const target = String(env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim();
+  const target = String(env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim();
   if (target !== "" && source !== "" && head === source) {
     return target;
   }

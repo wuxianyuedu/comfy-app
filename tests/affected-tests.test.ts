@@ -35,8 +35,8 @@ const ROOT = path.resolve(import.meta.dirname, "..");
  */
 const SPAWN_ENV: NodeJS.ProcessEnv = (() => {
   const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "0" };
-  delete env.COMFYAPP_CI_COLOR;
-  delete env.NO_COLOR;
+  delete env["COMFYAPP_CI_COLOR"];
+  delete env["NO_COLOR"];
   return env;
 })();
 
@@ -342,7 +342,7 @@ describe("affected-tests：兜底方向", () => {
     const run = harness({ [UI_TEST]: "it('x', () => {});" });
     const res = run(["vitest.config.ts", UI_SRC]);
     expect(res.mode).toBe("all");
-    expect(res.reasons.note).toContain("全局测试配置");
+    expect(res.reasons["note"]).toContain("全局测试配置");
     /* 兜底 = 扩大范围，不是替换（ISSUE #2792）：固定清单一条都不跳，但这次改到的
      * 源码对应的用例必须一起跑 —— 过去这一档传的是空集，它连本次变更也一起丢了。 */
     expect(res.tests).toContain(UI_TEST);
@@ -361,7 +361,7 @@ describe("affected-tests：兜底方向", () => {
     });
     const res = run(["package.json", ADDED]);
     expect(res.mode).toBe("all");
-    expect(res.reasons.note).toContain("package.json");
+    expect(res.reasons["note"]).toContain("package.json");
     expect(res.tests).toContain(ADDED);
     // 兜底的那一半照旧：固定清单一条都不能跳
     expect(res.tests).toEqual([...new Set([...FIXED_STRUCTURAL_TESTS, ADDED])].sort());
@@ -410,7 +410,7 @@ describe("affected-tests：兜底方向", () => {
     expect(res.tests).toEqual(
       selectFixedByFace(FIXED_STRUCTURAL_TESTS, ["docs/README.md"]).keep.sort(),
     );
-    expect(String(res.reasons.faceSkipped)).toContain("tests/base-check");
+    expect(String(res.reasons["faceSkipped"])).toContain("tests/base-check");
   });
 
   /**
@@ -450,7 +450,7 @@ describe("affected-tests：兜底方向", () => {
     expect(res.tests).toContain("src/a/green.test.ts");
     expect(res.tests).not.toContain(RED);
     // 剔除必须留痕：调用方（钩子）把它打印出来，不静默。
-    expect(res.reasons.skipped).toContain(RED);
+    expect(res.reasons["skipped"]).toContain(RED);
     /* 同样按「该跑的那些」比：`src/a/leaf.ts` 不落在任何一条输入面里（面是各判各的，
      * 见 `tests/fixed-gate-input-faces.test.ts`），所以那几条工具自检此刻本就缺席。 */
     for (const fixed of selectFixedByFace(FIXED_STRUCTURAL_TESTS, ["src/a/leaf.ts"]).keep) {

@@ -35,12 +35,7 @@ export function useImageGenerationSelection({
     patch({
       mode: code,
       genModelTag: keepTag,
-      workflowId: undefined,
-      workflowName: undefined,
-      workflowTaskType: undefined,
       workflowInputs: {},
-      paramMap: undefined,
-      workflowSinkId: undefined,
     });
   };
   const selectModelTag = (name: string) => {
@@ -63,18 +58,11 @@ export function useImageGenerationSelection({
         workflowName: onlyWf.name,
         workflowTaskType: onlyWf.taskType ?? undefined,
         workflowInputs: {},
-        paramMap: undefined,
-        workflowSinkId: undefined,
       });
     } else {
       patch({
         genModelTag: name,
-        workflowId: undefined,
-        workflowName: undefined,
-        workflowTaskType: undefined,
         workflowInputs: {},
-        paramMap: undefined,
-        workflowSinkId: undefined,
       });
     }
   };
@@ -83,11 +71,9 @@ export function useImageGenerationSelection({
     resetSeededFor();
     patch({
       workflowId: wfId,
-      workflowName: wf?.name,
+      ...(wf?.name === undefined ? {} : { workflowName: wf.name }),
       workflowTaskType: wf?.taskType ?? undefined,
       workflowInputs: {},
-      paramMap: undefined,
-      workflowSinkId: undefined,
     });
   };
 

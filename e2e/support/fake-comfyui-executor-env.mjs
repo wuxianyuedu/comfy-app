@@ -98,7 +98,7 @@ export function fakeExecutorEnv({
   /* `PYTHONPATH` **前缀**而不是覆盖：调用方（或用户的 shell）可能已经设了它，
    * 覆盖会连带掐掉别人的模块解析。分隔符按**注入的 platform**给（win32 是 `;`、
    * POSIX 是 `:`），不是按跑起来的宿主 —— 理由见上面那颗 `p`。 */
-  const existing = env.PYTHONPATH ? `${p.delimiter}${env.PYTHONPATH}` : "";
+  const existing = env["PYTHONPATH"] ? `${p.delimiter}${env["PYTHONPATH"]}` : "";
   return {
     env: {
       [COMFY_CLI_PYTHON_KEY]: python,

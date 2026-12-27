@@ -1,12 +1,9 @@
 "use client";
-
 // ── 工坊生成链路（第②层）：单镜生图的执行态与编排 ────────────────────────────
 // 从 `use-workshop-pipeline` 拆出（规范 12 §12.8 行数拆分线）：`generating` /
 // `shotProgress` / `progressGate` / `buildShotInput` / `generateShot` 只服务于
 //「跑一次生成」。本 hook **只搬不改**：判据、文案、节流口径、失败回写路径与拆分前一致。
-
 import React from "react";
-
 import { createThrottleGate } from "~/components/ui/use-throttled-progress";
 import { errorMessage } from "~/lib/error-message";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
@@ -23,7 +20,6 @@ import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { planShotImage } from "~/lib/workshop/shot-media-plan";
 import type { Character, ProjectMeta, Shot } from "~/lib/workshop/types";
 import { omitKey } from "~/lib/omit-key";
-
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别）。 */
 export type ShotProgressMap = Record<string, { label?: string; pct: number }>;
 

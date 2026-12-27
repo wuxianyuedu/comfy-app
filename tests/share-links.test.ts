@@ -91,8 +91,8 @@ async function auditRows(): Promise<Array<typeof schema.auditLog.$inferSelect>> 
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), "comfy-share-"));
-  previousRoot = process.env.COMFYAPP_GENERATED_ROOT;
-  process.env.COMFYAPP_GENERATED_ROOT = root;
+  previousRoot = process.env["COMFYAPP_GENERATED_ROOT"];
+  process.env["COMFYAPP_GENERATED_ROOT"] = root;
   await mkdir(path.join(root, "films"), { recursive: true });
   await writeFile(path.join(root, "films", "film-1.mp4"), MASTER);
   await writeFile(path.join(root, "films", "shot-1.mp4"), SHOT_BYTES);
@@ -101,7 +101,7 @@ beforeAll(async () => {
     const target = first(args.at(-1), "ffmpeg 输出");
     const filter = first(args[args.indexOf("-vf") + 1], "ffmpeg 滤镜");
     const match = /textfile='(?<path>[^']+)'/u.exec(filter);
-    const textPath = match?.groups?.path?.replaceAll(String.raw`\:`, ":");
+    const textPath = match?.groups?.["path"]?.replaceAll(String.raw`\:`, ":");
     if (textPath !== undefined) {
       watermarkState.text = await readFile(textPath, "utf8");
     }
@@ -112,9 +112,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (previousRoot === undefined) {
-    delete process.env.COMFYAPP_GENERATED_ROOT;
+    delete process.env["COMFYAPP_GENERATED_ROOT"];
   } else {
-    process.env.COMFYAPP_GENERATED_ROOT = previousRoot;
+    process.env["COMFYAPP_GENERATED_ROOT"] = previousRoot;
   }
   await rm(root, { force: true, recursive: true });
 });

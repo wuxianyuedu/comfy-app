@@ -125,9 +125,9 @@ function isUnknownArray(v: unknown): v is Array<unknown> {
 
 /** 从落盘假件的量具里取出**最后一份**派发形状（#3148 给回读格的输入）。 */
 function dispatchedState(written: Array<string>): {
-  dispatched?: boolean;
-  reason?: string;
-  sha?: string;
+  dispatched?: boolean | undefined;
+  reason?: string | undefined;
+  sha?: string | undefined;
 } {
   const last = written.at(-1) ?? "";
   const json = last.slice(last.indexOf("\n") + 1).trim();
@@ -138,9 +138,9 @@ function dispatchedState(written: Array<string>): {
   if (!isRecord(parsed)) {
     return {};
   }
-  const dispatched = parsed.dispatched;
-  const reason = parsed.reason;
-  const sha = parsed.sha;
+  const dispatched = parsed["dispatched"];
+  const reason = parsed["reason"];
+  const sha = parsed["sha"];
   return {
     dispatched: typeof dispatched === "boolean" ? dispatched : undefined,
     reason: typeof reason === "string" ? reason : undefined,
@@ -159,12 +159,12 @@ function readDispatchBody(bodyText: string): {
   if (!isRecord(parsed)) {
     return {};
   }
-  const payload = parsed.client_payload;
+  const payload = parsed["client_payload"];
   const client = isRecord(payload) ? payload : undefined;
-  const headSha = client?.head_sha;
-  const mergeTree = client?.merge_tree;
-  const prTitle = client?.pr_title;
-  const eventType = parsed.event_type;
+  const headSha = client?.["head_sha"];
+  const mergeTree = client?.["merge_tree"];
+  const prTitle = client?.["pr_title"];
+  const eventType = parsed["event_type"];
   return {
     client_payload: client
       ? {
@@ -955,7 +955,7 @@ describe("纯函数", () => {
         headSha: SHA,
         prNumber: "",
         ref: "cnb-pr-manual",
-      }).client_payload.pr_number,
+      }).client_payload["pr_number"],
     ).toBe(MANUAL_PR_MARKER);
     /* 给了标题就原样进 payload（归一在 `ci-mirror-payload.mjs` 那一侧做，这里不做二次改写）。 */
     expect(
@@ -967,7 +967,7 @@ describe("纯函数", () => {
         prNumber: "2649",
         ref: mirrorRefFor("2649"),
         title: "fix(ci): run 标题带上 PR 标题",
-      }).client_payload.pr_title,
+      }).client_payload["pr_title"],
     ).toBe("fix(ci): run 标题带上 PR 标题");
     /* merge_tree 与 title 同款：缺省（老调用方 / 取不到）键在、值为空串 ⇒ GA 侧配方格
      * 对空值只打印配方、不核对（增量契约，不把没有指纹的旧形状判红）。 */
@@ -979,7 +979,7 @@ describe("纯函数", () => {
         headSha: SHA,
         prNumber: "2649",
         ref: mirrorRefFor("2649"),
-      }).client_payload.merge_tree,
+      }).client_payload["merge_tree"],
     ).toBe("");
   });
 });
@@ -1404,14 +1404,14 @@ describe("runMirror（git 与 fetch 全假件）", () => {
         /* 清单里的对象逐字回一条 download，让核对判 OK（对象形状与 OID 无关，只数条数）。 */
         const bodyText = typeof init?.body === "string" ? init.body : "{}";
         const asked: unknown = JSON.parse(bodyText);
-        const askedObjects = isRecord(asked) ? asked.objects : undefined;
+        const askedObjects = isRecord(asked) ? asked["objects"] : undefined;
         const objects = isUnknownArray(askedObjects) ? askedObjects : [];
         return Promise.resolve(
           new Response(
             JSON.stringify({
               objects: objects.map((o) => ({
                 actions: { download: { href: "https://lfs/ok" } },
-                oid: isRecord(o) && typeof o.oid === "string" ? o.oid : "",
+                oid: isRecord(o) && typeof o["oid"] === "string" ? o["oid"] : "",
               })),
             }),
             { status: 200 },

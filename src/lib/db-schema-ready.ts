@@ -80,7 +80,7 @@ const SENTINEL_TABLE = "task";
  * never disagree about which file they are looking at.
  */
 export function resolveSqlitePath(databaseUrl?: string): string {
-  const url = databaseUrl ?? process.env.DATABASE_URL ?? "file:./db.sqlite";
+  const url = databaseUrl ?? process.env["DATABASE_URL"] ?? "file:./db.sqlite";
   const raw = url.startsWith("file:") ? url.slice("file:".length) : url;
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), raw);
 }

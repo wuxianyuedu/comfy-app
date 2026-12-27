@@ -40,7 +40,7 @@ export function countClippyWarnings(output) {
   /** @type {number[]} */
   const generated = [];
   for (const matched of output.matchAll(/generated (?<count>\d+) warnings/g)) {
-    const value = Number(matched.groups?.count);
+    const value = Number(matched.groups?.["count"]);
     if (Number.isFinite(value)) {
       generated.push(value);
     }
@@ -127,7 +127,7 @@ export function runRustClippy({ cargo, root, denyWarnings, timeoutMs = 900_000 }
  *   fmtRunner?: typeof runRustFmt, clippyRunner?: typeof runRustClippy}} input
  *   `fmtRunner` / `clippyRunner` 可注入 —— 用例据此判档位与归因，不碰真 cargo。
  * @returns {{code: number, phase?: "fmt" | "clippy", warnings?: number,
- *   advice?: string,
+ *   advice?: string | undefined,
  *   lint?: {fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number}}}
  */
 export function runRustLint({
@@ -145,7 +145,7 @@ export function runRustLint({
   if (fmt.code !== 0) {
     return { code: fmt.code, phase: "fmt" };
   }
-  if (mode !== "base" && env.COMFY_SHELL_CLIPPY !== "1") {
+  if (mode !== "base" && env["COMFY_SHELL_CLIPPY"] !== "1") {
     return { code: 0, lint: { fmt: "ok", clippy: "deferred" } };
   }
   const clippy = clippyRunner({
@@ -174,7 +174,7 @@ export function runRustLint({
 /**
  * 把 `runRustLint` 的 `lint` 结果折成两步（`runGate` 的 `steps` 用）。
  * @param {{fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number}} lint
- * @returns {Array<{kind: "rustfmt", state: "ok"} | {kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number}>}
+ * @returns {Array<{kind: "rustfmt", state: "ok"} | {kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number | undefined}>}
  */
 export function rustLintSteps(lint) {
   return [

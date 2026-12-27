@@ -127,7 +127,7 @@ function parseSections(text) {
     }
     const m = /^##\s+(?<title>.+?)\s*$/.exec(line);
     if (m) {
-      const title = m.groups?.title ?? "";
+      const title = m.groups?.["title"] ?? "";
       const isPending = UNRELEASED_RE.test(title);
       current = {
         title,
@@ -187,7 +187,7 @@ function issuesIn(body) {
   for (const line of body) {
     const stripped = stripHtmlComments(line);
     for (const m of stripped.matchAll(ISSUE_RE)) {
-      const issue = m.groups?.issue;
+      const issue = m.groups?.["issue"];
       if (issue !== undefined) {
         set.add(issue);
       }
@@ -226,8 +226,8 @@ function anchorLineOf(section) {
     const m = ANCHOR_RE.exec(line);
     if (m) {
       return {
-        rev: m.groups?.rev ?? "",
-        slug: m.groups?.slug ?? "",
+        rev: m.groups?.["rev"] ?? "",
+        slug: m.groups?.["slug"] ?? "",
         line: section.line + 1 + i,
       };
     }
@@ -284,7 +284,7 @@ if (text !== null) {
     if (!m || !versionSections.includes(s)) {
       continue;
     }
-    const ver = m.groups?.version;
+    const ver = m.groups?.["version"];
     if (seenVersions.has(ver)) {
       problems.push(
         `版本号 ${ver} 在 CHANGELOG.md 里出现了两次(第 ${seenVersions.get(ver)} 行、` +

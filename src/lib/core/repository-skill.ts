@@ -83,7 +83,7 @@ export class SkillRepository extends DrizzleRepository<Skill> {
   async list(opts: {
     category?: string | null;
     includeInactive?: boolean;
-    q?: string;
+    q?: string | undefined;
   }): Promise<Array<Skill>> {
     const conditions = [];
     if (opts.includeInactive !== true) {
@@ -131,14 +131,14 @@ export class SkillRepository extends DrizzleRepository<Skill> {
 
   async createUserSkill(input: {
     category: string;
-    coverUrl?: string | null;
+    coverUrl?: string | null | undefined;
     defaultParams?: unknown;
     description: string;
     icon: string;
     name: string;
-    negativePrompt?: string | null;
+    negativePrompt?: string | null | undefined;
     promptTemplate: string;
-    recommendedModel?: string | null;
+    recommendedModel?: string | null | undefined;
     slug: string;
     sortOrder: number;
     tags: Array<string>;

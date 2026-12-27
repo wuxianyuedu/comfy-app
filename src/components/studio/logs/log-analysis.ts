@@ -207,8 +207,8 @@ export function isRoutineRpcTimingLog(args: Array<unknown>): boolean {
 /** 文件转录行（app-runtime / launcher）侧的同规则过滤：返回 true 表示不进面板。 */
 export function isRoutineRpcTimingLine(line: string): boolean {
   const m = APP_RUNTIME_LOG_RE.exec(line);
-  const text = m ? (m.groups?.message ?? "") : line;
-  const level = m ? upperToken(m.groups?.level) : "";
+  const text = m ? (m.groups?.["message"] ?? "") : line;
+  const level = m ? upperToken(m.groups?.["level"]) : "";
   // 失败 / 慢查询（error/warn 级别）永远保留
   if (level === "WARN" || level === "ERROR") {
     return false;
@@ -231,7 +231,7 @@ const GET_REQUEST_TARGET = /^\s*GET\s+(?<target>\S+)/;
  * 带 `[HH:mm:ss] [INFO]` 前缀的形态由 parseFileLogs 拆出正文后再问一次。 */
 export function isPanelSelfPollingLine(line: string): boolean {
   const match = GET_REQUEST_TARGET.exec(line);
-  const target = match?.groups?.target;
+  const target = match?.groups?.["target"];
   if (target === undefined || target === "") {
     return false;
   }

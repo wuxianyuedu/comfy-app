@@ -6,18 +6,17 @@
  * 「提交/查询/取消」的契约。传输层由入口注入（应用内路由直调服务端函数，
  * stdio 经 HTTP 调运行中的应用）。
  */
-
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
 
 export type RenderShotImageInput = {
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  prompt?: string;
-  referenceImages?: Array<string>;
-  referenceRoles?: Array<string>;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  referenceImages?: Array<string> | undefined;
+  referenceRoles?: Array<string> | undefined;
   seed?: number;
   sessionId: string;
   shotId?: string;
@@ -25,7 +24,6 @@ export type RenderShotImageInput = {
   /** 走应用侧的工作流出图时使用；缺省由实现自行决定。 */
   workflowId?: string;
 };
-
 export type RenderShotImageResult = {
   imageUrl?: string;
   /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
@@ -37,11 +35,11 @@ export type RenderShotImageResult = {
 };
 
 export type RenderShotVideoInput = {
-  force?: boolean;
-  fps?: number;
-  frames?: number;
-  negative?: string;
-  prompt?: string;
+  force?: boolean | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
   sessionId: string;
   shotId: string;
   useFirstFrame?: boolean;
@@ -68,7 +66,8 @@ export type ComposeAudioInput = {
     | {
         ducking?: boolean;
         volume?: number;
-      };
+      }
+    | undefined;
   /** true / false（缺省 true）：是否混入逐镜对白轨。 */
   dialogue?: boolean;
   /** 混音后是否加 loudnorm 响度归一化（默认 false）。 */
@@ -82,7 +81,7 @@ export type ComposeAudit = {
 };
 
 export type ComposeInput = {
-  audio?: ComposeAudioInput;
+  audio?: ComposeAudioInput | undefined;
   /** 编码档：master 母版（缺省）/ review 审片。 */
   encodeProfile?: "master" | "review";
   /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
@@ -111,15 +110,15 @@ export type ComposeResult = {
 
 export type MediaTaskStatus = {
   audit?: ComposeAudit | null;
-  error?: string;
+  error?: string | undefined;
   filmId?: string;
-  imageUrl?: string;
+  imageUrl?: string | undefined;
   missingShots?: Array<ComposeMissingShot>;
   /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
   progress?: number;
   status: "failed" | "pending" | "running" | "succeeded";
   taskId: string;
-  videoUrl?: string;
+  videoUrl?: string | undefined;
 };
 
 export type WorkshopVoiceCatalog = {
@@ -130,10 +129,10 @@ export type WorkshopVoiceCatalog = {
 export type SynthesizeShotAudioInput = {
   sessionId: string;
   shotId: string;
-  speed?: number;
-  text?: string;
-  ttsWorkflowId?: string;
-  voiceId?: string;
+  speed?: number | undefined;
+  text?: string | undefined;
+  ttsWorkflowId?: string | undefined;
+  voiceId?: string | undefined;
   /** 本次工具调用最多等多久（秒）；到点未完成回 pending，后台继续写回。 */
   waitSeconds?: number;
 };
@@ -147,9 +146,9 @@ export type SynthesizeShotAudioResult = {
 };
 
 export type UploadShotAudioInput = {
-  dataUrl?: string;
-  fileName?: string;
-  path?: string;
+  dataUrl?: string | undefined;
+  fileName?: string | undefined;
+  path?: string | undefined;
   sessionId: string;
   shotId: string;
 };
@@ -177,38 +176,38 @@ export type StartRunInput = RunStartInput & {
   sessionId: string;
 };
 
-export type ListSeriesInput = { sessionId?: string };
+export type ListSeriesInput = { sessionId?: string | undefined };
 
 export type CreateSeriesInput = {
-  description?: string;
-  sessionId?: string;
-  styleSlug?: string;
+  description?: string | undefined;
+  sessionId?: string | undefined;
+  styleSlug?: string | undefined;
   title: string;
 };
 
 export type ListEpisodesInput = {
-  seasonId?: string;
-  seriesId?: string;
-  sessionId?: string;
+  seasonId?: string | undefined;
+  seriesId?: string | undefined;
+  sessionId?: string | undefined;
 };
 
 export type CreateEpisodeInput = {
-  episodeNumber?: number;
-  seasonId?: string;
-  seriesId?: string;
-  sessionId?: string;
+  episodeNumber?: number | undefined;
+  seasonId?: string | undefined;
+  seriesId?: string | undefined;
+  sessionId?: string | undefined;
   synopsis?: string;
   title: string;
 };
 
 export type ListSeriesAssetsInput = {
-  kind?: "style" | "scene" | "shot";
+  kind?: "style" | "scene" | "shot" | undefined;
   seriesId: string;
 };
 
 export type CreateSeriesAssetInput = {
-  alias?: string;
-  data?: Record<string, unknown>;
+  alias?: string | undefined;
+  data?: Record<string, unknown> | undefined;
   kind: "style" | "scene" | "shot";
   name: string;
   seriesId: string;
@@ -216,20 +215,20 @@ export type CreateSeriesAssetInput = {
 
 export type LinkSeriesAssetInput = {
   assetId: string;
-  episodeId?: string;
-  sessionId?: string;
+  episodeId?: string | undefined;
+  sessionId?: string | undefined;
 };
 
 export type PromoteCharacterToSeriesInput = {
-  characterId?: string;
+  characterId?: string | undefined;
   sessionId: string;
 };
 
 export type ListAssetsInput = {
-  category?: string;
-  mediaType?: "all" | "audio" | "document" | "image" | "video";
-  projectId?: string;
-  q?: string;
+  category?: string | undefined;
+  mediaType?: "all" | "audio" | "document" | "image" | "video" | undefined;
+  projectId?: string | undefined;
+  q?: string | undefined;
   scope?: "all" | "project" | "public";
   sessionId?: string;
   skip?: number;
@@ -246,12 +245,13 @@ export type AddToAssetLibraryInput = {
     | "reference"
     | "scene"
     | "storyboard"
-    | "style";
-  projectId?: string;
-  scope?: "public" | "project";
+    | "style"
+    | undefined;
+  projectId?: string | undefined;
+  scope?: "public" | "project" | undefined;
   sessionId: string;
   shotId: string;
-  subdir?: string;
+  subdir?: string | undefined;
 };
 
 export type StartRunResult = {
@@ -297,7 +297,7 @@ export type AutoselectShotInput = {
 
 export type RegenerateShotInput = {
   mode: "gacha" | "reprompt";
-  newPrompt?: string;
+  newPrompt?: string | undefined;
   sessionId: string;
   shotId: string;
 };

@@ -43,7 +43,7 @@ const checker = readFileSync(
   "utf8",
 );
 const pkgParsed: unknown = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
-const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed.scripts : undefined;
+const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed["scripts"] : undefined;
 const pkg = { scripts: isStringRecord(pkgScripts) ? pkgScripts : {} };
 
 /* ── 白名单判据的两个取样器（供下面的用例共用）────────────────────────── */
@@ -54,7 +54,7 @@ function allowedScriptsFromChecker(source: string): Array<string> {
   expect(start, "check-standalone-contents.cjs 里找不到 ALLOWED_SCRIPTS").toBeGreaterThan(-1);
   const body = source.slice(start, source.indexOf("]);", start));
   return [...body.matchAll(/"(?<name>[^"]+)"/g)]
-    .map((m) => m.groups?.name)
+    .map((m) => m.groups?.["name"])
     .filter((name): name is string => typeof name === "string");
 }
 
@@ -101,7 +101,7 @@ describe("开发机私有输入的剔除清单（单一实现，两处复用）"
   });
 
   it("`pnpm build` 自身收尾就剥离（CI 只跑 build，不跑 build-desktop）", () => {
-    expect(pkg.scripts.build).toContain("node scripts/standalone-private-inputs.mjs");
+    expect(pkg.scripts["build"]).toContain("node scripts/standalone-private-inputs.mjs");
   });
 });
 
@@ -278,11 +278,11 @@ function isCheckerExports(value: unknown): value is CheckerExports {
   const fnsOk = fns.every((key) => typeof value[key] === "function");
   const listsOk = lists.every((key) => isUnknownArray(value[key]));
   const forbiddenOk =
-    isUnknownArray(value.FORBIDDEN) &&
-    value.FORBIDDEN.every(
+    isUnknownArray(value["FORBIDDEN"]) &&
+    value["FORBIDDEN"].every(
       (pair) => isUnknownArray(pair) && typeof pair[0] === "string" && pair[1] instanceof RegExp,
     );
-  return fnsOk && listsOk && typeof value.RUNTIME_DIR === "string" && forbiddenOk;
+  return fnsOk && listsOk && typeof value["RUNTIME_DIR"] === "string" && forbiddenOk;
 }
 
 function checkerExports(): CheckerExports {
@@ -884,7 +884,7 @@ describe("产物顶层的默认拒绝（ISSUE #1217）", () => {
   });
 
   it("判据接进 `pnpm build`，且排在减法之后、冒烟之前", () => {
-    const build = pkg.scripts.build ?? "";
+    const build = pkg.scripts["build"] ?? "";
     const iStrip = build.indexOf("standalone-private-inputs.mjs");
     const iCheck = build.indexOf("check-standalone-contents.cjs");
     const iSmoke = build.indexOf("smoke-executor-host-standalone.mjs");

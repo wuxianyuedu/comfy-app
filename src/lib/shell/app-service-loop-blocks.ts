@@ -58,12 +58,12 @@ export async function fetchLoopBlockForOffline(
       return null;
     }
     const payload: unknown = await res.json();
-    if (!isPlainRecord(payload) || !Array.isArray(payload.blocks)) {
+    if (!isPlainRecord(payload) || !Array.isArray(payload["blocks"])) {
       return null;
     }
     /* 倒着找最近的一条：服务端按时间序 append。 */
-    for (let i = payload.blocks.length - 1; i >= 0; i--) {
-      const block = parseBlock(payload.blocks[i]);
+    for (let i = payload["blocks"].length - 1; i >= 0; i--) {
+      const block = parseBlock(payload["blocks"][i]);
       if (block !== null && block.endedAt >= offlineAt && block.startedAt <= recoveredAt) {
         return block;
       }

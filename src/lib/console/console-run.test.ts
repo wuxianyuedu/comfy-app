@@ -192,7 +192,7 @@ describe("createConsoleRunner", () => {
         }
         const m = /GRANDCHILD=(?<pid>\d+)/.exec(event.text);
         if (m) {
-          grandchildPid = Number(m.groups?.pid);
+          grandchildPid = Number(m.groups?.["pid"]);
         }
       },
     );

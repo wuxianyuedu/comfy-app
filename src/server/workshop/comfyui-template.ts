@@ -15,7 +15,7 @@ export function substitutePlaceholders(
     height?: number;
     image?: string;
     images?: Array<string>;
-    negative?: string;
+    negative?: string | undefined;
     prompt: string;
     samplerName?: string;
     scheduler?: string;
@@ -45,7 +45,7 @@ type SubVars = {
   height?: number;
   image?: string;
   images?: Array<string>;
-  negative?: string;
+  negative?: string | undefined;
   prompt: string;
   samplerName?: string;
   scheduler?: string;
@@ -150,7 +150,7 @@ export function collectPlaceholderTokens(template: unknown): Set<string> {
   const walk = (value: unknown): void => {
     if (typeof value === "string") {
       for (const hit of value.matchAll(/\{\{(?<token>\w+)\}\}/g)) {
-        const token = hit.groups?.token;
+        const token = hit.groups?.["token"];
         if (token !== undefined) {
           tokens.add(token);
         }

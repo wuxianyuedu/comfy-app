@@ -23,8 +23,8 @@ export const WorkflowListStates = ({
   loadError?: string | null;
   loading?: boolean;
   localRootsHint?: string | null;
-  onImport?: () => void;
-  onRefresh?: () => void;
+  onImport?: (() => void) | undefined;
+  onRefresh?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   search: string;
   stalled?: boolean;

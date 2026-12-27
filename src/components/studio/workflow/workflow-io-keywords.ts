@@ -5,7 +5,7 @@
  */
 
 /* ── 关键字匹配器（名字 + 标签，忽略大小写）── */
-export function isDimWidth(e: { label?: string; name?: string }): boolean {
+export function isDimWidth(e: { label?: string | undefined; name?: string }): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = (e.label ?? "").toLowerCase();
   if (name.includes("width")) {
@@ -19,7 +19,7 @@ export function isDimWidth(e: { label?: string; name?: string }): boolean {
   }
   return false;
 }
-export function isDimHeight(e: { label?: string; name?: string }): boolean {
+export function isDimHeight(e: { label?: string | undefined; name?: string }): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = (e.label ?? "").toLowerCase();
   /* NOTE: a bare "高" inside a 画质 label like "高清" must NOT count as the
@@ -36,7 +36,7 @@ export function isDimHeight(e: { label?: string; name?: string }): boolean {
   }
   return false;
 }
-export function isDimAspect(e: { label?: string; name?: string }): boolean {
+export function isDimAspect(e: { label?: string | undefined; name?: string }): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = (e.label ?? "").toLowerCase();
   if (/\baspect_ratio\b/.test(name) || /\baspect\b|\bratio\b/.test(name)) {
@@ -47,7 +47,7 @@ export function isDimAspect(e: { label?: string; name?: string }): boolean {
   }
   return false;
 }
-export function isDimMegapixels(e: { label?: string; name?: string }): boolean {
+export function isDimMegapixels(e: { label?: string | undefined; name?: string }): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = (e.label ?? "").toLowerCase();
   if (name.includes("megapixel")) {
@@ -58,7 +58,7 @@ export function isDimMegapixels(e: { label?: string; name?: string }): boolean {
   }
   return false;
 }
-export function isDimMultiple(e: { label?: string; name?: string }): boolean {
+export function isDimMultiple(e: { label?: string | undefined; name?: string }): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = e.label ?? "";
   if (/multiple|upscale_factor|upscale_by|upscale_amount/.test(name)) {

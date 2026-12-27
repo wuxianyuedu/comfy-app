@@ -136,14 +136,14 @@ describe("parseWorkflowIOMap —— 列边界上的历史键归一", () => {
         modes: { T2I: { defaultValue: "old" } },
       },
     });
-    expect(map.k?.modeOverrides).toEqual({ T2I: { defaultValue: "new" } });
+    expect(map["k"]?.modeOverrides).toEqual({ T2I: { defaultValue: "new" } });
   });
 
   it("两个键都不在 / 形状不符 → 空表（下游按空表处理，不抛）", () => {
     const map = parseWorkflowIOMap({
       k: { direction: "input", kind: "widget", nodeId: "1", name: "n" },
     });
-    expect(map.k?.modeOverrides).toBeUndefined();
+    expect(map["k"]?.modeOverrides).toBeUndefined();
     expect(parseWorkflowIOMap("not-an-object")).toEqual({});
   });
 

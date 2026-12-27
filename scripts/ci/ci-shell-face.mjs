@@ -47,8 +47,8 @@ import { SHELL_INPUT_RE } from "../gates/shell-gate.mjs";
  * @param {{
  *   env?: Record<string, string | undefined>,
  *   log?: (s: string) => void,
- *   runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string},
- *   fallbackRef?: string | null,
+ *   runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined,
+ *   fallbackRef?: string | null | undefined,
  * }} [deps] env 供 changed-scope 读 `CNB_PULL_REQUEST_TARGET_SHA` / `CNB_COMMIT`；
  *   runGit / fallbackRef 是测试注入口（不传 = 真 git、真兜底）；用例不碰真机。
  * @returns {{shell: boolean, total: number, hits: string[], via: string}}
@@ -117,7 +117,7 @@ export function main({
       out.hits.length > 0 ? `：${out.hits.join(" ")}` : ""
     } ⇒ ${out.shell ? "要装 Tauri 的 Linux 系统依赖。" : "不装（这次没碰壳，apt 那一步跳过）。"}`,
   );
-  const path = env.GITHUB_OUTPUT;
+  const path = env["GITHUB_OUTPUT"];
   if (path) {
     try {
       fs.appendFileSync(path, `shell=${out.shell ? "true" : "false"}\n`, "utf8");

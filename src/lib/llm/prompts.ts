@@ -108,7 +108,7 @@ export function buildCharacterMessages(c: {
   costume?: string;
   name: string;
   personality?: string;
-  skillName?: string;
+  skillName?: string | undefined;
   styleTags?: Array<string>;
 }): Array<LLMMessage> {
   const brief = [
@@ -140,11 +140,11 @@ export function parseCharacter(text: string): RawCharacter {
   const obj = asRecord(extractJson(text)) ?? {};
 
   return {
-    appearance: asText(obj.appearance),
+    appearance: asText(obj["appearance"]),
 
-    costume: asText(obj.costume),
+    costume: asText(obj["costume"]),
 
-    personality: asText(obj.personality),
+    personality: asText(obj["personality"]),
   };
 }
 
@@ -170,13 +170,13 @@ export function parseCharacterFull(text: string): RawCharacterFull {
   const obj = asRecord(extractJson(text)) ?? {};
 
   return {
-    name: asText(obj.name, "未命名角色"),
+    name: asText(obj["name"], "未命名角色"),
 
-    appearance: asText(obj.appearance),
+    appearance: asText(obj["appearance"]),
 
-    costume: asText(obj.costume),
+    costume: asText(obj["costume"]),
 
-    personality: asText(obj.personality),
+    personality: asText(obj["personality"]),
   };
 }
 

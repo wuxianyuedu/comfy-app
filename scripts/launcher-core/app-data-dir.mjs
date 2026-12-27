@@ -35,18 +35,18 @@ export function resolveAppDataDir(options = {}) {
   const platform = options.platform ?? process.platform;
   const homedir = options.homedir ?? os.homedir();
   // 显式覆盖最高优先：测试与高级用户都能指定，且让「数据根」这一项只有一个来源。
-  if (env.COMFY_APP_DATA_DIR) {
-    return env.COMFY_APP_DATA_DIR;
+  if (env["COMFY_APP_DATA_DIR"]) {
+    return env["COMFY_APP_DATA_DIR"];
   }
   if (platform === "win32") {
     // `%LOCALAPPDATA%` 更适合「可重装 / 可清空」的运行期产物（日志 / 导出），不随用户漫游。
-    const base = env.LOCALAPPDATA ?? env.APPDATA ?? path.join(homedir, "AppData", "Local");
+    const base = env["LOCALAPPDATA"] ?? env["APPDATA"] ?? path.join(homedir, "AppData", "Local");
     return path.join(base, APP_DATA_DIR_NAME);
   }
   if (platform === "darwin") {
     return path.join(homedir, "Library", "Application Support", APP_DATA_DIR_NAME);
   }
   // linux / other：XDG 数据目录，回退 `~/.local/share`。
-  const base = env.XDG_DATA_HOME ?? path.join(homedir, ".local", "share");
+  const base = env["XDG_DATA_HOME"] ?? path.join(homedir, ".local", "share");
   return path.join(base, APP_DATA_DIR_NAME);
 }

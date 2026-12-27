@@ -12,7 +12,7 @@ import type { ApiWorkflowNode } from "~/lib/comfyui/raw";
 /** rawInputsById / raw_inputs 的单条输入元数据（镜像客户端 RawInputMeta）。 */
 export type RawInputEntry = {
   /** wrapper 解析的内部暂存字段：代理目标 (class, field)，COMBO 解析后删除 */
-  comboClass?: string;
+  comboClass?: string | undefined;
   comboField?: string;
   /** COMBO 候选列表（object_info 解析成功时写入，随 detail 下发） */
   comboOptions?: Array<string>;
@@ -51,9 +51,9 @@ export type RawInputEntry = {
 /** outputs[] 单条元数据（镜像客户端 RawOutputMeta；isBoundary 仅子图路径写入）。 */
 export type RawOutputEntry = {
   isBoundary?: boolean;
-  label?: string;
+  label?: string | undefined;
   links: Array<number>;
-  localized?: string;
+  localized?: string | undefined;
   name: string;
   type: string;
 };

@@ -189,7 +189,7 @@ export const ShotReworkSection = ({
   projectId,
   shot,
 }: {
-  onNotice?: (message: string) => void;
+  onNotice?: ((message: string) => void) | undefined;
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: string;
   shot: Shot;

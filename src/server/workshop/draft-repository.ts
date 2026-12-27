@@ -176,6 +176,6 @@ export async function deleteDraft(id: string, userId: string): Promise<boolean> 
   // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场）：
   // drizzle 的 SqliteRemoteResult 类型只声明 rows，故按驱动实际返回形状取一次；
   // 只有数字才认，外来/异常值按 0 回落。
-  const changes = asRecord(result)?.changes;
+  const changes = asRecord(result)?.["changes"];
   return (typeof changes === "number" ? changes : 0) > 0;
 }

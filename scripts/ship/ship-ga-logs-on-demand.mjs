@@ -500,8 +500,8 @@ export function isOnDemandHit(meta, ctx) {
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
  *   slug: string, pr: number, baselineAssetPath?: string | null, targetSha?: string | null,
- *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
- *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
+ *   sleep: (ms: number) => void | Promise<void>, now?: (() => number) | undefined,
+ *   intervalMs?: number | undefined, maxMs?: number | undefined, log: (l: string) => void,
  * }} io
  * @returns {Promise<{ok:boolean, relay:{meta:{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string},text:string}|null, tries:number}>}
  */

@@ -202,7 +202,7 @@ export type ContractInputEntry = {
 
 export function expandContractInputs(contract: {
   inputs: ReadonlyArray<string>;
-  required?: ReadonlyArray<string>;
+  required?: ReadonlyArray<string> | undefined;
 }): Array<ContractInputEntry> {
   const requiredSet = new Set<string>(requiredInputsFor(contract));
   const out: Array<ContractInputEntry> = [];

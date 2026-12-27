@@ -281,7 +281,7 @@ function resolveRunner() {
 
   // oxfmt 入口的接缝(与 check-format.cjs 同口径):用例在临时仓库里跑,
   // 那里的 cwd 没有 node_modules,不给这条缝就只能撞「找不到格式化器」。
-  const fromEnv = process.env.COMFYAPP_OXFMT_ENTRY;
+  const fromEnv = process.env["COMFYAPP_OXFMT_ENTRY"];
   if (fromEnv && fs.existsSync(fromEnv)) {
     runner = { kind: "entry", entry: fromEnv, cwd: HERE };
     return runner;

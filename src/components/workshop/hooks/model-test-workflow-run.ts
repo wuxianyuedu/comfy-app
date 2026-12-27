@@ -15,7 +15,7 @@ import type { ModelTestSession } from "./model-test-session";
 
 export async function runWorkflowCandidateTest(args: {
   capture: ReturnType<typeof createRunCapture>;
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   effective: ModelTestValues;
   gateFor: (key: string) => { allow: (key: string) => boolean };
   kind: "image" | "video";

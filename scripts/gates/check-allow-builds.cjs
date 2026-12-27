@@ -196,7 +196,7 @@ function readAllowBuildsKeys(text) {
     }
     const matched = /^"?(?<name>[^":]+)"?\s*:/.exec(trimmed);
     if (matched) {
-      keys.add(matched.groups?.name?.trim() ?? "");
+      keys.add(matched.groups?.["name"]?.trim() ?? "");
     }
   }
   return { keys, blockFound: true };

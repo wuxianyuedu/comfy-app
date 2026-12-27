@@ -84,11 +84,11 @@ export function countDirectiveExemptions(files, root) {
     }
     const lineRe = /^\s*\/\/\s*oxlint-disable(?:-next-line|-line)?\s+(?<rest>.+)$/gm;
     for (const m of text.matchAll(lineRe)) {
-      addRules(m.groups?.rest ?? "");
+      addRules(m.groups?.["rest"] ?? "");
     }
     const blockRe = /\/\*\s*oxlint-disable(?:-next-line|-line)?\s+(?<rest>[\s\S]*?)\*\//g;
     for (const m of text.matchAll(blockRe)) {
-      addRules(m.groups?.rest ?? "");
+      addRules(m.groups?.["rest"] ?? "");
     }
   }
   return counts;

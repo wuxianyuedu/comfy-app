@@ -224,8 +224,8 @@ export const HOSTED_VERIFY_TIMEOUT_MS = 60_000;
 function gitEnv() {
   /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
+  delete env["GIT_DIR"];
+  delete env["GIT_WORK_TREE"];
   return env;
 }
 
@@ -290,7 +290,7 @@ export const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms
  * 退码与后续话术与没有重试时逐字同形（推送没通仍是 exit 2 —— 前提没落地）。
  *
  * @param {string[]} args git 参数表
- * @param {{runGit: typeof realRunGit, sleep: (ms: number) => Promise<void>, log: (line: string) => void, prefix: string, label: string, maxAttempts: number, budgetMs?: number, now?: () => number}} ctx
+ * @param {{runGit: typeof realRunGit, sleep: (ms: number) => Promise<void>, log: (line: string) => void, prefix: string, label: string, maxAttempts: number, budgetMs?: number, now?: (() => number) | undefined}} ctx
  * @returns {Promise<{attempts: number, code: number, stderr: string, stdout: string}>} 最后一次尝试的结果 + 实际消耗的次数
  */
 export async function runGitWithRetry(args, ctx) {

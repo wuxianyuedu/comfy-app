@@ -30,7 +30,7 @@ export function useFileUpload({ patch }: UseFileUploadArgs) {
       const target = uploadTo.current;
       void uploadImageFile(f)
         .then((name) => {
-          patch({ [target]: name, upstreamId: undefined });
+          patch({ [target]: name });
         })
         .catch((error: unknown) => {
           patch({ error: errorMessage(error, "上传失败"), status: "error" });
@@ -53,7 +53,7 @@ export function useFileUpload({ patch }: UseFileUploadArgs) {
     onPick: (f) => {
       void uploadMediaFile(f)
         .then(({ name }) => {
-          patch({ mediaPath: name, mediaName: f.name, upstreamId: undefined });
+          patch({ mediaPath: name, mediaName: f.name });
         })
         .catch((error: unknown) => {
           patch({ error: errorMessage(error, "上传失败"), status: "error" });
@@ -74,7 +74,7 @@ export function useFileUpload({ patch }: UseFileUploadArgs) {
   const onUploadFile = async (f: File) => {
     try {
       const { name } = await uploadMediaFile(f);
-      patch({ mediaPath: name, mediaName: f.name, upstreamId: undefined });
+      patch({ mediaPath: name, mediaName: f.name });
     } catch (error: unknown) {
       patch({ error: errorMessage(error, "上传失败"), status: "error" });
     }

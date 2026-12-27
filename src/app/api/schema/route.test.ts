@@ -66,7 +66,7 @@ describe("GET /api/schema", () => {
     );
     const { GET } = await import("./route");
     const body: unknown = await (await GET()).json();
-    const phase = isPlainRecord(body) && typeof body.phase === "string" ? body.phase : null;
+    const phase = isPlainRecord(body) && typeof body["phase"] === "string" ? body["phase"] : null;
     expect(phase).toBe("syncing");
   });
 

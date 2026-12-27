@@ -175,7 +175,7 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
     }
     const q2 = /runtime q2-scan hostShardQueued=(?<queued>\S+)/.exec(log);
     if (q2) {
-      detail.push(`queue scan reported ${q2.groups?.queued}`);
+      detail.push(`queue scan reported ${q2.groups?.["queued"]}`);
     } else if (run.status === 0) {
       fail(problems, "packaged host never reached the queue scan");
     }

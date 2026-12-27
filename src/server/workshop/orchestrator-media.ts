@@ -17,14 +17,14 @@ import { getSession, updateState } from "./repository";
 
 export type GenerateImageInput = {
   /** @deprecated 媒体链路已统一到应用任务系统，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui";
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  prompt?: string;
+  channel?: "api" | "comfyui" | undefined;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
-  seed?: number;
+  seed?: number | undefined;
   shotId?: string;
   size?: SizeSpec;
   workflowId?: string;
@@ -41,12 +41,12 @@ export type GenerateImageResult = {
 
 export type SubmitVideoInput = {
   /** @deprecated 媒体链路已统一到应用成片管线，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui";
-  continuityFromShotId?: string;
-  duration?: number;
-  force?: boolean;
-  fps?: number;
-  frames?: number;
+  channel?: "api" | "comfyui" | undefined;
+  continuityFromShotId?: string | undefined;
+  duration?: number | undefined;
+  force?: boolean | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
   negative?: string;
   prompt?: string;
   seed?: number;
@@ -174,8 +174,8 @@ export async function pollVideo(id: string, shotId: string): Promise<PollVideoRe
 // ── 阶段 6：成片合成 ─────────────────────────────────────────────
 
 export type ComposeFinalInput = {
-  render?: boolean;
-  title?: string;
+  render?: boolean | undefined;
+  title?: string | undefined;
 };
 
 export type ComposeFinalResult = {

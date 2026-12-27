@@ -103,7 +103,7 @@ const LEGACY = {
 function resizeDef(): ReferenceChainClassDef {
   const catalog = buildReferenceChainCatalog({ ResizeImageMaskNode: RESIZE_V3 });
   expect(catalog).not.toBeNull();
-  return catalog!.ResizeImageMaskNode!;
+  return catalog!["ResizeImageMaskNode"]!;
 }
 
 describe("buildReferenceChainCatalog：V3 形状（#4404）", () => {
@@ -117,13 +117,13 @@ describe("buildReferenceChainCatalog：V3 形状（#4404）", () => {
 
   it("动态 COMBO：候选 = options[].key，缺省取第一项；每项带子输入定义", () => {
     const def = resizeDef();
-    expect(def.choices.resize_type).toEqual([
+    expect(def.choices["resize_type"]).toEqual([
       "scale dimensions",
       "scale by multiplier",
       "match size",
       "scale to multiple",
     ]);
-    expect(def.defaults.resize_type).toBe("scale dimensions");
+    expect(def.defaults["resize_type"]).toBe("scale dimensions");
     const port = def.inputs.find((item) => item.name === "resize_type");
     expect(port?.wire).toBe(false);
     const multiple = port?.comboOptions?.find((option) => option.key === "scale to multiple");
@@ -145,14 +145,14 @@ describe("buildReferenceChainCatalog：V3 形状（#4404）", () => {
 
   it("V3 COMBO：候选在 options 键；缺省优先声明的 default（不是首候选）", () => {
     const def = resizeDef();
-    expect(def.choices.scale_method).toEqual([
+    expect(def.choices["scale_method"]).toEqual([
       "nearest-exact",
       "bilinear",
       "area",
       "bicubic",
       "lanczos",
     ]);
-    expect(def.defaults.scale_method).toBe("area");
+    expect(def.defaults["scale_method"]).toBe("area");
     expect(def.widgetOrder).toEqual(["resize_type", "scale_method"]);
   });
 });
@@ -160,12 +160,12 @@ describe("buildReferenceChainCatalog：V3 形状（#4404）", () => {
 describe("buildReferenceChainCatalog：旧形状回归", () => {
   it("数组候选 COMBO / IMAGE 连线口 / IMAGEUPLOAD 部件 / forceInput 降级", () => {
     const catalog = buildReferenceChainCatalog({ Legacy: LEGACY });
-    const def = catalog!.Legacy!;
+    const def = catalog!["Legacy"]!;
     expect(def.inputs.find((port) => port.name === "image")?.wire).toBe(true);
     expect(def.inputs.find((port) => port.name === "upload")?.wire).toBe(false);
-    expect(def.choices.combo).toEqual(["alpha", "beta"]);
+    expect(def.choices["combo"]).toEqual(["alpha", "beta"]);
     /* 声明 default 在场优先；不在场回落首候选（既有口径）。 */
-    expect(def.defaults.combo).toBe("beta");
+    expect(def.defaults["combo"]).toBe("beta");
     expect(def.inputs.find((port) => port.name === "demoted")?.wire).toBe(true);
     expect(def.widgetOrder).toEqual(["combo", "upload"]);
   });
@@ -174,7 +174,7 @@ describe("buildReferenceChainCatalog：旧形状回归", () => {
     const catalog = buildReferenceChainCatalog({
       Obj: { input: { required: { pick: { type: ["x", "y"] } } }, output: ["IMAGE"] },
     });
-    expect(catalog!.Obj!.choices.pick).toEqual(["x", "y"]);
+    expect(catalog!["Obj"]!.choices["pick"]).toEqual(["x", "y"]);
     expect(buildReferenceChainCatalog(null)).toBeNull();
     expect(buildReferenceChainCatalog("nope")).toBeNull();
   });
@@ -223,7 +223,7 @@ describe("chainWidgetsValues（comfy-cli 配对口径）", () => {
         input_order: { required: ["combo", "upload"] },
       },
     });
-    const def = catalog!.Legacy!;
+    const def = catalog!["Legacy"]!;
     expect(chainWidgetsValues(def, { combo: "alpha", upload: "image" })).toEqual([
       "alpha",
       "image",

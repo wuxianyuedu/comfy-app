@@ -46,14 +46,14 @@ export type StoryboardPromptOptions = {
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
   previousSummary?: string;
-  projectType?: string;
+  projectType?: string | undefined;
   singleScene?: boolean;
-  styleName?: string;
+  styleName?: string | undefined;
   /** Skill 风格约束片段（promptTemplate 去掉 {subject} 占位）：进系统 / 用户提示词。 */
   stylePrompt?: string;
   targetDurationSec?: number;
   /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
-  tone?: string;
+  tone?: string | undefined;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
@@ -89,22 +89,22 @@ function durationOf(value: unknown): number {
 /** 把外来镜头对象收进统一草稿：景别 / 运镜走词表归一，缺省字段补稳定默认值。 */
 export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
-  const hints = isRecord(record.promptHints) ? record.promptHints : {};
+  const hints = isRecord(record["promptHints"]) ? record["promptHints"] : {};
   return {
-    anchors: normalizeAnchors(record.anchors),
-    sceneHeading: textOf(record.sceneHeading),
-    shotType: normalizeShotType(record.shotType),
-    cameraMove: normalizeCameraMove(record.cameraMove),
-    description: textOf(record.description),
-    characterNames: namesOf(record.characterNames),
-    dialogue: textOf(record.dialogue),
-    durationSec: durationOf(record.durationSec),
+    anchors: normalizeAnchors(record["anchors"]),
+    sceneHeading: textOf(record["sceneHeading"]),
+    shotType: normalizeShotType(record["shotType"]),
+    cameraMove: normalizeCameraMove(record["cameraMove"]),
+    description: textOf(record["description"]),
+    characterNames: namesOf(record["characterNames"]),
+    dialogue: textOf(record["dialogue"]),
+    durationSec: durationOf(record["durationSec"]),
     promptHints: {
-      light: textOf(hints.light),
-      exposure: textOf(hints.exposure),
-      texture: textOf(hints.texture),
+      light: textOf(hints["light"]),
+      exposure: textOf(hints["exposure"]),
+      texture: textOf(hints["texture"]),
     },
-    negativeHints: namesOf(record.negativeHints),
+    negativeHints: namesOf(record["negativeHints"]),
   };
 }
 

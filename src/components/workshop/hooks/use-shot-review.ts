@@ -22,8 +22,8 @@ import type { Shot } from "~/lib/workshop/types";
 
 export type ShotReviewController = {
   add: (input: {
-    anchor?: ShotAnnotation["anchor"];
-    assignee?: string;
+    anchor?: ShotAnnotation["anchor"] | undefined;
+    assignee?: string | undefined;
     author?: string;
     body: string;
     reasonCode?: string;

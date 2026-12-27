@@ -247,7 +247,7 @@ function platformTargetSuffix() {
  * 剥掉，免得拼出 `//builds`（有些 CDN 对双斜杠直接 404，那会变成一个假的不通）。
  *
  * @param {string} root 下载根（`PLAYWRIGHT_HOST_CANDIDATES` 的一项，或 env 给的那个）
- * @param {{version?: string, target?: string}} [overrides] 主要给用例注入
+ * @param {{version?: string | undefined, target?: string | undefined}} [overrides] 主要给用例注入
  * @returns {string}
  */
 export function playwrightProbeUrl(root, overrides = {}) {
@@ -348,7 +348,7 @@ export function playwrightReachability({
  * 三态里的 `url` 因此是**真资源 URL**（人读的那一份也照它打）——
  * 判据与它要说明的那件事（这一趟装得成吗）这时才指的是同一个东西。
  *
- * @param {{candidates?: string[], probe?: (url: string) => string,
+ * @param {{candidates?: string[] | undefined, probe?: (url: string) => string,
  *          probeUrlOf?: (root: string) => string}} [options]
  *   `probe` 是注入面（默认 {@link httpDownloadProbe}），判据里换掉它就不出网。
  *   `probeUrlOf` 是「根 → 真资源 URL」那一步的注入面（用例据此不必依赖真
@@ -384,7 +384,7 @@ export function isReachableVerdict(verdict) {
   if (!m) {
     return false;
   }
-  const code = Number(m.groups?.code);
+  const code = Number(m.groups?.["code"]);
   return code >= 200 && code < 400;
 }
 
@@ -633,7 +633,7 @@ export function probeGrade(verdict) {
   if (!m) {
     return "worse";
   }
-  const code = Number(m.groups?.code);
+  const code = Number(m.groups?.["code"]);
   /* 3xx 也算「量得完」：`cdn.playwright.dev` 那一族回的就是 307（它自己再跟一跳）。
    * 与 {@link isReachableVerdict} 同一条口径 —— 两处判「什么算到得了」必须一致。 */
   return code >= 200 && code < 400 ? "ok" : "worse";

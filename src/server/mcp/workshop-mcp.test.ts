@@ -117,12 +117,12 @@ vi.mock("~/server/workshop/audio-settings", () => ({
   ),
   writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
     Promise.resolve({
-      bgm: patch.bgm ?? null,
+      bgm: patch["bgm"] ?? null,
       subtitles: {
         language: "zh-CN",
         on: true,
         wordLevel: false,
-        ...asRecord(patch.subtitles),
+        ...asRecord(patch["subtitles"]),
       },
     }),
   ),
@@ -316,13 +316,13 @@ function pickOrchestratorTarget(v: unknown) {
 
 /** MCP 的失败是**结果**（isError）而不是抛异常，取回文本便于断言与排错。 */
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -380,7 +380,7 @@ describe("工坊 MCP 工具面", () => {
     resetCalls();
     await client.callTool({
       name: "workshop_set_characters",
-      arguments: TOOL_CALLS.workshop_set_characters,
+      arguments: TOOL_CALLS["workshop_set_characters"],
     });
     expect(orchestrator.setCharacters).toHaveBeenCalledWith("sess_1", [
       expect.objectContaining({
@@ -484,10 +484,10 @@ describe("工坊 MCP 工具面", () => {
         throw new Error("失败信封不是 JSON 对象");
       }
       expect(Object.keys(parsed).sort()).toEqual(["error", "issues", "ok"]);
-      expect(parsed.ok).toBe(false);
-      expect(typeof parsed.error).toBe("string");
-      expect(parsed.error).not.toBe("");
-      expect(Array.isArray(parsed.issues)).toBe(true);
+      expect(parsed["ok"]).toBe(false);
+      expect(typeof parsed["error"]).toBe("string");
+      expect(parsed["error"]).not.toBe("");
+      expect(Array.isArray(parsed["issues"])).toBe(true);
     }
   });
 });

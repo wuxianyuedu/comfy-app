@@ -216,8 +216,8 @@ function parseFrame(line: string): Record<string, unknown> | null {
 
 /** 断言 tools/list 回了非空工具清单，并把 stderr 的 server-only 现场带进失败信息。 */
 function expectTools(entry: Entry, payload: unknown): void {
-  const body: unknown = isRecord(payload) ? payload.result : undefined;
-  const tools: unknown = isRecord(body) ? body.tools : undefined;
+  const body: unknown = isRecord(payload) ? payload["result"] : undefined;
+  const tools: unknown = isRecord(body) ? body["tools"] : undefined;
   expect(isUnknownArray(tools)).toBe(true);
   expect(isUnknownArray(tools) ? tools.length : 0).toBeGreaterThan(0);
   expect(entry.stderr.lines.join("\n")).not.toContain("server-only");
@@ -236,7 +236,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
       entry.stdout,
       (line) => {
         const parsed = parseFrame(line);
-        return parsed?.id === 2 ? parsed : null;
+        return parsed?.["id"] === 2 ? parsed : null;
       },
       "stdio tools/list 响应",
     );
@@ -252,7 +252,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
         if (found === null) {
           return null;
         }
-        const value = Number(found.groups?.port);
+        const value = Number(found.groups?.["port"]);
         return Number.isInteger(value) && value > 0 ? value : null;
       },
       "http 监听端口行",
@@ -289,8 +289,8 @@ describe("工坊 MCP 真实入口冒烟", () => {
     );
     expect(startup).toContain(`应用根=${ROOT}`);
     expect(startup).toContain("cwd 已校准=true");
-    const expectedDataRoot = process.env.COMFY_APP_DATA_DIR
-      ? path.resolve(process.env.COMFY_APP_DATA_DIR)
+    const expectedDataRoot = process.env["COMFY_APP_DATA_DIR"]
+      ? path.resolve(process.env["COMFY_APP_DATA_DIR"])
       : path.join(ROOT, "data");
     expect(startup).toContain(`数据根=${expectedDataRoot}`);
 
@@ -298,7 +298,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
       entry.stderr,
       (line) => {
         const found = /http:\/\/127\.0\.0\.1:(?<port>\d+)\/mcp/.exec(line);
-        return found === null ? null : Number(found.groups?.port);
+        return found === null ? null : Number(found.groups?.["port"]);
       },
       "http 监听端口行",
     );
@@ -327,7 +327,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
       entry.stdout,
       (line) => {
         const parsed = parseFrame(line);
-        return parsed?.id === 3 ? parsed : null;
+        return parsed?.["id"] === 3 ? parsed : null;
       },
       "stdio tools/call 响应",
     );
@@ -337,7 +337,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
     for (const line of entry.stdout.lines) {
       const frame = parseFrame(line);
       expect(frame).not.toBeNull();
-      expect(isRecord(frame) && frame.jsonrpc === "2.0").toBe(true);
+      expect(isRecord(frame) && frame["jsonrpc"] === "2.0").toBe(true);
     }
     const stdoutText = entry.stdout.lines.join("\n");
     expect(stdoutText).not.toContain("字段联动提示");

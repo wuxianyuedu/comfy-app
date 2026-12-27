@@ -64,11 +64,9 @@ export function useWorkflowCallbacks({
       resetSeededFor();
       patch({
         workflowId: workflowId || undefined,
-        workflowName: wf?.name,
-        workflowTaskType: wf?.taskType,
+        ...(wf?.name === undefined ? {} : { workflowName: wf.name }),
+        ...(wf?.taskType === undefined ? {} : { workflowTaskType: wf.taskType }),
         workflowInputs: {},
-        paramMap: undefined,
-        workflowSinkId: undefined,
       });
     },
     [patch, resetSeededFor],

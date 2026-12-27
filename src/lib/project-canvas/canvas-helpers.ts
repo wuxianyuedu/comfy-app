@@ -92,7 +92,7 @@ export function placeCanvasNode(opts: {
    *  两边互相打架）。 */
   nodes: Array<Node>;
   /** 落点（**屏幕**坐标）；缺省落在视口中心。 */
-  point?: DropPoint | null;
+  point?: DropPoint | null | undefined;
 }): Array<CanvasNodeType> {
   const position =
     opts.flowPosition ?? opts.flow.screenToFlowPosition(opts.point ?? viewportCenter());

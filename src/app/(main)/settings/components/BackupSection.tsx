@@ -74,7 +74,7 @@ const BackupRow = ({
  *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
 function stampOfDbBackup(name: string): string | null {
   const m = /^db-backup-(?<stamp>\d{8}-\d{6})/.exec(name);
-  return m?.groups?.stamp ?? null;
+  return m?.groups?.["stamp"] ?? null;
 }
 
 export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {

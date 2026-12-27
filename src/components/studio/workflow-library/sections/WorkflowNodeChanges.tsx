@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * 对比页签的节点改动列表（#6246）：先给「改了哪些字段」，再按字段展示值；
  * 长文本用真正的行级 LCS，只列改动行 + 少量上下文（`text-line-diff`）。
@@ -19,7 +18,6 @@ type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type AddedNode = Diff["added"][number];
 type ChangedNode = Diff["changed"][number];
 type RemovedNode = Diff["removed"][number];
-
 /** widget 值 → 可展示文本：字符串原样，其余走 pretty JSON（结构化值也能按行比）。 */
 function displayWidgetValue(value: unknown): string {
   if (value === undefined || value === null) {
@@ -38,20 +36,17 @@ function displayWidgetValue(value: unknown): string {
     return "（无法序列化）";
   }
 }
-
 const LinkValue = ({ value }: { value: ReadonlyArray<unknown> | undefined }) => {
   if (value === undefined) {
     return <span className="text-ink-fainter">（无）</span>;
   }
   return <span className="break-all">{clampText(JSON.stringify(value), { maxLength: 160 })}</span>;
 };
-
 /** 行级差异的展示行：相邻的 removed + added 合成一行「改动」，用词级差异标出改动的词。 */
 type DisplayRow =
   | { count: number; kind: "folded" }
   | { kind: "context" | "removed" | "added"; line: number; text: string }
   | { afterLine: number; beforeLine: number; kind: "changed"; parts: Array<TextInlineDiffPart> };
-
 function displayRowsOf(diff: TextLineDiff): Array<DisplayRow> {
   const rows: Array<DisplayRow> = [];
   for (let index = 0; index < diff.rows.length; index++) {
@@ -82,7 +77,6 @@ function displayRowsOf(diff: TextLineDiff): Array<DisplayRow> {
   }
   return rows;
 }
-
 const InlineParts = ({
   parts,
   side,
@@ -211,7 +205,13 @@ const NodeWidgetDiff = ({
   );
 };
 
-const BeforeAfter = ({ after, before }: { after?: string; before?: string }) => {
+const BeforeAfter = ({
+  after,
+  before,
+}: {
+  after?: string | undefined;
+  before?: string | undefined;
+}) => {
   return (
     <>
       <span className="text-danger-strong">{before ?? "（无）"}</span>

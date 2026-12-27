@@ -20,17 +20,17 @@ function text(value: unknown): string | null {
 /** 外来 delivery.localizations → 受控条目；脏项跳过，重复语言取最后一条。 */
 export function localizationsOf(raw: unknown): Array<LocalizationEntry> {
   const rec = asRecord(raw);
-  if (rec === null || !Array.isArray(rec.localizations)) {
+  if (rec === null || !Array.isArray(rec["localizations"])) {
     return [];
   }
   const entries: Array<LocalizationEntry> = [];
-  for (const item of rec.localizations) {
+  for (const item of rec["localizations"]) {
     const entry = asRecord(item);
-    const language = text(entry?.language);
-    const subtitlePath = text(entry?.subtitlePath);
+    const language = text(entry?.["language"]);
+    const subtitlePath = text(entry?.["subtitlePath"]);
     if (language !== null && subtitlePath !== null) {
       entries.push({
-        audioPath: text(entry?.audioPath) ?? "",
+        audioPath: text(entry?.["audioPath"]) ?? "",
         language,
         subtitlePath,
       });

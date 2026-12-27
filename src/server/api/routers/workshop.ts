@@ -1,5 +1,4 @@
 import "server-only";
-
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
@@ -18,9 +17,15 @@ const sizeArgs = z
     size: z.string().optional(),
   })
   .optional();
-
 function parseSize(
-  args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
+  args:
+    | {
+        clarity?: string | undefined;
+        multiple?: number | undefined;
+        ratio?: string | undefined;
+        size?: string | undefined;
+      }
+    | undefined,
 ) {
   if (!args) {
     return undefined;
@@ -37,7 +42,6 @@ function parseSize(
   }
   return undefined;
 }
-
 const composeArgs = {
   audio: z
     .object({
@@ -63,7 +67,6 @@ const composeArgs = {
   strict: z.boolean().optional(),
   title: z.string().optional(),
 };
-
 export const workshopRouter = createTRPCRouter({
   renderShotImage: authedProcedure
     .input(
@@ -85,19 +88,18 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.renderShotImage({
         sessionId: input.sessionId,
-        shotId: input.shotId,
+        ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
         negative: input.negative,
-        workflowId: input.workflowId,
+        ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
         referenceRoles: input.referenceRoles,
-        seed: input.seed,
+        ...(input.seed === undefined ? {} : { seed: input.seed }),
         force: input.force,
         size: parseSize(input.size ?? undefined),
       });
     }),
-
   renderShotVideo: authedProcedure
     .input(
       z.object({
@@ -115,14 +117,12 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.renderShotVideo(input);
     }),
-
   getVideoStatus: authedProcedure
     .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
     .query(async ({ input }) => {
       const media = createAppMediaExecutor();
       return media.getVideoStatus(input);
     }),
-
   composeFinal: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
     const media = createAppMediaExecutor();
     return media.compose(input);
@@ -150,14 +150,14 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.submitShotImage({
         sessionId: input.sessionId,
-        shotId: input.shotId,
+        ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
         negative: input.negative,
-        workflowId: input.workflowId,
+        ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
         referenceRoles: input.referenceRoles,
-        seed: input.seed,
+        ...(input.seed === undefined ? {} : { seed: input.seed }),
         force: input.force,
         size: parseSize(input.size ?? undefined),
       });

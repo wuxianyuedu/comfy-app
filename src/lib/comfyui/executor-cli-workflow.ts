@@ -120,7 +120,7 @@ export async function prepareCliWorkflow(
   log(
     taskId,
     "info",
-    `工作流文件就绪（${Object.keys(patched.nodes ?? {}).length || Object.keys(patched).length} 节点）`,
+    `工作流文件就绪（${Object.keys(patched["nodes"] ?? {}).length || Object.keys(patched).length} 节点）`,
   );
   /* 主模型名入日志（复用 `executed-model.ts` 的双格式识别，与状态栏同一份
    * 口径）：模型名是执行日志里最常被追问的上下文，出问题时「当时用的哪个

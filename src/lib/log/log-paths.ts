@@ -50,8 +50,8 @@ import path from "node:path";
  *
  * 开发态不设该变量 ⇒ 回退 `process.cwd()/log`（仓库根下的 log，与既有开发习惯一致）。
  */
-export const LOG_ROOT = process.env.COMFY_APP_DATA_DIR
-  ? path.join(process.env.COMFY_APP_DATA_DIR, "log")
+export const LOG_ROOT = process.env["COMFY_APP_DATA_DIR"]
+  ? path.join(process.env["COMFY_APP_DATA_DIR"], "log")
   : path.join(process.cwd(), "log");
 
 /* ── 「一次运行一包」的写点：log/current/ ──────────────────────────────────

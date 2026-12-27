@@ -99,7 +99,7 @@ export async function waitForComfyReady(
   opts: {
     onProgress?: (message: string) => void;
     pollMs?: number;
-    timeoutMs?: number;
+    timeoutMs?: number | undefined;
   } = {},
 ): Promise<ComfyReadyResult> {
   const timeoutMs = opts.timeoutMs ?? COMFY_READY_TIMEOUT_MS;

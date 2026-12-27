@@ -113,12 +113,12 @@ function readRawEnv(): Record<string, unknown> {
   const env = process.env;
   return {
     nodeEnv: env.NODE_ENV,
-    logLevel: env.LOG_LEVEL,
-    databaseUrl: env.DATABASE_URL,
-    comfyuiBaseUrl: env.COMFYUI_BASE_URL,
-    port: env.COMFYAPP_PORT,
-    reaperEnabled: env.REAPER_ENABLED,
-    debugModeDefault: env.DEBUG_MODE_DEFAULT,
+    logLevel: env["LOG_LEVEL"],
+    databaseUrl: env["DATABASE_URL"],
+    comfyuiBaseUrl: env["COMFYUI_BASE_URL"],
+    port: env["COMFYAPP_PORT"],
+    reaperEnabled: env["REAPER_ENABLED"],
+    debugModeDefault: env["DEBUG_MODE_DEFAULT"],
   };
 }
 

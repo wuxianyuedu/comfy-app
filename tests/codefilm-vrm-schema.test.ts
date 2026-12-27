@@ -12,7 +12,7 @@ describe("codefilm / VRM 角色合同", () => {
       throw new Error("missing shot");
     }
     raw.characters = [{ id: "hero", name: "Seed-san", modelRef: "seed_san" }];
-    shot0.actions = [{ actionRef: "wave", actorId: "hero", params: { angle: 60 }, t: 0 }];
+    shot0["actions"] = [{ actionRef: "wave", actorId: "hero", params: { angle: 60 }, t: 0 }];
     const contract = codeFilmContractSchema.parse(raw);
     const job = compileBlenderJob(contract, "s1");
     expect(job.characters[0]?.modelRef).toBe("seed_san");
@@ -26,7 +26,7 @@ describe("codefilm / VRM 角色合同", () => {
       throw new Error("missing shot");
     }
     raw.characters = [{ id: "hero", name: "主角" }];
-    shot0.actions = [{ actionRef: "idle", actorId: "hero", params: {}, t: 0 }];
+    shot0["actions"] = [{ actionRef: "idle", actorId: "hero", params: {}, t: 0 }];
     const contract = codeFilmContractSchema.parse(raw);
     const job = compileBlenderJob(contract, "s1");
     expect(job.characters[0]?.modelRef).toBeNull();

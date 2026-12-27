@@ -52,7 +52,7 @@ export const WorkflowListHeader = ({
 }: {
   empty: boolean;
   onSearchChange: (value: string) => void;
-  onToggleSelectionMode?: () => void;
+  onToggleSelectionMode?: (() => void) | undefined;
   search: string;
   selectionMode?: boolean;
   usage: { database: StorageUsage; disk: StorageUsage };

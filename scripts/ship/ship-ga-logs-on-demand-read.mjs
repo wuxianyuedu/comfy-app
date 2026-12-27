@@ -115,8 +115,8 @@ function prNumberFromBuildRow(build) {
       return value;
     }
   }
-  const url = String(build.eventUrl ?? "").trim();
-  return /\/pulls\/(?<n>\d+)\/?(?:[?#].*)?$/u.exec(url)?.groups?.n ?? "";
+  const url = String(build["eventUrl"] ?? "").trim();
+  return /\/pulls\/(?<n>\d+)\/?(?:[?#].*)?$/u.exec(url)?.groups?.["n"] ?? "";
 }
 
 /**

@@ -19,7 +19,7 @@ import { isReferenceRecipe, referencePromptOf, type ReferenceRecipe } from "./re
 
 export type AssetDetailParamsPanelProps = {
   hasParams: boolean;
-  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
   paramRows: ReturnType<typeof deriveAssetParamRows>;
   params: unknown;
   regenerateError?: string | null;
@@ -64,7 +64,7 @@ export const AssetDetailParamsPanel = ({
   });
   /* 结构化参考配方随 `asset.params.referenceRecipe` 入库：形状不合法就
    * 当没有，不让外部 JSON 把详情面板带崩。 */
-  const rawRecipe = isPlainRecord(params) ? params.referenceRecipe : undefined;
+  const rawRecipe = isPlainRecord(params) ? params["referenceRecipe"] : undefined;
   const recipe: ReferenceRecipe | null = isReferenceRecipe(rawRecipe) ? rawRecipe : null;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">

@@ -70,16 +70,16 @@ function readPackageJson(rel: string): PackageJson {
   const parsed = readJson(rel);
   if (
     !isRecord(parsed) ||
-    !isStringRecord(parsed.scripts) ||
-    !isStringRecord(parsed.devDependencies) ||
-    !isStringRecord(parsed.dependencies)
+    !isStringRecord(parsed["scripts"]) ||
+    !isStringRecord(parsed["devDependencies"]) ||
+    !isStringRecord(parsed["dependencies"])
   ) {
     throw new Error(`package.json 形态不符：${rel}`);
   }
   return {
-    scripts: parsed.scripts,
-    devDependencies: parsed.devDependencies,
-    dependencies: parsed.dependencies,
+    scripts: parsed["scripts"],
+    devDependencies: parsed["devDependencies"],
+    dependencies: parsed["dependencies"],
   };
 }
 
@@ -88,11 +88,11 @@ function readKnipWorkspace(value: unknown): KnipWorkspace {
     return {};
   }
   return {
-    ...(isStringArray(value.entry) ? { entry: value.entry } : {}),
-    ...(isStringArray(value.project) ? { project: value.project } : {}),
-    ...(isStringArray(value.ignore) ? { ignore: value.ignore } : {}),
-    ...(isStringArray(value.ignoreDependencies)
-      ? { ignoreDependencies: value.ignoreDependencies }
+    ...(isStringArray(value["entry"]) ? { entry: value["entry"] } : {}),
+    ...(isStringArray(value["project"]) ? { project: value["project"] } : {}),
+    ...(isStringArray(value["ignore"]) ? { ignore: value["ignore"] } : {}),
+    ...(isStringArray(value["ignoreDependencies"])
+      ? { ignoreDependencies: value["ignoreDependencies"] }
       : {}),
   };
 }
@@ -103,39 +103,39 @@ function readKnipJson(rel: string): KnipJson {
     throw new Error(`knip.json 形态不符：${rel}`);
   }
   const workspaces: Record<string, KnipWorkspace> = {};
-  if (isRecord(parsed.workspaces)) {
-    for (const [name, workspace] of Object.entries(parsed.workspaces)) {
+  if (isRecord(parsed["workspaces"])) {
+    for (const [name, workspace] of Object.entries(parsed["workspaces"])) {
       workspaces[name] = readKnipWorkspace(workspace);
     }
   }
   return {
-    ...(typeof parsed.$schema === "string" ? { $schema: parsed.$schema } : {}),
+    ...(typeof parsed["$schema"] === "string" ? { $schema: parsed["$schema"] } : {}),
     ...(Object.keys(workspaces).length > 0 ? { workspaces } : {}),
-    ...(isStringArray(parsed.ignoreDependencies)
-      ? { ignoreDependencies: parsed.ignoreDependencies }
+    ...(isStringArray(parsed["ignoreDependencies"])
+      ? { ignoreDependencies: parsed["ignoreDependencies"] }
       : {}),
   };
 }
 
 function readOnDemandDuties(rel: string): OnDemandDuties {
   const parsed = readJson(rel);
-  if (!isRecord(parsed) || !Array.isArray(parsed.duties)) {
+  if (!isRecord(parsed) || !Array.isArray(parsed["duties"])) {
     throw new Error(`duties 形态不符：${rel}`);
   }
   return {
-    duties: parsed.duties.map((duty) => {
-      if (!isRecord(duty) || !isRecord(duty.fact)) {
+    duties: parsed["duties"].map((duty) => {
+      if (!isRecord(duty) || !isRecord(duty["fact"])) {
         throw new Error(`duty 形态不符：${rel}`);
       }
-      const fact = duty.fact;
+      const fact = duty["fact"];
       return {
-        id: typeof duty.id === "string" ? duty.id : "",
+        id: typeof duty["id"] === "string" ? duty["id"] : "",
         fact: {
-          kind: typeof fact.kind === "string" ? fact.kind : "",
-          ...(typeof fact.gate === "string" ? { gate: fact.gate } : {}),
-          ...(typeof fact.script === "string" ? { script: fact.script } : {}),
+          kind: typeof fact["kind"] === "string" ? fact["kind"] : "",
+          ...(typeof fact["gate"] === "string" ? { gate: fact["gate"] } : {}),
+          ...(typeof fact["script"] === "string" ? { script: fact["script"] } : {}),
         },
-        ...(typeof duty.executor === "string" ? { executor: duty.executor } : {}),
+        ...(typeof duty["executor"] === "string" ? { executor: duty["executor"] } : {}),
       };
     }),
   };
@@ -147,11 +147,11 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(pkg.scripts["deps:unused"]).toBe(
       "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code",
     );
-    expect(pkg.devDependencies.knip).toBe("6.49.0");
-    expect(pkg.devDependencies.knip).not.toMatch(/^\^/);
-    expect(pkg.devDependencies.knip).not.toBe("latest");
+    expect(pkg.devDependencies["knip"]).toBe("6.49.0");
+    expect(pkg.devDependencies["knip"]).not.toMatch(/^\^/);
+    expect(pkg.devDependencies["knip"]).not.toBe("latest");
     // knip 是工具，不是运行时依赖
-    expect(pkg.dependencies.knip).toBeUndefined();
+    expect(pkg.dependencies["knip"]).toBeUndefined();
   });
 
   it("deps:unused 只读三维度、不判红、不自动删除", () => {

@@ -61,7 +61,7 @@ export function persistEnrichedWorkflowIO(
     }
     const next: WorkflowIORawEntry = { ...v };
     const node = asRecord(graph?.[String(v.nodeId)]);
-    const gv = node ? asRecord(node.inputs)?.[v.name] : undefined;
+    const gv = node ? asRecord(node["inputs"])?.[v.name] : undefined;
     const isScalar =
       typeof gv === "number" ||
       typeof gv === "boolean" ||

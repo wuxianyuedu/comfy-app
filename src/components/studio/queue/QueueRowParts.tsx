@@ -67,16 +67,16 @@ export const QueueParamTable = ({
 const EMPTY_PARAM_ROWS: Array<QueueTaskParamRow> = [];
 
 type QueueRowLineProps = {
-  etaText?: string;
+  etaText?: string | undefined;
   isBusy: (id: string) => boolean;
-  leading?: string;
+  leading?: string | undefined;
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
-  onMoveToPosition?: (row: QueueRow, position: number) => void;
+  onMoveToPosition?: ((row: QueueRow, position: number) => void) | undefined;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
-  onRetry?: (row: QueueRow) => void;
+  onRetry?: ((row: QueueRow) => void) | undefined;
   onSelect?: (id: string) => void;
   onToggleParams?: (id: string) => void;
   paramRows: Array<QueueTaskParamRow>;
@@ -94,9 +94,9 @@ const QueueRowLeading = ({
   row,
   selected,
 }: {
-  etaText?: string;
-  leading?: string;
-  onSelect?: (id: string) => void;
+  etaText?: string | undefined;
+  leading?: string | undefined;
+  onSelect?: ((id: string) => void) | undefined;
   row: QueueRow;
   selected: boolean;
 }) => {

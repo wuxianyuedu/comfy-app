@@ -7,7 +7,7 @@ type NodeGraph = { nodes: Array<{ id: number }> };
 
 /** 把 `unknown` 克隆结果收窄成测试断言用的形状（与调用点同口径）。 */
 function isNodeGraph(value: unknown): value is NodeGraph {
-  return isRecord(value) && Array.isArray(value.nodes);
+  return isRecord(value) && Array.isArray(value["nodes"]);
 }
 
 function asNodeGraph(value: unknown): NodeGraph {

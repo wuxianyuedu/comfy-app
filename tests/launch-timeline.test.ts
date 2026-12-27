@@ -149,7 +149,7 @@ describe("writeLaunchStatus：timings 字段透传", () => {
       }),
     ).toBe(true);
     const body = readStatusBody(tmp);
-    expect(body.timings).toEqual([
+    expect(body["timings"]).toEqual([
       { key: "a", label: "预检", startMs: 0, endMs: 120, durationMs: 120 },
     ]);
   });

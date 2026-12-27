@@ -120,7 +120,7 @@ const DID_NOT_RUN_SIGNATURES = [
  * 判序（**指纹优先于退出码**）是有意的：`Tests  no tests` 出现的那些运行里，
  * 退出码是 1 还是 2 无关紧要 —— 一条用例都没跑，它就不是判决。
  *
- * @param {{code: number, output?: string}} run
+ * @param {{code: number, output?: string | undefined}} run
  * @returns {RunState}
  */
 export function runState(run) {
@@ -174,7 +174,7 @@ export function isDidNotRunShaped(output) {
  * （ISSUE #3043 随合并态那一档从 `base-check.mjs` 搬来：判决话术归判决层，
  * 那份文件同时越过 900 行硬闸。）
  *
- * @param {{cur: number, curOutput?: string, base: {code: number, output?: string} | null, baseOutput?: string}} input
+ * @param {{cur: number, curOutput?: string | undefined, base: {code: number, output?: string} | null, baseOutput?: string | undefined}} input
  * @returns {string}
  */
 export function didNotRunSide({ cur, curOutput, base, baseOutput }) {
@@ -261,7 +261,7 @@ export function judgeMergeState({ currentCode, mergeCode, mergeOutput }) {
  * 而 `baseline-red` 的下一动作（就地修 / 登记）会把一次调度抖动记进历史。
  * 两侧都要判：只在单侧超时形态更像「你的改动让它变慢了」这一族，那归 `yours`。
  *
- * @param {{currentCode: number, baseCode: number | null, currentOutput?: string, baseOutput?: string}} input
+ * @param {{currentCode: number, baseCode: number | null, currentOutput?: string | undefined, baseOutput?: string | undefined}} input
  *   （`baseCode === null` = 这条只在单侧跑）
  * @returns {"current-green" | "inconclusive" | "baseline-red" | "yours" | "load-flake"}
  */

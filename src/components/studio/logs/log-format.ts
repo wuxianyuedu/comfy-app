@@ -35,7 +35,7 @@ export type FormattableLog = {
   location?: string;
   message: string;
   /** 来源（`console` / `app-runtime` / …）；缺省则不写进文本。 */
-  origin?: string;
+  origin?: string | undefined;
   time: number;
 };
 

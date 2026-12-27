@@ -15,7 +15,7 @@ import type { QueueRow } from "./queue-monitor-config";
 export type QueueRowActionCallbacks = {
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
-  onMoveToPosition?: (row: QueueRow, position: number) => void;
+  onMoveToPosition?: ((row: QueueRow, position: number) => void) | undefined;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;

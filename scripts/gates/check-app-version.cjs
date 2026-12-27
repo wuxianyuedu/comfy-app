@@ -70,7 +70,7 @@ const SOURCES = [
     /** @param {string} text */
     extract: (text) => {
       const m = /^\s*"version"\s*:\s*"(?<version>[^"]*)"/m.exec(text);
-      return m ? (m.groups?.version ?? null) : null;
+      return m ? (m.groups?.["version"] ?? null) : null;
     },
   },
   {
@@ -79,7 +79,7 @@ const SOURCES = [
     /** @param {string} text */
     extract: (text) => {
       const m = /^\s*"version"\s*:\s*"(?<version>[^"]*)"/m.exec(text);
-      return m ? (m.groups?.version ?? null) : null;
+      return m ? (m.groups?.["version"] ?? null) : null;
     },
   },
   {
@@ -104,7 +104,7 @@ const SOURCES = [
         }
         const m = /^version\s*=\s*"(?<version>[^"]*)"/.exec(line);
         if (m) {
-          return m.groups?.version ?? null;
+          return m.groups?.["version"] ?? null;
         }
       }
       return null;

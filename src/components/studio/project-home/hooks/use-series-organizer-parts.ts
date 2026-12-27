@@ -41,9 +41,9 @@ export type SeriesOrganizerController = {
   /** 整季生成是否进行中。 */
   batchGenerating: boolean;
   /** 反向：当前正在查看的角色被哪些集引用（FR-SR-03 ②）。 */
-  characterEpisodes?: Array<CharacterEpisodeRef>;
+  characterEpisodes?: Array<CharacterEpisodeRef> | undefined;
   /** 当前选中系列下的角色库列表。 */
-  characters?: Array<CharacterEntity>;
+  characters?: Array<CharacterEntity> | undefined;
   clearInspectedCharacter: () => void;
   /** 角色库：建 / 改 / 删。 */
   createCharacter: (seriesId: string, name: string) => void;
@@ -55,13 +55,13 @@ export type SeriesOrganizerController = {
   createSeasonPending: boolean;
   createSeries: (title: string) => void;
   /** 当前项目归属的集（无归属为 null）。 */
-  currentEp?: Episode | null;
+  currentEp?: Episode | null | undefined;
   deleteCharacter: (id: string) => void;
   deleteEpisode: (id: string) => void;
   deleteSeason: (id: string) => void;
   deleteSeries: (id: string) => void;
   /** 当前选中集已关联的角色（含定位 role）。 */
-  episodeCharacters?: Array<EpisodeCharacterLink>;
+  episodeCharacters?: Array<EpisodeCharacterLink> | undefined;
   episodeId: string | null;
   /** 当前选中季下的集列表。 */
   episodes?: Array<Episode>;

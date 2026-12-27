@@ -1,7 +1,6 @@
 // ── 模式契约的**形状与注册表**（纯函数层，ISSUE #6455 从 `model-mode-contract.ts` 拆出）──
 // `ModeContract` 的类型、内置必备口的推导、入库 JSON 的归一化与「改没改过」的签名。
 // 输入口那一族在 `mode-contract-inputs.ts`。
-
 import { isRecord } from "~/lib/is-record";
 import { compareText } from "~/lib/ordered-set";
 import { upperToken } from "~/lib/upper-token";
@@ -69,7 +68,7 @@ export function duplicateContractInputLabels(contract: ModeContract): Array<stri
 /** 带序号的参考图口的序号（`reference-image-2` → 2；非带序号口返回 0）。 */
 export function referenceImageSlotIndex(id: string): number {
   const m = /^reference-image-(?<index>\d+)$/.exec(id);
-  return m ? Number(m.groups?.index) : 0;
+  return m ? Number(m.groups?.["index"]) : 0;
 }
 
 /** 任意契约口 id 的展示名（带序号的参考图口显示为「参考图 2」，其余同基础口）。
@@ -135,7 +134,7 @@ export type ModeContract = {
    *  用 `undefined` 而不是空数组表达「没配过」：内置默认（提示词）与「用户
    *  主动清空了必备口」是两个不同的状态，用空数组一锅端会让「我明明取消勾选了」
    *  与「我还没配过」读起来一样。 */
-  required?: ModeContractRequired;
+  required?: ModeContractRequired | undefined;
   /** 种子口的「控件后行为」四态（fixed / increment / decrement / random，ISSUE #6514）。
    *
    *  一种模式只有一个 seed 口，所以四态挂在契约级而不是逐口存。它是**模式级默认**：
@@ -163,7 +162,7 @@ export function builtInRequiredInputs(
  *  断言类型没有意义 —— 非契约 id 本来就落不进必备判据（会被 `inputs` 过滤掉）。 */
 export function requiredInputsFor(contract: {
   inputs: ReadonlyArray<string>;
-  required?: ReadonlyArray<string>;
+  required?: ReadonlyArray<string> | undefined;
 }): ModeContractRequired {
   const source =
     contract.required ??
@@ -282,14 +281,14 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
       continue;
     }
     const rec = item;
-    const mode = upperToken(rec.mode);
+    const mode = upperToken(rec["mode"]);
     if (!mode || seen.has(mode)) {
       continue;
     }
     /* 自定义口定义先解析：`inputs` 里的自定义口要靠它才能留下 —— 没有定义的口
      *  下游读不出名字与类型，列出来只会是一张无名卡片。 */
-    const customInputs = parseCustomInputs(rec.customInputs);
-    const rawInputs = Array.isArray(rec.inputs) ? rec.inputs : [];
+    const customInputs = parseCustomInputs(rec["customInputs"]);
+    const rawInputs = Array.isArray(rec["inputs"]) ? rec["inputs"] : [];
     const inputs = rawInputs.filter(
       (i): i is ModeContractInputId =>
         isModeContractInputId(i) &&
@@ -301,8 +300,8 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
     /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
      *  由 `requiredInputsFor` 回落内置默认）。 */
     const inputIds = new Set<string>(inputs);
-    const required = Array.isArray(rec.required)
-      ? rec.required.filter(
+    const required = Array.isArray(rec["required"])
+      ? rec["required"].filter(
           (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
         )
       : undefined;
@@ -312,7 +311,8 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
     /* seed 口的四态（ISSUE #6514）：只在契约真的有 seed 口时保留，且值必须合法
      *  —— 非法值丢弃（退回未配，下游按 DEFAULT_SEED_MODE 走），与「口没定义就丢」
      *  同一套「宁可退回最小形态、不传矛盾配置」的归一化口径。 */
-    const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
+    const seedMode =
+      inputIds.has("seed") && isSeedMode(rec["seedMode"]) ? rec["seedMode"] : undefined;
     seen.add(mode);
     out.push({
       mode,
@@ -344,8 +344,8 @@ function parseCustomConfig(raw: unknown): ModeContractCustomConfig | undefined {
       out[key] = value;
     }
   }
-  if (Array.isArray(raw.options)) {
-    const options = raw.options.filter(
+  if (Array.isArray(raw["options"])) {
+    const options = raw["options"].filter(
       (value): value is string => typeof value === "string" && value.trim() !== "",
     );
     if (options.length > 0) {
@@ -372,8 +372,8 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
       continue;
     }
     const rec = item;
-    const id = typeof rec.id === "string" ? rec.id : "";
-    const label = typeof rec.label === "string" ? rec.label.trim() : "";
+    const id = typeof rec["id"] === "string" ? rec["id"] : "";
+    const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
     const kind = customInputKindOf(id);
     if (!kind || !label || !isCustomContractInputId(id)) {
       continue;
@@ -381,7 +381,7 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
     if (out.some((def) => def.id === id)) {
       continue;
     }
-    out.push({ config: parseCustomConfig(rec.config), id, label, kind });
+    out.push({ config: parseCustomConfig(rec["config"]), id, label, kind });
   }
   return out;
 }

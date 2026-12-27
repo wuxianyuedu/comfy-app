@@ -94,7 +94,7 @@ function makeStores(io: IOMap): WFStores {
 
 function seedRowLabel(): string | null {
   for (const row of document.querySelectorAll<HTMLElement>("[data-io-key]")) {
-    if (row.dataset.ioKey !== "1512::widget::value_1") {
+    if (row.dataset["ioKey"] !== "1512::widget::value_1") {
       continue;
     }
     return row.querySelector("span.flex-1")?.textContent ?? null;
@@ -312,7 +312,7 @@ describe("WorkflowIOPreviewPanel — seed 行取名（ISSUE #349）", () => {
     });
 
     expect(
-      stores.io.getState().workflowIO["1512::widget::value_1"]?.modeOverrides?.i2v?.seedMode,
+      stores.io.getState().workflowIO["1512::widget::value_1"]?.modeOverrides?.["i2v"]?.seedMode,
     ).toBe("increment");
     expect(seedRowLabel()).toBe("Seed");
   });

@@ -156,7 +156,7 @@ describe("buildAssetRegeneratePlan — 工作流不存在 / 端口改名", () =>
     expect(plan.unmatched).toEqual([]);
     expect(plan.unmatchedMessage).toBeNull();
     expect(plan.prefill.workflowId).toBeUndefined();
-    expect(plan.prefill.inputs.prompt).toBe("霓虹雨夜的赛博朋克街景");
+    expect(plan.prefill.inputs["prompt"]).toBe("霓虹雨夜的赛博朋克街景");
     expect(plan.warnings).toContain(
       "工作流已不存在或不可用（wf-1）；参数已带入测试模型，请重选模型后再生成",
     );
@@ -208,7 +208,7 @@ describe("buildAssetRegeneratePlan — 工作流不存在 / 端口改名", () =>
     const ref = plan.fields.find((field) => field.id === "reference-image");
     expect(ref?.status).toBe("changed");
     expect(ref?.nextValue).toBe("需在测试模型重新选择");
-    expect(plan.prefill.inputs.image).toBeUndefined();
+    expect(plan.prefill.inputs["image"]).toBeUndefined();
   });
 
   it("手工上传资产（没有生成参数快照）不可重生成", () => {

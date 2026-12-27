@@ -9,16 +9,16 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { isRecord, isUnknownArray } from "~/lib/is-record";
-
 import oxlintConfig from "@/../oxlint.parity.config.mjs";
 
 type ElementDef = { pattern: string; type: string };
 
 /** 元素声明的消费形状守卫（B5 清账）：pattern / type 都是串。 */
 function isElementDef(value: unknown): value is ElementDef {
-  return isRecord(value) && typeof value.pattern === "string" && typeof value.type === "string";
+  return (
+    isRecord(value) && typeof value["pattern"] === "string" && typeof value["type"] === "string"
+  );
 }
 
 /**
@@ -31,17 +31,17 @@ function isElementDef(value: unknown): value is ElementDef {
 function boundariesSection(): { elements: Array<ElementDef>; policies: Array<unknown> } {
   const config: unknown = oxlintConfig;
   const root = isRecord(config) ? config : {};
-  const settings = isRecord(root.settings) ? root.settings : {};
+  const settings = isRecord(root["settings"]) ? root["settings"] : {};
   const elementsUnknown: unknown = settings["boundaries/elements"];
   const elements = isUnknownArray(elementsUnknown) ? elementsUnknown.filter(isElementDef) : [];
   let policies: Array<unknown> = [];
-  const overrides = isUnknownArray(root.overrides) ? root.overrides : [];
+  const overrides = isUnknownArray(root["overrides"]) ? root["overrides"] : [];
   for (const one of overrides) {
-    const rules: unknown = isRecord(one) ? one.rules : undefined;
+    const rules: unknown = isRecord(one) ? one["rules"] : undefined;
     const candidate: unknown = isRecord(rules) ? rules["boundaries/dependencies"] : undefined;
     /* 规则项是 [名, { policies }] 二元组；这里只取 policies 这一半。 */
     if (isUnknownArray(candidate) && isRecord(candidate[1])) {
-      const rawPolicies: unknown = candidate[1].policies;
+      const rawPolicies: unknown = candidate[1]["policies"];
       if (isUnknownArray(rawPolicies)) {
         policies = rawPolicies;
       }
@@ -79,13 +79,13 @@ describe("src/lib 的分层边界（规范 §18.3）", () => {
     const hasRule = policies.some(
       (p) =>
         isRecord(p) &&
-        isRecord(p.from) &&
-        isRecord(p.from.element) &&
-        p.from.element.type === "lib" &&
-        isRecord(p.disallow) &&
-        isRecord(p.disallow.to) &&
-        isRecord(p.disallow.to.element) &&
-        p.disallow.to.element.type === "components",
+        isRecord(p["from"]) &&
+        isRecord(p["from"]["element"]) &&
+        p["from"]["element"]["type"] === "lib" &&
+        isRecord(p["disallow"]) &&
+        isRecord(p["disallow"]["to"]) &&
+        isRecord(p["disallow"]["to"]["element"]) &&
+        p["disallow"]["to"]["element"]["type"] === "components",
     );
     expect(hasRule, "缺少 lib → components 的 disallow 策略").toBe(true);
   });
@@ -108,7 +108,7 @@ describe("src/lib 的分层边界（规范 §18.3）", () => {
         const matches = [
           ...src.matchAll(/from\s+["'](?<spec>[^"']+)["']/g),
           ...src.matchAll(/import\s*\(\s*["'](?<spec>[^"']+)["']\s*\)/g),
-        ].map((m) => m.groups?.spec);
+        ].map((m) => m.groups?.["spec"]);
         for (const spec of matches) {
           if (typeof spec !== "string") {
             continue;

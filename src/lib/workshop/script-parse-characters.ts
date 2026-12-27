@@ -13,10 +13,10 @@ export type ParsedCharacterDraft = {
   costume: string;
   name: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  params?: Record<string, unknown>;
+  params?: Record<string, unknown> | undefined;
   personality: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  skillSlug?: string;
+  skillSlug?: string | undefined;
   styleTags: Array<string>;
   temperament: string;
 };
@@ -83,7 +83,7 @@ export function parseCharacterEntries(markdown: string): Array<ParsedCharacterDr
     if (!m) {
       continue;
     }
-    for (const seg of (m.groups?.character ?? "").split(ENTRY_SPLIT_RE)) {
+    for (const seg of (m.groups?.["character"] ?? "").split(ENTRY_SPLIT_RE)) {
       const draft = parseCharacterEntry(seg);
       if (!draft) {
         continue;

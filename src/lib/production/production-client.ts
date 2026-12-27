@@ -48,7 +48,7 @@ export type ProductionPushResult = "written" | "stale" | "failed";
 export type ProductionData = ProductionPayload & {
   /** 服务端这一行的版本时刻（ISO 串，`production.updatedAt` 原值，#5221 / #5147）。
    *  自动保存把它当 `ifUpdatedAt` 带回去，服务端据此做乐观并发（CAS）。 */
-  updatedAt?: string;
+  updatedAt?: string | undefined;
 };
 
 /** 服务端时间戳 → ISO 串：`undefined` / 非法值不参与 CAS。 */
@@ -72,17 +72,17 @@ function toIsoTimestamp(raw: unknown): string | undefined {
 function normalizeProductionData(raw: Record<string, unknown>): ProductionData {
   return {
     ...raw,
-    characters: Array.isArray(raw.characters) ? raw.characters : [],
-    logline: typeof raw.logline === "string" ? raw.logline : "",
-    output: normalizeFilmOutputSpec(raw.output),
-    progress: normalizeProductionProgress(raw.progress),
-    scenes: Array.isArray(raw.scenes) ? raw.scenes : [],
-    scriptMarkdown: typeof raw.scriptMarkdown === "string" ? raw.scriptMarkdown : "",
-    shots: Array.isArray(raw.shots) ? raw.shots : [],
-    title: typeof raw.title === "string" ? raw.title : "",
-    tone: typeof raw.tone === "string" ? raw.tone : "",
-    type: typeof raw.type === "string" ? raw.type : "",
-    updatedAt: toIsoTimestamp(raw.updatedAt),
+    characters: Array.isArray(raw["characters"]) ? raw["characters"] : [],
+    logline: typeof raw["logline"] === "string" ? raw["logline"] : "",
+    output: normalizeFilmOutputSpec(raw["output"]),
+    progress: normalizeProductionProgress(raw["progress"]),
+    scenes: Array.isArray(raw["scenes"]) ? raw["scenes"] : [],
+    scriptMarkdown: typeof raw["scriptMarkdown"] === "string" ? raw["scriptMarkdown"] : "",
+    shots: Array.isArray(raw["shots"]) ? raw["shots"] : [],
+    title: typeof raw["title"] === "string" ? raw["title"] : "",
+    tone: typeof raw["tone"] === "string" ? raw["tone"] : "",
+    type: typeof raw["type"] === "string" ? raw["type"] : "",
+    updatedAt: toIsoTimestamp(raw["updatedAt"]),
   };
 }
 
@@ -99,7 +99,7 @@ function normalizeProductionData(raw: Record<string, unknown>): ProductionData {
 export async function pushProduction(
   projectId: string,
   payload: ProductionWrite,
-  opts: { expectedUpdatedAt?: string; onStale?: () => void } = {},
+  opts: { expectedUpdatedAt?: string | undefined; onStale?: () => void } = {},
 ): Promise<ProductionPushResult> {
   if (!projectId) {
     return "failed";
@@ -120,7 +120,7 @@ export async function pushProduction(
     const body: unknown = await res.json().catch(() => null);
     /* `stale` 是服务端的一句读数（「库已被别人改过，整片写我没做」），
      * HTTP 仍是 200 —— 与草稿镜像 ifNewer 同形状（#4023）。 */
-    const stale = isRecord(body) && body.stale === true;
+    const stale = isRecord(body) && body["stale"] === true;
     if (stale) {
       opts.onStale?.();
       return "stale";
@@ -152,8 +152,8 @@ export async function fetchProductionOutcome(projectId: string): Promise<Product
       return { ok: false };
     }
     const data: unknown = await res.json();
-    if (isRecord(data) && data.exists === true && isRecord(data.production)) {
-      return { ok: true, production: normalizeProductionData(data.production) };
+    if (isRecord(data) && data["exists"] === true && isRecord(data["production"])) {
+      return { ok: true, production: normalizeProductionData(data["production"]) };
     }
     return { ok: true, production: null };
   } catch {

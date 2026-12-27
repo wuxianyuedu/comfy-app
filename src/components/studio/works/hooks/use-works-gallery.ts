@@ -1,12 +1,10 @@
 "use client";
-
 // ── 「所有项目」屏逻辑层（规范 17 §17.2 第②层）──
 // 取数走 listProjectsWithServer() 并集，删除走 deleteProjectEverywhere()。
 // ISSUE #4765 起**只显示服务端已有的项目**（origin ≠ local）：本地还没推上去的
 // 草稿不再列出（新建入口已改为「先命名、确认后再创建」，创建即推服务端，
 // 首推成功会广播事件让本屏取回这一行）。拉取失败 serverOk=false，视图给一句
 // 降级说明，而不是把空列表说成「没有项目」。
-
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";

@@ -8,7 +8,6 @@
  * 路径）与运行时失败（issues 为空数组）同形。 */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { checkContract } from "~/lib/codefilm/qa-rules";
 import { contractToShots } from "~/lib/codefilm/contract-to-shots";

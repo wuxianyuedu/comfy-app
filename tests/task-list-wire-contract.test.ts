@@ -146,7 +146,7 @@ describe("createdAt 经 superjson 仍是 Date → 历史面板镜像照常收行
     const rows = await wireRows();
     expect(rows.length).toBeGreaterThan(0);
     /* 线上形状自证：superjson 往返后 createdAt 真的是 Date（不是字符串）。 */
-    expect(rows[0]!.createdAt).toBeInstanceOf(Date);
+    expect(rows[0]!["createdAt"]).toBeInstanceOf(Date);
     for (const row of rows) {
       /* parse 失败即抛（等价断言），规避 no-conditional-expect。 */
       expect(historyTaskRowSchema.parse(row).createdAt).not.toBe("");
@@ -167,15 +167,15 @@ describe("createdAt 经 superjson 仍是 Date → 历史面板镜像照常收行
 describe("视频落点这一列只有服务端答得了", () => {
   it("封面是预览图时，cover / mediaType 都答不出视频在哪，videoPath 答得出", async () => {
     const [videoRow] = await wireRows();
-    expect(videoRow?.id).toBe(VIDEO_TASK_ID);
-    expect(videoRow?.cover).toBe(COVER_PATH);
-    expect(videoRow?.mediaType).toBe("image");
-    expect(videoRow?.videoPath).toBe(VIDEO_PATH);
+    expect(videoRow?.["id"]).toBe(VIDEO_TASK_ID);
+    expect(videoRow?.["cover"]).toBe(COVER_PATH);
+    expect(videoRow?.["mediaType"]).toBe("image");
+    expect(videoRow?.["videoPath"]).toBe(VIDEO_PATH);
   });
 
   it("没有视频产出行的任务 → videoPath 为 null（不是缺键、也不是空串）", async () => {
     const rows = await wireRows();
-    const imageRow = rows.find((row) => row.id === IMAGE_TASK_ID);
+    const imageRow = rows.find((row) => row["id"] === IMAGE_TASK_ID);
     expect(imageRow).toMatchObject({ videoPath: null });
   });
 });
@@ -207,7 +207,7 @@ describe("fetchVideoTasks（真 router → 传输 → 客户端）", () => {
     const rows = await wireRows();
     const stripped = rows.map((row) => {
       const copy = { ...row };
-      delete copy.videoPath;
+      delete copy["videoPath"];
       return copy;
     });
     expect(parseVideoRows(stripped)).toEqual([]);
@@ -215,7 +215,7 @@ describe("fetchVideoTasks（真 router → 传输 → 客户端）", () => {
 
   it("行缺合法 id（非法形状）→ 丢弃那一行，而不是把 undefined 硬塞给视图", async () => {
     const rows = await wireRows();
-    const videoRow = rows.find((row) => row.id === VIDEO_TASK_ID)!;
+    const videoRow = rows.find((row) => row["id"] === VIDEO_TASK_ID)!;
     /* 同一条任务再来一份「id 是数字」的：它必须被丢掉，而合法那行照常留下 ——
      * 只断「少了一行」不够，还要断留下的是哪一行（否则丢错人也绿）。 */
     const broken = { ...videoRow, id: 42 };

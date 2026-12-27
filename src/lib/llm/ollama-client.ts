@@ -20,9 +20,9 @@ export type OllamaProbe = { models: Array<OllamaModel>; up: true } | { up: false
 function isOllamaModel(value: unknown): value is OllamaModel {
   return (
     isRecord(value) &&
-    typeof value.name === "string" &&
-    typeof value.size === "number" &&
-    typeof value.modified_at === "string"
+    typeof value["name"] === "string" &&
+    typeof value["size"] === "number" &&
+    typeof value["modified_at"] === "string"
   );
 }
 
@@ -54,7 +54,7 @@ export async function probeOllama(baseUrl: string): Promise<OllamaProbe> {
        * 模型下拉框渲染成空的 <select>，用户以为自己没装模型。 */
       return { up: false };
     }
-    const models = isRecord(body) ? body.models : undefined;
+    const models = isRecord(body) ? body["models"] : undefined;
     return {
       up: true,
       models: Array.isArray(models) ? models.filter(isOllamaModel) : [],

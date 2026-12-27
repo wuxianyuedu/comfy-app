@@ -314,8 +314,8 @@ describe("advanceRunLoop", () => {
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
     expect(characters[0]).toMatchObject({ appearance: "银发", costume: "黑风衣", rev: 2 });
-    expect(characters[0]?.portraitUrl).toBeUndefined();
-    expect(characters[0]?.portraits).toBeUndefined();
+    expect(characters[0]?.["portraitUrl"]).toBeUndefined();
+    expect(characters[0]?.["portraits"]).toBeUndefined();
     expect(normalizeProductionRun(row!.run).characterRefsDone).toBe(false);
   });
 
@@ -345,7 +345,7 @@ describe("advanceRunLoop", () => {
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
-    expect(characters[0]?.portraitUrl).toBe("/api/generated/shot.png");
+    expect(characters[0]?.["portraitUrl"]).toBe("/api/generated/shot.png");
     expect(normalizeProductionRun(row!.run).characterRefsDone).toBe(true);
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(1);
   });
@@ -366,9 +366,9 @@ describe("advanceRunLoop", () => {
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(2);
     expect(shots[0]).toMatchObject({ index: 1, status: "idle", rev: 0 });
-    expect(String(shots[0]?.prompt)).toContain("日景");
+    expect(String(shots[0]?.["prompt"])).toContain("日景");
     expect(shots[0]).toMatchObject({ cameraMove: "static", dialogue: "走", duration: 4 });
-    expect(shots[0]?.characterIds).toEqual(["c1"]);
+    expect(shots[0]?.["characterIds"]).toEqual(["c1"]);
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("storyboard");
   });
 
@@ -390,7 +390,7 @@ describe("advanceRunLoop", () => {
     if (!isRecord(firstArg)) {
       throw new TypeError("生图参数不是对象");
     }
-    const firstSeed = firstArg.seed;
+    const firstSeed = firstArg["seed"];
     expect(typeof firstSeed).toBe("number");
     expect(Number.isFinite(firstSeed)).toBe(true);
     const shotRows = row?.shots;
@@ -431,7 +431,7 @@ describe("advanceRunLoop", () => {
     if (!isRecord(seedArgSource)) {
       throw new TypeError("生图参数不是对象");
     }
-    const seedArg = seedArgSource.seed;
+    const seedArg = seedArgSource["seed"];
     expect(typeof seedArg).toBe("number");
     expect(Number.isFinite(seedArg)).toBe(true);
   });
@@ -704,7 +704,7 @@ describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () =
     const row = await readRow();
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
-    expect(shots.some((item) => item.id === "old")).toBe(false); // 旧分镜被新剧本的分镜覆盖
+    expect(shots.some((item) => item["id"] === "old")).toBe(false); // 旧分镜被新剧本的分镜覆盖
     const run = normalizeProductionRun(row!.run);
     expect(run.storyboardScriptDigest).toBe(scriptDigestOf(revised));
   });

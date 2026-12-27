@@ -266,7 +266,7 @@ function declaredVariant(src, from, to) {
   const m = /\bvariant\s*=\s*(?:"(?<a>[^"]*)"|'(?<b>[^']*)'|\{\s*"(?<c>[^"]*)"\s*\})/.exec(
     src.slice(from, to),
   );
-  const name = m?.groups?.a ?? m?.groups?.b ?? m?.groups?.c;
+  const name = m?.groups?.["a"] ?? m?.groups?.["b"] ?? m?.groups?.["c"];
   return name ? [name] : null;
 }
 

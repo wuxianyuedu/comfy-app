@@ -41,19 +41,19 @@ export function readCreatedPullNumber(json) {
     return { number: null, via: null };
   }
   /* ① 成功响应：data.number（readPullVerdict 认的同一个键）。 */
-  const created = toPullNumber(data.number);
+  const created = toPullNumber(data["number"]);
   if (created !== null) {
     return { number: created, via: "created" };
   }
   /* ② 已有开放 PR：errcode 必须是 2009003，号只在 errparam.number。
    * 先判 errcode 再看 errparam —— 别的拒绝（如 2000003 body too long）即使
    * 带 errparam 也不许当成 PR 号。errcode 数字 / 数字字符串都认（平台两者都出现过）。 */
-  const errcode = json?.errcode ?? data.errcode;
+  const errcode = json?.errcode ?? data["errcode"];
   if (Number(errcode) !== PR_ALREADY_OPEN_ERRCODE) {
     return { number: null, via: null };
   }
   const errparam = /** @type {{number?: unknown} | null} */ (
-    data.errparam && typeof data.errparam === "object" ? data.errparam : null
+    data["errparam"] && typeof data["errparam"] === "object" ? data["errparam"] : null
   );
   const reused = errparam ? toPullNumber(errparam.number) : null;
   if (reused === null) {

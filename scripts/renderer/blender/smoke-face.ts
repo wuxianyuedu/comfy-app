@@ -9,7 +9,7 @@ import { renderBlender } from "../../../src/server/codefilm/render-blender-core"
 
 const FRAMES = 24;
 const SIZE = "480x270";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "smoke-face"));
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "smoke-face"));
 const SAMPLE_SECOND = 0.9;
 const PIXEL_DELTA = 32;
 const MIN_CHANGED_PIXELS = 80;
@@ -115,7 +115,7 @@ function diffPixels(a: Buffer, b: Buffer): { changed: number; max: number } {
 }
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write("FACE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时属正常）\n");
     return;

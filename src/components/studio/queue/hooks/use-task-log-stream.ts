@@ -20,7 +20,7 @@ export type TaskLogStreamState = {
   /** 已收到的日志（新在后，已按上限截尾）。 */
   logs: Array<TaskLogEntry>;
   /** 终态落定信息；null = 还没落定（排队 / 在跑）。 */
-  settled: { message?: string; ok: boolean } | null;
+  settled: { message?: string | undefined; ok: boolean } | null;
   /** 收到过进度帧吗：排队中的任务开跑后，徽标从「排队中」翻「运行中」用。 */
   started: boolean;
 };
@@ -28,7 +28,7 @@ export type TaskLogStreamState = {
 export function useTaskLogStream(taskId: string | null): TaskLogStreamState {
   const [logs, setLogs] = useState<Array<TaskLogEntry>>([]);
   const [settled, setSettled] = useState<{
-    message?: string;
+    message?: string | undefined;
     ok: boolean;
   } | null>(null);
   const [started, setStarted] = useState(false);

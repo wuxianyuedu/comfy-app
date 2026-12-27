@@ -135,16 +135,16 @@ const INSTALLER_EXTENSIONS = new Set([".exe", ".msi"]);
  * @returns {{ok:true, token:string, repo:string, endpoint:string, runId:string, sha:string, bundleDir:string, portable:string, shellExe:string, targetCommitish:string} | {ok:false, reasons:string[]}}
  */
 export function resolveDesktopRelayContext(env) {
-  const token = String(env.CNB_RELEASE_TOKEN ?? "").trim();
-  const repo = String(env.CNB_REPO_SLUG ?? "").trim();
-  const endpoint = String(env.CNB_API_ENDPOINT || "https://api.cnb.cool").replace(/\/+$/u, "");
-  const runId = String(env.GITHUB_RUN_ID ?? "").trim();
-  const sha = String(env.GITHUB_SHA ?? "").trim();
-  const bundleDir = String(env.DESKTOP_BUNDLE_DIR || "src-tauri/target/release/bundle").trim();
-  const portable = String(env.DESKTOP_PORTABLE || "portable/ComfyAPP-portable.zip").trim();
-  const shellExe = String(env.DESKTOP_SHELL_EXE || "src-tauri/target/release/app.exe").trim();
+  const token = String(env["CNB_RELEASE_TOKEN"] ?? "").trim();
+  const repo = String(env["CNB_REPO_SLUG"] ?? "").trim();
+  const endpoint = String(env["CNB_API_ENDPOINT"] || "https://api.cnb.cool").replace(/\/+$/u, "");
+  const runId = String(env["GITHUB_RUN_ID"] ?? "").trim();
+  const sha = String(env["GITHUB_SHA"] ?? "").trim();
+  const bundleDir = String(env["DESKTOP_BUNDLE_DIR"] || "src-tauri/target/release/bundle").trim();
+  const portable = String(env["DESKTOP_PORTABLE"] || "portable/ComfyAPP-portable.zip").trim();
+  const shellExe = String(env["DESKTOP_SHELL_EXE"] || "src-tauri/target/release/app.exe").trim();
   /* 建 nightly tag 的 target_commitish：缺省默认分支，env 可覆盖（不用 GITHUB_SHA，见文件头）。 */
-  const targetCommitish = String(env.CNB_RELEASE_TARGET ?? "").trim() || MASTER_REF;
+  const targetCommitish = String(env["CNB_RELEASE_TARGET"] ?? "").trim() || MASTER_REF;
   /** @type {string[]} */
   const reasons = [];
   if (!token) {
@@ -345,7 +345,7 @@ function unwrap(json) {
   if (!isRecord(json)) {
     return null;
   }
-  return isRecord(json.data) ? json.data : json;
+  return isRecord(json["data"]) ? json["data"] : json;
 }
 
 /**
@@ -359,7 +359,7 @@ export async function ensureRelease(io, meta) {
   const api = `${io.ctx.endpoint}/${io.ctx.repo}`;
   const byTag = await jsonRequest(io, "GET", `${api}/-/releases/tags/${RELEASE_TAG}`);
   if (byTag.ok) {
-    const id = String(unwrap(byTag.json)?.id ?? "");
+    const id = String(unwrap(byTag.json)?.["id"] ?? "");
     if (id) {
       return { created: false, id, ok: true };
     }
@@ -395,7 +395,7 @@ export async function ensureRelease(io, meta) {
       ok: false,
     };
   }
-  const id = String(unwrap(created.json)?.id ?? "");
+  const id = String(unwrap(created.json)?.["id"] ?? "");
   if (!id) {
     return { detail: "创建 Release 成功但回话没有 id 字段", ok: false };
   }
@@ -421,7 +421,7 @@ export async function ensureRelease(io, meta) {
  * 拖慢，还把「令牌缺 scope」读成「网络不好」。重试退避取公共表前两项，`io.sleep` 可注入，
  * 用例不必真等。
  *
- * @param {{fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:(ms:number)=>Promise<void>, maxAttempts?:number}} io
+ * @param {{fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:((ms:number)=>Promise<void>) | undefined, maxAttempts?:number | undefined}} io
  * @param {{uploadUrl:string, absPath:string, bytes:number, assetName:string}} job
  * @returns {Promise<{ok:true} | {ok:false, detail:string}>}
  */
@@ -477,7 +477,7 @@ export async function putAsset(io, job) {
 /**
  * 上传单个成品：取上传地址 → PUT → 确认。三步任一失败即返回失败（不假装送达）。
  *
- * @param {{ctx:{endpoint:string,repo:string,token:string}, fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:(ms:number)=>Promise<void>, maxAttempts?:number}} io
+ * @param {{ctx:{endpoint:string,repo:string,token:string}, fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:((ms:number)=>Promise<void>) | undefined, maxAttempts?:number | undefined}} io
  * @param {string} releaseId
  * @param {BundleFile} file
  * @returns {Promise<{ok:true, assetName:string, bytes:number} | {ok:false, detail:string}>}
@@ -491,8 +491,8 @@ export async function uploadAsset(io, releaseId, file) {
     return { detail: `取上传地址失败（HTTP ${String(got.status)}）：${got.detail}`, ok: false };
   }
   const info = unwrap(got.json);
-  const uploadUrl = String(info?.upload_url ?? "");
-  const parsed = parseVerifyUrl(String(info?.verify_url ?? ""));
+  const uploadUrl = String(info?.["upload_url"] ?? "");
+  const parsed = parseVerifyUrl(String(info?.["verify_url"] ?? ""));
   if (!uploadUrl || !parsed) {
     return {
       detail: "上传地址回话缺 upload_url / verify_url（或 verify_url 拆不出 token/path）",

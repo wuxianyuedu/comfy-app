@@ -59,20 +59,20 @@ function isShot(value: unknown): value is Shot {
     return false;
   }
   return (
-    typeof value.id === "string" &&
-    value.id !== "" &&
-    typeof value.index === "number" &&
-    Number.isInteger(value.index) &&
-    typeof value.sceneId === "string" &&
-    typeof value.sceneHeading === "string" &&
-    typeof value.shotType === "string" &&
-    typeof value.description === "string" &&
-    Array.isArray(value.characterIds) &&
-    value.characterIds.every((id) => typeof id === "string") &&
-    typeof value.status === "string" &&
-    typeof value.prompt === "string" &&
-    typeof value.negativePrompt === "string" &&
-    isPlainRecord(value.params)
+    typeof value["id"] === "string" &&
+    value["id"] !== "" &&
+    typeof value["index"] === "number" &&
+    Number.isInteger(value["index"]) &&
+    typeof value["sceneId"] === "string" &&
+    typeof value["sceneHeading"] === "string" &&
+    typeof value["shotType"] === "string" &&
+    typeof value["description"] === "string" &&
+    Array.isArray(value["characterIds"]) &&
+    value["characterIds"].every((id) => typeof id === "string") &&
+    typeof value["status"] === "string" &&
+    typeof value["prompt"] === "string" &&
+    typeof value["negativePrompt"] === "string" &&
+    isPlainRecord(value["params"])
   );
 }
 

@@ -350,7 +350,6 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     /* 下一次查询恢复成功（模拟服务恢复），点重试后应重发并恢复真实引用数。 */
     setBehavior({
       references: [{ id: "w1", name: "角色三视图" }],
-      referencesError: undefined,
     });
     fireEvent.click(within(detail).getByRole("button", { name: "重试" }));
     await waitFor(() => expect(within(detail).getByText("角色三视图")).toBeInTheDocument(), {

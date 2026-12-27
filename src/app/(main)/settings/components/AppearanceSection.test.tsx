@@ -37,7 +37,7 @@ afterEach(cleanup);
 /** 本分区只读 `theme` / `setTheme` 两格；接口其余成员与本节无关，替身里缺席。
  *  用谓词收窄而不是断言：先确认拿到的是对象、且这两格确实在。 */
 function isAppearanceController(v: unknown): v is ReadySettingsPageController {
-  return isRecord(v) && typeof v.theme === "string" && typeof v.setTheme === "function";
+  return isRecord(v) && typeof v["theme"] === "string" && typeof v["setTheme"] === "function";
 }
 
 function controller(theme: "light" | "dark", setTheme = vi.fn()): ReadySettingsPageController {

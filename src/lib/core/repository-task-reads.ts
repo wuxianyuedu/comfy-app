@@ -6,14 +6,10 @@
  * 「工厂 + 段对象」形态搬出来（同 `repository-task-impl` 的 `createQueueScanSection`）：
  * 类里留一份 delegate，调用方视角不动。
  */
-
 import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
-
 import { task } from "~/server/db/schema";
 import { taskListWhere } from "./repository-task-filter";
-
 import type { TaskRepoDb } from "./repository-task-impl-types";
-
 /** 段工厂产出的读侧形状：类里用 `Parameters` / `ReturnType` 反推签名并委托。 */
 export type TaskReads = ReturnType<typeof createTaskReadsSection>;
 
@@ -22,13 +18,8 @@ export function createTaskReadsSection(db: TaskRepoDb) {
   return {
     async countByUser(
       userId: string,
-      opts?: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
-        q?: string;
-        statusList?: Array<string>;
-      },
+      // oxfmt-ignore
+      opts?: { dateFrom?: string; dateTo?: string; projectId?: string | undefined; q?: string; statusList?: Array<string> | undefined; },
     ): Promise<number> {
       const rows = await db
         .select({ count: sql<number>`count(*)` })
@@ -41,13 +32,8 @@ export function createTaskReadsSection(db: TaskRepoDb) {
      *  与 listByUser 同一套过滤）——不是「已拉取的行」的计数。 */
     async countByStatusByUser(
       userId: string,
-      opts?: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
-        q?: string;
-        statusList?: Array<string>;
-      },
+      // oxfmt-ignore
+      opts?: { dateFrom?: string; dateTo?: string; projectId?: string | undefined; q?: string; statusList?: Array<string> | undefined; },
       /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
        *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
       since?: Date,
@@ -73,9 +59,9 @@ export function createTaskReadsSection(db: TaskRepoDb) {
     async countStatusesWithToday(
       userId: string,
       opts: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
         q?: string;
         statusList?: Array<string>;
       },

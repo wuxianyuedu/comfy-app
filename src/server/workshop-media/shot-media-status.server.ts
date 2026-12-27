@@ -58,7 +58,7 @@ function filmTaskStatus(
     return { taskId, status: "succeeded", pending: false, url };
   }
   if (target.status === "FAILED" || target.status === "TIMEOUT") {
-    const reason = asRecord(target.params)?.videoError;
+    const reason = asRecord(target.params)?.["videoError"];
     return {
       taskId,
       status: "failed",
@@ -73,7 +73,7 @@ function filmTaskStatus(
 }
 
 /** 镜头视频生成状态（含旧任务句柄的兼容字段）。 */
-export type ShotVideoStatus = MediaTaskStatus & { pending?: boolean; url?: string };
+export type ShotVideoStatus = MediaTaskStatus & { pending?: boolean; url?: string | undefined };
 
 function taskStatusOf(status: string): MediaTaskStatus["status"] {
   if (status === "SUCCEEDED") {
@@ -112,7 +112,7 @@ async function taskClipStatus(taskId: string): Promise<ShotVideoStatus> {
   }
   const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
   const first = asRecord(images[0]);
-  const url = typeof first?.localPath === "string" ? first.localPath : undefined;
+  const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
   return {
     taskId,
     status: taskStatusOf(row.status),

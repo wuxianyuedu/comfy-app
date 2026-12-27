@@ -149,9 +149,9 @@ export async function execReviewCharacters(
   if (Array.isArray(row.characters)) {
     for (const item of row.characters) {
       const rec = asRecord(item);
-      if (rec !== null && typeof rec.id === "string") {
-        const rev = typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0;
-        revById.set(rec.id, rev);
+      if (rec !== null && typeof rec["id"] === "string") {
+        const rev = typeof rec["rev"] === "number" && Number.isFinite(rec["rev"]) ? rec["rev"] : 0;
+        revById.set(rec["id"], rev);
       }
     }
   }

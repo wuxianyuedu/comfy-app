@@ -6,10 +6,10 @@
 
 export type CodeFilmStartInput = {
   contract?: unknown;
-  filmId?: string;
-  projectId?: string;
-  title?: string;
-  userId?: string | null;
+  filmId?: string | undefined;
+  projectId?: string | undefined;
+  title?: string | undefined;
+  userId?: string | null | undefined;
 };
 
 export type CodeFilmStartShot = {
@@ -52,9 +52,9 @@ export type CodeFilmStatusResult = {
 };
 
 export type CodeFilmCancelInput = {
-  filmId?: string;
-  renderId?: string;
-  userId?: string | null;
+  filmId?: string | undefined;
+  renderId?: string | undefined;
+  userId?: string | null | undefined;
 };
 
 export type CodeFilmCancelResult = {
@@ -87,14 +87,14 @@ export type CodeFilmResult = {
 
 export type CodeFilmStatusInput = {
   filmId: string;
-  userId?: string | null;
-  wait?: boolean;
-  waitSeconds?: number;
+  userId?: string | null | undefined;
+  wait?: boolean | undefined;
+  waitSeconds?: number | undefined;
 };
 
 export type CodeFilmResultInput = {
   filmId: string;
-  userId?: string | null;
+  userId?: string | null | undefined;
 };
 
 export type CodeFilmExecutor = {

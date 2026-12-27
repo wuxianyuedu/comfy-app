@@ -51,10 +51,10 @@ function runArgs(args: Array<string>) {
 }
 
 function headlineOf(value: unknown): string {
-  if (!isRecord(value) || typeof value.headline !== "string") {
+  if (!isRecord(value) || typeof value["headline"] !== "string") {
     throw new Error("输出缺 headline");
   }
-  return value.headline;
+  return value["headline"];
 }
 
 function snapshotFile(snapshot: unknown): string {

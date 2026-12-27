@@ -3,7 +3,6 @@
  * 从服务端富化的 `workflowIO` + 模式契约构建条目清单，并把历史键（老版本的
  * entryId）读回成现行条目。纯派生：只读入参，不碰 IO。
  */
-
 import {
   exposedClassOf,
   exposedParamDisplayLabel,
@@ -19,7 +18,6 @@ import {
   pinFamily,
   sizeSubLabel,
 } from "./workflow-param-classes";
-
 /** 分类键的运行时判据（契约 / 持久化来的字符串可能是历史遗留的未知值）。 */
 function isParamClass(value: string): value is ParamClass {
   return Object.hasOwn(CLASS_FAMILY, value);
@@ -57,7 +55,7 @@ export function buildParamEntries(
      *  必须传的情形：模式契约被用户改过（契约编辑器里标「已改」）。内置默认只是
      *  「没改过时」的回落 —— 拿它当口径会让画布多列出契约里没有的口（用户报的
      *  「画布上有时长，模式契约里没有」），也会漏掉用户在契约里**新增**的口。 */
-    contractIds?: ReadonlyArray<string>;
+    contractIds?: ReadonlyArray<string> | undefined;
     mode?: string | null;
   },
 ): Array<ParamEntry> {

@@ -382,7 +382,7 @@ function buildDescription(
  */
 export function generateCharacterRoster(options: {
   count: number;
-  seed?: number;
+  seed?: number | undefined;
 }): Array<RosterCharacter> {
   const count = clampInt(Math.floor(options.count), ROSTER_COUNT_MIN, ROSTER_COUNT_MAX);
   const rng = mulberry32(options.seed ?? 20_261_125);

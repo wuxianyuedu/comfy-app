@@ -34,13 +34,13 @@ export const E2E_PREFLIGHT_ENV_KEY = "E2E_PREFLIGHT";
  * @returns {"dev" | "start"}
  */
 export function readServerMode(env = process.env) {
-  const explicit = String(env.COMFY_E2E_SERVER ?? "")
+  const explicit = String(env["COMFY_E2E_SERVER"] ?? "")
     .trim()
     .toLowerCase();
   if (explicit === "dev" || explicit === "start") {
     return explicit;
   }
-  return env.CI || env.PNPM_START ? "start" : "dev";
+  return env["CI"] || env["PNPM_START"] ? "start" : "dev";
 }
 
 /**

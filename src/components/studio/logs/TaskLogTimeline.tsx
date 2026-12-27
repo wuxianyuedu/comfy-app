@@ -94,7 +94,7 @@ const DefaultLogRow = ({
 }: {
   log: TaskLogEntry;
   query: string;
-  rowTestId?: string;
+  rowTestId?: string | undefined;
 }) => {
   return (
     <div

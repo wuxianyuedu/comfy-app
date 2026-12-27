@@ -107,6 +107,6 @@ test.describe("新建项目后的上下文在刷新后仍成立 @critical", () =
         : null;
     });
     expect(projects).not.toBeNull();
-    expect(projects!.some((p) => p.id === stored.active)).toBe(true);
+    expect(projects!.some((p) => p["id"] === stored.active)).toBe(true);
   });
 });

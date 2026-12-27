@@ -10,7 +10,7 @@ import { LogIn } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 
-export const SubgraphEnterFooter = ({ onEnter }: { onEnter?: () => void }) => {
+export const SubgraphEnterFooter = ({ onEnter }: { onEnter?: (() => void) | undefined }) => {
   if (!onEnter) {
     return null;
   }

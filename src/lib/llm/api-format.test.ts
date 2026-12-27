@@ -74,7 +74,7 @@ describe("buildChatRequest —— chat-completions", () => {
       baseInput({ apiKey: "sk-1", stream: true, maxTokens: 2048, temperature: 0.2 }),
     );
     expect(req.url).toBe("https://platform.agnes-ai.com/v1/chat/completions");
-    expect(req.headers.Authorization).toBe("Bearer sk-1");
+    expect(req.headers["Authorization"]).toBe("Bearer sk-1");
     expect(req.body).toEqual({
       model: "claude-sonnet-4",
       messages: [{ role: "user", content: "你好" }],
@@ -125,7 +125,7 @@ describe("buildChatRequest —— chat-completions", () => {
       },
     ];
     const remote = buildChatRequest(baseInput({ messages }));
-    expect(remote.body.messages).toEqual([
+    expect(remote.body["messages"]).toEqual([
       {
         role: "user",
         content: [
@@ -137,7 +137,7 @@ describe("buildChatRequest —— chat-completions", () => {
     ]);
 
     const local = buildChatRequest(baseInput({ messages, local: true }));
-    expect(local.body.messages).toEqual([
+    expect(local.body["messages"]).toEqual([
       {
         role: "user",
         content: "看这张\n还有这张",
@@ -156,9 +156,9 @@ describe("buildChatRequest —— chat-completions", () => {
       { role: "tool", content: "结果", tool_call_id: "c1" },
     ];
     const req = buildChatRequest(baseInput({ messages, responseFormatJson: true, tools: [tool] }));
-    expect(req.body.response_format).toEqual({ type: "json_object" });
-    expect(req.body.tools).toEqual([tool]);
-    expect(req.body.messages).toEqual([
+    expect(req.body["response_format"]).toEqual({ type: "json_object" });
+    expect(req.body["tools"]).toEqual([tool]);
+    expect(req.body["messages"]).toEqual([
       {
         role: "assistant",
         content: "",
@@ -209,7 +209,7 @@ describe("buildChatRequest —— anthropic-messages", () => {
       }),
     );
     expect(req.body).not.toHaveProperty("system");
-    expect(req.body.messages).toEqual([{ role: "assistant", content: [] }]);
+    expect(req.body["messages"]).toEqual([{ role: "assistant", content: [] }]);
   });
 
   it("图块用 source.url；assistant 的 tool_calls 翻成 tool_use；tool 结果是 tool_result 块", () => {
@@ -233,7 +233,7 @@ describe("buildChatRequest —— anthropic-messages", () => {
         ],
       }),
     );
-    expect(req.body.messages).toEqual([
+    expect(req.body["messages"]).toEqual([
       {
         role: "user",
         content: [{ type: "image", source: { type: "url", url: "https://img/a.png" } }],
@@ -256,7 +256,7 @@ describe("buildChatRequest —— anthropic-messages", () => {
 
   it("tools 翻成 name / description / input_schema", () => {
     const req = buildChatRequest(baseInput({ format: "anthropic-messages", tools: [tool] }));
-    expect(req.body.tools).toEqual([
+    expect(req.body["tools"]).toEqual([
       {
         name: "lookup",
         description: "查资料",
@@ -280,7 +280,7 @@ describe("buildChatRequest —— responses", () => {
       }),
     );
     expect(req.url).toBe("https://platform.agnes-ai.com/v1/responses");
-    expect(req.headers.Authorization).toBe("Bearer sk-r");
+    expect(req.headers["Authorization"]).toBe("Bearer sk-r");
     expect(req.body).toEqual({
       model: "claude-sonnet-4",
       max_output_tokens: 2048,
@@ -307,7 +307,7 @@ describe("buildChatRequest —— responses", () => {
         ],
       }),
     );
-    expect(req.body.input).toEqual([
+    expect(req.body["input"]).toEqual([
       {
         role: "user",
         content: [
@@ -323,8 +323,8 @@ describe("buildChatRequest —— responses", () => {
     const req = buildChatRequest(
       baseInput({ format: "responses", responseFormatJson: true, tools: [tool] }),
     );
-    expect(req.body.text).toEqual({ format: { type: "json_object" } });
-    expect(req.body.tools).toEqual([
+    expect(req.body["text"]).toEqual({ format: { type: "json_object" } });
+    expect(req.body["tools"]).toEqual([
       {
         type: "function",
         name: "lookup",

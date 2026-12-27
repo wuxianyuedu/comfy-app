@@ -28,12 +28,12 @@ type StoredMessage = ReturnType<typeof record>;
 function isStoredMessage(v: unknown): v is StoredMessage {
   return (
     isPlainRecord(v) &&
-    typeof v.id === "string" &&
-    typeof v.kind === "string" &&
-    typeof v.title === "string" &&
-    typeof v.body === "string" &&
-    typeof v.time === "number" &&
-    typeof v.read === "boolean"
+    typeof v["id"] === "string" &&
+    typeof v["kind"] === "string" &&
+    typeof v["title"] === "string" &&
+    typeof v["body"] === "string" &&
+    typeof v["time"] === "number" &&
+    typeof v["read"] === "boolean"
   );
 }
 

@@ -291,7 +291,7 @@ export const codeFilmRouter = createTRPCRouter({
       }
       return codeFilmRepository.saveForUser(ctx.user.id, input.id, {
         contract,
-        projectId: input.projectId,
+        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
         title: input.title,
       });
     }),

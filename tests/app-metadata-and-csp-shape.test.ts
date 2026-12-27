@@ -164,9 +164,9 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
       readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),
     );
     const conf = isPlainRecord(raw) ? raw : {};
-    const app = isPlainRecord(conf.app) ? conf.app : {};
-    const security = isPlainRecord(app.security) ? app.security : {};
-    const csp = typeof security.csp === "string" ? security.csp : "";
+    const app = isPlainRecord(conf["app"]) ? conf["app"] : {};
+    const security = isPlainRecord(app["security"]) ? app["security"] : {};
+    const csp = typeof security["csp"] === "string" ? security["csp"] : "";
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");
     expect(csp).toContain("base-uri 'self'");

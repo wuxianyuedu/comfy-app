@@ -33,12 +33,12 @@ describe("服务端 Sentry 运行关联上下文（D4）", () => {
     if (!isRecord(captured.opts)) {
       return;
     }
-    expect(isRecord(captured.opts.initialScope)).toBe(true);
-    if (!isRecord(captured.opts.initialScope)) {
+    expect(isRecord(captured.opts["initialScope"])).toBe(true);
+    if (!isRecord(captured.opts["initialScope"])) {
       return;
     }
-    expect(captured.opts.initialScope.tags).toMatchObject({ app: "comfy-app-t3" });
-    expect(captured.opts.initialScope.user).toBeUndefined();
-    expect(captured.opts.sendDefaultPii).toBeUndefined();
+    expect(captured.opts["initialScope"]["tags"]).toMatchObject({ app: "comfy-app-t3" });
+    expect(captured.opts["initialScope"]["user"]).toBeUndefined();
+    expect(captured.opts["sendDefaultPii"]).toBeUndefined();
   });
 });

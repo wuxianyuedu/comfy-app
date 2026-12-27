@@ -11,8 +11,8 @@ import { CollapsedAnchorCylinder, CollapsedPortHandles } from "./FlowNodeCollaps
 import type { RawInputMeta, RawOutputMeta } from "../workflow/workflow-types";
 
 type SubgraphCollapsedAnchorsProps = {
-  connectedInputs?: Set<string>;
-  connectedOutputs?: Set<string>;
+  connectedInputs?: Set<string> | undefined;
+  connectedOutputs?: Set<string> | undefined;
   /** 纯连接型输入端口（已滤掉空标签行）。 */
   connInputs: Array<{ inp: RawInputMeta; label: string }>;
   /** 暴露的输出端口（已滤掉空标签行）。 */

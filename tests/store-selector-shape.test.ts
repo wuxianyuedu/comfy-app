@@ -45,7 +45,7 @@ function realStoreHooks(): Array<string> {
     for (const m of code.matchAll(
       /export\s+const\s+(?<hook>use[A-Za-z0-9_]+)\s*=\s*create(?:Store)?\s*[<(]/g,
     )) {
-      const name = m.groups?.hook ?? "";
+      const name = m.groups?.["hook"] ?? "";
       if (name !== "") {
         names.add(name);
       }
@@ -68,12 +68,12 @@ const ROSTER = path.join(ROOT, "scripts/lib/store-selector-hooks.mjs");
 function configuredHooks(file = ROSTER): Array<string> {
   const src = readFileSync(file, "utf8");
   const block = /STORE_SELECTOR_HOOKS = (?:Object\.freeze\()?\[(?<block>[\s\S]*?)\]/.exec(src)
-    ?.groups?.block;
+    ?.groups?.["block"];
   if (block === undefined || block === "") {
     return [];
   }
   return [...block.matchAll(/"(?<name>[^"]+)"/g)]
-    .map((m) => m.groups?.name ?? "")
+    .map((m) => m.groups?.["name"] ?? "")
     .filter((n) => n.length > 0)
     .sort();
 }
@@ -159,7 +159,7 @@ describe("③ selector 真的会响", () => {
       .split("\n")
       .filter((line) => line.includes("CallExpression[callee.name"))
       .map((line) => {
-        const body = /selector:\s*`(?<body>[^`]*)`/.exec(line)?.groups?.body ?? "";
+        const body = /selector:\s*`(?<body>[^`]*)`/.exec(line)?.groups?.["body"] ?? "";
         return body.replace('${STORE_SELECTOR_HOOKS.join("|")}', hooks);
       })
       .filter((s) => s.length > 0);

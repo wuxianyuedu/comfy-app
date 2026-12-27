@@ -137,7 +137,7 @@ describe("账与真实列宽一致（漂移判据）", () => {
     const css = sourceOf(path.join("app", "globals.css"));
     const declared = /--spacing-stage-rail:\s*(?<rem>\d+(?:\.\d+)?)rem/.exec(css);
     expect(declared, "globals.css 里找不到 --spacing-stage-rail 的 rem 刻度").not.toBeNull();
-    expect(Number(declared?.groups?.rem) * REM_PX).toBe(STAGE_RAIL_WIDTH_PX);
+    expect(Number(declared?.groups?.["rem"]) * REM_PX).toBe(STAGE_RAIL_WIDTH_PX);
   });
 
   it("工坊检查器列宽、列间距与内边距与网格模板一致", () => {
@@ -145,7 +145,7 @@ describe("账与真实列宽一致（漂移判据）", () => {
     /* 网格模板第三列就是检查器宽。 */
     const inspector = /_(?<width>[0-9.]+)px]/.exec(pipeline);
     expect(inspector, "找不到检查器列宽（网格模板第三列）").not.toBeNull();
-    expect(Number(inspector?.groups?.width)).toBe(INSPECTOR_WIDTH_PX);
+    expect(Number(inspector?.groups?.["width"])).toBe(INSPECTOR_WIDTH_PX);
     /* Tailwind `gap-5` = 1.25rem = 20px，两道列间距；`p-6` = 1.5rem = 24px，左右两侧。 */
     expect(pipeline).toContain("gap-5");
     expect(WORKSHOP_COLUMN_GAP_PX).toBe(20 * 2);

@@ -27,7 +27,7 @@ export const AspectMegapixelControl = ({
   visibilityMode,
   onVisibilityChange,
 }: {
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   group: AspectMegaGroup;
   mode?: string | null;
   narrow?: boolean;

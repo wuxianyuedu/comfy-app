@@ -36,7 +36,7 @@ export function buildResearchBatchTarget(
 }
 
 type RecipeFields = {
-  generationParams?: Record<string, string | undefined>;
+  generationParams?: Record<string, string | undefined> | undefined;
   modelName?: string;
   prompt?: string;
 };

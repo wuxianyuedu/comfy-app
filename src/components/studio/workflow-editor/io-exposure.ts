@@ -9,7 +9,7 @@ import { sanitizeComboLabel } from "~/components/studio/workflow/workflow-utils"
 /** 本地勾选态在显示名上真正携带的字段（作者的显式重命名 + 画布透传的类型，
  *  后者缺省时不该把富化类型盖掉）。 */
 export type ExposedLabelSource = {
-  label?: string;
+  label?: string | undefined;
   type?: string;
 };
 

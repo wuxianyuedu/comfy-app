@@ -170,8 +170,8 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
     fireEvent.click(screen.getByRole("button", { name: /加入资产库：甲服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
-    expect(dialog.dataset.taskId).toBe("task-local");
-    expect(dialog.dataset.candidate).toBe("");
+    expect(dialog.dataset["taskId"]).toBe("task-local");
+    expect(dialog.dataset["candidate"]).toBe("");
   });
 
   it("远端通道结果把 URL 作为候选送进入库弹窗", () => {
@@ -181,8 +181,8 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
     fireEvent.click(screen.getByRole("button", { name: /加入资产库：乙服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
-    expect(dialog.dataset.candidate).toBe("https://example.test/b.png");
-    expect(dialog.dataset.taskId).toBe("");
+    expect(dialog.dataset["candidate"]).toBe("https://example.test/b.png");
+    expect(dialog.dataset["taskId"]).toBe("");
   });
 
   it("失败卡按单条重试：默认分支调 retryOne，不再重跑整批（#6113）", () => {

@@ -54,7 +54,7 @@ export function issueNumbersFromText(text) {
   const out = [];
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(text ?? "").matchAll(/#\s?(?<issue>\d{2,})/g)) {
-    out.push(Number(m.groups?.issue));
+    out.push(Number(m.groups?.["issue"]));
   }
   return [...new Set(out)];
 }
@@ -351,11 +351,11 @@ export function fetchPullMergeProof({ run, slug, prNumber }) {
   }
   /* 标题喂 `pullTitleBody` 剥掉平台末尾拼的 `(#<PR号>)` 再念：编号空间是共用的，
    * 原样念会把「这条 PR」与「同号的那张单子」混成一句话（与 `findMergedPullProofs` 同一条纪律）。 */
-  const title = pullTitleBody(String(d.title ?? ""), prNumber);
-  if (d.is_merged === true) {
+  const title = pullTitleBody(String(d["title"] ?? ""), prNumber);
+  if (d["is_merged"] === true) {
     return { state: "merged", title, prNumber };
   }
-  if (typeof d.is_merged === "boolean") {
+  if (typeof d["is_merged"] === "boolean") {
     return { state: "not-merged", title, prNumber };
   }
   return unreadable;
@@ -549,10 +549,10 @@ export function closeIssues(ctx) {
     const d = cnbData(back?.json);
     /* ISSUE #3059：回读没跑起来 / 缺 `state` 键 ⇒ 关没关成**没有读数**（退 5），
      * 不按「没关成」落红（行为变更：这两种此前退 1，混在「平台说没关成」里）。 */
-    const stateMissing = !d || d.state === undefined || d.state === null;
-    const state = stateMissing ? (d ? "(缺键)" : "(取不到)") : String(d.state);
-    const reason = d?.state_reason ?? "(无)";
-    const at = d?.closed_at ?? "(无)";
+    const stateMissing = !d || d["state"] === undefined || d["state"] === null;
+    const state = stateMissing ? (d ? "(缺键)" : "(取不到)") : String(d["state"]);
+    const reason = d?.["state_reason"] ?? "(无)";
+    const at = d?.["closed_at"] ?? "(无)";
     const proof = landed?.sha
       ? `落地那一行 sha=${short(landed.sha)}`
       : `落地证明：${plan.sources.get(number) ?? "(未标注)"}`;
@@ -562,8 +562,8 @@ export function closeIssues(ctx) {
     reportStage(log, "关单", { issue: number, state, state_reason: reason, closed_at: at });
     /* 「回读里没有正文这一格」与「正文是空的」必须分开念：前者不能念成「零条」
      * （拿缺字段当结论，正是这一族反复在收的那一型）。 */
-    if (typeof d?.body === "string") {
-      const s = issueItemShapes(d.body);
+    if (typeof d?.["body"] === "string") {
+      const s = issueItemShapes(d["body"]);
       log(
         `[ship] #${number} 条目读数：\`###\` 小节 ${s.headings} · 复选 未勾 ${s.unchecked}/已勾 ${s.checked} · 序号 ${s.ordered}${
           s.total === 0 ? "（正文里没数出条目形态）" : ""

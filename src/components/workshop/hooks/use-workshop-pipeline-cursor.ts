@@ -10,7 +10,7 @@ import type { Tab } from "~/components/workshop/stage-config";
 
 export type UseWorkshopPipelineOptions = {
   controlledTab?: Tab;
-  onControlledTabChange?: (tab: Tab) => void;
+  onControlledTabChange?: ((tab: Tab) => void) | undefined;
 };
 
 export function useWorkshopStageCursor(options: UseWorkshopPipelineOptions): {

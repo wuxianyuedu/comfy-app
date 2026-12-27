@@ -11,15 +11,15 @@ import { useEffect, useRef } from "react";
 /** `mod` 在 macOS 上是 ⌘、其它平台是 Ctrl。 */
 export type HotkeySpec = {
   /** 要求 Alt。 */
-  alt?: boolean;
+  alt?: boolean | undefined;
   /** 显式要求 Ctrl（仅当行为**刻意**只在 Ctrl 上成立时用，写明理由）。 */
-  ctrl?: boolean;
+  ctrl?: boolean | undefined;
   /** 主键，大小写不敏感（`"l"` / `"Escape"` / `"s"`）。 */
   key: string;
   /** 显式要求 ⌘（同上）。 */
-  meta?: boolean;
+  meta?: boolean | undefined;
   /** ⌘（macOS）/ Ctrl（其它）—— **优先用这一项**，不要写 `ctrl`。 */
-  mod?: boolean;
+  mod?: boolean | undefined;
   /** 要求 Shift。 */
   shift?: boolean;
 };

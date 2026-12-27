@@ -43,10 +43,10 @@ export type ShotNodePatch = {
   kind: "image" | "video";
   negative: string;
   prompt: string;
-  resultPath?: string;
+  resultPath?: string | undefined;
   shotId: string;
   status: StrictCanvasNodeData["status"];
-  taskId?: string;
+  taskId?: string | undefined;
 };
 
 /** Shot → 节点补丁。当前阶段镜头图（imageUrl）投影为 image 节点的 resultPath；
@@ -155,9 +155,9 @@ export type ShotGenerationPatch = {
 /** 从画布镜头节点的 data 提炼生成态补丁。节点 resultPath ↔ Shot imageUrl（与
  *  shotToNodePatch 同口径）：仅 done 且有结果时才写 url，避免运行中清空已有 url。 */
 export function nodeGenToShot(node: {
-  resultPath?: string;
+  resultPath?: string | undefined;
   status: StrictCanvasNodeData["status"];
-  taskId?: string;
+  taskId?: string | undefined;
 }): ShotGenerationPatch {
   const patch: ShotGenerationPatch = {
     status: nodeStatusToShotStatus(node.status),
@@ -196,11 +196,11 @@ export function applyShotGeneration(
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    const rev = typeof raw.rev === "number" && Number.isFinite(raw.rev) ? raw.rev : 0;
+    const rev = typeof raw["rev"] === "number" && Number.isFinite(raw["rev"]) ? raw["rev"] : 0;
     return {
       ...raw,
       imageUrl: undefined,
@@ -222,11 +222,11 @@ export function applyShotLipSync(
 ): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    if (raw.lipSync === mode) {
+    if (raw["lipSync"] === mode) {
       return raw;
     }
     return { ...raw, lipSync: mode };
@@ -245,7 +245,7 @@ export function applyReprompt(
 ): Array<unknown> {
   let hit = false;
   const withPrompt = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;

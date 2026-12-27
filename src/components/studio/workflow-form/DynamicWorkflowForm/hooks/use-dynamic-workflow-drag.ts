@@ -1,5 +1,4 @@
 "use client";
-
 // DynamicWorkflowForm 的行拖拽手势：拖拽状态、起手键 ref 与 HTML5 事件分发。
 // 拖拽状态留在组件本地，免得抢走同页另一个表单的拖拽焦点。
 
@@ -82,7 +81,7 @@ export function useDynamicWorkflowDrag(onReorder: DynamicWorkflowFormProps["onRe
    *  都带），而原生事件的目标常常是行内的某个子元素（标签按钮、输入框）。 */
   const rowKeyOf = useCallback((target: EventTarget | null): string | null => {
     const el = target instanceof HTMLElement ? target : null;
-    return el?.closest<HTMLElement>("[data-io-key]")?.dataset.ioKey ?? null;
+    return el?.closest<HTMLElement>("[data-io-key]")?.dataset["ioKey"] ?? null;
   }, []);
 
   /* 端口行（wire / 数值行）与参数行共用一套拖拽状态：端口行把

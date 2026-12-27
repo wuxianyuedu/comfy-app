@@ -3,7 +3,6 @@
  * @module core/repository-task — Task 业务仓储（Drizzle 版）
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import { isRecord } from "~/lib/is-record";
 import { task, taskImage, parseJsonColumn, type Task, type TaskImage } from "~/server/db/schema";
@@ -15,9 +14,9 @@ import { firstRowOfExisting } from "./repository-row";
 import { isTerminalTaskStatus, TERMINAL_TASK_STATUSES } from "~/lib/task-state";
 
 export { HEAVY_TASK_COLUMNS, taskCardColumns } from "./repository-task-card";
+
 export type { HeavyTaskColumns, TaskCardRow } from "./repository-task-card";
 import { taskCardColumns, type TaskCardRow } from "./repository-task-card";
-
 /**
  * SQLite 表达「不限条数，只跳过前 n 条」的写法是 `LIMIT -1 OFFSET n` ——
  * 光有 `OFFSET` 是**语法错误**（`near "offset": syntax error`）。
@@ -32,7 +31,6 @@ import { taskCardColumns, type TaskCardRow } from "./repository-task-card";
  * （断言集中在**这一处**，而不是散在调用点）。
  */
 const NO_LIMIT = sql`-1`;
-
 /** 12 个 exec-chain 方法的实现来自共享 impl 工厂（P3 §5 Phase 2-A-1）；Next 与
  *  未来的 executor host 用**同一份 SQL**，只是把 `db` 从各自的 drizzle 客户端
  *  传进来。设计依据见 P3 §5 ADR 附录 §11.1（`docs/superpowers/specs/` 目录下
@@ -43,17 +41,14 @@ const NO_LIMIT = sql`-1`;
  * `COMFY_EXECUTOR=inline` 时被调用，host 模式下 Next 只剩「建行 + 取消」，而
  * `cancel` 正是 impl 里唯一免归属的写。判据与理由见 ADR §14 D4。 */
 const impl: TaskRepoImpl = createTaskRepoImpl(db, { owner: "inline" });
-
 /** 运行期确认构造器带可调用的 `limit`（drizzle 的链式查询对象满足此形状）。 */
 function hasLimit(value: unknown): value is { limit(n: unknown): unknown } {
-  return isRecord(value) && typeof value.limit === "function";
+  return isRecord(value) && typeof value["limit"] === "function";
 }
-
 /** 链式调用在运行期返回对象；把它接回调用点的查询类型。 */
 function isQueryOf<Q>(value: unknown): value is Q {
   return isRecord(value);
 }
-
 /** 把「不限条数」作为 limit 传下去（run-time 是 `sql` 片段，见 NO_LIMIT 注释）。 */
 function limitAll<Q extends { limit(n: number): unknown }>(q: Q): Q {
   const candidate: unknown = q;
@@ -66,7 +61,6 @@ function limitAll<Q extends { limit(n: number): unknown }>(q: Q): Q {
   }
   return chained;
 }
-
 /**
  * 按 id 批量装载封面图（封面优先、再按 sortIndex 升序），保持入参顺序。
  *
@@ -120,9 +114,9 @@ export class TaskRepository extends DrizzleRepository<Task> {
     opts?: {
       dateFrom?: string;
       dateTo?: string;
-      projectId?: string;
+      projectId?: string | undefined;
       q?: string;
-      statusList?: Array<string>;
+      statusList?: Array<string> | undefined;
     },
   ): Promise<number> {
     return this.reads.countByUser(userId, opts);
@@ -133,9 +127,9 @@ export class TaskRepository extends DrizzleRepository<Task> {
     opts?: {
       dateFrom?: string;
       dateTo?: string;
-      projectId?: string;
+      projectId?: string | undefined;
       q?: string;
-      statusList?: Array<string>;
+      statusList?: Array<string> | undefined;
     },
     since?: Date,
   ): Promise<Record<string, number>> {
@@ -145,11 +139,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countStatusesWithToday(
     userId: string,
     opts: {
-      dateFrom?: string;
-      dateTo?: string;
-      projectId?: string;
-      q?: string;
-      statusList?: Array<string>;
+      dateFrom?: string | undefined;
+      dateTo?: string | undefined;
+      projectId?: string | undefined;
+      q?: string | undefined;
+      statusList?: Array<string> | undefined;
     },
     todayStart: Date,
   ): Promise<{
@@ -201,11 +195,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts?: {
-      activityOrder?: "newest" | "oldest";
-      dateFrom?: string;
-      dateTo?: string;
+      activityOrder?: "newest" | "oldest" | undefined;
+      dateFrom?: string | undefined;
+      dateTo?: string | undefined;
       includeImages?: boolean;
-      projectId?: string;
+      projectId?: string | undefined;
       q?: string;
       skip?: number;
       statusList?: Array<string>;

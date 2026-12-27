@@ -3,7 +3,7 @@
  * 显式写入后带 `promptOverridden: true`，重算时必须保留；只有影响提示词的
  * 基础字段（描述 / 景别 / 出场角色）变化时才清除覆盖并恢复派生。
  */
-export type OverrideShot = { prompt: string; promptOverridden?: boolean };
+export type OverrideShot = { prompt: string; promptOverridden?: boolean | undefined };
 
 const PROMPT_INVALIDATING_FIELDS = ["description", "shotType", "characterIds"] as const;
 

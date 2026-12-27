@@ -23,25 +23,25 @@ function isPortFixture(v: unknown): v is PortFixture {
   if (!isPlainRecord(v)) {
     return false;
   }
-  const env = v.envVectors;
-  const vec = v.vectors;
+  const env = v["envVectors"];
+  const vec = v["vectors"];
   return (
     isUnknownArray(env) &&
     env.every(
       (e) =>
         isPlainRecord(e) &&
-        typeof e.content === "string" &&
-        typeof e.note === "string" &&
-        (typeof e.port === "number" || e.port === null),
+        typeof e["content"] === "string" &&
+        typeof e["note"] === "string" &&
+        (typeof e["port"] === "number" || e["port"] === null),
     ) &&
     isUnknownArray(vec) &&
     vec.every(
       (e) =>
         isPlainRecord(e) &&
-        typeof e.fnv1a32 === "number" &&
-        typeof e.input === "string" &&
-        typeof e.normalized === "string" &&
-        typeof e.port === "number",
+        typeof e["fnv1a32"] === "number" &&
+        typeof e["input"] === "string" &&
+        typeof e["normalized"] === "string" &&
+        typeof e["port"] === "number",
     )
   );
 }

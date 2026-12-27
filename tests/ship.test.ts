@@ -9,9 +9,7 @@ import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, TestRunner, vi } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
-
 /* 与 `ship-exec.mjs` 的 `ExecResult` 同形（`error` 是**必需**的：把它写成可选，
  * 注入时就过不了类型 —— 而那正是这层接缝唯一的形状约束）。放在模块层是因为
  * 不止一组假执行者要用它（后面的 `describe` 各自那份是局部收窄，不冲突）。 */
@@ -23,7 +21,6 @@ type FakeResult = {
   /** 二进制档（`encoding: "buffer"`）的原字节 —— `git archive` 的 tar 流走这一路（ISSUE #5560）。 */
   stdoutBytes?: Buffer;
 };
-
 /** `check-deps-freshness.mjs --json` 的「一致」读数（阶段 0 读它，见 ISSUE #2390）。 */
 const FRESH_OK = JSON.stringify({
   code: 0,
@@ -33,7 +30,6 @@ const FRESH_OK = JSON.stringify({
   installDrift: null,
   envBroken: false,
 });
-
 import {
   asArray,
   buildSignature,
@@ -184,7 +180,6 @@ import { main } from "../scripts/ship/ship.mjs";
 import { createShipResultSink, readShipResult } from "../scripts/ship/ship-result.mjs";
 import { parseStatusTarget, runStatus, statusExitCode } from "../scripts/ship/ship-status.mjs";
 import { EMPTY_COMMIT_ENV } from "../scripts/platform/intentional-empty-commit.mjs";
-
 /** 真机取到的一份 `cnb build get-build-status -v` 的形状（信封 + data 各有一个 status）。 */
 const BUILD_ENVELOPE_AND_DATA = {
   status: 200,
@@ -195,7 +190,6 @@ const BUILD_ENVELOPE_AND_DATA = {
     pipelinesStatus: { "x-001": { status: "success" } },
   },
 };
-
 describe("readBuildVerdict：只认 data.status，信封那个 status 与判决无关", () => {
   it("两个 status 并存时取的是 data 那一个", () => {
     expect(readBuildVerdict(BUILD_ENVELOPE_AND_DATA)).toEqual({
@@ -203,7 +197,6 @@ describe("readBuildVerdict：只认 data.status，信封那个 status 与判决�
       raw: "success",
     });
   });
-
   it("负控制：只有信封 status（data 缺席）⇒ unknown，**不是** green", () => {
     // 写成 `json.status ?? json.data.status` 的实现会让这条正样本「看起来对」，
     // 而它读的其实是 HTTP 状态码 —— 200 永远不等于流水线绿。
@@ -212,7 +205,6 @@ describe("readBuildVerdict：只认 data.status，信封那个 status 与判决�
     expect(readBuildVerdict({ data: {} }).state).toBe("unknown");
     expect(readBuildVerdict({ data: { status: /** @type {any} */ 200 } }).state).toBe("unknown");
   });
-
   it("data.status 的三档：success / 终态失败 / 在跑", () => {
     expect(readBuildVerdict({ data: { status: "success" } }).state).toBe("green");
     for (const s of ["failed", "error", "cancelled", "canceled"]) {
@@ -4587,7 +4579,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
           state: "open",
         };
         if (!opts.omitMergeableState) {
-          data.mergeable_state = opts.mergeableState ?? "mergeable";
+          data["mergeable_state"] = opts.mergeableState ?? "mergeable";
         }
         return ok(JSON.stringify({ status: 200, data }));
       }
@@ -5932,7 +5924,7 @@ describe("findLandedPull：两档命中分开报 kind（sha 强证据 / ref 弱�
     const calls: Array<string> = [];
     const run = (_cmd: string, args: Array<string>): FakeResult => {
       calls.push(args.join(" "));
-      const page = Number(/--page (?<page>\d+)/.exec(args.join(" "))?.groups?.page ?? "1");
+      const page = Number(/--page (?<page>\d+)/.exec(args.join(" "))?.groups?.["page"] ?? "1");
       return okJson(pages[page - 1] ?? '{"status":200,"data":[]}');
     };
     return { run, calls };
@@ -6300,7 +6292,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
     for (const m of src.matchAll(
       /cnbJson\(run,\s*\[\s*"(?<module>\w+)"\s*,\s*"(?<tool>[\w-]+)"/g,
     )) {
-      called.add(`${m.groups?.module ?? ""} ${m.groups?.tool ?? ""}`);
+      called.add(`${m.groups?.["module"] ?? ""} ${m.groups?.["tool"] ?? ""}`);
     }
     const planned = new Set<string>();
     /* 两个显式动作**都拨上**才是「源码里可能伸手的全部集合」：`--merge` 与
@@ -6326,7 +6318,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
     })) {
       const m = /^cnb (?<module>\w+) (?<tool>[\w-]+)/.exec(line);
       if (m) {
-        planned.add(`${m.groups?.module ?? ""} ${m.groups?.tool ?? ""}`);
+        planned.add(`${m.groups?.["module"] ?? ""} ${m.groups?.["tool"] ?? ""}`);
       }
     }
     // 前置断言：提取本身要真的抓到东西（正则写漂会让两侧都成空集、于是恒绿）。
@@ -6628,11 +6620,11 @@ describe("PR 正文：diffstat 是摘要而不是清单，改动面再大也不�
           return { status: 1, stdout: "boom", stderr: "list-pulls failed", error: null };
         }
         if (env.openPullsPages && key.includes("--state open")) {
-          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.page ?? "1");
+          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.["page"] ?? "1");
           return ok(env.openPullsPages[page - 1] ?? '{"status":200,"data":[]}');
         }
         if (env.closedPullsPages && key.includes("--state closed")) {
-          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.page ?? "1");
+          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.["page"] ?? "1");
           return ok(env.closedPullsPages[page - 1] ?? '{"status":200,"data":[]}');
         }
         return ok('{"status":200,"data":[]}');
@@ -7394,8 +7386,8 @@ describe("ship 阶段 0：`.env` 缺键的读数与启动器同一份实现（IS
     /* CI 的「受影响用例」格设了 `SKIP_ENV_VALIDATION=1`（`.cnb.yml`），而 `envInitHint()`
      * 按设计在该变量在场时整格静默 —— 不清掉它，这条验的就不是接线而是「跳过时不出声」。
      * 用例自己收起再还原，别让读数取决于跑在谁的机器上。 */
-    const savedSkip = process.env.SKIP_ENV_VALIDATION;
-    delete process.env.SKIP_ENV_VALIDATION;
+    const savedSkip = process.env["SKIP_ENV_VALIDATION"];
+    delete process.env["SKIP_ENV_VALIDATION"];
     const rootDir = mkdtempSync(path.join(os.tmpdir(), "ship-preflight-env-"));
     fs.writeFileSync(path.join(rootDir, ".env"), "BETTER_AUTH_SECRET=abc\n", "utf8");
     fs.writeFileSync(
@@ -7440,9 +7432,9 @@ describe("ship 阶段 0：`.env` 缺键的读数与启动器同一份实现（IS
     } finally {
       rmSync(rootDir, { recursive: true, force: true });
       if (savedSkip === undefined) {
-        delete process.env.SKIP_ENV_VALIDATION;
+        delete process.env["SKIP_ENV_VALIDATION"];
       } else {
-        process.env.SKIP_ENV_VALIDATION = savedSkip;
+        process.env["SKIP_ENV_VALIDATION"] = savedSkip;
       }
     }
   });
@@ -7464,7 +7456,7 @@ describe("readFreshnessState：判据原值里三件不同的事必须分开读"
 
   const json = (o: unknown): FakeResult => ({
     /* code 按字段读（B5 清账）：缺席 / 空值都当 0。 */
-    status: Number(isRecord(o) && o.code !== undefined && o.code !== null ? o.code : 0),
+    status: Number(isRecord(o) && o["code"] !== undefined && o["code"] !== null ? o["code"] : 0),
     stdout: JSON.stringify(o),
     stderr: "",
     error: null,
@@ -7582,7 +7574,7 @@ describe("readFreshnessState：判据原值里三件不同的事必须分开读"
 describe("freshnessDriftAdvice：drift 按判据原值分形态给下一动作（ISSUE #3201）", () => {
   const json = (o: unknown): FakeResult => ({
     /* code 按字段读（B5 清账）：缺席 / 空值都当 0。 */
-    status: Number(isRecord(o) && o.code !== undefined && o.code !== null ? o.code : 0),
+    status: Number(isRecord(o) && o["code"] !== undefined && o["code"] !== null ? o["code"] : 0),
     stdout: JSON.stringify(o),
     stderr: "",
     error: null,
@@ -11263,7 +11255,7 @@ describe("--rerun-ci：空提交要说出自己的意图，否则 D0 把它读�
   type RunCall = {
     args: Array<string>;
     cmd: string;
-    opts?: { env?: Record<string, string> };
+    opts?: { env?: Record<string, string> } | undefined;
   };
 
   function rerunIo(env: { branch?: string; commitStatus?: number; dryRun?: boolean }) {

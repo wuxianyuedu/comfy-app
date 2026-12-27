@@ -153,17 +153,17 @@ const COLOR_BAND = "90";
  *   4. 前三条都没说话 ⇒ 按 **TTY** 判。非 TTY 不上色是这一层能安全存在的前提 ——
  *      被重定向、被别的脚本抓输出时拿到的必须是干净文本。
  *
- * @param {{env?: Record<string, string | undefined>, isTTY?: boolean}} [io]
+ * @param {{env?: Record<string, string | undefined> | undefined, isTTY?: boolean}} [io]
  * @returns {boolean}
  */
 export function colorEnabled({ env = process.env, isTTY } = {}) {
-  if (env.NO_COLOR !== undefined) {
+  if (env["NO_COLOR"] !== undefined) {
     return false;
   }
-  if (env.FORCE_COLOR !== undefined) {
+  if (env["FORCE_COLOR"] !== undefined) {
     return true;
   }
-  const ciColor = env.COMFYAPP_CI_COLOR;
+  const ciColor = env["COMFYAPP_CI_COLOR"];
   /* 「0」按关算：这一枚是本仓私有的旗标，`X=0` 是它最自然的关法。 */
   if (ciColor !== undefined && ciColor !== "" && ciColor !== "0") {
     return true;
@@ -199,7 +199,7 @@ export function paint(text, code, enabled) {
  * 那会让人以为它是那段证据的一部分。
  *
  * @param {string} line 已定稿的一行（可以已上过色）
- * @param {{enabled?: boolean, color?: string}} [options]  `color` 不给时按标签自认
+ * @param {{enabled?: boolean, color?: string | undefined}} [options]  `color` 不给时按标签自认
  * @returns {{line: string, color: string}}
  */
 export function bandLine(line, { enabled = true, color } = {}) {
@@ -221,7 +221,7 @@ export function bandLine(line, { enabled = true, color } = {}) {
  */
 export function tagColorOf(line) {
   for (const m of String(line ?? "").matchAll(TAG_RE)) {
-    const key = `[${m.groups?.tag}]`;
+    const key = `[${m.groups?.["tag"]}]`;
     if (TAG_COLORS[key]) {
       return TAG_COLORS[key];
     }
@@ -520,7 +520,7 @@ export function summarize(items) {
  * 但在红的那一跑里它必须读成红。给了它就整行按它着色，认标签那一步不再参与。
  *
  * @param {string | null | undefined} line
- * @param {{enabled?: boolean, color?: string, band?: boolean}} [options]
+ * @param {{enabled?: boolean, color?: string | undefined, band?: boolean}} [options]
  *   `enabled` 省略 ⇒ 按 `colorEnabled()` 判；`band` 省略 ⇒ 与 `enabled` 同值。
  * @returns {string}
  */

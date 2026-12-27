@@ -39,7 +39,7 @@ function parseGenerationLogLine(
     }
     const raw = parsed;
     // 行内 stage 由 append 写入；不匹配的环节直接跳过
-    if (raw.stage !== stage) {
+    if (raw["stage"] !== stage) {
       return null;
     }
     return normalizeGenerationLogEntry(raw);

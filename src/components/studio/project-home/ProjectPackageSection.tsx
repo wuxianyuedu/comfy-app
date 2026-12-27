@@ -134,7 +134,7 @@ const ProjectImportResultView = ({ notice }: { notice: ProjectImportNotice }) =>
   </div>
 );
 
-export const ProjectPackageSection = ({ projectId }: { projectId?: string }) => {
+export const ProjectPackageSection = ({ projectId }: { projectId?: string | undefined }) => {
   const c = useReviewPackageActions(projectId);
   const hasProject = projectId !== undefined && projectId !== "";
   return (

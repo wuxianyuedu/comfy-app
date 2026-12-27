@@ -552,7 +552,7 @@ describe("编排器与启动页的接线契约", () => {
   it("自查入口是跨平台薄壳，且登记在 package.json 与 §9.5 对照表", () => {
     /* scripts 按字段读（B5 清账）：那一格缺了 / 不是串就给空串，让 toBe 自己红。 */
     const pkg: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const scripts: unknown = isRecord(pkg) ? pkg.scripts : {};
+    const scripts: unknown = isRecord(pkg) ? pkg["scripts"] : {};
     const entry: unknown = isRecord(scripts) ? scripts["check:toolchain"] : undefined;
     expect(typeof entry === "string" ? entry : "").toBe(
       "node scripts/gates/check-pnpm-available.mjs",
@@ -585,7 +585,7 @@ function envWithPnpm() {
   const dir = path.dirname(cli.command);
   return {
     ...process.env,
-    PATH: [dir, process.env.PATH ?? ""].filter(Boolean).join(path.delimiter),
+    PATH: [dir, process.env["PATH"] ?? ""].filter(Boolean).join(path.delimiter),
   };
 }
 
@@ -1292,7 +1292,7 @@ describe("Node 下限：engines.node 必须被每个依赖自己声明的范围�
     const env: NodeJS.ProcessEnv = {
       ...(envWithPnpm() ?? process.env),
     };
-    delete env.COMFYAPP_NODE_VERSION;
+    delete env["COMFYAPP_NODE_VERSION"];
     const r = spawnSync(
       process.execPath,
       [path.join(ROOT, "scripts", "gates/check-pnpm-available.mjs")],

@@ -27,5 +27,5 @@ export type ImageGenerationPanelProps = {
     taskType?: string | null;
   }>;
   /** 工作流列表是否仍在加载。为 true 时工作流/模型选择区显示"加载中"而非空态。 */
-  wfListLoading?: boolean;
+  wfListLoading?: boolean | undefined;
 };

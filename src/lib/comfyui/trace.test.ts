@@ -29,7 +29,7 @@ describe("traceStringify — 任意回执都能落成可读文本", () => {
 
   it("循环引用不抛错（兜底 String）", () => {
     const a: Record<string, unknown> = {};
-    a.self = a;
+    a["self"] = a;
     expect(() => traceStringify(a)).not.toThrow();
   });
 });

@@ -7,11 +7,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { afterEach, describe, expect, it } from "vitest";
-
 import { isRecord, isUnknownArray } from "~/lib/is-record";
-
 import {
   TOOLS_ROOT_ENV,
   resolveBuildCacheRoot,
@@ -38,13 +35,16 @@ function isToolsManifest(value: unknown): value is {
   files: Array<{ path: string; sha256: string }>;
   version: string;
 } {
-  if (!isRecord(value) || typeof value.version !== "string" || !isUnknownArray(value.files)) {
+  if (!isRecord(value) || typeof value["version"] !== "string" || !isUnknownArray(value["files"])) {
     return false;
   }
-  const filesOk = value.files.every(
-    (file) => isRecord(file) && typeof file.path === "string" && typeof file.sha256 === "string",
+  const filesOk = value["files"].every(
+    (file) =>
+      isRecord(file) && typeof file["path"] === "string" && typeof file["sha256"] === "string",
   );
-  return filesOk && (value.downloadedAt === undefined || typeof value.downloadedAt === "string");
+  return (
+    filesOk && (value["downloadedAt"] === undefined || typeof value["downloadedAt"] === "string")
+  );
 }
 
 function tmpDir(tag: string): string {
@@ -128,7 +128,7 @@ describe("落点与根", () => {
     const volumeRoot = path.parse(ROOT).root;
     const run = () => ({ status: 0, stdout: path.join(volumeRoot, ".pnpm-store", "v11") });
     const pkgParsed: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const pkgName = String(isRecord(pkgParsed) ? pkgParsed.name : "").toLowerCase();
+    const pkgName = String(isRecord(pkgParsed) ? pkgParsed["name"] : "").toLowerCase();
     expect(resolveToolRoot({ cwd: ROOT, env: {}, run }).root).toBe(
       path.join(volumeRoot, "ci-tools", pkgName),
     );

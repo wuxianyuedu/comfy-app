@@ -195,7 +195,7 @@ const HistoryGridCard = ({
   onUse,
   task,
 }: {
-  onUse?: (task: HistoryUseTask) => void;
+  onUse?: ((task: HistoryUseTask) => void) | undefined;
   task: HistoryTaskRow;
 }) => {
   const pill = STATUS_PILL[task.status];
@@ -261,7 +261,7 @@ const HistoryListRow = ({
   onUse,
   task,
 }: {
-  onUse?: (task: HistoryUseTask) => void;
+  onUse?: ((task: HistoryUseTask) => void) | undefined;
   task: HistoryTaskRow;
 }) => {
   const pill = STATUS_PILL[task.status];
@@ -362,7 +362,7 @@ export const HistoryPanelContent = ({
   globalCount: number | null;
   loading: boolean;
   onScopeChange: (scope: HistoryScope) => void;
-  onUse?: (task: HistoryUseTask) => void;
+  onUse?: ((task: HistoryUseTask) => void) | undefined;
   scope: HistoryScope;
   tasks: Array<HistoryTaskRow>;
 }) => {

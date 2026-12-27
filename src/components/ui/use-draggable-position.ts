@@ -39,7 +39,7 @@ export type UseDraggablePositionOptions = {
   /** 没存过 / 读失败 / 落点已失效时用的默认偏移。 */
   defaultOffset: DraggableOffset;
   /** 用户真的点了（位移没超阈值）时的回调。 */
-  onClick?: () => void;
+  onClick?: (() => void) | undefined;
   /** `localStorage` 键名（含自己的版本策略，例如 `comfyapp:agent-fab:v1`）。 */
   storageKey: string;
 };

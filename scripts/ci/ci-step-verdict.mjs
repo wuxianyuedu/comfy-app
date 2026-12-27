@@ -223,7 +223,7 @@ function stateText(tone, rawCode) {
  * 空数组 ⇒ 空串（不写一个空壳标题出来）。
  *
  * @param {Array<{label: string, code: number, rawCode: number, inconclusive: boolean, lines: string[]}>} verdicts
- * @param {{title?: string}} [opt]
+ * @param {{title?: string | undefined}} [opt]
  * @returns {string}
  */
 export function renderJobSummary(verdicts, opt = {}) {
@@ -287,7 +287,7 @@ export function escapeAnnotation(text) {
  * @param {Record<string, string | undefined>} [env]
  */
 export function appendSummary(markdown, env = process.env) {
-  const path = env.GITHUB_STEP_SUMMARY;
+  const path = env["GITHUB_STEP_SUMMARY"];
   if (!path) {
     return;
   }

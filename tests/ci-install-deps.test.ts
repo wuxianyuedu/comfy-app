@@ -196,8 +196,8 @@ describe("依赖面指纹：记的是「这次装用的输入」，不是「文�
     if (!isRecord(parsed)) {
       throw new TypeError("package.json 不是对象");
     }
-    const dependencies = parsed.dependencies;
-    const scripts = parsed.scripts;
+    const dependencies = parsed["dependencies"];
+    const scripts = parsed["scripts"];
     if (!isStringRecord(dependencies) || !isStringRecord(scripts)) {
       throw new TypeError("package.json 的 dependencies / scripts 不是「键 → 字符串」");
     }
@@ -225,7 +225,7 @@ describe("依赖面指纹：记的是「这次装用的输入」，不是「文�
   it("改依赖 ⇒ 指纹变（判宽只是少省，判窄是拿旧树跑门禁）", () => {
     const before = pnpmInstallFingerprint(tmp);
     const pkg = readPkg();
-    pkg.dependencies.leftpad = "1.0.1";
+    pkg.dependencies["leftpad"] = "1.0.1";
     fs.writeFileSync(path.join(tmp, "package.json"), `${JSON.stringify(pkg.parsed, null, 2)}\n`);
     expect(pnpmInstallFingerprint(tmp)).not.toBe(before);
   });
@@ -481,7 +481,7 @@ describe("pnpm 落点发现：服务账号的 PATH 上没它就是没装吗", ()
     });
     expect(r.bootstrapped).toBe(false);
     expect(r.probing, "起不来的候选被当成了结论").toBeNull();
-    expect(env.PATH, "什么都没找到却改了 PATH").toBe("");
+    expect(env["PATH"], "什么都没找到却改了 PATH").toBe("");
     expect(r.consulted.join("\n")).toContain("退 1");
   });
 

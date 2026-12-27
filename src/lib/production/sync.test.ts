@@ -206,7 +206,7 @@ describe("applyShotLipSync", () => {
   it("命中镜头写 lipSync；未命中 / 非记录项原样返回", () => {
     const shots = [{ id: "a", lipSync: "auto" }, { id: "b" }];
     const out = applyShotLipSync(shots, "a", "off");
-    expect(recordAt(out, 0).lipSync).toBe("off");
+    expect(recordAt(out, 0)["lipSync"]).toBe("off");
     expect(out[1]).toBe(shots[1]);
     expect(applyShotLipSync(shots, "missing", "on")).toBe(shots);
     expect(applyShotLipSync([{ id: "a", lipSync: "off" }], "a", "off")).toEqual([
@@ -229,18 +229,18 @@ describe("applyShotRedo", () => {
     ];
     const out = applyShotRedo(shots, "a");
     const a = recordAt(out, 0);
-    expect(a.imageUrl).toBeUndefined();
-    expect(a.clipUrl).toBeUndefined();
-    expect(a.status).toBe("idle");
-    expect(a.clipStatus).toBe("idle");
-    expect(a.rev).toBe(3);
+    expect(a["imageUrl"]).toBeUndefined();
+    expect(a["clipUrl"]).toBeUndefined();
+    expect(a["status"]).toBe("idle");
+    expect(a["clipStatus"]).toBe("idle");
+    expect(a["rev"]).toBe(3);
     expect(out[1]).toBe(shots[1]);
     expect(out[0]).not.toBe(shots[0]);
   });
 
   it("无 rev 的镜头按 0 起，退回后置 1", () => {
     const out = applyShotRedo([{ id: "a", imageUrl: "/x" }], "a");
-    expect(recordAt(out, 0).rev).toBe(1);
+    expect(recordAt(out, 0)["rev"]).toBe(1);
   });
 
   it("非记录项 / 无命中 → 原样返回入参引用", () => {
@@ -264,11 +264,11 @@ describe("applyReprompt", () => {
     ];
     const out = applyReprompt(shots, "a", "新提示词");
     const a = recordAt(out, 0);
-    expect(a.prompt).toBe("新提示词");
-    expect(a.imageUrl).toBeUndefined();
-    expect(a.clipUrl).toBeUndefined();
-    expect(a.status).toBe("idle");
-    expect(a.rev).toBe(3);
+    expect(a["prompt"]).toBe("新提示词");
+    expect(a["imageUrl"]).toBeUndefined();
+    expect(a["clipUrl"]).toBeUndefined();
+    expect(a["status"]).toBe("idle");
+    expect(a["rev"]).toBe(3);
     // 未命中镜头保持原引用（不被连带改写）
     expect(out[1]).toBe(shots[1]);
   });
@@ -284,7 +284,7 @@ describe("applyReprompt", () => {
     const out = applyReprompt(shots, "b", "改后");
     const b = recordAt(out, 1);
     expect(out[0]).toBe("字符串项");
-    expect(b.prompt).toBe("改后");
-    expect(b.rev).toBe(1);
+    expect(b["prompt"]).toBe("改后");
+    expect(b["rev"]).toBe(1);
   });
 });

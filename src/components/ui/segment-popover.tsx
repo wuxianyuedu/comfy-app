@@ -89,7 +89,7 @@ const Section = React.memo(({ section, first }: { first: boolean; section: Segme
         order.push(key);
         return {
           key,
-          label: option.subgroup,
+          ...(option.subgroup === undefined ? {} : { label: option.subgroup }),
           /* SAFETY: 类型断言已复核 */
           options: [] as typeof section.options,
         };
@@ -155,7 +155,7 @@ export const MultiSegmentPopover = ({
   align?: "left" | "right";
   ariaLabel?: string;
   /** 所属表单禁用时，置灰并阻止打开。 */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** 可选插槽，渲染在浮层卡片里各分组的下方。
    *  用于百万像素「对齐倍数」步进器（一种连续数值控件，不符合
    *  `SegmentSection` 的形状）。刻意保持通用，好让后续场景

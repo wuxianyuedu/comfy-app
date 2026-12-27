@@ -25,8 +25,8 @@ describe("summarizeWorkflowParams", () => {
     expect(nodes[0]?.params).toEqual({ aspect_ratio: "4:3", megapixels: 4, multiple: 32 });
     const saved = nodes[1];
     expect(saved?.title).toBe("存图");
-    expect(String(saved?.params.filename_prefix).length).toBeLessThan(200);
-    expect(saved?.params.filename_prefix).toContain("…（200 字）");
+    expect(String(saved?.params["filename_prefix"]).length).toBeLessThan(200);
+    expect(saved?.params["filename_prefix"]).toContain("…（200 字）");
   });
 
   it("UI 图缺 widgets_values_named：退回位置 widgets_values（键为 #序号）", () => {

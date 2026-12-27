@@ -29,8 +29,8 @@ function read(rel: string): string {
 /** D 组步骤 = 钩子里 `  run "<标签>" <命令>` 那些行（行首锚定，注释掉的不算）。 */
 function dGroupSteps(hookText: string) {
   return [...hookText.matchAll(/^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm)].map((m) => ({
-    label: m.groups?.label ?? "",
-    cmd: m.groups?.cmd ?? "",
+    label: m.groups?.["label"] ?? "",
+    cmd: m.groups?.["cmd"] ?? "",
   }));
 }
 
@@ -353,8 +353,8 @@ describe("自证档的判决面（ISSUE #2265）", () => {
    * 重新派生一条流水线（平台侧没有 PR 重跑入口）。读不读这枚旗标的口径只有一处：
    * `scripts/platform/intentional-empty-commit.mjs`，两个消费者共用它。 */
   it("空索引 + 说出来的意图 ⇒ 走「没碰到机制」那一档（这是答案，不是豁免）", () => {
-    const saved = process.env.COMFY_INTENTIONAL_EMPTY_COMMIT;
-    process.env.COMFY_INTENTIONAL_EMPTY_COMMIT = "1";
+    const saved = process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"];
+    process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"] = "1";
     let got;
     try {
       // 意图那句走 stderr：不接住它就会以「真跑出来的结论」的形态混进 vitest 报告
@@ -363,9 +363,9 @@ describe("自证档的判决面（ISSUE #2265）", () => {
       ).value;
     } finally {
       if (saved === undefined) {
-        delete process.env.COMFY_INTENTIONAL_EMPTY_COMMIT;
+        delete process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"];
       } else {
-        process.env.COMFY_INTENTIONAL_EMPTY_COMMIT = saved;
+        process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"] = saved;
       }
     }
     expect(got.ok, JSON.stringify(got)).toBe(true);
@@ -377,8 +377,8 @@ describe("自证档的判决面（ISSUE #2265）", () => {
   });
 
   it("旗标在场而清单非空 ⇒ 旗标作废、照常判（它不是跳过门禁的开关）", () => {
-    const saved = process.env.COMFY_INTENTIONAL_EMPTY_COMMIT;
-    process.env.COMFY_INTENTIONAL_EMPTY_COMMIT = "1";
+    const saved = process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"];
+    process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"] = "1";
     /* 两个出口都要接住：作废那句走 stderr（它是警告），而「没碰到机制 ⇒ 说一句话」
      * 走 console.log —— 上面那条既有用例量的就是后者。漏接一个就等于断言里少一半。 */
     let code;
@@ -389,9 +389,9 @@ describe("自证档的判决面（ISSUE #2265）", () => {
       out = ran.text;
     } finally {
       if (saved === undefined) {
-        delete process.env.COMFY_INTENTIONAL_EMPTY_COMMIT;
+        delete process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"];
       } else {
-        process.env.COMFY_INTENTIONAL_EMPTY_COMMIT = saved;
+        process.env["COMFY_INTENTIONAL_EMPTY_COMMIT"] = saved;
       }
     }
     expect(out).toContain("旗标作废");

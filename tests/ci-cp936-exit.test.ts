@@ -268,9 +268,9 @@ describe("CP936 出口：编排与退出码", () => {
         return undefined;
       },
       /* 触发 `exit`：#3412 那条兜底判的是「exit 已到手、close 没来」。 */
-      emitExit: () => handlers.exit?.(code, signal),
+      emitExit: () => handlers["exit"]?.(code, signal),
       /* 触发 `close`：编排就是靠它收尾的。 */
-      emitClose: () => handlers.close?.(code, signal),
+      emitClose: () => handlers["close"]?.(code, signal),
     };
   };
 
@@ -307,7 +307,7 @@ describe("CP936 出口：编排与退出码", () => {
       /* 跑它的那个进程的 PATH（现场 cnb-1d9-1k59h8hsv：CI 账号没有 Git 的 echo）。 */
       resolve: passthroughResolve,
       spawnProc: spawnProcPort(() => {
-        queueMicrotask(() => handlers.close?.(0));
+        queueMicrotask(() => handlers["close"]?.(0));
         return child;
       }),
       out: () => undefined,
@@ -725,7 +725,7 @@ describe("CP936 出口：编排与退出码", () => {
       env: { PATH: dir, PATHEXT: ".COM;.EXE;.BAT;.CMD" },
       spawnProc: spawnProcPort((cmd: string) => {
         seen.push(cmd);
-        queueMicrotask(() => handlers.close?.(0));
+        queueMicrotask(() => handlers["close"]?.(0));
         return child;
       }),
       out: () => undefined,
@@ -786,7 +786,7 @@ describe("CP936 出口：编排与退出码", () => {
     const code = await runWithCp936Exit(["--", "不存在的命令"], {
       platform: "win32",
       spawnProc: spawnProcPort(() => {
-        queueMicrotask(() => handlers.error?.(new Error("ENOENT")));
+        queueMicrotask(() => handlers["error"]?.(new Error("ENOENT")));
         return child;
       }),
       out: (chunk) => printed.push(chunk),

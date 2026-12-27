@@ -34,10 +34,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-
 import { EXECUTOR_ENV_KEY, resolveExecutorMode } from "./executor-mode.mjs";
 import { currentDirOf } from "./log.mjs";
-
 /** launcher 那一份日志分级（`launcher-core/log.mjs` 的同名 typedef）。
  *
  *  @typedef {"STEP" | "OK" | "WARN" | "ERROR" | "INFO"} LogLevel */
@@ -161,7 +159,9 @@ export function maybeSpawnExecutorHost({
   const stderrFile = path.join(servicesDir, `executor-host-stderr-${runTimestamp}.log`);
 
   const nodeEnv =
-    env.NODE_ENV === "production" || env.NODE_ENV === "test" ? env.NODE_ENV : "development";
+    env["NODE_ENV"] === "production" || env["NODE_ENV"] === "test"
+      ? env["NODE_ENV"]
+      : "development";
   let child;
   try {
     child = spawnInGroup({

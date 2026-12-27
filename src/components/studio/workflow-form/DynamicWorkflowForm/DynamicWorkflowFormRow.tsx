@@ -12,10 +12,10 @@ import { WidgetInputRow } from "./sections/WidgetInputRow";
 type RowViewProps = {
   compact: boolean;
   disabled: boolean;
-  mode?: string | null;
-  onFocusNode?: (nodeId: string) => void;
-  onLabelChange?: (ioKey: string, label: string) => void;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
+  mode?: string | null | undefined;
+  onFocusNode?: ((nodeId: string) => void) | undefined;
+  onLabelChange?: ((ioKey: string, label: string) => void) | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
   onSeedModeChange?: (ioKey: string, mode: string) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
   rowBadge?: (entry: EnrichedWidget) => ReactNode;

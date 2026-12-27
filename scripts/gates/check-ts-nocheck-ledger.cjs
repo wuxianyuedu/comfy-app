@@ -134,7 +134,7 @@ function readLedger() {
     fatal.push("台账里没有 files 字段（必须是数组；清零态用空数组 []）");
     return null;
   }
-  /** @type {Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} */
+  /** @type {Map<string, {reason: string, kind?: string | undefined, movedFrom?: number, movedIssue?: string}>} */
   const entries = new Map();
   for (const [i, one] of files.entries()) {
     if (!one || typeof one.path !== "string" || one.path === "") {

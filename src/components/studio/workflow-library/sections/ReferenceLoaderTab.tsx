@@ -28,7 +28,7 @@ type ReferenceLoaderTabProps = {
   activeMode: string | null;
   io: WorkflowIOMap | null;
   /** 整份 paramMap 的写回口；缺省 = 本页签不可配置（如实给空态）。 */
-  onPatchParamMap?: (next: Record<string, unknown>) => Promise<void> | void;
+  onPatchParamMap?: ((next: Record<string, unknown>) => Promise<void> | void) | undefined;
   paramMap: Record<string, unknown>;
   /** 工作流 RAW 原件（挂载节点 id → 展示名就由它解析）。 */
   rawJson?: unknown;

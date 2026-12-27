@@ -34,9 +34,9 @@ function isOverride(value: unknown): value is Override {
     typeof v === "string" ||
     (isUnknownArray(v) && v.every((s) => typeof s === "string"));
   return (
-    stringOrStrings(value.files) &&
-    stringOrStrings(value.excludeFiles) &&
-    (value.rules === undefined || isRecord(value.rules))
+    stringOrStrings(value["files"]) &&
+    stringOrStrings(value["excludeFiles"]) &&
+    (value["rules"] === undefined || isRecord(value["rules"]))
   );
 }
 
@@ -50,7 +50,7 @@ const drizzleMessage = "UI/features 不得直接依赖 Drizzle orm,请经 src/li
 
 function overrides(): Array<Override> {
   const config: unknown = oxlintConfig;
-  const list: unknown = isRecord(config) ? config.overrides : undefined;
+  const list: unknown = isRecord(config) ? config["overrides"] : undefined;
   expect(isUnknownArray(list), "判决配置缺 overrides 数组").toBe(true);
   return isUnknownArray(list) ? list.filter(isOverride) : [];
 }
@@ -86,7 +86,7 @@ function syntaxEntries(): Array<Record<string, unknown>> {
     /* 整条 entry 原样保留（selector + message）——探针少一个字段 oxlint 的
        options 校验就拒（实测 "Options validation failed"）。 */
     for (const entry of setting.slice(1)) {
-      const message: unknown = isRecord(entry) ? entry.message : undefined;
+      const message: unknown = isRecord(entry) ? entry["message"] : undefined;
       if (typeof message === "string" && isRecord(entry)) {
         seen.set(message, entry);
       }
@@ -189,9 +189,9 @@ describe("③ 文件作用面与原来一致", () => {
     const entries = ruleEntries("eslint-js/no-restricted-imports", "src/components/**");
     /* 条目形状按 unknown 读（B5 清账）：patterns[0].group 逐层守卫。 */
     const options: unknown = entries[0];
-    const patterns: unknown = isRecord(options) ? options.patterns : undefined;
+    const patterns: unknown = isRecord(options) ? options["patterns"] : undefined;
     const first: unknown = isUnknownArray(patterns) ? patterns[0] : undefined;
-    const group: unknown = isRecord(first) ? first.group : undefined;
+    const group: unknown = isRecord(first) ? first["group"] : undefined;
     expect(isUnknownArray(group) ? group : undefined).toEqual(["drizzle-orm", "drizzle-orm/*"]);
     const scoped = overrides().filter((one) => filesOf(one).includes("src/components/**"));
     expect(scoped).toHaveLength(1);

@@ -21,13 +21,15 @@ export type ComposeTaskRecord = {
   renderNote?: string;
   status: "failed" | "pending" | "running" | "succeeded";
 };
-
 export type ComposeExecution = {
-  audit?: {
-    blackSeconds: number;
-    frozenLongest: number;
-    silentSeconds: number;
-  } | null;
+  audit?:
+    | {
+        blackSeconds: number;
+        frozenLongest: number;
+        silentSeconds: number;
+      }
+    | null
+    | undefined;
   error?: string;
   filmId?: string;
   missingShots: Array<ComposeMissingShot>;
@@ -36,7 +38,6 @@ export type ComposeExecution = {
   renderNote?: string;
   status: "failed" | "succeeded";
 };
-
 /** 会话级音频设置 + compose_final.audio 覆写 → 成片管线入参。 */
 async function resolveComposeAudio(sessionId: string, input: ComposeInput) {
   const settings = await readAudioSettings(sessionId);
@@ -65,7 +66,6 @@ async function resolveComposeAudio(sessionId: string, input: ComposeInput) {
     wordSubtitleOn: settings.subtitles.wordLevel,
   };
 }
-
 /** 一次成片合成：先落合成清单；render=true 时交给应用内成片管线。 */
 export async function executeWorkshopCompose(
   sessionId: string,
@@ -94,8 +94,8 @@ export async function executeWorkshopCompose(
       fps: input.fps,
       interpolate: input.interpolate,
       resolution: input.resolution,
-      strict: input.strict,
-      title: input.title,
+      ...(input.strict === undefined ? {} : { strict: input.strict }),
+      ...(input.title === undefined ? {} : { title: input.title }),
     },
     plan: planned.plan,
     planPath: planned.planPath,

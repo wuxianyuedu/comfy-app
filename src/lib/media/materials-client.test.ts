@@ -27,7 +27,7 @@ function callArgs(
   fetchMock: ReturnType<typeof vi.fn>,
   index = 0,
 ): {
-  init?: RequestInit;
+  init?: RequestInit | undefined;
   url: string;
 } {
   const call: unknown = fetchMock.mock.calls[index];

@@ -9,7 +9,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { asRecord } from "~/lib/is-record";
 
 import {
@@ -160,9 +159,9 @@ describe("分组（groupCandidates）", () => {
      * 这个唯一出口（`~/lib/is-record` 的 `asRecord`），不是往 any 上直接查成员
      * （`no-unsafe-member-access` / `no-unsafe-assignment` 要的正是这个形状）。 */
     const renovate = asRecord(JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8")));
-    const packageRules = renovate?.packageRules;
+    const packageRules = renovate?.["packageRules"];
     const ruleList: Array<unknown> = Array.isArray(packageRules) ? packageRules : [];
-    const groupNames = ruleList.map((rule) => asRecord(rule)?.groupName);
+    const groupNames = ruleList.map((rule) => asRecord(rule)?.["groupName"]);
     for (const group of groups) {
       expect(groupNames).toContain(group.groupName);
     }
@@ -220,7 +219,8 @@ describe("实现约束", () => {
   });
 
   it("workflow 的令牌面只许读代码 + 写镜像仓 issue（不写代码、不开 PR 用内置 token）", () => {
-    const permissions = /permissions:\n(?<body>(?: {2}\S.*\n)+)/.exec(WORKFLOW)?.groups?.body ?? "";
+    const permissions =
+      /permissions:\n(?<body>(?: {2}\S.*\n)+)/.exec(WORKFLOW)?.groups?.["body"] ?? "";
     expect(permissions).toContain("contents: read");
     expect(permissions).toContain("issues: write");
     expect(permissions).not.toContain("contents: write");

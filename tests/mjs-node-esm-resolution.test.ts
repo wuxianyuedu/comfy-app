@@ -26,7 +26,7 @@ export function relativeSpecifiers(source: string): Array<string> {
   for (const re of [fromRe, bareRe]) {
     let m: RegExpExecArray | null;
     while ((m = re.exec(source))) {
-      const spec = m.groups?.spec;
+      const spec = m.groups?.["spec"];
       if (spec?.startsWith(".") === true) {
         out.push(spec);
       }

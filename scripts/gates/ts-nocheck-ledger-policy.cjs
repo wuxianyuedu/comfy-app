@@ -37,7 +37,7 @@ function parseNocheck(text) {
     }
     const rest = line.replace(NOCHECK_RE, "").replace(/\*\/\s*$/, "");
     const m = /--\s*(?<reason>.*)$/.exec(rest);
-    return { hit: true, reason: (m?.groups?.reason ?? "").trim() };
+    return { hit: true, reason: (m?.groups?.["reason"] ?? "").trim() };
   }
   return { hit: false, reason: "" };
 }

@@ -66,7 +66,7 @@ export function parseShellBuildInfo(bytes) {
   }
 }
 
-/** @param {string} stampAbs @param {{readFileSync?: typeof fs.readFileSync}} [io] */
+/** @param {string} stampAbs @param {{readFileSync?: typeof fs.readFileSync | undefined}} [io] */
 export function readShellStamp(stampAbs, io = {}) {
   try {
     const raw = (io.readFileSync ?? fs.readFileSync)(stampAbs, "utf8");
@@ -80,7 +80,7 @@ export function readShellStamp(stampAbs, io = {}) {
  * 成功取壳后落构建标记。写失败只回 false（不抛）—— 标记丢了最坏是下次跳过更新，不该让启动失败。
  * @param {string} stampAbs
  * @param {{built_at: string, commit: string, run_id: string}} info
- * @param {{writeFileSync?: typeof fs.writeFileSync, mkdirSync?: typeof fs.mkdirSync}} [io]
+ * @param {{writeFileSync?: typeof fs.writeFileSync | undefined, mkdirSync?: typeof fs.mkdirSync | undefined}} [io]
  */
 export function writeShellStamp(stampAbs, info, io = {}) {
   try {

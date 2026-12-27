@@ -54,14 +54,14 @@ export const RequiredChips = ({
   onVisibilityChange,
 }: {
   /** 多模式作者态：按该模式解析必填（未设模式覆盖时回退条目级）。 */
-  mode?: string | null;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  mode?: string | null | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
   pins: Array<EnrichedWidget | undefined>;
   /** 参数名旁的只读徽标（必填 / 可选等）；给了也会渲染这一行。 */
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   /** IO 编辑态：按该模式解析可见性（undefined 不渲染 👁）。 */
-  visibilityMode?: string | null;
+  visibilityMode?: string | null | undefined;
 }) => {
   const live = useMemo(() => pins.filter((pin): pin is EnrichedWidget => !!pin), [pins]);
   const showAny =

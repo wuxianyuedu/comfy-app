@@ -474,8 +474,8 @@ export function missingLinuxSystemLibs({
  *   全部可注入 —— 用例据此判「缺前提时 cargo 压根没跑」，不碰真机（ISSUE #3572）。
  *   `mode` 决定 Rust 静态面的档位：`base`（平台 PR）跑 clippy，`staged`（本地）默认
  *   deferred 并念出来（ISSUE #5422；clippy 冷编译约 5 分钟，与 §13.5.25 的分档同源）。
- * @returns {{code: number | null, probes?: CargoProbe[], missing?: string[],
- *   phase?: "fmt" | "clippy", warnings?: number,
+ * @returns {{code: number | null, probes?: CargoProbe[] | undefined, missing?: string[],
+ *   phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined,
  *   lint?: ReturnType<typeof runRustLint>["lint"]}}
  *   `code === null` = 找不到 cargo（由调用方给指路），此时**带上探针读数** ——
  *   那一句「找不到」必须说得出探了哪几处。
@@ -595,8 +595,8 @@ export function freshnessProblem(root = ROOT) {
  * `CARGO_HOME` 配着工具链的人只能猜（ISSUE #2293）。
  *
  * @typedef {{ kind: "cargo", state: "skipped" | "missing" | "prereq-missing" | "ok" | "failed",
- *   code?: number, probes?: CargoProbe[], missing?: string[],
- *   phase?: "fmt" | "clippy", warnings?: number }
+ *   code?: number, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
+ *   phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined }
  *   | { kind: "rustfmt", state: "ok" }
  *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number }
  *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string }} GateStep

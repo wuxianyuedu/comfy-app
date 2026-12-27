@@ -88,7 +88,7 @@ export function summarizeCallbackBuilds(builds) {
  */
 export function readAttendance(io = {}) {
   const run = io.run ?? makeRunner(ROOT);
-  const slug = io.slug ?? process.env.CNB_REPO_SLUG ?? "moon-read/comfy-app-t3";
+  const slug = io.slug ?? process.env["CNB_REPO_SLUG"] ?? "moon-read/comfy-app-t3";
   const windowHours = io.windowHours ?? DEFAULT_WINDOW_HOURS;
   const win = fetchBuildsCoveringWindow({ run, slug, windowHours, now: io.now });
   if (win.list === null) {

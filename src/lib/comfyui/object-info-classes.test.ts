@@ -103,7 +103,7 @@ describe("fetchWidgetOrderTable(classTypes)", () => {
   it("按类还原控件顺序（含 COMBO / STRING），不下载全量目录", async () => {
     const calls = stubFetch(() => ({ ok: true, json: CLASS_A }));
     const table = await fetchWidgetOrderTable(["ClassA"]);
-    expect(table.ClassA).toEqual(["ckpt_name", "text"]);
+    expect(table["ClassA"]).toEqual(["ckpt_name", "text"]);
     expect(calls.every((call) => /\/api\/object_info\/[^/]+$/.test(call.url))).toBe(true);
   });
 });

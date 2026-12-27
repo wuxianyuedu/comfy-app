@@ -5,9 +5,7 @@
  */
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { cancelTask } from "~/lib/task-cancel-client";
-
 import { useResearchLibrary } from "./use-research-library";
 import type { ResearchPreset } from "../research-preset-types";
 
@@ -18,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   observeTaskUntilSettled: vi.fn(),
   startLocalGenerate: vi.fn(),
 }));
-
 vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: mocks.cancelTask }));
 vi.mock("~/lib/workshop/generation-client", () => ({
   buildLibraryWorkflowInput: mocks.buildLibraryWorkflowInput,
@@ -107,7 +104,10 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
       void result.current.generate();
     });
     await expect
-      .poll(() => [result.current.results.first?.taskId, result.current.results.second?.taskId])
+      .poll(() => [
+        result.current.results["first"]?.taskId,
+        result.current.results["second"]?.taskId,
+      ])
       .toEqual(["task-a", "task-b"]);
 
     await act(async () => {
@@ -115,8 +115,8 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     });
     expect(mockedCancel).toHaveBeenCalledTimes(1);
     expect(mockedCancel).toHaveBeenCalledWith("task-a");
-    expect(result.current.results.first?.status).toBe("cancelled");
-    expect(result.current.results.second?.status).toBe("pending");
+    expect(result.current.results["first"]?.status).toBe("cancelled");
+    expect(result.current.results["second"]?.status).toBe("pending");
   });
 
   it("远端通道：结果留住库元数据，取消不产生请求", async () => {
@@ -128,7 +128,7 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
       await result.current.generate();
     });
     expect(mocks.apiGenerateImage).toHaveBeenCalledTimes(1);
-    const done = result.current.results.first;
+    const done = result.current.results["first"];
     expect(done?.taskId).toBeUndefined();
     expect(done?.modelName).toBe("local-model");
     expect(done?.negativePrompt).toBe("负向词");
@@ -146,7 +146,7 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     const sequenceConfig = {
       ...config,
       generationSuffix: (params: Readonly<Record<string, string>>) =>
-        `sprite sheet ${params.frames ?? "8"} frames`,
+        `sprite sheet ${params["frames"] ?? "8"} frames`,
     };
     const { result } = renderHook(() => useResearchLibrary(sequenceConfig));
     act(() => {
@@ -159,7 +159,7 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     });
     const request = mocks.apiGenerateImage.mock.calls[0]?.[0];
     expect(request?.prompt).toContain("sprite sheet 16 frames");
-    expect(result.current.results.first?.generationParams).toEqual({
+    expect(result.current.results["first"]?.generationParams).toEqual({
       "aspect-ratio": "3:4",
       frames: "16",
       resolution: "1k",
@@ -183,6 +183,6 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     });
     expect(mocks.apiGenerateImage).toHaveBeenCalledTimes(1);
     expect(mocks.apiGenerateImage.mock.calls[0]?.[0]?.prompt).toBe("prefix, first prompt");
-    expect(result.current.results.first?.status).toBe("done");
+    expect(result.current.results["first"]?.status).toBe("done");
   });
 });

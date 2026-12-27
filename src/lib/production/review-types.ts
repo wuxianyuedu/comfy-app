@@ -89,12 +89,12 @@ function normalizeScores(raw: unknown): Record<string, ReviewScore> | undefined 
     if (!item || trimmedKey === "") {
       continue;
     }
-    if (typeof item.score !== "number" || !Number.isFinite(item.score)) {
+    if (typeof item["score"] !== "number" || !Number.isFinite(item["score"])) {
       continue;
     }
     out[trimmedKey] = {
-      score: clamp(item.score, 1, 5),
-      note: typeof item.note === "string" ? item.note.trim() : "",
+      score: clamp(item["score"], 1, 5),
+      note: typeof item["note"] === "string" ? item["note"].trim() : "",
     };
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -108,24 +108,24 @@ function normalizeScores(raw: unknown): Record<string, ReviewScore> | undefined 
  */
 export function normalizeReviewVerdict(raw: unknown): ReviewVerdict | null {
   const obj = asRecord(raw);
-  if (!obj || typeof obj.pass !== "boolean") {
+  if (!obj || typeof obj["pass"] !== "boolean") {
     return null;
   }
-  const issues = Array.isArray(obj.issues)
-    ? obj.issues
+  const issues = Array.isArray(obj["issues"])
+    ? obj["issues"]
         .filter((item): item is string => typeof item === "string")
         .map((item) => item.trim())
         .filter((item) => item !== "")
     : [];
-  const scores = normalizeScores(obj.scores);
+  const scores = normalizeScores(obj["scores"]);
   return {
-    pass: obj.pass,
+    pass: obj["pass"],
     issues,
-    suggestion: typeof obj.suggestion === "string" ? obj.suggestion : "",
-    scoredAt: typeof obj.scoredAt === "string" ? obj.scoredAt : "",
+    suggestion: typeof obj["suggestion"] === "string" ? obj["suggestion"] : "",
+    scoredAt: typeof obj["scoredAt"] === "string" ? obj["scoredAt"] : "",
     ...(scores ? { scores } : {}),
-    ...(typeof obj.rubricVersion === "string" && obj.rubricVersion.trim() !== ""
-      ? { rubricVersion: obj.rubricVersion }
+    ...(typeof obj["rubricVersion"] === "string" && obj["rubricVersion"].trim() !== ""
+      ? { rubricVersion: obj["rubricVersion"] }
       : {}),
   };
 }
@@ -149,7 +149,7 @@ export function getRecordReview(raw: unknown): ReviewVerdict | null {
   if (!rec) {
     return null;
   }
-  return normalizeReviewVerdict(rec.review);
+  return normalizeReviewVerdict(rec["review"]);
 }
 
 /**
@@ -161,7 +161,7 @@ export function getRecordImageReview(raw: unknown): ReviewVerdict | null {
   if (!rec) {
     return null;
   }
-  return normalizeReviewVerdict(rec.imageReview);
+  return normalizeReviewVerdict(rec["imageReview"]);
 }
 
 /**
@@ -176,7 +176,7 @@ export function applyImageReview(
 ): Array<unknown> {
   let hit = false;
   const next = entities.map((raw) => {
-    if (!isRecord(raw) || raw.id !== id) {
+    if (!isRecord(raw) || raw["id"] !== id) {
       return raw;
     }
     hit = true;
@@ -203,16 +203,16 @@ export function applyReview(
 ): Array<unknown> {
   let hit = false;
   const next = entities.map((raw) => {
-    if (!isRecord(raw) || raw.id !== id) {
+    if (!isRecord(raw) || raw["id"] !== id) {
       return raw;
     }
     hit = true;
     // Array.isArray 把 unknown 收窄成 any[]：显式标 unknown[] 再展开，避免 any 混入数组。
     /* SAFETY: 类型断言已复核 */
-    const prevHistory: Array<unknown> = Array.isArray(raw.reviewHistory)
-      ? (raw.reviewHistory as Array<unknown>)
+    const prevHistory: Array<unknown> = Array.isArray(raw["reviewHistory"])
+      ? (raw["reviewHistory"] as Array<unknown>)
       : [];
-    const prevVerdict = normalizeReviewVerdict(raw.review);
+    const prevVerdict = normalizeReviewVerdict(raw["review"]);
     const history = prevVerdict
       ? tailWindow([...prevHistory, prevVerdict], REVIEW_HISTORY_LIMIT)
       : prevHistory;
@@ -258,32 +258,32 @@ export function normalizeScriptReviewState(raw: unknown): ScriptReviewState {
   if (!obj) {
     return { review: null, history: [], revisions: [], humanVerdict: null };
   }
-  const history = (Array.isArray(obj.history) ? obj.history : [])
+  const history = (Array.isArray(obj["history"]) ? obj["history"] : [])
     .map((item) => normalizeReviewVerdict(item))
     .filter((item): item is ReviewVerdict => item !== null)
     .slice(-REVIEW_HISTORY_LIMIT);
-  const revisions = (Array.isArray(obj.revisions) ? obj.revisions : [])
+  const revisions = (Array.isArray(obj["revisions"]) ? obj["revisions"] : [])
     .map((item) => {
       const rec = asRecord(item);
-      if (!rec || typeof rec.markdown !== "string" || rec.markdown === "") {
+      if (!rec || typeof rec["markdown"] !== "string" || rec["markdown"] === "") {
         return null;
       }
       return {
-        at: typeof rec.at === "string" ? rec.at : "",
-        markdown: rec.markdown,
+        at: typeof rec["at"] === "string" ? rec["at"] : "",
+        markdown: rec["markdown"],
       };
     })
     .filter((item): item is ScriptRevision => item !== null)
     .slice(-SCRIPT_REVISION_LIMIT);
   const invalidatedAt =
-    typeof obj.invalidatedAt === "string" && obj.invalidatedAt.trim() !== ""
-      ? obj.invalidatedAt
+    typeof obj["invalidatedAt"] === "string" && obj["invalidatedAt"].trim() !== ""
+      ? obj["invalidatedAt"]
       : undefined;
   return {
-    review: normalizeReviewVerdict(obj.review),
+    review: normalizeReviewVerdict(obj["review"]),
     history,
     revisions,
-    humanVerdict: normalizeHumanVerdict(obj.humanVerdict),
+    humanVerdict: normalizeHumanVerdict(obj["humanVerdict"]),
     ...(invalidatedAt === undefined ? {} : { invalidatedAt }),
   };
 }
@@ -405,18 +405,18 @@ export type HumanVerdict = {
 /** 宽容解析人工裁决；缺 `pass` 布尔判据 → null（没裁决过 / 脏数据，不硬造）。不抛。 */
 export function normalizeHumanVerdict(raw: unknown): HumanVerdict | null {
   const obj = asRecord(raw);
-  if (!obj || typeof obj.pass !== "boolean") {
+  if (!obj || typeof obj["pass"] !== "boolean") {
     return null;
   }
   return {
-    pass: obj.pass,
-    note: typeof obj.note === "string" ? obj.note.trim() : "",
-    at: typeof obj.at === "string" ? obj.at : "",
-    ...(typeof obj.rev === "number" && Number.isFinite(obj.rev) ? { rev: obj.rev } : {}),
-    ...(typeof obj.digest === "string" && obj.digest.trim() !== ""
-      ? { digest: obj.digest.trim() }
+    pass: obj["pass"],
+    note: typeof obj["note"] === "string" ? obj["note"].trim() : "",
+    at: typeof obj["at"] === "string" ? obj["at"] : "",
+    ...(typeof obj["rev"] === "number" && Number.isFinite(obj["rev"]) ? { rev: obj["rev"] } : {}),
+    ...(typeof obj["digest"] === "string" && obj["digest"].trim() !== ""
+      ? { digest: obj["digest"].trim() }
       : {}),
-    ...(isCharacterVerdictMode(obj.mode) ? { mode: obj.mode } : {}),
+    ...(isCharacterVerdictMode(obj["mode"]) ? { mode: obj["mode"] } : {}),
   };
 }
 
@@ -426,7 +426,7 @@ export function getRecordHumanVerdict(raw: unknown): HumanVerdict | null {
   if (!rec) {
     return null;
   }
-  return normalizeHumanVerdict(rec.humanVerdict);
+  return normalizeHumanVerdict(rec["humanVerdict"]);
 }
 
 /**
@@ -442,7 +442,7 @@ export function applyHumanVerdict(
 ): Array<unknown> {
   let hit = false;
   const next = entities.map((raw) => {
-    if (!isRecord(raw) || raw.id !== id) {
+    if (!isRecord(raw) || raw["id"] !== id) {
       return raw;
     }
     hit = true;
@@ -481,7 +481,7 @@ export function getRecordHumanRating(raw: unknown): number | null {
   if (!rec) {
     return null;
   }
-  return normalizeHumanRating(rec.humanRating);
+  return normalizeHumanRating(rec["humanRating"]);
 }
 
 /** 把人评分写回一批记录里 `id` 命中的那条（不可变返回新数组）；null = 清除。 */
@@ -492,7 +492,7 @@ export function applyHumanRating(
 ): Array<unknown> {
   let hit = false;
   const next = entities.map((raw) => {
-    if (!isRecord(raw) || raw.id !== id) {
+    if (!isRecord(raw) || raw["id"] !== id) {
       return raw;
     }
     hit = true;

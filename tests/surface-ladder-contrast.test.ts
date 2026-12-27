@@ -251,7 +251,7 @@ describe("输入框基类不许用变体底色压掉调用点（ISSUE #3519）",
        （`dark:disabled:bg-`）只在禁用态生效，不压常态底色。 */
     const src = stripComments(readFileSync(INPUT_PRIMITIVE, "utf8"), { trailing: true });
     const offenders = [...src.matchAll(/["`](?<text>[^"`]*)["`]/g)]
-      .map((m) => m.groups?.text ?? "")
+      .map((m) => m.groups?.["text"] ?? "")
       .flatMap((text) => text.split(/\s+/))
       .filter((className) => /^(?:dark|light):bg-/.test(className));
     expect(

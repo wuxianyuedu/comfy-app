@@ -48,7 +48,7 @@ export type LlmConfig = {
   model: string;
   provider: "local" | "remote";
   temperature: number;
-  temperatureByTask?: Record<TaskType, number>;
+  temperatureByTask?: Record<TaskType, number> | undefined;
 };
 
 /**
@@ -61,7 +61,7 @@ export type QueryLlmConfig = Omit<
   "extraModels" | "localCandidates" | "temperatureByTask" | "apiKey"
 > & {
   /** 服务端出口的 apiKey 可选（未配置时为 undefined 而非 null）。 */
-  apiKey?: string | null;
+  apiKey?: string | null | undefined;
   /** 混合清单：字符串 = 本地候选，对象 = 远端独立模型。 */
   extraModels: Array<string | RemoteModelEntry>;
   /** 下发形状不含该栏（它是草稿侧拆出来的），容错为可选。 */

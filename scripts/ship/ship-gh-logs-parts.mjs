@@ -77,26 +77,26 @@ export function parseGhLogsTarget(raw) {
   }
   const shaPrefix = /^sha:\s*(?<sha>[0-9a-f]{7,40})$/iu.exec(text);
   if (shaPrefix) {
-    return { kind: "sha", sha: (shaPrefix.groups?.sha ?? "").toLowerCase() };
+    return { kind: "sha", sha: (shaPrefix.groups?.["sha"] ?? "").toLowerCase() };
   }
   if (/^sha:/iu.test(text)) {
     return { bad: text, kind: null };
   }
   const runPrefix = /^run:\s*#?(?<id>\d+)$/iu.exec(text);
   if (runPrefix) {
-    return { id: Number(runPrefix.groups?.id), kind: "run" };
+    return { id: Number(runPrefix.groups?.["id"]), kind: "run" };
   }
   const prPrefix = /^pr:\s*#?(?<id>\d+)$/iu.exec(text);
   if (prPrefix) {
-    return { kind: "pr", number: Number(prPrefix.groups?.id) };
+    return { kind: "pr", number: Number(prPrefix.groups?.["id"]) };
   }
   const runUrl = /\/actions\/runs\/(?<id>\d+)(?:\/|\b)/u.exec(text);
   if (runUrl) {
-    return { id: Number(runUrl.groups?.id), kind: "run" };
+    return { id: Number(runUrl.groups?.["id"]), kind: "run" };
   }
   const prUrl = /\/pull\/(?<id>\d+)(?:\/|\b)/u.exec(text);
   if (prUrl) {
-    return { kind: "pr", number: Number(prUrl.groups?.id) };
+    return { kind: "pr", number: Number(prUrl.groups?.["id"]) };
   }
   if (/^\d+$/.test(text)) {
     const n = Number(text);

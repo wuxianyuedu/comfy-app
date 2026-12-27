@@ -79,13 +79,13 @@ function registerMetaTools(
     async (args) =>
       json(
         await orchestrator.setMeta(args.sessionId, {
-          title: args.title,
+          ...(args.title === undefined ? {} : { title: args.title }),
           // type 入参是外来字符串：不在词表按「未给」回落（setMeta 的 patch 语义）。
           type: isProjectType(args.type) ? args.type : undefined,
-          tone: args.tone,
-          logline: args.logline,
-          visualBible: args.visualBible,
-          negativeExtra: args.negativeExtra,
+          ...(args.tone === undefined ? {} : { tone: args.tone }),
+          ...(args.logline === undefined ? {} : { logline: args.logline }),
+          ...(args.visualBible === undefined ? {} : { visualBible: args.visualBible }),
+          ...(args.negativeExtra === undefined ? {} : { negativeExtra: args.negativeExtra }),
         }),
       ),
   );

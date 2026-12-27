@@ -11,7 +11,7 @@ export const WorkflowListEmptyState = ({
   search,
 }: {
   localRootsHint: string | null;
-  onImport?: () => void;
+  onImport?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   search: string;
 }) => {

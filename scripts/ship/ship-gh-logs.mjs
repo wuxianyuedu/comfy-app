@@ -134,9 +134,9 @@ function asList(value) {
  */
 export function resolveGhToken(env = {}) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  const mirror = String(env?.GITHUB_MIRROR_TOKEN ?? "").trim();
+  const mirror = String(env?.["GITHUB_MIRROR_TOKEN"] ?? "").trim();
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  return mirror === "" ? String(env?.GITHUB_TOKEN ?? "").trim() : mirror;
+  return mirror === "" ? String(env?.["GITHUB_TOKEN"] ?? "").trim() : mirror;
 }
 
 /**
@@ -152,7 +152,7 @@ export function resolveGhToken(env = {}) {
  */
 export function resolveGhRepo(env = {}) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  const repo = String(env?.GITHUB_MIRROR_REPO ?? "").trim();
+  const repo = String(env?.["GITHUB_MIRROR_REPO"] ?? "").trim();
   return repo === "" ? DEFAULT_REPO : repo;
 }
 
@@ -175,9 +175,9 @@ export function ghRunApiUrl(repo, runId) {
  * @returns {boolean} true ⇒ 是本 PR 的 run
  */
 export function matchesPrNumber(run, number) {
-  const title = isRecord(run) ? String(run.display_title ?? "") : "";
+  const title = isRecord(run) ? String(run["display_title"] ?? "") : "";
   const hit = PR_TITLE_PREFIX.exec(title);
-  return hit !== null && Number(hit.groups?.num) === number;
+  return hit !== null && Number(hit.groups?.["num"]) === number;
 }
 
 /**
@@ -198,10 +198,10 @@ export function selectRunForPr(runs, number) {
   if (mine.length === 0) {
     return null;
   }
-  const red = mine.filter((run) => RED_RUN_CONCLUSIONS.has(String(run.conclusion)));
+  const red = mine.filter((run) => RED_RUN_CONCLUSIONS.has(String(run["conclusion"])));
   const pool = red.length > 0 ? red : mine;
   /** @param {unknown} run 一条 @returns {number} 排序用的 id */
-  const idOf = (run) => (isRecord(run) ? Number(run.id ?? 0) : 0);
+  const idOf = (run) => (isRecord(run) ? Number(run["id"] ?? 0) : 0);
   return [...pool].sort((a, b) => idOf(b) - idOf(a))[0] ?? null;
 }
 
@@ -249,18 +249,18 @@ export function shaVerdict(want, got = "") {
  * @param {{
  *   input: string,
  *   repo: string | null,
- *   env?: Record<string, string | undefined>,
+ *   env?: Record<string, string | undefined> | undefined,
  *   log: (line: string) => void,
- *   fetchImpl?: typeof fetch,
- *   sleep?: (ms: number) => void | Promise<void>,
- *   dryRun?: boolean,
- *   windowMaxBytes?: number,
+ *   fetchImpl?: typeof fetch | undefined,
+ *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
+ *   dryRun?: boolean | undefined,
+ *   windowMaxBytes?: number | undefined,
  *   dir?: string,
- *   brief?: boolean,
+ *   brief?: boolean | undefined,
  *   cnbIo?: {run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string} | undefined,
- *   sha?: string | null,
- *   headSha?: string | null,
- *   onDemand?: {sleep?: (ms:number)=>void|Promise<void>, now?:()=>number, intervalMs?:number, maxMs?:number} | undefined,
+ *   sha?: string | null | undefined,
+ *   headSha?: string | null | undefined,
+ *   onDemand?: {sleep?: ((ms:number)=>void|Promise<void>) | undefined, now?:()=>number, intervalMs?:number, maxMs?:number} | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
  */
@@ -364,7 +364,7 @@ export async function runGhLogs(io) {
         noteReadFailure(log, "runs 列表", res);
         return CODE.GREEN;
       }
-      const runs = asList(isRecord(res.body) ? res.body.workflow_runs : null);
+      const runs = asList(isRecord(res.body) ? res.body["workflow_runs"] : null);
       run = selectRunForPr(runs, target.number);
       if (run === null) {
         log(
@@ -373,10 +373,10 @@ export async function runGhLogs(io) {
         return CODE.GREEN;
       }
     }
-    const runId = String(run.id ?? "?");
-    const conclusion = String(run.conclusion ?? run.status ?? "?");
-    const title = String(run.display_title ?? "");
-    const url = String(run.html_url ?? ghRunHtmlUrl(io.repo, runId));
+    const runId = String(run["id"] ?? "?");
+    const conclusion = String(run["conclusion"] ?? run["status"] ?? "?");
+    const title = String(run["display_title"] ?? "");
+    const url = String(run["html_url"] ?? ghRunHtmlUrl(io.repo, runId));
     log(
       `[ship] GH run #${runId}（conclusion=${conclusion}）${title === "" ? "" : `「${title}」`}：${url}`,
     );
@@ -384,7 +384,7 @@ export async function runGhLogs(io) {
       log(`[ship] 该 run 不是红的 ⇒ 没有失败 job 要回读（conclusion=${conclusion}）。`);
       return CODE.GREEN;
     }
-    if (run.id === undefined || run.id === null) {
+    if (run["id"] === undefined || run["id"] === null) {
       log("[ship] run 回话里没有 id ⇒ 跳过 job 日志（只回读 conclusion）");
       return CODE.GREEN;
     }
@@ -393,7 +393,7 @@ export async function runGhLogs(io) {
       noteReadFailure(log, "job 列表", jobsRes);
       return CODE.GREEN;
     }
-    const jobs = asList(isRecord(jobsRes.body) ? jobsRes.body.jobs : null);
+    const jobs = asList(isRecord(jobsRes.body) ? jobsRes.body["jobs"] : null);
     if (jobs.length === 0) {
       log("[ship] job 列表读到了但为空（0 个 job）—— 与「取不到」不是同一形");
       return CODE.GREEN;
@@ -401,8 +401,8 @@ export async function runGhLogs(io) {
     const failed = jobs.filter(
       (job) =>
         isRecord(job) &&
-        RED_RUN_CONCLUSIONS.has(String(job.conclusion)) &&
-        job.conclusion !== "skipped",
+        RED_RUN_CONCLUSIONS.has(String(job["conclusion"])) &&
+        job["conclusion"] !== "skipped",
     );
     if (failed.length === 0) {
       log(
@@ -423,10 +423,10 @@ export async function runGhLogs(io) {
       if (!isRecord(job)) {
         continue;
       }
-      const jobName = String(job.name ?? "(未命名 job)");
-      log(`[ship] ✗ job「${jobName}」（${String(job.conclusion)}）`);
-      const failedSteps = asList(job.steps).filter(
-        (step) => isRecord(step) && RED_RUN_CONCLUSIONS.has(String(step.conclusion)),
+      const jobName = String(job["name"] ?? "(未命名 job)");
+      log(`[ship] ✗ job「${jobName}」（${String(job["conclusion"])}）`);
+      const failedSteps = asList(job["steps"]).filter(
+        (step) => isRecord(step) && RED_RUN_CONCLUSIONS.has(String(step["conclusion"])),
       );
       /** @type {string[]} */
       const stepNames = [];
@@ -437,23 +437,23 @@ export async function runGhLogs(io) {
         if (!isRecord(step)) {
           continue;
         }
-        const stepName = String(step.name ?? "(未命名 step)");
+        const stepName = String(step["name"] ?? "(未命名 step)");
         stepNames.push(stepName);
         log(
-          `[ship]   失败 step #${String(step.number ?? "?")}「${stepName}」（${String(step.conclusion)}）`,
+          `[ship]   失败 step #${String(step["number"] ?? "?")}「${stepName}」（${String(step["conclusion"])}）`,
         );
       }
       const originNames = stepNames.length > 0 ? stepNames : [jobName];
       for (const name of originNames) {
         failureReadings.push({ kind: classifyFailureName(name), name });
       }
-      if (job.id === undefined || job.id === null) {
+      if (job["id"] === undefined || job["id"] === null) {
         log(`[ship]   job「${jobName}」没有 id ⇒ 跳过日志（只回读 conclusion）`);
         continue;
       }
       const logRes = await requestText(
         reqIo,
-        jobLogUrl(io.repo, String(job.id)),
+        jobLogUrl(io.repo, String(job["id"])),
         `job「${jobName}」日志`,
       );
       if (!logRes.ok) {
@@ -487,7 +487,7 @@ export async function runGhLogs(io) {
       archiveFiles += 1;
       archive.push(
         "",
-        `== run ${runId} / job「${jobName}」（${String(job.conclusion)}）==`,
+        `== run ${runId} / job「${jobName}」（${String(job["conclusion"])}）==`,
         cut.truncated
           ? `# 已截到 ${String(cut.shownLines)} 行 / 上限 ${String(JOB_LOG_FILE_MAX_BYTES)} 字节（原始 ${String(cut.totalLines)} 行 / ${String(cut.bytes)} 字节）`
           : `# ${String(cut.totalLines)} 行 / ${String(cut.bytes)} 字节`,

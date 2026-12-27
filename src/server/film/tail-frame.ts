@@ -5,7 +5,6 @@
  */
 /* sequential-await: 轮询来源镜状态需逐轮读取并等待间隔，不能并发跳过前序 */
 import "server-only";
-
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -128,16 +127,16 @@ export function relaySourceIsPending(shot: Pick<RelaySourceShot, "status">): boo
 }
 
 export type TailFrameResolution = {
-  clipUrl?: string;
+  clipUrl?: string | undefined;
   continuityNotice?: string;
   pending?: boolean;
   sourceId?: string;
 };
 
 export type ResolveTailFrameInput = {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
+  currentShotId?: string | null | undefined;
+  currentShotRowId?: string | null | undefined;
+  filmId?: string | null | undefined;
   params: unknown;
   pollMs?: number;
   timeoutMs?: number;
@@ -151,7 +150,8 @@ function parseRelayParams(params: Record<string, unknown>): {
   const rawId =
     params[SHOT_PARAM_KEYS.tailFrameShotId] ?? params[SHOT_PARAM_KEYS.continuityFromShotId];
   const sourceId = typeof rawId === "string" ? rawId.trim() : "";
-  const legacyClip = typeof params.tailFrameFrom === "string" ? params.tailFrameFrom.trim() : "";
+  const legacyClip =
+    typeof params["tailFrameFrom"] === "string" ? params["tailFrameFrom"].trim() : "";
   return { legacyClip, sourceId };
 }
 

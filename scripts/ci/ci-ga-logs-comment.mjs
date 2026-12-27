@@ -61,7 +61,7 @@ export function relayIdentityReadout(c) {
  * `headSha` 是**源分支头**（自动档 `client_payload.cnb_commit`，可缺席）：marker 的
  * `sha=` 恒绑预合并 sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 ——
  * 两个 sha 都写上，本地按任一命中即可认领（缺席时整个字段不写，旧 marker 逐字不变）。
- * @param {{pr:string, runId:string, sha:string, headSha?:string, jobs:number, bytes:number, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string | undefined, jobs:number, bytes:number, scope?:string}} c
  * @returns {string} 一行 HTML 注释 marker
  */
 export function relayMarkerLine(c) {
@@ -180,8 +180,8 @@ export function relayFailedJobsInLog(logText = "") {
   const names = [];
   for (const line of logText.split(/\r?\n/u)) {
     const m = RELAY_JOB_HEADER.exec(line);
-    const conclusion = m?.groups?.conclusion;
-    const name = m?.groups?.name;
+    const conclusion = m?.groups?.["conclusion"];
+    const name = m?.groups?.["name"];
     if (
       conclusion !== undefined &&
       name !== undefined &&
@@ -222,7 +222,7 @@ function redSection(redJobs, digest, hasLog) {
 /**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string | undefined, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
@@ -277,7 +277,7 @@ export function mergeRelayDescription(previous, block) {
  * 失败点清单）+ 一行取回出口，附件链给要看全量的人。解释性长文（判决/送达）不占篇幅。
  * 摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string | undefined, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
@@ -316,27 +316,27 @@ export function parseRelayComment(body) {
   /** @type {Record<string, string | undefined>} */
   const kv = {};
   for (const m of text.matchAll(/(?<key>[a-z_]+)=(?<val>[^\s>]+)/gu)) {
-    const key = m.groups?.key ?? "";
+    const key = m.groups?.["key"] ?? "";
     if (key !== "") {
-      kv[key] = m.groups?.val ?? "";
+      kv[key] = m.groups?.["val"] ?? "";
     }
   }
   const link = /\]\((?<url>[^)]*\/-\/files\/[^)]+)\)/u.exec(text);
   if (!link) {
     return null;
   }
-  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.url ?? "");
+  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.["url"] ?? "");
   if (!hit) {
     return null;
   }
   return {
-    assetPath: hit.groups?.tail ?? "",
-    bytes: Number(kv.bytes ?? 0),
-    headSha: kv.head_sha ?? "",
-    jobs: Number(kv.jobs ?? 0),
-    pr: kv.pr ?? "",
-    run: kv.run ?? "",
-    scope: kv.scope === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
-    sha: kv.sha ?? "",
+    assetPath: hit.groups?.["tail"] ?? "",
+    bytes: Number(kv["bytes"] ?? 0),
+    headSha: kv["head_sha"] ?? "",
+    jobs: Number(kv["jobs"] ?? 0),
+    pr: kv["pr"] ?? "",
+    run: kv["run"] ?? "",
+    scope: kv["scope"] === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
+    sha: kv["sha"] ?? "",
   };
 }

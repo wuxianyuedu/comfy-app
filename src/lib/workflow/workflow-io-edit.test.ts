@@ -36,7 +36,7 @@ describe("withModeOverride", () => {
   it("同一模式的多次写入按字段合并，不互相抹掉", () => {
     const first = withModeOverride({ [KEY]: entry() }, KEY, "i2v", { visible: false });
     const second = withModeOverride(first, KEY, "i2v", { defaultValue: 7 });
-    expect(second[KEY]?.modeOverrides?.i2v).toEqual({ visible: false, defaultValue: 7 });
+    expect(second[KEY]?.modeOverrides?.["i2v"]).toEqual({ visible: false, defaultValue: 7 });
   });
 
   it("patch=null 删掉该模式覆盖；覆盖层空了把字段摘掉", () => {
@@ -140,8 +140,8 @@ describe("withIOReordered（ISSUE #4073：IO 预览的参数顺序可调）", ()
       OUT: entry({ name: "out", direction: "output", displayOrder: 1 }),
     };
     const next = withIOReordered(mixed, B, A, "before");
-    expect(next.WIRE?.displayOrder).toBe(1);
-    expect(next.OUT?.displayOrder).toBe(1);
+    expect(next["WIRE"]?.displayOrder).toBe(1);
+    expect(next["OUT"]?.displayOrder).toBe(1);
     expect(next[B]?.displayOrder).toBe(1);
     expect(next[A]?.displayOrder).toBe(2);
   });
@@ -155,7 +155,7 @@ describe("withIOReordered（ISSUE #4073：IO 预览的参数顺序可调）", ()
     const next = withIOReordered(mixed, A, "OUT", "before");
     expect(Object.keys(next).filter((k) => k !== "OUT")).toEqual([B, A]);
     expect(next[A]?.displayOrder).toBe(2);
-    expect(next.OUT).toEqual(mixed.OUT);
+    expect(next["OUT"]).toEqual(mixed.OUT);
   });
 });
 
@@ -206,8 +206,8 @@ describe("withIOGroupReordered（ISSUE #4073 复审第 5 条：尺寸 / 视频�
       OUT: entry({ name: "out", direction: "output", displayOrder: 1 }),
     };
     const next = withIOGroupReordered(mixed, [W, H], A, "before");
-    expect(next.WIRE).toEqual(mixed.WIRE);
-    expect(next.OUT).toEqual(mixed.OUT);
+    expect(next["WIRE"]).toEqual(mixed.WIRE);
+    expect(next["OUT"]).toEqual(mixed.OUT);
     expect(shownOrder(next).filter((key) => key !== "WIRE" && key !== "OUT")).toEqual([W, H, A, B]);
   });
 });

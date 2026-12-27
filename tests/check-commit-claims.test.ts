@@ -45,7 +45,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 type AuditRow = { claim: { target: string }; verdict: string };
 type AuditPayload = { audits: Array<{ rows: Array<AuditRow> }>; verdict: string };
 function isAuditPayload(v: unknown): v is AuditPayload {
-  return isRecord(v) && typeof v.verdict === "string" && Array.isArray(v.audits);
+  return isRecord(v) && typeof v["verdict"] === "string" && Array.isArray(v["audits"]);
 }
 
 /**
@@ -120,7 +120,7 @@ test("假声明在较早那笔上：只审 HEAD 漏过，审区间抓到", ({ re
    * 「拿到区间却只审顶端」会同时过掉上面两条断言。 */
   const asJson = repo.run(["HEAD~2..HEAD", "--json"]);
   const parsed: unknown = JSON.parse(asJson.output);
-  repoExpect(isRecord(parsed) ? parsed.commits : undefined).toBe(2);
+  repoExpect(isRecord(parsed) ? parsed["commits"] : undefined).toBe(2);
 });
 
 test("区间里没有提交 ⇒ 退 0 并说「无可审，不是判过」（不许折成「取不到」）", ({ repo }) => {
@@ -386,7 +386,7 @@ test("`--json` 也带这一格的自足读数（消费方不必合流）", ({ re
   repoExpect(code).toBe(1);
   const parsed: unknown = JSON.parse(output);
   repoExpect(
-    isRecord(parsed) && isRecord(parsed.retirement) ? parsed.retirement.factsOk : null,
+    isRecord(parsed) && isRecord(parsed["retirement"]) ? parsed["retirement"]["factsOk"] : null,
   ).toBe(true);
   repoExpect(JSON.stringify(parsed)).toContain("src/b.ts");
 });
@@ -514,9 +514,9 @@ describe("真历史（本仓库）", () => {
         });
       } catch (error) {
         const fields = isRecord(error) ? error : null;
-        const status = fields?.status;
-        const stdout = fields?.stdout;
-        const stderr = fields?.stderr;
+        const status = fields?.["status"];
+        const stdout = fields?.["stdout"];
+        const stderr = fields?.["stderr"];
         code = typeof status === "number" ? status : -1;
         out = `${typeof stdout === "string" ? stdout : ""}${typeof stderr === "string" ? stderr : ""}`;
       }

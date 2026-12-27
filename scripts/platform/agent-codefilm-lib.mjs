@@ -8,7 +8,7 @@ export { parseSuperjsonEnvelope };
 
 /** @typedef {{
  *   command: string; url: string; contractFile: string; title: string; projectId: string; filmId: string;
- *   wait: boolean; waitSeconds?: number; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
+ *   wait: boolean; waitSeconds?: number | undefined; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
  *   unknown: string[];
  * }} CodeFilmCliOpts
  */
@@ -142,13 +142,13 @@ export function buildCodeFilmStartCall(opts, contract) {
   /** @type {Record<string,unknown>} */
   const json = { contract };
   if (opts.filmId) {
-    json.filmId = opts.filmId;
+    json["filmId"] = opts.filmId;
   }
   if (opts.title) {
-    json.title = opts.title;
+    json["title"] = opts.title;
   }
   if (opts.projectId) {
-    json.projectId = opts.projectId;
+    json["projectId"] = opts.projectId;
   }
   return {
     method: "POST",
@@ -162,14 +162,14 @@ export function buildCodeFilmStatusCall(opts, waitOverride) {
   /** @type {Record<string,unknown>} */
   const json = { filmId: opts.filmId };
   if (waitOverride !== undefined) {
-    json.wait = true;
+    json["wait"] = true;
     if (waitOverride.waitSeconds !== undefined) {
-      json.waitSeconds = waitOverride.waitSeconds;
+      json["waitSeconds"] = waitOverride.waitSeconds;
     }
   } else if (opts.wait === true) {
-    json.wait = true;
+    json["wait"] = true;
   } else if (opts.waitSeconds !== undefined) {
-    json.waitSeconds = opts.waitSeconds;
+    json["waitSeconds"] = opts.waitSeconds;
   }
   const input = encodeURIComponent(JSON.stringify({ json }));
   return {

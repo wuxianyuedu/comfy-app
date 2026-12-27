@@ -22,8 +22,8 @@ function isSettingsCache(v: unknown): v is { llm?: QueryLlmConfig; settings?: Se
   if (!isRecord(v)) {
     return false;
   }
-  const llm: unknown = v.llm;
-  const settings: unknown = v.settings;
+  const llm: unknown = v["llm"];
+  const settings: unknown = v["settings"];
   return (llm === undefined || isRecord(llm)) && (settings === undefined || isRecord(settings));
 }
 

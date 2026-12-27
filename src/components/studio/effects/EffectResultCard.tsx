@@ -22,9 +22,9 @@ export const EffectResultCard = ({
   id: string;
   onAddToLibrary: (result: ResearchResultMeta) => void;
   onCancel: (id: string) => void;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
   preset: EffectPreset;
-  result?: ResearchResult;
+  result?: ResearchResult | undefined;
 }) => {
   return (
     <ResearchResultCard

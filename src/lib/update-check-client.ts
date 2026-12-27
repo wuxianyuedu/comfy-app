@@ -48,11 +48,11 @@ export async function fetchUpdateCheck(): Promise<UpdateCheckPayload> {
     if (!isRecord(data)) {
       return EMPTY;
     }
-    const groups = data.groups;
+    const groups = data["groups"];
     return {
       ok: true,
-      armed: data.armed === true,
-      dirty: data.dirty === true,
+      armed: data["armed"] === true,
+      dirty: data["dirty"] === true,
       groups: isUpdateGroupList(groups) ? groups : [],
     };
   } catch {

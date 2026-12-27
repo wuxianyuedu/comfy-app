@@ -3,15 +3,12 @@
  * @module core/repository-asset — 资产库仓储（Drizzle 版）
  */
 import "server-only";
-
 import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
-
 import { db } from "~/lib/db";
 import { likePrefixPattern } from "~/lib/media/asset-folders";
 import { asset, parseOptionalJsonColumn, type Asset } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
-
 /** 资产入库行（createFromTask / 手工上传共用）。 */
 export type AssetInsertRow = {
   category: string;
@@ -34,14 +31,14 @@ export type AssetInsertRow = {
 
 /** 列表过滤条件：归属 / 分类 / 媒体类型 / 关键词 / 目录前缀。 */
 export type AssetListFilter = {
-  category?: string;
+  category?: string | undefined;
   mediaType?: string;
-  projectId?: string;
-  q?: string;
+  projectId?: string | undefined;
+  q?: string | undefined;
   scope?: "all" | "public" | "project";
   skip?: number;
   /** 目录前缀：命中该目录本身与其全部后代目录（空串 / 缺省 = 不过滤）。 */
-  subdirPrefix?: string;
+  subdirPrefix?: string | undefined;
   take?: number;
   userId: string;
 };

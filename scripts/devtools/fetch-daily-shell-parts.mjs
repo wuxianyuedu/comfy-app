@@ -23,11 +23,11 @@ export const SHORTCUT_NAME = "Comfy APP.lnk";
 export function tokenConfigPaths(env = process.env, platform = process.platform) {
   /* homedir 先从传入的 env 里取（`HOME` / `USERPROFILE`）：候选路径是「用户级」的，
    * 而 `os.homedir()` 读的是进程启动时的真实用户，注入 env 做验证时会指错人。 */
-  const home = (env.HOME ?? env.USERPROFILE ?? "").trim() || os.homedir();
+  const home = (env["HOME"] ?? env["USERPROFILE"] ?? "").trim() || os.homedir();
   /** @type {string[]} */
   const paths = [];
   if (platform === "win32") {
-    const appData = (env.APPDATA ?? "").trim();
+    const appData = (env["APPDATA"] ?? "").trim();
     if (appData) {
       paths.push(path.join(appData, "comfy-app", "cnb-release-token"));
     }
@@ -42,7 +42,7 @@ export function tokenConfigPaths(env = process.env, platform = process.platform)
 
 /**
  * @param {string[]} paths
- * @param {{readFileSync?: (path: string, encoding: BufferEncoding) => string | Buffer}} [io]
+ * @param {{readFileSync?: ((path: string, encoding: BufferEncoding) => string | Buffer) | undefined}} [io]
  */
 export function readTokenFromConfigFiles(paths, io = {}) {
   const readFileSync = io.readFileSync ?? fs.readFileSync;
@@ -185,7 +185,7 @@ export function describeBuildInfo(infoBytes, actual) {
       );
     }
   }
-  const manifestSize = typeof rec.size === "number" ? rec.size : -1;
+  const manifestSize = typeof rec["size"] === "number" ? rec["size"] : -1;
   if (manifestSize >= 0) {
     if (manifestSize === actual.exeBytes) {
       checks.push(`大小一致（${String(manifestSize)} 字节）`);
@@ -228,7 +228,7 @@ export async function downloadToBuffer(url, io) {
     /** @type {Record<string, string>} */
     const headers = {};
     if (attempt.auth && io.token) {
-      headers.Authorization = `Bearer ${io.token}`;
+      headers["Authorization"] = `Bearer ${io.token}`;
     }
     const res = await fetchImpl(url, { ...init, headers });
     last = res;

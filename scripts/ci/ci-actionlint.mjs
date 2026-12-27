@@ -119,7 +119,7 @@ export function sha256File(filePath) {
 /**
  * 校验常驻根里那一份：缺件 / 哈希不符 / 可用，三种结论各有各的退码。
  *
- * @param {{exePath: string, hashOf?: (p: string) => string}} args
+ * @param {{exePath: string, hashOf?: ((p: string) => string) | undefined}} args
  * @returns {{code: number, reason: string}}
  */
 export function verifyBinary({ exePath, hashOf = sha256File }) {
@@ -184,7 +184,7 @@ function log(line) {
 /**
  * 把一份**已被核过哈希**的 exe 种进常驻根（只拷、不下载）。
  *
- * @param {{source: string, toolRoot: string, copy?: (from: string, to: string) => void, hashOf?: (p: string) => string}} args
+ * @param {{source: string, toolRoot: string, copy?: (from: string, to: string) => void, hashOf?: ((p: string) => string) | undefined}} args
  * @returns {number} 三态退码
  */
 export function seedBinary({

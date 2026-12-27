@@ -25,10 +25,10 @@ const CHARACTER_TEXT_FIELDS = [
 ] as const;
 
 type CharacterRedoPatch = {
-  ageGender?: string;
-  appearance?: string;
-  costume?: string;
-  name?: string;
+  ageGender?: string | undefined;
+  appearance?: string | undefined;
+  costume?: string | undefined;
+  name?: string | undefined;
   personality?: string;
   temperament?: string;
 };
@@ -121,7 +121,7 @@ async function applyCharacterCardRedo(input: {
       throw new Error("生产数据在重做角色卡时消失");
     }
     const freshList: Array<unknown> = Array.isArray(fresh.characters) ? fresh.characters : [];
-    const freshRaw = freshList.find((item) => isRecord(item) && item.id === characterId);
+    const freshRaw = freshList.find((item) => isRecord(item) && item["id"] === characterId);
     if (freshRaw === undefined) {
       throw new Error("要重做的角色卡已不存在");
     }
@@ -133,7 +133,6 @@ async function applyCharacterCardRedo(input: {
       ...freshParsed.data,
       ...patchFields,
       rev: (freshParsed.data.rev ?? 0) + 1,
-      review: undefined,
     };
     if (visualChanged) {
       /* 显式置 undefined 而不是 delete：下面按 `{ ...item, ...next }` 合并，缺键
@@ -149,7 +148,7 @@ async function applyCharacterCardRedo(input: {
     next.positivePrompt = buildCharacterPrompt(next);
     next.negativePrompt = buildCharacterNegative(next);
     const nextList = freshList.map((item) =>
-      isRecord(item) && item.id === characterId ? { ...item, ...next } : item,
+      isRecord(item) && item["id"] === characterId ? { ...item, ...next } : item,
     );
     await writeAiContentPatch({
       userId,
@@ -210,7 +209,7 @@ async function redoCharacterAsset(
       throw new Error("生产数据在重做角色资产时消失");
     }
     const freshList: Array<unknown> = Array.isArray(fresh.characters) ? fresh.characters : [];
-    const freshRaw = freshList.find((item) => isRecord(item) && item.id === action.characterId);
+    const freshRaw = freshList.find((item) => isRecord(item) && item["id"] === action.characterId);
     if (freshRaw === undefined) {
       throw new Error("要重做角色资产的角色已不存在");
     }
@@ -235,7 +234,7 @@ async function redoCharacterAsset(
       next.threeViewReview = undefined;
     }
     const nextList = freshList.map((item) =>
-      isRecord(item) && item.id === action.characterId ? { ...item, ...next } : item,
+      isRecord(item) && item["id"] === action.characterId ? { ...item, ...next } : item,
     );
     await productionRepository.patchContent(userId, projectId, { characters: nextList });
   });
@@ -306,7 +305,7 @@ export async function execCharacterRedo(
   action: Extract<RunAction, { kind: "redo_character" }>,
 ): Promise<CharacterRedoResult> {
   const rawList: Array<unknown> = Array.isArray(row.characters) ? row.characters : [];
-  const raw = rawList.find((item) => isRecord(item) && item.id === action.characterId);
+  const raw = rawList.find((item) => isRecord(item) && item["id"] === action.characterId);
   if (raw === undefined) {
     return { ok: false, error: "找不到要重做的角色卡" };
   }

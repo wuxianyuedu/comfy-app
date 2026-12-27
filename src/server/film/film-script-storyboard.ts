@@ -48,7 +48,6 @@ const FALLBACK_LABELS = new Set([
   "类型",
   "基调",
 ]);
-
 export type ScriptStoryboardPlan = {
   characters: Array<Character>;
   /** 模型失败时的原因；成功为 null（影片日志据此追加 warn 读数）。 */
@@ -56,11 +55,9 @@ export type ScriptStoryboardPlan = {
   scenes: Array<Scene>;
   shots: Array<Shot>;
 };
-
 function normalizeProjectType(type: string | undefined): ProjectType {
   return type !== undefined && isProjectType(type) ? type : "short_video";
 }
-
 function metaOf(
   type: ProjectType,
   stylePrompt?: string,
@@ -79,7 +76,6 @@ function metaOf(
   }
   return meta;
 }
-
 function charactersOf(script: string): Array<Character> {
   return characterDraftsOf(script).map((draft) => {
     const base: Character = {
@@ -192,7 +188,7 @@ function buildShotsFromDrafts(
 /** 自由剧本里以「角色名：台词」/「V1 角色名：台词」出现的说话人。 */
 function speakerNameOf(line: string): string {
   const match = /^\s*(?:V\d+\s+)?[（(]?(?<name>[^\s：:（）()]{1,16})[）)]?\s*[：:]\s*\S/.exec(line);
-  const name = (match?.groups?.name ?? "").trim();
+  const name = (match?.groups?.["name"] ?? "").trim();
   if (name === "" || name === "旁白" || FALLBACK_LABELS.has(name) || /^场景\d+$/.test(name)) {
     return "";
   }
@@ -268,7 +264,11 @@ function offlineEntries(script: string, scenes: Array<Scene>, characterNames: Ar
 async function requestStoryboardDrafts(
   script: string,
   characterNames: Array<string>,
-  options: { projectType: ProjectType; stylePrompt?: string; tone?: string },
+  options: {
+    projectType: ProjectType;
+    stylePrompt?: string | undefined;
+    tone?: string | undefined;
+  },
 ): Promise<Array<StoryboardShotDraft>> {
   const cfg = await getLLMConfig();
   const raw = await completeLLMStructured(
@@ -294,11 +294,11 @@ async function requestStoryboardDrafts(
 export async function planScriptStoryboard(
   script: string,
   input: {
-    relay?: RelayMode;
-    styleNegative?: string;
-    stylePrompt?: string;
+    relay?: RelayMode | undefined;
+    styleNegative?: string | undefined;
+    stylePrompt?: string | undefined;
     title: string;
-    tone?: string;
+    tone?: string | undefined;
     type?: string;
   },
 ): Promise<ScriptStoryboardPlan> {

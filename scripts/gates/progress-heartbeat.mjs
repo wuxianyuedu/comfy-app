@@ -57,7 +57,7 @@ function ciEnvSet(env) {
 /**
  * 选模式：**本地** = stderr 是 TTY 且没有 CI 标记；其余一律按日志处理。
  *
- * @param {{isTTY?: boolean, env?: Record<string, string | undefined>}} [context]
+ * @param {{isTTY?: boolean | undefined, env?: Record<string, string | undefined> | undefined}} [context] 运行环境
  * @returns {ProgressMode}
  */
 export function progressMode(context = {}) {

@@ -24,7 +24,7 @@ type FlowNodeHeaderProps = {
   onToggleCollapsed: () => void;
   outputs: Array<[string, string]>;
   palette: Pick<NodePalette, "headerBg" | "titleColor" | "dotBg">;
-  role?: FlowNodeRole;
+  role?: FlowNodeRole | undefined;
 };
 
 export const FlowNodeHeader = ({

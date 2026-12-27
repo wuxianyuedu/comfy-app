@@ -4,7 +4,7 @@ export function findIoEntry(
   io: WorkflowIOMap | null | undefined,
   nodeId: string | undefined,
   name: string,
-): { label?: string } | null {
+): { label?: string | undefined } | null {
   if (!io) {
     return null;
   }

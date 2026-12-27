@@ -27,8 +27,8 @@ function isDiagnostics(value: unknown): value is Array<{ filename?: string; mess
     value.every(
       (d) =>
         isRecord(d) &&
-        (d.filename === undefined || typeof d.filename === "string") &&
-        (d.message === undefined || typeof d.message === "string"),
+        (d["filename"] === undefined || typeof d["filename"] === "string") &&
+        (d["message"] === undefined || typeof d["message"] === "string"),
     )
   );
 }
@@ -65,7 +65,7 @@ export function runProbe(probeConfig: string, fixtures: Array<string>): Map<stri
   }
 
   const reportParsed: unknown = JSON.parse(r.stdout);
-  const diagnostics: unknown = isRecord(reportParsed) ? reportParsed.diagnostics : [];
+  const diagnostics: unknown = isRecord(reportParsed) ? reportParsed["diagnostics"] : [];
   if (!isDiagnostics(diagnostics)) {
     throw new Error(`oxlint 探针的 JSON 报告形状变了：${r.stdout.slice(0, 200)}`);
   }

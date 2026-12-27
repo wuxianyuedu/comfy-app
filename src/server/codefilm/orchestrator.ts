@@ -27,7 +27,7 @@ export type RenderCodeFilmInput = {
   /** 已通过 QA 的合同。 */
   contract: CodeFilmContract;
   /** 帧率覆盖（缺省取合同 meta.fps）。 */
-  fps?: number;
+  fps?: number | undefined;
   /** 绑定界面侧的 production 项目 id（proj_*）；不传则只入队不落库。 */
   projectId?: string | null;
   userId: string;
@@ -46,7 +46,7 @@ export type RenderCodeFilmDeps = {
   cancel: (taskId: string) => Promise<void>;
   enqueue: (input: {
     fps?: number;
-    projectId?: string | null;
+    projectId?: string | null | undefined;
     shotId: string;
     userId: string;
     values: WorkshopExposedValues;

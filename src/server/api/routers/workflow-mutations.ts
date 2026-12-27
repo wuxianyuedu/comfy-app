@@ -66,11 +66,11 @@ export const setEnabledWorkflowMutation = authedProcedure
   });
 
 type CreateInput = {
-  defaultMode?: string | null;
-  modes?: Array<string>;
-  name?: string;
+  defaultMode?: string | null | undefined;
+  modes?: Array<string> | undefined;
+  name?: string | undefined;
   raw?: unknown;
-  sourcePath?: string;
+  sourcePath?: string | undefined;
   taskType?: string;
 };
 
@@ -82,9 +82,9 @@ type CreateResult = {
   name: string;
   paramMap: unknown;
   source?: "cloud" | "disk";
-  sourcePath?: string | null;
+  sourcePath?: string | null | undefined;
   taskType: string;
-  warnings?: Array<string>;
+  warnings?: Array<string> | undefined;
 };
 
 /** 本地导入结果对象的唯一形状（existing 早返回与新建两条出口共用，避免重复分支）。 */
@@ -109,8 +109,8 @@ function localImportResult(
 
 /** 归一化导入 modes：空数组视为未指定，defaultMode 缺省回落首个 mode。 */
 function resolveImportModes(body: CreateInput): {
-  defaultMode?: string | null;
-  modes?: Array<string>;
+  defaultMode?: string | null | undefined;
+  modes?: Array<string> | undefined;
 } {
   const modes = Array.isArray(body.modes) && body.modes.length > 0 ? body.modes : undefined;
   const defaultMode =

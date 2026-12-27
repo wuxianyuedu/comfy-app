@@ -8,14 +8,12 @@
  */
 import { clamp } from "~/lib/clamp";
 import { asRecord } from "~/lib/is-record";
-
 /** 一条字幕（秒，相对成片起点）。 */
 export type SubtitleCue = {
   end: number;
   start: number;
   text: string;
 };
-
 /** 配音回写的词级时间轴（相对镜头起点，秒）。 */
 export type SubtitleWordTiming = {
   end: number;
@@ -124,7 +122,7 @@ export function buildSubtitleForceStyle(preset: SubtitleStylePreset): string {
 }
 
 /** 字幕文本的唯一取法：只认镜头台词；空白 / 缺省就是没有字幕。 */
-export function subtitleTextOf(shot: { dialogue?: string | null }): string {
+export function subtitleTextOf(shot: { dialogue?: string | null | undefined }): string {
   return typeof shot.dialogue === "string" ? shot.dialogue.trim() : "";
 }
 
@@ -253,9 +251,9 @@ function alignSentencesByWords(
 
 /** 单镜字幕：一句台词一条，时间轴按词轴对齐或按句长在镜长内分配。 */
 export function buildSubtitleCuesForShot(input: {
-  dialogue?: string | null;
+  dialogue?: string | null | undefined;
   duration: number;
-  words?: ReadonlyArray<SubtitleWordTiming>;
+  words?: ReadonlyArray<SubtitleWordTiming> | undefined;
 }): Array<SubtitleCue> {
   const duration = Number.isFinite(input.duration) && input.duration > 0 ? input.duration : 0;
   const sentences = splitDialogueSentences(subtitleTextOf({ dialogue: input.dialogue }));
@@ -359,9 +357,9 @@ export function serializeSubtitlesToSrt(cues: ReadonlyArray<SubtitleCue>): strin
 
 function trackItemOf(raw: unknown): SubtitleCue | null {
   const entry = asRecord(raw);
-  const text = typeof entry?.text === "string" ? entry.text.trim() : "";
-  const start = entry?.start;
-  const end = entry?.end;
+  const text = typeof entry?.["text"] === "string" ? entry["text"].trim() : "";
+  const start = entry?.["start"];
+  const end = entry?.["end"];
   if (
     text === "" ||
     typeof start !== "number" ||
@@ -390,11 +388,11 @@ function hasOverlap(items: ReadonlyArray<SubtitleCue>): boolean {
 /** 外部 JSON / 持久化轨 → 受控字幕轨；形状不对返回 null（不猜）。 */
 export function normalizeSubtitleTrack(raw: unknown): SubtitleTrack | null {
   const rec = asRecord(raw);
-  if (rec === null || !Array.isArray(rec.items)) {
+  if (rec === null || !Array.isArray(rec["items"])) {
     return null;
   }
   const items: Array<SubtitleCue> = [];
-  for (const item of rec.items) {
+  for (const item of rec["items"]) {
     const cue = trackItemOf(item);
     if (cue === null) {
       return null;
@@ -406,7 +404,9 @@ export function normalizeSubtitleTrack(raw: unknown): SubtitleTrack | null {
     return null;
   }
   const styleId =
-    typeof rec.styleId === "string" && rec.styleId !== "" ? rec.styleId : DEFAULT_SUBTITLE_STYLE_ID;
+    typeof rec["styleId"] === "string" && rec["styleId"] !== ""
+      ? rec["styleId"]
+      : DEFAULT_SUBTITLE_STYLE_ID;
   return { items, styleId };
 }
 

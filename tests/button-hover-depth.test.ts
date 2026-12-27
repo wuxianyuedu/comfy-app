@@ -78,8 +78,8 @@ function parseBg(utility: string): { alpha: number; color: string } | null {
   if (m?.groups === undefined) {
     return null;
   }
-  const color = ALIAS.get(m.groups.color ?? "") ?? m.groups.color ?? "";
-  const alpha = m.groups.alpha === undefined ? 100 : Number(m.groups.alpha);
+  const color = ALIAS.get(m.groups["color"] ?? "") ?? m.groups["color"] ?? "";
+  const alpha = m.groups["alpha"] === undefined ? 100 : Number(m.groups["alpha"]);
   return { alpha, color };
 }
 
@@ -92,14 +92,14 @@ function collectClassLiterals(src: string) {
     /"(?<dquote>[^"\n]*hover:bg-[^"\n]*)"|'(?<squote>[^'\n]*hover:bg-[^'\n]*)'|`(?<btick>[^`]*hover:bg-[^`]*)`/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src)) !== null) {
-    const quoted = m.groups?.dquote ?? m.groups?.squote;
+    const quoted = m.groups?.["dquote"] ?? m.groups?.["squote"];
     if (quoted !== undefined) {
       push(quoted, m.index);
       continue;
     }
     /* 反引号字面量里可能是跨行 JSX：先剥掉 ${...} 插值体（内部的引号串会被各支
        分支自行扫到），再按 JSX 标记边界切碎，避免把相邻元素的类并进一组配对。 */
-    const raw = (m.groups?.btick ?? "").replaceAll(/\$\{[^}]*\}/gs, " ");
+    const raw = (m.groups?.["btick"] ?? "").replaceAll(/\$\{[^}]*\}/gs, " ");
     for (const fragment of raw.split(/[<>{}()]/)) {
       if (fragment.includes("hover:bg-")) {
         push(fragment, m.index);

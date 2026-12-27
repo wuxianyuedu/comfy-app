@@ -22,7 +22,6 @@
  * GA 侧没有 `cnb` CLI（#2551 四跑读数），全程裸 fetch；本模块只吃 `node:*`，
  * 下游 job 不装依赖也加载得起来（与 `ci-ga-logs-relay.mjs` 同形）。
  */
-
 /** 平台附件文件名里只许这些字符（run id / sha 都是数字与十六进制，够用）。 */
 const SAFE_NAME = /[^0-9A-Za-z._-]/gu;
 
@@ -30,7 +29,7 @@ const SAFE_NAME = /[^0-9A-Za-z._-]/gu;
  * 传输层只需要的最小 fetch 形状：真 `fetch`、测试假件、`FetchLike` 注入件都满足它
  * （cnbRequest 只读 `ok` / `status` / `text()`，不读头、不读 `json()`）。
  *
- * @typedef {(input: string, init?: {body?: string, headers?: Record<string, string>,
+ * @typedef {(input: string, init?: {body?: string | undefined, headers?: Record<string, string>,
  *   method?: string, signal?: AbortSignal}) => Promise<{ok: boolean, status: number,
  *   text: () => Promise<string>}>} FetchTextLike
  */
@@ -139,11 +138,12 @@ export async function uploadCnbTextFile(io) {
   if (!up.ok) {
     return { ok: false, detail: `取上传链接（HTTP ${String(up.status)}）：${up.detail}` };
   }
-  const data = isRecord(up.json) && isRecord(up.json.data) ? up.json.data : up.json;
-  const uploadUrl = isRecord(data) ? String(data.upload_url ?? "") : "";
-  const rawPath = isRecord(data) && isRecord(data.assets) ? String(data.assets.path ?? "") : "";
+  const data = isRecord(up.json) && isRecord(up.json["data"]) ? up.json["data"] : up.json;
+  const uploadUrl = isRecord(data) ? String(data["upload_url"] ?? "") : "";
+  const rawPath =
+    isRecord(data) && isRecord(data["assets"]) ? String(data["assets"]["path"] ?? "") : "";
   const tail = /\/-\/files\/(?<path>.+)$/u.exec(rawPath);
-  const assetPath = tail?.groups?.path ?? rawPath.replace(/^\/+/u, "");
+  const assetPath = tail?.groups?.["path"] ?? rawPath.replace(/^\/+/u, "");
   if (!uploadUrl || !assetPath) {
     return { ok: false, detail: "上传应答缺 upload_url / assets.path" };
   }

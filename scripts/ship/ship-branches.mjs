@@ -139,7 +139,7 @@ export function readLocalRefs(run, remote = "origin") {
   const remoteRefs = new Set(
     remoteList.status === 0
       ? remoteList.stdout.split(/\r?\n/).flatMap((l) => {
-          const name = /refs\/heads\/(?<name>.+)$/.exec(l.trim())?.groups?.name;
+          const name = /refs\/heads\/(?<name>.+)$/.exec(l.trim())?.groups?.["name"];
           return name ? [name] : [];
         })
       : [],
@@ -196,7 +196,7 @@ export function readListHasMore(json) {
  *
  * @param {(cmd:string,args:string[])=>any} run
  * @param {string} slug
- * @param {{maxPages?: number, pageSize?: number}} [opts]
+ * @param {{maxPages?: number | undefined, pageSize?: number}} [opts]
  * @returns {{ok:boolean, pulls:any[], pages:number, windowComplete:boolean, oldest:number|null, note:string|null, stopReason:string|null, hasMoreKey:boolean}}
  *   `stopReason` ∈ has-more-false / short-page / empty-page / ceiling（见上面终止条件四档）；
  *   `hasMoreKey` = 这趟有没有见到平台的翻页键（缺键路径与 #3059 缺键同族，账上要看得出）。

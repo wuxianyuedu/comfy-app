@@ -15,7 +15,6 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { RELAY_MARKER } from "../scripts/ci/ci-ga-logs-relay.mjs";
 import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
@@ -38,12 +37,10 @@ import {
 const SLUG = "moon-read/comfy-app-t3";
 const PR = 3684;
 const ROOT = path.resolve(__dirname, "..");
-
 /** 造一条 cnb -v 的 JSON 信封输出。 */
 function envelope(data: unknown): string {
   return `status: 200\n${JSON.stringify({ status: 200, data })}`;
 }
-
 /** 造 relay 评论正文：`scope` 不给 = #3437 旧评论（按 failed 读）。 */
 function markerBody(asset: string, scope?: string, sha: string = "c".repeat(40)): string {
   const s = scope === undefined ? "" : ` scope=${scope}`;
@@ -236,7 +233,7 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
     );
     const ciSrc = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
     const sent = [...shipSrc.matchAll(/env\.push\(`(?<name>GA_LOG_[A-Z_]+)=/gu)].map(
-      (m) => m.groups?.name,
+      (m) => m.groups?.["name"],
     );
     expect(sent.length).toBeGreaterThan(0);
     const orphans = sent.filter((name) => !ciSrc.includes(`env.${name}`));

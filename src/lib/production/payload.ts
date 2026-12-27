@@ -226,7 +226,7 @@ export function productionToContent(row: ProductionContent): ProductionContent {
     type: row.type,
     tone: row.tone,
     logline: row.logline,
-    output: row.output,
+    ...(row.output === undefined ? {} : { output: row.output }),
     scriptMarkdown: row.scriptMarkdown,
     scenes: row.scenes,
     characters: row.characters,
@@ -270,7 +270,7 @@ export function inheritDerivedFields(
     if (!isRecord(raw)) {
       continue;
     }
-    const id = raw.id;
+    const id = raw["id"];
     if (typeof id === "string") {
       byId.set(id, raw);
     }
@@ -279,7 +279,7 @@ export function inheritDerivedFields(
     if (!isRecord(raw)) {
       return raw;
     }
-    const id = raw.id;
+    const id = raw["id"];
     if (typeof id !== "string") {
       return raw;
     }

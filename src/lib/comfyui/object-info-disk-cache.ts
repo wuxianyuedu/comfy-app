@@ -88,7 +88,7 @@ let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
 const dataFile = (): string =>
   path.join(
-    /*turbopackIgnore: true*/ process.env.COMFY_APP_DATA_DIR ?? process.cwd(),
+    /*turbopackIgnore: true*/ process.env["COMFY_APP_DATA_DIR"] ?? process.cwd(),
     OBJECT_INFO_CACHE_REL_PATH,
   );
 
@@ -110,18 +110,18 @@ function toClassDef(value: Record<string, unknown>): ObjectInfoClassDef {
 
 function normalizeCacheFile(parsed: unknown): ObjectInfoCacheFile {
   const top = isRecord(parsed) ? parsed : undefined;
-  const classes = top !== undefined && isRecord(top.classes) ? top.classes : undefined;
+  const classes = top !== undefined && isRecord(top["classes"]) ? top["classes"] : undefined;
   if (classes === undefined) {
     return { classes: {} };
   }
   const out: Record<string, CachedClassEntry> = {};
   for (const [name, entry] of Object.entries(classes)) {
-    if (!isRecord(entry) || !isRecord(entry.def)) {
+    if (!isRecord(entry) || !isRecord(entry["def"])) {
       continue;
     }
     out[name] = {
-      at: typeof entry.at === "number" ? entry.at : 0,
-      def: toClassDef(entry.def),
+      at: typeof entry["at"] === "number" ? entry["at"] : 0,
+      def: toClassDef(entry["def"]),
     };
   }
   return { classes: out };
@@ -146,13 +146,13 @@ async function readFileOr(file: string): Promise<ObjectInfoCacheFile> {
 async function readBaselineMeta(): Promise<ObjectInfoBaselineMeta> {
   try {
     const parsed: unknown = JSON.parse(await fs.readFile(baselineFile(), "utf8"));
-    if (!isRecord(parsed) || !isRecord(parsed.meta)) {
+    if (!isRecord(parsed) || !isRecord(parsed["meta"])) {
       return { comfyuiVersion: null, generatedAt: 0 };
     }
-    const meta = parsed.meta;
+    const meta = parsed["meta"];
     return {
-      comfyuiVersion: typeof meta.comfyuiVersion === "string" ? meta.comfyuiVersion : null,
-      generatedAt: typeof meta.generatedAt === "number" ? meta.generatedAt : 0,
+      comfyuiVersion: typeof meta["comfyuiVersion"] === "string" ? meta["comfyuiVersion"] : null,
+      generatedAt: typeof meta["generatedAt"] === "number" ? meta["generatedAt"] : 0,
     };
   } catch {
     return { comfyuiVersion: null, generatedAt: 0 };
@@ -276,7 +276,7 @@ function countComboFields(def: ObjectInfoClassDef): number {
         if (Array.isArray(head) || head === "COMBO") {
           count += 1;
         }
-      } else if (isRecord(spec) && Array.isArray(spec.options)) {
+      } else if (isRecord(spec) && Array.isArray(spec["options"])) {
         count += 1;
       }
     }
@@ -304,7 +304,7 @@ export async function getObjectInfoCacheSnapshot(): Promise<ObjectInfoCacheSnaps
         localEntry !== undefined && (baseEntry === undefined || localEntry.at >= baseEntry.at)
           ? "local"
           : "baseline";
-      const pyModule = entry.def.python_module;
+      const pyModule = entry.def["python_module"];
       return {
         name,
         at: entry.at,

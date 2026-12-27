@@ -3,7 +3,6 @@
  * @module core/repository-workflow-template — WorkflowTemplate 业务仓储（Drizzle 版）
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import {
   parseOptionalJsonColumn,
@@ -16,7 +15,6 @@ import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, desc, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";
-
 /**
  * 「RAW 原件有没有内容」的物化判据 —— 与 `hasRawContent`
  * （`~/lib/comfyui/execution-shape`）同一口径：rawJson.nodes 是**非空数组**。
@@ -27,10 +25,9 @@ function listHasRaw(rawJson: unknown): boolean {
   if (!isPlainRecord(rawJson)) {
     return false;
   }
-  const nodes = rawJson.nodes;
+  const nodes = rawJson["nodes"];
   return Array.isArray(nodes) && nodes.length > 0;
 }
-
 /** 列表页需要的列：**大 JSON 列（rawJson / positions）都不再下发**（#4557）。
  *
  *  `positions` 一直没下发；`rawJson` 原本以「可执行性判据与紧凑预览都以它为
@@ -57,7 +54,6 @@ const LIST_ROW_COLUMNS = {
   sourceMtime: workflowTemplate.sourceMtime,
   createdAt: workflowTemplate.createdAt,
 } as const;
-
 /** 详情加载时用来判断「磁盘上有没有新版本」的最小列集：只要这三列。 */
 /* SAFETY: 类型断言已复核 */
 const SOURCE_META_COLUMNS = {
@@ -221,7 +217,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
    *  收窄、在行为层只影响读了多少 —— 见 `repository.test.ts` 的断言。 */
   async listForUser(
     userId: string,
-    opts: { orderBy?: Array<SQL>; where?: SQL } = {},
+    opts: { orderBy?: Array<SQL>; where?: SQL | undefined } = {},
   ): Promise<Array<WorkflowTemplateListRow>> {
     await db
       .update(workflowTemplate)
@@ -275,9 +271,9 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   }
 
   async createImported(input: {
-    defaultMode?: string | null;
+    defaultMode?: string | null | undefined;
     enabled?: boolean;
-    modes?: Array<string>;
+    modes?: Array<string> | undefined;
     name: string;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
     origin?: "official" | "cloud";

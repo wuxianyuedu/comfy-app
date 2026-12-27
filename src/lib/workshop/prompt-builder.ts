@@ -14,7 +14,6 @@ import {
 export type PromptMeta = Partial<
   Pick<ProjectMeta, "visualBible" | "negativeExtra" | "type" | "tone">
 >;
-
 /** 把跨镜头风格尾巴只拼一次：已包含同一段文本时不再重复追加。 */
 export function appendPromptOnce(base: string, extra?: string | null): string {
   const piece = (extra ?? "").trim();
@@ -26,37 +25,30 @@ export function appendPromptOnce(base: string, extra?: string | null): string {
   }
   return base === "" ? piece : `${base}, ${piece}`;
 }
-
 /* 依据角色设定表与风格，拼出这个角色的 ComfyUI 正向提示词。
  */
 export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const parts: Array<string> = [];
-
   // 核心身份特征
   const identity = [c.ageGender, c.appearance, c.costume].filter(Boolean).join(", ");
   if (identity) {
     parts.push(identity);
   }
-
   // 性格 / 气质，作为氛围关键词
   const mood = [c.personality, c.temperament].filter(Boolean).join(", ");
   if (mood) {
     parts.push(`mood: ${mood}`);
   }
-
   // 风格标签
   if (c.styleTags.length) {
     parts.push(c.styleTags.join(", "));
   }
-
   // 关联的技能模板（充当美术指导的外包装）
   if (style !== undefined && style.promptTemplate !== "") {
     parts.push(style.promptTemplate);
   }
-
   return appendPromptOnce(parts.filter(Boolean).join(", "), meta?.visualBible);
 }
-
 export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const base = [
     "ugly",
@@ -75,7 +67,6 @@ export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: P
   const negative = [...new Set(base)].join(", ");
   return appendPromptOnce(negative, meta?.negativeExtra);
 }
-
 /* 依据场景 + 角色 + 风格，拼出分镜镜头的提示词。 */
 const SHOT_KEYWORDS: Record<string, string> = {
   extreme_wide: "extreme wide shot, vast landscape, epic scale",
@@ -87,7 +78,6 @@ const SHOT_KEYWORDS: Record<string, string> = {
   poi: "low angle shot, looking up",
   pod: "high angle shot, looking down",
 };
-
 const CAMERA_MOVE_KEYWORDS: Record<string, string> = {
   static: "static camera, locked-off shot",
   pan: "panning camera, horizontal pan",

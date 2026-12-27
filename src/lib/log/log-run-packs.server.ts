@@ -50,7 +50,7 @@ export type ScanRunPacksOptions = {
    * 才传 —— 标记文件在 `sourceDir` 这个**共享**目录下，按来源点名，避免把
    * comfyui 的标记安到别的来源的份上。不给时不读，包的 `lastSession` 为 null。
    */
-  lastSessionFileName?: string;
+  lastSessionFileName?: string | undefined;
   /** 最多列几个包（更老的翻不到，列出来只是噪声）。 */
   maxPacks: number;
   /** `run.json` 的文件名（从 `run.mjs` 的 `LOG_LAYOUT.runJson` 来）。 */
@@ -117,9 +117,9 @@ export async function readLastSessionFacts(
     return null;
   }
   /* `find` 在白名单里逐个比对，命中即词表内的原值 —— 不做类型断言。 */
-  const mode = LAST_SESSION_MODES.find((m) => m === meta.mode) ?? null;
-  const exitedRecord = asRecord(meta.exited);
-  const ended = exitedRecord === null ? (meta.exited === null ? false : null) : true;
+  const mode = LAST_SESSION_MODES.find((m) => m === meta["mode"]) ?? null;
+  const exitedRecord = asRecord(meta["exited"]);
+  const ended = exitedRecord === null ? (meta["exited"] === null ? false : null) : true;
   if (mode === null && ended === null) {
     return null;
   }
@@ -128,7 +128,7 @@ export async function readLastSessionFacts(
 
 /** `run.json` 的 `startedAt`（ISO 串）→ 毫秒；缺失 / 读不出给 null。 */
 function startedAtMs(meta: Record<string, unknown> | null): number | null {
-  const raw = meta?.startedAt;
+  const raw = meta?.["startedAt"];
   if (typeof raw !== "string") {
     return null;
   }
@@ -229,7 +229,7 @@ export async function scanRunPacks(options: ScanRunPacksOptions): Promise<{
       /* `run.json` 的更准（它是写进去的启动时刻）；读不到时退回名字里那个
        * —— 两者都是那次运行的启动时刻。 */
       startedAt: startedAtMs(meta) ?? packNameToMs(name),
-      crashed: meta?.crashed === true,
+      crashed: meta?.["crashed"] === true,
       lastSession,
       files,
     });

@@ -61,7 +61,7 @@ function main(argv) {
   const preload = path.join(ROOT, "scripts/devtools/force-ipv4-dns.cjs");
   const env = {
     ...process.env,
-    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${preload}`.trim(),
+    NODE_OPTIONS: `${process.env["NODE_OPTIONS"] ?? ""} --require ${preload}`.trim(),
   };
   const inv = pnpmInvocation(sub, { env });
   if (!inv) {

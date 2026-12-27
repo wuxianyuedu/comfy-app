@@ -43,13 +43,13 @@ import { resolveCiWorkers } from "../ci/ci-load.mjs";
  * 第二遍指纹消失（真断言 / 真挂死）也照旧阻断。
  *
  * @param {string[]} chunk 本块的用例路径
- * @param {{entry: string, workers?: number, quiet?: boolean, junitDir?: string, chunkId?: number,
+ * @param {{entry: string, workers?: number, quiet?: boolean, junitDir?: string | undefined, chunkId?: number,
  *          perFileMs?: number, exclude?: string[], readJunit?: (file: string) => string,
  *          spawn?: (entry: string, args: string[], opts?: {timeoutMs?: number, filterLine?: (line: string) => boolean}) => {status: number|null, output: string, timedOut?: boolean},
  *          settle?: () => Promise<{settled: boolean, load: number, waitedMs: number}>, waitBudget?: {deadline: number},
  *          stageBudget?: {deadline: number, budgetMs: number, firstPassDeadline?: number, rerunBudgetMs?: number}, onUnverified?: (files: string[]) => void,
  *          onAttempt?: (record: {outcome: string, waitedMs?: number, settled?: boolean}) => void,
- *          filterLine?: (line: string) => boolean}} deps
+ *          filterLine?: ((line: string) => boolean) | undefined}} deps
  *   `filterLine` 是「受影响用例」门在 CI 里屏蔽良性 stderr 噪音用的（见
  *   `affected-launch-noise-reporter.mjs`）：给的话，两遍 spawn 抓到的输出在回吐前按行过它、
  *   命中即丢。本地不设 `COMFY_AFFECTED_NOISE_FILTER` 时不被传进来。

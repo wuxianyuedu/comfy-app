@@ -74,7 +74,7 @@ export const RequiredAndVisibility: Story = {
  * 下面那行注解右边应当是空的，不是漏了什么。
  */
 export const NotEditableRendersNothing: Story = {
-  args: { onRequiredChange: undefined },
+  args: {},
   render: (args) => (
     <div className="flex items-center gap-3">
       <span className="text-ink-muted font-mono text-[11px]">两个回调都不传 →</span>

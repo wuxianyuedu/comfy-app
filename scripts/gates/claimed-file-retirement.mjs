@@ -474,7 +474,7 @@ export function referencesIn(text, file, target) {
       continue;
     }
     for (const m of line.matchAll(STRING_LITERAL_RE)) {
-      const spec = m.groups?.spec;
+      const spec = m.groups?.["spec"];
       if (!spec) {
         continue;
       }

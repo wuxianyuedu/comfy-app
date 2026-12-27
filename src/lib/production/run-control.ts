@@ -177,7 +177,7 @@ const CONTROL_PATCH: Record<RunControlVerb, Partial<ProductionRun>> = {
 export function runControlDecision(
   verb: RunControlVerb,
   current: ProductionRun,
-  opts: { appendBudget?: number } = {},
+  opts: { appendBudget?: number | undefined } = {},
 ): RunControlDecision {
   if (!CONTROL_FROM[verb].includes(current.status)) {
     return { noop: true, run: current };

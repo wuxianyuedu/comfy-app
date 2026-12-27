@@ -52,7 +52,7 @@ function findUnsafe(face: string, { includeTests }: { includeTests: boolean }) {
       }
       for (const match of line.matchAll(UNSAFE_IN_BUNDLE)) {
         hits.push(
-          `${path.relative(REPO_ROOT, file)}:${index + 1} · import.meta.${match.groups?.attr}`,
+          `${path.relative(REPO_ROOT, file)}:${index + 1} · import.meta.${match.groups?.["attr"]}`,
         );
       }
     });

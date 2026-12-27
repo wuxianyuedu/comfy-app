@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-
 import { WorkflowPreviewRunFeedback } from "~/components/studio/workflow-library/WorkflowPreviewRunFeedback";
 import type { Phase } from "~/components/studio/workflow-library/hooks/use-generation-runner";
-
 /**
  * 工作流预览底部的运行反馈条（两种视图模式通用）。纯 props：`phase` 是
  * `use-generation-runner` 五档状态机投影。核心是交叉判据：进度条两种模式通用；
@@ -12,7 +10,6 @@ const SAMPLE_IMAGE = {
   kind: "image" as const,
   url: "/storybook-assets/sample-landscape.svg",
 };
-
 const PHASES: Record<string, Phase> = {
   idle: { kind: "idle" },
   starting: { kind: "starting" },
@@ -28,7 +25,6 @@ const PHASES: Record<string, Phase> = {
     message: "缺参：模型文件 sd_xl_base_1.0.safetensors 不在本机",
   },
 };
-
 /**
  * 「两档视图 × 三条 phase」的矩阵行。写成具名常量而不是 `PHASES[key]`：
  * `PHASES` 是 `Record<string, Phase>`，`noUncheckedIndexedAccess` 下索引结果是
@@ -57,7 +53,7 @@ const meta = {
   title: "Studio/WorkflowPreviewRunFeedback",
   component: WorkflowPreviewRunFeedback,
   args: {
-    phase: PHASES.running,
+    ...(PHASES["running"] === undefined ? {} : { phase: PHASES["running"] }),
     pct: 42,
     nodeLabel: "K采样器",
     results: [],
@@ -83,13 +79,17 @@ export const Running: Story = {};
 
 /** 执行中但没有节点名：退化成「正在执行工作流」整体进度，不显示步数。 */
 export const RunningWithoutNodeLabel: Story = {
-  args: { phase: PHASES.runningNoNode, nodeLabel: null, pct: 17 },
+  args: {
+    ...(PHASES["runningNoNode"] === undefined ? {} : { phase: PHASES["runningNoNode"] }),
+    nodeLabel: null,
+    pct: 17,
+  },
 };
 
 /** 完成：结果产物挂在反馈条里（只有 use 模式会走到这条）。 */
 export const Done: Story = {
   args: {
-    phase: PHASES.done,
+    ...(PHASES["done"] === undefined ? {} : { phase: PHASES["done"] }),
     pct: 100,
     running: false,
     nodeLabel: null,
@@ -100,7 +100,7 @@ export const Done: Story = {
 /** 失败：原因文案 + 缺参清单（两个出口都在这一档）。 */
 export const Failed: Story = {
   args: {
-    phase: PHASES.failed,
+    ...(PHASES["failed"] === undefined ? {} : { phase: PHASES["failed"] }),
     pct: 0,
     running: false,
     nodeLabel: null,

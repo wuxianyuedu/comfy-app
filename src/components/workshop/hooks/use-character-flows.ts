@@ -135,11 +135,11 @@ function applyCharacterExtractionResult(input: {
 export function useCharacterExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
-  extract?: { actions: ExtractSessionActions; session: ExtractSession };
+  extract?: { actions: ExtractSessionActions; session: ExtractSession } | undefined;
   onCharactersChange: (list: Array<Character>) => void;
   openSettings: () => void;
-  projectType?: string;
-  scriptMarkdown?: string;
+  projectType?: string | undefined;
+  scriptMarkdown?: string | undefined;
   styles: Array<StyleRef>;
 }) {
   const {

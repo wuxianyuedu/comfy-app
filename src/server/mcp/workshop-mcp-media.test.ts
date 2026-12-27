@@ -39,13 +39,13 @@ const SESSION = { sessionId: "sess_1" };
 
 /** MCP 的失败是结果信封（isError）而不是抛异常，取回文本便于断言。 */
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");

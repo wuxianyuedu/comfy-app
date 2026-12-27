@@ -218,17 +218,17 @@ describe("app-port 四语言共享校验向量", () => {
     if (!isPlainObject(v)) {
       return false;
     }
-    const vectors: unknown = v.vectors;
+    const vectors: unknown = v["vectors"];
     if (!isUnknownArray(vectors)) {
       return false;
     }
     return vectors.every(
       (row) =>
         isPlainObject(row) &&
-        typeof row.fnv1a32 === "number" &&
-        typeof row.input === "string" &&
-        typeof row.normalized === "string" &&
-        typeof row.port === "number",
+        typeof row["fnv1a32"] === "number" &&
+        typeof row["input"] === "string" &&
+        typeof row["normalized"] === "string" &&
+        typeof row["port"] === "number",
     );
   }
 

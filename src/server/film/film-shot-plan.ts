@@ -1,5 +1,4 @@
 import "server-only";
-
 import { TRPCError } from "@trpc/server";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { stableShotSeed } from "~/lib/film/shot-consistency";
@@ -27,10 +26,10 @@ function paramString(params: Record<string, unknown>, key: string): string {
 }
 
 export function referencePlanOf(input: {
-  characterIds?: ReadonlyArray<string>;
-  characters?: ReadonlyArray<unknown>;
+  characterIds?: ReadonlyArray<string> | undefined;
+  characters?: ReadonlyArray<unknown> | undefined;
   params: Record<string, unknown>;
-  referenceImages?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string> | undefined;
   referenceRoles?: unknown;
 }): {
   annotation: string;
@@ -46,8 +45,8 @@ export function referencePlanOf(input: {
   const plan = buildShotReferenceInput(
     {
       characterIds,
-      referenceImages: input.referenceImages ?? stringListOf(input.params.referenceImages),
-      referenceRoles: input.referenceRoles ?? input.params.referenceRoles,
+      referenceImages: input.referenceImages ?? stringListOf(input.params["referenceImages"]),
+      referenceRoles: input.referenceRoles ?? input.params["referenceRoles"],
     },
     input.characters ?? [],
   );
@@ -60,13 +59,13 @@ export function referencePlanOf(input: {
 }
 
 export function seedOfShot(
-  shot: { sceneHeading?: string; sceneId?: string },
+  shot: { sceneHeading?: string | undefined; sceneId?: string },
   params: Record<string, unknown>,
   characterIds: ReadonlyArray<string>,
 ): number {
   return stableShotSeed({
     characterIds,
-    override: params.seed,
+    override: params["seed"],
     sceneHeading: shot.sceneHeading ?? paramString(params, SHOT_PARAM_KEYS.sceneHeading),
     sceneId: shot.sceneId ?? paramString(params, SHOT_PARAM_KEYS.sceneId),
   });
@@ -97,24 +96,25 @@ export function videoReferencePlanOf(
 }
 
 export async function resolveRelayInput(opts: {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
+  currentShotId?: string | null | undefined;
+  currentShotRowId?: string | null | undefined;
+  filmId?: string | null | undefined;
   params: Record<string, unknown>;
 }): Promise<{ notice?: string; tailFrameUrl?: string }> {
-  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
+  const coverageFrom =
+    typeof opts.params["coverageFrom"] === "string" ? opts.params["coverageFrom"] : "";
   if (coverageFrom !== "") {
     const tail = await extractTailFrameUrl(coverageFrom);
     return tail === null ? {} : { tailFrameUrl: tail };
   }
   const relayId =
-    typeof opts.params.tailFrameShotId === "string"
-      ? opts.params.tailFrameShotId.trim()
-      : typeof opts.params.continuityFromShotId === "string"
-        ? opts.params.continuityFromShotId.trim()
+    typeof opts.params["tailFrameShotId"] === "string"
+      ? opts.params["tailFrameShotId"].trim()
+      : typeof opts.params["continuityFromShotId"] === "string"
+        ? opts.params["continuityFromShotId"].trim()
         : "";
   const legacy =
-    typeof opts.params.tailFrameFrom === "string" ? opts.params.tailFrameFrom.trim() : "";
+    typeof opts.params["tailFrameFrom"] === "string" ? opts.params["tailFrameFrom"].trim() : "";
   if (relayId === "" && legacy === "") {
     return {};
   }
@@ -142,9 +142,9 @@ export function shotTimingOf(params: Record<string, unknown>): {
   fps: number;
   frames: number;
 } {
-  const frames = typeof params.frames === "number" ? params.frames : 81;
-  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  const frames = typeof params["frames"] === "number" ? params["frames"] : 81;
+  const fps = typeof params["fps"] === "number" && params["fps"] > 0 ? params["fps"] : 16;
+  const duration = typeof params["duration"] === "number" ? params["duration"] : frames / fps;
   return { duration, fps, frames };
 }
 
@@ -158,7 +158,7 @@ export function mergeShotWarnings(
 
 export async function synthesizeFirstFrameForShot(opts: {
   imageWorkflowId: string;
-  loras?: ReadonlyArray<CharacterLora>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   referenceAnnotation: string;
   referenceImages: ReadonlyArray<string>;
   relay: { notice?: string; tailFrameUrl?: string };

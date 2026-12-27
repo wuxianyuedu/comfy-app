@@ -65,7 +65,7 @@ export function normalizeCssColor(value: string): string | null {
     return null;
   }
   const hex = /^#(?<digits>[0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
-  const digits = hex?.groups?.digits;
+  const digits = hex?.groups?.["digits"];
   if (digits !== undefined && digits !== "") {
     const full =
       digits.length === 3
@@ -77,9 +77,9 @@ export function normalizeCssColor(value: string): string | null {
     return `#${full.toLowerCase()}`;
   }
   const rgb = /^rgba?\(\s*(?<r>\d+)[\s,]+(?<g>\d+)[\s,]+(?<b>\d+)/i.exec(value);
-  const r1 = rgb?.groups?.r;
-  const r2 = rgb?.groups?.g;
-  const r3 = rgb?.groups?.b;
+  const r1 = rgb?.groups?.["r"];
+  const r2 = rgb?.groups?.["g"];
+  const r3 = rgb?.groups?.["b"];
   if (
     r1 !== undefined &&
     r1 !== "" &&

@@ -29,7 +29,7 @@ export function buildSegmentVf(opts: {
   /** 交付前放大：缩放到目标分辨率时用 lanczos 高质量重采样。 */
   highQualityScale?: boolean;
   /** 显式要求运动插帧时才走 minterpolate；默认 fps 滤镜做帧保持（动漫一拍二 / 一拍三节奏）。 */
-  interpolate?: boolean;
+  interpolate?: boolean | undefined;
   width: number;
 }): string {
   const { width: W, height: H, fps, duration } = opts;
@@ -115,7 +115,7 @@ export function buildNormalizeArgs(opts: {
   clip: string;
   dur: number;
   /** 编码档：缺省母版档（-crf 17 -preset slow），review 为审片档。 */
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   /** 字幕样式（libass force_style）；空串 / 缺省 = 只烧字幕不覆盖样式。 */
   forceStyle?: string;
   out: string;
@@ -150,7 +150,7 @@ export function buildNormalizeArgs(opts: {
 /** 成片级字幕烧录：只重编码视频并烧入整片 SRT，音频原样复制。
  *  与逐镜归一化解耦后，校对字幕只需重跑这一段，不重新编码镜头。 */
 export function buildSubtitleBurnArgs(opts: {
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   forceStyle: string;
   input: string;
   output: string;

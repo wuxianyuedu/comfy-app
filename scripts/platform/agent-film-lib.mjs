@@ -67,7 +67,6 @@ export function parseArgs(argv) {
     skillSlug: "",
     sizeRatio: "",
     clarity: "",
-    fps: undefined,
     scriptFile: "",
     scriptMarkdown: "",
     approval: "auto",
@@ -286,16 +285,16 @@ export function buildStartCall(opts) {
     ...runOptionStartFields(opts),
   };
   if (opts.imageWorkflowId) {
-    json.imageWorkflowId = opts.imageWorkflowId;
+    json["imageWorkflowId"] = opts.imageWorkflowId;
   }
   if (opts.videoWorkflowId) {
-    json.videoWorkflowId = opts.videoWorkflowId;
+    json["videoWorkflowId"] = opts.videoWorkflowId;
   }
   if (opts.autoReview) {
-    json.autoReview = true;
+    json["autoReview"] = true;
   }
   if (opts.episodeId) {
-    json.episodeId = opts.episodeId;
+    json["episodeId"] = opts.episodeId;
   }
   return {
     method: "POST",
@@ -348,7 +347,7 @@ export function describeConnectionFailure(url, error) {
   if (!/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND/i.test(msg)) {
     return msg;
   }
-  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.port ?? "未知";
+  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.["port"] ?? "未知";
   return (
     `${msg}；应用未在 ${url} 监听（端口 ${port} 来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底）。` +
     `应用在别的端口时加 --url http://127.0.0.1:<端口>；先起应用 pnpm dev。`

@@ -1,7 +1,5 @@
 import "server-only";
-
 import { eq } from "drizzle-orm";
-
 import { verifyShareToken, type ShareTokenPayload } from "~/lib/share-token/token";
 import { db } from "~/server/db";
 import { shareLink } from "~/server/db/schema";
@@ -9,6 +7,7 @@ import { audit } from "~/server/lib/audit";
 import { resolveShareTarget, type ShareResolvedTarget } from "./share-target";
 
 export type ShareLinkRow = typeof shareLink.$inferSelect;
+
 export type ShareAccessAction = "download" | "open" | "preview";
 
 export type ShareAccessResult =
@@ -27,7 +26,7 @@ export type ShareAccessResult =
     };
 
 export function signingSecret(): string {
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const secret = process.env["BETTER_AUTH_SECRET"] ?? "";
   if (secret !== "") {
     return secret;
   }
@@ -72,9 +71,9 @@ async function denyAccess(input: {
   action: ShareAccessAction;
   headers: Headers;
   message: string;
-  payload?: ShareTokenPayload;
+  payload?: ShareTokenPayload | undefined;
   reason: string;
-  record?: ShareLinkRow;
+  record?: ShareLinkRow | undefined;
   status: number;
 }): Promise<ShareAccessResult> {
   const { record } = input;

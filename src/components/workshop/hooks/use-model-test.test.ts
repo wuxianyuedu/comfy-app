@@ -12,28 +12,23 @@ import type * as TanStackQuery from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import type { ModelTestRun } from "../model-test-runs";
 import { isRecord } from "~/lib/is-record";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
-
 import {
   MODEL_TEST_DEFAULT_RESOLUTION,
   modeTabsForKind,
   summarizeGeneratingSessions,
 } from "../model-test-config";
-
 import { useModelTest } from "./use-model-test";
-
 /* 测试态（声明在 vi.mock 之前：工厂闭包在调用时才读它们）。 */
 let configData: unknown;
 let contractsData: unknown;
 let adaptersByName: Record<string, unknown>;
 let adaptersAll: unknown;
 let upstreamPreview: Array<ApiCallDebugRow>;
-
 const apiPreviewRequestMock =
   vi.fn<
     (body: Record<string, unknown>, kind: "image" | "video") => Promise<Array<ApiCallDebugRow>>
@@ -51,7 +46,6 @@ const pollVideoUntilDoneMock = vi.fn<(opts: { signal?: AbortSignal }) => Promise
 /** tRPC mutation 的统一替身：对话测试（#4080）与外链打开都走它，按需给返回值。 */
 const mutateAsyncSpy =
   vi.fn<(input: unknown, opts?: { signal?: AbortSignal }) => Promise<unknown>>();
-
 /* 工作流候选（#4080 评论 4）的测试态：fetchWorkshopWorkflows 的读数走 useQuery
  * 替身的 workshop 分支；本地通道的四个执行者各自给替身。 */
 let workflowsData: Array<Record<string, unknown>>;
@@ -1218,7 +1212,7 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
       }),
     );
     startLocalGenerateMock.mockImplementation((input: unknown) =>
-      Promise.resolve(isRecord(input) && input.workflow === "wf-1" ? "task-1" : "task-2"),
+      Promise.resolve(isRecord(input) && input["workflow"] === "wf-1" ? "task-1" : "task-2"),
     );
     cancelLocalTaskMock.mockResolvedValue(undefined);
     /* 任务不落定：停在等 SSE 的状态。 */

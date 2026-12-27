@@ -30,7 +30,7 @@ let seq = 0;
 function seedRow(): { templateId: string; userId: string } {
   const seqText = String(++seq);
   const user = seedUser(tdb, { id: `writer-${seqText}`, email: `writer-${seqText}@example.com` });
-  const userId = String(user.id);
+  const userId = String(user["id"]);
   const row = seedWorkflowTemplate(tdb, {
     userId,
     name: `wf-${String(seq)}`,
@@ -41,7 +41,7 @@ function seedRow(): { templateId: string; userId: string } {
     sourceChecksum: "checksum-old",
     sourceMtime: 1_700_000_000,
   });
-  return { templateId: String(row.id), userId };
+  return { templateId: String(row["id"]), userId };
 }
 
 /** 从库里按 id 读回主表行（快照的入参就是这一行）。 */

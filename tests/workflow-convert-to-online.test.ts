@@ -110,7 +110,7 @@ function seedLocalWorkflow(id: string, name: string) {
 }
 
 function rowsOfName(name: string) {
-  return tdb.$tables.workflowTemplates.filter((row) => row.name === name);
+  return tdb.$tables.workflowTemplates.filter((row) => row["name"] === name);
 }
 
 describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
@@ -126,16 +126,16 @@ describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
 
     const all = rowsOfName("本地工作流");
     expect(all).toHaveLength(2);
-    const local = all.find((row) => row.id === id);
-    expect(local?.sourcePath).toBe(sourcePath);
-    expect(local?.sourceMtime).toBe(1000);
-    expect(local?.sourceChecksum).toBe("oldchecksum");
-    const cloud = all.find((row) => row.id !== id);
-    expect(cloud?.sourcePath).toBeNull();
-    expect(cloud?.origin).toBe("cloud");
-    expect(cloud?.rawJson).toEqual(RAW);
-    expect(cloud?.paramMap).toEqual({ "source.mode:T2I": { prompt: "1:1" } });
-    expect(cloud?.modes).toBe('["T2I"]');
+    const local = all.find((row) => row["id"] === id);
+    expect(local?.["sourcePath"]).toBe(sourcePath);
+    expect(local?.["sourceMtime"]).toBe(1000);
+    expect(local?.["sourceChecksum"]).toBe("oldchecksum");
+    const cloud = all.find((row) => row["id"] !== id);
+    expect(cloud?.["sourcePath"]).toBeNull();
+    expect(cloud?.["origin"]).toBe("cloud");
+    expect(cloud?.["rawJson"]).toEqual(RAW);
+    expect(cloud?.["paramMap"]).toEqual({ "source.mode:T2I": { prompt: "1:1" } });
+    expect(cloud?.["modes"]).toBe('["T2I"]');
   });
 
   it("转换后列表同时保留磁盘行与云端行，磁盘文件不再落入未载入池", async () => {
@@ -167,9 +167,9 @@ describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
     expect(rows).toHaveLength(2);
     const snapshot = tdb.$tables.workflowTemplates.find(
       (row) =>
-        !row.enabled &&
-        typeof row.name === "string" &&
-        row.name.includes("幂等云端工作流（覆盖前快照"),
+        !row["enabled"] &&
+        typeof row["name"] === "string" &&
+        row["name"].includes("幂等云端工作流（覆盖前快照"),
     );
     expect(snapshot).toBeTruthy();
   });
@@ -187,10 +187,10 @@ describe("本地工作流另存为官方版（#5394 / #5634）", () => {
 
     const all = rowsOfName("转官方工作流");
     expect(all).toHaveLength(2);
-    expect(all.find((row) => row.id === id)?.sourcePath).toBe(sourcePath);
-    const official = all.find((row) => row.id !== id);
-    expect(official?.sourcePath).toBeNull();
-    expect(official?.origin).toBe("official");
+    expect(all.find((row) => row["id"] === id)?.["sourcePath"]).toBe(sourcePath);
+    const official = all.find((row) => row["id"] !== id);
+    expect(official?.["sourcePath"]).toBeNull();
+    expect(official?.["origin"]).toBe("official");
 
     const list = (await caller.list(undefined)).workflows.filter((w) => w.name === "转官方工作流");
     expect(list.map((row) => row.source).sort()).toEqual(["disk", "official"]);
@@ -205,21 +205,21 @@ describe("本地工作流另存为官方版（#5394 / #5634）", () => {
 
     const all = rowsOfName("三态工作流");
     expect(all).toHaveLength(3);
-    expect(all.filter((row) => row.id === id)).toHaveLength(1);
+    expect(all.filter((row) => row["id"] === id)).toHaveLength(1);
     /* origin 只能和「在线行」一起读：本地行的 origin 列留着导入时的 default，
      * 真正判来源的是 sourcePath 是否为空。 */
-    const online = all.filter((row) => row.sourcePath === null);
-    expect(online.filter((row) => row.origin === "official")).toHaveLength(1);
-    expect(online.filter((row) => row.origin === "cloud")).toHaveLength(1);
-    expect(all.filter((row) => row.sourcePath !== null)).toHaveLength(1);
+    const online = all.filter((row) => row["sourcePath"] === null);
+    expect(online.filter((row) => row["origin"] === "official")).toHaveLength(1);
+    expect(online.filter((row) => row["origin"] === "cloud")).toHaveLength(1);
+    expect(all.filter((row) => row["sourcePath"] !== null)).toHaveLength(1);
   });
 
   it("已是在线的行重复转换幂等（converted:false）", async () => {
     const { id } = seedLocalWorkflow("wf-online-idem", "幂等在线工作流");
     const caller = createCaller(makeCtx());
     await caller.convertToOfficial({ id });
-    const official = rowsOfName("幂等在线工作流").find((row) => row.id !== id);
-    const officialId = typeof official?.id === "string" ? official.id : "";
+    const official = rowsOfName("幂等在线工作流").find((row) => row["id"] !== id);
+    const officialId = typeof official?.["id"] === "string" ? official["id"] : "";
 
     expect(await caller.convertToOfficial({ id: officialId })).toEqual({
       ok: true,

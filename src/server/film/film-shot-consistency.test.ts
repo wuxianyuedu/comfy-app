@@ -57,10 +57,10 @@ const CHARACTERS = [
 
 function callValues(callIndex = 0): Record<string, unknown> {
   const input = createTask.mock.calls[callIndex]?.[0];
-  if (!isRecord(input) || !isRecord(input.values)) {
+  if (!isRecord(input) || !isRecord(input["values"])) {
     throw new TypeError("createWorkflowRunTask 入参缺 values");
   }
-  return input.values;
+  return input["values"];
 }
 
 function synthArg(callIndex = 0): Record<string, unknown> {
@@ -108,20 +108,20 @@ describe("generateVideoShot · 首帧角色参考与稳定种子", () => {
     );
 
     const firstFrame = synthArg();
-    expect(firstFrame.referenceImages).toContain("/portrait.png");
-    expect(firstFrame.referenceImages).toEqual([
+    expect(firstFrame["referenceImages"]).toContain("/portrait.png");
+    expect(firstFrame["referenceImages"]).toEqual([
       "/perf-frame.jpg",
       "/three-view.png",
       "/portrait.png",
     ]);
-    expect(String(firstFrame.prompt)).toContain("@image_3=identity");
-    expect(typeof firstFrame.seed).toBe("number");
-    expect(Number.isSafeInteger(firstFrame.seed)).toBe(true);
+    expect(String(firstFrame["prompt"])).toContain("@image_3=identity");
+    expect(typeof firstFrame["seed"]).toBe("number");
+    expect(Number.isSafeInteger(firstFrame["seed"])).toBe(true);
 
     const video = callValues();
-    expect(video.referenceImages).toContain("/portrait.png");
-    expect(video.referenceVideos).toEqual(["/acting.mp4"]);
-    expect(video.seed).toBe(firstFrame.seed);
+    expect(video["referenceImages"]).toContain("/portrait.png");
+    expect(video["referenceVideos"]).toEqual(["/acting.mp4"]);
+    expect(video["seed"]).toBe(firstFrame["seed"]);
   });
 
   it("同一角色同一场景两镜首帧种子相同；换场景不同；逐镜 seed 覆盖生效", async () => {
@@ -139,15 +139,15 @@ describe("generateVideoShot · 首帧角色参考与稳定种子", () => {
       },
       { characters: CHARACTERS, filmId: "f1", filmShotId: "fs2", projectId: "p1", shotId: "s2" },
     );
-    const firstSeed = synthArg(0).seed;
-    expect(synthArg(1).seed).toBe(firstSeed);
+    const firstSeed = synthArg(0)["seed"];
+    expect(synthArg(1)["seed"]).toBe(firstSeed);
 
     await generateVideoShot(
       "u1",
       { negative: null, params: shotParams({ sceneId: "scene-2" }), prompt: "镜头三" },
       { characters: CHARACTERS, filmId: "f1", filmShotId: "fs3", projectId: "p1", shotId: "s3" },
     );
-    expect(synthArg(2).seed).not.toBe(firstSeed);
+    expect(synthArg(2)["seed"]).not.toBe(firstSeed);
 
     await generateVideoShot(
       "u1",
@@ -158,7 +158,7 @@ describe("generateVideoShot · 首帧角色参考与稳定种子", () => {
       },
       { characters: CHARACTERS, filmId: "f1", filmShotId: "fs4", projectId: "p1", shotId: "s4" },
     );
-    expect(synthArg(3).seed).toBe(12_345);
+    expect(synthArg(3)["seed"]).toBe(12_345);
   });
 
   it("工作流缺参考图端口时，首帧与视频入队 warnings 都保留并回传（供影片日志落读数）", async () => {
@@ -196,8 +196,8 @@ describe("generateVideoShot · 首帧角色参考与稳定种子", () => {
 
     expect(synth).not.toHaveBeenCalled();
     const video = callValues();
-    expect(video.referenceImages).toContain("/portrait.png");
-    expect(video.firstFrame).toBe("/api/generated/frame.png");
-    expect(Number.isSafeInteger(video.seed)).toBe(true);
+    expect(video["referenceImages"]).toContain("/portrait.png");
+    expect(video["firstFrame"]).toBe("/api/generated/frame.png");
+    expect(Number.isSafeInteger(video["seed"])).toBe(true);
   });
 });

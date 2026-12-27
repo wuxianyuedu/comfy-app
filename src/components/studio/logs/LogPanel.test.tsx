@@ -134,7 +134,7 @@ afterEach(async () => {
     });
   document
     .querySelectorAll<HTMLElement>("[data-base-ui-inert]")
-    .forEach((node) => delete node.dataset.baseUiInert);
+    .forEach((node) => delete node.dataset["baseUiInert"]);
   document.body.innerHTML = "";
 });
 
@@ -681,9 +681,9 @@ describe("LogPanel 日志面板", () => {
      * 用户要求「最上方与下拉按钮最下方对齐」）；`align=trigger` 为假（不覆盖扳机本身，默认为真时
      * 头部贴窗口顶端会让弹层只能向上生长、实测顶到最上方盖住标题）。撞到底部也不翻上去由 §7.22 现场复核。 */
     const positioner = document.querySelector('[data-slot="select-content"]')!.parentElement!;
-    expect(positioner.dataset.side).toBe("bottom");
+    expect(positioner.dataset["side"]).toBe("bottom");
     expect(
-      document.querySelector<HTMLElement>('[data-slot="select-content"]')!.dataset.alignTrigger,
+      document.querySelector<HTMLElement>('[data-slot="select-content"]')!.dataset["alignTrigger"],
     ).toBe("false");
   });
 
@@ -838,10 +838,10 @@ describe("LogPanel 日志面板", () => {
       const [url, init] = call;
       expect(url).toBe("/api/logs/export");
       const sent: unknown = JSON.parse(init.body);
-      if (!isPlainRecord(sent) || typeof sent.content !== "string") {
+      if (!isPlainRecord(sent) || typeof sent["content"] !== "string") {
         throw new Error("导出请求体缺少 content 字段");
       }
-      expect(sent.content).toContain("事件");
+      expect(sent["content"]).toContain("事件");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -1025,7 +1025,7 @@ describe("LogPanel 日志面板", () => {
       render(<LogPanel />);
       const rowCount = () => document.querySelectorAll("[data-log-index]").length;
       const firstIndex = () =>
-        Number(document.querySelector<HTMLElement>("[data-log-index]")!.dataset.logIndex);
+        Number(document.querySelector<HTMLElement>("[data-log-index]")!.dataset["logIndex"]);
 
       /* 一页 200 行，视口 600px（单行取标准档行高 `ROW_STD`）只装得下十几行 +
        * overscan。这里不写像素数：行距一调，抄下来的数字就是漏改的那一处
@@ -1096,7 +1096,7 @@ describe("LogPanel 日志面板", () => {
       expect(scroller.scrollTop).toBe(expected);
       /* 窗口也真的跟着走到了页尾。 */
       const nodes = document.querySelectorAll<HTMLElement>("[data-log-index]");
-      const lastIndex = Number([...nodes].at(-1)!.dataset.logIndex);
+      const lastIndex = Number([...nodes].at(-1)!.dataset["logIndex"]);
       expect(lastIndex).toBe(199);
     } finally {
       if (heights) {

@@ -82,7 +82,7 @@ export function parseStatusTarget(raw) {
   }
   const m = /^#?(?<number>\d{2,})$/.exec(t);
   if (m) {
-    return { kind: "pr", number: Number(m.groups?.number) };
+    return { kind: "pr", number: Number(m.groups?.["number"]) };
   }
   return { kind: "branch", name: t.replace(/^refs\/heads\//, "") };
 }
@@ -261,7 +261,7 @@ function readoutLastRun(log, root, currentArgv, read) {
  *   localBranch:string,
  *   trunkBranch:string,
  *   root:string,
- *   currentArgv?:string[],
+ *   currentArgv?:string[] | undefined,
  *   readLastRun?:() => import("./ship-result.mjs").ShipResultReading,
  * }} ctx `trunkBranch` = 主干分支名（当前分支等于它时目标回落「上一次跑的 PR」，
  *   来源念出来 —— 主干自己没有工作分支的 PR 可查）。`currentArgv` = 这一次进程的

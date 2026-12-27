@@ -9,12 +9,10 @@ export type ShotTimingSource = {
   duration?: number | null;
   params?: unknown;
 };
-
 export type FilmTimingSpec = {
   fps: number;
   framesPerShot: number;
 };
-
 export type ShotTiming = {
   /** 这一镜在成片里实际占用的时长（秒）：有选段取选段跨度，否则取整镜时长。 */
   duration: number;
@@ -30,7 +28,7 @@ export const MIN_SEGMENT_DURATION = 0.1;
 /** 整镜时长缺省时按帧数 / 帧率折算；帧率非法给 0。
  *  优先读镜头 params.fps（生成帧率），缺省才回落 film.fps（成片时间轴帧率）。 */
 export function fallbackShotDurationOf(film: FilmTimingSpec, shot?: ShotTimingSource): number {
-  const paramFps = asRecord(shot?.params)?.fps;
+  const paramFps = asRecord(shot?.params)?.["fps"];
   const generationFps =
     typeof paramFps === "number" && Number.isFinite(paramFps) && paramFps > 0 ? paramFps : film.fps;
   return generationFps > 0 && Number.isFinite(film.framesPerShot)
@@ -40,7 +38,7 @@ export function fallbackShotDurationOf(film: FilmTimingSpec, shot?: ShotTimingSo
 
 /** 镜头 params 里生效的第一段选段（形状收窄走 segments 的既有判据）。 */
 export function selectedShotSegment(shot: { params?: unknown }): ShotSegment | null {
-  return selectedSegment(normalizeSegments(asRecord(shot.params)?.segments));
+  return selectedSegment(normalizeSegments(asRecord(shot.params)?.["segments"]));
 }
 
 /** 镜头在成片里的有效时长与选段偏移（唯一口径）。 */

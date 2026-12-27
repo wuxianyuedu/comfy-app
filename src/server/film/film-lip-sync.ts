@@ -56,7 +56,7 @@ export type FilmLipSyncResolution = {
  * 无效（不存在 / 停用 / 无 audio 占位）时给可见 warning 并回落全局 JSON。
  */
 export async function resolveFilmLipSyncTemplate(input: {
-  filmLipSyncWorkflowId?: string | null;
+  filmLipSyncWorkflowId?: string | null | undefined;
   userId: string;
 }): Promise<FilmLipSyncResolution> {
   const workflowId =

@@ -6,10 +6,10 @@ import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
 
 export type ImageBatchArgs = {
-  channel?: "api" | "comfyui";
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
+  channel?: "api" | "comfyui" | undefined;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
   only?: "missing" | "stale";
   prompt?: string;
   referenceImages?: Array<string>;
@@ -22,11 +22,11 @@ export type ImageBatchArgs = {
 };
 
 export type VideoBatchArgs = {
-  channel?: "api" | "comfyui";
+  channel?: "api" | "comfyui" | undefined;
   /** 片段时长（秒）：两通道同语义（api 透传 / comfyui 走 {{duration}} 占位）。 */
-  duration?: number;
-  force?: boolean;
-  fps?: number;
+  duration?: number | undefined;
+  force?: boolean | undefined;
+  fps?: number | undefined;
   frames?: number;
   negative?: string;
   only?: "missing" | "stale";
@@ -123,14 +123,14 @@ function videoPollState(result: unknown): {
   if (record === null) {
     return { state: "ok" };
   }
-  const status = typeof record.status === "string" ? record.status : "";
-  if (status === "failed" || typeof record.error === "string") {
+  const status = typeof record["status"] === "string" ? record["status"] : "";
+  if (status === "failed" || typeof record["error"] === "string") {
     return {
       state: "failed",
-      error: typeof record.error === "string" ? record.error : "视频任务失败",
+      error: typeof record["error"] === "string" ? record["error"] : "视频任务失败",
     };
   }
-  if (record.pending === true || status === "pending" || status === "running") {
+  if (record["pending"] === true || status === "pending" || status === "running") {
     return { state: "pending" };
   }
   return { state: "ok" };
@@ -221,12 +221,12 @@ async function submitImageOne(
       shotId: target.shotId,
       force: target.force,
       size: target.size,
-      workflowId: args.workflowId,
+      ...(args.workflowId === undefined ? {} : { workflowId: args.workflowId }),
       referenceImages: args.referenceImages,
       referenceRoles: args.referenceRoles,
       prompt: args.prompt,
       negative: args.negative,
-      seed: args.seed,
+      ...(args.seed === undefined ? {} : { seed: args.seed }),
     });
     return submitted.status === "failed"
       ? { error: submitted.error ?? "生图提交失败" }
@@ -238,7 +238,7 @@ async function submitImageOne(
     prompt: args.prompt,
     negative: args.negative,
     seed: args.seed,
-    size: directSize,
+    ...(directSize === undefined ? {} : { size: directSize }),
     force: target.force,
   });
   return { record: { ...result } };
@@ -290,7 +290,7 @@ async function submitVideoOne(
       shotId,
       prompt: args.prompt,
       negative: args.negative,
-      useFirstFrame: args.useFirstFrame,
+      ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
       frames: args.frames,
       fps: args.fps,
       force,
@@ -300,15 +300,15 @@ async function submitVideoOne(
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
     channel: args.channel,
-    prompt: args.prompt,
-    negative: args.negative,
+    ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
+    ...(args.negative === undefined ? {} : { negative: args.negative }),
     frames: args.frames,
     fps: args.fps,
     duration: args.duration,
-    seed: args.seed,
-    size: args.size,
-    useFirstFrame: args.useFirstFrame,
-    useLipSync: args.useLipSync,
+    ...(args.seed === undefined ? {} : { seed: args.seed }),
+    ...(args.size === undefined ? {} : { size: args.size }),
+    ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
+    ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
     force,
   });
   return { record: { ...result } };

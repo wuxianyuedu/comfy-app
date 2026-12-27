@@ -156,7 +156,7 @@ function scopeResolver(/** @type {string} */ text) {
     const line = lines[i] ?? "";
     const decl = line.match(DECL_RE);
     if (depth === 0 && decl) {
-      current = decl.groups?.name ?? null;
+      current = decl.groups?.["name"] ?? null;
     }
     scopeAtLine[i] = current;
     let opened = false;

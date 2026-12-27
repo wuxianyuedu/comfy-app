@@ -37,12 +37,12 @@ async function connect(media?: WorkshopMediaExecutor) {
 }
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!Array.isArray(content)) {
     return "";
   }
   const first = asRecord(content[0]);
-  return typeof first?.text === "string" ? first.text : "";
+  return typeof first?.["text"] === "string" ? first["text"] : "";
 }
 
 beforeEach(() => {

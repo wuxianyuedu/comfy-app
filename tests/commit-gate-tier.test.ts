@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-
 import { describe, expect, it } from "vitest";
 
 import {
@@ -175,7 +174,7 @@ describe("档位：跳过必须被说出来", () => {
      * 但它是**遍历登记表**（改钩子标签的那一笔未必选得到它）。#5569 改的正是这个标签本身，
      * 所以这里从**钩子那一侧**反查一次，让改名那一笔当场显形。 */
     const bLine = hookText.split("\n").find((l) => l.startsWith("run_group B "));
-    const label = /^run_group B "(?<label>[^"]+)"/.exec(bLine ?? "")?.groups?.label;
+    const label = /^run_group B "(?<label>[^"]+)"/.exec(bLine ?? "")?.groups?.["label"];
     expect(label, "钩子里读不到 B 组的标签").toBeTruthy();
     expect(
       Object.hasOwn(PLATFORM_ONLY_IN_BASE, label ?? ""),
@@ -253,7 +252,8 @@ describe("档位：跳过必须被说出来", () => {
    * 永远按暂存区筛也照样过。
    */
   it("改动面从 env 传进来 ⇒ 走的还是同一条判决链", () => {
-    const countOf = (out: string) => Number(/(?<count>\d+) 个用例/.exec(out)?.groups?.count ?? 0);
+    const countOf = (out: string) =>
+      Number(/(?<count>\d+) 个用例/.exec(out)?.groups?.["count"] ?? 0);
     const runLauncher = (changed: string) => {
       const r = spawnSync(
         process.execPath,
@@ -308,7 +308,7 @@ describe("CI 那一格：读同一份注册表，且三态分得开", () => {
   it("注册表读不出来 ⇒ 退 2（「没跑起来」），不许退 0 冒充「没有档要跑」", () => {
     const lines: Array<string> = [];
     const code = heavyMain({
-      cwd: process.env.TEMP ?? "/tmp",
+      cwd: process.env["TEMP"] ?? "/tmp",
       argv: [],
       log: (l) => lines.push(l),
     });

@@ -100,15 +100,15 @@ export function ghPullHtmlUrl(repo, number) {
  * @returns {string} 一行读数
  */
 export function renderPullLine(pull) {
-  const number = String(pull.number ?? "?");
-  const state = String(pull.state ?? "?");
-  const draft = pull.draft === true ? " · draft" : "";
-  const title = String(pull.title ?? "(无标题)");
-  const author = isRecord(pull.user) ? String(pull.user.login ?? "?") : "?";
-  const head = isRecord(pull.head) ? String(pull.head.ref ?? "?") : "?";
-  const base = isRecord(pull.base) ? String(pull.base.ref ?? "?") : "?";
-  const updated = String(pull.updated_at ?? "").slice(0, 10);
-  const mergeable = String(pull.mergeable_state ?? "?");
+  const number = String(pull["number"] ?? "?");
+  const state = String(pull["state"] ?? "?");
+  const draft = pull["draft"] === true ? " · draft" : "";
+  const title = String(pull["title"] ?? "(无标题)");
+  const author = isRecord(pull["user"]) ? String(pull["user"]["login"] ?? "?") : "?";
+  const head = isRecord(pull["head"]) ? String(pull["head"]["ref"] ?? "?") : "?";
+  const base = isRecord(pull["base"]) ? String(pull["base"]["ref"] ?? "?") : "?";
+  const updated = String(pull["updated_at"] ?? "").slice(0, 10);
+  const mergeable = String(pull["mergeable_state"] ?? "?");
   return `#${number} [${state}${draft}] ${title} · ${author} · ${head}→${base} · 更新 ${updated} · mergeable=${mergeable}`;
 }
 
@@ -120,18 +120,18 @@ export function renderPullLine(pull) {
  * @returns {string[]} 行
  */
 export function renderPullDetail(pull, repo) {
-  const number = Number(pull.number ?? 0);
-  const url = String(pull.html_url ?? ghPullHtmlUrl(repo, number));
+  const number = Number(pull["number"] ?? 0);
+  const url = String(pull["html_url"] ?? ghPullHtmlUrl(repo, number));
   const out = [renderPullLine(pull), `[ship]   URL：${url}`];
-  const labels = Array.isArray(pull.labels)
-    ? pull.labels
-        .map((label) => (isRecord(label) ? String(label.name ?? "") : ""))
+  const labels = Array.isArray(pull["labels"])
+    ? pull["labels"]
+        .map((label) => (isRecord(label) ? String(label["name"] ?? "") : ""))
         .filter((name) => name !== "")
     : [];
   if (labels.length > 0) {
     out.push(`[ship]   标签：${labels.join(" / ")}`);
   }
-  const body = String(pull.body ?? "").trim();
+  const body = String(pull["body"] ?? "").trim();
   if (body !== "") {
     const excerpt =
       body.length > 400 ? `${body.slice(0, 400)}…（正文共 ${String(body.length)} 字）` : body;
@@ -146,10 +146,10 @@ export function renderPullDetail(pull, repo) {
  * @param {{
  *   filterRaw: string,
  *   repo: string | null,
- *   env?: Record<string, string | undefined>,
+ *   env?: Record<string, string | undefined> | undefined,
  *   log: (line: string) => void,
- *   fetchImpl?: typeof fetch,
- *   sleep?: (ms: number) => void | Promise<void>,
+ *   fetchImpl?: typeof fetch | undefined,
+ *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
  *   dryRun?: boolean,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）

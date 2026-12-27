@@ -233,7 +233,7 @@ describe("updateState 带变更基线（#4730）", () => {
     if (!Array.isArray(raw)) {
       return [];
     }
-    return raw.filter((s): s is Shot => isRecord(s) && typeof s.id === "string");
+    return raw.filter((s): s is Shot => isRecord(s) && typeof s["id"] === "string");
   }
 
   async function prodIdOf(sessionId: string): Promise<string> {

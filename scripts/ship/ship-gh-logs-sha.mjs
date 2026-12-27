@@ -123,7 +123,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
   const shortSha = meta.sha ? meta.sha.slice(0, 8) : "n/a";
   /* `--brief`：只吐失败点，不打印窗口、不落全量盘（要详情再走不带 --brief 的同一条命令）。 */
   if (io.brief === true) {
-    helpers.renderBriefJob(log, text, `run ${meta.run} · sha ${shortSha}`);
+    helpers["renderBriefJob"](log, text, `run ${meta.run} · sha ${shortSha}`);
     log(`[ship] 完整日志：\`pnpm ship --gh-logs pr:${meta.pr}\`（不带 --brief）`);
     return;
   }
@@ -151,7 +151,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
       continue;
     }
     const head = /^(?<id>[^\s]+)\s*\/\s*job「(?<name>[^」]*)」/u.exec(sec);
-    const label = head?.groups?.name ?? "job";
+    const label = head?.groups?.["name"] ?? "job";
     const clean = sec.replace(/^[^\n]*\n/u, "");
     const raw = extractFailureWindow(clean);
     if (raw.errors.length > 0) {
@@ -173,7 +173,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
     readings.push({ kind: classifyFailureName(label), name: label });
     archive.push("", `== ${sec.split("\n")[0]}`, clean);
   }
-  const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? helpers.GH_LOGS_DIR);
+  const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? helpers["GH_LOGS_DIR"]);
   log(`[ship] 全量日志已落盘：${absPath}（CNB 侧 relay 正文）`);
   log(`[ship] 清理提示：删掉 ${path.dirname(absPath)} 即可（系统临时目录，不进仓库）`);
   log(`[ship] 结论：${classifyFailureOrigin(readings)}`);
@@ -208,13 +208,13 @@ export async function runShaLogs(ctx) {
   const { renderRelayLogs: helperRenderRelayLogs, resolveGhToken, shortRelaySha } = helpers;
   const short = sha.slice(0, 8);
   /* ── 1. CNB 站内 ──────────────────────────────────────────────── */
-  if (io.cnbIo) {
+  if (io["cnbIo"]) {
     try {
       const relay = resolveRelayLogs({
         number: 0,
-        run: io.cnbIo.run,
+        run: io["cnbIo"].run,
         sha,
-        slug: io.cnbIo.slug,
+        slug: io["cnbIo"].slug,
       });
       if (relay.failed === "none" && relay.text !== null && relay.meta) {
         log(
@@ -223,7 +223,7 @@ export async function runShaLogs(ctx) {
         helperRenderRelayLogs(
           relay.text,
           relay.meta,
-          { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+          { dir: io["dir"], log, windowMaxBytes: io["windowMaxBytes"] },
           helpers,
         );
         return CODE.GREEN;
@@ -242,7 +242,7 @@ export async function runShaLogs(ctx) {
     }
   }
   /* ── 2. GA 按 head_sha 找 run ─────────────────────────────────── */
-  const token = resolveGhToken(io.env ?? {});
+  const token = resolveGhToken(io["env"] ?? {});
   if (token === "") {
     log("[ship] 未设置令牌 ⇒ 跳过 GH 日志回读（GITHUB_MIRROR_TOKEN / GITHUB_TOKEN）");
     return CODE.GREEN;
@@ -251,12 +251,12 @@ export async function runShaLogs(ctx) {
     log("[ship] GH 日志回读：取不到仓库 slug ⇒ 跳过（缺的只是日志）");
     return CODE.GREEN;
   }
-  if (io.dryRun) {
+  if (io["dryRun"]) {
     log(`[ship] --dry-run：将按 head_sha=${short} 回读 GH run，一条网络都不发。`);
     return CODE.GREEN;
   }
-  const fetchImpl = io.fetchImpl ?? globalThis.fetch;
-  const sleep = io.sleep ?? (() => Promise.resolve());
+  const fetchImpl = io["fetchImpl"] ?? globalThis.fetch;
+  const sleep = io["sleep"] ?? (() => Promise.resolve());
   /** @type {(ms: number) => Promise<void>} */
   const reqSleep = async (ms) => {
     await sleep(ms);
@@ -270,21 +270,21 @@ export async function runShaLogs(ctx) {
       return CODE.GREEN;
     }
     /** @type {any[]} */
-    const runs = asList(isRecord(res.body) ? res.body.workflow_runs : null);
+    const runs = asList(isRecord(res.body) ? res.body["workflow_runs"] : null);
     /* 平台侧 `head_sha` 过滤是「建议」不是保证（测试 / 分页边界都可能多给），
      * 所以本地再按 head_sha 逐字比一次，不把过滤条件当结论。 */
     const mine = runs.filter(
-      (run) => isRecord(run) && String(run.head_sha ?? "").toLowerCase() === sha,
+      (run) => isRecord(run) && String(run["head_sha"] ?? "").toLowerCase() === sha,
     );
     if (mine.length === 0) {
       noteNoShaRun(log, short);
       return CODE.GREEN;
     }
     /** @param {unknown} v 一条 run @returns {number} 排序用的 id */
-    const idOf = (v) => (isRecord(v) ? Number(v.id ?? 0) : 0);
+    const idOf = (v) => (isRecord(v) ? Number(v["id"] ?? 0) : 0);
     const run = mine.sort((a, b) => idOf(b) - idOf(a))[0] ?? null;
     log(
-      `[ship] GH 按 sha 命中 run #${String(isRecord(run) ? (run.id ?? "?") : "?")}（head_sha=${short}，共 ${String(mine.length)} 条）`,
+      `[ship] GH 按 sha 命中 run #${String(isRecord(run) ? (run["id"] ?? "?") : "?")}（head_sha=${short}，共 ${String(mine.length)} 条）`,
     );
     return await readRunJobLogs({ ghRepo, helpers, io, log, reqIo, run, token });
   } catch (error) {
@@ -350,7 +350,7 @@ async function readRunJobLogs(ctx) {
     helperNoteReadFailure(log, "job 列表", jobsRes);
     return CODE.GREEN;
   }
-  const jobs = asList(isRecord(jobsRes.body) ? jobsRes.body.jobs : null);
+  const jobs = asList(isRecord(jobsRes.body) ? jobsRes.body["jobs"] : null);
   if (jobs.length === 0) {
     log("[ship] job 列表读到了但为空（0 个 job）—— 与「取不到」不是同一形");
     return CODE.GREEN;
@@ -358,8 +358,8 @@ async function readRunJobLogs(ctx) {
   const failed = jobs.filter(
     (job) =>
       isRecord(job) &&
-      RED_RUN_CONCLUSIONS.has(String(job.conclusion)) &&
-      job.conclusion !== "skipped",
+      RED_RUN_CONCLUSIONS.has(String(job["conclusion"])) &&
+      job["conclusion"] !== "skipped",
   );
   if (failed.length === 0) {
     log(
@@ -378,16 +378,16 @@ async function readRunJobLogs(ctx) {
     if (!isRecord(job)) {
       continue;
     }
-    const jobName = String(job.name ?? "(未命名 job)");
-    log(`[ship] ✗ job「${jobName}」（${String(job.conclusion)}）`);
+    const jobName = String(job["name"] ?? "(未命名 job)");
+    log(`[ship] ✗ job「${jobName}」（${String(job["conclusion"])}）`);
     failureReadings.push({ kind: classifyFailureName(jobName), name: jobName });
-    if (job.id === undefined || job.id === null) {
+    if (job["id"] === undefined || job["id"] === null) {
       log(`[ship]   job「${jobName}」没有 id ⇒ 跳过日志（只回读 conclusion）`);
       continue;
     }
     const logRes = await requestText(
       reqIo,
-      jobLogUrl(ghRepo, String(job.id)),
+      jobLogUrl(ghRepo, String(job["id"])),
       `job「${jobName}」日志`,
     );
     if (!logRes.ok) {
@@ -399,8 +399,8 @@ async function readRunJobLogs(ctx) {
       continue;
     }
     const clean = redactSecrets(logRes.text, token);
-    if (io.brief === true) {
-      helpers.renderBriefJob(log, clean, `job「${jobName}」`);
+    if (io["brief"] === true) {
+      helpers["renderBriefJob"](log, clean, `job「${jobName}」`);
       continue;
     }
     const raw = extractFailureWindow(clean);
@@ -412,7 +412,7 @@ async function readRunJobLogs(ctx) {
         log(`[ship]     ${line}`);
       }
     }
-    const win = shipFailureWindow(raw.lines, io.windowMaxBytes ?? SHIP_WINDOW_MAX_BYTES);
+    const win = shipFailureWindow(raw.lines, io["windowMaxBytes"] ?? SHIP_WINDOW_MAX_BYTES);
     for (const line of renderFailureWindow(`job「${jobName}」`, win)) {
       log(line);
     }
@@ -420,18 +420,18 @@ async function readRunJobLogs(ctx) {
     archiveFiles += 1;
     archive.push(
       "",
-      `== run ${runId} / job「${jobName}」（${String(job.conclusion)}）==`,
+      `== run ${runId} / job「${jobName}」（${String(job["conclusion"])}）==`,
       cut.text,
     );
   }
-  if (io.brief === true) {
+  if (io["brief"] === true) {
     log(`[ship] 完整日志：\`pnpm ship --gh-logs run:${runId}\`（或 pr 号）`);
     return CODE.GREEN;
   }
   if (archiveFiles === 0) {
     log("[ship] 没有取到任何 job 日志正文 —— 不落盘（缺的只是日志）");
   } else {
-    const absPath = writeGhLogsFile(archive.join("\n"), runId, io.dir ?? GH_LOGS_DIR);
+    const absPath = writeGhLogsFile(archive.join("\n"), runId, io["dir"] ?? GH_LOGS_DIR);
     log(`[ship] 全量日志已落盘：${absPath}（${String(archiveFiles)} 份 job）`);
   }
   log(`[ship] 结论：${classifyFailureOrigin(failureReadings)}`);

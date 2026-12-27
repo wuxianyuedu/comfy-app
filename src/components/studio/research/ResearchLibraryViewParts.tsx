@@ -46,9 +46,9 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
     onAddToLibrary: (result: ResearchResultMeta) => void;
     onCancel: (id: string) => void;
     /** 单条重试（与默认卡同形）；生成中不传。 */
-    onRetry?: () => void;
+    onRetry?: (() => void) | undefined;
     preset: P;
-    result?: ResearchResult;
+    result?: ResearchResult | undefined;
   }) => ReactNode;
   /** 搜索框占位文案。 */
   searchPlaceholder: string;

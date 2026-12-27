@@ -91,7 +91,7 @@ const ROOT = path.resolve(HERE, "..", "..");
  * 没有差异时也是空输出，而那不是故障）。
  *
  * @param {string[]} args
- * @param {{cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}}} [deps]
+ * @param {{cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @returns {{ok: boolean, stdout: string}}
  */
 export function gitRun(args, deps = {}) {
@@ -125,13 +125,13 @@ export function gitRun(args, deps = {}) {
  * 语义上等价（兜底档的基线本身就是分叉点），但形态是既有用例钉着的判据 —— 改它
  * 等于改判决链（§12.18「不改判据」）。
  *
- * @param {{env?: Record<string, string | undefined>, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null}} [deps]
+ * @param {{env?: Record<string, string | undefined> | undefined, cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined, fallbackRef?: string | null | undefined}} [deps]
  * @returns {{ok: true, ref: string, via: string, dots: "..." | ".."} | {ok: false, reason: string}}
  */
 export function resolveBaseRef(deps = {}) {
   const env = deps.env ?? process.env;
   /* ① PR 事件：平台给的目标分支 sha。 */
-  const target = String(env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim();
+  const target = String(env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim();
   if (target !== "") {
     return {
       ok: true,
@@ -172,7 +172,7 @@ export function resolveBaseRef(deps = {}) {
  * 按旧路径消费该文件的用例与判据会随改名整条漏掉（ISSUE #2226）。
  *
  * @param {string} ref 基线（一条 ref 或一个 sha）
- * @param {{cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}}} [deps]
+ * @param {{cwd?: string, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @param {"..." | ".."} [dots] diff 形态：三点（`ref...HEAD`）/ 两点（`ref..HEAD`）
  * @returns {{ok: true, files: string[], renamedFrom: string[]} | {ok: false, reason: string}}
  */
@@ -237,7 +237,7 @@ export function changedFilesForBaseRef(ref, deps = {}, dots = "...") {
  * @param {string | null | undefined} ref 基线（`CNB_PULL_REQUEST_TARGET_SHA` 或分叉点）；
  *   空 = 「这一跑没有合用基线」，只做拓扑那一半
  * @param {{cwd?: string, env?: Record<string, string | undefined>,
- *   runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}}} [deps]
+ *   runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @returns {MergeFace}
  * @typedef {{used: false, why: string}
  *   | {used: true, files: string[], renamedFrom: string[], deduped: string[],
@@ -246,7 +246,7 @@ export function changedFilesForBaseRef(ref, deps = {}, dots = "...") {
 export function reconcileSyntheticMergeFace(ref, deps = {}) {
   const env = deps.env ?? process.env;
   const baseRef = String(ref ?? "").trim();
-  const source = String(env.CNB_COMMIT ?? "").trim();
+  const source = String(env["CNB_COMMIT"] ?? "").trim();
   if (source === "") {
     /* 本地 / 手工触发时没有这个变量 ⇒ 无从对账（那边也没有合成提交）。 */
     return {
@@ -512,7 +512,7 @@ function workingTreeFiles(deps = {}) {
 /**
  * 按环境选基线、取出这次的改动面。
  *
- * @param {{env?: Record<string, string | undefined>, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null, includeWorkingTree?: boolean}} [deps]
+ * @param {{env?: Record<string, string | undefined> | undefined, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null, includeWorkingTree?: boolean}} [deps]
  * @returns {{ok: true, files: string[], renamedFrom: string[], via: string, workingTreeCount?: number} | {ok: false, reason: string}}
  */
 export function resolveChangedFiles(deps = {}) {

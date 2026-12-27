@@ -63,7 +63,7 @@ function refsOfField(
   for (const id of characterIds) {
     for (const item of characters) {
       const rec = asRecord(item);
-      if (rec === null || rec.id !== id) {
+      if (rec === null || rec["id"] !== id) {
         continue;
       }
       const url = rec[field];

@@ -52,10 +52,10 @@ function readPutBodies(spy: ReturnType<typeof vi.fn>): Array<PutBody> {
     if (!callUrl(input).includes("/api/production")) {
       continue;
     }
-    if (!isPlainRecord(init) || init.method !== "PUT") {
+    if (!isPlainRecord(init) || init["method"] !== "PUT") {
       continue;
     }
-    const raw: unknown = init.body;
+    const raw: unknown = init["body"];
     if (typeof raw !== "string") {
       continue;
     }
@@ -184,7 +184,7 @@ describe("工坊自动保存不覆盖 AI 侧写入（#5147）", () => {
     });
 
     const payload = lastPutPayload(spy);
-    expect(payload.scriptMarkdown).toBe("# 用户改过的剧本");
+    expect(payload["scriptMarkdown"]).toBe("# 用户改过的剧本");
     /* 三列是 AI 写的、用户没碰 —— 缺键 = 不写。整份发就是 #5147 的复现。 */
     expect(Object.hasOwn(payload, "characters")).toBe(false);
     expect(Object.hasOwn(payload, "scenes")).toBe(false);
@@ -254,7 +254,7 @@ describe("卸载兜底保存（#5147）", () => {
     unmount();
 
     const payload = lastPutPayload(spy);
-    expect(payload.scriptMarkdown).toBe("# 改完就切走");
+    expect(payload["scriptMarkdown"]).toBe("# 改完就切走");
     expect(Object.hasOwn(payload, "characters")).toBe(false);
     expect(Object.hasOwn(payload, "shots")).toBe(false);
     expect(Object.hasOwn(payload, "scenes")).toBe(false);

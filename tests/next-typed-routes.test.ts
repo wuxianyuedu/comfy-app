@@ -25,8 +25,8 @@ describe("next.config.js typedRoutes 契约（ISSUE #6324）", () => {
   it("typecheck 的顺序是「清陈旧 → next typegen → tsc」", () => {
     const pkg = readFileSync(path.join(ROOT, "package.json"), "utf8");
     const m = /"typecheck"\s*:\s*"(?<script>[^"]*)"/u.exec(pkg);
-    expect(m?.groups?.script, "package.json 里找不到 typecheck 脚本").toBeTruthy();
-    const script = m?.groups?.script ?? "";
+    expect(m?.groups?.["script"], "package.json 里找不到 typecheck 脚本").toBeTruthy();
+    const script = m?.groups?.["script"] ?? "";
     const cleanAt = script.indexOf("next-types-clean.mjs");
     const typegenAt = script.indexOf("next typegen");
     const tscAt = script.indexOf("tsc --noEmit");

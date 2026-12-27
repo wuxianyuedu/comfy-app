@@ -5,7 +5,6 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq } from "drizzle-orm";
-
 import { clampInt } from "~/lib/clamp";
 import { logger } from "~/lib/core/logger";
 import { syncProductionEntities } from "~/lib/core/production-entities";
@@ -24,19 +23,16 @@ import {
 } from "./change-request-fields";
 
 export type ChangeRequestDb = Pick<typeof AppDb, "delete" | "insert" | "select" | "update">;
-
 export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields";
-
 export type ChangeRequestRow = typeof changeRequest.$inferSelect;
 export type AuditLogRow = typeof auditLog.$inferSelect;
-
 export type ProposeChangeInput = {
   actorId?: string | null;
   actorType: AuditActorType;
   /** 仅显式 auto 审批策略可用：提案与审批同一调用内完成，仍各留一条审计。 */
   autoApprove?: boolean;
   autoDecidedBy?: string;
-  ip?: string;
+  ip?: string | undefined;
   patch: ContentPatch;
   projectId: string;
   reason: string;
@@ -48,8 +44,8 @@ export type DecisionInput = {
   actorType?: AuditActorType;
   decidedBy: string;
   decision: "approve" | "reject";
-  ip?: string;
-  note?: string;
+  ip?: string | undefined;
+  note?: string | undefined;
   requestId: string;
   userId: string;
 };
@@ -70,19 +66,23 @@ async function readProduction(exec: ChangeRequestDb, userId: string, projectId: 
 function toPatchValues(projectId: string, patch: ContentPatch): Record<string, unknown> {
   const values: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.scriptMarkdown !== undefined) {
-    values.scriptMarkdown = patch.scriptMarkdown;
+    values["scriptMarkdown"] = patch.scriptMarkdown;
   }
   if (patch.scriptReview !== undefined) {
-    values.scriptReview = parseJsonColumn("production.scriptReview", patch.scriptReview, projectId);
+    values["scriptReview"] = parseJsonColumn(
+      "production.scriptReview",
+      patch.scriptReview,
+      projectId,
+    );
   }
   if (patch.characters !== undefined) {
-    values.characters = parseJsonColumn("production.characters", patch.characters, projectId);
+    values["characters"] = parseJsonColumn("production.characters", patch.characters, projectId);
   }
   if (patch.scenes !== undefined) {
-    values.scenes = parseJsonColumn("production.scenes", patch.scenes, projectId);
+    values["scenes"] = parseJsonColumn("production.scenes", patch.scenes, projectId);
   }
   if (patch.shots !== undefined) {
-    values.shots = parseJsonColumn("production.shots", patch.shots, projectId);
+    values["shots"] = parseJsonColumn("production.shots", patch.shots, projectId);
   }
   return values;
 }
@@ -318,9 +318,9 @@ function safeParse(text: string): unknown {
 export async function listChangeRequestsWith(
   exec: ChangeRequestDb,
   filters: {
-    actorType?: AuditActorType;
-    limit?: number;
-    projectId?: string;
+    actorType?: AuditActorType | undefined;
+    limit?: number | undefined;
+    projectId?: string | undefined;
     runId?: string;
     status?: ChangeRequestStatus;
     userId: string;
@@ -349,7 +349,7 @@ export async function listChangeRequestsWith(
 
 export async function pendingChangesForProjectWith(
   exec: ChangeRequestDb,
-  input: { projectId: string; runId?: string; userId: string },
+  input: { projectId: string; runId?: string | undefined; userId: string },
 ): Promise<Array<ChangeRequestRow>> {
   const conditions = [
     eq(changeRequest.userId, input.userId),
@@ -367,10 +367,10 @@ export async function pendingChangesForProjectWith(
 }
 
 export type AuditRecordFilters = {
-  actorId?: string;
-  actorType?: AuditActorType;
-  event?: string;
-  limit?: number;
+  actorId?: string | undefined;
+  actorType?: AuditActorType | undefined;
+  event?: string | undefined;
+  limit?: number | undefined;
   objectId?: string;
   objectType?: string;
   projectId?: string;

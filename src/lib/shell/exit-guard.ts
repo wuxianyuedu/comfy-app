@@ -52,8 +52,8 @@ export function parseExitConfirmRequest(payload: unknown): ExitConfirmRequest | 
   if (!isRecord(payload)) {
     return null;
   }
-  const seq = payload.seq;
-  const runningTasks = payload.runningTasks;
+  const seq = payload["seq"];
+  const runningTasks = payload["runningTasks"];
   if (
     typeof seq !== "number" ||
     !Number.isFinite(seq) ||
@@ -65,6 +65,6 @@ export function parseExitConfirmRequest(payload: unknown): ExitConfirmRequest | 
   return {
     seq,
     runningTasks,
-    source: typeof payload.source === "string" ? payload.source : "",
+    source: typeof payload["source"] === "string" ? payload["source"] : "",
   };
 }

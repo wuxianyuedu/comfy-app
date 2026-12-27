@@ -17,7 +17,7 @@ export const SourceTag = ({
   local,
 }: {
   local?: boolean | null;
-  source?: string | null;
+  source?: string | null | undefined;
 }) => {
   const kind =
     local === true || source === "local" || source === "disk"

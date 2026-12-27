@@ -70,7 +70,7 @@ export type ShotListItem = {
   selected?: boolean;
   status: ShotStatus;
   /** 该镜已产出的首帧 / 图（项目真实镜头有则显缩略图）。 */
-  thumbnailUrl?: string;
+  thumbnailUrl?: string | undefined;
 };
 
 /** production 的镜头状态（idle/queued/running/done/failed/stale）→ 成片列表大写态。 */
@@ -96,24 +96,24 @@ function shotStatusToFilmStatus(status: unknown): ShotStatus {
 export function productionShotsToShotList(shots: Array<unknown>): Array<ShotListItem> {
   const list: Array<ShotListItem> = [];
   for (const raw of shots) {
-    if (!isRecord(raw) || typeof raw.id !== "string") {
+    if (!isRecord(raw) || typeof raw["id"] !== "string") {
       continue;
     }
     const name =
-      (typeof raw.sceneHeading === "string" && raw.sceneHeading) ||
-      (typeof raw.prompt === "string" && raw.prompt.slice(0, 24)) ||
+      (typeof raw["sceneHeading"] === "string" && raw["sceneHeading"]) ||
+      (typeof raw["prompt"] === "string" && raw["prompt"].slice(0, 24)) ||
       `镜头 ${list.length + 1}`;
     const duration =
-      typeof raw.duration === "number" ? `${fixed(raw.duration, 1)}s` : EMPTY_PLACEHOLDER;
-    const hasImage = Boolean(raw.imageUrl);
+      typeof raw["duration"] === "number" ? `${fixed(raw["duration"], 1)}s` : EMPTY_PLACEHOLDER;
+    const hasImage = Boolean(raw["imageUrl"]);
     list.push({
-      id: raw.id,
-      lipSync: normalizeLipSyncMode(raw.lipSync),
+      id: raw["id"],
+      lipSync: normalizeLipSyncMode(raw["lipSync"]),
       name,
       duration,
       mode: hasImage ? "img2video" : "txt2img",
-      status: shotStatusToFilmStatus(raw.status),
-      thumbnailUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
+      status: shotStatusToFilmStatus(raw["status"]),
+      thumbnailUrl: typeof raw["imageUrl"] === "string" ? raw["imageUrl"] : undefined,
     });
   }
   return list;

@@ -35,8 +35,8 @@ export function classifyCnbFailure(status, body) {
   if (status === 403) {
     return {
       kind: "forbidden",
-      detail: scope?.groups?.scope
-        ? `403：令牌缺 \`${scope.groups.scope}\`（GitHub secret \`CNB_ISSUE_TOKEN\` 的权限面）`
+      detail: scope?.groups?.["scope"]
+        ? `403：令牌缺 \`${scope.groups["scope"]}\`（GitHub secret \`CNB_ISSUE_TOKEN\` 的权限面）`
         : "403：令牌权限不足（本档要 `repo-issue:rw`（建单/改单/贴标签）+ `repo-notes:rw`（评论/仓库标签））",
     };
   }

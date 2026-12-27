@@ -12,18 +12,18 @@
  *   4. `file.text()` 通道拒绝时把原因带出来（不在出口里吞掉）。
  */
 import { describe, expect, it, vi } from "vitest";
-
 import { readFileAsDataUrl, readFileAsText } from "./file-io";
-
 /** 造一个真实的 File（`.text()` 由 Blob 提供，走第一条通道）。 */
 function textFile(content: string): File {
   return new File([content], "test.txt");
 }
-
 /** 盖掉实例上的 `text`：给函数走第一条通道，给 `undefined` 模拟没有该方法。 */
 function fileWithText(text: (() => Promise<string>) | undefined): File {
   const file = new File([], "test.txt");
-  Object.defineProperty(file, "text", { value: text, configurable: true });
+  Object.defineProperty(file, "text", {
+    ...(text === undefined ? {} : { value: text }),
+    configurable: true,
+  });
   return file;
 }
 

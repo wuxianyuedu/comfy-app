@@ -64,7 +64,7 @@ export function mergeTagSnapshots(local: Array<TagItem>, snapshot: Array<TagItem
 
 export type UseModelTagsOptions = {
   /** 开发检出才显示「增加内置模型」入口（服务端 list 的 builtinEditable）。 */
-  builtinEditable?: boolean;
+  builtinEditable?: boolean | undefined;
   /** 父组件的缓存快照（首次渲染的种子值）。 */
   initialTags: Array<TagItem>;
   /** 任一写操作成功后回调，让父组件刷新自己的列表。 */

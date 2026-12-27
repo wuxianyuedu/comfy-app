@@ -149,7 +149,7 @@ export async function uploadImage(
     throw new Error(`ComfyUI 上传失败 (${res.status}): ${await res.text().catch(() => "")}`);
   }
   const raw: unknown = await res.json();
-  return isRecord(raw) && typeof raw.name === "string" ? { name: raw.name } : {};
+  return isRecord(raw) && typeof raw["name"] === "string" ? { name: raw["name"] } : {};
 }
 
 /** 让 ComfyUI 中断**当前正在执行的这一轮**（全局停、不带 prompt 参数——所以
@@ -215,16 +215,16 @@ export async function freeComfyMemory(opts: {
 /** 折叠成状态栏关心的聚合视图，保留原始字段便于扩展 */
 export type ComfySystemStats = {
   /** GPU 型号（取第一块可用 GPU）；无 GPU 时为 undefined */
-  gpuName?: string;
+  gpuName?: string | undefined;
   online: boolean;
   /** 系统内存总量（字节） */
   ramTotal: number;
   /** 系统内存占用（字节） */
   ramUsed: number;
   /** nvidia-smi 物理专用显存总量（字节）；不适用/查询失败为 undefined */
-  smiVramTotal?: number;
+  smiVramTotal?: number | undefined;
   /** nvidia-smi 物理专用显存占用（字节）；不适用/查询失败为 undefined */
-  smiVramUsed?: number;
+  smiVramUsed?: number | undefined;
   /** 显存剩余可用（字节）：ComfyUI 上报的 vram_free 原值 */
   vramFree: number;
   /** 显存总量（字节） */
@@ -251,11 +251,11 @@ function isComfyDevice(value: unknown): value is ComfyDevice {
     return false;
   }
   return (
-    (value.name === undefined || typeof value.name === "string") &&
-    (value.type === undefined || typeof value.type === "string") &&
-    (value.vram_free === undefined || typeof value.vram_free === "number") &&
-    (value.vram_total === undefined || typeof value.vram_total === "number") &&
-    (value.vram_used === undefined || typeof value.vram_used === "number")
+    (value["name"] === undefined || typeof value["name"] === "string") &&
+    (value["type"] === undefined || typeof value["type"] === "string") &&
+    (value["vram_free"] === undefined || typeof value["vram_free"] === "number") &&
+    (value["vram_total"] === undefined || typeof value["vram_total"] === "number") &&
+    (value["vram_used"] === undefined || typeof value["vram_used"] === "number")
   );
 }
 
@@ -282,16 +282,16 @@ export async function getSystemStats(): Promise<ComfySystemStats | null> {
     }
     const raw: unknown = await res.json();
     const data: Record<string, unknown> = isRecord(raw) ? raw : {};
-    const devices: Array<ComfyDevice> = Array.isArray(data.devices)
-      ? data.devices.filter(isComfyDevice)
+    const devices: Array<ComfyDevice> = Array.isArray(data["devices"])
+      ? data["devices"].filter(isComfyDevice)
       : [];
-    const system: Record<string, unknown> = isRecord(data.system) ? data.system : {};
+    const system: Record<string, unknown> = isRecord(data["system"]) ? data["system"] : {};
     const dev = pickGpu(devices);
     const vramTotal = dev?.vram_total ?? 0;
     const vramFree = clamp(dev?.vram_free ?? vramTotal, 0, vramTotal);
     const vramUsed = vramTotal - vramFree;
-    const ramTotal = typeof system.ram_total === "number" ? system.ram_total : 0;
-    const ramFree = typeof system.ram_free === "number" ? system.ram_free : 0;
+    const ramTotal = typeof system["ram_total"] === "number" ? system["ram_total"] : 0;
+    const ramFree = typeof system["ram_free"] === "number" ? system["ram_free"] : 0;
     // 并行查 nvidia-smi 物理专用显存：nvidia-smi 反映本机物理 GPU，与
     // ComfyUI 的 CUDA 逻辑口径并列展示供对照。查询失败 / 非 NVIDIA 卡
     // 返回 null，不影响 ComfyUI 主数据与在线状态。

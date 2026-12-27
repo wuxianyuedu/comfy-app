@@ -25,10 +25,10 @@ function cacheSwitchExpression(): string {
   const source = readFileSync(CONFIG_PATH, "utf8");
   const m = /turbopackFileSystemCacheForDev\s*:\s*(?<rhs>[^\n]+?)\s*,\s*(?:\n|$)/.exec(source);
   expect(
-    m?.groups?.rhs,
+    m?.groups?.["rhs"],
     "next.config.js 里找不到 turbopackFileSystemCacheForDev 的赋值",
   ).toBeTruthy();
-  return m?.groups?.rhs ?? "";
+  return m?.groups?.["rhs"] ?? "";
 }
 
 describe("next.config.js Turbopack dev 持久缓存契约（#3559 / #6309）", () => {

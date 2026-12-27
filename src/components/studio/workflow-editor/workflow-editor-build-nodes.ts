@@ -75,7 +75,7 @@ type WfNodeBuilderDeps = {
   connectedOutputsById: Record<string, Set<string>>;
   detail: WorkflowDetail;
   graphById: Record<string, GraphEntry | undefined>;
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   nodesById: Record<string, ComfyGraphNode>;
   paramMap: Record<string, unknown>;
   rawMetaById: BuildInitialNodesCtx["rawMetaById"];
@@ -153,7 +153,7 @@ function createWfNodeBuilder(
 type SubgraphNodeBuilderDeps = {
   connectedOutputsById: Record<string, Set<string>>;
   graphById: Record<string, GraphEntry | undefined>;
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   onEnterSubgraph?: BuildInitialNodesCtx["onEnterSubgraph"];
   rawMetaById: BuildInitialNodesCtx["rawMetaById"];
 };

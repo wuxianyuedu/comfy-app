@@ -38,7 +38,7 @@ function workflowCand(
     modes,
     name: `工作流 ${id}`,
     source,
-    taskType: modes[0],
+    ...(modes[0] === undefined ? {} : { taskType: modes[0] }),
   };
   return { baseUrl: null, kind, local: true, name, workflow };
 }

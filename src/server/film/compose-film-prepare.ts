@@ -196,16 +196,16 @@ export async function prepareComposeContext(id: string): Promise<{
 
 type RenderShotArgs = {
   cwd: string;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   film: ComposeFilmRow;
   id: string;
   index: number;
-  interpolate?: boolean;
+  interpolate?: boolean | undefined;
   shot: ComposeShotRow;
   shotsCount: number;
   size: ComposeSizeDims;
   tmpDir: string;
-  upscaleToTarget?: boolean;
+  upscaleToTarget?: boolean | undefined;
 };
 
 /** 单镜归一化：选段裁剪 / 整片首尾淡入淡出（字幕统一在成片级烧录阶段处理），失败时带镜号与原因。 */
@@ -246,7 +246,7 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     interpolate: args.interpolate,
     width: size.width,
   });
-  const shotSize = asRecord(shot.params)?.size;
+  const shotSize = asRecord(shot.params)?.["size"];
   if (shotSize !== undefined) {
     const shotRatio = toSizeSpec(shotSize).ratio;
     const filmRatio = toSizeSpec(film.size).ratio;
@@ -281,10 +281,10 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
 
 export async function renderNormalizedShots(args: {
   cwd: string;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   film: ComposeFilmRow;
   id: string;
-  interpolate?: boolean;
+  interpolate?: boolean | undefined;
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;

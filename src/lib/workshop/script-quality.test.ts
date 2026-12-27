@@ -103,10 +103,10 @@ describe("mergeScriptQualityScores 确定性上限", () => {
       },
       analysis.findings,
     );
-    expect(merged.repetition?.score).toBe(analysis.findings.repetition.score);
-    expect(merged.repetition?.note).toBe(analysis.findings.repetition.note);
-    expect(merged.structure).toEqual({ score: 4, note: "结构稳" });
-    expect(merged.lengthPacing).toEqual({ score: 1, note: "模型认为太长" });
-    expect(merged.filmability?.score).toBe(analysis.findings.filmability.score);
+    expect(merged["repetition"]?.score).toBe(analysis.findings.repetition.score);
+    expect(merged["repetition"]?.note).toBe(analysis.findings.repetition.note);
+    expect(merged["structure"]).toEqual({ score: 4, note: "结构稳" });
+    expect(merged["lengthPacing"]).toEqual({ score: 1, note: "模型认为太长" });
+    expect(merged["filmability"]?.score).toBe(analysis.findings.filmability.score);
   });
 });

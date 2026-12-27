@@ -7,7 +7,6 @@ import { asRecord } from "~/lib/is-record";
 import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
-
 /**
  * 本地 ↔ 服务端草稿的可读差异摘要（ISSUE #5530）：只比用户能判断的几大块，
  * 不把逐字符 diff 倒给用户。纯函数、零 IO，两端都可直接用。
@@ -75,7 +74,7 @@ export type WorkshopDraftDto = {
   /** 最近一次写入的时刻（epoch ms，#4023）：本地 ↔ 服务端双写的版本对账用。
    *  服务端镜像由 `workshopDraft.updatedAt` 行列（drizzle `$onUpdate`）供给，
    *  本地由自动保存写入时盖章。缺省（旧数据）= 不参与对账、保持既有本地优先。 */
-  updatedAt?: number;
+  updatedAt?: number | undefined;
 };
 
 /** 未知值 → 草稿线上结构：逐字段校验类型，损坏字段回退空值（不抛）。
@@ -89,23 +88,24 @@ export type WorkshopDraftDto = {
  * 继续静默流到 prompt 拼装与 React key 那里。 */
 export function parseDraftDto(raw: unknown): WorkshopDraftDto {
   const obj = asRecord(raw) ?? {};
-  const meta = asRecord(obj.meta) ?? {};
+  const meta = asRecord(obj["meta"]) ?? {};
   return {
     meta: {
-      title: typeof meta.title === "string" ? meta.title : "",
-      type: isProjectType(meta.type) ? meta.type : "short_video",
-      tone: typeof meta.tone === "string" ? meta.tone : "",
-      logline: typeof meta.logline === "string" ? meta.logline : "",
-      output: normalizeFilmOutputSpec(meta.output),
-      scriptMarkdown: typeof meta.scriptMarkdown === "string" ? meta.scriptMarkdown : undefined,
+      title: typeof meta["title"] === "string" ? meta["title"] : "",
+      type: isProjectType(meta["type"]) ? meta["type"] : "short_video",
+      tone: typeof meta["tone"] === "string" ? meta["tone"] : "",
+      logline: typeof meta["logline"] === "string" ? meta["logline"] : "",
+      output: normalizeFilmOutputSpec(meta["output"]),
+      scriptMarkdown:
+        typeof meta["scriptMarkdown"] === "string" ? meta["scriptMarkdown"] : undefined,
     },
-    scriptMarkdown: typeof obj.scriptMarkdown === "string" ? obj.scriptMarkdown : "",
-    scenes: isSceneList(obj.scenes) ? obj.scenes : [],
-    characters: isCharacterList(obj.characters) ? obj.characters : [],
-    shots: isShotList(obj.shots) ? obj.shots : [],
+    scriptMarkdown: typeof obj["scriptMarkdown"] === "string" ? obj["scriptMarkdown"] : "",
+    scenes: isSceneList(obj["scenes"]) ? obj["scenes"] : [],
+    characters: isCharacterList(obj["characters"]) ? obj["characters"] : [],
+    shots: isShotList(obj["shots"]) ? obj["shots"] : [],
     updatedAt:
-      typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
-        ? obj.updatedAt
+      typeof obj["updatedAt"] === "number" && Number.isFinite(obj["updatedAt"])
+        ? obj["updatedAt"]
         : undefined,
   };
 }

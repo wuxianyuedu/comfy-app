@@ -63,7 +63,7 @@ export type WorkflowRow = {
    *  卡片据此显示「↻ 同步」动作，POST 到
    *  /api/workflows/[id]/resync。在线行（没有 sourcePath）
    *  这四项都为 null/false。 */
-  diskDirty?: boolean;
+  diskDirty?: boolean | undefined;
   diskMissing?: boolean;
   diskMtimeSec?: number | null;
   /** 服务端检测到来源文件

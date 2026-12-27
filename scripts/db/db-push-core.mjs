@@ -141,7 +141,7 @@ export function preservingSuggestions(statements) {
   const adds = new Map();
   for (const statement of statements) {
     const m = ADD_COLUMN_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table !== undefined) {
       const list = adds.get(table) ?? [];
       list.push(statement.trim());
@@ -154,7 +154,7 @@ export function preservingSuggestions(statements) {
   const out = [];
   for (const statement of statements) {
     const m = DELETE_FROM_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table === undefined) {
       continue;
     }
@@ -185,7 +185,7 @@ export function preservingPlan(statements) {
       continue;
     }
     const m = DELETE_FROM_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table === undefined || !tables.has(table)) {
       return null;
     }
@@ -194,7 +194,7 @@ export function preservingPlan(statements) {
    * （falsy-0 之外的形态）—— 只跳过清表补不了它，交回 force / 人工。 */
   for (const statement of statements) {
     const m = /^ALTER TABLE `(?<table>[^`]+)` ADD /i.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table !== undefined && tables.has(table) && !ADD_COLUMN_STATEMENT.test(statement.trim())) {
       return null;
     }
@@ -227,7 +227,7 @@ export function describeRiskyChanges(statements) {
   for (const s of statements) {
     const m = s.match(/^CREATE\s+TABLE\s+`__new_(?<table>[^`]+)`/i);
     if (m) {
-      recreated.add(m.groups?.table ?? "");
+      recreated.add(m.groups?.["table"] ?? "");
     }
   }
   /** @type {string[]} */
@@ -242,16 +242,16 @@ export function describeRiskyChanges(statements) {
     if (
       (m = sql.match(/^ALTER\s+TABLE\s+`(?<table>[^`]+)`\s+DROP\s+COLUMN\s+`(?<column>[^`]+)`$/i))
     ) {
-      desc = `${m.groups?.table ?? ""}.${m.groups?.column ?? ""}（删列，该列的数据会丢）`;
+      desc = `${m.groups?.["table"] ?? ""}.${m.groups?.["column"] ?? ""}（删列，该列的数据会丢）`;
     } else if ((m = sql.match(/^DROP\s+TABLE\s+`(?<table>[^`]+)`$/i))) {
-      desc = recreated.has(m.groups?.table ?? "")
-        ? `${m.groups?.table ?? ""}（重建表，对不上的列的数据会丢）`
-        : `${m.groups?.table ?? ""}（删表，整张表的数据会丢）`;
+      desc = recreated.has(m.groups?.["table"] ?? "")
+        ? `${m.groups?.["table"] ?? ""}（重建表，对不上的列的数据会丢）`
+        : `${m.groups?.["table"] ?? ""}（删表，整张表的数据会丢）`;
     } else if ((m = sql.match(/^DELETE\s+FROM\s+`?(?<table>[\w.]+)`?$/i))) {
       /* #5103：裸 `.default(0)` 被 drizzle-kit 当「无默认值」时，新增 NOT NULL 列
        * 的计划会先 `delete from <表>;` 清空数据再加列。它不是删表，表还在、
        * 结构最终也收敛，光看 DDL 摘要发现不了 —— 必须单独说清丢的是整表数据。 */
-      desc = `${m.groups?.table ?? ""}（清空整张表的数据）`;
+      desc = `${m.groups?.["table"] ?? ""}（清空整张表的数据）`;
     } else if (/__new_/.test(sql)) {
       continue; /* 重建表的搬运 / 改名步骤，上面那条已经讲过 */
     }
@@ -303,7 +303,7 @@ export function describeSpawnFailure(error) {
  * 跑一次 push 并复核收敛。
  *
  * @param {string} root 项目根（作为 drizzle-kit 的 cwd）
- * @param {{ databaseUrl?: string, force?: boolean,
+ * @param {{ databaseUrl?: string | undefined, force?: boolean,
  *           verifyConvergence?: boolean, timeoutMs?: number,
  *           run?: (args: string[], opts?: {cwd?: string, env?: Record<string, string | undefined>, stdio?: "pipe" | "inherit" | "ignore", timeoutMs?: number}) => RunOutcome,
  *           forward?: (chunk: string) => void }} [options]

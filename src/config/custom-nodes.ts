@@ -232,7 +232,7 @@ function isRawManifest(v: unknown): v is RawManifest {
   if (!isRecord(v)) {
     return false;
   }
-  const nodes = v.nodes;
+  const nodes = v["nodes"];
   return nodes === undefined || isRecord(nodes);
 }
 
@@ -296,7 +296,7 @@ function buildInto(
       color: colorFor(n.category),
       icon: "\u{1F4E6}", // 📦 package — signals a custom node package
       category: "custom",
-      rawCategory: n.category,
+      ...(n.category === undefined ? {} : { rawCategory: n.category }),
       custom: true,
       // ⚠️ 概念澄清：OUTPUT_NODE（终端节点，后端仍执行）与 properties.frontend_only
       // （纯前端节点，后端不执行）是**两个不同概念**，此处必须分开。
@@ -368,7 +368,7 @@ export type ManifestNodeRaw = {
 };
 
 function isManifestPayload(v: unknown): v is { nodes: Record<string, ManifestNodeRaw> } {
-  return isRecord(v) && isRecord(v.nodes);
+  return isRecord(v) && isRecord(v["nodes"]);
 }
 
 /* 直接从磁盘取原始 manifest。manifest 缺失或为空（例如还没解析过）时返回 null。

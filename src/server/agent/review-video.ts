@@ -42,7 +42,7 @@ export async function scoreShotVideo(
   rec: Record<string, unknown>,
   videoUrl: string,
 ): Promise<ReviewVerdict> {
-  const duration = typeof rec.duration === "number" && rec.duration > 0 ? rec.duration : 3;
+  const duration = typeof rec["duration"] === "number" && rec["duration"] > 0 ? rec["duration"] : 3;
   const frameUrls = await extractReviewFrames(videoUrl, duration);
   const { characterNames, portraitUrls } = characterRefsOf(row, rec);
   const cfg = await visionConfigOrThrow();

@@ -103,11 +103,11 @@ async function connect() {
 }
 
 function jsonOf(result: unknown): Record<string, unknown> {
-  if (!isPlainRecord(result) || !isUnknownArray(result.content)) {
+  if (!isPlainRecord(result) || !isUnknownArray(result["content"])) {
     throw new Error("MCP tool result has no content array");
   }
-  const parts = result.content.filter(isPlainRecord);
-  const text = parts.map((part) => (typeof part.text === "string" ? part.text : "")).join("");
+  const parts = result["content"].filter(isPlainRecord);
+  const text = parts.map((part) => (typeof part["text"] === "string" ? part["text"] : "")).join("");
   const parsed: unknown = JSON.parse(text || "{}");
   if (!isPlainRecord(parsed)) {
     throw new Error("MCP tool result is not a JSON object");
@@ -128,10 +128,10 @@ describe("代码成片 MCP 机器面", () => {
         name: "codefilm_start_render",
       }),
     );
-    expect(started.ok).toBe(true);
-    const filmId = String(started.filmId);
+    expect(started["ok"]).toBe(true);
+    const filmId = String(started["filmId"]);
     expect(filmId).not.toBe("");
-    const startedShots = shotsOf(started.shots);
+    const startedShots = shotsOf(started["shots"]);
     expect(startedShots).toHaveLength(1);
 
     const rows = await codeFilmRenderRepository.listByFilm(filmId);
@@ -149,21 +149,21 @@ describe("代码成片 MCP 机器面", () => {
         name: "codefilm_get_status",
       }),
     );
-    expect(status.ok).toBe(true);
-    expect(status.outcome).toBe("succeeded");
-    expect(String(status.finalVideo)).toContain("codefilm_machine_test.mp4");
+    expect(status["ok"]).toBe(true);
+    expect(status["outcome"]).toBe("succeeded");
+    expect(String(status["finalVideo"])).toContain("codefilm_machine_test.mp4");
 
     const film = jsonOf(
       await client.callTool({ arguments: { filmId }, name: "codefilm_get_film" }),
     );
-    expect(film.ok).toBe(true);
-    expect(String(film.finalVideo)).toContain("codefilm_machine_test.mp4");
-    expect(String(film.path)).toContain("codefilm_machine_test.mp4");
-    const shots = shotsOf(film.shots);
+    expect(film["ok"]).toBe(true);
+    expect(String(film["finalVideo"])).toContain("codefilm_machine_test.mp4");
+    expect(String(film["path"])).toContain("codefilm_machine_test.mp4");
+    const shots = shotsOf(film["shots"]);
     expect(shots).toHaveLength(1);
-    expect(shots[0]?.shotId).toBe("s1");
-    expect(shots[0]?.renderId).toBe(startedShots[0]?.renderId);
-    expect(shots[0]?.fallback).toBe(true);
+    expect(shots[0]?.["shotId"]).toBe("s1");
+    expect(shots[0]?.["renderId"]).toBe(startedShots[0]?.["renderId"]);
+    expect(shots[0]?.["fallback"]).toBe(true);
   });
 
   it("等待到上限返回 pending + timedOut（不是失败），真实渲染失败回 ok:false", async () => {
@@ -175,16 +175,16 @@ describe("代码成片 MCP 机器面", () => {
         }),
       ),
     );
-    const filmId = String(started.filmId);
+    const filmId = String(started["filmId"]);
     const timed = jsonOf(
       await executor.getStatus({ filmId, wait: true, waitSeconds: 1 }).then((value) => ({
         content: [{ text: JSON.stringify(value), type: "text" as const }],
       })),
     );
-    expect(timed.ok).toBe(true);
-    expect(timed.pending).toBe(true);
-    expect(timed.timedOut).toBe(true);
-    expect(timed.outcome).toBe("pending");
+    expect(timed["ok"]).toBe(true);
+    expect(timed["pending"]).toBe(true);
+    expect(timed["timedOut"]).toBe(true);
+    expect(timed["outcome"]).toBe("pending");
 
     const rows = await codeFilmRenderRepository.listByFilm(filmId);
     const row = rows[0];

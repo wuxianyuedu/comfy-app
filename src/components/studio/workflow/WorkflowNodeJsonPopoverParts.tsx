@@ -11,13 +11,13 @@ export type RawNodeJson = {
   _meta?: Record<string, unknown>;
   [key: string]: unknown;
   class_type?: string;
-  flags?: Record<string, unknown>;
+  flags?: Record<string, unknown> | undefined;
   id?: string;
   inputs?: Record<string, unknown>;
-  mode?: number;
+  mode?: number | undefined;
   outputs?: Array<unknown>;
   pos?: [number, number];
-  properties?: Record<string, unknown>;
+  properties?: Record<string, unknown> | undefined;
   type?: string;
   widgets_values?: Array<unknown>;
 };

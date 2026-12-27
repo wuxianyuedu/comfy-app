@@ -230,8 +230,8 @@ describe("maybeSpawnExecutorHost：不起 / 起不来都不抛", () => {
       expect(call.cwd).toBe(root);
       /* 归一化后的值必须**显式**传下去：`.env` 来源时它不在 `process.env` 里，
        * 不传就是「调用方认为 host、宿主起着骨架」的静默错配（ADR §14 D5）。 */
-      expect(call.env.COMFY_EXECUTOR).toBe("host");
-      expect(call.env.COMFYAPP_HOST_BOOT_ID).toBe("2026-01-01-00-00-00");
+      expect(call.env["COMFY_EXECUTOR"]).toBe("host");
+      expect(call.env["COMFYAPP_HOST_BOOT_ID"]).toBe("2026-01-01-00-00-00");
       expect(result?.child).toEqual({ pid: 4242 });
       expect(result?.stdoutFile).toBe(
         path.join(

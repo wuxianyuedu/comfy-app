@@ -179,8 +179,8 @@ export function runGate({
     }
     return {
       key: p,
-      who: String(entry.who ?? "").trim(),
-      how: String(entry.how ?? "").trim(),
+      who: String(entry["who"] ?? "").trim(),
+      how: String(entry["how"] ?? "").trim(),
     };
   });
   return {

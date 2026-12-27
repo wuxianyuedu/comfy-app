@@ -35,7 +35,7 @@ const MOUNT_PORT_NAME_RE = /(?:^|\.)image[_-]?\d+$/i;
 
 function mountPortOrder(name: string): number {
   const matched = /image[_-]?(?<index>\d+)$/i.exec(name);
-  return matched === null ? Number.MAX_SAFE_INTEGER : Number(matched.groups?.index);
+  return matched === null ? Number.MAX_SAFE_INTEGER : Number(matched.groups?.["index"]);
 }
 
 /** 挂载节点按 image_0..N 规律展开出的参考图口（按序；ISSUE #4534）。
@@ -45,7 +45,7 @@ function mountPortOrder(name: string): number {
  *  至少连了一张参考图（通常就是 image_0，由图内既有连线供图，作者把契约
  *  槽位 0 连到供图节点），其余口留空等待装载，正好按序补位。 */
 export function mountImagePortsForNodes(args: {
-  graphImagePorts?: ReadonlyArray<WorkflowImageInputPort>;
+  graphImagePorts?: ReadonlyArray<WorkflowImageInputPort> | undefined;
   mountNodeIds: ReadonlyArray<string>;
 }): Array<WorkflowImageInputPort> {
   const mountSet = new Set(args.mountNodeIds);

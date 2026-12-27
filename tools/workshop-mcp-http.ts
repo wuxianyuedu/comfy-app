@@ -12,7 +12,6 @@
 // 打开的任意站点都能驱动它；故这里显式取 `~/lib/endpoints` 的 `LOOPBACK_HOST`
 // （硬规则 20：回环主机只有这一个出处，且必须写 `127.0.0.1` 不写 `localhost`）。
 import http from "node:http";
-
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { LOOPBACK_HOST } from "~/lib/endpoints";
 import { workshopDataRoot } from "~/server/workshop/data-root";
@@ -27,14 +26,15 @@ if (CWD_CORRECTED) {
   process.chdir(APP_ROOT);
 }
 const { port: PORT, source: PORT_SOURCE } = resolveMcpHttpPort(APP_ROOT);
-const ENDPOINT = process.env.MCP_HTTP_PATH ?? "/mcp";
+const ENDPOINT = process.env["MCP_HTTP_PATH"] ?? "/mcp";
 const DATA_ROOT = workshopDataRoot(APP_ROOT);
-const APP_URL = process.env.COMFYAPP_URL ?? `http://${LOOPBACK_HOST}:${resolveAppPort(APP_ROOT)}`;
+const APP_URL =
+  process.env["COMFYAPP_URL"] ?? `http://${LOOPBACK_HOST}:${resolveAppPort(APP_ROOT)}`;
 
 /* 跨源默认**关闭**：本机原生 MCP 客户端不需要 CORS，而发出通配头等于把「任意网页
  * 可驱动这些写操作」这条路径打开。确有浏览器客户端时，用 `MCP_HTTP_ALLOWED_ORIGINS`
  * 逐条放行具体 origin（逗号分隔，不做通配）。 */
-const ALLOWED_ORIGINS = (process.env.MCP_HTTP_ALLOWED_ORIGINS ?? "")
+const ALLOWED_ORIGINS = (process.env["MCP_HTTP_ALLOWED_ORIGINS"] ?? "")
   .split(",")
   .map((entry) => entry.trim())
   .filter((entry) => entry.length > 0);

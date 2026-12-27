@@ -86,7 +86,7 @@ describe("cancelTask 的条件性中断（ADR §14 D2）", () => {
 
   /** 收窄成「带着 `pid` 的子进程句柄」，即取消路径真正读取的那一项（#4603）。 */
   function isCliProcHandle(v: unknown): v is ChildProcess {
-    return isRecord(v) && typeof v.pid === "number";
+    return isRecord(v) && typeof v["pid"] === "number";
   }
 
   function setup(

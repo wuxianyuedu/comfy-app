@@ -202,7 +202,7 @@ describe("useThrottledProgressMap（按条目）", () => {
     act(() => {
       result.current.report("a", 11);
     });
-    expect(result.current.progress.a).toBe(10);
+    expect(result.current.progress["a"]).toBe(10);
   });
 
   it("flush 写该条目的终值", () => {
@@ -213,7 +213,7 @@ describe("useThrottledProgressMap（按条目）", () => {
     act(() => {
       result.current.flush("a", 100);
     });
-    expect(result.current.progress.a).toBe(100);
+    expect(result.current.progress["a"]).toBe(100);
   });
 
   it("同值不换对象（不触发重渲染）", () => {
@@ -253,7 +253,7 @@ describe("useThrottledProgressMap（按条目）", () => {
     act(() => {
       result.current.report("a", 30);
     });
-    expect(result.current.progress.a).toBe(30);
+    expect(result.current.progress["a"]).toBe(30);
   });
 
   it("clear() 不带 key 时清全部", () => {
@@ -298,7 +298,7 @@ describe("useThrottledProgressMap（按条目）", () => {
     act(() => {
       result.current.flush("a", Number.NaN);
     });
-    expect(result.current.progress.a).toBe(10);
+    expect(result.current.progress["a"]).toBe(10);
   });
 
   it("tickMs = 0 时逐帧写", () => {
@@ -309,7 +309,7 @@ describe("useThrottledProgressMap（按条目）", () => {
     act(() => {
       result.current.report("a", 2);
     });
-    expect(result.current.progress.a).toBe(2);
+    expect(result.current.progress["a"]).toBe(2);
   });
 
   it("卸载后 report 被丢弃", () => {

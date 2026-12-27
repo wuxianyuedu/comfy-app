@@ -10,7 +10,6 @@
  * The record shape is a plain JSON object so it can be appended to a JSONL
  * file and consumed by the report without a schema dependency.
  */
-
 /** A single slow query record (one line in `log/current/perf/db-slow.jsonl`). */
 export type DbSlowQueryRecord = {
   at: number;
@@ -21,7 +20,6 @@ export type DbSlowQueryRecord = {
   /** SQL text, truncated for safe logging (no bind parameters ever included). */
   sql: string;
 };
-
 /** Default slow-query threshold in ms (MySQL `long_query_time` style budget). */
 export const DEFAULT_SLOW_QUERY_MS = 100;
 
@@ -38,7 +36,9 @@ export const SLOW_QUERY_SQL_MAX_CHARS = 500;
  * - absence uses the default. Production enabling is a separate decision made
  *   by the DB proxy, not by this function.
  */
-export function resolveSlowQueryThreshold(input: { slowQueryMs?: string } | undefined): number {
+export function resolveSlowQueryThreshold(
+  input: { slowQueryMs?: string | undefined } | undefined,
+): number {
   const raw = input?.slowQueryMs;
   if (raw === undefined) {
     return DEFAULT_SLOW_QUERY_MS;
@@ -57,7 +57,7 @@ export function resolveSlowQueryThreshold(input: { slowQueryMs?: string } | unde
  * explicit `0` always disables. Mirrors the perf-runtime collector semantics.
  */
 export function resolveDbSlowQueryEnabled(input: {
-  collectFlag?: string;
+  collectFlag?: string | undefined;
   nodeEnv?: string;
 }): boolean {
   const flag = (input.collectFlag ?? "").trim();
@@ -95,7 +95,7 @@ export function makeSlowQueryRecord(input: {
   caller: string;
   durationMs: number;
   sql: string;
-  sqlMaxChars?: number;
+  sqlMaxChars?: number | undefined;
 }): DbSlowQueryRecord {
   return {
     kind: "db-slow-query",

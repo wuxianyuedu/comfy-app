@@ -54,7 +54,7 @@ function secs(ms) {
  * 这一跑的**逐份用时**读数（quiet 档的收尾那一段）。
  *
  * @param {string[]} files 本次真正交给 vitest 的用例路径（清单顺序）
- * @param {{quiet: boolean, read?: {name: string, ms: number}[], maxTimed?: number,
+ * @param {{quiet: boolean, read?: {name: string, ms: number}[] | undefined, maxTimed?: number,
  *          slowest?: number, maxSlowest?: number}} input
  *   `read` 是 junit 里读回来的逐份用时；**不给或给空数组 = 没拿到读数**，
  *   那一档打「读不到」而不是打一张全 0 的表。

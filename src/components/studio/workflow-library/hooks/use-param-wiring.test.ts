@@ -130,7 +130,7 @@ describe("useParamWiring — 逐键重对齐（回声不吞改动、外部改动
      * ⇒ 内容快照判得出「服务端动过」。旧实现整表一清，这条线当场被冲掉。 */
     rerender({ paramMap: { positiveNode: { touched: true }, source: { "mode:T2I": {} } } });
     expect(result.current.isManual("prompt")).toBe(true);
-    expect(result.current.effectiveParamMap.source).toEqual({
+    expect(result.current.effectiveParamMap["source"]).toEqual({
       "mode:T2I": { prompt: "1::widget::prompt" },
     });
   });
@@ -157,9 +157,9 @@ describe("useParamWiring — 逐键重对齐（回声不吞改动、外部改动
     });
     /* 第二笔还没落库，这次重拉却带回别处的变化 ⇒ 内容动过。旧实现整表一清，
      * 第二笔当场回退；新判据逐键看「服务端仍等于我编辑前那一份」⇒ 留着。 */
-    rerender({ paramMap: { positiveNode: { touched: true }, source: afterFirst.source } });
+    rerender({ paramMap: { positiveNode: { touched: true }, source: afterFirst["source"] } });
     expect(result.current.isManual("seed")).toBe(true);
-    expect(result.current.effectiveParamMap.source).toEqual({
+    expect(result.current.effectiveParamMap["source"]).toEqual({
       "mode:T2I": { prompt: "1::widget::prompt", seed: "2::widget::seed" },
     });
   });
@@ -238,7 +238,7 @@ describe("useParamWiring — 逐键重对齐（回声不吞改动、外部改动
     act(() => {
       result.current.connect("prompt", "1::widget::prompt");
     });
-    expect(result.current.effectiveParamMap.positiveNode).toEqual({ keep: true });
+    expect(result.current.effectiveParamMap["positiveNode"]).toEqual({ keep: true });
     expect(result.current.isManual("prompt")).toBe(true);
   });
 });

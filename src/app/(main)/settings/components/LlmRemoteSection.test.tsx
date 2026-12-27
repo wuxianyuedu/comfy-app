@@ -25,26 +25,26 @@ function isController(v: unknown): v is ReadySettingsPageController {
 function isLlmRemoteState(v: unknown): v is SettingsProviders {
   return (
     isRecord(v) &&
-    typeof v.loading === "boolean" &&
-    (v.errorText === null || typeof v.errorText === "string") &&
-    Array.isArray(v.providers) &&
-    Array.isArray(v.models) &&
-    typeof v.selectProvider === "function" &&
-    typeof v.toggleProvider === "function"
+    typeof v["loading"] === "boolean" &&
+    (v["errorText"] === null || typeof v["errorText"] === "string") &&
+    Array.isArray(v["providers"]) &&
+    Array.isArray(v["models"]) &&
+    typeof v["selectProvider"] === "function" &&
+    typeof v["toggleProvider"] === "function"
   );
 }
 
 function isLlmDialogs(v: unknown): v is ProviderModelDialogs {
   return (
     isRecord(v) &&
-    v.modelDialog === null &&
-    v.providerDialog === null &&
-    typeof v.openAddProvider === "function"
+    v["modelDialog"] === null &&
+    v["providerDialog"] === null &&
+    typeof v["openAddProvider"] === "function"
   );
 }
 
 function isLlmUsage(v: unknown): v is UsageTestDialogs {
-  return isRecord(v) && v.usageTest === null;
+  return isRecord(v) && v["usageTest"] === null;
 }
 
 function requireState<T>(v: unknown, guard: (x: unknown) => x is T, label: string): T {
