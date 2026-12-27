@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 主题色扫描（供 .githooks/pre-commit 与 CI 调用）
 /**
  * 主题色扫描 —— 规范见 docs/standards/03-样式与-tailwind.md §3.6 / §3.6.1。
  *
@@ -99,15 +98,10 @@ const REPORT_ONLY = ARGS.has("--report");
 const SCAN_DIR = "src";
 const SOURCE_EXT = /\.(?:ts|tsx)$/;
 
-/** 全部豁免落点索引：rel → [entry…]。 */
+/** @type {Map<string, any[]>} */
 const EXEMPT_INDEX = new Map();
-for (const entry of [...EXEMPT_TABLES, ...EXEMPT_FIXED_DARK]) {
-  const list = EXEMPT_INDEX.get(entry.file) ?? [];
-  list.push(entry);
-  EXEMPT_INDEX.set(entry.file, list);
-}
 
-/** 命中集合：rel → { wholeFile | exports[], lines[] }。 */
+/** @param {string} rel */
 function classifyFile(rel) {
   const entries = EXEMPT_INDEX.get(rel) ?? [];
   if (entries.length === 0) {
@@ -119,19 +113,33 @@ function classifyFile(rel) {
   return { wholeFile, names, lines };
 }
 
-const rel = (p) =>
+const rel = (/** @type {string} */ p) =>
   p
     .split(path.sep)
     .join("/")
     .replace(`${ROOT.split(path.sep).join("/")}/`, "");
 
-const violations = [];
-const exempted = [];
-const ghosts = [];
-const composed = [];
-const equalityClaims = [];
-const bareVarClasses = [];
-const decorativeFallbacks = [];
+/** @type {any[]} */ const violations = [];
+/** @type {any[]} */ const exempted = [];
+/** @type {any[]} */ const ghosts = [];
+/** @type {any[]} */ const composed = [];
+/** @type {any[]} */ const equalityClaims = [];
+/** @type {any[]} */ const bareVarClasses = [];
+/** @type {any[]} */ const decorativeFallbacks = [];
+for (const rawEntry of [...EXEMPT_TABLES, ...EXEMPT_FIXED_DARK]) {
+  const entry = typeof rawEntry === "string" ? { file: rawEntry } : rawEntry;
+  const list = EXEMPT_INDEX.get(entry.file) ?? [];
+  list.push(entry);
+  EXEMPT_INDEX.set(entry.file, list);
+  const reason = "reason" in entry && typeof entry.reason === "string" ? entry.reason : "";
+  if (EQUALITY_CLAIM_RES.some((re) => re.test(reason))) {
+    equalityClaims.push({
+      file: "scripts/gates/check-theme-colors.cjs（豁免理由）",
+      line: 0,
+      text: `${entry.file} —— ${reason}`,
+    });
+  }
+}
 
 /**
  * 全仓 CSS 里**真实声明过**的 `--color-*`（`@theme` 与 `.dark` 覆盖都算）。
@@ -167,14 +175,16 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
   const scopes = cl ? scopeResolver(text) : null;
 
   for (let i = 0; i < lines.length; i++) {
-    const hits = colorHitsInLine(codeLines[i]);
+    const codeLine = codeLines[i] ?? "";
+    const rawLine = lines[i] ?? "";
+    const hits = colorHitsInLine(codeLine);
     if (!hits.length) {
       continue;
     }
     const lineNo = i + 1;
     /* `wholeFile` / `lines` 两档与作用域无关，只有第三档要 `scope`；把它留在自己那一档
      * 上判空，`cl` 在场时就不会再出现「另一半恒真」的写法。 */
-    const scope = scopes === null ? null : scopes[i];
+    const scope = scopes === null ? null : (scopes[i] ?? null);
     const inScope = scope !== null && cl?.names.has(scope);
     if (cl !== null && (cl.wholeFile || cl.lines.has(lineNo) || inScope)) {
       exempted.push({
@@ -189,14 +199,16 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
       file: r,
       line: lineNo,
       hits: hits.join(" "),
-      text: lines[i].trim(),
+      text: rawLine.trim(),
     });
   }
 
   /* 幽灵 token：同一个文件循环里顺手扫，避免第二次遍历 src。
    * `m[2] === ","` 表示这行带兜底值 —— 渲染确定，但那是「装饰性 indirection」（④）。 */
   for (let i = 0; i < codeLines.length; i++) {
-    for (const m of codeLines[i].matchAll(COLOR_VAR_REF_RE)) {
+    const codeLine = codeLines[i] ?? "";
+    const rawLine = lines[i] ?? "";
+    for (const m of codeLine.matchAll(COLOR_VAR_REF_RE)) {
       if (declaredColorVars.has(m.groups?.token ?? "")) {
         continue;
       }
@@ -205,49 +217,35 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
         line: i + 1,
         name: m.groups?.token ?? "",
         fallback: m.groups?.close === ",",
-        text: lines[i].trim(),
+        text: rawLine.trim(),
       });
     }
     /* ③ 拼接 token 名：上面那条判据看不见引用，Tailwind 也看不见 → 会被 shake。
      * 只看代码行（`codeLines` 已去注释），所以 globals.css 那 103 处散文提及不会命中。 */
-    if (COMPOSED_NAME_RES.some((re) => re.test(codeLines[i]))) {
-      composed.push({ file: r, line: i + 1, text: lines[i].trim() });
+    if (COMPOSED_NAME_RES.some((re) => re.test(codeLine))) {
+      composed.push({ file: r, line: i + 1, text: rawLine.trim() });
     }
     /* ⑥ 属性前缀 + 裸 CSS 变量：只看代码行 —— 组件文件里「讲这种写法」的说明注释
      * 不该被自己这条闸判红（同 ③ 的口径；CSS 侧的 @apply 不在这一条的面上，见上方注释）。 */
-    if (BARE_VAR_CLASS_RES.some((re) => re.test(codeLines[i]))) {
-      bareVarClasses.push({ file: r, line: i + 1, text: lines[i].trim() });
+    if (BARE_VAR_CLASS_RES.some((re) => re.test(codeLine))) {
+      bareVarClasses.push({ file: r, line: i + 1, text: rawLine.trim() });
     }
     /* ⑦ 已定义 token 上的装饰性兜底：与 ④ 互补 —— 没定义的那半在幽灵循环里已经报了。 */
-    for (const m of codeLines[i].matchAll(FALLBACK_ON_DEFINED_RES)) {
-      if (!declaredColorVars.has(m.groups?.token ?? "")) {
+    for (const m of codeLine.matchAll(FALLBACK_ON_DEFINED_RES)) {
+      const token = m.groups?.token ?? "";
+      if (!declaredColorVars.has(token)) {
         continue;
       }
-      decorativeFallbacks.push({
-        file: r,
-        line: i + 1,
-        name: m[1],
-        text: lines[i].trim(),
-      });
+      decorativeFallbacks.push({ file: r, line: i + 1, name: m[1] ?? token, text: rawLine.trim() });
     }
     /* ⑤ 跨面相等主张：判据要读**注释**，所以这里用未去注释的原文行。 */
-    if (EQUALITY_CLAIM_RES.some((re) => re.test(lines[i]))) {
-      equalityClaims.push({ file: r, line: i + 1, text: lines[i].trim() });
+    if (EQUALITY_CLAIM_RES.some((re) => re.test(rawLine))) {
+      equalityClaims.push({ file: r, line: i + 1, text: rawLine.trim() });
     }
   }
 }
 
-/* ⑤ 的另一半：本脚本自己的豁免登记理由。这次四处过期主张里有三处就长在这里，
- * 而 src/** 的遍历看不见它 —— 不扫自己这条判据就只覆盖了一半。 */
-for (const entry of [...EXEMPT_TABLES, ...EXEMPT_FIXED_DARK]) {
-  if (EQUALITY_CLAIM_RES.some((re) => re.test(entry.reason ?? ""))) {
-    equalityClaims.push({
-      file: "scripts/gates/check-theme-colors.cjs（豁免理由）",
-      line: 0,
-      text: `${entry.file} —— ${entry.reason}`,
-    });
-  }
-}
+/* ⑤ 的另一半：本脚本自己的豁免登记理由已在上方建索引时一并扫描。 */
 
 /* ── 报告 / 棘轮 ────────────────────────────────────────── */
 
@@ -281,9 +279,9 @@ const totalExemptHits = exempted.reduce((n, e) => n + e.hits, 0);
  * 由 `tests/gate-hint-targets-exist.test.ts` 盯着。
  */
 const filesWithExemptHits = new Set(exempted.map((e) => e.file));
-const unusedExempts = [...EXEMPT_TABLES, ...EXEMPT_FIXED_DARK].filter(
-  (e) => fs.existsSync(path.join(ROOT, e.file)) && !filesWithExemptHits.has(e.file),
-);
+const unusedExempts = [...EXEMPT_TABLES, ...EXEMPT_FIXED_DARK]
+  .map((e) => (typeof e === "string" ? { file: String(e), reason: "" } : e))
+  .filter((e) => fs.existsSync(path.join(ROOT, e.file)) && !filesWithExemptHits.has(e.file));
 for (const e of unusedExempts) {
   console.warn(`[theme-colors] ⚠️ 豁免一处都没命中（负债，删掉它）：${e.file} —— ${e.reason}`);
 }
@@ -362,8 +360,8 @@ function printExemptions() {
   }
   console.log("[theme-colors] 已显式豁免（规范 §3.6.1 例外，不再进入报告）：");
   for (const [f, n] of [...exemptByFile].sort((a, b) => b[1] - a[1])) {
-    const entry = EXEMPT_INDEX.get(f)[0];
-    console.log(`  · ${f} — ${n} 处 — ${entry.reason}`);
+    const entry = EXEMPT_INDEX.get(f)?.[0];
+    console.log(`  · ${f} — ${n} 处 — ${entry?.reason ?? ""}`);
   }
 }
 
