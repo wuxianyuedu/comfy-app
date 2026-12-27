@@ -2,10 +2,8 @@
 /**
  * standalone 产物内容护栏 —— 规范见 docs/standards/launch-and-build.md §7.2。
  *
- * 背景（ISSUE #489）：`next build`（Turbopack）对无法静态收敛的动态路径访问
- * 会打 `Dynamic filesystem access causes tracing of the whole project`，并把
- * **整个项目**当作 server code 依赖复制进 `.next/standalone`。真正的防线是
- * `next.config.js` 的 `outputFileTracingExcludes`（工作在产物路径层面）。
+ * 背景：`next build`（Turbopack）对无法静态收敛的动态路径访问会打 `Dynamic filesystem access causes tracing of the whole project`，
+ * 并把**整个项目**当作 server code 依赖复制进 `.next/standalone`；防线是 `next.config.js` 的 `outputFileTracingExcludes`（工作在产物路径层面）。
  *
  * 但「清单还在」不等于「清单生效」——历史事故正是键位挂在 `experimental` 下
  * 一个字都没被读，却因为没有任何检查去数产物里的文件而无人察觉。
@@ -487,7 +485,9 @@ function checkDir(dir, label) {
         }`,
       );
     }
-    if (playwrightMeta.reportPlaywrightBrowsersMissing(dir, label)) failed = true;
+    if (playwrightMeta.reportPlaywrightBrowsersMissing(dir, label)) {
+      failed = true;
+    }
   }
   if (strayScripts.length > 0) {
     failed = true;

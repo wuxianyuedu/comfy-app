@@ -66,8 +66,8 @@
   },
   "notGates": {
     "playwright-core-assets.mjs": {
-      "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/ensure）",
-      "why": "模块件：被 scripts/build/standalone-link-repair.mjs、scripts/build-desktop.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
+      "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
+      "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
     },
     "executor-host-stability-parts.mjs": {
       "what": "check-executor-host-stability 的纯逻辑分件：日志 / 快照解析、三态判决与读数格式化",

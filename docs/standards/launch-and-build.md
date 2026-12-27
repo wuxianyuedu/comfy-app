@@ -3182,8 +3182,8 @@ outputFileTracingIncludes: {
   该外部包就抛 `Cannot find module …/browsers.json`，表现为**首页 200、所有 tRPC
   接口 500 空响应**。修法仍在产物层：`scripts/build/playwright-core-assets.mjs`
   从仓库已安装的 `playwright-core` 复制该文件，`standalone-link-repair.mjs`（构建后）
-  与 `build-desktop.mjs`（装配层）各调一次，顶层 `node_modules/playwright-core`、
-  `.next/node_modules/playwright-core*` 与 `.pnpm` 存储层三处都补；
+  补齐顶层 `node_modules/playwright-core`、`.next/node_modules/playwright-core*` 与
+  `.pnpm` 存储层三处；`build-desktop` 整树复制 standalone，静态装配层继承这份文件。
   `check-standalone-contents.cjs` 的 `hasPlaywrightBrowsersJson()` 在两层产物上
   强制校验它可达，缺件即阻断。
 

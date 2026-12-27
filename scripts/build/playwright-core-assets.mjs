@@ -113,26 +113,3 @@ export function reportPlaywrightBrowsersMissing(dir, label) {
   console.error(playwrightBrowsersMissingMessage(label));
   return true;
 }
-
-/**
- * 装配 / 构建入口的补齐步骤：0 命中即调用 `fail`（缺件时宁可停构建）。
- * @param {string} artifactDir 产物目录
- * @param {string} root 仓库根
- * @param {(message: string) => void} fail 失败出口
- * @returns {number}
- */
-export function ensurePlaywrightBrowsersJson(artifactDir, root, fail) {
-  const { copied } = restorePlaywrightBrowsersJson({
-    artifactDir,
-    sourceBrowsersJson: resolvePlaywrightBrowsersJson(root),
-  });
-  if (copied.length === 0) {
-    fail(
-      "桌包载荷里找不到 playwright-core 目录，无法补齐 browsers.json——" +
-        "服务端加载该包会让所有 tRPC 接口 500。先确认 standalone 产物包含 playwright-core。",
-    );
-    return 0;
-  }
-  console.log(`[build-desktop]   §playwright-core 元数据补齐：browsers.json → ${copied.length} 处`);
-  return copied.length;
-}
