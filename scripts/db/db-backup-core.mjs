@@ -31,9 +31,29 @@ import { DatabaseSync } from "node:sqlite";
 
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
-import { restoreNotice } from "./db-backup-core-parts.mjs";
+import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
+import { cleanupUnreferencedBackupObjects, validateBackupManifest } from "./backup-manifest.mjs";
+import { backupTargetTaken, publishBackupSnapshot } from "./backup-snapshot.mjs";
+import {
+  BACKUP_KEEP,
+  backupFileName,
+  backupNotice,
+  cleanup,
+  messageOf,
+  parseBackupFileName,
+  restoreNotice,
+} from "./db-backup-core-parts.mjs";
 
-export { restoreNotice };
+export {
+  BACKUP_KEEP,
+  backupFileName,
+  backupNotice,
+  parseBackupFileName,
+  cleanupUnreferencedBackupObjects,
+  restoreNotice,
+};
+
+/** @typedef {import("./db-backup-core-parts.mjs").ParsedBackupName} ParsedBackupName */
 
 /** 备份落点（相对应用根）：`<应用根>/data/backups/`。
  *
@@ -47,95 +67,11 @@ export { restoreNotice };
  *  安装清单里的文件 —— 备份放那儿会被一次升级带走。 */
 export const BACKUP_DIR = path.join("data", "backups");
 
-/** 保留份数（建议默认②：最近 3 份）。
- *
- *  迁移不常有，3 份足够覆盖「连着两次迁移都出事」，又不会让 `data/` 长成第二个库。 */
-export const BACKUP_KEEP = 3;
-
-/** 备份文件名前缀：`db-backup-<YYYYMMDD>-<HHmmss>[-<n>].sqlite`。 */
-const BACKUP_PREFIX = "db-backup-";
-
-/** 名字里的时刻段（紧凑日期 + 时分秒），与 `runtime-log-file.ts` 同口径
- *  （无冒号 —— Windows 下 `:` 是非法文件名字符）。 */
-const STAMP_RE =
-  /^(?<year>\d{4})(?<month>\d{2})(?<day>\d{2})-(?<hour>\d{2})(?<minute>\d{2})(?<second>\d{2})$/;
-
-/** 名字形态：`db-backup-<时刻>[-<第几次>].sqlite`。 */
-const BACKUP_FILE_RE =
-  /^db-backup-(?<stampText>\d{4}\d{2}\d{2}-\d{2}\d{2}\d{2})(?:-(?<ordinal>\d+))?\.sqlite$/;
-
 /** 一次备份落点的绝对目录。
  *  @param {string} root 应用根
  *  @returns {string} */
 export function backupDir(root) {
   return path.join(root, BACKUP_DIR);
-}
-
-/** 时刻段（`YYYYMMDD-HHmmss`，无冒号，可直接进文件名）。
- *  @param {Date} at
- *  @returns {string} */
-function stamp(at) {
-  /** @param {number} n @returns {string} */
-  const p = (n) => String(n).padStart(2, "0");
-  return (
-    `${at.getFullYear()}${p(at.getMonth() + 1)}${p(at.getDate())}` +
-    `-${p(at.getHours())}${p(at.getMinutes())}${p(at.getSeconds())}`
-  );
-}
-
-/**
- * 一份备份的文件名。
- *
- * `ordinal` 给「同一秒内不止一次备份」分叉（`-2` / `-3`），不覆盖前一份 ——
- * 与 `runtime-log-file.ts` 同一条形态判据。
- *
- * @param {Date} at
- * @param {number} [ordinal]
- * @returns {string}
- */
-export function backupFileName(at, ordinal = 1) {
-  const suffix = ordinal > 1 ? `-${ordinal}` : "";
-  return `${BACKUP_PREFIX}${stamp(at)}${suffix}.sqlite`;
-}
-
-/**
- * @typedef {{ startedAt: number | null, ordinal: number }} ParsedBackupName
- */
-
-/**
- * 解析一份备份的文件名；不是这个形态时返回 null。
- *
- * 读取侧**按名字**认（与 `parseRuntimeLogFileName` 同款）：备份目录里可能有用户
- * 自己丢进来的文件，那些不该被轮转删掉、也不该出现在「可选备份」清单里。
- *
- * @param {string} name
- * @returns {ParsedBackupName | null}
- */
-export function parseBackupFileName(name) {
-  const m = BACKUP_FILE_RE.exec(name);
-  if (!m) {
-    return null;
-  }
-  const stampText = m.groups?.stampText ?? "";
-  const ordinalText = m.groups?.ordinal;
-  const sm = STAMP_RE.exec(stampText);
-  if (!sm) {
-    return null;
-  }
-  const { year, month, day, hour, minute, second } = sm.groups ?? {};
-  const startedAt = new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hour),
-    Number(minute),
-    Number(second),
-  ).getTime();
-  const ordinal = ordinalText ? Number(ordinalText) : 1;
-  return {
-    startedAt: Number.isFinite(startedAt) ? startedAt : null,
-    ordinal: Number.isFinite(ordinal) && ordinal > 0 ? ordinal : 1,
-  };
 }
 
 /**
@@ -216,7 +152,11 @@ export function listBackups(root) {
 }
 
 /**
- * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[] }
+ * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ *         | {ok:false,reason:string} | {ok:false,nothing:true}} AppDataBackupResult
+ * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
+ *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number},
+ *              copied?: number, skipped?: number, manifest?: unknown, manifestFile?: string|null }
  *         | { ok: false, reason: string }} BackupResult
  */
 
@@ -233,7 +173,7 @@ export function listBackups(root) {
  * 不该让同步本身崩掉，但也不能不声不响地跳过）。
  *
  * @param {string} root 应用根
- * @param {{ databaseUrl?: string, now?: Date, keep?: number,
+ * @param {{ databaseUrl?: string, now?: Date, keep?: number, includeCas?: boolean,
  *           onRotateFail?: (name: string, error: unknown) => void,
  *           protect?: readonly string[] }} [options]
  *   `protect` 是**绝不删**的名字（见 `selectBackupsToPrune`）—— 恢复路径用它
@@ -241,7 +181,13 @@ export function listBackups(root) {
  * @returns {BackupResult}
  */
 export function createBackup(root, options = {}) {
-  const { databaseUrl, now = new Date(), keep = BACKUP_KEEP, protect = [] } = options;
+  const {
+    databaseUrl,
+    now = new Date(),
+    keep = BACKUP_KEEP,
+    protect = [],
+    includeCas = true,
+  } = options;
   const source = resolveSqlitePath(root, databaseUrl);
   if (!fs.existsSync(source)) {
     return { ok: false, reason: "数据库文件还不存在，没有什么可备份的" };
@@ -255,13 +201,14 @@ export function createBackup(root, options = {}) {
     /* 同秒内第二次备份不覆盖第一份（`-2`），与文件名形态同一条判据。 */
     let ordinal = 1;
     for (;;) {
-      target = path.join(dir, backupFileName(now, ordinal));
-      if (!fs.existsSync(/* turbopackIgnore: true */ target)) {
+      const candidate = backupFileName(now, ordinal);
+      target = path.join(dir, candidate);
+      if (!backupTargetTaken(root, candidate)) {
         break;
       }
       ordinal += 1;
     }
-    /* 临时名带进程号（ISSUE #3858）：两个进程同秒备份时不再共用同一个
+    /* 临时名带进程号：两个进程同秒备份时不再共用同一个
      * `.partial`（原先一方 unlinkSync 会删掉另一方 VACUUM INTO 的半成品）。 */
     tmp = `${target}.${process.pid}.partial`;
     if (fs.existsSync(/* turbopackIgnore: true */ tmp)) {
@@ -296,11 +243,16 @@ export function createBackup(root, options = {}) {
     return { ok: false, reason: `备份产物读不通：${verify.reason}` };
   }
 
-  try {
-    fs.renameSync(tmp, target);
-  } catch (error) {
+  const published = publishBackupSnapshot(root, {
+    targetFile: target,
+    tmpFile: tmp,
+    dbVerify: verify,
+    now,
+    includeCas,
+  });
+  if (!published.ok) {
     cleanup(tmp);
-    return { ok: false, reason: `备份改名失败：${messageOf(error)}` };
+    return { ok: false, reason: published.reason };
   }
 
   /* 轮转：按次命名 + 轮转是一对（硬规则 4）。删失败不算备份失败 —— 备份已经
@@ -312,6 +264,12 @@ export function createBackup(root, options = {}) {
     name: path.basename(target),
     size: verify.size,
     pruned,
+    appData: published.appData,
+    blobs: published.blobs,
+    copied: published.blobs.copied,
+    skipped: published.blobs.skipped,
+    manifest: published.manifest,
+    manifestFile: published.manifestPath,
   };
 }
 
@@ -381,6 +339,10 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
   for (const name of selectBackupsToPrune(names, keep, protect)) {
     try {
       fs.unlinkSync(path.join(dir, name));
+      const artifacts = removeSnapshotArtifacts(root, name);
+      for (const failure of artifacts.errors) {
+        onFail?.(failure.name, failure.error);
+      }
       removed.push(name);
     } catch (error) {
       /* 删不掉（被杀毒 / 索引器占着句柄）不该影响备份本身，但也不能装作没发生
@@ -389,28 +351,6 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
     }
   }
   return removed;
-}
-
-/** 失败的清理：删不掉也不改变结论（结论已经由返回值给出）。
- *  @param {string} file */
-function cleanup(file) {
-  try {
-    if (file && fs.existsSync(file)) {
-      fs.unlinkSync(file);
-    }
-  } catch {
-    /* 留着一个 `.partial` 比抛错好：它名字里就有「不完整」，下一次备份会覆盖它 */
-  }
-}
-
-/** 异常 → 一句话（`errno` 码优先，它是唯一能在 Windows 上分辨原因的东西）。
- *  @param {unknown} error
- *  @returns {string} */
-function messageOf(error) {
-  if (error && typeof error === "object" && "code" in error && error.code) {
-    return `${String(error.code)}${"message" in error ? ` ${String(error.message)}` : ""}`;
-  }
-  return error instanceof Error ? error.message : String(error);
 }
 
 /* ── 恢复：只写标记，换文件交给「应用没在跑」的那一刻 ────────────────────────
@@ -447,7 +387,7 @@ export function restoreMarkerPath(root) {
  * @param {string} root 应用根
  * @param {unknown} name 备份文件名（**不是路径**，必须是 `listBackups` 里那批之一）
  * @param {{ now?: Date, appDataDir?: string | null }} [options]
- *   `appDataDir`：同套的本机应用数据备份目录名（`app-data-backup-…`，ISSUE #3732）；
+ *   `appDataDir`：同套的本机应用数据备份目录名（`app-data-backup-…`）；
  *   恢复时随数据库一起覆盖回 `data/`。缺席 = 这份备份没有应用数据部分。
  * @returns {{ ok: true, marker: string } | { ok: false, reason: string }}
  */
@@ -463,15 +403,28 @@ export function requestRestore(root, name, options = {}) {
   if (!verify.ok) {
     return { ok: false, reason: `这份备份读不通（${verify.reason}），不能用它覆盖数据库` };
   }
+  const manifestCheck = validateBackupManifest(root, name, { allowMissing: true });
+  if (!manifestCheck.ok) {
+    return { ok: false, reason: `这份备份的清单或素材校验失败：${manifestCheck.reason}` };
+  }
   /* 应用数据那一份可选：给了就当场确认目录在（真正覆盖在启动链上，
    * 那时再逐文件校验并留退路 —— 见 `applyPendingRestore`）。 */
-  const appDataDir =
+  let appDataDir =
     typeof options.appDataDir === "string" && options.appDataDir.startsWith("app-data-backup-")
       ? options.appDataDir
       : null;
-  if (appDataDir === null || fs.existsSync(path.join(backupDir(root), appDataDir))) {
-    /* 缺席 = 这份备份没有应用数据部分；存在 = 启动恢复时会一并覆盖回 data/。 */
-  } else {
+  const manifestAppData = manifestCheck.manifest?.appData?.dir ?? null;
+  if (manifestAppData !== null) {
+    if (appDataDir === null) {
+      appDataDir = manifestAppData;
+    } else if (appDataDir !== manifestAppData) {
+      return {
+        ok: false,
+        reason: `指定的应用数据备份（${appDataDir}）与快照清单（${manifestAppData}）不一致`,
+      };
+    }
+  }
+  if (appDataDir !== null && !fs.existsSync(path.join(backupDir(root), appDataDir))) {
     return { ok: false, reason: `找不到同套的本机应用数据备份：${appDataDir}` };
   }
   const marker = restoreMarkerPath(root);
@@ -505,7 +458,7 @@ export function readRestoreRequest(root) {
     return {
       file: name,
       at: typeof parsed.at === "string" ? parsed.at : null,
-      /* 同套的本机应用数据备份目录（#3732）；旧标记没有这一格 ⇒ null（只恢复数据库）。 */
+      /* 同套的本机应用数据备份目录；旧标记没有这一格 ⇒ null（只恢复数据库）。 */
       appDataDir:
         typeof parsed.appDataDir === "string" && parsed.appDataDir.startsWith("app-data-backup-")
           ? parsed.appDataDir
@@ -555,6 +508,14 @@ export function applyPendingRestore(root, options = {}) {
       reason: `待恢复的那份备份读不通（${verify.reason}）`,
     };
   }
+  const manifestCheck = validateBackupManifest(root, from, { allowMissing: true });
+  if (!manifestCheck.ok) {
+    return {
+      status: "failed",
+      from,
+      reason: `待恢复快照的清单或素材校验失败（${manifestCheck.reason}）`,
+    };
+  }
 
   const dbFile = resolveSqlitePath(root, options.databaseUrl);
   /* 当前库不存在时不需要保底备份（没有东西可以被覆盖掉）—— 这一档也是「从备份
@@ -570,6 +531,7 @@ export function applyPendingRestore(root, options = {}) {
        * 时刻，轮转按「最近 N 份」一算，被恢复那一份正好落在名单上，
        * 于是下一步 `copyFileSync` 报 ENOENT、库没换成，而**退路已经做了**。 */
       protect: [from],
+      includeCas: false,
     });
     if (!created.ok) {
       return {
@@ -579,6 +541,15 @@ export function applyPendingRestore(root, options = {}) {
       };
     }
     safety = created.name;
+  }
+
+  const casRestore = restoreBackupCasObjects(root, manifestCheck.blobs);
+  if (!casRestore.ok) {
+    return {
+      status: "failed",
+      from,
+      reason: `恢复 CAS 素材失败（${casRestore.reason}），数据库未改动`,
+    };
   }
 
   try {
@@ -603,7 +574,7 @@ export function applyPendingRestore(root, options = {}) {
     return { status: "failed", from, reason: `换文件失败：${messageOf(error)}` };
   }
 
-  /* 本机应用数据随同恢复（ISSUE #3732）：数据库换完之后，把同套备份里的
+  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的
    * `data/` 文件也覆盖回去。失败只折成一行读数 —— 库已经换好，应用数据这一半
    * 的失败不该把「恢复成功」整个推翻；而且恢复前的 `data/` 已被存进
    * pre-restore 退路目录，需要时手工取回。 */
@@ -627,36 +598,6 @@ export function applyPendingRestore(root, options = {}) {
   }
 
   return { status: "restored", from, safetyBackup: safety, appDataNote };
-}
-
-/**
- * 把备份结果翻成给用户看的行（同上）。
- *
- * @param {BackupResult} result
- * @param {{ why?: string }} [context] `why` = 「为什么这次要做备份」（同步 / 恢复前）
- * @returns {{ level: "info" | "warn", lines: string[] } | null}
- */
-export function backupNotice(result, context = {}) {
-  const why = context.why ? `${context.why}前` : "";
-  if (result.ok) {
-    return {
-      level: "info",
-      lines: [
-        `${why}已自动备份数据库：${result.name}${
-          result.pruned.length > 0
-            ? `（按最近 ${BACKUP_KEEP} 份轮转，删掉 ${result.pruned.length} 份更早的）`
-            : ""
-        }`,
-      ],
-    };
-  }
-  return {
-    level: "warn",
-    lines: [
-      `${why}的自动备份**没能完成**：${result.reason}。`,
-      "这次同步照常继续 —— 但请知悉：万一这次变更丢了数据，目前没有这一份可以回退。",
-    ],
-  };
 }
 
 /**

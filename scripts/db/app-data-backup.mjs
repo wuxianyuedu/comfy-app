@@ -20,6 +20,9 @@
 // 三态退码与既有脚本同口径：0 成功 / 1 失败 / 2 没判（前提不全）。
 import fs from "node:fs";
 import path from "node:path";
+import process from "node:process";
+
+import { importBackupCasFromDir } from "./backup-manifest.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
 export const APP_DATA_DIR = "data";
@@ -80,6 +83,86 @@ function stampOf(now) {
   );
 }
 
+/** 临时目录后缀：同目录临时名，失败可由后续重跑忽略。 @param {string} backups @param {string} name @returns {string} */
+function tempDirForName(backups, name) {
+  const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  return path.join(backups, `.${name}.${suffix}.partial`);
+}
+
+/**
+ * 把应用数据拷进临时目录（尚未发布为备份套）。调用方负责 commit 或 discard。
+ * @param {string} root 应用根
+ * @param {{ name?: string, now?: Date }} [options]
+ * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number }
+ *          | { ok: false, nothing: true }
+ *          | { ok: false, reason: string }}
+ */
+export function stageAppDataBackup(root, options = {}) {
+  const now = options.now ?? new Date();
+  const files = listAppDataFiles(root);
+  if (files.length === 0) {
+    return { ok: false, nothing: true };
+  }
+  const backups = backupsDir(root);
+  let name = options.name;
+  let tempDir = "";
+  try {
+    fs.mkdirSync(backups, { recursive: true });
+    if (name === undefined) {
+      let ordinal = 1;
+      for (;;) {
+        name = `${APP_DATA_BACKUP_PREFIX}${stampOf(now)}${ordinal > 1 ? `-${ordinal}` : ""}`;
+        if (!fs.existsSync(path.join(backups, name))) {
+          break;
+        }
+        ordinal += 1;
+      }
+    } else if (!APP_DATA_DIR_RE.test(name)) {
+      return { ok: false, reason: `应用数据备份名不合法：${name}` };
+    }
+    const targetDir = path.join(backups, name);
+    if (fs.existsSync(targetDir)) {
+      return { ok: false, reason: `应用数据备份已存在：${name}` };
+    }
+    tempDir = tempDirForName(backups, name);
+    fs.mkdirSync(tempDir, { recursive: true });
+    let bytes = 0;
+    for (const file of files) {
+      const target = path.join(tempDir, file.name);
+      fs.copyFileSync(file.file, target);
+      bytes += fs.statSync(target).size;
+    }
+    return { ok: true, name, targetDir, tempDir, files: files.length, bytes };
+  } catch (error) {
+    if (tempDir !== "") {
+      discardStagedAppDataBackup(tempDir);
+    }
+    return { ok: false, reason: `备份目录不可写：${messageOf(error)}` };
+  }
+}
+
+/** 把临时应用数据目录原子 rename 为最终备份套。 @param {string} tempDir @param {string} targetDir @returns {{ok:true} | {ok:false,reason:string}} */
+export function commitStagedAppDataBackup(tempDir, targetDir) {
+  try {
+    if (fs.existsSync(targetDir)) {
+      return { ok: false, reason: `应用数据备份已存在：${path.basename(targetDir)}` };
+    }
+    fs.renameSync(tempDir, targetDir);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: `发布应用数据备份失败：${messageOf(error)}` };
+  }
+}
+
+/** 丢弃临时应用数据目录。 @param {string} tempDir @returns {void} */
+export function discardStagedAppDataBackup(tempDir) {
+  try {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  } catch {
+    /* catch-ignore: 临时目录清理失败不覆盖原错误 */
+  }
+}
+
 /**
  * 把本机应用数据拷进 `data/backups/app-data-backup-<时刻>/`。
  *
@@ -88,54 +171,31 @@ function stampOf(now) {
  * 是「没有可备的应用数据」（全新安装的合法状态）。
  *
  * @param {string} root 应用根
- * @param {{ now?: Date, keep?: number }} [options]
+ * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
  * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
 export function createAppDataBackup(root, options = {}) {
-  const now = options.now ?? new Date();
   const keep = options.keep ?? 3;
-  const files = listAppDataFiles(root);
-  if (files.length === 0) {
-    return { ok: false, nothing: true };
+  const staged = stageAppDataBackup(root, options);
+  if (!staged.ok) {
+    return staged;
   }
-  const backups = backupsDir(root);
-  let target;
-  try {
-    fs.mkdirSync(backups, { recursive: true });
-    let ordinal = 1;
-    for (;;) {
-      target = path.join(
-        backups,
-        `${APP_DATA_BACKUP_PREFIX}${stampOf(now)}${ordinal > 1 ? `-${ordinal}` : ""}`,
-      );
-      if (!fs.existsSync(target)) {
-        break;
-      }
-      ordinal += 1;
-    }
-    fs.mkdirSync(target, { recursive: true });
-  } catch (error) {
-    return { ok: false, reason: `备份目录不可写：${messageOf(error)}` };
+  const committed = commitStagedAppDataBackup(staged.tempDir, staged.targetDir);
+  if (!committed.ok) {
+    discardStagedAppDataBackup(staged.tempDir);
+    return { ok: false, reason: committed.reason };
   }
-  let bytes = 0;
-  let copied = 0;
-  for (const file of files) {
-    try {
-      fs.copyFileSync(file.file, path.join(target, file.name));
-      bytes += fs.statSync(path.join(target, file.name)).size;
-      copied += 1;
-    } catch (error) {
-      return { ok: false, reason: `拷不动 ${file.name}：${messageOf(error)}` };
-    }
-  }
-  if (copied === 0) {
-    return { ok: false, nothing: true };
-  }
-  const name = path.basename(target);
-  const pruned = pruneAppDataBackups(root, keep);
-  return { ok: true, name, dir: target, files: copied, bytes, pruned };
+  const pruned = options.prune === false ? [] : pruneAppDataBackups(root, keep);
+  return {
+    ok: true,
+    name: staged.name,
+    dir: staged.targetDir,
+    files: staged.files,
+    bytes: staged.bytes,
+    pruned,
+  };
 }
 
 /**
@@ -308,6 +368,9 @@ export function importBackupFromDir(root, fromDir, options) {
       imported.push(entry.name);
     }
   }
+  const cas = importBackupCasFromDir(root, source);
+  imported.push(...cas.imported);
+  skipped.push(...cas.skipped);
   if (imported.length === 0 && skipped.length === 0) {
     return {
       ok: false,
