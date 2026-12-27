@@ -119,6 +119,9 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
     expect(layout).toContain('import { connection } from "next/server"');
     expect(layout).toMatch(/const RootLayout = async\b/u);
     expect(layout).toContain("await connection()");
+    // Cache Components 下 connection() 必须配 instant=false 才允许阻塞路由，
+    // 否则 /_not-found 预渲染会报 uncached/runtime data 错误并中断构建。
+    expect(layout).toContain("export const instant = false");
   });
 
   it("proxy 按请求生成 nonce 并同时写入请求头与响应头", () => {
