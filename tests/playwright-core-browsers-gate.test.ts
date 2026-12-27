@@ -11,13 +11,38 @@ import { describe, expect, it, vi } from "vitest";
 import { writePlaywrightBrowsersJson } from "./helpers/playwright-core-fixture";
 
 const require = createRequire(import.meta.url);
-const checker = require("../scripts/gates/check-standalone-contents.cjs") as {
+
+type Checker = {
   checkDir: (dir: string, label: string) => boolean;
   hasPlaywrightBrowsersJson: (dir: string) => boolean;
   REQUIRED_HOST_FILES: Array<string>;
   REQUIRED_PAYLOAD_FILES: Array<string>;
   RUNTIME_DIR: string;
 };
+
+function isChecker(value: unknown): value is Checker {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    "checkDir" in value &&
+    typeof value.checkDir === "function" &&
+    "hasPlaywrightBrowsersJson" in value &&
+    typeof value.hasPlaywrightBrowsersJson === "function" &&
+    "REQUIRED_HOST_FILES" in value &&
+    Array.isArray(value.REQUIRED_HOST_FILES) &&
+    "REQUIRED_PAYLOAD_FILES" in value &&
+    Array.isArray(value.REQUIRED_PAYLOAD_FILES) &&
+    "RUNTIME_DIR" in value &&
+    typeof value.RUNTIME_DIR === "string"
+  );
+}
+
+const loaded: unknown = require("../scripts/gates/check-standalone-contents.cjs");
+if (!isChecker(loaded)) {
+  throw new Error("check-standalone-contents 导出形状变了，请更新测试守卫");
+}
+const checker = loaded;
 
 function makeProduct(dir: string): void {
   writeFileSync(join(dir, "server.js"), "// entry");
