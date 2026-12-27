@@ -117,8 +117,14 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
 
   it("根布局显式动态渲染，保证 proxy 的逐请求 nonce 能写进脚本标签", () => {
     expect(layout).toContain('import { connection } from "next/server"');
+    expect(layout).toContain('import { headers } from "next/headers"');
     expect(layout).toMatch(/const RootLayout = async\b/u);
     expect(layout).toContain("await connection()");
+  });
+
+  it("根布局把请求 nonce 传给 next-themes，主题内联脚本也带 nonce", () => {
+    expect(layout).toContain('(await headers()).get("x-nonce")');
+    expect(layout).toContain("<ThemeProvider nonce={nonce}>");
   });
 
   it("proxy 按请求生成 nonce 并同时写入请求头与响应头", () => {
