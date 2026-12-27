@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 
 import { CODE, composeBody, main } from "../scripts/ci/ci-ga-daily-failure-issue.mjs";
-import { failureBrief } from "../scripts/ci/ci-ga-failure-logs.mjs";
+import { failureBrief, renderLogReadout } from "../scripts/ci/ci-ga-failure-logs.mjs";
 import {
   GA_7402_LOG,
+  GA_TIMEOUT_LOG,
   GH_REPO,
   RUN_ID,
   SHA,
@@ -106,5 +107,58 @@ describe("每日红单首格简报", () => {
     expect(intro).toContain("失败 step：`Run node scripts/e2e/e2e-run.mjs`");
     expect(intro).toContain("Error: 第 1 个组头高 84.5px");
     expect(intro).toContain("Received:   84.5");
+  });
+});
+
+describe("每日红单超时 / Playwright 失败现场", () => {
+  it("failureBrief 给出失败 step、日志原话的超时原因与失败用例摘要，不把构建噪声当关键行", () => {
+    const brief = failureBrief(GA_TIMEOUT_LOG);
+    expect(brief.step).toBe("Run node scripts/e2e/e2e-run.mjs");
+    expect(brief.reason?.text).toContain("timed out after 45 minutes");
+    expect(brief.testFailures?.unique).toBe(4);
+    expect(brief.testFailures?.attempts).toBe(6);
+    expect(brief.testFailures?.specs[0]?.file).toBe("e2e/a11y-pages.spec.ts");
+    const keys = brief.keyLines.join("\n");
+    expect(keys).toContain("e2e/a11y-pages.spec.ts:53:3");
+    expect(keys).toContain("e2e/appearance-steps.spec.ts:33:3");
+    expect(keys).toContain("timed out after 45 minutes");
+    expect(keys).not.toContain("./src/server/film/workshop-compose.ts");
+    expect(keys).not.toContain("gzip 225.1 KB");
+  });
+
+  it("composeBody 首格带失败原因（日志原话）与失败用例摘要", () => {
+    const body = composeBody({
+      brief: failureBrief(GA_TIMEOUT_LOG),
+      ghRepo: GH_REPO,
+      handle: "ci-ga-daily",
+      runId: RUN_ID,
+      sha: SHA,
+      step: STEP,
+    });
+    const intro = body.split("## 当场读数（出处）")[0] ?? "";
+    expect(intro).toContain("失败原因（日志原话）：");
+    expect(intro).toContain("timed out after 45 minutes");
+    expect(intro).toContain("失败用例：4 条不重复（6 行含重试）");
+    expect(intro).toContain("e2e/a11y-pages.spec.ts");
+    expect(intro).not.toContain("gzip 225.1 KB");
+  });
+
+  it("renderLogReadout 的失败日志头与关键行给出同一条红因与去噪后的证据", () => {
+    const body = renderLogReadout({
+      ghRepo: GH_REPO,
+      jobs: [{ conclusion: "failure", id: 9, name: "daily" }],
+      ok: true,
+      runId: RUN_ID,
+      text: GA_TIMEOUT_LOG,
+    });
+    expect(body).toContain("失败 step：Run node scripts/e2e/e2e-run.mjs");
+    expect(body).toContain("失败原因（日志原话）：");
+    expect(body).toContain("timed out after 45 minutes");
+    expect(body).toContain("失败用例：4 条不重复（6 行含重试）");
+    const keySection = body.split("### 疑似关键行")[1]?.split("### 失败注解")[0] ?? "";
+    expect(keySection).toContain("e2e/a11y-pages.spec.ts:53:3");
+    expect(keySection).toContain("timed out after 45 minutes");
+    expect(keySection).not.toContain("workshop-compose.ts");
+    expect(keySection).not.toContain("gzip 225.1 KB");
   });
 });
