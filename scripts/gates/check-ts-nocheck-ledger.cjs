@@ -114,7 +114,7 @@ function scanSources() {
 }
 
 /**
- * 读台账；解析失灵一律进 fatal，不静默读成空表。
+ * 读台账；解析失灵一律进 fatal。空数组仅表示清零态（是否真的清零由扫描面裁决）。
  * @returns {{entries: Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} | null}
  */
 function readLedger() {
@@ -130,8 +130,8 @@ function readLedger() {
     return null;
   }
   const files = parsed?.files;
-  if (!Array.isArray(files) || files.length === 0) {
-    fatal.push("台账里没有 files（空表 = 把豁免额度清空，不是「存量已经清零」）");
+  if (!Array.isArray(files)) {
+    fatal.push("台账里没有 files 字段（必须是数组；清零态用空数组 []）");
     return null;
   }
   /** @type {Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} */
@@ -438,7 +438,11 @@ function report(verdict, scanned, ledgerCount, baselineCount) {
       current.growth.length ===
     0
   ) {
-    console.log(`${TAG} ✓ 台账与事实相符（${current.total} 份豁免都还在承重、都有理由）。`);
+    const msg =
+      current.total === 0
+        ? "台账已清零（scripts/ 与 tests/ 均无 @ts-nocheck）。"
+        : `台账与事实相符（${current.total} 份豁免都还在承重、都有理由）。`;
+    console.log(`${TAG} ✓ ${msg}`);
     return 0;
   }
   return 1;
