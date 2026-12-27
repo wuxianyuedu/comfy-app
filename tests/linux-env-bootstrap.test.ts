@@ -478,105 +478,10 @@ describe("dev/start 在起 Next 之前预检", () => {
 
   it("预检失败时真跑非零退出，且**不**打印 Next 的 Ready 行", () => {
     // 真跑入口脚本，指向一个没有 .env 的目录（脚本按自身位置定位项目根，
-    // 所以把入口与预检模块复制到一个最小检出副本里）。
-    const scriptsDir = path.join(tmp, "scripts");
-    fs.mkdirSync(scriptsDir, { recursive: true });
-    // `dev.mjs` 的模块图里还有 `db-schema-state.mjs` 与它自己的依赖
-    // （`db-push-core.mjs` / `lockfile/*` / `standalone-private-inputs.mjs`…）：
-    // 少拷一份，spawn 出来的就是「模块找不到」而不是预检结论 —— 那正是本条
-    // 断言曾经抓不住的东西（输出里只有 ERR_MODULE_NOT_FOUND 的调用栈）。
-    const needed = [
-      "dev.mjs",
-      "devtools/env-preflight.mjs",
-      "app-port.mjs",
-      // db 三件 #3930 起在 scripts/db/（路径保持 scripts/ 相对，落点随名字保持同形）。
-      "db/db-schema-state.mjs",
-      // 拆分分片：db-schema-state.mjs 顶层静态 import 它，少拷贝一份就断在模块加载。
-      "db/db-schema-state-parts.mjs",
-      "db/db-push-core.mjs",
-      // D6（ISSUE #1611）：`dev.mjs` 在预检之后、起 Next 之前调
-      // `applyPendingRestoreAtBoot`，它静态 import 这份唯一实现 —— 少拷一份，
-      // 红出来的就是 ERR_MODULE_NOT_FOUND 而不是预检结论（同下一条注释）。
-      "db/db-backup-core.mjs",
-      "db/db-backup-core-parts.mjs",
-      // #3732：`db-backup-core.mjs` 静态 import 这份本机应用数据备份实现，
-      // 同理必须随最小检出副本一起拷，否则红的是模块找不到。
-      "db/app-data-backup.mjs",
-      // 共享 CAS 增量备份拆分出的三个兄弟模块：`app-data-backup.mjs` 与
-      // `db-backup-core.mjs` 静态 import 它们，少拷一份就在预检之前断在模块加载。
-      "db/backup-cas.mjs",
-      "db/backup-manifest.mjs",
-      "db/backup-snapshot.mjs",
-      // `backup-cas.mjs` 解析共享存储根，静态 import 这份地基模块。
-      "launcher-core/storage-root.mjs",
-      "standalone-private-inputs.mjs",
-    ];
-    for (const name of needed) {
-      const src = path.join(ROOT, "scripts", name);
-      if (fs.existsSync(src)) {
-        fs.mkdirSync(path.dirname(path.join(scriptsDir, name)), { recursive: true });
-        fs.copyFileSync(src, path.join(scriptsDir, name));
-      }
-    }
-    for (const dir of ["lockfile"]) {
-      const from = path.join(ROOT, "scripts", dir);
-      if (!fs.existsSync(from)) {
-        continue;
-      }
-      const to = path.join(scriptsDir, dir);
-      fs.mkdirSync(to, { recursive: true });
-      for (const name of fs.readdirSync(from)) {
-        fs.copyFileSync(path.join(from, name), path.join(to, name));
-      }
-    }
-    // `dev.mjs` 依赖 `launcher-core/next-bin.mjs`（next bin 直启的解析共用件，
-    // ISSUE #4155；dev.mjs 顶层静态 import 它）与 `launcher-core/shell.mjs`
-    // （pnpm 可执行形态的单一判据，见规范 §2.1.1）和它 import 的
-    // `command-echo.mjs`（命令行回显的唯一出口，见规范 §4.4）、`log.mjs`
-    // （runStamp 的唯一出口）与 `executor-host-spawn.mjs`
-    // （按开关拉起执行器宿主的唯一一份实现，ISSUE #1767）：副本里少一份，
-    // import 就失败、测的就不是预检了。
-    for (const name of [
-      "next-bin.mjs",
-      "shell.mjs",
-      "command-echo.mjs",
-      "log.mjs",
-      "executor-host-spawn.mjs",
-      "executor-mode.mjs",
-      "worktree.mjs",
-      // 撞槽预检（承接单 7189）：`dev.mjs` / `start.mjs` 顶层静态 import
-      // `port-collision.mjs`，它又静态 import `orchestrator.mjs` 与 `procs.mjs`
-      // （`command-echo.mjs` 已在上方）。少一份就断在模块加载而不是预检结论。
-      "port-collision.mjs",
-      "orchestrator.mjs",
-      "procs.mjs",
-    ]) {
-      fs.mkdirSync(path.join(scriptsDir, "launcher-core"), { recursive: true });
-      fs.copyFileSync(
-        path.join(ROOT, "scripts", "launcher-core", name),
-        path.join(scriptsDir, "launcher-core", name),
-      );
-    }
-    // `shell.mjs` 静态 import `src/lib/process/executable-resolve.ts`（ISSUE #1327：可执行形态判据唯一实现）。
-    // 副本里少这份，`dev.mjs` 在**加载阶段**就 ERR_MODULE_NOT_FOUND，红出的样子与本门禁无关。
-    // **按链抄，不按一份文件抄**（ISSUE #1961）：它自己的依赖（现在有叶子 `platform.ts`）少一份同样断在
-    // 加载阶段，报错指向与本门禁无关的地方（实测 `Cannot find module '…/src/lib/process/platform.ts'`）。
-    // 与 `tests/standalone-runtime.test.ts` 同一条教训：逐份手抄必然漂。
-    const processDir = path.join(ROOT, "src", "lib", "process");
-    const resolveTo = path.join(tmp, "src", "lib", "process");
-    fs.mkdirSync(resolveTo, { recursive: true });
-    /* `pnpm-resolve.ts` / `version-compare.ts` 是 `executable-resolve.ts` 按职责
-     * 拆出来的两块（它越过文件长度硬闸时切的），静态 import 关系把它们串成一条链 ——
-     * 「按链抄」这条教训对**链条变长**同样成立。 */
-    for (const name of [
-      "executable-resolve.ts",
-      "platform.ts",
-      "pnpm-resolve.ts",
-      "version-compare.ts",
-    ]) {
-      fs.copyFileSync(path.join(processDir, name), path.join(resolveTo, name));
-    }
-    const r = spawnSync(process.execPath, [path.join(scriptsDir, "dev.mjs")], {
+    // 所以按相对 import 闭包把入口与全部依赖复制到最小检出副本里 —— 逐份手抄会随
+    // 模块图增长漂移，漏一份就断在模块加载而不是预检结论）。
+    const scriptPath = copyScriptWithRelativeClosure("dev.mjs");
+    const r = spawnSync(process.execPath, [scriptPath], {
       encoding: "utf8",
       cwd: tmp,
       env: { ...process.env, SKIP_ENV_VALIDATION: "" },
