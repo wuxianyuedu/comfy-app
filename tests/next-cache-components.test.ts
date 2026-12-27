@@ -29,10 +29,10 @@ function routeFiles(dir: string): Array<string> {
 }
 
 describe("Cache Components 契约（ISSUE #6334）", () => {
-  it("顶层开启 cacheComponents + partialPrefetching", () => {
+  it("关闭 cacheComponents，避免 PPR 静态壳与逐请求 nonce CSP 冲突", () => {
     const source = readFileSync(path.join(ROOT, "next.config.js"), "utf8");
-    expect(source).toMatch(/^\s{2}cacheComponents:\s*true,\s*$/mu);
-    expect(source).toMatch(/^\s{2}partialPrefetching:\s*true,\s*$/mu);
+    expect(source).toMatch(/^\s{2}cacheComponents:\s*false,\s*$/mu);
+    expect(source).not.toMatch(/^\s{2}partialPrefetching:\s*true,\s*$/mu);
   });
 
   it("route.ts 不再导出与 cacheComponents 不兼容的 route segment config", () => {

@@ -34,10 +34,6 @@ export const metadata: Metadata = {
   icons: [{ rel: "icon", url: "/favicon.ico" }],
 };
 
-/* Cache Components 开启后根布局的 connection() 属于逐请求数据，
- * 必须显式声明允许阻塞渲染，否则 /_not-found 预渲染阶段会直接让构建失败。 */
-export const instant = false;
-
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist-sans",
