@@ -76,7 +76,7 @@ export function failedStepFromLog(text) {
   if (target === -1) {
     target = lines.length - 1;
   }
-  let picked = runs[0];
+  let picked = runs[0] ?? null;
   for (const run of runs) {
     if (run.index <= target) {
       picked = run;
@@ -134,7 +134,7 @@ export function gaFailureWindow(text) {
   if (target === -1) {
     target = lines.length - 1;
   }
-  let stepStart = runStarts[0];
+  let stepStart = runStarts[0] ?? 0;
   for (const index of runStarts) {
     if (index <= target) {
       stepStart = index;
