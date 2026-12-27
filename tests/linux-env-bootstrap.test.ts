@@ -502,6 +502,13 @@ describe("dev/start 在起 Next 之前预检", () => {
       // #3732：`db-backup-core.mjs` 静态 import 这份本机应用数据备份实现，
       // 同理必须随最小检出副本一起拷，否则红的是模块找不到。
       "db/app-data-backup.mjs",
+      // 共享 CAS 增量备份拆分出的三个兄弟模块：`app-data-backup.mjs` 与
+      // `db-backup-core.mjs` 静态 import 它们，少拷一份就在预检之前断在模块加载。
+      "db/backup-cas.mjs",
+      "db/backup-manifest.mjs",
+      "db/backup-snapshot.mjs",
+      // `backup-cas.mjs` 解析共享存储根，静态 import 这份地基模块。
+      "launcher-core/storage-root.mjs",
       "standalone-private-inputs.mjs",
     ];
     for (const name of needed) {
