@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)
 /**
  * 格式化提交与行为改动分离 —— 规范见 docs/standards/13-提交与-code-review.md §13.5。
  *
@@ -83,7 +82,7 @@ const { runGateStep } = require("../launcher-core/shell.mjs");
 // Windows 上批处理 Node 起不来（EINVAL），一旦走到这一档，「纯格式化」判定就对每个
 // 文件退回「无法判定」—— 门禁一声不吭地失效（ISSUE #638 同族）。
 // 判据模块是 ESM，.cjs 只能动态 import()，故声明为惰性句柄、由 main 先加载。
-let runPnpmSync = null;
+/** @type {any} */ let runPnpmSync = null;
 async function loadShell() {
   if (runPnpmSync) {
     return runPnpmSync;
@@ -92,7 +91,7 @@ async function loadShell() {
     ({ runPnpmSync } = await import("../launcher-core/shell.mjs"));
   } catch (error) {
     console.error(
-      `[reformat] 无法加载 pnpm 形态判据模块（scripts/launcher-core/shell.mjs）：${error.message}`,
+      `[reformat] 无法加载 pnpm 形态判据模块（scripts/launcher-core/shell.mjs）：${error instanceof Error ? error.message : String(error)}`,
     );
     process.exit(2);
   }
@@ -103,10 +102,10 @@ async function loadShell() {
  * （`shell-gate --base` 走的是同一个函数），判定收在 `reformat-preview-range.mjs`。
  * 两份都是 ESM，`.cjs` 只能动态 `import()` —— 与 `launcher-core/shell.mjs` 同一档
  * 惰性句柄，由 `main()` 先加载。 */
-let resolveBaseRef = null;
-let reconcileSyntheticMergeFace = null;
-let previewRangeEnds = null;
-let landedTipOf = null;
+/** @type {any} */ let resolveBaseRef = null;
+/** @type {any} */ let reconcileSyntheticMergeFace = null;
+/** @type {any} */ let previewRangeEnds = null;
+/** @type {any} */ let landedTipOf = null;
 async function loadChangedScope() {
   if (resolveBaseRef && reconcileSyntheticMergeFace && previewRangeEnds && landedTipOf) {
     return;
@@ -116,7 +115,7 @@ async function loadChangedScope() {
     ({ previewRangeEnds, landedTipOf } = await import("../reformat/reformat-preview-range.mjs"));
   } catch (error) {
     console.error(
-      `[reformat] 无法加载改动面判据模块（scripts/lib/changed-scope.mjs）：${error.message}`,
+      `[reformat] 无法加载改动面判据模块（scripts/lib/changed-scope.mjs）：${error instanceof Error ? error.message : String(error)}`,
     );
     process.exit(2);
   }
@@ -266,7 +265,7 @@ function stagedRoots(root = ROOT) {
  * `COMFYAPP_OXFMT_ENTRY` 接缝 → 逐级向上 resolve `oxfmt/package.json` → 兜底
  * `pnpm exec oxfmt`。
  */
-let runner = undefined;
+/** @type {any} */ let runner = undefined;
 
 /**
  * 找一个能跑 oxfmt 的入口。
@@ -337,7 +336,8 @@ function runnerPrefix() {
  *     Windows 上批处理文件只有 cmd.exe 会解释,Node 起它必 EINVAL,
  *     而这一档的失败形态是**静默**的(每个文件都退回「无法判定」)。
  */
-function runOxfmt(args, cwd, input) {
+// oxfmt-ignore
+function runOxfmt(/** @type {any} */ args, /** @type {any} */ cwd, /** @type {any} */ input = undefined) {
   const { kind, head } = runnerPrefix();
   if (kind === "entry") {
     // 与下面 pnpm 兜底档同预算（600s）：格式判据是秒级，只封「挂死不返回」。
@@ -391,7 +391,7 @@ function collectRewritten(entries, dir, before) {
  *   · `ok: true` + `rewritten`(被改写文件的 `相对路径 → 规范形态`)+
  *     `settled`(oxfmt 给过结论的相对路径集合;整批退出 0 时 = 全部)。
  */
-function formatMany(entries) {
+function formatMany(/** @type {any[]} */ entries) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reformat-ref-"));
   try {
     const before = new Map();
@@ -415,7 +415,7 @@ function formatMany(entries) {
     return {
       ok: true,
       rewritten: collectRewritten(entries, dir, before),
-      settled: new Set(entries.map((e) => e.file)),
+      settled: new Set(entries.map((/** @type {any} */ e) => e.file)),
     };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -430,7 +430,7 @@ function formatMany(entries) {
  * 而这条兜底把内容无条件当成对应扩展名来格式化 —— 只有这个口径能把
  * 「格式化器不认识它」与「它本来就规范」分开。
  */
-function formatOne(text, file) {
+function formatOne(/** @type {any} */ text, /** @type {any} */ file) {
   const ext = path.extname(file).slice(1);
   // oxfmt 没有 `--stdin-filepath` 那一档;单文件兜底改为落到临时目录再跑一次 ——
   // 语义与 stdin 同(无条件按扩展名格式化),判定口径不变。
@@ -458,11 +458,11 @@ function formatOne(text, file) {
  * 两侧都按行尾归一化后比较:格式化器会按配置统一行尾,而仓库里混有 CRLF 的
  * 历史文件(§13.7)—— 把行尾算成差异会让这些文件永远判成「真实改动」。
  */
-function classifyReformatOnly(entries) {
-  const norm = (s) => s.replaceAll("\r\n", "\n").trimEnd();
-  const pending = entries.filter((e) => e.before && e.after);
+function classifyReformatOnly(/** @type {any[]} */ entries) {
+  const norm = (/** @type {string} */ s) => s.replaceAll("\r\n", "\n").trimEnd();
+  const pending = entries.filter((/** @type {any} */ e) => e.before && e.after);
   const { ok, rewritten, settled } = formatMany(
-    pending.map((e) => ({ file: e.file, text: e.before })),
+    pending.map((/** @type {any} */ e) => ({ file: e.file, text: e.before })),
   );
 
   const reformatOnly = new Set();
@@ -502,7 +502,7 @@ function headRangeEnds() {
     env: process.env,
     resolveBaseRef,
     reconcile: reconcileSyntheticMergeFace,
-    warn: (reason) => gateSkip("格式化提交分离", reason),
+    warn: (/** @type {any} */ reason) => gateSkip("格式化提交分离", reason),
   });
 }
 
@@ -749,7 +749,7 @@ module.exports = {
   collectChangedFiles,
   /* 自测入口：区间那一支在悬空父上根本进不去，而这条判据要断的正是
    * 「逐提交取不到 diff」那一档。实现在机制层（`reformat-per-commit.mjs`）。 */
-  perCommitShapeOf: (rev, spec = {}) =>
+  perCommitShapeOf: (/** @type {any} */ rev, /** @type {any} */ spec = {}) =>
     perCommitShapeOf(rev, {
       root: spec.root ?? ROOT,
       limit: spec.limit ?? LIMIT,
