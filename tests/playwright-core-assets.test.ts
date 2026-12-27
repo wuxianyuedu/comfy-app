@@ -16,11 +16,6 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function touch(file: string): void {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, "[]");
-}
-
 describe("standalone 产物补齐 playwright-core/browsers.json", () => {
   it("顶层包、Turbopack 合成目录与 .pnpm 存储层三处都命中", () => {
     const artifactDir = path.join(root, "artifact");

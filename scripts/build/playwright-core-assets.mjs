@@ -65,6 +65,7 @@ export function playwrightCoreDirs(artifactDir) {
  * @returns {{ copied: string[] }}
  */
 export function restorePlaywrightBrowsersJson({ artifactDir, sourceBrowsersJson }) {
+  /** @type {string[]} */
   const copied = [];
   if (!existsSync(artifactDir) || !existsSync(sourceBrowsersJson)) {
     return { copied };
