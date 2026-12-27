@@ -2626,9 +2626,13 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   `signature` 取 `.sig` 文件内容、`url` 指向同 release 的安装包）；workflow 随后
   `gh release upload nightly latest.json --clobber`。缺 `.sig` / 多安装包/非 HTTPS 基址一律失败，
   不生成半份清单。本地可 `node scripts/build/update-manifest.mjs --dry-run` 自查。
-- **版本递增**：清单里的 `version` 取自 `src-tauri/tauri.conf.json`；发布新版本前按 D7 同步升
+- **版本递增**：清单里的 `version` 取自 `src-tauri/tauri.conf.json`；人工升版按 D7 同步升
   `package.json` / `tauri.conf.json` / `Cargo.toml` 三处版本（`Cargo.lock` 的 app 条目随 cargo 刷新）。
-  同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。
+  同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。因此 `package-desktop.yml`
+  在有签名私钥的发布前运行 `scripts/build/release-version.mjs`：首次发布直接使用当前版本；已有
+  上次 `latest.json` 时若当前版本更高就直接发布当前版本，否则在上一次版本上递增 patch，再调用
+  `version-set.mjs` 把版本同步写入 runner 工作区的三处文件（只影响本次构建产物，不提交回仓库）。
+  定时 / push 触发因此每次都会产出比上一版更高的版本号；需要升 minor / major 时仍按 D7 手工改源版本。
 - **通道未配置**：实测 `tauri-plugin-updater` 2.14.1 在 `endpoints` 为空时
   `check()` 抛 `EmptyEndpoints`（`Updater does not have any endpoints set.`），不是返回 `null`；
   `app-update-client.ts` 把该类错误（含公钥缺失）折成「更新通道未配置」，不显示「当前已是最新版本」。

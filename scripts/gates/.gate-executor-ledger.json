@@ -2245,6 +2245,10 @@
       "what": "桌面更新发布链的清单生成器：从签名安装包与 .sig 生成静态 latest.json，由 package-desktop.yml 在发布步骤调用",
       "why": "发布构建编排零件（与 build-desktop.mjs 同族），不是质量门禁；它只校验签名产物齐不齐并写清单，不进 pre-commit / check:all。"
     },
+    "release-version.mjs": {
+      "what": "桌面定期发布链的版本号解析器：比较当前源码版本与 nightly latest.json 的上一版版本号，输出本次发布版本并由 package-desktop.yml 写入 GITHUB_OUTPUT",
+      "why": "发布构建编排零件（与 update-manifest.mjs 同族），由 package-desktop.yml 在发布步骤调用，不是质量门禁；它只计算版本号并输出，不进 pre-commit / check:all。"
+    },
     "storage-root.mjs": {
       "what": "共享存储根解析/标记/原子写地基模块（`scripts/launcher-core/storage-root.mjs`）与存储根初始化/迁移 CLI 入口（`scripts/devtools/storage-root.mjs`）",
       "why": "前者是被 `output-paths.ts`、启动预检与迁移模块静态 import 的地基模块，本身不判成败；后者是维护命令（`storage:init` / `storage:migrate`），只报告操作结果、不属质量门禁判定族，缺参数时退 1 属于用法错误而非门禁判决。"
