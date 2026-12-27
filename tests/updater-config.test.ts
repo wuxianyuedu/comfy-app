@@ -43,4 +43,12 @@ describe("应用更新通道配置", () => {
     expect(workflow).toContain("scripts/build/update-manifest.mjs");
     expect(workflow).toContain("latest.json");
   });
+
+  it("定期发布自动递增版本号并按 D7 同步三处", () => {
+    const workflow = read(".github/workflows/package-desktop.yml");
+    expect(workflow).toContain("scripts/build/release-version.mjs");
+    expect(workflow).toContain("scripts/devtools/version-set.mjs");
+    expect(workflow).toContain("gh release download nightly --pattern latest.json");
+    expect(workflow).toContain("定期发布自动递增 patch");
+  });
 });

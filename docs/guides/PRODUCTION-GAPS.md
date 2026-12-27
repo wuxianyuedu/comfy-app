@@ -149,7 +149,9 @@
       `tauri-plugin-updater` 2.14.1 抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新」。
       **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
-      `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚已由 F9/7188 补上（Windows：安装前备份可执行文件 + 启动健康阈值回退）。
+      `docs/standards/launch-and-build.md` §7.1「应用自更新」。`package-desktop.yml` 在签名发布前
+      通过 `scripts/build/release-version.mjs` 基于上次 `latest.json` 自动递增 patch 并同步三处版本号，
+      定期发布即可被客户端识别为更新。自动回滚已由 F9/7188 补上（Windows：安装前备份可执行文件 + 启动健康阈值回退）。
 - [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN（代码已接线，只差 DSN 值）**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
       **服务端与客户端都已接线**：服务端 `src/sentry.server.config.ts`（含 `beforeSend` 脱掉

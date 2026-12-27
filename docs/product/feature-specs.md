@@ -2591,7 +2591,7 @@
 
 #### FR-MC-04 应用更新端到端
 
-- 状态：**已上线** —— 检查 / 下载 / 安装 / 重启链路在 `app-update-client.ts`（三出口 + 壳侧插件已注册 + 设置页入口），更新通道已配置（`src-tauri/tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，minisign 公钥与 `requireSignedVersion` 在场，`bundle.createUpdaterArtifacts=true`）；发布 workflow 在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产出安装包 `.sig` 并生成 / 上传 `latest.json`，缺 secret 时用覆盖配置关闭产签以保持桌包构建可绿。
+- 状态：**已上线** —— 检查 / 下载 / 安装 / 重启链路在 `app-update-client.ts`（三出口 + 壳侧插件已注册 + 设置页入口），更新通道已配置（`src-tauri/tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，minisign 公钥与 `requireSignedVersion` 在场，`bundle.createUpdaterArtifacts=true`）；发布 workflow 在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产出安装包 `.sig` 并生成 / 上传 `latest.json`，缺 secret 时用覆盖配置关闭产签以保持桌包构建可绿；已签名发布前由 `scripts/build/release-version.mjs` 基于上次 `latest.json` 自动递增 patch 并同步三处版本号，保证定期发布的新包可被客户端识别为更新。
 - 需求：应用可检查更新并完成下载 / 安装 / 重启；更新通道缺件时如实说明「未配置」。
 - 行为与验收：① 检查（手动快捷键 + 自动开关，本地读数）与自更新客户端可用；
   ② 更新清单指向 HTTPS 地址，公钥为有效 minisign 公钥，`requireSignedVersion` 防版本错配；
@@ -2600,9 +2600,10 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending。
+  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending；
+  ⑦ 定期发布版本：`scripts/build/release-version.mjs` 首次用当前版本、之后基于上次 `latest.json` 递增 patch（人工按 D7 升 minor / major 时直接用新版本），发布前同步写入三处版本号。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
-  `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、
+  `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、`scripts/build/release-version.mjs`、
   `.github/workflows/package-desktop.yml`、`docs/guides/PRODUCTION-GAPS.md`（P0-2 / F9）
 
 #### FR-MC-05 应用内运行反馈

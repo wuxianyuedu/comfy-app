@@ -219,6 +219,36 @@ jobs:
       # 更新签名私钥只从 GitHub Actions secret 注入，不落仓库 / 日志；缺失时用
       # tauri.updater-off.conf.json 把 createUpdaterArtifacts 覆盖为 false，保持桌包链
       # 绿色。配置了 secret 的发布跑会产出安装包 .sig，并在发布 nightly 后生成 latest.json。
+      #
+      # 定期发布也必须有新版本号——Tauri updater 只认更高的 SemVer，同版本覆盖资产不会触发
+      # 客户端更新。每次有签名密钥的发布都读取上一次 nightly 的 latest.json（没有则是首版），
+      # 按规则算出本次发布版本后用 version:set 同步写三处版本号（只改 runner 工作区，不提交）。
+      - name: 计算并写入本次发布版本（定期发布自动递增 patch）
+        id: release-version
+        if: steps.updater-signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p updater
+          rm -f updater/previous-latest.json
+          if gh release view nightly --json assets --jq '.assets[].name' > updater/release-assets.txt 2>updater/release-view.err; then
+            if grep -qx 'latest.json' updater/release-assets.txt; then
+              gh release download nightly --pattern latest.json --output updater/previous-latest.json --clobber
+            fi
+          elif ! grep -qiE 'release not found|not found' updater/release-view.err; then
+            cat updater/release-view.err >&2
+            exit 1
+          fi
+          if [ -f updater/previous-latest.json ]; then
+            version="$(node scripts/build/release-version.mjs --previous updater/previous-latest.json)"
+          else
+            version="$(node scripts/build/release-version.mjs)"
+          fi
+          node scripts/devtools/version-set.mjs "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "本次签名发布版本：$version" >> "$GITHUB_STEP_SUMMARY"
+
       - name: 桌面成品构建（cnb 同款判据一字不改）
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -258,7 +288,9 @@ jobs:
           name: comfyapp-desktop-installer
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.msi.sig
           retention-days: 14
           # 打包绿了却一个安装包都没有 ⇒ 判红，不许 warn 蒙混（§7.7「发布只能排在构建绿之后」）。
           if-no-files-found: error
