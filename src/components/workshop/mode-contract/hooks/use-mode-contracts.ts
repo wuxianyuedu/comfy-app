@@ -58,6 +58,8 @@ export function useModeContracts() {
     contracts,
     /** 成品配置基准（项目默认；判「已改」用它）。 */
     configured,
+    /** 当前是不是开发检出（决定「保存到项目仓库」这一出口是否可用）。 */
+    devCheckout: query.data?.devCheckout ?? false,
     loading: query.isLoading,
     save,
     /** 还原一个模式到默认（从本机覆盖移除）。 */

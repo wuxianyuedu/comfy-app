@@ -36,7 +36,7 @@ export const workshopProcedures = {
    *  项目默认那份入库 JSON 运行期只读不写（ISSUE #5001）：改它走改代码 / 提 PR。 */
   modeContractsGet: authedProcedure.query(async () => {
     const { configured, contracts } = await loadModeContractLayers();
-    return { configured, contracts };
+    return { configured, contracts, devCheckout: isDevCheckout() };
   }),
 
   modeContractsSave: authedProcedure.input(modeContractsInputSchema).mutation(async ({ input }) => {

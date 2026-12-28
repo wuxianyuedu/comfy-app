@@ -17,14 +17,27 @@
 //   · 比较键 `modeContractSignature` 在契约那一层（它是契约的属性，不是注册表
 //     的属性）。
 
+import { isRecord } from "~/lib/is-record";
 import { upperToken } from "~/lib/upper-token";
 
 import {
   configuredModeContracts,
   derivedModeContract,
+  isModeCode,
   modeContractSignature,
+  parseModeContracts,
   type ModeContract,
 } from "./model-mode-contract";
+
+/** 本机覆盖的完整形状：逐模式差集 + 从项目基线里删掉的模式码。
+ *
+ *  历史上覆盖文件只是一份数组（`Array<ModeContract>`），没有「删除基线模式」
+ *  的表达能力。仅在存在删除时写成 `{ contracts, removedModes }`，无删除时仍写数组
+ *  —— 老检出与既有读 / 写者逐字兼容。 */
+export type ModeContractOverride = {
+  contracts: Array<ModeContract>;
+  removedModes: Array<string>;
+};
 
 /** 生效注册表 = 成品配置**逐模式**压上本机覆盖。
  *
@@ -41,20 +54,25 @@ import {
 export function mergeModeContracts(
   configured: ReadonlyArray<ModeContract>,
   override: ReadonlyArray<ModeContract>,
+  removedModes: ReadonlyArray<string> = [],
 ): Array<ModeContract> {
   const byMode = new Map(override.map((contract) => [upperToken(contract.mode), contract]));
-  const merged = configured.map((base) => {
-    const found = byMode.get(upperToken(base.mode));
-    if (!found) {
-      return base;
-    }
-    if (modeContractSignature(found) === modeContractSignature(base)) {
-      return base;
-    }
-    /* 覆盖那条的模式码归一（大写）—— 注册表按大写匹配，进来一份小写会让
-     * 「按模式查」的那一格查不到。 */
-    return { ...found, mode: upperToken(found.mode) };
-  });
+  const removed = new Set(removedModes.map((mode) => upperToken(mode)));
+  const merged = configured
+    /* 本机删掉基线里的某模式：不进生效注册表（除非覆盖里又把它写了回来）。 */
+    .filter((base) => !removed.has(upperToken(base.mode)) || byMode.has(upperToken(base.mode)))
+    .map((base) => {
+      const found = byMode.get(upperToken(base.mode));
+      if (!found) {
+        return base;
+      }
+      if (modeContractSignature(found) === modeContractSignature(base)) {
+        return base;
+      }
+      /* 覆盖那条的模式码归一（大写）—— 注册表按大写匹配，进来一份小写会让
+       * 「按模式查」的那一格查不到。 */
+      return { ...found, mode: upperToken(found.mode) };
+    });
   const extra = override
     .filter(
       (contract) => !configured.some((base) => upperToken(base.mode) === upperToken(contract.mode)),
@@ -82,4 +100,42 @@ export function localOverrideDiff(
     const fallback = found ?? derivedModeContract(contract.mode);
     return modeContractSignature(contract) !== modeContractSignature(fallback);
   });
+}
+
+/** 注册表相对基线**删掉**的基线模式码（只收基线里有的，新建模式本地删除不需要墓碑）。 */
+export function removedModesAgainstBase(
+  contracts: ReadonlyArray<ModeContract>,
+  base: ReadonlyArray<ModeContract>,
+): Array<string> {
+  const live = new Set(contracts.map((contract) => upperToken(contract.mode)));
+  return base
+    .map((contract) => upperToken(contract.mode))
+    .filter((code) => !live.has(code) && code !== "");
+}
+
+/** 解析本机覆盖文件：老数组形状 / 带删除墓碑的对象形状 / 坏数据都安全收口。 */
+export function parseOverrideFile(raw: unknown): ModeContractOverride {
+  if (Array.isArray(raw)) {
+    return { contracts: parseModeContracts(raw), removedModes: [] };
+  }
+  if (!isRecord(raw)) {
+    return { contracts: [], removedModes: [] };
+  }
+  const removedModes = Array.isArray(raw.removedModes)
+    ? [
+        ...new Set(
+          raw.removedModes.map((mode) => upperToken(mode)).filter((mode) => isModeCode(mode)),
+        ),
+      ]
+    : [];
+  return { contracts: parseModeContracts(raw.contracts), removedModes };
+}
+
+/** 本机覆盖文件的落盘文本：无删除时保持老数组形状；有删除时才写对象形状。 */
+export function serializeOverrideFile(override: ModeContractOverride): string {
+  const text =
+    override.removedModes.length > 0
+      ? { contracts: override.contracts, removedModes: override.removedModes }
+      : override.contracts;
+  return `${JSON.stringify(text, null, 2)}\n`;
 }

@@ -54,6 +54,14 @@ export const ModeContractEditorView = ({
         >
           <ModeContractModeNav
             activeMode={mode}
+            contracts={stored}
+            modeActions={{
+              busy: controller.modeBusy,
+              clearError: controller.clearModeError,
+              error: controller.modeError,
+              onCreate: controller.addMode,
+              onDelete: controller.deleteMode,
+            }}
             onBatchApply={(modes) => {
               void controller.applyToModes(modes);
             }}

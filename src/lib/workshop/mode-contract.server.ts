@@ -40,9 +40,15 @@ import {
   MODE_CONTRACTS_REL_PATH,
   MODE_CONTRACT_DEFAULTS_REL_PATH,
 } from "./mode-contract-write-path";
-import { localOverrideDiff, mergeModeContracts } from "./mode-contract-registry";
 import {
-  ALL_CONTRACT_MODES,
+  localOverrideDiff,
+  mergeModeContracts,
+  parseOverrideFile,
+  removedModesAgainstBase,
+  serializeOverrideFile,
+  type ModeContractOverride,
+} from "./mode-contract-registry";
+import {
   configuredModeContracts,
   duplicateContractInputLabels,
   parseModeContracts,
@@ -66,16 +72,16 @@ export async function readConfiguredModeContracts(
   root: string = process.cwd(),
 ): Promise<Array<ModeContract>> {
   const file = path.join(/*turbopackIgnore: true*/ root, MODE_CONTRACT_DEFAULTS_REL_PATH);
-  const raw = await readJsonArrayFile(file);
-  if (raw === null) {
+  const raw = await readJsonFile(file);
+  if (!Array.isArray(raw)) {
     return configuredModeContracts();
   }
   const explicit = parseModeContracts(raw);
   if (explicit.length === 0) {
     return configuredModeContracts();
   }
-  /* 显式条目原样直读，文件里缺的那个模式回落推导兜底（手改误删时它照常出现）。 */
-  return configuredModeContracts(ALL_CONTRACT_MODES, explicit);
+  /* 文件本身就是模式清单的权威出处：新增模式照读、删掉的模式不复活。 */
+  return explicit;
 }
 
 /** 注册表的三层一次读完：成品配置 / 本机覆盖 / 生效注册表。
@@ -89,8 +95,12 @@ export async function loadModeContractLayers(root: string = process.cwd()): Prom
   override: Array<ModeContract>;
 }> {
   const configured = await readConfiguredModeContracts(root);
-  const override = await readOverrideLayers(root);
-  return { configured, override, contracts: mergeModeContracts(configured, override) };
+  const { contracts: override, removedModes } = await readOverrideLayers(root);
+  return {
+    configured,
+    override,
+    contracts: mergeModeContracts(configured, override, removedModes),
+  };
 }
 
 /** 生效的契约注册表（成品配置 + 本机覆盖，逐模式合并）。
@@ -132,9 +142,10 @@ export async function saveModeContracts(
       throw new Error(`契约输入口名称已存在：${duplicateLabels.join("、")}`);
     }
     const normalized = localOverrideDiff(parsed, configured);
+    const removedModes = removedModesAgainstBase(parsed, configured);
     try {
       await fs.mkdir(path.dirname(file), { recursive: true });
-      await atomicWriteText(file, `${JSON.stringify(normalized, null, 2)}\n`);
+      await atomicWriteText(file, serializeOverrideFile({ contracts: normalized, removedModes }));
     } catch (error) {
       /* 失败必须说出来：「保存了但没落盘」是最坏的形态（用户以为配置生效、
        * 实际下一次读取回到旧值），而它唯一的痕迹就是这里。文案走 `errorText`
@@ -162,20 +173,21 @@ export async function resetModeContractOverride(
   const file = path.join(/*turbopackIgnore: true*/ root, MODE_CONTRACTS_REL_PATH);
   return overrideFileMutex.run(async () => {
     const existing = await readOverrideFile(file);
-    if (existing.length === 0) {
+    const code = upperToken(mode);
+    if (existing.contracts.length === 0 && !existing.removedModes.includes(code)) {
       return { contracts: [], effective: null };
     }
-    const code = upperToken(mode);
     /* 保留的部分也过一遍差集：把旧版「整份注册表落盘」留下的存量膨胀
      * （与成品配置相同的条目）顺手清洗掉 —— 还原一次，文件就归位一次。 */
     const configured = await readConfiguredModeContracts(root);
     const contracts = localOverrideDiff(
-      existing.filter((c) => upperToken(c.mode) !== code),
+      existing.contracts.filter((c) => upperToken(c.mode) !== code),
       configured,
     );
+    const removedModes = existing.removedModes.filter((removed) => removed !== code);
     try {
       await fs.mkdir(path.dirname(file), { recursive: true });
-      await atomicWriteText(file, `${JSON.stringify(contracts, null, 2)}\n`);
+      await atomicWriteText(file, serializeOverrideFile({ contracts, removedModes }));
     } catch (error) {
       throw new Error(errorText(error, `模式契约还原失败（${file}）`), { cause: error });
     }
@@ -213,42 +225,73 @@ export async function saveModeContractDefaults(
   } catch (error) {
     throw new Error(errorText(error, `模式契约基线写入失败（${file}）`), { cause: error });
   }
+  const configured = parseModeContracts(JSON.parse(text));
+  /* 写回基线后的墓碑清理：某模式已经不在新基线里，就别让旧的「本机删除」记录
+   * 挡住以后手动把它加回基线。 */
+  await pruneRemovedModes(configured, root);
   return {
-    contracts: parseModeContracts(JSON.parse(text)),
+    contracts: configured,
     file,
     relPath: MODE_CONTRACT_DEFAULTS_REL_PATH,
   };
+}
+
+/** 清理本机覆盖里已经不在项目基线中的删除墓碑。 */
+async function pruneRemovedModes(
+  configured: ReadonlyArray<ModeContract>,
+  root: string,
+): Promise<void> {
+  const overrideFile = path.join(/*turbopackIgnore: true*/ root, MODE_CONTRACTS_REL_PATH);
+  await overrideFileMutex.run(async () => {
+    const existing = await readOverrideFile(overrideFile);
+    if (existing.removedModes.length === 0) {
+      return;
+    }
+    const configuredCodes = new Set(configured.map((c) => c.mode));
+    const removedModes = existing.removedModes.filter((mode) => configuredCodes.has(mode));
+    if (removedModes.length === existing.removedModes.length) {
+      return;
+    }
+    const contracts = localOverrideDiff(existing.contracts, configured);
+    try {
+      await atomicWriteText(overrideFile, serializeOverrideFile({ contracts, removedModes }));
+    } catch (error) {
+      throw new Error(errorText(error, `模式契约覆盖清理失败（${overrideFile}）`), {
+        cause: error,
+      });
+    }
+  });
 }
 
 /** 读本机覆盖（新落点 → 老落点，各一次；只读不搬）。
  *
  *  老检出那份也在时它兜底（老配置不该随升级静默丢掉），但**不**被写回新落点 ——
  *  读路径不产生副作用，迁不迁由人决定。 */
-async function readOverrideLayers(root: string): Promise<Array<ModeContract>> {
+async function readOverrideLayers(root: string): Promise<ModeContractOverride> {
   for (const rel of [MODE_CONTRACTS_REL_PATH, LEGACY_CONFIG_REL_PATH]) {
     const parsed = await readOverrideFile(path.join(/*turbopackIgnore: true*/ root, rel));
-    if (parsed.length > 0) {
+    if (parsed.contracts.length > 0 || parsed.removedModes.length > 0) {
       return parsed;
     }
   }
-  return [];
+  return { contracts: [], removedModes: [] };
 }
 
-/** 读一份覆盖文件：不在 / 读不出来 / 不是合法 JSON / 不是数组 / 解析后为空
- *  一律按「没有覆盖」处理（空数组）。
+/** 读一份覆盖文件：不在 / 读不出来 / 不是合法 JSON / 解析后为空
+ *  一律按「没有覆盖」处理。
  *
  *  覆盖是**可手改的本机文件**，坏文件不该把工坊整条链路打成 500 —— 它回落成品
  *  配置，界面照常可用。 */
-async function readOverrideFile(file: string): Promise<Array<ModeContract>> {
-  const raw = await readJsonArrayFile(file);
+async function readOverrideFile(file: string): Promise<ModeContractOverride> {
+  const raw = await readJsonFile(file);
   if (raw === null) {
-    return [];
+    return { contracts: [], removedModes: [] };
   }
-  return parseModeContracts(raw);
+  return parseOverrideFile(raw);
 }
 
-/** 读一份 JSON 数组文件：不在 / 读不出来 / 不是合法 JSON / 不是数组 ⇒ null。 */
-async function readJsonArrayFile(file: string): Promise<Array<unknown> | null> {
+/** 读一份 JSON 文件：不在 / 读不出来 / 不是合法 JSON ⇒ null。 */
+async function readJsonFile(file: string): Promise<unknown> {
   let raw: string;
   try {
     raw = await fs.readFile(file, "utf8");
@@ -256,8 +299,7 @@ async function readJsonArrayFile(file: string): Promise<Array<unknown> | null> {
     return null;
   }
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : null;
+    return JSON.parse(raw) as unknown;
   } catch {
     return null;
   }
