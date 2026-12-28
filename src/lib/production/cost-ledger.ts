@@ -22,8 +22,8 @@ export type CostTaskInput = {
 
 /** 用户配置单价；缺项即「没量到」，不猜。 */
 export type CostUnitPrices = {
-  apiPerCall?: number;
-  gpuPerSecond?: number;
+  apiPerCall?: number | undefined;
+  gpuPerSecond?: number | undefined;
 };
 
 export type CostSummary = {

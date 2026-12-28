@@ -57,7 +57,7 @@ export function buildParamEntries(
      *  必须传的情形：模式契约被用户改过（契约编辑器里标「已改」）。内置默认只是
      *  「没改过时」的回落 —— 拿它当口径会让画布多列出契约里没有的口（用户报的
      *  「画布上有时长，模式契约里没有」），也会漏掉用户在契约里**新增**的口。 */
-    contractIds?: ReadonlyArray<string>;
+    contractIds?: ReadonlyArray<string> | undefined;
     mode?: string | null;
   },
 ): Array<ParamEntry> {

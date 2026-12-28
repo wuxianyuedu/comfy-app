@@ -96,7 +96,7 @@ export type ModeContractCustomConfig = {
 /** 一条自定义口的定义：id（含类型与序号）+ 作者填的展示名 + 可选配置。 */
 export type ModeContractCustomInput = {
   /** 可选配置（默认值 / 范围 / 枚举 / 帮助文案）。 */
-  config?: ModeContractCustomConfig;
+  config?: ModeContractCustomConfig | undefined;
   /** 契约口 id（`custom-<类型>-<序号>`；序号在契约内不与其它自定义口重复）。 */
   id: ModeContractInputId;
   /** 简单类型（恒与 id 里编的类型一致 —— 归一化时以 id 为准）。 */

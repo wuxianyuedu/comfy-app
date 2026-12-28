@@ -119,7 +119,7 @@ async function resolveLocalSourceState(
 export async function buildWorkflowDetailFull(
   userId: string,
   id: string,
-  opts: { bust?: boolean } = {},
+  opts: { bust?: boolean | undefined } = {},
 ): Promise<WorkflowDetailFull> {
   const cacheKey = `wf:${userId}:${id}`;
 

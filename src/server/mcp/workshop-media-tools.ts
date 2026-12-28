@@ -14,6 +14,7 @@ import * as ann from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+import { assertShotImageAllowed } from "./workshop-storyboard-gate";
 
 const promptDialectArg = z
   .enum(PROMPT_DIALECTS)
@@ -102,6 +103,7 @@ export function registerMediaTools(
       title: "生图",
       description:
         "为某个镜头或角色生成图片，默认提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。" +
+        "镜头被人工驳回（approved=false）或分镜质量判据 blocking 时拒绝提交并在回包列出原因；" +
         "returnImage=true 时单镜同步等到出图并在回包里附带 MCP image 内容块（适合多模态 AI 看图做视觉 QA，默认 false）。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
         'destructive：force=true 或 only:"stale" 会重出并覆盖镜头已有图片（旧图不再被视为当前产物，不可恢复），不删除绑定项目与磁盘文件。' +
@@ -160,6 +162,7 @@ export function registerMediaTools(
         const directSize = media ? undefined : sizeSpecOf(args, await loadSizePresetTable());
         return json(await runImageBatch(args, media, size, directSize));
       }
+      await assertShotImageAllowed(args.sessionId, args.shotId);
       if (media) {
         if (args.returnImage === true) {
           const rendered = await media.renderShotImage({

@@ -36,11 +36,11 @@ export type BoundaryPin = {
   /** 作者在节点编辑器里设的业务标签（如 `FRAMES`、`IMAGE_FINAL`、
    *  `MODEL_HIGH_1st`）。渲染时优先用它，内层 IO 栏杆才能与父卡片上的
    *  输出条显示同一个名字。 */
-  label?: string;
+  label?: string | undefined;
   linkIds: Array<number>;
   /** ComfyUI 的 i18n 标签（简体中文等）。对代理 pin 来说通常就等于
    *  `type` / `name` —— 为完整性保留。 */
-  localized?: string;
+  localized?: string | undefined;
   name: string;
   pos: [number, number];
   type: string;

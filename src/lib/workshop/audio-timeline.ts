@@ -9,7 +9,7 @@
  */
 /** 对白分轨条目：来自一镜的台词内容 + 口型 / 字幕同源的时间跨度。 */
 export type AudioDialogueTrack = {
-  audioUrl?: string;
+  audioUrl?: string | undefined;
   dialogue: string;
   endSec: number;
   shotId: string;

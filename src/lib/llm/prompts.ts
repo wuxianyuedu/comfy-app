@@ -108,7 +108,7 @@ export function buildCharacterMessages(c: {
   costume?: string;
   name: string;
   personality?: string;
-  skillName?: string;
+  skillName?: string | undefined;
   styleTags?: Array<string>;
 }): Array<LLMMessage> {
   const brief = [

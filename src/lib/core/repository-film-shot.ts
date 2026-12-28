@@ -89,7 +89,7 @@ export class FilmShotRepository {
       duration?: number | null;
       progress: number;
       status: string;
-      videoPath?: string | null;
+      videoPath?: string | null | undefined;
     },
   ): Promise<void> {
     await db

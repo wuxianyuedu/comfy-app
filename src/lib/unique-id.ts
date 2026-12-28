@@ -55,7 +55,7 @@ const sequences = new Map<string, number>();
  * - `now` 由调用处注入：同一批导入的记录要共享同一个时刻，避免「同一批里
  *   前面的记录时间戳反而更晚」；缺省取当前时刻。
  */
-export function nextId(prefix: string, options: { now?: number } = {}): string {
+export function nextId(prefix: string, options: { now?: number | undefined } = {}): string {
   const seq = (sequences.get(prefix) ?? 0) + 1;
   sequences.set(prefix, seq);
   const now = options.now ?? Date.now();

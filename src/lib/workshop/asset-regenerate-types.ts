@@ -18,7 +18,7 @@ export type AssetRegenerateAssetInput = {
 };
 
 export type AssetRegenerateWorkflowContext = {
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   contracts?: ReadonlyArray<ModeContract> | null;
   io: WorkflowIOMap | null;
   mode: string;

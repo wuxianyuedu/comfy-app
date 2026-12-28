@@ -18,7 +18,7 @@ export type ContractRunInput = {
 
 export type ContractRunOptions = {
   /** 帧率缺省取合同 meta.fps；调用方可覆盖（对齐 VideoStudio 的 fps 档）。 */
-  fps?: number;
+  fps?: number | undefined;
   /** 是否把动作节拍摘要拼进提示词（默认开，供 i2v 模型理解动作意图）。 */
   includeBeatsInPrompt?: boolean;
 };

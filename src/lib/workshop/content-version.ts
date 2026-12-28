@@ -75,13 +75,13 @@ export function versionStackOf(
 /** 新增版本的入参（version 由本模块分配，locked 默认 false）。 */
 export type VersionInput = {
   author: string;
-  branch?: string;
+  branch?: string | undefined;
   createdAt: string;
   entityId: string;
   id: string;
   kind: ContentKind;
   locked?: boolean;
-  parentVersion?: number;
+  parentVersion?: number | undefined;
   reason: string;
   snapshot: unknown;
 };

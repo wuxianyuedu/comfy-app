@@ -132,7 +132,7 @@ export async function generateRemotePortrait(
   const table = getSizePresetTable();
   const url = await apiGenerateImage({
     prompt: req.prompt,
-    negative: req.negative,
+    ...(req.negative === undefined ? {} : { negative: req.negative }),
     size: sizeSpecToWxH(req.size, "image", table),
     ...(opts.model !== undefined && opts.model !== "" ? { model: opts.model } : {}),
     mode: "T2I",

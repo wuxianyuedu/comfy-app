@@ -105,10 +105,10 @@ function encryptInput(
  * 每一格都是**三态**：缺键 = 不动，`undefined` 同义；显式给值才覆盖。
  */
 export type LlmConfigPatch = {
-  apiKey?: string | null;
-  baseUrl?: string;
+  apiKey?: string | null | undefined;
+  baseUrl?: string | undefined;
   /** 候选模型：旧纯名字字符串 / 新条目对象（远端条目可带独立 baseUrl、apiKey） */
-  extraModels?: Array<RawExtraModel> | null;
+  extraModels?: Array<RawExtraModel> | null | undefined;
   maxTokens?: number;
   model?: string;
   provider?: string;

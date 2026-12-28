@@ -11,7 +11,7 @@ export type ChatArgs = {
   messages: Array<LLMMessage>;
   /** 每收到一个流式 token 就回调一次（仅流式模式）。 */
   onToken?: (token: string) => void;
-  opts?: LLMRequestOptions;
+  opts?: LLMRequestOptions | undefined;
   signal?: AbortSignal;
 };
 
@@ -24,7 +24,7 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: true, ...opts }),
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
 
   if (!res.ok || !res.body) {
@@ -111,7 +111,7 @@ export async function completeChat({ messages, opts, signal }: ChatArgs): Promis
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: false, ...opts }),
     /* 调用方可取消（组件卸载 / 超时兜底）；服务端上游也有自己的预算。 */
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
   /* 错误信封的读法收在一处（规范 16 §16.2.4.35）。 */
   const body = await readJsonBody(res);
@@ -125,15 +125,15 @@ export async function completeChat({ messages, opts, signal }: ChatArgs): Promis
 export type RemoteProbeResult = {
   detail: string;
   /** 服务端模型清单（/models 拉取成功时返回），供「添加模型」弹窗点选。 */
-  models?: Array<string>;
+  models?: Array<string> | undefined;
   ok: boolean;
 };
 
 export type RemoteProbeInput = {
   /** 接口格式：决定鉴权头与 `/models` 探测路径（缺省 chat-completions）。 */
   apiFormat?: LlmApiFormat;
-  apiKey?: string;
-  baseUrl?: string;
+  apiKey?: string | undefined;
+  baseUrl?: string | undefined;
   model?: string;
   /** 已保存的供应商 id：Base URL / 格式 / 密钥由服务端按 id 代查（浏览器没有明文密钥）。 */
   providerId?: string;

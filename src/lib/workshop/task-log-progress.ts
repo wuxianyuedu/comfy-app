@@ -43,9 +43,9 @@ export type TaskProgressStage = {
   /** 最新一帧 progress 的已完成数。 */
   completed?: number;
   /** 该阶段耗时（毫秒）：收尾时刻 − 开始时刻；running 阶段不给（调用方用 lastAt − startedAt 现算）。 */
-  durationMs?: number;
+  durationMs?: number | undefined;
   /** 收尾时刻（executed / execution_success / execution_cached 或顺序执行语义下的让位时刻）。 */
-  endedAt?: number;
+  endedAt?: number | undefined;
   /** ComfyUI 图内节点 id（如 `23:15`）。 */
   nodeId: string;
   /** 已完成/总量算出的百分比（`toPct` 口径；总量未知 = null = 不确定态）。 */

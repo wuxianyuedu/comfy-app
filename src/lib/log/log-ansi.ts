@@ -295,10 +295,10 @@ function parseWithState(
 
 /** 汇总当前活动样式：前景/背景/字重可叠加，由视图层逐个映射成 class。 */
 function composeStyles(state: {
-  bg?: AnsiStyleKey;
+  bg?: AnsiStyleKey | undefined;
   bold: boolean;
   dim: boolean;
-  fg?: AnsiStyleKey;
+  fg?: AnsiStyleKey | undefined;
   italic: boolean;
   underline: boolean;
 }): Array<AnsiStyleKey> {
@@ -325,10 +325,10 @@ function composeStyles(state: {
 }
 
 type SgrState = {
-  bg?: AnsiStyleKey;
+  bg?: AnsiStyleKey | undefined;
   bold: boolean;
   dim: boolean;
-  fg?: AnsiStyleKey;
+  fg?: AnsiStyleKey | undefined;
   italic: boolean;
   underline: boolean;
 };
