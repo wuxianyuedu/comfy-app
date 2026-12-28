@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useStableByContent } from "~/components/ui/use-stable-by-content";
 import { isPlainRecord } from "~/lib/is-record";
 import {
   applyWireEdit,
@@ -187,9 +188,13 @@ export function useParamWiring({
       return next;
     });
   }, [paramMap, paramMapSnapshot]);
-  /* 生效映射 = 已落库的那一份叠上本轮本地改动。 */
+  /* 生效映射 = 已落库的那一份叠上本轮本地改动。按内容稳住引用：
+   *  PATCH 回显后服务端 paramMap 换了新对象、pending 摘掉对应叠加，算出来的
+   *  effective 与松手那一刻完全等价 —— 内容不变就别让卡片/连线/整棵宿主表单重建。 */
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const effective = useMemo(() => applyPending(paramMap ?? {}, pending), [paramMap, pending]);
+  const effective = useStableByContent(
+    useMemo(() => applyPending(paramMap ?? {}, pending), [paramMap, pending]),
+  );
 
   const commit = useCallback(
     (next: Record<string, unknown>) => {

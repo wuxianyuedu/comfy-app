@@ -8,11 +8,10 @@
 
 import { useRef } from "react";
 
-import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
+import { useStableByContent } from "~/components/ui/use-stable-by-content";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
+import { usePreviewHostCard } from "./hooks/use-preview-host-card";
 import { useWorkflowCanvasNodePreview } from "./hooks/use-workflow-canvas-node-preview";
-import { LibraryHostCard } from "./LibraryHostCard";
-import { ParamOwnerTag } from "./ParamOwnerTag";
 import { WorkflowLibraryCanvas } from "./WorkflowLibraryCanvas";
 import { WorkflowPreviewRunFeedback } from "./WorkflowPreviewRunFeedback";
 import { WorkflowPreviewUsePanel } from "./WorkflowPreviewUsePanel";
@@ -45,8 +44,8 @@ export const WorkflowCanvasNodePreview = ({
   workflowId,
   workflowName,
   taskType,
-  workflowIO,
-  paramMap,
+  workflowIO: workflowIOProp,
+  paramMap: paramMapProp,
   usable,
   modes,
   defaultMode,
@@ -54,6 +53,10 @@ export const WorkflowCanvasNodePreview = ({
   onPatchParamMap,
   viewMode: viewModeProp,
 }: Props) => {
+  /* 详情 / 列表重拉带回「同内容的新对象」时稳住引用，别让画布整棵重建。
+   *  放在消费端入口而非详情层：这里是三列画布与整棵宿主表单的数据源头。 */
+  const workflowIO = useStableByContent(workflowIOProp);
+  const paramMap = useStableByContent(paramMapProp);
   const {
     canRun,
     contractEntries,
@@ -105,9 +108,23 @@ export const WorkflowCanvasNodePreview = ({
     workflowName,
   });
 
-  /* 宿主卡片此刻真的画得出来的端口（ioKey）：右侧候选圆点按它收窄，否则拖过去
-   * 只会被落点解析拒绝。行集合随模式/折叠/IO 富化变化，故渲染后从 DOM 现收。 */
+  /* 宿主卡片此刻真的画得出来的端口（ioKey）：右侧候选圆点据此收窄。 */
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const hostCard = usePreviewHostCard({
+    effectiveMode,
+    hostRef,
+    inputs,
+    onSeedModeChange,
+    outputs,
+    ownersByPin: paramCards.ownersByPin,
+    seedModes,
+    setUploadNotice,
+    setValuesAndClearFailure,
+    values,
+    workflowIO,
+    workflowId,
+    workflowName,
+  });
 
   const renderEditPanel = () => {
     const hasWiring = effectiveMode !== null && onPatchParamMap !== undefined;
@@ -140,33 +157,7 @@ export const WorkflowCanvasNodePreview = ({
           /* 未配置模式：两列无处归属、不能连线，连空壳都不显示。
            * 只读消费方同样收窄 —— 空壳对只读的人也是误导。 */
           hideSideColumns={effectiveMode === null}
-          host={
-            <LibraryHostCard
-              form={
-                <DynamicWorkflowForm
-                  compact
-                  disabled
-                  io={workflowIO ?? undefined}
-                  mode={effectiveMode}
-                  onChange={setValuesAndClearFailure}
-                  onSeedModeChange={onSeedModeChange}
-                  onUploadError={setUploadNotice}
-                  onUploadProgress={setUploadNotice}
-                  rowTrailing={(entry) => (
-                    <ParamOwnerTag label={paramCards.ownersByPin[entry.ioKey]} />
-                  )}
-                  seedModes={seedModes}
-                  showOutputs={false}
-                  values={values}
-                  workflowId={workflowId}
-                />
-              }
-              hostRef={hostRef}
-              inputs={inputs}
-              outputs={outputs}
-              workflowName={workflowName}
-            />
-          }
+          host={hostCard}
           io={workflowIO}
           onConnect={hasWiring ? onConnect : undefined}
           onConnectOutput={hasWiring ? onConnectOutput : undefined}

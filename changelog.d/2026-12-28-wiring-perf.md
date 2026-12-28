@@ -1,0 +1,3 @@
+## Changed
+
+- 修复「编辑对外参数」画布连线时 / 连接后卡顿、严重掉帧：拖线过程本身保持 60fps，掉帧全部发生在松手落库之后 —— `patchParamMap` 原先失效 `detail` / `detailFull` / `list` 三份查询，其中 `detailFull` 是服务端富化 IO 视图、与 `paramMap` 无关，却每次连线都白跑一次 30s 缓存重建 + 富化重拉，并让整棵详情 / 画布多一轮重渲染。现 ① `patchParamMap` 改走精准失效 `invalidateParamMapCaches`，只作废 `detail` 与 `list`（`patchWorkflowIO` / `resyncWorkflow` 仍走全量失效）；② 新增 `useStableByContent`（按内容判等、模块级 WeakMap 缓存，渲染期只读 / 提交后写）稳住引用，接到画布消费端入口的 `workflowIO` / `paramMap`、`effectiveParamMap` 与模式契约解析上，后台重拉或叠加摘除得到「同内容新对象」时不再击穿下游 memo；③ 宿主卡片 JSX 的按依赖 memo 抽到独立 hook `usePreviewHostCard`，避免每次渲染新建 `host` 经 Context 把整张宿主表单推倒重建，同时守住视图热点 ≤200 行。补 `useStableByContent` 与 `patchParamMap` 精准失效回归用例。
