@@ -192,7 +192,10 @@ describe("两个纯 Node 宿主不许再各写一份归一化", () => {
 
   it("TS 侧那份不许反向依赖 scripts/（跨层共享的代价，写在文件头）", () => {
     const ts = stripComments(fs.readFileSync(TS_SIDE, "utf8"));
-    expect(ts).toContain(`process.env.${EXECUTOR_ENV_KEY}`);
+    expect(
+      ts.includes(`process.env.${EXECUTOR_ENV_KEY}`) ||
+        ts.includes(`process.env["${EXECUTOR_ENV_KEY}"]`),
+    ).toBe(true);
     // 只看代码：它的文件头注释里正该出现那份纯 Node 实现的路径（解释为什么两份）
     expect(fs.readFileSync(TS_SIDE, "utf8")).toContain("launcher-core");
     expect(ts).not.toContain("launcher-core");
