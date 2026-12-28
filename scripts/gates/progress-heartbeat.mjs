@@ -122,7 +122,7 @@ function stampOf(ms) {
  *   label?: string | undefined,
  *   total?: number | undefined,
  *   intervalMs?: number | undefined,
- *   note?: string | undefined,
+ *   note?: string,
  *   prefix?: string | undefined,
  *   mode?: ProgressMode | undefined,
  *   isTTY?: boolean | undefined,
@@ -435,7 +435,7 @@ async function runCli(argv) {
   }
   const progress = startProgress({
     label,
-    note,
+    ...(note === undefined ? {} : { note }),
     intervalMs: Number.isFinite(intervalRaw) && intervalRaw > 0 ? intervalRaw : DEFAULT_INTERVAL_MS,
   });
   return new Promise((resolve) => {
