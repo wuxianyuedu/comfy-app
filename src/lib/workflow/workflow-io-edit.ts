@@ -30,7 +30,9 @@ export function withModeOverride<T extends WorkflowIOEntry>(
     modes[mode] = { ...modes[mode], ...patch };
   }
   const nextEntry: T =
-    Object.keys(modes).length > 0 ? { ...cur, modeOverrides: modes } : { ...cur };
+    Object.keys(modes).length > 0
+      ? { ...cur, modeOverrides: modes }
+      : { ...cur, modeOverrides: undefined };
   return { ...io, [key]: nextEntry };
 }
 
@@ -54,7 +56,10 @@ export function clearModeOverrides<T extends WorkflowIOEntry>(
     changed = true;
     const rest = { ...modes };
     Reflect.deleteProperty(rest, mode);
-    next[key] = Object.keys(rest).length > 0 ? { ...entry, modeOverrides: rest } : { ...entry };
+    next[key] =
+      Object.keys(rest).length > 0
+        ? { ...entry, modeOverrides: rest }
+        : { ...entry, modeOverrides: undefined };
   }
   return changed ? next : io;
 }

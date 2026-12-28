@@ -72,7 +72,7 @@ function effectiveValuesFor(args: {
     referenceCap !== null && refs.length > referenceCap ? refs.slice(0, referenceCap) : undefined;
   const effectiveValues: WorkshopExposedValues = {
     ...(cappedRefs === undefined ? args.values : { ...args.values, referenceImages: cappedRefs }),
-    ...(sizeFromReference ? {} : {}),
+    ...(sizeFromReference ? { size: undefined } : {}),
   };
   return { effectiveValues, sizeFromReference };
 }

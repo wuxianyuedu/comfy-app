@@ -85,7 +85,7 @@ export type WorkshopExposedValues = {
   /** 尺寸：比例 + 分辨率 或 比例 + 百万像素 + 倍数（见 `lib/size-presets`）。
    *  本层落到哪个尺寸端口由作者连线决定，值按该端口的形态派（宽高 / 比例标签 /
    *  百万像素 / 分辨率档 / 对齐倍数）。 */
-  size?: SizeSpecValue;
+  size?: SizeSpecValue | undefined;
 };
 
 /** 尺寸表达（结构上与 `lib/size-presets` 的 `SizeSpec` 一致）。

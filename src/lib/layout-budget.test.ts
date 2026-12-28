@@ -125,7 +125,8 @@ describe("resolveRailCollapsed 的三档优先", () => {
 
 describe("账与真实列宽一致（漂移判据）", () => {
   it("导航两条宽度只在账上出现一次，ui/sidebar 不再写字面量", () => {
-    const sidebar = sourceOf(path.join("components", "ui", "sidebar.tsx"));
+    /* sidebar.tsx 拆成多份后，宽度常量落在 sidebar-context.tsx。 */
+    const sidebar = sourceOf(path.join("components", "ui", "sidebar-context.tsx"));
     expect(sidebar).toContain("`${NAV_WIDTH_EXPANDED_PX}px`");
     expect(sidebar).toContain("`${NAV_WIDTH_COLLAPSED_PX}px`");
     /* 若有人把宽度改回 `"16rem"` 这类字面量，账与屏面就会分叉 —— 阈值不再成立。 */

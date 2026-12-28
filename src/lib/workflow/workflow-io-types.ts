@@ -38,7 +38,7 @@ export type WorkflowIOEntry = {
    *  键名 `modeOverrides` 刻意与 `WorkflowTemplate.modes`（工作流级模式清单）
    *  区分开 —— 两者都叫 `modes` 时是同一个 JSON 列里的两种含义，读的人分不清，
    *  所以**只有一个名字**（历史列里那个 `modes` 键由 `parseWorkflowIOMap` 归一）。 */
-  modeOverrides?: Record<string, WorkflowIOModeOverride>;
+  modeOverrides?: Record<string, WorkflowIOModeOverride> | undefined;
   multiline?: boolean;
   name: string;
   nodeId: string;
