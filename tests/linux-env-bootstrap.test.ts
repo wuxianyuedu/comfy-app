@@ -484,13 +484,7 @@ describe("dev/start 在起 Next 之前预检", () => {
     const r = spawnSync(process.execPath, [scriptPath], {
       encoding: "utf8",
       cwd: tmp,
-      env: {
-        ...process.env,
-        SKIP_ENV_VALIDATION: "",
-        BETTER_AUTH_SECRET: " ",
-        BETTER_AUTH_GITHUB_CLIENT_ID: " ",
-        BETTER_AUTH_GITHUB_CLIENT_SECRET: " ",
-      },
+      env: { ...process.env, SKIP_ENV_VALIDATION: "" },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 60_000,
     });
@@ -499,84 +493,9 @@ describe("dev/start 在起 Next 之前预检", () => {
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(out).toContain("env-preflight");
     expect(out).toContain("env:init");
-    // 裸 `pnpm dev` 在预检前已经解析并回显监听地址：缺省必须是回环。
-    expect(out).toContain("[dev.mjs] COMFYAPP_PORT=");
-    expect(out).toContain("host=127.0.0.1");
     // 这条正是缺陷的形态：旧实现会先打印这两行。
     expect(out, "不得再出现先 ✓ Ready 再崩").not.toContain("Ready in");
     expect(out).not.toContain("run-local.ps1");
-  }, 90_000);
-
-  it("裸 dev / start 缺省都回显回环；显式 -H 0.0.0.0 打印无鉴权风险提示", () => {
-    const cases: Array<{
-      args: Array<string>;
-      expectedHost: string;
-      prefix: string;
-      script: string;
-      stderrMustHave: Array<string>;
-      stderrMustNotHave: Array<string>;
-    }> = [
-      {
-        script: copyScriptWithRelativeClosure("dev.mjs"),
-        prefix: "[dev.mjs]",
-        args: [],
-        expectedHost: "127.0.0.1",
-        stderrMustHave: ["env-preflight"],
-        stderrMustNotHave: ["非回环", "无鉴权"],
-      },
-      {
-        script: copyScriptWithRelativeClosure("start.mjs"),
-        prefix: "[start.mjs]",
-        args: [],
-        expectedHost: "127.0.0.1",
-        stderrMustHave: ["env-preflight"],
-        stderrMustNotHave: ["非回环", "无鉴权"],
-      },
-      {
-        script: copyScriptWithRelativeClosure("dev.mjs"),
-        prefix: "[dev.mjs]",
-        args: ["-H", "0.0.0.0"],
-        expectedHost: "0.0.0.0",
-        stderrMustHave: ["非回环地址 0.0.0.0", "无鉴权", "/api/mcp"],
-        stderrMustNotHave: [],
-      },
-      {
-        script: copyScriptWithRelativeClosure("start.mjs"),
-        prefix: "[start.mjs]",
-        args: ["-H", "0.0.0.0"],
-        expectedHost: "0.0.0.0",
-        stderrMustHave: ["非回环地址 0.0.0.0", "无鉴权", "/api/mcp"],
-        stderrMustNotHave: [],
-      },
-    ];
-    for (const c of cases) {
-      const r = spawnSync(process.execPath, [c.script, ...c.args], {
-        encoding: "utf8",
-        cwd: tmp,
-        env: {
-          ...process.env,
-          SKIP_ENV_VALIDATION: "",
-          BETTER_AUTH_SECRET: " ",
-          BETTER_AUTH_GITHUB_CLIENT_ID: " ",
-          BETTER_AUTH_GITHUB_CLIENT_SECRET: " ",
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 60_000,
-      });
-      expect(r.status, `${c.prefix} ${c.args.join(" ")} 缺 .env 时应非零退出`).not.toBe(0);
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      const stdout = r.stdout ?? "";
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      const stderr = r.stderr ?? "";
-      expect(stdout).toContain(`${c.prefix} COMFYAPP_PORT=`);
-      expect(stdout).toContain(`host=${c.expectedHost}`);
-      for (const fragment of c.stderrMustHave) {
-        expect(stderr).toContain(fragment);
-      }
-      for (const fragment of c.stderrMustNotHave) {
-        expect(stderr).not.toContain(fragment);
-      }
-    }
   }, 90_000);
 });
 

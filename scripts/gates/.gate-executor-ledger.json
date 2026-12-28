@@ -1201,6 +1201,10 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "next-listen-host.mjs": {
+      "what": "dev / start 监听地址解析、非回环风险提示与 Next 参数构造共享模块",
+      "why": "模块件：被 scripts/dev.mjs、scripts/start.mjs 与 standalone-runtime-env.mjs import，没有命令行入口、不判退出码，也不参与任何门禁判决。"
+    },
     "next-types-clean.mjs": {
       "what": "Next 类型生成的清理动作",
       "why": "一次性动作，由构建链或人手动调起"
