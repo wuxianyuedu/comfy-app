@@ -77,4 +77,23 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(daily.split("\n")[0]).toBe("风格基调 | 类型：短视频；基调：日常");
     expect(hot).toContain("画幅 | 按成片画幅统一");
   });
+
+  it("正向提示词不含「避免」段与任何负面词，负面词只走负向口", () => {
+    const shot = {
+      description: "小满推门而入",
+      negativeHints: ["extra fingers"],
+      shotType: "medium" as const,
+    };
+    const prompt = buildShotPrompt(shot, scene, [character()], undefined, {
+      negativeExtra: "watermark",
+      visualBible: "统一暖色调胶片",
+    });
+    expect(prompt).not.toContain("避免");
+    expect(prompt).not.toContain("low quality");
+    expect(prompt).not.toContain("extra fingers");
+    expect(prompt).not.toContain("watermark");
+    expect(buildShotNegative([character()], undefined, { negativeExtra: "watermark" })).toContain(
+      "watermark",
+    );
+  });
 });

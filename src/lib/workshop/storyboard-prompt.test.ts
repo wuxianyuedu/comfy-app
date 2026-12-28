@@ -250,9 +250,11 @@ describe("分镜提示词结构与动画指引", () => {
     });
     const lines = prompt.split("\n");
     expect(lines[0]).toBe("风格基调 | 类型：动画；基调：悬疑");
-    expect(lines.slice(1).map((line) => line.split(" | ")[0])).toEqual([
-      ...STORYBOARD_SECTION_LABELS,
-    ]);
+    expect(lines.slice(1).map((line) => line.split(" | ")[0])).toEqual(
+      STORYBOARD_SECTION_LABELS.filter((label) => label !== "避免"),
+    );
+    expect(prompt).not.toContain("避免");
+    expect(prompt).not.toContain("模糊");
     expect(prompt).toContain("推拉移");
     expect(prompt).toContain("赛璐璐");
     expect(prompt).toContain("小满");
