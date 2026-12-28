@@ -116,7 +116,6 @@ export function buildWorkflowRunParams(
   const {
     workflowInputs,
     unmatched,
-    resolved,
     blocked,
     warnings: encapsulatedWarnings,
     warningDetails,
