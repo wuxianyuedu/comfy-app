@@ -315,7 +315,9 @@ async function submitVideoOne(
 ): Promise<{ error?: string; record?: Record<string, unknown> }> {
   if (media) {
     const result = await media.renderShotVideo(buildVideoBatchInput(args, shotId, force));
-    return result.status === "failed" ? { error: "视频提交失败" } : { record: { ...result } };
+    return result.status === "failed"
+      ? { error: result.error ?? "视频提交失败" }
+      : { record: { ...result } };
   }
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,

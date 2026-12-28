@@ -11,7 +11,7 @@ import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { taskRepository } from "~/lib/core/repository-task";
-import { errorText } from "~/lib/error-message";
+import { rootErrorMessage } from "~/lib/error-message";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
@@ -208,7 +208,7 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
       allWarnings,
     );
   } catch (error) {
-    return { status: "failed", error: errorText(error, "提交生图任务") };
+    return { status: "failed", error: `提交生图任务：${rootErrorMessage(error, "未知错误")}` };
   }
 }
 
@@ -219,7 +219,7 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
     workshopRepo.getSession(input.sessionId),
   ]);
   if (!state) {
-    return { status: "failed" };
+    return { status: "failed", error: `工坊会话不存在：${input.sessionId}` };
   }
   const { shot, character } = findImageTarget(state, input);
   if (!shot && !character) {
@@ -308,7 +308,9 @@ export function waitImageTaskAndWriteBack(
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
   })().catch((error: unknown) => {
-    logger.warn(`[mcp-media] 生图任务 ${taskId} 后续处理失败：${errorText(error, "等待出图")}`);
+    logger.warn(
+      `[mcp-media] 生图任务 ${taskId} 后续处理失败：等待出图：${rootErrorMessage(error, "未知错误")}`,
+    );
   });
 }
 

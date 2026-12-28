@@ -36,6 +36,7 @@ export type RenderShotImageInput = {
 };
 
 export type RenderShotImageResult = {
+  error?: string;
   imageUrl?: string;
   promptDialect?: PromptDialect;
   promptDialectReason?: string;
@@ -72,6 +73,7 @@ export type RenderShotVideoInput = {
 };
 
 export type RenderShotVideoResult = {
+  error?: string;
   /** 未生效参数的逐项说明（与 warnings 并存；字段名 -> 原因）。 */
   paramsNote?: Record<string, string>;
   promptDialect?: PromptDialect;
@@ -339,7 +341,7 @@ export type WorkshopMediaExecutor = {
   addToAssetLibrary?(input: AddToAssetLibraryInput): Promise<unknown>;
   /** 对同一镜头多候选任务优选赢家。 */
   autoselectShot(input: AutoselectShotInput): Promise<unknown>;
-  cancelTask(taskId: string): Promise<{ cancelled: boolean }>;
+  cancelTask(taskId: string): Promise<{ cancelled: boolean; error?: string }>;
   compose(input: ComposeInput): Promise<ComposeResult>;
   /** 新建一集（缺省 seasonId 时按 seriesId 取首季 / 建首季）。 */
   createEpisode?(input: CreateEpisodeInput): Promise<unknown>;
