@@ -21,6 +21,7 @@ import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { normalizePromptDialect } from "~/lib/workshop/prompt-dialect";
 
 import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
 import { uniqueConflict } from "./unique-conflict";
@@ -34,6 +35,7 @@ type UpdateWorkflowInput = {
   modes?: Array<string>;
   notes?: unknown;
   positions?: Record<string, unknown> | null;
+  promptDialect?: string | null;
   resetPositionsScope?: string;
   taskType?: string;
   workflowIO?: unknown;
@@ -76,7 +78,7 @@ function workflowIOPatch(workflowIO: unknown, existing: WorkflowTemplate) {
 
 function applyScalarPatch(
   patch: Partial<WorkflowTemplate>,
-  input: Pick<UpdateWorkflowInput, "defaultMode" | "modes" | "taskType">,
+  input: Pick<UpdateWorkflowInput, "defaultMode" | "modes" | "promptDialect" | "taskType">,
 ): void {
   if (input.taskType !== undefined) {
     patch.taskType = normalizeTaskType(input.taskType);
@@ -86,6 +88,9 @@ function applyScalarPatch(
   }
   if (input.defaultMode !== undefined) {
     patch.defaultMode = input.defaultMode;
+  }
+  if (input.promptDialect !== undefined) {
+    patch.promptDialect = normalizePromptDialect(input.promptDialect);
   }
 }
 
@@ -221,6 +226,7 @@ export const updateWorkflowMutation = authedProcedure
       taskType: z.string().optional(),
       modes: z.array(z.string()).optional(),
       defaultMode: z.string().nullable().optional(),
+      promptDialect: z.enum(["tag", "natural", "video"]).nullable().optional(),
       modelTags: z.array(z.string()).optional(),
       mergePositions: z.boolean().optional(),
       /** 「重置布局」用：删掉该命名空间下的全部坐标覆盖，让节点回到工作流
@@ -254,6 +260,7 @@ export const updateWorkflowMutation = authedProcedure
         name: rest.name,
         taskType: rest.taskType,
         defaultMode: rest.defaultMode,
+        promptDialect: rest.promptDialect,
         rawJson: rest.rawJson,
         paramMap: rest.paramMap,
         positions: rest.positions,

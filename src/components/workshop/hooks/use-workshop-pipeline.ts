@@ -145,6 +145,8 @@ export function useWorkshopPipeline(
   const generation = useWorkshopGeneration({
     workflowId,
     characters,
+    scenes,
+    styles,
     meta,
     projectId: activeProjectId,
     setShots,

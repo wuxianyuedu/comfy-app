@@ -91,6 +91,7 @@ describe("分镜三条通道共用同一套字段", () => {
       "cameraMove",
       "characterNames",
       "description",
+      "descriptionEn",
       "dialogue",
       "durationSec",
       "negativeHints",

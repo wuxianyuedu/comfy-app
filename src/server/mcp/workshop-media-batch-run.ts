@@ -4,6 +4,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 
 export type ImageBatchArgs = {
   channel?: "api" | "comfyui";
@@ -12,6 +13,7 @@ export type ImageBatchArgs = {
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number;
@@ -31,6 +33,7 @@ export type VideoBatchArgs = {
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   seed?: number;
   sessionId: string;
   shotId?: string;
@@ -225,6 +228,7 @@ async function submitImageOne(
       referenceImages: args.referenceImages,
       referenceRoles: args.referenceRoles,
       prompt: args.prompt,
+      ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
       seed: args.seed,
     });
@@ -236,6 +240,7 @@ async function submitImageOne(
     shotId: target.shotId,
     channel: args.channel,
     prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     seed: args.seed,
     size: directSize,
@@ -289,6 +294,7 @@ async function submitVideoOne(
       sessionId: args.sessionId,
       shotId,
       prompt: args.prompt,
+      ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
       useFirstFrame: args.useFirstFrame,
       frames: args.frames,
@@ -301,6 +307,7 @@ async function submitVideoOne(
     shotId,
     channel: args.channel,
     prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     frames: args.frames,
     fps: args.fps,

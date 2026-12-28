@@ -211,7 +211,7 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     expect(call.userId).toBe("u1");
     expect(call.workflowId).toBe("wf1");
     expect(call.projectId).toBe("proj_1");
-    expect(call.values.prompt).toBe("猫抬头");
+    expect(call.values.prompt).toContain("猫抬头");
     expect(call.values.seed).toBeDefined();
   });
 
@@ -241,6 +241,9 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       status: "submitted",
       taskId: "film-warn",
       warnings: ["负向提示词未生效"],
+      promptDialect: "natural",
+      promptDialectReason: "未声明方言且无法从底模族推断，按通用英文短句处理",
+      promptDialectSource: "default",
     });
   });
 

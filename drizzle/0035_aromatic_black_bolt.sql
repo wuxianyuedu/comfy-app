@@ -1,0 +1,1 @@
+ALTER TABLE `workflowTemplate` ADD `promptDialect` text;

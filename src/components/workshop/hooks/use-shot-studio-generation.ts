@@ -12,11 +12,14 @@ import {
   type GenerateInput,
   type RemoteReferenceSelection,
 } from "~/lib/workshop/generation-client";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
-import { buildShotReferenceInput, referenceRoleAnnotation } from "~/lib/workshop/reference-roles";
+import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
+import { resolveShotModelPrompt } from "~/lib/workshop/prompt-compiler";
+import { resolveWorkflowOptionDialect } from "~/lib/workshop/generation-client-workflows";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
-import type { Shot } from "~/lib/workshop/types";
+import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
+import type { PromptMeta } from "~/lib/workshop/prompt-builder";
+import { findSceneById, findStyleBySlug } from "../shot-studio-helpers";
 import type { TestCandidate } from "../model-test-config-candidates";
 import type { Props } from "../ShotStudioParts";
 import { generateRemoteShot, resolveSeed } from "../ShotStudioParts";
@@ -55,27 +58,33 @@ function remoteReferencesFor(
 export function useShotStudioGeneration({
   characters,
   flushProgress,
+  meta,
   modelSelection,
   onNotice,
   patchShot,
   projectId,
   reportProgress,
+  scenes,
   seedInput,
   selectedCandidate,
   setShotError,
   shotSize,
+  styles,
 }: {
-  characters: Props["characters"];
+  characters: Array<Character>;
   flushProgress: (key: string, value: number) => void;
+  meta?: PromptMeta;
   modelSelection: Props["modelSelection"];
   onNotice: Props["onNotice"];
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: Props["projectId"];
   reportProgress: (key: string, value: number) => void;
+  scenes: Array<Scene>;
   seedInput: string;
   selectedCandidate: TestCandidate | null;
   setShotError: (id: string, message: string | undefined) => void;
   shotSize: ShotSizeState;
+  styles: Array<StyleRef>;
 }) {
   /** 等一个本地 ComfyUI 任务；SSE 流落定后 resolve。
    *
@@ -153,7 +162,17 @@ export function useShotStudioGeneration({
         /* 参考图注解与自主 run 同源：按上传后实际保留的槽位与职责拼接，超限如
          * 16 张槽上限也随 warnings 一并上屏。 */
         const referenceInput = buildShotReferenceInput(shot, characters);
-        const prompt = appendPromptOnce(shot.prompt, referenceRoleAnnotation(refs.roles, true));
+        const scene = findSceneById(scenes, shot.sceneId);
+        const style = findStyleBySlug(styles, shot.skillSlug);
+        const dialect = resolveWorkflowOptionDialect(selectedCandidate.workflow);
+        const prompt = resolveShotModelPrompt({
+          characters,
+          dialect: dialect.dialect,
+          meta,
+          scene,
+          shot,
+          style,
+        });
         /* 没有内置模板作为回落：本地通道必须先在工作流库选好一个生图工作流
          *（封装口径只暴露 提示词 / 尺寸 / 参考图，其余走工作流默认值），否则
          * 没有可执行的图。见 generateShot 入口的门禁。 */
@@ -191,11 +210,14 @@ export function useShotStudioGeneration({
       const { url } = await generateRemoteShot({
         shot,
         characters,
+        meta,
         references,
+        scene: findSceneById(scenes, shot.sceneId),
         selectedCandidate,
         modelSelection,
         shotSize,
         seedInput,
+        style: findStyleBySlug(styles, shot.skillSlug),
       });
       patchShot(shot.id, { status: "done", imageUrl: url });
       return null;

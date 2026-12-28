@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS taskLog (
 );
 CREATE TABLE IF NOT EXISTS workflowTemplate (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, taskType TEXT NOT NULL DEFAULT 'TXT2IMG',
-  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, origin TEXT NOT NULL DEFAULT 'cloud', enabled INTEGER NOT NULL DEFAULT 1,
+  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, promptDialect TEXT, origin TEXT NOT NULL DEFAULT 'cloud', enabled INTEGER NOT NULL DEFAULT 1,
   paramMap TEXT, workflowIO TEXT, rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag (

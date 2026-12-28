@@ -284,7 +284,6 @@ export const characterPortraitInputSchema = z.object({
     .nonnegative()
     .default(() => Date.now()),
 });
-
 /** 写读两侧共用的角色字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
 const characterBaseSchema = z.object({
   id: z.string().min(1),
@@ -296,6 +295,8 @@ const characterBaseSchema = z.object({
   ageGender: z.string().default(""), // 年龄/性别
   appearance: z.string().default(""), // 外貌特征
   costume: z.string().default(""), // 服装
+  appearanceEn: z.string().optional(),
+  costumeEn: z.string().optional(),
   personality: z.string().default(""), // 性格
   temperament: z.string().default(""), // 气质
   styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
@@ -331,7 +332,6 @@ const characterBaseSchema = z.object({
   portraitReview: z.unknown().optional(),
   threeViewReview: z.unknown().optional(),
 });
-
 /**
  * 读侧 / 持久化角色形状（ISSUE #5536）：与写侧共用字段，但**保留**
  * `positivePrompt` / `negativePrompt`（缺省补空串）。
@@ -390,7 +390,8 @@ const shotBaseSchema = z.object({
     .string()
     .transform((value) => normalizeCameraMove(value))
     .optional(),
-  description: z.string().default(""), // 画面描述
+  description: z.string().default(""),
+  descriptionEn: z.string().optional(), // 画面描述
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
   negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色
@@ -499,7 +500,6 @@ const shotBaseSchema = z.object({
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),
 });
-
 /** 读侧 / 持久化镜头形状（ISSUE #5536）：保留 `prompt` / `negativePrompt`（缺省补空串）。 */
 export const shotSchema = shotBaseSchema.extend({
   prompt: z.string().default(""),
