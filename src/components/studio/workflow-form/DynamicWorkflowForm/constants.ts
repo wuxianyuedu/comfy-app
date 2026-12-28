@@ -1,11 +1,13 @@
 import type { ControlKind } from "../../workflow/workflow-io";
 
-/** 输入框基础样式。取值来自设计稿规格：底色比卡片更深（#0F0F14 vs 卡片
- *  #16161C）、6px 圆角无描边、11pt 正文、四边 10px 内边距、relaxed 行高。
- *  `resize-none` 是刻意的：设计稿为固定高度，出现 webkit 缩放把手会破坏
- *  紧凑节点的行高对齐。 */
+/** 输入框基础样式，与同列的数字步进器 / 下拉触发器同款：`bg-subtle` 底色 +
+ *  `border-border-strong` 描边。只靠 `bg-canvas-deep` 无描边时，嵌在
+ *  `bg-panel-deep`（深色下同值）的库端 IO 预览面板里整只输入框会消失，
+ *  只剩焦点环才看得出它有框。圆角、内边距、字号与行高不变。
+ *  `resize-none` 是刻意的：固定高度，出现 webkit 缩放把手会破坏紧凑节点的
+ *  行高对齐。 */
 export const inputCls =
-  "nodrag nopan w-full resize-none rounded-md bg-canvas-deep p-2.5 text-2xs leading-relaxed text-ink-soft outline-none transition-colors placeholder:text-ink-placeholder focus:ring-1 focus:ring-primary/40";
+  "nodrag nopan w-full resize-none rounded-md border border-border-strong bg-subtle p-2.5 text-2xs leading-relaxed text-ink-soft outline-none transition-colors placeholder:text-ink-placeholder focus:ring-1 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** 按控件类型的强调色 —— 镜像画布端口配色。
  *
