@@ -2,18 +2,16 @@
 
 import { useState } from "react";
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
-import { contractModeLabel, isModeContractCustomized } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
-import { cn } from "~/lib/utils";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
 import { ContractFormPreview } from "./ContractFormPreview";
 import { ContractHistoryControls } from "./ContractHistoryControls";
+import { ContractIdentityCard } from "./ContractIdentityCard";
 import { ContractImpactPanel } from "./ContractImpactPanel";
 import { ContractInputCatalog } from "./ContractInputCatalog";
 import { ContractJsonPanel } from "./ContractJsonPanel";
@@ -38,25 +36,6 @@ export const ModeContractDraftPanel = ({
   usageError?: string | null;
 }) => {
   const { nextReferenceImageId } = controller;
-  /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
-  const customized = isModeContractCustomized(draft.mode, controller.stored, controller.configured);
-  const saveStatusText = controller.saving
-    ? "正在保存…"
-    : controller.saveError === null
-      ? controller.dirty
-        ? "有修改待自动保存"
-        : controller.saved
-          ? "已自动保存"
-          : "修改即自动保存"
-      : "自动保存失败";
-  const saveStatusTone =
-    controller.saveError === null
-      ? controller.saving || controller.dirty
-        ? "text-warning-strong"
-        : controller.saved
-          ? "text-success-strong"
-          : "text-ink-muted"
-      : "text-danger-strong";
   const [selectedInputs, setSelectedInputs] = useState<Array<ModeContract["inputs"][number]>>([]);
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
     setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -64,59 +43,12 @@ export const ModeContractDraftPanel = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="border-border bg-surface rounded-xl border p-5 shadow-sm">
-        <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-ink-bright text-base font-semibold">
-                {contractModeLabel(draft.mode)} 的统一对外参数
-                <span className="text-ink-muted/70 text-2xs ml-1.5 font-mono">{draft.mode}</span>
-              </h2>
-              <Badge size="pill-md" tone={customized ? "warning" : "success"}>
-                {customized ? "已改" : "默认"}
-              </Badge>
-            </div>
-            <p className="text-ink-faint text-xs">{draft.inputs.length} 个输入口</p>
-          </div>
-          <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
-            <span className="tabular-nums">
-              {usageError === null
-                ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
-                : /* 折算出的 0 在 error 档不再出现（相关记录）。 */ "使用量读取失败"}
-            </span>
-          </div>
-        </div>
-
-        {/* 自动保存状态常驻在编辑卡顶部：改完上面的输入口就能看到
-            「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
-        <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 mt-4 -mb-5 flex flex-wrap items-center gap-2 rounded-b-xl border-t px-5 py-2">
-          <span
-            aria-atomic="true"
-            aria-live="polite"
-            className={cn("font-medium", saveStatusTone)}
-            role="status"
-          >
-            {saveStatusText}
-          </span>
-          {controller.saveError !== null && (
-            <span aria-live="assertive" className="text-danger-strong" role="alert">
-              自动保存失败：{controller.saveError}
-            </span>
-          )}
-          {controller.saveError !== null && (
-            <Button
-              aria-label="重试保存"
-              onClick={() => {
-                void controller.save();
-              }}
-              size="xs"
-              variant="outline"
-            >
-              重试保存
-            </Button>
-          )}
-        </div>
-      </section>
+      <ContractIdentityCard
+        controller={controller}
+        draft={draft}
+        usage={usage}
+        usageError={usageError}
+      />
 
       <ContractSection>
         <Disclosure

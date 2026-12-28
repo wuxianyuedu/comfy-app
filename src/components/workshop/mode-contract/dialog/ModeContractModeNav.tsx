@@ -2,64 +2,82 @@
 
 // ── 「模式契约」的模式选择导航：**一棵竖向的树**（规范 17 §17.2 第③层）。父行 = 输出类别（弱一档、可折叠），子行 = 模式（`aria-checked` 标当前）；
 // 缩进与引导线由 `~/components/ui/tree-rows` 给全（§16.2.4.39，P36 硬闸）。
-// 为什么树（ISSUE #1870）：22 枚模式平铺成 chip 占三四行还折行；折叠三层各归各的出口 —— `useExpansionSet`（状态）/
-// `Disclosure`（交互 + a11y，§16.2.4.13/.17/.39）/ `TreeChildren`（缩进 + 引导线）。默认全部展开；展开集合是本组件自己的交互状态。
+// 模式清单与展示名取生效注册表（含新增 / 改名 / 删除）；新增、删除走就地表单与行内确认，
+// 保存链路收在 controller 里（自动保存到应用本机，开发检出可再写回项目基线）。
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 
 import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
-import { cn } from "~/lib/utils";
+import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 import { Button } from "~/components/ui/button";
-import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { Input } from "~/components/ui/input";
-import { simpleKeyHandler, type SimpleKeyEvent } from "~/components/ui/simple-key-handler";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
-import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { contractModeTree } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
+import type { NewModeArgs } from "../hooks/use-mode-contract-modes";
+import { ModeContractCreateForm } from "./ModeContractCreateForm";
+import { ModeContractDeleteConfirm } from "./ModeContractDeleteConfirm";
+import { ModeContractModeTree } from "./ModeContractModeTree";
+
+/** 模式级增删改的入口组（一处收口，避免导航 props 超过 12 个）。 */
+type ModeNavActions = {
+  busy: boolean;
+  clearError: () => void;
+  error: string | null;
+  onCreate: (args: NewModeArgs) => Promise<boolean>;
+  onDelete: (mode: string) => Promise<boolean>;
+};
 
 export const ModeContractModeNav = ({
   activeMode,
-  storedCustomized,
-  unsavedMode = null,
-  onSelect,
-  usage,
+  contracts,
+  modeActions,
   onBatchApply,
   onBatchReset,
+  onSelect,
+  storedCustomized,
+  unsavedMode = null,
+  usage,
 }: {
   /** 当前选中的模式码（null = 未选）。 */
   activeMode: string | null;
-  /** 批量把当前契约应用到选中的模式（ISSUE #5751）。 */
+  /** 生效注册表（有它时按契约的中文名 / 类别分组，含新增、改名与删除）。 */
+  contracts?: ReadonlyArray<ModeContract>;
+  /** 新增 / 删除模式的动作与反馈。 */
+  modeActions?: ModeNavActions;
+  /** 批量把当前契约应用到选中的模式。 */
   onBatchApply?: (modes: ReadonlyArray<string>) => void;
-  /** 批量还原选中的模式（ISSUE #5751）。 */
+  /** 批量还原选中的模式。 */
   onBatchReset?: (modes: ReadonlyArray<string>) => void;
   /** 选一个模式。 */
   onSelect: (mode: string) => void;
   /** 注册表里已被用户改过的模式（标「已改」）。 */
   storedCustomized: (mode: string) => boolean;
-  /** 有未保存草稿的模式码（null = 没有；ISSUE #3762：左栏标「未保存」）。 */
+  /** 有未保存草稿的模式码（null = 没有）。 */
   unsavedMode?: string | null;
-  /** 每个模式的使用量（ISSUE #5755；与影响面区块同一份数字）。 */
+  /** 每个模式的使用量（与影响面区块同一份数字）。 */
   usage: ReadonlyMap<string, ModeUsage>;
 }) => {
-  /* 类别 → 是否展开。**初始全部展开**（把每个类别先表一次态），收起是「先看别的
+  /* 类别 → 是否展开。初始全部展开（把每个类别先表一次态），收起是「先看别的
      类别」的临时动作，默认折着等于把当前模式藏起来。 */
-  const groups = contractModeTree();
+  const groups = useMemo(() => contractModeTree(contracts), [contracts]);
   const categoryExpansion = useExpansionSet(
-    Object.fromEntries(groups.map((g) => [g.category, true])),
+    Object.fromEntries(contractModeTree().map((g) => [g.category, true])),
   );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "modified" | "used">("all");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const toggleSelected = (code: string) => {
     setSelected((prev) =>
       prev.has(code) ? new Set([...prev].filter((x) => x !== code)) : new Set([...prev, code]),
     );
   };
-  /* 搜索 / 筛选只改「显示哪几行」，不改当前选中模式；清空后恢复整棵树（#5755）。 */
+  /* 搜索 / 筛选只改「显示哪几行」，不改当前选中模式；清空后恢复整棵树。 */
   const shownGroups = useMemo(() => {
     const needle = normalizeNeedle(search);
     return groups
@@ -81,51 +99,38 @@ export const ModeContractModeNav = ({
   const modeOrder = shownGroups.flatMap((group) => group.modes.map((mode) => mode.code));
   const narrowing = normalizeNeedle(search) !== "" || filter !== "all";
   const focusableMode = activeMode ?? modeOrder[0] ?? null;
-  const visibleModeOrder = () =>
-    [...document.querySelectorAll<HTMLElement>('[data-slot="button"][data-mode]')]
-      .filter(
-        (button) =>
-          button.isConnected &&
-          !button.hidden &&
-          button.closest("[hidden]") === null &&
-          button.getAttribute("aria-hidden") !== "true",
-      )
-      .map((button) => button.dataset.mode ?? "");
-  const focusMode = (code: string) => {
-    onSelect(code);
-    document.querySelector<HTMLElement>(`[data-slot="button"][data-mode="${code}"]`)?.focus();
-  };
-  const handleKeyDown = (event: SimpleKeyEvent, current: string) => {
-    const order = visibleModeOrder();
-    const index = order.indexOf(current);
-    if (index === -1) {
-      return;
-    }
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-      nextIndex = (index + 1) % order.length;
-    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-      nextIndex = (index - 1 + order.length) % order.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = order.length - 1;
-    }
-    if (nextIndex === null) {
-      return;
-    }
-    const next = order[nextIndex];
-    if (next === undefined) {
-      return;
-    }
-    focusMode(next);
-  };
 
   return (
-    /* 一排模式里只有一个能选中 —— 单选语义（`role="radiogroup"` / `radio`），
-       与「模型适配」的模型清单同一条契约。折叠与否不改变这一块的职责，
-       所以 `aria-label` 仍是「选择要配置的模式」。 */
     <>
+      {modeActions && (
+        <div className="mb-2">
+          {creating ? (
+            <ModeContractCreateForm
+              busy={modeActions.busy}
+              error={modeActions.error}
+              onCancel={() => {
+                setCreating(false);
+                modeActions.clearError();
+              }}
+              onSubmit={modeActions.onCreate}
+            />
+          ) : (
+            <Button
+              aria-label="新增模式"
+              className="w-full justify-start"
+              onClick={() => {
+                setCreating(true);
+                modeActions.clearError();
+              }}
+              size="sm"
+              variant="outline"
+            >
+              <Plus aria-hidden className="size-4" data-icon="inline-start" />
+              新增模式
+            </Button>
+          )}
+        </div>
+      )}
       <div className="mb-2 flex flex-col gap-1">
         <Input
           aria-label="搜索模式"
@@ -178,114 +183,39 @@ export const ModeContractModeNav = ({
           </Button>
         </div>
       )}
-      <div aria-label="选择要配置的模式" className="mb-3" role="radiogroup">
-        {shownGroups.map((group) => {
-          /* 搜索 / 筛选时强制展开命中的类别，否则命中项藏在折叠组里看不见。 */
-          const open = narrowing || categoryExpansion.isExpanded(group.category);
-          return (
-            <Disclosure
-              /* 类别父行吸顶（ISSUE #5622）：长类别的模式清单滚下去之后，仍看得出
-               这一片模式属于哪一类。底色取页面底（左栏 `nav` 自己是滚动容器，
-               页面底是 `bg-canvas`），否则滚过去的模式行会从标签下面透出来。 */
-              className={cn(
-                stickyTreeHeaderClass(0, "bg-surface-1"),
-                "hover:text-ink mb-3 gap-1 px-2 text-sm font-semibold",
-              )}
-              key={group.category}
-              marker="caret"
-              onOpenChange={() => {
-                categoryExpansion.toggle(group.category);
-              }}
-              /* 受控：展开态就是**哪些类别折着**这份集合（§16.2.4.17）。
-               交给基元的那部分只有「父行怎么折」——`aria-expanded` /
-               `aria-controls` / 键盘 / `hidden="until-found"` 都在它里头。 */
-              open={open}
-              /* 折起来时那一摞走 `TreeChildren`（缩进档 + 引导线一处给全，
-               §16.2.4.39）；`data-category` 是给用例锚「哪一类」的记号。 */
-              panelClassName="mb-3"
-              trigger={
-                <span className="flex min-w-0 flex-1" data-category={group.category}>
-                  <TruncatedText className="text-ink min-w-0 flex-1 truncate">
-                    {group.label}
-                  </TruncatedText>
-                </span>
-              }
-            >
-              <TreeChildren className="flex flex-col gap-0.5" depth={1}>
-                {group.modes.map((t) => {
-                  const active = activeMode === t.code;
-                  const customized = storedCustomized(t.code);
-                  const unsaved = unsavedMode === t.code;
-                  const used = usage.get(t.code);
-                  const useCount = (used?.workflows ?? 0) + (used?.models ?? 0);
-                  return (
-                    <Button
-                      aria-checked={active}
-                      className={cn(
-                        "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
-                        /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）。 */
-                        active
-                          ? "u-selection text-ink hover:bg-subtle"
-                          : "text-ink-muted hover:text-ink",
-                        selected.has(t.code) && "ring-primary/60 ring-1",
-                      )}
-                      /* `data-mode` 是给用例锚「这一行是哪条模式」的记号（按可访问名
-                       找会随文案变，code 才是身份）。 */
-                      data-mode={t.code}
-                      key={t.code}
-                      onClick={(event) => {
-                        if (event.ctrlKey || event.metaKey || event.shiftKey) {
-                          toggleSelected(t.code);
-                          return;
-                        }
-                        onSelect(t.code);
-                        setSelected(new Set());
-                      }}
-                      {...simpleKeyHandler(
-                        ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
-                        (event) => {
-                          handleKeyDown(event, t.code);
-                        },
-                      )}
-                      // `data-mode` / `data-slot` 供键盘事件按 DOM 读取，不写入 render-time ref。
-                      role="radio"
-                      tabIndex={focusableMode === t.code ? 0 : -1}
-                      variant="ghost"
-                    >
-                      <TruncatedText className="min-w-0 flex-1 truncate text-left">
-                        {t.label}
-                      </TruncatedText>
-                      {customized && (
-                        <span
-                          className={cn(
-                            "text-2xs shrink-0",
-                            active ? "text-primary-strong/70" : "text-ink-fainter",
-                          )}
-                        >
-                          已改
-                        </span>
-                      )}
-                      {/* 未保存（ISSUE #3762）：草稿相对生效值有改动、还没落盘。
-                        与「已改」（相对项目默认）是两件事，各自表达。 */}
-                      {unsaved && (
-                        <span className="text-warning-strong text-2xs shrink-0">未保存</span>
-                      )}
-                      {useCount > 0 && (
-                        <span
-                          className="text-ink-muted text-2xs shrink-0 tabular-nums"
-                          data-usage={`${used?.workflows ?? 0} 条工作流 · ${used?.models ?? 0} 个模型`}
-                        >
-                          {useCount}
-                        </span>
-                      )}
-                    </Button>
-                  );
-                })}
-              </TreeChildren>
-            </Disclosure>
-          );
-        })}
-      </div>
+      <ModeContractModeTree
+        activeMode={activeMode}
+        categoryExpansion={categoryExpansion}
+        focusableMode={focusableMode}
+        groups={shownGroups}
+        narrowing={narrowing}
+        onDelete={modeActions ? (mode) => setConfirmDelete(mode) : undefined}
+        onSelect={(code) => {
+          onSelect(code);
+          setSelected(new Set());
+        }}
+        onToggleSelected={toggleSelected}
+        selected={selected}
+        storedCustomized={storedCustomized}
+        unsavedMode={unsavedMode}
+        usage={usage}
+      />
+      {confirmDelete !== null && modeActions && (
+        <ModeContractDeleteConfirm
+          busy={modeActions.busy}
+          contracts={contracts}
+          error={modeActions.error}
+          mode={confirmDelete}
+          onCancel={() => {
+            setConfirmDelete(null);
+            modeActions.clearError();
+          }}
+          onConfirm={(mode) => {
+            setConfirmDelete(null);
+            void modeActions.onDelete(mode);
+          }}
+        />
+      )}
     </>
   );
 };

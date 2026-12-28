@@ -1,15 +1,10 @@
-// ── 开发检出的「交回代码库」出口（ISSUE #5879）──────────────────────────
-// 入库的 `mode-contract-defaults.json` 运行期只读（ISSUE #5001）—— 那条纪律本身
-// 不改：进程不去写 `src/**`。但开发检出里改完契约之后，「把这份基线交回代码库」
-// 这件事仍然要做，而此前它唯一的走法是手改 JSON 再提 PR，凭记忆抄一遍完整基线。
-// 这里给的是那一半：把当前生效注册表压成入库文件该有的全文，由人复制 / 下载后
-// 随一次提交回库。纯函数、零 IO —— 落盘与提交都留在人手里。
+// ── 开发检出的「交回代码库」出口 ──────────────────────────────────────
+// 入库的 `mode-contract-defaults.json` 只在开发检出里经显式「保存到代码库」
+// 动作写回（`mode-contract.server.ts` 的 `saveModeContractDefaults`），提交仍走人。
+// 这里给的是纯函数那一半：把当前生效注册表压成入库文件该有的全文，并算出与
+// 基线之间的差异（含新增、改名、删除），供界面复制 / 下载 / 写回共用。
 
-import {
-  ALL_CONTRACT_MODES,
-  configuredModeContracts,
-  modeContractSignature,
-} from "./model-mode-contract";
+import { configuredModeContracts, modeContractSignature } from "./model-mode-contract";
 import type { ModeContract } from "./model-mode-contract";
 
 /** 有效契约里 `undefined` 的 `required` 是「没配过、走内置默认」—— 入库文件不写
@@ -28,20 +23,32 @@ function toEntryShape(contracts: ReadonlyArray<ModeContract>): Array<ModeContrac
 
 /** 入库基线文件的全文（形如 `mode-contract-defaults.json` 的 2 空格缩进 + 末尾换行）。
  *
- *  基准是**已编译进包的那份**（`configuredModeContracts()` 的缺省入参）——
- *  与 `MODE_CONTRACT_DEFAULTS_REL_PATH` 指向同一个文件，所以这份全文覆盖过去
- *  就是在改基线，不会把别的模式漏掉：全部生成类模式都在，缺项由推导兜底补齐。 */
+ *  直接由**当前生效注册表**生成：新增模式、改名、删除模式都按界面所见落进基线，
+ *  不再按静态工作流类型表补齐或复活已删模式。 */
 export function projectDefaultsJsonFile(effective: ReadonlyArray<ModeContract>): string {
-  return `${JSON.stringify(configuredModeContracts(ALL_CONTRACT_MODES, toEntryShape(effective)), null, 2)}\n`;
+  return `${JSON.stringify(toEntryShape(effective), null, 2)}\n`;
+}
+
+/** 生效注册表与基线的差异（含改名、改口、新增与删除），界面据此说「几条待写回」。 */
+export function defaultsDiffAgainst(
+  effective: ReadonlyArray<ModeContract>,
+  baseline: ReadonlyArray<ModeContract> = configuredModeContracts(),
+): { changed: Array<ModeContract>; deleted: Array<string> } {
+  const byMode = new Map(baseline.map((c) => [c.mode, c]));
+  const live = new Set(effective.map((c) => c.mode));
+  return {
+    changed: effective.filter((contract) => {
+      const base = byMode.get(contract.mode);
+      return !base || modeContractSignature(base) !== modeContractSignature(contract);
+    }),
+    deleted: baseline.flatMap((c) => (live.has(c.mode) ? [] : [c.mode])),
+  };
 }
 
 /** 生效注册表里与入库基线**不同**的模式（界面据此说「这次要带几条回去」）。 */
 export function changedAgainstDefaults(
   effective: ReadonlyArray<ModeContract>,
+  baseline: ReadonlyArray<ModeContract> = configuredModeContracts(),
 ): Array<ModeContract> {
-  const baseline = new Map(configuredModeContracts().map((c) => [c.mode, c]));
-  return effective.filter((contract) => {
-    const base = baseline.get(contract.mode);
-    return !base || modeContractSignature(base) !== modeContractSignature(contract);
-  });
+  return defaultsDiffAgainst(effective, baseline).changed;
 }
