@@ -190,6 +190,13 @@ describe("isKeepAliveDead — 保活死亡判决", () => {
   });
 });
 
+/* ComfyUI 新版 comfy_kitchen 的可选后端探测 INFO 行（实测原文）：
+ * triton / torch_npu 不可用是正常降级，eager / cuda 后端仍可用，进程并未崩溃。 */
+const OPTIONAL_BACKEND_PROBE_LINES = [
+  "[INFO] Found comfy_kitchen backend triton: {'available': False, 'disabled': True, 'unavailable_reason': \"ImportError: No module named 'triton'\", 'capabilities': []}",
+  "[INFO] Found comfy_kitchen backend ascend: {'available': False, 'disabled': False, 'unavailable_reason': \"torch-npu is not installed: No module named 'torch_npu'\", 'capabilities': []}",
+];
+
 describe("buildEarlyExitDetail — 进程秒退文案", () => {
   it("输出里有 No module named 'X' → 给出「缺依赖 + 该动哪个环境」的可行动提示", () => {
     const detail = buildEarlyExitDetail([
@@ -199,6 +206,13 @@ describe("buildEarlyExitDetail — 进程秒退文案", () => {
     expect(detail).toContain("No module named 'torch'");
     expect(detail).toContain("comfyuiPath");
     expect(extractMissingModule(["ModuleNotFoundError: No module named 'torch'"])).toBe("torch");
+  });
+
+  it("comfy_kitchen 可选后端的 No module named 探测行不误报为缺依赖", () => {
+    expect(extractMissingModule(OPTIONAL_BACKEND_PROBE_LINES)).toBeNull();
+    const detail = buildEarlyExitDetail(OPTIONAL_BACKEND_PROBE_LINES);
+    expect(detail).not.toContain("No module named");
+    expect(detail).toContain("启动后立即退出");
   });
 
   it("无缺依赖特征 → 退回通用提示并指向日志文件", () => {
@@ -249,6 +263,25 @@ describe("diagnoseComfyStartupFailure — 从启动输出识别根因", () => {
     ]);
     expect(diag).toContain("pip/uv");
     expect(diag).not.toContain("No module named");
+  });
+
+  it("comfy_kitchen 可选后端探测行不误报「缺 triton」", () => {
+    expect(
+      diagnoseComfyStartupFailure([
+        ...OPTIONAL_BACKEND_PROBE_LINES,
+        "[INFO] Using pytorch attention",
+      ]),
+    ).toBeNull();
+  });
+
+  it("可选后端探测行与真实 ModuleNotFoundError 同在时仍认出真缺依赖", () => {
+    const diag = diagnoseComfyStartupFailure([
+      ...OPTIONAL_BACKEND_PROBE_LINES,
+      "Traceback (most recent call last):",
+      "ModuleNotFoundError: No module named 'safetensors'",
+    ]);
+    expect(diag).toContain("No module named 'safetensors'");
+    expect(diag).not.toContain("triton");
   });
 
   it("普通启动输出识别不出 → 返回 null（caller 回落固定文案）", () => {

@@ -13,9 +13,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  KEEPALIVE_APP_HEADER,
+  KEEPALIVE_SUPPLEMENT_HEADER,
   RUNTIME_LOG_SOURCES,
   compareRuntimeLogFiles,
+  composeKeepAliveSupplement,
+  hasFollowedKeepAliveOutput,
   legacyRuntimeLogFileName,
+  parseKeepAliveRedirectNames,
   parseLaunchStamp,
   parseRuntimeLogFileName,
   runtimeLogFileLabel,
@@ -214,5 +219,69 @@ describe("parseLaunchStamp（launcher → dev server 的名字戳）", () => {
     ]) {
       expect(parseLaunchStamp(bad)).toBeNull();
     }
+  });
+});
+
+/* ── 保活移交：从 runtime 正文接回 keepalive 真实输出 ─────────────────── */
+describe("parseKeepAliveRedirectNames（保活会话登记的重定向路径）", () => {
+  const runtimeText = [
+    "2026-12-28 14:39:48 ▶ ComfyUI 启动会话",
+    "2026-12-28 14:39:48 [keepAlive-spawn] 完整输出重定向：" +
+      "G://ComfyAPP//log//current//services//comfyui-keepalive-2026-12-28-14-39-48.out.log 与 " +
+      "G://ComfyAPP//log//current//services//comfyui-keepalive-2026-12-28-14-39-48.err.log",
+    "2026-12-28 14:39:48 ComfyUI 正在启动中，等待就绪…",
+  ].join("\n");
+
+  it("解析出 out / err 的文件名（不带绝对路径）", () => {
+    expect(parseKeepAliveRedirectNames(runtimeText)).toEqual({
+      out: "comfyui-keepalive-2026-12-28-14-39-48.out.log",
+      err: "comfyui-keepalive-2026-12-28-14-39-48.err.log",
+    });
+  });
+
+  it("无重定向登记行 → null（bound 模式 / 非本应用拉起）", () => {
+    expect(parseKeepAliveRedirectNames("ComfyUI 正在启动中，等待就绪…")).toBeNull();
+  });
+});
+
+describe("hasFollowedKeepAliveOutput（等待循环是否已跟进输出）", () => {
+  it("有 [out] / [err] 跟进行 → true（正文已有输出，不再重复附加）", () => {
+    expect(
+      hasFollowedKeepAliveOutput("2026-12-28 14:11:01 [err] \u001b[32m[INFO]\u001b[0m boot"),
+    ).toBe(true);
+    expect(hasFollowedKeepAliveOutput("2026-12-28 14:11:01 [out] ** Platform: Windows")).toBe(true);
+  });
+
+  it("只有启动命令与等待就绪行 → false（保活移交，需接回 keepalive 输出）", () => {
+    expect(hasFollowedKeepAliveOutput("2026-12-28 14:39:48 ComfyUI 正在启动中，等待就绪…")).toBe(
+      false,
+    );
+  });
+});
+
+describe("composeKeepAliveSupplement（保活输出拼到正文后）", () => {
+  it("两段各带彩色段头、空行分隔，并保留文件名标签", () => {
+    const out = composeKeepAliveSupplement("启动命令\n", [
+      { name: "comfyui-keepalive-x.out.log", text: "banner\n" },
+      { name: "comfyui-keepalive-x.err.log", text: "Starting server\n" },
+    ]);
+    expect(out).toContain(KEEPALIVE_APP_HEADER);
+    expect(out).toContain(KEEPALIVE_SUPPLEMENT_HEADER);
+    /* 应用段头在 ComfyUI 段头之前，中间空行分隔 */
+    expect(out.indexOf(KEEPALIVE_APP_HEADER)).toBeLessThan(
+      out.indexOf(KEEPALIVE_SUPPLEMENT_HEADER),
+    );
+    expect(out).toContain("启动命令");
+    expect(out).toContain("[comfyui-keepalive-x.out.log]\nbanner");
+    expect(out).toContain("[comfyui-keepalive-x.err.log]\nStarting server");
+    /* 段头经 wrapAnsi 着色，面板据此渲染成醒目的带色粗体 */
+    expect(KEEPALIVE_APP_HEADER).toBe("\u001b[36;1m━━━ 应用启动日志 · 本应用拉起过程 ━━━\u001b[0m");
+    expect(KEEPALIVE_SUPPLEMENT_HEADER).toBe(
+      "\u001b[35;1m━━━ ComfyUI 自身输出 · comfyui-keepalive-*.log ━━━\u001b[0m",
+    );
+  });
+
+  it("无附加片段时原样返回（不套段头，避免扰动普通启动日志）", () => {
+    expect(composeKeepAliveSupplement("启动命令\n", [])).toBe("启动命令\n");
   });
 });
