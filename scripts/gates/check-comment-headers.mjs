@@ -58,7 +58,7 @@ function asList(json) {
 /**
  * 扫 open 单子与 open PR 的正文署名形状。
  *
- * @param {{run:(cmd:string,args:string[])=>any, slug:string, pages?:number, pageSize?:number}} ctx
+ * @param {{run:(cmd:string,args:string[])=>any, slug:string, pages?:number | undefined, pageSize?:number | undefined}} ctx
  * @returns {{ran:boolean, rows:{kind:string,number:string,title:string,shape:string}[]}}
  *   `ran=false` 表示**一次列表都没读到**（那是「没审」，不是「审过且干净」）
  */

@@ -42,7 +42,7 @@ export function tokenConfigPaths(env = process.env, platform = process.platform)
 
 /**
  * @param {string[]} paths
- * @param {{readFileSync?: (path: string, encoding: BufferEncoding) => string | Buffer}} [io]
+ * @param {{readFileSync?: ((path: string, encoding: BufferEncoding) => string | Buffer) | undefined}} [io]
  */
 export function readTokenFromConfigFiles(paths, io = {}) {
   const readFileSync = io.readFileSync ?? fs.readFileSync;

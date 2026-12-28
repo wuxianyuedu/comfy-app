@@ -37,7 +37,7 @@ import { MIN_TARGET_PX } from "./screen-render-probes.mjs";
  * @property {string} [html] 命中元素的外层标签（截断过的原文）
  * @property {"control" | "container"} [kind] 焦点环候选：控件，还是带 tabindex 的容器
  * @property {string} [tag] 命中元素的标签名
- * @property {string} [shot] 焦点环候选的聚焦态截图落点（相对仓库根）
+ * @property {string | undefined} [shot] 焦点环候选的聚焦态截图落点（相对仓库根）
  */
 
 /**

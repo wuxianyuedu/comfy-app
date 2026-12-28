@@ -375,7 +375,7 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
  * 「这条回调属于哪张 PR」只能点进去看。标题拼得出来就送、拼不出来（PR 标题缺席）
  * **一个 `title` 键都不多写**，回落平台缺省。
  *
- * @param {{pr: string, sha: string, verdict: string, title?: string}} ctx
+ * @param {{pr: string, sha: string, verdict: string, title?: string | undefined}} ctx
  * @returns {{url: string, init: {method: string, headers: Record<string, string>, body: string}}}
  */
 export function startBuildRequest({ pr, sha, verdict, title = "" }) {
@@ -412,7 +412,7 @@ export function startBuildRequest({ pr, sha, verdict, title = "" }) {
  * 平台信封上的 HTTP 200 与「这一跑真起来了」毫无关系，`cnb` CLI 认不出的子命令
  * 也会退 0 打 usage（§13.6）。所以 sn 是唯一的在场证明：取不到 ⇒ 没发出去。
  *
- * @param {{ctx: {endpoint: string, repo: string, token: string, sha: string, pr: string, verdict: string, title?: string}, fetchImpl?: FetchLike, log: (line: string) => void}} io
+ * @param {{ctx: {endpoint: string, repo: string, token: string, sha: string, pr: string, verdict: string, title?: string | undefined}, fetchImpl?: FetchLike | undefined, log: (line: string) => void}} io
  * @returns {Promise<string | null>} 构建号；没发出去时 null
  */
 export async function sendCallback({ ctx, fetchImpl = fetch, log }) {

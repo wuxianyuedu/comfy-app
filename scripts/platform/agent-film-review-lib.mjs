@@ -59,7 +59,6 @@ export function buildReviewCall(opts) {
     return {
       method: "GET",
       url: `${base}/api/trpc/workshop.scriptRevisions?input=${input}`,
-      body: undefined,
     };
   }
   /** @type {{proc: string, json: Record<string, unknown>}} */

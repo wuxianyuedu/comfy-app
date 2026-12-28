@@ -45,10 +45,10 @@ import { SHELL_INPUT_RE } from "../gates/shell-gate.mjs";
  * 判这次改动命没命中壳输入。任何读数拿不全都折成「要装」（fail-open，见文件头）。
  *
  * @param {{
- *   env?: Record<string, string | undefined>,
- *   log?: (s: string) => void,
- *   runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string},
- *   fallbackRef?: string | null,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   log?: ((s: string) => void) | undefined,
+ *   runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined,
+ *   fallbackRef?: string | null | undefined,
  * }} [deps] env 供 changed-scope 读 `CNB_PULL_REQUEST_TARGET_SHA` / `CNB_COMMIT`；
  *   runGit / fallbackRef 是测试注入口（不传 = 真 git、真兜底）；用例不碰真机。
  * @returns {{shell: boolean, total: number, hits: string[], via: string}}
@@ -96,10 +96,10 @@ export function shellFace({
  * workflow 步骤入口：打读数 + 写 `$GITHUB_OUTPUT`，**恒退 0**（fail-open 见文件头）。
  *
  * @param {{
- *   env?: Record<string, string | undefined>,
- *   log?: (s: string) => void,
- *   runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string},
- *   fallbackRef?: string | null,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   log?: ((s: string) => void) | undefined,
+ *   runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined,
+ *   fallbackRef?: string | null | undefined,
  * }} [deps]
  * @returns {number} 恒 0
  */

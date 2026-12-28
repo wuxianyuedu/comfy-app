@@ -61,7 +61,7 @@ export function relayIdentityReadout(c) {
  * `headSha` 是**源分支头**（自动档 `client_payload.cnb_commit`，可缺席）：marker 的
  * `sha=` 恒绑预合并 sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 ——
  * 两个 sha 都写上，本地按任一命中即可认领（缺席时整个字段不写，旧 marker 逐字不变）。
- * @param {{pr:string, runId:string, sha:string, headSha?:string, jobs:number, bytes:number, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, jobs:number, bytes:number, scope?:string|undefined}} c
  * @returns {string} 一行 HTML 注释 marker
  */
 export function relayMarkerLine(c) {
@@ -222,7 +222,7 @@ function redSection(redJobs, digest, hasLog) {
 /**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string|undefined, logText?:string|undefined, jobResults?:string|undefined, onDemand?:boolean|undefined}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
@@ -277,7 +277,7 @@ export function mergeRelayDescription(previous, block) {
  * 失败点清单）+ 一行取回出口，附件链给要看全量的人。解释性长文（判决/送达）不占篇幅。
  * 摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string|undefined, onDemand?:boolean|undefined, scope?:string|undefined, logText?:string|undefined}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {

@@ -126,7 +126,7 @@ export const REMOTE_REF_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
  * @property {string[]} unresolved 两个构造点都必带（`unresolvableDeclaredDeps()` 给的是数组，
  *   没有就是空数组），所以这条是**必填**而不是可选 —— 写成可选会让下面那句
  *   `drift.unresolved.join(…)` 报「possibly undefined」，而它永远不可能缺
- * @property {import("../lockfile/lock-diff.d.mts").LockDiff | null} [diff]
+ * @property {import("../lockfile/lock-diff.d.mts").LockDiff | null | undefined} [diff]
  */
 
 /**

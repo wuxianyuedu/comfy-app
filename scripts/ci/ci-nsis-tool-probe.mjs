@@ -183,7 +183,7 @@ export function sameWindowsPath(a, b) {
  * 自托管节点上装的是 Windows PowerShell 5.1，名字是 `powershell`）。
  *
  * @param {string} script
- * @param {{run?: (cmd: string, args: string[]) => {status: number | null, stdout?: string, stderr?: string, error?: Error | null}}} [io]
+ * @param {{run?: ((cmd: string, args: string[]) => {status: number | null, stdout?: string, stderr?: string, error?: Error | null}) | undefined}} [io]
  * @returns {{ok: boolean, data: Record<string, unknown> | null, detail: string}}
  */
 export function readProbe(script, io = {}) {

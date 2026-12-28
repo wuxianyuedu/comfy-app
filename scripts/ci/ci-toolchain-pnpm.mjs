@@ -204,11 +204,11 @@ export function findPnpm({
  * 与 `pythonForensics` 同口径：`PATH` 条目 + 每个候选落点的命中情况。
  *
  * @param {{
- *   platform?: NodeJS.Platform,
- *   env?: Record<string, string | undefined>,
- *   isFile?: (p: string) => boolean,
- *   tried?: string[],
- *   hostFound?: boolean,
+ *   platform?: NodeJS.Platform | undefined,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   isFile?: ((p: string) => boolean) | undefined,
+ *   tried?: string[] | undefined,
+ *   hostFound?: boolean | undefined,
  * }} [options]
  * @returns {string[]}
  */
