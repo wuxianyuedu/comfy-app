@@ -11,7 +11,7 @@ import {
 } from "~/lib/media/size-presets";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { durationValueFor, negativeAsPositiveText } from "./workflow-encapsulation-duration";
+import { durationValueFor } from "./workflow-encapsulation-duration";
 import { assignLoraContractValues } from "./workflow-encapsulation-loras";
 import type { WorkshopExposedValues } from "./workflow-encapsulation-types";
 
@@ -29,10 +29,16 @@ export type ToContractValuesArgs = {
   warnings: Array<string>;
 };
 
-function foldNegativeWhenUnlanded(
+/** 负向词的去向：
+ *  - 有负向口（`resolved.negative` 有线）→ 原样落到负向口；
+ *  - 没有负向口（模型 / 工作流不接负向条件）→ 丢掉负面词，在 `warnings` 里说明「未生效」：
+ *    扩散模型的文本编码器不吃「无X」式否定，把它折进正向词等于主动喂进要避开的 token；
+ *  - 正向词自己也没落点时不动 `out.negative`，由 `unmatched` 如实报「负向提示词」未落（不静默丢）。 */
+function dropNegativeWhenUnlanded(
   out: Record<string, unknown>,
   values: WorkshopExposedValues,
   resolved: Record<string, string | null>,
+  warnings: Array<string>,
 ): void {
   const negative = values.negativePrompt?.trim() ?? "";
   const negativeLands = typeof resolved.negative === "string" && resolved.negative !== "";
@@ -40,13 +46,11 @@ function foldNegativeWhenUnlanded(
   if (negative === "" || negativeLands || !promptLands) {
     return;
   }
-  const folded = negativeAsPositiveText(negative);
-  if (folded === "") {
-    return;
-  }
   delete out.negative;
-  const base = typeof out.prompt === "string" ? out.prompt : "";
-  out.prompt = base === "" ? folded : `${base}，${folded}`;
+  const count = negative.split(/[，,、;；\n]/).filter((item) => item.trim() !== "").length;
+  warnings.push(
+    `负向词未生效：当前工作流没有负向输入口，${count} 项负面词已丢弃（不会进入正向提示词）`,
+  );
 }
 
 function assignFramesAndReferences(
@@ -111,7 +115,7 @@ export function toContractValues(args: ToContractValuesArgs): Record<string, unk
   if (values.negativePrompt !== undefined) {
     out.negative = values.negativePrompt;
   }
-  foldNegativeWhenUnlanded(out, values, resolved);
+  dropNegativeWhenUnlanded(out, values, resolved, warnings);
   if (values.size !== undefined) {
     out.size = sizeSpecToWxH(normalizeSizeSpec(values.size), sceneFromMode(mode), table);
   }

@@ -163,7 +163,7 @@ export function registerReviewTools(
     {
       title: "重出单镜",
       description:
-        "评审不合格后重出一个镜头：mode=gacha 同提示词换种子重出；mode=reprompt 据评审意见改写提示词（或用 newPrompt）后重出。两者都会把镜头退回并让 rev 自增（与界面同一份），是否立即重跑由后续 run/生图决定。",
+        "评审不合格后重出一个镜头：mode=gacha 同提示词换种子重出；mode=reprompt 据评审意见改写提示词（或用 newPrompt）后重出。两者都会把镜头退回、清掉已存种子并让 rev 自增（与界面同一份）——下一次生图按新 rev 派生不同的种子，是否立即重跑由后续 run/生图决定。",
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
         shotId: z.string().describe("镜头 id"),

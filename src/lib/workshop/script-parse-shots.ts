@@ -1,7 +1,7 @@
 // ── 剧本 → 场景行 / 分镜草稿 + LLM 提取通道（#6444 从 script-parse.ts 拆出）──
 // 纯函数。依赖角色侧（script-parse-characters）的 asStr 与类型契约。
 import type { LLMMessage } from "~/lib/llm/types";
-import { matchSceneHeading } from "./script-parser";
+import { extractLocationTime, matchSceneHeading } from "./script-scene-parse";
 import { matchCharacterNames } from "./script-parse-characters";
 import {
   buildStoryboardScriptMessages,
@@ -11,49 +11,8 @@ import {
 } from "./storyboard-prompt";
 import type { ParsedShotDraft, ShotEntry } from "./script-parse-characters";
 
-/* 场景标题识别与切块已收口到 `script-parser`，这里按原路径转出。 */
-export { matchSceneHeading, type SceneHeadingInfo } from "./script-parser";
-
-const TIME_WORDS_RE =
-  /(?<time>清晨|早晨|早上|上午|中午|正午|午后|下午|黄昏|傍晚|晚上|夜晚|夜里|深夜|午夜|凌晨|黎明|白天|月夜)/;
-
-/** 从场景标题尾部提取地点/时间:优先「地点(时间)」括号,其次时间词扫描 */
-function extractLocationTime(marker: string, tailRaw: string): { location: string; time: string } {
-  const tail = tailRaw.trim();
-  if (!tail) {
-    return { location: normalizeLocation(marker, ""), time: "" };
-  }
-
-  const paren = /[(（](?<time>[^()（）]*)[)）]\s*$/.exec(tail);
-  if (paren) {
-    const maybeTime = (paren.groups?.time ?? "").trim();
-    const loc = tail
-      .slice(0, paren.index)
-      .trim()
-      .replace(/[.。、,，:：\-–—\s]+$/, "");
-    if (maybeTime) {
-      return { location: normalizeLocation(marker, loc), time: maybeTime };
-    }
-  }
-  const t = TIME_WORDS_RE.exec(tail);
-  const time = t?.groups?.time;
-  if (t && time !== undefined) {
-    const loc = (tail.slice(0, t.index) + tail.slice(t.index + time.length))
-      .trim()
-      .replace(/^[.。、,，:：\-–—\s]+/, "")
-      .replace(/[.。、,，:：\-–—\s]+$/, "");
-    return { location: normalizeLocation(marker, loc), time };
-  }
-  return { location: normalizeLocation(marker, tail), time: "" };
-}
-
-function normalizeLocation(marker: string, loc: string): string {
-  const l = loc.trim();
-  if (!marker) {
-    return l;
-  }
-  return l ? `${marker}·${l}` : marker;
-}
+/* 场景标题识别与切块已收口到 `script-scene-parse`，这里按原路径转出。 */
+export { matchSceneHeading, type SceneHeadingInfo } from "./script-scene-parse";
 
 const ACTION_LINE_RE = /^\*{0,2}[Δ△▲]\s*(?<action>.+?)\*{0,2}$/;
 /** 台词行:「V1 小满:台词」「V12:旁白」——V 后必须跟数字,避免误伤英文单词 */

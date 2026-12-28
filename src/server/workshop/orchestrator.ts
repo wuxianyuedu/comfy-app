@@ -22,7 +22,6 @@ import {
   type RunStartInput,
 } from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async/async-action";
-import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
   buildExtractCharactersMessages,
   buildExtractShotsMessages,
@@ -44,6 +43,7 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
+  parseScriptScenesFor,
   rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
@@ -317,21 +317,18 @@ async function generateScriptImpl(id: string, force = false) {
       sceneCount: state.scenes.length,
       scenes: state.scenes,
       skipped: true,
+      parseWarnings: [],
     };
   }
   const cfg = await getWorkshopLLMConfig();
   const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
-  const scenes = parseIdeaToScenes(script, {
-    title: state.meta.title,
-    type: state.meta.type,
-    tone: state.meta.tone,
-    logline: state.meta.logline,
-  });
+  const parsed = parseScriptScenesFor(state.meta, script);
+  const scenes = parsed.scenes;
   state.meta = { ...state.meta, scriptMarkdown: script };
   state.scenes = scenes;
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
-  return { script, sceneCount: scenes.length, scenes };
+  return { script, sceneCount: scenes.length, scenes, parseWarnings: parsed.warnings };
 }
 
 export async function generateScript(id: string, force = false) {
@@ -343,13 +340,11 @@ export async function generateScript(id: string, force = false) {
 async function setScriptImpl(id: string, markdown: string, parse = true) {
   const { state, baseline } = await load(id);
   state.meta = { ...state.meta, scriptMarkdown: markdown };
+  let parseWarnings: Array<string> = [];
   if (parse) {
-    state.scenes = parseIdeaToScenes(markdown, {
-      title: state.meta.title,
-      type: state.meta.type,
-      tone: state.meta.tone,
-      logline: state.meta.logline,
-    });
+    const parsed = parseScriptScenesFor(state.meta, markdown);
+    state.scenes = parsed.scenes;
+    parseWarnings = parsed.warnings;
   }
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
@@ -357,6 +352,7 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
     scriptLength: markdown.length,
     sceneCount: state.scenes.length,
     scenes: state.scenes,
+    parseWarnings,
   };
 }
 

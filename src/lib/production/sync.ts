@@ -190,8 +190,19 @@ export function applyShotGeneration(
   return hit ? next : shots;
 }
 
+/** 清掉镜头 `params` 里的已存种子：gacha 重出要换种子，下次取种子按新的 `rev` 重新派生
+ *  （`resolveShotSeed` 的派生把 `rev` 算进去）。其它参数（尺寸等）原样保留；清空了就返回 undefined。 */
+function withoutShotSeed(params: unknown): unknown {
+  if (!isRecord(params) || !("seed" in params)) {
+    return params;
+  }
+  const entries = Object.entries(params).filter(([key]) => key !== "seed");
+  return entries.length === 0 ? undefined : Object.fromEntries(entries);
+}
+
 /** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频、状态回落 idle、
- *  并把 `rev` 自增，作为「用户改过」的显式信号 —— run 规划器据此把该镜重新纳入待办、只重做它。
+ *  `rev` 自增并清掉 `params.seed` —— rev 是「用户改过」的显式信号（run 规划器据此把该镜重新纳入
+ *  待办、只重做它），清种子则让重出真的换一张（同提示词、不同种子）。
  *  作用于 production/draft 的 shots（unknown 记录）。无命中 → 原样返回入参引用。 */
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
@@ -205,6 +216,7 @@ export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unkn
       ...raw,
       imageUrl: undefined,
       clipUrl: undefined,
+      params: withoutShotSeed(raw.params),
       status: "idle",
       clipStatus: "idle",
       rev: rev + 1,

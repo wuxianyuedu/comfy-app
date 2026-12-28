@@ -5,7 +5,14 @@
 import { describe, expect, it } from "vitest";
 
 import { stableShotSeed } from "~/lib/film/shot-consistency";
-import { planCharacterImage, planShotImage, shotPromptBase } from "./shot-media-plan";
+import { isRecord } from "~/lib/is-record";
+import { applyShotRedo } from "~/lib/production/sync";
+import {
+  planCharacterImage,
+  planShotImage,
+  resolveShotSeed,
+  shotPromptBase,
+} from "./shot-media-plan";
 import { characterSchema, shotSchema } from "./types";
 
 const character = characterSchema.parse({
@@ -99,6 +106,34 @@ describe("planShotImage", () => {
         sceneId: withoutSeed.sceneId,
       }),
     );
+  });
+
+  it("gacha 重出换种子：applyShotRedo 清掉已存种子并 rev 自增 ⇒ 下一次计划拿到不同种子", () => {
+    const before = planShotImage(shot, [character], meta).seed;
+    expect(before).toBe(77);
+    const redone = applyShotRedo([shot], shot.id)[0];
+    if (!isRecord(redone)) {
+      throw new Error("applyShotRedo 应返回镜头记录");
+    }
+    const nextShot = {
+      characterIds: shot.characterIds,
+      params: redone.params,
+      rev: typeof redone.rev === "number" ? redone.rev : 0,
+      sceneHeading: shot.sceneHeading,
+      sceneId: shot.sceneId,
+    };
+    const after = resolveShotSeed(nextShot);
+    expect(after).not.toBe(before);
+    expect(after).toBe(
+      stableShotSeed({
+        characterIds: shot.characterIds,
+        rev: 1,
+        sceneHeading: shot.sceneHeading,
+        sceneId: shot.sceneId,
+      }),
+    );
+    /* 连续两次退回（rev 1 → 2）同样换新种子：同一镜连续 gacha 的种子互不相同。 */
+    expect(resolveShotSeed({ ...nextShot, params: undefined, rev: 2 })).not.toBe(after);
   });
 });
 
