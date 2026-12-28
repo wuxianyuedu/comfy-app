@@ -1,14 +1,23 @@
 // agent:codefilm CLI 单测：子命令解析 / 调用构造 / 退出码 / 帮助旗标对账。
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { HELP } from "../scripts/platform/agent-codefilm.mjs";
+import { HELP, main } from "../scripts/platform/agent-codefilm.mjs";
 import {
+  buildCodeFilmCancelCall,
+  buildCodeFilmGenerateCall,
+  buildCodeFilmResultCall,
   buildCodeFilmStartCall,
   buildCodeFilmStatusCall,
+  buildCodeFilmValidateCall,
   codeFilmExitCode,
+  ensureFailureCode,
+  formatCodeFilmCancel,
+  formatCodeFilmResult,
+  formatCodeFilmStart,
   formatCodeFilmStatus,
+  formatCodeFilmValidate,
   parseCodeFilmArgs,
   validateCodeFilmArgs,
 } from "../scripts/platform/agent-codefilm-lib.mjs";
@@ -99,8 +108,230 @@ describe("agent:codefilm 参数与调用", () => {
   });
 });
 
+describe("agent:codefilm 新增动词", () => {
+  it("validate 需要合同文件并构造 codeFilm.validate 查询", () => {
+    const opts = parseCodeFilmArgs(["validate", "--contract-file", "c.json"]);
+    expect(validateCodeFilmArgs(opts)).toEqual([]);
+    const call = buildCodeFilmValidateCall(opts, { meta: { title: "t" }, shots: [] });
+    expect(call.method).toBe("GET");
+    expect(call.url).toContain("/api/trpc/codeFilm.validate?input=");
+    expect(decodeURIComponent(call.url)).toContain('{"json":{"meta":{"title":"t"},"shots":[]}}');
+  });
+
+  it("generate 需要剧本文件并构造 codeFilm.generate 调用", () => {
+    const opts = parseCodeFilmArgs([
+      "generate",
+      "--script-file",
+      "s.md",
+      "--title",
+      "片名",
+      "--tone",
+      "冷峻",
+      "--target-shots",
+      "6",
+    ]);
+    expect(validateCodeFilmArgs(opts)).toEqual([]);
+    const call = buildCodeFilmGenerateCall(opts, "剧本文本");
+    const urlMatch: unknown = expect.stringContaining("/api/trpc/codeFilm.generate");
+    expect(call).toEqual({
+      method: "POST",
+      url: urlMatch,
+      body: {
+        json: {
+          scriptMarkdown: "剧本文本",
+          meta: { title: "片名", tone: "冷峻" },
+          targetShots: 6,
+        },
+      },
+    });
+  });
+
+  it("cancel 支持按 film 或 render 取消，并拒绝同时给两者", () => {
+    const byFilm = parseCodeFilmArgs(["cancel", "--film", "film_1"]);
+    expect(validateCodeFilmArgs(byFilm)).toEqual([]);
+    expect(buildCodeFilmCancelCall(byFilm).body.json).toEqual({ filmId: "film_1" });
+
+    const byRender = parseCodeFilmArgs(["cancel", "--render", "r_1"]);
+    expect(validateCodeFilmArgs(byRender)).toEqual([]);
+    expect(buildCodeFilmCancelCall(byRender).body.json).toEqual({ renderId: "r_1" });
+
+    expect(validateCodeFilmArgs(parseCodeFilmArgs(["cancel"]))).not.toEqual([]);
+    expect(
+      validateCodeFilmArgs(parseCodeFilmArgs(["cancel", "--film", "f", "--render", "r"])),
+    ).not.toEqual([]);
+  });
+
+  it("result 构造 codeFilm.filmResult 查询", () => {
+    const opts = parseCodeFilmArgs(["result", "--film", "film_1"]);
+    expect(validateCodeFilmArgs(opts)).toEqual([]);
+    const call = buildCodeFilmResultCall(opts);
+    expect(call.method).toBe("GET");
+    expect(decodeURIComponent(call.url)).toContain('{"json":{"filmId":"film_1"}}');
+    expect(call.url).toContain("/api/trpc/codeFilm.filmResult?input=");
+  });
+});
+
+describe("agent:codefilm 失败展示与 --json 失败路径", () => {
+  it("start 失败不再打印“已启动”，而是渲染错误", () => {
+    const text = formatCodeFilmStart({ ok: false, filmId: "film_1", error: "爆了" });
+    expect(text).toContain("启动失败");
+    expect(text).toContain("爆了");
+    expect(text).not.toContain("已启动");
+  });
+
+  it("--json 下 start 返回 ok:false 时输出带 code 且不含“已启动”", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).endsWith("/api/schema")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ phase: "ready" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ result: { data: { json: { ok: false, error: "合同坏了" } } } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    });
+    try {
+      const code = await main([
+        "start",
+        "--film",
+        "film_1",
+        "--json",
+        "--url",
+        "http://127.0.0.1:9",
+      ]);
+      expect(code).toBe(1);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "START_FAILED", error: "合同坏了" });
+      expect(out.join("")).not.toContain("已启动");
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("validate / cancel / result 人读格式能表达失败", () => {
+    expect(formatCodeFilmValidate({ ok: false, error: "坏合同", issues: [] })).toContain("坏合同");
+    expect(formatCodeFilmCancel({ ok: false, error: "不能取消" })).toContain("不能取消");
+    expect(formatCodeFilmResult({ ok: false, error: "没找到" })).toContain("没找到");
+  });
+
+  it("ensureFailureCode 为失败结果补 code", () => {
+    expect(ensureFailureCode({ ok: false, error: "x" }, "status")).toEqual({
+      ok: false,
+      error: "x",
+      code: "STATUS_FAILED",
+    });
+    expect(ensureFailureCode({ ok: false, error: "x", code: "KEEP" }, "status").code).toBe("KEEP");
+  });
+
+  it("--json 下文件读取失败输出 {ok:false,code,error} 到 stdout", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    try {
+      const code = await main(["start", "--contract-file", ".tmp/nope-7642.json", "--json"]);
+      expect(code).toBe(2);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "START_FAILED" });
+      expect(JSON.stringify(payload)).toContain("读不到合同文件");
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("--json 下 HTTP 失败输出 {ok:false,code,error} 到 stdout", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("代码成片不存在", { status: 404, statusText: "Not Found" }));
+    try {
+      const code = await main([
+        "status",
+        "--film",
+        "film_nope",
+        "--json",
+        "--url",
+        "http://127.0.0.1:9",
+      ]);
+      expect(code).toBe(1);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "STATUS_FAILED" });
+      expect(JSON.stringify(payload)).toContain("404");
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("--json 下参数错误输出 {ok:false,code,error} 到 stdout", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    try {
+      const code = await main(["status", "--json"]);
+      expect(code).toBe(2);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      const errMatch: unknown = expect.stringContaining("codefilm:status 需要 --film");
+      expect(payload).toEqual({
+        ok: false,
+        code: "BAD_ARGS",
+        error: errMatch,
+      });
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+});
+
 describe("agent:codefilm 帮助旗标对账", () => {
-  it("HELP 里的 `--旗标` 集合 === 解析器认识的旗标集合", () => {
+  it("HELP 里的 --旗标 集合 === 解析器认识的旗标集合", () => {
     const src = readFileSync(
       path.resolve(import.meta.dirname, "../scripts/platform/agent-codefilm-lib.mjs"),
       "utf8",
