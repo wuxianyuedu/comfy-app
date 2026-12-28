@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAutoApply,
   describeRiskyChanges,
+  independentMissingTableCreates,
   pendingStatements,
   riskyStatements,
 } from "../scripts/db/db-push-core.mjs";
@@ -36,5 +37,55 @@ describe("清表计划的护栏（#5103）", () => {
     const safe = ["ALTER TABLE `task` ADD `sortOrder` integer DEFAULT 0 NOT NULL"];
     expect(canAutoApply(safe)).toBe(true);
     expect(describeRiskyChanges(safe)).toEqual([]);
+  });
+});
+
+describe("混合批次里的安全子集", () => {
+  const MIXED_PLAN = `Reading config file
+Warning  You are about to execute current statements:
+CREATE TABLE \`scene\` (
+\t\`id\` text PRIMARY KEY NOT NULL,
+\t\`title\` text
+);
+CREATE TABLE \`shot\` (
+\t\`id\` text PRIMARY KEY NOT NULL
+);
+CREATE TABLE \`__new_filmShot\` (
+\t\`id\` text PRIMARY KEY NOT NULL
+);
+INSERT INTO \`__new_filmShot\`(\`id\`) SELECT \`id\` FROM \`filmShot\`;
+DROP TABLE \`filmShot\`;
+ALTER TABLE \`__new_filmShot\` RENAME TO \`filmShot\`;
+DROP TABLE \`task\`;
+CREATE TABLE \`__new_task\` (
+\t\`id\` text PRIMARY KEY NOT NULL
+);
+ALTER TABLE \`__new_task\` RENAME TO \`task\`;
+Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or process.stdout.isTTY is false).`;
+
+  it("多行 CREATE TABLE 拼成完整语句；整批仍判危险（含重建表）", () => {
+    const pending = pendingStatements(MIXED_PLAN);
+    expect(pending.some((s) => s.includes("CREATE TABLE `scene` (\n`id`"))).toBe(true);
+    expect(pending.some((s) => s.includes("CREATE TABLE `shot` (\n`id`"))).toBe(true);
+    expect(canAutoApply(pending)).toBe(false);
+  });
+
+  it("只挑缺失的真实表建表：排除 __new_* 重建临时表、已存在表、DROP/INSERT/ALTER", () => {
+    const pending = pendingStatements(MIXED_PLAN);
+    const picked = independentMissingTableCreates(pending, ["task", "filmShot"]);
+    expect(picked.map((item) => item.table)).toEqual(["scene", "shot"]);
+    expect(picked.every((item) => !item.statement.includes("__new_"))).toBe(true);
+    expect(picked.every((item) => !item.statement.includes("DROP TABLE"))).toBe(true);
+    expect(independentMissingTableCreates(pending, ["scene", "shot"])).toEqual([]);
+  });
+
+  it("拒绝夹带第二条语句 / 非法表名形态", () => {
+    const smuggled = [
+      "CREATE TABLE `scene` (`id` text); DROP TABLE `task`;",
+      "CREATE TABLE `__new_scene` (`id` text);",
+      "CREATE TABLE `sqlite_sequence` (`id` text);",
+      "CREATE INDEX `idx_scene` ON `scene` (`id`);",
+    ];
+    expect(independentMissingTableCreates(smuggled, [])).toEqual([]);
   });
 });

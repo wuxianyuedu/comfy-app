@@ -33,6 +33,10 @@ async function runCli(argv: Array<string>, respond: Responder): Promise<RunResul
   let stderr = "";
   const sent: Array<SentCall> = [];
   const fetchFake = async (url: string, init: RequestInit): Promise<Response> => {
+    /* 发起前预检是独立只读调用；这组用例验证的是其余 tRPC 输出契约。 */
+    if (url.endsWith("/api/schema")) {
+      return jsonBody(200, { phase: "ready" });
+    }
     const call: SentCall = {
       url,
       method: init.method ?? "GET",

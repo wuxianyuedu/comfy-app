@@ -159,21 +159,27 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 
 ## 5. 退出码
 
-| 码   | 含义                                                       |
-| ---- | ---------------------------------------------------------- |
-| `0`  | `done`：全流程完成，已出片                                 |
-| `1`  | `failed` / 未知状态 / 请求失败（HTTP 非 2xx、连接失败等）  |
-| `2`  | 用法错误（参数互斥 / 缺参 / 文件读不到 / 目标超 500 字符） |
-| `3`  | 超时（轮询超过 `--timeout`）                               |
-| `10` | `awaiting_approval`：停在审批停点，等待 `--approve`        |
-| `11` | `paused`：已暂停，等待 `--resume`                          |
-| `12` | `cancelled`：已取消                                        |
+| 码   | 含义                                                                  |
+| ---- | --------------------------------------------------------------------- |
+| `0`  | `done`：全流程完成，已出片                                            |
+| `1`  | `failed` / 未知状态 / 请求失败（HTTP 非 2xx、连接失败等）             |
+| `2`  | 用法错误（参数互斥 / 缺参 / 文件读不到 / 目标超 500 字符）            |
+| `3`  | 超时（轮询超过 `--timeout`）                                          |
+| `10` | `awaiting_approval`：停在审批停点，等待 `--approve`                   |
+| `11` | `paused`：已暂停，等待 `--resume`                                     |
+| `12` | `cancelled`：已取消                                                   |
+| `13` | `schema_stale` / `schema_not_ready`：库结构未就绪，需人工同步后再发起 |
+
+发起前 CLI 会只读一次 `GET /api/schema`（`--new` 也在建项目之前）：`stale` / `missing` /
+`syncing` 时不发 `run.start` / `create_session`，直接以退出码 `13` 退出并在 stderr 给出
+「到界面底部状态栏点立即同步」与 `/api/schema` 读数（`--json` 下 stdout 为
+`{ "ok": false, "outcome": "schema_stale" | "schema_not_ready", "error": { "code", "message" }, "phase", "schema" }`）。
 
 `--json` 的输出始终带 `ok` 与 `outcome` 字段：成功 `ok: true`，`outcome` 取值：`done` / `failed` /
-`timeout` / `awaiting_approval` / `paused` / `cancelled` / `unknown`。外层脚本把 `0` 当成功；`10`/`11`/`12`
+`timeout` / `awaiting_approval` / `paused` / `cancelled` / `schema_stale` / `schema_not_ready` / `unknown`。外层脚本把 `0` 当成功；`10`/`11`/`12`
 是「非失败但未完成」，不要当成成片完成。
 
-`--json` 下失败也是 stdout 上的一份文档：`{ "ok": false, "outcome": "usage"（退 2）| "failed"（退 1）,
+`--json` 下失败也是 stdout 上的一份文档：`{ "ok": false, "outcome": "usage"（退 2）| "failed"（退 1）| "schema_stale" | "schema_not_ready",
 "error": { "code", "message" } }`，人读模式那句原文在 `message` 里。`error.code` 是稳定串：
 
 | `error.code`                          | 含义                                                                |
@@ -185,6 +191,7 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `PROJECT_NOT_FOUND` / `NO_PRODUCTION` | run.* 回 412 后的细分（见 §7）                                      |
 | `MCP_ERROR`                           | `--new` 建会话 / `--delete-project` 删项目时应用内 MCP 工具调用报错 |
 | `DELETE_FAILED`                       | `--delete-project` 回包 `deleted: false`（项目不存在或未删除）      |
+| `SCHEMA_STALE` / `SCHEMA_NOT_READY`   | 发起前库结构未就绪；到状态栏点「立即同步」并确认后重试              |
 | `BAD_RESPONSE`                        | 应用回包不是合法 JSON                                               |
 | `INTERNAL`                            | 其它未预期异常                                                      |
 
@@ -216,6 +223,7 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `本机还没有任何用户…（production 行需要 userId）`                    | 首次使用先启动应用完成初始化（本机单用户会自动落默认用户）；再重试 `--new` / `--project`                                                                                                                                                                                                                                                                                |
 | 退出码 `10`（`awaiting_approval`）                                   | 审批停点：按提示运行 `pnpm agent:film --project <proj> --approve`，或重新发起时加 `--auto-approve` / 用 `--approval auto`                                                                                                                                                                                                                                               |
 | 退出码 `11`（`paused`）/ `12`（`cancelled`）/ `3`（`timeout`）       | 分别用 `--resume` 恢复、重新发起；超时则看 `--status` / `--json` 确认停在哪个动作，按需加大 `--timeout`                                                                                                                                                                                                                                                                 |
+| 退出码 `13`（`schema_stale` / `schema_not_ready`）                   | 库结构陈旧或缺表：到应用界面底部状态栏点「立即同步」并确认一次（或终端跑 `pnpm db:push`），等 `/api/schema` 变为 ready/synced 后再发起                                                                                                                                                                                                                                  |
 | 退出码 `2`（用法错误，stderr 会带 HELP）                             | 检查互斥参数（如控制动词与 `--idea`）、必填 `--project`/`--idea`/`--script-file`、文件路径与 `--idea` 500 字符上限；`--fps` 须正整数；未知旗标（报错里带最接近的旗标）、带值旗标缺值、`--approval` / `--poll` / `--timeout` / `--size` / `--clarity` / `--mode` 取值非法也都退 2。`--json` 下 stdout 是 `{ "ok": false, "outcome": "usage", … }`，HELP 不再往 stderr 倒 |
 | `--review-*` / `--regenerate-shot` 报错缺少 `--session`              | 评审 / 重出动作需要工坊会话 id：从 `workshop_create_session` / 界面项目对应会话拿到 `sessionId` 再传给 `--session`                                                                                                                                                                                                                                                      |
 

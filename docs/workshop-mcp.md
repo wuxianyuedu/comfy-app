@@ -44,6 +44,16 @@
 > 该包在纯 Node 进程会抛错；所以 MCP 服务端用一套不触碰 `server-only` 的实现复用纯函数
 > 模块（`script-parse` / `script-parser` / `prompt-builder` / `api-channel-shared`）。
 
+### 库结构状态（写前感知）
+
+`initialize` 的 `instructions` 末尾会附带当前库结构状态与 `GET /api/schema` 读数：
+`stale` 时明确写出「写剧本 / 分镜会失败，需要人在界面底部状态栏点『立即同步』确认一次」；
+`missing` / `syncing` 同样提示等待或人工同步。写内容工具（元信息、灵感、剧本、角色卡、分镜、
+`workshop_apply_script_impact`）在调用前统一检查库结构就绪（状态文件 + `scene` / `shot` 等
+关键表现场探测），未就绪时回 `isError` 和同一份可行动说明（含 `/api/schema` 读数），
+不再把裸 SQL 失败丢给 AI。启动链路在混批中会先单独应用不丢数据的缺失建表（如 `scene` /
+`shot`），剩余删列 / 重建表仍等人在界面确认。
+
 ## 运行
 
 ### 分发形态（桌面包 / 已启动的应用）
