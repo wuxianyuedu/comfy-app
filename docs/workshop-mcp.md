@@ -278,9 +278,12 @@ pnpm agent:film --project proj_... \
   回包列出缺镜的镜号与原因；`strict: false` 才用其余镜头合成并在回包保留缺镜清单。
 - 会话与界面共享同一份 production（#2482）：`workshopSession` 行带 `projectId`，
   内容权威读在 production；**推荐用 `workshop_create_session` 的 `projectId`
-  绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。注意
-  绑定后的第一次写动作以会话内容落库（会覆盖该项目原有内容，操作者自己把握；
-  审批停点见 `FR-AG-02`）。
+  绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。
+  `workshop_create_session` 的 `title` / `type` / `tone` / `logline` 在新建项目时
+  一并写进 production；绑定既有项目时按 patch 语义只改显式给出的字段，
+  未传的字段保持项目原值；`type` 不在词表时 `create_session` / `set_meta`
+  都直接报错，不再静默回落。注意绑定后的第一次写动作以会话内容落库（会覆盖该项目原有内容，
+  操作者自己把握；审批停点见 `FR-AG-02`）。
 - **评审与重出单镜**：`workshop_review_script` / `workshop_revise_script`（剧本）、
   `workshop_list_script_revisions` / `workshop_restore_script_revision`（剧本历史版本列表与回退）、
   `workshop_review_shot`（镜头文本）/ `workshop_review_shot_image`（镜头生图视觉）/

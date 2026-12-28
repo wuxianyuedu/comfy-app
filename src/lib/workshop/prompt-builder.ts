@@ -219,7 +219,6 @@ export function buildShotPrompt(
     scene?.time ? `${scene.time}自然光，按场景设定主光方向` : "按场景设定主光方向与时段",
   );
   const exposure = nonEmptyText(hints.exposure, "保持暗部与高光层次，不过曝不死黑");
-  const negative = collectShotNegative(characters, style, meta, shot.negativeHints);
 
   const [
     widthLabel,
@@ -231,7 +230,6 @@ export function buildShotPrompt(
     exposureLabel,
     textureLabel,
     soundLabel,
-    avoidLabel,
   ] = STORYBOARD_SECTION_LABELS;
   const sections = [
     `${widthLabel} | 按成片画幅统一`,
@@ -243,7 +241,6 @@ export function buildShotPrompt(
     `${exposureLabel} | ${exposure}`,
     `${textureLabel} | ${shotTexture(shot, style, meta)}`,
     `${soundLabel} | ${shotSound(shot)}`,
-    `${avoidLabel} | ${negative || "无"}`,
   ].join("\n");
   const genrePrefix = shotGenrePrefix(meta);
   return genrePrefix === "" ? sections : `${genrePrefix}\n${sections}`;
