@@ -31,6 +31,7 @@ const FLAG_TABLE = /** @type {const} */ ([
   ["--status", false],
   ["--list-projects", false],
   ["--new", true],
+  ["--delete-project", true],
   ["--help", false],
   ["-h", false],
   // 成片选项（本文件的 parseRunOptionArg）
@@ -305,6 +306,10 @@ export function parseRunOptionArg(opts, arg, next) {
       opts.scriptFile = next();
       return true;
     }
+    case "--delete-project": {
+      opts.deleteProject = next();
+      return true;
+    }
     default: {
       return false;
     }
@@ -312,10 +317,13 @@ export function parseRunOptionArg(opts, arg, next) {
 }
 
 /** 成片选项的入参校验（返回错误列表；空 = 通过）。
- *  @param {{ idea?:string; newProject?:string; fps?:number; visualBible?:string; negativeExtra?:string }} opts
+ *  @param {{ idea?:string; newProject?:string; deleteProject?:string; project?:string; fps?:number; visualBible?:string; negativeExtra?:string }} opts
  *  @returns {string[]} */
 export function validateRunOptions(opts) {
   const errors = [];
+  if (opts.deleteProject && opts.project) {
+    errors.push("--delete-project 直接给项目 id，不要再给 --project");
+  }
   const goalText = opts.idea || opts.newProject || "";
   if (goalText.length > 500) {
     errors.push(

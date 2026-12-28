@@ -80,6 +80,10 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 - `--list-projects`：读 `project.list`，输出界面项目列表里的 id / 名称 / 更新日期；`--json`
   输出 `{ "ok": true, "projects": [ { "id", "name", "updatedAt" } ] }`（`updatedAt` 是应用回包的原值：
   字符串或毫秒数）。
+- `--delete-project <proj_...>`：经应用内 MCP 的 `workshop_delete_project` 删除整个项目，
+  级联清理 project / production / 绑定会话 / 成片 / 任务与磁盘产物（不可恢复）；
+  与 `workshop_delete_session`（只删会话行、项目留在列表）不同。`--json` 输出
+  `{ "ok": true, "outcome": "done", "deleted": true, "projectId": "proj_..." }`。
 - `--json`：**stdout 恒为单一 JSON 文档**，每个模式、每条路径都是；进度行 / 运行日志 / 自动批准
   提示改走 stderr，不混进 stdout。
   - 成功：`{ "ok": true, "outcome": <done | failed | timeout | awaiting_approval | paused | cancelled | unknown>, …快照字段 }`
@@ -130,6 +134,7 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `--status`                                                     | 开关                                    | 只查当前 run 状态                                                     |
 | `--list-projects`                                              | 开关                                    | 列出界面项目                                                          |
 | `--new`                                                        | `"<创意>"`                              | 自建项目后立即发起成片                                                |
+| `--delete-project`                                             | `<proj_...>`                            | 删除项目及其绑定会话 / 产物（不可恢复）                               |
 | `--session`                                                    | `<sessionId>`                           | 评审 / 重出动作所需的工坊会话 id                                      |
 | `--review-script` / `--revise-script`                          | 开关                                    | 剧本评审 / 定向改写                                                   |
 | `--script-revisions`                                           | 开关                                    | 列出剧本历史版本                                                      |
@@ -171,16 +176,17 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 `--json` 下失败也是 stdout 上的一份文档：`{ "ok": false, "outcome": "usage"（退 2）| "failed"（退 1）,
 "error": { "code", "message" } }`，人读模式那句原文在 `message` 里。`error.code` 是稳定串：
 
-| `error.code`                          | 含义                                                          |
-| ------------------------------------- | ------------------------------------------------------------- |
-| `USAGE`                               | 参数不对（未知旗标 / 缺值 / 取值非法 / 互斥 / 缺必填）        |
-| `FILE_UNREADABLE` / `FILE_EMPTY`      | `--visual-bible-file` / `--script-file` 读不到 / 内容为空     |
-| `APP_UNREACHABLE`                     | 连不上应用（没起、端口不对）                                  |
-| `HTTP_<状态码>`                       | 应用回了非 2xx；`message` 就是人读模式那句 `HTTP <状态码>: …` |
-| `PROJECT_NOT_FOUND` / `NO_PRODUCTION` | run.* 回 412 后的细分（见 §7）                                |
-| `MCP_ERROR`                           | `--new` 建会话时应用内 MCP 工具调用报错                       |
-| `BAD_RESPONSE`                        | 应用回包不是合法 JSON                                         |
-| `INTERNAL`                            | 其它未预期异常                                                |
+| `error.code`                          | 含义                                                                |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `USAGE`                               | 参数不对（未知旗标 / 缺值 / 取值非法 / 互斥 / 缺必填）              |
+| `FILE_UNREADABLE` / `FILE_EMPTY`      | `--visual-bible-file` / `--script-file` 读不到 / 内容为空           |
+| `APP_UNREACHABLE`                     | 连不上应用（没起、端口不对）                                        |
+| `HTTP_<状态码>`                       | 应用回了非 2xx；`message` 就是人读模式那句 `HTTP <状态码>: …`       |
+| `PROJECT_NOT_FOUND` / `NO_PRODUCTION` | run.* 回 412 后的细分（见 §7）                                      |
+| `MCP_ERROR`                           | `--new` 建会话 / `--delete-project` 删项目时应用内 MCP 工具调用报错 |
+| `DELETE_FAILED`                       | `--delete-project` 回包 `deleted: false`（项目不存在或未删除）      |
+| `BAD_RESPONSE`                        | 应用回包不是合法 JSON                                               |
+| `INTERNAL`                            | 其它未预期异常                                                      |
 
 ## 6. 与 MCP 的分工与交接
 

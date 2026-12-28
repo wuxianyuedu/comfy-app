@@ -423,6 +423,55 @@ describe("评审动作的输出", () => {
   });
 });
 
+describe("--delete-project 输出", () => {
+  const mcpEnvelope = (value: unknown) => ({
+    result: { content: [{ type: "text", text: JSON.stringify(value) }] },
+  });
+
+  it("--json 成功：stdout 恰为单一带 ok / outcome 的文档，调用 workshop_delete_project", async () => {
+    const run = await runCli(["--delete-project", "proj_del", "--json"], () =>
+      jsonBody(200, mcpEnvelope({ deleted: true, projectId: "proj_del" })),
+    );
+    expect(run.code).toBe(0);
+    expect(oneJson(run.stdout)).toEqual({
+      ok: true,
+      outcome: "done",
+      deleted: true,
+      projectId: "proj_del",
+    });
+    expect(run.stderr).toBe("");
+    expect(run.sent).toHaveLength(1);
+    expect(run.sent[0]?.method).toBe("POST");
+    expect(run.sent[0]?.url).toBe(`${BASE}/api/mcp`);
+    const body = run.sent[0]?.body;
+    expect(isRecord(body) && isRecord(body.params) && body.params.name).toBe(
+      "workshop_delete_project",
+    );
+  });
+
+  it("--json 未删除：退 1、DELETE_FAILED 失败信封，stderr 不重复", async () => {
+    const run = await runCli(["--delete-project", "proj_del", "--json"], () =>
+      jsonBody(200, mcpEnvelope({ deleted: false, projectId: "proj_del" })),
+    );
+    expect(run.code).toBe(1);
+    expect(oneJson(run.stdout)).toEqual({
+      ok: false,
+      outcome: "failed",
+      error: { code: "DELETE_FAILED", message: "项目不存在或未删除：proj_del" },
+    });
+    expect(run.stderr).toBe("");
+  });
+
+  it("人读模式：成功打印已删除项目，不产生 JSON", async () => {
+    const run = await runCli(["--delete-project", "proj_del"], () =>
+      jsonBody(200, mcpEnvelope({ deleted: true, projectId: "proj_del" })),
+    );
+    expect(run.code).toBe(0);
+    expect(run.stdout).toBe("已删除项目 proj_del\n");
+    expect(run.stderr).toBe("");
+  });
+});
+
 describe("--help 与 --json", () => {
   it("--json --help：{ok:true, help} 一份文档", async () => {
     const run = await runCli(["--json", "--help"], () => jsonBody(200, "{}"));

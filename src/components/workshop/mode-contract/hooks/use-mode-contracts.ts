@@ -10,6 +10,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { useBusyAction } from "~/components/ui/use-busy-action";
+import { useStableByContent } from "~/components/ui/use-stable-by-content";
 
 import { parseModeContracts, type ModeContract } from "~/lib/workshop/model-mode-contract";
 import { useTRPC } from "~/trpc/react";
@@ -22,10 +23,15 @@ export function useModeContracts() {
   const resetBusy = useBusyAction();
 
   /* 成品配置基准（判「已改」用）：服务端**现读**项目默认那份，读数没到时由
-   * `effectiveModeContract` 回落编译进包的静态快照。 */
-  const configured: Array<ModeContract> = parseModeContracts(query.data?.configured);
+   * `effectiveModeContract` 回落编译进包的静态快照。按内容稳住引用：解析每次
+   * 渲染都产出新数组，不挡住的话引用一变就击穿画布的契约条目 / 连线闸门 memo。 */
+  const configured: Array<ModeContract> = useStableByContent(
+    parseModeContracts(query.data?.configured),
+  );
   /* 生效注册表（显示 / 编辑 / 工坊运行口径一致的那一份）。 */
-  const contracts: Array<ModeContract> = parseModeContracts(query.data?.contracts);
+  const contracts: Array<ModeContract> = useStableByContent(
+    parseModeContracts(query.data?.contracts),
+  );
 
   const saveMutation = useMutation(trpc.llm.modeContractsSave.mutationOptions());
   const resetMutation = useMutation(trpc.llm.modeContractReset.mutationOptions());
@@ -58,6 +64,8 @@ export function useModeContracts() {
     contracts,
     /** 成品配置基准（项目默认；判「已改」用它）。 */
     configured,
+    /** 当前是不是开发检出（决定「保存到项目仓库」这一出口是否可用）。 */
+    devCheckout: query.data?.devCheckout ?? false,
     loading: query.isLoading,
     save,
     /** 还原一个模式到默认（从本机覆盖移除）。 */

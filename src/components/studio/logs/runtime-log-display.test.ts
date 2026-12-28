@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { KEEPALIVE_APP_HEADER, KEEPALIVE_SUPPLEMENT_HEADER } from "~/lib/log/runtime-log-file";
+import { parseAnsiSegments } from "~/lib/log/log-ansi";
 import { stripLineTimestamps, stripStreamPrefixes } from "./runtime-log-display";
 
 describe("stripLineTimestamps", () => {
@@ -118,5 +120,29 @@ describe("stripStreamPrefixes", () => {
     const out = stripStreamPrefixes([plain, onlyPrefix]);
     expect(out[0]).toBe(plain);
     expect(out).toHaveLength(1);
+  });
+});
+
+describe("保活移交的彩色段头穿过展示层变换", () => {
+  it("应用段头与 ComfyUI 段头解析成带色粗体样式，且不被时间戳/流前缀剥离误伤", () => {
+    const content = [
+      KEEPALIVE_APP_HEADER,
+      "2026-12-28 14:39:48 [keepAlive-spawn] 完整输出重定向：…",
+      "2026-12-28 14:39:48 ComfyUI 正在启动中，等待就绪…",
+      "",
+      KEEPALIVE_SUPPLEMENT_HEADER,
+      "[comfyui-keepalive-2026-12-28-14-39-48.out.log]",
+      "** Platform: Windows",
+      "[INFO] Starting server",
+    ].join("\n");
+
+    const segments = stripStreamPrefixes(stripLineTimestamps(parseAnsiSegments(content)));
+    const appHeader = segments.find((s) => s.text.includes("应用启动日志"));
+    const comfyHeader = segments.find((s) => s.text.includes("ComfyUI 自身输出"));
+    expect(appHeader?.styles).toEqual(["cyan", "bold"]);
+    expect(comfyHeader?.styles).toEqual(["magenta", "bold"]);
+    /* 两类段头文案都在，应用侧的时间戳已剥、正文保留 */
+    expect(segments.some((s) => s.text.includes("完整输出重定向：…"))).toBe(true);
+    expect(segments.some((s) => s.text.includes("[INFO] Starting server"))).toBe(true);
   });
 });

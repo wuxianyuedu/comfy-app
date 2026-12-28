@@ -35,7 +35,7 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
- *   status:boolean; listProjects:boolean; newProject:string;
+ *   status:boolean; listProjects:boolean; newProject:string; deleteProject:string;
  *   reviewScript:boolean; reviseScript:boolean; scriptRevisions:boolean; restoreScriptRevision:string;
  *   reviewShot:string; reviewShotImage:string; reviewCharacter:string;
  *   autoselectShot:string; taskIds:string[]; regenerateShot:string; regenMode:"gacha"|"reprompt"; newPrompt:string;
@@ -93,6 +93,7 @@ export function parseArgs(argv) {
     status: false,
     listProjects: false,
     newProject: "",
+    deleteProject: "",
     reviewScript: false,
     reviseScript: false,
     scriptRevisions: false,
@@ -247,16 +248,17 @@ export function validateArgs(opts) {
   const modes =
     Number(opts.listProjects) +
     Number(opts.newProject !== "") +
+    Number(opts.deleteProject !== "") +
     Number(opts.status) +
     Number(verbs.length === 1) +
     Number(hasReview);
   if (modes > 1) {
     errors.push(
-      "一次只能用一种模式：--list-projects / --new / --status / 控制动词 / 评审动作 / 发起",
+      "一次只能用一种模式：--list-projects / --new / --delete-project / --status / 控制动词 / 评审动作 / 发起",
     );
     return errors;
   }
-  if (opts.listProjects) {
+  if (opts.listProjects || opts.deleteProject) {
     return errors;
   }
   if (opts.newProject) {

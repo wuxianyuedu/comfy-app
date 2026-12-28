@@ -1,3 +1,4 @@
+/* sequential-await: 补全 keepalive 输出时按 out→err 顺序读取并扣减字节预算，并发会打乱余额 */
 import { NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,7 +19,12 @@ import { readLastSessionFacts, scanRunPacks } from "~/lib/log/log-run-packs.serv
 import { requireRequestUser } from "~/server/auth/request-user";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import {
+  KEEPALIVE_APP_HEADER,
+  KEEPALIVE_SUPPLEMENT_HEADER,
   RUNTIME_LOG_SOURCES,
+  composeKeepAliveSupplement,
+  hasFollowedKeepAliveOutput,
+  parseKeepAliveRedirectNames,
   parseRuntimeLogFileName,
   runtimeLogFileLabel,
   type RuntimeLogSource,
@@ -132,6 +138,48 @@ function resolveArchivedFile(sessionId: string, root: string): string | null {
   return path.join(runsDir(root), parsed.packName, LOG_DIRS.services, parsed.fileName);
 }
 
+/**
+ * 保活移交的正文补全：runtime 正文里 `[keepAlive-spawn]` 登记了 stdout/stderr
+ * 的重定向路径，但等待循环随上一轮应用退出而中断、没把输出跟进进正文。按登记
+ * 的文件名在 `selected` 所在目录（current 或归档包）找回这两份，接在正文后。
+ * 返回 `{ content, truncated }`；没有登记行或已跟进过时原样返回。
+ */
+async function supplementKeepAliveOutput(
+  file: string,
+  text: string,
+  maxBytes: number,
+): Promise<{ content: string; truncated: boolean }> {
+  if (hasFollowedKeepAliveOutput(text)) {
+    return { content: text, truncated: false };
+  }
+  const names = parseKeepAliveRedirectNames(text);
+  if (names === null) {
+    return { content: text, truncated: false };
+  }
+  const dir = path.dirname(file);
+  const parts: Array<{ name: string; text: string }> = [];
+  const headerBytes =
+    Buffer.byteLength(KEEPALIVE_APP_HEADER, "utf8") +
+    Buffer.byteLength(KEEPALIVE_SUPPLEMENT_HEADER, "utf8");
+  let remaining = maxBytes - Buffer.byteLength(text, "utf8") - headerBytes;
+  let truncated = false;
+  for (const name of [names.out, names.err]) {
+    if (remaining <= 0) {
+      truncated = true;
+      break;
+    }
+    const extra = await readTail(path.join(dir, name), remaining);
+    if (extra.text !== "") {
+      parts.push({ name, text: extra.text });
+      remaining -= Buffer.byteLength(extra.text, "utf8");
+    }
+    if (extra.windowed) {
+      truncated = true;
+    }
+  }
+  return { content: composeKeepAliveSupplement(text, parts), truncated };
+}
+
 export async function GET(request: Request) {
   /* 鉴权与 /api/logs/list 同一口径（#4041）：日志正文不对外开放。 */
   const user = await requireRequestUser();
@@ -208,11 +256,18 @@ export async function GET(request: Request) {
     }
 
     const { text, windowed, size } = await readTail(file, MAX_TEXT_BYTES);
+    /* 保活移交：等待循环随上一轮应用退出而中断，runtime 正文只剩启动命令，
+     * ComfyUI 的真实输出在写方登记的同目录 keepalive 文件里 —— 按路径接回，
+     * 让「启动日志」面板直接显示当前实例的输出，不必去翻归档包。 */
+    const supplement =
+      source === "comfyui-runtime"
+        ? await supplementKeepAliveOutput(file, text, MAX_TEXT_BYTES)
+        : { content: text, truncated: false };
     return NextResponse.json({
       sessions,
       selectedId: selected.id,
-      content: text,
-      truncated: windowed,
+      content: supplement.content,
+      truncated: windowed || supplement.truncated,
       windowed,
       size,
       /* 一共几份（不受 MAX_FILES 影响）：界面据此说明「更早的启动不在列表里」，

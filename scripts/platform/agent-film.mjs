@@ -36,9 +36,11 @@ import {
 import { buildReviewCall, reviewActionOf } from "./agent-film-review-lib.mjs";
 import {
   buildCreateSessionCall,
+  buildDeleteProjectCall,
   buildListProjectsCall,
   formatProjectList,
   parseCreateSessionResult,
+  parseDeleteProjectResult,
   parseProjectList,
 } from "./agent-film-project.mjs";
 import {
@@ -124,6 +126,7 @@ export const HELP = `用法:
   pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
   pnpm agent:film --list-projects [--url <appBase>]                  # 列出界面项目列表里的全部项目
   pnpm agent:film --new "一句话创意" [--url <appBase>]               # 自建项目后立即发起成片
+  pnpm agent:film --delete-project <proj_..> [--url <appBase>]       # 删除项目及其绑定会话 / 产物（不可恢复）
   评审/重出（需 --session <sessionId>，走应用内同一执行器）:
   --review-script | --revise-script
   --script-revisions                   列出剧本历史版本（读 workshop.scriptRevisions）
@@ -141,7 +144,7 @@ export const HELP = `用法:
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
   --auto-approve 审批停点自动批准并继续观察（默认停在停点、退码 10）
   --url <appBase> (默认 ${defaultBaseUrl()}，来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底)
-  --poll <ms> (默认3000，正整数)  --timeout <ms> (默认1800000，正整数)  --dry-run  --json  --status  --list-projects  --new "<创意>"
+  --poll <ms> (默认3000，正整数)  --timeout <ms> (默认1800000，正整数)  --dry-run  --json  --status  --list-projects  --new "<创意>"  --delete-project <proj_..>
   --help (或 -h) 打印本帮助
   注: --idea 服务端上限 500 字符（本地先校验并给可读错误）
       未知旗标 / 缺值 / 非法取值（--approval、--poll、--timeout、--size、--clarity、--mode 等）一律退 2，
@@ -351,6 +354,34 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       io.progress(`已建项目 ${created.projectId}（会话 ${created.sessionId}），开始成片：`);
     } catch (error) {
       return fail(error, "agent-film");
+    }
+  }
+
+  /* 删项目：直接走应用内 MCP 的 workshop_delete_project（与 tRPC project.delete 同一份级联清理）。 */
+  if (opts.deleteProject) {
+    const call = buildDeleteProjectCall(opts);
+    if (opts.dryRun) {
+      io.raw(`${JSON.stringify(call, null, 2)}\n`);
+      return EXIT_CODES.done;
+    }
+    try {
+      const result = parseDeleteProjectResult(await request(call));
+      if (!result.deleted) {
+        const message = `项目不存在或未删除：${opts.deleteProject}`;
+        io.fail(`${message}\n`);
+        if (opts.json) {
+          io.data(JSON.stringify(jsonFailure([{ code: "DELETE_FAILED", message }])));
+        }
+        return EXIT_CODES.failed;
+      }
+      if (opts.json) {
+        io.data(JSON.stringify({ ...result, ok: true, outcome: "done" }));
+      } else {
+        io.raw(`已删除项目 ${result.projectId || opts.deleteProject}\n`);
+      }
+      return EXIT_CODES.done;
+    } catch (error) {
+      return fail(error, "agent-delete-project");
     }
   }
 

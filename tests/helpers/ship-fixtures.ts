@@ -50,3 +50,11 @@ export type FakeResult = {
   /** 二进制档（`encoding: "buffer"`）的原字节 —— `git archive` 的 tar 流走这一路。 */
   stdoutBytes?: Buffer;
 };
+
+/** pollUntilTerminal 那一族用的假结果（比 FakeResult 少一个二进制档字段）。 */
+export type StallFakeResult = {
+  error: string | null;
+  status: number;
+  stderr: string;
+  stdout: string;
+};

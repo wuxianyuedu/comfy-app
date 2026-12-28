@@ -6,16 +6,20 @@
 // 两个入口（工坊 / 工作流库）共用这一份逻辑：它们编辑的是同一份注册表，
 // 状态机也完全一样，只有「弹窗从哪打开」不同。
 
+import { useCallback } from "react";
+
 import type {
   ModeContract,
   ModeContractCustomConfig,
   ModeContractCustomKind,
   ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
+import { upperToken } from "~/lib/upper-token";
 import { useModeContractBatch } from "./use-mode-contract-batch";
 import { useModeContractDraftInputs } from "./use-mode-contract-draft-inputs";
 import { useModeContractDraftState } from "./use-mode-contract-draft-state";
 import type { ContractChangeSummary } from "./use-mode-contract-history";
+import { useModeContractModes, type NewModeArgs } from "./use-mode-contract-modes";
 import { useModeContracts } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
@@ -25,14 +29,21 @@ export type ModeContractEditorController = {
     kind: ModeContractCustomKind,
     config?: ModeContractCustomConfig,
   ) => void;
+  /** 新增一个模式（模式码 + 中文展示名 + 类别），落本机覆盖并经同一条串行链保存。 */
+  addMode: (args: NewModeArgs) => Promise<boolean>;
   /** 追加一个输入口（参考图由调用方传 `nextReferenceImageId` 的结果）。 */
   appendInput: (id: ModeContractInputId) => void;
   /** 把当前草稿批量应用到若干模式（#5751）：逐模式入保存队列。 */
   applyToModes: (modes: ReadonlyArray<string>) => Promise<void>;
   canRedo: boolean;
   canUndo: boolean;
+  clearModeError: () => void;
   /** 成品配置基准（项目默认）—— 判「已改」用它（服务端现读，改基线即生效）。 */
   configured: Array<ModeContract>;
+  /** 删除一个模式（至少保留一个），落本机覆盖。 */
+  deleteMode: (mode: string) => Promise<boolean>;
+  /** 是否开发检出（正式包没有源码基线，隐藏「保存到项目仓库」出口）。 */
+  devCheckout: boolean;
   /** 当前草稿相对生效值有没有待落盘的修改（左栏「未保存」标记；自动保存的依据）。 */
   dirty: boolean;
   /** 当前编辑的契约草稿（null = 未选模式）。 */
@@ -48,6 +59,10 @@ export type ModeContractEditorController = {
   lastChange: ContractChangeSummary | null;
   /** 当前编辑的模式码（null = 未选）。 */
   mode: string | null;
+  /** 模式级操作的忙碌位。 */
+  modeBusy: boolean;
+  /** 模式级操作失败的人话（null = 无失败）。 */
+  modeError: string | null;
   /** 上移 / 下移一个输入口（`delta` = -1 / +1）—— 顺序即工坊对外的参数顺序。 */
   moveInput: (id: ModeContractInputId, delta: number) => void;
   /** 拖拽 / 键盘移动到目标索引；只改顺序。 */
@@ -61,6 +76,8 @@ export type ModeContractEditorController = {
   removeInputs: (ids: ReadonlyArray<ModeContractInputId>) => void;
   /** 改一个自定义口的展示名（空名不生效，保持原名）。 */
   renameCustomInput: (id: ModeContractInputId, label: string) => void;
+  /** 改某个模式的中文展示名（当前模式走草稿自动保存，其余走整表保存链）。 */
+  renameMode: (mode: string, label: string) => void;
   /** 批量还原若干模式到默认（#5751）。 */
   resetModes: (modes: ReadonlyArray<string>) => Promise<void>;
   /** 「还原默认」进行中。 */
@@ -79,7 +96,7 @@ export type ModeContractEditorController = {
   saving: boolean;
   /** 打开某模式的契约编辑（初值 = 已改过的用改过的，否则内置默认）。
    *  修改即自动保存（#3949）：切走前先把挂起的修改落盘，不需要确认弹窗。 */
-  selectMode: (mode: string) => void;
+  selectMode: (mode: string, explicit?: ModeContract) => void;
   setDraft: (draft: ModeContract) => void;
   /** 批量设置必备 / 可选。 */
   setInputsRequired: (ids: ReadonlyArray<ModeContractInputId>, required: boolean) => void;
@@ -102,11 +119,43 @@ export function useModeContractEditor(): ModeContractEditorController {
   /* 批量 / 导入流程独立成子 hook（#5749 / #5751）。 */
   const batch = useModeContractBatch(registry);
   const { mode, draft } = draftState;
+  const modeActions = useModeContractModes({
+    activeMode: mode,
+    contracts: registry.contracts,
+    enqueueRegistry: draftState.enqueueRegistry,
+    onSelect: draftState.selectMode,
+  });
+  const renameMode = useCallback(
+    (target: string, label: string) => {
+      const trimmed = label.trim();
+      if (trimmed === "") {
+        return;
+      }
+      const code = upperToken(target);
+      if (code === mode && draft) {
+        draftState.setDraft({ ...draft, label: trimmed });
+        return;
+      }
+      void draftState.enqueueRegistry((base) =>
+        base.map((contract) =>
+          contract.mode === code ? { ...contract, label: trimmed } : contract,
+        ),
+      );
+    },
+    [mode, draft, draftState],
+  );
 
   return {
     mode,
     draft,
+    addMode: modeActions.addMode,
+    deleteMode: modeActions.deleteMode,
+    modeBusy: modeActions.busy,
+    modeError: modeActions.error,
+    clearModeError: modeActions.clearError,
+    renameMode,
     configured: registry.configured,
+    devCheckout: registry.devCheckout,
     stored: registry.contracts,
     resetting: registry.resetting,
     saving: registry.saving,

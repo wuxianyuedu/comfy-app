@@ -10,7 +10,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { localOverrideDiff, mergeModeContracts } from "./mode-contract-registry";
+import {
+  localOverrideDiff,
+  mergeModeContracts,
+  parseOverrideFile,
+  removedModesAgainstBase,
+  serializeOverrideFile,
+} from "./mode-contract-registry";
 import {
   configuredModeContracts,
   derivedModeContract,
@@ -103,5 +109,44 @@ describe("modeContractSignature：比较键与来源无关（#3634）", () => {
     const a = parseModeContracts([{ mode: "T2I", inputs: ["prompt"] }]);
     const b = parseModeContracts([{ mode: "T2I", inputs: ["prompt", "size"] }]);
     expect(modeContractSignature(a[0]!)).not.toBe(modeContractSignature(b[0]!));
+  });
+});
+
+describe("删除基线模式的覆盖形状", () => {
+  const configured = configuredModeContracts(["T2I", "I2I"]);
+
+  it("removedModesAgainstBase 只收基线里被删掉的码（本地新建后删掉不产生墓碑）", () => {
+    expect(
+      removedModesAgainstBase([configured[1]!, { mode: "X2I", inputs: ["prompt"] }], configured),
+    ).toEqual(["T2I"]);
+  });
+
+  it("mergeModeContracts 过滤墓碑；覆盖里又写回该模式时以覆盖为准", () => {
+    expect(mergeModeContracts(configured, [], ["t2i"]).map((c) => c.mode)).toEqual(["I2I"]);
+    expect(
+      mergeModeContracts(configured, [{ mode: "T2I", inputs: ["prompt"] }], ["T2I"]).map(
+        (c) => c.mode,
+      ),
+    ).toEqual(["T2I", "I2I"]);
+  });
+
+  it("无删除时序列化仍是老数组形状，有删除时才写对象形状，且往返一致", () => {
+    const diff = localOverrideDiff(
+      [configured[0]!, { ...configured[1]!, required: ["prompt", "size"] }],
+      configured,
+    );
+    expect(serializeOverrideFile({ contracts: diff, removedModes: [] })).toBe(
+      `${JSON.stringify(diff, null, 2)}\n`,
+    );
+    const withDelete = { contracts: diff, removedModes: ["T2I"] };
+    const text = serializeOverrideFile(withDelete);
+    expect(parseOverrideFile(JSON.parse(text))).toEqual(withDelete);
+    /* 老数组文件照常读得进来。 */
+    expect(
+      parseOverrideFile(JSON.parse(serializeOverrideFile({ contracts: diff, removedModes: [] }))),
+    ).toEqual({
+      contracts: diff,
+      removedModes: [],
+    });
   });
 });

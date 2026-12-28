@@ -4,7 +4,7 @@
  * 把生效注册表压成基线全文写回本机检出（服务端护栏见 mode-contract.server 的
  * `saveModeContractDefaults`：仅开发检出生效、内容相同跳过、原子写）。 */
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorText } from "~/lib/error-message";
@@ -26,10 +26,13 @@ export function useContractDefaultsWriteBack(
   stored: ReadonlyArray<ModeContract>,
 ): ContractDefaultsWriteBack {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const [writtenFor, setWrittenFor] = useState<ReadonlyArray<ModeContract> | null>(null);
   const writeBack = useMutation(
     trpc.llm.modeContractDefaultsSave.mutationOptions({
-      onSuccess: () => {
+      onSuccess: async () => {
+        /* 写回基线后立刻刷新两层读数：接下来「与基线不同」的差值才归零。 */
+        await queryClient.invalidateQueries({ queryKey: trpc.llm.modeContractsGet.queryKey() });
         setWrittenFor(stored);
       },
     }),

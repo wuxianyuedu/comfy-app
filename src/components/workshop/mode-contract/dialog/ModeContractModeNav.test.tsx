@@ -7,6 +7,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { derivedModeContract } from "~/lib/workshop/model-mode-contract";
+
 import { CONTRACT_MODES, contractModeTree } from "../mode-contract-config";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 
@@ -272,5 +274,87 @@ describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
     fireEvent.click(screen.getByRole("button", { name: "批量应用当前契约" }));
     expect(onBatchApply).toHaveBeenCalledTimes(1);
     expect(onBatchApply.mock.calls[0]?.[0].length).toBe(2);
+  });
+});
+
+describe("模式级增 / 删 / 改名（界面操作）", () => {
+  const base = CONTRACT_MODES.map((t) => derivedModeContract(t.code));
+
+  it("按生效注册表渲染自定义类别、改名与被删模式", () => {
+    const contracts = [
+      ...base
+        .filter((c) => c.mode !== "I2I")
+        .map((c) => (c.mode === "T2I" ? { ...c, label: "自定义文生图" } : c)),
+      { mode: "X2V", label: "自定义视频", category: "video" as const, inputs: ["prompt" as const] },
+    ];
+    const { container } = render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={contracts}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    expect(screen.getByText("自定义文生图")).toBeTruthy();
+    expect(screen.getByText("自定义视频")).toBeTruthy();
+    expect(container.querySelector('[data-mode="I2I"]')).toBeNull();
+    expect(container.querySelector('[data-mode="X2V"]')).toBeTruthy();
+  });
+
+  it("「新增模式」提交模式码、中文名与所选类别", async () => {
+    const user = userEvent.setup();
+    const onCreateMode = vi.fn(() => Promise.resolve(true));
+    render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: onCreateMode,
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "新增模式" }));
+    await user.type(screen.getByLabelText("新模式码"), "X2I");
+    await user.type(screen.getByLabelText("新模式名称"), "自定义图像");
+    await user.selectOptions(screen.getByLabelText("新模式类别"), "image");
+    await user.click(screen.getByRole("button", { name: "确认新增模式" }));
+    expect(onCreateMode).toHaveBeenCalledWith({
+      category: "image",
+      label: "自定义图像",
+      mode: "X2I",
+    });
+  });
+
+  it("删除模式先确认，再上抛模式码", async () => {
+    const user = userEvent.setup();
+    const onDeleteMode = vi.fn(() => Promise.resolve(true));
+    render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: vi.fn(() => Promise.resolve(true)),
+          onDelete: onDeleteMode,
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    expect(onDeleteMode).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "确认删除模式" }));
+    expect(onDeleteMode).toHaveBeenCalledWith("T2I");
   });
 });
