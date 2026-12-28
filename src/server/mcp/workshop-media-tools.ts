@@ -301,9 +301,7 @@ export function registerGetImageTool(server: McpServer): void {
 }
 
 /** 提交视频工具：自 registerMediaTools 拆出（函数增长棘轮；入参语义见工具描述）。 */
-type JsonFn = (value: unknown) => {
-  content: Array<{ text: string; type: "text" }>;
-};
+type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
 
 function registerSubmitVideoTool(
   server: McpServer,
