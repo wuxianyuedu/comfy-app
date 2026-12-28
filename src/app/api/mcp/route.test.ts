@@ -24,6 +24,10 @@ vi.mock("~/server/mcp/workshop-mcp", () => ({
     server.registerTool("probe", { description: "probe" }, () => ({
       content: [{ type: "text", text: "ok" }],
     }));
+    server.registerTool("actorProbe", { description: "actor" }, async () => {
+      const { currentBridgeActor } = await import("~/server/workshop/bridge-actor");
+      return { content: [{ type: "text", text: String(currentBridgeActor()) }] };
+    });
     return server;
   },
 }));
@@ -43,7 +47,7 @@ function frame(id: number, method: string, params: Record<string, unknown> = {})
   return JSON.stringify({ jsonrpc: "2.0", id, method, params });
 }
 
-function post(body: string, origin?: string): Request {
+function post(body: string, origin?: string, agent?: string): Request {
   return new Request(URL, {
     method: "POST",
     headers: {
@@ -53,6 +57,7 @@ function post(body: string, origin?: string): Request {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
       ...(origin === undefined ? {} : { Origin: origin }),
+      ...(agent === undefined ? {} : { "x-comfy-agent": agent }),
     },
     body,
   });
@@ -116,7 +121,64 @@ describe("POST /api/mcp", () => {
     expect(JSON.stringify(body)).not.toContain("secret-internal-reason");
     expect(logger.error).toHaveBeenCalled();
   });
+
+  it("装配失败回包也带调用方身份前缀", async () => {
+    buildState.throwOnBuild = true;
+    const res = await POST(post(LIST, undefined, "claude-code"));
+    expect(res.status).toBe(500);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32_603, message: "[agent:claude-code] MCP request failed" },
+    });
+    expect(JSON.stringify(body)).not.toContain("secret-internal-reason");
+  });
+
+  it("x-comfy-agent 头含控制字符 → 400 JSON-RPC 非法请求并拒收（不进 MCP 处理）", async () => {
+    const res = await POST(post(LIST, undefined, "claude\u0007code"));
+    expect(res.status).toBe(400);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32_600 },
+    });
+    const error = isRecord(body) ? body.error : undefined;
+    const message = isRecord(error) ? error.message : undefined;
+    expect(typeof message).toBe("string");
+    expect(String(message)).toContain("x-comfy-agent");
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("带 x-comfy-agent 头：工具调用里 currentBridgeActor() 读到归一化后的名字", async () => {
+    const res = await POST(
+      post(
+        frame(3, "tools/call", { name: "actorProbe", arguments: {} }),
+        undefined,
+        "  claude code ",
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await actorProbeText(res)).toBe("claude-code");
+  });
+
+  it("不带头：作用域内没有身份（null，环境变量也未设时）", async () => {
+    delete process.env.COMFYAPP_AGENT_ID;
+    const res = await POST(post(frame(4, "tools/call", { name: "actorProbe", arguments: {} })));
+    expect(res.status).toBe(200);
+    expect(await actorProbeText(res)).toBe("null");
+  });
 });
+
+/** 从 tools/call 的 JSON-RPC 回包里取第一段文本（actorProbe 的返回值）。 */
+async function actorProbeText(res: Response): Promise<unknown> {
+  const body: unknown = await res.json();
+  const result = isRecord(body) ? body.result : undefined;
+  const content = isRecord(result) ? result.content : undefined;
+  const first = isUnknownArray(content) ? content[0] : undefined;
+  return isRecord(first) ? first.text : undefined;
+}
 
 describe("GET / DELETE /api/mcp", () => {
   it("SSE / 会话操作明确 405", () => {

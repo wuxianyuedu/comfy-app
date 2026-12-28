@@ -526,6 +526,20 @@ describe("工坊 MCP 工具面", () => {
     expect(textOf(result)).toContain("sess_1");
   });
 
+  it("工具失败回包带上调用方身份前缀（作用域内由 x-comfy-agent / 环境变量带入）", async () => {
+    resetCalls();
+    orchestrator.getSession.mockResolvedValueOnce(null);
+    const { runWithBridgeActor } = await import("~/server/workshop/bridge-actor");
+    const result = await runWithBridgeActor("claude-code", () =>
+      client.callTool({
+        name: "workshop_get_session",
+        arguments: SESSION,
+      }),
+    );
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("[agent:claude-code] 工坊会话不存在：sess_1");
+  });
+
   it("写侧工具的入参 schema 里不再出现任意 JSON（z.any 族的形状判据）", async () => {
     const listed = await client.listTools();
     const loose = listed.tools
