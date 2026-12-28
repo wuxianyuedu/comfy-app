@@ -76,7 +76,7 @@ export function animaticTotalDurationSec(frames: ReadonlyArray<AnimaticFrame>): 
 
 /** 临时配音 / BGM 挂接清单：带 `dialogue` / `audioUrl` 的镜头生成一条覆盖节拍；无覆盖的跳过。 */
 export type AnimaticOverlayCue = {
-  audioUrl?: string;
+  audioUrl?: string | undefined;
   dialogue?: string;
   shotId: string;
 };

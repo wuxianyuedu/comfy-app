@@ -9,7 +9,7 @@ export type ComfyUiStatus = {
   base: string | null;
   /** 当前实例的命令行原文（展示「由什么命令启动」用，未命中为 null）。 */
   commandLine: string | null;
-  pid?: number;
+  pid?: number | undefined;
   /** 进程级快照定位到的端口（HTTP 未就绪时也可能有值，供「正在启动」提示）。 */
   port?: number | null;
   /** 本次判定的探测是否仍在进行：UI 据此显示「检测中…」而不是先报「未运行」

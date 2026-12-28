@@ -32,11 +32,11 @@ export function shotScaleOf(shotType: ShotType | undefined): "far" | "mid" | "ne
 
 export type AxisShotInput = {
   /** 机位在轴线哪一侧；留空 = 这一镜不核对轴线。 */
-  axisSide?: AxisSide;
+  axisSide?: AxisSide | undefined;
   /** 画面里主体的移动 / 视线方向；留空 = 这一镜不核对轴线。 */
-  screenDirection?: ScreenDirection;
+  screenDirection?: ScreenDirection | undefined;
   /** 归一后的景别（写侧 schema 已保证是 SHOT_TYPES 之一）。 */
-  shotType?: ShotType;
+  shotType?: ShotType | undefined;
 };
 
 /**

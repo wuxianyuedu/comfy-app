@@ -460,7 +460,11 @@ export async function submitVideoViaApi(
  * 其次按 Base URL 形态推导，最后既有回落 /videos。 */
 export async function pollVideoViaApi(
   remoteTaskId: string,
-  opts: { debug?: (row: ApiCallDebugRow) => void; mode?: string; model?: string } = {},
+  opts: {
+    debug?: (row: ApiCallDebugRow) => void;
+    mode?: string | undefined;
+    model?: string | undefined;
+  } = {},
 ): Promise<{ pending: boolean; url?: string }> {
   const channel = getWorkshopApiSettingsSync().video;
   const wantedModel = (opts.model ?? "").trim();

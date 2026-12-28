@@ -138,9 +138,9 @@ function characterSubjectText(characters: ReadonlyArray<CharacterLike>): string 
 
 /** 镜头主体 / 动作的英文原料：优先拆镜产出的 descriptionEn，老草稿回落中文描述（不翻译）。 */
 function shotDescriptionOf(shot: {
-  description?: string;
-  descriptionEn?: string;
-  prompt?: string;
+  description?: string | undefined;
+  descriptionEn?: string | undefined;
+  prompt?: string | undefined;
 }): {
   tags: string;
   text: string;
@@ -192,10 +192,10 @@ function preferredEnglish(english: string, chinese: string): string {
 }
 
 export type ShotModelPromptInput = {
-  characters?: ReadonlyArray<unknown>;
+  characters?: ReadonlyArray<unknown> | undefined;
   dialect: PromptDialect;
-  meta?: Partial<Pick<ProjectMeta, "negativeExtra" | "type" | "visualBible">>;
-  scene?: Pick<Scene, "location" | "time" | "action">;
+  meta?: Partial<Pick<ProjectMeta, "negativeExtra" | "type" | "visualBible">> | undefined;
+  scene?: Pick<Scene, "location" | "time" | "action"> | undefined;
   shot: Partial<
     Pick<
       Shot,
@@ -210,7 +210,7 @@ export type ShotModelPromptInput = {
       | "promptOverridden"
     >
   >;
-  style?: StyleRef;
+  style?: StyleRef | undefined;
 };
 
 /**
@@ -304,8 +304,8 @@ export type CharacterModelPromptInput = {
       >
     >;
   dialect: PromptDialect;
-  meta?: Partial<Pick<ProjectMeta, "negativeExtra" | "type" | "visualBible">>;
-  style?: StyleRef;
+  meta?: Partial<Pick<ProjectMeta, "negativeExtra" | "type" | "visualBible">> | undefined;
+  style?: StyleRef | undefined;
 };
 
 /** 角色模型提示词：定妆照 / 角色图按方言编译，只含外貌与服装等可见信息。 */

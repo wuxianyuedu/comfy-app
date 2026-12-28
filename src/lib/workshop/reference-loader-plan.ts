@@ -45,7 +45,7 @@ function mountPortOrder(name: string): number {
  *  至少连了一张参考图（通常就是 image_0，由图内既有连线供图，作者把契约
  *  槽位 0 连到供图节点），其余口留空等待装载，正好按序补位。 */
 export function mountImagePortsForNodes(args: {
-  graphImagePorts?: ReadonlyArray<WorkflowImageInputPort>;
+  graphImagePorts?: ReadonlyArray<WorkflowImageInputPort> | undefined;
   mountNodeIds: ReadonlyArray<string>;
 }): Array<WorkflowImageInputPort> {
   const mountSet = new Set(args.mountNodeIds);

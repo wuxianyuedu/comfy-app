@@ -378,7 +378,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .where(and(eq(production.id, id), eq(production.userId, userId)))
       .returning({ id: production.id });
     if (rows.length > 0 && (parsedScenes !== undefined || parsedShots !== undefined)) {
-      await syncProductionEntities(db, id, { scenes: parsedScenes, shots: parsedShots });
+      await syncProductionEntities(db, id, {
+        ...(parsedScenes === undefined ? {} : { scenes: parsedScenes }),
+        ...(parsedShots === undefined ? {} : { shots: parsedShots }),
+      });
     }
     return rows.length > 0;
   }

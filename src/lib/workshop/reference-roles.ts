@@ -182,7 +182,7 @@ export function orderedReferences(opts: {
 /** 界面与自主 run 共用同一份镜头参考图输入：来源、顺序、职责注解与角色 LoRA 都从这里取。 */
 export type ShotReferenceSource = {
   characterIds?: ReadonlyArray<string>;
-  referenceImages?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string> | undefined;
   referenceRoles?: unknown;
 };
 

@@ -155,7 +155,7 @@ export async function runConsoleCommand(opts: RunConsoleOptions): Promise<RunCon
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ command: opts.command }),
-      signal: opts.signal,
+      ...(opts.signal === undefined ? {} : { signal: opts.signal }),
       cache: "no-store",
     });
   } catch (error) {

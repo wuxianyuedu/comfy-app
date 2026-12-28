@@ -24,9 +24,9 @@ const EN_WORD = /[a-z]+(?:['’-][a-z]+)*/giu;
 
 export type DialogueBudgetInput = {
   /** 台词原文（中英可混排）；空串 / 缺字段 = 没有台词可核。 */
-  dialogue?: string;
+  dialogue?: string | undefined;
   /** 镜头时长（秒）；非正数 = 形状不对，跳过。 */
-  duration?: number;
+  duration?: number | undefined;
 };
 
 /** 计数结果：中文按字、英文按词；两者可同时非零（中英混排）。 */

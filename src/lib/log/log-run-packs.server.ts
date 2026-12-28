@@ -50,7 +50,7 @@ export type ScanRunPacksOptions = {
    * 才传 —— 标记文件在 `sourceDir` 这个**共享**目录下，按来源点名，避免把
    * comfyui 的标记安到别的来源的份上。不给时不读，包的 `lastSession` 为 null。
    */
-  lastSessionFileName?: string;
+  lastSessionFileName?: string | undefined;
   /** 最多列几个包（更老的翻不到，列出来只是噪声）。 */
   maxPacks: number;
   /** `run.json` 的文件名（从 `run.mjs` 的 `LOG_LAYOUT.runJson` 来）。 */

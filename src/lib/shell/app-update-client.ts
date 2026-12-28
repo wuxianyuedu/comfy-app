@@ -14,9 +14,9 @@ import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 
 /** 一次「检测更新」的结果：是否有可用更新及其元信息。 */
 export type AppUpdateInfo = {
-  body?: string;
+  body?: string | undefined;
   currentVersion: string;
-  date?: string;
+  date?: string | undefined;
   /** 远端可用版本；无更新时为 null。 */
   version: string | null;
 };

@@ -216,7 +216,7 @@ function collectReportedUnmatched(args: {
  *     不凭空造端口。
  */
 export function buildEncapsulatedInputs(args: {
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
   mountReferenceCapacity?: number;

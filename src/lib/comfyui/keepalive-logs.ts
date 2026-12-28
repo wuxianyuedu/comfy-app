@@ -21,7 +21,7 @@ import { SERVICES_LOG_DIR } from "~/lib/log/log-paths";
  * 只能按 mtime 取最近被写入的那份（还在跑的实例还在写，基本就是它）。
  * 取不到就返回空对象 —— 退出时带不出尾部，但监督本身照常。
  */
-export function findLatestKeepAliveLogs(): { err?: string; out?: string } {
+export function findLatestKeepAliveLogs(): { err?: string | undefined; out?: string | undefined } {
   try {
     if (!fs.existsSync(SERVICES_LOG_DIR)) {
       return {};

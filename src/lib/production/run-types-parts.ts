@@ -85,7 +85,7 @@ export type CharacterRunView = {
   humanVerdict?: HumanVerdict | null;
   id: string;
   /** 定妆照 / 三视图视觉评审判定（缺省未评）。 */
-  portraitReview?: ReviewVerdict | null;
+  portraitReview?: ReviewVerdict | null | undefined;
   /** 用户每改一次该角色就 +1；缺省 0。 */
   rev: number;
   /** 角色卡文本评审判定（缺省未评）。 */

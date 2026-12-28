@@ -44,7 +44,7 @@ export function safeDirSegment(value: string | null | undefined, fallback: strin
 
 /** 从现成元数据派生三级分类。参数全部可空——写侧与迁移脚本拿到的行不一定齐全。 */
 export function taxonomyFrom(input: {
-  mediaType?: string | null;
+  mediaType?: string | null | undefined;
   modeCode?: string | null;
   modelName?: string | null;
   taskType?: string | null;

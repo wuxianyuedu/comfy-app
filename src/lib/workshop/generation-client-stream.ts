@@ -128,7 +128,7 @@ export function watchTask(taskId: string, h: TaskWatchHandlers): () => void {
     settled = true;
     es.close();
     note(ok ? "落定：成功，已关闭流" : `落定：失败，已关闭流（原因：${message ?? "未提供"}）`);
-    h.onSettled({ ok, message });
+    h.onSettled(message === undefined ? { ok } : { ok, message });
   };
   es.onmessage = (ev: MessageEvent<string>) => {
     try {

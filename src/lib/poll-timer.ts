@@ -56,7 +56,7 @@ export type PollTimerOptions = {
   /** 页面不可见时是否暂停（默认 true），回前台立即补跑一次。 */
   pauseWhenHidden?: boolean;
   /** 窗口失焦时是否也暂停；缺省跟随 `isDesktopShell()`。 */
-  pauseWhenUnfocused?: boolean;
+  pauseWhenUnfocused?: boolean | undefined;
 };
 
 /**

@@ -23,22 +23,22 @@ export type LinkChange = {
 };
 
 export type NodeChange = {
-  afterType?: string;
-  beforeType?: string;
+  afterType?: string | undefined;
+  beforeType?: string | undefined;
   id: string;
   kind: "added" | "removed" | "changed";
   links: Array<LinkChange>;
-  titleAfter?: string;
-  titleBefore?: string;
+  titleAfter?: string | undefined;
+  titleBefore?: string | undefined;
   widgets: Array<WidgetChange>;
 };
 
 export type WorkflowJsonDiff = {
-  added: Array<{ id: string; title?: string; type?: string }>;
+  added: Array<{ id: string; title?: string | undefined; type?: string | undefined }>;
   changed: Array<NodeChange>;
   /** 两份的顶层连线集合差异（不挂在具体节点上的孤立连线）。 */
   linkChanges: Array<LinkChange>;
-  removed: Array<{ id: string; title?: string; type?: string }>;
+  removed: Array<{ id: string; title?: string | undefined; type?: string | undefined }>;
 };
 
 /** RAW 里节点 id 可能是数字或字符串；归不出给空串 = 跳过该节点。 */

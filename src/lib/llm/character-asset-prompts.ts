@@ -27,7 +27,7 @@ export type CharacterAssetReviewInput = {
   /** 待评审图片地址。 */
   imageUrl: string;
   /** 三视图评审时的定妆照参照地址；其它情况可空。 */
-  portraitUrl?: string;
+  portraitUrl?: string | undefined;
   /** 角色卡描述文本（外貌 / 服装 / 性格等）。 */
   profileText: string;
 };

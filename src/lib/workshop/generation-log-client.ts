@@ -10,7 +10,7 @@ import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 
 /** 一条待落盘的执行日志（与界面条目同形：ts / kind / summary / detail?）。 */
 export type PersistableGenerationLog = {
-  detail?: string;
+  detail?: string | undefined;
   kind: string;
   summary: string;
   ts: number | string;

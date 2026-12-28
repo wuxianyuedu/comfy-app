@@ -52,7 +52,7 @@ export type WorkflowRunMeta = {
   /** 运行产物（图片 / 视频 / 音频 / 其他），按收到顺序保留。 */
   results?: Array<SavedOutput>;
   /** @deprecated 旧字段：单张图片结果。读时迁移到 `results`，写入不再使用。 */
-  resultUrl?: string;
+  resultUrl?: string | undefined;
   /** 发起入口（缺省按 `canvas-node` 处理，兼容早期落库的记录）。 */
   source?: WorkflowRunSource;
   startedAt: number;

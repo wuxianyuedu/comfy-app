@@ -118,11 +118,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countByUser(
     userId: string,
     opts?: {
-      dateFrom?: string;
-      dateTo?: string;
-      projectId?: string;
-      q?: string;
-      statusList?: Array<string>;
+      dateFrom?: string | undefined;
+      dateTo?: string | undefined;
+      projectId?: string | undefined;
+      q?: string | undefined;
+      statusList?: Array<string> | undefined;
     },
   ): Promise<number> {
     return this.reads.countByUser(userId, opts);
@@ -131,11 +131,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countByStatusByUser(
     userId: string,
     opts?: {
-      dateFrom?: string;
-      dateTo?: string;
-      projectId?: string;
-      q?: string;
-      statusList?: Array<string>;
+      dateFrom?: string | undefined;
+      dateTo?: string | undefined;
+      projectId?: string | undefined;
+      q?: string | undefined;
+      statusList?: Array<string> | undefined;
     },
     since?: Date,
   ): Promise<Record<string, number>> {
@@ -145,11 +145,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countStatusesWithToday(
     userId: string,
     opts: {
-      dateFrom?: string;
-      dateTo?: string;
-      projectId?: string;
-      q?: string;
-      statusList?: Array<string>;
+      dateFrom?: string | undefined;
+      dateTo?: string | undefined;
+      projectId?: string | undefined;
+      q?: string | undefined;
+      statusList?: Array<string> | undefined;
     },
     todayStart: Date,
   ): Promise<{

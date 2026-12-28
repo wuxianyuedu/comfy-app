@@ -17,7 +17,7 @@ import type { ReferenceLoaderPreset } from "./reference-loader-preset";
 /** 一个槽位的装载绑定。 */
 export type ReferenceLoaderBinding = {
   /** 装载预设 id；缺省 / 预设已删 = 裸 LoadImage 直连（#4355 行为）。 */
-  presetId?: string;
+  presetId?: string | undefined;
 };
 
 export type ReferenceLoaderBindingTable = Record<string, ReferenceLoaderBinding>;
