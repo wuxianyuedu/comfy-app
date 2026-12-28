@@ -118,7 +118,6 @@ export function buildWorkflowRunParams(
   const {
     workflowInputs,
     unmatched,
-    resolved,
     blocked,
     warnings: encapsulatedWarnings,
   } = buildEncapsulatedInputs({
@@ -141,14 +140,6 @@ export function buildWorkflowRunParams(
   const unmatchedWarning = describeUnmatchedInputs(unmatched);
   if (unmatchedWarning !== null) {
     warnings.push(unmatchedWarning);
-  }
-  /* 无负向口时会把负向词折进正向词：不丢，但仍要留读数让用户知道
-   * 没走负向端口（否则「负向词没生效」仍查不出原因）。已被 unmatched 报过
-   * 的不重复补。 */
-  const negative = values.negativePrompt?.trim() ?? "";
-  const negativePortMissing = (resolved["negative"] ?? "") === "";
-  if (negative !== "" && negativePortMissing && !unmatched.includes("negative")) {
-    warnings.push("工作流没有连接负向提示词端口，负向词已改写为正向表述折进正向提示词");
   }
   return {
     workflow: ctx.tpl.id,
