@@ -1114,8 +1114,9 @@ describe("启动期重复判定的短路（ISSUE #1687）", () => {
     // prebuilt 成立。
     expect(launcher).toContain("const launchedByShell =");
     expect(
-      launcher.includes('process.env.COMFYAPP_SHELL_SELF_LAUNCH === "1"') ||
-        launcher.includes('process.env["COMFYAPP_SHELL_SELF_LAUNCH"] === "1"'),
+      /process\.env(?:\.COMFYAPP_SHELL_SELF_LAUNCH|\["COMFYAPP_SHELL_SELF_LAUNCH"\]) === "1"/.test(
+        launcher,
+      ),
     ).toBe(true);
     expect(launcher).toContain('mode === "prebuilt"');
     /* 不起壳那一支必须真的跳过 spawnShell。R5 拆刀（ISSUE #1811）把它重整成**提前返回**（`if (launchedByShell) {
