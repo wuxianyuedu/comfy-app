@@ -1,6 +1,7 @@
 // ship 的取数判据（原 `tests/ship.test.ts` 第四批分片，用例体逐行搬移、不重排）：pollUntilTerminal · 第 3 段 + 冲突三态分型。
 import { describe, expect, it } from "vitest";
 import { buildSignature } from "../../scripts/ship/ship-build.mjs";
+import type { FakeResult, StallFakeResult } from "../helpers/ship-fixtures";
 import { CODE, classifyPrMergeable, conflictAdviceLines } from "../../scripts/ship/ship-core.mjs";
 import { mergeAndVerify, reportVerdict } from "../../scripts/ship/ship-platform.mjs";
 import { pollUntilTerminal } from "../../scripts/ship/ship-poll.mjs";

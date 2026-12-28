@@ -1,6 +1,7 @@
 // ship 的取数判据（原 `tests/ship.test.ts` 第四批分片，用例体逐行搬移、不重排）：PR 查询：分支 / 已合并 / 落地两档 / 缺键三态。
 import { describe, expect, it } from "vitest";
 import { classifyIsMerged, readPullVerdict } from "../../scripts/ship/ship-core.mjs";
+import type { FakeResult } from "../helpers/ship-fixtures";
 import {
   findLandedPull,
   findMergedPullForBranch,

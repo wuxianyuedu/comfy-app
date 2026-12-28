@@ -1,6 +1,7 @@
 // ship 的取数判据（原 `tests/ship.test.ts` 第四批分片，用例体逐行搬移、不重排）：pollUntilTerminal · 第 2 段 + 被取消的那一跑。
 import { describe, expect, it } from "vitest";
 import { CODE } from "../../scripts/ship/ship-core.mjs";
+import type { StallFakeResult } from "../helpers/ship-fixtures";
 import { reportVerdict } from "../../scripts/ship/ship-platform.mjs";
 import { pollUntilTerminal } from "../../scripts/ship/ship-poll.mjs";
 
