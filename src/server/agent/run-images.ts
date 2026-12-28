@@ -205,12 +205,16 @@ function storyboardQualityReport(
     description: shot.description,
     dialogue: shot.dialogue,
     duration: shot.duration,
+    id: shot.id,
+    index: shot.index,
     prompt: shot.prompt,
+    sceneId: shot.sceneId,
     screenDirection: shot.screenDirection,
     shotType: shot.shotType,
   }));
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
+    ...(Array.isArray(row.scenes) ? { sceneIds: characterIdsOf(row.scenes) } : {}),
     shots: shotInputs,
     targetDurationSec,
   });

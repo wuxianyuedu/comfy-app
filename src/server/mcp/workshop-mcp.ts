@@ -20,6 +20,7 @@ import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/ty
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { storyboardWriteQuality } from "./workshop-storyboard-gate";
 import {
   registerRunAnalysisTools,
   registerWorkshopComposeTool,
@@ -212,15 +213,20 @@ function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
       },
     },
-    withSchemaWriteGuard(schemaGuard, async (args) =>
-      json(await orchestrator.buildStoryboard(args.sessionId, args.force ?? false)),
-    ),
+    withSchemaWriteGuard(schemaGuard, async (args) => {
+      const built = await orchestrator.buildStoryboard(args.sessionId, args.force ?? false);
+      // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
+      const session = await orchestrator.getSession(args.sessionId);
+      const shots = Array.isArray(built.shots) ? built.shots : [];
+      const quality = storyboardWriteQuality(session, shots, storyboardFieldWarnings(shots));
+      return json({ ...built, quality });
+    }),
   );
 }
 
@@ -234,7 +240,7 @@ function registerStoryboardWriteTool(
     {
       title: "写入分镜",
       description:
-        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
+        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。",
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
@@ -243,13 +249,17 @@ function registerStoryboardWriteTool(
       },
     },
     async (args) => {
-      /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn。 */
-      const warnings = storyboardFieldWarnings(args.shots);
-      if (warnings.length > 0) {
-        logger.warn(`workshop_set_storyboard 字段联动提示：${warnings.join("；")}`);
+      /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn，并随回包返回。 */
+      const fieldWarnings = storyboardFieldWarnings(args.shots);
+      if (fieldWarnings.length > 0) {
+        logger.warn(`workshop_set_storyboard 字段联动提示：${fieldWarnings.join("；")}`);
       }
       await schemaGuard();
-      return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
+      const saved = await orchestrator.setStoryboard(args.sessionId, args.shots);
+      // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
+      const session = await orchestrator.getSession(args.sessionId);
+      const quality = storyboardWriteQuality(session, args.shots, fieldWarnings);
+      return json({ shots: saved, quality });
     },
   );
 }
