@@ -34,7 +34,14 @@ export const ModeContractDeleteConfirm = ({
       </p>
     )}
     <div className="flex flex-wrap gap-2">
-      <Button aria-label="确认删除模式" disabled={busy} onClick={() => onConfirm(mode)} size="sm">
+      <Button
+        aria-label="确认删除模式"
+        disabled={busy}
+        onClick={() => {
+          onConfirm(mode);
+        }}
+        size="sm"
+      >
         {busy ? "删除中…" : "确认删除"}
       </Button>
       <Button aria-label="取消删除模式" onClick={onCancel} size="sm" variant="outline">

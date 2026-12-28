@@ -189,7 +189,13 @@ export const ModeContractModeNav = ({
         focusableMode={focusableMode}
         groups={shownGroups}
         narrowing={narrowing}
-        onDelete={modeActions ? (mode) => setConfirmDelete(mode) : undefined}
+        onDelete={
+          modeActions
+            ? (mode) => {
+                setConfirmDelete(mode);
+              }
+            : undefined
+        }
         onSelect={(code) => {
           onSelect(code);
           setSelected(new Set());
