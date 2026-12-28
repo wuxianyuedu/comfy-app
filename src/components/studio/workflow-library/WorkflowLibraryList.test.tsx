@@ -629,7 +629,7 @@ describe("树形列表不横向溢出（#6221）", () => {
     for (const el of second) {
       /* 这颗按钮是 `w-full`：任何 `ml-*` 都会让它比父容器宽，右侧内容因此被裁。 */
       expect(el.className).not.toMatch(/\bml-/);
-      expect(el.className).toContain("pl-4");
+      expect(el.className).toContain("pl-6");
     }
   });
 
