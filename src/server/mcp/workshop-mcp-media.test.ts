@@ -15,14 +15,20 @@ const orchestrator = vi.hoisted(() => ({
   pollVideo: vi.fn(() => ({ status: "done" })),
   composeFinal: vi.fn(() => ({ filmUrl: "/api/generated/f.mp4" })),
   getSession: vi.fn(() => ({
-    characters: [],
+    characters: [{ id: "c1" }],
     idea: "",
     meta: { logline: "", scriptMarkdown: "", title: "", tone: "", type: "" },
     projectId: "p1",
     scenes: [],
     shots: [
-      { id: "s1", imageUrl: "", status: "idle" },
-      { id: "s2", imageUrl: "http://img/s2.png", status: "stale" },
+      { characterIds: ["c1"], duration: 3, id: "s1", imageUrl: "", status: "idle" },
+      {
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s2",
+        imageUrl: "http://img/s2.png",
+        status: "stale",
+      },
     ],
     stage: "storyboard",
   })),

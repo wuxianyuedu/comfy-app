@@ -14,9 +14,9 @@ import { shotReworkHistorySchema } from "./shot-rework-history-schema";
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
   negativeExtra?: string; // 额外负面提示词
-  output?: FilmOutputSpec; // 项目级成片规格（缺省 16:9 / 1080p / 24fps）
+  output?: FilmOutputSpec | undefined; // 项目级成片规格（缺省 16:9 / 1080p / 24fps）
   /** 用 Markdown 写的自由剧本全文（在剧本编辑器里可见）。 */
-  scriptMarkdown?: string;
+  scriptMarkdown?: string | undefined;
   title: string;
   tone: string; // e.g. "温暖治愈", "悬疑紧张"
   ttsWorkflowId?: string; // 项目级默认 TTS 工作流：自主 run 建片时给逐镜对白配音
@@ -132,10 +132,10 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
 
 /* 从技能系统取来的风格预设（SkillData 的子集）。 */
 export type StyleRef = {
-  defaultParams?: Record<string, unknown>;
+  defaultParams?: Record<string, unknown> | undefined;
   icon: string;
   name: string;
-  negativePrompt?: string;
+  negativePrompt?: string | undefined;
   promptTemplate: string;
   slug: string;
 };

@@ -125,10 +125,10 @@ export function decideShot(
   input: {
     decidedAt: string;
     decidedBy: string;
-    reason?: string;
-    reasonCode?: string;
+    reason?: string | undefined;
+    reasonCode?: string | undefined;
     verdict: ShotReviewVerdict;
-    versionId?: string;
+    versionId?: string | undefined;
   },
 ): ShotReviewRecord | null {
   if (input.verdict === "pending") {

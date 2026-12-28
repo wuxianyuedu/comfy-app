@@ -16,7 +16,7 @@ export type ExtractLogKind =
 
 export type ExtractLogEntry = {
   /** 需要多行展示的正文（输入消息 / 输出原文），可省略。 */
-  detail?: string;
+  detail?: string | undefined;
   kind: ExtractLogKind;
   /** 人类可读的单行摘要（如「调用模型 remote::gpt-4o」）。 */
   summary: string;

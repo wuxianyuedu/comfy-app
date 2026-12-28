@@ -20,11 +20,11 @@ import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 
 export type LlmProviderInput = {
   /** 缺省 = 新建；更新时省略 = 不动既有（格式已下移到模型级，见 #3517）。 */
-  apiFormat?: string;
+  apiFormat?: string | undefined;
   /** 三态：缺键 = 不动既有、`null`/空白 = 清空、非空串 = 加密后写入 */
-  apiKey?: string | null;
+  apiKey?: string | null | undefined;
   baseUrl: string;
-  id?: string;
+  id?: string | undefined;
   name: string;
 };
 

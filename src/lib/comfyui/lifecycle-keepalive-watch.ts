@@ -46,7 +46,7 @@ export function startKeepAliveWatch(params: {
   isStopped: () => boolean;
   /** 崩溃尾部来源（本次拉起的重定向文件；接管场景给不出来时留空 ——
    *  监督照常工作，只是退出时带不出尾部）。 */
-  logs?: { err?: string; out?: string };
+  logs?: { err?: string | undefined; out?: string | undefined };
   mainPy: string;
   note: (msg: string) => void;
 }): void {

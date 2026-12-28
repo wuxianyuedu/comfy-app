@@ -50,7 +50,7 @@ export type WorkshopExposedValues = {
   custom?: Record<string, string | number>;
   /** 视频：时长（秒）。落在作者连到「时长」口、且按秒表达的那个端口上
    *  （`duration` / `seconds` / `时长`）。 */
-  duration?: number;
+  duration?: number | undefined;
   /** 视频：首帧文件名。缺省时回退到 referenceImages[0]。 */
   firstFrame?: string;
   /** 视频：帧数。落在按帧表达的时长端口上（`length` / `num_frames` / `帧数`）。
@@ -65,15 +65,15 @@ export type WorkshopExposedValues = {
   /** 角色 LoRA 文件名（模型库 loras 目录）。落在作者连到「lora-name」口、
    *  指向 LoraLoader 的 lora_name 端口的落点上；没连的工作流用其图内 LoRA
    *  配置（FR-QA-02③ · #2622）。 */
-  loraName?: string;
+  loraName?: string | undefined;
   /** 多角色 LoRA（按出场顺序去重）：首项落 `lora-name` / `lora-strength` 槽，
    *  后续依次落带序号的槽；工作流槽位不足时按序截断并在 warnings 中说明。 */
   loras?: Array<CharacterLora>;
   /** 角色 LoRA 强度（缺省 1.0 由工作流图内值兜底；只连 lora-name 不连强度时
    *  本值不生效）。 */
-  loraStrength?: number;
-  negativePrompt?: string;
-  prompt?: string;
+  loraStrength?: number | undefined;
+  negativePrompt?: string | undefined;
+  prompt?: string | undefined;
   /** 参考图文件名（已上传到 ComfyUI 输入目录）。
    *  按契约口顺序（`reference-image` / `reference-image-2`…）给值，各自落到作者
    *  连的那一行；未连线的槽不落。 */
@@ -83,11 +83,11 @@ export type WorkshopExposedValues = {
   /** 采样种子（INT）。落在作者连到「种子」口、指向工作流 seed / noise_seed 端口的
    *  那一行上。**没连种子口的工作流：这个值落不下去（进 unmatched），仍用其图内
    *  seed 配置** —— 实际是否可换由工作流决定。「抽卡重生成」= 给一个新的随机 seed。 */
-  seed?: number;
+  seed?: number | undefined;
   /** 尺寸：比例 + 分辨率 或 比例 + 百万像素 + 倍数（见 `lib/size-presets`）。
    *  本层落到哪个尺寸端口由作者连线决定，值按该端口的形态派（宽高 / 比例标签 /
    *  百万像素 / 分辨率档 / 对齐倍数）。 */
-  size?: SizeSpecValue;
+  size?: SizeSpecValue | undefined;
 };
 
 /** 尺寸表达（结构上与 `lib/size-presets` 的 `SizeSpec` 一致）。

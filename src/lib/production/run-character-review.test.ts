@@ -155,7 +155,6 @@ describe("planCharacterPhase · 定妆照 / 三视图视觉评审", () => {
     const withThreeView: CharacterRunView = {
       ...baseCharacter,
       hasThreeView: true,
-      threeViewReview: undefined,
     };
     expect(
       planNextRunAction(viewOf([withThreeView]), reviewedRun({ characterThreeViewsDone: false })),

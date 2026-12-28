@@ -51,7 +51,7 @@ export type PythonMiss = {
 /** `resolvePython()` 的入参 —— 与 `WhichCommandOptions` 同形，探针可注入。 */
 export type ResolvePythonOptions = {
   /** 候选名（默认按平台取 `pythonCandidates()`）；单测用来钉住顺序。 */
-  candidates?: Array<string>;
+  candidates?: Array<string> | undefined;
 } & WhichCommandOptions;
 
 /**

@@ -28,7 +28,7 @@ export type PerfCollectMode = "full" | "off";
 /** 是否启用采集（纯函数，便于单测）。默认 dev 开、生产关；生产可用环境变量打开。
  *  @param env 可用 `NODE_ENV` 与 `NEXT_PUBLIC_PERF_COLLECT` 覆盖（测试注入）。 */
 export function resolvePerfCollectMode(env: {
-  collectFlag?: string;
+  collectFlag?: string | undefined;
   nodeEnv?: string;
 }): PerfCollectMode {
   const flag = (env.collectFlag ?? "").trim();

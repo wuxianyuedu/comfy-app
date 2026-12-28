@@ -3,7 +3,7 @@
  * 显式写入后带 `promptOverridden: true`，重算时必须保留；只有影响提示词的
  * 基础字段（描述 / 景别 / 出场角色）变化时才清除覆盖并恢复派生。
  */
-export type OverrideShot = { prompt: string; promptOverridden?: boolean };
+export type OverrideShot = { prompt: string; promptOverridden?: boolean | undefined };
 
 const PROMPT_INVALIDATING_FIELDS = ["description", "shotType", "characterIds"] as const;
 
@@ -35,7 +35,9 @@ export function resolveShotPrompt(shot: OverrideShot, derived: string): string {
 }
 
 /** MCP 写侧入参归一：仅显式 `promptOverridden:true` 且非空 `prompt` 才保留覆盖值。 */
-export function normalizeShotPromptInput<T extends { prompt?: string; promptOverridden?: boolean }>(
+export function normalizeShotPromptInput<
+  T extends { prompt?: string | undefined; promptOverridden?: boolean | undefined },
+>(
   shot: T,
 ): Omit<T, "prompt"> & { negativePrompt: string; prompt: string; promptOverridden: boolean } {
   const prompt = typeof shot.prompt === "string" ? shot.prompt : "";

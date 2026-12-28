@@ -100,11 +100,11 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
 
   override async create(
     input: {
-      bgmFadeIn?: number;
-      bgmFadeOut?: number;
-      bgmLoop?: boolean;
+      bgmFadeIn?: number | undefined;
+      bgmFadeOut?: number | undefined;
+      bgmLoop?: boolean | undefined;
       bgmName?: string | null;
-      bgmVolume?: number;
+      bgmVolume?: number | undefined;
       fps: number;
       framesPerShot: number;
       /** 影片级口型工作流 id（工作流库）；缺省回落全局配置。 */

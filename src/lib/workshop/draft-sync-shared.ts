@@ -75,7 +75,7 @@ export type WorkshopDraftDto = {
   /** 最近一次写入的时刻（epoch ms，#4023）：本地 ↔ 服务端双写的版本对账用。
    *  服务端镜像由 `workshopDraft.updatedAt` 行列（drizzle `$onUpdate`）供给，
    *  本地由自动保存写入时盖章。缺省（旧数据）= 不参与对账、保持既有本地优先。 */
-  updatedAt?: number;
+  updatedAt?: number | undefined;
 };
 
 /** 未知值 → 草稿线上结构：逐字段校验类型，损坏字段回退空值（不抛）。

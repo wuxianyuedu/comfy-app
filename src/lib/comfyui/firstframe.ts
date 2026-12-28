@@ -41,14 +41,14 @@ type SynthesizeFirstFrameOpts = {
   identityReferenceCount?: number;
   /** 角色 LoRA 绑定（按出场顺序收集；经封装层按工作流槽位下发 / 截断）。 */
   loras?: ReadonlyArray<CharacterLora>;
-  negative?: string;
+  negative?: string | undefined;
   projectId?: string | null;
   prompt: string;
   /** 参考图（已上传到 ComfyUI 输入目录）：包含角色定妆照 / 三视图 / 表演参考代表帧。 */
   referenceImages?: Array<string>;
   /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。 */
   seed?: number;
-  size?: SizeSpec;
+  size?: SizeSpec | undefined;
   userId: string;
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;

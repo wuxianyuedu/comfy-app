@@ -88,7 +88,7 @@ export type ReworkInput = {
   /** 原任务 id（追溯父）；无任务行时为 null。 */
   originalTaskId?: string | null;
   /** 原版本号（G-QA-VER）；用于新版本父指向。 */
-  originalVersion?: number;
+  originalVersion?: number | undefined;
   /** 显式变更；只动这些键。 */
   overrides?: ReworkParamSnapshot;
   /** 返修原因（必填，进版本记录 + 变更摘要）。 */

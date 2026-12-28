@@ -41,8 +41,8 @@ export const COMFY_SNAPSHOT_TTL_MS = 1500;
 export const COMFY_UNBOUND_PORT_TTL_MS = 0;
 
 export type SnapshotGlobal = {
-  cached?: { at: number; snap: ComfyRuntimeSnapshot };
-  inflight?: Promise<ComfyRuntimeSnapshot>;
+  cached?: { at: number; snap: ComfyRuntimeSnapshot } | undefined;
+  inflight?: Promise<ComfyRuntimeSnapshot> | undefined;
 };
 
 declare global {

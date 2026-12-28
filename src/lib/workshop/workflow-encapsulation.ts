@@ -286,7 +286,7 @@ function collectReportedUnmatched(args: {
  *     不凭空造端口。
  */
 export function buildEncapsulatedInputs(args: {
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   /** 本次参考图里身份参考（定妆照/三视图）的数量；用于槽位不足时阻断并点名。 */
   identityReferenceCount?: number;
   io: WorkflowIOMap | null | undefined;

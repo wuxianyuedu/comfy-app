@@ -326,7 +326,7 @@ type FinalizeFailureInput = {
   owner: TaskClaimMode;
   status: "FAILED" | "TIMEOUT";
   taskId: string;
-  validationErrors?: Array<unknown>;
+  validationErrors?: Array<unknown> | undefined;
 };
 
 async function finalizeFailureStatus(input: FinalizeFailureInput): Promise<TaskWriteOutcome> {

@@ -18,6 +18,7 @@ import {
   runVideoBatch,
 } from "./workshop-media-batch-run";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+import { assertShotImageAllowed } from "./workshop-storyboard-gate";
 
 const promptDialectArg = z
   .enum(PROMPT_DIALECTS)
@@ -106,6 +107,7 @@ export function registerMediaTools(
       title: "生图",
       description:
         "为某个镜头或角色生成图片，默认提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。" +
+        "镜头被人工驳回（approved=false）或分镜质量判据 blocking 时拒绝提交并在回包列出原因；" +
         "returnImage=true 时单镜同步等到出图并在回包里附带 MCP image 内容块（适合多模态 AI 看图做视觉 QA，默认 false）。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
         'channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
@@ -162,6 +164,7 @@ export function registerMediaTools(
         const directSize = media ? undefined : sizeSpecOf(args, await loadSizePresetTable());
         return json(await runImageBatch(args, media, size, directSize));
       }
+      await assertShotImageAllowed(args.sessionId, args.shotId);
       if (media) {
         if (args.returnImage === true) {
           const rendered = await media.renderShotImage({
