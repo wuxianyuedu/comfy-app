@@ -182,9 +182,23 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       plan: {
         exportedAt: "",
         project: "猫",
-        segments: [],
-        totalDurationSec: 0,
-        totalShots: 0,
+        segments: [
+          {
+            clipUrl: "/api/generated/clips/s1.mp4",
+            dialogue: "",
+            durationSec: 3,
+            imageUrl: null,
+            motion: "medium",
+            order: 1,
+            prompt: "猫抬头",
+            scene: "场景",
+            shotId: "s1",
+            shotType: "medium",
+            transition: "cut",
+          },
+        ],
+        totalDurationSec: 3,
+        totalShots: 1,
       },
       planPath: "/tmp/plan.json",
     });
@@ -336,6 +350,64 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it("submitCompose：零镜头会话在提交前同步失败，不建任务、不落活性", async () => {
+    const media = createAppMediaExecutor();
+    orchestrator.composeFinal.mockResolvedValueOnce({
+      plan: {
+        exportedAt: "",
+        project: "空会话",
+        segments: [],
+        totalDurationSec: 0,
+        totalShots: 0,
+      },
+      planPath: "/tmp/empty-plan.json",
+    });
+    const res = await media.submitCompose({ render: true, sessionId: "sess_zero" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("没有可合成的镜头");
+    expect(res.taskId).toBeUndefined();
+    expect(activity.publishLiveActivity).not.toHaveBeenCalled();
+    expect(workshopCompose.runWorkshopCompose).not.toHaveBeenCalled();
+    taskRepo.findExecutionProgress.mockResolvedValueOnce(null);
+    const st = await media.getTaskStatus("compose:sess_zero");
+    expect(st).toEqual({ error: "任务不存在", status: "failed", taskId: "compose:sess_zero" });
+  });
+
+  it("submitCompose：strict 下缺片段在提交前同步失败并回传 missingShots", async () => {
+    const media = createAppMediaExecutor();
+    orchestrator.composeFinal.mockResolvedValueOnce({
+      plan: {
+        exportedAt: "",
+        project: "缺片段",
+        segments: [
+          {
+            clipUrl: null,
+            dialogue: "",
+            durationSec: 3,
+            imageUrl: null,
+            motion: "medium",
+            order: 1,
+            prompt: "猫抬头",
+            scene: "场景",
+            shotId: "s1",
+            shotType: "medium",
+            transition: "cut",
+          },
+        ],
+        totalDurationSec: 3,
+        totalShots: 1,
+      },
+      planPath: "/tmp/gap-plan.json",
+    });
+    const res = await media.submitCompose({ render: true, sessionId: "sess_gap" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("缺镜，无法合成成片");
+    expect(res.error).toContain("第 1 镜（s1）：没有视频片段");
+    expect(res.missingShots).toEqual([expect.objectContaining({ order: 1, shotId: "s1" })]);
+    expect(activity.publishLiveActivity).not.toHaveBeenCalled();
+    expect(workshopCompose.runWorkshopCompose).not.toHaveBeenCalled();
   });
 
   it("submitCompose：应用成片管线报缺镜时账本保留镜号与原因", async () => {

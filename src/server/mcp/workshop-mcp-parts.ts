@@ -189,7 +189,7 @@ export function registerWorkshopComposeTool(
       title: "成片合成",
       description:
         "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4 并覆盖同名成片产物（旧成片文件可能被替换、不再被引用，不删除绑定项目与分镜），可指定 resolution/fps/encodeProfile/interpolate 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
-        "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
+        "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；零镜头 / 缺片段在提交前同步校验并直接报错，不建任务；通过预检后提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: composeFinalInputSchema,
     },
