@@ -135,33 +135,33 @@ describe("assertWorkshopSchemaWritable —— 写前守卫", () => {
   it("stale 状态直接抛出可行动错误（不依赖表探测）", () => {
     const dir = tempDir();
     const file = statusFileOf(dir, { phase: "stale", detail: "重建 filmShot" });
-    expect(() =>
-      assertWorkshopSchemaWritable({ root: dir, statusFile: file, canPush: true }),
-    ).toThrow(/schema stale[\s\S]*立即同步[\s\S]*GET \/api\/schema/);
+    expect(() => {
+      assertWorkshopSchemaWritable({ root: dir, statusFile: file, canPush: true });
+    }).toThrow(/schema stale[\s\S]*立即同步[\s\S]*GET \/api\/schema/);
   });
 
   it("状态 unknown 但库里缺 scene / shot 时也拦；关键表齐全则放行", () => {
     const dir = tempDir();
     const missingDb = path.join(dir, "missing.sqlite");
     makeDb(missingDb, ["task", "production", "workshopSession"]);
-    expect(() =>
+    expect(() => {
       assertWorkshopSchemaWritable({
         root: dir,
         statusFile: path.join(dir, "none.json"),
         canPush: true,
         databaseUrl: missingDb,
-      }),
-    ).toThrow(/缺少表：scene、shot/);
+      });
+    }).toThrow(/缺少表：scene、shot/);
 
     const readyDb = path.join(dir, "ready.sqlite");
     makeDb(readyDb, ["task", "production", "workshopSession", "scene", "shot"]);
-    expect(() =>
+    expect(() => {
       assertWorkshopSchemaWritable({
         root: dir,
         statusFile: path.join(dir, "none.json"),
         canPush: true,
         databaseUrl: readyDb,
-      }),
-    ).not.toThrow();
+      });
+    }).not.toThrow();
   });
 });

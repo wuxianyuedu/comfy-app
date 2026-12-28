@@ -109,10 +109,7 @@ export function schemaWriteBlockMessage(
       );
     }
     case "syncing": {
-      return (
-        `数据库结构正在同步中（schema syncing）：写工具暂时不可用，请等状态变为 ready 后重试。` +
-        `${readout}`
-      );
+      return `数据库结构正在同步中（schema syncing）：写工具暂时不可用，请等状态变为 ready 后重试。${readout}`;
     }
     default: {
       break;

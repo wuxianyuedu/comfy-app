@@ -252,7 +252,11 @@ function registerStoryboardWriteTool(
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
   const media = opts.media;
   const codefilm = opts.codefilm;
-  const schemaGuard = opts.schemaGuard ?? (() => assertWorkshopSchemaWritable());
+  const schemaGuard =
+    opts.schemaGuard ??
+    (() => {
+      assertWorkshopSchemaWritable();
+    });
   const schemaStatus = (opts.schemaStatus ?? (() => readSchemaStatus()))();
   const server = new McpServer(
     { name: "comfy-workshop", version: APP_VERSION },

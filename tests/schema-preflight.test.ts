@@ -89,7 +89,7 @@ describe("CLI 发起前遇 stale 立即退出（退码 13）", () => {
   });
 
   it("agent:film --new 也在建项目前被拦下（不留孤儿项目）", async () => {
-    const fetchMock = vi.fn(() =>
+    const fetchMock = vi.fn((_url: string | URL) =>
       Promise.resolve(new Response(JSON.stringify(STALE), { status: 200 })),
     );
     vi.stubGlobal("fetch", fetchMock);

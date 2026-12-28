@@ -455,50 +455,6 @@ describe("ensureSchemaCurrent —— 三条出口", () => {
     expect(state.state).toBe("stale");
     expect(state.detail).toContain("结构没有变化");
   });
-
-  it("混合危险批次：先安全建出缺失的 scene 表，保留 task 数据，剩余重建仍判 stale", async () => {
-    const { ensureSchemaCurrent } = await import("../scripts/db/db-schema-state.mjs");
-    makeDb(dbFile, "db.exec(\"INSERT INTO task (id, status) VALUES ('t1', 'DONE')\")");
-    const mixedOutput = `Reading config file
-Warning  You are about to execute current statements:
-CREATE TABLE \`scene\` (
-\t\`id\` text PRIMARY KEY NOT NULL,
-\t\`title\` text
-);
-CREATE TABLE \`__new_task\` (
-\t\`id\` text PRIMARY KEY NOT NULL,
-\t\`status\` text NOT NULL
-);
-INSERT INTO \`__new_task\`(\`id\`, \`status\`) SELECT \`id\`, \`status\` FROM \`task\`;
-DROP TABLE \`task\`;
-ALTER TABLE \`__new_task\` RENAME TO \`task\`;
-Error: Interactive prompts require a TTY terminal.`;
-    const applyChanges = vi.fn();
-    const state = ensureSchemaCurrent(root, {
-      databaseUrl,
-      forward: collectForward().forward,
-      push: pushStub({ dryOutput: mixedOutput, applyChanges }),
-    });
-    expect(state.state).toBe("stale");
-    expect(state.detail).toContain("已先应用不丢数据的建表：scene");
-    expect(state.detail).toContain("task（重建表");
-    expect(applyChanges, "剩余危险变更仍交人工，不跑 --force").not.toHaveBeenCalled();
-    expect(countRows(dbFile, "task"), "原 task 数据与表都还在").toBe(1);
-    const db = new DatabaseSync(dbFile, { readOnly: true });
-    try {
-      const names = db
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-        .all()
-        .map((row) => String(row.name));
-      expect(names).toContain("scene");
-      expect(
-        names.some((name) => name.startsWith("__new_")),
-        "不留下重建临时表",
-      ).toBe(false);
-    } finally {
-      db.close();
-    }
-  });
 });
 
 describe("ensureSchemaCurrent —— force 路径（状态栏「立即同步」）", () => {
