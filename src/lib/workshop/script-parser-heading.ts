@@ -118,7 +118,7 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
     new RegExp(`^SCENE\\s*(?<no>${SCENE_NO})\\s*(?<tail>.*)$`, "i"),
     // 1-1 外 天台（黄昏） / 1.2 内 咖啡馆 日
     new RegExp(
-      `^(?<no>\\d{1,3})(?:[-_.]\\d{1,3})?\\s+(?<tail>(?:${MARKER_RE}\\b.*|场景\\b.*))$`,
+      `^(?<no>\\d{1,3})(?:[-_.]\\d{1,3})?\\s+(?<tail>(?:${MARKER_RE}(?=[\\s:：·.\\-–—、|｜(（]|$).*|场景(?=[\\s:：·.\\-–—、|｜(（]|$).*|场景\\s*$))$`,
       "i",
     ),
     // INT. CAFE - NIGHT / EXT SCHOOL DAY
@@ -129,7 +129,22 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
     const m = pattern.exec(normalized);
     if (!m?.groups) continue;
     const rawTail = (m.groups.tail ?? "").trim();
-    const { marker, tail } = extractMarkerAndTail(rawTail);
+    let { marker, tail } = extractMarkerAndTail(rawTail);
+    // 兼容旧格式：“1-1 场景 外 地点(时间)”里 marker 在“场景”后
+    if (!marker) {
+      const afterScene = /^(?:场景|场|SCENE)\s+(?<rest>.*)$/i.exec(rawTail);
+      const rest = afterScene?.groups?.rest?.trim() ?? "";
+      if (rest) {
+        const nested = extractMarkerAndTail(rest);
+        if (nested.marker) {
+          marker = nested.marker;
+          tail = nested.tail;
+        } else {
+          // “1-1 场景 地点”这种只有场景词没有 marker 的旧形态，去掉场景词保留地点
+          tail = cleanTail(rest);
+        }
+      }
+    }
     return { heading: normalized, marker, tail };
   }
 

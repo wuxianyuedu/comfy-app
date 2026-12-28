@@ -107,7 +107,7 @@ function makeShot(referenceImages?: Array<string>, characterIds: Array<string> =
 }
 
 describe("prepareShotReferences", () => {
-  it("镜头级多选优先：按用户给的顺序上传，定妆照不再参与", async () => {
+  it("镜头有自带参考图时仍保留身份参考：身份参考在前，镜头参考在后", async () => {
     const characters = [
       makeCharacter("c1", "/api/generated/t6/p1.png"),
       makeCharacter("c2", "/api/generated/t6/p2.png"),
@@ -119,9 +119,9 @@ describe("prepareShotReferences", () => {
       characters,
     );
 
-    expect(files).toEqual(["up-t6-x.png", "up-t6-y.png"]);
+    expect(files).toEqual(["up-t6-p1.png", "up-t6-x.png", "up-t6-y.png"]);
     expect(failedCount).toBe(0);
-    expect(mock).toHaveBeenCalledTimes(2);
+    expect(mock).toHaveBeenCalledTimes(3);
   });
 
   it("留空回落出场角色的已选定妆照（按出场序，不再截两张，#4355）", async () => {

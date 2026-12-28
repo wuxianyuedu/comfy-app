@@ -378,26 +378,35 @@ async function startShotFilm(
 }
 
 function videoParamsNote(input: RenderShotVideoInput): Record<string, string> | undefined {
-  const note: Record<string, string> = {};
-  if (input.channel !== undefined) {
-    note.channel = "成片管线执行器忽略 channel（由应用成片管线决定通道）";
-  }
-  if (input.duration !== undefined) {
-    note.duration = "成片管线执行器未按逐镜 duration 覆写（时长由成片阶段统一）";
-  }
-  if (input.seed !== undefined) {
-    note.seed = "成片管线执行器未透传 seed 到视频生成";
-  }
-  if (input.size !== undefined) {
-    note.size = "成片管线执行器未透传逐镜画幅（画幅由成片阶段统一）";
-  }
-  if (input.continuityFromShotId !== undefined && input.continuityFromShotId !== "") {
-    note.continuityFromShotId = "成片管线执行器未执行尾帧接力（continuityFromShotId 未生效）";
-  }
-  if (input.useLipSync !== undefined) {
-    note.useLipSync = "成片管线执行器未按逐镜 useLipSync 覆写（沿用会话/镜头配置）";
-  }
-  return Object.keys(note).length > 0 ? note : undefined;
+  const e = (
+    [
+      [
+        "channel",
+        input.channel !== undefined,
+        "成片管线执行器忽略 channel（由应用成片管线决定通道）",
+      ],
+      [
+        "duration",
+        input.duration !== undefined,
+        "成片管线执行器未按逐镜 duration 覆写（时长由成片阶段统一）",
+      ],
+      ["seed", input.seed !== undefined, "成片管线执行器未透传 seed 到视频生成"],
+      ["size", input.size !== undefined, "成片管线执行器未透传逐镜画幅（画幅由成片阶段统一）"],
+      [
+        "continuityFromShotId",
+        input.continuityFromShotId !== undefined && input.continuityFromShotId !== "",
+        "成片管线执行器未执行尾帧接力（continuityFromShotId 未生效）",
+      ],
+      [
+        "useLipSync",
+        input.useLipSync !== undefined,
+        "成片管线执行器未按逐镜 useLipSync 覆写（沿用会话/镜头配置）",
+      ],
+    ] as const
+  )
+    .filter(([, on]) => on)
+    .map(([k, , msg]) => [k, msg] as const);
+  return e.length > 0 ? Object.fromEntries(e) : undefined;
 }
 
 /** 生视频走应用成片管线（建片 → 逐镜入队），镜头先记 `film:<id>` 供后续查询 / 取消。 */
@@ -416,13 +425,9 @@ export async function submitShotVideo(
   );
   const state = await workshopRepo.getSession(input.sessionId);
   const shot = state?.shots.find((item) => item.id === input.shotId);
-  if (state && !shot) {
-    throw new Error(`镜头不存在：${input.shotId}`);
-  }
+  if (state && !shot) throw new Error(`镜头不存在：${input.shotId}`);
   const existing = existingShotVideoResult(shot, input.force);
-  if (existing !== undefined) {
-    return { ...existing, ...dialectReportOf(dialectResolution) };
-  }
+  if (existing !== undefined) return { ...existing, ...dialectReportOf(dialectResolution) };
   await applyVideoShotOverrides(input.sessionId, state, shot, input);
   const { filmId, warnings } = await startShotFilm(
     input,

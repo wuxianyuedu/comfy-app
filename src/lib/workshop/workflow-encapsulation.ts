@@ -228,9 +228,6 @@ function buildWarningDetails(args: {
       suggestion: "请到工作流库给该工作流连线，或换用其它工作流",
     });
   }
-  if (args.identityCount > 0 && refs.length === 0) {
-    // no refs provided at all - nothing to report here
-  }
   return details;
 }
 

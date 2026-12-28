@@ -139,7 +139,8 @@ describe("execImages · run 成片参数", () => {
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     expect(String(arg.prompt)).not.toContain("@image_1=identity");
     expect(String(arg.prompt)).not.toContain("@image_2=background");
-    expect(arg.referenceImages).toEqual(["/shot-1.png", "/shot-2.png"]);
+    // 身份参考优先且不被镜头自带参考图挤掉
+    expect(arg.referenceImages).toEqual(["/portrait-1.png", "/shot-1.png", "/shot-2.png"]);
     expect(arg.loras).toEqual([{ name: "lora-a", strength: 0.5 }]);
   });
 
