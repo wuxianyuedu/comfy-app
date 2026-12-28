@@ -4,8 +4,15 @@ import { desc, eq, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { asRecord } from "~/lib/is-record";
 import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
-import { isProjectType } from "~/lib/workshop/types";
-import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
+import { parseProjectType } from "~/lib/workshop/project-type";
+import {
+  isProjectType,
+  type Character,
+  type PipelineStageId,
+  type ProjectType,
+  type Scene,
+  type Shot,
+} from "~/lib/workshop/types";
 import {
   episode,
   parseJsonColumn,
@@ -199,19 +206,48 @@ export async function bindEpisodeToProject(input: {
     .where(eq(episode.id, input.episodeId));
 }
 
+type SessionMetaPatch = Partial<{
+  logline: string;
+  title: string;
+  tone: string;
+  type: ProjectType;
+}>;
+
+function pickSessionMetaPatch(
+  input: CreateSessionInput,
+  type: ProjectType | undefined,
+): SessionMetaPatch {
+  const patch: SessionMetaPatch = {};
+  if (input.title !== undefined) {
+    patch.title = input.title;
+  }
+  if (type !== undefined) {
+    patch.type = type;
+  }
+  if (input.tone !== undefined) {
+    patch.tone = input.tone;
+  }
+  if (input.logline !== undefined) {
+    patch.logline = input.logline;
+  }
+  return patch;
+}
+
 /** 新建会话并绑一对 project + production；回包带真实 projectId，供 MCP / CLI 直接交接（proj_*）。 */
 export async function createSession(
   input: CreateSessionInput = {},
 ): Promise<{ projectId: string; sessionId: string }> {
+  const type = input.type === undefined ? undefined : parseProjectType(input.type);
   const id = createId();
+  const title = input.title ?? "未命名工坊项目";
   // 桥：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
   const ownerId = await resolveOwnerUserId(input.userId ?? null);
-  const projectId = await ensureProductionProject(
-    input.projectId ?? null,
-    ownerId,
-    input.title ?? "未命名工坊项目",
-  );
+  const metaPatch = pickSessionMetaPatch(input, type);
+  const projectId = await ensureProductionProject(input.projectId ?? null, ownerId, title);
+  if (Object.keys(metaPatch).length > 0) {
+    await workshopDb.update(production).set(metaPatch).where(eq(production.id, projectId));
+  }
   if (input.episodeId !== undefined && input.episodeId !== null && input.episodeId !== "") {
     await bindEpisodeToProject({ episodeId: input.episodeId, ownerId, projectId });
   }
@@ -219,8 +255,8 @@ export async function createSession(
     id,
     userId: input.userId ?? null,
     projectId,
-    title: input.title ?? "未命名工坊项目",
-    type: input.type ?? "short_video",
+    title,
+    type: type ?? "short_video",
     tone: input.tone ?? "",
     logline: input.logline ?? "",
     idea: input.idea ?? "",

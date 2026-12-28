@@ -9,6 +9,7 @@
  * 在纯 Node 下真正调用媒体阶段需要入口注入媒体执行器（stdio 经 HTTP 调应用）。
  */
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { buildCompositionPlan, type CompositionPlan, writeCompositionPlan } from "./final-compose";
 import { withLiveActivity } from "./orchestrator-activity";
@@ -17,11 +18,12 @@ import { getSession, updateState } from "./repository";
 
 export type GenerateImageInput = {
   /** @deprecated 媒体链路已统一到应用任务系统，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui" | undefined;
-  characterId?: string | undefined;
-  force?: boolean | undefined;
-  negative?: string | undefined;
-  prompt?: string | undefined;
+  channel?: "api" | "comfyui";
+  characterId?: string;
+  force?: boolean;
+  negative?: string;
+  prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number | undefined;
@@ -33,6 +35,9 @@ export type GenerateImageInput = {
 export type GenerateImageResult = {
   channel?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   seed?: number;
   taskId?: string;
   url: string;
@@ -49,6 +54,7 @@ export type SubmitVideoInput = {
   frames?: number | undefined;
   negative?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
   seed?: number;
   shotId: string;
   size?: SizeSpec;
@@ -58,6 +64,9 @@ export type SubmitVideoInput = {
 
 export type SubmitVideoResult = {
   channel?: string;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;
@@ -80,6 +89,7 @@ function buildRenderShotImageInput(id: string, input: GenerateImageInput) {
     ...(input.characterId === undefined ? {} : { characterId: input.characterId }),
     ...(input.force === undefined ? {} : { force: input.force }),
     ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+    ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
     ...(input.negative === undefined ? {} : { negative: input.negative }),
     ...(input.seed === undefined ? {} : { seed: input.seed }),
     ...(input.size === undefined ? {} : { size: input.size }),
@@ -93,6 +103,9 @@ function toGenerateImageResult(
   input: GenerateImageInput,
   result: {
     imageUrl?: string;
+    promptDialect?: PromptDialect;
+    promptDialectReason?: string;
+    promptDialectSource?: PromptDialectSource;
     seed?: number;
     status: string;
     taskId?: string;
@@ -107,6 +120,13 @@ function toGenerateImageResult(
     ...(result.taskId === undefined ? {} : { taskId: result.taskId }),
     ...(result.seed === undefined ? {} : { seed: result.seed }),
     ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
+    ...(result.promptDialect === undefined ? {} : { promptDialect: result.promptDialect }),
+    ...(result.promptDialectReason === undefined
+      ? {}
+      : { promptDialectReason: result.promptDialectReason }),
+    ...(result.promptDialectSource === undefined
+      ? {}
+      : { promptDialectSource: result.promptDialectSource }),
     ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
   };
 }
@@ -138,6 +158,7 @@ export async function submitVideo(id: string, input: SubmitVideoInput): Promise<
         shotId: input.shotId,
         ...(input.force === undefined ? {} : { force: input.force }),
         ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
         ...(input.negative === undefined ? {} : { negative: input.negative }),
         ...(input.frames === undefined ? {} : { frames: input.frames }),
         ...(input.fps === undefined ? {} : { fps: input.fps }),

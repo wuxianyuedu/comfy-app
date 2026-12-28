@@ -9,6 +9,7 @@ import { errorMessage } from "~/lib/error-message";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import {
   buildLibraryWorkflowInput,
+  fetchWorkshopWorkflows,
   LOCAL_TASK_TIMEOUT_MS,
   prepareShotReferences,
   startLocalGenerate,
@@ -16,9 +17,10 @@ import {
   withGenerationAttribution,
   type GenerateInput,
 } from "~/lib/workshop/generation-client";
+import { resolveWorkflowOptionDialect } from "~/lib/workshop/generation-client-workflows";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { planShotImage } from "~/lib/workshop/shot-media-plan";
-import type { Character, ProjectMeta, Shot } from "~/lib/workshop/types";
+import type { Character, ProjectMeta, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 import { omitKey } from "~/lib/omit-key";
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别）。 */
 export type ShotProgressMap = Record<string, { label?: string; pct: number }>;
@@ -36,8 +38,12 @@ export type WorkshopGenerationDeps = {
    * 传对象会让回调每次渲染换身份，下游 memo 全废。
    */
   projectId: string;
+  /** 场景表：模型提示词编译时补空间信息（与界面同口径）。 */
+  scenes: Array<Scene>;
   /** 回写目标镜头的 status / taskId / imageUrl —— 镜头数据仍归主管线持有。 */
   setShots: React.Dispatch<React.SetStateAction<Array<Shot>>>;
+  /** 风格卡：画风触发词前置用（与界面同口径）。 */
+  styles: Array<StyleRef>;
   /** 本地链路的唯一可执行来源（空串 = 未选工作流）。 */
   workflowId: string;
 };
@@ -53,13 +59,42 @@ export type WorkshopGenerationApi = {
 
 /** 单镜本地生成请求组装：参考图与职责注解、LoRA、尺寸交给封装层，提示合并成一条。
  * 提示词 / 负向词 / 参考图 / 尺寸 / 种子统一取自 `planShotImage`（与 MCP、run 同口径）。 */
-async function buildWorkshopShotInput(
-  shot: Shot,
-  workflowId: string,
-  characters: Array<Character>,
-  meta: Pick<ProjectMeta, "negativeExtra" | "visualBible">,
-): Promise<{ input: GenerateInput; seed: number; unmatchedWarning: string | null }> {
-  const plan = planShotImage(shot, characters, meta);
+async function buildWorkshopShotInput(args: {
+  characters: Array<Character>;
+  meta: Pick<ProjectMeta, "negativeExtra" | "visualBible">;
+  scenes: Array<Scene>;
+  shot: Shot;
+  styles: Array<StyleRef>;
+  workflowId: string;
+}): Promise<{ input: GenerateInput; seed: number; unmatchedWarning: string | null }> {
+  const { shot, workflowId, characters, meta, scenes, styles } = args;
+  /* 工作流条目上的方言声明 / 模型标签：用于模型提示词按方言编译（读不到时按底模族推断）。 */
+  let workflowOption: Awaited<ReturnType<typeof fetchWorkshopWorkflows>>[number] | undefined;
+  try {
+    const options = await fetchWorkshopWorkflows();
+    workflowOption = options.find((option) => option.id === workflowId);
+  } catch {
+    /* catch-ignore: 工作流列表读取失败不阻断生成，按缺省方言推断 */
+  }
+  const dialect =
+    workflowOption === undefined ? undefined : resolveWorkflowOptionDialect(workflowOption);
+  const scene = scenes.find((item) => item.id === shot.sceneId);
+  const style = styles.find((item) => item.slug === shot.skillSlug);
+  const plan = planShotImage(shot, characters, meta, {
+    ...(dialect === undefined
+      ? {}
+      : {
+          dialectContext: {
+            modes: workflowOption?.modes,
+            modelTags: workflowOption?.modelTags,
+            taskType: workflowOption?.taskType,
+            workflowName: workflowOption?.name,
+          },
+          promptDialect: dialect.dialect,
+        }),
+    ...(scene === undefined ? {} : { scene }),
+    ...(style === undefined ? {} : { style }),
+  });
   /* 参考图（流程 §4）：镜头级多选优先，留空回落出场角色定妆照；上传失败不拖垮生成。 */
   const refs = await prepareShotReferences(shot, characters);
   const { input, unmatched, warnings } = await buildLibraryWorkflowInput(workflowId, {
@@ -86,6 +121,8 @@ async function buildWorkshopShotInput(
 export function useWorkshopGeneration({
   workflowId,
   characters,
+  scenes,
+  styles,
   meta,
   projectId,
   setShots,
@@ -109,8 +146,9 @@ export function useWorkshopGeneration({
    *  没落到任何端口的口随结果以提示文案返回 ——「给了值却没生效」必须让用户知道
    *（规范 10 §10.3.1），不静默丢。 */
   const buildShotInput = React.useCallback(
-    async (shot: Shot) => buildWorkshopShotInput(shot, workflowId, characters, meta),
-    [workflowId, characters, meta],
+    async (shot: Shot) =>
+      buildWorkshopShotInput({ shot, workflowId, characters, meta, scenes, styles }),
+    [workflowId, characters, scenes, styles, meta],
   );
 
   /** 观察一个本地任务直到落定，结果回写对应镜头（`target` 决定写生图还是视频字段）。

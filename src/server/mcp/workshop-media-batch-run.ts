@@ -4,6 +4,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 
 export type ImageBatchArgs = {
   channel?: "api" | "comfyui" | undefined;
@@ -12,6 +13,7 @@ export type ImageBatchArgs = {
   negative?: string | undefined;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number;
@@ -31,6 +33,7 @@ export type VideoBatchArgs = {
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   seed?: number;
   sessionId: string;
   shotId?: string;
@@ -225,6 +228,7 @@ async function submitImageOne(
       referenceImages: args.referenceImages,
       referenceRoles: args.referenceRoles,
       prompt: args.prompt,
+      ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
       ...(args.seed === undefined ? {} : { seed: args.seed }),
     });
@@ -236,6 +240,7 @@ async function submitImageOne(
     shotId: target.shotId,
     channel: args.channel,
     prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     seed: args.seed,
     ...(directSize === undefined ? {} : { size: directSize }),
@@ -289,6 +294,7 @@ async function submitVideoOne(
       sessionId: args.sessionId,
       shotId,
       prompt: args.prompt,
+      ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
       ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
       frames: args.frames,
@@ -300,8 +306,9 @@ async function submitVideoOne(
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
     channel: args.channel,
-    ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
-    ...(args.negative === undefined ? {} : { negative: args.negative }),
+    prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
+    negative: args.negative,
     frames: args.frames,
     fps: args.fps,
     duration: args.duration,

@@ -12,6 +12,14 @@ import {
 } from "./workshop-image-content";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
+import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+
+const promptDialectArg = z
+  .enum(PROMPT_DIALECTS)
+  .optional()
+  .describe(
+    "模型提示词方言：tag=英文 tag（质量前缀+画风触发词前置）、natural=英文短句、video=视频画面描述（只留画面可见信息）；缺省按工作流条目声明 / 底模族推断，回包会说明实际用了哪一种",
+  );
 
 const sizeArgs = {
   ratio: z
@@ -125,6 +133,7 @@ export function registerMediaTools(
           .optional()
           .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop/performance）"),
         prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
+        promptDialect: promptDialectArg,
         negative: z.string().optional().describe("覆盖默认负面提示词"),
         seed: z.number().optional().describe("固定 seed（可复现；缺省随机，回包返回实际 seed）"),
         returnImage: z
@@ -160,6 +169,7 @@ export function registerMediaTools(
             referenceImages: args.referenceImages,
             referenceRoles: args.referenceRoles,
             prompt: args.prompt,
+            promptDialect: args.promptDialect,
             negative: args.negative,
             seed: args.seed,
           });
@@ -175,6 +185,7 @@ export function registerMediaTools(
           referenceImages: args.referenceImages,
           referenceRoles: args.referenceRoles,
           prompt: args.prompt,
+          promptDialect: args.promptDialect,
           negative: args.negative,
           seed: args.seed,
         });
@@ -192,6 +203,7 @@ export function registerMediaTools(
         characterId: args.characterId,
         channel: args.channel,
         prompt: args.prompt,
+        promptDialect: args.promptDialect,
         negative: args.negative,
         seed: args.seed,
         size: sizeSpecOf(args, await loadSizePresetTable()),
@@ -317,6 +329,7 @@ function registerSubmitVideoTool(
           ),
         channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
         prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
+        promptDialect: promptDialectArg,
         negative: z.string().optional(),
         duration: z
           .number()
@@ -369,13 +382,14 @@ function registerSubmitVideoTool(
       }
       if (media) {
         // oxfmt-ignore
-        return json(await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force }));
+        return json(await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, promptDialect: args.promptDialect, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force }));
       }
       return json(
         await orchestrator.submitVideo(args.sessionId, {
           shotId: args.shotId,
           channel: args.channel,
           prompt: args.prompt,
+          promptDialect: args.promptDialect,
           negative: args.negative,
           frames: args.frames,
           fps: args.fps,

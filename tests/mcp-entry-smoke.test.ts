@@ -341,7 +341,12 @@ describe("工坊 MCP 真实入口冒烟", () => {
     }
     const stdoutText = entry.stdout.lines.join("\n");
     expect(stdoutText).not.toContain("字段联动提示");
-    expect(entry.stderr.lines.join("\n")).toContain("字段联动提示");
+    const warning = await waitLine(
+      entry.stderr,
+      (line) => (line.includes("字段联动提示") ? line : null),
+      "stdio 字段联动提示",
+    );
+    expect(warning).toContain("字段联动提示");
   }, 90_000);
 
   it("MCP 可达面源码不得出现 console.log（stdout 是协议帧通道）", () => {

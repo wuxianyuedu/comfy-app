@@ -28,7 +28,7 @@ let client: Client;
 
 beforeAll(async () => {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-  const server = buildWorkshopMcpServer();
+  const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: "workshop-mcp-params-test", version: "0.0.0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

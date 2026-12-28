@@ -239,13 +239,15 @@ describe("submitShotImage（真实入队口）", () => {
 
     const res = await submitShotImage({ sessionId: "sess1", shotId: "s1" });
     expect(res).toMatchObject({ status: "submitted", taskId: "task-1", seed: 77 });
+    expect(res.promptDialect).toBe("natural");
     expect(kickMock).toHaveBeenCalledTimes(1);
     const rows = await db.select().from(task).where(eq(task.userId, "u1"));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.userId).toBe("u1");
     expect(rows[0]?.projectId).toBe("proj1");
-    expect(rows[0]?.prompt).toContain("旧提示词");
+    expect(rows[0]?.prompt).toContain("女孩回眸");
     expect(rows[0]?.prompt).toContain("暖色胶片");
+    expect(rows[0]?.prompt).not.toContain("画幅 |");
     expect(rows[0]?.workflowName).toBe("库生图");
   });
 

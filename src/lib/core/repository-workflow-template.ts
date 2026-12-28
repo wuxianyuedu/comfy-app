@@ -42,6 +42,7 @@ const LIST_ROW_COLUMNS = {
   taskType: workflowTemplate.taskType,
   modes: workflowTemplate.modes,
   defaultMode: workflowTemplate.defaultMode,
+  promptDialect: workflowTemplate.promptDialect,
   origin: workflowTemplate.origin,
   /* #5676：启用态随行下发，供详情头开关与列表停用徽标使用；「能否选用」的
    *  默认过滤在 workflow.list 的 where 里，不在这里（管理页要能看全量）。 */
@@ -279,6 +280,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     origin?: "official" | "cloud";
     paramMap?: unknown;
     positions?: unknown;
+    promptDialect?: string | null;
     rawJson?: unknown;
     sourceChecksum?: string | null;
     sourceMtime?: number | null;
@@ -325,6 +327,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,
+        promptDialect: input.promptDialect ?? undefined,
       })
       .returning();
     return firstRowRequired(rows, "工作流模板插入");

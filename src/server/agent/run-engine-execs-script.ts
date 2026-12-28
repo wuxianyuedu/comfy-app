@@ -301,6 +301,7 @@ export async function execStoryboard(
         shotType: it.shotType,
         cameraMove: it.cameraMove,
         description: it.description,
+        descriptionEn: it.descriptionEn,
         promptHints: it.promptHints,
         negativeHints: it.negativeHints,
         characterIds,

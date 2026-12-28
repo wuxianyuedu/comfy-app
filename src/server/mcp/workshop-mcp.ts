@@ -7,8 +7,15 @@ import { registerCodeFilmTools } from "./codefilm-tools";
 import { z } from "zod";
 
 import { APP_VERSION } from "~/lib/app-version";
+import {
+  assertWorkshopSchemaWritable,
+  buildSchemaAwareInstructions,
+  readSchemaStatus,
+  type SchemaSyncStatus,
+} from "~/server/schema-status";
 
-import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
+import { parseProjectType } from "~/lib/workshop/project-type";
+import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
@@ -34,12 +41,31 @@ export type WorkshopMcpServerOptions = {
   codefilm?: CodeFilmExecutor;
   /** 注入后，生图/生视频/轮询/合成/取消/任务状态走应用任务系统；缺省则走原直投编排。 */
   media?: WorkshopMediaExecutor;
+  /** 写内容工具（元信息 / 剧本 / 角色 / 分镜）的前置库结构守卫；缺省读本机 schema 状态。 */
+  schemaGuard?: () => void | Promise<void>;
+  /** initialize 的库结构状态来源；缺省读本机 schema-sync.json（测试可注入固定读数）。 */
+  schemaStatus?: () => SchemaSyncStatus;
 };
+
+type TextToolResult = { content: Array<{ text: string; type: "text" }> };
+
+/** 写内容工具统一前置守卫：未就绪时抛出可行动错误，MCP SDK 会转成 isError 结果。 */
+function withSchemaWriteGuard<Args>(
+  schemaGuard: () => void | Promise<void>,
+  handler: (args: Args) => Promise<TextToolResult>,
+): (args: Args) => Promise<TextToolResult> {
+  return async (args) => {
+    await schemaGuard();
+    return handler(args);
+  };
+}
 
 /** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 const CREATE_SESSION_DESCRIPTION =
   "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
-  "未传 projectId 时新建一对 project + production；可传 episodeId 直接把项目挂到某一集。同参重试 5 分钟内幂等，开新会话请换参数。";
+  "未传 projectId 时新建一对 project + production，并把 title / type / tone / logline 写入 production；" +
+  "传入既有 projectId 时按 patch 语义只改显式给出的元信息字段；type 必须属于项目类型词表，否则报错。" +
+  "可传 episodeId 直接把项目挂到某一集。同参重试 5 分钟内幂等，开新会话请换参数。";
 
 /** 注册剩余工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 function registerDefaultTools(
@@ -59,6 +85,7 @@ function registerDefaultTools(
 function registerMetaTools(
   server: McpServer,
   json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+  schemaGuard: () => void | Promise<void>,
 ): void {
   server.registerTool(
     "workshop_set_meta",
@@ -69,25 +96,160 @@ function registerMetaTools(
       inputSchema: {
         sessionId: z.string(),
         title: z.string().optional(),
-        type: z.string().optional(),
+        type: z
+          .string()
+          .optional()
+          .describe("项目类型：short_video/micro_film/animation/ad/comic/other（不在词表报错）"),
         tone: z.string().optional(),
         logline: z.string().optional(),
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
         negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
       },
     },
-    async (args) =>
+    withSchemaWriteGuard(schemaGuard, async (args) =>
       json(
         await orchestrator.setMeta(args.sessionId, {
-          ...(args.title === undefined ? {} : { title: args.title }),
-          // type 入参是外来字符串：不在词表按「未给」回落（setMeta 的 patch 语义）。
-          type: isProjectType(args.type) ? args.type : undefined,
-          ...(args.tone === undefined ? {} : { tone: args.tone }),
-          ...(args.logline === undefined ? {} : { logline: args.logline }),
-          ...(args.visualBible === undefined ? {} : { visualBible: args.visualBible }),
-          ...(args.negativeExtra === undefined ? {} : { negativeExtra: args.negativeExtra }),
+          title: args.title,
+          type: args.type === undefined ? undefined : parseProjectType(args.type),
+          tone: args.tone,
+          logline: args.logline,
+          visualBible: args.visualBible,
+          negativeExtra: args.negativeExtra,
         }),
       ),
+    ),
+  );
+}
+
+function registerWriteContentTools(
+  server: McpServer,
+  json: (value: unknown) => TextToolResult,
+  schemaGuard: () => void | Promise<void>,
+): void {
+  server.registerTool(
+    "workshop_set_idea",
+    {
+      title: "设置灵感",
+      description: "写入 / 覆盖灵感文本（后续用于 generate_script）。",
+      inputSchema: {
+        sessionId: z.string(),
+        idea: z.string().describe("灵感 / 梗概"),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.setIdea(args.sessionId, args.idea)),
+    ),
+  );
+
+  server.registerTool(
+    "workshop_generate_script",
+    {
+      title: "生成剧本",
+      description:
+        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本，force=true 才重新生成。",
+      inputSchema: {
+        sessionId: z.string(),
+        force: z.boolean().optional().describe("已有剧本时是否强制重新生成，默认 false"),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.generateScript(args.sessionId, args.force ?? false)),
+    ),
+  );
+
+  server.registerTool(
+    "workshop_set_script",
+    {
+      title: "写入剧本",
+      description: "直接写入剧本 Markdown（可选同步解析场景）。",
+      inputSchema: {
+        sessionId: z.string(),
+        markdown: z.string().describe("剧本 Markdown"),
+        parse: z.boolean().optional().describe("是否同步解析场景，默认 true"),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.setScript(args.sessionId, args.markdown, args.parse ?? true)),
+    ),
+  );
+
+  server.registerTool(
+    "workshop_extract_characters",
+    {
+      title: "提取角色卡",
+      description:
+        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回，force=true 才重新提取。",
+      inputSchema: {
+        sessionId: z.string(),
+        force: z.boolean().optional().describe("已有角色卡时是否强制重新提取，默认 false"),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.extractCharacters(args.sessionId, args.force ?? false)),
+    ),
+  );
+
+  server.registerTool(
+    "workshop_set_characters",
+    {
+      title: "写入角色卡",
+      description: "直接写入角色卡数组（自动重算 positive/negative 提示词）。",
+      inputSchema: {
+        sessionId: z.string(),
+        characters: characterListInputSchema.describe(
+          "Character 数组（整幅覆盖该会话的角色卡；positive/negative 提示词由服务端按字段重算，传了也不信）",
+        ),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.setCharacters(args.sessionId, args.characters)),
+    ),
+  );
+
+  server.registerTool(
+    "workshop_build_storyboard",
+    {
+      title: "拆分分镜",
+      description:
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。",
+      inputSchema: {
+        sessionId: z.string(),
+        force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
+      },
+    },
+    withSchemaWriteGuard(schemaGuard, async (args) =>
+      json(await orchestrator.buildStoryboard(args.sessionId, args.force ?? false)),
+    ),
+  );
+}
+
+function registerStoryboardWriteTool(
+  server: McpServer,
+  json: (value: unknown) => TextToolResult,
+  schemaGuard: () => void | Promise<void>,
+): void {
+  server.registerTool(
+    "workshop_set_storyboard",
+    {
+      title: "写入分镜",
+      description:
+        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
+      inputSchema: {
+        sessionId: z.string(),
+        shots: shotListInputSchema.describe(
+          "Shot 数组（整幅覆盖分镜；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
+        ),
+      },
+    },
+    async (args) => {
+      /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn。 */
+      const warnings = storyboardFieldWarnings(args.shots);
+      if (warnings.length > 0) {
+        logger.warn(`workshop_set_storyboard 字段联动提示：${warnings.join("；")}`);
+      }
+      await schemaGuard();
+      return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
+    },
   );
 }
 
@@ -95,9 +257,15 @@ function registerMetaTools(
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
   const media = opts.media;
   const codefilm = opts.codefilm;
+  const schemaGuard =
+    opts.schemaGuard ??
+    (() => {
+      assertWorkshopSchemaWritable();
+    });
+  const schemaStatus = (opts.schemaStatus ?? (() => readSchemaStatus()))();
   const server = new McpServer(
     { name: "comfy-workshop", version: APP_VERSION },
-    { instructions: SERVER_INSTRUCTIONS },
+    { instructions: buildSchemaAwareInstructions(SERVER_INSTRUCTIONS, schemaStatus) },
   );
   const json = (value: unknown) => ({
     content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
@@ -112,7 +280,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
         type: z
           .string()
           .optional()
-          .describe("项目类型：short_video/micro_film/animation/ad/comic/other"),
+          .describe("项目类型：short_video/micro_film/animation/ad/comic/other（不在词表报错）"),
         tone: z.string().optional().describe("基调，如「温暖治愈」"),
         logline: z.string().optional().describe("一句话梗概"),
         idea: z.string().optional().describe("灵感 / 梗概，后续可由 LLM 扩写为剧本"),
@@ -140,7 +308,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(
         await orchestrator.createSession({
           title: args.title,
-          type: args.type,
+          type: args.type === undefined ? undefined : parseProjectType(args.type),
           tone: args.tone,
           logline: args.logline,
           idea: args.idea,
@@ -202,120 +370,16 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
         projectId: args.projectId,
       }),
   );
-  registerMetaTools(server, json);
-  server.registerTool(
-    "workshop_set_idea",
-    {
-      title: "设置灵感",
-      description: "写入 / 覆盖灵感文本（后续用于 generate_script）。",
-      inputSchema: {
-        sessionId: z.string(),
-        idea: z.string().describe("灵感 / 梗概"),
-      },
-    },
-    async (args) => json(await orchestrator.setIdea(args.sessionId, args.idea)),
-  );
-
-  server.registerTool(
-    "workshop_generate_script",
-    {
-      title: "生成剧本",
-      description:
-        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本，force=true 才重新生成。",
-      inputSchema: {
-        sessionId: z.string(),
-        force: z.boolean().optional().describe("已有剧本时是否强制重新生成，默认 false"),
-      },
-    },
-    async (args) => json(await orchestrator.generateScript(args.sessionId, args.force ?? false)),
-  );
-
-  server.registerTool(
-    "workshop_set_script",
-    {
-      title: "写入剧本",
-      description: "直接写入剧本 Markdown（可选同步解析场景）。",
-      inputSchema: {
-        sessionId: z.string(),
-        markdown: z.string().describe("剧本 Markdown"),
-        parse: z.boolean().optional().describe("是否同步解析场景，默认 true"),
-      },
-    },
-    async (args) =>
-      json(await orchestrator.setScript(args.sessionId, args.markdown, args.parse ?? true)),
-  );
-
-  server.registerTool(
-    "workshop_extract_characters",
-    {
-      title: "提取角色卡",
-      description:
-        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回，force=true 才重新提取。",
-      inputSchema: {
-        sessionId: z.string(),
-        force: z.boolean().optional().describe("已有角色卡时是否强制重新提取，默认 false"),
-      },
-    },
-    async (args) => json(await orchestrator.extractCharacters(args.sessionId, args.force ?? false)),
-  );
-
-  server.registerTool(
-    "workshop_set_characters",
-    {
-      title: "写入角色卡",
-      description: "直接写入角色卡数组（自动重算 positive/negative 提示词）。",
-      inputSchema: {
-        sessionId: z.string(),
-        characters: characterListInputSchema.describe(
-          "Character 数组（整幅覆盖该会话的角色卡；positive/negative 提示词由服务端按字段重算，传了也不信）",
-        ),
-      },
-    },
-    async (args) => json(await orchestrator.setCharacters(args.sessionId, args.characters)),
-  );
-
-  server.registerTool(
-    "workshop_build_storyboard",
-    {
-      title: "拆分分镜",
-      description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。",
-      inputSchema: {
-        sessionId: z.string(),
-        force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
-      },
-    },
-    async (args) => json(await orchestrator.buildStoryboard(args.sessionId, args.force ?? false)),
-  );
+  registerMetaTools(server, json, schemaGuard);
+  registerWriteContentTools(server, json, schemaGuard);
 
   if (media) {
     registerTaskTools(server, media);
   }
-  registerRunAnalysisTools(server, json);
+  registerRunAnalysisTools(server, json, schemaGuard);
   registerWorkshopRunToNextStopTool(server, orchestrator, media);
   registerWorkshopRunTool(server, orchestrator, media);
-  server.registerTool(
-    "workshop_set_storyboard",
-    {
-      title: "写入分镜",
-      description:
-        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
-      inputSchema: {
-        sessionId: z.string(),
-        shots: shotListInputSchema.describe(
-          "Shot 数组（整幅覆盖分镜；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
-        ),
-      },
-    },
-    async (args) => {
-      /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn。 */
-      const warnings = storyboardFieldWarnings(args.shots);
-      if (warnings.length > 0) {
-        logger.warn(`workshop_set_storyboard 字段联动提示：${warnings.join("；")}`);
-      }
-      return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
-    },
-  );
+  registerStoryboardWriteTool(server, json, schemaGuard);
   registerDefaultTools(server, media, codefilm, json);
   registerReviewTools(server, media);
   registerCatalogTools(server, media);

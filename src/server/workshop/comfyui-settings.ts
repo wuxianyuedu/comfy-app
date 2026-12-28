@@ -41,6 +41,8 @@ export type ComfySettings = {
   /** 口型同步工作流：镜头有对白音轨时优先用它，含 {{audio}} 占位；
    *  没配则回落 videoWorkflow 常规图生视频。 */
   lipSyncWorkflow?: unknown;
+  /** 内置 txt2img 的模型提示词方言声明（tag / natural / video）；缺省按 checkpoint 推断。 */
+  promptDialect?: string;
   samplerName?: string;
   scheduler?: string;
   steps?: number;

@@ -59,21 +59,32 @@ function textOf(result: unknown): string {
 }
 
 describe("工坊 MCP 系列 / 资产目录工具", () => {
-  it("create_session 透传 episodeId，set_meta 透传视觉圣经与负面上限", async () => {
+  it("create_session 透传 episodeId 与元信息，set_meta 透传视觉圣经与负面上限", async () => {
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs() };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-meta-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
 
     const created = await client.callTool({
       name: "workshop_create_session",
-      arguments: { episodeId: "ep_1", idea: "一集" },
+      arguments: {
+        episodeId: "ep_1",
+        idea: "一集",
+        logline: "一句话梗概",
+        tone: "热血",
+        type: "animation",
+      },
     });
     expect(created.isError, textOf(created)).toBeFalsy();
     expect(orchestrator.createSession).toHaveBeenCalledWith(
-      expect.objectContaining({ episodeId: "ep_1" }),
+      expect.objectContaining({
+        episodeId: "ep_1",
+        logline: "一句话梗概",
+        tone: "热血",
+        type: "animation",
+      }),
     );
 
     const meta = await client.callTool({
@@ -89,6 +100,28 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
       type: undefined,
       visualBible: "暖色胶片",
     });
+  });
+
+  it("create_session / set_meta 对词表外 type 报错而非静默忽略", async () => {
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-invalid-type-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const created = await client.callTool({
+      name: "workshop_create_session",
+      arguments: { type: "movie" },
+    });
+    expect(created.isError).toBe(true);
+    expect(textOf(created)).toContain("项目类型无效");
+
+    const meta = await client.callTool({
+      name: "workshop_set_meta",
+      arguments: { sessionId: "s1", type: "movie" },
+    });
+    expect(meta.isError).toBe(true);
+    expect(textOf(meta)).toContain("项目类型无效");
   });
 
   it("11 个目录工具经媒体执行器调用对应出口并透传入参", async () => {
@@ -117,7 +150,7 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
     };
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

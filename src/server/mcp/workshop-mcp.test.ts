@@ -291,7 +291,7 @@ const TOOL_TARGETS: Record<string, string> = {
 
 async function connect() {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-  const server = buildWorkshopMcpServer();
+  const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "gate-test", version: "0.0.0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

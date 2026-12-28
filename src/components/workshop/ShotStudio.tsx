@@ -181,15 +181,18 @@ export const ShotStudio = (props: Props) => {
   const { generateShot } = useShotStudioGeneration({
     characters,
     flushProgress,
+    meta,
     modelSelection,
     onNotice,
     patchShot,
     projectId,
     reportProgress,
+    scenes,
     seedInput,
     selectedCandidate,
     setShotError,
     shotSize,
+    styles,
   });
 
   /** 抽卡优选（FR-QA-04④ · #2612）：连发 N 次单镜生成收集候选任务号，

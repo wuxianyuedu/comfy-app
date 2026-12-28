@@ -255,10 +255,9 @@ describe("useCharacterPortrait 生成", () => {
       });
     });
 
-    expect(mockedRemote).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: character.positivePrompt }),
-      expect.objectContaining({ projectId: "p1", model: "dall-e-3" }),
-    );
+    const call = mockedRemote.mock.calls[0];
+    expect(call?.[0].prompt).toContain(character.positivePrompt);
+    expect(call?.[1]).toMatchObject({ projectId: "p1", model: "dall-e-3" });
     const portraits = result.current.characters[0]!.portraits ?? [];
     expect(portraits[0]).toMatchObject({
       url: "/api/materials/characters/remote.png",

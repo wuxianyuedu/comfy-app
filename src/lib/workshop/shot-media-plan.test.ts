@@ -50,19 +50,20 @@ describe("planShotImage", () => {
     expect(a.seed).toBe(77);
     expect(a.prompt).toContain("女孩回眸");
     expect(a.prompt).toContain("暖色胶片");
-    expect(a.prompt).toContain("@image_1=texture");
-    expect(a.prompt).toContain("不采用人物、场景布局与形状");
+    expect(a.prompt).not.toContain("@image_1=texture");
+    expect(a.prompt).not.toContain("不采用人物、场景布局与形状");
+    expect(a.promptDialect.dialect).toBe("natural");
     expect(a.negative).toBe("模糊, 文字水印");
     expect(a.referenceImages).toEqual(["https://cdn.example/ref.png"]);
     expect(a.loras).toEqual([{ name: "xiaoman", strength: 0.7 }]);
     expect(a.size).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
   });
 
-  it("镜头无自带参考图时回落出场角色定妆照，身份注解一并进入提示词", () => {
+  it("镜头无自带参考图时回落出场角色定妆照，参考注解不进入模型提示词", () => {
     const withoutRefs = shotSchema.parse({ ...shot, referenceImages: [], referenceRoles: [] });
     const plan = planShotImage(withoutRefs, [character], meta);
     expect(plan.referenceImages).toEqual(["https://cdn.example/pt1.png"]);
-    expect(plan.prompt).toContain("@image_1=identity");
+    expect(plan.prompt).not.toContain("@image_1=identity");
   });
 
   it("显式入参覆写提示词 / 负向词 / 种子 / 参考图与职责，且追加口径不重复", () => {
@@ -75,16 +76,69 @@ describe("planShotImage", () => {
     });
     expect(plan.seed).toBe(99);
     expect(plan.referenceImages).toEqual(["https://cdn.example/custom.png"]);
-    expect(plan.prompt).toContain("@image_1=identity");
+    expect(plan.prompt).not.toContain("@image_1=identity");
     expect(plan.prompt).not.toContain("@image_2");
     expect(plan.negative).toBe("模糊, 文字水印");
   });
 
   it("已润色的 prompt 优先于画面描述；seed 缺省按镜头已存值回落", () => {
-    const polished = shotSchema.parse({ ...shot, prompt: "已润色：女孩回眸" });
+    const polished = shotSchema.parse({
+      ...shot,
+      prompt: "已润色：女孩回眸",
+      promptOverridden: true,
+    });
     expect(shotPromptBase(shot)).toBe("女孩回眸");
     expect(shotPromptBase(polished)).toBe("已润色：女孩回眸");
-    expect(planShotImage(polished, [character], meta).seed).toBe(77);
+    const plan = planShotImage(polished, [character], meta);
+    expect(plan.seed).toBe(77);
+    expect(plan.prompt).toContain("已润色：女孩回眸");
+  });
+
+  it("tag 方言：质量前缀 + 画风触发词前置 + 英文描述字段，不含十段中文元指令", () => {
+    const tagShot = shotSchema.parse({
+      ...shot,
+      description: "女孩回眸",
+      descriptionEn: "silver hair girl, turning head, cafe interior, soft light",
+      prompt:
+        "画幅 | 按成片画幅统一\n参考 | @小满（只取外貌/服装）\n声音 | 环境音 / 无对白\n避免 | ugly",
+      shotType: "close",
+    });
+    const plan = planShotImage(tagShot, [character], meta, {
+      dialectContext: { baseModel: "SDXL" },
+      style: {
+        slug: "anime",
+        name: "动漫",
+        icon: "",
+        promptTemplate: "anime style, cel shading",
+      },
+    });
+    expect(plan.promptDialect).toMatchObject({ dialect: "tag", source: "inferred" });
+    expect(
+      plan.prompt.startsWith(
+        "masterpiece, high score, great score, absurdres, anime style, cel shading",
+      ),
+    ).toBe(true);
+    expect(plan.prompt).toContain("silver hair girl, turning head, cafe interior, soft light");
+    expect(plan.prompt).toContain("close-up shot");
+    expect(plan.prompt).not.toContain("画幅");
+    expect(plan.prompt).not.toContain("参考 |");
+    expect(plan.prompt).not.toContain("声音");
+    expect(plan.prompt).not.toContain("避免");
+  });
+
+  it("video 方言只保留画面可见信息（英文短句，不含质量前缀与元段）", () => {
+    const videoShot = shotSchema.parse({
+      ...shot,
+      descriptionEn: "a girl turns around in a cafe",
+      dialogue: "你来了",
+      negativeHints: ["模糊"],
+    });
+    const plan = planShotImage(videoShot, [character], meta, { promptDialect: "video" });
+    expect(plan.promptDialect.dialect).toBe("video");
+    expect(plan.prompt).toContain("a girl turns around in a cafe");
+    expect(plan.prompt).not.toContain("masterpiece");
+    expect(plan.prompt).not.toContain("你来了");
+    expect(plan.prompt).not.toContain("模糊");
   });
 
   it("无已存种子时按角色 + 场景派生稳定种子（与成片首帧同源）", () => {
@@ -108,5 +162,6 @@ describe("planCharacterImage", () => {
     expect(plan.seed).toBe(5);
     expect(plan.prompt).toContain("暖色胶片");
     expect(plan.negative).toContain("文字水印");
+    expect(plan.promptDialect.dialect).toBe("natural");
   });
 });

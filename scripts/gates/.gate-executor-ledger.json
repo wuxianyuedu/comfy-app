@@ -205,6 +205,10 @@
       "what": "对外 CLI 的项目入口纯逻辑层：project.list 调用构造、MCP 建会话调用构造与回包解析，被 agent-film.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "schema-preflight-lib.mjs": {
+      "what": "对外 CLI 的库结构发起前预检纯逻辑层：/api/schema 调用构造、阻塞判定与 JSON 回包，被 agent-film.mjs / agent-codefilm.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film.mjs": {
       "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

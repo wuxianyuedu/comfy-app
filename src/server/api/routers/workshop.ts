@@ -8,6 +8,7 @@ import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-t
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
 import { runStartBudgetShape } from "./run-start-input";
+import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
 const sizeArgs = z
   .object({
@@ -75,6 +76,7 @@ export const workshopRouter = createTRPCRouter({
         shotId: z.string().optional(),
         characterId: z.string().optional(),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         workflowId: z.string().optional(),
         referenceImages: z.array(z.string()).optional(),
@@ -91,6 +93,7 @@ export const workshopRouter = createTRPCRouter({
         ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
         negative: input.negative,
         ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
@@ -106,6 +109,7 @@ export const workshopRouter = createTRPCRouter({
         sessionId: z.string().min(1),
         shotId: z.string().min(1),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         frames: z.number().optional(),
         fps: z.number().optional(),
@@ -137,6 +141,7 @@ export const workshopRouter = createTRPCRouter({
         shotId: z.string().optional(),
         characterId: z.string().optional(),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         workflowId: z.string().optional(),
         referenceImages: z.array(z.string()).optional(),
@@ -153,6 +158,7 @@ export const workshopRouter = createTRPCRouter({
         ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
         negative: input.negative,
         ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
