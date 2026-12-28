@@ -11,7 +11,12 @@ import {
   resolveGetImageSrc,
 } from "./workshop-image-content";
 import type { WorkshopMediaExecutor } from "./media-executor";
-import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
+import {
+  buildRenderShotVideoInput,
+  pollVideoBatch,
+  runImageBatch,
+  runVideoBatch,
+} from "./workshop-media-batch-run";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
 const promptDialectArg = z
@@ -382,7 +387,11 @@ function registerSubmitVideoTool(
       }
       if (media) {
         const videoSize = sizeSpecOf(args, await loadSizePresetTable(), "video");
-        return json(await media.renderShotVideo(buildRenderShotVideoInput(args, videoSize)));
+        return json(
+          await media.renderShotVideo(
+            buildRenderShotVideoInput({ ...args, shotId: args.shotId }, videoSize),
+          ),
+        );
       }
       return json(
         await orchestrator.submitVideo(args.sessionId, {

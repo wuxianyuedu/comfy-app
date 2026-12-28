@@ -31,6 +31,7 @@ import type { SizePresetTable } from "~/lib/media/size-presets";
 import {
   buildEncapsulatedInputs,
   describeBlockedComboInputs,
+  describeUnmatchedInputs,
   type WorkshopExposedValues,
 } from "./workflow-encapsulation";
 import { loadModeContracts } from "./mode-contract.server";
@@ -135,12 +136,11 @@ export function buildWorkflowRunParams(
       `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
     );
   }
-  const warnings = collectWorkflowRunWarnings({
-    encapsulatedWarnings,
-    negativePrompt: values.negativePrompt,
-    resolvedNegative: resolved.negative,
-    unmatched,
-  });
+  const warnings: Array<string> = [...(encapsulatedWarnings ?? [])];
+  const unmatchedWarning = describeUnmatchedInputs(unmatched);
+  if (unmatchedWarning !== null) {
+    warnings.push(unmatchedWarning);
+  }
   return {
     workflow: ctx.tpl.id,
     /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */

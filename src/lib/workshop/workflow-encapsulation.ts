@@ -55,7 +55,6 @@ import type {
   WorkshopExposedValues,
 } from "./workflow-encapsulation-types";
 
-export { negativeAsPositiveText } from "./workflow-encapsulation-duration";
 export type { EncapsulatedInputs, EncapsulationWarning, SizeSpecValue, WorkshopExposedValues };
 
 function hasEntry(entries: ReadonlyArray<{ id: string }>, id: string): boolean {
@@ -168,7 +167,7 @@ function addCustomUnmatched(args: {
 
 function assertReferenceCapacity(args: {
   effectiveValues: WorkshopExposedValues;
-  entries: ReadonlyArray<ContractEntry>;
+  entries: ReadonlyArray<{ cls: string; id: string }>;
   identityReferenceCount: number;
   mountReferenceCapacity?: number;
 }): { hasReferencePort: boolean; identityCount: number; referenceCapacity: number } {

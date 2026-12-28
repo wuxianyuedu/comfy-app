@@ -10,23 +10,13 @@ import { DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
 import { nextId } from "~/lib/unique-id";
 import { clampText } from "~/lib/text-clamp";
 
+export { matchSceneHeading, splitSceneBlocks } from "./script-parser-heading";
+export type { SceneHeadingInfo } from "./script-parser-heading";
+
 /* 场景 / 分镜 id 走全库唯一出口（规范 16 §16.2.4.36）—— 收口前这里是
  * 「时间戳 + 模块级计数器」，与另几处（日志 / 消息中心 / 画布节点）各写一份。 */
-export type SceneHeadingInfo = {
-  /** 原始标题文本(去掉行首 markdown # 与空白),用作 Shot.sceneHeading */
-  heading: string;
-  /** 场景标记:内 / 外 / INT / EXT(已从 tail 中剥出) */
-  marker: string;
-  /** 标记之后的剩余文本,用于提取地点/时间 */
-  tail: string;
-};
-
 /**
- * 场景标题行识别,支持三类:
- *  A.「1-1 场景 外 地点(时间)」/「1-1 外 天台(黄昏)」——需含「场/场景/SCENE」或内/外标记
- *  B.「场景2 · 天台对峙」/「SCENE 12 - cafe」——需含序号或分隔符
- *  C.「第3场 天台对峙」
- * 其余普通文本行返回 null(避免「场面混乱」「12-30 两人对视」误判)。
+ * 场景标题识别与解析由 script-parser-heading.ts 承担；这里保留导出与场景构建编排。
  */
 export type ParseIdeaResult = {
   parseWarnings: Array<string>;
@@ -48,7 +38,7 @@ export function parseIdeaToScenesDetailed(
   const parsed: Array<ReturnType<typeof buildSceneFromBlock>> = [];
   for (let index = 0; index < blocks.length; index += 1) {
     const item = buildSceneFromBlock(blocks[index] ?? "", index);
-    if (item.scene.description.trim().length > 0 || item.scene.heading.trim().length > 0) {
+    if (item.scene.action.trim().length > 0 || item.scene.heading.trim().length > 0) {
       parsed.push(item);
     }
   }
@@ -84,9 +74,9 @@ export function parseIdeaToScenesDetailed(
     heading: `场景${i + 1}`,
     location: metaLine.location,
     time: metaLine.time,
-    description: chunk,
-    characters: [],
-    shots: [],
+    action: chunk,
+    dialogue: "",
+    shotCount: chunk.length <= 60 ? 1 : chunk.length <= 160 ? 2 : chunk.length <= 320 ? 3 : 4,
   }));
   const parseWarnings =
     blocks.length > 0

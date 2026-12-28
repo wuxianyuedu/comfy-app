@@ -22,6 +22,7 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
+import type { WorkshopExposedValues } from "~/lib/workshop/workflow-encapsulation-types";
 
 export type SynthesizeFirstFrameResult = {
   /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
@@ -124,7 +125,7 @@ export async function synthesizeFirstFrame(
     imageUrl: localPath,
     inputImageName: res.name,
     taskId,
-    ...(seed === undefined ? {} : { seed }),
+    ...(opts.seed === undefined ? {} : { seed: opts.seed }),
     ...(warnings === undefined ? {} : { warnings }),
   };
 }

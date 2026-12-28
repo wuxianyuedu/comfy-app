@@ -25,6 +25,8 @@ export type ImageBatchArgs = {
 
 export type VideoBatchArgs = {
   channel?: "api" | "comfyui";
+  /** 尾帧接力：来源镜头 id；本镜首帧优先取其尾帧。 */
+  continuityFromShotId?: string;
   /** 片段时长（秒）：两通道同语义（api 透传 / comfyui 走 {{duration}} 占位）。 */
   duration?: number;
   force?: boolean;

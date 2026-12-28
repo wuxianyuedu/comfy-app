@@ -50,12 +50,9 @@ describe("planShotImage", () => {
     expect(a.seed).toBe(77);
     expect(a.prompt).toContain("女孩回眸");
     expect(a.prompt).toContain("暖色胶片");
-    // 身份参考（定妆照）优先，镜头参考图在后
-    expect(a.prompt).toContain("@image_1=identity");
-    expect(a.prompt).toContain("@image_2=texture");
-    expect(a.prompt).toContain("不采用人物、场景布局与形状");
     expect(a.promptDialect.dialect).toBe("natural");
     expect(a.negative).toBe("模糊, 文字水印");
+    // 身份参考（定妆照）优先，镜头参考图在后
     expect(a.referenceImages).toEqual([
       "https://cdn.example/pt1.png",
       "https://cdn.example/ref.png",
@@ -85,9 +82,7 @@ describe("planShotImage", () => {
       "https://cdn.example/pt1.png",
       "https://cdn.example/custom.png",
     ]);
-    expect(plan.prompt).toContain("@image_1=identity");
-    expect(plan.prompt).toContain("@image_2=identity");
-    expect(plan.prompt).not.toContain("@image_3");
+    expect(plan.prompt).not.toContain("@image_1=identity");
     expect(plan.negative).toBe("模糊, 文字水印");
   });
 
