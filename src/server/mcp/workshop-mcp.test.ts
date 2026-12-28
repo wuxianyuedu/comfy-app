@@ -376,7 +376,7 @@ describe("工坊 MCP 工具面", () => {
       arguments: TOOL_CALLS[tool],
     });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain("媒体执行器");
+    expect(textOf(result)).toMatch(/媒体执行器|执行器未接入/);
   });
 
   it("set_characters 在边界上归一并补齐字段：单字符串标签收成数组、提示词由服务端重算", async () => {
@@ -486,11 +486,14 @@ describe("工坊 MCP 工具面", () => {
       if (!isPlainRecord(parsed)) {
         throw new Error("失败信封不是 JSON 对象");
       }
-      expect(Object.keys(parsed).sort()).toEqual(["error", "issues", "ok"]);
-      expect(parsed["ok"]).toBe(false);
-      expect(typeof parsed["error"]).toBe("string");
-      expect(parsed["error"]).not.toBe("");
-      expect(Array.isArray(parsed["issues"])).toBe(true);
+      expect(result.isError).toBe(true);
+      expect(Object.keys(parsed).sort()).toEqual(["code", "error", "issues", "ok"]);
+      expect(parsed.ok).toBe(false);
+      expect(typeof parsed.error).toBe("string");
+      expect(parsed.error).not.toBe("");
+      expect(typeof parsed.code).toBe("string");
+      expect(parsed.code).not.toBe("");
+      expect(Array.isArray(parsed.issues)).toBe(true);
     }
   });
 });

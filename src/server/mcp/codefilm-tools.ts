@@ -12,7 +12,7 @@ import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { checkContract } from "~/lib/codefilm/qa-rules";
 import { contractToShots } from "~/lib/codefilm/contract-to-shots";
 import { contractToRuns } from "~/lib/codefilm/contract-to-runs";
-import { errorText } from "~/lib/error-message";
+import { rootErrorMessage } from "~/lib/error-message";
 import { mcpCompileContract } from "~/server/codefilm/mcp-compile";
 import type { CodeFilmExecutor } from "./codefilm-executor";
 
@@ -68,7 +68,7 @@ async function callExecutor(
   try {
     return json(await run(executor));
   } catch (error) {
-    return fail(errorText(error, "代码成片执行失败"));
+    return fail(`代码成片执行失败：${rootErrorMessage(error, "未知错误")}`);
   }
 }
 

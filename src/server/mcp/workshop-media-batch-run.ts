@@ -301,7 +301,9 @@ async function submitVideoOne(
       fps: args.fps,
       force,
     });
-    return result.status === "failed" ? { error: "视频提交失败" } : { record: { ...result } };
+    return result.status === "failed"
+      ? { error: result.error ?? "视频提交失败" }
+      : { record: { ...result } };
   }
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
