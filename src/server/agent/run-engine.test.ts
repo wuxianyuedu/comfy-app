@@ -152,9 +152,9 @@ async function seed(
     progress: { stage: "script", rendered: Boolean(rendered) },
   });
   const base = normalizeProductionRun((await productionRepository.getForUser(USER, PROJ))?.run);
+  Object.assign(base, rendered ? { characterRefsDone: true, characterThreeViewsDone: true } : {});
   await productionRepository.updateRun(USER, PROJ, { ...base, ...run });
 }
-
 function shotFixture(over: Record<string, unknown> = {}) {
   return { id: "a", index: 0, prompt: "p", rev: 0, characterIds: ["c1"], duration: 3, ...over };
 }
@@ -380,13 +380,7 @@ describe("advanceRunLoop", () => {
         shots: [shotFixture()],
         rendered: true, // 生图后规划器直接判 done（避开出片等待分支）
       },
-      {
-        status: "running",
-        approvalMode: "auto",
-        imageWorkflowId: "wf-img",
-        characterRefsDone: true,
-        characterThreeViewsDone: true,
-      },
+      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
     );
     await advanceRunLoop(USER, PROJ);
     const row = await readRow();
@@ -423,8 +417,6 @@ describe("advanceRunLoop", () => {
         status: "running",
         approvalMode: "auto",
         imageWorkflowId: "wf-img",
-        characterRefsDone: true,
-        characterThreeViewsDone: true,
         processedShotRev: { a: 0 },
         videoShotRev: { a: 0 }, // 之前处理过 rev0，如今 rev1 → 这是退回后的重出
       },
@@ -557,8 +549,6 @@ describe("advanceRunLoop · 自动评审", () => {
         approvalMode: "auto",
         autoReview: true,
         imageWorkflowId: "wf-img",
-        characterRefsDone: true,
-        characterThreeViewsDone: true,
         processedShotRev: { a: 1 },
         videoShotRev: { a: 1 },
         ...settled(SCRIPT),
@@ -599,8 +589,6 @@ describe("advanceRunLoop · 自动评审", () => {
         approvalMode: "auto",
         autoReview: true,
         imageWorkflowId: "wf-img",
-        characterRefsDone: true,
-        characterThreeViewsDone: true,
         processedShotRev: { a: 1 },
         videoShotRev: { a: 1 },
         ...settled(SCRIPT),

@@ -320,10 +320,8 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
 
     await user.click(screen.getByRole("button", { name: "生成此镜头" }));
     await expect.poll(() => mockedStart).toHaveBeenCalled();
-    expect(mockedBuild.mock.calls[0]?.[1]).toMatchObject({
-      referenceImages: ["ref-a.png"],
-    });
     const sentPrompt = String(mockedBuild.mock.calls[0]?.[1]?.prompt ?? "");
+    expect(mockedBuild.mock.calls[0]?.[1]).toMatchObject({ referenceImages: ["ref-a.png"] });
     expect(sentPrompt).not.toContain("@image_1=background");
     expect(sentPrompt).not.toContain("画幅 |");
   });

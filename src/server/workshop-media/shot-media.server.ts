@@ -30,7 +30,7 @@ import {
   dialectReportOf,
   workflowDialectInput,
   type WorkflowDialectInput,
-} from "~/server/workshop/workflow-dialect.server";
+} from "./workflow-dialect.server";
 import type {
   RenderShotImageInput,
   RenderShotImageResult,

@@ -32,7 +32,7 @@ import type { Production } from "~/server/db/schema";
 import { stagePolicySize } from "~/lib/production/skill-stage-policy-ref";
 import { resolveRunStagePolicy, runRequestedSkillSlug } from "./run-skill-policy";
 import { generateOneShotDraft } from "./run-image-draft";
-import { workflowDialectInput } from "~/server/workshop/workflow-dialect.server";
+import { workflowDialectInput } from "~/server/workshop-media/workflow-dialect.server";
 import type { PromptDialect, PromptDialectContext } from "~/lib/workshop/prompt-dialect";
 import {
   buildShotRenderPlan,

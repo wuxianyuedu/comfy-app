@@ -34,7 +34,7 @@ import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import type { Character } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 import { resolveRunStagePolicy } from "./run-skill-policy";
-import { resolveWorkflowPromptDialect } from "~/server/workshop/workflow-dialect.server";
+import { resolveWorkflowPromptDialect } from "~/server/workshop-media/workflow-dialect.server";
 import {
   characterPromptMeta,
   characterRefsSummary,

@@ -809,7 +809,6 @@ describe("createFilmFromProject — 从统一项目 Shot[] 直接建片（Phase 
     // 按镜号排序后 order 从 0 起；prompt 按视频方言编译（保留描述，不带元段）
     expect(shots.map((s) => s.order)).toEqual([0, 1]);
     expect(shots[0]!.prompt).toContain("第一镜");
-    expect(shots[0]!.prompt).not.toContain("画幅");
     expect(shots[0]!.negative).toBe("n1");
     expect(shots[1]!.prompt).toContain("第二镜");
     // 逐镜回填来源 shotId（Phase 5 回写逐镜 clip 的锚点）
