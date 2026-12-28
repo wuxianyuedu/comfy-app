@@ -147,8 +147,10 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
         shotIds: ["s3", "nope", "s1", "boom"],
       },
     });
-    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
+    expect(data.code).toBe("NOT_FOUND");
+    expect(data.error).toBe("镜头不存在");
     expect(media.submitShotImage).toHaveBeenCalledTimes(2);
     expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ force: true, shotId: "s3" }),
@@ -192,8 +194,10 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       name: "workshop_poll_task",
       arguments: { taskIds: ["t-ok", "t-fail"], waitSeconds: 1 },
     });
-    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
+    expect(data.code).toBe("EXECUTION_FAILED");
+    expect(data.error).toBe("炸了");
     expect(data.ok).toEqual([{ status: "succeeded", taskId: "t-ok" }]);
     expect(data.failed).toEqual([{ error: "炸了", taskId: "t-fail" }]);
     expect(data.pending).toEqual([]);

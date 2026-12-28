@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessage, errorText, isNetworkError, rawErrorDetail } from "./error-message";
+import {
+  errorMessage,
+  errorText,
+  isNetworkError,
+  rawErrorDetail,
+  rootErrorMessage,
+  sanitizeErrorMessage,
+} from "./error-message";
 
 describe("errorMessage", () => {
   it("Error 取 message", () => {
@@ -209,5 +216,28 @@ describe("isNetworkError（服务不可达判据，#5697）", () => {
   it("中止 / 传输层包装不算（那一轮是被取消了，不是服务没了）", () => {
     expect(isNetworkError(new Error("signal is aborted without reason"))).toBe(false);
     expect(isNetworkError(new Error("AbortError"))).toBe(false);
+  });
+});
+
+describe("sanitizeErrorMessage / rootErrorMessage（MCP 工具错误出口）", () => {
+  it("抹掉 Failed query 包装、params 段与 SQL 语句", () => {
+    const raw = 'Failed query: insert into "scene" (id) values (?)\nparams: sc1,sess_1';
+    expect(sanitizeErrorMessage(raw, "工具执行失败")).toBe("工具执行失败");
+    expect(sanitizeErrorMessage(`写剧本失败：${raw}`, "工具执行失败")).toBe("写剧本失败");
+  });
+
+  it("沿 cause 链取最底层可读原因（Drizzle 顶层 SQL 包装让位给 no such table）", () => {
+    const error = new Error('Failed query: insert into "scene" (id) values (?)\nparams: sc1', {
+      cause: new Error("no such table: scene"),
+    });
+    expect(rootErrorMessage(error, "工具执行失败")).toBe("no such table: scene");
+  });
+
+  it("cause 环不会死循环，取到最深层有内容的消息", () => {
+    const first = new Error("顶层");
+    const second = new Error("底层");
+    Object.defineProperty(first, "cause", { value: second });
+    Object.defineProperty(second, "cause", { value: first });
+    expect(rootErrorMessage(first, "兜底")).toBe("底层");
   });
 });

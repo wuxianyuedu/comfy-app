@@ -170,6 +170,78 @@ export function errorText(e: unknown, action: string, fallback = "未知错误")
   return `${action}：${errorMessage(e, fallback)}`;
 }
 
+const SQL_WRAPPER_MARKER = "failed query:";
+const SQL_STATEMENT_RE =
+  /\b(?:insert\s+into|update\s+\S+\s+set|delete\s+from|select\s+[\s\S]*?\s+from|create\s+table|alter\s+table|drop\s+table)\b/i;
+const PARAMS_MARKER_RE = /\bparams\s*:/i;
+
+function rawMessageOf(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "object" && value !== null && "message" in value) {
+    const message = (value as { message?: unknown }).message;
+    return typeof message === "string" ? message : "";
+  }
+  return "";
+}
+
+/**
+ * 抹掉 Drizzle 包装的 SQL 与绑定参数：去掉 `Failed query:` 行 / `params:` 段与
+ * 残存的 SQL 语句；清空后回落 fallback。回给调用方 / 写进日志的文案只用这一份。
+ */
+export function sanitizeErrorMessage(raw: string, fallback: string): string {
+  let text = raw;
+  const wrapperIndex = text.toLowerCase().indexOf(SQL_WRAPPER_MARKER);
+  if (wrapperIndex !== -1) {
+    text = text.slice(0, wrapperIndex);
+  }
+  const paramsIndex = text.search(PARAMS_MARKER_RE);
+  if (paramsIndex >= 0) {
+    text = text.slice(0, paramsIndex);
+  }
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !SQL_STATEMENT_RE.test(line));
+  const cleaned = lines
+    .join(" ")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+    .replace(/[：:]\s*$/, "");
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+/**
+ * 取错误链最底层 `cause` 的可读消息（并抹掉 SQL / 参数）。
+ *
+ * DrizzleQueryError 的顶层 `message` 是整条 SQL + 全部绑定参数，真实原因
+ * （如 `no such table: scene`）在 `cause` 上；工具错误出口必须沿 `cause` 走到
+ * 最深处，不能把顶层包装文案直接回给 AI 或落进日志。
+ */
+export function rootErrorMessage(error: unknown, fallback: string): string {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  let deepest = "";
+  let depth = 0;
+  while (current !== undefined && current !== null && depth < 12 && !seen.has(current)) {
+    seen.add(current);
+    const candidate = sanitizeErrorMessage(rawMessageOf(current), "");
+    if (candidate.length > 0) {
+      deepest = candidate;
+    }
+    if (typeof current !== "object" || !("cause" in current)) {
+      break;
+    }
+    current = (current as { cause?: unknown }).cause;
+    depth += 1;
+  }
+  if (deepest.length > 0) {
+    return deepest;
+  }
+  return sanitizeErrorMessage(rawMessageOf(error), fallback);
+}
+
 /**
  * 从 unknown 抛值里取出 **tRPC 错误码**（`FORBIDDEN` / `BAD_REQUEST` / …）。
  *
