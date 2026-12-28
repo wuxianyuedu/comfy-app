@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { saveComfySettings } from "~/server/workshop/comfyui";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+import { DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 
 export function registerComfyWorkflowTool(
   server: McpServer,
@@ -13,7 +14,8 @@ export function registerComfyWorkflowTool(
     {
       title: "配置 ComfyUI 工作流",
       description:
-        "保存 ComfyUI 通道配置：默认动漫向 SDXL txt2img 的 checkpoint/steps/cfg/samplerName/scheduler，以及自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}}/{{width}}/{{height}}/{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}}/{{samplerName}}/{{scheduler}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
+        "保存 ComfyUI 通道配置：默认动漫向 SDXL txt2img 的 checkpoint/steps/cfg/samplerName/scheduler，以及自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}}/{{width}}/{{height}}/{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}}/{{samplerName}}/{{scheduler}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。destructive：整幅覆盖全局 ComfyUI 通道配置（影响所有会话后续生成，旧自定义工作流被替换），不删除任何项目；相同参数重复保存结果一致。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         checkpoint: z
           .string()

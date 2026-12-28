@@ -79,6 +79,21 @@
   取消失败不再吞原因：`cancelMediaTask` 抛错时回 `{ cancelled: false, error: "取消任务：<底层原因>" }`；
   会话不存在时 `renderShotImage` 的 failed 载荷带 `error` 字段。
 
+### 工具 annotations（读写语义与破坏性提示）
+
+`tools/list` 的每个工具都带 `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint`
+三项均为 boolean），常量与类型统一收口在 `src/server/mcp/mcp-tool-annotations.ts`：
+
+- 纯读工具标 `readOnlyHint: true`（查询 / 列表 / 状态 / 预览 / 校验 / 取回图片）。
+- 删除、整幅覆盖、`force` 重生成、取消 / run 控制、影响范围较大的写操作标
+  `destructiveHint: true`；对应 `description` 写明覆盖 / 中止 / 失效的是什么、是否可恢复，以及
+  **不会连带删除绑定项目**（或明确会删除什么）。
+- 幂等设置类（重复调用结果一致）标 `idempotentHint: true`。`workshop_list_script_revisions`
+  首次访问会迁移旧 JSON 留档，属于带写入副作用的读，不标 `readOnlyHint`。
+- `src/server/mcp/workshop-mcp-inventory.test.ts` 经真实 `tools/list` 判据：每个工具都带完整
+  annotations、只读集合与破坏性集合精确对账且互斥、破坏性工具描述写明后果与项目范围；新增工具
+  漏标 annotations 会当场红。
+
 ## 运行
 
 ### 分发形态（桌面包 / 已启动的应用）

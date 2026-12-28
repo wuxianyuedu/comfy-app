@@ -6,6 +6,7 @@ import type { RunStartInput } from "~/lib/production/run-control";
 import type { StartRunResult, WorkshopMediaExecutor } from "./media-executor";
 import { runStartInputOf, runStartInputShape } from "./workshop-run-input";
 import { waitForRunStop, type RunStatusSource } from "./workshop-run-wait";
+import { DESTRUCTIVE_ANNOTATIONS } from "./mcp-tool-annotations";
 
 export type RunNextStopOrchestrator = RunStatusSource & {
   startRun(sessionId: string, input?: RunStartInput): Promise<StartRunResult>;
@@ -26,7 +27,8 @@ export function registerWorkshopRunToNextStopTool(
     {
       title: "启动 AI 执行并跑到下一个停点",
       description:
-        "启动绑定项目的自主执行 run（与界面 run.start 同一份 run），再用有界轮询等到 awaiting_approval / done / failed / paused / cancelled 任一停点返回当前 run 与下一步动作。waitSeconds 默认 50、上限 60（单次 MCP 调用超时保护）；到点仍在跑会返回 pending=true，再次调用可继续等待。",
+        "启动绑定项目的自主执行 run（与界面 run.start 同一份 run），再用有界轮询等到 awaiting_approval / done / failed / paused / cancelled 任一停点返回当前 run 与下一步动作。waitSeconds 默认 50、上限 60（单次 MCP 调用超时保护）；到点仍在跑会返回 pending=true，再次调用可继续等待。destructive：启动执行会消耗预算并自动生成 / 覆盖项目内产物（旧产物可能不再被采用），不删除绑定项目。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().min(1).describe("工坊会话 id"),
         ...runStartInputShape,
