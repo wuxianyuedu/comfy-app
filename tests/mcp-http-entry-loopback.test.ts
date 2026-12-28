@@ -3,15 +3,24 @@
  * 额度**的工具且无鉴权，「谁连得上」即唯一信任边界。失败不报错：绑所有网卡时同网段主机可直接驱动写操作，通配 CORS 让任意站点也可驱动，均不让现有判据变红。
  * 判源码形状而非运行时，守「host 省掉 / 通配加回来」当场红；`listen()` 省略 host 时 Node 绑 `::`（所有网卡，Windows 双栈下同形暴露 IPv4），最易被写回，故单独钉一条。
  */
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  buildNextListenArgs,
+  LOOPBACK_HOST,
+  nextListenWarning,
+  parseListenHostArg,
+  resolveNextListenHost,
+} from "../scripts/launcher-core/next-listen-host.mjs";
 
 import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ENTRY = "tools/workshop-mcp-http.ts";
-const source = stripComments(readFileSync(path.join(ROOT, ENTRY), "utf8"));
+const source = stripComments(fs.readFileSync(path.join(ROOT, ENTRY), "utf8"));
 
 describe("Workshop MCP HTTP 入口的可达面", () => {
   it("监听必须显式绑回环主机，不允许省略 host", () => {
@@ -49,4 +58,195 @@ describe("Workshop MCP HTTP 入口的可达面", () => {
       `${ENTRY} 的 CORS 头必须在 MCP_HTTP_ALLOWED_ORIGINS 命中时才发，且值为该 origin 本身`,
     ).toBe(true);
   });
+});
+
+describe("pnpm dev / start 的默认监听地址", () => {
+  it("缺省解析为回环，只有显式 -H/--hostname 才覆盖", () => {
+    expect(resolveNextListenHost([])).toEqual({
+      hostname: "127.0.0.1",
+      explicit: false,
+      loopback: true,
+    });
+    expect(resolveNextListenHost(["-p", "3100"])).toEqual({
+      hostname: "127.0.0.1",
+      explicit: false,
+      loopback: true,
+    });
+    expect(resolveNextListenHost(["-H", "0.0.0.0"])).toEqual({
+      hostname: "0.0.0.0",
+      explicit: true,
+      loopback: false,
+    });
+    expect(resolveNextListenHost(["--hostname=0.0.0.0"]).hostname).toBe("0.0.0.0");
+    expect(resolveNextListenHost(["--hostname", "::"]).loopback).toBe(false);
+    expect(resolveNextListenHost(["-H", "localhost"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "::1"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "[::1]"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "127.0.0.2"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "192.168.1.10"]).loopback).toBe(false);
+    /* 缺值 / 后面紧跟别的旗标时按未指定处理，不让 `-H -p 3100` 把 `-p` 当主机名。 */
+    expect(parseListenHostArg(["-H"])).toBeNull();
+    expect(parseListenHostArg(["-H", "-p", "3100"])).toBeNull();
+  });
+
+  it("Next 参数总是显式带 -H，两个模式缺省都落到 127.0.0.1", () => {
+    expect(buildNextListenArgs({ mode: "dev", port: 3100, hostname: LOOPBACK_HOST })).toEqual([
+      "dev",
+      "--turbopack",
+      "-p",
+      "3100",
+      "-H",
+      "127.0.0.1",
+    ]);
+    expect(buildNextListenArgs({ mode: "start", port: 3100, hostname: LOOPBACK_HOST })).toEqual([
+      "start",
+      "-p",
+      "3100",
+      "-H",
+      "127.0.0.1",
+    ]);
+    expect(buildNextListenArgs({ mode: "dev", port: 3100, hostname: "0.0.0.0" }).slice(-2)).toEqual(
+      ["-H", "0.0.0.0"],
+    );
+  });
+
+  it("非回环显式监听时给出无鉴权写端点风险提示，回环默认不刷屏", () => {
+    expect(nextListenWarning("[dev.mjs]", "127.0.0.1")).toBeNull();
+    expect(nextListenWarning("[start.mjs]", "localhost")).toBeNull();
+    const warning = nextListenWarning("[dev.mjs]", "0.0.0.0");
+    expect(warning).not.toBeNull();
+    expect(warning).toContain("0.0.0.0");
+    expect(warning).toContain("无鉴权");
+    expect(warning).toContain("/api/mcp");
+    expect(warning).toContain("127.0.0.1");
+  });
+
+  it("两个启动脚本都走共用件、无条件构造 -H 参数（不许退回「只有显式 host 才传」）", () => {
+    for (const [rel, mode] of [
+      ["scripts/dev.mjs", "dev"],
+      ["scripts/start.mjs", "start"],
+    ] as const) {
+      const src = stripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+      expect(src, `${rel} 应使用共享监听地址解析`).toContain(
+        'from "./launcher-core/next-listen-host.mjs"',
+      );
+      expect(src).toContain("resolveNextListenHost(");
+      expect(src).toMatch(new RegExp(`buildNextListenArgs\\(\\{ mode: "${mode}"`));
+      expect(src, `${rel} 应打印非回环风险提示`).toContain("nextListenWarning(");
+      expect(
+        /if\s*\(\s*hostname\s*\)\s*\{\s*nextArgs\.push\(\s*"-H"/.test(src),
+        `${rel} 里仍保留「只有显式 hostname 才传 -H」的旧条件分支`,
+      ).toBe(false);
+    }
+  });
+
+  it("裸 dev / start 缺省都回显回环；显式 -H 0.0.0.0 打印无鉴权风险提示", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "listen-host-"));
+    try {
+      const copyScript = (entryRel: string): string => {
+        const entrySrc = path.join(ROOT, "scripts", entryRel);
+        const pending = [entrySrc];
+        const seen = new Set<string>();
+        while (pending.length > 0) {
+          const file = pending.shift();
+          if (file === undefined || seen.has(file)) {
+            continue;
+          }
+          seen.add(file);
+          if (!fs.existsSync(file)) {
+            continue;
+          }
+          const rel = path.relative(ROOT, file);
+          if (rel.startsWith("..")) {
+            continue;
+          }
+          const dest = path.join(tmp, rel);
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.copyFileSync(file, dest);
+          const src = fs.readFileSync(file, "utf8");
+          for (const match of src.matchAll(
+            /from\s+"(?<spec>\.{1,2}\/[^"]+\.(?:mjs|cjs|ts|tsx))"/g,
+          )) {
+            const spec = match.groups?.spec;
+            if (spec !== undefined) {
+              pending.push(path.resolve(path.dirname(file), spec));
+            }
+          }
+        }
+        return path.join(tmp, "scripts", entryRel);
+      };
+
+      const cases: Array<{
+        args: Array<string>;
+        expectedHost: string;
+        prefix: string;
+        script: string;
+        stderrMustHave: Array<string>;
+        stderrMustNotHave: Array<string>;
+      }> = [
+        {
+          script: copyScript("dev.mjs"),
+          prefix: "[dev.mjs]",
+          args: [],
+          expectedHost: "127.0.0.1",
+          stderrMustHave: ["env-preflight"],
+          stderrMustNotHave: ["非回环", "无鉴权"],
+        },
+        {
+          script: copyScript("start.mjs"),
+          prefix: "[start.mjs]",
+          args: [],
+          expectedHost: "127.0.0.1",
+          stderrMustHave: ["env-preflight"],
+          stderrMustNotHave: ["非回环", "无鉴权"],
+        },
+        {
+          script: copyScript("dev.mjs"),
+          prefix: "[dev.mjs]",
+          args: ["-H", "0.0.0.0"],
+          expectedHost: "0.0.0.0",
+          stderrMustHave: ["非回环地址 0.0.0.0", "无鉴权", "/api/mcp"],
+          stderrMustNotHave: [],
+        },
+        {
+          script: copyScript("start.mjs"),
+          prefix: "[start.mjs]",
+          args: ["-H", "0.0.0.0"],
+          expectedHost: "0.0.0.0",
+          stderrMustHave: ["非回环地址 0.0.0.0", "无鉴权", "/api/mcp"],
+          stderrMustNotHave: [],
+        },
+      ];
+      for (const c of cases) {
+        const r = spawnSync(process.execPath, [c.script, ...c.args], {
+          encoding: "utf8",
+          cwd: tmp,
+          env: {
+            ...process.env,
+            SKIP_ENV_VALIDATION: "",
+            BETTER_AUTH_SECRET: " ",
+            BETTER_AUTH_GITHUB_CLIENT_ID: " ",
+            BETTER_AUTH_GITHUB_CLIENT_SECRET: " ",
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 60_000,
+        });
+        expect(r.status, `${c.prefix} ${c.args.join(" ")} 缺 .env 时应非零退出`).not.toBe(0);
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+        const stdout = r.stdout ?? "";
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+        const stderr = r.stderr ?? "";
+        expect(stdout).toContain(`${c.prefix} COMFYAPP_PORT=`);
+        expect(stdout).toContain(`host=${c.expectedHost}`);
+        for (const fragment of c.stderrMustHave) {
+          expect(stderr).toContain(fragment);
+        }
+        for (const fragment of c.stderrMustNotHave) {
+          expect(stderr).not.toContain(fragment);
+        }
+      }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 90_000);
 });

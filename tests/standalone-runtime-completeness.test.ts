@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildNextListenArgs } from "../scripts/launcher-core/next-listen-host.mjs";
 
 import { stripComments } from "./helpers/strip-comments";
 
@@ -211,11 +212,14 @@ describe("随包 CLI：agent-film.mjs 必须进 standalone 产物", () => {
 describe("`pnpm start` 的入口：仓库检出里必须走 `next start`（不换 standalone 入口）", () => {
   const source = readCode("scripts/start.mjs");
 
-  it("用的是 `next start`（bin 经 next-bin 共用件解析，不是裸名字；ISSUE #4155）", () => {
-    /* #4155 起 server 链不经 pnpm：bin 由 resolveNextBin 从 next 自己的 bin 字段
-     * 解析，`start` 子命令仍是字面量 —— 两条一起钉住「起的是 next start」这件事。 */
+  it("用的是 `next start`（bin 经 next-bin 共用件解析，不是裸名字；ISSUE 4155）", () => {
+    /* server 链不经 pnpm：bin 由 resolveNextBin 从 next 自己的 bin 字段
+     * 解析，`start` 子命令由共用构造器产出 —— 两条一起钉住「起的是 next start」这件事。 */
     expect(source).toMatch(/resolveNextBin\(root\)/);
-    expect(source).toMatch(/"start",\s*\n?\s*"-p"/);
+    expect(source).toMatch(/buildNextListenArgs\(\{\s*mode:\s*"start"/);
+    const args = buildNextListenArgs({ mode: "start", port: 3100, hostname: "127.0.0.1" });
+    expect(args[0]).toBe("start");
+    expect(args).toContain("-p");
     expect(source).toMatch(/spawnSync\(process\.execPath, \[nextBin/);
   });
 
