@@ -371,11 +371,11 @@ export const RUNTIME_SCRIPTS = [
   // standalone 桌包回到「起不来且没人知道为什么」。
   "standalone-runtime.mjs",
   "launcher-core/standalone-runtime-env.mjs",
+  "launcher-core/next-listen-host.mjs",
   // standalone 运行期数据根（日志 / 导出）：把 `process.cwd()` 钉死的「载荷根 / 安装目录」
   // 换成 OS app-data 目录，避免不可写 / 更新被清（ISSUE #3498）。`standalone-runtime.mjs`
   // 经 `buildStandaloneRuntimeEnv` 把算出的根透传给 Next server，两侧必须指同一处。
   "launcher-core/app-data-dir.mjs",
-
   /* ── 代码成片的 Blender 固定载荷（P4-C）：Python 引擎 + 唯一驱动。
    * 逐文件登记（不是整树）：`smoke.ts` / `__pycache__` 不随包；缺 `driver.py` 或
    * `engine/__init__.py` 的表现是运行期 `PRECONDITION_FAILED：找不到渲染载荷`。── */

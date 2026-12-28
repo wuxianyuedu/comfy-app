@@ -175,6 +175,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 首启建表与运行期 env 装配（分发产物按硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
   "launcher-core/standalone-runtime-env.mjs",
+  "launcher-core/next-listen-host.mjs",
   // standalone 运行期数据根（日志 / 导出）：把「载荷根 / 安装目录」换成 OS app-data
   // 目录（ISSUE #3498）。standalone-runtime.mjs 经 buildStandaloneRuntimeEnv 把算出的
   // 根透传给 Next server，两侧必须指同一处。与 RUNTIME_SCRIPTS 同源，缺一份即红。
@@ -301,7 +302,6 @@ const REQUIRED_HOST_FILES = [
   "scripts/executor-host.runtime.mjs", // 预编译运行时图（缺它 = 退回 tsx 分支 → boot FAILED）
   "scripts/executor-host.build.json", // 构建清单：inputs/externals，供门禁复算
 ];
-
 /**
  * 桌包载荷（`src-tauri/static`，即 `bundle.resources` 装进安装包的那一份）的必备件。
  * 判据同 REQUIRED_HOST_FILES：缺件不在构建期报错，只在用户双击时表现为起不来。
@@ -319,10 +319,10 @@ const REQUIRED_PAYLOAD_FILES = [
   // 运行期配置只能由这份入口装配。
   "scripts/standalone-runtime.mjs",
   "scripts/launcher-core/standalone-runtime-env.mjs",
+  "scripts/launcher-core/next-listen-host.mjs",
   // 首启建表的 DDL：载荷里没有 drizzle-kit，建表只能靠这份随包的 SQL。
   "schema.sql",
 ];
-
 /**
  * 某条产物内相对路径在 `src/` 这一格里是否被允许（祖先放行、叶子逐文件判）。
  * 与剔除侧的 `RUNTIME_SRC` 同源；`rel` 形如 `src` / `src/lib` / `src/lib/…/x.ts`。
