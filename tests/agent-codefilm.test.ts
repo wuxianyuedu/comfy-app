@@ -208,10 +208,8 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       ]);
       expect(code).toBe(1);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join(""));
-      expect(payload.ok).toBe(false);
-      expect(payload.code).toBe("START_FAILED");
-      expect(payload.error).toBe("合同坏了");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "START_FAILED", error: "合同坏了" });
       expect(out.join("")).not.toContain("已启动");
     } finally {
       stdoutSpy.mockRestore();
@@ -250,10 +248,9 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       const code = await main(["start", "--contract-file", ".tmp/nope-7642.json", "--json"]);
       expect(code).toBe(2);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join(""));
-      expect(payload.ok).toBe(false);
-      expect(payload.code).toBe("START_FAILED");
-      expect(String(payload.error)).toContain("读不到合同文件");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "START_FAILED" });
+      expect(JSON.stringify(payload)).toContain("读不到合同文件");
     } finally {
       stdoutSpy.mockRestore();
       stderrSpy.mockRestore();
@@ -285,10 +282,9 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       ]);
       expect(code).toBe(1);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join(""));
-      expect(payload.ok).toBe(false);
-      expect(payload.code).toBe("STATUS_FAILED");
-      expect(String(payload.error)).toContain("404");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "STATUS_FAILED" });
+      expect(JSON.stringify(payload)).toContain("404");
     } finally {
       stdoutSpy.mockRestore();
       stderrSpy.mockRestore();
@@ -311,7 +307,7 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       const code = await main(["status", "--json"]);
       expect(code).toBe(2);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join(""));
+      const payload: unknown = JSON.parse(out.join(""));
       expect(payload).toEqual({
         ok: false,
         code: "BAD_ARGS",

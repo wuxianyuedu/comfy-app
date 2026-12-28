@@ -73,7 +73,7 @@ function readJsonFile(file, label) {
     return JSON.parse(text);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${label}不是合法 JSON：${file}（${reason}）`);
+    throw new Error(`${label}不是合法 JSON：${file}（${reason}）`, { cause: error });
   }
 }
 

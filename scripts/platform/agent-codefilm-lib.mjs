@@ -345,17 +345,16 @@ export function formatCodeFilmGenerate(result) {
     return `合同生成失败：${result.error ?? "未知错误"}`;
   }
   const contract = result.contract;
-  const meta =
-    contract && typeof contract === "object" && !Array.isArray(contract)
-      ? /** @type {Record<string,unknown>} */ (contract).meta
-      : undefined;
-  const title =
-    meta &&
-    typeof meta === "object" &&
-    !Array.isArray(meta) &&
-    typeof (/** @type {Record<string,unknown>} */ (meta).title) === "string"
-      ? /** @type {string} */ (/** @type {Record<string,unknown>} */ (meta).title)
-      : "";
+  let title = "";
+  if (contract && typeof contract === "object" && !Array.isArray(contract)) {
+    const meta = Reflect.get(contract, "meta");
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      const t = Reflect.get(meta, "title");
+      if (typeof t === "string") {
+        title = t;
+      }
+    }
+  }
   return `合同已生成${title ? `：${title}` : ""}`;
 }
 
