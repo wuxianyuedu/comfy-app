@@ -58,7 +58,7 @@ const RootLayout = async ({ children }: Readonly<{ children: React.ReactNode }>)
         {/* Base UI 组件（如 edge 对齐的 Slider）会在 SSR HTML 里输出水合前的内联初始化脚本，
             不经过 Next 的话这些脚本没有 nonce、会被 strict-dynamic CSP 拦截（ISSUE 7654）。 */}
         <CSPProvider nonce={nonce}>
-          <ThemeProvider {...(nonce === undefined ? {} : { nonce })}>
+          <ThemeProvider nonce={nonce}>
             <TooltipProvider>
               <TRPCReactProvider>
                 {/* 底部状态栏/日志面板全局常驻：所有路由（含设置页）都可见，

@@ -268,6 +268,14 @@ export const updateWorkflowMutation = authedProcedure
       // patch 为显式字段构造（不含 ...rest 展开），故 mergePositions / groups /
       // notes 无需在此排除——它们的读取走下方具名变量。
       const { id, modelTags, groups, notes, ...rest } = input;
+      const rawPatch = buildRawPatch(existing, input, groups, notes);
+      let positions: Record<string, unknown> | null | undefined = rest.positions;
+      if (input.resetPositionsScope !== undefined) {
+        positions = positionsAfterReset(existing, input.resetPositionsScope);
+      }
+      if (rawPatch?.writePositions) {
+        positions = rawPatch.positions;
+      }
       const workflowIO = workflowIOPatch(rest.workflowIO, existing);
       const patch: Partial<WorkflowTemplate> = definedPropsOf({
         name: rest.name,
@@ -276,25 +284,15 @@ export const updateWorkflowMutation = authedProcedure
         promptDialect: rest.promptDialect,
         rawJson: rest.rawJson,
         paramMap: rest.paramMap,
-        positions: rest.positions,
+        positions,
         /* 保存 IO 映射时把类型 / 默认值固化进库（fix 4）：用图里当前字面量补全
          * 缺失的 type / defaultValue，离线也能做，不依赖 object_info 重算。 */
         workflowIO,
       });
 
       applyScalarPatch(patch, input);
-      /* 「重置布局」= 清除本视图的坐标覆盖；只删当前命名空间（子图只清
-       * `<host>:<inner>`，顶层保留子图坐标、清掉裸 id 与 `grp:bpin:*`）。 */
-      if (input.resetPositionsScope !== undefined) {
-        patch.positions = positionsAfterReset(existing, input.resetPositionsScope);
-      }
-      // 位置的合并 / 替换，以及把分组与便签写回 rawJson
-      const rawPatch = buildRawPatch(existing, input, groups, notes);
       if (rawPatch !== null) {
         patch.rawJson = rawPatch.rawJson;
-        if (rawPatch.writePositions && rawPatch.positions !== undefined) {
-          patch.positions = rawPatch.positions;
-        }
       }
 
       // drizzle 的 set() 遇到全 undefined 的 patch 会抛 "No values to set"。
