@@ -83,7 +83,7 @@ function normalize(p: string): string {
 }
 
 function paramsOf(path: Array<string> | undefined) {
-  return { params: Promise.resolve({ path }) };
+  return { params: Promise.resolve(path === undefined ? {} : { path }) };
 }
 
 /** 最小请求桩只实现 GET 用到的 headers 与 signal；用类型守卫替代不安全断言。 */

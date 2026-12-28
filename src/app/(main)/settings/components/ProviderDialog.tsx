@@ -55,7 +55,7 @@ export const ProviderDialog = ({ d, p }: { d: ProviderModelDialogs; p: SettingsP
 
           <FormField
             className="mb-3"
-            error={d.providerErrors.name}
+            error={d.providerErrors.name ?? null}
             id="provider-name"
             label="供应商名称"
             required
@@ -75,7 +75,7 @@ export const ProviderDialog = ({ d, p }: { d: ProviderModelDialogs; p: SettingsP
 
           <FormField
             className="mb-3"
-            error={d.providerErrors.baseUrl}
+            error={d.providerErrors.baseUrl ?? null}
             hint="填到域名或路径前缀为止，不带 /v1（如 https://api.example.com）；版本段与动作路径由应用按接口格式自动拼接"
             id="provider-base-url"
             label="Base URL"

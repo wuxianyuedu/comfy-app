@@ -11,6 +11,7 @@ import { authedProcedure } from "~/server/api/trpc";
 import { workflowModelTagRepository, workflowTemplateRepository } from "~/lib/core/repository";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { persistEnrichedWorkflowIO } from "~/lib/comfyui/workflow-detail-io";
+import type { WorkflowIORawEntry } from "~/lib/comfyui/workflow-detail-io-types";
 import {
   getWorkflowType,
   normalizeTaskType,
@@ -21,6 +22,7 @@ import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { normalizePromptDialect } from "~/lib/workshop/prompt-dialect";
 
 import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
@@ -28,16 +30,16 @@ import { uniqueConflict } from "./unique-conflict";
 import { isPositionMap, modeClashOf, workflowUpdateMutex } from "./workflow-mutations-shared";
 
 type UpdateWorkflowInput = {
-  defaultMode?: string | null;
+  defaultMode?: string | null | undefined;
   groups?: unknown;
-  mergePositions?: boolean;
-  modelTags?: Array<string>;
-  modes?: Array<string>;
+  mergePositions?: boolean | undefined;
+  modelTags?: Array<string> | undefined;
+  modes?: Array<string> | undefined;
   notes?: unknown;
-  positions?: Record<string, unknown> | null;
-  promptDialect?: string | null;
-  resetPositionsScope?: string;
-  taskType?: string;
+  positions?: Record<string, unknown> | null | undefined;
+  promptDialect?: string | null | undefined;
+  resetPositionsScope?: string | undefined;
+  taskType?: string | undefined;
   workflowIO?: unknown;
 };
 
@@ -70,9 +72,19 @@ function workflowIOPatch(workflowIO: unknown, existing: WorkflowTemplate) {
   if (workflowIO === undefined) {
     return undefined;
   }
+  const parsed = parseWorkflowIOMap(workflowIO);
+  const rawEntries: Record<string, WorkflowIORawEntry> = {};
+  for (const [key, entry] of Object.entries(parsed)) {
+    const { modeOverrides, type, ...rest } = entry;
+    rawEntries[key] = {
+      ...rest,
+      ...(type === undefined ? {} : { type }),
+      ...(modeOverrides === undefined ? {} : { modeOverrides }),
+    };
+  }
   return persistEnrichedWorkflowIO(
     isPlainRecord(existing.rawJson) ? existing.rawJson : null,
-    parseWorkflowIOMap(workflowIO),
+    rawEntries,
   );
 }
 
@@ -256,7 +268,8 @@ export const updateWorkflowMutation = authedProcedure
       // patch 为显式字段构造（不含 ...rest 展开），故 mergePositions / groups /
       // notes 无需在此排除——它们的读取走下方具名变量。
       const { id, modelTags, groups, notes, ...rest } = input;
-      const patch: Partial<WorkflowTemplate> = {
+      const workflowIO = workflowIOPatch(rest.workflowIO, existing);
+      const patch: Partial<WorkflowTemplate> = definedPropsOf({
         name: rest.name,
         taskType: rest.taskType,
         defaultMode: rest.defaultMode,
@@ -266,8 +279,8 @@ export const updateWorkflowMutation = authedProcedure
         positions: rest.positions,
         /* 保存 IO 映射时把类型 / 默认值固化进库（fix 4）：用图里当前字面量补全
          * 缺失的 type / defaultValue，离线也能做，不依赖 object_info 重算。 */
-        workflowIO: workflowIOPatch(rest.workflowIO, existing),
-      };
+        workflowIO,
+      });
 
       applyScalarPatch(patch, input);
       /* 「重置布局」= 清除本视图的坐标覆盖；只删当前命名空间（子图只清
@@ -279,7 +292,7 @@ export const updateWorkflowMutation = authedProcedure
       const rawPatch = buildRawPatch(existing, input, groups, notes);
       if (rawPatch !== null) {
         patch.rawJson = rawPatch.rawJson;
-        if (rawPatch.writePositions) {
+        if (rawPatch.writePositions && rawPatch.positions !== undefined) {
           patch.positions = rawPatch.positions;
         }
       }

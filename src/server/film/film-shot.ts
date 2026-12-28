@@ -43,12 +43,12 @@ async function submitI2vTask(opts: {
   frames: number;
   inputImage: string;
   lipSyncFallback: string | null;
-  loras?: ReadonlyArray<CharacterLora>;
-  performanceVideos?: ReadonlyArray<string>;
-  projectId?: string | null;
-  referenceImages?: ReadonlyArray<string>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
+  performanceVideos?: ReadonlyArray<string> | undefined;
+  projectId?: string | null | undefined;
+  referenceImages?: ReadonlyArray<string> | undefined;
   seed: number;
-  shot: { negative?: string | null };
+  shot: { negative?: string | null | undefined };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
   videoWorkflowId: string;
@@ -110,7 +110,7 @@ function resolveLipSyncPolicy(input: {
   params: Record<string, unknown>;
   refs: {
     lipSyncTemplate?: unknown;
-    lipSyncTemplateResolved?: boolean;
+    lipSyncTemplateResolved?: boolean | undefined;
   };
   shot: { lipSync?: unknown };
 }): {
@@ -150,24 +150,24 @@ function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): 
 }
 
 function performanceVideosOf(
-  shot: { performanceVideos?: ReadonlyArray<string> },
-  refs: { performanceVideos?: ReadonlyArray<string> },
+  shot: { performanceVideos?: ReadonlyArray<string> | undefined },
+  refs: { performanceVideos?: ReadonlyArray<string> | undefined },
 ): Array<string> {
   const raw = shot.performanceVideos ?? refs.performanceVideos ?? [];
   return raw.filter((url) => typeof url === "string" && url.trim() !== "");
 }
 
 async function resolveVideoInputImage(opts: {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
-  loras?: ReadonlyArray<CharacterLora>;
+  currentShotId?: string | null | undefined;
+  currentShotRowId?: string | null | undefined;
+  filmId?: string | null | undefined;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   params: Record<string, unknown>;
-  projectId?: string | null;
+  projectId?: string | null | undefined;
   referenceAnnotation: string;
   referenceImages: ReadonlyArray<string>;
   seed: number;
-  shot: { negative?: string | null; prompt: string };
+  shot: { negative?: string | null | undefined; prompt: string };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
 }): Promise<{
@@ -217,13 +217,13 @@ type ShotVideoSubmissionInput = {
   inputImage: string;
   lipSyncFallback: string | null;
   lipSyncTemplate: unknown;
-  loras?: ReadonlyArray<CharacterLora>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   performanceVideos: ReadonlyArray<string>;
-  projectId?: string | null;
-  referenceImages?: ReadonlyArray<string>;
+  projectId?: string | null | undefined;
+  referenceImages?: ReadonlyArray<string> | undefined;
   seed: number;
-  shot: { negative?: string | null };
-  shotId?: string | null;
+  shot: { negative?: string | null | undefined };
+  shotId?: string | null | undefined;
   size: ReturnType<typeof toSizeSpec>;
   useLipSync: boolean;
   userId: string;
@@ -286,30 +286,30 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
 export async function generateVideoShot(
   userId: string,
   shot: {
-    characterIds?: ReadonlyArray<string>;
-    characters?: ReadonlyArray<unknown>;
+    characterIds?: ReadonlyArray<string> | undefined;
+    characters?: ReadonlyArray<unknown> | undefined;
     lipSync?: unknown;
-    loras?: ReadonlyArray<CharacterLora>;
-    negative?: string | null;
+    loras?: ReadonlyArray<CharacterLora> | undefined;
+    negative?: string | null | undefined;
     params?: unknown;
-    performanceVideos?: ReadonlyArray<string>;
+    performanceVideos?: ReadonlyArray<string> | undefined;
     prompt: string;
-    referenceImages?: ReadonlyArray<string>;
+    referenceImages?: ReadonlyArray<string> | undefined;
     referenceRoles?: unknown;
-    sceneHeading?: string;
-    sceneId?: string;
+    sceneHeading?: string | undefined;
+    sceneId?: string | undefined;
   },
   refs: {
-    characters?: ReadonlyArray<unknown>;
-    filmId?: string | null;
-    filmShotId?: string | null;
+    characters?: ReadonlyArray<unknown> | undefined;
+    filmId?: string | null | undefined;
+    filmShotId?: string | null | undefined;
     lipSyncTemplate?: unknown;
     /** true = lipSyncTemplate（含 null）即最终生效模板；缺省回落全局 JSON 配置。 */
-    lipSyncTemplateResolved?: boolean;
-    loras?: ReadonlyArray<CharacterLora>;
-    performanceVideos?: ReadonlyArray<string>;
-    projectId?: string | null;
-    shotId?: string | null;
+    lipSyncTemplateResolved?: boolean | undefined;
+    loras?: ReadonlyArray<CharacterLora> | undefined;
+    performanceVideos?: ReadonlyArray<string> | undefined;
+    projectId?: string | null | undefined;
+    shotId?: string | null | undefined;
   } = {},
 ): Promise<{
   continuityNotice?: string;

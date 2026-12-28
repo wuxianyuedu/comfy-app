@@ -23,17 +23,20 @@ export type ComposeTaskRecord = {
 };
 
 export type ComposeExecution = {
-  audit?: {
-    blackSeconds: number;
-    frozenLongest: number;
-    silentSeconds: number;
-  } | null;
-  error?: string;
-  filmId?: string;
+  audit?:
+    | {
+        blackSeconds: number;
+        frozenLongest: number;
+        silentSeconds: number;
+      }
+    | null
+    | undefined;
+  error?: string | undefined;
+  filmId?: string | undefined;
   missingShots: Array<ComposeMissingShot>;
-  outputPath?: string;
+  outputPath?: string | undefined;
   planPath: string;
-  renderNote?: string;
+  renderNote?: string | undefined;
   status: "failed" | "succeeded";
 };
 

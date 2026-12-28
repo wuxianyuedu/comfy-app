@@ -25,7 +25,7 @@ async function isUsableWorkflow(userId: string, id: string): Promise<boolean> {
 export async function validateRunStartWorkflows(args: {
   current: ProductionRun;
   defaultsRaw: unknown;
-  input: { imageWorkflowId?: string; videoWorkflowId?: string };
+  input: { imageWorkflowId?: string | undefined; videoWorkflowId?: string | undefined };
   userId: string;
 }): Promise<RunWorkflowSelection & { defaults: ProjectWorkflowDefaults }> {
   const defaults = normalizeProjectWorkflowDefaults(args.defaultsRaw);

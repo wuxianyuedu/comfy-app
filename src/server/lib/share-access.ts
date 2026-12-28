@@ -22,7 +22,7 @@ export type ShareAccessResult =
       message: string;
       ok: false;
       reason: string;
-      record?: ShareLinkRow;
+      record?: ShareLinkRow | undefined;
       status: number;
     };
 
@@ -72,9 +72,9 @@ async function denyAccess(input: {
   action: ShareAccessAction;
   headers: Headers;
   message: string;
-  payload?: ShareTokenPayload;
+  payload?: ShareTokenPayload | undefined;
   reason: string;
-  record?: ShareLinkRow;
+  record?: ShareLinkRow | undefined;
   status: number;
 }): Promise<ShareAccessResult> {
   const { record } = input;

@@ -46,10 +46,10 @@ const sizeArgs = {
  *  `scene` 决定反解与正向换算用哪一档尺寸表：生图 "image"（默认）/ 生视频 "video"。 */
 export function sizeSpecOf(
   args: {
-    clarity?: string;
-    multiple?: number;
-    ratio?: string;
-    size?: string;
+    clarity?: string | undefined;
+    multiple?: number | undefined;
+    ratio?: string | undefined;
+    size?: string | undefined;
   },
   table?: SizePresetTable,
   scene: "image" | "video" = "image",

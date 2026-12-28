@@ -11,9 +11,9 @@ import type { Character, Shot } from "~/lib/workshop/types";
 
 /** 视频方言：显式入参 / 视频工作流声明优先，缺省按视频任务推断；读失败回落缺省。 */
 export async function resolveVideoPromptDialect(input: {
-  promptDialect?: PromptDialect;
+  promptDialect?: PromptDialect | undefined;
   userId: string;
-  videoWorkflowId?: string | null;
+  videoWorkflowId?: string | null | undefined;
 }): Promise<PromptDialectResolution> {
   let declared: PromptDialect | null = null;
   let ctx: { modes?: Array<string>; taskType?: string; workflowName?: string } = {};
