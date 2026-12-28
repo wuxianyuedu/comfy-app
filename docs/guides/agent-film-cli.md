@@ -77,6 +77,9 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 - `--status`（`pnpm agent:status` 同义）：只读查询 run 状态与下一步动作，不轮询。`--json`
   输出完整快照；非 JSON 模式输出 `status=… source=… step=… 下一步=…`。
 - `--list-projects`：读 `project.list`，输出界面项目列表里的 id / 名称 / 更新日期。
+- `--delete-project <proj_...>`：经应用内 MCP 的 `workshop_delete_project` 删除整个项目，
+  级联清理 project / production / 绑定会话 / 成片 / 任务与磁盘产物（不可恢复）；
+  与 `workshop_delete_session`（只删会话行、项目留在列表）不同。
 - `--json`：所有模式的输出改为 JSON；发起/观察模式始终带 `outcome` 字段（见 §5）。
 
 ### 3.4 评审与重出单镜（需 `--session <sessionId>`）
@@ -120,6 +123,7 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `--status`                                                     | 开关                         | 只查当前 run 状态                                                     |
 | `--list-projects`                                              | 开关                         | 列出界面项目                                                          |
 | `--new`                                                        | `"<创意>"`                   | 自建项目后立即发起成片                                                |
+| `--delete-project`                                             | `<proj_...>`                 | 删除项目及其绑定会话 / 产物（不可恢复）                               |
 | `--session`                                                    | `<sessionId>`                | 评审 / 重出动作所需的工坊会话 id                                      |
 | `--review-script` / `--revise-script`                          | 开关                         | 剧本评审 / 定向改写                                                   |
 | `--script-revisions`                                           | 开关                         | 列出剧本历史版本                                                      |

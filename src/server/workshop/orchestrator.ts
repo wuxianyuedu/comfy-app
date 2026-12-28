@@ -473,6 +473,6 @@ export type { WorkshopSessionState };
 
 /* 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
  * `~/server/workshop/orchestrator` 的导入面零改动。 */
-export { rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
+export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
