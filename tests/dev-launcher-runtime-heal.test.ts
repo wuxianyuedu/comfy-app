@@ -233,7 +233,10 @@ describe("接线形状：探测挂在就绪之后，自愈动作完整且可归�
     expect(region).toContain("reapProcessTree({"); // 回收旧 dev 整棵子树
     expect(region).toContain('syncNextCache(ROOT, { FORCE_CLEAN: "1" })'); // 清 .next
     expect(region).toContain("COMFYAPP_RESTART_REASON: reason");
-    expect(region).toContain("COMFYAPP_RESTART_DETAIL = detail"); // 归因注入
+    expect(
+      region.includes("COMFYAPP_RESTART_DETAIL = detail") ||
+        region.includes('COMFYAPP_RESTART_DETAIL"] = detail'),
+    ).toBe(true); // 归因注入
     expect(region).toContain("watchDevChild(nextDev)"); // 重启后重新武装退出监听
     expect(region).toContain("writeSession(ROOT, {"); // 刷新会话锚点（新 dev 的 pid）
   });

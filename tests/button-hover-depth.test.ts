@@ -54,10 +54,6 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, string]> = [
     "资产目录分类根节点选中态悬停钉住 primary-soft：ghost 自带的 hover 会把已选中那枚翻成未选中档（同 select-chip 文件头那条注释）",
   ],
   [
-    "components/workshop/ModelTestTree.tsx",
-    "模型树单选叶子的选中态悬停钉住 primary-soft：role=radio 的已选中档不翻底色，同 select-chip 钉法",
-  ],
-  [
     "components/studio/history/HistoryProductsSection.tsx",
     "产物卡片下载角标只在 group-hover / focus 时显形（opacity 0→100 承担反馈），底色 hover 保持同值，避免浮层随悬停翻层",
   ],
