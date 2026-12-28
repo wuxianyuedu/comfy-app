@@ -401,6 +401,88 @@ describe("工坊 MCP 工具面", () => {
     ]);
   });
 
+  it("set_characters 省略 id 时由服务端补唯一 id，传已有 id 则保留覆盖语义", async () => {
+    resetCalls();
+    const payload = {
+      ...SESSION,
+      characters: [{ name: "甲" }, { name: "乙" }, { id: "char_keep", name: "丙" }],
+    };
+    const result = await client.callTool({
+      name: "workshop_set_characters",
+      arguments: payload,
+    });
+    expect(result.isError).not.toBe(true);
+    const firstCall = seen.characters.filter(isPlainRecord);
+    expect(firstCall).toHaveLength(3);
+    expect(firstCall[0]?.id).toMatch(/^char_/);
+    expect(firstCall[1]?.id).toMatch(/^char_/);
+    expect(firstCall[0]?.id).not.toBe(firstCall[1]?.id);
+    expect(firstCall[2]?.id).toBe("char_keep");
+
+    /* 同一份省略 id 的参数再写一次：新条目必须拿到新 id，不能复用上一轮的 id。 */
+    resetCalls();
+    await client.callTool({ name: "workshop_set_characters", arguments: payload });
+    const secondCall = seen.characters.filter(isPlainRecord);
+    expect(secondCall[0]?.id).not.toBe(firstCall[0]?.id);
+    expect(secondCall[1]?.id).not.toBe(firstCall[1]?.id);
+    expect(secondCall[2]?.id).toBe("char_keep");
+  });
+
+  it("set_storyboard 省略 id / index 时自动补唯一 shot id 与 1..N 镜号，显式值保留", async () => {
+    resetCalls();
+    const result = await client.callTool({
+      name: "workshop_set_storyboard",
+      arguments: {
+        ...SESSION,
+        shots: [
+          { description: "第一镜" },
+          { description: "第二镜" },
+          { id: "shot_keep", index: 9, description: "第三镜" },
+        ],
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const sent = seen.shots.filter(isPlainRecord);
+    expect(sent).toHaveLength(3);
+    expect(sent[0]?.id).toMatch(/^shot_/);
+    expect(sent[1]?.id).toMatch(/^shot_/);
+    expect(sent[0]?.id).not.toBe(sent[1]?.id);
+    expect(sent[2]?.id).toBe("shot_keep");
+    expect(sent.map((shot) => shot.index)).toEqual([1, 2, 9]);
+  });
+
+  it("set_characters / set_storyboard 的 JSON Schema 写明 id / index 省略语义，描述带最小示例", async () => {
+    const listed = await client.listTools();
+    const byName = new Map(listed.tools.map((tool) => [tool.name, tool]));
+    const charTool = byName.get("workshop_set_characters");
+    const shotTool = byName.get("workshop_set_storyboard");
+    expect(charTool?.description).toContain("最小可用示例");
+    expect(shotTool?.description).toContain("最小可用示例");
+
+    const itemsOf = (schema: unknown, listKey: string) => {
+      const properties = isPlainRecord(schema) ? schema.properties : undefined;
+      const list = isPlainRecord(properties) ? properties[listKey] : undefined;
+      return isPlainRecord(list) ? list.items : undefined;
+    };
+    const charItems = itemsOf(charTool?.inputSchema, "characters");
+    const shotItems = itemsOf(shotTool?.inputSchema, "shots");
+    const charProps = isPlainRecord(charItems) ? charItems.properties : undefined;
+    const shotProps = isPlainRecord(shotItems) ? shotItems.properties : undefined;
+    const charId = isPlainRecord(charProps) ? charProps.id : undefined;
+    const shotId = isPlainRecord(shotProps) ? shotProps.id : undefined;
+    const shotIndex = isPlainRecord(shotProps) ? shotProps.index : undefined;
+    expect(typeof (isPlainRecord(charId) ? charId.description : "")).toBe("string");
+    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("省略");
+    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("已有");
+    expect(String(isPlainRecord(shotId) ? shotId.description : "")).toContain("省略");
+    expect(String(isPlainRecord(shotIndex) ? shotIndex.description : "")).toContain("1..N");
+    const charRequired = isPlainRecord(charItems) ? charItems.required : undefined;
+    const shotRequired = isPlainRecord(shotItems) ? shotItems.required : undefined;
+    expect(Array.isArray(charRequired) ? charRequired : []).not.toContain("id");
+    expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("id");
+    expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("index");
+  });
+
   it("缺 name 的角色卡被拒收，且**一次都没落到服务端**", async () => {
     resetCalls();
     const result = await client.callTool({

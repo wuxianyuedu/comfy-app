@@ -6,7 +6,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { hasBlockingQcFailure, VideoQualityPanel } from "~/components/workshop/VideoQualityPanel";
-import { shotInputSchema, type Shot } from "~/lib/workshop/types";
+import type { Shot } from "~/lib/workshop/types";
+import { shotInputSchema } from "~/lib/workshop/write-input";
 
 afterEach(cleanup);
 

@@ -23,7 +23,7 @@ import {
 } from "~/server/schema-status";
 
 import { parseProjectType } from "~/lib/workshop/project-type";
-import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/types";
+import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/write-input";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
@@ -209,12 +209,13 @@ function registerWriteContentTools(
     {
       title: "写入角色卡",
       description:
-        "整幅覆盖该会话的角色卡与既有评审（被省略的角色卡会从会话中移除，原内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。",
+        "整幅覆盖该会话的角色卡与既有评审（被省略的角色卡会从会话中移除，原内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。" +
+        '每项 id 可省略：省略 = 服务端分配唯一 char_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；给已有 id = 覆盖该角色。最小可用示例：{"sessionId":"<id>","characters":[{"name":"炼","appearance":"黑发少年","costume":"黑色风衣"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         characters: characterListInputSchema.describe(
-          "Character 数组（整幅覆盖该会话的角色卡；positive/negative 提示词由服务端按字段重算，传了也不信）",
+          "Character 数组（整幅覆盖该会话的角色卡；每项 id 可省略，省略 = 服务端新建并分配唯一 id，给已有 id = 覆盖该角色；positive/negative 提示词由服务端按字段重算，传了也不信）",
         ),
       },
     },
@@ -257,12 +258,13 @@ function registerStoryboardWriteTool(
       title: "写入分镜",
       description:
         "整幅覆盖现有分镜与评审（被省略的镜头、既有图片/视频引用与评审不再保留），不删除绑定项目与磁盘产物；prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
-        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。",
+        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。" +
+        '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
-          "Shot 数组（整幅覆盖分镜；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
+          "Shot 数组（整幅覆盖分镜；每镜 id 可省略：省略 = 服务端新建并分配唯一 id，给已有 id = 覆盖该镜头；index 可省略，按数组顺序自动补 1..N；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
         ),
       },
     },

@@ -8,10 +8,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import * as z4mini from "zod/v4-mini";
 
 import {
-  characterInputSchema,
   characterPortraitInputSchema,
   characterSchema,
-  shotInputSchema,
   shotSchema,
   type Character,
   type CharacterPortrait,
@@ -19,6 +17,7 @@ import {
   type Shot,
   type ShotStatus,
 } from "~/lib/workshop/types";
+import { characterInputSchema, shotInputSchema } from "~/lib/workshop/write-input";
 
 function parseShot(value: unknown) {
   const parsed = shotInputSchema.safeParse(value);
