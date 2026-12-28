@@ -24,6 +24,12 @@ import {
   describeConnectionFailure,
   describeHttpFailure,
 } from "./agent-film-lib.mjs";
+import {
+  buildSchemaStatusCall,
+  formatSchemaBlockJson,
+  SCHEMA_BLOCK_EXIT_CODE,
+  schemaPreflightBlock,
+} from "./schema-preflight-lib.mjs";
 
 export const HELP = `用法:
   pnpm agent:codefilm start --contract-file <合同.json> [--title "标题"] [--project <proj_..>]
@@ -39,7 +45,7 @@ export const HELP = `用法:
   --timeout <ms> --wait 的总等待预算（默认 1800000，即 30 分钟）
   --dry-run 只打印将发出的请求，不发网络  --json JSON 输出
   --help (或 -h) 打印本帮助
-  退出码: 0=succeeded  1=failed  2=用法错误  3=pending/超时  12=cancelled
+  退出码: 0=succeeded  1=failed  2=用法错误  3=pending/超时  12=cancelled  13=schema_stale（库结构未就绪，需人工同步）
 `;
 
 /** 读取并解析制片合同文件。
@@ -89,6 +95,8 @@ export async function main(argv = process.argv.slice(2)) {
     return 1;
   };
 
+  /* 发起前预检：只读 GET /api/schema。库结构 stale / missing / syncing 时立即以
+   * 明确退码 13 退出，不再让 startRender 在服务端回裸 SQL 失败。 */
   if (opts.command === "start") {
     let contract;
     if (opts.contractFile !== "") {
@@ -105,6 +113,19 @@ export async function main(argv = process.argv.slice(2)) {
     if (opts.dryRun) {
       process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
       return 0;
+    }
+    try {
+      const schemaStatus = await request(buildSchemaStatusCall(opts));
+      const blocked = schemaPreflightBlock(schemaStatus);
+      if (blocked) {
+        if (opts.json) {
+          process.stdout.write(formatSchemaBlockJson(schemaStatus));
+        }
+        process.stderr.write(`${blocked}\n`);
+        return SCHEMA_BLOCK_EXIT_CODE;
+      }
+    } catch (error) {
+      return fail(error, "agent-codefilm-schema-preflight");
     }
     try {
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));

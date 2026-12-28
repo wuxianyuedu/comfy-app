@@ -62,7 +62,7 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
   it("create_session 透传 episodeId，set_meta 透传视觉圣经与负面上限", async () => {
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs() };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-meta-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -117,7 +117,7 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
     };
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

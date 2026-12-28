@@ -34,6 +34,7 @@ export const sizeArgs = {
 export function registerRunAnalysisTools(
   server: McpServer,
   json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+  schemaGuard: () => void | Promise<void>,
 ): void {
   server.registerTool(
     "workshop_preview_script_impact",
@@ -60,7 +61,10 @@ export function registerRunAnalysisTools(
         markdown: z.string().describe("改成的新剧本 Markdown"),
       },
     },
-    async (args) => json(await orchestrator.applyScriptImpact(args.sessionId, args.markdown)),
+    async (args) => {
+      await schemaGuard();
+      return json(await orchestrator.applyScriptImpact(args.sessionId, args.markdown));
+    },
   );
 
   server.registerTool(

@@ -75,8 +75,9 @@ const SQL_LINE = /^(?:ALTER|CREATE|DROP|INSERT|UPDATE|DELETE|PRAGMA|RENAME)\b/i;
  * 输入是**被交互挡下**的那一次输出（`strict: true` 下它先列出语句再问，
  * 无 TTY 时原地退出、库不动）—— 所以这一段恰好是一份 dry-run 结果。
  *
- * 只认「about to execute」之后、下一处状态行之前的非空行；多行语句或带编号
- * 前缀的形态都取不全，取不全时的结论是「不在白名单里」→ 交人工，安全方向。
+ * 只认「about to execute」之后、下一处状态行之前的 SQL；多行语句（drizzle
+ * 实际输出的 `CREATE TABLE (\n ...\n);`）会拼到 `;` 为止，避免只拿到第一行
+ * 半句。拼不完整的语句直接丢弃 —— 结论仍是「不在白名单里」→ 交人工，安全方向。
  *
  * @param {string} output drizzle-kit 被挡下那一次的输出（含 stdout 与 stderr）
  * @returns {string[]} 待执行语句（认不出时为空数组）
@@ -88,6 +89,8 @@ export function pendingStatements(output) {
     return [];
   }
   const out = [];
+  /** 正在拼的多行语句（空串 = 不在多行语句里）。 */
+  let current = "";
   for (const line of lines.slice(start + 1)) {
     const text = line.trim();
     /* 状态行（`[✓] Changes applied` / `[i] No changes detected` /
@@ -95,9 +98,66 @@ export function pendingStatements(output) {
     if (/^(?:\[|Reading config|Warning\b|No changes detected|Changes applied)/i.test(text)) {
       break;
     }
-    if (SQL_LINE.test(text)) {
-      out.push(text);
+    if (current !== "") {
+      if (text === "") {
+        continue;
+      }
+      current += `\n${text}`;
+      if (text.endsWith(";")) {
+        out.push(current);
+        current = "";
+      }
+      continue;
     }
+    if (SQL_LINE.test(text)) {
+      if (text.endsWith(";")) {
+        out.push(text);
+      } else {
+        current = text;
+      }
+    }
+  }
+  return out;
+}
+
+/** 从一批待执行语句里挑出「只建缺失表、绝不碰数据和重建临时表」的子集。
+ *
+ * 背景：`CREATE TABLE scene / shot` 与重建 `filmShot / task` 可能
+ * 被 drizzle 捆在同一批；后者要人工确认，但前者完全无破坏、本可先落地。
+ * 这里只收满足全部条件的语句：
+ *   1. 整条只有一句（分号只在末尾）；
+ *   2. 是 `CREATE TABLE [IF NOT EXISTS] \`table\` (...);`；
+ *   3. 表名不是 `__new_*`（SQLite 重建表的临时表）也不是 sqlite_ 内部表；
+ *   4. 表当前不存在（已存在的跳过，重复执行幂等）。
+ * 其余语句（DROP / RENAME / INSERT / ALTER / 索引）一律不碰，交回原批次。
+ *
+ * @param {string[]} statements `pendingStatements` 的结果
+ * @param {Iterable<string>} existingTables 库里已有的表名
+ * @returns {Array<{ table: string; statement: string }>} 可独立安全执行的建表语句
+ */
+export function independentMissingTableCreates(statements, existingTables) {
+  const existing = new Set(existingTables);
+  const creating = new Set();
+  const out = [];
+  for (const raw of statements) {
+    const statement = raw.trim();
+    /* 只允许末尾一个分号，防止一条记录里夹带第二条语句。 */
+    if (!statement.endsWith(";") || statement.slice(0, -1).includes(";")) {
+      continue;
+    }
+    const match = /^CREATE TABLE (?:IF NOT EXISTS )?`(?<table>[^`]+)`[\s\S]*;$/.exec(statement);
+    const table = match?.groups?.table;
+    if (table === undefined) {
+      continue;
+    }
+    if (table.startsWith("__new_") || table.startsWith("sqlite_")) {
+      continue;
+    }
+    if (existing.has(table) || creating.has(table)) {
+      continue;
+    }
+    creating.add(table);
+    out.push({ statement, table });
   }
   return out;
 }
@@ -295,7 +355,6 @@ export function describeSpawnFailure(error) {
   if (typeof error === "string") {
     return error;
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return error.code ?? error.message ?? "UNKNOWN";
 }
 

@@ -42,6 +42,12 @@ import {
   parseCreateSessionResult,
   parseDeleteProjectResult,
 } from "./agent-film-project.mjs";
+import {
+  buildSchemaStatusCall,
+  formatSchemaBlockJson,
+  SCHEMA_BLOCK_EXIT_CODE,
+  schemaPreflightBlock,
+} from "./schema-preflight-lib.mjs";
 
 /** 纯逻辑层（参数 / 调用 / 解析 / 展示 / 退码）拆在 agent-film-lib.mjs，类型同源转发。 */
 /** @typedef {import("./agent-film-lib.mjs").RunSnapshot} RunSnapshot */
@@ -138,8 +144,8 @@ export const HELP = `用法:
   --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status  --list-projects  --new "<创意>"  --delete-project <proj_..>
   --help (或 -h) 打印本帮助
   注: --idea 服务端上限 500 字符（本地先校验并给可读错误）
-  退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled
-  --json 的输出始终带 outcome 字段（done / failed / timeout / awaiting_approval / paused / cancelled / unknown）。
+  退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled  13=schema_stale（库结构未就绪，需人工同步）
+  --json 的输出始终带 outcome 字段（done / failed / timeout / awaiting_approval / paused / cancelled / schema_stale / schema_not_ready / unknown）。
 `;
 
 /**
@@ -226,6 +232,29 @@ export async function main(argv = process.argv.slice(2)) {
       return 0;
     } catch (error) {
       return fail(error, "agent-list-projects");
+    }
+  }
+
+  /* 发起前预检：只读 GET /api/schema。库结构 stale / missing / syncing 时立即以
+   * 明确退码 13 退出（--new 也要在 create_session 前挡住，避免先建出孤儿项目）。 */
+  const startsRunNow =
+    reviewActionOf(opts) === null &&
+    controlVerbOf(opts) === null &&
+    !opts.status &&
+    !opts.deleteProject;
+  if (!opts.dryRun && startsRunNow) {
+    try {
+      const schemaStatus = await request(buildSchemaStatusCall(opts));
+      const blocked = schemaPreflightBlock(schemaStatus);
+      if (blocked) {
+        if (opts.json) {
+          process.stdout.write(formatSchemaBlockJson(schemaStatus));
+        }
+        process.stderr.write(`${blocked}\n`);
+        return SCHEMA_BLOCK_EXIT_CODE;
+      }
+    } catch (error) {
+      return fail(error, "agent-schema-preflight");
     }
   }
 
