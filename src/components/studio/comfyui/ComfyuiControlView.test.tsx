@@ -2,6 +2,7 @@
 // 断言四态文案、启动/关闭互斥主行动（当前态实心、另一颗禁用）、未配置路径时启动禁用
 // 且给出设置页出口、启动日志框在页上、以及「这一点下去按哪条已保存路径启动」。
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComfyuiControlView } from "./ComfyuiControlView";
@@ -366,6 +367,14 @@ describe("ComfyuiControlView", () => {
     it("未运行：释放资源入口禁用", () => {
       render(<ComfyuiControlView c={controller()} />);
       expect(screen.getByRole("button", { name: "释放资源" })).toBeDisabled();
+    });
+
+    it("运行中悬停释放资源：说明两档力度的区别，且不关闭 ComfyUI", async () => {
+      const user = userEvent.setup();
+      render(<ComfyuiControlView c={controller({ status: running })} />);
+      await user.hover(screen.getByRole("button", { name: "释放资源" }));
+      expect(await screen.findByText(/点开选择释放力度/)).toBeInTheDocument();
+      expect(screen.getByText(/不会关闭 ComfyUI/)).toBeInTheDocument();
     });
 
     it("运行中：先确认再卸载，取消不调用", async () => {
