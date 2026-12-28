@@ -142,7 +142,7 @@ describe("工坊 MCP 工具清单对账", () => {
       .filter((tool) => tool.annotations?.readOnlyHint === true)
       .filter(
         (tool) =>
-          tool.annotations?.destructiveHint !== false || tool.annotations?.idempotentHint !== true,
+          tool.annotations?.destructiveHint !== false || tool.annotations.idempotentHint !== true,
       )
       .map((tool) => tool.name);
     expect(readOnlyAnomalies, "只读工具不应标 destructive 且应标 idempotent").toEqual([]);
