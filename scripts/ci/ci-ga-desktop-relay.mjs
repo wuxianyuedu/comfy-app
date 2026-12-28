@@ -421,7 +421,7 @@ export async function ensureRelease(io, meta) {
  * 拖慢，还把「令牌缺 scope」读成「网络不好」。重试退避取公共表前两项，`io.sleep` 可注入，
  * 用例不必真等。
  *
- * @param {{fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:(ms:number)=>Promise<void>, maxAttempts?:number}} io
+ * @param {{fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:((ms:number)=>Promise<void>) | undefined, maxAttempts?:number | undefined}} io
  * @param {{uploadUrl:string, absPath:string, bytes:number, assetName:string}} job
  * @returns {Promise<{ok:true} | {ok:false, detail:string}>}
  */
@@ -477,7 +477,7 @@ export async function putAsset(io, job) {
 /**
  * 上传单个成品：取上传地址 → PUT → 确认。三步任一失败即返回失败（不假装送达）。
  *
- * @param {{ctx:{endpoint:string,repo:string,token:string}, fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:(ms:number)=>Promise<void>, maxAttempts?:number}} io
+ * @param {{ctx:{endpoint:string,repo:string,token:string}, fetchImpl:typeof fetch, log:(l:string)=>void, sleep?:((ms:number)=>Promise<void>) | undefined, maxAttempts?:number | undefined}} io
  * @param {string} releaseId
  * @param {BundleFile} file
  * @returns {Promise<{ok:true, assetName:string, bytes:number} | {ok:false, detail:string}>}

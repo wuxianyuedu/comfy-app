@@ -257,7 +257,7 @@ export function landedBranchStopAtPreflight(ctx) {
  *   frags: string[],
  *   baseRef: string | null,
  *   baseBranch: string | null,
- *   explicitTitle?: string | null, titleFallback?: string | null,
+ *   explicitTitle?: string | null | undefined, titleFallback?: string | null | undefined,
  *   handle?: string | null,
  *   prBody?: string | null,
  * }} ctx

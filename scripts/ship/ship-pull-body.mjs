@@ -237,7 +237,7 @@ function factsSection(facts) {
  * 混成一坨）。不给时输出与从前**逐字节相同** —— 「不给旗标 ⇒ 行为不变」是这一格
  * 的硬约束，回归用例钉住开头/结尾两种形态。
  *
- * @param {{root:string,fragments:string[],diffstat:string,handle?:string|null,userBody?:string|null,facts?:object|null}} input 量到的事实
+ * @param {{root:string,fragments:string[],diffstat:string,handle?:string|null|undefined,userBody?:string|null|undefined,facts?:object|null|undefined}} input 量到的事实
  *   与这一跑的留痕短名（ISSUE #2204：正文开头一行 `**[评论人：<短名>]**`，未配写「未配」）
  * @returns {string} 正文
  */

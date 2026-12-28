@@ -66,7 +66,7 @@ export function parseShellBuildInfo(bytes) {
   }
 }
 
-/** @param {string} stampAbs @param {{readFileSync?: typeof fs.readFileSync}} [io] */
+/** @param {string} stampAbs @param {{readFileSync?: typeof fs.readFileSync | undefined}} [io] */
 export function readShellStamp(stampAbs, io = {}) {
   try {
     const raw = (io.readFileSync ?? fs.readFileSync)(stampAbs, "utf8");
@@ -80,7 +80,7 @@ export function readShellStamp(stampAbs, io = {}) {
  * 成功取壳后落构建标记。写失败只回 false（不抛）—— 标记丢了最坏是下次跳过更新，不该让启动失败。
  * @param {string} stampAbs
  * @param {{built_at: string, commit: string, run_id: string}} info
- * @param {{writeFileSync?: typeof fs.writeFileSync, mkdirSync?: typeof fs.mkdirSync}} [io]
+ * @param {{writeFileSync?: typeof fs.writeFileSync | undefined, mkdirSync?: typeof fs.mkdirSync | undefined}} [io]
  */
 export function writeShellStamp(stampAbs, info, io = {}) {
   try {
@@ -127,7 +127,7 @@ export function compareShellBuildInfo(local, remote) {
  * 启动前检查：本地壳过期 && 远端有更新的构建 ⇒ 该取壳。任何一步读不到都返回 shouldUpdate:false，
  * 绝不抛 —— 调用方据此决定要不要进入取壳分支，其余情况一律照常启动。
  *
- * @param {{root?: string, out?: string, repo?: string, tag?: string, token?: string, env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, fetchImpl?: typeof fetch, configPaths?: string[], readFileSync?: typeof fs.readFileSync}} [io]
+ * @param {{root?: string | undefined, out?: string | undefined, repo?: string | undefined, tag?: string | undefined, token?: string | undefined, env?: NodeJS.ProcessEnv | undefined, platform?: NodeJS.Platform | undefined, fetchImpl?: typeof fetch | undefined, configPaths?: string[] | undefined, readFileSync?: typeof fs.readFileSync | undefined}} [io]
  */
 export async function checkDevShellUpdate(io = {}) {
   const root = path.resolve(io.root ?? ROOT);
@@ -221,7 +221,7 @@ export async function checkDevShellUpdate(io = {}) {
  * 检查 + 取壳。取壳走 `fetch-daily-shell.mjs` 的 main()（与 .ps1 / pnpm 脚本同一实现），
  * 成功后写本地构建标记，让下一次启动能比较。取壳失败照常启动。
  *
- * @param {{root?: string, out?: string, repo?: string, tag?: string, token?: string, env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, fetchImpl?: typeof fetch, configPaths?: string[], readFileSync?: typeof fs.readFileSync, writeFileSync?: typeof fs.writeFileSync, mkdirSync?: typeof fs.mkdirSync, fetchShell?: (argv: string[]) => Promise<number>, log?: (message: string) => void}} [io]
+ * @param {{root?: string | undefined, out?: string | undefined, repo?: string | undefined, tag?: string | undefined, token?: string | undefined, env?: NodeJS.ProcessEnv | undefined, platform?: NodeJS.Platform | undefined, fetchImpl?: typeof fetch | undefined, configPaths?: string[] | undefined, readFileSync?: typeof fs.readFileSync | undefined, writeFileSync?: typeof fs.writeFileSync | undefined, mkdirSync?: typeof fs.mkdirSync | undefined, fetchShell?: ((argv: string[]) => Promise<number>) | undefined, log?: ((message: string) => void) | undefined}} [io]
  */
 export async function runDevShellAutoUpdate(io = {}) {
   const log = io.log ?? ((message) => process.stdout.write(`${message}\n`));

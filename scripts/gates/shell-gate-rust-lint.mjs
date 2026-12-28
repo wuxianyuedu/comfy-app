@@ -55,7 +55,7 @@ export function countClippyWarnings(output) {
  * 跑 `cargo fmt --check`（硬闸）。
  *
  * @param {{cargo: string, root: string, timeoutMs?: number}} input
- * @returns {{code: number, aborted: boolean, advice?: string}}
+ * @returns {{code: number, aborted: boolean, advice?: string | undefined}}
  */
 export function runRustFmt({ cargo, root, timeoutMs = 120_000 }) {
   const result = runGateStep(cargo, ["fmt", "--check"], {
@@ -85,7 +85,7 @@ export function runRustFmt({ cargo, root, timeoutMs = 120_000 }) {
  * 警告即失败是这一格的默认硬闸形态）。
  *
  * @param {{cargo: string, root: string, denyWarnings: boolean, timeoutMs?: number}} input
- * @returns {{code: number, aborted: boolean, warnings: number, advice?: string}}
+ * @returns {{code: number, aborted: boolean, warnings: number, advice?: string | undefined}}
  */
 export function runRustClippy({ cargo, root, denyWarnings, timeoutMs = 900_000 }) {
   /** @type {string[]} */
@@ -126,9 +126,9 @@ export function runRustClippy({ cargo, root, denyWarnings, timeoutMs = 900_000 }
  *   env?: Record<string, string | undefined>,
  *   fmtRunner?: typeof runRustFmt, clippyRunner?: typeof runRustClippy}} input
  *   `fmtRunner` / `clippyRunner` 可注入 —— 用例据此判档位与归因，不碰真 cargo。
- * @returns {{code: number, phase?: "fmt" | "clippy", warnings?: number,
- *   advice?: string,
- *   lint?: {fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number}}}
+ * @returns {{code: number, phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined,
+ *   advice?: string | undefined,
+ *   lint?: {fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number | undefined} | undefined}}
  */
 export function runRustLint({
   cargo,
@@ -173,8 +173,8 @@ export function runRustLint({
 
 /**
  * 把 `runRustLint` 的 `lint` 结果折成两步（`runGate` 的 `steps` 用）。
- * @param {{fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number}} lint
- * @returns {Array<{kind: "rustfmt", state: "ok"} | {kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number}>}
+ * @param {{fmt: "ok", clippy: "ok" | "warned" | "deferred", warnings?: number | undefined}} lint
+ * @returns {Array<{kind: "rustfmt", state: "ok"} | {kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number | undefined}>}
  */
 export function rustLintSteps(lint) {
   return [
@@ -186,7 +186,7 @@ export function rustLintSteps(lint) {
 /**
  * 静态面失败的归因句（fmt / clippy）；不是静态面的失败返回 `null`
  * （调用方回落到 `cargo test` 那一句）。
- * @param {{phase?: "fmt" | "clippy"}} step
+ * @param {{phase?: "fmt" | "clippy" | undefined}} step
  * @returns {string | null}
  */
 export function rustLintFailureDetail(step) {
@@ -208,7 +208,7 @@ export function rustLintFailureDetail(step) {
 /**
  * 渲染静态面走过的格（rustfmt / clippy）。`warned` 是异常形态：`-D warnings`
  * 已是默认，clippy 退出 0 却报告警告说明 `--cap-lints` / 输出解析出了偏差。
- * @param {{kind: "rustfmt" | "clippy", state: string, warnings?: number}} step
+ * @param {{kind: "rustfmt" | "clippy", state: string, warnings?: number | undefined}} step
  * @returns {{to: "out" | "err", text: string}}
  */
 export function rustLintLine(step) {

@@ -23,7 +23,7 @@ import { whichCommand } from "../launcher-core/shell.mjs";
  * 取证：**探了哪几处、为什么每一处都没命中** —— 只说「找不到 cargo」的话，
  * 拿 `CARGO_HOME` 配着工具链的人除了猜没有别的路（ISSUE #2293 的现场）。
  *
- * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string }} CargoProbe
+ * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string | undefined }} CargoProbe
  *   `where` 是给人看的落点（`PATH` / 绝对路径），`result` 三态与 `absent`（不存在）
  *   分开：**目录在但读不了**（服务账号没权限）与**目录不在**是两件事，混成一句会把人
  *   引到「去装 rustup」那条错路上。

@@ -57,7 +57,7 @@ function ciEnvSet(env) {
 /**
  * 选模式：**本地** = stderr 是 TTY 且没有 CI 标记；其余一律按日志处理。
  *
- * @param {{isTTY?: boolean, env?: Record<string, string | undefined>}} [context]
+ * @param {{isTTY?: boolean | undefined, env?: Record<string, string | undefined> | undefined}} [context]
  * @returns {ProgressMode}
  */
 export function progressMode(context = {}) {
@@ -119,16 +119,16 @@ function stampOf(ms) {
  * 时间戳证明是「还在跑」。
  *
  * @param {{
- *   label?: string,
- *   total?: number,
- *   intervalMs?: number,
- *   note?: string,
- *   prefix?: string,
- *   mode?: ProgressMode,
- *   isTTY?: boolean,
- *   env?: Record<string, string | undefined>,
- *   write?: (text: string) => void,
- *   now?: () => number,
+ *   label?: string | undefined,
+ *   total?: number | undefined,
+ *   intervalMs?: number | undefined,
+ *   note?: string | undefined,
+ *   prefix?: string | undefined,
+ *   mode?: ProgressMode | undefined,
+ *   isTTY?: boolean | undefined,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   write?: ((text: string) => void) | undefined,
+ *   now?: (() => number) | undefined,
  * }} [options]
  * @returns {{step: (label?: string) => void, done: (summary?: string) => void, mode: ProgressMode}}
  */

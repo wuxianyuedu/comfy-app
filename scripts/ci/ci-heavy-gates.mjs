@@ -199,7 +199,7 @@ export function fullTreeArgv(argv) {
  * 挪任何一块之前先确认标签仍贴着它要描述的那个声明。
  *
  * @param {string[]} argv 钩子那一步的命令
- * @param {{cwd?: string, env?: Record<string, string | undefined>}} [deps]
+ * @param {{cwd?: string | undefined, env?: Record<string, string | undefined> | undefined}} [deps]
  * @returns {{ok: true, argv: string[], via: string, notRunCodes: number[]}
  *   | {ok: false, reason: string, notRunCodes?: number[]}}
  */
@@ -363,7 +363,7 @@ export function narrowingDecision(step, changed) {
 /**
  * 跑完整张注册表。
  *
- * @param {{cwd?: string, only?: string | null, env?: Record<string, string | undefined>, changedFiles?: {files: readonly string[]} | null}} [io]
+ * @param {{cwd?: string | undefined, only?: string | null | undefined, env?: Record<string, string | undefined> | undefined, changedFiles?: {files: readonly string[]} | null | undefined}} [io]
  * @returns {{runs: {label: string, code: number, output: string, ms: number, notRunCodes: number[], noJudgement?: boolean}[], skipped: {label: string, stage: string, globs: readonly string[]}[], notJudged: {label: string, reason: string, notRunCodes?: number[]}[], unreadable: boolean}}
  *   `unreadable` = 注册表本身没读出来（钩子文件不在 / 解析零条）—— 那是
  *   「本档不构成证据」，不是「没有档要跑」。
@@ -461,7 +461,7 @@ export function runHeavyGates(io = {}) {
 /**
  * 重档门禁入口：按注册表逐条执行并统一收口三态。
  *
- * @param {{cwd?: string, argv?: string[], log?: (line: string) => void, env?: Record<string, string | undefined>, changedFiles?: {files: readonly string[]} | null}} [io]
+ * @param {{cwd?: string | undefined, argv?: string[] | undefined, log?: ((line: string) => void) | undefined, env?: Record<string, string | undefined> | undefined, changedFiles?: {files: readonly string[]} | null | undefined}} [io]
  *   `changedFiles` 不给 ⇒ 自己按环境算（`resolveChangedFiles()`）；给 `null` ⇒
  *   **不收窄**（全部照跑）。给一份清单 ⇒ 按那份清单判面。
  * @returns {number}

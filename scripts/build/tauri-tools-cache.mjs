@@ -338,7 +338,7 @@ export function ensure({ cacheDir, toolRoot, toolRootFrom, dryRun, log, plan = N
  * ⇒ **1**（红：资产变了 ⇒ 同批改 `NSIS_PLAN`）。
  *
  * @param {{mirror: string, dryRun: boolean, log: (line: string)=>void,
- *   run?: RunCmd, plan?: NsisPlan}} io
+ *   run?: RunCmd | undefined, plan?: NsisPlan}} io
  * @returns {number}
  */
 export function download({ mirror, dryRun, log, plan = NSIS_PLAN, run }) {

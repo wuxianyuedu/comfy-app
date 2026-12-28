@@ -299,7 +299,7 @@ export async function fetchFact(ctx, subPath, extra = {}) {
  *
  * @param {string} raw 平台回的响应原文
  * @param {{error?: string | null, status?: number}} [transport] 取这一条时的传输层事实
- * @returns {{state: "denied" | "granted" | "unknown", scope?: string, status?: number, why?: string}}
+ * @returns {{state: "denied" | "granted" | "unknown", scope?: string | undefined, status?: number | undefined, why?: string | undefined}}
  */
 export function classifyReply(raw, transport = {}) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
@@ -375,7 +375,7 @@ export function classifyReply(raw, transport = {}) {
  *   domain: string,
  *   scope: string,
  *   why: string,
- *   note?: string,
+ *   note?: string | undefined,
  *   path: string,
  *   reply: ReturnType<typeof classifyReply>,
  *   ms: number | null,

@@ -170,7 +170,7 @@ export async function cnbCall(ctx, method, subPath, opt = {}, attempt = 0) {
         Accept: "application/json",
         ...(opt.body === undefined ? {} : { "Content-Type": "application/json" }),
       },
-      body: opt.body === undefined ? undefined : JSON.stringify(opt.body),
+      ...(opt.body === undefined ? {} : { body: JSON.stringify(opt.body) }),
       signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text();
