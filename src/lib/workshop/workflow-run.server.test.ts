@@ -10,7 +10,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { isRecord } from "~/lib/is-record";
+import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 const { kickMock, taskRepo } = vi.hoisted(() => ({
   kickMock: vi.fn<(job: unknown) => void>(() => undefined),
@@ -142,7 +142,7 @@ describe("createWorkflowRunTask", () => {
     expect(kickMock).toHaveBeenCalledTimes(1);
   });
 
-  it("工作流没有负向口但传入负向词 → 任务参数与回包都带 warnings，不静默丢弃", async () => {
+  it("工作流没有负向口但传入负向词 → 丢掉负面词并在 warnings 说明「负向词未生效」，不回写正向词", async () => {
     wfRepoStub.findByIdForUser.mockResolvedValue({
       id: "wf-no-neg",
       name: "库生图",
@@ -159,7 +159,8 @@ describe("createWorkflowRunTask", () => {
       values: { prompt: "一只猫", negativePrompt: "模糊, 低质量" },
     });
     expect(res.warnings).toHaveLength(1);
-    expect(res.warnings?.[0]).toContain("负向提示词");
+    expect(res.warnings?.[0]).toContain("负向词未生效");
+    expect(res.warnings?.[0]).toContain("2 项");
     const createdRaw = taskRepo.createQueued.mock.calls[0]?.[0];
     if (!isRecord(createdRaw)) {
       throw new TypeError("createQueued 首次调用必须带入参对象");
@@ -169,6 +170,13 @@ describe("createWorkflowRunTask", () => {
       throw new TypeError("createQueued 入参缺 params 对象");
     }
     expect(createdParams.warnings).toEqual(res.warnings);
+    /* 正向词保持原样：负面词不被改写成「无X」折进正向。 */
+    const inputs: unknown = createdParams.workflowInputs;
+    expect(isUnknownArray(inputs)).toBe(true);
+    const promptInput = isUnknownArray(inputs)
+      ? inputs.find((item) => isRecord(item) && item.name === "prompt")
+      : undefined;
+    expect(isRecord(promptInput) ? promptInput.value : undefined).toBe("一只猫");
   });
 
   it("角色 LoRA 只有一个槽 → 按序应用第一个，截断余项写 warnings 并随任务落账", async () => {
