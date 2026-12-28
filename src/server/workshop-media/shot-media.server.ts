@@ -108,6 +108,7 @@ function findImageTarget(
 }
 
 type ImagePlan = {
+  identityReferenceCount: number;
   loras: ReturnType<typeof planShotImage>["loras"];
   negative?: string;
   prompt: string;
@@ -143,7 +144,7 @@ function imagePlanFor(
     ...(input.seed === undefined ? {} : { seed: input.seed }),
     ...(input.size === undefined ? {} : { size: input.size }),
   });
-  return { ...plan, referenceImages: [], loras: [] };
+  return { ...plan, identityReferenceCount: 0, referenceImages: [], loras: [] };
 }
 
 /** 提交即回：建工作流任务行后后台等终态并回写镜头 / 角色产物。 */
@@ -172,7 +173,14 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
         ...(plan.size === undefined ? {} : { size: plan.size }),
         seed: plan.seed,
         ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
-        ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+        ...(plan.referenceImages.length === 0
+          ? {}
+          : {
+              referenceImages: plan.referenceImages,
+              ...(plan.identityReferenceCount > 0
+                ? { identityReferenceCount: plan.identityReferenceCount }
+                : {}),
+            }),
       },
     });
     const allWarnings = [...plan.warnings, ...(warnings ?? [])];
@@ -204,7 +212,14 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
     prompt: plan.prompt,
     ...(plan.negative === undefined ? {} : { negative: plan.negative }),
     projectId,
-    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+    ...(plan.referenceImages.length === 0
+      ? {}
+      : {
+          referenceImages: plan.referenceImages,
+          ...(plan.identityReferenceCount > 0
+            ? { identityReferenceCount: plan.identityReferenceCount }
+            : {}),
+        }),
     ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
     seed: plan.seed,
     ...(plan.size === undefined ? {} : { size: plan.size }),
@@ -330,6 +345,29 @@ async function startShotFilm(
   return result;
 }
 
+function videoParamsNote(input: RenderShotVideoInput): Record<string, string> | undefined {
+  const note: Record<string, string> = {};
+  if (input.channel !== undefined) {
+    note.channel = "成片管线执行器忽略 channel（由应用成片管线决定通道）";
+  }
+  if (input.duration !== undefined) {
+    note.duration = "成片管线执行器未按逐镜 duration 覆写（时长由成片阶段统一）";
+  }
+  if (input.seed !== undefined) {
+    note.seed = "成片管线执行器未透传 seed 到视频生成";
+  }
+  if (input.size !== undefined) {
+    note.size = "成片管线执行器未透传逐镜画幅（画幅由成片阶段统一）";
+  }
+  if (input.continuityFromShotId !== undefined && input.continuityFromShotId !== "") {
+    note.continuityFromShotId = "成片管线执行器未执行尾帧接力（continuityFromShotId 未生效）";
+  }
+  if (input.useLipSync !== undefined) {
+    note.useLipSync = "成片管线执行器未按逐镜 useLipSync 覆写（沿用会话/镜头配置）";
+  }
+  return Object.keys(note).length > 0 ? note : undefined;
+}
+
 /** 生视频走应用成片管线（建片 → 逐镜入队），镜头先记 `film:<id>` 供后续查询 / 取消。 */
 export async function submitShotVideo(
   input: RenderShotVideoInput,
@@ -351,5 +389,9 @@ export async function submitShotVideo(
     clipStatus: "running",
     clipUrl: `film:${filmId}`,
   });
-  return withWarnings({ status: "submitted", taskId: filmId }, warnings);
+  const paramsNote = videoParamsNote(input);
+  return withWarnings(
+    { status: "submitted", taskId: filmId, ...(paramsNote ? { paramsNote } : {}) },
+    warnings,
+  );
 }

@@ -368,8 +368,8 @@ function registerSubmitVideoTool(
         throw new Error("单镜模式需要 shotId；批量请传 shotIds 或 only");
       }
       if (media) {
-        // oxfmt-ignore
-        return json(await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force }));
+        const videoSize = sizeSpecOf(args, await loadSizePresetTable(), "video");
+        return json(await media.renderShotVideo(buildRenderShotVideoInput(args, videoSize)));
       }
       return json(
         await orchestrator.submitVideo(args.sessionId, {

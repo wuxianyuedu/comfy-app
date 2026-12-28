@@ -185,6 +185,42 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(data.failed).toEqual([]);
   });
 
+  it("submit_video 批量把可选参数透传给 media executor（含 videoSize）", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_submit_video",
+      arguments: {
+        sessionId: "sess_1",
+        shotIds: ["s1"],
+        channel: "comfyui",
+        duration: 5,
+        seed: 42,
+        ratio: "16:9",
+        clarity: "1080p",
+        continuityFromShotId: "s0",
+        useLipSync: true,
+        frames: 81,
+        fps: 16,
+      },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(media.renderShotVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "sess_1",
+        shotId: "s1",
+        channel: "comfyui",
+        duration: 5,
+        seed: 42,
+        continuityFromShotId: "s0",
+        useLipSync: true,
+        frames: 81,
+        fps: 16,
+        size: expect.objectContaining({ ratio: expect.stringContaining("16:9") }),
+      }),
+    );
+  });
+
   it("poll_task 批量逐项汇总 ok / failed", async () => {
     const media = makeMedia();
     const client = await connect(media);

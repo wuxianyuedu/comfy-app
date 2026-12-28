@@ -37,17 +37,30 @@ export type RenderShotImageResult = {
 };
 
 export type RenderShotVideoInput = {
+  channel?: "api" | "comfyui";
+  /** 尾帧接力：来源镜头 id；本镜首帧优先取其尾帧。 */
+  continuityFromShotId?: string;
+  /** 片段时长（秒）。 */
+  duration?: number;
   force?: boolean;
   fps?: number;
   frames?: number;
   negative?: string;
   prompt?: string;
+  /** 随机种子。 */
+  seed?: number;
   sessionId: string;
   shotId: string;
+  /** 视频画幅（视频场景尺寸表）。 */
+  size?: SizeSpec;
   useFirstFrame?: boolean;
+  /** 口型通道开关（缺省由会话/镜头决定）。 */
+  useLipSync?: boolean;
 };
 
 export type RenderShotVideoResult = {
+  /** 未生效参数的逐项说明（与 warnings 并存；字段名 -> 原因）。 */
+  paramsNote?: Record<string, string>;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;

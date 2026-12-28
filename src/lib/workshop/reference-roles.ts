@@ -154,28 +154,24 @@ function appendShotImages(
 /** 把镜头参考图与角色表演参考合成一条带职责的列表（身份在前，其余按槽位顺序）。 */
 export function orderedReferences(opts: {
   performance?: ReadonlyArray<string>;
-  /** 出场角色定妆照：镜头没自带参考图时按出场顺序回落，按 identity 职责入槽。 */
+  /** 出场角色定妆照：按出场顺序入槽，按 identity 职责锁角色身份。 */
   portraits?: ReadonlyArray<string>;
   shotImages?: ReadonlyArray<string>;
   shotRoles?: ReadonlyArray<ReferenceRole>;
   threeViews?: ReadonlyArray<string>;
 }): Array<OrderedReference> {
   const result: Array<OrderedReference> = [];
-  /* 表演参考维持既有口径：调用方给的是已抽出的代表帧（视频地址在这里也会被拦下）。 */
+  /* 身份参考（定妆照 / 三视图）最前：角色一致性优先，不因镜头自带参考图而丢。 */
+  appendIdentity(result, opts.threeViews);
+  appendIdentity(result, opts.portraits);
+  /* 镜头自带图其次：保留导演指定的构图/道具/背景等槽位语义。 */
+  appendShotImages(result, opts.shotImages ?? [], opts.shotRoles);
+  /* 表演/氛围参考最后：槽位不够时优先截掉它，而不是挤掉身份参考。 */
   for (const url of opts.performance ?? []) {
-    if (url !== "" && !isVideoReferenceUrl(url)) {
+    if (url !== "" && !isVideoReferenceUrl(url) && result.length < MAX_REFERENCE_IMAGES) {
       result.push({ role: "performance", url });
     }
   }
-  /* 三视图（ISSUE #6264）：表演参考之后、镜头自带图之前入槽，按 identity 职责锁角色身份。 */
-  appendIdentity(result, opts.threeViews);
-  const images = opts.shotImages ?? [];
-  /* 定妆照回落：兑现 types.ts 对 referenceImages「留空 = 回落出场角色定妆照」的承诺，
-   * 与界面通道 prepareShotReferences 的回落同口径 —— 镜头自带图时绝不抢槽位。 */
-  if (!images.some((url) => url !== "")) {
-    appendIdentity(result, opts.portraits);
-  }
-  appendShotImages(result, images, opts.shotRoles);
   return result;
 }
 
@@ -189,6 +185,8 @@ export type ShotReferenceSource = {
 export type ShotReferenceInput = {
   /** 与 `references` 逐槽对齐的提示词注解（含默认禁带项）。 */
   annotation: string;
+  /** 本次进入 references 的身份参考（定妆照/三视图）数量。 */
+  identityReferenceCount: number;
   loras: Array<CharacterLora>;
   references: Array<OrderedReference>;
   warnings: Array<string>;
@@ -228,11 +226,13 @@ export function buildShotReferenceInput(
       `参考图共 ${candidates} 张，超过 ${MAX_REFERENCE_IMAGES} 张槽上限，已忽略 ${candidates - references.length} 张`,
     );
   }
+  const identityReferenceCount = usable(threeViews) + usable(portraits);
   return {
     annotation: referenceRoleAnnotation(
       references.map((reference) => reference.role),
       true,
     ),
+    identityReferenceCount,
     loras: collectCharacterLoras(characters, characterIds),
     references,
     warnings,

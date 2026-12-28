@@ -288,11 +288,19 @@ async function submitVideoOne(
     const result = await media.renderShotVideo({
       sessionId: args.sessionId,
       shotId,
-      prompt: args.prompt,
-      negative: args.negative,
-      useFirstFrame: args.useFirstFrame,
-      frames: args.frames,
-      fps: args.fps,
+      ...(args.channel === undefined ? {} : { channel: args.channel }),
+      ...(args.continuityFromShotId === undefined
+        ? {}
+        : { continuityFromShotId: args.continuityFromShotId }),
+      ...(args.duration === undefined ? {} : { duration: args.duration }),
+      ...(args.fps === undefined ? {} : { fps: args.fps }),
+      ...(args.frames === undefined ? {} : { frames: args.frames }),
+      ...(args.negative === undefined ? {} : { negative: args.negative }),
+      ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
+      ...(args.seed === undefined ? {} : { seed: args.seed }),
+      ...(args.size === undefined ? {} : { size: args.size }),
+      ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
+      ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
       force,
     });
     return result.status === "failed" ? { error: "视频提交失败" } : { record: { ...result } };
@@ -314,6 +322,43 @@ async function submitVideoOne(
   return { record: { ...result } };
 }
 
+export function buildRenderShotVideoInput(
+  args: {
+    channel?: "api" | "comfyui";
+    continuityFromShotId?: string;
+    duration?: number;
+    force?: boolean;
+    fps?: number;
+    frames?: number;
+    negative?: string;
+    prompt?: string;
+    seed?: number;
+    sessionId: string;
+    shotId: string;
+    useFirstFrame?: boolean;
+    useLipSync?: boolean;
+  },
+  videoSize: SizeSpec | undefined,
+) {
+  return {
+    sessionId: args.sessionId,
+    shotId: args.shotId,
+    ...(args.channel === undefined ? {} : { channel: args.channel }),
+    ...(args.continuityFromShotId === undefined
+      ? {}
+      : { continuityFromShotId: args.continuityFromShotId }),
+    ...(args.duration === undefined ? {} : { duration: args.duration }),
+    ...(args.force === undefined ? {} : { force: args.force }),
+    ...(args.fps === undefined ? {} : { fps: args.fps }),
+    ...(args.frames === undefined ? {} : { frames: args.frames }),
+    ...(args.negative === undefined ? {} : { negative: args.negative }),
+    ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
+    ...(args.seed === undefined ? {} : { seed: args.seed }),
+    ...(videoSize === undefined ? {} : { size: videoSize }),
+    ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
+    ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
+  };
+}
 export async function runVideoBatch(
   args: VideoBatchArgs,
   media: WorkshopMediaExecutor | undefined,

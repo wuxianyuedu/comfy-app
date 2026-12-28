@@ -31,7 +31,6 @@ import type { SizePresetTable } from "~/lib/media/size-presets";
 import {
   buildEncapsulatedInputs,
   describeBlockedComboInputs,
-  describeUnmatchedInputs,
   type WorkshopExposedValues,
 } from "./workflow-encapsulation";
 import { loadModeContracts } from "./mode-contract.server";
@@ -74,7 +73,6 @@ export async function prepareWorkflowRun(
     return null;
   }
   const modes = parseModesJson(tpl.modes);
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const mode = tpl.defaultMode ?? tpl.taskType ?? modes[0] ?? null;
   /* 生效 IO：App Mode 优先、应用内勾选兜底（#5666）。入队这一跳就与详情 /
    * 执行收口同一口径，避免「预览按 App Mode、运行还按旧 workflowIO」。 */
@@ -121,6 +119,7 @@ export function buildWorkflowRunParams(
     resolved,
     blocked,
     warnings: encapsulatedWarnings,
+    warningDetails,
   } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
@@ -137,19 +136,12 @@ export function buildWorkflowRunParams(
       `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
     );
   }
-  const warnings: Array<string> = [...(encapsulatedWarnings ?? [])];
-  const unmatchedWarning = describeUnmatchedInputs(unmatched);
-  if (unmatchedWarning !== null) {
-    warnings.push(unmatchedWarning);
-  }
-  /* 无负向口时会把负向词折进正向词：不丢，但仍要留读数让用户知道
-   * 没走负向端口（否则「负向词没生效」仍查不出原因）。已被 unmatched 报过
-   * 的不重复补。 */
-  const negative = values.negativePrompt?.trim() ?? "";
-  const negativePortMissing = (resolved.negative ?? "") === "";
-  if (negative !== "" && negativePortMissing && !unmatched.includes("negative")) {
-    warnings.push("工作流没有连接负向提示词端口，负向词已改写为正向表述折进正向提示词");
-  }
+  const warnings = collectWorkflowRunWarnings({
+    encapsulatedWarnings,
+    negativePrompt: values.negativePrompt,
+    resolvedNegative: resolved.negative,
+    unmatched,
+  });
   return {
     workflow: ctx.tpl.id,
     /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */
@@ -165,6 +157,7 @@ export function buildWorkflowRunParams(
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),
     /* 接不下去的参数不再静默丢弃：随任务参数落库，供任务详情 / run 日志 / MCP 回包消费。 */
     ...(warnings.length === 0 ? {} : { warnings }),
+    ...(warningDetails && warningDetails.length > 0 ? { warningDetails } : {}),
   };
 }
 

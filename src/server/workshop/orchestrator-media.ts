@@ -58,6 +58,7 @@ export type SubmitVideoInput = {
 
 export type SubmitVideoResult = {
   channel?: string;
+  paramsNote?: Record<string, string>;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;
@@ -136,12 +137,20 @@ export async function submitVideo(id: string, input: SubmitVideoInput): Promise<
       const result = await media.submitShotVideo({
         sessionId: id,
         shotId: input.shotId,
+        ...(input.channel === undefined ? {} : { channel: input.channel }),
+        ...(input.continuityFromShotId === undefined
+          ? {}
+          : { continuityFromShotId: input.continuityFromShotId }),
+        ...(input.duration === undefined ? {} : { duration: input.duration }),
         ...(input.force === undefined ? {} : { force: input.force }),
-        ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-        ...(input.negative === undefined ? {} : { negative: input.negative }),
-        ...(input.frames === undefined ? {} : { frames: input.frames }),
         ...(input.fps === undefined ? {} : { fps: input.fps }),
+        ...(input.frames === undefined ? {} : { frames: input.frames }),
+        ...(input.negative === undefined ? {} : { negative: input.negative }),
+        ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+        ...(input.seed === undefined ? {} : { seed: input.seed }),
+        ...(input.size === undefined ? {} : { size: input.size }),
         ...(input.useFirstFrame === undefined ? {} : { useFirstFrame: input.useFirstFrame }),
+        ...(input.useLipSync === undefined ? {} : { useLipSync: input.useLipSync }),
       });
       if (result.status === "failed") {
         throw new Error("视频提交失败：成片管线未返回任务");
