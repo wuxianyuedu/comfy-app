@@ -10,7 +10,7 @@ import { useRef } from "react";
 
 import { useStableByContent } from "~/components/ui/use-stable-by-content";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
-import { usePreviewHostCard } from "./hooks/use-preview-host-card";
+import { usePreviewHostCard } from "./hooks/UsePreviewHostCard";
 import { useWorkflowCanvasNodePreview } from "./hooks/use-workflow-canvas-node-preview";
 import { WorkflowLibraryCanvas } from "./WorkflowLibraryCanvas";
 import { WorkflowPreviewRunFeedback } from "./WorkflowPreviewRunFeedback";
