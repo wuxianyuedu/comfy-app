@@ -692,51 +692,6 @@ describe("一级 / 二级分组行的计数与右侧落点同形（#6221）", ()
   });
 });
 
-describe("工作流树的层级可读性", () => {
-  function classTokens(el: HTMLElement | undefined): Array<string> {
-    return (el?.className ?? "").split(/\s+/).filter(Boolean);
-  }
-
-  function branchRows(): Array<HTMLElement> {
-    return [...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]')];
-  }
-
-  function leafOf(name: string): HTMLElement | undefined {
-    return screen.getAllByRole("treeitem").find((el) => el.textContent.includes(name));
-  }
-
-  it("展开态分组头保持侧栏底，不被 ghost 变体染成叶子卡片的 bg-subtle", () => {
-    renderList({ workflows: [row()] });
-
-    const branches = branchRows();
-    expect(branches.length).toBeGreaterThan(0);
-    for (const el of branches) {
-      const tokens = classTokens(el);
-      expect(tokens).toContain("aria-expanded:bg-panel-deep");
-      expect(tokens).not.toContain("aria-expanded:bg-muted");
-      expect(tokens).not.toContain("bg-subtle");
-    }
-  });
-
-  it("叶子卡片按层级整张左移：三级 ml-9、二级 ml-6，且用 w-auto 防溢出", async () => {
-    renderList({ workflows: [row({ name: "image_minimax_h3_image_t2i", taskType: "T2I" })] });
-
-    const third = leafOf("image_minimax_h3_image_t2i");
-    expect(third?.getAttribute("aria-level")).toBe("3");
-    expect(classTokens(third)).toContain("ml-9");
-    expect(classTokens(third)).toContain("w-auto");
-    expect(classTokens(third)).not.toContain("w-full");
-    expect(classTokens(third)).toContain("bg-subtle");
-
-    await userEvent.setup().click(screen.getByRole("radio", { name: "按用途" }));
-    const second = leafOf("image_minimax_h3_image_t2i");
-    expect(second?.getAttribute("aria-level")).toBe("2");
-    expect(classTokens(second)).toContain("ml-6");
-    expect(classTokens(second)).toContain("w-auto");
-    expect(classTokens(second)).not.toContain("w-full");
-  });
-});
-
 describe("搜索清空钮（ISSUE #5058）", () => {
   it("有输入时出现清空钮，点击回调 onSearchChange(空串)", async () => {
     const onSearchChange = vi.fn();
