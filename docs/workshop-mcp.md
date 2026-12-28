@@ -44,6 +44,16 @@
 > 该包在纯 Node 进程会抛错；所以 MCP 服务端用一套不触碰 `server-only` 的实现复用纯函数
 > 模块（`script-parse` / `script-parser` / `prompt-builder` / `api-channel-shared`）。
 
+### 库结构状态（写前感知）
+
+`initialize` 的 `instructions` 末尾会附带当前库结构状态与 `GET /api/schema` 读数：
+`stale` 时明确写出「写剧本 / 分镜会失败，需要人在界面底部状态栏点『立即同步』确认一次」；
+`missing` / `syncing` 同样提示等待或人工同步。写内容工具（元信息、灵感、剧本、角色卡、分镜、
+`workshop_apply_script_impact`）在调用前统一检查库结构就绪（状态文件 + `scene` / `shot` 等
+关键表现场探测），未就绪时回 `isError` 和同一份可行动说明（含 `/api/schema` 读数），
+不再把裸 SQL 失败丢给 AI。启动链路在混批中会先单独应用不丢数据的缺失建表（如 `scene` /
+`shot`），剩余删列 / 重建表仍等人在界面确认。
+
 ## 运行
 
 ### 分发形态（桌面包 / 已启动的应用）
@@ -234,6 +244,7 @@ pnpm agent:film --project proj_... \
 
 ## 范围与限制
 
+- **提示词模型方言**：送给生图 / 生视频模型的提示词按方言编译——`tag`（英文 tag + 质量前缀，画风触发词前置）、`natural`（英文短句）、`video`（只保留画面可见信息）。画幅、声音、参考注解、避免清单与台词等元信息不再拼进模型提示词（各自走参数位）。方言可在工作流条目上声明 `promptDialect`，未声明时按底模族 / 任务类型推断；`workshop_generate_image` / `workshop_submit_video` 也接受显式 `promptDialect`，回包用 `promptDialect` / `promptDialectReason` / `promptDialectSource`（`declared` / `inferred` / `default`）说明本次采用哪一种及原因。角色与镜头的英文描述字段（`appearanceEn` / `costumeEn` / `descriptionEn`）在拆镜、角色提取阶段一并产出，中文描述保留给审阅。
 - **生图 / 生视频双通道**：`channel: "api"` 走用户配置的可控 HTTP 端点（与界面设置 UI 共享
   `data/workshop-api-settings.json`）；`channel: "comfyui"` 直接调用本地 ComfyUI 的
   `/api/prompt` → `/api/history` → `/api/view`，纯 Node 进程可用。
@@ -267,9 +278,12 @@ pnpm agent:film --project proj_... \
   回包列出缺镜的镜号与原因；`strict: false` 才用其余镜头合成并在回包保留缺镜清单。
 - 会话与界面共享同一份 production（#2482）：`workshopSession` 行带 `projectId`，
   内容权威读在 production；**推荐用 `workshop_create_session` 的 `projectId`
-  绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。注意
-  绑定后的第一次写动作以会话内容落库（会覆盖该项目原有内容，操作者自己把握；
-  审批停点见 `FR-AG-02`）。
+  绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。
+  `workshop_create_session` 的 `title` / `type` / `tone` / `logline` 在新建项目时
+  一并写进 production；绑定既有项目时按 patch 语义只改显式给出的字段，
+  未传的字段保持项目原值；`type` 不在词表时 `create_session` / `set_meta`
+  都直接报错，不再静默回落。注意绑定后的第一次写动作以会话内容落库（会覆盖该项目原有内容，
+  操作者自己把握；审批停点见 `FR-AG-02`）。
 - **评审与重出单镜**：`workshop_review_script` / `workshop_revise_script`（剧本）、
   `workshop_list_script_revisions` / `workshop_restore_script_revision`（剧本历史版本列表与回退）、
   `workshop_review_shot`（镜头文本）/ `workshop_review_shot_image`（镜头生图视觉）/

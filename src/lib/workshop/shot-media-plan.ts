@@ -10,26 +10,40 @@ import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { shotSizeFor } from "~/lib/film/film-size";
 import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
+import { appendPromptOnce, buildCharacterNegative } from "~/lib/workshop/prompt-builder";
 import {
-  appendPromptOnce,
-  buildCharacterNegative,
-  buildCharacterPrompt,
-} from "~/lib/workshop/prompt-builder";
+  compileCharacterModelPrompt,
+  resolveShotModelPrompt,
+} from "~/lib/workshop/prompt-compiler";
+import {
+  resolvePromptDialect,
+  type PromptDialect,
+  type PromptDialectContext,
+  type PromptDialectResolution,
+} from "~/lib/workshop/prompt-dialect";
 import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
 import { shotSeedOf } from "~/lib/workshop/storyboard-quality";
-import type { Character, ProjectMeta, Shot } from "~/lib/workshop/types";
+import type { Character, ProjectMeta, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 
 export type MediaPromptMeta = Pick<ProjectMeta, "negativeExtra" | "visualBible">;
 
 export type ShotImageOverrides = {
+  /** 方言推断上下文（工作流 / 模型条目信息）；与 promptDialect 二选一。 */
+  dialectContext?: PromptDialectContext;
   force?: boolean;
   negative?: string;
   /** 覆盖镜头 / 角色的默认提示词。 */
   prompt?: string;
+  /** 显式方言（入参覆盖工作流声明）；缺省按 dialectContext 推断。 */
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
+  /** 镜头所在场景（供模型提示词编译；缺省时只用镜头自身字段）。 */
+  scene?: Scene;
   seed?: number;
   size?: SizeSpec;
+  /** 镜头关联风格（画风触发词前置）；缺省用角色 styleTags。 */
+  style?: StyleRef;
 };
 
 export type ShotImagePlan = {
@@ -37,6 +51,8 @@ export type ShotImagePlan = {
   loras: ReturnType<typeof buildShotReferenceInput>["loras"];
   negative?: string;
   prompt: string;
+  /** 本次模型提示词使用的方言与依据（回包说明用）。 */
+  promptDialect: PromptDialectResolution;
   referenceImages: Array<string>;
   seed: number;
   size: SizeSpec;
@@ -46,6 +62,7 @@ export type ShotImagePlan = {
 export type CharacterImagePlan = {
   negative?: string;
   prompt: string;
+  promptDialect: PromptDialectResolution;
   seed: number;
   size?: SizeSpec;
   warnings: Array<string>;
@@ -100,7 +117,18 @@ export function planShotImage(
     characters,
   );
   const basePrompt = appendPromptOnce(overrides.prompt ?? shotPromptBase(shot), meta.visualBible);
-  const prompt = appendPromptOnce(basePrompt, referenceInput.annotation);
+  const dialect = resolvePromptDialect(overrides.promptDialect, overrides.dialectContext);
+  const prompt =
+    overrides.prompt === undefined
+      ? resolveShotModelPrompt({
+          characters,
+          dialect: dialect.dialect,
+          meta,
+          scene: overrides.scene,
+          shot,
+          style: overrides.style,
+        })
+      : basePrompt;
   const negative = appendPromptOnce(
     overrides.negative ?? (shot.negativePrompt || ""),
     meta.negativeExtra,
@@ -110,6 +138,7 @@ export function planShotImage(
     loras: referenceInput.loras,
     ...(negative === "" ? {} : { negative }),
     prompt,
+    promptDialect: dialect,
     referenceImages: referenceInput.references.map((reference) => reference.url),
     seed: resolveShotSeed(shot, overrides.seed),
     size: shotSizeFor(overrides.size ?? asRecord(shot.params)?.size),
@@ -121,12 +150,21 @@ export function planShotImage(
 export function planCharacterImage(
   character: Character,
   meta: MediaPromptMeta,
-  overrides: Pick<ShotImageOverrides, "negative" | "prompt" | "seed" | "size"> = {},
+  overrides: Pick<
+    ShotImageOverrides,
+    "dialectContext" | "negative" | "prompt" | "promptDialect" | "seed" | "size" | "style"
+  > = {},
 ): CharacterImagePlan {
-  const prompt = appendPromptOnce(
-    overrides.prompt ?? buildCharacterPrompt(character, undefined, meta),
-    meta.visualBible,
-  );
+  const dialect = resolvePromptDialect(overrides.promptDialect, overrides.dialectContext);
+  const prompt =
+    overrides.prompt === undefined
+      ? compileCharacterModelPrompt({
+          character,
+          dialect: dialect.dialect,
+          meta,
+          style: overrides.style,
+        })
+      : appendPromptOnce(overrides.prompt, meta.visualBible);
   const characterNegative = appendPromptOnce(
     overrides.negative ?? (buildCharacterNegative(character, undefined, meta) || ""),
     meta.negativeExtra,
@@ -134,6 +172,7 @@ export function planCharacterImage(
   return {
     ...(characterNegative === "" ? {} : { negative: characterNegative }),
     prompt,
+    promptDialect: dialect,
     seed: overrides.seed ?? randomSeed(),
     ...(overrides.size === undefined ? {} : { size: overrides.size }),
     warnings: [],

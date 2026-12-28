@@ -4,6 +4,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 
 export type ImageBatchArgs = {
   channel?: "api" | "comfyui";
@@ -12,6 +13,7 @@ export type ImageBatchArgs = {
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number;
@@ -31,6 +33,7 @@ export type VideoBatchArgs = {
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  promptDialect?: PromptDialect;
   seed?: number;
   sessionId: string;
   shotId?: string;
@@ -225,6 +228,7 @@ async function submitImageOne(
       referenceImages: args.referenceImages,
       referenceRoles: args.referenceRoles,
       prompt: args.prompt,
+      ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
       seed: args.seed,
     });
@@ -236,6 +240,7 @@ async function submitImageOne(
     shotId: target.shotId,
     channel: args.channel,
     prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     seed: args.seed,
     size: directSize,
@@ -278,6 +283,28 @@ export async function runImageBatch(
   return { ok, failed, total: ok.length + failed.length };
 }
 
+function buildVideoBatchInput(args: VideoBatchArgs, shotId: string, force: boolean) {
+  return {
+    sessionId: args.sessionId,
+    shotId,
+    ...(args.channel === undefined ? {} : { channel: args.channel }),
+    ...(args.continuityFromShotId === undefined
+      ? {}
+      : { continuityFromShotId: args.continuityFromShotId }),
+    ...(args.duration === undefined ? {} : { duration: args.duration }),
+    ...(args.fps === undefined ? {} : { fps: args.fps }),
+    ...(args.frames === undefined ? {} : { frames: args.frames }),
+    ...(args.negative === undefined ? {} : { negative: args.negative }),
+    ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
+    ...(args.seed === undefined ? {} : { seed: args.seed }),
+    ...(args.size === undefined ? {} : { size: args.size }),
+    ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
+    ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
+    force,
+  };
+}
+
 async function submitVideoOne(
   media: WorkshopMediaExecutor | undefined,
   args: VideoBatchArgs,
@@ -285,30 +312,17 @@ async function submitVideoOne(
   force: boolean,
 ): Promise<{ error?: string; record?: Record<string, unknown> }> {
   if (media) {
-    const result = await media.renderShotVideo({
-      sessionId: args.sessionId,
-      shotId,
-      ...(args.channel === undefined ? {} : { channel: args.channel }),
-      ...(args.continuityFromShotId === undefined
-        ? {}
-        : { continuityFromShotId: args.continuityFromShotId }),
-      ...(args.duration === undefined ? {} : { duration: args.duration }),
-      ...(args.fps === undefined ? {} : { fps: args.fps }),
-      ...(args.frames === undefined ? {} : { frames: args.frames }),
-      ...(args.negative === undefined ? {} : { negative: args.negative }),
-      ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
-      ...(args.seed === undefined ? {} : { seed: args.seed }),
-      ...(args.size === undefined ? {} : { size: args.size }),
-      ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
-      ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
-      force,
-    });
+    const result = await media.renderShotVideo(buildVideoBatchInput(args, shotId, force));
     return result.status === "failed" ? { error: "视频提交失败" } : { record: { ...result } };
   }
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
     channel: args.channel,
+    ...(args.continuityFromShotId === undefined
+      ? {}
+      : { continuityFromShotId: args.continuityFromShotId }),
     prompt: args.prompt,
+    ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     frames: args.frames,
     fps: args.fps,

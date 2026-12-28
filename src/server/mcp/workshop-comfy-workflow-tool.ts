@@ -2,6 +2,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { saveComfySettings } from "~/server/workshop/comfyui";
+import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
 export function registerComfyWorkflowTool(
   server: McpServer,
@@ -43,6 +44,12 @@ export function registerComfyWorkflowTool(
           .describe(
             "口型同步工作流（含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
           ),
+        promptDialect: z
+          .enum(PROMPT_DIALECTS)
+          .optional()
+          .describe(
+            "模型提示词方言声明：tag=英文 tag（质量前缀+画风触发词前置）、natural=英文短句、video=视频画面描述；缺省按 checkpoint / 底模族推断",
+          ),
       },
     },
     async (args) =>
@@ -56,6 +63,7 @@ export function registerComfyWorkflowTool(
           ...(args.imageWorkflow === undefined ? {} : { imageWorkflow: args.imageWorkflow }),
           ...(args.videoWorkflow === undefined ? {} : { videoWorkflow: args.videoWorkflow }),
           ...(args.lipSyncWorkflow === undefined ? {} : { lipSyncWorkflow: args.lipSyncWorkflow }),
+          ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
         }),
       ),
   );

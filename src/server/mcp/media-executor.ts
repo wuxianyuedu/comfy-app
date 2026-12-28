@@ -10,12 +10,21 @@
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
+import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
+
+/** 回包里说明本次模型提示词用了哪种方言（ISSUE 7622）。 */
+export type PromptDialectReport = {
+  promptDialect: PromptDialect;
+  promptDialectReason: string;
+  promptDialectSource: PromptDialectSource;
+};
 
 export type RenderShotImageInput = {
   characterId?: string;
   force?: boolean;
   negative?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number;
@@ -28,6 +37,9 @@ export type RenderShotImageInput = {
 
 export type RenderShotImageResult = {
   imageUrl?: string;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
   seed?: number;
   status: "failed" | "submitted" | "succeeded";
@@ -47,6 +59,7 @@ export type RenderShotVideoInput = {
   frames?: number;
   negative?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
   /** 随机种子。 */
   seed?: number;
   sessionId: string;
@@ -61,6 +74,9 @@ export type RenderShotVideoInput = {
 export type RenderShotVideoResult = {
   /** 未生效参数的逐项说明（与 warnings 并存；字段名 -> 原因）。 */
   paramsNote?: Record<string, string>;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;
@@ -178,6 +194,9 @@ export type UploadShotAudioResult = {
  *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
 export type SubmitTaskResult = {
   error?: string;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   /** 生图提交时实际使用的 seed（缺省随机；原样传回可复现）。 */
   seed?: number;
   status: "failed" | "submitted";

@@ -18,6 +18,7 @@ import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defa
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { planCharacterImage, planShotImage } from "~/lib/workshop/shot-media-plan";
+import { resolvePromptDialect, type PromptDialectResolution } from "~/lib/workshop/prompt-dialect";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { Shot } from "~/lib/workshop/types";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
@@ -25,6 +26,11 @@ import { readProductionRunRow } from "~/server/workshop/production-bridge";
 import * as workshopRepo from "~/server/workshop/repository";
 import { writeBackImageToSession } from "~/server/api/workshop-media-executor-review";
 import { patchShotClipState } from "./shot-media-status.server";
+import {
+  dialectReportOf,
+  workflowDialectInput,
+  type WorkflowDialectInput,
+} from "./workflow-dialect.server";
 import type {
   RenderShotImageInput,
   RenderShotImageResult,
@@ -112,37 +118,48 @@ type ImagePlan = {
   loras: ReturnType<typeof planShotImage>["loras"];
   negative?: string;
   prompt: string;
+  promptDialect: PromptDialectResolution;
   referenceImages: Array<string>;
   seed: number;
   size?: SizeSpec;
   warnings: Array<string>;
 };
 
-function imagePlanFor(
-  state: SessionState,
-  input: RenderShotImageInput,
-  shot: Shot | undefined,
-  character: SessionState["characters"][number] | undefined,
-  meta: Pick<SessionState["meta"], "negativeExtra" | "visualBible">,
-): ImagePlan {
+function imagePlanFor(args: {
+  character: SessionState["characters"][number] | undefined;
+  dialectInput: WorkflowDialectInput;
+  input: RenderShotImageInput;
+  shot: Shot | undefined;
+  state: SessionState;
+}): ImagePlan {
+  const { state, input, shot, character, dialectInput } = args;
+  const meta = state.meta;
+  const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
+  const scenes = Array.isArray(state.scenes) ? state.scenes : [];
+  const scene = shot ? scenes.find((item) => item.id === shot.sceneId) : undefined;
   if (shot) {
     return planShotImage(shot, state.characters, meta, {
-      ...(input.negative === undefined ? {} : { negative: input.negative }),
-      ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-      ...(input.referenceImages === undefined ? {} : { referenceImages: input.referenceImages }),
-      ...(input.referenceRoles === undefined ? {} : { referenceRoles: input.referenceRoles }),
-      ...(input.seed === undefined ? {} : { seed: input.seed }),
-      ...(input.size === undefined ? {} : { size: input.size }),
+      dialectContext: dialectInput.ctx,
+      negative: input.negative,
+      prompt: input.prompt,
+      promptDialect: declared,
+      referenceImages: input.referenceImages,
+      referenceRoles: input.referenceRoles,
+      seed: input.seed,
+      size: input.size,
+      scene,
     });
   }
   if (!character) {
     throw new Error("工坊生图需要有效的 shotId 或 characterId");
   }
   const plan = planCharacterImage(character, meta, {
-    ...(input.negative === undefined ? {} : { negative: input.negative }),
-    ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-    ...(input.seed === undefined ? {} : { seed: input.seed }),
-    ...(input.size === undefined ? {} : { size: input.size }),
+    dialectContext: dialectInput.ctx,
+    negative: input.negative,
+    prompt: input.prompt,
+    promptDialect: declared,
+    seed: input.seed,
+    size: input.size,
   });
   return { ...plan, identityReferenceCount: 0, referenceImages: [], loras: [] };
 }
@@ -162,7 +179,8 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
       return { status: "failed", error: "工坊生图需要有效的 shotId 或 characterId" };
     }
     const workflowId = await resolveImageWorkflowId(projectId, input.workflowId);
-    const plan = imagePlanFor(state, input, shot, character, state.meta);
+    const dialectInput = await workflowDialectInput(userId, workflowId);
+    const plan = imagePlanFor({ state, input, shot, character, dialectInput });
     const { taskId, warnings } = await createWorkflowRunTask({
       userId,
       workflowId,
@@ -185,7 +203,10 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
     });
     const allWarnings = [...plan.warnings, ...(warnings ?? [])];
     waitImageTaskAndWriteBack(taskId, input, plan.prompt, plan.seed);
-    return withWarnings({ status: "submitted", taskId, seed: plan.seed }, allWarnings);
+    return withWarnings(
+      { status: "submitted", taskId, seed: plan.seed, ...dialectReportOf(plan.promptDialect) },
+      allWarnings,
+    );
   } catch (error) {
     return { status: "failed", error: errorText(error, "提交生图任务") };
   }
@@ -205,7 +226,8 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
     throw new Error("工坊生图需要有效的 shotId 或 characterId");
   }
   const workflowId = await resolveImageWorkflowId(projectId, input.workflowId);
-  const plan = imagePlanFor(state, input, shot, character, state.meta);
+  const dialectInput = await workflowDialectInput(userId, workflowId);
+  const plan = imagePlanFor({ state, input, shot, character, dialectInput });
   const result = await synthesizeFirstFrame({
     userId,
     workflowId,
@@ -233,7 +255,13 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
   );
   const allWarnings = [...plan.warnings, ...(result.warnings ?? [])];
   return withWarnings(
-    { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed: plan.seed },
+    {
+      status: "succeeded",
+      imageUrl: result.imageUrl,
+      taskId: result.taskId,
+      seed: plan.seed,
+      ...dialectReportOf(plan.promptDialect),
+    },
     allWarnings,
   );
 }
@@ -324,6 +352,7 @@ async function startShotFilm(
   input: RenderShotVideoInput,
   owner: MediaOwner,
   state: SessionState | null,
+  promptDialect?: PromptDialectResolution["dialect"],
 ): Promise<{ filmId: string; warnings?: Array<string> }> {
   const defaults = await resolveWorkflowDefaults(owner.projectId);
   const meta = state?.meta;
@@ -336,6 +365,7 @@ async function startShotFilm(
     ...(defaults.videoWorkflowId === "" ? {} : { videoWorkflowId: defaults.videoWorkflowId }),
     ...(meta?.visualBible ? { visualBible: meta.visualBible } : {}),
     ...(meta?.negativeExtra ? { negativeExtra: meta.negativeExtra } : {}),
+    ...(promptDialect === undefined ? {} : { promptDialect }),
   });
   const started = await startFilm(created.id, { skipCompose: true });
   const result: { filmId: string; warnings?: Array<string> } = { filmId: created.id };
@@ -374,6 +404,14 @@ export async function submitShotVideo(
   owner?: MediaOwner,
 ): Promise<RenderShotVideoResult> {
   const resolvedOwner = owner ?? (await resolveMediaOwner(input.sessionId));
+  const defaults = await resolveWorkflowDefaults(resolvedOwner.projectId);
+  const videoWorkflow = defaults.videoWorkflowId
+    ? await workflowDialectInput(resolvedOwner.userId, defaults.videoWorkflowId)
+    : { ctx: { taskType: "I2V" }, declared: null };
+  const dialectResolution = resolvePromptDialect(
+    input.promptDialect ?? videoWorkflow.declared ?? undefined,
+    videoWorkflow.ctx,
+  );
   const state = await workshopRepo.getSession(input.sessionId);
   const shot = state?.shots.find((item) => item.id === input.shotId);
   if (state && !shot) {
@@ -381,17 +419,27 @@ export async function submitShotVideo(
   }
   const existing = existingShotVideoResult(shot, input.force);
   if (existing !== undefined) {
-    return existing;
+    return { ...existing, ...dialectReportOf(dialectResolution) };
   }
   await applyVideoShotOverrides(input.sessionId, state, shot, input);
-  const { filmId, warnings } = await startShotFilm(input, resolvedOwner, state);
+  const { filmId, warnings } = await startShotFilm(
+    input,
+    resolvedOwner,
+    state,
+    dialectResolution.dialect,
+  );
   await patchShotClipState(input.sessionId, input.shotId, {
     clipStatus: "running",
     clipUrl: `film:${filmId}`,
   });
   const paramsNote = videoParamsNote(input);
   return withWarnings(
-    { status: "submitted", taskId: filmId, ...(paramsNote ? { paramsNote } : {}) },
+    {
+      status: "submitted",
+      taskId: filmId,
+      ...(paramsNote ? { paramsNote } : {}),
+      ...dialectReportOf(dialectResolution),
+    },
     warnings,
   );
 }

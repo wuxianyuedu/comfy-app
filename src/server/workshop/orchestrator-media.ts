@@ -9,6 +9,7 @@
  * 在纯 Node 下真正调用媒体阶段需要入口注入媒体执行器（stdio 经 HTTP 调应用）。
  */
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { buildCompositionPlan, type CompositionPlan, writeCompositionPlan } from "./final-compose";
 import { withLiveActivity } from "./orchestrator-activity";
@@ -22,6 +23,7 @@ export type GenerateImageInput = {
   force?: boolean;
   negative?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
   referenceImages?: Array<string>;
   referenceRoles?: Array<string>;
   seed?: number;
@@ -33,6 +35,9 @@ export type GenerateImageInput = {
 export type GenerateImageResult = {
   channel?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   seed?: number;
   taskId?: string;
   url: string;
@@ -49,6 +54,7 @@ export type SubmitVideoInput = {
   frames?: number;
   negative?: string;
   prompt?: string;
+  promptDialect?: PromptDialect;
   seed?: number;
   shotId: string;
   size?: SizeSpec;
@@ -59,6 +65,9 @@ export type SubmitVideoInput = {
 export type SubmitVideoResult = {
   channel?: string;
   paramsNote?: Record<string, string>;
+  promptDialect?: PromptDialect;
+  promptDialectReason?: string;
+  promptDialectSource?: PromptDialectSource;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;
@@ -81,6 +90,7 @@ function buildRenderShotImageInput(id: string, input: GenerateImageInput) {
     ...(input.characterId === undefined ? {} : { characterId: input.characterId }),
     ...(input.force === undefined ? {} : { force: input.force }),
     ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+    ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
     ...(input.negative === undefined ? {} : { negative: input.negative }),
     ...(input.seed === undefined ? {} : { seed: input.seed }),
     ...(input.size === undefined ? {} : { size: input.size }),
@@ -94,6 +104,9 @@ function toGenerateImageResult(
   input: GenerateImageInput,
   result: {
     imageUrl?: string;
+    promptDialect?: PromptDialect;
+    promptDialectReason?: string;
+    promptDialectSource?: PromptDialectSource;
     seed?: number;
     status: string;
     taskId?: string;
@@ -108,6 +121,13 @@ function toGenerateImageResult(
     ...(result.taskId === undefined ? {} : { taskId: result.taskId }),
     ...(result.seed === undefined ? {} : { seed: result.seed }),
     ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
+    ...(result.promptDialect === undefined ? {} : { promptDialect: result.promptDialect }),
+    ...(result.promptDialectReason === undefined
+      ? {}
+      : { promptDialectReason: result.promptDialectReason }),
+    ...(result.promptDialectSource === undefined
+      ? {}
+      : { promptDialectSource: result.promptDialectSource }),
     ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
   };
 }
@@ -143,10 +163,11 @@ export async function submitVideo(id: string, input: SubmitVideoInput): Promise<
           : { continuityFromShotId: input.continuityFromShotId }),
         ...(input.duration === undefined ? {} : { duration: input.duration }),
         ...(input.force === undefined ? {} : { force: input.force }),
+        ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
+        ...(input.negative === undefined ? {} : { negative: input.negative }),
         ...(input.fps === undefined ? {} : { fps: input.fps }),
         ...(input.frames === undefined ? {} : { frames: input.frames }),
-        ...(input.negative === undefined ? {} : { negative: input.negative }),
-        ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
         ...(input.seed === undefined ? {} : { seed: input.seed }),
         ...(input.size === undefined ? {} : { size: input.size }),
         ...(input.useFirstFrame === undefined ? {} : { useFirstFrame: input.useFirstFrame }),

@@ -2567,7 +2567,9 @@
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
   （`workshop_create_session` 可带 `projectId` 绑既有项目，缺省新建一对
-  project + production 行）：**同一份 production**——AI 写入界面刷新即见、
+  project + production 行；新建时 `title` / `type` / `tone` / `logline` 一并落
+  production，绑既有项目按 patch 语义只改显式给出的字段；`type` 不在词表时
+  `create_session` / `set_meta` 均报错）：**同一份 production**——AI 写入界面刷新即见、
   界面改动 AI 下一次 `workshop_get_session` 就能读到；桥之前的遗留会话
   首次写时桥接，只读不写的保持原样。`workshop_get_run_status` 的 run 读取同样走桥的
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现

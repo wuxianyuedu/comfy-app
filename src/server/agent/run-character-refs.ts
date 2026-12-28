@@ -27,13 +27,14 @@ import {
 import {
   appendPromptOnce,
   buildCharacterNegative,
-  buildCharacterPrompt,
   type PromptMeta,
 } from "~/lib/workshop/prompt-builder";
+import { compileCharacterModelPrompt } from "~/lib/workshop/prompt-compiler";
 import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import type { Character } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 import { resolveRunStagePolicy } from "./run-skill-policy";
+import { resolveWorkflowPromptDialect } from "~/server/workshop-media/workflow-dialect.server";
 import {
   characterPromptMeta,
   characterRefsSummary,
@@ -184,6 +185,7 @@ async function generatePortraitRefs(opts: {
 }): Promise<PortraitGenResult> {
   const made = new Map<string, Array<string>>();
   const failures: Array<string> = [];
+  const dialect = await resolveWorkflowPromptDialect(opts.userId, opts.workflowId);
   for (const character of opts.targets) {
     const urls: Array<string> = [];
     for (let attempt = 0; attempt < opts.count; attempt += 1) {
@@ -191,7 +193,12 @@ async function generatePortraitRefs(opts: {
         const { imageUrl } = await synthesizeFirstFrame({
           negative: buildCharacterNegative(character, opts.style ?? undefined, opts.meta),
           projectId: opts.projectId,
-          prompt: buildCharacterPrompt(character, opts.style ?? undefined, opts.meta),
+          prompt: compileCharacterModelPrompt({
+            character,
+            dialect: dialect.dialect,
+            meta: opts.meta,
+            style: opts.style ?? undefined,
+          }),
           seed: randomSeed(),
           size: shotSizeFor(),
           userId: opts.userId,

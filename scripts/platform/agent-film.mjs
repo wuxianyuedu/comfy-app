@@ -50,6 +50,12 @@ import {
   jsonFailure,
   jsonSuccess,
 } from "./agent-film-http-lib.mjs";
+import {
+  buildSchemaStatusCall,
+  formatSchemaBlockJson,
+  SCHEMA_BLOCK_EXIT_CODE,
+  schemaPreflightBlock,
+} from "./schema-preflight-lib.mjs";
 
 /** 纯逻辑层（参数 / 调用 / 解析 / 展示 / 退码）拆在 agent-film-lib.mjs，类型同源转发。 */
 /** @typedef {import("./agent-film-lib.mjs").RunSnapshot} RunSnapshot */
@@ -147,12 +153,13 @@ export const HELP = `用法:
   --poll <ms> (默认3000，正整数)  --timeout <ms> (默认1800000，正整数)  --dry-run  --json  --status  --list-projects  --new "<创意>"  --delete-project <proj_..>
   --help (或 -h) 打印本帮助
   注: --idea 服务端上限 500 字符（本地先校验并给可读错误）
-      未知旗标 / 缺值 / 非法取值（--approval、--poll、--timeout、--size、--clarity、--mode 等）一律退 2，
+未知旗标 / 缺值 / 非法取值（--approval、--poll、--timeout、--size、--clarity、--mode 等）一律退 2，
       不静默沿用默认值；未知旗标会提示最接近的旗标。
   退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled
+          13=schema_stale（库结构未就绪，需人工同步）
   --json 下 stdout 恒为单一 JSON 文档，过程行与运行日志改走 stderr：
-    成功 {ok:true, outcome, ...快照字段}（outcome 取 done / failed / timeout / awaiting_approval / paused / cancelled / unknown）
-    失败 {ok:false, outcome:"failed"|"usage", error:{code,message}, errors?:[每条用法错误]}（退码照上表，不变）
+    成功 {ok:true, outcome, ...快照字段}（outcome 取 done / failed / timeout / awaiting_approval / paused / cancelled / schema_stale / schema_not_ready / unknown）
+    失败 {ok:false, outcome:"failed"|"usage"|"schema_stale"|"schema_not_ready", error:{code,message}, errors?:[每条用法错误]}（退码照上表，不变）
     --list-projects → {ok:true, projects:[{id,name,updatedAt}]}；--new 建出的项目 / 会话 id 进最终文档
     （createdProjectId / sessionId）；评审动作 → {ok:true, result}；--json --help → {ok:true, help}
     --dry-run 打印将发出的请求（本身即一份 JSON 文档，不带 ok / outcome）
@@ -323,6 +330,31 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       return EXIT_CODES.done;
     } catch (error) {
       return fail(error, "agent-list-projects");
+    }
+  }
+
+  /* 发起前预检：只读 GET /api/schema。库结构 stale / missing / syncing 时立即以
+   * 明确退码 13 退出（--new 也要在 create_session 前挡住，避免先建出孤儿项目）。 */
+  const startsRunNow =
+    reviewActionOf(opts) === null &&
+    controlVerbOf(opts) === null &&
+    !opts.status &&
+    !opts.deleteProject;
+  if (!opts.dryRun && startsRunNow) {
+    try {
+      const schemaStatus = await request(buildSchemaStatusCall(opts));
+      const blocked = schemaPreflightBlock(schemaStatus);
+      if (blocked) {
+        if (opts.json) {
+          io.data(formatSchemaBlockJson(schemaStatus).trimEnd());
+          io.progress(blocked);
+        } else {
+          io.fail(`${blocked}\n`);
+        }
+        return SCHEMA_BLOCK_EXIT_CODE;
+      }
+    } catch (error) {
+      return fail(error, "agent-schema-preflight");
     }
   }
 

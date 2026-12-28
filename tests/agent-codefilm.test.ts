@@ -190,14 +190,24 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       err.push(String(chunk));
       return true;
     });
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const requested =
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (requested.endsWith("/api/schema")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ phase: "ready" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
         new Response(
           JSON.stringify({ result: { data: { json: { ok: false, error: "合同坏了" } } } }),
           { status: 200, headers: { "content-type": "application/json" } },
         ),
       );
+    });
     try {
       const code = await main([
         "start",
