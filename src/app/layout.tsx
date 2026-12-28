@@ -1,5 +1,6 @@
 import "~/app/globals.css";
 
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { headers } from "next/headers";
@@ -54,51 +55,55 @@ const RootLayout = async ({ children }: Readonly<{ children: React.ReactNode }>)
         {/* 外观偏好（圆角 / 标题字阶）改的是全局 CSS 变量，必须在任何路由下都成立，
             所以引导挂在根布局而不是设置页内部。 */}
         <AppearanceBootstrap />
-        <ThemeProvider nonce={nonce}>
-          <TooltipProvider>
-            <TRPCReactProvider>
-              {/* 底部状态栏/日志面板全局常驻：所有路由（含设置页）都可见，
+        {/* Base UI 组件（如 edge 对齐的 Slider）会在 SSR HTML 里输出水合前的内联初始化脚本，
+            不经过 Next 的话这些脚本没有 nonce、会被 strict-dynamic CSP 拦截（ISSUE 7654）。 */}
+        <CSPProvider nonce={nonce}>
+          <ThemeProvider nonce={nonce}>
+            <TooltipProvider>
+              <TRPCReactProvider>
+                {/* 底部状态栏/日志面板全局常驻：所有路由（含设置页）都可见，
                   贴底内容需自行预留 24px（pb-6），不再逐页补挂 */}
-              <LogProvider>
-                <ToastProvider>
-                  {/* 启动期占位的收尾：壳在应用首帧之前注入它（浏览器空白页 / Edge
+                <LogProvider>
+                  <ToastProvider>
+                    {/* 启动期占位的收尾：壳在应用首帧之前注入它（浏览器空白页 / Edge
                       错误页都不能露给用户），应用挂载时连同它的重贴定时器一起收掉 */}
-                  <LaunchLoadingStubCleaner />
-                  {/* 应用内右键菜单：样式与 WebView2 默认菜单同款（ISSUE #4132），
+                    <LaunchLoadingStubCleaner />
+                    {/* 应用内右键菜单：样式与 WebView2 默认菜单同款（ISSUE 4132），
                       画布等已自处理右键的表面尊重原处理 */}
-                  <AppContextMenu />
-                  {/* 「这个进程是开发检出还是分发产物」的读侧（ISSUE #5879）。
+                    <AppContextMenu />
+                    {/* 「这个进程是开发检出还是分发产物」的读侧（ISSUE 5879）。
                       挂在这里而不是只挂在 `<BrowserStatusBar>` 里：那个组件是**兄弟**
                       节点，它给的 Provider 覆盖不到 `{children}`。值为 `null` 时消费方
                       按「分发产物」处理，探活答过之后由状态栏写回。 */}
-                  <AppRuntimeProvider>
-                    {children}
-                    <BrowserStatusBar />
-                  </AppRuntimeProvider>
-                  <LogPanel />
-                  <QueueFloatingPanel />
-                  {/* 消息中心全屏面板：由状态栏铃铛按钮切换 open；空态时不渲染 */}
-                  <MessageCenterPanel />
-                  {/* 运行期「本地更新需重启」检测：轮询 + Ctrl+Shift+U 手动，
+                    <AppRuntimeProvider>
+                      {children}
+                      <BrowserStatusBar />
+                    </AppRuntimeProvider>
+                    <LogPanel />
+                    <QueueFloatingPanel />
+                    {/* 消息中心全屏面板：由状态栏铃铛按钮切换 open；空态时不渲染 */}
+                    <MessageCenterPanel />
+                    {/* 运行期「本地更新需重启」检测：轮询 + Ctrl+Shift+U 手动，
                       挂一次即可，自身渲染空节点、用应用内 toast 提示 */}
-                  <UpdateCheckProvider />
-                  {/* 运行期「页面还跑着上一版代码」检测：长开窗口 + 拉新代码时，
+                    <UpdateCheckProvider />
+                    {/* 运行期「页面还跑着上一版代码」检测：长开窗口 + 拉新代码时，
                       已挂载组件里的旧实例会与新模块错位（表现为某个功能静默失效，
                       或整块画布被打成错误页）。这里观测构建标识变化，真发生时用
                       应用内通知把「重载一次即恢复」讲清楚（toast + 消息中心留底）。 */}
-                  <CodeUpdateWatcher />
-                  {/* AI 通过 CLI/MCP 发起 run 时，全局轮询发现并展示当前动作/来源。 */}
-                  <AiRunGlobalPoller />
-                  <AiRunIndicator />
-                  {/* 退出前确认：把在跑任务数报给 Desktop 壳，并在壳
+                    <CodeUpdateWatcher />
+                    {/* AI 通过 CLI/MCP 发起 run 时，全局轮询发现并展示当前动作/来源。 */}
+                    <AiRunGlobalPoller />
+                    <AiRunIndicator />
+                    {/* 退出前确认：把在跑任务数报给 Desktop 壳，并在壳
                       拦下「关主窗 / 托盘退出」时弹确认框。没在跑任务时什么都不弹。 */}
-                  <ExitConfirmGuard />
-                </ToastProvider>
-              </LogProvider>
-            </TRPCReactProvider>
-            <Toaster />
-          </TooltipProvider>
-        </ThemeProvider>
+                    <ExitConfirmGuard />
+                  </ToastProvider>
+                </LogProvider>
+              </TRPCReactProvider>
+              <Toaster />
+            </TooltipProvider>
+          </ThemeProvider>
+        </CSPProvider>
       </body>
     </html>
   );

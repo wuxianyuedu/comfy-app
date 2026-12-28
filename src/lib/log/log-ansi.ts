@@ -97,6 +97,51 @@ const NON_SGR_RE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|\u001b\[?[0-9;]
 const SGR_RE = /\u001b\[(?<param>[0-9;:]*)m/g;
 
 /**
+ * 把 `AnsiStyleKey` 编码回 SGR 数字码（供 {@link wrapAnsi} 写侧使用）。
+ * 与上面的 `FG` / `applySgr` 同表：读侧按码解出样式键，写侧按键编回码，
+ * 两边共用这一份样式键词表，改色不会出现「写侧上色、面板认不出」。
+ */
+const STYLE_TO_SGR: Partial<Record<AnsiStyleKey, number>> = {
+  blue: 34,
+  "blue-bright": 94,
+  bold: 1,
+  cyan: 36,
+  "cyan-bright": 96,
+  dim: 2,
+  gray: 30,
+  green: 32,
+  "green-bright": 92,
+  italic: 3,
+  magenta: 35,
+  "magenta-bright": 95,
+  red: 31,
+  "red-bright": 91,
+  underline: 4,
+  white: 37,
+  "white-bright": 97,
+  yellow: 33,
+  "yellow-bright": 93,
+};
+
+/**
+ * 给一段文本套 ANSI 样式并复位（写日志文件的 SGR 唯一出口，§16.2.4.58 P54）。
+ *
+ * `parseAnsiSegments(text)` 能把它解析回等价的带样式片段，故落盘文本与面板
+ * 渲染共用同一套样式键。转义序列字面量只在本模块出现 —— 调用方不自己拼
+ * `\u001b[…m`。未知样式键静默跳过；全无有效码时原样返回。
+ */
+export function wrapAnsi(text: string, styles: ReadonlyArray<AnsiStyleKey>): string {
+  const codes = styles.flatMap((style) => {
+    const code = STYLE_TO_SGR[style];
+    return code === undefined ? [] : [code];
+  });
+  if (codes.length === 0) {
+    return text;
+  }
+  return `\u001b[${codes.join(";")}m${text}\u001b[0m`;
+}
+
+/**
  * 残缺颜色码：转义符丢失、只剩 `[90m` / `[0m` 这类尾巴。
  *
  * 它**只**在「读完文本之后再剥一次」的形态下有意义（管道 / 日志文件里

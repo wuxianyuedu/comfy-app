@@ -33,6 +33,8 @@
  * 脱离文件系统单测，而「哪一份属于哪次启动」只与名字有关。
  */
 
+import { wrapAnsi } from "./log-ansi";
+
 /** 四份 runtime 日志的来源键（= 接口上的 `source` 查询值）。 */
 export type RuntimeLogSource =
   | "comfyui-runtime"
@@ -235,4 +237,77 @@ export function runtimeLogFileLabel(file: RuntimeLogFileName): string {
     `${p(d.getMonth() + 1)}-${p(d.getDate())} ` +
     `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
   );
+}
+
+/* ── 保活移交：把 ComfyUI 真实输出接回启动日志正文 ─────────────────────
+ * 保活模式拉起时，`launchKeepAliveMode` 会把 stdout/stderr 重定向到按次命名的
+ * `comfyui-keepalive-<日期>-<时分秒>.{out,err}.log`，并把这对路径写进 runtime
+ * 日志的 `[keepAlive-spawn] 完整输出重定向：` 行；等待循环再用 `tailKeepAliveLog`
+ * 把新输出增量跟进成 `[out] ...` / `[err] ...` 行。
+ *
+ * 若上一轮应用退出/归档打断了等待循环（实例按设计保活、本轮接管），runtime
+ * 正文就只剩启动命令和几行「等待就绪…」，而 ComfyUI 真正的启动输出（节点加载、
+ * `Starting server` 等）全在归档包同目录的 keepalive 文件里。下面三个纯函数让
+ * 端点能按写方登记的路径把那两份输出接回正文，不必靠时间戳猜配对、也不改会话
+ * id 形态。
+ */
+
+/** 写方登记重定向路径的那一行，取 out / err 两个文件名。 */
+const KEEPALIVE_REDIRECT_RE =
+  /\[keepAlive-spawn\] 完整输出重定向：(?<out>[^\s]*?comfyui-keepalive-[\d-]+\.out\.log)\s*与\s*(?<err>[^\s]*?comfyui-keepalive-[\d-]+\.err\.log)/;
+
+/** 只取文件名（Windows `\` 与 POSIX `/` 都认），避免把绝对路径带进归档目录拼接。 */
+function baseNameOf(p: string): string {
+  const at = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
+  return at === -1 ? p : p.slice(at + 1);
+}
+
+/** 从 runtime 正文解析出保活会话的 out / err 文件名；非保活会话或未登记返回 null。 */
+export function parseKeepAliveRedirectNames(text: string): { err: string; out: string } | null {
+  const m = KEEPALIVE_REDIRECT_RE.exec(text);
+  if (m?.groups?.out === undefined || m.groups.err === undefined) {
+    return null;
+  }
+  return { err: baseNameOf(m.groups.err), out: baseNameOf(m.groups.out) };
+}
+
+/** runtime 正文里是否已出现等待循环跟进的 `[out] ` / `[err] ` 行。 */
+export function hasFollowedKeepAliveOutput(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \[(?:out|err)\] /m.test(text);
+}
+
+/* 两段段头经 `wrapAnsi`（SGR 唯一出口，§16.2.4.58 P54）着色：青色标「应用启动
+ * 过程」、品红标「ComfyUI 自身输出」，面板的 `AnsiLogText` 渲染成带色粗体，
+ * 两类日志一眼可分。段头不含行首时间戳与 `[out]`/`[err]` 前缀，展示层的剥离
+ * 变换不会动到它。 */
+
+/** runtime 正文（应用拉起过程）的段头。 */
+export const KEEPALIVE_APP_HEADER = wrapAnsi("━━━ 应用启动日志 · 本应用拉起过程 ━━━", [
+  "cyan",
+  "bold",
+]);
+
+/** 接回的 keepalive 输出（ComfyUI 自身）的段头。 */
+export const KEEPALIVE_SUPPLEMENT_HEADER = wrapAnsi(
+  "━━━ ComfyUI 自身输出 · comfyui-keepalive-*.log ━━━",
+  ["magenta", "bold"],
+);
+
+/**
+ * 把找回的 keepalive 输出拼到 runtime 正文后（供面板一次展示）。
+ *
+ * 上半段是应用 launcher 自己写的拉起/等待记录，下半段是 ComfyUI 进程的
+ * stdout/stderr 原始输出；两段各带彩色段头、中间空行分隔，out/err 各自保留
+ * 文件名标签说明来源。
+ */
+export function composeKeepAliveSupplement(
+  runtimeText: string,
+  parts: ReadonlyArray<{ name: string; text: string }>,
+): string {
+  if (parts.length === 0) {
+    return runtimeText;
+  }
+  const body = parts.map((part) => `[${part.name}]\n${part.text.replace(/\s+$/, "")}`).join("\n\n");
+  const head = `${KEEPALIVE_APP_HEADER}\n${runtimeText.replace(/\s+$/, "")}`;
+  return `${head}\n\n${KEEPALIVE_SUPPLEMENT_HEADER}\n${body}\n`;
 }

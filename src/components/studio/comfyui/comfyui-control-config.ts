@@ -220,7 +220,7 @@ export function comfyExternalInstanceNotice(
   if (newest.launchMode === "keepAlive" && newest.sessionEnded === false) {
     const packName = parsePackScopedId(newest.id)?.packName ?? null;
     const where = packName === null ? "" : `（log/runs/${packName}/services/）`;
-    return `当前 ComfyUI 实例仍在运行：它是上一轮应用以保活模式拉起的（应用退出后按设计不关闭，本轮已接管）。本面板只列到上一轮的启动日志；当前实例的输出在归档运行包${where}的 comfyui-keepalive-*.log 里。`;
+    return `当前 ComfyUI 实例仍在运行：它是上一轮应用以保活模式拉起的（应用退出后按设计不关闭，本轮已接管）。下方启动日志已附上该实例的完整输出；原始文件在归档运行包${where}的 comfyui-keepalive-*.log 里。`;
   }
   return EXTERNAL_INSTANCE_NOTICE;
 }

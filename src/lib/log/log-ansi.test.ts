@@ -5,6 +5,7 @@ import {
   parseAnsiSegments,
   parseOllamaLogText,
   stripAnsi,
+  wrapAnsi,
   type AnsiSegment,
 } from "./log-ansi";
 
@@ -141,5 +142,24 @@ describe("createAnsiSegmentParser — 流式解析与一次性解析逐段等价
     const tail = parse("tail\u001b[0m");
     expect(tail.at(-1)?.styles).toEqual(first.at(-1)?.styles);
     expect(tail.at(-1)?.text).toBe("tail");
+  });
+});
+
+describe("wrapAnsi（SGR 唯一写侧出口）", () => {
+  it("套样式后再解析，得到等价的带样式片段（写侧/读侧同表）", () => {
+    const wrapped = wrapAnsi("标题", ["cyan", "bold"]);
+    expect(parseAnsiSegments(wrapped)).toEqual([{ text: "标题", styles: ["cyan", "bold"] }]);
+  });
+
+  it("尾部复位：拼接后续正文不会被染色", () => {
+    const wrapped = `${wrapAnsi("标题", ["magenta", "bold"])}正文`;
+    expect(parseAnsiSegments(wrapped)).toEqual([
+      { text: "标题", styles: ["magenta", "bold"] },
+      { text: "正文" },
+    ]);
+  });
+
+  it("无有效样式键时原样返回", () => {
+    expect(wrapAnsi("标题", [])).toBe("标题");
   });
 });

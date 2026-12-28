@@ -16,6 +16,7 @@
  */
 
 import { comfyUiBaseUrl } from "../endpoints";
+import { extractMissingModule } from "./lifecycle-missing-module";
 
 /** 拉起方式：bound 随应用退出关闭；keepAlive 脱离进程树保活。 */
 export type LaunchPolicy = "bound" | "keepAlive";
@@ -148,11 +149,8 @@ export function isKeepAliveDead(missCount: number): boolean {
   return missCount >= 2;
 }
 
-/** 进程秒退时从输出里提取缺失依赖的可行动报错。 */
-export function extractMissingModule(outputLines: Array<string>): string | null {
-  const m = /No module named '(?<module>[^']+)'/.exec(outputLines.join("\n"));
-  return m?.groups?.["module"] ?? null;
-}
+/** 进程秒退时从输出里提取缺失依赖的可行动报错（纯判据拆到独立模块）。 */
+export { extractMissingModule };
 
 /**
  * 进程秒退的提示文案。
