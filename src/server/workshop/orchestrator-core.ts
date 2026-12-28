@@ -119,6 +119,9 @@ export async function load(
  * 锁内不得再调其它带锁编排函数（会排队等自己 → 死锁）。 */
 export const sessionMutationMutex = new KeyedAsyncMutex();
 
+export const deleteProject = (projectId: string, userId?: string | null) =>
+  repo.deleteProject(projectId, userId);
+
 /* 场景重解析：剧本正文 → 场景数组（的选择性重生成与 setScript 共用）。 */
 export function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
   return parseIdeaToScenes(markdown, {

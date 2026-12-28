@@ -32,6 +32,7 @@ const orchestrator = vi.hoisted(() => ({
     }),
   ),
   deleteSession: vi.fn(() => true),
+  deleteProject: vi.fn(() => true),
   setMeta: vi.fn(() => ({ ok: true })),
   setIdea: vi.fn(() => ({ ok: true })),
   generateScript: vi.fn(() => "# 剧本"),
@@ -168,6 +169,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_list_sessions: {},
   workshop_get_session: SESSION,
   workshop_delete_session: SESSION,
+  workshop_delete_project: { projectId: "proj_1" },
   workshop_set_meta: { ...SESSION, title: "改名" },
   workshop_set_idea: { ...SESSION, idea: "新灵感" },
   workshop_generate_script: SESSION,
@@ -236,6 +238,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
   workshop_delete_session: "deleteSession",
+  workshop_delete_project: "deleteProject",
   workshop_set_meta: "setMeta",
   workshop_set_idea: "setIdea",
   workshop_generate_script: "generateScript",
@@ -340,7 +343,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(61);
+    expect(names.length).toBe(62);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(

@@ -16,6 +16,7 @@ import {
   type WorkshopSession,
   type WorkshopSessionInsert,
 } from "~/server/db/schema";
+import { deleteProjectCascadeWith } from "~/server/project/delete-project-cascade-core";
 import { workshopDb } from "./db";
 import {
   ensureProductionProject,
@@ -357,4 +358,12 @@ export async function deleteSession(id: string): Promise<boolean> {
   // 只有数字才认，外来/异常值按 0 回落。
   const changes = asRecord(result)?.changes;
   return (typeof changes === "number" ? changes : 0) > 0;
+}
+
+/** 删除项目及其全部附属行与磁盘产物（MCP `workshop_delete_project` 的出口）。
+ *  与 tRPC `project.delete` 共用同一份级联核心，只是走纯 Node 可用的 `workshopDb`；
+ *  归属口径与 `createSession` 一致：显式 userId 必须存在，缺省落本机最早创建的用户。 */
+export async function deleteProject(projectId: string, userId?: string | null): Promise<boolean> {
+  const ownerId = await resolveOwnerUserId(userId ?? null);
+  return deleteProjectCascadeWith(workshopDb, ownerId, projectId);
 }
