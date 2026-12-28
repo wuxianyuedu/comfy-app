@@ -215,16 +215,16 @@ export async function freeComfyMemory(opts: {
 /** 折叠成状态栏关心的聚合视图，保留原始字段便于扩展 */
 export type ComfySystemStats = {
   /** GPU 型号（取第一块可用 GPU）；无 GPU 时为 undefined */
-  gpuName?: string;
+  gpuName?: string | undefined;
   online: boolean;
   /** 系统内存总量（字节） */
   ramTotal: number;
   /** 系统内存占用（字节） */
   ramUsed: number;
   /** nvidia-smi 物理专用显存总量（字节）；不适用/查询失败为 undefined */
-  smiVramTotal?: number;
+  smiVramTotal?: number | undefined;
   /** nvidia-smi 物理专用显存占用（字节）；不适用/查询失败为 undefined */
-  smiVramUsed?: number;
+  smiVramUsed?: number | undefined;
   /** 显存剩余可用（字节）：ComfyUI 上报的 vram_free 原值 */
   vramFree: number;
   /** 显存总量（字节） */

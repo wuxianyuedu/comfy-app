@@ -30,12 +30,12 @@ export type CharacterProfileInsertRow = {
 
 /** 列表过滤条件：关键词 / 标签（AND 语义）/ 状态。 */
 export type CharacterProfileListFilter = {
-  q?: string;
+  q?: string | undefined;
   skip?: number;
   /** 状态过滤（draft / generating / ready / failed；缺省 = 全部）。 */
   status?: string;
   /** 标签过滤：命中的角色必须**同时**带有这里列出的每个标签。 */
-  tags?: Array<string>;
+  tags?: Array<string> | undefined;
   take?: number;
   userId: string;
 };

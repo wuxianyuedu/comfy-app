@@ -86,7 +86,7 @@ export type CharacterExtractPromptOptions = {
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持人物设定连贯。 */
   previousSummary?: string;
-  projectType?: string;
+  projectType?: string | undefined;
   /** Skill 风格约束片段：角色外貌 / 服装 / 风格标签须体现该风格。 */
   stylePrompt?: string;
 };

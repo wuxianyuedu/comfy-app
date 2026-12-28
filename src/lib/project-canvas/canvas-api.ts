@@ -180,7 +180,7 @@ export type TaskFailure = {
   taskId: string;
   /** 结构化的 ComfyUI /prompt 校验错误（摊平后的 `node_errors`），
    *  好让界面渲染出精确到字段的列表，而不是去解析 `error` 里那句英文摘要。 */
-  validationErrors?: Array<ValidationError>;
+  validationErrors?: Array<ValidationError> | undefined;
 };
 
 /** 每次轮询回传的进度快照：百分比之外还带采样步数与开始时刻，

@@ -42,7 +42,7 @@ export type LocalizationTransition = {
   /** 推进后的状态步；非法时回落当前步。 */
   next: LocalizationStep;
   /** 非法时的可读原因。 */
-  reason?: string;
+  reason?: string | undefined;
   /** 是否允许推进。 */
   valid: boolean;
 };

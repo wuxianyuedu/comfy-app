@@ -52,8 +52,8 @@ export type LaunchHost = {
   probeComfyUi: (timeoutMs?: number) => Promise<string | null>;
   /** 启动单飞锁与子进程句柄（HMR 单例）。 */
   st: {
-    child?: ReturnType<typeof spawn>;
-    childDetached?: boolean;
+    child?: ReturnType<typeof spawn> | undefined;
+    childDetached?: boolean | undefined;
     stopRequested?: boolean;
   };
 };

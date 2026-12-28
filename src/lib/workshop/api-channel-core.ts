@@ -194,15 +194,15 @@ const POLL_TIMEOUT_MS = 30_000;
 
 export type ApiChannelFetchOptions = {
   /** 请求体覆盖（远端模型的模式适配器翻译统一输入后给出；缺省走 OpenAI 兼容默认映射）。 */
-  bodyOverride?: Record<string, unknown>;
+  bodyOverride?: Record<string, unknown> | undefined;
   /** 请求读数回调（ISSUE #3791）：给出时每次实际发出的请求（含轮询逐候选）
    *  都上报一条 {@link ApiCallDebugRow}；网络层失败也报（status=null）。 */
-  debug?: (row: ApiCallDebugRow) => void;
+  debug?: ((row: ApiCallDebugRow) => void) | undefined;
   /** 模型级透传字段（#3626）：厂商特有 JSON 字段（如 `extra_body.response_format`），
    *  落在请求 body **最后** —— 覆盖适配器/默认映射组装出的字段。 */
-  extraBody?: Record<string, unknown>;
+  extraBody?: Record<string, unknown> | undefined;
   /** 上游结果字段路径（适配器的 outputField）：命中即直接当结果 URL 返回。 */
-  outputField?: string;
+  outputField?: string | undefined;
   /** 异步视频任务的轮询地址候选（#3590）：远端模型有自己的任务查询形状
    *  （Agnes 系 /agnesapi?video_id=…、REST /videos/{id}），给出时**逐个试**，
    *  缺省回落通道设置那条 `baseUrl/{taskId}`。 */

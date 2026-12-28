@@ -46,14 +46,14 @@ export type StoryboardPromptOptions = {
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
   previousSummary?: string;
-  projectType?: string;
+  projectType?: string | undefined;
   singleScene?: boolean;
-  styleName?: string;
+  styleName?: string | undefined;
   /** Skill 风格约束片段（promptTemplate 去掉 {subject} 占位）：进系统 / 用户提示词。 */
   stylePrompt?: string;
   targetDurationSec?: number;
   /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
-  tone?: string;
+  tone?: string | undefined;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */

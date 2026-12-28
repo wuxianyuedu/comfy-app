@@ -5,7 +5,7 @@ export function applySubComboInputs(
   stepInputs: Record<string, unknown>,
   portName: string,
   option: NonNullable<ReturnType<typeof selectedComboOption>>,
-  step: { widgets?: Record<string, unknown> },
+  step: { widgets?: Record<string, unknown> | undefined },
 ): void {
   for (const sub of option.subs) {
     if (sub.wire) {

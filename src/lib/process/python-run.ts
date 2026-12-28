@@ -45,7 +45,7 @@ export function pythonAttempts(
 
 /** 一次失败的可读信号：`spawn` 侧报的 `errno`，或进程收尾时的退出码。 */
 export type InterpreterMissSignal = {
-  errno?: string | null;
+  errno?: string | null | undefined;
   exitCode?: number | null;
 };
 

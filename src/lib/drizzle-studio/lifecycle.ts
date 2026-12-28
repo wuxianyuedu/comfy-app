@@ -45,7 +45,7 @@ export const DRIZZLE_STUDIO_DEFAULT_PORT = 4983;
 export const DRIZZLE_STUDIO_HOST = "https://local.drizzle.studio";
 
 export type DrizzleStudioStatus = {
-  pid?: number;
+  pid?: number | undefined;
   port: number;
   starting: boolean;
   up: boolean;
@@ -54,11 +54,11 @@ export type DrizzleStudioStatus = {
 export type EnsureResult = { detail: string; ok: boolean; port: number };
 
 type LifecycleGlobal = {
-  child?: ReturnType<typeof spawn>;
-  starting?: Promise<EnsureResult>;
+  child?: ReturnType<typeof spawn> | undefined;
+  starting?: Promise<EnsureResult> | undefined;
   /** 用户点了「关闭 Drizzle Studio」。与 comfyui 同一格语义：杀树发生在它之后，
    *  于是退出回调必须能读到这次意图，否则主动关闭会被记成「异常退出」（ISSUE #2435）。 */
-  stopRequested?: boolean;
+  stopRequested?: boolean | undefined;
 };
 
 declare global {

@@ -58,7 +58,7 @@ export async function copyLocalWorkflowToOnline(input: {
   existing: WorkflowTemplate;
   origin: OnlineCopyOrigin;
   /** 同名目标已存在时必须显式给出策略；缺省时遇到同名目标会拒绝写入。 */
-  strategy?: OnlineCopyStrategy;
+  strategy?: OnlineCopyStrategy | undefined;
   userId: string;
 }): Promise<OnlineCopyResult> {
   const { existing, origin, userId } = input;

@@ -12,15 +12,15 @@ import type { ShotType } from "./types";
 /** 质量检查消费的镜头形状（从 Shot 归一，缺字段当空）。 */
 export type ShotQualityInput = {
   /** 轴线侧（ISSUE #5308）：相邻镜分属两侧给越轴提示。 */
-  axisSide?: AxisSide;
+  axisSide?: AxisSide | undefined;
   characterIds?: ReadonlyArray<string>;
   description?: string;
   /** 台词原文（ISSUE #5305）：有时长再核语速预算。 */
-  dialogue?: string;
-  duration?: number;
+  dialogue?: string | undefined;
+  duration?: number | undefined;
   prompt?: string;
   /** 画面方向（ISSUE #5308）：相邻镜相反给越轴提示。 */
-  screenDirection?: ScreenDirection;
+  screenDirection?: ScreenDirection | undefined;
   /** 景别（ISSUE #5308）：相邻同档给补景别提示。 */
   shotType?: ShotType;
 };

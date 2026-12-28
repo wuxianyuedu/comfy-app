@@ -31,17 +31,17 @@ export type PromptDialectResolution = {
 /** 推断方言时可用的条目信息（工作流 / 模型 / 通道设置）。 */
 export type PromptDialectContext = {
   /** 底模族（如 SDXL / Flux / SD1.5 / Pony）。 */
-  baseModel?: string;
+  baseModel?: string | undefined;
   /** 模型名 / 远端模型名 / checkpoint 文件名。 */
-  modelName?: string;
+  modelName?: string | undefined;
   /** 工作流上的模型标签（工作流库「管理模型」维护）。 */
-  modelTags?: ReadonlyArray<string>;
+  modelTags?: ReadonlyArray<string> | undefined;
   /** 工作流可跑的模式码（含视频模式时按视频处理）。 */
-  modes?: ReadonlyArray<string>;
+  modes?: ReadonlyArray<string> | undefined;
   /** 任务类型码（TXT2IMG / I2V / T2V …）。 */
-  taskType?: string;
+  taskType?: string | undefined;
   /** 工作流名。 */
-  workflowName?: string;
+  workflowName?: string | undefined;
 };
 
 const VIDEO_TOKEN_RE = /video|i2v|t2v|v2v|flf2v|first.?last.?frame|img2vid|txt2vid/i;

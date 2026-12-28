@@ -222,7 +222,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
    *  收窄、在行为层只影响读了多少 —— 见 `repository.test.ts` 的断言。 */
   async listForUser(
     userId: string,
-    opts: { orderBy?: Array<SQL>; where?: SQL } = {},
+    opts: { orderBy?: Array<SQL>; where?: SQL | undefined } = {},
   ): Promise<Array<WorkflowTemplateListRow>> {
     await db
       .update(workflowTemplate)
@@ -251,24 +251,32 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   ): Promise<WorkflowTemplate> {
     const checked: Partial<WorkflowTemplate> = { ...patch };
     if (patch.rawJson !== undefined) {
-      checked.rawJson = parseOptionalJsonColumn("workflowTemplate.rawJson", patch.rawJson, id);
+      const rawJson = parseOptionalJsonColumn("workflowTemplate.rawJson", patch.rawJson, id);
+      if (rawJson !== undefined) {
+        checked.rawJson = rawJson;
+      }
     }
     if (patch.paramMap !== undefined) {
-      checked.paramMap = parseOptionalJsonColumn("workflowTemplate.paramMap", patch.paramMap, id);
+      const paramMap = parseOptionalJsonColumn("workflowTemplate.paramMap", patch.paramMap, id);
+      if (paramMap !== undefined) {
+        checked.paramMap = paramMap;
+      }
     }
     if (patch.workflowIO !== undefined) {
-      checked.workflowIO = parseOptionalJsonColumn(
+      const workflowIO = parseOptionalJsonColumn(
         "workflowTemplate.workflowIO",
         patch.workflowIO,
         id,
       );
+      if (workflowIO !== undefined) {
+        checked.workflowIO = workflowIO;
+      }
     }
     if (patch.positions !== undefined) {
-      checked.positions = parseOptionalJsonColumn(
-        "workflowTemplate.positions",
-        patch.positions,
-        id,
-      );
+      const positions = parseOptionalJsonColumn("workflowTemplate.positions", patch.positions, id);
+      if (positions !== undefined) {
+        checked.positions = positions;
+      }
     }
     const merged: Partial<WorkflowTemplate> =
       checked.rawJson === undefined ? checked : { ...checked, hasRaw: listHasRaw(checked.rawJson) };
@@ -276,9 +284,9 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   }
 
   async createImported(input: {
-    defaultMode?: string | null;
+    defaultMode?: string | null | undefined;
     enabled?: boolean;
-    modes?: Array<string>;
+    modes?: Array<string> | undefined;
     name: string;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
     origin?: "official" | "cloud";

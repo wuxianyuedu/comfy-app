@@ -7,7 +7,7 @@
 
 import { asRecord, isRecord } from "~/lib/is-record";
 
-type RawInput = { name: string; nodeId?: string; value: unknown };
+type RawInput = { name: string; nodeId?: string | undefined; value: unknown };
 
 /** params.workflowInputs 的读取视图：只保留有名字的对象项，不臆造。 */
 function inputsOf(params: Record<string, unknown>): Array<RawInput> {

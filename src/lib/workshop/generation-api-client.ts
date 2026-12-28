@@ -190,9 +190,9 @@ export async function apiGenerateImage(
 
 export type ApiVideoSubmitResult = {
   /* 否则用 apiPollVideo 轮询的异步任务 id。 */
-  remoteTaskId?: string;
+  remoteTaskId?: string | undefined;
   /* 上游同步返回时给出的成品视频 URL。 */
-  url?: string;
+  url?: string | undefined;
 };
 
 /* API 通道：提交一个（图生）视频任务。 */
@@ -258,7 +258,7 @@ export async function apiSubmitVideo(
     onDebug?: RelayDebugSink;
     signal?: AbortSignal;
   } = {},
-): Promise<{ pending: boolean; url?: string }> {
+): Promise<{ pending: boolean; url?: string | undefined }> {
   const data = await postRelay(
     {
       kind: "video",

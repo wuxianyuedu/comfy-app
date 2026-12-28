@@ -23,11 +23,11 @@ export function createTaskReadsSection(db: TaskRepoDb) {
     async countByUser(
       userId: string,
       opts?: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
-        q?: string;
-        statusList?: Array<string>;
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
       },
     ): Promise<number> {
       const rows = await db
@@ -42,11 +42,11 @@ export function createTaskReadsSection(db: TaskRepoDb) {
     async countByStatusByUser(
       userId: string,
       opts?: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
-        q?: string;
-        statusList?: Array<string>;
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
       },
       /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
        *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
@@ -73,11 +73,11 @@ export function createTaskReadsSection(db: TaskRepoDb) {
     async countStatusesWithToday(
       userId: string,
       opts: {
-        dateFrom?: string;
-        dateTo?: string;
-        projectId?: string;
-        q?: string;
-        statusList?: Array<string>;
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
       },
       todayStart: Date,
     ): Promise<{

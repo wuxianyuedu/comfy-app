@@ -14,7 +14,7 @@ export type WorkflowIORawEntry = {
    *  顶层勾选的条目没有本字段，PATCH / GET 原样往返。 */
   hostNodeId?: string;
   kind: string;
-  label?: string;
+  label?: string | undefined;
   /** 多模式覆盖层（各模式的默认值与可见性），PATCH 原样落库。
    *  类型与客户端 WorkflowIOModeOverride 同源（workflow-io-types）——
    *  两端的 workflowIO 载荷经 tRPC 直传，必须逐字段兼容。键名 `modeOverrides`
@@ -27,9 +27,9 @@ export type WorkflowIORawEntry = {
   options?: Array<string>;
   /** IO 编辑里切换的「运行时强校验」标记 —— GET 重建时必须透传，
    *  否则保存后重开编辑器会退回可选（历史 bug）。 */
-  required?: boolean;
+  required?: boolean | undefined;
   /** seed 类参数的「控件后行为」（fixed/increment/decrement/random）。 */
-  seedMode?: string;
+  seedMode?: string | undefined;
   /** 富化后的 ComfyUI 类型（`INT` / `FLOAT` / `STRING` / `COMBO` …）。
    *  勾选时通常没有，由 GET 的 `enrichWorkflowIO` 现算；但若保存时已被富化
    *  （router 的 `persistEnrichedWorkflowIO` 或 client 持久化的富化 map 带真值），
@@ -88,7 +88,7 @@ export type WorkflowIOEntry = {
   multiline?: boolean;
   name: string;
   nodeId: string;
-  nodeTitle?: string;
+  nodeTitle?: string | undefined;
   /** COMBO 候选项列表（unet_name / clip_name …），由 /api/object_info 解析得到。
    *  非 COMBO 引脚、或 ComfyUI 连不上时为空 —— 消费方回落到纯文本控件。 */
   options?: Array<string>;

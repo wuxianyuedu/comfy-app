@@ -357,6 +357,40 @@ export async function ensureComfyUiReady(
  * 之前，把锁清掉之后又被赋值按回锁位（实测卡死全部后续调用）。
  */
 
+/** 判决表里「不拉起」的结论 → 对调用方的 EnsureResult；需要真正拉起时返回 null。 */
+function skipResultForDecision(
+  decision: ReturnType<typeof decideEnsureLaunch>,
+  note: (msg: string) => void,
+): EnsureResult | null {
+  if (decision.kind === "already-up") {
+    return { ok: true, base: decision.base, detail: "ComfyUI 已在运行" };
+  }
+  if (decision.kind === "skip-manual-stop") {
+    note("ComfyUI 已被用户手动关闭，跳过自动启动");
+    return {
+      ok: false,
+      base: null,
+      detail:
+        "ComfyUI 已被手动关闭，未自动开始启动——如需启动请到 设置 → 创作后端 点「启动 ComfyUI」",
+    };
+  }
+  if (decision.kind === "skip-autostart-off") {
+    return {
+      ok: false,
+      base: null,
+      detail: "ComfyUI 未运行，且未开启自动启动（设置页可开启）",
+    };
+  }
+  if (decision.kind === "skip-no-path") {
+    return {
+      ok: false,
+      base: null,
+      detail: "ComfyUI 未运行，且未配置安装路径——请到 设置 → 创作后端 填写 ComfyUI 路径",
+    };
+  }
+  return null;
+}
+
 async function startOnce(
   opts: { manual?: boolean; timeoutMs?: number | null },
   host: LaunchHost,
@@ -400,31 +434,9 @@ async function startOnce(
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     comfyuiPath: settings.comfyuiPath ?? "",
   });
-  if (decision.kind === "already-up") {
-    return { ok: true, base: decision.base, detail: "ComfyUI 已在运行" };
-  }
-  if (decision.kind === "skip-manual-stop") {
-    note("ComfyUI 已被用户手动关闭，跳过自动启动");
-    return {
-      ok: false,
-      base: null,
-      detail:
-        "ComfyUI 已被手动关闭，未自动开始启动——如需启动请到 设置 → 创作后端 点「启动 ComfyUI」",
-    };
-  }
-  if (decision.kind === "skip-autostart-off") {
-    return {
-      ok: false,
-      base: null,
-      detail: "ComfyUI 未运行，且未开启自动启动（设置页可开启）",
-    };
-  }
-  if (decision.kind === "skip-no-path") {
-    return {
-      ok: false,
-      base: null,
-      detail: "ComfyUI 未运行，且未配置安装路径——请到 设置 → 创作后端 填写 ComfyUI 路径",
-    };
+  const skipped = skipResultForDecision(decision, note);
+  if (skipped !== null) {
+    return skipped;
   }
   /* 到这里才是「真的会拉起」：判决表摘掉 already-up / skip-* 后只剩「等已有
    * 实例就绪」与「按路径拉起」，共同点是事实确实在变。窗口落在这里，状态轮询
@@ -455,7 +467,7 @@ async function startOnce(
     : runEnsureLaunch({
         host,
         settings,
-        timeoutMs: opts.timeoutMs,
+        ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
         note,
       });
 

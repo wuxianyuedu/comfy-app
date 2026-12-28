@@ -14,8 +14,8 @@ export type WorkflowFileDiffLine = {
 /** hunk 归属的顶层节点身份（#6246）：让读者知道这段 JSON 属于哪个节点。 */
 export type WorkflowFileDiffNodeRef = {
   id: string;
-  title?: string;
-  type?: string;
+  title?: string | undefined;
+  type?: string | undefined;
 };
 
 export type WorkflowFileDiffHunk = {

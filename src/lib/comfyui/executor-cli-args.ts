@@ -48,9 +48,9 @@ export function sanitizeOutputNodeIds(raw: unknown): Array<string> | undefined {
  *  回报的它自生成的 `client_id`（executor-cli-stream 的提交日志行会带出）。 */
 export function buildComfyCliRunArgs(options: {
   host: string;
-  outputNodeIds?: ReadonlyArray<string>;
+  outputNodeIds?: ReadonlyArray<string> | undefined;
   port: number;
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
   workflowFile: string;
 }): Array<string> {
   const args = [
