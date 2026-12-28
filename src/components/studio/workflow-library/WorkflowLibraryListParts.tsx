@@ -227,29 +227,35 @@ export const WorkflowTreeBranchRow = ({
   expanded,
   node,
   onToggle,
+  pinned = false,
 }: {
   depth: number;
   expanded: boolean;
   node: WorkflowTreeNode;
   onToggle: () => void;
+  /** 吸顶浮层里的只读副本：不参与键盘树顺序，仅承接鼠标折叠。 */
+  pinned?: boolean;
 }) => {
   /* 分组行是悬在内容卡片上方的分区标题，不是卡片本身：ghost 变体自带的
    * `aria-expanded:bg-muted` 会把展开态染成与叶子相同的 `bg-subtle`，
    * 因此显式覆盖回侧栏底 `bg-panel-deep`。两级计数保持同形、右内距同用
-   * `px-2`；二级左缩进用 padding 表达（按钮 `w-full`，`ml-*` 会撑出横向滚动条）。 */
+   * `px-2`；二级左缩进用 padding 表达（按钮 `w-full`，`ml-*` 会撑出横向滚动条）。
+   * 虚拟列表里的原始行保留 sticky 类只是历史形态；真正吸顶由外层独立浮层承担。 */
   const isTop = depth === 0;
   return (
     <Button
       aria-expanded={expanded}
+      aria-hidden={pinned ? true : undefined}
       aria-level={depth + 1}
       className={cn(
-        stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "aria-expanded:bg-panel-deep flex h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
+        pinned ? "h-8" : cn(stickyTreeHeaderClass(depth, "bg-panel-deep"), "h-auto"),
+        "aria-expanded:bg-panel-deep flex w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
         isTop
           ? "border-border-subtle text-ink-bright aria-expanded:text-ink-bright border text-xs font-semibold"
           : "text-ink-muted aria-expanded:text-ink-muted pl-6 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
+      data-tree-pinned={pinned ? "true" : undefined}
       onClick={onToggle}
       role="treeitem"
       tabIndex={-1}
@@ -281,6 +287,38 @@ export const WorkflowTreeBranchRow = ({
   );
 };
 
+export const WorkflowTreePinnedHeaders = ({
+  expanded,
+  onToggle,
+  rows,
+}: {
+  expanded: Record<string, boolean>;
+  onToggle: (key: string) => void;
+  rows: ReadonlyArray<Extract<FlatRow, { kind: "branch" }>>;
+}) => {
+  if (rows.length === 0) {
+    return null;
+  }
+  return (
+    <div className="z-base sticky top-0 h-0 w-full" data-slot="tree-pinned-headers">
+      <div className="bg-panel-deep border-border-subtle flex flex-col gap-0.5 rounded-md border shadow-sm">
+        {rows.map((row) => (
+          <WorkflowTreeBranchRow
+            depth={row.depth}
+            expanded={expanded[row.node.key] ?? true}
+            key={`pinned:${row.node.key}`}
+            node={row.node}
+            onToggle={() => {
+              onToggle(row.node.key);
+            }}
+            pinned
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export function handleTreeKeyDown(
   event: KeyboardEvent<HTMLDivElement>,
   root: HTMLDivElement | null,
@@ -288,7 +326,11 @@ export function handleTreeKeyDown(
   if (!root) {
     return;
   }
-  const items = [...root.querySelectorAll<HTMLElement>('[role="treeitem"], button[aria-expanded]')];
+  const items = [
+    ...root.querySelectorAll<HTMLElement>(
+      '[role="treeitem"]:not([data-tree-pinned]), button[aria-expanded]:not([data-tree-pinned])',
+    ),
+  ];
   const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const index = current ? items.indexOf(current) : -1;
   if (isKeyIn(event.key, ["ArrowDown", "ArrowUp"])) {

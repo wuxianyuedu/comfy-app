@@ -149,6 +149,7 @@
     "use-refresh-ticket",
     "use-review-guard",
     "use-scroll-follow",
+    "use-stable-by-content",
     "use-throttled-progress",
     "use-viewport-size",
     "validation-error-list",

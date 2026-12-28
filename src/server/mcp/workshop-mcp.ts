@@ -168,10 +168,39 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     "workshop_delete_session",
     {
       title: "删除工坊会话",
-      description: "删除一个工坊会话。",
+      description:
+        "删除一个工坊会话（只删会话行；绑定项目仍留在界面项目列表）。" +
+        "要连同绑定项目一起删（project / production / 绑定会话 / 成片 / 任务与磁盘产物）请用 workshop_delete_project。",
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
     async (args) => json({ deleted: await orchestrator.deleteSession(args.sessionId) }),
+  );
+  server.registerTool(
+    "workshop_delete_project",
+    {
+      title: "删除工坊项目",
+      description:
+        "删除一个项目（projectId / proj_*）及其全部附属数据：project / production / 绑定该项目的工坊会话 / 成片 / 任务行与磁盘产物，不可恢复。" +
+        "与 workshop_delete_session 的差别：后者只删会话行、项目仍留在列表；本工具删整个项目。",
+      inputSchema: {
+        projectId: z
+          .string()
+          .min(1)
+          .describe("项目 id（proj_*，来自 workshop_create_session 或项目列表）"),
+        userId: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            "可选：项目归属用户 id（缺省落本机最早创建的用户，与 workshop_create_session 同口径）",
+          ),
+      },
+    },
+    async (args) =>
+      json({
+        deleted: await orchestrator.deleteProject(args.projectId, args.userId),
+        projectId: args.projectId,
+      }),
   );
   registerMetaTools(server, json);
   server.registerTool(
