@@ -10,7 +10,11 @@ import type { ShotAnchors } from "./segments";
 export type ParsedCharacterDraft = {
   ageGender: string;
   appearance: string;
+  /** 英文外貌描述（LLM 提取时同时产出；工具解析 / 导入缺省时回落中文）。 */
+  appearanceEn?: string;
   costume: string;
+  /** 英文服装描述（LLM 提取时同时产出；工具解析 / 导入缺省时回落中文）。 */
+  costumeEn?: string;
   name: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
   params?: Record<string, unknown>;
@@ -27,6 +31,8 @@ export type ShotEntry = {
   cameraMove?: CameraMove;
   characterNames: Array<string>;
   description: string;
+  /** 英文画面描述（拆镜阶段与中文 description 同时产出，给模型用）。 */
+  descriptionEn?: string;
   dialogue: string;
   durationSec?: number;
   negativeHints?: Array<string>;

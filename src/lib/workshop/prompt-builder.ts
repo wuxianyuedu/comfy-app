@@ -77,7 +77,7 @@ export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: P
 }
 
 /* 依据场景 + 角色 + 风格，拼出分镜镜头的提示词。 */
-const SHOT_KEYWORDS: Record<string, string> = {
+export const SHOT_KEYWORDS: Record<string, string> = {
   extreme_wide: "extreme wide shot, vast landscape, epic scale",
   wide: "wide shot, full environment",
   full: "full body shot",
@@ -88,7 +88,7 @@ const SHOT_KEYWORDS: Record<string, string> = {
   pod: "high angle shot, looking down",
 };
 
-const CAMERA_MOVE_KEYWORDS: Record<string, string> = {
+export const CAMERA_MOVE_KEYWORDS: Record<string, string> = {
   static: "static camera, locked-off shot",
   pan: "panning camera, horizontal pan",
   tilt: "tilting camera, vertical tilt",

@@ -244,6 +244,7 @@ pnpm agent:film --project proj_... \
 
 ## 范围与限制
 
+- **提示词模型方言**：送给生图 / 生视频模型的提示词按方言编译——`tag`（英文 tag + 质量前缀，画风触发词前置）、`natural`（英文短句）、`video`（只保留画面可见信息）。画幅、声音、参考注解、避免清单与台词等元信息不再拼进模型提示词（各自走参数位）。方言可在工作流条目上声明 `promptDialect`，未声明时按底模族 / 任务类型推断；`workshop_generate_image` / `workshop_submit_video` 也接受显式 `promptDialect`，回包用 `promptDialect` / `promptDialectReason` / `promptDialectSource`（`declared` / `inferred` / `default`）说明本次采用哪一种及原因。角色与镜头的英文描述字段（`appearanceEn` / `costumeEn` / `descriptionEn`）在拆镜、角色提取阶段一并产出，中文描述保留给审阅。
 - **生图 / 生视频双通道**：`channel: "api"` 走用户配置的可控 HTTP 端点（与界面设置 UI 共享
   `data/workshop-api-settings.json`）；`channel: "comfyui"` 直接调用本地 ComfyUI 的
   `/api/prompt` → `/api/history` → `/api/view`，纯 Node 进程可用。

@@ -152,9 +152,9 @@ async function seed(
     progress: { stage: "script", rendered: Boolean(rendered) },
   });
   const base = normalizeProductionRun((await productionRepository.getForUser(USER, PROJ))?.run);
+  Object.assign(base, rendered ? { characterRefsDone: true, characterThreeViewsDone: true } : {});
   await productionRepository.updateRun(USER, PROJ, { ...base, ...run });
 }
-
 function shotFixture(over: Record<string, unknown> = {}) {
   return { id: "a", index: 0, prompt: "p", rev: 0, characterIds: ["c1"], duration: 3, ...over };
 }

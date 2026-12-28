@@ -17,6 +17,7 @@ function makeConflict(): LocalConflict {
     taskType: "T2I",
     modes: "[]",
     defaultMode: null,
+    promptDialect: null,
     origin: "cloud",
     paramMap: null,
     workflowIO: null,

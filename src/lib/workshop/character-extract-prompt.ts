@@ -36,7 +36,9 @@ export const characterExtractSchema = z.object({
   name: textField,
   ageGender: textField,
   appearance: textField,
+  appearanceEn: textField,
   costume: textField,
+  costumeEn: textField,
   personality: textField,
   temperament: textField,
   styleTags: styleTagsField,
@@ -58,7 +60,15 @@ const CHARACTER_FIELD_SPECS: Record<CharacterFieldKey, CharacterFieldSpec> = {
     example: "外貌特征（逐项写发色、发型、瞳色、体型、标志性服饰）",
     hint: "外貌特征：逐项写明发色、发型、瞳色、体型、标志性服饰，具象可辨",
   },
+  appearanceEn: {
+    example: "silver long hair, golden eyes, slender build",
+    hint: "英文外貌描述（英文 tag / 短语，逐项对应 appearance：发色、发型、瞳色、体型等，给模型用）",
+  },
   costume: { example: "服装（含颜色与材质）", hint: "服装，含颜色与材质" },
+  costumeEn: {
+    example: "white blouse, dark pleated skirt",
+    hint: "英文服装描述（英文 tag / 短语，含颜色与材质，给模型用）",
+  },
   personality: { example: "性格关键词，逗号分隔", hint: "性格关键词，逗号分隔，可空字符串" },
   temperament: { example: "气质关键词，逗号分隔", hint: "气质关键词，逗号分隔，可空字符串" },
   styleTags: { example: ["画面风格标签，可空数组"], hint: "画面风格标签字符串数组，可空数组" },
@@ -113,7 +123,7 @@ export function buildCharacterExtractSystemPrompt(
     `{ ${example} }`,
     "字段说明：",
     hints,
-    "只提取剧本中实际出现或被描述的角色，顺序按出场先后，全程使用中文。",
+    "只提取剧本中实际出现或被描述的角色，顺序按出场先后。中文字段（name / ageGender / appearance / costume / personality / temperament）全程使用中文；appearanceEn / costumeEn 用英文，与对应中文字段逐项对齐。",
   ];
   if (options.projectType === "animation") {
     lines.push("", animeCharacterAppearanceGuidance());
@@ -189,7 +199,9 @@ export function mergeExtractedCharacters(
       name,
       ageGender: existing.ageGender || item.ageGender,
       appearance: existing.appearance || item.appearance,
+      appearanceEn: existing.appearanceEn || item.appearanceEn,
       costume: existing.costume || item.costume,
+      costumeEn: existing.costumeEn || item.costumeEn,
       personality: existing.personality || item.personality,
       temperament: existing.temperament || item.temperament,
       styleTags: [...new Set([...existing.styleTags, ...item.styleTags])],
