@@ -2574,6 +2574,11 @@
   纯读工具标只读，删除 / 整幅覆盖 / `force` 重生成 / 取消与 run 控制标破坏性并在描述中写明覆盖、
   不可恢复与绑定项目范围；`src/server/mcp/workshop-mcp-inventory.test.ts` 经真实 `tools/list`
   对账只读与破坏性集合、要求每个工具都带完整 annotations，新增工具漏标即红。
+- 写侧默认值：`workshop_set_characters` / `workshop_set_storyboard` 条目缺 `id` 时由服务端分配唯一
+  `char_` / `shot_` 前缀 id（传已有 id 保持覆盖该条语义），分镜缺 `index` 时按数组顺序补 1..N
+  （显式值保留，不要求从 1 连续）；入参 schema 的 `.describe()` 写明 id / index 语义，工具描述附
+  最小可用条目示例；`src/server/mcp/workshop-mcp.test.ts` 经真实 `tools/list` 与 `callTool`
+  判据，调用方无需也不应自造 id。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目

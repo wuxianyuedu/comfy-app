@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { nextPromptOverride, resolveShotPrompt } from "~/lib/workshop/prompt-override";
-import { shotInputSchema } from "~/lib/workshop/types";
+import { shotInputSchema } from "~/lib/workshop/write-input";
 
 describe("nextPromptOverride", () => {
   it("显式写 prompt → 置 true", () => {

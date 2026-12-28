@@ -7,7 +7,6 @@ import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields
 
 export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
-import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
 import { shotReworkHistorySchema } from "./shot-rework-history-schema";
 /* 整条流水线的项目元数据。 */
@@ -285,7 +284,7 @@ export const characterPortraitInputSchema = z.object({
     .default(() => Date.now()),
 });
 /** 写读两侧共用的角色字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
-const characterBaseSchema = z.object({
+export const characterBaseSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   /** 用户每改一次该角色就 +1（#2623）；旧数据缺省按 0 读，人工裁决据它判新鲜度。 */
@@ -345,16 +344,6 @@ export const characterSchema = characterBaseSchema.extend({
   negativePrompt: z.string().default(""),
 });
 
-/**
- * MCP 写侧角色入参契约：提示词由服务端 `rebuildCharacterPrompts` 重算，
- * 输入里带什么都不信 ⇒ 输出强制空串（#5536 只拆形状，不放开写侧直写提示词）。
- */
-export const characterInputSchema = characterBaseSchema.transform((character) => ({
-  ...character,
-  positivePrompt: "",
-  negativePrompt: "",
-}));
-
 /** 跨镜五锚（ISSUE #5304）：光照 / 服装 / 时段 / 地理 / 音床，逐字复制防漂移；
  *  全部可选，留空 = 这一项不参与核对，老草稿不破。显式列字段而非 z.record(z.string())，
  *  避免在 MCP 的 JSON Schema 上落成「任意对象」真空口。 */
@@ -367,7 +356,7 @@ export const shotAnchorsSchema = z.object({
 });
 
 /** 写读两侧共用的镜头字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
-const shotBaseSchema = z.object({
+export const shotBaseSchema = z.object({
   id: z.string().min(1),
   index: z.number().int(), // 镜号
   sceneId: z.string().default(""), // 来源场景
@@ -506,15 +495,6 @@ export const shotSchema = shotBaseSchema.extend({
   negativePrompt: z.string().default(""),
 });
 
-/** MCP 写侧镜头入参契约（prompt 默认由服务端 `rebuildShotPrompts` 重算，仅显式 `promptOverridden:true` 保留）。 */
-export const shotInputSchema = shotBaseSchema
-  .extend({ prompt: z.string().optional() })
-  .transform(normalizeShotPromptInput);
-
-/** 一份角色卡数组（MCP `workshop_set_characters` 的入参形状）。 */
-export const characterListInputSchema = z.array(characterInputSchema);
-/** 一份镜头数组（MCP `workshop_set_storyboard` 的入参形状）。 */
-export const shotListInputSchema = z.array(shotInputSchema);
 /** 读侧 / 持久化的角色卡数组（保留提示词，ISSUE #5536）。 */
 export const characterListSchema = z.array(characterSchema);
 /* ── 消费侧类型：由**读侧** schema 派生，不再另写一份声明 ─────────────────
