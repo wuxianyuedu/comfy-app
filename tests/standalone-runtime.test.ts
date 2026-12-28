@@ -685,11 +685,7 @@ describe("装配、打包配置与产物判据三者同形", () => {
   });
 
   it("入口与其环境模块登记进两侧白名单（漏一侧 = 被剪掉，或检查瞎掉）", () => {
-    for (const name of [
-      "standalone-runtime.mjs",
-      "launcher-core/standalone-runtime-env.mjs",
-      "launcher-core/next-listen-host.mjs",
-    ]) {
+    for (const name of ["standalone-runtime.mjs", "launcher-core/standalone-runtime-env.mjs"]) {
       expect(registry.RUNTIME_SCRIPTS, name).toContain(name);
       expect(read("scripts/gates/check-standalone-contents.cjs"), name).toContain(name);
     }

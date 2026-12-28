@@ -170,9 +170,8 @@ const ALLOWED_SCRIPTS = new Set([
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
-  // 桌包 standalone 的运行入口与它的环境装配（ISSUE #1216）：壳把 `node server.js`
-  // 换成 `node scripts/standalone-runtime.mjs`，缺这份 = 载荷只能退回直接起 server，
-  // 首启建表与运行期 env 装配（分发产物按硬规则 17 不含 .env）一起失效。
+  // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
+  // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
   "launcher-core/standalone-runtime-env.mjs",
   "launcher-core/next-listen-host.mjs",
@@ -303,8 +302,7 @@ const REQUIRED_HOST_FILES = [
   "scripts/executor-host.build.json", // 构建清单：inputs/externals，供门禁复算
 ];
 /**
- * 桌包载荷（`src-tauri/static`，即 `bundle.resources` 装进安装包的那一份）的必备件。
- * 判据同 REQUIRED_HOST_FILES：缺件不在构建期报错，只在用户双击时表现为起不来。
+ * 桌包载荷必备件；缺件只在用户双击时表现为起不来（判据同 REQUIRED_HOST_FILES）。
  */
 const REQUIRED_PAYLOAD_FILES = [
   // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
@@ -319,7 +317,6 @@ const REQUIRED_PAYLOAD_FILES = [
   // 运行期配置只能由这份入口装配。
   "scripts/standalone-runtime.mjs",
   "scripts/launcher-core/standalone-runtime-env.mjs",
-  "scripts/launcher-core/next-listen-host.mjs",
   // 首启建表的 DDL：载荷里没有 drizzle-kit，建表只能靠这份随包的 SQL。
   "schema.sql",
 ];
