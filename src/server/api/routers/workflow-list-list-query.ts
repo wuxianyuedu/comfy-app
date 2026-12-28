@@ -158,6 +158,7 @@ export function enrichWorkflowRows({
       taskType: row.taskType,
       modes: parseModesJson(row.modes),
       defaultMode: row.defaultMode ?? null,
+      promptDialect: row.promptDialect ?? null,
       createdAt: row.createdAt,
       /* 走权威读边界：这一列的形状有唯一出处（`WorkflowParamMap`），
        * 路由只负责把它收窄，不在出口再抄一份声明（相关记录）。 */

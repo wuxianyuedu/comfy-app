@@ -92,6 +92,8 @@ export type WorkflowListRow = {
   origin: "disk" | "official" | "cloud";
   /** `paramMap` JSON 列，形状见 `WorkflowParamMap`。 */
   paramMap: WorkflowParamMap | null;
+  /** 模型提示词方言声明（tag / natural / video）；null = 按底模族与任务类型推断。 */
+  promptDialect: string | null;
   /** 分类：有 `sourcePath` 即 disk（原 local），否则按 origin 分 official / cloud；
    *  `"local-pending"` 只出现在「本地待导入」占位行上（`workflow-local-roots` 的
    *  `LocalPendingRow`）。 */

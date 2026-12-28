@@ -66,9 +66,9 @@ describe("generateVideoShot · 表演参考视频", () => {
     }
     expect(input.values.referenceVideos).toEqual([VIDEO]);
     expect(input.values.referenceImages).toBeUndefined();
-    expect(String(input.values.prompt)).toContain("@video_1=performance");
-    expect(String(input.values.prompt)).toContain("这是表演参考，只取神态与动作");
-    expect(String(input.values.prompt)).toContain("不采用背景、机位与服装变化");
+    expect(String(input.values.prompt)).not.toContain("@video_1=performance");
+    expect(String(input.values.prompt)).not.toContain("这是表演参考，只取神态与动作");
+    expect(String(input.values.prompt)).not.toContain("不采用背景、机位与服装变化");
   });
 
   it("口型通道不下发表演参考视频时给可见 warning（不静默）", async () => {

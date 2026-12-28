@@ -380,7 +380,13 @@ describe("advanceRunLoop", () => {
         shots: [shotFixture()],
         rendered: true, // 生图后规划器直接判 done（避开出片等待分支）
       },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
+      {
+        status: "running",
+        approvalMode: "auto",
+        imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
+      },
     );
     await advanceRunLoop(USER, PROJ);
     const row = await readRow();
@@ -417,6 +423,8 @@ describe("advanceRunLoop", () => {
         status: "running",
         approvalMode: "auto",
         imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
         processedShotRev: { a: 0 },
         videoShotRev: { a: 0 }, // 之前处理过 rev0，如今 rev1 → 这是退回后的重出
       },
@@ -549,6 +557,8 @@ describe("advanceRunLoop · 自动评审", () => {
         approvalMode: "auto",
         autoReview: true,
         imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
         processedShotRev: { a: 1 },
         videoShotRev: { a: 1 },
         ...settled(SCRIPT),
@@ -589,6 +599,8 @@ describe("advanceRunLoop · 自动评审", () => {
         approvalMode: "auto",
         autoReview: true,
         imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
         processedShotRev: { a: 1 },
         videoShotRev: { a: 1 },
         ...settled(SCRIPT),

@@ -34,8 +34,11 @@ import {
 } from "~/lib/production/selection-log";
 import { coverageOrderIssues } from "~/lib/workshop/coverage";
 import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import { characterListSchema } from "~/lib/workshop/types";
 import type { Shot } from "~/lib/workshop/types";
+import { compileFilmShotPrompt, resolveVideoPromptDialect } from "./film-prompt-dialect";
+import { coverageClipUrlOf } from "./film-shot-links";
 
 import { appendFilmLog } from "./film-log";
 import { planScriptStoryboard } from "./film-script-storyboard";
@@ -303,6 +306,8 @@ export type CreateFilmFromProjectInput = {
   negativeExtra?: string;
   /** 统一项目 id（proj_*）；镜头取自该项目的 production.shots。 */
   projectId: string;
+  /** 模型提示词方言（显式覆盖；缺省取视频工作流声明 / 按视频任务推断）。 */
+  promptDialect?: PromptDialect;
   /** 只生成指定镜头（逐镜 retake）：缺省 = 全部镜头。 */
   shotIds?: Array<string>;
   size?: unknown;
@@ -400,9 +405,9 @@ export async function createFilmFromProject(
   const parsedCharacters = characterListSchema.safeParse(row?.characters);
   const characters = parsedCharacters.success ? parsedCharacters.data : [];
   const { visualBible, negativeExtra } = await resolveProjectPromptExtras(input, row);
+  const promptDialect = await resolveVideoPromptDialect(input);
 
   const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => {
-    const negative = appendPromptOnce(shot.negativePrompt, negativeExtra);
     /* production.shots 是外部 JSON：历史行可能缺 characterIds；`?? []` 是读侧防御。 */
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部 JSON 的读侧防御
     const characterIds = shot.characterIds ?? [];
@@ -422,20 +427,19 @@ export async function createFilmFromProject(
           : undefined,
       heading: shot.sceneHeading || undefined,
       dialogue: shot.dialogue ?? undefined,
-      prompt: appendPromptOnce(shot.prompt, visualBible),
-      negative: negative || undefined,
+      prompt: compileFilmShotPrompt({
+        characters,
+        characterIds,
+        dialect: promptDialect.dialect,
+        meta: { negativeExtra, visualBible },
+        shot,
+      }),
+      negative: appendPromptOnce(shot.negativePrompt, negativeExtra) || undefined,
       /* 工坊阶段④定稿的镜头图直接接到阶段⑤的首帧输入（ISSUE 5141）。 */
       firstFrame: shot.imageUrl ?? undefined,
       /* 覆盖机位（ISSUE 5297）：引用同一条已成立的基础动作，换机位重拍；
        * 有覆盖来源时优先于普通尾帧接力，两者不叠加。 */
-      coverageFrom: (() => {
-        const from = shot.coverageFromShotId;
-        if (typeof from !== "string" || from === "") {
-          return undefined;
-        }
-        const prev = rawShots.find((candidate) => candidate.id === from);
-        return typeof prev?.clipUrl === "string" && prev.clipUrl !== "" ? prev.clipUrl : undefined;
-      })(),
+      coverageFrom: coverageClipUrlOf(shot, rawShots),
       coveragePreset: shot.coveragePreset ?? undefined,
       segments: shot.segments ?? undefined,
       /* 声音归属：镜头覆写 > 出场角色绑定 > 空绑定（ISSUE 5213）。 */

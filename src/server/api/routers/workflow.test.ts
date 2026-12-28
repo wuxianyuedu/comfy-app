@@ -605,6 +605,31 @@ describe("workflow.update", () => {
     expect(row.modelTags).toEqual([expect.objectContaining({ name: "z-image", userId: "user-a" })]);
   });
 
+  it("promptDialect 可声明 / 清除，并在 workflow.list 下发", async () => {
+    seedWorkflowTemplate(tdb, {
+      id: "wf-dialect",
+      userId: "user-a",
+      name: "Dialect",
+      taskType: "T2I",
+    });
+    const updated = await createCaller(makeCtx()).update({
+      id: "wf-dialect",
+      promptDialect: "tag",
+    });
+    expect(updated.template.promptDialect).toBe("tag");
+    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-dialect")!;
+    expect(row.promptDialect).toBe("tag");
+    const list = await createCaller(makeCtx()).list();
+    expect(withoutBuiltin(list.workflows).find((w) => w.id === "wf-dialect")?.promptDialect).toBe(
+      "tag",
+    );
+    const cleared = await createCaller(makeCtx()).update({
+      id: "wf-dialect",
+      promptDialect: null,
+    });
+    expect(cleared.template.promptDialect).toBeNull();
+  });
+
   it("绑定唯一性：一个工作流只允许一个模型标签（多于一个 → BAD_REQUEST）", async () => {
     seedWorkflowTemplate(tdb, { id: "wf-multi", userId: "user-a", name: "Multi", taskType: "T2I" });
     const err = await errorEnvelope(

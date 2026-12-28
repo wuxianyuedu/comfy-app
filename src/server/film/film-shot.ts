@@ -18,12 +18,10 @@ import {
   lipSyncWorkflowTemplate,
   shouldUseLipSyncChannel,
 } from "~/server/workshop/comfyui";
-import { videoPerformanceAnnotation } from "~/lib/workshop/reference-roles";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 import { resolveFilmFirstFrame } from "./first-frame";
 import { createLipSyncVideoTask } from "./lip-sync-task";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
 import {
   mergeShotWarnings,
   referencePlanOf,
@@ -157,11 +155,6 @@ function performanceVideosOf(
 ): Array<string> {
   const raw = shot.performanceVideos ?? refs.performanceVideos ?? [];
   return raw.filter((url) => typeof url === "string" && url.trim() !== "");
-}
-
-function withPerformanceAnnotation(prompt: string, videos: ReadonlyArray<string>): string {
-  const annotation = videoPerformanceAnnotation(videos.length);
-  return annotation === "" ? prompt : `${prompt}, ${annotation}`;
 }
 
 async function resolveVideoInputImage(opts: {
@@ -381,11 +374,8 @@ export async function generateVideoShot(
   });
   const { duration, fps, frames } = shotTimingOf(params);
   const videoReferences = videoReferencePlanOf(referencePlan.references, tailFrameUrl);
-  const basePrompt = withPerformanceAnnotation(
-    effectiveVideoPrompt(params, shot.prompt),
-    performanceVideos,
-  );
-  const effectivePrompt = appendPromptOnce(basePrompt, videoReferences.annotation);
+  /* 参考注解 / 表演参考注解不进模型提示词（职责已在 referenceImages 参数位，ISSUE 7622）。 */
+  const effectivePrompt = effectiveVideoPrompt(params, shot.prompt);
   const generated = await submitVideoByChannel({
     audioPath,
     duration,

@@ -293,7 +293,7 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     expect(mockedApiGenerateImage).not.toHaveBeenCalled();
   });
 
-  it("本地工作流：请求 prompt 带参考图职责注解，与自主 run 同源", async () => {
+  it("本地工作流：请求 prompt 为按方言编译的模型提示词，参考注解不进 prompt", async () => {
     const user = userEvent.setup();
     renderStudio({
       selection: { mode: "T2I", model: "wf::wf-1" },
@@ -321,9 +321,11 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     await user.click(screen.getByRole("button", { name: "生成此镜头" }));
     await expect.poll(() => mockedStart).toHaveBeenCalled();
     expect(mockedBuild.mock.calls[0]?.[1]).toMatchObject({
-      prompt: "a cat, @image_1=background，不采用图中人物、前景物件与原有构图",
       referenceImages: ["ref-a.png"],
     });
+    const sentPrompt = String(mockedBuild.mock.calls[0]?.[1]?.prompt ?? "");
+    expect(sentPrompt).not.toContain("@image_1=background");
+    expect(sentPrompt).not.toContain("画幅 |");
   });
 
   it("本地工作流：按出场顺序传全部角色 LoRA，并提示槽位截断 warnings", async () => {
@@ -370,7 +372,7 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     expect(mockedStart).not.toHaveBeenCalled();
   });
 
-  it("远端 I2I 超过 8 张：只发前 8 张，注解只描述前 8 张并提示被忽略的参考图", async () => {
+  it("远端 I2I 超过 8 张：只发前 8 张，参考注解不进 prompt 并提示被忽略的参考图", async () => {
     const user = userEvent.setup();
     const images = Array.from({ length: 10 }, (_, i) => `https://example.com/i${i + 1}.png`);
     const { onNotice } = renderStudio({
@@ -383,7 +385,7 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     await expect.poll(() => mockedApiGenerateImage).toHaveBeenCalled();
     const request = mockedApiGenerateImage.mock.calls[0]?.[0];
     expect(request).toMatchObject({ mode: "I2I", images: images.slice(0, 8) });
-    expect(String(request?.prompt)).toContain("@image_8=identity");
+    expect(String(request?.prompt)).not.toContain("@image_8=identity");
     expect(String(request?.prompt)).not.toContain("@image_9");
     await expect
       .poll(() => onNotice)

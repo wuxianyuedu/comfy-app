@@ -296,6 +296,10 @@ const characterBaseSchema = z.object({
   ageGender: z.string().default(""), // 年龄/性别
   appearance: z.string().default(""), // 外貌特征
   costume: z.string().default(""), // 服装
+  /** 英文外貌描述（拆镜 / 角色提取阶段与中文 `appearance` 同时产出，给模型用）。 */
+  appearanceEn: z.string().optional(),
+  /** 英文服装描述（与中文 `costume` 同时产出，给模型用）。 */
+  costumeEn: z.string().optional(),
   personality: z.string().default(""), // 性格
   temperament: z.string().default(""), // 气质
   styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
@@ -391,6 +395,8 @@ const shotBaseSchema = z.object({
     .transform((value) => normalizeCameraMove(value))
     .optional(),
   description: z.string().default(""), // 画面描述
+  /** 英文画面描述（拆镜阶段与中文 `description` 同时产出，给模型用；不含画幅/声音/参考/避免/台词）。 */
+  descriptionEn: z.string().optional(),
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
   negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色

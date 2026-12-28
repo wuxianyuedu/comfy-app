@@ -22,6 +22,8 @@ export const workflowTemplate = sqliteTable(
     taskType: text("taskType").notNull().default("TXT2IMG"),
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
+    /** 模型提示词方言声明（tag / natural / video）；null = 按底模族与任务类型推断。 */
+    promptDialect: text("promptDialect"),
     origin: text("origin").notNull().default("cloud"),
     /* 启用态（#5676）：停用行不进 workflow.list、拒绝执行；默认 true（存量自动启用）。 */
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),

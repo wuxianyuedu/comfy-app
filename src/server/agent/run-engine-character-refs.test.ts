@@ -210,7 +210,13 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
         ],
         rendered: true,
       },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
+      {
+        status: "running",
+        approvalMode: "auto",
+        imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
+      },
     );
     await advanceRunLoop(USER, PROJ);
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(1);
@@ -238,7 +244,13 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
           },
         ],
       },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
+      {
+        status: "running",
+        approvalMode: "auto",
+        imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
+      },
     );
     await advanceRunLoop(USER, PROJ);
     expect(synthesizeFirstFrame).not.toHaveBeenCalled();
@@ -264,7 +276,13 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
         ],
         rendered: true,
       },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
+      {
+        status: "running",
+        approvalMode: "auto",
+        imageWorkflowId: "wf-img",
+        characterRefsDone: true,
+        characterThreeViewsDone: true,
+      },
     );
     await advanceRunLoop(USER, PROJ);
     expect(synthesizeFirstFrame).not.toHaveBeenCalled();
