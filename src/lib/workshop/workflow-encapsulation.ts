@@ -49,7 +49,6 @@ export {
 import { toContractValues } from "./workflow-encapsulation-contract-values";
 import type { EncapsulatedInputs, WorkshopExposedValues } from "./workflow-encapsulation-types";
 
-export { negativeAsPositiveText } from "./workflow-encapsulation-duration";
 export type {
   WorkshopExposedValues,
   SizeSpecValue,
