@@ -105,6 +105,68 @@ describe("会话桥：create / update / get 与界面同一份真值", () => {
     expect(prod[0]).toBeTruthy();
   });
 
+  it("createSession 的 type / tone / logline 落进 production 且 getSession 读回一致", async () => {
+    const { sessionId } = await repo.createSession({
+      idea: "少女剑士在雨夜道场决战",
+      logline: "少女剑士在雨夜道场决战的六十秒短片",
+      title: "雨夜道场",
+      tone: "热血",
+      type: "animation",
+    });
+    const state = await repo.getSession(sessionId);
+    expect(state?.meta).toMatchObject({
+      title: "雨夜道场",
+      type: "animation",
+      tone: "热血",
+      logline: "少女剑士在雨夜道场决战的六十秒短片",
+    });
+    const rows = await workshopDb
+      .select()
+      .from(workshopSession)
+      .where(eq(workshopSession.id, sessionId));
+    const prodId = rows[0]?.projectId;
+    if (prodId === undefined || prodId === null) {
+      throw new Error("绑定失败：会话行没有 projectId");
+    }
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    expect(prod[0]).toMatchObject({
+      title: "雨夜道场",
+      type: "animation",
+      tone: "热血",
+      logline: "少女剑士在雨夜道场决战的六十秒短片",
+    });
+  });
+
+  it("createSession 绑定既有项目时只 patch 显式给出的元信息字段", async () => {
+    seedProject(tdb, { id: "proj_existing", name: "既有项目", userId: "user-a" });
+    await workshopDb.insert(production).values({
+      id: "proj_existing",
+      logline: "原梗概",
+      title: "既有项目",
+      tone: "原基调",
+      type: "short_video",
+      userId: "user-a",
+    });
+    const { sessionId } = await repo.createSession({
+      projectId: "proj_existing",
+      tone: "热血",
+      type: "animation",
+    });
+    const state = await repo.getSession(sessionId);
+    expect(state?.meta).toMatchObject({
+      title: "既有项目",
+      type: "animation",
+      tone: "热血",
+      logline: "原梗概",
+    });
+  });
+
+  it("createSession 对词表外的 type 报错且不建会话 / 项目", async () => {
+    await expect(repo.createSession({ type: "movie" })).rejects.toThrow(/项目类型无效.*movie/);
+    expect((await workshopDb.select().from(workshopSession)).length).toBe(0);
+    expect((await workshopDb.select().from(production)).length).toBe(0);
+  });
+
   it("AI 写 → production 与会话行镜像一致；界面直改 production → AI 下一次 get 读到", async () => {
     const { sessionId } = await repo.createSession({ title: "双向" });
     await repo.updateState(sessionId, {
