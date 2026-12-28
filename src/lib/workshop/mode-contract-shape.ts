@@ -143,7 +143,7 @@ export type ModeContract = {
    *  用 `undefined` 而不是空数组表达「没配过」：内置默认（提示词）与「用户
    *  主动清空了必备口」是两个不同的状态，用空数组一锅端会让「我明明取消勾选了」
    *  与「我还没配过」读起来一样。 */
-  required?: ModeContractRequired;
+  required?: ModeContractRequired | undefined;
   /** 种子口的「控件后行为」四态（fixed / increment / decrement / random，ISSUE #6514）。
    *
    *  一种模式只有一个 seed 口，所以四态挂在契约级而不是逐口存。它是**模式级默认**：
@@ -171,7 +171,7 @@ export function builtInRequiredInputs(
  *  断言类型没有意义 —— 非契约 id 本来就落不进必备判据（会被 `inputs` 过滤掉）。 */
 export function requiredInputsFor(contract: {
   inputs: ReadonlyArray<string>;
-  required?: ReadonlyArray<string>;
+  required?: ReadonlyArray<string> | undefined;
 }): ModeContractRequired {
   const source =
     contract.required ??

@@ -38,7 +38,9 @@ export const SLOW_QUERY_SQL_MAX_CHARS = 500;
  * - absence uses the default. Production enabling is a separate decision made
  *   by the DB proxy, not by this function.
  */
-export function resolveSlowQueryThreshold(input: { slowQueryMs?: string } | undefined): number {
+export function resolveSlowQueryThreshold(
+  input: { slowQueryMs?: string | undefined } | undefined,
+): number {
   const raw = input?.slowQueryMs;
   if (raw === undefined) {
     return DEFAULT_SLOW_QUERY_MS;
@@ -57,7 +59,7 @@ export function resolveSlowQueryThreshold(input: { slowQueryMs?: string } | unde
  * explicit `0` always disables. Mirrors the perf-runtime collector semantics.
  */
 export function resolveDbSlowQueryEnabled(input: {
-  collectFlag?: string;
+  collectFlag?: string | undefined;
   nodeEnv?: string;
 }): boolean {
   const flag = (input.collectFlag ?? "").trim();
@@ -95,7 +97,7 @@ export function makeSlowQueryRecord(input: {
   caller: string;
   durationMs: number;
   sql: string;
-  sqlMaxChars?: number;
+  sqlMaxChars?: number | undefined;
 }): DbSlowQueryRecord {
   return {
     kind: "db-slow-query",

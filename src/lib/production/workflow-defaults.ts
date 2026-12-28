@@ -86,7 +86,7 @@ function pickWorkflow(
 export function resolveRunWorkflowSelection(args: {
   current: { imageWorkflowId: string; videoWorkflowId: string };
   defaults: ProjectWorkflowDefaults;
-  input: { imageWorkflowId?: string; videoWorkflowId?: string };
+  input: { imageWorkflowId?: string | undefined; videoWorkflowId?: string | undefined };
 }): RunWorkflowSelection {
   const image = pickWorkflow(
     args.input.imageWorkflowId,

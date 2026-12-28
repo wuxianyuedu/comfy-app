@@ -37,7 +37,7 @@ export type Job = {
   outputNodeIds?: Array<string>;
 
   /** 执行前注入到原始 JSON 里的画布 `workflowInputs`。 */
-  overrides?: Array<RawWorkflowOverride>;
+  overrides?: Array<RawWorkflowOverride> | undefined;
 
   /** API 格式的图，走 `executeViaComfyCli` 的**非 RAW 那条分支**
    *  （`executor-cli.ts` 里 `applyApiOverrides(prompt, overrides)` → 收拾图 → 直接提交）。

@@ -100,7 +100,7 @@ export type StrictCanvasNodeData = {
   mediaKind?: "image" | "video";
 
   /** 上传素材（图片 / 影片）的原始文件名，显示在卡片头部。 */
-  mediaName?: string;
+  mediaName?: string | undefined;
 
   /** `/api/upload` 产出的 ComfyUI input 目录文件名
    * （它已经可以直接当 LoadImage / LoadVideo 的输入源）。 */
@@ -124,7 +124,7 @@ export type StrictCanvasNodeData = {
   prompt: string;
 
   resultMediaType?: string;
-  resultPath?: string;
+  resultPath?: string | undefined;
 
   scriptText?: string;
   seed: string;
@@ -150,7 +150,7 @@ export type StrictCanvasNodeData = {
   status: "idle" | "running" | "done" | "error";
   steps: number;
   // 结果
-  taskId?: string;
+  taskId?: string | undefined;
   // script node
   theme: string;
   // 链路串联：这个 inputImage 是从哪个上游节点自动喂进来的（节点 id）

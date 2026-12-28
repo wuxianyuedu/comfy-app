@@ -25,11 +25,11 @@ import { requestUrlForFormat, type LlmApiFormat } from "./provider-types";
 import type { LLMContentPart, LLMMessage, LLMTool } from "./types";
 
 export type ChatRequestInput = {
-  apiKey?: string | null;
+  apiKey?: string | null | undefined;
   baseUrl: string;
   /** 模型级透传字段（#3626）：厂商特有 JSON 字段（如 `extra_body.response_format`），
    *  落在请求 body **最后** —— 覆盖运行时的默认组装。已在写入侧校验为 JSON 对象。 */
-  extraBody?: Record<string, unknown>;
+  extraBody?: Record<string, unknown> | undefined;
   /** 本次调用的接口格式（由命中的供应商决定）。 */
   format: LlmApiFormat;
   /** 本地 Ollama：只有 chat-completions 这一支有区别（图块进 `images` 字段）。 */
@@ -38,10 +38,10 @@ export type ChatRequestInput = {
   messages: Array<LLMMessage>;
   model: string;
   /** 结构化输出：只对 chat-completions / responses 生效。 */
-  responseFormatJson?: boolean;
+  responseFormatJson?: boolean | undefined;
   stream: boolean;
   temperature: number;
-  tools?: Array<LLMTool>;
+  tools?: Array<LLMTool> | undefined;
 };
 
 /** 上游请求地址：版本段与动作路径的拼装唯一出处是 `requestUrlForFormat`

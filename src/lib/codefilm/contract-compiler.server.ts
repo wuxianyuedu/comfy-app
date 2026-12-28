@@ -20,7 +20,7 @@ const log = createLogger("codefilm:compiler");
 const MAX_COMPILE_ATTEMPTS = 3;
 
 export type CompileContractInput = {
-  meta?: { title?: string; tone?: string };
+  meta?: { title?: string; tone?: string } | undefined;
   /** 剧本文本或灵感梗概（与工坊剧本阶段同源）。 */
   scriptMarkdown: string;
   signal?: AbortSignal;

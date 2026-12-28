@@ -34,7 +34,12 @@ const ardotNode: CanvasNodeType = {
 
 /** 出边最小形状：传播逻辑只读 target / targetHandle。 */
 function edge(target: string, targetHandle?: string): Edge {
-  return { id: `e-${target}`, source: "s", target, targetHandle };
+  return {
+    id: `e-${target}`,
+    source: "s",
+    target,
+    ...(targetHandle === undefined ? {} : { targetHandle }),
+  };
 }
 
 describe("makeNodeId", () => {

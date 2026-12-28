@@ -20,27 +20,27 @@ export type LifecycleGlobal = {
   autoStartFailed?: boolean;
   /** 最近一次自动启动失败的 detail：重试被拦时原样回报，让队列任务仍能看到
    *  「上次为什么失败」，而不是只收到一句泛泛的「已跳过」。 */
-  autoStartFailureDetail?: string;
-  child?: ReturnType<typeof spawn>;
+  autoStartFailureDetail?: string | undefined;
+  child?: ReturnType<typeof spawn> | undefined;
   /** 当前 `child` 是否以 detached 方式拉起（= POSIX 下的进程组组长）。
    *  keepAlive 走 `spawn({detached:true})`，bound 是普通 spawn —— 回收时
    *  「能不能杀进程组」全看这个标记，判错不报错、只静默留孤儿（见
    *  kill-process-tree 的实测对照）。 */
-  childDetached?: boolean;
+  childDetached?: boolean | undefined;
   /** 用户手动点了「关闭 ComfyUI」：此后自动启动路径（WS 重连 / 状态轮询触发的
    *  ensureComfyUiReady）不再自动拉起，直到用户手动点「启动 ComfyUI」或
    *  重新开启自动启动。解决「关闭后切个页签 ComfyUI 又被重连循环拉起」的困惑。 */
   manualStop?: boolean;
   /** 最近一次**探明**「没在跑」的时刻（毫秒）：结论可信度高于任何在途探测，
    *  见 COMFY_NOT_RUNNING_HOLD_MS。 */
-  notRunningAt?: number;
-  starting?: Promise<EnsureResult>;
+  notRunningAt?: number | undefined;
+  starting?: Promise<EnsureResult> | undefined;
   /** 最近一次「拉起流程进行中」的时刻（毫秒）：设置页状态行在窗口内不落
    *  「未运行」。见 COMFY_STARTING_WINDOW_MS。 */
-  startingAt?: number;
+  startingAt?: number | undefined;
   /** 「关闭中」窗口的开始时刻（毫秒）：设置页在窗口内显示关闭进行态，
    *  进程树确认退出后清零。 */
-  stoppingAt?: number;
+  stoppingAt?: number | undefined;
   /** 用户点了「关闭 ComfyUI」：启动等待循环见到它就中止，不再报「秒退」。 */
   stopRequested?: boolean;
 };
@@ -173,8 +173,8 @@ export function isTerminalAutoStartFailure(detail: string): boolean {
 export const COMFY_STATUS_TTL_MS = 10_000;
 
 export type StatusCacheGlobal = {
-  entry?: { at: number; status: ComfyUiStatus };
-  inflight?: Promise<ComfyUiStatus>;
+  entry?: { at: number; status: ComfyUiStatus } | undefined;
+  inflight?: Promise<ComfyUiStatus> | undefined;
 };
 
 declare global {

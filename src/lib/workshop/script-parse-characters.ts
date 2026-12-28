@@ -17,10 +17,10 @@ export type ParsedCharacterDraft = {
   costumeEn?: string;
   name: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  params?: Record<string, unknown>;
+  params?: Record<string, unknown> | undefined;
   personality: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  skillSlug?: string;
+  skillSlug?: string | undefined;
   styleTags: Array<string>;
   temperament: string;
 };

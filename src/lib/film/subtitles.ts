@@ -124,7 +124,7 @@ export function buildSubtitleForceStyle(preset: SubtitleStylePreset): string {
 }
 
 /** 字幕文本的唯一取法：只认镜头台词；空白 / 缺省就是没有字幕。 */
-export function subtitleTextOf(shot: { dialogue?: string | null }): string {
+export function subtitleTextOf(shot: { dialogue?: string | null | undefined }): string {
   return typeof shot.dialogue === "string" ? shot.dialogue.trim() : "";
 }
 
@@ -253,9 +253,9 @@ function alignSentencesByWords(
 
 /** 单镜字幕：一句台词一条，时间轴按词轴对齐或按句长在镜长内分配。 */
 export function buildSubtitleCuesForShot(input: {
-  dialogue?: string | null;
+  dialogue?: string | null | undefined;
   duration: number;
-  words?: ReadonlyArray<SubtitleWordTiming>;
+  words?: ReadonlyArray<SubtitleWordTiming> | undefined;
 }): Array<SubtitleCue> {
   const duration = Number.isFinite(input.duration) && input.duration > 0 ? input.duration : 0;
   const sentences = splitDialogueSentences(subtitleTextOf({ dialogue: input.dialogue }));

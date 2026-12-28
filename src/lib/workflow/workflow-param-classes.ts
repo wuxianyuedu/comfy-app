@@ -386,7 +386,7 @@ export type ParamOutputPort = {
    *
    *  芯片不显示它 —— 只用来在行 title 里补一句「落到的那一行其实是 IMAGEUPLOAD」，
    *  免得「类型不同」这件事在界面上彻底查不到。 */
-  targetType?: string;
+  targetType?: string | undefined;
   /** **这个对外口自己的**声明类型（大写，如 STRING / IMAGE / COMBO）。
    *
    *  **恒不随落点变**：卡片上的芯片说的是「这个口对外是什么」，不是「它现在落到

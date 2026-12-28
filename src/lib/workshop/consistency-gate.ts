@@ -104,8 +104,8 @@ export function checkDeclaredAnchors(
 export function evaluateConsistency(
   input: unknown,
   options: {
-    embeddings?: EmbeddingAvailability;
-    thresholds?: Partial<ConsistencyThresholds>;
+    embeddings?: EmbeddingAvailability | undefined;
+    thresholds?: Partial<ConsistencyThresholds> | undefined;
   } = {},
 ): QcReport<ConsistencyCode> {
   const r = normalizeConsistencyReading(input);

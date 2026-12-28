@@ -48,7 +48,7 @@ export type ProductionPushResult = "written" | "stale" | "failed";
 export type ProductionData = ProductionPayload & {
   /** 服务端这一行的版本时刻（ISO 串，`production.updatedAt` 原值，#5221 / #5147）。
    *  自动保存把它当 `ifUpdatedAt` 带回去，服务端据此做乐观并发（CAS）。 */
-  updatedAt?: string;
+  updatedAt?: string | undefined;
 };
 
 /** 服务端时间戳 → ISO 串：`undefined` / 非法值不参与 CAS。 */
@@ -99,7 +99,7 @@ function normalizeProductionData(raw: Record<string, unknown>): ProductionData {
 export async function pushProduction(
   projectId: string,
   payload: ProductionWrite,
-  opts: { expectedUpdatedAt?: string; onStale?: () => void } = {},
+  opts: { expectedUpdatedAt?: string | undefined; onStale?: () => void } = {},
 ): Promise<ProductionPushResult> {
   if (!projectId) {
     return "failed";
