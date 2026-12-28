@@ -37,14 +37,18 @@ export function buildCreateSessionCall(opts) {
   };
 }
 
-/** 解 MCP tools/call 回包里的 {sessionId, projectId}；缺 projectId 即报错，不把 null 喂给 CLI。
+/** 建会话这一步的失败（工具报错 / 回包形状不对）：带类型抛出，`--json` 的失败归因据此给 MCP_ERROR，不解析报错文本。 */
+export class McpFailure extends Error {}
+
+/**
+ * 解 MCP tools/call 回包里的 {sessionId, projectId}；缺 projectId 即报错，不把 null 喂给 CLI。
  * 全程用 `in` 守卫逐层收窄（外部 HTTP 回包是运行时数据），不做类型断言。
  * @param {unknown} payload @returns {{sessionId:string; projectId:string}} */
 export function parseCreateSessionResult(payload) {
   const root = typeof payload === "object" && payload !== null ? payload : null;
   const error = root !== null && "error" in root ? root.error : null;
   if (error !== null && typeof error === "object" && "message" in error) {
-    throw new Error(`MCP 建会话失败：${String(error.message ?? "未知错误")}`);
+    throw new McpFailure(`MCP 建会话失败：${String(error.message ?? "未知错误")}`);
   }
   const result = root !== null && "result" in root ? root.result : null;
   const isError =
@@ -68,20 +72,20 @@ export function parseCreateSessionResult(payload) {
     }
   }
   if (isError === true) {
-    throw new Error(`MCP 建会话失败：${text}`);
+    throw new McpFailure(`MCP 建会话失败：${text}`);
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error("MCP 建会话回包不是合法 JSON，无法交接给 CLI");
+    throw new McpFailure("MCP 建会话回包不是合法 JSON，无法交接给 CLI");
   }
   const projectId =
     parsed !== null && typeof parsed === "object" && "projectId" in parsed
       ? parsed.projectId
       : null;
   if (typeof projectId !== "string" || projectId === "") {
-    throw new Error("MCP 建会话回包缺 projectId，无法交接给 CLI");
+    throw new McpFailure("MCP 建会话回包缺 projectId，无法交接给 CLI");
   }
   const sessionId =
     parsed !== null && typeof parsed === "object" && "sessionId" in parsed
@@ -90,25 +94,48 @@ export function parseCreateSessionResult(payload) {
   return { sessionId: typeof sessionId === "string" ? sessionId : "", projectId };
 }
 
-/** 把 project.list 的 superjson 回包排成 CLI 文本（界面项目列表的同一份行）。
- * @param {unknown} payload @returns {string} */
-export function formatProjectList(payload) {
+/**
+ * project.list 的一行：`id` / `name` 缺失记 `-`（与人读文本同一口径）；`updatedAt` 保留
+ * 应用回包的原值（字符串或毫秒数），缺失或形状不对记 null。
+ * @typedef {{ id: string; name: string; updatedAt: string | number | null }} ProjectRow
+ */
+
+/**
+ * 解 project.list 的 superjson 回包成行数组（`--list-projects --json` 的 `projects` 字段，
+ * run.* 回 412 后核对项目 id 也靠它）。信封里没有数组时返回空数组，由调用方决定怎么报。
+ * @param {unknown} payload @returns {ProjectRow[]} */
+export function parseProjectList(payload) {
   const root = typeof payload === "object" && payload !== null ? payload : null;
   const result = root !== null && "result" in root ? root.result : null;
   const data =
     result !== null && typeof result === "object" && "data" in result ? result.data : null;
   const rows = data !== null && typeof data === "object" && "json" in data ? data.json : null;
   if (!Array.isArray(rows)) {
-    return "";
+    return [];
   }
-  return rows
+  return rows.map((row) => {
+    const r = typeof row === "object" && row !== null ? row : null;
+    const id = r !== null && "id" in r && typeof r.id === "string" ? r.id : "-";
+    const name = r !== null && "name" in r && typeof r.name === "string" ? r.name : "-";
+    const updated = r !== null && "updatedAt" in r ? r.updatedAt : null;
+    const updatedAt =
+      typeof updated === "string" || (typeof updated === "number" && Number.isFinite(updated))
+        ? updated
+        : null;
+    return { id, name, updatedAt };
+  });
+}
+
+/** 把 project.list 的 superjson 回包排成 CLI 文本（界面项目列表的同一份行）：id / 名称 / 更新日期。
+ * @param {unknown} payload @returns {string} */
+export function formatProjectList(payload) {
+  return parseProjectList(payload)
     .map((row) => {
-      const r = typeof row === "object" && row !== null ? row : null;
-      const id = r !== null && "id" in r && typeof r.id === "string" ? r.id : "-";
-      const name = r !== null && "name" in r && typeof r.name === "string" ? r.name : "-";
-      const updated = r !== null && "updatedAt" in r ? r.updatedAt : null;
-      const when = typeof updated === "string" ? updated.slice(0, 10) : String(updated ?? "-");
-      return `${id}  ${name}  ${when}`;
+      const when =
+        typeof row.updatedAt === "string"
+          ? row.updatedAt.slice(0, 10)
+          : String(row.updatedAt ?? "-");
+      return `${row.id}  ${row.name}  ${when}`;
     })
     .join("\n");
 }
