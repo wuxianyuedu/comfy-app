@@ -30,7 +30,7 @@ export const DataLocationSection = () => {
       <p className="text-ink-soft mb-3 text-xs leading-relaxed">
         每一类数据存在哪儿、迁移时怎么搬；徽标上的图标就是它的存放位置类别。
       </p>
-      <DataLocationOverview format={format} />
+      <DataLocationOverview {...(format === undefined ? {} : { format })} />
     </SettingsCard>
   );
 };

@@ -27,10 +27,10 @@ function paramString(params: Record<string, unknown>, key: string): string {
 }
 
 export function referencePlanOf(input: {
-  characterIds?: ReadonlyArray<string>;
-  characters?: ReadonlyArray<unknown>;
+  characterIds?: ReadonlyArray<string> | undefined;
+  characters?: ReadonlyArray<unknown> | undefined;
   params: Record<string, unknown>;
-  referenceImages?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string> | undefined;
   referenceRoles?: unknown;
 }): {
   annotation: string;
@@ -60,7 +60,7 @@ export function referencePlanOf(input: {
 }
 
 export function seedOfShot(
-  shot: { sceneHeading?: string; sceneId?: string },
+  shot: { sceneHeading?: string | undefined; sceneId?: string | undefined },
   params: Record<string, unknown>,
   characterIds: ReadonlyArray<string>,
 ): number {
@@ -97,11 +97,11 @@ export function videoReferencePlanOf(
 }
 
 export async function resolveRelayInput(opts: {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
+  currentShotId?: string | null | undefined;
+  currentShotRowId?: string | null | undefined;
+  filmId?: string | null | undefined;
   params: Record<string, unknown>;
-}): Promise<{ notice?: string; tailFrameUrl?: string }> {
+}): Promise<{ notice?: string | undefined; tailFrameUrl?: string | undefined }> {
   const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
   if (coverageFrom !== "") {
     const tail = await extractTailFrameUrl(coverageFrom);
@@ -158,12 +158,12 @@ export function mergeShotWarnings(
 
 export async function synthesizeFirstFrameForShot(opts: {
   imageWorkflowId: string;
-  loras?: ReadonlyArray<CharacterLora>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   referenceAnnotation: string;
   referenceImages: ReadonlyArray<string>;
-  relay: { notice?: string; tailFrameUrl?: string };
+  relay: { notice?: string | undefined; tailFrameUrl?: string | undefined };
   seed: number;
-  shot: { negative?: string | null; prompt: string };
+  shot: { negative?: string | null | undefined; prompt: string };
   size: Parameters<typeof synthesizeFirstFrame>[0]["size"];
   userId: string;
 }): Promise<{

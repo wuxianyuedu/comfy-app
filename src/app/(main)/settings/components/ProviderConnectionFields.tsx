@@ -21,6 +21,10 @@ import type { ProviderView } from "../hooks/use-settings-providers";
 /** 一次探测的展示态（供应商级）：成功 / 失败两种，文案由服务端归因后给出。 */
 export type ProviderProbeMsg = { kind: "ok" | "err"; text: string } | null;
 
+function formErrorOf(error: string | undefined): string | null {
+  return error ?? null;
+}
+
 export const ProviderConnectionFields = ({
   error,
   errors,
@@ -66,7 +70,7 @@ export const ProviderConnectionFields = ({
     <div className="border-border dark:border-ink/40 mb-4 rounded-xl border p-3">
       <FormField
         className="mb-3"
-        error={errors.name}
+        error={formErrorOf(errors.name)}
         id="provider-detail-name"
         label="名称"
         required
@@ -86,7 +90,7 @@ export const ProviderConnectionFields = ({
 
       <FormField
         className="mb-3"
-        error={errors.baseUrl}
+        error={formErrorOf(errors.baseUrl)}
         hint="填到域名或路径前缀为止，不带 /v1（如 https://api.example.com）；版本段与动作路径由应用按接口格式自动拼接"
         id="provider-detail-base-url"
         label="Base URL"

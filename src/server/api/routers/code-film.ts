@@ -169,7 +169,18 @@ export const codeFilmRouter = createTRPCRouter({
     )
     .mutation(async ({ input }) => {
       try {
-        return await compileContract(input);
+        return await compileContract({
+          scriptMarkdown: input.scriptMarkdown,
+          ...(input.meta === undefined
+            ? {}
+            : {
+                meta: {
+                  ...(input.meta.title === undefined ? {} : { title: input.meta.title }),
+                  ...(input.meta.tone === undefined ? {} : { tone: input.meta.tone }),
+                },
+              }),
+          ...(input.targetShots === undefined ? {} : { targetShots: input.targetShots }),
+        });
       } catch (error) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -291,7 +302,7 @@ export const codeFilmRouter = createTRPCRouter({
       }
       return codeFilmRepository.saveForUser(ctx.user.id, input.id, {
         contract,
-        projectId: input.projectId,
+        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
         title: input.title,
       });
     }),

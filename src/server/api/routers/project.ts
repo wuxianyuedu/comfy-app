@@ -146,10 +146,12 @@ export const projectRouter = createTRPCRouter({
         ? normalizeProjectWorkflowDefaults(existing.workflowDefaults)
         : { ...EMPTY_WORKFLOW_DEFAULTS };
       const defaults = mergeWorkflowDefaults(current, {
-        imageWorkflowId: input.imageWorkflowId,
-        lipSyncWorkflowId: input.lipSyncWorkflowId,
-        ttsWorkflowId: input.ttsWorkflowId,
-        videoWorkflowId: input.videoWorkflowId,
+        ...(input.imageWorkflowId === undefined ? {} : { imageWorkflowId: input.imageWorkflowId }),
+        ...(input.lipSyncWorkflowId === undefined
+          ? {}
+          : { lipSyncWorkflowId: input.lipSyncWorkflowId }),
+        ...(input.ttsWorkflowId === undefined ? {} : { ttsWorkflowId: input.ttsWorkflowId }),
+        ...(input.videoWorkflowId === undefined ? {} : { videoWorkflowId: input.videoWorkflowId }),
       });
       await productionRepository.upsertForUser(ctx.user.id, {
         id: input.projectId,
@@ -194,10 +196,10 @@ export const projectRouter = createTRPCRouter({
         ? normalizeFilmOutputSpec(existing.output)
         : { ...DEFAULT_FILM_OUTPUT_SPEC };
       const output = mergeFilmOutputSpec(current, {
-        clarity: input.clarity,
-        fps: input.fps,
-        ratio: input.ratio,
-        upscaleToTarget: input.upscaleToTarget,
+        ...(input.clarity === undefined ? {} : { clarity: input.clarity }),
+        ...(input.fps === undefined ? {} : { fps: input.fps }),
+        ...(input.ratio === undefined ? {} : { ratio: input.ratio }),
+        ...(input.upscaleToTarget === undefined ? {} : { upscaleToTarget: input.upscaleToTarget }),
       });
       await productionRepository.upsertForUser(ctx.user.id, {
         id: input.projectId,

@@ -46,8 +46,8 @@ export async function runComposeWithAudio(
   filmId: string,
   options: {
     audio?: WorkshopComposeInput["audio"];
-    encodeProfile?: FilmEncodeProfileId;
-    interpolate?: boolean;
+    encodeProfile?: FilmEncodeProfileId | undefined;
+    interpolate?: boolean | undefined;
   } = {},
 ): Promise<Awaited<ReturnType<typeof composeFilm>>> {
   const { audio, encodeProfile, interpolate } = options;

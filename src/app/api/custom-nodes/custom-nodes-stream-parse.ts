@@ -60,7 +60,7 @@ export function streamParse(
       };
       guard = createStreamChildGuard({
         label: "自定义节点解析",
-        signal,
+        ...(signal === undefined ? {} : { signal }),
         onGiveUp: (reason) => {
           if (state.closed) {
             return;

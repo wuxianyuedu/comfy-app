@@ -42,7 +42,7 @@ async function allSegmentsHaveAudio(segPaths: ReadonlyArray<string>): Promise<bo
 
 type MergeGroupArgs = {
   durations: ReadonlyArray<number>;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   indexes: ReadonlyArray<number>;
   segPaths: ReadonlyArray<string>;
   tmpDir: string;
@@ -96,7 +96,7 @@ function concatList(files: ReadonlyArray<string>): string {
 }
 
 async function runConcat(args: {
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   listPath: string;
   out: string;
   tmpDir: string;
@@ -118,7 +118,7 @@ async function runConcat(args: {
 /** 拼装全部已归一化镜头，返回成片拼接阶段的输出路径。 */
 export async function assembleFilmClips(args: {
   durations: ReadonlyArray<number>;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   segPaths: ReadonlyArray<string>;
   tmpDir: string;
   transitions: ReadonlyArray<Transition>;

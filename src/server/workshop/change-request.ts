@@ -10,7 +10,7 @@ import { resolveOwnerUserId } from "./production-bridge";
 export async function approvePendingChangesForWorkshop(input: {
   decidedBy: string;
   projectId: string;
-  runId?: string;
+  runId?: string | undefined;
   userId: string;
 }): Promise<number> {
   return workshopDb.transaction(

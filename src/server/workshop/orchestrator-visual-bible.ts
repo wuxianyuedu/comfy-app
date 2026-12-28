@@ -20,13 +20,17 @@ import type { WorkshopSessionState } from "./types";
 
 export const VISUAL_BIBLE_ASSET_NAME = "视觉圣经";
 
-export type MetaPatch = Partial<
-  Pick<ProjectMeta, "title" | "tone" | "logline" | "visualBible" | "negativeExtra">
-> & { type?: string };
+export type MetaPatch = {
+  [K in "title" | "tone" | "logline" | "visualBible" | "negativeExtra"]?:
+    | ProjectMeta[K]
+    | undefined;
+} & { type?: string | undefined };
 
-type NormalizedMetaPatch = Partial<
-  Pick<ProjectMeta, "title" | "type" | "tone" | "logline" | "visualBible" | "negativeExtra">
->;
+type NormalizedMetaPatch = {
+  [K in "title" | "type" | "tone" | "logline" | "visualBible" | "negativeExtra"]?:
+    | ProjectMeta[K]
+    | undefined;
+};
 
 function normalizeMetaPatch(patch: MetaPatch): NormalizedMetaPatch {
   const { type, ...rest } = patch;
@@ -35,7 +39,15 @@ function normalizeMetaPatch(patch: MetaPatch): NormalizedMetaPatch {
 
 /** 把元信息补丁并进会话状态；写视觉圣经 / 负面清单时重算角色与镜头提示词。 */
 export function applyMetaPatch(state: WorkshopSessionState, patch: NormalizedMetaPatch): boolean {
-  state.meta = { ...state.meta, ...patch };
+  state.meta = {
+    ...state.meta,
+    ...(patch.title === undefined ? {} : { title: patch.title }),
+    ...(patch.type === undefined ? {} : { type: patch.type }),
+    ...(patch.tone === undefined ? {} : { tone: patch.tone }),
+    ...(patch.logline === undefined ? {} : { logline: patch.logline }),
+    ...(patch.visualBible === undefined ? {} : { visualBible: patch.visualBible }),
+    ...(patch.negativeExtra === undefined ? {} : { negativeExtra: patch.negativeExtra }),
+  };
   const promptMetaChanged = patch.visualBible !== undefined || patch.negativeExtra !== undefined;
   if (!promptMetaChanged) {
     return false;
