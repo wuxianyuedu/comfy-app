@@ -12,8 +12,9 @@ import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { findRecord, listForKind, loadRow, revisePrompt } from "./review-parts";
 
 /**
- * 评审不合格后的重生成动作（镜头）：gacha → `applyShotRedo`（保留提示词，清产物 + rev 自增换种子重出）；
- * reprompt → 未给 `newPrompt` 时先让模型据意见产出提示词，再 `applyReprompt`（换 prompt + 退回）。
+ * 评审不合格后的重生成动作（镜头）：gacha → `applyShotRedo`（保留提示词，清产物 + 清已存种子 + rev 自增，
+ * 下次生图按新 rev 派生不同种子）；reprompt → 未给 `newPrompt` 时先让模型据意见产出提示词，再 `applyReprompt`
+ * （换 prompt + 同样的退回语义，种子同样换新）。
  * 只写内容列；reprompt 且无新提示词、无已存判定时用当前文本 + 空意见仍产出改写（不阻断）。
  */
 export async function regenerateShot(

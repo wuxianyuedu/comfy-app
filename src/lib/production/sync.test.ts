@@ -243,6 +243,18 @@ describe("applyShotRedo", () => {
     expect(recordAt(out, 0).rev).toBe(1);
   });
 
+  it("清掉已存种子（params 的其它字段保留）；只有 seed 时 params 整个置空", () => {
+    const out = applyShotRedo(
+      [{ id: "a", params: { seed: 12_345, size: { ratio: "16:9" } } }],
+      "a",
+    );
+    expect(recordAt(out, 0).params).toEqual({ size: { ratio: "16:9" } });
+    const seedOnly = applyShotRedo([{ id: "a", params: { seed: 7 } }], "a");
+    expect(recordAt(seedOnly, 0).params).toBeUndefined();
+    const noParams = applyShotRedo([{ id: "a", imageUrl: "/x" }], "a");
+    expect(recordAt(noParams, 0).params).toBeUndefined();
+  });
+
   it("非记录项 / 无命中 → 原样返回入参引用", () => {
     const shots = ["字符串项", { id: "b" }];
     expect(applyShotRedo(shots, "missing")).toBe(shots);

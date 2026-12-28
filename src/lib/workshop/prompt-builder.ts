@@ -219,8 +219,10 @@ export function buildShotPrompt(
     scene?.time ? `${scene.time}自然光，按场景设定主光方向` : "按场景设定主光方向与时段",
   );
   const exposure = nonEmptyText(hints.exposure, "保持暗部与高光层次，不过曝不死黑");
-  const negative = collectShotNegative(characters, style, meta, shot.negativeHints);
 
+  /* 避免段（negative）不进正向提示词：负面词只走负向口。十段结构里的第 10 段「避免」
+   * 是分镜 JSON 的 negativeHints 字段（给负向词用），不是模型的正向条件——把「避免 | ugly…」
+   * 塞进正向词等于主动喂进要避开的 token。 */
   const [
     widthLabel,
     refLabel,
@@ -231,7 +233,6 @@ export function buildShotPrompt(
     exposureLabel,
     textureLabel,
     soundLabel,
-    avoidLabel,
   ] = STORYBOARD_SECTION_LABELS;
   const sections = [
     `${widthLabel} | 按成片画幅统一`,
@@ -243,7 +244,6 @@ export function buildShotPrompt(
     `${exposureLabel} | ${exposure}`,
     `${textureLabel} | ${shotTexture(shot, style, meta)}`,
     `${soundLabel} | ${shotSound(shot)}`,
-    `${avoidLabel} | ${negative || "无"}`,
   ].join("\n");
   const genrePrefix = shotGenrePrefix(meta);
   return genrePrefix === "" ? sections : `${genrePrefix}\n${sections}`;

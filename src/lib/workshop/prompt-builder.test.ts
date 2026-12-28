@@ -62,6 +62,19 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(buildShotNegative([character()], undefined, meta)).toContain("extra limbs");
   });
 
+  it("正向提示词不含任何负面词（避免段不进 prompt）：negativeHints / 角色负向词只出现在负向输出", () => {
+    const shot = { description: "镜头特写", shotType: "close" as const, negativeHints: ["水印"] };
+    const c = { ...character(), negativePrompt: "low quality" };
+    const sp = buildShotPrompt(shot, scene, [c], undefined, { negativeExtra: "extra limbs" });
+    expect(sp).not.toContain("避免");
+    expect(sp).not.toContain("low quality");
+    expect(sp).not.toContain("水印");
+    expect(sp).not.toContain("extra limbs");
+    const neg = buildShotNegative([c], undefined, { negativeExtra: "extra limbs" });
+    expect(neg).toContain("low quality");
+    expect(neg).toContain("extra limbs");
+  });
+
   it("类型与基调作为固定前缀进镜头提示词：同剧本不同基调产出不同提示词", () => {
     const shot = { description: "小满推门而入", shotType: "medium" as const };
     const hot = buildShotPrompt(shot, scene, [character()], undefined, {

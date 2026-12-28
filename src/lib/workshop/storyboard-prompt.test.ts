@@ -228,7 +228,7 @@ describe("分镜提示词结构与动画指引", () => {
     expect(BUILTIN_SKILLS.some((seed) => seed.slug === "anime-drawing-language")).toBe(true);
   });
 
-  it("镜头提示词按固定前缀 + 十段顺序拼装，动画项目出现运镜、质感与视觉圣经", () => {
+  it("镜头提示词按固定前缀 + 九段顺序拼装（避免段不进正向词），动画项目出现运镜、质感与视觉圣经", () => {
     const shot: Pick<Shot, "description" | "shotType"> & {
       cameraMove: "dolly";
       dialogue: string;
@@ -249,9 +249,12 @@ describe("分镜提示词结构与动画指引", () => {
     });
     const lines = prompt.split("\n");
     expect(lines[0]).toBe("风格基调 | 类型：动画；基调：悬疑");
-    expect(lines.slice(1).map((line) => line.split(" | ")[0])).toEqual([
-      ...STORYBOARD_SECTION_LABELS,
-    ]);
+    expect(lines.slice(1).map((line) => line.split(" | ")[0])).toEqual(
+      STORYBOARD_SECTION_LABELS.slice(0, -1),
+    );
+    /* 负面词只走负向口：正向提示词里既没有「避免」段，也不出现 negativeHints 的任一项。 */
+    expect(prompt).not.toContain("避免");
+    expect(prompt).not.toContain("模糊");
     expect(prompt).toContain("推拉移");
     expect(prompt).toContain("赛璐璐");
     expect(prompt).toContain("小满");

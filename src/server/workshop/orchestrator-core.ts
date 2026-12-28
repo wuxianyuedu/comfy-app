@@ -7,7 +7,7 @@
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
-import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
+import { parseScriptToScenes, type ParsedScriptScenes } from "~/lib/workshop/script-parser";
 import {
   buildCharacterNegative,
   buildCharacterPrompt,
@@ -119,12 +119,17 @@ export async function load(
  * 锁内不得再调其它带锁编排函数（会排队等自己 → 死锁）。 */
 export const sessionMutationMutex = new KeyedAsyncMutex();
 
-/* 场景重解析：剧本正文 → 场景数组（的选择性重生成与 setScript 共用）。 */
-export function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
-  return parseIdeaToScenes(markdown, {
+/* 场景重解析：剧本正文 → 场景数组 + 解析告警（generateScript / setScript 共用一份元信息切片）。 */
+export function parseScriptScenesFor(meta: ProjectMeta, markdown: string): ParsedScriptScenes {
+  return parseScriptToScenes(markdown, {
     title: meta.title,
     type: meta.type,
     tone: meta.tone,
     logline: meta.logline,
   });
+}
+
+/* 只要场景数组的调用方（选择性重生成等）。 */
+export function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
+  return parseScriptScenesFor(meta, markdown).scenes;
 }

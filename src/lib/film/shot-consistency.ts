@@ -19,10 +19,13 @@ function hashText(text: string): number {
   return hash;
 }
 
-/** 同角色 + 同场景的首帧稳定种子；逐镜显式 seed 优先。 */
+/** 同角色 + 同场景的首帧稳定种子；逐镜显式 seed 优先。
+ *  `rev` 也参与派生：镜头被退回重做（`applyShotRedo` 清掉已存种子并把 rev + 1）后，
+ *  同一镜按新 rev 得到不同的种子（同提示词换一张），而 rev=0 / 不传时与旧派生逐位相同。 */
 export function stableShotSeed(input: {
   characterIds?: ReadonlyArray<string>;
   override?: unknown;
+  rev?: number;
   sceneHeading?: string;
   sceneId?: string;
 }): number {
@@ -41,5 +44,9 @@ export function stableShotSeed(input: {
   ids.sort();
   const sceneId = (input.sceneId ?? "").trim();
   const scene = sceneId === "" ? (input.sceneHeading ?? "").trim() : sceneId;
-  return hashText(`film-shot:${ids.join(",")}:${scene}`);
+  const rev =
+    typeof input.rev === "number" && Number.isSafeInteger(input.rev) && input.rev > 0
+      ? `:rev=${input.rev}`
+      : "";
+  return hashText(`film-shot:${ids.join(",")}:${scene}${rev}`);
 }

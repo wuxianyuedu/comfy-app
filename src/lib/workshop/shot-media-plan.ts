@@ -55,11 +55,13 @@ export function shotPromptBase(shot: Pick<Shot, "description" | "prompt">): stri
   return shot.prompt || shot.description;
 }
 
-/** 镜头种子：显式 seed > 镜头已存种子（草图 / 上次正式图）> 角色 + 场景派生稳定种子。 */
+/** 镜头种子：显式 seed > 镜头已存种子（草图 / 上次正式图）> 角色 + 场景 + rev 派生稳定种子。
+ *  `rev` 进派生：`applyShotRedo` 清掉已存种子并把 rev + 1，下一次重出就拿到不同的种子。 */
 export function resolveShotSeed(
   shot: {
     characterIds?: ReadonlyArray<string>;
     params?: unknown;
+    rev?: number;
     sceneHeading?: string;
     sceneId?: string;
   },
@@ -74,6 +76,7 @@ export function resolveShotSeed(
   }
   return stableShotSeed({
     ...(shot.characterIds === undefined ? {} : { characterIds: shot.characterIds }),
+    ...(shot.rev === undefined ? {} : { rev: shot.rev }),
     ...(shot.sceneHeading === undefined ? {} : { sceneHeading: shot.sceneHeading }),
     ...(shot.sceneId === undefined ? {} : { sceneId: shot.sceneId }),
   });
