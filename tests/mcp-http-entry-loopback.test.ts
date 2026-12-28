@@ -6,6 +6,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  buildNextListenArgs,
+  LOOPBACK_HOST,
+  nextListenWarning,
+  parseListenHostArg,
+  resolveNextListenHost,
+} from "../scripts/launcher-core/next-listen-host.mjs";
 
 import { stripComments } from "./helpers/strip-comments";
 
@@ -48,5 +55,86 @@ describe("Workshop MCP HTTP 入口的可达面", () => {
       gated,
       `${ENTRY} 的 CORS 头必须在 MCP_HTTP_ALLOWED_ORIGINS 命中时才发，且值为该 origin 本身`,
     ).toBe(true);
+  });
+});
+
+describe("pnpm dev / start 的默认监听地址", () => {
+  it("缺省解析为回环，只有显式 -H/--hostname 才覆盖", () => {
+    expect(resolveNextListenHost([])).toEqual({
+      hostname: "127.0.0.1",
+      explicit: false,
+      loopback: true,
+    });
+    expect(resolveNextListenHost(["-p", "3100"])).toEqual({
+      hostname: "127.0.0.1",
+      explicit: false,
+      loopback: true,
+    });
+    expect(resolveNextListenHost(["-H", "0.0.0.0"])).toEqual({
+      hostname: "0.0.0.0",
+      explicit: true,
+      loopback: false,
+    });
+    expect(resolveNextListenHost(["--hostname=0.0.0.0"]).hostname).toBe("0.0.0.0");
+    expect(resolveNextListenHost(["--hostname", "::"]).loopback).toBe(false);
+    expect(resolveNextListenHost(["-H", "localhost"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "::1"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "[::1]"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "127.0.0.2"]).loopback).toBe(true);
+    expect(resolveNextListenHost(["-H", "192.168.1.10"]).loopback).toBe(false);
+    /* 缺值 / 后面紧跟别的旗标时按未指定处理，不让 `-H -p 3100` 把 `-p` 当主机名。 */
+    expect(parseListenHostArg(["-H"])).toBeNull();
+    expect(parseListenHostArg(["-H", "-p", "3100"])).toBeNull();
+  });
+
+  it("Next 参数总是显式带 -H，两个模式缺省都落到 127.0.0.1", () => {
+    expect(buildNextListenArgs({ mode: "dev", port: 3100, hostname: LOOPBACK_HOST })).toEqual([
+      "dev",
+      "--turbopack",
+      "-p",
+      "3100",
+      "-H",
+      "127.0.0.1",
+    ]);
+    expect(buildNextListenArgs({ mode: "start", port: 3100, hostname: LOOPBACK_HOST })).toEqual([
+      "start",
+      "-p",
+      "3100",
+      "-H",
+      "127.0.0.1",
+    ]);
+    expect(buildNextListenArgs({ mode: "dev", port: 3100, hostname: "0.0.0.0" }).slice(-2)).toEqual(
+      ["-H", "0.0.0.0"],
+    );
+  });
+
+  it("非回环显式监听时给出无鉴权写端点风险提示，回环默认不刷屏", () => {
+    expect(nextListenWarning("[dev.mjs]", "127.0.0.1")).toBeNull();
+    expect(nextListenWarning("[start.mjs]", "localhost")).toBeNull();
+    const warning = nextListenWarning("[dev.mjs]", "0.0.0.0");
+    expect(warning).not.toBeNull();
+    expect(warning).toContain("0.0.0.0");
+    expect(warning).toContain("无鉴权");
+    expect(warning).toContain("/api/mcp");
+    expect(warning).toContain("127.0.0.1");
+  });
+
+  it("两个启动脚本都走共用件、无条件构造 -H 参数（不许退回「只有显式 host 才传」）", () => {
+    for (const [rel, mode] of [
+      ["scripts/dev.mjs", "dev"],
+      ["scripts/start.mjs", "start"],
+    ] as const) {
+      const src = stripComments(readFileSync(path.join(ROOT, rel), "utf8"));
+      expect(src, `${rel} 应使用共享监听地址解析`).toContain(
+        'from "./launcher-core/next-listen-host.mjs"',
+      );
+      expect(src).toContain("resolveNextListenHost(");
+      expect(src).toMatch(new RegExp(`buildNextListenArgs\\(\\{ mode: "${mode}"`));
+      expect(src, `${rel} 应打印非回环风险提示`).toContain("nextListenWarning(");
+      expect(
+        /if\s*\(\s*hostname\s*\)\s*\{\s*nextArgs\.push\(\s*"-H"/.test(src),
+        `${rel} 里仍保留「只有显式 hostname 才传 -H」的旧条件分支`,
+      ).toBe(false);
+    }
   });
 });
