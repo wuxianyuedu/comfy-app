@@ -83,8 +83,33 @@ export function useModeContractSaveQueue(
     return chainRef.current;
   }, []);
 
+  /** 模式级整表操作（新增 / 删除 / 导入）走同一条串行链，
+   *  避免与去抖中的草稿快照互相覆盖、把刚删的模式写回来。 */
+  const enqueueRegistry = useCallback(
+    (apply: (base: ReadonlyArray<ModeContract>) => Array<ModeContract>) => {
+      setLastError(null);
+      let succeeded = false;
+      chainRef.current = chainRef.current.then(async (previousAll) => {
+        const base = previousAll ?? registryRef.current;
+        try {
+          const all = apply(base);
+          await saveRef.current(all);
+          succeeded = true;
+          onSavedRef.current();
+          return all;
+        } catch (error) {
+          setLastError(errorMessage(error, "保存失败，请稍后重试"));
+          return base;
+        }
+      });
+      return chainRef.current.then(() => succeeded);
+    },
+    [],
+  );
+
   return {
     enqueue,
+    enqueueRegistry,
     failedDrafts,
     lastError: lastError ?? (failedDrafts.size > 0 ? "有模式尚未保存成功" : null),
   };

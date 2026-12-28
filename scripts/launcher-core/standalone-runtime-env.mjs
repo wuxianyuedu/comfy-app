@@ -23,14 +23,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { resolveAppDataDir } from "./app-data-dir.mjs";
+import { LOOPBACK_HOST } from "./next-listen-host.mjs";
 
-/**
- * 本机回环地址。值与 `src/lib/endpoints.ts` 的 `LOOPBACK_HOST` 同形——写
- * `127.0.0.1` 不写 `localhost`（硬规则 20：Node 的 fetch 会把 `localhost` 先解析成
- * IPv6 `::1`，而 ComfyUI / Ollama 只监听 IPv4）。这里另写一份是因为那份是 TS，
- * 纯 Node 宿主加载不到（§18.4），不是「再找一处放默认值」。
- */
-export const LOOPBACK_HOST = "127.0.0.1";
+export { LOOPBACK_HOST };
 
 /**
  * 本地 OAuth 占位值：非空即可过 `src/env.js` 的 schema，不参与任何真实鉴权。

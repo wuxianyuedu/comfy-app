@@ -211,18 +211,20 @@ const ComfyuiMaintenanceActions = ({
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              className="border-border text-ink-muted hover:text-ink-strong rounded-lg px-3"
-              disabled={freeDisabled}
-              size="xs"
-              variant="outline"
-            />
-          }
-        >
-          {c.freeing ? "释放中…" : "释放资源"}
-        </DropdownMenuTrigger>
+        <Hint label="点开选择释放力度：仅卸载模型（释放显存里的模型权重，后续任务需重新加载）；或连同执行缓存一起释放（更彻底，但首次生成会更慢）。只释放资源，不会关闭 ComfyUI。">
+          <DropdownMenuTrigger
+            render={
+              <Button
+                className="border-border text-ink-muted hover:text-ink-strong rounded-lg px-3"
+                disabled={freeDisabled}
+                size="xs"
+                variant="outline"
+              />
+            }
+          >
+            {c.freeing ? "释放中…" : "释放资源"}
+          </DropdownMenuTrigger>
+        </Hint>
         <DropdownMenuContent align="start">
           <DropdownMenuItem
             disabled={freeDisabled}

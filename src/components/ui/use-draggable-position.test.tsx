@@ -73,15 +73,18 @@ const Harness = ({
   onClick,
   elementShown,
   onController,
+  topInset,
 }: {
   elementShown: boolean;
   onClick?: (() => void) | undefined;
   onController: (c: DraggablePositionController<HTMLButtonElement>) => void;
+  topInset?: number;
 }) => {
   const controller = useDraggablePosition<HTMLButtonElement>({
     storageKey: KEY,
     defaultOffset: DEFAULT,
     onClick,
+    topInset,
   });
   onController(controller);
   if (!elementShown) {
@@ -105,7 +108,7 @@ const Harness = ({
 };
 
 /** 渲染被测组件；`controller()` 始终拿到最新一份 controller。 */
-function setup(options: { elementShown?: boolean; onClick?: () => void } = {}): {
+function setup(options: { elementShown?: boolean; onClick?: () => void; topInset?: number } = {}): {
   attach: (shown: boolean) => void;
   controller: () => DraggablePositionController<HTMLButtonElement>;
 } {
@@ -118,13 +121,19 @@ function setup(options: { elementShown?: boolean; onClick?: () => void } = {}): 
       elementShown={options.elementShown ?? true}
       onClick={options.onClick}
       onController={onController}
+      topInset={options.topInset}
     />,
   );
   return {
     controller: () => latest!,
     attach: (shown) => {
       view.rerender(
-        <Harness elementShown={shown} onClick={options.onClick} onController={onController} />,
+        <Harness
+          elementShown={shown}
+          onClick={options.onClick}
+          onController={onController}
+          topInset={options.topInset}
+        />,
       );
     },
   };
@@ -307,5 +316,99 @@ describe("useDraggablePosition", () => {
       );
     });
     expect(controller().offset).toEqual(before);
+  });
+});
+
+describe("topInset 顶部禁入区（桌面壳标题行让位）", () => {
+  const TITLE_BAR_PX = 36;
+
+  it("拖到窗口最上方时夹在标题行下方，仍可再次拖动（不会被标题行盖住抢走指针）", async () => {
+    const { controller } = setup({ topInset: TITLE_BAR_PX });
+    await expect.poll(() => controller().offset).not.toBeNull();
+    /* 从右下往左上猛拖，试图把元素顶到视口最上沿 */
+    drag(controller().handleProps, { x: 900, y: 700 }, { x: 900, y: 0 });
+    const { bottom } = controller().offset!;
+    /* 顶边 = viewport.height − bottom − 元素高(40) ≥ topInset + 留白 */
+    expect(bottom).toBeLessThanOrEqual(800 - 40 - TITLE_BAR_PX - DRAG_EDGE_GAP_PX);
+    expect(800 - bottom - 40).toBeGreaterThanOrEqual(TITLE_BAR_PX + DRAG_EDGE_GAP_PX);
+    /* 再往下拖一次（指针下移 → bottom 变小），证明元素没被卡死、位置确实变了 */
+    const before = controller().offset!;
+    drag(controller().handleProps, { x: 900, y: 700 }, { x: 900, y: 900 });
+    expect(controller().offset!.bottom).toBeLessThan(before.bottom);
+  });
+
+  it("storage 里记住的落点越过禁入区时，渲染期即被夹回标题行下方", async () => {
+    window.localStorage.setItem(KEY, JSON.stringify({ right: 24, bottom: 760 }));
+    const { controller } = setup({ topInset: TITLE_BAR_PX });
+    await expect.poll(() => controller().offset).not.toBeNull();
+    expect(controller().offset!.bottom).toBeLessThanOrEqual(
+      800 - 40 - TITLE_BAR_PX - DRAG_EDGE_GAP_PX,
+    );
+  });
+});
+
+describe("窗口 resize 时按最近边锚定自动适配", () => {
+  const TITLE_BAR_PX = 36;
+
+  it("贴顶的元素在窗口变高后仍贴顶，不飘到屏幕中间", async () => {
+    const { controller } = setup({ topInset: TITLE_BAR_PX });
+    await expect.poll(() => controller().offset).not.toBeNull();
+    /* 拖到最上方贴住标题行下沿 */
+    drag(controller().handleProps, { x: 900, y: 700 }, { x: 900, y: 0 });
+    const topBefore = 800 - controller().offset!.bottom - 40;
+    expect(topBefore).toBeGreaterThanOrEqual(TITLE_BAR_PX + DRAG_EDGE_GAP_PX);
+
+    /* 窗口变高 300px：贴顶的元素顶边距应保持不变，而不是停在原来的距下偏移 */
+    setViewport(1000, 1100);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const topAfter = 1100 - controller().offset!.bottom - 40;
+    expect(topAfter).toBeCloseTo(topBefore, 0);
+  });
+
+  it("贴左的元素在窗口变宽后仍贴左，不飘到屏幕中间", async () => {
+    const { controller } = setup();
+    await expect.poll(() => controller().offset).not.toBeNull();
+    /* 拖到最左边贴住留白（指针左移足够多，让元素左边距 = 留白） */
+    drag(controller().handleProps, { x: 900, y: 700 }, { x: -100, y: 700 });
+    const leftBefore = 1000 - controller().offset!.right - 40;
+    expect(leftBefore).toBeLessThanOrEqual(DRAG_EDGE_GAP_PX + 1);
+
+    setViewport(1400, 800);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const leftAfter = 1400 - controller().offset!.right - 40;
+    expect(leftAfter).toBeCloseTo(leftBefore, 0);
+  });
+
+  it("贴右下的元素在窗口变宽后仍贴右下（距右下偏移不变）", async () => {
+    const { controller } = setup();
+    await expect.poll(() => controller().offset).not.toBeNull();
+    const before = controller().offset!;
+    setViewport(1400, 800);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(controller().offset).toEqual(before);
+  });
+});
+
+describe("窗口缩小时锚定元素仍夹回视口", () => {
+  const TITLE_BAR_PX = 36;
+
+  it("贴顶元素在窗口变矮后仍整体可见且不低于标题行", async () => {
+    const { controller } = setup({ topInset: TITLE_BAR_PX });
+    await expect.poll(() => controller().offset).not.toBeNull();
+    drag(controller().handleProps, { x: 900, y: 700 }, { x: 900, y: 0 });
+
+    setViewport(1000, 300);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const top = 300 - controller().offset!.bottom - 40;
+    expect(top).toBeGreaterThanOrEqual(TITLE_BAR_PX + DRAG_EDGE_GAP_PX);
+    expect(controller().offset!.bottom).toBeGreaterThanOrEqual(DRAG_EDGE_GAP_PX);
   });
 });

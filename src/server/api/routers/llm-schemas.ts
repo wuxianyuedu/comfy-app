@@ -214,7 +214,14 @@ export async function readProviderState(options: { ensureBuiltins?: boolean } = 
 export const modeContractsInputSchema = z.object({
   contracts: z.array(
     z.object({
-      mode: z.string().min(1),
+      mode: z
+        .string()
+        .min(1)
+        .regex(/^[A-Za-z][A-Za-z0-9_-]*$/, "模式码须以字母开头，只含字母 / 数字 / _ / -"),
+      /** 中文展示名（改名 / 新建模式时写入；缺省回落工作流类型表）。 */
+      label: z.string().trim().min(1).max(40).optional(),
+      /** 模式所属类别（新建模式必填；缺省回落工作流类型表）。 */
+      category: z.enum(["image", "video", "audio"]).optional(),
       // 契约口是工坊对用户的统一口径（尺寸 / 参考图…），**不是**适配器侧的
       // 输入类型（aspect-ratio / megapixels…）。曾误用 WORKSHOP_INPUT_TYPES
       // 校验，保存含「尺寸」的契约直接被 zod 打回（Invalid option …）。

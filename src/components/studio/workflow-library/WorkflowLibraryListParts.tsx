@@ -233,14 +233,10 @@ export const WorkflowTreeBranchRow = ({
   node: WorkflowTreeNode;
   onToggle: () => void;
 }) => {
-  /* 一级是「分区头」、二级是「子分类」，两级的**层级关系只由缩进表达**
-   * （#6221）：字号、行内 padding、行右侧那颗计数（底色 + 内距 + 字号）
-   * 两级完全一致 —— 此前二级少了背景、字号小一档、左右内距各自一套，
-   * 于是同一棵树里「一级有胶囊计数、二级只有一个裸数字」，而且两级数字的
-   * 右侧落点差 4px（一级 `px-2` = 8px、二级 `pr-1` = 4px），看着像没对齐。
-   * 计数要不要胶囊应该跟「它是不是这一组的数量」走，不跟层级走。
-   * 剩下的差别只有三样：字色（同名 token 的强弱两档）、字重（semibold /
-   * medium）、以及二级多一档左内距。仍不引入品牌色当背景面（§3.6.1）。 */
+  /* 分组行是悬在内容卡片上方的分区标题，不是卡片本身：ghost 变体自带的
+   * `aria-expanded:bg-muted` 会把展开态染成与叶子相同的 `bg-subtle`，
+   * 因此显式覆盖回侧栏底 `bg-panel-deep`。两级计数保持同形、右内距同用
+   * `px-2`；二级左缩进用 padding 表达（按钮 `w-full`，`ml-*` 会撑出横向滚动条）。 */
   const isTop = depth === 0;
   return (
     <Button
@@ -248,14 +244,10 @@ export const WorkflowTreeBranchRow = ({
       aria-level={depth + 1}
       className={cn(
         stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "flex h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
+        "aria-expanded:bg-panel-deep flex h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
         isTop
-          ? "border-border-subtle text-ink-bright border text-xs font-semibold"
-          : /* 二级的右移用 **padding 表达**，不能用 `ml-*`：这颗按钮是 `w-full`
-               （= width:100%），外边距不计入其中，`ml-2` 会让它的右边界比父容器
-               多出 8px —— 行尾被推出可视区、滚动区多出一条横向滚动条（#6221）。
-               缩进仍要读得出来，所以左内距加一档、右内距与一级同档。 */
-            "text-ink-muted pl-4 text-xs font-medium",
+          ? "border-border-subtle text-ink-bright aria-expanded:text-ink-bright border text-xs font-semibold"
+          : "text-ink-muted aria-expanded:text-ink-muted pl-6 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
       onClick={onToggle}

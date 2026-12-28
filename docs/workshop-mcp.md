@@ -5,7 +5,7 @@
 可由外部 AI 客户端（Claude Desktop / Cline 等）或应用内 agent 连接。
 
 > **哪条入口随包分发**：桌包里只有两条 —— 应用内 `POST /api/mcp`（随应用启停、与应用同端口、
-> 只监听回环）与随包 CLI `scripts/platform/agent-film.mjs`（终端里 `node <该脚本> --help` 即可，
+> 默认只监听回环 `127.0.0.1`）与随包 CLI `scripts/platform/agent-film.mjs`（终端里 `node <该脚本> --help` 即可，
 > 不需要检出 / pnpm）。`pnpm mcp:stdio` / `pnpm mcp:http` 需要 `tsx` 与 `tools/` 下的 TS 源码，
 > **只在开发检出里可用**，不在分发形态内；设置页「AI 指挥」一节展示前两条并支持一键复制。
 
@@ -89,12 +89,20 @@ stderr。两个入口都会在加载 MCP 模块图前把 cwd 校准到入口所�
 从外部 cwd 直接起（如桌面客户端配置），还需给 `tsx` 指 `TSX_TSCONFIG_PATH=<检出>/tsconfig.json`
 以解析 `~` 路径别名；走 `pnpm mcp:http` / `pnpm mcp:stdio` 时 pnpm 已按检出根就位，无需另设。
 
-> **可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
-> 而入口本身没有鉴权 —— 所以「谁连得上」就是唯一的信任边界：监听地址固定取
-> `src/lib/endpoints.ts` 的 `LOOPBACK_HOST`，跨源默认**关闭**（本机原生 MCP 客户端不需要
-> CORS）。确有浏览器客户端时，用 `MCP_HTTP_ALLOWED_ORIGINS` 逐条登记具体 origin
-> （逗号分隔，不做通配），命中才回该 origin；形状由
-> `tests/mcp-http-entry-loopback.test.ts` 钉住（绑回环 + 不许通配），改回去就红。
+> **默认可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
+> 而入口本身没有鉴权 —— 所以「谁连得上」就是唯一的信任边界：
+>
+> - 桌包 standalone 与 Windows 启动器固定监听 `src/lib/endpoints.ts` 的 `LOOPBACK_HOST`；
+>   `pnpm dev` / `pnpm start` 也缺省显式向 Next 传 `-H 127.0.0.1`（共用件
+>   `scripts/launcher-core/next-listen-host.mjs`），裸启动不会监听所有网卡。
+> - 仅当手动显式传 `-H/--hostname` 指定非回环地址（例如 `-H 0.0.0.0` 做局域网联调）时，
+>   监听面才会扩到该地址，且启动日志会打印一行风险提示：`/api/mcp` 等无鉴权写端点同网段可达。
+>   联调结束请去掉该参数，恢复默认回环。
+> - 跨源默认**关闭**（本机原生 MCP 客户端不需要 CORS）。确有浏览器客户端时，用
+>   `MCP_HTTP_ALLOWED_ORIGINS` 逐条登记具体 origin（逗号分隔，不做通配），命中才回该 origin；
+>   非浏览器客户端不带 `Origin`，所以监听地址仍是实际信任边界。
+> - 形状与默认监听由 `tests/mcp-http-entry-loopback.test.ts` 钉住（独立 HTTP 入口绑回环 +
+>   不许通配；`dev` / `start` 缺省回环与非回环告警），改回去就红。
 
 Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，桌包改用上面的
 `/api/mcp` HTTP 地址）：

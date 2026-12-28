@@ -35,6 +35,20 @@ export type DraggableOffset = {
   right: number;
 };
 
+/**
+ * 带「最近边锚定」的位置（内部状态与 storage 形态，对外 `offset` 仍只给
+ * `DraggableOffset`）。`right` / `bottom` 保持兼容旧存储；`anchorX` / `anchorY`
+ * 记录松手时元素贴靠的最近边，`gapX` / `gapY` 是到那条边的距离 ——
+ * 窗口 resize 时按锚定边保持距离，而不是只按右下偏移夹取，避免贴左 / 贴顶的
+ * 元素在窗口放大后飘到中间、缩小后又跳回边缘。旧存储没有锚定字段时按右下处理。
+ */
+type AnchoredOffset = DraggableOffset & {
+  anchorX?: "left" | "right";
+  anchorY?: "bottom" | "top";
+  gapX?: number;
+  gapY?: number;
+};
+
 export type UseDraggablePositionOptions = {
   /** 没存过 / 读失败 / 落点已失效时用的默认偏移。 */
   defaultOffset: DraggableOffset;
@@ -42,6 +56,13 @@ export type UseDraggablePositionOptions = {
   onClick?: (() => void) | undefined;
   /** `localStorage` 键名（含自己的版本策略，例如 `comfyapp:agent-fab:v1`）。 */
   storageKey: string;
+  /**
+   * 视口顶部禁入高度（px，默认 0）：有应用内标题行（桌面壳 z-chrome，铺满整条且
+   * 抢占 pointerdown 启动窗口拖动）时传其高度，使悬浮元素永远夹在标题行下方 ——
+   * 否则一旦拖进标题行，元素被盖住又抢不到指针，就再也拖不回来了。
+   * 与 `anchoredOverlayBoundary` 的 `titleBarPx` 同源：非壳态传 0。
+   */
+  topInset?: number;
 };
 
 export type DraggablePositionController<T extends HTMLElement> = {
@@ -73,30 +94,80 @@ function clampOffset(
   offset: DraggableOffset,
   box: Pick<DraggableBox, "width" | "height">,
   viewport: ViewportSize,
+  topInset = 0,
 ): DraggableOffset {
   /* `right` 的可取上限 = 视口宽 − 元素宽 − 两边留白；下限就是留白本身
    * （元素贴住右边）。`Math.max` 兜住「元素比视口还宽」这一档：那时上限
    * 会小于下限，`clamp` 的区间被写反 —— 取留白让它靠左显示，至少读得到。 */
   const maxRight = Math.max(DRAG_EDGE_GAP_PX, viewport.width - box.width - DRAG_EDGE_GAP_PX);
-  const maxBottom = Math.max(DRAG_EDGE_GAP_PX, viewport.height - box.height - DRAG_EDGE_GAP_PX);
+  /* `bottom` 越大元素越靠上：顶边 = 视口高 − bottom − 元素高。要让顶边不低于
+   * `topInset + 留白`（标题行下方的禁入区），`bottom` 的上限就得再减去 `topInset`。
+   * 同样用 `Math.max` 兜住「可用高度比元素还小」的极端窗口。 */
+  const maxBottom = Math.max(
+    DRAG_EDGE_GAP_PX,
+    viewport.height - box.height - topInset - DRAG_EDGE_GAP_PX,
+  );
   return {
     right: clamp(offset.right, DRAG_EDGE_GAP_PX, maxRight),
     bottom: clamp(offset.bottom, DRAG_EDGE_GAP_PX, maxBottom),
   };
 }
 
+/**
+ * 从当前渲染位置派生「最近边锚定」：横向比左右两条边距、纵向比上下两条边距，
+ * 各自取更近的那条边并记下到该边的距离。贴边判定用于 resize 后仍贴着同一条边。
+ */
+function anchorFor(
+  offset: DraggableOffset,
+  box: Pick<DraggableBox, "width" | "height">,
+  viewport: ViewportSize,
+): AnchoredOffset {
+  const leftGap = Math.max(DRAG_EDGE_GAP_PX, viewport.width - offset.right - box.width);
+  const rightGap = Math.max(DRAG_EDGE_GAP_PX, offset.right);
+  const anchorX = leftGap < rightGap ? "left" : "right";
+  const gapX = anchorX === "left" ? leftGap : rightGap;
+  const topGap = Math.max(DRAG_EDGE_GAP_PX, viewport.height - offset.bottom - box.height);
+  const bottomGap = Math.max(DRAG_EDGE_GAP_PX, offset.bottom);
+  const anchorY = topGap < bottomGap ? "top" : "bottom";
+  const gapY = anchorY === "top" ? topGap : bottomGap;
+  return { ...offset, anchorX, anchorY, gapX, gapY };
+}
+
+/**
+ * 把锚定位置换算成当前视口的 `{ right, bottom }` 并夹进视口：
+ * 贴左时 `right = 视口宽 − 元素宽 − gapX`，贴右时 `right = gapX`；纵向同理。
+ * 旧存储没有锚定字段时退回 `right` / `bottom`（按右下锚定）。
+ */
+function resolveOffset(
+  anchor: AnchoredOffset,
+  box: Pick<DraggableBox, "width" | "height">,
+  viewport: ViewportSize,
+  topInset = 0,
+): DraggableOffset {
+  const right =
+    anchor.anchorX === "left" && anchor.gapX !== undefined
+      ? viewport.width - box.width - anchor.gapX
+      : (anchor.gapX ?? anchor.right);
+  const bottom =
+    anchor.anchorY === "top" && anchor.gapY !== undefined
+      ? viewport.height - box.height - anchor.gapY
+      : (anchor.gapY ?? anchor.bottom);
+  return clampOffset({ right, bottom }, box, viewport, topInset);
+}
+
 export function useDraggablePosition<T extends HTMLElement>({
   storageKey,
   defaultOffset,
   onClick,
+  topInset = 0,
 }: UseDraggablePositionOptions): DraggablePositionController<T> {
   /* 元素**是不是已经在 DOM 里**。由回调 ref 回答（React 调它的时候就说明
    * 挂了 / 卸了）—— 它的身份会变，所以能安全地进各种依赖；而 ref 对象的
    * 身份恒定，`ref.current` 被填上时依赖不会重跑（这一点是本 hook 第一版
    * 「记住的位置永远读不回来」的根因）。 */
   const [element, setElement] = useState<T | null>(null);
-  /* 用户本次拖动后的落点。`null` = 还没拖过，用派生出来的基线。 */
-  const [manual, setManual] = useState<DraggableOffset | null>(null);
+  /* 用户本次拖动后的落点（带最近边锚定）。`null` = 还没拖过，用派生出来的基线。 */
+  const [manual, setManual] = useState<AnchoredOffset | null>(null);
   const [dragging, setDragging] = useState(false);
 
   /* 夹取边界要跟着视口走：窗口变窄后旧偏移会把元素推到视野外。视口尺寸走
@@ -155,20 +226,22 @@ export function useDraggablePosition<T extends HTMLElement>({
     () =>
       viewport === null
         ? null
-        : clampOffset(
-            readStorageJson<DraggableOffset>(storageKey, defaultOffset),
+        : resolveOffset(
+            readStorageJson<AnchoredOffset>(storageKey, defaultOffset),
             element === null ? { width: 0, height: 0 } : measureBox(element),
             viewport,
+            topInset,
           ),
-    [defaultOffset, element, storageKey, viewport],
+    [defaultOffset, element, storageKey, topInset, viewport],
   );
 
-  /* 用户拖过就听用户的；没拖过听基线。窗口尺寸变化会让 `baseline` 重算（把
-   * 拖过的落点也收紧回视口内），但**不**清掉 `manual` —— 否则用户摆的位置
-   * 会在每次 resize 时被 storage 里那个（更旧的）值顶掉。 */
+  /* 用户拖过就听用户的；没拖过听基线。两者都按「最近边锚定」换算到当前视口：
+   * 窗口尺寸变化时节拍由 `viewport` 驱动重算，贴左 / 贴顶的元素继续贴着那条边，
+   * 不再只按右下偏移夹取。不清掉 `manual`（否则用户摆的位置会被 storage 里
+   * 更旧的值顶掉），锚定信息随 `manual` 与 storage 一起保留。 */
   const offset =
     manual !== null && viewport !== null && element !== null
-      ? clampOffset(manual, measureBox(element), viewport)
+      ? resolveOffset(manual, measureBox(element), viewport, topInset)
       : baseline;
 
   const onPointerDown = useCallback(
@@ -205,21 +278,23 @@ export function useDraggablePosition<T extends HTMLElement>({
           setDragging(true);
         }
         /* 指针右移 = 离右边更近 → `right` 变小，所以是减 `dx`；
-         * 下移同理减 `dy`。夹取每一帧都做，元素不会跟出视口。 */
+         * 下移同理减 `dy`。夹取每一帧都做，元素不会跟出视口；
+         * 再按当前视口派生最近边锚定，松手后 resize 就贴着同一条边。 */
         const nextViewport = viewportRef.current;
         if (nextViewport === null) {
           return;
         }
-        setManual(
-          clampOffset(
-            {
-              right: drag.startOffset.right - dx,
-              bottom: drag.startOffset.bottom - dy,
-            },
-            measureBox(dragged),
-            nextViewport,
-          ),
+        const box = measureBox(dragged);
+        const next = clampOffset(
+          {
+            right: drag.startOffset.right - dx,
+            bottom: drag.startOffset.bottom - dy,
+          },
+          box,
+          nextViewport,
+          topInset,
         );
+        setManual(anchorFor(next, box, nextViewport));
       };
 
       const onUp = (upEvent: PointerEvent) => {
@@ -258,7 +333,7 @@ export function useDraggablePosition<T extends HTMLElement>({
         },
       };
     },
-    [element, offset, storageKey],
+    [element, offset, storageKey, topInset],
   );
 
   return {
