@@ -193,6 +193,7 @@ describe("prepareShotReferences", () => {
   });
 
   it("与自主 run 同口径：本地参考图文件、职责与注解逐项一致", async () => {
+    mockPrepare("t12");
     const characters = [makeCharacter("c1", "/api/generated/t12/p.png")];
     const shot: Shot = {
       ...makeShot(["shot-a.png", "shot-b.png"], ["c1"]),
@@ -202,7 +203,7 @@ describe("prepareShotReferences", () => {
     const input = buildShotReferenceInput(shot, characters);
     const prepared = await prepareShotReferences(shot, characters);
 
-    expect(prepared.files).toEqual(input.references.map((reference) => reference.url));
+    expect(prepared.files).toEqual(["up-t12-p.png", "shot-a.png", "shot-b.png"]);
     expect(prepared.roles).toEqual(input.references.map((reference) => reference.role));
     expect(prepared.warnings).toEqual(input.warnings);
   });

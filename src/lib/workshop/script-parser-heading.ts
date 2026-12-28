@@ -20,10 +20,16 @@ const TIME_WORD_RE =
 const INDOOR_OUTDOOR_PREFIX = /^(?:内景|外景|内|外|INT\.?|EXT\.?)\s*/i;
 
 function normalizeMarker(raw: string | undefined): string {
-  if (raw === undefined) return "";
+  if (raw === undefined) {
+    return "";
+  }
   const upper = raw.toUpperCase().replaceAll(/\s+/g, "").replace(/\.$/, "");
-  if (upper === "INT" || upper === "内" || upper === "内景") return "内";
-  if (upper === "EXT" || upper === "外" || upper === "外景") return "外";
+  if (upper === "INT" || upper === "内" || upper === "内景") {
+    return "内";
+  }
+  if (upper === "EXT" || upper === "外" || upper === "外景") {
+    return "外";
+  }
   return raw.trim();
 }
 
@@ -52,32 +58,42 @@ function isIndoorOutdoorMarker(value: string): boolean {
 
 function stripMarkerParen(text: string): { parenTime?: string; text: string } {
   const paren = /^(?<loc>.+?)[（(](?<inner>[^（）()]+)[)）]$/.exec(text);
-  if (!paren?.groups) return { text };
+  if (!paren?.groups) {
+    return { text };
+  }
   const inner = cleanTail(paren.groups.inner ?? "");
   const loc = cleanTail(paren.groups.loc ?? "");
-  if (isIndoorOutdoorMarker(inner)) return { text: loc };
+  if (isIndoorOutdoorMarker(inner)) {
+    return { text: loc };
+  }
   return { parenTime: inner, text: loc };
 }
 
 function parseSeparatedLocationTime(text: string): { location: string; time: string } | null {
-  const sep = /^(?<loc>.+?)[\-–—·|｜/](?<time>[^-–—·|｜/]+)$/.exec(text);
+  const sep = /^(?<loc>.+?)[-–—·|｜/](?<time>[^-–—·|｜/]+)$/.exec(text);
   if (sep?.groups) {
     const location = cleanTail(sep.groups.loc ?? "");
     const time = cleanTail(sep.groups.time ?? "");
-    if (location && time) return { location, time };
+    if (location && time) {
+      return { location, time };
+    }
   }
   const space = /^(?<loc>.+?)\s+(?<time>[^\s]+)$/.exec(text);
   if (space?.groups) {
     const location = cleanTail(space.groups.loc ?? "");
     const time = cleanTail(space.groups.time ?? "");
-    if (location && TIME_WORD_RE.test(time)) return { location, time };
+    if (location && TIME_WORD_RE.test(time)) {
+      return { location, time };
+    }
   }
   return null;
 }
 
 function splitLocationAndTime(raw: string): { location: string; time: string } {
   const initial = cleanTail(raw).replace(INDOOR_OUTDOOR_PREFIX, "");
-  if (!initial) return { location: "未指定", time: "未指定" };
+  if (!initial) {
+    return { location: "未指定", time: "未指定" };
+  }
 
   const stripped = stripMarkerParen(initial);
   if (stripped.parenTime !== undefined) {
@@ -89,7 +105,9 @@ function splitLocationAndTime(raw: string): { location: string; time: string } {
 
   const text = stripped.text;
   const separated = parseSeparatedLocationTime(text);
-  if (separated) return separated;
+  if (separated) {
+    return separated;
+  }
 
   if (TIME_WORD_RE.test(text) && text.length <= 8) {
     return { location: "未指定", time: text };
@@ -99,15 +117,21 @@ function splitLocationAndTime(raw: string): { location: string; time: string } {
 
 export function matchSceneHeading(line: string): SceneHeadingInfo | null {
   const raw = line.trim();
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   // 忽略单行 Markdown 文档标题（如 "# 剧本标题"），避免误判成场景
   if (/^#\s+/.test(raw) && !/^#\s*(?:场景|第.+场|SCENE\b|INT\b|EXT\b)/i.test(raw)) {
     // 仍允许 "# 场景1 ..." 这种写法继续往下匹配
     const maybeScene = raw.replace(/^#+\s*/, "").trim();
-    if (!/^(?:场景|第.+场|SCENE\b|INT\b|EXT\b)/i.test(maybeScene)) return null;
+    if (!/^(?:场景|第.+场|SCENE\b|INT\b|EXT\b)/i.test(maybeScene)) {
+      return null;
+    }
   }
   const normalized = raw.replace(/^#+\s*/, "").trim();
-  if (!normalized) return null;
+  if (!normalized) {
+    return null;
+  }
 
   const patterns: Array<RegExp> = [
     // 场景1 / 场景 1 / 场景一 · 地点（时间）
@@ -127,7 +151,9 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
 
   for (const pattern of patterns) {
     const m = pattern.exec(normalized);
-    if (!m?.groups) continue;
+    if (!m?.groups) {
+      continue;
+    }
     const rawTail = (m.groups.tail ?? "").trim();
     let { marker, tail } = extractMarkerAndTail(rawTail);
     // 兼容旧格式：“1-1 场景 外 地点(时间)”里 marker 在“场景”后
@@ -174,10 +200,18 @@ export function extractMeta(text: string): { location: string; time: string } {
 
 function estimateShotCount(text: string): number {
   const len = text.trim().length;
-  if (len <= 0) return 1;
-  if (len <= 60) return 1;
-  if (len <= 160) return 2;
-  if (len <= 320) return 3;
+  if (len <= 0) {
+    return 1;
+  }
+  if (len <= 60) {
+    return 1;
+  }
+  if (len <= 160) {
+    return 2;
+  }
+  if (len <= 320) {
+    return 3;
+  }
   return 4;
 }
 
@@ -238,7 +272,9 @@ export function buildSceneFromBlock(
 
 export function splitSceneBlocks(text: string): Array<string> {
   const normalized = text.replaceAll("\r\n", "\n").trim();
-  if (!normalized) return [];
+  if (!normalized) {
+    return [];
+  }
 
   const lines = normalized.split("\n");
   const blocks: Array<string> = [];
@@ -264,20 +300,26 @@ export function splitSceneBlocks(text: string): Array<string> {
   }
 
   if (seenHeading) {
-    return blocks
-      .map((b) => b.trim())
-      .filter((b) => b.length > 0)
-      .filter((b) => {
-        const linesInBlock = b
-          .split(/\n+/)
-          .map((l) => l.trim())
-          .filter(Boolean);
-        if (linesInBlock.length !== 1) return true;
+    const out: Array<string> = [];
+    for (const b of blocks) {
+      const trimmed = b.trim();
+      if (trimmed.length === 0) {
+        continue;
+      }
+      const linesInBlock = trimmed
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (linesInBlock.length === 1) {
         const only = linesInBlock[0] ?? "";
         // 忽略文档标题（# xxx）这种单行前言，不当作场景
-        if (/^#\s+/.test(only) && matchSceneHeading(only) === null) return false;
-        return true;
-      });
+        if (/^#\s+/.test(only) && matchSceneHeading(only) === null) {
+          continue;
+        }
+      }
+      out.push(trimmed);
+    }
+    return out;
   }
 
   // 无标题：按空行分段
