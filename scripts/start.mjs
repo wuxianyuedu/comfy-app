@@ -6,8 +6,9 @@
 // （应用默认端口 3000 → 3100）之后，`pnpm start` 会回落到 Next 的默认 3000，
 // 而 Playwright / tauri.conf 都按 3100 找服务 —— CI 的 E2E 因此长期起不来
 // （「Timed out waiting 180000ms from config.webServer」）。
-// 与 `scripts/dev.mjs` 对称：同一套端口解析（scripts/app-port.mjs），
-// 保证「一处配置、两条链路一致」，多份检出并行时也各得其所。
+// 与 `scripts/dev.mjs` 对称：同一套端口解析（scripts/app-port.mjs）与监听地址解析
+// （scripts/launcher-core/next-listen-host.mjs），保证「一处配置、两条链路一致」，
+// 多份检出并行时也各得其所；缺省同样显式绑回环。
 import { spawnSync } from "node:child_process";
 import { APP_PORT_ENV_KEY, resolveAppPortWithSource, resolveRepoRoot } from "./app-port.mjs";
 import { applyPendingRestoreAtBoot } from "./db/db-backup-core.mjs";
@@ -17,9 +18,15 @@ import { echoCommandLine, formatCommandLine } from "./launcher-core/command-echo
 import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs";
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
+import {
+  buildNextListenArgs,
+  nextListenWarning,
+  resolveNextListenHost,
+} from "./launcher-core/next-listen-host.mjs";
 import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
 
 const root = resolveRepoRoot();
+const { hostname } = resolveNextListenHost(process.argv.slice(2));
 
 // 显式 `-p` + PORT 双写：前者是 next 的权威参数，后者兜住其它读 PORT 的工具。
 // 端口来源一并打印（与 dev.mjs 同口径，ISSUE #821）：两侧对不上时，
@@ -34,7 +41,13 @@ const sourceLabel = fromPortEnv
       derived: "按检出路径推导（3200~3999）",
       fallback: "兜底 3100（路径推导不可用）",
     }[resolved.source];
-process.stdout.write(`[start.mjs] COMFYAPP_PORT=${port}（来源：${sourceLabel}）\n`);
+process.stdout.write(
+  `[start.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`,
+);
+const hostWarning = nextListenWarning("[start.mjs]", hostname);
+if (hostWarning) {
+  process.stderr.write(`${hostWarning}\n`);
+}
 
 // 环境配置预检：失败就**在起 Next 之前**退出并给出可行动作。
 // 放在这里的理由见 env-preflight.mjs —— 否则 Next 会先打印「✓ Ready」，
@@ -102,7 +115,7 @@ if (!nextBin) {
   );
   process.exit(1);
 }
-const nextArgs = ["start", "-p", String(port)];
+const nextArgs = buildNextListenArgs({ mode: "start", port, hostname });
 
 /* 执行器宿主（P3 §5：`COMFY_EXECUTOR=host` 时**必须**有人起它）。
  *

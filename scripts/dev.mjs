@@ -13,6 +13,8 @@
 // 3000，而 .env / 路径推导 / Playwright / 启动器全都按解析出的端口（缺省
 // 3200..3999 区间）找服务 —— 两边不一致时表现为「服务起来了但连不上」。
 // `pnpm start` 已因同类问题修过（scripts/start.mjs），这里补齐 dev 一侧。
+// 监听地址缺省显式绑回环（`-H 127.0.0.1`）；`/api/mcp` 等写端点无鉴权，
+// 仅显式传非回环 `-H/--hostname` 时放行并打印风险提示。
 import { spawnSync } from "node:child_process";
 import { APP_PORT_ENV_KEY, resolveAppPortWithSource, resolveRepoRoot } from "./app-port.mjs";
 import { applyPendingRestoreAtBoot } from "./db/db-backup-core.mjs";
@@ -22,6 +24,11 @@ import { echoCommandLine, formatCommandLine } from "./launcher-core/command-echo
 import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs";
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
+import {
+  buildNextListenArgs,
+  nextListenWarning,
+  resolveNextListenHost,
+} from "./launcher-core/next-listen-host.mjs";
 import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
 
 const root = resolveRepoRoot();
@@ -33,16 +40,13 @@ const PORT_SOURCE_LABEL = {
   fallback: "兜底 3100（路径推导不可用）",
 };
 
-/** 解析透传参数：-p/--port 覆盖端口，-H/--hostname 指定监听地址。
- *  未显式给出时都用解析值/默认值，保证「开发者手工 pnpm dev」与
- *  「启动器 pnpm dev -p N」走同一条命令构造路径。
+/** 解析透传端口参数：`-p/--port` 覆盖端口；监听地址由 `next-listen-host.mjs` 统一解析。
  *
  * @param {string[]} argv
- * @returns {{ port: string | null, hostname: string | null }}
+ * @returns {{ port: string | null }}
  */
 function parseArgs(argv) {
   let port = null;
-  let hostname = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     /* `noUncheckedIndexedAccess` 之下按下标取到的是 `string | undefined`；
@@ -55,16 +59,14 @@ function parseArgs(argv) {
       port = argv[i + 1] ?? port;
     } else if (a.startsWith("--port=")) {
       port = a.slice("--port=".length);
-    } else if (a === "-H" || a === "--hostname") {
-      hostname = argv[i + 1] ?? hostname;
-    } else if (a.startsWith("--hostname=")) {
-      hostname = a.slice("--hostname=".length);
     }
   }
-  return { port, hostname };
+  return { port };
 }
 
-const { port: portArg, hostname } = parseArgs(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const { port: portArg } = parseArgs(argv);
+const { hostname } = resolveNextListenHost(argv);
 // 命令行显式端口优先（启动器已经算好）；否则走 .env → 路径推导 → 兜底。
 const parsed = Number.parseInt(portArg ?? "", 10);
 const explicit = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65_535;
@@ -74,9 +76,11 @@ const port = explicit ? parsed : resolved.port;
 // 只给数字的日志在「dev server 在 3100、壳在等 3809」时归不了因 —— 一眼看不出
 // 是 .env 写的还是路径推出来的，而这两种情况的修法完全不同。
 const sourceLabel = explicit ? "命令行 -p/--port" : PORT_SOURCE_LABEL[resolved.source];
-process.stdout.write(
-  `[dev.mjs] COMFYAPP_PORT=${port}${hostname ? ` host=${hostname}` : ""}（来源：${sourceLabel}）\n`,
-);
+process.stdout.write(`[dev.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`);
+const hostWarning = nextListenWarning("[dev.mjs]", hostname);
+if (hostWarning) {
+  process.stderr.write(`${hostWarning}\n`);
+}
 
 // 「两侧读同一处」的自检（ISSUE #821）：端口**允许**来自命令行（启动器算过再传），
 // 但命令行若与进程环境给出的 COMFYAPP_PORT 不一致，那就是有人算了两遍而口径不同 ——
@@ -187,12 +191,9 @@ if (!nextBin) {
   );
   process.exit(1);
 }
-const nextArgs = ["dev", "--turbopack", "-p", String(port)];
-// 显式指定监听地址时透传：Windows 上不固定 127.0.0.1 会被解析到 ::1（IPv6），
-// 导致按 127.0.0.1 做的健康检查失败（启动器传 -H 127.0.0.1 即为此）。
-if (hostname) {
-  nextArgs.push("-H", hostname);
-}
+// 监听地址一律显式传 `-H`：缺省回环，既不把无鉴权写端点暴露到局域网，也避免
+// Windows 上不固定 127.0.0.1 时被解析到 ::1（IPv6）导致按 127.0.0.1 的健康检查失败。
+const nextArgs = buildNextListenArgs({ mode: "dev", port, hostname });
 
 // 起服务之前先回显命令行：dev server 一起就接管终端输出，之后看不出跑的是哪条
 // （`>>> ` 与门禁脚本同一口径，一次运行的日志里 grep 得到全部命令行）。
