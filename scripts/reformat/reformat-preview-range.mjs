@@ -232,7 +232,7 @@ export function previewRangeEnds(deps) {
  * 那一支问「判据自己回落到 `HEAD~1..HEAD` 时该换成什么区间」，这一支问「执行者递过来的
  * 区间该是什么」。两份分开写就会各漂一次。
  *
- * @param {{cwd?: string, env?: Record<string, string | undefined>}} [deps]
+ * @param {{cwd?: string | undefined, env?: Record<string, string | undefined> | undefined}} [deps]
  *   `cwd` 缺省是**本模块所在仓库**（与 `previewRangeEnds()` 的注入面同一条约定）
  * @returns {{ok: true, range: string, landed: string} | {ok: false, reason: string}}
  *   `landed` 是目标分支那一侧的 tip（ISSUE #3035：汇总分母与合并行「目标侧」的定位件）。

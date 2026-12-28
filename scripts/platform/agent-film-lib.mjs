@@ -76,7 +76,6 @@ export function parseArgs(argv) {
     skillSlug: "",
     sizeRatio: "",
     clarity: "",
-    fps: undefined,
     scriptFile: "",
     scriptMarkdown: "",
     approval: "auto",

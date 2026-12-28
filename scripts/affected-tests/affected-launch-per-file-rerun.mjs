@@ -47,7 +47,7 @@ const PER_FILE_RERUN_MAX = 8;
  * 单价 = 上一份补跑的真实墙钟；买不起就停，剩下的退回调用点既有那条「退 2 并点名」
  * 出口 —— 不新造一档结论，也不把没跑的那份算进「已确认只是超时」（ISSUE #2364）。
  *
- * @param {{verdict: {kind: string, timedOut: string[], hardFail: string[], unknown: string[]}, spawn: (entry: string, args: string[]) => {status: number | null, output: string}, entry: string, stageBudget?: {deadline: number, budgetMs: number}}} input
+ * @param {{verdict: {kind: string, timedOut: string[], hardFail: string[], unknown: string[]}, spawn: (entry: string, args: string[]) => {status: number | null, output: string}, entry: string, stageBudget?: {deadline: number, budgetMs: number} | undefined}} input
  * @returns {{kind: string, timedOut: string[], hardFail: string[], unknown: string[]}} 并回补跑读数之后的 `verdict`
  */
 export function rerunUnknownFiles({ verdict, spawn, entry, stageBudget }) {

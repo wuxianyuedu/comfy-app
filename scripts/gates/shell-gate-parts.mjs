@@ -2,7 +2,7 @@ import { probesText } from "./shell-gate-cargo.mjs";
 import { rustLintFailureDetail, rustLintLine } from "./shell-gate-rust-lint.mjs";
 
 /**
- * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string }} CargoProbe
+ * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string | undefined }} CargoProbe
  */
 
 /**
@@ -18,11 +18,11 @@ import { rustLintFailureDetail, rustLintLine } from "./shell-gate-rust-lint.mjs"
  * `CARGO_HOME` 配着工具链的人只能猜（相关记录）。
  *
  * @typedef {{ kind: "cargo", state: "skipped" | "missing" | "prereq-missing" | "ok" | "failed",
- *   code?: number, probes?: CargoProbe[], missing?: string[],
- *   phase?: "fmt" | "clippy", warnings?: number }
+ *   code?: number | undefined, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
+ *   phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined }
  *   | { kind: "rustfmt", state: "ok" }
- *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number }
- *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string }} GateStep
+ *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number | undefined }
+ *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string | undefined }} GateStep
  */
 
 /**

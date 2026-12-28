@@ -318,7 +318,7 @@ export function shouldDetachServer(platform) {
  * 卡到 120s 超时（#4816）。Windows 侧不用（detached 会另开控制台且无组语义），回收走
  * `taskkill /T /F`。口径与 `spawnInGroup` 同一处（§3.1 / 硬规则 3）。
  *
- * @param {{root: string, port: number, timeoutMs: number, fetchImpl?: typeof fetch}} input
+ * @param {{root: string, port: number, timeoutMs: number, fetchImpl?: typeof fetch | undefined}} input
  * @returns {Promise<{pid: number, log: () => string}>}
  */
 export async function startDevServer(input) {

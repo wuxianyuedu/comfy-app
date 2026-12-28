@@ -358,7 +358,7 @@ function removeTempQuietly(tmp) {
 }
 
 /**
- * @param {{argv?: string[], env?: NodeJS.ProcessEnv, cwd?: string, fetchImpl?: typeof fetch, platform?: NodeJS.Platform, spawn?: typeof spawnSync, configPaths?: string[], writeFile?: typeof writeFileAtomic}} io
+ * @param {{argv?: string[] | undefined, env?: NodeJS.ProcessEnv | undefined, cwd?: string | undefined, fetchImpl?: typeof fetch | undefined, platform?: NodeJS.Platform | undefined, spawn?: typeof spawnSync | undefined, configPaths?: string[] | undefined, writeFile?: typeof writeFileAtomic | undefined}} io
  */
 export async function main(io = {}) {
   const argv = io.argv ?? process.argv.slice(2);

@@ -97,7 +97,7 @@ export const ON_DEMAND_SCOPE = "all";
  * `cnb` CLI 都在（同族读法见 `ci-mirror-payload.mjs` 的 `resolvePrTitle`），读一次
  * PR 详情即可；读不到就回空串 —— 判据照旧退「没判」，与它一直以来的行为一致。
  *
- * @param {{slug: string, pr: string, run?: (cmd: string, args: Array<string>) => {stdout:string,stderr:string,status:number,error:string|null}}} io
+ * @param {{slug: string, pr: string, run?: ((cmd: string, args: Array<string>) => {stdout:string,stderr:string,status:number,error:string|null}) | undefined}} io
  *   `run` 是 `cnb` 执行者（缺省 `makeRunner(ROOT)`，用例给假件就不起子进程）
  * @returns {string} 40 位 sha；取不到 / 形状不对时为空串
  */

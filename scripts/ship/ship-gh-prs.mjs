@@ -146,11 +146,11 @@ export function renderPullDetail(pull, repo) {
  * @param {{
  *   filterRaw: string,
  *   repo: string | null,
- *   env?: Record<string, string | undefined>,
+ *   env?: Record<string, string | undefined> | undefined,
  *   log: (line: string) => void,
- *   fetchImpl?: typeof fetch,
- *   sleep?: (ms: number) => void | Promise<void>,
- *   dryRun?: boolean,
+ *   fetchImpl?: typeof fetch | undefined,
+ *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
+ *   dryRun?: boolean | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
  */

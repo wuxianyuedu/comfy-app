@@ -94,7 +94,7 @@ export async function cnbRequest(io, method, target, body = {}) {
       payload = body.text;
     }
     const res = await io.fetchImpl(target, {
-      body: payload,
+      ...(payload === undefined ? {} : { body: payload }),
       headers,
       method,
       signal: AbortSignal.timeout(30_000),

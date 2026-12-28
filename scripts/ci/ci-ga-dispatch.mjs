@@ -84,10 +84,10 @@ const USER_AGENT = "comfy-app-cnb-ga-dispatch";
 
 /**
  * @typedef {{
- *   fetchImpl?: typeof fetch,
- *   sleep?: (ms: number) => Promise<void>,
- *   now?: () => number,
- *   log?: (...args: unknown[]) => void,
+ *   fetchImpl?: typeof fetch | undefined,
+ *   sleep?: ((ms: number) => Promise<void>) | undefined,
+ *   now?: (() => number) | undefined,
+ *   log?: ((...args: unknown[]) => void) | undefined,
  * }} DispatchIo
  */
 

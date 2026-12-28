@@ -128,7 +128,7 @@ export function runRelease(ctx) {
  *
  *   `handleExplicit` 是「`handle` 是不是**人填的**」（`resolveDevHandle().explicit`；ISSUE #2833）——
  *   `false` 时「不代发」那格要念出「取的名字」这条因，不许让它长得像「处理人真是别人」。
- * @param {{run:any, log:(s:string)=>void, slug:string, handle:string|null, handleExplicit?: boolean, number:number, mkTmp:any}} ctx
+ * @param {{run:any, log:(s:string)=>void, slug:string, handle:string|null, handleExplicit?: boolean | undefined, number:number, mkTmp:any}} ctx
  * @returns {number} `CODE` 之一
  */
 export function finishIssueWork(ctx) {

@@ -261,8 +261,8 @@ function readoutLastRun(log, root, currentArgv, read) {
  *   localBranch:string,
  *   trunkBranch:string,
  *   root:string,
- *   currentArgv?:string[],
- *   readLastRun?:() => import("./ship-result.mjs").ShipResultReading,
+ *   currentArgv?:string[] | undefined,
+ *   readLastRun?:(() => import("./ship-result.mjs").ShipResultReading) | undefined,
  * }} ctx `trunkBranch` = 主干分支名（当前分支等于它时目标回落「上一次跑的 PR」，
  *   来源念出来 —— 主干自己没有工作分支的 PR 可查）。`currentArgv` = 这一次进程的
  *   参数（对齐落盘 sink 的记账，用来把「本地上一次跑」那格里的本跑记录跳过）。

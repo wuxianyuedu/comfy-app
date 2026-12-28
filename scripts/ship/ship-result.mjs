@@ -134,8 +134,8 @@ function shipResultPath(root = process.cwd(), resolve = resolveGitDir) {
  * 建一次 ship 的落盘 sink。**创建即写**（`running`），返回包装 log / 收口三件套。
  *
  * @param {{ root?: string, args?: string[],
- *           resolve?: (cwd?: string) => string | null,
- *           now?: () => string, pid?: number }} [io]
+ *           resolve?: ((cwd?: string) => string | null) | undefined,
+ *           now?: (() => string) | undefined, pid?: number | undefined }} [io]
  */
 export function createShipResultSink(io = {}) {
   const root = io.root ?? process.cwd();
@@ -427,7 +427,7 @@ export function formatShipResult(reading) {
  * 才是没跑起来（2）。
  *
  * @param {{log?: (s: string) => void, root?: string, json?: boolean,
- *           resolve?: (cwd?: string) => string | null}} [io]
+ *           resolve?: ((cwd?: string) => string | null) | undefined}} [io]
  * @returns {number} `CODE.GREEN` | `CODE.NOT_RUN`
  */
 export function runResultQuery(io = {}) {
