@@ -260,7 +260,7 @@ export function parseClarityArg(raw) {
 /** 只列本模块用到的字段（完整形状见 agent-film-lib.mjs 的 FilmCliOpts）。
  *  @typedef {{
  *    visualBibleFile?:string; negativeExtra?:string; styleSlug?:string; skillSlug?:string;
- *    sizeRatio?:string; clarity?:string; fps?:number; scriptFile?:string; argErrors?:string[];
+ *    sizeRatio?:string; clarity?:string; fps?:number; scriptFile?:string; deleteProject?:string; argErrors?:string[];
  *  }} RunOptionOpts */
 
 /** 解析一个成片选项旗标（命中返回 true，未命中返回 false 交给后面的解析器）；取值非法时只记用法错误。
