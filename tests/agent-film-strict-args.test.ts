@@ -41,7 +41,7 @@ async function runCli(argv: Array<string>): Promise<{
   stderr: string;
   stdout: string;
 }> {
-  const fetchFake = vi.fn(() => new Response("{}"));
+  const fetchFake = vi.fn(() => Promise.resolve(new Response("{}")));
   let stdout = "";
   let stderr = "";
   const code = await main(argv, {
@@ -105,12 +105,12 @@ describe("未知旗标 / 未知参数", () => {
     expect(run.stderr).toContain("--visual-bible-file");
   });
 
-  it.each([
+  it.for([
     ["--aproval", "--approval"],
     ["--timout", "--timeout"],
     ["--jsn", "--json"],
     ["--h", "--help"],
-  ])("suggestFlag(%s) → %s", (token, expected) => {
+  ] as const)("suggestFlag(%s) → %s", ([token, expected]) => {
     expect(suggestFlag(token)).toBe(expected);
   });
 
@@ -158,7 +158,7 @@ describe("取值校验", () => {
     }
   });
 
-  it.each(["abc", "0", "-5", "1.5", ""])("--poll %s 不是正整数毫秒 → 用法错误", (value) => {
+  it.for(["abc", "0", "-5", "1.5", ""] as const)("--poll %s 不是正整数毫秒 → 用法错误", (value) => {
     const opts = parseArgs(["--poll", value]);
     expect(opts.argErrors[0]).toContain(`--poll 需要正整数毫秒（如 3000），收到「${value}」`);
     expect(opts.pollMs).toBe(3000);
@@ -174,7 +174,7 @@ describe("取值校验", () => {
     expect(parseArgs(["--timeout", "abc"]).argErrors[0]).toContain("--timeout 需要正整数毫秒");
   });
 
-  it.each(["banana", "16", "016:9", "1234:1", "16:0", "a:b"])(
+  it.for(["banana", "16", "016:9", "1234:1", "16:0", "a:b"] as const)(
     "--size %s 不是 W:H → 用法错误",
     (value) => {
       const opts = parseArgs(["--size", value]);

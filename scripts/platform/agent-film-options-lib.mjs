@@ -196,12 +196,9 @@ export function suggestFlag(token) {
   const ranked = flags
     .map((flag) => ({ distance: editDistance(bare, flag.slice(2)), flag }))
     .sort((x, y) => x.distance - y.distance);
-  if (ranked.length < 2) {
-    return null;
-  }
-  const best = ranked[0];
-  const second = ranked[1];
-  if (best.distance === second.distance) {
+  const best = ranked.at(0);
+  const second = ranked.at(1);
+  if (best === undefined || second === undefined || best.distance === second.distance) {
     return null;
   }
   return best.distance <= Math.max(2, Math.ceil(bare.length / 4)) ? best.flag : null;

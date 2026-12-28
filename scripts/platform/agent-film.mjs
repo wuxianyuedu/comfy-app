@@ -400,7 +400,9 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     return EXIT_CODES.done;
   }
   /** @param {string} line 过程行 */
-  const log = (line) => io.progress(line);
+  const log = (line) => {
+    io.progress(line);
+  };
   try {
     const { snapshot, timedOut, polls } = await driveFilmRun(opts, { request, log });
     const { outcome, code } = resolveOutcome(snapshot, timedOut);
