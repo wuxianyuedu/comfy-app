@@ -104,7 +104,7 @@ describe("QueueFloatingPanel", () => {
     expect(screen.getByText("CPU —")).toBeInTheDocument();
   });
 
-  it("ComfyUI 里只有外部任务时按钮与详情都明确提示", async () => {
+  it("ComfyUI 里只有外部任务时：按钮与胶囊提示，长说明改为悬停显示不常驻", async () => {
     const user = userEvent.setup();
     renderPanel(
       view({
@@ -115,8 +115,12 @@ describe("QueueFloatingPanel", () => {
 
     const button = screen.getByRole("button", { name: "执行总控：外部任务 1 CPU 32%" });
     await user.click(button);
-    expect(screen.getAllByText("外部任务 1").length).toBeGreaterThan(0);
-    expect(screen.getByText(/ComfyUI 里有外部任务/)).toBeInTheDocument();
+    const badge = screen.getAllByText("外部任务 1").at(-1)!;
+    /* 长说明不再常驻占浮窗空间 */
+    expect(screen.queryByText(/ComfyUI 里有外部任务/)).not.toBeInTheDocument();
+    /* 悬停「外部任务 1」胶囊才展开完整说明 */
+    await user.hover(badge);
+    expect(await screen.findByText(/ComfyUI 里有外部任务/)).toBeInTheDocument();
   });
 
   it("运行中时按钮显示运行状态与排队数", () => {

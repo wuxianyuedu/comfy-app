@@ -10,7 +10,8 @@
 
 import { queueTraceSummary } from "./queue-summary";
 
-const EXTERNAL_QUEUE_NOTICE_PREFIX = "ComfyUI 里有外部任务";
+/** 外部任务提示文案的统一前缀（浮窗据此把长说明从常驻行里识别出来，改挂悬停提示）。 */
+export const EXTERNAL_QUEUE_NOTICE_PREFIX = "ComfyUI 里有外部任务";
 
 /** `/queue` 快照里不属于 `ownPromptIds` 的 prompt_id（running 在前、pending 在后，去重）。 */
 export function externalQueuePromptIds(
