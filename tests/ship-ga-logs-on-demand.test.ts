@@ -236,11 +236,9 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
       (m) => m.groups?.["name"],
     );
     expect(sent.length).toBeGreaterThan(0);
-    const orphans = sent.filter((name) => {
-      const dot = `env.${name}`;
-      const bracket = `env["${name}"]`;
-      return !ciSrc.includes(dot) && !ciSrc.includes(bracket);
-    });
+    const orphans = sent.filter(
+      (name) => !ciSrc.includes(`env.${name}`) && !ciSrc.includes(`env["${name}"]`),
+    );
     expect(orphans).toEqual([]);
   });
 
