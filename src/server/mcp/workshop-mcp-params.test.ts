@@ -12,6 +12,7 @@ const orchestrator = vi.hoisted(() => ({
     return [{ id: "s1" }];
   }),
   generateImage: vi.fn((_id: string, _payload: { size?: unknown }) => ({ taskId: "t1" })),
+  getSession: vi.fn(() => ({ characters: [], scenes: [], shots: [] })),
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
