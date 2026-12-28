@@ -4,6 +4,7 @@
 // 脚本 → 角色 → 分镜 → 生图 → 生视频），AI 客户端可按顺序调用指挥端到端创作。
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerCodeFilmTools } from "./codefilm-tools";
+import { installMcpToolErrorEnvelope } from "./mcp-tool-errors";
 import { z } from "zod";
 
 import { APP_VERSION } from "~/lib/app-version";
@@ -267,6 +268,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: buildSchemaAwareInstructions(SERVER_INSTRUCTIONS, schemaStatus) },
   );
+  installMcpToolErrorEnvelope(server);
   const json = (value: unknown) => ({
     content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   });
