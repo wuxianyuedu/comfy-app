@@ -23,8 +23,12 @@ import {
 } from "~/components/studio/hooks/use-comfy-readiness";
 import { displayValue } from "~/lib/display-value";
 import { fmtBytes } from "~/lib/format-bytes";
+import { EXTERNAL_QUEUE_NOTICE_PREFIX, externalQueueNotice } from "~/lib/comfyui/external-queue";
 import { comfyQueueNotice, useComfyQueue, type ComfyQueueView } from "../hooks/use-comfy-queue";
 import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
+import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
+import { shouldUseTitleBarTabs } from "~/lib/shell/title-bar-derive";
+import { titleBarHeightPx } from "~/lib/full-screen-layer";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
 // 「执行总控」浮窗可拖动摆位（#6290）：与右下角「创作指挥 Agent」悬浮球同用
@@ -60,11 +64,15 @@ function buttonState(view: ComfyQueueView): ButtonState {
 const DetailLines = ({ view }: { view: ComfyQueueView }) => {
   const notice = comfyQueueNotice(view);
   const waiting = view.queued + view.comfy.pending;
-  const lines =
+  const external = view.external ?? 0;
+  /* 外部任务说明是一整段长文案，常驻会把本就不大的浮窗撑满；改成挂在「外部任务 N」
+   * 胶囊上的悬停提示，需要看时再悬停。状态栏那一格的 title 契约不变（仍含全文）。 */
+  const lines = (
     notice?.title.split("\n") ??
     (view.online
       ? ["当前没有正在执行或排队中的任务。"]
-      : ["ComfyUI 未运行，当前没有可读取的执行队列。"]);
+      : ["ComfyUI 未运行，当前没有可读取的执行队列。"])
+  ).filter((line) => !line.startsWith(EXTERNAL_QUEUE_NOTICE_PREFIX));
 
   return (
     <div className="flex flex-col gap-3">
@@ -82,10 +90,12 @@ const DetailLines = ({ view }: { view: ComfyQueueView }) => {
         <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
           ComfyUI 排队 {view.comfy.pending}
         </span>
-        {(view.external ?? 0) > 0 ? (
-          <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
-            外部任务 {view.external}
-          </span>
+        {external > 0 ? (
+          <Hint label={externalQueueNotice(external) ?? undefined}>
+            <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
+              外部任务 {external}
+            </span>
+          </Hint>
         ) : null}
         <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
           本应用排队 {view.queued}
@@ -150,6 +160,9 @@ export const QueueFloatingPanel = () => {
       setOpen((prev) => !prev);
     },
     storageKey: EXEC_PANEL_POSITION_KEY,
+    /* 桌面壳有 z-chrome 标题行抢占拖动，顶部留出让位区，浮窗永远夹在它下方；
+     * 浏览器 / dev 没有应用内标题行，传 0（与 `anchoredOverlayBoundary` 同源）。 */
+    topInset: shouldUseTitleBarTabs(isDesktopShell()) ? titleBarHeightPx() : 0,
   });
 
   // 主应用与内嵌 ComfyUI 网页页签都保留执行总控：用户切到 ComfyUI 网页时仍需要看队列/资源。

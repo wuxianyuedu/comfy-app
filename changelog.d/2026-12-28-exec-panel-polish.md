@@ -1,0 +1,3 @@
+## Changed
+
+- 执行总控浮窗的三处体验打磨：① 外部任务说明原样常驻渲染占满本就不大的浮窗，现从常驻行过滤掉，改挂「外部任务 N」胶囊的 `Hint` 悬停显示（`external-queue.ts` 导出 `EXTERNAL_QUEUE_NOTICE_PREFIX` 作识别锚，状态栏 title 契约不变）；② 「释放资源」下拉按钮补 `Hint` 悬停说明两档释放力度的区别（仅卸模型显存 / 连执行缓存一起释放，后者首次生成更慢，且不会关闭 ComfyUI）；③ 浮窗拖到窗口最上方会被 `z-chrome` 标题行盖住并抢占 pointerdown、再也拖不回来，现 `useDraggablePosition` 新增 `topInset` 顶部禁入区，`QueueFloatingPanel` 在桌面壳传 `titleBarHeightPx()`（非壳态传 0，与 `anchoredOverlayBoundary` 同源），浮窗永远夹在标题行下方；④ 改变窗口尺寸时浮窗位置会飘：原仅存「距右下偏移」，贴顶 / 贴左的元素在窗口放大后飘向中间、缩小后又跳回边缘，现 `useDraggablePosition` 记录最近边锚定（`anchorFor` / `resolveOffset`），resize 时按锚定边保持距离并夹进视口，旧 storage 无锚定字段按右下兼容。四份测试同批补用例。
