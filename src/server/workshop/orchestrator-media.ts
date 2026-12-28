@@ -10,6 +10,7 @@
  */
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
+import { NO_COMPOSE_SHOTS_ERROR } from "~/lib/workshop/compose-readiness";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { buildCompositionPlan, type CompositionPlan, writeCompositionPlan } from "./final-compose";
 import { withLiveActivity } from "./orchestrator-activity";
@@ -225,6 +226,10 @@ async function composeFinalImpl(
   if (!state) {
     throw new Error(`工坊会话不存在：${id}`);
   }
+  /* 零镜头会话没有可合成的分镜：直接拒绝，不写空清单、不把 stage 推到 final_edit。 */
+  if (state.shots.length === 0) {
+    throw new Error(NO_COMPOSE_SHOTS_ERROR);
+  }
   const baseline = structuredClone(state);
   const plan = buildCompositionPlan(input.title ?? state.meta.title, state.shots);
   const planPath = await writeCompositionPlan(id, plan);
@@ -232,6 +237,7 @@ async function composeFinalImpl(
     input.render === true
       ? "此入口只写出合成清单；成片渲染由应用内成片管线（workshop_compose_final）执行"
       : undefined;
+  /* 有分镜才进 final_edit（内容推导）；零镜头已在上面拒绝。 */
   state.stage = advancePipelineStage(state.stage, "final_edit");
   await updateState(id, state, baseline);
   return {

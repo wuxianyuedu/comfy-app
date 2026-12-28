@@ -184,6 +184,8 @@ export type UploadShotAudioResult = {
  *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
 export type SubmitTaskResult = {
   error?: string;
+  /** 成片合成提交预检发现的结构缺镜清单（同步失败时回传，不建任务）。 */
+  missingShots?: Array<ComposeMissingShot>;
   promptDialect?: PromptDialect;
   promptDialectReason?: string;
   promptDialectSource?: PromptDialectSource;

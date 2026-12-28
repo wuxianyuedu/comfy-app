@@ -245,6 +245,15 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
     expect(store.get(id)?.stage).toBe("final_edit");
   });
 
+  it("composeFinal 零镜头会话直接拒绝：不写清单，stage 留在 script", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "compose-empty-7618" });
+    expect(store.get(id)?.stage).toBe("script");
+    await expect(orchestrator.composeFinal(id, { render: true })).rejects.toThrow(
+      "没有可合成的镜头",
+    );
+    expect(store.get(id)?.stage).toBe("script");
+  });
+
   it("advancePipelineStage：取更靠后的那一格", () => {
     expect(advancePipelineStage("script", "storyboard")).toBe("storyboard");
     expect(advancePipelineStage("final_edit", "script")).toBe("final_edit");
