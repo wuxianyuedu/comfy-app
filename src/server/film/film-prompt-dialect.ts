@@ -50,8 +50,9 @@ export function compileFilmShotPrompt(args: {
   shot: Shot;
 }): string {
   const { shot, characters, characterIds, dialect, meta } = args;
+  const ids = new Set(characterIds);
   return compileShotModelPrompt({
-    characters: characters.filter((character) => characterIds.includes(character.id)),
+    characters: characters.filter((character) => ids.has(character.id)),
     dialect,
     meta,
     shot,

@@ -134,7 +134,8 @@ function imagePlanFor(args: {
   const { state, input, shot, character, dialectInput } = args;
   const meta = state.meta;
   const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
-  const scene = shot ? state.scenes.find((item) => item.id === shot.sceneId) : undefined;
+  const scenes = Array.isArray(state.scenes) ? state.scenes : [];
+  const scene = shot ? scenes.find((item) => item.id === shot.sceneId) : undefined;
   if (shot) {
     return planShotImage(shot, state.characters, meta, {
       dialectContext: dialectInput.ctx,

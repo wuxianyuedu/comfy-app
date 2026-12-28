@@ -75,10 +75,14 @@ function englishTagsOf(text: string | undefined): string {
 }
 
 function englishListOf(items: ReadonlyArray<string> | undefined): string {
-  return (items ?? [])
-    .map((item) => englishOnly(item))
-    .filter((item) => item !== "")
-    .join(", ");
+  const pieces: Array<string> = [];
+  for (const item of items ?? []) {
+    const value = englishOnly(item);
+    if (value !== "") {
+      pieces.push(value);
+    }
+  }
+  return pieces.join(", ");
 }
 
 function styleTriggerOf(
@@ -86,14 +90,17 @@ function styleTriggerOf(
   characters: ReadonlyArray<{ styleTags?: ReadonlyArray<string> }>,
 ): string {
   const pieces: Array<string> = [];
+  const seen = new Set<string>();
   const template = englishOnly(style?.promptTemplate);
   if (template !== "") {
     pieces.push(template);
+    seen.add(template);
   }
   for (const character of characters) {
     const tags = englishListOf(character.styleTags);
-    if (tags !== "" && !pieces.includes(tags)) {
+    if (tags !== "" && !seen.has(tags)) {
       pieces.push(tags);
+      seen.add(tags);
     }
   }
   return pieces.join(", ");
@@ -155,9 +162,13 @@ function lightHintOf(shot: Partial<Pick<Shot, "promptHints">>): string {
 }
 
 function joinSentence(pieces: ReadonlyArray<string>): string {
-  const body = pieces
-    .map((piece) => piece.trim().replace(/[.。]+$/, ""))
-    .filter((piece) => piece !== "");
+  const body: Array<string> = [];
+  for (const piece of pieces) {
+    const value = piece.trim().replace(/[.。]+$/, "");
+    if (value !== "") {
+      body.push(value);
+    }
+  }
   if (body.length === 0) {
     return "";
   }
