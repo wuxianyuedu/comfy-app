@@ -13,9 +13,11 @@ export const AutoResizeTextarea = ({
   value,
   placeholder,
   onChange,
+  disabled = false,
   minHeight = 28,
   maxHeight = 120,
 }: {
+  disabled?: boolean;
   maxHeight?: number;
   minHeight?: number;
   onChange: (v: string) => void;
@@ -42,7 +44,8 @@ export const AutoResizeTextarea = ({
   }, [value, resize]);
   return (
     <Textarea
-      className="nodrag nopan bg-canvas-deep text-ink-soft placeholder:text-ink-placeholder field-sizing-normal block w-full min-w-0 resize-none overflow-x-hidden rounded-md border-0 py-2 pr-3 pl-2.5 text-sm leading-relaxed focus-visible:ring-0"
+      className="nodrag nopan border-border-strong bg-subtle text-ink-soft placeholder:text-ink-placeholder field-sizing-normal dark:bg-subtle block w-full min-w-0 resize-none overflow-x-hidden rounded-md border py-2 pr-3 pl-2.5 text-sm leading-relaxed focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
+      disabled={disabled}
       onChange={textHandler(onChange)}
       placeholder={placeholder}
       ref={ref}
