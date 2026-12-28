@@ -34,14 +34,14 @@ export type AssetInsertRow = {
 
 /** 列表过滤条件：归属 / 分类 / 媒体类型 / 关键词 / 目录前缀。 */
 export type AssetListFilter = {
-  category?: string;
+  category?: string | undefined;
   mediaType?: string;
-  projectId?: string;
-  q?: string;
+  projectId?: string | undefined;
+  q?: string | undefined;
   scope?: "all" | "public" | "project";
   skip?: number;
   /** 目录前缀：命中该目录本身与其全部后代目录（空串 / 缺省 = 不过滤）。 */
-  subdirPrefix?: string;
+  subdirPrefix?: string | undefined;
   take?: number;
   userId: string;
 };

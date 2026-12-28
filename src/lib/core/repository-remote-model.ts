@@ -461,10 +461,10 @@ export class RemoteModelRepository {
 }
 
 export type RemoteModelInput = {
-  apiFormat?: string | null;
-  apiKey?: string | null;
-  baseUrl?: string | null;
-  capabilities?: Array<string> | null;
+  apiFormat?: string | null | undefined;
+  apiKey?: string | null | undefined;
+  baseUrl?: string | null | undefined;
+  capabilities?: Array<string> | null | undefined;
   contextWindow?: number | null;
   enabled?: boolean;
   /** 额外请求体字段（#3626）：raw JSON 对象文本；空白串落 null。 */

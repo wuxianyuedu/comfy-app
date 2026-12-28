@@ -98,7 +98,7 @@ export async function getComfyRuntimeSnapshot(
   if (opts.force !== true && st.inflight !== undefined) {
     return st.inflight;
   }
-  const task = snapshotOnce({ force: opts.force })
+  const task = snapshotOnce(opts.force === undefined ? {} : { force: opts.force })
     .catch((error: unknown) => {
       logger.warn(`[comfyui] ${errorText(error, "运行态快照失败")}`);
       // 探测异常不能报成「未运行」：标 unverified 让调用方退回 HTTP 判据。

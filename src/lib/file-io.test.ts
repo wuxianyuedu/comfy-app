@@ -23,7 +23,10 @@ function textFile(content: string): File {
 /** 盖掉实例上的 `text`：给函数走第一条通道，给 `undefined` 模拟没有该方法。 */
 function fileWithText(text: (() => Promise<string>) | undefined): File {
   const file = new File([], "test.txt");
-  Object.defineProperty(file, "text", { value: text, configurable: true });
+  Object.defineProperty(file, "text", {
+    ...(text === undefined ? {} : { value: text }),
+    configurable: true,
+  });
   return file;
 }
 

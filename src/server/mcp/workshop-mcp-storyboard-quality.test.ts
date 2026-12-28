@@ -218,8 +218,10 @@ describe("工坊 MCP 分镜质量闸", () => {
       name: "workshop_generate_image",
       arguments: { sessionId: "sess_1", shotIds: ["s1", "s2"] },
     });
-    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
+    expect(data.code).toBe("EXECUTION_FAILED");
+    expect(String(data.error)).toContain("已被人工驳回");
     expect(submitShotImage).toHaveBeenCalledTimes(1);
     expect(submitShotImage).toHaveBeenCalledWith(expect.objectContaining({ shotId: "s2" }));
     expect(Array.isArray(data.ok) ? data.ok : []).toEqual([

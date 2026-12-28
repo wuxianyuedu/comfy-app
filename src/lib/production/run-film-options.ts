@@ -14,11 +14,11 @@ export type RunSizeInput = {
 
 /** run.start 传入、随 run 持久化并贯通到逐镜生图 / 成片的成片选项。 */
 export type RunFilmOptionsInput = {
-  fps?: number;
-  negativeExtra?: string;
+  fps?: number | undefined;
+  negativeExtra?: string | undefined;
   /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
-  relay?: RelayMode;
-  size?: RunSizeInput | null;
+  relay?: RelayMode | undefined;
+  size?: RunSizeInput | null | undefined;
   /** Skill 策略 slug：阶段提示词 / 负向词 / 阈值 / 张数由此 skill 决定；缺省回落项目默认。 */
   skillSlug?: string;
   styleSlug?: string;

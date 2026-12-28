@@ -4,6 +4,7 @@
 // 脚本 → 角色 → 分镜 → 生图 → 生视频），AI 客户端可按顺序调用指挥端到端创作。
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerCodeFilmTools } from "./codefilm-tools";
+import { installMcpToolErrorEnvelope } from "./mcp-tool-errors";
 import { z } from "zod";
 
 import { APP_VERSION } from "~/lib/app-version";
@@ -212,7 +213,7 @@ function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段联动提示）。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
@@ -239,7 +240,7 @@ function registerStoryboardWriteTool(
     {
       title: "写入分镜",
       description:
-        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段联动提示；不阻断写入。",
+        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。",
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
@@ -277,6 +278,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: buildSchemaAwareInstructions(SERVER_INSTRUCTIONS, schemaStatus) },
   );
+  installMcpToolErrorEnvelope(server);
   const json = (value: unknown) => ({
     content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   });

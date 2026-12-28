@@ -19,7 +19,7 @@ export const COMFY_PROBE_LOG_REPEAT_MS = 60_000;
  *
  *  这不是状态结论、不参与任何判定（运行与否由 `comfyui/status.ts` 的快照回答），
  *  只是一个防刷屏的写入开关：地址清单一变（用户改了端口）就重新允许写第一条。 */
-type SilentProbeGlobal = { key?: string; lastAt?: number };
+type SilentProbeGlobal = { key?: string | undefined; lastAt?: number | undefined };
 
 declare global {
   var comfySilentProbeV1: SilentProbeGlobal | undefined;
@@ -60,7 +60,11 @@ export function resetProbeMissLog(): void {
 export const COMFY_STARTING_PROGRESS_MS = 30_000;
 
 /** 上一条「启动中」日志的场次状态：pid 定场次、since 定起点、lastAt 定上次写入。 */
-type StartingProgressGlobal = { lastAt?: number; pid?: number | null; since?: number };
+type StartingProgressGlobal = {
+  lastAt?: number | undefined;
+  pid?: number | null | undefined;
+  since?: number | undefined;
+};
 
 declare global {
   var comfyStartingLogV1: StartingProgressGlobal | undefined;

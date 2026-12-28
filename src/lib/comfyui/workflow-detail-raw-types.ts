@@ -12,7 +12,7 @@ import type { ApiWorkflowNode } from "~/lib/comfyui/raw";
 /** rawInputsById / raw_inputs 的单条输入元数据（镜像客户端 RawInputMeta）。 */
 export type RawInputEntry = {
   /** wrapper 解析的内部暂存字段：代理目标 (class, field)，COMBO 解析后删除 */
-  comboClass?: string;
+  comboClass?: string | undefined;
   comboField?: string;
   /** COMBO 候选列表（object_info 解析成功时写入，随 detail 下发） */
   comboOptions?: Array<string>;
@@ -20,8 +20,8 @@ export type RawInputEntry = {
   /** 哨兵边界线（子图暴露输入/输出）标记，画布渲染 Handle 用 */
   isBoundary?: boolean;
   isConnection: boolean;
-  label?: string;
-  localized?: string;
+  label?: string | undefined;
+  localized?: string | undefined;
   multiline?: boolean;
   name: string;
   preview?: boolean;
@@ -51,9 +51,9 @@ export type RawInputEntry = {
 /** outputs[] 单条元数据（镜像客户端 RawOutputMeta；isBoundary 仅子图路径写入）。 */
 export type RawOutputEntry = {
   isBoundary?: boolean;
-  label?: string;
+  label?: string | undefined;
   links: Array<number>;
-  localized?: string;
+  localized?: string | undefined;
   name: string;
   type: string;
 };
@@ -92,7 +92,7 @@ export type DetailNodeView = {
   is_output_endpoint?: boolean;
   is_subgraph: boolean;
   raw_inputs: Array<RawInputEntry>;
-  size?: [number, number];
+  size?: [number, number] | undefined;
   title: string;
 };
 

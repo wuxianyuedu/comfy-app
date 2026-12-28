@@ -33,11 +33,11 @@ export type ShotReworkRegion = { height: number; width: number; x: number; y: nu
 
 export type ShotReworkHistoryEntry = {
   kind: ShotReworkKind;
-  mask?: string;
-  maskRegion?: ShotReworkRegion;
+  mask?: string | undefined;
+  maskRegion?: ShotReworkRegion | undefined;
   parentTaskId: string;
-  prompt?: string;
-  resultImage?: string;
+  prompt?: string | undefined;
+  resultImage?: string | undefined;
   sourceImage?: string;
   taskId?: string;
   upscaleFactor?: ShotUpscaleFactor;

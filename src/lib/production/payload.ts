@@ -226,7 +226,7 @@ export function productionToContent(row: ProductionContent): ProductionContent {
     type: row.type,
     tone: row.tone,
     logline: row.logline,
-    output: row.output,
+    ...(row.output === undefined ? {} : { output: row.output }),
     scriptMarkdown: row.scriptMarkdown,
     scenes: row.scenes,
     characters: row.characters,

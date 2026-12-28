@@ -24,7 +24,10 @@ export class ModelRepository extends DrizzleRepository<Model> {
   /** 模型清单（可用行，新到旧）。**契约（#4049）**：`rows` 目前封顶 300 条，
    *  `total` 是同条件下的可用模型总数——超限时的「还有更多」由调用方据这两个数
    *  自行表达，不再无声截断。 */
-  async list(opts?: { q?: string; type?: string }): Promise<{ rows: Array<Model>; total: number }> {
+  async list(opts?: {
+    q?: string | undefined;
+    type?: string | undefined;
+  }): Promise<{ rows: Array<Model>; total: number }> {
     const where = and(
       eq(model.isAvailable, true),
       /* 过滤值空串与缺省同义 = 不加该条件（查询参数可能出现空串） */

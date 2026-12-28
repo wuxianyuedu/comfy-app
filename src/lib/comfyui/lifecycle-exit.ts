@@ -424,7 +424,7 @@ export function reportKeepAliveExit(opts: {
   facts: { pid: number | null; uptimeMs: number | null };
   /** 本次会话保活拉起时重定向到的 stdout / stderr 文件；传入则把其末尾带进
    *  `[exit][out]` / `[exit][err]`，让崩溃原因直接出现在面板里（不必翻文件）。 */
-  keepAliveLogs?: { err?: string; out?: string };
+  keepAliveLogs?: { err?: string | undefined; out?: string | undefined } | undefined;
   log: (msg: string) => void;
   stopRequested: boolean;
 }): ComfyExitReport {

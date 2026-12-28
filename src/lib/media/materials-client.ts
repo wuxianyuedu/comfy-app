@@ -41,9 +41,9 @@ export type MaterialListQuery = {
   /** 进入的分类；未传（且无搜索）时只返回分类计数。 */
   folder?: string | null;
   /** 画布项目 id；为空则只看共享素材。 */
-  projectId?: string | null;
+  projectId?: string | null | undefined;
   /** 搜索关键字，优先于 folder。 */
-  q?: string;
+  q?: string | undefined;
   /** project = 本项目 + 共享；cross = 跨项目聚合。 */
   scope: "project" | "cross";
 };
@@ -113,7 +113,7 @@ export async function fetchMaterials(query: MaterialListQuery): Promise<Material
 /** 上传的公共部分：拼 FormData、发请求、按错误信封抛错。 */
 async function postMaterial(
   file: File,
-  opts: { folder: string; projectId?: string | null },
+  opts: { folder: string; projectId?: string | null | undefined },
 ): Promise<unknown> {
   const fd = new FormData();
   fd.append("file", file);
@@ -135,7 +135,7 @@ async function postMaterial(
 /** 上传素材（不需要回执时用它）。projectId 为空时传 shared=true 落到共享目录。 */
 export async function uploadMaterial(
   file: File,
-  opts: { folder: string; projectId?: string | null },
+  opts: { folder: string; projectId?: string | null | undefined },
 ): Promise<void> {
   await postMaterial(file, opts);
 }

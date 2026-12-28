@@ -78,7 +78,10 @@ export function toPct(done: number, total: number): number | null {
  * pctToWidth(50, { minVisible: 4 })// 50
  * ```
  */
-export function pctToWidth(pct: number | null, options: { minVisible?: number } = {}): number {
+export function pctToWidth(
+  pct: number | null,
+  options: { minVisible?: number | undefined } = {},
+): number {
   if (pct === null) {
     return 0;
   }

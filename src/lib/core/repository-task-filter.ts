@@ -13,11 +13,11 @@ import { exists, or, eq, and, inArray, desc, asc, sql } from "drizzle-orm";
 export function taskListWhere(
   userId: string,
   opts?: {
-    dateFrom?: string;
-    dateTo?: string;
-    projectId?: string;
-    q?: string;
-    statusList?: Array<string>;
+    dateFrom?: string | undefined;
+    dateTo?: string | undefined;
+    projectId?: string | undefined;
+    q?: string | undefined;
+    statusList?: Array<string> | undefined;
   },
 ) {
   const keyword = opts?.q?.trim() ?? "";

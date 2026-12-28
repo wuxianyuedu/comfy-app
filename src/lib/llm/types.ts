@@ -376,10 +376,10 @@ export function chatFallbackGroupForCurrentModel(opts: {
  *   该任务的用户覆盖值 → 调用方显式指定的温度 → 该任务推荐默认 → 全局默认。
  */
 export function resolveTaskTemperature(opts: {
-  explicitTemperature?: number | null;
+  explicitTemperature?: number | null | undefined;
   fallback: number;
   overrides?: Partial<Record<TaskType, number>> | null;
-  taskType?: TaskType;
+  taskType?: TaskType | undefined;
 }): number {
   const { taskType, explicitTemperature, overrides, fallback } = opts;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
@@ -427,7 +427,7 @@ export type LLMConfigView = {
   model: string;
   provider: LLMProviderType;
   temperature: number;
-  temperatureByTask?: Record<TaskType, number> | null;
+  temperatureByTask?: Record<TaskType, number> | null | undefined;
 };
 
 /**
@@ -487,7 +487,7 @@ export type WorkshopStage = (typeof WORKSHOP_STAGES)[number]["id"];
 export type LLMRequestOptions = {
   baseUrl?: string;
   maxTokens?: number;
-  model?: string;
+  model?: string | undefined;
   provider?: LLMProviderType;
   /** 调用方指定的任务类型，用于查找 temperatureByTask 覆盖 */
   taskType?: TaskType;
