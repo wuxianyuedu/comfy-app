@@ -7,15 +7,18 @@ import { defaultBaseUrl, parseSuperjsonEnvelope } from "./agent-film-lib.mjs";
 export { parseSuperjsonEnvelope };
 
 /** @typedef {{
- *   command: string; url: string; contractFile: string; title: string; projectId: string; filmId: string;
- *   wait: boolean; waitSeconds?: number | undefined; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
+ *   command: string; url: string; contractFile: string; scriptFile: string; title: string; tone: string;
+ *   targetShots?: number; projectId: string; filmId: string; renderId: string;
+ *   wait: boolean; waitSeconds?: number; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
  *   unknown: string[];
  * }} CodeFilmCliOpts
  */
-/** @typedef {{ shotId?: string; renderId?: string; status?: string; adopted?: boolean }} CodeFilmShot */
+/** @typedef {{ shotId?: string; renderId?: string; status?: string; adopted?: boolean; fallback?: boolean; adoptedAt?: string | null; finishedAt?: string | null; outputUrl?: string | null }} CodeFilmShot */
 /** @typedef {{
  *   ok?: boolean; outcome?: string; filmId?: string; title?: string; finalVideo?: string | null;
  *   path?: string | null; error?: string | null; pending?: boolean; timedOut?: boolean; shots?: CodeFilmShot[];
+ *   code?: string; issues?: Array<{message:string; path:string}>; cancelled?: boolean; cancelledRenderIds?: string[];
+ *   contract?: unknown; version?: number; updatedAt?: string;
  * }} CodeFilmPayload
  */
 
@@ -34,9 +37,13 @@ export function parseCodeFilmArgs(argv) {
     command: "",
     url: defaultBaseUrl(),
     contractFile: "",
+    scriptFile: "",
     title: "",
+    tone: "",
+    targetShots: undefined,
     projectId: "",
     filmId: "",
+    renderId: "",
     wait: false,
     waitSeconds: undefined,
     timeoutMs: 30 * 60 * 1000,
@@ -61,8 +68,21 @@ export function parseCodeFilmArgs(argv) {
         opts.contractFile = next();
         break;
       }
+      case "--script-file": {
+        opts.scriptFile = next();
+        break;
+      }
       case "--title": {
         opts.title = next();
+        break;
+      }
+      case "--tone": {
+        opts.tone = next();
+        break;
+      }
+      case "--target-shots": {
+        const value = Number(next());
+        opts.targetShots = Number.isInteger(value) && value > 0 ? value : undefined;
         break;
       }
       case "--project": {
@@ -71,6 +91,10 @@ export function parseCodeFilmArgs(argv) {
       }
       case "--film": {
         opts.filmId = next();
+        break;
+      }
+      case "--render": {
+        opts.renderId = next();
         break;
       }
       case "--wait": {
@@ -108,6 +132,8 @@ export function parseCodeFilmArgs(argv) {
   return opts;
 }
 
+const COMMANDS = new Set(["start", "status", "validate", "generate", "cancel", "result"]);
+
 /** @param {CodeFilmCliOpts} opts @returns {string[]} */
 export function validateCodeFilmArgs(opts) {
   /** @type {string[]} */
@@ -118,21 +144,41 @@ export function validateCodeFilmArgs(opts) {
   if (opts.unknown.length > 0) {
     errors.push(`未知参数：${opts.unknown.join(" ")}`);
   }
-  if (opts.command !== "start" && opts.command !== "status") {
-    errors.push("缺少子命令：start（合同 / 已有成片启动渲染）或 status（查进度 / 取结果）");
+  if (!COMMANDS.has(opts.command)) {
+    errors.push(
+      "缺少子命令：start / status / validate / generate / cancel / result（合同校验 / 生成 / 渲染 / 查进度 / 取消 / 取成片）",
+    );
   }
   if (opts.waitSeconds !== undefined) {
     if (!Number.isInteger(opts.waitSeconds) || opts.waitSeconds < 1 || opts.waitSeconds > 60) {
       errors.push("--wait-seconds 必须是 1–60 的整数");
     }
   }
-  if (opts.command === "start") {
-    if (opts.contractFile === "" && opts.filmId === "") {
-      errors.push("codefilm:start 需要 --contract-file <json> 或 --film <filmId>");
-    }
+  if (opts.command === "start" && opts.contractFile === "" && opts.filmId === "") {
+    errors.push("codefilm:start 需要 --contract-file <json> 或 --film <filmId>");
   }
   if (opts.command === "status" && opts.filmId === "") {
     errors.push("codefilm:status 需要 --film <filmId>");
+  }
+  if (opts.command === "validate" && opts.contractFile === "") {
+    errors.push("codefilm:validate 需要 --contract-file <json>");
+  }
+  if (opts.command === "generate" && opts.scriptFile === "") {
+    errors.push("codefilm:generate 需要 --script-file <剧本文件>");
+  }
+  if (opts.command === "cancel" && opts.filmId === "" && opts.renderId === "") {
+    errors.push("codefilm:cancel 需要 --film <filmId> 或 --render <renderId>");
+  }
+  if (opts.command === "cancel" && opts.filmId !== "" && opts.renderId !== "") {
+    errors.push("codefilm:cancel 的 --film 与 --render 只能二选一");
+  }
+  if (opts.command === "result" && opts.filmId === "") {
+    errors.push("codefilm:result 需要 --film <filmId>");
+  }
+  if (opts.command === "generate" && opts.targetShots !== undefined) {
+    if (!Number.isInteger(opts.targetShots) || opts.targetShots < 1) {
+      errors.push("--target-shots 必须是正整数");
+    }
   }
   return errors;
 }
@@ -178,6 +224,61 @@ export function buildCodeFilmStatusCall(opts, waitOverride) {
   };
 }
 
+/** @param {CodeFilmCliOpts} opts @param {unknown} contract @returns {{method:"GET";url:string}} */
+export function buildCodeFilmValidateCall(opts, contract) {
+  const input = encodeURIComponent(JSON.stringify({ json: contract }));
+  return {
+    method: "GET",
+    url: `${opts.url.replace(/\/$/, "")}/api/trpc/codeFilm.validate?input=${input}`,
+  };
+}
+
+/** @param {CodeFilmCliOpts} opts @param {string} scriptMarkdown @returns {{method:"POST";url:string;body:{json:Record<string,unknown>}}} */
+export function buildCodeFilmGenerateCall(opts, scriptMarkdown) {
+  /** @type {Record<string,unknown>} */
+  const json = { scriptMarkdown };
+  if (opts.title || opts.tone) {
+    json.meta = {
+      ...(opts.title ? { title: opts.title } : {}),
+      ...(opts.tone ? { tone: opts.tone } : {}),
+    };
+  }
+  if (opts.targetShots !== undefined) {
+    json.targetShots = opts.targetShots;
+  }
+  return {
+    method: "POST",
+    url: `${opts.url.replace(/\/$/, "")}/api/trpc/codeFilm.generate`,
+    body: { json },
+  };
+}
+
+/** @param {CodeFilmCliOpts} opts @returns {{method:"POST";url:string;body:{json:Record<string,unknown>}}} */
+export function buildCodeFilmCancelCall(opts) {
+  /** @type {Record<string,unknown>} */
+  const json = {};
+  if (opts.filmId) {
+    json.filmId = opts.filmId;
+  }
+  if (opts.renderId) {
+    json.renderId = opts.renderId;
+  }
+  return {
+    method: "POST",
+    url: `${opts.url.replace(/\/$/, "")}/api/trpc/codeFilm.cancelFilmRender`,
+    body: { json },
+  };
+}
+
+/** @param {CodeFilmCliOpts} opts @returns {{method:"GET";url:string}} */
+export function buildCodeFilmResultCall(opts) {
+  const input = encodeURIComponent(JSON.stringify({ json: { filmId: opts.filmId } }));
+  return {
+    method: "GET",
+    url: `${opts.url.replace(/\/$/, "")}/api/trpc/codeFilm.filmResult?input=${input}`,
+  };
+}
+
 /** @param {CodeFilmPayload} result @returns {number} */
 export function codeFilmExitCode(result) {
   const outcome = result.outcome ?? (result.ok === true ? "succeeded" : "failed");
@@ -199,6 +300,10 @@ export function codeFilmExitCode(result) {
 
 /** @param {CodeFilmPayload} result @returns {string} */
 export function formatCodeFilmStart(result) {
+  if (result.ok === false) {
+    const err = typeof result.error === "string" && result.error ? result.error : "未知错误";
+    return `启动失败 filmId=${result.filmId ?? "?"}：${err}`;
+  }
   const shots = Array.isArray(result.shots) ? result.shots : [];
   const handles = shots
     .map((shot) => `${shot.shotId ?? "?"}=${shot.renderId ?? "?"}(${shot.status ?? "?"})`)
@@ -221,4 +326,106 @@ export function formatCodeFilmStatus(result) {
     )
     .join(" ");
   return `${head}${video}${disk}${err}${detail ? ` | ${detail}` : ""}`;
+}
+
+/** @param {CodeFilmPayload} result @returns {string} */
+export function formatCodeFilmValidate(result) {
+  if (result.ok === false) {
+    const issues = Array.isArray(result.issues) ? result.issues : [];
+    const detail = issues.map((issue) => `${issue.path || "(root)"}: ${issue.message}`).join("; ");
+    return `合同校验失败：${result.error ?? "未知错误"}${detail ? ` | ${detail}` : ""}`;
+  }
+  const issues = Array.isArray(result.issues) ? result.issues : [];
+  return issues.length === 0 ? "合同校验通过" : `合同校验通过（${issues.length} 条提示）`;
+}
+
+/** @param {CodeFilmPayload} result @returns {string} */
+export function formatCodeFilmGenerate(result) {
+  if (result.ok === false) {
+    return `合同生成失败：${result.error ?? "未知错误"}`;
+  }
+  const contract = result.contract;
+  let title = "";
+  if (contract && typeof contract === "object" && !Array.isArray(contract)) {
+    const meta = Reflect.get(contract, "meta");
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      const t = Reflect.get(meta, "title");
+      if (typeof t === "string") {
+        title = t;
+      }
+    }
+  }
+  return `合同已生成${title ? `：${title}` : ""}`;
+}
+
+/** @param {CodeFilmPayload} result @returns {string} */
+export function formatCodeFilmCancel(result) {
+  if (result.ok === false) {
+    return `取消失败：${result.error ?? "未知错误"}`;
+  }
+  const ids = Array.isArray(result.cancelledRenderIds) ? result.cancelledRenderIds : [];
+  return result.cancelled
+    ? `已取消 ${ids.length} 个渲染${ids.length ? `：${ids.join(", ")}` : ""}`
+    : "没有可取消的进行中渲染";
+}
+
+/** @param {CodeFilmPayload} result @returns {string} */
+export function formatCodeFilmResult(result) {
+  if (result.ok === false) {
+    return `获取成片失败：${result.error ?? "未知错误"}`;
+  }
+  const shots = Array.isArray(result.shots) ? result.shots : [];
+  const head = `filmId=${result.filmId ?? "?"} ${result.title ?? ""} 镜头 ${shots.length}`;
+  const video = result.finalVideo ? ` finalVideo=${result.finalVideo}` : "";
+  const disk = result.path ? ` path=${result.path}` : "";
+  const detail = shots
+    .map((shot) => {
+      const mark = shot.adopted ? "*" : shot.fallback ? "~" : "";
+      const at = shot.adoptedAt ? `@${shot.adoptedAt}` : "";
+      return `${shot.shotId ?? "?"}=${shot.status ?? "?"}:${shot.renderId ?? "-"}${mark}${at}`;
+    })
+    .join(" ");
+  return `${head}${video}${disk}${detail ? ` | ${detail}` : ""}`;
+}
+
+/** @param {string} command @param {string} error @returns {CodeFilmPayload} */
+export function codeFilmFailurePayload(command, error) {
+  return { ok: false, code: commandFailureCode(command), error };
+}
+
+/** @param {string} command @returns {string} */
+export function commandFailureCode(command) {
+  switch (command) {
+    case "start": {
+      return "START_FAILED";
+    }
+    case "status": {
+      return "STATUS_FAILED";
+    }
+    case "validate": {
+      return "VALIDATE_FAILED";
+    }
+    case "generate": {
+      return "GENERATE_FAILED";
+    }
+    case "cancel": {
+      return "CANCEL_FAILED";
+    }
+    case "result": {
+      return "RESULT_FAILED";
+    }
+    default: {
+      return "BAD_ARGS";
+    }
+  }
+}
+
+/** 失败结果补上 code（--json 失败路径要稳定带 code）。
+ * @param {CodeFilmPayload} result @param {string} command @returns {CodeFilmPayload}
+ */
+export function ensureFailureCode(result, command) {
+  if (result.ok === false && typeof result.code !== "string") {
+    return { ...result, code: commandFailureCode(command) };
+  }
+  return result;
 }
