@@ -18,6 +18,9 @@
 
 - `src/server/mcp/workshop-mcp.ts` — `buildWorkshopMcpServer()`：注册全部工坊工具的
   `McpServer`（同一份工具定义，双 transport 共用）。
+- `src/server/mcp/mcp-tool-errors.ts` — **MCP 工具统一错误出口**：在 `registerTool`
+  外层收口抛错族、媒体族与 codefilm 族的失败回包，取底层 `cause`、抹掉 SQL / 绑定参数、
+  补稳定 `code`、统一 `isError: true` 并落 `logger.error`（详见「工具失败回包」）。
 - `src/server/workshop/production-bridge.ts` — **会话 ⇄ 界面真值桥（#2482）**：
   每个会话绑定一个 proj_*（即 `production.id`），内容权威读在 production——
   外部 AI 写入的内容界面刷新即见，界面里的改动 AI 下一次 `workshop_get_session`
@@ -53,6 +56,28 @@
 关键表现场探测），未就绪时回 `isError` 和同一份可行动说明（含 `/api/schema` 读数），
 不再把裸 SQL 失败丢给 AI。启动链路在混批中会先单独应用不丢数据的缺失建表（如 `scene` /
 `shot`），剩余删列 / 重建表仍等人在界面确认。
+
+### 工具失败回包（统一错误信封）
+
+所有工坊 MCP 工具（会话 / 媒体 / codefilm 三族）的失败都经 `src/server/mcp/mcp-tool-errors.ts`
+统一出口，回给 AI 的失败结果一律满足：
+
+- `isError: true`；文本块为 JSON 对象，至少包含稳定的 `code` 与可读的 `error`，并**保留各族原有
+  字段**（如会话族的已有字段、媒体族的 `status: "failed"` / `taskId` / `failed` 列表、codefilm
+  族的 `ok: false` / `issues`）。
+- `error` 取错误链最底层 `cause` 的可读消息（`rootErrorMessage`），并抹掉 Drizzle 的
+  `Failed query:` 包装、`params:` 绑定参数与残存 SQL 语句（`sanitizeErrorMessage`）；不再把
+  `insert into ...` 这类裸 SQL 回给 AI。
+- `code` 取值：`DB_SCHEMA_STALE`（库结构陈旧 / `no such table`）、`DB_QUERY_FAILED`（其余
+  数据库查询失败）、`LLM_NOT_CONFIGURED`（未配置生效模型）、`NOT_FOUND`、`VALIDATION`
+  （含入参 schema 拒收与参数校验）、`EXECUTOR_UNAVAILABLE`、`CONFLICT`、`EXECUTION_FAILED`。
+- 每次失败写一条 `logger.error("MCP 工具执行失败", { tool, code, error, ... })`（只带工具名 /
+  错误码 / 脱敏后的消息，不落绑定参数）。
+- 批量工具的 `failed` 数组逐项保留执行器原始错误文本；只要存在失败项即置 `isError: true`，
+  顶层 `error` 取首个失败项原因，`ok` / `pending` / `failed` 原样保留。
+- SDK 在进入工具回调前的入参校验失败也转成同一 JSON 信封（`code: "VALIDATION"`）。
+  取消失败不再吞原因：`cancelMediaTask` 抛错时回 `{ cancelled: false, error: "取消任务：<底层原因>" }`；
+  会话不存在时 `renderShotImage` 的 failed 载荷带 `error` 字段。
 
 ## 运行
 

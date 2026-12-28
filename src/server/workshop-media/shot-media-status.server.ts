@@ -9,6 +9,7 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";
 import { cancelFilm } from "~/server/film/orchestrator";
 import * as workshopRepo from "~/server/workshop/repository";
+import { rootErrorMessage } from "~/lib/error-message";
 import type { MediaTaskStatus } from "~/server/mcp/media-executor";
 
 export type ShotClipPatch = {
@@ -148,7 +149,9 @@ export async function getShotVideoStatus(input: {
 }
 
 /** 取消统一口：先认成片影片，再落到工作流任务取消。 */
-export async function cancelMediaTask(taskId: string): Promise<{ cancelled: boolean }> {
+export async function cancelMediaTask(
+  taskId: string,
+): Promise<{ cancelled: boolean; error?: string }> {
   try {
     const film = await filmRepository.findById(taskId);
     if (film) {
@@ -157,7 +160,8 @@ export async function cancelMediaTask(taskId: string): Promise<{ cancelled: bool
     }
     await cancelTask(taskId);
     return { cancelled: true };
-  } catch {
-    return { cancelled: false };
+  } catch (error) {
+    /* catch-ignore: 取消失败转成可读原因回给调用方，由 MCP 错误出口统一落 isError + 日志 */
+    return { cancelled: false, error: `取消任务：${rootErrorMessage(error, "未知错误")}` };
   }
 }

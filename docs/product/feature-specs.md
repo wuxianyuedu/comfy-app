@@ -2563,6 +2563,12 @@
   读取图片并回 MCP `image` 内容块（base64 + mimeType，默认最长边降采样到 1024）；`workshop_generate_image`
   支持 `returnImage: true` 单镜同步取回 image 块；ComfyUI 产物与首帧/定妆照引用统一为可取回的应用产物地址
   （`/api/generated/...`，回包引用可被 `new URL()` 解析）。
+- 错误出口：三族 MCP 工具失败统一经 `src/server/mcp/mcp-tool-errors.ts`
+  收口——回包一律 `isError: true` + JSON `{ code, error, ...原字段 }`；`error` 沿 `cause`
+  取最底层原因并脱敏 SQL / 绑定参数，`code` 覆盖 `DB_SCHEMA_STALE` / `DB_QUERY_FAILED` /
+  `LLM_NOT_CONFIGURED` / `NOT_FOUND` / `VALIDATION` / `EXECUTOR_UNAVAILABLE` / `CONFLICT` /
+  `EXECUTION_FAILED`；每次失败落 `logger.error`；批量失败逐项保留执行器原始错误，取消失败与会话
+  不存在的媒体 failed 载荷均带原因；SDK 入参校验失败同形返回 `VALIDATION`。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
@@ -2575,8 +2581,9 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
-- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
-  `src/server/api/workshop-catalog-executor.ts`、`src/server/workshop/production-bridge.ts`（桥）、
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/mcp-tool-errors.ts`、
+  `src/server/mcp/workshop-catalog-tools.ts`、`src/server/api/workshop-catalog-executor.ts`、
+  `src/server/workshop/production-bridge.ts`（桥）、
   `tools/workshop-mcp-stdio.ts`、`tools/workshop-mcp-http.ts`、`docs/workshop-mcp.md`
 
 #### FR-MC-02 comfyapp:// 深链
