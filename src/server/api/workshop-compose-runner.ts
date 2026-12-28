@@ -3,8 +3,11 @@
  * 独立成模块，避免 `workshop-media-executor.ts` 继续膨胀越过 400 行硬闸。
  */
 import type { ComposeInput, ComposeMissingShot } from "~/server/mcp/media-executor";
+import { errorText } from "~/lib/error-message";
+import { composePlanReadinessError } from "~/lib/workshop/compose-readiness";
 import { runWorkshopCompose } from "~/server/film/workshop-compose";
 import { readAudioSettings } from "~/server/workshop/audio-settings";
+import type { CompositionPlan } from "~/server/workshop/final-compose";
 import * as orchestrator from "~/server/workshop/orchestrator";
 
 export type ComposeTaskRecord = {
@@ -32,10 +35,19 @@ export type ComposeExecution = {
   filmId?: string;
   missingShots: Array<ComposeMissingShot>;
   outputPath?: string;
-  planPath: string;
+  planPath?: string;
   renderNote?: string;
   status: "failed" | "succeeded";
 };
+
+export type ComposePreparation =
+  | { ok: true; plan: CompositionPlan; planPath: string }
+  | {
+      error: string;
+      missingShots: Array<ComposeMissingShot>;
+      ok: false;
+      planPath?: string;
+    };
 
 /** 会话级音频设置 + compose_final.audio 覆写 → 成片管线入参。 */
 async function resolveComposeAudio(sessionId: string, input: ComposeInput) {
@@ -66,24 +78,52 @@ async function resolveComposeAudio(sessionId: string, input: ComposeInput) {
   };
 }
 
-/** 一次成片合成：先落合成清单；render=true 时交给应用内成片管线。 */
-export async function executeWorkshopCompose(
+/**
+ * 同步预检 + 落合成清单：提交任务 / 建片前先判「零镜头」与 `strict` 下的结构缺镜，
+ * 失败直接回可行动错误，不建后台任务。
+ */
+export async function prepareWorkshopCompose(
+  sessionId: string,
+  input: ComposeInput,
+): Promise<ComposePreparation> {
+  let planned: { plan: CompositionPlan; planPath: string };
+  try {
+    planned = await orchestrator.composeFinal(sessionId, {
+      render: false,
+      title: input.title,
+    });
+  } catch (error) {
+    return { error: errorText(error, "成片合成"), missingShots: [], ok: false };
+  }
+  const readiness = composePlanReadinessError(planned.plan, {
+    requireClips: input.render === true && input.strict !== false,
+  });
+  if (readiness !== null) {
+    return {
+      error: readiness.error,
+      missingShots: readiness.missingShots,
+      ok: false,
+      planPath: planned.planPath,
+    };
+  }
+  return { ok: true, plan: planned.plan, planPath: planned.planPath };
+}
+
+/** 用已预检过的合成清单跑成片管线（render=true 时交给应用内成片管线）。 */
+export async function renderPreparedWorkshopCompose(
   sessionId: string,
   owner: { projectId: string; userId: string } | undefined,
   input: ComposeInput,
+  prepared: Extract<ComposePreparation, { ok: true }>,
 ): Promise<ComposeExecution> {
-  const planned = await orchestrator.composeFinal(sessionId, {
-    render: false,
-    title: input.title,
-  });
   if (input.render !== true) {
-    return { missingShots: [], planPath: planned.planPath, status: "succeeded" };
+    return { missingShots: [], planPath: prepared.planPath, status: "succeeded" };
   }
   if (owner === undefined) {
     return {
       error: "工坊会话未绑定应用项目（projectId 为空），无法把成片交给应用成片管线",
       missingShots: [],
-      planPath: planned.planPath,
+      planPath: prepared.planPath,
       status: "failed",
     };
   }
@@ -97,12 +137,30 @@ export async function executeWorkshopCompose(
       strict: input.strict,
       title: input.title,
     },
-    plan: planned.plan,
-    planPath: planned.planPath,
+    plan: prepared.plan,
+    planPath: prepared.planPath,
     projectId: owner.projectId,
     sessionId,
     userId: owner.userId,
   });
+}
+
+/** 一次成片合成：先预检并落合成清单；render=true 时交给应用内成片管线。 */
+export async function executeWorkshopCompose(
+  sessionId: string,
+  owner: { projectId: string; userId: string } | undefined,
+  input: ComposeInput,
+): Promise<ComposeExecution> {
+  const prepared = await prepareWorkshopCompose(sessionId, input);
+  if (!prepared.ok) {
+    return {
+      error: prepared.error,
+      missingShots: prepared.missingShots,
+      ...(prepared.planPath === undefined ? {} : { planPath: prepared.planPath }),
+      status: "failed",
+    };
+  }
+  return renderPreparedWorkshopCompose(sessionId, owner, input, prepared);
 }
 
 export function composeRecordOf(result: ComposeExecution): ComposeTaskRecord {
@@ -112,7 +170,7 @@ export function composeRecordOf(result: ComposeExecution): ComposeTaskRecord {
       ...(result.filmId === undefined ? {} : { filmId: result.filmId }),
       ...(result.missingShots.length === 0 ? {} : { missingShots: result.missingShots }),
       ...(result.outputPath === undefined ? {} : { outputPath: result.outputPath }),
-      planPath: result.planPath,
+      ...(result.planPath === undefined ? {} : { planPath: result.planPath }),
       ...(result.renderNote === undefined ? {} : { renderNote: result.renderNote }),
       status: "succeeded",
     };
@@ -122,7 +180,7 @@ export function composeRecordOf(result: ComposeExecution): ComposeTaskRecord {
     error: result.error ?? "成片合成失败",
     ...(result.filmId === undefined ? {} : { filmId: result.filmId }),
     ...(result.missingShots.length === 0 ? {} : { missingShots: result.missingShots }),
-    planPath: result.planPath,
+    ...(result.planPath === undefined ? {} : { planPath: result.planPath }),
     status: "failed",
   };
 }
