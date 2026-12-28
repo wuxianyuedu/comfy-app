@@ -132,9 +132,10 @@ describe("agent:codefilm 新增动词", () => {
     ]);
     expect(validateCodeFilmArgs(opts)).toEqual([]);
     const call = buildCodeFilmGenerateCall(opts, "剧本文本");
+    const urlMatch: unknown = expect.stringContaining("/api/trpc/codeFilm.generate");
     expect(call).toEqual({
       method: "POST",
-      url: expect.stringContaining("/api/trpc/codeFilm.generate"),
+      url: urlMatch,
       body: {
         json: {
           scriptMarkdown: "剧本文本",
@@ -308,10 +309,11 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       expect(code).toBe(2);
       expect(err.join("")).toBe("");
       const payload: unknown = JSON.parse(out.join(""));
+      const errMatch: unknown = expect.stringContaining("codefilm:status 需要 --film");
       expect(payload).toEqual({
         ok: false,
         code: "BAD_ARGS",
-        error: expect.stringContaining("codefilm:status 需要 --film"),
+        error: errMatch,
       });
     } finally {
       stdoutSpy.mockRestore();
