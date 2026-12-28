@@ -17,7 +17,6 @@ import {
   buildCodeFilmValidateCall,
   codeFilmExitCode,
   codeFilmFailurePayload,
-  commandFailureCode,
   ensureFailureCode,
   formatCodeFilmCancel,
   formatCodeFilmGenerate,
