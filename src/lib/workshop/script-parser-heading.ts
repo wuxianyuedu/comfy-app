@@ -35,57 +35,6 @@ function cleanTail(raw: string): string {
     .trim();
 }
 
-const CN_NUM: Record<string, number> = {
-  零: 0,
-  〇: 0,
-  一: 1,
-  二: 2,
-  两: 2,
-  三: 3,
-  四: 4,
-  五: 5,
-  六: 6,
-  七: 7,
-  八: 8,
-  九: 9,
-};
-
-function parseArabicSceneNumber(s: string): number | null {
-  if (!/^\d+$/.test(s)) return null;
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-function parseChineseNumeral(s: string): number | null {
-  if (s === "十") return 10;
-  if (s.includes("十")) {
-    const [left, right] = s.split("十");
-    const tens = left ? (CN_NUM[left] ?? Number.NaN) : 1;
-    const ones = right ? (CN_NUM[right] ?? Number.NaN) : 0;
-    const n = tens * 10 + ones;
-    return Number.isFinite(n) && n > 0 ? n : null;
-  }
-  let n = 0;
-  let has = false;
-  for (const ch of s) {
-    const v = CN_NUM[ch];
-    if (v === undefined) return null;
-    has = true;
-    n = n * 10 + v;
-  }
-  return has && n > 0 ? n : null;
-}
-
-function parseChineseSceneNumber(raw: string): number | null {
-  const s = raw.trim();
-  return parseArabicSceneNumber(s) ?? parseChineseNumeral(s);
-}
-
-function parseSceneNo(raw: string | undefined): number | null {
-  if (!raw) return null;
-  return parseChineseSceneNumber(raw);
-}
-
 function extractMarkerAndTail(rawTail: string): { marker: string; tail: string } {
   const trimmed = cleanTail(rawTail);
   const markerMatch = new RegExp(`^${MARKER_RE}${SEP_RE}?`, "i").exec(trimmed);
@@ -179,7 +128,6 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
   for (const pattern of patterns) {
     const m = pattern.exec(normalized);
     if (!m?.groups) continue;
-    const sceneNo = parseSceneNo(m.groups.no);
     const rawTail = (m.groups.tail ?? "").trim();
     const { marker, tail } = extractMarkerAndTail(rawTail);
     return { heading: normalized, marker, tail };
