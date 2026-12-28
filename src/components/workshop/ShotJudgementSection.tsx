@@ -35,7 +35,10 @@ function qualityInputOf(shot: Shot): ShotQualityInput {
     description: shot.description,
     dialogue: shot.dialogue,
     duration: shot.duration,
+    id: shot.id,
+    index: shot.index,
     prompt: shot.prompt,
+    sceneId: shot.sceneId,
     screenDirection: shot.screenDirection,
     shotType: shot.shotType,
   };
@@ -51,6 +54,7 @@ export const ShotJudgementSection = ({
   const shotInputs = allShots.map(qualityInputOf);
   const quality = checkStoryboardQuality({
     characterIds: characterIdsOf(characters),
+    ...(Array.isArray(scenes) ? { sceneIds: characterIdsOf(scenes) } : {}),
     shots: shotInputs,
     targetDurationSec,
   });
