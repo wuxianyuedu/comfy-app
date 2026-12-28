@@ -1327,7 +1327,7 @@ describe("覆盖率门槛的档位与接线（ISSUE #2669）", () => {
        两处都只**引用**那一个判点（`coverageGate` / 同一个环境变量名），
        不在调用点重抄一份判定（§12.18）。 */
     const suite = readFileSync(join(ROOT, "scripts/affected-tests/full-suite-run.mjs"), "utf8");
-    expect(suite).toContain('env.COMFY_COVERAGE_ENFORCE === "1"');
+    expect(suite).toMatch(/env(?:\.COMFY_COVERAGE_ENFORCE|\["COMFY_COVERAGE_ENFORCE"\]) === "1"/);
     expect(suite).toContain('COMFY_COVERAGE_ENFORCE: "1"');
     expect(suite).toContain("env: gate.enforce");
     const qualityGateSource = readFileSync(join(ROOT, "scripts/gates/quality-gate.mjs"), "utf8");
