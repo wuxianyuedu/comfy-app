@@ -315,29 +315,29 @@ function isGitCheckout() {
   return gitCheckoutCache;
 }
 
-/**
- * @param {string} file 仓库根相对路径
- * @returns {boolean}
- */
+/* 一次 `git ls-files -z` 取全树集合，换掉逐条 `--error-unmatch`（判据语义不变）。 */
+let treeFilesCache = /** @type {Set<string> | false | null} */ (null);
+function treeFiles() {
+  if (treeFilesCache === null) {
+    const r = spawnSync("git", ["-c", "core.quotePath=false", "ls-files", "-z"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    treeFilesCache =
+      r.error || r.status !== 0 ? false : new Set(r.stdout.split("\0").filter((x) => x !== ""));
+  }
+  return treeFilesCache;
+}
+
+/** @param {string} file 仓库根相对路径 */
 function absentInTree(file) {
-  /* 夹具里没有「另一棵树」（同 `check-ts-nocheck-ledger.cjs` 那一条）：不在检出里
-   * 就回落老口径，否则临时仓库的用例会全部退化成「每条都算缺席」。 */
+  /* 夹具 / 非检出没有「另一棵树」，回落老口径（同 check-ts-nocheck-ledger.cjs）。 */
   if (!isGitCheckout()) {
     return false;
   }
-  const r = spawnSync(
-    "git",
-    ["-c", "core.quotePath=false", "ls-files", "--error-unmatch", "--", file],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  if (r.error || (r.status !== 0 && r.status !== 1)) {
-    return false;
-  }
-  return r.status !== 0;
+  const files = treeFiles();
+  return files === false ? false : !files.has(file.replaceAll("\\", "/"));
 }
 
 /**

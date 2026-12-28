@@ -54,9 +54,15 @@ export function schemaPreflightBlock(status) {
 /** @param {unknown} status @returns {string} JSON 模式下的结构化回包文本 */
 export function formatSchemaBlockJson(status) {
   const phase = phaseOf(status);
+  const outcome = phase === "stale" ? "schema_stale" : "schema_not_ready";
+  const message = schemaPreflightBlock(status) ?? `库结构未就绪（schema ${phase}）：已中止发起。`;
   return `${JSON.stringify({
-    outcome: phase === "stale" ? "schema_stale" : "schema_not_ready",
-    code: SCHEMA_BLOCK_EXIT_CODE,
+    ok: false,
+    outcome,
+    error: {
+      code: phase === "stale" ? "SCHEMA_STALE" : "SCHEMA_NOT_READY",
+      message,
+    },
     phase,
     schema: status,
   })}\n`;

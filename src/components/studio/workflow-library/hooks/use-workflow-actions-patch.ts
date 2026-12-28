@@ -25,12 +25,26 @@ export function useWorkflowActionsPatch(args: WorkflowPatchActionsArgs) {
    *  `detail` 是详情面板的数据源、`detailFull` 是带服务端富化 IO 的那一份（预览
    *  表单读它）、`list` 是所有按行数据派生的角标与对比页签目标的来源 —— 漏掉
    *  `list`，本地 rows 就还是旧行，「磁盘当前内容（未同步）」会一直挂在盘上。
-   *  三处调用点（patchWorkflowIO / patchParamMap / resyncWorkflow）共用这一份，
-   *  别再各抄一遍（§12.12）。 */
+   *  patchWorkflowIO / resyncWorkflow 共用这一份（§12.12）。 */
   const invalidateWorkflowCaches = useCallback(
     async (id: string) => {
       await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
       await queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
+      await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
+    },
+    [trpc, queryClient],
+  );
+
+  /** 只改 `paramMap`（画布接线）时的精准失效：只作废 `detail` 与 `list`。
+   *
+   *  `paramMap` 由轻量 `detail` 的 template 提供，列表角标（封装状态）由 `list`
+   *  行的 paramMap 派生 —— 这两份必须失效。而 `detailFull` 是服务端富化 IO 的
+   *  派生视图，与 paramMap 无关：接线连一次就失效它，会白跑一次 30s 缓存重建 +
+   *  富化重拉，并让整棵详情/画布多一轮重渲染（用户实测「连完线卡顿、严重掉帧」
+   *  的主要来源之一）。IO 真变了仍由 `patchWorkflowIO` 走全量失效。 */
+  const invalidateParamMapCaches = useCallback(
+    async (id: string) => {
+      await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
       await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
     },
     [trpc, queryClient],
@@ -89,22 +103,20 @@ export function useWorkflowActionsPatch(args: WorkflowPatchActionsArgs) {
 
   /** 对外参数落点（`paramMap.source.mode:<模式>`）持久化。
    *
-   *  与 `patchWorkflowIO` 同一路径（PATCH 整列 + 失效 detail / detailFull / list
-   *  缓存）：库里拖一条线改落点，预览与编辑器都不该读到一个过期的 paramMap。
-   *  **列表也要失效**：列表角标的封装状态由行的 paramMap 派生，
-   *  只失效 detail 的话，列表查询（30s staleTime + 关闭窗口聚焦刷新）拿到的
-   *  还是旧行，角标停在 ⚠️ 直到切视图重挂。 */
+   *  PATCH 整列 + 失效 detail / list（不含 detailFull，见
+   *  `invalidateParamMapCaches`）：库里拖一条线改落点，预览与编辑器都不该读到
+   *  一个过期的 paramMap；列表角标的封装状态由行的 paramMap 派生，也要一起刷。 */
   const patchParamMap = useCallback(
     async (id: string, paramMap: Record<string, unknown>) => {
       await runAsyncAction(
         async () => {
           await updateMut.mutateAsync({ id, paramMap });
-          await invalidateWorkflowCaches(id);
+          await invalidateParamMapCaches(id);
         },
         { report, failureText: "更新参数映射失败" },
       );
     },
-    [updateMut, invalidateWorkflowCaches, report],
+    [updateMut, invalidateParamMapCaches, report],
   );
 
   /** 整体落库 workflowIO（详情预览里改 seed「控件后行为」等参数级配置）。

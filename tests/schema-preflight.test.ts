@@ -34,7 +34,9 @@ describe("发起成片前 schema 预检（纯逻辑）", () => {
     expect(blocked).toContain("GET /api/schema 读数：");
     expect(blocked).toContain(STALE.detail);
     expect(formatSchemaBlockJson(STALE)).toContain('"outcome":"schema_stale"');
-    expect(formatSchemaBlockJson(STALE)).toContain(`"code":${SCHEMA_BLOCK_EXIT_CODE}`);
+    expect(formatSchemaBlockJson(STALE)).toContain('"ok":false');
+    expect(formatSchemaBlockJson(STALE)).toContain('"code":"SCHEMA_STALE"');
+    expect(formatSchemaBlockJson({ phase: "missing" })).toContain('"code":"SCHEMA_NOT_READY"');
   });
 
   it("ready / synced / unknown 不拦；missing / syncing 拦", () => {
@@ -79,7 +81,7 @@ describe("CLI 发起前遇 stale 立即退出（退码 13）", () => {
       "http://127.0.0.1:4321",
       "--json",
     ]);
-    expect(code).toBe(13);
+    expect(code).toBe(SCHEMA_BLOCK_EXIT_CODE);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(stdout.join("")).toContain('"outcome":"schema_stale"');
     expect(stderr.join("")).toContain("立即同步");
@@ -94,7 +96,7 @@ describe("CLI 发起前遇 stale 立即退出（退码 13）", () => {
     captureStdio();
     const { main } = await import("../scripts/platform/agent-film.mjs");
     const code = await main(["--new", "新项目创意", "--url", "http://127.0.0.1:4321"]);
-    expect(code).toBe(13);
+    expect(code).toBe(SCHEMA_BLOCK_EXIT_CODE);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/api\/schema$/);
   });
@@ -119,7 +121,7 @@ describe("CLI 发起前遇 stale 立即退出（退码 13）", () => {
         "http://127.0.0.1:4321",
         "--json",
       ]);
-      expect(code).toBe(13);
+      expect(code).toBe(SCHEMA_BLOCK_EXIT_CODE);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(stdout.join("")).toContain('"outcome":"schema_stale"');
       expect(stderr.join("")).toContain("立即同步");
