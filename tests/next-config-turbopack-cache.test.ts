@@ -35,7 +35,9 @@ describe("next.config.js Turbopack dev 持久缓存契约（#3559 / #6309）", (
   it("观察期默认开启：只有 COMFY_TURBOPACK_DEV_CACHE=0 才关闭", () => {
     const rhs = cacheSwitchExpression();
     expect(rhs).not.toBe("true");
-    expect(rhs).toMatch(/process\.env\.COMFY_TURBOPACK_DEV_CACHE\s*!==\s*["']0["']/);
+    expect(rhs).toMatch(
+      /process\.env(?:\.COMFY_TURBOPACK_DEV_CACHE|\["COMFY_TURBOPACK_DEV_CACHE"\])\s*!==\s*["']0["']/,
+    );
   });
 
   it("回退只认字符串 0：`=1` / 任意其它值都保持开启，不出现「写错值就悄悄变档」", () => {

@@ -115,7 +115,7 @@ describe("钩子档并发：兜底由调用点注入（唯一出处 ci-load）�
        第二件同理：核数只在 `ci-load.mjs` 读，调用点把结果传进来（那次改动）。 */
     const src = readFileSync(LAUNCHER_PATH, "utf8");
     expect(src).toMatch(
-      /resolveMaxWorkers\(\s*\n?\s*process\.env\.COMFY_PRECOMMIT_MAX_WORKERS,\s*\n?\s*resolveCiWorkers\(\)\.workers,/,
+      /resolveMaxWorkers\(\s*\n?\s*process\.env(?:\.COMFY_PRECOMMIT_MAX_WORKERS|\["COMFY_PRECOMMIT_MAX_WORKERS"\]),\s*\n?\s*resolveCiWorkers\(\)\.workers,/,
     );
     // 函数体里不许再出现 process.env，也不许自己 import 核数（那会让它不再纯）。
     // 函数体读的是它**现在**住的那一份（合并 master 之后随「起进程」那一层出列）。

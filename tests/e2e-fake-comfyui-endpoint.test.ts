@@ -525,7 +525,7 @@ describe("探测时机：判「起之前有没有别人」就不能挂在 global
     expect(runner).toContain("webServerPluginsForConfig(config2)");
     const config = readText("playwright.config.ts");
     // 两条 webServer 各有一处 `reuseExistingServer: !process.env.CI`。
-    const flags = config.match(/reuseExistingServer: !process\.env\.CI/g) ?? [];
+    const flags = config.match(/reuseExistingServer: !process\.env(?:\.CI|\["CI"\])/g) ?? [];
     expect(flags.length).toBe(2);
   });
 
