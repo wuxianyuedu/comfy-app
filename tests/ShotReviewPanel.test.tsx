@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ShotReviewPanel } from "~/components/workshop/ShotReviewPanel";
 import type { ShotReviewController } from "~/components/workshop/hooks/use-shot-review";
-import { shotInputSchema, type Shot } from "~/lib/workshop/types";
+import type { Shot } from "~/lib/workshop/types";
+import { shotInputSchema } from "~/lib/workshop/write-input";
 
 vi.mock("~/lib/browser-io", () => ({ downloadText: vi.fn() }));
 

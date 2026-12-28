@@ -255,12 +255,12 @@ export function shaVerdict(want, got = "") {
  *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
  *   dryRun?: boolean | undefined,
  *   windowMaxBytes?: number | undefined,
- *   dir?: string,
+ *   dir?: string | undefined,
  *   brief?: boolean | undefined,
  *   cnbIo?: {run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string} | undefined,
  *   sha?: string | null | undefined,
  *   headSha?: string | null | undefined,
- *   onDemand?: {sleep?: ((ms:number)=>void|Promise<void>) | undefined, now?:()=>number, intervalMs?:number, maxMs?:number} | undefined,
+ *   onDemand?: {sleep?:((ms:number)=>void|Promise<void>) | undefined, now?:(()=>number) | undefined, intervalMs?:number | undefined, maxMs?:number | undefined} | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
  */

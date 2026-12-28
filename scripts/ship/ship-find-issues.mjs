@@ -51,7 +51,7 @@ export function issueRows(list) {
  *
  * @param {(cmd:string,args:string[])=>any} run
  * @param {string} slug
- * @param {{state:string, keyword?:string|null, label?:string|null, maxPages?:number | undefined}} opts
+ * @param {{state:string, keyword?:string|null|undefined, label?:string|null|undefined, maxPages?:number|undefined}} opts
  */
 export function fetchIssues(run, slug, opts) {
   const maxPages = opts.maxPages ?? ISSUE_MAX_PAGES;

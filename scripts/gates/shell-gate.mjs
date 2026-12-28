@@ -101,7 +101,7 @@ export { linesFor };
  * `import { type … }`（TS8006），所以它写法上边那条 JSDoc `@typedef` 在本文件重述一次
  * —— 两份说同一件事，改一处要同批改另一处。 */
 /**
- * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string }} CargoProbe
+ * @typedef {{ where: string, result: "hit" | "absent" | "unreadable" | "empty", detail?: string | undefined }} CargoProbe
  */
 export {
   cargoBinHomes,
@@ -474,9 +474,9 @@ export function missingLinuxSystemLibs({
  *   全部可注入 —— 用例据此判「缺前提时 cargo 压根没跑」，不碰真机（ISSUE #3572）。
  *   `mode` 决定 Rust 静态面的档位：`base`（平台 PR）跑 clippy，`staged`（本地）默认
  *   deferred 并念出来（ISSUE #5422；clippy 冷编译约 5 分钟，与 §13.5.25 的分档同源）。
- * @returns {{code: number | null, probes?: CargoProbe[] | undefined, missing?: string[],
+ * @returns {{code: number | null, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
  *   phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined,
- *   lint?: ReturnType<typeof runRustLint>["lint"]}}
+ *   lint?: ReturnType<typeof runRustLint>["lint"] | undefined}}
  *   `code === null` = 找不到 cargo（由调用方给指路），此时**带上探针读数** ——
  *   那一句「找不到」必须说得出探了哪几处。
  *   `missing` = 探不到的系统库（前提没备齐，cargo **没跑**）。
@@ -595,11 +595,11 @@ export function freshnessProblem(root = ROOT) {
  * `CARGO_HOME` 配着工具链的人只能猜（ISSUE #2293）。
  *
  * @typedef {{ kind: "cargo", state: "skipped" | "missing" | "prereq-missing" | "ok" | "failed",
- *   code?: number, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
+ *   code?: number | undefined, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
  *   phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined }
  *   | { kind: "rustfmt", state: "ok" }
- *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number }
- *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string }} GateStep
+ *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number | undefined }
+ *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string | undefined }} GateStep
  */
 
 /**
@@ -614,9 +614,9 @@ export function freshnessProblem(root = ROOT) {
  *
  * @param {{staged?: string[], root?: string,
  *   cargoRunner?: (options?: {mode?: "staged" | "base"}) => ({
- *     code: number | null, probes?: CargoProbe[], missing?: string[],
- *     phase?: "fmt" | "clippy", warnings?: number,
- *     lint?: ReturnType<typeof runRustLint>["lint"]} | null),
+ *     code: number | null, probes?: CargoProbe[] | undefined, missing?: string[] | undefined,
+ *     phase?: "fmt" | "clippy" | undefined, warnings?: number | undefined,
+ *     lint?: ReturnType<typeof runRustLint>["lint"] | undefined} | null),
  *   mode?: "staged" | "base"}} [options]
  *   `mode` = `"staged"`（默认，本地那一跳）/ `"base"`（平台侧以 PR diff 为判决面）。
  *   `cargoRunner` 的 `null` = 这台机器上找不到 cargo（≈ `findCargoLookup().path === null`），

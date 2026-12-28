@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { shotInputSchema } from "./types";
+import { shotInputSchema } from "./write-input";
 import { storyboardFieldWarnings, type StoryboardFieldShot } from "./storyboard-field-warnings";
 
 const shot = (patch: Partial<StoryboardFieldShot> = {}): StoryboardFieldShot => ({

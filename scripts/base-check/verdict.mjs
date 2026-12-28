@@ -174,7 +174,7 @@ export function isDidNotRunShaped(output) {
  * （ISSUE #3043 随合并态那一档从 `base-check.mjs` 搬来：判决话术归判决层，
  * 那份文件同时越过 900 行硬闸。）
  *
- * @param {{cur: number, curOutput?: string | undefined, base: {code: number, output?: string} | null, baseOutput?: string | undefined}} input
+ * @param {{cur: number, curOutput?: string | undefined, base: {code: number, output?: string | undefined} | null, baseOutput?: string | undefined}} input
  * @returns {string}
  */
 export function didNotRunSide({ cur, curOutput, base, baseOutput }) {
@@ -218,7 +218,7 @@ export function didNotRunSide({ cur, curOutput, base, baseOutput }) {
  * 那条路早就能回答「谁的红」。防御档：`currentCode !== 0` 时回 `inconclusive`
  * （不冒充绿、也不冒充红），并由调用方的契约兜着。
  *
- * @param {{currentCode: number, mergeCode: number, currentOutput?: string, mergeOutput?: string}} input
+ * @param {{currentCode: number, mergeCode: number, currentOutput?: string | undefined, mergeOutput?: string | undefined}} input
  *   （`currentCode` 是本检出侧的退出码，调用方保证为 0；`mergeCode` 是合并态树上的
  *   那一次运行。）
  * @returns {"current-green" | "inconclusive" | "merge-red"}

@@ -35,7 +35,7 @@ import { readFileSync } from "node:fs";
  *   · 清单顺序 —— 并行跑时 suite 的先后是**完成次序**，拿它当顺序会让同一份输入产出
  *     两条不同的命令行，而「分块不丢不重」与命令行长预算都有判据在数。
  *
- * @param {{chunk: string[], junitDir?: string | undefined, chunkId?: number, read?: ((file: string, enc: string) => string) | undefined}} input
+ * @param {{chunk: string[], junitDir?: string | undefined, chunkId?: number | undefined, read?: ((file: string, enc: string) => string) | undefined}} input
  * @returns {{files: string[], why: string}} `why` 要说出口 ——「为什么这次跑了整块」必须读得出来
  */
 export function retryScope(input) {

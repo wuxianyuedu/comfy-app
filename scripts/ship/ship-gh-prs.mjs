@@ -150,7 +150,7 @@ export function renderPullDetail(pull, repo) {
  *   log: (line: string) => void,
  *   fetchImpl?: typeof fetch | undefined,
  *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
- *   dryRun?: boolean,
+ *   dryRun?: boolean | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
  */

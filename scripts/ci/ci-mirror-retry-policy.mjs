@@ -238,7 +238,7 @@ function gitEnv() {
  * 「令牌活不活 / 仓库在不在」，把人指到错的下一动作上）。
  *
  * @param {string[]} args git 参数表
- * @param {{timeout?: number}} [opts] 这一次尝试的墙钟（缺省按子命令取 {@link gitTimeoutFor}）
+ * @param {{timeout?: number | undefined}} [opts] 这一次尝试的墙钟（缺省按子命令取 {@link gitTimeoutFor}）
  * @returns {{code: number, stderr: string, stdout: string}}
  */
 export function realRunGit(args, opts) {
@@ -290,7 +290,7 @@ export const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms
  * 退码与后续话术与没有重试时逐字同形（推送没通仍是 exit 2 —— 前提没落地）。
  *
  * @param {string[]} args git 参数表
- * @param {{runGit: typeof realRunGit, sleep: (ms: number) => Promise<void>, log: (line: string) => void, prefix: string, label: string, maxAttempts: number, budgetMs?: number, now?: (() => number) | undefined}} ctx
+ * @param {{runGit: typeof realRunGit, sleep: (ms: number) => Promise<void>, log: (line: string) => void, prefix: string, label: string, maxAttempts: number, budgetMs?: number | undefined, now?: (() => number) | undefined}} ctx
  * @returns {Promise<{attempts: number, code: number, stderr: string, stdout: string}>} 最后一次尝试的结果 + 实际消耗的次数
  */
 export async function runGitWithRetry(args, ctx) {

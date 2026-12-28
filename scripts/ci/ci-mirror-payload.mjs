@@ -165,7 +165,7 @@ export function pullTitleArgs(slug, number) {
  * 注入面与镜像格同形：`cnbJson` 是取数动作（用例给假件，一次子进程都不起），
  * `run` 是外部命令执行者（缺省 `makeRunner(ROOT)`）。
  *
- * @param {{env: Record<string, string | undefined>, iid: string, log: (line: string) => void, cnbJson?: ((run: any, args: string[]) => any) | undefined, run?: (cmd: string, args: string[]) => any}} io
+ * @param {{env: Record<string, string | undefined>, iid: string, log: (line: string) => void, cnbJson?: ((run: any, args: string[]) => any) | undefined, run?: ((cmd: string, args: string[]) => any) | undefined}} io
  *   `env.CNB_REPO_SLUG` 是平台注入的仓库路径；`iid` 是 `CNB_PULL_REQUEST_IID`；
  *   `env.CNB_PULL_REQUEST_TITLE` 是平台在合并类事件上注入的只读标题（自托管与
  *   平台池同源，在场就不需要 cnb 通道 —— 托管机实验格没有 cnb 二进制，#3346）。

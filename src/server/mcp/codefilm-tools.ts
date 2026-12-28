@@ -15,6 +15,12 @@ import { contractToRuns } from "~/lib/codefilm/contract-to-runs";
 import { rootErrorMessage } from "~/lib/error-message";
 import { mcpCompileContract } from "~/server/codefilm/mcp-compile";
 import type { CodeFilmExecutor } from "./codefilm-executor";
+import {
+  DESTRUCTIVE_ANNOTATIONS,
+  DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
+  READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 
 type ToolResult = { content: Array<{ text: string; type: "text" }> };
 
@@ -80,6 +86,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       title: "生成制片合同",
       description:
         "把剧本文本交给 LLM 编译为制片合同（共享地图 + 镜头表 + 时间轴 + 动作节拍），最多 3 次有界 QA 修复重试。返回合同 JSON；接着用 codefilm_validate_contract 校验，再用 codefilm_start_render 入队渲染。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         scriptMarkdown: z.string().min(1).describe("剧本文本或灵感梗概"),
         title: z.string().optional().describe("作品标题"),
@@ -104,6 +111,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       title: "校验制片合同",
       description:
         "对制片合同跑静态 QA：时间轴连续性、实体引用可解析、动作节拍顺序、镜头/帧数上限。返回逐条字段路径，不抛错；不通过统一回 { ok:false, error, issues }。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: { contract: z.unknown().describe("制片合同 JSON") },
     },
     (args) => {
@@ -125,6 +133,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       title: "预览合同镜头",
       description:
         "把制片合同翻译成工坊镜头表与逐镜生成入参（不落库、不入队），供入队前核对分镜与动作编排。合同不合法或未过 QA 时统一回 { ok:false, error, issues }。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         contract: z.unknown().describe("制片合同 JSON"),
         fps: z.number().int().positive().optional(),
@@ -147,7 +156,8 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
     {
       title: "启动代码成片渲染",
       description:
-        "保存（或更新 / 复用）制片合同并逐镜入队渲染，立即返回影片 id（filmId）与各镜句柄（renderId / status）；随后用 codefilm_get_status 查进度、codefilm_cancel 取消、codefilm_get_film 取成片路径与各镜采用版本。传 contract 新建 / 更新并渲染；只传 filmId 则复跑已有成片。",
+        "保存（或更新 / 复用）制片合同并逐镜入队渲染，立即返回影片 id（filmId）与各镜句柄（renderId / status）；随后用 codefilm_get_status 查进度、codefilm_cancel 取消、codefilm_get_film 取成片路径与各镜采用版本。传 contract 新建 / 更新并渲染；只传 filmId 则复跑已有成片（会覆盖 / 重新生成其逐镜产物与成片结果，旧产物不再被采用，不可恢复；不删除项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         contract: z.unknown().optional().describe("制片合同 JSON（新建或更新影片时给）"),
         filmId: z.string().min(1).optional().describe("已有成片 id（复跑 / 重渲已有影片时给）"),
@@ -186,6 +196,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       title: "查询代码成片渲染状态",
       description:
         '查询影片逐镜渲染状态与成片合成进度；wait=true / waitSeconds 走有界轮询（waitSeconds 默认 50、上限 60）。等待到上限回 { ok:true, pending:true, timedOut:true }（不是失败，可续查）；真实渲染 / 合成失败回 { ok:false, error, outcome:"failed", issues }；全部镜头完成会自动合成成片并返回 finalVideo 与 path。',
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         filmId: z.string().min(1).describe("成片 id（来自 codefilm_start_render）"),
         wait: z.boolean().optional().describe("是否等待到终态或超时，默认 false"),
@@ -215,7 +226,8 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
     {
       title: "取消代码成片渲染",
       description:
-        "取消一次逐镜渲染（给 renderId）或一部成片里全部排队 / 进行中的渲染（给 filmId），二者二选一。返回被取消的 renderId 列表；已结束的渲染不能取消。",
+        "取消一次逐镜渲染（给 renderId）或一部成片里全部排队 / 进行中的渲染（给 filmId），二者二选一。返回被取消的 renderId 列表；中止后未完成的渲染与产物不能恢复，需要重新入队生成；不删除影片合同、成片结果与绑定项目；已结束的渲染不能取消，重复取消无额外效果。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         filmId: z.string().min(1).optional().describe("成片 id：取消该片全部进行中的渲染"),
         renderId: z.string().min(1).optional().describe("单次渲染 id：取消这一次渲染"),
@@ -245,6 +257,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       title: "取代码成片结果与各镜采用版本",
       description:
         "返回成片地址 finalVideo、磁盘路径 path 与各镜采用版本（有 adopted 指针取采用版，否则回落最近成功版；逐镜含 renderId / outputUrl / status / adopted / fallback）。用 codefilm_get_status 等到完成后调用即可拿到 mp4 路径。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         filmId: z.string().min(1).describe("成片 id（来自 codefilm_start_render）"),
         userId: userIdArg,

@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { normalizeProductionRun } from "~/lib/production/run-types";
+import type { SubmitTaskResult } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(() => ({ taskId: "t1" })),
@@ -87,7 +88,7 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
           wrote: true,
         }),
       ),
-      submitCompose: vi.fn(() =>
+      submitCompose: vi.fn((): Promise<SubmitTaskResult> =>
         Promise.resolve({ status: "submitted" as const, taskId: "compose:sess_1" }),
       ),
       compose: vi.fn(() =>
@@ -164,6 +165,20 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
     );
     expect(orchestrator.composeFinal).not.toHaveBeenCalled();
     expect(textOf(comp)).toContain("compose:sess_1");
+
+    /* 提交前预检失败：直接回错误信封，不补「已提交」说明，也不给 taskId。 */
+    media.submitCompose.mockResolvedValueOnce({
+      error: "没有可合成的镜头：请先完成分镜与视频片段",
+      missingShots: [],
+      status: "failed",
+    });
+    const rejected = await local.callTool({
+      name: "workshop_compose_final",
+      arguments: { ...SESSION, render: true },
+    });
+    expect(rejected.isError, textOf(rejected)).toBe(true);
+    expect(textOf(rejected)).toContain("没有可合成的镜头");
+    expect(textOf(rejected)).not.toContain("合成已提交");
 
     /* poll_task：首轮 running、次轮 succeeded ⇒ 返回成功（不是 pending）。 */
     const done = await local.callTool({

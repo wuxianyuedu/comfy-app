@@ -101,7 +101,7 @@ export function renderViewNameRejection(input) {
  * 应用在不在跑（探一次端口）。
  *
  * @param {string} origin
- * @param {{timeoutMs?: number, fetchImpl?: typeof fetch | undefined}} [io]
+ * @param {{timeoutMs?: number | undefined, fetchImpl?: typeof fetch | undefined}} [io]
  * @returns {Promise<boolean>}
  */
 export async function isAppUp(origin, io = {}) {

@@ -184,7 +184,7 @@ function log(line) {
 /**
  * 把一份**已被核过哈希**的 exe 种进常驻根（只拷、不下载）。
  *
- * @param {{source: string, toolRoot: string, copy?: (from: string, to: string) => void, hashOf?: ((p: string) => string) | undefined}} args
+ * @param {{source: string, toolRoot: string, copy?: ((from: string, to: string) => void) | undefined, hashOf?: ((p: string) => string) | undefined}} args
  * @returns {number} 三态退码
  */
 export function seedBinary({

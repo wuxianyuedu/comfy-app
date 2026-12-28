@@ -8,8 +8,8 @@ export { parseSuperjsonEnvelope };
 
 /** @typedef {{
  *   command: string; url: string; contractFile: string; scriptFile: string; title: string; tone: string;
- *   targetShots?: number; projectId: string; filmId: string; renderId: string;
- *   wait: boolean; waitSeconds?: number; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
+ *   targetShots?: number | undefined; projectId: string; filmId: string; renderId: string;
+ *   wait: boolean; waitSeconds?: number | undefined; timeoutMs: number; json: boolean; dryRun: boolean; help: boolean;
  *   unknown: string[];
  * }} CodeFilmCliOpts
  */

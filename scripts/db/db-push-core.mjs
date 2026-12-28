@@ -363,10 +363,10 @@ export function describeSpawnFailure(error) {
  * 跑一次 push 并复核收敛。
  *
  * @param {string} root 项目根（作为 drizzle-kit 的 cwd）
- * @param {{ databaseUrl?: string | undefined, force?: boolean,
- *           verifyConvergence?: boolean, timeoutMs?: number,
- *           run?: (args: string[], opts?: {cwd?: string, env?: Record<string, string | undefined>, stdio?: "pipe" | "inherit" | "ignore", timeoutMs?: number}) => RunOutcome,
- *           forward?: (chunk: string) => void }} [options]
+ * @param {{ databaseUrl?: string | undefined, force?: boolean | undefined,
+ *           verifyConvergence?: boolean | undefined, timeoutMs?: number | undefined,
+ *           run?: ((args: string[], opts?: {cwd?: string | undefined, env?: Record<string, string | undefined> | undefined, stdio?: "pipe" | "inherit" | "ignore", timeoutMs?: number | undefined}) => RunOutcome) | undefined,
+ *           forward?: ((chunk: string) => void) | undefined }} [options]
  *   `force` 为 true 时带 `--force`（自动批准「会丢数据」的语句，`pnpm db:push`
  *   的口径）；启动链路的自动同步**必须**用 false —— 那种变更要由人决定。
  *

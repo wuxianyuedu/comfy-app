@@ -53,7 +53,7 @@ export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 30_000;
  * 动作**分岔：做过的点名为「已经做过了」，只剩没做过的那些才给出去。
  *
  * @param {string} out `playwright install` 的输出
- * @param {{timeoutMs?: number | null, host?: string | null | undefined}} [facts]
+ * @param {{timeoutMs?: number | null | undefined, host?: string | null | undefined}} [facts]
  *   见 {@link playwrightInstallHintFacts}。`timeoutMs` 是 `PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`
  *   解析出的**生效值**（`null` = 它没生效 / 解析不出，**不是**「等于缺省」），
  *   `host` 是配着的 `PLAYWRIGHT_DOWNLOAD_HOST`（`null` / 缺席 = 没配）。

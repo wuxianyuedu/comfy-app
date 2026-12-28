@@ -172,7 +172,7 @@ export function resolveBaseRef(deps = {}) {
  * 按旧路径消费该文件的用例与判据会随改名整条漏掉（ISSUE #2226）。
  *
  * @param {string} ref 基线（一条 ref 或一个 sha）
- * @param {{cwd?: string, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
+ * @param {{cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @param {"..." | ".."} [dots] diff 形态：三点（`ref...HEAD`）/ 两点（`ref..HEAD`）
  * @returns {{ok: true, files: string[], renamedFrom: string[]} | {ok: false, reason: string}}
  */
@@ -236,7 +236,7 @@ export function changedFilesForBaseRef(ref, deps = {}, dots = "...") {
  *
  * @param {string | null | undefined} ref 基线（`CNB_PULL_REQUEST_TARGET_SHA` 或分叉点）；
  *   空 = 「这一跑没有合用基线」，只做拓扑那一半
- * @param {{cwd?: string, env?: Record<string, string | undefined>,
+ * @param {{cwd?: string | undefined, env?: Record<string, string | undefined> | undefined,
  *   runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @returns {MergeFace}
  * @typedef {{used: false, why: string}
@@ -453,7 +453,7 @@ export function confirmEmptyChangeFace(deps = {}) {
  * 读不到（git 失败 / 不是检出）⇒ `{ok:false}` 交给调用方 fail-closed，不许把
  * 「读不到」当成「没有未提交改动」。
  *
- * @param {{cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}}} [deps]
+ * @param {{cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @returns {{ok: true, files: string[], renamedFrom: string[]} | {ok: false, reason: string}}
  */
 function workingTreeFiles(deps = {}) {
@@ -512,7 +512,7 @@ function workingTreeFiles(deps = {}) {
 /**
  * 按环境选基线、取出这次的改动面。
  *
- * @param {{env?: Record<string, string | undefined> | undefined, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null, includeWorkingTree?: boolean}} [deps]
+ * @param {{env?: Record<string, string | undefined> | undefined, cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined, fallbackRef?: string | null | undefined, includeWorkingTree?: boolean | undefined}} [deps]
  * @returns {{ok: true, files: string[], renamedFrom: string[], via: string, workingTreeCount?: number} | {ok: false, reason: string}}
  */
 export function resolveChangedFiles(deps = {}) {

@@ -382,9 +382,9 @@ export function report(
  * 顺手把别的跑掐停」这个问题在配置面就不成立。
  *
  * @param {{event: string, key: string, cancelInProgress?: boolean | undefined, wait?: boolean | undefined,
- *          stageLock?: {key: string, wait?: boolean, timeout?: number} | undefined,
- *          jobLock?: {key: string, wait?: boolean, timeout?: number} | undefined,
- *          seconds: number, timeout?: string}} opts
+ *          stageLock?: {key: string, wait?: boolean | undefined, timeout?: number | undefined} | undefined,
+ *          jobLock?: {key: string, wait?: boolean | undefined, timeout?: number | undefined} | undefined,
+ *          seconds: number, timeout?: string | undefined}} opts
  */
 export function probeConfig(opts) {
   const { event, key, cancelInProgress, wait, stageLock, jobLock, seconds } = opts;
@@ -399,7 +399,7 @@ export function probeConfig(opts) {
   }
   /**
    * @param {number} indent 缩进格数
-   * @param {{key: string, wait?: boolean, timeout?: number, expires?: string}} l 锁的三件
+   * @param {{key: string, wait?: boolean | undefined, timeout?: number | undefined, expires?: string | undefined}} l 锁的三件
    * @returns {string[]}
    */
   const lockBlock = (indent, l) => {

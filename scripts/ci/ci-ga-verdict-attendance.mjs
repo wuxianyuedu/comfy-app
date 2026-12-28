@@ -83,7 +83,7 @@ export function summarizeCallbackBuilds(builds) {
 /**
  * 取一次出勤读数。
  *
- * @param {{run?: (cmd: string, args: string[]) => any, slug?: string, windowHours?: number, now?: number}} io
+ * @param {{run?: ((cmd: string, args: string[]) => any) | undefined, slug?: string | undefined, windowHours?: number | undefined, now?: number | undefined}} io
  * @returns {{ok: false, why: string} | {ok: true, coverage: string, summary: ReturnType<typeof summarizeCallbackBuilds>, code: number}}
  */
 export function readAttendance(io = {}) {

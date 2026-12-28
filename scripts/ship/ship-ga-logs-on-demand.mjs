@@ -499,7 +499,7 @@ export function isOnDemandHit(meta, ctx) {
  *
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
- *   slug: string, pr: number, baselineAssetPath?: string | null, targetSha?: string | null,
+ *   slug: string, pr: number, baselineAssetPath?: string | null | undefined, targetSha?: string | null | undefined,
  *   sleep: (ms: number) => void | Promise<void>, now?: (() => number) | undefined,
  *   intervalMs?: number | undefined, maxMs?: number | undefined, log: (l: string) => void,
  * }} io
@@ -588,10 +588,10 @@ function shortOrNa(sha) {
  *
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
- *   slug: string, pr: number, dryRun: boolean, baselineAssetPath?: string | null,
- *   targetSha?: string | null,
- *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
- *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
+ *   slug: string, pr: number, dryRun: boolean, baselineAssetPath?: string | null | undefined,
+ *   targetSha?: string | null | undefined,
+ *   sleep: (ms: number) => void | Promise<void>, now?: (() => number) | undefined,
+ *   intervalMs?: number | undefined, maxMs?: number | undefined, log: (l: string) => void,
  * }} io
  * @returns {Promise<{relay:{meta:{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string},text:string}|null, source:string}>}
  *   relay 交给 `runGhLogs` 用既有 `renderRelayLogs` 呈现；null = 没结论（调用方退回 GitHub 链路）

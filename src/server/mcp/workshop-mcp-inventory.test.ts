@@ -67,7 +67,114 @@ function documentedToolNames(): Array<string> {
     .sort();
 }
 
+const READ_ONLY_TOOL_NAMES = [
+  "workshop_list_sessions",
+  "workshop_get_session",
+  "workshop_get_task_status",
+  "workshop_poll_task",
+  "workshop_get_image",
+  "workshop_list_voices",
+  "workshop_preview_script_impact",
+  "workshop_estimate_run",
+  "workshop_get_run_status",
+  "workshop_list_series",
+  "workshop_list_episodes",
+  "workshop_list_series_assets",
+  "workshop_list_assets",
+  "codefilm_validate_contract",
+  "codefilm_preview_shots",
+  "codefilm_get_status",
+  "codefilm_get_film",
+] as const;
+
+const DESTRUCTIVE_TOOL_NAMES = [
+  "workshop_delete_session",
+  "workshop_delete_project",
+  "workshop_set_characters",
+  "workshop_set_storyboard",
+  "workshop_set_script",
+  "workshop_generate_script",
+  "workshop_extract_characters",
+  "workshop_build_storyboard",
+  "workshop_apply_script_impact",
+  "workshop_restore_script_revision",
+  "workshop_regenerate_shot",
+  "workshop_generate_image",
+  "workshop_submit_video",
+  "workshop_start_run",
+  "workshop_control_run",
+  "workshop_run_pause",
+  "workshop_run_resume",
+  "workshop_run_approve",
+  "workshop_run_cancel",
+  "workshop_run_to_next_stop",
+  "workshop_cancel_task",
+  "workshop_set_comfy_workflow",
+  "workshop_compose_final",
+  "workshop_unlink_series_asset",
+  "codefilm_start_render",
+  "codefilm_cancel",
+] as const;
+
+const CONSEQUENCE_KEYWORDS =
+  /不可恢复|覆盖|删除|取消|中止|清空|解除|重出|替换|消耗|影响|作废|不再推进/;
+
 describe("工坊 MCP 工具清单对账", () => {
+  it("每个工具都带完整 annotations（readOnlyHint / destructiveHint / idempotentHint 均为 boolean）", async () => {
+    const tools = await registeredTools();
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      const annotations = tool.annotations as
+        | { destructiveHint?: unknown; idempotentHint?: unknown; readOnlyHint?: unknown }
+        | undefined;
+      expect(annotations, `${tool.name} 缺 annotations`).toBeDefined();
+      expect(typeof annotations?.readOnlyHint, `${tool.name}.readOnlyHint 非 boolean`).toBe(
+        "boolean",
+      );
+      expect(typeof annotations?.destructiveHint, `${tool.name}.destructiveHint 非 boolean`).toBe(
+        "boolean",
+      );
+      expect(typeof annotations?.idempotentHint, `${tool.name}.idempotentHint 非 boolean`).toBe(
+        "boolean",
+      );
+    }
+    const readOnlyAnomalies = tools
+      .filter((tool) => tool.annotations?.readOnlyHint === true)
+      .filter(
+        (tool) =>
+          tool.annotations?.destructiveHint !== false || tool.annotations.idempotentHint !== true,
+      )
+      .map((tool) => tool.name);
+    expect(readOnlyAnomalies, "只读工具不应标 destructive 且应标 idempotent").toEqual([]);
+  });
+
+  it("只读集合与破坏性集合精确对账，且互斥", async () => {
+    const tools = await registeredTools();
+    const readOnly = tools
+      .filter((tool) => tool.annotations?.readOnlyHint === true)
+      .map((tool) => tool.name)
+      .sort();
+    const destructive = tools
+      .filter((tool) => tool.annotations?.destructiveHint === true)
+      .map((tool) => tool.name)
+      .sort();
+
+    expect(readOnly).toEqual([...READ_ONLY_TOOL_NAMES].sort());
+    expect(destructive).toEqual([...DESTRUCTIVE_TOOL_NAMES].sort());
+    const overlap = readOnly.filter((name) => destructive.includes(name));
+    expect(overlap, "只读与破坏性不应重叠").toEqual([]);
+  });
+
+  it("破坏性工具的描述写明后果与绑定项目范围", async () => {
+    const tools = await registeredTools();
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+    for (const name of DESTRUCTIVE_TOOL_NAMES) {
+      const description = byName.get(name)?.description ?? "";
+      expect(description, `${name} 描述为空`).not.toBe("");
+      expect(description, `${name} 描述未写明对绑定项目的影响`).toContain("项目");
+      expect(CONSEQUENCE_KEYWORDS.test(description), `${name} 描述缺少破坏性后果说明`).toBe(true);
+    }
+  });
   it("文档工具表与 instructions 覆盖集合 == 实际注册工具集合，且外发文本无 tracker 引用", async () => {
     const { SERVER_INSTRUCTIONS } = await import("./workshop-mcp-parts");
     const tools = await registeredTools();

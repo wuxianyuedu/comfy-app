@@ -456,8 +456,8 @@ export const BROWSER_PACKAGES = ["chromium-headless-shell"];
  *   有没有 pnpm、也不真去下 100MB 浏览器。
  *   `pickRoots` 是「先量一次再决定试哪个根」那一层（见 {@link pickPlaywrightRoots}），
  *   同样给注入面：判据里换掉它就不出网、也不去量真 CDN。
- * @returns {{ok: boolean, out: string, command?: string, args?: string[], host?: string | undefined,
- *            probes?: string[]}}
+ * @returns {{ok: boolean, out: string, command?: string | undefined, args?: string[] | undefined, host?: string | undefined,
+ *            probes?: string[] | undefined}}
  */
 export function runPlaywrightInstall({
   find = required("find"),

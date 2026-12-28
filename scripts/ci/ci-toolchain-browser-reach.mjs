@@ -275,7 +275,7 @@ export function playwrightProbeUrl(root, overrides = {}) {
  *   · **它逐个串行、不并发** —— 这几个域在同一张网上，并发只会让慢的那条把
  *     快的一起拖到同一个超时上，读数反而分不开。
  *
- * @param {{candidates?: string[], probe?: (url: string) => string,
+ * @param {{candidates?: string[] | undefined, probe?: (url: string) => string,
  *          probeUrlOf?: (root: string) => string,
  *          updateHost?: string | undefined}} [options]
  *   `probe` 是注入面（默认 {@link httpDownloadProbe}），判据里换掉它就不出网。
@@ -668,7 +668,7 @@ export function probeGrade(verdict) {
  * 所以在装这一步**现量一次**：几秒、无副作用，且用的就是与 `环境前提` 同一份探测
  * （§12.18：打印与判据共用同一次结论，不造第二轮子）。
  *
- * @param {{roots?: Array<string | undefined>, candidates?: string[],
+ * @param {{roots?: Array<string | undefined>, candidates?: string[] | undefined,
  *          probe?: (url: string) => string,
  *          probeUrlOf?: (root: string) => string}} [options]
  * @returns {{roots: Array<string | undefined>, verdicts: Array<{root: string, verdict: string, grade: string}>, probed: boolean, switched: boolean}}
