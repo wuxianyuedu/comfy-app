@@ -10,6 +10,7 @@ const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
+
 /**
  * 「判据脚本」的识别口径 —— **两条来源取并集**，因为单靠名字认不出来。
  *
@@ -192,6 +193,7 @@ function hasExecutor(/** @type {string} */ name, /** @type {{commandText:string,
   return sources.testSources.some((t) => t.text.includes(name));
 }
 /* ── 判定型 / 报告型 ─────────────────────────────────────────── */
+
 /**
  * 判定型 = 源码里有 `process.exit`。这是**保守**的形态判据（不解析调用点、
  * 不判退出码是否真为 0）：「有 process.exit」说明它有能力阻断某次运行，
@@ -214,6 +216,7 @@ function claimsPreCommit(/** @type {string} */ src) {
   return /供\s*`?\.githooks\/pre-commit`?/.test(head);
 }
 /* ── 台账 ────────────────────────────────────────────────────── */
+
 /**
  * 运行时收窄：台账是手写 JSON，`JSON.parse` 的产物先过这道守卫再当对象读。
  *
@@ -268,12 +271,8 @@ function readLedger() {
   const notGates = {};
   if (isRecord(parsed.notGates)) {
     for (const [script, entry] of Object.entries(parsed.notGates)) {
-      if (
-        isRecord(entry) &&
-        typeof entry["what"] === "string" &&
-        typeof entry["why"] === "string"
-      ) {
-        notGates[script] = { what: entry["what"], why: entry["why"] };
+      if (isRecord(entry) && typeof entry.what === "string" && typeof entry.why === "string") {
+        notGates[script] = { what: entry.what, why: entry.why };
       }
     }
   }
@@ -657,7 +656,7 @@ function gateArgsScripts() {
       continue;
     }
     const args = /args:\s*\[(?<args>[^\]]*)\]/.exec(body);
-    for (const m of (args?.groups?.["args"] ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
+    for (const m of (args?.groups?.args ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
       out.add(m[0].split("/").pop() ?? "");
     }
   }

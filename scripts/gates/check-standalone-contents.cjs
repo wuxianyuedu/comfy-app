@@ -2,21 +2,16 @@
 /**
  * standalone 产物内容护栏 —— 规范见 docs/standards/launch-and-build.md §7.2。
  *
- * 背景（ISSUE #489）：`next build`（Turbopack）对无法静态收敛的动态路径访问
- * 会打 `Dynamic filesystem access causes tracing of the whole project`，并把
- * **整个项目**当作 server code 依赖复制进 `.next/standalone`。真正的防线是
- * `next.config.js` 的 `outputFileTracingExcludes`（工作在产物路径层面）。
+ * 背景：`next build`（Turbopack）对无法静态收敛的动态路径访问会打 `Dynamic filesystem access causes tracing of the whole project`，
+ * 并把**整个项目**当作 server code 依赖复制进 `.next/standalone`；防线是 `next.config.js` 的 `outputFileTracingExcludes`（工作在产物路径层面）。
  *
  * 但「清单还在」不等于「清单生效」——历史事故正是键位挂在 `experimental` 下
  * 一个字都没被读，却因为没有任何检查去数产物里的文件而无人察觉。
- * ⚠️ 实测口径（别再把 `outputFileTracingExcludes` 当防线）：那份清单里声明过的**整目录**
- * 条目对「全项目 tracing」带进来的文件一条都不减（`./changelog.d/` 对应 747 个真文件、
- * `./src/` 下的测试文件对应 406 个、`./src-tauri/` 对应 4553 个），只有单文件条目
- * （`./db.sqlite`）实测有效。**减法在 `scripts/standalone-private-inputs.mjs`**，
- * 本脚本负责证明减法真的发生了（规范 §7.2 第三/第六件事）。
+ * ⚠️ 实测口径（别再把 `outputFileTracingExcludes` 当防线）：整目录条目对「全项目 tracing」带进来的文件一条不减
+ * （changelog.d 747 / src 测试 406 / src-tauri 4553），只有单文件条目（`./db.sqlite`）有效。
+ * **减法在 `scripts/standalone-private-inputs.mjs`**，本脚本负责证明减法真的发生了（规范 §7.2 第三/第六件事）。
  *
- * 本脚本在**构建之后**真去数 `.next/standalone`：测试文件 / 变更碎片 /
- * 文档目录绝不能出现在产物里（它们不可能是任何 server code 的运行时依赖）。
+ * 本脚本在**构建之后**真去数 `.next/standalone`：测试文件 / 变更碎片 / 文档绝不能出现在产物里。
  *
  * 用法：node scripts/gates/check-standalone-contents.cjs
  *   · 产物不存在时**跳过并不报错**（本脚本守的是构建结果，不是构建本身）
@@ -24,6 +19,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const playwrightMeta = require("../build/playwright-core-assets.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -489,6 +485,9 @@ function checkDir(dir, label) {
         }`,
       );
     }
+    if (playwrightMeta.reportPlaywrightBrowsersMissing(dir, label)) {
+      failed = true;
+    }
   }
   if (strayScripts.length > 0) {
     failed = true;
@@ -699,6 +698,7 @@ module.exports = {
   RUNTIME_DIR,
   collectFiles,
   missingRequiredRuntimeFiles,
+  hasPlaywrightBrowsersJson: playwrightMeta.hasPlaywrightBrowsersJson,
   checkDir,
   staleScriptPaths,
 };

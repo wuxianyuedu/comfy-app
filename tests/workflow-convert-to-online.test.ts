@@ -63,6 +63,7 @@ vi.mock("~/lib/workflow/builtin-workflows/store.server", async (importOriginal) 
   };
 });
 
+import { buildWorkflowTree } from "~/components/studio/workflow-library/workflow-tree";
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
@@ -91,7 +92,7 @@ beforeEach(() => {
 });
 
 /** 造一个绑定磁盘文件的本地工作流：文件真实存在于扫描根下。 */
-function seedLocalWorkflow(id: string, name: string) {
+function seedLocalWorkflow(id: string, name: string, modelTags?: Array<string>) {
   const sourcePath = path.join(workflowsDir, `${name}.json`);
   fs.writeFileSync(sourcePath, JSON.stringify(RAW));
   seedWorkflowTemplate(tdb, {
@@ -105,6 +106,15 @@ function seedLocalWorkflow(id: string, name: string) {
     sourcePath,
     sourceMtime: 1000,
     sourceChecksum: "oldchecksum",
+    ...(modelTags === undefined
+      ? {}
+      : {
+          modelTags: modelTags.map((tagName, i) => ({
+            id: `tag-${id}-${i}`,
+            name: tagName,
+            userId: USER,
+          })),
+        }),
   });
   return { id, sourcePath };
 }
@@ -232,6 +242,37 @@ describe("本地工作流另存为官方版（#5394 / #5634）", () => {
     expect((await errorEnvelope(caller.convertToOfficial({ id: "no-such" }))).code).toBe(
       "NOT_FOUND",
     );
+  });
+
+  it("转为官方保留本地行的模型标签，不落进「未标记模型」（ISSUE 7606）", async () => {
+    const { id } = seedLocalWorkflow("wf-tag", "带标签转官方", ["Flux3 Image Klein"]);
+    const caller = createCaller(makeCtx());
+
+    await caller.convertToOfficial({ id });
+
+    const list = (await caller.list(undefined)).workflows.filter((w) => w.name === "带标签转官方");
+    expect(list).toHaveLength(2);
+    for (const row of list) {
+      expect(row.modelTags, `来源 ${row.source} 应保留模型标签`).toEqual(["Flux3 Image Klein"]);
+    }
+    const tree = buildWorkflowTree("model", list);
+    expect(tree.map((n) => n.label)).toEqual(["Flux3 Image Klein"]);
+    expect(tree[0]?.children).toHaveLength(2);
+  });
+
+  it("同名覆盖转官方也把模型标签带到目标行（ISSUE 7606）", async () => {
+    const { id } = seedLocalWorkflow("wf-tag-ow", "覆盖带标签", ["MiniMax H3 Image"]);
+    const caller = createCaller(makeCtx());
+    await caller.convertToOfficial({ id });
+    /* 改本地标签后再以 overwrite 覆盖同名官方行，目标行应跟着更新为新标签。 */
+    await caller.update({ id, modelTags: ["Flux3 Image Klein"] });
+    await caller.convertToOfficial({ id, strategy: "overwrite" });
+
+    const list = (await caller.list(undefined)).workflows.filter((w) => w.name === "覆盖带标签");
+    const official = list.find((w) => w.source === "official");
+    const disk = list.find((w) => w.source === "disk");
+    expect(disk?.modelTags).toEqual(["Flux3 Image Klein"]);
+    expect(official?.modelTags).toEqual(["Flux3 Image Klein"]);
   });
 });
 

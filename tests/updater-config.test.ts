@@ -48,6 +48,7 @@ describe("应用更新通道配置", () => {
     const workflow = read(".github/workflows/package-desktop.yml");
     expect(workflow).toContain("scripts/build/release-version.mjs");
     expect(workflow).toContain("scripts/devtools/version-set.mjs");
+    expect(workflow).toContain('if [ "$version" != "$current" ]; then');
     expect(workflow).toContain("gh release download nightly --pattern latest.json");
     expect(workflow).toContain("定期发布自动递增 patch");
   });

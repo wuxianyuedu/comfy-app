@@ -86,6 +86,15 @@ describe("预编译的形态判据", () => {
     }
   });
 
+  it("external 包缺失时补进产物 node_modules，冒烟按产物内实体目录判在位", () => {
+    expect(buildScript).toContain("for (const pkg of EXTERNAL_PACKAGES)");
+    expect(buildScript).toContain("fs.cpSync(fs.realpathSync(source), dest");
+    expect(smokeScript).toContain(
+      'path.join(targetDir, "node_modules", ...spec.split("/"), "package.json")',
+    );
+    expect(smokeScript).not.toContain("requireFromArtifact.resolve(spec)");
+  });
+
   /** 实测坑：ESM 产物里被打进来的 CJS（pino / drizzle 内部）会走 esbuild 的
    *  `__require` 垫片，而垫片只在「作用域里有 require」时可用，否则运行期抛
    *  `Dynamic require of "node:crypto" is not supported` —— 类型与单测全绿。 */

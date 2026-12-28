@@ -9,13 +9,14 @@
  *
  * 已存在同名在线行时走 #4377 的 remap（在线行的落点 / IO 底稿尽量保留，消失
  * 端口摘线并上报），rawJson / positions / 模式以本地行为准；不存在时新建并
- * 逐字拷贝封装底稿。模型标签不拷（在线版本的标签自行管理）。
+ * 逐字拷贝封装底稿。模型标签也随本地行拷过去（ISSUE 7606）：标签存在关联表而非
+ * workflowTemplate 列里，此前漏拷导致「转为官方」后新行落进「未标记模型」。
  */
 import "server-only";
 
 import { TRPCError } from "@trpc/server";
 
-import { workflowTemplateRepository } from "~/lib/core/repository";
+import { workflowModelTagRepository, workflowTemplateRepository } from "~/lib/core/repository";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { isPlainRecord } from "~/lib/is-record";
 import {
@@ -74,6 +75,18 @@ export async function copyLocalWorkflowToOnline(input: {
     });
   }
 
+  /* 模型标签存在关联表（非模板列），复制时必须显式带上，否则在线行落进「未标记模型」。 */
+  const sourceTagNames = (await workflowModelTagRepository.getTemplateTagRows([existing.id])).map(
+    (r) => r.name,
+  );
+  const targetTagIds = sourceTagNames.length
+    ? await workflowModelTagRepository.upsertByNames(userId, sourceTagNames)
+    : [];
+  const copyTagsTo = (id: string) =>
+    sourceTagNames.length
+      ? workflowTemplateRepository.setModelTags(id, targetTagIds)
+      : Promise.resolve();
+
   const twin = await workflowTemplateRepository.findOnlineTwinForUser(
     userId,
     existing.name,
@@ -110,6 +123,9 @@ export async function copyLocalWorkflowToOnline(input: {
         oldRawJson: twin.rawJson,
         newRawJson: existing.rawJson,
       });
+      const twinTagNames = (await workflowModelTagRepository.getTemplateTagRows([twin.id])).map(
+        (r) => r.name,
+      );
       const updated = await workflowTemplateRepository.update(twin.id, {
         rawJson: existing.rawJson,
         positions: existing.positions,
@@ -123,6 +139,7 @@ export async function copyLocalWorkflowToOnline(input: {
         modes: existing.modes,
         defaultMode: existing.defaultMode,
       });
+      await copyTagsTo(twin.id);
       invalidateWorkflowDetailCache(userId, twin.id);
       return {
         created: false,
@@ -141,6 +158,8 @@ export async function copyLocalWorkflowToOnline(input: {
             modes: twin.modes,
             defaultMode: twin.defaultMode,
           });
+          const restoredIds = await workflowModelTagRepository.upsertByNames(userId, twinTagNames);
+          await workflowTemplateRepository.setModelTags(twin.id, restoredIds);
           await workflowTemplateRepository.delete(snapshot.id);
           invalidateWorkflowDetailCache(userId, twin.id);
         },
@@ -161,6 +180,7 @@ export async function copyLocalWorkflowToOnline(input: {
     defaultMode: existing.defaultMode,
     origin,
   });
+  await copyTagsTo(created.id);
   invalidateWorkflowDetailCache(userId, created.id);
   return {
     created: true,

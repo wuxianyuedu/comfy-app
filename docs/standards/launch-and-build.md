@@ -2474,7 +2474,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 | 前端/standalone 体积分析                              | `pnpm analyze`（`next analyze`，Turbopack 内置分析器）与 **`pnpm build` 自带的 `--analyze`**（ISSUE #6251）             | 16.5 起 Turbopack 支持构建期出报告：`pnpm build` 收尾在 `.next/diagnostics/analyze/` 落报告（`index.html` 点开即分析 UI，`data/` 是逐路由数据与快照）；本地单独看可以只跑 `pnpm analyze`（`-o` 只写盘、`--snapshot <名>` 存命名快照）。`--analyze` 会打开 `ensureShallowSourceMaps`，只改 source map 形态、不改 chunk 判定（`check-bundle-budget` 仍只量 `.js` 的 gzip 总量与文件数）。旧的 `@next/bundle-analyzer` + 强制 `--webpack` 那条链已随 #2538 退役，`scripts/analyze-bundle.mjs` 已不存在。 |
 | App Router 请求诊断（dev）                            | `pnpm exec next experimental-request-insights list` / `get <id>`（Next 16.5，ISSUE #6305）                              | 只在 `next.config.js` 的 `experimental.requestInsights: IS_DEV` 打开时记录；回答「这条慢请求时间花在编译 / RSC / 数据哪一段」。生产构建关，不改变产物；dev server 起来后先访问目标路由再 list。                                                                                                                                                                                                                                                                                                       |
 | 路由类型检查（typedRoutes，ISSUE #6324）              | `pnpm typecheck`（前置 `next typegen`，链为「清陈旧 → 生成 → `tsc --noEmit`」）                                         | Next 16 顶层稳定键 `typedRoutes: true`：`Link` / `router.push` 的内部路由按生成的路由表做编译期校验。`next typegen` 把 `routes.d.ts` / `link.d.ts` 写到 `.next/types`，干净检出（没有 dev 生成的 `.next/dev/types`）也有；`tsconfig.json` 的 include 必须覆盖 `.next/types/**/*.ts`，否则 `link.d.ts` 进不了程序、开关静默失效。契约测试 `tests/next-typed-routes.test.ts`。                                                                                                                          |
-| Cache Components（ISSUE #6334）                       | `next.config.js` 顶层 `cacheComponents: true` + `partialPrefetching: true`                                              | Next 16 官方推荐档：PPR / `use cache` / `dynamicIO` 由这一个开关接管。三个硬约束：① 路由段 `dynamic` / `runtime` / `revalidate` / `fetchCache` / `dynamicParams` 全部移除（构建期报错）；② 同步读文件 / 进程快照的 GET 必须 `await connection()`，否则会被预渲染成静态 GET（状态永远停在 build 那一刻）；③ 客户端 Hook（`useSearchParams` 等）与 `cookies()` / `headers()` 要落在 `<Suspense>` 内。契约测试 `tests/next-cache-components.test.ts` 钉前两条。                                          |
+| Cache Components（**当前关闭**）                      | `next.config.js` 顶层 `cacheComponents: false`                                                                          | 逐请求 nonce CSP 要求页面逐请求动态渲染，而 PPR 的静态壳在构建期生成、脚本标签拿不到请求 nonce（Next 官方明确 PPR 与 nonce CSP 互斥）⇒ 关闭 Cache Components / PPR 以保住既有严格 CSP。原迁移约束（路由段配置清理、请求时 GET 显式 `await connection()`）仍保留并继续有效。契约测试 `tests/next-cache-components.test.ts`。                                                                                                                                                                           |
 | 前端 bundle 体积预算（判定档，ISSUE #1781）           | `pnpm check:bundle`（`node scripts/gates/check-bundle-budget.cjs`；也挂在 `pnpm build` 收尾）                           | client chunk（`.next/static/chunks` 下 `.js`）的 **gzip 总量 + 文件数**棘轮，基线 `scripts/gates/.bundle-budget-baseline.json`（另存逐文件 `sha256` 指纹，只服务诊断：诊断按**内容**对齐，同内容换名不计变化）。量的是**默认 Turbopack 链**的产物（与 `pnpm analyze` 的强制 `--webpack` 别混着比）；抬高基线要在 PR 里贴 before/after 两档读数 + 理由，**由造成这批字节的那条 PR 同批** `--allow-increase --update`（ISSUE #2149）。规范 §13.5.4。                                                    |
 | 页面级运行时读数（e2e 档，ISSUE #1781 的右半边）      | `pnpm test:e2e`（随全量 e2e 一起跑；`e2e/runtime-budget.spec.ts` + `e2e/support/runtime-budget.ts`）                    | 首页 `/workspace` 首屏的 `loadEventEnd` / `FCP`，口径是**每轮开新 page + 弃前 4 轮取 `min`**（同一 page 反复导航时 FCP 结构性缺失，成因与实测见规范 11 §11.8.1）。阈值 = 基线 × 2，基线读数与口径常量同源（`e2e/.runtime-budget-baseline.json`）。**不新增档/账/入口** —— 与全量 e2e 是同一笔开销（起 webServer + 浏览器）                                                                                                                                                                            |
 | 重新打包双击启动器（**已废弃**）                      | —（Python 启动器与打包链已随 ISSUE #784 删除）                                                                          | 现在双击的就是 `src-tauri\target\release\{{shell.app.exe}}` 本身                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2630,8 +2630,9 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   `package.json` / `tauri.conf.json` / `Cargo.toml` 三处版本（`Cargo.lock` 的 app 条目随 cargo 刷新）。
   同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。因此 `package-desktop.yml`
   在有签名私钥的发布前运行 `scripts/build/release-version.mjs`：首次发布直接使用当前版本；已有
-  上次 `latest.json` 时若当前版本更高就直接发布当前版本，否则在上一次版本上递增 patch，再调用
-  `version-set.mjs` 把版本同步写入 runner 工作区的三处文件（只影响本次构建产物，不提交回仓库）。
+  上次 `latest.json` 时若当前版本更高就直接发布当前版本，否则在上一次版本上递增 patch；当算出的
+  发布版本与源码当前版本不同时，才调用 `version-set.mjs` 把版本同步写入 runner 工作区的三处文件
+  （只影响本次构建产物，不提交回仓库，源码已是目标版本时不重复改写）。
   定时 / push 触发因此每次都会产出比上一版更高的版本号；需要升 minor / major 时仍按 D7 手工改源版本。
 - **通道未配置**：实测 `tauri-plugin-updater` 2.14.1 在 `endpoints` 为空时
   `check()` 抛 `EmptyEndpoints`（`Updater does not have any endpoints set.`），不是返回 `null`；
@@ -3174,6 +3175,17 @@ outputFileTracingIncludes: {
   各由一条用例钉住：「不该有的」按**真文件**数（不穿符号链接），
   「必须有的」按**运行时可达**数（standalone 的 `node_modules/next` 是指向 pnpm store
   的链接，经它 require 得到就算在位，用真文件口径会把它判成缺件 = 假红）。
+- 同一道反向检查还数 Turbopack 外部包**包根的非 JS 元数据**：`playwright-core`
+  经 `src/server/codefilm/render-three.ts` 的顶层静态 import 进入 tRPC 路由图后，
+  Turbopack 只把它的 `lib/**` 拷进 `.next/node_modules/playwright-core-<hash>`，
+  包根的 `browsers.json` 不进任何 `.nft.json`。产物里缺这份文件时，服务端一加载
+  该外部包就抛 `Cannot find module …/browsers.json`，表现为**首页 200、所有 tRPC
+  接口 500 空响应**。修法仍在产物层：`scripts/build/playwright-core-assets.mjs`
+  从仓库已安装的 `playwright-core` 复制该文件，`standalone-link-repair.mjs`（构建后）
+  补齐顶层 `node_modules/playwright-core`、`.next/node_modules/playwright-core*` 与
+  `.pnpm` 存储层三处；`build-desktop` 整树复制 standalone，静态装配层继承这份文件。
+  `check-standalone-contents.cjs` 的 `hasPlaywrightBrowsersJson()` 在两层产物上
+  强制校验它可达，缺件即阻断。
 
 > **自查一行**（产物已存在时）：
 > `ls .next/standalone/node_modules/next/dist/compiled/next-server/` ——
