@@ -166,7 +166,10 @@ describe("接线在位：这一步真的挂在起 Playwright 之前（§13.5.12�
   it("只在 CI 档做（本地 `reuseExistingServer` 为真，Playwright 会复用）", () => {
     /* 本地那档刻意留着「复用」这条路（`globalSetup` 会如实说「已在运行（复用）；
      * 它的 history 带着上一轮的产物」）—— 这一步不该把它悄悄改成「杀掉重启」。 */
-    const guardAt = run.indexOf("if (env.CI && preflight.fakeOccupied)");
+    const guardAt = Math.max(
+      run.indexOf("if (env.CI && preflight.fakeOccupied)"),
+      run.indexOf('if (env["CI"] && preflight.fakeOccupied)'),
+    );
     expect(guardAt).toBeGreaterThan(-1);
   });
 
@@ -367,7 +370,12 @@ describe("接线在位：应用端口那一格也挂在起 Playwright 之前（�
   });
 
   it("只在 CI 档做", () => {
-    expect(run.indexOf("if (env.CI && preflight.appOccupied)")).toBeGreaterThan(-1);
+    expect(
+      Math.max(
+        run.indexOf("if (env.CI && preflight.appOccupied)"),
+        run.indexOf('if (env["CI"] && preflight.appOccupied)'),
+      ),
+    ).toBeGreaterThan(-1);
   });
 
   it("收完**重算** pre-flight（判据是相对位置，不是「两句都在」）", () => {
