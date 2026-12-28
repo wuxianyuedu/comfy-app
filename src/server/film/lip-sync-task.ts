@@ -23,12 +23,12 @@ export type LipSyncVideoTaskInput = {
   audioRef: string;
   /** 已上传到 ComfyUI input 目录的首帧文件名（由 `resolveFilmFirstFrame` 产出）。 */
   imageName: string;
-  negative?: string;
+  negative?: string | undefined;
   /** 随镜头落的其它执行参数（frames / fps / duration / size…），供监看算时长。 */
-  params?: Record<string, unknown>;
-  projectId?: string | null;
+  params?: Record<string, unknown> | undefined;
+  projectId?: string | null | undefined;
   prompt: string;
-  shotId?: string | null;
+  shotId?: string | null | undefined;
   /** 口型工作流模板（ComfyUI API 格式，含 {{prompt}}/{{image}}/{{audio}} 占位）。 */
   template: unknown;
   userId: string;

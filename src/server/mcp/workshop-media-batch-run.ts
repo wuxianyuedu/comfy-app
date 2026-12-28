@@ -8,41 +8,41 @@ import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import { shotImageGateReasons } from "./workshop-storyboard-gate";
 
 export type ImageBatchArgs = {
-  channel?: "api" | "comfyui";
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  only?: "missing" | "stale";
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  referenceImages?: Array<string>;
-  referenceRoles?: Array<string>;
-  seed?: number;
+  channel?: "api" | "comfyui" | undefined;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  only?: "missing" | "stale" | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  referenceImages?: Array<string> | undefined;
+  referenceRoles?: Array<string> | undefined;
+  seed?: number | undefined;
   sessionId: string;
-  shotId?: string;
-  shotIds?: Array<string>;
-  workflowId?: string;
+  shotId?: string | undefined;
+  shotIds?: Array<string> | undefined;
+  workflowId?: string | undefined;
 };
 
 export type VideoBatchArgs = {
-  channel?: "api" | "comfyui";
+  channel?: "api" | "comfyui" | undefined;
   /** 片段时长（秒）：两通道同语义（api 透传 / comfyui 走 {{duration}} 占位）。 */
-  duration?: number;
-  force?: boolean;
-  fps?: number;
-  frames?: number;
-  negative?: string;
-  only?: "missing" | "stale";
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  seed?: number;
+  duration?: number | undefined;
+  force?: boolean | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
+  negative?: string | undefined;
+  only?: "missing" | "stale" | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  seed?: number | undefined;
   sessionId: string;
-  shotId?: string;
-  shotIds?: Array<string>;
+  shotId?: string | undefined;
+  shotIds?: Array<string> | undefined;
   /** 画幅表达（视频场景尺寸表）：批量共用一份，逐镜提交时同值下发。 */
-  size?: SizeSpec;
-  useFirstFrame?: boolean;
-  useLipSync?: boolean;
+  size?: SizeSpec | undefined;
+  useFirstFrame?: boolean | undefined;
+  useLipSync?: boolean | undefined;
 };
 
 export type BatchResult = {
@@ -193,7 +193,10 @@ export async function pollVideoBatch(
 async function loadBatchShots(
   sessionId: string,
   kind: "image" | "video",
-  args: { only?: "missing" | "stale"; shotIds?: Array<string> },
+  args: {
+    only?: "missing" | "stale" | undefined;
+    shotIds?: Array<string> | undefined;
+  },
 ): Promise<{
   failed: Array<{ error: string; shotId: string }>;
   shots: Array<{ id: string }>;
@@ -205,8 +208,8 @@ async function loadBatchShots(
   }
   const selected = selectBatchShots(state.shots, {
     kind,
-    shotIds: args.shotIds,
-    only: args.only,
+    ...(args.shotIds === undefined ? {} : { shotIds: args.shotIds }),
+    ...(args.only === undefined ? {} : { only: args.only }),
   });
   return {
     state,

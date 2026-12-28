@@ -37,7 +37,7 @@ import {
   normalizeStoryboardShot,
   storyboardShotListSchema,
 } from "~/lib/workshop/storyboard-prompt";
-import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
+import { applyStoryboardContinuityToShots } from "~/server/film/film-script-storyboard";
 import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import { storyboardDurationReadout } from "~/lib/workshop/storyboard-quality";
 import { targetDurationSecOfProject } from "./review-script-target";
@@ -238,8 +238,8 @@ export async function execStoryboard(
   const meta = projectMeta(row);
   const promptMeta: PromptMeta = {
     ...meta,
-    visualBible: run.visualBible || undefined,
-    negativeExtra: run.negativeExtra || undefined,
+    ...(run.visualBible ? { visualBible: run.visualBible } : {}),
+    ...(run.negativeExtra ? { negativeExtra: run.negativeExtra } : {}),
   };
   /* 角色卡来自 JSON 列：逐项收窄成对象再喂给共用的名字匹配（界面通道同一条规则）。 */
   const characters: Array<{ id?: unknown; name?: unknown }> = [];
@@ -319,7 +319,7 @@ export async function execStoryboard(
         negativePrompt: buildShotNegative(linkedFull, skillStyle ?? undefined, promptMeta),
       };
     });
-  const shots: Array<Shot> = applyStoryboardContinuity(drafted, {
+  const shots: Array<Shot> = applyStoryboardContinuityToShots(drafted, {
     characters: fullCharacters,
     relay: run.relay,
   });

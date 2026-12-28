@@ -110,12 +110,17 @@ async function logContinuityIssues(
   const continuity = continuityIssues({
     characters: production.characters,
     scenes: production.scenes,
-    shots: shots.map((shot) => ({
-      characterIds: readShotCharacterIds(shot.params),
-      dialogue: dialogueOfParams(shot.params) ?? undefined,
-      duration: shot.duration ?? undefined,
-      sceneId: shot.heading ?? undefined,
-    })),
+    shots: shots.map((shot) => {
+      const dialogue = dialogueOfParams(shot.params);
+      const duration = shot.duration;
+      const sceneId = shot.heading;
+      return {
+        characterIds: readShotCharacterIds(shot.params),
+        ...(dialogue === null ? {} : { dialogue }),
+        ...(duration === null ? {} : { duration }),
+        ...(sceneId === null ? {} : { sceneId }),
+      };
+    }),
   });
   await Promise.all(continuity.map((issue) => appendFilmLog(id, "warn", issue)));
 }
@@ -196,16 +201,16 @@ export async function prepareComposeContext(id: string): Promise<{
 
 type RenderShotArgs = {
   cwd: string;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   film: ComposeFilmRow;
   id: string;
   index: number;
-  interpolate?: boolean;
+  interpolate?: boolean | undefined;
   shot: ComposeShotRow;
   shotsCount: number;
   size: ComposeSizeDims;
   tmpDir: string;
-  upscaleToTarget?: boolean;
+  upscaleToTarget?: boolean | undefined;
 };
 
 /** 单镜归一化：选段裁剪 / 整片首尾淡入淡出（字幕统一在成片级烧录阶段处理），失败时带镜号与原因。 */
@@ -281,14 +286,14 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
 
 export async function renderNormalizedShots(args: {
   cwd: string;
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   film: ComposeFilmRow;
   id: string;
-  interpolate?: boolean;
+  interpolate?: boolean | undefined;
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;
-  upscaleToTarget?: boolean;
+  upscaleToTarget?: boolean | undefined;
 }): Promise<string> {
   const { cwd, encodeProfile, film, id, interpolate, shots, size, tmpDir, upscaleToTarget } = args;
   const durations: Array<number> = [];

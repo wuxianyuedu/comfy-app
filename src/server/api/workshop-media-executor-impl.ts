@@ -152,7 +152,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
     async getVideoStatus(input: {
       sessionId: string;
       shotId: string;
-    }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
+    }): Promise<MediaTaskStatus & { pending?: boolean | undefined; url?: string | undefined }> {
       return getShotVideoStatus(input);
     },
 

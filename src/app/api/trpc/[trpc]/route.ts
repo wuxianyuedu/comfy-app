@@ -29,12 +29,13 @@ const handler = (req: NextRequest) => {
     req,
     router: appRouter,
     createContext: () => createContext(req),
-    onError:
-      env.NODE_ENV === "development"
-        ? ({ path, error }) => {
+    ...(env.NODE_ENV === "development"
+      ? {
+          onError: ({ error, path }: { error: Error; path: string | undefined }) => {
             logger.error(`❌ tRPC failed on ${path ?? "<no-path>"}: ${error.message}`);
-          }
-        : undefined,
+          },
+        }
+      : {}),
   });
 };
 

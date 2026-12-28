@@ -15,6 +15,7 @@ import { rootErrorMessage } from "~/lib/error-message";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { planCharacterImage, planShotImage } from "~/lib/workshop/shot-media-plan";
@@ -139,14 +140,16 @@ function imagePlanFor(args: {
   if (shot) {
     return planShotImage(shot, state.characters, meta, {
       dialectContext: dialectInput.ctx,
-      negative: input.negative,
-      prompt: input.prompt,
-      promptDialect: declared,
-      referenceImages: input.referenceImages,
-      referenceRoles: input.referenceRoles,
-      seed: input.seed,
-      size: input.size,
-      scene,
+      ...definedPropsOf({
+        negative: input.negative,
+        prompt: input.prompt,
+        promptDialect: declared,
+        referenceImages: input.referenceImages,
+        referenceRoles: input.referenceRoles,
+        seed: input.seed,
+        size: input.size,
+        scene,
+      }),
     });
   }
   if (!character) {
@@ -154,11 +157,13 @@ function imagePlanFor(args: {
   }
   const plan = planCharacterImage(character, meta, {
     dialectContext: dialectInput.ctx,
-    negative: input.negative,
-    prompt: input.prompt,
-    promptDialect: declared,
-    seed: input.seed,
-    size: input.size,
+    ...definedPropsOf({
+      negative: input.negative,
+      prompt: input.prompt,
+      promptDialect: declared,
+      seed: input.seed,
+      size: input.size,
+    }),
   });
   return { ...plan, referenceImages: [], loras: [] };
 }

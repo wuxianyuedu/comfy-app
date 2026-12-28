@@ -61,11 +61,11 @@ export async function writeAiContentPatch(input: {
 }
 
 export async function proposeHumanChange(input: {
-  ip?: string;
+  ip?: string | undefined;
   patch: ContentPatch;
   projectId: string;
   reason: string;
-  runId?: string | null;
+  runId?: string | null | undefined;
   userId: string;
 }): Promise<ChangeRequestRow> {
   const result = await inTransaction((exec) =>
@@ -89,8 +89,8 @@ export async function proposeHumanChange(input: {
 export async function decideChangeRequest(input: {
   decidedBy: string;
   decision: "approve" | "reject";
-  ip?: string;
-  note?: string;
+  ip?: string | undefined;
+  note?: string | undefined;
   requestId: string;
   userId: string;
 }): Promise<ChangeRequestRow> {
@@ -108,11 +108,11 @@ export async function decideChangeRequest(input: {
 }
 
 export async function listChangeRequests(filters: {
-  actorType?: AuditActorType;
-  limit?: number;
-  projectId?: string;
-  runId?: string;
-  status?: ChangeRequestStatus;
+  actorType?: AuditActorType | undefined;
+  limit?: number | undefined;
+  projectId?: string | undefined;
+  runId?: string | undefined;
+  status?: ChangeRequestStatus | undefined;
   userId: string;
 }): Promise<Array<ChangeRequestRow>> {
   return listChangeRequestsWith(db, filters);
@@ -129,7 +129,7 @@ export async function listAuditRecords(filters: AuditRecordFilters): Promise<Arr
 export async function approvePendingChangesForProject(input: {
   decidedBy: string;
   projectId: string;
-  runId?: string;
+  runId?: string | undefined;
   userId: string;
 }): Promise<number> {
   return inTransaction(async (exec) => {

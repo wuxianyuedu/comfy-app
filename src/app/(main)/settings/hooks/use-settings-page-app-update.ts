@@ -29,7 +29,7 @@ export type AppUpdateView = {
   /** 最近一次检测/安装的可读结果或提示。 */
   message: string | null;
   /** 下载进度（bytes，total 可能为空），installing 时非空。 */
-  progress: { downloaded: number; total?: number } | null;
+  progress: { downloaded: number; total?: number | undefined } | null;
   /** 可用的远端版本号（available 时非空）。 */
   version: string | null;
 };
@@ -53,7 +53,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<{
     downloaded: number;
-    total?: number;
+    total?: number | undefined;
   } | null>(null);
 
   const checkAppUpdate = useCallback(async () => {
