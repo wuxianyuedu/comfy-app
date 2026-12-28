@@ -330,7 +330,7 @@ describe("接线在位（判据要有人跑，也要有人守那条线）", () =
   it("本地 pre-push 只跑轻档：钩子设 COMFY_PREMERGE_LIGHT=1，proof 据此追加 --light", () => {
     expect(hook).toMatch(/^export COMFY_PREMERGE_LIGHT=1$/m);
     const proof = readFileSync("scripts/gates/premerge-proof.mjs", "utf8");
-    expect(proof).toMatch(/process\.env(?:\.COMFY_PREMERGE_LIGHT|\[\"COMFY_PREMERGE_LIGHT\"\])/);
+    expect(proof).toMatch(/process\.env(?:\.COMFY_PREMERGE_LIGHT|\["COMFY_PREMERGE_LIGHT"\])/);
     expect(proof).toMatch(/lightRecompute\s*\?\s*\["--json", "--light"\]\s*:\s*\["--json"\]/);
   });
 
