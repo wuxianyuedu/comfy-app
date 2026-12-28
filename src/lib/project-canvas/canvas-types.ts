@@ -100,7 +100,7 @@ export type StrictCanvasNodeData = {
   mediaKind?: "image" | "video";
 
   /** 上传素材（图片 / 影片）的原始文件名，显示在卡片头部。 */
-  mediaName?: string;
+  mediaName?: string | undefined;
 
   /** `/api/upload` 产出的 ComfyUI input 目录文件名
    * （它已经可以直接当 LoadImage / LoadVideo 的输入源）。 */

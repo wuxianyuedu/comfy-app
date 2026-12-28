@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 /** 一次调用的元组形状（与被测出口实际发的那一条一致）。 */
-type FetchCall = readonly [RequestInfo | URL, RequestInit?];
+type FetchCall = readonly [RequestInfo | URL, (RequestInit | undefined)?];
 
 /** 记一次 fetch 的出口：拿到请求 URL 与init，并决定这一轮怎么回。 */
 function stubFetch(reply: { body?: unknown; ok?: boolean } | { throws: unknown }) {

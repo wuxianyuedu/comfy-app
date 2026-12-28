@@ -20,11 +20,24 @@ const orchestrator = vi.hoisted(() => ({
     wrote: true,
   })),
   getSession: vi.fn((): unknown => ({
+    characters: [{ id: "c1" }],
     shots: [
-      { id: "s1", imageUrl: "", status: "idle" },
-      { id: "s2", imageUrl: "http://img/2.png", status: "idle" },
-      { id: "s3", imageUrl: "http://img/3.png", status: "stale" },
-      { id: "boom", imageUrl: "http://img/boom.png", status: "stale" },
+      { characterIds: ["c1"], duration: 3, id: "s1", imageUrl: "", status: "idle" },
+      { characterIds: ["c1"], duration: 3, id: "s2", imageUrl: "http://img/2.png", status: "idle" },
+      {
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s3",
+        imageUrl: "http://img/3.png",
+        status: "stale",
+      },
+      {
+        characterIds: ["c1"],
+        duration: 3,
+        id: "boom",
+        imageUrl: "http://img/boom.png",
+        status: "stale",
+      },
     ],
   })),
   generateImage: vi.fn(() => ({ url: "http://img/fallback.png" })),

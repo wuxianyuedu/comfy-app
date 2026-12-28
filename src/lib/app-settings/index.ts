@@ -78,7 +78,7 @@ export type AppSettings = {
    * 留空（老设置文件里没有这个键）→ 桌面壳内默认 `yield`、浏览器形态默认
    * `off`（那里没有「同一个窗口里干别的活」这回事）。
    */
-  comfyuiCpuLimit?: CpuLimitMode;
+  comfyuiCpuLimit?: CpuLimitMode | undefined;
   /** 传给 ComfyUI main.py 的额外命令行参数（如 --input-directory ...）。 */
   comfyuiExtraArgs: string;
   /**

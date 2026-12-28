@@ -236,7 +236,7 @@ export function applyParamMapping(args: {
       }
       const perPort = sizeValueForPin(io, entry, pin.ioKey, supplied, {
         scene: sceneFromMode(mode),
-        table,
+        ...(table === undefined ? {} : { table }),
       });
       if (perPort === undefined) {
         /* 比例口的候选列表拿不到：不是「没连线」而是「有落点、派不出值」——

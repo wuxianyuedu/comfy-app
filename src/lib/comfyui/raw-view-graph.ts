@@ -77,7 +77,7 @@ const FALLBACK_FULL: Record<string, Array<string>> = {
 type NodeInputSlot = {
   link: number | null;
   name: string;
-  type?: string;
+  type?: string | undefined;
 };
 
 type IndexedNode = {

@@ -18,6 +18,7 @@ export const COMFY_PROBE_LOG_REPEAT_MS = 60_000;
  *  这不是状态结论、不参与任何判定（运行与否由 `comfyui/status.ts` 的快照回答），
  *  只是一个防刷屏的写入开关：地址清单一变（用户改了端口）就重新允许写第一条。 */
 type SilentProbeGlobal = { key?: string | undefined; lastAt?: number | undefined };
+
 declare global {
   var comfySilentProbeV1: SilentProbeGlobal | undefined;
 }

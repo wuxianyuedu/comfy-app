@@ -35,7 +35,9 @@ export function resolveShotPrompt(shot: OverrideShot, derived: string): string {
 }
 
 /** MCP 写侧入参归一：仅显式 `promptOverridden:true` 且非空 `prompt` 才保留覆盖值。 */
-export function normalizeShotPromptInput<T extends { prompt?: string; promptOverridden?: boolean }>(
+export function normalizeShotPromptInput<
+  T extends { prompt?: string | undefined; promptOverridden?: boolean | undefined },
+>(
   shot: T,
 ): Omit<T, "prompt"> & { negativePrompt: string; prompt: string; promptOverridden: boolean } {
   const prompt = typeof shot.prompt === "string" ? shot.prompt : "";

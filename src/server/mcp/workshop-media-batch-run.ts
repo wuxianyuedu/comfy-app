@@ -5,6 +5,7 @@ import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
 import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
+import { shotImageGateReasons } from "./workshop-storyboard-gate";
 
 export type ImageBatchArgs = {
   channel?: "api" | "comfyui" | undefined;
@@ -196,6 +197,7 @@ async function loadBatchShots(
 ): Promise<{
   failed: Array<{ error: string; shotId: string }>;
   shots: Array<{ id: string }>;
+  state: Awaited<ReturnType<typeof orchestrator.getSession>>;
 }> {
   const state = await orchestrator.getSession(sessionId);
   if (!state) {
@@ -207,6 +209,7 @@ async function loadBatchShots(
     only: args.only,
   });
   return {
+    state,
     shots: selected.shots,
     failed: selected.missingIds.map((shotId) => ({ shotId, error: "镜头不存在" })),
   };
@@ -263,6 +266,14 @@ export async function runImageBatch(
   const failed = loaded.failed;
   const force = args.force ?? args.only === "stale";
   for (const shot of loaded.shots) {
+    const reasons = shotImageGateReasons(loaded.state, shot.id);
+    if (reasons.length > 0) {
+      failed.push({
+        shotId: shot.id,
+        error: `镜头 ${shot.id} 拒绝提交生图：${reasons.join("；")}`,
+      });
+      continue;
+    }
     try {
       const result = await submitImageOne(
         media,

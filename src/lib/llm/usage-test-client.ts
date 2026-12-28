@@ -43,9 +43,9 @@ export type UsageTestResult = {
   /** 产物已下载并保存到的本地 temp 子目录绝对路径（可为空 = 未落盘成功） */
   savedPath?: string | undefined;
   /** video：提交成功但仍在生成时返回任务 ID（pending=true） */
-  taskId?: string;
+  taskId?: string | undefined;
   /** video：已完成时返回视频地址 */
-  videoUrl?: string;
+  videoUrl?: string | undefined;
 };
 
 export async function testModelUsage(input: UsageTestInput): Promise<UsageTestResult> {

@@ -412,7 +412,7 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
       method !== "HEAD"
     ) {
       requestInit.method = "GET";
-      requestInit.body = undefined;
+      delete requestInit.body;
       if (requestInit.headers !== undefined) {
         const h = new Headers(requestInit.headers);
         h.delete("content-length");

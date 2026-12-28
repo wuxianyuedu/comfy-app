@@ -157,7 +157,7 @@ export function parseWorkflowIOMap(value: unknown): WorkflowIOMap {
  *  入参刻意只要求「带 modeOverrides 字段」这一结构子集，这样派生产物
  *  （WorkflowIOEntry & { ioKey, control } 等）也能直接传进来。 */
 export function isVisibleInMode(
-  entry: { modeOverrides?: Record<string, WorkflowIOModeOverride> } | undefined | null,
+  entry: { modeOverrides?: Record<string, WorkflowIOModeOverride> | undefined } | undefined | null,
   mode?: string | null,
 ): boolean {
   if (!entry || typeof entry !== "object") {

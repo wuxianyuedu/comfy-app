@@ -35,7 +35,7 @@ export * from "./mode-contract-shape";
  *  的「对外参数显示不一致」就是这么来的）。 */
 export type ContractEntryDisplay = {
   /** 自定义口的可选配置（默认值 / 范围 / 枚举 / 提示），预览据此渲染。 */
-  config?: ModeContractCustomConfig;
+  config?: ModeContractCustomConfig | undefined;
   control: "text" | "size" | "image" | "duration" | "number";
   id: string;
   label: string;

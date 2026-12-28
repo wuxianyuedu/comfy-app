@@ -14,7 +14,7 @@ export function taskListWhere(
     dateFrom?: string | undefined;
     dateTo?: string | undefined;
     projectId?: string | undefined;
-    q?: string;
+    q?: string | undefined;
     statusList?: Array<string> | undefined;
   },
 ) {

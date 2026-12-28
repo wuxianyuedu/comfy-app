@@ -18,8 +18,13 @@ export function createTaskReadsSection(db: TaskRepoDb) {
   return {
     async countByUser(
       userId: string,
-      // oxfmt-ignore
-      opts?: { dateFrom?: string; dateTo?: string; projectId?: string | undefined; q?: string; statusList?: Array<string> | undefined; },
+      opts?: {
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
+      },
     ): Promise<number> {
       const rows = await db
         .select({ count: sql<number>`count(*)` })
@@ -32,8 +37,13 @@ export function createTaskReadsSection(db: TaskRepoDb) {
      *  与 listByUser 同一套过滤）——不是「已拉取的行」的计数。 */
     async countByStatusByUser(
       userId: string,
-      // oxfmt-ignore
-      opts?: { dateFrom?: string; dateTo?: string; projectId?: string | undefined; q?: string; statusList?: Array<string> | undefined; },
+      opts?: {
+        dateFrom?: string | undefined;
+        dateTo?: string | undefined;
+        projectId?: string | undefined;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
+      },
       /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
        *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
       since?: Date,
@@ -62,8 +72,8 @@ export function createTaskReadsSection(db: TaskRepoDb) {
         dateFrom?: string | undefined;
         dateTo?: string | undefined;
         projectId?: string | undefined;
-        q?: string;
-        statusList?: Array<string>;
+        q?: string | undefined;
+        statusList?: Array<string> | undefined;
       },
       todayStart: Date,
     ): Promise<{

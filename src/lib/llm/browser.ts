@@ -24,7 +24,7 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: true, ...opts }),
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
 
   if (!res.ok || !res.body) {
@@ -111,7 +111,7 @@ export async function completeChat({ messages, opts, signal }: ChatArgs): Promis
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: false, ...opts }),
     /* 调用方可取消（组件卸载 / 超时兜底）；服务端上游也有自己的预算。 */
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
   /* 错误信封的读法收在一处（规范 16 §16.2.4.35）。 */
   const body = await readJsonBody(res);

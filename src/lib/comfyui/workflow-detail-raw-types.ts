@@ -20,8 +20,8 @@ export type RawInputEntry = {
   /** 哨兵边界线（子图暴露输入/输出）标记，画布渲染 Handle 用 */
   isBoundary?: boolean;
   isConnection: boolean;
-  label?: string;
-  localized?: string;
+  label?: string | undefined;
+  localized?: string | undefined;
   multiline?: boolean;
   name: string;
   preview?: boolean;
@@ -92,7 +92,7 @@ export type DetailNodeView = {
   is_output_endpoint?: boolean;
   is_subgraph: boolean;
   raw_inputs: Array<RawInputEntry>;
-  size?: [number, number];
+  size?: [number, number] | undefined;
   title: string;
 };
 

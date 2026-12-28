@@ -86,7 +86,7 @@ export type Repository<T extends Identifiable> = {
  */
 export class DrizzleRepository<T extends Identifiable> implements Repository<T> {
   protected readonly table: AnySQLiteTable;
-  protected readonly idColumn?: AnySQLiteColumn;
+  protected readonly idColumn: AnySQLiteColumn | undefined;
   constructor(table: AnySQLiteTable, idColumn?: AnySQLiteColumn) {
     this.table = table;
     this.idColumn = idColumn;
