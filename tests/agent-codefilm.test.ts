@@ -191,7 +191,9 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
       return true;
     });
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-      if (String(input).endsWith("/api/schema")) {
+      const requested =
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (requested.endsWith("/api/schema")) {
         return Promise.resolve(
           new Response(JSON.stringify({ phase: "ready" }), {
             status: 200,
