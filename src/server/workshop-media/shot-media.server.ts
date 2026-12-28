@@ -26,7 +26,11 @@ import { readProductionRunRow } from "~/server/workshop/production-bridge";
 import * as workshopRepo from "~/server/workshop/repository";
 import { writeBackImageToSession } from "~/server/api/workshop-media-executor-review";
 import { patchShotClipState } from "./shot-media-status.server";
-import { dialectReportOf, workflowDialectInput } from "./workflow-dialect.server";
+import {
+  dialectReportOf,
+  workflowDialectInput,
+  type WorkflowDialectInput,
+} from "./workflow-dialect.server";
 import type {
   RenderShotImageInput,
   RenderShotImageResult,
@@ -122,7 +126,7 @@ type ImagePlan = {
 };
 
 // oxfmt-ignore
-function imagePlanFor(args: { character: Character | undefined; dialectInput: { ctx: { taskType: PromptDialectTaskType; workflowText?: string }; declared: PromptDialect | null }; input: RenderShotImageInput; shot: Shot | undefined; state: SessionState }): ImagePlan {
+function imagePlanFor(args: { character: SessionState["characters"][number] | undefined; dialectInput: WorkflowDialectInput; input: RenderShotImageInput; shot: Shot | undefined; state: SessionState }): ImagePlan {
   const { state, input, shot, character, dialectInput } = args;
   const meta = state.meta;
   const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
