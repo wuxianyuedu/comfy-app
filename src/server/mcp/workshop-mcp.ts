@@ -4,6 +4,13 @@
 // 脚本 → 角色 → 分镜 → 生图 → 生视频），AI 客户端可按顺序调用指挥端到端创作。
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerCodeFilmTools } from "./codefilm-tools";
+import {
+  DESTRUCTIVE_ANNOTATIONS,
+  DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
+  READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
+  WRITE_IDEMPOTENT_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 import { installMcpToolErrorEnvelope } from "./mcp-tool-errors";
 import { z } from "zod";
 
@@ -94,6 +101,7 @@ function registerMetaTools(
       title: "设置会话元信息",
       description:
         "更新标题 / 类型 / 基调 / 梗概 / 视觉圣经（visualBible）/ 额外负面清单（negativeExtra）。写视觉圣经会重算角色与镜头提示词；项目已挂集时同步落一份系列级风格资产。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         title: z.string().optional(),
@@ -132,6 +140,7 @@ function registerWriteContentTools(
     {
       title: "设置灵感",
       description: "写入 / 覆盖灵感文本（后续用于 generate_script）。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         idea: z.string().describe("灵感 / 梗概"),
@@ -147,7 +156,8 @@ function registerWriteContentTools(
     {
       title: "生成剧本",
       description:
-        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本，force=true 才重新生成。",
+        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有剧本时是否强制重新生成，默认 false"),
@@ -162,7 +172,9 @@ function registerWriteContentTools(
     "workshop_set_script",
     {
       title: "写入剧本",
-      description: "直接写入剧本 Markdown（可选同步解析场景）。",
+      description:
+        "直接写入剧本 Markdown（可选同步解析场景）。会整幅覆盖当前剧本正文（原正文不保留），parse=true 时同步重建场景列表；不删除绑定项目与已有分镜。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("剧本 Markdown"),
@@ -179,7 +191,8 @@ function registerWriteContentTools(
     {
       title: "提取角色卡",
       description:
-        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回，force=true 才重新提取。",
+        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有角色卡时是否强制重新提取，默认 false"),
@@ -194,7 +207,9 @@ function registerWriteContentTools(
     "workshop_set_characters",
     {
       title: "写入角色卡",
-      description: "直接写入角色卡数组（自动重算 positive/negative 提示词）。",
+      description:
+        "整幅覆盖该会话的角色卡与既有评审（被省略的角色卡会从会话中移除，原内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         characters: characterListInputSchema.describe(
@@ -212,7 +227,8 @@ function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回；force=true 会重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
@@ -234,7 +250,9 @@ function registerStoryboardWriteTool(
     {
       title: "写入分镜",
       description:
-        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
+        "整幅覆盖现有分镜与评审（被省略的镜头、既有图片/视频引用与评审不再保留），不删除绑定项目与磁盘产物；prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
+        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
@@ -277,6 +295,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "创建工坊会话",
       description: CREATE_SESSION_DESCRIPTION,
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         title: z.string().optional().describe("项目标题"),
         type: z
@@ -327,6 +346,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "列出工坊会话",
       description: "列出所有工坊会话（轻量摘要，不含大字段）。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {},
     },
     async () => json(await orchestrator.listSessions()),
@@ -339,8 +359,9 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "删除工坊会话",
       description:
-        "删除一个工坊会话（只删会话行；绑定项目仍留在界面项目列表）。" +
+        "删除一个工坊会话行（不可恢复）：该会话的剧本、角色卡、分镜与评审一并消失；但绑定项目仍留在项目列表，不删除项目、成片、任务与磁盘产物。" +
         "要连同绑定项目一起删（project / production / 绑定会话 / 成片 / 任务与磁盘产物）请用 workshop_delete_project。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
     async (args) => json({ deleted: await orchestrator.deleteSession(args.sessionId) }),
@@ -351,7 +372,8 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       title: "删除工坊项目",
       description:
         "删除一个项目（projectId / proj_*）及其全部附属数据：project / production / 绑定该项目的工坊会话 / 成片 / 任务行与磁盘产物，不可恢复。" +
-        "与 workshop_delete_session 的差别：后者只删会话行、项目仍留在列表；本工具删整个项目。",
+        "与 workshop_delete_session 的差别：后者只删会话行、项目仍留在列表；本工具删整个项目，没有任何可恢复副本。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         projectId: z
           .string()

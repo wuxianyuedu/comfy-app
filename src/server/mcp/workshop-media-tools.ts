@@ -10,6 +10,7 @@ import {
   loadImageContentBlock,
   resolveGetImageSrc,
 } from "./workshop-image-content";
+import * as ann from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
@@ -103,7 +104,9 @@ export function registerMediaTools(
         "为某个镜头或角色生成图片，默认提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。" +
         "returnImage=true 时单镜同步等到出图并在回包里附带 MCP image 内容块（适合多模态 AI 看图做视觉 QA，默认 false）。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
+        'destructive：force=true 或 only:"stale" 会重出并覆盖镜头已有图片（旧图不再被视为当前产物，不可恢复），不删除绑定项目与磁盘文件。' +
         'channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
+      annotations: ann.DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shotId: z
@@ -227,6 +230,7 @@ export function registerMediaTools(
       title: "轮询视频任务",
       description:
         "轮询某个或批量镜头的异步视频任务状态；完成时回写 clipUrl。单个传 shotId，批量传 shotIds 返回 { ok, pending, failed:[{shotId,error}] }。",
+      annotations: ann.WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().optional().describe("单个目标镜头 id（与 shotIds 二选一）"),
@@ -264,6 +268,7 @@ export function registerGetImageTool(server: McpServer): void {
         "读取一张工坊产物图并返回 MCP image 内容块（base64 + mimeType），让多模态 AI 能真正看见自己生成的图。" +
         "来源三选一：sessionId + shotId 取镜头图、sessionId + characterId 取角色定妆照、或直接传 url（/api/generated/...、file://、data:、http(s)）。" +
         "默认把最长边降采样到 1024（maxWidth 可调 64–4096）；回包同时附一段文本 JSON 说明尺寸、类型与是否降采样。",
+      annotations: ann.READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().optional().describe("会话 id；按 shotId/characterId 取图时必填"),
         shotId: z.string().optional().describe("镜头 id（返回 shot.imageUrl）"),
@@ -310,7 +315,9 @@ function registerSubmitVideoTool(
         '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。' +
         "逐镜入参：duration（秒）/ 画幅（ratio+clarity 或老口径 size，按视频场景尺寸表折算）/ frames / fps / seed 两通道同语义生效：api 通道透传上游；comfyui 通道由模板的 {{duration}}/{{width}}/{{height}}/{{fps}}/{{frames}}/{{seed}} 占位承接——模板缺哪个占位、或占位在但参数没给，都在回包 paramsNote 注明，入参不被静默吞。" +
         "尾帧接力：给 continuityFromShotId（或分镜定稿已存该字段）时，先抽来源镜头片段的尾帧当本镜首帧（生成本镜前完成，不靠模型自觉），抽帧失败回落定稿首帧并回包 continuityNotice。注意：时长与画幅最终由成片层统一，逐镜入参只管生成。" +
-        '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。',
+        '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
+        'destructive：force=true 或 only:"stale" 会重出并覆盖镜头已有视频（旧片不再被视为当前产物，不可恢复），不删除绑定项目与磁盘文件。',
+      annotations: ann.DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shotId: z

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { READ_ONLY_ANNOTATIONS } from "./mcp-tool-annotations";
 import {
   DEFAULT_SHOT_LIMIT,
   MAX_SHOT_LIMIT,
@@ -18,6 +19,7 @@ export function registerGetSessionTool(
       title: "获取会话状态（按需投影）",
       description:
         "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
         include: z

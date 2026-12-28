@@ -2569,6 +2569,11 @@
   `LLM_NOT_CONFIGURED` / `NOT_FOUND` / `VALIDATION` / `EXECUTOR_UNAVAILABLE` / `CONFLICT` /
   `EXECUTION_FAILED`；每次失败落 `logger.error`；批量失败逐项保留执行器原始错误，取消失败与会话
   不存在的媒体 failed 载荷均带原因；SDK 入参校验失败同形返回 `VALIDATION`。
+- 工具 annotations：`tools/list` 的每个工具都带 `annotations`（`readOnlyHint` / `destructiveHint` /
+  `idempotentHint` 均为 boolean），常量与类型收口在 `src/server/mcp/mcp-tool-annotations.ts`；
+  纯读工具标只读，删除 / 整幅覆盖 / `force` 重生成 / 取消与 run 控制标破坏性并在描述中写明覆盖、
+  不可恢复与绑定项目范围；`src/server/mcp/workshop-mcp-inventory.test.ts` 经真实 `tools/list`
+  对账只读与破坏性集合、要求每个工具都带完整 annotations，新增工具漏标即红。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目

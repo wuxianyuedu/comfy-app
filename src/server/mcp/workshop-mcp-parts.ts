@@ -3,6 +3,11 @@ import { z } from "zod";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
 import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
+import {
+  DESTRUCTIVE_ANNOTATIONS,
+  DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
+  READ_ONLY_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 /** 尺寸参数（两种类别任选其一）：
@@ -42,6 +47,7 @@ export function registerRunAnalysisTools(
       title: "预览剧本改动影响面",
       description:
         "只读：给定新剧本 Markdown，回答「哪些镜头会受影响」——replanShotIds（需重规划，所在场景实质变/增删场景/改类型基调）、reimageShotIds（仅重出图，角色外观变）、untouchedShotIds（含已定稿，绝不牵连）、tier（none/character/scene/structural）。不写库、不起生成。用于决定「仅重规划受影响镜」还是「全量重拆」。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("拟改成的新剧本 Markdown"),
@@ -55,7 +61,8 @@ export function registerRunAnalysisTools(
     {
       title: "按影响面选择性重生成",
       description:
-        "把剧本改动落成选择性重生成：受影响镜头标 stale 并重指向新场景（按标题匹配），未受影响镜头（含已定稿）原样返回、绝不重算；随后生图/生视频批量按 stale 挑重跑目标。写回新剧本与场景。返回同 preview 的影响面结论。",
+        "把剧本改动落成选择性重生成：整幅覆盖当前剧本正文与场景列表（原正文不保留），受影响镜头标 stale 并重指向新场景（按标题匹配，已有评审与产物不再视为最新），未受影响的已定稿镜头原样保留、绝不重算；随后生图/生视频批量按 stale 挑重跑目标。不删除绑定项目与磁盘产物。返回同 preview 的影响面结论。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("改成的新剧本 Markdown"),
@@ -73,6 +80,7 @@ export function registerRunAnalysisTools(
       title: "预估这一集要跑多少",
       description:
         "只读：按当前镜头数投影生图/生视频次数（含 gacha/reprompt 上界 REVIEW_MAX_RETRY）与费用，用与事后成本归集同一把尺计价。传 localOnly=true 表示只跑本机 ComfyUI（无远端按次成本，费用如实落 null 而非 0 元）。不写库、不起生成。用于自主成片前给用户看「预计 N 镜 / M 次生图 / K 次生视频 / 成本 ≈ X 元」。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         apiCallsPerGeneration: z.number().optional().describe("每次生成预计 API 调用数，默认 1"),
         gpuSecondsPerImage: z.number().optional().describe("每张生图预计 GPU 秒，默认 0"),
@@ -180,8 +188,9 @@ export function registerWorkshopComposeTool(
     {
       title: "成片合成",
       description:
-        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps/encodeProfile/interpolate 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
+        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4 并覆盖同名成片产物（旧成片文件可能被替换、不再被引用，不删除绑定项目与分镜），可指定 resolution/fps/encodeProfile/interpolate 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
         "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: composeFinalInputSchema,
     },
     async (args) => {

@@ -1,6 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import {
+  DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
+  READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
+  WRITE_IDEMPOTENT_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const CATEGORY_KEYS = [
@@ -42,6 +48,7 @@ export function registerCatalogTools(
       title: "列出系列",
       description:
         "列出当前应用的系列（含 id / title / styleSlug），用于给新会话或资产选系列归属。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().optional().describe("可选：按该会话所属用户读取系列"),
       },
@@ -54,6 +61,7 @@ export function registerCatalogTools(
     {
       title: "新建系列",
       description: "创建一个系列（剧集容器）。返回含 id 的系列行，可继续建集 / 登记跨集资产。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         title: z.string().min(1).max(120).describe("系列标题"),
         description: z.string().max(2000).optional().describe("系列简介"),
@@ -70,6 +78,7 @@ export function registerCatalogTools(
       title: "列出剧集",
       description:
         "列出集（可传 seriesId 列出该系列全部季的集，或传 seasonId 列某季的集）；不传则列当前用户所有集。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         seriesId: z.string().optional().describe("系列 id"),
         seasonId: z.string().optional().describe("季 id"),
@@ -85,6 +94,7 @@ export function registerCatalogTools(
       title: "新建剧集",
       description:
         "新建一集。可传 seasonId，或传 seriesId（自动用该系列首季，没有季则建首季）。返回含 id 的集行。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         seasonId: z.string().optional().describe("季 id"),
         seriesId: z.string().optional().describe("系列 id（缺季时自动建/复用首季）"),
@@ -116,6 +126,7 @@ export function registerCatalogTools(
     {
       title: "列出系列资产",
       description: "列出某系列的跨集资产（风格 / 场景 / 镜头模板），可按 kind 过滤。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         seriesId: z.string().min(1).describe("系列 id"),
         kind: z.enum(["style", "scene", "shot"]).optional().describe("资产种类"),
@@ -130,6 +141,7 @@ export function registerCatalogTools(
       title: "登记系列资产",
       description:
         "在系列资产库登记一份跨集可复用的风格 / 场景 / 镜头资产（同系列同 kind 同名唯一）。返回资产行。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         seriesId: z.string().min(1).describe("系列 id"),
         kind: z.enum(["style", "scene", "shot"]).describe("资产种类"),
@@ -147,6 +159,7 @@ export function registerCatalogTools(
       title: "引用系列资产",
       description:
         "把一份系列资产挂到某一集（episodeId），或挂到会话所在项目所属的集（sessionId 反查）。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         assetId: z.string().min(1).describe("系列资产 id"),
         episodeId: z.string().min(1).optional().describe("集 id"),
@@ -160,7 +173,9 @@ export function registerCatalogTools(
     "workshop_unlink_series_asset",
     {
       title: "解除系列资产引用",
-      description: "解除某一集（或会话所在项目所属的集）对某份系列资产的引用。",
+      description:
+        "解除某一集（或会话所在项目所属的集）对某份系列资产的引用：移除集与资产的关联（不再继承该资产，可重新 link），不删除资产本体与绑定项目；重复解除无额外效果。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         assetId: z.string().min(1).describe("系列资产 id"),
         episodeId: z.string().min(1).optional().describe("集 id"),
@@ -176,6 +191,7 @@ export function registerCatalogTools(
       title: "角色提升到系列角色库",
       description:
         "把工坊会话项目里的角色卡（可只指定 characterId）提升 / 合并进该集所属系列的角色库，并关联到集。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().min(1).describe("会话 id"),
         characterId: z.string().min(1).optional().describe("可选：只提升这张角色卡"),
@@ -190,6 +206,7 @@ export function registerCatalogTools(
       title: "列出资产库",
       description:
         "列出与界面资产库同一张表的资产，可按 scope / category / mediaType / 项目 / 关键词 / 目录前缀筛选。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         scope: z.enum(["all", "public", "project"]).optional().describe("归属范围"),
         category: z.string().optional().describe("分类键（或 all）"),
@@ -214,6 +231,7 @@ export function registerCatalogTools(
       title: "镜头图加入资产库",
       description:
         "把某个已生成图片的镜头产物复制进界面资产库（同界面「加入资产库」）。缺省 scope=project，需项目资产归属。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().min(1).describe("会话 id"),
         shotId: z.string().min(1).describe("镜头 id"),
