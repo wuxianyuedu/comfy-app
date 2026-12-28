@@ -6,6 +6,14 @@
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
 import {
+  APPROVAL_MODES,
+  applyArgCheck,
+  consumeUnknownArg,
+  isKnownFlag,
+  missingFlagValue,
+  missingProjectHint,
+  parseEnumArg,
+  parsePositiveIntArg,
   parseRunOptionArg,
   runOptionStartFields,
   validateRunOptions,
@@ -32,6 +40,7 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  *   reviewShot:string; reviewShotImage:string; reviewCharacter:string;
  *   autoselectShot:string; taskIds:string[]; regenerateShot:string; regenMode:"gacha"|"reprompt"; newPrompt:string;
  *   help?:boolean; unknown?:string[];
+ *   argErrors:string[];
  * }} FilmCliOpts
  * @typedef {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} HttpCall
  * 后端回包是**运行时数据**（tRPC `run.status`），缺字段、`log` 不是数组都发生过，
@@ -97,10 +106,18 @@ export function parseArgs(argv) {
     regenerateShot: "",
     regenMode: "gacha",
     newPrompt: "",
+    argErrors: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
     const next = () => argv[++i] ?? "";
+    if (!isKnownFlag(a)) {
+      i += consumeUnknownArg(opts, a, argv, i);
+      continue;
+    }
+    if (missingFlagValue(opts, a, argv, i)) {
+      continue;
+    }
     switch (a) {
       case "--url": {
         opts.url = next();
@@ -127,8 +144,9 @@ export function parseArgs(argv) {
         break;
       }
       case "--approval": {
-        const v = next();
-        opts.approval = v === "auto" || v === "stage" || v === "shot" ? v : "auto";
+        applyArgCheck(opts, parseEnumArg("--approval", next(), APPROVAL_MODES), (value) => {
+          opts.approval = value;
+        });
         break;
       }
       case "--auto-review": {
@@ -156,11 +174,15 @@ export function parseArgs(argv) {
         break;
       }
       case "--poll": {
-        opts.pollMs = Number(next()) || opts.pollMs;
+        applyArgCheck(opts, parsePositiveIntArg("--poll", next()), (value) => {
+          opts.pollMs = value;
+        });
         break;
       }
       case "--timeout": {
-        opts.timeoutMs = Number(next()) || opts.timeoutMs;
+        applyArgCheck(opts, parsePositiveIntArg("--timeout", next()), (value) => {
+          opts.timeoutMs = value;
+        });
         break;
       }
       case "--dry-run": {
@@ -192,12 +214,10 @@ export function parseArgs(argv) {
         if (parseRunOptionArg(opts, a, next) || parseReviewArg(opts, a, next)) {
           break;
         }
-        (opts.unknown ??= []).push(a);
+        // 走到这里 = 旗标总表里有它、三个解析器却都不认：按未知旗标报，不静默吞掉。
+        consumeUnknownArg(opts, a, argv, i);
       }
     }
-  }
-  if (!["auto", "stage", "shot"].includes(opts.approval)) {
-    opts.approval = "auto";
   }
   return opts;
 }
@@ -211,7 +231,8 @@ export function controlVerbOf(opts) {
 }
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
-  const errors = [];
+  // 解析期记下的用法错误（未知旗标 / 缺值 / 非法取值）先念：它们说明后面的校验多半也成立。
+  const errors = [...opts.argErrors];
   errors.push(...validateRunOptions(opts));
   const verbs = CONTROL_VERBS.filter((v) => opts[v]);
   const reviewAction = reviewActionOf(opts);
@@ -256,7 +277,7 @@ export function validateArgs(opts) {
     return errors;
   }
   if (!opts.project) {
-    errors.push('缺少 --project <proj_..>（或给 --new "创意" 自建项目）');
+    errors.push(missingProjectHint(opts.status, verbs.length > 0));
   }
   if (verbs.length === 1 && opts.idea) {
     errors.push(`--${verbs[0]} 是控制动作，与 --idea（发起）互斥`);
@@ -325,37 +346,11 @@ export function buildControlCall(verb, opts) {
   };
 }
 
-/** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
-export function parseSuperjsonEnvelope(payload) {
-  const obj = typeof payload === "object" && payload !== null ? payload : undefined;
-  // `payload` 是 fetch 回来 JSON.parse 的运行时值：缺 `result` / 缺 `data` 都正常。
-  const result = obj && "result" in obj ? obj.result : undefined;
-  const data =
-    typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
-  if (typeof data === "object" && data !== null && "json" in data) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tRPC superjson 回包边界，运行时值按快照读取
-    return /** @type {RunSnapshot} */ (data.json);
-  }
-  // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
-  return (data ?? payload) || {};
-}
-export { describeHttpFailure } from "./agent-film-http-lib.mjs";
-
-/**
- * fetch 失败时的可读归因：把连接类错误从一句 `fetch failed` 变成
- * 「解析到的端口 + 怎么覆盖 + 怎么起应用」。非连接错误原样透传，别乱归因。
- * @param {string} url @param {unknown} error @returns {string} */
-export function describeConnectionFailure(url, error) {
-  const msg = error instanceof Error ? error.message : String(error);
-  if (!/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND/i.test(msg)) {
-    return msg;
-  }
-  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.port ?? "未知";
-  return (
-    `${msg}；应用未在 ${url} 监听（端口 ${port} 来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底）。` +
-    `应用在别的端口时加 --url http://127.0.0.1:<端口>；先起应用 pnpm dev。`
-  );
-}
+export {
+  describeConnectionFailure,
+  describeHttpFailure,
+  parseSuperjsonEnvelope,
+} from "./agent-film-http-lib.mjs";
 
 /** @param {NonNullable<RunSnapshot>["action"]} action @returns {string} */
 function describeAction(action) {
