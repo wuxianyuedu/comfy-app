@@ -14,7 +14,8 @@ import {
   type SchemaSyncStatus,
 } from "~/server/schema-status";
 
-import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
+import { parseProjectType } from "~/lib/workshop/project-type";
+import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
@@ -62,7 +63,9 @@ function withSchemaWriteGuard<Args>(
 /** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 const CREATE_SESSION_DESCRIPTION =
   "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
-  "未传 projectId 时新建一对 project + production；可传 episodeId 直接把项目挂到某一集。同参重试 5 分钟内幂等，开新会话请换参数。";
+  "未传 projectId 时新建一对 project + production，并把 title / type / tone / logline 写入 production；" +
+  "传入既有 projectId 时按 patch 语义只改显式给出的元信息字段；type 必须属于项目类型词表，否则报错。" +
+  "可传 episodeId 直接把项目挂到某一集。同参重试 5 分钟内幂等，开新会话请换参数。";
 
 /** 注册剩余工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 function registerDefaultTools(
@@ -93,7 +96,10 @@ function registerMetaTools(
       inputSchema: {
         sessionId: z.string(),
         title: z.string().optional(),
-        type: z.string().optional(),
+        type: z
+          .string()
+          .optional()
+          .describe("项目类型：short_video/micro_film/animation/ad/comic/other（不在词表报错）"),
         tone: z.string().optional(),
         logline: z.string().optional(),
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
@@ -104,8 +110,7 @@ function registerMetaTools(
       json(
         await orchestrator.setMeta(args.sessionId, {
           title: args.title,
-          // type 入参是外来字符串：不在词表按「未给」回落（setMeta 的 patch 语义）。
-          type: isProjectType(args.type) ? args.type : undefined,
+          type: args.type === undefined ? undefined : parseProjectType(args.type),
           tone: args.tone,
           logline: args.logline,
           visualBible: args.visualBible,
@@ -275,7 +280,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
         type: z
           .string()
           .optional()
-          .describe("项目类型：short_video/micro_film/animation/ad/comic/other"),
+          .describe("项目类型：short_video/micro_film/animation/ad/comic/other（不在词表报错）"),
         tone: z.string().optional().describe("基调，如「温暖治愈」"),
         logline: z.string().optional().describe("一句话梗概"),
         idea: z.string().optional().describe("灵感 / 梗概，后续可由 LLM 扩写为剧本"),
@@ -303,7 +308,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(
         await orchestrator.createSession({
           title: args.title,
-          type: args.type,
+          type: args.type === undefined ? undefined : parseProjectType(args.type),
           tone: args.tone,
           logline: args.logline,
           idea: args.idea,

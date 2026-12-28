@@ -4,6 +4,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq } from "drizzle-orm";
 
+import { parseProjectType } from "~/lib/workshop/project-type";
 import type { ProjectMeta } from "~/lib/workshop/types";
 import { parseJsonColumn } from "~/server/db/json-columns";
 import { episode, episodeAsset, season, seriesAsset } from "~/server/db/schema";
@@ -20,11 +21,20 @@ import type { WorkshopSessionState } from "./types";
 export const VISUAL_BIBLE_ASSET_NAME = "视觉圣经";
 
 export type MetaPatch = Partial<
+  Pick<ProjectMeta, "title" | "tone" | "logline" | "visualBible" | "negativeExtra">
+> & { type?: string };
+
+type NormalizedMetaPatch = Partial<
   Pick<ProjectMeta, "title" | "type" | "tone" | "logline" | "visualBible" | "negativeExtra">
 >;
 
+function normalizeMetaPatch(patch: MetaPatch): NormalizedMetaPatch {
+  const { type, ...rest } = patch;
+  return type === undefined ? rest : { ...rest, type: parseProjectType(type) };
+}
+
 /** 把元信息补丁并进会话状态；写视觉圣经 / 负面清单时重算角色与镜头提示词。 */
-export function applyMetaPatch(state: WorkshopSessionState, patch: MetaPatch): boolean {
+export function applyMetaPatch(state: WorkshopSessionState, patch: NormalizedMetaPatch): boolean {
   state.meta = { ...state.meta, ...patch };
   const promptMetaChanged = patch.visualBible !== undefined || patch.negativeExtra !== undefined;
   if (!promptMetaChanged) {
@@ -45,7 +55,7 @@ export async function bindEpisodeIfGiven(
   await repo.bindEpisodeToProject({ episodeId, projectId });
 }
 
-async function setMetaImpl(id: string, patch: MetaPatch) {
+async function setMetaImpl(id: string, patch: NormalizedMetaPatch) {
   const { state, baseline } = await load(id);
   const changed = applyMetaPatch(state, patch);
   await repo.updateState(id, state, baseline);
@@ -56,7 +66,8 @@ async function setMetaImpl(id: string, patch: MetaPatch) {
 }
 
 export async function setMeta(id: string, patch: MetaPatch) {
-  return sessionMutationMutex.run(id, () => setMetaImpl(id, patch));
+  const normalized = normalizeMetaPatch(patch);
+  return sessionMutationMutex.run(id, () => setMetaImpl(id, normalized));
 }
 
 export async function syncVisualBibleSeriesAsset(
