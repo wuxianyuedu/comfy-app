@@ -1,19 +1,30 @@
 #!/usr/bin/env node
 /* sequential-await: 轮询必须等上一次状态回包再决定是否续查（有界等待） */
-// ── agent:codefilm —— 代码成片的命令行入口（start / status）──
+// ── agent:codefilm —— 代码成片的命令行入口（start / status / validate / generate / cancel / result）──
 //
-// 只经 HTTP 调运行中的应用机器接口（开始渲染 / 状态查询），
-// 与服务端 MCP 工具共用同一套服务函数；不在本机跑 Blender / ffmpeg。
+// 只经 HTTP 调运行中的应用机器接口（合同校验/生成、开始渲染、状态查询、取消、取成片），
+// 与服务端 MCP 工具共用同一套服务端函数；不在本机跑 Blender / ffmpeg。
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import {
+  buildCodeFilmCancelCall,
+  buildCodeFilmGenerateCall,
+  buildCodeFilmResultCall,
   buildCodeFilmStartCall,
   buildCodeFilmStatusCall,
+  buildCodeFilmValidateCall,
   codeFilmExitCode,
+  codeFilmFailurePayload,
+  commandFailureCode,
+  ensureFailureCode,
+  formatCodeFilmCancel,
+  formatCodeFilmGenerate,
+  formatCodeFilmResult,
   formatCodeFilmStart,
   formatCodeFilmStatus,
+  formatCodeFilmValidate,
   parseCodeFilmArgs,
   parseCodeFilmPayload,
   parseSuperjsonEnvelope,
@@ -29,11 +40,21 @@ export const HELP = `用法:
   pnpm agent:codefilm start --contract-file <合同.json> [--title "标题"] [--project <proj_..>]
   pnpm agent:codefilm start --film <filmId>                    # 复跑 / 重渲已有成片
   pnpm agent:codefilm status --film <filmId> [--wait]           # 等完成 -> 成片路径与各镜采用版本
+  pnpm agent:codefilm validate --contract-file <合同.json>      # 静态校验合同
+  pnpm agent:codefilm generate --script-file <剧本.md> [--title "标题"] [--tone "基调"] [--target-shots <n>]
+  pnpm agent:codefilm cancel --film <filmId>                   # 取消该成片全部进行中渲染
+  pnpm agent:codefilm cancel --render <renderId>                # 取消单次渲染
+  pnpm agent:codefilm result --film <filmId>                   # 取成片地址与各镜采用版本
   选项:
   --url <appBase> 应用地址（默认 ${defaultBaseUrl()}）
-  --contract-file <json> 制片合同 JSON 文件（codefilm_generate_contract 的回包或手写合同）
-  --film <filmId> start 时复跑已有成片；status 时必填
-  --title "..." / --project <proj_..> 建片标题 / 关联项目
+  --contract-file <json> 制片合同 JSON 文件
+  --script-file <md> 剧本文本文件（generate 用）
+  --film <filmId> start 时复跑已有成片；status/cancel/result 时必填（cancel 也可改用 --render）
+  --render <renderId> cancel 单次渲染时使用
+  --title "..." 建片 / 生成合同标题（start/generate）
+  --tone "..." 生成合同基调（generate）
+  --target-shots <n> 生成合同的目标镜头数（generate）
+  --project <proj_..> 关联项目（start）
   --wait status 持续轮询到终态（受 --timeout 约束）；不加则只查一次
   --wait-seconds <1-60> 单次有界等待秒数（默认 50；给了即视为等待）
   --timeout <ms> --wait 的总等待预算（默认 1800000，即 30 分钟）
@@ -42,13 +63,43 @@ export const HELP = `用法:
   退出码: 0=succeeded  1=failed  2=用法错误  3=pending/超时  12=cancelled
 `;
 
-/** 读取并解析制片合同文件。
- * @param {string} file 合同文件路径
- * @returns {unknown} 解析后的合同 JSON
+/** 读取并解析 JSON 文件。
+ * @param {string} file 文件路径
+ * @param {string} label 人话标签
+ * @returns {unknown} 解析后的 JSON
  */
-function readContractFile(file) {
+function readJsonFile(file, label) {
   const text = readFileSync(file, "utf8");
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${label}不是合法 JSON：${file}（${reason}）`);
+  }
+}
+
+/** 读取文本文件。
+ * @param {string} file 文件路径
+ * @returns {string} 文本内容
+ */
+function readTextFile(file) {
+  return readFileSync(file, "utf8");
+}
+
+/** @param {unknown} error */
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** @param {boolean} jsonMode @param {string} command @param {string} error */
+function emitFailure(jsonMode, command, error) {
+  if (jsonMode) {
+    process.stdout.write(`${JSON.stringify(codeFilmFailurePayload(command, error))}\n`);
+    return;
+  }
+  process.stderr.write(
+    `${command ? `agent-codefilm-${command}` : "agent-codefilm"} 失败：${error}\n`,
+  );
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -59,7 +110,12 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const errors = validateCodeFilmArgs(opts);
   if (errors.length > 0) {
-    process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
+    const message = errors.join("；");
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify({ ok: false, code: "BAD_ARGS", error: message })}\n`);
+    } else {
+      process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
+    }
     return 2;
   }
 
@@ -79,71 +135,139 @@ export async function main(argv = process.argv.slice(2)) {
     }
     return text ? JSON.parse(text) : null;
   };
-  /** 打印连接失败并返回失败退出码。
-   * @param {unknown} error 异常对象
-   * @param {string} [label] 动作名
-   * @returns {number} 退出码
-   */
-  const fail = (error, label = "agent-codefilm") => {
-    process.stderr.write(`${label} 失败：${describeConnectionFailure(opts.url, error)}\n`);
-    return 1;
-  };
 
-  if (opts.command === "start") {
-    let contract;
-    if (opts.contractFile !== "") {
+  try {
+    if (opts.command === "start") {
+      let contract;
+      if (opts.contractFile !== "") {
+        try {
+          contract = readJsonFile(opts.contractFile, "合同文件");
+        } catch (error) {
+          emitFailure(
+            opts.json,
+            "start",
+            `读不到合同文件 ${opts.contractFile}：${errorMessage(error)}`,
+          );
+          return 2;
+        }
+      }
+      const call = buildCodeFilmStartCall(opts, contract);
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        return 0;
+      }
+      const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
+      const out = result.ok === true ? result : ensureFailureCode(result, "start");
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmStart(out)}\n`);
+      return result.ok === true ? 0 : 1;
+    }
+
+    if (opts.command === "status") {
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(buildCodeFilmStatusCall(opts), null, 2)}\n`);
+        return 0;
+      }
+      const deadline = Date.now() + opts.timeoutMs;
+      /** @type {import("./agent-codefilm-lib.mjs").CodeFilmPayload} */
+      let result = {};
+      for (;;) {
+        let call;
+        if (opts.wait) {
+          const remainingSec = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+          const waitSeconds = Math.min(opts.waitSeconds ?? 50, remainingSec, 60);
+          call = buildCodeFilmStatusCall(opts, { waitSeconds });
+        } else {
+          call = buildCodeFilmStatusCall(opts, undefined);
+        }
+        result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
+        if (!opts.wait || result.pending !== true || Date.now() >= deadline) {
+          break;
+        }
+      }
+      if (opts.wait && result.pending === true && Date.now() >= deadline) {
+        result = { ...result, outcome: "pending", timedOut: true };
+      }
+      const out = result.ok === false ? ensureFailureCode(result, "status") : result;
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmStatus(out)}\n`);
+      return codeFilmExitCode(out);
+    }
+
+    if (opts.command === "validate") {
+      let contract;
       try {
-        contract = readContractFile(opts.contractFile);
+        contract = readJsonFile(opts.contractFile, "合同文件");
       } catch (error) {
-        process.stderr.write(
-          `读不到合同文件 ${opts.contractFile}：${error instanceof Error ? error.message : String(error)}\n`,
+        emitFailure(
+          opts.json,
+          "validate",
+          `读不到合同文件 ${opts.contractFile}：${errorMessage(error)}`,
         );
         return 2;
       }
-    }
-    const call = buildCodeFilmStartCall(opts, contract);
-    if (opts.dryRun) {
-      process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
-      return 0;
-    }
-    try {
+      const call = buildCodeFilmValidateCall(opts, contract);
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        return 0;
+      }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
-      process.stdout.write(`${opts.json ? JSON.stringify(result) : formatCodeFilmStart(result)}\n`);
+      const out = result.ok === true ? result : ensureFailureCode(result, "validate");
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmValidate(out)}\n`);
       return result.ok === true ? 0 : 1;
-    } catch (error) {
-      return fail(error);
     }
-  }
 
-  if (opts.dryRun) {
-    process.stdout.write(`${JSON.stringify(buildCodeFilmStatusCall(opts), null, 2)}\n`);
-    return 0;
-  }
-  const deadline = Date.now() + opts.timeoutMs;
-  try {
-    /** @type {import("./agent-codefilm-lib.mjs").CodeFilmPayload} */
-    let result = {};
-    for (;;) {
-      let call;
-      if (opts.wait) {
-        const remainingSec = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
-        const waitSeconds = Math.min(opts.waitSeconds ?? 50, remainingSec, 60);
-        call = buildCodeFilmStatusCall(opts, { waitSeconds });
-      } else {
-        call = buildCodeFilmStatusCall(opts, undefined);
+    if (opts.command === "generate") {
+      let scriptMarkdown;
+      try {
+        scriptMarkdown = readTextFile(opts.scriptFile);
+      } catch (error) {
+        emitFailure(
+          opts.json,
+          "generate",
+          `读不到剧本文件 ${opts.scriptFile}：${errorMessage(error)}`,
+        );
+        return 2;
       }
-      result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
-      if (!opts.wait || result.pending !== true || Date.now() >= deadline) {
-        break;
+      const call = buildCodeFilmGenerateCall(opts, scriptMarkdown);
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        return 0;
       }
+      const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
+      const ok = result.ok !== false && result.error === undefined;
+      const out = ok ? result : ensureFailureCode({ ...result, ok: false }, "generate");
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmGenerate(out)}\n`);
+      return ok ? 0 : 1;
     }
-    if (opts.wait && result.pending === true && Date.now() >= deadline) {
-      result = { ...result, outcome: "pending", timedOut: true };
+
+    if (opts.command === "cancel") {
+      const call = buildCodeFilmCancelCall(opts);
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        return 0;
+      }
+      const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
+      const out = result.ok === true ? result : ensureFailureCode(result, "cancel");
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmCancel(out)}\n`);
+      return result.ok === true ? 0 : 1;
     }
-    process.stdout.write(`${opts.json ? JSON.stringify(result) : formatCodeFilmStatus(result)}\n`);
-    return codeFilmExitCode(result);
+
+    if (opts.command === "result") {
+      const call = buildCodeFilmResultCall(opts);
+      if (opts.dryRun) {
+        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        return 0;
+      }
+      const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
+      const out = result.ok === true ? result : ensureFailureCode(result, "result");
+      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmResult(out)}\n`);
+      return result.ok === true ? 0 : 1;
+    }
+
+    emitFailure(opts.json, opts.command, `不支持的子命令：${opts.command}`);
+    return 2;
   } catch (error) {
-    return fail(error, "agent-codefilm-status");
+    emitFailure(opts.json, opts.command, describeConnectionFailure(opts.url, error));
+    return 1;
   }
 }
 
