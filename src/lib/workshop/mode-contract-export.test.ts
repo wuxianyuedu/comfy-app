@@ -5,7 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { changedAgainstDefaults, projectDefaultsJsonFile } from "./mode-contract-export";
+import {
+  changedAgainstDefaults,
+  defaultsDiffAgainst,
+  projectDefaultsJsonFile,
+} from "./mode-contract-export";
 import {
   configuredModeContracts,
   parseModeContracts,
@@ -46,5 +50,29 @@ describe("模式契约的「交回代码库」出口（#5879）", () => {
 
     expect(changedAgainstDefaults(baseline)).toEqual([]);
     expect(changedAgainstDefaults(tweaked).map((c) => c.mode)).toEqual(["T2I"]);
+  });
+
+  it("全文按生效清单原样落盘：新增、改名与删除都不被静态表补齐或复活", () => {
+    const baseline = configuredModeContracts();
+    const renamed = baseline.map((c) => (c.mode === "T2I" ? { ...c, label: "自定义文生图" } : c));
+    const next = [
+      ...renamed.filter((c) => c.mode !== "I2I"),
+      { mode: "X2I", inputs: ["prompt" as const], label: "新模式", category: "video" as const },
+    ];
+    const reread = parseModeContracts(JSON.parse(projectDefaultsJsonFile(next)) as unknown);
+    expect(reread).toEqual(next);
+  });
+
+  it("defaultsDiffAgainst 同时数出改名 / 新增与删除", () => {
+    const baseline = configuredModeContracts();
+    const next = [
+      ...baseline
+        .filter((c) => c.mode !== "I2I")
+        .map((c) => (c.mode === "T2I" ? { ...c, label: "新名字" } : c)),
+      { mode: "X2I", inputs: ["prompt" as const] },
+    ];
+    const diff = defaultsDiffAgainst(next, baseline);
+    expect(diff.changed.map((c) => c.mode)).toEqual(["T2I", "X2I"]);
+    expect(diff.deleted).toEqual(["I2I"]);
   });
 });

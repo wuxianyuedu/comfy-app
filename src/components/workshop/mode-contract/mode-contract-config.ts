@@ -36,24 +36,56 @@ export const CONTRACT_MODE_GROUPS: Array<{
  * 导航树的**一棵树**：父行（模式类别）+ 挂在它下面的模式项。模式的顺序与内容一律从 `CONTRACT_MODES` 派生，不在这里重抄（§12.18）；空组顺手丢掉。
  * 每一组**必须非空**、并集恰好等于 `CONTRACT_MODES` —— 由 `mode-contract-config.test.ts` 双向比对守住（漏项是这张表的失效模式：某个模式从导航上静默消失）。
  */
+/** 导航树里的一枚模式项（静态类型表与契约注册表统一起来的最小形状）。 */
+export type ContractModeNavItem = {
+  category: "image" | "video" | "audio";
+  code: string;
+  description: string;
+  label: string;
+};
+
+/** 静态模式项（无注册表输入时的兜底，与 `CONTRACT_MODES` 同源）。 */
+const STATIC_MODE_ITEMS: Array<ContractModeNavItem> = CONTRACT_MODES.map((type) => ({
+  category: type.category,
+  code: type.code,
+  description: type.description,
+  label: type.label,
+}));
+
 export type ContractModeTreeGroup = {
   category: "image" | "video" | "audio";
   label: string;
   /** 挂在这一组下的模式（顺序即渲染顺序）。 */
-  modes: typeof CONTRACT_MODES;
+  modes: Array<ContractModeNavItem>;
 };
 
-/** 导航树（按 `CONTRACT_MODE_GROUPS` 的顺序，跳过空组）。 */
-export function contractModeTree(): Array<ContractModeTreeGroup> {
+/** 导航树：传入生效注册表时按契约里的 `label` / `category` 分组展示（含新增、
+ *  改名与删除）；不传则回落静态模式表。 */
+export function contractModeTree(
+  contracts?: ReadonlyArray<ModeContract>,
+): Array<ContractModeTreeGroup> {
+  const items: Array<ContractModeNavItem> = contracts
+    ? contracts.map((contract) => {
+        const code = contract.mode.toUpperCase();
+        const stat = ALL_WORKFLOW_TYPES.find((t) => t.code === code);
+        return {
+          category: contract.category ?? stat?.category ?? "image",
+          code,
+          description: stat?.description ?? "",
+          label: contract.label ?? stat?.label ?? code,
+        };
+      })
+    : STATIC_MODE_ITEMS;
   return CONTRACT_MODE_GROUPS.map((group) => ({
     ...group,
-    modes: CONTRACT_MODES.filter((t) => t.category === group.category),
+    modes: items.filter((item) => item.category === group.category),
   })).filter((group) => group.modes.length > 0);
 }
 
-/** 模式码 → 展示名（工作流类型表里查得到就用它的中文名）。 */
-export function contractModeLabel(mode: string): string {
-  return ALL_WORKFLOW_TYPES.find((t) => t.code === mode.toUpperCase())?.label ?? mode;
+/** 模式码 → 展示名（契约里改过名用契约的，否则取工作流类型表的中文名）。 */
+export function contractModeLabel(mode: string, contracts?: ReadonlyArray<ModeContract>): string {
+  const found = contracts?.find((c) => c.mode.toUpperCase() === mode.toUpperCase())?.label;
+  return found ?? ALL_WORKFLOW_TYPES.find((t) => t.code === mode.toUpperCase())?.label ?? mode;
 }
 
 /** 成品配置的**静态快照**（编译进包的那份）—— 服务端读数到达前的兜底。
@@ -76,9 +108,13 @@ export function effectiveModeContract(
 ): { contract: ModeContract; customized: boolean } {
   const code = upperToken(mode);
   const base = configured && configured.length > 0 ? configured : STATIC_CONFIGURED;
-  const fallback =
-    base.find((c) => c.mode === code) ?? STATIC_BY_MODE.get(code) ?? derivedModeContract(code);
+  const inBase = base.find((c) => c.mode === code) ?? STATIC_BY_MODE.get(code);
+  const fallback = inBase ?? derivedModeContract(code);
   const found = stored.find((c) => c.mode === code);
+  /* 用户新增、尚未写回项目基线的模式：基线里没有它，生效值就是它的真身。 */
+  if (found && inBase === undefined) {
+    return { contract: found, customized: true };
+  }
   if (found && modeContractSignature(found) !== modeContractSignature(fallback)) {
     return { contract: found, customized: true };
   }

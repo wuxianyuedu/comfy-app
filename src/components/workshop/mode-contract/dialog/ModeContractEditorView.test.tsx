@@ -46,7 +46,14 @@ function stubController(
     mode,
     draft,
     configured: [],
+    devCheckout: true,
     stored: [],
+    addMode: vi.fn(() => Promise.resolve(true)),
+    deleteMode: vi.fn(() => Promise.resolve(true)),
+    modeBusy: false,
+    modeError: null,
+    clearModeError: vi.fn(),
+    renameMode: vi.fn(),
     saving: false,
     saved: false,
     savedKind: null,
@@ -93,6 +100,23 @@ describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
     expect(screen.getByText("历史（本次会话）")).toBeTruthy();
     expect(screen.getByText("JSON / 导入导出")).toBeTruthy();
     expect(screen.getByRole("button", { name: "撤销" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("模式中文展示名就地编辑", () => {
+  it("改展示名失焦即交给 controller.renameMode，模式码不变", () => {
+    const renameMode = vi.fn();
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { renameMode })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    const field = screen.getByLabelText("模式名称");
+    fireEvent.change(field, { target: { value: "自定义文生图" } });
+    fireEvent.blur(field);
+    expect(renameMode).toHaveBeenCalledWith("T2I", "自定义文生图");
+    expect(screen.getByText("T2I")).toBeTruthy();
   });
 });
 
@@ -249,18 +273,25 @@ describe("分区结构与「交回代码库」", () => {
     }
   });
 
-  it("始终显示可直接操作的“保存到代码库”入口", () => {
+  it("开发检出显示可直接操作的“保存到项目仓库”入口", () => {
     const dev = renderView({
       checkoutName: "comfy-app-t3",
       checkoutRoot: "/workspace",
       bootId: "dev-boot:1",
     });
-    expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "保存到项目仓库" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
     dev.unmount();
+  });
 
-    renderView(null);
-    expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
+  it("正式包不渲染写回项目仓库出口（没有源码基线可写）", () => {
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { devCheckout: false })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "保存到项目仓库" })).toBeNull();
   });
 });
 

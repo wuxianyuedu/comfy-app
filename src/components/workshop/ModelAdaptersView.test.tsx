@@ -39,6 +39,7 @@ function stubModeContracts(): ReturnType<typeof useModeContracts> {
   return {
     configured: [],
     contracts: [],
+    devCheckout: true,
     loading: false,
     refetch: vi.fn<() => Promise<never>>(),
     resetToDefault: vi.fn<() => Promise<null>>(),
