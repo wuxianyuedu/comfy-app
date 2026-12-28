@@ -6,7 +6,7 @@ import { useStableByContent } from "./use-stable-by-content";
 describe("useStableByContent", () => {
   it("同内容的新对象保持上一次引用", () => {
     const { result, rerender } = renderHook(({ value }) => useStableByContent(value), {
-      initialProps: { value: { a: 1, b: [2, 3] } as Record<string, unknown> },
+      initialProps: { value: { a: 1, b: [2, 3] } },
     });
     const first = result.current;
     rerender({ value: { a: 1, b: [2, 3] } });
@@ -15,7 +15,7 @@ describe("useStableByContent", () => {
 
   it("内容真的变了才换新引用", () => {
     const { result, rerender } = renderHook(({ value }) => useStableByContent(value), {
-      initialProps: { value: { a: 1 } as Record<string, unknown> },
+      initialProps: { value: { a: 1 } },
     });
     const first = result.current;
     rerender({ value: { a: 2 } });

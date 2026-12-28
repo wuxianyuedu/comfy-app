@@ -3,6 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { useWorkflowActionsPatch } from "./use-workflow-actions-patch";
 
+/** 测试桩只实现被测分支用到的字段，用类型守卫收窄而不动用不安全类型断言。 */
+function isPatchArgs(value: unknown): value is Parameters<typeof useWorkflowActionsPatch>[0] {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "queryClient" in value &&
+    "trpc" in value &&
+    "updateMut" in value
+  );
+}
+
 /** 连线落库只失效 detail / list：detailFull 是富化 IO 视图，与 paramMap 无关，
  *  失效它会在每次连线后白跑一次 30s 缓存重建 + 富化重拉，并让整棵画布多一轮
  *  重渲染（用户实测接线后卡顿、掉帧的主因之一）。 */
@@ -10,8 +21,9 @@ describe("useWorkflowActionsPatch · 接线落库的精准缓存失效", () => {
   function setup() {
     const invalidated: Array<string> = [];
     const queryClient = {
-      invalidateQueries: vi.fn(async (filter: unknown) => {
+      invalidateQueries: vi.fn((filter: unknown) => {
         invalidated.push(String(filter));
+        return Promise.resolve();
       }),
     };
     const trpc = {
@@ -21,16 +33,19 @@ describe("useWorkflowActionsPatch · 接线落库的精准缓存失效", () => {
         list: { queryFilter: () => "list" },
       },
     };
-    const updateMut = { mutateAsync: vi.fn(async () => ({ ok: true })) };
-    const args = {
+    const updateMut = { mutateAsync: vi.fn(() => Promise.resolve({ ok: true })) };
+    const raw = {
       load: vi.fn(),
       queryClient,
       report: vi.fn(),
       setWorkflows: vi.fn(),
       trpc,
       updateMut,
-    } as unknown as Parameters<typeof useWorkflowActionsPatch>[0];
-    return { args, invalidated, updateMut };
+    };
+    if (!isPatchArgs(raw)) {
+      throw new Error("invalid fixture");
+    }
+    return { args: raw, invalidated, updateMut };
   }
 
   it("patchParamMap 只失效 detail 与 list，不动 detailFull", async () => {
