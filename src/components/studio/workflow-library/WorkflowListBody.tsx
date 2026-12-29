@@ -10,7 +10,7 @@ import type { FlatRow } from "./WorkflowLibraryListParts";
 import { WorkflowListStates } from "./WorkflowListStates";
 import { WorkflowPendingPane, WorkflowRowSection, WorkflowViewPane } from "./WorkflowQuickAccess";
 import { WorkflowTreePane } from "./WorkflowTreePane";
-import { WorkflowGridView } from "./WorkflowLibraryListParts";
+import { WorkflowGridView } from "./WorkflowGridView";
 
 type WorkflowListBodyProps = {
   batch?: WorkflowBatchController | undefined;
@@ -131,9 +131,15 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
   if (viewMode === "grid") {
     return (
       <WorkflowGridView
+        batch={batch}
+        favorites={favorites}
         markRecent={markRecent}
         onSelect={onSelect}
+        pinned={pinned}
         selectedId={selectedId}
+        selectionMode={selectionMode}
+        toggleFavorite={toggleFavorite}
+        togglePin={togglePin}
         workflows={workflows}
       />
     );
