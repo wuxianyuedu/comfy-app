@@ -89,6 +89,7 @@ describe("工坊写面服务端状态保留与 patch / 校验", () => {
       characterInputSchema.parse({ id: "char_1", name: "小满改", appearance: "黑发" }),
     ]);
     expect(saved[0]?.portraitUrl).toBe("/p.png");
+    expect(saved[0]?.portraits).toEqual([{ createdAt: 1, source: "local", url: "/p.png" }]);
     expect(saved[0]?.performanceUrl).toBe("/perf.mp4");
     expect(saved[0]?.threeViewUrl).toBe("/three.png");
     expect(saved[0]?.review).toEqual({ annotations: [], verdict: "approved" });

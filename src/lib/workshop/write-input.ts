@@ -13,7 +13,6 @@ import { characterBaseSchema, shotBaseSchema, type Character, type Shot } from "
 const characterWriteBaseSchema = characterBaseSchema.omit({
   rev: true,
   humanVerdict: true,
-  portraits: true,
   portraitUrl: true,
   performanceUrl: true,
   performanceFrameUrl: true,
@@ -43,7 +42,8 @@ const shotWriteBaseSchema = shotBaseSchema.omit({
 /**
  * 写侧角色入参：提示词由服务端 `rebuildCharacterPrompts` 重算，
  * 输入里带什么都不信 ⇒ 输出强制空串；服务端自有字段（定妆照 / 表演 / 三视图 / 评审 / 裁决 / rev）
- * 不在写面内，同 id 覆盖时由 `carryCharacterServerState` 从旧记录回填。
+ * 不在写面内，同 id 覆盖时由 `carryCharacterServerState` 从旧记录回填；`portraits` 可作为候选参考图
+ * 写入，但省略时同样按旧记录保留。
  * `id` 可省略：缺省由服务端用 `nextId("char_")`（与 `workshopUid("char")` 同一出口）
  * 分配全新唯一 id，避免调用方自编 `char_1` 之类复用旧 id 导致定妆照 / 参考图 / 评审
  * 按 id 挂靠时张冠李戴；传已有 id 则视为覆盖该角色。
@@ -165,7 +165,7 @@ export function carryShotServerState(incoming: Shot, existing: Shot | undefined)
   return Object.assign({ ...incoming }, preservedServerState(existing, SHOT_WRITABLE_KEYS));
 }
 
-/** 同 id 覆盖时继承旧角色卡上的定妆照 / 表演参考 / 三视图 / 评审 / 裁决 / rev。 */
+/** 同 id 覆盖时继承旧角色卡上的定妆照 / 表演参考 / 三视图 / 评审 / 裁决 / rev；`portraits` 省略时也保留旧值。 */
 export function carryCharacterServerState(
   incoming: Character,
   existing: Character | undefined,
@@ -173,7 +173,14 @@ export function carryCharacterServerState(
   if (existing === undefined) {
     return incoming;
   }
-  return Object.assign({ ...incoming }, preservedServerState(existing, CHARACTER_WRITABLE_KEYS));
+  const next: Character = Object.assign(
+    { ...incoming },
+    preservedServerState(existing, CHARACTER_WRITABLE_KEYS),
+  );
+  if (!Object.hasOwn(incoming, "portraits") && existing.portraits !== undefined) {
+    next.portraits = existing.portraits;
+  }
+  return next;
 }
 
 /** 镜头局部更新（patch 语义）：保留未给出的字段与服务端状态，按提示词覆盖口径更新 prompt。 */

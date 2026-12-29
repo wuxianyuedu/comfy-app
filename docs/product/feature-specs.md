@@ -2584,15 +2584,15 @@
 - 写面与单条 patch（ISSUE 7631）：整幅覆盖的写侧 schema 剥离服务端自有 / 产出字段（镜头
   `status` / `taskId` / `imageUrl` / `audioUrl` / `approved` / `review` / `videoQC` / `previewUrl` /
   `clipStatus` / `clipUrl` / `videoVia` / `lipSyncNotice` / `reworkHistory` / `clipTaskId`，角色
-  `rev` / `humanVerdict` / `portraits` / `portraitUrl` / `performanceUrl` / `performanceFrameUrl` /
-  `threeViewUrl` / `review` / `portraitReview` / `threeViewReview`），同 id 覆盖按旧数组回填保留
+  `rev` / `humanVerdict` / `portraitUrl` / `performanceUrl` / `performanceFrameUrl` /
+  `threeViewUrl` / `review` / `portraitReview` / `threeViewReview`；`portraits` 可显式写入候选参考图，省略时按旧记录保留），同 id 覆盖按旧数组回填保留
   媒体状态与评审 / 审批 / 重试账，新镜头默认 `status: "idle"`；新增 `workshop_patch_shot` /
   `workshop_patch_character`（按 `shotId` / `characterId` 局部更新，只改 `patch` 中显式创作字段，
   未给出字段与服务端状态保持不变；改 `description` / `shotType` / `characterIds` 清 `prompt` 覆盖，
   非空 `prompt` 置覆盖）；`set_characters` / `set_storyboard` 与两条 patch 写入前校验重复角色 id、
   重复镜头 id / 重复 index、悬空 `characterIds` / `sceneId`，不通过回 `VALIDATION` 错误且不落库；
   `workshop_set_*` 描述与 `destructiveHint` 写明整幅覆盖 / 省略即移除。回归用例：
-  `src/server/workshop/orchestrator.test.ts` 覆盖同 id 回填、校验拒收与 patch 局部更新，
+  `src/server/workshop/orchestrator-write.test.ts` 覆盖同 id 回填、校验拒收与 patch 局部更新，
   `workshop-mcp.test.ts` 判默认读摘要（含 `description` 等创作字段）与写侧字段剥离。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记

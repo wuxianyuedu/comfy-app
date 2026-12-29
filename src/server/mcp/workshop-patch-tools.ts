@@ -18,7 +18,7 @@ export function registerWorkshopPatchTools(
     {
       title: "局部更新角色卡",
       description:
-        "按 characterId 对单个角色做局部更新（patch 语义）：只改 patch 中显式给出的创作字段，未给出的字段与定妆照 / 表演参考 / 三视图 / 评审 / 裁决 / rev 保持不变；服务端自有字段（portraits / portraitUrl / performanceUrl / threeViewUrl / review 等）不可写。角色不存在时报错，不删除其他角色，不影响绑定项目。" +
+        "按 characterId 对单个角色做局部更新（patch 语义）：只改 patch 中显式给出的创作字段（含 portraits 候选参考图数组），未给出的字段与定妆照 / 表演参考 / 三视图 / 评审 / 裁决 / rev 保持不变；服务端自有字段（portraitUrl / performanceUrl / threeViewUrl / review 等）不可写。角色不存在时报错，不删除其他角色，不影响绑定项目。" +
         '最小示例：{"sessionId":"<id>","characterId":"char_xxx","patch":{"appearance":"黑发少年"}}。',
       annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {

@@ -211,7 +211,7 @@ function registerWriteContentTools(
       title: "写入角色卡",
       description:
         "整幅覆盖该会话的角色卡列表：被省略的角色卡会从角色卡列表中移除（原创作内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。" +
-        "写面只接受创作字段，服务端产出的 portraits / portraitUrl / performanceUrl / threeViewUrl / review / rev 等不可写；给已有 id = 覆盖该角色时会按旧数组回填其定妆照 / 表演参考 / 三视图 / 评审 / 裁决（不会抹掉），省略 id = 服务端分配唯一 char_ 前缀 id。重复角色 id 写入前校验拒绝（VALIDATION）。" +
+        "写面剥离服务端产出字段：portraitUrl / performanceUrl / threeViewUrl / review / rev 等不可写，给已有 id = 覆盖该角色时会按旧数组回填其定妆照 / 表演参考 / 三视图 / 评审 / 裁决（不会抹掉）；portraits 可显式写入候选参考图数组，省略时同样保留旧值；省略 id = 服务端分配唯一 char_ 前缀 id。重复角色 id 写入前校验拒绝（VALIDATION）。" +
         '每项 id 可省略（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；只想改单个角色请用 workshop_patch_character。最小可用示例：{"sessionId":"<id>","characters":[{"name":"炼","appearance":"黑发少年","costume":"黑色风衣"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
