@@ -74,8 +74,10 @@ export async function prepareWorkflowRun(
     return null;
   }
   const modes = parseModesJson(tpl.modes);
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const mode = tpl.defaultMode ?? tpl.taskType ?? modes[0] ?? null;
+  const mode =
+    [tpl.defaultMode, tpl.taskType, modes[0]].find(
+      (value) => value !== null && value !== undefined,
+    ) ?? null;
   /* 生效 IO：App Mode 优先、应用内勾选兜底（#5666）。入队这一跳就与详情 /
    * 执行收口同一口径，避免「预览按 App Mode、运行还按旧 workflowIO」。 */
   const { io } = resolveEffectiveWorkflowIO({
@@ -120,6 +122,7 @@ export function buildWorkflowRunParams(
     unmatched,
     blocked,
     warnings: encapsulatedWarnings,
+    warningDetails,
   } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
@@ -156,6 +159,7 @@ export function buildWorkflowRunParams(
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),
     /* 接不下去的参数不再静默丢弃：随任务参数落库，供任务详情 / run 日志 / MCP 回包消费。 */
     ...(warnings.length === 0 ? {} : { warnings }),
+    ...(warningDetails && warningDetails.length > 0 ? { warningDetails } : {}),
   };
 }
 

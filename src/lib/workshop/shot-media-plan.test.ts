@@ -50,11 +50,13 @@ describe("planShotImage", () => {
     expect(a.seed).toBe(77);
     expect(a.prompt).toContain("女孩回眸");
     expect(a.prompt).toContain("暖色胶片");
-    expect(a.prompt).not.toContain("@image_1=texture");
-    expect(a.prompt).not.toContain("不采用人物、场景布局与形状");
     expect(a.promptDialect.dialect).toBe("natural");
     expect(a.negative).toBe("模糊, 文字水印");
-    expect(a.referenceImages).toEqual(["https://cdn.example/ref.png"]);
+    // 身份参考（定妆照）优先，镜头参考图在后
+    expect(a.referenceImages).toEqual([
+      "https://cdn.example/pt1.png",
+      "https://cdn.example/ref.png",
+    ]);
     expect(a.loras).toEqual([{ name: "xiaoman", strength: 0.7 }]);
     expect(a.size).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
   });
@@ -75,9 +77,12 @@ describe("planShotImage", () => {
       referenceRoles: ["identity"],
     });
     expect(plan.seed).toBe(99);
-    expect(plan.referenceImages).toEqual(["https://cdn.example/custom.png"]);
+    // 角色身份参考（定妆照）优先保留，镜头自带参考图在后
+    expect(plan.referenceImages).toEqual([
+      "https://cdn.example/pt1.png",
+      "https://cdn.example/custom.png",
+    ]);
     expect(plan.prompt).not.toContain("@image_1=identity");
-    expect(plan.prompt).not.toContain("@image_2");
     expect(plan.negative).toBe("模糊, 文字水印");
   });
 

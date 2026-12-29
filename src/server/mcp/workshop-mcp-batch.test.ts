@@ -205,6 +205,43 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(String(data.note)).toContain("workshop_poll_video");
   });
 
+  it("submit_video 批量把可选参数透传给 media executor（含 videoSize）", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_submit_video",
+      arguments: {
+        sessionId: "sess_1",
+        shotIds: ["s1"],
+        channel: "comfyui",
+        duration: 5,
+        seed: 42,
+        ratio: "16:9",
+        clarity: "1080p",
+        continuityFromShotId: "s0",
+        useLipSync: true,
+        frames: 81,
+        fps: 16,
+      },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const raw: unknown = vi.mocked(media.renderShotVideo).mock.lastCall;
+    const call = asRecord(Array.isArray(raw) ? raw[0] : undefined) ?? {};
+    expect(call).toMatchObject({
+      sessionId: "sess_1",
+      shotId: "s1",
+      channel: "comfyui",
+      duration: 5,
+      seed: 42,
+      continuityFromShotId: "s0",
+      useLipSync: true,
+      frames: 81,
+      fps: 16,
+    });
+    const size = asRecord(call.size);
+    expect(typeof size?.ratio === "string" ? size.ratio : "").toContain("16:9");
+  });
+
   it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
     orchestrator.submitVideo.mockReturnValueOnce({
       status: "failed",

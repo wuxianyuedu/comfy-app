@@ -72,16 +72,16 @@ describe("referenceRoleAnnotation", () => {
 });
 
 describe("orderedReferences", () => {
-  it("表演参考代表帧在前按 performance，镜头参考逐槽带职责，空地址跳过", () => {
+  it("身份参考（定妆照/三视图）最前，镜头自带图其次，表演参考最后", () => {
     const result = orderedReferences({
       performance: ["acting-frame.jpg"],
       shotImages: ["face.png", "", "bg.png"],
       shotRoles: ["identity", "identity", "background"],
     });
     expect(result).toEqual([
-      { role: "performance", url: "acting-frame.jpg" },
       { role: "identity", url: "face.png" },
       { role: "background", url: "bg.png" },
+      { role: "performance", url: "acting-frame.jpg" },
     ]);
   });
 
@@ -94,9 +94,10 @@ describe("orderedReferences", () => {
       threeViews: ["turn.mov", "tv.png"],
     });
     expect(result).toEqual([
-      { role: "performance", url: "frame.jpg" },
       { role: "identity", url: "tv.png" },
+      { role: "identity", url: "p.png" },
       { role: "identity", url: "face.png" },
+      { role: "performance", url: "frame.jpg" },
     ]);
   });
 
@@ -106,16 +107,16 @@ describe("orderedReferences", () => {
     ]);
   });
 
-  it("三视图（ISSUE #6264）排在表演参考之后、镜头自带图之前，按 identity 锁身份", () => {
+  it("三视图排在镜头自带图之前、表演参考最后（身份优先）", () => {
     const result = orderedReferences({
       performance: ["acting-frame.jpg"],
       shotImages: ["face.png"],
       threeViews: ["tv.png"],
     });
     expect(result).toEqual([
-      { role: "performance", url: "acting-frame.jpg" },
       { role: "identity", url: "tv.png" },
       { role: "identity", url: "face.png" },
+      { role: "performance", url: "acting-frame.jpg" },
     ]);
   });
 
@@ -132,8 +133,9 @@ describe("orderedReferences", () => {
     ]);
   });
 
-  it("镜头自带图时定妆照不抢槽位；空地址跳过且仍守 16 张上限", () => {
+  it("镜头自带图时定妆照仍入槽且排在自带图之前；空地址跳过且仍守 16 张上限", () => {
     expect(orderedReferences({ portraits: ["p1.png"], shotImages: ["own.png"] })).toEqual([
+      { role: "identity", url: "p1.png" },
       { role: "identity", url: "own.png" },
     ]);
     expect(orderedReferences({ portraits: ["", "p2.png"] })).toEqual([
@@ -144,23 +146,23 @@ describe("orderedReferences", () => {
     );
   });
 
-  it("定妆照排在表演/三视图之后，兑现 types.ts 的回落承诺", () => {
-    expect(
-      orderedReferences({
-        performance: ["acting-frame.jpg"],
-        portraits: ["p1.png"],
-        threeViews: ["tv.png"],
-      }),
-    ).toEqual([
-      { role: "performance", url: "acting-frame.jpg" },
-      { role: "identity", url: "tv.png" },
-      { role: "identity", url: "p1.png" },
-    ]);
+  it("槽位不够时优先保留身份参考，截掉表演参考", () => {
+    const portraits = Array.from({ length: 15 }, (_, i) => `p-${i}.png`);
+    const result = orderedReferences({
+      performance: ["acting.png"],
+      portraits,
+      shotImages: ["shot-own.png"],
+      shotRoles: ["background"],
+    });
+    expect(result).toHaveLength(MAX_REFERENCE_IMAGES);
+    expect(result.slice(0, 15).every((r) => r.url.startsWith("p-"))).toBe(true);
+    expect(result[15]).toEqual({ role: "background", url: "shot-own.png" });
+    expect(result.some((r) => r.role === "performance")).toBe(false);
   });
 });
 
 describe("buildShotReferenceInput（界面与自主 run 共用的参考图注入口径）", () => {
-  it("按出场顺序合并表演/三视图/镜头参考图与职责注解，并带出角色 LoRA", () => {
+  it("按出场顺序合并三视图/定妆照/镜头参考图/表演参考与职责注解，并带出角色 LoRA", () => {
     const characters = [
       {
         id: "c1",
@@ -183,13 +185,16 @@ describe("buildShotReferenceInput（界面与自主 run 共用的参考图注入
     );
 
     expect(input.references).toEqual([
-      { role: "performance", url: "/act-c1.png" },
       { role: "identity", url: "/tv-c1.png" },
+      { role: "identity", url: "/p-c2.png" },
+      { role: "identity", url: "/p-c1.png" },
       { role: "identity", url: "/shot-a.png" },
       { role: "background", url: "/shot-b.png" },
+      { role: "performance", url: "/act-c1.png" },
     ]);
-    expect(input.annotation).toContain("@image_1=performance");
-    expect(input.annotation).toContain("@image_4=background");
+    expect(input.annotation).toContain("@image_1=identity");
+    expect(input.annotation).toContain("@image_5=background");
+    expect(input.annotation).toContain("@image_6=performance");
     expect(input.loras).toEqual([{ name: "lora-c1", strength: 0.7 }]);
     expect(input.warnings).toEqual([]);
   });

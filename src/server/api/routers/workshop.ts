@@ -108,18 +108,27 @@ export const workshopRouter = createTRPCRouter({
       z.object({
         sessionId: z.string().min(1),
         shotId: z.string().min(1),
+        channel: z.enum(["api", "comfyui"]).optional(),
+        continuityFromShotId: z.string().optional(),
+        duration: z.number().int().positive().optional(),
         prompt: z.string().optional(),
         promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         frames: z.number().optional(),
         fps: z.number().optional(),
+        seed: z.number().int().min(0).optional(),
+        size: sizeArgs.optional(),
         useFirstFrame: z.boolean().optional(),
+        useLipSync: z.boolean().optional(),
         force: z.boolean().optional(),
       }),
     )
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
-      return media.renderShotVideo(input);
+      return media.renderShotVideo({
+        ...input,
+        size: parseSize(input.size ?? undefined),
+      });
     }),
   getVideoStatus: authedProcedure
     .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))

@@ -186,7 +186,12 @@ export function useShotStudioGeneration({
           ...(loras.length > 0 ? { loras } : {}),
           // 高级 · 种子：默认随机（留空每次新 seed），填数字则 pin 住（见 resolveSeed）。
           seed: resolveSeed(seedInput),
-          ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
+          ...(refs.files.length > 0
+            ? {
+                referenceImages: refs.files,
+                identityReferenceCount: referenceInput.identityReferenceCount,
+              }
+            : {}),
         });
         /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
          * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */

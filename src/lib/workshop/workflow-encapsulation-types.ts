@@ -58,6 +58,8 @@ export type WorkshopExposedValues = {
    *  与 `duration` 是同一个「时长」口的两种落点单位：调用方按 fps 折算好再给
    *  （见 VideoStudio 的 framesFor），这里不猜 fps。 */
   frames?: number;
+  /** 本次 referenceImages 里身份参考（定妆照/三视图）的数量；用于槽位不足时阻断。 */
+  identityReferenceCount?: number;
   /** 视频：尾帧文件名（首尾帧工作流用）。 */
   lastFrame?: string;
   /** 角色 LoRA 文件名（模型库 loras 目录）。落在作者连到「lora-name」口、
@@ -99,6 +101,14 @@ export type SizeSpecValue = {
   ratio?: unknown;
 };
 
+/** 未生效输入的结构化说明（给 MCP / run 摘要消费；warnings 仍保留人话文本）。 */
+export type EncapsulationWarning = {
+  code: "reference_port_missing" | "reference_slots_insufficient" | "unmatched_input";
+  input: string;
+  reason: string;
+  suggestion: string;
+};
+
 /** 一次封装的结果。 */
 export type EncapsulatedInputs = {
   /** 尺寸比例口「候选列表拿不到（COMBO options 缺失）」的落点清单 —— 调用方
@@ -110,6 +120,8 @@ export type EncapsulatedInputs = {
   /** 用户给了值、但落不到任何端口的口（未连线 / 作者显式断开 / 端口已消失）。
    *  以前这里会按名字猜一个端口兜住，现在如实上报 —— 没连线就是「未配置」。 */
   unmatched: Array<string>;
+  /** warnings 的结构化版本（未生效项 + 原因 + 建议），便于 MCP/run 摘要展示。 */
+  warningDetails?: Array<EncapsulationWarning>;
   /** 非阻断性提醒（如角色 LoRA 超出工作流槽位被截断）；不静默丢。 */
   warnings?: Array<string>;
   /** 下发给 generate.generate 的 workflowInputs（**只含作者连过线的口**）。 */
