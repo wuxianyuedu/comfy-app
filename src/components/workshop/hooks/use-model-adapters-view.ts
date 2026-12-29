@@ -28,6 +28,89 @@ function resolveActiveMode(
     : (draft[0]?.mode ?? null);
 }
 
+type ExtractedImport = { notices: Array<string>; raw: Array<unknown> };
+
+function firstModelNotice(models: Array<unknown>): Array<string> {
+  if (models.length <= 1) {
+    return [];
+  }
+  const first = models[0];
+  const firstModel = isRecord(first) && typeof first["model"] === "string" ? first["model"] : "";
+  return [
+    `文件包含 ${models.length} 个模型，仅导入首个模型${firstModel ? `「${firstModel}」` : ""}的适配器`,
+  ];
+}
+
+function extractImportAdapters(parsed: unknown): ExtractedImport {
+  if (Array.isArray(parsed)) {
+    const raw: Array<unknown> = parsed;
+    return { notices: [], raw };
+  }
+  if (!isRecord(parsed)) {
+    return { notices: [], raw: [] };
+  }
+  const adapters = parsed["adapters"];
+  if (Array.isArray(adapters)) {
+    const raw: Array<unknown> = adapters;
+    return { notices: [], raw };
+  }
+  const models = parsed["models"];
+  if (Array.isArray(models)) {
+    const list: Array<unknown> = models;
+    const raw = pickFirstAdapters(list);
+    return {
+      notices: firstModelNotice(list),
+      raw: Array.isArray(raw) ? raw : [],
+    };
+  }
+  return { notices: [], raw: [] };
+}
+
+function buildImportDiff(
+  draft: Array<RemoteModeAdapter>,
+  next: Array<RemoteModeAdapter>,
+  ignored: number,
+  notices: Array<string>,
+): {
+  added: Array<string>;
+  changed: Array<string>;
+  ignored: number;
+  next: Array<RemoteModeAdapter>;
+  notice: string | null;
+  removed: Array<string>;
+} {
+  const baseByMode = new Map(draft.map((a) => [a.mode, a]));
+  const nextByMode = new Map(next.map((a) => [a.mode, a]));
+  const added: Array<string> = [];
+  const changed: Array<string> = [];
+  for (const adapter of next) {
+    const base = baseByMode.get(adapter.mode);
+    if (base === undefined) {
+      added.push(adapter.mode);
+    } else if (JSON.stringify(base) !== JSON.stringify(adapter)) {
+      changed.push(adapter.mode);
+    }
+  }
+  const removed: Array<string> = [];
+  for (const adapter of draft) {
+    if (!nextByMode.has(adapter.mode)) {
+      removed.push(adapter.mode);
+    }
+  }
+  const noticeParts = [...notices];
+  if (ignored > 0) {
+    noticeParts.push(`已忽略 ${ignored} 条无法识别或重复的适配器`);
+  }
+  return {
+    added,
+    changed,
+    ignored,
+    next,
+    notice: noticeParts.length > 0 ? noticeParts.join("；") : null,
+    removed,
+  };
+}
+
 /** 模型适配视图的局部状态与导入导出 / 校验胶水（主组件只负责布局）。 */
 export function useModelAdaptersView() {
   const {
@@ -96,7 +179,9 @@ export function useModelAdaptersView() {
     added: Array<string>;
     changed: Array<string>;
     fileName: string;
+    ignored: number;
     next: Array<RemoteModeAdapter>;
+    notice: string | null;
     removed: Array<string>;
   } | null>(null);
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -114,40 +199,16 @@ export function useModelAdaptersView() {
       try {
         const text = await readFileAsText(file);
         const parsed = JSON.parse(text) as unknown;
-        const rec = isRecord(parsed) ? parsed : null;
-        const rawAdapters = Array.isArray(parsed)
-          ? parsed
-          : Array.isArray(rec?.["adapters"])
-            ? rec["adapters"]
-            : Array.isArray(rec?.["models"])
-              ? pickFirstAdapters(rec["models"])
-              : null;
-        const next = parseRemoteModeAdapters(rawAdapters);
-        const baseByMode = new Map(draft.map((a) => [a.mode, a]));
-        const nextByMode = new Map(next.map((a) => [a.mode, a]));
-        const added: Array<string> = [];
-        const changed: Array<string> = [];
-        for (const adapter of next) {
-          const base = baseByMode.get(adapter.mode);
-          if (base === undefined) {
-            added.push(adapter.mode);
-          } else if (JSON.stringify(base) !== JSON.stringify(adapter)) {
-            changed.push(adapter.mode);
-          }
+        const extracted = extractImportAdapters(parsed);
+        const next = parseRemoteModeAdapters(extracted.raw);
+        if (next.length === 0) {
+          throw new Error("没有识别到可用的适配器");
         }
-        const removed: Array<string> = [];
-        for (const adapter of draft) {
-          if (!nextByMode.has(adapter.mode)) {
-            removed.push(adapter.mode);
-          }
-        }
+        const ignored = extracted.raw.length - next.length;
         setImportError(null);
         setImportDiff({
-          added,
-          changed,
           fileName: file.name,
-          next,
-          removed,
+          ...buildImportDiff(draft, next, ignored, extracted.notices),
         });
         setImportOpen(true);
       } catch (error_) {
