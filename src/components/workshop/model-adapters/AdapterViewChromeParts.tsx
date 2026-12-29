@@ -21,7 +21,7 @@ type ModelAdapterOverlaysProps = {
   availableModes: Array<{ code: string; label: string }>;
   cachedDirtyModels: (models: Array<string>) => Array<string>;
   cancelPending: () => void;
-  candidates: Array<{ name: string }>;
+  candidates: Array<{ kind: string; name: string }>;
   copyBusy: boolean;
   copyOpen: boolean;
   copyReport: string | null;
