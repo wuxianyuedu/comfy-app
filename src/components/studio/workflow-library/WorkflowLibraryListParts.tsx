@@ -1,7 +1,8 @@
 "use client";
 
 // 工作流库左栏的**呈现件**（#6471 从 WorkflowLibraryList 拆出，过 `max-lines` 硬口径）：
-// 视图切换工具栏、网格视图、树的分支行、树的键盘导航。入口组件只负责把它们拼起来。
+// 视图切换工具栏、树的分支行、树的键盘导航。网格视图住 `WorkflowGridView`，
+// 入口组件只负责把它们拼起来。
 
 import type { KeyboardEvent } from "react";
 import { useEffect } from "react";
@@ -17,7 +18,7 @@ import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
 import { isKeyIn } from "~/lib/keyboard";
 import { cn } from "~/lib/utils";
-import { deriveFormatFlags, sourceOf, type WorkflowRow } from "./workflow-library-config";
+import type { WorkflowRow } from "./workflow-library-config";
 import {
   leafCount,
   WORKFLOW_TREE_LAYOUTS,
@@ -167,57 +168,6 @@ export const WorkflowListToolbar = ({
           <LayoutGrid className="size-3.5" data-icon="inline-start" size={14} />
         </Button>
       </div>
-    </div>
-  );
-};
-
-export const WorkflowGridView = ({
-  onSelect,
-  markRecent,
-  selectedId,
-  workflows,
-}: {
-  markRecent: (id: string) => void;
-  onSelect: (id: string) => void;
-  selectedId?: string | null | undefined;
-  selectionMode?: boolean;
-  workflows: Array<WorkflowRow>;
-}) => {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {workflows.map((workflow) => {
-        const { usable } = deriveFormatFlags(workflow);
-        return (
-          <Button
-            className={cn(
-              "border-border bg-subtle hover:bg-subtle-hover flex h-auto flex-col items-stretch gap-1.5 rounded-lg border p-2 text-left font-normal",
-              selectedId === workflow.id && "border-selection-edge bg-selection-tone",
-            )}
-            key={workflow.id}
-            onClick={() => {
-              markRecent(workflow.id);
-              onSelect(workflow.id);
-            }}
-            type="button"
-            variant="ghost"
-          >
-            <div className="bg-panel-deep text-ink-faint text-2xs flex h-20 items-center justify-center rounded-md">
-              {workflow.taskType}
-            </div>
-            <div className="flex min-w-0 items-center gap-1">
-              <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
-                {workflow.name}
-              </TruncatedText>
-            </div>
-            <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
-              <span>{sourceOf(workflow)}</span>
-              <span>·</span>
-              <span>{workflow.taskType}</span>
-              {!usable && <span className="text-destructive">· 无可执行内容</span>}
-            </div>
-          </Button>
-        );
-      })}
     </div>
   );
 };
