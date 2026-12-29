@@ -92,11 +92,13 @@ function useWorkflowLibraryIoDraftState({
   activeMode,
   modes,
   recentlySentRef,
+  workflowId,
 }: {
   activeMode: string | null;
   modes: Array<string>;
   recentlySentRef: RefObject<Array<string>>;
   storedIO: Record<string, unknown>;
+  workflowId: string;
   workflowIO: WorkflowIOMap | null;
 }) {
   /* 草稿 = 原始 DB 列的深拷贝（只嵌套到条目这一层），编辑动作先改它、再即时
@@ -112,6 +114,20 @@ function useWorkflowLibraryIoDraftState({
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const storedIOSnapshot = useMemo(() => JSON.stringify(storedIO ?? {}), [storedIO]);
   const draftBaseRef = useRef(storedIOSnapshot);
+  const workflowIdRef = useRef(workflowId);
+  useEffect(() => {
+    if (workflowIdRef.current === workflowId) {
+      return;
+    }
+    /* 换工作流：清空“自己刚送出”的回显记忆，并把草稿基线对齐到新工作流。
+     * 不能只靠 storedIOSnapshot：两条工作流的原始 IO 快照可能完全相同（模板副本
+     * / 内容回到历史发送值），此时旧 ref 里残留的发送记录会误判为“自家回显”，
+     * 导致新工作流沿用上一条工作流的草稿，后续编辑会串写到错误工作流。 */
+    workflowIdRef.current = workflowId;
+    recentlySentRef.current = [];
+    draftBaseRef.current = storedIOSnapshot;
+    setDraft(asIOMap(storedIO));
+  }, [recentlySentRef, storedIO, storedIOSnapshot, workflowId]);
   useEffect(() => {
     if (draftBaseRef.current === storedIOSnapshot) {
       return;
@@ -361,11 +377,13 @@ export function useWorkflowLibraryIoPanel({
   activeMode,
   modes,
   onPatchWorkflowIO,
+  workflowId,
 }: {
   activeMode: string | null;
   modes: Array<string>;
   onPatchWorkflowIO: (next: Record<string, unknown>) => Promise<void>;
   storedIO: Record<string, unknown>;
+  workflowId: string;
   workflowIO: WorkflowIOMap | null;
 }) {
   /* 最近送出去的草稿内容（键序无关）。PATCH 之后必然重拉，回来的 `storedIO` 十有八九
@@ -377,6 +395,7 @@ export function useWorkflowLibraryIoPanel({
     activeMode,
     modes,
     recentlySentRef,
+    workflowId,
   });
   const handlers = useWorkflowLibraryIoHandlers({
     draft: state.draft,
