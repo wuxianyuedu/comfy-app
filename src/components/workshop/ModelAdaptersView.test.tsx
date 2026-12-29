@@ -403,6 +403,23 @@ describe("#5769 保存状态 live region", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("失败：网络错误");
     expect(screen.getByRole("button", { name: "重试保存" })).toBeInTheDocument();
   });
+
+  it("保存为官方预制失败后的重试按钮只调用 saveOfficial", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn(() => Promise.resolve(true));
+    const saveOfficial = vi.fn(() => Promise.resolve());
+    current = baseController({
+      dirty: true,
+      message: { kind: "err", retry: "saveOfficial", text: "官方写入失败" },
+      save,
+      saveOfficial,
+    });
+    render(<ModelAdaptersView />);
+    const button = screen.getByRole("button", { name: "重试写入官方预制" });
+    await user.click(button);
+    expect(saveOfficial).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
 });
 
 describe("#5772 模型树搜索筛选", () => {

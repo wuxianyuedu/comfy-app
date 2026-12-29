@@ -47,7 +47,7 @@ export type ModelAdaptersController = {
   /** 远端模型配置读取失败的可读原因（#6096：读失败 ≠ 你还没有远端模型）。null = 没失败。 */
   error: string | null;
   loading: boolean;
-  message: { kind: "ok" | "err"; text: string } | null;
+  message: { kind: "ok" | "err"; retry?: "save" | "saveOfficial"; text: string } | null;
   /** 模式契约注册表（每种模式的统一输入）。 */
   modeContracts: ReturnType<typeof useModeContracts>;
   /** 当前检出能否写官方预制（正式包没有源码基线，藏起那颗按钮）。 */
