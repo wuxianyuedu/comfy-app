@@ -240,7 +240,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       frames: 81,
       fps: 16,
     });
-    expect((call.size as { ratio?: string } | undefined)?.ratio).toContain("16:9");
+    const size = asRecord(call.size);
+    expect(typeof size?.["ratio"] === "string" ? size["ratio"] : "").toContain("16:9");
   });
 
   it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
