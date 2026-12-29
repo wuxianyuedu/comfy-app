@@ -1,8 +1,8 @@
 /**
- * 硬一致性门禁（ISSUE #5505 / FR-QA-10）：把「锚点」从提示词约束升级为可计算判据。
- * 生成前查声明的圣经资产是否备齐锚点，生成后按 embedding / 色板 / 道具 / 画风阈值评分。
- * 不达标进返修队列（与 G-QA-VID 共用出口）；缺模型 / 缺参考落「没量到」，不冒充通过。
- * 纯函数，不做多模态推理——外部评测写入读数后由这里收口阈值。
+ * 硬一致性门禁（FR-QA-10）：把「锚点」从提示词约束升级为可计算判据。
+ * 生成前查声明的圣经资产是否备齐锚点，生成后按色板直方图等已接评测器阈值评分。
+ * 不达标进返修队列（与 G-QA-VID 共用出口）；缺参考落「没量到」，缺评测器落「未实现」，
+ * 两者都不冒充通过。纯函数，不做多模态推理——外部读数由量测侧写入后由这里收口阈值。
  */
 import { z } from "zod";
 
@@ -15,7 +15,13 @@ import {
   type BibleAnchorKind,
   type BibleRef,
 } from "./consistency-bible";
-import { groupQcReports, type QcItem, type QcQueue, type QcReport } from "./qc-report";
+import {
+  groupQcReports,
+  QC_UNIMPLEMENTED_PREFIX,
+  type QcItem,
+  type QcQueue,
+  type QcReport,
+} from "./qc-report";
 
 export type ConsistencyCode =
   | "ANCHOR_MISSING"
@@ -32,7 +38,23 @@ export const CONSISTENCY_CODE_LABELS: Record<ConsistencyCode, string> = {
   STYLE_DRIFT: "画风漂移",
 };
 
-/** 阈值可配置（后续进策略层，不在视图里各写一份）；version 进留痕让旧分数可解释。 */
+/** 四维读数的能力集合：哪些已接评测器、哪些只是声明，必须显式表态。 */
+export const CONSISTENCY_CAPABILITIES = [
+  "faceSimilarity",
+  "paletteHit",
+  "propHit",
+  "styleDrift",
+] as const;
+export type ConsistencyCapability = (typeof CONSISTENCY_CAPABILITIES)[number];
+
+/** 尚未接评测器的维度 → 可读原因（面板与 MCP 共用，不散落在调用点）。 */
+export const CONSISTENCY_UNIMPLEMENTED_LABELS: Partial<Record<ConsistencyCapability, string>> = {
+  faceSimilarity: "角色人脸 embedding 相似度（缺人脸 embedding 评测器）",
+  propHit: "道具出现检测（缺道具目标检测评测器）",
+  styleDrift: "画风 embedding 漂移（缺画风 embedding 评测器）",
+};
+
+/** 阈值可配置；version 进留痕让旧分数可解释。 */
 export type ConsistencyThresholds = {
   faceSimilarityMin: number;
   paletteHitMin: number;
@@ -79,15 +101,28 @@ export function normalizeConsistencyReading(raw: unknown): ConsistencyReading {
 export function checkDeclaredAnchors(
   declarations: ReadonlyArray<BibleRef>,
   assets: ReadonlyArray<BibleAsset>,
+  options: {
+    /** 数据模型尚无字段的锚点：报「未实现」，不按缺锚点阻断。 */
+    unimplementedAnchors?: ReadonlyArray<BibleAnchorKind> | undefined;
+  } = {},
 ): {
   issues: Array<{ anchor: BibleAnchorKind; assetId: string; detail: string }>;
   missing: Array<BibleRef>;
   resolved: Array<BibleAsset>;
+  unimplemented: Array<string>;
 } {
   const { missing, resolved } = resolveBibleRefs(declarations, assets);
   const issues: Array<{ anchor: BibleAnchorKind; assetId: string; detail: string }> = [];
+  const unimplemented: Array<string> = [];
+  const skipped = new Set<BibleAnchorKind>(options.unimplementedAnchors ?? []);
   for (const asset of resolved) {
     for (const anchor of BIBLE_STRUCTURAL_ANCHORS[asset.kind]) {
+      if (skipped.has(anchor)) {
+        unimplemented.push(
+          `${QC_UNIMPLEMENTED_PREFIX}${BIBLE_ANCHOR_LABELS[anchor]}锚点（当前数据模型未提供）`,
+        );
+        continue;
+      }
       if (!hasAnchor(asset, anchor)) {
         issues.push({
           anchor,
@@ -97,60 +132,144 @@ export function checkDeclaredAnchors(
       }
     }
   }
-  return { issues, missing, resolved };
+  return { issues, missing, resolved, unimplemented };
 }
 
-/** 生成后评分：每项缺读数 / 缺模型参考进 unmeasured，不进 items。 */
+type DimensionOutcome = {
+  fail?: QcItem<ConsistencyCode>;
+  unmeasured?: string;
+};
+type DimensionEvaluator = (
+  reading: ConsistencyReading,
+  thresholds: ConsistencyThresholds,
+  embeddings: EmbeddingAvailability | undefined,
+) => DimensionOutcome;
+
+function checkFace(
+  reading: ConsistencyReading,
+  thresholds: ConsistencyThresholds,
+  embeddings: EmbeddingAvailability | undefined,
+): DimensionOutcome {
+  if (embeddings?.face === false) {
+    return { unmeasured: "角色人脸 embedding（缺模型 / 缺参考）" };
+  }
+  const value = reading.faceSimilarity;
+  if (value === undefined) {
+    return { unmeasured: "角色身份相似度" };
+  }
+  return value < thresholds.faceSimilarityMin
+    ? {
+        fail: {
+          code: "FACE_DRIFT",
+          detail: `身份相似度 ${value} < ${thresholds.faceSimilarityMin}`,
+          level: "error",
+        },
+      }
+    : {};
+}
+
+function checkPalette(
+  reading: ConsistencyReading,
+  thresholds: ConsistencyThresholds,
+): DimensionOutcome {
+  const value = reading.paletteHit;
+  if (value === undefined) {
+    return { unmeasured: "色板命中" };
+  }
+  return value < thresholds.paletteHitMin
+    ? {
+        fail: {
+          code: "PALETTE_MISS",
+          detail: `色板命中 ${value} < ${thresholds.paletteHitMin}`,
+          level: "error",
+        },
+      }
+    : {};
+}
+
+function checkProp(
+  reading: ConsistencyReading,
+  thresholds: ConsistencyThresholds,
+): DimensionOutcome {
+  const value = reading.propHit;
+  if (value === undefined) {
+    return { unmeasured: "道具命中" };
+  }
+  return value < thresholds.propHitMin
+    ? {
+        fail: {
+          code: "PROP_MISS",
+          detail: `道具命中 ${value} < ${thresholds.propHitMin}`,
+          level: "error",
+        },
+      }
+    : {};
+}
+
+function checkStyle(
+  reading: ConsistencyReading,
+  thresholds: ConsistencyThresholds,
+  embeddings: EmbeddingAvailability | undefined,
+): DimensionOutcome {
+  if (embeddings?.style === false) {
+    return { unmeasured: "画风 embedding（缺模型 / 缺参考）" };
+  }
+  const value = reading.styleDrift;
+  if (value === undefined) {
+    return { unmeasured: "画风漂移" };
+  }
+  return value > thresholds.styleDriftMax
+    ? {
+        fail: {
+          code: "STYLE_DRIFT",
+          detail: `画风漂移 ${value} > ${thresholds.styleDriftMax}`,
+          level: "error",
+        },
+      }
+    : {};
+}
+
+const DIMENSION_CHECKS: ReadonlyArray<readonly [ConsistencyCapability, DimensionEvaluator]> = [
+  ["faceSimilarity", checkFace],
+  ["paletteHit", (reading, thresholds) => checkPalette(reading, thresholds)],
+  ["propHit", (reading, thresholds) => checkProp(reading, thresholds)],
+  ["styleDrift", checkStyle],
+];
+
+/** 生成后评分：每项缺读数 / 缺模型参考进 unmeasured，缺评测器进 unimplemented，都不进 items。 */
 export function evaluateConsistency(
   input: unknown,
   options: {
     embeddings?: EmbeddingAvailability | undefined;
     thresholds?: Partial<ConsistencyThresholds> | undefined;
+    unimplemented?: ReadonlyArray<ConsistencyCapability> | undefined;
   } = {},
 ): QcReport<ConsistencyCode> {
-  const r = normalizeConsistencyReading(input);
-  const t = resolveThresholds(options.thresholds);
+  const reading = normalizeConsistencyReading(input);
+  const thresholds = resolveThresholds(options.thresholds);
   const items: Array<QcItem<ConsistencyCode>> = [];
   const unmeasured: Array<string> = [];
-  const fail = (code: ConsistencyCode, detail: string) => {
-    items.push({ code, detail, level: "error" });
-  };
-  const missing = (label: string) => {
-    unmeasured.push(label);
-  };
-
-  if (options.embeddings?.face === false) {
-    missing("角色人脸 embedding（缺模型 / 缺参考）");
-  } else if (r.faceSimilarity === undefined) {
-    missing("角色身份相似度");
-  } else if (r.faceSimilarity < t.faceSimilarityMin) {
-    fail("FACE_DRIFT", `身份相似度 ${r.faceSimilarity} < ${t.faceSimilarityMin}`);
+  const unimplemented: Array<string> = (options.unimplemented ?? []).map(
+    (capability) =>
+      `${QC_UNIMPLEMENTED_PREFIX}${CONSISTENCY_UNIMPLEMENTED_LABELS[capability] ?? capability}`,
+  );
+  const pending = new Set<ConsistencyCapability>(options.unimplemented ?? []);
+  for (const [capability, check] of DIMENSION_CHECKS) {
+    if (pending.has(capability)) {
+      continue;
+    }
+    const outcome = check(reading, thresholds, options.embeddings);
+    if (outcome.fail !== undefined) {
+      items.push(outcome.fail);
+    }
+    if (outcome.unmeasured !== undefined) {
+      unmeasured.push(outcome.unmeasured);
+    }
   }
-
-  if (r.paletteHit === undefined) {
-    missing("色板命中");
-  } else if (r.paletteHit < t.paletteHitMin) {
-    fail("PALETTE_MISS", `色板命中 ${r.paletteHit} < ${t.paletteHitMin}`);
-  }
-
-  if (r.propHit === undefined) {
-    missing("道具命中");
-  } else if (r.propHit < t.propHitMin) {
-    fail("PROP_MISS", `道具命中 ${r.propHit} < ${t.propHitMin}`);
-  }
-
-  if (options.embeddings?.style === false) {
-    missing("画风 embedding（缺模型 / 缺参考）");
-  } else if (r.styleDrift === undefined) {
-    missing("画风漂移");
-  } else if (r.styleDrift > t.styleDriftMax) {
-    fail("STYLE_DRIFT", `画风漂移 ${r.styleDrift} > ${t.styleDriftMax}`);
-  }
-
-  return { items, unmeasured };
+  return { items, unmeasured, unimplemented };
 }
 
-/** 一行镜头的完整判据：生成前锚点 + 生成后评分，缺模型按没量到。 */
+/** 一行镜头的完整判据：生成前锚点 + 生成后评分，缺模型按没量到、缺评测器按未实现。 */
 export type ConsistencyRow = {
   /** 引用的圣经资产实体（引用而非拷贝）。 */
   assets: ReadonlyArray<BibleAsset>;
@@ -163,10 +282,16 @@ export type ConsistencyRow = {
   reading: unknown;
   /** 阈值覆盖（缺省走 DEFAULT_CONSISTENCY_THRESHOLDS）。 */
   thresholds?: Partial<ConsistencyThresholds>;
+  /** 尚未接评测器的维度（不判通过也不判失败）。 */
+  unimplemented?: ReadonlyArray<ConsistencyCapability>;
+  /** 当前数据模型尚无字段的锚点（不按缺锚点阻断）。 */
+  unimplementedAnchors?: ReadonlyArray<BibleAnchorKind>;
 };
 
 export function consistencyReportOf(row: ConsistencyRow): QcReport<ConsistencyCode> {
-  const declaration = checkDeclaredAnchors(row.declarations, row.assets);
+  const declaration = checkDeclaredAnchors(row.declarations, row.assets, {
+    unimplementedAnchors: row.unimplementedAnchors,
+  });
   const anchorItems: Array<QcItem<ConsistencyCode>> = declaration.issues.map((issue) => ({
     code: "ANCHOR_MISSING",
     detail: issue.detail,
@@ -182,10 +307,12 @@ export function consistencyReportOf(row: ConsistencyRow): QcReport<ConsistencyCo
   const scored = evaluateConsistency(row.reading, {
     embeddings: row.embeddings,
     thresholds: row.thresholds,
+    unimplemented: row.unimplemented,
   });
   return {
     items: [...anchorItems, ...scored.items],
     unmeasured: scored.unmeasured,
+    unimplemented: [...declaration.unimplemented, ...(scored.unimplemented ?? [])],
   };
 }
 

@@ -6,10 +6,10 @@ import {
   parseExtractedCharactersWithIssues,
 } from "~/lib/workshop/script-parse";
 import { load } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { runWorkshopCharacterBatches } from "./orchestrator-script-batches";
-import * as repo from "./repository";
 
-export async function extractCharactersImpl(id: string, force = false) {
+export async function extractCharactersImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
     throw new Error("请先生成 / 设置脚本再提取角色");
@@ -40,6 +40,6 @@ export async function extractCharactersImpl(id: string, force = false) {
   const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
   state.characters = list;
   state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list, notice };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { added, skipped, total: list.length, characters: list, notice });
 }

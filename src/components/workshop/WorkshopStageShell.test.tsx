@@ -1,10 +1,3 @@
-// 工坊六个 stage 的容器外壳**必须走同一个承重件**（ISSUE #6139，按源码读 + 渲染判据）。
-// 此前容器有三套写法（剧本无包裹 / 三个无卡 div / 两个自包卡 section），切 stage 时画面
-// 跳变，且「要不要包卡」活在注释里没有代码承重。这里钉两件事：
-// ① 六段全部经 `<StageShell`（源码扫描，六段互斥分支一个不漏）；
-// ② 容器类名只允许出现在 `StageShell.tsx` 一处 —— `WorkshopStageBody` 里再出现
-//    「mt-4 min-w-0」或自包卡的字面量就是绕过（回到三套写法的老路）。
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,6 +9,27 @@ import { StageShell } from "./StageShell";
 
 function readSource(name: string): string {
   return readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
+}
+
+function branchUsesStageShell(code: string, branch: string): boolean {
+  if (branch.includes("<StageShell")) {
+    return true;
+  }
+  // 分支抽成 *StageView 子组件时，外壳在组件定义里（同文件），分支切片只剩组件调用。
+  const viewMatch = /<(?<name>[A-Z][A-Za-z0-9]*StageView)\b/.exec(branch);
+  const name = viewMatch?.groups?.["name"];
+  if (!name) {
+    return false;
+  }
+  const defAnchor = code.search(new RegExp(`(?:const|function)\\s+${name}\\b`));
+  if (defAnchor < 0) {
+    return false;
+  }
+  // 组件定义到下一个同级 stage-view/导出/文件尾之间应包含 StageShell。
+  const rest = code.slice(defAnchor);
+  const nextDef = rest.slice(1).search(/\n(?:const|function|export)\s+[A-Z]/);
+  const defBlock = nextDef === -1 ? rest : rest.slice(0, nextDef + 1);
+  return defBlock.includes("<StageShell");
 }
 
 describe("六个 stage 走同一个外壳件（ISSUE #6139）", () => {
@@ -36,7 +50,7 @@ describe("六个 stage 走同一个外壳件（ISSUE #6139）", () => {
       const next = code.indexOf('{tab === "', anchor + 1);
       const end = next === -1 ? code.length : next;
       const branch = code.slice(anchor, end);
-      expect(branch.includes("<StageShell"), `stage ${tab} 没走 StageShell`).toBe(true);
+      expect(branchUsesStageShell(code, branch), `stage ${tab} 没走 StageShell`).toBe(true);
     }
   });
 

@@ -374,14 +374,42 @@ describe("画布视口（由 React Flow 承担）", () => {
     }
   });
 
-  it("节点可拖（React Flow 靠它打开指针事件），但拖完吸附回布局位置", () => {
-    /* `nodesDraggable={false}` 会让 React Flow 给 `.react-flow__node` 去掉
-     *  `pointer-events: all`，卡片列与宿主卡片整块变成不可交互 —— 表单输入、
-     *  端点、按钮全部点不动。所以节点保持可拖，用「拖完吸附回布局」兜住
-     *  「三列不错位」。 */
+  it("三列节点都不可拖，但卡面仍拿得到指针事件（表单 / 圆点 / 按钮点得动）", () => {
+    /* 三列是固定布局：拖散之后位置既落不了库也没有意义（拖完吸附回原位等于
+     *  什么都没发生），所以节点一律不可拖 —— 拖拽手势与「拖后回位」那套逻辑
+     *  一并收掉。但「不可拖」不许顺手把卡面变成点不动：React Flow 把
+     *  「可选中 / 可拖 / 挂了回调」当成 pointer-events 的开关，三者都关时节点
+     *  外壳会写成 none —— 所以节点自己带 `pointerEvents: "all"`。 */
     const { container } = renderPreview({});
-    const params = container.querySelector<HTMLElement>('.react-flow__node[data-id="lib:params"]')!;
-    expect(params.className).toContain("draggable");
+    for (const id of ["lib:params", "lib:host", "lib:outputs"]) {
+      const node = container.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
+      expect(node.className, `${id} 不该挂 draggable`).not.toContain("draggable");
+      expect(node.style.pointerEvents, `${id} 的卡面要能点`).toBe("all");
+      /* 在卡面上按下拖动不该把画布整块平移走（平移仍走空白处）。 */
+      expect(node.className, `${id} 不该参与画布平移`).toContain("nopan");
+    }
+  });
+
+  it("卡面交互没有被 pointer-events 关掉（输入框 / 端点 / 按钮都在命中层里）", () => {
+    const { container } = renderPreview({});
+    const params = container.querySelector('[data-id="lib:params"]')!;
+    /* 端点（Handle）与卡片按钮都在节点内 —— 节点外壳 pointer-events:none 的
+     *  那天，这些元素整片点不动（这正是上一版开 `nodesDraggable` 的唯一理由）。 */
+    expect(params.querySelector(".react-flow__handle")).toBeTruthy();
+    expect(params.querySelector("button")).toBeTruthy();
+    const host = container.querySelector('[data-id="lib:host"]')!;
+    expect(host.querySelector("input, button, [role='switch']")).toBeTruthy();
+  });
+
+  it("拖拽吸附那套逻辑已收掉（不再有阈值 / 拖后回位）", () => {
+    /* 判据钉源码形态：`nodesDraggable` 的取值与「拖后回位」那两个执行者都不
+     *  在代码里了 —— 只要还在，就是「节点看着能拖、拖完弹回去」那件事没根治。 */
+    const read = (file: string) => readFileSync(path.join(__dirname, file), "utf8");
+    const flow = read("WorkflowLibraryCanvasParts.tsx");
+    expect(flow).not.toMatch(/onNodeDragStop/);
+    expect(flow).not.toMatch(/nodeDragThreshold/);
+    expect(flow).toMatch(/nodesDraggable=\{false\}/);
+    expect(read("WorkflowLibraryCanvas.tsx")).not.toMatch(/resetNodePositions/);
   });
 });
 
@@ -459,5 +487,49 @@ describe("编辑对外参数模式：参数值只读", () => {
     for (const btn of minusButtons) {
       expect(btn).toBeDisabled();
     }
+  });
+});
+
+/* 「编辑对外参数」页签中间宿主卡片（`LibraryHostCard` + compact 表单）同样在参数行
+ * 右侧常驻显示来源节点名：同名 `image` 两行要靠它分清来自哪个节点。 */
+describe("编辑对外参数：宿主卡片常驻显示来源节点名", () => {
+  const twoImages: WorkflowIOMap = {
+    "11::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "11",
+      name: "image",
+      label: "image",
+      nodeTitle: "首帧图像",
+      type: "COMBO",
+      defaultValue: "a.png",
+    },
+    "12::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "12",
+      name: "image",
+      label: "image",
+      nodeTitle: "尾帧图像",
+      type: "COMBO",
+      defaultValue: "b.png",
+    },
+  };
+
+  it("两个同名参数行各显示自己的来源节点名", () => {
+    render(
+      <WorkflowCanvasNodePreview
+        defaultMode="T2I"
+        onPatchParamMap={vi.fn()}
+        paramMap={{}}
+        taskType="t2i"
+        usable
+        workflowId="wf-3"
+        workflowIO={twoImages}
+        workflowName="首尾帧工作流"
+      />,
+    );
+    expect(screen.getByText("首帧图像")).toBeInTheDocument();
+    expect(screen.getByText("尾帧图像")).toBeInTheDocument();
   });
 });

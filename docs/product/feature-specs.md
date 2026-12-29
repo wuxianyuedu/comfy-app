@@ -681,6 +681,11 @@
   random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
   `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
   编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
+  参数行右侧**常驻显示来源节点名**（`entry.nodeTitle`，弱化色、过长截断，截断后悬停看
+  全文）：「必填 / 可选」徽标左侧那一格，同名的参数（如两行 `image`）不必再靠悬停区分；
+  悬停提示仍是 `#节点ID · 节点标题 · 原始参数名`，节点标题为空时不留孤立的 `·`。
+  该展示只在工作流库这两处打开（「IO 预览」与「编辑对外参数」的宿主卡片），
+  画布节点 / CreatePanel 等复用同一行组件的场景保持原样。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -696,6 +701,9 @@
   给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用；
   此时「对外参数 / 对外输出参数」两列**不渲染**（#5658）—— 落点无处归属，
   两列只是不能连线的空壳，配置模式后自动恢复；中间的工作流表单与提示照常显示。
+  画布上三列节点**都不可拖动**（固定布局，拖了也不会有去处；不出现可拖动的指针
+  与位移反馈）；画布本身的拖动平移与滚轮缩放保留，节点内的输入框、按钮、
+  参数行改名 / 必填切换、端点拖线连接与点选删除不受影响。
   尺寸卡可显式声明「使用首张参考图尺寸」（按模式存在 `paramMap.sizeSource.mode:<模式>`）：
   开启后尺寸卡不接受落点连线，工坊与测试界面不再提供尺寸选择器，尺寸区只读展示
   第一张参考图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。
@@ -706,6 +714,8 @@
   不必去模式契约页手动加口。新槽会写回该模式的契约（本机覆盖，按项目默认落差集），
   使运行期按契约 id 落点、按 `referenceImages` 数组下发；写回失败给可读出口，
   不静默变成「画了线但运行时不生效」。一张卡的 ↺ 撤销整组槽位。
+  中间宿主卡片的参数行右侧常驻显示来源节点名（节点标题，弱化色、过长截断，排在类型
+  标签左侧）—— 同名参数（如两行 `image`）不必再靠悬停区分；悬停提示保留。
 - 落点（提示）：`src/components/studio/workflow-library/WorkflowCanvasNodePreview.tsx`。
 - 落点：`src/lib/workflow/workflow-param-mapping.ts`、
   `src/lib/workflow/workflow-size-source.ts`、
@@ -2895,9 +2905,9 @@
   两版结构化 diff（提示词 / 参考图 / seed / 模型 / 结果图等键路径）、回滚（复制目标快照为新版本，不抹历史）、
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
   ⑨ 自主链路的逐镜生图在昂贵出图前复核分镜质量，判据分 `blocking` 与 `warning`：无分镜、
-  全部镜头无角色、镜头引用不存在的角色、镜头时长之和为 0 属致命项 ⇒ 阻断本轮生图并把 run
-  落 failed，错误与日志逐条列出问题；提示词与描述相同、总时长与目标不同量级、台词超语速、
-  景别同档 / 越轴等仅记 warning、不阻断；界面手动路径仍只提示，不因质量口径被拦截。
+  全部镜头无角色、镜头引用不存在的角色、镜头时长之和为 0、越轴与总时长量级偏差（与目标差 5 倍以上或不足 0.2 倍）
+  属致命项 ⇒ 阻断本轮生图并把 run 落 failed，错误与日志逐条列出问题；提示词与描述相同、台词超语速、
+  景别同档等仅记 warning、不阻断；界面手动路径仍只提示，不因质量口径被拦截。
   ⑩ 提示词覆盖：AI 润色或手改写入的 `Shot.prompt` 置 `promptOverridden: true`，
   后续重算（描述 / 景别 / 角色等任何 patch）保留该 prompt、仍重算 negative / params；
   改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
@@ -2908,6 +2918,16 @@
   ⑫ 镜号统一 1 起：自主 run 拆镜与界面 planner / 剧本拆分共用同一序位（`Shot.index` 从 1 起），
   界面、评审文本、导出与 MCP 回包一律经 `shotLabel` 取展示镜号；历史 0 号旧数据兜底为第 1 镜，
   不再出现「镜号 0」。
+  ⑬ 分镜 schema 产出 `screenDirection` 与 `axisSide`（提示词要求逐镜填写；同场景相邻镜轴线侧保持一致、
+  除明确叙事动机外不反转视线方向），解析与落库透传两字段，使 180° 轴线与景别判据有真实输入；
+  `autoReview` 开启时，首版分镜若命中可修复问题（越轴、总时长量级偏差、相邻景别同档）带问题清单
+  有界定向重拆一次并保留修正版，重拆后仍有阻断在 run 摘要写明；MCP 写分镜回包的质量结论与 run
+  路径共用同一出口（含越轴与目标时长量级判据）。
+  ⑭ 自主 run 拆镜不再写死空 `sceneId`：按场景标题匹配并传入场景，`row.scenes` 为空时从剧本解析场景并随
+  分镜写回（生成 / 改写剧本同批写回 `scenes`）；先收口连续性五锚再拼提示词，`buildShotPrompt` 的
+  空间段并入地理 / 时段 / 氛围锚、光线段采用光照锚、参考段并入服装锚，相邻镜锚一致时这三段逐字一致；
+  回归用例断言 run 拆出镜头的 `sceneId` 非空率与场景标题可解析率均为 100%（`run-engine-script-quality.test.ts`
+  与 `prompt-builder.test.ts`）。
 
 #### FR-QA-04 生图质量口径
 
@@ -2998,6 +3018,11 @@
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
   `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  出图前文本评审前移：分镜拆完后、生图之前先跑 `review_storyboard`（文本评审）——
+  通过记 `storyboardPassedRev` 后交给 `render_images`，出图后的 `review_shots` 对已通过
+  的 rev 跳过重复文本评审、只做视觉评审；未通过先 `reprompt` 改写提示词并把新 rev 记入
+  `storyboardReviewedRev` 再出图（`reprompt` 不再只吃文本意见：`revisePrompt` 合并
+  `imageReview.issues`（优先）与 `review` 的缺陷及建议）；
   评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志；
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
@@ -3096,18 +3121,29 @@
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
 
-- 状态：已上线（ISSUE #5505）：纯判据 + 阈值配置 + 面板，缺模型 / 缺参考落「没量到」。
+- 状态：部分实现：角色卡归一为圣经资产、生成前锚点检查、生成后色板直方图命中、
+  提示词合规、面板与 MCP 只读读数已接；人脸 / 道具 / 画风 embedding 评测器未实现，读数与面板明示「未实现」。
 - 需求：让视觉一致性从「看图打分」升级为可量化、可阈值化、可自动返修的硬门禁，防换脸 / 换衣 / 换道具 / 场景漂移。
 - 行为与验收：① 角色 / 场景 / 道具圣经是结构化资产：三视图 / 表情包 / 服装套装变体 / 色号 / 道具正反面 / 场景空间图，
-  可被系列 / 集 / 镜头**引用**（返回资产本体，不复制字段）；
-  ② 生成前做约束检查：本镜声明使用哪些锚点，缺资产或缺结构锚点给可读提示并进返修队列；
-  ③ 生成后按角色人脸 embedding 相似度 / 色板命中 / 道具命中 / 画风漂移阈值评分，阈值可配置且版本可追溯；
+  可被系列 / 集 / 镜头**引用**（返回资产本体，不复制字段）；本轮角色卡经 `normalizeBibleAsset` 落资产与锚点，
+  道具 / 场景实体化仍属后续；
+  ② 生成前做约束检查：本镜声明使用哪些锚点，缺资产或数据模型已支持的结构锚点给可读提示并进返修队列；
+  表情包锚点因数据模型无对应字段明示「未实现」，不按缺锚点阻断；
+  ③ 生成后按色板直方图命中阈值评分（阈值可配置且版本可追溯）；角色人脸 embedding 相似度 /
+  道具出现检测 / 画风 embedding 漂移尚无评测器，明示「未实现」，**不产出伪造分数**；
   ④ 不达标进返修队列，与 FR-QA-05 生视频质检**共用出口**（`groupQcReports`），结果按镜头可追溯；
-  ⑤ 缺模型 / 缺参考落「没量到」，不冒充通过也不判失败；⑥ 纯函数判据有单测，面板行为用例覆盖引用与返修触发。
+  ⑤ 缺图 / 解码失败落「没量到」并附可读原因，与「未实现」分开表达，两者都不冒充通过也不判失败；
+  ⑥ 分镜评审叠加 `promptLintIssues` 核对视觉圣经 / 额外负面词是否仍在提示词里；
+  ⑦ 只读 MCP `workshop_check_consistency(sessionId)` 与界面面板消费同一份读数；纯函数判据与读数生产者均有单测。
 - 落点：`src/lib/workshop/consistency-bible.ts`（资产 / 锚点模型与引用解析）、
+  `src/lib/workshop/consistency-measure.ts`（色板直方图命中与能力缺口声明）、
   `src/lib/workshop/consistency-gate.ts`（锚点检查 + 阈值评分 + 队列）、
   `src/lib/workshop/qc-report.ts`（与生视频质检共用的报告 / 队列出口）、
-  `src/components/workshop/ConsistencyPanel.tsx`（面板）。DB 实体化属后续，不在这里暗改列。
+  `src/lib/production/prompt-lint.ts`（提示词合规判据，接进 `src/server/agent/review-parts.ts` 的分镜评审）、
+  `src/server/workshop/consistency-check.ts`（会话 / 项目读数生产者）、
+  `src/server/mcp/workshop-consistency-tool.ts`（MCP 只读工具）、
+  `src/components/workshop/ConsistencyPanel.tsx` 与 `ConsistencyCheckSection.tsx`（面板与挂载容器）。
+  数据库圣经实体化属后续，不在这里暗改列。
 
 ---
 
@@ -3138,7 +3174,10 @@
 - 状态：已上线——独立视频阶段、视频质检动作 `review_videos`、片段级审批停点与合成前独立停点均已落地；工作流选型决策日志与成本快照已上线
 - 需求：自主成片的计划里有**独立的视频阶段**，并在关键节点有**人工审批停点**；
   AI 能全自动执行，但**不能自己判定质量**。
-- 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发）；
+- 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发），
+  分镜规划后、生图前先有零成本的 `review_storyboard` 文本评审（未通过先改写提示词再出图）；
+  `autoReview` 开启时对首版分镜的结构化质量问题（越轴 / 时长量级 / 相邻同景别）另做一次有界定向重拆，
+  问题清单随重拆提示词下发；
   ② 三个停点（生图后 / 生视频后 / 合成前）各自可停：分镜批准停点、视频片段逐镜审批
   （默认 pending，可批准 / 驳回并写驳回理由；全部通过才推进，有驳回只重出被驳回镜头并回到审批）、
   片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点，

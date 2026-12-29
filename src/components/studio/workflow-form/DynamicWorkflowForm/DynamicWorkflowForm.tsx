@@ -36,6 +36,7 @@ export const DynamicWorkflowForm = (props: DynamicWorkflowFormProps) => {
         rowBadge={props.rowBadge}
         rowTrailing={props.rowTrailing}
         seedModes={props.seedModes}
+        showNodeTitle={props.showNodeTitle === true}
         showOutputs={props.showOutputs ?? true}
         visibilityMode={props.visibilityMode}
         workflowId={props.workflowId}

@@ -28,6 +28,7 @@ import {
   type ReviewVerdict,
 } from "~/lib/production/review-types";
 import { normalizeQcReading, videoQcReadingFromReview } from "~/lib/workshop/video-qc";
+import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
 import {
   analyzeScriptQuality,
   mergeScriptQualityScores,
@@ -54,6 +55,7 @@ import {
 } from "./review-parts";
 import { scoreShotVideo } from "./review-video";
 import { targetDurationSecOfProject } from "./review-script-target";
+import { projectMeta } from "./run-engine-execs-shared";
 import {
   expectedDurationOfShot,
   hasAudioPlanOf,
@@ -325,17 +327,19 @@ export async function reviseScript(
         ? {}
         : { invalidatedAt: freshState.invalidatedAt }),
     };
+    const scenes = parseIdeaToScenesDetailed(md, projectMeta(fresh)).scenes;
     if (actor === undefined) {
       await productionRepository.patchContent(userId, projectId, {
         scriptMarkdown: md,
         scriptReview: nextReview,
+        scenes,
       });
     } else {
       const result = await writeAiContentPatch({
         userId,
         projectId,
         run: actor.run,
-        patch: { scriptMarkdown: md, scriptReview: nextReview },
+        patch: { scriptMarkdown: md, scriptReview: nextReview, scenes },
         reason: "run.revise_script：AI 按评审意见改写剧本",
       });
       if (result.status === "pending") {

@@ -12,13 +12,16 @@ import type {
 
 type MockShot = {
   approved?: boolean;
+  axisSide?: string;
   characterIds?: Array<string>;
   duration?: number;
   id: string;
   imageUrl?: string;
   index?: number;
   sceneId?: string;
+  screenDirection?: string;
   segments?: unknown;
+  shotType?: string;
   status?: string;
 };
 
@@ -40,6 +43,9 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock("~/server/workshop/orchestrator", () => mock.orchestrator);
+vi.mock("~/server/agent/review-script-target", () => ({
+  targetDurationSecOfProject: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));
@@ -143,6 +149,42 @@ describe("工坊 MCP 分镜质量闸", () => {
     expect(blocking).toContain("不存在的场景 ghost-scene");
     expect(warnings).toContain("segments 有 1 段被跳过");
     expect(Array.isArray(data["shots"])).toBe(true);
+  });
+
+  it("set_storyboard 回包把越轴判据列为 blocking，说明轴线字段已进入同一质量闸", async () => {
+    const client = await connect();
+    const shots: Array<MockShot> = [
+      {
+        axisSide: "left",
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s1",
+        index: 1,
+        sceneId: "sc1",
+        screenDirection: "toward-right",
+        shotType: "wide",
+      },
+      {
+        axisSide: "right",
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s2",
+        index: 2,
+        sceneId: "sc1",
+        screenDirection: "toward-left",
+        shotType: "close",
+      },
+    ];
+    const result = await client.callTool({
+      name: "workshop_set_storyboard",
+      arguments: { sessionId: "sess_1", shots },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    const quality = asRecord(data["quality"]) ?? {};
+    const blocking = Array.isArray(quality["blocking"]) ? quality["blocking"].join("；") : "";
+    expect(blocking).toContain("画面方向相反");
+    expect(blocking).toContain("涉嫌越轴");
   });
 
   it("build_storyboard 回包同样带 quality，与 run 路径共用无角色阻断判据", async () => {

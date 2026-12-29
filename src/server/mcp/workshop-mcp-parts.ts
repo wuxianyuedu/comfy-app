@@ -9,6 +9,7 @@ import {
   READ_ONLY_ANNOTATIONS,
 } from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
+import { expectedUpdatedAtSchema, withWriteMeta, writeOptionsFor } from "./workshop-write-options";
 
 /** 尺寸参数（两种类别任选其一）：
  *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
@@ -24,7 +25,10 @@ export const sizeArgs = {
     .string()
     .optional()
     .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
+  multiple: z
+    .union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)])
+    .optional()
+    .describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
   size: z
     .string()
     .optional()
@@ -66,11 +70,20 @@ export function registerRunAnalysisTools(
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("改成的新剧本 Markdown"),
+        expectedUpdatedAt: expectedUpdatedAtSchema,
       },
     },
     async (args) => {
       await schemaGuard();
-      return json(await orchestrator.applyScriptImpact(args.sessionId, args.markdown));
+      return json(
+        withWriteMeta(
+          await orchestrator.applyScriptImpact(
+            args.sessionId,
+            args.markdown,
+            ...writeOptionsFor(args.expectedUpdatedAt),
+          ),
+        ),
+      );
     },
   );
 
@@ -109,13 +122,13 @@ export function registerRunAnalysisTools(
   registerWorkshopRunControlTool(server, orchestrator);
 }
 
-export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。所有写操作都需要 sessionId（来自 workshop_create_session）。工具按族列出：
-一、会话与元信息：workshop_create_session（可带 projectId / episodeId）、workshop_list_sessions、workshop_get_session（按 include 投影，默认只回镜头摘要，可用 shotOffset / shotLimit 分页）、workshop_delete_session（只删会话行，绑定项目仍在列表）、workshop_delete_project（按 projectId 删项目并级联清理绑定会话 / production / 成片 / 任务与磁盘产物，不可恢复）、workshop_set_idea、workshop_set_meta（标题 / 类型 / 基调 / 梗概 / visualBible / negativeExtra）。
+export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。除 workshop_create_session / 系列与目录建档等少数工具外，大多数写操作都需要 sessionId（来自 workshop_create_session）。工具按族列出：
+一、会话与元信息：workshop_create_session（可带 projectId / episodeId）、workshop_list_sessions、workshop_get_session（按 include 投影，默认只回镜头摘要，可用 shotOffset / shotLimit 分页）、workshop_get_activity（只读变更活动流与 activeActors 在场读数，写前可查同伴刚做了什么）、workshop_delete_session（只删会话行，绑定项目仍在列表）、workshop_delete_project（按 projectId 删项目并级联清理绑定会话 / production / 成片 / 任务与磁盘产物，不可恢复）、workshop_set_idea、workshop_set_meta（标题 / 类型 / 基调 / 梗概 / visualBible / negativeExtra）。
 二、剧本 / 角色 / 分镜：workshop_generate_script、workshop_set_script、workshop_extract_characters、workshop_set_characters、workshop_patch_character、workshop_build_storyboard、workshop_set_storyboard、workshop_patch_shot。
 三、剧本改动分析（改剧本前先跑）：workshop_preview_script_impact（只读预览受影响镜头与档位）、workshop_apply_script_impact（按影响面选择性重生成），确认后再重新生图 / 生视频。
 四、媒体生成与轮询（长任务提交即回 taskId）：workshop_generate_image（支持 shotIds / only 批量与 returnImage 同步取图）、workshop_get_image（按 shotId / characterId / url 取 MCP image 内容块）、workshop_submit_video（支持 shotIds / only 批量；逐镜 duration / 画幅（ratio+clarity，视频场景尺寸表折算）/ frames / fps / seed / continuityFromShotId 尾帧接力，comfyui 通道数值占位经 paramsNote 对账回包，入参不被静默吞；回包 taskId 是成片 id 且带 pollWith:"workshop_poll_video"，用 workshop_poll_video(sessionId, shotId, waitSeconds≤60) 等结果并回写 clipUrl，也可用 workshop_poll_task(taskId, waitSeconds≤60) 查询）、workshop_poll_task（waitSeconds ≤ 60 有界等待，超时回 pending 与 nextPollSeconds，不是失败；也认视频成片 id）、workshop_poll_video（单个/批量，waitSeconds ≤ 60 有界等待，超时回 pending 与进度及下次建议间隔）、workshop_get_task_status、workshop_cancel_task。
 五、音频与成片：workshop_list_voices、workshop_set_shot_audio（逐镜 TTS）、workshop_upload_audio、workshop_set_bgm、workshop_set_subtitles、workshop_compose_final（render=true 交应用内成片管线合成 mp4，提交即回 taskId，结果用 workshop_poll_task 查询）。
-六、评审与重出：workshop_review_script、workshop_revise_script、workshop_list_script_revisions、workshop_restore_script_revision、workshop_review_shot、workshop_review_shot_image、workshop_review_character、workshop_autoselect_shot、workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）。
+六、评审与重出：workshop_review_script、workshop_revise_script、workshop_list_script_revisions、workshop_restore_script_revision、workshop_review_shot、workshop_review_shot_image、workshop_review_character、workshop_autoselect_shot、workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）、workshop_check_consistency（只读查会话的色板命中 / 锚点 / promptLint / 返修队列，未实现维度与没量到分开报）。
 七、自主执行与费用：workshop_estimate_run（只读预估次数与费用，建议自主成片前先看）、workshop_get_run_status（查看 run 状态与下一步动作；可带 wait/waitSeconds≤60 续等）、workshop_start_run（启动自主成片，默认立即返回 runId/handle；可带 wait=true 或 waitSeconds 有界等到下一停点，approvalMode=auto + wait 即一键跑完）、workshop_control_run（统一控制：action=pause|resume|approve|cancel|regenerate_shot，与 tRPC run.* 同一份 production.run；regenerate_shot 需 shotId 与 mode）、workshop_run_to_next_stop（兼容旧入口：启动并跑到下一停点；run 仍在 running 时复用当前 run 只续等，不重启也不清空审批与镜头裁决）、workshop_run_pause、workshop_run_resume、workshop_run_approve、workshop_run_cancel。
 八、系列 / 集 / 资产目录：workshop_list_workflows（必填 id 先查这里：kind=image|video|tts|lipsync，返回 id / 名称 / 模型 / 参考口数）、workshop_list_skills（风格与技能 slug 目录，styleSlug / skillSlug 都从这里取）、workshop_list_series、workshop_create_series、workshop_list_episodes、workshop_create_episode、workshop_list_series_assets、workshop_create_series_asset、workshop_link_series_asset、workshop_unlink_series_asset、workshop_promote_character_to_series、workshop_list_assets、workshop_add_to_asset_library（所有 id 类入参请先查对应 list 工具：workflowId / imageWorkflowId / videoWorkflowId / ttsWorkflowId → workshop_list_workflows，styleSlug / skillSlug → workshop_list_skills，voiceId → workshop_list_voices 的 voiceCatalog，episodeId → workshop_list_episodes，seriesId → workshop_list_series，series 资产 → workshop_list_series_assets）。
 九、工作流与 codefilm：workshop_set_comfy_workflow（配置 ComfyUI 通道）、codefilm_generate_contract、codefilm_validate_contract、codefilm_preview_shots、codefilm_start_render（保存合同并逐镜入队，立即回影片 id）、codefilm_get_status（可带 wait / waitSeconds 等完成，超时回 pending 不是失败）、codefilm_cancel（取消单次渲染或整片进行中的渲染）、codefilm_get_film（取成片地址 / 路径与各镜采用版本）。

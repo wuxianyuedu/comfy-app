@@ -9,6 +9,7 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
   previewSizeOf,
+  repairableStoryboardIssues,
   setShotApproved,
   shotGenerationBlockers,
   shotSeedOf,
@@ -103,7 +104,7 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.severity).toBe("warning");
   });
 
-  it("相邻镜景别同档/越轴时整表级点名，仍是 warning", () => {
+  it("相邻镜景别同档只 warn，越轴升为 blocking 并进入定向重拆清单", () => {
     const issues = checkStoryboardQuality({
       characterIds: ["c1"],
       shots: [
@@ -112,6 +113,7 @@ describe("checkStoryboardQuality", () => {
           characterIds: ["c1"],
           duration: 3,
           prompt: "a",
+          screenDirection: "toward-right",
           shotType: "medium",
         },
         {
@@ -119,6 +121,7 @@ describe("checkStoryboardQuality", () => {
           characterIds: ["c1"],
           duration: 3,
           prompt: "b",
+          screenDirection: "toward-left",
           shotType: "medium",
         },
       ],
@@ -126,17 +129,25 @@ describe("checkStoryboardQuality", () => {
     const text = issues.map((i) => i.message).join(" ");
     expect(text).toContain("景别同档");
     expect(text).toContain("越轴");
-    expect(issues.every((i) => i.index === 0)).toBe(true);
-    expect(issues.every((i) => i.severity === "warning")).toBe(true);
+    expect(issues.find((i) => i.kind === "shot-scale-flat")?.severity).toBe("warning");
+    expect(
+      issues.filter((i) => i.kind === "axis-violation").every((i) => i.severity === "blocking"),
+    ).toBe(true);
+    const repairable = repairableStoryboardIssues(issues);
+    expect(repairable.some((i) => i.kind === "axis-violation")).toBe(true);
+    expect(repairable.some((i) => i.kind === "shot-scale-flat")).toBe(true);
   });
 
-  it("总时长与目标差一个量级时给出同量级提示，但不阻断", () => {
+  it("总时长与目标差一个量级是 blocking 且可被定向重拆修正", () => {
     const issues = checkStoryboardQuality({
       characterIds: ["c1"],
       shots: [{ characterIds: ["c1"], duration: 300, prompt: "x" }],
       targetDurationSec: 7,
     });
-    expect(issues.find((i) => i.message.includes("不在同一量级"))?.severity).toBe("warning");
+    expect(issues.find((i) => i.message.includes("不在同一量级"))).toMatchObject({
+      kind: "duration-scale",
+      severity: "blocking",
+    });
   });
 
   it("重复 id / 重复镜号 / 悬空 sceneId 都是 blocking，且与角色引用同一把尺", () => {

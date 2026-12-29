@@ -436,3 +436,46 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
     }
   });
 });
+
+/* IO 预览页签：参数行右侧常驻显示来源节点名（同名 image 两行靠它分辨），
+ * 与「编辑对外参数」的宿主卡片同一口径；悬停提示仍保留 #节点ID · 节点标题 · 原始参数名。 */
+describe("IO 预览页签：参数行常驻显示来源节点名", () => {
+  const twoImages: WorkflowIOMap = {
+    "11::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "11",
+      name: "image",
+      label: "image",
+      nodeTitle: "加载首帧图像",
+      type: "COMBO",
+    },
+    "12::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "12",
+      name: "image",
+      label: "image",
+      nodeTitle: "加载尾帧图像",
+      type: "COMBO",
+    },
+  };
+
+  it("同名参数两行各自显示自己的来源节点名", () => {
+    render(
+      <WorkflowLibraryIoPanel
+        activeMode="t2i"
+        defaultMode="t2i"
+        ioSource="appMode"
+        modes={["t2i"]}
+        onActiveModeChange={vi.fn()}
+        onModesChange={vi.fn()}
+        onPatchWorkflowIO={vi.fn().mockResolvedValue(undefined)}
+        storedIO={{}}
+        workflowIO={twoImages}
+      />,
+    );
+    expect(screen.getByText("加载首帧图像")).toBeInTheDocument();
+    expect(screen.getByText("加载尾帧图像")).toBeInTheDocument();
+  });
+});

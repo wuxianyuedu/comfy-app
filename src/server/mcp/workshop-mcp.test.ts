@@ -8,7 +8,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
-
 /** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
  *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
 /** 写侧两个出口把收到的实参留一份，断言直接读它 —— 比去索引 `mock.calls[0][1]`
@@ -31,6 +30,7 @@ const orchestrator = vi.hoisted(() => ({
       shots: [],
     }),
   ),
+  getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
   setMeta: vi.fn(() => ({ ok: true })),
@@ -109,7 +109,6 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
-
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
 vi.mock("~/server/workshop/audio-settings", () => ({
@@ -141,6 +140,10 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
 });
+
+vi.mock("~/server/workshop/consistency-check", () => ({
+  checkSessionConsistency: vi.fn(() => Promise.resolve({})),
+}));
 
 const SESSION = { sessionId: "sess_1" };
 
@@ -191,6 +194,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_check_consistency: SESSION,
   workshop_start_run: SESSION,
   workshop_control_run: { ...SESSION, action: "pause" },
   workshop_review_script: SESSION,
@@ -233,22 +237,15 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_get_film: { filmId: "film1" },
 };
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
-const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
-PURE_TOOLS.add("workshop_get_image");
-for (const tool of [
-  "codefilm_start_render",
-  "codefilm_get_status",
-  "codefilm_cancel",
-  "codefilm_get_film",
-]) {
-  PURE_TOOLS.add(tool);
-}
+// oxfmt-ignore
+const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots", "workshop_get_image", "workshop_check_consistency", "codefilm_start_render", "codefilm_get_status", "codefilm_cancel", "codefilm_get_film"]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
   workshop_create_session: "createSession",
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
+  workshop_get_activity: "getWorkshopActivity",
   workshop_delete_session: "deleteSession",
   workshop_delete_project: "deleteProject",
   workshop_set_meta: "setMeta",
@@ -263,6 +260,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_apply_script_impact: "applyScriptImpact",
   workshop_estimate_run: "estimateRun",
   workshop_get_run_status: "getRunStatus",
+  workshop_check_consistency: "getSession",
   workshop_start_run: "startRun",
   workshop_control_run: "controlRun",
   workshop_run_pause: "controlRun",
@@ -356,7 +354,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(66);
+    expect(names.length).toBe(68);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(

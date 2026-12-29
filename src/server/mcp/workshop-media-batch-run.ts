@@ -6,7 +6,7 @@ import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
 import { NEXT_POLL_HINT, NEXT_POLL_SECONDS, POLL_INTERVAL_MS } from "./workshop-media-video-poll";
-import { shotImageGateReasons } from "./workshop-storyboard-gate";
+import { shotImageGateReasonsForSession } from "./workshop-storyboard-gate";
 
 export type ImageBatchArgs = {
   channel?: "api" | "comfyui" | undefined;
@@ -210,7 +210,7 @@ export async function runImageBatch(
   const failed = loaded.failed;
   const force = args.force ?? args.only === "stale";
   for (const shot of loaded.shots) {
-    const reasons = shotImageGateReasons(loaded.state, shot.id);
+    const reasons = await shotImageGateReasonsForSession(loaded.state, shot.id);
     if (reasons.length > 0) {
       failed.push({
         shotId: shot.id,
