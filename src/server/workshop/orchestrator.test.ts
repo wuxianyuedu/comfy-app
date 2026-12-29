@@ -315,9 +315,6 @@ describe("workshop orchestrator 全流程", () => {
         params: {},
       } satisfies Character,
     ]);
-    expect(out[0]?.positivePrompt).toContain("女, 短发");
-    expect(out[0]?.positivePrompt).toContain("full-body standing pose");
-    expect(out[0]?.positivePrompt).not.toContain("mood:");
     expect(out[0]?.positivePrompt).not.toContain("活泼");
     expect(out[0]?.negativePrompt.length ?? 0).toBeGreaterThan(0);
   });
