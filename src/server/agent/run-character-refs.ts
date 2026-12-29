@@ -29,7 +29,7 @@ import {
   buildCharacterNegative,
   type PromptMeta,
 } from "~/lib/workshop/prompt-builder";
-import { compileCharacterModelPrompt } from "~/lib/workshop/prompt-compiler";
+import { compileCharacterPortraitPrompt, PORTRAIT_SIZE } from "~/lib/workshop/portrait-prompt";
 import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import type { Character } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
@@ -193,14 +193,14 @@ async function generatePortraitRefs(opts: {
         const { imageUrl } = await synthesizeFirstFrame({
           negative: buildCharacterNegative(character, opts.style ?? undefined, opts.meta),
           projectId: opts.projectId,
-          prompt: compileCharacterModelPrompt({
+          prompt: compileCharacterPortraitPrompt({
             character,
             dialect: dialect.dialect,
             meta: opts.meta,
             style: opts.style ?? undefined,
           }),
           seed: randomSeed(),
-          size: shotSizeFor(),
+          size: PORTRAIT_SIZE,
           userId: opts.userId,
           workflowId: opts.workflowId,
         });

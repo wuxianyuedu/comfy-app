@@ -268,7 +268,13 @@ describe("run 引擎 · Skill 阶段策略", () => {
     for (const call of synthesizeFirstFrame.mock.calls) {
       const opts = call[0];
       expect(String(opts["prompt"])).toContain("3D cel-shaded anime");
+      expect(String(opts["prompt"])).toContain("single character only, solo");
+      expect(String(opts["prompt"])).toContain("full-body standing pose, front view");
+      expect(String(opts["prompt"])).toContain("plain solid color background");
+      expect(String(opts["prompt"])).not.toContain("mood:");
       expect(String(opts["negative"])).toContain("2d hand-drawn");
+      expect(String(opts["negative"])).toContain("multiple people");
+      expect(opts["size"]).toEqual({ ratio: "2:3", clarity: "1M", multiple: 64 });
     }
     const after = await seededRow();
     const characters = Array.isArray(after.characters) ? after.characters : [];

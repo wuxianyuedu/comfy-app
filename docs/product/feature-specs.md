@@ -541,13 +541,17 @@
   `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
   ③ 提取或新建角色后给出生成定妆照的引导；
   ④ 界面提取与自主 run 共用同一角色提取 schema 与提示词（字段含年龄 / 性别、外貌、服装、性格、气质、风格标签），
-  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色。
+  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色；
+  ⑤ 定妆照提示词带固定立绘约束（角色设定图、单人、全身站姿正面、纯色背景、无文字水印），
+  不把性格 / 气质写成 `mood:` 词；界面、自主 run、MCP 服务端角色生图统一默认竖版 `2:3`（可显式覆盖），
+  不跟成片画幅，与 `characterPortrait-v1` 的「单人主体 / 全身立绘构图」评审维度对齐。
 - 落点：`src/components/workshop/CharacterDesigner.tsx`、
   `src/components/workshop/CharacterCardEditor.tsx`、
   `src/components/workshop/CharacterPortraitStudio.tsx`、
-  `src/lib/workshop/character-extract-prompt.ts`；
+  `src/lib/workshop/character-extract-prompt.ts`、`src/lib/workshop/portrait-prompt.ts`；
   回归：`src/components/workshop/model-cascade-wiring.test.ts`、
-  `src/lib/workshop/character-extract-prompt.test.ts`
+  `src/lib/workshop/character-extract-prompt.test.ts`、`src/lib/workshop/portrait-prompt.test.ts`、
+  `src/lib/workshop/shot-media-plan.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 
@@ -2889,7 +2893,8 @@
   经标准契约口 `lora-name` / `lora-strength`（多槽依次 `-2`…）落到作者连线的 LoraLoader 端口——
   界面手动生图、自主 run 逐镜生图、成片逐镜视频共用同一份封装；工作流槽位不足时按序截断并回
   warnings，不静默丢；与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
-  ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
+  ④ 视觉一致性评审可用（生图 rubric 对照定妆照）；定妆照评审量表 `characterPortrait-v1` 的单人主体 /
+  全身立绘构图 / 无文字水印维度与生成端立绘约束（单人、全身站姿正面、纯色背景、角色设定图）同向对齐。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
@@ -2901,6 +2906,7 @@
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
+  `src/lib/workshop/portrait-prompt.ts`（定妆照立绘约束与默认竖版 2:3 口径）、
   `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
   `src/server/film/acting-reference.ts` + `src/server/film/tail-frame.ts`（表演参考视频与中段代表帧）、
   `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入整段表演参考）、

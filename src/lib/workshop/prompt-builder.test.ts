@@ -42,6 +42,25 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(appendPromptOnce("", "film grain")).toBe("film grain");
   });
 
+  it("角色定妆照提示词含单人 / 全身立绘 / 纯背景约束，不带性格气质 mood 词", () => {
+    const cp = buildCharacterPrompt(character(), undefined, {
+      negativeExtra: "extra limbs",
+      visualBible: "统一暖色调胶片",
+    });
+    expect(cp).toContain("统一暖色调胶片");
+    for (const term of [
+      "character design sheet",
+      "single character only",
+      "full-body standing pose",
+      "front view",
+      "plain solid color background",
+    ]) {
+      expect(cp).toContain(term);
+    }
+    expect(cp).not.toContain("mood:");
+    expect(cp).not.toContain("活泼");
+  });
+
   it("角色与镜头提示词带视觉圣经且不重复，角色子提示不重复注入", () => {
     const meta = { negativeExtra: "extra limbs", visualBible: "统一暖色调胶片" };
     const cp = buildCharacterPrompt(character(), undefined, meta);

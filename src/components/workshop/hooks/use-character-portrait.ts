@@ -27,8 +27,8 @@ import {
 } from "~/lib/workshop/character-portrait-client";
 import { persistGenerationLogs } from "~/lib/workshop/generation-log-client";
 import type { Character, CharacterPortrait } from "~/lib/workshop/types";
-import { DEFAULT_SHOT_SIZE, shotSizeSummary, type ShotSizeState } from "../shot-size-config";
-import { compileCharacterModelPrompt } from "~/lib/workshop/prompt-compiler";
+import { shotSizeSummary, type ShotSizeState } from "../shot-size-config";
+import { compileCharacterPortraitPrompt, PORTRAIT_SIZE } from "~/lib/workshop/portrait-prompt";
 import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 
 /** 定妆照生成通道：本机 ComfyUI 工作流 / 远端 API 直连。 */
@@ -106,7 +106,7 @@ function toPersistable(entry: PortraitLogEntry) {
 }
 
 function portraitPromptOf(character: Character, overrides?: PortraitGenerateOverrides): string {
-  return compileCharacterModelPrompt({
+  return compileCharacterPortraitPrompt({
     character,
     dialect: overrides?.promptDialect ?? "natural",
   });
@@ -355,7 +355,7 @@ function initialSession(): PortraitSession {
     channel: "local",
     remoteModel: "",
     localWorkflowId: "",
-    size: DEFAULT_SHOT_SIZE,
+    size: PORTRAIT_SIZE,
     progress: null,
     modelLabel: "",
     status: "",

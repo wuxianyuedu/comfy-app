@@ -48,19 +48,35 @@ export function dedupeNegativeText(parts: ReadonlyArray<string | undefined | nul
   }
   return out.join(", ");
 }
-/* 依据角色设定表与风格，拼出这个角色的 ComfyUI 正向提示词。
- */
+/** 定妆照（角色身份参考图）的固定立绘约束：单人、全身站姿、正面、纯色背景、角色设定图。
+ *  与评审量表 `characterPortrait-v1` 的 singleSubject / standeeComposition 对齐。 */
+export const PORTRAIT_CONSTRAINTS = [
+  "character design sheet, character reference sheet",
+  "single character only, solo",
+  "full-body standing pose, front view, head to toe visible",
+  "plain solid color background, even studio lighting",
+  "no text, no watermark, no other characters",
+];
+
+/** 把定妆照立绘约束逐条补进提示词；已含同一条时不重复追加。空提示词保持为空。 */
+export function appendPortraitConstraints(prompt: string): string {
+  if (prompt.trim() === "") {
+    return prompt;
+  }
+  return PORTRAIT_CONSTRAINTS.reduce(
+    (acc, constraint) => appendPromptOnce(acc, constraint),
+    prompt,
+  );
+}
+
+/** 依据角色设定表与风格，拼出这个角色的定妆照正向提示词。
+ *  只收可见身份信息（年龄性别 / 外貌 / 服装）与立绘约束，不塞性格、气质等 mood 词。 */
 export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const parts: Array<string> = [];
   // 核心身份特征
   const identity = [c.ageGender, c.appearance, c.costume].filter(Boolean).join(", ");
   if (identity) {
     parts.push(identity);
-  }
-  // 性格 / 气质，作为氛围关键词
-  const mood = [c.personality, c.temperament].filter(Boolean).join(", ");
-  if (mood) {
-    parts.push(`mood: ${mood}`);
   }
   // 风格标签
   if (c.styleTags.length) {
@@ -70,7 +86,11 @@ export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: Prom
   if (style !== undefined && style.promptTemplate !== "") {
     parts.push(style.promptTemplate);
   }
-  return appendPromptOnce(parts.filter(Boolean).join(", "), visualBibleForCharacter(meta, c.name));
+  const base = appendPromptOnce(
+    parts.filter(Boolean).join(", "),
+    visualBibleForCharacter(meta, c.name),
+  );
+  return appendPortraitConstraints(base);
 }
 export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const base = [
@@ -82,6 +102,11 @@ export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: P
     "low quality",
     "watermark",
     "text",
+    "multiple people",
+    "extra person",
+    "cropped",
+    "out of frame",
+    "complex background",
   ];
   const styleNegative = style?.negativePrompt;
   if (styleNegative !== undefined && styleNegative !== "") {
