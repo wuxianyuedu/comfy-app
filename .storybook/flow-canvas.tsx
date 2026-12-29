@@ -386,7 +386,7 @@ export const StorybookFlowCanvas = ({
         <ReactFlow
           edges={[...scene.edges]}
           nodes={[...scene.nodes]}
-          nodeTypes={nodeTypes}
+          {...(nodeTypes === undefined ? {} : { nodeTypes })}
           /* 两种视口口径互斥：`fit` 时 React Flow 自己算视口、`viewport` 不传
              （传了也不会被用，但留着会让人以为「钉住 + 自适应」能同时成立）。 */
           {...(fit

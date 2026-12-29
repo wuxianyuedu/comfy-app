@@ -164,7 +164,7 @@ export function planUpdateBody(ctx) {
  * 就 `patch-pull` 更新并独立回读（回执不算结论）；没给就念一句「以平台现标题
  * 为准」，让「没动」成为一个被读出来的结论而不是沉默。
  *
- * @param {{run:any, log:any, slug:string, number:any, explicitTitle?:string|null}} ctx
+ * @param {{run:any, log:any, slug:string, number:any, explicitTitle?:string|null|undefined}} ctx
  * @returns {number | null} `null` = 已更新且回读一致，或本来就没给标题；否则是收口码
  */
 export function updatePullTitleOnReuse({ run, log, slug, number, explicitTitle }) {

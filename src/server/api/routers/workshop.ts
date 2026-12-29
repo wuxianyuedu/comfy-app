@@ -8,7 +8,7 @@ import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
-import { runStartBudgetShape } from "./run-start-input";
+import { compactRunStartInput, runStartBudgetShape } from "./run-start-input";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
 const sizeArgs = z
@@ -21,7 +21,14 @@ const sizeArgs = z
   .optional();
 
 function parseSize(
-  args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
+  args:
+    | {
+        clarity?: string | undefined;
+        multiple?: number | undefined;
+        ratio?: string | undefined;
+        size?: string | undefined;
+      }
+    | undefined,
 ) {
   if (!args) {
     return undefined;
@@ -323,7 +330,7 @@ export const workshopRouter = createTRPCRouter({
     )
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
-      return media.startRun(input);
+      return media.startRun({ ...compactRunStartInput(input), sessionId: input.sessionId });
     }),
 
   listVoices: authedProcedure

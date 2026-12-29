@@ -95,6 +95,16 @@ const StepRow = ({
   );
 };
 
+function brandPickerPropsOf(input: ReturnType<typeof useFilePicker>["inputProps"]) {
+  return {
+    ...(input.accept === undefined ? {} : { accept: input.accept }),
+    ...(input.inputProps === undefined ? {} : { inputProps: input.inputProps }),
+    ...(input.multiple === undefined ? {} : { multiple: input.multiple }),
+    handleRef: input.handleRef,
+    onPick: input.onPick,
+  };
+}
+
 export const AppearanceSection = ({ c }: { c: ReadySettingsPageController }) => {
   /* 已保存的外观偏好。读取放在挂载之后：localStorage 在 SSR 阶段不存在，直接当
      useState 初值会让服务端与首帧不一致（选中态跳变）。 */
@@ -235,7 +245,7 @@ export const AppearanceSection = ({ c }: { c: ReadySettingsPageController }) => 
           <Button onClick={onRestoreBrandLogo} size="sm" type="button" variant="ghost">
             恢复默认
           </Button>
-          <FilePicker {...brandPicker.inputProps} />
+          <FilePicker {...brandPickerPropsOf(brandPicker.inputProps)} />
         </div>
       </section>
 

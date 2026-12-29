@@ -17,7 +17,7 @@
  *      这里只做编排（一份一次、串行、量墙钟）。第二份实现会在下一次改动里漂开。
  *   3. **不静默**：每一份的读数与退出码都打出来，落盘失败与「没覆盖」都点名。
  *
- * @param {{files: string[], entry: string, spawn: (entry: string, args: string[], options?: {timeoutMs?: number}) => {status: number | null}, merge: (root: string, readings: {name: string, ms: number, source: "isolated"}[]) => {written: boolean, rejected: string[]}, cwd: string, write: (text: string) => void}} deps
+ * @param {{files: string[], entry: string, spawn: (entry: string, args: string[], options?: {timeoutMs?: number|undefined}) => {status: number | null}, merge: (root: string, readings: {name: string, ms: number, source: "isolated"}[]) => {written: boolean, rejected: string[]}, cwd: string, write: (text: string) => void}} deps
  *   全部依赖注入（用例不真起进程、不写仓库台账）
  * @returns {0} 恒 0 —— 这是读数档
  */

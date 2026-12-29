@@ -7,7 +7,7 @@ export type ChangeRequestStatus = "pending" | "approved" | "rejected";
 export type ContentPatch = {
   characters?: unknown;
   scenes?: unknown;
-  scriptMarkdown?: string;
+  scriptMarkdown?: string | undefined;
   scriptReview?: unknown;
   shots?: unknown;
 };

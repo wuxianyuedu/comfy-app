@@ -90,7 +90,7 @@ export function writeFilesManifest(dir, files) {
  * 把「读不到」读成「没有超时指纹」会把真红放大，读成「全是超时」会把真红吞掉，
  * 而吞掉那一型正是 ISSUE #2225 的现场。
  *
- * @param {{junitDir?: string, chunkId: number, read?: (file: string, enc: string) => string}} input
+ * @param {{junitDir?: string | undefined, chunkId: number, read?: ((file: string, enc: string) => string) | undefined}} input
  * @returns {{name: string, body: string}[]}
  */
 export function readRetrySuiteFailures(input) {

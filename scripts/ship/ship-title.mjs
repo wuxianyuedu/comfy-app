@@ -49,10 +49,10 @@ import { CODE } from "./ship-codes.mjs";
  *   run: (cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult,
  *   log: (s:string)=>void,
  *   baseRef: string | null,
- *   explicit?: string | null,
- *   platform?: string | null,
- *   fallback?: string | null,
- *   ticketNumbers?: number[],
+ *   explicit?: string | null | undefined,
+ *   platform?: string | null | undefined,
+ *   fallback?: string | null | undefined,
+ *   ticketNumbers?: number[] | undefined,
  * }} ctx
  *   `platform` 是平台上这条 PR 的现标题（只有合并那一跳回读得到，建 PR 时没有；
  *   给了它，它排在 branch-first 推导之前，ISSUE #2806）；

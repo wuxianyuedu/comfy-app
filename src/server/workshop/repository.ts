@@ -147,16 +147,16 @@ export function rowToState(row: WorkshopSession): WorkshopSessionState {
 
 export type CreateSessionInput = {
   /** 可选：建会话 / 绑项目时直接把项目归到这一集（episode.id）。 */
-  episodeId?: string | null;
-  idea?: string;
-  logline?: string;
+  episodeId?: string | null | undefined;
+  idea?: string | undefined;
+  logline?: string | undefined;
   /** 可选：绑定界面侧**既有**项目（proj_* = production.id）。缺省新建一对
    * project + production 行；给了就必须存在且归属一致（桥的口径）。 */
-  projectId?: string | null;
-  title?: string;
-  tone?: string;
-  type?: string;
-  userId?: string | null;
+  projectId?: string | null | undefined;
+  title?: string | undefined;
+  tone?: string | undefined;
+  type?: string | undefined;
+  userId?: string | null | undefined;
 };
 
 /** 把项目挂到集（唯一归属）：校验集归属与项目归属一致，已绑本项目则幂等。 */

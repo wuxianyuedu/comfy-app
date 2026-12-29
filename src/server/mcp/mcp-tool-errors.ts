@@ -155,9 +155,9 @@ function jsonTextPart(envelope: Record<string, unknown>): Record<string, unknown
 function failureResult(
   tool: string,
   base: {
-    content?: ToolContent;
-    payload?: Record<string, unknown>;
-    textIndex?: number;
+    content?: ToolContent | undefined;
+    payload?: Record<string, unknown> | undefined;
+    textIndex?: number | undefined;
   },
   code: McpToolErrorCode,
   message: string,

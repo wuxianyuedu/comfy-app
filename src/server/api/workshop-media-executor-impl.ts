@@ -42,6 +42,8 @@ import type {
 import {
   composeRecordOf,
   executeWorkshopCompose,
+  prepareWorkshopCompose,
+  renderPreparedWorkshopCompose,
   type ComposeTaskRecord,
 } from "~/server/api/workshop-compose-runner";
 
@@ -55,6 +57,15 @@ import {
 const composeTasks = new Map<string, ComposeTaskRecord>();
 
 async function submitComposeTask(input: ComposeInput): Promise<SubmitTaskResult> {
+  /* 提交前同步预检：零镜头 / strict 缺镜直接回可行动错误，不建任务、不落活性。 */
+  const prepared = await prepareWorkshopCompose(input.sessionId, input);
+  if (!prepared.ok) {
+    return {
+      error: prepared.error,
+      ...(prepared.missingShots.length === 0 ? {} : { missingShots: prepared.missingShots }),
+      status: "failed",
+    };
+  }
   const taskId = `compose:${input.sessionId}`;
   let owner: { projectId: string; userId: string } | undefined;
   if (input.render === true) {
@@ -73,7 +84,7 @@ async function submitComposeTask(input: ComposeInput): Promise<SubmitTaskResult>
   });
   void (async () => {
     try {
-      const result = await executeWorkshopCompose(input.sessionId, owner, input);
+      const result = await renderPreparedWorkshopCompose(input.sessionId, owner, input, prepared);
       composeTasks.set(taskId, composeRecordOf(result));
     } catch (error) {
       logger.warn(`[mcp-media] 成片合成任务 ${taskId} 失败：${errorText(error, "成片合成")}`);
@@ -94,7 +105,7 @@ async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
       ...(result.filmId === undefined ? {} : { filmId: result.filmId }),
       ...(result.missingShots.length === 0 ? {} : { missingShots: result.missingShots }),
       ...(result.outputPath === undefined ? {} : { outputPath: result.outputPath }),
-      planPath: result.planPath,
+      ...(result.planPath === undefined ? {} : { planPath: result.planPath }),
       ...(result.renderNote === undefined ? {} : { renderNote: result.renderNote }),
       status: result.status,
     };
@@ -141,7 +152,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
     async getVideoStatus(input: {
       sessionId: string;
       shotId: string;
-    }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
+    }): Promise<MediaTaskStatus & { pending?: boolean | undefined; url?: string | undefined }> {
       return getShotVideoStatus(input);
     },
 

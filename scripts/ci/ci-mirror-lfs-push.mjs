@@ -232,7 +232,7 @@ export function detachMirrorRemote(ctx) {
  * @param {{log: (line: string) => void, prefix: string, runGit: Function,
  *   sleep: (ms: number) => Promise<void>, token: string, url: string,
  *   runGitWithRetry: Function, sanitize: (text: string, secret: string) => string,
- *   maxAttempts?: number, remote?: string}} ctx
+ *   maxAttempts?: number | undefined, remote?: string | undefined}} ctx
  *   `maxAttempts` 是尝试上限覆盖：托管机实验的 once 档传 1（ISSUE #3346，三跳各只试一次）；
  *   缺省 {@link LFS_PUSH_MAX_ATTEMPTS}。`remote` 是要挂的那枚 remote 名，缺省
  *   {@link MIRROR_REMOTE_NAME}；挂不上（或拆不掉）只记读数，不改这一跳的判据

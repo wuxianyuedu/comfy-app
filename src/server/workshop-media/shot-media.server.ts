@@ -15,6 +15,7 @@ import { rootErrorMessage } from "~/lib/error-message";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { planCharacterImage, planShotImage } from "~/lib/workshop/shot-media-plan";
@@ -132,10 +133,16 @@ function imagePlanFor(args: { character: SessionState["characters"][number] | un
   const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
   const scene = shot ? (Array.isArray(state.scenes) ? state.scenes : []).find((item) => item.id === shot.sceneId) : undefined;
   if (shot) {
-    return planShotImage(shot, state.characters, meta, { dialectContext: dialectInput.ctx, negative: input.negative, prompt: input.prompt, promptDialect: declared, referenceImages: input.referenceImages, referenceRoles: input.referenceRoles, seed: input.seed, size: input.size, scene });
+    return planShotImage(shot, state.characters, meta, {
+      dialectContext: dialectInput.ctx,
+      ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, referenceImages: input.referenceImages, referenceRoles: input.referenceRoles, seed: input.seed, size: input.size, scene }),
+    });
   }
   if (!character) { throw new Error("工坊生图需要有效的 shotId 或 characterId"); }
-  const plan = planCharacterImage(character, meta, { dialectContext: dialectInput.ctx, negative: input.negative, prompt: input.prompt, promptDialect: declared, seed: input.seed, size: input.size });
+  const plan = planCharacterImage(character, meta, {
+    dialectContext: dialectInput.ctx,
+    ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, seed: input.seed, size: input.size }),
+  });
   return { ...plan, identityReferenceCount: 0, referenceImages: [], loras: [] };
 }
 /** 提交即回：建工作流任务行后后台等终态并回写镜头 / 角色产物。 */

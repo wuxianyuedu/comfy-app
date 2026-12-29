@@ -115,7 +115,7 @@ function scanSources() {
 
 /**
  * 读台账；解析失灵一律进 fatal。空数组仅表示清零态（是否真的清零由扫描面裁决）。
- * @returns {{entries: Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} | null}
+ * @returns {{entries: Map<string, {reason: string, kind?: string | undefined, movedFrom?: number, movedIssue?: string}>} | null}
  */
 function readLedger() {
   if (!fs.existsSync(LEDGER)) {
@@ -134,7 +134,7 @@ function readLedger() {
     fatal.push("台账里没有 files 字段（必须是数组；清零态用空数组 []）");
     return null;
   }
-  /** @type {Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} */
+  /** @type {Map<string, {reason: string, kind?: string | undefined, movedFrom?: number, movedIssue?: string}>} */
   const entries = new Map();
   for (const [i, one] of files.entries()) {
     if (!one || typeof one.path !== "string" || one.path === "") {
@@ -194,7 +194,7 @@ function readBaselineLedger() {
 /**
  * `--update` 只做加法：把有理由的新增收进台账（陈旧条目仍由人清）；有基线时须签字。
  * @param {Map<string, string>} found
- * @param {Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>} ledger
+ * @param {Map<string, {reason: string, kind?: string | undefined, movedFrom?: number, movedIssue?: string}>} ledger
  * @param {Map<string, true> | null} baseline
  * @returns {number}
  */

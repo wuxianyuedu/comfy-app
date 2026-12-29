@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import type { RunStartInput } from "~/lib/production/run-control";
+import { compactRunStartInput } from "~/server/api/routers/run-start-input";
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 
@@ -71,7 +72,7 @@ export type RunStartToolArgs = z.infer<z.ZodObject<typeof runStartInputShape>>;
 
 /** MCP 工具入参 → RunStartInput（金额单价合并成 unitPrices；其余原样透传）。 */
 export function runStartInputOf(args: RunStartToolArgs): RunStartInput {
-  return {
+  return compactRunStartInput({
     approvalMode: args.approvalMode,
     autoReview: args.autoReview,
     draftFirst: args.draftFirst,
@@ -99,5 +100,5 @@ export function runStartInputOf(args: RunStartToolArgs): RunStartInput {
     fps: args.fps,
     ttsWorkflowId: args.ttsWorkflowId,
     ...(args.source === undefined ? {} : { source: args.source }),
-  };
+  });
 }

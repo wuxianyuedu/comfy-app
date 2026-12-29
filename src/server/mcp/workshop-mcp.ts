@@ -4,6 +4,13 @@
 // 脚本 → 角色 → 分镜 → 生图 → 生视频），AI 客户端可按顺序调用指挥端到端创作。
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerCodeFilmTools } from "./codefilm-tools";
+import {
+  DESTRUCTIVE_ANNOTATIONS,
+  DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
+  READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
+  WRITE_IDEMPOTENT_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 import { installMcpToolErrorEnvelope } from "./mcp-tool-errors";
 import { z } from "zod";
 
@@ -16,11 +23,11 @@ import {
 } from "~/server/schema-status";
 
 import { parseProjectType } from "~/lib/workshop/project-type";
-import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/types";
-import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
+import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/write-input";
+
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { fieldWarningsOfShots, storyboardWriteQuality } from "./workshop-storyboard-gate";
 import {
   registerRunAnalysisTools,
   registerWorkshopComposeTool,
@@ -95,6 +102,7 @@ function registerMetaTools(
       title: "设置会话元信息",
       description:
         "更新标题 / 类型 / 基调 / 梗概 / 视觉圣经（visualBible）/ 额外负面清单（negativeExtra）。写视觉圣经会重算角色与镜头提示词；项目已挂集时同步落一份系列级风格资产。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         title: z.string().optional(),
@@ -133,6 +141,7 @@ function registerWriteContentTools(
     {
       title: "设置灵感",
       description: "写入 / 覆盖灵感文本（后续用于 generate_script）。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         idea: z.string().describe("灵感 / 梗概"),
@@ -148,7 +157,8 @@ function registerWriteContentTools(
     {
       title: "生成剧本",
       description:
-        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本，force=true 才重新生成。",
+        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有剧本时是否强制重新生成，默认 false"),
@@ -163,7 +173,9 @@ function registerWriteContentTools(
     "workshop_set_script",
     {
       title: "写入剧本",
-      description: "直接写入剧本 Markdown（可选同步解析场景）。",
+      description:
+        "直接写入剧本 Markdown（可选同步解析场景）。会整幅覆盖当前剧本正文（原正文不保留），parse=true 时同步重建场景列表；不删除绑定项目与已有分镜。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("剧本 Markdown"),
@@ -180,7 +192,8 @@ function registerWriteContentTools(
     {
       title: "提取角色卡",
       description:
-        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回，force=true 才重新提取。",
+        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有角色卡时是否强制重新提取，默认 false"),
@@ -195,11 +208,14 @@ function registerWriteContentTools(
     "workshop_set_characters",
     {
       title: "写入角色卡",
-      description: "直接写入角色卡数组（自动重算 positive/negative 提示词）。",
+      description:
+        "整幅覆盖该会话的角色卡与既有评审（被省略的角色卡会从会话中移除，原内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。" +
+        '每项 id 可省略：省略 = 服务端分配唯一 char_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；给已有 id = 覆盖该角色。最小可用示例：{"sessionId":"<id>","characters":[{"name":"炼","appearance":"黑发少年","costume":"黑色风衣"}]}。',
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         characters: characterListInputSchema.describe(
-          "Character 数组（整幅覆盖该会话的角色卡；positive/negative 提示词由服务端按字段重算，传了也不信）",
+          "Character 数组（整幅覆盖该会话的角色卡；每项 id 可省略，省略 = 服务端新建并分配唯一 id，给已有 id = 覆盖该角色；positive/negative 提示词由服务端按字段重算，传了也不信）",
         ),
       },
     },
@@ -213,7 +229,8 @@ function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         force: z.boolean().optional().describe("已有分镜时是否强制重新拆分，默认 false"),
@@ -224,7 +241,7 @@ function registerWriteContentTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(built.shots) ? built.shots : [];
-      const quality = storyboardWriteQuality(session, shots, storyboardFieldWarnings(shots));
+      const quality = storyboardWriteQuality(session, shots);
       return json({ ...built, quality });
     }),
   );
@@ -240,17 +257,20 @@ function registerStoryboardWriteTool(
     {
       title: "写入分镜",
       description:
-        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。",
+        "整幅覆盖现有分镜与评审（被省略的镜头、既有图片/视频引用与评审不再保留），不删除绑定项目与磁盘产物；prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
+        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。" +
+        '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
-          "Shot 数组（整幅覆盖分镜；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
+          "Shot 数组（整幅覆盖分镜；每镜 id 可省略：省略 = 服务端新建并分配唯一 id，给已有 id = 覆盖该镜头；index 可省略，按数组顺序自动补 1..N；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
         ),
       },
     },
     async (args) => {
       /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn，并随回包返回。 */
-      const fieldWarnings = storyboardFieldWarnings(args.shots);
+      const fieldWarnings = fieldWarningsOfShots(args.shots);
       if (fieldWarnings.length > 0) {
         logger.warn(`workshop_set_storyboard 字段联动提示：${fieldWarnings.join("；")}`);
       }
@@ -287,6 +307,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "创建工坊会话",
       description: CREATE_SESSION_DESCRIPTION,
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         title: z.string().optional().describe("项目标题"),
         type: z
@@ -337,6 +358,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "列出工坊会话",
       description: "列出所有工坊会话（轻量摘要，不含大字段）。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {},
     },
     async () => json(await orchestrator.listSessions()),
@@ -349,8 +371,9 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "删除工坊会话",
       description:
-        "删除一个工坊会话（只删会话行；绑定项目仍留在界面项目列表）。" +
+        "删除一个工坊会话行（不可恢复）：该会话的剧本、角色卡、分镜与评审一并消失；但绑定项目仍留在项目列表，不删除项目、成片、任务与磁盘产物。" +
         "要连同绑定项目一起删（project / production / 绑定会话 / 成片 / 任务与磁盘产物）请用 workshop_delete_project。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
     async (args) => json({ deleted: await orchestrator.deleteSession(args.sessionId) }),
@@ -361,7 +384,8 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       title: "删除工坊项目",
       description:
         "删除一个项目（projectId / proj_*）及其全部附属数据：project / production / 绑定该项目的工坊会话 / 成片 / 任务行与磁盘产物，不可恢复。" +
-        "与 workshop_delete_session 的差别：后者只删会话行、项目仍留在列表；本工具删整个项目。",
+        "与 workshop_delete_session 的差别：后者只删会话行、项目仍留在列表；本工具删整个项目，没有任何可恢复副本。",
+      annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         projectId: z
           .string()

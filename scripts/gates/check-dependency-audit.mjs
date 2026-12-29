@@ -215,7 +215,7 @@ export function diffAgainstBaseline(blocked, baseline) {
  * 所以它的出参不能按 `runPnpmSync` 的完整形状声明 —— `String(result.stdout ?? "")` 那一处
  * 的 `??` 是给假 runner 与「起不来」两个形态用的。
  *
- * @param {{cwd?: string, runner?: (args: string[], options: {cwd?: string, timeoutMs?: number}) => {stdout?: string|null, stderr?: string|null, status?: number|null, error?: {code?: string}|null, command?: string, args?: string[]}, fixtureFile?: string|null}} [options]
+ * @param {{cwd?: string, runner?: (args: string[], options: {cwd?: string, timeoutMs?: number}) => {stdout?: string|null, stderr?: string|null, status?: number|null, error?: {code?: string|undefined}|null, command?: string, args?: string[]}, fixtureFile?: string|null}} [options]
  *   `fixtureFile` 是**只给契约测试**的口：判据要能对着固定的 registry 形状跑，而不是
  *   把外部世界当测试依赖（否则这盏灯会随上游 advisory 变化自己变红，红就不可归因）。
  */

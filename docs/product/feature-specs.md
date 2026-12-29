@@ -475,7 +475,9 @@
   `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`，缺省 16:9 1080p）
   与 `fps`（1–120，缺省沿用项目规格 / 24 fps），并可显式指定 `encodeProfile`（`master` / `review`）与
   `interpolate`；统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
-  缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因。
+  缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因；提交前同步预检零镜头与结构缺镜，
+  失败直接回可行动错误且不建后台任务；会话 `stage` 只由内容推导（有分镜才可能进 `final_edit`），
+  零镜头会话不会因调用 `compose_final` 被推进到 `final_edit`。
 - 落点：`src/server/workshop/orchestrator.ts`、`src/server/workshop/orchestrator-media.ts`、
   `src/server/workshop-media/shot-media.server.ts`、`src/server/workshop-media/shot-media-status.server.ts`、`src/lib/workshop/shot-media-plan.ts`、
   `src/server/mcp/workshop-mcp.ts`、`src/server/film/workshop-compose.ts`
@@ -2569,6 +2571,16 @@
   `LLM_NOT_CONFIGURED` / `NOT_FOUND` / `VALIDATION` / `EXECUTOR_UNAVAILABLE` / `CONFLICT` /
   `EXECUTION_FAILED`；每次失败落 `logger.error`；批量失败逐项保留执行器原始错误，取消失败与会话
   不存在的媒体 failed 载荷均带原因；SDK 入参校验失败同形返回 `VALIDATION`。
+- 工具 annotations：`tools/list` 的每个工具都带 `annotations`（`readOnlyHint` / `destructiveHint` /
+  `idempotentHint` 均为 boolean），常量与类型收口在 `src/server/mcp/mcp-tool-annotations.ts`；
+  纯读工具标只读，删除 / 整幅覆盖 / `force` 重生成 / 取消与 run 控制标破坏性并在描述中写明覆盖、
+  不可恢复与绑定项目范围；`src/server/mcp/workshop-mcp-inventory.test.ts` 经真实 `tools/list`
+  对账只读与破坏性集合、要求每个工具都带完整 annotations，新增工具漏标即红。
+- 写侧默认值：`workshop_set_characters` / `workshop_set_storyboard` 条目缺 `id` 时由服务端分配唯一
+  `char_` / `shot_` 前缀 id（传已有 id 保持覆盖该条语义），分镜缺 `index` 时按数组顺序补 1..N
+  （显式值保留，不要求从 1 连续）；入参 schema 的 `.describe()` 写明 id / index 语义，工具描述附
+  最小可用条目示例；`src/server/mcp/workshop-mcp.test.ts` 经真实 `tools/list` 与 `callTool`
+  判据，调用方无需也不应自造 id。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目

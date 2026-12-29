@@ -30,7 +30,7 @@ function tsLib() {
 /**
  * 算一个函数节点的三项指标。**不进入嵌套函数**（它是另一个函数，各自算）。
  *
- * @param {{ body?: import("typescript").Node, parameters: { length: number } }} fnNode 带 `body` 的函数式节点
+ * @param {{ body?: import("typescript").Node | undefined, parameters: { length: number } }} fnNode 带 `body` 的函数式节点
  * @returns {{complexity: number, depth: number, params: number}}
  */
 function measureFunction(fnNode) {

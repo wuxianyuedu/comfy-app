@@ -10,6 +10,7 @@
  */
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
+import { NO_COMPOSE_SHOTS_ERROR } from "~/lib/workshop/compose-readiness";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { buildCompositionPlan, type CompositionPlan, writeCompositionPlan } from "./final-compose";
 import { withLiveActivity } from "./orchestrator-activity";
@@ -18,18 +19,18 @@ import { getSession, updateState } from "./repository";
 
 export type GenerateImageInput = {
   /** @deprecated 媒体链路已统一到应用任务系统，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui";
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  referenceImages?: Array<string>;
-  referenceRoles?: Array<string>;
-  seed?: number;
-  shotId?: string;
-  size?: SizeSpec;
-  workflowId?: string;
+  channel?: "api" | "comfyui" | undefined;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  referenceImages?: Array<string> | undefined;
+  referenceRoles?: Array<string> | undefined;
+  seed?: number | undefined;
+  shotId?: string | undefined;
+  size?: SizeSpec | undefined;
+  workflowId?: string | undefined;
 };
 
 export type GenerateImageResult = {
@@ -46,20 +47,20 @@ export type GenerateImageResult = {
 
 export type SubmitVideoInput = {
   /** @deprecated 媒体链路已统一到应用成片管线，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui";
-  continuityFromShotId?: string;
-  duration?: number;
-  force?: boolean;
-  fps?: number;
-  frames?: number;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  seed?: number;
+  channel?: "api" | "comfyui" | undefined;
+  continuityFromShotId?: string | undefined;
+  duration?: number | undefined;
+  force?: boolean | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  seed?: number | undefined;
   shotId: string;
-  size?: SizeSpec;
-  useFirstFrame?: boolean;
-  useLipSync?: boolean;
+  size?: SizeSpec | undefined;
+  useFirstFrame?: boolean | undefined;
+  useLipSync?: boolean | undefined;
 };
 
 export type SubmitVideoResult = {
@@ -204,8 +205,8 @@ export async function pollVideo(id: string, shotId: string): Promise<PollVideoRe
 // ── 阶段 6：成片合成 ─────────────────────────────────────────────
 
 export type ComposeFinalInput = {
-  render?: boolean;
-  title?: string;
+  render?: boolean | undefined;
+  title?: string | undefined;
 };
 
 export type ComposeFinalResult = {
@@ -234,6 +235,10 @@ async function composeFinalImpl(
   if (!state) {
     throw new Error(`工坊会话不存在：${id}`);
   }
+  /* 零镜头会话没有可合成的分镜：直接拒绝，不写空清单、不把 stage 推到 final_edit。 */
+  if (state.shots.length === 0) {
+    throw new Error(NO_COMPOSE_SHOTS_ERROR);
+  }
   const baseline = structuredClone(state);
   const plan = buildCompositionPlan(input.title ?? state.meta.title, state.shots);
   const planPath = await writeCompositionPlan(id, plan);
@@ -241,6 +246,7 @@ async function composeFinalImpl(
     input.render === true
       ? "此入口只写出合成清单；成片渲染由应用内成片管线（workshop_compose_final）执行"
       : undefined;
+  /* 有分镜才进 final_edit（内容推导）；零镜头已在上面拒绝。 */
   state.stage = advancePipelineStage(state.stage, "final_edit");
   await updateState(id, state, baseline);
   return {

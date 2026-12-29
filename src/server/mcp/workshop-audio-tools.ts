@@ -9,6 +9,11 @@ import {
   readAudioSettings,
   writeAudioSettings,
 } from "~/server/workshop/audio-settings";
+import {
+  READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
+  WRITE_IDEMPOTENT_ANNOTATIONS,
+} from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 function json(value: unknown): { content: Array<{ text: string; type: "text" }> } {
@@ -28,6 +33,7 @@ export function registerAudioTools(
       title: "列出可用音色与音频配置",
       description:
         "返回会话内角色音色绑定（voiceId / voice）、匹配 TTS 的工作流候选（ttsWorkflows）、BGM 库曲目（bgmTracks），以及当前会话的音频设置（bgm / subtitles / ttsWorkflowId）。用于配音前确认可用 TTS 工作流与现有角色音色。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
       },
@@ -73,6 +79,7 @@ export function registerAudioTools(
       title: "逐镜配音（TTS）",
       description:
         "为镜头生成对白配音：文本取 text 或镜头既有 dialogue，音色取 voiceId（缺省沿用镜头覆写 / 出场角色 voiceId / voice.timbre），可指定 speed 与 ttsWorkflowId（缺省用会话设置或工作流库中匹配 TTS/配音的工作流）。提交 TTS 工作流任务，有界等待 waitSeconds≤55；成功后把音频地址写回 shot.audioUrl，超时回 pending（任务继续后台跑并自动回写，可用 workshop_poll_task 查询）。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().describe("目标镜头 id"),
@@ -114,6 +121,7 @@ export function registerAudioTools(
       title: "上传逐镜音频",
       description:
         "把外部音频设为镜头对白音轨：传 dataUrl（audio/*;base64）或本机 path（MP3/WAV/M4A/AAC/FLAC/OGG/OPUS/WEBM，≤100MB）。音频收进产物根 generated/audio/workshop/<sessionId>/ 并写回 shot.audioUrl，后续 compose_final 会混入对白轨。",
+      annotations: WRITE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().describe("目标镜头 id"),
@@ -142,6 +150,7 @@ export function registerAudioTools(
       title: "设置会话 BGM",
       description:
         '设置会话级背景音乐：trackId 取 BGM 库文件名（workshop_list_voices 的 bgmTracks，可先通过 /api/film/bgm 上传），preset:"none" 或 trackId:"" 清空；volume 0–2（默认 0.35），ducking 默认 true（对白下自动闪避）。配置落 data/workshop-audio/<sessionId>.json，compose_final 时自动使用；compose_final.audio.bgm 可再覆写。',
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         trackId: z.string().optional().describe("BGM 库文件名；空字符串表示清空"),
@@ -192,6 +201,7 @@ export function registerAudioTools(
       title: "设置会话字幕",
       description:
         "设置会话级字幕配置：on 开关（默认 true）、wordLevel 词级字幕（默认 true）、language 目标语言（默认 zh-CN，透传给 TTS）。配置落 data/workshop-audio/<sessionId>.json，compose_final 建片时自动用于字幕烧录与整片 SRT。",
+      annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
         on: z.boolean().optional().describe("是否开启字幕，默认 true"),

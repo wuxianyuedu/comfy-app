@@ -114,14 +114,14 @@ export const taskRouter = createTRPCRouter({
 
       const scanOnce = async (skip: number, take: number) => {
         const tasks = await taskRepository.listByUser(ctx.user.id, {
-          activityOrder: input.order,
-          dateFrom: input.dateFrom,
-          dateTo: input.dateTo,
-          projectId: input.projectId ?? undefined,
-          q: input.q,
+          ...(input.order === undefined ? {} : { activityOrder: input.order }),
+          ...(input.dateFrom === undefined ? {} : { dateFrom: input.dateFrom }),
+          ...(input.dateTo === undefined ? {} : { dateTo: input.dateTo }),
+          ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+          ...(input.q === undefined ? {} : { q: input.q }),
+          ...(statusList === undefined ? {} : { statusList }),
           take,
           skip,
-          statusList: statusList ?? undefined,
           includeImages: true,
         });
         /* 模型名称（ISSUE #4619）：任务行不存模型，工作流上挂的模型标签才是

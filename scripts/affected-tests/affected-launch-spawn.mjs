@@ -113,7 +113,7 @@ export function resolveMaxWorkers(raw, fallback) {
  *
  * @param {string} entry vitest 入口
  * @param {string[]} args 交给它的参数
- * @param {{timeoutMs?: number, filterLine?: (line: string) => boolean}} [options]
+ * @param {{timeoutMs?: number | undefined, filterLine?: ((line: string) => boolean) | undefined}} [options]
  *   `timeoutMs` 缺省**不设界**（与这一格存在之前逐字同形）：界由调用点按现场预算决定，
  *   不在这一层拍一个常数。`filterLine` 是「受影响用例」门在 CI 里屏蔽良性 stderr 噪音用的
  *   —— 给的话，回吐给平台前按行过它，命中即丢（见 `affected-launch-noise-reporter.mjs`）。
@@ -150,11 +150,13 @@ export function filterSpawnOutput(
 /**
  * @param {string} entry
  * @param {string[]} args
- * @param {{timeoutMs?: number, filterLine?: (line: string) => boolean}} [options]
+ * @param {{timeoutMs?: number | undefined, filterLine?: ((line: string) => boolean) | undefined}} [options]
  */
 export function spawnVitest(entry, args, options = {}) {
   const { timeoutMs, filterLine } =
-    /** @type {{timeoutMs?: number, filterLine?: (line: string) => boolean}} */ (options);
+    /** @type {{timeoutMs?: number | undefined, filterLine?: ((line: string) => boolean) | undefined}} */ (
+      options
+    );
   const res =
     /** @type {{ status: number | null, signal?: string | null, stdout?: string,
      *   stderr?: string, error?: NodeJS.ErrnoException }} */ (

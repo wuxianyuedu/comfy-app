@@ -126,7 +126,31 @@ export const configProcedures = {
       /* 两张表（远端模型清单 / llmConfig 单例）在同一次事务里落定，事务边界与
        * 「哪一条候选落哪张表」的拆分都在仓库层的那个入口里 —— 路由这里只说一句
        * 「存」，不再自己决定写入范围（ISSUE #2592）。 */
-      await saveLlmSettings(input);
+      const extraModels =
+        input.extraModels === undefined
+          ? undefined
+          : input.extraModels.map((entry) =>
+              typeof entry === "string"
+                ? entry
+                : {
+                    name: entry.name,
+                    ...(entry.baseUrl === undefined ? {} : { baseUrl: entry.baseUrl }),
+                    ...(entry.apiKey === undefined ? {} : { apiKey: entry.apiKey }),
+                    ...(entry.kind === undefined ? {} : { kind: entry.kind }),
+                  },
+            );
+      await saveLlmSettings({
+        ...(input.provider === undefined ? {} : { provider: input.provider }),
+        ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
+        ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
+        ...(input.model === undefined ? {} : { model: input.model }),
+        ...(extraModels === undefined ? {} : { extraModels }),
+        ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
+        ...(input.temperatureByTask === undefined
+          ? {}
+          : { temperatureByTask: input.temperatureByTask }),
+        ...(input.maxTokens === undefined ? {} : { maxTokens: input.maxTokens }),
+      });
       // 回传脱敏配置（不携带明文 apiKey，改发 hasApiKey 布尔），与 configGet 同源。
       // 这一读**提交之后**才发生：读侧一致性不归本事务管，别把它搬进去。
       const config = await getConfigForClient();

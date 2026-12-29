@@ -20,19 +20,19 @@ export type PromptDialectReport = {
 };
 
 export type RenderShotImageInput = {
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  referenceImages?: Array<string>;
-  referenceRoles?: Array<string>;
-  seed?: number;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  referenceImages?: Array<string> | undefined;
+  referenceRoles?: Array<string> | undefined;
+  seed?: number | undefined;
   sessionId: string;
-  shotId?: string;
-  size?: SizeSpec;
+  shotId?: string | undefined;
+  size?: SizeSpec | undefined;
   /** 走应用侧的工作流出图时使用；缺省由实现自行决定。 */
-  workflowId?: string;
+  workflowId?: string | undefined;
 };
 
 export type RenderShotImageResult = {
@@ -50,26 +50,26 @@ export type RenderShotImageResult = {
 };
 
 export type RenderShotVideoInput = {
-  channel?: "api" | "comfyui";
+  channel?: "api" | "comfyui" | undefined;
   /** 尾帧接力：来源镜头 id；本镜首帧优先取其尾帧。 */
-  continuityFromShotId?: string;
+  continuityFromShotId?: string | undefined;
   /** 片段时长（秒）。 */
-  duration?: number;
-  force?: boolean;
-  fps?: number;
-  frames?: number;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
+  duration?: number | undefined;
+  force?: boolean | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
   /** 随机种子。 */
-  seed?: number;
+  seed?: number | undefined;
   sessionId: string;
   shotId: string;
   /** 视频画幅（视频场景尺寸表）。 */
-  size?: SizeSpec;
-  useFirstFrame?: boolean;
+  size?: SizeSpec | undefined;
+  useFirstFrame?: boolean | undefined;
   /** 口型通道开关（缺省由会话/镜头决定）。 */
-  useLipSync?: boolean;
+  useLipSync?: boolean | undefined;
 };
 
 export type RenderShotVideoResult = {
@@ -97,13 +97,14 @@ export type ComposeAudioInput = {
   bgm?:
     | boolean
     | {
-        ducking?: boolean;
-        volume?: number;
-      };
+        ducking?: boolean | undefined;
+        volume?: number | undefined;
+      }
+    | undefined;
   /** true / false（缺省 true）：是否混入逐镜对白轨。 */
-  dialogue?: boolean;
+  dialogue?: boolean | undefined;
   /** 混音后是否加 loudnorm 响度归一化（默认 false）。 */
-  loudnorm?: boolean;
+  loudnorm?: boolean | undefined;
 };
 
 export type ComposeAudit = {
@@ -113,20 +114,20 @@ export type ComposeAudit = {
 };
 
 export type ComposeInput = {
-  audio?: ComposeAudioInput;
+  audio?: ComposeAudioInput | undefined;
   /** 编码档：master 母版（缺省）/ review 审片。 */
-  encodeProfile?: "master" | "review";
+  encodeProfile?: "master" | "review" | undefined;
   /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
-  fps?: number;
+  fps?: number | undefined;
   /** 显式开启 minterpolate 运动插帧；缺省按输出帧率做帧保持。 */
-  interpolate?: boolean;
-  render?: boolean;
+  interpolate?: boolean | undefined;
+  render?: boolean | undefined;
   /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1080p。 */
-  resolution?: string;
+  resolution?: string | undefined;
   sessionId: string;
   /** 缺镜时是否严格拒绝合成；默认 true（缺镜不产出 mp4 并列出镜号）。 */
-  strict?: boolean;
-  title?: string;
+  strict?: boolean | undefined;
+  title?: string | undefined;
 };
 
 export type ComposeResult = {
@@ -141,16 +142,16 @@ export type ComposeResult = {
 };
 
 export type MediaTaskStatus = {
-  audit?: ComposeAudit | null;
-  error?: string;
-  filmId?: string;
-  imageUrl?: string;
-  missingShots?: Array<ComposeMissingShot>;
+  audit?: ComposeAudit | null | undefined;
+  error?: string | undefined;
+  filmId?: string | undefined;
+  imageUrl?: string | undefined;
+  missingShots?: Array<ComposeMissingShot> | undefined;
   /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
-  progress?: number;
+  progress?: number | undefined;
   status: "failed" | "pending" | "running" | "succeeded";
   taskId: string;
-  videoUrl?: string;
+  videoUrl?: string | undefined;
 };
 
 export type WorkshopVoiceCatalog = {
@@ -161,12 +162,12 @@ export type WorkshopVoiceCatalog = {
 export type SynthesizeShotAudioInput = {
   sessionId: string;
   shotId: string;
-  speed?: number;
-  text?: string;
-  ttsWorkflowId?: string;
-  voiceId?: string;
+  speed?: number | undefined;
+  text?: string | undefined;
+  ttsWorkflowId?: string | undefined;
+  voiceId?: string | undefined;
   /** 本次工具调用最多等多久（秒）；到点未完成回 pending，后台继续写回。 */
-  waitSeconds?: number;
+  waitSeconds?: number | undefined;
 };
 
 export type SynthesizeShotAudioResult = {
@@ -178,9 +179,9 @@ export type SynthesizeShotAudioResult = {
 };
 
 export type UploadShotAudioInput = {
-  dataUrl?: string;
-  fileName?: string;
-  path?: string;
+  dataUrl?: string | undefined;
+  fileName?: string | undefined;
+  path?: string | undefined;
   sessionId: string;
   shotId: string;
 };
@@ -196,6 +197,8 @@ export type UploadShotAudioResult = {
  *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
 export type SubmitTaskResult = {
   error?: string;
+  /** 成片合成提交预检发现的结构缺镜清单（同步失败时回传，不建任务）。 */
+  missingShots?: Array<ComposeMissingShot>;
   promptDialect?: PromptDialect;
   promptDialectReason?: string;
   promptDialectSource?: PromptDialectSource;
@@ -211,38 +214,38 @@ export type StartRunInput = RunStartInput & {
   sessionId: string;
 };
 
-export type ListSeriesInput = { sessionId?: string };
+export type ListSeriesInput = { sessionId?: string | undefined };
 
 export type CreateSeriesInput = {
-  description?: string;
-  sessionId?: string;
-  styleSlug?: string;
+  description?: string | undefined;
+  sessionId?: string | undefined;
+  styleSlug?: string | undefined;
   title: string;
 };
 
 export type ListEpisodesInput = {
-  seasonId?: string;
-  seriesId?: string;
-  sessionId?: string;
+  seasonId?: string | undefined;
+  seriesId?: string | undefined;
+  sessionId?: string | undefined;
 };
 
 export type CreateEpisodeInput = {
-  episodeNumber?: number;
-  seasonId?: string;
-  seriesId?: string;
-  sessionId?: string;
-  synopsis?: string;
+  episodeNumber?: number | undefined;
+  seasonId?: string | undefined;
+  seriesId?: string | undefined;
+  sessionId?: string | undefined;
+  synopsis?: string | undefined;
   title: string;
 };
 
 export type ListSeriesAssetsInput = {
-  kind?: "style" | "scene" | "shot";
+  kind?: "style" | "scene" | "shot" | undefined;
   seriesId: string;
 };
 
 export type CreateSeriesAssetInput = {
-  alias?: string;
-  data?: Record<string, unknown>;
+  alias?: string | undefined;
+  data?: Record<string, unknown> | undefined;
   kind: "style" | "scene" | "shot";
   name: string;
   seriesId: string;
@@ -250,25 +253,25 @@ export type CreateSeriesAssetInput = {
 
 export type LinkSeriesAssetInput = {
   assetId: string;
-  episodeId?: string;
-  sessionId?: string;
+  episodeId?: string | undefined;
+  sessionId?: string | undefined;
 };
 
 export type PromoteCharacterToSeriesInput = {
-  characterId?: string;
+  characterId?: string | undefined;
   sessionId: string;
 };
 
 export type ListAssetsInput = {
-  category?: string;
-  mediaType?: "all" | "audio" | "document" | "image" | "video";
-  projectId?: string;
-  q?: string;
-  scope?: "all" | "project" | "public";
-  sessionId?: string;
-  skip?: number;
-  subdirPrefix?: string;
-  take?: number;
+  category?: string | undefined;
+  mediaType?: "all" | "audio" | "document" | "image" | "video" | undefined;
+  projectId?: string | undefined;
+  q?: string | undefined;
+  scope?: "all" | "project" | "public" | undefined;
+  sessionId?: string | undefined;
+  skip?: number | undefined;
+  subdirPrefix?: string | undefined;
+  take?: number | undefined;
 };
 
 export type AddToAssetLibraryInput = {
@@ -280,12 +283,13 @@ export type AddToAssetLibraryInput = {
     | "reference"
     | "scene"
     | "storyboard"
-    | "style";
-  projectId?: string;
-  scope?: "public" | "project";
+    | "style"
+    | undefined;
+  projectId?: string | undefined;
+  scope?: "public" | "project" | undefined;
   sessionId: string;
   shotId: string;
-  subdir?: string;
+  subdir?: string | undefined;
 };
 
 export type StartRunResult = {
@@ -331,7 +335,7 @@ export type AutoselectShotInput = {
 
 export type RegenerateShotInput = {
   mode: "gacha" | "reprompt";
-  newPrompt?: string;
+  newPrompt?: string | undefined;
   sessionId: string;
   shotId: string;
 };
@@ -353,7 +357,7 @@ export type WorkshopMediaExecutor = {
   getVideoStatus(input: {
     sessionId: string;
     shotId: string;
-  }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
+  }): Promise<MediaTaskStatus & { pending?: boolean | undefined; url?: string | undefined }>;
   /** 把系列资产挂到集（也支持用会话所在项目反查集）。 */
   linkSeriesAsset?(input: LinkSeriesAssetInput): Promise<unknown>;
   /** 列出当前用户的资产库（与界面资产库同一张表）。 */

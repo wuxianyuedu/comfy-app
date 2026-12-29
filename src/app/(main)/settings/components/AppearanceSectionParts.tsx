@@ -105,7 +105,17 @@ export const FontFileLoader = ({
             "选择文件"
           )}
         </Button>
-        <FilePicker {...picker.inputProps} />
+        <FilePicker
+          {...(picker.inputProps.accept === undefined ? {} : { accept: picker.inputProps.accept })}
+          {...(picker.inputProps.inputProps === undefined
+            ? {}
+            : { inputProps: picker.inputProps.inputProps })}
+          {...(picker.inputProps.multiple === undefined
+            ? {}
+            : { multiple: picker.inputProps.multiple })}
+          handleRef={picker.inputProps.handleRef}
+          onPick={picker.inputProps.onPick}
+        />
       </div>
       {error === null ? null : <p className="text-danger-strong mt-1 text-xs">{error}</p>}
     </div>

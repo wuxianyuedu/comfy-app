@@ -16,7 +16,7 @@ import {
   SHOT_DERIVED_FIELDS,
 } from "./payload";
 import { emptyWorkshopDraft, type WorkshopDraft } from "~/lib/workshop/draft-store";
-import { shotInputSchema } from "~/lib/workshop/types";
+import { shotInputSchema } from "~/lib/workshop/write-input";
 
 describe("buildProductionPayload", () => {
   it("摊平 meta / 剧本 / 场景 / 角色 / 镜头，进度用入参 stage + rendered", () => {

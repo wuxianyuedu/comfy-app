@@ -31,7 +31,6 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const transport = new WebStandardStreamableHTTPServerTransport({
       enableJsonResponse: true,
-      sessionIdGenerator: undefined,
     });
     const server = buildWorkshopMcpServer({
       media: createAppMediaExecutor(),
