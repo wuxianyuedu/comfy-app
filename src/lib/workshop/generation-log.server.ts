@@ -11,8 +11,6 @@ import { tailWindow } from "~/lib/page-window";
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 
-import "server-only";
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
