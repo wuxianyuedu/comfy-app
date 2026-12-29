@@ -11,12 +11,10 @@ import { matchSceneByHeading } from "~/lib/workshop/script-parse";
 import {
   load,
   parseScenesFor,
-  persistState,
   rebuildShotPrompts,
   sessionMutationMutex,
-  withWriteOutcome,
-  type WriteOptions,
 } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 
 /* ── 剧本改动 → 受影响镜头的选择性重生成────────────────
  *

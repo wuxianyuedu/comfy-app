@@ -5,7 +5,8 @@ import {
   mergeCharacterDrafts,
   parseExtractedCharactersWithIssues,
 } from "~/lib/workshop/script-parse";
-import { load, persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-core";
+import { load } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { runWorkshopCharacterBatches } from "./orchestrator-script-batches";
 
 export async function extractCharactersImpl(id: string, force = false, options?: WriteOptions) {

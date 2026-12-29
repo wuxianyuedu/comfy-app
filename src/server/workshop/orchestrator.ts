@@ -41,12 +41,10 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
-  persistState,
   rebuildShotPrompts,
   sessionMutationMutex,
-  withWriteOutcome,
-  type WriteOptions,
 } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
 import { extractCharactersImpl } from "./orchestrator-characters";
 import type { WorkshopSessionState } from "./types";

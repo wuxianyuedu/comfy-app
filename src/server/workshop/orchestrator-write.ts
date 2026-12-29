@@ -13,13 +13,11 @@ import {
 } from "~/lib/workshop/write-input";
 import {
   load,
-  persistState,
   rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
-  withWriteOutcome,
-  type WriteOptions,
 } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { assertCharactersWrite, assertShotsWrite } from "./write-validation";
 
 async function setCharactersImpl(id: string, characters: Array<Character>, options?: WriteOptions) {
