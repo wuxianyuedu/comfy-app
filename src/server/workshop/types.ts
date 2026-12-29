@@ -16,6 +16,8 @@ export type WorkshopSessionState = {
   scenes: Array<Scene>;
   shots: Array<Shot>;
   stage: PipelineStageId;
+  /** 内容版本（读路径附带；写工具用 expectedUpdatedAt 做乐观并发比对）。 */
+  updatedAt?: string | undefined;
 };
 
 /** 列表返回用的轻量摘要（不携带 scenes/characters/shots 大字段）。 */
