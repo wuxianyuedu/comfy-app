@@ -233,7 +233,14 @@ function storyboardQualityReport(
 }
 
 function wantedShotIds(shots: Array<Shot>, shotIds: Array<string>): Set<string> {
-  const blocked = new Set(approvableShotIds(shots).blocked);
+  const blocked = new Set(
+    approvableShotIds(
+      shots.map((shot) => ({
+        id: shot.id,
+        ...(shot.approved === undefined ? {} : { approved: shot.approved }),
+      })),
+    ).blocked,
+  );
   return new Set(shotIds.filter((id) => !blocked.has(id)));
 }
 

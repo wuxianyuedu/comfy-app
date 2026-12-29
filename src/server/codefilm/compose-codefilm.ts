@@ -32,6 +32,7 @@ import { errorText } from "~/lib/error-message";
 import { trimFixed } from "~/lib/number-format";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { runFFmpeg } from "~/server/film/compose-ffmpeg";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { probeFilm } from "~/server/film/film-quality";
 import type { CodeFilm } from "~/server/db/schema";
 
@@ -151,6 +152,173 @@ async function pickReadyRenders(
   return picked.filter((item): item is ReadyShotRender => item !== null);
 }
 
+type ComposePlan = NonNullable<ReturnType<typeof planCodeFilmCompose>["plan"]>;
+type ComposeContract = ReturnType<typeof codeFilmContractSchema.parse>;
+
+function resolveDiskFiles(plan: ComposePlan, root: string): Array<string> {
+  const diskFiles: Array<string> = [];
+  for (const [i, slice] of plan.slices.entries()) {
+    const disk = artifactDiskPath(slice.outputUrl, root);
+    if (disk === null) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `片段地址不在产物根内：${String(plan.slices[i]?.outputUrl ?? "")}`,
+      });
+    }
+    diskFiles.push(disk);
+  }
+  return diskFiles;
+}
+
+function composeArgsOf(
+  plan: ComposePlan,
+  contract: ComposeContract,
+  diskFiles: ReadonlyArray<string>,
+  listPath: string,
+  outputPath: string,
+): { args: Array<string>; expectedDurationSec: number } {
+  /* 剪辑节奏（L3）：全硬切 ⇒ concat（快、不重编码）；任何转场 ⇒ 一条 filter 图里
+   * 「硬切用 concat filter、软切用 xfade」——两者可以混用，且都不落临时片段。 */
+  const transitions = planComposeTransitions(
+    plan,
+    contract.timeline.cuts.map((cut) => ({
+      atFrame: cut.atFrame,
+      kind: cut.kind,
+      ...definedPropsOf({ duration: cut.duration }),
+    })),
+    contract.meta.fps,
+  );
+  const soft = transitions.filter((transition) => transition.kind !== "hard");
+  if (soft.length === 0) {
+    return {
+      args: ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outputPath],
+      expectedDurationSec: plan.expectedDurationSec,
+    };
+  }
+  const inputs = diskFiles.flatMap((file) => ["-i", file]);
+  const filters: Array<string> = [];
+  let last = "0:v";
+  for (const [i, transition] of transitions.entries()) {
+    const out = i === transitions.length - 1 ? "vout" : `v${i}`;
+    if (transition.kind === "hard") {
+      filters.push(`[${last}][${i + 1}:v]concat=n=2:v=1:a=0[${out}]`);
+    } else {
+      const kindMap = {
+        dissolve: "fade",
+        fade_black: "fadeblack",
+        fade_white: "fadewhite",
+        wipe: "wipeleft",
+      } as const;
+      const kind = kindMap[transition.kind];
+      filters.push(
+        `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
+      );
+    }
+    last = out;
+  }
+  return {
+    args: [
+      "-y",
+      ...inputs,
+      "-filter_complex",
+      filters.join(";"),
+      "-map",
+      "[vout]",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "slow",
+      "-crf",
+      "16",
+      "-pix_fmt",
+      "yuv420p",
+      outputPath,
+    ],
+    expectedDurationSec: plan.expectedDurationSec - soft.reduce((sum, t) => sum + t.duration, 0),
+  };
+}
+
+async function applyScoreIfNeeded(args: {
+  contract: ComposeContract;
+  deps: ComposeCodeFilmDeps;
+  expectedDurationSec: number;
+  outputPath: string;
+  workDir: string;
+}): Promise<void> {
+  /* 配乐（L3 声音）：合同 `render.musicRef` 为 `dusk` / `night` ⇒ 按成片时长生成确定性
+   * WAV，再二次 mux（视频流 copy、只加 aac 音轨），时长与画面均不变。 */
+  const musicRef = args.contract.render?.musicRef;
+  if (musicRef === undefined) {
+    return;
+  }
+  const wavPath = path.join(args.workDir, "score.wav");
+  const makeScore = args.deps.score ?? runBlenderScore(args.deps.blenderBin ?? defaultBlenderBin);
+  const scored = await makeScore(args.expectedDurationSec, musicRef, wavPath);
+  if (scored.code !== 0) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: errorText(new Error(scored.stderr), "配乐生成失败"),
+    });
+  }
+  const muxedPath = path.join(args.workDir, "with_music.mp4");
+  const muxed = await (args.deps.run ?? runFFmpeg)(
+    [
+      "-y",
+      "-i",
+      args.outputPath,
+      "-i",
+      wavPath,
+      "-map",
+      "0:v:0",
+      "-map",
+      "1:a:0",
+      "-c:v",
+      "copy",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-shortest",
+      muxedPath,
+    ],
+    undefined,
+    180_000,
+  );
+  if (muxed.code !== 0) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: errorText(new Error(muxed.stderr), "配乐混流失败"),
+    });
+  }
+  await fs.copyFile(muxedPath, args.outputPath);
+  await fs.rm(muxedPath, { force: true });
+}
+
+function assertComposeDuration(
+  durationSec: number | null,
+  expectedDurationSec: number,
+  listPath: string,
+  outputPath: string,
+): number {
+  /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
+   * 探针拿不到 = 「没量到」，不冒充通过（与 film-quality 同一话术）。 */
+  if (durationSec === null) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: `成片拼接成功但时长探针没跑起来（没量到，不等于通过）：${outputPath}`,
+    });
+  }
+  if (Math.abs(durationSec - expectedDurationSec) > 0.35) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message:
+        `成片时长不符：实测 ${trimFixed(durationSec, 3) ?? "?"}s，期望 ` +
+        `${trimFixed(expectedDurationSec, 3) ?? "?"}s（各切片之和 − 转场；清单 ${listPath}）`,
+    });
+  }
+  return durationSec;
+}
+
 /** 合成一部代码成片：挑片 → 写 concat 清单 → ffmpeg 拼接 → ffprobe 自检 → 回写成片地址。 */
 export async function composeCodeFilm(
   film: CodeFilm,
@@ -168,17 +336,7 @@ export async function composeCodeFilm(
   }
 
   const root = deps.root?.() ?? generatedRoot();
-  const diskFiles: Array<string> = [];
-  for (const [i, slice] of plan.slices.entries()) {
-    const disk = artifactDiskPath(slice.outputUrl, root);
-    if (disk === null) {
-      throw new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: `片段地址不在产物根内：${String(plan.slices[i]?.outputUrl ?? "")}`,
-      });
-    }
-    diskFiles.push(disk);
-  }
+  const diskFiles = resolveDiskFiles(plan, root);
 
   const workDir = path.join(root, "renders", `compose_${safeId(film.id)}`);
   await fs.mkdir(workDir, { recursive: true });
@@ -189,55 +347,13 @@ export async function composeCodeFilm(
   await fs.mkdir(filmsDir, { recursive: true });
   const outputPath = path.join(filmsDir, `codefilm_${safeId(film.id)}.mp4`);
 
-  /* 剪辑节奏（L3）：全硬切 ⇒ concat（快、不重编码）；任何转场 ⇒ 一条 filter 图里
-   * 「硬切用 concat filter、软切用 xfade」——两者可以混用，且都不落临时片段。 */
-  const transitions = planComposeTransitions(plan, contract.timeline.cuts, contract.meta.fps);
-  const soft = transitions.filter((transition) => transition.kind !== "hard");
-  let args: Array<string>;
-  let expectedDurationSec = plan.expectedDurationSec;
-  if (soft.length === 0) {
-    args = ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outputPath];
-  } else {
-    const inputs = diskFiles.flatMap((file) => ["-i", file]);
-    const filters: Array<string> = [];
-    let last = "0:v";
-    for (const [i, transition] of transitions.entries()) {
-      const out = i === transitions.length - 1 ? "vout" : `v${i}`;
-      if (transition.kind === "hard") {
-        filters.push(`[${last}][${i + 1}:v]concat=n=2:v=1:a=0[${out}]`);
-      } else {
-        const kindMap = {
-          dissolve: "fade",
-          fade_black: "fadeblack",
-          fade_white: "fadewhite",
-          wipe: "wipeleft",
-        } as const;
-        const kind = kindMap[transition.kind];
-        filters.push(
-          `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
-        );
-      }
-      last = out;
-    }
-    expectedDurationSec = plan.expectedDurationSec - soft.reduce((sum, t) => sum + t.duration, 0);
-    args = [
-      "-y",
-      ...inputs,
-      "-filter_complex",
-      filters.join(";"),
-      "-map",
-      "[vout]",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "slow",
-      "-crf",
-      "16",
-      "-pix_fmt",
-      "yuv420p",
-      outputPath,
-    ];
-  }
+  const { args, expectedDurationSec } = composeArgsOf(
+    plan,
+    contract,
+    diskFiles,
+    listPath,
+    outputPath,
+  );
   const encoded = await (deps.run ?? runFFmpeg)(args, undefined, 300_000);
   if (encoded.code !== 0) {
     throw new TRPCError({
@@ -249,70 +365,14 @@ export async function composeCodeFilm(
     });
   }
 
-  /* 配乐（L3 声音）：合同 `render.musicRef` 为 `dusk` / `night` ⇒ 按成片时长生成确定性
-   * WAV，再二次 mux（视频流 copy、只加 aac 音轨），时长与画面均不变。 */
-  const musicRef = contract.render?.musicRef;
-  if (musicRef !== undefined) {
-    const wavPath = path.join(workDir, "score.wav");
-    const makeScore = deps.score ?? runBlenderScore(deps.blenderBin ?? defaultBlenderBin);
-    const scored = await makeScore(expectedDurationSec, musicRef, wavPath);
-    if (scored.code !== 0) {
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: errorText(new Error(scored.stderr), "配乐生成失败"),
-      });
-    }
-    const muxedPath = path.join(workDir, "with_music.mp4");
-    const muxed = await (deps.run ?? runFFmpeg)(
-      [
-        "-y",
-        "-i",
-        outputPath,
-        "-i",
-        wavPath,
-        "-map",
-        "0:v:0",
-        "-map",
-        "1:a:0",
-        "-c:v",
-        "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-shortest",
-        muxedPath,
-      ],
-      undefined,
-      180_000,
-    );
-    if (muxed.code !== 0) {
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: errorText(new Error(muxed.stderr), "配乐混流失败"),
-      });
-    }
-    await fs.copyFile(muxedPath, outputPath);
-    await fs.rm(muxedPath, { force: true });
-  }
+  await applyScoreIfNeeded({ contract, deps, expectedDurationSec, outputPath, workDir });
 
-  /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
-   * 探针拿不到 = 「没量到」，不冒充通过（与 film-quality 同一话术）。 */
-  const durationSec = await (deps.probeDuration ?? defaultProbeDuration)(outputPath);
-  if (durationSec === null) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: `成片拼接成功但时长探针没跑起来（没量到，不等于通过）：${outputPath}`,
-    });
-  }
-  if (Math.abs(durationSec - expectedDurationSec) > 0.35) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message:
-        `成片时长不符：实测 ${trimFixed(durationSec, 3) ?? "?"}s，期望 ` +
-        `${trimFixed(expectedDurationSec, 3) ?? "?"}s（各切片之和 − 转场；清单 ${listPath}）`,
-    });
-  }
+  const durationSec = assertComposeDuration(
+    await (deps.probeDuration ?? defaultProbeDuration)(outputPath),
+    expectedDurationSec,
+    listPath,
+    outputPath,
+  );
 
   const outputUrl = artifactUrl(["films", path.basename(outputPath)]);
   await codeFilmRepository.setFinalVideo(film.id, outputUrl);

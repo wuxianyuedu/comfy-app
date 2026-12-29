@@ -210,7 +210,7 @@ describe("工坊 MCP 分镜质量闸", () => {
       { approved: false, characterIds: ["c1"], duration: 3, id: "s1", index: 1, sceneId: "sc1" },
       { characterIds: ["c1"], duration: 3, id: "s2", index: 2, sceneId: "sc1" },
     ];
-    const submitShotImage = vi.fn((input: { shotId?: string }) =>
+    const submitShotImage = vi.fn((input: { shotId?: string | undefined }) =>
       Promise.resolve({ status: "submitted" as const, taskId: `t-${input.shotId ?? "x"}` }),
     );
     const client = await connect(mediaExecutor(submitShotImage));

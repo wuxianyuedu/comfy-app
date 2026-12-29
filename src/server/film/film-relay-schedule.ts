@@ -42,7 +42,7 @@ export function isRelayReadyIdle(
 /** 把已轮到的接力后续镜提交出去；链头之间并行，同一链后镜等前镜终态后的下一拍。 */
 export async function scheduleReadyRelayShots(input: {
   filmId: string;
-  filmLipSyncWorkflowId?: string | null;
+  filmLipSyncWorkflowId?: string | null | undefined;
   projectId: string | null;
   shots: Array<RelayScheduleShot>;
   userId: string;

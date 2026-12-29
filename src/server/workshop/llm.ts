@@ -112,16 +112,13 @@ function readUpstreamUsage(
   const details = asRecord(usage.prompt_tokens_details);
   const cached =
     optionalCount(details?.cached_tokens) ?? optionalCount(usage.cache_read_input_tokens);
+  const completionTokens = optionalCount(usage.completion_tokens);
+  const promptTokens = optionalCount(usage.prompt_tokens);
+  const totalTokens = optionalCount(usage.total_tokens);
   const result: WorkshopLLMUsage = {
-    ...(optionalCount(usage.completion_tokens) === undefined
-      ? {}
-      : { completionTokens: optionalCount(usage.completion_tokens) }),
-    ...(optionalCount(usage.prompt_tokens) === undefined
-      ? {}
-      : { promptTokens: optionalCount(usage.prompt_tokens) }),
-    ...(optionalCount(usage.total_tokens) === undefined
-      ? {}
-      : { totalTokens: optionalCount(usage.total_tokens) }),
+    ...(completionTokens === undefined ? {} : { completionTokens }),
+    ...(promptTokens === undefined ? {} : { promptTokens }),
+    ...(totalTokens === undefined ? {} : { totalTokens }),
     ...(cached === undefined ? {} : { cachedTokens: cached }),
   };
   return Object.keys(result).length === 0 ? null : result;

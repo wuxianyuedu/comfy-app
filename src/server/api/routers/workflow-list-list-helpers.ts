@@ -45,7 +45,7 @@ export async function scanLocalRoots(localRoots: LocalRoots) {
       absPath: root.absPath,
       exists: root.exists,
       count: root.files.length,
-      error: root.error,
+      ...(root.error === undefined ? {} : { error: root.error }),
     }));
     localRootsList = roots.map((root) => ({
       rawPath: root.rawPath,

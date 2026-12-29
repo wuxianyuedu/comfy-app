@@ -3,7 +3,10 @@
  * `shotGenerationBlockers` 这一套判据，不另造第二套口径。
  */
 import type { Shot } from "~/lib/workshop/types";
-import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
+import {
+  storyboardFieldWarnings,
+  type StoryboardFieldShot,
+} from "~/lib/workshop/storyboard-field-warnings";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import {
   characterIdsOf,
@@ -41,6 +44,30 @@ function qualityInputOf(shot: Shot): ShotQualityInput {
   };
 }
 
+export function fieldWarningsOfShots(shots: ReadonlyArray<Shot>): Array<string> {
+  return storyboardFieldWarnings(shots.map(fieldShotOf));
+}
+
+function fieldShotOf(shot: Shot): StoryboardFieldShot {
+  return {
+    id: shot.id,
+    index: shot.index,
+    ...(shot.coverageFromShotId === undefined
+      ? {}
+      : { coverageFromShotId: shot.coverageFromShotId }),
+    ...(shot.referenceImages === undefined ? {} : { referenceImages: shot.referenceImages }),
+    ...(shot.referenceRoles === undefined ? {} : { referenceRoles: shot.referenceRoles }),
+    ...(shot.segments === undefined ? {} : { segments: shot.segments }),
+  };
+}
+
+function approvedShotsOf(shots: ReadonlyArray<Shot>): Array<{ approved?: boolean; id: string }> {
+  return shots.map((shot) => ({
+    id: shot.id,
+    ...(shot.approved === undefined ? {} : { approved: shot.approved }),
+  }));
+}
+
 function issuesOf(
   session: StoryboardGateSession | null | undefined,
   shots: ReadonlyArray<Shot>,
@@ -58,7 +85,7 @@ function issuesOf(
 export function storyboardWriteQuality(
   session: StoryboardGateSession | null | undefined,
   shots: ReadonlyArray<Shot>,
-  fieldWarnings: ReadonlyArray<string> = storyboardFieldWarnings(shots),
+  fieldWarnings: ReadonlyArray<string> = fieldWarningsOfShots(shots),
 ): StoryboardQualitySummary {
   const summary = summarizeStoryboardQuality(issuesOf(session, shots));
   const warnings = [...summary.warnings];
@@ -95,7 +122,7 @@ export function shotImageGateReasons(
   }
   return shotGenerationBlockers({
     issues: issuesOf(session, shots),
-    shots,
+    shots: approvedShotsOf(shots),
     shotId,
   });
 }

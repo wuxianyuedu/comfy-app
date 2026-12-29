@@ -57,8 +57,8 @@ export type RenderBlenderDeps = {
   /** `blender --version` 的探测结果。 */
   ffmpegAvailable: () => Promise<boolean>;
   /** 驱动每写出一批帧时回报（`progress.json` 轮询；不传就不轮询）。 */
-  onProgress?: (done: number, total: number) => void;
-  probe: (bin: string) => Promise<{ message?: string; ok: boolean; version: string }>;
+  onProgress?: ((done: number, total: number) => void) | undefined;
+  probe: (bin: string) => Promise<{ message?: string | undefined; ok: boolean; version: string }>;
   /** 产物根（默认 `generated/`；测试指到临时目录）。 */
   root: () => string;
   /** 起驱动；默认实现含超时与整树回收。`signal` 由调用方给（取消 = 整树回收）。 */
@@ -73,7 +73,7 @@ export type RenderBlenderDeps = {
     signal?: AbortSignal,
   ) => Promise<{ code: number; stderr: string }>;
   /** 取消信号：中止即整树回收，抛 `RenderCancelledError`。 */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   timeoutMs: number;
 };
 

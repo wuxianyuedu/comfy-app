@@ -27,11 +27,11 @@ export function resolveLipSync(
 }
 
 export function resolveBgm(input: {
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
-  bgmLoop?: boolean;
-  bgmName?: string | null;
-  bgmVolume?: number;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
+  bgmLoop?: boolean | undefined;
+  bgmName?: string | null | undefined;
+  bgmVolume?: number | undefined;
 }) {
   const settings = normalizeBgmSettings({
     volume: input.bgmVolume,

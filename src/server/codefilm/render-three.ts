@@ -38,7 +38,7 @@ const MAX_SAMPLED_FRAMES = 120;
 
 export type RenderThreeInput = {
   /** 帧采样步长（缺省 4）；越大越省，越小越流畅。 */
-  frameStep?: number;
+  frameStep?: number | undefined;
   plan: RenderPlan;
   renderId: string;
 };
