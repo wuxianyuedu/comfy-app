@@ -31,6 +31,7 @@ const TooltipTrigger = ({ ...props }: TooltipPrimitive.Trigger.Props) => {
 const TOOLTIP_COLLISION_PADDING = 12;
 
 const TooltipContent = ({
+  anchor,
   className,
   side = "top",
   sideOffset = 4,
@@ -42,7 +43,7 @@ const TooltipContent = ({
 }: TooltipPrimitive.Popup.Props &
   Pick<
     TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset" | "collisionPadding"
+    "anchor" | "align" | "alignOffset" | "side" | "sideOffset" | "collisionPadding"
   >) => {
   /* 可用区域由「视口减去应用级标题行」得来（壳态才有标题行）—— 见
    * `useOverlayBoundary` 的说明。首帧量不到视口时返回 `null`，此时**不传**
@@ -53,6 +54,7 @@ const TooltipContent = ({
       <TooltipPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
+        anchor={anchor}
         className="z-popup isolate"
         collisionBoundary={boundary ?? undefined}
         collisionPadding={collisionPadding}
