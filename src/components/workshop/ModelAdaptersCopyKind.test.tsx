@@ -16,7 +16,19 @@ vi.mock("~/trpc/react", () => ({
     llm: {
       workshopAdaptersGet: { query: vi.fn(() => Promise.resolve({ adapters: [] })) },
       workshopAdaptersPreview: { mutate: vi.fn(() => Promise.resolve({ ok: true, row: {} })) },
-      workshopAdaptersTest: { mutate: vi.fn(() => Promise.resolve({ ok: true })) },
+      workshopAdaptersTest: {
+        mutate: vi.fn(() =>
+          Promise.resolve({
+            endpoint: "https://a/v1/test",
+            extracted: "https://cdn.example/a.png",
+            kind: "image",
+            ok: true,
+            requestBody: { prompt: "test" },
+            response: { data: [{ url: "https://cdn.example/a.png" }] },
+            status: 200,
+          }),
+        ),
+      },
       workshopAdaptersSave: { mutate: vi.fn(() => Promise.resolve({ ok: true })) },
     },
   }),
@@ -119,5 +131,31 @@ describe("模型适配预览/测试：基于已保存版本", () => {
     render(<ModelAdaptersView />);
     expect(screen.getByRole("button", { name: "预览请求体" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "测试适配器" })).toBeEnabled();
+  });
+});
+
+describe("模型适配切换模式：清空上一模式的预览/测试结果与样例响应", () => {
+  it("切到另一模式后旧测试结果与样例 JSON 不残留", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [
+        { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+        { mode: "I2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    const sampleInput = screen.getByLabelText("文生图 样例响应 JSON");
+    await user.click(sampleInput);
+    await user.paste('{"data":[{"url":"x"}]}');
+    await user.click(screen.getByRole("button", { name: "测试适配器" }));
+    expect(await screen.findByText(/测试通过/)).toBeInTheDocument();
+    const modeButton = document.querySelector<HTMLElement>('[data-mode="I2I"]');
+    expect(modeButton).not.toBeNull();
+    if (!modeButton) {
+      return;
+    }
+    await user.click(modeButton);
+    expect(screen.queryByText(/测试通过/)).toBeNull();
+    expect(screen.getByLabelText("图像编辑 样例响应 JSON")).toHaveValue("");
   });
 });
