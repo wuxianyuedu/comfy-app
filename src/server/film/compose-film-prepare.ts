@@ -110,12 +110,17 @@ async function logContinuityIssues(
   const continuity = continuityIssues({
     characters: production.characters,
     scenes: production.scenes,
-    shots: shots.map((shot) => ({
-      characterIds: readShotCharacterIds(shot.params),
-      dialogue: dialogueOfParams(shot.params) ?? undefined,
-      duration: shot.duration ?? undefined,
-      sceneId: shot.heading ?? undefined,
-    })),
+    shots: shots.map((shot) => {
+      const dialogue = dialogueOfParams(shot.params);
+      const duration = shot.duration;
+      const sceneId = shot.heading;
+      return {
+        characterIds: readShotCharacterIds(shot.params),
+        ...(dialogue === null ? {} : { dialogue }),
+        ...(duration === null ? {} : { duration }),
+        ...(sceneId === null ? {} : { sceneId }),
+      };
+    }),
   });
   await Promise.all(continuity.map((issue) => appendFilmLog(id, "warn", issue)));
 }
@@ -288,7 +293,7 @@ export async function renderNormalizedShots(args: {
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;
-  upscaleToTarget?: boolean;
+  upscaleToTarget?: boolean | undefined;
 }): Promise<string> {
   const { cwd, encodeProfile, film, id, interpolate, shots, size, tmpDir, upscaleToTarget } = args;
   const durations: Array<number> = [];

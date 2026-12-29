@@ -33,12 +33,12 @@ export type ComposeExecution = {
       }
     | null
     | undefined;
-  error?: string;
-  filmId?: string;
+  error?: string | undefined;
+  filmId?: string | undefined;
   missingShots: Array<ComposeMissingShot>;
-  outputPath?: string;
-  planPath?: string;
-  renderNote?: string;
+  outputPath?: string | undefined;
+  planPath?: string | undefined;
+  renderNote?: string | undefined;
   status: "failed" | "succeeded";
 };
 

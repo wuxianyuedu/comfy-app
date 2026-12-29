@@ -40,7 +40,7 @@ export type WorkflowListInput =
 
 type LocalRoots = ReturnType<typeof getLocalWorkflowRoots>;
 type WorkflowTemplateList = Awaited<ReturnType<typeof WorkflowTemplateRepositoryType.listForUser>>;
-export type RootedRow = WorkflowListRow & { sourceRoot: string | undefined };
+export type RootedRow = Omit<WorkflowListRow, "sourceRoot"> & { sourceRoot: string | undefined };
 
 function enabledWhereConditions(input: WorkflowListInput): Array<SQL> {
   if (input?.includeDisabled === true) {

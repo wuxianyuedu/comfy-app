@@ -199,11 +199,11 @@ async function resolveShotLipSync(input: {
 }
 
 type ShotGenerationResult = {
-  continuityNotice?: string;
-  lipSyncFallback?: string;
+  continuityNotice?: string | undefined;
+  lipSyncFallback?: string | undefined;
   taskId: string;
   via: "lipSync" | "i2v";
-  warnings?: Array<string>;
+  warnings?: Array<string> | undefined;
 };
 
 async function logShotNotices(

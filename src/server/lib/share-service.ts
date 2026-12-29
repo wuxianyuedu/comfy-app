@@ -62,11 +62,11 @@ export type CreateShareLinkInput = {
   headers: Headers;
   objectId: string;
   objectType: string;
-  origin?: string | null;
+  origin?: string | null | undefined;
   permission: string;
   recipient: string;
   userId: string;
-  watermark?: boolean;
+  watermark?: boolean | undefined;
 };
 
 /** 创建分享链接：校验对象归属与配置 → 落 shareLink 行 → 签发 HMAC 令牌 → 写 share_created 审计。 */

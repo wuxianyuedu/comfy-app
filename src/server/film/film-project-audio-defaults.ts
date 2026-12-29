@@ -30,8 +30,8 @@ export function resolveBgm(input: {
   bgmFadeIn?: number | undefined;
   bgmFadeOut?: number | undefined;
   bgmLoop?: boolean | undefined;
-  bgmName?: string | null;
-  bgmVolume?: number;
+  bgmName?: string | null | undefined;
+  bgmVolume?: number | undefined;
 }) {
   const settings = normalizeBgmSettings({
     volume: input.bgmVolume,

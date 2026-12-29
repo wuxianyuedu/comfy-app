@@ -360,9 +360,9 @@ const sentryAuthToken = process.env["SENTRY_AUTH_TOKEN"];
 const sentryUploadEnabled = Boolean(sentryAuthToken);
 
 export default withSentryConfig(config, {
-  org: process.env["SENTRY_ORG"] || "readimpact",
-  project: process.env["SENTRY_PROJECT"] || "comfy-app-t3",
-  authToken: sentryAuthToken,
+  org: process.env.SENTRY_ORG || "readimpact",
+  project: process.env.SENTRY_PROJECT || "comfy-app-t3",
+  ...(sentryAuthToken === undefined ? {} : { authToken: sentryAuthToken }),
   /* release 取 git sha（SDK 默认 getGitRevision()）；关闭自动 create release 以免
    * 无 token 时发请求，有 token 时才创建。 */
   release: { create: sentryUploadEnabled },

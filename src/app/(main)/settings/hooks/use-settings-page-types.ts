@@ -19,14 +19,14 @@ export type Settings = {
   /** 查看绑定到本地文件的工作流时，是否自动把磁盘最新内容同步回库（默认 false=手动，更新入口是「同步」按钮）。 */
   autoSyncLocalWorkflow: boolean;
   /** 代码成片的 Blender 可执行文件（用户自备；留空退回环境变量 COMFYAPP_BLENDER）。 */
-  blenderPath?: string;
+  blenderPath?: string | undefined;
   /** comfy-cli 的 Python 解释器（桌包不随包 Python，用户自备后在这里指路径）。 */
   /** 关闭主窗后保留后台运行（托盘图标保留；默认 false=关窗即退出）。 */
   closeKeepTray: boolean;
   comfyCliPython: string;
   comfyuiAutoStart: boolean;
   /** 出图进程的 CPU 档位（ISSUE #1959）；缺值按环境默认（见 `~/lib/comfyui/cpu-limit`）。 */
-  comfyuiCpuLimit?: CpuLimitMode;
+  comfyuiCpuLimit?: CpuLimitMode | undefined;
   comfyuiExtraArgs: string;
   comfyuiPath: string;
   /** ComfyUI 监听端口；0 = 默认 8188（启动时按需显式传 --port）。 */
@@ -65,9 +65,9 @@ export type QueryLlmConfig = Omit<
   /** 混合清单：字符串 = 本地候选，对象 = 远端独立模型。 */
   extraModels: Array<string | RemoteModelEntry>;
   /** 下发形状不含该栏（它是草稿侧拆出来的），容错为可选。 */
-  localCandidates?: Array<string>;
+  localCandidates?: Array<string> | undefined;
   /** 服务端可能下发 null（表示「未配置覆盖」），草稿层归一为 undefined。 */
-  temperatureByTask?: Record<TaskType, number> | null;
+  temperatureByTask?: Record<TaskType, number> | null | undefined;
 };
 
 export type Section =
@@ -118,7 +118,7 @@ export type SettingsPageController = {
     /** 最近一次检测/安装的可读结果或提示。 */
     message: string | null;
     /** 下载进度（bytes，total 可能为空），installing 时非空。 */
-    progress: { downloaded: number; total?: number } | null;
+    progress: { downloaded: number; total?: number | undefined } | null;
     /** 可用的远端版本号（available 时非空）。 */
     version: string | null;
   };

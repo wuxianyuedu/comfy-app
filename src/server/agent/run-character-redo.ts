@@ -29,8 +29,8 @@ type CharacterRedoPatch = {
   appearance?: string | undefined;
   costume?: string | undefined;
   name?: string | undefined;
-  personality?: string;
-  temperament?: string;
+  personality?: string | undefined;
+  temperament?: string | undefined;
 };
 
 const CHARACTER_REDO_SCHEMA = z.object({
@@ -170,10 +170,11 @@ function nextRunAfterTextRedo(
   const attempts = aiRetry
     ? { ...run.characterReviewAttempts, [characterId]: previousAttempts + 1 }
     : omitKey(run.characterReviewAttempts, characterId);
+  const characterThreeViewsDone = visualChanged ? false : run.characterThreeViewsDone;
   const base: ProductionRun = {
     ...run,
     characterRefsDone: false,
-    characterThreeViewsDone: visualChanged ? false : run.characterThreeViewsDone,
+    ...(characterThreeViewsDone === undefined ? {} : { characterThreeViewsDone }),
     characterReviewAttempts: attempts,
     failedCharacterReviewRev: omitKey(run.failedCharacterReviewRev, characterId),
     unreviewedCharacterIds: run.unreviewedCharacterIds.filter((id) => id !== characterId),

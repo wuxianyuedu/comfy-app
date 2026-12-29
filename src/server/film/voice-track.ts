@@ -8,10 +8,10 @@ import { fixed } from "~/lib/number-format";
 
 /** 声音绑定：音色 / 方言 / 语速；顺序按字典排（perfectionist）。 */
 export type VoiceBinding = {
-  dialect?: string;
-  language?: string;
-  speed?: number;
-  timbre?: string;
+  dialect?: string | undefined;
+  language?: string | undefined;
+  speed?: number | undefined;
+  timbre?: string | undefined;
 };
 
 /** 一条逐镜对白音轨：文件地址与在成片中的起始秒数。 */
@@ -241,15 +241,15 @@ function appendMixFilters(
  */
 export function buildDialogueMixArgs(opts: {
   bgm?: string | undefined;
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
   /** BGM 是否循环铺满成片（默认 false；成片设置默认开启）。 */
-  bgmLoop?: boolean;
-  bgmVolume?: number;
+  bgmLoop?: boolean | undefined;
+  bgmVolume?: number | undefined;
   dialogueTracks: ReadonlyArray<DialogueTrack>;
   ducking?: boolean | undefined;
   /** 成片总时长（秒），用于 BGM 淡出起点。 */
-  duration?: number;
+  duration?: number | undefined;
   /** 混音后过 EBU 响度 loudnorm；默认 true。 */
   loudnorm?: boolean | undefined;
   output: string;

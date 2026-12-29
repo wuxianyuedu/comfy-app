@@ -71,7 +71,7 @@ type CreateInput = {
   name?: string | undefined;
   raw?: unknown;
   sourcePath?: string | undefined;
-  taskType?: string;
+  taskType?: string | undefined;
 };
 
 /** create 的统一返回形状：本地导入带来源信息，粘贴 JSON 仅落库，故 `format`/`source`/`sourcePath` 可选。 */
@@ -100,9 +100,9 @@ function localImportResult(
     taskType: row.taskType,
     paramMap: row.paramMap,
     format: imported.format,
-    sourcePath: imported.sourcePath,
+    ...(imported.sourcePath === undefined ? {} : { sourcePath: imported.sourcePath }),
     source: imported.sourcePath ? "disk" : "cloud",
-    warnings,
+    ...(warnings === undefined ? {} : { warnings }),
     hasPositions: !!positions,
   };
 }
@@ -215,7 +215,7 @@ async function createRawImport(body: CreateInput, userId: string): Promise<Creat
     name: tpl.name,
     taskType: tpl.taskType,
     paramMap: tpl.paramMap,
-    warnings: parsed.warnings.length ? parsed.warnings : undefined,
+    ...(parsed.warnings.length ? { warnings: parsed.warnings } : {}),
     hasPositions: !!parsed.positions,
   };
 }

@@ -74,7 +74,6 @@ async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): 
       codefilm: createHttpCodeFilmExecutor(APP_URL),
     });
     const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
     res.on("close", () => {

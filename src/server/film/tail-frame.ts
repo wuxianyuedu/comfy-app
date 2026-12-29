@@ -128,9 +128,9 @@ export function relaySourceIsPending(shot: Pick<RelaySourceShot, "status">): boo
 
 export type TailFrameResolution = {
   clipUrl?: string | undefined;
-  continuityNotice?: string;
-  pending?: boolean;
-  sourceId?: string;
+  continuityNotice?: string | undefined;
+  pending?: boolean | undefined;
+  sourceId?: string | undefined;
 };
 
 export type ResolveTailFrameInput = {
@@ -138,9 +138,9 @@ export type ResolveTailFrameInput = {
   currentShotRowId?: string | null | undefined;
   filmId?: string | null | undefined;
   params: unknown;
-  pollMs?: number;
-  timeoutMs?: number;
-  wait?: boolean;
+  pollMs?: number | undefined;
+  timeoutMs?: number | undefined;
+  wait?: boolean | undefined;
 };
 
 function parseRelayParams(params: Record<string, unknown>): {

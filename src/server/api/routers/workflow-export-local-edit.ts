@@ -74,7 +74,7 @@ export async function findLocalConflicts(userId: string, id: string) {
 /** 在线行一键转本地：落盘 + 导入 + 建/更新本地行；调用方包 `workflowUpdateMutex`。 */
 export async function runExportForLocalEdit(args: {
   id: string;
-  mode?: LocalEditConflictMode;
+  mode?: LocalEditConflictMode | undefined;
   userId: string;
 }) {
   return localConversionMutex.run(async () => {

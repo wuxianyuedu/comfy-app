@@ -3,8 +3,8 @@ import { skillRepository } from "~/lib/core/repository";
 
 export type StyleInput = {
   negativeExtra?: string | null | undefined;
-  styleSlug?: string | null;
-  visualBible?: string | null;
+  styleSlug?: string | null | undefined;
+  visualBible?: string | null | undefined;
 };
 
 /** 风格锚（skill slug）→ 提示词 / 负面；查不到只保留 slug 不报错。 */

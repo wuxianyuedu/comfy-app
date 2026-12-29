@@ -114,7 +114,7 @@ function makeMedia() {
       }),
     ),
     submitCompose: vi.fn(() => Promise.resolve({ status: "submitted" as const, taskId: "c1" })),
-    submitShotImage: vi.fn((input: { shotId?: string }) =>
+    submitShotImage: vi.fn((input: { shotId?: string | undefined }) =>
       Promise.resolve(
         input.shotId === "boom"
           ? { error: "提交炸了", status: "failed" as const }

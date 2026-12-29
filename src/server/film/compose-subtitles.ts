@@ -81,8 +81,8 @@ export function buildSubtitleArtifacts(
     return {
       dialogue: dialogueOfParams(shot.params),
       duration: timing.duration,
-      start: starts[index],
-      words,
+      ...(starts[index] === undefined ? {} : { start: starts[index] }),
+      ...(words === undefined ? {} : { words }),
     };
   });
   const hasDialogue = sourceShots.some((shot) => (shot.dialogue ?? "").trim() !== "");

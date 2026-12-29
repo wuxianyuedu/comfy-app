@@ -281,8 +281,8 @@ function buildInto(
     const inputs: Array<PortSpec> = (n.inputs ?? []).map((input) => ({
       name: input.name,
       type: input.type,
-      widget: isFieldType(input.widget) ? input.widget : undefined,
-      options: input.options ?? undefined,
+      ...(isFieldType(input.widget) ? { widget: input.widget } : {}),
+      ...(input.options === null || input.options === undefined ? {} : { options: input.options }),
       default: input.default,
       required: input.required === true,
     }));
@@ -302,7 +302,9 @@ function buildInto(
       // （纯前端节点，后端不执行）是**两个不同概念**，此处必须分开。
       outputNode: n.outputNode === true,
       frontendOnly: n.frontend_only === true,
-      description: n.description ?? undefined,
+      ...(n.description === null || n.description === undefined
+        ? {}
+        : { description: n.description }),
       width: 240,
       height: 90,
       inputsSpec: inputs,

@@ -27,21 +27,21 @@ export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields"
 export type ChangeRequestRow = typeof changeRequest.$inferSelect;
 export type AuditLogRow = typeof auditLog.$inferSelect;
 export type ProposeChangeInput = {
-  actorId?: string | null;
+  actorId?: string | null | undefined;
   actorType: AuditActorType;
   /** 仅显式 auto 审批策略可用：提案与审批同一调用内完成，仍各留一条审计。 */
-  autoApprove?: boolean;
-  autoDecidedBy?: string;
+  autoApprove?: boolean | undefined;
+  autoDecidedBy?: string | undefined;
   ip?: string | undefined;
   patch: ContentPatch;
   projectId: string;
   reason: string;
-  runId?: string | null;
+  runId?: string | null | undefined;
   userId: string;
 };
 
 export type DecisionInput = {
-  actorType?: AuditActorType;
+  actorType?: AuditActorType | undefined;
   decidedBy: string;
   decision: "approve" | "reject";
   ip?: string | undefined;
@@ -321,8 +321,8 @@ export async function listChangeRequestsWith(
     actorType?: AuditActorType | undefined;
     limit?: number | undefined;
     projectId?: string | undefined;
-    runId?: string;
-    status?: ChangeRequestStatus;
+    runId?: string | undefined;
+    status?: ChangeRequestStatus | undefined;
     userId: string;
   },
 ): Promise<Array<ChangeRequestRow>> {
@@ -371,10 +371,10 @@ export type AuditRecordFilters = {
   actorType?: AuditActorType | undefined;
   event?: string | undefined;
   limit?: number | undefined;
-  objectId?: string;
-  objectType?: string;
-  projectId?: string;
-  runId?: string;
+  objectId?: string | undefined;
+  objectType?: string | undefined;
+  projectId?: string | undefined;
+  runId?: string | undefined;
   userId: string;
 };
 

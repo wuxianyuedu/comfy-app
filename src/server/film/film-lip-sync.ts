@@ -47,7 +47,7 @@ export async function listLipSyncWorkflowOptions(
 export type FilmLipSyncResolution = {
   source: "film" | "global" | "none";
   template: unknown;
-  warning?: string;
+  warning?: string | undefined;
   workflowId: string;
 };
 

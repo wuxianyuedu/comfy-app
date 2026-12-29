@@ -21,7 +21,7 @@ export type ShareAccessResult =
       message: string;
       ok: false;
       reason: string;
-      record?: ShareLinkRow;
+      record?: ShareLinkRow | undefined;
       status: number;
     };
 

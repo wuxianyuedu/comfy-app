@@ -25,7 +25,7 @@ export type LipSyncVideoTaskInput = {
   imageName: string;
   negative?: string | undefined;
   /** 随镜头落的其它执行参数（frames / fps / duration / size…），供监看算时长。 */
-  params?: Record<string, unknown>;
+  params?: Record<string, unknown> | undefined;
   projectId?: string | null | undefined;
   prompt: string;
   shotId?: string | null | undefined;

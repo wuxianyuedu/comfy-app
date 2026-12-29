@@ -59,7 +59,7 @@ export function referencePlanOf(input: {
 }
 
 export function seedOfShot(
-  shot: { sceneHeading?: string | undefined; sceneId?: string },
+  shot: { sceneHeading?: string | undefined; sceneId?: string | undefined },
   params: Record<string, unknown>,
   characterIds: ReadonlyArray<string>,
 ): number {
@@ -100,9 +100,8 @@ export async function resolveRelayInput(opts: {
   currentShotRowId?: string | null | undefined;
   filmId?: string | null | undefined;
   params: Record<string, unknown>;
-}): Promise<{ notice?: string; tailFrameUrl?: string }> {
-  const coverageFrom =
-    typeof opts.params["coverageFrom"] === "string" ? opts.params["coverageFrom"] : "";
+}): Promise<{ notice?: string | undefined; tailFrameUrl?: string | undefined }> {
+  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
   if (coverageFrom !== "") {
     const tail = await extractTailFrameUrl(coverageFrom);
     return tail === null ? {} : { tailFrameUrl: tail };
@@ -161,9 +160,9 @@ export async function synthesizeFirstFrameForShot(opts: {
   loras?: ReadonlyArray<CharacterLora> | undefined;
   referenceAnnotation: string;
   referenceImages: ReadonlyArray<string>;
-  relay: { notice?: string; tailFrameUrl?: string };
+  relay: { notice?: string | undefined; tailFrameUrl?: string | undefined };
   seed: number;
-  shot: { negative?: string | null; prompt: string };
+  shot: { negative?: string | null | undefined; prompt: string };
   size: Parameters<typeof synthesizeFirstFrame>[0]["size"];
   userId: string;
 }): Promise<{

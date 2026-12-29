@@ -41,7 +41,7 @@ import { compileFilmShotPrompt, resolveVideoPromptDialect } from "./film-prompt-
 import { coverageClipUrlOf } from "./film-shot-links";
 
 import { appendFilmLog } from "./film-log";
-import { planScriptStoryboard } from "./film-script-storyboard";
+import { coverageOrderInputOf, planScriptStoryboard } from "./film-script-storyboard";
 import type { CreateFilmInput, FilmShotInput, ProjectFilmRow } from "./film-types";
 import { resolveVoice, ttsParamsOf } from "./voice-track";
 import * as audio from "./film-project-audio-defaults";
@@ -124,27 +124,27 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
 }
 
 type PersistFilmArgs = {
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
-  bgmLoop?: boolean;
-  bgmName?: string | null;
-  bgmVolume?: number;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
+  bgmLoop?: boolean | undefined;
+  bgmName?: string | null | undefined;
+  bgmVolume?: number | undefined;
   fps: number;
   framesPerShot: number;
   imageWorkflowId: string;
-  lipSyncWorkflowId?: string | null;
-  projectId?: string | null;
+  lipSyncWorkflowId?: string | null | undefined;
+  projectId?: string | null | undefined;
   script: string;
   shotInputs: Array<FilmShotInput>;
   sizeSpec: unknown;
-  styleSlug?: string | null;
+  styleSlug?: string | null | undefined;
   subtitleOn: boolean;
   title: string;
-  ttsWorkflowId?: string | null;
+  ttsWorkflowId?: string | null | undefined;
   type: string;
   userId: string;
   videoWorkflowId: string;
-  wordSubtitleOn?: boolean;
+  wordSubtitleOn?: boolean | undefined;
 };
 
 /** 落库一份成片 + 其镜头行。`createFilm`（剧本自解析）与 `createFilmFromProject`
@@ -291,42 +291,42 @@ export async function createFilm(input: CreateFilmInput) {
 }
 
 export type CreateFilmFromProjectInput = {
-  bgmFadeIn?: number;
-  bgmFadeOut?: number;
-  bgmLoop?: boolean;
-  bgmName?: string | null;
-  bgmVolume?: number;
-  fps?: number;
-  framesPerShot?: number;
+  bgmFadeIn?: number | undefined;
+  bgmFadeOut?: number | undefined;
+  bgmLoop?: boolean | undefined;
+  bgmName?: string | null | undefined;
+  bgmVolume?: number | undefined;
+  fps?: number | undefined;
+  framesPerShot?: number | undefined;
   /** 文生视频镜头合成首帧用的图类工作流 id。 */
-  imageWorkflowId?: string | null;
+  imageWorkflowId?: string | null | undefined;
   /** 影片级口型工作流 id（工作流库）；缺省回落项目默认 / 全局配置。 */
-  lipSyncWorkflowId?: string | null;
+  lipSyncWorkflowId?: string | null | undefined;
   /** 额外的镜头级负面清单；与项目视觉圣经的 negativeExtra 按传入优先。 */
-  negativeExtra?: string;
+  negativeExtra?: string | undefined;
   /** 统一项目 id（proj_*）；镜头取自该项目的 production.shots。 */
   projectId: string;
   /** 模型提示词方言（显式覆盖；缺省取视频工作流声明 / 按视频任务推断）。 */
-  promptDialect?: PromptDialect;
+  promptDialect?: PromptDialect | undefined;
   /** 只生成指定镜头（逐镜 retake）：缺省 = 全部镜头。 */
-  shotIds?: Array<string>;
+  shotIds?: Array<string> | undefined;
   size?: unknown;
   /** 风格锚 slug（skill 模板）：并入逐镜提示词并落影片 styleSlug。 */
-  styleSlug?: string | null;
-  subtitleOn?: boolean;
-  title?: string;
+  styleSlug?: string | null | undefined;
+  subtitleOn?: boolean | undefined;
+  title?: string | undefined;
   /** 逐镜对白用的 T2S 工作流 id。 */
-  ttsWorkflowId?: string | null;
-  type?: string;
+  ttsWorkflowId?: string | null | undefined;
+  type?: string | undefined;
   userId: string;
   /** 逐镜生成用的工作流库视频工作流 id（本地链路唯一来源）。 */
-  videoWorkflowId?: string | null;
+  videoWorkflowId?: string | null | undefined;
   /** 视觉圣经；缺省沿用 production.visualBible（会话 meta 写的同一列）。 */
-  visualBible?: string;
+  visualBible?: string | undefined;
   /** 词级字幕开关（ISSUE #5277）。 */
-  wordSubtitleOn?: boolean;
+  wordSubtitleOn?: boolean | undefined;
   /** 选型来源（ISSUE #5278）。 */
-  workflowSource?: SelectionSource;
+  workflowSource?: SelectionSource | undefined;
 };
 
 /** 组装建片持久化入参（缺省值集中于此，避免主流程圈复杂度超阈）。 */
@@ -451,7 +451,7 @@ export async function createFilmFromProject(
 
   /* 覆盖顺序（ISSUE #5297）：基础动作必须先于覆盖镜；顺序不对只记 warn，
    * 让用户能看见「先生成基础动作再补机位」的口径，不阻断建片。 */
-  for (const issue of coverageOrderIssues(shots)) {
+  for (const issue of coverageOrderIssues(coverageOrderInputOf(shots))) {
     logger.warn(`[film] ${issue}`);
   }
 

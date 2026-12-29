@@ -10,14 +10,14 @@ import type { CharacterLora } from "~/lib/workshop/character-loras";
 import type { SizeSpec } from "~/lib/media/size-presets";
 
 export async function generateShotPreview(opts: {
-  loras?: ReadonlyArray<CharacterLora>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   negative?: string | undefined;
   projectId: string;
   prompt: string;
-  referenceImages?: Array<string>;
+  referenceImages?: Array<string> | undefined;
   seed: number;
   /** 正式图目标画幅：草图沿用同一比例，只把清晰度压到 0.25M。 */
-  size?: SizeSpec | null;
+  size?: SizeSpec | null | undefined;
   userId: string;
   workflowId: string;
 }): Promise<string | null> {

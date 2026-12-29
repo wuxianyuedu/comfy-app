@@ -3,22 +3,24 @@ import type { FilmAudit } from "./film-audit";
 
 export type WorkshopComposeInput = {
   /** 音画配置：会话级 BGM / 字幕设置与 compose_final 的音频覆写合并后的结果。 */
-  audio?: {
-    bgmDucking?: boolean;
-    bgmName?: string | null;
-    bgmVolume?: number;
-    dialogue?: boolean;
-    loudnorm?: boolean;
-    subtitleOn?: boolean;
-    ttsWorkflowId?: string | null;
-    wordSubtitleOn?: boolean;
-  };
+  audio?:
+    | {
+        bgmDucking?: boolean | undefined;
+        bgmName?: string | null | undefined;
+        bgmVolume?: number | undefined;
+        dialogue?: boolean | undefined;
+        loudnorm?: boolean | undefined;
+        subtitleOn?: boolean | undefined;
+        ttsWorkflowId?: string | null | undefined;
+        wordSubtitleOn?: boolean | undefined;
+      }
+    | undefined;
   encodeProfile?: FilmEncodeProfileId | undefined;
   fps?: number | undefined;
   interpolate?: boolean | undefined;
   resolution?: string | undefined;
-  strict?: boolean;
-  title?: string;
+  strict?: boolean | undefined;
+  title?: string | undefined;
 };
 
 export type WorkshopMissingShot = {
@@ -30,11 +32,11 @@ export type WorkshopMissingShot = {
 export type WorkshopComposeOutcome = {
   /** 成片观感自检读数：黑帧 / 冻结 / 静音秒数，随成片回包。 */
   audit?: FilmAudit | null | undefined;
-  error?: string;
-  filmId?: string;
+  error?: string | undefined;
+  filmId?: string | undefined;
   missingShots: Array<WorkshopMissingShot>;
-  outputPath?: string;
+  outputPath?: string | undefined;
   planPath: string;
-  renderNote?: string;
+  renderNote?: string | undefined;
   status: "failed" | "succeeded";
 };

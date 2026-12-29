@@ -22,12 +22,12 @@ function escapeFilter(s: string): string {
  *  其余镜头保持硬切；`duration` 用来把淡出起点钳在本镜时长内。 */
 export function buildSegmentVf(opts: {
   duration: number;
-  fadeIn?: number;
-  fadeOut?: number;
+  fadeIn?: number | undefined;
+  fadeOut?: number | undefined;
   fps: number;
   height: number;
   /** 交付前放大：缩放到目标分辨率时用 lanczos 高质量重采样。 */
-  highQualityScale?: boolean;
+  highQualityScale?: boolean | undefined;
   /** 显式要求运动插帧时才走 minterpolate；默认 fps 滤镜做帧保持（动漫一拍二 / 一拍三节奏）。 */
   interpolate?: boolean | undefined;
   width: number;
@@ -117,11 +117,11 @@ export function buildNormalizeArgs(opts: {
   /** 编码档：缺省母版档（-crf 17 -preset slow），review 为审片档。 */
   encodeProfile?: FilmEncodeProfileId | undefined;
   /** 字幕样式（libass force_style）；空串 / 缺省 = 只烧字幕不覆盖样式。 */
-  forceStyle?: string;
+  forceStyle?: string | undefined;
   out: string;
   srtPath: string | null;
   /** 选段起点秒（ISSUE #5299）：0 = 整段从头；非 0 时在 `-i` 前 `-ss` 定位。 */
-  start?: number;
+  start?: number | undefined;
   vf: string;
 }): Array<string> {
   const { clip, vf, dur, out, srtPath, start, forceStyle, encodeProfile } = opts;

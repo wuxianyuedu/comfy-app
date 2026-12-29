@@ -24,10 +24,10 @@ import {
 
 import { parseProjectType } from "~/lib/workshop/project-type";
 import { characterListInputSchema, shotListInputSchema } from "~/lib/workshop/write-input";
-import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
+
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { fieldWarningsOfShots, storyboardWriteQuality } from "./workshop-storyboard-gate";
 import {
   registerRunAnalysisTools,
   registerWorkshopComposeTool,
@@ -241,7 +241,7 @@ function registerWriteContentTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(built.shots) ? built.shots : [];
-      const quality = storyboardWriteQuality(session, shots, storyboardFieldWarnings(shots));
+      const quality = storyboardWriteQuality(session, shots);
       return json({ ...built, quality });
     }),
   );
@@ -270,7 +270,7 @@ function registerStoryboardWriteTool(
     },
     async (args) => {
       /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn，并随回包返回。 */
-      const fieldWarnings = storyboardFieldWarnings(args.shots);
+      const fieldWarnings = fieldWarningsOfShots(args.shots);
       if (fieldWarnings.length > 0) {
         logger.warn(`workshop_set_storyboard 字段联动提示：${fieldWarnings.join("；")}`);
       }

@@ -194,7 +194,7 @@ import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc
 
 const createCaller = createCallerFactory(llmRouter);
 const tdb: TestDb = getTestDb();
-const caller = (signal?: AbortSignal) => createCaller(makeCtx(), { signal });
+const caller = (signal?: AbortSignal) => createCaller(makeCtx(), signal ? { signal } : {});
 
 /** upsertSingleton 的最小回执行：测试只消费 provider / apiKey 派生的脱敏视图与调用账。 */
 const upsertedConfig = {

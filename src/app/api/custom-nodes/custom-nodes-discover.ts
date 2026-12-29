@@ -126,7 +126,7 @@ export async function runDiscoverStreaming(
      * 「0 个包」降级，后续父目录照常扫——此前进程卡住时整条流永久挂着。 */
     const guard = createStreamChildGuard({
       label: `自定义节点探测（${parent}）`,
-      signal,
+      ...(signal === undefined ? {} : { signal }),
       onGiveUp: (reason) => {
         if (progress.resolved) {
           return;

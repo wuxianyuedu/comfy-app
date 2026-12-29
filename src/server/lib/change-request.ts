@@ -61,7 +61,7 @@ export async function writeAiContentPatch(input: {
 }
 
 export async function proposeHumanChange(input: {
-  ip?: string;
+  ip?: string | undefined;
   patch: ContentPatch;
   projectId: string;
   reason: string;
@@ -89,7 +89,7 @@ export async function proposeHumanChange(input: {
 export async function decideChangeRequest(input: {
   decidedBy: string;
   decision: "approve" | "reject";
-  ip?: string;
+  ip?: string | undefined;
   note?: string | undefined;
   requestId: string;
   userId: string;
@@ -112,7 +112,7 @@ export async function listChangeRequests(filters: {
   limit?: number | undefined;
   projectId?: string | undefined;
   runId?: string | undefined;
-  status?: ChangeRequestStatus;
+  status?: ChangeRequestStatus | undefined;
   userId: string;
 }): Promise<Array<ChangeRequestRow>> {
   return listChangeRequestsWith(db, filters);

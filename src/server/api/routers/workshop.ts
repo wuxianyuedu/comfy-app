@@ -7,7 +7,7 @@ import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
-import { runStartBudgetShape } from "./run-start-input";
+import { compactRunStartInput, runStartBudgetShape } from "./run-start-input";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
 const sizeArgs = z
@@ -314,7 +314,7 @@ export const workshopRouter = createTRPCRouter({
     )
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
-      return media.startRun(input);
+      return media.startRun({ ...compactRunStartInput(input), sessionId: input.sessionId });
     }),
 
   listVoices: authedProcedure

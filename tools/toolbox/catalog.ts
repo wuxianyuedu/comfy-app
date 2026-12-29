@@ -25,7 +25,7 @@ export type ToolPlatform = "all" | "win32";
 
 export type ToolEntry = {
   /** 文件头声明的跨平台等价命令（有就显示）。 */
-  altCommand?: string;
+  altCommand?: string | undefined;
   /** 可直接交给 parseConsoleLine 的命令行。 */
   command: string;
   danger: boolean;

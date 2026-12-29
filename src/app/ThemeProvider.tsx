@@ -7,10 +7,13 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import type { ComponentProps } from "react";
+import type { OmitOwnProps } from "~/lib/dom-props";
 
-type ThemeProviderProps = ComponentProps<typeof NextThemesProvider>;
+type ThemeProviderProps = OmitOwnProps<ComponentProps<typeof NextThemesProvider>, "nonce"> & {
+  nonce?: string | undefined;
+};
 
-export const ThemeProvider = ({ children, ...props }: ThemeProviderProps) => {
+export const ThemeProvider = ({ children, nonce, ...props }: ThemeProviderProps) => {
   return (
     <NextThemesProvider
       attribute="class"
@@ -18,6 +21,7 @@ export const ThemeProvider = ({ children, ...props }: ThemeProviderProps) => {
       enableSystem={false}
       storageKey="theme"
       {...props}
+      {...(nonce === undefined ? {} : { nonce })}
     >
       {children}
     </NextThemesProvider>

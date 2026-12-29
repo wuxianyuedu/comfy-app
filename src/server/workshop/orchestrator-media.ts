@@ -19,18 +19,18 @@ import { getSession, updateState } from "./repository";
 
 export type GenerateImageInput = {
   /** @deprecated 媒体链路已统一到应用任务系统，保留字段仅为兼容旧调用。 */
-  channel?: "api" | "comfyui";
-  characterId?: string;
-  force?: boolean;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  referenceImages?: Array<string>;
-  referenceRoles?: Array<string>;
+  channel?: "api" | "comfyui" | undefined;
+  characterId?: string | undefined;
+  force?: boolean | undefined;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  referenceImages?: Array<string> | undefined;
+  referenceRoles?: Array<string> | undefined;
   seed?: number | undefined;
-  shotId?: string;
-  size?: SizeSpec;
-  workflowId?: string;
+  shotId?: string | undefined;
+  size?: SizeSpec | undefined;
+  workflowId?: string | undefined;
 };
 
 export type GenerateImageResult = {
@@ -53,14 +53,14 @@ export type SubmitVideoInput = {
   force?: boolean | undefined;
   fps?: number | undefined;
   frames?: number | undefined;
-  negative?: string;
-  prompt?: string;
-  promptDialect?: PromptDialect;
-  seed?: number;
+  negative?: string | undefined;
+  prompt?: string | undefined;
+  promptDialect?: PromptDialect | undefined;
+  seed?: number | undefined;
   shotId: string;
-  size?: SizeSpec;
-  useFirstFrame?: boolean;
-  useLipSync?: boolean;
+  size?: SizeSpec | undefined;
+  useFirstFrame?: boolean | undefined;
+  useLipSync?: boolean | undefined;
 };
 
 export type SubmitVideoResult = {

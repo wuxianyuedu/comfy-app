@@ -141,6 +141,7 @@ export async function upsertDraft(
     characters: parseJsonColumn("workshopDraft.characters", draft.characters, id),
     shots: parseJsonColumn("workshopDraft.shots", draft.shots, id),
   };
+  const visibleWhere = draftVisibleTo(userId);
   await workshopDb
     .insert(workshopDraft)
     .values(insertRow)
@@ -149,7 +150,7 @@ export async function upsertDraft(
       /* 归属守卫：只更新无主行或本人行，他人的草稿不动——
        * where 不命中 ⇒ 本语句零行更新、不报错。set 里的 userId 因此只可能
        * 是「无主行被认领」或「本人行原值回写」，不会把他人草稿接管成调用方。 */
-      where: draftVisibleTo(userId),
+      ...(visibleWhere === undefined ? {} : { where: visibleWhere }),
       // update 分支：只改内容列（id / createdAt 不动）。
       set: {
         userId: insertRow.userId,

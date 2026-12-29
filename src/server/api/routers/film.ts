@@ -88,11 +88,12 @@ export const filmRouter = createTRPCRouter({
           { duration: shot.duration, params },
           { fps: film.fps, framesPerShot: film.framesPerShot },
         );
+        const words =
+          film.wordSubtitleOn === false ? undefined : (wordTimingsOfParams(params) ?? undefined);
         return {
           dialogue: dialogueOfParams(params),
           duration,
-          words:
-            film.wordSubtitleOn === false ? undefined : (wordTimingsOfParams(params) ?? undefined),
+          ...(words === undefined ? {} : { words }),
         };
       });
       return {
