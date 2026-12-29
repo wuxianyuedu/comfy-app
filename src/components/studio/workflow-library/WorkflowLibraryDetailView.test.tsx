@@ -6,6 +6,9 @@
  * 的跳转信号 —— `requestModelTestOpen` 记一次 pending 并广播 `workspace:navigate`）
  * 与页面上有没有出现原因提示。三条本地判据本身在 `model-test-open-target`。
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
@@ -222,5 +225,16 @@ describe("工作流库详情「测试」：本地能判的原因就地提示、�
     rerender(<WorkflowLibraryDetailView controller={controllerFor(other)} />);
 
     expect(screen.queryByTestId("model-test-open-notice")).toBeNull();
+  });
+});
+
+describe("接线形状：详情视图把「测试」接成「请求打开测试模型并选中本条」", () => {
+  it("本地前置校验与跳转请求都在同一条链上（判据不藏在条件里）", () => {
+    /* 上一条读源码的断言原本在 WorkflowLibraryLayout.test.tsx（那一份已到文件长度
+     * 棘轮上限、不得增长），判据搬到这里 —— 形状与语义一字未改。 */
+    const src = readFileSync(path.resolve(__dirname, "WorkflowLibraryDetailView.tsx"), "utf8");
+    expect(src).toContain("requestModelTestOpen(workflow.id");
+    expect(src).toContain("onTest={testTarget}");
+    expect(src).toContain("modelTestPrecheckForWorkflow(");
   });
 });
