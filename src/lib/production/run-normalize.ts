@@ -107,6 +107,16 @@ export type ProductionRun = RunFilmOptions & {
   stage: ProductionStage;
   status: RunStatus;
   /**
+   * 分镜文本评审通过（pass=true）的镜头 rev 快照：出图后 `review_shots` 可据此跳过重复文本评审，
+   * 只做视觉评审；改写过的提示词不记在这里，出图后仍会复评新提示词的文本质量。
+   */
+  storyboardPassedRev: Record<string, number>;
+  /**
+   * 出图前文本评审已收口的镜头 rev 快照（通过或已按意见改写提示词）：rev 变大则重新纳入
+   * `review_storyboard`，避免在生图前反复评审同一版提示词。
+   */
+  storyboardReviewedRev: Record<string, number>;
+  /**
    * 分镜联动：上次规划分镜时的剧本指纹。与当前不等 → 剧本在分镜之后变过
    * （AI 改写定稿 / 人手改）→ 重排分镜，让下游真的吃到新剧本（仅 autoReview 生效）。
    */
@@ -250,6 +260,8 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   scriptReviewDigest: "",
   scriptReviewAttempts: 0,
   scriptRevisionPending: false,
+  storyboardPassedRev: {},
+  storyboardReviewedRev: {},
   storyboardScriptDigest: "",
   liveActivity: null,
   log: [],
@@ -312,6 +324,8 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     scriptReviewDigest: stringOr(obj["scriptReviewDigest"]),
     scriptReviewAttempts: parseNonNegativeInt(obj["scriptReviewAttempts"]),
     scriptRevisionPending: obj["scriptRevisionPending"] === true,
+    storyboardPassedRev: parseRevMap(obj["storyboardPassedRev"]),
+    storyboardReviewedRev: parseRevMap(obj["storyboardReviewedRev"]),
     storyboardScriptDigest: stringOr(obj["storyboardScriptDigest"]),
     liveActivity,
     log: parseRunLog(obj["log"]),

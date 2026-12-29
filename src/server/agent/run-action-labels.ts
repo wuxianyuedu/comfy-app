@@ -9,6 +9,7 @@ const STATIC_ACTION_LABELS: Record<string, string> = {
   render_character_refs: "生成角色定妆照",
   render_character_three_views: "生成角色三视图",
   plan_storyboard: "规划分镜",
+  review_storyboard: "出图前文本评审",
   render_images: "逐镜生图",
   review_shots: "逐镜评审",
   render_videos: "逐镜生成视频",
@@ -37,6 +38,7 @@ export function actionLabel(action: RunAction): string {
   if (
     action.kind === "render_images" ||
     action.kind === "review_shots" ||
+    action.kind === "review_storyboard" ||
     action.kind === "render_videos" ||
     action.kind === "review_videos"
   ) {

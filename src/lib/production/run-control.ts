@@ -57,6 +57,8 @@ export function preserveProgress(
     scriptReviewDigest: current.scriptReviewDigest,
     scriptReviewAttempts: current.scriptReviewAttempts,
     scriptRevisionPending: current.scriptRevisionPending,
+    storyboardPassedRev: current.storyboardPassedRev,
+    storyboardReviewedRev: current.storyboardReviewedRev,
     storyboardScriptDigest: current.storyboardScriptDigest,
     filmStartedAt: current.filmStartedAt,
     videoReviewedRev: patch.videoReviewedRev ?? current.videoReviewedRev,

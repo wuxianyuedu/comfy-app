@@ -54,6 +54,7 @@ const PAID_RUN_ACTIONS: ReadonlySet<string> = new Set([
   "render_character_refs",
   "render_character_three_views",
   "plan_storyboard",
+  "review_storyboard",
   "render_images",
   "review_shots",
   "review_videos",
