@@ -2,7 +2,12 @@
 // 不碰 React / 网络。视图在 WorkflowLibraryList.tsx，三种布局共用同一份行数据，
 // 只是分组维度不同（与 workshop/model-test-tree.ts 同一套路，但这里是工作流行）。
 
-import { modeLabel, SOURCE_LABELS, sourceOf, type WorkflowRow } from "./workflow-library-config";
+import {
+  modeGroupLabel,
+  SOURCE_LABELS,
+  sourceOf,
+  type WorkflowRow,
+} from "./workflow-library-config";
 
 /** 树形布局（顺序即展示顺序）。 */
 export type WorkflowTreeLayoutId = "source" | "kind" | "model";
@@ -71,7 +76,7 @@ function buildSourceTree(workflows: ReadonlyArray<WorkflowRow>): Array<WorkflowT
     nodes.push({
       children: groupNodes(
         rows,
-        (w) => modeLabel(w.taskType),
+        (w) => modeGroupLabel(w.taskType),
         (key) => key,
         `source:${source}:`,
       ),
@@ -86,7 +91,7 @@ function buildSourceTree(workflows: ReadonlyArray<WorkflowRow>): Array<WorkflowT
 function buildKindTree(workflows: ReadonlyArray<WorkflowRow>): Array<WorkflowTreeNode> {
   return groupNodes(
     workflows,
-    (w) => modeLabel(w.taskType),
+    (w) => modeGroupLabel(w.taskType),
     (key) => key,
     "kind:",
   );

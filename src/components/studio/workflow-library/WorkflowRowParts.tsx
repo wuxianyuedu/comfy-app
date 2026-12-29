@@ -10,7 +10,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Hint } from "~/components/ui/hint";
 import { ListBadge } from "~/components/ui/list-badge";
 import { cn } from "~/lib/utils";
-import type { EncapsulationStatus } from "~/lib/workshop/workshop-encapsulation-status";
+import type { WorkflowListReadiness } from "./workflow-list-readiness";
 
 /** 批量选择态的勾选框（可访问名按工作流名报出）。 */
 export const WorkflowRowBatchCheckbox = ({
@@ -142,16 +142,16 @@ export const WorkflowRowControls = ({
   </>
 );
 
-/** 可执行性 / 封装完备度 / 同步状态徽标组。 */
+/** 可执行性 / 就绪度 / 同步状态徽标组（口径与列表行、网格卡片同一份）。 */
 export const WorkflowRowStatusBadges = ({
   usable,
-  encapsulation,
+  readiness,
   canResync,
   missing,
 }: {
   canResync: boolean;
-  encapsulation: EncapsulationStatus;
   missing: boolean;
+  readiness: WorkflowListReadiness;
   usable: boolean;
 }) => (
   <>
@@ -161,18 +161,12 @@ export const WorkflowRowStatusBadges = ({
       </Hint>
     )}
     {usable && (
-      <Hint
-        label={
-          encapsulation.ready
-            ? `对外参数已配置（${encapsulation.resolvedCount}/${encapsulation.entries.length}）`
-            : `对外参数未配置：${encapsulation.missingLabels.join("、") || "提示词口未落到端口"}`
-        }
-      >
+      <Hint label={readiness.hint}>
         <ListBadge
-          className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
-          tone={encapsulation.ready ? "success" : "warning"}
+          className={readiness.ready ? "" : "text-encap-pending bg-warning/12"}
+          tone={readiness.ready ? "success" : "warning"}
         >
-          {encapsulation.ready ? "✓" : "！"}
+          {readiness.ready ? "✓" : "！"}
         </ListBadge>
       </Hint>
     )}

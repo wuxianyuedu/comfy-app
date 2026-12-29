@@ -18,6 +18,7 @@ import {
   workflowCategoryOf,
   type WorkflowRow,
 } from "./workflow-library-config";
+import { workflowListReadiness } from "./workflow-list-readiness";
 import { pickWorkflowItem } from "./workflow-library-views";
 import {
   WorkflowRowBatchCheckbox,
@@ -73,6 +74,8 @@ const WorkflowGridCard = ({
     paramMap: workflow.paramMap ?? null,
     mode: workflow.defaultMode ?? workflow.taskType,
   });
+  /* 卡片与列表行同一份就绪口径：对外参数配好了**且**模型挂上了才给绿 ✓。 */
+  const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
   return (
     <div
       aria-selected={selected}
@@ -122,8 +125,8 @@ const WorkflowGridCard = ({
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         <WorkflowRowStatusBadges
           canResync={canResync}
-          encapsulation={encapsulation}
           missing={missing}
+          readiness={readiness}
           usable={usable}
         />
         {workflow.taskType && <TaskTypeChip taskType={workflow.taskType} />}
