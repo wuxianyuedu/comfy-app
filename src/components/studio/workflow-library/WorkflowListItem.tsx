@@ -1,9 +1,4 @@
-import { Pin, Star } from "lucide-react";
-
-import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Hint } from "~/components/ui/hint";
-import { ListBadge } from "~/components/ui/list-badge";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
@@ -15,8 +10,9 @@ import {
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
-import { workflowListReadiness, type WorkflowListReadiness } from "./workflow-list-readiness";
+import { workflowListReadiness } from "./workflow-list-readiness";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
+import { WorkflowRowControls, WorkflowRowStatusBadges } from "./WorkflowRowParts";
 
 function leafIndentClass(level: number): string {
   if (level >= 3) {
@@ -27,125 +23,6 @@ function leafIndentClass(level: number): string {
   }
   return "";
 }
-
-/** 行首的批量选择 / 置顶 / 收藏控制区（拆出以压住列表行组件复杂度）。 */
-const WorkflowRowControls = ({
-  workflowName,
-  selectionMode,
-  batchSelected,
-  onToggleBatch,
-  pinned,
-  onTogglePin,
-  favorite,
-  onToggleFavorite,
-}: {
-  batchSelected: boolean;
-  favorite: boolean;
-  onToggleBatch?: (() => void) | undefined;
-  onToggleFavorite?: (() => void) | undefined;
-  onTogglePin?: (() => void) | undefined;
-  pinned: boolean;
-  selectionMode: boolean;
-  workflowName: string;
-}) => (
-  <>
-    {selectionMode && (
-      <Checkbox
-        aria-label={`选择工作流 ${workflowName}`}
-        checked={batchSelected}
-        className="shrink-0"
-        onCheckedChange={() => {
-          onToggleBatch?.();
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-        }}
-      />
-    )}
-    {onTogglePin && (
-      <Button
-        aria-label={pinned ? `取消置顶 ${workflowName}` : `置顶 ${workflowName}`}
-        className={cn(
-          "size-6 shrink-0 rounded p-0.5",
-          pinned ? "text-primary" : "text-ink-faint hover:text-ink",
-        )}
-        onClick={(e) => {
-          e.stopPropagation();
-          onTogglePin();
-        }}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        <Pin
-          aria-hidden="true"
-          className={pinned ? "fill-current" : ""}
-          data-icon="inline-start"
-          size={12}
-        />
-      </Button>
-    )}
-    {onToggleFavorite && (
-      <Button
-        aria-label={favorite ? `取消收藏 ${workflowName}` : `收藏 ${workflowName}`}
-        className={cn(
-          "size-6 shrink-0 rounded p-0.5",
-          favorite ? "text-warning" : "text-ink-faint hover:text-ink",
-        )}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFavorite();
-        }}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        <Star
-          aria-hidden="true"
-          className={favorite ? "fill-current" : ""}
-          data-icon="inline-start"
-          size={12}
-        />
-      </Button>
-    )}
-  </>
-);
-
-/** 可执行性 / 封装完备度 / 同步状态徽标组（拆出以压住列表行组件复杂度）。 */
-const WorkflowRowStatusBadges = ({
-  usable,
-  readiness,
-  canResync,
-  missing,
-}: {
-  canResync: boolean;
-  missing: boolean;
-  readiness: WorkflowListReadiness;
-  usable: boolean;
-}) => (
-  <>
-    {!usable && (
-      <Hint label="没有工作流(RAW)原件 —— 没有可执行内容">
-        <ListBadge tone="danger">无可执行内容</ListBadge>
-      </Hint>
-    )}
-    {usable && (
-      <Hint label={readiness.hint}>
-        <ListBadge
-          className={readiness.ready ? "" : "text-encap-pending bg-warning/12"}
-          tone={readiness.ready ? "success" : "warning"}
-        >
-          {readiness.ready ? "✓" : "！"}
-        </ListBadge>
-      </Hint>
-    )}
-    {canResync && (
-      <Hint label={missing ? "本地文件已丢失" : "本地文件有更新"}>
-        <ListBadge tone="warning">{missing ? "已丢失" : "有更新"}</ListBadge>
-      </Hint>
-    )}
-  </>
-);
 
 type WorkflowListItemProps = {
   batchSelected?: boolean;

@@ -1176,10 +1176,14 @@
 - 行为与验收：① 选择集在筛选 / 滚动后保持，全选只作用于当前筛选结果；
   ② 批量删除先二次确认，并明确只删库记录、不删磁盘原件；逐条汇总成功 / 失败，
   失败项不当作已删；③ 批量打标签为「并入」原标签，不覆盖；④ 下载 / 导出清单
-  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用。
+  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用；
+  ⑥ 网格视图与列表树同口径 —— 卡片渲染勾选框（批量模式点卡片 = 勾选）、收藏 / 置顶控件、
+  状态徽标（可执行 / 封装完备度 / 同步）与本地化标签（用途 / 来源中文名，不输出原始码）。
 - 落点：`src/components/studio/workflow-library/hooks/use-workflow-batch.ts`、
   `src/components/studio/workflow-library/WorkflowBatchBar.tsx`、
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
+  `src/components/studio/workflow-library/WorkflowGridView.tsx`、
+  `src/components/studio/workflow-library/WorkflowRowParts.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
 #### FR-WF-27 工作流历史版本与还原（ISSUE #6355）

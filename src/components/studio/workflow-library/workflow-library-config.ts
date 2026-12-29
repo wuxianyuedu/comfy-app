@@ -212,7 +212,7 @@ export function sourceOf(workflow: WorkflowRow): "disk" | "official" | "cloud" {
   }
   return workflow.origin === "official" ? "official" : "cloud";
 }
-function categoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined {
+export function workflowCategoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return getWorkflowType(normalizeTaskType(workflow.taskType ?? ""))?.category;
 }
@@ -245,7 +245,7 @@ export function filterWorkflows(
       return false;
     }
     if (typeNarrowed) {
-      const category = categoryOf(workflow);
+      const category = workflowCategoryOf(workflow);
       if (!isWorkflowTypeCategory(category) || !filters.types.includes(category)) {
         return false;
       }
@@ -375,7 +375,7 @@ export function countByType(workflows: Array<WorkflowRow>, pending: Array<Pendin
     audio: 0,
   };
   for (const workflow of workflows) {
-    const category = categoryOf(workflow);
+    const category = workflowCategoryOf(workflow);
     if (category === "image" || category === "video" || category === "audio") {
       counts[category] += 1;
     }
