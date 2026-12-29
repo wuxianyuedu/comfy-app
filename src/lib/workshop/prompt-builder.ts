@@ -1,5 +1,6 @@
 import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
 import { STORYBOARD_SECTION_LABELS } from "./storyboard-prompt";
+import { visualBibleForCharacter, visualBibleForShot, visualBibleForbidden } from "./visual-bible";
 import {
   CAMERA_MOVE_LABELS,
   PROJECT_TYPE_LABELS,
@@ -25,6 +26,27 @@ export function appendPromptOnce(base: string, extra?: string | null): string {
   }
   return base === "" ? piece : `${base}, ${piece}`;
 }
+
+/** 负向词逐项去重：角色负向词本身可能已带默认项 / 负面尾巴，直接整串拼接会重复。 */
+export function dedupeNegativeText(parts: ReadonlyArray<string | undefined | null>): string {
+  const seen = new Set<string>();
+  const out: Array<string> = [];
+  for (const part of parts) {
+    for (const raw of (part ?? "").split(/[,，、;；\n]+/)) {
+      const token = raw.trim();
+      if (token === "") {
+        continue;
+      }
+      const key = token.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      out.push(token);
+    }
+  }
+  return out.join(", ");
+}
 /* 依据角色设定表与风格，拼出这个角色的 ComfyUI 正向提示词。
  */
 export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: PromptMeta): string {
@@ -47,7 +69,7 @@ export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: Prom
   if (style !== undefined && style.promptTemplate !== "") {
     parts.push(style.promptTemplate);
   }
-  return appendPromptOnce(parts.filter(Boolean).join(", "), meta?.visualBible);
+  return appendPromptOnce(parts.filter(Boolean).join(", "), visualBibleForCharacter(meta, c.name));
 }
 export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const base = [
@@ -64,8 +86,7 @@ export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: P
   if (styleNegative !== undefined && styleNegative !== "") {
     base.push(styleNegative);
   }
-  const negative = [...new Set(base)].join(", ");
-  return appendPromptOnce(negative, meta?.negativeExtra);
+  return dedupeNegativeText([...base, ...visualBibleForbidden(meta), meta?.negativeExtra]);
 }
 /* 依据场景 + 角色 + 风格，拼出分镜镜头的提示词。 */
 export const SHOT_KEYWORDS: Record<string, string> = {
@@ -133,7 +154,7 @@ function collectShotNegative(
   if (styleNegative !== undefined && styleNegative !== "") {
     neg.push(styleNegative);
   }
-  return appendPromptOnce([...new Set(neg)].join(", "), meta?.negativeExtra);
+  return dedupeNegativeText([...neg, ...visualBibleForbidden(meta), meta?.negativeExtra]);
 }
 
 function shotReferences(characters: Array<Character>, scene: Scene | undefined): Array<string> {
@@ -157,8 +178,22 @@ function shotSpace(scene: Scene | undefined): string {
   return bits === "" ? "按场景标题与画面描述" : bits;
 }
 
+function characterBriefs(characters: Array<Character>): string {
+  const briefs: Array<string> = [];
+  for (const character of characters) {
+    const bits = [character.ageGender, character.appearance, character.costume]
+      .map((part) => part.trim())
+      .filter((part) => part !== "");
+    if (bits.length > 0) {
+      briefs.push(`${character.name}（${bits.join("，")}）`);
+    }
+  }
+  return briefs.join("；");
+}
+
 function shotTexture(
   shot: ShotPromptInput,
+  characters: Array<Character>,
   style: StyleRef | undefined,
   meta: PromptMeta | undefined,
 ): string {
@@ -169,7 +204,13 @@ function shotTexture(
     animation ? ANIME_DRAWING_LANGUAGE_GUIDANCE : "",
     style?.promptTemplate ?? "",
   ].filter((piece) => piece !== "");
-  const texture = appendPromptOnce([...new Set(bits)].join("，"), meta?.visualBible);
+  const texture = appendPromptOnce(
+    [...new Set(bits)].join("，"),
+    visualBibleForShot(
+      meta,
+      characters.map((character) => character.name),
+    ),
+  );
   if (texture !== "") {
     return texture;
   }
@@ -222,15 +263,17 @@ export function buildShotPrompt(
     textureLabel,
     soundLabel,
   ] = STORYBOARD_SECTION_LABELS;
+  const briefs = characterBriefs(characters);
+  const references = shotReferences(characters, scene).join(" ") || "无";
   const sections = [
     `${widthLabel} | 按成片画幅统一`,
-    `${refLabel} | ${shotReferences(characters, scene).join(" ") || "无"}`,
+    `${refLabel} | ${references}${briefs === "" ? "" : `｜角色设定：${briefs}`}`,
     `${positionLabel} | ${shotKw || "按画面主体居中构图"}`,
     `${spaceLabel} | ${shotSpace(scene)}`,
     `${actionLabel} | ${shot.description || "无"}；运镜：${moveLabel}（${moveKw}）`,
     `${lightLabel} | ${light}`,
     `${exposureLabel} | ${exposure}`,
-    `${textureLabel} | ${shotTexture(shot, style, meta)}`,
+    `${textureLabel} | ${shotTexture(shot, characters, style, meta)}`,
     `${soundLabel} | ${shotSound(shot)}`,
   ].join("\n");
   const genrePrefix = shotGenrePrefix(meta);
