@@ -299,7 +299,7 @@ describe("workshop orchestrator 全流程", () => {
     }
   });
 
-  it("rebuildCharacterPrompts 重算提示词含角色名", () => {
+  it("rebuildCharacterPrompts 重算定妆照提示词：含立绘约束、不带性格 mood 词", () => {
     const out = orchestrator.rebuildCharacterPrompts([
       {
         id: "c1",
@@ -315,7 +315,10 @@ describe("workshop orchestrator 全流程", () => {
         params: {},
       } satisfies Character,
     ]);
-    expect(out[0]?.positivePrompt).toContain("活泼");
+    expect(out[0]?.positivePrompt).toContain("女, 短发");
+    expect(out[0]?.positivePrompt).toContain("full-body standing pose");
+    expect(out[0]?.positivePrompt).not.toContain("mood:");
+    expect(out[0]?.positivePrompt).not.toContain("活泼");
     expect(out[0]?.negativePrompt.length ?? 0).toBeGreaterThan(0);
   });
 
