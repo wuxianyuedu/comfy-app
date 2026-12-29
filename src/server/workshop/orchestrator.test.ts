@@ -258,9 +258,9 @@ describe("workshop orchestrator 全流程", () => {
             JSON.stringify(
               nums.map((n) => ({
                 name: `角色${n}号`,
-                ageGender: "未知",
-                appearance: "",
-                costume: "",
+                ageGender: "女，20岁",
+                appearance: "黑色短发",
+                costume: "蓝色制服",
                 personality: "",
                 styleTags: [],
               })),

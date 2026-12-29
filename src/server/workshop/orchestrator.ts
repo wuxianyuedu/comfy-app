@@ -24,11 +24,8 @@ import {
 import { fireAndForget } from "~/lib/async/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
-  buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
-  mergeCharacterDrafts,
-  parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
 import {
@@ -49,6 +46,7 @@ import {
   sessionMutationMutex,
 } from "./orchestrator-core";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
+import { extractCharactersImpl } from "./orchestrator-characters";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
@@ -365,38 +363,6 @@ export async function setScript(id: string, markdown: string, parse = true) {
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
-
-async function extractCharactersImpl(id: string, force = false) {
-  const { state, baseline } = await load(id);
-  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
-    throw new Error("请先生成 / 设置脚本再提取角色");
-  }
-  /* 幂等闸：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
-   * 按 name 幂等，但外部调用是重复消耗）；显式 force 才重跑。 */
-  if (!force && state.characters.length > 0) {
-    return {
-      added: 0,
-      skipped: state.characters.length,
-      total: state.characters.length,
-      characters: state.characters,
-    };
-  }
-  const { items: drafts, notice } = await runWorkshopScriptBatches({
-    script: state.meta.scriptMarkdown,
-    buildMessages: (batch) =>
-      buildExtractCharactersMessages(batch.text, {
-        partLabel: batch.label,
-        previousSummary: batch.previousSummary,
-        projectType: state.meta.type,
-      }),
-    parse: parseExtractedCharacters,
-  });
-  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
-  state.characters = list;
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list, notice };
-}
 
 export async function extractCharacters(id: string, force = false) {
   return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
