@@ -66,6 +66,7 @@ export const ModelAdaptersView = () => {
     save,
     saveOfficial,
     savePending,
+    savedBaseline,
     saving,
     selectedModel,
     selectModel,
@@ -185,6 +186,7 @@ export const ModelAdaptersView = () => {
         pendingAction={pendingAction}
         pendingOfficial={pendingOfficial}
         pendingRemove={pendingRemove}
+        savedBaseline={savedBaseline}
         saveOfficial={saveOfficial}
         savePending={savePending}
         saving={saving}

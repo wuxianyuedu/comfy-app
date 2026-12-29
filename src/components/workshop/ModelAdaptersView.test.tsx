@@ -325,7 +325,7 @@ describe("#5770 dirty 状态", () => {
     });
     const { rerender } = render(<ModelAdaptersView />);
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "还原默认" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "放弃未保存改动" })).toBeDisabled();
 
     current = baseController({
       dirty: true,
@@ -334,7 +334,7 @@ describe("#5770 dirty 状态", () => {
     rerender(<ModelAdaptersView />);
     expect(screen.getByText("有未保存改动")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "还原默认" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "放弃未保存改动" })).toBeEnabled();
   });
 
   it("没有远端模型时用中性表面并给可点的设置入口（#5941）", () => {

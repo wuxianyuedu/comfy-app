@@ -42,6 +42,7 @@ type ModelAdapterOverlaysProps = {
   pendingAction: PendingAction;
   pendingOfficial: boolean;
   pendingRemove: string | null;
+  savedBaseline: Array<RemoteModeAdapter>;
   saveOfficial: () => Promise<void>;
   savePending: () => Promise<void>;
   saving: boolean;
@@ -131,24 +132,24 @@ const SwitchModelConfirm = ({
 const ResetDraftConfirm = ({
   cancelPending,
   discardPending,
-  draft,
   pendingAction,
+  savedBaseline,
   selectedModel,
 }: {
   cancelPending: () => void;
   discardPending: () => void;
-  draft: Array<RemoteModeAdapter>;
   pendingAction: PendingAction;
+  savedBaseline: Array<RemoteModeAdapter>;
   selectedModel: string;
 }) => (
-  /* 相关记录：还原默认二次确认 */
+  /* 相关记录：放弃未保存改动二次确认 */
   <ConfirmDialog
     danger
-    description={`将丢弃「${selectedModel}」当前未保存的草稿，恢复为服务端当前存档（${draft.length} 个模式配置）。`}
+    description={`将丢弃「${selectedModel}」当前未保存的草稿，恢复到服务端当前生效存档（${savedBaseline.length} 个模式配置；可能是官方基线与本机云端覆盖的合并结果）。`}
     onClose={cancelPending}
     onConfirm={discardPending}
     open={pendingAction?.kind === "reset"}
-    title="还原默认？"
+    title="放弃未保存改动？"
   />
 );
 
@@ -285,8 +286,8 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
     <ResetDraftConfirm
       cancelPending={props.cancelPending}
       discardPending={props.discardPending}
-      draft={props.draft}
       pendingAction={props.pendingAction}
+      savedBaseline={props.savedBaseline}
       selectedModel={props.selectedModel}
     />
     <SaveOfficialConfirm
