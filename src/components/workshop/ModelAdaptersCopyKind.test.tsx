@@ -234,3 +234,60 @@ describe("模型适配切换模型：activeMode 回落对齐", () => {
     expect(screen.getByRole("heading", { name: /文生图/ })).toBeInTheDocument();
   });
 });
+
+describe("模型适配导入 JSON：空内容与部分非法项", () => {
+  it("空对象导入按失败处理，不进入 diff 且不改草稿", async () => {
+    const setDraft = vi.fn();
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+      setDraft: setDraft as Dispatch<SetStateAction<Array<RemoteModeAdapter>>>,
+    });
+    render(<ModelAdaptersView />);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input).not.toBeNull();
+    if (!input) {
+      return;
+    }
+    fireEvent.change(input, {
+      target: { files: [new File(["{}"], "empty.json", { type: "application/json" })] },
+    });
+    expect(await screen.findByText(/导入失败：没有识别到可用的适配器/)).toBeInTheDocument();
+    expect(setDraft).not.toHaveBeenCalled();
+  });
+
+  it("部分非法条目被丢弃时在 diff 中提示忽略条数", async () => {
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) {
+      return;
+    }
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(
+            [
+              JSON.stringify({
+                adapters: [
+                  {
+                    mode: "T2I",
+                    inputs: [{ type: "prompt", field: "prompt" }],
+                    outputField: "url",
+                  },
+                  { mode: "BAD" },
+                ],
+              }),
+            ],
+            "partial.json",
+            { type: "application/json" },
+          ),
+        ],
+      },
+    });
+    expect(await screen.findByText(/已忽略 1 条无法识别或重复的适配器/)).toBeInTheDocument();
+  });
+});
