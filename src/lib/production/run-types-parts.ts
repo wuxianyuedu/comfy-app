@@ -29,7 +29,11 @@ export type RunAction =
   | { imageTier?: "draft" | "final"; kind: "render_images"; shotIds: Array<string> }
   | { kind: "review_shots"; shotIds: Array<string> }
   | { kind: "render_videos"; shotIds: Array<string> }
+  | { kind: "review_videos"; shotIds: Array<string> }
   | { kind: "render_film" };
+
+/** 视频质检在规划视图里的收口状态；缺省（老视图 / 未评测）= 未量到。 */
+export type ShotVideoQcStatus = "failed" | "none" | "passed" | "unmeasured";
 
 /** 规划器消费的镜头视图（从 `production.shots` 的未知项归一）。 */
 export type ShotRunView = {
@@ -43,6 +47,9 @@ export type ShotRunView = {
   id: string;
   /** 用户每改一次该镜就 +1（写入点在 P6-2/P6-3）；缺省 0。 */
   rev: number;
+  /** 视频质检读数摘要（未通过 / 没量到 / 通过）；没有 videoQC 读数时缺省。 */
+  videoQcDetail?: string;
+  videoQcStatus?: ShotVideoQcStatus;
 };
 
 /** run 生命周期。`awaiting_approval`=跑到某步停下等用户点头；`paused`=用户主动暂停。 */

@@ -124,6 +124,10 @@ export type ProductionRun = RunFilmOptions & {
   videoDoneAt: string;
   /** 逐镜视频阶段已建的影片 id（非空=视频在跑/已就绪，成片阶段只等合成）。 */
   videoFilmId: string;
+  /** 人工放行视频质检（approve 停在 video 的质检闸）时的 rev 快照；重出后 rev 变新即失效。 */
+  videoQcAcceptedRev: Record<string, number>;
+  /** 每个镜头「视频质检已按当前 rev 完成」的快照（成功或失败读数都算完成）。 */
+  videoReviewedRev: Record<string, number>;
   /** 每个镜头「视频已按当前 rev 生成」的快照；rev 变大 → 该镜需重出视频。 */
   videoShotRev: Record<string, number>;
   /** 逐镜视频认领时间（非空=本 run 已 kick 过视频，避免重复起管线）。 */
@@ -225,6 +229,8 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   videoDoneAt: "",
   videoAttempts: {},
   videoShotRev: {},
+  videoReviewedRev: {},
+  videoQcAcceptedRev: {},
   processedShotRev: {},
   autoReview: false,
   characterRefsDone: false,
@@ -288,6 +294,8 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     videoDoneAt: stringOr(obj["videoDoneAt"]),
     videoAttempts: parseRevMap(obj["videoAttempts"]),
     videoShotRev: parseRevMap(obj["videoShotRev"]),
+    videoReviewedRev: parseRevMap(obj["videoReviewedRev"]),
+    videoQcAcceptedRev: parseRevMap(obj["videoQcAcceptedRev"]),
     processedShotRev: parseRevMap(obj["processedShotRev"]),
     autoReview: obj["autoReview"] === true,
     characterRefsDone: obj["characterRefsDone"] === true,

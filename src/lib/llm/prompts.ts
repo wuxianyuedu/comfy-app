@@ -316,8 +316,8 @@ export function buildShotImageReviewMessages(
   ];
 }
 
-export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检评审（多模态）。用户会给你同一镜头视频的首帧、中帧、末帧三张抽帧图（可能还有该镜头出场角色的定妆照作参照），以及该镜头的提示词与景别设定。请按以下维度判断它是否合格：
-- 角色一致性：三帧里的角色是否与定妆照一致（发色 / 瞳色 / 服装 / 配饰 / 脸型），出现角色漂移即不合格；
+export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检评审（多模态）。用户会给你同一镜头视频按时间顺序抽取的 5 帧图（0% / 25% / 50% / 75% / 末帧，可能还有该镜头出场角色的定妆照作参照），以及该镜头的提示词与景别设定。请按以下维度判断它是否合格：
+- 角色一致性：各帧里的角色是否与定妆照一致（发色 / 瞳色 / 服装 / 配饰 / 脸型），任何一帧角色漂移即不合格；
 - 动作与分镜：动作是否连贯、有没有肢体畸形、多手多脚、穿模或突然变形；
 - 画面稳定：是否明显闪烁、糊成一团、背景崩坏或出现可读文字水印；
 - 与提示词对齐：画面主体、动作、风格是否还原设定。
@@ -327,7 +327,7 @@ export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检�
 
 export type ShotVideoReviewInput = {
   characterNames: Array<string>;
-  /** 视频抽帧图 URL（首帧 / 中帧 / 末帧；缺帧时按实际可用列出）。 */
+  /** 视频抽帧图 URL（按时间顺序的首 / 25% / 中 / 75% / 末帧；缺帧时按实际可用列出）。 */
   frameUrls: Array<string>;
   portraitUrls: Array<string>;
   prompt: string;
@@ -342,7 +342,7 @@ export function buildShotVideoReviewMessages(
 提示词：${input.prompt || "（无）"}
 景别：${input.shotType || "未指定"}
 出场角色：${input.characterNames.join("、") || "（无）"}
-视频抽帧（按首帧 / 中帧 / 末帧顺序）：${input.frameUrls.length} 张。
+视频抽帧（按时间顺序 0% / 25% / 50% / 75% / 末帧）：${input.frameUrls.length} 张。
 
 请对照上面的提示词、抽帧与定妆照，评审这个视频镜头是否合格（重点看角色漂移、动作连贯与画面稳定）。`;
   const imageParts: Array<LLMContentPart> = [
