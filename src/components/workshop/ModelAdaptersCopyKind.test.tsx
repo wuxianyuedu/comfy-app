@@ -98,3 +98,26 @@ describe("复制到其他模型：按源模型类别过滤目标", () => {
     expect(within(dialog).getByLabelText("nova-image")).toBeInTheDocument();
   });
 });
+
+describe("模型适配预览/测试：基于已保存版本", () => {
+  it("dirty 时禁用预览与测试并提示先保存", () => {
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("button", { name: "预览请求体" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "测试适配器" })).toBeDisabled();
+    expect(screen.getByText("请先保存适配器再预览/测试")).toBeInTheDocument();
+    expect(screen.getByText("基于已保存版本")).toBeInTheDocument();
+  });
+
+  it("clean 时预览与测试可用", () => {
+    current = baseController({
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("button", { name: "预览请求体" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "测试适配器" })).toBeEnabled();
+  });
+});
