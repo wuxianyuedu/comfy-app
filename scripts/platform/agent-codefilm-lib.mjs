@@ -17,7 +17,7 @@ export { parseSuperjsonEnvelope };
 /** @typedef {{
  *   ok?: boolean; outcome?: string; filmId?: string; title?: string; finalVideo?: string | null;
  *   path?: string | null; error?: string | null; pending?: boolean; timedOut?: boolean; shots?: CodeFilmShot[];
- *   code?: string; issues?: Array<{message:string; path:string}>; cancelled?: boolean; cancelledRenderIds?: string[];
+ *   code?: string; trpcCode?: string; issues?: Array<{message:string; path:string}>; cancelled?: boolean; cancelledRenderIds?: string[];
  *   contract?: unknown; version?: number; updatedAt?: string;
  * }} CodeFilmPayload
  */
@@ -31,102 +31,61 @@ export function parseCodeFilmPayload(raw) {
 }
 
 /** @param {string[]} argv @returns {CodeFilmCliOpts} */
+const GLOBAL_FLAGS = new Set(["--url", "--json", "--dry-run", "--help"]);
+/** 子命令允许携带的旗标（不含全局旗标；帮助旗标单独处理）。 */
+/** @type {Record<string, Set<string> | undefined>} */
+const COMMAND_FLAGS = {
+  start: new Set(["--contract-file", "--title", "--project", "--film"]),
+  status: new Set(["--film", "--wait", "--wait-seconds", "--timeout"]),
+  validate: new Set(["--contract-file"]),
+  generate: new Set(["--script-file", "--title", "--tone", "--target-shots"]),
+  cancel: new Set(["--film", "--render"]),
+  result: new Set(["--film"]),
+};
+
+// oxfmt-ignore
+/** @param {string[]} argv @returns {CodeFilmCliOpts & {parseErrors: string[]; seenFlags: Set<string>}} */
 export function parseCodeFilmArgs(argv) {
-  /** @type {CodeFilmCliOpts} */
-  const opts = {
-    command: "",
-    url: defaultBaseUrl(),
-    contractFile: "",
-    scriptFile: "",
-    title: "",
-    tone: "",
-    targetShots: undefined,
-    projectId: "",
-    filmId: "",
-    renderId: "",
-    wait: false,
-    waitSeconds: undefined,
-    timeoutMs: 30 * 60 * 1000,
-    json: false,
-    dryRun: false,
-    help: false,
-    unknown: [],
-  };
+  /** @type {CodeFilmCliOpts & {parseErrors: string[]; seenFlags: Set<string>}} */
+  const opts = { command: "", url: defaultBaseUrl(), contractFile: "", scriptFile: "", title: "", tone: "", targetShots: undefined, projectId: "", filmId: "", renderId: "", wait: false, waitSeconds: undefined, timeoutMs: 30 * 60 * 1000, json: false, dryRun: false, help: false, unknown: [], parseErrors: [], seenFlags: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
     const next = () => argv[++i] ?? "";
-    if (!a.startsWith("-") && opts.command === "") {
-      opts.command = a;
-      continue;
-    }
+    if (!a.startsWith("-") && opts.command === "") { opts.command = a; continue; }
+    if (a.startsWith("--")) { opts.seenFlags.add(a); }
     switch (a) {
-      case "--url": {
-        opts.url = next();
-        break;
-      }
-      case "--contract-file": {
-        opts.contractFile = next();
-        break;
-      }
-      case "--script-file": {
-        opts.scriptFile = next();
-        break;
-      }
-      case "--title": {
-        opts.title = next();
-        break;
-      }
-      case "--tone": {
-        opts.tone = next();
-        break;
-      }
+      case "--url": { opts.url = next(); break; }
+      case "--contract-file": { opts.contractFile = next(); break; }
+      case "--script-file": { opts.scriptFile = next(); break; }
+      case "--title": { opts.title = next(); break; }
+      case "--tone": { opts.tone = next(); break; }
       case "--target-shots": {
-        const value = Number(next());
-        opts.targetShots = Number.isInteger(value) && value > 0 ? value : undefined;
+        const raw = next(); const value = Number(raw);
+        if (!Number.isInteger(value) || value < 1) { opts.parseErrors.push(`--target-shots 必须是正整数（收到 ${JSON.stringify(raw)}）`); opts.targetShots = undefined; }
+        else { opts.targetShots = value; }
         break;
       }
-      case "--project": {
-        opts.projectId = next();
-        break;
-      }
-      case "--film": {
-        opts.filmId = next();
-        break;
-      }
-      case "--render": {
-        opts.renderId = next();
-        break;
-      }
-      case "--wait": {
-        opts.wait = true;
-        break;
-      }
+      case "--project": { opts.projectId = next(); break; }
+      case "--film": { opts.filmId = next(); break; }
+      case "--render": { opts.renderId = next(); break; }
+      case "--wait": { opts.wait = true; break; }
       case "--wait-seconds": {
-        const value = Number(next());
-        opts.waitSeconds = Number.isFinite(value) ? value : undefined;
+        const raw = next(); const value = Number(raw);
+        if (!Number.isInteger(value) || value < 1 || value > 60) { opts.parseErrors.push(`--wait-seconds 必须是 1–60 的整数（收到 ${JSON.stringify(raw)}）`); opts.waitSeconds = undefined; }
+        else { opts.waitSeconds = value; }
         break;
       }
       case "--timeout": {
-        const value = Number(next());
-        opts.timeoutMs = Number.isFinite(value) && value > 0 ? value : opts.timeoutMs;
+        const raw = next(); const value = Number(raw);
+        if (!Number.isFinite(value) || value <= 0) { opts.parseErrors.push(`--timeout 必须是正数毫秒（收到 ${JSON.stringify(raw)}）`); }
+        else { opts.timeoutMs = value; }
         break;
       }
-      case "--json": {
-        opts.json = true;
-        break;
-      }
-      case "--dry-run": {
-        opts.dryRun = true;
-        break;
-      }
+      case "--json": { opts.json = true; break; }
+      case "--dry-run": { opts.dryRun = true; break; }
       case "--help":
-      case "-h": {
-        opts.help = true;
-        break;
-      }
-      default: {
-        opts.unknown.push(a);
-      }
+      case "-h": { opts.help = true; break; }
+      default: { opts.unknown.push(a); }
     }
   }
   return opts;
@@ -134,7 +93,7 @@ export function parseCodeFilmArgs(argv) {
 
 const COMMANDS = new Set(["start", "status", "validate", "generate", "cancel", "result"]);
 
-/** @param {CodeFilmCliOpts} opts @returns {string[]} */
+/** @param {CodeFilmCliOpts & {parseErrors?: string[]; seenFlags?: Set<string>}} opts @returns {string[]} */
 export function validateCodeFilmArgs(opts) {
   /** @type {string[]} */
   const errors = [];
@@ -144,14 +103,22 @@ export function validateCodeFilmArgs(opts) {
   if (opts.unknown.length > 0) {
     errors.push(`未知参数：${opts.unknown.join(" ")}`);
   }
+  if (Array.isArray(opts.parseErrors) && opts.parseErrors.length > 0) {
+    errors.push(...opts.parseErrors);
+  }
   if (!COMMANDS.has(opts.command)) {
     errors.push(
       "缺少子命令：start / status / validate / generate / cancel / result（合同校验 / 生成 / 渲染 / 查进度 / 取消 / 取成片）",
     );
+    return errors;
   }
-  if (opts.waitSeconds !== undefined) {
-    if (!Number.isInteger(opts.waitSeconds) || opts.waitSeconds < 1 || opts.waitSeconds > 60) {
-      errors.push("--wait-seconds 必须是 1–60 的整数");
+  const allowed = COMMAND_FLAGS[opts.command];
+  const seen = opts.seenFlags instanceof Set ? opts.seenFlags : new Set();
+  if (allowed) {
+    for (const flag of seen) {
+      if (!GLOBAL_FLAGS.has(flag) && !allowed.has(flag)) {
+        errors.push(`codefilm:${opts.command} 不支持参数 ${flag}`);
+      }
     }
   }
   if (opts.command === "start" && opts.contractFile === "" && opts.filmId === "") {
@@ -174,11 +141,6 @@ export function validateCodeFilmArgs(opts) {
   }
   if (opts.command === "result" && opts.filmId === "") {
     errors.push("codefilm:result 需要 --film <filmId>");
-  }
-  if (opts.command === "generate" && opts.targetShots !== undefined) {
-    if (!Number.isInteger(opts.targetShots) || opts.targetShots < 1) {
-      errors.push("--target-shots 必须是正整数");
-    }
   }
   return errors;
 }
