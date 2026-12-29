@@ -45,19 +45,24 @@ async function aiShotVerdict(
   projectId: string,
   shotId: string,
   hasImage: boolean,
+  preTextPassed: boolean,
 ): Promise<ShotVerdict> {
-  let textVerdict;
-  try {
-    textVerdict = await reviewContent(userId, projectId, "shot", shotId);
-  } catch (error: unknown) {
-    return {
-      imageReviewed: 0,
-      outcome: {
-        facet: "text",
-        kind: "unreviewed",
-        reason: errorMessage(error, "未知错误"),
-      },
-    };
+  let textPass = true;
+  if (!preTextPassed) {
+    let textVerdict;
+    try {
+      textVerdict = await reviewContent(userId, projectId, "shot", shotId);
+    } catch (error: unknown) {
+      return {
+        imageReviewed: 0,
+        outcome: {
+          facet: "text",
+          kind: "unreviewed",
+          reason: errorMessage(error, "未知错误"),
+        },
+      };
+    }
+    textPass = textVerdict.pass;
   }
   let imagePass: boolean | null = null;
   let imageReviewed = 0;
@@ -76,7 +81,7 @@ async function aiShotVerdict(
       };
     }
   }
-  const pass = textVerdict.pass && (imagePass ?? true);
+  const pass = textPass && (imagePass ?? true);
   return { imageReviewed, outcome: pass ? { kind: "pass" } : { kind: "fail" } };
 }
 
@@ -86,8 +91,9 @@ async function evaluateShot(
   projectId: string,
   shotId: string,
   shotView: ShotView | undefined,
-  rev: number,
+  options: { preTextPassed: boolean; rev: number },
 ): Promise<{ decision: ShotDecision; imageReviewed: number }> {
+  const { preTextPassed, rev } = options;
   const human = shotView?.humanVerdict ?? null;
   if (human?.rev === rev) {
     return {
@@ -97,7 +103,13 @@ async function evaluateShot(
         : { kind: "fail", detail: `镜头 ${shotId} 人工否决` },
     };
   }
-  const verdict = await aiShotVerdict(userId, projectId, shotId, shotView?.hasImage ?? false);
+  const verdict = await aiShotVerdict(
+    userId,
+    projectId,
+    shotId,
+    shotView?.hasImage ?? false,
+    preTextPassed,
+  );
   if (verdict.outcome.kind === "unreviewed") {
     const label = verdict.outcome.facet === "visual" ? "视觉评审失败" : "文本评审失败";
     return {
@@ -147,6 +159,46 @@ function buildReviewSummary(counts: {
   return `逐镜评审：${parts.join(" / ")}`;
 }
 
+function preTextPassedFor(run: ProductionRun, shotId: string, rev: number): boolean {
+  const passedRev = run.storyboardPassedRev[shotId];
+  return passedRev !== undefined && passedRev >= rev;
+}
+
+/** 抽卡重出不换提示词：把出图前文本评审快照顺延到新 rev。 */
+function advanceStoryboardSnapshotsForReroll(
+  rerollIds: Array<string>,
+  view: ProductionRunView,
+  storyboardReviewed: Record<string, number>,
+  storyboardPassed: Record<string, number>,
+): void {
+  for (const id of rerollIds) {
+    const oldRev = view.shots.find((shot) => shot.id === id)?.rev ?? 0;
+    const newRev = oldRev + 1;
+    storyboardReviewed[id] = newRev;
+    const passedRev = storyboardPassed[id];
+    if (passedRev !== undefined && passedRev >= oldRev) {
+      storyboardPassed[id] = newRev;
+    }
+  }
+}
+
+async function applyRerollShots(
+  userId: string,
+  projectId: string,
+  rerollIds: Array<string>,
+): Promise<void> {
+  /* 抽卡重出收进 per-project 内容写锁：锁内重读最新 shots 再叠 applyShotRedo，
+   * 不与评审器 / 人工裁决 / 成片回写互相覆盖。 */
+  await withProductionContentLock(projectId, async () => {
+    const fresh = await productionRepository.getForUser(userId, projectId);
+    let shots: Array<unknown> = fresh && Array.isArray(fresh.shots) ? fresh.shots : [];
+    for (const id of rerollIds) {
+      shots = applyShotRedo(shots, id);
+    }
+    await productionRepository.patchContent(userId, projectId, { shots });
+  });
+}
+
 /**
  * 自动评审执行器：逐镜双裁判，通过 → 定稿；不合格 → 抽卡重出，抽卡达上限后再自动改写提示词重出一次；
  * 改写后仍不过、或评审本身失败 → 记为未评审并停在人工停点（不冒充通过）。每次评审结果都写进 run 日志。
@@ -162,6 +214,8 @@ export async function execReviewShots(
   const attempts = { ...run.reviewAttempts };
   const unreviewed = new Set(run.unreviewedShotIds);
   const reprompted = new Set(run.repromptedShotIds);
+  const storyboardReviewed = { ...run.storyboardReviewedRev };
+  const storyboardPassed = { ...run.storyboardPassedRev };
   const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
   const skillPolicy = await resolveRunStagePolicy(run, "review", { projectId });
   const maxRetry = skillPolicy.maxRetry ?? skillPolicy.candidateCount ?? REVIEW_MAX_RETRY;
@@ -184,7 +238,7 @@ export async function execReviewShots(
       projectId,
       shotId,
       shotView,
-      rev,
+      { preTextPassed: preTextPassedFor(run, shotId, rev), rev },
     );
     imageReviewed += count;
     if (decision.kind === "unreviewed") {
@@ -219,16 +273,8 @@ export async function execReviewShots(
   }
 
   if (rerollIds.length > 0) {
-    /* 抽卡重出收进 per-project 内容写锁：锁内重读最新 shots 再叠 applyShotRedo，
-     * 不与评审器 / 人工裁决 / 成片回写互相覆盖。 */
-    await withProductionContentLock(projectId, async () => {
-      const fresh = await productionRepository.getForUser(userId, projectId);
-      let shots: Array<unknown> = fresh && Array.isArray(fresh.shots) ? fresh.shots : [];
-      for (const id of rerollIds) {
-        shots = applyShotRedo(shots, id);
-      }
-      await productionRepository.patchContent(userId, projectId, { shots });
-    });
+    advanceStoryboardSnapshotsForReroll(rerollIds, view, storyboardReviewed, storyboardPassed);
+    await applyRerollShots(userId, projectId, rerollIds);
   }
   for (const shotId of repromptIds) {
     try {
@@ -257,6 +303,8 @@ export async function execReviewShots(
       reviewedShotRev: reviewed,
       reviewAttempts: attempts,
       repromptedShotIds: [...reprompted],
+      storyboardPassedRev: storyboardPassed,
+      storyboardReviewedRev: storyboardReviewed,
       unreviewedShotIds: [...unreviewed],
     },
   };

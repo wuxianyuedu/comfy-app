@@ -2998,6 +2998,11 @@
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
   `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  出图前文本评审前移：分镜拆完后、生图之前先跑 `review_storyboard`（文本评审）——
+  通过记 `storyboardPassedRev` 后交给 `render_images`，出图后的 `review_shots` 对已通过
+  的 rev 跳过重复文本评审、只做视觉评审；未通过先 `reprompt` 改写提示词并把新 rev 记入
+  `storyboardReviewedRev` 再出图（`reprompt` 不再只吃文本意见：`revisePrompt` 合并
+  `imageReview.issues`（优先）与 `review` 的缺陷及建议）；
   评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志；
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
@@ -3138,7 +3143,8 @@
 - 状态：已上线——独立视频阶段、视频质检动作 `review_videos`、片段级审批停点与合成前独立停点均已落地；工作流选型决策日志与成本快照已上线
 - 需求：自主成片的计划里有**独立的视频阶段**，并在关键节点有**人工审批停点**；
   AI 能全自动执行，但**不能自己判定质量**。
-- 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发）；
+- 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发），
+  分镜规划后、生图前先有零成本的 `review_storyboard` 文本评审（未通过先改写提示词再出图）；
   ② 三个停点（生图后 / 生视频后 / 合成前）各自可停：分镜批准停点、视频片段逐镜审批
   （默认 pending，可批准 / 驳回并写驳回理由；全部通过才推进，有驳回只重出被驳回镜头并回到审批）、
   片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点，

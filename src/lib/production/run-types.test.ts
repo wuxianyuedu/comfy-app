@@ -553,12 +553,12 @@ describe("planNextRunAction · 自动评审", () => {
         run({
           status: "running",
           autoReview: true,
-          processedShotRev: { a: 0 }, // rev1 > 0 → 该镜需重出图
+          processedShotRev: { a: 0 },
+          storyboardReviewedRev: { a: 1 },
         }),
       ),
     ).toEqual({ kind: "render_images", shotIds: ["a"] });
   });
-
   it("评审已定稿（reviewedShotRev == rev）→ 放行 render_film", () => {
     expect(
       planNextRunAction(

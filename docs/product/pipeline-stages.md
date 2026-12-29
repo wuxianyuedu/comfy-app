@@ -96,6 +96,10 @@
 | **视觉评审（P8-2）**                     | 已落地：LLM 层加多模态消息形态（`src/lib/llm/server.ts` 的 `messagesToWire`，OpenAI content 数组 / Ollama images 二选一，按 provider）+ 视觉模型通道（`getVisionLLMConfig`，只选显式声明图片输入的启用模型，无可用模型时报可行动错误并停人工停点，不回落主文本模型）；生图后按 rubric **看图打分**，判定写回 `shot.imageReview`（与文本 `shot.review` 分开）；自动 run 的 `review_shots` 升级为「文本 + 图」双裁判——图没过 = 不过，不合格走 gacha / reprompt，达 `REVIEW_MAX_RETRY` 上限转人工（`FR-QA-07`⑤）；角色卡新增 `review_characters` 动作，定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过走 `redo_character` 有界重做并写回资产判定。⚠️ 异常兜底：视觉评审抛错或文本评审失败记为未评审并停在人工停点，不冒充通过且留日志（`src/server/agent/run-engine-execs-shot.ts` / `run-character-refs.ts`）                 |
 | **人工裁决与评分（#2480 · `FR-QA-08`）** | 已上线：产物评分 / 收藏落 `taskImage.humanRating` / `isFavorite`（镜头评审弹窗 `HumanVerdictRow`；写侧 `task.setImageFeedback` 已随 #4841 退役，历史详情弹窗的评分 / 收藏入口已撤，详情回归纯查看）；人工裁决**快照式**（镜头 = `rev`、剧本 = 内容指纹），人通过且新鲜 → 定稿豁免 AI 评审，人否决且新鲜 → 拉回评审循环（达上限保留；人改内容后裁决自然失效）；校准读数（人评 0~5 → 1~5 映射 vs AI 维度分的 MAE / 一致率 / 按维度偏差，`review-calibration.ts` 只读纯函数）内嵌镜头评审弹窗                                                                                                                                                                                                                                                                                                                                                                          |
 
+> 出图前文本评审（自主 run）：`review_storyboard` 在 `render_images` 前逐镜跑零成本文本评审；
+> 未通过先 `reprompt` 改写提示词再出图；通过的 rev 出图后跳过重复文本评审、只做视觉评审，
+> 不合格重生成时把视觉评审意见（`imageReview.issues`）优先与文本评审意见合并进改写提示词。
+
 ---
 
 ## ⑤ 生视频（Video）

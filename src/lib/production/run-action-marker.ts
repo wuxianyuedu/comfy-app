@@ -17,6 +17,8 @@ export function markActionProcessed(
     ...run,
     draftShotRev: { ...run.draftShotRev },
     processedShotRev: { ...run.processedShotRev },
+    storyboardPassedRev: { ...run.storyboardPassedRev },
+    storyboardReviewedRev: { ...run.storyboardReviewedRev },
     videoAttempts: { ...run.videoAttempts },
     videoShotRev: { ...run.videoShotRev },
     videoReviewedRev: { ...run.videoReviewedRev },

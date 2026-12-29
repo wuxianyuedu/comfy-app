@@ -63,6 +63,7 @@ import { RUN_LOG_LIMIT, REVIEW_MAX_RETRY } from "./run-types-parts";
 import type { ProductionRunView } from "./run-types-parts-2";
 import { planCharacterPhase } from "./run-character-plan";
 import { planImagePhase } from "./run-image-plan";
+import { planStoryboardReviewPhase } from "./run-storyboard-plan";
 
 export type { ProductionRunView };
 
@@ -356,7 +357,7 @@ function planVideoPhase(view: ProductionRunView, run: ProductionRun): RunAction 
 
 /**
  * 给定当前 production 视图 + run 状态，算「下一步该做的一个动作」。各阶段按固定顺序接力：
- * 剧本 → 角色 → 分镜 → 生图 → 自动评审（含人工停点）→ 逐镜视频 → 成片。
+ * 剧本 → 角色 → 分镜 → 出图前文本评审 → 生图 → 自动评审（含人工停点）→ 逐镜视频 → 成片。
  */
 export function planNextRunAction(view: ProductionRunView, run: ProductionRun): RunAction {
   const statusAction = planStatusAction(run);
@@ -367,6 +368,7 @@ export function planNextRunAction(view: ProductionRunView, run: ProductionRun): 
     planScriptPhase,
     planCharacterPhase,
     planStoryboardPhase,
+    planStoryboardReviewPhase,
     planImagePhase,
     planReviewPhase,
     planVideoPhase,
