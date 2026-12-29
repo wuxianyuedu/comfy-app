@@ -348,6 +348,49 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(data.outcome).toBe("awaiting_approval");
     expect(data.pending).toBe(false);
     expect(data.engineKick).toBe("kicked");
+    expect(data.reusedExistingRun).toBe(false);
+  });
+
+  it("run 运行中再次调用 run_to_next_stop 不重启 run、保留 runId 与审批裁决，pending 指向状态续等", async () => {
+    const media = makeMedia();
+    const existing = normalizeProductionRun({
+      status: "running",
+      runId: "run-existing",
+      clipDecisions: { s1: { decision: "approved", reason: "" } },
+      draftApproved: true,
+      composeApproved: true,
+    });
+    orchestrator.getRunStatus
+      .mockReturnValueOnce({
+        action: { kind: "await_approval", stage: "storyboard" },
+        projectId: "p1",
+        run: existing,
+      })
+      .mockReturnValueOnce({
+        action: { kind: "await_approval", stage: "storyboard" },
+        projectId: "p1",
+        run: existing,
+      });
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_run_to_next_stop",
+      arguments: { sessionId: "sess_1", waitSeconds: 1 },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(media.startRun).not.toHaveBeenCalled();
+    expect(orchestrator.startRun).not.toHaveBeenCalled();
+    const data = jsonOf(result);
+    expect(data.pending).toBe(true);
+    expect(data.reusedExistingRun).toBe(true);
+    expect(data.run).toMatchObject({
+      status: "running",
+      runId: "run-existing",
+      draftApproved: true,
+      composeApproved: true,
+      clipDecisions: { s1: { decision: "approved", reason: "" } },
+    });
+    expect(data.note).toContain("workshop_get_run_status(wait=true");
+    expect(data.note).not.toContain("再次调用 workshop_run_to_next_stop");
   });
 
   it("get_session 默认投影为镜头摘要并支持分页", async () => {
