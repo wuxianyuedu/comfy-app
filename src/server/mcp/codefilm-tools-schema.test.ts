@@ -8,9 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 
 vi.mock("~/server/workshop/orchestrator", () => ({}));
-vi.mock("~/server/workshop/generation-log-read.server", () => ({
-  readGenerationLogs: vi.fn(() => Promise.resolve({ lines: [] })),
-}));
 vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
