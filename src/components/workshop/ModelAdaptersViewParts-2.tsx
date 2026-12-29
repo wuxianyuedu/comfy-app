@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react";
+import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { WorkspaceFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
@@ -11,12 +13,12 @@ import { ModelAdapterOverlays } from "./model-adapters/AdapterViewChrome";
 
 export const ModelAdaptersView = () => {
   const view = useModelAdaptersView();
+  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
   const {
     activeMode,
     adaptersError,
     adaptersLoading,
     addMode,
-    availableModes,
     cancelPending,
     candidates,
     copyBusy,

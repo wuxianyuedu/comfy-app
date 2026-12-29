@@ -9,7 +9,6 @@ import {
   parseRemoteModeAdapters,
   type RemoteModeAdapter,
 } from "~/lib/workshop/remote-model-adapter";
-import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { useModelAdapters } from "./use-model-adapters";
 import { useAdapterValidation } from "../model-adapters/AdapterViewChrome";
 import {
@@ -67,7 +66,6 @@ export function useModelAdaptersView() {
   }, [message]);
 
   const summaryByName = React.useMemo(() => new Map(summary.map((s) => [s.name, s])), [summary]);
-  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
   const current = draft.find((a) => a.mode === activeMode) ?? draft[0] ?? null;
   const updateAdapter = makeAdapterUpdater(setDraft);
   const { officialDiff, hasRowErrors, hasRequiredMissing } = useAdapterValidation(
@@ -156,7 +154,6 @@ export function useModelAdaptersView() {
     adaptersError,
     adaptersLoading,
     addMode,
-    availableModes,
     cancelPending,
     candidates,
     copyBusy,
