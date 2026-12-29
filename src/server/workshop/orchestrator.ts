@@ -3,7 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
+import { advancePipelineStage } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -44,7 +44,6 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
-  rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
@@ -404,18 +403,6 @@ export async function extractCharacters(id: string, force = false) {
   );
 }
 
-async function setCharactersImpl(id: string, characters: Array<Character>) {
-  const { state, baseline } = await load(id);
-  state.characters = rebuildCharacterPrompts(characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return state.characters;
-}
-
-export async function setCharacters(id: string, characters: Array<Character>) {
-  return sessionMutationMutex.run(id, () => setCharactersImpl(id, characters));
-}
-
 // ── 阶段 3：分镜 ───────────────────────────────────────────────
 
 async function buildStoryboardImpl(id: string, force = false) {
@@ -457,18 +444,6 @@ export async function buildStoryboard(id: string, force = false) {
   );
 }
 
-async function setStoryboardImpl(id: string, shots: Array<Shot>) {
-  const { state, baseline } = await load(id);
-  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return state.shots;
-}
-
-export async function setStoryboard(id: string, shots: Array<Shot>) {
-  return sessionMutationMutex.run(id, () => setStoryboardImpl(id, shots));
-}
-
 export type { WorkshopSessionState };
 
 /* 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
@@ -476,3 +451,4 @@ export type { WorkshopSessionState };
 export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
+export * from "./orchestrator-write";

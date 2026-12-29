@@ -47,14 +47,32 @@ describe("projectWorkshopSession", () => {
     });
     expect(projected.shots).toHaveLength(3);
     expect(projected.shots?.[0]).toEqual({
+      actionBeat: null,
       approved: false,
+      cameraFocalLength: null,
+      cameraMove: null,
+      characterIds: [],
       clipStatus: null,
+      description: "",
+      dialogue: "",
+      dialogueTiming: null,
+      duration: null,
+      hasAudio: false,
       hasClip: false,
       hasImage: true,
       id: "s1",
       index: 1,
+      lipSync: null,
+      motion: null,
+      notes: null,
+      promptOverridden: false,
       reviewVerdict: "approved",
+      sceneHeading: null,
+      sceneId: null,
+      shotType: "medium",
+      soundMood: null,
       status: "idle",
+      transition: null,
     });
     expect(projected.shots?.[1]).toMatchObject({ hasClip: true, hasImage: false });
     expect(projected).not.toHaveProperty("characters");
