@@ -3094,18 +3094,29 @@
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
 
-- 状态：已上线（ISSUE #5505）：纯判据 + 阈值配置 + 面板，缺模型 / 缺参考落「没量到」。
+- 状态：部分实现：角色卡归一为圣经资产、生成前锚点检查、生成后色板直方图命中、
+  提示词合规、面板与 MCP 只读读数已接；人脸 / 道具 / 画风 embedding 评测器未实现，读数与面板明示「未实现」。
 - 需求：让视觉一致性从「看图打分」升级为可量化、可阈值化、可自动返修的硬门禁，防换脸 / 换衣 / 换道具 / 场景漂移。
 - 行为与验收：① 角色 / 场景 / 道具圣经是结构化资产：三视图 / 表情包 / 服装套装变体 / 色号 / 道具正反面 / 场景空间图，
-  可被系列 / 集 / 镜头**引用**（返回资产本体，不复制字段）；
-  ② 生成前做约束检查：本镜声明使用哪些锚点，缺资产或缺结构锚点给可读提示并进返修队列；
-  ③ 生成后按角色人脸 embedding 相似度 / 色板命中 / 道具命中 / 画风漂移阈值评分，阈值可配置且版本可追溯；
+  可被系列 / 集 / 镜头**引用**（返回资产本体，不复制字段）；本轮角色卡经 `normalizeBibleAsset` 落资产与锚点，
+  道具 / 场景实体化仍属后续；
+  ② 生成前做约束检查：本镜声明使用哪些锚点，缺资产或数据模型已支持的结构锚点给可读提示并进返修队列；
+  表情包锚点因数据模型无对应字段明示「未实现」，不按缺锚点阻断；
+  ③ 生成后按色板直方图命中阈值评分（阈值可配置且版本可追溯）；角色人脸 embedding 相似度 /
+  道具出现检测 / 画风 embedding 漂移尚无评测器，明示「未实现」，**不产出伪造分数**；
   ④ 不达标进返修队列，与 FR-QA-05 生视频质检**共用出口**（`groupQcReports`），结果按镜头可追溯；
-  ⑤ 缺模型 / 缺参考落「没量到」，不冒充通过也不判失败；⑥ 纯函数判据有单测，面板行为用例覆盖引用与返修触发。
+  ⑤ 缺图 / 解码失败落「没量到」并附可读原因，与「未实现」分开表达，两者都不冒充通过也不判失败；
+  ⑥ 分镜评审叠加 `promptLintIssues` 核对视觉圣经 / 额外负面词是否仍在提示词里；
+  ⑦ 只读 MCP `workshop_check_consistency(sessionId)` 与界面面板消费同一份读数；纯函数判据与读数生产者均有单测。
 - 落点：`src/lib/workshop/consistency-bible.ts`（资产 / 锚点模型与引用解析）、
+  `src/lib/workshop/consistency-measure.ts`（色板直方图命中与能力缺口声明）、
   `src/lib/workshop/consistency-gate.ts`（锚点检查 + 阈值评分 + 队列）、
   `src/lib/workshop/qc-report.ts`（与生视频质检共用的报告 / 队列出口）、
-  `src/components/workshop/ConsistencyPanel.tsx`（面板）。DB 实体化属后续，不在这里暗改列。
+  `src/lib/production/prompt-lint.ts`（提示词合规判据，接进 `src/server/agent/review-parts.ts` 的分镜评审）、
+  `src/server/workshop/consistency-check.ts`（会话 / 项目读数生产者）、
+  `src/server/mcp/workshop-consistency-tool.ts`（MCP 只读工具）、
+  `src/components/workshop/ConsistencyPanel.tsx` 与 `ConsistencyCheckSection.tsx`（面板与挂载容器）。
+  数据库圣经实体化属后续，不在这里暗改列。
 
 ---
 

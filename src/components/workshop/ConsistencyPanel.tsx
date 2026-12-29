@@ -1,6 +1,7 @@
 "use client";
 
-// 硬一致性门禁面板（ISSUE #5505）：纯展示 + ui/ 基元，判据来自 ~/lib/workshop/consistency-gate。
+// 硬一致性门禁面板：纯展示 + ui/ 基元，判据来自 ~/lib/workshop/consistency-gate。
+// 「没量到」（临时缺图/缺读数）与「未实现」（尚无评测器）分开表达，都不冒充通过。
 
 import { Badge } from "~/components/ui/badge";
 import {
@@ -26,12 +27,16 @@ export const ConsistencyPanel = ({ rows }: Props) => {
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="u-title text-sm">硬一致性门禁</h4>
         <span className="text-ink-muted text-xs">
-          通过 {queue.passed.length} · 返修 {queue.failed.length} · 没量到 {queue.unmeasured.length}
+          通过 {queue.passed.length} · 返修 {queue.failed.length} · 没量到 {queue.unmeasured.length}{" "}
+          · 未实现 {queue.unimplemented.length}
         </span>
       </div>
-      {queue.failed.length === 0 && queue.unmeasured.length === 0 && rows.length > 0 && (
-        <p className="text-success-strong mt-2 text-xs">全部镜头一致性达标，可进合成 / 发布。</p>
-      )}
+      {queue.failed.length === 0 &&
+        queue.unmeasured.length === 0 &&
+        queue.unimplemented.length === 0 &&
+        rows.length > 0 && (
+          <p className="text-success-strong mt-2 text-xs">全部镜头一致性达标，可进合成 / 发布。</p>
+        )}
       {queue.failed.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1.5">
           {queue.failed.map((item) => (
@@ -60,15 +65,25 @@ export const ConsistencyPanel = ({ rows }: Props) => {
       )}
       {queue.unmeasured.length > 0 && (
         <p className="text-ink-soft mt-2 text-xs">
-          以下镜头缺评测读数或 embedding 模型 / 参考（不按通过记账，也不阻断）：
+          以下镜头缺评测读数或参考图（不按通过记账，也不阻断）：
           {queue.unmeasured.join("、")}。
         </p>
+      )}
+      {queue.unimplementedLabels.length > 0 && (
+        <div className="text-ink-muted mt-2 flex flex-col gap-0.5 text-xs">
+          <span>以下维度尚无评测器，既不判通过也不判返修（不是临时没量到）：</span>
+          <ul className="flex list-disc flex-col gap-0.5 pl-4">
+            {queue.unimplementedLabels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );
 };
 
-/** 供视图决定放行：只有失败项才阻断，没量到不阻断。 */
+/** 供视图决定放行：只有失败项才阻断，没量到与未实现都不阻断。 */
 export function hasBlockingConsistencyFailure(rows: Array<ConsistencyRow>): boolean {
   return consistencyQueue(rows).failed.length > 0;
 }

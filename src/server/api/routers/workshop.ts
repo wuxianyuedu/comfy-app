@@ -9,6 +9,7 @@ import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
 import { compactRunStartInput, runStartBudgetShape } from "./run-start-input";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+import { checkProductionConsistency } from "~/server/workshop/consistency-check";
 
 const sizeArgs = z
   .object({
@@ -69,6 +70,9 @@ const composeArgs = {
   title: z.string().optional(),
 };
 export const workshopRouter = createTRPCRouter({
+  checkConsistency: authedProcedure
+    .input(z.object({ projectId: z.string().min(1) }))
+    .query(async ({ input }) => checkProductionConsistency(input.projectId)),
   renderShotImage: authedProcedure
     .input(
       z.object({
