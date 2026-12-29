@@ -33,7 +33,7 @@ export function parseCodeFilmPayload(raw) {
 /** @param {string[]} argv @returns {CodeFilmCliOpts} */
 const GLOBAL_FLAGS = new Set(["--url", "--json", "--dry-run", "--help"]);
 /** 子命令允许携带的旗标（不含全局旗标；帮助旗标单独处理）。 */
-/** @type {Record<string, Set<string>>} */
+/** @type {Record<string, Set<string> | undefined>} */
 const COMMAND_FLAGS = {
   start: new Set(["--contract-file", "--title", "--project", "--film"]),
   status: new Set(["--film", "--wait", "--wait-seconds", "--timeout"]),
