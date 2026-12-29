@@ -22,9 +22,10 @@ export function useHistoryRefresh(args: {
 
   const refresh = useCallback(() => {
     // 保留已加载页与旧数据，仅后台重取（第一页优先）；避免整页骨架闪烁。
-    void queryClient.invalidateQueries({
+    void queryClient.refetchQueries({
       queryKey: listKey,
       refetchPage: (_page: unknown, index: number) => index === 0,
+      type: "active",
     });
   }, [listKey, queryClient]);
 

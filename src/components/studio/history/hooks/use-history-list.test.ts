@@ -23,6 +23,7 @@ type InfiniteOptions = {
 
 const optionsMock = vi.hoisted(() => vi.fn<(options: InfiniteOptions) => void>());
 const resetQueries = vi.fn();
+const refetchQueries = vi.fn();
 const invalidateQueries = vi.fn();
 const setQueryData = vi.fn();
 const fetchQuery = vi.fn();
@@ -68,7 +69,13 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     },
     useMutation: () => ({ mutateAsync: vi.fn(() => Promise.resolve(undefined)) }),
     useQuery: () => ({ data: undefined, isPending: false, isSuccess: false }),
-    useQueryClient: () => ({ fetchQuery, invalidateQueries, resetQueries, setQueryData }),
+    useQueryClient: () => ({
+      fetchQuery,
+      invalidateQueries,
+      refetchQueries,
+      resetQueries,
+      setQueryData,
+    }),
   };
 });
 
@@ -113,29 +120,30 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     expect(options?.enabled).toBe(true);
   });
 
-  it("refresh 只重置当前筛选的 infinite 查询（1 个请求），不 invalidate 全部页", () => {
+  it("refresh 后台重取当前筛选的第一页（保留已加载页），不 reset 全部页", () => {
     const { result } = renderHistory();
     act(() => {
       result.current.refresh();
     });
-    expect(resetQueries).toHaveBeenCalledTimes(1);
-    const arg: unknown = resetQueries.mock.calls[0]?.[0];
+    expect(refetchQueries).toHaveBeenCalledTimes(1);
+    const arg: unknown = refetchQueries.mock.calls[0]?.[0];
     expect(isRecord(arg)).toBe(true);
     if (!isRecord(arg)) {
-      throw new Error("resetQueries 的入参不是对象");
+      throw new Error("refetchQueries 的入参不是对象");
     }
     expect(arg["queryKey"]).toBeDefined();
-    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(typeof arg["refetchPage"]).toBe("function");
+    expect(resetQueries).not.toHaveBeenCalled();
   });
 
-  it("窗口聚焦只在列表停在第一页时补拉一次；深翻页不静默收回", () => {
+  it("窗口聚焦后台补拉第一页；深翻页也只重取第一页不收回已加载页", () => {
     const { rerender } = renderHistory();
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(resetQueries).toHaveBeenCalledTimes(1);
+    expect(refetchQueries).toHaveBeenCalledTimes(1);
 
-    /* 已加载两页：聚焦不再重置（否则会把用户滚动位置收回第一页）。 */
+    /* 已加载两页：聚焦仍补拉，但只重取第一页，不 reset 收回已加载页。 */
     listData = {
       pages: [
         { hasMore: true, nextScanCursor: 100, statusCounts: {}, tasks: [], total: 0 },
@@ -147,6 +155,12 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(resetQueries).toHaveBeenCalledTimes(1);
+    expect(refetchQueries).toHaveBeenCalledTimes(2);
+    const arg: unknown = refetchQueries.mock.calls[1]?.[0];
+    expect(isRecord(arg)).toBe(true);
+    if (isRecord(arg)) {
+      expect(typeof arg["refetchPage"]).toBe("function");
+    }
+    expect(resetQueries).not.toHaveBeenCalled();
   });
 });

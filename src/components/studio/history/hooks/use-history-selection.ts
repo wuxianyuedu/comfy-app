@@ -57,12 +57,15 @@ function useSelectionSet(tasks: Array<TaskItem>, filtered: Array<TaskItem>) {
       return next;
     });
   }, []);
-  const selectLoaded = useCallback(() => setSelectedIds(new Set(tasks.map((t) => t.id))), [tasks]);
-  const selectFiltered = useCallback(
-    () => setSelectedIds(new Set(filtered.map((t) => t.id))),
-    [filtered],
-  );
-  const clear = useCallback(() => setSelectedIds(new Set()), []);
+  const selectLoaded = useCallback(() => {
+    setSelectedIds(new Set(tasks.map((t) => t.id)));
+  }, [tasks]);
+  const selectFiltered = useCallback(() => {
+    setSelectedIds(new Set(filtered.map((t) => t.id)));
+  }, [filtered]);
+  const clear = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
   const keepOnly = useCallback((ids: Array<string>) => setSelectedIds(new Set(ids)), []);
   const deselect = useCallback((ids: Array<string>) => {
     if (ids.length === 0) return;
