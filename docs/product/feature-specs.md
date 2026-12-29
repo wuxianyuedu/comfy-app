@@ -3191,14 +3191,18 @@
   `regenerate_shot` 需 `shotId` + `mode: gacha | reprompt`（可带 `newPrompt`），经应用媒体执行器
   转调同一重出执行器。`workshop_get_run_status` 保持只读并支持 `wait` / `waitSeconds` 续等；
   `workshop_run_to_next_stop` 与 `workshop_run_pause / resume / approve / cancel` 作为兼容入口
-  保留；stdio 经应用执行器启动同一份 run，应用内宿主拉起引擎；
+  保留：当前 run 仍在 `running` 时复用并继续等待，不重启 run、不清空审批停点 / 镜头裁决 /
+  草稿与合成批准 / 视频重试账；到点未停回 `pending: true`，note 指向
+  `workshop_get_run_status(wait=true, waitSeconds≤60)` 续等；stdio 经应用执行器启动同一份 run，
+  应用内宿主拉起引擎；
   ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
   投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
   镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
   ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_start_run` /
   `workshop_control_run` / `workshop_run_to_next_stop` 的推荐用法）；
   ⑤ 回归用例：`src/server/mcp/workshop-run-tool.test.ts` 覆盖 MCP 起 run → 状态工具看到
-  running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等。
+  running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等；`workshop-mcp-batch.test.ts`
+  覆盖 run 运行中再次调用 `workshop_run_to_next_stop` 不重启且保留 `runId` / 审批裁决 / 重试账。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
   `src/server/mcp/workshop-run-tool.ts`、`src/server/mcp/workshop-run-input.ts`、
   `src/server/mcp/workshop-run-wait.ts`、`src/server/mcp/workshop-run-status-tool.ts`、
