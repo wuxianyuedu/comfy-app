@@ -16,5 +16,5 @@ export function withoutUndefined<T extends object>(props: object): T {
     }
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 删除 undefined 键后运行时已收口，泛型无法在类型层表达
-  return cleaned as unknown as T;
+  return cleaned as T;
 }
