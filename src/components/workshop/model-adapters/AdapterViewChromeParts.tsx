@@ -10,7 +10,9 @@ type ImportDiff = {
   added: Array<string>;
   changed: Array<string>;
   fileName: string;
+  ignored: number;
   next: Array<RemoteModeAdapter>;
+  notice: string | null;
   removed: Array<string>;
 };
 
@@ -225,6 +227,7 @@ const ImportDiffConfirm = ({
       ) : (
         <div className="flex flex-col gap-2 text-sm">
           <p>文件：{importDiff?.fileName}</p>
+          {importDiff?.notice && <p className="text-warning-strong text-xs">{importDiff.notice}</p>}
           <p>取消不写盘；确认后只更新当前草稿，仍需点“保存适配器”落库。</p>
           <div className="bg-surface-2 rounded-lg px-3 py-2 text-xs">
             <p>
