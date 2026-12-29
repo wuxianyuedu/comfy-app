@@ -24,6 +24,7 @@ export function useModelAdaptersActions(state: ModelAdaptersState) {
     modeContracts,
     pendingAction,
     selectedModel,
+    setBaseline,
     setDraft,
     setDraftState,
     setMessage,
@@ -39,9 +40,12 @@ export function useModelAdaptersActions(state: ModelAdaptersState) {
       setPendingAction(null);
       setSelectedModel(name);
       setMessage(null);
-      // draft/baseline 由渲染期播种逻辑接管（含缓存恢复）。
+      // 切模型先清空当前草稿 / 基线，避免加载期间拿上一个模型的数据编辑；
+      // 渲染期播种会恢复缓存草稿，或等存档到达后再播种。
+      setDraftState([]);
+      setBaseline([]);
     },
-    [setPendingAction, setSelectedModel, setMessage],
+    [setPendingAction, setSelectedModel, setMessage, setDraftState, setBaseline],
   );
 
   const selectModel = useCallback(

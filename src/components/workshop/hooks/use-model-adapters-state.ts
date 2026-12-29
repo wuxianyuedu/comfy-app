@@ -49,7 +49,6 @@ type AdapterSeedingArgs = {
   draftCacheRef: { current: Map<string, Array<RemoteModeAdapter>> };
   fetchedDoc: { adapters?: unknown } | null | undefined;
   fetchedError: boolean;
-  fetchedLoading: boolean;
   fetchedTag: string;
   seeded: { model: string; tag: string } | null;
   selectedModel: string;
@@ -58,11 +57,40 @@ type AdapterSeedingArgs = {
   setSeeded: React.Dispatch<React.SetStateAction<{ model: string; tag: string } | null>>;
 };
 
+function mergeServerWithDraft(
+  server: Array<RemoteModeAdapter>,
+  draft: Array<RemoteModeAdapter>,
+): Array<RemoteModeAdapter> {
+  const draftByMode = new Map(draft.map((adapter) => [adapter.mode, adapter]));
+  const merged = server.map((adapter) => draftByMode.get(adapter.mode) ?? adapter);
+  const serverModes = new Set(server.map((adapter) => adapter.mode));
+  for (const adapter of draft) {
+    if (!serverModes.has(adapter.mode)) {
+      merged.push(adapter);
+    }
+  }
+  return merged;
+}
+
+function initialDraftFor(
+  cachedDraft: Array<RemoteModeAdapter> | undefined,
+  cachedBaseline: Array<RemoteModeAdapter> | undefined,
+  serverAdapters: Array<RemoteModeAdapter>,
+  hasFetched: boolean,
+): Array<RemoteModeAdapter> | undefined {
+  if (cachedDraft === undefined) {
+    return hasFetched ? serverAdapters : undefined;
+  }
+  if (cachedBaseline === undefined && hasFetched) {
+    return mergeServerWithDraft(serverAdapters, cachedDraft);
+  }
+  return cachedDraft;
+}
+
 function seedAdapterDraftIfNeeded({
   baselineCacheRef,
   draftCacheRef,
   fetchedError,
-  fetchedLoading,
   fetchedDoc,
   fetchedTag,
   selectedModel,
@@ -71,33 +99,43 @@ function seedAdapterDraftIfNeeded({
   setDraftState,
   setSeeded,
 }: AdapterSeedingArgs): void {
-  if (fetchedError || (fetchedLoading && fetchedDoc === undefined)) {
+  if (fetchedError || !selectedModel) {
     return;
   }
-  if (selectedModel && seeded?.model !== selectedModel) {
-    const cachedDraft = draftCacheRef.current.get(selectedModel);
-    const cachedBaseline = baselineCacheRef.current.get(selectedModel);
-    const nextBaseline = cachedBaseline ?? parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
-    const nextDraft = cachedDraft ?? parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
-    setSeeded({ model: selectedModel, tag: fetchedTag });
+  const serverAdapters = parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
+  const hasFetched = fetchedDoc !== undefined;
+  const cachedDraft = draftCacheRef.current.get(selectedModel);
+  const cachedBaseline = baselineCacheRef.current.get(selectedModel);
+  if (seeded?.model !== selectedModel) {
+    const nextDraft = initialDraftFor(cachedDraft, cachedBaseline, serverAdapters, hasFetched);
+    if (nextDraft === undefined) {
+      /* 查询未就绪且没有缓存草稿：保持 loading，不拿空数组播种 baseline / draft。 */
+      return;
+    }
+    const nextBaseline = cachedBaseline ?? serverAdapters;
+    baselineCacheRef.current.set(selectedModel, nextBaseline);
+    if (cachedDraft !== undefined && nextDraft !== cachedDraft) {
+      draftCacheRef.current.set(selectedModel, nextDraft);
+    }
+    setSeeded({ model: selectedModel, tag: hasFetched ? fetchedTag : "" });
     setBaseline(nextBaseline);
     setDraftState(nextDraft);
     return;
   }
-  if (!(selectedModel && seeded?.tag === "" && fetchedTag)) {
+  if (!(seeded.tag === "" && hasFetched && fetchedTag)) {
     return;
   }
-  // 查询晚于选中到达：首次结果落地时补种一次（之后不再覆盖用户编辑）。
-  // 若用户已在该模型上编辑过（有缓存），不覆盖。
-  if (draftCacheRef.current.has(selectedModel)) {
-    setSeeded({ model: selectedModel, tag: fetchedTag });
-    return;
-  }
-  const next = parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
+  // 查询晚于选中到达：用服务端存档更新 baseline；已有缓存草稿时按「基于最新存档」合并。
+  baselineCacheRef.current.set(selectedModel, serverAdapters);
   setSeeded({ model: selectedModel, tag: fetchedTag });
-  setBaseline(next);
-  setDraftState(next);
-  baselineCacheRef.current.set(selectedModel, next);
+  setBaseline(serverAdapters);
+  if (cachedDraft === undefined) {
+    setDraftState(serverAdapters);
+    return;
+  }
+  const merged = mergeServerWithDraft(serverAdapters, cachedDraft);
+  draftCacheRef.current.set(selectedModel, merged);
+  setDraftState(merged);
 }
 
 export function useModelAdaptersState() {
@@ -150,7 +188,6 @@ export function useModelAdaptersState() {
     baselineCacheRef,
     draftCacheRef,
     fetchedError: adaptersQ.isError,
-    fetchedLoading: adaptersQ.isLoading,
     fetchedDoc,
     fetchedTag,
     selectedModel,
