@@ -22,7 +22,12 @@ function hasPngSignature(buf: Uint8Array): boolean {
   if (buf.length < 8) {
     return false;
   }
-  return PNG_SIGNATURE.every((byte, i) => (buf[i] ?? -1) === byte);
+  for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
+    if ((buf[i] ?? -1) !== PNG_SIGNATURE[i]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function channelsOf(colorType: number): number {
