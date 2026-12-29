@@ -19,11 +19,12 @@ import {
 } from "~/lib/workshop/shot-review";
 import { nextId } from "~/lib/unique-id";
 import type { Shot } from "~/lib/workshop/types";
+import { shotApprovalShapeOf } from "../shot-approval-shape";
 
 export type ShotReviewController = {
   add: (input: {
-    anchor?: ShotAnnotation["anchor"];
-    assignee?: string;
+    anchor?: ShotAnnotation["anchor"] | undefined;
+    assignee?: string | undefined;
     author?: string;
     body: string;
     reasonCode?: string;
@@ -65,7 +66,7 @@ export function useShotReview({
       if (shot === null) {
         return;
       }
-      onShotsChange(applyShotReview(shots, shot.id, next));
+      onShotsChange(applyShotReview(shots.map(shotApprovalShapeOf), shot.id, next));
     },
     [onShotsChange, shot, shots],
   );

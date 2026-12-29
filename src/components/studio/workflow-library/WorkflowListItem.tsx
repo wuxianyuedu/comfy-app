@@ -41,9 +41,9 @@ const WorkflowRowControls = ({
 }: {
   batchSelected: boolean;
   favorite: boolean;
-  onToggleBatch?: () => void;
-  onToggleFavorite?: () => void;
-  onTogglePin?: () => void;
+  onToggleBatch?: (() => void) | undefined;
+  onToggleFavorite?: (() => void) | undefined;
+  onTogglePin?: (() => void) | undefined;
   pinned: boolean;
   selectionMode: boolean;
   workflowName: string;

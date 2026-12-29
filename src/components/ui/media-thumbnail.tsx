@@ -40,7 +40,7 @@ const OWN_PROPS = [
 
 /** 额外透传给底层 `<img>` / `<video>` 的属性（`onClick` / `title` 等）。 */
 export type MediaThumbnailProps = {
-  alt?: string;
+  alt?: string | undefined;
   /**
    * 强制按图片 / 视频渲染，覆盖按 `src` 后缀的推断。因为「这张媒体是什么」有两个来源：路径后缀
    * 与调用处已有的语义判断（如 `ResultCard` 的 `mediaType`，ComfyUI 某些节点把视频帧存成 `.png`）。
@@ -48,18 +48,18 @@ export type MediaThumbnailProps = {
    */
   as?: "image" | "video";
   autoPlay?: boolean;
-  className?: string;
+  className?: string | undefined;
   /** 失败兜底形态，见 `MediaFallback`。默认 `"placeholder"`。 */
-  fallback?: MediaFallback;
+  fallback?: MediaFallback | undefined;
   loop?: boolean;
   muted?: boolean;
   /** 加载成功时回调，拿到底层媒体元素。要自然尺寸 / 宽高比的调用处别自己读 `naturalWidth` / `videoWidth`：
    *  口径收在 `~/lib/media/natural-size` 的 `readNaturalSize` / `naturalAspectRatio` / `isPortraitMedia`
    *  （规范 16 §16.2.4.31）—— 两组读数、0 值三态、`×` 的写法只有一处定义。 */
-  onLoad?: (media: HTMLImageElement | HTMLVideoElement) => void;
+  onLoad?: ((media: HTMLImageElement | HTMLVideoElement) => void) | undefined;
   /** 加载失败时回调（如上报 / 记日志）；兜底渲染由 `fallback` 决定。 */
   onLoadError?: (src: string) => void;
-  src?: string | null;
+  src?: string | null | undefined;
 } & OmitOwnProps<
   React.ImgHTMLAttributes<HTMLImageElement> & React.VideoHTMLAttributes<HTMLVideoElement>,
   (typeof OWN_PROPS)[number]

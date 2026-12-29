@@ -18,9 +18,9 @@ import { nextId } from "~/lib/unique-id";
 type ToastKind = "success" | "error" | "info" | "loading";
 
 export type ToastItem = {
-  description?: string;
+  description?: string | undefined;
   /** 自动关闭前的毫秒数；0 = 手动关闭前一直停留 */
-  duration?: number;
+  duration?: number | undefined;
   id: string;
   kind: ToastKind;
   title: string;

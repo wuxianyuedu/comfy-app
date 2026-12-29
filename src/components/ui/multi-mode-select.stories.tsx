@@ -24,8 +24,8 @@ const Demo = ({
   disabled,
   hideExtraBadge,
 }: {
-  disabled?: boolean;
-  hideExtraBadge?: boolean;
+  disabled?: boolean | undefined;
+  hideExtraBadge?: boolean | undefined;
   initialDefault: string;
   initialModes: Array<string>;
 }) => {
@@ -37,8 +37,8 @@ const Demo = ({
         <span className="text-sm font-medium">角色一致性 · 三视图</span>
         <MultiModeSelect
           defaultMode={defaultMode}
-          disabled={disabled}
-          hideExtraBadge={hideExtraBadge}
+          {...(disabled === undefined ? {} : { disabled })}
+          {...(hideExtraBadge === undefined ? {} : { hideExtraBadge })}
           modes={modes}
           onChange={(next, nextDefault) => {
             setModes(next);

@@ -13,7 +13,7 @@ import {
   type Connection,
   type Node,
   type Edge,
-} from "@xyflow/react";
+} from "./ReactFlowCompat";
 import { CANVAS_CONTROLS_ARIA_LABELS } from "../canvas/canvas-controls-labels";
 import { CanvasGrid, ZoomIndicator, CanvasRulers } from "../workflow/WorkflowCanvasDecorations";
 import { CanvasSettingsButton } from "../canvas/CanvasSettingsButton";

@@ -27,7 +27,9 @@ export type ShotCoverageSectionProps = {
 function orderWarningsOf(shot: Shot, allShots: ReadonlyArray<Shot>): Array<string> {
   return coverageOrderIssues(
     allShots.map((item) => ({
-      coverageFromShotId: item.coverageFromShotId,
+      ...(item.coverageFromShotId === undefined
+        ? {}
+        : { coverageFromShotId: item.coverageFromShotId }),
       id: item.id,
       index: item.index,
     })),

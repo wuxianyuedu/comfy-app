@@ -39,21 +39,21 @@ export type SidebarTempTabsProps = {
   /** 当前激活的桌面壳 iframe 页签 id；不在 iframe 页签上时与视图页签 id 不同源。 */
   activeIframeTabId?: string;
   /** 当前激活的视图页签 key。 */
-  activeViewKey?: string;
+  activeViewKey?: string | undefined;
   /** 桌面壳 iframe 页签（ComfyUI 等；主应用页签不在此列）。 */
   iframeTabs: Array<ShellTab>;
   onActivateIframeTab: (id: string) => void;
   onCloseIframeTab: (id: string) => void;
   /** 关闭一个视图页签。 */
-  onCloseViewTab?: (key: string) => void;
+  onCloseViewTab?: ((key: string) => void) | undefined;
   /** 从「+」菜单里选了一个视图。 */
-  onOpenView?: (view: WorkspaceView) => void;
+  onOpenView?: ((view: WorkspaceView) => void) | undefined;
   /** 选中某个视图页签。 */
-  onSelectViewTab?: (key: string) => void;
+  onSelectViewTab?: ((key: string) => void) | undefined;
   /** 「+」菜单里可打开的视图（页面知识，见 workspace 页的装配）。 */
-  openableViews?: Array<OpenableView>;
+  openableViews?: Array<OpenableView> | undefined;
   /** 项目 id → 项目名（页签标题用「工坊·项目名」区分同视图多页）。 */
-  projectNameOf?: (projectId: string | null) => string | null | undefined;
+  projectNameOf?: ((projectId: string | null) => string | null | undefined) | undefined;
   /** 已过滤掉侧栏常驻项的视图页签（瞬时页 + 项目类页）。 */
   viewTabs: Array<ViewTab>;
 };

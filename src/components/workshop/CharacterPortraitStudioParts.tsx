@@ -143,7 +143,7 @@ const PortraitHistorySection = ({
       <Disclosure
         className="min-w-0 items-center gap-2"
         marker="caret"
-        open={busy ? true : undefined}
+        {...(busy ? { open: true } : {})}
         panelClassName="text-3xs"
         trigger={`生成过程${session.log.length > 0 ? `（${session.log.length} 条）` : ""}`}
       >

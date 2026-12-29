@@ -19,7 +19,7 @@ export type PreviewHostCardArgs = {
   effectiveMode: string | null;
   hostRef: RefObject<HTMLDivElement | null>;
   inputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
   ownersByPin: Record<string, string>;
   seedModes: Record<string, string>;

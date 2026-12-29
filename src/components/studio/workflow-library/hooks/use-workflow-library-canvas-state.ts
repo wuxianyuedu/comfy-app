@@ -12,14 +12,14 @@ import { libraryEdgeOwner } from "../workflow-library-wire-graph";
 
 export type WorkflowLibraryCanvasNodeContentArgs = {
   canWire: boolean;
-  contractEntries?: ReadonlyArray<{ id: string; label: string }>;
-  contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
+  contractEntries?: ReadonlyArray<{ id: string; label: string }> | undefined;
+  contractStatusById?: Record<string, { required: boolean; resolved: boolean }> | undefined;
   host: ReactNode;
   onResetOutput: (ioKey: string) => void;
   onResetParam: (entryId: string) => void;
   onSelectOutput: (ioKey: string | null) => void;
   onSelectParam: (entryId: string | null) => void;
-  onSizeFromReferenceChange?: (enabled: boolean) => void;
+  onSizeFromReferenceChange?: ((enabled: boolean) => void) | undefined;
   outputCards: LibraryOutputCards;
   paramCards: LibraryParamCards;
   selectedEntryId: string | null;

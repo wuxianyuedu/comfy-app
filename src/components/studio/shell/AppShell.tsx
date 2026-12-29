@@ -36,7 +36,7 @@ import { useTitleBarTabsActive } from "../hooks/use-title-bar-tabs-active";
 import { startPerfCollector } from "~/lib/perf/runtime-collector";
 import { useTitleBarSlot } from "./TitleBarSlot";
 import type { ViewTab } from "../canvas/workspace-tabs";
-import { SidebarProjectsGroup, type SidebarProject } from "./AppShellSidebarProjects";
+import { SidebarProjectsGroup, type SidebarProject } from "./AppShellSidebarProjectsCompat";
 import { AppShellSidebarNav } from "./AppShellSidebarNav";
 import { ViewActionsProvider } from "../panels/ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";

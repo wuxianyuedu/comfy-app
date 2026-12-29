@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { GroupedControls } from "~/components/studio/workflow-form/GroupedControls";
+import { GroupedControls } from "~/components/studio/workflow-form/GroupedControlsCompat";
 import type { EnrichedWidget } from "~/components/studio/workflow/workflow-io";
 import type { DynamicWorkflowFormController } from "./hooks/use-dynamic-workflow-form";
 
@@ -88,12 +88,12 @@ export const GroupedBlock = ({
   controller: DynamicWorkflowFormController;
   disabled: boolean;
   groupIsDropTarget: boolean;
-  mode?: string | null;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
-  visibilityMode?: string | null;
-  workflowId?: string;
+  mode?: string | null | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  visibilityMode?: string | null | undefined;
+  workflowId?: string | undefined;
 }) => {
   const {
     dragHandlers,

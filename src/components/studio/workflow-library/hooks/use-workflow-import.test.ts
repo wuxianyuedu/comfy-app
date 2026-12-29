@@ -27,7 +27,7 @@ function makeCreateMut(output: { warnings?: Array<string> }) {
         taskType: "T2I",
         paramMap: {},
         hasPositions: false,
-        warnings: output.warnings,
+        ...(output.warnings === undefined ? {} : { warnings: output.warnings }),
       });
     },
   );

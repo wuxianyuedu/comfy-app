@@ -84,9 +84,9 @@ describe("deriveRowState 行状态推导", () => {
   });
 
   it("status=empty 且 packageFileCount 未定义时视为 empty", () => {
-    expect(
-      deriveRowState(makeSub({ status: "empty", packageFileCount: undefined }), undefined),
-    ).toEqual({ kind: "empty" });
+    const sub = makeSub({ status: "empty" });
+    Reflect.deleteProperty(sub, "packageFileCount");
+    expect(deriveRowState(sub, undefined)).toEqual({ kind: "empty" });
   });
 
   it("status=empty 但有包文件时不判 empty,未导入时为 unimported", () => {

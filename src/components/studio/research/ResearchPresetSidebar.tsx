@@ -34,6 +34,57 @@ type SidebarConfig<P extends ResearchPreset> = {
   searchPlaceholder: string;
 };
 
+function collectTagOptions(presets: ReadonlyArray<ResearchPreset>): Array<string> {
+  const counts = new Map<string, number>();
+  for (const preset of presets) {
+    for (const tag of preset.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count > 1)
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
+    .slice(0, 12)
+    .map(([tag]) => tag);
+}
+
+function filterVisiblePresets<P extends ResearchPreset>(
+  config: SidebarConfig<P>,
+  filtered: ReadonlyArray<P>,
+  filters: {
+    activeTags: ReadonlyArray<string>;
+    favorites: ReadonlyArray<string>;
+    group: string;
+    onlyFavorites: boolean;
+  },
+): ReadonlyArray<P> {
+  const { activeTags, favorites, group, onlyFavorites } = filters;
+  const matches = (preset: P) =>
+    activeTags.every((tag) => preset.tags.includes(tag)) &&
+    (!onlyFavorites || favorites.includes(preset.id));
+  if (
+    config.groups === undefined ||
+    config.groups.length === 0 ||
+    group === "all" ||
+    config.groupOf === undefined
+  ) {
+    return filtered.filter((preset) => matches(preset));
+  }
+  return filtered.filter((preset) => config.groupOf?.(preset) === group && matches(preset));
+}
+
+function isCategorySelectionActive(
+  groups: ReadonlyArray<{ key: string }>,
+  group: string,
+  selectVisible: unknown,
+): boolean {
+  return groups.length > 0 && group !== "all" && selectVisible !== undefined;
+}
+
+function hasFavoriteRecords(favorites: ReadonlyArray<string>, onlyFavorites: boolean): boolean {
+  return favorites.length > 0 || onlyFavorites;
+}
+
 /** 一排可勾选的预设（缩略图 + 名称 + 说明 + 标签 + 收藏星）。 */
 const PresetRow = <P extends ResearchPreset>({
   details,
@@ -45,7 +96,7 @@ const PresetRow = <P extends ResearchPreset>({
   selected,
   thumb,
 }: {
-  details?: string;
+  details?: string | undefined;
   favorite: boolean;
   label: string;
   onToggle: (id: string) => void;
@@ -53,7 +104,7 @@ const PresetRow = <P extends ResearchPreset>({
   preset: P;
   selected: boolean;
   /** 该预设最近一次生成成功的成品图（没生成过就没有）。 */
-  thumb?: string;
+  thumb?: string | undefined;
 }) => {
   return (
     <div className="relative">
@@ -127,19 +178,7 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
   /* 标签交叉筛选（维度 B · Stage 2）：分类之外再叠一层多选 facet，与搜索、分类
      三者同时生效。候选取全库出现频次最高的若干个，避免长尾把一屏铺满。 */
   const [activeTags, setActiveTags] = useState<ReadonlyArray<string>>([]);
-  const tagOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const preset of config.presets) {
-      for (const tag of preset.tags) {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      }
-    }
-    return [...counts.entries()]
-      .filter(([, count]) => count > 1)
-      .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
-      .slice(0, 12)
-      .map(([tag]) => tag);
-  }, [config.presets]);
+  const tagOptions = useMemo(() => collectTagOptions(config.presets), [config.presets]);
   const toggleTag = (tag: string) => {
     setActiveTags((prev) =>
       prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
@@ -153,22 +192,16 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
   const handleToggleFavorite = (presetId: string) => {
     setFavorites(toggleFavorite(config.libraryKey ?? "", presetId));
   };
-  const matchesTags = (preset: ResearchPreset) =>
-    activeTags.every((tag) => preset.tags.includes(tag));
-  const matchesFavorites = (preset: ResearchPreset) =>
-    !onlyFavorites || favorites.includes(preset.id);
-  const visible =
-    groups.length === 0 || group === "all" || config.groupOf === undefined
-      ? c.filtered.filter((preset) => matchesTags(preset) && matchesFavorites(preset))
-      : c.filtered.filter(
-          (preset) =>
-            config.groupOf?.(preset) === group && matchesTags(preset) && matchesFavorites(preset),
-        );
+  const visible = filterVisiblePresets(config, c.filtered, {
+    activeTags,
+    favorites,
+    group,
+    onlyFavorites,
+  });
   const selectedVisible = visible.filter((preset) => c.selectedIds.includes(preset.id));
   /* 按钮名要跟着实际选择范围走 —— 分组页选中具体分类时下面那颗只选本类，
      叫「全选」会让人以为整个库都选上了。「全部」档和无分组的脸 / 风格库仍走全量。 */
-  const selectsCurrentCategory =
-    groups.length > 0 && group !== "all" && c.selectVisible !== undefined;
+  const selectsCurrentCategory = isCategorySelectionActive(groups, group, c.selectVisible);
   /* 「最近生成结果」缩略图（维度 B · Stage 2）：整表读一次；生成完成后 results
      变化会触发重渲染，新成品下一帧就能出现在卡片上（读 storage 很便宜，不缓存）。 */
   const thumbs = readPresetThumbs(config.libraryKey ?? "");
@@ -215,7 +248,7 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
           ))}
         </div>
       ) : null}
-      {favorites.length > 0 || onlyFavorites ? (
+      {hasFavoriteRecords(favorites, onlyFavorites) ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
           <SelectChip
             onClick={() => {

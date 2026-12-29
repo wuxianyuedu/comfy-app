@@ -35,7 +35,7 @@ type RunCapture = ReturnType<typeof createRunCapture>;
 export type ModelTestRunOutcome = {
   endpoint: string | undefined;
   result: ModelTestResult;
-  seedMeta: { actualSeed?: string; seedMode?: SeedMode };
+  seedMeta: { actualSeed?: string | undefined; seedMode?: SeedMode | undefined };
   usage: ModelTestUsage | null;
 };
 
@@ -48,17 +48,17 @@ type NativeArg = {
 /** 生成前校验并按当前格清空上一次的响应 / 日志 / 进度 / 产物。 */
 export function prepareModelTestGenerate(args: {
   chatParameters: ChatParameters;
-  chatParametersOverride?: ChatParameters;
+  chatParametersOverride?: ChatParameters | undefined;
   inputMode: ModelTestInputMode;
   inputRows: ReadonlyArray<ModelTestInputRow>;
   native: ModelTestGenerateArgs["native"];
   patchSession: ModelTestGenerateArgs["patchSession"];
   referenceGroupImages: Array<string>;
-  referenceImagesOverride?: Array<string>;
+  referenceImagesOverride?: Array<string> | undefined;
   selectedCandidate: TestCandidate | null;
   sessionKey: string;
   values: ModelTestValues;
-  valuesOverride?: ModelTestValues;
+  valuesOverride?: ModelTestValues | undefined;
 }): {
   effective: ModelTestValues;
   effectiveChatParameters: ChatParameters;

@@ -49,7 +49,7 @@ export const OptionListPopover = ({
 }: {
   align?: "start" | "center" | "end";
   contentClassName?: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   emptyHint?: ReactNode;
   items: Array<OptionListItem>;
   listClassName?: string;

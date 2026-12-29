@@ -41,7 +41,7 @@ type Behavior = {
   /** 模型详情里的引用清单（#5817）。 */
   references?: Array<{ id: string; name: string }>;
   /** 非空时 references 查询抛错 → 覆盖「引用状态未知」态（#6112）。 */
-  referencesError?: string;
+  referencesError?: string | undefined;
 };
 
 /** 由调用方在 beforeAll 里替换，各用例通过 setBehavior 改值。 */

@@ -28,7 +28,7 @@ export const ProgressBar = ({
    */
   ariaLabel?: string;
   className?: string;
-  fillClassName?: string;
+  fillClassName?: string | undefined;
   /** 左侧文案。给了才渲染标题行（右侧同时给百分比，`showValue` 控制）。 */
   label?: ReactNode;
   /** 可见下限宽度（%）：`0 < pct < minVisible` 时抬到 minVisible，0 仍为 0。 */

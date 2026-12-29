@@ -8,18 +8,18 @@ import { Slider } from "~/components/ui/slider";
  * 顺带收窄 props 类型：老实现 `extends OmitOwnProps<React.ComponentProps<"input">, OWN_PROPS>` 允许任意 HTML input 属性透传（`name` / `form` / `pattern` 等），但 base-ui Slider 不吃这些原生 input 属性；实测两处消费点只用了 `value / min / max / step / onChange / className`，把接口显式列出来更贴合实际用法（§12.18 复用优先 · 不为「可能有别的用法」预留未验证的透传面）。`id / disabled / aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下；后续真要透传更多字段，直接扩 `SliderPrimitive.Root.Props` 上的具体项。
  * 快照：消费方的 `.snap` 会跟着更新 DOM 结构（`<input type="range">` → base-ui Slider 的 `slider / slider-control / slider-track / slider-range / slider-thumb` 五层）—— 这是预期的快照漂移、不是回归，用 `pnpm exec vitest run -u` 更新。 */
 export type RangeSliderProps = {
-  "aria-label"?: string;
+  "aria-label"?: string | undefined;
   "aria-labelledby"?: string;
   /** 轨道额外类名（shadcn Slider 是 `data-horizontal:w-full`，一般不用给）。 */
   className?: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** DOM id（给 label `htmlFor` / Playwright 定位用）。 */
   id?: string;
   max: number;
   min: number;
   /** 取新值（已换算成 number）。 */
   onChange: (value: number) => void;
-  step?: number;
+  step?: number | undefined;
   /** 当前值（受控）。 */
   value: number;
 };

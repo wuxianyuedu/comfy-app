@@ -6,7 +6,7 @@ import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress"
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { useModelCatalog } from "./hooks/use-model-catalog";
-import { ShotCard } from "./VideoStudio.parts";
+import { ShotCard } from "./ShotCardCompat";
 import { useVideoStudioGeneration } from "./hooks/use-video-studio-generation";
 import { Button } from "~/components/ui/button";
 import { FieldLabel } from "~/components/ui/field";

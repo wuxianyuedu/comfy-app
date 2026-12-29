@@ -25,7 +25,7 @@ const TabBlockedNotice = ({
 }: {
   label: string;
   reason: string;
-  url?: string | null;
+  url?: string | null | undefined;
 }) => {
   /* 这一枚「复制地址」的文本就在旁边那行`<code>` 里印着，失败时用户能直接
    * 手动选中复制 —— 所以失败**显式静默**（规范 16 §16.2.4.43 的`"silent"`），

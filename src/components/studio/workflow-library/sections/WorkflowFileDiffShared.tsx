@@ -102,7 +102,7 @@ export const WorkflowDiffHunkHeader = ({
   text,
 }: {
   nodes: Array<WorkflowFileDiffNodeRef>;
-  section?: string;
+  section?: string | undefined;
   text: string;
 }) => {
   return (
@@ -119,7 +119,7 @@ export const WorkflowDiffLineText = ({
   side,
   text,
 }: {
-  counterpart?: string;
+  counterpart?: string | undefined;
   side: "after" | "before";
   text: string | null;
 }) => {

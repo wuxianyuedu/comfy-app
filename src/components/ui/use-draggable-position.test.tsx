@@ -76,9 +76,9 @@ const Harness = ({
   topInset,
 }: {
   elementShown: boolean;
-  onClick?: () => void;
+  onClick?: (() => void) | undefined;
   onController: (c: DraggablePositionController<HTMLButtonElement>) => void;
-  topInset?: number;
+  topInset?: number | undefined;
 }) => {
   const controller = useDraggablePosition<HTMLButtonElement>({
     storageKey: KEY,

@@ -197,7 +197,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     mocks.controller.results = { first: { error: "超时", status: "failed" } };
     const customConfig = {
       ...config,
-      renderResult: ({ onRetry }: { onRetry?: () => void }) => (
+      renderResult: ({ onRetry }: { onRetry?: (() => void) | undefined }) => (
         <button onClick={onRetry} type="button">
           自定义重试
         </button>

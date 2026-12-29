@@ -30,8 +30,11 @@ function renderCard(
       name="甲"
       onAddToLibrary={vi.fn()}
       onCancel={vi.fn()}
-      onRetry={onRetry}
-      result={{ ...result, url: result.status === "done" ? "https://x.test/a.png" : undefined }}
+      {...(onRetry === undefined ? {} : { onRetry })}
+      result={{
+        ...result,
+        ...(result.status === "done" ? { url: "https://x.test/a.png" } : {}),
+      }}
     />,
   );
 }

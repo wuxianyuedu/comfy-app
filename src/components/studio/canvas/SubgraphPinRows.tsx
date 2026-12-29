@@ -2,7 +2,7 @@
 /* 子图封装节点顶部针脚区，FlowNodePinRows 的同型件：纯连接型输入（左）与暴露输出（右）拉成一行；
  * 每个声明过的针脚常显圆点（未接线也可见）。差异：行不带端口聚焦提亮（子图卡片不接该级别账），
  * 标签换行不截断（完整文本见 title）。 */
-import { Handle, Position } from "@xyflow/react";
+import { Handle, Position } from "./FlowHandleCompat";
 import { portColor } from "~/lib/comfyui/types";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
 import type { RawInputMeta, RawOutputMeta } from "../workflow/workflow-types";

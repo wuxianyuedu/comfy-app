@@ -94,7 +94,7 @@ const DefaultLogRow = ({
 }: {
   log: TaskLogEntry;
   query: string;
-  rowTestId?: string;
+  rowTestId?: string | undefined;
 }) => {
   return (
     <div
@@ -216,7 +216,7 @@ export const TaskLogTimeline = ({
 
       {/* Log body — 虚拟滚动（复用 VirtualLogList） */}
       <VirtualLogList
-        className={listClassName}
+        {...(listClassName === undefined ? {} : { className: listClassName })}
         emptySlot={
           noMatches ? (
             <TaskLogEmptyHint

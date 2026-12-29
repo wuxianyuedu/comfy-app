@@ -74,7 +74,7 @@ export const CharacterDetailHistorySection = ({
   historyError: string | null;
   historyLoading: boolean;
   historyUrl: string | null;
-  onRetryHistory?: () => void;
+  onRetryHistory?: (() => void) | undefined;
   onSelectHistory: (row: CharacterHistoryRow) => void;
 }) => {
   return (

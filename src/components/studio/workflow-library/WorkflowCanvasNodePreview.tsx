@@ -18,14 +18,14 @@ import { WorkflowPreviewUsePanel } from "./WorkflowPreviewUsePanel";
 import { WorkflowRunLogModal } from "./WorkflowRunLogModal";
 
 type Props = {
-  defaultMode?: string;
+  defaultMode?: string | undefined;
   /** 多模式工作流：生效模式按它解析（切换收拢在画布面板左上角的模式行）。 */
-  modes?: Array<string>;
+  modes?: Array<string> | undefined;
   /** 对外参数落点的持久化回调（库里拖圆点改落点，写回
    *  `paramMap.source.mode:<模式>`）。不传时卡片列只呈现当前落点、不可拖。 */
-  onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
+  onPatchParamMap?: ((next: Record<string, unknown>) => void | Promise<void>) | undefined;
   /** seed 类参数「控件后行为」的持久化回调（与 IO 编辑一致）。 */
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
   /** 模板 paramMap（含 `source.mode:<模式>` 的对外参数落点）。 */
   paramMap?: Record<string, unknown>;
   taskType: string;
@@ -159,9 +159,7 @@ export const WorkflowCanvasNodePreview = ({
           hideSideColumns={effectiveMode === null}
           host={hostCard}
           io={workflowIO}
-          onConnect={hasWiring ? onConnect : undefined}
-          onConnectOutput={hasWiring ? onConnectOutput : undefined}
-          onDeleteWire={hasWiring ? onDeleteWire : undefined}
+          {...(hasWiring ? { onConnect, onConnectOutput, onDeleteWire } : {})}
           onResetOutput={onResetOutput}
           onResetParam={onResetParam}
           onSelectOutput={handleSelectOutput}
@@ -198,7 +196,7 @@ export const WorkflowCanvasNodePreview = ({
           missingLabels={missingLabels}
           onDebugOutputIdsChange={setDebugOutputIds}
           onOpenLog={logView.openLog}
-          onSeedModeChange={onSeedModeChange}
+          {...(onSeedModeChange === undefined ? {} : { onSeedModeChange })}
           onUploadNotice={setUploadNotice}
           onValuesChange={setValuesAndClearFailure}
           pct={pct}

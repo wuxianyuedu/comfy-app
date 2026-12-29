@@ -70,7 +70,7 @@ export const InputMappingRow = ({
   onRemove,
   error,
 }: {
-  error?: InputRowError;
+  error?: InputRowError | undefined;
   index: number;
   mode: string;
   onChange: (next: { field: string; type: WorkshopInputType }) => void;
@@ -243,7 +243,7 @@ export const ConstantRow = ({
   onRemove,
   error,
 }: {
-  error?: ConstantRowError;
+  error?: ConstantRowError | undefined;
   index: number;
   mode: string;
   onChange: (next: { field: string; value: AdapterConstantValue }) => void;

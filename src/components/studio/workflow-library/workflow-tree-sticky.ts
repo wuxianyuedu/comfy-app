@@ -6,9 +6,9 @@ import type { FlatRow } from "./WorkflowLibraryListParts";
 
 export type TreeStickyAncestors = {
   /** 当前行所属的二级分组在 flatRows 里的下标。 */
-  second?: number;
+  second?: number | undefined;
   /** 当前行所属的一级分组在 flatRows 里的下标。 */
-  top?: number;
+  top?: number | undefined;
 };
 
 /** 为每个扁平行预计算它所属的一级 / 二级分组下标（不含行自身）。 */

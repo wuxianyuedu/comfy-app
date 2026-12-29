@@ -137,7 +137,7 @@ const RunLogTopSlot = ({
   runError,
 }: {
   cancelError: string | null;
-  runError?: string;
+  runError?: string | undefined;
 }) => {
   return (
     <>

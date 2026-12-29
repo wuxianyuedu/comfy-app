@@ -32,10 +32,10 @@ export function formatTime(ts: number, opts?: { alwaysDate?: boolean }): string 
 export type FormattableLog = {
   level: string;
   /** 调用位置（`src/…:123` 或 `pkg → fn`）；无位置的行是 undefined。 */
-  location?: string;
+  location?: string | undefined;
   message: string;
   /** 来源（`console` / `app-runtime` / …）；缺省则不写进文本。 */
-  origin?: string;
+  origin?: string | undefined;
   time: number;
 };
 
