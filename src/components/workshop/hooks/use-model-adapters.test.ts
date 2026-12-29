@@ -20,6 +20,7 @@ let busyFlag = false;
  * 成字符串段），这样 useQuery 替身取名字不需要任何断言。 */
 let configData: unknown;
 let adaptersByName: Record<string, unknown>;
+let adaptersLoading = false;
 
 const mutateAsync = vi.fn<(input: unknown) => Promise<unknown>>();
 
@@ -70,7 +71,11 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
         return { data: configData, isLoading: false };
       }
       if (ns === "llm" && ep === "workshopAdaptersGet" && typeof name === "string") {
-        return { data: adaptersByName[name], isLoading: false };
+        return {
+          data: adaptersLoading ? undefined : adaptersByName[name],
+          isLoading: adaptersLoading,
+          isError: false,
+        };
       }
       if (ns === "llm" && ep === "workshopAdaptersSummary") {
         return { data: { models: [], officialEditable: true }, isLoading: false };
@@ -103,6 +108,7 @@ beforeEach(() => {
     },
   };
   adaptersByName = {};
+  adaptersLoading = false;
   mutateAsync.mockReset();
 });
 
@@ -274,5 +280,54 @@ describe("useModelAdapters：dirty 与切换守卫（#5761/#5770）", () => {
     });
     await expect.poll(() => result.current.selectedModel).toBe("sora-video");
     expect(result.current.pendingAction).toBeNull();
+  });
+});
+
+describe("useModelAdapters：切模型加载期间不按空数组播种", () => {
+  it("查询延迟返回时加载期间新增的模式保留，数据到达后 baseline 与草稿都包含原存档模式", async () => {
+    adaptersByName["agnes-image"] = {
+      endpointPath: "",
+      adapters: [
+        { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+      ],
+    };
+    adaptersLoading = true;
+    const { result, rerender } = renderAdapters();
+    await expect.poll(() => result.current.candidates).toHaveLength(2);
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    expect(result.current.adaptersLoading).toBe(true);
+    expect(result.current.draft).toEqual([]);
+    expect(result.current.savedBaseline).toEqual([]);
+
+    act(() => {
+      result.current.addMode("I2I");
+    });
+    expect(result.current.draft.map((a) => a.mode)).toEqual(["I2I"]);
+
+    adaptersLoading = false;
+    act(() => {
+      rerender();
+    });
+    await expect.poll(() => result.current.savedBaseline.map((a) => a.mode)).toEqual(["T2I"]);
+    expect(result.current.draft.map((a) => a.mode)).toEqual(["T2I", "I2I"]);
+    expect(result.current.dirty).toBe(true);
+
+    mutateAsync.mockResolvedValue({
+      endpointPath: "",
+      adapters: result.current.draft,
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+    const call: unknown = mutateAsync.mock.calls[0]?.[0];
+    expect(call).toMatchObject({
+      adapters: [
+        expect.objectContaining({ mode: "T2I" }),
+        expect.objectContaining({ mode: "I2I" }),
+      ],
+      name: "agnes-image",
+    });
   });
 });
