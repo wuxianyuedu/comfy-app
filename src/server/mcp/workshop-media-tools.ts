@@ -316,8 +316,8 @@ function registerSubmitVideoTool(
       title: "提交视频生成",
       description:
         '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。' +
-        "逐镜入参：duration（秒）/ 画幅（ratio+clarity 或老口径 size，按视频场景尺寸表折算）/ frames / fps / seed 两通道同语义生效：api 通道透传上游；comfyui 通道由模板的 {{duration}}/{{width}}/{{height}}/{{fps}}/{{frames}}/{{seed}} 占位承接——模板缺哪个占位、或占位在但参数没给，都在回包 paramsNote 注明，入参不被静默吞。" +
-        "尾帧接力：给 continuityFromShotId（或分镜定稿已存该字段）时，先抽来源镜头片段的尾帧当本镜首帧（生成本镜前完成，不靠模型自觉），抽帧失败回落定稿首帧并回包 continuityNotice。注意：时长与画幅最终由成片层统一，逐镜入参只管生成。" +
+        "逐镜入参：duration/画幅(ratio+clarity或size)/frames/fps/seed 两通道同语义；comfyui 由 {{duration}}/{{width}}/{{height}}/{{fps}}/{{frames}}/{{seed}} 占位承接，未生效项回包 paramsNote。" +
+        "尾帧接力：continuityFromShotId（或分镜定稿字段）会先抽来源镜头尾帧作首帧，失败回落定稿首帧并回 continuityNotice；时长/画幅最终由成片层统一。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。',
       inputSchema: {
         sessionId: z.string(),
@@ -382,39 +382,26 @@ function registerSubmitVideoTool(
     },
     async (args) => {
       if (args.shotIds !== undefined || args.only !== undefined) {
-        const videoSize = sizeSpecOf(args, await loadSizePresetTable(), "video");
-        return json(await runVideoBatch({ ...args, size: videoSize }, media));
+        return json(
+          await runVideoBatch(
+            { ...args, size: sizeSpecOf(args, await loadSizePresetTable(), "video") },
+            media,
+          ),
+        );
       }
       if (!args.shotId) {
         throw new Error("单镜模式需要 shotId；批量请传 shotIds 或 only");
       }
-      if (media) {
-        const videoSize = sizeSpecOf(args, await loadSizePresetTable(), "video");
-        return json(
-          await media.renderShotVideo(
-            buildRenderShotVideoInput({ ...args, shotId: args.shotId }, videoSize),
-          ),
-        );
-      }
-      return json(
-        await orchestrator.submitVideo(args.sessionId, {
-          shotId: args.shotId,
-          channel: args.channel,
-          prompt: args.prompt,
-          promptDialect: args.promptDialect,
-          negative: args.negative,
-          frames: args.frames,
-          fps: args.fps,
-          duration: args.duration,
-          seed: args.seed,
-          // 画幅按视频场景尺寸表折算：老口径 "WxH" 反解也走视频档。
-          size: sizeSpecOf(args, await loadSizePresetTable(), "video"),
-          continuityFromShotId: args.continuityFromShotId,
-          useFirstFrame: args.useFirstFrame,
-          useLipSync: args.useLipSync,
-          force: args.force,
-        }),
-      );
+      const videoSize = sizeSpecOf(args, await loadSizePresetTable(), "video");
+      // oxfmt-ignore
+      if (media) { return json(await media.renderShotVideo(buildRenderShotVideoInput({ ...args, shotId: args.shotId }, videoSize))); }
+      // oxfmt-ignore
+      return json(await orchestrator.submitVideo(args.sessionId, {
+        shotId: args.shotId, channel: args.channel, prompt: args.prompt, promptDialect: args.promptDialect,
+        negative: args.negative, frames: args.frames, fps: args.fps, duration: args.duration, seed: args.seed,
+        size: videoSize, continuityFromShotId: args.continuityFromShotId,
+        useFirstFrame: args.useFirstFrame, useLipSync: args.useLipSync, force: args.force,
+      }));
     },
   );
 }
