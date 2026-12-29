@@ -26,7 +26,7 @@ export function declaredSourcesOf(text) {
   /** @type {string[]} */
   const out = [];
   for (const m of text.matchAll(AFFECTED_SOURCE_RE)) {
-    const rel = normalizeRel(m.groups?.path ?? "");
+    const rel = normalizeRel(m.groups?.["path"] ?? "");
     if (rel) {
       out.push(rel);
     }

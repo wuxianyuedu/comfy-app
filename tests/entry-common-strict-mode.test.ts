@@ -52,7 +52,7 @@ function referencedVars(body: string): Set<string> {
   const code = body.replaceAll(/<#[\s\S]*?#>/g, "").replaceAll(/(?<![:"'])#.*$/gm, "");
   const vars = new Set<string>();
   for (const m of code.matchAll(/\$(?<name>[A-Za-z_]\w*)/g)) {
-    vars.add(m.groups?.name ?? "");
+    vars.add(m.groups?.["name"] ?? "");
   }
   return vars;
 }
@@ -71,16 +71,16 @@ describe("entry-common.ps1：StrictMode 下不得引用未声明的变量", () =
     const signaturePart = body.slice(open, close);
     const codePart = body.slice(close);
     const declared = new Set(
-      [...signaturePart.matchAll(/\$(?<name>[A-Za-z_]\w*)/g)].map((m) => m.groups?.name ?? ""),
+      [...signaturePart.matchAll(/\$(?<name>[A-Za-z_]\w*)/g)].map((m) => m.groups?.["name"] ?? ""),
     );
     // 函数体内自己赋值/定义的局部变量（`$abs = …` / `foreach ($f in …)`）也算声明；
     // 这里只抓「赋值目标」与 `param(` 之外的形参声明，做法是从代码里取出所有
     // 「出现在 = 左边」或「for/foreach 引入」的名字。
     for (const m of codePart.matchAll(/\$(?<name>[A-Za-z_]\w*)\s*=/g)) {
-      declared.add(m.groups?.name ?? "");
+      declared.add(m.groups?.["name"] ?? "");
     }
     for (const m of codePart.matchAll(/fore(?:ach)?\s*\(\s*\$(?<name>[A-Za-z_]\w*)/g)) {
-      declared.add(m.groups?.name ?? "");
+      declared.add(m.groups?.["name"] ?? "");
     }
     // 本库自己的函数名（`Get-Pwsh` 写成 `$psExe = Get-Pwsh` 时不会误命中，
     // 但 `return (Get-Pwsh)` 这类形态在粗匹配里可能落到 `$` 上）与 PowerShell

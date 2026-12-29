@@ -89,7 +89,7 @@ export function parseCharacterEntries(markdown: string): Array<ParsedCharacterDr
     if (!m) {
       continue;
     }
-    for (const seg of (m.groups?.character ?? "").split(ENTRY_SPLIT_RE)) {
+    for (const seg of (m.groups?.["character"] ?? "").split(ENTRY_SPLIT_RE)) {
       const draft = parseCharacterEntry(seg);
       if (!draft) {
         continue;

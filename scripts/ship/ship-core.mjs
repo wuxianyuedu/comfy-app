@@ -214,7 +214,7 @@ export function classifyBranchDeleteRefusal(stderr, currentRoot = null) {
   if (!hit) {
     return { kind: "other", path: null };
   }
-  const rawPath = hit.groups?.path ?? null;
+  const rawPath = hit.groups?.["path"] ?? null;
   /** @param {string | null | undefined} p git 输出的路径（统一成正斜杠再比） */
   const norm = (p) => String(p ?? "").replaceAll("\\", "/");
   const a = norm(rawPath);
@@ -289,7 +289,7 @@ export function parseSlug(remoteUrl) {
     return null;
   }
   const m = s.match(/[:/](?<slug>[^/]+\/[^/]+?)(?:\.git)?$/);
-  return m ? (m.groups?.slug ?? null) : null;
+  return m ? (m.groups?.["slug"] ?? null) : null;
 }
 
 /**
@@ -548,7 +548,7 @@ export function pullRecordForBranch(json, branch) {
   for (const p of list) {
     /* head 是平台给的（形状不在本仓手里），按信封收窄后取 ref。 */
     const head = /** @type {{ref?: string} | null} */ (
-      typeof p.head === "object" && p.head !== null ? p.head : null
+      typeof p["head"] === "object" && p["head"] !== null ? p["head"] : null
     );
     const ref = typeof head?.ref === "string" ? head.ref : "";
     if (ref === `refs/heads/${branch}`) {

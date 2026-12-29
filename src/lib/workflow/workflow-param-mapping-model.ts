@@ -101,7 +101,7 @@ export function parseParamMapping(paramMap: unknown): ParamMapping {
   if (!isPlainRecord(paramMap)) {
     return out;
   }
-  const sourceRaw = paramMap.source;
+  const sourceRaw = paramMap["source"];
   if (!isPlainRecord(sourceRaw)) {
     return out;
   }

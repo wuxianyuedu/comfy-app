@@ -12,12 +12,7 @@ describe("值与缺值", () => {
   it('raw 走 displayValue：null / undefined / "" 给占位符', () => {
     const { container } = render(
       <KeyValueRows
-        items={[
-          { key: "a", raw: null },
-          { key: "b", raw: undefined },
-          { key: "c", raw: "" },
-          { key: "d", raw: 0 },
-        ]}
+        items={[{ key: "a", raw: null }, { key: "b" }, { key: "c", raw: "" }, { key: "d", raw: 0 }]}
       />,
     );
     const texts = [...container.querySelectorAll("span")].map((s) => s.textContent);

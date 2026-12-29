@@ -149,7 +149,7 @@ export async function uploadImage(
     throw new Error(`ComfyUI 上传失败 (${res.status}): ${await res.text().catch(() => "")}`);
   }
   const raw: unknown = await res.json();
-  return isRecord(raw) && typeof raw.name === "string" ? { name: raw.name } : {};
+  return isRecord(raw) && typeof raw["name"] === "string" ? { name: raw["name"] } : {};
 }
 
 /** 让 ComfyUI 中断**当前正在执行的这一轮**（全局停、不带 prompt 参数——所以
@@ -251,11 +251,11 @@ function isComfyDevice(value: unknown): value is ComfyDevice {
     return false;
   }
   return (
-    (value.name === undefined || typeof value.name === "string") &&
-    (value.type === undefined || typeof value.type === "string") &&
-    (value.vram_free === undefined || typeof value.vram_free === "number") &&
-    (value.vram_total === undefined || typeof value.vram_total === "number") &&
-    (value.vram_used === undefined || typeof value.vram_used === "number")
+    (value["name"] === undefined || typeof value["name"] === "string") &&
+    (value["type"] === undefined || typeof value["type"] === "string") &&
+    (value["vram_free"] === undefined || typeof value["vram_free"] === "number") &&
+    (value["vram_total"] === undefined || typeof value["vram_total"] === "number") &&
+    (value["vram_used"] === undefined || typeof value["vram_used"] === "number")
   );
 }
 
@@ -282,16 +282,16 @@ export async function getSystemStats(): Promise<ComfySystemStats | null> {
     }
     const raw: unknown = await res.json();
     const data: Record<string, unknown> = isRecord(raw) ? raw : {};
-    const devices: Array<ComfyDevice> = Array.isArray(data.devices)
-      ? data.devices.filter(isComfyDevice)
+    const devices: Array<ComfyDevice> = Array.isArray(data["devices"])
+      ? data["devices"].filter(isComfyDevice)
       : [];
-    const system: Record<string, unknown> = isRecord(data.system) ? data.system : {};
+    const system: Record<string, unknown> = isRecord(data["system"]) ? data["system"] : {};
     const dev = pickGpu(devices);
     const vramTotal = dev?.vram_total ?? 0;
     const vramFree = clamp(dev?.vram_free ?? vramTotal, 0, vramTotal);
     const vramUsed = vramTotal - vramFree;
-    const ramTotal = typeof system.ram_total === "number" ? system.ram_total : 0;
-    const ramFree = typeof system.ram_free === "number" ? system.ram_free : 0;
+    const ramTotal = typeof system["ram_total"] === "number" ? system["ram_total"] : 0;
+    const ramFree = typeof system["ram_free"] === "number" ? system["ram_free"] : 0;
     // 并行查 nvidia-smi 物理专用显存：nvidia-smi 反映本机物理 GPU，与
     // ComfyUI 的 CUDA 逻辑口径并列展示供对照。查询失败 / 非 NVIDIA 卡
     // 返回 null，不影响 ComfyUI 主数据与在线状态。

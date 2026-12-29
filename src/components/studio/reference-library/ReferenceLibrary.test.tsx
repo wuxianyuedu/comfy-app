@@ -85,24 +85,24 @@ afterEach(() => {
 
 describe("参考素材库分页（#6115）", () => {
   it("末页（本页正好 60 条）禁用「下一页」，页码显示总页数 / 总条数", () => {
-    controller.total = 60;
-    controller.totalPages = 1;
-    controller.hasMore = false;
+    controller["total"] = 60;
+    controller["totalPages"] = 1;
+    controller["hasMore"] = false;
     render(view());
     expect(screen.getByText("第 1 / 1 页 · 共 60 条")).toBeTruthy();
     expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
   });
 
   it("还有下一页时按总条数启用，点击只翻一页", () => {
-    controller.total = 121;
-    controller.totalPages = 3;
-    controller.hasMore = true;
+    controller["total"] = 121;
+    controller["totalPages"] = 3;
+    controller["hasMore"] = true;
     render(view());
     expect(screen.getByText("第 1 / 3 页 · 共 121 条")).toBeTruthy();
     const next = screen.getByRole("button", { name: "下一页" });
     expect(next).not.toBeDisabled();
     fireEvent.click(next);
-    expect(controller.nextPage).toHaveBeenCalledTimes(1);
+    expect(controller["nextPage"]).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -116,7 +116,7 @@ describe("参考素材库配方槽（#5813）", () => {
   it("清空全部与复制提示词可用", async () => {
     render(view());
     fireEvent.click(screen.getByRole("button", { name: "清空全部" }));
-    expect(controller.clearAllSlots).toHaveBeenCalledTimes(1);
+    expect(controller["clearAllSlots"]).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "复制提示词" }));
     /* 反馈走 toast（复制出口自带成败文案），不依赖 mock 调用元组。 */
     expect(await screen.findByText("已复制参考提示词")).toBeTruthy();
@@ -130,9 +130,9 @@ describe("参考素材库配方槽（#5813）", () => {
       expect.stringMatching(/^reference-.*\.png$/),
     );
     fireEvent.click(screen.getByRole("button", { name: "打开目录" }));
-    expect(controller.openResultFolder).toHaveBeenCalledTimes(1);
+    expect(controller["openResultFolder"]).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "再生成" }));
-    expect(controller.generate).toHaveBeenCalledTimes(1);
+    expect(controller["generate"]).toHaveBeenCalledTimes(1);
   });
 
   it("载入中给与网格同形的骨架，而不是一行字（#5930）", () => {

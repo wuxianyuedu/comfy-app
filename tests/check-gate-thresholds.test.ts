@@ -35,7 +35,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 /** 账本的导出面：逐字段认 `entries` 是数组。 */
 function isLedger(v: unknown): v is { entries: Array<Entry> } {
-  return isRecord(v) && Array.isArray(v.entries);
+  return isRecord(v) && Array.isArray(v["entries"]);
 }
 
 /** 一条 A 档阻断阈值 + 一条 B 档地板 + 一条 report，构成最小可判的账。 */

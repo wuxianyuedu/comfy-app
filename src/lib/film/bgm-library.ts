@@ -122,10 +122,10 @@ export function normalizeBgmSettings(raw: unknown): BgmSettings {
     return { ...DEFAULT_BGM_SETTINGS };
   }
   return {
-    volume: clamp(finiteOr(rec.volume, DEFAULT_BGM_VOLUME), 0, MAX_BGM_VOLUME),
-    fadeInSec: clamp(finiteOr(rec.fadeInSec ?? rec.fadeIn, 0), 0, MAX_BGM_FADE_SEC),
-    fadeOutSec: clamp(finiteOr(rec.fadeOutSec ?? rec.fadeOut, 0), 0, MAX_BGM_FADE_SEC),
-    loop: typeof rec.loop === "boolean" ? rec.loop : DEFAULT_BGM_SETTINGS.loop,
+    volume: clamp(finiteOr(rec["volume"], DEFAULT_BGM_VOLUME), 0, MAX_BGM_VOLUME),
+    fadeInSec: clamp(finiteOr(rec["fadeInSec"] ?? rec["fadeIn"], 0), 0, MAX_BGM_FADE_SEC),
+    fadeOutSec: clamp(finiteOr(rec["fadeOutSec"] ?? rec["fadeOut"], 0), 0, MAX_BGM_FADE_SEC),
+    loop: typeof rec["loop"] === "boolean" ? rec["loop"] : DEFAULT_BGM_SETTINGS.loop,
   };
 }
 

@@ -384,7 +384,7 @@ export function isReachableVerdict(verdict) {
   if (!m) {
     return false;
   }
-  const code = Number(m.groups?.code);
+  const code = Number(m.groups?.["code"]);
   return code >= 200 && code < 400;
 }
 
@@ -633,7 +633,7 @@ export function probeGrade(verdict) {
   if (!m) {
     return "worse";
   }
-  const code = Number(m.groups?.code);
+  const code = Number(m.groups?.["code"]);
   /* 3xx 也算「量得完」：`cdn.playwright.dev` 那一族回的就是 307（它自己再跟一跳）。
    * 与 {@link isReachableVerdict} 同一条口径 —— 两处判「什么算到得了」必须一致。 */
   return code >= 200 && code < 400 ? "ok" : "worse";

@@ -93,7 +93,7 @@ describe("StoryboardPlanner 的主次与空态（#5951）", () => {
     expect(screen.getByText("还没有分镜")).toBeTruthy();
     expect(screen.queryByText(/暂无分镜/)).toBeNull();
     expect(screen.queryByRole("button", { name: /AI 润色提示词/ })).toBeNull();
-    expect(screen.getByTestId("extract-toolbar").dataset.emphasize).toBe("false");
+    expect(screen.getByTestId("extract-toolbar").dataset["emphasize"]).toBe("false");
     expect(screen.getByText(/把剧本拆成可逐镜审批的镜头序列/)).toBeTruthy();
   });
 

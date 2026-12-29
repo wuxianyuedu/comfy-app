@@ -125,7 +125,7 @@ describe("POST /api/schema/push", () => {
     const res = await post();
     expect(res.status).toBe(404);
     const body: unknown = await res.json();
-    const error = isPlainRecord(body) && typeof body.error === "string" ? body.error : "";
+    const error = isPlainRecord(body) && typeof body["error"] === "string" ? body["error"] : "";
     expect(error).toContain("找不到");
   });
 

@@ -108,7 +108,7 @@ describe("DynamicWorkflowForm — 组合参数块调序（ISSUE #4073 复审第 
   it("组合块按 displayOrder 夹在普通行之间，调序后的顺序看得见", () => {
     const { container } = setup();
     const draggableRows = [...container.querySelectorAll('div[draggable="true"]')].map((el) =>
-      el instanceof HTMLElement ? el.dataset.ioKey : undefined,
+      el instanceof HTMLElement ? el.dataset["ioKey"] : undefined,
     );
     /* 步数(1) → 尺寸块(锚点=宽高比 2) → 百万像素行同属尺寸块；这里只核对
      * 组合块出现在步数之后，且没有整体沉到末尾。 */

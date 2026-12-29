@@ -23,12 +23,12 @@ const ROOT = "G:/ComfyAPP/comfy-app-t3-branch3";
 
 /** 把 `unknown` 收窄成带 kind 的记录（不直接 `as`）。 */
 function expectOccupant(value: unknown): { kind: string; otherRoot: string | null } {
-  if (!isRecord(value) || typeof value.kind !== "string") {
+  if (!isRecord(value) || typeof value["kind"] !== "string") {
     throw new Error(`定性结果形状不对：${JSON.stringify(value)}`);
   }
   return {
-    kind: value.kind,
-    otherRoot: typeof value.otherRoot === "string" ? value.otherRoot : null,
+    kind: value["kind"],
+    otherRoot: typeof value["otherRoot"] === "string" ? value["otherRoot"] : null,
   };
 }
 
@@ -294,8 +294,8 @@ describe("reportPortCollision —— 编排器出口（log + error 状态 + stal
     expect(statuses[0]?.message).toContain("端口 3311 被占用");
     const extra = statuses[0]?.extra;
     const record = isRecord(extra) ? extra : {};
-    expect(record.error).toBe(true);
-    const staleShell = typeof record.staleShell === "string" ? record.staleShell : "";
+    expect(record["error"]).toBe(true);
+    const staleShell = typeof record["staleShell"] === "string" ? record["staleShell"] : "";
     expect(staleShell).toContain("另一份检出的应用服务（检出 /other）");
     expect(staleShell).toContain("COMFYAPP_PORT=3340");
   });

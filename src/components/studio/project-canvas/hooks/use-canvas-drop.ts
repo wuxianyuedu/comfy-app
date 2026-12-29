@@ -1,5 +1,4 @@
 "use client";
-
 /** 从 ProjectCanvas 抽出 —— 媒体拖放落到画布的逻辑（按钮点击走 `placeMediaNode`）。
  *  文件住在产物根 generated/，但图片 / 影片节点的 mediaPath 必须是 ComfyUI **输入**
  *  目录内的文件名，下游 LoadImage / LoadVideo 才消费得到；`importOutputAsInput`
@@ -19,7 +18,6 @@ export type UseCanvasDropArgs = {
   screenToFlowPosition: (p: XYPosition) => XYPosition;
   setNodes: Dispatch<SetStateAction<Array<CanvasNodeType>>>;
 };
-
 /** 落点载荷 = 源端交给 `mediaDragSourceProps` 的形状 + 落地坐标。 */
 export type MediaDropPayload = MediaDragPayload & {
   /** 拖拽落地时传入落点的 flow 坐标；缺省则落在视口中心。 */
@@ -44,7 +42,9 @@ function isMediaDropPayload(v: unknown): v is MediaDropPayload {
     return true;
   }
   return (
-    isPlainRecord(position) && typeof position.x === "number" && typeof position.y === "number"
+    isPlainRecord(position) &&
+    typeof position["x"] === "number" &&
+    typeof position["y"] === "number"
   );
 }
 

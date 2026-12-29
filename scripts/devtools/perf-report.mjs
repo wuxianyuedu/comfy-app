@@ -23,7 +23,6 @@ import path from "node:path";
 const ROOT = process.cwd();
 const CURRENT_DIR = path.join(ROOT, "log", "current", "perf");
 const RUNS_DIR = path.join(ROOT, "log", "runs");
-
 /** 读 JSONL 文件为记录数组（坏行跳过，行内不含换行保证）。@param {string} file */
 /** @param {string} file @returns {Array<Record<string, unknown>>} */
 function readJsonl(file) {
@@ -45,7 +44,6 @@ function readJsonl(file) {
   }
   return out;
 }
-
 /** 收集采集文件（本次运行 + 可选历史）。
  *  @param {boolean} all
  *  @returns {Array<string>} */
@@ -94,45 +92,47 @@ export function summarizeRecords(records) {
   const str = (value) => (typeof value === "string" ? value : "");
 
   const loafTop = records
-    .filter((record) => record.kind === "loaf")
-    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .filter((record) => record["kind"] === "loaf")
+    .sort((a, b) => num(b["durationMs"]) - num(a["durationMs"]))
     .slice(0, 10)
     .map((record) => ({
-      at: num(record.at),
-      durationMs: num(record.durationMs),
-      blockingMs: num(record.blockingMs),
-      scriptMs: num(record.scriptMs),
-      styleLayoutMs: num(record.styleLayoutMs),
-      view: str(record.view),
-      sourceUrls: Array.isArray(record.sourceUrls) ? record.sourceUrls.slice(0, 5).map(String) : [],
+      at: num(record["at"]),
+      durationMs: num(record["durationMs"]),
+      blockingMs: num(record["blockingMs"]),
+      scriptMs: num(record["scriptMs"]),
+      styleLayoutMs: num(record["styleLayoutMs"]),
+      view: str(record["view"]),
+      sourceUrls: Array.isArray(record["sourceUrls"])
+        ? record["sourceUrls"].slice(0, 5).map(String)
+        : [],
     }));
 
   const slowEvents = records
-    .filter((record) => record.kind === "slow-event")
-    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .filter((record) => record["kind"] === "slow-event")
+    .sort((a, b) => num(b["durationMs"]) - num(a["durationMs"]))
     .slice(0, 10)
     .map((record) => ({
-      name: str(record.name),
-      durationMs: num(record.durationMs),
-      view: str(record.view),
+      name: str(record["name"]),
+      durationMs: num(record["durationMs"]),
+      view: str(record["view"]),
     }));
 
   const slowResources = records
-    .filter((record) => record.kind === "slow-resource")
-    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .filter((record) => record["kind"] === "slow-resource")
+    .sort((a, b) => num(b["durationMs"]) - num(a["durationMs"]))
     .slice(0, 10)
-    .map((record) => ({ name: str(record.name), durationMs: num(record.durationMs) }));
+    .map((record) => ({ name: str(record["name"]), durationMs: num(record["durationMs"]) }));
 
   /** @type {Map<string, { view: string, count: number, sumMs: number }>} */
   const byView = new Map();
   for (const record of records) {
-    if (record.kind !== "longtask") {
+    if (record["kind"] !== "longtask") {
       continue;
     }
-    const view = str(record.view) || "unknown";
+    const view = str(record["view"]) || "unknown";
     const entry = byView.get(view) ?? { view, count: 0, sumMs: 0 };
     entry.count += 1;
-    entry.sumMs += num(record.durationMs);
+    entry.sumMs += num(record["durationMs"]);
     byView.set(view, entry);
   }
   const longtasksByView = [...byView.values()].sort((a, b) => b.sumMs - a.sumMs);
@@ -142,21 +142,21 @@ export function summarizeRecords(records) {
    * 浏览器没给 interactionId（0）时按「1s 窗口 + 事件名」兜底分组。 */
   const interactionGroups = new Map();
   for (const record of records) {
-    if (record.kind !== "interaction") {
+    if (record["kind"] !== "interaction") {
       continue;
     }
-    const duration = num(record.durationMs);
-    const rawId = num(record.interactionId);
+    const duration = num(record["durationMs"]);
+    const rawId = num(record["interactionId"]);
     const key =
       rawId > 0
         ? `id:${rawId}`
-        : `fallback:${str(record.name)}:${Math.floor(num(record.at) / 1000)}`;
+        : `fallback:${str(record["name"])}:${Math.floor(num(record["at"]) / 1000)}`;
     const current = interactionGroups.get(key);
     if (current === undefined || duration > current.durationMs) {
       interactionGroups.set(key, {
         durationMs: duration,
-        name: str(record.name),
-        view: str(record.view),
+        name: str(record["name"]),
+        view: str(record["view"]),
       });
     }
   }
@@ -175,19 +175,19 @@ export function summarizeRecords(records) {
 
   /* 慢查询 Top（#5389）：按耗时降序取前 10，SQL 已在采集侧截断。 */
   const slowQueries = records
-    .filter((record) => record.kind === "db-slow-query")
-    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .filter((record) => record["kind"] === "db-slow-query")
+    .sort((a, b) => num(b["durationMs"]) - num(a["durationMs"]))
     .slice(0, 10)
     .map((record) => ({
-      at: num(record.at),
-      durationMs: num(record.durationMs),
-      sql: str(record.sql),
-      caller: str(record.caller),
+      at: num(record["at"]),
+      durationMs: num(record["durationMs"]),
+      sql: str(record["sql"]),
+      caller: str(record["caller"]),
     }));
 
   const loafDurations = records
-    .filter((record) => record.kind === "loaf")
-    .map((record) => num(record.durationMs))
+    .filter((record) => record["kind"] === "loaf")
+    .map((record) => num(record["durationMs"]))
     .sort((a, b) => a - b);
   /** @param {number} fraction @returns {number} */
   const pick = (fraction) => {
@@ -203,14 +203,14 @@ export function summarizeRecords(records) {
   };
   const loafPercentiles = loafDurations.length > 0 ? { p50: pick(0.5), p95: pick(0.95) } : null;
 
-  const heaps = records.filter((record) => record.kind === "heap");
+  const heaps = records.filter((record) => record["kind"] === "heap");
   const firstHeap = heaps.at(0);
   const lastHeap = heaps.at(-1);
   const heap =
     firstHeap !== undefined && lastHeap !== undefined
       ? {
-          firstUsedMb: num(firstHeap.usedMb),
-          lastUsedMb: num(lastHeap.usedMb),
+          firstUsedMb: num(firstHeap["usedMb"]),
+          lastUsedMb: num(lastHeap["usedMb"]),
         }
       : null;
 

@@ -50,13 +50,13 @@ describe("GET /api/health", () => {
     const res = await GET(new Request("http://127.0.0.1:3000/api/health"));
     expect(res.status).toBe(503);
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || typeof raw.hint !== "string") {
+    if (!isRecord(raw) || typeof raw["hint"] !== "string") {
       throw new Error("响应体缺少 hint");
     }
-    expect(raw.db).toBe("empty");
-    expect(raw.status).toBe("error");
+    expect(raw["db"]).toBe("empty");
+    expect(raw["status"]).toBe("error");
     // 失败路径必须有可行动出口（规范 §9.2 第 3 条），不能只报「错了」。
-    expect(raw.hint).toContain("db:push");
+    expect(raw["hint"]).toContain("db:push");
   });
 
   it("库文件缺失 / 不是 SQLite 时返回 503 + db: unknown", async () => {
@@ -131,12 +131,12 @@ describe("GET /api/health 跨域面（D5）", () => {
     probeSchemaSync.mockReturnValue("missing");
     const { GET } = await import("./route");
     const raw: unknown = await (await GET(new Request(url))).json();
-    if (!isRecord(raw) || typeof raw.hint !== "string") {
+    if (!isRecord(raw) || typeof raw["hint"] !== "string") {
       throw new Error("响应体缺少 hint");
     }
-    expect(raw.hint).not.toContain("docs/");
-    expect(raw.hint).not.toContain("standards/");
+    expect(raw["hint"]).not.toContain("docs/");
+    expect(raw["hint"]).not.toContain("standards/");
     /* 但「先说自己会好」那一层要在：桌包首启是常规形态，用户此刻什么都不必做。 */
-    expect(raw.hint).toContain("自动建表");
+    expect(raw["hint"]).toContain("自动建表");
   });
 });

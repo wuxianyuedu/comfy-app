@@ -164,26 +164,26 @@ export function normalizeRunFarmSummary(raw: unknown): RunFarmSummary | null {
   if (!rec) {
     return null;
   }
-  const rates = asRecord(rec.calibratedRates);
+  const rates = asRecord(rec["calibratedRates"]);
   if (!rates) {
     return null;
   }
-  const missing = readStringArray(rates.missing);
+  const missing = readStringArray(rates["missing"]);
   return {
     calibratedRates: {
-      apiCallsPerGeneration: finiteNonNegativeInt(rates.apiCallsPerGeneration, 0),
-      gpuSecondsPerImage: finiteNonNegativeInt(rates.gpuSecondsPerImage, 0),
-      gpuSecondsPerVideo: finiteNonNegativeInt(rates.gpuSecondsPerVideo, 0),
+      apiCallsPerGeneration: finiteNonNegativeInt(rates["apiCallsPerGeneration"], 0),
+      gpuSecondsPerImage: finiteNonNegativeInt(rates["gpuSecondsPerImage"], 0),
+      gpuSecondsPerVideo: finiteNonNegativeInt(rates["gpuSecondsPerVideo"], 0),
       missing,
-      nodeCount: finiteNonNegativeInt(rates.nodeCount, 0),
+      nodeCount: finiteNonNegativeInt(rates["nodeCount"], 0),
     },
-    estimatedApiCalls: finiteNonNegativeInt(rec.estimatedApiCalls, 0),
+    estimatedApiCalls: finiteNonNegativeInt(rec["estimatedApiCalls"], 0),
     estimatedCost:
-      typeof rec.estimatedCost === "number" && Number.isFinite(rec.estimatedCost)
-        ? rec.estimatedCost
+      typeof rec["estimatedCost"] === "number" && Number.isFinite(rec["estimatedCost"])
+        ? rec["estimatedCost"]
         : null,
-    estimatedGpuSeconds: finiteNonNegativeInt(rec.estimatedGpuSeconds, 0),
-    localOnly: rec.localOnly === true,
-    unmeasured: readStringArray(rec.unmeasured),
+    estimatedGpuSeconds: finiteNonNegativeInt(rec["estimatedGpuSeconds"], 0),
+    localOnly: rec["localOnly"] === true,
+    unmeasured: readStringArray(rec["unmeasured"]),
   };
 }

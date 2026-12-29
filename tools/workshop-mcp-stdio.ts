@@ -6,12 +6,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { LOOPBACK_HOST } from "~/lib/endpoints";
 import { workshopDataRoot } from "~/server/workshop/data-root";
 import { resolveAppPort, resolveRepoRoot } from "../scripts/app-port.mjs";
-
 /* 日志目的地钉到 fd 2，必须在加载 workshop-mcp（及其整条 logger 链）之前完成：
  * ESM 静态 import 会提升，所以这里只静态引无日志副作用的模块，MCP 侧用
  * 动态 import() —— 顺序由运行时保证，不依赖「哪个 import 写在前」的编排纪律。
  * 开关走近 `process.env` 而非 env.js：这是宿主级方向开关，不随包分发。 */
-process.env.LOG_TO_STDERR = "1";
+process.env["LOG_TO_STDERR"] = "1";
 
 /* 桌面客户端给的 cwd 未必是应用根：按入口自身位置校准，配置与产物才不会
  * 随 cwd 漂移；两份检出并行时各归各的 data/。 */
@@ -20,7 +19,8 @@ const CWD_CORRECTED = process.cwd() !== APP_ROOT;
 if (CWD_CORRECTED) {
   process.chdir(APP_ROOT);
 }
-const APP_URL = process.env.COMFYAPP_URL ?? `http://${LOOPBACK_HOST}:${resolveAppPort(APP_ROOT)}`;
+const APP_URL =
+  process.env["COMFYAPP_URL"] ?? `http://${LOOPBACK_HOST}:${resolveAppPort(APP_ROOT)}`;
 
 async function main() {
   const { buildWorkshopMcpServer } = await import("@/server/mcp/workshop-mcp");

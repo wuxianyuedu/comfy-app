@@ -27,20 +27,16 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import oxlintParityConfig from "@/../oxlint.parity.config.mjs";
 
 const ROOT = process.cwd();
-
 /** 权威源：产品功能目录与规格（编号集合的对账对象）。 */
 const CATALOG = "docs/product/feature-catalog.md";
 const SPECS = "docs/product/feature-specs.md";
 const OVERVIEW = "docs/product/overview.md";
 /** 工坊 MCP 工具清单的唯一出处（工具表逐条列全，不写死数字）。 */
 const MCP_DOC = "docs/workshop-mcp.md";
-
 /** 导航注册表的权威源。 */
 const NAV_ITEMS_SOURCE = "src/components/studio/panels/NavItems.tsx";
 /** 资产分类的权威源。 */
@@ -60,7 +56,7 @@ function tokensMatching(markdown: string, pattern: RegExp): Array<string> {
   const global = pattern.flags.includes("g")
     ? pattern
     : new RegExp(pattern.source, `${pattern.flags}g`);
-  return [...stripFencedCode(markdown).matchAll(global)].map((m) => m.groups?.count ?? "");
+  return [...stripFencedCode(markdown).matchAll(global)].map((m) => m.groups?.["count"] ?? "");
 }
 
 /** 文档里某个形态的**全部**数字（一处都不写 ⇒ 空数组，由用例判红）。 */
@@ -74,7 +70,9 @@ function documentedToolNames(): Array<string> {
   const start = markdown.indexOf("## 工具清单");
   const end = markdown.indexOf("\n## ", start + 1);
   const section = markdown.slice(start, end === -1 ? undefined : end);
-  return [...section.matchAll(/^\|\s*`(?<name>[a-z_]+)`\s*\|/gm)].map((m) => m.groups?.name ?? "");
+  return [...section.matchAll(/^\|\s*`(?<name>[a-z_]+)`\s*\|/gm)].map(
+    (m) => m.groups?.["name"] ?? "",
+  );
 }
 
 type NavFacts = {
@@ -96,16 +94,18 @@ function navFacts(): NavFacts {
   const unionStart = source.indexOf("export type WorkspaceView =");
   const unionEnd = source.indexOf("export type NavItem");
   const union = source.slice(unionStart, unionEnd);
-  const views = [...union.matchAll(/\|\s*"(?<view>[a-zA-Z-]+)"/g)].map((m) => m.groups?.view ?? "");
+  const views = [...union.matchAll(/\|\s*"(?<view>[a-zA-Z-]+)"/g)].map(
+    (m) => m.groups?.["view"] ?? "",
+  );
   const start = source.indexOf("export const NAV_ITEMS");
   const end = source.indexOf("];", start);
   const block = source.slice(start, end);
   const entries = [...block.matchAll(/\n\s{2}\{\n(?<body>[\s\S]*?)\n\s{2}\},/g)].map(
-    (m) => m.groups?.body ?? "",
+    (m) => m.groups?.["body"] ?? "",
   );
-  const ids = entries.map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.id ?? "");
+  const ids = entries.map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.["id"] ?? "");
   const entryId =
-    /export const PROJECTS_ENTRY[\s\S]*?id: "(?<id>[^"]+)"/.exec(source)?.groups?.id ?? "";
+    /export const PROJECTS_ENTRY[\s\S]*?id: "(?<id>[^"]+)"/.exec(source)?.groups?.["id"] ?? "";
   const scoped = entries.filter((body) => body.includes("projectScoped: true")).length;
   const hidden = entries.filter((body) => body.includes("sidebarHidden: true")).length;
   const globalItems = ids.length - scoped;
@@ -184,20 +184,20 @@ describe("工作区视图数：文档 == 导航注册表", () => {
     const end = source.indexOf("];", start);
     const entries = [
       ...source.slice(start, end).matchAll(/\n\s{2}\{\n(?<body>[\s\S]*?)\n\s{2}\},/g),
-    ].map((m) => m.groups?.body ?? "");
+    ].map((m) => m.groups?.["body"] ?? "");
     const scoped = new Set(
       entries
         .filter((body) => body.includes("projectScoped: true"))
-        .map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.id ?? ""),
+        .map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.["id"] ?? ""),
     );
     const sourceGlobalIds = entries
-      .map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.id ?? "")
+      .map((body) => /id: "(?<id>[^"]+)"/.exec(body)?.groups?.["id"] ?? "")
       .filter((id) => !scoped.has(id));
 
     const overview = read(OVERVIEW);
     const block = overview.slice(overview.indexOf("**全局项"), overview.indexOf("**项目页签"));
     const documented = [...block.matchAll(/^\|\s*`(?<id>[a-zA-Z-]+)`/gm)].map(
-      (m) => m.groups?.id ?? "",
+      (m) => m.groups?.["id"] ?? "",
     );
     expect([...documented].sort()).toEqual([...sourceGlobalIds].sort());
   });
@@ -239,12 +239,12 @@ function chineseToNumber(token: string): number {
 describe("目录 ↔ 规格的编号集合相等（同编号同标题）", () => {
   function catalogIds(): Array<string> {
     return [...read(CATALOG).matchAll(/^\|\s*(?<id>FR-[A-Z]+-\d+)\s*\|/gm)].map(
-      (m) => m.groups?.id ?? "",
+      (m) => m.groups?.["id"] ?? "",
     );
   }
   function specIds(): Array<string> {
     return [...read(SPECS).matchAll(/^####\s+(?<id>FR-[A-Z]+-\d+)/gm)].map(
-      (m) => m.groups?.id ?? "",
+      (m) => m.groups?.["id"] ?? "",
     );
   }
 
@@ -281,8 +281,8 @@ function nativeRuleTable(): Set<string> {
     if (!isRecord(entry)) {
       continue;
     }
-    const scope: unknown = entry.scope;
-    const value: unknown = entry.value;
+    const scope: unknown = entry["scope"];
+    const value: unknown = entry["value"];
     if (typeof scope === "string" && typeof value === "string") {
       names.add(`${scope}/${value}`);
     }
@@ -334,10 +334,10 @@ describe("lint 规则数：README / AGENTS == 判决配置", () => {
         raw.add(name);
       }
     };
-    collect(root.rules);
-    const overrides: unknown = root.overrides;
+    collect(root["rules"]);
+    const overrides: unknown = root["overrides"];
     for (const one of Array.isArray(overrides) ? overrides : []) {
-      collect(isRecord(one) ? one.rules : undefined);
+      collect(isRecord(one) ? one["rules"] : undefined);
     }
     expect(raw.size, "一条规则都没读到 —— 配置形态变了？").toBeGreaterThan(0);
 
@@ -368,7 +368,7 @@ describe("lint 规则数：README / AGENTS == 判决配置", () => {
       return isOffValue(value[0]);
     }
     if (isRecord(value)) {
-      const severity: unknown = value.severity;
+      const severity: unknown = value["severity"];
       return severity === "off" || severity === 0;
     }
     return false;

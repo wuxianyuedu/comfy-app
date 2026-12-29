@@ -25,10 +25,10 @@ function isPackageJson(value: unknown): value is {
   devDependencies?: Record<string, string>;
   scripts: Record<string, string>;
 } {
-  if (!isRecord(value) || !isRecord(value.scripts)) {
+  if (!isRecord(value) || !isRecord(value["scripts"])) {
     return false;
   }
-  return Object.values(value.scripts).every((line) => typeof line === "string");
+  return Object.values(value["scripts"]).every((line) => typeof line === "string");
 }
 
 const pkg: unknown = JSON.parse(read("package.json"));
@@ -37,11 +37,11 @@ if (!isPackageJson(pkg)) {
 }
 
 describe("构建链顺序：预编译 → 剪枝 → 冒烟", () => {
-  const steps = (pkg.scripts.build ?? "").split("&&").map((s) => s.trim());
+  const steps = (pkg.scripts["build"] ?? "").split("&&").map((s) => s.trim());
   const at = (needle: string) => steps.findIndex((s) => s.includes(needle));
 
   it("next build 最先，产物根存在才有东西可加", () => {
-    expect(steps[0], pkg.scripts.build).toContain("next build");
+    expect(steps[0], pkg.scripts["build"]).toContain("next build");
   });
 
   /** 反序的表现不是报错而是「产物里静默没有宿主件」：剪枝在白名单之外一律删，
@@ -60,10 +60,10 @@ describe("构建链顺序：预编译 → 剪枝 → 冒烟", () => {
    *  带一个 TS 加载器」，一旦它们挪到 dependencies，问题会以更隐蔽的方式回来
    *  （产物变大、且没人再记得为什么不带）。 */
   it("tsx 与 esbuild 都是构建期依赖，不是运行期依赖", () => {
-    expect(pkg.devDependencies?.tsx).toBeTruthy();
-    expect(pkg.dependencies?.tsx).toBeUndefined();
-    expect(pkg.devDependencies?.esbuild).toBeTruthy();
-    expect(pkg.dependencies?.esbuild).toBeUndefined();
+    expect(pkg.devDependencies?.["tsx"]).toBeTruthy();
+    expect(pkg.dependencies?.["tsx"]).toBeUndefined();
+    expect(pkg.devDependencies?.["esbuild"]).toBeTruthy();
+    expect(pkg.dependencies?.["esbuild"]).toBeUndefined();
   });
 });
 
@@ -75,8 +75,8 @@ describe("预编译的形态判据", () => {
    *  `@libsql/client` 也不该回来：运行时已迁到 Node 内置的 node:sqlite（#3171），
    *  `node:*` 那条通配负责放行，留一个不再被任何代码 import 的原生件只会是死重量。 */
   it("外部件清单是显式白名单，且不含纯 JS 的那三个", () => {
-    const externals = /const EXTERNAL_PACKAGES = \[(?<body>[\s\S]*?)\];/.exec(buildScript)?.groups
-      ?.body;
+    const externals = /const EXTERNAL_PACKAGES = \[(?<body>[\s\S]*?)\];/.exec(buildScript)
+      ?.groups?.["body"];
     expect(externals, "找不到 EXTERNAL_PACKAGES").toBeTruthy();
     for (const keep of ["ws", "pino"]) {
       expect(externals).toContain(keep);
@@ -109,8 +109,8 @@ describe("预编译的形态判据", () => {
   it("server-only 走内联抛错桩，且不在外部件清单里", () => {
     expect(buildScript).toMatch(/filter:\s*\/\^server-only\$\//);
     expect(buildScript).toContain("SERVER_ONLY_STUB");
-    const externals = /const EXTERNAL_PACKAGES = \[(?<body>[\s\S]*?)\];/.exec(buildScript)?.groups
-      ?.body;
+    const externals = /const EXTERNAL_PACKAGES = \[(?<body>[\s\S]*?)\];/.exec(buildScript)
+      ?.groups?.["body"];
     expect(externals).not.toContain("server-only");
   });
 
@@ -155,9 +155,9 @@ describe("白名单两侧与桌包断言", () => {
     expect(runtimeEnd, "找不到 STATIC_ALLOWED_TOPLEVEL").toBeGreaterThan(runtimeStart);
     const runtime = privateInputs.slice(runtimeStart, runtimeEnd);
     const built = /export const BUILT_RUNTIME_SCRIPTS = \[(?<body>[\s\S]*?)\];/.exec(devArtifacts)
-      ?.groups?.body;
+      ?.groups?.["body"];
     expect(built, "找不到 BUILT_RUNTIME_SCRIPTS").toBeTruthy();
-    for (const name of [...built!.matchAll(/"(?<name>[^"]+)"/g)].map((m) => m.groups?.name)) {
+    for (const name of [...built!.matchAll(/"(?<name>[^"]+)"/g)].map((m) => m.groups?.["name"])) {
       expect(runtime, `产物件 ${name} 没登记进 RUNTIME_SCRIPTS，会被剪枝删掉`).toContain(name);
     }
   });

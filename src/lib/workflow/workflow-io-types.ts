@@ -7,7 +7,6 @@
  */
 import { z } from "zod";
 import { isPlainRecord } from "~/lib/is-record";
-
 /* 一个暴露出来的引脚，形状与 GET /api/workflows/[id] 返回的一致。 */
 export type WorkflowIOEntry = {
   /** 所属节点的 class_type（如 "LoadImage"）—— 富化时从 rawJson / 派生图取。
@@ -61,7 +60,6 @@ export type WorkflowIOEntry = {
   /** ComfyUI 的数据类型：STRING / INT / FLOAT / BOOLEAN / IMAGE / VIDEO … */
   type?: string | undefined;
 };
-
 /** 单个参数在某一个模式下的覆盖项。 */
 export type WorkflowIOModeOverride = {
   /** 覆盖该模式下的默认值；undefined = 不覆盖，回退到通用默认值。 */
@@ -74,7 +72,6 @@ export type WorkflowIOModeOverride = {
   /** 该模式下是否显示此参数；undefined = 显示（默认可见）。 */
   visible?: boolean;
 };
-
 /** 方向 × 种类判别联合：合法的 (direction, kind) 组合只有 `input+param`、
  *  `input+widget`、`output+output` 三种；`output+param` 这类非法组合在类型层面
  *  就被排除（`kind` 仍是开放字符串，自定义种类经 `WorkflowIOEntry` 透传，
@@ -105,9 +102,9 @@ function isModeOverride(value: unknown): value is WorkflowIOModeOverride {
   if (!isPlainRecord(value)) {
     return false;
   }
-  const required = value.required;
-  const seedMode = value.seedMode;
-  const visible = value.visible;
+  const required = value["required"];
+  const seedMode = value["seedMode"];
+  const visible = value["visible"];
   return (
     (required === undefined || typeof required === "boolean") &&
     (seedMode === undefined || typeof seedMode === "string") &&
@@ -145,10 +142,10 @@ export function parseWorkflowIOMap(value: unknown): WorkflowIOMap {
     /* 旧键先删掉、再按需落新键：留着它等于让同一份覆盖层以两个名字在本列里
      * 往返 —— 下游读哪个都能读通，于是「谁是权威」永远说不清（而 `.loose()`
      * 会让它一路透传回写库）。 */
-    const legacy = rec.modes;
-    delete rec.modes;
-    if (entry.modeOverrides === undefined && isModeOverrideMap(legacy)) {
-      entry.modeOverrides = legacy;
+    const legacy = rec["modes"];
+    delete rec["modes"];
+    if (entry["modeOverrides"] === undefined && isModeOverrideMap(legacy)) {
+      entry["modeOverrides"] = legacy;
     }
     data[key] = entry;
   }

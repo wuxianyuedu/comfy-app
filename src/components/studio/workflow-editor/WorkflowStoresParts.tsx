@@ -76,11 +76,11 @@ export function subgraphsOf(parentRawJson: unknown): Record<string, unknown> | u
   if (!isPlainRecord(parentRawJson)) {
     return undefined;
   }
-  const definitions = parentRawJson.definitions;
+  const definitions = parentRawJson["definitions"];
   if (!isPlainRecord(definitions)) {
     return undefined;
   }
-  const subgraphs = definitions.subgraphs;
+  const subgraphs = definitions["subgraphs"];
   return isPlainRecord(subgraphs) ? subgraphs : undefined;
 }
 

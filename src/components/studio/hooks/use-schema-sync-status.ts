@@ -179,8 +179,8 @@ export function useSchemaSyncStatus(): SchemaSyncStatus {
         return;
       }
       const record = isRecord(data) ? data : {};
-      const phase = toPhase(record.phase);
-      const at = typeof record.at === "string" ? record.at : null;
+      const phase = toPhase(record["phase"]);
+      const at = typeof record["at"] === "string" ? record["at"] : null;
       /* 探到过一次真实读数：`unknown` 此后只可能是「已提示过同步完成的回落」，
        * 而非首帧未量到 —— 降速判据据此区分（见 `schemaPollMs`）。 */
       resolvedRef.current = true;
@@ -200,8 +200,8 @@ export function useSchemaSyncStatus(): SchemaSyncStatus {
       phaseRef.current = phase;
       setStatus({
         phase,
-        detail: typeof record.detail === "string" ? record.detail : null,
-        canPush: record.canPush === true,
+        detail: typeof record["detail"] === "string" ? record["detail"] : null,
+        canPush: record["canPush"] === true,
       });
     } catch {
       /* catch-ignore: 探测失败不动状态：瞬时断网不该把「正在同步」抹掉（与 dev server 存活 探测同口径，见 use-dev-server-liveness.ts 文件头）。 */

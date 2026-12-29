@@ -261,8 +261,8 @@ export async function main(io = {}) {
   const now = io.now ?? (() => Date.now());
   const sleep = io.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const fetchImpl = io.fetchImpl ?? fetch;
-  const pr = (readOption(argv, "--pr") || env.CNB_PULL_REQUEST_IID || "").trim();
-  const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || "").trim();
+  const pr = (readOption(argv, "--pr") || env["CNB_PULL_REQUEST_IID"] || "").trim();
+  const repo = (readOption(argv, "--repo") || env["CNB_REPO_SLUG"] || "").trim();
   /* 本跑预合并 sha 与分支头 sha（ISSUE #6240 / #6442）：取值与强弱都收在 `readRunShas`。 */
   const { mergeShaGiven, headSha } = readRunShas({
     option: (name) => readOption(argv, name),
@@ -270,8 +270,8 @@ export async function main(io = {}) {
   });
   /** 本跑预合并 sha 的**当前值**（信封里那份每眼可能刷新，故不折成常量）。 */
   let mergeSha = mergeShaGiven;
-  const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
-  const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
+  const token = (env["CNB_TOKEN"] || env["CNB_TRIGGER_TOKEN"] || "").trim();
+  const endpoint = (env["CNB_API_ENDPOINT"] || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const budgetRaw = Number(readOption(argv, "--budget-ms") || DEFAULT_BUDGET_MS);
   const pollRaw = Number(readOption(argv, "--poll-ms") || DEFAULT_POLL_MS);
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;

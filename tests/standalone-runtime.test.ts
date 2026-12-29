@@ -133,7 +133,7 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
     const relativeSpecifiers = (abs: string): Array<string> => {
       const code = stripCommentLines(readFileSync(abs, "utf8"));
       return [...code.matchAll(/from "(?<specifier>\.[^"]+)"/g)]
-        .map((m) => m.groups?.specifier)
+        .map((m) => m.groups?.["specifier"])
         .filter((spec): spec is string => typeof spec === "string");
     };
     /** 从几个 `src/` 根出发，顺着它们自己的 import 走到底。 */
@@ -170,7 +170,7 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
     for (const abs of entries) {
       const code = stripCommentLines(readFileSync(abs, "utf8"));
       for (const m of code.matchAll(/"(?<specifier>(?:\.\.\/)+src\/[^"]+)"/g)) {
-        const spec = m.groups?.specifier;
+        const spec = m.groups?.["specifier"];
         const rel = spec === undefined ? null : toSrcRel(spec, abs);
         if (rel !== null && !seeds.includes(rel)) {
           seeds.push(rel);
@@ -343,9 +343,9 @@ describe("入口的运行期环境装配（分发产物不含 .env）", () => {
       expect(typeof env[key], key).toBe("string");
       expect(String(env[key]).length, key).toBeGreaterThan(0);
     }
-    expect(env.DATABASE_URL).toBe(`file:${path.join(workdir, "db.sqlite")}`);
-    expect(env.HOSTNAME).toBe("127.0.0.1");
-    expect(env.BETTER_AUTH_URL).toBe("http://127.0.0.1:4123");
+    expect(env["DATABASE_URL"]).toBe(`file:${path.join(workdir, "db.sqlite")}`);
+    expect(env["HOSTNAME"]).toBe("127.0.0.1");
+    expect(env["BETTER_AUTH_URL"]).toBe("http://127.0.0.1:4123");
   });
 
   it("NODE_ENV 必须是 production，并且盖掉继承来的 development", async () => {
@@ -365,10 +365,10 @@ describe("入口的运行期环境装配（分发产物不含 .env）", () => {
   it("BETTER_AUTH_SECRET 跨调用稳定（变了等于把用户登出）", async () => {
     const { buildStandaloneRuntimeEnv, AUTH_SECRET_FILE_REL } = await loadEnv();
     const first = String(
-      buildStandaloneRuntimeEnv({ appRoot: workdir, port: 4124 }).BETTER_AUTH_SECRET,
+      buildStandaloneRuntimeEnv({ appRoot: workdir, port: 4124 })["BETTER_AUTH_SECRET"],
     );
     const again = String(
-      buildStandaloneRuntimeEnv({ appRoot: workdir, port: 4124 }).BETTER_AUTH_SECRET,
+      buildStandaloneRuntimeEnv({ appRoot: workdir, port: 4124 })["BETTER_AUTH_SECRET"],
     );
     expect(again).toBe(first);
     expect(first.length).toBeGreaterThanOrEqual(32);
@@ -567,7 +567,7 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     const text = both(out);
     expect(out.status, text).toBe(0);
     expect(text).toMatch(/executor mode=host/);
-    const hostPid = /host pid=(?<pid>\d+)/.exec(text)?.groups?.pid;
+    const hostPid = /host pid=(?<pid>\d+)/.exec(text)?.groups?.["pid"];
     expect(hostPid, text).toBeTruthy();
     // 桩宿主的输出：三项都必须落在同一个值上
     const echoed = hostStdout();
@@ -575,13 +575,13 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     // 绝对路径：宿主与 server 读同一个库文件，靠的就是这一条（相对路径 = 赌两侧锚点一致）。
     // 判据写成「绝对路径」而不是某个平台的形状：原实现只认 `[A-Za-z]:\`，
     // 那是把 Windows 当唯一平台（本仓库处处强调跨平台），在 POSIX 上必红。
-    const dbUrl = /db=(?<url>file:\S+)/.exec(echoed)?.groups?.url ?? "";
+    const dbUrl = /db=(?<url>file:\S+)/.exec(echoed)?.groups?.["url"] ?? "";
     expect(dbUrl, `宿主没回显库路径：${echoed}`).not.toBe("");
     expect(path.isAbsolute(dbUrl.slice("file:".length))).toBe(true);
     // 子进程真的拿到 production（不是只在单测里成立）：pino 在别值时去找 pino-pretty，
     // 而那份 devDependency 不在载荷里 —— 桌包宿主退出 1 的现场就是这条。
     expect(echoed).toContain("node=production");
-    const stamp = /executor-host-stdout-(?<stamp>\S+?)\.log/.exec(text)?.groups?.stamp;
+    const stamp = /executor-host-stdout-(?<stamp>\S+?)\.log/.exec(text)?.groups?.["stamp"];
     expect(stamp, `入口没打出宿主输出通道：${text}`).toBeTruthy();
     expect(echoed, `boot id 必须与本次日志同名（跨进程 grep 的唯一线索）：${echoed}`).toContain(
       `boot=${stamp}`,

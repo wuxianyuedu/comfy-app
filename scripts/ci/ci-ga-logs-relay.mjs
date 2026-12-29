@@ -101,7 +101,6 @@
  */
 import path from "node:path";
 import process from "node:process";
-
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { gzipSync } from "node:zlib";
 import { jobLogUrl, redactSecrets, runJobsUrl } from "./ci-github-verdict-logs.mjs";
@@ -133,21 +132,18 @@ export {
   renderVerdictReadout,
   stripRelayDescription,
 } from "./ci-ga-logs-comment.mjs";
-
 /* `cnbRequest` 的唯一实现收在 `ci-cnb-attachment.mjs`；这里原样再导出，
  * 让 `ci-ga-desktop-relay.mjs` 的既有 import 逐字不变（§12.18：一份实现，多个出口）。 */
 export { cnbRequest };
-
 /** 从 env 读搬运范围；缺席 / 未知值都回 `failed`。
  * @param {Record<string, string | undefined>} env 进程环境
  * @returns {string} `failed` | `all`
  */
 export function relayScopeFromEnv(env) {
-  return String(env.GA_LOG_SCOPE ?? "").trim() === RELAY_SCOPE.ALL
+  return String(env["GA_LOG_SCOPE"] ?? "").trim() === RELAY_SCOPE.ALL
     ? RELAY_SCOPE.ALL
     : RELAY_SCOPE.FAILED;
 }
-
 /** GA 侧判红结论词表（与 `ci-github-verdict-read.mjs` 同一族，不另抄一份）。
  * 导出给 `ci-ga-failure-logs.mjs` 认「哪些 job 要给下载端点」用 —— 两处同一个集合，
  * 免得「日志搬来了、端点却只给 failure 那几格」在换词表时悄悄分叉。 */
@@ -158,7 +154,6 @@ export const FAILED_JOB_CONCLUSIONS = new Set([
   "action_required",
   "startup_failure",
 ]);
-
 /**
  * 是不是可按字段取值的对象。
  *
@@ -168,7 +163,6 @@ export const FAILED_JOB_CONCLUSIONS = new Set([
 function isRecord(v) {
   return typeof v === "object" && v !== null;
 }
-
 /**
  * @param {unknown} v 任意值
  * @returns {unknown[]} 数组（非数组给空表）
@@ -188,31 +182,31 @@ function asList(v) {
  * @returns {{ok:true, token:string, prToken:string, repo:string, pr:string, sha:string, headSha:string, runId:string, ghToken:string, ghRepo:string, endpoint:string, scope:string} | {ok:false, reasons:string[]}}
  */
 export function resolveRelayContext(env) {
-  const token = String(env.CNB_ISSUE_TOKEN ?? env.CNB_TOKEN ?? "").trim();
-  const prToken = String(env.CNB_PULL_REQUEST_TOKEN ?? "").trim();
-  const repo = String(env.CNB_REPO_SLUG ?? "").trim();
-  const pr = String(env.CNB_PULL_REQUEST_IID ?? "").trim();
+  const token = String(env["CNB_ISSUE_TOKEN"] ?? env["CNB_TOKEN"] ?? "").trim();
+  const prToken = String(env["CNB_PULL_REQUEST_TOKEN"] ?? "").trim();
+  const repo = String(env["CNB_REPO_SLUG"] ?? "").trim();
+  const pr = String(env["CNB_PULL_REQUEST_IID"] ?? "").trim();
   /* ISSUE #6189：`inputs.head_sha` 是本机点名的那一笔（预合并 sha）—— 派发那一跳一定会
    * 带上它，而 `CNB_PULL_REQUEST_MERGE_SHA` 在某些派发形态下取到空串。空串的 marker
    * 读者侧一律不认（#6091），所以这里用同一次派发的目标提交兜底 —— 仍是「这条日志属于
    * 哪一笔」那一格，不另立变量、不改 marker 形状（`relayIdentitySha` 照旧归一）。 */
-  const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA || env.GA_LOG_MERGE_SHA || "").trim();
+  const sha = String(env["CNB_PULL_REQUEST_MERGE_SHA"] || env["GA_LOG_MERGE_SHA"] || "").trim();
   /* 源分支头（自动档 `client_payload.cnb_commit`，**不是** `head_sha`——那是平台合成的
    * merge 提交，本地永不拿它当目标 sha）：marker 的 `sha=` 绑预合并 sha，而本地认领口径
    * 是 CNB `pull_request` build 那一行的 sha（源分支头）⇒ 两个身份都写进 marker
    * （`head_sha=`），任一命中即认领、不再为拿日志按需重跑。缺席（按需档 / 老 payload）
    * ⇒ 空串 ⇒ 不写该字段，逐字兼容。**可选前提**：不进 REQUIREMENTS，不改三态。 */
-  const headSha = String(env.GA_RELAY_HEAD_SHA ?? "").trim();
+  const headSha = String(env["GA_RELAY_HEAD_SHA"] ?? "").trim();
   /* ISSUE #3667：按需档可点名另一条已跑完的 run（含判绿的），搬它的 job 日志；
    * 缺省仍是本 run 的 GITHUB_RUN_ID ⇒ #3437 自动路径逐字不变。
    * 用 `||` 不用 `??`（ISSUE #3710）：workflow_dispatch 的 YAML 侧给缺席 input
    * 写的是**空串**（`inputs.run_id || ''`），`??` 不拦空串 —— 会让空串遮住
    * GITHUB_RUN_ID，按需档就在「runId 缺席」上 0s 退出（continue-on-error 把
    * 它盖成绿，肉眼看到的是「成功但没日志」）。 */
-  const runId = String(env.GA_LOG_RUN_ID || env.GITHUB_RUN_ID || "").trim();
-  const ghToken = String(env.GITHUB_TOKEN ?? "").trim();
-  const ghRepo = String(env.GITHUB_REPOSITORY ?? "").trim();
-  const endpoint = String(env.CNB_API_ENDPOINT || "https://api.cnb.cool").replace(/\/+$/u, "");
+  const runId = String(env["GA_LOG_RUN_ID"] || env["GITHUB_RUN_ID"] || "").trim();
+  const ghToken = String(env["GITHUB_TOKEN"] ?? "").trim();
+  const ghRepo = String(env["GITHUB_REPOSITORY"] ?? "").trim();
+  const endpoint = String(env["CNB_API_ENDPOINT"] || "https://api.cnb.cool").replace(/\/+$/u, "");
   const scope = relayScopeFromEnv(env);
   /** @type {string[]} */
   const reasons = [];
@@ -262,15 +256,17 @@ export async function collectFailedJobLogs(io) {
     log(`[ga-logs-relay] job 列表取不到 ⇒ 跳过搬运（缺的只是日志）`);
     return null;
   }
-  const jobs = asList(isRecord(res.body) ? res.body.jobs : null);
+  const jobs = asList(isRecord(res.body) ? res.body["jobs"] : null);
   /** @param {unknown} j 一条 job 回话 @returns {boolean} 是否失败 job */
   const isFailed = (j) =>
-    isRecord(j) && FAILED_JOB_CONCLUSIONS.has(String(j.conclusion)) && j.conclusion !== "skipped";
+    isRecord(j) &&
+    FAILED_JOB_CONCLUSIONS.has(String(j["conclusion"])) &&
+    j["conclusion"] !== "skipped";
   /** `all` 只排除 `skipped`（没有日志正文的 job），其余 conclusion 全收 —— 判绿的
    * success / neutral 也在内。`failed` 维持 #3437 的集合，一词未改。
    * @param {unknown} j 一条 job 回话 @returns {boolean} 是否进本次搬运 */
   const inScope = (j) =>
-    scope === RELAY_SCOPE.ALL ? isRecord(j) && j.conclusion !== "skipped" : isFailed(j);
+    scope === RELAY_SCOPE.ALL ? isRecord(j) && j["conclusion"] !== "skipped" : isFailed(j);
   const target = jobs.filter(inScope);
   if (target.length === 0) {
     log(
@@ -288,8 +284,8 @@ export async function collectFailedJobLogs(io) {
     if (!isRecord(job)) {
       continue;
     }
-    const name = String(job.name ?? "(未命名 job)");
-    const id = job.id;
+    const name = String(job["name"] ?? "(未命名 job)");
+    const id = job["id"];
     if (id === undefined || id === null) {
       log(`[ga-logs-relay] job「${name}」没有 id ⇒ 跳过正文`);
       continue;
@@ -300,7 +296,7 @@ export async function collectFailedJobLogs(io) {
       continue;
     }
     const clean = redactSecrets(lr.text, ctx.ghToken);
-    parts.push("", `== run ${ctx.runId} / job「${name}」（${String(job.conclusion)}）==`, clean);
+    parts.push("", `== run ${ctx.runId} / job「${name}」（${String(job["conclusion"])}）==`, clean);
     names.push(name);
   }
   if (names.length === 0) {
@@ -344,12 +340,16 @@ export async function mirrorRelayDescription(io, c) {
     );
     return;
   }
-  const data = isRecord(got.json) ? (isRecord(got.json.data) ? got.json.data : got.json) : null;
+  const data = isRecord(got.json)
+    ? isRecord(got.json["data"])
+      ? got.json["data"]
+      : got.json
+    : null;
   if (!data || !("body" in data)) {
     log("[ga-logs-relay] PR 描述应答缺 body 字段 ⇒ 不镜像（评论已发，缺的只是镜像）");
     return;
   }
-  const body = mergeRelayDescription(String(data.body ?? ""), renderRelayDescriptionBlock(c));
+  const body = mergeRelayDescription(String(data["body"] ?? ""), renderRelayDescriptionBlock(c));
   const patched = await cnbRequest({ ctx: descCtx, fetchImpl }, "PATCH", pullUrl, {
     json: { body },
   });
@@ -388,14 +388,14 @@ export async function relayLogs(io, collected) {
   if (existing.ok) {
     const items = Array.isArray(existing.json)
       ? existing.json
-      : isRecord(existing.json) && Array.isArray(existing.json.data)
-        ? existing.json.data
+      : isRecord(existing.json) && Array.isArray(existing.json["data"])
+        ? existing.json["data"]
         : [];
     const dup = items.some((c) => {
-      if (!isRecord(c) || typeof c.body !== "string") {
+      if (!isRecord(c) || typeof c["body"] !== "string") {
         return false;
       }
-      const parsed = parseRelayComment(c.body);
+      const parsed = parseRelayComment(c["body"]);
       return parsed !== null && parsed.run === ctx.runId && parsed.sha === ctx.sha;
     });
     if (dup) {
@@ -498,8 +498,8 @@ export async function main(io = {}) {
         ctx: {
           ...ctx,
           /* 结论一行由评论渲染族折出（复用同一份结论折叠）；按需档念「本轮读数 · 不拦合」。 */
-          jobResults: env.GA_JOB_RESULTS ?? "",
-          onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
+          jobResults: env["GA_JOB_RESULTS"] ?? "",
+          onDemand: String(env["GA_LOG_ON_DEMAND"] ?? "").trim() === "1",
         },
         fetchImpl,
         gzipSync: io.gzipSync ?? gzipSync,

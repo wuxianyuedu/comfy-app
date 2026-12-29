@@ -77,7 +77,7 @@ if (!decl) {
       `默认端口必须在**零依赖**的常量层单点定义（否则浏览器图一 import 就整页 500）`,
   );
 }
-const defaultPort = decl ? Number(decl.groups?.port) : null;
+const defaultPort = decl ? Number(decl.groups?.["port"]) : null;
 
 /* app-settings 目录**不得再转手**默认端口（转手正是历史事故的诱因：视图层为了
  * 一个常量而 import 到一个顶层带 fs 的文件，浏览器图整页 500）。

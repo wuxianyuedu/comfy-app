@@ -90,7 +90,7 @@ export function pythonForensics({
   const lines = ["---- python 探测现场（供定位，非报错）----"];
   lines.push(`执行账号: ${account}`);
   lines.push("PATH 条目:");
-  for (const entry of String(env.PATH ?? "")
+  for (const entry of String(env["PATH"] ?? "")
     .split(path.delimiter)
     .filter(Boolean)) {
     lines.push(`  ${entry}`);
@@ -322,7 +322,7 @@ function installViaWinget({
        * 取决于「跑判据那台机上碰巧有没有 Python」。实测复现：造一个 winget 链接
        * 目录下**真有** `python.exe` 的形态，两个接缝**都**注入 `() => null` 之后
        * 仍然是 `installed: true`（path 指向那个真文件）。 */
-      findUnder(path.join(env.LOCALAPPDATA ?? "", "Microsoft", "WinGet", "Links"));
+      findUnder(path.join(env["LOCALAPPDATA"] ?? "", "Microsoft", "WinGet", "Links"));
     if (found) {
       return { installed: true, path: found, reason: null };
     }

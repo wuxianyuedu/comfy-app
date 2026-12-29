@@ -101,8 +101,8 @@ export function parseBackupFileName(name) {
   if (!m) {
     return null;
   }
-  const stampText = m.groups?.stampText ?? "";
-  const ordinalText = m.groups?.ordinal;
+  const stampText = m.groups?.["stampText"] ?? "";
+  const ordinalText = m.groups?.["ordinal"];
   const sm = STAMP_RE.exec(stampText);
   if (!sm) {
     return null;

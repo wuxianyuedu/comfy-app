@@ -69,7 +69,7 @@ function textUnder(absDir: string): string {
 function declaredRoots(css: string): Array<string> {
   const out: Array<string> = [];
   for (const m of css.matchAll(/^\s*@source\s+"(?<target>[^"]+)"\s*;/gm)) {
-    const target = m.groups?.target;
+    const target = m.groups?.["target"];
     if (target !== undefined && target !== "" && !target.startsWith("inline(")) {
       out.push(target);
     }

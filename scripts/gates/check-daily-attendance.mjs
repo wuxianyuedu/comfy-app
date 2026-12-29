@@ -528,7 +528,7 @@ export async function main(rawArgv, env = {}) {
   const gaRepoFlag = flagValue(argv, "--ga-repo");
   const gaRepo =
     env.gaRepo ??
-    (gaRepoFlag === "" ? process.env.GITHUB_MIRROR_REPO || GA_DAILY_MIRROR_REPO : gaRepoFlag);
+    (gaRepoFlag === "" ? process.env["GITHUB_MIRROR_REPO"] || GA_DAILY_MIRROR_REPO : gaRepoFlag);
   const fetchGa = env.fetchGa ?? fetchGaDailyRuns;
   const ga =
     !from && (env.fetchGa || !env.run)

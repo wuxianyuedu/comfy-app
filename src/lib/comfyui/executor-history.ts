@@ -44,19 +44,19 @@ function isComfyHistoryEntry(v: unknown): v is ComfyHistoryEntry {
   if (!isRecord(v)) {
     return false;
   }
-  const outputs = v.outputs;
+  const outputs = v["outputs"];
   if (outputs !== undefined && !isRecord(outputs)) {
     return false;
   }
-  const status = v.status;
+  const status = v["status"];
   if (status !== undefined) {
     if (!isRecord(status)) {
       return false;
     }
-    if (status.messages !== undefined && !Array.isArray(status.messages)) {
+    if (status["messages"] !== undefined && !Array.isArray(status["messages"])) {
       return false;
     }
-    if (status.status_str !== undefined && typeof status.status_str !== "string") {
+    if (status["status_str"] !== undefined && typeof status["status_str"] !== "string") {
       return false;
     }
   }

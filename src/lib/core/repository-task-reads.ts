@@ -6,14 +6,10 @@
  * 「工厂 + 段对象」形态搬出来（同 `repository-task-impl` 的 `createQueueScanSection`）：
  * 类里留一份 delegate，调用方视角不动。
  */
-
 import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
-
 import { task } from "~/server/db/schema";
 import { taskListWhere } from "./repository-task-filter";
-
 import type { TaskRepoDb } from "./repository-task-impl-types";
-
 /** 段工厂产出的读侧形状：类里用 `Parameters` / `ReturnType` 反推签名并委托。 */
 export type TaskReads = ReturnType<typeof createTaskReadsSection>;
 

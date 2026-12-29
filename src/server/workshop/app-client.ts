@@ -60,11 +60,11 @@ import type {
 } from "~/server/mcp/media-executor";
 
 function unwrap<T>(payload: unknown): T {
-  if (isRecord(payload) && isRecord(payload.result) && isRecord(payload.result.data)) {
-    const data = payload.result.data;
+  if (isRecord(payload) && isRecord(payload["result"]) && isRecord(payload["result"]["data"])) {
+    const data = payload["result"]["data"];
     if (isRecord(data) && "json" in data) {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：tRPC envelope 已按字段收窄
-      return data.json as T;
+      return data["json"] as T;
     }
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：非 envelope 时按调用方声明的响应类型读取

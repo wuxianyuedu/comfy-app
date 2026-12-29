@@ -2,11 +2,9 @@
  * 删除对「索引里没有、只在服务端」的行也有行为（此前缺的口子）。
  * 取数与删除在 ~/lib/project-canvas/canvas-store，这里整体替换该模块 —— 断言编排
  *（何时重取、失败降级说什么、确认流两步）；并集口径与两侧一起删由 canvas-store.test.ts 守。 */
-
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { emitAppEvent } from "~/lib/app-events";
 
 type EntryRow = {
@@ -17,7 +15,6 @@ type EntryRow = {
   origin: "server" | "local" | "both";
   updatedAt: number;
 };
-
 const listProjectsWithServerMock = vi.hoisted(() =>
   vi.fn<(options?: { coalesce?: boolean }) => Promise<{ entries: Array<EntryRow>; ok: boolean }>>(),
 );
@@ -34,13 +31,11 @@ const getProjectMock = vi.hoisted(() =>
     } | null
   >(),
 );
-
 /* 拒收出口（`useSyncRefusalNotice`）要 `useToast` —— 这里替换掉，本文件断言的
  * 是列表与删除的编排，不是提示通道（提示通道由 use-project-persistence 那边守）。 */
 vi.mock("../../project-canvas/hooks/use-sync-refusal-notice", () => ({
   useSyncRefusalNotice: () => undefined,
 }));
-
 vi.mock("~/lib/project-canvas/canvas-store", () => ({
   /* 参数必须原样转发：事件触发那一跳的 `{ coalesce: true }` 标记要能被断言到
    * （ISSUE #4678 的接线判据 —— 丢了它两路合并就静默失效）。 */
@@ -51,7 +46,6 @@ vi.mock("~/lib/project-canvas/canvas-store", () => ({
   reapAllEmptyDrafts: () => reapAllEmptyDraftsMock(),
   getProject: (id: string) => getProjectMock(id),
 }));
-
 import { useWorksGallery } from "./use-works-gallery";
 
 function entry(over: Partial<EntryRow> = {}): EntryRow {

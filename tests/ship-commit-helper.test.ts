@@ -89,11 +89,11 @@ function runHelper(
   const parsed: unknown = JSON.parse(line);
   const record = isRecord(parsed) ? parsed : {};
   return {
-    outcome: typeof record.outcome === "string" ? record.outcome : "",
-    status: typeof record.status === "number" ? record.status : null,
-    headBefore: typeof record.headBefore === "string" ? record.headBefore : "",
-    headAfter: typeof record.headAfter === "string" ? record.headAfter : "",
-    reaped: record.reaped === true,
+    outcome: typeof record["outcome"] === "string" ? record["outcome"] : "",
+    status: typeof record["status"] === "number" ? record["status"] : null,
+    headBefore: typeof record["headBefore"] === "string" ? record["headBefore"] : "",
+    headAfter: typeof record["headAfter"] === "string" ? record["headAfter"] : "",
+    reaped: record["reaped"] === true,
   };
 }
 

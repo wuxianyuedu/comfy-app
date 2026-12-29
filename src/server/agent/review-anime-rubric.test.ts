@@ -54,11 +54,11 @@ function imageUrlsOf(messages: Array<{ content: unknown; role: string }>): Array
   }
   const urls: Array<string> = [];
   for (const part of user.content) {
-    if (!isRecord(part) || part.type !== "image_url" || !isRecord(part.image_url)) {
+    if (!isRecord(part) || part["type"] !== "image_url" || !isRecord(part["image_url"])) {
       continue;
     }
-    if (typeof part.image_url.url === "string") {
-      urls.push(part.image_url.url);
+    if (typeof part["image_url"]["url"] === "string") {
+      urls.push(part["image_url"]["url"]);
     }
   }
   return urls;
@@ -152,7 +152,7 @@ describe("scoreCharacterAssetImage · 定妆照 / 三视图", () => {
     expect(typeof system === "string" ? system : "").toContain("全身立绘构图");
     const userContent = messages[1]?.content;
     const textPart = Array.isArray(userContent) && isRecord(userContent[0]) ? userContent[0] : null;
-    const text = textPart !== null && typeof textPart.text === "string" ? textPart.text : "";
+    const text = textPart !== null && typeof textPart["text"] === "string" ? textPart["text"] : "";
     expect(text).toContain("角色名：小满");
     expect(text).toContain("黑色短发、红色围巾");
     expect(imageUrlsOf(messages)).toEqual(["/portrait.png"]);

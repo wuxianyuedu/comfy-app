@@ -319,7 +319,7 @@ const EXPOSED_CUSTOM_ID_RE = /^custom-(?<kind>text|image|number)-(?:\d+)$/;
 /** 自定义口 id 的类型；不是自定义口返回 null。 */
 export function exposedCustomKindOf(id: string): ExposedCustomKind | null {
   const matched = EXPOSED_CUSTOM_ID_RE.exec(id);
-  const kind = matched?.groups?.kind;
+  const kind = matched?.groups?.["kind"];
   return kind === "text" || kind === "image" || kind === "number" ? kind : null;
 }
 
@@ -357,7 +357,7 @@ export function loraSlotIndex(id: string): number {
   if (!matched) {
     return 0;
   }
-  const slot = Number(matched.groups?.index ?? "1");
+  const slot = Number(matched.groups?.["index"] ?? "1");
   return Number.isFinite(slot) && slot > 0 ? slot : 0;
 }
 
@@ -376,7 +376,7 @@ export function loraClassOf(id: string): "lora-name" | "lora-strength" | null {
  *  第一张不带序号，故「序号 > 1」才是「参考图 2」这种带序号的槽位。 */
 export function referenceImageSlotIndex(id: string): number {
   const m = /^reference-image-(?<index>\d+)$/.exec(id);
-  return m ? Number(m.groups?.index) : 0;
+  return m ? Number(m.groups?.["index"]) : 0;
 }
 
 /** 契约里给定 id 的基础名（未知 id 原样返回，兼容历史落库键）。

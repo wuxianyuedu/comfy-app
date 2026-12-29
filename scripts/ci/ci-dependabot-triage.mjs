@@ -270,11 +270,11 @@ export async function main(io = {}) {
   const dryRun = argv.includes("--dry-run");
   const ghFetch = io.ghFetch ?? fetch;
   const cnbFetch = io.cnbFetch ?? fetch;
-  const ghRepo = String(env.GITHUB_REPOSITORY ?? "").trim() || DEFAULT_GH_REPO;
-  const cnbSlug = String(env.CNB_REPO_SLUG ?? "").trim() || DEFAULT_CNB_SLUG;
-  const cnbBase = String(env.CNB_API_ENDPOINT ?? "").trim() || DEFAULT_CNB_BASE;
-  const ghToken = String(env.GH_TOKEN ?? env.GITHUB_TOKEN ?? "").trim();
-  const cnbToken = String(env.CNB_ISSUE_TOKEN ?? env.CNB_TOKEN ?? "").trim();
+  const ghRepo = String(env["GITHUB_REPOSITORY"] ?? "").trim() || DEFAULT_GH_REPO;
+  const cnbSlug = String(env["CNB_REPO_SLUG"] ?? "").trim() || DEFAULT_CNB_SLUG;
+  const cnbBase = String(env["CNB_API_ENDPOINT"] ?? "").trim() || DEFAULT_CNB_BASE;
+  const ghToken = String(env["GH_TOKEN"] ?? env["GITHUB_TOKEN"] ?? "").trim();
+  const cnbToken = String(env["CNB_ISSUE_TOKEN"] ?? env["CNB_TOKEN"] ?? "").trim();
   const now = io.now ? io.now() : new Date();
   const nowIso = now.toISOString();
   const at = `${nowIso.replace("T", " ").slice(0, 16)}Z · ${beijingTime(nowIso)}`;
@@ -300,7 +300,7 @@ export async function main(io = {}) {
       ...details.map((d) => `- ${d}`),
       "",
     );
-    const path = io.summaryPath === undefined ? env.GITHUB_STEP_SUMMARY : io.summaryPath;
+    const path = io.summaryPath === undefined ? env["GITHUB_STEP_SUMMARY"] : io.summaryPath;
     if (path) {
       try {
         fs.appendFileSync(path, `${summary.join("\n")}\n`, "utf8");

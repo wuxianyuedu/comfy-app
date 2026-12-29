@@ -642,7 +642,7 @@ describe("跑法各自的命令核（§12.12：同形而不同命令）", () => 
     // 产物里那把刀却没跑（硬规则 17 判过的形态）。
     expect(artifactPlan().args).toEqual(["run", "build"]);
     const pkg = { scripts: packageScripts() };
-    const build = pkg.scripts?.build ?? "";
+    const build = pkg.scripts?.["build"] ?? "";
     for (const step of [
       "next build",
       "standalone-private-inputs.mjs",
@@ -801,7 +801,7 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
   it("钩子那一步真判了这几档（标签要点名 e2e，否则红出来会读成别人的事）", () => {
     const steps = [
       ...readText(".githooks/pre-commit").matchAll(/^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm),
-    ].map((m) => ({ label: m.groups?.label ?? "", cmd: m.groups?.cmd ?? "" }));
+    ].map((m) => ({ label: m.groups?.["label"] ?? "", cmd: m.groups?.["cmd"] ?? "" }));
     const hit = steps.find((s) => s.cmd.includes("scripts/freshness/freshness-gate.mjs"));
     expect(hit?.cmd).toBe("node scripts/freshness/freshness-gate.mjs");
     expect(hit?.label).toContain("e2e");
@@ -844,13 +844,13 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
      * 读文本：候选是一份有序数组，而「顺序」正是要守的东西 —— 只 grep 名字，顺序反了照样绿。 */
     const saved = { ...process.env };
     try {
-      process.env.GIT_AUTHOR_NAME = "显式身份";
-      process.env.CNB_BUILD_USER_NICKNAME = "月读";
-      process.env.CNB_BUILD_USER = "cnb.dQh7kaCfAPA";
+      process.env["GIT_AUTHOR_NAME"] = "显式身份";
+      process.env["CNB_BUILD_USER_NICKNAME"] = "月读";
+      process.env["CNB_BUILD_USER"] = "cnb.dQh7kaCfAPA";
       expect(gitUserCandidates().map((v) => String(v ?? "").trim())[0]).toBe("显式身份");
-      delete process.env.GIT_AUTHOR_NAME;
+      delete process.env["GIT_AUTHOR_NAME"];
       expect(gitUser(SUITE_TRACK.key)).toBe("月读");
-      delete process.env.CNB_BUILD_USER_NICKNAME;
+      delete process.env["CNB_BUILD_USER_NICKNAME"];
       expect(gitUser(SUITE_TRACK.key)).toBe("cnb.dQh7kaCfAPA");
     } finally {
       for (const k of ["GIT_AUTHOR_NAME", "CNB_BUILD_USER_NICKNAME", "CNB_BUILD_USER"]) {
@@ -1327,7 +1327,7 @@ describe("覆盖率门槛的档位与接线（ISSUE #2669）", () => {
        两处都只**引用**那一个判点（`coverageGate` / 同一个环境变量名），
        不在调用点重抄一份判定（§12.18）。 */
     const suite = readFileSync(join(ROOT, "scripts/affected-tests/full-suite-run.mjs"), "utf8");
-    expect(suite).toContain('env.COMFY_COVERAGE_ENFORCE === "1"');
+    expect(suite).toMatch(/env(?:\.COMFY_COVERAGE_ENFORCE|\["COMFY_COVERAGE_ENFORCE"\]) === "1"/);
     expect(suite).toContain('COMFY_COVERAGE_ENFORCE: "1"');
     expect(suite).toContain("env: gate.enforce");
     const qualityGateSource = readFileSync(join(ROOT, "scripts/gates/quality-gate.mjs"), "utf8");

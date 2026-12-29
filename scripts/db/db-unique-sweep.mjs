@@ -63,7 +63,7 @@ function renumberDuplicates(db, table, groupCol, numCol, forward) {
       `SELECT ${groupCol} AS g FROM ${table} GROUP BY ${groupCol}, ${numCol} HAVING COUNT(*) > 1`,
     )
     .all()
-    .map((r) => String(r.g));
+    .map((r) => String(r["g"]));
   if (dupGroups.length === 0) {
     return 0;
   }
@@ -79,18 +79,18 @@ function renumberDuplicates(db, table, groupCol, numCol, forward) {
       const seen = new Set();
       let max = 0;
       for (const r of rows) {
-        const n = Number(r.n);
+        const n = Number(r["n"]);
         if (Number.isFinite(n) && n > max) {
           max = n;
         }
       }
       for (const r of rows) {
-        if (!seen.has(r.n)) {
-          seen.add(r.n);
+        if (!seen.has(r["n"])) {
+          seen.add(r["n"]);
           continue;
         }
         max += 1;
-        updStmt.run(max, String(r.id));
+        updStmt.run(max, String(r["id"]));
         changed += 1;
       }
     }
@@ -254,7 +254,7 @@ export function sweepDuplicateRowsForUniqueIndexes(
     process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
   if (invokedDirectly) {
     const root = path.resolve(import.meta.dirname, "..");
-    const url = process.env.DATABASE_URL ?? "file:./db.sqlite";
+    const url = process.env["DATABASE_URL"] ?? "file:./db.sqlite";
     const raw = url.startsWith("file:") ? url.slice("file:".length) : url;
     sweepDuplicateRowsForUniqueIndexes(path.resolve(root, raw));
   }

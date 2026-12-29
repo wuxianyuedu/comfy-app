@@ -7,12 +7,10 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
 /* 扫描面上的「列到名字、读时已没」由这一层地基统一回答（`tests/gate-scan-read.test.ts`
  * 是它自己的判据）：`tests/` 下那些自造自删的并发探针（`.setup-cleanup-probe-*.test.tsx`）
  * 与本用例同时活动，CI 上撞出来的是一条不含本判据、也不含真凶的 `ENOENT` 栈。 */
 const requireCjs = createRequire(import.meta.url);
-
 /** `gate-scan-read.cjs` 是无类型的 CJS：出口形状在这里做运行时守卫（B5 清账，不走不安全断言）。 */
 type ScanReader = {
   dirExists: (dir: string) => boolean;
@@ -20,7 +18,6 @@ type ScanReader = {
   vanishedNote: (count: number) => string;
   walkForScan: (dir: string, fileRe: RegExp, opts?: { skipDirs?: Set<string> }) => Array<string>;
 };
-
 function isScanReader(value: unknown): value is ScanReader {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -30,7 +27,6 @@ function isScanReader(value: unknown): value is ScanReader {
     keys.has(k),
   );
 }
-
 const loadedReader: unknown = requireCjs("../scripts/gates/gate-scan-read.cjs");
 if (!isScanReader(loadedReader)) {
   throw new Error("gate-scan-read.cjs 的出口形状不对（缺 dirExists/readForScan/…）");
@@ -64,7 +60,7 @@ describe("core/index.ts 的出口纪律（ISSUE #565）", () => {
   it("转出的每个符号都有消费方（没有消费方的转发等于零消费导出）", { timeout: 30_000 }, () => {
     const code = stripComments(readFileSync(INDEX, "utf8"));
     const names = [...code.matchAll(/export\s+(?:type\s+)?\{(?<names>[^}]*)\}/g)]
-      .flatMap((m) => (m.groups?.names ?? "").split(","))
+      .flatMap((m) => (m.groups?.["names"] ?? "").split(","))
       .map((part) =>
         part
           .trim()

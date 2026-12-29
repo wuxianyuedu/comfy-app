@@ -122,8 +122,8 @@ function shotSceneHeading(row: Production, rec: Record<string, unknown>): string
   const scenes = Array.isArray(row.scenes) ? row.scenes : [];
   for (const raw of scenes) {
     const scene = asRecord(raw);
-    if (scene?.id === sceneId && typeof scene.heading === "string") {
-      return scene.heading;
+    if (scene?.["id"] === sceneId && typeof scene["heading"] === "string") {
+      return scene["heading"];
     }
   }
   return "";
@@ -133,8 +133,8 @@ function shotSceneHeading(row: Production, rec: Record<string, unknown>): string
 export function shotReviewText(rec: Record<string, unknown>): string {
   // 镜号是数字：只在它是 number/string 基元时拼进模板，避免对 unknown 做隐式字符串化。
   const indexText =
-    typeof rec.index === "number" || typeof rec.index === "string"
-      ? `镜号 ${shotLabel(rec.index)}`
+    typeof rec["index"] === "number" || typeof rec["index"] === "string"
+      ? `镜号 ${shotLabel(rec["index"])}`
       : "";
   const parts = [
     indexText,
@@ -170,7 +170,7 @@ export function listForKind(row: Production, kind: ReviewKind): Array<unknown> {
 export function findRecord(list: Array<unknown>, id: string): Record<string, unknown> | null {
   for (const raw of list) {
     const rec = asRecord(raw);
-    if (rec?.id === id) {
+    if (rec?.["id"] === id) {
       return rec;
     }
   }
@@ -407,11 +407,11 @@ export async function reviewShotImage(
 
 /** 据镜头上已存的评审判定（或空意见）让模型产出一版改进提示词。 */
 export async function revisePrompt(row: Production, rec: Record<string, unknown>): Promise<string> {
-  const review = asRecord(rec.review);
-  const issues = Array.isArray(review?.issues)
-    ? review.issues.filter((x): x is string => typeof x === "string")
+  const review = asRecord(rec["review"]);
+  const issues = Array.isArray(review?.["issues"])
+    ? review["issues"].filter((x): x is string => typeof x === "string")
     : [];
-  const suggestion = review && typeof review.suggestion === "string" ? review.suggestion : "";
+  const suggestion = review && typeof review["suggestion"] === "string" ? review["suggestion"] : "";
   const cfg = await getLLMConfig({ taskType: "review" });
   const { prompt } = await completeLLMStructured(
     cfg,

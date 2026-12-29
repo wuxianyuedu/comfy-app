@@ -8,11 +8,9 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 const { runGateStep } = require("../launcher-core/shell.mjs");
 // 本模块不需要 gate-log 辅助函数
-
 const ROOT = process.cwd();
-
 function resolveOxfmtEntry() {
-  const fromEnv = process.env.COMFYAPP_OXFMT_ENTRY;
+  const fromEnv = process.env["COMFYAPP_OXFMT_ENTRY"];
   if (fromEnv) {
     return fs.existsSync(fromEnv) ? fromEnv : null;
   }
@@ -206,7 +204,7 @@ function oxfmtCheckTargets(entry, targets, subject) {
    * （脏文件被判干净时，到底是没扫到还是没认出来，两种修法完全不同）。
    * 走 **stdout** 而不是 stderr：夹具把成功那档的 `output` 折成纯 stdout，
    * 打 stderr 这批读数在「判据成功退出」的用例里永远看不见。 */
-  if (process.env.COMFYAPP_FORMAT_DEBUG) {
+  if (process.env["COMFYAPP_FORMAT_DEBUG"]) {
     /* `stdout` 实测在子进程起不来时是 `undefined`、失败时 `error` 才有值 —— 下面那个
      * `?? ver.error` 就是为这一支写的（`@types/node` 把它们按 `encoding` 声明成非空）。 */
     const ver = /** @type {{ stdout?: string, error?: unknown }} */ (
@@ -227,7 +225,9 @@ function oxfmtCheckTargets(entry, targets, subject) {
     .split("\n")
     .map((line) => line.trim())
     // 有差异行形如 `src/foo.ts (12ms)`；其余是摘要行，认不出的行一律丢掉。
-    .map((line) => line.match(/^(?<label>.+?)\s+\(\d+(?:\.\d+)?(?:ms|s)\)$/)?.groups?.label ?? "")
+    .map(
+      (line) => line.match(/^(?<label>.+?)\s+\(\d+(?:\.\d+)?(?:ms|s)\)$/)?.groups?.["label"] ?? "",
+    )
     .filter((line) => line !== "" && !line.startsWith("["));
   if (res.status !== 0 && res.status !== 1) {
     console.error(

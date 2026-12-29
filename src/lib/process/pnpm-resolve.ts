@@ -385,7 +385,7 @@ function readShimTarget(shimPath: string): string | null {
     /* 读不了（权限 / 半写状态）与「没有申报」同归 `null`：调用方只认「起不起得来」。 */
     return null;
   }
-  const declared = /^# cmd-shim-target=(?<target>\S.*)$/m.exec(text)?.groups?.target;
+  const declared = /^# cmd-shim-target=(?<target>\S.*)$/m.exec(text)?.groups?.["target"];
   if (declared !== undefined) {
     const abs = path.resolve(declared.trim());
     if (isFile(abs)) {

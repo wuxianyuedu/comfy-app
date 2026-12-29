@@ -252,7 +252,7 @@ describe("脚本档棘轮 —— 只降不升", () => {
     const base = readFixtureBaseline();
     /* 死声明必须真的被量到 —— 否则下面每一条「涨/降」的读数都建立在 0 上，
      * 整张表就只是在演「空账也能过」。 */
-    expect(base.files["scripts/dirty.mjs"]?.TS6133).toBe(1);
+    expect(base.files["scripts/dirty.mjs"]?.["TS6133"]).toBe(1);
     expect(base.total).toBe(1);
     const { code, output } = runCheck([]);
     expect(code, output).toBe(0);
@@ -405,7 +405,7 @@ describe("真仓的账本 ⇄ 真仓的面（这一档唯一会随全仓漂移�
    * 「盘上没有未入库的 `.mjs`」会撞上同一次运行里另一份用例的样本（PR #2783 实测）。前缀不写死（与对账`check-bundle-budget.cjs` 同口径，写两遍必漂）：取不到就判「没判」，不是「没有残留」。 */
   function canaryScratchPrefix(): string | null {
     const src = readFileSync(join(REPO_ROOT, "scripts", "gates", "eslint-gate-canary.mjs"), "utf8");
-    return /(?<prefix>[A-Za-z0-9_-]*canary-)/.exec(src)?.groups?.prefix ?? null;
+    return /(?<prefix>[A-Za-z0-9_-]*canary-)/.exec(src)?.groups?.["prefix"] ?? null;
   }
 
   /**

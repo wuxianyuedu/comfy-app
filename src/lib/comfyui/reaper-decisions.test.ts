@@ -184,8 +184,8 @@ async function loadReaper(): Promise<ReaperInternals> {
   if (!isRecord(mod)) {
     throw new Error("reaper 模块不是对象");
   }
-  const queued = mod.reapStaleQueuedTasks;
-  const running = mod.reapStaleRunningTasks;
+  const queued = mod["reapStaleQueuedTasks"];
+  const running = mod["reapStaleRunningTasks"];
   if (!isReaperFn(queued) || !isReaperFn(running)) {
     throw new Error("reaper 未导出 sweeper");
   }

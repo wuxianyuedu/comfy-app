@@ -37,7 +37,7 @@ export function sizeSourceForMode(
   if (!isPlainRecord(entry)) {
     return null;
   }
-  return entry.from === "reference-image" ? "reference-image" : null;
+  return entry["from"] === "reference-image" ? "reference-image" : null;
 }
 
 /** 把某个模式的尺寸来源写回 paramMap（不可变返回；`from: null` = 删除该模式的声明）。

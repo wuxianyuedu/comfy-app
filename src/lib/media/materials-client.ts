@@ -2,12 +2,10 @@
 // 面板不再自己 fetch —— 列表/上传/删除三个请求集中在这里，失败解析与响应
 // 收窄只此一份。服务端改错误信封时改这里即可，视图零感知。
 // 类型镜像 /api/materials 响应（服务端形状见 src/lib/materials.ts）。
-
 import { readApiError, readJsonBody } from "~/lib/api-error";
 import { withQuery } from "~/lib/query-string";
 import { isRecord } from "~/lib/is-record";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
-
 /** 分类（文件夹）摘要，含该分类素材条数。 */
 export type MaterialFolder = {
   count: number;
@@ -58,15 +56,15 @@ function isItem(v: unknown): v is MaterialItem {
     return false;
   }
   return (
-    typeof v.id === "string" &&
-    typeof v.name === "string" &&
-    typeof v.folder === "string" &&
-    typeof v.folderName === "string" &&
-    typeof v.kind === "string" &&
-    typeof v.url === "string" &&
-    typeof v.size === "number" &&
-    typeof v.updatedAt === "string" &&
-    typeof v.scope === "string"
+    typeof v["id"] === "string" &&
+    typeof v["name"] === "string" &&
+    typeof v["folder"] === "string" &&
+    typeof v["folderName"] === "string" &&
+    typeof v["kind"] === "string" &&
+    typeof v["url"] === "string" &&
+    typeof v["size"] === "number" &&
+    typeof v["updatedAt"] === "string" &&
+    typeof v["scope"] === "string"
   );
 }
 
@@ -74,15 +72,17 @@ function isFolder(v: unknown): v is MaterialFolder {
   if (!isRecord(v)) {
     return false;
   }
-  return typeof v.id === "string" && typeof v.name === "string" && typeof v.count === "number";
+  return (
+    typeof v["id"] === "string" && typeof v["name"] === "string" && typeof v["count"] === "number"
+  );
 }
 
 function parseList(body: unknown): MaterialListResult {
   if (!isRecord(body)) {
     return { folders: [], items: [] };
   }
-  const foldersRaw = body.folders;
-  const itemsRaw = body.items;
+  const foldersRaw = body["folders"];
+  const itemsRaw = body["items"];
   return {
     folders: Array.isArray(foldersRaw) ? foldersRaw.filter(isFolder) : [],
     items: Array.isArray(itemsRaw) ? itemsRaw.filter(isItem) : [],
@@ -156,15 +156,15 @@ export async function uploadMaterialItem(
   opts: { folder: string; projectId?: string | null },
 ): Promise<MaterialUploadResult> {
   const body = await postMaterial(file, opts);
-  const item = isRecord(body) ? body.item : undefined;
-  const url = isRecord(item) && typeof item.url === "string" ? item.url : "";
+  const item = isRecord(body) ? body["item"] : undefined;
+  const url = isRecord(item) && typeof item["url"] === "string" ? item["url"] : "";
   if (!url) {
     throw new Error("上传成功但服务端未返回素材地址");
   }
   return {
     url,
-    id: isRecord(item) && typeof item.id === "string" ? item.id : url,
-    name: isRecord(item) && typeof item.name === "string" ? item.name : file.name,
+    id: isRecord(item) && typeof item["id"] === "string" ? item["id"] : url,
+    name: isRecord(item) && typeof item["name"] === "string" ? item["name"] : file.name,
   };
 }
 

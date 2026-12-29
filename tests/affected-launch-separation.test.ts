@@ -26,7 +26,7 @@ import { isPlainRecord } from "../src/lib/is-record";
 
 /** 落盘台账的 JSON 形状：files 是一本 { ms, source } 字典。 */
 function isTimingFile(v: unknown): v is { files: Record<string, { ms: number; source: string }> } {
-  return isPlainRecord(v) && isPlainRecord(v.files);
+  return isPlainRecord(v) && isPlainRecord(v["files"]);
 }
 
 describe("planSeparatedLaunches 的固定段分块帽（ISSUE #2863）", () => {

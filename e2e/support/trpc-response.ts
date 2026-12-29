@@ -25,11 +25,12 @@ import { isPlainRecord, isRecord, isUnknownArray } from "~/lib/is-record";
 
 /** 从 tRPC 错误块里取人类可读的诊断串：过程名 + 服务端 message + code。 */
 function errorDetail(procedure: string, error: Record<string, unknown>): string {
-  const message = typeof error.message === "string" ? error.message.slice(0, 500) : "(无 message)";
-  const data = isRecord(error.data) ? error.data : null;
-  const code = data && typeof data.code === "string" ? data.code : "";
-  const path = data && typeof data.path === "string" ? data.path : procedure;
-  return `${procedure} 调用失败（tRPC 错误块，过程=${path}${code ? `，code=${code}` : ""}）：${message}`;
+  const msg =
+    typeof error["message"] === "string" ? error["message"].slice(0, 500) : "(无 message)";
+  const data = isRecord(error["data"]) ? error["data"] : null;
+  const code = data && typeof data["code"] === "string" ? data["code"] : "";
+  const path = data && typeof data["path"] === "string" ? data["path"] : procedure;
+  return `${procedure} 调用失败（tRPC 错误块，过程=${path}${code ? `，code=${code}` : ""}）：${msg}`;
 }
 
 /**
@@ -56,7 +57,7 @@ export function unwrapTrpcJsonl(body: string, procedure: string): unknown {
       `${procedure} 的最后一行不是合法 JSON（预期 JSON Lines），原文：${last.slice(0, 200)}`,
     );
   }
-  const json = isRecord(parsed) ? parsed.json : undefined;
+  const json = isRecord(parsed) ? parsed["json"] : undefined;
   if (!isUnknownArray(json) || json.length < 3) {
     throw new Error(
       `${procedure} 的响应信封缺 \`json[2]\` 数据段（预期 JSON Lines 的 batch 槽位），原文：${last.slice(0, 200)}`,
@@ -69,9 +70,9 @@ export function unwrapTrpcJsonl(body: string, procedure: string): unknown {
    * 用 isPlainRecord 排掉数组；error 需同时有字符串 message 与数字 code ——
    * 与 tRPC v11 实测形状一致，也避免把业务对象里叫 error 的字段误判。 */
   if (isPlainRecord(value)) {
-    const error = value.error;
-    if (isRecord(error) && typeof error.message === "string" && typeof error.code === "number") {
-      throw new Error(errorDetail(procedure, error));
+    const err = value["error"];
+    if (isRecord(err) && typeof err["message"] === "string" && typeof err["code"] === "number") {
+      throw new Error(errorDetail(procedure, err));
     }
   }
   return value;

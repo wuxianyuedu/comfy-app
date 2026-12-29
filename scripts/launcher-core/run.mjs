@@ -285,7 +285,7 @@ export function recordPid(root, name, pid) {
   if (!meta) {
     return;
   }
-  const rawPids = meta.pids;
+  const rawPids = meta["pids"];
   const pids = isPidMap(rawPids) ? { ...rawPids } : {};
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (pid === null || pid === undefined) {
@@ -366,8 +366,8 @@ export function archiveCurrent(
     emptyDir(cur);
     return null;
   }
-  const runId = typeof before.runId === "string" ? before.runId : "unknown";
-  const startedAt = typeof before.startedAt === "string" ? new Date(before.startedAt) : at;
+  const runId = typeof before["runId"] === "string" ? before["runId"] : "unknown";
+  const startedAt = typeof before["startedAt"] === "string" ? new Date(before["startedAt"]) : at;
   patchRun(root, {
     endedAt: at.toISOString(),
     durationMs: Math.max(0, at.getTime() - startedAt.getTime()),
@@ -441,7 +441,7 @@ export function recoverStaleCurrent(root, { at = new Date() } = {}) {
     return null;
   }
   const meta = readRunJson(root) ?? {};
-  if (meta.endedAt) {
+  if (meta["endedAt"]) {
     return null;
   } // 已归档过（清空失败之类的边缘），不重复收
   // touchLatest: false —— 「最近一次」指的是最近一次**正常完成**的运行；
@@ -678,7 +678,7 @@ function endOfCentral({ count, centralSize, centralOffset }) {
 export async function exportDiagnostics(root, { at = new Date(), runId } = {}) {
   const cur = currentDir(root);
   const meta = readRunJson(root);
-  const id = runId ?? (typeof meta?.runId === "string" ? meta.runId : "unknown");
+  const id = runId ?? (typeof meta?.["runId"] === "string" ? meta["runId"] : "unknown");
   // 时间戳与 runs 目录名同形（`<日期>_<时分秒>`，无冒号）：用户在 Windows 上
   // 打开 exports/ 时两个地方的名字读起来是同一套写法。
   const stamp = localTimestamp(at).slice(0, 19).replace(" ", "_").replaceAll(":", "");

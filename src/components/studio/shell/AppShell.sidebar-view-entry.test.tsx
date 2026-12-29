@@ -88,8 +88,8 @@ describe("侧栏的模型适配 / 模式契约入口", () => {
     const contract = screen.getByRole("button", { name: "模式契约" });
     /* `ui/sidebar` 只在 active 为真时挂 `data-active` —— 缺席即「不在这」。
        两条一起判还反证了「两项被同一份状态一起点亮」：只点亮当前那一个。 */
-    expect(adapters.dataset.active !== undefined).toBe(true);
-    expect(contract.dataset.active !== undefined).toBe(false);
+    expect(adapters.dataset["active"] !== undefined).toBe(true);
+    expect(contract.dataset["active"] !== undefined).toBe(false);
   });
 
   it("外壳不再持有这两个视图的渲染路径（渲染只在该视图该在的地方）", () => {
@@ -117,7 +117,7 @@ describe("资产库入口（ISSUE #4868 占位转正）", () => {
     expect(btn.textContent).toContain("资产库");
     /* 已启用：占位期的禁用标记（Base UI 的 data-trigger-disabled）不再出现；
        置灰与否不再看 className（基类里本就有 disabled:opacity-50 变体）。 */
-    expect(btn.dataset.triggerDisabled).toBeUndefined();
+    expect(btn.dataset["triggerDisabled"]).toBeUndefined();
 
     fireEvent.click(btn);
     expect(onSelect).toHaveBeenCalledWith("assets");
@@ -132,7 +132,7 @@ describe("设置不在侧栏（ISSUE #1784：入口收归顶栏）", () => {
        与侧栏无关（下面那条正是要把它分开判）。 */
     const sidebarItems = screen
       .getAllByRole("listitem")
-      .filter((item) => item.dataset.sidebar === "menu-item");
+      .filter((item) => item.dataset["sidebar"] === "menu-item");
     expect(sidebarItems.filter((item) => item.textContent.includes("设置"))).toEqual([]);
     /* 顶栏右上角现在有**直达**的「设置」图标按钮（ISSUE #3789：不必再点
        应用菜单 → 设置 两次）；应用菜单里的「设置」项也仍在。 */
@@ -155,12 +155,12 @@ describe("设置不在侧栏（ISSUE #1784：入口收归顶栏）", () => {
 describe("首页选中态（#5689）", () => {
   it("当前视图是首页时，首页项与其它项一样挂 data-active", () => {
     renderShell("home");
-    expect(screen.getByRole("button", { name: "首页" }).dataset.active).toBe("");
+    expect(screen.getByRole("button", { name: "首页" }).dataset["active"]).toBe("");
   });
 
   it("当前视图不是首页时，首页项不挂 data-active；命中的那一项照常挂", () => {
     renderShell("models");
-    expect(screen.getByRole("button", { name: "首页" }).dataset.active).toBeUndefined();
-    expect(screen.getByRole("button", { name: "模型" }).dataset.active !== undefined).toBe(true);
+    expect(screen.getByRole("button", { name: "首页" }).dataset["active"]).toBeUndefined();
+    expect(screen.getByRole("button", { name: "模型" }).dataset["active"] !== undefined).toBe(true);
   });
 });

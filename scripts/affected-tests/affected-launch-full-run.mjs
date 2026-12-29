@@ -59,13 +59,13 @@ export async function runFullSuite({ dryRun, deps }) {
   }
   const entry = resolveVitestEntry();
   const { workers, note } = resolveMaxWorkers(
-    env.COMFY_PRECOMMIT_MAX_WORKERS,
+    env["COMFY_PRECOMMIT_MAX_WORKERS"],
     resolveCiWorkers().workers,
   );
   if (note) {
     stderr(`[affected-launch] ${note}\n`);
   }
-  const quietFull = announceQuiet(env.COMFY_AFFECTED_QUIET, stderr);
+  const quietFull = announceQuiet(env["COMFY_AFFECTED_QUIET"], stderr);
   /* 这一档的「清单」不是一张表而是 vitest 自己收集出来的全集 —— 逐份列出来只会把日志
    * 预算吃光，所以这里只念一句「没有清单可列」。不静默：quiet 档读的人要能分辨
    * 「这一档本来就不列」与「列清单这件事坏了」。 */

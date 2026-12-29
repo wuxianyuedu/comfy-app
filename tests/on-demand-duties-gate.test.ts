@@ -221,10 +221,10 @@ function ledgerDuties(overrides: { extra?: Array<DutyRow> } = {}): {
 const realParsed: unknown = JSON.parse(
   readFileSync(join(process.cwd(), "scripts", "gates", ".on-demand-duties.json"), "utf8"),
 );
-if (!isRecord(realParsed) || !isUnknownArray(realParsed.duties)) {
+if (!isRecord(realParsed) || !isUnknownArray(realParsed["duties"])) {
   throw new Error("scripts/gates/.on-demand-duties.json 形状不对：缺 duties 数组");
 }
-const REAL = { duties: realParsed.duties };
+const REAL = { duties: realParsed["duties"] };
 
 describe("on-demand-duties —— 双向", () => {
   test("索引与实际机器事实一致 ⇒ 通过", ({ repo }) => {

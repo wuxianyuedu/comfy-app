@@ -18,8 +18,8 @@ function isExitSectionController(v: unknown): v is ReadySettingsPageController {
   if (!isRecord(v)) {
     return false;
   }
-  const drafts = v.drafts;
-  return isRecord(drafts) && isRecord(drafts.settings) && typeof v.commitPrefs === "function";
+  const drafts = v["drafts"];
+  return isRecord(drafts) && isRecord(drafts["settings"]) && typeof v["commitPrefs"] === "function";
 }
 
 function controller(

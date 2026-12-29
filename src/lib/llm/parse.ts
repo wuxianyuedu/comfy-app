@@ -18,7 +18,7 @@ export function extractJson(text: string): unknown {
   const fence = /```(?:json)?\s*(?<body>[\s\S]*?)```/i.exec(trimmed);
 
   if (fence) {
-    trimmed = fence.groups?.body?.trim() ?? "";
+    trimmed = fence.groups?.["body"]?.trim() ?? "";
   }
 
   const start = trimmed.search(/[[{]/);

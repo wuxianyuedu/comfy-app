@@ -131,7 +131,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     await approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
     const shots = (await readRow())?.shots;
     assertRecordArray(shots, "shots");
-    expect(shots[0]?.characterIds).toEqual(["c1"]);
+    expect(shots[0]?.["characterIds"]).toEqual(["c1"]);
     expect(warn.mock.calls.some((call) => String(call[0]).includes("路人"))).toBe(true);
     warn.mockRestore();
   });
@@ -179,14 +179,14 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     const shots = (await readRow())?.shots;
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(3);
-    expect(shots[0]?.anchors).toEqual(anchors);
-    expect(shots[1]?.anchors).toEqual(anchors);
-    expect(shots[2]?.anchors).toEqual(nextAnchors);
-    expect(shots[0]?.dialogue).toBe("走");
-    expect(shots[1]?.dialogue).toBe("停");
-    expect(shots[0]?.continuityFromShotId).toBeUndefined();
-    expect(shots[1]?.continuityFromShotId).toBe(shots[0]?.id);
-    expect(shots[2]?.continuityFromShotId).toBeUndefined();
+    expect(shots[0]?.["anchors"]).toEqual(anchors);
+    expect(shots[1]?.["anchors"]).toEqual(anchors);
+    expect(shots[2]?.["anchors"]).toEqual(nextAnchors);
+    expect(shots[0]?.["dialogue"]).toBe("走");
+    expect(shots[1]?.["dialogue"]).toBe("停");
+    expect(shots[0]?.["continuityFromShotId"]).toBeUndefined();
+    expect(shots[1]?.["continuityFromShotId"]).toBe(shots[0]?.["id"]);
+    expect(shots[2]?.["continuityFromShotId"]).toBeUndefined();
   });
 
   it("逐镜生图：镜头带角色 ⇒ 参考图含定妆照（角色一致性在自主链路可达）", async () => {
@@ -224,7 +224,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     if (!isRecord(arg)) {
       throw new TypeError("生图参数不是对象");
     }
-    expect(arg.referenceImages).toEqual(["/portrait-1.png", "/portrait-2.png"]);
+    expect(arg["referenceImages"]).toEqual(["/portrait-1.png", "/portrait-2.png"]);
   });
 
   it("镜头引用不存在的角色 ⇒ 逐镜生图阻断（不出图、run 落 failed）", async () => {

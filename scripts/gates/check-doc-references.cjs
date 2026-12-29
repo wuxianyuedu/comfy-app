@@ -265,11 +265,11 @@ function checkAgentsMdPaths() {
     const lineno = idx + 1;
     const candidates = [];
     for (const m of line.matchAll(/`(?<raw>[^`\n]+)`/g)) {
-      candidates.push({ raw: m.groups?.raw ?? "", source: "backtick" });
+      candidates.push({ raw: m.groups?.["raw"] ?? "", source: "backtick" });
     }
     for (const m of line.matchAll(/\[[^\]]+\]\((?<target>[^)\s]+)\)/g)) {
       // 链接目标允许带 #fragment；只核对 fragment 之前的路径部分
-      candidates.push({ raw: (m.groups?.target ?? "").split("#")[0], source: "md-link" });
+      candidates.push({ raw: (m.groups?.["target"] ?? "").split("#")[0], source: "md-link" });
     }
     for (const c of candidates) {
       const p = looksLikeRepoPath(c.raw ?? "");
@@ -327,14 +327,14 @@ function checkAgentsMdSectionAnchors() {
     let m;
     fileRe.lastIndex = 0;
     while ((m = fileRe.exec(window))) {
-      files.push({ num: m.groups?.num, path: m[0] });
+      files.push({ num: m.groups?.["num"], path: m[0] });
     }
     if (!files.length) {
       continue;
     }
     sectionRe.lastIndex = 0;
     while ((m = sectionRe.exec(window))) {
-      const full = m.groups?.section ?? ""; // 形如 "18" / "18.4" / "13.6.1"
+      const full = m.groups?.["section"] ?? ""; // 形如 "18" / "18.4" / "13.6.1"
       const major = full.split(".")[0];
       const target = files.find((f) => f.num === major);
       if (!target) {

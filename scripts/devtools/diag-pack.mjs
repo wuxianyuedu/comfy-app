@@ -126,7 +126,7 @@ export async function collectLogTails({
     picked.map(async ({ file, partition }) => ({
       name: path.basename(file),
       partition,
-      tail: scrubText(await tailLines(file, tail), root, process.env.USERPROFILE ?? ""),
+      tail: scrubText(await tailLines(file, tail), root, process.env["USERPROFILE"] ?? ""),
     })),
   );
   return tails.filter((row) => row.tail.trim() !== "");

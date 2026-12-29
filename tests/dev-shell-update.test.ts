@@ -98,7 +98,7 @@ describe("runDevShellAutoUpdate：任何一步失败都照常启动（不阻塞�
       out: exe,
       env: {
         ...process.env,
-        PATH: process.env.PATH ?? "",
+        PATH: process.env["PATH"] ?? "",
         CNB_RELEASE_TOKEN: "",
         CNB_TOKEN: "",
         CNB_ISSUE_TOKEN: "",
@@ -130,7 +130,7 @@ describe("runDevShellAutoUpdate：任何一步失败都照常启动（不阻塞�
       out: exe,
       env: {
         ...process.env,
-        PATH: process.env.PATH ?? "",
+        PATH: process.env["PATH"] ?? "",
         CNB_RELEASE_TOKEN: "",
         CNB_TOKEN: "",
         CNB_ISSUE_TOKEN: "",
@@ -162,7 +162,7 @@ describe("runDevShellAutoUpdate：任何一步失败都照常启动（不阻塞�
     const res = await runDevShellAutoUpdate({
       root: dir,
       out: exe,
-      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env.PATH ?? "" },
+      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env["PATH"] ?? "" },
       fetchImpl: fakeFetch,
       log: vi.fn(),
       fetchShell,
@@ -189,7 +189,7 @@ describe("runDevShellAutoUpdate：任何一步失败都照常启动（不阻塞�
     const res = await runDevShellAutoUpdate({
       root: dir,
       out: exe,
-      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env.PATH ?? "" },
+      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env["PATH"] ?? "" },
       fetchImpl: fakeFetch,
       log: vi.fn(),
       fetchShell,
@@ -217,7 +217,7 @@ describe("runDevShellAutoUpdate：任何一步失败都照常启动（不阻塞�
     const res = await runDevShellAutoUpdate({
       root: dir,
       out: exe,
-      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env.PATH ?? "" },
+      env: { ...process.env, CNB_RELEASE_TOKEN: "fake", PATH: process.env["PATH"] ?? "" },
       fetchImpl: fakeFetch,
       log: vi.fn(),
       fetchShell: vi.fn().mockResolvedValue(1),

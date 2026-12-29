@@ -20,26 +20,26 @@ async function get(): Promise<Record<string, unknown>> {
 describe("GET /api/update-check", () => {
   it("首轮建档：armed=false、dirty=false，两组各带 key/label/hint 与 files 数组", async () => {
     const body = await get();
-    expect(body.ok).toBe(true);
-    expect(body.armed).toBe(false);
-    expect(body.dirty).toBe(false);
-    const groupsRaw = body.groups;
+    expect(body["ok"]).toBe(true);
+    expect(body["armed"]).toBe(false);
+    expect(body["dirty"]).toBe(false);
+    const groupsRaw = body["groups"];
     if (!Array.isArray(groupsRaw)) {
       throw new Error("groups 不是数组");
     }
     const groups = groupsRaw.filter((g): g is Record<string, unknown> => isRecord(g));
-    expect(groups.map((g) => g.key)).toEqual(["restart", "recompile"]);
+    expect(groups.map((g) => g["key"])).toEqual(["restart", "recompile"]);
     for (const g of groups) {
-      expect(typeof g.label).toBe("string");
-      expect(typeof g.hint).toBe("string");
-      expect(g.dirty).toBe(false);
-      expect(Array.isArray(g.files)).toBe(true);
+      expect(typeof g["label"]).toBe("string");
+      expect(typeof g["hint"]).toBe("string");
+      expect(g["dirty"]).toBe(false);
+      expect(Array.isArray(g["files"])).toBe(true);
     }
   });
 
   it("第二轮起基线已建立（armed=true），不误报更新", async () => {
     const body = await get();
-    expect(body.armed).toBe(true);
-    expect(body.dirty).toBe(false);
+    expect(body["armed"]).toBe(true);
+    expect(body["dirty"]).toBe(false);
   });
 });

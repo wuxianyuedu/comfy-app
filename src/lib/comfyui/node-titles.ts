@@ -181,7 +181,7 @@ export function prettifyClassType(classType: string, lang: "zh" | "en" = "zh"): 
   let name = classType;
   let suffix = "";
   if (parenMatch) {
-    suffix = parenMatch.groups?.suffix ?? "";
+    suffix = parenMatch.groups?.["suffix"] ?? "";
     name = classType.slice(0, parenMatch.index).trim();
   }
   // 把 camelCase 与 PascalCase 拆成以空格分隔的单词。

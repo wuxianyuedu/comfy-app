@@ -66,13 +66,13 @@ export function normalizeDecision(parsed) {
     return null;
   }
   const record = parsed;
-  const exitCode = record.exitCode;
+  const exitCode = record["exitCode"];
   if (typeof exitCode !== "number" || !ALLOWED_EXIT_CODES.has(exitCode)) {
     return null;
   }
   return {
     exitCode,
-    line: typeof record.line === "string" ? record.line : "",
+    line: typeof record["line"] === "string" ? record["line"] : "",
   };
 }
 

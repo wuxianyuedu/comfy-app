@@ -93,8 +93,8 @@ describe("execCharacterRefs · 表演参考代表帧", () => {
     );
     expect(res.ok).toBe(true);
     const stored = firstCharacter((await productionRepository.getForUser(USER, PROJ))?.characters);
-    expect(stored.performanceUrl).toBe("/api/generated/acting.mp4");
-    expect(stored.performanceFrameUrl).toBe("/api/generated/acting-frame.jpg");
+    expect(stored["performanceUrl"]).toBe("/api/generated/acting.mp4");
+    expect(stored["performanceFrameUrl"]).toBe("/api/generated/acting-frame.jpg");
   });
 
   it("旧角色已有表演参考视频但缺代表帧：不重生成视频，直接补抽一帧", async () => {
@@ -121,7 +121,7 @@ describe("execCharacterRefs · 表演参考代表帧", () => {
     expect(generateActing).not.toHaveBeenCalled();
     expect(extractMidFrame).toHaveBeenCalledWith("/api/generated/old-acting.mp4", 1);
     const stored = firstCharacter((await productionRepository.getForUser(USER, PROJ))?.characters);
-    expect(stored.performanceFrameUrl).toBe("/api/generated/repaired-frame.jpg");
-    expect(stored.performanceUrl).toBe("/api/generated/old-acting.mp4");
+    expect(stored["performanceFrameUrl"]).toBe("/api/generated/repaired-frame.jpg");
+    expect(stored["performanceUrl"]).toBe("/api/generated/old-acting.mp4");
   });
 });

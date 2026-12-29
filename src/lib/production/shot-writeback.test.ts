@@ -301,7 +301,7 @@ describe("requestShotRedo", () => {
 
     const drafted = recordAt(readWorkshopDraft("proj_1").shots, 0);
     expect(drafted).toMatchObject({ status: "idle", rev: 1 });
-    expect(drafted.imageUrl).toBeUndefined();
+    expect(drafted["imageUrl"]).toBeUndefined();
     expect(pushDraftMock).toHaveBeenCalledTimes(1);
 
     expect(pushProdMock).toHaveBeenCalledTimes(1);
@@ -317,7 +317,7 @@ describe("requestShotRedo", () => {
       clipStatus: "idle",
       rev: 1,
     });
-    expect(pushed.imageUrl).toBeUndefined();
+    expect(pushed["imageUrl"]).toBeUndefined();
     // 非镜头字段保留
     expect(payload.progress).toEqual({ stage: "render", rendered: false });
   });

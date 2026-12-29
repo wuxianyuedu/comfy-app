@@ -2,7 +2,6 @@
  * 用一套「项目索引」取代旧的单草稿 localStorage 键，
  * 让用户可以保留多个命名画布并安全切换。
  */
-
 import {
   clearSyncFailure,
   logSyncIssue,
@@ -10,7 +9,6 @@ import {
 } from "~/lib/project-canvas/sync-notice";
 import { removeStorageItem } from "~/lib/browser-storage";
 import { vanillaApi } from "~/trpc/vanilla";
-
 import {
   ACTIVE_KEY,
   emitChanged,

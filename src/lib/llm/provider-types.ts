@@ -260,9 +260,9 @@ export function parseReasoningParamMapping(raw: unknown): ReasoningParamMapping 
   if (!isRecord(raw)) {
     return null;
   }
-  const param = typeof raw.param === "string" ? raw.param.trim() : "";
+  const param = typeof raw["param"] === "string" ? raw["param"].trim() : "";
   const values: Record<string, string> = {};
-  const rawValues: unknown = raw.values;
+  const rawValues: unknown = raw["values"];
   if (isRecord(rawValues)) {
     for (const [level, value] of Object.entries(rawValues)) {
       if (typeof value === "string" && level.trim() !== "") {

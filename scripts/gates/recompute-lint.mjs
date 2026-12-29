@@ -88,7 +88,7 @@ export function lintArgvOf(scriptName = LINT_SCRIPT, root = ROOT) {
     return { ok: false, reason: `package.json 里没有 \`${scriptName}\` 脚本` };
   }
   const forwarded = /^pnpm (?:run )?(?<next>[A-Za-z0-9:_-]+)$/.exec(script.trim());
-  const next = forwarded?.groups?.next;
+  const next = forwarded?.groups?.["next"];
   if (next !== undefined) {
     const nextScript = scripts[next];
     if (typeof nextScript !== "string") {

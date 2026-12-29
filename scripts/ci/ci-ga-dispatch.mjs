@@ -106,7 +106,7 @@ export function parseArgs(argv, env = process.env) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? "";
     if (arg === "--dry-run") {
-      parsed.dryRun = true;
+      parsed["dryRun"] = true;
       continue;
     }
     if (!arg.startsWith("--")) {
@@ -121,34 +121,30 @@ export function parseArgs(argv, env = process.env) {
     parsed[key] = value;
     i += 1;
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-  const preset = String(parsed.preset ?? "").trim();
+  const preset = String(parsed["preset"] ?? "").trim();
   if (!preset) {
     throw new Error(
       "缺 --preset（daily / build / e2e / unit / package，见 ci-ga-trigger-map.mjs）",
     );
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-  const budget = Number(parsed.waitBudgetSeconds ?? DEFAULT_WAIT_BUDGET_SECONDS);
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-  const interval = Number(parsed.pollIntervalSeconds ?? DEFAULT_POLL_INTERVAL_SECONDS);
+  const budget = Number(parsed["waitBudgetSeconds"] ?? DEFAULT_WAIT_BUDGET_SECONDS);
+  const interval = Number(parsed["pollIntervalSeconds"] ?? DEFAULT_POLL_INTERVAL_SECONDS);
   if (!Number.isFinite(budget) || budget <= 0) {
-    throw new Error(`--waitBudgetSeconds 不是正数：${String(parsed.waitBudgetSeconds)}`);
+    throw new Error(`--waitBudgetSeconds 不是正数：${String(parsed["waitBudgetSeconds"])}`);
   }
   if (!Number.isFinite(interval) || interval <= 0) {
-    throw new Error(`--pollIntervalSeconds 不是正数：${String(parsed.pollIntervalSeconds)}`);
+    throw new Error(`--pollIntervalSeconds 不是正数：${String(parsed["pollIntervalSeconds"])}`);
   }
   return {
     preset,
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    sha: String(parsed.sha ?? env.CNB_COMMIT ?? "").trim(),
+    sha: String(parsed["sha"] ?? env["CNB_COMMIT"] ?? "").trim(),
+    ref: String(parsed["ref"] ?? "master").trim(),
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    ref: String(parsed.ref ?? "master").trim(),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    repo: String(parsed.repo ?? env.GITHUB_MIRROR_REPO ?? DEFAULT_MIRROR_REPO).trim(),
+    repo: String(parsed["repo"] ?? env["GITHUB_MIRROR_REPO"] ?? DEFAULT_MIRROR_REPO).trim(),
     waitBudgetSeconds: budget,
     pollIntervalSeconds: interval,
-    dryRun: parsed.dryRun === true,
+    dryRun: parsed["dryRun"] === true,
   };
 }
 
@@ -283,7 +279,7 @@ export async function main(options = {}) {
     log(`[ga-dispatch] 没判过：--preset ${args.preset} 不在注册表（ci-ga-trigger-map.mjs）`);
     return CODE.NO_FACT;
   }
-  const token = String(env.GITHUB_MIRROR_TOKEN ?? "").trim();
+  const token = String(env["GITHUB_MIRROR_TOKEN"] ?? "").trim();
   if (!token) {
     log("[ga-dispatch] 没判过：`GITHUB_MIRROR_TOKEN` 缺席（imports envs.yml 那一格没接上？）");
     return CODE.NO_FACT;

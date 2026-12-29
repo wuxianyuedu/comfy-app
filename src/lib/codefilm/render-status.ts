@@ -40,13 +40,13 @@ export type CodeFilmRenderFrame = {
 
 /** 任意 JSON → 渲染帧；形状不对返回 null（客户端不因坏帧崩溃）。 */
 export function parseRenderStreamFrame(raw: unknown): CodeFilmRenderFrame | null {
-  if (!isRecord(raw) || typeof raw.status !== "string") {
+  if (!isRecord(raw) || typeof raw["status"] !== "string") {
     return null;
   }
   return {
-    error: typeof raw.error === "string" ? raw.error : null,
-    outputUrl: typeof raw.outputUrl === "string" ? raw.outputUrl : null,
-    progress: typeof raw.progress === "number" ? raw.progress : 0,
-    status: raw.status,
+    error: typeof raw["error"] === "string" ? raw["error"] : null,
+    outputUrl: typeof raw["outputUrl"] === "string" ? raw["outputUrl"] : null,
+    progress: typeof raw["progress"] === "number" ? raw["progress"] : 0,
+    status: raw["status"],
   };
 }

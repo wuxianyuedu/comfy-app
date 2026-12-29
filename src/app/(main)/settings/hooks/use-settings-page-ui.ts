@@ -46,9 +46,9 @@ export function sectionFromLocationHash(hash: string | null | undefined): string
 
 type SettingsPageUiStateInput = {
   /** 跳转要求直接停驻的分区 id（一次性载荷，来自 `workspace:navigate`）。 */
-  initialSection?: string | null;
+  initialSection?: string | null | undefined;
   /** 目标分区落定后的回调：容器据此清空一次性载荷，避免下次进设置还落在它上面。 */
-  onConsumeInitialSection?: () => void;
+  onConsumeInitialSection?: (() => void) | undefined;
 };
 
 export function useSettingsPageUiState(input: SettingsPageUiStateInput = {}) {

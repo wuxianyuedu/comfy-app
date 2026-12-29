@@ -27,21 +27,21 @@ export function parseDerivations(css: string): Map<string, RadiusDerivation> {
   for (const m of css.matchAll(
     /^\s*(?<name>--radius-[a-z0-9]+)\s*:\s*(?:var\(--radius\)|calc\(var\(--radius\)\s*(?:(?<op1>\*)\s*(?<value1>[0-9.]+)|(?<op2>[+-])\s*(?<value2>[0-9.]+)px)\))\s*;/gm,
   )) {
-    const name = m.groups?.name ?? "";
+    const name = m.groups?.["name"] ?? "";
     if (name === "") {
       continue;
     }
-    const op2 = m.groups?.op2 ?? "";
-    if ((m.groups?.op1 ?? "") === "*") {
+    const op2 = m.groups?.["op2"] ?? "";
+    if ((m.groups?.["op1"] ?? "") === "*") {
       derivations.set(name, {
-        coef: Number.parseFloat(m.groups?.value1 ?? "1"),
+        coef: Number.parseFloat(m.groups?.["value1"] ?? "1"),
         offset: 0,
       });
     } else if (op2 === "+" || op2 === "-") {
-      const magnitude = Number.parseFloat(m.groups?.value2 ?? "0");
+      const magnitude = Number.parseFloat(m.groups?.["value2"] ?? "0");
       derivations.set(name, {
         coef: 1,
-        offset: (m.groups?.op2 ?? "") === "-" ? -magnitude : magnitude,
+        offset: (m.groups?.["op2"] ?? "") === "-" ? -magnitude : magnitude,
       });
     } else {
       derivations.set(name, { coef: 1, offset: 0 });
@@ -53,8 +53,8 @@ export function parseDerivations(css: string): Map<string, RadiusDerivation> {
 /** 基数 + 派生表一起解出来（`css` 必须是 globals.css 全文）。 */
 export function parseRadiusScale(css: string): RadiusScale {
   const baseMatch = /^\s*--radius\s*:\s*(?<value>[0-9.]+)(?<unit>rem|px)\s*;/m.exec(css);
-  const baseValue = baseMatch?.groups?.value;
-  const baseUnit = baseMatch?.groups?.unit;
+  const baseValue = baseMatch?.groups?.["value"];
+  const baseUnit = baseMatch?.groups?.["unit"];
   if (baseValue === undefined || baseValue === "" || baseUnit === undefined || baseUnit === "") {
     throw new Error("globals.css 里找不到 --radius 基数");
   }

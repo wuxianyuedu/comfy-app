@@ -123,7 +123,7 @@ test.beforeAll(async ({ playwright }) => {
   });
   try {
     const state = await trpcCallWith(client, "generationControl.pauseState", undefined, "query");
-    pauseBeforeRun = isRecord(state) && state.paused === true;
+    pauseBeforeRun = isRecord(state) && state["paused"] === true;
     if (pauseBeforeRun) {
       await trpcCallWith(client, "generationControl.setPaused", { paused: false }, "mutation");
     }
@@ -159,19 +159,19 @@ function stringField(record: Record<string, unknown>, key: string): string | und
 
 /** `task.detail` 的运行时视图：只保留断言点原来读取的字段，缺失即让下游 expect 判红。 */
 type TaskDetail = {
-  error?: string | null;
-  images?: Array<unknown>;
-  status?: string;
+  error?: string | null | undefined;
+  images?: Array<unknown> | undefined;
+  status?: string | undefined;
 };
 
 function taskDetail(value: unknown): TaskDetail {
   if (!isRecord(value)) {
     return {};
   }
-  const rawError = value.error;
+  const rawError = value["error"];
   return {
     error: typeof rawError === "string" || rawError === null ? rawError : undefined,
-    images: isUnknownArray(value.images) ? value.images : undefined,
+    images: isUnknownArray(value["images"]) ? value["images"] : undefined,
     status: stringField(value, "status"),
   };
 }

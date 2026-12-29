@@ -43,7 +43,7 @@ const SKIP_LINK_TARGET_RE = /^(?:[a-z]+:\/\/|#|mailto:)/i;
 function artifactFirstSegmentsOf(line) {
   const out = [];
   for (const m of line.matchAll(/(?<![\w./-])generated\/(?<rest>[^\s`"'“”），。、；;]+)/g)) {
-    const rest = m.groups?.rest ?? "";
+    const rest = m.groups?.["rest"] ?? "";
     const first = rest.split("/")[0] ?? "";
     if (first === "") {
       continue;
@@ -156,7 +156,7 @@ function checkRelativeDocLinks(problems) {
       }
       const text = line.replaceAll(/`[^`]*`/g, "");
       for (const m of text.matchAll(/!?\[[^\]]*\]\((?<target>[^)\s]+)\)/g)) {
-        const target = m.groups?.target ?? "";
+        const target = m.groups?.["target"] ?? "";
         if (target === "" || SKIP_LINK_TARGET_RE.test(target)) {
           continue;
         }

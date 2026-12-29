@@ -42,7 +42,7 @@ export function collectDataSlots(): { files: number; slots: Set<string> } {
   for (const file of files) {
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/(?:data-slot="|slot:\s*")(?<slot>[^"]+)"/g)) {
-      const slot = m.groups?.slot ?? "";
+      const slot = m.groups?.["slot"] ?? "";
       if (slot !== "") {
         slots.add(slot);
       }

@@ -69,7 +69,7 @@ export function playwrightInstallHints(out, facts = {}) {
   const host = stringOrNull(facts.host);
   const urls = [
     ...new Set(
-      [...text.matchAll(/Request to (?<url>\S+?) timed out/g)].map((m) => m.groups?.url ?? ""),
+      [...text.matchAll(/Request to (?<url>\S+?) timed out/g)].map((m) => m.groups?.["url"] ?? ""),
     ),
   ];
   /* `Downloading … from <url>` 里给的是**真资源 URL**（根 + `builds/cft/<版本>/<档>/<包>`），
@@ -78,7 +78,7 @@ export function playwrightInstallHints(out, facts = {}) {
   const triedRoots = [
     ...new Set(
       [...text.matchAll(/Downloading (?:[^\n]+?) from (?<root>\S+)/g)]
-        .map((m) => downloadRootOf(m.groups?.root ?? ""))
+        .map((m) => downloadRootOf(m.groups?.["root"] ?? ""))
         .filter((h) => typeof h === "string"),
     ),
   ];
@@ -206,11 +206,11 @@ function hintActions({ sameFamily, configuredRootFailed, host, triedRoots, timeo
  * @returns {{timeoutMs: number | null, host: string | undefined}}
  */
 export function playwrightInstallHintFacts(env = {}) {
-  const raw = env.PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT;
+  const raw = env["PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT"];
   const parsed = Number(raw ?? "");
   return {
     timeoutMs: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
-    host: env.PLAYWRIGHT_DOWNLOAD_HOST,
+    host: env["PLAYWRIGHT_DOWNLOAD_HOST"],
   };
 }
 
@@ -229,7 +229,7 @@ function observedTimeoutMs(text) {
   if (!m) {
     return null;
   }
-  const n = Number(m.groups?.ms);
+  const n = Number(m.groups?.["ms"]);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -286,7 +286,7 @@ function stringOrNull(value) {
  * @returns {Array<string | undefined>}
  */
 export function playwrightHostsToTry(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
+  const configured = env["PLAYWRIGHT_DOWNLOAD_HOST"];
   return configured ? [configured] : [undefined];
 }
 
@@ -329,6 +329,6 @@ export function playwrightHostsToTry(env) {
  * @returns {Array<string | undefined>}
  */
 export function playwrightDownloadRoots(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
+  const configured = env["PLAYWRIGHT_DOWNLOAD_HOST"];
   return configured ? [configured] : [undefined];
 }

@@ -185,11 +185,11 @@ export function extractSavedOutputs(value: unknown): Array<SavedOutput> {
     if (!isRecord(entry)) {
       continue;
     }
-    const rawPath: unknown = entry.localPath ?? entry.url ?? entry.path;
+    const rawPath: unknown = entry["localPath"] ?? entry["url"] ?? entry["path"];
     if (typeof rawPath !== "string" || rawPath.length === 0) {
       continue;
     }
-    const rawKind: unknown = entry.mediaType ?? entry.type;
+    const rawKind: unknown = entry["mediaType"] ?? entry["type"];
     const kind =
       rawKind === "video" || rawKind === "image" || rawKind === "audio" || rawKind === "other"
         ? rawKind

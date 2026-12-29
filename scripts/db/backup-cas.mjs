@@ -31,7 +31,7 @@ export function backupObjectsDir(root) {
 
 /** 快照键（从数据库备份文件名中去掉前缀 / 后缀）。 @param {string} dbName @returns {string | null} */
 export function snapshotKeyFromBackupName(dbName) {
-  return BACKUP_KEY_RE.exec(dbName)?.groups?.key ?? null;
+  return BACKUP_KEY_RE.exec(dbName)?.groups?.["key"] ?? null;
 }
 
 /** 应用数据备份目录名。 @param {string} key @returns {string} */

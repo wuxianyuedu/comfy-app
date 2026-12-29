@@ -291,7 +291,7 @@ describe("切分与接线", () => {
     });
     expect(res.mode).toBe("subset");
     expect(res.tests).not.toContain("tests/base-check.test.ts");
-    expect(String(res.reasons.faceSkipped ?? "")).toContain("tests/a11y-rules-gate.test.ts");
+    expect(String(res.reasons["faceSkipped"] ?? "")).toContain("tests/a11y-rules-gate.test.ts");
   });
 
   it("改动清单为空 ⇒ 一条都不跳（「不知道」不等于「没变」，与装依赖那档同一口径）", () => {
@@ -302,7 +302,7 @@ describe("切分与接线", () => {
       readText: () => null,
     });
     expect(res.mode).toBe("subset");
-    expect(res.reasons.faceSkipped).toBeUndefined();
+    expect(res.reasons["faceSkipped"]).toBeUndefined();
     for (const entry of INPUT_FACES) {
       expect(res.tests, `${entry.test} 在拿不到清单时必须照跑`).toContain(entry.test);
     }
@@ -317,7 +317,7 @@ describe("切分与接线", () => {
       readText: () => null,
     });
     expect(res.mode).toBe("all");
-    expect(res.reasons.faceSkipped).toBeUndefined();
+    expect(res.reasons["faceSkipped"]).toBeUndefined();
     for (const entry of INPUT_FACES) {
       expect(res.tests, `${entry.test} 在 wide 档必须照跑`).toContain(entry.test);
     }

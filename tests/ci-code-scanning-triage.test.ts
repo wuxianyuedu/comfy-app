@@ -8,7 +8,6 @@
  *   ④ 建单后漏了补标签（`create-issue --labels` 实测不落地）。
  */
 import { describe, expect, it } from "vitest";
-
 import { appendComment } from "../scripts/ci/ci-code-scanning-triage-platform.mjs";
 import {
   CODE,
@@ -25,7 +24,6 @@ import {
   ruleOfTitle,
   titleKey,
 } from "../scripts/ci/ci-code-scanning-triage.mjs";
-
 /** 一条告警（本档 `normalizeAlert()` 之后的形状）。 */
 type Alert = {
   message: string;
@@ -36,17 +34,14 @@ type Alert = {
   startLine: number | null;
   url: string;
 };
-
 /** 平台上的已有单。 */
 type IssueRow = { labels: Array<string>; number: number; title: string };
-
 const analysis = {
   id: 2_117_829_505,
   ref: "refs/heads/master",
   commitSha: "cbb029de342e8c354056dbadf0b5975ff1ff1c76",
   createdAt: "2026-11-07T10:17:28Z",
 };
-
 const alert = (
   number: number,
   ruleId: string,
@@ -62,24 +57,19 @@ const alert = (
   message: "The URL of this request depends on a user-provided value.",
   url: `https://api.github.com/repos/wuxianyuedu/comfy-app/code-scanning/alerts/${number}`,
 });
-
 const issue = (number: number, title: string, labels: Array<string> = []): IssueRow => ({
   number,
   title,
   labels,
 });
-
 /* ── 一次最小可用的平台替身 ───────────────────────────────────────── */
-
 type HttpCall = { init: { body?: string; method?: string }; url: string };
-
 type FakeResponse = {
   headers: { get: (key: string) => string | null };
   ok: boolean;
   status: number;
   text: () => Promise<string>;
 };
-
 async function response(
   status: number,
   body: unknown,
@@ -93,7 +83,6 @@ async function response(
     text: () => Promise.resolve(text),
   });
 }
-
 /** GitHub 侧：`/code-scanning/alerts` 与 `/code-scanning/analyses`。 */
 function ghOk(alerts: Array<unknown>, calls?: Array<HttpCall>) {
   return (url: string, init?: { body?: string; method?: string }): Promise<FakeResponse> => {
@@ -107,7 +96,6 @@ function ghOk(alerts: Array<unknown>, calls?: Array<HttpCall>) {
     return page === 1 ? response(200, alerts) : response(200, []);
   };
 }
-
 const ENV = {
   GH_TOKEN: "gh-token",
   CNB_ISSUE_TOKEN: "cnb-token",

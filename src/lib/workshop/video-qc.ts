@@ -180,7 +180,7 @@ function identityScoreOf(verdict: VideoReviewVerdictInput, characterDrift: boole
   if (characterDrift) {
     return 0.2;
   }
-  const score = verdict.scores?.characterConsistency?.score;
+  const score = verdict.scores?.["characterConsistency"]?.score;
   if (typeof score === "number") {
     if (score >= 4) {
       return score >= 5 ? 1 : 0.9;
@@ -196,7 +196,7 @@ export function videoQcReadingFromReview(
   existing?: unknown,
 ): VideoQcReading {
   const base = normalizeQcReading(existing);
-  const consistency = verdict.scores?.characterConsistency?.score;
+  const consistency = verdict.scores?.["characterConsistency"]?.score;
   const characterDrift =
     verdict.issues.some((issue) => DRIFT_PATTERN.test(issue)) ||
     (typeof consistency === "number" && consistency < 3);

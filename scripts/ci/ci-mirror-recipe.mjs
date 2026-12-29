@@ -153,9 +153,9 @@ export function main(io = {}) {
       console.log(line);
     });
   const git = io.git ?? runGit;
-  const baseSha = String(env.MIRROR_BASE_SHA ?? "").trim();
-  const headSha = String(env.MIRROR_HEAD_SHA ?? "").trim();
-  const mergeTree = String(env.MIRROR_MERGE_TREE ?? "").trim();
+  const baseSha = String(env["MIRROR_BASE_SHA"] ?? "").trim();
+  const headSha = String(env["MIRROR_HEAD_SHA"] ?? "").trim();
+  const mergeTree = String(env["MIRROR_MERGE_TREE"] ?? "").trim();
   const localTree = localTreeSha(git);
   log(renderRecipe({ baseSha, headSha, mergeTree, localTree }));
   const verdict = verifyTree({ mergeTree, localTree });

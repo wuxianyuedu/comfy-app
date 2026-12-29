@@ -22,7 +22,7 @@ export function formatShotIndex(index: number): string {
 /** 评审通过谓词（ISSUE #5251）：复用 `shot.review`，共享 DB 下另一个检出审过的镜头一眼可见。
  *  模块级纯函数 —— 既能进 useMemo 依赖稳定的计数，也能给每帧角标用，不写第二份。 */
 function isReviewed(shot: Shot): boolean {
-  return normalizeReviewVerdict(asRecord(shot)?.review)?.pass === true;
+  return normalizeReviewVerdict(asRecord(shot)?.["review"])?.pass === true;
 }
 
 /**

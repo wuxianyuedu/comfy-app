@@ -24,6 +24,6 @@ export function isDialogueLine(line: string): boolean {
 }
 
 export function dialogueContentOf(line: string): string {
-  const content = DIALOGUE_CONTENT_RE.exec(line.trim())?.groups?.content;
+  const content = DIALOGUE_CONTENT_RE.exec(line.trim())?.groups?.["content"];
   return (content ?? line).trim();
 }

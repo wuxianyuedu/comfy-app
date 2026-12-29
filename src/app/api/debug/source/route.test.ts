@@ -112,12 +112,12 @@ describe("GET /api/debug/source", () => {
     if (!isRecord(body)) {
       throw new Error("响应体不是对象");
     }
-    expect(body.content).toBe("export const x = 1;");
-    expect(body.size).toBe(19);
-    expect(body.modifiedAt).toBe(mtime.toISOString());
+    expect(body["content"]).toBe("export const x = 1;");
+    expect(body["size"]).toBe(19);
+    expect(body["modifiedAt"]).toBe(mtime.toISOString());
     // 两个路径字段的分工：一个给人看（相对），一个给 vscode:// 协议用（绝对、正斜杠）。
-    expect(String(body.file).replaceAll("\\", "/")).toBe("src/lib/clamp.ts");
-    expect(String(body.absolutePath).replaceAll("\\", "/")).toContain("/src/lib/clamp.ts");
+    expect(String(body["file"]).replaceAll("\\", "/")).toBe("src/lib/clamp.ts");
+    expect(String(body["absolutePath"]).replaceAll("\\", "/")).toContain("/src/lib/clamp.ts");
   });
 
   it("文件不存在 → 404，不把 fs 的错误原文回出去", async () => {
@@ -130,10 +130,10 @@ describe("GET /api/debug/source", () => {
     const res = await GET(requestWith("src/lib/does-not-exist.ts"));
     expect(res.status).toBe(404);
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || typeof raw.error !== "string") {
+    if (!isRecord(raw) || typeof raw["error"] !== "string") {
       throw new Error("响应体缺少 error");
     }
-    expect(raw.error).toBe("file not found");
-    expect(raw.error).not.toContain("ENOENT");
+    expect(raw["error"]).toBe("file not found");
+    expect(raw["error"]).not.toContain("ENOENT");
   });
 });

@@ -27,10 +27,10 @@ function navItemsFromSource(): Array<{ id: string; label: string }> {
   const idPattern = /\bid:\s*"(?<id>[^"]+)"/gu;
   let match = idPattern.exec(NAV_SOURCE);
   while (match) {
-    const id = match.groups?.id ?? "";
+    const id = match.groups?.["id"] ?? "";
     /* 同一个对象字面量里紧随其后的 `label`（注册表里 id 在 label 之前）。 */
     const tail = NAV_SOURCE.slice(match.index, match.index + 600);
-    const label = /\blabel:\s*"(?<label>[^"]+)"/u.exec(tail)?.groups?.label ?? "";
+    const label = /\blabel:\s*"(?<label>[^"]+)"/u.exec(tail)?.groups?.["label"] ?? "";
     out.push({ id, label });
     match = idPattern.exec(NAV_SOURCE);
   }

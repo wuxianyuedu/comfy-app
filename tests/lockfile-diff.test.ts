@@ -27,8 +27,8 @@ const LOCK = readFileSync(join(ROOT, "pnpm-lock.yaml"), "utf8");
 function isDependencyMap(value: unknown): value is { dependencies: Record<string, string> } {
   return (
     isRecord(value) &&
-    isRecord(value.dependencies) &&
-    Object.values(value.dependencies).every((entry) => typeof entry === "string")
+    isRecord(value["dependencies"]) &&
+    Object.values(value["dependencies"]).every((entry) => typeof entry === "string")
   );
 }
 
@@ -69,7 +69,7 @@ function withEntryVersion(entry: string, version: string): string {
 
 const ZOD = importerEntry(lockBody(LOCK), "zod");
 /** zod 在**当前** lockfile 里解析到的版本：渲染用例要断言它出现在报告里。 */
-const ZOD_VERSION = /^ {8}version: (?<version>\S+)$/m.exec(ZOD)?.groups?.version;
+const ZOD_VERSION = /^ {8}version: (?<version>\S+)$/m.exec(ZOD)?.groups?.["version"];
 
 describe("stripBundledSection（pnpm 自举段必须剔除，否则差异报告全是噪声）", () => {
   it("仓库 lockfile 头部那段 pnpm 自举内容被剔掉，只留依赖正文", () => {
@@ -115,7 +115,7 @@ describe("parseLockfile（吃真 lockfile 的结构）", () => {
   it("解析根 importer 的直接依赖（含 specifier 与解析版本）", () => {
     const deps = parsed.importer.get(".")!.get("dependencies")!;
     expect(deps.size).toBeGreaterThan(30);
-    expect(deps.get("next")!.specifier).toBe(PKG.dependencies.next);
+    expect(deps.get("next")!.specifier).toBe(PKG.dependencies["next"]);
     expect(deps.get("next")!.version).toMatch(/^\d+\./);
     const dev = parsed.importer.get(".")!.get("devDependencies")!;
     expect(dev.has("vitest")).toBe(true);
@@ -153,7 +153,7 @@ describe("diffLockfiles（两份 lockfile 的差异）", () => {
       .replace("      brand-new-pkg:\n        specifier: ^1.0.0\n        version: 1.2.3\n", "")
       .replace(ZOD, "      old-gone-pkg:\n        specifier: ^9.9.9\n        version: 9.9.9");
     const diff = diffLockfiles(oldText, newText);
-    const deps = diff.importers["."]!.dependencies!;
+    const deps = diff.importers["."]!["dependencies"]!;
     expect(deps.added.map((a) => a.name)).toContain("old-gone-pkg");
     expect(deps.removed.map((r) => r.name)).toContain("brand-new-pkg");
     expect(isEmptyDiff(diff)).toBe(false);
@@ -188,7 +188,7 @@ describe("diffLockfiles（两份 lockfile 的差异）", () => {
     const next = body.replace(ZOD, withEntryVersion(ZOD, "5.0.0"));
     expect(next).not.toBe(body);
     const diff = diffLockfiles(body, next);
-    const changed = diff.importers["."]!.dependencies!.changed;
+    const changed = diff.importers["."]!["dependencies"]!.changed;
     expect(changed.map((c) => c.name)).toContain("zod");
     expect(changed.find((c) => c.name === "zod")!.to).toBe("5.0.0");
     expect(isEmptyDiff(diff)).toBe(false);

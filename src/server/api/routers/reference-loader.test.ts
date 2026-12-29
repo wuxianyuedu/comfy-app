@@ -107,7 +107,7 @@ describe("nodeClasses", () => {
       },
     });
     /* 不命中关键词的类不出现。 */
-    expect(catalog?.KSampler).toBeUndefined();
+    expect(catalog?.["KSampler"]).toBeUndefined();
   });
 
   it("按 classes 点名取类（供编辑器渲染已选节点）", async () => {
@@ -119,6 +119,6 @@ describe("nodeClasses", () => {
       },
     });
     const { catalog } = await caller().nodeClasses({ classes: ["ResizeImageMaskNode"] });
-    expect(catalog?.ResizeImageMaskNode).toBeDefined();
+    expect(catalog?.["ResizeImageMaskNode"]).toBeDefined();
   });
 });

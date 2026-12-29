@@ -65,26 +65,26 @@ type Payload = {
 function isSessionMeta(v: unknown): v is Payload["sessions"][number] {
   return (
     isPlainRecord(v) &&
-    typeof v.crashed === "boolean" &&
-    typeof v.id === "string" &&
-    (v.scope === "current" || v.scope === "runs") &&
-    (v.startedAt === null || typeof v.startedAt === "number") &&
-    typeof v.title === "string"
+    typeof v["crashed"] === "boolean" &&
+    typeof v["id"] === "string" &&
+    (v["scope"] === "current" || v["scope"] === "runs") &&
+    (v["startedAt"] === null || typeof v["startedAt"] === "number") &&
+    typeof v["title"] === "string"
   );
 }
 
 function isPayload(v: unknown): v is Payload {
   return (
     isPlainRecord(v) &&
-    typeof v.content === "string" &&
-    (v.error === undefined || typeof v.error === "string") &&
-    (v.selectedId === null || typeof v.selectedId === "string") &&
-    Array.isArray(v.sessions) &&
-    v.sessions.every(isSessionMeta) &&
-    typeof v.size === "number" &&
-    typeof v.total === "number" &&
-    typeof v.truncated === "boolean" &&
-    typeof v.windowed === "boolean"
+    typeof v["content"] === "string" &&
+    (v["error"] === undefined || typeof v["error"] === "string") &&
+    (v["selectedId"] === null || typeof v["selectedId"] === "string") &&
+    Array.isArray(v["sessions"]) &&
+    v["sessions"].every(isSessionMeta) &&
+    typeof v["size"] === "number" &&
+    typeof v["total"] === "number" &&
+    typeof v["truncated"] === "boolean" &&
+    typeof v["windowed"] === "boolean"
   );
 }
 
@@ -499,8 +499,8 @@ describe("GET /api/logs/sessions · close 清理错误不覆盖原始异常（#4
       );
       expect(res.status).toBe(500);
       const body: unknown = await res.json();
-      expect(isPlainRecord(body) && typeof body.error === "string").toBe(true);
-      const message = isPlainRecord(body) ? String(body.error) : "";
+      expect(isPlainRecord(body) && typeof body["error"] === "string").toBe(true);
+      const message = isPlainRecord(body) ? String(body["error"]) : "";
       expect(message).toContain("read 失败");
       expect(message).not.toContain("close 失败");
     } finally {

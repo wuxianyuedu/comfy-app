@@ -485,8 +485,8 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
 
   it("尾帧口没连线（工作流没有尾帧槽）→ 如实上报，不塞给别的上传口", () => {
     const io: WorkflowIOMap = {
-      prompt: VIDEO_IO.prompt!,
-      firstFrame: VIDEO_IO.firstFrame!,
+      prompt: VIDEO_IO["prompt"]!,
+      firstFrame: VIDEO_IO["firstFrame"]!,
     };
     const res = buildEncapsulatedInputs({
       io,
@@ -518,7 +518,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
 
   it("图像模式：参考图全部经 reference-image 口落下，不报「首帧未生效」(#4856)", () => {
     const res = buildEncapsulatedInputs({
-      io: { ...IO, ref2: { ...IO.initImage!, nodeId: "11" } },
+      io: { ...IO, ref2: { ...IO["initImage"]!, nodeId: "11" } },
       paramMap: wire("I2I", {
         "reference-image": "initImage",
         "reference-image-2": "ref2",
@@ -591,7 +591,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("图生图：两张参考图各落到作者连的那一行（同名 pin 也分得清）", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const res = buildEncapsulatedInputs({
       io,
@@ -619,7 +619,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("参考图上限（#4537）：配置 maxReferences 后，超出上限的参考图不参与装载", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const paramMap = {
       ...wire("I2I", {
@@ -650,7 +650,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("参考图上限未配置时行为不变（两张都落）", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const res = buildEncapsulatedInputs({
       io,

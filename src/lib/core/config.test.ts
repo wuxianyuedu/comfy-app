@@ -96,52 +96,52 @@ describe("环境三态", () => {
 describe("logLevel", () => {
   /* SAFETY: 类型断言已复核 */
   it.for(["debug", "info", "warn", "error"] as const)("%s 合法", async (level) => {
-    process.env.LOG_LEVEL = level;
+    process.env["LOG_LEVEL"] = level;
     const { config } = await loadConfig();
     expect(config.logLevel).toBe(level);
   });
 
   it("非法级别 fail-fast 且错误里带字段名", async () => {
-    process.env.LOG_LEVEL = "verbose";
+    process.env["LOG_LEVEL"] = "verbose";
     await expect(loadConfig()).rejects.toThrow(/logLevel/);
   });
 });
 
 describe("port", () => {
   it("合法端口按数字解析（env 是字符串，必须强转）", async () => {
-    process.env.COMFYAPP_PORT = "3456";
+    process.env["COMFYAPP_PORT"] = "3456";
     const { config } = await loadConfig();
     expect(config.port).toBe(3456);
   });
 
   it.for(["0", "-1", "70000", "abc", "31.5"])("%s 一律 fail-fast", async (bad) => {
-    process.env.COMFYAPP_PORT = bad;
+    process.env["COMFYAPP_PORT"] = bad;
     await expect(loadConfig()).rejects.toThrow(/port/);
   });
 });
 
 describe("comfyuiBaseUrl", () => {
   it("合法 URL 原样使用，WS 地址由它推导（http → ws）", async () => {
-    process.env.COMFYUI_BASE_URL = "http://127.0.0.1:8188";
+    process.env["COMFYUI_BASE_URL"] = "http://127.0.0.1:8188";
     const { config } = await loadConfig();
     expect(config.comfyuiBaseUrl).toBe("http://127.0.0.1:8188");
     expect(config.comfyuiWsUrl).toBe("ws://127.0.0.1:8188");
   });
 
   it("https 推导出 wss", async () => {
-    process.env.COMFYUI_BASE_URL = "https://comfy.example";
+    process.env["COMFYUI_BASE_URL"] = "https://comfy.example";
     const { config } = await loadConfig();
     expect(config.comfyuiWsUrl).toBe("wss://comfy.example");
   });
 
   it("非 URL 的字符串 fail-fast（带字段名）", async () => {
-    process.env.COMFYUI_BASE_URL = "not-a-url";
+    process.env["COMFYUI_BASE_URL"] = "not-a-url";
     await expect(loadConfig()).rejects.toThrow(/comfyuiBaseUrl/);
   });
 
   it("校验失败信息是可读清单，包含字段名与原始提示", async () => {
-    process.env.COMFYUI_BASE_URL = "nope";
-    process.env.COMFYAPP_PORT = "xyz";
+    process.env["COMFYUI_BASE_URL"] = "nope";
+    process.env["COMFYAPP_PORT"] = "xyz";
     await expect(loadConfig()).rejects.toThrow(/应用配置校验失败/);
   });
 });
@@ -151,19 +151,19 @@ describe("开关型配置（按布尔字面量解析，不按 JS 真值）", () 
    * 而 `Boolean("false") === true` —— 按惯例写 `REAPER_ENABLED=false` **关不掉
    * reaper**，且没有任何提示。reaper 会杀进程，误判代价高，故改为字面量解析。 */
   it.for(["false", "FALSE", " 0 ", "no", "off"])("REAPER_ENABLED=%s 关闭 reaper", async (raw) => {
-    process.env.REAPER_ENABLED = raw;
+    process.env["REAPER_ENABLED"] = raw;
     const { config } = await loadConfig();
     expect(config.features.reaperEnabled).toBe(false);
   });
 
   it.for(["true", "TRUE", " 1 ", "yes", "on"])("REAPER_ENABLED=%s 打开 reaper", async (raw) => {
-    process.env.REAPER_ENABLED = raw;
+    process.env["REAPER_ENABLED"] = raw;
     const { config } = await loadConfig();
     expect(config.features.reaperEnabled).toBe(true);
   });
 
   it("空串视为「没给」→ 落默认值（不是 false）", async () => {
-    process.env.REAPER_ENABLED = "";
+    process.env["REAPER_ENABLED"] = "";
     const { config } = await loadConfig();
     expect(config.features.reaperEnabled).toBe(true);
   });
@@ -176,19 +176,19 @@ describe("开关型配置（按布尔字面量解析，不按 JS 真值）", () 
   it.for(["ture", "enable", "2"])(
     "REAPER_ENABLED=%s 拼错即 fail-fast（带字段名），不静默取真值",
     async (raw) => {
-      process.env.REAPER_ENABLED = raw;
+      process.env["REAPER_ENABLED"] = raw;
       await expect(loadConfig()).rejects.toThrow(/reaperEnabled/);
     },
   );
 
   it("DEBUG_MODE_DEFAULT=true 打开调试抽屉默认值", async () => {
-    process.env.DEBUG_MODE_DEFAULT = "true";
+    process.env["DEBUG_MODE_DEFAULT"] = "true";
     const { config } = await loadConfig();
     expect(config.features.debugModeDefault).toBe(true);
   });
 
   it("DATABASE_URL 为空串时 fail-fast（min(1) 会在 coerce 之后命中，落不到默认值）", async () => {
-    process.env.DATABASE_URL = "";
+    process.env["DATABASE_URL"] = "";
     // 注意：zod 的 `.default()` 只在字段为 `undefined` 时生效，空串是一个
     // **已提供**的值，所以它会走 `min(1)` 并失败 —— 这是刻意的 fail-fast，
     // 避免「.env 里写了个空 DATABASE_URL」静默落成默认库。
@@ -196,7 +196,7 @@ describe("开关型配置（按布尔字面量解析，不按 JS 真值）", () 
   });
 
   it("自定义 DATABASE_URL 原样使用", async () => {
-    process.env.DATABASE_URL = "file:./custom.db";
+    process.env["DATABASE_URL"] = "file:./custom.db";
     const { config } = await loadConfig();
     expect(config.databaseUrl).toBe("file:./custom.db");
   });

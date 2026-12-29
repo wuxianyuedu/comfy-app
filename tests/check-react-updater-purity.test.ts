@@ -27,10 +27,10 @@ function run(dir: string): { code: number; output: string } {
     return { code: 0, output };
   } catch (error) {
     const e: Record<string, unknown> = isExecFailure(error) ? error : {};
-    const stdout = typeof e.stdout === "string" ? e.stdout : "";
-    const stderr = typeof e.stderr === "string" ? e.stderr : "";
+    const stdout = typeof e["stdout"] === "string" ? e["stdout"] : "";
+    const stderr = typeof e["stderr"] === "string" ? e["stderr"] : "";
     return {
-      code: typeof e.status === "number" ? e.status : 1,
+      code: typeof e["status"] === "number" ? e["status"] : 1,
       output: `${stdout}${stderr}`,
     };
   }

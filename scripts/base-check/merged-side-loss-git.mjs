@@ -105,7 +105,7 @@ export function resolveBlobs(run, specs) {
       continue;
     }
     const hit = BATCH_LINE.exec(line);
-    const blobSha = hit?.groups?.sha;
+    const blobSha = hit?.groups?.["sha"];
     if (!blobSha) {
       return null;
     }
@@ -169,7 +169,7 @@ export function historyByFile(run, { ref, files }) {
     }
     const marker = COMMIT_LINE.exec(line);
     if (marker) {
-      cur = marker.groups?.sha;
+      cur = marker.groups?.["sha"];
       continue;
     }
     if (cur && set.has(line)) {

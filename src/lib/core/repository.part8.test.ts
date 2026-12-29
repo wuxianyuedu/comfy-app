@@ -55,17 +55,16 @@ import {
 } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
-
 /** 把 catch 到的 `unknown` 收窄成「必有 message、cause 可选」的形态：drizzle 把
  *  宿主抛出的原因挂在 `cause` 上，断言要看 message 与 cause.message 两段。 */
 function errorText(error: unknown): { cause?: { message?: string }; message: string } {
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -92,7 +91,7 @@ describe("LlmProviderRepository（3501 供应商）", () => {
       apiKey: "sk-provider",
     });
 
-    const rawKey = tdb.$tables.llmProviders.find((r) => r.id === provider.id)?.apiKey;
+    const rawKey = tdb.$tables.llmProviders.find((r) => r["id"] === provider.id)?.["apiKey"];
     expect(typeof rawKey, "密钥必须以密文落库").toBe("string");
     expect(String(rawKey).startsWith("enc:v1:")).toBe(true);
 
@@ -120,7 +119,8 @@ describe("LlmProviderRepository（3501 供应商）", () => {
     });
     /* 读原始行（不是返回值）：继承要求密文一个字节都不变 —— 重新加密会换 IV，
      * 而二次加密的那份读出来解不开（`decryptLlmKey` 只解一层）。 */
-    const cipher = () => tdb.$tables.llmProviders.find((r) => r.id === provider.id)?.apiKey ?? null;
+    const cipher = () =>
+      tdb.$tables.llmProviders.find((r) => r["id"] === provider.id)?.["apiKey"] ?? null;
 
     const before = cipher();
     const updated = await llmProviderRepository.save({

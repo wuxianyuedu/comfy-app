@@ -60,20 +60,20 @@ describe("generatedRoot", () => {
 
   describe("COMFYAPP_GENERATED_ROOT 覆盖（ISSUE #5207）", () => {
     afterEach(() => {
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
     });
 
     it("绝对路径原样、相对路径按 cwd 解析；空串回落默认根", () => {
-      process.env.COMFYAPP_GENERATED_ROOT = path.resolve(os.tmpdir(), "shared-generated");
+      process.env["COMFYAPP_GENERATED_ROOT"] = path.resolve(os.tmpdir(), "shared-generated");
       expect(generatedRoot("/srv/app")).toBe(path.resolve(os.tmpdir(), "shared-generated"));
-      process.env.COMFYAPP_GENERATED_ROOT = "shared/artifacts";
+      process.env["COMFYAPP_GENERATED_ROOT"] = "shared/artifacts";
       expect(generatedRoot("/srv/app")).toBe(path.resolve("/srv/app", "shared/artifacts"));
-      process.env.COMFYAPP_GENERATED_ROOT = "   ";
+      process.env["COMFYAPP_GENERATED_ROOT"] = "   ";
       expect(generatedRoot("/srv/app")).toBe(path.resolve("/srv/app", "generated"));
     });
 
     it("派生的子层与地址解析跟随覆盖后的根", () => {
-      process.env.COMFYAPP_GENERATED_ROOT = path.resolve(os.tmpdir(), "shared-generated-2");
+      process.env["COMFYAPP_GENERATED_ROOT"] = path.resolve(os.tmpdir(), "shared-generated-2");
       const root = generatedRoot("/srv/app");
       expect(materialsRoot(root)).toBe(path.join(root, "materials"));
       expect(artifactDiskPath("/api/generated/a.png", root)).toBe(path.join(root, "a.png"));
@@ -82,7 +82,7 @@ describe("generatedRoot", () => {
 
   describe("data/storage.json 存储根配置与 previousRoots", () => {
     const tempDirs: Array<string> = [];
-    const originalRoot = process.env.COMFYAPP_GENERATED_ROOT;
+    const originalRoot = process.env["COMFYAPP_GENERATED_ROOT"];
 
     function makeAppRoot(): string {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "storage-root-paths-"));
@@ -97,9 +97,9 @@ describe("generatedRoot", () => {
 
     afterEach(() => {
       if (originalRoot === undefined) {
-        delete process.env.COMFYAPP_GENERATED_ROOT;
+        delete process.env["COMFYAPP_GENERATED_ROOT"];
       } else {
-        process.env.COMFYAPP_GENERATED_ROOT = originalRoot;
+        process.env["COMFYAPP_GENERATED_ROOT"] = originalRoot;
       }
       for (const dir of tempDirs.splice(0)) {
         fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -108,7 +108,7 @@ describe("generatedRoot", () => {
 
     it("优先级：COMFYAPP_GENERATED_ROOT > data/storage.json root > 默认 generated；相对路径按 appRoot", () => {
       const appRoot = makeAppRoot();
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
       expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "generated"));
 
       writeConfig(appRoot, {
@@ -121,18 +121,18 @@ describe("generatedRoot", () => {
         path.resolve(appRoot, "fallback"),
       ]);
 
-      process.env.COMFYAPP_GENERATED_ROOT = "recovery/local";
+      process.env["COMFYAPP_GENERATED_ROOT"] = "recovery/local";
       expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "recovery/local"));
     });
 
     it("配置损坏且没有环境变量恢复出口时抛错；设置环境变量后可恢复", () => {
       const appRoot = makeAppRoot();
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
       fs.mkdirSync(path.join(appRoot, "data"), { recursive: true });
       fs.writeFileSync(path.join(appRoot, "data", "storage.json"), "{ broken", "utf8");
       expect(() => generatedRoot(appRoot)).toThrow(/COMFYAPP_GENERATED_ROOT/);
 
-      process.env.COMFYAPP_GENERATED_ROOT = "recovery/local";
+      process.env["COMFYAPP_GENERATED_ROOT"] = "recovery/local";
       expect(generatedRoot(appRoot)).toBe(path.resolve(appRoot, "recovery/local"));
     });
 
@@ -150,7 +150,7 @@ describe("generatedRoot", () => {
         root: path.relative(appRoot, primary),
         previousRoots: [path.relative(appRoot, previous)],
       });
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
 
       expect(generatedRoot(appRoot)).toBe(primary);
       expect(generatedPreviousRoots(appRoot)).toEqual([previous]);

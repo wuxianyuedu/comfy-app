@@ -39,12 +39,12 @@ export const PNPM_BUILTINS = Object.freeze([
 export function candidatesOf({ text, kind }) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const ticks = [...String(text ?? "").matchAll(/`(?<token>[^`]+)`/g)].map(
-    (m) => m.groups?.token ?? "",
+    (m) => m.groups?.["token"] ?? "",
   );
   if (kind === "command") {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return [...String(text ?? "").matchAll(/\bpnpm\s+(?<name>[a-z][\w:-]*)/g)].map(
-      (m) => m.groups?.name ?? "",
+      (m) => m.groups?.["name"] ?? "",
     );
   }
   if (kind === "path") {
@@ -59,7 +59,7 @@ export function candidatesOf({ text, kind }) {
   /* count：数字读数，只给候选不做比较。 */
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return [...String(text ?? "").matchAll(/\b(?<count>\d[\d,]*\s*(?:份|个|条|行))\b/g)].map(
-    (m) => m.groups?.count ?? "",
+    (m) => m.groups?.["count"] ?? "",
   );
 }
 

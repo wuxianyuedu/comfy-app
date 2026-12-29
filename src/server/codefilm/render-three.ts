@@ -8,17 +8,14 @@
  *  页面 CSP 禁外链、不发起网络请求；spawn/启动全走数组参数，无 shell argv；
  *  超时 / 异常都收尾浏览器与 ffmpeg 进程；输出限帧数与尺寸。 */
 import "server-only";
-
 import { spawn } from "node:child_process";
 import { existsSync, promises as fs, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-
 import { TRPCError } from "@trpc/server";
 import type { BuildOptions, BuildResult } from "esbuild";
 import { chromium, type Browser } from "playwright-core";
-
 import { isRecord } from "~/lib/is-record";
 import { createLogger } from "~/lib/core/logger";
 import { isFFmpegAvailable } from "~/server/film/compose-film";
@@ -35,14 +32,12 @@ const log = createLogger("codefilm:render-three");
 const DEFAULT_FRAME_STEP = 4;
 /** 最多渲染帧数（硬上限）。 */
 const MAX_SAMPLED_FRAMES = 120;
-
 export type RenderThreeInput = {
   /** 帧采样步长（缺省 4）；越大越省，越小越流畅。 */
   frameStep?: number | undefined;
   plan: RenderPlan;
   renderId: string;
 };
-
 export type RenderThreeResult = {
   clipUrl: string;
   outputPath: string;
@@ -87,19 +82,19 @@ function browserCacheRoots(probe: {
   platform: NodeJS.Platform;
 }): Array<string> {
   const { platform, env, home } = probe;
-  const configured = String(env.PLAYWRIGHT_BROWSERS_PATH ?? "").trim();
+  const configured = String(env["PLAYWRIGHT_BROWSERS_PATH"] ?? "").trim();
   if (configured !== "") {
     return [configured];
   }
   if (platform === "win32") {
     /* `||` 而不是三元：`!== ""` 那种写法会撞已清零的 `no-negated-condition`（#6759 同款）。 */
-    const base = String(env.LOCALAPPDATA ?? "").trim() || path.join(home, "AppData", "Local");
+    const base = String(env["LOCALAPPDATA"] ?? "").trim() || path.join(home, "AppData", "Local");
     return [path.join(base, "ms-playwright")];
   }
   if (platform === "darwin") {
     return [path.join(home, "Library", "Caches", "ms-playwright")];
   }
-  const base = String(env.XDG_CACHE_HOME ?? "").trim() || path.join(home, ".cache");
+  const base = String(env["XDG_CACHE_HOME"] ?? "").trim() || path.join(home, ".cache");
   return [path.join(base, "ms-playwright")];
 }
 
@@ -185,7 +180,7 @@ export function resolveBrowserExecutable(probe?: {
 function isEsbuildModule(
   value: unknown,
 ): value is { build: (options: BuildOptions) => Promise<BuildResult> } {
-  return isRecord(value) && typeof value.build === "function";
+  return isRecord(value) && typeof value["build"] === "function";
 }
 
 /** bundle three 场景脚本为内联 JS（esbuild 是既有依赖，纯本地）。 */
@@ -289,7 +284,7 @@ export async function renderThree(input: RenderThreeInput, deps?: Partial<Render
   const run =
     deps?.runFfmpeg ??
     (async (args: Array<string>) => {
-      const cp = spawn(process.env.FFMPEG_BIN ?? "ffmpeg", args);
+      const cp = spawn(process.env["FFMPEG_BIN"] ?? "ffmpeg", args);
       let stderr = "";
       cp.stderr.on("data", (chunk: Buffer) => {
         stderr += chunk.toString();

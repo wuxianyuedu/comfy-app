@@ -40,9 +40,9 @@ async function getModels(
     const body: unknown = await res.json().catch(() => ({}));
     const json: Record<string, unknown> = isRecord(body) ? body : {};
     return {
-      ok: json.ok === true,
-      models: Array.isArray(json.models)
-        ? json.models
+      ok: json["ok"] === true,
+      models: Array.isArray(json["models"])
+        ? json["models"]
             // 只判 `m !== ""` 会把**全空白**的名字放进来（上游偶尔给出
             // `"   "` 这种占位），下拉里就多一个选不中、显示为空的条目。
             // 这里按 trim 后是否为空来筛，并顺手去掉两边空白（显示与再上行
@@ -51,7 +51,7 @@ async function getModels(
             .map((m) => m.trim())
             .filter((m) => m !== "")
         : [],
-      detail: typeof json.detail === "string" ? json.detail : `请求失败 (${res.status})`,
+      detail: typeof json["detail"] === "string" ? json["detail"] : `请求失败 (${res.status})`,
     };
   } catch (error) {
     return {

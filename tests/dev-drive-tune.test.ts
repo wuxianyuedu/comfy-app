@@ -313,7 +313,7 @@ describe("其余杠杆的状态判定", () => {
 
   it("缓存目录在系统盘 → 待办，且动作是用户级环境变量", () => {
     const report = makeReport();
-    report.cache.cargoHome = {
+    report.cache["cargoHome"] = {
       envName: "CARGO_HOME",
       path: String.raw`C:\Users\me\.cargo`,
       sameVolume: false,
@@ -496,7 +496,7 @@ describe("报告与计数", () => {
     report.summary = summarizeLevers(report.levers);
     /* 序列化结果按 unknown 收窄（B5 清账）：levers 是数组即通过。 */
     const parsed: unknown = JSON.parse(JSON.stringify(report));
-    expect(isRecord(parsed) && isUnknownArray(parsed.levers)).toBe(true);
+    expect(isRecord(parsed) && isUnknownArray(parsed["levers"])).toBe(true);
   });
 
   it("动作里的命令不得出现 npm / npx 形态（仓库口径：只用 pnpm）", () => {

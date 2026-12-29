@@ -71,7 +71,7 @@ function walk(dir, out = []) {
  */
 function delegateCovered(file, src) {
   for (const m of src.matchAll(/import\s[^;]*?from\s+"(?<spec>\.{1,2}\/[^"]+)"/g)) {
-    const base = path.resolve(path.dirname(file), m.groups?.spec ?? "");
+    const base = path.resolve(path.dirname(file), m.groups?.["spec"] ?? "");
     for (const candidate of [
       base,
       `${base}.ts`,

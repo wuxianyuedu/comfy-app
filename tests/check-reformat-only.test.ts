@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { vi } from "vitest";
-
 import {
   afterEach,
   beforeEach,
@@ -20,7 +19,6 @@ import {
 import { symlinkDir } from "./helpers/symlink-dir";
 /* 区间两端的取法直接单测机制层（见「区间两端」那条用例的理由）。 */
 import { previewRangeEnds } from "../scripts/reformat/reformat-preview-range.mjs";
-
 /**
  * 外来值是不是普通对象（数组不算）：本文件收窄判据导出面的统一入口。
  *
@@ -42,7 +40,7 @@ function isPerCommitShapeOf(v: unknown): v is {
     ok: boolean;
   };
 } {
-  return isPlainRecord(v) && typeof v.perCommitShapeOf === "function";
+  return isPlainRecord(v) && typeof v["perCommitShapeOf"] === "function";
 }
 
 /** 判据导出面：回读比对（`classifyReformatOnly`）。 */
@@ -51,7 +49,7 @@ function isClassifyReformatOnly(v: unknown): v is {
     entries: Array<{ after: string; before: string; file: string }>,
   ) => Set<string>;
 } {
-  return isPlainRecord(v) && typeof v.classifyReformatOnly === "function";
+  return isPlainRecord(v) && typeof v["classifyReformatOnly"] === "function";
 }
 
 /** 判据导出面：补丁解析（`collectChangedFiles`）与阈值（`LIMIT`）。 */
@@ -60,7 +58,9 @@ function isPatchParser(v: unknown): v is {
   LIMIT: number;
 } {
   return (
-    isPlainRecord(v) && typeof v.collectChangedFiles === "function" && typeof v.LIMIT === "number"
+    isPlainRecord(v) &&
+    typeof v["collectChangedFiles"] === "function" &&
+    typeof v["LIMIT"] === "number"
   );
 }
 

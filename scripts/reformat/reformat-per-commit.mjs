@@ -273,7 +273,7 @@ export function perCommitShapeOf(rev, spec) {
     };
   }
   const parents = [...raw.matchAll(/^parent (?<parent>[0-9a-f]{40})$/gm)].map(
-    (m) => m.groups?.parent ?? "",
+    (m) => m.groups?.["parent"] ?? "",
   );
   if (parents.length === 0) {
     return {

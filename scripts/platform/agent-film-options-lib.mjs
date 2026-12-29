@@ -271,19 +271,19 @@ export function parseClarityArg(raw) {
 export function parseRunOptionArg(opts, arg, next) {
   switch (arg) {
     case "--visual-bible-file": {
-      opts.visualBibleFile = next();
+      opts["visualBibleFile"] = next();
       return true;
     }
     case "--negative-extra": {
-      opts.negativeExtra = next();
+      opts["negativeExtra"] = next();
       return true;
     }
     case "--style": {
-      opts.styleSlug = next();
+      opts["styleSlug"] = next();
       return true;
     }
     case "--skill": {
-      opts.skillSlug = next();
+      opts["skillSlug"] = next();
       return true;
     }
     case "--size": {
@@ -299,11 +299,11 @@ export function parseRunOptionArg(opts, arg, next) {
       return true;
     }
     case "--fps": {
-      opts.fps = Number(next());
+      opts["fps"] = Number(next());
       return true;
     }
     case "--script-file": {
-      opts.scriptFile = next();
+      opts["scriptFile"] = next();
       return true;
     }
     case "--delete-project": {
@@ -351,28 +351,28 @@ export function runOptionStartFields(opts) {
   /** @type {Record<string, unknown>} */
   const fields = {};
   if (opts.visualBible) {
-    fields.visualBible = opts.visualBible;
+    fields["visualBible"] = opts.visualBible;
   }
   if (opts.negativeExtra) {
-    fields.negativeExtra = opts.negativeExtra;
+    fields["negativeExtra"] = opts.negativeExtra;
   }
   if (opts.styleSlug) {
-    fields.styleSlug = opts.styleSlug;
+    fields["styleSlug"] = opts.styleSlug;
   }
   if (opts.skillSlug) {
-    fields.skillSlug = opts.skillSlug;
+    fields["skillSlug"] = opts.skillSlug;
   }
   if (opts.sizeRatio || opts.clarity) {
-    fields.size = {
+    fields["size"] = {
       ...(opts.sizeRatio ? { ratio: opts.sizeRatio } : {}),
       ...(opts.clarity ? { clarity: opts.clarity } : {}),
     };
   }
   if (typeof opts.fps === "number" && Number.isFinite(opts.fps) && opts.fps > 0) {
-    fields.fps = opts.fps;
+    fields["fps"] = opts.fps;
   }
   if (opts.scriptMarkdown) {
-    fields.scriptMarkdown = opts.scriptMarkdown;
+    fields["scriptMarkdown"] = opts.scriptMarkdown;
   }
   return fields;
 }

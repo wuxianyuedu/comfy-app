@@ -12,7 +12,7 @@ export const BROWSER_INSTALL_HINT = "pnpm exec playwright install chromium chrom
 
 /**
  * @typedef {{verdict: "ready" | "missing" | "unknown",
- *             detail?: string, executablePath?: string, installHint?: string}} BrowserPreflight
+ *             detail?: string, executablePath?: string | undefined, installHint?: string}} BrowserPreflight
  */
 
 /**
@@ -47,7 +47,7 @@ async function defaultLaunch() {
  */
 export function parseMissingExecutable(message) {
   const m = /Executable doesn't exist at (?<path>.+?)(?:\n|$)/.exec(message);
-  const captured = m?.groups?.path;
+  const captured = m?.groups?.["path"];
   return captured ? captured.trim() : null;
 }
 

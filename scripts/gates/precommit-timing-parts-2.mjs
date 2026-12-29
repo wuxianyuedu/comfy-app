@@ -41,23 +41,23 @@ export function formatReport(runs, opts = {}) {
     "",
   ];
 
-  const totals = shown.map((r) => Number(r.totalMs) || 0);
+  const totals = shown.map((r) => Number(r["totalMs"]) || 0);
   lines.push(
     `  总时长：中位数 ${secs(median(totals))}　最快 ${secs(Math.min(...totals))}　最慢 ${secs(Math.max(...totals))}`,
   );
   lines.push("");
   lines.push("  逐次（新 → 旧）：");
   for (const run of [...shown].reverse()) {
-    const at = String(run.at ?? "?")
+    const at = String(run["at"] ?? "?")
       .replace("T", " ")
       .slice(0, 19);
-    const staged = Number(run.stagedFiles) || 0;
-    const code = Number(run.exitCode) || 0;
+    const staged = Number(run["stagedFiles"]) || 0;
+    const code = Number(run["exitCode"]) || 0;
     const groups = groupsOf(run)
       .map((g) => `${g.name} ${secs(g.ms)}`)
       .join(" · ");
     lines.push(
-      `    ${at}  ${secs(Number(run.totalMs) || 0).padStart(7)}  ` +
+      `    ${at}  ${secs(Number(run["totalMs"]) || 0).padStart(7)}  ` +
         `${code === 0 ? "绿" : `红(${code})`}  ${staged} 个文件  ${groups}`,
     );
   }
@@ -105,7 +105,7 @@ export function formatReport(runs, opts = {}) {
   const byFile = new Map();
   let filesSeen = 0;
   for (const run of shown) {
-    const arr = Array.isArray(run.files) ? run.files : [];
+    const arr = Array.isArray(run["files"]) ? run["files"] : [];
     filesSeen = Math.max(filesSeen, arr.length);
     for (const f of arr) {
       if (!f || typeof f.name !== "string") {
@@ -119,8 +119,8 @@ export function formatReport(runs, opts = {}) {
       .map(([name, values]) => ({ name, ms: median(values), n: values.length }))
       .sort((a, b) => b.ms - a.ms);
     const lastRun = shown.at(-1) ?? {};
-    const expected = Number(lastRun.filesExpected) || 0;
-    const missing = Number(lastRun.filesMissing) || 0;
+    const expected = Number(lastRun["filesExpected"]) || 0;
+    const missing = Number(lastRun["filesMissing"]) || 0;
     const cGroup = groupsOf(lastRun).find((g) => g.name === "C");
     const sumMs = ranked.reduce((s, r) => s + median(byFile.get(r.name) ?? []), 0);
     lines.push("");

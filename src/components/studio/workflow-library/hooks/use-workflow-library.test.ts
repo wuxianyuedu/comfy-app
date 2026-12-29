@@ -295,7 +295,7 @@ describe("useWorkflowLibrary", () => {
 
     // 关键点：后台刷新成功，动作错误必须还在（否则提示条一闪就没，
     // 用户会以为删除成功了 —— §17.5.4 记录的就是这个坑）。
-    behavior = { ...behavior, deleteError: undefined };
+    behavior = { ...behavior };
     act(() => {
       void result.current.load();
     });

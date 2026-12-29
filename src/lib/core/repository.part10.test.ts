@@ -63,10 +63,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -200,8 +200,8 @@ describe("saveLlmSettings —— 远端清单与 llmConfig 单例在同一次事
     expect(rows[0]).toMatchObject({ name: "乙", baseUrl: "https://b/v1" });
     // 读侧解密；落盘仍是密文（两条断言各判一侧）。
     expect(rows[0]!.apiKey).toBe("sk-b");
-    const rawRow = tdb.$tables.remoteModels.find((r) => r.name === "乙");
-    expect(String(rawRow?.apiKey).startsWith("enc:v1:")).toBe(true);
+    const rawRow = tdb.$tables.remoteModels.find((r) => r["name"] === "乙");
+    expect(String(rawRow?.["apiKey"]).startsWith("enc:v1:")).toBe(true);
   });
 
   it("起事务撞锁 ⇒ 整条跨表事务按 SETTINGS_DB_WRITE 重试（与 2586 同一份预算）", async () => {

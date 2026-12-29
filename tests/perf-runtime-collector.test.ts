@@ -96,7 +96,7 @@ describe("sanitizeRecords —— 采集批次过滤（#5195）", () => {
       "nope",
       { kind: "heap", at: 3, usedMb: 1 },
     ]);
-    expect(out.map((r) => r.kind)).toEqual(["loaf", "heap"]);
+    expect(out.map((r) => r["kind"])).toEqual(["loaf", "heap"]);
   });
 
   it("非数组输入回空", async () => {
@@ -177,6 +177,6 @@ describe("INP 与分位（#5195 工具增强）", () => {
       { kind: "interaction", at: 1, durationMs: 40, interactionId: 7, name: "click" },
       { kind: "nope", at: 2 },
     ]);
-    expect(out.map((r) => r.kind)).toEqual(["interaction"]);
+    expect(out.map((r) => r["kind"])).toEqual(["interaction"]);
   });
 });

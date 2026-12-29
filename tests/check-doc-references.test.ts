@@ -62,10 +62,10 @@ type DocFactsModule = {
 function isDocFactsModule(v: unknown): v is DocFactsModule {
   return (
     isRecord(v) &&
-    Array.isArray(v.FACTS) &&
-    Array.isArray(v.SCOPED_DOCS) &&
-    Array.isArray(v.SCOPED_DOC_DIRS) &&
-    isRecord(v.SCOPED_DOC_EXEMPTIONS)
+    Array.isArray(v["FACTS"]) &&
+    Array.isArray(v["SCOPED_DOCS"]) &&
+    Array.isArray(v["SCOPED_DOC_DIRS"]) &&
+    isRecord(v["SCOPED_DOC_EXEMPTIONS"])
   );
 }
 
@@ -81,9 +81,9 @@ async function loadDocFacts(): Promise<DocFactsModule> {
 /** `execFileSync` 抛出的失败对象：逐字段 `typeof` 收窄，脏值按既有默认回落。 */
 function execFailure(error: unknown): { code: number; output: string } {
   const fields = isRecord(error) ? error : null;
-  const status = fields?.status;
-  const stdout = fields?.stdout;
-  const stderr = fields?.stderr;
+  const status = fields?.["status"];
+  const stdout = fields?.["stdout"];
+  const stderr = fields?.["stderr"];
   return {
     code: typeof status === "number" ? status : 1,
     output: `${typeof stdout === "string" ? stdout : ""}${typeof stderr === "string" ? stderr : ""}`,
@@ -230,7 +230,7 @@ function writeText(abs: string, text: string): void {
       lastError = "写回后读回的内容与预期不一致";
     } catch (error) {
       lastError =
-        isRecord(error) && typeof error.message === "string" ? error.message : String(error);
+        isRecord(error) && typeof error["message"] === "string" ? error["message"] : String(error);
     }
   }
   throw new Error(
@@ -861,7 +861,7 @@ describe("§13.1 那份清单与 pre-commit 的 D 组逐字一致（ISSUE #1404�
   function hookCommands(): Array<string> {
     const text = docText(HOOK_REL);
     return [...text.matchAll(/^ {2}run "(?:[^"]+)" (?<command>.+)$/gm)].map((m) =>
-      (m.groups?.command ?? "").replaceAll(/\s+/g, " ").trim(),
+      (m.groups?.["command"] ?? "").replaceAll(/\s+/g, " ").trim(),
     );
   }
   function docCommands(): Array<string> {
@@ -1409,13 +1409,13 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
     const raw: unknown = fact?.extract();
     expect(isRecord(raw)).toBe(true);
     const layout = isRecord(raw) ? raw : {};
-    expect(layout.root).toBe("generated");
+    expect(layout["root"]).toBe("generated");
     // 子层从他处现扫：至少含内容寻址对象库 / 成片 / 素材 / 参考素材库（判据落空 = 恒绿）
-    const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
+    const sublayers = Array.isArray(layout["sublayers"]) ? layout["sublayers"] : [];
     for (const name of ["objects", "films", "materials", "reference-library"]) {
       expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
     }
-    const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
+    const legacy = Array.isArray(layout["legacySubdirs"]) ? layout["legacySubdirs"] : [];
     expect(legacy).toContain("projects");
   });
 

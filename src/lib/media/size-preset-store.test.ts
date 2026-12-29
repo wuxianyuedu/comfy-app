@@ -1,19 +1,16 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import {
   DEFAULT_SIZE_PRESET_TABLE,
   mergeSizePresetTable,
   type SizePresetTable,
 } from "./size-presets";
 import { SIZE_PRESET_LEGACY_STORAGE_KEY } from "./size-preset-store";
-
 /** 每个用例都重新加载模块：快照与水合进度在模块顶层各初始化一次。 */
 async function loadStore() {
   vi.resetModules();
   return import("./size-preset-store");
 }
-
 /** 取一格（表是 `Record<string, …>`，索引访问在 strict 下是可选值）。 */
 function cell(
   table: SizePresetTable,

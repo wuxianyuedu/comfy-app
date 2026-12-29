@@ -110,11 +110,11 @@ export async function fetchGaBundleRedStreak({
     return { days: "unknown", note: `runs 列表取不到（${describeReadFailure(list)}）` };
   }
   const body = isRecord(list.body) ? list.body : null;
-  const runs = Array.isArray(body?.workflow_runs) ? body.workflow_runs : null;
+  const runs = Array.isArray(body?.["workflow_runs"]) ? body["workflow_runs"] : null;
   if (!runs) {
     return { days: "unknown", note: "runs 列表应答不是预期形状（缺 workflow_runs 数组）" };
   }
-  const completed = runs.filter((r) => isRecord(r) && String(r.status) === "completed");
+  const completed = runs.filter((r) => isRecord(r) && String(r["status"]) === "completed");
   const at = completed.findIndex((r) => String(r.id ?? "") === String(runId));
   if (at === -1) {
     return { days: "unknown", note: `上一跑 ${runId} 不在 completed runs 列表里` };

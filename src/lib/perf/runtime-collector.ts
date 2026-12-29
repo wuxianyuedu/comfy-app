@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * 运行时性能采集器（#5195）：在真实使用中**自动**收集长任务 / LoAF（长动画帧）
  * / 慢交互 / 慢资源 / 堆占用，按批 POST 到 `/api/perf/collect` 落
@@ -20,7 +19,6 @@
  *   页面隐藏时补发一次。
  * - 永不抛错：任何采集 / 发送失败都只是少一条读数，不影响界面。
  */
-
 import { isPlainRecord } from "~/lib/is-record";
 
 export type PerfCollectMode = "full" | "off";
@@ -166,7 +164,7 @@ export function startPerfCollector(): void {
   }
   const mode = resolvePerfCollectMode({
     nodeEnv: process.env.NODE_ENV,
-    collectFlag: process.env.NEXT_PUBLIC_PERF_COLLECT,
+    collectFlag: process.env["NEXT_PUBLIC_PERF_COLLECT"],
   });
   if (mode === "off") {
     return;
@@ -240,7 +238,9 @@ export function startPerfCollector(): void {
         /* interactionId 是非标字段（Chromium 有、TS 标准库无）：按结构读，
          * 不走类型断言（no-unsafe-type-assertion 会给窄化徽标）。 */
         const interactionId =
-          isPlainRecord(entry) && typeof entry.interactionId === "number" ? entry.interactionId : 0;
+          isPlainRecord(entry) && typeof entry["interactionId"] === "number"
+            ? entry["interactionId"]
+            : 0;
         /* >100ms 才进「慢交互」表（人读的排行）；16ms 起记录**全部**交互作为
          * INP 的原料（INP = 每次交互取最大事件时长后的 P98，见 perf-report）。 */
         if (entry.duration >= 100) {

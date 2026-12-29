@@ -5,7 +5,6 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq } from "drizzle-orm";
-
 import { clampInt } from "~/lib/clamp";
 import { logger } from "~/lib/core/logger";
 import { syncProductionEntities } from "~/lib/core/production-entities";
@@ -24,12 +23,9 @@ import {
 } from "./change-request-fields";
 
 export type ChangeRequestDb = Pick<typeof AppDb, "delete" | "insert" | "select" | "update">;
-
 export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields";
-
 export type ChangeRequestRow = typeof changeRequest.$inferSelect;
 export type AuditLogRow = typeof auditLog.$inferSelect;
-
 export type ProposeChangeInput = {
   actorId?: string | null | undefined;
   actorType: AuditActorType;
@@ -70,19 +66,23 @@ async function readProduction(exec: ChangeRequestDb, userId: string, projectId: 
 function toPatchValues(projectId: string, patch: ContentPatch): Record<string, unknown> {
   const values: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.scriptMarkdown !== undefined) {
-    values.scriptMarkdown = patch.scriptMarkdown;
+    values["scriptMarkdown"] = patch.scriptMarkdown;
   }
   if (patch.scriptReview !== undefined) {
-    values.scriptReview = parseJsonColumn("production.scriptReview", patch.scriptReview, projectId);
+    values["scriptReview"] = parseJsonColumn(
+      "production.scriptReview",
+      patch.scriptReview,
+      projectId,
+    );
   }
   if (patch.characters !== undefined) {
-    values.characters = parseJsonColumn("production.characters", patch.characters, projectId);
+    values["characters"] = parseJsonColumn("production.characters", patch.characters, projectId);
   }
   if (patch.scenes !== undefined) {
-    values.scenes = parseJsonColumn("production.scenes", patch.scenes, projectId);
+    values["scenes"] = parseJsonColumn("production.scenes", patch.scenes, projectId);
   }
   if (patch.shots !== undefined) {
-    values.shots = parseJsonColumn("production.shots", patch.shots, projectId);
+    values["shots"] = parseJsonColumn("production.shots", patch.shots, projectId);
   }
   return values;
 }

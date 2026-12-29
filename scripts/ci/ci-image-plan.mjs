@@ -164,9 +164,9 @@ export function nodeFloor(range) {
   const floors = [
     ...String(range ?? "").matchAll(/(?:\^|>=)(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/g),
   ].map((m) => ({
-    major: Number(m.groups?.major),
-    minor: Number(m.groups?.minor),
-    patch: Number(m.groups?.patch),
+    major: Number(m.groups?.["major"]),
+    minor: Number(m.groups?.["minor"]),
+    patch: Number(m.groups?.["patch"]),
   }));
   if (floors.length === 0) {
     throw new Error(
@@ -201,9 +201,9 @@ export function pickNodeVersion(index, floor) {
       return m && typeof version === "string"
         ? {
             version,
-            major: Number(m.groups?.major),
-            minor: Number(m.groups?.minor),
-            patch: Number(m.groups?.patch),
+            major: Number(m.groups?.["major"]),
+            minor: Number(m.groups?.["minor"]),
+            patch: Number(m.groups?.["patch"]),
           }
         : null;
     })
@@ -265,7 +265,7 @@ export function toolingVersionsFromLock(lockText, names) {
       `^(?<indent> +)['"]?${escapedRegExp(name)}${String.raw`['"]?:\s*\n(?:\k<indent>\s+.*\n)*?\k<indent>\s+version:\s*(?<version>[^\s(]+)`}`,
       "m",
     );
-    const version = re.exec(text)?.groups?.version;
+    const version = re.exec(text)?.groups?.["version"];
     if (version !== undefined) {
       out[name] = version;
     }

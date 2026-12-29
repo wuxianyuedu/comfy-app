@@ -38,7 +38,7 @@ export function classTypeForNode(graph: unknown, nodeId: string): string | undef
   // API 形状优先：这一支不需要遍历，是 O(1) 的按键取。
   const apiNode = graph[nodeId];
   if (isRecord(apiNode)) {
-    const classType = apiNode.class_type;
+    const classType = apiNode["class_type"];
     if (typeof classType === "string" && classType) {
       return classType;
     }

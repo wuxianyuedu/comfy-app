@@ -53,15 +53,15 @@ export function dialogueOfParams(params: unknown): string | null {
 /** TTS 回写的词级时间轴：只认受控形状，脏值当没有 → 走均匀切分降级。 */
 export function wordTimingsOfParams(params: unknown): Array<WordTiming> | null {
   const rec = asRecord(params);
-  if (rec === null || !Array.isArray(rec.audioWords)) {
+  if (rec === null || !Array.isArray(rec["audioWords"])) {
     return null;
   }
   const words: Array<WordTiming> = [];
-  for (const item of rec.audioWords) {
+  for (const item of rec["audioWords"]) {
     const word = asRecord(item);
-    const text = word?.text;
-    const start = word?.start;
-    const end = word?.end;
+    const text = word?.["text"];
+    const start = word?.["start"];
+    const end = word?.["end"];
     if (
       typeof text === "string" &&
       text !== "" &&

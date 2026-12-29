@@ -41,7 +41,7 @@ const TIME_OF_DAY_RE =
   /(?<time>清晨|早晨|早上|上午|中午|正午|午后|下午|黄昏|傍晚|晚上|夜晚|夜里|深夜|午夜|凌晨|黎明|白天|月夜)/;
 
 function timeOfDayOf(heading: string): string {
-  return TIME_OF_DAY_RE.exec(heading)?.groups?.time ?? "按剧本时段";
+  return TIME_OF_DAY_RE.exec(heading)?.groups?.["time"] ?? "按剧本时段";
 }
 
 function wardrobeOf(

@@ -63,16 +63,16 @@ export function normalizeRunSize(raw: unknown): SizeSpec | null {
   if (!rec) {
     return null;
   }
-  const ratioOk = typeof rec.ratio === "string" && rec.ratio.trim() !== "";
-  const clarityOk = typeof rec.clarity === "string" && rec.clarity.trim() !== "";
-  const multipleOk = typeof rec.multiple === "number" && Number.isFinite(rec.multiple);
+  const ratioOk = typeof rec["ratio"] === "string" && rec["ratio"].trim() !== "";
+  const clarityOk = typeof rec["clarity"] === "string" && rec["clarity"].trim() !== "";
+  const multipleOk = typeof rec["multiple"] === "number" && Number.isFinite(rec["multiple"]);
   if (!ratioOk && !clarityOk && !multipleOk) {
     return null;
   }
   return resolveFilmSizeSpec({
-    ratio: ratioOk ? rec.ratio : undefined,
-    clarity: clarityOk ? rec.clarity : undefined,
-    multiple: multipleOk ? rec.multiple : undefined,
+    ratio: ratioOk ? rec["ratio"] : undefined,
+    clarity: clarityOk ? rec["clarity"] : undefined,
+    multiple: multipleOk ? rec["multiple"] : undefined,
   });
 }
 
@@ -83,14 +83,14 @@ export function normalizeRunFilmOptions(raw: unknown): RunFilmOptions {
     return { ...DEFAULT_RUN_FILM_OPTIONS };
   }
   return {
-    visualBible: typeof rec.visualBible === "string" ? rec.visualBible : "",
-    negativeExtra: typeof rec.negativeExtra === "string" ? rec.negativeExtra : "",
-    relay: rec.relay === "off" ? "off" : "auto",
-    skillSlug: typeof rec.skillSlug === "string" ? rec.skillSlug.trim() : "",
-    styleSlug: typeof rec.styleSlug === "string" ? rec.styleSlug : "",
-    ttsWorkflowId: typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "",
-    size: normalizeRunSize(rec.size),
-    fps: normalizeRunFps(rec.fps),
+    visualBible: typeof rec["visualBible"] === "string" ? rec["visualBible"] : "",
+    negativeExtra: typeof rec["negativeExtra"] === "string" ? rec["negativeExtra"] : "",
+    relay: rec["relay"] === "off" ? "off" : "auto",
+    skillSlug: typeof rec["skillSlug"] === "string" ? rec["skillSlug"].trim() : "",
+    styleSlug: typeof rec["styleSlug"] === "string" ? rec["styleSlug"] : "",
+    ttsWorkflowId: typeof rec["ttsWorkflowId"] === "string" ? rec["ttsWorkflowId"] : "",
+    size: normalizeRunSize(rec["size"]),
+    fps: normalizeRunFps(rec["fps"]),
   };
 }
 

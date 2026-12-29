@@ -26,7 +26,7 @@ import { renderBlender } from "../../../src/server/codefilm/render-blender-core"
 
 const FRAMES = 24;
 const SIZE = "480x270";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "smoke-motion"));
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "smoke-motion"));
 /* 0.9 处三个动作都已明显进行（turn 81° / sit 90% / jump 0.12m）。 */
 const SAMPLE_SECOND = 0.9;
 /* 单像素灰阶差超过它才算「变了」：采样噪声实测最大 ~13。 */
@@ -114,7 +114,7 @@ function diffPixels(a: Buffer, b: Buffer): { changed: number; max: number } {
 }
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write("MOTION 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时属正常）\n");
     return;

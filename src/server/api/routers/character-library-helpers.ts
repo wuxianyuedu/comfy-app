@@ -49,14 +49,14 @@ export function normalizePortraits(
     if (!isRecord(entry)) {
       continue;
     }
-    const url = entry.url;
+    const url = entry["url"];
     if (typeof url !== "string" || url === "") {
       continue;
     }
     out.push({
       url,
-      createdAt: typeof entry.createdAt === "number" ? entry.createdAt : 0,
-      ...(typeof entry.taskId === "string" ? { taskId: entry.taskId } : {}),
+      createdAt: typeof entry["createdAt"] === "number" ? entry["createdAt"] : 0,
+      ...(typeof entry["taskId"] === "string" ? { taskId: entry["taskId"] } : {}),
     });
   }
   return out;
@@ -95,7 +95,7 @@ function workflowSupportsNegative(runCtx: WorkflowRunContext): boolean {
     table: runCtx.sizeTable,
     values: { negativePrompt: "__probe__", prompt: "__probe__" },
   });
-  return typeof resolved.negative === "string" && resolved.negative !== "";
+  return typeof resolved["negative"] === "string" && resolved["negative"] !== "";
 }
 
 /** 逐个角色入队生图任务（批量生图与「重生成有问题的立绘」共用的同一条链）。 */

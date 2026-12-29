@@ -51,8 +51,8 @@ type RedactableEvent = {
  */
 export function redactClientSentryEvent(event: RedactableEvent): RedactableEvent {
   if (event.request?.headers) {
-    delete event.request.headers.cookie;
-    delete event.request.headers.authorization;
+    delete event.request.headers["cookie"];
+    delete event.request.headers["authorization"];
   }
   /** 对已知字符串就地脱敏：`redactSecretShaped` 返回 unknown，用 typeof 守卫收窄回 string。 */
   const redactText = (text: string): string => {
@@ -86,7 +86,7 @@ export function redactClientSentryEvent(event: RedactableEvent): RedactableEvent
   return event;
 }
 
-const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+const dsn = process.env["NEXT_PUBLIC_SENTRY_DSN"];
 
 if (dsn) {
   Sentry.init({

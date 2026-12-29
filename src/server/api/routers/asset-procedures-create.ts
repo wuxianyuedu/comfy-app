@@ -182,12 +182,12 @@ export const assetCreateProcedures = {
       if (match === null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "只支持上传图片文件" });
       }
-      const contentType = match.groups?.mime ?? "";
+      const contentType = match.groups?.["mime"] ?? "";
       const extension = extForMime(contentType);
       if (extension === null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "不支持的图片格式" });
       }
-      const buffer = Buffer.from(match.groups?.data ?? "", "base64");
+      const buffer = Buffer.from(match.groups?.["data"] ?? "", "base64");
       if (buffer.byteLength === 0 || buffer.byteLength > REMOTE_IMAGE_MAX_BYTES) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "图片大小不合法（上限 20 MB）" });
       }

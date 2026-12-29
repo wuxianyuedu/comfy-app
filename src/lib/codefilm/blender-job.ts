@@ -300,8 +300,8 @@ function parseSize(size: string): [number, number] {
     throw new BlenderJobError(`尺寸写法不合法：${size}（形如 1280x720）`);
   }
   const parts = match.groups ?? {};
-  const width = Number(parts.width ?? 0);
-  const height = Number(parts.height ?? 0);
+  const width = Number(parts["width"] ?? 0);
+  const height = Number(parts["height"] ?? 0);
   if (width * height > 3840 * 2160) {
     throw new BlenderJobError(`尺寸 ${size} 超过 4K 上限`);
   }

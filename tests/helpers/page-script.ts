@@ -17,7 +17,7 @@ const PAGE_REL = "src-tauri/splash-assets/index.html";
 /** 从页面 HTML 里取出内联 `<script>` 的正文（页面只有这一段）。 */
 export function pageScript(html: string): string {
   const match = /<script>(?<body>[\s\S]*?)<\/script>/i.exec(html);
-  const body = match?.groups?.body ?? "";
+  const body = match?.groups?.["body"] ?? "";
   if (body === "") {
     throw new Error(`${PAGE_REL} 里找不到内联 <script>`);
   }

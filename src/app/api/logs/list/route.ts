@@ -27,7 +27,7 @@ async function scanLogFiles(dir: string, base: string): Promise<Array<LogFileInf
   try {
     entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch (error) {
-    if (isRecord(error) && error.code === "ENOENT") {
+    if (isRecord(error) && error["code"] === "ENOENT") {
       return [];
     }
     throw error;

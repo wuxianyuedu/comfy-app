@@ -63,32 +63,32 @@ export function normalizeAudioSettings(raw: unknown): WorkshopAudioSettings {
   if (rec === null) {
     return base;
   }
-  const bgmRec = asRecord(rec.bgm);
-  const bgmName = typeof bgmRec?.name === "string" ? bgmRec.name : "";
+  const bgmRec = asRecord(rec["bgm"]);
+  const bgmName = typeof bgmRec?.["name"] === "string" ? bgmRec["name"] : "";
   const bgm =
     bgmRec !== null && bgmName !== ""
       ? {
-          ducking: typeof bgmRec.ducking === "boolean" ? bgmRec.ducking : DEFAULT_BGM_DUCKING,
+          ducking: typeof bgmRec["ducking"] === "boolean" ? bgmRec["ducking"] : DEFAULT_BGM_DUCKING,
           name: bgmName,
-          volume: clampVolume(bgmRec.volume, DEFAULT_BGM_VOLUME),
+          volume: clampVolume(bgmRec["volume"], DEFAULT_BGM_VOLUME),
         }
       : null;
-  const subRec = asRecord(rec.subtitles) ?? {};
+  const subRec = asRecord(rec["subtitles"]) ?? {};
   const language =
-    typeof subRec.language === "string" && subRec.language.trim() !== ""
-      ? subRec.language.trim()
+    typeof subRec["language"] === "string" && subRec["language"].trim() !== ""
+      ? subRec["language"].trim()
       : base.subtitles.language;
   const ttsWorkflowId =
-    typeof rec.ttsWorkflowId === "string" && rec.ttsWorkflowId !== ""
-      ? rec.ttsWorkflowId
+    typeof rec["ttsWorkflowId"] === "string" && rec["ttsWorkflowId"] !== ""
+      ? rec["ttsWorkflowId"]
       : undefined;
   return {
     bgm,
     subtitles: {
       language,
-      on: typeof subRec.on === "boolean" ? subRec.on : base.subtitles.on,
+      on: typeof subRec["on"] === "boolean" ? subRec["on"] : base.subtitles.on,
       wordLevel:
-        typeof subRec.wordLevel === "boolean" ? subRec.wordLevel : base.subtitles.wordLevel,
+        typeof subRec["wordLevel"] === "boolean" ? subRec["wordLevel"] : base.subtitles.wordLevel,
     },
     ...(ttsWorkflowId === undefined ? {} : { ttsWorkflowId }),
   };

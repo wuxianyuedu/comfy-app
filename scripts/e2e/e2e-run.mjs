@@ -359,7 +359,7 @@ export function resolveServerMode(env) {
    * 因为它排在 `每日生产构建` 之后、同一分支共享工作区 ⇒ 那里真的有产物）。
    * 空串**不算**一个显式值：它落回旧规则（`??` 只挡 null/undefined，而空串要走的正是
    * 「没有显式声明」那一支 —— 两份实现在这一格必须逐字同语义，见那条对账判据）。 */
-  const explicit = String(env.COMFY_E2E_SERVER ?? "")
+  const explicit = String(env["COMFY_E2E_SERVER"] ?? "")
     .trim()
     .toLowerCase();
   if (explicit === "dev") {
@@ -370,7 +370,7 @@ export function resolveServerMode(env) {
   }
   if (explicit !== "") {
     throw new Error(
-      `COMFY_E2E_SERVER 的值认不出来："${env.COMFY_E2E_SERVER}"（只认 dev / start）—— ` +
+      `COMFY_E2E_SERVER 的值认不出来："${env["COMFY_E2E_SERVER"]}"（只认 dev / start）—— ` +
         "这一档决定 webServer 起的是「现场编译」还是「生产构建」，两种负载形态完全不同，" +
         "拼错时静默回落会让红读起来像用例问题。",
     );
@@ -378,7 +378,7 @@ export function resolveServerMode(env) {
   /* **两档同一个并发**（上界见 `COLD_COMPILE_WORKERS`）：现场编译档的理由是首帧
    * 编译不抢核，生产构建档的理由是这台机上同时开着的浏览器与服务太多 —— 两条都不是
    * 「核多就铺开」那种自由度，所以档位只影响 webServer 命令，不影响 worker 数。 */
-  if (env.CI || env.PNPM_START) {
+  if (env["CI"] || env["PNPM_START"]) {
     return { start: true, workers: COLD_COMPILE_WORKERS };
   }
   return { start: false, workers: COLD_COMPILE_WORKERS };
@@ -468,7 +468,7 @@ async function main(argv) {
   /* oneshot-e2e 的 spec 输入（ISSUE #6381）：经环境变量传、不拼 shell 字符串；
    * 它按**位置参数**透传给 Playwright（与本地 `pnpm test:e2e e2e/x.spec.ts` 同义），
    * 因此 `planRun` 不用特判，`isWholeTrackRun` 也会把它判成「子集、不记账」。 */
-  const envSpec = String(process.env.COMFY_E2E_SPEC ?? "").trim();
+  const envSpec = String(process.env["COMFY_E2E_SPEC"] ?? "").trim();
   const extra = [...argv.filter((a) => a !== "--dry-run"), ...(envSpec === "" ? [] : [envSpec])];
   const run = planRun(extra);
   if (dryRun) {
@@ -485,8 +485,8 @@ async function main(argv) {
    * `playwright.config.ts` 走 `pnpm dev` 还是 `pnpm start`，而后者要求先有生产构建 ——
    * 把这一步留给 Playwright 自己按环境判，本文件不改它的语义。 */
   const env = { ...process.env };
-  if (!env.CI) {
-    delete env.CI;
+  if (!env["CI"]) {
+    delete env["CI"];
   }
 
   /* **就在这一刻**端口上有没有别人 —— 这是**唯一**能回答这个问题的时机
@@ -518,7 +518,7 @@ async function main(argv) {
    * ⚠️ **只在 CI 档生效**：本地 `reuseExistingServer` 为真，Playwright 会复用那个替身，
    * 而那是本地刻意留的方便（`globalSetup` 会如实说「已在运行（复用）」），不该被这一步
    * 悄悄改成「杀掉重启」。 */
-  if (env.CI && preflight.fakeOccupied) {
+  if (env["CI"] && preflight.fakeOccupied) {
     const reclaimed = await reclaimOwnFakePort(fakePort);
     if (reclaimed.reclaimed.length > 0) {
       process.stdout.write(
@@ -543,7 +543,7 @@ async function main(argv) {
    * 「第二个 webServer」换成了「第一个」。判据与边界见
    * `e2e/support/reclaim-ports.mjs` 里 `reclaimOwnAppPort()` 的头注（两条证据：
    * 命令行是本检出应用服务 + `/api/health` 是本应用形状）。 */
-  if (env.CI && preflight.appOccupied) {
+  if (env["CI"] && preflight.appOccupied) {
     const reclaimed = await reclaimOwnAppPort(appPort, ROOT);
     if (reclaimed.reclaimed.length > 0) {
       process.stdout.write(
@@ -563,8 +563,8 @@ async function main(argv) {
    * 会让主链路排在它们后面、60s 内到不了终态。空库同时隔离这两层，也不碰开发者的
    * 真实队列；schema 由下面的空库预检建齐。 */
   const e2eDatabaseUrl = prepareE2EDatabase(ROOT);
-  env.DATABASE_URL = e2eDatabaseUrl;
-  process.env.DATABASE_URL = e2eDatabaseUrl;
+  env["DATABASE_URL"] = e2eDatabaseUrl;
+  process.env["DATABASE_URL"] = e2eDatabaseUrl;
   process.stdout.write(
     `[e2e-run] 数据库：E2E 专用空库（${e2eDatabaseUrl}）—— 不使用开发库的暂停 / 队列状态\n`,
   );
@@ -573,7 +573,7 @@ async function main(argv) {
    * （ISSUE #2281）。把**这一步解析出来的**可执行文件交给配置 —— 配置那边只读这一个
    * 变量、不自己扫盘（扫盘只有 `ensurePnpmOnPath()` 一份实现）。 */
   const pnpm = pnpmCli();
-  env.COMFY_E2E_PNPM = pnpm.command;
+  env["COMFY_E2E_PNPM"] = pnpm.command;
 
   process.stdout.write(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
   const mode = resolveServerMode(env);

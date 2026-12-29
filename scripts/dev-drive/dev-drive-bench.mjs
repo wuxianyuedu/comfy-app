@@ -146,10 +146,10 @@ export function compareTargets(dev, reference) {
    * @returns {number | null}
    */
   const ratio = (a, b) => (a !== null && b !== null && b > 0 ? Number((a / b).toFixed(2)) : null);
-  ratios.bigWrite = ratio(dev.bigWriteMbps, reference.bigWriteMbps);
-  ratios.bigRead = ratio(dev.bigReadMbps, reference.bigReadMbps);
-  ratios.smallCreate = ratio(dev.smallCreatePerSec, reference.smallCreatePerSec);
-  ratios.smallRead = ratio(dev.smallReadPerSec, reference.smallReadPerSec);
+  ratios["bigWrite"] = ratio(dev.bigWriteMbps, reference.bigWriteMbps);
+  ratios["bigRead"] = ratio(dev.bigReadMbps, reference.bigReadMbps);
+  ratios["smallCreate"] = ratio(dev.smallCreatePerSec, reference.smallCreatePerSec);
+  ratios["smallRead"] = ratio(dev.smallReadPerSec, reference.smallReadPerSec);
   /** @type {number[]} */
   const numbers = [];
   for (const value of Object.values(ratios)) {

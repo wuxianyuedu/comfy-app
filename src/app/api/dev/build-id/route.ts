@@ -40,8 +40,8 @@ export async function GET() {
 
   const bootId = getServerBootId();
   const buildId = `${bootId}|${moduleFingerprints()}`;
-  const restartReason = process.env.COMFYAPP_RESTART_REASON ?? null;
-  const restartDetail = process.env.COMFYAPP_RESTART_DETAIL ?? null;
+  const restartReason = process.env["COMFYAPP_RESTART_REASON"] ?? null;
+  const restartDetail = process.env["COMFYAPP_RESTART_DETAIL"] ?? null;
   const deps = readDepsFreshness();
   return NextResponse.json(
     {

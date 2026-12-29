@@ -12,7 +12,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import {
   BUILD_INFO_ASSET,
   DEFAULT_API_ENDPOINT,
@@ -36,7 +35,6 @@ import {
 } from "../scripts/devtools/fetch-daily-shell.mjs";
 
 const tmpDirs: Array<string> = [];
-
 function makeTmpDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fetch-daily-shell-"));
   tmpDirs.push(dir);

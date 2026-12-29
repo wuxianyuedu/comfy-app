@@ -132,7 +132,7 @@ export function useVirtualWindow(input: {
       if (el === null) {
         return;
       }
-      const index = Number(el.dataset.logIndex);
+      const index = Number(el.dataset["logIndex"]);
       const entry = pageLogs[index];
       if (entry === undefined || expandedIds.has(entry.id)) {
         return;

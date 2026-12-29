@@ -83,8 +83,8 @@ describe("JsonViewer 高亮导航（#5229 F3）", () => {
       })
       .toBe(2);
     const marks = [...body.querySelectorAll<HTMLElement>("mark.jv-hit-sub")];
-    expect(marks.filter((m) => m.dataset.jvActiveHit === "true")).toHaveLength(1);
-    const firstActive = marks.find((m) => m.dataset.jvActiveHit === "true");
+    expect(marks.filter((m) => m.dataset["jvActiveHit"] === "true")).toHaveLength(1);
+    const firstActive = marks.find((m) => m.dataset["jvActiveHit"] === "true");
 
     /* Enter 跳到下一条命中：只改两个 mark 的 data 属性，节点身份不变。 */
     await userEvent.keyboard("{Enter}");
@@ -93,8 +93,8 @@ describe("JsonViewer 高亮导航（#5229 F3）", () => {
     after.forEach((mark, index) => {
       expect(mark).toBe(marks[index]);
     });
-    expect(after.filter((m) => m.dataset.jvActiveHit === "true")).toHaveLength(1);
-    expect(after.find((m) => m.dataset.jvActiveHit === "true")).not.toBe(firstActive);
+    expect(after.filter((m) => m.dataset["jvActiveHit"] === "true")).toHaveLength(1);
+    expect(after.find((m) => m.dataset["jvActiveHit"] === "true")).not.toBe(firstActive);
   });
 });
 

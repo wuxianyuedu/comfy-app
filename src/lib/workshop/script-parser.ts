@@ -40,24 +40,24 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
     /^\d{1,3}\s*[-–—.、]\s*\d{1,3}\s*(?:(?<scene>场\s*景|场|SCENE)\s*)?(?<indoor>(?:内|外|INT\.?|EXT\.?)(?=\s|[:：,.、。]|$))?\s*(?<rest>.*)$/i.exec(
       s,
     );
-  if (a && (a.groups?.scene !== undefined || a.groups?.indoor !== undefined)) {
+  if (a && (a.groups?.["scene"] !== undefined || a.groups?.["indoor"] !== undefined)) {
     return {
       heading: s,
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      marker: normalizeMarker(a.groups?.indoor),
+      marker: normalizeMarker(a.groups?.["indoor"]),
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      tail: (a.groups?.rest ?? "").trim(),
+      tail: (a.groups?.["rest"] ?? "").trim(),
     };
   }
   // B:「场景N」或「场景·」(必须带序号或分隔符,防误伤普通句子)
   const b = /^(?:场\s*景|场|SCENE)\s*(?:\d{1,3}|[:：·.\-–—、])\s*(?<rest>.*)$/i.exec(s);
   if (b) {
-    return { heading: s, marker: "", tail: (b.groups?.rest ?? "").trim() };
+    return { heading: s, marker: "", tail: (b.groups?.["rest"] ?? "").trim() };
   }
   // C:「第N场/幕」
   const c = /^第\s*\d{1,3}\s*[场幕]\s*(?<rest>.*)$/.exec(s);
   if (c) {
-    return { heading: s, marker: "", tail: (c.groups?.rest ?? "").trim() };
+    return { heading: s, marker: "", tail: (c.groups?.["rest"] ?? "").trim() };
   }
   return null;
 }
@@ -183,8 +183,8 @@ function extractMeta(text: string): { location: string; time: string } {
     text,
   );
   return {
-    location: locMatch?.groups?.place ?? "未指定",
-    time: timeMatch?.groups?.time ?? "未指定",
+    location: locMatch?.groups?.["place"] ?? "未指定",
+    time: timeMatch?.groups?.["time"] ?? "未指定",
   };
 }
 

@@ -14,7 +14,6 @@ import {
 } from "./cost-ledger";
 
 export type RunSpendUnit = "money" | "gpuSeconds";
-
 /** run 的花费账本（落 `production.run` 的 `spend` 字段，随 run 持久化）。 */
 export type RunSpend = {
   /** 累计实际合计（`unit` 单位）；缺单价没量到 = null，尚无任务 = 0。 */
@@ -106,8 +105,8 @@ function normalizePrices(raw: unknown): CostUnitPrices {
   if (!rec) {
     return {};
   }
-  const apiPerCall = finitePositive(rec.apiPerCall);
-  const gpuPerSecond = finitePositive(rec.gpuPerSecond);
+  const apiPerCall = finitePositive(rec["apiPerCall"]);
+  const gpuPerSecond = finitePositive(rec["gpuPerSecond"]);
   return {
     ...(apiPerCall === null ? {} : { apiPerCall }),
     ...(gpuPerSecond === null ? {} : { gpuPerSecond }),
@@ -143,23 +142,24 @@ export function normalizeRunSpend(raw: unknown): RunSpend {
   if (!rec) {
     return createRunSpend();
   }
-  const prices = normalizePrices(rec.prices);
-  const requestedUnit = rec.unit === "money" || rec.unit === "gpuSeconds" ? rec.unit : undefined;
+  const prices = normalizePrices(rec["prices"]);
+  const requestedUnit =
+    rec["unit"] === "money" || rec["unit"] === "gpuSeconds" ? rec["unit"] : undefined;
   const actualCost =
-    rec.actualCost === null || rec.actualCost === undefined
+    rec["actualCost"] === null || rec["actualCost"] === undefined
       ? null
-      : finiteNonNegative(rec.actualCost);
+      : finiteNonNegative(rec["actualCost"]);
   return {
     actualCost,
-    apiCalls: finiteNonNegative(rec.apiCalls) ?? 0,
-    cap: finitePositive(rec.cap),
-    estimatedCost: finiteNonNegative(rec.estimatedCost),
-    gpuSeconds: finiteNonNegative(rec.gpuSeconds) ?? 0,
-    paidActions: Math.floor(finiteNonNegative(rec.paidActions) ?? 0),
+    apiCalls: finiteNonNegative(rec["apiCalls"]) ?? 0,
+    cap: finitePositive(rec["cap"]),
+    estimatedCost: finiteNonNegative(rec["estimatedCost"]),
+    gpuSeconds: finiteNonNegative(rec["gpuSeconds"]) ?? 0,
+    paidActions: Math.floor(finiteNonNegative(rec["paidActions"]) ?? 0),
     prices,
-    startedAt: typeof rec.startedAt === "string" ? rec.startedAt : "",
-    unmeasured: Array.isArray(rec.unmeasured)
-      ? rec.unmeasured.filter((item): item is string => typeof item === "string" && item !== "")
+    startedAt: typeof rec["startedAt"] === "string" ? rec["startedAt"] : "",
+    unmeasured: Array.isArray(rec["unmeasured"])
+      ? rec["unmeasured"].filter((item): item is string => typeof item === "string" && item !== "")
       : [],
     unit: resolveRunSpendUnit(prices, requestedUnit),
   };

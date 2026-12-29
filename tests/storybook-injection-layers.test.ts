@@ -12,12 +12,10 @@ const STORE = join(ROOT, ".storybook", "store-sources.tsx");
 const FLOW = join(ROOT, ".storybook", "flow-canvas.tsx");
 const SCREEN = join(ROOT, ".storybook", "screen-frame.tsx");
 const PREVIEW = join(ROOT, ".storybook", "preview.tsx");
-
 const store = readFileSync(STORE, "utf8");
 const flow = readFileSync(FLOW, "utf8");
 const screen = readFileSync(SCREEN, "utf8");
 const preview = readFileSync(PREVIEW, "utf8");
-
 describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
   it("store 层：场景名不认识时抛错，且条目不手写", () => {
     expect(store).toContain("export const LOG_STORE_SCENES");
@@ -129,7 +127,7 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
       prefixMatch,
       "找不到输出端口前缀常量 —— 判据失去了唯一事实源，别在这里抄一份字面量",
     ).not.toBeNull();
-    const outPrefix = prefixMatch?.groups?.prefix ?? "";
+    const outPrefix = prefixMatch?.groups?.["prefix"] ?? "";
 
     /* ── 两侧都现算 ─────────────────────────────────────────────── */
 
@@ -140,7 +138,7 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
     );
     const sceneHandles = [
       ...sceneBlock.matchAll(/(?:source|target)Handle:\s*"(?<handle>[^"]+)"/g),
-    ].map((m) => m.groups?.handle ?? "");
+    ].map((m) => m.groups?.["handle"] ?? "");
     expect(sceneHandles.length, "画布场景里一条边都没有 —— 这条判据在空跑").toBeGreaterThan(0);
 
     /* 渲染器侧：消费这些场景的 story 文件里，节点渲染器实际挂的 handle id。 */
@@ -157,7 +155,7 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
     expect(rowsStart, "找不到 PortDemoNode 的 rows —— 判据在空跑").toBeGreaterThan(-1);
     const nodeBlock = storySrc.slice(rowsStart, storySrc.indexOf("],", rowsStart));
     const mountedHandles = [...nodeBlock.matchAll(/id: "(?<id>[^"]+)"/g)].map(
-      (m) => m.groups?.id ?? "",
+      (m) => m.groups?.["id"] ?? "",
     );
     expect(
       mountedHandles.length,
@@ -175,7 +173,7 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
     /* 输出端必须真带 `out:` 前缀（前缀是 React Flow 找锚点的键的一部分，
        少了它就连不上任何真输出端口）。 */
     const sceneSourceHandles = [...sceneBlock.matchAll(/sourceHandle:\s*"(?<handle>[^"]+)"/g)].map(
-      (m) => m.groups?.handle ?? "",
+      (m) => m.groups?.["handle"] ?? "",
     );
     expect(
       sceneSourceHandles.length,
@@ -206,7 +204,9 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
 
     /* 场景里的 nodes / edges：只认本文件导出的那几档，逐档核。 */
     const sceneBlock = screen.slice(screen.indexOf("const PROJECT_SCENES"));
-    const ids = [...sceneBlock.matchAll(/\bid:\s*"(?<id>[^"]+)"/g)].map((m) => m.groups?.id ?? "");
+    const ids = [...sceneBlock.matchAll(/\bid:\s*"(?<id>[^"]+)"/g)].map(
+      (m) => m.groups?.["id"] ?? "",
+    );
     expect(ids.length, "解析不到任何节点 / 边 id —— 这条判据在空跑").toBeGreaterThan(0);
 
     /* 边：`source` / `target` 指向节点，target 那条必须落到 `picture` 上。 */
@@ -216,8 +216,8 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
       ),
     ];
     for (const m of edges) {
-      const src = m.groups?.source ?? "";
-      const dst = m.groups?.target ?? "";
+      const src = m.groups?.["source"] ?? "";
+      const dst = m.groups?.["target"] ?? "";
       expect(src, `边 ${src}→${dst} 的源要为 output`).toBeTruthy();
       expect(dst, `边 ${src}→${dst} 的目标要为 picture`).toBeTruthy();
     }

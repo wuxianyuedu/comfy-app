@@ -168,8 +168,8 @@ function collect() {
         ]
           .map(
             (stmt) =>
-              stmt.match(/["'](?<specifier>[^"']+)["'](?!.*\bfrom\b)/)?.groups?.specifier ??
-              stmt.match(/["'](?<specifier>[^"']+)["']/)?.groups?.specifier,
+              stmt.match(/["'](?<specifier>[^"']+)["'](?!.*\bfrom\b)/)?.groups?.["specifier"] ??
+              stmt.match(/["'](?<specifier>[^"']+)["']/)?.groups?.["specifier"],
           )
           .filter((s) => typeof s === "string" && s.endsWith(".tsx"));
         if (specs.length) {

@@ -94,8 +94,8 @@ export function makeScanFns(root, sourceRe) {
       if (!m) {
         continue;
       }
-      const before = m.groups?.before ?? "";
-      const after = m.groups?.after ?? "";
+      const before = m.groups?.["before"] ?? "";
+      const after = m.groups?.["after"] ?? "";
       if (!sourceRe.test(after)) {
         continue;
       }
@@ -148,8 +148,8 @@ export function parseRange(range) {
   const trimmed = String(range ?? "").trim();
   const three = /^(?<before>.*?)\.\.\.(?<after>.*)$/.exec(trimmed);
   if (three) {
-    const beforeRaw = three.groups?.before ?? "";
-    const afterRaw = three.groups?.after ?? "";
+    const beforeRaw = three.groups?.["before"] ?? "";
+    const afterRaw = three.groups?.["after"] ?? "";
     const after = afterRaw === "" ? "HEAD" : afterRaw;
     if (beforeRaw === "") {
       return null;
@@ -160,8 +160,8 @@ export function parseRange(range) {
   if (!two) {
     return null;
   }
-  const beforeRaw = two.groups?.before ?? "";
-  const afterRaw = two.groups?.after ?? "";
+  const beforeRaw = two.groups?.["before"] ?? "";
+  const afterRaw = two.groups?.["after"] ?? "";
   if (beforeRaw === "") {
     return null;
   }

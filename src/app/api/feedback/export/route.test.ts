@@ -83,11 +83,11 @@ type Payload = {
 function isPayload(v: unknown): v is Payload {
   return (
     isPlainRecord(v) &&
-    typeof v.ok === "boolean" &&
-    typeof v.issueBody === "string" &&
-    typeof v.issueTitle === "string" &&
-    typeof v.packagePath === "string" &&
-    typeof v.packageName === "string"
+    typeof v["ok"] === "boolean" &&
+    typeof v["issueBody"] === "string" &&
+    typeof v["issueTitle"] === "string" &&
+    typeof v["packagePath"] === "string" &&
+    typeof v["packageName"] === "string"
   );
 }
 

@@ -90,10 +90,10 @@ export class LlmProviderRepository {
       /* 省略 apiFormat = 不动既有：格式已下移到模型级（#3517），详情页不再编辑它，
        * 拿默认值覆盖会把历史供应商的协议悄悄改回 chat-completions。 */
       if (input.apiFormat !== undefined) {
-        patch.apiFormat = apiFormat;
+        patch["apiFormat"] = apiFormat;
       }
       if (input.apiKey !== undefined) {
-        patch.apiKey =
+        patch["apiKey"] =
           input.apiKey === null || input.apiKey.trim() === ""
             ? null
             : encryptLlmKey(input.apiKey.trim());

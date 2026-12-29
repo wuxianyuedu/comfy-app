@@ -223,7 +223,7 @@ export async function reimportFromSource(tpl: {
   try {
     stat = await fs.stat(tpl.sourcePath);
   } catch (error: unknown) {
-    const code = isRecord(error) ? error.code : undefined;
+    const code = isRecord(error) ? error["code"] : undefined;
     if (code === "ENOENT") {
       return { missing: true };
     }

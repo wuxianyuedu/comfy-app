@@ -171,9 +171,9 @@ export function parseVersion(text) {
     return null;
   }
   return {
-    major: Number(m.groups?.major ?? 0),
-    minor: Number(m.groups?.minor ?? 0),
-    patch: Number(m.groups?.patch ?? 0),
+    major: Number(m.groups?.["major"] ?? 0),
+    minor: Number(m.groups?.["minor"] ?? 0),
+    patch: Number(m.groups?.["patch"] ?? 0),
   };
 }
 
@@ -284,7 +284,7 @@ export function cargoForensics({
         : `${key}：（这一格的变量表里没有它 —— 只按名字探 cargo 的那一类格在它缺席时必然落空）`,
     );
   }
-  const cargoHome = String(env.CARGO_HOME ?? "")
+  const cargoHome = String(env["CARGO_HOME"] ?? "")
     .trim()
     .replace(/^"(?<inner>.*)"$/, "$<inner>");
   if (cargoHome) {

@@ -3,7 +3,6 @@
 // 参数口径：不再有独立提示词块/生成参数卡（与参数表重复且只认硬编码键名）；按来源分块
 //（工坊对外值 vs 工作流 IO 参数）；参数名可读 —— 历史只存 pin 名，作者标签在 workflowIO.label，
 // 任务本身无快照，只能按 params.workflow 现查（resolveParamLabel）。
-
 import { asRecord, isRecord } from "~/lib/is-record";
 import { deriveReferenceImageNames } from "~/lib/history/task-card-meta";
 import {
@@ -27,7 +26,6 @@ import type { ModelTestRetryPayload, ReprintPayload } from "./model-test-retry-p
 export type { ModelTestRetryPayload, ReprintPayload } from "./model-test-retry-payload";
 
 export { isImageFilenameValue } from "~/lib/history/task-card-meta";
-
 /**
  * 参数值 → 展示文本。字符串 / 数字直接 `String()`，其余（数组 / 对象 /
  * 布尔）走 `JSON.stringify`。两种写法此前在「生成参数卡」与「参数表」
@@ -39,11 +37,9 @@ export function kvValueText(value: unknown): string {
   }
   return JSON.stringify(value);
 }
-
 function isBlank(v: unknown): boolean {
   return v === undefined || v === null || v === "";
 }
-
 /** 取 detail.params（always object，缺失时给空对象）。 */
 function paramsOf(detail: TaskDetail | null): Record<string, unknown> {
   return asRecord(detail?.params) ?? {};
@@ -51,11 +47,13 @@ function paramsOf(detail: TaskDetail | null): Record<string, unknown> {
 
 /** 取 params.workflowInputs，非数组时给空数组。 */
 export function workflowInputsOf<T extends { name: string }>(detail: TaskDetail | null): Array<T> {
-  const raw: unknown = paramsOf(detail).workflowInputs;
+  const raw: unknown = paramsOf(detail)["workflowInputs"];
   if (!Array.isArray(raw)) {
     return [];
   }
-  return raw.filter((item: unknown): item is T => isRecord(item) && typeof item.name === "string");
+  return raw.filter(
+    (item: unknown): item is T => isRecord(item) && typeof item["name"] === "string",
+  );
 }
 
 /**
@@ -63,7 +61,7 @@ export function workflowInputsOf<T extends { name: string }>(detail: TaskDetail 
  * 非字符串 / 空串时返回 `null`（调用方据此不查）。
  */
 export function taskWorkflowId(detail: TaskDetail | null): string | null {
-  const value = paramsOf(detail).workflow;
+  const value = paramsOf(detail)["workflow"];
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
@@ -75,7 +73,7 @@ export function taskWorkflowId(detail: TaskDetail | null): string | null {
 export function deriveReferenceImages(detail: TaskDetail | null): Array<string> {
   return deriveReferenceImageNames({
     params: paramsOf(detail),
-    referenceImages: detail?.referenceImages,
+    ...(detail?.referenceImages === undefined ? {} : { referenceImages: detail.referenceImages }),
   });
 }
 
@@ -375,12 +373,12 @@ export function workflowIOOfDetailFull(data: unknown): WorkflowIOMap {
   if (!isRecord(data)) {
     return {};
   }
-  const enriched = parseWorkflowIOMap(data.workflowIO);
+  const enriched = parseWorkflowIOMap(data["workflowIO"]);
   if (Object.keys(enriched).length > 0) {
     return enriched;
   }
-  const template = isRecord(data.template) ? data.template : null;
-  return parseWorkflowIOMap(template?.workflowIO);
+  const template = isRecord(data["template"]) ? data["template"] : null;
+  return parseWorkflowIOMap(template?.["workflowIO"]);
 }
 
 export function deriveWorkflowParams(
@@ -532,7 +530,7 @@ export function buildModelTestRetryPayload(args: {
   mode: string | null | undefined;
 }): ModelTestRetryPayload {
   const params = paramsOf(args.detail);
-  const workflow = params.workflow;
+  const workflow = params["workflow"];
   return {
     ...buildReprintPayload(args),
     sourceTaskId: args.detail.id,

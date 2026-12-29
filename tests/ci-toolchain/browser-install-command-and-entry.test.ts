@@ -198,7 +198,7 @@ describe("工具链自证：安装通道的注入面按结构判（那次改动�
       .map((name) => readFileSync(path.join(import.meta.dirname, name), "utf8"))
       .join("\n");
     const calls = [...self.matchAll(/installPython\(\{(?<args>[\s\S]*?)\n\s{0,6}\}\);/g)].map(
-      (m) => m.groups?.args ?? "",
+      (m) => m.groups?.["args"] ?? "",
     );
     const winCalls = calls.filter((args) => args.includes("...noExternalAction"));
     expect(winCalls.length, "没扫到 Windows 分支的调用点，判据失效了").toBeGreaterThan(1);

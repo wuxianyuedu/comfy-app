@@ -38,7 +38,7 @@ import { COMFY_JOB_TIMEOUT_MS, HISTORY_READ } from "../retry-policy";
 import { lastSegments } from "~/lib/path-display";
 import { createEmptyState, type LogEntry, type RunnerState } from "./runner-state-shape";
 
-export const CLIENT_ID = process.env.COMFY_CLIENT_ID ?? "comfy-app-web";
+export const CLIENT_ID = process.env["COMFY_CLIENT_ID"] ?? "comfy-app-web";
 
 export const MAX_CONCURRENCY = 1; // single GPU — serial execution
 
@@ -120,17 +120,17 @@ function callerLoc(): string {
     const match = /\((?<file>[^():]+):(?<line>\d+):(?<col>\d+)\)/.exec(frame);
 
     if (match) {
-      const file = lastSegments(match.groups?.file, 1) || match.groups?.file;
+      const file = lastSegments(match.groups?.["file"], 1) || match.groups?.["file"];
 
-      return `${file}:${match.groups?.line}`;
+      return `${file}:${match.groups?.["line"]}`;
     }
 
     const m2 = /at\s+(?<file>\S+):(?<line>\d+):(?<col>\d+)/.exec(frame);
 
     if (m2) {
-      const file = lastSegments(m2.groups?.file, 1) || m2.groups?.file;
+      const file = lastSegments(m2.groups?.["file"], 1) || m2.groups?.["file"];
 
-      return `${file}:${m2.groups?.line}`;
+      return `${file}:${m2.groups?.["line"]}`;
     }
 
     return "";

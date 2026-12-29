@@ -59,7 +59,7 @@ function filmTaskStatus(
     return { taskId, status: "succeeded", pending: false, url };
   }
   if (target.status === "FAILED" || target.status === "TIMEOUT") {
-    const reason = asRecord(target.params)?.videoError;
+    const reason = asRecord(target.params)?.["videoError"];
     return {
       taskId,
       status: "failed",
@@ -145,7 +145,7 @@ async function taskClipStatus(taskId: string): Promise<ShotVideoStatus> {
   }
   const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
   const first = asRecord(images[0]);
-  const url = typeof first?.localPath === "string" ? first.localPath : undefined;
+  const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
   return {
     taskId,
     status: taskStatusOf(row.status),

@@ -61,7 +61,7 @@ export async function renderVideo(
   const run =
     deps?.run ??
     (async (argv: Array<string>) => {
-      const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
+      const bin = process.env["FFMPEG_BIN"] ?? "ffmpeg";
       const cp = spawn(/* turbopackIgnore: true */ bin, argv);
       const sink = createStderrTailSink();
       cp.stderr.on("data", sink.sink);

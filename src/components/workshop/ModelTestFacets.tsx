@@ -47,9 +47,9 @@ function readStoredFacets(): ModelTreeFacets {
       return all;
     }
     return {
-      kinds: Array.isArray(parsed.kinds) ? parsed.kinds.filter(isModelTestKind) : all.kinds,
-      sources: Array.isArray(parsed.sources)
-        ? parsed.sources.filter(isModelTreeSource)
+      kinds: Array.isArray(parsed["kinds"]) ? parsed["kinds"].filter(isModelTestKind) : all.kinds,
+      sources: Array.isArray(parsed["sources"])
+        ? parsed["sources"].filter(isModelTreeSource)
         : all.sources,
     };
   } catch {

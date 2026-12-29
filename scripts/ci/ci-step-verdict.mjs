@@ -287,7 +287,7 @@ export function escapeAnnotation(text) {
  * @param {Record<string, string | undefined>} [env]
  */
 export function appendSummary(markdown, env = process.env) {
-  const path = env.GITHUB_STEP_SUMMARY;
+  const path = env["GITHUB_STEP_SUMMARY"];
   if (!path) {
     return;
   }

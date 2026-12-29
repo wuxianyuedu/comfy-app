@@ -53,7 +53,7 @@ vi.mock("../src/lib/log/event-loop-watch.server", () => ({
 vi.mock("../src/sentry.server.config", () => ({}));
 
 beforeEach(() => {
-  process.env.NEXT_RUNTIME = "nodejs";
+  process.env["NEXT_RUNTIME"] = "nodejs";
   /* 静音控制台：汇总行与失败读数走 console.*，断言时取的是 spy 本体。 */
   vi.spyOn(console, "info").mockImplementation(() => undefined);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete process.env.NEXT_RUNTIME;
+  delete process.env["NEXT_RUNTIME"];
   vi.restoreAllMocks();
 });
 
@@ -184,7 +184,7 @@ describe("instrumentation register —— 启动分支的耗时契约（ISSUE #4
 
   it("edge runtime 不进任何 Node-only 分支", async () => {
     const register = await loadRegister();
-    process.env.NEXT_RUNTIME = "edge";
+    process.env["NEXT_RUNTIME"] = "edge";
     await register();
     await flushAsync();
     expect(branchFns.migrateLegacyArtifactRoot).not.toHaveBeenCalled();

@@ -149,14 +149,14 @@ export function targetCheck({ mergeSha, sha }) {
  * @returns {{code: number, lines: string[]}} 三态退码与逐行日志
  */
 export function judgeVerdict(env) {
-  const role = envText(env.GA_ROLE);
-  const sha = envText(env.GA_CALLBACK_SHA);
-  const pr = envText(env.GA_PR_NUMBER);
-  const cnbSha = envText(env.CNB_COMMIT);
-  const mergeSha = envText(env.CNB_PULL_REQUEST_MERGE_SHA);
+  const role = envText(env["GA_ROLE"]);
+  const sha = envText(env["GA_CALLBACK_SHA"]);
+  const pr = envText(env["GA_PR_NUMBER"]);
+  const cnbSha = envText(env["CNB_COMMIT"]);
+  const mergeSha = envText(env["CNB_PULL_REQUEST_MERGE_SHA"]);
   /* #6369：本 PR 的号（平台注入）。与 `mergeSha` 同一族「PR 建上才有」的变量 ——
    * 缺席时同上，pr_check 落 match（比不了），不作恶。 */
-  const cnbPr = envText(env.CNB_PULL_REQUEST_IID);
+  const cnbPr = envText(env["CNB_PULL_REQUEST_IID"]);
   const short = sha.slice(0, 8);
   const cnbShort = cnbSha.slice(0, 8);
   const mergeShort = mergeSha.slice(0, 8);
@@ -209,7 +209,7 @@ export function judgeVerdict(env) {
     );
     return { code: JUDGE_CODE.NO_FACT, lines };
   }
-  const verdict = envText(env.GA_VERDICT).toLowerCase();
+  const verdict = envText(env["GA_VERDICT"]).toLowerCase();
   if (GREEN_VERDICTS.has(verdict)) {
     lines.push(`[ga-verdict] callback conclusion=${verdict} sha=${short} -> success`);
     return { code: JUDGE_CODE.OK, lines };

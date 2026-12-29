@@ -21,7 +21,7 @@ function jsonResponse(body: unknown, ok = true): Response {
 beforeEach(() => {
   vi.clearAllMocks();
   resetWorkshopComfyBase();
-  delete process.env.COMFYUI_BASE;
+  delete process.env["COMFYUI_BASE"];
 });
 
 describe("resolveComfyBase", () => {
@@ -42,7 +42,7 @@ describe("resolveComfyBase", () => {
   });
 
   it("非法 base 地址不做探测，原样返回", async () => {
-    process.env.COMFYUI_BASE = "not-a-url";
+    process.env["COMFYUI_BASE"] = "not-a-url";
     await expect(resolveComfyBase()).resolves.toBe("not-a-url");
     expect(probeMock).not.toHaveBeenCalled();
   });

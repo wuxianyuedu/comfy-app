@@ -198,7 +198,7 @@ export function componentTargetsOf(storyFile, source, repoRoot) {
   const dir = path.dirname(storyFile);
   const re = /from\s+"(?<specifier>[./~][^"]*)"/g;
   for (const match of source.matchAll(re)) {
-    const spec = match.groups?.specifier ?? "";
+    const spec = match.groups?.["specifier"] ?? "";
     const bases = spec.startsWith("~/")
       ? [path.join(repoRoot, "src", spec.slice(2))]
       : spec.startsWith("./") || spec.startsWith("../")

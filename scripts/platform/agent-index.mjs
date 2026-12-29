@@ -164,7 +164,7 @@ export function probeCodegraph(run = runTool) {
     /* 不是 JSON ⇒ parsed 保持 undefined，下面按「取不到读数」处理。 */
   }
   const data = isRecord(parsed) ? parsed : null;
-  if (res.code !== 0 || !data || typeof data.initialized !== "boolean") {
+  if (res.code !== 0 || !data || typeof data["initialized"] !== "boolean") {
     return {
       id: "codegraph",
       verdict: "unknown",
@@ -174,7 +174,7 @@ export function probeCodegraph(run = runTool) {
   }
   return {
     id: "codegraph",
-    verdict: data.initialized ? "ready" : "not-ready",
+    verdict: data["initialized"] ? "ready" : "not-ready",
     data,
     res,
   };
@@ -259,16 +259,16 @@ export function renderProbe(probe) {
   lines.push(`${TAG} ${probe.id}：${VERDICT_LABEL[probe.verdict]}`);
   if (probe.id === "codegraph" && probe.data) {
     const d = probe.data;
-    const index = isRecord(d.index) ? d.index : {};
+    const index = isRecord(d["index"]) ? d["index"] : {};
     lines.push(
-      `   · 版本 ${show(d.version)} · 索引目录 ${show(d.indexPath)}`,
-      `   · 上次建索引 ${show(d.lastIndexed, "（还没建过）")}`,
+      `   · 版本 ${show(d["version"])} · 索引目录 ${show(d["indexPath"])}`,
+      `   · 上次建索引 ${show(d["lastIndexed"], "（还没建过）")}`,
     );
     /* 未建索引时这几格整段缺席（读数是 null）—— 整行「（未给）」只是噪声。 */
-    if (typeof d.fileCount === "number") {
+    if (typeof d["fileCount"] === "number") {
       lines.push(
-        `   · 文件 ${show(d.fileCount)} · 节点 ${show(d.nodeCount)} · 边 ${show(d.edgeCount)}`,
-        `   · 索引状态 ${show(index.state)} · 待处理变更 ${show(d.pendingChanges)} · 建议重建 ${show(d.reindexRecommended)}`,
+        `   · 文件 ${show(d["fileCount"])} · 节点 ${show(d["nodeCount"])} · 边 ${show(d["edgeCount"])}`,
+        `   · 索引状态 ${show(index["state"])} · 待处理变更 ${show(d["pendingChanges"])} · 建议重建 ${show(d["reindexRecommended"])}`,
       );
     }
   }

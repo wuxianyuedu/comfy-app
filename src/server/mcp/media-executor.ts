@@ -6,7 +6,6 @@
  * 「提交/查询/取消」的契约。传输层由入口注入（应用内路由直调服务端函数，
  * stdio 经 HTTP 调运行中的应用）。
  */
-
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
@@ -35,7 +34,6 @@ export type RenderShotImageInput = {
   /** 走应用侧的工作流出图时使用；缺省由实现自行决定。 */
   workflowId?: string | undefined;
 };
-
 export type RenderShotImageResult = {
   error?: string;
   imageUrl?: string;

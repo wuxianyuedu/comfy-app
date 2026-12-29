@@ -4,7 +4,6 @@
  */
 /* sequential-await: TTS 任务轮询与后台回写必须按轮读取任务终态后再落库，不能并发抢跑 */
 import "server-only";
-
 import { promises as fs } from "node:fs";
 import { atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
 import path from "node:path";
@@ -51,8 +50,9 @@ function audioExtensionOf(value: string): string | undefined {
 function audioPathOfTask(resultImages: unknown): string | undefined {
   const outputs = isUnknownArray(resultImages) ? resultImages : [];
   const audio =
-    asRecord(outputs.find((item) => asRecord(item)?.mediaType === "audio")) ?? asRecord(outputs[0]);
-  const localPath = audio?.localPath;
+    asRecord(outputs.find((item) => asRecord(item)?.["mediaType"] === "audio")) ??
+    asRecord(outputs[0]);
+  const localPath = audio?.["localPath"];
   return typeof localPath === "string" && localPath !== "" ? localPath : undefined;
 }
 
@@ -358,12 +358,12 @@ function readDataUrlUpload(dataUrl: string): AudioUploadError | AudioUploadPaylo
   if (match?.groups === undefined) {
     return { error: "dataUrl 需为 audio/*;base64 形式" };
   }
-  const mime = match.groups.mime ?? "";
+  const mime = match.groups["mime"] ?? "";
   const extension = extForMime(mime) ?? undefined;
   if (extension === undefined) {
     return { error: `不支持的音频 MIME：${mime}` };
   }
-  return { bytes: Buffer.from(match.groups.data ?? "", "base64"), extension };
+  return { bytes: Buffer.from(match.groups["data"] ?? "", "base64"), extension };
 }
 
 async function readPathUpload(localPath: string): Promise<AudioUploadError | AudioUploadPayload> {

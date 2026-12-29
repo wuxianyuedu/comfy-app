@@ -35,7 +35,7 @@ const MOUNT_PORT_NAME_RE = /(?:^|\.)image[_-]?\d+$/i;
 
 function mountPortOrder(name: string): number {
   const matched = /image[_-]?(?<index>\d+)$/i.exec(name);
-  return matched === null ? Number.MAX_SAFE_INTEGER : Number(matched.groups?.index);
+  return matched === null ? Number.MAX_SAFE_INTEGER : Number(matched.groups?.["index"]);
 }
 
 /** 挂载节点按 image_0..N 规律展开出的参考图口（按序；ISSUE #4534）。

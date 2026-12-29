@@ -139,7 +139,7 @@ async function scanRoot(rawDir: string, recursive: boolean): Promise<ScannedRoot
   try {
     rootStat = await fs.promises.stat(/*turbopackIgnore: true*/ abs);
   } catch (error) {
-    const code = isRecord(error) ? error.code : undefined;
+    const code = isRecord(error) ? error["code"] : undefined;
     if (code === "ENOENT") {
       return { rawPath: rawDir, absPath: abs, exists: false, files: [] };
     }

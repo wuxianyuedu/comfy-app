@@ -422,7 +422,7 @@ describe("callChat", () => {
     expect(callAt().url).toBe("https://u/v1/chat/completions");
     const body = sentBody();
     expect(body).toMatchObject({ model: "m", top_p: 0.9 });
-    expect(body.messages).toEqual([{ role: "user", content: "问" }]);
+    expect(body["messages"]).toEqual([{ role: "user", content: "问" }]);
     expect(callAt().init.signal).toBeInstanceOf(AbortSignal);
   });
 

@@ -301,8 +301,8 @@ export async function writeContentToProduction(
   await exec.update(production).set(checked).where(eq(production.id, projectId));
   if (patch.scenes !== undefined || patch.shots !== undefined) {
     await syncProductionEntities(exec, projectId, {
-      scenes: patch.scenes,
-      shots: patch.shots,
+      ...(patch.scenes === undefined ? {} : { scenes: patch.scenes }),
+      ...(patch.shots === undefined ? {} : { shots: patch.shots }),
     });
   }
   await auditBridgeSave({

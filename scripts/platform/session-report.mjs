@@ -145,12 +145,12 @@ export function collectCommits(cwd, range) {
         continue;
       }
       files += 1;
-      ins += m.groups?.ins === "-" ? 0 : Number(m.groups?.ins);
-      del += m.groups?.del === "-" ? 0 : Number(m.groups?.del);
+      ins += m.groups?.["ins"] === "-" ? 0 : Number(m.groups?.["ins"]);
+      del += m.groups?.["del"] === "-" ? 0 : Number(m.groups?.["del"]);
     }
     /* squash 标题尾部的 `(#N)` 是本仓的落地行形状；裸 `#N`（引用，不是认领）不算 ——
      * 与 ship 关单那一条同一把尺（ISSUE #2646）。 */
-    const pr = /(?:\(#(?<prNo>\d+)\)\s*)$/.exec(subject)?.groups?.prNo ?? "";
+    const pr = /(?:\(#(?<prNo>\d+)\)\s*)$/.exec(subject)?.groups?.["prNo"] ?? "";
     out.push({ sha, subject, pr, files, ins, del });
   }
   return out;
