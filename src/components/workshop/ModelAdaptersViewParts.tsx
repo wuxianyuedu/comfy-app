@@ -102,3 +102,21 @@ export const ModelAdaptersErrorState = ({
     />
   );
 };
+
+/** 当前模型的适配存档读取失败（查询失败 ≠ 还没配置，不能拿空数组冒充）。 */
+export const ModelAdaptersArchiveErrorState = ({
+  error,
+  onRetry,
+}: {
+  error: string;
+  onRetry: () => void;
+}) => {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-40"
+      onRetry={onRetry}
+      title="适配存档读取失败"
+    />
+  );
+};
