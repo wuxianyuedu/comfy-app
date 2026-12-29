@@ -5,6 +5,7 @@ import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
+import { loadMediaQueue, mergePendingQueueFields } from "./workshop-queue-merge";
 import { NEXT_POLL_HINT, NEXT_POLL_SECONDS, POLL_INTERVAL_MS } from "./workshop-media-video-poll";
 import { shotImageGateReasonsForSession } from "./workshop-storyboard-gate";
 
@@ -99,7 +100,7 @@ export async function pollTaskBatch(
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
   const ok: Array<MediaTaskStatus> = [];
-  const pending: Array<MediaTaskStatus> = [];
+  let pending: Array<MediaTaskStatus> = [];
   const failed: Array<{ error: string; taskId: string }> = [];
   for (const id of ids) {
     const error = errors.get(id);
@@ -117,6 +118,9 @@ export async function pollTaskBatch(
           : { taskId: id, status: "pending", nextPollSeconds: NEXT_POLL_SECONDS },
       );
     }
+  }
+  if (pending.length > 0) {
+    pending = mergePendingQueueFields(pending, await loadMediaQueue(media, {}));
   }
   return {
     ok,
