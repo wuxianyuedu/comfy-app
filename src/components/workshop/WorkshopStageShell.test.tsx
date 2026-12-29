@@ -17,7 +17,7 @@ function branchUsesStageShell(code: string, branch: string): boolean {
   }
   // 分支抽成 *StageView 子组件时，外壳在组件定义里（同文件），分支切片只剩组件调用。
   const viewMatch = /<(?<name>[A-Z][A-Za-z0-9]*StageView)\b/.exec(branch);
-  const name = viewMatch?.groups?.name;
+  const name = viewMatch?.groups?.["name"];
   if (!name) {
     return false;
   }

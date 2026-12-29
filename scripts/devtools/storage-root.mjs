@@ -38,9 +38,9 @@ function parseFlags(argv) {
       flags[item.slice(2)] = argv[index + 1] ?? "";
       index += 1;
     } else if (item.startsWith("--root=")) {
-      flags.root = item.slice("--root=".length);
+      flags["root"] = item.slice("--root=".length);
     } else if (item.startsWith("--from=")) {
-      flags.from = item.slice("--from=".length);
+      flags["from"] = item.slice("--from=".length);
     } else if (item.startsWith("--app-root=")) {
       flags["app-root"] = item.slice("--app-root=".length);
     } else if (item !== "") {
@@ -61,7 +61,7 @@ function usage() {
 /** @param {string[]} argv */
 function runInit(argv) {
   const { flags, positional } = parseFlags(argv);
-  let rawRoot = flags.root ?? "";
+  let rawRoot = flags["root"] ?? "";
   for (const arg of positional) {
     rawRoot = arg;
     break;
@@ -83,15 +83,15 @@ function runInit(argv) {
  */
 async function runMigrate(argv) {
   const { flags } = parseFlags(argv);
-  if (typeof flags.root !== "string" || flags.root.trim() === "") {
+  if (typeof flags["root"] !== "string" || flags["root"].trim() === "") {
     fail(`缺少 --root 新根目录。\n${usage()}`);
     return;
   }
   const appRoot = flags["app-root"] ?? process.cwd();
   const report = await migrateStorageRoot({
     appRoot,
-    root: flags.root,
-    sourceRoot: flags.from,
+    root: flags["root"],
+    sourceRoot: flags["from"],
   });
   if (report.status === "already-migrated") {
     out(`主根已经是迁移目标：${report.root}`);

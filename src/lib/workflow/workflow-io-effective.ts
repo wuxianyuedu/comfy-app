@@ -37,47 +37,76 @@ export type EffectiveWorkflowIO = {
  *  拖进 `node:fs` 等 Node 内置，客户端组件（IO 预览）引用本模块会让
  *  Turbopack 的浏览器分块直接失败。这里只挑 `id / inputs / outputs` 三处形状，
  *  与 `LinearSourceNode` 逐字段对齐。 */
+type LinearInputNode = NonNullable<LinearSourceNode["inputs"]>[number];
+
+function asLinearInput(item: unknown): LinearInputNode | null {
+  if (!isPlainRecord(item)) {
+    return null;
+  }
+  const widget = item["widget"];
+  return {
+    ...(typeof item["link"] === "number" || item["link"] === null ? { link: item["link"] } : {}),
+    name: item["name"],
+    ...(isPlainRecord(widget)
+      ? { widget: { name: widget["name"] } }
+      : item["widget"] === null
+        ? { widget: null }
+        : {}),
+  };
+}
+
+function collectLinearInputs(value: unknown): Array<LinearInputNode> {
+  if (!isUnknownArray(value)) {
+    return [];
+  }
+  const inputs: Array<LinearInputNode> = [];
+  for (const item of value) {
+    const parsed = asLinearInput(item);
+    if (parsed !== null) {
+      inputs.push(parsed);
+    }
+  }
+  return inputs;
+}
+
+function collectLinearOutputs(value: unknown): NonNullable<LinearSourceNode["outputs"]> {
+  if (!isUnknownArray(value)) {
+    return [];
+  }
+  const outputs: NonNullable<LinearSourceNode["outputs"]> = [];
+  for (const item of value) {
+    if (isPlainRecord(item)) {
+      outputs.push({ name: item["name"] });
+    }
+  }
+  return outputs;
+}
+
+function asLinearNode(raw: unknown): LinearSourceNode | null {
+  if (!isPlainRecord(raw)) {
+    return null;
+  }
+  const id = raw["id"];
+  if (typeof id !== "number" && typeof id !== "string") {
+    return null;
+  }
+  return {
+    id,
+    inputs: collectLinearInputs(raw["inputs"]),
+    outputs: collectLinearOutputs(raw["outputs"]),
+  };
+}
+
 function asLinearNodes(value: unknown): Array<LinearSourceNode> {
   if (!isUnknownArray(value)) {
     return [];
   }
   const out: Array<LinearSourceNode> = [];
   for (const raw of value) {
-    if (!isPlainRecord(raw)) {
-      continue;
+    const parsed = asLinearNode(raw);
+    if (parsed !== null) {
+      out.push(parsed);
     }
-    const id = raw.id;
-    if (typeof id !== "number" && typeof id !== "string") {
-      continue;
-    }
-    const inputs: NonNullable<LinearSourceNode["inputs"]> = [];
-    if (isUnknownArray(raw.inputs)) {
-      for (const item of raw.inputs) {
-        if (!isPlainRecord(item)) {
-          continue;
-        }
-        const widget = item.widget;
-        inputs.push({
-          ...(typeof item.link === "number" || item.link === null ? { link: item.link } : {}),
-          name: item.name,
-          ...(isPlainRecord(widget)
-            ? { widget: { name: widget.name } }
-            : item.widget === null
-              ? { widget: null }
-              : {}),
-        });
-      }
-    }
-    const outputs: NonNullable<LinearSourceNode["outputs"]> = [];
-    if (isUnknownArray(raw.outputs)) {
-      for (const item of raw.outputs) {
-        if (!isPlainRecord(item)) {
-          continue;
-        }
-        outputs.push({ name: item.name });
-      }
-    }
-    out.push({ id, inputs, outputs });
   }
   return out;
 }
@@ -132,7 +161,7 @@ export function resolveEffectiveWorkflowIO(args: {
   if (linearData === null) {
     return { io: stored, source: "inApp" };
   }
-  const rawNodes = isPlainRecord(args.rawJson) ? asLinearNodes(args.rawJson.nodes) : [];
+  const rawNodes = isPlainRecord(args.rawJson) ? asLinearNodes(args.rawJson["nodes"]) : [];
   const mapped = buildWorkflowIOFromLinearData({
     existingIO: stored,
     linearData,

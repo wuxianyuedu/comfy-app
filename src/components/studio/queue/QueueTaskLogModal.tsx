@@ -39,7 +39,10 @@ export type QueueTaskLogTarget = {
 /** 徽标状态：流内终态 > 流内进度帧 > 打开那一刻的行状态（排队中的任务开跑、被取消、
  *  跑完，都在弹窗里直接翻面，不用等列表那边的轮询）。 */
 function resolveStatus(
-  stream: { settled: { message?: string; ok: boolean } | null; started: boolean },
+  stream: {
+    settled: { message?: string | undefined; ok: boolean } | null;
+    started: boolean;
+  },
   fallback: string,
 ): string {
   if (stream.settled !== null) {
@@ -52,7 +55,7 @@ function resolveStatus(
 function deriveLogReadouts(
   stream: {
     logs: ReadonlyArray<unknown>;
-    settled: { message?: string; ok: boolean } | null;
+    settled: { message?: string | undefined; ok: boolean } | null;
     started: boolean;
   },
   task: QueueTaskLogTarget,

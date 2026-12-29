@@ -88,115 +88,101 @@ async function probePort(_host: string, port: number): Promise<boolean> {
   return (await probeBaseOnce(comfyUiBaseUrl(port), 300)) !== null;
 }
 
-/**
- * 解析 ComfyUI 的实际 base URL，带端口自动探测。
- * 依次试：配置端口 → +1 … 到 +PROBE_RANGE。结果缓存到进程生命周期结束。
- */
-export async function resolveComfyBase(): Promise<string> {
-  if (resolvedBase !== null) {
-    return resolvedBase;
-  }
+function configuredPortOf(settings: ReturnType<typeof getSettingsSync>): number {
+  return settings.comfyuiPort && settings.comfyuiPort > 0
+    ? settings.comfyuiPort
+    : COMFYUI_DEFAULT_PORT;
+}
 
-  const settings = getSettingsSync();
-  // 连接地址固定本机（ComfyUI 由本应用按 comfyuiPath 拉起）；远程实例用
-  // 环境变量 COMFYUI_BASE 覆盖。端口以 comfyuiPort 为准（默认 8188）。
-  let url: URL;
+function resolveConfiguredUrl(settings: ReturnType<typeof getSettingsSync>): URL {
+  const configuredPort = configuredPortOf(settings);
   try {
-    url = new URL(
-      process.env.COMFYUI_BASE ??
-        comfyUiBaseUrl(
-          settings.comfyuiPort && settings.comfyuiPort > 0
-            ? settings.comfyuiPort
-            : COMFYUI_DEFAULT_PORT,
-        ),
-    );
+    return new URL(process.env["COMFYUI_BASE"] ?? comfyUiBaseUrl(configuredPort));
   } catch {
-    url = new URL(comfyUiBaseUrl(COMFYUI_DEFAULT_PORT));
+    return new URL(comfyUiBaseUrl(COMFYUI_DEFAULT_PORT));
   }
-  const host = url.hostname === "localhost" ? LOOPBACK_HOST : url.hostname;
-  const configuredPort =
-    settings.comfyuiPort && settings.comfyuiPort > 0
-      ? settings.comfyuiPort
-      : Number.parseInt(url.port, 10) || COMFYUI_DEFAULT_PORT;
+}
 
-  /* comfyuiPath 已配置：**先问进程事实**，再谈探测（ISSUE #449）。
-   *
-   * 顺序很关键：实例的端口是「进程监听出来的」而不是「试出来的」。直接从配置
-   * 路径把进程找出来、顺手读它监听的端口（一次进程表查询 + 一次端口查询），
-   * 就能同时回答「在不在跑」与「在哪个端口」——不必先探 :8188 再依次试
-   * 8189..8193，等到全落空还只能写一句「连不上」。Comfy Desktop 的实例常见
-   * 「桌面里正在跑、但端口与设置里的不一致」：旧流程会一路探偏移端口全落空，
-   * 新流程第一跳就拿到那个真实端口。
-   *
-   * 判据链本身收在 `instance-port.ts`（与 status.ts 同口径：main.py → 启动器
-   * 候选 → 环境反查），这里只管把结论翻成地址。 */
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 设置文件可能把这一格写成 null（外部 JSON）
-  const comfyuiPath = settings.comfyuiPath?.trim();
-  if (comfyuiPath) {
-    const found = await queryInstanceByPath(comfyuiPath);
-    const portBase = baseForLocalPort(found.port);
-    if (found.port !== null && portBase !== null) {
-      resolvedBase = portBase;
-      /* 终态：端口已绑定，「启动中」场次随之结束——下一次启动重新从首条开始。 */
-      resetStartingLog();
-      logger.info(
-        `[comfyui] Connected to configured instance on :${found.port} (pid=${found.pid}, via=${found.via})`,
-      );
-      return resolvedBase;
-    }
-    if (found.running) {
-      /* 进程在但端口未绑定（仍在加载）——先按配置地址返回给调用方试一次；
-       * 不要把这次「还在启动」的结论缓存住，否则 ComfyUI 稍后绑定端口 / 落在
-       * 偏移端口上时，本进程会一直沿用这个连不上的地址（见 probeComfyUi 的
-       * 按次探测口径）。
-       *
-       * 日志按场次聚合（ISSUE #4149）：状态轮询每拍都会重进本分支，逐拍一条
-       * INFO 是进度不是事件 —— 同场次首条照发（文本不变），其后每 30s 一条
-       * 带已等待时长的进度行；终态由下方的「Connected …」承担（端口绑定后
-       * 本分支不再被走到），场次随之清零。 */
-      const action = startingLogAction(found.pid);
-      if (action.kind === "first") {
-        logger.info(
-          `[comfyui] Configured instance (pid=${found.pid}, via=${found.via}) starting, port not bound yet`,
-        );
-      } else if (action.kind === "progress") {
-        logger.info(
-          `[comfyui] 已等待 ${Math.round(action.elapsedMs / 1000)}s，仍未绑定端口` +
-            `（pid=${found.pid}, via=${found.via}）`,
-        );
-      }
-      return comfyUiBaseUrl(configuredPort);
-    }
-    /* 没命中的两种含义必须分清（都是「不抛错」那一族的老结论，出处 ISSUE #344）：
-     *   · unverified（进程表查询超时 / 高负载）→ 结果不可信，正在运行的实例
-     *     绝不能因此被判「没在跑」，退回端口探测（下方公共路径）；
-     *   · 查询成功但一条候选都没命中（Comfy Desktop 实例由 standalone-env /
-     *     uv 起、命令行里未必有 main.py）→ 同样退回端口探测，由 HTTP 事实说话。
-     * 「实例在不在」由 status.ts 的进程级快照负责，本函数只回答「连得上哪个
-     * 地址」，不越权下「没在跑」的结论。 */
-    logger.warn(
-      found.unverified
-        ? `[comfyui] Process lookup failed (timeout/busy?) for ${comfyuiPath}, falling back to port probe`
-        : `[comfyui] No running instance process found for ${comfyuiPath}, falling back to port probe`,
-    );
+function resolveConfiguredPort(settings: ReturnType<typeof getSettingsSync>, url: URL): number {
+  if (settings.comfyuiPort && settings.comfyuiPort > 0) {
+    return settings.comfyuiPort;
   }
+  return Number.parseInt(url.port, 10) || COMFYUI_DEFAULT_PORT;
+}
 
-  /* 公共探测路径（拿不到进程事实时的兜底）：配置端口 → 就近偏移 → 窗口地址。
-   * 走到这里的前提是「问不到实例进程」——要么没配 comfyuiPath，要么按路径没
-   * 命中（含查询失败/不可信），要么实例确实不是这个路径起的。 */
-  if (await probePort(host, configuredPort)) {
-    resolvedBase =
-      host === LOOPBACK_HOST ? comfyUiBaseUrl(configuredPort) : `http://${host}:${configuredPort}`;
-    /* 终态：同上，端口应答即场次结束。 */
+async function resolveConfiguredInstance(
+  comfyuiPath: string,
+  configuredPort: number,
+): Promise<string | null> {
+  const found = await queryInstanceByPath(comfyuiPath);
+  const portBase = baseForLocalPort(found.port);
+  if (found.port !== null && portBase !== null) {
+    resolvedBase = portBase;
+    /* 终态：端口已绑定，「启动中」场次随之结束——下一次启动重新从首条开始。 */
     resetStartingLog();
-    logger.info(`[comfyui] Connected on configured port :${configuredPort}`);
-    return resolvedBase;
+    logger.info(
+      `[comfyui] Connected to configured instance on :${found.port} (pid=${found.pid}, via=${found.via})`,
+    );
+    return portBase;
   }
+  if (found.running) {
+    /* 进程在但端口未绑定（仍在加载）——先按配置地址返回给调用方试一次；
+     * 不要把这次「还在启动」的结论缓存住，否则 ComfyUI 稍后绑定端口 / 落在
+     * 偏移端口上时，本进程会一直沿用这个连不上的地址（见 probeComfyUi 的
+     * 按次探测口径）。
+     *
+     * 日志按场次聚合：状态轮询每拍都会重进本分支，逐拍一条
+     * INFO 是进度不是事件 —— 同场次首条照发（文本不变），其后每 30s 一条
+     * 带已等待时长的进度行；终态由下方的「Connected …」承担（端口绑定后
+     * 本分支不再被走到），场次随之清零。 */
+    const action = startingLogAction(found.pid);
+    if (action.kind === "first") {
+      logger.info(
+        `[comfyui] Configured instance (pid=${found.pid}, via=${found.via}) starting, port not bound yet`,
+      );
+    } else if (action.kind === "progress") {
+      logger.info(
+        `[comfyui] 已等待 ${Math.round(action.elapsedMs / 1000)}s，仍未绑定端口` +
+          `（pid=${found.pid}, via=${found.via}）`,
+      );
+    }
+    return comfyUiBaseUrl(configuredPort);
+  }
+  /* 没命中的两种含义必须分清（都是「不抛错」那一族的老结论）：
+   *   · unverified（进程表查询超时 / 高负载）→ 结果不可信，正在运行的实例
+   *     绝不能因此被判「没在跑」，退回端口探测（下方公共路径）；
+   *   · 查询成功但一条候选都没命中（Comfy Desktop 实例由 standalone-env /
+   *     uv 起、命令行里未必有 main.py）→ 同样退回端口探测，由 HTTP 事实说话。
+   * 「实例在不在」由 status.ts 的进程级快照负责，本函数只回答「连得上哪个
+   * 地址」，不越权下「没在跑」的结论。 */
+  logger.warn(
+    found.unverified
+      ? `[comfyui] Process lookup failed (timeout/busy?) for ${comfyuiPath}, falling back to port probe`
+      : `[comfyui] No running instance process found for ${comfyuiPath}, falling back to port probe`,
+  );
+  return null;
+}
 
+async function connectConfiguredPort(host: string, configuredPort: number): Promise<string | null> {
+  if (!(await probePort(host, configuredPort))) {
+    return null;
+  }
+  resolvedBase =
+    host === LOOPBACK_HOST ? comfyUiBaseUrl(configuredPort) : `http://${host}:${configuredPort}`;
+  /* 终态：同上，端口应答即场次结束。 */
+  resetStartingLog();
+  logger.info(`[comfyui] Connected on configured port :${configuredPort}`);
+  return resolvedBase;
+}
+
+async function probeFallbackTargets(
+  host: string,
+  configuredPort: number,
+  targets: Array<{ port: number; url: string }>,
+): Promise<string | null> {
   /* 端口探测：配置地址先试，再试就近偏移（ComfyUI 端口被占时会 +1），最后才是
    * 窗口地址。命中偏移端口要记一条 warn——但只在**第一次**发现时记：探到之后
    * `resolvedBase` 就记住了，本函数不会再走到这里。 */
-  const targets = probeTargets(configuredPort);
   for (const target of targets.slice(1)) {
     if (!(await probePort(host, target.port))) {
       continue;
@@ -213,7 +199,58 @@ export async function resolveComfyBase(): Promise<string> {
         `[comfyui] Configured port :${configuredPort} unreachable, auto-discovered ComfyUI on :${target.port}`,
       );
     }
+    return target.url;
+  }
+  return null;
+}
+
+/**
+ * 解析 ComfyUI 的实际 base URL，带端口自动探测。
+ * 依次试：配置端口 → +1 … 到 +PROBE_RANGE。结果缓存到进程生命周期结束。
+ */
+export async function resolveComfyBase(): Promise<string> {
+  if (resolvedBase !== null) {
     return resolvedBase;
+  }
+
+  const settings = getSettingsSync();
+  // 连接地址固定本机（ComfyUI 由本应用按 comfyuiPath 拉起）；远程实例用
+  // 环境变量 COMFYUI_BASE 覆盖。端口以 comfyuiPort 为准（默认 8188）。
+  const url = resolveConfiguredUrl(settings);
+  const host = url.hostname === "localhost" ? LOOPBACK_HOST : url.hostname;
+  const configuredPort = resolveConfiguredPort(settings, url);
+
+  /* comfyuiPath 已配置：**先问进程事实**，再谈探测（ISSUE #449）。
+   *
+   * 顺序很关键：实例的端口是「进程监听出来的」而不是「试出来的」。直接从配置
+   * 路径把进程找出来、顺手读它监听的端口（一次进程表查询 + 一次端口查询），
+   * 就能同时回答「在不在跑」与「在哪个端口」——不必先探 :8188 再依次试
+   * 8189..8193，等到全落空还只能写一句「连不上」。Comfy Desktop 的实例常见
+   * 「桌面里正在跑、但端口与设置里的不一致」：旧流程会一路探偏移端口全落空，
+   * 新流程第一跳就拿到那个真实端口。
+   *
+   * 判据链本身收在 `instance-port.ts`（与 status.ts 同口径：main.py → 启动器
+   * 候选 → 环境反查），这里只管把结论翻成地址。 */
+  const comfyuiPath = settings.comfyuiPath.trim();
+  if (comfyuiPath) {
+    const connected = await resolveConfiguredInstance(comfyuiPath, configuredPort);
+    if (connected !== null) {
+      return connected;
+    }
+  }
+
+  /* 公共探测路径（拿不到进程事实时的兜底）：配置端口 → 就近偏移 → 窗口地址。
+   * 走到这里的前提是「问不到实例进程」——要么没配 comfyuiPath，要么按路径没
+   * 命中（含查询失败/不可信），要么实例确实不是这个路径起的。 */
+  const configuredBase = await connectConfiguredPort(host, configuredPort);
+  if (configuredBase !== null) {
+    return configuredBase;
+  }
+
+  const targets = probeTargets(configuredPort);
+  const discovered = await probeFallbackTargets(host, configuredPort, targets);
+  if (discovered !== null) {
+    return discovered;
   }
 
   /* 全落空——注意这**不等于**「ComfyUI 没在运行」：这条链路只认识「配置地址 +
@@ -284,7 +321,7 @@ export function comfyBase(): string {
   const settings = getSettingsSync();
   const port =
     settings.comfyuiPort && settings.comfyuiPort > 0 ? settings.comfyuiPort : COMFYUI_DEFAULT_PORT;
-  const raw = process.env.COMFYUI_BASE ?? comfyUiBaseUrl(port);
+  const raw = process.env["COMFYUI_BASE"] ?? comfyUiBaseUrl(port);
   return forceIpv4Host(raw);
 }
 

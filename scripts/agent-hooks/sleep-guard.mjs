@@ -50,16 +50,16 @@ export function sleepSecondsIn(command) {
   };
   /* POSIX：sleep 后面跟一个数字（可带小数）与可选 s/m/h 后缀。 */
   for (const m of text.matchAll(/\bsleep\s+(?<value>\d+(?:\.\d+)?)(?<unit>[smh])?\b/gi)) {
-    total += unit(m.groups?.value, (m.groups?.unit ?? "s").toLowerCase());
+    total += unit(m.groups?.["value"], (m.groups?.["unit"] ?? "s").toLowerCase());
   }
   /* PowerShell：Start-Sleep -Seconds 120 / -s 3m / -Milliseconds 500。 */
   for (const m of text.matchAll(
     /Start-Sleep\s+(?:-\w+\s+)*?-(?<kind>Seconds|Milliseconds|s|ms)\s+(?<value>\d+(?:\.\d+)?)(?<unit>[smh])?/gi,
   )) {
-    const kind = (m.groups?.kind ?? "").toLowerCase();
+    const kind = (m.groups?.["kind"] ?? "").toLowerCase();
     total += unit(
-      m.groups?.value,
-      kind === "seconds" || kind === "s" ? (m.groups?.unit ?? "s").toLowerCase() : "ms",
+      m.groups?.["value"],
+      kind === "seconds" || kind === "s" ? (m.groups?.["unit"] ?? "s").toLowerCase() : "ms",
     );
   }
   return total;

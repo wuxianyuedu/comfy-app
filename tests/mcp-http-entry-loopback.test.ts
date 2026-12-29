@@ -167,7 +167,7 @@ describe("pnpm dev / start 的默认监听地址", () => {
           for (const match of src.matchAll(
             /from\s+"(?<spec>\.{1,2}\/[^"]+\.(?:mjs|cjs|ts|tsx))"/g,
           )) {
-            const spec = match.groups?.spec;
+            const spec = match.groups?.["spec"];
             if (spec !== undefined) {
               pending.push(path.resolve(path.dirname(file), spec));
             }

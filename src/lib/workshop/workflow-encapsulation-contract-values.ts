@@ -36,15 +36,15 @@ function dropNegativeWhenUnlanded(
   warnings: Array<string>,
 ): void {
   const negative = values.negativePrompt?.trim() ?? "";
-  const negativeLands = typeof resolved.negative === "string" && resolved.negative !== "";
+  const negativeLands = typeof resolved["negative"] === "string" && resolved["negative"] !== "";
   if (negativeLands) {
     return;
   }
   if (negative === "") {
-    delete out.negative;
+    delete out["negative"];
     return;
   }
-  delete out.negative;
+  delete out["negative"];
   warnings.push("工作流没有连接负向提示词端口，负面词未生效");
 }
 

@@ -9,6 +9,6 @@ import { WorkflowParamCard as BaseWorkflowParamCard } from "./WorkflowParamCard"
 type Props = ComponentProps<typeof BaseWorkflowParamCard>;
 
 export const WorkflowParamCard = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseWorkflowParamCard {...cleaned} />;
 };

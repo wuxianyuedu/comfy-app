@@ -40,11 +40,29 @@ export type UpdateRemapResult = {
 
 /** 节点 id 的归一（RAW 里是数字，容错处理其它形状；归不出给空串 = 跳过）。 */
 function nodeIdOf(node: Record<string, unknown>): string {
-  const id = node.id;
+  const id = node["id"];
   if (typeof id === "string") {
     return id;
   }
   return typeof id === "number" ? String(id) : "";
+}
+
+function collectNodeInputPorts(nodeId: string, rawInputs: unknown, ports: Set<string>): void {
+  for (const input of Array.isArray(rawInputs) ? rawInputs : []) {
+    if (!isRecord(input) || typeof input["name"] !== "string" || input["name"] === "") {
+      continue;
+    }
+    ports.add(`${nodeId}::${"widget" in input ? "widget" : "param"}::${input["name"]}`);
+  }
+}
+
+function collectNodeOutputPorts(nodeId: string, rawOutputs: unknown, ports: Set<string>): void {
+  for (const output of Array.isArray(rawOutputs) ? rawOutputs : []) {
+    if (!isRecord(output) || typeof output["name"] !== "string" || output["name"] === "") {
+      continue;
+    }
+    ports.add(`${nodeId}::output::${output["name"]}`);
+  }
 }
 
 /** 从 RAW 图里收集「结构上存在」的端口 ioKey 集合（顶层节点）。 */
@@ -53,7 +71,7 @@ export function collectRawPorts(rawJson: unknown): Set<string> {
   if (!isRecord(rawJson)) {
     return ports;
   }
-  const nodes = Array.isArray(rawJson.nodes) ? rawJson.nodes : [];
+  const nodes = Array.isArray(rawJson["nodes"]) ? rawJson["nodes"] : [];
   for (const node of nodes) {
     if (!isRecord(node)) {
       continue;
@@ -62,18 +80,8 @@ export function collectRawPorts(rawJson: unknown): Set<string> {
     if (nodeId === "") {
       continue;
     }
-    for (const input of Array.isArray(node.inputs) ? node.inputs : []) {
-      if (!isRecord(input) || typeof input.name !== "string" || input.name === "") {
-        continue;
-      }
-      ports.add(`${nodeId}::${"widget" in input ? "widget" : "param"}::${input.name}`);
-    }
-    for (const output of Array.isArray(node.outputs) ? node.outputs : []) {
-      if (!isRecord(output) || typeof output.name !== "string" || output.name === "") {
-        continue;
-      }
-      ports.add(`${nodeId}::output::${output.name}`);
-    }
+    collectNodeInputPorts(nodeId, node["inputs"], ports);
+    collectNodeOutputPorts(nodeId, node["outputs"], ports);
   }
   return ports;
 }
@@ -84,7 +92,7 @@ function collectTopLevelNodeIds(rawJson: unknown): Set<string> {
   if (!isRecord(rawJson)) {
     return ids;
   }
-  const nodes = Array.isArray(rawJson.nodes) ? rawJson.nodes : [];
+  const nodes = Array.isArray(rawJson["nodes"]) ? rawJson["nodes"] : [];
   for (const node of nodes) {
     if (!isRecord(node)) {
       continue;
@@ -172,8 +180,8 @@ export function remapForUpdate(args: {
    * 不含任何图连线，不参与断线摘除 —— 整列原样透传（存量旧键由读取端忽略）。
    * 其余历史键同样原样透传。 */
   const base = isRecord(args.paramMap) ? { ...args.paramMap } : {};
-  base.source = remapModeNamespace(base.source, oldNodeIds, newPorts, broken);
-  base.output = remapModeNamespace(base.output, oldNodeIds, newPorts, broken);
+  base["source"] = remapModeNamespace(base["source"], oldNodeIds, newPorts, broken);
+  base["output"] = remapModeNamespace(base["output"], oldNodeIds, newPorts, broken);
 
   /* workflowIO：逐口编辑按 ioKey 存活保留，新图里消失的摘掉并计数。 */
   let workflowIO = args.workflowIO;

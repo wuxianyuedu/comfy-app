@@ -163,7 +163,7 @@ export function useWorkflowPersistence({
         ...node,
         data: {
           ...node.data,
-          assignedRole: assignedRoleOf(paramMap, node.data.nodeId),
+          assignedRole: assignedRoleOf(paramMap, node.data["nodeId"]),
         },
       })),
     );
@@ -230,68 +230,103 @@ export function useWorkflowPersistence({
       if (!detail) {
         return;
       }
-      const x = Math.round(node.position.x);
-      /* 锚点反转：wfNode / wfSubgraph 的 `position.y` 是**卡片**（标题栏）顶点，卡片体在
-       *  其下 `NODE_TITLE_H`(30px) 处；磁盘 `positions[id]` 必须保持 ComfyUI 的卡片体顶点
-       *  约定，故落盘前**加上** NODE_TITLE_H（bodyTop = cardTop + 30）。无标题备注、wfGroup
-       *  与 wfIoPort 没有标题栏，`position` 本就等于 ComfyUI 左上角；带标题的备注见下一分支。 */
-      const back =
-        node.type !== undefined && node.type !== "" ? (NODE_TITLE_ANCHOR[node.type] ?? 0) : 0;
-      const y = Math.round(node.position.y + back);
-      if (node.id.startsWith("note:")) {
-        const noteId = node.id.replace(/^note:/, "");
-        /* 与 wfNode / wfSubgraph 同一套锚点约定：带标题备注的 `position.y` 是**卡片**（标题栏）
-         *  顶点，卡片体在其下 NODE_TITLE_H 处；磁盘 `pos` 保持 ComfyUI 卡片体顶点约定，故
-         *  落盘前**加上** NODE_TITLE_H。无标题备注无标题栏，无需反转。 */
-        const noteMeta = (detail.notes ?? []).find((nn) => String(nn.id) === noteId);
-        const noteHasTitle = noteMeta ? !!extractNoteTitle(noteMeta.text, noteMeta.title) : false;
-        const noteY = Math.round(node.position.y + (noteHasTitle ? NODE_TITLE_H : 0));
-        setDetail((prev) =>
-          prev
-            ? {
-                ...prev,
-                notes: (prev.notes ?? []).map((note) =>
-                  note.id === noteId ? { ...note, pos: [x, noteY] } : note,
-                ),
-              }
-            : prev,
-        );
-        savePatch.mutate(
-          {
-            id: workflowId,
-            notes: [{ id: noteId, pos: [x, noteY] }],
-          },
-          { onError: reportPositionSaveFailure },
-        );
-      } else {
-        /* 图节点拖拽统一写回 detail.positions（覆盖 ComfyUI 原始布局）。子图视图的节点 id 是
-         *  **裸内部 id**，`positions` 列存 `宿主:内部` 拼接键（`runtimeNodeId` 即该约定的实现，
-         *  预览 / 运行链路同用）。不拼前缀会各写各的键：子图拖拽落到 `1670`、顶层只认 `4:1670`，
-         *  两套布局互不可见，下钻回来裸键还会被当成「已保存坐标」盖掉真实位置。 */
-        const nodeId = runtimeNodeId({ nodeId: node.id, hostNodeId });
-        setDetail((prev) =>
-          prev
-            ? {
-                ...prev,
-                positions: { ...prev.positions, [nodeId]: [x, y] },
-              }
-            : prev,
-        );
-        /* 一律走 `merge: true` 的单键合并：`positions` 是一张混装多套
-         *  id 命名空间（顶层裸 id / 子图拼接键 / `grp:bpin:*` 导轨）的平表，
-         *  顶层默认的 REPLACE 会把其它命名空间的坐标整片清掉。 */
-        savePatch.mutate(
-          {
-            id: workflowId,
-            positions: { [nodeId]: [x, y] },
-            mergePositions: true,
-          },
-          { onError: reportPositionSaveFailure },
-        );
-      }
+      persistNodeDrag({
+        detail,
+        node,
+        hostNodeId,
+        workflowId,
+        setDetail,
+        savePatch,
+        onError: reportPositionSaveFailure,
+      });
     },
     [detail, setDetail, workflowId, savePatch, hostNodeId, reportPositionSaveFailure],
   );
 
   return { resetLayout, handleSave, onNodeDragStop };
+}
+
+type PersistNodeDragArgs = {
+  detail: WorkflowDetail;
+  hostNodeId: string;
+  node: Node;
+  onError: (err: unknown) => void;
+  savePatch: WorkflowSaver;
+  setDetail: Dispatch<SetStateAction<WorkflowDetail | null>>;
+  workflowId: string;
+};
+
+/* 用户拖完节点后落盘位置：备注（`note:<id>`）经 `notes` PATCH 写回 rawJson 的 pos 并
+ *  镜像本地 detail（免得下次渲染回弹）；真实图节点经 `positions` PATCH 写入并镜像；
+ *  边界钉住的分组（`grp:bpin:inputs|outputs`）把分组矩形写进 `positions`，子节点带
+ *  parentId + extent:"parent" 随分组移动故只落父级。单个 `bpin:*` 不可拖（布局阶段
+ *  draggable:false），分支永不触发。写盘 fire-and-forget，**不得**触发 detail 重拉否则画布闪一下；锚点换算见下方。 */
+function persistNodeDrag({
+  detail,
+  node,
+  hostNodeId,
+  workflowId,
+  setDetail,
+  savePatch,
+  onError,
+}: PersistNodeDragArgs): void {
+  const x = Math.round(node.position.x);
+  /* 锚点反转：wfNode / wfSubgraph 的 `position.y` 是**卡片**（标题栏）顶点，卡片体在
+   *  其下 `NODE_TITLE_H`(30px) 处；磁盘 `positions[id]` 必须保持 ComfyUI 的卡片体顶点
+   *  约定，故落盘前**加上** NODE_TITLE_H（bodyTop = cardTop + 30）。无标题备注、wfGroup
+   *  与 wfIoPort 没有标题栏，`position` 本就等于 ComfyUI 左上角；带标题的备注见下一分支。 */
+  const back =
+    node.type !== undefined && node.type !== "" ? (NODE_TITLE_ANCHOR[node.type] ?? 0) : 0;
+  const y = Math.round(node.position.y + back);
+  if (node.id.startsWith("note:")) {
+    const noteId = node.id.replace(/^note:/, "");
+    /* 与 wfNode / wfSubgraph 同一套锚点约定：带标题备注的 `position.y` 是**卡片**（标题栏）
+     *  顶点，卡片体在其下 NODE_TITLE_H 处；磁盘 `pos` 保持 ComfyUI 卡片体顶点约定，故
+     *  落盘前**加上** NODE_TITLE_H。无标题备注无标题栏，无需反转。 */
+    const noteMeta = (detail.notes ?? []).find((nn) => String(nn.id) === noteId);
+    const noteHasTitle = noteMeta ? !!extractNoteTitle(noteMeta.text, noteMeta.title) : false;
+    const noteY = Math.round(node.position.y + (noteHasTitle ? NODE_TITLE_H : 0));
+    setDetail((prev) =>
+      prev
+        ? {
+            ...prev,
+            notes: (prev.notes ?? []).map((note) =>
+              note.id === noteId ? { ...note, pos: [x, noteY] } : note,
+            ),
+          }
+        : prev,
+    );
+    savePatch.mutate(
+      {
+        id: workflowId,
+        notes: [{ id: noteId, pos: [x, noteY] }],
+      },
+      { onError },
+    );
+  } else {
+    /* 图节点拖拽统一写回 detail.positions（覆盖 ComfyUI 原始布局）。子图视图的节点 id 是
+     *  **裸内部 id**，`positions` 列存 `宿主:内部` 拼接键（`runtimeNodeId` 即该约定的实现，
+     *  预览 / 运行链路同用）。不拼前缀会各写各的键：子图拖拽落到 `1670`、顶层只认 `4:1670`，
+     *  两套布局互不可见，下钻回来裸键还会被当成「已保存坐标」盖掉真实位置。 */
+    const nodeId = runtimeNodeId({ nodeId: node.id, hostNodeId });
+    setDetail((prev) =>
+      prev
+        ? {
+            ...prev,
+            positions: { ...prev.positions, [nodeId]: [x, y] },
+          }
+        : prev,
+    );
+    /* 一律走 `merge: true` 的单键合并：`positions` 是一张混装多套
+     *  id 命名空间（顶层裸 id / 子图拼接键 / `grp:bpin:*` 导轨）的平表，
+     *  顶层默认的 REPLACE 会把其它命名空间的坐标整片清掉。 */
+    savePatch.mutate(
+      {
+        id: workflowId,
+        positions: { [nodeId]: [x, y] },
+        mergePositions: true,
+      },
+      { onError },
+    );
+  }
 }

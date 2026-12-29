@@ -34,7 +34,7 @@ const result = spawnSync(process.execPath, [entry, ...process.argv.slice(2)], {
   stdio: "inherit",
   env: {
     ...process.env,
-    SKIP_ENV_VALIDATION: process.env.SKIP_ENV_VALIDATION ?? "1",
+    SKIP_ENV_VALIDATION: process.env["SKIP_ENV_VALIDATION"] ?? "1",
   },
 });
 

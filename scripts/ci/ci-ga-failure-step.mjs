@@ -74,7 +74,7 @@ function collectRuns(lines) {
   lines.forEach((line, index) => {
     const m = /^\s*##\[group\]Run\s+(?<command>.+)$/.exec(line);
     if (m) {
-      const header = String(m.groups?.command ?? "").trim();
+      const header = String(m.groups?.["command"] ?? "").trim();
       runs.push({ command: stepCommandAt(lines, index, header), index, line: index + 1 });
     }
   });

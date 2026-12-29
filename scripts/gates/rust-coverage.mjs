@@ -70,11 +70,11 @@ export function parseCoverageSummary(json) {
   if (!isRecord(json)) {
     return null;
   }
-  const data = json.data;
+  const data = json["data"];
   if (!Array.isArray(data) || data.length === 0 || !isRecord(data[0])) {
     return null;
   }
-  const totals = data[0].totals;
+  const totals = data[0]["totals"];
   if (!isRecord(totals)) {
     return null;
   }
@@ -84,7 +84,7 @@ export function parseCoverageSummary(json) {
     if (!isRecord(entry)) {
       return null;
     }
-    const value = entry.percent;
+    const value = entry["percent"];
     return typeof value === "number" ? Math.round(value * 100) / 100 : null;
   };
   const summary = {

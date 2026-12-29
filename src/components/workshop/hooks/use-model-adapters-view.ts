@@ -106,10 +106,10 @@ export function useModelAdaptersView() {
         const rec = isRecord(parsed) ? parsed : null;
         const rawAdapters = Array.isArray(parsed)
           ? parsed
-          : Array.isArray(rec?.adapters)
-            ? rec.adapters
-            : Array.isArray(rec?.models)
-              ? pickFirstAdapters(rec.models)
+          : Array.isArray(rec?.["adapters"])
+            ? rec["adapters"]
+            : Array.isArray(rec?.["models"])
+              ? pickFirstAdapters(rec["models"])
               : null;
         const next = parseRemoteModeAdapters(rawAdapters);
         const baseByMode = new Map(draft.map((a) => [a.mode, a]));

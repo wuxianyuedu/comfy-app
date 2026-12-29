@@ -39,13 +39,13 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -191,9 +191,9 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("DB_SCHEMA_STALE");
-    expect(data.error).toBe("no such table: scene");
-    expect(String(data.error)).not.toMatch(/insert into|params:|Failed query|sess_1/i);
+    expect(data["code"]).toBe("DB_SCHEMA_STALE");
+    expect(data["error"]).toBe("no such table: scene");
+    expect(String(data["error"])).not.toMatch(/insert into|params:|Failed query|sess_1/i);
     expect(log.error).toHaveBeenCalledTimes(1);
     const call = log.error.mock.calls.at(0);
     expect(call?.[0]).toMatchObject({
@@ -215,7 +215,7 @@ describe("工坊 MCP 工具错误出口", () => {
       arguments: { sessionId: "sess_1", markdown: "# 剧本" },
     });
     expect(blocked.isError).toBe(true);
-    expect(jsonOf(blocked).code).toBe("DB_SCHEMA_STALE");
+    expect(jsonOf(blocked)["code"]).toBe("DB_SCHEMA_STALE");
     expect(orchestrator.setScript).not.toHaveBeenCalled();
 
     orchestrator.generateScript.mockRejectedValueOnce(
@@ -227,8 +227,8 @@ describe("工坊 MCP 工具错误出口", () => {
       arguments: { sessionId: "sess_1" },
     });
     expect(llm.isError).toBe(true);
-    expect(jsonOf(llm).code).toBe("LLM_NOT_CONFIGURED");
-    expect(jsonOf(llm).error).toContain("尚未配置生效模型");
+    expect(jsonOf(llm)["code"]).toBe("LLM_NOT_CONFIGURED");
+    expect(jsonOf(llm)["error"]).toContain("尚未配置生效模型");
   });
 
   it("get_session 不存在时回 JSON 信封（NOT_FOUND + error），而不是裸文本", async () => {
@@ -239,8 +239,8 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("NOT_FOUND");
-    expect(String(data.error)).toContain("sess_missing");
+    expect(data["code"]).toBe("NOT_FOUND");
+    expect(String(data["error"])).toContain("sess_missing");
   });
 
   it("提取失败带 logPointer 时 MCP 信封给出 extractionLog 指针与截断文案", async () => {
@@ -257,9 +257,9 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.extractionLog).toBe(pointer);
-    expect(String(data.error)).toContain("截断");
-    expect(String(data.error)).toContain(pointer);
+    expect(data["extractionLog"]).toBe(pointer);
+    expect(String(data["error"])).toContain("截断");
+    expect(String(data["error"])).toContain(pointer);
   });
 
   it("媒体 failed 载荷保留原字段与原文并统一 isError / code", async () => {
@@ -285,9 +285,9 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(bad.isError).toBe(true);
     const badData = jsonOf(bad);
-    expect(badData.status).toBe("failed");
-    expect(badData.error).toBe("工坊生图需要有效的 shotId 或 characterId");
-    expect(badData.code).toBe("VALIDATION");
+    expect(badData["status"]).toBe("failed");
+    expect(badData["error"]).toBe("工坊生图需要有效的 shotId 或 characterId");
+    expect(badData["code"]).toBe("VALIDATION");
 
     const polled = await client.callTool({
       name: "workshop_poll_task",
@@ -295,10 +295,10 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(polled.isError).toBe(true);
     const pollData = jsonOf(polled);
-    expect(pollData.status).toBe("failed");
-    expect(pollData.taskId).toBe("t-fail");
-    expect(pollData.error).toBe("出图失败：显存不足");
-    expect(pollData.code).toBe("EXECUTION_FAILED");
+    expect(pollData["status"]).toBe("failed");
+    expect(pollData["taskId"]).toBe("t-fail");
+    expect(pollData["error"]).toBe("出图失败：显存不足");
+    expect(pollData["code"]).toBe("EXECUTION_FAILED");
   });
 
   it("批量视频失败逐项保留执行器原始错误，并置 isError / 顶层 code", async () => {
@@ -321,9 +321,9 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.error).toBe("显存不足（执行器原文）");
-    expect(data.failed).toEqual([{ shotId: "s1", error: "显存不足（执行器原文）" }]);
-    expect(data.code).toBe("EXECUTION_FAILED");
+    expect(data["error"]).toBe("显存不足（执行器原文）");
+    expect(data["failed"]).toEqual([{ shotId: "s1", error: "显存不足（执行器原文）" }]);
+    expect(data["code"]).toBe("EXECUTION_FAILED");
   });
 
   it("取消失败回传原因并统一 isError", async () => {
@@ -339,8 +339,8 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.cancelled).toBe(false);
-    expect(data.error).toBe("取消任务：底层取消原因");
+    expect(data["cancelled"]).toBe(false);
+    expect(data["error"]).toBe("取消任务：底层取消原因");
   });
 
   it("codefilm ok:false 保留 issues / filmId 等原字段，补 NOT_FOUND 与 isError", async () => {
@@ -351,11 +351,11 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.ok).toBe(false);
-    expect(data.filmId).toBe("missing-film");
-    expect(data.issues).toEqual([]);
-    expect(data.code).toBe("NOT_FOUND");
-    expect(data.error).toBe("代码成片执行失败：代码成片不存在");
+    expect(data["ok"]).toBe(false);
+    expect(data["filmId"]).toBe("missing-film");
+    expect(data["issues"]).toEqual([]);
+    expect(data["code"]).toBe("NOT_FOUND");
+    expect(data["error"]).toBe("代码成片执行失败：代码成片不存在");
   });
 
   it("SDK 入参校验失败也回 JSON + VALIDATION，而不是裸 SDK 文本", async () => {
@@ -366,8 +366,8 @@ describe("工坊 MCP 工具错误出口", () => {
     });
     expect(result.isError).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("VALIDATION");
-    expect(String(data.error)).toContain("Input validation error");
+    expect(data["code"]).toBe("VALIDATION");
+    expect(String(data["error"])).toContain("Input validation error");
     expect(log.error).toHaveBeenCalled();
   });
 });

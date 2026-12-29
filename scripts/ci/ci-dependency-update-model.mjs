@@ -264,7 +264,7 @@ export function candidateRows(candidates) {
 
 /**
  * PR 正文。读数优先：每一格都带「怎么复现这条读数」的命令。
- * @param {{group: UpdateGroup, date: string, ghRepo?: string, runUrl?: string}} input 入参
+ * @param {{group: UpdateGroup, date: string, ghRepo?: string | undefined, runUrl?: string | undefined}} input 入参
  * @returns {string}
  */
 export function prBody(input) {
@@ -301,7 +301,7 @@ export function prBody(input) {
 
 /**
  * 「没能开 PR」那条单的正文（内置 token 的落点）。
- * @param {{reasons: string[], runUrl?: string}} input 缺席原因
+ * @param {{reasons: string[], runUrl?: string | undefined}} input 缺席原因
  * @returns {string}
  */
 export function blockedIssueBody(input) {

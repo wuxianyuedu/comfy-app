@@ -146,6 +146,10 @@ export const NO_STORY_REASON = new Map([
     "json-viewer-parts.ts",
     "JsonViewer 的搜索 / 高亮纯 DOM 辅助与 props 类型（自 json-viewer.tsx 拆出的实现分片）：入口由 json-viewer.stories.tsx 渲染，行为判据在 json-viewer.test.tsx，单独 story 只会摆一份无界面的辅助函数",
   ],
+  [
+    "json-viewer-toolbar.tsx",
+    "JsonViewer 的顶栏与搜索条（自 json-viewer.tsx 拆出的子组件）：入口由 json-viewer.stories.tsx 渲染，行为判据在 json-viewer.test.tsx，单独 story 会重复同一套数据与搜索交互",
+  ],
 ]);
 
 /**

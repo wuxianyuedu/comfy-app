@@ -3,7 +3,12 @@ import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
-import { taskRepository, workflowModelTagRepository } from "~/lib/core/repository";
+import {
+  taskRepository,
+  workflowModelTagRepository,
+  type TaskCardRow,
+} from "~/lib/core/repository";
+import type { TaskImage } from "~/server/db/schema";
 import { logger } from "~/lib/core/logger";
 import { errorMessage, errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
@@ -47,6 +52,88 @@ function inferMediaType(
     return "audio";
   }
   return "image";
+}
+
+type TaskListRow = TaskCardRow & { images: Array<TaskImage> };
+
+function resolveTaskCardVideoPath(images: TaskListRow["images"]): string | null {
+  /* 视频落点只有服务端答得了：封面（`images[0]`）通常是预览图，成片不在首位（执行侧
+   * 「先 images 后 videos」）。判据按磁盘事实：扩展名（`isVideo`）**或**产物子表 `mediaType`
+   * —— 后者管住「落盘名不带视频扩展名、但记了是视频」那档，只看扩展名会漏成 `null`。 */
+  return (
+    images.find((image) => isVideo(image.localPath) || image.mediaType === "video")?.localPath ??
+    null
+  );
+}
+
+function resolveTaskCardMedia(images: TaskListRow["images"]) {
+  const coverRow = images[0];
+  return {
+    cover: coverRow?.localPath ?? null,
+    coverMediaType: coverRow?.mediaType ?? null,
+    coverWidth: coverRow?.width ?? null,
+    coverHeight: coverRow?.height ?? null,
+    outputCount: images.length,
+    videoPath: resolveTaskCardVideoPath(images),
+  };
+}
+
+function resolveQueuePosition(
+  taskId: string,
+  status: TaskListRow["status"],
+  queuedPositions: Map<string, number>,
+): number | null {
+  return status === "QUEUED" ? (queuedPositions.get(taskId) ?? null) : null;
+}
+
+function buildTaskCard(
+  task: TaskListRow,
+  modelNameByTemplate: Map<string, string>,
+  queuedPositions: Map<string, number>,
+) {
+  const p = asRecord(task.params) ?? {};
+  /* 卡片「一眼可见」的三项元数据（用户反馈）：参考图 / 尺寸 / 视频时长。
+   * 与详情弹窗共用 `task-card-meta` 同一份派生，列表不再只给提示词和封面。 */
+  const referenceImages = deriveReferenceImageNames({
+    params: task.params,
+    referenceImages: task.referenceImages,
+    /* 单图生视频的输入图落在 `firstFrame`（VideoStudio.tsx），
+       历史卡片要把它当参考图显示。 */
+    includeFrames: true,
+  });
+  const sizeText = deriveSizeText(task.params);
+  const durationText = deriveDurationText(task.params);
+  const checkpoint = typeof p["checkpoint"] === "string" ? p["checkpoint"] : null;
+  const templateId = typeof p["workflow"] === "string" ? p["workflow"] : null;
+  const media = resolveTaskCardMedia(task.images);
+  return {
+    id: task.id,
+    type: task.type,
+    workflowName: task.workflowName,
+    modelName: templateId === null ? null : (modelNameByTemplate.get(templateId) ?? null),
+    status: task.status,
+    prompt: task.prompt,
+    createdAt: task.createdAt,
+    /* 最近活动时刻：终态任务的 finishedAt 才是「刚跑完」的时间，
+     * 只有提交时刻会停在几小时前。claimedAt 供老行 / 中断行回落。 */
+    finishedAt: task.finishedAt ?? null,
+    claimedAt: task.claimedAt ?? null,
+    /* 完整队列位次：来自全表 QUEUED 排序，不随列表分页或筛选重编号。 */
+    queuePosition: resolveQueuePosition(task.id, task.status, queuedPositions),
+    cover: media.cover,
+    coverHeight: media.coverHeight,
+    coverWidth: media.coverWidth,
+    outputCount: media.outputCount,
+    checkpoint,
+    referenceImages,
+    sizeText,
+    durationText,
+    mediaType: inferMediaType(media.cover, media.coverMediaType, task.type),
+    videoPath: media.videoPath,
+    projectId: task.projectId ?? null,
+    progress: task.progress,
+    error: task.error ?? null,
+  };
 }
 
 export const taskRouter = createTRPCRouter({
@@ -130,73 +217,13 @@ export const taskRouter = createTRPCRouter({
         const templateIds = [
           ...new Set(
             tasks
-              .map((t) => asRecord(t.params)?.workflow)
+              .map((t) => asRecord(t.params)?.["workflow"])
               .filter((id): id is string => typeof id === "string" && id !== ""),
           ),
         ];
         const tagRows = await workflowModelTagRepository.getTemplateTagRows(templateIds);
         const modelNameByTemplate = new Map(tagRows.map((row) => [row.templateId, row.name]));
-        return tasks.map((task) => {
-          const p = asRecord(task.params) ?? {};
-          /* 卡片「一眼可见」的三项元数据（用户反馈）：参考图 / 尺寸 / 视频时长。
-           * 与详情弹窗共用 `task-card-meta` 同一份派生，列表不再只给提示词和封面。 */
-          const referenceImages = deriveReferenceImageNames({
-            params: task.params,
-            referenceImages: task.referenceImages,
-            /* 单图生视频的输入图落在 `firstFrame`（VideoStudio.tsx），
-               历史卡片要把它当参考图显示（#5615）。 */
-            includeFrames: true,
-          });
-          const sizeText = deriveSizeText(task.params);
-          const durationText = deriveDurationText(task.params);
-          const checkpoint = typeof p.checkpoint === "string" ? p.checkpoint : null;
-          const templateId = typeof p.workflow === "string" ? p.workflow : null;
-          const coverRow = task.images[0];
-          const cover = coverRow?.localPath ?? null;
-          const coverMediaType = coverRow?.mediaType ?? null;
-          /* 封面的实际像素：产物行本来就落 `width` / `height`（`finalizeSuccessWithImages`
-           * 写进去的），列表已装载该关系 ⇒ 不新增查询。卡片优先读这一份，读不到
-           * （老行 / 非图像类存 null）才退回前端解码探针。 */
-          const coverWidth = coverRow?.width ?? null;
-          const coverHeight = coverRow?.height ?? null;
-          /* 产物数量（#5702）：task.images 已随列表一起装载，只投影行数，
-           * 不新增查询；单产物卡片不加角标，多产物才显示。 */
-          const outputCount = task.images.length;
-          /* 视频落点只有服务端答得了：封面（`images[0]`）通常是预览图，成片不在首位（执行侧
-           * 「先 images 后 videos」）。判据按磁盘事实：扩展名（`isVideo`）**或**产物子表 `mediaType`
-           * —— 后者管住「落盘名不带视频扩展名、但记了是视频」那档，只看扩展名会漏成 `null`。 */
-          const videoPath =
-            task.images.find((image) => isVideo(image.localPath) || image.mediaType === "video")
-              ?.localPath ?? null;
-          return {
-            id: task.id,
-            type: task.type,
-            workflowName: task.workflowName,
-            modelName: templateId === null ? null : (modelNameByTemplate.get(templateId) ?? null),
-            status: task.status,
-            prompt: task.prompt,
-            createdAt: task.createdAt,
-            /* 最近活动时刻（#5076）：终态任务的 finishedAt 才是「刚跑完」的时间，
-             * 只有提交时刻会停在几小时前。claimedAt 供老行 / 中断行回落。 */
-            finishedAt: task.finishedAt ?? null,
-            claimedAt: task.claimedAt ?? null,
-            /* 完整队列位次（#5045）：来自全表 QUEUED 排序，不随列表分页或筛选重编号。 */
-            queuePosition: task.status === "QUEUED" ? (queuedPositions.get(task.id) ?? null) : null,
-            cover,
-            coverHeight,
-            coverWidth,
-            outputCount,
-            checkpoint,
-            referenceImages,
-            sizeText,
-            durationText,
-            mediaType: inferMediaType(cover, coverMediaType, task.type),
-            videoPath,
-            projectId: task.projectId ?? null,
-            progress: task.progress,
-            error: task.error ?? null,
-          };
-        });
+        return tasks.map((task) => buildTaskCard(task, modelNameByTemplate, queuedPositions));
       };
 
       /* hasMore 的语义（#4044）：「这一页之外还可能有更多」——只要扫描没有
@@ -288,7 +315,7 @@ export const taskRouter = createTRPCRouter({
     /* 模型名（ISSUE #4855，与 list 同一口径）：任务行不存模型，工作流上挂的
      * 模型标签才是权威来源 —— 详情弹窗头部要与历史列表卡显示同一个名字。
      * 没挂标签 / 模板引用缺失时如实给 null，前端回落工作流名。 */
-    const workflowId = asRecord(task.params)?.workflow;
+    const workflowId = asRecord(task.params)?.["workflow"];
     const templateId = typeof workflowId === "string" && workflowId !== "" ? workflowId : null;
     const tagRows =
       templateId === null ? [] : await workflowModelTagRepository.getTemplateTagRows([templateId]);
@@ -454,9 +481,9 @@ export const taskRouter = createTRPCRouter({
      * （损坏行按缺省回落，不再把垃圾值原样透传）。 */
     const snap = asRecord(task.workflowSnapshot);
     return {
-      workflow: snap?.workflow ?? null,
-      source: typeof snap?.source === "string" ? snap.source : null,
-      capturedAt: typeof snap?.capturedAt === "string" ? snap.capturedAt : null,
+      workflow: snap?.["workflow"] ?? null,
+      source: typeof snap?.["source"] === "string" ? snap["source"] : null,
+      capturedAt: typeof snap?.["capturedAt"] === "string" ? snap["capturedAt"] : null,
     };
   }),
 

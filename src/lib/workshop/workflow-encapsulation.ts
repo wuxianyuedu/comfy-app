@@ -176,7 +176,7 @@ function assertReferenceCapacity(args: {
   effectiveValues: WorkshopExposedValues;
   entries: ReadonlyArray<{ cls: string; id: string }>;
   identityReferenceCount: number;
-  mountReferenceCapacity?: number;
+  mountReferenceCapacity?: number | undefined;
 }): { hasReferencePort: boolean; identityCount: number; referenceCapacity: number } {
   const refs = args.effectiveValues.referenceImages ?? [];
   const refSlotCount = args.entries.filter((entry) => entry.cls === "reference-image").length;
@@ -297,7 +297,7 @@ export function buildEncapsulatedInputs(args: {
   identityReferenceCount?: number;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
-  mountReferenceCapacity?: number;
+  mountReferenceCapacity?: number | undefined;
   paramMap: unknown;
   table?: SizePresetTable;
   values: WorkshopExposedValues;

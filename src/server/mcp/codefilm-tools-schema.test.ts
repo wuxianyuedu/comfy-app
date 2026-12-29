@@ -38,7 +38,7 @@ function toolByName(tools: Array<{ inputSchema?: unknown; name: string }>, name:
 
 function propSchema(tool: { inputSchema?: unknown }, prop: string): Record<string, unknown> {
   const schema = asRecord(tool.inputSchema);
-  const properties = asRecord(schema?.properties);
+  const properties = asRecord(schema?.["properties"]);
   const p = asRecord(properties?.[prop]);
   if (!p) {
     throw new Error(`缺少参数 schema：${prop}`);
@@ -51,12 +51,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 function hasShape(schema: Record<string, unknown>): boolean {
-  const props = asRecord(schema.properties);
+  const props = asRecord(schema["properties"]);
   if (props && ["meta", "layout", "shots", "timeline"].every((k) => k in props)) {
     return true;
   }
-  const ref = schema.$ref;
-  const defs = asRecord(schema.$defs) ?? asRecord(schema.definitions);
+  const ref = schema["$ref"];
+  const defs = asRecord(schema["$defs"]) ?? asRecord(schema["definitions"]);
   if (typeof ref === "string" && !!defs && Object.keys(defs).length > 0) {
     return true;
   }
@@ -74,13 +74,13 @@ function hasShape(schema: Record<string, unknown>): boolean {
 
 function pushNumberValues(values: Set<number>, node: unknown): void {
   const r = asRecord(node);
-  if (typeof r?.const === "number") {
-    values.add(r.const);
+  if (typeof r?.["const"] === "number") {
+    values.add(r["const"]);
   }
-  if (!isUnknownArray(r?.enum)) {
+  if (!isUnknownArray(r?.["enum"])) {
     return;
   }
-  for (const v of r.enum) {
+  for (const v of r["enum"]) {
     if (typeof v === "number") {
       values.add(v);
     }
@@ -112,7 +112,7 @@ describe("MCP contract/参数 schema 暴露", () => {
     ]) {
       const contract = propSchema(toolByName(tools, name), "contract");
       expect(hasShape(contract), `${name}.contract 应暴露合同形状`).toBe(true);
-      expect(typeof contract.description).toBe("string");
+      expect(typeof contract["description"]).toBe("string");
     }
   });
 
@@ -120,14 +120,14 @@ describe("MCP contract/参数 schema 暴露", () => {
     const tools = await listTools();
     const meta = toolByName(tools, "workshop_set_meta");
     for (const key of ["title", "type", "tone", "logline"] as const) {
-      expect(typeof propSchema(meta, key).description, `set_meta.${key}`).toBe("string");
+      expect(typeof propSchema(meta, key)["description"], `set_meta.${key}`).toBe("string");
     }
     const submit = toolByName(tools, "workshop_submit_video");
     for (const key of ["negative", "frames", "fps"] as const) {
-      expect(typeof propSchema(submit, key).description, `submit_video.${key}`).toBe("string");
+      expect(typeof propSchema(submit, key)["description"], `submit_video.${key}`).toBe("string");
     }
     const preview = toolByName(tools, "codefilm_preview_shots");
-    expect(typeof propSchema(preview, "fps").description).toBe("string");
+    expect(typeof propSchema(preview, "fps")["description"]).toBe("string");
   });
 
   it("multiple 参数对齐为 8/16/32/64 枚举（不放开负数/0）", async () => {

@@ -20,7 +20,7 @@ export type WorkflowIORawEntry = {
    *  两端的 workflowIO 载荷经 tRPC 直传，必须逐字段兼容。键名 `modeOverrides`
    *  与 `WorkflowTemplate.modes`（工作流级模式清单）区分；旧数据仍是 `modes`
    *  键，读取处统一回退归一。 */
-  modeOverrides?: Record<string, WorkflowIOModeOverride>;
+  modeOverrides?: Record<string, WorkflowIOModeOverride> | undefined;
   name: string;
   nodeId: string;
   /** COMBO 候选列表（来自 object_info）。离线保存时可能缺失，留空由表单回落文本。 */
@@ -35,7 +35,7 @@ export type WorkflowIORawEntry = {
    *  （router 的 `persistEnrichedWorkflowIO` 或 client 持久化的富化 map 带真值），
    *  这里留底，`enrichWorkflowIO` 把它当兜底基线 —— 见 fix 4：类型固化，
    *  不再每次 GET 都依赖 object_info 重算，ComfyUI 离线重开也不退化成纯文本。 */
-  type?: string;
+  type?: string | undefined;
 };
 
 export type WorkflowIOEnrichParams = {
