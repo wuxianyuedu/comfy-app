@@ -22,11 +22,13 @@ function shot(id: string, over: Partial<Shot> = {}): Shot {
 }
 
 describe("VideoQualityPanel", () => {
-  it("无质检读数时列「没量到」但不阻断", () => {
-    const shots = [shot("a")];
+  it("无质检读数时列「没量到」但不阻断，且不用计划时长冒充已量到", () => {
+    const shots = [shot("a", { duration: 3 })];
     render(<VideoQualityPanel shots={shots} />);
     expect(screen.getByRole("region", { name: "生视频质检" })).toBeTruthy();
     expect(screen.getByText(/没量到 1/)).toBeTruthy();
+    expect(screen.getByText(/未实现或尚未评测/)).toBeTruthy();
+    expect(screen.getByText(/自动档会停在人工确认/)).toBeTruthy();
     expect(hasBlockingQcFailure(shots)).toBe(false);
   });
 

@@ -1543,7 +1543,7 @@
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
 - 成片规格与母版档：缺省交付 16:9 1080p / 24 fps（逐镜视频模型仍按 16 fps / 49 帧生成，成片用 `fps` 滤镜做帧保持；只有显式 `interpolate` 才走 `minterpolate` 插帧）。项目级规格 `{ ratio, clarity, fps }` 存 `ProjectMeta.output` / `production.output`，CLI / MCP 的 `size` / `fps` 可覆盖；9:16 竖屏项目逐镜按竖屏出图与生成，成片不加黑边。重编码显式写 x264 预设：母版档 `-crf 17 -preset slow`、审片档 `-crf 20 -preset medium`（`src/lib/film/film-output.ts`）；镜头画幅与成片比例不一致时合成前写 warn 日志并按黑边兜底，不静默放行。
-- 跨镜一致性：成片首帧合成按 `buildShotReferenceInput` 复用角色参考图职责（表演代表帧 / 三视图 / 定妆照回落）与注解，角色定妆照随 `referenceImages` 下发；同角色同场景稳定首帧种子由 `stableShotSeed` 派生（逐镜 `params.seed` 可覆盖），自主 run 逐镜生图与成片首帧同源。视频工作流同时接收角色参考图、接力尾帧与表演参考视频；`reviewShotVideo` 抽首 / 中 / 末三帧对照定妆照做多模态评审，角色漂移写 `videoQC.characterDrift` / `identityScore` 进入现有 `IDENTITY_DRIFT` 返修队列并保留 `videoReview` 判定。
+- 跨镜一致性：成片首帧合成按 `buildShotReferenceInput` 复用角色参考图职责（表演代表帧 / 三视图 / 定妆照回落）与注解，角色定妆照随 `referenceImages` 下发；同角色同场景稳定首帧种子由 `stableShotSeed` 派生（逐镜 `params.seed` 可覆盖），自主 run 逐镜生图与成片首帧同源。视频工作流同时接收角色参考图、接力尾帧与表演参考视频；`reviewShotVideo` 抽首帧 / 25% / 中帧 / 75% / 末帧五帧对照定妆照做多模态评审，先写 ffprobe 实测时长、首帧与定稿图 dHash 汉明距离、帧间差分闪烁分，再把角色漂移写 `videoQC.characterDrift` / `identityScore` / `distortionScore` / `motionAlignment` 与 `reviewPass` 并进入 `IDENTITY_DRIFT` / `REVIEW_FAILED` 返修队列，同时保留 `videoReview` 判定。
 - 超时语义：`retry-policy.ts` 只定义「无活动窗口」（缺省 10min，按工作流 `params.timeoutMs` 覆盖）与「绝对上限」（缺省 25min）两个数。WS 执行器按无活动窗口续期，CLI 看门狗读绝对上限；首帧等候每次读到进度变化就续期，连续无活动窗口或达到绝对上限才判超时并补偿撤单。执行器超时落任务终态 `TIMEOUT`，成片监看把镜头标 `TIMEOUT`、原因写超时，run 的逐镜重试摘要与失败文案也如实写「超时」；未知任务状态记一条 warn 后按排队处理，不静默吞掉。
 - 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
   （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
@@ -2931,17 +2931,19 @@
 
 #### FR-QA-05 生视频质量口径
 
-- 状态：已上线（质检判据 / 返修队列 / 生视频后独立审批停点；口型通道与「口型与对白」质检项；成片可按影片配置口型工作流并逐镜 auto/on/off 切换）；**片段级人审能否掉一条仍未实现**。
+- 状态：已上线（质检判据 / 返修队列 / 生视频后独立审批停点；实测读数与视频评审接进自主 run；口型通道与「口型与对白」质检项）；**片段级人审能否掉一条仍未实现**。
 - 返修出口与 FR-QA-10 硬一致性门禁共用（`src/lib/workshop/qc-report.ts` 的 `groupQcReports`）。
 - 需求：片段首帧即关键帧、时长与分镜一致、片段级可重试可审批；有对白的镜头嘴部运动由对白音轨驱动，而不是后期贴音。
 - 行为与验收：① 首帧确实是 `Shot.imageUrl`（是图生视频，不是文生视频另起一张）；
   ② `clipStatus` 有终态、失败可单独重跑；③ 片段时长与分镜设定一致（差一个数量级 = 参数没传进工作流）；
   ④ 合成前所有镜头 `clipUrl` 非空；⑤ 片段级审批（人能否掉一条片段）⇒ 当前未实现；
-  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差 / 口型与对白）按阈值判，
-  外部评测读数写入 `Shot.videoQC`，本仓只收口阈值、不做视频解码或模型推理；
-  ⑦ 缺读数落「没量到」——既不冒充通过、也不判失败，给人补评测的可见出口；
-  ⑧ 失败项进返修队列并阻断「去合成」，只有达标（没量到不阻断）才放行；
-  ⑨ 生视频后有独立停点（`render_videos`→`video`），与成片合成（`render_film`→`render`）分开；
+  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差 / 口型与对白 / 视频评审结论）按阈值判；
+  自主 run 的 `review_videos` 动作对每支片段落实测读数：ffprobe 时长、首帧与定稿图 dHash 汉明距离、
+  相邻抽样帧差分闪烁分，并抽五帧做多模态评审补角色相似度 / 畸变 / 运动评分；外部评测读数仍可写 `Shot.videoQC`；
+  ⑦ 缺读数落「没量到」——既不冒充通过、也不判失败，面板明示「未实现或尚未评测」，不用计划时长冒充实测时长；
+  ⑧ 失败项进返修队列并阻断「去合成」，只有达标（没量到不阻断手动合成）才放行；自主 run 的视频质检闸对未通过
+  或没量到的片段一律停在人工停点（`approvalMode=auto` 也不跳过），人工 approve 后按当前已评 rev 放行；
+  ⑨ 生视频后有独立停点（`render_videos` / `review_videos`→`video`），与成片合成（`render_film`→`render`）分开；
   ⑩ **口型通道**：镜头有 `audioUrl` 且配置了口型工作流时，工坊 MCP、自主 run 与成片管线的逐镜
   生成都走口型通道（`Shot.videoVia=lipSync`，任务可追到 `{{audio}}` 音频）；缺对白、未配工作流
   或本镜关闭口型时回落图生视频，并在 `Shot.lipSyncNotice` / 影片日志里给出可见提示，不阻断后续阶段。
@@ -3144,13 +3146,15 @@
 
 #### FR-AG-02 自主编排含独立视频阶段与审批停点
 
-- 状态：已上线——独立视频阶段、片段级审批停点与合成前独立停点均已落地；工作流选型决策日志与成本快照已上线
+- 状态：已上线——独立视频阶段、视频质检动作 `review_videos`、片段级审批停点与合成前独立停点均已落地；工作流选型决策日志与成本快照已上线
 - 需求：自主成片的计划里有**独立的视频阶段**，并在关键节点有**人工审批停点**；
   AI 能全自动执行，但**不能自己判定质量**。
 - 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发）；
   ② 三个停点（生图后 / 生视频后 / 合成前）各自可停：分镜批准停点、视频片段逐镜审批
   （默认 pending，可批准 / 驳回并写驳回理由；全部通过才推进，有驳回只重出被驳回镜头并回到审批）、
-  片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点；
+  片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点，
+  但仍保留视频质检硬闸：片段未质检、未通过或没量到时停在 `video` 人工停点（reason 逐镜写明原因），
+  人工 approve 写 `videoQcAcceptedRev` 放行当前已评 rev，重出片段后旧放行失效并重新质检；
   ③ 任一停点可「重出单镜」（`regenerateShot` / 成片 `retakeRejected`）而不回退整条链路；
   ④ 质量停点**默认停**（`approvalMode` 缺省 `stage`，不默认放行）；
   ⑤ 建片时把「用了哪个工作流、候选、来源（用户/推荐包）、帧数/fps/尺寸成本快照」写进影片日志与镜头参数，
@@ -3162,7 +3166,9 @@
   用满 3 次判失败并写明已达上限；失败原因落 `filmShot.params.videoError` / `videoNonRetryable`；
   ⑦ 片段决定随成片镜头 `params` 落 `clipDecision`（pending / approved / rejected）与
   `clipRejectReason`，成片工作室右栏逐镜批准 / 驳回 / 只重出这一镜，run 与成片仓共用同一套判据。
-- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos`、`videoShotRev` 与 `videoAttempts` 快照、片段审批与合成前规划）、
+- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos` / `review_videos`、`videoShotRev` / `videoReviewedRev` / `videoQcAcceptedRev` 与 `videoAttempts` 快照、视频质检闸、片段审批与合成前规划）、
+  `src/server/agent/run-video-review.ts`（`review_videos` 实测 + 五帧评审写回）、
+  `src/server/film/video-qc-measure.ts`（ffprobe 时长 / dHash 汉明距离 / 帧间差分闪烁分）、
   `src/lib/film/clip-approval.ts`、`src/lib/film/video-retry.ts` + `src/server/agent/run-video-retry.ts`（失败分类与重试判决）、
   `src/server/agent/run-videos.ts`（复用影片只补失败镜头、次数与退避、被驳回镜头重出）、
   `src/server/agent/run-engine.ts`（`execVideos` 起片不合成、`execFilm` 对同一份影片合成）、

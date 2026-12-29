@@ -96,4 +96,60 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
       "watermark",
     );
   });
+
+  it("视觉圣经按出场角色 / 全局段 / 禁止段分流：定妆照不含其他角色与光线，镜头内联外貌", () => {
+    const lian: Character = {
+      ...character(),
+      ageGender: "女，25 岁",
+      appearance: "银白色长发，金色瞳孔",
+      costume: "白色棉布连衣裙",
+      id: "c1",
+      name: "炼",
+    };
+    const bible =
+      "赛璐璐二分阴影，干净线稿。人物识别色固定：炼=白底蓝纹道服；九条=深蓝道服。光线：道场暖黄顶灯。禁止：照片写实、赛博霓虹。";
+    const meta = { visualBible: bible };
+
+    const characterPrompt = buildCharacterPrompt(lian, undefined, meta);
+    expect(characterPrompt).toContain("炼=白底蓝纹道服");
+    expect(characterPrompt).toContain("赛璐璐二分阴影");
+    expect(characterPrompt).not.toContain("九条");
+    expect(characterPrompt).not.toContain("深蓝道服");
+    expect(characterPrompt).not.toContain("暖黄顶灯");
+    expect(characterPrompt).not.toContain("照片写实");
+    expect(characterPrompt).not.toContain("赛博霓虹");
+
+    const shotPrompt = buildShotPrompt(
+      { description: "炼一个人起势", shotType: "wide" },
+      scene,
+      [lian],
+      undefined,
+      meta,
+    );
+    expect(shotPrompt).toContain("炼=白底蓝纹道服");
+    expect(shotPrompt).toContain("女，25 岁");
+    expect(shotPrompt).toContain("银白色长发");
+    expect(shotPrompt).toContain("白色棉布连衣裙");
+    expect(shotPrompt).toContain("道场暖黄顶灯");
+    expect(shotPrompt).not.toContain("九条");
+    expect(shotPrompt).not.toContain("深蓝道服");
+    expect(shotPrompt).not.toContain("照片写实");
+    expect(shotPrompt).not.toContain("赛博霓虹");
+
+    const negative = buildShotNegative([lian], undefined, meta);
+    expect(negative).toContain("照片写实");
+    expect(negative).toContain("赛博霓虹");
+  });
+
+  it("负向词逐项去重：角色负向词里的重复默认项不再整串叠加", () => {
+    const repeated: Character = {
+      ...character(),
+      negativePrompt: "ugly, deformed, ugly, extra fingers",
+    };
+    const negative = buildShotNegative([repeated], undefined, { negativeExtra: "ugly, watermark" });
+    expect(negative.match(/\bugly\b/g)).toHaveLength(1);
+    expect(negative.match(/\bdeformed\b/g)).toHaveLength(1);
+    expect(negative.match(/\bextra fingers\b/g)).toHaveLength(1);
+    expect(negative).toContain("watermark");
+  });
 });

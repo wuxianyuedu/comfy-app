@@ -109,7 +109,7 @@ export function registerRunAnalysisTools(
   registerWorkshopRunControlTool(server, orchestrator);
 }
 
-export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。所有写操作都需要 sessionId（来自 workshop_create_session）。工具按族列出：
+export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。除 workshop_create_session / 系列与目录建档等少数工具外，大多数写操作都需要 sessionId（来自 workshop_create_session）。工具按族列出：
 一、会话与元信息：workshop_create_session（可带 projectId / episodeId）、workshop_list_sessions、workshop_get_session（按 include 投影，默认只回镜头摘要，可用 shotOffset / shotLimit 分页）、workshop_delete_session（只删会话行，绑定项目仍在列表）、workshop_delete_project（按 projectId 删项目并级联清理绑定会话 / production / 成片 / 任务与磁盘产物，不可恢复）、workshop_set_idea、workshop_set_meta（标题 / 类型 / 基调 / 梗概 / visualBible / negativeExtra）。
 二、剧本 / 角色 / 分镜：workshop_generate_script、workshop_set_script、workshop_extract_characters、workshop_set_characters、workshop_patch_character、workshop_build_storyboard、workshop_set_storyboard、workshop_patch_shot。
 三、剧本改动分析（改剧本前先跑）：workshop_preview_script_impact（只读预览受影响镜头与档位）、workshop_apply_script_impact（按影响面选择性重生成），确认后再重新生图 / 生视频。

@@ -25,6 +25,7 @@ export async function extractCharactersImpl(id: string, force = false) {
     };
   }
   const { items: drafts, notice } = await runWorkshopCharacterBatches({
+    context: { projectId: state.projectId ?? undefined, sessionId: id },
     script: state.meta.scriptMarkdown,
     buildMessages: (batch, feedback) =>
       buildExtractCharactersMessages(batch.text, {

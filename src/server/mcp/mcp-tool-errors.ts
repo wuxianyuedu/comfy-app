@@ -180,7 +180,15 @@ function failureResult(
 export function thrownToolErrorResult(tool: string, error: unknown): Record<string, unknown> {
   const message = rootErrorMessage(error, "工具执行失败");
   const code = classifyToolError(error, message);
-  return failureResult(tool, {}, code, message);
+  const own = typeof error === "object" && error !== null ? asRecord(error) : null;
+  const logPointer =
+    typeof own?.logPointer === "string" && own.logPointer.length > 0 ? own.logPointer : undefined;
+  return failureResult(
+    tool,
+    logPointer === undefined ? {} : { payload: { extractionLog: logPointer } },
+    code,
+    message,
+  );
 }
 
 function parseJsonObject(

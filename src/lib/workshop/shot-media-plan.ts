@@ -10,7 +10,11 @@ import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { shotSizeFor } from "~/lib/film/film-size";
 import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
-import { appendPromptOnce, buildCharacterNegative } from "~/lib/workshop/prompt-builder";
+import {
+  appendPromptOnce,
+  buildCharacterNegative,
+  dedupeNegativeText,
+} from "~/lib/workshop/prompt-builder";
 import {
   compileCharacterModelPrompt,
   resolveShotModelPrompt,
@@ -23,6 +27,12 @@ import {
 } from "~/lib/workshop/prompt-dialect";
 import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
 import { shotSeedOf } from "~/lib/workshop/storyboard-quality";
+import {
+  linkedCharacterNames,
+  visualBibleForCharacter,
+  visualBibleForShot,
+  visualBibleForbidden,
+} from "~/lib/workshop/visual-bible";
 import type { Character, ProjectMeta, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 
 export type MediaPromptMeta = Pick<ProjectMeta, "negativeExtra" | "visualBible">;
@@ -116,7 +126,11 @@ export function planShotImage(
     },
     characters,
   );
-  const basePrompt = appendPromptOnce(overrides.prompt ?? shotPromptBase(shot), meta.visualBible);
+  const linkedNames = linkedCharacterNames(characters, shot.characterIds);
+  const basePrompt = appendPromptOnce(
+    overrides.prompt ?? shotPromptBase(shot),
+    visualBibleForShot(meta, linkedNames),
+  );
   const dialect = resolvePromptDialect(overrides.promptDialect, overrides.dialectContext);
   const prompt =
     overrides.prompt === undefined
@@ -129,10 +143,11 @@ export function planShotImage(
           style: overrides.style,
         })
       : basePrompt;
-  const negative = appendPromptOnce(
+  const negative = dedupeNegativeText([
     overrides.negative ?? (shot.negativePrompt || ""),
     meta.negativeExtra,
-  );
+    ...visualBibleForbidden(meta),
+  ]);
   return {
     identityReferenceCount: referenceInput.identityReferenceCount,
     loras: referenceInput.loras,
@@ -164,11 +179,12 @@ export function planCharacterImage(
           meta,
           style: overrides.style,
         })
-      : appendPromptOnce(overrides.prompt, meta.visualBible);
-  const characterNegative = appendPromptOnce(
+      : appendPromptOnce(overrides.prompt, visualBibleForCharacter(meta, character.name));
+  const characterNegative = dedupeNegativeText([
     overrides.negative ?? (buildCharacterNegative(character, undefined, meta) || ""),
     meta.negativeExtra,
-  );
+    ...visualBibleForbidden(meta),
+  ]);
   return {
     ...(characterNegative === "" ? {} : { negative: characterNegative }),
     prompt,

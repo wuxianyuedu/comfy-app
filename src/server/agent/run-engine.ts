@@ -8,7 +8,7 @@ import "server-only";
 import { errorMessage } from "~/lib/error-message";
 import { markRunFailedIfRunning, runEngineTick, type EngineTickState } from "./run-engine-tick";
 
-export { gateStageFor } from "./run-engine-tick";
+export { gateStageFor } from "./run-action-stage";
 
 const MAX_TICKS = 240;
 

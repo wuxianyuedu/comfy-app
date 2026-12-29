@@ -12,6 +12,7 @@ const STATIC_ACTION_LABELS: Record<string, string> = {
   render_images: "逐镜生图",
   review_shots: "逐镜评审",
   render_videos: "逐镜生成视频",
+  review_videos: "逐镜视频质检",
   render_film: "合成成片",
 };
 
@@ -36,7 +37,8 @@ export function actionLabel(action: RunAction): string {
   if (
     action.kind === "render_images" ||
     action.kind === "review_shots" ||
-    action.kind === "render_videos"
+    action.kind === "render_videos" ||
+    action.kind === "review_videos"
   ) {
     if (action.kind === "render_images" && action.imageTier !== undefined) {
       const tierLabel = action.imageTier === "draft" ? "低清草稿" : "高清正式";

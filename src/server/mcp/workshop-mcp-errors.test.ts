@@ -26,6 +26,7 @@ const log = vi.hoisted(() => ({
 vi.mock("~/lib/core/logger", () => ({ logger: log }));
 
 const orchestrator = vi.hoisted(() => ({
+  buildStoryboard: vi.fn(),
   generateScript: vi.fn(),
   getSession: vi.fn(),
   setScript: vi.fn(),
@@ -240,6 +241,25 @@ describe("工坊 MCP 工具错误出口", () => {
     const data = jsonOf(result);
     expect(data.code).toBe("NOT_FOUND");
     expect(String(data.error)).toContain("sess_missing");
+  });
+
+  it("提取失败带 logPointer 时 MCP 信封给出 extractionLog 指针与截断文案", async () => {
+    const pointer = "log/current/workshop/generation-2026-12-29.log";
+    const failure = new Error(
+      `LLM 回包在 120 字符处被截断，请提高 maxTokens 或缩短输入；原始回包已写入提取日志：${pointer}`,
+    );
+    Object.assign(failure, { logPointer: pointer });
+    orchestrator.buildStoryboard.mockRejectedValueOnce(failure);
+    const client = await connect({});
+    const result = await client.callTool({
+      name: "workshop_build_storyboard",
+      arguments: { sessionId: "sess_1" },
+    });
+    expect(result.isError).toBe(true);
+    const data = jsonOf(result);
+    expect(data.extractionLog).toBe(pointer);
+    expect(String(data.error)).toContain("截断");
+    expect(String(data.error)).toContain(pointer);
   });
 
   it("媒体 failed 载荷保留原字段与原文并统一 isError / code", async () => {

@@ -29,11 +29,8 @@ import {
   parseSuperjsonEnvelope,
   validateCodeFilmArgs,
 } from "./agent-codefilm-lib.mjs";
-import {
-  defaultBaseUrl,
-  describeConnectionFailure,
-  describeHttpFailure,
-} from "./agent-film-lib.mjs";
+import { defaultBaseUrl, describeConnectionFailure } from "./agent-film-lib.mjs";
+import { HttpFailure } from "./agent-film-http-lib.mjs";
 import {
   buildSchemaStatusCall,
   formatSchemaBlockJson,
@@ -96,14 +93,19 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** @param {boolean} jsonMode @param {string} command @param {string} error */
-function emitFailure(jsonMode, command, error) {
+/** @param {boolean} jsonMode @param {string} command @param {string} error @param {string} [trpcCode] */
+function emitFailure(jsonMode, command, error, trpcCode) {
   if (jsonMode) {
-    process.stdout.write(`${JSON.stringify(codeFilmFailurePayload(command, error))}\n`);
+    const payload = codeFilmFailurePayload(command, error);
+    if (trpcCode) {
+      payload.trpcCode = trpcCode;
+    }
+    process.stdout.write(`${JSON.stringify(payload)}\n`);
     return;
   }
+  const codeSuffix = trpcCode ? ` [${trpcCode}]` : "";
   process.stderr.write(
-    `${command ? `agent-codefilm-${command}` : "agent-codefilm"} 失败：${error}\n`,
+    `${command ? `agent-codefilm-${command}` : "agent-codefilm"} 失败${codeSuffix}：${error}\n`,
   );
 }
 
@@ -136,7 +138,7 @@ export async function main(argv = process.argv.slice(2)) {
     });
     const text = await res.text();
     if (!res.ok) {
-      throw new Error(describeHttpFailure(res.status, text));
+      throw new HttpFailure(res.status, text);
     }
     return text ? JSON.parse(text) : null;
   };
@@ -282,7 +284,8 @@ export async function main(argv = process.argv.slice(2)) {
     emitFailure(opts.json, opts.command, `不支持的子命令：${opts.command}`);
     return 2;
   } catch (error) {
-    emitFailure(opts.json, opts.command, describeConnectionFailure(opts.url, error));
+    const trpcCode = error instanceof HttpFailure ? error.trpcCode : "";
+    emitFailure(opts.json, opts.command, describeConnectionFailure(opts.url, error), trpcCode);
     return 1;
   }
 }

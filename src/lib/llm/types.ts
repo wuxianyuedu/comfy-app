@@ -483,12 +483,12 @@ export const WORKSHOP_STAGES = [
 ] as const;
 
 export type WorkshopStage = (typeof WORKSHOP_STAGES)[number]["id"];
-
 export type LLMRequestOptions = {
   baseUrl?: string;
   maxTokens?: number;
   model?: string | undefined;
   provider?: LLMProviderType;
+  responseFormatJson?: boolean; // 结构化输出：要求上游走 JSON 模式 / 约束解码
   /** 调用方指定的任务类型，用于查找 temperatureByTask 覆盖 */
   taskType?: TaskType;
   temperature?: number;

@@ -10,19 +10,34 @@ import { buildListProjectsCall, McpFailure, parseProjectList } from "./agent-fil
  */
 
 /**
- * HTTP 非 2xx 的可读错误：tRPC 错误信封里取 `error.json.message`（服务端可行动提示
- * 一字不丢），取不到才回落响应正文前 500 字。
- * @param {number} status @param {string} text @returns {string} */
-export function describeHttpFailure(status, text) {
+ * 从 tRPC 非 2xx 回包里拆出 message/code（取不到则回落纯文本）。
+ * @param {string} text @returns {{message:string; trpcCode:string}}
+ */
+export function parseHttpFailureInfo(text) {
   let message = "";
+  let trpcCode = "";
   try {
     const body = JSON.parse(text);
     const error = body && typeof body === "object" ? body.error : undefined;
     const json = error && typeof error === "object" ? error.json : undefined;
-    if (json && typeof json === "object" && typeof json.message === "string") {
-      message = json.message.trim();
-    } else if (error && typeof error === "object" && typeof error.message === "string") {
+    if (json && typeof json === "object") {
+      if (typeof json.message === "string") {
+        message = json.message.trim();
+      }
+      if (typeof json.code === "string" || typeof json.code === "number") {
+        trpcCode = String(json.code).trim();
+      }
+    }
+    if (message === "" && error && typeof error === "object" && typeof error.message === "string") {
       message = error.message.trim();
+    }
+    if (
+      trpcCode === "" &&
+      error &&
+      typeof error === "object" &&
+      (typeof error.code === "string" || typeof error.code === "number")
+    ) {
+      trpcCode = String(error.code).trim();
     }
   } catch {
     /* catch-ignore: 非 JSON 正文按纯文本截断 */
@@ -30,7 +45,16 @@ export function describeHttpFailure(status, text) {
   if (message === "") {
     message = text.replaceAll(/\s+/g, " ").trim().slice(0, 500);
   }
-  return `HTTP ${status}: ${message || "请求失败"}`;
+  return { message: message || "请求失败", trpcCode };
+}
+
+/**
+ * HTTP 非 2xx 的可读错误：tRPC 错误信封里取 `error.json.message`（服务端可行动提示
+ * 一字不丢），取不到才回落响应正文前 500 字。
+ * @param {number} status @param {string} text @returns {string} */
+export function describeHttpFailure(status, text) {
+  const { message } = parseHttpFailureInfo(text);
+  return `HTTP ${status}: ${message}`;
 }
 
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
@@ -42,7 +66,7 @@ export function parseSuperjsonEnvelope(payload) {
     typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tRPC superjson 回包边界，运行时值按快照读取
-    return /** @type {RunSnapshot} */ (data.json);
+    return /** @type {RunSnapshot} */ (/** @type {unknown} */ (data.json));
   }
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
   return (data ?? payload) || {};
@@ -58,8 +82,11 @@ export class HttpFailure extends Error {
    * @param {string} text 响应正文
    */
   constructor(status, text) {
-    super(describeHttpFailure(status, text));
+    const info = parseHttpFailureInfo(text);
+    super(`HTTP ${status}: ${info.message}`);
     this.status = status;
+    /** tRPC 错误码（如 NOT_FOUND）；无则空串。 */
+    this.trpcCode = info.trpcCode;
   }
 }
 
