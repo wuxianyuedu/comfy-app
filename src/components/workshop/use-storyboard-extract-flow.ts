@@ -85,6 +85,7 @@ async function extractShotsByBatches(input: {
         opts: {
           provider: channelProvider(input.extractChannel),
           model: parseChannelOption(input.extractChannelValue).model,
+          responseFormatJson: true,
         },
         onToken: input.onProgress,
       });

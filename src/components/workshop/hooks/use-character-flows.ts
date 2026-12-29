@@ -239,6 +239,7 @@ export function useCharacterExtractFlow(input: {
                 opts: {
                   provider: channelProvider(extractChannel),
                   model: parseChannelOption(extractChannelValue).model,
+                  responseFormatJson: true,
                 },
                 onToken: (token) => {
                   appendProgress(token);

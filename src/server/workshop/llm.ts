@@ -89,11 +89,18 @@ export type WorkshopLLMUsage = {
 };
 
 export type WorkshopLLMCompletion = {
+  /** 上游 finish_reason（length 表示 maxTokens 用尽被截断）。 */
+  finishReason: string | null;
   /** 首 Token 延迟：非流式请求拿不到，如实给 null（不伪造）。 */
   firstTokenMs: number | null;
   reply: string;
   totalMs: number;
   usage: WorkshopLLMUsage | null;
+};
+
+export type WorkshopLLMOptions = {
+  /** 结构化输出优先走 JSON 模式 / 约束解码（本地 Ollama 同时带 format: json）。 */
+  responseFormatJson?: boolean;
 };
 
 function optionalCount(value: unknown): number | undefined {
@@ -124,10 +131,40 @@ function readUpstreamUsage(
   return Object.keys(result).length === 0 ? null : result;
 }
 
+function jsonModeFields(
+  cfg: WorkshopLLMConfig,
+  options: WorkshopLLMOptions,
+): Record<string, unknown> {
+  if (options.responseFormatJson !== true) {
+    return {};
+  }
+  return {
+    response_format: { type: "json_object" },
+    ...(isLoopbackBaseUrl(cfg.baseUrl) ? { format: "json" } : {}),
+  };
+}
+
+function buildWorkshopRequestBody(
+  cfg: WorkshopLLMConfig,
+  messages: Array<LLMMessage>,
+  options: WorkshopLLMOptions,
+): Record<string, unknown> {
+  return {
+    model: cfg.model,
+    messages,
+    ...(cfg.supportsTemperature === false ? {} : { temperature: cfg.temperature }),
+    ...(cfg.topP === undefined || cfg.supportsTopP === false ? {} : { top_p: cfg.topP }),
+    ...(cfg.supportsMaxTokens === false ? {} : { max_tokens: cfg.maxTokens }),
+    ...jsonModeFields(cfg, options),
+    stream: false,
+  };
+}
+
 export async function completeWorkshopLLMWithUsage(
   cfg: WorkshopLLMConfig,
   messages: Array<LLMMessage>,
   signal?: AbortSignal,
+  options: WorkshopLLMOptions = {},
 ): Promise<WorkshopLLMCompletion> {
   const started = Date.now();
   if (!cfg.model.trim()) {
@@ -138,14 +175,7 @@ export async function completeWorkshopLLMWithUsage(
     res = await safeFetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       headers: headersFor(cfg),
-      body: JSON.stringify({
-        model: cfg.model,
-        messages,
-        ...(cfg.supportsTemperature === false ? {} : { temperature: cfg.temperature }),
-        ...(cfg.topP === undefined || cfg.supportsTopP === false ? {} : { top_p: cfg.topP }),
-        ...(cfg.supportsMaxTokens === false ? {} : { max_tokens: cfg.maxTokens }),
-        stream: false,
-      }),
+      body: JSON.stringify(buildWorkshopRequestBody(cfg, messages, options)),
       signal: signal
         ? AbortSignal.any([signal, AbortSignal.timeout(180_000)])
         : AbortSignal.timeout(180_000),
@@ -183,9 +213,12 @@ export async function completeWorkshopLLMWithUsage(
   const root = asRecord(raw);
   const rawChoices = root?.choices;
   const choices = isUnknownArray(rawChoices) ? rawChoices : [];
-  const message = asRecord(asRecord(choices[0])?.message);
+  const choice = asRecord(choices[0]);
+  const message = asRecord(choice?.message);
   const content = message?.content;
+  const finishReason = typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
   return {
+    finishReason,
     firstTokenMs: null,
     reply: typeof content === "string" ? content : "",
     totalMs: Date.now() - started,
@@ -198,7 +231,8 @@ export async function completeWorkshopLLM(
   cfg: WorkshopLLMConfig,
   messages: Array<LLMMessage>,
   signal?: AbortSignal,
+  options: WorkshopLLMOptions = {},
 ): Promise<string> {
-  const result = await completeWorkshopLLMWithUsage(cfg, messages, signal);
+  const result = await completeWorkshopLLMWithUsage(cfg, messages, signal, options);
   return result.reply;
 }
