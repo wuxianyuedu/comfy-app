@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 /**
  * 编辑对外参数页「尺寸来源开关」的写入判据：写 `paramMap.sizeSource.mode:<模式>`，
  * 取值跟着本契约里实际可用的图片口走（首帧图生视频写 `first-frame`，图生图写
