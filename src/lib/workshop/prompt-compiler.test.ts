@@ -165,4 +165,35 @@ describe("prompt-compiler 模型提示词编译", () => {
     });
     expect(empty).toBe("");
   });
+
+  it("视觉圣经按出场角色分流：镜头只注入出场角色识别色与光线，角色只含自己的识别色", () => {
+    const meta = {
+      visualBible:
+        "赛璐璐二分阴影。人物识别色固定：小满=银白长发；九条=深蓝道服。光线：暖黄顶灯。禁止：照片写实。",
+    };
+    const other = {
+      ...character,
+      appearanceEn: "dark blue uniform",
+      costumeEn: "dark blue uniform",
+      id: "c2",
+      name: "九条",
+    };
+    const shotPrompt = compileShotModelPrompt({
+      characters: [character, other],
+      dialect: "natural",
+      meta,
+      shot: { ...shot, characterIds: ["c1"] },
+      style,
+    });
+    expect(shotPrompt).toContain("小满=银白长发");
+    expect(shotPrompt).toContain("暖黄顶灯");
+    expect(shotPrompt).not.toContain("九条");
+    expect(shotPrompt).not.toContain("深蓝道服");
+    expect(shotPrompt).not.toContain("照片写实");
+
+    const charPrompt = compileCharacterModelPrompt({ character, dialect: "natural", meta, style });
+    expect(charPrompt).toContain("小满=银白长发");
+    expect(charPrompt).not.toContain("九条");
+    expect(charPrompt).not.toContain("暖黄顶灯");
+  });
 });

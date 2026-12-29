@@ -10,6 +10,7 @@
 import { asRecord } from "~/lib/is-record";
 import { appendPromptOnce, SHOT_KEYWORDS, CAMERA_MOVE_KEYWORDS } from "./prompt-builder";
 import type { PromptDialect } from "./prompt-dialect";
+import { linkedCharacterNames, visualBibleForCharacter, visualBibleForShot } from "./visual-bible";
 import {
   normalizeCameraMove,
   type Character,
@@ -30,6 +31,8 @@ type CharacterLike = {
   appearanceEn?: string;
   costume: string;
   costumeEn?: string;
+  id: string;
+  name: string;
   styleTags?: ReadonlyArray<string>;
 };
 
@@ -44,6 +47,8 @@ function characterLikeOf(raw: unknown): CharacterLike {
     appearanceEn: text(record.appearanceEn),
     costume: text(record.costume),
     costumeEn: text(record.costumeEn),
+    id: text(record.id),
+    name: text(record.name),
     styleTags: tags,
   };
 }
@@ -175,10 +180,6 @@ function joinSentence(pieces: ReadonlyArray<string>): string {
   return `${body.join(". ")}.`;
 }
 
-function visualBibleOf(meta: Pick<ProjectMeta, "visualBible"> | undefined): string {
-  return (meta?.visualBible ?? "").trim();
-}
-
 function pushNonEmpty(parts: Array<string>, values: ReadonlyArray<string>): void {
   for (const value of values) {
     if (value !== "") {
@@ -199,6 +200,7 @@ export type ShotModelPromptInput = {
   shot: Partial<
     Pick<
       Shot,
+      | "characterIds"
       | "description"
       | "shotType"
       | "cameraMove"
@@ -219,7 +221,19 @@ export type ShotModelPromptInput = {
  */
 export function compileShotModelPrompt(input: ShotModelPromptInput): string {
   const { shot, dialect } = input;
-  const characters = (input.characters ?? []).map(characterLikeOf);
+  const allCharacters = (input.characters ?? []).map(characterLikeOf);
+  const characterIdSet = new Set(Array.isArray(shot.characterIds) ? shot.characterIds : []);
+  const characters =
+    characterIdSet.size === 0
+      ? allCharacters
+      : allCharacters.filter((character) => characterIdSet.has(character.id));
+  const characterNames: Array<string> = [];
+  for (const character of characters) {
+    const name = character.name.trim();
+    if (name !== "") {
+      characterNames.push(name);
+    }
+  }
   const sceneText = [input.scene?.location, input.scene?.time, input.scene?.action]
     .filter((piece): piece is string => typeof piece === "string" && piece.trim() !== "")
     .join(", ");
@@ -234,7 +248,7 @@ export function compileShotModelPrompt(input: ShotModelPromptInput): string {
   const styleTrigger = styleTriggerOf(input.style, characters);
   const subjectTags = characterSubjectTags(characters);
   const subjectText = characterSubjectText(characters);
-  const visualBible = visualBibleOf(input.meta);
+  const visualBible = visualBibleForShot(input.meta, characterNames);
 
   if (dialect === "tag") {
     const parts: Array<string> = [TAG_QUALITY_PREFIX];
@@ -285,7 +299,13 @@ export function resolveShotModelPrompt(
   const prompt = input.prompt ?? input.shot.prompt ?? "";
   const overridden = input.promptOverridden ?? input.shot.promptOverridden;
   if (overridden === true && prompt.trim() !== "") {
-    return appendPromptOnce(prompt.trim(), visualBibleOf(input.meta));
+    return appendPromptOnce(
+      prompt.trim(),
+      visualBibleForShot(
+        input.meta,
+        linkedCharacterNames(input.characters ?? [], input.shot.characterIds),
+      ),
+    );
   }
   return compileShotModelPrompt(input);
 }
@@ -297,6 +317,7 @@ export type CharacterModelPromptInput = {
         Character,
         | "appearanceEn"
         | "costumeEn"
+        | "name"
         | "personality"
         | "positivePrompt"
         | "styleTags"
@@ -316,7 +337,7 @@ export function compileCharacterModelPrompt(input: CharacterModelPromptInput): s
   const appearance = preferredEnglish(view.appearanceEn ?? "", view.appearance);
   const costume = preferredEnglish(view.costumeEn ?? "", view.costume);
   const styleTags = englishListOf(view.styleTags);
-  const visualBible = visualBibleOf(input.meta);
+  const visualBible = visualBibleForCharacter(input.meta, input.character.name);
   const fallbackPrompt = (character.positivePrompt ?? "").trim();
   const hasBody = [appearance, costume, styleTags, styleTrigger, visualBible].some(
     (value) => value !== "",
