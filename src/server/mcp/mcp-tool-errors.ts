@@ -167,7 +167,13 @@ function failureResult(
   const payload = base.payload ?? {};
   const existingCode =
     typeof payload.code === "string" && payload.code.length > 0 ? payload.code : code;
-  const envelope: Record<string, unknown> = { ...payload, code: existingCode, error: message };
+  const envelope: Record<string, unknown> = {
+    ok: false,
+    issues: [],
+    ...payload,
+    code: existingCode,
+    error: message,
+  };
   const content = base.content ?? [];
   if (base.textIndex === undefined) {
     return { content: [jsonTextPart(envelope)], isError: true };
