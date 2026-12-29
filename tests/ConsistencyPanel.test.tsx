@@ -66,7 +66,23 @@ describe("ConsistencyPanel", () => {
     const rows = [row({ reading: {} })];
     render(<ConsistencyPanel rows={rows} />);
     expect(screen.getByText(/没量到 1/)).toBeTruthy();
-    expect(screen.getByText(/缺评测读数或 embedding/)).toBeTruthy();
+    expect(screen.getByText(/缺评测读数或参考图/)).toBeTruthy();
+    expect(hasBlockingConsistencyFailure(rows)).toBe(false);
+  });
+
+  it("未实现维度与没量到分开表达，不冒充「全部达标」", () => {
+    const rows = [
+      row({
+        reading: { paletteHit: 0.95 },
+        unimplemented: ["faceSimilarity", "propHit", "styleDrift"],
+        unimplementedAnchors: ["expressionSheet"],
+      }),
+    ];
+    render(<ConsistencyPanel rows={rows} />);
+    expect(screen.getByText(/未实现 1/)).toBeTruthy();
+    expect(screen.getByText(/尚无评测器/)).toBeTruthy();
+    expect(screen.getByText(/表情包锚点/)).toBeTruthy();
+    expect(screen.queryByText(/全部镜头一致性达标/)).toBeNull();
     expect(hasBlockingConsistencyFailure(rows)).toBe(false);
   });
 });
