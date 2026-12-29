@@ -14,6 +14,12 @@ import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
 import { RUN_SOURCES, scriptDigestOf } from "./run-current-step";
+import {
+  videoQcBlockedShot,
+  videoQcBlockReason,
+  videoQcViewFields,
+  videoReviewPending,
+} from "./run-types-video-qc";
 
 export { RUN_SOURCES, scriptDigestOf };
 export type {
@@ -88,6 +94,7 @@ function toShotRunView(item: unknown): ShotRunView | null {
   if (!rec || typeof rec["id"] !== "string") {
     return null;
   }
+  const qcFields = videoQcViewFields(rec["videoQC"]);
   return {
     id: rec["id"],
     /* 镜头级审批：显式 true/false 都保留；缺省的历史镜头由 approvableShotIds 当已批准，
@@ -98,6 +105,7 @@ function toShotRunView(item: unknown): ShotRunView | null {
     hasClip: Boolean(rec["clipUrl"]),
     humanVerdict: normalizeHumanVerdict(rec["humanVerdict"]),
     humanRating: normalizeHumanRating(rec["humanRating"]),
+    ...qcFields,
   };
 }
 
@@ -313,6 +321,17 @@ function planVideoPhase(view: ProductionRunView, run: ProductionRun): RunAction 
   if (rejected.length > 0) {
     return { kind: "render_videos", shotIds: rejected };
   }
+  const needReview = view.shots
+    .filter((shot) => videoReviewPending(shot, run))
+    .map((shot) => shot.id);
+  if (needReview.length > 0) {
+    return { kind: "review_videos", shotIds: needReview };
+  }
+  /* 视频质检闸：未通过或没量到的片段不得进入合成；auto 档也停人工。 */
+  const qcBlocked = view.shots.filter((shot) => videoQcBlockedShot(shot, run));
+  if (qcBlocked.length > 0) {
+    return { kind: "await_approval", stage: "video", reason: videoQcBlockReason(qcBlocked) };
+  }
   /* 全自动档：片段审批与合成前停点按自动配置跳过（驳回仍会被上面只重出那一镜）。 */
   if (run.approvalMode === "auto") {
     return { kind: "render_film" };
@@ -361,71 +380,4 @@ export function planNextRunAction(view: ProductionRunView, run: ProductionRun): 
   return { kind: "done" };
 }
 
-/**
- * 一个动作做完后，产出应写回的 run 更新（供引擎持久化）：把相关镜头的 rev 记进快照，表示
- * 「这一版已被处理」；用户之后再改（rev 变大）就会被规划器重新纳入。纯函数、不可变。
- */
-export function markActionProcessed(
-  run: ProductionRun,
-  view: ProductionRunView,
-  action: RunAction,
-): ProductionRun {
-  const next: ProductionRun = {
-    ...run,
-    draftShotRev: { ...run.draftShotRev },
-    processedShotRev: { ...run.processedShotRev },
-    videoAttempts: { ...run.videoAttempts },
-    videoShotRev: { ...run.videoShotRev },
-  };
-  switch (action.kind) {
-    case "render_videos": {
-      const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
-      for (const shotId of action.shotIds) {
-        const rev = revById.get(shotId);
-        if (rev !== undefined) {
-          next.videoShotRev[shotId] = rev;
-        }
-        /* 被驳回重出后的镜头回到待审批；其它镜头的已批决定不动。 */
-        if (run.clipDecisions[shotId]?.decision === "rejected") {
-          next.clipDecisions = {
-            ...next.clipDecisions,
-            [shotId]: { decision: "pending", reason: "" },
-          };
-        }
-      }
-      /* 这一镜的视频已按当前 rev 收口：重试预算清零，之后改镜头再出视频是新一轮。 */
-      const rendered = new Set(action.shotIds);
-      next.videoAttempts = Object.fromEntries(
-        Object.entries(run.videoAttempts).filter(([shotId]) => !rendered.has(shotId)),
-      );
-      return next;
-    }
-    case "render_images": {
-      const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
-      if (action.imageTier === "draft") {
-        for (const shotId of action.shotIds) {
-          const rev = revById.get(shotId);
-          if (rev !== undefined) {
-            next.draftShotRev[shotId] = rev;
-          }
-        }
-        /* 新草稿出来后需要重新批准，避免改镜头后跳过审批直接进正式档。 */
-        next.draftApproved = false;
-        return next;
-      }
-      for (const shotId of action.shotIds) {
-        const rev = revById.get(shotId);
-        if (rev !== undefined) {
-          next.processedShotRev[shotId] = rev;
-        }
-      }
-      /* 镜头重出后上一轮未评审状态失效，下一轮重新评审。 */
-      const rerendered = new Set(action.shotIds);
-      next.unreviewedShotIds = run.unreviewedShotIds.filter((id) => !rerendered.has(id));
-      return next;
-    }
-    default: {
-      return next;
-    }
-  }
-}
+export { markActionProcessed } from "./run-action-marker";

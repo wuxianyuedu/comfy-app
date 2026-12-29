@@ -59,6 +59,8 @@ export function preserveProgress(
     scriptRevisionPending: current.scriptRevisionPending,
     storyboardScriptDigest: current.storyboardScriptDigest,
     filmStartedAt: current.filmStartedAt,
+    videoReviewedRev: patch.videoReviewedRev ?? current.videoReviewedRev,
+    videoQcAcceptedRev: patch.videoQcAcceptedRev ?? current.videoQcAcceptedRev,
     currentStep: patch.currentStep ?? null,
     updatedAt: new Date().toISOString(),
   };
@@ -119,6 +121,8 @@ export function runStartDecision(
       draftFirst,
       draftApproved: false,
       draftShotRev: {},
+      videoReviewedRev: {},
+      videoQcAcceptedRev: {},
       executionWindow:
         input.executionWindow === undefined
           ? current.executionWindow
@@ -186,6 +190,10 @@ export function runControlDecision(
   if (verb === "approve") {
     if (current.awaitingStage === "render") {
       patch.composeApproved = true;
+    }
+    if (current.awaitingStage === "video") {
+      /* 视频质检未通过 / 未量到的停点：人工 approve 视为按当前已评 rev 放行。 */
+      patch.videoQcAcceptedRev = { ...current.videoReviewedRev };
     }
     if (current.draftFirst && current.awaitingStage === "shots" && !current.draftApproved) {
       patch.draftApproved = true;

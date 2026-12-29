@@ -63,6 +63,25 @@ describe("视频质检阈值", () => {
     expect(hasQcFailure(report)).toBe(false);
   });
 
+  it("视觉评审判定 pass=false 落 REVIEW_FAILED，不被缺分数漏掉", () => {
+    const report = evaluateVideoQc(
+      reading({
+        firstFrameHashMatches: true,
+        identityScore: 0.95,
+        flickerScore: 0.05,
+        distortionScore: 0.02,
+        motionAlignment: 0.9,
+        reviewPass: false,
+        reviewIssues: ["手部多指"],
+      }),
+    );
+    expect(report.items.map((item) => item.code)).toContain("REVIEW_FAILED");
+    expect(report.items.find((item) => item.code === "REVIEW_FAILED")?.detail).toContain(
+      "手部多指",
+    );
+    expect(hasQcFailure(report)).toBe(true);
+  });
+
   it("带对白镜头才判口型：低分失败 / 缺读数没量到 / 无对白不要求（ISSUE #6262）", () => {
     const low = evaluateVideoQc(
       reading({

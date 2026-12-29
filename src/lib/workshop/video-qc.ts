@@ -1,7 +1,8 @@
 /**
- * 生视频质检判据（ISSUE #5504 / #5486 G-QA-VID）：只判可量化的读数，
+ * 生视频质检判据（G-QA-VID）：只判可量化的读数，
  * 缺读数落「没量到」，不冒充通过也不判失败（与 fetchObjectInfo 的 null 同口径）。
- * 不做视频解码 / 模型推理；外部评测写入 Shot.videoQC 后由这里收口阈值。
+ * 本文件仍保持纯函数（无 IO、无解码）：实测读数由 `src/server/film/video-qc-measure.ts`
+ * 写入 Shot.videoQC，视觉评审判定由多模态评审写入，这里只收口阈值与返修队列。
  */
 import { z } from "zod";
 
@@ -18,6 +19,7 @@ export { hasQcFailure } from "./qc-report";
 export const VIDEO_QC_THRESHOLDS = {
   distortionMax: 0.1,
   durationToleranceSec: 0.5,
+  firstFrameHashMaxDistance: 12,
   flickerMax: 0.15,
   identityMin: 0.85,
   lipSyncMin: 0.75,
@@ -29,6 +31,8 @@ export const videoQcReadingSchema = z.looseObject({
   distortionScore: z.number().min(0).max(1).optional(),
   durationSec: z.number().nonnegative().optional(),
   expectedSec: z.number().nonnegative().optional(),
+  /** 首帧与定稿图 dHash 的汉明距离（0~64）；越小越像，缺项 = 没量到。 */
+  firstFrameHammingDistance: z.number().int().min(0).max(64).optional(),
   firstFrameHashMatches: z.boolean().optional(),
   flickerScore: z.number().min(0).max(1).optional(),
   hasClip: z.boolean().default(false),
@@ -37,10 +41,14 @@ export const videoQcReadingSchema = z.looseObject({
   identityScore: z.number().min(0).max(1).optional(),
   /** 口型与对白对齐分（ISSUE #6262）：外部评测写入，缺项按「没量到」。 */
   lipSyncScore: z.number().min(0).max(1).optional(),
+  /** 实测写入时间（ISO）；缺项表示外部评测 / 历史读数。 */
+  measuredAt: z.string().optional(),
   motionAlignment: z.number().min(0).max(1).optional(),
   reviewIssues: z.array(z.string()).optional(),
   reviewPass: z.boolean().optional(),
   rubricVersion: z.string().optional(),
+  /** 帧间差分实测采样帧数；<2 帧时无法计算闪烁分。 */
+  sampledFrames: z.number().int().nonnegative().optional(),
 });
 export type VideoQcReading = z.infer<typeof videoQcReadingSchema>;
 
@@ -51,7 +59,8 @@ export type VideoQcCode =
   | "FLICKER"
   | "IDENTITY_DRIFT"
   | "LIP_SYNC_MISMATCH"
-  | "MOTION_MISMATCH";
+  | "MOTION_MISMATCH"
+  | "REVIEW_FAILED";
 
 export type QcItem = BaseQcItem<VideoQcCode>;
 export type QcReport = BaseQcReport<VideoQcCode>;
@@ -64,6 +73,7 @@ const NAMES: Record<QcItem["code"], string> = {
   IDENTITY_DRIFT: "角色身份漂移",
   LIP_SYNC_MISMATCH: "口型与对白",
   MOTION_MISMATCH: "镜头运动不符合度",
+  REVIEW_FAILED: "视频评审未通过",
 };
 
 /** 归一化外部读数：脏值按「没量到」处理，不让坏数据炸掉质检面板。 */
@@ -90,6 +100,7 @@ export function evaluateVideoQc(input: unknown): QcReport {
   evaluateClipTiming(r, fail, missing);
   evaluateIdentity(r, fail, missing);
   evaluateVisualScores(r, fail, missing);
+  evaluateReview(r, fail);
   return { items, unmeasured };
 }
 
@@ -159,6 +170,14 @@ function evaluateVisualScores(r: VideoQcReading, fail: QcFail, missing: QcMissin
   }
 }
 
+function evaluateReview(r: VideoQcReading, fail: QcFail): void {
+  if (r.reviewPass !== false) {
+    return;
+  }
+  const issues = (r.reviewIssues ?? []).filter((issue) => issue.trim() !== "");
+  fail("REVIEW_FAILED", issues.length > 0 ? issues.join("；") : "多模态视频评审判定不合格");
+}
+
 /** 逐镜汇总返修队列：failed / unmeasured / passed 三档互斥（出口与一致性门禁共用）。 */
 export function reworkQueue(
   rows: ReadonlyArray<{ id: string; reading: unknown }>,
@@ -190,6 +209,52 @@ function identityScoreOf(verdict: VideoReviewVerdictInput, characterDrift: boole
   return verdict.pass ? 0.92 : 0.5;
 }
 
+const DEFECT_SCORE_KEYS = ["artifacts", "faceIntegrity", "hands"] as const;
+
+function lowestScore(
+  verdict: VideoReviewVerdictInput,
+  keys: ReadonlyArray<string>,
+): number | undefined {
+  const scores = keys
+    .map((key) => verdict.scores?.[key]?.score)
+    .filter((score): score is number => typeof score === "number" && Number.isFinite(score));
+  if (scores.length === 0) {
+    return undefined;
+  }
+  return Math.min(...scores);
+}
+
+function defectScoreOf(verdict: VideoReviewVerdictInput): number | undefined {
+  const lowest = lowestScore(verdict, DEFECT_SCORE_KEYS);
+  if (lowest === undefined) {
+    return undefined;
+  }
+  if (lowest >= 5) {
+    return 0;
+  }
+  if (lowest >= 4) {
+    return 0.05;
+  }
+  if (lowest >= 3) {
+    return 0.08;
+  }
+  return lowest >= 2 ? 0.35 : 0.7;
+}
+
+function motionScoreOf(verdict: VideoReviewVerdictInput): number | undefined {
+  const score = verdict.scores?.["promptAlignment"]?.score;
+  if (typeof score !== "number" || !Number.isFinite(score)) {
+    return undefined;
+  }
+  if (score >= 5) {
+    return 0.95;
+  }
+  if (score >= 4) {
+    return 0.88;
+  }
+  return score >= 3 ? 0.78 : score >= 2 ? 0.5 : 0.2;
+}
+
 /** 视频多模态评审判定 → 既有 G-QA-VID 读数（角色漂移落 IDENTITY_DRIFT 返修队列）。 */
 export function videoQcReadingFromReview(
   verdict: VideoReviewVerdictInput,
@@ -200,6 +265,8 @@ export function videoQcReadingFromReview(
   const characterDrift =
     verdict.issues.some((issue) => DRIFT_PATTERN.test(issue)) ||
     (typeof consistency === "number" && consistency < 3);
+  const distortionScore = defectScoreOf(verdict);
+  const motionAlignment = motionScoreOf(verdict);
   return {
     ...base,
     characterDrift,
@@ -207,6 +274,8 @@ export function videoQcReadingFromReview(
     identityScore: identityScoreOf(verdict, characterDrift),
     reviewIssues: [...verdict.issues],
     reviewPass: verdict.pass,
+    ...(distortionScore === undefined ? {} : { distortionScore }),
+    ...(motionAlignment === undefined ? {} : { motionAlignment }),
     ...(verdict.rubricVersion === undefined ? {} : { rubricVersion: verdict.rubricVersion }),
   };
 }
