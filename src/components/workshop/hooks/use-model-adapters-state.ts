@@ -48,6 +48,8 @@ type AdapterSeedingArgs = {
   baselineCacheRef: { current: Map<string, Array<RemoteModeAdapter>> };
   draftCacheRef: { current: Map<string, Array<RemoteModeAdapter>> };
   fetchedDoc: { adapters?: unknown } | null | undefined;
+  fetchedError: boolean;
+  fetchedLoading: boolean;
   fetchedTag: string;
   seeded: { model: string; tag: string } | null;
   selectedModel: string;
@@ -59,6 +61,8 @@ type AdapterSeedingArgs = {
 function seedAdapterDraftIfNeeded({
   baselineCacheRef,
   draftCacheRef,
+  fetchedError,
+  fetchedLoading,
   fetchedDoc,
   fetchedTag,
   selectedModel,
@@ -67,6 +71,9 @@ function seedAdapterDraftIfNeeded({
   setDraftState,
   setSeeded,
 }: AdapterSeedingArgs): void {
+  if (fetchedError || (fetchedLoading && fetchedDoc === undefined)) {
+    return;
+  }
   if (selectedModel && seeded?.model !== selectedModel) {
     const cachedDraft = draftCacheRef.current.get(selectedModel);
     const cachedBaseline = baselineCacheRef.current.get(selectedModel);
@@ -135,11 +142,15 @@ export function useModelAdaptersState() {
    * 切模型时若有缓存草稿，优先恢复（切回来能恢复未保存改动）。 */
   const fetchedDoc = adaptersQ.data;
   const fetchedTag = fetchedDoc ? JSON.stringify(fetchedDoc) : "";
+  const adaptersError = adaptersQ.isError ? errorText(adaptersQ.error, "适配存档读取失败") : null;
+  const adaptersLoading = selectedModel !== "" && adaptersQ.isLoading;
   const [seeded, setSeeded] = useState<{ model: string; tag: string } | null>(null);
   /* oxlint-disable react/refs -- 渲染期播种读缓存（React 19 模式），写入只在事件/回调 */
   seedAdapterDraftIfNeeded({
     baselineCacheRef,
     draftCacheRef,
+    fetchedError: adaptersQ.isError,
+    fetchedLoading: adaptersQ.isLoading,
     fetchedDoc,
     fetchedTag,
     selectedModel,
@@ -171,6 +182,8 @@ export function useModelAdaptersState() {
   );
 
   return {
+    adaptersError,
+    adaptersLoading,
     adaptersQ,
     baseline,
     baselineCacheRef,
@@ -187,6 +200,9 @@ export function useModelAdaptersState() {
     queryClient,
     retry: () => {
       void configQ.refetch();
+      if (adaptersQ.isError) {
+        void adaptersQ.refetch();
+      }
     },
     saveBusy,
     selectedModel,
