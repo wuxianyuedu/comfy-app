@@ -164,7 +164,7 @@ export const ModelAdapterActionBar = (props: {
         }}
         variant="outline"
       >
-        还原默认
+        放弃未保存改动
       </Button>
       <Button
         className="h-auto px-4 py-2"
