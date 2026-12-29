@@ -34,23 +34,24 @@ type CanvasNodeKindBodyProps = {
 };
 
 /** 按节点 kind 渲染主体：生成器面板 / 内容载体 / 图片资产。 */
-export const CanvasNodeKindBody = ({
-  d,
-  selected,
-  patch,
-  modelTagLib,
-  runGenerate,
-  pickFile,
-  pickMedia,
-  onUploadFile,
-  progressDetail,
-  resetSeededFor,
-  setWfModes,
-  wfIO,
-  wfIOLoading,
-  wfList,
-  wfListLoading,
-}: CanvasNodeKindBodyProps) => {
+export const CanvasNodeKindBody = (props: CanvasNodeKindBodyProps) => {
+  const {
+    d,
+    selected,
+    patch,
+    modelTagLib,
+    runGenerate,
+    pickFile,
+    pickMedia,
+    onUploadFile,
+    progressDetail,
+    resetSeededFor,
+    setWfModes,
+    wfIO,
+    wfIOLoading,
+    wfList,
+    wfListLoading,
+  } = props;
   if (d.kind === "image" || d.kind === "video") {
     /* 生图/生成视频节点本体即生成器 —— 复用 ImageGenerationPanel（与 picture 节点同源），
      * 渲染「类型→模型→工作流」三步级联 + 参数表单 + 生成 CTA。 */
@@ -105,7 +106,7 @@ export const CanvasNodeKindBody = ({
           onPatch={patch}
           onPickMedia={pickMedia}
           onUploadFile={onUploadFile}
-          progress={d.progress}
+          {...(d.progress === undefined ? {} : { progress: d.progress })}
           progressDetail={progressDetail}
           status={d.status}
         />
@@ -164,7 +165,7 @@ export const CanvasNodeKindBody = ({
             onPatch={patch}
             onPickMedia={pickMedia}
             onUploadFile={onUploadFile}
-            progress={d.progress}
+            {...(d.progress === undefined ? {} : { progress: d.progress })}
             progressDetail={progressDetail}
             status={d.status}
           />
@@ -217,28 +218,29 @@ type CanvasNodeContentProps = {
 
 /** 节点内容区：workflow 走 WorkflowNode；其余走「头部 + body」外壳。
  * 资产节点（text/picture/movie）不参与运行态，头部不渲染状态徽标与删除按钮。 */
-export const CanvasNodeContent = ({
-  d,
-  id,
-  body,
-  deleteSelf,
-  modelFilter,
-  modelTagLib,
-  onFormChange,
-  onGenerate,
-  onModesChange,
-  onSeedModeChange,
-  onSelectWorkflow,
-  patch,
-  setModelFilter,
-  setSourceFilter,
-  sourceFilter,
-  wfIO,
-  wfIOLoading,
-  wfList,
-  wfListLoading,
-  wfModes,
-}: CanvasNodeContentProps) => {
+export const CanvasNodeContent = (props: CanvasNodeContentProps) => {
+  const {
+    d,
+    id,
+    body,
+    deleteSelf,
+    modelFilter,
+    modelTagLib,
+    onFormChange,
+    onGenerate,
+    onModesChange,
+    onSeedModeChange,
+    onSelectWorkflow,
+    patch,
+    setModelFilter,
+    setSourceFilter,
+    sourceFilter,
+    wfIO,
+    wfIOLoading,
+    wfList,
+    wfListLoading,
+    wfModes,
+  } = props;
   if (d.kind === "workflow") {
     return (
       <WorkflowNode
@@ -258,8 +260,8 @@ export const CanvasNodeContent = ({
         workflowIO={wfIO}
         workflowIOLoading={wfIOLoading}
         workflowList={wfList}
-        workflowListLoading={wfListLoading}
-        workflowModes={wfModes}
+        {...(wfListLoading === undefined ? {} : { workflowListLoading: wfListLoading })}
+        {...(wfModes === undefined ? {} : { workflowModes: wfModes })}
       />
     );
   }

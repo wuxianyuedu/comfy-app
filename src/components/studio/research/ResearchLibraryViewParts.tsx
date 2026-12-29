@@ -170,19 +170,42 @@ export const ResearchLibraryResults = <P extends ResearchPreset>({
           compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         }
       >
-        {c.selectedPresets.map((preset) => (
-          <Fragment key={preset.id}>
-            {config.renderResult === undefined ? (
-              <ResearchResultCard
-                id={preset.id}
-                imageLabel={`${preset.name} ${config.itemLabel}`}
-                name={preset.name}
-                onAddToLibrary={onAddToLibrary}
-                onCancel={(id) => {
-                  void c.cancelOne(id);
-                }}
-                onRetry={
-                  c.generating
+        {c.selectedPresets.map((preset) => {
+          const result = c.results[preset.id];
+          return (
+            <Fragment key={preset.id}>
+              {config.renderResult === undefined ? (
+                <ResearchResultCard
+                  id={preset.id}
+                  imageLabel={`${preset.name} ${config.itemLabel}`}
+                  name={preset.name}
+                  onAddToLibrary={onAddToLibrary}
+                  onCancel={(id) => {
+                    void c.cancelOne(id);
+                  }}
+                  {...(c.generating
+                    ? {}
+                    : {
+                        onRetry: () => {
+                          if (c.retryOne === undefined) {
+                            void c.generate();
+                            return;
+                          }
+                          void c.retryOne(preset.id);
+                        },
+                      })}
+                  onSaveRecipe={() => {
+                    onSaveRecipe(preset.name, result ?? {});
+                  }}
+                  {...(result === undefined ? {} : { result })}
+                />
+              ) : (
+                config.renderResult({
+                  onAddToLibrary,
+                  onCancel: (id) => {
+                    void c.cancelOne(id);
+                  },
+                  onRetry: c.generating
                     ? undefined
                     : () => {
                         if (c.retryOne === undefined) {
@@ -190,34 +213,14 @@ export const ResearchLibraryResults = <P extends ResearchPreset>({
                           return;
                         }
                         void c.retryOne(preset.id);
-                      }
-                }
-                onSaveRecipe={() => {
-                  onSaveRecipe(preset.name, c.results[preset.id] ?? {});
-                }}
-                result={c.results[preset.id]}
-              />
-            ) : (
-              config.renderResult({
-                onAddToLibrary,
-                onCancel: (id) => {
-                  void c.cancelOne(id);
-                },
-                onRetry: c.generating
-                  ? undefined
-                  : () => {
-                      if (c.retryOne === undefined) {
-                        void c.generate();
-                        return;
-                      }
-                      void c.retryOne(preset.id);
-                    },
-                preset,
-                result: c.results[preset.id],
-              })
-            )}
-          </Fragment>
-        ))}
+                      },
+                  preset,
+                  result,
+                })
+              )}
+            </Fragment>
+          );
+        })}
       </div>
     </>
   );
@@ -248,29 +251,32 @@ export const ResearchLibraryEval = <P extends ResearchPreset>({
           compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         }
       >
-        {c.evalCells?.map((cell) => (
-          <ResearchResultCard
-            id={cell.key}
-            imageLabel={`${cell.label} 横评`}
-            key={cell.key}
-            name={cell.label}
-            onAddToLibrary={onAddToLibrary}
-            onCancel={(id) => {
-              void c.cancelOne(id);
-            }}
-            onRetry={
-              c.generating
-                ? undefined
-                : () => {
-                    void c.retryOne?.(cell.key);
-                  }
-            }
-            onSaveRecipe={() => {
-              onSaveRecipe(cell.label, c.results[cell.key] ?? {});
-            }}
-            result={c.results[cell.key]}
-          />
-        ))}
+        {c.evalCells?.map((cell) => {
+          const result = c.results[cell.key];
+          return (
+            <ResearchResultCard
+              id={cell.key}
+              imageLabel={`${cell.label} 横评`}
+              key={cell.key}
+              name={cell.label}
+              onAddToLibrary={onAddToLibrary}
+              onCancel={(id) => {
+                void c.cancelOne(id);
+              }}
+              {...(c.generating
+                ? {}
+                : {
+                    onRetry: () => {
+                      void c.retryOne?.(cell.key);
+                    },
+                  })}
+              onSaveRecipe={() => {
+                onSaveRecipe(cell.label, result ?? {});
+              }}
+              {...(result === undefined ? {} : { result })}
+            />
+          );
+        })}
       </div>
     </div>
   );

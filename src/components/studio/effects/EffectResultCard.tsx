@@ -33,7 +33,7 @@ export const EffectResultCard = ({
       name={preset.name}
       onAddToLibrary={onAddToLibrary}
       onCancel={onCancel}
-      onRetry={onRetry}
+      {...(onRetry === undefined ? {} : { onRetry })}
       renderMedia={(media) => (
         <SpriteSheetPreview
           key={`${preset.id}-${result?.taskId ?? media.url ?? ""}`}
@@ -42,7 +42,7 @@ export const EffectResultCard = ({
           src={media.url ?? ""}
         />
       )}
-      result={result}
+      {...(result === undefined ? {} : { result })}
     />
   );
 };

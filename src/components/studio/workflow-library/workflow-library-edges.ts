@@ -196,6 +196,7 @@ export function buildInputEdge(wire: ParamCardWire, interactive: boolean, select
   /* 混合态里同一个卡片圆点可能画两条线（self 的旧落点 + target 的新落点）：sourceHandle
    * 仍是那颗圆点（handleId），但边 id 要按 variant 区分，否则 React Flow 撞 id 丢线。 */
   const idSuffix = wire.variant === "target" ? "~target" : "";
+  const style = edgeStyle(wire, selected);
   return {
     id: libraryEdgeId("param", wire.entryId, wire.handleId + idSuffix),
     source: LIB_NODE_PARAMS,
@@ -203,7 +204,7 @@ export function buildInputEdge(wire: ParamCardWire, interactive: boolean, select
     /* 圆点按端口名打锚点（一个候选一颗），边必须从**被落到的那一颗**出发。 */
     sourceHandle: wire.handleId,
     targetHandle: wire.targetIoKey,
-    style: edgeStyle(wire, selected),
+    ...(style === undefined ? {} : { style }),
     selectable: interactive,
     deletable: interactive,
     focusable: false,
@@ -212,13 +213,14 @@ export function buildInputEdge(wire: ParamCardWire, interactive: boolean, select
 
 /** 输出侧一条边：宿主卡片的输出行圆点 → 右列卡片圆点。 */
 export function buildOutputEdge(wire: ParamCardWire, interactive: boolean, selected = false): Edge {
+  const style = edgeStyle(wire, selected);
   return {
     id: libraryEdgeId("output", wire.entryId, wire.handleId),
     source: LIB_NODE_HOST,
     target: LIB_NODE_OUTPUTS,
     sourceHandle: wire.targetIoKey,
     targetHandle: wire.handleId,
-    style: edgeStyle(wire, selected),
+    ...(style === undefined ? {} : { style }),
     selectable: interactive,
     deletable: interactive,
     focusable: false,

@@ -38,9 +38,10 @@ export async function runWorkflowCandidateTest(args: {
   return runAsyncAction(
     async () => {
       try {
+        const firstFrameDataUrl = firstFrameRaw === "" ? undefined : firstFrameRaw;
         const res = await runWorkflowModelTest({
-          contractIds: args.contractIds,
-          firstFrameDataUrl: firstFrameRaw === "" ? undefined : firstFrameRaw,
+          ...(args.contractIds === undefined ? {} : { contractIds: args.contractIds }),
+          ...(firstFrameDataUrl === undefined ? {} : { firstFrameDataUrl }),
           kind: args.kind,
           mode: args.mode,
           ...(args.native === null ? {} : { native: args.native }),

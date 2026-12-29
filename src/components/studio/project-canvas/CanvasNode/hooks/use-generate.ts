@@ -11,6 +11,7 @@ import {
   type WorkflowIOMap,
 } from "~/components/studio/workflow/workflow-io";
 import { type CanvasNodeData, defaultData } from "~/lib/project-canvas/canvas-types";
+import type { CanvasNodePatch } from "./use-node-patch";
 import { makeNodeId, placeCanvasNode } from "~/lib/project-canvas/canvas-helpers";
 import {
   importOutputAsInput,
@@ -156,7 +157,7 @@ export type UseGenerateArgs = {
   d: CanvasNodeData;
   getNode: (id: string) => Node | undefined;
   id: string;
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
   /** 屏幕坐标 → 画布坐标（`useReactFlow().screenToFlowPosition`）——
    *  自动孵化下游节点时由出口用它换算落点。 */
   screenToFlowPosition: (p: XYPosition) => XYPosition;

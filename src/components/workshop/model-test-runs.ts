@@ -11,40 +11,40 @@ import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-tes
 
 export type ModelTestRun = {
   /** 本次**实际使用**的 seed（执行侧落库的真实值，随机 / 递增 时 ≠ 输入值；固定时相同）。 */
-  actualSeed?: string;
-  chatParameters?: ChatParameters;
+  actualSeed?: string | undefined;
+  chatParameters?: ChatParameters | undefined;
   durationMs: number;
-  endpoint?: string;
+  endpoint?: string | undefined;
   error: string | null;
   id: string;
   /** 原生 IO 模式运行的标记；统一输入 / JSON 输入运行缺省。 */
-  inputMode?: "native";
+  inputMode?: "native" | undefined;
   kind: ModelTestKind;
   mode: string;
   model: string;
   /** 原生 IO 表单的 seed 四态覆盖（ioKey → 模式）；仅原生 IO 运行记录带。 */
-  nativeSeedModes?: Record<string, string>;
+  nativeSeedModes?: Record<string, string> | undefined;
   /** 原生 IO 表单值（ioKey → 值）；仅原生 IO 运行记录带。 */
-  nativeValues?: Record<string, unknown>;
+  nativeValues?: Record<string, unknown> | undefined;
   /** 该次运行的实际请求行（dry-run / 上游请求）；查看该次运行时恢复。 */
-  previewRows?: Array<ApiCallDebugRow>;
+  previewRows?: Array<ApiCallDebugRow> | undefined;
   referenceImages: Array<string>;
   /** 该次运行的响应读数（真实调用回来了什么）；查看该次运行时恢复。 */
-  responseRows?: Array<ApiCallDebugRow>;
+  responseRows?: Array<ApiCallDebugRow> | undefined;
   result: ModelTestResult;
   /** 本次实际生效的 seed「控件后行为」四态；未显式设定（无 control_after_generate）时缺省。 */
-  seedMode?: SeedMode;
+  seedMode?: SeedMode | undefined;
   sessionKey: string;
   startedAt: number;
   status: "cancelled" | "failed" | "succeeded";
   /** 本地提交行（工作流候选带 workflowInputs 落点清单）；查看时恢复。 */
-  submissionRow?: ApiCallDebugRow | null;
+  submissionRow?: ApiCallDebugRow | null | undefined;
   /** 本地工作流任务 id；查看时恢复「大屏查看日志」入口与分节点进度。 */
-  taskId?: string | null;
+  taskId?: string | null | undefined;
   /** 该次运行捕获的执行日志（工作流通道 SSE log 帧，最多 300 条）；查看时恢复。 */
-  taskLogs?: Array<TaskLogEntry>;
+  taskLogs?: Array<TaskLogEntry> | undefined;
   /** 对话测试的 Token 用量（非对话 / 上游未给时为 undefined）。 */
-  usage?: ModelTestUsage;
+  usage?: ModelTestUsage | undefined;
   values: ModelTestValues;
 };
 

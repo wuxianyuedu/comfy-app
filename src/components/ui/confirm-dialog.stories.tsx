@@ -36,9 +36,9 @@ const Demo = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {
         打开确认弹窗
       </Button>
       <ConfirmDialog
-        cancelLabel={props.cancelLabel}
-        confirmLabel={props.confirmLabel}
-        danger={props.danger}
+        {...(props.cancelLabel === undefined ? {} : { cancelLabel: props.cancelLabel })}
+        {...(props.confirmLabel === undefined ? {} : { confirmLabel: props.confirmLabel })}
+        {...(props.danger === undefined ? {} : { danger: props.danger })}
         description={props.description}
         icon={props.icon}
         onClose={() => {
@@ -48,7 +48,7 @@ const Demo = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {
           setOpen(false);
         }}
         open={open}
-        pending={props.pending}
+        {...(props.pending === undefined ? {} : { pending: props.pending })}
         title={props.title ?? "确认操作"}
       />
     </>

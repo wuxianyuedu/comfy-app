@@ -36,9 +36,9 @@ export function buildResearchBatchTarget(
 }
 
 type RecipeFields = {
-  generationParams?: Record<string, string | undefined> | undefined;
-  modelName?: string;
-  prompt?: string;
+  generationParams?: Readonly<Record<string, string | undefined>> | undefined;
+  modelName?: string | undefined;
+  prompt?: string | undefined;
 };
 
 /** 把结果卡 / 当前格拼出的配方写入对应库；库键为空时不写。 */

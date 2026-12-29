@@ -123,11 +123,11 @@ type AspectLayoutProps = {
   multiple?: EnrichedWidget | undefined;
   multipleLabel: string;
   onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
   pins: Array<EnrichedWidget | undefined>;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   sections: Array<SegmentSection>;
-  visibilityMode?: string | null;
+  visibilityMode?: string | null | undefined;
 };
 
 const popoverTriggerOf = (

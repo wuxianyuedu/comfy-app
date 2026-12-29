@@ -10,7 +10,7 @@ import { sanitizeComboLabel } from "~/components/studio/workflow/workflow-utils"
  *  后者缺省时不该把富化类型盖掉）。 */
 export type ExposedLabelSource = {
   label?: string | undefined;
-  type?: string;
+  type?: string | undefined;
 };
 
 /** 一个已暴露条目的显示名：作者重命名 → 富化名 → 真实 pin 名。 */
@@ -49,18 +49,20 @@ export function mergeExposedEntry<T extends WorkflowIOEntry>(
 export function enrichFromViewNodes(
   nodes:
     | Array<{
-        class_type?: string;
+        class_type?: string | undefined;
         id: string;
-        raw_inputs?: Array<{
-          defaultValue?: unknown;
-          label?: string;
-          localized?: string;
-          multiline?: boolean;
-          name: string;
-          seedMode?: string;
-          type?: string;
-          widgetValue?: unknown;
-        }>;
+        raw_inputs?:
+          | Array<{
+              defaultValue?: unknown;
+              label?: string | undefined;
+              localized?: string | undefined;
+              multiline?: boolean | undefined;
+              name: string;
+              seedMode?: string | undefined;
+              type?: string | undefined;
+              widgetValue?: unknown;
+            }>
+          | undefined;
       }>
     | null
     | undefined,

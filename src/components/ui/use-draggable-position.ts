@@ -62,7 +62,7 @@ export type UseDraggablePositionOptions = {
    * 否则一旦拖进标题行，元素被盖住又抢不到指针，就再也拖不回来了。
    * 与 `anchoredOverlayBoundary` 的 `titleBarPx` 同源：非壳态传 0。
    */
-  topInset?: number;
+  topInset?: number | undefined;
 };
 
 export type DraggablePositionController<T extends HTMLElement> = {

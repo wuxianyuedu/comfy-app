@@ -39,7 +39,7 @@ export function useWorkflowCanvasNodePreview({
   paramMap?: Record<string, unknown> | undefined;
   taskType: string;
   usable: boolean;
-  viewModeProp?: "edit" | "use";
+  viewModeProp?: "edit" | "use" | undefined;
   workflowId: string;
   workflowIO: WorkflowIOMap | null;
   workflowName: string;

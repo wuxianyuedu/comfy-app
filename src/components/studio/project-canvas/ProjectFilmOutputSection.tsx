@@ -59,7 +59,7 @@ const Row = ({
       aria-label={label}
       disabled={disabled}
       fullWidth
-      labels={labels}
+      {...(labels === undefined ? {} : { labels })}
       onChange={onChange}
       options={options}
       value={value}

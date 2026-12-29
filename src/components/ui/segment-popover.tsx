@@ -82,7 +82,10 @@ const Section = React.memo(({ section, first }: { first: boolean; section: Segme
       return [{ key: "_", label: undefined, options: section.options }];
     }
     const order: Array<string> = [];
-    const map = new Map<string, { key: string; label?: string; options: typeof section.options }>();
+    const map = new Map<
+      string,
+      { key: string; label?: string | undefined; options: typeof section.options }
+    >();
     for (const option of section.options) {
       const key = option.subgroup ?? "_";
       getOrCreate(map, key, () => {

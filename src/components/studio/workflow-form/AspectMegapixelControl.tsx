@@ -29,14 +29,14 @@ export const AspectMegapixelControl = ({
 }: {
   disabled?: boolean | undefined;
   group: AspectMegaGroup;
-  mode?: string | null;
-  narrow?: boolean;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
+  mode?: string | null | undefined;
+  narrow?: boolean | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
-  visibilityMode?: string | null;
+  visibilityMode?: string | null | undefined;
 }) => {
   const { aspect, megapixels, multiple } = group;
   const {

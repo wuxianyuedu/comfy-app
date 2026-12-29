@@ -13,6 +13,7 @@ import type {
 } from "~/components/studio/project-canvas/WorkflowNode";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import { vanillaApi } from "~/trpc/vanilla";
+import type { CanvasNodePatch } from "./use-node-patch";
 
 /* ── 跨节点共享的列表请求去重(模块级 in-flight;审查)──
  *  画布上 N 个 workflow/image/video/picture 节点挂载时共享同一份
@@ -33,8 +34,112 @@ let sharedListsInflight: Promise<{
 
 export type UseWorkflowIoArgs = {
   d: CanvasNodeData;
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
 };
+
+type SharedLists = {
+  modelTagLib: Array<TagLibItem>;
+  wfList: Array<WfListItem>;
+};
+
+type WorkflowDetailPayload = Awaited<ReturnType<typeof vanillaApi.workflow.detailFull.query>>;
+
+function supportsWorkflowIo(kind: CanvasNodeData["kind"]): boolean {
+  return kind === "workflow" || kind === "image" || kind === "video" || kind === "picture";
+}
+
+async function fetchSharedLists(): Promise<SharedLists> {
+  const data: SharedLists = { wfList: [], modelTagLib: [] };
+  const [wfRes, tagRes] = await Promise.allSettled([
+    vanillaApi.workflow.list.query({}),
+    vanillaApi.workflowModel.list.query(),
+  ]);
+  if (wfRes.status === "fulfilled") {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+    data.wfList = wfRes.value.workflows ?? [];
+  }
+  if (tagRes.status === "fulfilled" && Boolean(tagRes.value) && Array.isArray(tagRes.value.tags)) {
+    data.modelTagLib = tagRes.value.tags;
+  }
+  return data;
+}
+
+function loadSharedLists(onData: (data: SharedLists) => void, onError: () => void): void {
+  if (sharedListsInflight) {
+    sharedListsInflight.then(onData).catch(onError);
+    return;
+  }
+  const p = fetchSharedLists();
+  sharedListsInflight = p;
+  p.then(onData).catch(onError);
+  void p.finally(() => {
+    sharedListsInflight = null;
+  });
+}
+
+function applyWorkflowDetail(
+  tpl: WorkflowDetailPayload,
+  patch: (p: CanvasNodePatch) => void,
+  update: {
+    setWfIO: (value: WorkflowIOMap | null) => void;
+    setWfModes: (value: WorkflowModesState) => void;
+    setWfParamMap: (value: Record<string, unknown> | null) => void;
+  },
+): void {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+  update.setWfIO(tpl.workflowIO ?? null);
+  /* SAFETY: 类型断言已复核 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+  const paramMap = (tpl.paramMap as Record<string, unknown>) ?? null;
+  update.setWfParamMap(paramMap);
+  /* 一并写进节点数据：运行期（use-generate）不能依赖 hook 的异步
+   *  状态，映射必须随节点一起持久化，否则刷新后运行会丢掉手工线。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+  patch({ paramMap: paramMap ?? undefined });
+  /* 模式一致性：库卡片对 `taskType` 有 fallback，画布走同一套，避免
+   * 「库显示文生图 / 画布显示未选」。优先级：
+   *   1) DB 的 modes[] + defaultMode；2) taskType 单模式兜底（兼容旧工作流）；
+   *   3) 都为空才「未选 + 未声明可用模式」。 */
+  const dbModes = parseModesJson(tpl.availableModes);
+  const dbDefault = typeof tpl.defaultMode === "string" ? tpl.defaultMode : null;
+  const inferredMode =
+    typeof tpl.taskType === "string" && tpl.taskType !== "" ? tpl.taskType : null;
+  const modes = dbModes.length > 0 ? dbModes : inferredMode === null ? [] : [inferredMode];
+  const defaultMode =
+    dbDefault !== null && dbDefault !== "" && modes.includes(dbDefault)
+      ? dbDefault
+      : (modes[0] ?? null);
+  update.setWfModes({ modes, defaultMode });
+}
+
+function isWorkflowStillVisible(
+  wfList: Array<WfListItem>,
+  workflowId: string,
+  sourceFilter: WorkflowSourceFilter,
+  modelFilter: string,
+): boolean {
+  return wfList
+    .filter((workflow) => {
+      if (sourceFilter === "all") {
+        return true;
+      }
+      if (sourceFilter === "local") {
+        return Boolean(workflow.sourcePath);
+      }
+      return (
+        workflow.sourcePath === undefined ||
+        workflow.sourcePath === null ||
+        workflow.sourcePath === ""
+      );
+    })
+    .filter((workflow) => {
+      if (modelFilter === "all") {
+        return true;
+      }
+      return (workflow.modelTags ?? []).includes(modelFilter);
+    })
+    .some((workflow) => workflow.id === workflowId);
+}
 
 export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
   /* ── 已上传的工作流列表（给 workflow 节点用） ── */
@@ -51,7 +156,7 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
   // 画布节点内的会话级模型筛选（不写 patch，仅当前节点 lifespan 生效）
   const [modelFilter, setModelFilter] = useState<string>("all");
   useEffect(() => {
-    if (d.kind !== "workflow" && d.kind !== "image" && d.kind !== "video" && d.kind !== "picture") {
+    if (!supportsWorkflowIo(d.kind)) {
       return;
     }
     /* 审查修复:跨节点共享列表去重。画布上 N 个 image/workflow 节点
@@ -59,60 +164,25 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
      *  模块级 in-flight 去重让并发挂载只发 2 次,且不做 TTL 缓存(不会把
      *  新建工作流的变更挡在过期列表外)。 */
     let alive = true;
-    const apply = (data: { modelTagLib: Array<TagLibItem>; wfList: Array<WfListItem> }) => {
-      if (!alive) {
-        return;
-      }
-      setWfList(data.wfList);
-      setModelTagLib(data.modelTagLib);
-      setWfListLoading(false);
-    };
-    if (sharedListsInflight) {
-      sharedListsInflight.then(apply).catch(() => {
+    loadSharedLists(
+      (data) => {
+        if (!alive) {
+          return;
+        }
+        setWfList(data.wfList);
+        setModelTagLib(data.modelTagLib);
+        setWfListLoading(false);
+      },
+      () => {
         if (alive) {
           setWfListLoading(false);
         }
-      });
-    } else {
-      const p = (async () => {
-        const data: { modelTagLib: Array<TagLibItem>; wfList: Array<WfListItem> } = {
-          wfList: [],
-          modelTagLib: [],
-        };
-        const [wfRes, tagRes] = await Promise.allSettled([
-          vanillaApi.workflow.list.query({}),
-          vanillaApi.workflowModel.list.query(),
-        ]);
-        if (wfRes.status === "fulfilled") {
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-          data.wfList = wfRes.value.workflows ?? [];
-        }
-        if (
-          tagRes.status === "fulfilled" &&
-          Boolean(tagRes.value) &&
-          Array.isArray(tagRes.value.tags)
-        ) {
-          data.modelTagLib = tagRes.value.tags;
-        }
-        return data;
-      })();
-      sharedListsInflight = p;
-      p.then((data) => {
-        apply(data);
-      }).catch(() => {
-        if (alive) {
-          setWfListLoading(false);
-        }
-      });
-      void p.finally(() => {
-        sharedListsInflight = null;
-      });
-    }
+      },
+    );
     return () => {
       alive = false;
     };
   }, [d.kind]);
-
   /* ── 所选工作流的动态 IO 表（驱动表单） ── */
   const [wfIO, setWfIO] = useState<WorkflowIOMap | null>(null);
   const [wfIOLoading, setWfIOLoading] = useState(false);
@@ -139,11 +209,7 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     setWfIOLoading(false);
   }
   useEffect(() => {
-    if (
-      (d.kind !== "workflow" && d.kind !== "image" && d.kind !== "video" && d.kind !== "picture") ||
-      d.workflowId === undefined ||
-      d.workflowId === ""
-    ) {
+    if (!supportsWorkflowIo(d.kind) || d.workflowId === undefined || d.workflowId === "") {
       return;
     }
     let alive = true;
@@ -151,11 +217,11 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
       if (d.workflowId === undefined || d.workflowId === "") {
         return;
       }
-      setWfIOLoading(true);
       /* `detailFull` 而非 `detail`：运行期表单与画布节点都要**富化后**的 workflowIO
        * （type / defaultValue / label / nodeTitle / classType 服务端按 raw_inputs 回查补齐）。
        * `detail` 直读 DB 原始列，type 缺失会让控件退化成单行文本框、显示名停在机器名
        * （ISSUE #349）。两条链路必须吃同一份富化结果，否则「改了看着没生效」。 */
+      setWfIOLoading(true);
       void vanillaApi.workflow.detailFull
         .query({ id: d.workflowId })
         .then((tpl) => {
@@ -163,30 +229,11 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
           if (!alive || !tplReady) {
             return;
           }
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-          setWfIO(tpl.workflowIO ?? null);
-          /* SAFETY: 类型断言已复核 */
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-          const paramMap = (tpl.paramMap as Record<string, unknown>) ?? null;
-          setWfParamMap(paramMap);
-          /* 一并写进节点数据：运行期（use-generate）不能依赖 hook 的异步
-           *  状态，映射必须随节点一起持久化，否则刷新后运行会丢掉手工线。 */
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-          patch({ paramMap: paramMap ?? undefined });
-          /* 模式一致性：库卡片对 `taskType` 有 fallback，画布走同一套，避免
-           * 「库显示文生图 / 画布显示未选」。优先级：
-           *   1) DB 的 modes[] + defaultMode；2) taskType 单模式兜底（兼容旧工作流）；
-           *   3) 都为空才「未选 + 未声明可用模式」。 */
-          const dbModes = parseModesJson(tpl.availableModes);
-          const dbDefault = typeof tpl.defaultMode === "string" ? tpl.defaultMode : null;
-          const inferredMode =
-            typeof tpl.taskType === "string" && tpl.taskType !== "" ? tpl.taskType : null;
-          const modes = dbModes.length > 0 ? dbModes : inferredMode === null ? [] : [inferredMode];
-          const defaultMode =
-            dbDefault !== null && dbDefault !== "" && modes.includes(dbDefault)
-              ? dbDefault
-              : (modes[0] ?? null);
-          setWfModes({ modes, defaultMode });
+          applyWorkflowDetail(tpl, patch, {
+            setWfIO,
+            setWfModes,
+            setWfParamMap,
+          });
         })
         .catch(() => {
           if (alive) {
@@ -219,10 +266,7 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     seededFor.current = null;
   }, []);
   useEffect(() => {
-    if (
-      (d.kind !== "workflow" && d.kind !== "image" && d.kind !== "video" && d.kind !== "picture") ||
-      !wfIO
-    ) {
+    if (!supportsWorkflowIo(d.kind) || !wfIO) {
       return;
     }
     if (seededFor.current === d.workflowId) {
@@ -252,31 +296,11 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     if (wfList.length === 0) {
       return;
     }
+    const workflowId = d.workflowId;
     // 延出 effect 体（React 19 规则：effect 内不得
     // 同步 setState）。
     const t = setTimeout(() => {
-      const stillVisible = wfList
-        .filter((workflow) => {
-          if (sourceFilter === "all") {
-            return true;
-          }
-          if (sourceFilter === "local") {
-            return Boolean(workflow.sourcePath);
-          }
-          return (
-            workflow.sourcePath === undefined ||
-            workflow.sourcePath === null ||
-            workflow.sourcePath === ""
-          );
-        })
-        .filter((workflow) => {
-          if (modelFilter === "all") {
-            return true;
-          }
-          return (workflow.modelTags ?? []).includes(modelFilter);
-        })
-        .some((workflow) => workflow.id === d.workflowId);
-      if (!stillVisible) {
+      if (!isWorkflowStillVisible(wfList, workflowId, sourceFilter, modelFilter)) {
         seededFor.current = null;
         setWfModes(null);
         patch({

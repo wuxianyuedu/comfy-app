@@ -106,7 +106,10 @@ const Stage = ({
     },
     [setNodes],
   );
-  useRelatedEdgesHighlight(applyEdges, { resolveNodeId, setNodes: applyNodes });
+  useRelatedEdgesHighlight(applyEdges, {
+    ...(resolveNodeId === undefined ? {} : { resolveNodeId }),
+    setNodes: applyNodes,
+  });
 
   const select = useCallback(
     (nodeId: string, selected: boolean) => {

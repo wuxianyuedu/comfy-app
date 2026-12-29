@@ -126,7 +126,13 @@ describe("WorkflowRunLogModal — 运行查不到时的中性兜底（#4469）",
   });
 
   it("登记在但 status 未到（刚登记）仍按运行中处理，不误判为已清理", () => {
-    makeRun({ status: undefined });
+    registerWorkflowRun({
+      taskId: "task-1",
+      workflowId: "wf-1",
+      workflowName: "测试工作流",
+      taskType: "t2i",
+      startedAt: 1,
+    });
     renderModal("task-1");
 
     expect(screen.getByText("运行中")).toBeTruthy();

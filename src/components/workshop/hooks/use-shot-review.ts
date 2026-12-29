@@ -19,6 +19,7 @@ import {
 } from "~/lib/workshop/shot-review";
 import { nextId } from "~/lib/unique-id";
 import type { Shot } from "~/lib/workshop/types";
+import { shotApprovalShapeOf } from "../shot-approval-shape";
 
 export type ShotReviewController = {
   add: (input: {
@@ -65,7 +66,7 @@ export function useShotReview({
       if (shot === null) {
         return;
       }
-      onShotsChange(applyShotReview(shots, shot.id, next));
+      onShotsChange(applyShotReview(shots.map(shotApprovalShapeOf), shot.id, next));
     },
     [onShotsChange, shot, shots],
   );

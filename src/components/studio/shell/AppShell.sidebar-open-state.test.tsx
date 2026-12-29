@@ -65,8 +65,12 @@ function renderShell(
       <AppShell
         active={opts.active ?? "home"}
         activeProjectId={null}
-        defaultSidebarOpen={opts.defaultSidebarOpen}
-        generationPaused={opts.generationPaused}
+        {...(opts.defaultSidebarOpen === undefined
+          ? {}
+          : { defaultSidebarOpen: opts.defaultSidebarOpen })}
+        {...(opts.generationPaused === undefined
+          ? {}
+          : { generationPaused: opts.generationPaused })}
         onCloseViewTab={onCloseViewTab}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}

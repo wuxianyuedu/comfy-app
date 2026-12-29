@@ -29,7 +29,7 @@ export type SizeGroup = DimensionGroup & {
 export type AspectMegaGroup = DimensionGroup & {
   aspect: EnrichedWidget;
   megapixels: EnrichedWidget;
-  multiple?: EnrichedWidget;
+  multiple?: EnrichedWidget | undefined;
 };
 
 /** 组合参数的宽高上限比常规参数宽：尺寸表里超宽 4k 档是 5120 宽。 */

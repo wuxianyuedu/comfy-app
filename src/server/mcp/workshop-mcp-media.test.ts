@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { normalizeProductionRun } from "~/lib/production/run-types";
-import type { SubmitTaskResult } from "./media-executor";
+import type { RenderShotVideoResult, SubmitTaskResult } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(() => ({ taskId: "t1" })),
@@ -76,8 +76,8 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
           taskId: "task-1",
         }),
       ),
-      renderShotVideo: vi.fn(() =>
-        Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
+      renderShotVideo: vi.fn((): Promise<RenderShotVideoResult> =>
+        Promise.resolve({ status: "submitted", taskId: "task-v1" }),
       ),
       startRun: vi.fn(() =>
         Promise.resolve({
@@ -154,6 +154,23 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1" }),
     );
     expect(orchestrator.submitVideo).not.toHaveBeenCalled();
+    const vidText = textOf(vid);
+    expect(vidText).toContain("task-v1");
+    expect(vidText).toContain("pollWith");
+    expect(vidText).toContain("workshop_poll_video");
+    expect(vidText).toContain("workshop_poll_task");
+
+    media.renderShotVideo.mockResolvedValueOnce({
+      status: "failed",
+      error: "缺少视频类工作流（videoWorkflowId）",
+    });
+    const vidFailed = await local.callTool({
+      name: "workshop_submit_video",
+      arguments: { ...SESSION, shotId: "s1" },
+    });
+    expect(vidFailed.isError, textOf(vidFailed)).toBe(true);
+    expect(textOf(vidFailed)).toContain("缺少视频类工作流");
+    expect(textOf(vidFailed)).not.toContain("pollWith");
 
     const comp = await local.callTool({
       name: "workshop_compose_final",

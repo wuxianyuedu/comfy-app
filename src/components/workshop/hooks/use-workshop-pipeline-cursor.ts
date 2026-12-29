@@ -9,7 +9,7 @@ import React from "react";
 import type { Tab } from "~/components/workshop/stage-config";
 
 export type UseWorkshopPipelineOptions = {
-  controlledTab?: Tab;
+  controlledTab?: Tab | undefined;
   onControlledTabChange?: ((tab: Tab) => void) | undefined;
 };
 

@@ -22,11 +22,16 @@ import { planCharacterImage, planShotImage } from "~/lib/workshop/shot-media-pla
 import { resolvePromptDialect, type PromptDialectResolution } from "~/lib/workshop/prompt-dialect";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { Shot } from "~/lib/workshop/types";
-import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { readProductionRunRow } from "~/server/workshop/production-bridge";
 import * as workshopRepo from "~/server/workshop/repository";
 import { writeBackImageToSession } from "~/server/api/workshop-media-executor-review";
 import { patchShotClipState } from "./shot-media-status.server";
+import {
+  applyVideoShotOverrides,
+  existingShotVideoResult,
+  startShotFilm,
+  videoSubmitPreconditionError,
+} from "./shot-media-video.server";
 import {
   dialectReportOf,
   workflowDialectInput,
@@ -40,7 +45,11 @@ import type {
   SubmitTaskResult,
 } from "~/server/mcp/media-executor";
 
-export { cancelMediaTask, getShotVideoStatus } from "./shot-media-status.server";
+export {
+  cancelMediaTask,
+  findFilmTaskStatus,
+  getShotVideoStatus,
+} from "./shot-media-status.server";
 
 export type MediaOwner = { projectId: string; userId: string };
 
@@ -304,76 +313,40 @@ export function waitImageTaskAndWriteBack(
   });
 }
 
-function existingShotVideoResult(
-  shot: Shot | undefined,
-  force: boolean | undefined,
-): RenderShotVideoResult | undefined {
-  const clip = shot?.clipUrl ?? "";
-  if (clip === "" || force === true) {
-    return undefined;
-  }
-  if (clip.startsWith("film:")) {
-    return { status: "submitted", taskId: clip.slice("film:".length) };
-  }
-  return { status: "succeeded", videoUrl: clip };
-}
-
-async function applyVideoShotOverrides(
-  sessionId: string,
-  state: SessionState | null,
-  shot: Shot | undefined,
-  input: RenderShotVideoInput,
-): Promise<void> {
-  if (!state || !shot) {
-    return;
-  }
-  if (input.prompt === undefined && input.negative === undefined) {
-    return;
-  }
-  const baseline = structuredClone(state);
-  if (input.prompt !== undefined) {
-    shot.prompt = input.prompt;
-  }
-  if (input.negative !== undefined) {
-    shot.negativePrompt = input.negative;
-  }
-  await workshopRepo.updateState(sessionId, state, baseline);
-}
-
-async function startShotFilm(
-  input: RenderShotVideoInput,
-  owner: MediaOwner,
-  state: SessionState | null,
-  promptDialect?: PromptDialectResolution["dialect"],
-): Promise<{ filmId: string; warnings?: Array<string> }> {
-  const defaults = await resolveWorkflowDefaults(owner.projectId);
-  const meta = state?.meta;
-  const created = await createFilmFromProject({
-    userId: owner.userId,
-    projectId: owner.projectId,
-    shotIds: [input.shotId],
-    ...(input.frames === undefined ? {} : { framesPerShot: input.frames }),
-    ...(defaults.imageWorkflowId === "" ? {} : { imageWorkflowId: defaults.imageWorkflowId }),
-    ...(defaults.videoWorkflowId === "" ? {} : { videoWorkflowId: defaults.videoWorkflowId }),
-    ...(meta?.visualBible ? { visualBible: meta.visualBible } : {}),
-    ...(meta?.negativeExtra ? { negativeExtra: meta.negativeExtra } : {}),
-    ...(promptDialect === undefined ? {} : { promptDialect }),
-  });
-  const started = await startFilm(created.id, { skipCompose: true });
-  const result: { filmId: string; warnings?: Array<string> } = { filmId: created.id };
-  if (started?.warnings !== undefined) {
-    result.warnings = started.warnings;
-  }
-  return result;
-}
-
 /** 生视频走应用成片管线（建片 → 逐镜入队），镜头先记 `film:<id>` 供后续查询 / 取消。 */
 export async function submitShotVideo(
   input: RenderShotVideoInput,
   owner?: MediaOwner,
 ): Promise<RenderShotVideoResult> {
-  const resolvedOwner = owner ?? (await resolveMediaOwner(input.sessionId));
+  let resolvedOwner: MediaOwner;
+  let state: SessionState | null;
+  try {
+    resolvedOwner = owner ?? (await resolveMediaOwner(input.sessionId));
+    state = await workshopRepo.getSession(input.sessionId);
+  } catch (error) {
+    return { status: "failed", error: rootErrorMessage(error, "未知错误") };
+  }
+  if (!state) {
+    return { status: "failed", error: `工坊会话不存在：${input.sessionId}` };
+  }
+  const shot = state.shots.find((item) => item.id === input.shotId);
+  if (!shot) {
+    return { status: "failed", error: `镜头不存在：${input.shotId}` };
+  }
   const defaults = await resolveWorkflowDefaults(resolvedOwner.projectId);
+  const existing = existingShotVideoResult(shot, input.force);
+  if (existing === undefined) {
+    const preconditionError = await videoSubmitPreconditionError({
+      defaults,
+      shot,
+      state,
+      useFirstFrame: input.useFirstFrame,
+      userId: resolvedOwner.userId,
+    });
+    if (preconditionError !== null) {
+      return { status: "failed", error: preconditionError };
+    }
+  }
   const videoWorkflow = defaults.videoWorkflowId
     ? await workflowDialectInput(resolvedOwner.userId, defaults.videoWorkflowId)
     : { ctx: { taskType: "I2V" }, declared: null };
@@ -381,28 +354,36 @@ export async function submitShotVideo(
     input.promptDialect ?? videoWorkflow.declared ?? undefined,
     videoWorkflow.ctx,
   );
-  const state = await workshopRepo.getSession(input.sessionId);
-  const shot = state?.shots.find((item) => item.id === input.shotId);
-  if (state && !shot) {
-    throw new Error(`镜头不存在：${input.shotId}`);
-  }
-  const existing = existingShotVideoResult(shot, input.force);
   if (existing !== undefined) {
     return { ...existing, ...dialectReportOf(dialectResolution) };
   }
   await applyVideoShotOverrides(input.sessionId, state, shot, input);
-  const { filmId, warnings } = await startShotFilm(
+  const { filmId, started, warnings } = await startShotFilm(
     input,
     resolvedOwner,
     state,
+    defaults,
     dialectResolution.dialect,
   );
+  if (!started) {
+    return {
+      status: "failed",
+      error:
+        `提交视频失败：成片管线未启动（影片 ${filmId} 当前状态不可生成）。` +
+        "请稍后用 workshop_poll_video(shotId) 查询，或传 force 重试；本次未返回 taskId。",
+    };
+  }
   await patchShotClipState(input.sessionId, input.shotId, {
     clipStatus: "running",
     clipUrl: `film:${filmId}`,
   });
   return withWarnings(
-    { status: "submitted", taskId: filmId, ...dialectReportOf(dialectResolution) },
+    {
+      pollWith: "workshop_poll_video",
+      status: "submitted",
+      taskId: filmId,
+      ...dialectReportOf(dialectResolution),
+    },
     warnings,
   );
 }

@@ -36,15 +36,15 @@ vi.mock("../../panels/ToastProvider", () => ({
 /** 可控的「服务端」行为。 */
 type Behavior = {
   /** 非空时 workflow.delete 抛错 —— 覆盖 §17.5.4 的动作错误通道 */
-  deleteError?: string;
+  deleteError?: string | undefined;
   /** workflow.list 延迟多少毫秒才 resolve，模拟后端扫描卡住。 */
-  listDelayMs?: number;
+  listDelayMs?: number | undefined;
   /** 非空时 workflow.list 抛错 —— 覆盖加载错误通道 */
-  listError?: string;
+  listError?: string | undefined;
   localPending: Array<Record<string, unknown>>;
   tags: Array<{ count: number; id: string; name: string }>;
   /** 非空时 workflow.update 抛错 —— 覆盖动作错误通道 */
-  updateError?: string;
+  updateError?: string | undefined;
   workflows: Array<Record<string, unknown>>;
 };
 

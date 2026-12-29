@@ -64,7 +64,7 @@ export function carriedInputTypes(
  *  对应类型 → 未承接禁用行。 */
 export function contractTestRows(
   contract: {
-    customInputs?: Array<ModeContractCustomInput>;
+    customInputs?: Array<ModeContractCustomInput> | undefined;
     inputs: ReadonlyArray<string>;
     required?: ReadonlyArray<string> | undefined;
   } | null,

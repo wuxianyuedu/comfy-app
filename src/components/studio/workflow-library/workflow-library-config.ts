@@ -57,36 +57,36 @@ export type WorkflowRow = {
   createdAt: Date;
   /** 规范默认模式码；必须出现在 `modes` 里。
    *  与 `taskType` 保持同步，供旧版单值筛选用。 */
-  defaultMode?: string | null;
+  defaultMode?: string | null | undefined;
   /** 手动同步支持。`diskDirty = (diskMtimeSec >
    *  sourceMtimeSec)` 表示磁盘上的文件在上次导入之后被改过；
    *  卡片据此显示「↻ 同步」动作，POST 到
    *  /api/workflows/[id]/resync。在线行（没有 sourcePath）
    *  这四项都为 null/false。 */
   diskDirty?: boolean | undefined;
-  diskMissing?: boolean;
-  diskMtimeSec?: number | null;
+  diskMissing?: boolean | undefined;
+  diskMtimeSec?: number | null | undefined;
   /** 服务端检测到来源文件
    *  在磁盘上被改名，已自动把该行重新指到新路径。
    *  `diskRenamedTo` 是给人读的 "old.json → new.json"
    *  摘要；UI 弹一次性的提示，让用户知道
    *  这条链接悄悄挪了位置。其余情况为 null。 */
-  diskRenamed?: boolean;
-  diskRenamedTo?: string | null;
+  diskRenamed?: boolean | undefined;
+  diskRenamedTo?: string | null | undefined;
   /** 是否启用（#5676）：关闭后所有选用界面拿不到它，也拒绝执行。 */
-  enabled?: boolean;
+  enabled?: boolean | undefined;
   /** RAW 原件列有没有内容 —— **只用于如实标注**，不判可执行性（见下 `usable`）。 */
-  hasRaw?: boolean;
+  hasRaw?: boolean | undefined;
   id: string;
   /** 挂在这条工作流上的模型标签名（来自用户级全局标签库，
    *  例如 ["z-image","wan2.2"]）。由 GET /api/workflows 下发。
    *  驱动库卡片的标签与模型筛选。 */
-  modelTags?: Array<string>;
+  modelTags?: Array<string> | undefined;
   /** 一条工作流可以同时声明多个模式。为空或缺省时，
    *  UI 退回用 `[taskType]` 展示（兼容老数据）。`modes` 与
    *  `defaultMode` 由 GET /api/workflows 下发，落库在
    *  `WorkflowTemplate` 的 `modes` / `defaultMode` 两列。 */
-  modes?: Array<string>;
+  modes?: Array<string> | undefined;
   name: string;
   /** 来源分类（#5394）："disk" = 跟踪磁盘文件（临时版）；"official" = 随仓库固件
    *  种入的内置工作流；"cloud" = 存用户库的在线行；"local-pending" = 磁盘上有、
@@ -98,27 +98,27 @@ export type WorkflowRow = {
    *  string），而库里真实落的是按模式归拢的三层结构 —— 声明与运行时不符，
    *  没有任何消费点按它读，只靠双跳断言抹平（ISSUE #1460）。 */
   paramMap?: WorkflowParamMap | null;
-  source?: "disk" | "official" | "cloud" | "local-pending";
-  sourceMtimeSec?: number | null;
+  source?: "disk" | "official" | "cloud" | "local-pending" | undefined;
+  sourceMtimeSec?: number | null | undefined;
   /** 导入来源在磁盘上的绝对路径。
    *  任何碰到真实文件的导入都会写它（来源本地的 ⤓ 载入
    *  卡片，或后续临时导入）。写入后服务端跟踪该文件，
    *  磁盘上一有变化就重新导入。 */
-  sourcePath?: string | null;
+  sourcePath?: string | null | undefined;
   /** 这个文件落在哪个已配置的本地工作流目录（ComfyUI workflows，原样路径）下，服务端给每条
    *  已导入的本地工作流盖上这个戳。同一个配置根下的所有行取同一个值（卡片标注
    *  「📂 来自哪个目录」）；没匹配上任何根时为 undefined（在设置该路径之前完成的
    *  旧导入）。 */
-  sourceRoot?: string | null;
+  sourceRoot?: string | null | undefined;
   taskType: string;
   /** 服务端富化的可读类型名（用于搜索/展示）。 */
-  typeLabel?: string;
+  typeLabel?: string | undefined;
   /** 这条工作流有没有可执行内容 —— **启用 且 RAW 原件有内容**。
    *  RAW 由 comfy-cli 直接执行（它按节点类定义做权威转换）。 */
-  usable?: boolean;
+  usable?: boolean | undefined;
   /** 用户维护的对外 IO，由 GET /api/workflows 下发。
    *  没有图谱预览时用它在库里渲染卡片。 */
-  workflowIO?: WorkflowIOMap;
+  workflowIO?: WorkflowIOMap | undefined;
 };
 
 /** 解析「这条工作流可执行吗、RAW 原件在不在」。

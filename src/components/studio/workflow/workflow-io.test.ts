@@ -24,10 +24,10 @@ import { persistEnrichedWorkflowIO } from "~/lib/comfyui/workflow-detail-io";
  * 本文件锁定 type 缺失时的回退推断行为，防止该回归复发。 */
 
 /** 构造一个 widget pin；省略 type 即模拟 IO 未富化的场景。 */
-function pin(name: string, label: string, type?: string): WorkflowIOEntry {
+function pin(name: string, label: string, type?: string) {
   return {
-    direction: "input",
-    kind: "widget",
+    direction: "input" as const,
+    kind: "widget" as const,
     nodeId: "7",
     name,
     label,

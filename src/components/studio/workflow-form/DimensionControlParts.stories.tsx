@@ -50,7 +50,6 @@ const meta = {
   component: RequiredChips,
   args: {
     pins: [WIDTH, HEIGHT],
-    onRequiredChange: () => undefined,
   },
 } satisfies Meta<typeof RequiredChips>;
 
@@ -59,12 +58,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 只补必填（没有 IO 编辑态）：只有「必填 / 可选」两态按钮。 */
-export const RequiredOnly: Story = {};
+export const RequiredOnly: Story = {
+  args: { onRequiredChange: () => undefined },
+};
 
 /** 必填 + 显隐：追加 👁 / 👁‍🗨（`visibilityMode` 给了才渲染那一档）。 */
 export const RequiredAndVisibility: Story = {
   args: {
     visibilityMode: "turbo",
+    onRequiredChange: () => undefined,
     onVisibilityChange: () => undefined,
   },
 };
@@ -74,7 +76,6 @@ export const RequiredAndVisibility: Story = {
  * 下面那行注解右边应当是空的，不是漏了什么。
  */
 export const NotEditableRendersNothing: Story = {
-  args: {},
   render: (args) => (
     <div className="flex items-center gap-3">
       <span className="text-ink-muted font-mono text-[11px]">两个回调都不传 →</span>

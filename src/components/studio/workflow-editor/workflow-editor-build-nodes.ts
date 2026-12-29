@@ -104,7 +104,7 @@ function createWfNodeBuilder(
     id: n.id,
     type: "wfNode",
     position: { x: pos.x, y: pos.y - NODE_ANCHOR_OFFSET_Y },
-    style: n.size ? { width: n.size[0], height: n.size[1] + NODE_TITLE_H } : undefined,
+    ...(n.size ? { style: { width: n.size[0], height: n.size[1] + NODE_TITLE_H } } : {}),
     zIndex: NODE_Z,
     data: {
       nodeId: n.id,
@@ -185,7 +185,7 @@ function createSubgraphNodeBuilder(
       // 主体因此正好落在导入的 pos.y 上。
       position: { x: pos.x, y: pos.y - NODE_ANCHOR_OFFSET_Y },
       zIndex: SUBGRAPH_Z, // 画在普通节点之上，紫色描边才读得出来
-      style: n.size ? { width: n.size[0], height: n.size[1] + NODE_TITLE_H } : undefined,
+      ...(n.size ? { style: { width: n.size[0], height: n.size[1] + NODE_TITLE_H } } : {}),
       data: {
         nodeId: n.id,
         /* 本层若是「子图内部的子图」，本卡片自身就是下一层的宿主，其内部

@@ -64,7 +64,7 @@ export type SeriesOrganizerController = {
   episodeCharacters?: Array<EpisodeCharacterLink> | undefined;
   episodeId: string | null;
   /** 当前选中季下的集列表。 */
-  episodes?: Array<Episode>;
+  episodes?: Array<Episode> | undefined;
   /** FR-SR-05 ①：导出本季剧集交付清单（逐集成片路径 / 时长 / 分辨率 / 文件大小 / 字幕），下载 JSON。 */
   exportDeliveryManifest: (seasonId: string) => Promise<void>;
   injectToProduction: (projectId: string) => void;
@@ -81,15 +81,15 @@ export type SeriesOrganizerController = {
   renameSeries: (id: string, title: string) => void;
   seasonId: string | null;
   /** 整季生成进度（FR-SR-04 ③）：按集 总/完成/失败/进行中/待生成。 */
-  seasonProgress?: Array<SeasonProgressRow>;
+  seasonProgress?: Array<SeasonProgressRow> | undefined;
   /** 当前选中系列下的季列表。 */
-  seasons?: Array<Season>;
+  seasons?: Array<Season> | undefined;
   selectEpisode: (id: string | null) => void;
   selectSeason: (id: string | null) => void;
   selectSeries: (id: string | null) => void;
   seriesId: string | null;
   /** 系列列表。 */
-  seriesList?: Array<Series>;
+  seriesList?: Array<Series> | undefined;
   unlinkCharacter: (episodeId: string, characterId: string) => void;
   updateCharacter: (id: string, patch: CharacterPatch) => void;
   /** FR-SR-05：编辑集级元数据（简介 / 封面 / 目标时长，title 已有 renameEpisode）。 */
@@ -98,5 +98,5 @@ export type SeriesOrganizerController = {
     patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
   ) => void;
   /** 工作流模板列表（供「整季生成」选择用）。 */
-  workflows?: Array<{ id: string; name: string }>;
+  workflows?: Array<{ id: string; name: string }> | undefined;
 };

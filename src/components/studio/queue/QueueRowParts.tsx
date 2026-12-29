@@ -77,7 +77,7 @@ type QueueRowLineProps = {
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
   onRetry?: ((row: QueueRow) => void) | undefined;
-  onSelect?: (id: string) => void;
+  onSelect?: ((id: string) => void) | undefined;
   onToggleParams?: (id: string) => void;
   paramRows: Array<QueueTaskParamRow>;
   paramsExpanded: boolean;

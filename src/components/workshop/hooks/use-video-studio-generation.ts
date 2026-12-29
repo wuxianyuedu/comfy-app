@@ -52,10 +52,11 @@ async function generateRemoteClip({
 }): Promise<GenerateClipResult> {
   /* 远端模型：按级联选中的模型 + 模式直连（适配器字段映射在
    * 服务端翻译）。 */
+  const negative = videoNegative(shot);
   const submit = await apiSubmitVideo({
     prompt,
-    negative: videoNegative(shot),
-    image: shot.imageUrl,
+    ...(negative === undefined ? {} : { negative }),
+    ...(shot.imageUrl === undefined ? {} : { image: shot.imageUrl }),
     frames,
     fps,
     model: candidate.name,

@@ -21,7 +21,7 @@ export type HotkeySpec = {
   /** ⌘（macOS）/ Ctrl（其它）—— **优先用这一项**，不要写 `ctrl`。 */
   mod?: boolean | undefined;
   /** 要求 Shift。 */
-  shift?: boolean;
+  shift?: boolean | undefined;
 };
 
 export type UseHotkeyOptions = {

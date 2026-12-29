@@ -51,9 +51,9 @@ export type SidebarTempTabsProps = {
   /** 选中某个视图页签。 */
   onSelectViewTab?: ((key: string) => void) | undefined;
   /** 「+」菜单里可打开的视图（页面知识，见 workspace 页的装配）。 */
-  openableViews?: Array<OpenableView>;
+  openableViews?: Array<OpenableView> | undefined;
   /** 项目 id → 项目名（页签标题用「工坊·项目名」区分同视图多页）。 */
-  projectNameOf?: (projectId: string | null) => string | null | undefined;
+  projectNameOf?: ((projectId: string | null) => string | null | undefined) | undefined;
   /** 已过滤掉侧栏常驻项的视图页签（瞬时页 + 项目类页）。 */
   viewTabs: Array<ViewTab>;
 };

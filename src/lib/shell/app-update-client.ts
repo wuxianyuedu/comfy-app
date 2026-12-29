@@ -24,6 +24,8 @@ export type AppUpdateInfo = {
 export type AppUpdateCheckResult = {
   /** 是否确有可用更新。 */
   available: boolean;
+  /** 当前本机版本；桌面壳内读取失败时为 null（不影响检测结果本身）。 */
+  currentVersion: string | null;
   /** 可读结果 / 失败原因。 */
   detail: string;
   ok: boolean;
@@ -42,6 +44,19 @@ export type AppUpdateInstallResult = {
 export type AppUpdateProgress = (downloaded: number, total?: number) => void;
 
 const NOT_SHELL = "当前不在桌面壳内，无法检测应用更新";
+
+/** 读取本机应用版本；失败不阻断检测，交由调用方展示「尚未读取」。 */
+async function readCurrentVersion(): Promise<string | null> {
+  try {
+    const { getVersion } = await import("@tauri-apps/api/app");
+    const version = await getVersion();
+    const trimmed = typeof version === "string" ? version.trim() : "";
+    return trimmed === "" ? null : trimmed;
+  } catch {
+    /* catch-ignore: 读本机版本失败不阻断更新检测，仍按 updater 结果继续 */
+    return null;
+  }
+}
 
 /** 更新通道未配置的可读出口（不含「已是最新」：缺件时不假装能更新）。 */
 export const UPDATE_CHANNEL_UNCONFIGURED =
@@ -65,8 +80,9 @@ export function isUpdateChannelUnconfiguredError(error: unknown): boolean {
  */
 export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
   if (!isDesktopShell()) {
-    return { ok: false, available: false, detail: NOT_SHELL };
+    return { ok: false, available: false, currentVersion: null, detail: NOT_SHELL };
   }
+  const localVersion = await readCurrentVersion();
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const update = await check();
@@ -74,15 +90,20 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
       return {
         ok: true,
         available: false,
+        currentVersion: localVersion,
         detail: "当前已是最新版本",
       };
     }
+    const remoteCurrent =
+      typeof update.currentVersion === "string" ? update.currentVersion.trim() : "";
+    const currentVersion = remoteCurrent === "" ? (localVersion ?? "") : remoteCurrent;
     return {
       ok: true,
       available: true,
-      detail: `发现新版本 ${update.version}（当前 ${update.currentVersion}）`,
+      currentVersion: currentVersion === "" ? null : currentVersion,
+      detail: `发现新版本 ${update.version}（当前 ${currentVersion === "" ? "未知" : currentVersion}）`,
       update: {
-        currentVersion: update.currentVersion,
+        currentVersion,
         version: update.version,
         date: update.date,
         body: update.body,
@@ -90,11 +111,17 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
     };
   } catch (error) {
     if (isUpdateChannelUnconfiguredError(error)) {
-      return { ok: false, available: false, detail: UPDATE_CHANNEL_UNCONFIGURED };
+      return {
+        ok: false,
+        available: false,
+        currentVersion: localVersion,
+        detail: UPDATE_CHANNEL_UNCONFIGURED,
+      };
     }
     return {
       ok: false,
       available: false,
+      currentVersion: localVersion,
       detail: `${errorText(error, "检测更新失败")}。请确认已配置更新源与签名公钥。`,
     };
   }

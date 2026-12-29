@@ -71,7 +71,7 @@ export function useShotStudioGeneration({
 }: {
   characters: Array<Character>;
   flushProgress: (key: string, value: number) => void;
-  meta?: PromptMeta;
+  meta?: PromptMeta | undefined;
   modelSelection: Props["modelSelection"];
   onNotice: Props["onNotice"];
   patchShot: (id: string, patch: Partial<Shot>) => void;

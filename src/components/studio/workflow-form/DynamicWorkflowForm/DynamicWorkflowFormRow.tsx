@@ -7,7 +7,7 @@ import {
   resolveEntryRequired,
   resolveEntrySeedMode,
 } from "~/components/studio/workflow/workflow-io";
-import { WidgetInputRow } from "./sections/WidgetInputRow";
+import { WidgetInputRow } from "./sections/WidgetInputRowCompat";
 
 type RowViewProps = {
   compact: boolean;
@@ -16,12 +16,12 @@ type RowViewProps = {
   onFocusNode?: ((nodeId: string) => void) | undefined;
   onLabelChange?: ((ioKey: string, label: string) => void) | undefined;
   onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
-  rowTrailing?: (entry: EnrichedWidget) => ReactNode;
-  seedModes?: Record<string, string>;
-  visibilityMode?: string | null;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  rowTrailing?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  seedModes?: Record<string, string> | undefined;
+  visibilityMode?: string | null | undefined;
 };
 
 type VisibilityMode = string | null | undefined;

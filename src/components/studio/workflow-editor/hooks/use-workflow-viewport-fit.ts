@@ -32,13 +32,15 @@ const FIT_MAX_ATTEMPTS = 24;
  *  参与包围盒就会把中心拉偏、把工作流压成一条细缝。 */
 function collectFitTargets(
   nodes: ReadonlyArray<{
-    height?: number;
+    height?: number | undefined;
     id: string;
-    measured?: { height?: number; width?: number };
+    measured?: { height?: number | undefined; width?: number | undefined } | undefined;
     position: { x: number; y: number };
-    style?: { height?: number | string; width?: number | string };
-    type?: string;
-    width?: number;
+    style?:
+      | { height?: number | string | undefined; width?: number | string | undefined }
+      | undefined;
+    type?: string | undefined;
+    width?: number | undefined;
   }>,
 ): Array<FitBoundsNode> {
   const out: Array<FitBoundsNode> = [];

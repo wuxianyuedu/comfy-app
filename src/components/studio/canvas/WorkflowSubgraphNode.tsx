@@ -13,7 +13,7 @@ import { SubgraphEnterFooter } from "./SubgraphEnterFooter";
 import { SubgraphHeader } from "./SubgraphHeader";
 import { useHoverElevation } from "../workflow-editor/HoverElevation";
 import { SubgraphCollapsedAnchors } from "./SubgraphCollapsedAnchors";
-import { SubgraphPinRows } from "./SubgraphPinRows";
+import { SubgraphPinRows } from "./SubgraphPinRowsCompat";
 import { SubgraphWidgetRow } from "./SubgraphWidgetRow";
 import { SubgraphWidgetStackedString, stackedStringRow } from "./SubgraphWidgetStackedString";
 

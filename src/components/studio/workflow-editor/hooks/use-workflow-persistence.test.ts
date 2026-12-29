@@ -64,8 +64,8 @@ function renderReset(args: {
         onClose: vi.fn(),
         setSaving: vi.fn(),
         setError: vi.fn(),
-        reloadView: args.reloadView,
-        hostNodeId: args.hostNodeId,
+        ...(args.reloadView === undefined ? {} : { reloadView: args.reloadView }),
+        ...(args.hostNodeId === undefined ? {} : { hostNodeId: args.hostNodeId }),
       }),
     {
       initialProps: { detail: args.detail },

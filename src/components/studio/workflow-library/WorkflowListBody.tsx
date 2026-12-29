@@ -13,7 +13,7 @@ import { WorkflowTreePane } from "./WorkflowTreePane";
 import { WorkflowGridView } from "./WorkflowLibraryListParts";
 
 type WorkflowListBodyProps = {
-  batch?: WorkflowBatchController;
+  batch?: WorkflowBatchController | undefined;
   clearRecent: () => void;
   empty: boolean;
   expanded: Record<string, boolean>;
@@ -26,9 +26,9 @@ type WorkflowListBodyProps = {
   loading: boolean;
   localRootsHint: string | null;
   markRecent: (id: string) => void;
-  onImport?: () => void;
-  onLoadPending?: (pending: PendingRow) => void;
-  onRefresh?: () => void;
+  onImport?: (() => void) | undefined;
+  onLoadPending?: ((pending: PendingRow) => void) | undefined;
+  onRefresh?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
   pendingLoading: Record<string, boolean>;
@@ -38,7 +38,7 @@ type WorkflowListBodyProps = {
   recentRows: Array<WorkflowRow>;
   scrollRef: RefObject<HTMLDivElement | null>;
   search: string;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode: boolean;
   stalled: boolean;
   toggleBranch: (key: string) => void;

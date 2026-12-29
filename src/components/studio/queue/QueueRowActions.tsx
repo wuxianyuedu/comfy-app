@@ -19,8 +19,8 @@ export type QueueRowActionCallbacks = {
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
-  onRetry?: (row: QueueRow) => void;
-  onToggleParams?: (id: string) => void;
+  onRetry?: ((row: QueueRow) => void) | undefined;
+  onToggleParams?: ((id: string) => void) | undefined;
 };
 
 export const QueueRowActions = ({

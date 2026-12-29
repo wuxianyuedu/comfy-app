@@ -155,7 +155,13 @@ export const CodeFilmFilmTab = ({ c }: { c: WorkspaceController }) => {
           c.applyPatch({ removeCutAtFrame: atFrame });
         }}
         onUpsert={(cut) => {
-          c.applyPatch({ upsertCut: cut });
+          c.applyPatch({
+            upsertCut: {
+              atFrame: cut.atFrame,
+              kind: cut.kind,
+              ...(cut.duration === undefined ? {} : { duration: cut.duration }),
+            },
+          });
         }}
       />
 

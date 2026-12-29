@@ -155,7 +155,7 @@ function renderPanel(io: IOMap, onFocusNode?: (nodeId: string) => void) {
         detailIOMap={io}
         modes={["i2v", "flf2v"]}
         onClose={noop}
-        onFocusNode={onFocusNode}
+        {...(onFocusNode === undefined ? {} : { onFocusNode })}
         onModesChange={noop}
         workflowIO={io}
       />

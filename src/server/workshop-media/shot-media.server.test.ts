@@ -37,6 +37,7 @@ const {
   createQueued,
   findProgress,
   wfStub,
+  runRowMock,
   createFilmMock,
   startFilmMock,
   cancelFilmMock,
@@ -45,6 +46,7 @@ const {
   createQueued: vi.fn(),
   findProgress: vi.fn(),
   wfStub: { findByIdForUser: vi.fn() },
+  runRowMock: vi.fn(),
   createFilmMock: vi.fn(),
   startFilmMock: vi.fn(),
   cancelFilmMock: vi.fn(),
@@ -81,12 +83,7 @@ vi.mock("~/lib/core/repository-production", () => ({
   productionRepository: { getByProjectId: vi.fn(() => Promise.resolve({ userId: "u1" })) },
 }));
 vi.mock("~/server/workshop/production-bridge", () => ({
-  readProductionRunRow: vi.fn(() =>
-    Promise.resolve({
-      run: {},
-      workflowDefaults: { imageWorkflowId: "wf-image", videoWorkflowId: "wf-video" },
-    }),
-  ),
+  readProductionRunRow: runRowMock,
 }));
 vi.mock("~/server/workshop/repository", () => ({
   getSession: vi.fn((id: string) =>
@@ -108,6 +105,7 @@ vi.mock("~/server/film/orchestrator", () => ({
 
 import { task } from "~/server/db/schema";
 import {
+  findFilmTaskStatus,
   getShotVideoStatus,
   resolveImageWorkflowId,
   submitShotImage,
@@ -185,6 +183,10 @@ beforeEach(() => {
   store.clear();
   filmState.film = null;
   filmState.shots = [];
+  runRowMock.mockResolvedValue({
+    run: {},
+    workflowDefaults: { imageWorkflowId: "wf-image", videoWorkflowId: "wf-video" },
+  });
   wfStub.findByIdForUser.mockResolvedValue({
     id: "wf-image",
     name: "库生图",
@@ -269,7 +271,12 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
       prompt: "镜头推近",
       frames: 96,
     });
-    expect(res).toMatchObject({ status: "submitted", taskId: "film-1", warnings: ["参数未命中"] });
+    expect(res).toMatchObject({
+      status: "submitted",
+      taskId: "film-1",
+      pollWith: "workshop_poll_video",
+      warnings: ["参数未命中"],
+    });
     expect(createFilmMock).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
@@ -290,8 +297,79 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
   it("镜头已有 film 句柄且未 force ⇒ 幂等返回原任务，不再建片", async () => {
     seedState({ clipUrl: "film:film-old", clipStatus: "running" });
     const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
-    expect(res).toMatchObject({ status: "submitted", taskId: "film-old" });
+    expect(res).toMatchObject({
+      status: "submitted",
+      taskId: "film-old",
+      pollWith: "workshop_poll_video",
+    });
     expect(createFilmMock).not.toHaveBeenCalled();
+  });
+
+  it("项目未配置视频工作流 ⇒ 直接回 failed 可行动错误，不建片不记 film 句柄", async () => {
+    runRowMock.mockResolvedValueOnce({
+      run: {},
+      workflowDefaults: { imageWorkflowId: "wf-image", videoWorkflowId: "" },
+    });
+    const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("缺少视频类工作流");
+    expect(res.error).toContain("videoWorkflowId");
+    expect(res.taskId).toBeUndefined();
+    expect(createFilmMock).not.toHaveBeenCalled();
+    expect(startFilmMock).not.toHaveBeenCalled();
+    expect(firstShotOf("sess1").clipUrl).toBeUndefined();
+  });
+
+  it("配置的视频工作流不存在或已停用 ⇒ 直接回 failed，不建片", async () => {
+    wfStub.findByIdForUser.mockResolvedValueOnce(null);
+    const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("wf-video");
+    expect(res.error).toContain("不存在、已停用或无权使用");
+    expect(createFilmMock).not.toHaveBeenCalled();
+  });
+
+  it("useFirstFrame=true 但镜头没有首帧图 ⇒ 直接回 failed，不建片", async () => {
+    const res = await submitShotVideo({
+      sessionId: "sess1",
+      shotId: "s1",
+      useFirstFrame: true,
+    });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("首帧图");
+    expect(res.error).toContain("useFirstFrame");
+    expect(createFilmMock).not.toHaveBeenCalled();
+  });
+
+  it("镜头无首帧图且未配置图类工作流 ⇒ 直接回 failed，不建片", async () => {
+    runRowMock.mockResolvedValueOnce({
+      run: {},
+      workflowDefaults: { imageWorkflowId: "", videoWorkflowId: "wf-video" },
+    });
+    const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("缺少首帧图");
+    expect(res.error).toContain("imageWorkflowId");
+    expect(createFilmMock).not.toHaveBeenCalled();
+  });
+
+  it("会话或镜头不存在 ⇒ 直接回 failed 可行动错误", async () => {
+    const missingSession = await submitShotVideo({ sessionId: "nope", shotId: "s1" });
+    expect(missingSession.status).toBe("failed");
+    expect(missingSession.error).toContain("工坊会话不存在");
+    const missingShot = await submitShotVideo({ sessionId: "sess1", shotId: "nope" });
+    expect(missingShot.status).toBe("failed");
+    expect(missingShot.error).toContain("镜头不存在");
+    expect(createFilmMock).not.toHaveBeenCalled();
+  });
+
+  it("startFilm 未启动成片 ⇒ 回 failed 且不把镜头记成 submitted", async () => {
+    createFilmMock.mockResolvedValue({ id: "film-x" });
+    startFilmMock.mockResolvedValue(undefined);
+    const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
+    expect(res.status).toBe("failed");
+    expect(res.error).toContain("成片管线未启动");
+    expect(firstShotOf("sess1").clipUrl).toBeUndefined();
   });
 
   it("成片状态 running → pending；成功读 filmShot.videoPath 并回写 clipUrl（不再回查外部通道）", async () => {
@@ -312,5 +390,36 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     const shotState = firstShotOf("sess1");
     expect(shotState["clipUrl"]).toBe("http://vid/1.mp4");
     expect(shotState["clipStatus"]).toBe("done");
+  });
+
+  it("任务状态面按成片 id / film: 前缀查询成片状态，不误报任务不存在", async () => {
+    filmState.film = { id: "film-1", status: "GENERATING" };
+    filmState.shots = [{ shotId: "s1", status: "RUNNING", progress: 40 }];
+    const running = await findFilmTaskStatus("film-1");
+    expect(running).toMatchObject({
+      taskId: "film-1",
+      status: "running",
+      progress: 40,
+      pollWith: "workshop_poll_video",
+      nextPollSeconds: 5,
+    });
+    expect(running?.error).toBeUndefined();
+
+    filmState.film = { id: "film-1", status: "COMPLETED" };
+    filmState.shots = [
+      {
+        shotId: "s1",
+        status: "SUCCEEDED",
+        progress: 100,
+        videoPath: "/api/generated/film-1.mp4",
+      },
+    ];
+    expect(await findFilmTaskStatus("film:film-1")).toMatchObject({
+      taskId: "film:film-1",
+      status: "succeeded",
+      videoUrl: "/api/generated/film-1.mp4",
+      pollWith: "workshop_poll_video",
+    });
+    expect(await findFilmTaskStatus("task-none")).toBeUndefined();
   });
 });

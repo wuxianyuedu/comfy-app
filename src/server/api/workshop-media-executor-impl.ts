@@ -15,6 +15,7 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
 import {
   cancelMediaTask,
+  findFilmTaskStatus,
   getShotVideoStatus,
   renderShotImage as renderShotImageTask,
   resolveMediaOwner,
@@ -168,6 +169,11 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
           ...(compose.outputPath === undefined ? {} : { videoUrl: compose.outputPath }),
           status: compose.status,
         };
+      }
+      /* 视频任务句柄实际是成片 id：先按成片查（也认 film: 前缀），再落工作流任务行。 */
+      const filmStatus = await findFilmTaskStatus(taskId);
+      if (filmStatus) {
+        return filmStatus;
       }
       /* 进度读数走 execution progress 那一跳（status / progress / resultImages /
        * error 一次取齐），与 `/api/tasks/[id]/stream` 的轮询同源。 */

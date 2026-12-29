@@ -8,26 +8,26 @@ export const META_KEY = "_meta";
  * 服务端返回的 LiteGraph 节点/RawMeta 荷载是无约束 JSON；组件只消费下述
  * 已声明字段，其余一律保持 unknown 接收，不再以 any 逃生。 */
 export type RawNodeJson = {
-  _meta?: Record<string, unknown>;
+  _meta?: Record<string, unknown> | undefined;
   [key: string]: unknown;
-  class_type?: string;
+  class_type?: string | undefined;
   flags?: Record<string, unknown> | undefined;
-  id?: string;
-  inputs?: Record<string, unknown>;
+  id?: string | undefined;
+  inputs?: Record<string, unknown> | undefined;
   mode?: number | undefined;
-  outputs?: Array<unknown>;
-  pos?: [number, number];
+  outputs?: Array<unknown> | undefined;
+  pos?: [number, number] | undefined;
   properties?: Record<string, unknown> | undefined;
-  type?: string;
-  widgets_values?: Array<unknown>;
+  type?: string | undefined;
+  widgets_values?: Array<unknown> | undefined;
 };
 
 export type RawNodeView = {
   entry: RawNodeJson | null;
   pos: [number, number] | null;
   /** 与 `RawMetaEntry` 同源（同一份节点元数据，可选字段在原件里可能缺失）。 */
-  raw?: RawMetaEntry;
-  rawNode?: RawNodeJson | null;
+  raw?: RawMetaEntry | undefined;
+  rawNode?: RawNodeJson | null | undefined;
 };
 
 /**

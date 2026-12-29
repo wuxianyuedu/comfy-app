@@ -17,7 +17,7 @@ export type LogEntry = {
   id: string;
   level: LogLevel;
   /** console 日志的调用位置（文件:行号） */
-  location?: string;
+  location?: string | undefined;
   /** Serialized message */
   message: string;
   /** 文件来源：dev-launcher / launcher / 应用服务输出 / app-runtime 的文件行带此标记。 */
