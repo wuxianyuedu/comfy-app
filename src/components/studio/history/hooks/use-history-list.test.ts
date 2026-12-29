@@ -120,30 +120,30 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     expect(options?.enabled).toBe(true);
   });
 
-  it("refresh 后台重取当前筛选的第一页（保留已加载页），不 reset 全部页", () => {
+  it("refresh 后台重取当前筛选的激活查询（保留已加载页），不 reset 全部页", () => {
     const { result } = renderHistory();
     act(() => {
       result.current.refresh();
     });
-    expect(refetchQueries).toHaveBeenCalledTimes(1);
-    const arg: unknown = refetchQueries.mock.calls[0]?.[0];
+    expect(invalidateQueries).toHaveBeenCalledTimes(1);
+    const arg: unknown = invalidateQueries.mock.calls[0]?.[0];
     expect(isRecord(arg)).toBe(true);
     if (!isRecord(arg)) {
-      throw new Error("refetchQueries 的入参不是对象");
+      throw new Error("invalidateQueries 的入参不是对象");
     }
     expect(arg["queryKey"]).toBeDefined();
-    expect(typeof arg["refetchPage"]).toBe("function");
+    expect(arg["refetchType"]).toBe("active");
     expect(resetQueries).not.toHaveBeenCalled();
   });
 
-  it("窗口聚焦后台补拉第一页；深翻页也只重取第一页不收回已加载页", () => {
+  it("窗口聚焦后台补拉；深翻页也只刷新激活查询不收回已加载页", () => {
     const { rerender } = renderHistory();
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(refetchQueries).toHaveBeenCalledTimes(1);
+    expect(invalidateQueries).toHaveBeenCalledTimes(1);
 
-    /* 已加载两页：聚焦仍补拉，但只重取第一页，不 reset 收回已加载页。 */
+    /* 已加载两页：聚焦仍补拉，但不 reset 收回已加载页。 */
     listData = {
       pages: [
         { hasMore: true, nextScanCursor: 100, statusCounts: {}, tasks: [], total: 0 },
@@ -155,11 +155,11 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(refetchQueries).toHaveBeenCalledTimes(2);
-    const arg: unknown = refetchQueries.mock.calls[1]?.[0];
+    expect(invalidateQueries).toHaveBeenCalledTimes(2);
+    const arg: unknown = invalidateQueries.mock.calls[1]?.[0];
     expect(isRecord(arg)).toBe(true);
     if (isRecord(arg)) {
-      expect(typeof arg["refetchPage"]).toBe("function");
+      expect(arg["refetchType"]).toBe("active");
     }
     expect(resetQueries).not.toHaveBeenCalled();
   });

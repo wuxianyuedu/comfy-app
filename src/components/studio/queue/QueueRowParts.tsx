@@ -46,9 +46,9 @@ export const QueueParamTable = ({
   onRetry,
   paramRows,
 }: {
-  detailError?: string | null;
+  detailError?: string | null | undefined;
   detailLoading: boolean;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
   paramRows: Array<QueueTaskParamRow>;
 }) => {
   if (detailLoading) {

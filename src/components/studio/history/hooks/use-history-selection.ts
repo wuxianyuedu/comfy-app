@@ -66,7 +66,9 @@ function useSelectionSet(tasks: Array<TaskItem>, filtered: Array<TaskItem>) {
   const clear = useCallback(() => {
     setSelectedIds(new Set());
   }, []);
-  const keepOnly = useCallback((ids: Array<string>) => setSelectedIds(new Set(ids)), []);
+  const keepOnly = useCallback((ids: Array<string>) => {
+    setSelectedIds(new Set(ids));
+  }, []);
   const deselect = useCallback((ids: Array<string>) => {
     if (ids.length === 0) return;
     setSelectedIds((prev) => {
@@ -252,7 +254,9 @@ export function useHistorySelection(args: SelectionArgs): {
   const removeSelected = useCallback(() => {
     if (selectedTasks.length > 0) setPendingBatchDelete(true);
   }, [selectedTasks.length]);
-  const cancelDelete = useCallback(() => setPendingBatchDelete(false), []);
+  const cancelDelete = useCallback(() => {
+    setPendingBatchDelete(false);
+  }, []);
   const confirmDelete = useCallback(async () => {
     setPendingBatchDelete(false);
     await runBatchDelete(selectedTasks.map((task) => task.id));
@@ -279,7 +283,7 @@ export function useHistorySelection(args: SelectionArgs): {
         else
           failed.push({
             id: task.id,
-            message: result.detail ?? "未能打开输出目录",
+            message: result.detail || "未能打开输出目录",
             name: task.workflowName,
           });
       }

@@ -27,13 +27,11 @@ import { Button } from "~/components/ui/button";
 export const DetailHeader = ({
   actions,
   current,
-  firstImage,
   onClose,
   sourceLabel,
 }: {
   actions: ReturnType<typeof useHistoryDetailActions>;
   current: TaskDetail | null;
-  firstImage: TaskDetail["images"][number] | undefined;
   onClose: () => void;
   sourceLabel: string;
 }) => {

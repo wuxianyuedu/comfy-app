@@ -35,7 +35,7 @@ export const QueueActionBar = ({
   onOpenVideoQueue: () => void;
   pauseBusy: boolean;
   paused: boolean;
-  pauseKnown?: boolean;
+  pauseKnown?: boolean | undefined;
   refresh: (showFeedback?: boolean) => void;
   refreshing: boolean;
   requestCancelAll: () => void;

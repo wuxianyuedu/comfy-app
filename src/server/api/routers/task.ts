@@ -413,14 +413,10 @@ export const taskRouter = createTRPCRouter({
         throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
       }
       const fsPromises = await import("node:fs/promises");
-      /* 目录从库里这条任务的 `localPath` 反推（`taskDirFromLocalPath`）：它正是
-       * 写侧当时落盘的形状，三级分类或迁移前的旧平铺都认得，不必在打开侧再
-       * 拼一遍布局。没有首图 localPath = 尚未生成产物目录（不是越界）；有 localPath
-       * 但解析不出/越界 = 真正的越界，必须拒绝。 */
+      /* 目录从库里首图 `localPath` 反推（兼容新旧布局）；无 localPath=尚未生成目录，有但越界=拒绝。 */
       const localPath = task.images[0]?.localPath;
-      if (!localPath) {
+      if (!localPath)
         return { opened: false, reason: "该任务尚未生成文件目录", absolutePath: null };
-      }
       const dir = taskDirFromLocalPath(localPath);
       if (dir === null) {
         logger.warn(

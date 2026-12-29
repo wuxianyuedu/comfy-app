@@ -37,10 +37,10 @@ export const RunningDetails = ({
     NonNullable<RouterOutputs["task"]["detail"]>,
     "id" | "modelName" | "params" | "prompt" | "status" | "workflowName"
   > | null;
-  detailError?: string | null;
+  detailError?: string | null | undefined;
   detailLoading: boolean;
   logs: Array<TaskLogEntry>;
-  onRetryDetail?: () => void;
+  onRetryDetail?: (() => void) | undefined;
   paramRows: Array<QueueTaskParamRow>;
   progressPct: number;
   settled: { message?: string | undefined; ok: boolean } | null;
