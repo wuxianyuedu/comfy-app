@@ -35,7 +35,6 @@ export function useModelTestSetup(core: ModelTestCore) {
     referenceGroup,
     selectedCandidate,
     selectedModel,
-    setInputMode,
     setKindState,
     setModeState,
     setSelectedModel,
@@ -60,7 +59,6 @@ export function useModelTestSetup(core: ModelTestCore) {
     dropReprintPrefill,
     patchSession,
     referenceGroup,
-    setInputMode,
     setKindState,
     setModeState,
     setSelectedModel,
@@ -151,11 +149,15 @@ export function useModelTestSetup(core: ModelTestCore) {
   /* 请求体组装的唯一入口：本地提交行、预览、真实调用三处共用同一份结果；
    * 值显式入参，生成可带覆盖值（JSON 输入模式）。 */
   const buildBodies = useCallback(
-    (valuesInput: ModelTestValues, referenceImages = referenceGroup.images) =>
+    (
+      valuesInput: ModelTestValues,
+      referenceImages = referenceGroup.images,
+      target?: { kind: ModelTestKind; mode: string; model: string },
+    ) =>
       buildRequestBodies({
-        kind,
-        mode,
-        model: selectedModel,
+        kind: target?.kind ?? kind,
+        mode: target?.mode ?? mode,
+        model: target?.model ?? selectedModel,
         referenceImages,
         values: valuesInput,
       }),

@@ -25,6 +25,7 @@ export function useModelTest(): ModelTestController {
     catalogErrors: core.catalogErrors,
     catalogRetrying: core.catalogRetrying,
     runs: core.runHistory.runs,
+    storageNotice: core.runHistory.storageNotice,
     clearRuns: core.runHistory.clearRuns,
     candidateLabels: setup.candidateLabels,
     contractSizeSource: core.contract?.sizeSource ?? null,
@@ -48,7 +49,10 @@ export function useModelTest(): ModelTestController {
     adapters: core.adapters,
     mode: core.mode,
     inputMode: core.inputMode,
+    jsonText: core.jsonText,
+    sessionKey: core.activeKey,
     setInputMode: core.setInputMode,
+    setJsonText: core.setJsonText,
     modeTabs: core.modeTabs,
     notice: core.activeSession.notice,
     /* 拖拽上传等输入侧错误与生成失败走同一条 notice 反馈位：

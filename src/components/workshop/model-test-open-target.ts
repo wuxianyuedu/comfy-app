@@ -21,8 +21,12 @@ import {
   type TestCandidate,
 } from "./model-test-config";
 
-/** 「测试」落位失败的三种原因（各带一句可直接展示的说明）。 */
-export type ModelTestBlockReason = "no-model" | "not-encapsulated" | "no-candidate";
+/** 「测试」落位失败的原因（各带一句可直接展示的说明）。 */
+export type ModelTestBlockReason =
+  | "no-model"
+  | "not-encapsulated"
+  | "no-candidate"
+  | "workflow-unavailable";
 
 /** 本地可判定的两种失败原因（详情侧与测试页共用同一份判据与文案）。 */
 export type ModelTestPrecheckReason = "no-model" | "not-encapsulated";
@@ -39,6 +43,10 @@ export const MODEL_TEST_NO_MODEL_TEXT =
 /** 「没完成工坊封装」的说明（同上，唯一出处）。 */
 export const MODEL_TEST_NOT_ENCAPSULATED_TEXT =
   "这条工作流还没完成工坊封装，统一输入驱动不了它 —— 先在「编辑对外参数」页签把对外参数配完。";
+
+/** 「工作流已不在本地清单」的说明（停用 / 删除 / 清单未刷新三者的共同出口）。 */
+export const MODEL_TEST_WORKFLOW_UNAVAILABLE_TEXT =
+  "这条工作流不在测试模型页的本地工作流清单里（可能已停用、已删除，或清单尚未刷新）—— 请先在测试模型页重试刷新工作流清单。";
 
 /** 落位结论：`ok: true` 即可跳转并预选。 */
 export type ModelTestTarget =
@@ -89,15 +97,27 @@ export function modelTestPrecheckForWorkflow(args: {
 export function modelTestTargetForWorkflow(args: {
   candidates: ReadonlyArray<TestCandidate>;
   mode: string;
-  workflow: Pick<WorkshopWorkflowOption, "id" | "modes" | "taskType"> & { defaultMode?: string };
+  workflow: Pick<
+    WorkshopWorkflowOption,
+    "encapsulationReady" | "id" | "modelTags" | "modes" | "taskType"
+  > & {
+    defaultMode?: string;
+    found?: boolean;
+  };
 }): ModelTestTarget {
   const { candidates, workflow } = args;
+  if (workflow.found === false) {
+    return {
+      ok: false,
+      reason: "workflow-unavailable",
+      reasonText: MODEL_TEST_WORKFLOW_UNAVAILABLE_TEXT,
+    };
+  }
   const mode = modelTestModeForWorkflow(workflow, args.mode);
   const kind = sceneFromMode(mode);
-  const own = candidates.find((candidate) => candidate.workflow?.id === workflow.id);
   const precheck = modelTestPrecheckForWorkflow({
-    encapsulationReady: own?.workflow?.encapsulationReady ?? false,
-    workflow: { modelTags: own?.workflow?.modelTags ?? [] },
+    encapsulationReady: workflow.encapsulationReady,
+    workflow,
   });
   if (!precheck.ok) {
     return precheck;
