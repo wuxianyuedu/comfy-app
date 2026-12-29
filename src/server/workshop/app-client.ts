@@ -36,6 +36,7 @@ import type {
   AutoselectShotInput,
   ComposeInput,
   ComposeResult,
+  GetQueueInput,
   MediaTaskStatus,
   RegenerateShotInput,
   RenderShotImageInput,
@@ -58,6 +59,7 @@ import type {
   WorkshopVoiceCatalog,
   WorkshopWorkflowCatalog,
 } from "~/server/mcp/media-executor";
+import type { WorkshopQueueStatus } from "~/server/workshop/queue";
 
 function unwrap<T>(payload: unknown): T {
   if (isRecord(payload) && isRecord(payload["result"]) && isRecord(payload["result"]["data"])) {
@@ -130,6 +132,9 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
      * 两条都查得到。 */
     async getTaskStatus(taskId: string): Promise<MediaTaskStatus> {
       return get(baseUrl, "/api/trpc/workshop.getTaskStatus", { taskId });
+    },
+    async getQueue(input?: GetQueueInput): Promise<WorkshopQueueStatus> {
+      return get(baseUrl, "/api/trpc/workshop.getQueue", input ?? {});
     },
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });

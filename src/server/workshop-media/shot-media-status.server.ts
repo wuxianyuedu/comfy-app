@@ -11,6 +11,8 @@ import { cancelFilm } from "~/server/film/orchestrator";
 import * as workshopRepo from "~/server/workshop/repository";
 import { rootErrorMessage } from "~/lib/error-message";
 import type { MediaTaskStatus } from "~/server/mcp/media-executor";
+import { queueInfoForTask } from "~/server/workshop/queue";
+import { loadQueueSnapshot } from "~/server/api/workshop-queue-snapshot.server";
 
 export type ShotClipPatch = {
   clipStatus?: Shot["clipStatus"];
@@ -36,24 +38,12 @@ export async function patchShotClipState(
   await workshopRepo.updateState(sessionId, state, baseline);
 }
 
-function filmTaskStatus(
+type FilmShotRow = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
+
+function filmTargetStatus(
   taskId: string,
-  shot: Shot | undefined,
-  film: Awaited<ReturnType<typeof filmRepository.findById>>,
-  filmShots: Awaited<ReturnType<typeof filmShotRepository.listByFilm>>,
-): MediaTaskStatus & { pending?: boolean; url?: string } {
-  if (!film) {
-    return { taskId, status: "failed", pending: false, error: "任务不存在" };
-  }
-  const target = filmShots.find((row) => row.shotId === shot?.id) ?? filmShots[0] ?? undefined;
-  if (!target) {
-    return {
-      taskId,
-      status: film.status === "FAILED" ? "failed" : "pending",
-      pending: film.status !== "FAILED",
-      ...(film.error ? { error: film.error } : {}),
-    };
-  }
+  target: FilmShotRow,
+): MediaTaskStatus & { pending?: boolean; queueTaskId?: string; url?: string } {
   const url = target.videoPath ?? undefined;
   if (target.status === "SUCCEEDED" && url !== undefined && url !== "") {
     return { taskId, status: "succeeded", pending: false, url };
@@ -67,10 +57,34 @@ function filmTaskStatus(
       error: typeof reason === "string" ? reason : `视频镜头生成失败（${target.status}）`,
     };
   }
-  if (target.status === "RUNNING") {
-    return { taskId, status: "running", pending: true, progress: target.progress };
+  return {
+    taskId,
+    status: target.status === "RUNNING" ? "running" : "pending",
+    pending: true,
+    progress: target.progress,
+    ...(target.taskId ? { queueTaskId: target.taskId } : {}),
+  };
+}
+
+function filmTaskStatus(
+  taskId: string,
+  shot: Shot | undefined,
+  film: Awaited<ReturnType<typeof filmRepository.findById>>,
+  filmShots: Awaited<ReturnType<typeof filmShotRepository.listByFilm>>,
+): MediaTaskStatus & { pending?: boolean; queueTaskId?: string; url?: string } {
+  if (!film) {
+    return { taskId, status: "failed", pending: false, error: "任务不存在" };
   }
-  return { taskId, status: "pending", pending: true, progress: target.progress };
+  const target = filmShots.find((row) => row.shotId === shot?.id) ?? filmShots[0] ?? undefined;
+  if (!target) {
+    return {
+      taskId,
+      status: film.status === "FAILED" ? "failed" : "pending",
+      pending: film.status !== "FAILED",
+      ...(film.error ? { error: film.error } : {}),
+    };
+  }
+  return filmTargetStatus(taskId, target);
 }
 
 /** 镜头视频生成状态（含旧任务句柄的兼容字段）。 */
@@ -78,6 +92,30 @@ export type ShotVideoStatus = MediaTaskStatus & {
   pending?: boolean | undefined;
   url?: string | undefined;
 };
+
+async function withFilmQueueInfo(
+  status: MediaTaskStatus & { pending?: boolean; queueTaskId?: string; url?: string },
+): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
+  const { queueTaskId, ...rest } = status;
+  if (queueTaskId === undefined || (rest.status !== "pending" && rest.status !== "running")) {
+    return rest;
+  }
+  try {
+    const snapshot = await loadQueueSnapshot();
+    const info = queueInfoForTask(snapshot, queueTaskId);
+    if (info === undefined) {
+      return rest;
+    }
+    return {
+      ...rest,
+      ...(info.etaSeconds === undefined ? {} : { etaSeconds: info.etaSeconds }),
+      queuePosition: info.queuePosition,
+    };
+  } catch {
+    /* catch-ignore: 队列读数失败不影响视频状态查询本身 */
+    return rest;
+  }
+}
 
 function filmIdOf(taskId: string): string {
   return taskId.startsWith("film:") ? taskId.slice("film:".length) : taskId;
@@ -96,7 +134,7 @@ export async function findFilmTaskStatus(taskId: string): Promise<MediaTaskStatu
   if (!film) {
     return undefined;
   }
-  const status = filmTaskStatus(taskId, undefined, film, filmShots);
+  const status = await withFilmQueueInfo(filmTaskStatus(taskId, undefined, film, filmShots));
   return {
     taskId,
     status: status.status,
@@ -131,7 +169,7 @@ async function filmClipStatus(
     filmRepository.findById(filmId),
     filmShotRepository.listByFilm(filmId),
   ]);
-  const status = filmTaskStatus(filmId, shot, film, filmShots);
+  const status = await withFilmQueueInfo(filmTaskStatus(filmId, shot, film, filmShots));
   if (status.status === "succeeded" && status.url !== undefined) {
     await patchShotClipState(sessionId, shotId, { clipStatus: "done", clipUrl: status.url });
   }
@@ -146,11 +184,21 @@ async function taskClipStatus(taskId: string): Promise<ShotVideoStatus> {
   const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
   const first = asRecord(images[0]);
   const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
+  let queueInfo: { etaSeconds?: number; queuePosition: number } | undefined;
+  if (row.status === "QUEUED" || row.status === "RUNNING") {
+    try {
+      queueInfo = queueInfoForTask(await loadQueueSnapshot(), taskId);
+    } catch {
+      /* catch-ignore: 队列读数失败不影响任务状态查询 */
+    }
+  }
   return {
     taskId,
     status: taskStatusOf(row.status),
     pending: row.status === "QUEUED" || row.status === "RUNNING",
     ...(url === undefined ? {} : { url }),
+    ...(queueInfo?.etaSeconds === undefined ? {} : { etaSeconds: queueInfo.etaSeconds }),
+    ...(queueInfo === undefined ? {} : { queuePosition: queueInfo.queuePosition }),
     ...(row.error ? { error: row.error } : {}),
   };
 }
