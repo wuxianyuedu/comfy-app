@@ -55,6 +55,8 @@ const DRAFT_PAYLOAD = JSON.stringify([
     },
     shotType: "close",
     cameraMove: "dolly",
+    screenDirection: "toward-right",
+    axisSide: "left",
     description: "小满回头，发梢被风掀起",
     characterNames: ["小满"],
     dialogue: "你来了",
@@ -88,6 +90,7 @@ describe("分镜三条通道共用同一套字段", () => {
     const structured = storyboardShotListSchema.parse(JSON.parse(DRAFT_PAYLOAD))[0]!;
     const expectedKeys = [
       "anchors",
+      "axisSide",
       "cameraMove",
       "characterNames",
       "description",
@@ -97,6 +100,7 @@ describe("分镜三条通道共用同一套字段", () => {
       "negativeHints",
       "promptHints",
       "sceneHeading",
+      "screenDirection",
       "shotType",
     ].sort();
 
@@ -116,6 +120,8 @@ describe("分镜三条通道共用同一套字段", () => {
       cameraMove: "dolly",
       dialogue: "你来了",
       durationSec: 4.5,
+      axisSide: "left",
+      screenDirection: "toward-right",
       promptHints: { exposure: "压暗背景", light: "黄昏侧逆光", texture: "赛璐璐二分阴影" },
       negativeHints: ["多余手指"],
     });
@@ -130,10 +136,12 @@ describe("分镜三条通道共用同一套字段", () => {
     });
     expect(draft).toMatchObject({
       anchors: {},
+      axisSide: undefined,
       cameraMove: "static",
       description: "画面",
       durationSec: 3,
       promptHints: { exposure: "", light: "", texture: "" },
+      screenDirection: undefined,
       shotType: "medium",
     });
     expect(storyboardShotSchema.parse({ description: "特写" })).toMatchObject({
@@ -156,6 +164,10 @@ describe("分镜提示词结构与动画指引", () => {
     }
     expect(prompt).toContain("cameraMove");
     expect(prompt).toContain("durationSec");
+    expect(prompt).toContain("screenDirection");
+    expect(prompt).toContain("axisSide");
+    expect(prompt).toContain("toward-left / toward-right");
+    expect(prompt).toContain("left / right");
     expect(prompt).toContain("anchors");
     expect(prompt).toContain("timeOfDay");
     expect(prompt).toContain("同一场景内相邻镜逐字沿用上一镜");
@@ -185,12 +197,23 @@ describe("分镜提示词结构与动画指引", () => {
       targetDurationSec: 30,
     });
     expect(system!.content).toContain("cameraMove");
+    expect(system!.content).toContain("screenDirection");
+    expect(system!.content).toContain("axisSide");
     expect(system!.content).toContain("赛璐璐");
     expect(system!.content).toContain("十段结构");
     expect(system!.content).toContain("项目类型：动画；基调：悬疑");
     expect(system!.content).toContain("镜头语言");
     expect(user!.content).toContain("项目基调：悬疑");
     expect(user!.content).toContain("目标总时长：30 秒");
+  });
+
+  it("定向重拆意见进入用户消息，要求修正问题镜头并保持其余镜头连续性", () => {
+    const [, user] = buildStoryboardScriptMessages("剧本正文", [], {
+      revisionNotes: ["镜头 1→2 机位从轴线 left 侧跳到 right 侧，涉嫌越轴：请保持同一侧"],
+    });
+    expect(user!.content).toContain("上一版分镜存在以下质量问题");
+    expect(user!.content).toContain("涉嫌越轴");
+    expect(user!.content).toContain("未涉及镜头的场景锚点、角色与时间连续性保持一致");
   });
 
   it("同一剧本不同基调的分镜系统提示词不同，且含类型/基调选择镜头语言要求", () => {

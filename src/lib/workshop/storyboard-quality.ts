@@ -6,8 +6,8 @@
 import { asRecord } from "~/lib/is-record";
 import { DEFAULT_ALIGN_MULTIPLE, toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
 import { dialogueBudgetIssues } from "./dialogue-budget";
-import { shotAxisIssues, type AxisSide, type ScreenDirection } from "./shot-axis";
-import type { ShotType } from "./types";
+import { shotAxisFindings, type AxisSide, type ScreenDirection } from "./shot-axis";
+import type { Shot, ShotType } from "./types";
 
 /** 质量检查消费的镜头形状（从 Shot 归一，缺字段当空）。 */
 export type ShotQualityInput = {
@@ -32,7 +32,14 @@ export type ShotQualityInput = {
 export type StoryboardIssue = {
   index: number;
   /** 可机读的问题类别；阻断判定统一看 `severity`。 */
-  kind?: "duplicate-shot-id" | "duplicate-shot-index" | "unknown-character" | "unknown-scene";
+  kind?:
+    | "duplicate-shot-id"
+    | "duplicate-shot-index"
+    | "unknown-character"
+    | "unknown-scene"
+    | "shot-scale-flat"
+    | "axis-violation"
+    | "duration-scale";
   message: string;
   /** 自主 run 的逐镜生图闸：blocking 停止生图并落 failed，warning 只写日志。 */
   severity: "blocking" | "warning";
@@ -130,9 +137,15 @@ export function checkStoryboardQuality(opts: {
     });
   }
 
-  /* 景别阶梯 + 轴线（ISSUE #5308）：跨相邻镜的整体判据，一条问题记在整表级（index 0）。 */
-  for (const message of shotAxisIssues(shots)) {
-    issues.push({ index: 0, message, severity: "warning" });
+  /* 景别阶梯 + 轴线：跨相邻镜的整体判据，一条问题记在整表级（index 0）。
+   * 越轴会让观众空间崩塌 → blocking；同景别仅 warning（由定向重拆尝试修正）。 */
+  for (const finding of shotAxisFindings(shots)) {
+    issues.push({
+      index: 0,
+      kind: finding.kind,
+      message: finding.message,
+      severity: finding.kind === "axis-violation" ? "blocking" : "warning",
+    });
   }
 
   const total = shots.reduce((sum, shot) => sum + Math.max(0, shot.duration ?? 0), 0);
@@ -143,12 +156,52 @@ export function checkStoryboardQuality(opts: {
     if (ratio < 0.2 || ratio > 5) {
       issues.push({
         index: 0,
+        kind: "duration-scale",
         message: `镜头总时长 ${Math.round(total * 100) / 100}s 与目标 ${targetDurationSec}s 不在同一量级`,
-        severity: "warning",
+        severity: "blocking",
       });
     }
   }
   return issues;
+}
+
+/** 分镜质量口径的整表判据（供 Shot 数组调用；与 checkStoryboardQuality 同一份实现）。 */
+export function storyboardQualityOf(opts: {
+  characters?: unknown;
+  scenes?: unknown;
+  shots: ReadonlyArray<Shot>;
+  targetDurationSec?: number | null;
+}): Array<StoryboardIssue> {
+  return checkStoryboardQuality({
+    characterIds: characterIdsOf(opts.characters),
+    ...(Array.isArray(opts.scenes) ? { sceneIds: characterIdsOf(opts.scenes) } : {}),
+    shots: opts.shots.map((shot) => ({
+      axisSide: shot.axisSide,
+      characterIds: shot.characterIds,
+      description: shot.description,
+      dialogue: shot.dialogue,
+      duration: shot.duration,
+      id: shot.id,
+      index: shot.index,
+      prompt: shot.prompt,
+      sceneId: shot.sceneId,
+      screenDirection: shot.screenDirection,
+      shotType: shot.shotType,
+    })),
+    targetDurationSec: opts.targetDurationSec,
+  });
+}
+
+/** 分镜规划后可定向重拆修复的问题类别（结构 / 景别 / 轴线 / 时长量级）。 */
+export function repairableStoryboardIssues(
+  issues: ReadonlyArray<StoryboardIssue>,
+): Array<StoryboardIssue> {
+  return issues.filter(
+    (issue) =>
+      issue.kind === "shot-scale-flat" ||
+      issue.kind === "axis-violation" ||
+      issue.kind === "duration-scale",
+  );
 }
 
 function duplicateShotIssues(shots: ReadonlyArray<ShotQualityInput>): Array<StoryboardIssue> {

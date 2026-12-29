@@ -17,12 +17,26 @@ import {
   type StoryboardIssue,
   type StoryboardQualitySummary,
 } from "~/lib/workshop/storyboard-quality";
+import { targetDurationSecOfProject } from "~/server/agent/review-script-target";
 
 export type StoryboardGateSession = {
   characters?: ReadonlyArray<unknown> | null;
+  /** 绑定的项目 id；有值时质量闸可读取目标时长，补齐时长量级判据。 */
+  projectId?: string | null | undefined;
   scenes?: ReadonlyArray<unknown> | null;
   shots?: ReadonlyArray<Shot> | null;
 };
+
+/** 会话绑定了项目时读取其目标时长；未绑定 / 读不到回落 null（不阻断写侧质量回包）。 */
+export async function storyboardTargetDurationOf(
+  session: StoryboardGateSession | null | undefined,
+): Promise<number | null> {
+  const projectId = session?.projectId;
+  if (typeof projectId !== "string" || projectId === "") {
+    return null;
+  }
+  return targetDurationSecOfProject(projectId);
+}
 
 function isShotArray(value: unknown): value is ReadonlyArray<Shot> {
   return Array.isArray(value);
@@ -71,6 +85,7 @@ function approvedShotsOf(shots: ReadonlyArray<Shot>): Array<{ approved?: boolean
 function issuesOf(
   session: StoryboardGateSession | null | undefined,
   shots: ReadonlyArray<Shot>,
+  targetDurationSec: number | null = null,
 ): Array<StoryboardIssue> {
   const characters = Array.isArray(session?.characters) ? session.characters : [];
   const scenes = Array.isArray(session?.scenes) ? session.scenes : [];
@@ -78,6 +93,7 @@ function issuesOf(
     characterIds: characterIdsOf(characters),
     ...(Array.isArray(session?.scenes) ? { sceneIds: characterIdsOf(scenes) } : {}),
     shots: shots.map(qualityInputOf),
+    ...(targetDurationSec === null ? {} : { targetDurationSec }),
   });
 }
 
@@ -86,8 +102,9 @@ export function storyboardWriteQuality(
   session: StoryboardGateSession | null | undefined,
   shots: ReadonlyArray<Shot>,
   fieldWarnings: ReadonlyArray<string> = fieldWarningsOfShots(shots),
+  targetDurationSec: number | null = null,
 ): StoryboardQualitySummary {
-  const summary = summarizeStoryboardQuality(issuesOf(session, shots));
+  const summary = summarizeStoryboardQuality(issuesOf(session, shots, targetDurationSec));
   const warnings = [...summary.warnings];
   const seen = new Set(warnings);
   for (const warning of fieldWarnings) {
@@ -99,29 +116,52 @@ export function storyboardWriteQuality(
   return { blocking: summary.blocking, warnings };
 }
 
+/** 读会话绑定的项目目标时长后计算写侧 quality，写路径不必各自重复取值。 */
+export async function storyboardWriteQualityForSession(
+  session: StoryboardGateSession | null | undefined,
+  shots: ReadonlyArray<Shot>,
+  fieldWarnings: ReadonlyArray<string> = fieldWarningsOfShots(shots),
+): Promise<StoryboardQualitySummary> {
+  return storyboardWriteQuality(
+    session,
+    shots,
+    fieldWarnings,
+    await storyboardTargetDurationOf(session),
+  );
+}
+
 /** 单镜生图前的质量闸：被驳回或 blocking 的镜头拒绝提交并列出原因。 */
 export async function assertShotImageAllowed(sessionId: string, shotId: string | undefined) {
   if (!shotId) {
     return;
   }
   const state = await orchestrator.getSession(sessionId);
-  const reasons = shotImageGateReasons(state, shotId);
+  const reasons = await shotImageGateReasonsForSession(state, shotId);
   if (reasons.length > 0) {
     throw new Error(`镜头 ${shotId} 拒绝提交生图：${reasons.join("；")}`);
   }
+}
+
+/** 读项目目标时长后给出单镜生图拒绝原因。 */
+export async function shotImageGateReasonsForSession(
+  session: StoryboardGateSession | null | undefined,
+  shotId: string,
+): Promise<Array<string>> {
+  return shotImageGateReasons(session, shotId, await storyboardTargetDurationOf(session));
 }
 
 /** 单镜生图闸：返回拒绝原因；空数组表示可以提交。 */
 export function shotImageGateReasons(
   session: StoryboardGateSession | null | undefined,
   shotId: string,
+  targetDurationSec: number | null = null,
 ): Array<string> {
   const shots = isShotArray(session?.shots) ? session.shots : [];
   if (!shots.some((shot) => shot.id === shotId)) {
     return [];
   }
   return shotGenerationBlockers({
-    issues: issuesOf(session, shots),
+    issues: issuesOf(session, shots, targetDurationSec),
     shots: approvedShotsOf(shots),
     shotId,
   });

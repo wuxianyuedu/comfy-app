@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { shotAxisIssues, shotScaleOf } from "./shot-axis";
+import { shotAxisFindings, shotAxisIssues, shotScaleOf } from "./shot-axis";
 
 describe("shotScaleOf", () => {
   it("远/中/近分档，机位类不参与阶梯", () => {
@@ -38,9 +38,14 @@ describe("shotAxisIssues", () => {
     expect(issues.join(" ")).toContain("180° 轴线");
   });
 
-  it("轴线分属两侧给越轴提示；缺字段不发声", () => {
-    const issues = shotAxisIssues([{ axisSide: "left" }, { axisSide: "right" }]);
-    expect(issues.join(" ")).toContain("越轴");
-    expect(shotAxisIssues([{ axisSide: "left" }, {}])).toEqual([]);
+  it("结构化 findings 区分景别同档与越轴，缺字段不发声", () => {
+    expect(shotAxisFindings([{ shotType: "wide" }, { shotType: "close" }])).toEqual([]);
+    expect(
+      shotAxisFindings([{ shotType: "medium" }, { shotType: "medium" }]).map((f) => f.kind),
+    ).toEqual(["shot-scale-flat"]);
+    expect(
+      shotAxisFindings([{ axisSide: "left" }, { axisSide: "right" }]).map((f) => f.kind),
+    ).toEqual(["axis-violation"]);
+    expect(shotAxisFindings([{ axisSide: "left" }, {}])).toEqual([]);
   });
 });
