@@ -115,7 +115,7 @@ export function validateCodeFilmArgs(opts) {
   const allowed = COMMAND_FLAGS[opts.command];
   const seen = opts.seenFlags instanceof Set ? opts.seenFlags : new Set();
   for (const flag of seen) {
-    if (!GLOBAL_FLAGS.has(flag) && !allowed.has(flag)) {
+    if (!GLOBAL_FLAGS.has(flag) && !(allowed?.has(flag) ?? false)) {
       errors.push(`codefilm:${opts.command} 不支持参数 ${flag}`);
     }
   }
