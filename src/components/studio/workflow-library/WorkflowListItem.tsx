@@ -3,7 +3,8 @@ import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { cn } from "~/lib/utils";
-import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
+import { useWorkflowEncapsulationFromContracts } from "./hooks/use-workflow-encapsulation";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   deriveFormatFlags,
   deriveSyncFlags,
@@ -31,6 +32,7 @@ type WorkflowListItemProps = {
    *  缺省（快捷区平铺列表）= 不分组，两枚徽标都保留。 */
   layout?: WorkflowTreeLayoutId;
   level?: number;
+  modeContracts: Array<ModeContract>;
   onClick: () => void;
   onToggleBatch?: () => void;
   onToggleFavorite?: () => void;
@@ -61,16 +63,20 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
     pinned = false,
     onTogglePin,
     layout,
+    modeContracts,
   } = props;
   const { usable } = deriveFormatFlags(workflow);
   const { missing, canResync } = deriveSyncFlags(workflow);
   const isTech = isTechnicalName(workflow.name);
-  const { status: encapsulation } = useWorkflowEncapsulation({
-    io: workflow.workflowIO ?? null,
-    paramMap: workflow.paramMap ?? null,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    mode: workflow.defaultMode ?? workflow.taskType ?? null,
-  });
+  const { status: encapsulation } = useWorkflowEncapsulationFromContracts(
+    {
+      io: workflow.workflowIO ?? null,
+      paramMap: workflow.paramMap ?? null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      mode: workflow.defaultMode ?? workflow.taskType ?? null,
+    },
+    modeContracts,
+  );
   /* 绿 ✓ 要两个条件同时成立：对外参数配好了**且**模型挂上了。
    * 只判前者会让没挂模型的行也打对号，看起来可以直接用。 */
   const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
@@ -92,7 +98,7 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
       aria-level={level}
       aria-selected={selected}
       className={cn(
-        "flex h-auto min-w-0 cursor-pointer flex-col rounded-lg border px-2 py-1.5 text-left font-normal",
+        "group flex h-auto min-w-0 cursor-pointer flex-col rounded-lg border px-2 py-1.5 text-left font-normal",
         width,
         indent,
         selected
@@ -117,6 +123,7 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
             onToggleFavorite={onToggleFavorite}
             onTogglePin={onTogglePin}
             pinned={pinned}
+            selected={selected}
             selectionMode={selectionMode}
             workflowName={workflow.name}
           />

@@ -111,6 +111,7 @@ export function useWorkflowLibraryQueries(toast: ToastContextValue) {
   /** react-query 的数据要落进本地 state（列表是乐观更新 + 服务端回填混合）。
    *  用快照比对避免同一份数据反复 setState。 */
   const lastSyncedRef = useRef<string>("");
+  const relinkNotifiedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!listQ.data) {
       return;
@@ -138,6 +139,11 @@ export function useWorkflowLibraryQueries(toast: ToastContextValue) {
         workflow.diskRenamedTo !== null &&
         workflow.diskRenamedTo !== ""
       ) {
+        const key = `${workflow.id}\0${workflow.diskRenamedTo}`;
+        if (relinkNotifiedRef.current.has(key)) {
+          continue;
+        }
+        relinkNotifiedRef.current.add(key);
         toast.success("已自动重新链接", workflow.diskRenamedTo);
       }
     }

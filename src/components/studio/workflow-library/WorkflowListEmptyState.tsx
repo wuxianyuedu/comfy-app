@@ -3,30 +3,37 @@
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 
-/** 列表空态（#6104）：搜索无结果给「清空搜索条件」，真空库给「导入工作流」；抽成子组件守住 400 行闸。 */
+/** 列表空态：有激活筛选（含搜索/来源/类型/模型）时给「清除全部筛选」；真空库才给导入引导。 */
 export const WorkflowListEmptyState = ({
+  hasActiveFilters = false,
   localRootsHint,
+  onClearFilters,
   onImport,
   onSearchChange,
   search,
 }: {
+  hasActiveFilters?: boolean | undefined;
   localRootsHint: string | null;
+  onClearFilters?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   search: string;
 }) => {
+  const filteredEmpty = hasActiveFilters || search.trim() !== "";
+  const clear = () => {
+    if (onClearFilters) {
+      onClearFilters();
+      return;
+    }
+    onSearchChange("");
+  };
+
   return (
     <EmptyState
       action={
-        search ? (
-          <Button
-            onClick={() => {
-              onSearchChange("");
-            }}
-            size="sm"
-            variant="outline"
-          >
-            清空搜索条件
+        filteredEmpty ? (
+          <Button onClick={clear} size="sm" variant="outline">
+            清除全部筛选
           </Button>
         ) : onImport === undefined ? undefined : (
           <Button onClick={onImport} size="sm" variant="primary-solid">
@@ -35,13 +42,13 @@ export const WorkflowListEmptyState = ({
         )
       }
       description={
-        search
-          ? "没有名称或文件名匹配当前关键词的工作流。"
+        filteredEmpty
+          ? "没有符合当前筛选条件的工作流。可以清除筛选后查看全部。"
           : (localRootsHint ??
             "还没有工作流文件：导入 JSON，或在设置里配置本地工作流目录后自动扫描。")
       }
       minHeightClass="min-h-40"
-      title={search ? "未找到匹配的工作流" : "还没有工作流"}
+      title={filteredEmpty ? "没有符合筛选条件的工作流" : "还没有工作流"}
     />
   );
 };

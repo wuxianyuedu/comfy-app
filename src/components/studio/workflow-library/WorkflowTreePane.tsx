@@ -15,6 +15,7 @@ import {
 } from "./WorkflowLibraryListParts";
 import { pickWorkflowItem } from "./workflow-library-views";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
+import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 
 type WorkflowTreePaneProps = {
   batch?: WorkflowBatchController | undefined;
@@ -53,6 +54,7 @@ export const WorkflowTreePane = (props: WorkflowTreePaneProps) => {
     toggleFavorite,
     togglePin,
   } = props;
+  const { contracts: modeContracts } = useModeContracts();
   const treeRef = useRef<HTMLDivElement | null>(null);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual useVirtualizer 为已知不兼容 React Compiler 的滚动测量
   const virtualizer = useVirtualizer({
@@ -106,6 +108,7 @@ export const WorkflowTreePane = (props: WorkflowTreePaneProps) => {
         favorite={!!favorites[row.workflow.id]}
         layout={layout}
         level={row.depth + 1}
+        modeContracts={modeContracts}
         onClick={() => {
           markRecent(row.workflow.id);
           pickWorkflowItem(row.workflow.id, batch, selectionMode, onSelect);
