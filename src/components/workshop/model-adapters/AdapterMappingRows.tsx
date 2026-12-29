@@ -341,6 +341,9 @@ export const ConstantRow = ({
 export type InputRowError = { field?: string; type?: string };
 
 export function validateAdapterInputs(adapter: RemoteModeAdapter): Array<InputRowError> {
+  if (adapter.inputs.length === 0) {
+    return [{ field: "每个模式至少保留一条输入映射" }];
+  }
   const typeCounts = new Map<string, number>();
   const fieldCounts = new Map<string, number>();
   for (const row of adapter.inputs) {
