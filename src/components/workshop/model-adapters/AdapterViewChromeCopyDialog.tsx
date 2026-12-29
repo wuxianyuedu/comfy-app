@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { Label } from "~/components/ui/label";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
+import { getWorkflowType } from "~/lib/workflow/workflow-types";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import type { useTRPCClient } from "~/trpc/react";
 import { modeLabel } from "./AdapterMappingRows";
@@ -52,7 +53,7 @@ const CopyTargetModelsSection = ({
   selectedModel,
   setCopyTargetModels,
 }: {
-  candidates: Array<{ name: string }>;
+  candidates: Array<{ kind: string; name: string }>;
   copyTargetModels: Array<string>;
   selectedModel: string;
   setCopyTargetModels: React.Dispatch<React.SetStateAction<Array<string>>>;
@@ -85,20 +86,46 @@ const CopyTargetModelsSection = ({
 );
 
 const copyAdaptersToTargets = async ({
+  candidates,
   copyTargetModels,
   copyTargetModes,
   current,
   invalidateAdapters,
+  selectedModel,
   setDraft,
   trpcClient,
 }: {
+  candidates: Array<{ kind: string; name: string }>;
   copyTargetModels: Array<string>;
   copyTargetModes: Array<string>;
   current: RemoteModeAdapter;
   invalidateAdapters: (models: Array<string>) => Promise<void>;
+  selectedModel: string;
   setDraft: React.Dispatch<React.SetStateAction<Array<RemoteModeAdapter>>>;
   trpcClient: ReturnType<typeof useTRPCClient>;
 }): Promise<Array<string>> => {
+  const sourceKind = candidates.find((c) => c.name === selectedModel)?.kind ?? null;
+  const incompatibleModes =
+    sourceKind === null
+      ? []
+      : copyTargetModes.filter((mode) => getWorkflowType(mode)?.category !== sourceKind);
+  const incompatibleModels = copyTargetModels.filter((name) => {
+    if (sourceKind === null) {
+      return false;
+    }
+    const candidate = candidates.find((c) => c.name === name);
+    return candidate !== undefined && candidate.kind !== sourceKind;
+  });
+  if (incompatibleModes.length > 0 || incompatibleModels.length > 0) {
+    const parts: Array<string> = [];
+    if (incompatibleModes.length > 0) {
+      parts.push(`模式类别不匹配：${incompatibleModes.join("、")}`);
+    }
+    if (incompatibleModels.length > 0) {
+      parts.push(`模型类别不匹配：${incompatibleModels.join("、")}`);
+    }
+    return [parts.join("；")];
+  }
   if (copyTargetModes.length > 0) {
     setDraft((prev) => {
       const src = prev.find((a) => a.mode === current.mode);
@@ -153,7 +180,7 @@ const copyAdaptersToTargets = async ({
 type CopyAdapterDialogProps = {
   availableModes: Array<{ code: string; label: string }>;
   cachedDirtyModels: (models: Array<string>) => Array<string>;
-  candidates: Array<{ name: string }>;
+  candidates: Array<{ kind: string; name: string }>;
   copyBusy: boolean;
   copyOpen: boolean;
   copyReport: string | null;
@@ -180,6 +207,13 @@ export const CopyAdapterDialog = (props: CopyAdapterDialogProps) => {
     props.setCopyTargetModels([]);
   };
   const dirtyTargets = props.copyOpen ? props.cachedDirtyModels(props.copyTargetModels) : [];
+  const sourceKind = props.candidates.find((c) => c.name === props.selectedModel)?.kind ?? null;
+  const compatibleModes = props.availableModes.filter(
+    (m) => sourceKind === null || getWorkflowType(m.code)?.category === sourceKind,
+  );
+  const compatibleCandidates = props.candidates.filter(
+    (c) => c.name !== props.selectedModel && (sourceKind === null || c.kind === sourceKind),
+  );
   return (
     /* 相关记录：复制当前模式到其他模式/模型 */
     <Dialog
@@ -211,13 +245,13 @@ export const CopyAdapterDialog = (props: CopyAdapterDialogProps) => {
               </p>
             )}
             <CopyTargetModesSection
-              availableModes={props.availableModes}
+              availableModes={compatibleModes}
               copyTargetModes={props.copyTargetModes}
               currentMode={props.current.mode}
               setCopyTargetModes={props.setCopyTargetModes}
             />
             <CopyTargetModelsSection
-              candidates={props.candidates}
+              candidates={compatibleCandidates}
               copyTargetModels={props.copyTargetModels}
               selectedModel={props.selectedModel}
               setCopyTargetModels={props.setCopyTargetModels}
@@ -241,10 +275,12 @@ export const CopyAdapterDialog = (props: CopyAdapterDialogProps) => {
                     props.setCopyReport(null);
                     try {
                       const failures = await copyAdaptersToTargets({
+                        candidates: props.candidates,
                         copyTargetModes: props.copyTargetModes,
                         copyTargetModels: props.copyTargetModels,
                         current: props.current,
                         invalidateAdapters: props.invalidateAdapters,
+                        selectedModel: props.selectedModel,
                         setDraft: props.setDraft,
                         trpcClient: props.trpcClient,
                       });
