@@ -13,7 +13,14 @@ import { ModelAdapterOverlays } from "./model-adapters/AdapterViewChrome";
 
 export const ModelAdaptersView = () => {
   const view = useModelAdaptersView();
-  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
+  const activeKind = view.candidates.find((c) => c.name === view.selectedModel)?.kind ?? null;
+  const availableModes = React.useMemo(
+    () =>
+      ALL_WORKFLOW_TYPES.filter(
+        (t) => t.isGenerative && (activeKind === null || t.category === activeKind),
+      ),
+    [activeKind],
+  );
   const {
     activeMode,
     adaptersError,
