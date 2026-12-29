@@ -2547,6 +2547,13 @@
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
 - 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作；工具清单以 `docs/workshop-mcp.md` 为唯一出处（不在这里写死数字）
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / 系列与资产目录 / codefilm）。
+- 目录发现（ISSUE 7632）：新增 `workshop_list_workflows(kind)`（`image` / `video` / `tts` /
+  `lipsync`，返回 `id` / 名称 / 模型（主模型与模型清单）/ 参考口数 / 任务类型与可用模式）与
+  `workshop_list_skills`（风格与技能 slug 目录，两者共用 skill slug，支持可选 `category` / `q`）；
+  `workshop_list_voices` 增加 `voiceCatalog`（从 TTS 工作流 IO 音色枚举汇总 `{ id, name, workflowIds }`）；
+  所有要求 id 的入参 `.describe()` 写明取自哪个目录工具，目录读取失败如实报错（`workshop_list_voices`
+  在无媒体执行器时返回可行动错误，不再回落空数组）；`workshop_list_voices.ttsWorkflows` 与
+  `workshop_list_workflows(kind="tts")` 共用 `isTtsWorkflowRow` 判据。
 - 系列与资产目录面（ISSUE 7038）：`workshop_list_series` / `workshop_create_series` /
   `workshop_list_episodes` / `workshop_create_episode` / `workshop_list_series_assets` /
   `workshop_create_series_asset` / `workshop_link_series_asset` / `workshop_unlink_series_asset` /

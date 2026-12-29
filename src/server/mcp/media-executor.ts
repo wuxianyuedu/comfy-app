@@ -10,6 +10,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
 import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
+import type { WorkflowCatalogKind } from "~/lib/workflow/workflow-catalog";
 
 /** 回包里说明本次模型提示词用了哪种方言（ISSUE 7622）。 */
 export type PromptDialectReport = {
@@ -158,9 +159,61 @@ export type MediaTaskStatus = {
   videoUrl?: string | undefined;
 };
 
+export type WorkshopVoiceOption = {
+  id: string;
+  name: string;
+  /** 暴露该音色选项的 TTS 工作流 id 列表。 */
+  workflowIds: Array<string>;
+};
+
 export type WorkshopVoiceCatalog = {
   bgmTracks: Array<string>;
   ttsWorkflows: Array<{ id: string; name: string; taskType: string }>;
+  /** 从 TTS 工作流对外 IO 的枚举项里汇总出的可选音色目录（可为空）。 */
+  voiceCatalog: Array<WorkshopVoiceOption>;
+};
+
+export type WorkshopWorkflowCatalogItem = {
+  defaultMode: string | null;
+  id: string;
+  /** 主模型名（优先模型标签，缺省从工作流图里识别主模型文件名）。 */
+  model: string | null;
+  models: Array<string>;
+  modes: Array<string>;
+  name: string;
+  /** 参考口数：生效模式契约的参考图槽位数，受工作流级上限约束。 */
+  referenceSlots: number;
+  taskType: string;
+  typeCategory: string;
+  typeLabel: string;
+};
+
+export type ListWorkflowsInput = {
+  kind: WorkflowCatalogKind;
+  sessionId?: string | undefined;
+};
+
+export type WorkshopWorkflowCatalog = {
+  kind: WorkflowCatalogKind;
+  workflows: Array<WorkshopWorkflowCatalogItem>;
+};
+
+export type ListSkillsInput = {
+  category?: string | undefined;
+  q?: string | undefined;
+};
+
+export type WorkshopSkillCatalogItem = {
+  category: string;
+  description: string;
+  name: string;
+  recommendedModel: string | null;
+  slug: string;
+  tags: Array<string>;
+};
+
+export type WorkshopSkillCatalog = {
+  skills: Array<WorkshopSkillCatalogItem>;
 };
 
 export type SynthesizeShotAudioInput = {
@@ -374,8 +427,12 @@ export type WorkshopMediaExecutor = {
   listSeries?(input?: ListSeriesInput): Promise<unknown>;
   /** 列出某系列的跨集资产。 */
   listSeriesAssets?(input: ListSeriesAssetsInput): Promise<unknown>;
-  /** 可用音频面：匹配 TTS 的工作流 + BGM 库文件。 */
+  /** 列出可选的风格 / 技能 slug 目录。 */
+  listSkills?(input?: ListSkillsInput): Promise<WorkshopSkillCatalog>;
+  /** 可用音频面：匹配 TTS 的工作流、音色目录与 BGM 库文件。 */
   listVoices?(input: { sessionId: string }): Promise<WorkshopVoiceCatalog>;
+  /** 列出某类可用工作流（图 / 视频 / TTS / 口型）。 */
+  listWorkflows?(input: ListWorkflowsInput): Promise<WorkshopWorkflowCatalog>;
   /** 把工坊会话里的角色卡提升 / 注入系列角色库。 */
   promoteCharacterToSeries?(input: PromoteCharacterToSeriesInput): Promise<unknown>;
   /** 评审不合格后重出单镜（gacha / reprompt）。 */
