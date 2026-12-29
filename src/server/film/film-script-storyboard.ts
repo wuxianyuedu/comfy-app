@@ -299,9 +299,11 @@ function offlineEntry(
 ): StoryboardShotDraft {
   return {
     anchors: {},
+    axisSide: undefined,
     sceneHeading: scene.heading,
     shotType: index === 0 ? "wide" : "medium",
     cameraMove: "static",
+    screenDirection: undefined,
     description: scene.action.trim() || scene.heading,
     descriptionEn: "",
     characterNames: namesInText(characterNames, scene.action),

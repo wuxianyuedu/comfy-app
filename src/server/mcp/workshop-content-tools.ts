@@ -12,7 +12,7 @@ import {
   DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
   WRITE_IDEMPOTENT_ANNOTATIONS,
 } from "./mcp-tool-annotations";
-import { fieldWarningsOfShots, storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { fieldWarningsOfShots, storyboardWriteQualityForSession } from "./workshop-storyboard-gate";
 import {
   expectedUpdatedAtSchema,
   withWriteMeta,
@@ -241,7 +241,7 @@ export function registerWriteContentTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(built.shots) ? built.shots : [];
-      const quality = storyboardWriteQuality(session, shots);
+      const quality = await storyboardWriteQualityForSession(session, shots);
       return json({ ...withWriteMeta(built), quality });
     }),
   );
@@ -286,7 +286,7 @@ export function registerStoryboardWriteTool(
       );
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
-      const quality = storyboardWriteQuality(session, args.shots, fieldWarnings);
+      const quality = await storyboardWriteQualityForSession(session, args.shots, fieldWarnings);
       const meta = writeMetaOf(saved);
       return json({ shots: saved, ...meta, quality });
     },
