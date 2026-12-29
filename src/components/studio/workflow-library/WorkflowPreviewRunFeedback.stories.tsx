@@ -55,7 +55,7 @@ const meta = {
   title: "Studio/WorkflowPreviewRunFeedback",
   component: WorkflowPreviewRunFeedback,
   args: {
-    ...(PHASES["running"] === undefined ? {} : { phase: PHASES["running"] }),
+    phase: PHASES.running,
     pct: 42,
     nodeLabel: "K采样器",
     results: [],
@@ -82,7 +82,7 @@ export const Running: Story = {};
 /** 执行中但没有节点名：退化成「正在执行工作流」整体进度，不显示步数。 */
 export const RunningWithoutNodeLabel: Story = {
   args: {
-    ...(PHASES["runningNoNode"] === undefined ? {} : { phase: PHASES["runningNoNode"] }),
+    phase: PHASES.runningNoNode,
     nodeLabel: null,
     pct: 17,
   },
@@ -91,7 +91,7 @@ export const RunningWithoutNodeLabel: Story = {
 /** 完成：结果产物挂在反馈条里（只有 use 模式会走到这条）。 */
 export const Done: Story = {
   args: {
-    ...(PHASES["done"] === undefined ? {} : { phase: PHASES["done"] }),
+    phase: PHASES.done,
     pct: 100,
     running: false,
     nodeLabel: null,
@@ -102,7 +102,7 @@ export const Done: Story = {
 /** 失败：原因文案 + 缺参清单（两个出口都在这一档）。 */
 export const Failed: Story = {
   args: {
-    ...(PHASES["failed"] === undefined ? {} : { phase: PHASES["failed"] }),
+    phase: PHASES.failed,
     pct: 0,
     running: false,
     nodeLabel: null,
