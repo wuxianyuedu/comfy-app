@@ -681,6 +681,11 @@
   random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
   `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
   编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
+  参数行右侧**常驻显示来源节点名**（`entry.nodeTitle`，弱化色、过长截断，截断后悬停看
+  全文）：「必填 / 可选」徽标左侧那一格，同名的参数（如两行 `image`）不必再靠悬停区分；
+  悬停提示仍是 `#节点ID · 节点标题 · 原始参数名`，节点标题为空时不留孤立的 `·`。
+  该展示只在工作流库这两处打开（「IO 预览」与「编辑对外参数」的宿主卡片），
+  画布节点 / CreatePanel 等复用同一行组件的场景保持原样。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -706,6 +711,8 @@
   不必去模式契约页手动加口。新槽会写回该模式的契约（本机覆盖，按项目默认落差集），
   使运行期按契约 id 落点、按 `referenceImages` 数组下发；写回失败给可读出口，
   不静默变成「画了线但运行时不生效」。一张卡的 ↺ 撤销整组槽位。
+  中间宿主卡片的参数行右侧常驻显示来源节点名（节点标题，弱化色、过长截断，排在类型
+  标签左侧）—— 同名参数（如两行 `image`）不必再靠悬停区分；悬停提示保留。
 - 落点（提示）：`src/components/studio/workflow-library/WorkflowCanvasNodePreview.tsx`。
 - 落点：`src/lib/workflow/workflow-param-mapping.ts`、
   `src/lib/workflow/workflow-size-source.ts`、
