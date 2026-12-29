@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useReactFlow as useBaseReactFlow, type Node, type ReactFlowInstance } from "@xyflow/react";
 
 export { ReactFlowProvider, useUpdateNodeInternals } from "@xyflow/react";
-export type { Node, OnNodeDrag, ReactFlowInstance } from "@xyflow/react";
+export type { Node, ReactFlowInstance } from "@xyflow/react";
 
 type LooseNode = Omit<Node, "height" | "width"> & {
   height?: number | undefined;
