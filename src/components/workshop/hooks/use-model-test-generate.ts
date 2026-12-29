@@ -24,12 +24,118 @@ import {
   type ModelTestRunOutcome,
 } from "./use-model-test-generate-channels";
 
-import type { ChatParameters, ModelTestValues } from "../model-test-config";
+import {
+  candidateValue,
+  parseModelTestSessionKey,
+  type ChatParameters,
+  type ModelTestKind,
+  type ModelTestValues,
+} from "../model-test-config";
 
 export type { ModelTestGenerateArgs } from "./use-model-test-generate-parts";
 
 export type { ModelTestResult };
 export { emptyModelTestSession, type ModelTestSession } from "./model-test-session";
+
+type RunCaptureHandle = ReturnType<typeof createRunCapture>;
+type RunRecorder = ReturnType<typeof createModelTestRunRecorder>;
+type PreparedGeneration = NonNullable<ReturnType<typeof prepareModelTestGenerate>>;
+
+async function dispatchPreparedGeneration(input: {
+  buildBodies: ModelTestGenerateArgs["buildBodies"];
+  capture: RunCaptureHandle;
+  chatTest: ModelTestGenerateArgs["chatTest"];
+  contractIds: ReadonlyArray<string> | undefined;
+  effective: ModelTestValues;
+  effectiveChatParameters: ChatParameters;
+  gateFor: ReturnType<typeof useModelTestGates>["gateFor"];
+  inputRows: ModelTestGenerateArgs["inputRows"];
+  kind: ModelTestKind;
+  mode: string;
+  nativeArg: PreparedGeneration["nativeArg"];
+  outcome: ModelTestRunOutcome;
+  patchSession: ModelTestGenerateArgs["patchSession"];
+  prompt: string;
+  record: RunRecorder;
+  referenceImages: Array<string>;
+  selectedLocal: boolean;
+  selectedModel: string;
+  sessionKey: string;
+  setCancelController: ModelTestGenerateArgs["setCancelController"];
+  workflow: PreparedGeneration["workflow"];
+}): Promise<void> {
+  if (input.workflow !== undefined && input.kind !== "chat") {
+    const requiredInputKeys = input.inputRows.flatMap((row) =>
+      row.required && !row.disabled && row.valueKey !== null ? [row.valueKey] : [],
+    );
+    const action = await runWorkflowGeneration({
+      capture: input.capture,
+      contractIds: input.contractIds,
+      effective: input.effective,
+      gateFor: input.gateFor,
+      kind: input.kind,
+      mode: input.mode,
+      native: input.nativeArg,
+      outcome: input.outcome,
+      patchSession: input.patchSession,
+      referenceImages: input.referenceImages,
+      requiredInputKeys,
+      sessionKey: input.sessionKey,
+      setCancelController: input.setCancelController,
+      workflow: input.workflow,
+    });
+    finishRunRecord(input.record, action);
+    return;
+  }
+  if (input.kind === "chat") {
+    const action = await runChatGeneration({
+      capture: input.capture,
+      chatTest: input.chatTest,
+      effectiveChatParameters: input.effectiveChatParameters,
+      outcome: input.outcome,
+      patchSession: input.patchSession,
+      prompt: input.prompt,
+      selectedLocal: input.selectedLocal,
+      selectedModel: input.selectedModel,
+      sessionKey: input.sessionKey,
+      setCancelController: input.setCancelController,
+    });
+    finishRunRecord(input.record, action);
+    return;
+  }
+  const { imageBody, videoBody } = input.buildBodies(input.effective, input.referenceImages, {
+    kind: input.kind,
+    mode: input.mode,
+    model: input.selectedModel,
+  });
+  if (imageBody !== null) {
+    const action = await runRelayImageGeneration({
+      capture: input.capture,
+      imageBody,
+      outcome: input.outcome,
+      patchSession: input.patchSession,
+      sessionKey: input.sessionKey,
+      setCancelController: input.setCancelController,
+    });
+    finishRunRecord(input.record, action);
+    return;
+  }
+  if (videoBody !== null) {
+    const action = await runRelayVideoGeneration({
+      capture: input.capture,
+      mode: input.mode,
+      model: input.selectedModel,
+      outcome: input.outcome,
+      patchSession: input.patchSession,
+      sessionKey: input.sessionKey,
+      setCancelController: input.setCancelController,
+      videoBody,
+    });
+    finishRunRecord(input.record, action);
+    return;
+  }
+  input.patchSession(input.sessionKey, { error: "未知的生成用途" });
+}
 
 export function useModelTestGenerate(args: ModelTestGenerateArgs): {
   /** `valuesOverride`（JSON 输入模式解析出的表单值）：生成读的是本次渲染的
@@ -42,6 +148,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
   ) => Promise<void>;
 } {
   const {
+    allCandidates,
     buildBodies,
     chatParameters,
     chatTest,
@@ -63,7 +170,6 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     values,
   } = args;
   /* 被测候选的来源：本地 Ollama 走设置里配置的本地服务；远端按名解析。 */
-  const selectedLocal = selectedCandidate?.local ?? false;
   /* 每格同步重入 + SSE 进度节流收在 useModelTestGates。 */
   const { gateFor, lockFor } = useModelTestGates();
 
@@ -74,6 +180,16 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       referenceImagesOverride?: Array<string>,
       chatParametersOverride?: ChatParameters,
     ) => {
+      const parsedTarget = parseModelTestSessionKey(sessionKey);
+      const targetKind = parsedTarget?.kind ?? kind;
+      const targetMode = parsedTarget === null ? mode : parsedTarget.mode;
+      const targetModel = parsedTarget?.model ?? selectedModel;
+      const targetCandidate =
+        allCandidates.find((c) => candidateValue(c) === targetModel) ??
+        (targetModel === selectedModel && targetKind === kind && targetMode === mode
+          ? selectedCandidate
+          : null);
+      const targetLocal = targetCandidate?.local ?? false;
       const prepared = prepareModelTestGenerate({
         chatParameters,
         chatParametersOverride,
@@ -83,7 +199,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
         patchSession,
         referenceGroupImages: referenceGroup.images,
         referenceImagesOverride,
-        selectedCandidate,
+        selectedCandidate: targetCandidate,
         sessionKey,
         values,
         valuesOverride,
@@ -117,85 +233,46 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
         capture,
         effective,
         effectiveChatParameters,
-        kind,
-        mode,
+        kind: targetKind,
+        mode: targetMode,
         nativeArg,
         nativeMode,
         onRunRecord,
         outcome,
         referenceImages,
-        selectedModel,
+        selectedModel: targetModel,
         sessionKey,
         startedAt,
       });
       /* 工作流候选走工坊本地 ComfyUI 通道（封装 → 入队 → SSE 观察），不走
        * 图片 / 视频的 API 中继；原生 IO 模式直接按 workflowIO 表单值组装
        * workflowInputs，不经封装映射。 */
-      if (workflow !== undefined && kind !== "chat") {
-        const action = await runWorkflowGeneration({
-          capture,
-          contractIds: contract?.inputs,
-          effective,
-          gateFor,
-          kind,
-          mode,
-          native: nativeArg,
-          outcome,
-          patchSession,
-          referenceImages,
-          sessionKey,
-          setCancelController,
-          workflow,
-        });
-        finishRunRecord(record, action);
-        return;
-      }
-      if (kind === "chat") {
-        const action = await runChatGeneration({
-          capture,
-          chatTest,
-          effectiveChatParameters,
-          outcome,
-          patchSession,
-          prompt,
-          selectedLocal,
-          selectedModel,
-          sessionKey,
-          setCancelController,
-        });
-        finishRunRecord(record, action);
-        return;
-      }
-      const { imageBody, videoBody } = buildBodies(effective, referenceImages);
-      if (imageBody !== null) {
-        const action = await runRelayImageGeneration({
-          capture,
-          imageBody,
-          outcome,
-          patchSession,
-          sessionKey,
-          setCancelController,
-        });
-        finishRunRecord(record, action);
-        return;
-      }
-      if (videoBody !== null) {
-        const action = await runRelayVideoGeneration({
-          capture,
-          mode,
-          model: selectedModel,
-          outcome,
-          patchSession,
-          sessionKey,
-          setCancelController,
-          videoBody,
-        });
-        finishRunRecord(record, action);
-        return;
-      }
-      patchSession(sessionKey, { error: "未知的生成用途" });
+      await dispatchPreparedGeneration({
+        buildBodies,
+        capture,
+        chatTest,
+        contractIds: contract?.inputs,
+        effective,
+        effectiveChatParameters,
+        gateFor,
+        inputRows,
+        kind: targetKind,
+        mode: targetMode,
+        nativeArg,
+        outcome,
+        patchSession,
+        prompt,
+        record,
+        referenceImages,
+        selectedLocal: targetLocal,
+        selectedModel: targetModel,
+        sessionKey,
+        setCancelController,
+        workflow,
+      });
     },
     [
+      allCandidates,
       appendResponseRows,
       appendTaskLog,
       buildBodies,
@@ -213,7 +290,6 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       patchSession,
       referenceGroup.images,
       selectedCandidate,
-      selectedLocal,
       selectedModel,
       setCancelController,
       values,
@@ -225,7 +301,6 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     lockFor,
     patchSession,
     runGenerate,
-    selectedModel,
   });
   return { generate };
 }

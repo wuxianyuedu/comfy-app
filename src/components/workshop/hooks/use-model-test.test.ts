@@ -33,6 +33,15 @@ const apiPreviewRequestMock =
   vi.fn<
     (body: Record<string, unknown>, kind: "image" | "video") => Promise<Array<ApiCallDebugRow>>
   >();
+const fileIoMock = vi.hoisted(() => ({
+  actual: null as ((file: File) => Promise<string>) | null,
+  call: vi.fn<(file: File) => Promise<string>>(),
+}));
+vi.mock("~/lib/file-io", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/lib/file-io")>();
+  fileIoMock.actual = actual.readFileAsDataUrl;
+  return { ...actual, readFileAsDataUrl: (file: File) => fileIoMock.call(file) };
+});
 const apiGenerateImageMock =
   vi.fn<
     (
@@ -55,6 +64,8 @@ let workflowsQueryPending: boolean;
 let configQueryFailed: boolean;
 let contractsQueryFailed: boolean;
 let workflowsQueryFailed: boolean;
+let adaptersAllQueryFailed: boolean;
+let adapterByNameQueryFailed: boolean;
 /** 重试入口的替身：三份查询各自 refetch 都记在这里。 */
 const refetchSpy = vi.fn(() => Promise.resolve({ data: undefined }));
 /** detailFull 替身读数（#4633 评论 2 闪烁修复）：缺省 = 已成功且无数据（组件
@@ -182,8 +193,20 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
           };
         }
         return workflowsQueryPending
-          ? { data: undefined, isError: false, isLoading: true, isSuccess: false }
-          : { data: workflowsData, isError: false, isLoading: false, isSuccess: true };
+          ? {
+              data: undefined,
+              isError: false,
+              isLoading: true,
+              isSuccess: false,
+              refetch: refetchSpy,
+            }
+          : {
+              data: workflowsData,
+              isError: false,
+              isLoading: false,
+              isSuccess: true,
+              refetch: refetchSpy,
+            };
       }
       if (ns === "llm" && ep === "modeContractsGet") {
         return {
@@ -198,11 +221,23 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
       if (ns === "llm" && ep === "workshopAdaptersGet") {
         return {
           data: typeof name === "string" ? adaptersByName[name] : undefined,
+          error: adapterByNameQueryFailed ? new Error("Failed to fetch") : null,
+          isEnabled: typeof name === "string" && name !== "",
+          isError: adapterByNameQueryFailed,
+          isFetching: false,
           isLoading: false,
+          refetch: refetchSpy,
         };
       }
       if (ns === "llm" && ep === "workshopAdaptersAll") {
-        return { data: adaptersAll, isLoading: false };
+        return {
+          data: adaptersAllQueryFailed ? undefined : adaptersAll,
+          error: adaptersAllQueryFailed ? new Error("Failed to fetch") : null,
+          isError: adaptersAllQueryFailed,
+          isFetching: false,
+          isLoading: false,
+          refetch: refetchSpy,
+        };
       }
       if (ns === "workflow" && ep === "detailFull") {
         return {
@@ -255,6 +290,8 @@ beforeEach(() => {
   configQueryFailed = false;
   contractsQueryFailed = false;
   workflowsQueryFailed = false;
+  adaptersAllQueryFailed = false;
+  adapterByNameQueryFailed = false;
   refetchSpy.mockReset();
   detailFullState = {};
   /* 适配器索引给上该模型的 T2I 条目：索引已加载且模型支持默认模式，
@@ -272,6 +309,13 @@ beforeEach(() => {
   cancelLocalTaskMock.mockReset();
   prepareLocalInputImageMock.mockReset();
   fetchTaskSnapshotMock.mockReset().mockResolvedValue(null);
+  fileIoMock.call.mockReset();
+  fileIoMock.call.mockImplementation((file: File) => {
+    if (fileIoMock.actual === null) {
+      throw new Error("file-io 实际实现未装载");
+    }
+    return fileIoMock.actual(file);
+  });
 });
 
 afterEach(() => {
@@ -1855,7 +1899,7 @@ describe("候选目录取数失败（#5709）", () => {
     expect(result.current.candidates.map((c) => c.name)).toEqual(["agnes-image"]);
   });
 
-  it("retryCatalog 重取三份查询，且保留当前选中模型（不重置表单）", () => {
+  it("retryCatalog 重取候选与适配器查询，且保留当前选中模型（不重置表单）", () => {
     workflowsQueryFailed = true;
     const { result } = renderModelTest();
     act(() => {
@@ -1866,9 +1910,32 @@ describe("候选目录取数失败（#5709）", () => {
       result.current.retryCatalog();
     });
 
-    /* configGet / modeContractsGet / workflows 三份各拉一次。 */
-    expect(refetchSpy).toHaveBeenCalledTimes(3);
+    /* configGet / modeContractsGet / workflows / 全量适配器索引 / 选中模型适配器各拉一次。 */
+    expect(refetchSpy).toHaveBeenCalledTimes(5);
     expect(result.current.selectedModel).toBe("agnes-image");
+  });
+
+  it("适配器索引读取失败：错误读数进 catalogErrors，未就绪时不放行远端候选", () => {
+    adaptersAllQueryFailed = true;
+    const { result } = renderModelTest();
+
+    expect(result.current.catalogErrors.adapters).toContain("模型适配器索引读取失败");
+    expect(result.current.catalogErrors.adapters).toContain("模式过滤可能不准确");
+    expect(result.current.candidates).toEqual([]);
+  });
+
+  it("选中模型的适配器读取失败：同样进 catalogErrors 并纳入重试", () => {
+    adapterByNameQueryFailed = true;
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+
+    expect(result.current.catalogErrors.adapters).toContain("模型适配器索引读取失败");
+    act(() => {
+      result.current.retryCatalog();
+    });
+    expect(refetchSpy).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -2028,5 +2095,335 @@ describe("useModelTest：工作流原生 IO", () => {
     });
     expect(startLocalGenerateMock).not.toHaveBeenCalled();
     expect(result.current.error).toContain("工作流原生 IO 尚未加载完成");
+  });
+});
+
+describe("useModelTest：多模型多格隔离与运行态一致性", () => {
+  function seedTwoModels() {
+    configData = {
+      config: {
+        extraModels: [
+          { baseUrl: "https://a/v1", kind: "image", name: "agnes-a" },
+          { baseUrl: "https://b/v1", kind: "image", name: "agnes-b" },
+        ],
+      },
+    };
+    adaptersAll = { "agnes-a": [{ mode: "T2I" }], "agnes-b": [{ mode: "T2I" }] };
+  }
+
+  it("并排对比按 sessionKey 指定的模型生成，不串用当前选中格", async () => {
+    seedTwoModels();
+    apiPreviewRequestMock.mockResolvedValue([]);
+    apiGenerateImageMock.mockResolvedValue("https://b.example/out.png");
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-a");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "当前格提示词");
+    });
+    await act(async () => {
+      await result.current.generate("image::T2I::agnes-b", { prompt: "对比格提示词" });
+    });
+
+    expect(apiGenerateImageMock).toHaveBeenCalledTimes(1);
+    expect(apiGenerateImageMock.mock.calls[0]?.[0]).toMatchObject({
+      model: "agnes-b",
+      prompt: "对比格提示词",
+    });
+    expect(result.current.runs[0]?.model).toBe("agnes-b");
+    expect(result.current.runs[0]?.sessionKey).toBe("image::T2I::agnes-b");
+  });
+
+  it("输入方式与 JSON 文本按会话格各自保存，切格互不覆盖", () => {
+    seedTwoModels();
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-a");
+    });
+    act(() => {
+      result.current.setInputMode("json");
+      result.current.setJsonText('{"inputs":{"prompt":"A"}}');
+    });
+    expect(result.current.inputMode).toBe("json");
+    expect(result.current.jsonText).toBe('{"inputs":{"prompt":"A"}}');
+
+    act(() => {
+      result.current.selectModel("agnes-b");
+    });
+    expect(result.current.sessionKey).toBe("image::T2I::agnes-b");
+    expect(result.current.inputMode).toBe("unified");
+    expect(result.current.jsonText).toBe("");
+    act(() => {
+      result.current.setJsonText('{"inputs":{"prompt":"B"}}');
+    });
+
+    act(() => {
+      result.current.selectModel("agnes-a");
+    });
+    expect(result.current.inputMode).toBe("json");
+    expect(result.current.jsonText).toBe('{"inputs":{"prompt":"A"}}');
+  });
+
+  it("图片用途下直送视频工作流：按目标声明切到视频用途与模式并预选候选", () => {
+    workflowsData = [
+      {
+        category: "video",
+        encapsulationReady: true,
+        id: "wf-video",
+        modelTags: ["H3"],
+        modes: ["T2V"],
+        name: "视频生成",
+        source: "disk",
+        taskType: "T2V",
+      },
+    ];
+    const { result, rerender } = renderModelTest();
+    act(() => {
+      result.current.applyReprintPrefill({
+        inputs: { prompt: "视频提示词" },
+        mode: "T2V",
+        workflowId: "wf-video",
+      });
+    });
+    act(() => {
+      rerender();
+    });
+    expect(result.current.kind).toBe("video");
+    expect(result.current.mode).toBe("T2V");
+    expect(result.current.selectedModel).toBe("wf::wf-video");
+  });
+
+  it("异步读图完成后合并最新表单值，不覆盖等待期间的用户修改", async () => {
+    let resolveRead: (value: string) => void = () => undefined;
+    fileIoMock.call.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveRead = resolve;
+        }),
+    );
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "读图前");
+    });
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.setInputFromFile(
+        "image",
+        new File(["fake"], "ref.png", { type: "image/png" }),
+      );
+    });
+    act(() => {
+      result.current.patchValue("prompt", "读图期间的新值");
+    });
+    await act(async () => {
+      resolveRead("data:image/png;base64,ref");
+      await pending;
+    });
+    expect(result.current.values.prompt).toBe("读图期间的新值");
+    expect(result.current.values.image).toBe("data:image/png;base64,ref");
+  });
+
+  it("viewRun 载入历史时不改写当前格的生成中状态", async () => {
+    configData = { config: { extraModels: ["qwen3-8b"] } };
+    let resolveChat: (value: unknown) => void = () => undefined;
+    mutateAsyncSpy.mockReturnValue(
+      new Promise((resolve) => {
+        resolveChat = resolve;
+      }),
+    );
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.setKind("chat");
+    });
+    act(() => {
+      result.current.selectModel("qwen3-8b");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "ping");
+    });
+    act(() => {
+      void result.current.generate();
+    });
+    expect(result.current.generating).toBe(true);
+    const since = result.current.generatingSince;
+    expect(since).not.toBeNull();
+
+    act(() => {
+      result.current.viewRun({
+        durationMs: 200,
+        error: null,
+        id: "run-history",
+        kind: "chat",
+        mode: "",
+        model: "qwen3-8b",
+        referenceImages: [],
+        result: { kind: "chat", text: "历史回复" },
+        sessionKey: "chat::::qwen3-8b",
+        startedAt: 1,
+        status: "succeeded",
+        values: { prompt: "历史提示词" },
+      });
+    });
+    expect(result.current.generating).toBe(true);
+    expect(result.current.generatingSince).toBe(since);
+
+    await act(async () => {
+      resolveChat({ text: "新回复" });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.generating).toBe(false);
+  });
+
+  it("restoreRun 清理当前格旧结果与日志，只恢复目标参数", () => {
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.viewRun({
+        durationMs: 500,
+        error: "旧错误",
+        id: "run-old",
+        kind: "image",
+        mode: "T2I",
+        model: "agnes-image",
+        previewRows: [UPSTREAM_ROW],
+        referenceImages: [],
+        responseRows: [UPSTREAM_ROW],
+        result: { kind: "image", url: "https://img.example/old.png" },
+        sessionKey: "image::T2I::agnes-image",
+        startedAt: 10,
+        status: "succeeded",
+        taskId: "task-old",
+        taskLogs: [{ t: 10, level: "info", msg: "旧日志" }],
+        values: { prompt: "旧提示词" },
+      });
+    });
+    expect(result.current.result).not.toBeNull();
+
+    act(() => {
+      result.current.restoreRun({
+        durationMs: 100,
+        error: null,
+        id: "run-restore",
+        kind: "image",
+        mode: "T2I",
+        model: "agnes-image",
+        referenceImages: [],
+        result: null,
+        sessionKey: "image::T2I::agnes-image",
+        startedAt: 20,
+        status: "failed",
+        values: { prompt: "恢复提示词", negative: "恢复负向" },
+      });
+    });
+    expect(result.current.result).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(result.current.taskId).toBeNull();
+    expect(result.current.taskLogs).toEqual([]);
+    expect(result.current.responseRows).toEqual([]);
+    expect(result.current.values.prompt).toBe("恢复提示词");
+  });
+});
+
+describe("useModelTest：预览请求失败回写与竞态守卫", () => {
+  function seedTwoModels() {
+    configData = {
+      config: {
+        extraModels: [
+          { baseUrl: "https://a/v1", kind: "image", name: "agnes-a" },
+          { baseUrl: "https://b/v1", kind: "image", name: "agnes-b" },
+        ],
+      },
+    };
+    adaptersAll = { "agnes-a": [{ mode: "T2I" }], "agnes-b": [{ mode: "T2I" }] };
+  }
+
+  it("A 格预览请求失败只写回 A 格反馈位，不污染当前选中的 B 格", async () => {
+    seedTwoModels();
+    let rejectA: (reason?: unknown) => void = () => undefined;
+    apiPreviewRequestMock.mockImplementationOnce(
+      () =>
+        new Promise<Array<ApiCallDebugRow>>((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    );
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-a");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "A 提示词");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(apiPreviewRequestMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      result.current.selectModel("agnes-b");
+    });
+    await act(async () => {
+      rejectA(new Error("boom"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.sessionKey).toBe("image::T2I::agnes-b");
+    expect(result.current.notice).toBeNull();
+    const noticeA = result.current.sessions["image::T2I::agnes-a"]?.notice;
+    expect(noticeA?.kind).toBe("err");
+    expect(noticeA?.text.length).toBeGreaterThan(0);
+  });
+
+  it("旧一轮预览请求迟到的失败不覆盖新一轮读数", async () => {
+    let rejectFirst: (reason?: unknown) => void = () => undefined;
+    let resolveSecond: (value: Array<ApiCallDebugRow>) => void = () => undefined;
+    apiPreviewRequestMock
+      .mockImplementationOnce(
+        () =>
+          new Promise<Array<ApiCallDebugRow>>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Array<ApiCallDebugRow>>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "第一轮");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    act(() => {
+      result.current.patchValue("prompt", "第二轮");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(apiPreviewRequestMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      rejectFirst(new Error("old failure"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.notice).toBeNull();
+
+    await act(async () => {
+      resolveSecond([UPSTREAM_ROW]);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.notice).toBeNull();
+    expect(result.current.requestRows).toHaveLength(2);
+    expect(result.current.requestRows[1]).toEqual(UPSTREAM_ROW);
   });
 });

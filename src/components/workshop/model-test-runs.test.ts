@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ModelTestRunInput } from "./model-test-runs";
-import { runsForScope, useModelTestRuns } from "./model-test-runs";
+import { MODEL_TEST_OMITTED_MEDIA_TEXT, runsForScope, useModelTestRuns } from "./model-test-runs";
 
 const RUNS_STORAGE_KEY = "workshop:model-test-runs:v1";
 
@@ -173,6 +173,101 @@ describe("useModelTestRuns 持久化（#6527）", () => {
     });
     const ids = reopened.result.current.runs.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("整份 data URL 不写进 localStorage：恢复时剥离占位值并提示大图已省略", () => {
+    const dataUrl = `data:image/png;base64,${"A".repeat(4096)}`;
+    const mediaRun: ModelTestRunInput = {
+      ...run("image::T2I::a", 2000),
+      previewRows: [
+        {
+          body: { image: dataUrl, prompt: "保留提示词" },
+          durationMs: null,
+          endpoint: "https://a/v1/images/generations",
+          excerpt: dataUrl,
+          ok: true,
+          phase: "image",
+          status: null,
+        },
+      ],
+      referenceImages: [dataUrl],
+      result: { kind: "image", url: dataUrl },
+      values: { image: dataUrl, prompt: "保留提示词" },
+    };
+    const first = renderHook(() => useModelTestRuns());
+    act(() => {
+      first.result.current.recordRun(mediaRun);
+    });
+    const raw = localStorage.getItem(RUNS_STORAGE_KEY) ?? "";
+    expect(raw).not.toContain("data:image");
+    expect(raw).toContain(MODEL_TEST_OMITTED_MEDIA_TEXT);
+    expect(raw).toContain("保留提示词");
+    expect(first.result.current.storageNotice).toContain("大图未持久化");
+    first.unmount();
+
+    const reopened = renderHook(() => useModelTestRuns());
+    const restored = reopened.result.current.runs[0];
+    expect(restored?.referenceImages).toEqual([]);
+    expect(restored?.result).toBeNull();
+    expect(restored?.values.image).toBeUndefined();
+    expect(restored?.values.prompt).toBe("保留提示词");
+    expect(restored?.omittedMedia).toBe(true);
+    expect(reopened.result.current.storageNotice).toContain("大图未持久化");
+  });
+
+  it("长日志截断且超过体积预算时淘汰较早记录并给出提示", () => {
+    const hugeLogs = Array.from({ length: 80 }, (_, index) => ({
+      level: "info" as const,
+      msg: `${String(index)}-${"x".repeat(20_000)}`,
+      t: index,
+    }));
+    const first = renderHook(() => useModelTestRuns());
+    act(() => {
+      first.result.current.recordRun({
+        ...run("image::T2I::a", 3000),
+        taskLogs: hugeLogs,
+      });
+      first.result.current.recordRun({
+        ...run("image::T2I::a", 3001),
+        taskLogs: hugeLogs,
+      });
+    });
+    const stored: unknown = JSON.parse(localStorage.getItem(RUNS_STORAGE_KEY) ?? "[]");
+    expect(Array.isArray(stored) ? stored.length : -1).toBe(1);
+    expect(first.result.current.storageNotice).toContain("已省略较早的 1 条");
+  });
+
+  it("本地存储写入失败时给出可见提示，不静默丢记录", () => {
+    const setItemSpy = vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    try {
+      const first = renderHook(() => useModelTestRuns());
+      act(() => {
+        first.result.current.recordRun(run("image::T2I::a", 4000));
+      });
+      expect(first.result.current.storageNotice).toContain("未能写入本地存储");
+      expect(first.result.current.runs).toHaveLength(1);
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it("按当前模型清空只删除该会话记录，其他模型保留并落盘", () => {
+    const first = renderHook(() => useModelTestRuns());
+    act(() => {
+      first.result.current.recordRun(run("image::T2I::a", 5000));
+      first.result.current.recordRun(run("image::T2I::b", 5001));
+      first.result.current.recordRun(run("image::T2I::a", 5002));
+    });
+    act(() => {
+      first.result.current.clearRuns("current", "image::T2I::a");
+    });
+    expect(first.result.current.runs.map((item) => item.sessionKey)).toEqual(["image::T2I::b"]);
+    first.unmount();
+
+    const reopened = renderHook(() => useModelTestRuns());
+    expect(reopened.result.current.runs.map((item) => item.startedAt)).toEqual([5001]);
   });
 });
 

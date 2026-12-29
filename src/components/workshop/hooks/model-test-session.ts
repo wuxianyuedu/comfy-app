@@ -9,7 +9,12 @@
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { DEFAULT_CHAT_PARAMETERS } from "../model-test-config";
-import type { ChatParameters, ModelTestInputRow, ModelTestValues } from "../model-test-config";
+import type {
+  ChatParameters,
+  ModelTestInputMode,
+  ModelTestInputRow,
+  ModelTestValues,
+} from "../model-test-config";
 import type { ModelTestResult, ModelTestUsage } from "../model-test-result";
 
 /** 每个用途 / 模式 / 模型格的执行日志最多保留的条数（会话与运行记录同一上限）。 */
@@ -22,6 +27,8 @@ export type ModelTestSession = {
   error: string | null;
   generating: boolean;
   generatingSince: number | null;
+  inputMode: ModelTestInputMode;
+  jsonText: string;
   /** 原生 IO 表单的 seed 四态覆盖（ioKey → 模式），随 IO 默认值播种。 */
   nativeSeedModes: Record<string, string>;
   /** 原生 IO 表单值（ioKey → 值；仅本地工作流候选使用，切模型不丢）。 */
@@ -53,6 +60,8 @@ export function emptyModelTestSession(): ModelTestSession {
     error: null,
     generating: false,
     generatingSince: null,
+    inputMode: "unified",
+    jsonText: "",
     notice: null,
     nativeValues: {},
     nativeSeedModes: {},
