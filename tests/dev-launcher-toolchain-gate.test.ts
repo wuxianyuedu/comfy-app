@@ -1113,11 +1113,7 @@ describe("启动期重复判定的短路（ISSUE #1687）", () => {
     // 判据是壳注入的标记（键名与壳侧 `spawn_orchestrator` 同源），且只对
     // prebuilt 成立。
     expect(launcher).toContain("const launchedByShell =");
-    expect(
-      /process\.env(?:\.COMFYAPP_SHELL_SELF_LAUNCH|\["COMFYAPP_SHELL_SELF_LAUNCH"\]) === "1"/.test(
-        launcher,
-      ),
-    ).toBe(true);
+    expect(launcher).toContain('process.env["COMFYAPP_SHELL_SELF_LAUNCH"] === "1"');
     expect(launcher).toContain('mode === "prebuilt"');
     /* 不起壳那一支必须真的跳过 spawnShell。R5 拆刀（ISSUE #1811）把它重整成**提前返回**（`if (launchedByShell) {
      * …; return { ok: true, shell: null, staleShell }; }`），不再用 `} else {` 分叉 —— 所以要看**从分支开始到它的
