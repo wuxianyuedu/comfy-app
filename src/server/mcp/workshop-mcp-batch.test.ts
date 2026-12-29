@@ -196,8 +196,13 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     const data = jsonOf(result);
     const ok = Array.isArray(data.ok) ? data.ok : [];
     expect(ok).toHaveLength(2);
-    expect(ok[0]).toMatchObject({ shotId: "s3", taskId: "v1" });
+    expect(ok[0]).toMatchObject({
+      shotId: "s3",
+      taskId: "v1",
+      pollWith: "workshop_poll_video",
+    });
     expect(data.failed).toEqual([]);
+    expect(String(data.note)).toContain("workshop_poll_video");
   });
 
   it("poll_task 批量逐项汇总 ok / failed", async () => {
@@ -226,8 +231,96 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
     expect(data.ok).toEqual([expect.objectContaining({ shotId: "s2" })]);
-    expect(data.pending).toEqual([expect.objectContaining({ shotId: "s1" })]);
+    expect(data.pending).toEqual([
+      expect.objectContaining({ shotId: "s1", pending: true, nextPollSeconds: 5 }),
+    ]);
     expect(data.failed).toEqual([]);
+    expect(String(data.note)).toContain("workshop_poll_video");
+  });
+
+  it("poll_video 单个支持 waitSeconds 有界等待，超时回 pending 与建议间隔而不是失败", async () => {
+    const media = makeMedia();
+    let s2Calls = 0;
+    media.getVideoStatus.mockImplementation(({ shotId }: { sessionId: string; shotId: string }) => {
+      if (shotId === "s1") {
+        return Promise.resolve({
+          pending: true,
+          progress: 40,
+          status: "running" as const,
+          taskId: "v1",
+        });
+      }
+      s2Calls += 1;
+      return Promise.resolve(
+        s2Calls === 1
+          ? { pending: true, progress: 20, status: "running" as const, taskId: "v2" }
+          : {
+              pending: false,
+              status: "succeeded" as const,
+              taskId: "v2",
+              url: "http://v/2.mp4",
+            },
+      );
+    });
+    const client = await connect(media);
+    const done = await client.callTool({
+      name: "workshop_poll_video",
+      arguments: { sessionId: "sess_1", shotId: "s2", waitSeconds: 2 },
+    });
+    expect(done.isError, textOf(done)).toBeFalsy();
+    expect(jsonOf(done)).toMatchObject({
+      status: "succeeded",
+      taskId: "v2",
+      url: "http://v/2.mp4",
+    });
+
+    const pending = await client.callTool({
+      name: "workshop_poll_video",
+      arguments: { sessionId: "sess_1", shotId: "s1", waitSeconds: 0 },
+    });
+    expect(pending.isError, textOf(pending)).toBeFalsy();
+    expect(jsonOf(pending)).toMatchObject({
+      pending: true,
+      progress: 40,
+      status: "running",
+      nextPollSeconds: 5,
+    });
+    expect(textOf(pending)).toContain("仍在进行");
+    expect(textOf(pending)).toContain("workshop_poll_video");
+  });
+
+  it("poll_video 批量支持 waitSeconds 有界等待到全部终态", async () => {
+    const media = makeMedia();
+    const calls = new Map<string, number>();
+    media.getVideoStatus.mockImplementation(({ shotId }: { sessionId: string; shotId: string }) => {
+      const count = (calls.get(shotId) ?? 0) + 1;
+      calls.set(shotId, count);
+      if (shotId === "s1" && count === 1) {
+        return Promise.resolve({
+          pending: true,
+          progress: 10,
+          status: "running" as const,
+          taskId: "v1",
+        });
+      }
+      return Promise.resolve({
+        pending: false,
+        status: "succeeded" as const,
+        taskId: `v-${shotId}`,
+        url: `http://v/${shotId}.mp4`,
+      });
+    });
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_poll_video",
+      arguments: { sessionId: "sess_1", shotIds: ["s1", "s2"], waitSeconds: 1 },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    expect(data.ok).toHaveLength(2);
+    expect(data.pending).toEqual([]);
+    expect(calls.get("s1")).toBe(2);
+    expect(calls.get("s2")).toBe(1);
   });
 
   it("run_to_next_stop 经应用执行器 startRun 并回传停点状态", async () => {

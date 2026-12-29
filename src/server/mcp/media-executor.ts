@@ -63,6 +63,8 @@ export type RenderShotVideoInput = {
 
 export type RenderShotVideoResult = {
   error?: string;
+  /** 推荐的轮询入口：视频任务句柄是成片 id，优先用 workshop_poll_video 等结果并回写 clipUrl。 */
+  pollWith?: "workshop_poll_video";
   promptDialect?: PromptDialect;
   promptDialectReason?: string;
   promptDialectSource?: PromptDialectSource;
@@ -133,6 +135,10 @@ export type MediaTaskStatus = {
   filmId?: string;
   imageUrl?: string;
   missingShots?: Array<ComposeMissingShot>;
+  /** 建议的下次查询间隔（秒）。 */
+  nextPollSeconds?: number;
+  /** 建议的继续轮询入口。 */
+  pollWith?: "workshop_poll_task" | "workshop_poll_video";
   /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
   progress?: number;
   status: "failed" | "pending" | "running" | "succeeded";

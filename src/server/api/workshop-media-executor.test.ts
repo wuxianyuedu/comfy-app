@@ -254,13 +254,13 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     expect(res).toEqual({
       status: "submitted",
       taskId: "film-warn",
+      pollWith: "workshop_poll_video",
       warnings: ["负向提示词未生效"],
       promptDialect: "natural",
       promptDialectReason: "未声明方言且无法从底模族推断，按通用英文短句处理",
       promptDialectSource: "default",
     });
   });
-
   it("生图任务终态后由后台等待回写镜头产物（对客户端透明）", async () => {
     const media = createAppMediaExecutor();
     taskRepo.findExecutionProgress.mockResolvedValue({

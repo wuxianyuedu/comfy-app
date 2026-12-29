@@ -76,6 +76,35 @@ function filmTaskStatus(
 /** 镜头视频生成状态（含旧任务句柄的兼容字段）。 */
 export type ShotVideoStatus = MediaTaskStatus & { pending?: boolean; url?: string };
 
+function filmIdOf(taskId: string): string {
+  return taskId.startsWith("film:") ? taskId.slice("film:".length) : taskId;
+}
+
+/** 按成片 id（也认 `film:` 前缀）查视频任务状态；不是成片时回 undefined 交给任务账本。 */
+export async function findFilmTaskStatus(taskId: string): Promise<MediaTaskStatus | undefined> {
+  const filmId = filmIdOf(taskId);
+  if (filmId.trim() === "") {
+    return undefined;
+  }
+  const [film, filmShots] = await Promise.all([
+    filmRepository.findById(filmId),
+    filmShotRepository.listByFilm(filmId),
+  ]);
+  if (!film) {
+    return undefined;
+  }
+  const status = filmTaskStatus(taskId, undefined, film, filmShots);
+  return {
+    taskId,
+    status: status.status,
+    pollWith: "workshop_poll_video",
+    ...(status.progress === undefined ? {} : { progress: status.progress }),
+    ...(status.error === undefined ? {} : { error: status.error }),
+    ...(status.url === undefined ? {} : { videoUrl: status.url }),
+    ...(status.status === "pending" || status.status === "running" ? { nextPollSeconds: 5 } : {}),
+  };
+}
+
 function taskStatusOf(status: string): MediaTaskStatus["status"] {
   if (status === "SUCCEEDED") {
     return "succeeded";
@@ -153,9 +182,10 @@ export async function cancelMediaTask(
   taskId: string,
 ): Promise<{ cancelled: boolean; error?: string }> {
   try {
-    const film = await filmRepository.findById(taskId);
+    const filmId = filmIdOf(taskId);
+    const film = await filmRepository.findById(filmId);
     if (film) {
-      await cancelFilm(taskId);
+      await cancelFilm(filmId);
       return { cancelled: true };
     }
     await cancelTask(taskId);

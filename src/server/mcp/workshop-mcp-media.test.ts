@@ -154,6 +154,11 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1" }),
     );
     expect(orchestrator.submitVideo).not.toHaveBeenCalled();
+    const vidText = textOf(vid);
+    expect(vidText).toContain("task-v1");
+    expect(vidText).toContain("pollWith");
+    expect(vidText).toContain("workshop_poll_video");
+    expect(vidText).toContain("workshop_poll_task");
 
     const comp = await local.callTool({
       name: "workshop_compose_final",
