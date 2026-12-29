@@ -354,7 +354,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(67);
+    expect(names.length).toBe(68);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
