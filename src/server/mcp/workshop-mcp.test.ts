@@ -142,29 +142,8 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
 });
 
-/* 一致性只读查询：出口不在 orchestrator 上，单独桩化避免拉真实 DB/读数链。 */
 vi.mock("~/server/workshop/consistency-check", () => ({
-  checkSessionConsistency: vi.fn(() =>
-    Promise.resolve({
-      projectId: "proj-1",
-      promptLint: [],
-      queue: {
-        failed: [],
-        passed: [],
-        unimplemented: [],
-        unimplementedLabels: [],
-        unmeasured: [],
-      },
-      rows: [],
-      thresholds: {
-        faceSimilarityMin: 0.86,
-        paletteHitMin: 0.8,
-        propHitMin: 0.8,
-        styleDriftMax: 0.12,
-        version: "consistency-v1",
-      },
-    }),
-  ),
+  checkSessionConsistency: vi.fn(() => Promise.resolve({})),
 }));
 
 const SESSION = { sessionId: "sess_1" };
@@ -259,17 +238,8 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_get_film: { filmId: "film1" },
 };
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
-const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
-PURE_TOOLS.add("workshop_get_image");
-PURE_TOOLS.add("workshop_check_consistency");
-for (const tool of [
-  "codefilm_start_render",
-  "codefilm_get_status",
-  "codefilm_cancel",
-  "codefilm_get_film",
-]) {
-  PURE_TOOLS.add(tool);
-}
+// oxfmt-ignore
+const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots", "workshop_get_image", "workshop_check_consistency", "codefilm_start_render", "codefilm_get_status", "codefilm_cancel", "codefilm_get_film"]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {

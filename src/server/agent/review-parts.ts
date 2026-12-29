@@ -242,26 +242,11 @@ export async function reviewContent(
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
-  /* 分镜评审叠加确定性提示词合规判据（视觉圣经 / 额外负面词）：模型说通过但缺锚定
-   * 提示词时照样给可读问题并压成不过，与 MCP / 一致性读数共用同一把尺。 */
-  const lintIssues =
-    kind === "shot"
-      ? promptLintIssues(
-          [
-            {
-              id: targetId,
-              negativePrompt: str(rec, "negativePrompt"),
-              prompt: str(rec, "prompt"),
-            },
-          ],
-          promptLintRulesOf({ negativeExtra: row.negativeExtra, visualBible: row.visualBible }),
-        ).map((issue) => issue.message)
-      : [];
-  const reviewed: ReviewVerdict = {
-    ...verdict,
-    issues: [...new Set([...verdict.issues, ...lintIssues])],
-    pass: verdict.pass && lintIssues.length === 0,
-  };
+  /* 分镜叠加确定性提示词合规（与 MCP / 一致性共用同一把尺）。 */
+  // oxfmt-ignore
+  const lintIssues = kind === "shot" ? promptLintIssues([{ id: targetId, negativePrompt: str(rec, "negativePrompt"), prompt: str(rec, "prompt") }], promptLintRulesOf({ negativeExtra: row.negativeExtra, visualBible: row.visualBible })).map((issue) => issue.message) : [];
+  // oxfmt-ignore
+  const reviewed: ReviewVerdict = { ...verdict, issues: [...new Set([...verdict.issues, ...lintIssues])], pass: verdict.pass && lintIssues.length === 0 };
   const gated = applyRubricThreshold(reviewed, rubric);
   /* 写回收进 per-project 内容写锁（相关记录）：锁内重读最新列表，把判定落到
    * 最新数据上——评审的模型调用（秒~分钟级）留在锁外，不占其它写者的路。 */
