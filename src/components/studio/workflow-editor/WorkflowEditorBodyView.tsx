@@ -9,7 +9,7 @@ import type { WorkflowDetail } from "../workflow/workflow-types";
 import { CanvasSettingsPanel } from "../canvas/CanvasSettingsPanel";
 import { WorkflowEditorTopBar, type WorkflowEditorTopBarProps } from "./WorkflowEditorTopbar";
 import { WorkflowIoPreviewPanel } from "../workflow/WorkflowIOPreviewPanel";
-import { WorkflowEditorCanvas } from "./WorkflowEditorCanvas";
+import { WorkflowEditorCanvas } from "./WorkflowEditorCanvasCompat";
 import {
   CanvasHintTooltip,
   IoEditModeBanner,

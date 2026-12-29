@@ -68,7 +68,7 @@ function sameRows(
 
 export type UseHistoryPanelArgs = {
   /** 当前画布项目 id；有值时默认只看本项目记录。 */
-  projectId?: string | null;
+  projectId?: string | null | undefined;
 };
 
 export type HistoryPanelController = {

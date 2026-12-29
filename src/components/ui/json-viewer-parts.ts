@@ -35,7 +35,7 @@ export type JsonViewerProps = {
    *   - >=1 → 项数超过 `30 + N*40` 的 object/array 首屏折成 `…`，
    *           N 越大阈值越宽松（dense 场景下更紧凑）
    * 默认 1。 */
-  initialCollapsedDepth?: number;
+  initialCollapsedDepth?: number | undefined;
   /** Toolbar 副标题 (默认 "JSON") */
-  title?: string;
+  title?: string | undefined;
 };

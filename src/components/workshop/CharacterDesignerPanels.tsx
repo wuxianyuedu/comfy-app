@@ -195,7 +195,7 @@ export const CharacterDesignerMasterDetail = ({
   onRemove: (id: string) => void;
   onSelect: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Character>) => void;
-  portrait?: CharacterPortraitContext;
+  portrait?: CharacterPortraitContext | undefined;
   selectedCharacter: Character | null;
   styles: Array<StyleRef>;
 }) => {

@@ -86,7 +86,7 @@ const ShotApprovalBar = ({
   shot,
 }: {
   onRemove: (id: string) => void;
-  onToggleApproval?: (id: string, approved: boolean) => void;
+  onToggleApproval?: ((id: string, approved: boolean) => void) | undefined;
   shot: Shot;
 }) => {
   return (
@@ -156,7 +156,7 @@ export const ShotRow = ({
   onPolish?: () => void;
   onRemove: (id: string) => void;
   /** 镜头级人工审批（FR-QA-03 ⑤）：`approved===false` 不进正式生图；缺省视为已批准。 */
-  onToggleApproval?: (id: string, approved: boolean) => void;
+  onToggleApproval?: ((id: string, approved: boolean) => void) | undefined;
   onUpdate: (id: string, patch: Partial<Shot>) => void;
   /** 该镜头的 AI 提示词润色进行中 */
   polishBusy?: boolean;

@@ -60,7 +60,11 @@ export const WorkflowCanvasEditor = ({
       }}
     >
       <ReactFlowProvider>
-        <WorkflowEditorInner onClose={onClose} onSave={onSave} workflowId={workflowId} />
+        <WorkflowEditorInner
+          {...(onSave === undefined ? {} : { onSave })}
+          onClose={onClose}
+          workflowId={workflowId}
+        />
       </ReactFlowProvider>
     </ErrorBoundary>
   );

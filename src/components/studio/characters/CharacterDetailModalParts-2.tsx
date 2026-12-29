@@ -185,7 +185,7 @@ const CharacterPrimaryActions = ({
 }: {
   cancellingGeneration: boolean;
   character: CharacterDetail;
-  onCancelGeneration?: (id: string) => void;
+  onCancelGeneration?: ((id: string) => void) | undefined;
   onEdit: (id: string) => void;
   onRegenerate: (id: string) => void;
   onScore: (id: string) => void;
@@ -252,27 +252,28 @@ const CharacterPrimaryActions = ({
   </div>
 );
 
-export const CharacterDetailModal = ({
-  cancellingGeneration = false,
-  character,
-  deletingPortraits,
-  history,
-  historyError = null,
-  historyLoading,
-  onCancelGeneration,
-  onClose,
-  onDeleteSelectedPortraits,
-  onEdit,
-  onRegenerate,
-  onRemove,
-  onRetryHistory,
-  onScore,
-  onTogglePortraitSelection,
-  open,
-  regenerating,
-  scoring,
-  selectedPortraitUrls,
-}: CharacterDetailModalProps) => {
+export const CharacterDetailModal = (props: CharacterDetailModalProps) => {
+  const {
+    cancellingGeneration = false,
+    character,
+    deletingPortraits,
+    history,
+    historyError = null,
+    historyLoading,
+    onCancelGeneration,
+    onClose,
+    onDeleteSelectedPortraits,
+    onEdit,
+    onRegenerate,
+    onRemove,
+    onRetryHistory,
+    onScore,
+    onTogglePortraitSelection,
+    open,
+    regenerating,
+    scoring,
+    selectedPortraitUrls,
+  } = props;
   const [portraitIndex, setPortraitIndex] = useState(0);
   /** 点历史条目时固定预览那张图；点候选缩略图时清空、回到候选预览。 */
   const [historyUrl, setHistoryUrl] = useState<string | null>(null);

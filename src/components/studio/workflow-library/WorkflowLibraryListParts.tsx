@@ -94,9 +94,9 @@ export const WorkflowListToolbar = ({
   viewMode,
 }: {
   layout: WorkflowTreeLayoutId;
-  onRefresh?: () => void;
+  onRefresh?: (() => void) | undefined;
   /** 刷新在飞：↻ 换成持续转圈的 Spinner 并禁用，直到本次拉取落地。 */
-  refreshing?: boolean;
+  refreshing?: boolean | undefined;
   setLayout: (layout: WorkflowTreeLayoutId) => void;
   setViewMode: (mode: "list" | "grid") => void;
   view: WorkflowTreeViewId;
@@ -179,7 +179,7 @@ export const WorkflowGridView = ({
 }: {
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode?: boolean;
   workflows: Array<WorkflowRow>;
 }) => {

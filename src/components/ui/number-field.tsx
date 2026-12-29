@@ -19,17 +19,17 @@ type NumberFieldProps = {
   /** 外层容器的额外 CSS 类 */
   className?: string;
   /** 显示的小数位（默认 0 = 整数） */
-  decimalPlaces?: number;
+  decimalPlaces?: number | undefined;
   /** 字段是否禁用 */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** 允许的最大值（默认 9999） */
-  max?: number;
+  max?: number | undefined;
   /** 允许的最小值（默认 0） */
-  min?: number;
+  min?: number | undefined;
   /** 用新的（已 clamp 的）值调用 */
   onChange: (v: number) => void;
   /** 步进增 / 减量（默认 1） */
-  step?: number;
+  step?: number | undefined;
   /** 当前数值 */
   value: number;
 };

@@ -26,7 +26,7 @@ export function seedModeLabel(mode: SeedMode | undefined): string {
 
 /** 是不是 seed 类 widget 输入？（KSampler / 自定义节点的 seed 针脚）。 */
 
-export function isSeedLike(e: { label?: string; name: string }): boolean {
+export function isSeedLike(e: { label?: string | undefined; name: string }): boolean {
   return /seed|noise_seed/i.test(`${e.name} ${e.label ?? ""}`);
 }
 

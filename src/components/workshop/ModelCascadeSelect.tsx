@@ -36,7 +36,7 @@ export const ModelCascadeSelect = ({
 }: {
   className?: string;
   /** 无候选时的提示详略：窄栏（右栏 / 工具栏）用 `short`，避免一段说明吃掉半屏。 */
-  emptyHint?: "full" | "short";
+  emptyHint?: "full" | "short" | undefined;
   kind: ModelTestKind;
   /** 只显示这些模式（如定妆照只出「文生图」）；缺省 = 该用途全部生成类模式。 */
   modes?: ReadonlyArray<string>;

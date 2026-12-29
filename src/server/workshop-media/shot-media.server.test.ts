@@ -108,6 +108,7 @@ vi.mock("~/server/film/orchestrator", () => ({
 
 import { task } from "~/server/db/schema";
 import {
+  findFilmTaskStatus,
   getShotVideoStatus,
   resolveImageWorkflowId,
   submitShotImage,
@@ -269,7 +270,12 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
       prompt: "镜头推近",
       frames: 96,
     });
-    expect(res).toMatchObject({ status: "submitted", taskId: "film-1", warnings: ["参数未命中"] });
+    expect(res).toMatchObject({
+      status: "submitted",
+      taskId: "film-1",
+      pollWith: "workshop_poll_video",
+      warnings: ["参数未命中"],
+    });
     expect(createFilmMock).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
@@ -290,7 +296,11 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
   it("镜头已有 film 句柄且未 force ⇒ 幂等返回原任务，不再建片", async () => {
     seedState({ clipUrl: "film:film-old", clipStatus: "running" });
     const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
-    expect(res).toMatchObject({ status: "submitted", taskId: "film-old" });
+    expect(res).toMatchObject({
+      status: "submitted",
+      taskId: "film-old",
+      pollWith: "workshop_poll_video",
+    });
     expect(createFilmMock).not.toHaveBeenCalled();
   });
 
@@ -312,5 +322,36 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     const shotState = firstShotOf("sess1");
     expect(shotState.clipUrl).toBe("http://vid/1.mp4");
     expect(shotState.clipStatus).toBe("done");
+  });
+
+  it("任务状态面按成片 id / film: 前缀查询成片状态，不误报任务不存在", async () => {
+    filmState.film = { id: "film-1", status: "GENERATING" };
+    filmState.shots = [{ shotId: "s1", status: "RUNNING", progress: 40 }];
+    const running = await findFilmTaskStatus("film-1");
+    expect(running).toMatchObject({
+      taskId: "film-1",
+      status: "running",
+      progress: 40,
+      pollWith: "workshop_poll_video",
+      nextPollSeconds: 5,
+    });
+    expect(running?.error).toBeUndefined();
+
+    filmState.film = { id: "film-1", status: "COMPLETED" };
+    filmState.shots = [
+      {
+        shotId: "s1",
+        status: "SUCCEEDED",
+        progress: 100,
+        videoPath: "/api/generated/film-1.mp4",
+      },
+    ];
+    expect(await findFilmTaskStatus("film:film-1")).toMatchObject({
+      taskId: "film:film-1",
+      status: "succeeded",
+      videoUrl: "/api/generated/film-1.mp4",
+      pollWith: "workshop_poll_video",
+    });
+    expect(await findFilmTaskStatus("task-none")).toBeUndefined();
   });
 });

@@ -17,11 +17,11 @@ export type LogEntry = {
   id: string;
   level: LogLevel;
   /** console 日志的调用位置（文件:行号） */
-  location?: string;
+  location?: string | undefined;
   /** Serialized message */
   message: string;
   /** 文件来源：dev-launcher / launcher / 应用服务输出 / app-runtime 的文件行带此标记。 */
-  origin?: "dev" | "launcher" | "app" | "app-runtime" | "shell" | "shell-launch";
+  origin?: "dev" | "launcher" | "app" | "app-runtime" | "shell" | "shell-launch" | undefined;
   /**
    * 入库顺序：只在同一毫秒内作为稳定排序次键（时间戳相同时保持确定先后），以及「去重后是否为新内容」
    * 的判据。它**不参与**跨毫秒排序——时间线按 `time` 升序，这是面板「按时间显示」的定义本身（ISSUE #262）。

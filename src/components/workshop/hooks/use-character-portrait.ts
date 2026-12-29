@@ -219,9 +219,10 @@ async function runPortraitGenerate(
       error: "",
       log: [startLog],
     }));
+    const negative = character.negativePrompt || undefined;
     const req: PortraitRequest = {
       prompt,
-      negative: character.negativePrompt || undefined,
+      ...(negative === undefined ? {} : { negative }),
       /* 尺寸表达原样带过去：三条通道各自要的形状由网络层现算。 */
       size: ctx.size,
     };

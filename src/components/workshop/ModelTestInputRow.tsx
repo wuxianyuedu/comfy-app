@@ -36,11 +36,11 @@ const ImageInputRow = ({
   value,
 }: {
   a11y: FormFieldA11y;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   label: string;
   onClear: () => void;
-  onError?: (message: string) => void;
-  onPickFile?: (file: File) => void;
+  onError?: ((message: string) => void) | undefined;
+  onPickFile?: ((file: File) => void) | undefined;
   value: string;
 }) => {
   const dropZone = useDropZone(
@@ -122,40 +122,41 @@ const ImageInputRow = ({
 
 /** 一行统一输入的渲染（按类型给控件；文案 = 契约口的展示名）。行标签右侧带
  *  必填 / 可选标识（来自契约 required）。尺寸复合口由 SizeField 统一承担。 */
-export const InputRow = ({
-  control,
-  disabled,
-  hint,
-  id,
-  label,
-  onChange,
-  onError,
-  onPickFile,
-  onRandom,
-  onSeedModePick,
-  required,
-  seedMode,
-  value,
-}: {
+export const InputRow = (props: {
   control: ModelTestControl;
-  disabled?: boolean;
-  hint?: string;
+  disabled?: boolean | undefined;
+  hint?: string | undefined;
   id: string;
   label: string;
   onChange: (value: string) => void;
   /** 拖拽上传的读数出口（一次拖入多张到单图口等）：报到页面反馈位。 */
-  onError?: (message: string) => void;
+  onError?: ((message: string) => void) | undefined;
   /** 图片类控件：选完文件回调（data URL 由逻辑层读）。 */
-  onPickFile?: (file: File) => void;
+  onPickFile?: ((file: File) => void) | undefined;
   /** 提示词的随机按钮；给了才渲染。 */
-  onRandom?: () => void;
+  onRandom?: (() => void) | undefined;
   /** seed 行「控件后行为」四态选择（#6458）：给了才在数字框旁挂 SeedModeButton。 */
-  onSeedModePick?: (mode: string) => void;
+  onSeedModePick?: ((mode: string) => void) | undefined;
   required: boolean;
   /** 当前 seed 四态（仅 seed 行有意义）。 */
-  seedMode?: string;
+  seedMode?: string | undefined;
   value: string;
 }) => {
+  const {
+    control,
+    disabled,
+    hint,
+    id,
+    label,
+    onChange,
+    onError,
+    onPickFile,
+    onRandom,
+    onSeedModePick,
+    required,
+    seedMode,
+    value,
+  } = props;
   const labelNode = (
     <span className="flex min-w-0 items-center gap-1.5">
       <TruncatedText className="truncate">{label}</TruncatedText>

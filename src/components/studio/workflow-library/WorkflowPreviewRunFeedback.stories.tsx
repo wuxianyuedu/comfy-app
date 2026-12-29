@@ -13,7 +13,7 @@ const SAMPLE_IMAGE = {
   url: "/storybook-assets/sample-landscape.svg",
 };
 
-const PHASES: Record<string, Phase> = {
+const PHASES = {
   idle: { kind: "idle" },
   starting: { kind: "starting" },
   running: {
@@ -27,7 +27,7 @@ const PHASES: Record<string, Phase> = {
     kind: "failed",
     message: "缺参：模型文件 sd_xl_base_1.0.safetensors 不在本机",
   },
-};
+} satisfies Record<string, Phase>;
 
 /**
  * 「两档视图 × 三条 phase」的矩阵行。写成具名常量而不是 `PHASES[key]`：

@@ -136,29 +136,32 @@ export const StyleLibraryResultPanel = ({
               compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
             }
           >
-            {chosen.map((style) => (
-              <ResearchResultCard
-                id={style.slug}
-                imageLabel={`${style.name} 画风`}
-                key={style.slug}
-                name={style.name}
-                onAddToLibrary={onAddToLibrary}
-                onCancel={(slug) => {
-                  void c.cancelOne(slug);
-                }}
-                onRetry={
-                  c.generating
-                    ? undefined
-                    : () => {
-                        void c.retryOne(style.slug);
-                      }
-                }
-                onSaveRecipe={() => {
-                  onSaveResultRecipe(style.name, c.results[style.slug] ?? {});
-                }}
-                result={c.results[style.slug]}
-              />
-            ))}
+            {chosen.map((style) => {
+              const result = c.results[style.slug];
+              return (
+                <ResearchResultCard
+                  id={style.slug}
+                  imageLabel={`${style.name} 画风`}
+                  key={style.slug}
+                  name={style.name}
+                  onAddToLibrary={onAddToLibrary}
+                  onCancel={(slug) => {
+                    void c.cancelOne(slug);
+                  }}
+                  {...(c.generating
+                    ? {}
+                    : {
+                        onRetry: () => {
+                          void c.retryOne(style.slug);
+                        },
+                      })}
+                  onSaveRecipe={() => {
+                    onSaveResultRecipe(style.name, result ?? {});
+                  }}
+                  {...(result === undefined ? {} : { result })}
+                />
+              );
+            })}
           </div>
         </>
       )}

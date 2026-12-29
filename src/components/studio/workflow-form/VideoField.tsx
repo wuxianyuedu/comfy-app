@@ -22,18 +22,18 @@ import {
 } from "./grouped-controls-presets";
 
 type VideoFieldProps = {
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   entry: EnrichedWidget;
   preset: boolean;
   role: VideoRole;
-  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
+  rowBadge?: ((entry: EnrichedWidget) => React.ReactNode) | undefined;
   set: (ioKey: string, v: unknown) => void;
   values: Record<string, unknown>;
 };
 
 type PresetFieldProps = {
   current: unknown;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   entry: EnrichedWidget;
   labelNode: React.ReactNode;
   set: (ioKey: string, v: unknown) => void;
@@ -52,7 +52,7 @@ const OptionSelectField = ({
   return (
     <Field label={labelNode}>
       <SelectMenu
-        disabled={disabled}
+        {...(disabled === undefined ? {} : { disabled })}
         onChange={(value) => {
           set(entry.ioKey, value);
         }}
@@ -71,7 +71,7 @@ const DurationField = ({ current, disabled, entry, labelNode, set }: PresetField
   return (
     <Field label={labelNode}>
       <SelectMenu
-        disabled={disabled}
+        {...(disabled === undefined ? {} : { disabled })}
         onChange={(value) => {
           const picked = VIDEO_DURATION_PRESETS.find((item) => item.label === value);
           if (picked) {
@@ -93,7 +93,7 @@ const QualityField = ({ current, disabled, entry, labelNode, set }: PresetFieldP
   return (
     <Field label={labelNode}>
       <SelectMenu
-        disabled={disabled}
+        {...(disabled === undefined ? {} : { disabled })}
         onChange={(value) => {
           const picked = VIDEO_QUALITY_PRESETS.find((item) => item.label === value);
           if (picked) {
@@ -115,7 +115,7 @@ const AspectField = ({ current, disabled, entry, labelNode, set }: PresetFieldPr
   return (
     <Field label={labelNode}>
       <SelectMenu
-        disabled={disabled}
+        {...(disabled === undefined ? {} : { disabled })}
         onChange={(value) => {
           const picked = DIM_RATIO_PRESETS.find((item) => item.label === value);
           if (picked) {

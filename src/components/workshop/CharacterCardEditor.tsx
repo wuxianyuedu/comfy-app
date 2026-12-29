@@ -39,7 +39,7 @@ type CharacterCardEditorProps = {
   onPolish: () => void;
   onRemove: () => void;
   onUpdate: (patch: Partial<Character>) => void;
-  portrait?: CharacterPortraitContext;
+  portrait?: CharacterPortraitContext | undefined;
   styles: Array<StyleRef>;
 };
 

@@ -26,7 +26,7 @@ const VIEWER_BODY_HEIGHT = "h-[min(90vh,1300px)]";
 export type ImageViewerProps = {
   alt?: string;
   /** 弹窗标题；缺省回退到 `alt`，再回退到一句通用文案。 */
-  label?: string;
+  label?: string | undefined;
   /** 关闭（Esc / 点遮罩 / 右上角 ✕ 都走它）。 */
   onClose: () => void;
   /** 要查看的图片地址；`null` 时组件不渲染（调用处据此表达「关着」）。 */
@@ -108,13 +108,13 @@ function firstText(...values: Array<string | undefined>): string | null {
 }
 
 export type ViewableImageProps = {
-  alt?: string;
+  alt?: string | undefined;
   /** 缩略图自身的 class（与 `MediaThumbnail` 同义）。 */
-  className?: string;
+  className?: string | undefined;
   /** 加载失败兜底（透传 `MediaThumbnail`）。 */
   fallback?: MediaFallback;
   /** 查看器标题；缺省用 `alt`。 */
-  label?: string;
+  label?: string | undefined;
   /** 加载成功时回调，拿到底层媒体元素（读自然尺寸 / 宽高比走这里，别自己摸 `naturalWidth`，与 `MediaThumbnail` 同口径；本组件恒为图片，实参即 `<img>`）。 */
   onLoad?: (media: HTMLImageElement | HTMLVideoElement) => void;
   src?: string | null;

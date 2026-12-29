@@ -40,7 +40,11 @@ import type {
   SubmitTaskResult,
 } from "~/server/mcp/media-executor";
 
-export { cancelMediaTask, getShotVideoStatus } from "./shot-media-status.server";
+export {
+  cancelMediaTask,
+  findFilmTaskStatus,
+  getShotVideoStatus,
+} from "./shot-media-status.server";
 
 export type MediaOwner = { projectId: string; userId: string };
 
@@ -292,7 +296,11 @@ function existingShotVideoResult(
     return undefined;
   }
   if (clip.startsWith("film:")) {
-    return { status: "submitted", taskId: clip.slice("film:".length) };
+    return {
+      pollWith: "workshop_poll_video",
+      status: "submitted",
+      taskId: clip.slice("film:".length),
+    };
   }
   return { status: "succeeded", videoUrl: clip };
 }
@@ -395,6 +403,7 @@ export async function submitShotVideo(
   const paramsNote = videoParamsNote(input);
   return withWarnings(
     {
+      pollWith: "workshop_poll_video" as const,
       status: "submitted",
       taskId: filmId,
       ...(paramsNote ? { paramsNote } : {}),

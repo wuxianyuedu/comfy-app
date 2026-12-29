@@ -68,7 +68,7 @@ export const StepLogTaskPicker = memo(
           onSelect(v || null);
         }}
         options={cachedIds}
-        placeholder={taskId !== null && taskId !== "" ? undefined : "（无任务）"}
+        {...(taskId !== null && taskId !== "" ? {} : { placeholder: "（无任务）" })}
         value={taskId ?? ""}
       />
     );

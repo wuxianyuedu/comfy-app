@@ -14,7 +14,7 @@ import {
   type Node,
   type OnNodeDrag,
   type ReactFlowInstance,
-} from "@xyflow/react";
+} from "./workflow-library-reactflow-compat";
 import "@xyflow/react/dist/style.css";
 
 import { useElementBox } from "~/components/ui/use-element-box";

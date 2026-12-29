@@ -15,7 +15,7 @@ import { fetchTaskImages, type TaskGalleryImage } from "~/lib/media/task-images-
 export type UseContentAssetGalleryArgs = {
   /** 只有 picture 节点启用相册；movie / text 不拉。 */
   enabled: boolean;
-  taskId?: string | null;
+  taskId?: string | null | undefined;
 };
 
 export type ContentAssetGallery = {

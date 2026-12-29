@@ -28,7 +28,7 @@ type MultiSelectMenuProps = {
   className?: string;
   /** 选项值 → 计数徽标（不传或该值缺项则不显示徽标）。 */
   counts?: Readonly<Record<string, number>>;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** 勾选集合变化：按 `options` 顺序回传选中值（空数组 = 一项都没勾）。 */
   onChange: (next: Array<string>) => void;
   /** 选项清单（调用方传**稳定引用**，别在渲染期现建数组——见 §5225 G 档）。 */

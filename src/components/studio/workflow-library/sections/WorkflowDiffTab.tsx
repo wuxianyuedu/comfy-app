@@ -44,13 +44,13 @@ export const WorkflowDiffTab = ({
   /** 磁盘行相对库里快照有改动时，多给一个「磁盘当前内容」对比目标。 */
   diskDirty?: boolean;
   /** 对比磁盘当前内容时的读数说明（丢失 / 已一致）；正常有差异时为 null。 */
-  diskNote?: string | null;
+  diskNote?: string | null | undefined;
   error: string | null;
   /** 两份 RAW 的文件级统一 diff；旧装配不传时整块不渲染。 */
-  fileDiff?: WorkflowFileDiff | null;
+  fileDiff?: WorkflowFileDiff | null | undefined;
   loading: boolean;
   /** 应用侧元数据差异（连线 / 模式 / 参数整行配置）；旧装配不传时整块不渲染。 */
-  metaDiff?: WorkflowDiffMeta | null;
+  metaDiff?: WorkflowDiffMeta | null | undefined;
   onTargetChange: (id: string | undefined) => void;
   /** 原版（当前行）侧的对外参数配置 + id / 名，喂「对外参数对比」的只读画布。 */
   selfMeta?: DiffSelfMeta;

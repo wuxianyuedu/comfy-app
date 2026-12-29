@@ -148,7 +148,7 @@ export function useLLMConfig(): LLMConfigController {
 export type LLMConfigSaveInput = {
   /** 工坊弹窗切模型与提供方；其余字段省略 → 服务端保持原值不变 */
   model: string;
-  provider?: "local" | "remote";
+  provider?: "local" | "remote" | undefined;
 };
 
 export type LLMConfigSaveController = {

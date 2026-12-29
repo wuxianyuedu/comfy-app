@@ -66,6 +66,7 @@ export type SubmitVideoInput = {
 export type SubmitVideoResult = {
   channel?: string;
   paramsNote?: Record<string, string>;
+  pollWith?: "workshop_poll_video";
   promptDialect?: PromptDialect;
   promptDialectReason?: string;
   promptDialectSource?: PromptDialectSource;

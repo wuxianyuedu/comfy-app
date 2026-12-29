@@ -202,8 +202,11 @@ export function buildEdges(
 export function buildInputSources(
   inputs: Record<string, unknown> | undefined,
   nodesById: Record<string, ComfyGraphNode>,
-): Record<string, { classType?: string; id: string; slot: number; title: string }> {
-  const out: Record<string, { classType?: string; id: string; slot: number; title: string }> = {};
+): Record<string, { classType?: string | undefined; id: string; slot: number; title: string }> {
+  const out: Record<
+    string,
+    { classType?: string | undefined; id: string; slot: number; title: string }
+  > = {};
   if (!inputs) {
     return out;
   }
