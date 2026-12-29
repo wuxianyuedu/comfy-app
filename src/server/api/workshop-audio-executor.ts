@@ -23,6 +23,7 @@ import {
   isWithinGeneratedRoot,
 } from "~/lib/media/output-paths";
 import { isTerminalTaskStatus } from "~/lib/task-state";
+import { isTtsWorkflowRow, voiceCatalogFromWorkflows } from "~/lib/workflow/workflow-catalog";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { resolveVoice, ttsParamsOf, type VoiceBinding } from "~/server/film/voice-track";
 import { readAudioSettings } from "~/server/workshop/audio-settings";
@@ -40,7 +41,6 @@ import type {
 
 const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
 const AUDIO_EXTENSIONS = new Set(["aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "webm"]);
-const TTS_WORKFLOW_PATTERN = /(?:tts|text[_-]?to[_-]?speech|audio|voice|speech|配音|语音)/i;
 
 function audioExtensionOf(value: string): string | undefined {
   const ext = extOfPath(value);
@@ -59,22 +59,21 @@ function audioPathOfTask(resultImages: unknown): string | undefined {
 export async function listVoicesForSession(
   userId: string | undefined,
 ): Promise<WorkshopVoiceCatalog> {
-  const ttsWorkflows: WorkshopVoiceCatalog["ttsWorkflows"] = [];
-  try {
-    if (userId !== undefined && userId !== "") {
-      const workflows = await workflowTemplateRepository.listByUser(userId);
-      for (const wf of workflows) {
-        if (!wf.enabled) {
-          continue;
-        }
-        if (TTS_WORKFLOW_PATTERN.test(wf.name) || TTS_WORKFLOW_PATTERN.test(wf.taskType)) {
-          ttsWorkflows.push({ id: wf.id, name: wf.name, taskType: wf.taskType });
-        }
-      }
-    }
-  } catch {
-    /* catch-ignore: 工作流库读取失败只影响候选清单，不阻断音频工具基本读写 */
+  if (userId === undefined || userId === "") {
+    throw new Error("无法解析会话归属用户，无法读取 TTS 工作流与音色目录");
   }
+  let workflows: Awaited<ReturnType<typeof workflowTemplateRepository.listByUser>>;
+  try {
+    workflows = await workflowTemplateRepository.listByUser(userId);
+  } catch (error) {
+    throw new Error(errorText(error, "列出 TTS 工作流目录失败"), { cause: error });
+  }
+  const ttsRows = workflows.filter((wf) => isTtsWorkflowRow(wf));
+  const ttsWorkflows: WorkshopVoiceCatalog["ttsWorkflows"] = ttsRows.map((wf) => ({
+    id: wf.id,
+    name: wf.name,
+    taskType: wf.taskType,
+  }));
   const bgmTracks: Array<string> = [];
   try {
     const entries = await fs.readdir(filmBgmRoot(), { withFileTypes: true });
@@ -87,10 +86,17 @@ export async function listVoicesForSession(
         bgmTracks.push(entry.name);
       }
     }
-  } catch {
-    /* catch-ignore: BGM 目录不存在 = 还没有上传曲目 */
+  } catch (error) {
+    const code = asRecord(error)?.code;
+    if (code !== "ENOENT") {
+      throw new Error(errorText(error, "读取 BGM 目录失败"), { cause: error });
+    }
   }
-  return { bgmTracks: bgmTracks.sort(), ttsWorkflows };
+  return {
+    bgmTracks: bgmTracks.sort(),
+    ttsWorkflows,
+    voiceCatalog: voiceCatalogFromWorkflows(ttsRows),
+  };
 }
 
 function resolveTtsWorkflowId(

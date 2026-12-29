@@ -71,6 +71,8 @@ const unlinkSeriesAsset = vi.fn(() => Promise.resolve({ ok: true }));
 const promoteCharacterToSeries = vi.fn(() => Promise.resolve({ created: 0 }));
 const listAssets = vi.fn(() => Promise.resolve({ rows: [], total: 0 }));
 const addToAssetLibrary = vi.fn(() => Promise.resolve({ id: "lib-1" }));
+const listWorkflows = vi.fn(() => Promise.resolve({ kind: "image", workflows: [] }));
+const listSkills = vi.fn(() => Promise.resolve({ skills: [] }));
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -113,6 +115,8 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     promoteCharacterToSeries,
     listAssets,
     addToAssetLibrary,
+    listWorkflows,
+    listSkills,
   }),
 }));
 
@@ -317,8 +321,12 @@ describe("workshop router media procedures", () => {
     await c.promoteCharacterToSeries({ sessionId: "s1" });
     await c.listAssets({ sessionId: "s1" });
     await c.addToAssetLibrary({ sessionId: "s1", shotId: "shot-1" });
+    await c.listWorkflows({ kind: "image" });
+    await c.listSkills({});
     expect(listSeries).toHaveBeenCalledWith({});
     expect(createSeries).toHaveBeenCalledWith({ title: "系列" });
+    expect(listWorkflows).toHaveBeenCalledWith({ kind: "image" });
+    expect(listSkills).toHaveBeenCalledWith({});
     expect(listEpisodes).toHaveBeenCalledWith({ seriesId: "series-1" });
     expect(createEpisode).toHaveBeenCalledWith({ seriesId: "series-1", title: "第一集" });
     expect(listSeriesAssets).toHaveBeenCalledWith({ seriesId: "series-1" });

@@ -25,7 +25,7 @@ function requireMethod<K extends keyof WorkshopMediaExecutor>(
   key: K,
 ): NonNullable<WorkshopMediaExecutor[K]> {
   if (!media) {
-    throw new Error("系列 / 资产库工具需要应用媒体执行器（请通过带执行器的 MCP 入口调用）");
+    throw new Error("目录工具需要应用媒体执行器（请通过带执行器的 MCP 入口调用）");
   }
   const fn = media[key];
   if (typeof fn !== "function") {
@@ -65,7 +65,7 @@ export function registerCatalogTools(
       inputSchema: {
         title: z.string().min(1).max(120).describe("系列标题"),
         description: z.string().max(2000).optional().describe("系列简介"),
-        styleSlug: z.string().optional().describe("风格技能 slug"),
+        styleSlug: z.string().optional().describe("风格 slug（取自 workshop_list_skills 的 slug）"),
         sessionId: z.string().optional().describe("可选：按该会话所属用户创建"),
       },
     },
@@ -80,8 +80,8 @@ export function registerCatalogTools(
         "列出集（可传 seriesId 列出该系列全部季的集，或传 seasonId 列某季的集）；不传则列当前用户所有集。",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
-        seriesId: z.string().optional().describe("系列 id"),
-        seasonId: z.string().optional().describe("季 id"),
+        seriesId: z.string().optional().describe("系列 id（workshop_list_series）"),
+        seasonId: z.string().optional().describe("季 id（workshop_list_episodes）"),
         sessionId: z.string().optional().describe("可选：按该会话所属用户读取"),
       },
     },
@@ -96,8 +96,8 @@ export function registerCatalogTools(
         "新建一集。可传 seasonId，或传 seriesId（自动用该系列首季，没有季则建首季）。返回含 id 的集行。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        seasonId: z.string().optional().describe("季 id"),
-        seriesId: z.string().optional().describe("系列 id（缺季时自动建/复用首季）"),
+        seasonId: z.string().optional().describe("季 id（workshop_list_episodes）"),
+        seriesId: z.string().optional().describe("系列 id（workshop_list_series；缺季建首季）"),
         title: z.string().max(120).optional().describe("集标题"),
         synopsis: z.string().max(4000).optional().describe("集简介"),
         episodeNumber: z
@@ -128,7 +128,7 @@ export function registerCatalogTools(
       description: "列出某系列的跨集资产（风格 / 场景 / 镜头模板），可按 kind 过滤。",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
-        seriesId: z.string().min(1).describe("系列 id"),
+        seriesId: z.string().min(1).describe("系列 id（workshop_list_series）"),
         kind: z.enum(["style", "scene", "shot"]).optional().describe("资产种类"),
       },
     },
@@ -143,7 +143,7 @@ export function registerCatalogTools(
         "在系列资产库登记一份跨集可复用的风格 / 场景 / 镜头资产（同系列同 kind 同名唯一）。返回资产行。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        seriesId: z.string().min(1).describe("系列 id"),
+        seriesId: z.string().min(1).describe("系列 id（workshop_list_series）"),
         kind: z.enum(["style", "scene", "shot"]).describe("资产种类"),
         name: z.string().min(1).max(120).describe("资产名"),
         alias: z.string().max(200).optional().describe("别名"),
@@ -161,9 +161,9 @@ export function registerCatalogTools(
         "把一份系列资产挂到某一集（episodeId），或挂到会话所在项目所属的集（sessionId 反查）。",
       annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
-        assetId: z.string().min(1).describe("系列资产 id"),
-        episodeId: z.string().min(1).optional().describe("集 id"),
-        sessionId: z.string().min(1).optional().describe("会话 id（项目已挂集时可用它反查）"),
+        assetId: z.string().min(1).describe("系列资产 id（workshop_list_series_assets）"),
+        episodeId: z.string().min(1).optional().describe("集 id（workshop_list_episodes）"),
+        sessionId: z.string().min(1).optional().describe("会话 id（workshop_list_sessions）"),
       },
     },
     async (args) => json(await requireMethod(media, "linkSeriesAsset")(args)),
@@ -177,9 +177,9 @@ export function registerCatalogTools(
         "解除某一集（或会话所在项目所属的集）对某份系列资产的引用：移除集与资产的关联（不再继承该资产，可重新 link），不删除资产本体与绑定项目；重复解除无额外效果。",
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
-        assetId: z.string().min(1).describe("系列资产 id"),
-        episodeId: z.string().min(1).optional().describe("集 id"),
-        sessionId: z.string().min(1).optional().describe("会话 id"),
+        assetId: z.string().min(1).describe("系列资产 id（workshop_list_series_assets）"),
+        episodeId: z.string().min(1).optional().describe("集 id（workshop_list_episodes）"),
+        sessionId: z.string().min(1).optional().describe("会话 id（workshop_list_sessions）"),
       },
     },
     async (args) => json(await requireMethod(media, "unlinkSeriesAsset")(args)),
@@ -193,8 +193,8 @@ export function registerCatalogTools(
         "把工坊会话项目里的角色卡（可只指定 characterId）提升 / 合并进该集所属系列的角色库，并关联到集。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        sessionId: z.string().min(1).describe("会话 id"),
-        characterId: z.string().min(1).optional().describe("可选：只提升这张角色卡"),
+        sessionId: z.string().min(1).describe("会话 id（workshop_list_sessions）"),
+        characterId: z.string().min(1).optional().describe("角色 id（workshop_get_session）"),
       },
     },
     async (args) => json(await requireMethod(media, "promoteCharacterToSeries")(args)),
@@ -214,7 +214,7 @@ export function registerCatalogTools(
           .enum(["all", "image", "video", "audio", "document"])
           .optional()
           .describe("媒体类型"),
-        projectId: z.string().optional().describe("项目 id"),
+        projectId: z.string().optional().describe("项目 id（workshop_list_sessions 的 projectId）"),
         q: z.string().optional().describe("关键词"),
         subdirPrefix: z.string().optional().describe("目录前缀"),
         skip: z.number().int().min(0).optional().describe("跳过条数"),
@@ -233,8 +233,8 @@ export function registerCatalogTools(
         "把某个已生成图片的镜头产物复制进界面资产库（同界面「加入资产库」）。缺省 scope=project，需项目资产归属。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        sessionId: z.string().min(1).describe("会话 id"),
-        shotId: z.string().min(1).describe("镜头 id"),
+        sessionId: z.string().min(1).describe("会话 id（workshop_list_sessions）"),
+        shotId: z.string().min(1).describe("镜头 id（workshop_get_session）"),
         category: z.enum(CATEGORY_KEYS).optional().describe("资产分类，缺省 storyboard"),
         scope: z.enum(["public", "project"]).optional().describe("归档范围，缺省 project"),
         projectId: z.string().optional().describe("可选：覆盖会话绑定项目"),

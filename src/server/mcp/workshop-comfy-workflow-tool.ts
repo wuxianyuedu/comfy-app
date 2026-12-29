@@ -21,7 +21,7 @@ export function registerComfyWorkflowTool(
           .string()
           .optional()
           .describe(
-            "默认 txt2img 使用的模型文件名；缺省用动漫向预设 animagineXL40_v4.safetensors（缺失时报错会指引去模型库或 search_models 找可用动漫底模）",
+            "默认 txt2img 使用的模型文件名；缺省用动漫向预设 animagineXL40_v4.safetensors（缺失时报错会指引去本机 ComfyUI 模型库列表找可用动漫底模）",
           ),
         steps: z.number().positive().optional().describe("默认 txt2img 采样步数（缺省 28）"),
         cfg: z.number().positive().optional().describe("默认 txt2img CFG（缺省 5.5）"),

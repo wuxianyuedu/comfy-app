@@ -22,32 +22,32 @@ function json(value: unknown): { content: Array<{ text: string; type: "text" }> 
   };
 }
 
-/** 工坊音频面：列音色 / 逐镜 TTS / 上传音频 / BGM / 字幕。 */
-export function registerAudioTools(
-  server: McpServer,
-  media: WorkshopMediaExecutor | undefined,
-): void {
+function registerListVoicesTool(server: McpServer, media: WorkshopMediaExecutor | undefined): void {
   server.registerTool(
     "workshop_list_voices",
     {
       title: "列出可用音色与音频配置",
       description:
-        "返回会话内角色音色绑定（voiceId / voice）、匹配 TTS 的工作流候选（ttsWorkflows）、BGM 库曲目（bgmTracks），以及当前会话的音频设置（bgm / subtitles / ttsWorkflowId）。用于配音前确认可用 TTS 工作流与现有角色音色。",
+        '返回会话内角色音色绑定（voiceId / voice）、音色目录（voiceCatalog：从 TTS 工作流的音色枚举项提取，每项 { id, name, workflowIds }）、匹配 TTS 的工作流候选（ttsWorkflows，与 workshop_list_workflows(kind="tts") 同口径）、BGM 库曲目（bgmTracks），以及当前会话的音频设置（bgm / subtitles / ttsWorkflowId）。用于配音前确认可用音色、TTS 工作流与现有角色音色；set_shot_audio.voiceId 取 voiceCatalog[].id，ttsWorkflowId 取 ttsWorkflows[].id。目录读取失败会如实报错（不再回落空数组）。',
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
-        sessionId: z.string().describe("会话 id"),
+        sessionId: z
+          .string()
+          .describe("会话 id（取自 workshop_create_session / workshop_list_sessions）"),
       },
     },
     async (args) => {
+      if (media?.listVoices === undefined) {
+        throw new Error("列出音色目录需要应用内媒体执行器（请通过应用内 MCP 或已启动应用调用）");
+      }
       const state = await orchestrator.getSession(args.sessionId);
       if (!state) {
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
-      const catalog =
-        media?.listVoices === undefined
-          ? { bgmTracks: [], ttsWorkflows: [] }
-          : await media.listVoices({ sessionId: args.sessionId });
-      const settings = await readAudioSettings(args.sessionId);
+      const [catalog, settings] = await Promise.all([
+        media.listVoices({ sessionId: args.sessionId }),
+        readAudioSettings(args.sessionId),
+      ]);
       const characters = state.characters.map((character) => ({
         id: character.id,
         name: character.name,
@@ -68,10 +68,19 @@ export function registerAudioTools(
         sessionId: args.sessionId,
         settings,
         ttsWorkflows: catalog.ttsWorkflows,
+        voiceCatalog: catalog.voiceCatalog,
         voices,
       });
     },
   );
+}
+
+/** 工坊音频面：列音色 / 逐镜 TTS / 上传音频 / BGM / 字幕。 */
+export function registerAudioTools(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+): void {
+  registerListVoicesTool(server, media);
 
   server.registerTool(
     "workshop_set_shot_audio",
@@ -81,12 +90,24 @@ export function registerAudioTools(
         "为镜头生成对白配音：文本取 text 或镜头既有 dialogue，音色取 voiceId（缺省沿用镜头覆写 / 出场角色 voiceId / voice.timbre），可指定 speed 与 ttsWorkflowId（缺省用会话设置或工作流库中匹配 TTS/配音的工作流）。提交 TTS 工作流任务，有界等待 waitSeconds≤55；成功后把音频地址写回 shot.audioUrl，超时回 pending（任务继续后台跑并自动回写，可用 workshop_poll_task 查询）。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
+        sessionId: z
+          .string()
+          .describe("会话 id（取自 workshop_create_session / workshop_list_sessions）"),
+        shotId: z.string().describe("目标镜头 id（取自 workshop_get_session 的 shots[].id）"),
         text: z.string().optional().describe("台词文本；缺省用镜头 dialogue"),
-        voiceId: z.string().optional().describe("音色 id（写入镜头声音绑定 timbre）"),
+        voiceId: z
+          .string()
+          .optional()
+          .describe(
+            "音色 id（写入镜头声音绑定 timbre；候选取自 workshop_list_voices 的 voiceCatalog[].id）",
+          ),
         speed: z.number().positive().optional().describe("语速倍率（>0）"),
-        ttsWorkflowId: z.string().optional().describe("TTS 工作流库 id；缺省用会话设置或自动匹配"),
+        ttsWorkflowId: z
+          .string()
+          .optional()
+          .describe(
+            'TTS 工作流 id（取自 workshop_list_workflows(kind="tts") 或 workshop_list_voices 的 ttsWorkflows[].id）；缺省用会话设置或自动匹配',
+          ),
         waitSeconds: z
           .number()
           .int()
@@ -123,8 +144,10 @@ export function registerAudioTools(
         "把外部音频设为镜头对白音轨：传 dataUrl（audio/*;base64）或本机 path（MP3/WAV/M4A/AAC/FLAC/OGG/OPUS/WEBM，≤100MB）。音频收进产物根 generated/audio/workshop/<sessionId>/ 并写回 shot.audioUrl，后续 compose_final 会混入对白轨。",
       annotations: WRITE_ANNOTATIONS,
       inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
+        sessionId: z
+          .string()
+          .describe("会话 id（取自 workshop_create_session / workshop_list_sessions）"),
+        shotId: z.string().describe("目标镜头 id（取自 workshop_get_session 的 shots[].id）"),
         dataUrl: z.string().optional().describe("音频 data URL（data:audio/mpeg;base64,...）"),
         path: z.string().optional().describe("本机音频文件绝对/相对路径"),
       },
