@@ -56,7 +56,7 @@ describe("侧栏品牌图", () => {
     expect(btn).not.toHaveAttribute("title");
     await user.hover(btn);
     const popup = await screen.findByText("主页");
-    expect(popup.dataset.slot).toBe("tooltip-content");
+    expect(popup.dataset["slot"]).toBe("tooltip-content");
   });
 
   it("品牌格贴左上角、与顶栏同高：小方格 `size-9` + 图在里面 `object-contain`（#6591）", () => {

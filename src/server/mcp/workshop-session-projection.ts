@@ -19,14 +19,32 @@ export type ProjectSessionOptions = {
 };
 
 export type ShotSummary = {
+  actionBeat: string | null;
   approved: boolean;
+  cameraFocalLength: number | null;
+  cameraMove: string | null;
+  characterIds: Array<string>;
   clipStatus: string | null;
+  description: string;
+  dialogue: string;
+  dialogueTiming: string | null;
+  duration: number | null;
+  hasAudio: boolean;
   hasClip: boolean;
   hasImage: boolean;
   id: string;
   index: number;
+  lipSync: string | null;
+  motion: string | null;
+  notes: string | null;
+  promptOverridden: boolean;
   reviewVerdict: string;
+  sceneHeading: string | null;
+  sceneId: string | null;
+  shotType: string | null;
+  soundMood: string | null;
   status: string;
+  transition: string | null;
 };
 
 export type ProjectedWorkshopSession = {
@@ -57,6 +75,10 @@ export type ProjectedWorkshopSession = {
   stage: string;
 };
 
+function nullableText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
 function summarizeShot(shot: Shot, fallbackIndex: number): ShotSummary {
   return {
     id: shot.id,
@@ -64,9 +86,29 @@ function summarizeShot(shot: Shot, fallbackIndex: number): ShotSummary {
     status: typeof shot.status === "string" ? shot.status : "pending",
     hasImage: typeof shot.imageUrl === "string" && shot.imageUrl.trim() !== "",
     hasClip: typeof shot.clipUrl === "string" && shot.clipUrl.trim() !== "",
+    hasAudio: typeof shot.audioUrl === "string" && shot.audioUrl.trim() !== "",
     clipStatus: typeof shot.clipStatus === "string" ? shot.clipStatus : null,
     reviewVerdict: typeof shot.review?.verdict === "string" ? shot.review.verdict : "pending",
     approved: shot.approved ?? false,
+    description: typeof shot.description === "string" ? shot.description : "",
+    sceneHeading: nullableText(shot.sceneHeading),
+    sceneId: nullableText(shot.sceneId),
+    shotType: nullableText(shot.shotType),
+    cameraMove: nullableText(shot.cameraMove),
+    dialogue: typeof shot.dialogue === "string" ? shot.dialogue : "",
+    duration: typeof shot.duration === "number" ? shot.duration : null,
+    characterIds: Array.isArray(shot.characterIds)
+      ? shot.characterIds.filter((id): id is string => typeof id === "string")
+      : [],
+    promptOverridden: shot.promptOverridden === true,
+    motion: nullableText(shot.motion),
+    transition: nullableText(shot.transition),
+    lipSync: nullableText(shot.lipSync),
+    actionBeat: nullableText(shot.actionBeat),
+    dialogueTiming: nullableText(shot.dialogueTiming),
+    soundMood: nullableText(shot.soundMood),
+    notes: nullableText(shot.notes),
+    cameraFocalLength: typeof shot.cameraFocalLength === "number" ? shot.cameraFocalLength : null,
   };
 }
 

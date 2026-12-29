@@ -58,7 +58,7 @@ describe("docs/api 输入面：typedoc 真解析面 ⇄ 门禁触发面（ISSUE 
     expect(INPUT_GLOBS).toEqual(docsApiTriggerGlobs(ROOT));
     /* tsconfig 是 typedoc 的解析根出处；`typedoc.json` 没写 `tsconfig` 时缺省 `tsconfig.json`。 */
     expect(typedocTsconfigPath(ROOT)).toBe("tsconfig.json");
-    expect(typedocConfig(ROOT).entryPoints, "typedoc.json 里没有 entryPoints").toBeDefined();
+    expect(typedocConfig(ROOT)["entryPoints"], "typedoc.json 里没有 entryPoints").toBeDefined();
     /* 三根 + 事故文件所在的目录都必须在面里；`docs/**` 不在（只改文档的 PR 不跑这一格）。 */
     for (const g of [
       "src/**",

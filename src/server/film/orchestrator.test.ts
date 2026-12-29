@@ -532,9 +532,9 @@ describe("startFilm — 定稿首帧直用 + 秒制时长（ISSUE #5141 / #5139�
     expect(resolveFirstFrameMock).toHaveBeenCalledWith("/api/generated/shot.png");
     expect(synthFirstFrameMock).not.toHaveBeenCalled();
     const values = createRunTaskMock.mock.calls[0]![0].values;
-    expect(values.firstFrame).toBe("film_ff_uploaded.png");
-    expect(values.frames).toBe(49);
-    expect(values.duration).toBe(3.06);
+    expect(values["firstFrame"]).toBe("film_ff_uploaded.png");
+    expect(values["frames"]).toBe(49);
+    expect(values["duration"]).toBe(3.06);
   });
 });
 
@@ -799,10 +799,10 @@ describe("createFilmFromProject — 从统一项目 Shot[] 直接建片（Phase 
     // 成片挂上 projectId，标题 / 类型 / 剧本取自项目
     /* SAFETY: 类型断言已复核 */
     const created = filmRepo.create.mock.calls[0]![0] as Record<string, unknown>;
-    expect(created.projectId).toBe("proj_1");
-    expect(created.title).toBe("项目片");
-    expect(created.type).toBe("animation");
-    expect(created.script).toBe("# 剧本");
+    expect(created["projectId"]).toBe("proj_1");
+    expect(created["title"]).toBe("项目片");
+    expect(created["type"]).toBe("animation");
+    expect(created["script"]).toBe("# 剧本");
 
     const [filmId, shots] = shotRepo.createMany.mock.calls[0]!;
     expect(filmId).toBe("film-p1");
@@ -826,8 +826,8 @@ describe("createFilmFromProject — 从统一项目 Shot[] 直接建片（Phase 
       fps: 16,
     });
     /* 没带定稿图的镜头不写 firstFrame，走既有「合成首帧」分支。 */
-    expect(shots[1]!.params.firstFrame).toBeUndefined();
-    expect(shots[1]!.params.duration).toBeCloseTo(49 / 16, 2);
+    expect(shots[1]!.params["firstFrame"]).toBeUndefined();
+    expect(shots[1]!.params["duration"]).toBeCloseTo(49 / 16, 2);
   });
 
   it("项目无 production 行或无镜头 → 抛错且不落库", async () => {
@@ -874,9 +874,9 @@ describe("syncFilmToProject — 成片合成后逐镜 clip + 完成状态回写�
     const [userId, projectId, patch] = prodRepo.patchShotsAndProgress.mock.calls[0]!;
     expect(userId).toBe("u1");
     expect(projectId).toBe("proj_1");
-    expect(patch.progress).toEqual({ stage: "render", rendered: true });
+    expect(patch["progress"]).toEqual({ stage: "render", rendered: true });
     // s1 命中且带 videoPath → 写 clipUrl + clipStatus done；prompt 等原字段保留
-    expect(patch.shots).toEqual([
+    expect(patch["shots"]).toEqual([
       {
         id: "s1",
         index: 1,
@@ -889,9 +889,9 @@ describe("syncFilmToProject — 成片合成后逐镜 clip + 完成状态回写�
     ]);
     /* 非镜头字段**不回写**（#3832 的修复语义）：合成期间的剧本 / 角色编辑
      * 不再被读取时刻的旧快照回滚 —— 那些列归各自的写入者。 */
-    expect(patch.title).toBeUndefined();
-    expect(patch.characters).toBeUndefined();
-    expect(patch.scriptMarkdown).toBeUndefined();
+    expect(patch["title"]).toBeUndefined();
+    expect(patch["characters"]).toBeUndefined();
+    expect(patch["scriptMarkdown"]).toBeUndefined();
   });
 
   it("脏 progress（缺字段 / 非法 stage）也规范化后再回写", async () => {
@@ -910,8 +910,8 @@ describe("syncFilmToProject — 成片合成后逐镜 clip + 完成状态回写�
     await syncFilmToProject("u1", "proj_2", []);
     await syncFilmToProject("u1", "proj_2", []);
     const [, , patch] = prodRepo.patchShotsAndProgress.mock.calls[0]!;
-    expect(patch.progress).toEqual({ stage: "render", rendered: true });
-    expect(patch.shots).toEqual([]);
+    expect(patch["progress"]).toEqual({ stage: "render", rendered: true });
+    expect(patch["shots"]).toEqual([]);
   });
 
   it("无 production 行 → 不写（纯文本自由建片不受影响）", async () => {

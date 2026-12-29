@@ -29,7 +29,7 @@ export function defaultHostHeartbeatPath(): string {
 
 /** 心跳文件路径：测试 / 特殊部署用 env 覆盖；缺省回落到上面的默认落点。 */
 function heartbeatPath(): string {
-  return process.env.COMFYAPP_HOST_HEARTBEAT ?? defaultHostHeartbeatPath();
+  return process.env["COMFYAPP_HOST_HEARTBEAT"] ?? defaultHostHeartbeatPath();
 }
 
 /** 心跳文件里应有的形状（宿主写入；解析失败按没有文件处理）。 */

@@ -24,7 +24,6 @@ const generateShotPreview = vi.hoisted(() =>
   vi.fn<(opts: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(null)),
 );
 vi.mock("~/server/film/preview", () => ({ generateShotPreview }));
-
 import { asRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun, toRunView } from "~/lib/production/run-types";
@@ -36,14 +35,12 @@ import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 const tdb = getTestDb();
 const USER = "user-a";
 const PROJ = "proj_img";
-
 function savedShot(saved: unknown): { previewUrl?: unknown; seed?: unknown } {
-  const shots = asRecord(saved)?.shots;
+  const shots = asRecord(saved)?.["shots"];
   const shot = Array.isArray(shots) ? asRecord(shots[0]) : null;
-  const params = asRecord(shot?.params);
-  return { previewUrl: shot?.previewUrl, seed: params?.seed };
+  const params = asRecord(shot?.["params"]);
+  return { previewUrl: shot?.["previewUrl"], seed: params?.["seed"] };
 }
-
 async function seedRow(
   opts: {
     characterIds?: Array<string>;
@@ -89,13 +86,11 @@ async function seedRow(
   }
   return row;
 }
-
 beforeEach(() => {
   tdb.$reset();
   vi.clearAllMocks();
   seedUser(tdb, { id: USER, email: "a@test.dev" });
 });
-
 describe("execImages · run 成片参数", () => {
   it("生图 prompt 含 visualBible、negative 含 negativeExtra；size 优先 run.size 比例", async () => {
     const row = await seedRow();
@@ -110,11 +105,11 @@ describe("execImages · run 成片参数", () => {
     const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     expect(res.ok).toBe(true);
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(String(arg.prompt)).toContain("原提示词");
-    expect(String(arg.prompt)).toContain("冷蓝夜景");
-    expect(String(arg.negative)).toContain("原负面");
-    expect(String(arg.negative)).toContain("no neon");
-    expect(arg.size).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
+    expect(String(arg["prompt"])).toContain("原提示词");
+    expect(String(arg["prompt"])).toContain("冷蓝夜景");
+    expect(String(arg["negative"])).toContain("原负面");
+    expect(String(arg["negative"])).toContain("no neon");
+    expect(arg["size"]).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
   });
 
   it("逐镜生图参考注解不进入模型提示词，角色 LoRA 与参考图顺序同源", async () => {
@@ -135,7 +130,6 @@ describe("execImages · run 成片参数", () => {
     const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
-
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     expect(String(arg.prompt)).not.toContain("@image_1=identity");
     expect(String(arg.prompt)).not.toContain("@image_2=background");
@@ -150,7 +144,7 @@ describe("execImages · run 成片参数", () => {
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(arg.size).toMatchObject({ ratio: "9:16 竖屏" });
+    expect(arg["size"]).toMatchObject({ ratio: "9:16 竖屏" });
   });
 
   it("服务端入队出现未生效参数 → run 摘要与 warnings 都带上提示", async () => {
@@ -173,8 +167,8 @@ describe("execImages · run 成片参数", () => {
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(String(arg.prompt)).toContain("项目圣经");
-    expect(String(arg.negative)).toContain("项目负面");
+    expect(String(arg["prompt"])).toContain("项目圣经");
+    expect(String(arg["negative"])).toContain("项目负面");
   });
 
   it("单镜生图失败 → 留 warn 日志，并把镜头原因逐条写进 run 执行日志", async () => {
@@ -238,7 +232,7 @@ describe("execImages · run 成片参数", () => {
       { name: "lora-b", strength: 0.4 },
     ];
     expect(generateShotPreview.mock.calls[0]?.[0]).toMatchObject({ loras: expected });
-    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.loras).toEqual(expected);
+    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.["loras"]).toEqual(expected);
   });
 
   it("草图与正式图同种子、同参考图、同提示词，种子写回镜头 params", async () => {
@@ -259,7 +253,7 @@ describe("execImages · run 成片参数", () => {
     const saved = await productionRepository.getForUser(USER, PROJ);
     expect(savedShot(saved)).toEqual({
       previewUrl: "/api/generated/preview.png",
-      seed: final.seed,
+      seed: final["seed"],
     });
   });
 
@@ -272,7 +266,7 @@ describe("execImages · run 成片参数", () => {
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     expect(generateShotPreview).not.toHaveBeenCalled();
-    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.seed).toBe(12_345);
+    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.["seed"]).toBe(12_345);
     const saved = await productionRepository.getForUser(USER, PROJ);
     expect(savedShot(saved)).toEqual({
       previewUrl: "/api/generated/existing-preview.png",
@@ -289,11 +283,11 @@ describe("execImages · run 成片参数", () => {
 
     const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
     const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(preview.seed).toBe(final.seed);
+    expect(preview["seed"]).toBe(final["seed"]);
     const saved = await productionRepository.getForUser(USER, PROJ);
     expect(savedShot(saved)).toEqual({
       previewUrl: "/api/generated/new-preview.png",
-      seed: final.seed,
+      seed: final["seed"],
     });
   });
 
@@ -305,9 +299,9 @@ describe("execImages · run 成片参数", () => {
 
     const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
     const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(preview.seed).toBe(final.seed);
+    expect(preview["seed"]).toBe(final["seed"]);
     const saved = await productionRepository.getForUser(USER, PROJ);
-    expect(savedShot(saved)).toEqual({ previewUrl: "", seed: final.seed });
+    expect(savedShot(saved)).toEqual({ previewUrl: "", seed: final["seed"] });
   });
 
   it("时长之和为 0 ⇒ 生图前阻断：不调用草图/正式生图，错误与日志逐条列出", async () => {
@@ -369,7 +363,7 @@ describe("execImages · 表演参考只把代表帧放进图生图参考", () =>
     const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
     const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     for (const arg of [preview, final]) {
-      const refs = Array.isArray(arg.referenceImages) ? arg.referenceImages.map(String) : [];
+      const refs = Array.isArray(arg["referenceImages"]) ? arg["referenceImages"].map(String) : [];
       expect(refs).toContain("/api/generated/acting-frame.jpg");
       expect(refs).toContain("/portrait.png");
       expect(refs.some((url) => url.endsWith(".mp4"))).toBe(false);
@@ -394,8 +388,10 @@ describe("execImages · 表演参考只把代表帧放进图生图参考", () =>
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    const refs = Array.isArray(final.referenceImages) ? final.referenceImages.map(String) : [];
+    const refs = Array.isArray(final["referenceImages"])
+      ? final["referenceImages"].map(String)
+      : [];
     expect(refs).toEqual(["/portrait.png"]);
-    expect(String(final.prompt)).not.toContain("@image_1=performance");
+    expect(String(final["prompt"])).not.toContain("@image_1=performance");
   });
 });

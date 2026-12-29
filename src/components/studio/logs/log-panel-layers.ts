@@ -47,6 +47,6 @@ export function parseZClass(className: string): number | null {
   if (!match) {
     return null;
   }
-  const value = Number(match.groups?.z);
+  const value = Number(match.groups?.["z"]);
   return Number.isFinite(value) ? value : null;
 }

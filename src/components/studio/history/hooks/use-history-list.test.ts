@@ -124,7 +124,7 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     if (!isRecord(arg)) {
       throw new Error("resetQueries 的入参不是对象");
     }
-    expect(arg.queryKey).toBeDefined();
+    expect(arg["queryKey"]).toBeDefined();
     expect(invalidateQueries).not.toHaveBeenCalled();
   });
 

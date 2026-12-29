@@ -10,16 +10,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const SUPERVISOR = path.join(REPO_ROOT, "scripts", "launcher-core", "executor-host-supervisor.mjs");
 const REAP = path.join(REPO_ROOT, "scripts", "reap-process.mjs");
-
 const tmpRoots: Array<string> = [];
 const children: Array<ReturnType<typeof spawn>> = [];
-
 function mkRoot(stubHost: string): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "executor-host-supervisor-"));
   tmpRoots.push(root);
@@ -28,7 +25,6 @@ function mkRoot(stubHost: string): string {
   fs.writeFileSync(script, stubHost, "utf8");
   return root;
 }
-
 type StartRow = { bootId: string; pid: number };
 function parseStartRow(line: string): StartRow | null {
   let parsed: unknown;
@@ -37,10 +33,14 @@ function parseStartRow(line: string): StartRow | null {
   } catch {
     return null;
   }
-  if (!isRecord(parsed) || typeof parsed.pid !== "number" || typeof parsed.bootId !== "string") {
+  if (
+    !isRecord(parsed) ||
+    typeof parsed["pid"] !== "number" ||
+    typeof parsed["bootId"] !== "string"
+  ) {
     return null;
   }
-  return { bootId: parsed.bootId, pid: parsed.pid };
+  return { bootId: parsed["bootId"], pid: parsed["pid"] };
 }
 
 function readJsonLines(file: string): Array<StartRow> {

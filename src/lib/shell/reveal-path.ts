@@ -125,7 +125,7 @@ function revealCommand(target: string, isDir: boolean): { args: Array<string>; c
     if (isDir) {
       /* 目录：`explorer "<目录>"` 直接打开进入，让用户看到里面的产物。 */
       return {
-        cmd: process.env.ComSpec ?? "cmd.exe",
+        cmd: process.env["ComSpec"] ?? "cmd.exe",
         args: ["/c", "start", "", "explorer", target],
       };
     }
@@ -134,7 +134,7 @@ function revealCommand(target: string, isDir: boolean): { args: Array<string>; c
      * 自成一体的（它把 `/select,` 与路径当成一个整体解析），拆成两个参数时
      * 含空格的路径会被截断，表现为「打开了资源管理器但没选中任何东西」。 */
     return {
-      cmd: process.env.ComSpec ?? "cmd.exe",
+      cmd: process.env["ComSpec"] ?? "cmd.exe",
       args: ["/c", "start", "", "explorer", `/select,"${target}"`],
     };
   }

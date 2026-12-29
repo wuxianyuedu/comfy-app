@@ -231,7 +231,7 @@ export function resolveForkBaseline(cwd = ROOT, env = process.env) {
     runGit(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd) !== null;
   /* ① 平台给的目标 sha：只在它**真的落在这份对象库里**时才用 —— 浅克隆 / 单 ref
    *    之外的那个 sha 会让 merge-base 直接失败，那种「用了但跑不动」比退回 ② 更难读。 */
-  const fromEnv = String(env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim();
+  const fromEnv = String(env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim();
   const ref = isCommit(fromEnv) ? fromEnv : resolveMergeBaseRef(cwd);
   if (!ref) {
     return {
@@ -590,7 +590,7 @@ function main(argv) {
     at: new Date().toISOString(),
     ref: ledgerRef,
     totalMs: performance.now() - runT0,
-    trigger: process.env.COMFY_PREMERGE_TRIGGER === "pre-push" ? "pre-push" : "manual",
+    trigger: process.env["COMFY_PREMERGE_TRIGGER"] === "pre-push" ? "pre-push" : "manual",
     entries: gateTimings,
   });
   if (timingOk) {

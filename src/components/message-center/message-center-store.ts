@@ -185,29 +185,29 @@ function asMessageRecord(raw: unknown): MessageRecord | null {
     return null;
   }
   const o = raw;
-  if (typeof o.id !== "string" || o.id === "") {
+  if (typeof o["id"] !== "string" || o["id"] === "") {
     return null;
   }
-  if (typeof o.title !== "string" || typeof o.body !== "string") {
+  if (typeof o["title"] !== "string" || typeof o["body"] !== "string") {
     return null;
   }
-  if (typeof o.time !== "number" || !Number.isFinite(o.time)) {
+  if (typeof o["time"] !== "number" || !Number.isFinite(o["time"])) {
     return null;
   }
-  if (typeof o.read !== "boolean") {
+  if (typeof o["read"] !== "boolean") {
     return null;
   }
-  if (!isMessageKind(o.kind)) {
+  if (!isMessageKind(o["kind"])) {
     return null;
   }
   return {
-    id: o.id,
-    kind: o.kind,
-    title: o.title,
-    body: o.body,
-    time: o.time,
-    read: o.read,
-    runId: typeof o.runId === "string" && o.runId ? o.runId : null,
+    id: o["id"],
+    kind: o["kind"],
+    title: o["title"],
+    body: o["body"],
+    time: o["time"],
+    read: o["read"],
+    runId: typeof o["runId"] === "string" && o["runId"] ? o["runId"] : null,
   };
 }
 

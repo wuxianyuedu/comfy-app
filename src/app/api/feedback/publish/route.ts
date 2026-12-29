@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   if (isErrorResponse(body)) {
     return body;
   }
-  const packageName = safePackageName(body.packageName);
+  const packageName = safePackageName(body["packageName"]);
   if (packageName === null) {
     return NextResponse.json({ ok: false, error: "反馈包名不合法" }, { status: 400 });
   }

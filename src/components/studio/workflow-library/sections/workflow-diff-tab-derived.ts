@@ -3,15 +3,14 @@ import { uniqueSorted } from "~/lib/ordered-set";
 import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { RouterOutputs } from "~/trpc/react";
-
 import { SOURCE_LABELS } from "../workflow-library-config";
 import { metaSummaryOf, type WorkflowDiffMeta } from "./WorkflowMetaChanges";
 
 export type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
+
 export type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 export type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 export type KindFilter = "all" | "added" | "removed" | "changed";
-
 /** 原版（当前行）侧的对外参数配置 + id / 名，喂「对外参数对比」的只读画布。 */
 export type DiffSelfMeta = {
   defaultMode: string | null;
@@ -21,7 +20,6 @@ export type DiffSelfMeta = {
   name?: string;
   paramMap: unknown;
 };
-
 export type FilteredDiff = {
   added: Diff["added"];
   changed: Diff["changed"];

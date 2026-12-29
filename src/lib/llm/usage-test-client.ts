@@ -81,14 +81,14 @@ function parseUsageTestResult(res: Response, json: Record<string, unknown>): Usa
     return typeof v === "string" ? v : undefined;
   };
   return {
-    ok: json.ok === true,
+    ok: json["ok"] === true,
     detail: str("detail") ?? `请求失败 (${res.status})`,
     chatText: str("chatText"),
     imageUrl: str("imageUrl"),
     videoUrl: str("videoUrl"),
     taskId: str("taskId"),
-    pending: json.pending === true,
-    elapsedMs: typeof json.elapsedMs === "number" ? json.elapsedMs : undefined,
+    pending: json["pending"] === true,
+    elapsedMs: typeof json["elapsedMs"] === "number" ? json["elapsedMs"] : undefined,
     savedPath: str("savedPath"),
   };
 }

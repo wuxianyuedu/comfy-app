@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * 两种文件级 diff 视图（分栏 / 单栏）共用的小件（#6353）：归属标注与词级差异。
  * 两处都要它们，抄一遍就是下一个「同一件事两种写法」—— 而且这两样一改就得两处同改。
@@ -7,10 +6,8 @@
 import { clampText } from "~/lib/text-clamp";
 import type { WorkflowFileDiff, WorkflowFileDiffNodeRef } from "~/lib/workflow/workflow-file-diff";
 import { inlineTextDiff, type TextInlineDiffPart } from "~/lib/workflow/text-line-diff";
-
 /** 单行超过这个长度就折叠：JSON 里的一整段 markdown / prompt 会把行高撑爆。 */
 export const MAX_DIFF_LINE_CHARS = 260;
-
 export function diffOwnerLabel(nodes: Array<WorkflowFileDiffNodeRef>, section?: string): string {
   if (nodes.length === 0) {
     return section === undefined ? "顶层字段" : `顶层字段：${section}`;

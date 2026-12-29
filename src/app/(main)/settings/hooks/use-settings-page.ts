@@ -1,16 +1,12 @@
 "use client";
-
 /**
  * 设置页业务逻辑层（规范 17 §17.2 第②层）：LLM/偏好草稿播种+编辑、Ollama 探测启动、
  * ComfyUI 启动与状态刷新、保存与提示条。视图只消费返回的 controller，不碰 tRPC/fetch。
  */
-
 import { useCallback } from "react";
-
 /* 默认端口从 `~/lib/endpoints` 取（零依赖常量层）：它同时被设置页视图消费，
  * 而 `app-settings.ts` 顶层 import fs —— 走那条路会让设置页整页 500。 */
 import { COMFYUI_DEFAULT_PORT } from "~/lib/endpoints";
-
 import { useSettingsSave } from "./use-settings-page-save";
 import { useSettingsLoadStatus } from "./use-settings-page-load-status";
 import { useSettingsRemoteModels } from "./use-settings-page-remote-models";
@@ -30,9 +26,9 @@ export { sectionFromLocationHash } from "./use-settings-page-ui";
 /** 设置页全部状态与动作 —— 见文件头注释的分层说明。 */
 export function useSettingsPage(options?: {
   /** 跳转要求直接停驻的分区 id（一次性载荷，来自 `workspace:navigate`）。 */
-  initialSection?: string | null;
+  initialSection?: string | null | undefined;
   /** 目标分区落定后的回调：容器据此清空一次性载荷，避免下次进设置还落在它上面。 */
-  onConsumeInitialSection?: () => void;
+  onConsumeInitialSection?: (() => void) | undefined;
 }): SettingsPageController {
   const {
     ackJumpSection,

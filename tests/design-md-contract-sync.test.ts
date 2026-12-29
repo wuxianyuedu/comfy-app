@@ -20,7 +20,7 @@ const COLOR_TOKEN = /^--color-[a-z0-9-]+$/;
 function collectBareTokenCitations(text: string): Array<string> {
   const names = new Set<string>();
   for (const match of text.matchAll(/`(?<token>--color-[a-z0-9-]+)`/g)) {
-    const token = match.groups?.token;
+    const token = match.groups?.["token"];
     if (token !== undefined && token !== "") {
       names.add(token);
     }
@@ -43,7 +43,7 @@ type HexRow = {
 /** 单元格必须是**单独一颗**且**形如** `shape` 的行内代码。 */
 function singleCodeSpan(cell: string, shape: RegExp): string | null {
   const match = /^`(?<span>[^`]+)`$/.exec(cell);
-  const span = match?.groups?.span;
+  const span = match?.groups?.["span"];
   if (span === undefined || span === "") {
     return null;
   }
@@ -107,12 +107,12 @@ function normalizeCssHex(value: string | undefined): string | null {
   }
   const raw = value.trim().toLowerCase();
   const six = /^#(?<hex>[0-9a-f]{6})$/.exec(raw);
-  const sixHex = six?.groups?.hex;
+  const sixHex = six?.groups?.["hex"];
   if (sixHex !== undefined && sixHex !== "") {
     return `#${sixHex}`;
   }
   const three = /^#(?<hex>[0-9a-f]{3})$/.exec(raw);
-  const threeHex = three?.groups?.hex;
+  const threeHex = three?.groups?.["hex"];
   if (threeHex !== undefined && threeHex !== "") {
     return `#${[...threeHex].map((c) => c + c).join("")}`;
   }
@@ -257,7 +257,7 @@ function scanProduct(pattern: RegExp): Array<{ file: string; value: string }> {
     const code = stripComments(readFileSync(abs, "utf8"));
     const rel = path.relative(ROOT_DIR, abs).split(path.sep).join("/");
     for (const m of code.matchAll(pattern)) {
-      const value = m.groups?.value;
+      const value = m.groups?.["value"];
       if (value !== undefined && value !== "") {
         hits.push({ file: rel, value });
       }
@@ -578,12 +578,12 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
      * 天然只收声明侧 —— 不必再去切块。 */
     const css = readFileSync(GLOBALS_PATH, "utf8");
     for (const m of css.matchAll(/font-size:\s*(?<value>\d+(?:\.\d+)?)px/g)) {
-      add(m.groups?.value ?? "", "globals.css 的裸声明");
+      add(m.groups?.["value"] ?? "", "globals.css 的裸声明");
     }
     /* 来路 ③：markdown 渲染器拼的内联样式串（既不是 token 也不是候选名）。 */
     const mdStyles = stripComments(readFileSync(MD_STYLES_PATH, "utf8"));
     for (const m of mdStyles.matchAll(/font-size:\s*(?<value>\d+(?:\.\d+)?)px/g)) {
-      add(m.groups?.value ?? "", "markdown 渲染器的内联串");
+      add(m.groups?.["value"] ?? "", "markdown 渲染器的内联串");
     }
 
     /* #6110 之后来路 ①（产品调用点的 arbitrary 字面量）是 0 处，`inUse` 只剩来路 ②③。
@@ -922,7 +922,7 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
     const names = [
       ...readFileSync(GLOBALS_PATH, "utf8").matchAll(/^\s*--text-(?<name>[a-z0-9]+)\s*:/gm),
     ].flatMap((m) => {
-      const name = m.groups?.name;
+      const name = m.groups?.["name"];
       return name !== undefined && name !== "" ? [name] : [];
     });
     expect(names.length, "一颗 --text-* 都没解出来（正则漂了，这条会静默全绿）").toBeGreaterThan(4);

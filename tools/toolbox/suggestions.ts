@@ -70,19 +70,19 @@ function allowedSegment(
   options: { root: string; scripts: ReadonlySet<string> },
 ): boolean {
   const pnpm = /^pnpm(?:\s+run)?\s+(?<name>[\w:@.-]+)(?<args>.*)$/u.exec(segment);
-  if (pnpm?.groups?.name) {
-    const name = pnpm.groups.name;
+  if (pnpm?.groups?.["name"]) {
+    const name = pnpm.groups["name"];
     if (name !== "install" && !options.scripts.has(name)) {
       return false;
     }
-    return safeArgs(pnpm.groups.args ?? "");
+    return safeArgs(pnpm.groups["args"] ?? "");
   }
   const node = /^node\s+(?<file>scripts\/[\w./-]+\.mjs)(?<args>.*)$/u.exec(segment);
-  if (node?.groups?.file) {
-    if (node.groups.file.includes("..") || !safeArgs(node.groups.args ?? "")) {
+  if (node?.groups?.["file"]) {
+    if (node.groups["file"].includes("..") || !safeArgs(node.groups["args"] ?? "")) {
       return false;
     }
-    const abs = path.resolve(options.root, node.groups.file);
+    const abs = path.resolve(options.root, node.groups["file"]);
     const scriptsRoot = path.join(options.root, "scripts");
     return abs.startsWith(scriptsRoot + path.sep) && fs.existsSync(abs);
   }

@@ -9,7 +9,6 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { describe, expect, it } from "vitest";
-
 import {
   CODE,
   composeBody,
@@ -33,12 +32,9 @@ import {
 
 const ROOT = path.resolve(__dirname, "..");
 const ENTRY = path.join(ROOT, "scripts", "ci/ci-daily-failure-issue.mjs");
-
 /** 构建列表那一项（这一层只用得到四个字段）。 */
 type ListBuild = { createTime: string; event: string; sn: string; status: string };
-
 type StageRow = { id: string; name: string; status: string };
-
 /** `get-build-status -v` 那份读数的最小形状（`classifyBuildOutcome()` 认的就是它）。 */
 type DetailJson = {
   data: {
@@ -56,7 +52,11 @@ type Verdict = "green" | "failed" | "cancelled" | "running";
  * `pickPreviousDaily()` 的返回是判别联合（要么挑到、要么给一句为什么挑不到）。
  * 这里要的只是「读哪个字段」的形状，不是再写一套判决 —— 一次守卫，字段全在这。
  */
-type PickedLike = { none?: string; outcome?: { state: string }; sn?: string };
+type PickedLike = {
+  none?: string | undefined;
+  outcome?: { state: string } | undefined;
+  sn?: string | undefined;
+};
 
 /** 对象视图：外来值先落 `unknown`，过这道守卫才谈读字段。 */
 function isRecordOf(v: unknown): v is Record<string, unknown> {
@@ -65,7 +65,7 @@ function isRecordOf(v: unknown): v is Record<string, unknown> {
 
 /** `outcome` 那一格：只有 `state` 是字符串才算数。 */
 function isOutcome(v: unknown): v is { state: string } {
-  return isRecordOf(v) && typeof v.state === "string";
+  return isRecordOf(v) && typeof v["state"] === "string";
 }
 
 /**
@@ -75,13 +75,13 @@ const readPicked = (p: unknown): PickedLike => {
   if (!isRecordOf(p)) {
     return {};
   }
-  const none = p.none;
-  const sn = p.sn;
-  const outcome = p.outcome;
+  const none = p["none"];
+  const sn = p["sn"];
+  const outcome = p["outcome"];
   return {
-    none: typeof none === "string" ? none : undefined,
-    sn: typeof sn === "string" ? sn : undefined,
-    outcome: isOutcome(outcome) ? { state: outcome.state } : undefined,
+    ...(typeof none === "string" ? { none } : {}),
+    ...(typeof sn === "string" ? { sn } : {}),
+    ...(isOutcome(outcome) ? { outcome: { state: outcome.state } } : {}),
   };
 };
 

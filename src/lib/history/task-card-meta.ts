@@ -11,19 +11,19 @@ type RawInput = { name: string; nodeId?: string | undefined; value: unknown };
 
 /** params.workflowInputs 的读取视图：只保留有名字的对象项，不臆造。 */
 function inputsOf(params: Record<string, unknown>): Array<RawInput> {
-  const raw = params.workflowInputs;
+  const raw = params["workflowInputs"];
   if (!Array.isArray(raw)) {
     return [];
   }
   const out: Array<RawInput> = [];
   for (const item of raw) {
-    if (!isRecord(item) || typeof item.name !== "string") {
+    if (!isRecord(item) || typeof item["name"] !== "string") {
       continue;
     }
     out.push({
-      name: item.name,
-      nodeId: typeof item.nodeId === "string" ? item.nodeId : undefined,
-      value: item.value,
+      name: item["name"],
+      nodeId: typeof item["nodeId"] === "string" ? item["nodeId"] : undefined,
+      value: item["value"],
     });
   }
   return out;
@@ -58,25 +58,25 @@ export function deriveReferenceImageNames(source: {
       out.push(value);
     }
   };
-  push(params.inputImage);
+  push(params["inputImage"]);
   if (source.includeFrames === true) {
-    push(params.firstFrame);
-    push(params.lastFrame);
+    push(params["firstFrame"]);
+    push(params["lastFrame"]);
   }
   if (Array.isArray(source.referenceImages)) {
     for (const item of source.referenceImages) {
       push(item);
     }
   }
-  if (Array.isArray(params.referenceImages)) {
-    for (const item of params.referenceImages) {
+  if (Array.isArray(params["referenceImages"])) {
+    for (const item of params["referenceImages"]) {
       push(item);
     }
   }
   const claimed = new Set(out);
-  const plan = asRecord(params.referenceLoaderPlan) ?? {};
+  const plan = asRecord(params["referenceLoaderPlan"]) ?? {};
   const reserved = new Set(
-    [params.firstFrame, params.lastFrame, params.inputImage].filter(
+    [params["firstFrame"], params["lastFrame"], params["inputImage"]].filter(
       (value): value is string => typeof value === "string",
     ),
   );
@@ -138,8 +138,8 @@ function displayValue(value: unknown): string | null {
 function sizeValueText(value: unknown): string | null {
   const record = asRecord(value);
   if (record !== null) {
-    const width = displayValue(record.width) ?? displayValue(record.w);
-    const height = displayValue(record.height) ?? displayValue(record.h);
+    const width = displayValue(record["width"]) ?? displayValue(record["w"]);
+    const height = displayValue(record["height"]) ?? displayValue(record["h"]);
     if (width !== null && height !== null) {
       return `${width}×${height}`;
     }

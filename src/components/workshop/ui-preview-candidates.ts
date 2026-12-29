@@ -53,7 +53,7 @@ const PREVIEW_CANDIDATES: ReadonlyArray<TestCandidate> = [
 
 /** 开关关闭时返回空数组（调用点的分支因此恒不成立）。 */
 export function previewCandidateEntries(): Array<ModelTreeEntry> {
-  if (process.env.NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES === undefined) {
+  if (process.env["NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES"] === undefined) {
     return [];
   }
   return MODEL_TEST_KINDS.flatMap((kind) =>

@@ -45,7 +45,7 @@ export function pickFirstAdapters(models: unknown): unknown {
     return null;
   }
   const first: unknown = models[0];
-  return isRecord(first) ? first.adapters : null;
+  return isRecord(first) ? first["adapters"] : null;
 }
 
 /** 模型筛选/排序下拉的取值走类型守卫收窄（`as` 会把任意串塞进联合类型）。 */

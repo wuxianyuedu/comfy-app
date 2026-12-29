@@ -71,24 +71,24 @@ export function parseImports(src) {
   const fromRe = /import\s+(?<clause>[\s\S]*?)\s+from\s+["'](?<spec>[^"']+)["']/g;
   let m;
   while ((m = fromRe.exec(src))) {
-    const clause = m.groups?.clause ?? "";
-    const spec = m.groups?.spec ?? "";
+    const clause = m.groups?.["clause"] ?? "";
+    const spec = m.groups?.["spec"] ?? "";
     out.push({ clause: clause.replaceAll(/\s+/g, " ").trim(), spec });
   }
   const bareRe = /(?:^|\n)\s*import\s+["'](?<spec>[^"']+)["']/g;
   while ((m = bareRe.exec(src))) {
-    const spec = m.groups?.spec ?? "";
+    const spec = m.groups?.["spec"] ?? "";
     out.push({ clause: "", spec });
   }
   /* 再导出（`export … from`）：值边与类型边分开；`export type … from` 的 clause
    * 以 `type ` 开头，下游与 `import type` 同一条过滤。 */
   const exportRe = /(?:^|\n)\s*export\s+(?<clause>[^;]*?)\s+from\s+["'](?<spec>[^"']+)["']/g;
   while ((m = exportRe.exec(src))) {
-    const raw = (m.groups?.clause ?? "").replaceAll(/\s+/g, " ").trim();
+    const raw = (m.groups?.["clause"] ?? "").replaceAll(/\s+/g, " ").trim();
     if (raw === "") {
       continue;
     }
-    const spec = m.groups?.spec ?? "";
+    const spec = m.groups?.["spec"] ?? "";
     out.push({ clause: raw.startsWith("type ") ? raw : `export ${raw}`, spec });
   }
   /* 动态 `import("…")` / `require("…")`：字面量可解析；模板串含 `${}` 时说明符算不出，
@@ -96,8 +96,8 @@ export function parseImports(src) {
   const callRe =
     /(?:^|[^\w$.])(?:import|require)\s*\(\s*(?<quote>["'`])(?<spec>[\s\S]*?)\k<quote>\s*\)/g;
   while ((m = callRe.exec(src))) {
-    const quote = m.groups?.quote ?? "";
-    const spec = m.groups?.spec ?? "";
+    const quote = m.groups?.["quote"] ?? "";
+    const spec = m.groups?.["spec"] ?? "";
     const unresolved = quote === "`" && spec.includes("${");
     out.push({ clause: "dynamic", spec, ...(unresolved ? { unresolved: true } : {}) });
   }

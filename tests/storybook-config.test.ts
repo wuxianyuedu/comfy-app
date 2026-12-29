@@ -9,14 +9,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
-
 /** loader 的消费形状守卫（B5 清账）：上游模块无随包类型（见上），按成员形状收窄。 */
 function hasAddExtensions(
   value: unknown,
 ): value is { addExtensionsToRelativeImports: (source: string, filePath: string) => string } {
-  return isRecord(value) && typeof value.addExtensionsToRelativeImports === "function";
+  return isRecord(value) && typeof value["addExtensionsToRelativeImports"] === "function";
 }
 
 /** package.json 的消费形状守卫（B5 清账）：两个映射的值都得是串。 */
@@ -111,7 +109,7 @@ describe("Storybook 配置契约（ISSUE #1381）", () => {
   });
 
   it("package.json 的 Storybook 脚本走 Node 启动器，且不写死 pnpm 包名", () => {
-    expect(pkg.scripts.storybook).toBe("node scripts/devtools/storybook.mjs dev");
+    expect(pkg.scripts["storybook"]).toBe("node scripts/devtools/storybook.mjs dev");
     expect(pkg.scripts["storybook:build"]).toBe("node scripts/devtools/storybook.mjs build");
   });
 
@@ -128,7 +126,9 @@ describe("Storybook 配置契约（ISSUE #1381）", () => {
     /* `framework.name` 与 `package.json` 的 devDependencies 是**两处**事实：改名的
        时候漏掉一处不会在 tsc / lint 上红，只在 `pnpm storybook` 起不来时才现形 ——
        而那条报错指不到「依赖清单少了一条」。这条判据把那两处对起来。 */
-    const frameworkName = /name:\s*"(?<framework>@storybook\/[^"]+)"/.exec(main)?.groups?.framework;
+    const frameworkName = /name:\s*"(?<framework>@storybook\/[^"]+)"/.exec(main)?.groups?.[
+      "framework"
+    ];
     expect(frameworkName, "主配置里读不出 framework.name").toBeTruthy();
     expect(
       Object.keys(pkg.devDependencies),

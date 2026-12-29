@@ -91,15 +91,15 @@ export async function fetchTaskSnapshot(taskId: string): Promise<TaskSnapshot | 
     if (!isRecord(task)) {
       return null;
     }
-    const status = task.status;
+    const status = task["status"];
     if (typeof status !== "string" || status === "") {
       return null;
     }
     return {
       status,
-      ...(typeof task.error === "string" && task.error ? { error: task.error } : {}),
-      ...(typeof task.seed === "string" && task.seed !== "" ? { seed: task.seed } : {}),
-      outputs: extractSavedOutputs(task.images),
+      ...(typeof task["error"] === "string" && task["error"] ? { error: task["error"] } : {}),
+      ...(typeof task["seed"] === "string" && task["seed"] !== "" ? { seed: task["seed"] } : {}),
+      outputs: extractSavedOutputs(task["images"]),
     };
   } catch {
     return null;

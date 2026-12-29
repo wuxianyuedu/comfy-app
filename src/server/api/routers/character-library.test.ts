@@ -186,7 +186,7 @@ describe("characterLibrary.seed —— 预置入库", () => {
     expect(res.created).toBe(120);
     const list = await caller().list({ status: "all" });
     expect(list.items).toHaveLength(120);
-    expect(list.statusCounts.draft).toBe(120);
+    expect(list.statusCounts["draft"]).toBe(120);
     for (const item of list.items) {
       expect(item.tags.length).toBeGreaterThanOrEqual(3);
       expect(item.source).toBe("seed");

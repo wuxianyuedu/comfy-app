@@ -92,7 +92,7 @@ function scanFile(abs, rel) {
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(line)) !== null) {
-        const spec = m.groups?.specifier ?? "";
+        const spec = m.groups?.["specifier"] ?? "";
         if (!spec.startsWith("@/")) {
           continue;
         }

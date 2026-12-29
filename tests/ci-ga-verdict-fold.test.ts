@@ -74,7 +74,7 @@ describe("unverifiedStatus：认不出归属的那一笔要不要收工", () => 
     expect(unverifiedStatus({ state: "failure", unverified: false })).toBe(false);
     expect(unverifiedStatus({ state: "failure" })).toBe(false);
     /* 认得出归属的红由 `verdictFromStatus` 走 1，不经本条。 */
-    expect(unverifiedStatus({ state: "failure", unverified: undefined })).toBe(false);
+    expect(unverifiedStatus({ state: "failure" })).toBe(false);
   });
 });
 

@@ -50,7 +50,7 @@ describe("tabConfigGet —— 读生效配置", () => {
   it("没有本机覆盖时读到的是项目默认", async () => {
     const res = await caller().tabConfigGet();
     expect(Object.keys(res.config).length).toBeGreaterThan(0);
-    expect(res.config.models).toBe("shared");
+    expect(res.config["models"]).toBe("shared");
     expect(res.config["mode-contract"]).toBe("independent");
   });
 });
@@ -60,7 +60,7 @@ describe("tabConfigSave —— 落本机", () => {
     const res = await caller().tabConfigSave({
       config: { console: "shared", models: "shared" },
     });
-    expect(res.config.console).toBe("shared");
+    expect(res.config["console"]).toBe("shared");
     const file = path.join(root, "data", "sidebar-tab-behavior.json");
     const parsed: unknown = JSON.parse(await fs.readFile(file, "utf8"));
     if (!isRecord(parsed)) {
@@ -85,7 +85,7 @@ describe("tabConfigReset —— 还原默认", () => {
   it("删掉本机覆盖后回下发项目默认那份", async () => {
     await caller().tabConfigSave({ config: { console: "shared" } });
     const res = await caller().tabConfigReset();
-    expect(res.config.console).toBe("independent");
+    expect(res.config["console"]).toBe("independent");
     await expect(
       fs.readFile(path.join(root, "data", "sidebar-tab-behavior.json"), "utf8"),
     ).rejects.toThrow();

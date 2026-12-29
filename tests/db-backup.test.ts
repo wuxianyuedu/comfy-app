@@ -174,7 +174,7 @@ describe("createBackup：真的备份，且验得动", () => {
     const db = new DatabaseSync(result.file, { readOnly: true, open: true });
     try {
       const rows = db.prepare("SELECT v FROM t ORDER BY id").all();
-      expect(rows.map((r) => r.v)).toEqual(["hello", "world"]);
+      expect(rows.map((r) => r["v"])).toEqual(["hello", "world"]);
     } finally {
       db.close();
     }
@@ -372,7 +372,7 @@ describe("恢复：只写标记，换文件在下次启动", () => {
     const now = new DatabaseSync(dbFile, { readOnly: true, open: true });
     try {
       const rows = now.prepare("SELECT v FROM t ORDER BY id").all();
-      expect(rows.map((r) => r.v)).toEqual(["老数据"]);
+      expect(rows.map((r) => r["v"])).toEqual(["老数据"]);
     } finally {
       now.close();
     }
@@ -383,7 +383,7 @@ describe("恢复：只写标记，换文件在下次启动", () => {
     const safetyDb = new DatabaseSync(safety!.file, { readOnly: true, open: true });
     try {
       const rows = safetyDb.prepare("SELECT v FROM t ORDER BY id").all();
-      expect(rows.map((r) => r.v)).toEqual(["老数据", "备份之后的改动"]);
+      expect(rows.map((r) => r["v"])).toEqual(["老数据", "备份之后的改动"]);
     } finally {
       safetyDb.close();
     }
@@ -527,7 +527,7 @@ describe("恢复：只写标记，换文件在下次启动", () => {
         db
           .prepare("SELECT v FROM t")
           .all()
-          .map((r) => r.v),
+          .map((r) => r["v"]),
       ).toEqual(["只有备份里有"]);
     } finally {
       db.close();

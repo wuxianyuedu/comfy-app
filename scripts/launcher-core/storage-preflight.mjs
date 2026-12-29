@@ -124,7 +124,7 @@ export function storageFailureMessage(reason, root) {
  * @returns {{ raw: string, file: string, networkPath: boolean }}
  */
 function databaseLocationForPreflight(appRoot, env) {
-  let raw = typeof env.DATABASE_URL === "string" ? env.DATABASE_URL.trim() : "";
+  let raw = typeof env["DATABASE_URL"] === "string" ? env["DATABASE_URL"].trim() : "";
   if (raw === "") {
     try {
       const parsed = parseEnvFile(fs.readFileSync(path.join(appRoot, ".env"), "utf8"));

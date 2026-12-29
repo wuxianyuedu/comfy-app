@@ -231,16 +231,16 @@ export function createShipResultSink(io = {}) {
           /* 缺读数那一格由上游念「取不到」；落盘不把占位当成正经身份。 */
           const read = (/** @type {string | undefined} */ v) =>
             v && !PLACEHOLDERS.has(v) ? v : null;
-          result.branch = read(identity.branch);
-          result.headSha = read(identity.sha);
-          result.repo = read(identity.repo);
+          result.branch = read(identity["branch"]);
+          result.headSha = read(identity["sha"]);
+          result.repo = read(identity["repo"]);
         }
       }
       if (text.startsWith(STAGE_PREFIX)) {
         result.stages.push(text.slice(STAGE_PREFIX.length));
         pushStageEvent(text.slice(STAGE_PREFIX.length));
       }
-      const pr = PR_RE.exec(text)?.groups?.pr;
+      const pr = PR_RE.exec(text)?.groups?.["pr"];
       if (pr) {
         result.pr = Number(pr);
       }

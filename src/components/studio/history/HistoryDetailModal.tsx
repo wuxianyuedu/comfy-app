@@ -1,11 +1,9 @@
 import { useMemo } from "react";
-
 import { HistoryProductsSection } from "./HistoryProductsSection";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { Skeleton } from "~/components/ui/skeleton";
 import { fetchTaskWorkflow, revealTaskFolder } from "~/lib/history-detail-actions";
 import { isPlainRecord } from "~/lib/is-record";
-
 import {
   deriveReferenceImages,
   deriveTaskOrigin,
@@ -106,7 +104,9 @@ export const HistoryDetailModal = ({
    *  其余（null / 旧数据 / 非字符串）都按「磁盘回退快照」显示。 */
   const snapshot = current?.workflowSnapshot;
   const snapSource =
-    isPlainRecord(snapshot) && typeof snapshot.source === "string" ? snapshot.source : undefined;
+    isPlainRecord(snapshot) && typeof snapshot["source"] === "string"
+      ? snapshot["source"]
+      : undefined;
   const sourceLabel =
     snapSource === "backfill"
       ? "历史记录回填快照"

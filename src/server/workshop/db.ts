@@ -29,7 +29,7 @@ function resolveDbPath(url: string): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), raw || DEFAULT_DB_FILE);
 }
 
-const dbUrl = process.env.DATABASE_URL ?? "file:./db.sqlite";
+const dbUrl = process.env["DATABASE_URL"] ?? "file:./db.sqlite";
 /* 连接与实例都挂 globalThis 单例：热重载会重新执行本模块，
  * 无缓存时每次都新开一个 DatabaseSync 连接（旧连接无人关闭，句柄与内存
  * 单调增长，Windows 上还会锁住 db.sqlite）。 */

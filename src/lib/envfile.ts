@@ -32,8 +32,8 @@ export function readEnvVar(key: string): string | null {
       const match = /^\s*(?<key>[\w.-]+)\s*=\s*(?<value>.*?)\s*$/.exec(line);
 
       const groups = match?.groups;
-      if (groups?.key === key && groups.value !== undefined) {
-        let value = groups.value;
+      if (groups?.["key"] === key && groups["value"] !== undefined) {
+        let value = groups["value"];
 
         if (
           (value.startsWith('"') && value.endsWith('"')) ||

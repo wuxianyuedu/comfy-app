@@ -239,7 +239,7 @@ describe("daily-attendance：出勤结论跟着读数走", () => {
       listed("new", "crontab: 0 0 * * *", RECENT),
       listed("pr", "pull_request", "2026-10-23T01:00:00.000Z"),
     ]);
-    expect(isRecord(picked) ? picked.sn : undefined).toBe("new");
+    expect(isRecord(picked) ? picked["sn"] : undefined).toBe("new");
   });
 });
 
@@ -363,7 +363,7 @@ describe("daily-attendance：两条定时档交错时，判的是每日那一档
      * 而它是平台列表原样（`unknown`）—— 先过对象守卫收窄，再读 `sn`，不用类型断言。 */
     expect(asOwn.found).toBe(true);
     const ownBuild: unknown = asOwn.found ? asOwn.build : null;
-    expect(isRecord(ownBuild) ? ownBuild.sn : "").toBe("cnb-uuu-1k672u3j6");
+    expect(isRecord(ownBuild) ? ownBuild["sn"] : "").toBe("cnb-uuu-1k672u3j6");
     const asDaily = pickDailySubject({ builds, details });
     expect(asDaily.found).toBe(false);
     /* `strays` 两支都有，所以它不需要判别就能读 —— 这一句才是「让开了而不是没收到」。 */
@@ -442,7 +442,7 @@ describe("daily-attendance：命令行那一跳", () => {
     });
     expect(detailFile.code, detailFile.out).toBe(CODE.PRESENT);
     const payload: unknown = JSON.parse(detailFile.out);
-    expect(isRecord(payload) ? payload.verdict : undefined).toBe("present");
+    expect(isRecord(payload) ? payload["verdict"] : undefined).toBe("present");
 
     /* **真**那份 `get-build-status -v` 只有 `status` + `pipelinesStatus`（实测），
      * 认不出它是哪一类派发、也认不出它是什么时候落的 ⇒ 必须落到「未校验」，

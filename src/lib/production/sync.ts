@@ -196,11 +196,11 @@ export function applyShotGeneration(
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    const rev = typeof raw.rev === "number" && Number.isFinite(raw.rev) ? raw.rev : 0;
+    const rev = typeof raw["rev"] === "number" && Number.isFinite(raw["rev"]) ? raw["rev"] : 0;
     return {
       ...raw,
       imageUrl: undefined,
@@ -222,11 +222,11 @@ export function applyShotLipSync(
 ): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    if (raw.lipSync === mode) {
+    if (raw["lipSync"] === mode) {
       return raw;
     }
     return { ...raw, lipSync: mode };
@@ -245,7 +245,7 @@ export function applyReprompt(
 ): Array<unknown> {
   let hit = false;
   const withPrompt = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;

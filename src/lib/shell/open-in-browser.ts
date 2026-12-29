@@ -38,7 +38,7 @@ export async function openUrlInBrowser(url: string): Promise<{ detail: string; o
   const platform = process.platform;
   const cmd =
     platform === "win32"
-      ? (process.env.ComSpec ?? "cmd.exe")
+      ? (process.env["ComSpec"] ?? "cmd.exe")
       : platform === "darwin"
         ? "open"
         : "xdg-open";

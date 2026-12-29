@@ -86,7 +86,7 @@ export function useHistoryListQuery(args: {
       return countByStatus(tasks);
     }
     const base = serverStatusCounts ?? countByStatus(tasks);
-    return { ALL: total ?? base.ALL ?? 0, ...base };
+    return { ALL: total ?? base["ALL"] ?? 0, ...base };
   }, [filters.mediaFilter, serverStatusCounts, tasks, total]);
   /* 已拉取的行全部可见（分页走服务端 cursor）；「还有没有下一页」由
    * 服务端的 hasMore 回答——media 过滤的 400 行截断也因此对调用方可见。 */

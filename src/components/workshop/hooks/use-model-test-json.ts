@@ -1,5 +1,4 @@
 "use client";
-
 // ── 测试模型 · JSON 输入模式的解析与应用（ISSUE #4769 / #5710）──────────────
 // 历史页「复制去重投」复制的载荷（{ mode, inputs }）在这里解析并写回当前格
 // 表单值；错误文案走 errorMessage 的 fallback 档（动作名作兜底，不手拼前缀）。
@@ -7,9 +6,7 @@
 // 模式不支持 / 类型不符 / 空值）；只丢一部分时默认**不应用**，由视图让用户
 // 确认后再按已识别参数继续，不静默拿不完整参数生成。
 // 从 useModelTest 拆出（§12.13：主 hook 越过函数长度硬闸）。
-
 import { useCallback, useMemo } from "react";
-
 import { isRecord } from "~/lib/is-record";
 import { errorMessage } from "~/lib/error-message";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
@@ -109,7 +106,7 @@ export function useApplyJsonValues(args: {
         patchSession(activeKeyRef.current, { error: text });
         return { error: text, issues: [], ok: false };
       }
-      const rawInputs: unknown = parsed.inputs;
+      const rawInputs: unknown = parsed["inputs"];
       if (!isRecord(rawInputs)) {
         const text = "JSON 缺少 inputs 对象（历史「复制去重投」的载荷形状是 { mode, inputs }）";
         patchSession(activeKeyRef.current, { error: text });

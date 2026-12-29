@@ -222,7 +222,7 @@ function installFakeChild() {
       kill: vi.fn(),
     };
     setTimeout(() => {
-      for (const cb of handlers.spawn ?? []) {
+      for (const cb of handlers["spawn"] ?? []) {
         cb();
       }
     }, 0);

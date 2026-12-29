@@ -7,7 +7,6 @@
 // 这里不 mock 本模块，直接 mock 全局 fetch（prepareLocalInputImage 的传输层），
 // 上传解析逻辑保持真实执行。
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import {
   apiGenerateImage,
   apiPollVideo,
@@ -20,7 +19,6 @@ import {
 import { buildShotReferenceInput } from "./reference-roles";
 import type { Character, Shot } from "./types";
 import { isRecord } from "~/lib/is-record";
-
 /* fetchWorkshopWorkflows 的 workflow.list 读数（#4119 回归）：现役形状是
  * { workflows, localPending, localRoots }，历史形状是裸数组。 */
 let vanillaListResult: unknown;
@@ -40,7 +38,6 @@ vi.mock("~/trpc/vanilla", () => ({
     },
   },
 }));
-
 function makeCharacter(id: string, portraitUrl?: string): Character {
   return {
     id,
@@ -66,7 +63,7 @@ function mockPrepare(prefix: string, failUrls: ReadonlySet<string> = new Set()) 
   const mock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof init?.body === "string" ? init.body : "{}";
     const parsed: unknown = JSON.parse(raw);
-    const image = isRecord(parsed) && typeof parsed.image === "string" ? parsed.image : "";
+    const image = isRecord(parsed) && typeof parsed["image"] === "string" ? parsed["image"] : "";
     if (failUrls.has(image)) {
       return Promise.resolve(
         new Response(JSON.stringify({ error: "上传失败" }), {
@@ -244,14 +241,14 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
     const mock = stubRelay({ url: "https://cdn/x.png" });
     const url = await apiGenerateImage({ prompt: "p", seed: 42 });
     expect(url).toBe("https://cdn/x.png");
-    expect(relayBodyOf(mock).seed).toBe(42);
+    expect(relayBodyOf(mock)["seed"]).toBe(42);
   });
 
   it("视频提交同样透传 seed（ISSUE #3783：客户端组装不得剥掉）", async () => {
     const mock = stubRelay({ remoteTaskId: "t-1" });
     const result = await apiSubmitVideo({ prompt: "p", seed: 42 });
     expect(result.remoteTaskId).toBe("t-1");
-    expect(relayBodyOf(mock).seed).toBe(42);
+    expect(relayBodyOf(mock)["seed"]).toBe(42);
   });
 
   it("onDebug：成功响应里的 debug 读数逐批上抛", async () => {
@@ -303,7 +300,7 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
     const mock = stubRelay({ remoteTaskId: "t-1", debug: [row] });
     const seen: Array<unknown> = [];
     await apiSubmitVideo({ prompt: "p" }, { onDebug: (rows) => seen.push(...rows) });
-    expect(relayBodyOf(mock).debug).toBe(true);
+    expect(relayBodyOf(mock)["debug"]).toBe(true);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ phase: "video-submit", status: 200 });
   });
@@ -317,7 +314,7 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
       model: "m",
       onDebug: (rows) => seen.push(...rows),
     });
-    expect(relayBodyOf(mock).debug).toBe(true);
+    expect(relayBodyOf(mock)["debug"]).toBe(true);
     expect(seen).toHaveLength(0);
   });
 });

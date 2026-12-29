@@ -37,29 +37,29 @@ function isEntry(value: unknown): value is Entry {
     return false;
   }
   const executorOk =
-    isRecord(value.executor) &&
-    typeof value.executor.kind === "string" &&
-    (value.executor.label === undefined || typeof value.executor.label === "string") &&
-    (value.executor.test === undefined || typeof value.executor.test === "string");
+    isRecord(value["executor"]) &&
+    typeof value["executor"]["kind"] === "string" &&
+    (value["executor"]["label"] === undefined || typeof value["executor"]["label"] === "string") &&
+    (value["executor"]["test"] === undefined || typeof value["executor"]["test"] === "string");
   const stringArrayOk = (v: unknown): v is Array<string> =>
     isUnknownArray(v) && v.every((s) => typeof s === "string");
   return (
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.section === "string" &&
-    typeof value.reader === "string" &&
-    stringArrayOk(value.paths) &&
-    isRecord(value.baseline) &&
-    Object.values(value.baseline).every((n) => typeof n === "number") &&
+    typeof value["id"] === "string" &&
+    typeof value["name"] === "string" &&
+    typeof value["section"] === "string" &&
+    typeof value["reader"] === "string" &&
+    stringArrayOk(value["paths"]) &&
+    isRecord(value["baseline"]) &&
+    Object.values(value["baseline"]).every((n) => typeof n === "number") &&
     executorOk &&
-    (value.markers === undefined || stringArrayOk(value.markers)) &&
-    (value.verifiedSurfaces === undefined || stringArrayOk(value.verifiedSurfaces))
+    (value["markers"] === undefined || stringArrayOk(value["markers"])) &&
+    (value["verifiedSurfaces"] === undefined || stringArrayOk(value["verifiedSurfaces"]))
   );
 }
 
 /** 台账的消费形状守卫（B5 清档）。 */
 function isLedger(value: unknown): value is Ledger {
-  return isRecord(value) && isUnknownArray(value.entries) && value.entries.every(isEntry);
+  return isRecord(value) && isUnknownArray(value["entries"]) && value["entries"].every(isEntry);
 }
 
 /** `--update` 落盘结果的消费形状守卫（B5 清账）：只取 entries[].baseline 这一面。 */
@@ -68,12 +68,12 @@ function isBaselineLedger(value: unknown): value is {
 } {
   return (
     isRecord(value) &&
-    isUnknownArray(value.entries) &&
-    value.entries.every(
+    isUnknownArray(value["entries"]) &&
+    value["entries"].every(
       (e) =>
         isRecord(e) &&
-        isRecord(e.baseline) &&
-        Object.values(e.baseline).every((n) => typeof n === "number"),
+        isRecord(e["baseline"]) &&
+        Object.values(e["baseline"]).every((n) => typeof n === "number"),
     )
   );
 }
@@ -95,9 +95,9 @@ function isReaders(value: unknown): value is {
 } {
   return (
     isRecord(value) &&
-    isUnknownArray(value.carriers) &&
-    value.carriers.every(
-      (c) => isRecord(c) && typeof c.id === "string" && typeof c.reader === "string",
+    isUnknownArray(value["carriers"]) &&
+    value["carriers"].every(
+      (c) => isRecord(c) && typeof c["id"] === "string" && typeof c["reader"] === "string",
     )
   );
 }

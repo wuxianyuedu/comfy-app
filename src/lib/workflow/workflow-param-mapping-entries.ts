@@ -3,7 +3,6 @@
  * 从服务端富化的 `workflowIO` + 模式契约构建条目清单，并把历史键（老版本的
  * entryId）读回成现行条目。纯派生：只读入参，不碰 IO。
  */
-
 import {
   exposedClassOf,
   exposedParamDisplayLabel,
@@ -19,7 +18,6 @@ import {
   pinFamily,
   sizeSubLabel,
 } from "./workflow-param-classes";
-
 /** 分类键的运行时判据（契约 / 持久化来的字符串可能是历史遗留的未知值）。 */
 function isParamClass(value: string): value is ParamClass {
   return Object.hasOwn(CLASS_FAMILY, value);

@@ -25,10 +25,10 @@ import { GET } from "./route";
 
 /** 只有 `{ error: { code, message } }` 这一种形状才继续；否则直接让用例失败。 */
 function errorOf(body: unknown): { code: string; message: string } {
-  if (!isRecord(body) || !isRecord(body.error)) {
+  if (!isRecord(body) || !isRecord(body["error"])) {
     throw new Error("响应体缺少 error 对象");
   }
-  const { code, message } = body.error;
+  const { code, message } = body["error"];
   if (typeof code !== "string" || typeof message !== "string") {
     throw new Error("error.code / error.message 不是字符串");
   }

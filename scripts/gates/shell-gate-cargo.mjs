@@ -93,7 +93,7 @@ export function findCargoLookup({ env = process.env, home = os.homedir() } = {})
   /* 取证那一行要念**原始值**，不是解出来的绝对路径：跨平台的值（Linux 上跑门禁、
    * 而 `CARGO_HOME` 是 Windows 形态）会被 `path.resolve` 解成 `<cwd>/G:\.cargo`，
    * 那一行就与平台上真正配着的值对不上了 —— 判据（「不在」）不变，读的人却会走错路。 */
-  const cargoHomeRaw = (env.CARGO_HOME ?? "").trim().replace(/^"(?<value>.*)"$/, "$<value>");
+  const cargoHomeRaw = (env["CARGO_HOME"] ?? "").trim().replace(/^"(?<value>.*)"$/, "$<value>");
   const cargoHome = cargoHomeValue(env);
   if (cargoHome) {
     candidates.push({
@@ -246,7 +246,7 @@ export function findCargo(deps) {
  * @returns {string | null}
  */
 export function cargoHomeValue(env) {
-  const raw = (env.CARGO_HOME ?? "")
+  const raw = (env["CARGO_HOME"] ?? "")
     .trim()
     .replace(/^"(?<value>.*)"$/, "$<value>")
     .trim();
@@ -323,7 +323,7 @@ export function cargoBinHomes({ env, home }) {
  * @returns {string | null} 绝对路径，或 `null`
  */
 export function rustupCargoHomeValue({ env = process.env, home = os.homedir() } = {}) {
-  const rustupHomeRaw = (env.RUSTUP_HOME ?? "")
+  const rustupHomeRaw = (env["RUSTUP_HOME"] ?? "")
     .trim()
     .replace(/^"(?<value>.*)"$/, "$<value>")
     .trim();

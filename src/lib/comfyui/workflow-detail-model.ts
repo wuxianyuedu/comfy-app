@@ -106,16 +106,16 @@ export type WorkflowDetailFull = {
 function isWorkflowDetailFull(value: unknown): value is WorkflowDetailFull {
   return (
     isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.taskType === "string" &&
-    typeof value.format === "string" &&
-    isRecord(value.graph) &&
-    Array.isArray(value.nodes) &&
-    Array.isArray(value.groups) &&
-    Array.isArray(value.notes) &&
-    Array.isArray(value.rawNodes) &&
-    (value.positions === null || isRecord(value.positions))
+    typeof value["id"] === "string" &&
+    typeof value["name"] === "string" &&
+    typeof value["taskType"] === "string" &&
+    typeof value["format"] === "string" &&
+    isRecord(value["graph"]) &&
+    Array.isArray(value["nodes"]) &&
+    Array.isArray(value["groups"]) &&
+    Array.isArray(value["notes"]) &&
+    Array.isArray(value["rawNodes"]) &&
+    (value["positions"] === null || isRecord(value["positions"]))
   );
 }
 

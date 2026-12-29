@@ -139,7 +139,7 @@ export function typedocConfig(root = ROOT) {
  * @returns {string}
  */
 export function typedocTsconfigPath(root = ROOT) {
-  const configured = typedocConfig(root).tsconfig;
+  const configured = typedocConfig(root)["tsconfig"];
   return typeof configured === "string" && configured !== "" ? configured : DEFAULT_TSCONFIG;
 }
 
@@ -180,7 +180,7 @@ export function gitTrackedFiles(root = ROOT) {
  */
 function rootExtensions(raw, options) {
   const exts = new Set();
-  const includes = Array.isArray(raw.include) ? raw.include : [];
+  const includes = Array.isArray(raw["include"]) ? raw["include"] : [];
   for (const entry of includes) {
     if (typeof entry !== "string") {
       continue;

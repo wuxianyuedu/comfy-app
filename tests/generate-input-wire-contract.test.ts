@@ -100,8 +100,8 @@ async function submitCanvas(over: Partial<CanvasNodeData> = {}) {
  *  的键在文本里根本不存在 —— 拿进程内那个对象测，测的是「写进去什么就读出什么」
  *  这句废话，而不是线上那份形状）。 */
 function storedParams(taskId: string): unknown {
-  const row = tdb.$tables.tasks.find((task) => task.id === taskId);
-  return throughJsonWire<unknown>(row?.params);
+  const row = tdb.$tables.tasks.find((task) => task["id"] === taskId);
+  return throughJsonWire<unknown>(row?.["params"]);
 }
 
 beforeEach(() => {
@@ -125,11 +125,11 @@ describe("画布载荷 ⇄ generate 的入参判据", () => {
     expect(generateInputSchema.safeParse(input).success).toBe(true);
 
     const stored = throughJsonWire<Record<string, unknown>>(storedParams(res.taskId));
-    expect(stored.workflow).toBe(WORKFLOW_ID);
-    expect(stored.inputImage).toBe("up.png");
-    expect(stored.projectId).toBe("proj-1");
-    expect(stored.referenceImages).toEqual(["up.png"]);
-    expect(stored.workflowInputs).toEqual([
+    expect(stored["workflow"]).toBe(WORKFLOW_ID);
+    expect(stored["inputImage"]).toBe("up.png");
+    expect(stored["projectId"]).toBe("proj-1");
+    expect(stored["referenceImages"]).toEqual(["up.png"]);
+    expect(stored["workflowInputs"]).toEqual([
       { nodeId: "1", name: "text", value: "一只猫" },
       { nodeId: "1", name: "seed", value: 7 },
       /* 种子的「生成后控制」必须并进同一数组：单独下发会被入参判据剥掉，
@@ -142,7 +142,9 @@ describe("画布载荷 ⇄ generate 的入参判据", () => {
   it("缺必填 `workflow`：router 与客户端预检按同一份 schema 同拒", async () => {
     /* 画布上「还没选工作流」时 `runGenerate` 自己会先拦一句，但那是**界面**的 guard；
      * 撤掉它这条通路不能裸奔 —— 拒的信号必须来自 schema，而不是来自 guard。 */
-    const input = canvasPayload({ workflowId: undefined });
+    const node = canvasNode();
+    delete node.workflowId;
+    const input = buildCanvasGeneratePayload({ d: node, wfIO: WF_IO, projectId: "proj-1" });
     expect(input.workflow).toBe("");
     expect(generateInputSchema.safeParse(input).success).toBe(false);
     /* 逐维比而不是 `toEqual({ok:false, message: expect.stringContaining(…)})`：
@@ -170,7 +172,7 @@ describe("画布载荷 ⇄ generate 的入参判据", () => {
     const again = await createCaller(makeCtx()).generate(parsed.input);
     expect(typeof again.taskId).toBe("string");
     /* 两次的载荷只差归属之外的部分：幂等判的是「同形状再过一次」，不是「大概能过」。 */
-    expect(throughJsonWire<Record<string, unknown>>(storedParams(again.taskId)).workflow).toBe(
+    expect(throughJsonWire<Record<string, unknown>>(storedParams(again.taskId))["workflow"]).toBe(
       WORKFLOW_ID,
     );
   });
@@ -184,9 +186,9 @@ describe("画布载荷 ⇄ generate 的入参判据", () => {
       parentId: "task-old",
     };
     const res = await createCaller(makeCtx()).generate(input);
-    const row = tdb.$tables.tasks.find((task) => task.id === res.taskId)!;
-    expect(row.parentId).toBe("task-old");
-    expect(row.shotId ?? null).toBeNull();
+    const row = tdb.$tables.tasks.find((task) => task["id"] === res.taskId)!;
+    expect(row["parentId"]).toBe("task-old");
+    expect(row["shotId"] ?? null).toBeNull();
   });
 
   it("旧形状被拒时给的是能读的中文，不是 zod 的英文原文", () => {

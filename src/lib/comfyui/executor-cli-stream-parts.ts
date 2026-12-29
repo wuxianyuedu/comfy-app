@@ -12,24 +12,23 @@ export function translateWorkflowUnknownNodesError(env: unknown): string | null 
   if (!isRecord(env)) {
     return null;
   }
-  const err = env.error;
+  const err = env["error"];
   if (!isRecord(err)) {
     return null;
   }
-  if (err.code !== "workflow_unknown_nodes") {
+  if (err["code"] !== "workflow_unknown_nodes") {
     return null;
   }
-  const details = err.details;
-  const rawList: unknown = isRecord(details) ? details.errors : undefined;
+  const details = err["details"];
+  const rawList: unknown = isRecord(details) ? details["errors"] : undefined;
   if (Array.isArray(rawList) && rawList.length > 0) {
     const list: Array<unknown> = rawList;
     const lines = list.slice(0, 12).map((raw) => {
       const e: Record<string, unknown> = isRecord(raw) ? raw : {};
-      const node = typeof e.node_id === "string" ? `节点 ${e.node_id}` : "某节点";
-      const field = typeof e.field === "string" ? ` 的「${e.field}」输入` : "";
-      const hint =
-        typeof e.hint === "string" ? e.hint : typeof e.message === "string" ? e.message : "";
-      const codeStr = typeof e.code === "string" ? e.code : "";
+      const node = typeof e["node_id"] === "string" ? `节点 ${e["node_id"]}` : "某节点";
+      const field = typeof e["field"] === "string" ? ` 的「${e["field"]}」输入` : "";
+      const hint = [e["hint"], e["message"]].find((x) => typeof x === "string") ?? "";
+      const codeStr = typeof e["code"] === "string" ? e["code"] : "";
       const tail =
         /autogrow/i.test(codeStr) || /autogrow/i.test(hint)
           ? "（autogrow 类型需逐根连线：images.image_1、images.image_2……）"
@@ -39,6 +38,6 @@ export function translateWorkflowUnknownNodesError(env: unknown): string | null 
     const more = list.length > 12 ? `\n  …还有 ${list.length - 12} 处` : "";
     return `工作流校验未通过（comfy-cli 对照服务端校验），请修正后重新执行：\n${lines.join("\n")}${more}`;
   }
-  const message = typeof err.message === "string" ? err.message : "未知校验错误";
+  const message = typeof err["message"] === "string" ? err["message"] : "未知校验错误";
   return `工作流校验未通过（comfy-cli 对照服务端校验）：${message}`;
 }

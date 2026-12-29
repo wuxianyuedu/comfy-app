@@ -1,5 +1,4 @@
 "use client";
-
 import { useCallback } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { withTimeout } from "~/lib/with-timeout";
@@ -16,7 +15,6 @@ import {
 function hasSubgraphUid(subgraphUid: string | undefined): subgraphUid is string {
   return subgraphUid !== undefined && subgraphUid !== "";
 }
-
 function detailCacheKey(
   workflowId: string,
   subgraphUid: string | undefined,
@@ -26,7 +24,6 @@ function detailCacheKey(
     ? `${CACHE_KEY_PREFIX}${workflowId}|subgraph:${subgraphUid}|host:${hostId}`
     : `${CACHE_KEY_PREFIX}${workflowId}`;
 }
-
 async function queryWorkflowDetail({
   bust,
   hostId,

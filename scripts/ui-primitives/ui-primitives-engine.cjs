@@ -202,7 +202,7 @@ function countHostTitle(/** @type {string} */ text) {
   const re = /<(?<tag>[a-z][a-z0-9-]*)(?=[\s/>])/g;
   let m;
   while ((m = re.exec(t)) !== null) {
-    const tag = m.groups?.tag;
+    const tag = m.groups?.["tag"];
     if (tag === "title" || tag === "iframe" || tag === "object" || tag === "embed") {
       continue;
     }
@@ -447,7 +447,7 @@ function hasDirectDataIcon(/** @type {string} */ text, /** @type {number} */ sta
   let depth = 1;
   let m;
   while ((m = re.exec(text)) !== null) {
-    if (m.groups?.closing === "/") {
+    if (m.groups?.["closing"] === "/") {
       depth--;
       if (depth <= 0) {
         return false;

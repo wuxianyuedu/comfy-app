@@ -7,11 +7,11 @@ export function setActiveMark(
   prevIndex: number,
 ): HTMLElement | null {
   if (prevIndex >= 0 && prevIndex < marks.length && prevIndex !== activeIndex) {
-    delete marks[prevIndex]?.dataset.jvActiveHit;
+    delete marks[prevIndex]?.dataset["jvActiveHit"];
   }
   const active = marks[activeIndex] ?? null;
   if (active) {
-    active.dataset.jvActiveHit = "true";
+    active.dataset["jvActiveHit"] = "true";
   }
   return active;
 }

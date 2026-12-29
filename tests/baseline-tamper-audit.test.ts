@@ -226,7 +226,7 @@ describe("基线/台账 JSON 手改抬数归属核实", () => {
         problems.push(`${entry.file} 不在盘`);
       }
       if (entry.kind === "self-test") {
-        const match = /^(?<file>[^:]+)/.exec(entry.evidence)?.groups?.file;
+        const match = /^(?<file>[^:]+)/.exec(entry.evidence)?.groups?.["file"];
         if (!match || !existsSync(path.join(ROOT, match))) {
           problems.push(`${entry.file} 的 self-test 用例不在盘：${entry.evidence}`);
         }

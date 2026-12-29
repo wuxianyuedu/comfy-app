@@ -19,13 +19,13 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");

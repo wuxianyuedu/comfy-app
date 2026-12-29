@@ -61,7 +61,7 @@ const banned = new Set(vocabulary.flatMap((row) => row.banned));
 /** 取 `export const <名字> = "<字面量>"` 的值。 */
 function exportedLabel(name: string): string {
   const matched = new RegExp(`export const ${name} = "(?<value>[^"]+)"`, "u").exec(code);
-  const label = matched?.groups?.value;
+  const label = matched?.groups?.["value"];
   if (!label) {
     throw new Error(`${ANCHORS_FILE} 里应当有 export const ${name} = "…"`);
   }
@@ -74,7 +74,7 @@ function selectorLiterals(): Array<string> {
     ...code.matchAll(/(?:name|hasText):\s*"(?<label>[^"]+)"/gu),
     ...code.matchAll(/getByText\(\s*"(?<label>[^"]+)"/gu),
   ];
-  return found.flatMap((match) => (match.groups?.label ? [match.groups.label] : []));
+  return found.flatMap((match) => (match.groups?.["label"] ? [match.groups["label"]] : []));
 }
 
 describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {

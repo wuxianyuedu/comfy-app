@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useMemo } from "react";
-
 import { PortHandle, portChipStyle } from "~/components/studio/workflow-form/WorkflowPortHandle";
 import { DARK_PALETTE_BASE } from "~/components/studio/canvas/workflow-node-palette";
 import { StorybookFlowCanvas, canvasScene, withNodeType } from "../../../../.storybook/flow-canvas";
-
 /** 画布端点（PortHandle）story —— 第二层注入（React Flow）的核心现场。它内部 useNodeId()，
  * 拿不到宿主 id 时 <Handle> 直接抛 error#010，故「假 provider」不是出路：真 <ReactFlow> 里长出的
  * 端点几何（骑跨卡片边框、圆心锁在子行中线）才是要看的东西；注入层 .storybook/flow-canvas.tsx 给真画布。
@@ -21,11 +19,8 @@ const meta = {
   },
   parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof PortHandle>;
-
 export default meta;
-
 type Story = StoryObj<typeof meta>;
-
 /**
  * 端口行用的类型（ComfyUI 的真类型名 —— `normalizeTypeChip()` 只认那几个，
  * 自造的词会落到「未知类型」那一档、看不出差别）。
@@ -41,7 +36,6 @@ const PORT_ROWS: Array<{ dir: "in" | "out"; id: string; type?: string }> = [
   { id: "9:enabled", dir: "out", type: "BOOLEAN" },
   { id: "9:custom", dir: "out", type: "IMAGEUPLOAD" },
 ];
-
 /**
  * 一行端点。内边距在行上、不在卡片上（与 OutputRowPort / 画布节点同一份几何）：
  * 行 relative、内容 px-3.5，于是 left/right: -6 的端点正好骑在卡片边框上；
@@ -70,7 +64,6 @@ const PortRow = ({
     </div>
   );
 };
-
 /** 真节点渲染器：从 nodeTypes 进画布，故 useNodeId() 拿得到宿主 id、Handle 走真分支；只放端点列。
  * handle id 是 React Flow 找锚点的唯一凭据：找不到会静默丢弃整条边（不报错、画布只是少几条线）。
  * 真画布两套口径：输出端 `out:${outName}`（OUTPUT_PORT_HANDLE_PREFIX），输入端 `ioKey`（端口名本身）。
@@ -177,7 +170,6 @@ const PortDemoNode = () => {
     </div>
   );
 };
-
 const NODE_TYPES = { story: PortDemoNode };
 
 /** 真画布里的端点：`useNodeId()` 拿到宿主 id，`<Handle>` 真渲染（能连线的那一档）。

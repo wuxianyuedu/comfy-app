@@ -239,12 +239,12 @@ export function checkDatabase(root, probe) {
  * @returns {{ exists: boolean, tables: string, fresh: {state: string, detail: string}, files: number, applied: number | null }}
  */
 export function realDatabaseProbe(root, env = process.env) {
-  const file = resolveSqlitePath(root, env.DATABASE_URL);
+  const file = resolveSqlitePath(root, env["DATABASE_URL"]);
   const exists = fs.existsSync(file);
   return {
     exists,
-    tables: probeSchemaSync(root, env.DATABASE_URL),
-    fresh: probeSchemaFresh(root, env.DATABASE_URL),
+    tables: probeSchemaSync(root, env["DATABASE_URL"]),
+    fresh: probeSchemaFresh(root, env["DATABASE_URL"]),
     files: migrationFiles(root).length,
     applied: appliedMigrations(root),
   };

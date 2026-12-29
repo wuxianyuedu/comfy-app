@@ -39,11 +39,11 @@ export function selectionCandidatesOf(library: unknown, limit = 8): Array<Select
     const rec = asRecord(item);
     if (
       rec !== null &&
-      typeof rec.id === "string" &&
-      rec.id !== "" &&
-      typeof rec.name === "string"
+      typeof rec["id"] === "string" &&
+      rec["id"] !== "" &&
+      typeof rec["name"] === "string"
     ) {
-      candidates.push({ id: rec.id, name: rec.name });
+      candidates.push({ id: rec["id"], name: rec["name"] });
       if (candidates.length >= limit) {
         break;
       }

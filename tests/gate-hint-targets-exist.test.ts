@@ -39,7 +39,7 @@ export function stripComments(text: string): string {
 export function quotedRepoPaths(text: string): Array<string> {
   const out = new Set<string>();
   for (const m of stripComments(text).matchAll(PATH_RE)) {
-    const p = m.groups?.path;
+    const p = m.groups?.["path"];
     if (p !== undefined && p !== "") {
       out.add(p);
     }
@@ -65,7 +65,7 @@ function gateScripts(): Array<string> {
     /* 只认相对说明符：`./x.cjs`（同目录）与 `../域/x.mjs`（跨域依赖，#3930 起）。
      * 按引用方所在目录解析，与 `tests/helpers/gate-repo.ts` 的 `copyGateDeps` 同口径。 */
     for (const m of src.matchAll(/require\(\s*"(?<spec>\.{1,2}\/[\w./-]+\.cjs)"\s*\)/g)) {
-      const spec = m.groups?.spec ?? "";
+      const spec = m.groups?.["spec"] ?? "";
       if (!spec) {
         continue;
       }

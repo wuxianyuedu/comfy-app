@@ -20,10 +20,10 @@ export async function fetchRawCli(taskId: string): Promise<Array<string>> {
       return [];
     }
     const data: unknown = await res.json();
-    if (!isRecord(data) || !Array.isArray(data.lines)) {
+    if (!isRecord(data) || !Array.isArray(data["lines"])) {
       return [];
     }
-    return data.lines.filter((line): line is string => typeof line === "string");
+    return data["lines"].filter((line): line is string => typeof line === "string");
   } catch {
     return [];
   }

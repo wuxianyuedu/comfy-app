@@ -30,10 +30,10 @@ const RUN_FILE = `runtime-${new Date().toISOString().slice(0, 19).replaceAll(/[:
 
 /** 采集是否启用（服务端判据；与客户端 `resolvePerfCollectMode` 同一口径）。 */
 function collectEnabled(): boolean {
-  if (process.env.COMFYAPP_PERF_COLLECT === "1") {
+  if (process.env["COMFYAPP_PERF_COLLECT"] === "1") {
     return true;
   }
-  if (process.env.COMFYAPP_PERF_COLLECT === "0") {
+  if (process.env["COMFYAPP_PERF_COLLECT"] === "0") {
     return false;
   }
   return process.env.NODE_ENV !== "production";
@@ -50,10 +50,10 @@ export function sanitizeRecords(raw: unknown): Array<Record<string, unknown>> {
       continue;
     }
     const record = item;
-    if (typeof record.kind !== "string" || !KINDS.has(record.kind)) {
+    if (typeof record["kind"] !== "string" || !KINDS.has(record["kind"])) {
       continue;
     }
-    if (typeof record.at !== "number" || !Number.isFinite(record.at)) {
+    if (typeof record["at"] !== "number" || !Number.isFinite(record["at"])) {
       continue;
     }
     const line = JSON.stringify(record);
@@ -86,7 +86,7 @@ export async function POST(req: Request): Promise<Response> {
   if (isErrorResponse(body)) {
     return body;
   }
-  const records = sanitizeRecords(body.records);
+  const records = sanitizeRecords(body["records"]);
   if (records.length === 0) {
     return Response.json({ ok: true, written: 0 });
   }

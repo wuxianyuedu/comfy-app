@@ -492,7 +492,7 @@ function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
           const bare =
             text.match(/^(?:void\s+)?(?<callee>[A-Za-z_$][\w$]*)\s*\(?/) ??
             text.match(/^\(\s*\)\s*=>\s*(?:void\s+)?(?<callee>[A-Za-z_$][\w$]*)/);
-          const name = bare?.groups?.callee;
+          const name = bare?.groups?.["callee"];
           /* 门的三种合法形状（任一在场即算「有门」）：
            *   ① 元素自己或**同一 JSX 子树的祖先**里有 `pending` / `saving` 一族
            *     （`disabled={saving}` 与 `onClick={handleSave}` 常常不在同一枚元素上，

@@ -112,8 +112,8 @@ describe("codefilm / 跨集角色一致性", () => {
           timeline: {
             shots: base.timeline.shots.map((slice) => ({
               ...slice,
-              endFrame: Number(slice.endFrame) + shift,
-              startFrame: Number(slice.startFrame) + shift,
+              endFrame: Number(slice["endFrame"]) + shift,
+              startFrame: Number(slice["startFrame"]) + shift,
             })),
             totalFrames: base.timeline.totalFrames * n,
           },

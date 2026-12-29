@@ -349,7 +349,7 @@ export function checkFreshnessLedger(
         );
       }
     }
-    const at = String(rec.verifiedAt ?? "").trim();
+    const at = String(rec["verifiedAt"] ?? "").trim();
     if (at && Number.isNaN(Date.parse(at))) {
       problems.push(
         `${track.label}（${key}）的 verifiedAt（"${at}"）不是一个能解析的日期 —— ` +
@@ -358,7 +358,7 @@ export function checkFreshnessLedger(
     }
     /* 跑法必须对得上：两条账同形，抄混一次就会让「这一档被证过绿」变成一句
      * 不成立的话，而账面上看不出任何异常（都是合法的日期 + 人名 + 命令）。 */
-    const by = String(rec.trackedBy ?? "").trim();
+    const by = String(rec["trackedBy"] ?? "").trim();
     if (by !== kind) {
       problems.push(
         `${track.label}（${key}）的记录写着它由「${by || "(空)"}」跑法证出来，` +
@@ -571,7 +571,7 @@ export function freshnessTime(entry) {
   if (!isRecord(entry)) {
     return null;
   }
-  const at = String(entry.verifiedAt ?? "").trim();
+  const at = String(entry["verifiedAt"] ?? "").trim();
   const ms = Date.parse(at);
   return Number.isNaN(ms) ? null : ms;
 }

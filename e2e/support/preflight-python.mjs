@@ -143,7 +143,7 @@ export function pythonEvidence({
   /* ① 裸名字那一链（`findPython` 的语义）。Windows 上 `process.env.PATH` 是大小写不敏感的代理，而
    * `{ ...process.env }` 是普通对象、键名按 OS 写法（常是 `Path`）——「复制一份再传」会让 `env.PATH`
    * 变成 `undefined`，逐目录扫于是扫空 PATH。这一行就是那一格的读数：PATH 条目几条 / 见到的键写法。 */
-  const pathEntries = String(env.PATH ?? "")
+  const pathEntries = String(env["PATH"] ?? "")
     .split(platform === "win32" ? ";" : ":")
     .filter(Boolean);
   lines.push(

@@ -145,8 +145,8 @@ function normalizeOxlintCode(code) {
   if (!m) {
     return code;
   }
-  const plugin = m.groups?.plugin;
-  const rule = m.groups?.rule;
+  const plugin = m.groups?.["plugin"];
+  const rule = m.groups?.["rule"];
   return plugin === "eslint" ? rule : `${plugin}/${rule}`;
 }
 

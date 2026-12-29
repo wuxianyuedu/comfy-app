@@ -66,10 +66,10 @@ function coverageSection(config: unknown):
       thresholds?: Record<string, unknown>;
     }
   | undefined {
-  if (!isRecord(config) || !isRecord(config.test) || !isRecord(config.test.coverage)) {
+  if (!isRecord(config) || !isRecord(config["test"]) || !isRecord(config["test"]["coverage"])) {
     return undefined;
   }
-  return config.test.coverage;
+  return config["test"]["coverage"];
 }
 
 const coverage = coverageSection(vitestConfig);
@@ -104,7 +104,7 @@ describe("覆盖率配置的每一条都要落到真实文件", () => {
      *   · **交给 vitest 的那一份**才随开关走 —— 它决定退码。
      * 期望由当前环境自己推（不写死档位），所以 `COMFY_COVERAGE_ENFORCE=1` 那一档下
      * 这一条不假红；而「开关没接上」（默认档仍带着门槛）会被那一支 `toBe(0)` 当场抓到。 */
-    const enforce = process.env.COMFY_COVERAGE_ENFORCE === "1";
+    const enforce = process.env["COMFY_COVERAGE_ENFORCE"] === "1";
     const registered = Object.keys(COVERAGE_THRESHOLDS).length;
     expect(registered, "登记处空了 —— 门槛被连账一起摘掉，本判据从此没有对象").toBeGreaterThan(100);
     const applied = Object.keys(coverageSection(vitestConfig)?.thresholds ?? {}).length;

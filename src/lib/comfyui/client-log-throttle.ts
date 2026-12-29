@@ -5,10 +5,8 @@
  * （规范 07 §7.14：周期性的重复输出要先聚合），启动中的进度行按场次聚合。
  * 都不是状态结论、不参与任何判定 —— 运行与否由 `comfyui/status.ts` 的快照回答。
  */
-
 /** 「探测全落空」汇总行的静默期。 */
 export const COMFY_PROBE_LOG_REPEAT_MS = 60_000;
-
 /** 上一批「探测全落空」的地址清单与写入时刻：抑制同一批地址的反复刷屏。
  *
  *  背景：`resolveComfyBase()` 只在**探到实例**时才把结论写进 `resolvedBase`；
@@ -24,7 +22,6 @@ type SilentProbeGlobal = { key?: string | undefined; lastAt?: number | undefined
 declare global {
   var comfySilentProbeV1: SilentProbeGlobal | undefined;
 }
-
 const probeLog: SilentProbeGlobal = (globalThis.comfySilentProbeV1 ??= {});
 
 /** 探测链路的会话标识：只有**同一会话 + 同一批地址**才算「重复」。

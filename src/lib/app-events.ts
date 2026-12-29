@@ -149,29 +149,29 @@ export type AppEventPayload<K extends AppEventName> = AppEvents[K];
 const PAYLOAD_VALIDATORS: { [K in AppEventName]: (value: unknown) => value is AppEvents[K] } = {
   "canvas:produce": (value): value is AppEvents["canvas:produce"] =>
     isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.resultPath === "string" &&
-    (value.resultMediaType === undefined || typeof value.resultMediaType === "string"),
+    typeof value["id"] === "string" &&
+    typeof value["resultPath"] === "string" &&
+    (value["resultMediaType"] === undefined || typeof value["resultMediaType"] === "string"),
   "comfyapp:brand-logo-changed": (value): value is undefined => value === undefined,
   "comfyapp:canvas-store-changed": (value): value is AppEvents["comfyapp:canvas-store-changed"] =>
     isRecord(value) &&
-    typeof value.reason === "string" &&
+    typeof value["reason"] === "string" &&
     (
       ["delete", "delete-remote", "draft", "hydrate", "rename", "save"] as ReadonlyArray<string>
-    ).includes(value.reason) &&
-    (value.projectId === undefined || typeof value.projectId === "string"),
+    ).includes(value["reason"]) &&
+    (value["projectId"] === undefined || typeof value["projectId"] === "string"),
   "comfyapp:canvas-sync-changed": (value): value is undefined => value === undefined,
   "comfyapp:custom-nodes-updated": (value): value is undefined => value === undefined,
   "project:section": (value): value is AppEvents["project:section"] =>
     isRecord(value) &&
-    typeof value.section === "string" &&
-    (value.projectId === undefined || typeof value.projectId === "string"),
+    typeof value["section"] === "string" &&
+    (value["projectId"] === undefined || typeof value["projectId"] === "string"),
   "workspace:navigate": (value): value is AppEvents["workspace:navigate"] =>
     isRecord(value) &&
-    typeof value.view === "string" &&
-    (value.section === undefined || typeof value.section === "string"),
+    typeof value["view"] === "string" &&
+    (value["section"] === undefined || typeof value["section"] === "string"),
   "workspace:open-project": (value): value is AppEvents["workspace:open-project"] =>
-    isRecord(value) && typeof value.projectId === "string",
+    isRecord(value) && typeof value["projectId"] === "string",
 };
 
 /**

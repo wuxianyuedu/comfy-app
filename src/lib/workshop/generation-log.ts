@@ -45,23 +45,23 @@ export function normalizeGenerationLogEntry(raw: unknown): GenerationLogEntry | 
   }
   const rec = raw;
   const summary =
-    typeof rec.summary === "string" ? rec.summary.trim().slice(0, MAX_LOG_SUMMARY_CHARS) : "";
+    typeof rec["summary"] === "string" ? rec["summary"].trim().slice(0, MAX_LOG_SUMMARY_CHARS) : "";
   if (!summary) {
     return null;
   }
   const ts =
-    typeof rec.ts === "number" && Number.isFinite(rec.ts)
-      ? rec.ts
-      : typeof rec.ts === "string" && rec.ts
-        ? Date.parse(rec.ts)
+    typeof rec["ts"] === "number" && Number.isFinite(rec["ts"])
+      ? rec["ts"]
+      : typeof rec["ts"] === "string" && rec["ts"]
+        ? Date.parse(rec["ts"])
         : Number.NaN;
   const detail =
-    typeof rec.detail === "string" && rec.detail
-      ? rec.detail.slice(0, MAX_LOG_DETAIL_CHARS)
+    typeof rec["detail"] === "string" && rec["detail"]
+      ? rec["detail"].slice(0, MAX_LOG_DETAIL_CHARS)
       : undefined;
   return {
     ts: Number.isFinite(ts) ? ts : Date.now(),
-    kind: typeof rec.kind === "string" && rec.kind ? rec.kind.slice(0, 24) : "info",
+    kind: typeof rec["kind"] === "string" && rec["kind"] ? rec["kind"].slice(0, 24) : "info",
     summary,
     ...(detail === undefined ? {} : { detail }),
   };

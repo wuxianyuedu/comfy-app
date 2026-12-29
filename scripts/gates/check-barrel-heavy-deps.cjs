@@ -145,10 +145,10 @@ function staticSpecs(src) {
   for (const m of src.matchAll(
     /\b(?:import|export)\s(?!type\s)[^;=(]*?\bfrom\s*["'](?<specifier>[^"']+)["']/g,
   )) {
-    out.add(m.groups?.specifier ?? "");
+    out.add(m.groups?.["specifier"] ?? "");
   }
   for (const m of src.matchAll(/^\s*import\s*["'](?<specifier>[^"']+)["']/gm)) {
-    out.add(m.groups?.specifier ?? "");
+    out.add(m.groups?.["specifier"] ?? "");
   }
   return [...out];
 }

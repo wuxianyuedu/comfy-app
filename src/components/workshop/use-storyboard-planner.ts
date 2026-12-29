@@ -1,12 +1,10 @@
 "use client";
 /* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
-
 /**
  * StoryboardPlanner 的状态与全部业务逻辑抽离为 hook：三通道提取 + 外部导入、
  * 从剧本导入 / AI 智能拆镜 / 批量生成 / 清空、镜头字段更新与提示词重算。
  * 主组件仅负责渲染；行为与原组件内联实现逐值一致。
  */
-
 import { useState } from "react";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import type { Shot, Scene, Character, StyleRef } from "~/lib/workshop/types";
@@ -33,10 +31,8 @@ import { buildStoryboardMessages, parseStoryboard, type RawShot } from "~/lib/ll
 import { errorMessage } from "~/lib/error-message";
 import { useStoryboardExtractFlow } from "./use-storyboard-extract-flow";
 import { useStoryboardPolish } from "./use-storyboard-polish";
-
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别），由管线页传入。 */
 export type ShotProgress = Record<string, { label?: string; pct: number }>;
-
 export type Props = {
   characters: Array<Character>;
   /** 分镜「从剧本提取」会话(busy/progress/日志)已收归 controller，经 props 注入；
@@ -57,7 +53,6 @@ export type Props = {
   shots: Array<Shot>;
   styles: Array<StyleRef>;
 };
-
 /** 条目 → 既有 Shot 结构(场景/角色关联与提示词重算复用既有链路) */
 function recompute(
   shot: Shot,
@@ -76,7 +71,6 @@ function recompute(
     params: { ...shot.params, ...params },
   };
 }
-
 function scriptShots(scenes: Array<Scene>, existingCount: number, meta?: PromptMeta): Array<Shot> {
   const built: Array<Shot> = [];
   let n = existingCount;
@@ -104,7 +98,6 @@ function scriptShots(scenes: Array<Scene>, existingCount: number, meta?: PromptM
   });
   return built;
 }
-
 function applyShotPatch(shot: Shot, patch: Partial<Shot>): Shot {
   const next = { ...shot, ...patch };
   const override = nextPromptOverride(shot.promptOverridden, patch);

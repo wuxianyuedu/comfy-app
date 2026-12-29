@@ -20,16 +20,16 @@ function isChannelView(v: unknown): v is ApiChannelView {
     return false;
   }
   return (
-    typeof v.configured === "boolean" &&
-    typeof v.baseUrl === "string" &&
-    typeof v.path === "string" &&
-    typeof v.model === "string" &&
-    typeof v.hasApiKey === "boolean"
+    typeof v["configured"] === "boolean" &&
+    typeof v["baseUrl"] === "string" &&
+    typeof v["path"] === "string" &&
+    typeof v["model"] === "string" &&
+    typeof v["hasApiKey"] === "boolean"
   );
 }
 
 function isChannelsView(v: unknown): v is ApiChannelsView {
-  return isRecord(v) && isChannelView(v.image) && isChannelView(v.video);
+  return isRecord(v) && isChannelView(v["image"]) && isChannelView(v["video"]);
 }
 
 /**
@@ -67,7 +67,7 @@ export async function saveApiChannels(payload: ApiChannelSavePayload): Promise<A
   if (!res.ok) {
     throw new Error(readApiErrorMessage(data) ?? "保存失败");
   }
-  const channels = isRecord(data) ? data.channels : undefined;
+  const channels = isRecord(data) ? data["channels"] : undefined;
   if (!isChannelsView(channels)) {
     throw new Error("保存失败：服务端返回的通道配置格式不正确");
   }

@@ -73,13 +73,13 @@ const writeHeartbeat = (ageMs: number): void => {
 
 beforeEach(() => {
   hbDir = mkdtempSync(path.join(tmpdir(), "reaper-dead-host-"));
-  process.env.COMFYAPP_HOST_HEARTBEAT = hbPath();
+  process.env["COMFYAPP_HOST_HEARTBEAT"] = hbPath();
   listStaleQueued.mockClear();
   finalizeHostQueuedFailure.mockClear();
 });
 
 afterEach(() => {
-  delete process.env.COMFYAPP_HOST_HEARTBEAT;
+  delete process.env["COMFYAPP_HOST_HEARTBEAT"];
   rmSync(hbDir, { recursive: true, force: true });
   vi.restoreAllMocks();
 });

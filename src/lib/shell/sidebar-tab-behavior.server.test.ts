@@ -69,13 +69,13 @@ describe("侧栏页签行为：项目默认 + 本机覆盖", () => {
   it("覆盖逐项压过默认：没配过的那几项原样留着", async () => {
     await saveSidebarTabConfig({ console: "shared" }, root);
     const config = await loadSidebarTabConfig(root);
-    expect(config.console).toBe("shared");
-    expect(config.models).toBe(projectSidebarTabConfig().models);
+    expect(config["console"]).toBe("shared");
+    expect(config["models"]).toBe(projectSidebarTabConfig()["models"]);
   });
 
   it("保存走差集：与项目默认相同的项不落盘", async () => {
     const saved = await saveSidebarTabConfig(
-      { console: "shared", models: projectSidebarTabConfig().models ?? "independent" },
+      { console: "shared", models: projectSidebarTabConfig()["models"] ?? "independent" },
       root,
     );
     expect(saved).toEqual({ console: "shared" });

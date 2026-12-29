@@ -112,12 +112,12 @@ export function queueStatsFromCounts(
   const failedToday =
     todayCounts === undefined || todayCounts === null
       ? fallback.failedToday
-      : (todayCounts.FAILED ?? 0) + (todayCounts.TIMEOUT ?? 0);
+      : (todayCounts["FAILED"] ?? 0) + (todayCounts["TIMEOUT"] ?? 0);
   return {
     failedToday,
-    queued: statusCounts?.QUEUED ?? fallback.queued,
-    running: statusCounts?.RUNNING ?? fallback.running,
-    succeededToday: todayCounts?.SUCCEEDED ?? fallback.succeededToday,
+    queued: statusCounts?.["QUEUED"] ?? fallback.queued,
+    running: statusCounts?.["RUNNING"] ?? fallback.running,
+    succeededToday: todayCounts?.["SUCCEEDED"] ?? fallback.succeededToday,
   };
 }
 

@@ -17,7 +17,7 @@ export function channels(value: string): [number, number, number] {
   if (!m) {
     throw new Error(`期望 6 位 hex 色值，实际是 ${JSON.stringify(value)}`);
   }
-  const n = Number.parseInt(m.groups?.hex ?? "", 16);
+  const n = Number.parseInt(m.groups?.["hex"] ?? "", 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 

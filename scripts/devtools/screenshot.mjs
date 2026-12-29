@@ -245,7 +245,7 @@ export function normalizeRoute(token) {
     }
     const marker = raw.match(/\/git\/(?<rest>.*)$/i) ?? raw.match(/git[/](?<rest>.+)$/i);
     if (marker) {
-      const rest = marker.groups?.rest ?? "";
+      const rest = marker.groups?.["rest"] ?? "";
       return rest === "" ? "/" : `/${rest}`;
     }
     return raw;

@@ -102,7 +102,7 @@ describe("object_info 缓存查看数据出口", () => {
     expect(snap.classes.find((c) => c.name === "KSampler")?.source).toBe("baseline");
     /* 单类读取拿到的应是盖过之后的定义（16:9，不是基线的 1:1）。 */
     const def = await mod.readCachedObjectInfoClass("ThirdParty");
-    expect(def?.input?.required?.aspect_ratio?.[0]).toEqual(["16:9 (Widescreen)"]);
+    expect(def?.input?.required?.["aspect_ratio"]?.[0]).toEqual(["16:9 (Widescreen)"]);
     expect(await mod.readCachedObjectInfoClass("Absent")).toBeNull();
   });
 });

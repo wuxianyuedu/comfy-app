@@ -334,16 +334,16 @@ export async function main(io = {}) {
    * 的应答原样包成 `Response`。平台那一跳没有注入件 ⇒ 直接用真 fetch，不付适配的代价。 */
   const logFetch = io.logFetch ?? (io.ghFetch ? adaptFetchLike(io.ghFetch) : fetch);
 
-  const ghRepo = String(env.GITHUB_REPOSITORY ?? "").trim() || DEFAULT_GH_REPO;
-  const cnbSlug = String(env.CNB_REPO_SLUG ?? "").trim() || DEFAULT_CNB_SLUG;
-  const cnbBase = String(env.CNB_API_ENDPOINT ?? "").trim() || DEFAULT_CNB_BASE;
-  const ghToken = String(env.GITHUB_TOKEN ?? env.GH_TOKEN ?? "").trim();
-  const cnbToken = String(env.CNB_ISSUE_TOKEN ?? env.CNB_TOKEN ?? "").trim();
-  const runId = String(env.GITHUB_RUN_ID ?? "").trim();
-  const sha = String(env.GITHUB_SHA ?? "").trim();
-  const handle = machineHandle(env.GA_FAILURE_ISSUE_HANDLE ?? "ci-ga-daily", env);
-  const prefix = env.GA_FAILURE_ISSUE_PREFIX ?? TITLE_PREFIX;
-  const workflowName = env.GA_FAILURE_ISSUE_WORKFLOW ?? "Daily (mirror)";
+  const ghRepo = String(env["GITHUB_REPOSITORY"] ?? "").trim() || DEFAULT_GH_REPO;
+  const cnbSlug = String(env["CNB_REPO_SLUG"] ?? "").trim() || DEFAULT_CNB_SLUG;
+  const cnbBase = String(env["CNB_API_ENDPOINT"] ?? "").trim() || DEFAULT_CNB_BASE;
+  const ghToken = String(env["GITHUB_TOKEN"] ?? env["GH_TOKEN"] ?? "").trim();
+  const cnbToken = String(env["CNB_ISSUE_TOKEN"] ?? env["CNB_TOKEN"] ?? "").trim();
+  const runId = String(env["GITHUB_RUN_ID"] ?? "").trim();
+  const sha = String(env["GITHUB_SHA"] ?? "").trim();
+  const handle = machineHandle(env["GA_FAILURE_ISSUE_HANDLE"] ?? "ci-ga-daily", env);
+  const prefix = env["GA_FAILURE_ISSUE_PREFIX"] ?? TITLE_PREFIX;
+  const workflowName = env["GA_FAILURE_ISSUE_WORKFLOW"] ?? "Daily (mirror)";
 
   /** @type {(code: number, why: string) => number} 退码出口：`--no-block` 只改码，不改话术。 */
   const finish = (code, why) => {

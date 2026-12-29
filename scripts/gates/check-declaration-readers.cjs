@@ -104,7 +104,7 @@ function hookStepLabels() {
   const out = new Set();
   // 步骤行形如：  run "标签" node scripts/x.cjs …
   for (const m of src.matchAll(/^\s*run\s+"(?<label>[^"]+)"/gm)) {
-    const label = m.groups?.label;
+    const label = m.groups?.["label"];
     if (label !== undefined) {
       out.add(label);
     }
@@ -158,7 +158,7 @@ function fixedStructuralTests() {
     return null;
   }
   const body = src.slice(open + 1, end);
-  return new Set([...body.matchAll(/"(?<name>[^"\n]+)"/g)].map((x) => x.groups?.name ?? ""));
+  return new Set([...body.matchAll(/"(?<name>[^"\n]+)"/g)].map((x) => x.groups?.["name"] ?? ""));
 }
 
 /**

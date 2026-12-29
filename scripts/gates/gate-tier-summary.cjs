@@ -45,7 +45,7 @@ const GROUP_CALL = /^run_group (?<id>[A-Z0-9]+) "(?<desc>[^"]*)"/gm;
 function groupLabels(hookText) {
   const labels = new Map();
   for (const m of hookText.matchAll(GROUP_CALL)) {
-    labels.set(m.groups?.id ?? "", m.groups?.desc ?? "");
+    labels.set(m.groups?.["id"] ?? "", m.groups?.["desc"] ?? "");
   }
   return labels;
 }

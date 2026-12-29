@@ -2,7 +2,6 @@
 // 与 status 共用 runControlDecision，running 后 fire-and-forget 拉起 advanceRunLoop（引擎自带兜底）。
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { isPlainRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
@@ -42,7 +41,6 @@ import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
 const approvalModeEnum = z.enum(APPROVAL_MODES);
-
 export const runRouter = createTRPCRouter({
   /** 当前 run + 下一步动作（两视图轮询/刷新读它）。 */
   status: authedProcedure
@@ -296,7 +294,7 @@ export const runRouter = createTRPCRouter({
       }
       const rawList = input.kind === "shot" ? row.shots : row.characters;
       const list: Array<unknown> = Array.isArray(rawList) ? rawList : [];
-      const rec = list.find((item) => isPlainRecord(item) && item.id === input.targetId);
+      const rec = list.find((item) => isPlainRecord(item) && item["id"] === input.targetId);
       if (rec === undefined) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -313,7 +311,7 @@ export const runRouter = createTRPCRouter({
         const freshRaw = input.kind === "shot" ? fresh.shots : fresh.characters;
         const freshList: Array<unknown> = Array.isArray(freshRaw) ? freshRaw : [];
         const freshRec = freshList.find(
-          (item) => isPlainRecord(item) && item.id === input.targetId,
+          (item) => isPlainRecord(item) && item["id"] === input.targetId,
         );
         if (freshRec === undefined) {
           throw new TRPCError({
@@ -321,7 +319,7 @@ export const runRouter = createTRPCRouter({
             message: `找不到要裁决的${input.kind === "shot" ? "镜头" : "角色卡"}`,
           });
         }
-        const revRaw = isPlainRecord(freshRec) ? freshRec.rev : undefined;
+        const revRaw = isPlainRecord(freshRec) ? freshRec["rev"] : undefined;
         const rev = typeof revRaw === "number" && Number.isFinite(revRaw) ? revRaw : 0;
         const verdict = {
           pass: input.pass,
@@ -359,11 +357,13 @@ export const runRouter = createTRPCRouter({
           throw missingProductionError();
         }
         const characters: Array<unknown> = Array.isArray(fresh.characters) ? fresh.characters : [];
-        const rec = characters.find((item) => isPlainRecord(item) && item.id === input.characterId);
+        const rec = characters.find(
+          (item) => isPlainRecord(item) && item["id"] === input.characterId,
+        );
         if (rec === undefined) {
           throw new TRPCError({ code: "NOT_FOUND", message: "找不到要裁决的角色卡" });
         }
-        const revRaw = isPlainRecord(rec) ? rec.rev : undefined;
+        const revRaw = isPlainRecord(rec) ? rec["rev"] : undefined;
         const rev = typeof revRaw === "number" && Number.isFinite(revRaw) ? revRaw : 0;
         const verdict = {
           pass: input.pass,

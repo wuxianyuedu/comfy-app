@@ -239,7 +239,7 @@ describe("POST /api/llm/test", () => {
     const { POST } = await import("./route");
     const res = await POST(request({ baseUrl: "https://api.example.com/v1/images" }));
     const body = await bodyOf(res);
-    expect(body.ok).toBe(true);
+    expect(body["ok"]).toBe(true);
     /* 资源段（/images）剥掉后直接探 {版本段}/models，不再先打一发注定 404 的地址 */
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
       "https://api.example.com/v1/models",
@@ -279,8 +279,8 @@ describe("POST /api/llm/test", () => {
     const { POST } = await import("./route");
     const res = await POST(request({ baseUrl: "https://platform.example.com/v1" }));
     const body = await bodyOf(res);
-    expect(body.ok).toBe(false);
-    const detail = String(body.detail);
+    expect(body["ok"]).toBe(false);
+    const detail = String(body["detail"]);
     expect(detail).toContain("HTTP 404（https://platform.example.com/v1/models）");
     expect(detail).toContain("返回的是网页（HTML）而不是接口响应");
     expect(detail).toContain("Base URL");
@@ -321,8 +321,8 @@ describe("POST /api/llm/test", () => {
     const { POST } = await import("./route");
     const res = await POST(request({ providerId: "p1" }));
     const body = await bodyOf(res);
-    expect(body.ok).toBe(false);
-    const detail = String(body.detail);
+    expect(body["ok"]).toBe(false);
+    const detail = String(body["detail"]);
     expect(detail).toContain("HTTP 401（https://api.agnes-ai.com/api/v1/models）");
     expect(detail).toContain("（密钥无效，或该密钥没有这个接口的权限）");
     expect(detail).toContain("「Agnes」的接口端点在 https://apihub.agnes-ai.com/v1");

@@ -116,7 +116,7 @@ describe("远端模型条目 ⇄ configSave 的入参判据", () => {
     const saved = await createCaller(makeCtx()).configSave({
       extraModels: entries,
     });
-    expect(remoteEntriesOf(saved.config).map((e) => e.kind)).toEqual([...REMOTE_MODEL_KINDS]);
+    expect(remoteEntriesOf(saved.config).map((e) => e["kind"])).toEqual([...REMOTE_MODEL_KINDS]);
     /* 同一条 zod 也逐值认（判据与真调用用的是同一份 schema，不是第二份收窄）。 */
     for (const entry of entries) {
       expect(remoteModelEntrySchema.safeParse(entry).success).toBe(true);

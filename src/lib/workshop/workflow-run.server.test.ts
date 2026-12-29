@@ -123,22 +123,22 @@ describe("createWorkflowRunTask", () => {
     if (!isRecord(createdRaw)) {
       throw new TypeError("createQueued 首次调用必须带入参对象");
     }
-    const createdParams = createdRaw.params;
+    const createdParams = createdRaw["params"];
     if (!isRecord(createdParams)) {
       throw new TypeError("createQueued 入参缺 params 对象");
     }
-    expect(createdRaw.prompt).toBe("一只猫");
-    expect(createdRaw.workflowName).toBe("库生图");
+    expect(createdRaw["prompt"]).toBe("一只猫");
+    expect(createdRaw["workflowName"]).toBe("库生图");
     /* 按工作流独立超时（#5378）：工坊/成片入口与 tRPC 生成同一份口径。 */
-    expect(createdParams.timeoutMs).toBe(600_000);
-    expect(createdParams.workflowInputs).toContainEqual({
+    expect(createdParams["timeoutMs"]).toBe(600_000);
+    expect(createdParams["workflowInputs"]).toContainEqual({
       nodeId: "1",
       name: "prompt",
       value: "一只猫",
     });
     // 载荷只随行走（§14 D1 第二刀：派发是库里的一次 pull，不再有内存 Job）
-    expect(createdRaw.execPayload).toBeDefined();
-    expect(createdRaw.claimedBy).toBe("inline");
+    expect(createdRaw["execPayload"]).toBeDefined();
+    expect(createdRaw["claimedBy"]).toBe("inline");
     expect(kickMock).toHaveBeenCalledTimes(1);
   });
 
@@ -164,11 +164,11 @@ describe("createWorkflowRunTask", () => {
     if (!isRecord(createdRaw)) {
       throw new TypeError("createQueued 首次调用必须带入参对象");
     }
-    const createdParams = createdRaw.params;
+    const createdParams = createdRaw["params"];
     if (!isRecord(createdParams)) {
       throw new TypeError("createQueued 入参缺 params 对象");
     }
-    expect(createdParams.warnings).toEqual(res.warnings);
+    expect(createdParams["warnings"]).toEqual(res.warnings);
   });
 
   it("角色 LoRA 只有一个槽 → 按序应用第一个，截断余项写 warnings 并随任务落账", async () => {
@@ -220,15 +220,15 @@ describe("createWorkflowRunTask", () => {
     expect(res.warnings?.join("")).toContain("只提供 1 个角色 LoRA 槽位");
     expect(res.warnings?.join("")).toContain("lora-b");
     const createdRaw = taskRepo.createQueued.mock.calls[0]?.[0];
-    if (!isRecord(createdRaw) || !isRecord(createdRaw.params)) {
+    if (!isRecord(createdRaw) || !isRecord(createdRaw["params"])) {
       throw new TypeError("createQueued 入参缺 params 对象");
     }
-    expect(createdRaw.params.workflowInputs).toContainEqual({
+    expect(createdRaw["params"]["workflowInputs"]).toContainEqual({
       nodeId: "10",
       name: "lora_name",
       value: "lora-a",
     });
-    expect(createdRaw.params.warnings).toEqual(res.warnings);
+    expect(createdRaw["params"]["warnings"]).toEqual(res.warnings);
   });
 
   it("COMBO 尺寸口用富化后的候选全称，不落裸比例（ISSUE #5137）", async () => {

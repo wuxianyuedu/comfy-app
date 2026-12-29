@@ -13,8 +13,8 @@ const { runGateStep } = require("../launcher-core/shell.mjs");
  */
 const REPO = path.resolve(__dirname, "../..");
 
-const ROOT = process.env.COMFY_SCRIPTS_TYPECHECK_ROOT
-  ? path.resolve(process.env.COMFY_SCRIPTS_TYPECHECK_ROOT)
+const ROOT = process.env["COMFY_SCRIPTS_TYPECHECK_ROOT"]
+  ? path.resolve(process.env["COMFY_SCRIPTS_TYPECHECK_ROOT"])
   : REPO;
 
 const CONFIG_REL = "tsconfig.scripts.json";
@@ -371,9 +371,9 @@ function parseOutput(output) {
     const m = DIAG_RE.exec(line);
     if (m) {
       diags.push({
-        rel: (m.groups?.rel ?? "").replaceAll("\\", "/"),
-        code: m.groups?.code ?? "",
-        line: Number(m.groups?.line ?? 0),
+        rel: (m.groups?.["rel"] ?? "").replaceAll("\\", "/"),
+        code: m.groups?.["code"] ?? "",
+        line: Number(m.groups?.["line"] ?? 0),
         /* 原始诊断行（`路径(行,列): error TSxxxx: 消息`）—— 失败时直接给位置，
          * 读者不必再手跑一次 tsc + grep（相关记录）。 */
         raw: line,

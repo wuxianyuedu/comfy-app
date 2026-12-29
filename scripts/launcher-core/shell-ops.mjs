@@ -85,7 +85,7 @@ export function spawnShell(ctx, shellExe, port, { root = process.cwd(), foregrou
       COMFYAPP_PROJECT_ROOT: root,
       COMFYAPP_DEV_URL: `http://127.0.0.1:${port}/workspace`,
       COMFYAPP_PORT: String(port),
-      COMFYAPP_FOREGROUND: foreground ?? process.env.COMFYAPP_FOREGROUND ?? "0",
+      COMFYAPP_FOREGROUND: foreground ?? process.env["COMFYAPP_FOREGROUND"] ?? "0",
     },
   });
   ctx.spawned.push(child);

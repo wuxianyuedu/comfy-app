@@ -117,8 +117,8 @@ export async function main(io = {}) {
     log("[mirror-drift] 未带 --file-issue：只报读数，不建单");
     return 1;
   }
-  const token = String(env.GITHUB_TOKEN ?? "").trim();
-  const slug = String(env.GITHUB_REPOSITORY ?? "").trim();
+  const token = String(env["GITHUB_TOKEN"] ?? "").trim();
+  const slug = String(env["GITHUB_REPOSITORY"] ?? "").trim();
   if (token === "" || slug === "") {
     log("[mirror-drift] GITHUB_TOKEN / GITHUB_REPOSITORY 不在场 ⇒ 立不了案（仍以退码 1 交账）");
     return 1;

@@ -60,7 +60,7 @@ const {
  * `render-doc-placeholders.cjs` 的 `DOC_RENDER_ROOT` 同族：只换「读哪棵树」，
  * 认文档仍用同一份 `SCOPED_DOCS`，不另立名单、也不写真实工作树（#2665）。
  * 没设这个变量时行为逐字不变（读脚本所在的仓库根）。 */
-const ROOT = process.env.DOC_TOC_ROOT || FACT_ROOT;
+const ROOT = process.env["DOC_TOC_ROOT"] || FACT_ROOT;
 
 /**
  * 从 Markdown 正文里取标题行（跳过围栏代码块里的 `# 注释`）。
@@ -80,7 +80,7 @@ export function parseHeadings(text) {
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    const fenceMark = /^\s*(?<fenceMark>`{3,}|~{3,})/.exec(line)?.groups?.fenceMark;
+    const fenceMark = /^\s*(?<fenceMark>`{3,}|~{3,})/.exec(line)?.groups?.["fenceMark"];
     if (fenceMark !== undefined) {
       if (fence === null) {
         fence = fenceMark;
@@ -100,9 +100,9 @@ export function parseHeadings(text) {
     if (!m) {
       continue;
     }
-    const hashes = m.groups?.hashes ?? "";
+    const hashes = m.groups?.["hashes"] ?? "";
     /* ATX 标题允许以 `#` 收尾（`## 标题 ##`），那些是装饰不是标题的一部分。 */
-    const title = (m.groups?.title ?? "").replace(/[ \t]+#+[ \t]*$/, "").trim();
+    const title = (m.groups?.["title"] ?? "").replace(/[ \t]+#+[ \t]*$/, "").trim();
     if (title === "") {
       continue;
     }

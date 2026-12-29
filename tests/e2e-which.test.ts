@@ -169,9 +169,9 @@ describe("e2e:which —— 入口本身", () => {
     if (!isRecord(raw)) {
       throw new Error("unreachable：上一行已断言");
     }
-    expect(Array.isArray(raw.specs)).toBe(true);
-    expect(raw.specs).toContain("e2e/main-journey.spec.ts");
-    expect(typeof raw.command).toBe("string");
-    expect(String(raw.command)).toContain("pnpm test:e2e");
+    expect(Array.isArray(raw["specs"])).toBe(true);
+    expect(raw["specs"]).toContain("e2e/main-journey.spec.ts");
+    expect(typeof raw["command"]).toBe("string");
+    expect(String(raw["command"])).toContain("pnpm test:e2e");
   });
 });

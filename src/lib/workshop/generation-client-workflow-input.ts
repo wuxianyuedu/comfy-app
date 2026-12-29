@@ -156,7 +156,7 @@ async function seedControlInputs(args: {
   mode: string | null;
   resolved: Record<string, string | null>;
 }): Promise<WorkflowInputs> {
-  const seedIoKey = args.resolved.seed;
+  const seedIoKey = args.resolved["seed"];
   const seedEntry =
     typeof seedIoKey === "string" && seedIoKey !== "" ? args.io[seedIoKey] : undefined;
   const seedNodeId = seedEntry === undefined ? undefined : seedEntry.nodeId;

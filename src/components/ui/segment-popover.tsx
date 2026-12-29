@@ -92,7 +92,7 @@ const Section = React.memo(({ section, first }: { first: boolean; section: Segme
         order.push(key);
         return {
           key,
-          label: option.subgroup,
+          ...(option.subgroup === undefined ? {} : { label: option.subgroup }),
           /* SAFETY: 类型断言已复核 */
           options: [] as typeof section.options,
         };

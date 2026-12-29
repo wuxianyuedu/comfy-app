@@ -398,7 +398,7 @@ describe("容器格：卷声明是「别每格重下 120 MiB」的唯一执行�
             break;
           }
         }
-        out.push([(head.groups?.name ?? "").trim(), lines.slice(i, end).join("\n")]);
+        out.push([(head.groups?.["name"] ?? "").trim(), lines.slice(i, end).join("\n")]);
       }
       return out;
     };

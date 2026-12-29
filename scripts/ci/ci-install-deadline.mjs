@@ -72,7 +72,7 @@ export const UNDECIDED_EXIT = 2;
  * @returns {number} 毫秒
  */
 export function installBudgetMs(env = process.env) {
-  const raw = Number.parseInt(String(env.COMFY_INSTALL_BUDGET_MS ?? ""), 10);
+  const raw = Number.parseInt(String(env["COMFY_INSTALL_BUDGET_MS"] ?? ""), 10);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_INSTALL_BUDGET_MS;
 }
 

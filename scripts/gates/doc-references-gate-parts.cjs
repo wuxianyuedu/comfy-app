@@ -11,10 +11,8 @@ const {
   extractDevHostPort,
   extractFallbackPorts,
 } = require("../docs/doc-facts.cjs");
-
 /** @type {string[]} */
 const problems = [];
-
 // 代理自动加载的唯一导航文件（AGENTS 硬规则 15 前置阅读的第一站）。
 // 与 docs/** 不同：它不含 {{占位符}}、也不进 render-doc-placeholders 的生成面；
 // 台账命令口径守卫（C4）与 checkAgentsMdDrift（C1/C2/C3）都以它为判据对象。
@@ -31,7 +29,9 @@ function checkFactKeysMatchDocs() {
       problems.push(`登记表缺少事实 key：${f.key}`);
     }
   }
-  const mdKeys = [...md.matchAll(/\| `(?<key>[a-z][a-z0-9_.]+)` \|/g)].map((m) => m.groups?.key);
+  const mdKeys = [...md.matchAll(/\| `(?<key>[a-z][a-z0-9_.]+)` \|/g)].map(
+    (m) => m.groups?.["key"],
+  );
   for (const k of mdKeys) {
     if (!FACTS.some((f) => f.key === k)) {
       problems.push(`登记表有多余/脚本未支持 key：${k}`);
@@ -100,7 +100,7 @@ function extractDocHostPorts(/** @type {string} */ text) {
   const re = /(?:localhost|127\.0\.0\.1):(?<port>\d+)/g;
   let m;
   while ((m = re.exec(text))) {
-    ports.add(Number(m.groups?.port));
+    ports.add(Number(m.groups?.["port"]));
   }
   return [...ports];
 }
@@ -380,7 +380,7 @@ function checkCounts(/** @type {string} */ docPath, /** @type {any} */ f) {
     );
     return;
   }
-  const found = [...readText(docPath).matchAll(f.pattern)].map((m) => Number(m.groups?.count));
+  const found = [...readText(docPath).matchAll(f.pattern)].map((m) => Number(m.groups?.["count"]));
   if (!found.length) {
     problems.push(
       `[${docPath}] 找不到${f.label ?? f.key}的表述（现场是 ${live}）。` +

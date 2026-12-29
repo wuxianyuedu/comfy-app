@@ -340,7 +340,7 @@ describe("agent:codefilm 帮助旗标对账", () => {
     );
     const parser = [
       ...new Set(
-        [...src.matchAll(/case\s+["'](?<flag>--[a-z0-9-]+)["']/g)].map((m) => m.groups?.flag),
+        [...src.matchAll(/case\s+["'](?<flag>--[a-z0-9-]+)["']/g)].map((m) => m.groups?.["flag"]),
       ),
     ].sort();
     const help = [

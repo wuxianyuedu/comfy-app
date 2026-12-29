@@ -156,11 +156,11 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
         throw new Error(row.error ?? fallback);
       }
       const outputs: Array<unknown> = Array.isArray(row.resultImages) ? row.resultImages : [];
-      const first = outputs.find((im) => isRecord(im) && im.mediaType === "image");
-      if (!isRecord(first) || typeof first.localPath !== "string" || first.localPath === "") {
+      const first = outputs.find((im) => isRecord(im) && im["mediaType"] === "image");
+      if (!isRecord(first) || typeof first["localPath"] !== "string" || first["localPath"] === "") {
         throw new Error("首帧无图像输出");
       }
-      return first.localPath;
+      return first["localPath"];
     }
     /* 与 WS 执行器同一口径：进度（或排队 → 运行）发生变化才算有活动并续期；
      * 停在同一个进度超过无活动窗口才放弃，不再按固定总墙钟提前撤单。 */

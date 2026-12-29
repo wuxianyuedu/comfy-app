@@ -149,7 +149,7 @@ const RULES = {
       const stripped = stripComments(t);
       let n = 0;
       for (const m of stripped.matchAll(/\bz-(?<level>\d+)\b/g)) {
-        if (!NAMED_TONES.includes(m.groups?.level ?? "")) {
+        if (!NAMED_TONES.includes(m.groups?.["level"] ?? "")) {
           n++;
         }
       }

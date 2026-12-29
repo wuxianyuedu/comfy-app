@@ -40,7 +40,7 @@ export function countClippyWarnings(output) {
   /** @type {number[]} */
   const generated = [];
   for (const matched of output.matchAll(/generated (?<count>\d+) warnings/g)) {
-    const value = Number(matched.groups?.count);
+    const value = Number(matched.groups?.["count"]);
     if (Number.isFinite(value)) {
       generated.push(value);
     }
@@ -145,7 +145,7 @@ export function runRustLint({
   if (fmt.code !== 0) {
     return { code: fmt.code, phase: "fmt" };
   }
-  if (mode !== "base" && env.COMFY_SHELL_CLIPPY !== "1") {
+  if (mode !== "base" && env["COMFY_SHELL_CLIPPY"] !== "1") {
     return { code: 0, lint: { fmt: "ok", clippy: "deferred" } };
   }
   const clippy = clippyRunner({

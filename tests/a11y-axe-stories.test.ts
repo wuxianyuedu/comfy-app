@@ -10,7 +10,6 @@ import { createElement, type ComponentType, type ReactNode } from "react";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 import KNOWN from "../scripts/gates/.a11y-axe-known.json";
-
 import { isPlainRecord, isUnknownArray } from "../src/lib/is-record";
 import { installJsdomCapabilityGate } from "./helpers/jsdom-capability";
 import { captureConsole } from "./helpers/quiet-console";
@@ -67,14 +66,15 @@ function isLedgerPairs(v: unknown): v is LedgerPairs {
   if (!isPlainRecord(v)) {
     return false;
   }
-  const unrenderable = v.unrenderable;
-  const violations = v.violations;
+  const unrenderable = v["unrenderable"];
+  const violations = v["violations"];
   return (
     isUnknownArray(unrenderable) &&
     unrenderable.every((x) => typeof x === "string") &&
     isUnknownArray(violations) &&
     violations.every(
-      (x) => isPlainRecord(x) && typeof x.component === "string" && typeof x.rule === "string",
+      (x) =>
+        isPlainRecord(x) && typeof x["component"] === "string" && typeof x["rule"] === "string",
     )
   );
 }

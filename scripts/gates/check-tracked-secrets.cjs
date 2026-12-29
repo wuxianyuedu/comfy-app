@@ -309,7 +309,7 @@ function stagedAddedLines() {
     }
     const hunk = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,\d+)? @@/.exec(raw);
     if (hunk) {
-      line = Number(hunk.groups?.start) - 1;
+      line = Number(hunk.groups?.["start"]) - 1;
       continue;
     }
     if (!file) {

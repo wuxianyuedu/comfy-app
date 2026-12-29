@@ -25,12 +25,10 @@ export type RunSnapshot = {
   action: RunAction;
   run: ProductionRun;
 };
-
 const IDLE_SNAPSHOT: RunSnapshot = {
   run: normalizeProductionRun(null),
   action: { kind: "idle" },
 };
-
 /** 归一 tRPC 回包（run/action 已是服务端类型，这里只兜 run 的脏 JSON）。 */
 function toSnapshot(res: { action: RunAction; run: ProductionRun }): RunSnapshot {
   return { run: normalizeProductionRun(res.run), action: res.action };

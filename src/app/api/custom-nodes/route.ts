@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
   if (isErrorResponse(rec)) {
     return rec;
   }
-  const action: unknown = rec.action;
+  const action: unknown = rec["action"];
 
   if (action === "saveSettings") {
     /* ⚠ 已废弃：自定义节点 / 本地工作流目录改由设置的 ComfyUI 路径自动推导
@@ -210,7 +210,7 @@ export async function POST(req: NextRequest) {
 
   if (action === "parse") {
     const paths = getPaths();
-    const packages = sanitizeSpawnArgs(rec.packages, "package entry");
+    const packages = sanitizeSpawnArgs(rec["packages"], "package entry");
     if (!packages.ok) {
       return packages.error;
     }
@@ -233,7 +233,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "discover") {
-    const parents = sanitizeSpawnArgs(rec.parents, "parent path");
+    const parents = sanitizeSpawnArgs(rec["parents"], "parent path");
     if (!parents.ok) {
       return parents.error;
     }

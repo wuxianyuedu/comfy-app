@@ -49,7 +49,7 @@ export function walk(dir, wanted) {
  */
 export function currentAccount() {
   if (process.platform !== "win32") {
-    return `${process.env.USER ?? process.env.USERNAME ?? "?"} (uid ${process.getuid?.() ?? "?"})`;
+    return `${process.env["USER"] ?? process.env["USERNAME"] ?? "?"} (uid ${process.getuid?.() ?? "?"})`;
   }
   const r = spawnSync(
     "powershell",

@@ -41,7 +41,6 @@ vi.mock("~/server/db", async () => {
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => null) } },
 }));
-
 import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
 import {
@@ -58,7 +57,6 @@ const tdb = getTestDb();
 const USER = "user-a";
 const PROJ = "proj_run_char_review";
 const SCRIPT = "# 剧本\n小满在雨夜出发。";
-
 async function seed(characters: Array<unknown>, run: Partial<ProductionRun>) {
   await productionRepository.upsertForUser(USER, {
     id: PROJ,
@@ -123,8 +121,8 @@ describe("角色资产视觉评审 · 无多模态模型", () => {
     expect(run.awaitingStage).toBe("character");
     expect(run.unreviewedCharacterIds).toEqual(["c1"]);
     const [character] = charactersOf(row);
-    expect(typeof character?.portraitUrl).toBe("string");
-    expect(character?.portraitReview).toBeUndefined();
+    expect(typeof character?.["portraitUrl"]).toBe("string");
+    expect(character?.["portraitReview"]).toBeUndefined();
     expect(run.log.some((step) => step.detail.includes(VISION_MODEL_UNAVAILABLE_MESSAGE))).toBe(
       true,
     );
@@ -156,8 +154,8 @@ describe("角色资产视觉评审 · 失败有界重做", () => {
     expect(run.log.filter((step) => step.kind === "redo_character")).toHaveLength(2);
     expect(run.log.some((step) => step.detail.includes("定妆照评审未通过"))).toBe(true);
     const [character] = charactersOf(row);
-    expect(character?.rev).toBe(3);
-    expect(character?.portraitReview).toMatchObject({ pass: false });
+    expect(character?.["rev"]).toBe(3);
+    expect(character?.["portraitReview"]).toMatchObject({ pass: false });
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(3);
     expect(completeLLMStructured).toHaveBeenCalledTimes(3);
   });
@@ -197,8 +195,8 @@ describe("角色资产视觉评审 · 失败有界重做", () => {
     expect(run.log.filter((step) => step.kind === "redo_character")).toHaveLength(2);
     expect(run.log.some((step) => step.detail.includes("三视图评审未通过"))).toBe(true);
     const [character] = charactersOf(row);
-    expect(character?.rev).toBe(3);
-    expect(character?.threeViewReview).toMatchObject({ pass: false });
+    expect(character?.["rev"]).toBe(3);
+    expect(character?.["threeViewReview"]).toMatchObject({ pass: false });
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(3);
   });
 });
@@ -236,10 +234,12 @@ describe("角色卡文本评审动作", () => {
     expect(run.log.filter((step) => step.kind === "review_characters")).toHaveLength(6);
     expect(run.log.filter((step) => step.kind === "redo_character")).toHaveLength(2);
     const [character] = charactersOf(row);
-    expect(character?.rev).toBe(3);
-    expect(character?.appearance).toBe("黑色短发，红色围巾，校服外套");
+    expect(character?.["rev"]).toBe(3);
+    expect(character?.["appearance"]).toBe("黑色短发，红色围巾，校服外套");
     const redoMsgs = completeLLMStructured.mock.calls[1]?.[1];
     const redoUser = Array.isArray(redoMsgs) && isRecord(redoMsgs[1]) ? redoMsgs[1] : {};
-    expect(typeof redoUser.content === "string" ? redoUser.content : "").toContain("设定单薄");
+    expect(typeof redoUser["content"] === "string" ? redoUser["content"] : "").toContain(
+      "设定单薄",
+    );
   });
 });

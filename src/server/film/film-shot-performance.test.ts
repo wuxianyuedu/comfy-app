@@ -61,7 +61,7 @@ describe("generateVideoShot · 表演参考视频", () => {
       prompt: "海边日落",
     });
     const input = createTask.mock.calls[0]?.[0];
-    if (!isRecord(input) || !isRecord(input.values)) {
+    if (!isRecord(input) || !isRecord(input["values"])) {
       throw new TypeError("createWorkflowRunTask 入参缺 values");
     }
     expect(input.values.referenceVideos).toEqual([VIDEO]);

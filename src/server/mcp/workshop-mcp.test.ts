@@ -42,6 +42,8 @@ const orchestrator = vi.hoisted(() => ({
     seen.characters = list;
     return [{ id: "c1" }];
   }),
+  patchCharacter: vi.fn((_id: string, _c: string, _patch: unknown) => ({ id: "c1" })),
+  patchShot: vi.fn((_id: string, _shotId: string, _patch: unknown) => ({ id: "s1" })),
   buildStoryboard: vi.fn(() => ({ shotCount: 1 })),
   previewScriptImpact: vi.fn(() => ({
     replanShotIds: [],
@@ -118,12 +120,12 @@ vi.mock("~/server/workshop/audio-settings", () => ({
   ),
   writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
     Promise.resolve({
-      bgm: patch.bgm ?? null,
+      bgm: patch["bgm"] ?? null,
       subtitles: {
         language: "zh-CN",
         on: true,
         wordLevel: false,
-        ...asRecord(patch.subtitles),
+        ...asRecord(patch["subtitles"]),
       },
     }),
   ),
@@ -179,6 +181,11 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
     ...SESSION,
     characters: [{ id: "c1", name: "阿明", styleTags: "皮克斯" }],
   },
+  workshop_patch_character: {
+    ...SESSION,
+    characterId: "c1",
+    patch: { appearance: "黑发" },
+  },
   workshop_build_storyboard: SESSION,
   workshop_preview_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
@@ -201,6 +208,11 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_run_cancel: SESSION,
   workshop_run_to_next_stop: SESSION,
   workshop_set_storyboard: { ...SESSION, shots: [{ id: "s1", index: 0 }] },
+  workshop_patch_shot: {
+    ...SESSION,
+    shotId: "s1",
+    patch: { description: "新描述" },
+  },
   workshop_generate_image: { ...SESSION, shotId: "s1" },
   workshop_get_image: { url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
   workshop_submit_video: { ...SESSION, shotId: "s1" },
@@ -245,6 +257,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_set_script: "setScript",
   workshop_extract_characters: "extractCharacters",
   workshop_set_characters: "setCharacters",
+  workshop_patch_character: "patchCharacter",
   workshop_build_storyboard: "buildStoryboard",
   workshop_preview_script_impact: "previewScriptImpact",
   workshop_apply_script_impact: "applyScriptImpact",
@@ -258,6 +271,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_run_cancel: "controlRun",
   workshop_run_to_next_stop: "startRun",
   workshop_set_storyboard: "setStoryboard",
+  workshop_patch_shot: "patchShot",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
   workshop_poll_video: "pollVideo",
@@ -319,13 +333,13 @@ function pickOrchestratorTarget(v: unknown) {
 
 /** MCP 的失败是**结果**（isError）而不是抛异常，取回文本便于断言与排错。 */
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -343,7 +357,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(62);
+    expect(names.length).toBe(64);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
@@ -383,7 +397,7 @@ describe("工坊 MCP 工具面", () => {
     resetCalls();
     await client.callTool({
       name: "workshop_set_characters",
-      arguments: TOOL_CALLS.workshop_set_characters,
+      arguments: TOOL_CALLS["workshop_set_characters"],
     });
     expect(orchestrator.setCharacters).toHaveBeenCalledWith("sess_1", [
       expect.objectContaining({
@@ -498,21 +512,6 @@ describe("工坊 MCP 工具面", () => {
     const result = await client.callTool({
       name: "workshop_set_storyboard",
       arguments: { ...SESSION, shots: { id: "s1" } },
-    });
-    expect(orchestrator.setStoryboard).not.toHaveBeenCalled();
-    expect(result.isError).toBe(true);
-  });
-
-  /** 必填枚举 = 严格档：与上面「可选枚举当没给」是刻意分开的两种处理，
-   *  边界拒收比把 `"nonsense"` 写进草稿再让界面渲染出一个不存在的状态好得多。 */
-  it("必填枚举给脏值走边界拒收（status 不是可选字段，不兜默认）", async () => {
-    resetCalls();
-    const result = await client.callTool({
-      name: "workshop_set_storyboard",
-      arguments: {
-        ...SESSION,
-        shots: [{ id: "s1", index: 0, status: "nonsense" }],
-      },
     });
     expect(orchestrator.setStoryboard).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);

@@ -5,7 +5,6 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import type { Shot } from "~/lib/workshop/types";
 import { characterSchema } from "~/lib/workshop/types";
 import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
@@ -26,7 +25,6 @@ function makeShot(patch: Partial<Shot> = {}): Shot {
     ...patch,
   };
 }
-
 function renderRow(shot: Shot, onToggleApproval?: (id: string, approved: boolean) => void) {
   const onUpdate = vi.fn();
   render(

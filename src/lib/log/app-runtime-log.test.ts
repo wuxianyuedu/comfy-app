@@ -87,7 +87,7 @@ describe("app-runtime-log 行格式", () => {
      * （任务上下文、payload），带环并不罕见，而 JSON.stringify 会直接 throw。 */
     const log = createAppRuntimeLogger("app", logFile);
     const cyclic: Record<string, unknown> = { taskId: "t1" };
-    cyclic.self = cyclic;
+    cyclic["self"] = cyclic;
     expect(() => {
       log.info("gen", cyclic);
     }).not.toThrow();

@@ -48,16 +48,16 @@ function isPayload(value: unknown): value is ShareTokenPayload {
     return false;
   }
   return (
-    value.v === 1 &&
-    typeof value.sid === "string" &&
-    value.sid !== "" &&
-    isShareObjectType(value.typ) &&
-    typeof value.oid === "string" &&
-    value.oid !== "" &&
-    isSharePermission(value.perm) &&
-    typeof value.rcpt === "string" &&
-    typeof value.exp === "number" &&
-    Number.isFinite(value.exp)
+    value["v"] === 1 &&
+    typeof value["sid"] === "string" &&
+    value["sid"] !== "" &&
+    isShareObjectType(value["typ"]) &&
+    typeof value["oid"] === "string" &&
+    value["oid"] !== "" &&
+    isSharePermission(value["perm"]) &&
+    typeof value["rcpt"] === "string" &&
+    typeof value["exp"] === "number" &&
+    Number.isFinite(value["exp"])
   );
 }
 

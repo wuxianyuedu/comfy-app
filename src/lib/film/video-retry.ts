@@ -43,11 +43,11 @@ export function shotVideoFailureOfParams(params: unknown): ShotVideoFailure | nu
   if (!isPlainRecord(params)) {
     return null;
   }
-  const reason = typeof params.videoError === "string" ? params.videoError.trim() : "";
+  const reason = typeof params["videoError"] === "string" ? params["videoError"].trim() : "";
   if (reason === "") {
     return null;
   }
-  return { nonRetryable: params.videoNonRetryable === true, reason };
+  return { nonRetryable: params["videoNonRetryable"] === true, reason };
 }
 
 /** 写进镜头 params 的失败记录补丁（失败时写、重新排队时清空）。 */

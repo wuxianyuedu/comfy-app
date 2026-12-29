@@ -132,11 +132,11 @@ describe("POST /api/comfy/ensure", () => {
     ensureComfyUiReady.mockRejectedValueOnce("boom");
     const { POST } = await import("./route");
     const raw: unknown = await (await POST(localReq())).json();
-    if (!isRecord(raw) || typeof raw.detail !== "string") {
+    if (!isRecord(raw) || typeof raw["detail"] !== "string") {
       throw new Error("响应体缺少 detail");
     }
-    expect(raw.detail).toBeTruthy();
-    expect(raw.detail).not.toBe("undefined");
+    expect(raw["detail"]).toBeTruthy();
+    expect(raw["detail"]).not.toBe("undefined");
   });
 
   it("单次请求只等短窗口：整段冷启动交给前端轮，而不是把请求挂死", async () => {

@@ -112,13 +112,13 @@ function readRepo(rel) {
  */
 function parseViewIds(src) {
   const m = src.match(/export type WorkspaceView\s*=\s*(?<union>[\s\S]*?);/);
-  if (!m?.groups?.union) {
+  if (!m?.groups?.["union"]) {
     return [];
   }
   /** @type {string[]} */
   const ids = [];
-  for (const hit of m.groups.union.matchAll(/"(?<id>[^"]+)"/g)) {
-    const id = hit.groups?.id;
+  for (const hit of m.groups["union"].matchAll(/"(?<id>[^"]+)"/g)) {
+    const id = hit.groups?.["id"];
     if (id && !ids.includes(id)) {
       ids.push(id);
     }
@@ -135,8 +135,8 @@ function parseLabels(src) {
   /** @type {Map<string, string>} */
   const labels = new Map();
   for (const m of src.matchAll(/id:\s*"(?<id>[^"]+)"[\s\S]{0,400}?label:\s*"(?<label>[^"]+)"/g)) {
-    const id = m.groups?.id;
-    const label = m.groups?.label;
+    const id = m.groups?.["id"];
+    const label = m.groups?.["label"];
     if (id && label && !labels.has(id)) {
       labels.set(id, label);
     }
@@ -155,8 +155,8 @@ function parseLazyViews(src) {
   const re =
     /lazyView(?:<[\s\S]*?>)?\(\s*"(?<id>[^"]+)"\s*,\s*\(\)\s*=>\s*import\("(?<mod>[^"]+)"\)/g;
   for (const m of src.matchAll(re)) {
-    const id = m.groups?.id;
-    const mod = m.groups?.mod;
+    const id = m.groups?.["id"];
+    const mod = m.groups?.["mod"];
     if (id && mod && !map.has(id)) {
       map.set(id, mod);
     }
@@ -175,8 +175,8 @@ function parseLazyExports(src) {
   const re =
     /export const (?<name>\w+) = lazyView(?:<[\s\S]*?>)?\(\s*"(?<id>[^"]+)"\s*,\s*\(\)\s*=>\s*import\("(?<mod>[^"]+)"\)/g;
   for (const m of src.matchAll(re)) {
-    const name = m.groups?.name;
-    const mod = m.groups?.mod;
+    const name = m.groups?.["name"];
+    const mod = m.groups?.["mod"];
     if (name && mod) {
       map.set(name, mod);
     }
@@ -201,7 +201,7 @@ function parseCaseTags(src) {
       continue;
     }
     const rest = src.slice(m.index, m.index + 1200);
-    const tag = rest.match(/<(?<tag>[A-Z][A-Za-z0-9]*)\b/)?.groups?.tag;
+    const tag = rest.match(/<(?<tag>[A-Z][A-Za-z0-9]*)\b/)?.groups?.["tag"];
     if (tag) {
       map.set(id, tag);
     }
@@ -220,8 +220,8 @@ function parseNamedImports(src) {
   for (const m of src.matchAll(
     /import\s+(?:type\s+)?\{(?<names>[^}]*)\}\s+from\s+"(?<mod>[^"]+)"/g,
   )) {
-    const mod = m.groups?.mod;
-    for (const raw of (m.groups?.names ?? "").split(",")) {
+    const mod = m.groups?.["mod"];
+    for (const raw of (m.groups?.["names"] ?? "").split(",")) {
       const name =
         raw
           .trim()
@@ -257,7 +257,7 @@ function parseSectionTags(src) {
   const keyRe = /(?:^|\n)\s*(?<key>[a-zA-Z][\w]*):\s*(?=[(<])/g;
   const hits = [...block.matchAll(keyRe)];
   for (let i = 0; i < hits.length; i += 1) {
-    const id = hits[i]?.groups?.key;
+    const id = hits[i]?.groups?.["key"];
     if (!id) {
       continue;
     }
@@ -267,7 +267,7 @@ function parseSectionTags(src) {
     /** @type {string[]} */
     const tags = [];
     for (const hit of slice.matchAll(/<(?<tag>[A-Z][A-Za-z0-9]*)\b/g)) {
-      const tag = hit.groups?.tag;
+      const tag = hit.groups?.["tag"];
       if (tag && !tags.includes(tag)) {
         tags.push(tag);
       }
@@ -290,8 +290,8 @@ function parseSectionLabels(src) {
   for (const m of src.matchAll(
     /\{\s*id:\s*"(?<id>[^"]+)"\s*,\s*label:\s*"(?<label>[^"]+)"\s*\}/g,
   )) {
-    const id = m.groups?.id;
-    const label = m.groups?.label;
+    const id = m.groups?.["id"];
+    const label = m.groups?.["label"];
     if (id && label) {
       map.set(id, label);
     }
@@ -380,13 +380,13 @@ function staticImportSpecifiers(src) {
   /** @type {string[]} */
   const out = [];
   for (const m of src.matchAll(/import\s+(?:type\s+)?[^;]*?\bfrom\s+"(?<mod>[^"]+)"/g)) {
-    const mod = m.groups?.mod;
+    const mod = m.groups?.["mod"];
     if (mod) {
       out.push(mod);
     }
   }
   for (const m of src.matchAll(/\n\s*import\s+"(?<mod>[^"]+)"/g)) {
-    const mod = m.groups?.mod;
+    const mod = m.groups?.["mod"];
     if (mod) {
       out.push(mod);
     }

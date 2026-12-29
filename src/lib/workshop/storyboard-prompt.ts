@@ -91,7 +91,7 @@ function durationOf(value: unknown): number {
 /** 把外来镜头对象收进统一草稿：景别 / 运镜走词表归一，缺省字段补稳定默认值。 */
 export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
-  const hints = isRecord(record.promptHints) ? record.promptHints : {};
+  const hints = isRecord(record["promptHints"]) ? record["promptHints"] : {};
   return {
     anchors: normalizeAnchors(record.anchors),
     sceneHeading: textOf(record.sceneHeading),
@@ -103,11 +103,11 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
     dialogue: textOf(record.dialogue),
     durationSec: durationOf(record.durationSec),
     promptHints: {
-      light: textOf(hints.light),
-      exposure: textOf(hints.exposure),
-      texture: textOf(hints.texture),
+      light: textOf(hints["light"]),
+      exposure: textOf(hints["exposure"]),
+      texture: textOf(hints["texture"]),
     },
-    negativeHints: namesOf(record.negativeHints),
+    negativeHints: namesOf(record["negativeHints"]),
   };
 }
 

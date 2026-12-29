@@ -95,7 +95,7 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: `选择资产 ${asset.name}` }));
     expect(onToggleSelect).toHaveBeenCalledWith(asset, false);
     const card = document.querySelector<HTMLElement>(`[data-asset-id="${asset.id}"]`);
-    expect(card?.dataset.assetSelected).toBeUndefined();
+    expect(card?.dataset["assetSelected"]).toBeUndefined();
 
     rerender(
       <AssetCard
@@ -106,7 +106,7 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
         selected
       />,
     );
-    expect(card?.dataset.assetSelected).toBe("true");
+    expect(card?.dataset["assetSelected"]).toBe("true");
     expect(card?.className).toContain("ring-2");
   });
 });

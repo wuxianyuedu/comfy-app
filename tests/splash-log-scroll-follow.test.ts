@@ -29,7 +29,7 @@ type SplashInternals = {
 
 /** 形状守卫替代断言收型（B5 清账）：页面交出的必须是可调用的 renderLog。 */
 function isSplashInternals(value: unknown): value is SplashInternals {
-  return isRecord(value) && typeof value.renderLog === "function";
+  return isRecord(value) && typeof value["renderLog"] === "function";
 }
 
 /**
@@ -87,7 +87,7 @@ function bootSplash(): {
     },
     renderLog: internals.renderLog.bind(window),
     /** 「回到最新」按钮当前可不可见（页面用 data-visible 表达）。 */
-    latestVisible: () => document.getElementById("log-latest")!.dataset.visible === "true",
+    latestVisible: () => document.getElementById("log-latest")!.dataset["visible"] === "true",
     /** 走真实入口展开日志面板（用户看到的那一下点击）。面板收起时
      * 「回到最新」不该出现——它只对看得见面板的用户有意义。 */
     openPanel: () => {

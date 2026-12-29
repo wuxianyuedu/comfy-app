@@ -62,7 +62,7 @@ async function collectState(res: Response): Promise<Array<Frame>> {
       }
       boundary = buffer.indexOf("\n\n");
     }
-    if (frames.some((frame) => frame.status === "DONE")) {
+    if (frames.some((frame) => frame["status"] === "DONE")) {
       return;
     }
     await drain();

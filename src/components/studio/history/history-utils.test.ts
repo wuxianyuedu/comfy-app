@@ -61,12 +61,12 @@ describe("useSimulatedProgress（ISSUE #4559）", () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
     const first = result.current;
-    expect(first.a).toBeCloseTo(27, 5);
+    expect(first["a"]).toBeCloseTo(27, 5);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
-    expect(result.current.a!).toBeGreaterThan(first.a!);
+    expect(result.current["a"]!).toBeGreaterThan(first["a"]!);
     expect(result.current, "值变了才换引用").not.toBe(first);
   });
 
@@ -76,7 +76,7 @@ describe("useSimulatedProgress（ISSUE #4559）", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500 * 40);
     });
-    expect(result.current.a).toBe(95);
+    expect(result.current["a"]).toBe(95);
 
     const stable = result.current;
     await act(async () => {
@@ -93,13 +93,13 @@ describe("useSimulatedProgress（ISSUE #4559）", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
-    expect(result.current.a).toBeDefined();
+    expect(result.current["a"]).toBeDefined();
 
     rerender({ tasks: [makeTask("a", "SUCCEEDED")] });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
-    expect(result.current.a).toBeUndefined();
+    expect(result.current["a"]).toBeUndefined();
   });
 
   it("页面不可见时暂停，回前台恢复推进（默认 pauseWhenHidden）", async () => {
@@ -119,6 +119,6 @@ describe("useSimulatedProgress（ISSUE #4559）", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
-    expect(result.current.a, "回前台恢复推进").toBeDefined();
+    expect(result.current["a"], "回前台恢复推进").toBeDefined();
   });
 });

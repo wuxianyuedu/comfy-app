@@ -108,7 +108,10 @@ describe("逐份用时：读数怎么排成给人那一段（那次改动）", (
     /* 三种形状（全量档没有清单 / 账本目录没造出来 / junit 一份都没写出）在这里同形：
      * 「这一跑没有读数」。静默或打 0 会让它长得像「每份都秒过」（§13.6.4.1 同一条口径）。 */
     for (const read of [[], undefined]) {
-      const text = fileTimingReport(FILES, { quiet: true, read });
+      const text = fileTimingReport(FILES, {
+        quiet: true,
+        ...(read === undefined ? {} : { read }),
+      });
       expect(text).toContain("读不到");
       expect(text).toContain("不是「每份都很快」");
       expect(text).not.toContain("0.0s");

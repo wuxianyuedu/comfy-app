@@ -17,7 +17,7 @@ const mod = await import("./executor-dispatch");
 const runner = await import("./runner-state");
 
 function isOpenWebSocket(value: unknown): value is WebSocket {
-  return isRecord(value) && value.readyState === WebSocket.OPEN;
+  return isRecord(value) && value["readyState"] === WebSocket.OPEN;
 }
 
 function openWs(): void {

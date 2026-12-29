@@ -7,13 +7,11 @@
  * 技能包即使只给 name / description / 正文，也能直接导入成用户 skill 记录。
  */
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
 import { errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 const FRONTMATTER_PATTERN = /^---\r?\n(?<body>[\s\S]*?)\r?\n---(?:\r?\n|$)/;
-
 export type SkillPackageFields = {
   category: string;
   coverUrl?: string;
@@ -28,11 +26,9 @@ export type SkillPackageFields = {
   sortOrder?: number;
   tags: Array<string>;
 };
-
 function textOf(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
-
 function fnv1a(input: string): string {
   let hash = 2_166_136_261;
   for (let index = 0; index < input.length; index++) {
@@ -41,7 +37,6 @@ function fnv1a(input: string): string {
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
-
 /** 由名字派生稳定 slug：ASCII 名字转连字符形态，纯中文等无 ASCII 情形退到哈希。 */
 export function deriveSkillPackageSlug(name: string): string {
   const ascii = name
@@ -93,7 +88,7 @@ function parseFrontmatter(markdown: string): FrontmatterParts {
   }
   let parsed: unknown;
   try {
-    parsed = parseYaml(match.groups?.body ?? "");
+    parsed = parseYaml(match.groups?.["body"] ?? "");
   } catch (error) {
     throw new Error(errorText(error, "SKILL.md frontmatter YAML 无法解析"), { cause: error });
   }
@@ -105,8 +100,8 @@ function parseFrontmatter(markdown: string): FrontmatterParts {
 }
 
 function readRequiredText(front: Record<string, unknown>): { description: string; name: string } {
-  const name = textOf(front.name);
-  const description = textOf(front.description);
+  const name = textOf(front["name"]);
+  const description = textOf(front["description"]);
   if (name === "") {
     throw new Error("SKILL.md 缺少 name");
   }
@@ -124,7 +119,10 @@ function resolvePackageSlug(
   front: Record<string, unknown>,
 ): string {
   const explicitSlug =
-    textOf(slugOverride) || textOf(comfy.slug) || textOf(metadataRoot.slug) || textOf(front.slug);
+    textOf(slugOverride) ||
+    textOf(comfy["slug"]) ||
+    textOf(metadataRoot["slug"]) ||
+    textOf(front["slug"]);
   const slug = explicitSlug === "" ? deriveSkillPackageSlug(name) : explicitSlug;
   if (!SLUG_PATTERN.test(slug)) {
     throw new Error("技能包 slug 只允许小写字母、数字与连字符");
@@ -133,7 +131,7 @@ function resolvePackageSlug(
 }
 
 function packagePrompt(body: string, comfy: Record<string, unknown>): string {
-  const promptTemplate = body === "" ? textOf(comfy.promptTemplate) : body;
+  const promptTemplate = body === "" ? textOf(comfy["promptTemplate"]) : body;
   if (promptTemplate === "") {
     throw new Error("SKILL.md 正文为空，无法作为风格提示词模板");
   }
@@ -159,13 +157,14 @@ function optionalTextFields(
   OptionalPackageFields,
   "category" | "coverUrl" | "icon" | "negativePrompt" | "recommendedModel"
 > {
-  const negativePrompt = textOf(comfy.negativePrompt) || textOf(metadataRoot.negativePrompt);
-  const recommendedModel = textOf(comfy.recommendedModel) || textOf(metadataRoot.recommendedModel);
-  const coverUrl = textOf(comfy.coverUrl) || textOf(metadataRoot.coverUrl);
+  const negativePrompt = textOf(comfy["negativePrompt"]) || textOf(metadataRoot["negativePrompt"]);
+  const recommendedModel =
+    textOf(comfy["recommendedModel"]) || textOf(metadataRoot["recommendedModel"]);
+  const coverUrl = textOf(comfy["coverUrl"]) || textOf(metadataRoot["coverUrl"]);
   return {
-    category: textOf(comfy.category) || "style",
+    category: textOf(comfy["category"]) || "style",
     ...(coverUrl === "" ? {} : { coverUrl }),
-    icon: textOf(comfy.icon) || "sparkles",
+    icon: textOf(comfy["icon"]) || "sparkles",
     ...(negativePrompt === "" ? {} : { negativePrompt }),
     ...(recommendedModel === "" ? {} : { recommendedModel }),
   };
@@ -176,10 +175,11 @@ function optionalDataFields(
   metadataRoot: Record<string, unknown>,
   comfy: Record<string, unknown>,
 ): Pick<OptionalPackageFields, "defaultParams" | "tags"> {
-  const defaultParamsSource = asRecord(comfy.defaultParams) ?? asRecord(metadataRoot.defaultParams);
+  const defaultParamsSource =
+    asRecord(comfy["defaultParams"]) ?? asRecord(metadataRoot["defaultParams"]);
   return {
     ...(defaultParamsSource === null ? {} : { defaultParams: defaultParamsSource }),
-    tags: readTags(comfy.tags ?? metadataRoot.tags ?? front.tags),
+    tags: readTags(comfy["tags"] ?? metadataRoot["tags"] ?? front["tags"]),
   };
 }
 
@@ -187,7 +187,7 @@ function optionalSortOrderField(
   metadataRoot: Record<string, unknown>,
   comfy: Record<string, unknown>,
 ): Pick<OptionalPackageFields, "sortOrder"> {
-  const sortOrderRaw = comfy.sortOrder ?? metadataRoot.sortOrder;
+  const sortOrderRaw = comfy["sortOrder"] ?? metadataRoot["sortOrder"];
   if (typeof sortOrderRaw === "number" && Number.isFinite(sortOrderRaw)) {
     return { sortOrder: Math.trunc(sortOrderRaw) };
   }
@@ -216,8 +216,8 @@ export function parseSkillPackageMarkdown(
 ): SkillPackageFields {
   const { body, front } = parseFrontmatter(markdown);
   const { description, name } = readRequiredText(front);
-  const metadataRoot = asRecord(front.metadata) ?? {};
-  const comfy = asRecord(metadataRoot.comfyapp) ?? asRecord(front.comfyapp) ?? {};
+  const metadataRoot = asRecord(front["metadata"]) ?? {};
+  const comfy = asRecord(metadataRoot["comfyapp"]) ?? asRecord(front["comfyapp"]) ?? {};
   return {
     ...optionalPackageFields(front, metadataRoot, comfy),
     description,
@@ -250,23 +250,23 @@ export function renderSkillPackageMarkdown(skill: SkillPackageRenderInput): stri
     icon: skill.icon,
   };
   if (skill.negativePrompt !== undefined && skill.negativePrompt !== null) {
-    comfy.negativePrompt = skill.negativePrompt;
+    comfy["negativePrompt"] = skill.negativePrompt;
   }
   if (skill.recommendedModel !== undefined && skill.recommendedModel !== null) {
-    comfy.recommendedModel = skill.recommendedModel;
+    comfy["recommendedModel"] = skill.recommendedModel;
   }
   if (skill.coverUrl !== undefined && skill.coverUrl !== null) {
-    comfy.coverUrl = skill.coverUrl;
+    comfy["coverUrl"] = skill.coverUrl;
   }
   if (skill.tags.length > 0) {
-    comfy.tags = skill.tags;
+    comfy["tags"] = skill.tags;
   }
   if (skill.sortOrder !== undefined) {
-    comfy.sortOrder = skill.sortOrder;
+    comfy["sortOrder"] = skill.sortOrder;
   }
   const defaultParams = asRecord(skill.defaultParams);
   if (defaultParams && Object.keys(defaultParams).length > 0) {
-    comfy.defaultParams = defaultParams;
+    comfy["defaultParams"] = defaultParams;
   }
   const frontmatter = stringifyYaml(
     {

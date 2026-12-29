@@ -35,7 +35,7 @@ export function resolveRawNode(raw: JsonRecord, nodeId: string): RawUiNode | nul
   };
 
   if (!nodeId.includes(":")) {
-    const top = findInNodes(raw.nodes, nodeId);
+    const top = findInNodes(raw["nodes"], nodeId);
     if (top) {
       return top;
     }
@@ -58,7 +58,7 @@ export function resolveRawNode(raw: JsonRecord, nodeId: string): RawUiNode | nul
   }
 
   const defsByUid = subgraphDefs(raw);
-  let currentNodes: unknown = raw.nodes;
+  let currentNodes: unknown = raw["nodes"];
   let node: RawUiNode | null = null;
   for (const [i, segment] of segments.entries()) {
     node = findInNodes(currentNodes, segment);
@@ -164,7 +164,7 @@ export function seedWidgetSlot(node: RawUiNode): number {
       continue;
     }
     const w = inp.widget;
-    const wname = typeof w === "string" ? w : isRecord(w) ? (w.name ?? inp.name) : inp.name;
+    const wname = typeof w === "string" ? w : isRecord(w) ? (w["name"] ?? inp.name) : inp.name;
     if (typeof wname === "string" && /seed|noise_seed/i.test(wname)) {
       return slot;
     }
@@ -180,7 +180,7 @@ export function seedWidgetName(node: RawUiNode): string | null {
       continue;
     }
     const w = inp.widget;
-    const wname = typeof w === "string" ? w : isRecord(w) ? (w.name ?? inp.name) : inp.name;
+    const wname = typeof w === "string" ? w : isRecord(w) ? (w["name"] ?? inp.name) : inp.name;
     if (typeof wname === "string" && /seed|noise_seed/i.test(wname)) {
       return typeof inp.name === "string" ? inp.name : String(wname);
     }
@@ -240,7 +240,7 @@ export function mapInputSlotToWidgetSlot(node: RawUiNode, inputIndex: number): n
       typeof inp.widget === "string"
         ? inp.widget
         : isRecord(inp.widget)
-          ? (inp.widget.name ?? inp.name)
+          ? (inp.widget["name"] ?? inp.name)
           : inp.name;
     if (typeof wname === "string" && /seed|noise_seed/i.test(wname)) {
       slot++;

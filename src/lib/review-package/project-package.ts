@@ -256,24 +256,24 @@ function parseMissingAssets(value: unknown): Array<string> {
 export function parseProjectPackage(files: Map<string, Uint8Array>): ParsedProjectPackage {
   const decoder = new TextDecoder();
   const manifestRaw = parseJsonEntry(files, decoder, "manifest.json");
-  if (manifestRaw.format !== PROJECT_PACKAGE_FORMAT) {
+  if (manifestRaw["format"] !== PROJECT_PACKAGE_FORMAT) {
     throw new Error("不是 comfy-app 项目包（manifest.format 不匹配）");
   }
-  const version = manifestRaw.version;
+  const version = manifestRaw["version"];
   if (version !== 1 && version !== PROJECT_PACKAGE_VERSION) {
     throw new Error(`项目包版本不受支持：${String(version)}`);
   }
   const projectId = requireString(
-    manifestRaw.projectId,
+    manifestRaw["projectId"],
     "项目包 manifest 缺少 projectId 或 projectName",
   );
   const projectName = requireString(
-    manifestRaw.projectName,
+    manifestRaw["projectName"],
     "项目包 manifest 缺少 projectId 或 projectName",
   );
   const parsedAssets = parseManifestAssets({ files, manifestRaw, version });
   const projectRaw = parseJsonEntry(files, decoder, "project.json");
-  const name = requireNonEmptyString(projectRaw.name, "项目包 project.json 缺少项目名");
+  const name = requireNonEmptyString(projectRaw["name"], "项目包 project.json 缺少项目名");
   const production = pickProductionSnapshot(parseJsonEntry(files, decoder, "production.json"));
   return {
     manifest: {
@@ -281,12 +281,12 @@ export function parseProjectPackage(files: Map<string, Uint8Array>): ParsedProje
       version,
       projectId,
       projectName,
-      exportedAt: typeof manifestRaw.exportedAt === "string" ? manifestRaw.exportedAt : "",
+      exportedAt: typeof manifestRaw["exportedAt"] === "string" ? manifestRaw["exportedAt"] : "",
       assets: parsedAssets.entries,
       files: parsedAssets.fileEntries,
-      missingAssets: parseMissingAssets(manifestRaw.missingAssets),
+      missingAssets: parseMissingAssets(manifestRaw["missingAssets"]),
     },
-    project: { name, nodes: projectRaw.nodes, edges: projectRaw.edges },
+    project: { name, nodes: projectRaw["nodes"], edges: projectRaw["edges"] },
     production,
     assets: parsedAssets.assets,
   };

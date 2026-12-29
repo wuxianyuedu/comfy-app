@@ -136,7 +136,7 @@ describe("WorkflowOutputParamCardColumn", () => {
       />,
     );
     const dot = container.querySelector<HTMLElement>("[data-endpoint-handle]")!;
-    expect(dot.dataset.endpointHandle).toBe("9::output::EMPTY");
+    expect(dot.dataset["endpointHandle"]).toBe("9::output::EMPTY");
     expect(outputPortLabel(nameless[0]!)).toBe("输出");
     expect(screen.getByTestId("param-node-out-9::output::EMPTY-0").textContent).toContain("输出");
   });

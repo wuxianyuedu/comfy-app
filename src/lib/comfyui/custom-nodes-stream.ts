@@ -40,7 +40,7 @@ export type DiscoveredSubpkg = {
   fileCount: number;
   isLeaf: boolean;
   name: string;
-  packageFileCount: number;
+  packageFileCount: number | undefined;
   parent: string;
   path: string;
   sizeBytes: number;

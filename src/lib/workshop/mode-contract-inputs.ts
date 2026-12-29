@@ -158,7 +158,7 @@ export function nextCustomInputId(
   for (const id of inputs) {
     const matched = /^custom-[a-z]+-(?<index>\d+)$/.exec(id);
     if (matched) {
-      max = Math.max(max, Number(matched.groups?.index));
+      max = Math.max(max, Number(matched.groups?.["index"]));
     }
   }
   return `custom-${kind}-${max + 1}`;

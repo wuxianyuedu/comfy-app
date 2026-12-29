@@ -184,8 +184,8 @@ function parserFlags(): Array<string> {
   for (const file of PARSER_FILES) {
     const src = readFileSync(path.join(PLATFORM_DIR, file), "utf8");
     for (const match of src.matchAll(/case\s+["'](?<flag>--[a-z0-9-]+)["']/g)) {
-      if (match.groups?.flag !== undefined) {
-        flags.add(match.groups.flag);
+      if (match.groups?.["flag"] !== undefined) {
+        flags.add(match.groups["flag"]);
       }
     }
   }
@@ -208,7 +208,7 @@ describe("agent:film 帮助与指南旗标对账", () => {
     const guideFlags = [
       ...new Set(
         [...guide.matchAll(/`(?<flag>--[a-z][a-z0-9-]*)`/g)].map(
-          (match) => match.groups?.flag ?? "",
+          (match) => match.groups?.["flag"] ?? "",
         ),
       ),
     ]

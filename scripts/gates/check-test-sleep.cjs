@@ -221,8 +221,8 @@ function nearbySleepOk(raw, siteIndex) {
   /* ① 行尾注释 */
   const ownLine = lines[line - 1] ?? "";
   const tail = ownLine.match(SLEEP_OK_RE);
-  if (tail?.groups?.reason) {
-    return tail.groups.reason.trim();
+  if (tail?.groups?.["reason"]) {
+    return tail.groups["reason"].trim();
   }
   /* ② 向上走。**能跨过「包着我的那一句的开头」** —— 站点常常长这样：
    *
@@ -245,8 +245,8 @@ function nearbySleepOk(raw, siteIndex) {
       continue;
     }
     const hit = t.match(SLEEP_OK_RE);
-    if (hit?.groups?.reason) {
-      return hit.groups.reason.trim();
+    if (hit?.groups?.["reason"]) {
+      return hit.groups["reason"].trim();
     }
     const isComment = t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
     /* 续行：以 \`(\` / \`,\` / \`[\` / \`{\` 收尾 —— 它不构成一条独立语句。 */

@@ -20,9 +20,9 @@ import { renderBlender } from "../../../src/server/codefilm/render-blender-core"
  *   SMOKE_FRAMES  帧数（默认 24；120 可做墙钟对比）
  *   SMOKE_SIZE    分辨率（默认 480x270；1920x1080 做近景抽帧对比）
  */
-const FRAMES = Math.max(3, Math.round(Number(process.env.SMOKE_FRAMES ?? "24")));
-const SIZE = process.env.SMOKE_SIZE ?? "480x270";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "smoke-freestyle"));
+const FRAMES = Math.max(3, Math.round(Number(process.env["SMOKE_FRAMES"] ?? "24")));
+const SIZE = process.env["SMOKE_SIZE"] ?? "480x270";
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "smoke-freestyle"));
 
 function contractFor(lineQuality: "default" | "enhanced") {
   return codeFilmContractSchema.parse({
@@ -128,7 +128,7 @@ async function renderOne(lineQuality: "default" | "enhanced", blender: string) {
 }
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write(
       "FREESTYLE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时属正常）\n",

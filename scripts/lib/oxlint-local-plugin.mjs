@@ -70,7 +70,7 @@ function createDisableDirectiveReasonRule(context) {
         const directive = /^\s*oxlint-disable(?:-next-line|-line)?\s+(?<rest>[a-z@][\s\S]*)$/.exec(
           comment.value,
         );
-        const rest = directive?.groups?.rest;
+        const rest = directive?.groups?.["rest"];
         if (rest === undefined) {
           continue;
         }
@@ -93,7 +93,7 @@ function createDisableDirectiveReasonRule(context) {
 function hasSequentialDeclaration(comments) {
   return comments.some((comment) => {
     const match = /sequential-await\s*:\s*(?<reason>[^\n]*)/.exec(comment.value);
-    const reason = match?.groups?.reason;
+    const reason = match?.groups?.["reason"];
     if (reason === undefined) {
       return false;
     }

@@ -40,7 +40,7 @@ function writeSummary(opts) {
     ((line) => {
       console.log(line);
     });
-  const target = opts.summaryPath === undefined ? env.GITHUB_STEP_SUMMARY : opts.summaryPath;
+  const target = opts.summaryPath === undefined ? env["GITHUB_STEP_SUMMARY"] : opts.summaryPath;
   const now = measure();
   const base = readBaseline();
   const startup = readStartupGroup();

@@ -135,7 +135,7 @@ function depsOf(file) {
   for (const re of [fromRe, bareRe, dynRe]) {
     let m;
     while ((m = re.exec(src))) {
-      const resolved = resolveSpec(m.groups?.specifier ?? "", file);
+      const resolved = resolveSpec(m.groups?.["specifier"] ?? "", file);
       if (resolved) {
         deps.add(resolved);
       }

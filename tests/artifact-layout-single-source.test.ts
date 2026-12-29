@@ -80,7 +80,7 @@ function allowedRootSegments(ps1: string): Array<string> | null {
   const ends = rest.search(/\n\s*\$/);
   const statement = ends < 0 ? rest : rest.slice(0, ends);
   return [...statement.matchAll(/"(?<segment>[^"]*)"/g)]
-    .map((m) => m.groups?.segment ?? "")
+    .map((m) => m.groups?.["segment"] ?? "")
     .filter((segment) => segment.length > 0);
 }
 

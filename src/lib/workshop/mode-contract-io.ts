@@ -29,11 +29,11 @@ export function parseContractsWithDiagnostics(raw: unknown): ContractParseResult
       rejected.push({ index, reason: "条目不是对象" });
       return;
     }
-    if (typeof item.mode !== "string" || item.mode.trim() === "") {
+    if (typeof item["mode"] !== "string" || item["mode"].trim() === "") {
       rejected.push({ index, reason: "缺少 mode" });
       return;
     }
-    if (!Array.isArray(item.inputs) || item.inputs.length === 0) {
+    if (!Array.isArray(item["inputs"]) || item["inputs"].length === 0) {
       rejected.push({ index, reason: "inputs 不是非空数组" });
       return;
     }

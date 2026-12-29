@@ -226,9 +226,9 @@ describe("task.list", () => {
     });
     const res = await createCaller(makeCtx()).list({ take: 1 });
     expect(res.tasks).toHaveLength(1);
-    expect(res.statusCounts.QUEUED).toBe(2);
-    expect(res.todayCounts.QUEUED).toBe(1);
-    expect(res.todayCounts.SUCCEEDED).toBe(1);
+    expect(res.statusCounts["QUEUED"]).toBe(2);
+    expect(res.todayCounts["QUEUED"]).toBe(1);
+    expect(res.todayCounts["SUCCEEDED"]).toBe(1);
   });
 
   it("投影带回 finishedAt / claimedAt；countStatus 与行 status 解耦（#5076）", async () => {
@@ -252,8 +252,8 @@ describe("task.list", () => {
     });
     expect(res.tasks.map((t) => t.id)).toEqual(["old-failed"]);
     expect(res.tasks[0]?.finishedAt).toBeInstanceOf(Date);
-    expect(res.statusCounts.FAILED).toBe(1);
-    expect(res.statusCounts.SUCCEEDED).toBe(1);
+    expect(res.statusCounts["FAILED"]).toBe(1);
+    expect(res.statusCounts["SUCCEEDED"]).toBe(1);
   });
 
   it("返回封面/进度/checkpoint 投影，mediaType 按封面与 taskType 推断，createdAt 倒序", async () => {
@@ -412,7 +412,7 @@ describe("task.list", () => {
     expect(res.tasks.map((t) => t.id).sort()).toEqual(["by-prompt", "by-tag", "by-workflow"]);
     /* 计数与行同一套 WHERE：角标不能继续报全库条数。 */
     expect(res.total).toBe(3);
-    expect(res.statusCounts.SUCCEEDED).toBe(3);
+    expect(res.statusCounts["SUCCEEDED"]).toBe(3);
   });
 
   it("q 把 % / _ 当普通字符，不当 LIKE 通配符（#5706）", async () => {
@@ -800,7 +800,7 @@ describe("task.detail", () => {
     const task = await createCaller(makeCtx()).detail({ id: "task-1" });
     expect(task.id).toBe("task-1");
     /* SAFETY: 类型断言已复核 */
-    expect((task.images as Array<Row>).map((i) => i.id)).toEqual(["img-1"]);
+    expect((task.images as Array<Row>).map((i) => i["id"])).toEqual(["img-1"]);
   });
 
   it("不存在 / 他人任务 → 同一个 NOT_FOUND（不给探测 id 用）", async () => {
@@ -848,9 +848,9 @@ describe("task.cancel", () => {
     expect(await createCaller(makeCtx()).cancel({ id: "task-1" })).toEqual({
       ok: true,
     });
-    const row = tdb.$tables.tasks.find((t) => t.id === "task-1")!;
-    expect(row.status).toBe("CANCELLED");
-    expect(row.finishedAt).toBeInstanceOf(Date);
+    const row = tdb.$tables.tasks.find((t) => t["id"] === "task-1")!;
+    expect(row["status"]).toBe("CANCELLED");
+    expect(row["finishedAt"]).toBeInstanceOf(Date);
   });
 
   it("越权:非归属者取消他人任务抛 NOT_FOUND 且任务不受影响", async () => {
@@ -860,8 +860,8 @@ describe("task.cancel", () => {
         id: "task-1",
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    const row = tdb.$tables.tasks.find((t) => t.id === "task-1")!;
-    expect(row.status).toBe("RUNNING");
+    const row = tdb.$tables.tasks.find((t) => t["id"] === "task-1")!;
+    expect(row["status"]).toBe("RUNNING");
   });
 });
 
@@ -877,7 +877,7 @@ describe("task.cancelAll", () => {
     const res = await createCaller(makeCtx()).cancelAll();
     expect(res).toEqual({ cancelled: 2, failed: 0, total: 2 });
 
-    const status = (id: string) => tdb.$tables.tasks.find((t) => t.id === id)!.status;
+    const status = (id: string) => tdb.$tables.tasks.find((t) => t["id"] === id)!["status"];
     expect(status("mine-queued")).toBe("CANCELLED");
     expect(status("mine-running")).toBe("CANCELLED");
     expect(status("mine-done")).toBe("SUCCEEDED");
@@ -926,11 +926,11 @@ describe("task.reorder", () => {
       ok: true,
       detail: "已提前到队首，下一轮就轮到它",
     });
-    const target = tdb.$tables.tasks.find((t) => t.id === "target")!;
-    expect(target.sortOrder).toBe(-1);
-    expect(target.createdAt).toEqual(new Date(first.getTime() + 1000));
-    expect(tdb.$tables.tasks.find((t) => t.id === "head")!.sortOrder).toBe(0);
-    expect(tdb.$tables.tasks.find((t) => t.id === "foreign")!.sortOrder).toBe(0);
+    const target = tdb.$tables.tasks.find((t) => t["id"] === "target")!;
+    expect(target["sortOrder"]).toBe(-1);
+    expect(target["createdAt"]).toEqual(new Date(first.getTime() + 1000));
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "head")!["sortOrder"]).toBe(0);
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "foreign")!["sortOrder"]).toBe(0);
     /* 列表按 sortOrder 倒序：target 在末尾 = 队列页反转后的第 1 位。 */
     expect((await caller.list({ take: 10 })).tasks.map((t) => t.id)).toEqual(["head", "target"]);
   });
@@ -946,7 +946,7 @@ describe("task.reorder", () => {
       const res = await caller.reorder({ id });
       expect(res).toEqual({ ok: false, detail: "这条已开跑或已结束，无法调整顺序" });
       /* 不存在的行取不到 sortOrder，按 0 兜底即可（这条用例判的是没被改过）。 */
-      expect(tdb.$tables.tasks.find((t) => t.id === id)?.sortOrder ?? 0).toBe(0);
+      expect(tdb.$tables.tasks.find((t) => t["id"] === id)?.["sortOrder"] ?? 0).toBe(0);
     }
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("task.reorder"));
     expect((await caller.list({ take: 10 })).tasks.map((t) => t.id).sort()).toEqual([
@@ -963,7 +963,7 @@ describe("task.reorder", () => {
       ok: true,
       detail: "这条已经在队首了",
     });
-    expect(tdb.$tables.tasks.find((t) => t.id === "head")!.sortOrder).toBe(-5);
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "head")!["sortOrder"]).toBe(-5);
   });
 });
 
@@ -1091,7 +1091,7 @@ describe("task.delete（rateLimitedProcedure）", () => {
       recursive: true,
       force: true,
     });
-    expect(tdb.$tables.tasks.find((t) => t.id === "task-1")).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "task-1")).toBeUndefined();
   });
 
   it("产物目录从库里的 localPath 反推（与落盘侧同一布局），项目任务同走一条", async () => {
@@ -1123,7 +1123,7 @@ describe("task.delete（rateLimitedProcedure）", () => {
     });
     expect(rmMock).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("越界"));
-    expect(tdb.$tables.tasks.find((t) => t.id === evil)).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === evil)).toBeUndefined();
   });
 
   it("磁盘删不掉不阻塞删库，但失败原因必须可见（硬规则 4）", async () => {
@@ -1134,7 +1134,7 @@ describe("task.delete（rateLimitedProcedure）", () => {
     });
     await new Promise((r) => setTimeout(r, 0));
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("EBUSY"));
-    expect(tdb.$tables.tasks.find((t) => t.id === "task-1")).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "task-1")).toBeUndefined();
   });
 
   it("他人任务 → NOT_FOUND", async () => {

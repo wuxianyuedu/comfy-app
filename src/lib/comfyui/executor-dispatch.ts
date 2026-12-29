@@ -73,11 +73,9 @@ import {
   type TaskRepoImpl,
 } from "../core/repository-task-impl";
 import { claimNextForDispatch, type FarmDispatchExtras } from "./executor-dispatch-farm";
-
 /** 领取节拍。与 host 侧原 `CLAIM_TICK_MS` 同值（2s）：它是「安全网」的节奏，
  *  正常路径靠提交后与收口后的即时 kick，不靠等这一拍。 */
 export const DISPATCH_TICK_MS = 2000;
-
 /** 本模块要的那三条仓储能力（结构化最小，方便宿主注入自己的 impl 实例）。 */
 export type DispatchRepo = Pick<
   TaskRepoImpl,
@@ -90,10 +88,8 @@ export type DispatchRepo = Pick<
   | "listQueuedIds"
 > &
   FarmDispatchExtras;
-
 let repoOverride: DispatchRepo | null = null;
 let ownerOverride: TaskClaimMode | null = null;
-
 /** 宿主注入自带的 DB 句柄与归属声明（host 必调；Next 不调，走下方兜底）。
  *  `owner` 与 `createTaskRepoImpl(db, { owner })` 那次声明**必须同源**，
  *  否则领到的行与收口时的守卫判据不一致（同 reaper 那条约束）。 */
@@ -105,12 +101,10 @@ export function configureDispatch(next: { owner?: TaskClaimMode; taskRepo?: Disp
     ownerOverride = next.owner;
   }
 }
-
 async function readQueueSnapshot(): Promise<unknown> {
   const { getComfyQueue } = await import("./client");
   return getComfyQueue();
 }
-
 /** 入队前读一次 `/queue`：发现不属于本应用未收口任务的外部 prompt 时，只在本
  *  任务日志与应用日志里提示（不驱逐、不阻断入队）。探测失败同样不阻断。 */
 async function warnExternalQueueBeforeEnqueue(taskId: string, repo: DispatchRepo): Promise<void> {
@@ -134,9 +128,7 @@ async function warnExternalQueueBeforeEnqueue(taskId: string, repo: DispatchRepo
     );
   }
 }
-
 let warnedUnconfigured = false;
-
 /** 返回 `null` = 纯 Node 宿主且尚未注入：本轮跳过（幂等，下一拍还会来），
  *  但留一行——「不注入却安静什么都不领」是最难查的那种死法（规范硬规则 4）。 */
 async function resolveDispatch(): Promise<{
@@ -290,13 +282,13 @@ type ExecJobRow = {
  *  这里只做库列的形状兜底——`params` 是 JSON 列，旧行 / 异常行形状不作保证；
  *  每个值须是带 steps 数组的对象，脏键丢弃（执行期该端点回落裸 LoadImage）。 */
 function parseLoaderPlan(paramsRaw: unknown): Job["loaderPlan"] | undefined {
-  const planRaw = isRecord(paramsRaw) ? paramsRaw.referenceLoaderPlan : undefined;
+  const planRaw = isRecord(paramsRaw) ? paramsRaw["referenceLoaderPlan"] : undefined;
   if (!isRecord(planRaw)) {
     return undefined;
   }
   let loaderPlan: NonNullable<Job["loaderPlan"]> | undefined;
   for (const [key, value] of Object.entries(planRaw)) {
-    if (isRecord(value) && Array.isArray(value.steps)) {
+    if (isRecord(value) && Array.isArray(value["steps"])) {
       /* 形状已粗检（对象 + steps 数组）；权威判据在提交口的 zod schema。 */
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       (loaderPlan ??= {})[key] = value as NonNullable<Job["loaderPlan"]>[string];
@@ -312,13 +304,13 @@ function buildDispatchJob(taskId: string, row: ExecJobRow): Job {
    * 形状兜底（老行 / 脏行回退全局）。两份消费者（Job 与 WS 看门狗）同源。 */
   const timeoutMs = resolveTaskTimeoutMs(paramsRaw);
   setTaskTimeoutMs(taskId, timeoutMs);
-  const overridesRaw = isRecord(paramsRaw) ? paramsRaw.workflowInputs : undefined;
+  const overridesRaw = isRecord(paramsRaw) ? paramsRaw["workflowInputs"] : undefined;
   const loaderPlan = parseLoaderPlan(paramsRaw);
   /* 部分执行目标（调试，comfy-cli `--output-node-ids`）：schema 在提交口已收窄成
    * string[]，这里再过一次清洗 —— `params` 是库里的一列 JSON，旧行 / 异常行形状
    * 不作保证；清完为空等价于「不传」= 整图执行。 */
   const outputNodeIds = sanitizeOutputNodeIds(
-    isRecord(paramsRaw) ? paramsRaw.outputNodeIds : undefined,
+    isRecord(paramsRaw) ? paramsRaw["outputNodeIds"] : undefined,
   );
   /* 执行载荷两形态：工作流库的行是 RAW UI 格式（有 `nodes`），
    * 口型通道这类直接由 API 格式图入队的行没有 `nodes`。UI 形态走 `rawJson`
@@ -326,7 +318,7 @@ function buildDispatchJob(taskId: string, row: ExecJobRow): Job {
    * 两者在 `executeViaComfyCli` 里本来就是两条分支，这里只负责把载荷放到
    * 对应字段上；拿错字段的表现是「UI 图被当 API 图直接提交」而不是报错。 */
   const payload = row.execPayload;
-  const isUiGraph = isRecord(payload) && Array.isArray(payload.nodes);
+  const isUiGraph = isRecord(payload) && Array.isArray(payload["nodes"]);
   const isApiGraph = isRecord(payload) && !isUiGraph;
   return {
     taskId,

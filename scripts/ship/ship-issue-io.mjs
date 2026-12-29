@@ -37,12 +37,12 @@ export function readIssue({ run, slug, number }) {
     return null;
   }
   return {
-    number: Number(d.number ?? number),
-    state: String(d.state ?? ""),
-    title: String(d.title ?? ""),
-    priority: String(d.priority ?? "?"),
-    body: String(d.body ?? ""),
-    labels: Array.isArray(d.labels) ? d.labels : [],
+    number: Number(d["number"] ?? number),
+    state: String(d["state"] ?? ""),
+    title: String(d["title"] ?? ""),
+    priority: String(d["priority"] ?? "?"),
+    body: String(d["body"] ?? ""),
+    labels: Array.isArray(d["labels"]) ? d["labels"] : [],
   };
 }
 

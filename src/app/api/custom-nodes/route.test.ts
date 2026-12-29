@@ -9,7 +9,6 @@ import type * as nodeFs from "node:fs";
 import type { PathLike } from "node:fs";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-
 import { customNodesManifestPath } from "~/lib/comfyui/custom-nodes-manifest.server";
 import { isRecord } from "~/lib/is-record";
 import { pythonCandidates } from "~/lib/process/python-candidates";
@@ -21,7 +20,6 @@ type FakeChild = {
   out: Record<string, Array<Cb>>;
   proc: Record<string, Array<Cb>>;
 };
-
 /**
  * 假文件系统的登记表（只覆盖这两个路径，其余转调真 `node:fs`）。
  * 这两个路径在「解析过一次」的开发机上就会长出来，所以每条用例都显式登记自己那一档
@@ -41,7 +39,6 @@ type StubFile = {
   /** 文件内容（字符串原文；`undefined` + `missing` 表示没有这个文件）。 */
   text?: string;
 };
-
 const { spawnMock, userMock, settingsMock, fsState } = vi.hoisted(() => {
   const files = new Map<string, StubFile>();
   const reads = new Map<string, number>();
@@ -54,7 +51,6 @@ const { spawnMock, userMock, settingsMock, fsState } = vi.hoisted(() => {
     fsState: { files, reads },
   };
 });
-
 vi.mock("node:child_process", () => ({ spawn: spawnMock }));
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
@@ -65,7 +61,6 @@ vi.mock("~/lib/app-settings/app-settings.server", () => ({
   deriveComfyuiWorkflowsDir: (root: string) => (root ? `${root}/workflows` : ""),
 }));
 vi.mock("~/lib/envfile", () => ({ readEnvVar: () => undefined }));
-
 /* `node:fs` 只包一层「命中登记表才作假」的薄壳：route 与指纹模块用的那三个方法
  * （`existsSync / readFileSync / statSync`）按登记表作答，其余方法与其余路径
  * 一律转调真实现 —— 摘要与指纹的逻辑本身必须由被测代码真跑一遍。 */
@@ -240,7 +235,7 @@ function installFakeChild() {
      *（DISCOVER_TIMEOUT_MS × 3）。 */
     setTimeout(() => {
       if (nextStdout) {
-        for (const cb of child.out.data ?? []) {
+        for (const cb of child.out["data"] ?? []) {
           cb(nextStdout);
         }
       }
@@ -252,7 +247,7 @@ function installFakeChild() {
 
 /** 驱动假子进程收尾（discover 那条 await 它，不发 close 就永远挂着）。 */
 function emitClose(child: FakeChild, code: number) {
-  for (const cb of child.proc.close ?? []) {
+  for (const cb of child.proc["close"] ?? []) {
     cb(code);
   }
 }
@@ -348,8 +343,8 @@ describe("POST /api/custom-nodes —— 鉴权与请求体", () => {
     });
     expect(res.status).toBe(200);
     const body = await jsonRecord(res, "saveSettings 响应体");
-    expect(body.paths).toEqual(["C:/ComfyUI/custom_nodes"]);
-    expect(body.localWorkflowPaths).toEqual(["C:/ComfyUI/workflows"]);
+    expect(body["paths"]).toEqual(["C:/ComfyUI/custom_nodes"]);
+    expect(body["localWorkflowPaths"]).toEqual(["C:/ComfyUI/workflows"]);
     expect(spawnMock).not.toHaveBeenCalled();
   });
 });
@@ -439,8 +434,8 @@ describe("POST parse —— argv 注入闸门（台账 A6）", () => {
     const res = await post({ action: "parse" });
     expect(res.status).toBe(400);
     const body = await jsonRecord(res, "缺路径响应体");
-    expect(body.ok).toBe(false);
-    expect(body.error).toContain("CUSTOM_NODES_PATH");
+    expect(body["ok"]).toBe(false);
+    expect(body["error"]).toContain("CUSTOM_NODES_PATH");
     expect(spawnMock).not.toHaveBeenCalled();
   });
 
@@ -476,13 +471,13 @@ describe("POST parse —— 解释器退避与收尾归属（台账 A14）", () 
      * 永远发不出来 —— 用户看到的是一句「0 个节点」，而真因是压根没有解释器。 */
     expect(interpreterNames()).toEqual(ORDER);
     const miss = events.filter(
-      (e) => e.type === "log" && String(e.msg).includes("未找到 Python 解释器"),
+      (e) => e["type"] === "log" && String(e["msg"]).includes("未找到 Python 解释器"),
     );
     expect(miss).toHaveLength(1);
-    expect(miss[0]?.level).toBe("error");
+    expect(miss[0]?.["level"]).toBe("error");
     const done = eventOf(events, "done");
-    expect(done.ok).toBe(false);
-    expect(done.report).toBeNull();
+    expect(done["ok"]).toBe(false);
+    expect(done["report"]).toBeNull();
   });
 
   it("第一个候选 ENOENT（真形状：error 之后还有一次 close）→ 收尾归第二个候选", async () => {
@@ -496,8 +491,8 @@ describe("POST parse —— 解释器退避与收尾归属（台账 A14）", () 
     /* `exitCode` 才是「谁收的尾」的读数：少了 `handedOff` 那一层守卫，第一个**压根没起来**
      * 的进程随后那次 `close(null)` 会先定案 —— 于是这一格是 `null`，第二档真跑完的输出
      * 全被丢掉（而报告文件在盘上其实存在，所以 `ok` 照样可能是 true，看不出来）。 */
-    expect(done.exitCode).toBe(0);
-    expect(done.ok).toBe(true);
+    expect(done["exitCode"]).toBe(0);
+    expect(done["ok"]).toBe(true);
   });
 
   it("非缺解释器的失败（EACCES）不换档，原因透成 error 并收尾", async () => {
@@ -507,7 +502,7 @@ describe("POST parse —— 解释器退避与收尾归属（台账 A14）", () 
     const events = await eventsOf(res);
     expect(interpreterNames()).toEqual(ORDER.slice(0, 1));
     expect(JSON.stringify(events)).toContain("EACCES");
-    expect(eventOf(events, "done").ok).toBe(false);
+    expect(eventOf(events, "done")["ok"]).toBe(false);
   });
 
   it("起 `py` 那一档时 argv 首位是 -3（这条链同样不许裸起 py）", async () => {
@@ -643,9 +638,11 @@ async function getEvents(): Promise<Array<Record<string, unknown>>> {
 }
 
 function eventOf(events: Array<Record<string, unknown>>, type: string): Record<string, unknown> {
-  const hit = events.find((e) => e.type === type);
+  const hit = events.find((e) => e["type"] === type);
   if (!hit) {
-    throw new Error(`事件流里没有 ${type}，实到：[${events.map((e) => String(e.type)).join(",")}]`);
+    throw new Error(
+      `事件流里没有 ${type}，实到：[${events.map((e) => String(e["type"])).join(",")}]`,
+    );
   }
   return hit;
 }
@@ -676,7 +673,7 @@ function scriptDiscover(
     };
     children.push(child);
     setTimeout(() => {
-      for (const cb of child.out.data ?? []) {
+      for (const cb of child.out["data"] ?? []) {
         for (const line of lines) {
           cb(Buffer.from(`${line}\n`));
         }
@@ -710,10 +707,10 @@ const FULL_MANIFEST = {
 /** 摘要事件里的 `summary` 字段（冷/热两种返回形态都走这一个口子取）。 */
 async function summaryOf(): Promise<Record<string, unknown> | null> {
   const payload = await payloadOf();
-  if (payload.summary === null) {
+  if (payload["summary"] === null) {
     return null;
   }
-  return recordOf(payload.summary, "summary");
+  return recordOf(payload["summary"], "summary");
 }
 
 /**
@@ -765,10 +762,10 @@ describe("GET /api/custom-nodes —— 鉴权与错误信封", () => {
     const res = await callGet();
     expect(res.status).toBe(500);
     const body = await jsonRecord(res, "读盘失败响应体");
-    const error = recordOf(body.error, "error 信封");
-    expect(error.code).toBe("custom_nodes.read_failed");
+    const error = recordOf(body["error"], "error 信封");
+    expect(error["code"]).toBe("custom_nodes.read_failed");
     // 详情取到了就说清是哪一步取不到：错误原文本身已经指名了机制（EACCES）。
-    expect(error.message).toContain("EACCES");
+    expect(error["message"]).toContain("EACCES");
   });
 
   it("抛上来的东西没有可读详情 → 兜底成「读取配置失败」，而不是空文案或 undefined", async () => {
@@ -776,8 +773,8 @@ describe("GET /api/custom-nodes —— 鉴权与错误信封", () => {
     const res = await callGet();
     expect(res.status).toBe(500);
     const body = await jsonRecord(res, "兜底错误响应体");
-    const error = recordOf(body.error, "error 信封");
-    expect(error.message).toBe("读取配置失败");
+    const error = recordOf(body["error"], "error 信封");
+    expect(error["message"]).toBe("读取配置失败");
   });
 
   it("500 的信封里只有 error —— 消费方靠「没有 settings」判失败，形状不许偷偷加字段", async () => {
@@ -792,11 +789,11 @@ describe("GET 摘要：清单的六种坏法", () => {
     const parent = coldRoot();
     const events = await getEvents();
     const summary = eventOf(events, "summary");
-    expect(summary.summary).toBeNull();
-    const settings = recordOf(summary.settings, "summary.settings");
-    const paths = stringArrayOf(settings.paths, "settings.paths");
+    expect(summary["summary"]).toBeNull();
+    const settings = recordOf(summary["settings"], "summary.settings");
+    const paths = stringArrayOf(settings["paths"], "settings.paths");
     const localWorkflowPaths = stringArrayOf(
-      settings.localWorkflowPaths,
+      settings["localWorkflowPaths"],
       "settings.localWorkflowPaths",
     );
     // 两个伴随字段都得指向**同一个安装根**（对话框靠它们在同一屏里配对显示）。
@@ -818,14 +815,14 @@ describe("GET 摘要：清单的六种坏法", () => {
     putReport({ totalNodes: 3 });
     const events = await getEvents();
     const summary = eventOf(events, "summary");
-    expect(summary.summary).toBeNull();
-    expect(summary.lastReport).toEqual({ totalNodes: 3 });
+    expect(summary["summary"]).toBeNull();
+    expect(summary["lastReport"]).toEqual({ totalNodes: 3 });
   });
 
   it("包条目不是对象时逐字段回落，但 name 仍取键名（界面不能出现无名包）", async () => {
     putManifest({ packages: { "ComfyUI-Broken": 3 } });
     const summary = await summaryOf();
-    expect(summary?.packages).toEqual([
+    expect(summary?.["packages"]).toEqual([
       {
         name: "ComfyUI-Broken",
         path: "",
@@ -923,7 +920,7 @@ describe("GET 摘要缓存：按 (size, mtime) 指纹短路", () => {
     putManifest(grown);
     const summary = await summaryOf();
     expect(readsOf(MANIFEST)).toBe(2);
-    expect(summary?.totalNodes).toBe(3);
+    expect(summary?.["totalNodes"]).toBe(3);
   });
 
   it("只改 mtime（size 相同）→ 同样要重读：指纹少用一半就等于漏失效", async () => {
@@ -933,7 +930,7 @@ describe("GET 摘要缓存：按 (size, mtime) 指纹短路", () => {
       size: same.length,
       mtimeMs: 1000,
     });
-    expect((await summaryOf())?.generatedAt).toBe("T-A");
+    expect((await summaryOf())?.["generatedAt"]).toBe("T-A");
     const rewritten = JSON.stringify({ ...FULL_MANIFEST, generatedAt: "T-B" });
     // 字节数刻意一致，只有时间戳前进 —— 这正是「解析器原地重写」的形态。
     expect(rewritten.length).toBe(same.length);
@@ -942,14 +939,14 @@ describe("GET 摘要缓存：按 (size, mtime) 指纹短路", () => {
       size: rewritten.length,
       mtimeMs: 2000,
     });
-    expect((await summaryOf())?.generatedAt).toBe("T-B");
+    expect((await summaryOf())?.["generatedAt"]).toBe("T-B");
     expect(readsOf(MANIFEST)).toBe(2);
   });
 
   it("stat 取不到指纹时不许缓存：每次都得真读一次，也不许拿旧内容冒充新内容", async () => {
     putManifest(FULL_MANIFEST, { statFails: true });
-    expect((await summaryOf())?.totalNodes).toBe(2);
-    expect((await summaryOf())?.totalNodes).toBe(2);
+    expect((await summaryOf())?.["totalNodes"]).toBe(2);
+    expect((await summaryOf())?.["totalNodes"]).toBe(2);
     expect(readsOf(MANIFEST)).toBe(2);
   });
 
@@ -957,22 +954,22 @@ describe("GET 摘要缓存：按 (size, mtime) 指纹短路", () => {
     // 第一条 GET：还没有清单（stamp 也取不到）→ 返回 null，且不许留下「以后都是 null」的缓存。
     expect(await summaryOf()).toBeNull();
     putManifest(FULL_MANIFEST);
-    expect((await summaryOf())?.totalNodes).toBe(2);
+    expect((await summaryOf())?.["totalNodes"]).toBe(2);
   });
 });
 
 describe("GET 的 lastReport：原样透传，读不出来时按 null", () => {
   it("报告不存在 → null（与「报告是空的」不同形）", async () => {
     const events = await getEvents();
-    expect(eventOf(events, "summary").lastReport).toBeNull();
+    expect(eventOf(events, "summary")["lastReport"]).toBeNull();
   });
 
   it("报告是坏 JSON → null，且不影响摘要那一半", async () => {
     putManifest(FULL_MANIFEST);
     putReport("{ 半截");
     const events = await getEvents();
-    expect(eventOf(events, "summary").lastReport).toBeNull();
-    expect(recordOf(eventOf(events, "summary").summary, "summary").totalNodes).toBe(2);
+    expect(eventOf(events, "summary")["lastReport"]).toBeNull();
+    expect(recordOf(eventOf(events, "summary")["summary"], "summary")["totalNodes"]).toBe(2);
   });
 
   it("报告有效时逐字段原样透（视图侧要读 mode / addedNodes 这些增量字段）", async () => {
@@ -985,7 +982,7 @@ describe("GET 的 lastReport：原样透传，读不出来时按 null", () => {
     };
     putReport(report);
     const events = await getEvents();
-    expect(eventOf(events, "summary").lastReport).toEqual(report);
+    expect(eventOf(events, "summary")["lastReport"]).toEqual(report);
   });
 });
 
@@ -1011,7 +1008,7 @@ describe("GET 的两种返回形态：冷路径流式、热路径直接 JSON", (
         const parsed: unknown = JSON.parse(l);
         return recordOf(parsed, "ndjson 事件");
       });
-    expect(events.map((e) => e.type)).toEqual([
+    expect(events.map((e) => e["type"])).toEqual([
       "discover_start",
       "progress",
       "progress",
@@ -1044,9 +1041,9 @@ describe("GET 的两种返回形态：冷路径流式、热路径直接 JSON", (
     expect(res.headers.get("content-type")).toContain("application/json");
     const body = await jsonRecord(res, "热路径响应体");
     expect(spawnMock).toHaveBeenCalledTimes(1);
-    expect(body.discoveredByParent).toEqual({ [parent]: [{ name: "Foo" }] });
-    expect(recordOf(body.summary, "body.summary").totalNodes).toBe(2);
-    expect(body.settings).toMatchObject({ paths: [parent] });
+    expect(body["discoveredByParent"]).toEqual({ [parent]: [{ name: "Foo" }] });
+    expect(recordOf(body["summary"], "body.summary")["totalNodes"]).toBe(2);
+    expect(body["settings"]).toMatchObject({ paths: [parent] });
   });
 
   it("缓存过期（>5s）→ 回到流式并重新起进程（不许把过期探测当热路径）", async () => {
@@ -1058,7 +1055,7 @@ describe("GET 的两种返回形态：冷路径流式、热路径直接 JSON", (
     const advanced = Date.now() + 6000;
     nowSpy = vi.spyOn(Date, "now").mockImplementation(() => advanced);
     const events = await getEvents();
-    expect(events[0]?.type).toBe("discover_start");
+    expect(events[0]?.["type"]).toBe("discover_start");
     expect(spawnMock).toHaveBeenCalledTimes(2);
   });
 
@@ -1067,18 +1064,18 @@ describe("GET 的两种返回形态：冷路径流式、热路径直接 JSON", (
     settingsMock.mockReturnValue({ comfyuiPath: "" });
     putManifest(FULL_MANIFEST);
     const events = await getEvents();
-    expect(events.map((e) => e.type)).toEqual(["discover_start", "summary", "done"]);
+    expect(events.map((e) => e["type"])).toEqual(["discover_start", "summary", "done"]);
     expect(events[0]).toMatchObject({ parents: [], total: 0 });
     expect(spawnMock).not.toHaveBeenCalled();
-    expect(recordOf(eventOf(events, "summary").summary, "summary").totalNodes).toBe(2);
+    expect(recordOf(eventOf(events, "summary")["summary"], "summary")["totalNodes"]).toBe(2);
   });
 
   it("流内部起进程失败 → 出一条 error 事件并把流收尾，不是半截挂着", async () => {
     scriptDiscover([], { spawnThrows: true });
     const events = await getEvents();
-    expect(events.map((e) => e.type)).toEqual(["discover_start", "progress", "error"]);
+    expect(events.map((e) => e["type"])).toEqual(["discover_start", "progress", "error"]);
     expect(events[2]).toMatchObject({ type: "error" });
-    expect(recordOf(events[2], "error 事件").message ?? "").not.toBe("");
+    expect(recordOf(events[2], "error 事件")["message"] ?? "").not.toBe("");
   });
 
   it("byPath 把同一个目录的两种写法归一到同一个键（界面上「已载入/已过期」靠它）", async () => {
@@ -1090,7 +1087,7 @@ describe("GET 的两种返回形态：冷路径流式、热路径直接 JSON", (
     });
     scriptDiscover([JSON.stringify({ packages: [] })]);
     const events = await getEvents();
-    const byPath = recordOf(eventOf(events, "summary").byPath, "summary.byPath");
+    const byPath = recordOf(eventOf(events, "summary")["byPath"], "summary.byPath");
     expect(Object.keys(byPath)).toHaveLength(1);
     const key = Object.keys(byPath)[0] ?? "";
     expect(key).toBe(key.toLowerCase());
@@ -1177,7 +1174,7 @@ const ONE_PKG_LINE = JSON.stringify({
 
 /** 事件里那句人读文案（不是对象时才当字符串读，`unknown` 不许直接进 String）。 */
 function msgOf(ev: Record<string, unknown>): string {
-  return typeof ev.msg === "string" ? ev.msg : "";
+  return typeof ev["msg"] === "string" ? ev["msg"] : "";
 }
 
 /**
@@ -1188,11 +1185,11 @@ function progressWith(
   events: Array<Record<string, unknown>>,
   substr: string,
 ): Record<string, unknown> {
-  const hit = events.find((e) => e.type === "progress" && msgOf(e).includes(substr));
+  const hit = events.find((e) => e["type"] === "progress" && msgOf(e).includes(substr));
   if (!hit) {
     throw new Error(
       `进度事件里没有含 "${substr}" 的那条，实到的进度：${JSON.stringify(
-        events.filter((e) => e.type === "progress"),
+        events.filter((e) => e["type"] === "progress"),
       )}`,
     );
   }
@@ -1212,8 +1209,8 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     const events = await getEvents();
     expect(interpreterNames()).toEqual(ORDER.slice(0, 2));
     const done = eventOf(events, "discover_done");
-    expect(done.packages).toHaveLength(1);
-    expect(done.cached).toBe(false);
+    expect(done["packages"]).toHaveLength(1);
+    expect(done["cached"]).toBe(false);
     /* 退避成功时不许把「未找到解释器」那句念出来 —— 那是全部候选都失败那一档的话。 */
     expect(JSON.stringify(events)).not.toContain("未找到 Python 解释器");
   });
@@ -1231,9 +1228,9 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
      * （两条退避都写成 `i < pyCandidates.length - 1`，`i` 最大只到 2 就地 resolve），
      * 真机没装 Python 时界面只剩「0 个节点」。 */
     expect(events.filter((e) => msgOf(e).includes("未找到 Python 解释器"))).toHaveLength(1);
-    expect(events.map((e) => e.type).at(-1)).toBe("done");
+    expect(events.map((e) => e["type"]).at(-1)).toBe("done");
     /* 全失败**不许**回一个像成功的空收尾：没有解释器就没有 discover_done 这一步事实。 */
-    expect(events.some((e) => e.type === "discover_done")).toBe(false);
+    expect(events.some((e) => e["type"] === "discover_done")).toBe(false);
   });
 
   it("全部候选都以 127 退出 → 同一句「未找到 Python 解释器」，与 ENOENT 那一档同答案", async () => {
@@ -1245,8 +1242,8 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     const events = await getEvents();
     expect(interpreterNames()).toEqual(ORDER);
     expect(events.filter((e) => msgOf(e).includes("未找到 Python 解释器"))).toHaveLength(1);
-    expect(events.map((e) => e.type).at(-1)).toBe("done");
-    expect(events.some((e) => e.type === "discover_done")).toBe(false);
+    expect(events.map((e) => e["type"]).at(-1)).toBe("done");
+    expect(events.some((e) => e["type"] === "discover_done")).toBe(false);
   });
 
   it("非 ENOENT 的 error（EACCES）不再换解释器，原因当场透成进度", async () => {
@@ -1257,9 +1254,9 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     const events = await getEvents();
     expect(spawnMock.mock.calls).toHaveLength(1);
     expect(interpreterNames()).toEqual(ORDER.slice(0, 1));
-    const progress = events.filter((e) => e.type === "progress");
+    const progress = events.filter((e) => e["type"] === "progress");
     expect(JSON.stringify(progress)).toContain("EACCES");
-    expect(events.map((e) => e.type).at(-1)).toBe("done");
+    expect(events.map((e) => e["type"]).at(-1)).toBe("done");
   });
 
   it("退出码 127（命令不存在）也要换下一个解释器", async () => {
@@ -1268,7 +1265,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     queueChild({ lines: [ONE_PKG_LINE] });
     const events = await getEvents();
     expect(interpreterNames()).toEqual(ORDER.slice(0, 2));
-    expect(eventOf(events, "discover_done").packages).toHaveLength(1);
+    expect(eventOf(events, "discover_done")["packages"]).toHaveLength(1);
   });
 
   it("缺解释器那一档的真形状是 error 之后**再来一次 close**：那次 close 不许定案", async () => {
@@ -1281,7 +1278,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     queueChild({ lines: [ONE_PKG_LINE] });
     const events = await getEvents();
     expect(interpreterNames()).toEqual(ORDER.slice(0, 2));
-    expect(eventOf(events, "discover_done").packages).toHaveLength(1);
+    expect(eventOf(events, "discover_done")["packages"]).toHaveLength(1);
     /* 空结果只许出现这一次：真答案被顶掉时这里是 `[]`。 */
     expect(JSON.stringify(events)).not.toContain("未找到 Python 解释器");
   });
@@ -1296,7 +1293,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     const hit = events.find((e) => msgOf(e).includes("SyntaxWarning"));
     expect(hit, `事件流里没有那句 stderr 警告：${JSON.stringify(events)}`).toBeTruthy();
     expect(hit ? msgOf(hit) : "").toContain("⚠️");
-    expect(hit?.phase).toBe("scan");
+    expect(hit?.["phase"]).toBe("scan");
   });
 
   it("PROGRESS::hash 的 done 与 total 两个计数都要在（界面靠它填进度条，不解析中文）", async () => {
@@ -1318,7 +1315,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
       lines: ["PROGRESS::scan|正在扫 /tmp/Custom_Nodes", ONE_PKG_LINE],
     });
     const events = await getEvents();
-    expect(progressWith(events, "正在扫").msg).toBe("正在扫 /tmp/Custom_Nodes");
+    expect(progressWith(events, "正在扫")["msg"]).toBe("正在扫 /tmp/Custom_Nodes");
   });
 
   it("不成形的 PROGRESS:: 行被跳过，但后面的结果行仍然算数", async () => {
@@ -1326,7 +1323,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     queueChild({ lines: ["PROGRESS::weird-line", ONE_PKG_LINE] });
     const events = await getEvents();
     expect(JSON.stringify(events)).not.toContain("weird-line");
-    expect(eventOf(events, "discover_done").packages).toHaveLength(1);
+    expect(eventOf(events, "discover_done")["packages"]).toHaveLength(1);
   });
 
   it("一行被 chunk 切断也要拼回来（一次 data 不等于一行）", async () => {
@@ -1335,8 +1332,8 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
       chunks: ["PROGRESS::scan|msg=前半", "后半段\n", `${ONE_PKG_LINE}\n`],
     });
     const events = await getEvents();
-    expect(progressWith(events, "前半后半段").msg).toBe("前半后半段");
-    expect(eventOf(events, "discover_done").packages).toHaveLength(1);
+    expect(progressWith(events, "前半后半段")["msg"]).toBe("前半后半段");
+    expect(eventOf(events, "discover_done")["packages"]).toHaveLength(1);
   });
 
   it("以最后一行 JSON 为准（解析器中途吐过的 JSON 行不许当结果）", async () => {
@@ -1345,8 +1342,11 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
       lines: [JSON.stringify({ packages: [{ name: "Old", path: "/tmp/a" }] }), ONE_PKG_LINE],
     });
     const events = await getEvents();
-    const packages = arrayOf(eventOf(events, "discover_done").packages, "discover_done.packages");
-    expect(packages.map((p) => recordOf(p, "package").name)).toEqual(["Foo"]);
+    const packages = arrayOf(
+      eventOf(events, "discover_done")["packages"],
+      "discover_done.packages",
+    );
+    expect(packages.map((p) => recordOf(p, "package")["name"])).toEqual(["Foo"]);
   });
 
   it("收尾时最后一行不是合法 JSON → 失败进度里带退出码，流不挂着", async () => {
@@ -1356,7 +1356,7 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     const hit = events.find((e) => msgOf(e).includes("解析失败"));
     expect(hit, `没有那句带退出码的失败进度：${JSON.stringify(events)}`).toBeTruthy();
     expect(hit ? msgOf(hit) : "").toContain("3");
-    expect(events.map((e) => e.type).at(-1)).toBe("done");
+    expect(events.map((e) => e["type"]).at(-1)).toBe("done");
   });
 });
 // ────────────────── POST 限流（写端点统一挂载）──────────────────

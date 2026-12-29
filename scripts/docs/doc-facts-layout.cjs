@@ -29,12 +29,12 @@ const readText = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 function extractArtifactLayout() {
   const layout = readText("src/lib/media/output-layout.ts");
   const root = layout.match(/export\s+const\s+ARTIFACT_ROOT_DIR\s*=\s*"(?<dir>[^"]+)"/);
-  if (!root?.groups?.dir) {
+  if (!root?.groups?.["dir"]) {
     throw new Error("无法从 src/lib/media/output-layout.ts 提取 ARTIFACT_ROOT_DIR");
   }
   const segs = layout.match(/function\s+taskOutputSegments[^{]*\{(?<body>[\s\S]*?)\n\}/);
-  const returned = segs?.groups?.body?.match(/return\s+\[\s*(?<first>[^,\]]+)/);
-  if (!returned?.groups?.first) {
+  const returned = segs?.groups?.["body"]?.match(/return\s+\[\s*(?<first>[^,\]]+)/);
+  if (!returned?.groups?.["first"]) {
     throw new Error(
       "无法从 src/lib/media/output-layout.ts 的 taskOutputSegments 提取目录首段（布局形态变了？）",
     );
@@ -46,13 +46,13 @@ function extractArtifactLayout() {
   const layoutConsts = new Map(
     [
       ...layout.matchAll(/export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*"(?<value>[a-z0-9-]+)"/g),
-    ].map((m) => [m.groups?.name ?? "", m.groups?.value ?? ""]),
+    ].map((m) => [m.groups?.["name"] ?? "", m.groups?.["value"] ?? ""]),
   );
   const sublayers = [
     ...new Set(
       [...paths.matchAll(/path\.join\(root,\s*(?<token>"[a-z][a-z0-9-]*"|[A-Z][A-Z0-9_]*)/g)].map(
         (m) => {
-          const token = m.groups?.token ?? "";
+          const token = m.groups?.["token"] ?? "";
           return token.startsWith('"') ? token.slice(1, -1) : (layoutConsts.get(token) ?? "");
         },
       ),
@@ -65,10 +65,10 @@ function extractArtifactLayout() {
     throw new Error("无法从 src/lib/media/output-paths.ts 提取固定子层（形态变了？）");
   }
   return {
-    legacySubdirs: legacy?.groups?.name ? [legacy.groups.name] : [],
-    root: root.groups.dir,
+    legacySubdirs: legacy?.groups?.["name"] ? [legacy.groups["name"]] : [],
+    root: root.groups["dir"],
     sublayers,
-    taskFirstSegment: returned.groups.first.trim(),
+    taskFirstSegment: returned.groups["first"].trim(),
   };
 }
 

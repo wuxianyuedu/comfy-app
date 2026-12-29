@@ -188,7 +188,7 @@ describe("库地址形态：交给 drizzle-kit 的必须是 libsql 认的那一�
           "SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '__drizzle_migrations'",
         )
         .get();
-      return Number(row?.c ?? 0);
+      return Number(row?.["c"] ?? 0);
     } finally {
       db.close();
     }
@@ -209,11 +209,11 @@ describe("库地址形态：交给 drizzle-kit 的必须是 libsql 认的那一�
       [`file:${abs}`, abs],
       [abs, abs],
     ];
-    const previous = process.env.DATABASE_URL;
+    const previous = process.env["DATABASE_URL"];
     const problems: Array<string> = [];
     try {
       for (const [value, expectedFile] of cases) {
-        process.env.DATABASE_URL = value;
+        process.env["DATABASE_URL"] = value;
         /* 配置在 **import 时**读环境变量，所以每一档都要重新求值模块，
          * 否则第一档的常量会被 module 缓存带到后面四档去（那是自证式的假绿）。 */
         vi.resetModules();
@@ -249,7 +249,7 @@ describe("库地址形态：交给 drizzle-kit 的必须是 libsql 认的那一�
         }
       }
     } finally {
-      process.env.DATABASE_URL = previous;
+      process.env["DATABASE_URL"] = previous;
       vi.resetModules();
     }
     expect(problems, problems.join("\n")).toEqual([]);

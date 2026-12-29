@@ -22,7 +22,7 @@ function text(value: unknown): string | null {
 export function normalizeDelivery(raw: unknown): EpisodeDelivery {
   const rec = asRecord(raw) ?? {};
   const shotVersions: Record<string, number> = {};
-  const versions = asRecord(rec.shotVersions);
+  const versions = asRecord(rec["shotVersions"]);
   if (versions !== null) {
     for (const [id, value] of Object.entries(versions)) {
       if (typeof value === "number" && Number.isFinite(value) && value >= 1) {
@@ -31,11 +31,11 @@ export function normalizeDelivery(raw: unknown): EpisodeDelivery {
     }
   }
   return {
-    coverUrl: text(rec.coverUrl),
-    finalVideoPath: text(rec.finalVideoPath),
+    coverUrl: text(rec["coverUrl"]),
+    finalVideoPath: text(rec["finalVideoPath"]),
     shotVersions,
-    subtitlePath: text(rec.subtitlePath),
-    synopsis: text(rec.synopsis) ?? "",
+    subtitlePath: text(rec["subtitlePath"]),
+    synopsis: text(rec["synopsis"]) ?? "",
   };
 }
 

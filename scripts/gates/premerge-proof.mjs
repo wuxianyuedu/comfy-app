@@ -418,12 +418,12 @@ function isRecord(v) {
 
 /** @param {unknown} v @returns {v is PremergeReport} */
 function isPremergeReport(v) {
-  return isRecord(v) && (!("segments" in v) || Array.isArray(v.segments));
+  return isRecord(v) && (!("segments" in v) || Array.isArray(v["segments"]));
 }
 
 /** @param {unknown} v @returns {v is BaseCheckReport} */
 function isBaseCheckReport(v) {
-  return isRecord(v) && (!("rows" in v) || Array.isArray(v.rows));
+  return isRecord(v) && (!("rows" in v) || Array.isArray(v["rows"]));
 }
 
 /**
@@ -551,11 +551,11 @@ export function runFromStdin(stdinText, pushUrl = null) {
   /* 复算预算：默认 600s 兜挂死；共享机上 type-aware oxlint 可能 healthy-but-slow，
    * 这时 600s 把「慢到没跑完」压成 exit 2（没结论），push 被卡死。环境变量是显式
    * 抬预算的出口，非法值一律退 2 并点名 —— 静默回落等于让人以为抬了其实没抬。 */
-  const budgetMs = recomputeTimeoutMs(process.env.COMFY_PREMERGE_TIMEOUT_MS);
+  const budgetMs = recomputeTimeoutMs(process.env["COMFY_PREMERGE_TIMEOUT_MS"]);
   if (budgetMs === null) {
     process.stderr.write(
       `[pre-push] COMFY_PREMERGE_TIMEOUT_MS 必须是 >=60000 的整数毫秒，` +
-        `收到的是 ${JSON.stringify(process.env.COMFY_PREMERGE_TIMEOUT_MS)}（退 2）。\n`,
+        `收到的是 ${JSON.stringify(process.env["COMFY_PREMERGE_TIMEOUT_MS"])}（退 2）。\n`,
     );
     return 2;
   }
@@ -571,7 +571,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
   /* 本地 pre-push 轻档（硬规则 6 改判：本地不跑重档，重档放 CI）：
    * `COMFY_PREMERGE_LIGHT=1` 时给 `premerge-check` 追加 `--light`，
    * 跳过的重档由 `premerge-check` 逐组点名，不算「全套凭证」。 */
-  const lightRecompute = process.env.COMFY_PREMERGE_LIGHT === "1";
+  const lightRecompute = process.env["COMFY_PREMERGE_LIGHT"] === "1";
   const run = runQuiet(
     "premerge-check.mjs",
     lightRecompute ? ["--json", "--light"] : ["--json"],

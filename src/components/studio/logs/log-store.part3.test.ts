@@ -146,7 +146,7 @@ describe("serialize 参数序列化", () => {
 
   it("循环引用对象回退为空串而不抛异常", () => {
     const o: Record<string, unknown> = {};
-    o.self = o;
+    o["self"] = o;
     expect(serialize([o])).toBe("");
   });
 

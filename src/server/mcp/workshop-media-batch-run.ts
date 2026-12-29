@@ -171,13 +171,13 @@ async function submitImageOne(
       shotId: target.shotId,
       force: target.force,
       size: target.size,
-      workflowId: args.workflowId,
+      ...(args.workflowId === undefined ? {} : { workflowId: args.workflowId }),
       referenceImages: args.referenceImages,
       referenceRoles: args.referenceRoles,
       prompt: args.prompt,
       ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
       negative: args.negative,
-      seed: args.seed,
+      ...(args.seed === undefined ? {} : { seed: args.seed }),
     });
     return submitted.status === "failed"
       ? { error: submitted.error ?? "生图提交失败" }
@@ -190,7 +190,7 @@ async function submitImageOne(
     ...(args.promptDialect === undefined ? {} : { promptDialect: args.promptDialect }),
     negative: args.negative,
     seed: args.seed,
-    size: directSize,
+    ...(directSize === undefined ? {} : { size: directSize }),
     force: target.force,
   });
   return { record: { ...result } };
@@ -272,27 +272,29 @@ function videoSubmitErrorOf(result: unknown): string | undefined {
   return undefined;
 }
 
-async function submitVideoOne(
-  media: WorkshopMediaExecutor | undefined,
+function withVideoPoll(record: Record<string, unknown>): Record<string, unknown> {
+  if (record.taskId !== undefined && record.pollWith === undefined) {
+    return { ...record, pollWith: "workshop_poll_video" };
+  }
+  return { ...record };
+}
+
+async function submitVideoViaMedia(
+  media: WorkshopMediaExecutor,
   args: VideoBatchArgs,
   shotId: string,
   force: boolean,
 ): Promise<{ error?: string; record?: Record<string, unknown> }> {
-  if (media) {
-    const result = await media.renderShotVideo(buildVideoBatchInput(args, shotId, force));
-    const error = videoSubmitErrorOf(result);
-    if (error !== undefined) {
-      return { error };
-    }
-    return {
-      record: {
-        ...result,
-        ...(result.taskId !== undefined && result.pollWith === undefined
-          ? { pollWith: "workshop_poll_video" }
-          : {}),
-      },
-    };
-  }
+  const result = await media.renderShotVideo(buildVideoBatchInput(args, shotId, force));
+  const error = videoSubmitErrorOf(result);
+  return error === undefined ? { record: withVideoPoll(result) } : { error };
+}
+
+async function submitVideoViaOrchestrator(
+  args: VideoBatchArgs,
+  shotId: string,
+  force: boolean,
+): Promise<{ error?: string; record?: Record<string, unknown> }> {
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
     channel: args.channel,
@@ -305,24 +307,26 @@ async function submitVideoOne(
     frames: args.frames,
     fps: args.fps,
     duration: args.duration,
-    seed: args.seed,
-    size: args.size,
-    useFirstFrame: args.useFirstFrame,
-    useLipSync: args.useLipSync,
+    ...(args.seed === undefined ? {} : { seed: args.seed }),
+    ...(args.size === undefined ? {} : { size: args.size }),
+    ...(args.useFirstFrame === undefined ? {} : { useFirstFrame: args.useFirstFrame }),
+    ...(args.useLipSync === undefined ? {} : { useLipSync: args.useLipSync }),
     force,
   });
   const error = videoSubmitErrorOf(result);
-  if (error !== undefined) {
-    return { error };
+  return error === undefined ? { record: withVideoPoll(result) } : { error };
+}
+
+async function submitVideoOne(
+  media: WorkshopMediaExecutor | undefined,
+  args: VideoBatchArgs,
+  shotId: string,
+  force: boolean,
+): Promise<{ error?: string; record?: Record<string, unknown> }> {
+  if (media) {
+    return await submitVideoViaMedia(media, args, shotId, force);
   }
-  return {
-    record: {
-      ...result,
-      ...(result.taskId !== undefined && result.pollWith === undefined
-        ? { pollWith: "workshop_poll_video" }
-        : {}),
-    },
-  };
+  return await submitVideoViaOrchestrator(args, shotId, force);
 }
 
 export function buildRenderShotVideoInput(

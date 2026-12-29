@@ -96,7 +96,7 @@ function pushStub(options: {
   dryOutput: string;
 }): (root: string, opts?: Record<string, unknown>) => PushResult {
   return (_root, opts) => {
-    if (opts?.force !== true) {
+    if (opts?.["force"] !== true) {
       /* 不带 --force 的那次 = dry-run：被 TTY 挡下、库不动。 */
       return {
         converged: /No changes detected/i.test(options.dryOutput),
@@ -149,7 +149,7 @@ function columnsOf(file: string, table: string): Array<string> {
         if (typeof row !== "object" || row === null || !("name" in row)) {
           throw new Error(`PRAGMA table_info(${table}) 的行缺 name`);
         }
-        return String(row.name);
+        return String(row["name"]);
       });
   } finally {
     db.close();
@@ -482,7 +482,7 @@ describe("ensureSchemaCurrent —— force 路径（状态栏「立即同步」�
           finalOutput: NO_CHANGES_OUTPUT,
         };
       }
-      if (opts?.force !== true) {
+      if (opts?.["force"] !== true) {
         return {
           converged: /No changes detected/i.test(dryOutput),
           alreadyCurrent: false,

@@ -37,14 +37,14 @@ const CN_TWIN = "docs/generated/15-附录.md";
  */
 function forceGitQuotePath(on: boolean): void {
   if (!on) {
-    delete process.env.GIT_CONFIG_COUNT;
-    delete process.env.GIT_CONFIG_KEY_0;
-    delete process.env.GIT_CONFIG_VALUE_0;
+    delete process.env["GIT_CONFIG_COUNT"];
+    delete process.env["GIT_CONFIG_KEY_0"];
+    delete process.env["GIT_CONFIG_VALUE_0"];
     return;
   }
-  process.env.GIT_CONFIG_COUNT = "1";
-  process.env.GIT_CONFIG_KEY_0 = "core.quotepath";
-  process.env.GIT_CONFIG_VALUE_0 = "true";
+  process.env["GIT_CONFIG_COUNT"] = "1";
+  process.env["GIT_CONFIG_KEY_0"] = "core.quotepath";
+  process.env["GIT_CONFIG_VALUE_0"] = "true";
 }
 
 /** 临时仓：一份中文名的文档源 + 它的镜像。 */

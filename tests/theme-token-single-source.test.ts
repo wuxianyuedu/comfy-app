@@ -164,8 +164,8 @@ describe("T1 别名只做 var() 转发，不写第二份字面量（ISSUE #672�
     const declared = new Set<string>();
     for (const m of sourceCss.matchAll(/^\s*(?<name>--[a-z0-9-]+)\s*:/gm)) {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      if (m.groups?.name !== undefined && m.groups?.name !== "") {
-        declared.add(m.groups.name);
+      if (m.groups?.["name"] !== undefined && m.groups?.["name"] !== "") {
+        declared.add(m.groups["name"]);
       }
     }
     const stray = [...declared].filter(
@@ -196,7 +196,7 @@ describe("T2 @theme inline 不得重定义项目 token（ISSUE #672）", () => {
     const projectNames = new Set(
       [...themeBlock.matchAll(/^\s*(?<name>--[a-z0-9-]+)\s*:/gm)].flatMap((m) =>
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        m.groups?.name !== undefined && m.groups?.name !== "" ? [m.groups.name] : [],
+        m.groups?.["name"] !== undefined && m.groups?.["name"] !== "" ? [m.groups["name"]] : [],
       ),
     );
     /* 判据自己的视力表：命名空间一旦又落到扫描面外，这里先红。 */
@@ -210,8 +210,8 @@ describe("T2 @theme inline 不得重定义项目 token（ISSUE #672）", () => {
     const bridged = [
       ...inlineBlock.matchAll(/^\s*(?<name>--[a-z0-9-]+)\s*:\s*var\(--(?<ref>[a-z0-9-]+)\);?/gm),
     ].flatMap((m) => {
-      const name = m.groups?.name;
-      const ref = m.groups?.ref;
+      const name = m.groups?.["name"];
+      const ref = m.groups?.["ref"];
       return name !== undefined && name !== "" && ref !== undefined && ref !== ""
         ? [[name, ref] as const]
         : [];
@@ -229,12 +229,12 @@ describe("T2 @theme inline 不得重定义项目 token（ISSUE #672）", () => {
     const bridged = [
       ...inlineBlock.matchAll(/^\s*--[a-z0-9-]+\s*:\s*var\(--(?<ref>[a-z0-9-]+)\)/gm),
     ].flatMap((m) => {
-      const ref = m.groups?.ref;
+      const ref = m.groups?.["ref"];
       return ref !== undefined && ref !== "" ? [ref] : [];
     });
     const declared = new Set(
       [...sourceCss.matchAll(/^\s*--(?<name>[a-z0-9-]+)\s*:/gm)].flatMap((m) => {
-        const name = m.groups?.name;
+        const name = m.groups?.["name"];
         return name !== undefined && name !== "" ? [name] : [];
       }),
     );
@@ -299,7 +299,7 @@ describe("T4 圆角刻度：一处基数 + 一张系数表（docs/DESIGN.md §Sh
     const themeBlock = braceBlock(sourceCss, "@theme {");
     const stray = [...themeBlock.matchAll(/^\s*(?<name>--radius-[a-z0-9-]+)\s*:/gm)].flatMap(
       (m) => {
-        const name = m.groups?.name;
+        const name = m.groups?.["name"];
         return name !== undefined && name !== "" ? [name] : [];
       },
     );

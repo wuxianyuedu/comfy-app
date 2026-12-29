@@ -141,7 +141,7 @@ export function planShotImage(
     promptDialect: dialect,
     referenceImages: referenceInput.references.map((reference) => reference.url),
     seed: resolveShotSeed(shot, overrides.seed),
-    size: shotSizeFor(overrides.size ?? asRecord(shot.params)?.size),
+    size: shotSizeFor(overrides.size ?? asRecord(shot.params)?.["size"]),
     warnings: referenceInput.warnings,
   };
 }

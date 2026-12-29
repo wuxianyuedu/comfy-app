@@ -119,7 +119,7 @@ export function normalizeTitle(title) {
  */
 export function packageOfTitle(title) {
   const m = /dependabot:\s*(?<pkg>[^\s·]+)/.exec(normalizeTitle(title));
-  return m?.groups?.pkg ?? null;
+  return m?.groups?.["pkg"] ?? null;
 }
 
 /**

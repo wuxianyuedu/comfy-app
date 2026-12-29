@@ -134,7 +134,7 @@ export function pnpmWebServerCommand(
   mode: "dev" | "start",
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const exe = String(env.COMFY_E2E_PNPM ?? "").trim() || "pnpm";
+  const exe = String(env["COMFY_E2E_PNPM"] ?? "").trim() || "pnpm";
   /* 空白路径要加引号 —— webServer 的命令行是交给 shell 拼的。 */
   const quoted = /\s/.test(exe) ? `"${exe}"` : exe;
   return [quoted, ...E2E_SERVER_ARGS[mode]].join(" ");
@@ -194,7 +194,7 @@ export const E2E_SERVER_COMMANDS = {
 export function resolveWebServerCommand(
   env: NodeJS.ProcessEnv,
 ): (typeof E2E_SERVER_COMMANDS)[keyof typeof E2E_SERVER_COMMANDS] {
-  const explicit = String(env.COMFY_E2E_SERVER ?? "")
+  const explicit = String(env["COMFY_E2E_SERVER"] ?? "")
     .trim()
     .toLowerCase();
   if (explicit === "dev") {
@@ -205,12 +205,12 @@ export function resolveWebServerCommand(
   }
   if (explicit !== "") {
     throw new Error(
-      `COMFY_E2E_SERVER 的值认不出来："${env.COMFY_E2E_SERVER}"（只认 dev / start）—— ` +
+      `COMFY_E2E_SERVER 的值认不出来："${env["COMFY_E2E_SERVER"]}"（只认 dev / start）—— ` +
         "这一档决定 webServer 起的是「现场编译」还是「生产构建」，两种负载形态完全不同，" +
         "拼错时静默回落会让红读起来像用例问题。",
     );
   }
-  return env.CI || env.PNPM_START
+  return env["CI"] || env["PNPM_START"]
     ? pnpmWebServerCommand("start", env)
     : pnpmWebServerCommand("dev", env);
 }
@@ -273,7 +273,7 @@ export function resolveE2eWorkers(env: NodeJS.ProcessEnv, cpus = resolveLocalCpu
  * @returns 逻辑核数；读不到回 `0`
  */
 export function resolveLocalCpus(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = String(env.CNB_CPUS ?? "").trim();
+  const raw = String(env["CNB_CPUS"] ?? "").trim();
   const parsed = Number(raw);
   if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
     return parsed;
@@ -295,13 +295,13 @@ export default defineConfig({
    * 那在 16 核节点上等于 15 个 worker + 两条 webServer，`E2E 关键流程` 因此跑到
    * 36 分钟被墙钟 kill（`cnb-m0t-1k54oljem`）。 */
   workers: resolveE2eWorkers(process.env),
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  forbidOnly: !!process.env["CI"],
+  retries: process.env["CI"] ? 2 : 0,
   /* E2E 失败摘要（#6381）：oneshot-e2e 在失败时要让「哪个 spec 红了」可见 ——
    * `COMFY_E2E_JSON_REPORT=1` 时多写一份 machine-readable results.json（本地默认
    * 仍只有 list，不额外产文件）。摘要脚本读它并转成 check-run 注解。 */
   reporter:
-    process.env.COMFY_E2E_JSON_REPORT === "1"
+    process.env["COMFY_E2E_JSON_REPORT"] === "1"
       ? [["list"], ["json", { outputFile: "test-results/results.json" }]]
       : [["list"]],
   timeout: 60_000,
@@ -321,7 +321,7 @@ export default defineConfig({
       // 起哪一档由 `resolveWebServerCommand` 一处决定（下面那格），这里只消费它的结论。
       command: resolveWebServerCommand(process.env),
       url: appOrigin,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env["CI"],
       timeout: 180_000,
       // Next 16 默认读 .env / .env.production：CI 无真实密钥，跳过 env.js 校验
       /* 除跳过 env 校验外，还要把假 comfy-cli 的解释器注进来（ISSUE #1621）：
@@ -351,7 +351,7 @@ export default defineConfig({
        * 因此**不同端口**，本机开着真 ComfyUI 也能跑 e2e —— 不必让谁先停掉它。 */
       url: fakeComfyuiStatsUrl(),
       env: fakeComfyuiEnv(),
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env["CI"],
       timeout: 30_000,
     },
   ],

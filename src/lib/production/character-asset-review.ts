@@ -16,7 +16,7 @@ export function applyCharacterAssetReview(
   verdict: ReviewVerdict,
 ): Array<unknown> {
   const field = assetKind === "portrait" ? "portraitReview" : "threeViewReview";
-  const index = entities.findIndex((raw) => isRecord(raw) && raw.id === id);
+  const index = entities.findIndex((raw) => isRecord(raw) && raw["id"] === id);
   if (index === -1) {
     return entities;
   }

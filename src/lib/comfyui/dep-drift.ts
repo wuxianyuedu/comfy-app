@@ -17,9 +17,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-
 import { sitePackagesDirsForInterpreter } from "./launch-path";
-
 /** requirements.txt 里一条 `==` 精确锁定（name 已规范化，version 为纯版本串）。 */
 export type PinnedRequirement = {
   name: string;
@@ -85,8 +83,8 @@ export function parsePinnedRequirements(content: string): Array<PinnedRequiremen
     if (m?.groups === undefined) {
       continue;
     }
-    const pinnedName = m.groups.name;
-    const pinnedVersion = m.groups.version;
+    const pinnedName = m.groups["name"];
+    const pinnedVersion = m.groups["version"];
     if (pinnedName === undefined || pinnedVersion === undefined) {
       continue;
     }
@@ -123,8 +121,8 @@ export function readInstalledVersions(
     } catch {
       continue;
     }
-    const name = /^Name:\s*(?<value>.+)$/m.exec(meta)?.groups?.value?.trim();
-    const version = /^Version:\s*(?<value>.+)$/m.exec(meta)?.groups?.value?.trim();
+    const name = /^Name:\s*(?<value>.+)$/m.exec(meta)?.groups?.["value"]?.trim();
+    const version = /^Version:\s*(?<value>.+)$/m.exec(meta)?.groups?.["value"]?.trim();
     if (name !== undefined && name !== "" && version !== undefined && version !== "") {
       out.set(normalizePkgName(name), version);
     }
@@ -154,7 +152,9 @@ export function findDepDrift(
 function readComfyuiVersion(sourceRoot: string, io: DepDriftIo): string | null {
   try {
     const content = io.readFile(path.join(sourceRoot, "comfyui_version.py"));
-    return /__version__\s*=\s*["'](?<version>[^"']+)["']/.exec(content)?.groups?.version ?? null;
+    return (
+      /__version__\s*=\s*["'](?<version>[^"']+)["']/.exec(content)?.groups?.["version"] ?? null
+    );
   } catch {
     return null;
   }

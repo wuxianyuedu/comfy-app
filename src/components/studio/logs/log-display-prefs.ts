@@ -48,21 +48,21 @@ function readInitial(): LogDisplayPrefs {
     const next: LogDisplayPrefs = { ...DEFAULT_PREFS };
     if (isRecord(parsed)) {
       if (
-        parsed.density === "compact" ||
-        parsed.density === "standard" ||
-        parsed.density === "relaxed"
+        parsed["density"] === "compact" ||
+        parsed["density"] === "standard" ||
+        parsed["density"] === "relaxed"
       ) {
-        next.density = parsed.density;
+        next.density = parsed["density"];
       }
-      if (parsed.columns === "message-only") {
+      if (parsed["columns"] === "message-only") {
         next.columns = "message-only";
       }
       if (
-        parsed.fontSize === "small" ||
-        parsed.fontSize === "standard" ||
-        parsed.fontSize === "large"
+        parsed["fontSize"] === "small" ||
+        parsed["fontSize"] === "standard" ||
+        parsed["fontSize"] === "large"
       ) {
-        next.fontSize = parsed.fontSize;
+        next.fontSize = parsed["fontSize"];
       }
     }
     return next;

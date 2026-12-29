@@ -55,7 +55,7 @@ function isUiPrimitivesBaseline(v: unknown): v is {
   if (!isPlainRecord(v)) {
     return false;
   }
-  return isRuleLabelTable(v.rules) && typeof v.total === "number";
+  return isRuleLabelTable(v["rules"]) && typeof v["total"] === "number";
 }
 
 /** 解析一段基线文本并收窄成「规则说明表 + 计数」。 */
@@ -311,14 +311,14 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   test("P9 的计数不进棘轮基线", ({ repo }) => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
-    expect(baseline.rules.P9).toBeUndefined();
+    expect(baseline.rules["P9"]).toBeUndefined();
   });
 
   test("P7/P8 的计数不进棘轮基线", ({ repo }) => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
-    expect(baseline.rules.P7).toBeUndefined();
-    expect(baseline.rules.P8).toBeUndefined();
+    expect(baseline.rules["P7"]).toBeUndefined();
+    expect(baseline.rules["P8"]).toBeUndefined();
   });
 
   /* ── 12 条 0 值棘轮升为硬闸（P1/P2/P3/P44~P46/P65~P69/P83）──────────────
@@ -370,7 +370,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
      * 「表里占了编号、脚本里没有实现」那一族的实例）。
      * 判据 = 输出的条数与脚本里 `HARD_GATE_RULES` 的规模自洽。 */
     const declared = DECL_RE.exec(repo.read("scripts/ui-primitives/ui-primitives-scope.cjs"))
-      ?.groups?.rules;
+      ?.groups?.["rules"];
     expect(declared, "读不到 HARD_GATE_RULES 的声明").toBeTruthy();
     const size = (declared ?? "").match(/"P\d+"/g)?.length ?? 0;
     expect(size, "HARD_GATE_RULES 里一条判据都没有").toBeGreaterThan(0);
@@ -425,14 +425,14 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   test("P5/P6 的计数不进棘轮基线", ({ repo }) => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
-    expect(baseline.rules.P5).toBeUndefined();
-    expect(baseline.rules.P6).toBeUndefined();
+    expect(baseline.rules["P5"]).toBeUndefined();
+    expect(baseline.rules["P6"]).toBeUndefined();
   });
 
   test("P4 的计数不进棘轮基线（P4 只在 HARD_GATE_RULES 里判空）", ({ repo }) => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
-    expect(baseline.rules.P4).toBeUndefined();
+    expect(baseline.rules["P4"]).toBeUndefined();
   });
 
   /* ── P10 / P11 / P12：本批三条硬闸（规范 16 §16.2.4.13 ~ §16.2.4.15）──
@@ -1259,38 +1259,38 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   test("P10/P11/P12 的计数不进棘轮基线", ({ repo }) => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
-    expect(baseline.rules.P10).toBeUndefined();
-    expect(baseline.rules.P11).toBeUndefined();
-    expect(baseline.rules.P12).toBeUndefined();
-    expect(baseline.rules.P13).toBeUndefined();
-    expect(baseline.rules.P14).toBeUndefined();
-    expect(baseline.rules.P15).toBeUndefined();
-    expect(baseline.rules.P16).toBeUndefined();
-    expect(baseline.rules.P17).toBeUndefined();
-    expect(baseline.rules.P18).toBeUndefined();
-    expect(baseline.rules.P19).toBeUndefined();
-    expect(baseline.rules.P20).toBeUndefined();
-    expect(baseline.rules.P21).toBeUndefined();
-    expect(baseline.rules.P22).toBeUndefined();
-    expect(baseline.rules.P23).toBeUndefined();
-    expect(baseline.rules.P24).toBeUndefined();
-    expect(baseline.rules.P25).toBeUndefined();
-    expect(baseline.rules.P26).toBeUndefined();
-    expect(baseline.rules.P27).toBeUndefined();
-    expect(baseline.rules.P28).toBeUndefined();
-    expect(baseline.rules.P29).toBeUndefined();
-    expect(baseline.rules.P30).toBeUndefined();
-    expect(baseline.rules.P31).toBeUndefined();
-    expect(baseline.rules.P32).toBeUndefined();
-    expect(baseline.rules.P33).toBeUndefined();
-    expect(baseline.rules.P34).toBeUndefined();
-    expect(baseline.rules.P35).toBeUndefined();
-    expect(baseline.rules.P36).toBeUndefined();
-    expect(baseline.rules.P37).toBeUndefined();
-    expect(baseline.rules.P38).toBeUndefined();
-    expect(baseline.rules.P39).toBeUndefined();
-    expect(baseline.rules.P40).toBeUndefined();
-    expect(baseline.rules.P41).toBeUndefined();
+    expect(baseline.rules["P10"]).toBeUndefined();
+    expect(baseline.rules["P11"]).toBeUndefined();
+    expect(baseline.rules["P12"]).toBeUndefined();
+    expect(baseline.rules["P13"]).toBeUndefined();
+    expect(baseline.rules["P14"]).toBeUndefined();
+    expect(baseline.rules["P15"]).toBeUndefined();
+    expect(baseline.rules["P16"]).toBeUndefined();
+    expect(baseline.rules["P17"]).toBeUndefined();
+    expect(baseline.rules["P18"]).toBeUndefined();
+    expect(baseline.rules["P19"]).toBeUndefined();
+    expect(baseline.rules["P20"]).toBeUndefined();
+    expect(baseline.rules["P21"]).toBeUndefined();
+    expect(baseline.rules["P22"]).toBeUndefined();
+    expect(baseline.rules["P23"]).toBeUndefined();
+    expect(baseline.rules["P24"]).toBeUndefined();
+    expect(baseline.rules["P25"]).toBeUndefined();
+    expect(baseline.rules["P26"]).toBeUndefined();
+    expect(baseline.rules["P27"]).toBeUndefined();
+    expect(baseline.rules["P28"]).toBeUndefined();
+    expect(baseline.rules["P29"]).toBeUndefined();
+    expect(baseline.rules["P30"]).toBeUndefined();
+    expect(baseline.rules["P31"]).toBeUndefined();
+    expect(baseline.rules["P32"]).toBeUndefined();
+    expect(baseline.rules["P33"]).toBeUndefined();
+    expect(baseline.rules["P34"]).toBeUndefined();
+    expect(baseline.rules["P35"]).toBeUndefined();
+    expect(baseline.rules["P36"]).toBeUndefined();
+    expect(baseline.rules["P37"]).toBeUndefined();
+    expect(baseline.rules["P38"]).toBeUndefined();
+    expect(baseline.rules["P39"]).toBeUndefined();
+    expect(baseline.rules["P40"]).toBeUndefined();
+    expect(baseline.rules["P41"]).toBeUndefined();
   });
 
   /* ── P30 / P31 / P32：本批三条硬闸（规范 §16.2.4.33 ~ §16.2.4.35）────
@@ -3980,9 +3980,9 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     seedBaseline(repo);
     const baseline = readBaseline(repo);
     expect(baseline.total).toBe(1);
-    expect(baseline.rules.P1).toBeTruthy();
-    expect(baseline.rules.P2).toBeTruthy();
-    expect(baseline.rules.P3).toBeTruthy();
+    expect(baseline.rules["P1"]).toBeTruthy();
+    expect(baseline.rules["P2"]).toBeTruthy();
+    expect(baseline.rules["P3"]).toBeTruthy();
   });
 
   /* ── P67：ui/ 层自造组件绕开 shadcn 基元（§16.2.3 / §12.18）────────
@@ -6079,7 +6079,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     const { output } = repo.run();
     const m = /stripCalls=(?<stripCalls>\d+)/.exec(output);
     expect(m, output).toBeTruthy();
-    const calls = Number(m?.groups?.stripCalls ?? "");
+    const calls = Number(m?.groups?.["stripCalls"] ?? "");
     /* 上界：**唯一**文本数 × 1（缓存命中 ⇒ 与「多少条判据问过它」无关）。
      * 给一点余量：probe 自己与 `--report` 之外的分支各可能再问一次。
      * 关键判据是「远小于 判据数 × 文本数」（87 × 2 = 174）。 */

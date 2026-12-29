@@ -146,7 +146,7 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
     const row = await productionRepository.getForUser(USER, PROJ);
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
-    expect(String(shots[0]?.prompt)).toContain("风格基调 | 类型：动画；基调：悬疑");
+    expect(String(shots[0]?.["prompt"])).toContain("风格基调 | 类型：动画；基调：悬疑");
   });
 
   it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，run 摘要带时长偏差", async () => {

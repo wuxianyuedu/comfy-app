@@ -190,7 +190,7 @@ describe("film.create / createFromProject —— 上下文只能来自会话", (
 
   it("没给画幅时透传 `FILM_COMPOSE_SIZE` 那份常量，不在路由里硬编码尺寸", async () => {
     await caller().create({ title: "T", script: "S", type: "short_video" });
-    expect(orchestrator.createFilm.mock.calls[0]?.[0]?.size).toBe(FILM_COMPOSE_SIZE);
+    expect(orchestrator.createFilm.mock.calls[0]?.[0]?.["size"]).toBe(FILM_COMPOSE_SIZE);
   });
 
   it("从项目建片同样只传会话用户；项目归属判定在编排层（orchestrator.test.ts 已判）", async () => {
@@ -433,7 +433,7 @@ describe("film 片段级审批", () => {
       reason: "手部变形",
     });
     const row = await productionRepository.getForUser("user-a", "proj-clip");
-    expect(normalizeProductionRun(row?.run).clipDecisions.s2).toEqual({
+    expect(normalizeProductionRun(row?.run).clipDecisions["s2"]).toEqual({
       decision: "rejected",
       reason: "手部变形",
     });

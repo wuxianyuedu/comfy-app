@@ -1,5 +1,4 @@
 "use client";
-
 import React, {
   createContext,
   useCallback,
@@ -25,7 +24,6 @@ export type ToastItem = {
   kind: ToastKind;
   title: string;
 };
-
 export type ToastContextValue = {
   dismiss: (id: string) => void;
   error: (title: string, description?: string, duration?: number) => string;

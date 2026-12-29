@@ -462,10 +462,10 @@ describe("serializeModelTestJson（ISSUE #4922 统一输入 ⇄ JSON 两栏同�
   /** 解析成 { mode, inputs } 载荷；形状不对当场炸（不用 any 断言，P5）。 */
   function parsePayload(text: string): { inputs: Record<string, unknown>; mode: unknown } {
     const parsed: unknown = JSON.parse(text);
-    if (!isRecord(parsed) || !isRecord(parsed.inputs)) {
+    if (!isRecord(parsed) || !isRecord(parsed["inputs"])) {
       throw new Error("载荷形状不是 { mode, inputs }");
     }
-    return { inputs: parsed.inputs, mode: parsed.mode };
+    return { inputs: parsed["inputs"], mode: parsed["mode"] };
   }
 
   it("序列化成 { mode, inputs }；空值与测试页不承接的键不进 JSON", () => {
@@ -489,7 +489,7 @@ describe("serializeModelTestJson（ISSUE #4922 统一输入 ⇄ JSON 两栏同�
     const values: ModelTestValues = { ...defaultSizeValues("T2I"), prompt: "x" };
     const { inputs } = parsePayload(serializeModelTestJson("T2I", values));
     expect(inputs["aspect-ratio"]).toBe("1:1");
-    expect(inputs.resolution).toBe("1k");
+    expect(inputs["resolution"]).toBe("1k");
     /* 与解析侧（useApplyJsonValues → pickWorkshopInputValues）同一条白名单：
      * serialize 出的每个键 parse 侧都认得，来回切换不丢参数。 */
     expect(Object.keys(inputs).every((key) => isWorkshopInputType(key))).toBe(true);

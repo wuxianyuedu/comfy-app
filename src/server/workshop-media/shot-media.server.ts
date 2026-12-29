@@ -263,8 +263,8 @@ export function waitImageTaskAndWriteBack(
           throw new Error(row.error ?? `生图任务失败（${row.status}）`);
         }
         const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
-        const first = asRecord(images.find((im) => asRecord(im)?.mediaType === "image"));
-        const url = typeof first?.localPath === "string" ? first.localPath : undefined;
+        const first = asRecord(images.find((im) => asRecord(im)?.["mediaType"] === "image"));
+        const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
         if (url === undefined || url === "") {
           throw new Error("生图任务无图像输出");
         }

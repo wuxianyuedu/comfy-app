@@ -143,7 +143,7 @@ export function resolveTimeoutBudget(raw: string | undefined) {
   };
 }
 
-const TIMEOUT_BUDGET = resolveTimeoutBudget(process.env.COMFY_TEST_TIMEOUT_SCALE);
+const TIMEOUT_BUDGET = resolveTimeoutBudget(process.env["COMFY_TEST_TIMEOUT_SCALE"]);
 
 /* 只在**真放宽了**的时候打一行读数：默认档一个字都不多（本地跑测试的屏幕不该多出噪音）。
  * 而放开了就必须读得出来 —— 否则「这一跑的预算为什么是 60s」与「有人偷偷改过配置」
@@ -415,7 +415,7 @@ const BASE_CONFIG = defineConfig({
        * 由 `COMFYAPP_QUIET_COVERAGE` 控制而不是直接换掉默认值：本地人手动跑
        * `pnpm test:coverage` 时**要看**那张表（那正是它的用处），把它删掉等于
        * 为了 CI 砍掉本地的能力。判据见 `tests/coverage-reporter-budget.test.ts`。 */
-      reporter: process.env.COMFYAPP_QUIET_COVERAGE
+      reporter: process.env["COMFYAPP_QUIET_COVERAGE"]
         ? ["text-summary", "json-summary", "lcov"]
         : ["text", "json-summary", "lcov"],
       include: COVERAGE_INCLUDE,
@@ -465,7 +465,7 @@ const BASE_CONFIG = defineConfig({
  *   改写本文件（业主点名「只能在专门 job 或本地跑，别在正常 gated run 里开」），
  *   那等于把「谁最近跑过一次覆盖率」变成改登记处的通道 —— 棘轮的每次上移都得是人签的账。
  */
-const COVERAGE_ENFORCE = process.env.COMFY_COVERAGE_ENFORCE === "1";
+const COVERAGE_ENFORCE = process.env["COMFY_COVERAGE_ENFORCE"] === "1";
 
 /** 覆盖率门槛的**登记处**：与判定开关无关，永远在场（读它，不要读下面那份）。 */
 export const COVERAGE_THRESHOLDS: Record<string, unknown> = Object.fromEntries(

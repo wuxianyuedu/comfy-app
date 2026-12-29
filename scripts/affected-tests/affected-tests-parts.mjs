@@ -123,7 +123,7 @@ export function specifiersOf(text, fromFile) {
     /* `m.groups?.specifier` 在类型上仍是 `string | undefined`（TS 不认「正则里的必需分组在 matchAll 里
      * 必定存在」）—— 这处 `??` 是给 tsc 看的，不是给运行时看的，删了会撞脚本档类型检查（§13.5.14）。
      * 同一行的字面量索引就是 `noUncheckedIndexedAccess` 那一层，规则没建模，按 §5.10 的 C 格留注释。 */
-    for (const cand of specCandidates(m.groups?.specifier ?? "", fromFile)) {
+    for (const cand of specCandidates(m.groups?.["specifier"] ?? "", fromFile)) {
       out.add(cand);
     }
   }

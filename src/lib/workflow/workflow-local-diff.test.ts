@@ -67,7 +67,7 @@ describe("workflowLocalDiff", () => {
     delete io["1:positive"];
     const ckpt = io["1:ckpt_name"];
     if (ckpt !== undefined) {
-      ckpt.type = "STRING";
+      ckpt["type"] = "STRING";
     }
     io["1:seed"] = { direction: "input", kind: "widget", name: "seed", nodeId: "1" };
     const diff = workflowLocalDiff(base, { ...base, workflowIO: io });
@@ -92,7 +92,7 @@ describe("workflowLocalDiff", () => {
     const io = cloneIo();
     const ckpt = io["1:ckpt_name"];
     if (ckpt !== undefined) {
-      ckpt.nodeId = "9";
+      ckpt["nodeId"] = "9";
     }
     io["out:latent"] = { direction: "output", kind: "output", name: "latent", nodeId: "1" };
     const diff = workflowLocalDiff(base, { ...base, workflowIO: io });

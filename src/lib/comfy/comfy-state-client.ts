@@ -80,19 +80,19 @@ function parseChange(raw: unknown): ComfyStateChange | null {
     return null;
   }
   if (
-    typeof raw.seq !== "number" ||
-    !Number.isFinite(raw.seq) ||
-    typeof raw.at !== "number" ||
-    !isStateChangeKind(raw.kind) ||
-    typeof raw.detail !== "string"
+    typeof raw["seq"] !== "number" ||
+    !Number.isFinite(raw["seq"]) ||
+    typeof raw["at"] !== "number" ||
+    !isStateChangeKind(raw["kind"]) ||
+    typeof raw["detail"] !== "string"
   ) {
     return null;
   }
   return {
-    seq: raw.seq,
-    at: raw.at,
-    kind: raw.kind,
-    detail: raw.detail,
+    seq: raw["seq"],
+    at: raw["at"],
+    kind: raw["kind"],
+    detail: raw["detail"],
   };
 }
 
