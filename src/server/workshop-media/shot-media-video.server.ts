@@ -99,7 +99,11 @@ export function existingShotVideoResult(
     return undefined;
   }
   if (clip.startsWith("film:")) {
-    return { status: "submitted", taskId: clip.slice("film:".length) };
+    return {
+      pollWith: "workshop_poll_video",
+      status: "submitted",
+      taskId: clip.slice("film:".length),
+    };
   }
   return { status: "succeeded", videoUrl: clip };
 }

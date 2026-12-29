@@ -154,10 +154,14 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1" }),
     );
     expect(orchestrator.submitVideo).not.toHaveBeenCalled();
-    expect(textOf(vid)).toContain("workshop_poll_video");
+    const vidText = textOf(vid);
+    expect(vidText).toContain("task-v1");
+    expect(vidText).toContain("pollWith");
+    expect(vidText).toContain("workshop_poll_video");
+    expect(vidText).toContain("workshop_poll_task");
 
     media.renderShotVideo.mockResolvedValueOnce({
-      status: "failed" as const,
+      status: "failed",
       error: "缺少视频类工作流（videoWorkflowId）",
     });
     const vidFailed = await local.callTool({
@@ -166,7 +170,7 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
     });
     expect(vidFailed.isError, textOf(vidFailed)).toBe(true);
     expect(textOf(vidFailed)).toContain("缺少视频类工作流");
-    expect(textOf(vidFailed)).not.toContain("workshop_poll_video(shotId) 等结果");
+    expect(textOf(vidFailed)).not.toContain("pollWith");
 
     const comp = await local.callTool({
       name: "workshop_compose_final",

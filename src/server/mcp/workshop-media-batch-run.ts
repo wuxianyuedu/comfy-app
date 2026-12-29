@@ -1,10 +1,11 @@
 /* sequential-await: 任务轮询必须逐轮等状态读数，同一轮内已用 Promise.all 并行 */
 import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
-import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
+import { NEXT_POLL_HINT, NEXT_POLL_SECONDS, POLL_INTERVAL_MS } from "./workshop-media-video-poll";
 import { shotImageGateReasons } from "./workshop-storyboard-gate";
 
 export type ImageBatchArgs = {
@@ -58,6 +59,7 @@ export async function pollTaskBatch(
   budgetSeconds: number,
 ): Promise<{
   failed: Array<{ error: string; taskId: string }>;
+  nextPollSeconds?: number;
   note?: string;
   ok: Array<MediaTaskStatus>;
   pending: Array<MediaTaskStatus>;
@@ -65,7 +67,7 @@ export async function pollTaskBatch(
   const ids = [...new Set(taskIds)];
   const latest = new Map<string, MediaTaskStatus>();
   const errors = new Map<string, string>();
-  const deadline = Date.now() + budgetSeconds * 1000;
+  const deadline = Date.now() + Math.max(0, budgetSeconds) * 1000;
   for (;;) {
     await Promise.all(
       ids.map(async (id) => {
@@ -89,10 +91,10 @@ export async function pollTaskBatch(
       }),
     );
     const hasOpen = ids.some((id) => !errors.has(id) && latest.get(id)?.status !== "succeeded");
-    if (!hasOpen || Date.now() >= deadline) {
+    if (!hasOpen || budgetSeconds <= 0 || Date.now() >= deadline) {
       break;
     }
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
   const ok: Array<MediaTaskStatus> = [];
   const pending: Array<MediaTaskStatus> = [];
@@ -107,7 +109,11 @@ export async function pollTaskBatch(
     if (status?.status === "succeeded") {
       ok.push(status);
     } else {
-      pending.push(status ?? { taskId: id, status: "pending" });
+      pending.push(
+        status
+          ? { ...status, nextPollSeconds: NEXT_POLL_SECONDS }
+          : { taskId: id, status: "pending", nextPollSeconds: NEXT_POLL_SECONDS },
+      );
     }
   }
   return {
@@ -115,78 +121,10 @@ export async function pollTaskBatch(
     pending,
     failed,
     ...(pending.length > 0
-      ? { note: "部分任务到点仍在进行；再次调用 workshop_poll_task(taskIds) 继续等" }
-      : {}),
-  };
-}
-
-function videoPollState(result: unknown): {
-  error?: string;
-  state: "failed" | "ok" | "pending";
-} {
-  const record = asRecord(result);
-  if (record === null) {
-    return { state: "ok" };
-  }
-  const status = typeof record.status === "string" ? record.status : "";
-  if (status === "failed" || typeof record.error === "string") {
-    return {
-      state: "failed",
-      error: typeof record.error === "string" ? record.error : "视频任务失败",
-    };
-  }
-  if (record.pending === true || status === "pending" || status === "running") {
-    return { state: "pending" };
-  }
-  return { state: "ok" };
-}
-
-export async function pollVideoBatch(
-  media: WorkshopMediaExecutor | undefined,
-  sessionId: string,
-  shotIds: Array<string>,
-): Promise<{
-  failed: Array<{ error: string; shotId: string }>;
-  note?: string;
-  ok: Array<Record<string, unknown>>;
-  pending: Array<Record<string, unknown>>;
-}> {
-  const state = await orchestrator.getSession(sessionId);
-  if (!state) {
-    throw new Error(`工坊会话不存在：${sessionId}`);
-  }
-  const selected = selectBatchShots(state.shots, { kind: "video", shotIds });
-  const ok: Array<Record<string, unknown>> = [];
-  const pending: Array<Record<string, unknown>> = [];
-  const failed: Array<{ error: string; shotId: string }> = selected.missingIds.map((shotId) => ({
-    shotId,
-    error: "镜头不存在",
-  }));
-  for (const shot of selected.shots) {
-    try {
-      const result = media
-        ? await media.getVideoStatus({ sessionId, shotId: shot.id })
-        : await orchestrator.pollVideo(sessionId, shot.id);
-      const polled = videoPollState(result);
-      const record = asRecord(result) ?? { value: result };
-      if (polled.state === "failed") {
-        failed.push({ shotId: shot.id, error: polled.error ?? "视频任务失败" });
-      } else if (polled.state === "pending") {
-        pending.push({ shotId: shot.id, ...record });
-      } else {
-        ok.push({ shotId: shot.id, ...record });
-      }
-    } catch (error) {
-      /* catch-ignore: 单镜视频状态查询失败记入 failed，不中断其余镜头 */
-      failed.push({ shotId: shot.id, error: errorMessage(error) });
-    }
-  }
-  return {
-    ok,
-    pending,
-    failed,
-    ...(pending.length > 0
-      ? { note: "部分视频任务仍在进行；再次调用 workshop_poll_video(shotIds) 继续等" }
+      ? {
+          nextPollSeconds: NEXT_POLL_SECONDS,
+          note: `部分任务到点仍在进行；${NEXT_POLL_HINT}再次调用 workshop_poll_task(taskIds, waitSeconds≤60) 继续等，超时不是失败`,
+        }
       : {}),
   };
 }
@@ -298,6 +236,18 @@ export async function runImageBatch(
   return { ok, failed, total: ok.length + failed.length };
 }
 
+function videoSubmitErrorOf(result: unknown): string | undefined {
+  const record = asRecord(result);
+  if (!record) {
+    return undefined;
+  }
+  if (record.status === "failed" || typeof record.error === "string") {
+    const error = record.error;
+    return typeof error === "string" && error !== "" ? error : "视频提交失败";
+  }
+  return undefined;
+}
+
 async function submitVideoOne(
   media: WorkshopMediaExecutor | undefined,
   args: VideoBatchArgs,
@@ -316,9 +266,21 @@ async function submitVideoOne(
       fps: args.fps,
       force,
     });
-    return result.status === "failed" || typeof result.error === "string"
-      ? { error: result.error ?? "视频提交失败" }
-      : { record: { ...result } };
+    const error =
+      result.status === "failed" || typeof result.error === "string"
+        ? (result.error ?? "视频提交失败")
+        : undefined;
+    if (error !== undefined) {
+      return { error };
+    }
+    return {
+      record: {
+        ...result,
+        ...(result.taskId !== undefined && result.pollWith === undefined
+          ? { pollWith: "workshop_poll_video" }
+          : {}),
+      },
+    };
   }
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
@@ -335,12 +297,18 @@ async function submitVideoOne(
     useLipSync: args.useLipSync,
     force,
   });
-  const record = asRecord(result);
-  if (record && (record.status === "failed" || typeof record.error === "string")) {
-    const error = record.error;
-    return { error: typeof error === "string" && error !== "" ? error : "视频提交失败" };
+  const error = videoSubmitErrorOf(result);
+  if (error !== undefined) {
+    return { error };
   }
-  return { record: { ...result } };
+  return {
+    record: {
+      ...result,
+      ...(result.taskId !== undefined && result.pollWith === undefined
+        ? { pollWith: "workshop_poll_video" }
+        : {}),
+    },
+  };
 }
 
 export async function runVideoBatch(
@@ -367,16 +335,13 @@ export async function runVideoBatch(
       failed.push({ shotId: shot.id, error: errorMessage(error) });
     }
   }
-  const hasSubmitted = ok.some(
-    (item) => item.status === "submitted" && typeof item.taskId === "string" && item.taskId !== "",
-  );
   return {
     ok,
     failed,
     total: ok.length + failed.length,
-    ...(hasSubmitted
+    ...(ok.some((row) => typeof row.taskId === "string")
       ? {
-          note: "已提交的视频用 workshop_poll_video(shotId / shotIds) 等结果或查进度；不要用 workshop_poll_task 查影片 taskId",
+          note: "视频任务已提交：用 workshop_poll_video(sessionId, shotIds, waitSeconds≤60) 等结果并回写 clipUrl，也可用 workshop_poll_task(taskId, waitSeconds≤60) 查询；超时不是失败",
         }
       : {}),
   };
