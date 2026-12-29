@@ -49,19 +49,32 @@ export type RenderShotImageResult = {
 };
 
 export type RenderShotVideoInput = {
+  channel?: "api" | "comfyui" | undefined;
+  /** 尾帧接力：来源镜头 id；本镜首帧优先取其尾帧。 */
+  continuityFromShotId?: string | undefined;
+  /** 片段时长（秒）。 */
+  duration?: number | undefined;
   force?: boolean | undefined;
   fps?: number | undefined;
   frames?: number | undefined;
   negative?: string | undefined;
   prompt?: string | undefined;
   promptDialect?: PromptDialect | undefined;
+  /** 随机种子。 */
+  seed?: number | undefined;
   sessionId: string;
   shotId: string;
+  /** 视频画幅（视频场景尺寸表）。 */
+  size?: SizeSpec | undefined;
   useFirstFrame?: boolean | undefined;
+  /** 口型通道开关（缺省由会话/镜头决定）。 */
+  useLipSync?: boolean | undefined;
 };
 
 export type RenderShotVideoResult = {
   error?: string;
+  /** 未生效参数的逐项说明（与 warnings 并存；字段名 -> 原因）。 */
+  paramsNote?: Record<string, string>;
   /** 推荐的轮询入口：视频任务句柄是成片 id，优先用 workshop_poll_video 等结果并回写 clipUrl。 */
   pollWith?: "workshop_poll_video";
   promptDialect?: PromptDialect;

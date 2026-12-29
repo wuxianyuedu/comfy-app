@@ -47,6 +47,7 @@ export type ShotImageOverrides = {
 };
 
 export type ShotImagePlan = {
+  identityReferenceCount: number;
   loras: ReturnType<typeof buildShotReferenceInput>["loras"];
   negative?: string;
   prompt: string;
@@ -133,6 +134,7 @@ export function planShotImage(
     meta.negativeExtra,
   );
   return {
+    identityReferenceCount: referenceInput.identityReferenceCount,
     loras: referenceInput.loras,
     ...(negative === "" ? {} : { negative }),
     prompt,

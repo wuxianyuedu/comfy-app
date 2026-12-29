@@ -1,125 +1,97 @@
 /* sequential-await: 场景批次必须按顺序串行调用模型，后续批次依赖前一批前情摘要并顺序合并结果 */
 import type { Scene, ProjectMeta, ProjectType } from "./types";
+import {
+  buildSceneFromBlock,
+  extractMeta,
+  matchSceneHeading,
+  splitSceneBlocks,
+} from "./script-parser-heading";
 import { DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
 import { nextId } from "~/lib/unique-id";
 import { clampText } from "~/lib/text-clamp";
 
+export { matchSceneHeading, splitSceneBlocks } from "./script-parser-heading";
+export type { SceneHeadingInfo } from "./script-parser-heading";
+
 /* 场景 / 分镜 id 走全库唯一出口（规范 16 §16.2.4.36）—— 收口前这里是
  * 「时间戳 + 模块级计数器」，与另几处（日志 / 消息中心 / 画布节点）各写一份。 */
-function uid(prefix = "id"): string {
-  return nextId(`${prefix}_`);
-}
-
-export type SceneHeadingInfo = {
-  /** 原始标题文本(去掉行首 markdown # 与空白),用作 Shot.sceneHeading */
-  heading: string;
-  /** 场景标记:内 / 外 / INT / EXT(已从 tail 中剥出) */
-  marker: string;
-  /** 标记之后的剩余文本,用于提取地点/时间 */
-  tail: string;
+/**
+ * 场景标题识别与解析由 script-parser-heading.ts 承担；这里保留导出与场景构建编排。
+ */
+export type ParseIdeaResult = {
+  parseWarnings: Array<string>;
+  scenes: Array<Scene>;
 };
 
-/**
- * 场景标题行识别,支持三类:
- *  A.「1-1 场景 外 地点(时间)」/「1-1 外 天台(黄昏)」——需含「场/场景/SCENE」或内/外标记
- *  B.「场景2 · 天台对峙」/「SCENE 12 - cafe」——需含序号或分隔符
- *  C.「第3场 天台对峙」
- * 其余普通文本行返回 null(避免「场面混乱」「12-30 两人对视」误判)。
- */
-export function matchSceneHeading(line: string): SceneHeadingInfo | null {
-  const s = line
-    .trim()
-    .replace(/^#{1,6}\s*/, "")
-    .replace(/^[-*•]\s*/, "");
-  if (!s) {
-    return null;
-  }
-
-  // A:「编号-编号」+ (场景关键词 | 内/外标记) + 尾部
-  const a =
-    /^\d{1,3}\s*[-–—.、]\s*\d{1,3}\s*(?:(?<scene>场\s*景|场|SCENE)\s*)?(?<indoor>(?:内|外|INT\.?|EXT\.?)(?=\s|[:：,.、。]|$))?\s*(?<rest>.*)$/i.exec(
-      s,
-    );
-  if (a && (a.groups?.["scene"] !== undefined || a.groups?.["indoor"] !== undefined)) {
+export function parseIdeaToScenesDetailed(
+  idea: string,
+  meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
+): ParseIdeaResult {
+  const text = idea.trim();
+  if (!text) {
     return {
-      heading: s,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      marker: normalizeMarker(a.groups?.["indoor"]),
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      tail: (a.groups?.["rest"] ?? "").trim(),
+      scenes: expandIdea(meta.logline || meta.title || "一个关于成长与选择的故事", meta),
+      parseWarnings: [],
     };
   }
-  // B:「场景N」或「场景·」(必须带序号或分隔符,防误伤普通句子)
-  const b = /^(?:场\s*景|场|SCENE)\s*(?:\d{1,3}|[:：·.\-–—、])\s*(?<rest>.*)$/i.exec(s);
-  if (b) {
-    return { heading: s, marker: "", tail: (b.groups?.["rest"] ?? "").trim() };
+  const blocks = splitSceneBlocks(text);
+  const parsed: Array<ReturnType<typeof buildSceneFromBlock>> = [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const item = buildSceneFromBlock(blocks[index] ?? "", index);
+    if (item.scene.action.trim().length > 0 || item.scene.heading.trim().length > 0) {
+      parsed.push(item);
+    }
   }
-  // C:「第N场/幕」
-  const c = /^第\s*\d{1,3}\s*[场幕]\s*(?<rest>.*)$/.exec(s);
-  if (c) {
-    return { heading: s, marker: "", tail: (c.groups?.["rest"] ?? "").trim() };
+  const headingCount = blocks.filter((block) => {
+    const first =
+      block
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .find(Boolean) ?? "";
+    return matchSceneHeading(first) !== null;
+  }).length;
+  if (headingCount > 0 && parsed.length > 0) {
+    const scenes = parsed.map((item) => item.scene);
+    const parseWarnings = parsed.flatMap((item) => (item.warning ? [item.warning] : []));
+    if (headingCount !== blocks.length) {
+      parseWarnings.push(
+        `检测到 ${blocks.length} 段内容，其中 ${headingCount} 段可识别为场景标题；未识别段已按兜底场景导入`,
+      );
+    }
+    return { scenes, parseWarnings };
   }
-  return null;
+  if (text.length < 24 && !/[。！？!?\n]/.test(text)) {
+    return { scenes: expandIdea(text, meta), parseWarnings: [] };
+  }
+  const metaLine = extractMeta(text);
+  const parts = text
+    .split(/\n{2,}|(?<=[。！？!?])\s+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 6);
+  const chunks = parts.length > 0 ? parts : [text];
+  const scenes = chunks.slice(0, 6).map((chunk, i) => ({
+    id: nextId("scene_"),
+    heading: `场景${i + 1}`,
+    location: metaLine.location,
+    time: metaLine.time,
+    action: chunk,
+    dialogue: "",
+    shotCount: chunk.length <= 60 ? 1 : chunk.length <= 160 ? 2 : chunk.length <= 320 ? 3 : 4,
+  }));
+  const parseWarnings =
+    blocks.length > 0
+      ? [
+          "未识别到可解析的场景标题（支持“## 场景N · 地点（时间）/场景1/第1场/1-1/INT./EXT.”），已按段落兜底拆分",
+        ]
+      : [];
+  return { scenes, parseWarnings };
 }
 
-function normalizeMarker(raw: string | undefined): string {
-  const m = (raw ?? "").replace(/\.$/, "").trim();
-  return /^[IE]XT?$/i.test(m) ? m.toUpperCase() : m;
-}
-
-/* 把自由发挥的想法 / 粘贴进来的文本转成结构化的场景列表。
- * 策略：
- *  - 输入看起来像一句话（没有空行、且少于 80 字）→ 结合项目基调，
- *    把它扩写成 3 个节拍的小结构场景。
- *  - 否则按空行 /「场景」标记切成多个场景。
- */
 export function parseIdeaToScenes(
-  raw: string,
+  idea: string,
   meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
 ): Array<Scene> {
-  const text = raw.trim();
-  if (!text) {
-    return [];
-  }
-
-  // 单句短想法 → 用简单的三幕模板扩写
-  const hasStructure = /\n\s*\n/.test(text) || /场景\d|场\s*\d|SCENE/i.test(text);
-  if (!hasStructure && text.length < 120) {
-    return expandIdea(text, meta);
-  }
-
-  // 先按空行切；没有空行时回落到显式的场景标记
-  let blocks = text
-    .split(/\n\s*\n+/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  if (blocks.length === 1) {
-    blocks = text
-      .split(/(?=场景\s*\d+|场\s*\d+|SCENE\s*\d+)/i)
-      .map((block) => block.trim())
-      .filter(Boolean);
-  }
-
-  return blocks.map((block, i) => {
-    const lines = block
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const first = lines[0] ?? "";
-    const isHeading = /^(?:场景|场|SCENE)\s*\d+/i.test(first);
-    const heading = isHeading ? first : `场景${i + 1} · ${first.slice(0, 12)}`;
-    const body = isHeading ? lines.slice(1).join("\n") : lines.slice(1).join("\n");
-    const { location, time } = extractMeta(`${first} ${body}`);
-    return {
-      id: uid("scene"),
-      heading,
-      location,
-      time,
-      action: body || first,
-      dialogue: "",
-      shotCount: estimateShots(body || first),
-    };
-  });
+  return parseIdeaToScenesDetailed(idea, meta).scenes;
 }
 
 /* 依据项目基调，把一句 logline 扩写成 3 个节拍的场景。 */
@@ -128,8 +100,7 @@ function expandIdea(
   meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
 ): Array<Scene> {
   const tone = meta.tone || "温暖治愈";
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
-  const type = meta.type || "short_video";
+  const type = meta.type;
   const base = idea.replace(/[。.！!？?\s]+$/, "");
 
   const template: ReadonlyArray<Omit<Scene, "id">> = [
@@ -164,7 +135,7 @@ function expandIdea(
   // tsc 会立刻报缺属性——把「新字段是否需要在预制模板里给个默认」这道问题
   // 留在编译器手里，而不是等运行时用到才发现是 undefined。
   return template.map((t) => ({
-    id: uid("scene"),
+    id: nextId("scene_"),
     heading: t.heading,
     location: t.location,
     time: t.time,
@@ -172,34 +143,6 @@ function expandIdea(
     dialogue: t.dialogue,
     shotCount: t.shotCount,
   }));
-}
-
-function extractMeta(text: string): { location: string; time: string } {
-  const locMatch =
-    /(?<place>咖啡馆|办公室|街道|房间|实验室|森林|海边|城市|学校|医院|城堡|太空|车内|室外|室内|山顶|车站)/.exec(
-      text,
-    );
-  const timeMatch = /(?<time>清晨|早晨|上午|中午|下午|黄昏|傍晚|夜晚|深夜|黎明|白天|月夜)/.exec(
-    text,
-  );
-  return {
-    location: locMatch?.groups?.["place"] ?? "未指定",
-    time: timeMatch?.groups?.["time"] ?? "未指定",
-  };
-}
-
-function estimateShots(text: string): number {
-  const len = text.length;
-  if (len < 40) {
-    return 1;
-  }
-  if (len < 100) {
-    return 2;
-  }
-  if (len < 200) {
-    return 3;
-  }
-  return 4;
 }
 
 export function emptyProject(type: ProjectType = "short_video"): ProjectMeta {
@@ -452,4 +395,4 @@ export function findScriptSceneByHeading(script: string, heading: string): Scrip
   );
 }
 
-export { uid as workshopUid };
+export { nextId as workshopUid };

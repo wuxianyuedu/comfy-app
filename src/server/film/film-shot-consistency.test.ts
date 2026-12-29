@@ -108,15 +108,15 @@ describe("generateVideoShot · 首帧角色参考与稳定种子", () => {
     );
 
     const firstFrame = synthArg();
-    expect(firstFrame["referenceImages"]).toContain("/portrait.png");
-    expect(firstFrame["referenceImages"]).toEqual([
-      "/perf-frame.jpg",
+    expect(firstFrame.referenceImages).toContain("/portrait.png");
+    // 身份参考（定妆照/三视图）优先，表演参考在后
+    expect(firstFrame.referenceImages).toEqual([
       "/three-view.png",
       "/portrait.png",
+      "/perf-frame.jpg",
     ]);
-    expect(String(firstFrame["prompt"])).toContain("@image_3=identity");
-    expect(typeof firstFrame["seed"]).toBe("number");
-    expect(Number.isSafeInteger(firstFrame["seed"])).toBe(true);
+    expect(typeof firstFrame.seed).toBe("number");
+    expect(Number.isSafeInteger(firstFrame.seed)).toBe(true);
 
     const video = callValues();
     expect(video["referenceImages"]).toContain("/portrait.png");

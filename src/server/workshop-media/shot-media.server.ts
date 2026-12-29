@@ -124,6 +124,7 @@ function findImageTarget(
 }
 
 type ImagePlan = {
+  identityReferenceCount: number;
   loras: ReturnType<typeof planShotImage>["loras"];
   negative?: string;
   prompt: string;
@@ -134,49 +135,25 @@ type ImagePlan = {
   warnings: Array<string>;
 };
 
-function imagePlanFor(args: {
-  character: SessionState["characters"][number] | undefined;
-  dialectInput: WorkflowDialectInput;
-  input: RenderShotImageInput;
-  shot: Shot | undefined;
-  state: SessionState;
-}): ImagePlan {
+// oxfmt-ignore
+function imagePlanFor(args: { character: SessionState["characters"][number] | undefined; dialectInput: WorkflowDialectInput; input: RenderShotImageInput; shot: Shot | undefined; state: SessionState }): ImagePlan {
   const { state, input, shot, character, dialectInput } = args;
   const meta = state.meta;
   const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
-  const scenes = Array.isArray(state.scenes) ? state.scenes : [];
-  const scene = shot ? scenes.find((item) => item.id === shot.sceneId) : undefined;
+  const scene = shot ? (Array.isArray(state.scenes) ? state.scenes : []).find((item) => item.id === shot.sceneId) : undefined;
   if (shot) {
     return planShotImage(shot, state.characters, meta, {
       dialectContext: dialectInput.ctx,
-      ...definedPropsOf({
-        negative: input.negative,
-        prompt: input.prompt,
-        promptDialect: declared,
-        referenceImages: input.referenceImages,
-        referenceRoles: input.referenceRoles,
-        seed: input.seed,
-        size: input.size,
-        scene,
-      }),
+      ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, referenceImages: input.referenceImages, referenceRoles: input.referenceRoles, seed: input.seed, size: input.size, scene }),
     });
   }
-  if (!character) {
-    throw new Error("工坊生图需要有效的 shotId 或 characterId");
-  }
+  if (!character) { throw new Error("工坊生图需要有效的 shotId 或 characterId"); }
   const plan = planCharacterImage(character, meta, {
     dialectContext: dialectInput.ctx,
-    ...definedPropsOf({
-      negative: input.negative,
-      prompt: input.prompt,
-      promptDialect: declared,
-      seed: input.seed,
-      size: input.size,
-    }),
+    ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, seed: input.seed, size: input.size }),
   });
-  return { ...plan, referenceImages: [], loras: [] };
+  return { ...plan, identityReferenceCount: 0, referenceImages: [], loras: [] };
 }
-
 /** 提交即回：建工作流任务行后后台等终态并回写镜头 / 角色产物。 */
 export async function submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult> {
   try {
@@ -204,7 +181,8 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
         ...(plan.size === undefined ? {} : { size: plan.size }),
         seed: plan.seed,
         ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
-        ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+        // oxfmt-ignore
+        ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages, ...(plan.identityReferenceCount > 0 ? { identityReferenceCount: plan.identityReferenceCount } : {}) }),
       },
     });
     const allWarnings = [...plan.warnings, ...(warnings ?? [])];
@@ -240,7 +218,8 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
     prompt: plan.prompt,
     ...(plan.negative === undefined ? {} : { negative: plan.negative }),
     projectId,
-    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+    // oxfmt-ignore
+    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages, ...(plan.identityReferenceCount > 0 ? { identityReferenceCount: plan.identityReferenceCount } : {}) }),
     ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
     seed: plan.seed,
     ...(plan.size === undefined ? {} : { size: plan.size }),
@@ -313,6 +292,18 @@ export function waitImageTaskAndWriteBack(
   });
 }
 
+// oxfmt-ignore
+function videoParamsNote(input: RenderShotVideoInput): Record<string, string> | undefined {
+  const e = ([
+    ["channel", input.channel !== undefined, "成片管线执行器忽略 channel（由应用成片管线决定通道）"],
+    ["duration", input.duration !== undefined, "成片管线执行器未按逐镜 duration 覆写（时长由成片阶段统一）"],
+    ["seed", input.seed !== undefined, "成片管线执行器未透传 seed 到视频生成"],
+    ["size", input.size !== undefined, "成片管线执行器未透传逐镜画幅（画幅由成片阶段统一）"],
+    ["continuityFromShotId", input.continuityFromShotId !== undefined && input.continuityFromShotId !== "", "成片管线执行器未执行尾帧接力（continuityFromShotId 未生效）"],
+    ["useLipSync", input.useLipSync !== undefined, "成片管线执行器未按逐镜 useLipSync 覆写（沿用会话/镜头配置）"],
+  ] as const).filter(([, on]) => on).map(([k, , msg]) => [k, msg] as const);
+  return e.length > 0 ? Object.fromEntries(e) : undefined;
+}
 /** 生视频走应用成片管线（建片 → 逐镜入队），镜头先记 `film:<id>` 供后续查询 / 取消。 */
 export async function submitShotVideo(
   input: RenderShotVideoInput,
@@ -377,11 +368,13 @@ export async function submitShotVideo(
     clipStatus: "running",
     clipUrl: `film:${filmId}`,
   });
+  const paramsNote = videoParamsNote(input);
   return withWarnings(
     {
-      pollWith: "workshop_poll_video",
+      pollWith: "workshop_poll_video" as const,
       status: "submitted",
       taskId: filmId,
+      ...(paramsNote ? { paramsNote } : {}),
       ...dialectReportOf(dialectResolution),
     },
     warnings,
