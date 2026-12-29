@@ -180,9 +180,7 @@ describe("JSON 面板的诊断与导入反馈", () => {
       expect(confirmIfAny()).toBeInTheDocument();
     });
     fireEvent.click(confirmButton());
-    await waitFor(() => {
-      expect(screen.getByText(/导入失败：写入失败/)).toBeTruthy();
-    });
+    await expect.poll(() => screen.queryByText(/导入失败：写入失败/)).toBeTruthy();
     expect(boxValue()).toBe(T2I);
   });
 });

@@ -3,7 +3,7 @@
  *（按 `CONTRACT_MODES` 的 code 集合与渲染行**双向比对**，失效模式正是静默漏项）；② 类别父行 + 模式子行两个层级；③ 单选语义（`radiogroup`/`radio`，
  * `aria-checked` 只落在当前模式）；④「已改」标记跟 `storedCustomized` 走；⑤ 每类可折叠（见下）。
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -331,9 +331,7 @@ describe("模式级增 / 删 / 改名（界面操作）", () => {
       label: "自定义图像",
       mode: "X2I",
     });
-    await waitFor(() => {
-      expect(screen.queryByLabelText("新模式码")).toBeNull();
-    });
+    await expect.poll(() => screen.queryByLabelText("新模式码")).toBeNull();
     expect(screen.getByRole("button", { name: "新增模式" })).toBeTruthy();
   });
 
@@ -404,9 +402,7 @@ describe("批量管理入口、选中清理与反馈", () => {
     expect(screen.getByText("已选 2 个")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "批量应用当前契约" }));
     expect(onBatchApply).toHaveBeenCalledWith([first.code, second.code]);
-    await waitFor(() => {
-      expect(screen.queryByText(/已选/)).toBeNull();
-    });
+    await expect.poll(() => screen.queryByText(/已选/)).toBeNull();
   });
 
   it("搜索隐藏已选项后自动从选中集合剔除，不再参与批量操作", async () => {
@@ -419,9 +415,7 @@ describe("批量管理入口、选中清理与反馈", () => {
     await user.click(screen.getByRole("checkbox", { name: `批量选择 ${first.label}` }));
     expect(screen.getByText(/已选 1 个/)).toBeTruthy();
     await user.type(screen.getByLabelText("搜索模式"), last.code);
-    await waitFor(() => {
-      expect(screen.queryByText(/已选/)).toBeNull();
-    });
+    await expect.poll(() => screen.queryByText(/已选/)).toBeNull();
     await user.clear(screen.getByLabelText("搜索模式"));
     expect(screen.queryByText(/已选/)).toBeNull();
   });
@@ -452,9 +446,7 @@ describe("批量管理入口、选中清理与反馈", () => {
       rejectBatch(new Error("写入失败"));
       await Promise.resolve();
     });
-    await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toContain("写入失败");
-    });
+    await expect.poll(() => screen.getByRole("alert").textContent).toContain("写入失败");
     expect(screen.getByText(/已选 1 个/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "批量还原默认" }).hasAttribute("disabled")).toBe(
       false,
