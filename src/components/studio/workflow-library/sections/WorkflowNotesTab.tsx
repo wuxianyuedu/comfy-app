@@ -232,9 +232,7 @@ export const WorkflowNotesTab = ({
             effectiveModel={effectiveModel}
             key={note.id}
             note={note}
-            onTranslate={() => {
-              void translate(note.id, note.text);
-            }}
+            onTranslate={() => translate(note.id, note.text)}
             state={stateFor(note.id, note.text)}
           />
         ))}

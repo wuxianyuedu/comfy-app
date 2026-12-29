@@ -56,7 +56,7 @@ beforeEach(() => {
 describe("workflow.setNoteTranslation", () => {
   it("写入说明翻译后可读回", async () => {
     seedWorkflowTemplate(tdb, { id: "wf-note-tr", userId: "user-a", name: "note-tr" });
-    const caller = createCaller(makeCtx("user-a"));
+    const caller = createCaller(makeCtx());
     const res = await caller.setNoteTranslation({
       id: "wf-note-tr",
       model: "gpt-test",
