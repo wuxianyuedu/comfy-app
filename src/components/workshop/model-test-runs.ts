@@ -177,7 +177,6 @@ function sanitizeDebugRow(row: ApiCallDebugRow, state: SanitizeState): ApiCallDe
     body: sanitizePersistedValue(row.body, state),
     endpoint: sanitizeTextField(row.endpoint, state),
     excerpt: sanitizePersistedValue(row.excerpt, state),
-    phase: sanitizeTextField(row.phase, state),
   };
 }
 
