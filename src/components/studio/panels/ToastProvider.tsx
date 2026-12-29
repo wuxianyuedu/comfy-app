@@ -46,6 +46,11 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
+/** 无 Provider 时返回 null（用于可独立渲染的弹窗）。 */
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
+}
+
 const KIND_STYLE: Record<ToastKind, { icon: string; iconColor: string; ring: string }> = {
   success: {
     ring: "border-success-strong/30",

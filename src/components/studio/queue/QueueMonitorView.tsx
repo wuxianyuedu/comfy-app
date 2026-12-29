@@ -174,6 +174,7 @@ const QueueMonitorViewInner = ({
         onOpenVideoQueue={onOpenVideoQueue}
         pauseBusy={c.pauseBusy}
         paused={c.paused}
+        pauseKnown={c.pauseKnown}
         refresh={c.refresh}
         refreshing={c.refreshing}
         requestCancelAll={c.requestCancelAll}
@@ -269,16 +270,18 @@ const QueueMonitorViewInner = ({
             />
 
             <QueueListSections
+              actions={{
+                cancel: handleCancel,
+                copy: handleCopy,
+                moveToPosition: handleMoveToPosition,
+                moveUp: handleMoveUp,
+                openFolder: handleOpenFolder,
+                openLog: handleOpenLog,
+                retry: handleRetry,
+                toggleParams: handleToggleParams,
+              }}
               c={c}
               filterLabel={tree.activeLabel}
-              handleCancel={handleCancel}
-              handleCopy={handleCopy}
-              handleMoveToPosition={handleMoveToPosition}
-              handleMoveUp={handleMoveUp}
-              handleOpenFolder={handleOpenFolder}
-              handleOpenLog={handleOpenLog}
-              handleRetry={handleRetry}
-              handleToggleParams={handleToggleParams}
               onClearFilter={tree.clear}
               queued={queued}
               queuedRows={queuedRows}

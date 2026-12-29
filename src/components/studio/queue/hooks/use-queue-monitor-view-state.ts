@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { formatDurationMs } from "~/lib/progress";
 import type { QueueModelTreeController } from "./use-queue-model-tree";
 import type { QueueMonitorController } from "./use-queue-monitor";
@@ -39,6 +39,16 @@ export function useQueueMonitorViewState({
     [c.queued, keepIds],
   );
   const recent = useMemo(() => c.recent.filter((row) => keepIds.has(row.id)), [c.recent, keepIds]);
+  // 批量选择只作用于当前可见行：搜索/模型筛选变化后，隐藏项不应继续被批量操作。
+  const { setVisibleIds } = c;
+  useEffect(() => {
+    if (!setVisibleIds) return;
+    const ids = new Set<string>();
+    for (const row of runningRows) ids.add(row.id);
+    for (const entry of queued) ids.add(entry.row.id);
+    for (const row of recent) ids.add(row.id);
+    setVisibleIds(ids);
+  }, [queued, recent, runningRows, setVisibleIds]);
   /* 虚拟列表的项形状在这里定型，位次文案也只算一次。 */
   const avgDurationMs = useMemo(() => averageTerminalDurationMs(c.recent), [c.recent]);
   const runningRemainingMs = c.running?.remainingMs ?? null;

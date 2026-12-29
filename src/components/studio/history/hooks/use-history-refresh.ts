@@ -17,22 +17,22 @@ export function useHistoryRefresh(args: {
   /** 已加载页数：只在还停在第一页时做聚焦刷新。 */
   loadedPageCount: number;
 }): { refresh: () => void } {
-  const { isTabActive, listKey, loadedPageCount } = args;
+  const { isTabActive, listKey } = args;
   const queryClient = useQueryClient();
 
   const refresh = useCallback(() => {
-    void queryClient.resetQueries({ queryKey: listKey });
+    // 保留已加载页与旧数据，仅后台重取（第一页优先）；避免整页骨架闪烁。
+    void queryClient.invalidateQueries({
+      queryKey: listKey,
+      refetchPage: (_page: unknown, index: number) => index === 0,
+    });
   }, [listKey, queryClient]);
 
-  /* 窗口聚焦 / 从后台回来时补拉**最新一页**（1 个请求）。只在列表还停在第一页时
-   * 触发：深翻页下 reset 会把 N 页收回第一页，静默丢弃用户的滚动上下文，不如
-   * 让用户自己点刷新（那个动作是显式的）。 */
+  /* 窗口聚焦 / 从后台回来时补拉最新一页（1 个请求），保留已翻页内容。 */
   const refreshOnFocus = useCallback(() => {
-    if (!isTabActive || loadedPageCount !== 1) {
-      return;
-    }
+    if (!isTabActive) return;
     refresh();
-  }, [isTabActive, loadedPageCount, refresh]);
+  }, [isTabActive, refresh]);
   useEffect(() => {
     if (!isTabActive) {
       return undefined;

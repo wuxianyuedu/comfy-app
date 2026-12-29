@@ -415,8 +415,13 @@ export const taskRouter = createTRPCRouter({
       const fsPromises = await import("node:fs/promises");
       /* 目录从库里这条任务的 `localPath` 反推（`taskDirFromLocalPath`）：它正是
        * 写侧当时落盘的形状，三级分类或迁移前的旧平铺都认得，不必在打开侧再
-       * 拼一遍布局。解析不出 / 越界返回 null → 这里按越界处置。 */
-      const dir = taskDirFromLocalPath(task.images[0]?.localPath);
+       * 拼一遍布局。没有首图 localPath = 尚未生成产物目录（不是越界）；有 localPath
+       * 但解析不出/越界 = 真正的越界，必须拒绝。 */
+      const localPath = task.images[0]?.localPath;
+      if (localPath === undefined || localPath === null || localPath === "") {
+        return { opened: false, reason: "该任务尚未生成文件目录", absolutePath: null };
+      }
+      const dir = taskDirFromLocalPath(localPath);
       if (dir === null) {
         logger.warn(
           `[task.openFolder] 产物目录越界，已拒绝：taskId=${input.id} projectId=${task.projectId}`,

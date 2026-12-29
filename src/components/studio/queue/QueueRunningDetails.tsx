@@ -5,6 +5,8 @@
 
 import { useState } from "react";
 
+import { Button } from "~/components/ui/button";
+
 import { RequestDetailSection } from "~/components/workshop/ModelTestRequestDetail";
 import { QueueParamTable } from "./QueueRowParts";
 import { TaskLogTimeline } from "~/components/studio/logs/TaskLogTimeline";
@@ -23,8 +25,10 @@ import { runningRequestRow, type QueueTaskParamRow } from "./queue-task-params";
  */
 export const RunningDetails = ({
   detail,
+  detailError,
   detailLoading,
   logs,
+  onRetryDetail,
   progressPct,
   settled,
   paramRows,
@@ -33,8 +37,10 @@ export const RunningDetails = ({
     NonNullable<RouterOutputs["task"]["detail"]>,
     "id" | "modelName" | "params" | "prompt" | "status" | "workflowName"
   > | null;
+  detailError?: string | null;
   detailLoading: boolean;
   logs: Array<TaskLogEntry>;
+  onRetryDetail?: () => void;
   paramRows: Array<QueueTaskParamRow>;
   progressPct: number;
   settled: { message?: string | undefined; ok: boolean } | null;
@@ -44,14 +50,36 @@ export const RunningDetails = ({
     <div className="border-border-subtle bg-canvas-deep mt-2 flex flex-col gap-3 rounded-lg border p-3">
       <div>
         <SectionLabel>统一输入（提交时的参数）</SectionLabel>
-        <QueueParamTable detailLoading={detailLoading} paramRows={paramRows} />
+        <QueueParamTable
+          detailError={detailError}
+          detailLoading={detailLoading}
+          onRetry={onRetryDetail}
+          paramRows={paramRows}
+        />
       </div>
       <div>
         <SectionLabel>请求信息</SectionLabel>
         {detail === null ? (
-          <p className="text-ink-fainter text-xs">
-            {detailLoading ? "正在读取任务详情…" : "没有读取到这条任务的请求信息。"}
-          </p>
+          detailError ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-danger-strong">{detailError}</span>
+              {onRetryDetail ? (
+                <Button
+                  className="h-auto px-0 underline underline-offset-2"
+                  onClick={onRetryDetail}
+                  size="xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  重试
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-ink-fainter text-xs">
+              {detailLoading ? "正在读取任务详情…" : "没有读取到这条任务的请求信息。"}
+            </p>
+          )
         ) : (
           <RequestDetailSection
             excerptPretty={excerptPretty}

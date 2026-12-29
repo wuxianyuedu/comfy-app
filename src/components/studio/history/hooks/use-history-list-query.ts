@@ -5,7 +5,7 @@
 // 详情与行级动作由各自的子 hook 持有。
 
 import { useCallback, useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import type { useTRPC } from "~/trpc/react";
 
@@ -31,7 +31,14 @@ export function useHistoryListQuery(args: {
   const [sort, setSort] = useState<SortKey>("newest");
   /* 关键词 / 项目 / 媒体 / 日期收在 useHistoryFilters：状态、防抖、
    * 项目候选与查询入参同一处；listInput 供无限查询键与缓存改写共用。 */
-  const { filters, listInput } = useHistoryFilters({ filter, sort, trpc });
+  const { filters, listInput } = useHistoryFilters({
+    filter,
+    onClearFilter: () => {
+      setFilter("ALL");
+    },
+    sort,
+    trpc,
+  });
   const listKey = trpc.task.list.infiniteQueryKey(listInput);
   const tasksQ = useInfiniteQuery(
     trpc.task.list.infiniteQueryOptions(listInput, {
@@ -46,6 +53,8 @@ export function useHistoryListQuery(args: {
        * staleTime 置无穷：历史是终态只读列表，所有自动重取（切页签 / 重连 /
        * 聚焦）都应由本 hook 的 1 页刷新接管，而不是 TanStack 默认的全页重取。 */
       enabled: isTabActive,
+      // 筛选/排序/搜索切换时保留旧数据，避免整页骨架闪烁。
+      placeholderData: keepPreviousData,
       refetchOnMount: false,
       refetchOnReconnect: false,
       refetchOnWindowFocus: false,

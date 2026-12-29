@@ -305,17 +305,16 @@ const HistoryTaskCardHoverPanel = ({
   onTogglePinned: () => void;
 }) => (
   <>
-    {errorBar}
     <div className="px-4 pb-2">
       <Button
         aria-expanded={hoverPinned}
-        aria-label={hoverPinned ? "收起操作按钮" : "显示操作按钮"}
+        aria-label={hoverPinned ? "收起错误与操作" : "显示错误与操作"}
         className="text-ink-faint hover:text-ink-strong px-2"
         onClick={onTogglePinned}
         size="xs"
         variant="ghost"
       >
-        {hoverPinned ? "收起操作" : "显示操作"}
+        {hoverPinned ? "收起详情" : "显示详情"}
       </Button>
     </div>
     <div
@@ -325,6 +324,7 @@ const HistoryTaskCardHoverPanel = ({
       )}
       data-hover-panel="true"
     >
+      {errorBar}
       {actionBar}
     </div>
   </>
