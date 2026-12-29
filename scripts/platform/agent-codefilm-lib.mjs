@@ -17,7 +17,7 @@ export { parseSuperjsonEnvelope };
 /** @typedef {{
  *   ok?: boolean; outcome?: string; filmId?: string; title?: string; finalVideo?: string | null;
  *   path?: string | null; error?: string | null; pending?: boolean; timedOut?: boolean; shots?: CodeFilmShot[];
- *   code?: string; issues?: Array<{message:string; path:string}>; cancelled?: boolean; cancelledRenderIds?: string[];
+ *   code?: string; trpcCode?: string; issues?: Array<{message:string; path:string}>; cancelled?: boolean; cancelledRenderIds?: string[];
  *   contract?: unknown; version?: number; updatedAt?: string;
  * }} CodeFilmPayload
  */
@@ -33,6 +33,7 @@ export function parseCodeFilmPayload(raw) {
 /** @param {string[]} argv @returns {CodeFilmCliOpts} */
 const GLOBAL_FLAGS = new Set(["--url", "--json", "--dry-run", "--help"]);
 /** 子命令允许携带的旗标（不含全局旗标；帮助旗标单独处理）。 */
+/** @type {Record<string, Set<string>>} */
 const COMMAND_FLAGS = {
   start: new Set(["--contract-file", "--title", "--project", "--film"]),
   status: new Set(["--film", "--wait", "--wait-seconds", "--timeout"]),
@@ -43,6 +44,7 @@ const COMMAND_FLAGS = {
 };
 
 // oxfmt-ignore
+/** @param {string[]} argv @returns {CodeFilmCliOpts & {parseErrors: string[]; seenFlags: Set<string>}} */
 export function parseCodeFilmArgs(argv) {
   /** @type {CodeFilmCliOpts & {parseErrors: string[]; seenFlags: Set<string>}} */
   const opts = { command: "", url: defaultBaseUrl(), contractFile: "", scriptFile: "", title: "", tone: "", targetShots: undefined, projectId: "", filmId: "", renderId: "", wait: false, waitSeconds: undefined, timeoutMs: 30 * 60 * 1000, json: false, dryRun: false, help: false, unknown: [], parseErrors: [], seenFlags: new Set() };
