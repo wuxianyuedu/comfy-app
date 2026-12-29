@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode, useCallback, useRef } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 
@@ -77,8 +77,18 @@ const Hint = ({
      ISSUE #6171：`wrap` 的锚点默认 `display: contents`（见文件头「形态」第 3 条）——
      它只是把 trigger 挪出来的一层壳，不占盒子；子节点带布局类时由调用点传 `wrapBox`
      换成 `inline-flex`，因为 `contents` 的锚点不生成盒子、`flex-1` / `w-full` 在它身上不生效。 */
+  /* `wrap` 且非 `wrapBox` 时，trigger 锚点是 `display: contents` 的壳 —— 它**不生成
+   * 盒子**，浏览器的 `getBoundingClientRect()` 恒返回全 0（x=0, y=0, w=0, h=0）。
+   * Base UI 的 Positioner 若直接拿它当定位锚点，会把气泡算到视口左上角（实测模式契约
+   * 「必填 / 可选」那一排悬浮说明飘到窗口左上角）。保留 contents 壳承接 hover 与布局
+   * （禁用按钮也能弹、不多占宽度），另把定位锚点指向壳里的真实子元素（有盒子）。 */
+  const contentsAnchorRef = useRef<HTMLSpanElement | null>(null);
+  const contentsAnchor = useCallback(() => resolveContentsAnchor(contentsAnchorRef.current), []);
+  const useContentsAnchor = wrap && !wrapBox;
   const trigger = wrap ? (
-    <span className={wrapBox ? "inline-flex" : "contents"}>{target}</span>
+    <span className={wrapBox ? "inline-flex" : "contents"} ref={contentsAnchorRef}>
+      {target}
+    </span>
   ) : (
     target
   );
@@ -86,9 +96,24 @@ const Hint = ({
   return (
     <Tooltip disabled={empty}>
       <TooltipTrigger render={trigger} />
-      {empty ? null : <TooltipContent side={side}>{label}</TooltipContent>}
+      {empty ? null : (
+        <TooltipContent anchor={useContentsAnchor ? contentsAnchor : undefined} side={side}>
+          {label}
+        </TooltipContent>
+      )}
     </Tooltip>
   );
 };
+
+/**
+ * 从 `display: contents` 的 trigger 壳解析出可用于定位的真实子元素（有盒子）。
+ *
+ * `contents` 壳本身不生成盒子、`getBoundingClientRect()` 恒为全 0，直接交给
+ * Base UI Positioner 当锚点会把浮层摆到视口左上角。此函数把「承接 hover 的壳」
+ * 与「参与定位的元素」拆开，供 `Hint` 作为 `TooltipContent` 的 `anchor` 回调。
+ */
+export function resolveContentsAnchor(anchor: HTMLElement | null): Element | null {
+  return anchor?.firstElementChild ?? anchor;
+}
 
 export { Hint };
