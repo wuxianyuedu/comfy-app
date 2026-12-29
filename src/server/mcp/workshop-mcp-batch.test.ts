@@ -225,7 +225,10 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    const call = vi.mocked(media.renderShotVideo).mock.calls[0]?.[0] as Record<string, unknown>;
+    const call = (vi.mocked(media.renderShotVideo).mock.calls.at(0)?.at(0) ?? {}) as Record<
+      string,
+      unknown
+    >;
     expect(call).toMatchObject({
       sessionId: "sess_1",
       shotId: "s1",
