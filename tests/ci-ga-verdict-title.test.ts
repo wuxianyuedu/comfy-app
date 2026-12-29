@@ -171,7 +171,7 @@ describe("取不到 ⇒ 2 且一个键都不写（没拿到 ≠ 拿到了空标�
     const lines: Array<string> = [];
     const code = await main({
       env: { ...env, GITHUB_ENV: envFile },
-      fetchImpl,
+      ...(fetchImpl === undefined ? {} : { fetchImpl }),
       log: collect(lines),
       readPayload: () => null,
     });

@@ -322,7 +322,8 @@ function cnbFetch(
     pullBody?: string;
   } = {},
 ) {
-  const calls: Array<{ auth?: string; body?: string; method: string; url: string }> = [];
+  const calls: Array<{ auth?: string; body?: string | undefined; method: string; url: string }> =
+    [];
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
     await Promise.resolve();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

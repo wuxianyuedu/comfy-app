@@ -109,19 +109,19 @@ describe("工坊写侧 schema ⇄ 派生类型：同读数且可选性方向一�
 
   it("派生类型里可选键是可选（不是必带 + undefined）—— 25 处 tsc 错的根因", () => {
     expectTypeOf<Pick<Shot, "motion">>().toEqualTypeOf<{
-      motion?: MotionLevel;
+      motion?: MotionLevel | undefined;
     }>();
     expectTypeOf<Pick<Shot, "motion">>().not.toEqualTypeOf<{
       motion: MotionLevel | undefined;
     }>();
     expectTypeOf<Pick<Shot, "clipStatus">>().toEqualTypeOf<{
-      clipStatus?: ShotStatus;
+      clipStatus?: ShotStatus | undefined;
     }>();
     expectTypeOf<Pick<Shot, "clipStatus">>().not.toEqualTypeOf<{
       clipStatus: ShotStatus | undefined;
     }>();
     expectTypeOf<Pick<Character, "portraits">>().toEqualTypeOf<{
-      portraits?: Array<CharacterPortrait>;
+      portraits?: Array<CharacterPortrait> | undefined;
     }>();
     expectTypeOf<Pick<Character, "portraits">>().not.toEqualTypeOf<{
       portraits: Array<CharacterPortrait> | undefined;

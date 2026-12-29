@@ -45,9 +45,9 @@ export function isUnknownArray(v: unknown): v is Array<unknown> {
 
 /** 从落盘假件的量具里取出**最后一份**派发形状（那次改动 给回读格的输入）。 */
 export function dispatchedState(written: Array<string>): {
-  dispatched?: boolean;
-  reason?: string;
-  sha?: string;
+  dispatched?: boolean | undefined;
+  reason?: string | undefined;
+  sha?: string | undefined;
 } {
   const last = written.at(-1) ?? "";
   const json = last.slice(last.indexOf("\n") + 1).trim();
@@ -72,8 +72,14 @@ export function dispatchedState(written: Array<string>): {
  * 派发请求体：先落 `unknown`，再逐字段收窄（读不出的字段就是没有，不替它猜）。
  */
 export function readDispatchBody(bodyText: string): {
-  client_payload?: { head_sha?: string; merge_tree?: string; pr_title?: string };
-  event_type?: string;
+  client_payload?:
+    | {
+        head_sha?: string | undefined;
+        merge_tree?: string | undefined;
+        pr_title?: string | undefined;
+      }
+    | undefined;
+  event_type?: string | undefined;
 } {
   const parsed: unknown = JSON.parse(bodyText);
   if (!isRecord(parsed)) {
@@ -404,7 +410,7 @@ export function harnessMaster(
   };
   const io = {
     env: opts.env ?? { GITHUB_MIRROR_TOKEN: TOKEN },
-    fetchImpl: opts.fetchImpl,
+    ...(opts.fetchImpl === undefined ? {} : { fetchImpl: opts.fetchImpl }),
     log: (line: string) => heard.push(line),
     runGit,
     sleep: (ms: number) => {

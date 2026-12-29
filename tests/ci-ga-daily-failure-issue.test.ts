@@ -590,7 +590,10 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
    * CNB 侧假件：附件两步（POST 取链接 + PUT 正文）与建单三步全通，
    * 并记下 PUT 收到的正文——附件要逐字可下载，PUT 的就是完整日志原文。
    */
-  function cnbWithAttachment(seen: { posted?: Record<string, string | undefined>; put?: string }) {
+  function cnbWithAttachment(seen: {
+    posted?: Record<string, string | undefined>;
+    put?: string | undefined;
+  }) {
     return (method: string, path: string, init: Init): ResponseLike => {
       if (method === "POST" && path === `/${SLUG}/-/upload/files`) {
         return res(200, {

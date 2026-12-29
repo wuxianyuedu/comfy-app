@@ -377,7 +377,7 @@ describe("环境前提：浏览器那一格的前提（晚红的最后一格要�
           PLAYWRIGHT_DOWNLOAD_HOST: "https://cdn.npmmirror.com/binaries/playwright",
         },
         browserPresentImpl: () => ({ ok: false, out: "落点根读不到：/pw" }),
-        reachabilityImpl: ({ candidates }: { candidates?: Array<string> } = {}) => {
+        reachabilityImpl: ({ candidates }: { candidates?: Array<string> | undefined } = {}) => {
           seen.push(candidates);
           return [
             {
@@ -599,7 +599,7 @@ describe("环境前提：浏览器那一格量的是「配置里那个根」（I
       }),
       runImpl: () => ({ ok: true, out: "12.4.1" }),
       browserPresentImpl: () => ({ ok: false, out: "落点根读不到：/pw" }),
-      reachabilityImpl: ({ candidates }: { candidates?: Array<string> } = {}) => {
+      reachabilityImpl: ({ candidates }: { candidates?: Array<string> | undefined } = {}) => {
         asked.push(candidates);
         return [
           {
@@ -755,7 +755,7 @@ describe("环境前提：浏览器那一格量的是「配置里那个根」（I
       }),
       runImpl: () => ({ ok: true, out: "12.4.1" }),
       browserPresentImpl: () => ({ ok: false, out: "落点根读不到：/pw" }),
-      reachabilityImpl: ({ candidates }: { candidates?: Array<string> } = {}) => {
+      reachabilityImpl: ({ candidates }: { candidates?: Array<string> | undefined } = {}) => {
         asked.push(candidates);
         return [
           {
