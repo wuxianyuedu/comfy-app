@@ -25,8 +25,8 @@ function visibleModeOrder(): Array<string> {
       !button.hidden &&
       button.closest("[hidden]") === null &&
       button.getAttribute("aria-hidden") !== "true" &&
-      button.dataset.mode !== undefined
-        ? [button.dataset.mode]
+      button.dataset["mode"] !== undefined
+        ? [button.dataset["mode"]]
         : [],
   );
 }

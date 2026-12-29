@@ -22,7 +22,7 @@ import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { definedPropsOf } from "~/server/lib/defined-props";
 
 function parseGenerateFields(body: Record<string, unknown>) {
-  const kind: unknown = body.kind;
+  const kind: unknown = body["kind"];
   const model = strField(body, "model");
   const mode = strField(body, "mode");
   const aspectRatio = strField(body, "aspectRatio");
@@ -35,8 +35,8 @@ function parseGenerateFields(body: Record<string, unknown>) {
   /* 参考图组：数组形态，每项像 image 一样是可解析来源
    * （data URL / /generated/… / http）。非字符串项丢弃，整组上限 8 张 ——
    * 与单图同口径的宽松界，越界由上游按实际支持处理。 */
-  const images = Array.isArray(body.images)
-    ? body.images
+  const images = Array.isArray(body["images"])
+    ? body["images"]
         .filter((item): item is string => typeof item === "string" && item.trim() !== "")
         .slice(0, 8)
     : undefined;
@@ -81,7 +81,7 @@ function debugCollectorOf(body: Record<string, unknown>) {
    * 测试页的请求详情面板靠它展示。工坊链路不带这格，行为不变。 */
   const debugRows: Array<ApiCallDebugRow> = [];
   const collect =
-    body.debug === true
+    body["debug"] === true
       ? (row: ApiCallDebugRow) => {
           debugRows.push(row);
         }
@@ -231,7 +231,7 @@ export async function POST(req: NextRequest) {
     return body;
   }
   const fields = parseGenerateFields(body);
-  if (body.dryRun === true) {
+  if (body["dryRun"] === true) {
     return previewResponseOf(req, fields);
   }
   const debug = debugCollectorOf(body);

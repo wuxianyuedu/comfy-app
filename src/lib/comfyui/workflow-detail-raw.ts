@@ -13,7 +13,12 @@
  * 文件、不动契约）；类型走叶子模块保证 §12.7 的**依赖方向单向**、
  * 不引入循环。
  */
-import { extractPositions, type RawNode, type RawWorkflow } from "~/lib/comfyui/raw";
+import {
+  extractPositions,
+  type ApiWorkflowNode,
+  type RawNode,
+  type RawWorkflow,
+} from "~/lib/comfyui/raw";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
 
 const META_KEY = "_meta";
@@ -246,6 +251,33 @@ export function buildInnerNodeInputs(
   return innerInputsById;
 }
 
+function rawViewClassType(n: ApiWorkflowNode): string {
+  /* 与旧 `n?.class_type || n?.type || "?"` 语义逐值等价
+   *  （`a || b` ≡ `a ? a : b`）：class_type/type 为空串时同样回退。 */
+  if (n.class_type !== "") {
+    return n.class_type;
+  }
+  return typeof n["type"] === "string" && n["type"] !== "" ? n["type"] : "?";
+}
+
+function resolveSubgraphDisplayName(raw: RawWorkflow, classType: string): string | undefined {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}/i.test(classType) || !raw.definitions?.subgraphs) {
+    return undefined;
+  }
+  const subs = raw.definitions.subgraphs;
+  let def = subs[classType];
+  if (!def) {
+    const matchKey = Object.keys(subs).find((key) => subs[key]?.id === classType);
+    if (matchKey !== undefined && matchKey !== "") {
+      def = subs[matchKey];
+    }
+  }
+  if (def && typeof def.name === "string" && def.name.trim()) {
+    return def.name.trim();
+  }
+  return undefined;
+}
+
 /** raw 视图专用数据包。
  * 存库的 `graph`（即 `detail.nodes` 的来源）在某些工作流里被「拆平」成了
  * `N:xx` 节点（例如某工作流的 flat form，而其 `_t2i` 兄弟保留 wrapper）。
@@ -263,29 +295,9 @@ export function buildRawView(
   if (raw && Array.isArray(raw.nodes)) {
     const rawGraph = buildRawViewGraph(raw);
     const rawViewNodes: Array<DetailNodeView> = Object.entries(rawGraph).map(([nodeId, n]) => {
-      /* 与旧 `n?.class_type || n?.type || "?"` 语义逐值等价
-       *  （`a || b` ≡ `a ? a : b`）：class_type/type 为空串时同样回退。 */
-      const classType: string =
-        n.class_type === ""
-          ? typeof n.type === "string" && n.type !== ""
-            ? n.type
-            : "?"
-          : n.class_type;
+      const classType = rawViewClassType(n);
       const isUuidClass = /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(classType);
-      let resolvedTitle: string | undefined;
-      if (isUuidClass && raw.definitions?.subgraphs) {
-        const subs = raw.definitions.subgraphs;
-        let def = subs[classType];
-        if (!def) {
-          const matchKey = Object.keys(subs).find((key) => subs[key]?.id === classType);
-          if (matchKey !== undefined && matchKey !== "") {
-            def = subs[matchKey];
-          }
-        }
-        if (def && typeof def.name === "string" && def.name.trim()) {
-          resolvedTitle = def.name.trim();
-        }
-      }
+      const resolvedTitle = resolveSubgraphDisplayName(raw, classType);
       return {
         id: nodeId,
         class_type: classType,

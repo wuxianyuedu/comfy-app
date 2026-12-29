@@ -61,13 +61,13 @@ function providerFromEnv(v: string | undefined): LLMProviderType {
 }
 
 const ENV_DEFAULTS: LLMConfig = {
-  provider: providerFromEnv(process.env.LLM_PROVIDER),
-  baseUrl: process.env.LLM_BASE_URL ?? OLLAMA_DEFAULT_BASE_URL,
-  model: process.env.LLM_MODEL ?? "",
+  provider: providerFromEnv(process.env["LLM_PROVIDER"]),
+  baseUrl: process.env["LLM_BASE_URL"] ?? OLLAMA_DEFAULT_BASE_URL,
+  model: process.env["LLM_MODEL"] ?? "",
   extraModels: null,
-  apiKey: process.env.LLM_API_KEY ?? null,
-  temperature: Number(process.env.LLM_TEMPERATURE ?? 0.7),
-  maxTokens: Number(process.env.LLM_MAX_TOKENS ?? 2048),
+  apiKey: process.env["LLM_API_KEY"] ?? null,
+  temperature: Number(process.env["LLM_TEMPERATURE"] ?? 0.7),
+  maxTokens: Number(process.env["LLM_MAX_TOKENS"] ?? 2048),
 };
 
 /** 一行远端模型 + 其供应商 → 运行期条目（连接参数优先取模型自己的，
@@ -136,59 +136,124 @@ export async function resolveRemoteModelConnection(name: string): Promise<{
  * 模型解析：override.model 命中 extraModels 里带独立 baseUrl / apiKey 的远端
  * 条目时，本次请求改走该条目的连接参数（未配置的继续用全局值）。
  */
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function buildExtraModels(
+  split: ReturnType<typeof splitExtraModels>,
+  remoteEntries: ReadonlyArray<RemoteModelEntry>,
+): Array<RemoteModelEntry> {
+  return [
+    ...split.localNames.map((n) => ({
+      name: n,
+      baseUrl: null,
+      apiKey: null,
+      /* SAFETY: 类型断言已复核 */
+      kind: null as RemoteModelKind | null,
+    })),
+    ...remoteEntries,
+    ...split.remoteEntries,
+  ];
+}
+
+async function applyDbConfig(cfg: LLMConfig): Promise<void> {
+  const row = await llmConfigRepository.findSingleton();
+  if (!row) {
+    return;
+  }
+  // DB 行按宽松对象视图读：json 列（extraModels / temperatureByTask）形状不保证，
+  // 其余列由下方的白名单收窄。
+  const rowRecord = asRecord(row);
+  // 只接受白名单内的 provider；非法值保留 env 默认，下游按「非 remote 即本地」处理。
+  if (isLLMProviderType(row.provider)) {
+    cfg.provider = row.provider;
+  }
+  if (row.baseUrl) {
+    cfg.baseUrl = row.baseUrl;
+  }
+  if (row.model) {
+    cfg.model = row.model;
+  }
+  // 两类候选分开存：`llmConfig.extraModels` 是本地 ollama 候选（纯名字，无
+  // apiKey），远端独立模型在 `remoteModel` 表。读取时合并两者，保证下游
+  //（运行时按名找 baseUrl/apiKey、设置页候选清单、工坊分组）行为不变。
+  const split = splitExtraModels(rowRecord?.["extraModels"]);
+  const remoteRows = await remoteModelRepository.list();
+  const providerRows = await llmProviderRepository.list();
+  const remoteEntries = remoteRows.map((r) => entryFromRemoteRow(r, providerRows));
+  // 合并两来源：本地候选名 + 远端表条目。`split.remoteEntries` 在列里不该再
+  // 出现（写入侧只落字符串），仍一并合并是因为**读侧不假设写入侧守规矩**——
+  // 列里真混进对象时把它当远端条目读出来，总好过把整份候选清单判成畸形丢掉。
+  cfg.extraModels = buildExtraModels(split, remoteEntries);
+  const apiKey = nonEmptyString(row.apiKey);
+  if (apiKey !== undefined) {
+    cfg.apiKey = apiKey;
+  }
+  /* temperature / maxTokens 是必填 number，直接赋值。 */
+  cfg.temperature = row.temperature;
+  // temperatureByTask 是 json 列，读出来是 unknown —— 形状由 resolveTaskTemperature 消费，
+  // 只收「键在任务白名单、值是数字」的项，非法键丢弃。
+  const taskTemperatures = asRecord(rowRecord?.["temperatureByTask"]);
+  if (taskTemperatures !== null && isTaskTemperatureRecord(taskTemperatures)) {
+    cfg.temperatureByTask = taskTemperatures;
+  }
+  cfg.maxTokens = row.maxTokens;
+}
+
+function applyOverrideEntry(cfg: LLMConfig, entry: RemoteModelEntry): void {
+  const baseUrl = nonEmptyString(entry.baseUrl);
+  if (baseUrl !== undefined) {
+    cfg.baseUrl = baseUrl;
+  }
+  const apiKey = nonEmptyString(entry.apiKey);
+  if (apiKey !== undefined) {
+    cfg.apiKey = apiKey;
+  }
+  if (entry.apiFormat !== null && entry.apiFormat !== undefined) {
+    cfg.apiFormat = entry.apiFormat;
+  }
+  const extraBody = typeof entry.extraBody === "string" ? entry.extraBody.trim() : "";
+  if (extraBody !== "") {
+    /* 额外请求体字段：空白 / 非字符串 → 未配置，不发送。 */
+    cfg.extraBody = extraBody;
+  }
+}
+
+function applyOverride(cfg: LLMConfig, override: LLMRequestOptions): void {
+  if (override.provider) {
+    cfg.provider = override.provider;
+  }
+  const baseUrl = nonEmptyString(override.baseUrl);
+  if (baseUrl !== undefined) {
+    cfg.baseUrl = baseUrl;
+  }
+  const model = nonEmptyString(override.model);
+  if (model !== undefined) {
+    cfg.model = model;
+    // 工坊 / 设置页按名字切换模型：命中带独立连接参数的候选条目时改走该条目
+    const entry = cfg.extraModels?.find((e) => e.name === model && Boolean(e.baseUrl ?? e.apiKey));
+    if (entry) {
+      applyOverrideEntry(cfg, entry);
+    }
+  }
+  cfg.temperature = resolveTaskTemperature({
+    taskType: override.taskType,
+    explicitTemperature: override.temperature,
+    overrides: cfg.temperatureByTask ?? null,
+    fallback: cfg.temperature,
+  });
+  /* 同上：maxTokens 是 number。 */
+  if (override.maxTokens !== undefined) {
+    cfg.maxTokens = override.maxTokens;
+  }
+}
+
 export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMConfig> {
   const cfg: LLMConfig = { ...ENV_DEFAULTS };
 
   try {
-    const row = await llmConfigRepository.findSingleton();
-    if (row) {
-      // DB 行按宽松对象视图读：json 列（extraModels / temperatureByTask）形状不保证，
-      // 其余列由下方的白名单收窄。
-      const rowRecord = asRecord(row);
-      // 只接受白名单内的 provider；非法值保留 env 默认，下游按「非 remote 即本地」处理。
-      if (isLLMProviderType(row.provider)) {
-        cfg.provider = row.provider;
-      }
-      if (row.baseUrl) {
-        cfg.baseUrl = row.baseUrl;
-      }
-      if (row.model) {
-        cfg.model = row.model;
-      }
-      // 两类候选分开存：`llmConfig.extraModels` 是本地 ollama 候选（纯名字，无
-      // apiKey），远端独立模型在 `remoteModel` 表。读取时合并两者，保证下游
-      //（运行时按名找 baseUrl/apiKey、设置页候选清单、工坊分组）行为不变。
-      const split = splitExtraModels(rowRecord?.extraModels);
-      const remoteRows = await remoteModelRepository.list();
-      const providerRows = await llmProviderRepository.list();
-      const remoteEntries = remoteRows.map((r) => entryFromRemoteRow(r, providerRows));
-      // 合并两来源：本地候选名 + 远端表条目。`split.remoteEntries` 在列里不该再
-      // 出现（写入侧只落字符串），仍一并合并是因为**读侧不假设写入侧守规矩**——
-      // 列里真混进对象时把它当远端条目读出来，总好过把整份候选清单判成畸形丢掉。
-      cfg.extraModels = [
-        ...split.localNames.map((n) => ({
-          name: n,
-          baseUrl: null,
-          apiKey: null,
-          /* SAFETY: 类型断言已复核 */
-          kind: null as RemoteModelKind | null,
-        })),
-        ...remoteEntries,
-        ...split.remoteEntries,
-      ];
-      if (typeof row.apiKey === "string" && row.apiKey !== "") {
-        cfg.apiKey = row.apiKey;
-      }
-      /* temperature / maxTokens 是必填 number，直接赋值。 */
-      cfg.temperature = row.temperature;
-      // temperatureByTask 是 json 列，读出来是 unknown —— 形状由 resolveTaskTemperature 消费，
-      // 只收「键在任务白名单、值是数字」的项，非法键丢弃。
-      const taskTemperatures = asRecord(rowRecord?.temperatureByTask);
-      if (taskTemperatures !== null && isTaskTemperatureRecord(taskTemperatures)) {
-        cfg.temperatureByTask = taskTemperatures;
-      }
-      cfg.maxTokens = row.maxTokens;
-    }
+    await applyDbConfig(cfg);
   } catch (error) {
     // 数据库不可用 —— 回落到环境变量里的默认值。回落语义保留，但**故障必须可见**
     // （#4419 / 硬规则 4）：此前静默吞掉，用户配置好的远程模型/密钥无声失效，
@@ -197,44 +262,7 @@ export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMCon
   }
 
   if (override) {
-    if (override.provider) {
-      cfg.provider = override.provider;
-    }
-    if (typeof override.baseUrl === "string" && override.baseUrl !== "") {
-      cfg.baseUrl = override.baseUrl;
-    }
-    if (typeof override.model === "string" && override.model !== "") {
-      cfg.model = override.model;
-      // 工坊 / 设置页按名字切换模型：命中带独立连接参数的候选条目时改走该条目
-      const entry = cfg.extraModels?.find(
-        (e) => e.name === override.model && Boolean(e.baseUrl ?? e.apiKey),
-      );
-      if (entry) {
-        if (typeof entry.baseUrl === "string" && entry.baseUrl !== "") {
-          cfg.baseUrl = entry.baseUrl;
-        }
-        if (typeof entry.apiKey === "string" && entry.apiKey !== "") {
-          cfg.apiKey = entry.apiKey;
-        }
-        if (entry.apiFormat !== null && entry.apiFormat !== undefined) {
-          cfg.apiFormat = entry.apiFormat;
-        }
-        if (typeof entry.extraBody === "string" && entry.extraBody.trim() !== "") {
-          /* 额外请求体字段（#3626）：空白 / 非字符串 → 未配置，不发送。 */
-          cfg.extraBody = entry.extraBody.trim();
-        }
-      }
-    }
-    cfg.temperature = resolveTaskTemperature({
-      taskType: override.taskType,
-      explicitTemperature: override.temperature,
-      overrides: cfg.temperatureByTask ?? null,
-      fallback: cfg.temperature,
-    });
-    /* 同上：maxTokens 是 number。 */
-    if (override.maxTokens !== undefined) {
-      cfg.maxTokens = override.maxTokens;
-    }
+    applyOverride(cfg, override);
   }
 
   return cfg;
@@ -261,7 +289,7 @@ export async function getConfigForClient() {
     remoteModelRepository.list(),
     llmProviderRepository.list(),
   ]);
-  const split = splitExtraModels(asRecord(row)?.extraModels);
+  const split = splitExtraModels(asRecord(row)?.["extraModels"]);
   /* 停用模型 / 停用供应商下的模型都不下发（#5891）：两道闸都开才进候选。
    * 历史遗留（providerId 为空）的行照旧下发 —— 它们不属于任何供应商，迁移在
    * 供应商列表那一侧做；找不到对应供应商行的孤儿行也照旧，不因一条坏关联

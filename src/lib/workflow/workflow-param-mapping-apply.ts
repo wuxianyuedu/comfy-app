@@ -52,6 +52,55 @@ export function runtimeNodeId(entry: { hostNodeId?: string; nodeId: string }): s
  *
  *  非「尺寸」的口子原样透传（提示词 / 首帧这类值在所有落点上同形）。
  *  端口形状算不出（比例不在候选里等）时返回 `undefined`，调用方按默认值兜底。 */
+function sizeAspectValue(
+  raw: { options?: unknown; type?: unknown },
+  width: number,
+  height: number,
+): unknown {
+  /* 显式 COMBO 且候选缺失（object_info 不可达且两层缓存都没有）时**不猜**：
+   * 猜出来的短标签（"16:9"）必然不在端口声明的候选表（"16:9 (Widescreen)"）
+   * 里，只会被服务端校验拒收 —— 返回 undefined，由调用方按 `blocked` 拦下
+   * 入队。自由文本口（无 COMBO 类型事实）没有候选表可对，沿用短标签。 */
+  const options = Array.isArray(raw.options) ? raw.options : [];
+  if (raw.type === "COMBO" && options.length === 0) {
+    return undefined;
+  }
+  const label = aspectLabelForDims(width, height, options);
+  return label ?? undefined;
+}
+
+function sizeResolutionValue(
+  raw: { options?: unknown },
+  scene: SizeScene,
+  width: number,
+  height: number,
+  table: SizePresetTable | undefined,
+): unknown {
+  const tier = resolutionTierOf(scene, width, height, table);
+  if (!tier) {
+    return undefined;
+  }
+  const options = Array.isArray(raw.options) ? raw.options : [];
+  if (options.length === 0) {
+    return tier;
+  }
+  /* 端口声明了自己的候选（`1k` / `1K` / …）→ 挑与档位同名的那个。挑不到就
+   *  不写：写一个不在候选里的值只会被 ComfyUI 静默回落到第一个选项。 */
+  return options.find(
+    (option) => typeof option === "string" && resolutionTierOfLabel(option) === tier,
+  );
+}
+
+function sizeMultipleValue(raw: { options?: unknown }, width: number, height: number): unknown {
+  /* 倍数：由宽高反推能整除两侧的最大候选（与工坊 `sizeSpecMultiple` 同源）。 */
+  const multiple = alignMultipleOf({ width, height });
+  const options = Array.isArray(raw.options) ? raw.options : [];
+  if (options.length === 0) {
+    return multiple;
+  }
+  return options.find((option) => Number(option) === multiple);
+}
+
 function sizeValueForPin(
   io: WorkflowIOMap | null | undefined,
   entry: ParamEntry,
@@ -78,8 +127,8 @@ function sizeValueForPin(
   if (!dims) {
     return supplied;
   }
-  const width = Number(dims.groups?.width);
-  const height = Number(dims.groups?.height);
+  const width = Number(dims.groups?.["width"]);
+  const height = Number(dims.groups?.["height"]);
   /* 形状由**子口身份**给出：作者连的是「尺寸 · 宽高比」，值就按比例标签派 ——
    * 端口叫什么名字不参与判定。 */
   switch (entry.cls) {
@@ -90,38 +139,13 @@ function sizeValueForPin(
       return height;
     }
     case "size-aspect": {
-      /* 显式 COMBO 且候选缺失（object_info 不可达且两层缓存都没有）时**不猜**：
-       * 猜出来的短标签（"16:9"）必然不在端口声明的候选表（"16:9 (Widescreen)"）
-       * 里，只会被服务端校验拒收 —— 返回 undefined，由调用方按 `blocked` 拦下
-       * 入队。自由文本口（无 COMBO 类型事实）没有候选表可对，沿用短标签。 */
-      const options = Array.isArray(raw.options) ? raw.options : [];
-      if (raw.type === "COMBO" && options.length === 0) {
-        return undefined;
-      }
-      const label = aspectLabelForDims(width, height, options);
-      return label ?? undefined;
+      return sizeAspectValue(raw, width, height);
     }
     case "size-resolution": {
-      const tier = resolutionTierOf(scene, width, height, table);
-      if (!tier) {
-        return undefined;
-      }
-      const options = Array.isArray(raw.options) ? raw.options : [];
-      if (options.length === 0) {
-        return tier;
-      }
-      /* 端口声明了自己的候选（`1k` / `1K` / …）→ 挑与档位同名的那个。挑不到就
-       *  不写：写一个不在候选里的值只会被 ComfyUI 静默回落到第一个选项。 */
-      return options.find((option) => resolutionTierOfLabel(option) === tier);
+      return sizeResolutionValue(raw, scene, width, height, table);
     }
     case "size-multiple": {
-      /* 倍数：由宽高反推能整除两侧的最大候选（与工坊 `sizeSpecMultiple` 同源）。 */
-      const multiple = alignMultipleOf({ width, height });
-      const options = Array.isArray(raw.options) ? raw.options : [];
-      if (options.length === 0) {
-        return multiple;
-      }
-      return options.find((option) => Number(option) === multiple);
+      return sizeMultipleValue(raw, width, height);
     }
     case "size-megapixels": {
       const mp = megapixelsForSize(width, height, raw.defaultValue);
@@ -213,7 +237,7 @@ export function applyParamMapping(args: {
       values[entry.id] ??
       /* 尺寸的对外值只有一个（工坊按契约 id `size` 给 `"832x1216"`），四个子口
        * 各自按自己的形态取用它。 */
-      (isSizeClass(entry.cls) ? values.size : undefined);
+      (isSizeClass(entry.cls) ? values["size"] : undefined);
     /* 候选按类型收 ⇒ 候选集合是**重叠**的（同族几个口子摆的是同一份候选），只有
      *  **落点那一行**的值才属于这个口子 —— 否则用户在参数面板改了「步数」，会被
      *  当成「尺寸 · 宽」写进宽度那一行。 */

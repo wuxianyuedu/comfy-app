@@ -93,15 +93,15 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
   const hints = isRecord(record["promptHints"]) ? record["promptHints"] : {};
   return {
-    anchors: normalizeAnchors(record.anchors),
-    sceneHeading: textOf(record.sceneHeading),
-    shotType: normalizeShotType(record.shotType),
-    cameraMove: normalizeCameraMove(record.cameraMove),
-    description: textOf(record.description),
-    descriptionEn: textOf(record.descriptionEn),
-    characterNames: namesOf(record.characterNames),
-    dialogue: textOf(record.dialogue),
-    durationSec: durationOf(record.durationSec),
+    anchors: normalizeAnchors(record["anchors"]),
+    sceneHeading: textOf(record["sceneHeading"]),
+    shotType: normalizeShotType(record["shotType"]),
+    cameraMove: normalizeCameraMove(record["cameraMove"]),
+    description: textOf(record["description"]),
+    descriptionEn: textOf(record["descriptionEn"]),
+    characterNames: namesOf(record["characterNames"]),
+    dialogue: textOf(record["dialogue"]),
+    durationSec: durationOf(record["durationSec"]),
     promptHints: {
       light: textOf(hints["light"]),
       exposure: textOf(hints["exposure"]),

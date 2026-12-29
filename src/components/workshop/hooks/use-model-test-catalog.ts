@@ -13,6 +13,7 @@ import {
   effectiveProviderType,
   isChatModelKind,
   splitExtraModels,
+  type RemoteModelEntry,
 } from "~/lib/llm/types";
 import { parseCapabilities } from "~/lib/llm/provider-types";
 import { isRecord } from "~/lib/is-record";
@@ -40,6 +41,127 @@ import {
 
 /** 空适配器索引的稳定引用：查询数据未到时兜底，让 useMemo 依赖不逐渲染变化。 */
 const EMPTY_ADAPTERS_BY_MODEL: AdaptersByModel = {};
+
+/** 设置页配置里的远端条目 → 测试候选。 */
+function toConfiguredRemoteCandidate(
+  entry: RemoteModelEntry,
+  supplierByProviderId: ReadonlyMap<string, string>,
+): TestCandidate {
+  const providerId = entry.providerId;
+  return {
+    name: entry.name,
+    kind: entry.kind ?? "",
+    baseUrl: entry.baseUrl ?? null,
+    capabilities: parseCapabilities(entry.capabilities ?? []),
+    local: false,
+    ...(providerId !== null && providerId !== undefined
+      ? { supplier: supplierByProviderId.get(providerId) ?? null }
+      : {}),
+  };
+}
+
+/** 当前生效主模型的远端兜底候选；地址解析不到时不生成。 */
+function toRemoteFallbackCandidate(
+  name: string,
+  remoteEntry: RemoteModelEntry | undefined,
+  raw: Record<string, unknown>,
+  supplierByProviderId: ReadonlyMap<string, string>,
+): TestCandidate | null {
+  const resolved =
+    remoteEntry?.baseUrl ?? (typeof raw["baseUrl"] === "string" ? raw["baseUrl"] : null);
+  if (resolved === null || resolved.trim() === "") {
+    return null;
+  }
+  const providerId = remoteEntry?.providerId;
+  return {
+    name,
+    kind: "chat",
+    baseUrl: resolved,
+    local: false,
+    ...(providerId !== null && providerId !== undefined
+      ? { supplier: supplierByProviderId.get(providerId) ?? null }
+      : {}),
+  };
+}
+
+/** 从 configGet 的脱敏配置组装候选列表（extraModels + 当前主模型兜底）。 */
+function buildConfiguredCandidates(
+  raw: unknown,
+  supplierByProviderId: ReadonlyMap<string, string>,
+): Array<TestCandidate> {
+  if (!isRecord(raw) || !Array.isArray(raw["extraModels"])) {
+    return [];
+  }
+  const split = splitExtraModels(raw["extraModels"]);
+  const pool: Array<TestCandidate> = [
+    ...split.localNames.map((name) => ({ name, kind: "chat", baseUrl: null, local: true })),
+    ...split.remoteEntries.map((entry) => toConfiguredRemoteCandidate(entry, supplierByProviderId)),
+  ];
+  const model = typeof raw["model"] === "string" ? raw["model"] : "";
+  const trimmed = model.trim();
+  if (trimmed === "") {
+    return pool;
+  }
+  const remoteEntry = split.remoteEntries.find((entry) => entry.name === trimmed);
+  const fallbackGroup = chatFallbackGroupForCurrentModel({
+    model,
+    provider: effectiveProviderType(
+      raw["provider"] === "remote" ? "remote" : "local",
+      typeof raw["baseUrl"] === "string" ? raw["baseUrl"] : null,
+      raw["hasApiKey"] === true,
+    ),
+    inChatCandidates:
+      split.localNames.includes(trimmed) ||
+      split.remoteEntries.some((entry) => entry.name === trimmed && isChatModelKind(entry.kind)),
+    remoteEntryKind: remoteEntry?.kind,
+  });
+  if (fallbackGroup === "local") {
+    pool.push({ name: trimmed, kind: "chat", baseUrl: null, local: true });
+  }
+  if (fallbackGroup === "remote") {
+    const candidate = toRemoteFallbackCandidate(trimmed, remoteEntry, raw, supplierByProviderId);
+    if (candidate !== null) {
+      pool.push(candidate);
+    }
+  }
+  return pool;
+}
+
+/** 按用途收窄候选，工作流候选看模式声明，远端候选看已配适配器。 */
+function filterModeCandidates(
+  kind: ModelTestKind,
+  candidates: Array<TestCandidate>,
+  byModel: AdaptersByModel | undefined,
+  mode: string,
+): Array<TestCandidate> {
+  if (kind === "chat") {
+    return candidates;
+  }
+  return candidates.filter((c) => {
+    if (c.workflow !== undefined) {
+      return workflowSupportsMode(c.workflow, mode);
+    }
+    if (byModel === undefined) {
+      return true;
+    }
+    return (byModel[c.name] ?? []).some((a) => a.mode === mode);
+  });
+}
+
+/** 并行取各候选已配的适配器索引。 */
+async function fetchAllModelAdapters(
+  queryClient: ReturnType<typeof useQueryClient>,
+  trpc: ReturnType<typeof useTRPC>,
+  candidateNames: ReadonlyArray<string>,
+): Promise<AdaptersByModel> {
+  const entries = await Promise.all(
+    candidateNames.map(async (name) => {
+      const res = await queryClient.fetchQuery(trpc.llm.workshopAdaptersGet.queryOptions({ name }));
+      return [name, parseRemoteModeAdapters(res.adapters)] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
 
 /** 候选 / 契约 / 适配器索引的取数与派生（§12.13 第二刀）：这一簇只读
  *  configGet / modeContractsGet / workshopAdaptersGet 与工作流列表四份读数做
@@ -93,71 +215,10 @@ export function useTestCatalog(args: {
   /* 设置页配置的候选（extraModels：字符串 = 本地 Ollama，对象 = 远端模型）。
    * 拆分与归一走 `splitExtraModels`（#4823）：与工坊下拉 / 设置页同一次实现，
    * kind 白名单、空名丢弃这些读边界口径在库里只有一个答案，本处不再手搓。 */
-  const configuredCandidates = useMemo<Array<TestCandidate>>(() => {
-    const raw: unknown = configQ.data?.config;
-    if (!isRecord(raw) || !Array.isArray(raw.extraModels)) {
-      return [];
-    }
-    const split = splitExtraModels(raw.extraModels);
-    const pool: Array<TestCandidate> = [
-      /* 字符串条目 = 本地 Ollama 候选（#4080）：没有 baseUrl / kind，只能做
-       * 对话测试 —— 按 local 候选进入下拉的「本地模型」分组。 */
-      ...split.localNames.map((name) => ({ name, kind: "chat", baseUrl: null, local: true })),
-      ...split.remoteEntries.map((e) => ({
-        name: e.name,
-        kind: e.kind ?? "",
-        baseUrl: e.baseUrl ?? null,
-        capabilities: parseCapabilities(e.capabilities ?? []),
-        local: false,
-        ...(e.providerId !== null && e.providerId !== undefined
-          ? { supplier: supplierByProviderId.get(e.providerId) ?? null }
-          : {}),
-      })),
-    ];
-    /* 对话候选兜底（#4823）：设置页把「当前生效主模型」排除在 extraModels 外
-     * （播种过滤 + 保存不并回），只设了主模型、没勾候选的单模型 Ollama 配置
-     * 在这里会空态 —— 按生效提供方把主模型兜底归组，与工坊文本下拉同口径
-     * （判据是共享纯函数 chatFallbackGroupForCurrentModel）。远端兜底候选要
-     * 带上可解析的地址（条目自己的 → 全局 baseUrl），与既有「远端候选要求
-     * baseUrl 非空」的过滤同一条理由。 */
-    const model = typeof raw.model === "string" ? raw.model : "";
-    const trimmed = model.trim();
-    if (trimmed !== "") {
-      const remoteEntry = split.remoteEntries.find((e) => e.name === trimmed);
-      const fallbackGroup = chatFallbackGroupForCurrentModel({
-        model,
-        provider: effectiveProviderType(
-          raw.provider === "remote" ? "remote" : "local",
-          typeof raw.baseUrl === "string" ? raw.baseUrl : null,
-          raw.hasApiKey === true,
-        ),
-        inChatCandidates:
-          split.localNames.includes(trimmed) ||
-          split.remoteEntries.some((e) => e.name === trimmed && isChatModelKind(e.kind)),
-        remoteEntryKind: remoteEntry?.kind,
-      });
-      if (fallbackGroup === "local") {
-        pool.push({ name: trimmed, kind: "chat", baseUrl: null, local: true });
-      }
-      if (fallbackGroup === "remote") {
-        const resolved =
-          remoteEntry?.baseUrl ?? (typeof raw.baseUrl === "string" ? raw.baseUrl : null);
-        if (resolved !== null && resolved.trim() !== "") {
-          const providerId = remoteEntry?.providerId;
-          pool.push({
-            name: trimmed,
-            kind: "chat",
-            baseUrl: resolved,
-            local: false,
-            ...(providerId !== null && providerId !== undefined
-              ? { supplier: supplierByProviderId.get(providerId) ?? null }
-              : {}),
-          });
-        }
-      }
-    }
-    return pool;
-  }, [configQ.data, supplierByProviderId]);
+  const configuredCandidates = useMemo<Array<TestCandidate>>(
+    () => buildConfiguredCandidates(configQ.data?.config, supplierByProviderId),
+    [configQ.data, supplierByProviderId],
+  );
 
   /* 工作流提供的图片 / 视频模型（#4080 评论 4）：工作流库条目是「本地模型」
    * 的第二种形态。与工坊「生成资源」下拉同一份来源（fetchWorkshopWorkflows）
@@ -246,17 +307,7 @@ export function useTestCatalog(args: {
    * 工作流候选没有适配器，不参与这批查询（它的模式支持看 modes 声明）。 */
   const adaptersByModelQ = useQuery({
     queryKey: ["llm", "workshopAdaptersAll", candidateNames],
-    queryFn: async (): Promise<AdaptersByModel> => {
-      const entries = await Promise.all(
-        candidateNames.map(async (name) => {
-          const res = await queryClient.fetchQuery(
-            trpc.llm.workshopAdaptersGet.queryOptions({ name }),
-          );
-          return [name, parseRemoteModeAdapters(res.adapters)] as const;
-        }),
-      );
-      return Object.fromEntries(entries);
-    },
+    queryFn: () => fetchAllModelAdapters(queryClient, trpc, candidateNames),
     enabled: candidateNames.length > 0,
   });
   const modeTabs = useMemo<Array<ModeTab>>(
@@ -272,21 +323,10 @@ export function useTestCatalog(args: {
   /* 模式收窄（#3778 问题 3 / #4080 评论 4）：远端候选只留配了当前模式适配器的
    * （页签徽标的「N 模型」与下拉是同一份读数），工作流候选按 modes / taskType 的
    * 声明判支持；适配器索引未到时远端先不收窄（避免下拉先空后跳），对话无模式维度。 */
-  const modeCandidates = useMemo<Array<TestCandidate>>(() => {
-    if (kind === "chat") {
-      return candidates;
-    }
-    const byModel = adaptersByModelQ.data;
-    return candidates.filter((c) => {
-      if (c.workflow !== undefined) {
-        return workflowSupportsMode(c.workflow, mode);
-      }
-      if (byModel === undefined) {
-        return true;
-      }
-      return (byModel[c.name] ?? []).some((a) => a.mode === mode);
-    });
-  }, [candidates, adaptersByModelQ.data, mode, kind]);
+  const modeCandidates = useMemo<Array<TestCandidate>>(
+    () => filterModeCandidates(kind, candidates, adaptersByModelQ.data, mode),
+    [candidates, adaptersByModelQ.data, mode, kind],
+  );
   const adaptersQ = useQuery(
     trpc.llm.workshopAdaptersGet.queryOptions(
       { name: selectedModel },

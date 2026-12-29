@@ -31,7 +31,7 @@ import {
   type ModelSort,
 } from "./ModelAdaptersViewParts";
 
-export const ModelAdaptersView = () => {
+function useModelAdaptersScreen() {
   const {
     addMode,
     cancelPending,
@@ -126,10 +126,10 @@ export const ModelAdaptersView = () => {
         const rec = isRecord(parsed) ? parsed : null;
         const rawAdapters = Array.isArray(parsed)
           ? parsed
-          : Array.isArray(rec?.adapters)
-            ? rec.adapters
-            : Array.isArray(rec?.models)
-              ? pickFirstAdapters(rec.models)
+          : Array.isArray(rec?.["adapters"])
+            ? rec["adapters"]
+            : Array.isArray(rec?.["models"])
+              ? pickFirstAdapters(rec["models"])
               : null;
         const next = parseRemoteModeAdapters(rawAdapters);
         const baseByMode = new Map(draft.map((a) => [a.mode, a]));
@@ -156,6 +156,120 @@ export const ModelAdaptersView = () => {
     },
     [draft],
   );
+  return {
+    activeMode,
+    addMode,
+    availableModes,
+    candidates,
+    cancelPending,
+    copyBusy,
+    copyOpen,
+    copyReport,
+    copyTargetModels,
+    copyTargetModes,
+    current,
+    dirty,
+    discardPending,
+    draft,
+    error,
+    exportJson,
+    handleImportFile,
+    hasRequiredMissing,
+    hasRowErrors,
+    importDiff,
+    importError,
+    importInputRef,
+    importOpen,
+    loading,
+    message,
+    messageRef,
+    modeContracts,
+    modelFilter,
+    modelSearch,
+    modelSort,
+    officialDiff,
+    officialEditable,
+    officialSaving,
+    pendingAction,
+    pendingOfficial,
+    pendingRemove,
+    reset,
+    retry,
+    save,
+    saveOfficial,
+    savePending,
+    saving,
+    selectedModel,
+    selectModel,
+    setActiveMode,
+    setCopyBusy,
+    setCopyOpen,
+    setCopyReport,
+    setCopyTargetModels,
+    setCopyTargetModes,
+    setDraft,
+    setImportDiff,
+    setImportError,
+    setImportOpen,
+    setModelFilter,
+    setModelSearch,
+    setModelSort,
+    setPendingOfficial,
+    setPendingRemove,
+    summaryByName,
+    trpcClient,
+    updateAdapter,
+  };
+}
+
+const ModelAdapterOverlaysSection = (props: {
+  view: ReturnType<typeof useModelAdaptersScreen>;
+}) => {
+  const { setActiveMode, ...rest } = props.view;
+  return <ModelAdapterOverlays {...rest} activeModeSetter={setActiveMode} />;
+};
+
+export const ModelAdaptersView = () => {
+  const view = useModelAdaptersScreen();
+  const {
+    activeMode,
+    addMode,
+    candidates,
+    current,
+    dirty,
+    draft,
+    error,
+    exportJson,
+    handleImportFile,
+    hasRequiredMissing,
+    hasRowErrors,
+    importInputRef,
+    loading,
+    message,
+    messageRef,
+    modeContracts,
+    modelFilter,
+    modelSearch,
+    modelSort,
+    officialEditable,
+    officialSaving,
+    reset,
+    retry,
+    save,
+    saving,
+    selectedModel,
+    selectModel,
+    setActiveMode,
+    setCopyOpen,
+    setModelFilter,
+    setModelSearch,
+    setModelSort,
+    setPendingOfficial,
+    setPendingRemove,
+    summaryByName,
+    trpcClient,
+    updateAdapter,
+  } = view;
   return (
     <WorkspaceFrame className="bg-canvas text-ink">
       <div className="flex h-full min-h-0 flex-col">
@@ -274,44 +388,7 @@ export const ModelAdaptersView = () => {
           </div>
         </div>
       </div>
-      <ModelAdapterOverlays
-        activeModeSetter={setActiveMode}
-        availableModes={availableModes}
-        cancelPending={cancelPending}
-        candidates={candidates}
-        copyBusy={copyBusy}
-        copyOpen={copyOpen}
-        copyReport={copyReport}
-        copyTargetModels={copyTargetModels}
-        copyTargetModes={copyTargetModes}
-        current={current}
-        discardPending={discardPending}
-        draft={draft}
-        importDiff={importDiff}
-        importError={importError}
-        importOpen={importOpen}
-        officialDiff={officialDiff}
-        officialSaving={officialSaving}
-        pendingAction={pendingAction}
-        pendingOfficial={pendingOfficial}
-        pendingRemove={pendingRemove}
-        saveOfficial={saveOfficial}
-        savePending={savePending}
-        saving={saving}
-        selectedModel={selectedModel}
-        setCopyBusy={setCopyBusy}
-        setCopyOpen={setCopyOpen}
-        setCopyReport={setCopyReport}
-        setCopyTargetModels={setCopyTargetModels}
-        setCopyTargetModes={setCopyTargetModes}
-        setDraft={setDraft}
-        setImportDiff={setImportDiff}
-        setImportError={setImportError}
-        setImportOpen={setImportOpen}
-        setPendingOfficial={setPendingOfficial}
-        setPendingRemove={setPendingRemove}
-        trpcClient={trpcClient}
-      />
+      <ModelAdapterOverlaysSection view={view} />
     </WorkspaceFrame>
   );
 };

@@ -74,7 +74,7 @@ describe("ensureSchemaCurrent —— 混合危险批次的安全子集", () => {
         const tables = check
           .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
           .all()
-          .map((row) => String(row.name));
+          .map((row) => String(row["name"]));
         expect(tables).toContain("scene");
         expect(tables.some((name) => name.startsWith("__new_"))).toBe(false);
       } finally {

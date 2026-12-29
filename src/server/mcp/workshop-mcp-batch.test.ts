@@ -162,8 +162,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("NOT_FOUND");
-    expect(data.error).toBe("镜头不存在");
+    expect(data["code"]).toBe("NOT_FOUND");
+    expect(data["error"]).toBe("镜头不存在");
     expect(media.submitShotImage).toHaveBeenCalledTimes(2);
     expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ force: true, shotId: "s3" }),
@@ -201,8 +201,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       taskId: "v1",
       pollWith: "workshop_poll_video",
     });
-    expect(data.failed).toEqual([]);
-    expect(String(data.note)).toContain("workshop_poll_video");
+    expect(data["failed"]).toEqual([]);
+    expect(String(data["note"])).toContain("workshop_poll_video");
   });
 
   it("submit_video 批量把可选参数透传给 media executor（含 videoSize）", async () => {
@@ -238,8 +238,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       frames: 81,
       fps: 16,
     });
-    const size = asRecord(call.size);
-    expect(typeof size?.ratio === "string" ? size.ratio : "").toContain("16:9");
+    const size = asRecord(call["size"]);
+    expect(typeof size?.["ratio"] === "string" ? size["ratio"] : "").toContain("16:9");
   });
 
   it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
@@ -254,9 +254,11 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
-    expect(data.error).toBe("缺少视频类工作流（videoWorkflowId）");
-    expect(data.failed).toEqual([{ shotId: "s1", error: "缺少视频类工作流（videoWorkflowId）" }]);
-    expect(data.ok).toEqual([]);
+    expect(data["error"]).toBe("缺少视频类工作流（videoWorkflowId）");
+    expect(data["failed"]).toEqual([
+      { shotId: "s1", error: "缺少视频类工作流（videoWorkflowId）" },
+    ]);
+    expect(data["ok"]).toEqual([]);
   });
 
   it("poll_task 批量逐项汇总 ok / failed", async () => {
@@ -268,11 +270,11 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("EXECUTION_FAILED");
-    expect(data.error).toBe("炸了");
-    expect(data.ok).toEqual([{ status: "succeeded", taskId: "t-ok" }]);
-    expect(data.failed).toEqual([{ error: "炸了", taskId: "t-fail" }]);
-    expect(data.pending).toEqual([]);
+    expect(data["code"]).toBe("EXECUTION_FAILED");
+    expect(data["error"]).toBe("炸了");
+    expect(data["ok"]).toEqual([{ status: "succeeded", taskId: "t-ok" }]);
+    expect(data["failed"]).toEqual([{ error: "炸了", taskId: "t-fail" }]);
+    expect(data["pending"]).toEqual([]);
   });
 
   it("poll_video 批量逐项汇总 ok / pending", async () => {
@@ -284,12 +286,12 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
-    expect(data.ok).toEqual([expect.objectContaining({ shotId: "s2" })]);
-    expect(data.pending).toEqual([
+    expect(data["ok"]).toEqual([expect.objectContaining({ shotId: "s2" })]);
+    expect(data["pending"]).toEqual([
       expect.objectContaining({ shotId: "s1", pending: true, nextPollSeconds: 5 }),
     ]);
-    expect(data.failed).toEqual([]);
-    expect(String(data.note)).toContain("workshop_poll_video");
+    expect(data["failed"]).toEqual([]);
+    expect(String(data["note"])).toContain("workshop_poll_video");
   });
 
   it("poll_video 单个支持 waitSeconds 有界等待，超时回 pending 与建议间隔而不是失败", async () => {
@@ -371,8 +373,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
-    expect(data.ok).toHaveLength(2);
-    expect(data.pending).toEqual([]);
+    expect(data["ok"]).toHaveLength(2);
+    expect(data["pending"]).toEqual([]);
     expect(calls.get("s1")).toBe(2);
     expect(calls.get("s2")).toBe(1);
   });
@@ -399,10 +401,10 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     );
     expect(orchestrator.getRunStatus).toHaveBeenCalledWith("sess_1");
     const data = jsonOf(result);
-    expect(data.outcome).toBe("awaiting_approval");
-    expect(data.pending).toBe(false);
-    expect(data.engineKick).toBe("kicked");
-    expect(data.reusedExistingRun).toBe(false);
+    expect(data["outcome"]).toBe("awaiting_approval");
+    expect(data["pending"]).toBe(false);
+    expect(data["engineKick"]).toBe("kicked");
+    expect(data["reusedExistingRun"]).toBe(false);
   });
 
   it("run 运行中再次调用 run_to_next_stop 不重启 run、保留 runId 与审批裁决，pending 指向状态续等", async () => {
@@ -434,17 +436,17 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(media.startRun).not.toHaveBeenCalled();
     expect(orchestrator.startRun).not.toHaveBeenCalled();
     const data = jsonOf(result);
-    expect(data.pending).toBe(true);
-    expect(data.reusedExistingRun).toBe(true);
-    expect(data.run).toMatchObject({
+    expect(data["pending"]).toBe(true);
+    expect(data["reusedExistingRun"]).toBe(true);
+    expect(data["run"]).toMatchObject({
       status: "running",
       runId: "run-existing",
       draftApproved: true,
       composeApproved: true,
       clipDecisions: { s1: { decision: "approved", reason: "" } },
     });
-    expect(data.note).toContain("workshop_get_run_status(wait=true");
-    expect(data.note).not.toContain("再次调用 workshop_run_to_next_stop");
+    expect(data["note"]).toContain("workshop_get_run_status(wait=true");
+    expect(data["note"]).not.toContain("再次调用 workshop_run_to_next_stop");
   });
 
   it("get_session 默认投影为镜头摘要并支持分页", async () => {

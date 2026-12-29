@@ -16,14 +16,14 @@ function videoPollState(result: unknown): {
   if (record === null) {
     return { state: "ok" };
   }
-  const status = typeof record.status === "string" ? record.status : "";
-  if (status === "failed" || typeof record.error === "string") {
+  const status = typeof record["status"] === "string" ? record["status"] : "";
+  if (status === "failed" || typeof record["error"] === "string") {
     return {
       state: "failed",
-      error: typeof record.error === "string" ? record.error : "视频任务失败",
+      error: typeof record["error"] === "string" ? record["error"] : "视频任务失败",
     };
   }
-  if (record.pending === true || status === "pending" || status === "running") {
+  if (record["pending"] === true || status === "pending" || status === "running") {
     return { state: "pending" };
   }
   return { state: "ok" };

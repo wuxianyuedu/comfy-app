@@ -1067,9 +1067,7 @@ describe("resumeStalledFilms — 重启后不再卡 GENERATING", () => {
     const result = await resumeStalledFilms();
     expect(result.resumed).toEqual(["f-boom"]);
 
-    const inflight = (
-      globalThis as { filmWatchInFlight_v1?: Map<string, Promise<void>> }
-    ).filmWatchInFlight_v1?.get("f-boom");
+    const inflight = globalThis.filmWatchInFlight_v1?.get("f-boom");
     expect(inflight).toBeDefined();
     await inflight;
 
@@ -1079,8 +1077,7 @@ describe("resumeStalledFilms — 重启后不再卡 GENERATING", () => {
     expect(msgs.some((m) => m.includes("瞬时锁冲突"))).toBe(true);
     expect(loggerMock.error.mock.calls.map((c) => String(c[0])).join("|")).toContain("SQLITE_BUSY");
     /* 退场后清在飞表：boot 扫描还能接回。 */
-    const registry = (globalThis as { filmWatchInFlight_v1?: Map<string, Promise<void>> })
-      .filmWatchInFlight_v1;
+    const registry = globalThis.filmWatchInFlight_v1;
     expect(registry?.size).toBe(0);
   });
 });

@@ -31,29 +31,39 @@ export function isUnknownArray(v: unknown): v is Array<unknown> {
 export type ParseErrorEntry = { error: string; file: string };
 
 export function isParseErrorEntry(v: unknown): v is ParseErrorEntry {
-  return isPlainRecord(v) && typeof v.error === "string" && typeof v.file === "string";
+  return isPlainRecord(v) && typeof v["error"] === "string" && typeof v["file"] === "string";
 }
 
 export function isParseErrorArray(v: unknown): v is Array<ParseErrorEntry> {
   return Array.isArray(v) && v.every(isParseErrorEntry);
 }
 
+function isBooleanValue(v: unknown): boolean {
+  return typeof v === "boolean";
+}
+
+const OPTIONAL_SUBPKG_FIELD_GUARDS: Record<string, (value: unknown) => boolean> = {
+  path: isStringValue,
+  parent: isStringValue,
+  exists: isBooleanValue,
+  isLeaf: isBooleanValue,
+  fileCount: isNumberValue,
+  sizeBytes: isNumberValue,
+  contentHash: isStringValue,
+  status: isStringValue,
+  packageFileCount: isNumberValue,
+};
+
 /* 解析器输出的单个子包：name 是界面必需的标识，其余字段来自不同版本解析器时可能缺省，
  * 只校验存在时的类型，不硬性要求齐全（视图侧对这些字段已有防御）。 */
 export function isDiscoveredSubpkg(v: unknown): v is DiscoveredSubpkg {
-  return (
-    isPlainRecord(v) &&
-    typeof v.name === "string" &&
-    (v.path === undefined || typeof v.path === "string") &&
-    (v.parent === undefined || typeof v.parent === "string") &&
-    (v.exists === undefined || typeof v.exists === "boolean") &&
-    (v.isLeaf === undefined || typeof v.isLeaf === "boolean") &&
-    (v.fileCount === undefined || typeof v.fileCount === "number") &&
-    (v.sizeBytes === undefined || typeof v.sizeBytes === "number") &&
-    (v.contentHash === undefined || typeof v.contentHash === "string") &&
-    (v.status === undefined || typeof v.status === "string") &&
-    (v.packageFileCount === undefined || typeof v.packageFileCount === "number")
-  );
+  if (!isPlainRecord(v) || typeof v["name"] !== "string") {
+    return false;
+  }
+  return Object.entries(OPTIONAL_SUBPKG_FIELD_GUARDS).every(([field, guard]) => {
+    const value = v[field];
+    return value === undefined || guard(value);
+  });
 }
 
 /* 报告由 Python 侧写出，历史版本/子集模式字段并不齐全（甚至 packages 可以是字典），
@@ -61,16 +71,16 @@ export function isDiscoveredSubpkg(v: unknown): v is DiscoveredSubpkg {
 export function isParseReport(v: unknown): v is ParseReport {
   return (
     isPlainRecord(v) &&
-    (v.generatedAt === undefined || typeof v.generatedAt === "string") &&
-    (v.errorCount === undefined || typeof v.errorCount === "number") &&
-    (v.pathCount === undefined || typeof v.pathCount === "number") &&
-    (v.totalNodes === undefined || typeof v.totalNodes === "number")
+    (v["generatedAt"] === undefined || typeof v["generatedAt"] === "string") &&
+    (v["errorCount"] === undefined || typeof v["errorCount"] === "number") &&
+    (v["pathCount"] === undefined || typeof v["pathCount"] === "number") &&
+    (v["totalNodes"] === undefined || typeof v["totalNodes"] === "number")
   );
 }
 
 export function readDiscoveredPackages(parsed: unknown): Array<DiscoveredSubpkg> {
-  if (!isPlainRecord(parsed) || !Array.isArray(parsed.packages)) {
+  if (!isPlainRecord(parsed) || !Array.isArray(parsed["packages"])) {
     return [];
   }
-  return parsed.packages.filter(isDiscoveredSubpkg);
+  return parsed["packages"].filter(isDiscoveredSubpkg);
 }

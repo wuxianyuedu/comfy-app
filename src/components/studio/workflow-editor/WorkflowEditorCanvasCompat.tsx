@@ -9,6 +9,6 @@ import { WorkflowEditorCanvas as BaseWorkflowEditorCanvas } from "./WorkflowEdit
 type Props = ComponentProps<typeof BaseWorkflowEditorCanvas>;
 
 export const WorkflowEditorCanvas = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseWorkflowEditorCanvas {...cleaned} />;
 };

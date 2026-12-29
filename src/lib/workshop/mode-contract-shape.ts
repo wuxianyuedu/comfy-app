@@ -330,16 +330,16 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
 
 /** 归一化单条契约：非法模式码 / 空口清单返回 null（由调用方跳过）。 */
 function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
-  const mode = upperToken(rec.mode);
+  const mode = upperToken(rec["mode"]);
   if (!isModeCode(mode)) {
     return null;
   }
-  const label = typeof rec.label === "string" ? rec.label.trim() : "";
-  const category = isWorkflowCategory(rec.category) ? rec.category : undefined;
+  const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
+  const category = isWorkflowCategory(rec["category"]) ? rec["category"] : undefined;
   /* 自定义口定义先解析：`inputs` 里的自定义口要靠它才能留下 —— 没有定义的口
    *  下游读不出名字与类型，列出来只会是一张无名卡片。 */
-  const customInputs = parseCustomInputs(rec.customInputs);
-  const rawInputs = Array.isArray(rec.inputs) ? rec.inputs : [];
+  const customInputs = parseCustomInputs(rec["customInputs"]);
+  const rawInputs = Array.isArray(rec["inputs"]) ? rec["inputs"] : [];
   const inputs = rawInputs.filter(
     (i): i is ModeContractInputId =>
       isModeContractInputId(i) &&
@@ -351,8 +351,8 @@ function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
   /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
    *  由 `requiredInputsFor` 回落内置默认）。 */
   const inputIds = new Set<string>(inputs);
-  const required = Array.isArray(rec.required)
-    ? rec.required.filter(
+  const required = Array.isArray(rec["required"])
+    ? rec["required"].filter(
         (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
       )
     : undefined;
@@ -360,7 +360,8 @@ function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
    *  （否则注册表会随每次「加一个又删一个」永久膨胀）。 */
   const usedCustomInputs = customInputs.filter((def) => inputIds.has(def.id));
   /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
-  const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
+  const seedMode =
+    inputIds.has("seed") && isSeedMode(rec["seedMode"]) ? rec["seedMode"] : undefined;
   return {
     mode,
     ...(label ? { label } : {}),
