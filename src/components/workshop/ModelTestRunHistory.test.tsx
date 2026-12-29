@@ -32,17 +32,38 @@ const run = (
 afterEach(cleanup);
 
 describe("ModelTestRunHistory", () => {
-  it("没有运行记录时不渲染空面板", () => {
-    render(
+  it("当前模型没有记录时仍保留面板、空态可切到全部模型", () => {
+    const onScopeChange = vi.fn();
+    const { rerender } = render(
       <ModelTestRunHistory
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onScopeChange={onScopeChange}
         onView={vi.fn()}
         runs={[]}
+        scope="current"
       />,
     );
-    expect(screen.queryByText("运行记录")).toBeNull();
+    expect(screen.getByText("运行记录")).toBeTruthy();
+    expect(screen.getByText("当前模型还没有运行记录。")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "查看全部模型" }));
+    expect(onScopeChange).toHaveBeenCalledWith("all");
+    expect(screen.getByRole("button", { name: "清空运行记录" })).toHaveProperty("disabled", true);
+
+    rerender(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onScopeChange={onScopeChange}
+        onView={vi.fn()}
+        runs={[]}
+        scope="all"
+      />,
+    );
+    expect(screen.getByText("还没有任何运行记录。")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "查看全部模型" })).toBeNull();
   });
 
   it("勾选两次运行后展示参数差异、错误分类与耗时", () => {
@@ -174,7 +195,35 @@ describe("ModelTestRunHistory", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "按此参数重跑" })[1]!);
     expect(onRetry).toHaveBeenCalledWith(runs[1]);
     fireEvent.click(screen.getByRole("button", { name: "清空运行记录" }));
+    expect(onClear).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("当前模型的 3 条运行记录");
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    expect(onClear).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "清空运行记录" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认清空" }));
     expect(onClear).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/A \/ B 参数对比/)).toBeNull();
+    expect(
+      screen.getAllByRole("checkbox").filter((box) => box.getAttribute("aria-checked") === "true"),
+    ).toHaveLength(0);
+  });
+
+  it("全部模型范围确认文案按范围与条数给出，并展示持久化提示", () => {
+    const onClear = vi.fn();
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={onClear}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[run("a", "A"), run("b", "B")]}
+        scope="all"
+        storageNotice="运行记录已省略较早的 2 条"
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toContain("运行记录已省略较早的 2 条");
+    fireEvent.click(screen.getByRole("button", { name: "清空运行记录" }));
+    expect(screen.getByRole("alert").textContent).toContain("全部模型的 2 条运行记录");
   });
 
   it("时刻经 formatClock 统一出口，aria-label 与显示文本共用同一字符串", () => {

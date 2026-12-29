@@ -46,6 +46,13 @@ export function useModelTestCore() {
   const activeSession = sessions[activeKey] ?? emptyModelTestSession();
   const { appendResponseRows, appendTaskLog, patchSession } =
     useModelTestSessionMutators(setSessions);
+  const jsonText = activeSession.jsonText;
+  const setJsonText = useCallback(
+    (value: string) => {
+      patchSession(activeKeyRef.current, { jsonText: value });
+    },
+    [activeKeyRef, patchSession],
+  );
   const chat = useModelTestChatParameters({
     activeChatParameters: activeSession.chatParameters,
     activeKey,
@@ -151,6 +158,7 @@ export function useModelTestCore() {
     contract,
     inputMode,
     inputRows,
+    jsonText,
     kind,
     kindCandidateCount,
     loading,
@@ -172,6 +180,7 @@ export function useModelTestCore() {
     sessions,
     setCancelController,
     setInputMode,
+    setJsonText,
     setKindState,
     setModeState,
     setNativeSeedMode,

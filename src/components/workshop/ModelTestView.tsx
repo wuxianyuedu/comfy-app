@@ -63,13 +63,6 @@ export const ModelTestView = ({
   /* 「大屏查看日志」弹窗目标：存打开那一刻的快照（与 HistoryList 同款），
    * 生成态变化不重挂弹窗、不重订 SSE（#4743）。 */
   const [logTarget, setLogTarget] = useState<QueueTaskLogTarget | null>(null);
-  /* 输入方式（ISSUE #4769）：统一输入表单 ⇄ JSON 粘贴，两栏内容双向同步
-   * （ISSUE #4922）：切到 JSON 把当前生效值（含默认档 / 工作流默认 / 重试
-   * 预填）序列化成 { mode, inputs } 预填进文本框；切回统一输入把 JSON 里
-   * 认得的键解析落回表单（解析失败留在 JSON 栏，错误落反馈位）。输入方式
-   * 本身由 controller 持有（另含仅本地工作流候选可用的「原生 IO」）；jsonText
-   * 是纯展示态，留在视图层；解析与应用在 controller（applyJsonValues）。 */
-  const [jsonText, setJsonText] = useState("");
   /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
   const [runScope, setRunScope] = useState<"all" | "current">("current");
   /* `c` 是 controller（每次渲染都是新对象），`onConsumeReprint` 是行内回调 —— 都不该
@@ -109,7 +102,11 @@ export const ModelTestView = ({
       mode: request.mode,
       workflow: latest.workflowForLocate(request.workflowId),
     });
-    latest.applyReprintPrefill({ workflowId: request.workflowId });
+    if (target.ok) {
+      latest.applyReprintPrefill({ workflowId: request.workflowId, mode: target.mode });
+    } else if (target.reason !== "workflow-unavailable") {
+      latest.applyReprintPrefill({ workflowId: request.workflowId });
+    }
     setOpenNotice(
       target.ok
         ? { kind: "selected", text: "已选中这条工作流，确认参数后点「生成」即可测试。" }
@@ -135,7 +132,8 @@ export const ModelTestView = ({
   const catalogHasError =
     c.catalogErrors.config !== null ||
     c.catalogErrors.contracts !== null ||
-    c.catalogErrors.workflows !== null;
+    c.catalogErrors.workflows !== null ||
+    c.catalogErrors.adapters !== null;
 
   return (
     <DocumentFrame className="flex flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5" width="full">
@@ -176,9 +174,10 @@ export const ModelTestView = ({
                     c={c}
                     cancelled={cancelled}
                     inputMode={c.inputMode}
-                    jsonText={jsonText}
+                    jsonText={c.jsonText}
+                    key={c.sessionKey}
                     setInputMode={c.setInputMode}
-                    setJsonText={setJsonText}
+                    setJsonText={c.setJsonText}
                     sizeSource={sizeSource}
                   />
 
