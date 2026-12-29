@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -157,5 +157,51 @@ describe("模型适配切换模式：清空上一模式的预览/测试结果与
     await user.click(modeButton);
     expect(screen.queryByText(/测试通过/)).toBeNull();
     expect(screen.getByLabelText("图像编辑 样例响应 JSON")).toHaveValue("");
+  });
+});
+
+describe("模型适配固定值输入", () => {
+  it("数字可逐步输入负数与小数，不被替换为 0", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [
+        {
+          mode: "T2I",
+          inputs: [{ type: "prompt", field: "prompt" }],
+          outputField: "url",
+          constants: [{ field: "steps", value: 20 }],
+        },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    const input = screen.getByLabelText("文生图 第 1 行固定值的取值");
+    await user.clear(input);
+    await user.type(input, "-1.5");
+    expect(input).toHaveValue("-1.5");
+  });
+
+  it("JSON 未完成输入时类型保持 JSON 并提示不合法，完成后恢复", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [
+        {
+          mode: "T2I",
+          inputs: [{ type: "prompt", field: "prompt" }],
+          outputField: "url",
+          constants: [{ field: "payload", value: 20 }],
+        },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    const select = screen.getByLabelText("文生图 第 1 行固定值类型");
+    await user.selectOptions(select, "json");
+    const input = screen.getByLabelText("文生图 第 1 行固定值的取值");
+    fireEvent.change(input, { target: { value: "{" } });
+    expect(select).toHaveValue("json");
+    expect(screen.getByText("JSON 不合法")).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '{"a":1}' } });
+    expect(select).toHaveValue("json");
+    expect(screen.queryByText("JSON 不合法")).toBeNull();
+    expect(input).toHaveValue('{"a":1}');
   });
 });
