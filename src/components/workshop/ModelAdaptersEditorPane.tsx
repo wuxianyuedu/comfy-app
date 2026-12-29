@@ -91,6 +91,7 @@ export const ModelAdaptersEditorPane = ({
                 .contract
             }
             dirty={dirty}
+            key={`${selectedModel}::${current.mode}`}
             modelName={selectedModel}
             onChange={(updater) => {
               updateAdapter(current.mode, updater);
