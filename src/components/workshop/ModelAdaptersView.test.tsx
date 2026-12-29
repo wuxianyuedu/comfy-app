@@ -52,6 +52,8 @@ function stubModeContracts(): ReturnType<typeof useModeContracts> {
 /** 造一份控制器：两个图像模型 + 一个视频模型；默认选中第一个图像模型。 */
 function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdaptersController {
   return {
+    adaptersError: null,
+    adaptersLoading: false,
     addMode: vi.fn(),
     cancelPending: vi.fn(),
     candidates: [
@@ -439,5 +441,18 @@ describe("#5763 契约覆盖与必填校验", () => {
     expect(screen.getByRole("alert").textContent).toContain("远端模型配置读取失败");
     expect(screen.queryByText(/还没有远端模型/)).toBeNull();
     expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
+  });
+
+  it("适配存档读取失败时右栏显示错误与重试，不渲染空表单且保存不可用", () => {
+    current = baseController({
+      adaptersError: "适配存档读取失败：网络错误",
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText("适配存档读取失败")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /文生图/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
   });
 });

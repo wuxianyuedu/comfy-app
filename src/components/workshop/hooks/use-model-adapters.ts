@@ -28,6 +28,10 @@ export type {
 } from "./use-model-adapters-types";
 
 export type ModelAdaptersController = {
+  /** 当前模型的适配存档读取失败原因；null = 没失败。 */
+  adaptersError: string | null;
+  /** 当前模型的适配存档是否仍在加载。 */
+  adaptersLoading: boolean;
   /** 给选中模型追加一个模式的适配器草稿（预填该模式的默认输入清单）。 */
   addMode: (mode: string) => void;
   /** 取消待确认动作（#5761）。 */
@@ -78,6 +82,8 @@ export function useModelAdapters(): ModelAdaptersController {
   const actions = useModelAdaptersActions(state);
 
   return {
+    adaptersError: state.adaptersError,
+    adaptersLoading: state.adaptersLoading,
     addMode: actions.addMode,
     cancelPending: actions.cancelPending,
     candidates: state.candidates,
