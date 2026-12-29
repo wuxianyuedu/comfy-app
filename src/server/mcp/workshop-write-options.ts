@@ -24,6 +24,12 @@ export function writeMetaOf(value: unknown): Record<string, unknown> {
   }
   return {
     stale: outcome.stale,
+    ...(outcome.stale
+      ? {
+          staleHint:
+            "库在该次读→写之间已被其他写者更新；可先调用 workshop_get_activity 查看变更流，再决定重读或覆盖",
+        }
+      : {}),
     ...(outcome.updatedAt === null ? {} : { updatedAt: outcome.updatedAt }),
   };
 }
