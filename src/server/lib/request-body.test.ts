@@ -12,11 +12,11 @@ function isErrorEnvelope(v: unknown): v is { error: { code: string; message: str
   if (!isPlainRecord(v)) {
     return false;
   }
-  const error: unknown = v.error;
+  const error: unknown = v["error"];
   if (!isPlainRecord(error)) {
     return false;
   }
-  return typeof error.code === "string" && typeof error.message === "string";
+  return typeof error["code"] === "string" && typeof error["message"] === "string";
 }
 
 function reqWith(body: string): Request {

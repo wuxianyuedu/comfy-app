@@ -260,7 +260,7 @@ export function devHandle({ root, env = {} }) {
  * @returns {string}
  */
 export function machineHandle(prefix, env = {}) {
-  const npc = String(env.CNB_NPC_NAME ?? "").trim();
+  const npc = String(env["CNB_NPC_NAME"] ?? "").trim();
   return npc === "" ? prefix : `${prefix}:${npc}`;
 }
 

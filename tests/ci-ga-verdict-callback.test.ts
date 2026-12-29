@@ -242,7 +242,7 @@ describe("请求体：逐字对 StartBuildReq", () => {
 
   it("Authorization 占位不落真令牌（硬规则 17）", () => {
     const { init } = startBuildRequest({ pr: "3378", sha: SHA, verdict: "success" });
-    expect(init.headers.Authorization).toBe("Bearer <redacted>");
+    expect(init.headers["Authorization"]).toBe("Bearer <redacted>");
   });
 });
 

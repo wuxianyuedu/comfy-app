@@ -21,19 +21,23 @@ export async function fetchProjectActivity(projectId: string): Promise<Array<Act
       return [];
     }
     const body: unknown = await res.json();
-    if (!isRecord(body) || !Array.isArray(body.items)) {
+    if (!isRecord(body) || !Array.isArray(body["items"])) {
       return [];
     }
-    return body.items.flatMap((row): Array<ActivityItem> => {
-      if (!isRecord(row) || typeof row.event !== "string" || typeof row.createdAt !== "string") {
+    return body["items"].flatMap((row): Array<ActivityItem> => {
+      if (!isRecord(row)) {
+        return [];
+      }
+      const { event, createdAt, id, source } = row;
+      if (typeof event !== "string" || typeof createdAt !== "string") {
         return [];
       }
       return [
         {
-          createdAt: row.createdAt,
-          event: row.event,
-          id: typeof row.id === "string" ? row.id : row.createdAt,
-          ...(typeof row.source === "string" ? { source: row.source } : {}),
+          createdAt,
+          event,
+          id: typeof id === "string" ? id : createdAt,
+          ...(typeof source === "string" ? { source } : {}),
         },
       ];
     });

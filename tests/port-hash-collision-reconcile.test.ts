@@ -90,29 +90,29 @@ type ReconcileResult = {
 };
 
 function expectReconcileResult(value: unknown): ReconcileResult {
-  if (!isRecord(value) || typeof value.summary !== "string") {
+  if (!isRecord(value) || typeof value["summary"] !== "string") {
     throw new Error(`reconcilePort 形状不对：${JSON.stringify(value)}`);
   }
-  if (value.blocked === null) {
-    return { summary: value.summary, blocked: null };
+  if (value["blocked"] === null) {
+    return { summary: value["summary"], blocked: null };
   }
-  if (!isRecord(value.blocked)) {
-    throw new Error(`blocked 形状不对：${JSON.stringify(value.blocked)}`);
+  if (!isRecord(value["blocked"])) {
+    throw new Error(`blocked 形状不对：${JSON.stringify(value["blocked"])}`);
   }
-  const blocked = value.blocked;
-  if (typeof blocked.kind !== "string") {
-    throw new Error(`blocked 形状不对：${JSON.stringify(value.blocked)}`);
+  const blocked = value["blocked"];
+  if (typeof blocked["kind"] !== "string") {
+    throw new Error(`blocked 形状不对：${JSON.stringify(value["blocked"])}`);
   }
   return {
-    summary: value.summary,
+    summary: value["summary"],
     blocked: {
-      port: Number(blocked.port),
-      pids: Array.isArray(blocked.pids)
-        ? blocked.pids.filter((pid): pid is number => typeof pid === "number")
+      port: Number(blocked["port"]),
+      pids: Array.isArray(blocked["pids"])
+        ? blocked["pids"].filter((pid): pid is number => typeof pid === "number")
         : [],
-      cmdline: typeof blocked.cmdline === "string" ? blocked.cmdline : "",
-      kind: blocked.kind,
-      otherRoot: typeof blocked.otherRoot === "string" ? blocked.otherRoot : null,
+      cmdline: typeof blocked["cmdline"] === "string" ? blocked["cmdline"] : "",
+      kind: blocked["kind"],
+      otherRoot: typeof blocked["otherRoot"] === "string" ? blocked["otherRoot"] : null,
     },
   };
 }

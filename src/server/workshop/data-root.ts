@@ -17,7 +17,7 @@ import path from "node:path";
  * @returns {string} 数据根绝对路径
  */
 export function workshopDataRoot(cwd: string = process.cwd()): string {
-  const override = process.env.COMFY_APP_DATA_DIR;
+  const override = process.env["COMFY_APP_DATA_DIR"];
   if (override !== undefined && override !== "") {
     return path.resolve(override);
   }

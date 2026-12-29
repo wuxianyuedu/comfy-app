@@ -68,7 +68,7 @@ describe.for([
     );
     /* 台账按 unknown 读（B5 清账）：onDemand 缺席当空映射。 */
     const onDemand: Record<string, unknown> =
-      isRecord(ledger) && isRecord(ledger.onDemand) ? ledger.onDemand : {};
+      isRecord(ledger) && isRecord(ledger["onDemand"]) ? ledger["onDemand"] : {};
     const hits = Object.keys(onDemand).filter((k) => script.endsWith(k) || k === basename(script));
     /* ISSUE #5743：spacing 那一条已接进 `.githooks/pre-commit` 的 D0（`--check --staged`），
      * 于是「按需召唤」那格账必须撤掉 —— 两处各记一次会让「谁在执行它」有两份答案。

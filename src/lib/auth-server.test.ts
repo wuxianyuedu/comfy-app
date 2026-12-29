@@ -23,7 +23,7 @@ import { getServerUser, requireServerUser } from "~/lib/auth-server";
 import { getTestDb, seedUser } from "../../tests/helpers/test-db";
 
 const tdb = getTestDb();
-const DEMO_EMAIL = process.env.DEMO_USER_EMAIL ?? "demo@comfy.app";
+const DEMO_EMAIL = process.env["DEMO_USER_EMAIL"] ?? "demo@comfy.app";
 
 beforeEach(() => {
   tdb.$reset();
@@ -49,13 +49,13 @@ describe("getServerUser：已登录取真实用户，未登录回落演示用户
     });
     expect(user.email).toBe("new@test.dev");
     expect(user.name).toBe("新来的");
-    expect(tdb.$tables.users.map((u) => u.email)).toEqual(["new@test.dev"]);
+    expect(tdb.$tables.users.map((u) => u["email"])).toEqual(["new@test.dev"]);
   });
 
   it("会话没有 name → 落库为 null，不是空串", async () => {
     const user = await getServerUser({ user: { email: "anon@test.dev" } });
     expect(user.name).toBeNull();
-    expect(tdb.$tables.users[0]?.name).toBeNull();
+    expect(tdb.$tables.users[0]?.["name"]).toBeNull();
   });
 
   it("无会话 → 回落演示用户（email 确定性，name 为「体验用户」）", async () => {
@@ -74,7 +74,7 @@ describe("getServerUser：已登录取真实用户，未登录回落演示用户
     const a = await getServerUser(null);
     const b = await getServerUser(null);
     expect(b).toEqual(a);
-    expect(tdb.$tables.users.filter((u) => u.email === DEMO_EMAIL)).toHaveLength(1);
+    expect(tdb.$tables.users.filter((u) => u["email"] === DEMO_EMAIL)).toHaveLength(1);
   });
 
   /* 下面这条钉住的是「缓存不许越过数据库」这个判决（不是缓存本身）。
@@ -94,7 +94,7 @@ describe("getServerUser：已登录取真实用户，未登录回落演示用户
     // 关键：返回的 id 必须真的在库里存在（而不是「和上次一样」）
     const rows = tdb.$tables.users;
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.id).toBe(after.id);
+    expect(rows[0]?.["id"]).toBe(after.id);
     // 旧 id 已随行一起消失，不能「复用」到新行上
     expect(first.id).not.toBe(after.id);
   });
@@ -102,7 +102,7 @@ describe("getServerUser：已登录取真实用户，未登录回落演示用户
   it("邮箱为空串视为未登录（不能拿空 email 去建号）", async () => {
     const user = await getServerUser({ user: { email: "" } });
     expect(user.email).toBe(DEMO_EMAIL);
-    expect(tdb.$tables.users.map((u) => u.email)).toEqual([DEMO_EMAIL]);
+    expect(tdb.$tables.users.map((u) => u["email"])).toEqual([DEMO_EMAIL]);
   });
 });
 

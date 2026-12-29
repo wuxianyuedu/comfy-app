@@ -95,7 +95,7 @@ describe("createTRPCContext 会话注入边界", () => {
     const ctx = await createTRPCContext({ headers: new Headers() });
     expect(ctx.user?.id).toBe("u-exist");
     expect(ctx.user?.email).toBe("has@test.dev");
-    expect(tdb.$tables.users.filter((u: Row) => u.email === "has@test.dev")).toHaveLength(1);
+    expect(tdb.$tables.users.filter((u: Row) => u["email"] === "has@test.dev")).toHaveLength(1);
   });
 
   it("会话邮箱不存在 → 自动建号并注入 ctx.user", async () => {
@@ -104,7 +104,7 @@ describe("createTRPCContext 会话注入边界", () => {
     });
     const ctx = await createTRPCContext({ headers: new Headers() });
     expect(ctx.user?.email).toBe("new@test.dev");
-    expect(tdb.$tables.users.find((u: Row) => u.email === "new@test.dev")).toBeDefined();
+    expect(tdb.$tables.users.find((u: Row) => u["email"] === "new@test.dev")).toBeDefined();
   });
 });
 
@@ -252,7 +252,7 @@ describe("logTrpcError：服务端故障升 error 带堆栈，客户端错误维
       path: "task.list",
       message: "db down",
     });
-    expect(typeof fields?.stack).toBe("string");
+    expect(typeof fields?.["stack"]).toBe("string");
     expect(loggerMocks.warn).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ function isPackageJson(value: unknown): value is { scripts: Record<string, strin
   if (!isPlainRecord(value)) {
     return false;
   }
-  const scripts = value.scripts;
+  const scripts = value["scripts"];
   if (!isPlainRecord(scripts)) {
     return false;
   }

@@ -22,12 +22,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { firstRunnableOrEmpty } from "../src/lib/process/probe-exe";
 import { pythonCandidates } from "../src/lib/process/python-candidates";
 import { copyGateDeps } from "./helpers/gate-repo";
 import { stripComments } from "./helpers/strip-comments";
-
 /**
  * 外来值（`JSON.parse` 的结果 / `execFileSync` 抛出的对象）一律先落 `unknown`：
  * 过这道守卫拿到宽松对象视图，再逐字段 `typeof` 收窄才使用，不用类型断言。
@@ -79,9 +77,9 @@ function runWith(args: Array<string>): { code: number; output: string } {
     return { code: 0, output };
   } catch (error) {
     const fields = isRecord(error) ? error : null;
-    const status = fields?.status;
-    const stdout = fields?.stdout;
-    const stderr = fields?.stderr;
+    const status = fields?.["status"];
+    const stdout = fields?.["stdout"];
+    const stderr = fields?.["stderr"];
     return {
       code: typeof status === "number" ? status : 1,
       output: `${typeof stdout === "string" ? stdout : ""}${typeof stderr === "string" ? stderr : ""}`,
@@ -1392,8 +1390,10 @@ describe("启动页窗口即内容（紧凑 + 展开日志两档，无边框自�
       if (!m?.groups) {
         throw new Error(`${copy} 里没有 COMPACT_SIZE 常量`);
       }
-      expect(Number(m.groups.w), `${copy} 的 COMPACT_SIZE.width 要跟壳侧同值`).toBe(shellWidth);
-      expect(Number(m.groups.h), `${copy} 的 COMPACT_SIZE.height 要跟壳侧同值`).toBe(shellHeight);
+      expect(Number(m.groups["w"]), `${copy} 的 COMPACT_SIZE.width 要跟壳侧同值`).toBe(shellWidth);
+      expect(Number(m.groups["h"]), `${copy} 的 COMPACT_SIZE.height 要跟壳侧同值`).toBe(
+        shellHeight,
+      );
     }
   });
 

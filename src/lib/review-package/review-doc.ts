@@ -70,23 +70,23 @@ export function normalizeReviewShots(raw: unknown): Array<ReviewPackageShot> {
     if (!rec) {
       continue;
     }
-    const id = textOrNull(rec.id);
+    const id = textOrNull(rec["id"]);
     if (id === null) {
       continue;
     }
-    const durationRaw = rec.duration;
+    const durationRaw = rec["duration"];
     const duration =
       typeof durationRaw === "number" && Number.isFinite(durationRaw) && durationRaw > 0
         ? durationRaw
         : null;
     shots.push({
       id,
-      number: shotNumber(typeof rec.index === "number" ? rec.index : 1),
-      description: typeof rec.description === "string" ? rec.description : "",
-      dialogue: typeof rec.dialogue === "string" ? rec.dialogue : "",
+      number: shotNumber(typeof rec["index"] === "number" ? rec["index"] : 1),
+      description: typeof rec["description"] === "string" ? rec["description"] : "",
+      dialogue: typeof rec["dialogue"] === "string" ? rec["dialogue"] : "",
       duration,
-      imageUrl: textOrNull(rec.imageUrl),
-      previewUrl: textOrNull(rec.previewUrl),
+      imageUrl: textOrNull(rec["imageUrl"]),
+      previewUrl: textOrNull(rec["previewUrl"]),
     });
   }
   return shots.sort((a, b) => a.number - b.number || compareText(a.id, b.id));
@@ -101,15 +101,15 @@ export function normalizeReviewCharacters(raw: unknown): Array<ReviewPackageChar
     if (!rec) {
       continue;
     }
-    const id = textOrNull(rec.id);
+    const id = textOrNull(rec["id"]);
     if (id === null) {
       continue;
     }
     characters.push({
       id,
-      name: typeof rec.name === "string" && rec.name.trim() !== "" ? rec.name.trim() : id,
-      portraitUrl: textOrNull(rec.portraitUrl),
-      threeViewUrl: textOrNull(rec.threeViewUrl),
+      name: typeof rec["name"] === "string" && rec["name"].trim() !== "" ? rec["name"].trim() : id,
+      portraitUrl: textOrNull(rec["portraitUrl"]),
+      threeViewUrl: textOrNull(rec["threeViewUrl"]),
     });
   }
   return characters;
@@ -162,7 +162,7 @@ const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "s
 export function imageExtensionOf(url: string): string {
   const pathOnly = url.split(/[?#]/)[0] ?? "";
   const matched = /\.(?<ext>[A-Za-z0-9]{1,5})$/.exec(pathOnly);
-  const ext = matched?.groups?.ext?.toLowerCase() ?? "";
+  const ext = matched?.groups?.["ext"]?.toLowerCase() ?? "";
   return IMAGE_EXTENSIONS.has(ext) ? ext : "png";
 }
 

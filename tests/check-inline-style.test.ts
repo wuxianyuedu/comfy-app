@@ -46,8 +46,8 @@ function scanner(files: Record<string, string>) {
       };
     } catch (error) {
       const fields = isRecord(error) ? error : null;
-      const stdout = typeof fields?.stdout === "string" ? fields.stdout : "";
-      const stderr = typeof fields?.stderr === "string" ? fields.stderr : "";
+      const stdout = typeof fields?.["stdout"] === "string" ? fields["stdout"] : "";
+      const stderr = typeof fields?.["stderr"] === "string" ? fields["stderr"] : "";
       return { ok: false, output: `${stdout}${stderr}` };
     }
   };

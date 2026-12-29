@@ -31,12 +31,12 @@ function text(value: unknown): string | undefined {
 
 /** 外部 JSON → 受控声音绑定；形状不对的字段当没给，不猜。 */
 function normalizeVoice(raw: Record<string, unknown>): VoiceBinding {
-  const dialect = text(raw.dialect);
-  const language = text(raw.language);
-  const timbre = text(raw.timbre);
+  const dialect = text(raw["dialect"]);
+  const language = text(raw["language"]);
+  const timbre = text(raw["timbre"]);
   const speed =
-    typeof raw.speed === "number" && Number.isFinite(raw.speed) && raw.speed > 0
-      ? raw.speed
+    typeof raw["speed"] === "number" && Number.isFinite(raw["speed"]) && raw["speed"] > 0
+      ? raw["speed"]
       : undefined;
   return {
     ...(dialect === undefined ? {} : { dialect }),
@@ -87,19 +87,19 @@ export function ttsParamsOf(opts: {
   const params: Record<string, unknown> = { text: dialogue.trim() };
   const { dialect, language, speed, timbre } = voice;
   if (dialect !== undefined) {
-    params.dialect = dialect;
+    params["dialect"] = dialect;
   }
   if (language !== undefined && language !== "") {
-    params.language = language;
+    params["language"] = language;
   }
   if (speed !== undefined) {
-    params.speed = speed;
+    params["speed"] = speed;
   }
   if (timbre !== undefined) {
-    params.timbre = timbre;
+    params["timbre"] = timbre;
   }
   if (workflowId !== undefined && workflowId !== "") {
-    params.workflowId = workflowId;
+    params["workflowId"] = workflowId;
   }
   return params;
 }
@@ -310,5 +310,5 @@ export function buildDialogueMixArgs(opts: {
 
 /** `filmShot.params`（JSON 列）里的配音产物地址；只认非空字符串。 */
 export function audioPathOfParams(params: unknown): string | null {
-  return text(asRecord(params)?.audioPath) ?? null;
+  return text(asRecord(params)?.["audioPath"]) ?? null;
 }

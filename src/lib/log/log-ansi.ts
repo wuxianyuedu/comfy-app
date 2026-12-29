@@ -272,7 +272,7 @@ function parseWithState(
     /* 先结算上一段（携带的是旧样式），再应用本次序列 */
     flush();
     applySgr(
-      match.groups?.param ?? "",
+      match.groups?.["param"] ?? "",
       (s) => {
         bold = s.bold;
         dim = s.dim;
@@ -408,7 +408,7 @@ export function colorizeLogrusLine(line: string): Array<AnsiSegment> | null {
   if (!matched) {
     return null;
   }
-  const levelToken = `level=${matched.groups?.level}`;
+  const levelToken = `level=${matched.groups?.["level"]}`;
   const levelIdx = line.indexOf(levelToken);
   const head = line.slice(0, levelIdx);
   const segments: Array<AnsiSegment> = [];
@@ -421,7 +421,7 @@ export function colorizeLogrusLine(line: string): Array<AnsiSegment> | null {
   }
   segments.push({
     text: levelToken,
-    styles: [LOGRUS_LEVEL_STYLE[matched.groups?.level ?? "INFO"] ?? "green"],
+    styles: [LOGRUS_LEVEL_STYLE[matched.groups?.["level"] ?? "INFO"] ?? "green"],
   });
   const tail = line.slice(levelIdx + levelToken.length);
   if (tail) {

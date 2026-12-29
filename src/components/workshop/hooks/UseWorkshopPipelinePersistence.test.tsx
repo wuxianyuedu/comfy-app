@@ -84,10 +84,10 @@ describe("useWorkshopPipeline 剧本持久化回归（Phase 2：按 proj_* 键�
       throw new Error("卸载未把剧本落盘");
     }
     const parsed: unknown = JSON.parse(stored);
-    if (!isPlainRecord(parsed) || typeof parsed.scriptMarkdown !== "string") {
+    if (!isPlainRecord(parsed) || typeof parsed["scriptMarkdown"] !== "string") {
       throw new Error("落盘的草稿不是预期的 JSON 对象");
     }
-    expect(parsed.scriptMarkdown).toBe(SCRIPT);
+    expect(parsed["scriptMarkdown"]).toBe(SCRIPT);
 
     // 切回 → 重挂载，剧本应恢复而非清空
     const second = renderHook(() => useWorkshopPipeline());

@@ -98,17 +98,17 @@ describe("remapForUpdate", () => {
       newRawJson: NEW_RAW,
     });
     /* 存活的 seed 线保留；断掉的 model 线摘除并上报（source）。 */
-    const source = asRecord(asRecord(res.paramMap).source);
+    const source = asRecord(asRecord(res.paramMap)["source"]);
     const t2i = asRecord(source["mode:T2I"]);
-    expect(t2i.seed).toBe("1::widget::seed");
-    expect(t2i.negative).toBeNull();
+    expect(t2i["seed"]).toBe("1::widget::seed");
+    expect(t2i["negative"]).toBeNull();
     expect("prompt" in t2i).toBe(false);
     expect(res.broken).toEqual([
       { namespace: "mode:T2I", entryId: "prompt", ioKey: "1::param::model" },
     ]);
     /* 装载绑定不含图连线（#4547 起追加端口已移除）：整列原样透传，
      * 存量 extraTargets 旧键保留（读取端按「没配」忽略）。 */
-    expect(asRecord(res.paramMap).referenceLoaders).toEqual(PARAM_MAP.referenceLoaders);
+    expect(asRecord(res.paramMap)["referenceLoaders"]).toEqual(PARAM_MAP.referenceLoaders);
     /* workflowIO：存活保留，消失的摘掉并计数。 */
     expect(Object.keys(asRecord(res.workflowIO))).toEqual(["1::widget::seed"]);
     expect(res.droppedIOKeys).toEqual(["1::param::model", "9::widget::gone"]);
@@ -130,11 +130,11 @@ describe("remapForUpdate", () => {
       oldRawJson: OLD_RAW,
       newRawJson: NEW_RAW,
     });
-    const output = asRecord(asRecord(res.paramMap).output);
+    const output = asRecord(asRecord(res.paramMap)["output"]);
     /* 存活的输出取值行保留；指向不存在端口的行摘除并上报
      * （source 里那条 prompt 断线由上一用例覆盖）。 */
     const outTable = asRecord(output["mode:T2I"]);
-    expect(outTable.latent).toBe("1::output::LATENT");
+    expect(outTable["latent"]).toBe("1::output::LATENT");
     expect("images" in outTable).toBe(false);
     expect(res.broken).toContainEqual({
       namespace: "mode:T2I",
@@ -154,7 +154,7 @@ describe("remapForUpdate", () => {
       newRawJson: NEW_RAW,
     });
     expect(res.broken).toEqual([]);
-    expect(asRecord(res.paramMap).source).toEqual(paramMap.source);
+    expect(asRecord(res.paramMap)["source"]).toEqual(paramMap.source);
   });
 
   it("paramMap 其余历史键原样透传", () => {
@@ -165,7 +165,7 @@ describe("remapForUpdate", () => {
       oldRawJson: OLD_RAW,
       newRawJson: NEW_RAW,
     });
-    expect(asRecord(res.paramMap).positiveNode).toBe("1");
-    expect(asRecord(res.paramMap).legacy).toBe(3);
+    expect(asRecord(res.paramMap)["positiveNode"]).toBe("1");
+    expect(asRecord(res.paramMap)["legacy"]).toBe(3);
   });
 });

@@ -566,7 +566,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   const positional = rest.filter((x) => !x.startsWith("--") && !Object.values(f).includes(x));
 
   if (cmd === "config") {
-    if (!f.event || !f.key) {
+    if (!f["event"] || !f["key"]) {
       console.error(USAGE);
       process.exit(2);
     }
@@ -587,18 +587,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
             : v === "true";
     process.stdout.write(
       probeConfig({
-        event: String(f.event),
-        key: String(f.key),
+        event: String(f["event"]),
+        key: String(f["key"]),
         cancelInProgress: bool(f["cancel-in-progress"]),
-        wait: bool(f.wait),
+        wait: bool(f["wait"]),
         stageLock: f["stage-lock"]
           ? { key: String(f["stage-lock"]), wait: true, timeout: 900 }
           : undefined,
         jobLock: f["job-lock"]
           ? { key: String(f["job-lock"]), wait: true, timeout: 900 }
           : undefined,
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-        seconds: Number(f.seconds ?? 90),
+        seconds: Number(f["seconds"] ?? 90),
       }),
     );
     process.exit(0);
@@ -606,12 +605,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
 
   if (cmd === "start") {
     const [repo] = positional;
-    if (!repo || !f.event) {
+    if (!repo || !f["event"]) {
       console.error(USAGE);
       process.exit(2);
     }
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    console.log(startProbe(repo, String(f.event), String(f.title ?? `probe ${f.event}`)));
+    console.log(startProbe(repo, String(f["event"]), String(f["title"] ?? `probe ${f["event"]}`)));
     process.exit(0);
   }
 
@@ -627,16 +625,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
 
   if (cmd === "pair") {
     const [repo] = positional;
-    if (!repo || !f.event) {
+    if (!repo || !f["event"]) {
       console.error(USAGE);
       process.exit(2);
     }
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    const gap = Number(f.gap ?? 20);
-    const first = startProbe(repo, String(f.event), `pair-1 ${f.event}`);
+    const gap = Number(f["gap"] ?? 20);
+    const first = startProbe(repo, String(f["event"]), `pair-1 ${f["event"]}`);
     console.log(`[probe] 第一条 ${first}，等 ${gap}s 再起第二条`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap * 1000);
-    const second = startProbe(repo, String(f.event), `pair-2 ${f.event}`);
+    const second = startProbe(repo, String(f["event"]), `pair-2 ${f["event"]}`);
     console.log(`[probe] 第二条 ${second}`);
     waitTerminal(repo, first);
     waitTerminal(repo, second);

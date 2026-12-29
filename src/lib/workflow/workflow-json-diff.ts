@@ -43,34 +43,34 @@ export type WorkflowJsonDiff = {
 
 /** RAW 里节点 id 可能是数字或字符串；归不出给空串 = 跳过该节点。 */
 function nodeIdOf(node: Record<string, unknown>): string {
-  const id = node.id;
+  const id = node["id"];
   return typeof id === "string" ? id : typeof id === "number" ? String(id) : "";
 }
 
 function typeOf(node: Record<string, unknown>): string | undefined {
-  const t = node.type;
+  const t = node["type"];
   return typeof t === "string" ? t : undefined;
 }
 
 function titleOf(node: Record<string, unknown>): string | undefined {
-  const t = node.title;
+  const t = node["title"];
   return typeof t === "string" ? t : undefined;
 }
 
 /** widget 槽位名 → 值：`widgets_values` 按下标与 inputs 里带 widget 的项配对。 */
 function widgetMap(node: Record<string, unknown>): Map<string, unknown> {
   const out = new Map<string, unknown>();
-  const inputs = Array.isArray(node.inputs) ? node.inputs : [];
-  const values = Array.isArray(node.widgets_values) ? node.widgets_values : [];
+  const inputs = Array.isArray(node["inputs"]) ? node["inputs"] : [];
+  const values = Array.isArray(node["widgets_values"]) ? node["widgets_values"] : [];
   let valueIndex = 0;
   for (const input of inputs) {
-    if (!isRecord(input) || typeof input.name !== "string" || !("widget" in input)) {
+    if (!isRecord(input) || typeof input["name"] !== "string" || !("widget" in input)) {
       continue;
     }
     const name =
-      "widget" in input && isRecord(input.widget) && typeof input.widget.name === "string"
-        ? input.widget.name
-        : input.name;
+      "widget" in input && isRecord(input["widget"]) && typeof input["widget"]["name"] === "string"
+        ? input["widget"]["name"]
+        : input["name"];
     if (valueIndex < values.length) {
       out.set(name, values[valueIndex]);
     }
@@ -85,10 +85,10 @@ function widgetMap(node: Record<string, unknown>): Map<string, unknown> {
 
 function linksOf(raw: unknown): Map<string, ReadonlyArray<unknown>> {
   const out = new Map<string, ReadonlyArray<unknown>>();
-  if (!isRecord(raw) || !Array.isArray(raw.links)) {
+  if (!isRecord(raw) || !Array.isArray(raw["links"])) {
     return out;
   }
-  for (const tuple of raw.links) {
+  for (const tuple of raw["links"]) {
     if (!Array.isArray(tuple) || tuple.length === 0) {
       continue;
     }
@@ -141,10 +141,10 @@ function diffWidgets(
 /** 解析 RAW 的顶层节点为 id → 节点 Map；脏数据跳过，不抛。 */
 function nodesOf(raw: unknown): Map<string, Record<string, unknown>> {
   const out = new Map<string, Record<string, unknown>>();
-  if (!isRecord(raw) || !Array.isArray(raw.nodes)) {
+  if (!isRecord(raw) || !Array.isArray(raw["nodes"])) {
     return out;
   }
-  for (const node of raw.nodes) {
+  for (const node of raw["nodes"]) {
     if (!isRecord(node)) {
       continue;
     }

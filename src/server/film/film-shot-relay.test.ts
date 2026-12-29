@@ -65,7 +65,7 @@ const TARGET = {
 
 function firstFrameOf(callIndex = 0): unknown {
   const input = createTask.mock.calls[callIndex]?.[0];
-  return input?.values?.firstFrame;
+  return input?.values?.["firstFrame"];
 }
 
 beforeEach(() => {

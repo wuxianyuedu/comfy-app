@@ -82,11 +82,11 @@ describe("generateVideoShot · 角色 LoRA", () => {
       { projectId: "proj-cost-ledger" },
     );
     const input = createTask.mock.calls[0]?.[0];
-    if (!isRecord(input) || !isRecord(input.values)) {
+    if (!isRecord(input) || !isRecord(input["values"])) {
       throw new TypeError("createWorkflowRunTask 入参缺 values");
     }
-    expect(input.projectId).toBe("proj-cost-ledger");
-    expect(input.values.loras).toEqual(LORAS);
+    expect(input["projectId"]).toBe("proj-cost-ledger");
+    expect(input["values"]["loras"]).toEqual(LORAS);
     expect(res.warnings).toEqual([
       "工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b",
     ]);
@@ -102,10 +102,10 @@ describe("generateVideoShot · 角色 LoRA", () => {
     expect(res.taskId).toBe("video-task");
     expect(synth).toHaveBeenCalledWith(expect.objectContaining({ loras: LORAS }));
     const input = createTask.mock.calls[0]?.[0];
-    if (!isRecord(input) || !isRecord(input.values)) {
+    if (!isRecord(input) || !isRecord(input["values"])) {
       throw new TypeError("createWorkflowRunTask 入参缺 values");
     }
-    expect(input.values.loras).toEqual(LORAS);
+    expect(input["values"]["loras"]).toEqual(LORAS);
   });
 
   it("口型模板通道不下发 LoRA 时给出可见 warning（不静默）", async () => {

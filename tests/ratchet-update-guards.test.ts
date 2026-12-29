@@ -6,9 +6,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
-
 import { createGateRepo, type GateRepo, type GateRepoOptions } from "./helpers/gate-repo";
 import { expectActionableRefusal, ACTIONABLE_REFUSAL } from "./helpers/ratchet-refusal";
 
@@ -226,9 +224,11 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     for (const m of src.matchAll(
       /(?:const|let|var)\s+(?<name>[A-Za-z0-9_$]+)\s*=\s*path\.join\((?<args>[^;]{0,300}?)\)/g,
     )) {
-      const name = m.groups?.name;
+      const name = m.groups?.["name"];
       /* #3930：锚定合成后声明形如 "../.x.json" —— 取末段对齐表键（.x.json）。 */
-      const rawBaseline = /"(?<baseline>[^"]+\.json)"/.exec(m.groups?.args ?? "")?.groups?.baseline;
+      const rawBaseline = /"(?<baseline>[^"]+\.json)"/.exec(m.groups?.["args"] ?? "")?.groups?.[
+        "baseline"
+      ];
       const baseline = rawBaseline ? rawBaseline.split("/").pop() : undefined;
       if (name !== undefined && name !== "" && baseline !== undefined && baseline !== "") {
         declared.set(name, baseline);
@@ -239,7 +239,7 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     for (const m of src.matchAll(
       /(?:fs\.)?write(?:File|FileSync)\(\s*(?<target>[A-Za-z0-9_$]+)/g,
     )) {
-      const target = m.groups?.target;
+      const target = m.groups?.["target"];
       if (target !== undefined && target !== "") {
         writeTargets.add(target);
       }
@@ -253,7 +253,7 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     for (const m of src.matchAll(
       /(?:fs\.)?write(?:File|FileSync)\(\s*path\.join\([^;]{0,300}?"(?<baseline>[^"]+\.json)"/g,
     )) {
-      const baseline = m.groups?.baseline ? m.groups.baseline.split("/").pop() : undefined;
+      const baseline = m.groups?.["baseline"] ? m.groups["baseline"].split("/").pop() : undefined;
       if (baseline !== undefined && baseline !== "") {
         push(entryOwner(script), baseline);
       }
@@ -500,12 +500,11 @@ describe("棘轮的 --update 拒涨（台账 E5 的横切判据）", () => {
             handle.repo.read(join("scripts", "gates", baselineRel)),
           );
           /* 台账形状用运行时守卫收窄（B5 清账，不走 as 断言）。 */
-          if (!isRecord(written) || !isRecord(written.rules)) {
+          if (!isRecord(written) || !isRecord(written["rules"])) {
             throw new Error("棘轮台账形状不对（缺 rules）");
           }
           expect(
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-            Object.keys(written.rules ?? {}),
+            Object.keys(written["rules"] ?? {}),
             `${row!.script} 的棘轮车道又有成员了（--update 写回了非空 rules）——` +
               `这一条该从 RETIRED_RATCHETS 移回 RATCHETS 并配五步用例`,
           ).toEqual([]);
@@ -578,7 +577,7 @@ describe("棘轮的 --update 拒涨（台账 E5 的横切判据）", () => {
          * 引号开头（路径可拼在中间）。 */
         const writesJson = [
           ...src.matchAll(/(?:fs\.)?write(?:File|FileSync)\((?<args>[^;]{0,400})/g),
-        ].some((m) => /["'`][^"'`]*\.json["'`]/.test(m.groups?.args ?? ""));
+        ].some((m) => /["'`][^"'`]*\.json["'`]/.test(m.groups?.["args"] ?? ""));
         expect(
           writesJson,
           `${script} 里又出现了「把一份 .json 写回去」的调用 —— ` +

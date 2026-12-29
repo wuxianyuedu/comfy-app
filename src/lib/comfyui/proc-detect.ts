@@ -249,8 +249,8 @@ export function socketInodesOfPid(pid: number): Set<string> {
     try {
       const target = readlinkSync(`/proc/${pid}/fd/${fd}`);
       const m = /^socket:\[(?<inode>\d+)\]$/.exec(target);
-      if (m?.groups?.inode !== undefined) {
-        set.add(m.groups.inode);
+      if (m?.groups?.["inode"] !== undefined) {
+        set.add(m.groups["inode"]);
       }
     } catch {
       /* catch-ignore: 单个 fd 读不到（如已关闭）不影响其余 */

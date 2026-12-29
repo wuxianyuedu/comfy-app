@@ -74,13 +74,13 @@ describe("FaceLibrary 的引擎接线", () => {
   it("按 research 引擎给的形状传配置：character 分类、face 库键、5 类分类 chip", () => {
     render(<FaceLibrary />);
     const view = screen.getByTestId("research-view");
-    expect(view.dataset.category).toBe("character");
-    expect(view.dataset.key).toBe("face");
-    expect(view.dataset.view).toBe("face");
-    expect(view.dataset.item).toBe("脸部形象");
-    expect(view.dataset.empty).toBe("先勾选至少一张脸");
-    expect(view.dataset.groups).toBe(["all", ...FACE_GROUPS].join(","));
-    expect(view.dataset.groupOf).toBe("发型");
+    expect(view.dataset["category"]).toBe("character");
+    expect(view.dataset["key"]).toBe("face");
+    expect(view.dataset["view"]).toBe("face");
+    expect(view.dataset["item"]).toBe("脸部形象");
+    expect(view.dataset["empty"]).toBe("先勾选至少一张脸");
+    expect(view.dataset["groups"]).toBe(["all", ...FACE_GROUPS].join(","));
+    expect(view.dataset["groupOf"]).toBe("发型");
   });
 
   it("提示词与负向词走脸库自己的出口（不手抄拼接口径）", () => {

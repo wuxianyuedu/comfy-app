@@ -1,6 +1,5 @@
 /** P2 行为测试：动作库、全局关键帧展开、跨镜连续性 QA、向后兼容。 */
 import { describe, expect, it } from "vitest";
-
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 import {
@@ -180,8 +179,9 @@ describe("codefilm / P2 翻译接线", () => {
     const contract = codeFilmContractSchema.parse(fightContract());
     const shots = contractToShots(contract);
     const params = shots[1]?.params;
-    const keyframes = isRecord(params) && isUnknownArray(params.keyframes) ? params.keyframes : [];
-    expect(keyframes.some((kf) => isRecord(kf) && kf.frame === 24)).toBe(true);
+    const keyframes =
+      isRecord(params) && isUnknownArray(params["keyframes"]) ? params["keyframes"] : [];
+    expect(keyframes.some((kf) => isRecord(kf) && kf["frame"] === 24)).toBe(true);
   });
 
   it("生成提示词含招式姿态而非内部 id", () => {

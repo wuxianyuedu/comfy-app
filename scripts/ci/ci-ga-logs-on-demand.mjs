@@ -129,21 +129,21 @@ export function readPullBaseSha(io) {
  * @returns {{ok:true, token:string, repo:string, pr:string, prLabel:string, prTitle:string, runId:string, headSha:string, mergeSha:string} | {ok:false, reasons:string[]}}
  */
 export function resolveOnDemandContext(env) {
-  const token = String(env.GITHUB_MIRROR_TOKEN ?? "").trim();
-  const repo = String(env.GITHUB_MIRROR_REPO ?? "wuxianyuedu/comfy-app").trim();
-  const pr = String(env.GA_LOG_PR_NUMBER ?? "").trim();
-  const runId = String(env.GA_LOG_RUN_ID ?? "").trim();
+  const token = String(env["GITHUB_MIRROR_TOKEN"] ?? "").trim();
+  const repo = String(env["GITHUB_MIRROR_REPO"] ?? "wuxianyuedu/comfy-app").trim();
+  const pr = String(env["GA_LOG_PR_NUMBER"] ?? "").trim();
+  const runId = String(env["GA_LOG_RUN_ID"] ?? "").trim();
   /* 与 `mergeSha` 分开：前者是 checkout 哪笔，后者是 marker 里「这条日志属于哪一笔」。 */
-  const mergeSha = String(env.GA_LOG_MERGE_SHA ?? "").trim();
+  const mergeSha = String(env["GA_LOG_MERGE_SHA"] ?? "").trim();
   /* ISSUE #6189：本机点名的那一枚（预合并 sha）在镜像仓里一定检得出来，用它兜
    * `head_sha` —— 否则空串会覆盖 GA 的缺省，那一跑 checkout 的是默认分支 HEAD。 */
   /* 两个键都要**非空**才算给了值（`??` 只挡 null / undefined，空串会被当成有值，
    * 那样兜底就不生效 —— 平台注入空串与没注入在读数上长得一样）。 */
-  const headSha = String(env.GA_LOG_HEAD_SHA || env.CNB_COMMIT || mergeSha).trim();
+  const headSha = String(env["GA_LOG_HEAD_SHA"] || env["CNB_COMMIT"] || mergeSha).trim();
   /* run 标题那两段（ISSUE #6497）：由 `ship-ga-logs-on-demand.mjs` 从平台 PR 详情读好后
    * 随触发命令带进来。缺席就是空串 ⇒ 那一跑在 GA 的 run 列表上只念 sha（老形态）。 */
-  const prLabel = String(env.GA_LOG_PR_LABEL ?? "").trim();
-  const prTitle = String(env.GA_LOG_PR_TITLE ?? "").trim();
+  const prLabel = String(env["GA_LOG_PR_LABEL"] ?? "").trim();
+  const prTitle = String(env["GA_LOG_PR_TITLE"] ?? "").trim();
   /** @type {string[]} */
   const reasons = [];
   if (!token) {
@@ -176,24 +176,24 @@ export function onDemandInputs(c) {
    * 那一行是靠 `pr_label` / `pr_title` 念「在修什么」—— 少了它们，按需档在 GA 上
    * 恒是一条 `PR #manual · <sha>`，几十条同形条目谁也认不出谁。取不到就不带。 */
   if ((c.prLabel ?? "") !== "") {
-    inputs.pr_label = c.prLabel ?? "";
+    inputs["pr_label"] = c.prLabel ?? "";
   }
   if ((c.prTitle ?? "") !== "") {
-    inputs.pr_title = c.prTitle ?? "";
+    inputs["pr_title"] = c.prTitle ?? "";
   }
   if (c.runId !== "") {
-    inputs.run_id = c.runId;
+    inputs["run_id"] = c.runId;
   }
   /* ISSUE #6091：把目标提交带进去，GA 侧 relay marker 才写得出一条有身份的 `sha=`
    * （缺它 ⇒ `sha=` 空串 ⇒ 本地读者既念不出「属于哪一笔」，也判不出「本条落地了没有」）。 */
   if ((c.mergeSha ?? "") !== "") {
-    inputs.merge_sha = c.mergeSha ?? "";
+    inputs["merge_sha"] = c.mergeSha ?? "";
   }
   /* 目标分支 sha（= 判据的判决面基线）：`workflow_dispatch` 没有 payload 的 `base_sha`
    * ⇒ 按需档 `CNB_PULL_REQUEST_TARGET_SHA` 恒空 ⇒ `syntheticMergeRange()` 记「没判」⇒
    * `重档静态判据` 整格红。空串不带（缺席 ≠ 填过空值）。 */
   if ((c.baseSha ?? "") !== "") {
-    inputs.base_sha = c.baseSha ?? "";
+    inputs["base_sha"] = c.baseSha ?? "";
   }
   /* `head_sha` 由 `dispatchRequest` 从 `sha` 那一格放进 inputs（缺它是空串 ⇒ 覆盖 GA 的
    * 缺省、checkout 到默认分支）；它在 `resolveOnDemandContext` 里已经兜过 #6189 那一条。
@@ -224,7 +224,7 @@ export async function main(options = {}) {
   }
   /* 判决面基线（目标分支 sha）：按需档没人送它 ⇒ 现读一次 PR 详情（只读）。
    * `--dry-run` 也读，计划里念出来的就是真会发出去的那一枚。 */
-  const baseSha = readPullBaseSha({ pr: ctx.pr, run: io.run, slug: env.CNB_REPO_SLUG ?? "" });
+  const baseSha = readPullBaseSha({ pr: ctx.pr, run: io.run, slug: env["CNB_REPO_SLUG"] ?? "" });
   if (baseSha === "") {
     log(
       "[ga-logs-on-demand] 判决面基线（PR 目标分支 sha）读不到 ⇒ 不带 `inputs.base_sha`：" +

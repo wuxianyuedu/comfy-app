@@ -38,10 +38,10 @@ export function scanServerMarkers(text) {
    * @returns {number}
    */
   const toMs = (value, unit) => (unit === "s" ? Math.round(Number(value) * 1000) : Number(value));
-  const readyValue = ready?.groups?.value;
-  const readyUnit = ready?.groups?.unit;
-  const pageValue = page?.groups?.value;
-  const pageUnit = page?.groups?.unit;
+  const readyValue = ready?.groups?.["value"];
+  const readyUnit = ready?.groups?.["unit"];
+  const pageValue = page?.groups?.["value"];
+  const pageUnit = page?.groups?.["unit"];
   return {
     readyMs:
       readyValue !== undefined && readyUnit !== undefined ? toMs(readyValue, readyUnit) : null,

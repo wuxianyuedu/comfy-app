@@ -21,8 +21,8 @@ export function collectCharacterLoras(
   const byId = new Map<string, Record<string, unknown>>();
   for (const raw of characters) {
     const rec = asRecord(raw);
-    if (rec !== null && typeof rec.id === "string") {
-      byId.set(rec.id, rec);
+    if (rec !== null && typeof rec["id"] === "string") {
+      byId.set(rec["id"], rec);
     }
   }
   const seen = new Set<string>();
@@ -32,12 +32,12 @@ export function collectCharacterLoras(
     if (rec === undefined) {
       continue;
     }
-    const name = typeof rec.loraName === "string" ? rec.loraName.trim() : "";
+    const name = typeof rec["loraName"] === "string" ? rec["loraName"].trim() : "";
     if (name === "" || seen.has(name)) {
       continue;
     }
     seen.add(name);
-    const rawStrength = rec.loraStrength;
+    const rawStrength = rec["loraStrength"];
     const strength =
       typeof rawStrength === "number" && Number.isFinite(rawStrength) ? rawStrength : 1;
     out.push({ name, strength });

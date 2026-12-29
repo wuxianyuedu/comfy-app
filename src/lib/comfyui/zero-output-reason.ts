@@ -21,18 +21,18 @@ import { isRecord } from "~/lib/is-record";
  * 服务端路由，再从 comfyui 执行链 import 回来会闭成模块循环（§12.7 硬闸）。 */
 import type { TaskLogEntry } from "~/lib/workshop/task-log-progress";
 import { parseTaskLogProgress } from "~/lib/workshop/task-log-progress";
-
 /** 输出类节点判据：ComfyUI 的落盘节点族（SaveImage / SaveVideo / SaveAudio /
  *  SaveAnimatedWEBP / SaveAnimatedPNG …）与视频合成（VHS_VideoCombine）。 */
 function isOutputClassType(classType: string): boolean {
   return classType.startsWith("Save") || classType.includes("VideoCombine");
 }
-
 /** 执行图条目的类型守卫：节点是对象且 class_type 是字符串（输出类判据在调用处）。 */
 function isOutputNodeEntry(entry: [string, unknown]): entry is [string, { class_type: string }] {
   const node = entry[1];
   return (
-    isRecord(node) && typeof node.class_type === "string" && isOutputClassType(node.class_type)
+    isRecord(node) &&
+    typeof node["class_type"] === "string" &&
+    isOutputClassType(node["class_type"])
   );
 }
 

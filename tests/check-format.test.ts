@@ -11,7 +11,6 @@ import { dirname, join } from "node:path";
 import { defineGateRepo, describe, SANDBOX_PACKAGE_MARKER } from "./helpers/gate-repo";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import { it, vi } from "vitest";
-
 /**
  * 外来值（`require` 的模块 / `execFileSync` 抛出的对象）先落 `unknown`，
  * 过这道守卫后逐字段 `typeof` 收窄才使用，不用类型断言。
@@ -19,13 +18,14 @@ import { it, vi } from "vitest";
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
 }
-
 /** `require` 进来的 CJS 模块导出面（下面两个函数）。 */
 function isFormatModule(v: unknown): v is {
   globToRegExp: (glob: string) => RegExp;
   isIgnored: (rel: string) => boolean;
 } {
-  return isRecord(v) && typeof v.globToRegExp === "function" && typeof v.isIgnored === "function";
+  return (
+    isRecord(v) && typeof v["globToRegExp"] === "function" && typeof v["isIgnored"] === "function"
+  );
 }
 
 /* 每条用例都要在临时工作区里真跑 git（init / add / commit）并**真起 prettier**：门禁按 glob 各调一次
@@ -498,8 +498,8 @@ describe("oxfmt 格式判据 --staged 在合并态收窄输入面（ISSUE #2747�
       }).trim();
     } catch (error) {
       const fields = isRecord(error) ? error : null;
-      const stderr = fields?.stderr;
-      const message = fields?.message;
+      const stderr = fields?.["stderr"];
+      const message = fields?.["message"];
       /* 空串 stderr 也算「没拿到那句话」（git 走 stdout-only 失败形态时就是这样），
        * 所以这里判的是「有没有内容」而不是「是不是 undefined」—— 用 `??` 会把空串端出去。 */
       let why: string;

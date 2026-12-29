@@ -63,10 +63,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -94,7 +94,7 @@ describe("LlmConfigRepository", () => {
     if (!configRow) {
       throw new Error("llmConfig 未落库");
     }
-    const raw = configRow.apiKey;
+    const raw = configRow["apiKey"];
     if (typeof raw !== "string") {
       throw new Error("llmConfig.apiKey 不是字符串");
     }
@@ -147,7 +147,7 @@ describe("LlmConfigRepository", () => {
       },
     ]);
 
-    const stored = JSON.stringify(tdb.$tables.llmConfig[0]!.extraModels);
+    const stored = JSON.stringify(tdb.$tables.llmConfig[0]!["extraModels"]);
     expect(stored).toContain("local-candidate");
     expect(stored).not.toContain("sk-remote");
     expect(stored).toContain("enc:v1:");
@@ -157,7 +157,7 @@ describe("LlmConfigRepository", () => {
     await llmConfigRepository.upsertSingleton({ apiKey: "sk-1" });
     const cleared = await llmConfigRepository.upsertSingleton({ apiKey: null });
     expect(cleared.apiKey).toBeNull();
-    expect(tdb.$tables.llmConfig[0]!.apiKey).toBeNull();
+    expect(tdb.$tables.llmConfig[0]!["apiKey"]).toBeNull();
   });
 });
 
@@ -184,7 +184,7 @@ describe("RemoteModelRepository", () => {
     expect(rows[0]!.apiKey).toBe("sk-a");
     // 密钥**不以明文落盘**（`llmConfig` 那条路径一直如此；`remoteModel` 此前直接
     // 落明文，而 `db.sqlite` 会被 next build 复制进 standalone 产物 —— 硬规则 17）
-    const rawKey = tdb.$tables.remoteModels.find((r) => r.name === "甲")?.apiKey;
+    const rawKey = tdb.$tables.remoteModels.find((r) => r["name"] === "甲")?.["apiKey"];
     expect(String(rawKey).startsWith("enc:v1:")).toBe(true);
 
     /* 第二次保存没带 `apiKey` 键（= 服务端脱敏下发后原样回写的形态）→ 继承既有那把，
@@ -258,7 +258,7 @@ describe("RemoteModelRepository", () => {
     /* 读**原始表行**（不是 `findByName`，那条现在会解密）：继承要求密文一个字节
      * 都不变 —— 重新加密会换 IV，而二次加密的东西读出来解不开。 */
     const cipherOf = (): string | null => {
-      const raw = tdb.$tables.remoteModels.find((r) => r.name === "甲")?.apiKey ?? null;
+      const raw = tdb.$tables.remoteModels.find((r) => r["name"] === "甲")?.["apiKey"] ?? null;
       return typeof raw === "string" ? raw : null;
     };
 
@@ -395,7 +395,7 @@ describe("RemoteModelRepository", () => {
     if (!seededRow) {
       throw new Error("remoteModel 未落库");
     }
-    const raw = seededRow.apiKey;
+    const raw = seededRow["apiKey"];
     if (typeof raw !== "string") {
       throw new Error("remoteModel.apiKey 不是字符串");
     }

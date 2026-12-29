@@ -114,9 +114,9 @@ export function parseGaps(text) {
     }
     const unchecked = GAP_UNCHECKED.exec(line);
     if (unchecked) {
-      const raw = unchecked.groups?.body ?? "";
+      const raw = unchecked.groups?.["body"] ?? "";
       const bold = /\*\*(?<inner>.+?)\*\*/.exec(raw);
-      const title = (bold ? (bold.groups?.inner ?? raw) : raw).replaceAll(/\s+/g, " ").trim();
+      const title = (bold ? (bold.groups?.["inner"] ?? raw) : raw).replaceAll(/\s+/g, " ").trim();
       items.push({ priority, title: title.slice(0, 120) });
     }
   }
@@ -240,7 +240,7 @@ export function parseSlug(remoteUrl) {
     return null;
   }
   const m = s.match(/[:/](?<slug>[^/]+\/[^/]+?)(?:\.git)?$/);
-  return m ? (m.groups?.slug ?? null) : null;
+  return m ? (m.groups?.["slug"] ?? null) : null;
 }
 
 /**
@@ -471,7 +471,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
     limit = n;
   }
   if (json) {
-    process.env.COMFYAPP_ECHO_COMMANDS = "0";
+    process.env["COMFYAPP_ECHO_COMMANDS"] = "0";
   }
 
   const reading = buildReading({ ...io, includeIssues: !argv.includes("--no-issues") });

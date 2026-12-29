@@ -57,7 +57,7 @@ function writePackage(files: Record<string, string> = {}): void {
 
 /** 从响应体里读 error 文案：用守卫收窄，不做不安全断言。 */
 function errorOf(value: unknown): string {
-  return isPlainRecord(value) && typeof value.error === "string" ? value.error : "";
+  return isPlainRecord(value) && typeof value["error"] === "string" ? value["error"] : "";
 }
 
 async function post(body: unknown) {

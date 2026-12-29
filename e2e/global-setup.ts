@@ -127,7 +127,7 @@ export default async function globalSetup(): Promise<void> {
   /* 应用端口这一格：**起之前**就有别人的 server ⇒ 它会被复用、注入的 env 到不了。
    * 本轮自己起的那个不算（那正是 ISSUE #1766 的立案形态）。 */
   const appPreflight = readAppServerPreflight();
-  if (appPreflight?.occupiedBefore && !process.env.CI) {
+  if (appPreflight?.occupiedBefore && !process.env["CI"]) {
     throw new Error(describeAppReuseConflict({ port: resolveAppPort(resolveRepoRoot()) }));
   }
 

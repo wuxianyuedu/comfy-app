@@ -187,13 +187,13 @@ export function siblingVariantInstalled(nodeModules, linkText) {
   if (!m) {
     return false;
   }
-  const x = m.groups?.pnpmEntry ?? "";
+  const x = m.groups?.["pnpmEntry"] ?? "";
   const plus = x.lastIndexOf("+");
   if (plus <= 0) {
     return false;
   }
   const base = x.slice(0, plus);
-  const rest = (m.groups?.rest ?? "").split(/[\\/]/).filter(Boolean);
+  const rest = (m.groups?.["rest"] ?? "").split(/[\\/]/).filter(Boolean);
   if (rest.length === 0) {
     return false;
   }

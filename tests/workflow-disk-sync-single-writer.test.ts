@@ -83,8 +83,8 @@ describe("本地文件工作流 · 自动同步设置", () => {
 
     // 详情没有重新导入、没有落库
     expect(reimportFromSource).not.toHaveBeenCalled();
-    const row = tdb.$tables.workflowTemplates.find((w) => w.id === id);
-    expect(row?.rawJson).toEqual({ nodes: [{ id: "1", type: "KSampler" }] });
+    const row = tdb.$tables.workflowTemplates.find((w) => w["id"] === id);
+    expect(row?.["rawJson"]).toEqual({ nodes: [{ id: "1", type: "KSampler" }] });
   });
 
   it("开启：进详情即把磁盘最新内容写回库（与 resync 共用链路）", async () => {
@@ -107,10 +107,10 @@ describe("本地文件工作流 · 自动同步设置", () => {
     // 复用同一份重导入链路
     expect(reimportFromSource).toHaveBeenCalledOnce();
     // 库被写回
-    const row = tdb.$tables.workflowTemplates.find((w) => w.id === id);
-    expect(row?.rawJson).toEqual({ nodes: [{ id: "9", type: "NewNode" }] });
-    expect(row?.sourceMtime).toBe(2000);
-    expect(row?.taskType).toBe("I2I");
+    const row = tdb.$tables.workflowTemplates.find((w) => w["id"] === id);
+    expect(row?.["rawJson"]).toEqual({ nodes: [{ id: "9", type: "NewNode" }] });
+    expect(row?.["sourceMtime"]).toBe(2000);
+    expect(row?.["taskType"]).toBe("I2I");
     // 响应也反映最新内容（不是同步前的旧值）
     expect(detail.rawJson).toEqual({ nodes: [{ id: "9", type: "NewNode" }] });
     expect(detail.sourceOutdated).toBe(false);

@@ -308,16 +308,16 @@ export function buildStartCall(opts) {
     ...runOptionStartFields(opts),
   };
   if (opts.imageWorkflowId) {
-    json.imageWorkflowId = opts.imageWorkflowId;
+    json["imageWorkflowId"] = opts.imageWorkflowId;
   }
   if (opts.videoWorkflowId) {
-    json.videoWorkflowId = opts.videoWorkflowId;
+    json["videoWorkflowId"] = opts.videoWorkflowId;
   }
   if (opts.autoReview) {
-    json.autoReview = true;
+    json["autoReview"] = true;
   }
   if (opts.episodeId) {
-    json.episodeId = opts.episodeId;
+    json["episodeId"] = opts.episodeId;
   }
   return {
     method: "POST",

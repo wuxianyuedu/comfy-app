@@ -34,7 +34,7 @@ type Behavior = {
   /** 删除调用次数（#5817；默认成功）。 */
   deleted?: Array<string>;
   /** 非空时 list 抛错 → 覆盖组件错误态 */
-  listError?: string;
+  listError?: string | undefined;
   models: Array<ModelRow>;
   /** references 查询次数（验证重试真的重发）。 */
   referenceCalls?: number;

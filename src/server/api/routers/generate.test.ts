@@ -80,27 +80,27 @@ describe("generate.generate（工作流库工作流）", () => {
       workflowInputs: [{ nodeId: "1", name: "text", value: "a cat" }],
     });
     expect(typeof res.taskId).toBe("string");
-    const row = tdb.$tables.tasks.find((t) => t.id === res.taskId);
+    const row = tdb.$tables.tasks.find((t) => t["id"] === res.taskId);
     expect(row).toBeDefined();
-    expect(row?.userId).toBe("user-a");
-    expect(row?.status).toBe("QUEUED");
-    expect(row?.type).toBe("T2I");
-    expect(row?.workflowName).toBe("库生图");
-    expect(row?.prompt).toBe("a cat");
-    expect(row?.negativePrompt).toBe("blur");
-    expect(row?.referenceImages).toEqual(["ref.png"]);
+    expect(row?.["userId"]).toBe("user-a");
+    expect(row?.["status"]).toBe("QUEUED");
+    expect(row?.["type"]).toBe("T2I");
+    expect(row?.["workflowName"]).toBe("库生图");
+    expect(row?.["prompt"]).toBe("a cat");
+    expect(row?.["negativePrompt"]).toBe("blur");
+    expect(row?.["referenceImages"]).toEqual(["ref.png"]);
     // 3-B1 决定 4：inline 模式建行也**显式**写 claimedBy（NULL 只服务历史行）
-    expect(row?.claimedBy).toBe("inline");
+    expect(row?.["claimedBy"]).toBe("inline");
     // 执行载荷建行即落库（host 模式共用同一建行形状）
-    expect(row?.execPayload).toEqual(RAW_WF);
+    expect(row?.["execPayload"]).toEqual(RAW_WF);
     // 派发不再经内存 Job（§14 D1 第二刀）：载荷只随行走（上面两条断言：
     // claimedBy=inline 与 execPayload），这里踢一次只是省掉等 2s 节拍。
     expect(kickMock).toHaveBeenCalledTimes(1);
-    expect(asRecord(row?.params)?.workflowInputs).toEqual([
+    expect(asRecord(row?.["params"])?.["workflowInputs"]).toEqual([
       { nodeId: "1", name: "text", value: "a cat" },
     ]);
     /* 按工作流独立超时（#5378）：非固件工作流用行内 paramMap，没配就回退 10min。 */
-    expect(asRecord(row?.params)?.timeoutMs).toBe(600_000);
+    expect(asRecord(row?.["params"])?.["timeoutMs"]).toBe(600_000);
   });
 
   it("固件工作流入队时把仓库里的独立超时写进 params（#5378）", async () => {
@@ -112,8 +112,8 @@ describe("generate.generate（工作流库工作流）", () => {
       rawJson: RAW_WF,
     });
     const res = await createCaller(makeCtx()).generate({ workflow: "nm5ni3vap18nn4kmq4rc2chc" });
-    const row = tdb.$tables.tasks.find((t) => t.id === res.taskId);
-    expect(asRecord(row?.params)?.timeoutMs).toBe(900_000);
+    const row = tdb.$tables.tasks.find((t) => t["id"] === res.taskId);
+    expect(asRecord(row?.["params"])?.["timeoutMs"]).toBe(900_000);
   });
 
   /**
@@ -135,17 +135,17 @@ describe("generate.generate（工作流库工作流）", () => {
       projectId: "proj_1",
       shotId: "shot-3",
     });
-    const rowA = tdb.$tables.tasks.find((t) => t.id === attributed.taskId);
-    expect(rowA?.projectId).toBe("proj_1");
-    expect(rowA?.shotId).toBe("shot-3");
+    const rowA = tdb.$tables.tasks.find((t) => t["id"] === attributed.taskId);
+    expect(rowA?.["projectId"]).toBe("proj_1");
+    expect(rowA?.["shotId"]).toBe("shot-3");
 
     const bare = await createCaller(makeCtx()).generate({
       workflow: "wf-lib",
       prompt: "a cat",
     });
-    const rowB = tdb.$tables.tasks.find((t) => t.id === bare.taskId);
-    expect(rowB?.projectId).toBeNull();
-    expect(rowB?.shotId).toBeNull();
+    const rowB = tdb.$tables.tasks.find((t) => t["id"] === bare.taskId);
+    expect(rowB?.["projectId"]).toBeNull();
+    expect(rowB?.["shotId"]).toBeNull();
   });
 
   it("同镜头已有活动任务时拒绝重复生成（#4001）", async () => {
@@ -175,7 +175,7 @@ describe("generate.generate（工作流库工作流）", () => {
   });
 
   it("host 模式（COMFY_EXECUTOR=host）：建 host 归属行 + 落 execPayload，**不**进程内 enqueue", async () => {
-    process.env.COMFY_EXECUTOR = "host";
+    process.env["COMFY_EXECUTOR"] = "host";
     try {
       seedWorkflowTemplate(tdb, {
         id: "wf-host",
@@ -191,13 +191,13 @@ describe("generate.generate（工作流库工作流）", () => {
       // 执行整个让给 host：Next 不驱动这一行。kick 仍然会调一次，但双执行不成立
       // ——领取谓词 ownedBy("inline") 看不见 host 行（由 impl 的 §6 归属组钉住）。
       expect(kickMock).toHaveBeenCalledTimes(1);
-      const row = tdb.$tables.tasks.find((t) => t.id === res.taskId);
-      expect(row?.status).toBe("QUEUED");
-      expect(row?.claimedBy).toBe("host");
+      const row = tdb.$tables.tasks.find((t) => t["id"] === res.taskId);
+      expect(row?.["status"]).toBe("QUEUED");
+      expect(row?.["claimedBy"]).toBe("host");
       // 载荷随行走：host 不回查模板（模板改/删不影响在队任务）
-      expect(row?.execPayload).toEqual(RAW_WF);
+      expect(row?.["execPayload"]).toEqual(RAW_WF);
     } finally {
-      delete process.env.COMFY_EXECUTOR;
+      delete process.env["COMFY_EXECUTOR"];
     }
   });
 
@@ -239,13 +239,13 @@ describe("generate.generate（RAW 原件执行路径）", () => {
       workflow: "wf-raw",
       workflowInputs: [{ nodeId: "1", name: "text", value: "hi" }],
     });
-    const row = tdb.$tables.tasks.find((t) => t.id === res.taskId);
-    expect(row?.type).toBe("T2V");
+    const row = tdb.$tables.tasks.find((t) => t["id"] === res.taskId);
+    expect(row?.["type"]).toBe("T2V");
     // 载荷随行：execPayload 就是模板的 RAW 原件，覆盖项在 params.workflowInputs。
     // 「不再走 /prompt」这条口径现在由 dispatch 只读 execPayload 保证
     // （见 executor-dispatch.test.ts 的「两种载荷都只交 comfy-cli」组）。
-    expect(row?.execPayload).toEqual(rawJson);
-    expect(asRecord(row?.params)?.workflowInputs).toEqual([
+    expect(row?.["execPayload"]).toEqual(rawJson);
+    expect(asRecord(row?.["params"])?.["workflowInputs"]).toEqual([
       { nodeId: "1", name: "text", value: "hi" },
     ]);
   });

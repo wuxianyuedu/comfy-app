@@ -295,7 +295,7 @@ function getInstalledComfyCliVersion() {
   if (!r.ok) {
     return null;
   }
-  return /^Version:\s*(?<version>\S+)/m.exec(r.stdout)?.groups?.version ?? null;
+  return /^Version:\s*(?<version>\S+)/m.exec(r.stdout)?.groups?.["version"] ?? null;
 }
 
 function getLatestComfyCliVersion() {
@@ -311,7 +311,7 @@ function getLatestComfyCliVersion() {
     writeLog("WARN", "查询 comfy-cli 最新版本失败，跳过升级检查（离线或 PyPI 不可达）");
     return null;
   }
-  return /^comfy-cli\s*\((?<version>[^)]+)\)/m.exec(r.stdout)?.groups?.version ?? null;
+  return /^comfy-cli\s*\((?<version>[^)]+)\)/m.exec(r.stdout)?.groups?.["version"] ?? null;
 }
 
 /** 版本号逐段比（非数字段退回字符串序 —— PyPI 上带后缀的版号走的就是那一支）。
@@ -514,12 +514,12 @@ function pythonMeetsFloor(pythonPath) {
   }
   const [maj, min] = PYTHON_MIN_VERSION;
   const ok =
-    Number(m.groups?.major) > maj ||
-    (Number(m.groups?.major) === maj && Number(m.groups?.minor) >= min);
+    Number(m.groups?.["major"]) > maj ||
+    (Number(m.groups?.["major"]) === maj && Number(m.groups?.["minor"]) >= min);
   if (!ok) {
     writeLog(
       "ERROR",
-      `基础 Python ${m.groups?.major}.${m.groups?.minor} 低于本仓下限 ${PYTHON_MIN_TEXT}（唯一定义：scripts/ci/ci-env-probe.mjs）`,
+      `基础 Python ${m.groups?.["major"]}.${m.groups?.["minor"]} 低于本仓下限 ${PYTHON_MIN_TEXT}（唯一定义：scripts/ci/ci-env-probe.mjs）`,
     );
   }
   return ok;

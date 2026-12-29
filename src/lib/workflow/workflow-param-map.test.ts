@@ -26,7 +26,7 @@ describe("parseWorkflowParamMap 读边界", () => {
       positiveNode: "4",
       source: { "mode:T2I": {} },
     });
-    expect(parsed?.positiveNode).toBe("4");
+    expect(parsed?.["positiveNode"]).toBe("4");
     expect(parsed?.source).toEqual({ "mode:T2I": {} });
   });
 

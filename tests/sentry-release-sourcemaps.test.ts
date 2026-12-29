@@ -31,9 +31,9 @@ describe("next.config.js 的 withSentryConfig 包装", () => {
     expect(src).toContain("release: { create: sentryUploadEnabled }");
     expect(src).not.toMatch(/release:\s*.*package\.json/);
     /* token 只从 env 读，org/project 走 env、不写死密钥。 */
-    expect(src).toContain("process.env.SENTRY_AUTH_TOKEN");
-    expect(src).toContain("process.env.SENTRY_ORG");
-    expect(src).toContain("process.env.SENTRY_PROJECT");
+    expect(src).toMatch(/process\.env(?:\.SENTRY_AUTH_TOKEN|\["SENTRY_AUTH_TOKEN"\])/);
+    expect(src).toMatch(/process\.env(?:\.SENTRY_ORG|\["SENTRY_ORG"\])/);
+    expect(src).toMatch(/process\.env(?:\.SENTRY_PROJECT|\["SENTRY_PROJECT"\])/);
     expect(src).toContain("disable: !sentryUploadEnabled");
     expect(src).toContain("deleteSourcemapsAfterUpload: true");
   });

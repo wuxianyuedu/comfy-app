@@ -88,11 +88,11 @@ describe("POST /api/mcp", () => {
     expect(res.status).toBe(200);
     const body: unknown = await res.json();
     expect(body).toMatchObject({ jsonrpc: "2.0", id });
-    const result = isRecord(body) ? body.result : undefined;
-    const tools = isRecord(result) ? result.tools : undefined;
+    const result = isRecord(body) ? body["result"] : undefined;
+    const tools = isRecord(result) ? result["tools"] : undefined;
     expect(isUnknownArray(tools)).toBe(true);
     const names = isUnknownArray(tools)
-      ? tools.map((tool) => (isRecord(tool) ? tool.name : undefined))
+      ? tools.map((tool) => (isRecord(tool) ? tool["name"] : undefined))
       : [];
     expect(names).toContain("probe");
   });

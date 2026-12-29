@@ -29,7 +29,7 @@ export function splitCliLogLine(message: string): { payload: string; tag: CliLog
   if (!match) {
     return null;
   }
-  const tag = match.groups?.tag;
+  const tag = match.groups?.["tag"];
   if (tag !== "原始" && tag !== "stdout" && tag !== "stderr") {
     return null;
   }

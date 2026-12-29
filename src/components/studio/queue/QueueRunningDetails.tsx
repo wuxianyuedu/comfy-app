@@ -37,7 +37,7 @@ export const RunningDetails = ({
   logs: Array<TaskLogEntry>;
   paramRows: Array<QueueTaskParamRow>;
   progressPct: number;
-  settled: { message?: string; ok: boolean } | null;
+  settled: { message?: string | undefined; ok: boolean } | null;
 }) => {
   const [excerptPretty, setExcerptPretty] = useState(true);
   return (

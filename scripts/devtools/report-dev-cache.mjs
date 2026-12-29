@@ -107,7 +107,7 @@ export function reloadSignals(lines) {
  * @returns {string}
  */
 export function buildReport(input) {
-  const cache = input.env.COMFY_TURBOPACK_DEV_CACHE === "0" ? "关闭（=0）" : "默认开启";
+  const cache = input.env["COMFY_TURBOPACK_DEV_CACHE"] === "0" ? "关闭（=0）" : "默认开启";
   const signals = input.log === null ? null : reloadSignals(input.log.lines);
   const logBlock =
     input.log === null

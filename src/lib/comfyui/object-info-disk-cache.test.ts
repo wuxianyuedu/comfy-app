@@ -6,9 +6,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 /* COMBO 解析器的「本地模型候选」在这一组里不测；直接桩掉，切断 models → db → env
  * 的加载链（与 object-info-classes.test.ts 同一口径）。 */
 vi.mock("~/lib/models", () => ({
@@ -29,11 +27,11 @@ let tempRoot: string;
 
 beforeEach(async () => {
   tempRoot = await mkdtemp(path.join(tmpdir(), "object-info-cache-"));
-  process.env.COMFY_APP_DATA_DIR = tempRoot;
+  process.env["COMFY_APP_DATA_DIR"] = tempRoot;
 });
 
 afterEach(async () => {
-  delete process.env.COMFY_APP_DATA_DIR;
+  delete process.env["COMFY_APP_DATA_DIR"];
   vi.unstubAllGlobals();
   await rm(tempRoot, { recursive: true, force: true });
 });
@@ -50,7 +48,9 @@ describe("object-info-disk-cache", () => {
     persistObjectInfoClasses({ TestOnlyClass: defOf(["1:1 (Square)"]) });
     const picked = await readCachedObjectInfoClasses(["TestOnlyClass", "Absent"]);
     expect(Object.keys(picked ?? {})).toEqual(["TestOnlyClass"]);
-    expect(picked?.TestOnlyClass?.input?.required?.aspect_ratio?.[0]).toEqual(["1:1 (Square)"]);
+    expect(picked?.["TestOnlyClass"]?.input?.required?.["aspect_ratio"]?.[0]).toEqual([
+      "1:1 (Square)",
+    ]);
     const all = await readAllCachedObjectInfo();
     expect(Object.keys(all ?? {})).toContain("TestOnlyClass");
   });

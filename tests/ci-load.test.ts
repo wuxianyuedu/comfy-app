@@ -125,7 +125,7 @@ describe("平台分档：CNB 共享宿主机 8 / GA 独享 2（CNB 数字一个�
     for (const v of [undefined, "", "false", "1", "TRUE "]) {
       const env: Record<string, string | undefined> = { CNB_CPUS: "16" };
       if (v !== undefined) {
-        env.GITHUB_ACTIONS = v;
+        env["GITHUB_ACTIONS"] = v;
       }
       expect(resolveCiWorkers({ env }).workers, `GITHUB_ACTIONS=${String(v)}`).toBe(2);
     }

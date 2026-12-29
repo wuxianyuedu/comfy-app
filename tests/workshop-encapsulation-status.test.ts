@@ -180,7 +180,7 @@ describe("deriveEncapsulationStatus", () => {
 
   it("没有提示词口 → 未配置（工坊无法驱动），缺失口显式可见", () => {
     const ioNoPrompt: WorkflowIOMap = {
-      steps: IO.steps!,
+      steps: IO["steps"]!,
     };
     const status = deriveEncapsulationStatus({
       io: ioNoPrompt,
@@ -202,9 +202,9 @@ describe("deriveEncapsulationStatus", () => {
       requiredInputs: ["prompt", "size"],
     });
     const flags = Object.fromEntries(status.entries.map((entry) => [entry.id, entry.required]));
-    expect(flags.prompt).toBe(true);
-    expect(flags.size).toBe(true);
-    expect(flags.negative).toBe(false);
+    expect(flags["prompt"]).toBe(true);
+    expect(flags["size"]).toBe(true);
+    expect(flags["negative"]).toBe(false);
   });
 
   it("作者画的线就是落点（可连到任意一行）", () => {

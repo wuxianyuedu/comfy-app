@@ -3,7 +3,6 @@
  * `manifest.json` + `workflow.json` 的落盘：北京时间戳、产物分类、工坊元数据。
  * 全是尽力而为：落盘失败只 warn，不阻塞收口。
  */
-
 // §18.4 三选一：本模块走第三类（纯 Node 宿主）——依赖登记在
 // `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS`。
 // 三条 server-only 侧的静态值 import（`../core/repository` 的 taskRepository、
@@ -24,9 +23,7 @@ import { taxonomyFrom, type ArtifactTaxonomy } from "~/lib/media/artifact-taxono
 import { getWorkflowType, parseModesJson } from "~/lib/workflow/workflow-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { isStringArray, resolveRuntimeLogger } from "./executor-finalize-deps";
-
 /* ── manifest（归档件）辅助 ────────────────────────────────────── */
-
 /** 北京时间（UTC+8）的 ISO 带偏移格式：把 UTC 时刻加 8 小时，并把偏移
  *  `+08:00` 写进同一串（替代结尾的 `Z`）。manifest 是给人对照时钟的
  *  归档件，时间一律落北京时间（ISSUE #5009 反馈）。 */
@@ -137,7 +134,9 @@ function manifestReferenceImages(raw: unknown): Array<string> {
 function manifestParams(args: SuccessManifestArgs) {
   const { actualSeed, reqSeed, sizeStr, taskParams, taskRow } = args;
   const seed = actualSeed === undefined ? (reqSeed ?? null) : String(actualSeed);
-  const workflowInputs = Array.isArray(taskParams.workflowInputs) ? taskParams.workflowInputs : [];
+  const workflowInputs = Array.isArray(taskParams["workflowInputs"])
+    ? taskParams["workflowInputs"]
+    : [];
   return {
     prompt: taskRow?.prompt ?? null,
     negativePrompt: taskRow?.negativePrompt ?? null,
@@ -195,7 +194,8 @@ async function writeArchiveJson(
 
 export async function writeSuccessManifest(args: SuccessManifestArgs): Promise<void> {
   const taskRuntimeLog = await resolveRuntimeLogger();
-  const templateId = typeof args.taskParams.workflow === "string" ? args.taskParams.workflow : null;
+  const templateId =
+    typeof args.taskParams["workflow"] === "string" ? args.taskParams["workflow"] : null;
   const workshopMeta = await loadWorkshopMeta(args.taskRow?.userId ?? null, templateId);
   const manifest = buildSuccessManifest(args, templateId, workshopMeta);
   await writeArchiveJson(

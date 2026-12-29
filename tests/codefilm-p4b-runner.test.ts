@@ -216,7 +216,7 @@ describe("codefilm / render-runner", () => {
     });
 
     const raw = twoShotBlenderContractRaw();
-    delete raw.shots[0]?.cameraSpec;
+    delete raw.shots[0]?.["cameraSpec"];
     const broken = await codeFilmRepository.createForUser(USER, {
       contract: raw,
       title: "缺机位",

@@ -155,10 +155,10 @@ export async function buildEpisodeDeliveryManifest(
   const fileSizeBytes = await fileSizeBytesOf(disk);
   const shots = film === null ? [] : await filmShotRepository.listByFilm(film.id);
   const durationSec = film === null ? null : effectiveDurationSecOf(film, shots);
-  const subtitleFile = await subtitleFileOf(film, base.subtitlePath);
+  const subtitleFile = await subtitleFileOf(film, base["subtitlePath"]);
 
   return {
-    coverUrl: coverUrlOf(base.coverUrl, shots),
+    coverUrl: coverUrlOf(base["coverUrl"], shots),
     durationSec,
     episodeId: episode.id,
     episodeNumber: episode.episodeNumber,
@@ -166,8 +166,8 @@ export async function buildEpisodeDeliveryManifest(
     filmPath,
     resolution: resolutionFor(film, sizeTable),
     subtitleFile,
-    synopsis: textOrEmpty(base.synopsis),
-    title: textOrEmpty(base.title),
+    synopsis: textOrEmpty(base["synopsis"]),
+    title: textOrEmpty(base["title"]),
   };
 }
 

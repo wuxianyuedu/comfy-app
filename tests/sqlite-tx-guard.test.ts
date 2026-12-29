@@ -16,8 +16,8 @@ const db = withSqliteTxGuard(drizzle(handle.proxy, { schema }));
 
 function rowCount(): number {
   const row: unknown = handle.sqlite.prepare("select count(*) as c from guard_t").get();
-  if (isRecord(row) && typeof row.c === "number") {
-    return row.c;
+  if (isRecord(row) && typeof row["c"] === "number") {
+    return row["c"];
   }
   throw new Error("guard_t 计数行缺失");
 }

@@ -82,7 +82,7 @@ export function parseStatusTarget(raw) {
   }
   const m = /^#?(?<number>\d{2,})$/.exec(t);
   if (m) {
-    return { kind: "pr", number: Number(m.groups?.number) };
+    return { kind: "pr", number: Number(m.groups?.["number"]) };
   }
   return { kind: "branch", name: t.replace(/^refs\/heads\//, "") };
 }

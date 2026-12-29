@@ -52,10 +52,10 @@ function isPointerEvent(value: unknown): value is React.PointerEvent<HTMLElement
     return false;
   }
   return (
-    typeof value.button === "number" &&
-    typeof value.pointerId === "number" &&
-    typeof value.clientX === "number" &&
-    typeof value.clientY === "number"
+    typeof value["button"] === "number" &&
+    typeof value["pointerId"] === "number" &&
+    typeof value["clientX"] === "number" &&
+    typeof value["clientY"] === "number"
   );
 }
 
@@ -198,8 +198,8 @@ describe("useDraggablePosition", () => {
     if (!isPlainRecord(parsed)) {
       throw new Error("storage 里的落点不是 JSON 对象");
     }
-    const right = parsed.right;
-    const bottom = parsed.bottom;
+    const right = parsed["right"];
+    const bottom = parsed["bottom"];
     if (typeof right !== "number" || typeof bottom !== "number") {
       throw new Error("storage 里的落点缺少数字的 right / bottom");
     }

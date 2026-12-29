@@ -131,7 +131,7 @@ export function gitRun(args, deps = {}) {
 export function resolveBaseRef(deps = {}) {
   const env = deps.env ?? process.env;
   /* ① PR 事件：平台给的目标分支 sha。 */
-  const target = String(env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim();
+  const target = String(env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim();
   if (target !== "") {
     return {
       ok: true,
@@ -246,7 +246,7 @@ export function changedFilesForBaseRef(ref, deps = {}, dots = "...") {
 export function reconcileSyntheticMergeFace(ref, deps = {}) {
   const env = deps.env ?? process.env;
   const baseRef = String(ref ?? "").trim();
-  const source = String(env.CNB_COMMIT ?? "").trim();
+  const source = String(env["CNB_COMMIT"] ?? "").trim();
   if (source === "") {
     /* 本地 / 手工触发时没有这个变量 ⇒ 无从对账（那边也没有合成提交）。 */
     return {

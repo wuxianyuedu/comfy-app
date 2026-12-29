@@ -1,12 +1,10 @@
 "use client";
-
 /**
  * `use-workshop-pipeline` 的两个挂载期 effect 拆分件（§12.13）。`useWorkshopBootstrapData` —— 首挂载三路拉取，作废守卫用 beginStaleRun（规范 16 §16.2.4.34）。
  * `useWorkshopTaskRecovery` —— 恢复失联任务：观察循环活在内存里，重挂载后没人再订阅那条 SSE，镜头会永远停在「生成中」；恢复前先查 task 表真值
  *（已终态直接回写 / 仍在跑重订阅等 done 帧 / 查无真值按失败收尾）。
  */
 import { useEffect, useRef } from "react";
-
 import { beginStaleRun } from "~/lib/stale-run";
 import {
   fetchApiChannels,
@@ -19,7 +17,6 @@ import { dtoToDraft, draftIsEmpty } from "~/lib/workshop/draft-store";
 import type { Shot, StyleRef } from "~/lib/workshop/types";
 import type { WorkshopDraft } from "~/lib/workshop/draft-store";
 import type { ApiChannelsView } from "~/lib/workshop/api-channel-shared";
-
 /** 只把补丁落到仍归属本任务的镜头上（期间重新发起的新任务不被旧快照覆盖）。 */
 function patchOwnedShot(
   shots: Array<Shot>,
@@ -36,7 +33,6 @@ function patchOwnedShot(
     return owned ? { ...item, ...patch } : item;
   });
 }
-
 export function useWorkshopBootstrapData(input: {
   setApiChannels: (channels: ApiChannelsView | null) => void;
   setStyles: (styles: Array<StyleRef>) => void;

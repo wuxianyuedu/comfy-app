@@ -103,14 +103,14 @@ export function gitSandboxEnv(extra: Record<string, string | undefined> = {}): N
  * `.gitconfig`）。已有的 `GIT_CONFIG_COUNT`（调用方注入的）**排在其后**保留：不覆盖、不丢；返回同一份 `env`。 */
 export function withSandboxGitConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const injected = sandboxGitConfig();
-  const base = Number.parseInt(env.GIT_CONFIG_COUNT ?? "0", 10) || 0;
+  const base = Number.parseInt(env["GIT_CONFIG_COUNT"] ?? "0", 10) || 0;
   let index = base;
   for (const [key, value] of Object.entries(injected)) {
     env[`GIT_CONFIG_KEY_${index}`] = key;
     env[`GIT_CONFIG_VALUE_${index}`] = value;
     index += 1;
   }
-  env.GIT_CONFIG_COUNT = String(index);
+  env["GIT_CONFIG_COUNT"] = String(index);
   return env;
 }
 

@@ -115,7 +115,7 @@ describe("execVideos · 部分失败只补失败镜头", () => {
     );
     expect(orchestrator.startFilm).toHaveBeenCalledWith("film-1", { skipCompose: true });
     expect(sleepMock).toHaveBeenCalledWith(4000);
-    expect(res.run?.videoAttempts.b).toBe(3);
+    expect(res.run?.videoAttempts["b"]).toBe(3);
   });
 
   it("前置条件错误一次判失败：写明原因与不会自动重试，仍保留影片认领", async () => {

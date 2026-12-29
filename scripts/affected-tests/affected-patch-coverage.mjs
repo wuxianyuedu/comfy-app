@@ -28,7 +28,7 @@
  * @returns {string[]} vitest 实参片段；开关不在场 ⇒ 空数组（行为与改动前逐字一致）
  */
 export function patchCoverageArgs(chunkId, attempt, env = process.env) {
-  if (env.COMFY_PATCH_COVERAGE !== "1") {
+  if (env["COMFY_PATCH_COVERAGE"] !== "1") {
     return [];
   }
   return [

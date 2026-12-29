@@ -55,11 +55,11 @@ export function readEnginesNode(pkg: unknown): string {
   if (!isRecord(pkg)) {
     throw new TypeError("package.json 不是对象");
   }
-  const engines = pkg.engines;
+  const engines = pkg["engines"];
   if (!isRecord(engines)) {
     throw new TypeError("package.json 里没有 engines");
   }
-  const node = engines.node;
+  const node = engines["node"];
   if (typeof node !== "string") {
     throw new TypeError("package.json 里没有 engines.node");
   }
@@ -172,8 +172,8 @@ export function candidatesInSource(text: string, constName: string): Array<strin
    * `? [...] : [...]` 的出现顺序**不假定**，按顺序收，与
    * `pythonCandidates("win32")` + `("linux")` 的拼接对账即可。 */
   return [...block.matchAll(/\[(?<material>[^\]]*)\]/g)]
-    .flatMap((m) => [...(m.groups?.material ?? "").matchAll(/"(?<name>[^"]+)"/g)])
-    .map((m) => m.groups?.name ?? "");
+    .flatMap((m) => [...(m.groups?.["material"] ?? "").matchAll(/"(?<name>[^"]+)"/g)])
+    .map((m) => m.groups?.["name"] ?? "");
 }
 
 /**
@@ -210,7 +210,7 @@ export async function firstStdoutMatch(
         return;
       }
       clearTimeout(timer);
-      resolve(m.groups?.value ?? "");
+      resolve(m.groups?.["value"] ?? "");
     });
     child.on("error", (error: Error) => {
       clearTimeout(timer);

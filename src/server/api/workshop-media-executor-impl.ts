@@ -183,7 +183,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
       }
       const status = mediaTaskStatusOf(row.status);
       const first = asRecord(isUnknownArray(row.resultImages) ? row.resultImages[0] : undefined);
-      const url = typeof first?.localPath === "string" ? first.localPath : undefined;
+      const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
       /* progress 是执行侧在写的 0–100 读数；0 视作「还没报」，不造数字。 */
       return {
         taskId,

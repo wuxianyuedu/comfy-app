@@ -49,8 +49,8 @@ function markersFor(stderrText: string): {
     /* 读数按 unknown 收窄（B5 清账）：两个标记缺席都当 false。 */
     const parsed: unknown = JSON.parse(out.stdout || "{}");
     return {
-      abandoned: isRecord(parsed) && parsed.abandoned === true,
-      crashed: isRecord(parsed) && parsed.crashed === true,
+      abandoned: isRecord(parsed) && parsed["abandoned"] === true,
+      crashed: isRecord(parsed) && parsed["crashed"] === true,
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

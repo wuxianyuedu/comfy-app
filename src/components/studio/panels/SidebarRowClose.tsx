@@ -26,7 +26,7 @@ export const SidebarRowClose = ({
   onClose,
 }: {
   className?: string;
-  group?: SidebarRowCloseGroup;
+  group?: SidebarRowCloseGroup | undefined;
   label: string;
   onClose: () => void;
 }) => {

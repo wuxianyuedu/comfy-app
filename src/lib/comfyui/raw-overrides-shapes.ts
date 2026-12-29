@@ -94,8 +94,8 @@ export type RawSubgraph = {
 /** 收集所有子图定义，按其 UUID（`sub.id`）作键。 */
 export function subgraphDefs(raw: JsonRecord): Map<string, RawSubgraph> {
   const out = new Map<string, RawSubgraph>();
-  const defs = raw.definitions;
-  const subs = isRecord(defs) ? defs.subgraphs : undefined;
+  const defs = raw["definitions"];
+  const subs = isRecord(defs) ? defs["subgraphs"] : undefined;
   const list: Array<unknown> = Array.isArray(subs)
     ? subs
     : subs !== null && subs !== undefined && typeof subs === "object"

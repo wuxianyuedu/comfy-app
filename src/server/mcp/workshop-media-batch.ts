@@ -31,8 +31,8 @@ export function selectBatchShots(
   shots: Array<Shot>,
   options: {
     kind: MediaBatchKind;
-    only?: MediaBatchFilter;
-    shotIds?: Array<string>;
+    only?: MediaBatchFilter | undefined;
+    shotIds?: Array<string> | undefined;
   },
 ): SelectBatchShotsResult {
   if (options.shotIds === undefined) {

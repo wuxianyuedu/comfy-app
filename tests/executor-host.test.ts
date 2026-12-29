@@ -240,8 +240,8 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
     expect(text).toMatch(/q2-scan hostShardQueued=0/);
     // ……且那行 inline 片的排队行在 host boot 前后一字未动（仍 QUEUED、没被 FAIL）。
     const row = readTaskRow(dbPath, rowId);
-    expect(row.status).toBe("QUEUED");
-    expect(row.claimedBy ?? null).toBeNull();
+    expect(row["status"]).toBe("QUEUED");
+    expect(row["claimedBy"] ?? null).toBeNull();
   }, 90_000);
 
   it("宿主 boot 注入 host 片 reaper 并取消 RUNNING 年龄门槛（重启后立即按 promptId 接管）", () => {
@@ -273,17 +273,17 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
       const row = db.prepare("SELECT * FROM renderNode WHERE id = ?").get("node-alpha") as
         | Record<string, unknown>
         | undefined;
-      expect(row?.name).toBe("节点甲");
-      expect(JSON.parse(String(row?.capabilities))).toMatchObject({
+      expect(row?.["name"]).toBe("节点甲");
+      expect(JSON.parse(String(row?.["capabilities"]))).toMatchObject({
         gpuCount: 2,
         models: ["sdxl"],
         vramMb: 24_000,
       });
-      expect(JSON.parse(String(row?.rates))).toMatchObject({
+      expect(JSON.parse(String(row?.["rates"]))).toMatchObject({
         apiCallsPerGeneration: 1,
         gpuSecondsPerImage: 12,
       });
-      expect(typeof row?.lastSeenAt).toBe("string");
+      expect(typeof row?.["lastSeenAt"]).toBe("string");
     } finally {
       db.close();
     }
@@ -348,10 +348,10 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
     expect(code, `stderr: ${stderr}\nlog:\n${text}`).toBe(0);
     expect(text).toContain("claim-dispatched taskId=host-job-1");
     const claimed = readTaskRow(dbPath, "host-job-1");
-    expect(claimed.status).toBe("RUNNING");
-    expect(claimed.claimedBy).toBe("host");
+    expect(claimed["status"]).toBe("RUNNING");
+    expect(claimed["claimedBy"]).toBe("host");
     // 领取跨片红线：同库的 inline 片排队行不被这条 tick 动到
-    expect(readTaskRow(dbPath, rowId).status).toBe("QUEUED");
+    expect(readTaskRow(dbPath, rowId)["status"]).toBe("QUEUED");
   }, 90_000);
 
   it("--claim-once 在骨架形态（显式 COMFY_EXECUTOR=inline）被拒 → exit 1（骨架没有可领取的运行时）", async () => {

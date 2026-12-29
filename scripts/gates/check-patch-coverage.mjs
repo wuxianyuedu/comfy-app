@@ -92,7 +92,7 @@ const COVERAGE_EXEMPT_MIN_REASON_CHARS = 12;
  */
 export function coverageExemptReason(line) {
   const m = /(?:\/\/|\/\*)\s*coverage-exempt\s*:\s*(?<reason>.*?)\s*(?:\*\/)?\s*$/.exec(line);
-  const raw = m?.groups?.reason;
+  const raw = m?.groups?.["reason"];
   if (raw === undefined) {
     return null;
   }
@@ -132,7 +132,7 @@ export function parseChangedLines(diffText) {
     }
     const hunk = /^@@ -\d+(?:,\d+)? \+(?<newStart>\d+)(?:,(?<count>\d+))? @@/.exec(rawLine);
     if (hunk) {
-      newLine = Number(hunk.groups?.newStart ?? 0);
+      newLine = Number(hunk.groups?.["newStart"] ?? 0);
       continue;
     }
     if (file === "") {

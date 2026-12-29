@@ -75,7 +75,7 @@ function readDbValues(): Array<string> {
     return db
       .prepare("SELECT v FROM t ORDER BY id")
       .all()
-      .map((row) => String(row.v));
+      .map((row) => String(row["v"]));
   } finally {
     db.close();
   }
@@ -101,8 +101,8 @@ describe("CAS 增量备份与恢复", () => {
     realCwd = process.cwd();
     root = fs.mkdtempSync(path.join(os.tmpdir(), "db-backup-cas-"));
     process.chdir(root);
-    savedGeneratedRoot = process.env.COMFYAPP_GENERATED_ROOT;
-    delete process.env.COMFYAPP_GENERATED_ROOT;
+    savedGeneratedRoot = process.env["COMFYAPP_GENERATED_ROOT"];
+    delete process.env["COMFYAPP_GENERATED_ROOT"];
     fs.mkdirSync(path.join(root, "data"), { recursive: true });
     fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"light"}');
   });
@@ -110,9 +110,9 @@ describe("CAS 增量备份与恢复", () => {
   afterEach(() => {
     process.chdir(realCwd);
     if (savedGeneratedRoot === undefined) {
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
     } else {
-      process.env.COMFYAPP_GENERATED_ROOT = savedGeneratedRoot;
+      process.env["COMFYAPP_GENERATED_ROOT"] = savedGeneratedRoot;
     }
     fs.rmSync(root, { recursive: true, force: true });
   });
@@ -339,7 +339,7 @@ describe("CAS 增量备份与恢复", () => {
 
   it("支持配置的共享存储根：备份缺失 blob，恢复到新机可读", () => {
     const sharedRoot = path.join(root, "shared-generated");
-    process.env.COMFYAPP_GENERATED_ROOT = sharedRoot;
+    process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
     const blob = putLiveBlobIn(sharedRoot, "custom-storage-blob");
     const sharedFile = path.join(sharedRoot, "objects", "sha256", blob.sha.slice(0, 2), blob.sha);
     expect(fs.existsSync(sharedFile)).toBe(true);

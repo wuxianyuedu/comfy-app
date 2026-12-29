@@ -90,7 +90,7 @@ export function applyLaunchCarrier(argv) {
     return 2;
   }
   /* 下游只认这一份载体（清单那一跳与归因建议同读它），所以把 stdin 归一进环境变量。 */
-  process.env.COMFY_AFFECTED_CHANGED = paths.join("\n");
+  process.env["COMFY_AFFECTED_CHANGED"] = paths.join("\n");
   process.stderr.write(
     `[affected-launch] 改动面自 stdin：${paths.length} 条（已归一进 COMFY_AFFECTED_CHANGED）\n`,
   );

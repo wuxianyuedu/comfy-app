@@ -95,10 +95,10 @@ describe("taskType 归一口径（ISSUE #4472）", () => {
     /* fl2v 是已退役码：两条入口都必须归一到 FLF2V，而不是一边原始串一边规范码。 */
     expect(fromLocal.taskType).toBe("FLF2V");
     expect(fromPaste.taskType).toBe("FLF2V");
-    const localRow = tdb.$tables.workflowTemplates.find((r) => r.id === fromLocal.id);
-    const pasteRow = tdb.$tables.workflowTemplates.find((r) => r.id === fromPaste.id);
-    expect(localRow?.taskType).toBe("FLF2V");
-    expect(pasteRow?.taskType).toBe("FLF2V");
+    const localRow = tdb.$tables.workflowTemplates.find((r) => r["id"] === fromLocal.id);
+    const pasteRow = tdb.$tables.workflowTemplates.find((r) => r["id"] === fromPaste.id);
+    expect(localRow?.["taskType"]).toBe("FLF2V");
+    expect(pasteRow?.["taskType"]).toBe("FLF2V");
   });
 
   it("两条入口都放行未知自定义码（归一不吞自定义类型）", async () => {
@@ -143,8 +143,8 @@ describe("positions 整体替换的形状防线（ISSUE #4473）", () => {
 
     await caller.update({ id, positions: { "4": "x" } });
 
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
-    expect(row?.positions).toEqual(SAVED);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === id);
+    expect(row?.["positions"]).toEqual(SAVED);
   });
 
   it("合法形状走整体替换：照常覆盖", async () => {
@@ -153,8 +153,8 @@ describe("positions 整体替换的形状防线（ISSUE #4473）", () => {
 
     await caller.update({ id, positions: { "1": [99, 99] } });
 
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
-    expect(row?.positions).toEqual({ "1": [99, 99] });
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === id);
+    expect(row?.["positions"]).toEqual({ "1": [99, 99] });
   });
 
   it("合并路径的垃圾来源仍按「保留现有」处理（回归）", async () => {
@@ -163,8 +163,8 @@ describe("positions 整体替换的形状防线（ISSUE #4473）", () => {
 
     await caller.update({ id, positions: { "4": "x" }, mergePositions: true });
 
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
-    expect(row?.positions).toEqual(SAVED);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === id);
+    expect(row?.["positions"]).toEqual(SAVED);
   });
 });
 
@@ -200,8 +200,8 @@ describe("「标签 × 模式」占用唯一性（ISSUE #4474）", () => {
     expect(env.message).toContain("z-image");
     expect(env.message).toContain("占用者A");
     /* 绑定没有落库：B 名下仍无标签 */
-    const b = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-b");
-    expect(b?.modelTags).toEqual([]);
+    const b = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-b");
+    expect(b?.["modelTags"]).toEqual([]);
   });
 
   it("查重与落库同事务：占用查询拿到事务执行者（#4474 接线）", async () => {
@@ -226,9 +226,9 @@ describe("「标签 × 模式」占用唯一性（ISSUE #4474）", () => {
     );
 
     expect(env.code).toBe("CONFLICT");
-    const b = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-b");
-    expect(b?.name).toBe("后来者B");
-    expect(b?.modelTags).toEqual([]);
+    const b = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-b");
+    expect(b?.["name"]).toBe("后来者B");
+    expect(b?.["modelTags"]).toEqual([]);
   });
 
   it("不冲突的绑定照常落库（B 抢 A 未占用的模式）", async () => {
@@ -238,8 +238,8 @@ describe("「标签 × 模式」占用唯一性（ISSUE #4474）", () => {
     /* A 只占文生图；B 声明图生图 → 不撞，绑定成功 */
     await caller.update({ id: "wf-b", modelTags: ["z-image"], modes: ["I2I"] });
 
-    const b = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-b");
-    expect(b?.modelTags).toEqual([{ id: "tag-z-image", name: "z-image", userId: USER }]);
+    const b = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-b");
+    expect(b?.["modelTags"]).toEqual([{ id: "tag-z-image", name: "z-image", userId: USER }]);
   });
 });
 

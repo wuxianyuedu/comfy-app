@@ -249,7 +249,7 @@ describe("跨平台动作的实现契约", () => {
       // 只允许 node: 内建与相对路径（本仓库模块）—— 门禁要在「装好依赖之前」
       // 也能跑，引第三方包会让它在干净检出上直接失败。
       for (const m of text.matchAll(/from\s+"(?<spec>[^"]+)"/g)) {
-        const spec = m.groups?.spec ?? "";
+        const spec = m.groups?.["spec"] ?? "";
         expect(
           spec.startsWith("node:") || spec.startsWith("./") || spec.startsWith("../"),
           `${rel} 引入了非内建依赖：${spec}`,
@@ -285,14 +285,14 @@ describe("跨平台动作的实现契约", () => {
       fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"),
     );
     const scripts: Record<string, string> = {};
-    if (isRecord(pkgRaw) && isRecord(pkgRaw.scripts)) {
-      for (const [key, value] of Object.entries(pkgRaw.scripts)) {
+    if (isRecord(pkgRaw) && isRecord(pkgRaw["scripts"])) {
+      for (const [key, value] of Object.entries(pkgRaw["scripts"])) {
         if (typeof value === "string") {
           scripts[key] = value;
         }
       }
     }
-    expect(scripts.lint, "package.json 的 lint 必须委托给 lint:oxlint").toBe(
+    expect(scripts["lint"], "package.json 的 lint 必须委托给 lint:oxlint").toBe(
       "pnpm run lint:oxlint",
     );
     expect(

@@ -79,7 +79,7 @@ function pipelineEnv(text: string): Record<string, string> {
     if (/^ {4}[A-Za-z_][A-Za-z0-9_]*:/.test(line)) {
       const m = /^ {4}(?<key>[A-Za-z_][A-Za-z0-9_]*):[ \t]*(?<value>.*)$/.exec(line);
       if (m) {
-        out[m.groups?.key ?? ""] = unquote(m.groups?.value ?? "");
+        out[m.groups?.["key"] ?? ""] = unquote(m.groups?.["value"] ?? "");
       }
       continue;
     }

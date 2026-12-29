@@ -323,9 +323,9 @@ function isPkgJson(value: unknown): value is {
 } {
   return (
     isRecord(value) &&
-    typeof value.name === "string" &&
-    typeof value.version === "string" &&
-    (value.bin === undefined || isStringRecord(value.bin))
+    typeof value["name"] === "string" &&
+    typeof value["version"] === "string" &&
+    (value["bin"] === undefined || isStringRecord(value["bin"]))
   );
 }
 
@@ -357,10 +357,10 @@ describe("scripts/lib/package-bin-entry.mjs — 按垫片名字解析（#2572）
      * 仍判「两份是不是两份」，而单子要的就是那一格）。 */
     expect(a.pkg.version, "两份编译器报同一个版本 —— 混成一份了").not.toBe(b.pkg.version);
     expect(a.pkg.name, "两份编译器申报同一个包名 —— 混成一份了").not.toBe(b.pkg.name);
-    expect(a.pkg.bin?.tsc, "`.bin/tsc` 那份包的 bin 里没有 tsc 键").toBeTruthy();
-    expect(b.pkg.bin?.tsc6, "`.bin/tsc6` 那份包的 bin 里没有 tsc6 键").toBeTruthy();
-    expect(a.pkg.bin?.tsc6 ?? null, "两份的键撞了：tsc 那份也有 tsc6").toBeNull();
-    expect(b.pkg.bin?.tsc ?? null, "两份的键撞了：tsc6 那份也有 tsc").toBeNull();
+    expect(a.pkg.bin?.["tsc"], "`.bin/tsc` 那份包的 bin 里没有 tsc 键").toBeTruthy();
+    expect(b.pkg.bin?.["tsc6"], "`.bin/tsc6` 那份包的 bin 里没有 tsc6 键").toBeTruthy();
+    expect(a.pkg.bin?.["tsc6"] ?? null, "两份的键撞了：tsc 那份也有 tsc6").toBeNull();
+    expect(b.pkg.bin?.["tsc"] ?? null, "两份的键撞了：tsc6 那份也有 tsc").toBeNull();
     /* 入口路径与包自己申报的那条一致（垫片没指到别处去）。 */
     /* SAFETY: 类型断言已复核 */
     for (const [name, entry] of [

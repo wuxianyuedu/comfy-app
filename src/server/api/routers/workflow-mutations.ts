@@ -82,9 +82,9 @@ type CreateResult = {
   name: string;
   paramMap: unknown;
   source?: "cloud" | "disk";
-  sourcePath?: string | null;
+  sourcePath?: string | null | undefined;
   taskType: string;
-  warnings?: Array<string>;
+  warnings?: Array<string> | undefined;
 };
 
 /** 本地导入结果对象的唯一形状（existing 早返回与新建两条出口共用，避免重复分支）。 */

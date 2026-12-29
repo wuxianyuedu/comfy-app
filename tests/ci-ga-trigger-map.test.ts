@@ -352,7 +352,7 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
       const jobs = topLevelBlock(read(`.github/workflows/${t.workflow}`), "jobs");
       expect(jobs, `${t.workflow} 没有 \`jobs:\` 顶层块`).toBeTruthy();
       const jobNames = [...String(jobs).matchAll(/^ {2}(?<job>[A-Za-z0-9_-]+):$/gm)].map(
-        (m) => m.groups?.job ?? "",
+        (m) => m.groups?.["job"] ?? "",
       );
       expect(jobNames.length, `${t.workflow}：一个 job 都没有`).toBeGreaterThan(0);
       /* 每个 job 的块：从它的键行到下一个 2 空格键行。 */
@@ -369,7 +369,7 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
         const block = lines.slice(start, end).join("\n");
         expect(block, `${t.workflow} 的 job \`${job}\` 缺 runs-on`).toMatch(/^ {4}runs-on: /m);
         const stepHeads = [...block.matchAll(/^ {6}- name: (?<name>.*)$/gm)].map((m) =>
-          (m.groups?.name ?? "").trim(),
+          (m.groups?.["name"] ?? "").trim(),
         );
         expect(
           stepHeads.length,
@@ -425,7 +425,7 @@ describe("与 .cnb.yml 的闭环：触发口双向登记（#3504）", () => {
       ...NON_DISPATCH_LANES,
     ]);
     const lanes = [...CNB.matchAll(/^ {2}(?<lane>[A-Za-z0-9_]*trigger[A-Za-z0-9_]*):\s*$/gm)].map(
-      (m) => m.groups?.lane ?? "",
+      (m) => m.groups?.["lane"] ?? "",
     );
     const unregistered = lanes.filter((lane) => !registered.has(lane));
     expect(
@@ -458,7 +458,7 @@ describe("GA workflow 的 runner 一律显式钉版、不跟浮动标签（#4297
     for (const file of allWorkflows) {
       const text = read(`.github/workflows/${file}`);
       for (const m of text.matchAll(/^ {4}runs-on:\s*(?<label>\S+)\s*$/gm)) {
-        const label = m.groups?.label ?? "";
+        const label = m.groups?.["label"] ?? "";
         if (!/^(?:ubuntu-\d+\.\d+|windows-\d{4})$/.test(label)) {
           offenders.push(`${file}: ${label}`);
         }

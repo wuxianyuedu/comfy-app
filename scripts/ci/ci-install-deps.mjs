@@ -164,7 +164,7 @@ export function changedFiles(run) {
 
 /** PR 的目标分支（`CNB_PULL_REQUEST_TARGET_BRANCH` 由平台注入；缺省 `master`）。 */
 function targetBranch() {
-  const raw = process.env.CNB_PULL_REQUEST_TARGET_BRANCH;
+  const raw = process.env["CNB_PULL_REQUEST_TARGET_BRANCH"];
   return raw === undefined || raw.trim() === "" ? "master" : raw.trim();
 }
 
@@ -533,7 +533,7 @@ export function ensurePnpmOnPath({
   publish = (dir) => shimPnpm(dir, { platform }),
 } = {}) {
   const sep = platform === "win32" ? ";" : ":";
-  const pathValue = String(env.PATH ?? env.Path ?? "");
+  const pathValue = String(env["PATH"] ?? env["Path"] ?? "");
   const consulted = [];
   /**
    * 与 `probeCommand` 同口径：退 0 且打出了版本号才算「起得来」。
@@ -583,8 +583,8 @@ export function ensurePnpmOnPath({
 
   /* 2. 已知落点。顺序有意义：corepack 那一条是这台机当前真正在用的形态（版本由
    *    package.json 钉死），pnpm 自己的落地目录是独立安装那一形。 */
-  const localAppData = String(env.LOCALAPPDATA ?? "");
-  const home = String(env.USERPROFILE ?? env.HOME ?? "");
+  const localAppData = String(env["LOCALAPPDATA"] ?? "");
+  const home = String(env["USERPROFILE"] ?? env["HOME"] ?? "");
   const stores =
     platform === "win32"
       ? [
@@ -634,13 +634,13 @@ export function ensurePnpmOnPath({
           continue;
         }
         const dir = path.dirname(candidate);
-        env.PATH = [dir, pathValue].filter(Boolean).join(sep);
+        env["PATH"] = [dir, pathValue].filter(Boolean).join(sep);
         /* 进程全局也必须一起改（ISSUE #2281 第二轮，已在平台那一跑上实测复现）：
          * `runPnpmSync` 默认 `env = process.env`。只改注入的那份 env 时，本函数的
          * `-v` 过了、紧接着的 `pnpm install` 仍报 `pnpm not found on PATH` ——
          * 判据看得见、安装看不见，正是这一族最贵的形状。 */
         if (env !== process.env) {
-          process.env.PATH = env.PATH;
+          process.env["PATH"] = env["PATH"];
         }
         /* 还差最后一步：把按**名字**找的那条路也接上（见 `shimPnpm` 的注释）。
          * 本进程的形态判据每次都会按当前 `PATH` 重新解析（`whichCommand` 不再做

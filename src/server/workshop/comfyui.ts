@@ -48,7 +48,7 @@ export async function resolveComfyBase(): Promise<string> {
   if (resolvedBase !== null) {
     return resolvedBase;
   }
-  const raw = process.env.COMFYUI_BASE ?? comfyUiBaseUrl(COMFYUI_DEFAULT_PORT);
+  const raw = process.env["COMFYUI_BASE"] ?? comfyUiBaseUrl(COMFYUI_DEFAULT_PORT);
   let host: string;
   let port: number;
   try {
@@ -91,7 +91,7 @@ export async function uploadComfyImage(buffer: Buffer, filename: string): Promis
       throw new Error(`ComfyUI 上传失败 (${res.status}): ${await res.text().catch(() => "")}`);
     }
     const raw: unknown = await res.json();
-    const name = asRecord(raw)?.name;
+    const name = asRecord(raw)?.["name"];
     if (typeof name !== "string" || name === "") {
       throw new Error("ComfyUI 上传未返回文件名");
     }

@@ -187,7 +187,7 @@ function parseDocModel(raw: unknown, providerSlug: string): BuiltinModelSeed | n
   if (!isRecord(raw)) {
     return null;
   }
-  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  const name = typeof raw["name"] === "string" ? raw["name"].trim() : "";
   if (name === "") {
     return null;
   }
@@ -220,14 +220,14 @@ function parseDocProvider(raw: unknown): BuiltinProviderSeed | null {
   if (!isRecord(raw)) {
     return null;
   }
-  const slug = typeof raw.slug === "string" ? raw.slug.trim() : "";
-  const name = typeof raw.name === "string" ? raw.name.trim() : "";
-  const baseUrl = typeof raw.baseUrl === "string" ? raw.baseUrl.trim() : "";
+  const slug = typeof raw["slug"] === "string" ? raw["slug"].trim() : "";
+  const name = typeof raw["name"] === "string" ? raw["name"].trim() : "";
+  const baseUrl = typeof raw["baseUrl"] === "string" ? raw["baseUrl"].trim() : "";
   const patch = pickKeys(raw, PROVIDER_PATCH_KEYS);
   if (slug === "" || name === "" || baseUrl === "") {
     return null;
   }
-  const models = (Array.isArray(raw.models) ? raw.models : [])
+  const models = (Array.isArray(raw["models"]) ? raw["models"] : [])
     .map((model) => parseDocModel(model, slug))
     .filter((model): model is BuiltinModelSeed => model !== null);
   if (models.length === 0) {
@@ -238,8 +238,8 @@ function parseDocProvider(raw: unknown): BuiltinProviderSeed | null {
     name,
     baseUrl,
     apiFormat:
-      typeof patch.apiFormat === "string" && isLlmApiFormat(patch.apiFormat)
-        ? patch.apiFormat
+      typeof patch["apiFormat"] === "string" && isLlmApiFormat(patch["apiFormat"])
+        ? patch["apiFormat"]
         : "chat-completions",
     models,
   };
@@ -253,10 +253,10 @@ function parseDocProvider(raw: unknown): BuiltinProviderSeed | null {
  * 漂移，而漂移的表现是「界面上保存的东西重启后少了半截」。
  */
 export function parseBuiltinProvidersDoc(raw: unknown): Array<BuiltinProviderSeed> {
-  if (!isRecord(raw) || !Array.isArray(raw.providers)) {
+  if (!isRecord(raw) || !Array.isArray(raw["providers"])) {
     return [];
   }
-  return raw.providers
+  return raw["providers"]
     .map((provider) => parseDocProvider(provider))
     .filter((provider): provider is BuiltinProviderSeed => provider !== null);
 }

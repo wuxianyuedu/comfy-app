@@ -74,7 +74,7 @@ describe("工作流库 IO 预览页签（ISSUE #3632）", () => {
     if (!isPlainRecord(steps)) {
       throw new Error("steps 条目不是对象");
     }
-    expect(steps.modeOverrides).toEqual({ t2i: { required: true } });
+    expect(steps["modeOverrides"]).toEqual({ t2i: { required: true } });
     /* 落库底稿里没有富化字段：type / label / defaultValue 没被写回。 */
     expect(steps).not.toHaveProperty("type");
     expect(steps).not.toHaveProperty("defaultValue");
@@ -316,17 +316,17 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
       if (!isPlainRecord(entry)) {
         throw new Error("trigger 条目不是对象");
       }
-      const overrides: unknown = entry.modeOverrides;
+      const overrides: unknown = entry["modeOverrides"];
       expect(isPlainRecord(overrides)).toBe(true);
       if (!isPlainRecord(overrides)) {
         throw new Error("modeOverrides 不是对象");
       }
-      const t2i: unknown = overrides.t2i;
+      const t2i: unknown = overrides["t2i"];
       expect(isPlainRecord(t2i)).toBe(true);
       if (!isPlainRecord(t2i)) {
         throw new Error("t2i 覆盖不是对象");
       }
-      expect(t2i.defaultValue).toBe("abc");
+      expect(t2i["defaultValue"]).toBe("abc");
     } finally {
       vi.useRealTimers();
     }
@@ -409,17 +409,17 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
       if (!isPlainRecord(entry)) {
         throw new Error("trigger 条目不是对象");
       }
-      const overrides: unknown = entry.modeOverrides;
+      const overrides: unknown = entry["modeOverrides"];
       expect(isPlainRecord(overrides)).toBe(true);
       if (!isPlainRecord(overrides)) {
         throw new Error("modeOverrides 不是对象");
       }
-      const t2i: unknown = overrides.t2i;
+      const t2i: unknown = overrides["t2i"];
       expect(isPlainRecord(t2i)).toBe(true);
       if (!isPlainRecord(t2i)) {
         throw new Error("t2i 覆盖不是对象");
       }
-      expect(t2i.defaultValue).toBe("xyz");
+      expect(t2i["defaultValue"]).toBe("xyz");
     } finally {
       vi.useRealTimers();
     }

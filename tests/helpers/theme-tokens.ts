@@ -18,8 +18,8 @@ function isPostcssPluginFactory(value: unknown): value is () => postcss.Accepted
 }
 /* CJS / ESM 两种互操作形态都接：有 .default 用 default，否则模块本身就是工厂。 */
 const twRecord = isRecord(twModule) ? twModule : {};
-const tailwind: () => postcss.AcceptedPlugin = isPostcssPluginFactory(twRecord.default)
-  ? twRecord.default
+const tailwind: () => postcss.AcceptedPlugin = isPostcssPluginFactory(twRecord["default"])
+  ? twRecord["default"]
   : isPostcssPluginFactory(twModule)
     ? twModule
     : () => {

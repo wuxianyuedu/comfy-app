@@ -9,9 +9,7 @@
  *      `base-check` 报的 `current-green` 被译成 `unchecked` 而不是「基线也绿」。
  */
 import path from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import {
   lintArgvOf,
   resolveLintInvocation,
@@ -143,9 +141,10 @@ describe("runCurrent：退出码与「没跑起来」分两格", () => {
     } = {};
     runCurrent(invocation, {
       run: (_command, _args, options) => {
-        seen.maxBuffer = typeof options.maxBuffer === "number" ? options.maxBuffer : undefined;
-        seen.stdio = options.stdio;
-        seen.timeout = typeof options.timeout === "number" ? options.timeout : undefined;
+        seen.maxBuffer =
+          typeof options["maxBuffer"] === "number" ? options["maxBuffer"] : undefined;
+        seen.stdio = options["stdio"];
+        seen.timeout = typeof options["timeout"] === "number" ? options["timeout"] : undefined;
         return spawnReading({});
       },
     });

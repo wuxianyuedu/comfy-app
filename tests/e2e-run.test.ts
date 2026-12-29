@@ -680,7 +680,7 @@ describe("全量 e2e 的自证账（ISSUE #1282 立「每天首次」→ 钩子�
 describe("接线在位（§13.5.12：判据要有人跑）", () => {
   it("`pnpm test:e2e` 真的走这条通道（否则记账这一步没有执行者）", () => {
     const parsed: unknown = JSON.parse(readText("package.json"));
-    const scripts = isRecord(parsed) && isRecord(parsed.scripts) ? parsed.scripts : undefined;
+    const scripts = isRecord(parsed) && isRecord(parsed["scripts"]) ? parsed["scripts"] : undefined;
     /* 按**入口**判而不是按命令长得像什么：`playwright test` 与
      * `node scripts/e2e/e2e-run.mjs` 都能跑出同样的用例，只有后者会记账 ——
      * 而「账上有没有日期」正是这一档存在的全部意义。 */
@@ -693,7 +693,7 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
     // ——「把这一步静音」正是这一族要拦的动作（§13.5.8）。
     const steps = [
       ...readText(".githooks/pre-commit").matchAll(/^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm),
-    ].map((m) => ({ label: m.groups?.label ?? "", cmd: m.groups?.cmd ?? "" }));
+    ].map((m) => ({ label: m.groups?.["label"] ?? "", cmd: m.groups?.["cmd"] ?? "" }));
     const hit = steps.find((s) => s.cmd.includes("scripts/freshness/freshness-gate.mjs"));
     expect(hit?.cmd).toBe("node scripts/freshness/freshness-gate.mjs");
     // 标签要能让人从这一行读出「判的是哪几档」—— 只写其中一档时，
@@ -708,7 +708,7 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
     /* 索引值用运行时守卫收窄，不走 `as` 断言（B5 清账）。 */
     const entry: unknown = live[TRACK.key];
     const rec: Record<string, unknown> | undefined = isRecord(entry) ? entry : undefined;
-    expect(String(rec?.trackedBy)).toBe("e2e");
+    expect(String(rec?.["trackedBy"])).toBe("e2e");
   });
 
   it("仓库里这条账能通过自己的判决（改完脚本后别让它自己红）", () => {

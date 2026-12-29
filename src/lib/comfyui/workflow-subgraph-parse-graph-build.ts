@@ -103,17 +103,17 @@ function collectProxyAuthorLabels(
     if (!pin) {
       continue;
     }
-    const authorLabel = typeof pin.label === "string" ? pin.label.trim() : "";
+    const authorLabel = typeof pin["label"] === "string" ? pin["label"].trim() : "";
     if (!authorLabel) {
       continue;
     }
-    const linkIds = Array.isArray(pin.linkIds)
-      ? pin.linkIds
-      : Array.isArray(pin.links)
-        ? pin.links
-        : pin.link === undefined
+    const linkIds = Array.isArray(pin["linkIds"])
+      ? pin["linkIds"]
+      : Array.isArray(pin["links"])
+        ? pin["links"]
+        : pin["link"] === undefined
           ? []
-          : [pin.link];
+          : [pin["link"]];
     for (const lid of linkIds) {
       const lk = linkById[Number(lid)];
       /* 只在「源端是外层 wrapper 的哨兵边」上回收作者名。 */

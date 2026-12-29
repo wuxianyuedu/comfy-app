@@ -12,7 +12,6 @@
  */
 import { jsonEquals } from "~/lib/production/json-equals";
 import { clampText } from "~/lib/text-clamp";
-
 /** 同名工作流的可比快照（取自存库列；不要求完整，缺字段按缺省处理）。 */
 export type LocalWorkflowSnapshot = {
   defaultMode?: unknown;
@@ -23,7 +22,6 @@ export type LocalWorkflowSnapshot = {
   taskType?: unknown;
   workflowIO?: unknown;
 };
-
 export type WorkflowDiffCategory =
   | "taskType"
   | "modes"
@@ -137,16 +135,16 @@ function ioEntries(value: unknown): Map<string, IoEntry> {
 }
 
 function ioDirection(entry: IoEntry): string {
-  return asString(entry.direction);
+  return asString(entry["direction"]);
 }
 
 function ioKind(entry: IoEntry): string {
-  return asString(entry.kind);
+  return asString(entry["kind"]);
 }
 
 function ioNodeBinding(entry: IoEntry): string {
-  const nodeId = asString(entry.nodeId);
-  const classType = asString(entry.classType);
+  const nodeId = asString(entry["nodeId"]);
+  const classType = asString(entry["classType"]);
   return classType === "" ? nodeId : `${nodeId}@${classType}`;
 }
 
@@ -172,13 +170,15 @@ function ioEntryChanges(left: IoEntry, right: IoEntry): Array<string> {
       fields.push(`${field}: ${readable(left[field])} → ${readable(right[field])}`);
     }
   }
-  if (!jsonEquals(left.defaultValue, right.defaultValue)) {
-    fields.push(`defaultValue: ${readable(left.defaultValue)} → ${readable(right.defaultValue)}`);
+  if (!jsonEquals(left["defaultValue"], right["defaultValue"])) {
+    fields.push(
+      `defaultValue: ${readable(left["defaultValue"])} → ${readable(right["defaultValue"])}`,
+    );
   }
-  if (!jsonEquals(left.modeOverrides, right.modeOverrides)) {
+  if (!jsonEquals(left["modeOverrides"], right["modeOverrides"])) {
     fields.push("modeOverrides 不同");
   }
-  if (!jsonEquals(left.options, right.options)) {
+  if (!jsonEquals(left["options"], right["options"])) {
     fields.push("options 不同");
   }
   return fields;
@@ -231,7 +231,7 @@ function readableIo(entry: IoEntry): string {
   const dir = ioDirection(entry);
   const kind = ioKind(entry);
   const bind = ioNodeBinding(entry);
-  const label = asString(entry.label);
+  const label = asString(entry["label"]);
   return `${dir}${kind ? `/${kind}` : ""} ${bind}${label ? ` ${label}` : ""}`.trim();
 }
 
@@ -239,7 +239,7 @@ function rawSummary(value: unknown): { classes: Map<string, number>; nodeCount: 
   const classes = new Map<string, number>();
   let nodeCount = 0;
   const rec = asRecord(value);
-  const nodes = rec?.nodes;
+  const nodes = rec?.["nodes"];
   if (Array.isArray(nodes)) {
     nodeCount = nodes.length;
     for (const node of nodes) {
@@ -247,7 +247,7 @@ function rawSummary(value: unknown): { classes: Map<string, number>; nodeCount: 
       if (n === null) {
         continue;
       }
-      const cls = asString(n.type ?? n.class_type);
+      const cls = asString(n["type"] ?? n["class_type"]);
       if (cls === "") {
         continue;
       }

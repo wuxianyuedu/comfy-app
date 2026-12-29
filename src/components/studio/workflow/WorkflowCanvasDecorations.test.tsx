@@ -2,7 +2,6 @@
 // `<CanvasGrid>` 把细网格线的淡出阈值当成了整张网格层的关闭阈值（`zoom <= 0.3` 直接返回 null），
 // 连承载底色的 `bgColor` 一起消失。「底色在不在」是用户判断画布有没有渲染出来的唯一直观凭据。
 // 用例钉三件事：极限缩放下底色仍渲染；细线该淡出就淡出；主动关网格只关格子不关底色。
-
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { ReactFlowProvider } from "@xyflow/react";
@@ -97,7 +96,8 @@ describe("网格线颜色出口", () => {
         return (
           svg
             .getAttribute("style")
-            ?.match(/--xy-background-pattern-color-props:\s*(?<color>[^;]+);/)?.groups?.color ?? ""
+            ?.match(/--xy-background-pattern-color-props:\s*(?<color>[^;]+);/)?.groups?.["color"] ??
+          ""
         );
       }
     }

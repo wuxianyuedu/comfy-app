@@ -64,7 +64,7 @@ export const AssetDetailParamsPanel = ({
   });
   /* 结构化参考配方随 `asset.params.referenceRecipe` 入库：形状不合法就
    * 当没有，不让外部 JSON 把详情面板带崩。 */
-  const rawRecipe = isPlainRecord(params) ? params.referenceRecipe : undefined;
+  const rawRecipe = isPlainRecord(params) ? params["referenceRecipe"] : undefined;
   const recipe: ReferenceRecipe | null = isReferenceRecipe(rawRecipe) ? rawRecipe : null;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">

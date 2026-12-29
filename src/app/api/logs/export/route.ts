@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const content = typeof body.content === "string" ? body.content : "";
+    const content = typeof body["content"] === "string" ? body["content"] : "";
     if (content.length === 0) {
       return NextResponse.json({ ok: false, error: "empty" }, { status: 400 });
     }
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
         { status: 413 },
       );
     }
-    const rawLabel = typeof body.label === "string" ? body.label : "all";
+    const rawLabel = typeof body["label"] === "string" ? body["label"] : "all";
     const label = ALLOWED_LABELS.has(rawLabel) ? rawLabel : "all";
 
     /* 异步（ISSUE #2193 复算时抓出来的第六处 —— 立案那份 grep 只点了

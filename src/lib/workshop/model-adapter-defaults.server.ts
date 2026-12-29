@@ -38,10 +38,10 @@ const bundled = parseModelAdapterDefaults(bundledModelAdapterDefaults);
  */
 export function parseModelAdapterDefaults(raw: unknown): Record<string, RemoteModelAdaptersDoc> {
   const out: Record<string, RemoteModelAdaptersDoc> = {};
-  if (!isRecord(raw) || !isRecord(raw.models)) {
+  if (!isRecord(raw) || !isRecord(raw["models"])) {
     return out;
   }
-  for (const [name, value] of Object.entries(raw.models)) {
+  for (const [name, value] of Object.entries(raw["models"])) {
     const doc = parseRemoteModelAdaptersDoc(value);
     if (doc.adapters.length === 0) {
       continue;

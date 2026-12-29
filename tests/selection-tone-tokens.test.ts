@@ -53,7 +53,7 @@ function token(t: ThemeTokens, name: string): string {
 function channels(value: string): Array<number> {
   const m = /^#(?<hex>[0-9a-f]{6})$/i.exec(value.trim());
   expect(m, `期望 6 位 hex，实际是 ${JSON.stringify(value)}`).not.toBeNull();
-  const n = Number.parseInt(m?.groups?.hex ?? "", 16);
+  const n = Number.parseInt(m?.groups?.["hex"] ?? "", 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -78,8 +78,8 @@ function resolveColorMix(value: string): string {
     m,
     `--color-selection-tone 的声明形态变了（本用例按 color-mix 解析）：${value}`,
   ).not.toBeNull();
-  const ratio = Number(m?.groups?.p ?? "0") / 100;
-  return toHex(mix(m?.groups?.a ?? "#000000", m?.groups?.b ?? "#000000", ratio));
+  const ratio = Number(m?.groups?.["p"] ?? "0") / 100;
+  return toHex(mix(m?.groups?.["a"] ?? "#000000", m?.groups?.["b"] ?? "#000000", ratio));
 }
 
 describe("选中调底只是一点点（ISSUE #5454）", () => {

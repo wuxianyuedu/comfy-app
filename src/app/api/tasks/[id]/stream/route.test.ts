@@ -9,7 +9,6 @@
  */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
 
 const {
@@ -32,7 +31,6 @@ const {
   readAllLogs: vi.fn<(taskId: string) => Promise<Array<Record<string, unknown>>>>(),
   getLogs: vi.fn<(taskId: string) => Array<Record<string, unknown>>>(),
 }));
-
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: () => requireRequestUser(),
 }));
@@ -49,7 +47,6 @@ vi.mock("~/lib/core/repository", () => ({
 /* 这几个只被「放行之后」的轮询/回放用到；隔离掉，免得把执行链模块拖进单测。 */
 vi.mock("~/lib/comfyui/enqueue", () => ({ getLogs: (taskId: string) => getLogs(taskId) }));
 vi.mock("~/lib/comfyui/validation", () => ({ parseValidationErrors: vi.fn(() => null) }));
-
 function req(id: string): NextRequest {
   return new NextRequest(`http://127.0.0.1:3000/api/tasks/${id}/stream`);
 }
@@ -98,7 +95,7 @@ async function collectFrames(res: Response, sink: Array<Frame>): Promise<void> {
 
 /** 从一帧里取日志行的 msg（形状不对给空串——断言自会失败）。 */
 function msgOf(frame: Frame): string {
-  const entry: unknown = frame.entry;
+  const entry: unknown = frame["entry"];
   if (
     typeof entry === "object" &&
     entry !== null &&
@@ -183,7 +180,7 @@ describe("GET /api/tasks/[id]/stream 的日志增量契约（#4605）", () => {
     // 第一拍轮询：只发游标（seq 1）之后的 m2——m1 不重发。
     await vi.advanceTimersByTimeAsync(3000);
     await untilFrames(sink, 3);
-    const logMsgs = sink.filter((f) => f.type === "log").map((f) => msgOf(f));
+    const logMsgs = sink.filter((f) => f["type"] === "log").map((f) => msgOf(f));
     expect(logMsgs).toEqual(["m1", "m2"]);
     // delegate 会把可选的 limit 一起透传（undefined = 实现里的缺省 500）。
     expect(readLogsSince).toHaveBeenCalledWith("t-1", 1, undefined);
@@ -215,7 +212,7 @@ describe("GET /api/tasks/[id]/stream 的日志增量契约（#4605）", () => {
     void collectFrames(res, sink);
 
     await untilFrames(sink, 2);
-    const logMsgs = sink.filter((f) => f.type === "log").map((f) => msgOf(f));
+    const logMsgs = sink.filter((f) => f["type"] === "log").map((f) => msgOf(f));
     expect(logMsgs).toEqual(["旧列里的一行"]);
     // 终态任务回放完即发终态 state（带产出清单）。
     expect(sink.at(-1)).toMatchObject({
@@ -244,11 +241,11 @@ describe("GET /api/tasks/[id]/stream 的任务消失出口（#4453 / #4606）", 
     const done = collectFrames(res, sink);
     /* 连续两拍（3s 轮询）读不到 → NOT_FOUND 帧；服务端随即收口、流关闭。
      * 客户端（#4606 起）认得这个终态值，不会再走到「重连 404 → 连接中断」。 */
-    for (let i = 0; i < 40 && !sink.some((f) => f.status === "NOT_FOUND"); i += 1) {
+    for (let i = 0; i < 40 && !sink.some((f) => f["status"] === "NOT_FOUND"); i += 1) {
       await vi.advanceTimersByTimeAsync(250);
     }
-    expect(sink.some((f) => f.status === "NOT_FOUND")).toBe(true);
-    expect(sink.find((f) => f.status === "NOT_FOUND")).toMatchObject({
+    expect(sink.some((f) => f["status"] === "NOT_FOUND")).toBe(true);
+    expect(sink.find((f) => f["status"] === "NOT_FOUND")).toMatchObject({
       type: "state",
       error: "任务不存在或已被删除",
     });

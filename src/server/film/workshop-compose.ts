@@ -298,10 +298,10 @@ async function bindFilmShots(args: {
       transition: normalizeTransition(segment.transition),
     };
     if (audioUrl !== undefined && audioUrl !== "") {
-      patch.audioPath = audioUrl;
+      patch["audioPath"] = audioUrl;
     }
     if (typeof continuityFromShotId === "string" && continuityFromShotId !== "") {
-      patch.continuityFromShotId = continuityFromShotId;
+      patch["continuityFromShotId"] = continuityFromShotId;
     }
     await filmShotRepository.patchParams(row.id, patch);
     await filmShotRepository.updateFromTask(row.id, {

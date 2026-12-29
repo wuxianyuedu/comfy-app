@@ -26,18 +26,18 @@ function parseSignal(raw: unknown): ComfyLivenessSignal | null {
     return null;
   }
   if (
-    typeof raw.seq !== "number" ||
-    !Number.isFinite(raw.seq) ||
-    typeof raw.at !== "number" ||
-    typeof raw.reason !== "string"
+    typeof raw["seq"] !== "number" ||
+    !Number.isFinite(raw["seq"]) ||
+    typeof raw["at"] !== "number" ||
+    typeof raw["reason"] !== "string"
   ) {
     return null;
   }
   return {
-    seq: raw.seq,
-    at: raw.at,
-    reason: raw.reason,
-    userStopped: raw.userStopped === true,
+    seq: raw["seq"],
+    at: raw["at"],
+    reason: raw["reason"],
+    userStopped: raw["userStopped"] === true,
   };
 }
 

@@ -93,14 +93,14 @@ describe("launchFilmShot · 逐镜口型开关", () => {
     expect(prepareShotAudio).not.toHaveBeenCalled();
     expect(ensureShotAudio).toHaveBeenCalled();
     const [, shotArg, refsArg] = generateVideoShot.mock.calls[0]!;
-    expect(shotArg.params).toMatchObject({ lipSync: "off" });
+    expect(shotArg["params"]).toMatchObject({ lipSync: "off" });
     expect(refsArg).toMatchObject({
       lipSyncTemplate: TEMPLATE,
       lipSyncTemplateResolved: true,
     });
     const patchArg = patchParams.mock.calls[0]?.[1];
     expect(patchArg).toMatchObject({ videoVia: "i2v" });
-    expect(String(patchArg?.lipSyncNotice)).toContain("已手动关闭口型同步");
+    expect(String(patchArg?.["lipSyncNotice"])).toContain("已手动关闭口型同步");
     expect(appendFilmLog).toHaveBeenCalledWith(
       "f1",
       "warn",

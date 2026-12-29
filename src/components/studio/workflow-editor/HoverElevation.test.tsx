@@ -137,7 +137,7 @@ describe("悬浮置顶：标记落在 React Flow 的节点外壳上", () => {
     const card = cardOf(container);
     fireEvent.mouseEnter(card);
     expect(screen.getByText("主采样器")).toBeTruthy();
-    expect(card.dataset.nodeId).toBe("9");
+    expect(card.dataset["nodeId"]).toBe("9");
   });
 });
 
@@ -158,7 +158,7 @@ describe("悬浮压住连线：CSS 抬升规则", () => {
       css,
     );
     expect(decl).not.toBeNull();
-    const hoverZ = Number(decl!.groups?.z);
+    const hoverZ = Number(decl!.groups?.["z"]);
     /* 节点自带 zIndex 最大 20（对外参数卡片）、选中态 ≈1010（elevateNodesOnSelect）。 */
     expect(hoverZ).toBeGreaterThan(1010);
     /* 低于节点内部浮层 / <Handle> 惯用的 9999 档，避免反过来盖住端口。 */

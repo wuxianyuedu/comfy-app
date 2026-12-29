@@ -75,7 +75,7 @@ describe("codefilm / season-contract", () => {
 
   it("跨集帧时钟断裂被拒，带字段路径", () => {
     const raw = season();
-    raw.episodes[1]!.contract.timeline.shots[0]!.startFrame = 30;
+    raw.episodes[1]!.contract.timeline.shots[0]!["startFrame"] = 30;
     const issues = checkSeason(seasonContractSchema.parse(raw));
     expect(issues.some((i) => i.path.includes("startFrame"))).toBe(true);
   });
@@ -90,7 +90,7 @@ describe("codefilm / season-contract", () => {
 
   it("引用季级地图之外的角色被拒", () => {
     const raw = season();
-    raw.episodes[0]!.contract.shots[0]!.characterIds = ["ghost"];
+    raw.episodes[0]!.contract.shots[0]!["characterIds"] = ["ghost"];
     expect(
       checkSeason(seasonContractSchema.parse(raw)).some((i) => i.path.includes("characterIds")),
     ).toBe(true);

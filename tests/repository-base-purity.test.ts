@@ -22,7 +22,7 @@ function stripComments(src: string): string {
 /** 模块说明符提取（含动态 import）。 */
 function specifiers(src: string): Array<string> {
   return [...src.matchAll(/(?:from|import)\s*\(?\s*["'](?<spec>[^"']+)["']/g)]
-    .map((m) => m.groups?.spec)
+    .map((m) => m.groups?.["spec"])
     .filter((s): s is string => typeof s === "string");
 }
 

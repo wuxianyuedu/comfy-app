@@ -232,7 +232,7 @@ function isRawManifest(v: unknown): v is RawManifest {
   if (!isRecord(v)) {
     return false;
   }
-  const nodes = v.nodes;
+  const nodes = v["nodes"];
   return nodes === undefined || isRecord(nodes);
 }
 
@@ -370,7 +370,7 @@ export type ManifestNodeRaw = {
 };
 
 function isManifestPayload(v: unknown): v is { nodes: Record<string, ManifestNodeRaw> } {
-  return isRecord(v) && isRecord(v.nodes);
+  return isRecord(v) && isRecord(v["nodes"]);
 }
 
 /* 直接从磁盘取原始 manifest。manifest 缺失或为空（例如还没解析过）时返回 null。

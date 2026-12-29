@@ -53,11 +53,9 @@ export type WorkflowEditorTopBarProps = {
   /** 当前视图的宿主链（顶层为空串，下钻后 `4` / `4:5`）。 */
   viewHostNodeId: string;
 };
-
 function rootWorkflowLabel(rootWorkflowName: string, detailName: string): string {
   return rootWorkflowName || detailName;
 }
-
 function rootCrumbHint(
   rootWorkflowName: string,
   detailName: string,
@@ -66,7 +64,6 @@ function rootCrumbHint(
   const label = rootWorkflowLabel(rootWorkflowName, detailName);
   return hasSubgraphs ? `${label}（返回顶层工作流）` : label;
 }
-
 function workflowStatsLabel(
   detail: WorkflowDetail,
   workflowIO: Record<string, unknown>,

@@ -7,8 +7,8 @@ export function characterRefsOf(
   rec: Record<string, unknown>,
 ): { characterNames: Array<string>; portraitUrls: Array<string> } {
   const wanted = new Set(
-    Array.isArray(rec.characterIds)
-      ? rec.characterIds.filter((x): x is string => typeof x === "string")
+    Array.isArray(rec["characterIds"])
+      ? rec["characterIds"].filter((x): x is string => typeof x === "string")
       : [],
   );
   const characters = Array.isArray(row.characters) ? row.characters : [];
@@ -16,14 +16,14 @@ export function characterRefsOf(
   const characterNames: Array<string> = [];
   for (const raw of characters) {
     const c = asRecord(raw);
-    if (!c || !wanted.has(String(c.id))) {
+    if (!c || !wanted.has(String(c["id"]))) {
       continue;
     }
-    if (typeof c.portraitUrl === "string" && c.portraitUrl.trim() !== "") {
-      portraitUrls.push(c.portraitUrl);
+    if (typeof c["portraitUrl"] === "string" && c["portraitUrl"].trim() !== "") {
+      portraitUrls.push(c["portraitUrl"]);
     }
-    if (typeof c.name === "string" && c.name.trim() !== "") {
-      characterNames.push(c.name);
+    if (typeof c["name"] === "string" && c["name"].trim() !== "") {
+      characterNames.push(c["name"]);
     }
   }
   return { characterNames, portraitUrls };

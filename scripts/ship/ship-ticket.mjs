@@ -97,14 +97,14 @@ export function ticketReading({ root, fragments = [] }) {
     if (!m) {
       continue;
     }
-    if (Number(m.groups?.ticketNumber) === 0 || /^(?:0-|\d{4}-\d{2}-\d{2}-)/.test(name)) {
+    if (Number(m.groups?.["ticketNumber"]) === 0 || /^(?:0-|\d{4}-\d{2}-\d{2}-)/.test(name)) {
       anonymous.push(name);
       const section = /^#{1,6}\s*(?<section>[A-Za-z]+)/.exec(fragmentHead(root, rel));
-      if ((section?.groups?.section ?? "") === "Fixed") {
+      if ((section?.groups?.["section"] ?? "") === "Fixed") {
         anonymousFixed.push(name);
       }
     } else {
-      numbers.push(Number(m.groups?.ticketNumber));
+      numbers.push(Number(m.groups?.["ticketNumber"]));
     }
   }
   const uniq = [...new Set(numbers)];
@@ -465,15 +465,15 @@ export function issueItemShapes(body) {
     shapes[key] = (text.match(re) ?? []).length;
   }
   return {
-    headings: shapes.headings ?? 0,
-    unchecked: shapes.unchecked ?? 0,
-    checked: shapes.checked ?? 0,
-    ordered: shapes.ordered ?? 0,
+    headings: shapes["headings"] ?? 0,
+    unchecked: shapes["unchecked"] ?? 0,
+    checked: shapes["checked"] ?? 0,
+    ordered: shapes["ordered"] ?? 0,
     total:
-      (shapes.headings ?? 0) +
-      (shapes.unchecked ?? 0) +
-      (shapes.checked ?? 0) +
-      (shapes.ordered ?? 0),
+      (shapes["headings"] ?? 0) +
+      (shapes["unchecked"] ?? 0) +
+      (shapes["checked"] ?? 0) +
+      (shapes["ordered"] ?? 0),
   };
 }
 

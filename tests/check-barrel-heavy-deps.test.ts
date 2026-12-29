@@ -6,13 +6,11 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { defineGateRepo, describe } from "./helpers/gate-repo";
-
 /* 判据脚本被 pre-commit 以 `node scripts/xxx.cjs` 调用，且内部用 `process.cwd()`
  * 定位扫描根 —— 临时工作区与 `run` / `write` 由 `tests/helpers/gate-repo.ts` 提供。
  * 登记清单（`.barrel-heavy-deps.json`）与脚本同目录、是它的**真实输入**，
  * 所以必须一起搬进工作区，否则跑起来读不到配置（表现是 exit 2，像「门禁坏了」）。 */
 const SCRIPT = join(process.cwd(), "scripts", "gates/check-barrel-heavy-deps.cjs");
-
 const { test, expect } = defineGateRepo({
   script: "gates/check-barrel-heavy-deps.cjs",
   dir: "root",
@@ -21,7 +19,6 @@ const { test, expect } = defineGateRepo({
     { from: "scripts/gates/.barrel-heavy-deps.json", to: "scripts/gates/.barrel-heavy-deps.json" },
   ],
 });
-
 /** 把登记清单换成「一个入口 + 一条重依赖 + 一条必须懒加载的模块」。 */
 function seedConfig(repo: { write: (rel: string, s: string) => void }) {
   repo.write(
@@ -33,7 +30,6 @@ function seedConfig(repo: { write: (rel: string, s: string) => void }) {
     }),
   );
 }
-
 /** 三个文件的常态：入口静静态 import 中转层，中转层 import 一个便宜的模块。 */
 function seedCheapChain(repo: { write: (rel: string, s: string) => void }) {
   repo.write(
@@ -166,16 +162,20 @@ describe("check-barrel-heavy-deps.cjs（提交门槛）", () => {
       if (!isPlainObject(v)) {
         return false;
       }
-      const reports: unknown = v.reports;
-      const findings: unknown = v.findings;
+      const reports: unknown = v["reports"];
+      const findings: unknown = v["findings"];
       return (
         isUnknownArray(reports) &&
         reports.every(
-          (r) => isPlainObject(r) && typeof r.entry === "string" && typeof r.reachable === "number",
+          (r) =>
+            isPlainObject(r) &&
+            typeof r["entry"] === "string" &&
+            typeof r["reachable"] === "number",
         ) &&
         isUnknownArray(findings) &&
         findings.every(
-          (f) => isPlainObject(f) && typeof f.entry === "string" && typeof f.module === "string",
+          (f) =>
+            isPlainObject(f) && typeof f["entry"] === "string" && typeof f["module"] === "string",
         )
       );
     }

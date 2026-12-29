@@ -259,7 +259,7 @@ function probeEmptyState(src, rel) {
     const attrs = topLevelAttributes(tag.text);
     const hasDescription = /\bdescription\s*=/.test(attrs);
     const hasAction = /\baction\s*=/.test(attrs);
-    const variant = attrs.match(/\bvariant\s*="(?<variant>[^"]+)"/)?.groups?.variant ?? "page";
+    const variant = attrs.match(/\bvariant\s*="(?<variant>[^"]+)"/)?.groups?.["variant"] ?? "page";
     if (variant === "hint" && hasDescription) {
       continue;
     }
@@ -332,13 +332,13 @@ function probeTouchTarget(src, rel) {
   const out = [];
   for (const m of src.matchAll(/<button\b/g)) {
     const tag = openingTag(src, m.index);
-    const pad = tag.text.match(/\bp-(?<pad>\d(?:\.\d)?)\b/)?.groups?.pad;
+    const pad = tag.text.match(/\bp-(?<pad>\d(?:\.\d)?)\b/)?.groups?.["pad"];
     if (!pad) {
       continue;
     }
     const padding = Number(pad);
     const children = src.slice(m.index, m.index + 400);
-    const icon = children.match(/\b(?:size|h|w)-(?<px>\d(?:\.\d)?)\b/)?.groups?.px;
+    const icon = children.match(/\b(?:size|h|w)-(?<px>\d(?:\.\d)?)\b/)?.groups?.["px"];
     if (!icon) {
       continue;
     }
@@ -469,7 +469,7 @@ function hasHintAncestor(src, index) {
  * @returns {string}
  */
 function ownChildren(src, tag) {
-  const name = tag.text.match(/^<(?<tagname>[A-Za-z][\w.]*)/)?.groups?.tagname;
+  const name = tag.text.match(/^<(?<tagname>[A-Za-z][\w.]*)/)?.groups?.["tagname"];
   if (!name) {
     return src.slice(tag.end, tag.end + 200);
   }
@@ -515,7 +515,7 @@ function probeLongText(src, rel) {
     /* 三类按规范 §3.16.2 第 7 条明确**不受此限**：按钮文案（不是身份类文本）、
      * `TruncatedText`（本仓截断的唯一实现，它自带 `Hint` 看全路径）、
      * 以及没有元素包裹的裸字符串。 */
-    const tagName = tag.text.match(/^<(?<tagname>[A-Za-z][\w.]*)/)?.groups?.tagname ?? "";
+    const tagName = tag.text.match(/^<(?<tagname>[A-Za-z][\w.]*)/)?.groups?.["tagname"] ?? "";
     if (tagName === "TruncatedText" || tagName === "Button" || tagName === "button") {
       continue;
     }

@@ -67,10 +67,10 @@ type DiagnosticsPayload = {
 function isDiagnosticsPayload(v: unknown): v is DiagnosticsPayload {
   return (
     isPlainRecord(v) &&
-    (v.bytes === null || typeof v.bytes === "number") &&
-    typeof v.ok === "boolean" &&
-    typeof v.path === "string" &&
-    typeof v.relativePath === "string"
+    (v["bytes"] === null || typeof v["bytes"] === "number") &&
+    typeof v["ok"] === "boolean" &&
+    typeof v["path"] === "string" &&
+    typeof v["relativePath"] === "string"
   );
 }
 

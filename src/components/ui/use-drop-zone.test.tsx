@@ -53,23 +53,23 @@ describe("useDropZone（#4827）", () => {
 
     fireEvent.dragEnter(zone, { dataTransfer: { types: ["text/plain"], files: [] } });
 
-    expect(zone.dataset.active).toBe("0");
+    expect(zone.dataset["active"]).toBe("0");
   });
 
   it("Files 拖入点亮；子元素进出计数抵消，全部离开才熄灭", () => {
     const { zone } = renderZone();
 
     fireEvent.dragEnter(zone, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(zone.dataset.active).toBe("1");
+    expect(zone.dataset["active"]).toBe("1");
 
     /* 光标掠过子元素：enter(子) + leave(子) 一对配对，高亮不闪（计数 2 → 1）。 */
     const inner = screen.getByText("inner");
     fireEvent.dragEnter(inner, { dataTransfer: { types: ["Files"], files: [] } });
     fireEvent.dragLeave(inner, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(zone.dataset.active).toBe("1");
+    expect(zone.dataset["active"]).toBe("1");
 
     fireEvent.dragLeave(zone, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(zone.dataset.active).toBe("0");
+    expect(zone.dataset["active"]).toBe("0");
   });
 
   it("drop 多文件：onError 出可读话术，onFile 不被调用", () => {
@@ -92,7 +92,7 @@ describe("useDropZone（#4827）", () => {
 
     expect(onFile).toHaveBeenCalledWith(file);
     expect(onError).not.toHaveBeenCalled();
-    expect(zone.dataset.active).toBe("0");
+    expect(zone.dataset["active"]).toBe("0");
   });
 
   it("drop 空投递：不交 onFile 也不报错", () => {
@@ -115,7 +115,7 @@ describe("useDropZone（#4827）", () => {
     expect(onFiles).toHaveBeenCalledWith(files);
     expect(onFile).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
-    expect(zone.dataset.active).toBe("0");
+    expect(zone.dataset["active"]).toBe("0");
   });
 
   it("multiple：拖入一张也走 onFiles（整批语义一致）", () => {

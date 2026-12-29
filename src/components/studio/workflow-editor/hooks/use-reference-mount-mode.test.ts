@@ -84,14 +84,14 @@ describe("useReferenceMountMode", () => {
       result.current.handleNodeClick(EVENT, nodeById("69"));
     });
     expect(result.current.mountedNodeIds).toEqual(["69"]);
-    expect(result.current.paramMap.referenceLoaders).toEqual({ mountNodeIds: ["69"] });
+    expect(result.current.paramMap["referenceLoaders"]).toEqual({ mountNodeIds: ["69"] });
     /* 落库的是同一份 paramMap（source 等其余键原样保留）。 */
     expect(mutate).toHaveBeenCalledTimes(1);
     const payload = mutate.mock.calls[0]![0];
     expect(payload.id).toBe("wf-1");
     const payloadMap = paramMapOf(payload);
-    expect(payloadMap.source).toEqual(PARAM_MAP.source);
-    expect(payloadMap.referenceLoaders).toEqual({ mountNodeIds: ["69"] });
+    expect(payloadMap["source"]).toEqual(PARAM_MAP.source);
+    expect(payloadMap["referenceLoaders"]).toEqual({ mountNodeIds: ["69"] });
   });
 
   it("连点两个节点标记累积（#4547 回归：第二次点击基于已同步的本地名单）", () => {
@@ -108,7 +108,7 @@ describe("useReferenceMountMode", () => {
     expect(result.current.mountedNodeIds).toEqual(["69", "34"]);
     expect(mutate).toHaveBeenCalledTimes(2);
     const second = paramMapOf(mutate.mock.calls[1]![0]);
-    expect(second.referenceLoaders).toEqual({ mountNodeIds: ["69", "34"] });
+    expect(second["referenceLoaders"]).toEqual({ mountNodeIds: ["69", "34"] });
   });
 
   it("再点已标记节点 → 取消标记（列表回到其余标记）", () => {

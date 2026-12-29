@@ -28,8 +28,8 @@ function selectionSummary(raw: unknown): string | null {
   if (rec === null) {
     return null;
   }
-  const source = rec.source;
-  const workflowId = rec.workflowId;
+  const source = rec["source"];
+  const workflowId = rec["workflowId"];
   if (typeof source !== "string" && typeof workflowId !== "string") {
     return null;
   }
@@ -38,10 +38,10 @@ function selectionSummary(raw: unknown): string | null {
 
 export const ShotAiReviewSection = ({ onOpenReview, shot }: ShotAiReviewSectionProps) => {
   const rec = asRecord(shot);
-  const verdict = normalizeReviewVerdict(rec?.review);
-  const human = normalizeHumanVerdict(rec?.humanVerdict);
+  const verdict = normalizeReviewVerdict(rec?.["review"]);
+  const human = normalizeHumanVerdict(rec?.["humanVerdict"]);
   const mean = verdict === null ? null : reviewScoreMean(verdict);
-  const selection = selectionSummary(asRecord(shot.params)?.selection);
+  const selection = selectionSummary(asRecord(shot.params)?.["selection"]);
 
   return (
     <div className="flex flex-col gap-2">

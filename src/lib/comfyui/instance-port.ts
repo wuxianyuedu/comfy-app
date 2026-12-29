@@ -187,7 +187,7 @@ export function baseForLocalPort(port: number | null): string | null {
   ) {
     return null;
   }
-  if (process.env.COMFYUI_BASE !== undefined && process.env.COMFYUI_BASE !== "") {
+  if (process.env["COMFYUI_BASE"] !== undefined && process.env["COMFYUI_BASE"] !== "") {
     return null;
   }
   return comfyUiBaseUrl(port);

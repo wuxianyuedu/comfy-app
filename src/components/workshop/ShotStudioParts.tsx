@@ -178,8 +178,8 @@ export async function generateRemoteShot(input: {
     }),
     ...(negative === undefined ? {} : { negative }),
     size:
-      shot.params.size !== undefined && shot.params.size !== ""
-        ? paramString(shot.params.size, shotSizeToParam(shotSize))
+      shot.params["size"] !== undefined && shot.params["size"] !== ""
+        ? paramString(shot.params["size"], shotSizeToParam(shotSize))
         : shotSizeToParam(shotSize),
     model: selectedCandidate.name,
     mode,

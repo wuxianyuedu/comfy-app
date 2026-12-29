@@ -1,17 +1,15 @@
 // #6444 拆件：工作流 IO 的**标签与拆分**（ioKey 读取 / 同 pin 判定 / 展示标签 / 拆表）。
 // 依赖控件推断层，方向单一。
-
 import { isPlainRecord } from "~/lib/is-record";
 import type { WorkflowIOEntry, WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { ControlKind } from "./workflow-io-controls";
-
 import { controlForEntry, hasDeclaredType } from "./workflow-io-controls-infer";
 
 export function readIoKey(entry: unknown): string | undefined {
   if (!isPlainRecord(entry)) {
     return undefined;
   }
-  const value = entry.ioKey;
+  const value = entry["ioKey"];
   return typeof value === "string" ? value : undefined;
 }
 

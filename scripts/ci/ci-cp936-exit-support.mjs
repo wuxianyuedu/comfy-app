@@ -229,8 +229,7 @@ export function unwrapCp936(command) {
   const m = /(?:^|;)\s*node\s+scripts\/ci-cp936-exit\.mjs\s+--\s+(?<inner>.*)$/.exec(
     command.trim(),
   );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  return m?.groups?.inner?.trim() ?? command;
+  return m?.groups?.["inner"]?.trim() ?? command;
 }
 
 /**

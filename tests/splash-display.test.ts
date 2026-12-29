@@ -27,7 +27,7 @@ type SplashDisplay = {
 };
 
 function isSplashDisplay(value: unknown): value is SplashDisplay {
-  return isRecord(value) && typeof value.updateUI === "function";
+  return isRecord(value) && typeof value["updateUI"] === "function";
 }
 
 /** 装载启动页并交出 updateUI（定时器与网络全部桩掉）。 */

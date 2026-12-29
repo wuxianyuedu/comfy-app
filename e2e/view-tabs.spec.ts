@@ -142,7 +142,7 @@ test.describe("临时页签（侧栏）@critical", () => {
       loc.evaluate((el) => {
         const before = getComputedStyle(el, "::before");
         return {
-          active: el.dataset.active !== undefined,
+          active: el.dataset["active"] !== undefined,
           boxShadow: getComputedStyle(el).boxShadow,
           barWidth: before.width,
           barOpacity: before.opacity,

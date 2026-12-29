@@ -200,10 +200,10 @@ function selfReportedOf(text) {
     );
   const groups = hit?.groups;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  if (groups?.pr === undefined || groups.sha === undefined) {
+  if (groups?.["pr"] === undefined || groups["sha"] === undefined) {
     return { pr: "", sha: "" };
   }
-  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
+  return { pr: groups["pr"], sha: groups["sha"].toLowerCase() };
 }
 
 /**

@@ -1,13 +1,10 @@
 "use client";
-
 /* ── step-log-cache.ts ──
  * 跨「卸载 / 重新挂载」缓存 CanvasNode 的步骤日志面板状态：节点切走时面板卸载，`stepLogs` / `validationErrors` 被拆掉，切回会重复订阅、回退到 QUEUED (0%)，20s 卡死告警也重置（Task.logs 能重放内容，在途计时器却丢）。
  * 修法：模块级 Map 按 taskId 存（MAX_ENTRIES 做 LRU）；只做标签页内持久化，跨刷新属服务端。
  */
-
 import type { ValidationError } from "~/lib/comfyui/validation";
 import { tailWindowAppendUnique } from "~/lib/page-window";
-
 /* StepLogEntry 从本模块再导出，让 ImageGenerationPanel 能同时拿到类型与
  * 缓存助手，而不必造成循环导入（面板 ↔ 缓存）。
  * 形状与 runner.ts 的 LogEntry 一致（即 TaskEvent 联合里 "log" 那条的载荷），
@@ -22,7 +19,6 @@ export type StepLogEntry = {
   src?: string;
   t: number;
 };
-
 export type StepLogPanelState = {
   /** 该 taskId 的面板首次打开以来推入的全部日志条目。 */
   logs: Array<StepLogEntry>;
@@ -36,16 +32,12 @@ export type StepLogPanelState = {
    *  而不是一串被截断的 id。由 GlobalStepLogPanel 在每次 SSE `state` 事件时填充。 */
   workflowName?: string | undefined;
 };
-
 const MAX_ENTRIES = 256;
-
 /* 单个任务的日志行数上限。面板本来就只显示尾部 300 行（LOG_MODAL_MAX_ROWS），
  * 再往前既看不到、也让每次 `[...prev.logs, entry]` 的拷贝一路变贵 ——
  * 长跑任务（几分钟、上千行）下这点尤其明显。 */
 export const MAX_LOGS_PER_TASK = 2000;
-
 const cache = new Map<string, StepLogPanelState>();
-
 /* 触碰一次（移到插入顺序末尾）+ 限制总条数。LRU。 */
 function touch(id: string, next: StepLogPanelState) {
   cache.set(id, next);

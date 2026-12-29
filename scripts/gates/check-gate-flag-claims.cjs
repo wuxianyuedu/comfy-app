@@ -185,7 +185,7 @@ function gateChainScripts() {
      * 的 `gateChainScripts()` 逐字同口径。#3930 起路径可带域子目录
      * （`scripts/gates/check-x.cjs`）：捕获段允许 `/`，集合仍按 basename 存。 */
     for (const m of src.matchAll(/scripts[\\/]+(?<script>[A-Za-z0-9_./-]+\.(?:cjs|mjs))/g)) {
-      out.add((m.groups?.script ?? "").split(/[\\/]/).pop() ?? "");
+      out.add((m.groups?.["script"] ?? "").split(/[\\/]/).pop() ?? "");
     }
     /* 形态二：聚合档表项里的裸 `script: "<x>"`（`run-ast-gates.cjs` 的 `GATES`）
      * —— 这里**没有** `scripts/` 前缀，因为聚合档按 basename import 它们。
@@ -194,7 +194,7 @@ function gateChainScripts() {
     for (const m of src.matchAll(
       /\bscript:\s*["'`](?<script>[A-Za-z0-9_./-]+\.(?:cjs|mjs))["'`]/g,
     )) {
-      out.add((m.groups?.script ?? "").split(/[\\/]/).pop() ?? "");
+      out.add((m.groups?.["script"] ?? "").split(/[\\/]/).pop() ?? "");
     }
   }
   return out;
@@ -392,7 +392,7 @@ function baselineOwners() {
   const map = new Map();
   /* #3930：锚定合成后声明形如 "../.x.json" —— 取末段对齐归类表键（.x.json）。 */
   const baseName = (/** @type {string} */ text) => {
-    const raw = /"(?<base>[^"]+\.json)"/.exec(text)?.groups?.base;
+    const raw = /"(?<base>[^"]+\.json)"/.exec(text)?.groups?.["base"];
     return raw ? raw.split("/").pop() : undefined;
   };
   const allFiles = scriptFiles();
@@ -403,10 +403,10 @@ function baselineOwners() {
     for (const m of src.matchAll(
       /(?:const|let|var)\s+(?<name>[A-Za-z0-9_$]+)\s*=\s*path\.join\((?<args>[^;]{0,300}?)\)/g,
     )) {
-      const name = baseName(m.groups?.args ?? "");
-      if (m.groups?.name && name) {
+      const name = baseName(m.groups?.["args"] ?? "");
+      if (m.groups?.["name"] && name) {
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        declared.set(m.groups?.name, name);
+        declared.set(m.groups?.["name"], name);
       }
     }
     /* 真被当写入目标的变量名。 */
@@ -414,7 +414,7 @@ function baselineOwners() {
     for (const m of src.matchAll(
       /(?:fs\.)?write(?:File|FileSync)\(\s*(?<varName>[A-Za-z0-9_$]+)/g,
     )) {
-      const varName = m.groups?.varName;
+      const varName = m.groups?.["varName"];
       if (varName) {
         written.add(varName);
       }
@@ -428,8 +428,8 @@ function baselineOwners() {
     for (const m of src.matchAll(
       /(?:fs\.)?write(?:File|FileSync)\(\s*path\.join\([^;]{0,300}?"(?<json>[^"]+\.json)"/g,
     )) {
-      if (m.groups?.json) {
-        map.set(m.groups.json.split("/").pop(), entryOwnerOf(file, allFiles, dir));
+      if (m.groups?.["json"]) {
+        map.set(m.groups["json"].split("/").pop(), entryOwnerOf(file, allFiles, dir));
       }
     }
   }
@@ -449,7 +449,7 @@ function ratchetTableScripts() {
   for (const table of ["COVERED_LOCALLY", "RETIRED_RATCHETS", "NOT_A_RATCHET"]) {
     /* 键 = 基线文件名（表里就以它当键）。 */
     for (const m of tableBody(table).matchAll(/["'`](?<baseline>\.[^"'`]+\.json)["'`]\s*:/g)) {
-      const baseline = m.groups?.baseline ?? "";
+      const baseline = m.groups?.["baseline"] ?? "";
       const script = owners.get(baseline);
       if (script) {
         out.add(script);
@@ -462,7 +462,7 @@ function ratchetTableScripts() {
   for (const m of tableBody("RATCHETS").matchAll(
     /\bscript:\s*["'`](?<script>[a-z0-9-]+\.(?:cjs|mjs))["'`]/g,
   )) {
-    out.add(m.groups?.script ?? "");
+    out.add(m.groups?.["script"] ?? "");
   }
   return [...out].sort();
 }
@@ -473,7 +473,7 @@ function flipsScripts() {
   for (const m of tableBody("HARD_GATE_FLIPS").matchAll(
     /["'`](?<script>[a-z0-9-]+\.(?:cjs|mjs))["'`]\s*:/g,
   )) {
-    out.push(m.groups?.script ?? "");
+    out.push(m.groups?.["script"] ?? "");
   }
   return out.sort();
 }

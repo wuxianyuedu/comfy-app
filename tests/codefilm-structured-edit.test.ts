@@ -1,6 +1,5 @@
 /** 工作台结构化编辑的纯逻辑：切点补丁 / 逐镜字段补丁 / QA issue 的字段归属。 */
 import { describe, expect, it } from "vitest";
-
 import { patchContractDraft, scopeDraftIssues } from "~/lib/codefilm/draft-edit";
 import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
 import { isRecord } from "~/lib/is-record";
@@ -8,16 +7,15 @@ import { isRecord } from "~/lib/is-record";
 function draft(): string {
   return JSON.stringify(starterCodeFilmContractRaw());
 }
-
 function cutsOf(text: string): Array<unknown> {
   const doc: unknown = JSON.parse(text);
-  const timeline = isRecord(doc) && isRecord(doc.timeline) ? doc.timeline : {};
-  return Array.isArray(timeline.cuts) ? timeline.cuts : [];
+  const timeline = isRecord(doc) && isRecord(doc["timeline"]) ? doc["timeline"] : {};
+  return Array.isArray(timeline["cuts"]) ? timeline["cuts"] : [];
 }
 
 function shotsOf(text: string): Array<unknown> {
   const doc: unknown = JSON.parse(text);
-  return isRecord(doc) && Array.isArray(doc.shots) ? doc.shots : [];
+  return isRecord(doc) && Array.isArray(doc["shots"]) ? doc["shots"] : [];
 }
 
 describe("codefilm / 切点结构化编辑", () => {
@@ -41,7 +39,7 @@ describe("codefilm / 切点结构化编辑", () => {
     const b = patchContractDraft(a.text, {
       upsertCut: { atFrame: 24, kind: "hard", duration: 0 },
     });
-    expect(cutsOf(b.text).map((cut) => (isRecord(cut) ? cut.atFrame : -1))).toEqual([24, 48]);
+    expect(cutsOf(b.text).map((cut) => (isRecord(cut) ? cut["atFrame"] : -1))).toEqual([24, 48]);
 
     const removed = patchContractDraft(b.text, { removeCutAtFrame: 24 });
     expect(cutsOf(removed.text)).toEqual([{ atFrame: 48, kind: "fade_black", duration: 0.8 }]);
@@ -63,7 +61,7 @@ describe("codefilm / 逐镜字段编辑", () => {
       shotFields: { lineQuality: "enhanced" },
     });
     expect(all.error).toBeNull();
-    expect(shotsOf(all.text).map((shot) => (isRecord(shot) ? shot.lineQuality : null))).toEqual([
+    expect(shotsOf(all.text).map((shot) => (isRecord(shot) ? shot["lineQuality"] : null))).toEqual([
       "enhanced",
       "enhanced",
     ]);
@@ -71,7 +69,7 @@ describe("codefilm / 逐镜字段编辑", () => {
     const one = patchContractDraft(all.text, {
       shotFields: { shotIds: ["s1"], lineQuality: "default" },
     });
-    expect(shotsOf(one.text).map((shot) => (isRecord(shot) ? shot.lineQuality : null))).toEqual([
+    expect(shotsOf(one.text).map((shot) => (isRecord(shot) ? shot["lineQuality"] : null))).toEqual([
       "default",
       "enhanced",
     ]);
@@ -82,24 +80,26 @@ describe("codefilm / 逐镜字段编辑", () => {
       shotFields: { composition: "low_angle", move: "push" },
     });
     const first = shotsOf(styled.text)[0];
-    const spec = isRecord(first) && isRecord(first.cameraSpec) ? first.cameraSpec : {};
-    expect(spec.composition).toBe("low_angle");
-    expect(spec.move).toEqual({ moveRef: "push" });
+    const spec = isRecord(first) && isRecord(first["cameraSpec"]) ? first["cameraSpec"] : {};
+    expect(spec["composition"]).toBe("low_angle");
+    expect(spec["move"]).toEqual({ moveRef: "push" });
 
     const cleared = patchContractDraft(styled.text, {
       shotFields: { clearComposition: true, clearMove: true },
     });
     const clearedFirst = shotsOf(cleared.text)[0];
     const clearedSpec =
-      isRecord(clearedFirst) && isRecord(clearedFirst.cameraSpec) ? clearedFirst.cameraSpec : {};
-    expect(clearedSpec.composition).toBeUndefined();
-    expect(clearedSpec.move).toBeUndefined();
+      isRecord(clearedFirst) && isRecord(clearedFirst["cameraSpec"])
+        ? clearedFirst["cameraSpec"]
+        : {};
+    expect(clearedSpec["composition"]).toBeUndefined();
+    expect(clearedSpec["move"]).toBeUndefined();
   });
 
   it("没有机位的镜头不被捏造 cameraSpec；未命中 shotIds 报错", () => {
     const raw = starterCodeFilmContractRaw();
     for (const shot of raw.shots) {
-      delete shot.cameraSpec;
+      delete shot["cameraSpec"];
     }
     const result = patchContractDraft(JSON.stringify(raw), {
       shotFields: { composition: "center" },

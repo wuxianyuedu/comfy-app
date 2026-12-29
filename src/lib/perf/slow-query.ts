@@ -10,7 +10,6 @@
  * The record shape is a plain JSON object so it can be appended to a JSONL
  * file and consumed by the report without a schema dependency.
  */
-
 /** A single slow query record (one line in `log/current/perf/db-slow.jsonl`). */
 export type DbSlowQueryRecord = {
   at: number;
@@ -21,7 +20,6 @@ export type DbSlowQueryRecord = {
   /** SQL text, truncated for safe logging (no bind parameters ever included). */
   sql: string;
 };
-
 /** Default slow-query threshold in ms (MySQL `long_query_time` style budget). */
 export const DEFAULT_SLOW_QUERY_MS = 100;
 

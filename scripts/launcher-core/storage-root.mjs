@@ -129,8 +129,8 @@ export function readStorageConfig(appRoot = process.cwd()) {
     };
   }
   let root = null;
-  if (parsed.root !== undefined && parsed.root !== null) {
-    if (typeof parsed.root !== "string") {
+  if (parsed["root"] !== undefined && parsed["root"] !== null) {
+    if (typeof parsed["root"] !== "string") {
       return {
         file,
         exists: true,
@@ -138,17 +138,17 @@ export function readStorageConfig(appRoot = process.cwd()) {
         error: `存储根配置 root 必须是字符串（${file}）`,
       };
     }
-    const trimmed = parsed.root.trim();
+    const trimmed = parsed["root"].trim();
     if (trimmed !== "") {
       root = trimmed;
     }
   }
   /** @type {string[]} */
   const previousRoots = [];
-  if (parsed.previousRoots !== undefined && parsed.previousRoots !== null) {
+  if (parsed["previousRoots"] !== undefined && parsed["previousRoots"] !== null) {
     if (
-      !Array.isArray(parsed.previousRoots) ||
-      parsed.previousRoots.some((item) => typeof item !== "string")
+      !Array.isArray(parsed["previousRoots"]) ||
+      parsed["previousRoots"].some((item) => typeof item !== "string")
     ) {
       return {
         file,
@@ -157,7 +157,7 @@ export function readStorageConfig(appRoot = process.cwd()) {
         error: `存储根配置 previousRoots 必须是字符串数组（${file}）`,
       };
     }
-    for (const item of parsed.previousRoots) {
+    for (const item of parsed["previousRoots"]) {
       const trimmed = item.trim();
       if (trimmed !== "" && !previousRoots.includes(trimmed)) {
         previousRoots.push(trimmed);
@@ -338,8 +338,8 @@ export function storageMarkerState(root) {
   }
   if (
     !isRecord(parsed) ||
-    parsed.kind !== STORAGE_MARKER_KIND ||
-    parsed.version !== STORAGE_MARKER_VERSION
+    parsed["kind"] !== STORAGE_MARKER_KIND ||
+    parsed["version"] !== STORAGE_MARKER_VERSION
   ) {
     return {
       ok: false,

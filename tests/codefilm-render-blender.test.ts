@@ -78,7 +78,7 @@ function fixture() {
 
 /** 拒绝路径的错误消息（`err` 是 `unknown`，先守卫再读）。 */
 function messageOf(error: unknown): string {
-  return isRecord(error) && typeof error.message === "string" ? error.message : "";
+  return isRecord(error) && typeof error["message"] === "string" ? error["message"] : "";
 }
 
 /** 取 argv 的第 index 项（负数为倒数），不是字符串就当场报错——比断言更能指出问题。 */
@@ -214,9 +214,9 @@ describe("codefilm / render-blender", () => {
     expect(result.frames).toBe(12);
     expect(result.version).toBe("5.3.0");
     expect(result.clipUrl).toContain("shot-1.mp4");
-    expect(isRecord(jobWritten) ? jobWritten.frames : null).toBe(12);
-    expect(isRecord(jobWritten) ? jobWritten.shotId : null).toBe("s1");
-    expect(isRecord(jobWritten) ? jobWritten.version : null).toBe(1);
+    expect(isRecord(jobWritten) ? jobWritten["frames"] : null).toBe(12);
+    expect(isRecord(jobWritten) ? jobWritten["shotId"] : null).toBe("s1");
+    expect(isRecord(jobWritten) ? jobWritten["version"] : null).toBe(1);
     expect(ffmpegArgs).toContain("-framerate");
     expect(ffmpegArgs).toContain("24");
     expect(ffmpegArgs.some((item) => item.endsWith("f_%04d.png"))).toBe(true);
@@ -240,19 +240,19 @@ describe("codefilm / render-blender", () => {
   });
 
   it("载荷目录默认值可由 COMFYAPP_BLENDER_ENGINE 覆盖", () => {
-    const previous = process.env.COMFYAPP_BLENDER_ENGINE;
-    process.env.COMFYAPP_BLENDER_ENGINE = "D:/custom/blender-payload";
+    const previous = process.env["COMFYAPP_BLENDER_ENGINE"];
+    process.env["COMFYAPP_BLENDER_ENGINE"] = "D:/custom/blender-payload";
     try {
       expect(resolveBlenderEngineDir("G:/co")).toBe("D:/custom/blender-payload");
-      delete process.env.COMFYAPP_BLENDER_ENGINE;
+      delete process.env["COMFYAPP_BLENDER_ENGINE"];
       expect(resolveBlenderEngineDir("G:/co")).toBe(
         path.join("G:/co", "scripts", "renderer", "blender"),
       );
     } finally {
       if (previous === undefined) {
-        delete process.env.COMFYAPP_BLENDER_ENGINE;
+        delete process.env["COMFYAPP_BLENDER_ENGINE"];
       } else {
-        process.env.COMFYAPP_BLENDER_ENGINE = previous;
+        process.env["COMFYAPP_BLENDER_ENGINE"] = previous;
       }
     }
   });

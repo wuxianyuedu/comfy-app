@@ -2,11 +2,9 @@
 // 定妆照 = 按角色提示词生成的「人物基准图」，后续分镜图以它为参考图。
 // 一次生图往往不满意，故同一角色允许累积多张候选（本机 / 远端 / 外部导入），
 // 由用户挑一张定为定妆照。这里只有纯函数与常量，可直接单测。
-
 import { isRecord } from "~/lib/is-record";
 import { tailWindowAppendUnique } from "~/lib/page-window";
 import type { Character, CharacterPortrait, PortraitSource } from "./types";
-
 /** 单角色保留的候选上限：超出丢最旧，避免草稿随每次生成无限膨胀
  *  （候选随草稿进 localStorage 与服务端镜像，见规范 2.1「列表必须有上限」）。 */
 export const MAX_PORTRAIT_CANDIDATES = 12;
@@ -52,18 +50,20 @@ export function normalizePortrait(raw: unknown): CharacterPortrait | null {
     return null;
   }
   const candidate = raw;
-  const url = candidate.url;
+  const url = candidate["url"];
   if (typeof url !== "string" || !url) {
     return null;
   }
-  const createdAt = candidate.createdAt;
+  const createdAt = candidate["createdAt"];
   return {
     url,
-    source: isPortraitSource(candidate.source) ? candidate.source : "import",
+    source: isPortraitSource(candidate["source"]) ? candidate["source"] : "import",
     createdAt: typeof createdAt === "number" && Number.isFinite(createdAt) ? createdAt : 0,
-    ...(typeof candidate.model === "string" && candidate.model ? { model: candidate.model } : {}),
-    ...(typeof candidate.taskId === "string" && candidate.taskId
-      ? { taskId: candidate.taskId }
+    ...(typeof candidate["model"] === "string" && candidate["model"]
+      ? { model: candidate["model"] }
+      : {}),
+    ...(typeof candidate["taskId"] === "string" && candidate["taskId"]
+      ? { taskId: candidate["taskId"] }
       : {}),
   };
 }

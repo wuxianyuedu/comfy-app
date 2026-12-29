@@ -576,7 +576,7 @@ describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推
     /* 不推导、不兜底：落点为空就是未配置，等作者在库里连线。
      *  候选**按类型**收（负向与提示词同族，STRING 行都是候选，作者把哪一行拖给
      *  它、哪一行才落）—— 名字里没写 negative 不再等于「这一口没有可落点」。 */
-    expect(resolved.negative ?? null).toBeNull();
+    expect(resolved["negative"] ?? null).toBeNull();
     expect(negative!.pins.map((pin) => pin.name)).toEqual(["text"]);
   });
 
@@ -612,13 +612,13 @@ describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推
       paramMap: {},
       mode: "T2I",
     });
-    expect(unwired.resolved.negative).toBeUndefined();
+    expect(unwired.resolved["negative"]).toBeUndefined();
     const manual = deriveLibraryParamCards({
       io: negativeLessIo,
       paramMap: { source: { "mode:T2I": { negative: "9::widget::text" } } },
       mode: "T2I",
     });
-    expect(manual.resolved.negative).toBe("9::widget::text");
+    expect(manual.resolved["negative"]).toBe("9::widget::text");
   });
 
   it("历史键 <节点 id>|negative 不再被读取（没有兼容，也没有兜底）", () => {
@@ -630,7 +630,7 @@ describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推
       paramMap: { source: { "mode:T2I": { "5|negative": "9::widget::text" } } },
       mode: "T2I",
     });
-    expect(legacy.resolved.negative ?? null).toBeNull();
+    expect(legacy.resolved["negative"] ?? null).toBeNull();
     const negative = legacy.entries.find((entry) => entry.id === "negative")!;
     /* 候选照旧按类型给（作者要能拖线），但历史键不会替它把落点填上。 */
     expect(negative.pins.map((pin) => pin.name)).toEqual(["text"]);
@@ -644,7 +644,7 @@ describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推
       },
       mode: "T2I",
     });
-    expect(resolved.negative ?? null).toBeNull();
+    expect(resolved["negative"] ?? null).toBeNull();
   });
 });
 

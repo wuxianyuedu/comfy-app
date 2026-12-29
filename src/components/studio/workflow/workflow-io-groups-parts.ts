@@ -9,8 +9,8 @@ export function asNodeSlotView(value: unknown): {
   if (!isRecord(value)) {
     return null;
   }
-  const rawInputs = value.inputs;
-  const rawWidgets = value.widgets_values;
+  const rawInputs = value["inputs"];
+  const rawWidgets = value["widgets_values"];
   if (!Array.isArray(rawInputs) || !Array.isArray(rawWidgets)) {
     return null;
   }
@@ -19,11 +19,11 @@ export function asNodeSlotView(value: unknown): {
     if (!isRecord(item)) {
       continue;
     }
-    const name = item.name;
+    const name = item["name"];
     if (typeof name !== "string" || name === "") {
       continue;
     }
-    inputs.push({ name, widget: item.widget });
+    inputs.push({ name, widget: item["widget"] });
   }
   return { inputs, widgets: rawWidgets };
 }

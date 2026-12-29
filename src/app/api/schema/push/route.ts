@@ -22,7 +22,7 @@ import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 const GATE_KEY = "__comfySchemaPushGate_v1";
 
 function isSchemaPushGate(v: unknown): v is { spawning: boolean } {
-  return isRecord(v) && typeof v.spawning === "boolean";
+  return isRecord(v) && typeof v["spawning"] === "boolean";
 }
 
 const existingGate: unknown = Reflect.get(globalThis, GATE_KEY);
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   } catch {
     /* catch-ignore: 读不到状态文件 → current 保持 null，下面的相位守卫会挡下。 */
   }
-  const phase = isRecord(current) ? current.phase : null;
+  const phase = isRecord(current) ? current["phase"] : null;
   if (phase !== "stale" && phase !== "missing") {
     return NextResponse.json(
       {

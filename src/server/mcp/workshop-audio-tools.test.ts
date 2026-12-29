@@ -88,7 +88,7 @@ vi.mock("~/server/workshop/audio-settings", () => ({
         ...prev,
         ...(patch.bgm === undefined ? {} : { bgm: patch.bgm }),
         subtitles: {
-          ...asRecord(prev.subtitles),
+          ...asRecord(prev["subtitles"]),
           ...patch.subtitles,
         },
         ...(patch.ttsWorkflowId === undefined ? {} : { ttsWorkflowId: patch.ttsWorkflowId }),
@@ -109,9 +109,9 @@ async function connect() {
 }
 
 function payloadOf(result: unknown): Record<string, unknown> {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   const first = Array.isArray(content) ? asRecord(content[0]) : null;
-  const text = typeof first?.text === "string" ? first.text : "{}";
+  const text = typeof first?.["text"] === "string" ? first["text"] : "{}";
   const parsed: unknown = JSON.parse(text);
   return asRecord(parsed) ?? {};
 }
@@ -131,10 +131,10 @@ describe("工坊音频 MCP 工具", () => {
       arguments: { sessionId: "sess_1" },
     });
     const body = payloadOf(result);
-    expect(body.ttsWorkflows).toEqual([{ id: "wf-tts", name: "配音工作流", taskType: "TTS" }]);
-    expect(body.bgmTracks).toEqual(["bgm-main.mp3"]);
-    expect(body.voices).toEqual(["v-new", "v-shot"]);
-    expect(body.characters).toEqual([expect.objectContaining({ id: "c1", voiceId: "v-new" })]);
+    expect(body["ttsWorkflows"]).toEqual([{ id: "wf-tts", name: "配音工作流", taskType: "TTS" }]);
+    expect(body["bgmTracks"]).toEqual(["bgm-main.mp3"]);
+    expect(body["voices"]).toEqual(["v-new", "v-shot"]);
+    expect(body["characters"]).toEqual([expect.objectContaining({ id: "c1", voiceId: "v-new" })]);
   });
 
   it("set_shot_audio 保存 ttsWorkflowId 并调用媒体执行器", async () => {
@@ -150,11 +150,11 @@ describe("工坊音频 MCP 工具", () => {
       },
     });
     expect(result.isError).toBeFalsy();
-    expect(deps.settings.get("sess_1")?.ttsWorkflowId).toBe("wf-tts");
+    expect(deps.settings.get("sess_1")?.["ttsWorkflowId"]).toBe("wf-tts");
     expect(deps.media.synthesizeShotAudio).toHaveBeenCalledWith(
       expect.objectContaining({ shotId: "s1", text: "你好", voiceId: "v-new" }),
     );
-    expect(payloadOf(result).audioUrl).toBe("/api/generated/audio/a.mp3");
+    expect(payloadOf(result)["audioUrl"]).toBe("/api/generated/audio/a.mp3");
   });
 
   it("set_bgm 拒收库中不存在的曲目，命中后落盘 BGM 设置", async () => {
@@ -169,7 +169,7 @@ describe("工坊音频 MCP 工具", () => {
       arguments: { sessionId: "sess_1", trackId: "bgm-main.mp3", volume: 0.5 },
     });
     expect(ok.isError).toBeFalsy();
-    expect(deps.settings.get("sess_1")?.bgm).toEqual({
+    expect(deps.settings.get("sess_1")?.["bgm"]).toEqual({
       ducking: true,
       name: "bgm-main.mp3",
       volume: 0.5,
@@ -187,7 +187,7 @@ describe("工坊音频 MCP 工具", () => {
         arguments: { sessionId: "sess_1", preset: "none" },
       }),
     );
-    expect(cleared.bgm).toBeNull();
+    expect(cleared["bgm"]).toBeNull();
 
     const sub = payloadOf(
       await client.callTool({
@@ -195,7 +195,7 @@ describe("工坊音频 MCP 工具", () => {
         arguments: { sessionId: "sess_1", language: "en-US", on: false, wordLevel: true },
       }),
     );
-    expect(sub.subtitles).toEqual({ language: "en-US", on: false, wordLevel: true });
+    expect(sub["subtitles"]).toEqual({ language: "en-US", on: false, wordLevel: true });
   });
 
   it("upload_audio 转交媒体执行器并返回回写地址", async () => {
@@ -207,7 +207,7 @@ describe("工坊音频 MCP 工具", () => {
     expect(deps.media.uploadShotAudio).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/tmp/a.mp3", shotId: "s1" }),
     );
-    expect(payloadOf(result).status).toBe("succeeded");
+    expect(payloadOf(result)["status"]).toBe("succeeded");
   });
 
   it("compose_final 把 audio 配置透传给 submitCompose", async () => {

@@ -48,7 +48,6 @@ vi.mock("~/server/db", async () => {
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => null) } },
 }));
-
 import { skillRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
@@ -165,7 +164,7 @@ describe("run 引擎 · Skill 阶段策略", () => {
       const shot = firstShot(after);
       results.push({
         messages,
-        prompt: String(shot.prompt),
+        prompt: String(shot["prompt"]),
         nextAction: planNextRunAction(toRunView(after), run),
       });
     }
@@ -208,7 +207,7 @@ describe("run 引擎 · Skill 阶段策略", () => {
       });
       expect(res.ok).toBe(true);
       const arg = lastCallArg(synthesizeFirstFrame);
-      captured.push({ negative: String(arg.negative), size: arg.size });
+      captured.push({ negative: String(arg["negative"]), size: arg["size"] });
     }
     expect(captured[0]?.negative).toContain("3d render");
     expect(captured[1]?.negative).toContain("horizontal widescreen");
@@ -268,13 +267,14 @@ describe("run 引擎 · Skill 阶段策略", () => {
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(3);
     for (const call of synthesizeFirstFrame.mock.calls) {
       const opts = call[0];
-      expect(String(opts.prompt)).toContain("3D cel-shaded anime");
-      expect(String(opts.negative)).toContain("2d hand-drawn");
+      expect(String(opts["prompt"])).toContain("3D cel-shaded anime");
+      expect(String(opts["negative"])).toContain("2d hand-drawn");
     }
     const after = await seededRow();
     const characters = Array.isArray(after.characters) ? after.characters : [];
     const first = characters[0];
-    const portraits = isRecord(first) && Array.isArray(first.portraits) ? first.portraits : [];
+    const portraits =
+      isRecord(first) && Array.isArray(first["portraits"]) ? first["portraits"] : [];
     expect(portraits).toHaveLength(3);
   });
 
@@ -321,8 +321,8 @@ describe("run 引擎 · Skill 阶段策略", () => {
     });
     expect(res.ok).toBe(true);
     const arg = lastCallArg(synthesizeFirstFrame);
-    expect(String(arg.prompt)).toContain("custom watercolor anime");
-    expect(String(arg.negative)).toContain("custom forbidden");
+    expect(String(arg["prompt"])).toContain("custom watercolor anime");
+    expect(String(arg["negative"])).toContain("custom forbidden");
     expect(filmOptionsFromRun(run).styleSlug).toBe("custom-watercolor");
   });
 });

@@ -46,7 +46,7 @@ function relativeImportsOf(entryFile: string): Array<string> {
   const src = fs.readFileSync(entryFile, "utf8");
   const found = new Set<string>();
   for (const match of src.matchAll(/from\s+"(?<spec>\.{1,2}\/[^"]+\.(?:mjs|cjs|ts|tsx))"/g)) {
-    const spec = match.groups?.spec;
+    const spec = match.groups?.["spec"];
     if (spec !== undefined) {
       found.add(spec);
     }
@@ -120,7 +120,7 @@ function runEnvInitIn(files: Record<string, string>): {
 describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
   it("package.json 提供 env:init 入口（Windows 的 prepare-local-run.ps1 在 Linux 上不可用）", () => {
     const pkgParsed: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const scripts: unknown = isRecord(pkgParsed) ? pkgParsed.scripts : undefined;
+    const scripts: unknown = isRecord(pkgParsed) ? pkgParsed["scripts"] : undefined;
     expect(
       isRecord(scripts) && typeof scripts["env:init"] === "string" ? scripts["env:init"] : "",
     ).toBe("node scripts/devtools/env-init.mjs");

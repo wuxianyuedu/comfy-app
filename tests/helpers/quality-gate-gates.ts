@@ -42,13 +42,13 @@ export function parsePs1Gates(src: string): Array<GateEntry> {
   }
   const region = src.slice(start, end);
   const blocks = [...region.matchAll(/@\{(?<block>[\s\S]*?)\}/g)].map((m) =>
-    stripForParsing(m.groups?.block ?? ""),
+    stripForParsing(m.groups?.["block"] ?? ""),
   );
   return blocks
     .map((block) => ({
-      name: /Name\s*=\s*"(?<gateName>[A-Za-z0-9_]+)"/.exec(block)?.groups?.gateName ?? "",
+      name: /Name\s*=\s*"(?<gateName>[A-Za-z0-9_]+)"/.exec(block)?.groups?.["gateName"] ?? "",
       args: [...block.matchAll(/"(?<scriptPath>[^"]*\.(?:mjs|cjs|js))"/g)].map(
-        (m) => m.groups?.scriptPath ?? "",
+        (m) => m.groups?.["scriptPath"] ?? "",
       ),
       onDemand: /Run\s*=\s*\$false\b/.test(block),
     }))
@@ -72,11 +72,11 @@ export function parseMjsGates(src: string): Array<GateEntry> {
       /^ {2}(?<gate>[A-Za-z0-9_]+): \{(?<body>[\s\S]*?)(?=^ {2}[A-Za-z0-9_]+: \{|^\};)/gm,
     ),
   ].map((m) => {
-    const body = stripForParsing(m.groups?.body ?? "");
-    const argsLiteral = /args:\s*\[(?<args>[^\]]*)\]/.exec(body)?.groups?.args ?? "";
+    const body = stripForParsing(m.groups?.["body"] ?? "");
+    const argsLiteral = /args:\s*\[(?<args>[^\]]*)\]/.exec(body)?.groups?.["args"] ?? "";
     return {
-      name: m.groups?.gate ?? "",
-      args: [...argsLiteral.matchAll(/"(?<arg>[^"]*)"/g)].map((x) => x.groups?.arg ?? ""),
+      name: m.groups?.["gate"] ?? "",
+      args: [...argsLiteral.matchAll(/"(?<arg>[^"]*)"/g)].map((x) => x.groups?.["arg"] ?? ""),
       onDemand: /\brun:\s*false\b/.test(body),
     };
   });

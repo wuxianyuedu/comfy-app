@@ -59,9 +59,9 @@ let previousGeneratedRoot: string | undefined;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  previousGeneratedRoot = process.env.COMFYAPP_GENERATED_ROOT;
+  previousGeneratedRoot = process.env["COMFYAPP_GENERATED_ROOT"];
   tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "workshop-audio-executor-"));
-  process.env.COMFYAPP_GENERATED_ROOT = tempDir;
+  process.env["COMFYAPP_GENERATED_ROOT"] = tempDir;
   owner.mockResolvedValue({ projectId: "proj_1", userId: "u1" });
   deps.workshopRepo.getSession.mockResolvedValue(sessionWithShot());
   deps.workshopRepo.listSessions.mockResolvedValue([]);
@@ -75,9 +75,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   if (previousGeneratedRoot === undefined) {
-    delete process.env.COMFYAPP_GENERATED_ROOT;
+    delete process.env["COMFYAPP_GENERATED_ROOT"];
   } else {
-    process.env.COMFYAPP_GENERATED_ROOT = previousGeneratedRoot;
+    process.env["COMFYAPP_GENERATED_ROOT"] = previousGeneratedRoot;
   }
   await fs.rm(tempDir, { force: true, recursive: true });
 });

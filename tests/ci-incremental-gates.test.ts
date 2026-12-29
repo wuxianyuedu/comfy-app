@@ -46,9 +46,9 @@ function isFormatModule(v: unknown): v is {
 } {
   return (
     isRecord(v) &&
-    Array.isArray(v.IGNORE_GLOBS) &&
-    typeof v.isChangedFaceFile === "function" &&
-    typeof v.isScanned === "function"
+    Array.isArray(v["IGNORE_GLOBS"]) &&
+    typeof v["isChangedFaceFile"] === "function" &&
+    typeof v["isScanned"] === "function"
   );
 }
 

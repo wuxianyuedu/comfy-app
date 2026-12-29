@@ -91,7 +91,7 @@ function sha256File(file) {
  * @returns {{dir: string | null, from: string}}
  */
 export function resolveTauriCacheRoot(env) {
-  const local = String(env.LOCALAPPDATA ?? "").trim();
+  const local = String(env["LOCALAPPDATA"] ?? "").trim();
   if (local) {
     return { dir: path.join(local, "tauri"), from: "环境变量 LOCALAPPDATA" };
   }
@@ -99,7 +99,7 @@ export function resolveTauriCacheRoot(env) {
     return { dir: null, from: "LOCALAPPDATA 无值 ⇒ 不猜已知目录（作业账号里它也该在）" };
   }
   /* 非 Windows：bundler 用的是 XDG 那套，这里只给一个能被验证的落点，不猜。 */
-  const xdg = String(env.XDG_CACHE_HOME ?? "").trim();
+  const xdg = String(env["XDG_CACHE_HOME"] ?? "").trim();
   if (xdg) {
     return { dir: path.join(xdg, "tauri"), from: "环境变量 XDG_CACHE_HOME" };
   }

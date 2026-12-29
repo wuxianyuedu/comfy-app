@@ -16,11 +16,9 @@ import type * as TanStackQuery from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { ModelTestRetryPayload } from "~/components/studio/history/model-test-retry-payload";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
-
 import { useModelTest } from "./use-model-test";
 
 /* 测试态（声明在 vi.mock 之前：工厂闭包在调用时才读它们）。 */

@@ -6,9 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import {
   checkGraphIntegrity,
   checkNodeClasses,
@@ -203,9 +201,9 @@ describe("CLI 出口 runValidation", () => {
     });
     expect(code).toBe(0);
     const parsed = parseObject(cap.lines.join("\n"));
-    expect(parsed.file).toBe("x.json");
-    expect(parsed.issues).toEqual([]);
-    expect(isRecord(parsed.stats) ? parsed.stats.nodeCount : undefined).toBe(2);
+    expect(parsed["file"]).toBe("x.json");
+    expect(parsed["issues"]).toEqual([]);
+    expect(isRecord(parsed["stats"]) ? parsed["stats"]["nodeCount"] : undefined).toBe(2);
   });
 
   it("hasErrors 只看 error，warning 不算失败", () => {
@@ -319,8 +317,8 @@ describe("在线节点类存在性（#5428）", () => {
     });
     expect(code).toBe(1);
     const parsed = parseObject(cap.lines.join("\n"));
-    expect(parsed.objectInfo).toBe("已判（1 个节点类）");
-    expect(parsed.issues).toEqual(
+    expect(parsed["objectInfo"]).toBe("已判（1 个节点类）");
+    expect(parsed["issues"]).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: "NODE_CLASS_MISSING" })]),
     );
   });
@@ -381,11 +379,11 @@ describe("批量 / 目录模式（#5429）", () => {
       const cap = capture();
       expect(await runValidationBatch({ dir, json: true, log: cap.log })).toBe(0);
       const parsed = parseObject(cap.lines.join("\n"));
-      expect(parsed.dir).toBe(dir);
-      expect(isRecord(parsed.summary) ? parsed.summary.total : undefined).toBe(1);
-      const files = Array.isArray(parsed.files) ? parsed.files : [];
+      expect(parsed["dir"]).toBe(dir);
+      expect(isRecord(parsed["summary"]) ? parsed["summary"]["total"] : undefined).toBe(1);
+      const files = Array.isArray(parsed["files"]) ? parsed["files"] : [];
       expect(files).toHaveLength(1);
-      expect(isRecord(files[0]) && Array.isArray(files[0].issues)).toBe(true);
+      expect(isRecord(files[0]) && Array.isArray(files[0]["issues"])).toBe(true);
     } finally {
       cleanup();
     }
@@ -422,21 +420,23 @@ describe("批量 / 目录模式（#5429）", () => {
       const json = capture();
       expect(await runValidationBatch({ dir, json: true, log: json.log })).toBe(1);
       const parsed = parseObject(json.lines.join("\n"));
-      const files: Array<unknown> = Array.isArray(parsed.files) ? parsed.files : [];
+      const files: Array<unknown> = Array.isArray(parsed["files"]) ? parsed["files"] : [];
       const broken = files.find(
-        (entry) => isRecord(entry) && String(entry.file).endsWith("broken.json"),
+        (entry) => isRecord(entry) && String(entry["file"]).endsWith("broken.json"),
       );
       expect(isRecord(broken)).toBe(true);
       if (!isRecord(broken)) {
         throw new Error("坏 JSON 的逐份结果缺失");
       }
-      expect(broken.code).toBe(2);
-      expect(broken.fatal).toBe("JSON 解析失败");
-      expect(broken.stats).toBeNull();
-      expect(broken.issues).toEqual([
+      expect(broken["code"]).toBe(2);
+      expect(broken["fatal"]).toBe("JSON 解析失败");
+      expect(broken["stats"]).toBeNull();
+      expect(broken["issues"]).toEqual([
         expect.objectContaining({ level: "error", code: "JSON_PARSE" }),
       ]);
-      const good = files.find((entry) => isRecord(entry) && String(entry.file).endsWith("a.json"));
+      const good = files.find(
+        (entry) => isRecord(entry) && String(entry["file"]).endsWith("a.json"),
+      );
       expect(isRecord(good) && !("fatal" in good)).toBe(true);
     } finally {
       cleanup();
@@ -478,7 +478,7 @@ describe("批量 / 目录模式（#5429）", () => {
         }),
       ).resolves.toBe(1);
       const parsed = parseObject(json.lines.join("\n"));
-      const files = Array.isArray(parsed.files) ? parsed.files : [];
+      const files = Array.isArray(parsed["files"]) ? parsed["files"] : [];
       expect(files).toHaveLength(1);
       expect(files[0]).toEqual(
         expect.objectContaining({
@@ -530,16 +530,16 @@ describe("批量 / 目录模式（#5429）", () => {
       const empty = capture();
       expect(await runValidationBatch({ dir, json: true, log: empty.log })).toBe(2);
       const emptyDoc = parseObject(empty.lines.join("\n"));
-      expect(emptyDoc.dir).toBe(dir);
-      expect(emptyDoc.fatal).toEqual(expect.objectContaining({ code: "NO_JSON_FILES" }));
-      expect(emptyDoc.files).toEqual([]);
-      expect(emptyDoc.summary).toEqual({ failed: 0, passed: 0, total: 0 });
+      expect(emptyDoc["dir"]).toBe(dir);
+      expect(emptyDoc["fatal"]).toEqual(expect.objectContaining({ code: "NO_JSON_FILES" }));
+      expect(emptyDoc["files"]).toEqual([]);
+      expect(emptyDoc["summary"]).toEqual({ failed: 0, passed: 0, total: 0 });
 
       const missing = capture();
       expect(
         await runValidationBatch({ dir: join(dir, "nope"), json: true, log: missing.log }),
       ).toBe(2);
-      expect(parseObject(missing.lines.join("\n")).fatal).toEqual(
+      expect(parseObject(missing.lines.join("\n"))["fatal"]).toEqual(
         expect.objectContaining({ code: "DIR_NOT_FOUND" }),
       );
 
@@ -547,7 +547,7 @@ describe("批量 / 目录模式（#5429）", () => {
       writeFileSync(notDir, JSON.stringify(raw()));
       const file = capture();
       expect(await runValidationBatch({ dir: notDir, json: true, log: file.log })).toBe(2);
-      expect(parseObject(file.lines.join("\n")).fatal).toEqual(
+      expect(parseObject(file.lines.join("\n"))["fatal"]).toEqual(
         expect.objectContaining({ code: "NOT_DIRECTORY" }),
       );
     } finally {
@@ -589,9 +589,9 @@ describe("workflow:validate CLI 出口（#6270）", () => {
     const got = runCli([missing, "--json"]);
     expect(got.status).toBe(2);
     const doc = parseObject(got.stdout);
-    expect(doc.file).toBe(missing);
-    expect(doc.fatal).toBe("文件读取失败");
-    expect(doc.issues).toEqual([expect.objectContaining({ level: "error", code: "IO_READ" })]);
+    expect(doc["file"]).toBe(missing);
+    expect(doc["fatal"]).toBe("文件读取失败");
+    expect(doc["issues"]).toEqual([expect.objectContaining({ level: "error", code: "IO_READ" })]);
     expect(got.stderr).not.toContain("读不到文件");
   });
 });

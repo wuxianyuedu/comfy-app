@@ -31,7 +31,7 @@ const ROOT = path.resolve(__dirname, "..", "..");
   if (!m) {
     throw new Error(`无法从 URL 提取 host:port: ${url}`);
   }
-  return { host: m.groups?.host ?? "", port: Number(m.groups?.port) };
+  return { host: m.groups?.["host"] ?? "", port: Number(m.groups?.["port"]) };
 }
 
 // ---- 权威值提取（运行时从源码/配置动态读取） ----
@@ -50,9 +50,9 @@ function extractDevHostPort() {
       .filter((l) => !/^\s*#/.test(l))
       .join("\n")
       .match(/COMFYAPP_PORT\s*=\s*["']?(?<port>[0-9]+)["']?/);
-    if (m && Number(m.groups?.port) !== port) {
+    if (m && Number(m.groups?.["port"]) !== port) {
       throw new Error(
-        `端口权威源冲突：tauri.conf.json devUrl=${port} 但 .env.example COMFYAPP_PORT=${m.groups?.port}`,
+        `端口权威源冲突：tauri.conf.json devUrl=${port} 但 .env.example COMFYAPP_PORT=${m.groups?.["port"]}`,
       );
     }
   }
@@ -111,7 +111,7 @@ function extractShellAppExe() {
   if (!m) {
     throw new Error("无法从 scripts/launcher-core/shell-ops.mjs 的 defaultShellExe 提取壳文件名");
   }
-  return `${m.groups?.file}.exe`;
+  return `${m.groups?.["file"]}.exe`;
 }
 function extractSplash() {
   // 权威源随 #4412 挪进代码：splash 由 src-tauri/src/lib.rs 的 create_splash_window
@@ -124,7 +124,7 @@ function extractSplash() {
       "无法从 src-tauri/src/lib.rs 提取 splash（create_splash_window 的 WebviewUrl::App）",
     );
   }
-  return m.groups?.splash;
+  return m.groups?.["splash"];
 }
 
 // ---- 扩展：项目自身"值类"端口（独立单值，非 dev 端口族） ----
@@ -135,7 +135,7 @@ function extractRegistryPort() {
   if (!m) {
     throw new Error("无法从 tools/scripts/start-shadcn-registry.ps1 提取 Port");
   }
-  return m.groups?.port;
+  return m.groups?.["port"];
 }
 function extractRegistryDir() {
   // shadcn 团队 Registry 的**内容目录**（在仓库外，本机自建），权威源同上脚本的
@@ -146,7 +146,7 @@ function extractRegistryDir() {
   if (!m) {
     throw new Error("无法从 tools/scripts/start-shadcn-registry.ps1 提取 RegistryDir");
   }
-  return m.groups?.dir;
+  return m.groups?.["dir"];
 }
 function extractMcpHttpPort() {
   // Workshop MCP HTTP 端口族基址，权威源 scripts/app-port.mjs 的 MCP_HTTP_PORT_BASE。
@@ -155,7 +155,7 @@ function extractMcpHttpPort() {
   if (!m) {
     throw new Error("无法从 scripts/app-port.mjs 提取 MCP_HTTP_PORT_BASE");
   }
-  return m.groups?.port;
+  return m.groups?.["port"];
 }
 /**
  * 产品版本号：权威源是 `package.json` 的 `version`（D7 / 规范 launch-and-build §7.1.1）。
@@ -170,7 +170,7 @@ function extractAppVersion() {
   if (!m) {
     throw new Error("无法从 package.json 提取 version");
   }
-  return m.groups?.version;
+  return m.groups?.["version"];
 }
 
 function extractComfyUIPort() {
@@ -185,7 +185,7 @@ function extractComfyUIPort() {
     throw new Error("无法从 src/lib/endpoints.ts 的 COMFYUI_DEFAULT_PORT 提取 ComfyUI 默认端口");
   }
 
-  return m.groups?.port;
+  return m.groups?.["port"];
 }
 
 /**
@@ -235,7 +235,7 @@ function extractSchemaTableCounts() {
   ];
   const names = files.flatMap((f) =>
     [...readText(f).matchAll(/^export const (?<name>\w+) = sqliteTable\(/gm)].map(
-      (m) => m.groups?.name ?? "",
+      (m) => m.groups?.["name"] ?? "",
     ),
   );
   /* 数出 0 说明 schema 的表定义形态变了（换 ORM / 换声明写法）—— 那时「现场计数」
@@ -285,7 +285,7 @@ function extractAsciiOnlyModules() {
     const cell = line.split("|")[2] ?? "";
     const paths = [
       ...cell.matchAll(/`(?<path>(?:src|scripts|e2e|tests)\/[^`]+?\.(?:ts|tsx|mjs|cjs))`/g),
-    ].map((m) => m.groups?.path ?? "");
+    ].map((m) => m.groups?.["path"] ?? "");
     // 名单可以为**空**（棘轮基线归零是这条规则的目标形态），但「读不到登记行」
     // 必须报错：一个永远返回空数组的解析器会让所有断言全绿（§12.16 的同款教训）。
     // 判据因此落在「登记行在不在」上，而不是「解析出几项」。
@@ -320,7 +320,7 @@ function extractResolveProbes() {
     // 取「探针」那一格（第 2 列），逐项提取反引号包裹的包名。括号里的说明
     // （「跑门禁时无论如何都会解析到」这类）写在反引号之外，天然不被吃进来。
     const cell = line.split("|")[2] ?? "";
-    const names = [...cell.matchAll(/`(?<name>[^`]+?)`/g)].map((m) => m.groups?.name ?? "");
+    const names = [...cell.matchAll(/`(?<name>[^`]+?)`/g)].map((m) => m.groups?.["name"] ?? "");
     // 与 §1.5 同一条口径：名单可以为空不是目标形态，但**读不到登记行**必须报错 ——
     // 一个永远返回空数组的解析器会让「探针清单没人守」这件事静默通过。
     if (names.length) {

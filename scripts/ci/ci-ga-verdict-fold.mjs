@@ -103,7 +103,7 @@ export function ownersDenied(status) {
  * 红仍然算（`failure` / `error`）：把别人的红折成本跑的红是拿别人的失败拦合，
  * 那一半的理由一个字没变。
  *
- * @param {{unverified?: boolean, state?: string}} status 本族读数
+ * @param {{unverified?: boolean | undefined, state?: string}} status 本族读数
  * @returns {boolean} true ⇒ 本跑那一笔已跑完、且折出来的不是绿，却认不出归属
  */
 export function unverifiedStatus(status) {

@@ -210,13 +210,13 @@ describe("声明 ⇄ 读者门禁：该拦的形状（§11.23）", () => {
 
   it("⑦ 行内字段不全 → 阻断；id 重复 → 阻断", () => {
     const missing = carriers();
-    delete missing[0]!.reader;
+    delete missing[0]!["reader"];
     const r1 = gate({ ledger: { carriers: missing } });
     expect(r1.ok).toBe(false);
     expect(r1.output).toContain("字段不全");
 
     const dup = carriers();
-    dup[1] = { ...dup[1], id: dup[0]!.id };
+    dup[1] = { ...dup[1], id: dup[0]!["id"] };
     const r2 = gate({ ledger: { carriers: dup } });
     expect(r2.ok).toBe(false);
     expect(r2.output).toContain("id 重复");
@@ -224,7 +224,7 @@ describe("声明 ⇄ 读者门禁：该拦的形状（§11.23）", () => {
 
   it("⑧ 缺规范节 → 阻断（「归哪个节管」不许留空）", () => {
     const list = carriers();
-    delete list[4]!.section;
+    delete list[4]!["section"];
     const r = gate({ ledger: { carriers: list } });
     expect(r.ok).toBe(false);
     expect(r.output).toContain("字段不全");

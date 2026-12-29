@@ -66,16 +66,16 @@ export type EnvLike = Record<string, string | undefined>;
 export function defaultChannelsFromEnv(env: EnvLike = process.env): WorkshopApiSettings {
   return {
     image: {
-      baseUrl: env.WORKSHOP_API_IMAGE_BASE ?? "",
+      baseUrl: env["WORKSHOP_API_IMAGE_BASE"] ?? "",
       path: "/images/generations",
-      model: env.WORKSHOP_API_IMAGE_MODEL ?? "",
-      apiKey: env.WORKSHOP_API_IMAGE_KEY ?? "",
+      model: env["WORKSHOP_API_IMAGE_MODEL"] ?? "",
+      apiKey: env["WORKSHOP_API_IMAGE_KEY"] ?? "",
     },
     video: {
-      baseUrl: env.WORKSHOP_API_VIDEO_BASE ?? "",
+      baseUrl: env["WORKSHOP_API_VIDEO_BASE"] ?? "",
       path: "/videos/generations",
-      model: env.WORKSHOP_API_VIDEO_MODEL ?? "",
-      apiKey: env.WORKSHOP_API_VIDEO_KEY ?? "",
+      model: env["WORKSHOP_API_VIDEO_MODEL"] ?? "",
+      apiKey: env["WORKSHOP_API_VIDEO_KEY"] ?? "",
     },
   };
 }
@@ -107,7 +107,7 @@ export function maskChannels(settings: WorkshopApiSettings): ApiChannelsView {
 export function headersFor(c: ApiChannelStored): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (c.apiKey) {
-    h.Authorization = `Bearer ${c.apiKey}`;
+    h["Authorization"] = `Bearer ${c.apiKey}`;
   }
   return h;
 }

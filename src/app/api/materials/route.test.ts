@@ -8,7 +8,6 @@ import { NextRequest } from "next/server";
 import type * as NodeFs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-
 import { isPlainRecord } from "~/lib/is-record";
 
 const { dirEntries, fileStats, disk, userMock } = vi.hoisted(() => ({
@@ -26,7 +25,6 @@ const { dirEntries, fileStats, disk, userMock } = vi.hoisted(() => ({
   },
   userMock: vi.fn<() => Promise<{ id: string } | null>>(),
 }));
-
 vi.mock("fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return {
@@ -118,23 +116,23 @@ function urlOf(query: string): string {
 function isIdItemsBody(v: unknown): v is { items: Array<{ id: string }> } {
   return (
     isPlainRecord(v) &&
-    Array.isArray(v.items) &&
-    v.items.every((item) => isPlainRecord(item) && typeof item.id === "string")
+    Array.isArray(v["items"]) &&
+    v["items"].every((item) => isPlainRecord(item) && typeof item["id"] === "string")
   );
 }
 
 function isScopeItemsBody(v: unknown): v is { items: Array<{ scope: string }> } {
   return (
     isPlainRecord(v) &&
-    Array.isArray(v.items) &&
-    v.items.every((item) => isPlainRecord(item) && typeof item.scope === "string")
+    Array.isArray(v["items"]) &&
+    v["items"].every((item) => isPlainRecord(item) && typeof item["scope"] === "string")
   );
 }
 
 function isFoldersBody(
   v: unknown,
 ): v is { folders: Array<unknown>; items: Array<{ scope: string }> } {
-  return isPlainRecord(v) && Array.isArray(v.folders) && isScopeItemsBody(v);
+  return isPlainRecord(v) && Array.isArray(v["folders"]) && isScopeItemsBody(v);
 }
 
 async function readJsonAs<T>(res: Response, guard: (v: unknown) => v is T): Promise<T> {

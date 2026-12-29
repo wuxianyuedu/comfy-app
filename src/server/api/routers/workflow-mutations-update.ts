@@ -181,20 +181,20 @@ function buildRawPatch(
     return null;
   }
   const writable = nextRawJson ? { ...nextRawJson } : {};
-  const rawNodes: unknown = writable.nodes;
+  const rawNodes: unknown = writable["nodes"];
   const nodes: Array<unknown> = isUnknownArray(rawNodes) ? [...rawNodes] : [];
   if (writePositions) {
     const posMap = isPositionMap(input.positions) ? input.positions : {};
     applyNodePositions(nodes, posMap);
   }
   if (groups !== undefined) {
-    writable.groups = groups;
+    writable["groups"] = groups;
   }
   if (notes !== undefined) {
-    writable.notes = notes;
+    writable["notes"] = notes;
   }
   if (nodes.length > 0) {
-    writable.nodes = nodes;
+    writable["nodes"] = nodes;
   }
   const positions = writePositions
     ? mergedPositions(existing, input.positions, input.mergePositions)

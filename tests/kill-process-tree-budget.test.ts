@@ -20,19 +20,19 @@ const SRC = readFileSync(
 );
 
 afterEach(() => {
-  delete process.env.COMFYAPP_TREE_KILL_BUDGET_MS;
+  delete process.env["COMFYAPP_TREE_KILL_BUDGET_MS"];
 });
 
 describe("treeKillBudgetMs（#4422）", () => {
   it("默认 15s；COMFYAPP_TREE_KILL_BUDGET_MS 可注小（测试驱动超时分支）", () => {
-    delete process.env.COMFYAPP_TREE_KILL_BUDGET_MS;
+    delete process.env["COMFYAPP_TREE_KILL_BUDGET_MS"];
     expect(treeKillBudgetMs()).toBe(15_000);
-    process.env.COMFYAPP_TREE_KILL_BUDGET_MS = "250";
+    process.env["COMFYAPP_TREE_KILL_BUDGET_MS"] = "250";
     expect(treeKillBudgetMs()).toBe(250);
     /* 非法注入（0 / 负数 / 非数字）回落默认：判据不因坏注入变无界。 */
-    process.env.COMFYAPP_TREE_KILL_BUDGET_MS = "0";
+    process.env["COMFYAPP_TREE_KILL_BUDGET_MS"] = "0";
     expect(treeKillBudgetMs()).toBe(15_000);
-    process.env.COMFYAPP_TREE_KILL_BUDGET_MS = "abc";
+    process.env["COMFYAPP_TREE_KILL_BUDGET_MS"] = "abc";
     expect(treeKillBudgetMs()).toBe(15_000);
   });
 });

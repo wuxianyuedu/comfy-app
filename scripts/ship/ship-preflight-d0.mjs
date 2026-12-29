@@ -80,7 +80,7 @@ export function parseD0RunLines(hookText) {
     }
     /* 命令形状在钩子里只有一种：`node scripts/<名> [旗标…]`。按空白拆 ——
      * 步骤行里没有带引号的参数（带引号的标签已被上面那组捕获），拆完即原样。 */
-    steps.push({ label: m.groups?.label ?? "", argv: (m.groups?.cmd ?? "").split(/\s+/) });
+    steps.push({ label: m.groups?.["label"] ?? "", argv: (m.groups?.["cmd"] ?? "").split(/\s+/) });
   }
   return { steps, closed: false };
 }

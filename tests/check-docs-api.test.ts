@@ -271,8 +271,8 @@ describe("--autofix 这一档已经不存在了（ISSUE #2231）", () => {
       });
     } catch (error) {
       const fields = isRecord(error) ? error : null;
-      const status = fields?.status;
-      const stderr = fields?.stderr;
+      const status = fields?.["status"];
+      const stderr = fields?.["stderr"];
       code = typeof status === "number" ? status : -1;
       out = typeof stderr === "string" ? stderr : "";
     }

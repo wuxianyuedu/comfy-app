@@ -197,13 +197,13 @@ export function registerWorkshopComposeTool(
       if (media) {
         const submitted = await media.submitCompose({
           sessionId: args.sessionId,
-          render: args.render,
-          encodeProfile: args.encodeProfile,
-          resolution: args.resolution,
-          interpolate: args.interpolate,
-          fps: args.fps,
-          strict: args.strict,
-          title: args.title,
+          ...(args.render === undefined ? {} : { render: args.render }),
+          ...(args.encodeProfile === undefined ? {} : { encodeProfile: args.encodeProfile }),
+          ...(args.resolution === undefined ? {} : { resolution: args.resolution }),
+          ...(args.interpolate === undefined ? {} : { interpolate: args.interpolate }),
+          ...(args.fps === undefined ? {} : { fps: args.fps }),
+          ...(args.strict === undefined ? {} : { strict: args.strict }),
+          ...(args.title === undefined ? {} : { title: args.title }),
           audio: args.audio,
         });
         return json({

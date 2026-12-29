@@ -349,7 +349,7 @@ describe("左栏 aside 的封顶滚动契约（#6528 取代 ISSUE #4997）", () 
     /* happy-dom 里 import.meta.url 不是 file:// 协议，改按 cwd 相对路径读源码
      * （vitest 的 cwd = 仓库根）。 */
     const source = readFileSync("src/components/workshop/ModelTestLeftPanel.tsx", "utf8");
-    const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
+    const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.["aside"] ?? "";
     /* 中/右栏那两件的同一条串（#4983 / #4991），三栏必须逐字一致 —— 任一侧改口径
      * 都会让底部重新错位，所以这里钉的是字面串而不是「有没有 max-h」。 */
     expect(asideClass).toContain("xl:max-h-[calc(100dvh-96px)]");
@@ -569,7 +569,7 @@ describe("单选组键盘契约（#5714）", () => {
 
     fireEvent.keyDown(first, { key: "ArrowDown" });
     expect(document.activeElement).toBe(second);
-    expect(onSelect).toHaveBeenCalledWith("image", "T2I", second.dataset.modelValue);
+    expect(onSelect).toHaveBeenCalledWith("image", "T2I", second.dataset["modelValue"]);
 
     fireEvent.keyDown(second, { key: "ArrowUp" });
     expect(document.activeElement).toBe(first);

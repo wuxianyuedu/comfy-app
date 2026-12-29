@@ -93,12 +93,12 @@ type LogResponse = {
 function isLogResponse(v: unknown): v is LogResponse {
   return (
     isRecord(v) &&
-    typeof v.content === "string" &&
-    typeof v.offset === "number" &&
-    typeof v.size === "number" &&
-    (v.sessionStart === null || typeof v.sessionStart === "number") &&
-    (v.bootId === undefined || typeof v.bootId === "string") &&
-    (v.mismatch === undefined || typeof v.mismatch === "boolean")
+    typeof v["content"] === "string" &&
+    typeof v["offset"] === "number" &&
+    typeof v["size"] === "number" &&
+    (v["sessionStart"] === null || typeof v["sessionStart"] === "number") &&
+    (v["bootId"] === undefined || typeof v["bootId"] === "string") &&
+    (v["mismatch"] === undefined || typeof v["mismatch"] === "boolean")
   );
 }
 
@@ -316,8 +316,8 @@ describe("GET /api/logs/current · close 清理错误不覆盖原始异常（#47
       );
       expect(res.status).toBe(500);
       const body: unknown = await res.json();
-      expect(isRecord(body) && typeof body.error === "string").toBe(true);
-      const message = isRecord(body) ? String(body.error) : "";
+      expect(isRecord(body) && typeof body["error"] === "string").toBe(true);
+      const message = isRecord(body) ? String(body["error"]) : "";
       expect(message).toContain("read 失败");
       expect(message).not.toContain("close 失败");
     } finally {

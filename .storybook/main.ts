@@ -1,7 +1,6 @@
 import type { StorybookConfig } from "@storybook/nextjs-vite";
 import fs from "node:fs";
 import path from "node:path";
-
 /* 相对 import 一律**带文件后缀**（`.ts` / `.tsx`），不写 `./x`。
  *
  * 原因在加载链路上：Storybook 用一个 Node ESM loader 加载本文件，而 ESM 的解析
@@ -64,9 +63,10 @@ function readAppOriginEnv(): Record<string, string> {
       throw new Error("app-origin.json 不是对象");
     }
     parsed = parseOverride({
-      APP_DEV_PORT: raw[APP_ORIGIN_ENV_KEYS.APP_DEV_PORT] ?? raw.APP_DEV_PORT,
-      APP_DEV_ORIGIN: raw[APP_ORIGIN_ENV_KEYS.APP_DEV_ORIGIN] ?? raw.APP_DEV_ORIGIN,
-      APP_DEV_PORT_SOURCE: raw[APP_ORIGIN_ENV_KEYS.APP_DEV_PORT_SOURCE] ?? raw.APP_DEV_PORT_SOURCE,
+      APP_DEV_PORT: raw[APP_ORIGIN_ENV_KEYS.APP_DEV_PORT] ?? raw["APP_DEV_PORT"],
+      APP_DEV_ORIGIN: raw[APP_ORIGIN_ENV_KEYS.APP_DEV_ORIGIN] ?? raw["APP_DEV_ORIGIN"],
+      APP_DEV_PORT_SOURCE:
+        raw[APP_ORIGIN_ENV_KEYS.APP_DEV_PORT_SOURCE] ?? raw["APP_DEV_PORT_SOURCE"],
     });
   } catch {
     /* 文件不在 / 读不动：两种情况都退回缺省。 */

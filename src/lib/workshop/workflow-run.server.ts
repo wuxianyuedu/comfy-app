@@ -176,8 +176,8 @@ export async function createWorkflowRunTask(input: RunWorkflowInput): Promise<{
     throw new Error(`工作流不存在：${input.workflowId}`);
   }
   const params = buildWorkflowRunParams(ctx, input.values);
-  const warnings = Array.isArray(params.warnings)
-    ? params.warnings.filter((item): item is string => typeof item === "string")
+  const warnings = Array.isArray(params["warnings"])
+    ? params["warnings"].filter((item): item is string => typeof item === "string")
     : [];
 
   const executorClaim = resolveExecutorClaim();

@@ -27,8 +27,8 @@ function parseLineRatio(raw: string, where: string): number {
   const calc = /^calc\(\s*(?<numerator>[0-9.]+)\s*\/\s*(?<denominator>[0-9.]+)\s*\)$/.exec(
     raw.trim(),
   );
-  const numerator = calc?.groups?.numerator;
-  const denominator = calc?.groups?.denominator;
+  const numerator = calc?.groups?.["numerator"];
+  const denominator = calc?.groups?.["denominator"];
   if (
     numerator !== undefined &&
     numerator !== "" &&
@@ -38,7 +38,7 @@ function parseLineRatio(raw: string, where: string): number {
     return Number.parseFloat(numerator) / Number.parseFloat(denominator);
   }
   const bare = /^(?<bare>[0-9.]+)$/.exec(raw.trim());
-  const bareNumber = bare?.groups?.bare;
+  const bareNumber = bare?.groups?.["bare"];
   if (bareNumber !== undefined && bareNumber !== "") {
     return Number.parseFloat(bareNumber);
   }
@@ -79,9 +79,9 @@ export function parseTextTiers(globalsCss: string, tshirt: RegExp): TextTiers {
   ];
   for (const { text, fromProject } of sources) {
     for (const m of text.matchAll(TEXT_DECL_RE)) {
-      const name = m.groups?.name ?? "";
-      const value = m.groups?.value ?? "";
-      const unit = m.groups?.unit ?? "";
+      const name = m.groups?.["name"] ?? "";
+      const value = m.groups?.["value"] ?? "";
+      const unit = m.groups?.["unit"] ?? "";
       if (name === "" || value === "" || unit === "") {
         continue;
       }
@@ -98,8 +98,8 @@ export function parseTextTiers(globalsCss: string, tshirt: RegExp): TextTiers {
   const lineRatios = new Map<string, number>();
   for (const { text } of sources) {
     for (const m of text.matchAll(LINE_HEIGHT_RE)) {
-      const name = m.groups?.name ?? "";
-      const raw = m.groups?.raw ?? "";
+      const name = m.groups?.["name"] ?? "";
+      const raw = m.groups?.["raw"] ?? "";
       if (name === "" || raw === "") {
         continue;
       }

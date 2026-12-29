@@ -401,9 +401,9 @@ describe("pnpm 命令入口：内建 doctor 不得截获项目体检（#5899）"
       throw new Error("doctor --json 的 stdout 不是 JSON 对象");
     }
     const doc = parsed;
-    expect(typeof doc.code).toBe("number");
-    expect(typeof doc.counts).toBe("object");
-    expect(Array.isArray(doc.items)).toBe(true);
+    expect(typeof doc["code"]).toBe("number");
+    expect(typeof doc["counts"]).toBe("object");
+    expect(Array.isArray(doc["items"])).toBe(true);
     expect(got.stdout).not.toContain(">>>");
   });
 });

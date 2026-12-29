@@ -294,7 +294,7 @@ export const seriesGenerationRouter = createTRPCRouter({
           ...(negative === undefined ? {} : { negativePrompt: negative }),
           /* 草稿里存的是尺寸表达（老数据可能是 "832x1216" 字符串，回读时归一）；
            * 识别不出回落图片场景默认档 —— 与工坊单镜的 parseShotSize 同一份换算。 */
-          size: sizeSpecFromText(shotParams.size, "image"),
+          size: sizeSpecFromText(shotParams["size"], "image"),
           ...(refs.length > 0 ? { referenceImages: refs } : {}),
         };
         const params = buildWorkflowRunParams(runCtx, values);
@@ -307,7 +307,6 @@ export const seriesGenerationRouter = createTRPCRouter({
           workflowName: runCtx.tpl.name,
           projectId,
           shotId: sid,
-          referenceImages: undefined,
           claimedBy: executorClaim,
           execPayload: runCtx.tpl.rawJson,
           parentId: null,

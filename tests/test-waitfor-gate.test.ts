@@ -17,7 +17,7 @@ const SCRIPT = path.resolve(__dirname, "../scripts/gates/check-test-waitfor.cjs"
 function isScanModule(
   value: unknown,
 ): value is { scanFile: (abs: string) => Array<unknown> | null } {
-  return isRecord(value) && typeof value.scanFile === "function";
+  return isRecord(value) && typeof value["scanFile"] === "function";
 }
 
 /**
