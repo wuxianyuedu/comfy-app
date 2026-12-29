@@ -49,6 +49,7 @@ const LIST_ROW_COLUMNS = {
   enabled: workflowTemplate.enabled,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
+  noteTranslations: workflowTemplate.noteTranslations,
   hasRaw: workflowTemplate.hasRaw,
   sourcePath: workflowTemplate.sourcePath,
   sourceChecksum: workflowTemplate.sourceChecksum,

@@ -902,4 +902,19 @@ describe("workflow 鉴权分支", () => {
     }
     expect(outcome).toBeDefined();
   });
+
+  it("setNoteTranslation：写入说明翻译后可从 detailFull 读回", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, { id: "wf-note-tr", userId: "user-a", name: "note-tr" });
+    const caller = createCaller(makeCtx());
+    const res = await caller.setNoteTranslation({
+      id: "wf-note-tr",
+      sourceHash: "abc123",
+      text: "中文说明",
+      model: "gpt-test",
+      provider: "local",
+      translatedAt: "2026-12-29T00:00:00.000Z",
+    });
+    expect(res.noteTranslations["abc123"]?.text).toBe("中文说明");
+  });
 });

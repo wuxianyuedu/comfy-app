@@ -145,9 +145,11 @@ const NoteCard = (props: {
             className="text-2xs h-auto shrink-0"
             disabled={state.loading}
             onClick={() => {
-              void Promise.resolve(props.onTranslate()).then(() => {
-                setActiveLang("zh");
-              });
+              Promise.resolve(props.onTranslate())
+                .then(() => {
+                  setActiveLang("zh");
+                })
+                .catch(() => undefined);
             }}
             variant="outline"
           >
