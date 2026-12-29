@@ -15,117 +15,12 @@
 
 import "server-only";
 
-import { inflateSync } from "node:zlib";
-
 import { clampInt } from "~/lib/clamp";
+import { decodePng } from "~/lib/media/png-decode";
 
-/** 解码结果：像素按行存（RGB 或 RGBA，channels 1/3/4）。 */
-export type DecodedPng = {
-  channels: number;
-  height: number;
-  pixels: Uint8Array;
-  width: number;
-};
-
-/** PNG 签名（固定 8 字节）。 */
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
-
-/** 解析 PNG：返回像素；不支持的形态（16bit / 调色板 / 隔行 / 非 PNG）返回 null。 */
-export function decodePng(buf: Uint8Array): DecodedPng | null {
-  if (buf.length < 57 || PNG_SIGNATURE.some((byte, i) => (buf[i] ?? -1) !== byte)) {
-    return null;
-  }
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const width = view.getUint32(16);
-  const height = view.getUint32(20);
-  const bitDepth = buf[24];
-  const colorType = buf[25];
-  const interlace = buf[28];
-  if (width === 0 || height === 0 || bitDepth !== 8 || interlace !== 0) {
-    return null;
-  }
-  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 0 ? 1 : 0;
-  if (channels === 0) {
-    return null;
-  }
-  const idat: Array<Uint8Array> = [];
-  let pos = 8;
-  while (pos + 8 <= buf.length) {
-    const len = view.getUint32(pos);
-    const type = String.fromCharCode(
-      buf[pos + 4] ?? 0,
-      buf[pos + 5] ?? 0,
-      buf[pos + 6] ?? 0,
-      buf[pos + 7] ?? 0,
-    );
-    if (type === "IDAT") {
-      idat.push(buf.subarray(pos + 8, pos + 8 + len));
-    }
-    if (type === "IEND") {
-      break;
-    }
-    pos += 12 + len;
-  }
-  const compressedTotal = idat.reduce((sum, chunk) => sum + chunk.length, 0);
-  if (compressedTotal === 0) {
-    return null;
-  }
-  const compressed = new Uint8Array(compressedTotal);
-  let offset = 0;
-  for (const chunk of idat) {
-    compressed.set(chunk, offset);
-    offset += chunk.length;
-  }
-  let raw: Uint8Array;
-  try {
-    raw = inflateSync(compressed);
-  } catch {
-    return null;
-  }
-  const stride = width * channels;
-  if (raw.length < (stride + 1) * height) {
-    return null;
-  }
-  const pixels = new Uint8Array(width * height * channels);
-  for (let y = 0; y < height; y++) {
-    const srcStart = y * (stride + 1);
-    const filter = raw[srcStart];
-    const outStart = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? (pixels[outStart + x - channels] ?? 0) : 0;
-      const up = y > 0 ? (pixels[outStart - stride + x] ?? 0) : 0;
-      const upLeft = x >= channels && y > 0 ? (pixels[outStart - stride + x - channels] ?? 0) : 0;
-      let value = raw[srcStart + 1 + x] ?? 0;
-      switch (filter) {
-        case 1: {
-          value = (value + left) & 0xff;
-          break;
-        }
-        case 2: {
-          value = (value + up) & 0xff;
-          break;
-        }
-        case 3: {
-          value = (value + ((left + up) >> 1)) & 0xff;
-          break;
-        }
-        case 4: {
-          const p = left + up - upLeft;
-          const pa = Math.abs(p - left);
-          const pb = Math.abs(p - up);
-          const pc = Math.abs(p - upLeft);
-          value = (value + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 0xff;
-          break;
-        }
-        default: {
-          break;
-        }
-      }
-      pixels[outStart + x] = value;
-    }
-  }
-  return { channels, height, pixels, width };
-}
+/* PNG 解码收敛在 ~/lib/media/png-decode，供 Next server 与 MCP 纯 Node 宿主共用；
+ * 这里保留同形再导出，立绘质量检查的既有调用方无需改动。 */
+export { decodePng, type DecodedPng } from "~/lib/media/png-decode";
 
 export type PortraitQualityMetrics = {
   /** 亮度标准差（0~127 量级，越低越「平」）。 */

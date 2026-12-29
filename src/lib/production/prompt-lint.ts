@@ -104,6 +104,25 @@ function lintShotRule(
   }
 }
 
+/** 从项目元信息推导确定性规则：与提示词编译器逐字追加 visualBible / negativeExtra 的契约对齐。 */
+export type PromptLintMeta = {
+  negativeExtra?: string | null | undefined;
+  visualBible?: string | null | undefined;
+};
+
+export function promptLintRulesOf(meta?: PromptLintMeta | null): Array<PromptLintRule> {
+  const rules: Array<PromptLintRule> = [];
+  const visualBible = meta?.visualBible?.trim() ?? "";
+  if (visualBible !== "") {
+    rules.push({ code: "VISUAL_BIBLE", kind: "required", terms: [visualBible] });
+  }
+  const negativeExtra = meta?.negativeExtra?.trim() ?? "";
+  if (negativeExtra !== "") {
+    rules.push({ code: "NEGATIVE_EXTRA", kind: "negative", terms: [negativeExtra] });
+  }
+  return rules;
+}
+
 /** 按规则表逐镜检查；命中给可读问题（规则 + 镜头 + 词 + 建议），不改写任何数据。 */
 export function promptLintIssues(
   shots: ReadonlyArray<PromptLintShot>,

@@ -4,6 +4,7 @@
 // 全屏剧本编辑器的 JSX。纯版面 —— controller 成员原样往下传，自己不取值、不判 IO。
 
 import { StageShell } from "~/components/workshop/StageShell";
+import { ConsistencyCheckSection } from "./ConsistencyCheckSection";
 import { ScriptStage } from "./ScriptStage";
 import {
   StageBoundary,
@@ -112,6 +113,7 @@ const VideoStageView = (props: WorkshopStageViewDeps) => {
             projectId={activeProjectId}
             shots={shots}
           />
+          <ConsistencyCheckSection projectId={activeProjectId} />
         </StageBoundary>
       </StageShell>
     </>

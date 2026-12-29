@@ -144,6 +144,19 @@ describe("生成后评分", () => {
     expect(resolveThresholds({ paletteHitMin: 0.5 }).paletteHitMin).toBe(0.5);
     expect(DEFAULT_CONSISTENCY_THRESHOLDS.version).toBe("consistency-v1");
   });
+
+  it("未接评测器的维度落「未实现」，不再伪装成「没量到」或达标", () => {
+    const report = evaluateConsistency(
+      { paletteHit: 0.95 },
+      {
+        unimplemented: ["faceSimilarity", "propHit", "styleDrift"],
+      },
+    );
+    expect(report.items).toEqual([]);
+    expect(report.unmeasured).toEqual([]);
+    expect(report.unimplemented).toHaveLength(3);
+    expect(report.unimplemented?.[0]).toContain("未实现：");
+  });
 });
 
 describe("返修队列（与生视频质检共用出口）", () => {
@@ -164,5 +177,24 @@ describe("返修队列（与生视频质检共用出口）", () => {
     expect(queue.failed[0]?.codes).toContain("ANCHOR_MISSING");
     expect(queue.unmeasured).toEqual(["shot-unmeasured"]);
     expect(queue.passed).toEqual(["shot-ok"]);
+    expect(queue.unimplemented).toEqual([]);
+    expect(queue.unimplementedLabels).toEqual([]);
+  });
+
+  it("未实现维度单列一档，既不记通过也不记返修，并汇总可读能力边界", () => {
+    const queue = consistencyQueue([
+      row({
+        id: "shot-unimplemented",
+        reading: { paletteHit: 0.95 },
+        unimplemented: ["faceSimilarity", "propHit", "styleDrift"],
+        unimplementedAnchors: ["expressionSheet"],
+      }),
+    ]);
+    expect(queue.passed).toEqual([]);
+    expect(queue.unmeasured).toEqual([]);
+    expect(queue.failed).toEqual([]);
+    expect(queue.unimplemented).toEqual(["shot-unimplemented"]);
+    expect(queue.unimplementedLabels.some((label) => label.includes("表情包锚点"))).toBe(true);
+    expect(queue.unimplementedLabels.some((label) => label.includes("人脸 embedding"))).toBe(true);
   });
 });

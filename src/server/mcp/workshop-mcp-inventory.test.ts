@@ -76,6 +76,7 @@ const READ_ONLY_TOOL_NAMES = [
   "workshop_list_voices",
   "workshop_list_workflows",
   "workshop_list_skills",
+  "workshop_check_consistency",
   "workshop_preview_script_impact",
   "workshop_estimate_run",
   "workshop_get_run_status",
