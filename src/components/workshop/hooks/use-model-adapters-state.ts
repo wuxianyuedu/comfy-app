@@ -158,6 +158,7 @@ export function useModelAdaptersState() {
   const saveBusy = useBusyAction();
   const [message, setMessage] = useState<{
     kind: "ok" | "err";
+    retry?: "save" | "saveOfficial";
     text: string;
   } | null>(null);
 
