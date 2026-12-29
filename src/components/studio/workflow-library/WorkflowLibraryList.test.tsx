@@ -256,6 +256,7 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
              paramMap 给作者画的线 —— 只给 IO 是「有候选没落点」，仍是未配置。 */
           taskType: "T2I",
           defaultMode: "T2I",
+          modelTags: ["z-image"],
           workflowIO: {
             "1::text": {
               direction: "input",
@@ -311,7 +312,7 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     expect(mark).toBeInTheDocument();
     const user = userEvent.setup();
     await user.hover(mark);
-    expect(await screen.findByText(/对外参数已配置/)).toBeInTheDocument();
+    expect(await screen.findByText(/对外参数已配置/)).toHaveTextContent("模型已配置");
   });
 
   it("没配对外参数时标记是 ！，悬停说明说清缺哪些口", async () => {

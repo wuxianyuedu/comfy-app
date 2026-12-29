@@ -8,7 +8,6 @@ import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { cn } from "~/lib/utils";
-import type { EncapsulationStatus } from "~/lib/workshop/workshop-encapsulation-status";
 import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import {
   deriveFormatFlags,
@@ -16,6 +15,7 @@ import {
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
+import { workflowListReadiness, type WorkflowListReadiness } from "./workflow-list-readiness";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
 
 function leafIndentClass(level: number): string {
@@ -114,13 +114,13 @@ const WorkflowRowControls = ({
 /** 可执行性 / 封装完备度 / 同步状态徽标组（拆出以压住列表行组件复杂度）。 */
 const WorkflowRowStatusBadges = ({
   usable,
-  encapsulation,
+  readiness,
   canResync,
   missing,
 }: {
   canResync: boolean;
-  encapsulation: EncapsulationStatus;
   missing: boolean;
+  readiness: WorkflowListReadiness;
   usable: boolean;
 }) => (
   <>
@@ -130,18 +130,12 @@ const WorkflowRowStatusBadges = ({
       </Hint>
     )}
     {usable && (
-      <Hint
-        label={
-          encapsulation.ready
-            ? `对外参数已配置（${encapsulation.resolvedCount}/${encapsulation.entries.length}）`
-            : `对外参数未配置：${encapsulation.missingLabels.join("、") || "提示词口未落到端口"}`
-        }
-      >
+      <Hint label={readiness.hint}>
         <ListBadge
-          className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
-          tone={encapsulation.ready ? "success" : "warning"}
+          className={readiness.ready ? "" : "text-encap-pending bg-warning/12"}
+          tone={readiness.ready ? "success" : "warning"}
         >
-          {encapsulation.ready ? "✓" : "！"}
+          {readiness.ready ? "✓" : "！"}
         </ListBadge>
       </Hint>
     )}
@@ -200,6 +194,9 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
+  /* 绿 ✓ 要两个条件同时成立：对外参数配好了**且**模型挂上了。
+   * 只判前者会让没挂模型的行也打对号，看起来可以直接用。 */
+  const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
   /* 分组标题已经说过的维度，行内不再重复：
    * - 按来源：一级=来源、二级=用途，两枚都已在标题里 → 都不显；
    * - 按用途：一级=用途 → 类型徽标不显，来源徽标仍有信息量 → 留；
@@ -263,8 +260,8 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
           )}
           <WorkflowRowStatusBadges
             canResync={canResync}
-            encapsulation={encapsulation}
             missing={missing}
+            readiness={readiness}
             usable={usable}
           />
           {!hideSourceTag && <SourceTag source={workflow.source} />}

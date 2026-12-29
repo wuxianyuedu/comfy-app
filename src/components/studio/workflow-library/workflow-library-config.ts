@@ -431,17 +431,22 @@ export type StorageUsageByLocation = {
 /** 一行简述里最多列几个用途（其余折成「另 N 类」）。 */
 const USAGE_KINDS_IN_LINE = 3;
 
+/** 空模式码的统一展示文案：树分组标题、列表头用途分堆都走这一句
+ *  （此前树的分组标题渲染成空字符串，看起来像空目录）。 */
+export const UNCONFIGURED_MODE_LABEL = "未配置模式";
+
 /** 把某一堆工作流按用途分堆（同一用途合成一条）。 */
 function usageOf(rows: Array<WorkflowRow>): StorageUsage {
   const counts = new Map<string, number>();
   for (const row of rows) {
-    /* 用途取模式码的中文名（与树里「按用途」那一档同一套口径）；没有 / 认不出的
-     * 码一律算「未标注」—— 自定义码原样显示（用户自己的码不该被抹掉）。 */
+    /* 用途取模式码的中文名（与树里「按用途」那一档同一套口径）；空模式归
+     * 「未配置模式」，认不出的自定义码原样显示（用户自己的码不该被抹掉）。 */
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const raw = (row.taskType ?? "").trim();
     /* 码先归一（大小写不敏感）再取中文名：库里写的是规范码（`T2I`），但历史行
-     * 与外部写入可能带小写（`t2i`）—— 不归一的话标签会退化成裸码。 */
-    const label = raw === "" ? "未标注" : modeLabel(normalizeTaskType(raw));
+     * 与外部写入可能带小写（`t2i`）—— 不归一的话标签会退化成裸码。
+     * 空模式与树里的分组标题共用同一个文案（`UNCONFIGURED_MODE_LABEL`）。 */
+    const label = raw === "" ? UNCONFIGURED_MODE_LABEL : modeLabel(normalizeTaskType(raw));
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   const kinds = [...counts.entries()]
@@ -495,4 +500,9 @@ export function formatStorageUsageDetail(usage: StorageUsage): string {
 /** 模式码 → 中文标签（标准任务类型）；未知码原样显示，兼容历史自定义值。 */
 export function modeLabel(code: string): string {
   return getWorkflowType(code)?.label ?? code;
+}
+/** 分组用的模式标签：trim 后为空 ⇒「未配置模式」，非空仍按 `modeLabel` 显示。 */
+export function modeGroupLabel(taskType: string | null | undefined): string {
+  const raw = (taskType ?? "").trim();
+  return raw === "" ? UNCONFIGURED_MODE_LABEL : modeLabel(raw);
 }
