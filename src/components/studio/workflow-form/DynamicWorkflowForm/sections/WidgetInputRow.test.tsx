@@ -211,10 +211,8 @@ describe("WidgetInputRow — 行右侧常驻来源节点名", () => {
     );
     expect(document.querySelector("body")?.textContent).not.toContain("· ·");
     await user.hover(screen.getByText("正向提示词"));
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(
-        "#5 · prompt",
-      );
-    });
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null)
+      .toBe("#5 · prompt");
   });
 });
