@@ -112,6 +112,9 @@ const BodySchema = {
     if (typeof rec.maxTokens === "number") {
       opts.maxTokens = rec.maxTokens;
     }
+    if (rec.responseFormatJson === true) {
+      opts.responseFormatJson = true;
+    }
     if (isTaskType(rec.taskType)) {
       opts.taskType = rec.taskType;
     }
@@ -165,7 +168,9 @@ export async function POST(req: NextRequest) {
           tool_calls: result.toolCalls,
         });
       }
-      const content = await completeLLM(cfg, parsed.messages, req.signal);
+      const content = await completeLLM(cfg, parsed.messages, req.signal, {
+        responseFormatJson: parsed.opts.responseFormatJson === true,
+      });
       return NextResponse.json({ content });
     } catch (error) {
       return NextResponse.json(apiErrorBody(error, "LLM 调用失败"), {
@@ -200,6 +205,7 @@ export async function POST(req: NextRequest) {
           },
           /* 客户端断开（req.signal abort）→ 连上游一起停，别让挂起的生成白烧预算。 */
           req.signal,
+          { responseFormatJson: parsed.opts.responseFormatJson === true },
         );
         send("data: [DONE]\n\n");
       } catch (error) {

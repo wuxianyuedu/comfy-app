@@ -395,7 +395,9 @@ async function buildStoryboardImpl(id: string, force = false) {
   }
   const names = state.characters.map((c) => c.name);
   const { items: entries, notice } = await runWorkshopScriptBatches({
+    context: { projectId: state.projectId ?? undefined, sessionId: id },
     script: state.meta.scriptMarkdown,
+    stage: "storyboard",
     buildMessages: (batch) =>
       buildExtractShotsMessages(batch.text, names, {
         partLabel: batch.label,

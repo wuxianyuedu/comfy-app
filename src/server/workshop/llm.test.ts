@@ -151,3 +151,46 @@ describe("completeWorkshopLLMWithUsage 用量透传", () => {
     expect(res.usage).toBeNull();
   });
 });
+
+describe("completeWorkshopLLMWithUsage JSON 模式", () => {
+  it("结构化输出开启时本地 Ollama 同时带 response_format 与 format: json", async () => {
+    safeFetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: "[]" } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const res = await completeWorkshopLLMWithUsage(
+      cfg,
+      [{ role: "user", content: "ping" }],
+      undefined,
+      { responseFormatJson: true },
+    );
+    expect(res.finishReason).toBe("stop");
+    const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls.at(-1)?.[1].body ?? "{}");
+    const body = isRecord(rawBody) ? rawBody : {};
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.format).toBe("json");
+  });
+
+  it("远端模型只带 response_format，不发送 Ollama 专属的 format", async () => {
+    safeFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: "[]" } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await completeWorkshopLLMWithUsage(
+      { ...cfg, baseUrl: "https://api.example.com/v1" },
+      [{ role: "user", content: "ping" }],
+      undefined,
+      { responseFormatJson: true },
+    );
+    const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls.at(-1)?.[1].body ?? "{}");
+    const body = isRecord(rawBody) ? rawBody : {};
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.format).toBeUndefined();
+  });
+});
