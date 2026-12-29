@@ -68,7 +68,7 @@ const intervalMs = intervalArg ? Number.parseInt(intervalArg.split("=")[1] ?? ""
  *  `comfyui-runtime.log` 同族；current/ 的语义见规范 §4 —— 退出时整目录归档）。
  *  测试用 COMFYAPP_HOST_LOG 指到 tmpdir。 */
 const logPath =
-  process.env.COMFYAPP_HOST_LOG ??
+  process.env["COMFYAPP_HOST_LOG"] ??
   path.join(ROOT, "log", "current", "services", "executor-host.log");
 
 /** 时间戳与 app-runtime.log 同形：本地时区、毫秒精度。避免在骨架阶段引入
@@ -93,7 +93,7 @@ function writeLine(msg) {
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
     // runId 行前缀：本进程由编排器 spawn，runId 经 COMFYAPP_RUN_ID 透传。
     // 「grep runId 一把梭」要求**每个通道**都写这一列，靠各进程自己生成就散了。
-    const runId = process.env.COMFYAPP_RUN_ID;
+    const runId = process.env["COMFYAPP_RUN_ID"];
     const tag = runId ? `[${runId}][executor-host] ` : "[executor-host] ";
     fs.appendFileSync(logPath, `[${localStamp()}] [INFO] ${tag}${msg}\n`, "utf8");
   } catch (error) {
@@ -136,10 +136,10 @@ process.on("uncaughtException", (error) => {
 /** 心跳写失败只 warn 一条（不刷屏）——与日志写失败同待遇。 */
 let heartbeatWarned = false;
 
-const bootId = process.env.COMFYAPP_HOST_BOOT_ID ?? Date.now().toString(36);
+const bootId = process.env["COMFYAPP_HOST_BOOT_ID"] ?? Date.now().toString(36);
 /** FR-TM-07 节点标识：同机多宿主时用 COMFYAPP_HOST_NODE_ID 区分，缺省 hostname。 */
-const nodeId = (process.env.COMFYAPP_HOST_NODE_ID ?? os.hostname()).trim() || "host";
-const nodeName = (process.env.COMFYAPP_HOST_NODE_NAME ?? nodeId).trim() || nodeId;
+const nodeId = (process.env["COMFYAPP_HOST_NODE_ID"] ?? os.hostname()).trim() || "host";
+const nodeName = (process.env["COMFYAPP_HOST_NODE_NAME"] ?? nodeId).trim() || nodeId;
 
 /** 读 JSON 对象环境变量（节点能力 / 速率）；非法值时返回空对象并只 warn 一条。 */
 let nodeEnvWarned = false;
@@ -171,7 +171,7 @@ function parseJsonObjectEnv(key) {
  *  `log/current/services/`），路径可用 `COMFYAPP_HOST_HEARTBEAT` 覆盖。读侧在
  *  `src/lib/comfyui/host-heartbeat.ts`（默认落点与这里同形，用例钉住一致）。 */
 const heartbeatPath =
-  process.env.COMFYAPP_HOST_HEARTBEAT ??
+  process.env["COMFYAPP_HOST_HEARTBEAT"] ??
   path.join(path.dirname(logPath), "executor-host-heartbeat.json");
 /**
  * @param {number} now
@@ -208,8 +208,8 @@ const runtimeMode = executorMode === "host";
  *  导进来，所以宿主必须自己回读 `.env`——否则自定义库路径下，Next 连 A 库、
  *  host 连默认的 `./db.sqlite`（B 库），领取与执行对不上同一份任务表。 */
 function resolveDatabaseUrl() {
-  if (process.env.DATABASE_URL) {
-    return process.env.DATABASE_URL;
+  if (process.env["DATABASE_URL"]) {
+    return process.env["DATABASE_URL"];
   }
   try {
     const envPath = path.join(ROOT, ".env");
@@ -285,7 +285,7 @@ async function registerRenderNode() {
 
 /** 领取节拍（ms）。与 inline 的「点一次跑一个」语义对齐：每 tick `take=1`，
  *  串行的深队列由 dispatch 的槽位判据（MAX_CONCURRENCY）管，这里不一次领一串。 */
-const CLAIM_TICK_MS = Number.parseInt(process.env.COMFYAPP_HOST_CLAIM_TICK_MS ?? "", 10) || 2000;
+const CLAIM_TICK_MS = Number.parseInt(process.env["COMFYAPP_HOST_CLAIM_TICK_MS"] ?? "", 10) || 2000;
 
 /** 领一行并投递执行 + 取消收尾（P3 §5 ADR §14 D1 第二刀之后）：
  *  领取与提交的全部判据都在 `src/lib/comfyui/executor-dispatch.ts`（与 Next 侧
@@ -409,7 +409,7 @@ async function bootRuntime() {
   graph.configureReaper({ taskRepo: hostRepo, owner: "host", runningStaleMs: 0 });
   graph.configureEnqueue({ taskRepo: hostRepo });
   graph.configureTraceLogPath(
-    process.env.COMFYAPP_HOST_TRACE ??
+    process.env["COMFYAPP_HOST_TRACE"] ??
       path.join(ROOT, "log", "current", "comfyui", "comfyui-trace-host.log"),
   );
   // 执行链四条 seam（3-B1）：deps 全部复用 Next 侧同一份实现（文件头理由）。

@@ -13,7 +13,7 @@ import { resolveFakeComfyuiHost, resolveFakeComfyuiPort } from "./fake-comfyui-e
  * 替身与真件分居两个端口，本机开着真 ComfyUI 也能跑 e2e。 */
 const HOST = resolveFakeComfyuiHost();
 const PORT = resolveFakeComfyuiPort();
-const CORS = process.env.E2E_FAKE_COMFY_CORS !== "0";
+const CORS = process.env["E2E_FAKE_COMFY_CORS"] !== "0";
 
 /** 回环地址判定（对应 ComfyUI 的 `is_loopback`）。
  * @param {string} hostname @returns {boolean} */
@@ -171,7 +171,7 @@ async function handle(req, res, headers, path) {
      * `string | undefined` —— 一处报 `TS2345`（进不了 `decodeURIComponent`）、
      * 另一处报 `TS2464`（**全账唯一一格**：计算属性名要的是 string）。
      * 两个红同一个根因，收在取出的那一句里就同时消失。 */
-    const historyId = historyMatch.groups?.historyId ?? "";
+    const historyId = historyMatch.groups?.["historyId"] ?? "";
     const entry = history.get(decodeURIComponent(historyId));
     sendJson(res, headers, 200, entry ? { [historyId]: entry } : {});
     return;

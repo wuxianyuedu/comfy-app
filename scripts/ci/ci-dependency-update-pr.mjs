@@ -126,7 +126,7 @@ function run(command, args, cwd) {
 
 /**
  * 取两侧候选：给了读数文件就用文件（用例与复算的注入点），否则跑命令。
- * @param {{npmFile?: string, cargoFile?: string}} args 已解析的旗标
+ * @param {{npmFile?: string | undefined, cargoFile?: string | undefined}} args 已解析的旗标
  * @returns {{ok: true, npm: ReturnType<typeof npmCandidates>, cargo: ReturnType<typeof cargoCandidates>} | {ok: false, reasons: string[]}}
  */
 function readCandidates(args) {
@@ -252,7 +252,7 @@ function applyGroup(input) {
  * 那一笔提交已经在了，重跑只要推一次空提交就能把 PR 的 head 与 base 重新对齐
  * （否则平台会在旧合并态上判出「无变更」）。
  *
- * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string}} input 入参
+ * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string | undefined}} input 入参
  * @returns {Promise<{ok: true, branch: string, pr: number | null, retried: boolean} | {ok: false, detail: string}>}
  */
 async function publishGroup(input) {
@@ -322,7 +322,7 @@ async function createPullRequest(ctx, pr) {
  * @returns {{ok: true} | {ok: false, detail: string}}
  */
 function pushBranch(branch, files, opt = {}) {
-  const token = process.env.CNB_TOKEN ?? "";
+  const token = process.env["CNB_TOKEN"] ?? "";
   const repoRoot = process.cwd();
   /** @type {Array<[string, string[]]>} */
   const steps = opt.empty
@@ -363,11 +363,11 @@ function pushBranch(branch, files, opt = {}) {
 
 /**
  * 退 1 时那条可见的单（内置 token 写**镜像仓** issue）。
- * @param {{reasons: string[], ghRepo: string, runUrl?: string}} input 入参
+ * @param {{reasons: string[], ghRepo: string, runUrl?: string | undefined}} input 入参
  * @returns {Promise<boolean>} 建成了没有
  */
 async function fileBlockedIssue(input) {
-  const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? "";
+  const token = process.env["GH_TOKEN"] ?? process.env["GITHUB_TOKEN"] ?? "";
   if (token === "") {
     log("[deps] GH_TOKEN 缺席：这条「没能开 PR」的单也建不出来（读数只在 run 日志里）");
     return false;
@@ -401,13 +401,13 @@ async function fileBlockedIssue(input) {
  */
 export async function main(io) {
   const args = parseArgs(io.argv);
-  const slug = io.env.CNB_REPO_SLUG ?? DEFAULT_CNB_SLUG;
-  const base = io.env.CNB_API_ENDPOINT ?? DEFAULT_CNB_BASE;
-  const ghRepo = io.env.GITHUB_REPOSITORY ?? DEFAULT_GH_REPO;
-  const runUrl = io.env.GITHUB_RUN_ID
-    ? `https://github.com/${ghRepo}/actions/runs/${io.env.GITHUB_RUN_ID}`
+  const slug = io.env["CNB_REPO_SLUG"] ?? DEFAULT_CNB_SLUG;
+  const base = io.env["CNB_API_ENDPOINT"] ?? DEFAULT_CNB_BASE;
+  const ghRepo = io.env["GITHUB_REPOSITORY"] ?? DEFAULT_GH_REPO;
+  const runUrl = io.env["GITHUB_RUN_ID"]
+    ? `https://github.com/${ghRepo}/actions/runs/${io.env["GITHUB_RUN_ID"]}`
     : undefined;
-  const token = io.env.CNB_TOKEN ?? "";
+  const token = io.env["CNB_TOKEN"] ?? "";
   const date = beijingDate();
 
   const read = readCandidates(args);
@@ -461,10 +461,10 @@ export async function main(io) {
 /**
  * 极简旗标解析（只认三枚，别的一律忽略 —— 这一格没有需要防错的输入面）。
  * @param {string[]} argv `process.argv.slice(2)`
- * @returns {{dryRun: boolean, npmFile?: string, cargoFile?: string}}
+ * @returns {{dryRun: boolean, npmFile?: string | undefined, cargoFile?: string | undefined}}
  */
 export function parseArgs(argv) {
-  /** @type {{dryRun: boolean, npmFile?: string, cargoFile?: string}} */
+  /** @type {{dryRun: boolean, npmFile?: string | undefined, cargoFile?: string | undefined}} */
   const args = { dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     const item = argv[i];

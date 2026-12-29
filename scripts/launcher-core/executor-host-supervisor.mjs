@@ -30,15 +30,15 @@ const ROOT = process.cwd();
 const HOST_SCRIPT = path.join("scripts", "executor-host.mjs");
 
 /** 首次重启等待（毫秒）。退避上限 30s；宿主稳定运行过 60s 后重置到首次档。 */
-const BASE_DELAY_MS = parseDelayMs(process.env.COMFYAPP_HOST_RESTART_DELAY_MS, 250);
+const BASE_DELAY_MS = parseDelayMs(process.env["COMFYAPP_HOST_RESTART_DELAY_MS"], 250);
 const MAX_DELAY_MS = 30_000;
 const STABLE_UPTIME_MS = 60_000;
 
 const logPath =
-  process.env.COMFYAPP_HOST_LOG ??
+  process.env["COMFYAPP_HOST_LOG"] ??
   path.join(ROOT, "log", "current", "services", "executor-host.log");
-const childPidFile = process.env.COMFYAPP_HOST_PID_FILE ?? null;
-const baseBootId = process.env.COMFYAPP_HOST_BOOT_ID ?? Date.now().toString(36);
+const childPidFile = process.env["COMFYAPP_HOST_PID_FILE"] ?? null;
+const baseBootId = process.env["COMFYAPP_HOST_BOOT_ID"] ?? Date.now().toString(36);
 
 /** 把当前宿主 PID 写给入口侧：监督者若被外部硬杀，入口据此回收遗留宿主再重启。 */
 function writeChildPid(/** @type {number | undefined} */ pid) {
@@ -203,7 +203,7 @@ process.on("SIGINT", () => {
   stop("SIGINT");
 });
 
-const mode = String(process.env.COMFY_EXECUTOR ?? "")
+const mode = String(process.env["COMFY_EXECUTOR"] ?? "")
   .trim()
   .toLowerCase();
 if (mode !== "host") {

@@ -15,11 +15,11 @@ function withVideoQueueFields(
 ): Record<string, unknown> {
   if (
     snapshot === undefined ||
-    (record.queuePosition !== undefined && record.etaSeconds !== undefined)
+    (record["queuePosition"] !== undefined && record["etaSeconds"] !== undefined)
   ) {
     return record;
   }
-  const taskId = typeof record.taskId === "string" ? record.taskId : "";
+  const taskId = typeof record["taskId"] === "string" ? record["taskId"] : "";
   if (taskId === "") {
     return record;
   }

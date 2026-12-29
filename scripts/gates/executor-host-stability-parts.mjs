@@ -87,7 +87,9 @@ const TS_RE =
 function parseLogStamp(line) {
   const g = TS_RE.exec(line)?.groups;
   const n = Number;
-  return g ? new Date(n(g.y), n(g.mo) - 1, n(g.d), n(g.h), n(g.mi), n(g.s), n(g.ms)) : null;
+  return g
+    ? new Date(n(g["y"]), n(g["mo"]) - 1, n(g["d"]), n(g["h"]), n(g["mi"]), n(g["s"]), n(g["ms"]))
+    : null;
 }
 
 /**
@@ -192,7 +194,7 @@ export function readHostTasks(dbFile) {
     /** @type {TaskRow[]} */
     const rows = [];
     for (const row of raw) {
-      rows.push({ status: row.status ?? null, finishedAt: row.finishedAt ?? null });
+      rows.push({ status: row["status"] ?? null, finishedAt: row["finishedAt"] ?? null });
     }
     return { ok: true, rows };
   } catch (error) {
@@ -313,20 +315,20 @@ function finiteOrZero(value) {
  * @returns {DayRow | null}
  */
 function toDayRow(value) {
-  if (!isRecord(value) || typeof value.date !== "string") {
+  if (!isRecord(value) || typeof value["date"] !== "string") {
     return null;
   }
-  const tasks = isRecord(value.tasks) ? value.tasks : {};
+  const tasks = isRecord(value["tasks"]) ? value["tasks"] : {};
   return {
-    date: value.date,
-    boots: finiteOrZero(value.boots),
-    shutdowns: finiteOrZero(value.shutdowns),
-    bootFailures: finiteOrZero(value.bootFailures),
+    date: value["date"],
+    boots: finiteOrZero(value["boots"]),
+    shutdowns: finiteOrZero(value["shutdowns"]),
+    bootFailures: finiteOrZero(value["bootFailures"]),
     tasks: {
-      succeeded: finiteOrZero(tasks.succeeded),
-      failed: finiteOrZero(tasks.failed),
-      cancelled: finiteOrZero(tasks.cancelled),
-      timeout: finiteOrZero(tasks.timeout),
+      succeeded: finiteOrZero(tasks["succeeded"]),
+      failed: finiteOrZero(tasks["failed"]),
+      cancelled: finiteOrZero(tasks["cancelled"]),
+      timeout: finiteOrZero(tasks["timeout"]),
     },
   };
 }
@@ -339,7 +341,7 @@ export function parseSnapshot(raw) {
   if (!isRecord(raw)) {
     return null;
   }
-  const rawDays = Array.isArray(raw.days) ? raw.days : null;
+  const rawDays = Array.isArray(raw["days"]) ? raw["days"] : null;
   /** @type {DayRow[] | null} */
   const days = rawDays === null ? null : [];
   if (rawDays !== null && days !== null) {
@@ -351,9 +353,9 @@ export function parseSnapshot(raw) {
     }
   }
   return {
-    coverageStart: typeof raw.coverageStart === "string" ? raw.coverageStart : null,
+    coverageStart: typeof raw["coverageStart"] === "string" ? raw["coverageStart"] : null,
     days,
-    pending: finiteOrZero(raw.pending),
+    pending: finiteOrZero(raw["pending"]),
   };
 }
 

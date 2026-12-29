@@ -32,7 +32,7 @@ const { hostname } = resolveNextListenHost(process.argv.slice(2));
 // 端口来源一并打印（与 dev.mjs 同口径，ISSUE #821）：两侧对不上时，
 // 「是 .env 写的还是路径推出来的」决定了该改哪一处。
 const resolved = resolveAppPortWithSource(root);
-const fromPortEnv = process.env.PORT;
+const fromPortEnv = process.env["PORT"];
 const port = fromPortEnv ?? resolved.port;
 const sourceLabel = fromPortEnv
   ? "环境变量 PORT"

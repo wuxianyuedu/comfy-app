@@ -181,7 +181,7 @@ export function createPinoLogger(opts: PinoLoggerOptions = {}) {
   }
 
   // 生产：JSON 直写 stdout（采集端解析）。
-  if (process.env.NODE_ENV === "production") {
+  if (process.env["NODE_ENV"] === "production") {
     return pino(base);
   }
 
