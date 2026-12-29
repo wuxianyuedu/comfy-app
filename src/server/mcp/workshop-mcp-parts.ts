@@ -9,6 +9,7 @@ import {
   READ_ONLY_ANNOTATIONS,
 } from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
+import { expectedUpdatedAtSchema, withWriteMeta, writeOptionsFor } from "./workshop-write-options";
 
 /** 尺寸参数（两种类别任选其一）：
  *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
@@ -66,11 +67,20 @@ export function registerRunAnalysisTools(
       inputSchema: {
         sessionId: z.string(),
         markdown: z.string().describe("改成的新剧本 Markdown"),
+        expectedUpdatedAt: expectedUpdatedAtSchema,
       },
     },
     async (args) => {
       await schemaGuard();
-      return json(await orchestrator.applyScriptImpact(args.sessionId, args.markdown));
+      return json(
+        withWriteMeta(
+          await orchestrator.applyScriptImpact(
+            args.sessionId,
+            args.markdown,
+            ...writeOptionsFor(args.expectedUpdatedAt),
+          ),
+        ),
+      );
     },
   );
 

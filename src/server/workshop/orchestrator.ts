@@ -41,8 +41,11 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
+  persistState,
   rebuildShotPrompts,
   sessionMutationMutex,
+  withWriteOutcome,
+  type WriteOptions,
 } from "./orchestrator-core";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
 import { extractCharactersImpl } from "./orchestrator-characters";
@@ -284,24 +287,24 @@ export const deleteSession = (id: string) => repo.deleteSession(id);
 
 export { setMeta } from "./orchestrator-visual-bible";
 
-async function setIdeaImpl(id: string, idea: string) {
+async function setIdeaImpl(id: string, idea: string, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   state.idea = idea;
-  await repo.updateState(id, state, baseline);
-  return { idea: state.idea };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { idea: state.idea });
 }
 
-export async function setIdea(id: string, idea: string) {
-  return sessionMutationMutex.run(id, () => setIdeaImpl(id, idea));
+export async function setIdea(id: string, idea: string, options?: WriteOptions) {
+  return sessionMutationMutex.run(id, () => setIdeaImpl(id, idea, options));
 }
 
 // ── 阶段 1：脚本 ───────────────────────────────────────────────
 
 // oxfmt-ignore
-async function generateScriptImpl(id: string, force = false) {
+async function generateScriptImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   if (!force && state.meta.scriptMarkdown !== undefined && state.meta.scriptMarkdown.trim() !== "") {
-    return { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true };
+    return withWriteOutcome(state, { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true });
   }
   const cfg = await getWorkshopLLMConfig();
   const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
@@ -309,16 +312,16 @@ async function generateScriptImpl(id: string, force = false) {
   state.meta = { ...state.meta, scriptMarkdown: script };
   state.scenes = parsed.scenes;
   state.stage = advancePipelineStage(state.stage, "script");
-  await repo.updateState(id, state, baseline);
-  return { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings });
 }
 // oxfmt-ignore
-export async function generateScript(id: string, force = false) {
-  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () => sessionMutationMutex.run(id, () => generateScriptImpl(id, force)));
+export async function generateScript(id: string, force = false, options?: WriteOptions) {
+  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () => sessionMutationMutex.run(id, () => generateScriptImpl(id, force, options)));
 }
 
 // oxfmt-ignore
-async function setScriptImpl(id: string, markdown: string, parse = true) {
+async function setScriptImpl(id: string, markdown: string, parse = true, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   state.meta = { ...state.meta, scriptMarkdown: markdown };
   let parseWarnings: Array<string> = [];
@@ -328,30 +331,39 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
     parseWarnings = parsed.parseWarnings;
   }
   state.stage = advancePipelineStage(state.stage, "script");
-  await repo.updateState(id, state, baseline);
-  return { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) });
 }
-export async function setScript(id: string, markdown: string, parse = true) {
-  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
+export async function setScript(
+  id: string,
+  markdown: string,
+  parse = true,
+  options?: WriteOptions,
+) {
+  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse, options));
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
-export async function extractCharacters(id: string, force = false) {
+export async function extractCharacters(id: string, force = false, options?: WriteOptions) {
   return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
-    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
+    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force, options)),
   );
 }
 
 // ── 阶段 3：分镜 ───────────────────────────────────────────────
 
-async function buildStoryboardImpl(id: string, force = false) {
+async function buildStoryboardImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
     throw new Error("请先生成 / 设置脚本再拆分分镜");
   }
   /* 幂等闸：已有分镜时重复调用不再重跑 LLM；显式 force 才重拆。 */
   if (!force && state.shots.length > 0) {
-    return { shotCount: state.shots.length, shots: state.shots, skipped: true };
+    return withWriteOutcome(state, {
+      shotCount: state.shots.length,
+      shots: state.shots,
+      skipped: true,
+    });
   }
   const names = state.characters.map((c) => c.name);
   const { items: entries, notice } = await runWorkshopScriptBatches({
@@ -375,13 +387,13 @@ async function buildStoryboardImpl(id: string, force = false) {
   );
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return { shotCount: shots.length, shots, notice };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { shotCount: shots.length, shots, notice });
 }
 
-export async function buildStoryboard(id: string, force = false) {
+export async function buildStoryboard(id: string, force = false, options?: WriteOptions) {
   return withLiveActivity(id, { kind: "plan_storyboard", label: "正在规划分镜" }, () =>
-    sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force)),
+    sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force, options)),
   );
 }
 

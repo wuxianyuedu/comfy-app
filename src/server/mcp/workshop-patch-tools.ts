@@ -4,6 +4,7 @@ import { characterPatchSchema, shotPatchSchema } from "~/lib/workshop/write-inpu
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 import { storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { expectedUpdatedAtSchema, writeMetaOf, writeOptionsFor } from "./workshop-write-options";
 
 type TextToolResult = { content: Array<{ text: string; type: "text" }> };
 
@@ -28,6 +29,7 @@ export function registerWorkshopPatchTools(
           .min(1)
           .describe("要更新的角色 id（来自 workshop_get_session include:['characters']）"),
         patch: characterPatchSchema,
+        expectedUpdatedAt: expectedUpdatedAtSchema,
       },
     },
     async (args) => {
@@ -36,8 +38,10 @@ export function registerWorkshopPatchTools(
         args.sessionId,
         args.characterId,
         args.patch,
+        ...writeOptionsFor(args.expectedUpdatedAt),
       );
-      return json({ character });
+      const meta = writeMetaOf(character);
+      return json({ character, ...meta });
     },
   );
 
@@ -57,17 +61,24 @@ export function registerWorkshopPatchTools(
           .min(1)
           .describe("要更新的镜头 id（来自 workshop_get_session 的 shots[].id）"),
         patch: shotPatchSchema,
+        expectedUpdatedAt: expectedUpdatedAtSchema,
       },
     },
     async (args) => {
       await schemaGuard();
-      const saved = await orchestrator.patchShot(args.sessionId, args.shotId, args.patch);
+      const saved = await orchestrator.patchShot(
+        args.sessionId,
+        args.shotId,
+        args.patch,
+        ...writeOptionsFor(args.expectedUpdatedAt),
+      );
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等 patch 落库，再回读会话状态算分镜质量，顺序不可交换
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(session?.shots) ? session.shots : [];
       const quality = storyboardWriteQuality(session, shots);
       const shot = shots.find((item) => item.id === args.shotId) ?? saved;
-      return json({ quality, shot });
+      const meta = writeMetaOf(saved);
+      return json({ quality, shot, ...meta });
     },
   );
 }

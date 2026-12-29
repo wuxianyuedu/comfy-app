@@ -8,12 +8,14 @@
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { analyzeScriptImpact } from "~/lib/workshop/script-impact";
 import { matchSceneByHeading } from "~/lib/workshop/script-parse";
-import * as repo from "./repository";
 import {
   load,
   parseScenesFor,
+  persistState,
   rebuildShotPrompts,
   sessionMutationMutex,
+  withWriteOutcome,
+  type WriteOptions,
 } from "./orchestrator-core";
 
 /* ── 剧本改动 → 受影响镜头的选择性重生成────────────────
@@ -43,7 +45,7 @@ export async function previewScriptImpact(id: string, newMarkdown: string) {
   return impact;
 }
 
-async function applyScriptImpactImpl(id: string, newMarkdown: string) {
+async function applyScriptImpactImpl(id: string, newMarkdown: string, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   const newScenes = parseScenesFor(state.meta, newMarkdown);
   const impact = analyzeScriptImpact({
@@ -68,11 +70,11 @@ async function applyScriptImpactImpl(id: string, newMarkdown: string) {
   state.meta = { ...state.meta, scriptMarkdown: newMarkdown };
   state.scenes = newScenes;
   state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return impact;
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, impact);
 }
 
 /** 落地影响面：受影响镜标 stale + 重指向新场景，未受影响镜不动。返回影响面结论。 */
-export async function applyScriptImpact(id: string, newMarkdown: string) {
-  return sessionMutationMutex.run(id, () => applyScriptImpactImpl(id, newMarkdown));
+export async function applyScriptImpact(id: string, newMarkdown: string, options?: WriteOptions) {
+  return sessionMutationMutex.run(id, () => applyScriptImpactImpl(id, newMarkdown, options));
 }

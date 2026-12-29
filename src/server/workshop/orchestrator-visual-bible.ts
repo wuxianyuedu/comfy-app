@@ -11,9 +11,12 @@ import { episode, episodeAsset, season, seriesAsset } from "~/server/db/schema";
 import { workshopDb } from "./db";
 import {
   load,
+  persistState,
   rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
+  withWriteOutcome,
+  type WriteOptions,
 } from "./orchestrator-core";
 import * as repo from "./repository";
 import type { WorkshopSessionState } from "./types";
@@ -67,19 +70,19 @@ export async function bindEpisodeIfGiven(
   await repo.bindEpisodeToProject({ episodeId, projectId });
 }
 
-async function setMetaImpl(id: string, patch: NormalizedMetaPatch) {
+async function setMetaImpl(id: string, patch: NormalizedMetaPatch, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   const changed = applyMetaPatch(state, patch);
-  await repo.updateState(id, state, baseline);
+  await persistState(id, state, baseline, options);
   if (changed && state.projectId) {
     await syncVisualBibleSeriesAsset(state.projectId, state.meta);
   }
-  return state.meta;
+  return withWriteOutcome(state, state.meta);
 }
 
-export async function setMeta(id: string, patch: MetaPatch) {
+export async function setMeta(id: string, patch: MetaPatch, options?: WriteOptions) {
   const normalized = normalizeMetaPatch(patch);
-  return sessionMutationMutex.run(id, () => setMetaImpl(id, normalized));
+  return sessionMutationMutex.run(id, () => setMetaImpl(id, normalized, options));
 }
 
 export async function syncVisualBibleSeriesAsset(
