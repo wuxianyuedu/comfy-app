@@ -2,8 +2,8 @@
 
 import type { ComponentProps } from "react";
 
-import type { LooseOptionalProps } from "~/components/ui/loose-props";
-import { withoutUndefined } from "~/components/ui/loose-props";
+import type { LooseOptionalProps } from "~/components/loose-props";
+import { withoutUndefined } from "~/components/loose-props";
 import { SubgraphPinRows as BaseSubgraphPinRows } from "./SubgraphPinRows";
 
 type Props = ComponentProps<typeof BaseSubgraphPinRows>;

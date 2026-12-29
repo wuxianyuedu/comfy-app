@@ -2,8 +2,8 @@
 
 import { Handle as BaseHandle, Position, type HandleProps } from "@xyflow/react";
 
-import type { LooseOptionalProps } from "~/components/ui/loose-props";
-import { withoutUndefined } from "~/components/ui/loose-props";
+import type { LooseOptionalProps } from "~/components/loose-props";
+import { withoutUndefined } from "~/components/loose-props";
 
 export { Position };
 

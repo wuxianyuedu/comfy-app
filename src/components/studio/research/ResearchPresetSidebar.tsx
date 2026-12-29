@@ -76,7 +76,7 @@ function filterVisiblePresets<P extends ResearchPreset>(
 function isCategorySelectionActive(
   groups: ReadonlyArray<{ key: string }>,
   group: string,
-  selectVisible: unknown,
+  selectVisible: ((ids: ReadonlyArray<string>) => void) | undefined,
 ): boolean {
   return groups.length > 0 && group !== "all" && selectVisible !== undefined;
 }
