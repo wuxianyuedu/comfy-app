@@ -16,7 +16,7 @@ import {
   getSession as getWorkshopSession,
   startRun as startWorkshopRun,
 } from "~/server/workshop/orchestrator";
-import { loadQueueSnapshot } from "~/server/workshop/queue-snapshot.server";
+import { loadQueueSnapshot } from "~/server/api/workshop-queue-snapshot.server";
 import {
   queueInfoForTask,
   type ComposeQueueEntry,

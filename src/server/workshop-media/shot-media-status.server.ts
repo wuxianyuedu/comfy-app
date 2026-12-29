@@ -12,7 +12,7 @@ import * as workshopRepo from "~/server/workshop/repository";
 import { rootErrorMessage } from "~/lib/error-message";
 import type { MediaTaskStatus } from "~/server/mcp/media-executor";
 import { queueInfoForTask } from "~/server/workshop/queue";
-import { loadQueueSnapshot } from "~/server/workshop/queue-snapshot.server";
+import { loadQueueSnapshot } from "~/server/api/workshop-queue-snapshot.server";
 
 export type ShotClipPatch = {
   clipStatus?: Shot["clipStatus"];
