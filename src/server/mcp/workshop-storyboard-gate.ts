@@ -17,7 +17,6 @@ import {
   type StoryboardIssue,
   type StoryboardQualitySummary,
 } from "~/lib/workshop/storyboard-quality";
-import { targetDurationSecOfProject } from "~/server/agent/review-script-target";
 
 export type StoryboardGateSession = {
   characters?: ReadonlyArray<unknown> | null;
@@ -35,7 +34,13 @@ export async function storyboardTargetDurationOf(
   if (typeof projectId !== "string" || projectId === "") {
     return null;
   }
-  return targetDurationSecOfProject(projectId);
+  try {
+    const { targetDurationSecOfProject } = await import("~/server/agent/review-script-target");
+    return await targetDurationSecOfProject(projectId);
+  } catch {
+    /* 纯 Node MCP 宿主（stdio/http）加载不了 server-only 的 db 模块，回落无目标时长口径。 */
+    return null;
+  }
 }
 
 function isShotArray(value: unknown): value is ReadonlyArray<Shot> {
