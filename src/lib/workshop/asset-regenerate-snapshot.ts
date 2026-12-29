@@ -312,6 +312,9 @@ export function unmatchedOf(
     paramMap: context.paramMap,
     values: exposedValuesOf(inputs),
     ...(context.contractIds === undefined ? {} : { contractIds: context.contractIds }),
+    ...(context.contractSizeSource === undefined
+      ? {}
+      : { contractSizeSource: context.contractSizeSource }),
     table: context.sizeTable ?? DEFAULT_SIZE_PRESET_TABLE,
   });
   return { unmatched: built.unmatched, warnings: built.warnings ?? [] };

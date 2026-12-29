@@ -8,6 +8,8 @@
 // 与主文件同为浏览器侧模块（vanillaApi 走浏览器 tRPC 口），首行 "use client"。
 
 import { vanillaApi } from "~/trpc/vanilla";
+import { upperToken } from "~/lib/upper-token";
+import { isSizeSource, type SizeSource } from "~/lib/workflow/workflow-size-source";
 import { isPlainRecord, isRecord } from "~/lib/is-record";
 import type { StyleRef } from "./types";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
@@ -67,8 +69,15 @@ export function resolveWorkflowOptionDialect(
 /** 工作流列表项 → 工坊选项；字段缺失/异常时给出安全缺省。
  *
  *  类别优先取服务端富化的 typeCategory（由 taskType 在类型体系里查到），
- *  查不到则退到「模式码是否视频」。 */
-function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption | null {
+ *  查不到则退到「模式码是否视频」。
+ *
+ *  `contractSizeSource` 是模式契约声明的尺寸来源（模式级默认）：封装状态派生要
+ *  与详情页读同一份事实，否则「契约声明尺寸由首帧图决定 + 尺寸是必备口」那条
+ *  工作流的列表徽标会说「未配置」，而详情说「已配置」。 */
+function toWorkflowOption(
+  row: Record<string, unknown>,
+  contractSizeSources: ReadonlyMap<string, SizeSource>,
+): WorkshopWorkflowOption | null {
   const id = row["id"];
   const name = row["name"];
   if (typeof id !== "string" || typeof name !== "string") {
@@ -82,6 +91,7 @@ function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption 
   const promptDialect = normalizePromptDialect(row["promptDialect"]);
   const paramMap = isPlainRecord(row["paramMap"]) ? row["paramMap"] : null;
   const encapsulationReady = deriveEncapsulationStatus({
+    contractSizeSource: contractSizeSources.get(upperToken(mode)) ?? null,
     io: parseWorkflowIOMap(row["workflowIO"]),
     paramMap,
     mode,
@@ -149,6 +159,24 @@ function sourceOf(row: Record<string, unknown>): WorkshopWorkflowSource {
   return row["origin"] === "official" ? "official" : "cloud";
 }
 
+/** 各模式契约声明的尺寸来源（模式码大写 → 来源）。契约读不到 / 查询失败 ⇒ 空表
+ *  （按「没声明」处理，与 `loadEffectiveContract` 的失败口径一致）。 */
+async function loadContractSizeSources(): Promise<Map<string, SizeSource>> {
+  const out = new Map<string, SizeSource>();
+  try {
+    const rows = await vanillaApi.llm.modeContractsGet.query();
+    for (const contract of rows.contracts) {
+      const code = upperToken(contract.mode);
+      if (code !== "" && isSizeSource(contract.sizeSource)) {
+        out.set(code, contract.sizeSource);
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
 /** 拉取工作流列表，供工坊选择「用哪个工作流库工作流生成」。
  *
  *  workflow.list 的返回形状是 `{ workflows, localPending, localRoots }`
@@ -165,12 +193,15 @@ export async function fetchWorkshopWorkflows(): Promise<Array<WorkshopWorkflowOp
     : isRecord(res) && Array.isArray(res.workflows)
       ? res.workflows
       : [];
+  /* 模式契约注册表：只取「按模式声明的尺寸来源」这一格（读不到按没声明处理，
+   * 不阻断工作流清单）。 */
+  const contractSizeSources = await loadContractSizeSources();
   const out: Array<WorkshopWorkflowOption> = [];
   for (const row of rows) {
     if (!isRecord(row)) {
       continue;
     }
-    const option = toWorkflowOption(row);
+    const option = toWorkflowOption(row, contractSizeSources);
     if (option) {
       out.push(option);
     }

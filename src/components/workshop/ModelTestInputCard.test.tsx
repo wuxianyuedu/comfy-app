@@ -82,7 +82,7 @@ function renderCard(
       jsonText={jsonText}
       setInputMode={setInputMode}
       setJsonText={vi.fn()}
-      sizeFromReference={false}
+      sizeSource={null}
     />,
   );
 }
@@ -327,7 +327,7 @@ describe("ModelTestInputCard 的工作流原生 IO 输入方式", () => {
         jsonText=""
         setInputMode={vi.fn()}
         setJsonText={vi.fn()}
-        sizeFromReference={false}
+        sizeSource={null}
       />,
     );
     expect(screen.getByText("正在读取工作流 IO…")).toBeTruthy();

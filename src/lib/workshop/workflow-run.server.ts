@@ -35,6 +35,7 @@ import {
   type WorkshopExposedValues,
 } from "./workflow-encapsulation";
 import { loadModeContracts } from "./mode-contract.server";
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 
 /** 一次工作流库执行的入参：提示词 / 尺寸 / 参考图等对外参数 + 任务归属。 */
 export type RunWorkflowInput = {
@@ -53,6 +54,8 @@ export type WorkflowRunContext = {
   /** 该模式**生效的契约口清单**（成品配置 + 本机覆盖；读不到注册表时 undefined
    *  = 回落内置契约，与 `createWorkflowRunTask` 旧口径一致）。 */
   contractIds?: ReadonlyArray<string> | undefined;
+  /** 该模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
+  contractSizeSource?: SizeSource | null | undefined;
   /** 模板行的 workflowIO 解析结果（封装换算的落点表）。 */
   io: WorkflowIOMap;
   /** 生效模式（工作流默认模式，缺省回退 taskType / modes[0]）。 */
@@ -105,9 +108,10 @@ export async function prepareWorkflowRun(
     });
   }
   const contracts = await loadModeContracts();
-  const contractIds = contracts.find((c) => c.mode === upperToken(mode))?.inputs;
+  const contract = contracts.find((c) => c.mode === upperToken(mode));
+  const contractIds = contract?.inputs;
   const sizeTable = await loadSizePresetTable();
-  return { contractIds, io, mode, sizeTable, tpl };
+  return { contractIds, contractSizeSource: contract?.sizeSource, io, mode, sizeTable, tpl };
 }
 
 /** 按封装现场把一次执行的对外值折算成任务行 `params`（workflow + prompt/negative
@@ -129,6 +133,7 @@ export function buildWorkflowRunParams(
     mode: ctx.mode,
     values,
     contractIds: ctx.contractIds,
+    contractSizeSource: ctx.contractSizeSource,
     table: ctx.sizeTable,
   });
   /* 尺寸比例口候选列表拿不到（object_info 不可达且两层缓存没有基线兜底）：

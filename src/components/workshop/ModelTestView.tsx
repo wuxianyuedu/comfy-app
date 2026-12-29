@@ -21,7 +21,7 @@ import {
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
-import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
+import { resolveSizeSource } from "~/lib/workflow/workflow-size-source";
 import { takePendingModelTestOpen } from "~/lib/workflow/model-test-open";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
@@ -51,10 +51,13 @@ export const ModelTestView = ({
    * 选中成功就只留一句来源提示；落不了位时把**原因**留在页面上（诉求原文：
    * 「如果不能跳转要说明原因」），读一次即消。 */
   const [openNotice, setOpenNotice] = useState<ModelTestOpenNotice | null>(null);
-  /* 选中的本地工作流声明「尺寸取自首图」时，尺寸口不可配置（工坊链路本就不下发
-   * 尺寸值），改为只读展示第一张参考图的实际像素。远端通道没有工作流声明，不受影响。 */
-  const sizeFromReference =
-    sizeSourceForMode(c.selectedWorkflow?.paramMap, c.mode) === "reference-image";
+  /* 生效的尺寸来源（工作流级 `paramMap.sizeSource` > 模式契约 `sizeSource`）：
+   *  非空时尺寸口不可配置（工坊链路本就不下发尺寸值），改为只读展示那张来源图的实际像素。 */
+  const sizeSource = resolveSizeSource({
+    contractSizeSource: c.contractSizeSource,
+    mode: c.mode,
+    paramMap: c.selectedWorkflow?.paramMap,
+  });
   /* 响应摘要的显示形态：默认格式化，可切回原始单行。 */
   const [excerptPretty, setExcerptPretty] = useState(true);
   /* 「大屏查看日志」弹窗目标：存打开那一刻的快照（与 HistoryList 同款），
@@ -176,7 +179,7 @@ export const ModelTestView = ({
                     jsonText={jsonText}
                     setInputMode={c.setInputMode}
                     setJsonText={setJsonText}
-                    sizeFromReference={sizeFromReference}
+                    sizeSource={sizeSource}
                   />
 
                   <ModelTestCenterSections

@@ -10,6 +10,7 @@ import { FormField } from "~/components/ui/form-field";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { serializeModelTestJson, type ModelTestInputMode } from "./model-test-config";
 import { modelTestIdentity } from "./model-test-identity";
 import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
@@ -106,7 +107,7 @@ const ModelTestInputBody = ({
   jsonPendingAction,
   jsonText,
   setJsonText,
-  sizeFromReference,
+  sizeSource,
   unmappedRows,
 }: {
   c: ModelTestController;
@@ -118,7 +119,7 @@ const ModelTestInputBody = ({
   jsonPendingAction: "apply" | "generate" | null;
   jsonText: string;
   setJsonText: (value: string) => void;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   unmappedRows: ModelTestController["inputRows"];
 }) =>
   jsonMode ? (
@@ -159,11 +160,7 @@ const ModelTestInputBody = ({
   ) : inputMode === "native" ? (
     <ModelTestNativeIoForm c={c} />
   ) : (
-    <ModelTestUnifiedInputs
-      c={c}
-      sizeFromReference={sizeFromReference}
-      unmappedRows={unmappedRows}
-    />
+    <ModelTestUnifiedInputs c={c} sizeSource={sizeSource} unmappedRows={unmappedRows} />
   );
 
 const ModelTestSubmitRow = ({
@@ -252,7 +249,7 @@ export const ModelTestInputCard = ({
   jsonText,
   setInputMode,
   setJsonText,
-  sizeFromReference,
+  sizeSource,
 }: {
   c: ModelTestController;
   cancelled: boolean;
@@ -260,7 +257,7 @@ export const ModelTestInputCard = ({
   jsonText: string;
   setInputMode: (mode: ModelTestInputMode) => void;
   setJsonText: (value: string) => void;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
 }) => {
   const jsonMode = inputMode === "json";
   const selectedAdapter = c.adapters.find((a) => a.mode === c.mode) ?? null;
@@ -332,7 +329,7 @@ export const ModelTestInputCard = ({
         jsonPendingAction={jsonPendingAction}
         jsonText={jsonText}
         setJsonText={setJsonText}
-        sizeFromReference={sizeFromReference}
+        sizeSource={sizeSource}
         unmappedRows={unmappedRows}
       />
       {c.kind === "chat" && <ModelTestChatParameterControls c={c} />}

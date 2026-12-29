@@ -4,6 +4,7 @@ import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import type { TaskLogEntry, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { ModelTestRun } from "../model-test-runs";
 import type { ModelTestResult, ModelTestUsage } from "../model-test-result";
 import type {
@@ -49,6 +50,9 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   chatParameters: ChatParameters;
   chatPresets: Array<ChatParameterPreset>;
   clearRuns: () => void;
+  /** 当前模式契约声明的尺寸来源（模式级默认）；没声明 / 契约未取到 = null。
+   *  测试页据此把尺寸区改成只读展示来源图的像素。 */
+  contractSizeSource: SizeSource | null;
   deleteChatPreset: (id: string) => void;
   /** 最近一次生成的失败文案（空 = 没失败）。 */
   error: string | null;

@@ -15,7 +15,11 @@ import { ContractIdentityCard } from "./ContractIdentityCard";
 import { ContractImpactPanel } from "./ContractImpactPanel";
 import { ContractInputCatalog } from "./ContractInputCatalog";
 import { ContractJsonPanel } from "./ContractJsonPanel";
-import { ContractInputRow, ContractSection } from "./ModeContractEditorViewParts";
+import {
+  ContractInputRow,
+  ContractSection,
+  ContractSizeSourceSelect,
+} from "./ModeContractEditorViewParts";
 
 /**
  * 当前模式契约的编辑区 —— 输入口清单 + 参数库 + 保存。
@@ -115,6 +119,9 @@ export const ModeContractDraftPanel = ({
             </div>
           )}
         </div>
+
+        {/* 尺寸来源：该模式的生成尺寸由哪张图决定（模式级默认）。 */}
+        <ContractSizeSourceSelect controller={controller} draft={draft} />
 
         {/* 参数库：全部预制口 + 自定义口（浏览 + 增删改都在这一块）。 */}
         <ContractInputCatalog

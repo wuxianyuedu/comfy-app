@@ -6,6 +6,8 @@
 
 import type { ReactNode } from "react";
 
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
+
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
 
 /** 三列各一个节点：左列对外参数卡片、中间宿主卡片、右列对外输出参数卡片。 */
@@ -215,9 +217,9 @@ export type LibraryNodeContent = {
     contractStatusById?: Record<string, { required: boolean; resolved: boolean }> | undefined;
     onReset: (entryId: string) => void;
     onSelect: (entryId: string | null) => void;
-    onSizeFromReferenceChange?: ((enabled: boolean) => void) | undefined;
+    onSizeSourceChange?: ((enabled: boolean) => void) | undefined;
     selectedEntryId: string | null;
-    /** 尺寸来源 = 第一张参考图（尺寸卡改展示来源说明、不接受连线）。 */
-    sizeFromReference: boolean;
+    /** 生效的尺寸来源（非空时尺寸卡改展示来源说明、不接受连线）；null = 外部传入。 */
+    sizeSource: SizeSource | null;
   };
 };

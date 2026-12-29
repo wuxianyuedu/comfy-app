@@ -13,6 +13,12 @@ import {
   type ParamOutputPort,
 } from "~/lib/workflow/workflow-param-mapping";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
+import {
+  preferredSizeSourceFor,
+  sizeSourceNote,
+  sizeSourceSwitchLabel,
+  type SizeSource,
+} from "~/lib/workflow/workflow-size-source";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { ReactNode } from "react";
 import { Switch } from "~/components/ui/switch";
@@ -45,14 +51,14 @@ export type WorkflowParamCardColumnProps = {
   onReset?: (entryId: string) => void;
   onSelect?: (entryId: string | null) => void;
   /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`）。只读消费方不传。 */
-  onSizeFromReferenceChange?: (enabled: boolean) => void;
+  onSizeSourceChange?: (enabled: boolean) => void;
   /** 当前模式下「条目 → 目标 ioKey」的生效落点。 */
   resolved: Record<string, string | null>;
   /** 作者手里正选中的条目（线被点选 / 卡片被点）。 */
   selectedEntryId?: string | null;
-  /** 该模式是否声明「尺寸取自第一张参考图」。开启时尺寸卡不接受连线，
-   *  展示来源说明而不是「未配置」。 */
-  sizeFromReference?: boolean;
+  /** 该模式生效的尺寸来源（工作流级覆盖 > 模式契约默认；null = 尺寸由外部传入）。
+   *  非空时尺寸卡不接受连线，展示来源说明而不是「未配置」。 */
+  sizeSource?: SizeSource | null;
 };
 
 /** 卡片宽度：与项目画布节点同宽，两列并排时仍放得下。 */
@@ -132,6 +138,29 @@ function entryBadges(meta: { required: boolean; resolved: boolean } | undefined)
   );
 }
 
+/** 卡片头的宿主节点 id：优先 hostNodeId（宿主卡片自己的 id），空串则退 nodeId。
+ *  用 `||`（不是 `??`）：空串是真实出现过的「有键但没值」。 */
+function hostNodeIdOf(entry: ParamEntry | undefined): string {
+  const hostNodeId = entry?.hostNodeId ?? "";
+  if (hostNodeId !== "") {
+    return hostNodeId;
+  }
+  return entry?.nodeId ?? "";
+}
+
+/** 尺寸来源开关的措辞与「打开后写哪个来源」：已生效的来源优先，否则按契约里实际
+ *  可用的图片口取（没有口子清单时退回参考图，与词表引入前的既有行为一致）。 */
+function sizeToggleSourceOf(
+  sizeSource: SizeSource | null,
+  contractEntries: ReadonlyArray<{ id: string; label: string }> | undefined,
+): SizeSource {
+  return (
+    sizeSource ??
+    preferredSizeSourceFor((contractEntries ?? []).map((item) => item.id)) ??
+    "reference-image"
+  );
+}
+
 type ParamCardSlotProps = WorkflowParamCardColumnProps & {
   entry: ParamEntry;
   sizeForms: ReadonlyArray<ParamEntry>;
@@ -154,8 +183,8 @@ const SizeParamCard = (props: SizeParamCardProps) => {
     isManual,
     onReset,
     endpoint,
-    sizeFromReference = false,
-    onSizeFromReferenceChange,
+    sizeSource = null,
+    onSizeSourceChange,
   } = props;
   const first = forms[0];
   if (first === undefined) {
@@ -163,28 +192,27 @@ const SizeParamCard = (props: SizeParamCardProps) => {
   }
   const sizeLabel =
     contractEntries?.find((item) => item.id === "size")?.label ?? sizeSubLabel("size");
+  const derived = sizeSource !== null;
   return (
     <div className="flex flex-col gap-1" key="size">
       <WorkflowParamCard
-        canReset={
-          canWire && !sizeFromReference && SIZE_SUB_IDS.some((id) => isManual?.(id) === true)
-        }
-        canWire={canWire && !sizeFromReference}
+        canReset={canWire && !derived && SIZE_SUB_IDS.some((id) => isManual?.(id) === true)}
+        canWire={canWire && !derived}
         classLabel={paramClassStyle("size").label}
         cls="size"
-        endpoint={sizeFromReference ? undefined : endpoint}
+        endpoint={derived ? undefined : endpoint}
         entryId="size"
-        footNote={sizeFromReference ? "尺寸由第一张参考图决定，无需连线、不下发尺寸值" : undefined}
+        footNote={sizeSource === null ? undefined : sizeSourceNote(sizeSource)}
         headerBadges={
           <>
             <WiringDiffBadge kind={pickDiffKind(diffBadgeById, SIZE_SUB_IDS)} />
             {entryBadges(contractStatusById?.["size"])}
           </>
         }
-        hostNodeId={first.hostNodeId || first.nodeId}
+        hostNodeId={hostNodeIdOf(first)}
         idLabel="size"
         label={sizeLabel}
-        onReset={canWire && !sizeFromReference ? () => onReset?.("size") : undefined}
+        onReset={canWire && !derived ? () => onReset?.("size") : undefined}
         onSelect={
           onSelect
             ? () => {
@@ -213,14 +241,10 @@ const SizeParamCard = (props: SizeParamCardProps) => {
         selected={sizeGroupIds(selectedEntryId).some((id) => SIZE_SUB_IDS.includes(id))}
         width={CARD_WIDTH}
       />
-      {onSizeFromReferenceChange ? (
+      {onSizeSourceChange ? (
         <FieldLabel className="text-ink-faint hover:text-ink text-2xs flex cursor-pointer items-center gap-1.5 px-0.5">
-          <Switch
-            checked={sizeFromReference}
-            onCheckedChange={onSizeFromReferenceChange}
-            size="sm"
-          />
-          使用首张参考图尺寸
+          <Switch checked={derived} onCheckedChange={onSizeSourceChange} size="sm" />
+          {sizeSourceSwitchLabel(sizeToggleSourceOf(sizeSource, contractEntries))}
         </FieldLabel>
       ) : null}
     </div>
@@ -268,7 +292,7 @@ const ReferenceImageCard = (props: ReferenceImageCardProps) => {
           {entryBadges(contractStatusById?.["reference-image"])}
         </>
       }
-      hostNodeId={[slots[0]?.hostNodeId, slots[0]?.nodeId].find((v) => v) ?? ""}
+      hostNodeId={hostNodeIdOf(slots[0])}
       idLabel="reference-image"
       key="reference-image"
       label={cardLabel}
@@ -328,7 +352,7 @@ const EntryParamCard = (props: EntryParamCardProps) => {
           {entryBadges(contractStatusById?.[entry.id])}
         </>
       }
-      hostNodeId={entry.hostNodeId || entry.nodeId}
+      hostNodeId={hostNodeIdOf(entry)}
       idLabel={entry.id}
       key={entry.id}
       label={cardLabel}
