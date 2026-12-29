@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isRecord } from "~/lib/is-record";
 import { readStorageItem, removeStorageItem, writeStorageJson } from "~/lib/browser-storage";
 import { tailWindow } from "~/lib/page-window";
+import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import type { SeedMode } from "~/lib/workflow/seed-mode";
@@ -113,80 +114,124 @@ function isDataUrlText(value: string): boolean {
   return value.startsWith("data:");
 }
 
+function sanitizePersistedString(value: string, state: SanitizeState): string {
+  if (isDataUrlText(value)) {
+    state.omitted = true;
+    return MODEL_TEST_OMITTED_MEDIA_TEXT;
+  }
+  if (value.length > MAX_PERSISTED_STRING) {
+    return `${value.slice(0, MAX_PERSISTED_STRING)}…（已截断）`;
+  }
+  return value;
+}
+
+function sanitizeTextField(value: string, state: SanitizeState): string;
+function sanitizeTextField(value: unknown, state: SanitizeState): unknown;
+function sanitizeTextField(value: unknown, state: SanitizeState): unknown {
+  return typeof value === "string" ? sanitizePersistedString(value, state) : value;
+}
+
+function sanitizeRecord(
+  record: Record<string, unknown>,
+  state: SanitizeState,
+): Record<string, unknown> {
+  const next: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(record)) {
+    next[key] = sanitizePersistedValue(item, state);
+  }
+  return next;
+}
+
 function sanitizePersistedValue(value: unknown, state: SanitizeState): unknown {
   if (typeof value === "string") {
-    if (isDataUrlText(value)) {
-      state.omitted = true;
-      return MODEL_TEST_OMITTED_MEDIA_TEXT;
-    }
-    if (value.length > MAX_PERSISTED_STRING) {
-      return `${value.slice(0, MAX_PERSISTED_STRING)}…（已截断）`;
-    }
-    return value;
+    return sanitizePersistedString(value, state);
   }
   if (Array.isArray(value)) {
     return value.map((item) => sanitizePersistedValue(item, state));
   }
   if (isRecord(value)) {
-    const next: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value)) {
-      next[key] = sanitizePersistedValue(item, state);
-    }
-    return next;
+    return sanitizeRecord(value, state);
   }
   return value;
 }
 
-function sanitizeRows<T>(
-  rows: ReadonlyArray<T> | undefined,
+function sanitizeModelTestValues(values: ModelTestValues, state: SanitizeState): ModelTestValues {
+  const next: ModelTestValues = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (typeof value !== "string") {
+      continue;
+    }
+    const cleaned = sanitizePersistedString(value, state);
+    if (isWorkshopInputType(key)) {
+      next[key] = cleaned;
+    } else if (key === "seed-mode") {
+      next["seed-mode"] = cleaned;
+    }
+  }
+  return next;
+}
+
+function sanitizeDebugRow(row: ApiCallDebugRow, state: SanitizeState): ApiCallDebugRow {
+  return {
+    ...row,
+    body: sanitizePersistedValue(row.body, state),
+    endpoint: sanitizeTextField(row.endpoint, state),
+    excerpt: sanitizePersistedValue(row.excerpt, state),
+    phase: sanitizeTextField(row.phase, state),
+  };
+}
+
+function sanitizeRows(
+  rows: ReadonlyArray<ApiCallDebugRow> | undefined,
   state: SanitizeState,
-): Array<T> | undefined {
-  if (!Array.isArray(rows)) {
+): Array<ApiCallDebugRow> | undefined {
+  if (rows === undefined) {
     return undefined;
   }
-  return tailWindow(rows, MAX_PERSISTED_ROWS).map((row) => sanitizePersistedValue(row, state) as T);
+  return tailWindow(rows, MAX_PERSISTED_ROWS).map((row) => sanitizeDebugRow(row, state));
+}
+
+function sanitizeResult(result: ModelTestResult, state: SanitizeState): ModelTestResult {
+  if (result === null) {
+    return null;
+  }
+  if (result.kind === "chat") {
+    return { kind: "chat", text: sanitizeTextField(result.text, state) };
+  }
+  const url = sanitizeTextField(result.url, state);
+  return url === MODEL_TEST_OMITTED_MEDIA_TEXT ? null : { kind: result.kind, url };
+}
+
+function sanitizeTaskLog(entry: TaskLogEntry, state: SanitizeState): TaskLogEntry {
+  return {
+    ...entry,
+    msg: sanitizeTextField(entry.msg, state),
+  };
 }
 
 function sanitizeRunForStorage(run: ModelTestRun): ModelTestRun {
   const state: SanitizeState = { omitted: run.omittedMedia === true };
-  const values = isRecord(run.values)
-    ? (sanitizePersistedValue(run.values, state) as ModelTestValues)
-    : {};
   const nativeValues = isRecord(run.nativeValues)
-    ? (sanitizePersistedValue(run.nativeValues, state) as Record<string, unknown>)
+    ? sanitizeRecord(run.nativeValues, state)
     : run.nativeValues;
-  const referenceImages = run.referenceImages.map((value) => {
-    if (isDataUrlText(value)) {
-      state.omitted = true;
-      return MODEL_TEST_OMITTED_MEDIA_TEXT;
-    }
-    return value;
-  });
-  const sanitizedResult =
-    run.result === null ? null : (sanitizePersistedValue(run.result, state) as ModelTestResult);
-  const result =
-    sanitizedResult !== null &&
-    sanitizedResult.kind !== "chat" &&
-    sanitizedResult.url === MODEL_TEST_OMITTED_MEDIA_TEXT
-      ? null
-      : sanitizedResult;
+  const referenceImages = run.referenceImages.map((value) => sanitizePersistedString(value, state));
   return {
     ...run,
     nativeValues,
     previewRows: sanitizeRows(run.previewRows, state),
     referenceImages,
     responseRows: sanitizeRows(run.responseRows, state),
-    result,
+    result: sanitizeResult(run.result, state),
     submissionRow:
       run.submissionRow === null || run.submissionRow === undefined
         ? run.submissionRow
-        : (sanitizePersistedValue(run.submissionRow, state) as ApiCallDebugRow),
+        : sanitizeDebugRow(run.submissionRow, state),
     taskLogs: Array.isArray(run.taskLogs)
-      ? tailWindow(run.taskLogs, MAX_PERSISTED_TASK_LOGS).map(
-          (entry) => sanitizePersistedValue(entry, state) as TaskLogEntry,
+      ? tailWindow(run.taskLogs, MAX_PERSISTED_TASK_LOGS).map((entry) =>
+          sanitizeTaskLog(entry, state),
         )
       : undefined,
-    values,
+    values: sanitizeModelTestValues(run.values, state),
     ...(state.omitted ? { omittedMedia: true } : {}),
   };
 }
@@ -248,7 +293,7 @@ function hydrateRuns(): Array<ModelTestRun> {
         item.nativeValues === undefined
           ? undefined
           : isRecord(item.nativeValues)
-            ? (stripOmittedRecord(item.nativeValues) as Record<string, unknown>)
+            ? stripOmittedRecord(item.nativeValues)
             : item.nativeValues;
       const result =
         item.result !== null &&
@@ -266,7 +311,7 @@ function hydrateRuns(): Array<ModelTestRun> {
         responseRows: Array.isArray(item.responseRows) ? item.responseRows : undefined,
         result,
         taskLogs,
-        values: isRecord(item.values) ? (stripOmittedRecord(item.values) as ModelTestValues) : {},
+        values: isRecord(item.values) ? stripOmittedRecord(item.values) : {},
       };
     });
   } catch {
@@ -284,6 +329,26 @@ function trimPerSession(runs: Array<ModelTestRun>): Array<ModelTestRun> {
   });
 }
 
+/** 写穿到本地存储并返回用户可见提示（写入失败 / 体积淘汰 / 大图省略）。 */
+function persistRuns(next: ReadonlyArray<ModelTestRun>): string | null {
+  const { omittedCount, omittedMediaCount, stored } = compactRunsForStorage(next);
+  if (!writeStorageJson(RUNS_STORAGE_KEY, stored)) {
+    return "运行记录未能写入本地存储（可能空间不足或浏览器已禁用），仅保留在当前窗口。";
+  }
+  const notices: Array<string> = [];
+  if (omittedCount > 0) {
+    notices.push(
+      `运行记录超出本地存储体积上限，已省略较早的 ${String(omittedCount)} 条持久化记录。`,
+    );
+  }
+  if (omittedMediaCount > 0) {
+    notices.push(
+      `部分运行记录的大图未持久化（已省略 data URL），恢复时无法带回；如需使用请重新选择图片。`,
+    );
+  }
+  return notices.length > 0 ? notices.join(" ") : null;
+}
+
 /** 从 id（`<startedAt>-<序号>`）取末尾序号，用于恢复后越过已有最大值、避免新 id 撞车。 */
 function sequenceOf(id: string): number {
   const matched = /-(?<seq>\d+)$/.exec(id);
@@ -294,27 +359,41 @@ export function useModelTestRuns() {
   const [runs, setRuns] = useState<Array<ModelTestRun>>(hydrateRuns);
   const [writeNotice, setWriteNotice] = useState<string | null>(null);
   const sequence = useRef(0);
+  const runsRef = useRef(runs);
 
-  const recordRun = useCallback((input: ModelTestRunInput) => {
-    sequence.current += 1;
-    const run: ModelTestRun = {
-      ...input,
-      id: `${String(input.startedAt)}-${String(sequence.current)}`,
-    };
-    setRuns((previous) => trimPerSession([run, ...previous]));
+  const commitRuns = useCallback((next: Array<ModelTestRun>) => {
+    runsRef.current = next;
+    setRuns(next);
+    setWriteNotice(persistRuns(next));
   }, []);
-  const clearRuns = useCallback((scope: "all" | "current" = "all", currentSessionKey = "") => {
-    setWriteNotice(null);
-    if (scope === "all") {
-      setRuns([]);
-      removeStorageItem(RUNS_STORAGE_KEY);
-      return;
-    }
-    setRuns((previous) => {
+  const recordRun = useCallback(
+    (input: ModelTestRunInput) => {
+      sequence.current += 1;
+      const run: ModelTestRun = {
+        ...input,
+        id: `${String(input.startedAt)}-${String(sequence.current)}`,
+      };
+      commitRuns(trimPerSession([run, ...runsRef.current]));
+    },
+    [commitRuns],
+  );
+  const clearRuns = useCallback(
+    (scope: "all" | "current" = "all", currentSessionKey = "") => {
+      setWriteNotice(null);
+      if (scope === "all") {
+        runsRef.current = [];
+        setRuns([]);
+        removeStorageItem(RUNS_STORAGE_KEY);
+        return;
+      }
+      const previous = runsRef.current;
       const next = previous.filter((run) => run.sessionKey !== currentSessionKey);
-      return next.length === previous.length ? previous : next;
-    });
-  }, []);
+      if (next.length !== previous.length) {
+        commitRuns(next);
+      }
+    },
+    [commitRuns],
+  );
 
   /* 从恢复出来的记录里把序号计数器垫到已有最大值之后，避免重开后新生成的 id 与恢复来的撞车。
    * 只在 effect 里动 ref（不在渲染期读写），且只升不降。 */
@@ -328,34 +407,6 @@ export function useModelTestRuns() {
     }
   }, [runs]);
 
-  /* 写穿：runs 变化后落盘。首帧不写（挂载值本就是存储内容，写回是空转；且 clearRuns
-   * 的 removeStorageItem 不该被紧随的首帧 effect 又写回一份空表）。 */
-  const skipNextPersist = useRef(true);
-  useEffect(() => {
-    if (skipNextPersist.current) {
-      skipNextPersist.current = false;
-      return;
-    }
-    const { omittedCount, omittedMediaCount, stored } = compactRunsForStorage(runs);
-    const written = writeStorageJson(RUNS_STORAGE_KEY, stored);
-    if (!written) {
-      setWriteNotice("运行记录未能写入本地存储（可能空间不足或浏览器已禁用），仅保留在当前窗口。");
-      return;
-    }
-    const notices: Array<string> = [];
-    if (omittedCount > 0) {
-      notices.push(
-        `运行记录超出本地存储体积上限，已省略较早的 ${String(omittedCount)} 条持久化记录。`,
-      );
-    }
-    if (omittedMediaCount > 0) {
-      notices.push(
-        `部分运行记录的大图未持久化（已省略 data URL），恢复时无法带回；如需使用请重新选择图片。`,
-      );
-    }
-    setWriteNotice(notices.length > 0 ? notices.join(" ") : null);
-  }, [runs]);
-
   /* 跨窗口同步：别的窗口写了这份记录时，本窗口按存储重新 hydrate（与 workflow-run-store 同形）。 */
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -363,7 +414,10 @@ export function useModelTestRuns() {
     }
     const onStorage = (event: StorageEvent) => {
       if (event.key === RUNS_STORAGE_KEY) {
-        setRuns(hydrateRuns());
+        const next = hydrateRuns();
+        runsRef.current = next;
+        setRuns(next);
+        setWriteNotice(null);
       }
     };
     window.addEventListener("storage", onStorage);

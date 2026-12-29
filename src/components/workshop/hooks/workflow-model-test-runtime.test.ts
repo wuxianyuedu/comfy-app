@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import { runWorkflowModelTest } from "./workflow-model-test";
 
-const buildLibraryWorkflowInputMock = vi.fn();
+const buildLibraryWorkflowInputMock = vi.fn<(...args: Array<unknown>) => Promise<unknown>>();
 const cancelLocalTaskMock = vi.fn<(taskId: string) => Promise<void>>();
-const fetchTaskSnapshotMock = vi.fn();
+const fetchTaskSnapshotMock =
+  vi.fn<(...args: Array<unknown>) => Promise<{ seed?: string } | null>>();
 const prepareLocalInputImageMock = vi.fn<(url: string) => Promise<string>>();
 const startLocalGenerateMock = vi.fn<(input: unknown) => Promise<string>>();
 const watchTaskMock = vi.fn<(taskId: string, handlers: TaskWatchHandlers) => () => void>();
@@ -81,13 +82,21 @@ describe("runWorkflowModelTest：超时与上传失败", () => {
       values: { prompt: "超时测试" },
       workflow: IMAGE_WORKFLOW,
     });
-    const rejection = expect(promise).rejects.toThrow("超时");
+    const settled = promise.then(
+      () => "resolved" as const,
+      (error: unknown) => error,
+    );
     await vi.advanceTimersByTimeAsync(0);
     expect(startLocalGenerateMock).toHaveBeenCalledTimes(1);
     expect(watchTaskMock).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000 + 10);
-    await rejection;
+    const error = await settled;
+    expect(error).toBeInstanceOf(Error);
+    if (!(error instanceof Error)) {
+      throw new Error("expected rejection with Error");
+    }
+    expect(error.message).toContain("超时");
     expect(closer).toHaveBeenCalledTimes(1);
     expect(cancelLocalTaskMock).toHaveBeenCalledWith("task-ok");
   });

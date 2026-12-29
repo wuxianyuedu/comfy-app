@@ -13,6 +13,7 @@ import { act, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
+import type * as FileIoModule from "~/lib/file-io";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import type { ModelTestRun } from "../model-test-runs";
 import { isRecord } from "~/lib/is-record";
@@ -38,7 +39,7 @@ const fileIoMock = vi.hoisted(() => ({
   call: vi.fn<(file: File) => Promise<string>>(),
 }));
 vi.mock("~/lib/file-io", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("~/lib/file-io")>();
+  const actual = await importOriginal<typeof FileIoModule>();
   fileIoMock.actual = actual.readFileAsDataUrl;
   return { ...actual, readFileAsDataUrl: (file: File) => fileIoMock.call(file) };
 });

@@ -42,9 +42,9 @@ export function useModelTestNativeIo(args: {
       ? "unified"
       : activeSession.inputMode;
   const setInputMode = useCallback(
-    (mode: ModelTestInputMode) => {
+    (nextMode: ModelTestInputMode) => {
       const next =
-        mode === "native" && selectedCandidate?.workflow === undefined ? "unified" : mode;
+        nextMode === "native" && selectedCandidate?.workflow === undefined ? "unified" : nextMode;
       patchSession(activeKeyRef.current, { inputMode: next });
     },
     [activeKeyRef, patchSession, selectedCandidate],

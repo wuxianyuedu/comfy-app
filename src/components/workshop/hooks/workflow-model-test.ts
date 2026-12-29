@@ -100,6 +100,10 @@ export function applySeedModeOverride(
   ];
 }
 
+function isAborted(signal: AbortSignal): boolean {
+  return signal.aborted;
+}
+
 /** 参考图 / 首帧都是 data URL，本地通道的图片口吃**已上传文件名** —— 逐张经
  *  prepareLocalInputImage 传进 ComfyUI 输入目录（与定妆照参考图同一通道）。
  *  单张失败不拖垮整次生成：跳过并计数，由调用方决定是否提示（规范 10 §10.3.1）。 */
@@ -110,14 +114,14 @@ async function uploadToLocalInputs(
   const files: Array<string> = [];
   const failedIndexes: Array<number> = [];
   for (const [index, url] of targets.entries()) {
-    if (signal.aborted) {
+    if (isAborted(signal)) {
       throw new Error("已取消生成");
     }
     try {
       const filename = await prepareLocalInputImage(url);
       files.push(filename);
     } catch {
-      if (signal.aborted) {
+      if (isAborted(signal)) {
         throw new Error("已取消生成");
       }
       failedIndexes.push(index);
