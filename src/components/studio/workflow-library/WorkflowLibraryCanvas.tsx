@@ -11,8 +11,6 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useUpdateNodeInternals,
-  type Node,
-  type OnNodeDrag,
   type ReactFlowInstance,
 } from "./workflow-library-reactflow-compat";
 import "@xyflow/react/dist/style.css";
@@ -25,7 +23,6 @@ import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
 import {
-  buildLibraryNodes,
   handleInventoryOf,
   LAYOUT_SIZING,
   libraryFitViewOptions,
@@ -54,50 +51,50 @@ import {
 } from "./WorkflowLibraryCanvasParts";
 
 export type WorkflowLibraryCanvasProps = {
-  /** 是否允许连线（有模式 + 上层给了落库回调）。 */
-  canWire: boolean;
-  /** 契约口清单（`modeContractEntries`）—— 卡片头按它取名，与列表行徽标
-   *  同一份（ISSUE #596）。缺省时卡片头退回条目自带的 label。 */
-  contractEntries?: ReadonlyArray<{ id: string; label: string }>;
-  /** 每个契约口的「必填 / 可选 + 落点状态」（#5345）：卡片头挂徽标用，
-   *  与列表行 / 模式契约编辑器同一份判据（`useWorkflowEncapsulation`）。
-   *  缺省时不挂徽标（只读消费方）。 */
-  contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
-  /** 契约条目表 —— 闸门（`isValidConnection`）按它判类型。 */
-  entries: ReadonlyArray<ParamEntry>;
-  /** 隐藏左右两列（未配置模式，#5658）：没有模式时落点无处归属、不能连线，
-   *  两列只是空壳。默认 false —— 只读消费方与既有调用保持三列。 */
-  hideSideColumns?: boolean;
-  /** 宿主运行卡片（含表单与生成按钮）。 */
-  host: React.ReactNode;
-  io: WorkflowIOMap | null;
-  onConnect?: (entryId: string, ioKey: string) => void;
-  onConnectOutput?: (outputIoKey: string, targetIoKey: string) => void;
-  /** 删除一条映射线：点选某条线后按 Delete 或点「删除选中线」时调用。
-   *  由父层落到 `disconnect`（断开该 entryId / 输出 ioKey 的映射），从而只删
-   *  这一条线，而不用卡片头 ↺ 把整张卡（尺寸卡是六条形态线）一起清掉。 */
-  onDeleteWire?: (namespace: "param" | "output", entryId: string) => void;
-  onResetOutput: (ioKey: string) => void;
-  onResetParam: (entryId: string) => void;
-  onSelectOutput: (ioKey: string | null) => void;
-  onSelectParam: (entryId: string | null) => void;
-  onSizeSourceChange?: (enabled: boolean) => void;
-  outputCards: LibraryOutputCards;
-  paramCards: LibraryParamCards;
-  selectedEntryId: string | null;
-  selectedOutputId: string | null;
-  /** 生效的尺寸来源（编辑对外参数页签的开关；null = 尺寸由外部传入）。 */
-  sizeSource?: SizeSource | null;
+  /** 上层动作（画布只上抛，落库 / 选中态由调用方持有）。 */
+  actions: {
+    onConnect?: (entryId: string, ioKey: string) => void;
+    onConnectOutput?: (outputIoKey: string, targetIoKey: string) => void;
+    /** 删除一条映射线：点选某条线后按 Delete 或点「删除选中线」时调用。
+     *  由父层落到 `disconnect`（断开该 entryId / 输出 ioKey 的映射），从而只删
+     *  这一条线，而不用卡片头 ↺ 把整张卡（尺寸卡是六条形态线）一起清掉。 */
+    onDeleteWire?: (namespace: "param" | "output", entryId: string) => void;
+    onResetOutput: (ioKey: string) => void;
+    onResetParam: (entryId: string) => void;
+    onSelectOutput: (ioKey: string | null) => void;
+    onSelectParam: (entryId: string | null) => void;
+    /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`）。只读消费方不传。 */
+    onSizeSourceChange?: (enabled: boolean) => void;
+  };
+  /** 数据面：模式契约、三列卡片派生、宿主卡片内容与 IO 表。 */
+  data: {
+    /** 契约口清单（`modeContractEntries`）—— 卡片头按它取名，与列表行徽标
+     *  同一份。缺省时卡片头退回条目自带的 label。 */
+    contractEntries?: ReadonlyArray<{ id: string; label: string }>;
+    /** 每个契约口的「必填 / 可选 + 落点状态」：卡片头挂徽标用，与列表行 /
+     *  模式契约编辑器同一份判据。缺省时不挂徽标（只读消费方）。 */
+    contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
+    /** 契约条目表 —— 闸门（`isValidConnection`）按它判类型。 */
+    entries: ReadonlyArray<ParamEntry>;
+    /** 宿主运行卡片（含表单与生成按钮）。 */
+    host: React.ReactNode;
+    io: WorkflowIOMap | null;
+    outputCards: LibraryOutputCards;
+    paramCards: LibraryParamCards;
+  };
+  /** 视图态：能不能连线、要不要隐藏两列、当前选中谁、尺寸来源开关。 */
+  view: {
+    /** 是否允许连线（有模式 + 上层给了落库回调）。 */
+    canWire: boolean;
+    /** 隐藏左右两列（未配置模式）：没有模式时落点无处归属、不能连线，两列只是
+     *  空壳。默认 false —— 只读消费方与既有调用保持三列。 */
+    hideSideColumns?: boolean;
+    selectedEntryId: string | null;
+    selectedOutputId: string | null;
+    /** 生效的尺寸来源（编辑对外参数页签的开关；null = 尺寸由外部传入）。 */
+    sizeSource?: SizeSource | null;
+  };
 };
-
-/** 三列的布局位置（模块级常量：吸附目标不随渲染重建）。 */
-const LAYOUT_NODES = buildLibraryNodes(LAYOUT_SIZING);
-
-/** 三列在布局里的位置（`resetNodePositions` 的吸附目标）。 */
-function positionOf(nodeId: string): { x: number; y: number } | null {
-  const node = LAYOUT_NODES.find((item) => item.id === nodeId);
-  return node ? node.position : null;
-}
 
 /** 画布容器的可视尺寸 → 背景板尺寸（ISSUE #596）。
  *  背景板要铺满面板，尺寸从真实布局量：React Flow 把 `.react-flow__viewport`
@@ -126,71 +123,6 @@ function useCanvasBackdropSize(box: ElementBox | null): {
   return useMemo(() => libraryBackdropSize(LAYOUT_SIZING, viewport), [viewport]);
 }
 
-/** 首帧定向 fitView（`libraryFitViewOptions`）+ 兜底定时器：`fitted` 之前画布不可见。
- *  从 `WorkflowLibraryCanvasInner` 抽出（视图热点 ≤200 行的上限）。 */
-function useLibraryCanvasFitView(hideSideColumns: boolean): {
-  fitted: boolean;
-  handleInit: (instance: ReactFlowInstance) => void;
-  markFitted: () => void;
-} {
-  const [fitted, setFitted] = useState(false);
-  const markFitted = useCallback(() => {
-    setFitted(true);
-  }, []);
-  const handleInit = useCallback(
-    (instance: ReactFlowInstance) => {
-      void instance.fitView(libraryFitViewOptions(hideSideColumns)).then(markFitted, markFitted);
-    },
-    [hideSideColumns, markFitted],
-  );
-  /* 兜底：`fitView()` 在极少数路径上可能不 resolve（没有 panZoom 实例等）。
-   *  定时器只负责「别让画布卡在不可见」，不参与缩放口径。 */
-  useEffect(() => {
-    const timer = window.setTimeout(markFitted, 600);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [markFitted]);
-  return { fitted, handleInit, markFitted };
-}
-
-/** 派生边与背景板尺寸同步进 React Flow 的非受控 store（`setEdges` / `setNodes`）。 */
-function useLibraryCanvasStoreSync(args: {
-  backdropSize: { height: number; width: number };
-  flow: ReturnType<typeof useLibraryWireFlow>;
-}): void {
-  const { backdropSize, flow } = args;
-  const rf = useReactFlow();
-  /* 派生出来的边同步进 React Flow：不同步则库内新拖的线永远进不了画布
-   * （写入成功，用户却看到「松手线就消失」）。依赖是 `defaultEdges`
-   * 的引用（wires 派生），不会每帧触发。 */
-  useEffect(() => {
-    rf.setEdges(flow.defaultEdges);
-  }, [flow.defaultEdges, rf]);
-  /* 背景板尺寸随容器变化（窗口缩放 / 左右分栏拖动），而 React Flow 只在挂载时
-   * 读 `nodes`（不受控画布）—— 尺寸变了要把新尺寸同步进去，否则画布还停在旧
-   * 尺寸上、下方又会露出来。只更新**尺寸**，位置仍由 React Flow 自己的拖动
-   * 状态持有。 */
-  const backdropKey = `${backdropSize.width}x${backdropSize.height}`;
-  const lastBackdropKey = useRef(backdropKey);
-  const defaultNodes = flow.defaultNodes;
-  useEffect(() => {
-    if (lastBackdropKey.current === backdropKey) {
-      return;
-    }
-    lastBackdropKey.current = backdropKey;
-    rf.setNodes((current) =>
-      current.map((node) => {
-        const sized = findNodeById(defaultNodes, node.id);
-        if (!sized || node.width === sized.width) {
-          return node;
-        }
-        return { ...node, width: sized.width, height: sized.height };
-      }),
-    );
-  }, [backdropKey, defaultNodes, rf]);
-}
-
 /** 端点**清单**（哪个节点上有哪些口）—— 变了就主动重算落点。
  *  React Flow 的 handleBounds 只在节点元素尺寸变化时重算；恰好等高的替换
  *  （切模式换掉同高的候选口）不会重算，新端点登记不上且**静默**（连
@@ -214,29 +146,25 @@ function useHandleInventoryRefresh(inventory: string, hideSideColumns: boolean) 
   }, [inventory, hideSideColumns, updateNodeInternals]);
 }
 
-const WorkflowLibraryCanvasInner = (props: WorkflowLibraryCanvasProps) => {
+const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanvasProps) => {
+  const { contractEntries, contractStatusById, entries, host, io, outputCards, paramCards } = data;
   const {
-    io,
-    paramCards,
-    outputCards,
-    entries,
-    contractEntries,
-    contractStatusById,
     canWire,
+    hideSideColumns = false,
     selectedEntryId,
     selectedOutputId,
-    onSelectParam,
-    onSelectOutput,
-    onResetParam,
-    onResetOutput,
+    sizeSource = null,
+  } = view;
+  const {
     onConnect,
     onConnectOutput,
     onDeleteWire,
-    hideSideColumns = false,
-    host,
-    sizeSource = null,
+    onResetOutput,
+    onResetParam,
+    onSelectOutput,
+    onSelectParam,
     onSizeSourceChange,
-  } = props;
+  } = actions;
   /* 画布容器：量它才知道「铺满」要铺到哪儿（ISSUE #596）。 */
   const containerRef = useRef<HTMLDivElement>(null);
   /* 「画布容器多大」交给唯一出口量（规范 16 §16.2.4.41）：`boxRef` 是它给的
@@ -291,31 +219,73 @@ const WorkflowLibraryCanvasInner = (props: WorkflowLibraryCanvasProps) => {
     selectedEdgeIds,
   });
 
-  /* 首帧 fitView（定向缩放 + 兜底定时器）与 React Flow store 的两条同步（边 /
-   *  背景板尺寸）收进同域 hook：内联在组件里会把主函数顶过视图热点上限。 */
-  const { fitted, handleInit, markFitted } = useLibraryCanvasFitView(hideSideColumns);
+  /* 首帧**定向 fitView**：只按三列内容节点缩放（见 `libraryFitViewOptions`）。
+   *  默认 fitView 按全部节点的并集包围盒缩放，背景板在两个方向都大于视口，
+   *  三列会被缩成一小团。`fitted` 之前画布不可见：React Flow 在量到容器尺寸
+   *  前会按 translate 0,0 scale 1 画一帧；fitView 完成 / 视口首次变化 / 兜底
+   *  定时器三条路径都会置 `fitted`，不会永远不显形。 */
+  const [fitted, setFitted] = useState(false);
+  const markFitted = useCallback(() => {
+    setFitted(true);
+  }, []);
+  const handleInit = useCallback(
+    (instance: ReactFlowInstance) => {
+      void instance.fitView(libraryFitViewOptions(hideSideColumns)).then(markFitted, markFitted);
+    },
+    [hideSideColumns, markFitted],
+  );
+  /* 兜底：`fitView()` 在极少数路径上可能不 resolve（没有 panZoom 实例等）。
+   *  定时器只负责「别让画布卡在不可见」，不参与缩放口径。 */
+  useEffect(() => {
+    const timer = window.setTimeout(markFitted, 600);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [markFitted]);
+
+  /* 节点与边在挂载时取一次：React Flow 自己持有视口、位置与选中。
+   *
+   *  节点渲染内容不进 `node.data` —— 否则只能冻在首帧或每帧 setNodes 打循环；
+   *  改由 `LibraryNodeContentContext` 下发，节点组件读最新那一份。
+   *
+   *  非受控画布（#4541，同 #4536）：节点 / 连线状态住 React Flow 自身 store，
+   *  派生边同步与背景板尺寸同步都经 `rf.setNodes` / `rf.setEdges` 下发，不再经
+   *  组件 state 的 effect 链。这个画布只有三个固定列节点、且都不可拖（位置由
+   *  布局常量给定），本来就不存在拖拽掉帧问题；统一形态是为了一致性。 */
   const rf = useReactFlow();
+
   /* 首帧 fitView 跑在 0×0 容器上（画布挂载时视图整棵隐藏）会算出退化视口，
    * 且此后没人重算 —— 容器首次量到真实尺寸时补一次（ISSUE #4579）。 */
   useRefitOnFirstRealSize(rf, containerBox, markFitted, hideSideColumns);
-  useLibraryCanvasStoreSync({ backdropSize, flow });
 
-  /* 节点被拖动后回到布局位置：三列是**固定布局**（左列说「要什么」、中间是宿主
-   *  卡片、右列说「给什么」），拖散之后读者要自己重新认列 —— 而「可拖」这件事
-   *  本身是 React Flow 打开节点命中与指针事件的必要条件（见 nodesDraggable）。
-   *  所以手势照收、位置立即吸附回去：既保住了表单交互，也不让三列错位。 */
-  const resetNodePositions = useCallback<OnNodeDrag<Node>>(
-    (_event, dragged) => {
-      const at = positionOf(dragged.id);
-      if (!at) {
-        return;
-      }
-      rf.setNodes((current) =>
-        current.map((node) => (node.id === dragged.id ? { ...node, position: at } : node)),
-      );
-    },
-    [rf],
-  );
+  /* 派生出来的边同步进 React Flow：不同步则库内新拖的线永远进不了画布
+   * （写入成功，用户却看到「松手线就消失」）。依赖是 `flow.defaultEdges`
+   * 的引用（wires 派生），不会每帧触发。 */
+  useEffect(() => {
+    rf.setEdges(flow.defaultEdges);
+  }, [flow.defaultEdges, rf]);
+
+  /* 背景板尺寸随容器变化（窗口缩放 / 左右分栏拖动），而 React Flow 只在挂载时
+   * 读 `nodes`（不受控画布）—— 尺寸变了要把新尺寸同步进去，否则画布还停在旧
+   * 尺寸上、下方又会露出来（ISSUE #596）。只更新**尺寸**，位置仍由 React Flow
+   * 自己的拖动状态持有。 */
+  const backdropKey = `${backdropSize.width}x${backdropSize.height}`;
+  const lastBackdropKey = useRef(backdropKey);
+  useEffect(() => {
+    if (lastBackdropKey.current === backdropKey) {
+      return;
+    }
+    lastBackdropKey.current = backdropKey;
+    rf.setNodes((current) =>
+      current.map((node) => {
+        const sized = findNodeById(flow.defaultNodes, node.id);
+        if (!sized || node.width === sized.width) {
+          return node;
+        }
+        return { ...node, width: sized.width, height: sized.height };
+      }),
+    );
+  }, [backdropKey, flow.defaultNodes, rf]);
 
   return (
     <div
@@ -349,7 +319,6 @@ const WorkflowLibraryCanvasInner = (props: WorkflowLibraryCanvasProps) => {
                 onSelectOutput(null);
                 setSelectedEdgeIds(new Set());
               }}
-              resetNodePositions={resetNodePositions}
             />
           </LibraryOutputsContentContext.Provider>
         </LibraryHostContentContext.Provider>

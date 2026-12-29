@@ -681,6 +681,11 @@
   random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
   `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
   编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
+  参数行右侧**常驻显示来源节点名**（`entry.nodeTitle`，弱化色、过长截断，截断后悬停看
+  全文）：「必填 / 可选」徽标左侧那一格，同名的参数（如两行 `image`）不必再靠悬停区分；
+  悬停提示仍是 `#节点ID · 节点标题 · 原始参数名`，节点标题为空时不留孤立的 `·`。
+  该展示只在工作流库这两处打开（「IO 预览」与「编辑对外参数」的宿主卡片），
+  画布节点 / CreatePanel 等复用同一行组件的场景保持原样。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -696,6 +701,9 @@
   给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用；
   此时「对外参数 / 对外输出参数」两列**不渲染**（#5658）—— 落点无处归属，
   两列只是不能连线的空壳，配置模式后自动恢复；中间的工作流表单与提示照常显示。
+  画布上三列节点**都不可拖动**（固定布局，拖了也不会有去处；不出现可拖动的指针
+  与位移反馈）；画布本身的拖动平移与滚轮缩放保留，节点内的输入框、按钮、
+  参数行改名 / 必填切换、端点拖线连接与点选删除不受影响。
   尺寸卡可显式声明「使用首张参考图尺寸」（按模式存在 `paramMap.sizeSource.mode:<模式>`）：
   开启后尺寸卡不接受落点连线，工坊与测试界面不再提供尺寸选择器，尺寸区只读展示
   第一张参考图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。
@@ -721,6 +729,8 @@
   不必去模式契约页手动加口。新槽会写回该模式的契约（本机覆盖，按项目默认落差集），
   使运行期按契约 id 落点、按 `referenceImages` 数组下发；写回失败给可读出口，
   不静默变成「画了线但运行时不生效」。一张卡的 ↺ 撤销整组槽位。
+  中间宿主卡片的参数行右侧常驻显示来源节点名（节点标题，弱化色、过长截断，排在类型
+  标签左侧）—— 同名参数（如两行 `image`）不必再靠悬停区分；悬停提示保留。
 - 落点（提示）：`src/components/studio/workflow-library/WorkflowCanvasNodePreview.tsx`。
 - 落点：`src/lib/workflow/workflow-param-mapping.ts`、
   `src/lib/workflow/workflow-size-source.ts`、
@@ -2928,6 +2938,11 @@
   `autoReview` 开启时，首版分镜若命中可修复问题（越轴、总时长量级偏差、相邻景别同档）带问题清单
   有界定向重拆一次并保留修正版，重拆后仍有阻断在 run 摘要写明；MCP 写分镜回包的质量结论与 run
   路径共用同一出口（含越轴与目标时长量级判据）。
+  ⑭ 自主 run 拆镜不再写死空 `sceneId`：按场景标题匹配并传入场景，`row.scenes` 为空时从剧本解析场景并随
+  分镜写回（生成 / 改写剧本同批写回 `scenes`）；先收口连续性五锚再拼提示词，`buildShotPrompt` 的
+  空间段并入地理 / 时段 / 氛围锚、光线段采用光照锚、参考段并入服装锚，相邻镜锚一致时这三段逐字一致；
+  回归用例断言 run 拆出镜头的 `sceneId` 非空率与场景标题可解析率均为 100%（`run-engine-script-quality.test.ts`
+  与 `prompt-builder.test.ts`）。
 
 #### FR-QA-04 生图质量口径
 

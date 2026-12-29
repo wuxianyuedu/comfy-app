@@ -141,6 +141,32 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(negative).toContain("赛博霓虹");
   });
 
+  it("五锚进入空间 / 光线 / 服装段：相邻镜锚一致时三段逐字一致", () => {
+    const anchors = {
+      ambience: "雨声与霓虹电流声",
+      geography: "天台东北角",
+      light: "冷蓝霓虹顶光，湿地面反光",
+      timeOfDay: "雨夜",
+      wardrobe: "小满：湿透的深色风衣",
+    };
+    const first = buildShotPrompt(
+      { anchors, description: "小满推门上天台", shotType: "wide" },
+      scene,
+      [character()],
+    );
+    const second = buildShotPrompt(
+      { anchors, description: "小满回头看向远处", shotType: "close" },
+      scene,
+      [character()],
+    );
+    expect(first).toContain("连续性锚｜地理锚：天台东北角；时段锚：雨夜；氛围锚：雨声与霓虹电流声");
+    expect(first).toContain("光线 | 冷蓝霓虹顶光，湿地面反光");
+    expect(first).toContain("服装锚：小满：湿透的深色风衣");
+    const crossShotSections = (prompt: string): Array<string> =>
+      prompt.split("\n").filter((line) => /^(?:参考|空间|光线) \|/.test(line));
+    expect(crossShotSections(first)).toEqual(crossShotSections(second));
+  });
+
   it("负向词逐项去重：角色负向词里的重复默认项不再整串叠加", () => {
     const repeated: Character = {
       ...character(),

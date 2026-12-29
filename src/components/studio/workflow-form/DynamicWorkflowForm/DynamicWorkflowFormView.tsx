@@ -43,6 +43,8 @@ type DynamicWorkflowFormViewProps = {
   /** 行尾附加的只读徽标（工作流库画布节点用它标出每个参数连到的「对外参数」）。 */
   rowTrailing?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   seedModes?: Record<string, string> | undefined;
+  /** 参数行右侧常驻显示来源节点名（见 DynamicWorkflowFormProps.showNodeTitle）。 */
+  showNodeTitle: boolean;
   showOutputs: boolean;
   /** IO 编辑态：行内 👁 切换参数在 visibilityMode 模式下的可见性。 */
   visibilityMode?: string | null | undefined;
@@ -182,6 +184,7 @@ export const DynamicWorkflowFormView = (props: DynamicWorkflowFormViewProps) => 
     emptyHint,
     workflowId,
     seedModes,
+    showNodeTitle,
     onSeedModeChange,
     onFocusNode,
     onLabelChange,
@@ -240,6 +243,7 @@ export const DynamicWorkflowFormView = (props: DynamicWorkflowFormViewProps) => 
         rowBadge,
         rowTrailing,
         seedModes,
+        showNodeTitle,
         visibilityMode,
       }}
       withHandle={withHandle}
