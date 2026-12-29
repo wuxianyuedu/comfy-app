@@ -137,7 +137,6 @@ export const HistoryDetailModal = ({
           <DetailHeader
             actions={actions}
             current={current}
-            firstImage={firstImage}
             onClose={onClose}
             sourceLabel={sourceLabel}
           />

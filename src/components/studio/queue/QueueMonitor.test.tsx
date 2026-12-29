@@ -59,7 +59,6 @@ function row(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): QueueRo
     ...over,
   };
 }
-
 function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorController {
   /* base 先按完整类型落定，再并入 over：TS7 对「Partial 展开」的收窄会把手写
    * 夹具判成可选属性不全（CI typecheck 实测），显式标注后两侧一致。 */

@@ -416,7 +416,7 @@ export const taskRouter = createTRPCRouter({
       /* 目录从库里首图 `localPath` 反推（兼容新旧布局）；无 localPath=尚未生成目录，有但越界=拒绝。 */
       const localPath = task.images[0]?.localPath;
       if (!localPath)
-        return { opened: false, reason: "该任务尚未生成文件目录", absolutePath: null };
+        return { absolutePath: null, opened: false, reason: "该任务尚未生成文件目录" };
       const dir = taskDirFromLocalPath(localPath);
       if (dir === null) {
         logger.warn(
