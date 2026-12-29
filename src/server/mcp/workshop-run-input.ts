@@ -77,7 +77,7 @@ export const runStartInputShape = {
     .object({
       ratio: z.string().min(1).optional(),
       clarity: z.string().min(1).optional(),
-      multiple: z.number().int().positive().optional(),
+      multiple: z.union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)]).optional(),
     })
     .optional()
     .describe("成片 / 逐镜画幅（比例 + 清晰度，缺省项按成片默认画幅补齐）"),

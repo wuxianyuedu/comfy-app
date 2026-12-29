@@ -10,6 +10,11 @@ export const promptDialectArg = z
     "模型提示词方言：tag=英文 tag（质量前缀+画风触发词前置）、natural=英文短句、video=视频画面描述（只留画面可见信息）；缺省按工作流条目声明 / 底模族推断，回包会说明实际用了哪一种",
   );
 
+const multipleArg = z
+  .union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)])
+  .optional()
+  .describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用");
+
 export const sizeArgs = {
   ratio: z
     .string()
@@ -19,7 +24,7 @@ export const sizeArgs = {
     .string()
     .optional()
     .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
+  multiple: multipleArg,
   size: z
     .string()
     .optional()
