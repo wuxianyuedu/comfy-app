@@ -1204,38 +1204,14 @@ describe("blocked：比例口候选列表拿不到（COMBO options 缺失）", (
   });
 });
 
+// oxfmt-ignore
 describe("参考图端口缺失/槽位不足的阻断与结构化告警", () => {
   it("无参考口/身份超槽位阻断；未生效项给结构化 warningDetails", () => {
     const ioOneRef = { ...IO, ref1: { ...IO.initImage!, nodeId: "11" } };
-    expect(() =>
-      buildEncapsulatedInputs({
-        io: IO,
-        paramMap: wire("T2I", { prompt: "text" }),
-        mode: "T2I",
-        values: { prompt: "x", referenceImages: ["a.png"], identityReferenceCount: 1 },
-      }),
-    ).toThrow(/没有参考图输入口/);
-    expect(() =>
-      buildEncapsulatedInputs({
-        io: ioOneRef,
-        paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }),
-        mode: "I2I",
-        contractIds: ["prompt", "negative", "reference-image", "size", "seed"],
-        values: { prompt: "x", referenceImages: ["a.png", "b.png"], identityReferenceCount: 2 },
-      }),
-    ).toThrow(/放不下 2 个角色身份参考/);
-    const res = buildEncapsulatedInputs({
-      io: ioOneRef,
-      paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }),
-      mode: "I2I",
-      contractIds: ["prompt", "negative", "reference-image", "size", "seed"],
-      values: { prompt: "x", referenceImages: ["a.png", "b.png"] },
-    });
+    expect(() => buildEncapsulatedInputs({ io: IO, paramMap: wire("T2I", { prompt: "text" }), mode: "T2I", values: { prompt: "x", referenceImages: ["a.png"], identityReferenceCount: 1 } })).toThrow(/没有参考图输入口/);
+    expect(() => buildEncapsulatedInputs({ io: ioOneRef, paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }), mode: "I2I", contractIds: ["prompt", "negative", "reference-image", "size", "seed"], values: { prompt: "x", referenceImages: ["a.png", "b.png"], identityReferenceCount: 2 } })).toThrow(/放不下 2 个角色身份参考/);
+    const res = buildEncapsulatedInputs({ io: ioOneRef, paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }), mode: "I2I", contractIds: ["prompt", "negative", "reference-image", "size", "seed"], values: { prompt: "x", referenceImages: ["a.png", "b.png"] } });
     expect(res.unmatched).toContain("reference-image");
-    expect(
-      res.warningDetails?.some(
-        (d) => d.input === "reference-image" && d.reason.length > 0 && d.suggestion.length > 0,
-      ),
-    ).toBe(true);
+    expect(res.warningDetails?.some((d) => d.input === "reference-image" && d.reason.length > 0 && d.suggestion.length > 0)).toBe(true);
   });
 });
