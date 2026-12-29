@@ -3,7 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
+import { advancePipelineStage } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -24,11 +24,8 @@ import {
 import { fireAndForget } from "~/lib/async/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
-  buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
-  mergeCharacterDrafts,
-  parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
 import {
@@ -44,11 +41,11 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
-  rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
+import { extractCharactersImpl } from "./orchestrator-characters";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
@@ -366,54 +363,10 @@ export async function setScript(id: string, markdown: string, parse = true) {
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
 
-async function extractCharactersImpl(id: string, force = false) {
-  const { state, baseline } = await load(id);
-  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
-    throw new Error("请先生成 / 设置脚本再提取角色");
-  }
-  /* 幂等闸：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
-   * 按 name 幂等，但外部调用是重复消耗）；显式 force 才重跑。 */
-  if (!force && state.characters.length > 0) {
-    return {
-      added: 0,
-      skipped: state.characters.length,
-      total: state.characters.length,
-      characters: state.characters,
-    };
-  }
-  const { items: drafts, notice } = await runWorkshopScriptBatches({
-    script: state.meta.scriptMarkdown,
-    buildMessages: (batch) =>
-      buildExtractCharactersMessages(batch.text, {
-        partLabel: batch.label,
-        previousSummary: batch.previousSummary,
-        projectType: state.meta.type,
-      }),
-    parse: parseExtractedCharacters,
-  });
-  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
-  state.characters = list;
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list, notice };
-}
-
 export async function extractCharacters(id: string, force = false) {
   return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
     sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
   );
-}
-
-async function setCharactersImpl(id: string, characters: Array<Character>) {
-  const { state, baseline } = await load(id);
-  state.characters = rebuildCharacterPrompts(characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return state.characters;
-}
-
-export async function setCharacters(id: string, characters: Array<Character>) {
-  return sessionMutationMutex.run(id, () => setCharactersImpl(id, characters));
 }
 
 // ── 阶段 3：分镜 ───────────────────────────────────────────────
@@ -457,18 +410,6 @@ export async function buildStoryboard(id: string, force = false) {
   );
 }
 
-async function setStoryboardImpl(id: string, shots: Array<Shot>) {
-  const { state, baseline } = await load(id);
-  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return state.shots;
-}
-
-export async function setStoryboard(id: string, shots: Array<Shot>) {
-  return sessionMutationMutex.run(id, () => setStoryboardImpl(id, shots));
-}
-
 export type { WorkshopSessionState };
 
 /* 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
@@ -476,3 +417,4 @@ export type { WorkshopSessionState };
 export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
+export * from "./orchestrator-write";

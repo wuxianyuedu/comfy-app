@@ -299,11 +299,11 @@ describe("runMirror（git 与 fetch 全假件）" + " · 第 3 段", () => {
       pushStderr: down.stderr,
     });
     let t = 0;
-    const pushOpts: Array<{ timeout?: number } | undefined> = [];
+    const pushOpts: Array<{ timeout?: number | undefined } | undefined> = [];
     const io = {
       ...base.io,
       now: () => t,
-      runGit: (args: Array<string>, opts?: { timeout?: number }) => {
+      runGit: (args: Array<string>, opts?: { timeout?: number | undefined }) => {
         /* 只数**内容推送**那一跳：`git lfs push` 的参数表里也有 "push"，而它排在前面
          * 且不带 timeout 注入（它自己那份预算由 pushLfsObjects 管）。 */
         if (args.includes("push") && !args.includes("lfs")) {

@@ -142,7 +142,9 @@ describe("画布载荷 ⇄ generate 的入参判据", () => {
   it("缺必填 `workflow`：router 与客户端预检按同一份 schema 同拒", async () => {
     /* 画布上「还没选工作流」时 `runGenerate` 自己会先拦一句，但那是**界面**的 guard；
      * 撤掉它这条通路不能裸奔 —— 拒的信号必须来自 schema，而不是来自 guard。 */
-    const input = canvasPayload({ workflowId: undefined });
+    const node = canvasNode();
+    delete node.workflowId;
+    const input = buildCanvasGeneratePayload({ d: node, wfIO: WF_IO, projectId: "proj-1" });
     expect(input.workflow).toBe("");
     expect(generateInputSchema.safeParse(input).success).toBe(false);
     /* 逐维比而不是 `toEqual({ok:false, message: expect.stringContaining(…)})`：

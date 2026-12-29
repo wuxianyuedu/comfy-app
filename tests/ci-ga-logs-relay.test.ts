@@ -337,7 +337,7 @@ function cnbFetch(
     }
     calls.push({
       auth,
-      body: typeof init?.body === "string" ? init.body : undefined,
+      ...(typeof init?.body === "string" ? { body: init.body } : {}),
       method,
       url,
     });

@@ -62,6 +62,7 @@ const CharacterStageView = (props: WorkshopStageViewDeps) => {
             projectType={meta.type}
             scriptMarkdown={scriptMarkdown}
             styles={styles}
+            visualBible={meta.visualBible}
           />
         </StageBoundary>
       </StageShell>

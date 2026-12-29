@@ -135,7 +135,7 @@ describe("纯函数" + " · 第 2 段", () => {
   it("预算只裁重试、不裁首刀：LFS 首跳仍吃 240s，重试才按剩余预算裁", async () => {
     /* 反控制：LFS 只有 60s 预算，若把首刀也裁到 60s，一次「慢但正常」的对象上传会被掐死。
      * 这里用假时钟钉死剩余量，逐次记下传给 git 执行器的超时参数。 */
-    const seen: Array<{ timeout?: number } | undefined> = [];
+    const seen: Array<{ timeout?: number | undefined } | undefined> = [];
     const result = await runGitWithRetry(lfsPushArgs(MIRROR_REMOTE_NAME), {
       budgetMs: LFS_PUSH_RETRY_BUDGET_MS,
       label: "LFS 推送",
@@ -143,7 +143,7 @@ describe("纯函数" + " · 第 2 段", () => {
       maxAttempts: 2,
       now: () => 0,
       prefix: "mirror",
-      runGit: (_args: Array<string>, opts?: { timeout?: number }) => {
+      runGit: (_args: Array<string>, opts?: { timeout?: number | undefined }) => {
         seen.push(opts);
         return { code: 128, stderr: "Connection reset by peer", stdout: "" };
       },

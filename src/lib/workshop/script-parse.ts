@@ -5,7 +5,7 @@ import { extractJsonArray } from "~/lib/llm/parse";
 import type { Character, Scene, Shot, StyleRef } from "./types";
 import { asStr } from "./script-parse-characters";
 import type { ParsedCharacterDraft, ShotEntry } from "./script-parse-characters";
-import { normalizeExtractedCharacter } from "./character-extract-prompt";
+import { inspectExtractedCharacter, type CharacterCardIssue } from "./character-extract-prompt";
 import {
   buildCharacterNegative,
   buildCharacterPrompt,
@@ -19,17 +19,26 @@ import { isRecord } from "~/lib/is-record";
 import { normalizeAnchors } from "./segments";
 import { parseStoryboardShots } from "./storyboard-prompt";
 
-export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
+export function parseExtractedCharactersWithIssues(text: string): {
+  drafts: Array<ParsedCharacterDraft>;
+  issues: Array<CharacterCardIssue>;
+} {
   const arr = extractJsonArray(text);
   const out: Array<ParsedCharacterDraft> = [];
+  const issues: Array<CharacterCardIssue> = [];
   for (const item of arr) {
-    const normalized = normalizeExtractedCharacter(item);
-    if (normalized === null) {
+    const inspected = inspectExtractedCharacter(item);
+    if (inspected.character === null) {
+      issues.push({ name: inspected.name || "(未命名)", issues: inspected.issues });
       continue;
     }
-    out.push(normalized);
+    out.push(inspected.character);
   }
-  return out;
+  return { drafts: out, issues };
+}
+
+export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
+  return parseExtractedCharactersWithIssues(text).drafts;
 }
 
 /**

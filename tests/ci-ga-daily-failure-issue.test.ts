@@ -600,7 +600,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
         });
       }
       if (method === "PUT") {
-        seen.put = init.body;
+        seen.put = init.body ?? "";
         return res(200, "");
       }
       if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {

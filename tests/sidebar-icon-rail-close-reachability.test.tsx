@@ -76,6 +76,7 @@ function renderRail() {
 
 /** 渲染「一行 + 它自己的 ✕」：`group` 决定挂哪个行级悬停组（普通行 / 项目分组行）。 */
 function renderRowWithClose(group: "menu-item" | "row"): HTMLElement | null {
+  const closeGroupProps: { group?: "row" } = group === "row" ? { group: "row" } : {};
   render(
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -85,11 +86,7 @@ function renderRowWithClose(group: "menu-item" | "row"): HTMLElement | null {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <span>行一</span>
-                  <SidebarRowClose
-                    group={group === "row" ? "row" : undefined}
-                    label="行一"
-                    onClose={() => undefined}
-                  />
+                  <SidebarRowClose {...closeGroupProps} label="行一" onClose={() => undefined} />
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>

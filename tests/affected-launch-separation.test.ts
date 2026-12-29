@@ -314,7 +314,10 @@ describe("runChunk 透传 filterLine 到两遍 spawn", () => {
   });
 
   /** 与 `spawnVitest(entry, args, options)` 的形状对齐（scripts/affected-tests/affected-launch-spawn.mjs）。 */
-  type SpawnOpts = { filterLine?: (line: string) => boolean; timeoutMs?: number };
+  type SpawnOpts = {
+    filterLine?: ((line: string) => boolean) | undefined;
+    timeoutMs?: number | undefined;
+  };
   type SpawnFn = (
     entry: string,
     args: Array<string>,

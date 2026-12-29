@@ -7,12 +7,6 @@ import { shotLabel } from "~/lib/workshop/shot-label";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
-import {
-  buildExtractCharactersMessages,
-  characterExtractListSchema,
-  characterExtractSchema,
-  mergeExtractedCharacters,
-} from "~/lib/workshop/character-extract-prompt";
 import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
 import { matchedCharacters } from "~/lib/workshop/script-parse";
@@ -41,7 +35,7 @@ import { applyStoryboardContinuityToShots } from "~/server/film/film-script-stor
 import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import { storyboardDurationReadout } from "~/lib/workshop/storyboard-quality";
 import { targetDurationSecOfProject } from "./review-script-target";
-import { characterListSchema, type Character, type Shot } from "~/lib/workshop/types";
+import { characterListSchema, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
 import { projectMeta, type ExecResult } from "./run-engine-execs-shared";
@@ -74,65 +68,7 @@ export async function execScript(
   return { ok: true, summary: `已生成剧本（${md.length} 字）` };
 }
 
-export async function execCharacters(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: Production,
-): Promise<ExecResult> {
-  if (!row.scriptMarkdown.trim()) {
-    return { ok: false, error: "剧本为空，无法提取角色" };
-  }
-  const policy = await resolveRunStagePolicy(run, "character", { projectId });
-  const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
-  const meta = projectMeta(row);
-  const { items: extracted, plan } = await runScriptExtraction(
-    row.scriptMarkdown,
-    async (batch, batchMeta) => {
-      const items = await completeLLMStructured(
-        cfg,
-        buildExtractCharactersMessages(batch.text, {
-          partLabel: batchMeta.label,
-          previousSummary: batch.previousSummary,
-          projectType: meta.type,
-          ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
-        }),
-        characterExtractListSchema,
-      );
-      return items.map((item) => characterExtractSchema.parse(item));
-    },
-  );
-  if (plan.notice !== "") {
-    logger.warn(`[run] project=${projectId} 角色提取：${plan.notice}`);
-  }
-  const briefs = mergeExtractedCharacters(extracted);
-  const created: Array<Character> = briefs.map(({ name, ...fields }) => ({
-    id: workshopUid("char"),
-    name,
-    rev: 0,
-    ...fields,
-    positivePrompt: "",
-    negativePrompt: "",
-    params: {},
-  }));
-  if (created.length === 0) {
-    return { ok: false, error: "未从剧本解析出角色" };
-  }
-  /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化（ISSUE #3850）。 */
-  await withProductionContentLock(projectId, async () => {
-    await writeAiContentPatch({
-      userId,
-      projectId,
-      run,
-      patch: { characters: created },
-      reason: "run.extract_characters：AI 提取角色卡",
-    });
-  });
-  return {
-    ok: true,
-    summary: `已提取 ${created.length} 个角色${plan.notice === "" ? "" : `；${plan.notice}`}`,
-  };
-}
+export { execCharacters } from "./run-engine-characters";
 
 /**
  * 角色卡文本评审执行器：逐角色复用 `reviewContent(..., "character", ...)`，
