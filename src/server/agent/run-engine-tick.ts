@@ -31,6 +31,7 @@ import {
   execStoryboard,
 } from "./run-engine-execs-script";
 import { execFilm, execReviewShots } from "./run-engine-execs-shot";
+import { execReviewStoryboard } from "./run-engine-execs-storyboard";
 import { actionLabel } from "./run-action-labels";
 import { actionShotCount, gateStageFor } from "./run-action-stage";
 
@@ -103,6 +104,10 @@ const ACTION_EXECUTORS: Partial<Record<RunAction["kind"], ActionExecutor>> = {
   render_character_three_views: ({ userId, projectId, run, row }) =>
     execCharacterThreeViews(userId, projectId, run, row),
   plan_storyboard: ({ userId, projectId, run, row }) => execStoryboard(userId, projectId, run, row),
+  review_storyboard: ({ userId, projectId, run, view, action }) =>
+    action.kind === "review_storyboard"
+      ? execReviewStoryboard(userId, projectId, run, view, action.shotIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
   render_images: ({ userId, projectId, run, row, action, view }) =>
     execImages(userId, projectId, run, row, {
       ...(action.kind === "render_images" && action.imageTier !== undefined
@@ -291,9 +296,13 @@ async function gateAfterAction(
   action: RunAction,
 ): Promise<void> {
   const stage = gateStageFor(action) ?? run.stage;
-  /* 视频质检是进入人工停点前的内部收口动作：不单独要一次空 approve，
-   * 下一拍由规划器按质检结果给出视频闸 / 片段审批的明确停点。 */
-  if (run.approvalMode !== "auto" && action.kind !== "review_videos") {
+  /* 视频质检 / 出图前文本评审是进入人工停点前的内部收口动作：不单独要一次空 approve，
+   * 下一拍由规划器按评审结果给出下一动作或明确停点。 */
+  if (
+    run.approvalMode !== "auto" &&
+    action.kind !== "review_videos" &&
+    action.kind !== "review_storyboard"
+  ) {
     await saveRun(userId, projectId, {
       ...run,
       stage,
