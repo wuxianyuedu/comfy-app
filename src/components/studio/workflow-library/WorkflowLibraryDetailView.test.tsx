@@ -135,7 +135,7 @@ function controllerFor(workflow: WorkflowRow): WorkflowLibraryDetailController {
     canResync: false,
     canvasMounted: false,
     dirty: false,
-    noteTranslations: null,
+    noteTranslations: {},
     enabled: true,
     errorMessage: undefined,
     imageInputPorts: [],

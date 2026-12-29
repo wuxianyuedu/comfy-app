@@ -24,6 +24,7 @@ const jsonColumns = new Set<string>([
   "execPayload",
   "progressNode",
   "rawCli",
+  // oxfmt-ignore
   "paramMap",
   "workflowIO",
   "noteTranslations",
@@ -164,8 +165,7 @@ CREATE TABLE IF NOT EXISTS workflowTemplateVersion (
   id TEXT PRIMARY KEY, workflowTemplateId TEXT NOT NULL, userId TEXT NOT NULL, reason TEXT NOT NULL,
   rawJson TEXT, paramMap TEXT, workflowIO TEXT, positions TEXT, sourceChecksum TEXT, sourceMtime INTEGER,
   taskType TEXT NOT NULL DEFAULT 'TXT2IMG', createdAt TEXT NOT NULL,
-  FOREIGN KEY (workflowTemplateId) REFERENCES workflowTemplate(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
+  FOREIGN KEY (workflowTemplateId) REFERENCES workflowTemplate(id) ON DELETE CASCADE, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag_workflowTemplate (
   workflowModelTag TEXT NOT NULL, workflowTemplate TEXT NOT NULL

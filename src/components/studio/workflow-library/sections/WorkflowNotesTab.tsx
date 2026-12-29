@@ -111,7 +111,7 @@ const NoteBody = (props: {
 const NoteCard = (props: {
   effectiveModel: LlmModelInfo;
   note: WorkflowNote;
-  onTranslate: () => void;
+  onTranslate: () => Promise<void>;
   state: NoteTranslationViewState;
 }) => {
   const { note, state, effectiveModel } = props;
@@ -145,11 +145,12 @@ const NoteCard = (props: {
             className="text-2xs h-auto shrink-0"
             disabled={state.loading}
             onClick={() => {
-              Promise.resolve(props.onTranslate())
-                .then(() => {
+              props.onTranslate().then(
+                () => {
                   setActiveLang("zh");
-                })
-                .catch(() => undefined);
+                },
+                () => undefined,
+              );
             }}
             variant="outline"
           >
