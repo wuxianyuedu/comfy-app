@@ -35,7 +35,7 @@ const ViewFrame = ({
   children,
 }: {
   children: ReactNode;
-  className?: string;
+  className?: string | undefined;
   kind: "document" | "workspace";
 }) => {
   return (

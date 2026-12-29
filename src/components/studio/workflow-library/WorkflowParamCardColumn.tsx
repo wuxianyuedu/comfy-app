@@ -21,7 +21,7 @@ import { useMemo, type ReactNode } from "react";
 import { Switch } from "~/components/ui/switch";
 import { FieldLabel } from "~/components/ui/field";
 
-import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";
+import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCardCompat";
 import { paramClassStyle } from "./workflow-param-mapping-ui";
 import type { WiringKind } from "./workflow-library-param-cards";
 import { ContractRequiredBadge } from "~/components/workshop/mode-contract/ContractRequiredBadge";

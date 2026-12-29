@@ -62,7 +62,7 @@ const ShellHarness = ({
         <AppShell
           active="works"
           activeProjectId={projects[0]?.id ?? null}
-          activeViewKey={withTabs ? activeTab?.key : undefined}
+          {...(withTabs && activeTab !== undefined ? { activeViewKey: activeTab.key } : {})}
           onCloseViewTab={() => undefined}
           onOpenProject={() => undefined}
           onOpenSettings={() => undefined}
@@ -76,7 +76,7 @@ const ShellHarness = ({
             id: project.id,
             name: project.name,
           }))}
-          viewTabs={withTabs ? tabs : undefined}
+          {...(withTabs ? { viewTabs: tabs } : {})}
         >
           {children}
         </AppShell>

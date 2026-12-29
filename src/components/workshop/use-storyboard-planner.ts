@@ -18,6 +18,7 @@ import {
 } from "~/lib/workshop/prompt-builder";
 import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
 import { setShotApproved as applyShotApproved } from "~/lib/workshop/storyboard-quality";
+import { shotApprovalShapeOf } from "./shot-approval-shape";
 import { nextPromptOverride, resolveShotPrompt } from "~/lib/workshop/prompt-override";
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { runWithConcurrency } from "~/lib/async/async-pool";
@@ -122,7 +123,7 @@ function shotFromRaw(
   scene: Scene,
   index: number,
   characters: Array<Character>,
-  options: { meta?: PromptMeta; style?: StyleRef },
+  options: { meta?: PromptMeta | undefined; style?: StyleRef | undefined },
 ): Shot {
   const rawNames = new Set(raw.characterNames);
   const charIds = characters
@@ -228,7 +229,7 @@ export function useStoryboardPlanner(props: Props) {
   /* 镜头级人工审批（FR-QA-03 ⑤）：只翻 `approved` 一个键，**不经 `updateShot`**——
    * 不走 `recompute()`，避免重建提示词覆盖用户手改；写回走既有 `onShotsChange`，不新增 IO。 */
   function setShotApproved(id: string, approved: boolean) {
-    onShotsChange(applyShotApproved(shots, id, approved));
+    onShotsChange(applyShotApproved(shots.map(shotApprovalShapeOf), id, approved));
   }
 
   /* 清空走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生 `confirm()`

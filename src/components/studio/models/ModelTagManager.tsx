@@ -19,7 +19,7 @@ const TAG_ICON_COLOR = "text-fuchsia-700 dark:text-fuchsia-300";
 
 type ModelTagManagerProps = {
   /** 开发检出才显示「增加内置模型」入口。 */
-  builtinEditable?: boolean;
+  builtinEditable?: boolean | undefined;
   /** 初始标签（来自父级缓存的标签库列表）。 */
   initialTags: Array<TagItem>;
   /** 任何创建 / 删除之后调用，好让父级刷新列表。 */

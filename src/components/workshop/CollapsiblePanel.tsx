@@ -44,7 +44,7 @@ export type CollapsiblePanelProps = {
   /** 缺省展开态（没存过选择时用它）。默认 `true`＝展开。 */
   defaultOpen?: boolean;
   /** 标题右侧的弱化提示（计数 / 状态一句话）；折叠时仍可见。 */
-  hint?: string;
+  hint?: string | undefined;
   /** 标题左侧图标（沿用 `lucide` 线性图标，取 primary 色）。 */
   icon?: ReactNode;
   /** 正文面板的附加 class。 */

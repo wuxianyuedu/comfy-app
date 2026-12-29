@@ -27,7 +27,7 @@ function renderImageRow({
   render(
     <InputRow
       control="image"
-      disabled={disabled}
+      {...(disabled === undefined ? {} : { disabled })}
       id="model-test-input-first-frame"
       label="首帧图片"
       onChange={onChange}

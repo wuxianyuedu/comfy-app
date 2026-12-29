@@ -32,7 +32,7 @@ export type WorkflowRunHandlers = {
   onLog: (taskId: string, entry: TaskLogEntry) => void;
   onOutput: (taskId: string, output: SavedOutput) => void;
   onProgress: (taskId: string, pct: number, node?: TaskProgressNode) => void;
-  onSettled: (taskId: string, result: { message?: string; ok: boolean }) => void;
+  onSettled: (taskId: string, result: { message?: string | undefined; ok: boolean }) => void;
 };
 
 /**

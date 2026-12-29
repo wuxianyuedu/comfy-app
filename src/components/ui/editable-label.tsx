@@ -13,7 +13,7 @@ export const EditableLabel = ({
   onChange,
 }: {
   label: string;
-  onChange?: (next: string) => void;
+  onChange?: ((next: string) => void) | undefined;
   title?: string;
 }) => {
   const [editing, setEditing] = useState(false);

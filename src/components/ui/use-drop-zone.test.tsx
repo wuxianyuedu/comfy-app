@@ -18,7 +18,7 @@ const Harness = ({
 }: {
   onError: (m: string) => void;
   onFile: (f: File) => void | Promise<void>;
-  options?: DropZoneOptions;
+  options?: DropZoneOptions | undefined;
 }) => {
   const dz = useDropZone(onFile, onError, options);
   return (

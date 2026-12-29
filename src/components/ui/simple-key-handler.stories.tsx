@@ -21,9 +21,9 @@ const meta = {
 export default meta;
 
 type SimpleKeyHandlerProps = {
-  ignoreRepeat?: boolean;
+  ignoreRepeat?: boolean | undefined;
   keys: ReadonlyArray<string>;
-  preventDefault?: boolean;
+  preventDefault?: boolean | undefined;
 };
 
 /** 无 `component` 的 meta 上，`StoryObj<typeof meta>` 把渲染入参收窄成 `{}`；

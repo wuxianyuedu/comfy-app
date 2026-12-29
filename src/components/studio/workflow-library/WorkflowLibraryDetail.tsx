@@ -16,5 +16,10 @@ export const WorkflowLibraryDetail = (props: WorkflowLibraryDetailProps) => {
 
   /* 打开耗时的记账口不经 controller（它是父级的一次性时刻，不是详情的状态），
    * 直接递给视图 —— 视图在详情数据落定那一刻消费它（ISSUE #4580）。 */
-  return <WorkflowLibraryDetailView controller={controller} openedAtRef={props.openedAtRef} />;
+  return (
+    <WorkflowLibraryDetailView
+      controller={controller}
+      {...(props.openedAtRef === undefined ? {} : { openedAtRef: props.openedAtRef })}
+    />
+  );
 };

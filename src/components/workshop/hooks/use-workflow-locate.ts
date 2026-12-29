@@ -47,7 +47,7 @@ export function useWorkflowLocate(
         (candidate) => candidate.workflow?.id === workflowId,
       )?.workflow;
       if (workflow === undefined) {
-        return { id: workflowId, modes: [], taskType: undefined };
+        return { id: workflowId, modes: [] };
       }
       return { ...workflow, defaultMode: workflow.taskType ?? workflow.modes[0] ?? "" };
     },

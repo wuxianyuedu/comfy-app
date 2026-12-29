@@ -37,15 +37,15 @@ const VideoControl = ({
   narrow,
   rowBadge,
 }: {
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   group: VideoGroup;
   /** 画布 / 库内的紧凑版式：控件按内容收窄（`w-fit`），不再占满整行。
    * 与宽版表单的区别**只是宽度**：录入能力、下拉、落点锚点全部一致。 */
   narrow?: boolean;
-  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
+  rowBadge?: ((entry: EnrichedWidget) => React.ReactNode) | undefined;
   set: (ioKey: string, v: unknown) => void;
   values: Record<string, unknown>;
-  workflowId?: string;
+  workflowId?: string | undefined;
 }) => {
   const [style, setStyle] = useState<GroupStyle>(() => loadGroupStyle(workflowId, group.groupId));
   const onStyle = (newStyle: GroupStyle) => {

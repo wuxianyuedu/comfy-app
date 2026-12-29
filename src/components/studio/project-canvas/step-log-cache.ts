@@ -27,14 +27,14 @@ export type StepLogPanelState = {
   /** 该 taskId 的面板首次打开以来推入的全部日志条目。 */
   logs: Array<StepLogEntry>;
   /** 触发该任务的画布节点 id，用于日志面板按 #1/#2… 短序号筛选。 */
-  nodeId?: string;
-  status?: string;
+  nodeId?: string | undefined;
+  status?: string | undefined;
   /** 最近一次看到的结构化失败（来自 pollTask 的 `d.validationErrors`，
    *  或 SSE 的 `state` 事件）。任务仍在跑、或从未标记失败时为 null。 */
   validationErrors: Array<ValidationError> | null;
   /* 任务级元数据，好让任务切换下拉框显示「工作流名 · 状态」，
    *  而不是一串被截断的 id。由 GlobalStepLogPanel 在每次 SSE `state` 事件时填充。 */
-  workflowName?: string;
+  workflowName?: string | undefined;
 };
 
 const MAX_ENTRIES = 256;
@@ -140,7 +140,11 @@ export function setStepLogValidationErrors(
  * 而不是逼用户去认一串被截断的 14 字符 id。 */
 export function patchStepLogMeta(
   taskId: string | null | undefined,
-  meta: { nodeId?: string; status?: string; workflowName?: string },
+  meta: {
+    nodeId?: string | undefined;
+    status?: string | undefined;
+    workflowName?: string | undefined;
+  },
 ): void {
   if (taskId === null || taskId === undefined || taskId === "") {
     return;

@@ -17,11 +17,11 @@ export type ShotSegmentsSectionProps = {
   /** 写回 shot.segments（父层整表 patch）。 */
   onChange: (segments: Array<ShotSegment>) => void;
   /** 镜头片段地址；有片段才显示可拖动预览与挑段按钮。 */
-  previewUrl?: string;
+  previewUrl?: string | undefined;
   /** 外来选段列表（形状不对由 normalize 判据在消费侧跳过）。 */
   segments: ReadonlyArray<ShotSegment>;
   /** 镜头整段时长（秒）；视频元数据未到时作为滑杆上限兜底。 */
-  shotDuration?: number | null;
+  shotDuration?: number | null | undefined;
 };
 
 type SeekState = { duration: number; time: number; url: string };

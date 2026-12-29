@@ -123,7 +123,7 @@ export const FinalComposerNotice = ({
   rendered,
   onComposeFilm,
 }: {
-  onComposeFilm?: () => void;
+  onComposeFilm?: (() => void) | undefined;
   rendered: boolean;
 }) => {
   return (

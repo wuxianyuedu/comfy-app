@@ -29,11 +29,11 @@ type WidgetControlProps = {
   /** 行标签 —— 参与 placeholder（输入 / 选择 / 上传 + 必填后缀）。 */
   label: string;
   onPickFile: () => void;
-  onSeedModeChange?: (mode: string) => void;
+  onSeedModeChange?: ((mode: string) => void) | undefined;
   onValueChange: (value: unknown) => void;
   /** 用户刚选过这张图时的本地预览地址（data URL）；有则优先于按值算的 ComfyUI 代理地址。 */
-  previewSrc?: string;
-  seedMode?: string;
+  previewSrc?: string | undefined;
+  seedMode?: string | undefined;
   /** 该行正在上传（image 行显示「上传中…」）。 */
   uploading: boolean;
   value: unknown;
@@ -123,9 +123,9 @@ const NumberWidget = ({
   disabled: boolean;
   entry: EnrichedWidget;
   label: string;
-  onSeedModeChange?: (mode: string) => void;
+  onSeedModeChange?: ((mode: string) => void) | undefined;
   onValueChange: (value: unknown) => void;
-  seedMode?: string;
+  seedMode?: string | undefined;
   value: unknown;
 }) => {
   const bounds = numericBounds(entry);
@@ -242,7 +242,7 @@ const ImageWidget = ({
   label: string;
   missingRequired: boolean;
   onPickFile: () => void;
-  previewSrc?: string;
+  previewSrc?: string | undefined;
   requiredHint: string;
   uploading: boolean;
   value: unknown;

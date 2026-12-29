@@ -22,7 +22,7 @@ function makeReportFailure(toast: ReturnType<typeof useToast>) {
 
 type SeriesTreeMutationsDeps = {
   invalidators: SeriesInvalidators;
-  projectId?: string;
+  projectId?: string | undefined;
   seasonId: string | null;
   seriesId: string | null;
   setEpisodeId: (id: string | null) => void;

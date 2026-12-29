@@ -60,7 +60,7 @@ export type ParamCardWire = {
   /** 虚线渲染（目标新落点线用）。 */
   dashed?: boolean;
   /** 对比态：这条线相对对比目标的差异档（给即在画布上按增删改染色）。缺省 = 默认色。 */
-  diffKind?: WiringKind;
+  diffKind?: WiringKind | undefined;
   entryId: string;
   /** 被连的端口落在**组合控件**上（宽/高、比例/像素这类没有独立行的端口），
    *  端点锚在整块控件上，线指向那一格。 */

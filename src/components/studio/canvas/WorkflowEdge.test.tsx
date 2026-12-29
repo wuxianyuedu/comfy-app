@@ -22,7 +22,7 @@ function makeProps(data: Record<string, unknown> | undefined): EdgeProps {
     targetY: 0,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
-    data,
+    ...(data === undefined ? {} : { data }),
   };
 }
 

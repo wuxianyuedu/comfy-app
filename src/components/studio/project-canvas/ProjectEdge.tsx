@@ -25,7 +25,9 @@ export const ProjectEdge = React.memo((props: EdgeProps) => {
   });
 
   const edgeData = data;
-  const focusRole: EdgeFocusRole = readEdgeFocusRole({ data: edgeData });
+  const focusRole: EdgeFocusRole = readEdgeFocusRole(
+    edgeData === undefined ? {} : { data: edgeData },
+  );
   const focused = focusRole === "upstream" || focusRole === "downstream";
   const dimmed = shouldDimEdge({
     focus: focusRole,

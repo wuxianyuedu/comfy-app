@@ -39,11 +39,11 @@ type SidebarNavRowProps = {
   itemIndex: number;
   libraryGroupOpen: boolean;
   libraryGroupStart: number;
-  onCloseViewTab?: (key: string) => void;
+  onCloseViewTab?: ((key: string) => void) | undefined;
   onSelect: (view: WorkspaceView) => void;
   previousGroup: string | undefined;
   toggleLibraryGroup: () => void;
-  viewTabs?: Array<ViewTab>;
+  viewTabs?: Array<ViewTab> | undefined;
 };
 
 function sidebarRowModel({
@@ -227,10 +227,10 @@ export const AppShellSidebarNav = ({
   libraryGroupOpen: boolean;
   libraryGroupStart: number;
   navItems: Array<NavItem>;
-  onCloseViewTab?: (key: string) => void;
+  onCloseViewTab?: ((key: string) => void) | undefined;
   onSelect: (view: WorkspaceView) => void;
   toggleLibraryGroup: () => void;
-  viewTabs?: Array<ViewTab>;
+  viewTabs?: Array<ViewTab> | undefined;
 }) => {
   return (
     <SidebarGroup>

@@ -244,7 +244,7 @@ export const MaterialLibraryPanel = ({ onClose, projectId, onUse }: MaterialLibr
         c={c}
         display={display}
         onOpenUploadPicker={() => uploadPicker.open}
-        onUse={onUse}
+        {...(onUse === undefined ? {} : { onUse })}
       />
     </aside>
   );

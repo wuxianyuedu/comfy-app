@@ -80,7 +80,7 @@ export function useAspectMegapixelState({
   values,
 }: {
   group: AspectMegaGroup;
-  mode?: string | null;
+  mode?: string | null | undefined;
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
 }) {

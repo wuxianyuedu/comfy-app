@@ -66,8 +66,8 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
       <WorkflowParamCardColumn
         canWire={canWire}
         contractEntries={contractEntries}
-        contractStatusById={contractStatusById}
-        diffBadgeById={cards.diffBadgeById}
+        {...(contractStatusById === undefined ? {} : { contractStatusById })}
+        {...(cards.diffBadgeById === undefined ? {} : { diffBadgeById: cards.diffBadgeById })}
         endpoint={(port) => (
           <PortHandle
             dir="out"
@@ -87,7 +87,7 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
         isManual={cards.isManual}
         onReset={onReset}
         onSelect={onSelect}
-        onSizeFromReferenceChange={onSizeFromReferenceChange}
+        {...(onSizeFromReferenceChange === undefined ? {} : { onSizeFromReferenceChange })}
         resolved={cards.resolved}
         selectedEntryId={selectedEntryId}
         sizeFromReference={sizeFromReference}

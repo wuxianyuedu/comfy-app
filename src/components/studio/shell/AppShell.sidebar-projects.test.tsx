@@ -88,14 +88,14 @@ function renderShell(
       <AppShell
         active={opts.active ?? "home"}
         activeProjectId="proj_a"
-        onCloseViewTab={opts.onCloseViewTab}
-        onDeleteProject={opts.onDeleteProject}
+        {...(opts.onCloseViewTab === undefined ? {} : { onCloseViewTab: opts.onCloseViewTab })}
+        {...(opts.onDeleteProject === undefined ? {} : { onDeleteProject: opts.onDeleteProject })}
         onOpenProject={onOpenProject}
         onOpenSettings={vi.fn()}
         onSelect={vi.fn()}
         onShowAllProjects={onShowAllProjects}
         projects={PROJECTS}
-        viewTabs={opts.viewTabs}
+        {...(opts.viewTabs === undefined ? {} : { viewTabs: opts.viewTabs })}
       >
         <div />
       </AppShell>

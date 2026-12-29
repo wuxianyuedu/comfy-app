@@ -16,7 +16,7 @@ import { findLogPathTokens } from "~/lib/log/log-path-tokens";
 /** 行文本里识别出的词法分片。`style` 为空 = 按级别默认色渲染。 */
 export type RowToken = {
   /** 语义样式键（与 ANSI 样式键同一套，视图映射成 className）。 */
-  style?: AnsiStyleKey;
+  style?: AnsiStyleKey | undefined;
   text: string;
 };
 

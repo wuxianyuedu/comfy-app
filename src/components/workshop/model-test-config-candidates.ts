@@ -64,9 +64,9 @@ export function carriedInputTypes(
  *  对应类型 → 未承接禁用行。 */
 export function contractTestRows(
   contract: {
-    customInputs?: Array<ModeContractCustomInput>;
+    customInputs?: Array<ModeContractCustomInput> | undefined;
     inputs: ReadonlyArray<string>;
-    required?: ReadonlyArray<string>;
+    required?: ReadonlyArray<string> | undefined;
   } | null,
   kind: ModelTestKind,
   /** 候选走的通道（#4080 评论 4）：决定「未承接」按哪个集合判。 */

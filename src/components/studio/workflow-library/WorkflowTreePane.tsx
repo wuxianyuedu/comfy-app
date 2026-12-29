@@ -17,7 +17,7 @@ import { pickWorkflowItem } from "./workflow-library-views";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
 
 type WorkflowTreePaneProps = {
-  batch?: WorkflowBatchController;
+  batch?: WorkflowBatchController | undefined;
   expanded: Record<string, boolean>;
   favorites: Record<string, true>;
   flatRows: ReadonlyArray<FlatRow>;
@@ -27,7 +27,7 @@ type WorkflowTreePaneProps = {
   pinned: Record<string, true>;
   scrollRef: RefObject<HTMLDivElement | null>;
   search: string;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode: boolean;
   toggleBranch: (key: string) => void;
   toggleFavorite: (id: string) => void;

@@ -16,7 +16,7 @@ export const WaterFillProgress = ({
 }: {
   className?: string;
   /** tqdm 式明细（`~/lib/progress` 的 `describeSampleProgress` 产出）；没有就不显示明细行。 */
-  detail?: SampleProgressText | null;
+  detail?: SampleProgressText | null | undefined;
   /** 0..100. 超出范围会被钳制。 */
   progress: number;
 }) => {

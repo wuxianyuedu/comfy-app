@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
  * 深色 `mix-blend-screen` 配强光晕；浅色回落 `normal` 并降透明度（`screen` 在白 / 浅色表面不可见），色标 alpha 与 opacity 按模式各自调过。
  * 在透明（非不透明）页面靠近根处放一次；fixed + `pointer-events-none`，永不干扰布局或交互。
  * 色值走 `--color-aurora-*` token（规范 03 §3.6.2）：色相归主题，强度由 `--color-aurora-*-alpha` 纯透明度字面量承载（历史四处写死且 alpha 不一致：0.48 / 0.42 / 0.40）。 */
-export const AuroraBackground = ({ className = "" }: { className?: string }) => {
+export const AuroraBackground = ({ className = "" }: { className?: string | undefined }) => {
   return (
     /* 应用级背景层，不是浮在内容上的浮层：标题行自身是半透明，背景若从标题行
        下方才开始，顶部会露出一条亮带。故此处保留铺满视口的写法，

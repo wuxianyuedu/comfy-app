@@ -7,13 +7,14 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+import type { CanvasNodePatch } from "./use-node-patch";
 import type { WorkflowNodeProps } from "~/components/studio/project-canvas/WorkflowNode";
 import type { WorkflowModesController } from "./use-workflow-modes";
 
 type WfList = WorkflowNodeProps["workflowList"];
 
 export type UseWorkflowCallbacksArgs = {
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
   /** 重置「已按工作流播种」标记（ref 由 `use-workflow-io` 拥有，见那里的注释）。 */
   resetSeededFor: () => void;
   runGenerate: () => Promise<void>;

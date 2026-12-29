@@ -245,7 +245,7 @@ function recordRework(args: {
 
 /** 生成并排队新任务：源图 / 蒙版走既有输入上传通道，`parentId` 指回原任务。 */
 export async function executeReworkTask(args: {
-  onNotice?: (message: string) => void;
+  onNotice?: ((message: string) => void) | undefined;
   projectId: string;
   resolved: ResolvedRework;
   shot: Shot;

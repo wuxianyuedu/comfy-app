@@ -15,10 +15,12 @@ export function useWirePortDrag({
   onPortDragStart,
   onReorder,
 }: {
-  draggingKey?: string | null;
-  onPortDragEnd?: () => void;
-  onPortDragStart?: (ioKey: string) => void;
-  onReorder?: (fromKey: string, targetKey: string | null, position: WorkflowIODropPosition) => void;
+  draggingKey?: string | null | undefined;
+  onPortDragEnd?: (() => void) | undefined;
+  onPortDragStart?: ((ioKey: string) => void) | undefined;
+  onReorder?:
+    | ((fromKey: string, targetKey: string | null, position: WorkflowIODropPosition) => void)
+    | undefined;
 }) {
   const [portDropPosition, setPortDropPosition] = useState<WorkflowIODropPosition>("before");
   const positionOf = (e: React.DragEvent<HTMLDivElement>): WorkflowIODropPosition => {

@@ -111,7 +111,7 @@ export const PortHandle = ({
    *  Ardot v2 锚点默认值仍然生效，除非
    *  在这里覆盖。 */
   style?: React.CSSProperties;
-  type?: string;
+  type?: string | undefined;
 }) => {
   /* React Flow 的 <Handle> 只能在自定义 Node 内渲染——它内部靠 useNodeId
    * 取宿主节点 id，拿不到就抛 error#010（"No node id found"）。IO 预览

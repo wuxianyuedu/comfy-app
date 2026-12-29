@@ -134,8 +134,8 @@ export function findPreset(
 
 /** 把「用户输入 + 角色 + 场景」拼成基础提示词（不含画风）。 */
 export function composeBasePrompt(input: {
-  character?: string;
-  scene?: string;
+  character?: string | undefined;
+  scene?: string | undefined;
   userPrompt: string;
 }): string {
   return [input.userPrompt, input.character, input.scene]

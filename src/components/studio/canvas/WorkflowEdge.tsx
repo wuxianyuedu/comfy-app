@@ -4,7 +4,7 @@ import { clamp } from "~/lib/clamp";
 import React from "react";
 import { BaseEdge, type EdgeProps, Position } from "@xyflow/react";
 import { shouldDimEdge, type EdgeFocusRole } from "./flow-focus-endpoints";
-import { readEdgeFocusRole } from "./hooks/use-related-edges-highlight";
+import { readEdgeFocusRole } from "./read-edge-focus-role-compat";
 
 /**
  * WorkflowEdge —— ComfyUI 风格贝塞尔连线。

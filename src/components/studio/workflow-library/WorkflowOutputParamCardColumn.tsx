@@ -9,7 +9,7 @@
 import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
 import type { ReactNode } from "react";
 
-import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";
+import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCardCompat";
 import { outputPortLabel } from "./workflow-library-param-cards";
 
 /** 卡片宽度：与左侧输入卡片同宽，两列夹着宿主卡片时仍放得下。 */

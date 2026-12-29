@@ -37,10 +37,10 @@ type Props = {
   compareLabel: string;
   metaDiff: WorkflowDiffMeta | null | undefined;
   selfDefaultMode: string | null;
-  selfId?: string;
+  selfId?: string | undefined;
   selfIo: WorkflowIOMap | null | undefined;
   selfModes: ReadonlyArray<string>;
-  selfName?: string;
+  selfName?: string | undefined;
   selfParamMap: unknown;
 };
 

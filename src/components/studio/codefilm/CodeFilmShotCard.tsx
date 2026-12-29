@@ -60,7 +60,7 @@ function statusVariant(status: string): "default" | "destructive" | "outline" | 
 export type CodeFilmShotCardProps = {
   /** 渲染成本估算的输入（fps 与样式因子来自合同）。 */
   budget: { fps: number; outlineOpacity: number; outlineWidth: number };
-  composition?: (typeof COMPOSITION_IDS)[number];
+  composition?: (typeof COMPOSITION_IDS)[number] | undefined;
   description: string;
   durationSec: number;
   frames: Record<string, CodeFilmRenderFrame>;
@@ -71,7 +71,7 @@ export type CodeFilmShotCardProps = {
   /** 本镜的 QA 提示（按字段路径归属）。 */
   issues: Array<string>;
   lineQuality: "default" | "enhanced";
-  move?: (typeof CAMERA_MOVE_IDS)[number];
+  move?: (typeof CAMERA_MOVE_IDS)[number] | undefined;
   onAdopt: (renderId: string) => void;
   onCancel: (renderId: string) => void;
   onFieldChange: (field: "composition" | "lineQuality" | "move", value: string) => void;

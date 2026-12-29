@@ -7,12 +7,12 @@
  */
 import React from "react";
 import { useFilePicker } from "~/components/ui/file-picker";
-import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+import type { CanvasNodePatch } from "./use-node-patch";
 import { errorMessage } from "~/lib/error-message";
 import { uploadImageFile, uploadMediaFile } from "~/lib/project-canvas/canvas-api";
 
 export type UseFileUploadArgs = {
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
 };
 
 export function useFileUpload({ patch }: UseFileUploadArgs) {

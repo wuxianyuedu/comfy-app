@@ -18,7 +18,7 @@ export type ModelTestSizeFieldProps = {
   mode: string;
   onPatchValues: (patch: Partial<ModelTestValues>) => void;
   /** 第一张参考图（data URL / 可访问路径）——尺寸来源声明为首图时读它的像素大小。 */
-  referenceImageSrc?: string;
+  referenceImageSrc?: string | undefined;
   sizeFromReference?: boolean;
   values: ModelTestValues;
 };

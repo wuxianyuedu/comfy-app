@@ -70,7 +70,7 @@ export type ShotListItem = {
   selected?: boolean;
   status: ShotStatus;
   /** 该镜已产出的首帧 / 图（项目真实镜头有则显缩略图）。 */
-  thumbnailUrl?: string;
+  thumbnailUrl?: string | undefined;
 };
 
 /** production 的镜头状态（idle/queued/running/done/failed/stale）→ 成片列表大写态。 */

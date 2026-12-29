@@ -44,5 +44,5 @@ export type ModelTestRetryPayload = Partial<ReprintPayload> & {
   warnings?: Array<string>;
   /** 原任务所用工作流库条目 id（`params.workflow`）：测试页候选里能对上时预选；
    *  工作流库「测试」直送的载荷就是它。 */
-  workflowId?: string;
+  workflowId?: string | undefined;
 };

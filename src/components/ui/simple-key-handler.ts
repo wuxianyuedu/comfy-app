@@ -22,12 +22,12 @@ export type SimpleKeyAction = (event: SimpleKeyEvent) => void;
 
 export type SimpleKeyHandlerOptions = {
   /** 是否忽略 `event.repeat`（按住不放的连发）。默认 `true`。 */
-  ignoreRepeat?: boolean;
+  ignoreRepeat?: boolean | undefined;
   /** 命中时是否 `preventDefault`。默认 `true`。
    *  单键（Space / Enter）在 `role="tab"` 这类元素上**必须**阻止默认行为，
    *  否则页面会跟着滚动 / 触发宿主表单；Tab 缩进同理（不阻止等于把焦点
    *  让出去）。要「只观察不拦截」时显式写 `false`。 */
-  preventDefault?: boolean;
+  preventDefault?: boolean | undefined;
 };
 
 /** 造出「按下若干键之一就做一件事」的 `onKeyDown` 属性。用法：`<div role="tab" tabIndex={0} {...simpleKeyHandler(["Space", "Enter"], () => select(id))} />`。

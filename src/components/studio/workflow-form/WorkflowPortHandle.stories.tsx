@@ -47,7 +47,15 @@ const PORT_ROWS: Array<{ dir: "in" | "out"; id: string; type?: string }> = [
  * 行 relative、内容 px-3.5，于是 left/right: -6 的端点正好骑在卡片边框上；
  * 把 px-3.5 放卡片上会让端点压住标签 —— 这一层最易摆错，故 story 按真结构来。
  */
-const PortRow = ({ portId, dir, type }: { dir: "in" | "out"; portId: string; type?: string }) => {
+const PortRow = ({
+  portId,
+  dir,
+  type,
+}: {
+  dir: "in" | "out";
+  portId: string;
+  type?: string | undefined;
+}) => {
   /* 卡面取**节点调色板的底色**（`DARK_PALETTE_BASE.body`）而不是再写一遍 hex ——
      那是画布节点卡片表面的唯一出处（类型色则经 `portChipStyle()` 取，同源）。 */
   return (
