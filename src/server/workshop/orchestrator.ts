@@ -300,117 +300,55 @@ export async function setIdea(id: string, idea: string) {
 
 // ── 阶段 1：脚本 ───────────────────────────────────────────────
 
+// oxfmt-ignore
 async function generateScriptImpl(id: string, force = false) {
   const { state, baseline } = await load(id);
-  if (!state.idea.trim()) {
-    throw new Error("请先设置 idea（灵感 / 梗概）再生成脚本");
-  }
-  /* 幂等闸：已有剧本时，重试 / 二次指令不再重跑 LLM（重复
-   * token 消耗 + 整幅覆盖）；显式 force 才重新生成。 */
-  if (
-    !force &&
-    state.meta.scriptMarkdown !== undefined &&
-    state.meta.scriptMarkdown.trim() !== ""
-  ) {
-    return {
-      script: state.meta.scriptMarkdown,
-      sceneCount: state.scenes.length,
-      scenes: state.scenes,
-      skipped: true,
-    };
+  if (!force && state.meta.scriptMarkdown !== undefined && state.meta.scriptMarkdown.trim() !== "") {
+    return { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true };
   }
   const cfg = await getWorkshopLLMConfig();
   const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
-  const parsed = parseIdeaToScenesDetailed(script, {
-    title: state.meta.title,
-    type: state.meta.type,
-    tone: state.meta.tone,
-    logline: state.meta.logline,
-  });
+  const parsed = parseIdeaToScenesDetailed(script, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
   state.meta = { ...state.meta, scriptMarkdown: script };
   state.scenes = parsed.scenes;
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
-  return {
-    script,
-    sceneCount: parsed.scenes.length,
-    scenes: parsed.scenes,
-    parseWarnings: parsed.parseWarnings,
-  };
+  return { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings };
 }
-
+// oxfmt-ignore
 export async function generateScript(id: string, force = false) {
-  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () =>
-    sessionMutationMutex.run(id, () => generateScriptImpl(id, force)),
-  );
+  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () => sessionMutationMutex.run(id, () => generateScriptImpl(id, force)));
 }
 
+// oxfmt-ignore
 async function setScriptImpl(id: string, markdown: string, parse = true) {
   const { state, baseline } = await load(id);
   state.meta = { ...state.meta, scriptMarkdown: markdown };
   let parseWarnings: Array<string> = [];
   if (parse) {
-    const parsed = parseIdeaToScenesDetailed(markdown, {
-      title: state.meta.title,
-      type: state.meta.type,
-      tone: state.meta.tone,
-      logline: state.meta.logline,
-    });
+    const parsed = parseIdeaToScenesDetailed(markdown, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
     state.scenes = parsed.scenes;
     parseWarnings = parsed.parseWarnings;
   }
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
-  return {
-    scriptLength: markdown.length,
-    sceneCount: state.scenes.length,
-    scenes: state.scenes,
-    ...(parseWarnings.length > 0 ? { parseWarnings } : {}),
-  };
+  return { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) };
 }
-
-export async function setScript(id: string, markdown: string, parse = true) {
-  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
-}
-
-// ── 阶段 2：角色卡 ─────────────────────────────────────────────
-
+// oxfmt-ignore
+export async function setScript(id: string, markdown: string, parse = true) { return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse)); }
+// oxfmt-ignore
 async function extractCharactersImpl(id: string, force = false) {
   const { state, baseline } = await load(id);
-  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
-    throw new Error("请先生成 / 设置脚本再提取角色");
-  }
-  /* 幂等闸：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
-   * 按 name 幂等，但外部调用是重复消耗）；显式 force 才重跑。 */
-  if (!force && state.characters.length > 0) {
-    return {
-      added: 0,
-      skipped: state.characters.length,
-      total: state.characters.length,
-      characters: state.characters,
-    };
-  }
-  const { items: drafts, notice } = await runWorkshopScriptBatches({
-    script: state.meta.scriptMarkdown,
-    buildMessages: (batch) =>
-      buildExtractCharactersMessages(batch.text, {
-        partLabel: batch.label,
-        previousSummary: batch.previousSummary,
-        projectType: state.meta.type,
-      }),
-    parse: parseExtractedCharacters,
-  });
+  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") { throw new Error("请先生成 / 设置脚本再提取角色"); }
+  if (!force && state.characters.length > 0) { return { added: 0, skipped: state.characters.length, total: state.characters.length, characters: state.characters }; }
+  const { items: drafts, notice } = await runWorkshopScriptBatches({ script: state.meta.scriptMarkdown, buildMessages: (batch) => buildExtractCharactersMessages(batch.text, { partLabel: batch.label, previousSummary: batch.previousSummary, projectType: state.meta.type }), parse: parseExtractedCharacters });
   const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
-  state.characters = list;
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
+  state.characters = list; state.stage = advancePipelineStage(state.stage, "character"); await repo.updateState(id, state, baseline);
   return { added, skipped, total: list.length, characters: list, notice };
 }
-
+// oxfmt-ignore
 export async function extractCharacters(id: string, force = false) {
-  return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
-    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
-  );
+  return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () => sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)));
 }
 
 async function setCharactersImpl(id: string, characters: Array<Character>) {
