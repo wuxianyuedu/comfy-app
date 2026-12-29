@@ -185,17 +185,21 @@ export const DetailBody = ({
       )}
 
       {tab === "source" && (
-        <div className="border-border bg-panel-deep rounded-2xl border p-1">
+        <div className="border-border bg-panel-deep flex flex-col rounded-2xl border p-1">
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-ink-faint text-xs font-medium">工作流(RAW)格式原件</span>
           </div>
-          <div className={`bg-canvas-deep ${EMBEDDED_SCROLL_MAX_HEIGHT} overflow-auto rounded-xl`}>
+          <div
+            className={`bg-canvas-deep ${EMBEDDED_SCROLL_MAX_HEIGHT} min-h-0 overflow-hidden rounded-xl`}
+          >
             {sourceData?.source === null || sourceData?.source === undefined ? (
-              <p className="text-ink-fainter px-4 py-10 text-center text-xs">暂无源文件数据</p>
+              <div className="flex h-full items-center justify-center px-4 py-10">
+                <p className="text-ink-fainter text-center text-xs">暂无源文件数据</p>
+              </div>
             ) : (
               <LazyJsonViewer
                 data={sourceData.source}
-                initialCollapsedDepth={2}
+                initialCollapsedDepth={1}
                 /* key=workflow.id：react18-json-view 的 JsonNode 按值类型条件式调
                  * useState（primitive 分支两个、object/array 分支零个）。不重建时换
                  * 工作流 = 同一实例收到一棵结构不同的树，同位置节点类型一变就触发
