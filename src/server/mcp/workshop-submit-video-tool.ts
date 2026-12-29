@@ -46,6 +46,7 @@ export function registerSubmitVideoTool(
         '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。' +
         "逐镜入参：duration（秒）/ 画幅（ratio+clarity 或老口径 size，按视频场景尺寸表折算）/ frames / fps / seed 两通道同语义生效：api 通道透传上游；comfyui 通道由模板的 {{duration}}/{{width}}/{{height}}/{{fps}}/{{frames}}/{{seed}} 占位承接——模板缺哪个占位、或占位在但参数没给，都在回包 paramsNote 注明，入参不被静默吞。" +
         "尾帧接力：给 continuityFromShotId（或分镜定稿已存该字段）时，先抽来源镜头片段的尾帧当本镜首帧（生成本镜前完成，不靠模型自觉），抽帧失败回落定稿首帧并回包 continuityNotice。注意：时长与画幅最终由成片层统一，逐镜入参只管生成。" +
+        "提交前同步校验视频工作流、首帧图与会话 / 镜头是否存在，不满足直接返回错误且不创建任务；提交成功后用 workshop_poll_video(shotId 或 shotIds) 轮询（不要用 workshop_poll_task 查影片 taskId）。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
         '回包 taskId 是成片 id，随包给出 pollWith:"workshop_poll_video"；用 workshop_poll_video(sessionId, shotId, waitSeconds≤60) 等结果并回写 clipUrl，也可用 workshop_poll_task(taskId, waitSeconds≤60) 查询，超时不是失败。' +
         'destructive：force=true 或 only:"stale" 会重出并覆盖镜头已有视频（旧片不再被视为当前产物，不可恢复），不删除绑定项目与磁盘文件。',
@@ -120,8 +121,20 @@ export function registerSubmitVideoTool(
         throw new Error("单镜模式需要 shotId；批量请传 shotIds 或 only");
       }
       if (media) {
-        // oxfmt-ignore
-        const submitted = await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, promptDialect: args.promptDialect, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force });
+        const submitted = await media.renderShotVideo({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+          prompt: args.prompt,
+          promptDialect: args.promptDialect,
+          negative: args.negative,
+          useFirstFrame: args.useFirstFrame,
+          frames: args.frames,
+          fps: args.fps,
+          force: args.force,
+        });
+        if (submitted.status === "failed" || typeof submitted.error === "string") {
+          throw new Error(submitted.error ?? "视频提交失败");
+        }
         return json(submittedVideoReply(submitted));
       }
       const submitted = await orchestrator.submitVideo(args.sessionId, {
@@ -141,6 +154,11 @@ export function registerSubmitVideoTool(
         useLipSync: args.useLipSync,
         force: args.force,
       });
+      const submittedRecord = asRecord(submitted);
+      if (submittedRecord?.status === "failed") {
+        const error = submittedRecord.error;
+        throw new Error(typeof error === "string" && error !== "" ? error : "视频提交失败");
+      }
       return json(submittedVideoReply(submitted));
     },
   );

@@ -152,31 +152,34 @@ export async function generateImage(
 }
 
 /** 生视频阶段：走应用成片管线（建片 → 入队），镜头记 `film:<id>` 供查询 / 取消。 */
+// oxfmt-ignore
+function buildSubmitVideoInput(id: string, input: SubmitVideoInput) {
+  return {
+    sessionId: id,
+    shotId: input.shotId,
+    ...(input.channel === undefined ? {} : { channel: input.channel }),
+    ...(input.continuityFromShotId === undefined ? {} : { continuityFromShotId: input.continuityFromShotId }),
+    ...(input.duration === undefined ? {} : { duration: input.duration }),
+    ...(input.force === undefined ? {} : { force: input.force }),
+    ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+    ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
+    ...(input.negative === undefined ? {} : { negative: input.negative }),
+    ...(input.fps === undefined ? {} : { fps: input.fps }),
+    ...(input.frames === undefined ? {} : { frames: input.frames }),
+    ...(input.seed === undefined ? {} : { seed: input.seed }),
+    ...(input.size === undefined ? {} : { size: input.size }),
+    ...(input.useFirstFrame === undefined ? {} : { useFirstFrame: input.useFirstFrame }),
+    ...(input.useLipSync === undefined ? {} : { useLipSync: input.useLipSync }),
+  };
+}
+
 export async function submitVideo(id: string, input: SubmitVideoInput): Promise<SubmitVideoResult> {
   return withLiveActivity(id, { kind: "render_video", label: "正在提交视频生成" }, () =>
     sessionMutationMutex.run(id, async () => {
       const media = await import("~/server/workshop-media/shot-media.server");
-      const result = await media.submitShotVideo({
-        sessionId: id,
-        shotId: input.shotId,
-        ...(input.channel === undefined ? {} : { channel: input.channel }),
-        ...(input.continuityFromShotId === undefined
-          ? {}
-          : { continuityFromShotId: input.continuityFromShotId }),
-        ...(input.duration === undefined ? {} : { duration: input.duration }),
-        ...(input.force === undefined ? {} : { force: input.force }),
-        ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
-        ...(input.negative === undefined ? {} : { negative: input.negative }),
-        ...(input.fps === undefined ? {} : { fps: input.fps }),
-        ...(input.frames === undefined ? {} : { frames: input.frames }),
-        ...(input.seed === undefined ? {} : { seed: input.seed }),
-        ...(input.size === undefined ? {} : { size: input.size }),
-        ...(input.useFirstFrame === undefined ? {} : { useFirstFrame: input.useFirstFrame }),
-        ...(input.useLipSync === undefined ? {} : { useLipSync: input.useLipSync }),
-      });
+      const result = await media.submitShotVideo(buildSubmitVideoInput(id, input));
       if (result.status === "failed") {
-        throw new Error("视频提交失败：成片管线未返回任务");
+        throw new Error(result.error ?? "视频提交失败：成片管线未返回任务");
       }
       return result;
     }),
