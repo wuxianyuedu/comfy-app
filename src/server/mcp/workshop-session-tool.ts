@@ -47,13 +47,18 @@ export function registerGetSessionTool(
       if (!state) {
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
+      const updatedAt = (state as { updatedAt?: unknown }).updatedAt;
       const projected = projectWorkshopSession(state, {
         include: args.include ?? ["shots"],
         shotDetail: args.shotDetail ?? "summary",
         shotOffset: args.shotOffset ?? args.offset ?? 0,
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
-      return json({ sessionId: args.sessionId, ...projected });
+      return json({
+        sessionId: args.sessionId,
+        ...(typeof updatedAt === "string" ? { updatedAt } : {}),
+        ...projected,
+      });
     },
   );
 }
