@@ -141,6 +141,10 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
 });
 
+vi.mock("~/server/workshop/consistency-check", () => ({
+  checkSessionConsistency: vi.fn(() => Promise.resolve({})),
+}));
+
 const SESSION = { sessionId: "sess_1" };
 
 /** codefilm 校验 / 预览工具的最小合法合同（一镜一角色，时间轴自洽）。 */
@@ -190,6 +194,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_check_consistency: SESSION,
   workshop_start_run: SESSION,
   workshop_control_run: { ...SESSION, action: "pause" },
   workshop_review_script: SESSION,
@@ -232,16 +237,8 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_get_film: { filmId: "film1" },
 };
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
-const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
-PURE_TOOLS.add("workshop_get_image");
-for (const tool of [
-  "codefilm_start_render",
-  "codefilm_get_status",
-  "codefilm_cancel",
-  "codefilm_get_film",
-]) {
-  PURE_TOOLS.add(tool);
-}
+// oxfmt-ignore
+const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots", "workshop_get_image", "workshop_check_consistency", "codefilm_start_render", "codefilm_get_status", "codefilm_cancel", "codefilm_get_film"]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -263,6 +260,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_apply_script_impact: "applyScriptImpact",
   workshop_estimate_run: "estimateRun",
   workshop_get_run_status: "getRunStatus",
+  workshop_check_consistency: "getSession",
   workshop_start_run: "startRun",
   workshop_control_run: "controlRun",
   workshop_run_pause: "controlRun",

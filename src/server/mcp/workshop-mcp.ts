@@ -37,6 +37,7 @@ import { registerGetSessionTool } from "./workshop-session-tool";
 import { registerWorkshopActivityTool } from "./workshop-activity-tool";
 import { registerWorkshopPatchTools } from "./workshop-patch-tools";
 import { registerReviewTools } from "./workshop-review-tools";
+import { registerCheckConsistencyTool } from "./workshop-consistency-tool";
 import { registerCatalogTools } from "./workshop-catalog-tools";
 import { registerDiscoveryTools } from "./workshop-discovery-tools";
 import { registerAudioTools } from "./workshop-audio-tools";
@@ -219,6 +220,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   registerWorkshopPatchTools(server, json, schemaGuard);
   registerDefaultTools(server, media, codefilm, json);
   registerReviewTools(server, media);
+  registerCheckConsistencyTool(server, json);
   registerDiscoveryTools(server, media);
   registerCatalogTools(server, media);
   return server;

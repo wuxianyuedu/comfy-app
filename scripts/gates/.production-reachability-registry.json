@@ -24,9 +24,6 @@
     "src/lib/production/delivery-package.ts": {
       "reason": "交付包辅助模块，仅单测锁住，尚未接上生产入口"
     },
-    "src/lib/production/prompt-lint.ts": {
-      "reason": "提示词检查辅助模块，仅单测锁住，尚未接上生产入口"
-    },
     "src/lib/production/skill-policy.ts": {
       "reason": "技能策略辅助模块，仅单测锁住，尚未接上生产入口"
     },
