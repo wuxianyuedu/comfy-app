@@ -41,7 +41,7 @@ const orchestrator = vi.hoisted(() => ({
     ],
   })),
   generateImage: vi.fn(() => ({ url: "http://img/fallback.png" })),
-  submitVideo: vi.fn(() => ({ remoteTaskId: "remote-1" })),
+  submitVideo: vi.fn((): Record<string, unknown> => ({ remoteTaskId: "remote-1" })),
   pollVideo: vi.fn(() => ({ pending: false, url: "http://v/1.mp4" })),
   composeFinal: vi.fn(() => ({ status: "succeeded" })),
 }));
@@ -198,6 +198,24 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(ok).toHaveLength(2);
     expect(ok[0]).toMatchObject({ shotId: "s3", taskId: "v1" });
     expect(data.failed).toEqual([]);
+    expect(String(data.note)).toContain("workshop_poll_video");
+  });
+
+  it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
+    orchestrator.submitVideo.mockReturnValueOnce({
+      status: "failed",
+      error: "缺少视频类工作流（videoWorkflowId）",
+    });
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_submit_video",
+      arguments: { sessionId: "sess_1", shotIds: ["s1"] },
+    });
+    expect(result.isError, textOf(result)).toBe(true);
+    const data = jsonOf(result);
+    expect(data.error).toBe("缺少视频类工作流（videoWorkflowId）");
+    expect(data.failed).toEqual([{ shotId: "s1", error: "缺少视频类工作流（videoWorkflowId）" }]);
+    expect(data.ok).toEqual([]);
   });
 
   it("poll_task 批量逐项汇总 ok / failed", async () => {

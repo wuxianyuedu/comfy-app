@@ -47,6 +47,7 @@ export type VideoBatchArgs = {
 
 export type BatchResult = {
   failed: Array<{ error: string; shotId: string }>;
+  note?: string;
   ok: Array<Record<string, unknown>>;
   total: number;
 };
@@ -315,7 +316,7 @@ async function submitVideoOne(
       fps: args.fps,
       force,
     });
-    return result.status === "failed"
+    return result.status === "failed" || typeof result.error === "string"
       ? { error: result.error ?? "视频提交失败" }
       : { record: { ...result } };
   }
@@ -334,6 +335,11 @@ async function submitVideoOne(
     useLipSync: args.useLipSync,
     force,
   });
+  const record = asRecord(result);
+  if (record && (record.status === "failed" || typeof record.error === "string")) {
+    const error = record.error;
+    return { error: typeof error === "string" && error !== "" ? error : "视频提交失败" };
+  }
   return { record: { ...result } };
 }
 
@@ -361,5 +367,17 @@ export async function runVideoBatch(
       failed.push({ shotId: shot.id, error: errorMessage(error) });
     }
   }
-  return { ok, failed, total: ok.length + failed.length };
+  const hasSubmitted = ok.some(
+    (item) => item.status === "submitted" && typeof item.taskId === "string" && item.taskId !== "",
+  );
+  return {
+    ok,
+    failed,
+    total: ok.length + failed.length,
+    ...(hasSubmitted
+      ? {
+          note: "已提交的视频用 workshop_poll_video(shotId / shotIds) 等结果或查进度；不要用 workshop_poll_task 查影片 taskId",
+        }
+      : {}),
+  };
 }

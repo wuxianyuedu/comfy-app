@@ -166,7 +166,7 @@ export async function submitVideo(id: string, input: SubmitVideoInput): Promise<
         ...(input.useFirstFrame === undefined ? {} : { useFirstFrame: input.useFirstFrame }),
       });
       if (result.status === "failed") {
-        throw new Error("视频提交失败：成片管线未返回任务");
+        throw new Error(result.error ?? "视频提交失败：成片管线未返回任务");
       }
       return result;
     }),

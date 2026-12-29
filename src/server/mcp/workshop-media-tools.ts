@@ -5,16 +5,15 @@ import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
-import {
-  jsonWithImageContent,
-  loadImageContentBlock,
-  resolveGetImageSrc,
-} from "./workshop-image-content";
+import { jsonWithImageContent, loadImageContentBlock } from "./workshop-image-content";
 import * as ann from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 import { assertShotImageAllowed } from "./workshop-storyboard-gate";
+import { registerGetImageTool } from "./workshop-get-image-tool";
+
+export { registerGetImageTool } from "./workshop-get-image-tool";
 
 const promptDialectArg = z
   .enum(PROMPT_DIALECTS)
@@ -261,47 +260,20 @@ export function registerMediaTools(
   );
 }
 
-/** 注册取图工具：把产物图以 MCP image 内容块返回给多模态客户端（默认最长边 ≤1024）。 */
-export function registerGetImageTool(server: McpServer): void {
-  server.registerTool(
-    "workshop_get_image",
-    {
-      title: "查看图片（MCP image 内容）",
-      description:
-        "读取一张工坊产物图并返回 MCP image 内容块（base64 + mimeType），让多模态 AI 能真正看见自己生成的图。" +
-        "来源三选一：sessionId + shotId 取镜头图、sessionId + characterId 取角色定妆照、或直接传 url（/api/generated/...、file://、data:、http(s)）。" +
-        "默认把最长边降采样到 1024（maxWidth 可调 64–4096）；回包同时附一段文本 JSON 说明尺寸、类型与是否降采样。",
-      annotations: ann.READ_ONLY_ANNOTATIONS,
-      inputSchema: {
-        sessionId: z.string().optional().describe("会话 id；按 shotId/characterId 取图时必填"),
-        shotId: z.string().optional().describe("镜头 id（返回 shot.imageUrl）"),
-        characterId: z.string().optional().describe("角色 id（返回角色定妆照地址）"),
-        url: z
-          .string()
-          .optional()
-          .describe("直接图片引用：/api/generated/...、file://、data: 或 http(s)"),
-        maxWidth: z
-          .number()
-          .int()
-          .min(64)
-          .max(4096)
-          .optional()
-          .describe("降采样后最长边上限（像素），默认 1024"),
-      },
-    },
-    async (args) => {
-      const src = await resolveGetImageSrc(args);
-      const loaded = await loadImageContentBlock({
-        src,
-        ...(args.maxWidth === undefined ? {} : { maxWidth: args.maxWidth }),
-      });
-      return jsonWithImageContent(loaded.block, loaded.meta);
-    },
-  );
-}
-
 /** 提交视频工具：自 registerMediaTools 拆出（函数增长棘轮；入参语义见工具描述）。 */
 type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
+
+function withVideoPollNote<T extends { status?: string; taskId?: string }>(
+  result: T,
+): T & { note?: string } {
+  if (result.status !== "submitted" || typeof result.taskId !== "string" || result.taskId === "") {
+    return result;
+  }
+  return {
+    ...result,
+    note: "视频已提交（不在本次调用内等出片）：用 workshop_poll_video(shotId) 等结果或查进度；不要用 workshop_poll_task 查影片 taskId，取消用 workshop_cancel_task",
+  };
+}
 
 function registerSubmitVideoTool(
   server: McpServer,
@@ -316,6 +288,7 @@ function registerSubmitVideoTool(
         '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。' +
         "逐镜入参：duration（秒）/ 画幅（ratio+clarity 或老口径 size，按视频场景尺寸表折算）/ frames / fps / seed 两通道同语义生效：api 通道透传上游；comfyui 通道由模板的 {{duration}}/{{width}}/{{height}}/{{fps}}/{{frames}}/{{seed}} 占位承接——模板缺哪个占位、或占位在但参数没给，都在回包 paramsNote 注明，入参不被静默吞。" +
         "尾帧接力：给 continuityFromShotId（或分镜定稿已存该字段）时，先抽来源镜头片段的尾帧当本镜首帧（生成本镜前完成，不靠模型自觉），抽帧失败回落定稿首帧并回包 continuityNotice。注意：时长与画幅最终由成片层统一，逐镜入参只管生成。" +
+        "提交前同步校验视频工作流、首帧图与会话 / 镜头是否存在，不满足直接返回错误且不创建任务；提交成功后用 workshop_poll_video(shotId 或 shotIds) 轮询（不要用 workshop_poll_task 查影片 taskId）。" +
         '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
         'destructive：force=true 或 only:"stale" 会重出并覆盖镜头已有视频（旧片不再被视为当前产物，不可恢复），不删除绑定项目与磁盘文件。',
       annotations: ann.DESTRUCTIVE_ANNOTATIONS,
@@ -389,28 +362,45 @@ function registerSubmitVideoTool(
         throw new Error("单镜模式需要 shotId；批量请传 shotIds 或 only");
       }
       if (media) {
-        // oxfmt-ignore
-        return json(await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, promptDialect: args.promptDialect, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force }));
-      }
-      return json(
-        await orchestrator.submitVideo(args.sessionId, {
+        const result = await media.renderShotVideo({
+          sessionId: args.sessionId,
           shotId: args.shotId,
-          channel: args.channel,
           prompt: args.prompt,
           promptDialect: args.promptDialect,
           negative: args.negative,
+          useFirstFrame: args.useFirstFrame,
           frames: args.frames,
           fps: args.fps,
-          duration: args.duration,
-          seed: args.seed,
-          // 画幅按视频场景尺寸表折算：老口径 "WxH" 反解也走视频档。
-          size: sizeSpecOf(args, await loadSizePresetTable(), "video"),
-          continuityFromShotId: args.continuityFromShotId,
-          useFirstFrame: args.useFirstFrame,
-          useLipSync: args.useLipSync,
           force: args.force,
-        }),
-      );
+        });
+        if (result.status === "failed" || typeof result.error === "string") {
+          throw new Error(result.error ?? "视频提交失败");
+        }
+        return json(withVideoPollNote(result));
+      }
+      const submitted = await orchestrator.submitVideo(args.sessionId, {
+        shotId: args.shotId,
+        channel: args.channel,
+        prompt: args.prompt,
+        promptDialect: args.promptDialect,
+        negative: args.negative,
+        frames: args.frames,
+        fps: args.fps,
+        duration: args.duration,
+        seed: args.seed,
+        // 画幅按视频场景尺寸表折算：老口径 "WxH" 反解也走视频档。
+        size: sizeSpecOf(args, await loadSizePresetTable(), "video"),
+        continuityFromShotId: args.continuityFromShotId,
+        useFirstFrame: args.useFirstFrame,
+        useLipSync: args.useLipSync,
+        force: args.force,
+      });
+      const submittedRecord = asRecord(submitted);
+      if (submittedRecord?.status === "failed") {
+        const error = submittedRecord.error;
+        throw new Error(typeof error === "string" && error !== "" ? error : "视频提交失败");
+      }
+      return json(withVideoPollNote(submitted));
     },
   );
 }
