@@ -37,6 +37,8 @@ export type WorkflowLibraryIoPanelProps = {
   onPatchWorkflowIO: (next: Record<string, unknown>) => Promise<void>;
   /** 模板的原始 DB 列（落库底稿）。 */
   storedIO: Record<string, unknown>;
+  /** 当前工作流标识：用于在同一实例复用时隔离草稿/回显记忆。 */
+  workflowId: string;
   /** 服务端富化后的 IO 表（显示源）。 */
   workflowIO: WorkflowIOMap | null;
 };
@@ -50,6 +52,7 @@ export const WorkflowLibraryIoPanel = ({
   onModesChange,
   onPatchWorkflowIO,
   storedIO,
+  workflowId,
   workflowIO,
 }: WorkflowLibraryIoPanelProps) => {
   const {
@@ -69,6 +72,7 @@ export const WorkflowLibraryIoPanel = ({
     modes,
     onPatchWorkflowIO,
     storedIO,
+    workflowId,
     workflowIO,
   });
   const ioCount = Object.keys(previewIO).length;
