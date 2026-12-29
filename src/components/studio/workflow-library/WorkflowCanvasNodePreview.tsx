@@ -75,7 +75,7 @@ export const WorkflowCanvasNodePreview = ({
     onDeleteWire,
     onResetOutput,
     onResetParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     outputs,
     paramCards,
@@ -91,7 +91,7 @@ export const WorkflowCanvasNodePreview = ({
     setDebugOutputIds,
     setUploadNotice,
     setValuesAndClearFailure,
-    sizeFromReference,
+    sizeSource,
     uploadNotice,
     values,
     viewMode,
@@ -152,7 +152,7 @@ export const WorkflowCanvasNodePreview = ({
             onResetParam,
             onSelectOutput: handleSelectOutput,
             onSelectParam: handleSelectParam,
-            onSizeFromReferenceChange,
+            onSizeSourceChange,
           }}
           data={{
             /* 闸门按 entries 判类型：必须与卡片列同一份契约（含作者自定义的口）。 */
@@ -171,7 +171,7 @@ export const WorkflowCanvasNodePreview = ({
             hideSideColumns: effectiveMode === null,
             selectedEntryId: selectedParamId,
             selectedOutputId,
-            sizeFromReference,
+            sizeSource,
           }}
         />
       </>

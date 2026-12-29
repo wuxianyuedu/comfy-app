@@ -67,6 +67,7 @@ function stubController(
     moveInputTo: vi.fn(),
     removeInputs: vi.fn(),
     setInputsRequired: vi.fn(),
+    setSizeSource: vi.fn(),
     addCustomInput: vi.fn(),
     renameCustomInput: vi.fn(),
     isRequired: () => false,
@@ -100,6 +101,30 @@ describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
     expect(screen.getByText("历史（本次会话）")).toBeTruthy();
     expect(screen.getByText("JSON / 导入导出")).toBeTruthy();
     expect(screen.getByRole("button", { name: "撤销" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("契约的尺寸来源设置（sizeSource）", () => {
+  it("候选项只列本契约里存在的图片口，选定后交给 controller.setSizeSource", () => {
+    const setSizeSource = vi.fn();
+    render(
+      <ModeContractEditorView
+        controller={stubController("FLF2VA", { setSizeSource })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    const select = screen.getByRole("combobox", { name: "尺寸来源" });
+    /* FLF2VA 契约里同时有首帧图与尾帧图，没有参考图 → 候选不含参考图那一项。 */
+    expect(screen.getByRole("option", { name: "由首帧图决定" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "由尾帧图决定" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "由首张参考图决定" })).toBeNull();
+    fireEvent.change(select, { target: { value: "first-frame" } });
+    expect(setSizeSource).toHaveBeenCalledWith("first-frame");
+  });
+
+  it("契约里没有图片口时选择器禁用（没有可声明的来源）", () => {
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
+    expect(screen.getByRole("combobox", { name: "尺寸来源" }).hasAttribute("disabled")).toBe(true);
   });
 });
 

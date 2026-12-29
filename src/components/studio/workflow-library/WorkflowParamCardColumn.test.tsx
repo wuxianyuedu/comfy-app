@@ -72,16 +72,16 @@ function wiredFor(list: Array<{ id: string; pins: Array<{ ioKey: string; name: s
 
 describe("WorkflowParamCardColumn", () => {
   it("尺寸卡可声明「使用首张参考图尺寸」：显示开关与来源说明，回调可关闭", async () => {
-    const onSizeFromReferenceChange = vi.fn();
+    const onSizeSourceChange = vi.fn();
     render(
       wrap(
         <WorkflowParamCardColumn
           canWire
           entries={entries}
           io={io}
-          onSizeFromReferenceChange={onSizeFromReferenceChange}
+          onSizeSourceChange={onSizeSourceChange}
           resolved={wiredFor(entries)}
-          sizeFromReference
+          sizeSource="reference-image"
         />,
       ),
     );
@@ -90,7 +90,55 @@ describe("WorkflowParamCardColumn", () => {
     expect(screen.getByText("使用首张参考图尺寸")).toBeTruthy();
     expect(screen.getByText(/尺寸由第一张参考图决定/)).toBeTruthy();
     await userEvent.click(toggle);
-    expect(onSizeFromReferenceChange.mock.calls[0]?.[0]).toBe(false);
+    expect(onSizeSourceChange.mock.calls[0]?.[0]).toBe(false);
+  });
+
+  it("尺寸来源是首帧图时：开关写「使用首帧图尺寸」、脚注说首帧图、关闭回调", async () => {
+    const onSizeSourceChange = vi.fn();
+    render(
+      wrap(
+        <WorkflowParamCardColumn
+          canWire
+          contractEntries={[
+            { id: "prompt", label: "提示词" },
+            { id: "first-frame", label: "首帧" },
+            { id: "size", label: "尺寸" },
+          ]}
+          entries={entries}
+          io={io}
+          onSizeSourceChange={onSizeSourceChange}
+          resolved={wiredFor(entries)}
+          sizeSource="first-frame"
+        />,
+      ),
+    );
+    const toggle = screen.getByRole("switch");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("使用首帧图尺寸")).toBeTruthy();
+    expect(screen.getByText(/尺寸由首帧图决定/)).toBeTruthy();
+    await userEvent.click(toggle);
+    expect(onSizeSourceChange.mock.calls[0]?.[0]).toBe(false);
+  });
+
+  it("契约里只有首帧口时：开关措辞随可用图片口走（写首帧图尺寸）", () => {
+    render(
+      wrap(
+        <WorkflowParamCardColumn
+          canWire
+          contractEntries={[
+            { id: "prompt", label: "提示词" },
+            { id: "first-frame", label: "首帧" },
+            { id: "size", label: "尺寸" },
+          ]}
+          entries={entries}
+          io={io}
+          onSizeSourceChange={vi.fn()}
+          resolved={wiredFor(entries)}
+        />,
+      ),
+    );
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("使用首帧图尺寸")).toBeTruthy();
   });
 
   it("只读消费方不渲染尺寸来源开关", () => {

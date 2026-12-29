@@ -2,6 +2,7 @@
 // ── 「模式契约」编辑器的输入口编辑动作 ────────────────────────────────────
 // 从 useModeContractEditor 拆出：对草稿的 inputs / 自定义口 / 必备口做增删改。
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { sizeSourceAvailableIn } from "~/lib/workflow/workflow-size-source";
 import {
   isContractInputLabelTaken,
   moveContractInput,
@@ -15,6 +16,16 @@ import {
   type ModeContractCustomKind,
   type ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
+
+/** 尺寸来源指着的那张图被删掉时同步清掉声明（不留悬空引用）；没删就不带这一格。 */
+function clearedSizeSourcePatch(
+  inputs: ReadonlyArray<string>,
+  sizeSource: ModeContract["sizeSource"],
+): { sizeSource?: ModeContract["sizeSource"] } {
+  return sizeSource !== undefined && !sizeSourceAvailableIn(inputs, sizeSource)
+    ? { sizeSource: undefined }
+    : {};
+}
 
 export function useModeContractDraftInputs(args: {
   draft: ModeContract | null;
@@ -54,6 +65,7 @@ export function useModeContractDraftInputs(args: {
             : {}),
           /* 口都没了，它的「必备」也跟着消失 —— 否则判据永远为真。 */
           required: requiredInputsFor({ inputs, required: prev.required }),
+          ...clearedSizeSourcePatch(inputs, prev.sizeSource),
         };
       });
       setSaved(false);
@@ -98,6 +110,7 @@ export function useModeContractDraftInputs(args: {
             ? { customInputs: prev.customInputs.filter((def) => !selected.has(def.id)) }
             : {}),
           required: requiredInputsFor({ inputs, required: prev.required }),
+          ...clearedSizeSourcePatch(inputs, prev.sizeSource),
         };
       });
       setSaved(false);

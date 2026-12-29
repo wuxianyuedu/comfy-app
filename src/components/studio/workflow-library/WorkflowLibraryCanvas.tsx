@@ -18,6 +18,7 @@ import "@xyflow/react/dist/style.css";
 import { useElementBox } from "~/components/ui/use-element-box";
 import type { ElementBox } from "~/lib/dom-rect";
 
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
@@ -63,7 +64,7 @@ export type WorkflowLibraryCanvasProps = {
     onSelectOutput: (ioKey: string | null) => void;
     onSelectParam: (entryId: string | null) => void;
     /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`）。只读消费方不传。 */
-    onSizeFromReferenceChange?: (enabled: boolean) => void;
+    onSizeSourceChange?: (enabled: boolean) => void;
   };
   /** 数据面：模式契约、三列卡片派生、宿主卡片内容与 IO 表。 */
   data: {
@@ -90,8 +91,8 @@ export type WorkflowLibraryCanvasProps = {
     hideSideColumns?: boolean;
     selectedEntryId: string | null;
     selectedOutputId: string | null;
-    /** 尺寸来源 = 第一张参考图（编辑对外参数页签的开关）。 */
-    sizeFromReference?: boolean;
+    /** 生效的尺寸来源（编辑对外参数页签的开关；null = 尺寸由外部传入）。 */
+    sizeSource?: SizeSource | null;
   };
 };
 
@@ -152,7 +153,7 @@ const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanv
     hideSideColumns = false,
     selectedEntryId,
     selectedOutputId,
-    sizeFromReference = false,
+    sizeSource = null,
   } = view;
   const {
     onConnect,
@@ -162,7 +163,7 @@ const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanv
     onResetParam,
     onSelectOutput,
     onSelectParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
   } = actions;
   /* 画布容器：量它才知道「铺满」要铺到哪儿（ISSUE #596）。 */
   const containerRef = useRef<HTMLDivElement>(null);
@@ -195,12 +196,12 @@ const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanv
     onResetParam,
     onSelectOutput,
     onSelectParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     paramCards,
     selectedEntryId,
     selectedOutputId,
-    sizeFromReference,
+    sizeSource,
   });
   const flow = useLibraryWireFlow({
     io,
