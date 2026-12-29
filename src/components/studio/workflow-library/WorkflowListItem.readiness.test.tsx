@@ -90,6 +90,10 @@ describe("列表行就绪徽标（模型未配置不给 ✓）", () => {
   it("对外参数与模型都配好 ⇒ ✓，悬停提示说两项都配好了", async () => {
     renderList([row({ name: "image_z_image_int8_t2i", ...readyT2i(), modelTags: ["z-image"] })]);
 
+    /* 不再出现整句「对外参数已配置 / 未配置」——它曾与名称争夺同一行宽度。 */
+    expect(screen.queryByText("对外参数未配置")).toBeNull();
+    expect(screen.queryByText("对外参数已配置")).toBeNull();
+
     const user = userEvent.setup();
     await user.hover(screen.getByText("✓"));
     const tip = await screen.findByText(/对外参数已配置/);
