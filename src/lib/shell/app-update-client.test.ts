@@ -25,11 +25,15 @@ describe("checkAppUpdate", () => {
     const res = await checkAppUpdate();
     expect(res.ok).toBe(false);
     expect(res.available).toBe(false);
+    expect(res.currentVersion).toBeNull();
   });
 
   it("无更新时返回 ok 且 available=false", async () => {
     withShell(true);
     vi.stubGlobal("__tauri_plugin_updater_mock__", true);
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockResolvedValue("0.2.4"),
+    }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({
       check: vi.fn().mockResolvedValue(null),
     }));
@@ -37,11 +41,15 @@ describe("checkAppUpdate", () => {
     const res = await mod.checkAppUpdate();
     expect(res.ok).toBe(true);
     expect(res.available).toBe(false);
+    expect(res.currentVersion).toBe("0.2.4");
     expect(res.detail).toContain("最新");
   });
 
   it("发现更新时返回版本信息", async () => {
     withShell(true);
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockResolvedValue("0.2.4"),
+    }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({
       check: vi.fn().mockResolvedValue({
         version: "1.2.0",
@@ -53,23 +61,47 @@ describe("checkAppUpdate", () => {
     const mod = await import("./app-update-client");
     const res = await mod.checkAppUpdate();
     expect(res.available).toBe(true);
+    expect(res.currentVersion).toBe("1.0.0");
     expect(res.update?.version).toBe("1.2.0");
     expect(res.update?.currentVersion).toBe("1.0.0");
   });
 
+  it("本机版本读取失败时不影响更新检测结果", async () => {
+    withShell(true);
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockRejectedValue(new Error("version unavailable")),
+    }));
+    vi.doMock("@tauri-apps/plugin-updater", () => ({
+      check: vi.fn().mockResolvedValue(null),
+    }));
+    const mod = await import("./app-update-client");
+    const res = await mod.checkAppUpdate();
+    expect(res.ok).toBe(true);
+    expect(res.available).toBe(false);
+    expect(res.currentVersion).toBeNull();
+    expect(res.detail).toContain("最新");
+  });
+
   it("插件抛错时返回可读失败信息", async () => {
     withShell(true);
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockResolvedValue("0.2.4"),
+    }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({
       check: vi.fn().mockRejectedValue(new Error("pubkey required")),
     }));
     const mod = await import("./app-update-client");
     const res = await mod.checkAppUpdate();
     expect(res.ok).toBe(false);
+    expect(res.currentVersion).toBe("0.2.4");
     expect(res.detail).toContain("pubkey required");
   });
 
   it("端点为空（updater 插件报 EmptyEndpoints）时提示更新通道未配置，不冒充已是最新", async () => {
     withShell(true);
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockResolvedValue("0.2.4"),
+    }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({
       check: vi.fn().mockRejectedValue(new Error("Updater does not have any endpoints set.")),
     }));
@@ -77,6 +109,7 @@ describe("checkAppUpdate", () => {
     const res = await mod.checkAppUpdate();
     expect(res.ok).toBe(false);
     expect(res.available).toBe(false);
+    expect(res.currentVersion).toBe("0.2.4");
     expect(res.detail).toContain("更新通道未配置");
     expect(res.detail).not.toContain("最新");
   });
