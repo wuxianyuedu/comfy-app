@@ -223,7 +223,7 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
         indent,
         selected
           ? "border-primary/40 from-primary/15 to-accent/10 bg-linear-to-br"
-          : "bg-subtle hover:border-border hover:bg-subtle border-transparent",
+          : "bg-subtle hover:border-border hover:bg-subtle-hover border-transparent",
       )}
       onClick={onClick}
       onKeyDown={
