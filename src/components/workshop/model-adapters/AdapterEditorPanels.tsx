@@ -222,6 +222,11 @@ export const AdapterCard = ({
               row={row}
             />
           ))}
+          {adapter.inputs.length === 0 && (
+            <p className="text-destructive text-2xs">
+              每个模式至少保留一条输入映射；不需要该模式请在左栏删除模式。
+            </p>
+          )}
           <SelectChip
             className="self-start px-2.5 py-1 text-xs"
             disabled={availableInputTypes.length === 0}
