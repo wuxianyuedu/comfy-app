@@ -19,6 +19,7 @@ type PendingAction = { kind: "switch"; name: string } | { kind: "reset" } | null
 type ModelAdapterOverlaysProps = {
   activeModeSetter: (m: string | null) => void;
   availableModes: Array<{ code: string; label: string }>;
+  cachedDirtyModels: (models: Array<string>) => Array<string>;
   cancelPending: () => void;
   candidates: Array<{ name: string }>;
   copyBusy: boolean;
@@ -27,11 +28,13 @@ type ModelAdapterOverlaysProps = {
   copyTargetModels: Array<string>;
   copyTargetModes: Array<string>;
   current: RemoteModeAdapter | null;
+  dirty: boolean;
   discardPending: () => void;
   draft: Array<RemoteModeAdapter>;
   importDiff: ImportDiff | null;
   importError: string | null;
   importOpen: boolean;
+  invalidateAdapters: (models: Array<string>) => Promise<void>;
   officialDiff: { added: Array<string>; changed: Array<string>; removed: Array<string> };
   officialSaving: boolean;
   pendingAction: PendingAction;
@@ -303,6 +306,7 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
     />
     <CopyAdapterDialog
       availableModes={props.availableModes}
+      cachedDirtyModels={props.cachedDirtyModels}
       candidates={props.candidates}
       copyBusy={props.copyBusy}
       copyOpen={props.copyOpen}
@@ -310,6 +314,8 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
       copyTargetModels={props.copyTargetModels}
       copyTargetModes={props.copyTargetModes}
       current={props.current}
+      dirty={props.dirty}
+      invalidateAdapters={props.invalidateAdapters}
       selectedModel={props.selectedModel}
       setCopyBusy={props.setCopyBusy}
       setCopyOpen={props.setCopyOpen}

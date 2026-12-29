@@ -204,6 +204,44 @@ export function useModelAdaptersState() {
     [draft, baseline],
   );
 
+  /** 复制到其他模型后：清掉目标模型的草稿/基线缓存，并失效详情与概览查询。 */
+  const invalidateAdapters = useCallback(
+    async (models: Array<string>): Promise<void> => {
+      for (const model of models) {
+        draftCacheRef.current.delete(model);
+        baselineCacheRef.current.delete(model);
+      }
+      await queryClient.invalidateQueries({
+        queryKey: trpc.llm.workshopAdaptersSummary.queryKey(),
+      });
+      await Promise.all(
+        models.map((model) =>
+          queryClient.invalidateQueries({
+            queryKey: trpc.llm.workshopAdaptersGet.queryKey({ name: model }),
+          }),
+        ),
+      );
+    },
+    [queryClient, trpc],
+  );
+
+  /** 本页缓存里有未保存改动的模型（复制到其他模型时提示覆盖风险）。 */
+  const cachedDirtyModels = useCallback((models: Array<string>): Array<string> => {
+    const dirtyModels: Array<string> = [];
+    for (const model of models) {
+      const cachedDraft = draftCacheRef.current.get(model);
+      const cachedBaseline = baselineCacheRef.current.get(model);
+      if (
+        cachedDraft !== undefined &&
+        cachedBaseline !== undefined &&
+        JSON.stringify(cachedDraft) !== JSON.stringify(cachedBaseline)
+      ) {
+        dirtyModels.push(model);
+      }
+    }
+    return dirtyModels;
+  }, []);
+
   /** 编辑草稿：更新缓存并清掉旧的成功消息。 */
   const setDraft = useCallback<React.Dispatch<React.SetStateAction<Array<RemoteModeAdapter>>>>(
     (next) => {
@@ -225,11 +263,13 @@ export function useModelAdaptersState() {
     adaptersQ,
     baseline,
     baselineCacheRef,
+    cachedDirtyModels,
     candidates,
     dirty,
     draft,
     draftCacheRef,
     error: configQ.isError ? errorText(configQ.error, "远端模型配置读取失败") : null,
+    invalidateAdapters,
     loading: configQ.isLoading,
     message,
     modeContracts,

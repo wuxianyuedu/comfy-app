@@ -34,6 +34,8 @@ export type ModelAdaptersController = {
   adaptersLoading: boolean;
   /** 给选中模型追加一个模式的适配器草稿（预填该模式的默认输入清单）。 */
   addMode: (mode: string) => void;
+  /** 本页缓存里有未保存改动的模型（跨模型复制覆盖提示用）。 */
+  cachedDirtyModels: (models: Array<string>) => Array<string>;
   /** 取消待确认动作（#5761）。 */
   cancelPending: () => void;
   /** 可配置适配器的远端模型（kind=image / video）。 */
@@ -46,6 +48,8 @@ export type ModelAdaptersController = {
   draft: Array<RemoteModeAdapter>;
   /** 远端模型配置读取失败的可读原因（#6096：读失败 ≠ 你还没有远端模型）。null = 没失败。 */
   error: string | null;
+  /** 跨模型复制后清目标缓存并失效目标详情 / 概览查询。 */
+  invalidateAdapters: (models: Array<string>) => Promise<void>;
   loading: boolean;
   message: { kind: "ok" | "err"; retry?: "save" | "saveOfficial"; text: string } | null;
   /** 模式契约注册表（每种模式的统一输入）。 */
@@ -86,11 +90,13 @@ export function useModelAdapters(): ModelAdaptersController {
     adaptersLoading: state.adaptersLoading,
     addMode: actions.addMode,
     cancelPending: actions.cancelPending,
+    cachedDirtyModels: state.cachedDirtyModels,
     candidates: state.candidates,
     dirty: state.dirty,
     discardPending: actions.discardPending,
     draft: state.draft,
     error: state.error,
+    invalidateAdapters: state.invalidateAdapters,
     loading: state.loading,
     message: state.message,
     modeContracts: state.modeContracts,
