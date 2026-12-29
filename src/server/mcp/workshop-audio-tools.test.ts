@@ -20,6 +20,7 @@ const deps = vi.hoisted(() => {
         Promise.resolve({
           bgmTracks: ["bgm-main.mp3"],
           ttsWorkflows: [{ id: "wf-tts", name: "配音工作流", taskType: "TTS" }],
+          voiceCatalog: [{ id: "v-enum", name: "播音女声", workflowIds: ["wf-tts"] }],
         }),
       ),
       renderShotImage: vi.fn(),
@@ -133,6 +134,9 @@ describe("工坊音频 MCP 工具", () => {
     const body = payloadOf(result);
     expect(body.ttsWorkflows).toEqual([{ id: "wf-tts", name: "配音工作流", taskType: "TTS" }]);
     expect(body.bgmTracks).toEqual(["bgm-main.mp3"]);
+    expect(body.voiceCatalog).toEqual([
+      { id: "v-enum", name: "播音女声", workflowIds: ["wf-tts"] },
+    ]);
     expect(body.voices).toEqual(["v-new", "v-shot"]);
     expect(body.characters).toEqual([expect.objectContaining({ id: "c1", voiceId: "v-new" })]);
   });

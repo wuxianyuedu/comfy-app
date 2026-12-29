@@ -113,6 +113,55 @@ describe("工坊音频执行器：listVoices", () => {
     expect(deps.templateRepo.listByUser).toHaveBeenCalledWith("u2");
     expect(catalog.ttsWorkflows.map((wf) => wf.id)).toEqual(["wf-2"]);
   });
+
+  it("汇总 TTS 工作流 IO 里的音色枚举成 voiceCatalog，同 id 合并来源工作流", async () => {
+    deps.templateRepo.listByUser.mockResolvedValue([
+      {
+        enabled: true,
+        id: "wf-1",
+        name: "配音工作流",
+        taskType: "TTS",
+        workflowIO: {
+          voice: {
+            defaultValue: "女声A",
+            direction: "input",
+            kind: "widget",
+            name: "voice",
+            nodeId: "1",
+            options: ["女声A", "男声B"],
+          },
+        },
+      },
+      {
+        enabled: true,
+        id: "wf-2",
+        name: "Speech",
+        taskType: "audio",
+        workflowIO: {
+          timbre: {
+            direction: "input",
+            kind: "widget",
+            name: "timbre",
+            nodeId: "2",
+            options: ["女声A", "少年音"],
+          },
+        },
+      },
+    ]);
+    const media = createAudioMediaMethods(owner);
+    const catalog = await media.listVoices({ sessionId: "sess_1" });
+    expect(catalog.voiceCatalog).toEqual([
+      { id: "女声A", name: "女声A", workflowIds: ["wf-1", "wf-2"] },
+      { id: "男声B", name: "男声B", workflowIds: ["wf-1"] },
+      { id: "少年音", name: "少年音", workflowIds: ["wf-2"] },
+    ]);
+  });
+
+  it("工作流目录读取失败时如实抛错，不再回落空数组", async () => {
+    deps.templateRepo.listByUser.mockRejectedValueOnce(new Error("db locked"));
+    const media = createAudioMediaMethods(owner);
+    await expect(media.listVoices({ sessionId: "sess_1" })).rejects.toThrow("db locked");
+  });
 });
 
 describe("工坊音频执行器：synthesizeShotAudio", () => {
