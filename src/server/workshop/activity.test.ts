@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 import { auditLog } from "../db/schema-llm";
 import { workshopSession } from "../db/schema";
-import { getWorkshopActivity } from "./activity";
+import { getWorkshopActivity, summarizeAuditChanges } from "./activity";
 import { workshopDb } from "./db";
 import * as orchestrator from "./orchestrator";
 import * as repo from "./repository";
@@ -92,6 +92,112 @@ describe("workshop_get_activity 变更活动流", () => {
     const recent = await getWorkshopActivity({ sessionId, since });
     expect(recent.items.some((item) => item.actor === "agent:alpha")).toBe(false);
     expect(recent.items.some((item) => item.actor === "agent:beta")).toBe(true);
+  });
+
+  it("summarizeAuditChanges 覆盖标量 / 数组 / 镜头增删改与畸形 JSON", () => {
+    expect(summarizeAuditChanges(null, null)).toEqual([]);
+    expect(summarizeAuditChanges("{bad", JSON.stringify({ title: "新" }))).toEqual([
+      expect.objectContaining({ field: "title", after: "新" }),
+    ]);
+
+    const before = JSON.stringify({
+      arr: [1, 2],
+      count: 1,
+      flag: true,
+      nil: null,
+      output: { ratio: "16:9" },
+      shots: [
+        { id: "s1", prompt: "旧", description: "原", n: 1 },
+        { id: "s2", prompt: "删除" },
+      ],
+      title: "旧",
+    });
+    const after = JSON.stringify({
+      added: "新增",
+      arr: [1, 2, 3],
+      count: 2,
+      flag: false,
+      nil: "值",
+      output: { ratio: "9:16" },
+      shots: [
+        { id: "s1", prompt: "新", description: "改", n: 2 },
+        { id: "s3", prompt: "新增镜头" },
+      ],
+      title: "新",
+    });
+    const changes = summarizeAuditChanges(before, after);
+    expect(changes.some((change) => change.field === "shots:s1.prompt")).toBe(true);
+    expect(changes.some((change) => change.field === "shots:s2")).toBe(true);
+    expect(changes.some((change) => change.field === "shots:s3")).toBe(true);
+    expect(changes.some((change) => change.field === "added")).toBe(true);
+    expect(changes.some((change) => change.before === "null")).toBe(true);
+    expect(changes.some((change) => change.after === "[3 项]")).toBe(true);
+
+    const badArray = summarizeAuditChanges(
+      JSON.stringify({ shots: "旧形状" }),
+      JSON.stringify({ shots: "新形状" }),
+    );
+    expect(badArray).toHaveLength(1);
+    expect(badArray[0]?.field).toBe("shots");
+  });
+
+  it("缺 action / actor 的旧行按事件与 userId 回落，并校验入参", async () => {
+    const { projectId, sessionId } = await seededProject();
+    await workshopDb.insert(auditLog).values([
+      {
+        event: "record_created",
+        userId: "user-fallback",
+        ip: "unknown",
+        meta: null,
+        actorId: null,
+        action: null,
+        objectType: null,
+        objectId: null,
+        projectId,
+        before: null,
+        after: null,
+        createdAt: new Date(Date.now() - 1000),
+      },
+      {
+        event: "custom_event",
+        userId: null,
+        ip: "unknown",
+        meta: null,
+        actorId: null,
+        action: null,
+        objectType: null,
+        objectId: null,
+        projectId,
+        before: null,
+        after: null,
+        createdAt: new Date(Date.now() - 2000),
+      },
+    ]);
+    const result = await getWorkshopActivity({
+      projectId,
+      since: Date.now() - 5000,
+      before: Date.now() + 1000,
+    });
+    const fallback = result.items.find((item) => item.action === "create");
+    expect(fallback?.actor).toBe("user-fallback");
+    expect(fallback?.objectType).toBe("project");
+    const unknown = result.items.find((item) => item.action === "custom_event");
+    expect(unknown?.actor).toBe("unknown");
+
+    await expect(getWorkshopActivity({})).rejects.toThrow(/sessionId 或 projectId/);
+    await expect(getWorkshopActivity({ sessionId: "sess-missing" })).rejects.toThrow(/不存在/);
+    await expect(getWorkshopActivity({ projectId, since: "not-a-time" })).rejects.toThrow(/since/);
+    await expect(getWorkshopActivity({ projectId, before: "not-a-time" })).rejects.toThrow(
+      /before/,
+    );
+
+    await workshopDb
+      .update(workshopSession)
+      .set({ projectId: null })
+      .where(eq(workshopSession.id, sessionId));
+    const unbound = await getWorkshopActivity({ sessionId });
+    expect(unbound.projectId).toBeNull();
+    expect(unbound.items).toEqual([]);
   });
 
   it("before / limit 游标分页并给出 activeActors 在场读数", async () => {
