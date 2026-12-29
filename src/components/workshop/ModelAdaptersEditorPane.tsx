@@ -5,7 +5,7 @@ import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import type { useTRPCClient } from "~/trpc/react";
 import type { useModelAdapters } from "./hooks/use-model-adapters";
-import { ModelAdaptersMessageBlock } from "./ModelAdaptersViewSections";
+import { ModelAdaptersMessageBlock } from "./ModelAdaptersMessageBlock";
 import { ModelAdaptersArchiveErrorState } from "./ModelAdaptersViewParts";
 import { AdapterCard } from "./model-adapters/AdapterEditorPanels";
 import { ModelAdapterActionBar } from "./model-adapters/AdapterViewChrome";
@@ -37,6 +37,7 @@ type ModelAdaptersEditorPaneProps = {
   messageRef: RefObject<HTMLDivElement | null>;
   modeContracts: ReturnType<typeof useModelAdapters>["modeContracts"];
   retry: () => void;
+  saveOfficial: () => Promise<void>;
   trpcClient: ReturnType<typeof useTRPCClient>;
   updateAdapter: (mode: string, updater: (adapter: RemoteModeAdapter) => RemoteModeAdapter) => void;
 };
@@ -49,6 +50,7 @@ export const ModelAdaptersEditorPane = ({
   messageRef,
   modeContracts,
   retry,
+  saveOfficial,
   trpcClient,
   updateAdapter,
 }: ModelAdaptersEditorPaneProps) => {
@@ -110,7 +112,12 @@ export const ModelAdaptersEditorPane = ({
         <ModelAdaptersArchiveErrorState error={adaptersError} onRetry={retry} />
       )}
 
-      <ModelAdaptersMessageBlock message={message} messageRef={messageRef} save={save} />
+      <ModelAdaptersMessageBlock
+        message={message}
+        messageRef={messageRef}
+        save={save}
+        saveOfficial={saveOfficial}
+      />
 
       <ModelAdapterActionBar
         blocked={blocked}

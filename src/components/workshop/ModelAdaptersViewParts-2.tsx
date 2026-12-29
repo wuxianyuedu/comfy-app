@@ -144,6 +144,7 @@ export const ModelAdaptersView = () => {
                 messageRef={messageRef}
                 modeContracts={modeContracts}
                 retry={retry}
+                saveOfficial={saveOfficial}
                 trpcClient={trpcClient}
                 updateAdapter={updateAdapter}
               />
