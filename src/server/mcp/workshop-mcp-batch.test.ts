@@ -225,20 +225,19 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    expect(media.renderShotVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sessionId: "sess_1",
-        shotId: "s1",
-        channel: "comfyui",
-        duration: 5,
-        seed: 42,
-        continuityFromShotId: "s0",
-        useLipSync: true,
-        frames: 81,
-        fps: 16,
-        size: expect.objectContaining({ ratio: expect.stringContaining("16:9") }) as unknown,
-      }),
-    );
+    const call = vi.mocked(media.renderShotVideo).mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(call).toMatchObject({
+      sessionId: "sess_1",
+      shotId: "s1",
+      channel: "comfyui",
+      duration: 5,
+      seed: 42,
+      continuityFromShotId: "s0",
+      useLipSync: true,
+      frames: 81,
+      fps: 16,
+    });
+    expect((call.size as { ratio?: string } | undefined)?.ratio).toContain("16:9");
   });
 
   it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
