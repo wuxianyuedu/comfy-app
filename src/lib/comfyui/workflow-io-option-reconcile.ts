@@ -6,8 +6,8 @@ function optionRatio(label: string): number | null {
   if (!m) {
     return null;
   }
-  const w = Number(m.groups?.width);
-  const h = Number(m.groups?.height);
+  const w = Number(m.groups?.["width"]);
+  const h = Number(m.groups?.["height"]);
   if (!Number.isFinite(w) || !Number.isFinite(h) || h === 0) {
     return null;
   }

@@ -139,10 +139,10 @@ export function normalizeFilmOutputSpec(raw: unknown): FilmOutputSpec {
     return { ...DEFAULT_FILM_OUTPUT_SPEC };
   }
   return {
-    clarity: normalizeClarity(rec.clarity),
-    fps: normalizeFps(rec.fps),
-    ratio: normalizeRatio(rec.ratio),
-    ...(rec.upscaleToTarget === true ? { upscaleToTarget: true } : {}),
+    clarity: normalizeClarity(rec["clarity"]),
+    fps: normalizeFps(rec["fps"]),
+    ratio: normalizeRatio(rec["ratio"]),
+    ...(rec["upscaleToTarget"] === true ? { upscaleToTarget: true } : {}),
   };
 }
 
@@ -169,14 +169,14 @@ export function resolveFilmSizeSpec(raw: unknown): SizeSpec {
   if (rec === null) {
     return toSizeSpec(raw);
   }
-  const ratio = textOf(rec.ratio) === "" ? DEFAULT_FILM_OUTPUT_SPEC.ratio : rec.ratio;
-  const clarity = textOf(rec.clarity) === "" ? DEFAULT_FILM_OUTPUT_SPEC.clarity : rec.clarity;
+  const ratio = textOf(rec["ratio"]) === "" ? DEFAULT_FILM_OUTPUT_SPEC.ratio : rec["ratio"];
+  const clarity = textOf(rec["clarity"]) === "" ? DEFAULT_FILM_OUTPUT_SPEC.clarity : rec["clarity"];
   const clarityText = textOf(clarity);
   if (CLARITY_ALIASES[clarityText.toLowerCase()] === undefined && isClarityLabel(clarityText)) {
     return toSizeSpec({
       ratio,
       clarity: clarityText,
-      multiple: typeof rec.multiple === "number" ? rec.multiple : 64,
+      multiple: typeof rec["multiple"] === "number" ? rec["multiple"] : 64,
     });
   }
   return filmOutputToSizeSpec({ clarity, fps: DEFAULT_FILM_OUTPUT_SPEC.fps, ratio });

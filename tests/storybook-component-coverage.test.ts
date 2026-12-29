@@ -6,9 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
-
 import {
   NO_STORY_REASON,
   collectStories,
@@ -24,7 +22,9 @@ const BASELINE_PATH = join(ROOT, "scripts", "gates", ".storybook-coverage-baseli
 /** 基线形状守卫（B5 清账）：两个读数都必须是数，缺了就没法比棘轮。 */
 function isBaseline(value: unknown): value is { covered: number; uiSurfaces: number } {
   return (
-    isRecord(value) && typeof value.covered === "number" && typeof value.uiSurfaces === "number"
+    isRecord(value) &&
+    typeof value["covered"] === "number" &&
+    typeof value["uiSurfaces"] === "number"
   );
 }
 

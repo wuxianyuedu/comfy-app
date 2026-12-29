@@ -43,7 +43,7 @@ const HEADING_RE = /^#{1,6}\s+(?<text>.+)$/;
 /** 标题 → 节键：编号标题取编号（`### 12.18 …` → `12.18`），无编号取标题全文。 */
 function sectionKey(/** @type {string} */ headingText) {
   const m = /^§?(?<num>\d+(?:\.\d+)*)/.exec(headingText.trim());
-  return m?.groups?.num ?? headingText.trim();
+  return m?.groups?.["num"] ?? headingText.trim();
 }
 
 /**
@@ -58,7 +58,7 @@ function extractClauses(doc, text) {
     const line = lines[i] ?? "";
     const head = HEADING_RE.exec(line);
     if (head) {
-      section = sectionKey(head.groups?.text ?? "");
+      section = sectionKey(head.groups?.["text"] ?? "");
       continue;
     }
     const m = CLAUSE_HEAD_RE.exec(line);
@@ -71,7 +71,7 @@ function extractClauses(doc, text) {
       para.push(lines[j] ?? "");
       j += 1;
     }
-    out.push({ doc, section, line: i + 1, kind: m.groups?.kind ?? "", text: para.join("\n") });
+    out.push({ doc, section, line: i + 1, kind: m.groups?.["kind"] ?? "", text: para.join("\n") });
     i = j - 1;
   }
   return out;

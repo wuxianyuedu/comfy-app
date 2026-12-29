@@ -31,7 +31,7 @@ export const STREAM_CHILD_TIMEOUT_MS = 600_000;
 export function createStreamChildGuard(opts: {
   label: string;
   onGiveUp: (reason: string) => void;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   timeoutMs?: number;
 }): {
   killNow: (why: string) => void;

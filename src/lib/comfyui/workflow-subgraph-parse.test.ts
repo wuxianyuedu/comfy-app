@@ -186,9 +186,9 @@ describe("buildSubgraphGraph — seed 后无哨兵槽的 widget 配对（ISSUE #
     const { linkById } = parseSubgraphLinks(sub);
     const { rawInputsById } = buildSubgraphGraph(sub, linkById);
     const byName = valueByName(rawInputsById["105"]!);
-    expect(byName.noise_seed).toBe(757_358_688_076_805);
-    expect(byName.unet_name).toBe("unet.safetensors");
-    expect(byName.clip_name).toBe("clip.safetensors");
+    expect(byName["noise_seed"]).toBe(757_358_688_076_805);
+    expect(byName["unet_name"]).toBe("unet.safetensors");
+    expect(byName["clip_name"]).toBe("clip.safetensors");
   });
 
   it("widgets_values 带哨兵槽时仍按含哨兵顺序配对（回归对照）", () => {
@@ -198,9 +198,9 @@ describe("buildSubgraphGraph — seed 后无哨兵槽的 widget 配对（ISSUE #
     const { linkById } = parseSubgraphLinks(sub);
     const { rawInputsById } = buildSubgraphGraph(sub, linkById);
     const byName = valueByName(rawInputsById["105"]!);
-    expect(byName.noise_seed).toBe(757_358_688_076_805);
-    expect(byName.unet_name).toBe("unet.safetensors");
-    expect(byName.clip_name).toBe("clip.safetensors");
+    expect(byName["noise_seed"]).toBe(757_358_688_076_805);
+    expect(byName["unet_name"]).toBe("unet.safetensors");
+    expect(byName["clip_name"]).toBe("clip.safetensors");
   });
 });
 
@@ -435,7 +435,7 @@ describe("buildBoundaryLinks — 暴露口的槽位名必须是画布上真实�
       boundarySlotsByNode(boundaryLinkInfoById),
     );
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    expect(sg.graph["5277"]?.inputs?.seed).toBe(123);
+    expect(sg.graph["5277"]?.inputs?.["seed"]).toBe(123);
   });
 
   it("被丢掉的边界连线会点名上报（不是静默跳过）", () => {

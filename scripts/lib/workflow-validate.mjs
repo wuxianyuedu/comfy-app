@@ -73,7 +73,7 @@ export function checkRawShape(parsed) {
     );
     return { raw: null, issues };
   }
-  const nodes = parsed.nodes;
+  const nodes = parsed["nodes"];
   if (!Array.isArray(nodes) || nodes.length === 0) {
     issues.push(
       issue(
@@ -89,7 +89,7 @@ export function checkRawShape(parsed) {
       issues.push(issue("error", "NODE_NOT_OBJECT", `nodes[${i}] 不是对象。`));
       return;
     }
-    if (typeof node.type !== "string" || node.type.trim() === "") {
+    if (typeof node["type"] !== "string" || node["type"].trim() === "") {
       issues.push(issue("error", "NODE_TYPE_MISSING", `nodes[${i}] 缺少非空 type（节点类名）。`));
     }
   });
@@ -117,7 +117,7 @@ export function checkGraphIntegrity(raw) {
           return { src: idOf(link[1]), dst: idOf(link[3]) };
         }
         if (isPlainRecord(link)) {
-          return { src: idOf(link.origin_id), dst: idOf(link.target_id) };
+          return { src: idOf(link["origin_id"]), dst: idOf(link["target_id"]) };
         }
         return null;
       };
@@ -142,13 +142,13 @@ export function checkGraphIntegrity(raw) {
     });
   };
 
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes : [];
+  const nodes = Array.isArray(raw["nodes"]) ? raw["nodes"] : [];
   const ids = new Set();
   for (const node of nodes) {
     if (!isPlainRecord(node)) {
       continue;
     }
-    const id = idOf(node.id);
+    const id = idOf(node["id"]);
     if (id === "") {
       issues.push(issue("warning", "NODE_ID_MISSING", "有节点缺少 id，无法参与连线校验。"));
       continue;
@@ -159,11 +159,11 @@ export function checkGraphIntegrity(raw) {
     ids.add(id);
   }
 
-  if (Array.isArray(raw.links)) {
-    scanLinks(raw.links, "顶层", ids);
+  if (Array.isArray(raw["links"])) {
+    scanLinks(raw["links"], "顶层", ids);
   }
-  const defs = raw.definitions;
-  const subs = isPlainRecord(defs) ? defs.subgraphs : undefined;
+  const defs = raw["definitions"];
+  const subs = isPlainRecord(defs) ? defs["subgraphs"] : undefined;
   const subList = Array.isArray(subs) ? subs : isPlainRecord(subs) ? Object.values(subs) : [];
   subList.forEach((sub, si) => {
     if (!isPlainRecord(sub)) {
@@ -174,21 +174,21 @@ export function checkGraphIntegrity(raw) {
      * 不在 sub.nodes 里但**是合法连接点**，必须一并计入 —— 否则在用固件的
      * 13 条连线会被误判成悬空（ISSUE #5411 自测当场抓到）。 */
     const subIds = new Set(
-      (Array.isArray(sub.nodes) ? sub.nodes : [])
+      (Array.isArray(sub["nodes"]) ? sub["nodes"] : [])
         .filter(isPlainRecord)
-        .map((n) => idOf(n.id))
+        .map((n) => idOf(n["id"]))
         .filter(Boolean),
     );
-    for (const edge of [sub.inputNode, sub.outputNode]) {
+    for (const edge of [sub["inputNode"], sub["outputNode"]]) {
       if (isPlainRecord(edge)) {
-        const edgeId = idOf(edge.id);
+        const edgeId = idOf(edge["id"]);
         if (edgeId) {
           subIds.add(edgeId);
         }
       }
     }
-    if (Array.isArray(sub.links)) {
-      scanLinks(sub.links, `子图 ${si}`, subIds);
+    if (Array.isArray(sub["links"])) {
+      scanLinks(sub["links"], `子图 ${si}`, subIds);
     }
   });
   return issues;
@@ -204,12 +204,12 @@ export function checkGraphIntegrity(raw) {
 export function checkSeedMetadata(raw) {
   /** @type {Issue[]} */
   const issues = [];
-  const modesRaw = raw.modes;
+  const modesRaw = raw["modes"];
   const modes = Array.isArray(modesRaw) ? modesRaw.filter((v) => typeof v === "string") : [];
   if (modesRaw !== undefined && modes.length === 0) {
     issues.push(issue("error", "MODES_EMPTY", "modes 声明为空（或没有字符串模式码）。"));
   }
-  const defaultMode = raw.defaultMode;
+  const defaultMode = raw["defaultMode"];
   if (
     typeof defaultMode === "string" &&
     defaultMode !== "" &&
@@ -221,12 +221,12 @@ export function checkSeedMetadata(raw) {
     );
   }
 
-  const io = raw.workflowIO;
+  const io = raw["workflowIO"];
   const ioKeys = isPlainRecord(io) ? new Set(Object.keys(io)) : new Set();
-  const paramMap = raw.paramMap;
+  const paramMap = raw["paramMap"];
   let resolved = 0;
-  if (isPlainRecord(paramMap) && isPlainRecord(paramMap.source)) {
-    for (const [key, value] of Object.entries(paramMap.source)) {
+  if (isPlainRecord(paramMap) && isPlainRecord(paramMap["source"])) {
+    for (const [key, value] of Object.entries(paramMap["source"])) {
       if (!key.startsWith("mode:") || !isPlainRecord(value)) {
         continue;
       }
@@ -262,8 +262,8 @@ export function validateWorkflow(parsed) {
    *   · 纯 RAW 原件（用户从 ComfyUI 导出）：nodes/links 在顶层；
    *   · 本仓 seed 固件：nodes/links 在 rawJson 里，modes/paramMap 在顶层。
    * 有 rawJson 时以它为结构层对象，元数据层仍读外层（含 seed 键）。 */
-  const hasSeedWrapper = isPlainRecord(parsed) && isPlainRecord(parsed.rawJson);
-  const shapeInput = hasSeedWrapper ? parsed.rawJson : parsed;
+  const hasSeedWrapper = isPlainRecord(parsed) && isPlainRecord(parsed["rawJson"]);
+  const shapeInput = hasSeedWrapper ? parsed["rawJson"] : parsed;
   const { raw, issues: shapeIssues } = checkRawShape(shapeInput);
   /** @type {Issue[]} */
   const issues = [...shapeIssues];
@@ -272,9 +272,9 @@ export function validateWorkflow(parsed) {
   if (!raw) {
     return { issues, stats };
   }
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes : [];
+  const nodes = Array.isArray(raw["nodes"]) ? raw["nodes"] : [];
   stats.nodeCount = nodes.length;
-  stats.linkCount = Array.isArray(raw.links) ? raw.links.length : 0;
+  stats.linkCount = Array.isArray(raw["links"]) ? raw["links"].length : 0;
   if (shapeIssues.some((i) => i.code === "NODES_EMPTY")) {
     return { issues, stats };
   }
@@ -350,9 +350,9 @@ function closestMatches(type, candidates, limit = 3, minScore = 0.45) {
  * @returns {Issue[]}
  */
 export function checkNodeClasses(parsed, objectInfoKeys, uiOnlyTypes) {
-  const hasSeedWrapper = isPlainRecord(parsed) && isPlainRecord(parsed.rawJson);
-  const raw = hasSeedWrapper ? parsed.rawJson : parsed;
-  if (!isPlainRecord(raw) || !Array.isArray(raw.nodes)) {
+  const hasSeedWrapper = isPlainRecord(parsed) && isPlainRecord(parsed["rawJson"]);
+  const raw = hasSeedWrapper ? parsed["rawJson"] : parsed;
+  if (!isPlainRecord(raw) || !Array.isArray(raw["nodes"])) {
     return [];
   }
   /** @type {Set<string>} */
@@ -360,18 +360,18 @@ export function checkNodeClasses(parsed, objectInfoKeys, uiOnlyTypes) {
   /** @param {Array<unknown>} nodes */
   const collect = (nodes) => {
     for (const node of nodes) {
-      if (isPlainRecord(node) && typeof node.type === "string" && node.type.trim() !== "") {
-        types.add(node.type);
+      if (isPlainRecord(node) && typeof node["type"] === "string" && node["type"].trim() !== "") {
+        types.add(node["type"]);
       }
     }
   };
-  collect(raw.nodes);
-  const defs = raw.definitions;
-  const subs = isPlainRecord(defs) ? defs.subgraphs : undefined;
+  collect(raw["nodes"]);
+  const defs = raw["definitions"];
+  const subs = isPlainRecord(defs) ? defs["subgraphs"] : undefined;
   const subList = Array.isArray(subs) ? subs : isPlainRecord(subs) ? Object.values(subs) : [];
   for (const sub of subList) {
-    if (isPlainRecord(sub) && Array.isArray(sub.nodes)) {
-      collect(sub.nodes);
+    if (isPlainRecord(sub) && Array.isArray(sub["nodes"])) {
+      collect(sub["nodes"]);
     }
   }
   /** @type {Issue[]} */

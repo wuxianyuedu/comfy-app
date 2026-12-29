@@ -16,7 +16,6 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
 import { copyGateDeps } from "./helpers/gate-repo";
 import { stripComments } from "./helpers/strip-comments";
 
@@ -421,9 +420,10 @@ describe("主题色豁免台账", () => {
     const entries = block.match(/\{\s*\n\s*file:[\s\S]*?\n {2}\},/g) ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) {
-      const file = /file:\s*"(?<file>[^"]+)"/.exec(entry)?.groups?.file ?? "";
+      const file = /file:\s*"(?<file>[^"]+)"/.exec(entry)?.groups?.["file"] ?? "";
       expect(file, `豁免条目缺 file：${entry.slice(0, 40)}`).toBeTruthy();
-      const reason = /reason:\s*(?<reason>[\s\S]*?),\n {2}\},$/.exec(entry)?.groups?.reason ?? "";
+      const reason =
+        /reason:\s*(?<reason>[\s\S]*?),\n {2}\},$/.exec(entry)?.groups?.["reason"] ?? "";
       // 理由必须说清「为什么这行色值是内容自己的颜色」，不能是一句「类型色」了事。
       expect(
         reason.replaceAll(/\s+/g, "").length,

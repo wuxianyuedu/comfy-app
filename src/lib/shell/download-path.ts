@@ -54,13 +54,13 @@ export function parseXdgDownloadDir(
   env: Record<string, string | undefined>,
 ): string | null {
   const match = /^\s*XDG_DOWNLOAD_DIR\s*=\s*"(?<dir>[^"]*)"/m.exec(content);
-  const raw = match?.groups?.dir?.trim() ?? "";
+  const raw = match?.groups?.["dir"]?.trim() ?? "";
   if (raw === "") {
     return null;
   }
   /* XDG 的值里允许 `$HOME` 前缀（各发行版的默认写法就是它）。 */
   if (raw === "$HOME" || raw.startsWith("$HOME/")) {
-    const home = env.HOME ?? "";
+    const home = env["HOME"] ?? "";
     if (home === "") {
       return null;
     }
@@ -105,7 +105,7 @@ export function parseWindowsDownloadsValue(
  *  按 `REG_\w+` 切一刀而不是按空白切分 —— 路径本身可以含空格。 */
 function extractRegValue(raw: string): string | null {
   const match = /^\s*\S+\s+REG_(?:EXPAND_)?SZ\s+(?<value>.*)$/m.exec(raw);
-  return match?.groups?.value ?? null;
+  return match?.groups?.["value"] ?? null;
 }
 
 /** 问系统「下载目录在哪」。`reg query` 那一路失败（键不存在 / `reg` 不可用）回 null。 */

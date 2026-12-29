@@ -55,13 +55,13 @@ function mountTable(source: string): Record<string, string> {
   for (const m of source.matchAll(
     /import\s+\{\s*(?<var>\w+)\s*\}\s+from\s+"~\/server\/api\/routers\/(?<router>[\w-]+)"/g,
   )) {
-    varToFile[m.groups?.var ?? ""] = m.groups?.router ?? "";
+    varToFile[m.groups?.["var"] ?? ""] = m.groups?.["router"] ?? "";
   }
   const mounts: Record<string, string> = {};
   for (const m of source.matchAll(/^\s{2}(?<name>\w+):\s*(?<value>\w+),$/gm)) {
-    const file = varToFile[m.groups?.value ?? ""];
+    const file = varToFile[m.groups?.["value"] ?? ""];
     if (file !== undefined && file !== "") {
-      mounts[m.groups?.name ?? ""] = file;
+      mounts[m.groups?.["name"] ?? ""] = file;
     }
   }
   return mounts;
@@ -83,7 +83,7 @@ function routerClosure(entry: string, sources: Map<string, string>): Set<string>
       continue;
     }
     for (const m of text.matchAll(/from\s+"(?:~\/server\/api\/routers|\.)\/?(?<name>[\w-]+)"/g)) {
-      const next = m.groups?.name ?? "";
+      const next = m.groups?.["name"] ?? "";
       if (next !== current && sources.has(next)) {
         queue.push(next);
       }
@@ -96,7 +96,7 @@ function routerClosure(entry: string, sources: Map<string, string>): Set<string>
  *  `from "~/server/api/routers/workflow"`、以及 `import("…")` 的动态形态都认）。 */
 function importsClosure(testText: string, closure: Set<string>): boolean {
   for (const m of testText.matchAll(/(?:from|import)\s*\(?\s*"(?<spec>[^"]+)"/g)) {
-    const spec = m.groups?.spec ?? "";
+    const spec = m.groups?.["spec"] ?? "";
     if (!/^(?:~\/server\/api\/routers|\.)/.test(spec)) {
       continue;
     }
@@ -171,7 +171,7 @@ function scanSurface() {
     }));
   /* _def 的形状按 unknown 读（B5 清账）：procedures 缺席当空映射。 */
   const def: unknown = appRouter[DEF_KEY];
-  const procedures: unknown = isRecord(def) ? def.procedures : {};
+  const procedures: unknown = isRecord(def) ? def["procedures"] : {};
   const procedurePaths = Object.keys(isRecord(procedures) ? procedures : {}).sort();
   return { mounts, closures, tests, consumers, procedurePaths };
 }

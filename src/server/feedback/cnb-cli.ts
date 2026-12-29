@@ -6,23 +6,19 @@
  * 进程判据沿用既有地基，不另写一套：命令形态（Windows 的 .cmd / .ps1）问
  * `resolveCommandInvocation`，超时回收走 `killProcessTree`（硬规则 3）。
  */
-
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import { resolveCommandInvocation } from "~/lib/process/pnpm-resolve";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { FEEDBACK_REPO_SLUG } from "~/lib/feedback/feedback-contract";
-
 /** 一条命令的超时上限：cli 走网络，慢时不能让界面无限转圈。 */
 const CLI_TIMEOUT_MS = 30_000;
 /** 单次命令输出上限：回执是 JSON，超了说明形状不对，不该全量读进内存。 */
 const MAX_OUTPUT_CHARS = 256 * 1024;
-
 /** 一次命令执行的结果（不抛：失败给一句可见原因，硬规则 4）。 */
 type CliRun = { data: unknown; error: string; ok: boolean };
 
@@ -38,8 +34,8 @@ function parseEnvelope(stdout: string): Record<string, unknown> | null {
 
 /** 从失败信封里取一句可读原因；平台给 errmsg 就用，否则报状态码。 */
 function cliDataError(data: unknown, status: number): string {
-  if (isRecord(data) && typeof data.errmsg === "string" && data.errmsg !== "") {
-    return `cnb 返回 ${status}：${data.errmsg}`;
+  if (isRecord(data) && typeof data["errmsg"] === "string" && data["errmsg"] !== "") {
+    return `cnb 返回 ${status}：${data["errmsg"]}`;
   }
   return `cnb 返回 ${status}`;
 }
@@ -117,12 +113,16 @@ async function runCnb(args: Array<string>): Promise<CliRun> {
         });
         return;
       }
-      const status = typeof envelope.status === "number" ? envelope.status : 0;
+      const status = typeof envelope["status"] === "number" ? envelope["status"] : 0;
       if (status < 200 || status >= 300) {
-        finish({ ok: false, data: envelope.data, error: cliDataError(envelope.data, status) });
+        finish({
+          ok: false,
+          data: envelope["data"],
+          error: cliDataError(envelope["data"], status),
+        });
         return;
       }
-      finish({ ok: true, data: envelope.data ?? null, error: "" });
+      finish({ ok: true, data: envelope["data"] ?? null, error: "" });
     });
   });
 }
@@ -193,7 +193,7 @@ function readIssueNumber(data: unknown): string | null {
   if (!isRecord(data)) {
     return null;
   }
-  const number = data.number;
+  const number = data["number"];
   if (typeof number === "string" && /^\d+$/.test(number)) {
     return number;
   }
@@ -202,10 +202,10 @@ function readIssueNumber(data: unknown): string | null {
 
 /** 从 upload-image/file 的 200 回执里取可引用链接（asset_link）。 */
 function readAssetLink(data: unknown): string | null {
-  if (!isRecord(data) || typeof data.asset_link !== "string" || data.asset_link === "") {
+  if (!isRecord(data) || typeof data["asset_link"] !== "string" || data["asset_link"] === "") {
     return null;
   }
-  return data.asset_link;
+  return data["asset_link"];
 }
 
 /** 把一段正文写进临时文件并给出路径（cli 的 --body-file 只认本地文件）。 */

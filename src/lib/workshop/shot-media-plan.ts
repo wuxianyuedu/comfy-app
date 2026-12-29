@@ -47,6 +47,7 @@ export type ShotImageOverrides = {
 };
 
 export type ShotImagePlan = {
+  identityReferenceCount: number;
   loras: ReturnType<typeof buildShotReferenceInput>["loras"];
   negative?: string;
   prompt: string;
@@ -133,13 +134,14 @@ export function planShotImage(
     meta.negativeExtra,
   );
   return {
+    identityReferenceCount: referenceInput.identityReferenceCount,
     loras: referenceInput.loras,
     ...(negative === "" ? {} : { negative }),
     prompt,
     promptDialect: dialect,
     referenceImages: referenceInput.references.map((reference) => reference.url),
     seed: resolveShotSeed(shot, overrides.seed),
-    size: shotSizeFor(overrides.size ?? asRecord(shot.params)?.size),
+    size: shotSizeFor(overrides.size ?? asRecord(shot.params)?.["size"]),
     warnings: referenceInput.warnings,
   };
 }

@@ -45,7 +45,7 @@ export function normalizeProductionProgress(raw: unknown): ProductionProgress {
     return { ...DEFAULT_PRODUCTION_PROGRESS };
   }
   return {
-    stage: isProductionStage(raw.stage) ? raw.stage : "script",
-    rendered: raw.rendered === true,
+    stage: isProductionStage(raw["stage"]) ? raw["stage"] : "script",
+    rendered: raw["rendered"] === true,
   };
 }

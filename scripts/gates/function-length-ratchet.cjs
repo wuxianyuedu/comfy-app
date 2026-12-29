@@ -96,8 +96,8 @@ function parseAddedLines(diffText) {
     if (!m?.groups) {
       continue;
     }
-    const start = Number(m.groups.start);
-    const count = m.groups.count === undefined ? 1 : Number(m.groups.count);
+    const start = Number(m.groups["start"]);
+    const count = m.groups["count"] === undefined ? 1 : Number(m.groups["count"]);
     for (let i = 0; i < count; i++) {
       added.add(start + i);
     }

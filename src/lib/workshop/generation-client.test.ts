@@ -7,7 +7,6 @@
 // 这里不 mock 本模块，直接 mock 全局 fetch（prepareLocalInputImage 的传输层），
 // 上传解析逻辑保持真实执行。
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import {
   apiGenerateImage,
   apiPollVideo,
@@ -20,7 +19,6 @@ import {
 import { buildShotReferenceInput } from "./reference-roles";
 import type { Character, Shot } from "./types";
 import { isRecord } from "~/lib/is-record";
-
 /* fetchWorkshopWorkflows 的 workflow.list 读数（#4119 回归）：现役形状是
  * { workflows, localPending, localRoots }，历史形状是裸数组。 */
 let vanillaListResult: unknown;
@@ -40,7 +38,6 @@ vi.mock("~/trpc/vanilla", () => ({
     },
   },
 }));
-
 function makeCharacter(id: string, portraitUrl?: string): Character {
   return {
     id,
@@ -66,7 +63,7 @@ function mockPrepare(prefix: string, failUrls: ReadonlySet<string> = new Set()) 
   const mock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof init?.body === "string" ? init.body : "{}";
     const parsed: unknown = JSON.parse(raw);
-    const image = isRecord(parsed) && typeof parsed.image === "string" ? parsed.image : "";
+    const image = isRecord(parsed) && typeof parsed["image"] === "string" ? parsed["image"] : "";
     if (failUrls.has(image)) {
       return Promise.resolve(
         new Response(JSON.stringify({ error: "上传失败" }), {
@@ -107,7 +104,7 @@ function makeShot(referenceImages?: Array<string>, characterIds: Array<string> =
 }
 
 describe("prepareShotReferences", () => {
-  it("镜头级多选优先：按用户给的顺序上传，定妆照不再参与", async () => {
+  it("镜头有自带参考图时仍保留身份参考：身份参考在前，镜头参考在后", async () => {
     const characters = [
       makeCharacter("c1", "/api/generated/t6/p1.png"),
       makeCharacter("c2", "/api/generated/t6/p2.png"),
@@ -119,9 +116,9 @@ describe("prepareShotReferences", () => {
       characters,
     );
 
-    expect(files).toEqual(["up-t6-x.png", "up-t6-y.png"]);
+    expect(files).toEqual(["up-t6-p1.png", "up-t6-x.png", "up-t6-y.png"]);
     expect(failedCount).toBe(0);
-    expect(mock).toHaveBeenCalledTimes(2);
+    expect(mock).toHaveBeenCalledTimes(3);
   });
 
   it("留空回落出场角色的已选定妆照（按出场序，不再截两张，#4355）", async () => {
@@ -193,6 +190,7 @@ describe("prepareShotReferences", () => {
   });
 
   it("与自主 run 同口径：本地参考图文件、职责与注解逐项一致", async () => {
+    mockPrepare("t12");
     const characters = [makeCharacter("c1", "/api/generated/t12/p.png")];
     const shot: Shot = {
       ...makeShot(["shot-a.png", "shot-b.png"], ["c1"]),
@@ -202,7 +200,7 @@ describe("prepareShotReferences", () => {
     const input = buildShotReferenceInput(shot, characters);
     const prepared = await prepareShotReferences(shot, characters);
 
-    expect(prepared.files).toEqual(input.references.map((reference) => reference.url));
+    expect(prepared.files).toEqual(["up-t12-p.png", "shot-a.png", "shot-b.png"]);
     expect(prepared.roles).toEqual(input.references.map((reference) => reference.role));
     expect(prepared.warnings).toEqual(input.warnings);
   });
@@ -243,14 +241,14 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
     const mock = stubRelay({ url: "https://cdn/x.png" });
     const url = await apiGenerateImage({ prompt: "p", seed: 42 });
     expect(url).toBe("https://cdn/x.png");
-    expect(relayBodyOf(mock).seed).toBe(42);
+    expect(relayBodyOf(mock)["seed"]).toBe(42);
   });
 
   it("视频提交同样透传 seed（ISSUE #3783：客户端组装不得剥掉）", async () => {
     const mock = stubRelay({ remoteTaskId: "t-1" });
     const result = await apiSubmitVideo({ prompt: "p", seed: 42 });
     expect(result.remoteTaskId).toBe("t-1");
-    expect(relayBodyOf(mock).seed).toBe(42);
+    expect(relayBodyOf(mock)["seed"]).toBe(42);
   });
 
   it("onDebug：成功响应里的 debug 读数逐批上抛", async () => {
@@ -302,7 +300,7 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
     const mock = stubRelay({ remoteTaskId: "t-1", debug: [row] });
     const seen: Array<unknown> = [];
     await apiSubmitVideo({ prompt: "p" }, { onDebug: (rows) => seen.push(...rows) });
-    expect(relayBodyOf(mock).debug).toBe(true);
+    expect(relayBodyOf(mock)["debug"]).toBe(true);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ phase: "video-submit", status: 200 });
   });
@@ -316,7 +314,7 @@ describe("apiGenerateImage / apiSubmitVideo / apiPollVideo 的 onDebug 与 seed"
       model: "m",
       onDebug: (rows) => seen.push(...rows),
     });
-    expect(relayBodyOf(mock).debug).toBe(true);
+    expect(relayBodyOf(mock)["debug"]).toBe(true);
     expect(seen).toHaveLength(0);
   });
 });

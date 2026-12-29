@@ -4,7 +4,6 @@
  * 首帧决策链（机位覆盖末帧 → 跨镜尾帧 → 定稿图 → 本地合成）与两条通道
  * （口型 API / 工作流库图生视频）都在这里；调用方只拿到 `{ taskId, via }`。
  */
-
 import { TRPCError } from "@trpc/server";
 import { asRecord } from "~/lib/is-record";
 import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
@@ -142,11 +141,11 @@ function resolveLipSyncPolicy(input: {
 }
 
 function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): string {
-  const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
+  const coverageFrom = typeof params["coverageFrom"] === "string" ? params["coverageFrom"] : "";
   if (coverageFrom === "") {
     return prompt;
   }
-  return `${prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
+  return `${prompt}, ${coveragePromptSuffix(params["coveragePreset"])}`;
 }
 
 function performanceVideosOf(
@@ -176,7 +175,7 @@ async function resolveVideoInputImage(opts: {
   tailFrameUrl?: string;
   warnings?: Array<string>;
 }> {
-  const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
+  const rawInputImage = opts.params["inputImage"] ?? opts.params["firstFrame"];
   let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
   const relay = await resolveRelayInput(opts);
   if (relay.tailFrameUrl !== undefined) {
@@ -194,7 +193,7 @@ async function resolveVideoInputImage(opts: {
   }
 
   const imageWorkflowId =
-    typeof opts.params.imageWorkflowId === "string" ? opts.params.imageWorkflowId : "";
+    typeof opts.params["imageWorkflowId"] === "string" ? opts.params["imageWorkflowId"] : "";
   return synthesizeFirstFrameForShot({
     imageWorkflowId,
     loras: opts.loras,
@@ -331,10 +330,11 @@ export async function generateVideoShot(
   });
   const seed = seedOfShot(shot, params, referencePlan.characterIds);
 
-  const videoWorkflowId = typeof params.videoWorkflowId === "string" ? params.videoWorkflowId : "";
+  const videoWorkflowId =
+    typeof params["videoWorkflowId"] === "string" ? params["videoWorkflowId"] : "";
   /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
    * 报缺工作流——先合成首帧再发现没工作流会白烧一次出图。 */
-  const audioPath = typeof params.audioPath === "string" ? params.audioPath : "";
+  const audioPath = typeof params["audioPath"] === "string" ? params["audioPath"] : "";
   const lipSyncPolicy = resolveLipSyncPolicy({
     hasAudio: audioPath !== "",
     params,
@@ -351,7 +351,7 @@ export async function generateVideoShot(
     });
   }
 
-  const size = toSizeSpec(params.size ?? NATIVE_SHOT_VIDEO_SIZE);
+  const size = toSizeSpec(params["size"] ?? NATIVE_SHOT_VIDEO_SIZE);
 
   const {
     continuityNotice,
@@ -364,7 +364,7 @@ export async function generateVideoShot(
     filmId: refs.filmId,
     loras,
     params,
-    projectId: refs.projectId,
+    ...(refs.projectId === undefined ? {} : { projectId: refs.projectId }),
     referenceAnnotation: referencePlan.annotation,
     referenceImages: referencePlan.references.map((reference) => reference.url),
     seed,

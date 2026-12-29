@@ -51,7 +51,7 @@ const HERE = import.meta.dirname;
  * @returns {string[]}
  */
 export function changedFromEnv() {
-  return (process.env.COMFY_AFFECTED_CHANGED ?? "")
+  return (process.env["COMFY_AFFECTED_CHANGED"] ?? "")
     .split(/[\n\r]+/)
     .map((s) => s.trim())
     .filter(Boolean);

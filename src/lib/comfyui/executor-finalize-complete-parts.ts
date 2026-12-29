@@ -29,20 +29,20 @@ export async function resolveCompleteContext(taskId: string) {
   const projectId: string | null = taskRow?.projectId ?? null;
   const paramsRaw: unknown = taskRow?.params;
   const taskParams: Record<string, unknown> = isRecord(paramsRaw) ? paramsRaw : {};
-  const templateId = typeof taskParams.workflow === "string" ? taskParams.workflow : null;
+  const templateId = typeof taskParams["workflow"] === "string" ? taskParams["workflow"] : null;
   const workshopMeta = await loadWorkshopMeta(taskRow?.userId ?? null, templateId);
   const onlyNodeIds = selectedOutputNodeIds(workshopMeta?.workflowIO ?? null);
   const reqSeed =
-    typeof taskParams.seed === "number" || typeof taskParams.seed === "string"
-      ? String(taskParams.seed)
+    typeof taskParams["seed"] === "number" || typeof taskParams["seed"] === "string"
+      ? String(taskParams["seed"])
       : undefined;
   let reqW: number | undefined;
   let reqH: number | undefined;
-  const sizeStr = typeof taskParams.size === "string" ? taskParams.size : "";
+  const sizeStr = typeof taskParams["size"] === "string" ? taskParams["size"] : "";
   const sizeMatch = /(?<width>\d+)\s*[x×]\s*(?<height>\d+)/i.exec(sizeStr);
   if (sizeMatch) {
-    reqW = Number(sizeMatch.groups?.width);
-    reqH = Number(sizeMatch.groups?.height);
+    reqW = Number(sizeMatch.groups?.["width"]);
+    reqH = Number(sizeMatch.groups?.["height"]);
   }
   return {
     getView,

@@ -101,8 +101,8 @@ export function videoOutcomeOf(
   const videoPath = vid?.localPath;
   // 同 generateVideoShot：params 当成宽松对象读，帧数/fps 逐字段 typeof 校验。
   const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
-  const frames = typeof params.frames === "number" ? params.frames : 49;
-  const fps = typeof params.fps === "number" ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  const frames = typeof params["frames"] === "number" ? params["frames"] : 49;
+  const fps = typeof params["fps"] === "number" ? params["fps"] : 16;
+  const duration = typeof params["duration"] === "number" ? params["duration"] : frames / fps;
   return { duration, videoPath };
 }

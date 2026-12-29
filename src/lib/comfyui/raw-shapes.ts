@@ -25,7 +25,7 @@ export { asRecord } from "~/lib/is-record";
 
 /** 根是普通对象且 `nodes` 为数组时收窄成 RawWorkflow（其余字段读取点自行守卫）。 */
 function isRawWorkflow(v: unknown): v is RawWorkflow {
-  return isPlainRecord(v) && Array.isArray(v.nodes);
+  return isPlainRecord(v) && Array.isArray(v["nodes"]);
 }
 
 /** DB Json 列 / JSON.parse 产物 → RawWorkflow 视图。根不是普通对象时返回

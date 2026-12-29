@@ -32,7 +32,7 @@ export function normalizeTransition(value: unknown): Transition {
 
 /** `filmShot.params.transition` 的唯一读法（与下一镜的转场）。 */
 export function transitionOfParams(params: unknown): Transition {
-  return normalizeTransition(asRecord(params)?.transition);
+  return normalizeTransition(asRecord(params)?.["transition"]);
 }
 
 /** `filmShot.params.continuityFromShotId`：非空字符串才算尾帧接力链上的镜头。 */

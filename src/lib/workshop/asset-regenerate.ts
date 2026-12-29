@@ -110,7 +110,7 @@ export function buildAssetRegeneratePlan(args: {
     unmatchedMessage,
   });
   const prefill = prefillOf({ asset, context, inputs: snapshot.inputs, warnings });
-  const oldSeed = numericSeed(snapshot.inputs.seed);
+  const oldSeed = numericSeed(snapshot.inputs["seed"]);
   const hasInputs = Object.keys(snapshot.inputs).length > 0;
   const newSeed = hasInputs ? nextSeedFor(oldSeed, args.newSeed) : null;
   const newSeedPrefill =

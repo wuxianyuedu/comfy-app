@@ -52,7 +52,7 @@ function findUnsafe(face: string, { includeTests }: { includeTests: boolean }) {
       }
       for (const match of line.matchAll(UNSAFE_IN_BUNDLE)) {
         hits.push(
-          `${path.relative(REPO_ROOT, file)}:${index + 1} · import.meta.${match.groups?.attr}`,
+          `${path.relative(REPO_ROOT, file)}:${index + 1} · import.meta.${match.groups?.["attr"]}`,
         );
       }
     });
@@ -102,7 +102,10 @@ describe("打包面上的 import.meta：src/** 只有 url 这一位是活的（I
      * 只比两处：短路行与首次碰 Node 内置的 `await import("node:fs")` —— 它是最早的动作，
      * 比 `join(` 稳（注释里常见 `join(`，会把「干活在前」判成假红）。 */
     const text = readFileSync(path.join(REPO_ROOT, "src/env.js"), "utf8");
-    const guard = text.indexOf("!process.env.SKIP_ENV_VALIDATION");
+    const guard = Math.max(
+      text.indexOf("!process.env.SKIP_ENV_VALIDATION"),
+      text.indexOf('!process.env["SKIP_ENV_VALIDATION"]'),
+    );
     expect(guard, "取不到那条短路 ⇒ 外层守卫里没有这枚旗标（#2599 那一格会回来）").toBeGreaterThan(
       -1,
     );

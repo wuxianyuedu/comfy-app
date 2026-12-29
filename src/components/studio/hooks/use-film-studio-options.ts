@@ -1,10 +1,7 @@
 "use client";
-
 // ── 成片工作室：表单选项与元信息（从 use-film-studio 拆出）
 // 持有一段成片参数状态、工作流/技能列表状态与挂载时的元信息拉取。
-
 import { useCallback, useEffect, useState } from "react";
-
 import { isRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { fetchBgmLibrary } from "~/lib/film/bgm-client";
@@ -18,7 +15,6 @@ import {
 import { clamp } from "~/lib/clamp";
 import { beginStaleRun } from "~/lib/stale-run";
 import { vanillaApi } from "~/trpc/vanilla";
-
 import {
   DEFAULT_SCRIPT,
   FILM_FPS,
@@ -36,7 +32,7 @@ function workflowRowsOf(data: unknown): Array<unknown> {
     return data;
   }
   const rec = isRecord(data) ? data : null;
-  return rec && Array.isArray(rec.workflows) ? rec.workflows : [];
+  return rec && Array.isArray(rec["workflows"]) ? rec["workflows"] : [];
 }
 
 function pickWorkflows(rows: Array<unknown>, category: "video" | "image"): Array<WorkflowOption> {
@@ -46,8 +42,12 @@ function pickWorkflows(rows: Array<unknown>, category: "video" | "image"): Array
       continue;
     }
     const wf = raw;
-    if (typeof wf.id === "string" && typeof wf.name === "string" && wf.typeCategory === category) {
-      picked.push({ id: wf.id, name: wf.name });
+    if (
+      typeof wf["id"] === "string" &&
+      typeof wf["name"] === "string" &&
+      wf["typeCategory"] === category
+    ) {
+      picked.push({ id: wf["id"], name: wf["name"] });
     }
   }
   return picked;
@@ -66,8 +66,8 @@ function pickLipSyncWorkflows(data: unknown): Array<WorkflowOption> {
   const rows = workflowRowsOf(data);
   const picked: Array<WorkflowOption> = [];
   for (const raw of rows) {
-    if (isRecord(raw) && typeof raw.id === "string" && typeof raw.name === "string") {
-      picked.push({ id: raw.id, name: raw.name });
+    if (isRecord(raw) && typeof raw["id"] === "string" && typeof raw["name"] === "string") {
+      picked.push({ id: raw["id"], name: raw["name"] });
     }
   }
   return picked;

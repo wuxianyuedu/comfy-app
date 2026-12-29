@@ -62,10 +62,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -155,8 +155,8 @@ describe("DrizzleRepository 基类", () => {
     expect(created.nodes).toEqual([]);
     expect(created.edges).toEqual([]);
     expect(created.createdAt).toBeInstanceOf(Date);
-    const raw = tdb.$tables.projects.find((r) => r.id === "p-create");
-    expect(raw?.nodes).toEqual([]);
+    const raw = tdb.$tables.projects.find((r) => r["id"] === "p-create");
+    expect(raw?.["nodes"]).toEqual([]);
     expect((await repo.findById("p-create"))?.name).toBe("基类写入");
   });
 });

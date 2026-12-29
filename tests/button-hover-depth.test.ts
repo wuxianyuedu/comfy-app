@@ -54,10 +54,6 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, string]> = [
     "资产目录分类根节点选中态悬停钉住 primary-soft：ghost 自带的 hover 会把已选中那枚翻成未选中档（同 select-chip 文件头那条注释）",
   ],
   [
-    "components/workshop/ModelTestTree.tsx",
-    "模型树单选叶子的选中态悬停钉住 primary-soft：role=radio 的已选中档不翻底色，同 select-chip 钉法",
-  ],
-  [
     "components/studio/history/HistoryProductsSection.tsx",
     "产物卡片下载角标只在 group-hover / focus 时显形（opacity 0→100 承担反馈），底色 hover 保持同值，避免浮层随悬停翻层",
   ],
@@ -78,8 +74,8 @@ function parseBg(utility: string): { alpha: number; color: string } | null {
   if (m?.groups === undefined) {
     return null;
   }
-  const color = ALIAS.get(m.groups.color ?? "") ?? m.groups.color ?? "";
-  const alpha = m.groups.alpha === undefined ? 100 : Number(m.groups.alpha);
+  const color = ALIAS.get(m.groups["color"] ?? "") ?? m.groups["color"] ?? "";
+  const alpha = m.groups["alpha"] === undefined ? 100 : Number(m.groups["alpha"]);
   return { alpha, color };
 }
 
@@ -92,14 +88,14 @@ function collectClassLiterals(src: string) {
     /"(?<dquote>[^"\n]*hover:bg-[^"\n]*)"|'(?<squote>[^'\n]*hover:bg-[^'\n]*)'|`(?<btick>[^`]*hover:bg-[^`]*)`/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src)) !== null) {
-    const quoted = m.groups?.dquote ?? m.groups?.squote;
+    const quoted = m.groups?.["dquote"] ?? m.groups?.["squote"];
     if (quoted !== undefined) {
       push(quoted, m.index);
       continue;
     }
     /* 反引号字面量里可能是跨行 JSX：先剥掉 ${...} 插值体（内部的引号串会被各支
        分支自行扫到），再按 JSX 标记边界切碎，避免把相邻元素的类并进一组配对。 */
-    const raw = (m.groups?.btick ?? "").replaceAll(/\$\{[^}]*\}/gs, " ");
+    const raw = (m.groups?.["btick"] ?? "").replaceAll(/\$\{[^}]*\}/gs, " ");
     for (const fragment of raw.split(/[<>{}()]/)) {
       if (fragment.includes("hover:bg-")) {
         push(fragment, m.index);

@@ -47,7 +47,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
 import {
   browserExecutableExists,
   playwrightBrowsersRoot,
@@ -59,11 +58,9 @@ import { findPython } from "./ci-toolchain-python.mjs";
 import { stageBlockIn } from "./ci-env-probe-parts.mjs";
 
 export { stageBlockIn };
-
 const HERE = import.meta.dirname;
 /** 仓库根 —— 本脚本住在 `scripts/` 下。 */
 export const ROOT = path.resolve(HERE, "../..");
-
 /**
  * `.cnb.yml` 里 host 侧 PowerShell **不认**的语法面 —— 与
  * `tests/no-platform-ci-config.test.ts` 的 `PS7_ONLY` **逐项同一份**（两份文本副本，
@@ -92,7 +89,6 @@ export const PS7_ONLY_SYNTAX = [
     instead: "`ConvertFrom-Json` 后自行建表",
   },
 ];
-
 /**
  * 逐行扫 `.cnb.yml` 的 `script: |` 块，找出 host 侧 PowerShell 认不了的写法。
  *
@@ -182,7 +178,11 @@ export function parseVersionTriple(text) {
   }
   /* `minor` / `patch` 是可缺分组 —— 它们的 `undefined` 是真的，
    * 这一行的 `?? 0` 就是「缺的那几段按 0 算」那条口径。 */
-  return [Number(m.groups?.major ?? 0), Number(m.groups?.minor ?? 0), Number(m.groups?.patch ?? 0)];
+  return [
+    Number(m.groups?.["major"] ?? 0),
+    Number(m.groups?.["minor"] ?? 0),
+    Number(m.groups?.["patch"] ?? 0),
+  ];
 }
 
 /**
@@ -257,7 +257,7 @@ export function stagesWithImage(text) {
   const out = [];
   for (let i = 0; i < lines.length; i += 1) {
     const item = /^ {2}-\s+name:\s*(?<name>\S.*?)\s*$/.exec(lines[i] ?? "");
-    const name = item?.groups?.name;
+    const name = item?.groups?.["name"];
     if (name === undefined) {
       continue;
     }
@@ -688,14 +688,14 @@ export function envProbe({
    * 与「浏览器根不通 ⇒ 当场红」那一条**刻意不同**（那条红的是**必然**失败的那一跳，
    * 而落点不存在这件事在多数形态下是「第一次写临时文件时才发现」，补上就没事了）。
    * 目录补不出来时（权限拒绝 / 盘符不存在）才进 `problems` —— 那才是真的跑不下去。 */
-  const tempRoot = env.TEMP ?? env.TMP ?? "";
+  const tempRoot = env["TEMP"] ?? env["TMP"] ?? "";
   if (tempRoot) {
     const ensured = ensureDir(tempRoot);
     if (ensured.ok) {
       notes.push(
         `临时根 ${tempRoot}${
           ensured.created ? "（原先不存在，这一格刚补出来）" : "（已在）"
-        }·TMP=${env.TMP ?? "(未设)"}`,
+        }·TMP=${env["TMP"] ?? "(未设)"}`,
       );
     } else {
       problems.push(

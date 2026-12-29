@@ -72,8 +72,8 @@ export async function errorEnvelope(promise: Promise<unknown>): Promise<{
          错误对象上打出 `[object Object]`，那等于把「码不对」这一维又判回成看运气。 */
       const err = isRecord(error) ? error : {};
       return {
-        code: typeof err.code === "string" ? err.code : "UNKNOWN",
-        message: typeof err.message === "string" ? err.message : "",
+        code: typeof err["code"] === "string" ? err["code"] : "UNKNOWN",
+        message: typeof err["message"] === "string" ? err["message"] : "",
       };
     },
   );

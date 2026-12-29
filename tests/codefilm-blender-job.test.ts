@@ -97,8 +97,8 @@ describe("codefilm / 合同 v2", () => {
 
   it("非法颜色 / 尺寸写法在字段路径上报错", () => {
     const raw = blenderContract();
-    raw.render.paletteRef = undefined;
-    raw.render.palette = { base: "red", id: "x" };
+    raw.render["paletteRef"] = undefined;
+    raw.render["palette"] = { base: "red", id: "x" };
     const bad = codeFilmContractSchema.safeParse(raw);
     expect(bad.success).toBe(false);
     expect(
@@ -106,7 +106,7 @@ describe("codefilm / 合同 v2", () => {
     ).toBe(true);
 
     const raw2 = blenderContract();
-    raw2.render.size = "1280*720";
+    raw2.render["size"] = "1280*720";
     const bad2 = codeFilmContractSchema.safeParse(raw2);
     expect(bad2.success).toBe(false);
   });
@@ -124,8 +124,8 @@ describe("codefilm / QA v2", () => {
 
   it("未知预设 / 未知动作 / 未知参数键逐条报路径", () => {
     const raw = blenderContract();
-    raw.render.paletteRef = "no-such-palette";
-    raw.render.setPresetRefs = ["no-such-set"];
+    raw.render["paletteRef"] = "no-such-palette";
+    raw.render["setPresetRefs"] = ["no-such-set"];
     raw.shots = [
       {
         ...raw.shots[0],
@@ -180,7 +180,7 @@ function allZeroRotations(sets: Array<{ rotation: [number, number, number] }>): 
 describe("codefilm / blender-job", () => {
   it("没有机位边界的场景预设 ⇒ camera.bounds 为 null（不钳制）", () => {
     const raw = blenderContract();
-    raw.render.setPresetRefs = ["cloud_floor"];
+    raw.render["setPresetRefs"] = ["cloud_floor"];
     const job = compileBlenderJob(codeFilmContractSchema.parse(raw), "s1");
     expect(job.camera.bounds).toBeNull();
   });
@@ -206,7 +206,7 @@ describe("codefilm / blender-job", () => {
     expect(job.lights.some((l) => l.keyLight)).toBe(true);
     // 配色与天穹来自预设；天穹里的 x/y/z 保持对象形状（驱动按字段读）
     expect(job.palette.base).toBe(findPalette("paper_red")?.base);
-    expect(job.sky.id).toBe("dusk");
+    expect(job.sky["id"]).toBe("dusk");
     // 动作参数：内置 angle=180 被合同覆盖成 150，其余键补默认
     expect(job.props[0]?.actions[0]).toMatchObject({
       duration: 4,
@@ -222,12 +222,12 @@ describe("codefilm / blender-job", () => {
 
   it("内联场景 + 内联配色/天穹也走同一条映射", () => {
     const raw = blenderContract();
-    raw.render.setPresetRefs = [];
-    raw.render.paletteRef = undefined;
-    raw.render.palette = { base: "#d7263d", id: "inline" };
-    raw.render.skyRef = undefined;
-    raw.render.sky = { id: "inline-sky" };
-    raw.render.lights = [
+    raw.render["setPresetRefs"] = [];
+    raw.render["paletteRef"] = undefined;
+    raw.render["palette"] = { base: "#d7263d", id: "inline" };
+    raw.render["skyRef"] = undefined;
+    raw.render["sky"] = { id: "inline-sky" };
+    raw.render["lights"] = [
       {
         color: "#ffe3c4",
         direction: { x: -0.5, y: -0.6, z: 0.62 },
@@ -247,7 +247,7 @@ describe("codefilm / blender-job", () => {
     const job = compileBlenderJob(codeFilmContractSchema.parse(raw), "s1");
     expect(job.sets.map((s) => s.id)).toEqual(["wall"]);
     expect(job.palette.base).toBe("#d7263d");
-    expect(job.sky.id).toBe("inline-sky");
+    expect(job.sky["id"]).toBe("inline-sky");
     expect(job.lights.length).toBeGreaterThan(0);
   });
 
@@ -260,10 +260,10 @@ describe("codefilm / blender-job", () => {
     expect(() => compileBlenderJob(legacy, "s1")).toThrow(BlenderJobError);
 
     const raw = blenderContract();
-    raw.render.backend = "three";
+    raw.render["backend"] = "three";
     const contract = codeFilmContractSchema.parse(raw);
     expect(() => compileBlenderJob(contract, "s1")).toThrow(/只给 blender 后端用/);
-    raw.render.backend = "blender";
+    raw.render["backend"] = "blender";
     const ok = codeFilmContractSchema.parse(raw);
     expect(() => compileBlenderJob(ok, "nope")).toThrow(/没有镜头 nope/);
   });
@@ -277,11 +277,11 @@ describe("codefilm / blender-job", () => {
   });
   it("配乐 musicRef：只接受内置预设 dusk / night，none 与未知值被拒", () => {
     const raw = blenderContract();
-    raw.render.musicRef = "night";
+    raw.render["musicRef"] = "night";
     expect(codeFilmContractSchema.parse(raw).render?.musicRef).toBe("night");
-    raw.render.musicRef = "none";
+    raw.render["musicRef"] = "none";
     expect(codeFilmContractSchema.safeParse(raw).success).toBe(false);
-    raw.render.musicRef = "jazz";
+    raw.render["musicRef"] = "jazz";
     expect(codeFilmContractSchema.safeParse(raw).success).toBe(false);
   });
 });

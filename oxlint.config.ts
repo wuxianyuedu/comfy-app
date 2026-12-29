@@ -115,7 +115,7 @@ function parseReactVersion(): string {
   const match = /"react"\s*:\s*"[^\d]*(?<version>[\d.]+)"/.exec(
     readFileSync(new URL("package.json", import.meta.url), "utf8"),
   );
-  const version = match?.groups?.version;
+  const version = match?.groups?.["version"];
   if (version === undefined) {
     throw new Error("package.json 里读不到 react 版本");
   }

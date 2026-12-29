@@ -72,10 +72,20 @@ export function registerMediaTools(
           .describe(
             "批量过滤：missing 仅无图镜头 / stale 仅需重跑镜头；不给 shotIds 时作用于全部镜头",
           ),
-        characterId: z.string().optional().describe("目标角色 id（与 shotId 二选一，仅单次模式）"),
+        characterId: z
+          .string()
+          .optional()
+          .describe(
+            "目标角色 id（取自 workshop_get_session 的 characters[].id；与 shotId 二选一，仅单次模式）",
+          ),
         channel: z.enum(["api", "comfyui"]).optional().describe("生图通道，默认 api"),
         force: z.boolean().optional().describe("镜头已有图片时是否强制重新生成，默认 false"),
-        workflowId: z.string().optional().describe("图类工作流库 id（走应用执行器时用于创建任务）"),
+        workflowId: z
+          .string()
+          .optional()
+          .describe(
+            '图类工作流 id（取自 workshop_list_workflows(kind="image") 返回条目的 id；走应用执行器时用于创建任务）',
+          ),
         referenceImages: z
           .array(z.string())
           .optional()
@@ -184,7 +194,12 @@ export function registerMediaTools(
       annotations: ann.WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
-        shotId: z.string().optional().describe("单个目标镜头 id（与 shotIds 二选一）"),
+        shotId: z
+          .string()
+          .optional()
+          .describe(
+            "单个目标镜头 id（取自 workshop_get_session 的 shots[].id；与 shotIds 二选一）",
+          ),
         shotIds: z
           .array(z.string())
           .optional()

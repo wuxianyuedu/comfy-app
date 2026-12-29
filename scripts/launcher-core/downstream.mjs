@@ -49,7 +49,7 @@ import { renderDriftReport } from "../lockfile/render-lock-diff.mjs";
  *
  *  只打**这一份**读到的原文与切分结果，不去猜「应该是什么」。 */
 function describePnpmMiss() {
-  const raw = String(process.env.PATH ?? "");
+  const raw = String(process.env["PATH"] ?? "");
   const entries = raw.split(path.delimiter).filter(Boolean);
   const lines = [
     `本进程读到的 PATH（原文 ${raw.length} 字符，键名 PATH）:`,

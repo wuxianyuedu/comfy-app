@@ -6,13 +6,13 @@
 // 现场用**真子进程**复现：假解释器就是 node 本身，而 comfy-cli 的参数以 `-m` 开头
 // —— node 不认这个旗标，立即以非零码 + stderr 退出，形态与被杀的 comfy-cli 一致
 // （非零退出码、无 envelope），不需要真 Python / 真 ComfyUI。
-
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 vi.mock("~/lib/db", () => ({ db: {} }));
+
 vi.mock("../core/repository", () => ({
   taskRepository: {
     findStatusAndPromptById: vi.fn(() => null),
@@ -62,7 +62,6 @@ vi.mock("./executor-finalize", () => ({
   }),
 }));
 vi.mock("./raw", () => ({ fetchObjectInfo: vi.fn(() => Promise.resolve(null)) }));
-
 /* 捕获 executeViaComfyCli 真正 spawn 出的子进程：起任务后按序取用，不依赖
  * cliProcs 的登记时序（CI 高负载下等登记的轮询会假超时）；executeViaComfyCli
  * 若真失败，也会从 await 直接冒出原始错误。 */
@@ -86,7 +85,6 @@ vi.mock("node:child_process", async (importOriginal) => {
     ),
   };
 });
-
 const cli = await import("./executor-cli");
 const runnerState = await import("./runner-state");
 const enqueue = await import("./enqueue");

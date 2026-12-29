@@ -56,7 +56,7 @@ function renderNav(
 describe("模式导航的树形结构（ISSUE #1870）", () => {
   it("渲染出全部模式，且不重复（按 code 集合双向比对）", () => {
     renderNav();
-    const rendered = screen.getAllByRole("radio").map((el) => el.dataset.mode);
+    const rendered = screen.getAllByRole("radio").map((el) => el.dataset["mode"]);
     expect(new Set(rendered)).toEqual(new Set(CONTRACT_MODES.map((t) => t.code)));
     expect(rendered.length).toBe(CONTRACT_MODES.length);
   });
@@ -86,7 +86,7 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
     const active = screen
       .getAllByRole("radio")
       .filter((el) => el.getAttribute("aria-checked") === "true");
-    expect(active.map((el) => el.dataset.mode)).toEqual([first.code]);
+    expect(active.map((el) => el.dataset["mode"])).toEqual([first.code]);
   });
 
   it("点一个模式把它的 code 上抛（不自己改选中态）", async () => {
@@ -116,7 +116,7 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
     const first = CONTRACT_MODES[0]!;
     renderNav(first.code);
     const rows = screen.getAllByRole("radio");
-    expect(rows.filter((row) => row.tabIndex === 0).map((row) => row.dataset.mode)).toEqual([
+    expect(rows.filter((row) => row.tabIndex === 0).map((row) => row.dataset["mode"])).toEqual([
       first.code,
     ]);
     expect(rows.every((row) => row.tabIndex === 0 || row.tabIndex === -1)).toBe(true);
@@ -145,7 +145,7 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
     /* 筛选按钮也叫「已改」—— 徽标判据只认模式行里的那枚。 */
     const badges = screen.getAllByText("已改").filter((el) => el.closest("[data-mode]") !== null);
     expect(badges.length).toBe(1);
-    expect(badges[0]!.closest<HTMLElement>("[data-mode]")?.dataset.mode).toBe(only.code);
+    expect(badges[0]!.closest<HTMLElement>("[data-mode]")?.dataset["mode"]).toBe(only.code);
   });
 });
 
@@ -227,7 +227,7 @@ describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
     render(<ModeContractModeNav {...navProps()} />);
     const code = CONTRACT_MODES[0]!.code;
     await user.type(screen.getByLabelText("搜索模式"), code);
-    const shown = screen.getAllByRole("radio").map((el) => el.dataset.mode);
+    const shown = screen.getAllByRole("radio").map((el) => el.dataset["mode"]);
     expect(shown.length).toBeGreaterThan(0);
     expect(shown.every((mode) => mode?.includes(code))).toBe(true);
     expect(shown.length).toBeLessThan(CONTRACT_MODES.length);
@@ -246,12 +246,12 @@ describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "已改" }));
-    expect(screen.getAllByRole("radio").map((el) => el.dataset.mode)).toEqual([
+    expect(screen.getAllByRole("radio").map((el) => el.dataset["mode"])).toEqual([
       CONTRACT_MODES[0]!.code,
     ]);
     expect(
-      screen.getAllByRole("radio").find((el) => el.getAttribute("aria-checked") === "true")?.dataset
-        .mode,
+      screen.getAllByRole("radio").find((el) => el.getAttribute("aria-checked") === "true")
+        ?.dataset["mode"],
     ).toBe(CONTRACT_MODES[0]!.code);
   });
 

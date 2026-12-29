@@ -23,11 +23,11 @@ function assertDebugSourcePayload(value: unknown): asserts value is DebugSourceP
     throw new Error("调试源码响应格式不正确");
   }
   if (
-    typeof value.absolutePath !== "string" ||
-    typeof value.content !== "string" ||
-    typeof value.file !== "string" ||
-    typeof value.modifiedAt !== "string" ||
-    typeof value.size !== "number"
+    typeof value["absolutePath"] !== "string" ||
+    typeof value["content"] !== "string" ||
+    typeof value["file"] !== "string" ||
+    typeof value["modifiedAt"] !== "string" ||
+    typeof value["size"] !== "number"
   ) {
     throw new Error("调试源码响应格式不正确");
   }

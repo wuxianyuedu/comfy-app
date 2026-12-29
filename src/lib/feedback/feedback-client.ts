@@ -48,34 +48,34 @@ const EMPTY: FeedbackExportResult = {
  * 不合法」，用户看不到真正的原因。
  */
 function toFeedbackResult(value: unknown): FeedbackExportResult | null {
-  if (!isRecord(value) || typeof value.ok !== "boolean") {
+  if (!isRecord(value) || typeof value["ok"] !== "boolean") {
     return null;
   }
-  const error = typeof value.error === "string" ? value.error : "";
-  if (value.ok === false) {
+  const error = typeof value["error"] === "string" ? value["error"] : "";
+  if (value["ok"] === false) {
     return { ...EMPTY, ok: false, error: error || "保存反馈失败" };
   }
   if (
-    typeof value.packagePath !== "string" ||
-    typeof value.packageName !== "string" ||
-    typeof value.relativePath !== "string" ||
-    typeof value.issueBody !== "string" ||
-    typeof value.issueTitle !== "string" ||
-    typeof value.imageCount !== "number" ||
-    typeof value.diagnosticsIncluded !== "boolean"
+    typeof value["packagePath"] !== "string" ||
+    typeof value["packageName"] !== "string" ||
+    typeof value["relativePath"] !== "string" ||
+    typeof value["issueBody"] !== "string" ||
+    typeof value["issueTitle"] !== "string" ||
+    typeof value["imageCount"] !== "number" ||
+    typeof value["diagnosticsIncluded"] !== "boolean"
   ) {
     return null;
   }
   return {
     ok: true,
     error: "",
-    packagePath: value.packagePath,
-    packageName: value.packageName,
-    relativePath: value.relativePath,
-    imageCount: value.imageCount,
-    diagnosticsIncluded: value.diagnosticsIncluded,
-    issueBody: value.issueBody,
-    issueTitle: value.issueTitle,
+    packagePath: value["packagePath"],
+    packageName: value["packageName"],
+    relativePath: value["relativePath"],
+    imageCount: value["imageCount"],
+    diagnosticsIncluded: value["diagnosticsIncluded"],
+    issueBody: value["issueBody"],
+    issueTitle: value["issueTitle"],
   };
 }
 
@@ -113,10 +113,10 @@ const PUBLISH_EMPTY: FeedbackPublishResult = {
 
 /** 收窄 GET /status 的回执；形状不对按「不可用」处理，不猜。 */
 function toCliStatus(value: unknown): FeedbackCliStatus {
-  if (isRecord(value) && typeof value.available === "boolean") {
+  if (isRecord(value) && typeof value["available"] === "boolean") {
     return {
-      available: value.available,
-      reason: typeof value.reason === "string" ? value.reason : "",
+      available: value["available"],
+      reason: typeof value["reason"] === "string" ? value["reason"] : "",
     };
   }
   return { available: false, reason: "环境探测回执形状不合法" };
@@ -124,26 +124,26 @@ function toCliStatus(value: unknown): FeedbackCliStatus {
 
 /** 收窄 POST /publish 的回执；业务失败只需 ok:false + 一句原因。 */
 function toPublishResult(value: unknown): FeedbackPublishResult | null {
-  if (!isRecord(value) || typeof value.ok !== "boolean") {
+  if (!isRecord(value) || typeof value["ok"] !== "boolean") {
     return null;
   }
-  const error = typeof value.error === "string" ? value.error : "";
-  if (value.ok === false) {
+  const error = typeof value["error"] === "string" ? value["error"] : "";
+  if (value["ok"] === false) {
     return { ...PUBLISH_EMPTY, error: error || "提交反馈失败" };
   }
   if (
-    typeof value.issueNumber !== "string" ||
-    typeof value.issueUrl !== "string" ||
-    typeof value.uploaded !== "number"
+    typeof value["issueNumber"] !== "string" ||
+    typeof value["issueUrl"] !== "string" ||
+    typeof value["uploaded"] !== "number"
   ) {
     return null;
   }
   return {
     ok: true,
     error,
-    uploaded: value.uploaded,
-    issueNumber: value.issueNumber,
-    issueUrl: value.issueUrl,
+    uploaded: value["uploaded"],
+    issueNumber: value["issueNumber"],
+    issueUrl: value["issueUrl"],
   };
 }
 

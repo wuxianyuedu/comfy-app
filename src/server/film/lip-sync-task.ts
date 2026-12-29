@@ -37,7 +37,7 @@ export type LipSyncVideoTaskInput = {
 /** 从音轨引用推一个带正确扩展名的上传名；认不出就按 wav。 */
 export function lipSyncAudioFileName(ref: string): string {
   const ext =
-    /\.(?<ext>wav|mp3|flac|ogg|m4a)(?:\?|#|$)/i.exec(ref)?.groups?.ext?.toLowerCase() ?? "wav";
+    /\.(?<ext>wav|mp3|flac|ogg|m4a)(?:\?|#|$)/i.exec(ref)?.groups?.["ext"]?.toLowerCase() ?? "wav";
   return `film-audio-${randomUUID().slice(0, 8)}.${ext}`;
 }
 
@@ -75,7 +75,7 @@ export async function createLipSyncVideoTask(input: LipSyncVideoTaskInput): Prom
     videoVia: "lipSync",
   };
   if (input.negative !== undefined && input.negative !== "") {
-    params.negative = input.negative;
+    params["negative"] = input.negative;
   }
   const task = await taskRepository.createQueued({
     claimedBy: resolveExecutorClaim(),

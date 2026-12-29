@@ -150,9 +150,9 @@ describe("接线与当前态", () => {
     const rows = list.filter(
       (c): c is Record<string, unknown> => typeof c === "object" && c !== null,
     );
-    const row = rows.find((c) => c.id === "affected-source-decl");
-    expect(row?.reader).toBe("scripts/affected-tests/affected-graph.mjs");
-    const executor = row?.executor;
+    const row = rows.find((c) => c["id"] === "affected-source-decl");
+    expect(row?.["reader"]).toBe("scripts/affected-tests/affected-graph.mjs");
+    const executor = row?.["executor"];
     const label: unknown =
       typeof executor === "object" && executor !== null && "label" in executor
         ? executor.label

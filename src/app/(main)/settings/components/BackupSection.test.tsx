@@ -19,14 +19,14 @@ afterEach(cleanup);
 function isBackupSectionController(v: unknown): v is ReadySettingsPageController {
   return (
     isRecord(v) &&
-    Array.isArray(v.backups) &&
-    typeof v.backupBusy === "boolean" &&
-    typeof v.backupListLoading === "boolean" &&
-    (v.backupListError === null || typeof v.backupListError === "string") &&
-    typeof v.retryBackupList === "function" &&
-    typeof v.restoreBusy === "boolean" &&
-    typeof v.createBackupNow === "function" &&
-    typeof v.restoreFrom === "function"
+    Array.isArray(v["backups"]) &&
+    typeof v["backupBusy"] === "boolean" &&
+    typeof v["backupListLoading"] === "boolean" &&
+    (v["backupListError"] === null || typeof v["backupListError"] === "string") &&
+    typeof v["retryBackupList"] === "function" &&
+    typeof v["restoreBusy"] === "boolean" &&
+    typeof v["createBackupNow"] === "function" &&
+    typeof v["restoreFrom"] === "function"
   );
 }
 

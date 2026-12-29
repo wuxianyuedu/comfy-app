@@ -117,7 +117,7 @@ export function main({
       out.hits.length > 0 ? `：${out.hits.join(" ")}` : ""
     } ⇒ ${out.shell ? "要装 Tauri 的 Linux 系统依赖。" : "不装（这次没碰壳，apt 那一步跳过）。"}`,
   );
-  const path = env.GITHUB_OUTPUT;
+  const path = env["GITHUB_OUTPUT"];
   if (path) {
     try {
       fs.appendFileSync(path, `shell=${out.shell ? "true" : "false"}\n`, "utf8");

@@ -3,7 +3,6 @@
  * 项目回写。公开面只由 compose-film.ts 组合。
  */
 import "server-only";
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { filmShotRepository } from "~/lib/core/repository";
@@ -44,7 +43,6 @@ export type VerifyFilmRow = AudioFilmRow & {
   subtitleOn: boolean;
 };
 export type AudioShotRow = { duration: number | null; params: unknown };
-
 async function resolveComposeBgm(
   id: string,
   film: { bgmName: string | null },
@@ -94,7 +92,6 @@ async function resolveComposeBgm(
   );
   return undefined;
 }
-
 export async function mixFilmAudio(args: {
   concatPath: string;
   film: AudioFilmRow;
@@ -219,13 +216,16 @@ export async function syncFilmProjectQuietly(
       film.projectId,
       finalShots.map((shot) => {
         const rec = asRecord(shot.params) ?? {};
-        const via = rec.videoVia === "lipSync" || rec.videoVia === "i2v" ? rec.videoVia : undefined;
+        const via =
+          rec["videoVia"] === "lipSync" || rec["videoVia"] === "i2v" ? rec["videoVia"] : undefined;
         return {
           shotId: shot.shotId ?? null,
           videoPath: shot.videoPath ?? null,
           status: isFilmShotStatus(shot.status) ? shot.status : "IDLE",
           ...(via === undefined ? {} : { videoVia: via }),
-          ...(typeof rec.lipSyncNotice === "string" ? { lipSyncNotice: rec.lipSyncNotice } : {}),
+          ...(typeof rec["lipSyncNotice"] === "string"
+            ? { lipSyncNotice: rec["lipSyncNotice"] }
+            : {}),
         };
       }),
     );

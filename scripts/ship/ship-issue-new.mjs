@@ -455,7 +455,7 @@ export function runNewIssue({
   ]);
   const d = cnbData(got?.json);
   const number = d
-    ? Number(d.number ?? /** @type {{issue?: {number?: unknown}}} */ (d).issue?.number)
+    ? Number(d["number"] ?? /** @type {{issue?: {number?: unknown}}} */ (d).issue?.number)
     : Number.NaN;
   if (!Number.isInteger(number) || number <= 0) {
     log(

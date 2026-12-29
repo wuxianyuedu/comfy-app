@@ -25,7 +25,7 @@ export function failingSuiteTextsFromJunit(xml) {
   const openRe = /<testsuite\b[^>]*>/g;
   for (let m = openRe.exec(text); m !== null; m = openRe.exec(text)) {
     const tag = m[0];
-    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.name;
+    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.["name"];
     if (!name) {
       continue;
     }
@@ -118,7 +118,7 @@ export function parseTimings(pairs) {
  * @returns {{name: string, ms: number}[]}
  */
 export function stepsOf(run) {
-  const steps = run.steps;
+  const steps = run["steps"];
   return Array.isArray(steps)
     ? steps
         .filter((s) => s && typeof s.name === "string")
@@ -134,7 +134,7 @@ export function stepsOf(run) {
  * @returns {{name: string, ms: number}[]}
  */
 export function groupsOf(run) {
-  const groups = run.groups;
+  const groups = run["groups"];
   return Array.isArray(groups)
     ? groups
         .filter((g) => g && typeof g.name === "string")

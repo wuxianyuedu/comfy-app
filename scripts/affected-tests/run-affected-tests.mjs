@@ -252,7 +252,7 @@ async function main(/** @type {string[]} */ argv) {
       },
     });
   }
-  const seg = resolveAffectedSegment(process.env.COMFY_AFFECTED_SEGMENT);
+  const seg = resolveAffectedSegment(process.env["COMFY_AFFECTED_SEGMENT"]);
   if (seg.note) {
     process.stderr.write(`[affected-launch] ${seg.note}\n`);
   }
@@ -338,17 +338,17 @@ async function main(/** @type {string[]} */ argv) {
     });
   }
   const { workers, note } = resolveMaxWorkers(
-    process.env.COMFY_PRECOMMIT_MAX_WORKERS,
+    process.env["COMFY_PRECOMMIT_MAX_WORKERS"],
     resolveCiWorkers().workers,
   );
   if (note) {
     process.stderr.write(`[affected-launch] ${note}\n`);
   }
-  const quiet = announceQuiet(process.env.COMFY_AFFECTED_QUIET, (t) => process.stderr.write(t));
+  const quiet = announceQuiet(process.env["COMFY_AFFECTED_QUIET"], (t) => process.stderr.write(t));
   /* CI 里的良性 stderr 噪音屏蔽（`COMFY_AFFECTED_NOISE_FILTER=1`）：解析开关，把
    * `isNoiseLine` 透传给每一遍 spawn。本地不设该变量 ⇒ `enabled` 为 false，不过滤
    * （开发者排错仍要看这些日志）。判据见 `affected-launch-noise-reporter.mjs`。 */
-  const noise = resolveNoiseFilter(process.env.COMFY_AFFECTED_NOISE_FILTER);
+  const noise = resolveNoiseFilter(process.env["COMFY_AFFECTED_NOISE_FILTER"]);
   if (noise.note) {
     process.stderr.write(`[affected-launch] ${noise.note}\n`);
   }
@@ -363,7 +363,7 @@ async function main(/** @type {string[]} */ argv) {
    * `rm -rf "$LOGD"` 清的是它自己那一份 ⇒ 这里印出真实落点，读数在不在一眼可见，
    * 而不是「读不到 ⇒ 静默没有这一格」。`existsSync` 为假时直接不加参数（退化成
    * 今天的形状），不会写出半个读数冒充整体。 */
-  const rawLogd = process.env.LOGD ?? "";
+  const rawLogd = process.env["LOGD"] ?? "";
   const junitDir = rawLogd && existsSync(rawLogd) ? path.resolve(rawLogd) : "";
   if (junitDir) {
     writeFilesManifest(junitDir, segFiles);
@@ -398,7 +398,7 @@ async function main(/** @type {string[]} */ argv) {
    * `deadline` 表示 —— 第一块等掉的时间，后面的块不会重新拿到一份。 */
   const waitBudget = { deadline: Date.now() + RETRY_BUDGET_MS };
   /* 跑那一侧的界（`stageBudget`）：整次一份、跨块共享，也是第一遍那条 `timeout` 的唯一来源。 */
-  const wallClock = resolveWallClockMs(process.env.COMFY_AFFECTED_WALL_CLOCK_MS);
+  const wallClock = resolveWallClockMs(process.env["COMFY_AFFECTED_WALL_CLOCK_MS"]);
   if (wallClock.note) {
     process.stderr.write(`[affected-launch] ${wallClock.note}\n`);
   }

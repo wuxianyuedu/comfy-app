@@ -67,7 +67,7 @@ export function pipelineIdOf(context) {
  */
 export function snOfTargetUrl(url) {
   const m = /\/build\/logs\/(?<sn>cnb-[\w.-]+)/.exec(String(url ?? ""));
-  return m?.groups?.sn ?? "";
+  return m?.groups?.["sn"] ?? "";
 }
 
 /**
@@ -91,8 +91,8 @@ export function snOfTargetUrl(url) {
  */
 export function readRunShas({ option, env }) {
   return {
-    mergeShaGiven: (option("--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim(),
-    headSha: (option("--head-sha") || env.CNB_PULL_REQUEST_HEAD_SHA || "").trim(),
+    mergeShaGiven: (option("--sha") || env["CNB_PULL_REQUEST_MERGE_SHA"] || "").trim(),
+    headSha: (option("--head-sha") || env["CNB_PULL_REQUEST_HEAD_SHA"] || "").trim(),
   };
 }
 
@@ -117,15 +117,15 @@ export function prOfBuild(owner) {
   /* 尾锚容忍一段 ` · sha=<40hex>` 尾缀（ISSUE #6550：派发侧把绑定的预合并 sha 写进标题，
    * 让「记录 sha 字段缺席」时身份仍有出处）—— 号仍然只从 `(#N)` 认，不另起第二份来源。 */
   const tail = /\(#(?<pr>\d+)\)(?:\s*·\s*sha=[0-9a-f]{40})?\s*$/i.exec(title);
-  if (tail?.groups?.pr) {
-    return tail.groups.pr;
+  if (tail?.groups?.["pr"]) {
+    return tail.groups["pr"];
   }
   const url = /\/pulls\/(?<pr>\d+)(?:[/?#]|$)/.exec(String(box?.eventUrl ?? ""));
-  if (url?.groups?.pr) {
-    return url.groups.pr;
+  if (url?.groups?.["pr"]) {
+    return url.groups["pr"];
   }
   const titled = /#(?<pr>\d{2,})\b/.exec(title);
-  return titled?.groups?.pr ?? "";
+  return titled?.groups?.["pr"] ?? "";
 }
 
 /**
@@ -145,5 +145,5 @@ export function prOfBuild(owner) {
  */
 export function shaFromTitle(title) {
   const hit = /\bsha=(?<sha>[0-9a-f]{40})\b/i.exec(String(title ?? ""));
-  return hit?.groups?.sha ?? "";
+  return hit?.groups?.["sha"] ?? "";
 }

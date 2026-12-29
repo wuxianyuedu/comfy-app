@@ -287,8 +287,8 @@ function isValidDims(value: unknown): value is SizeDims {
   if (!isPlainRecord(value)) {
     return false;
   }
-  const width = value.width;
-  const height = value.height;
+  const width = value["width"];
+  const height = value["height"];
   return (
     typeof width === "number" &&
     typeof height === "number" &&
@@ -386,8 +386,8 @@ export function mergeSizePresetTable(
 ): SizePresetTable {
   const record = isPlainRecord(raw) ? raw : {};
   return {
-    image: mergeSceneTable(base.image, record.image),
-    video: mergeSceneTable(base.video, record.video),
+    image: mergeSceneTable(base.image, record["image"]),
+    video: mergeSceneTable(base.video, record["video"]),
   };
 }
 

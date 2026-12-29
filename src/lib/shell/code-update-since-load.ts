@@ -14,15 +14,11 @@
  * 两者都不看「改动发生在哪个文件」：构建标识由构建器在服务端生成，任何被
  * 客户端 import 的模块改动都会让它变，这正是「运行图可能已过期」的定义。
  */
-
 import { isRecord } from "~/lib/is-record";
-
 /** 构建标识的请求路径（服务端按构建器实时给出，不缓存）。 */
 export const BUILD_ID_ENDPOINT = "/api/dev/build-id";
-
 /** 读取构建标识的短超时；取不到就当作「无法判定」，绝不阻塞任何交互。 */
 export const BUILD_ID_TIMEOUT_MS = 2500;
-
 export type CodeUpdateSignal = {
   /** 页面加载时的构建标识就已经落后于当前构建。 */
   pageOlderThanBuild: boolean;
@@ -132,14 +128,18 @@ export async function fetchBuildId(): Promise<BuildIdProbe> {
       return empty;
     }
     return {
-      buildId: typeof data.buildId === "string" && data.buildId ? data.buildId : null,
-      bootId: typeof data.bootId === "string" && data.bootId ? data.bootId : null,
+      buildId: typeof data["buildId"] === "string" && data["buildId"] ? data["buildId"] : null,
+      bootId: typeof data["bootId"] === "string" && data["bootId"] ? data["bootId"] : null,
       restartReason:
-        typeof data.restartReason === "string" && data.restartReason ? data.restartReason : null,
+        typeof data["restartReason"] === "string" && data["restartReason"]
+          ? data["restartReason"]
+          : null,
       restartDetail:
-        typeof data.restartDetail === "string" && data.restartDetail ? data.restartDetail : null,
-      depsStale: typeof data.depsStale === "boolean" ? data.depsStale : null,
-      depsState: asDepsFreshnessState(data.depsState),
+        typeof data["restartDetail"] === "string" && data["restartDetail"]
+          ? data["restartDetail"]
+          : null,
+      depsStale: typeof data["depsStale"] === "boolean" ? data["depsStale"] : null,
+      depsState: asDepsFreshnessState(data["depsState"]),
     };
   } catch {
     return empty;

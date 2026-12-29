@@ -52,7 +52,7 @@ describe("parseModelAdapterDefaults", () => {
       },
     });
     expect(Object.keys(parsed)).toEqual(["M1"]);
-    expect(parsed.M1?.adapters[0]?.inputs[0]?.field).toBe("x");
+    expect(parsed["M1"]?.adapters[0]?.inputs[0]?.field).toBe("x");
   });
 
   it("根不是对象 / 缺 models ⇒ 空表（坏文件不打断内置适配器）", () => {
@@ -74,7 +74,7 @@ describe("readModelAdapterDefaultDocs", () => {
       "utf8",
     );
     const docs = await readModelAdapterDefaultDocs(root);
-    expect(docs.M1?.adapters[0]?.inputs[0]?.field).toBe("x");
+    expect(docs["M1"]?.adapters[0]?.inputs[0]?.field).toBe("x");
   });
 
   it("坏文件 ⇒ 回落快照（半截 JSON 不打断内置适配器）", async () => {
@@ -170,8 +170,8 @@ describe("saveModelAdaptersAsOfficial（#5401）", () => {
       JSON.parse(fs.readFileSync(defaultsFile(), "utf8")) as unknown,
     );
     expect(Object.keys(onDisk).sort()).toEqual(["M1", "OTHER"]);
-    expect(onDisk.M1?.adapters[0]?.inputs[0]?.field).toBe("new-field");
-    expect(onDisk.OTHER?.adapters[0]?.inputs[0]?.field).toBe("keep");
+    expect(onDisk["M1"]?.adapters[0]?.inputs[0]?.field).toBe("new-field");
+    expect(onDisk["OTHER"]?.adapters[0]?.inputs[0]?.field).toBe("keep");
   });
 
   it("正式包（无编排器）大声失败，不静默写盘", async () => {

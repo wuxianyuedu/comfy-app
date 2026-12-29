@@ -110,15 +110,15 @@ export function checkYamlFile(root, rel) {
       }
       /** @type {Record<string, unknown>} */
       const stageMap = isRecord(stage) ? stage : {};
-      if (typeof stageMap.name !== "string" || stageMap.name.trim() === "") {
+      if (typeof stageMap["name"] !== "string" || stageMap["name"].trim() === "") {
         problems.push(`${rel}: stages[${i}] 缺非空 name`);
       }
-      const script = stageMap.script;
+      const script = stageMap["script"];
       const scriptOk =
         (typeof script === "string" && script.trim() !== "") ||
         (Array.isArray(script) && script.length > 0);
       if (!scriptOk) {
-        problems.push(`${rel}: stage「${String(stageMap.name)}」缺非空 script`);
+        problems.push(`${rel}: stage「${String(stageMap["name"])}」缺非空 script`);
       }
     });
   }

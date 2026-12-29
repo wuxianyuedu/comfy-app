@@ -26,7 +26,7 @@ afterEach(() => {
   } else {
     fs.writeFileSync(FILE, saved, "utf8");
   }
-  delete process.env.COMFYAPP_RUN_ID;
+  delete process.env["COMFYAPP_RUN_ID"];
 });
 
 function writeRecord(body: unknown): void {
@@ -41,7 +41,7 @@ async function get(): Promise<{ currentRunId: unknown; record: unknown }> {
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
-  return { currentRunId: raw.currentRunId, record: raw.record };
+  return { currentRunId: raw["currentRunId"], record: raw["record"] };
 }
 
 vi.mock("next/server", async (importOriginal) => {
@@ -53,7 +53,7 @@ vi.mock("next/server", async (importOriginal) => {
 
 describe("GET /api/dev/last-exit", () => {
   it("回记录原文与当前 runId（判「说的是不是上一次」由调用方做）", async () => {
-    process.env.COMFYAPP_RUN_ID = "run-new";
+    process.env["COMFYAPP_RUN_ID"] = "run-new";
     writeRecord({
       at: "t",
       kind: "dev-server",
@@ -76,7 +76,7 @@ describe("GET /api/dev/last-exit", () => {
     if (!isRecord(raw)) {
       throw new Error("响应体不是对象");
     }
-    expect(raw.record).toBeNull();
+    expect(raw["record"]).toBeNull();
   });
 
   it("记录坏掉时按「没有原因可讲」处理，不 500（消费者是已经出故障时的界面）", async () => {
@@ -88,7 +88,7 @@ describe("GET /api/dev/last-exit", () => {
     if (!isRecord(raw)) {
       throw new Error("响应体不是对象");
     }
-    expect(raw.record).toBeNull();
+    expect(raw["record"]).toBeNull();
   });
 
   it("空文件同样算「没有原因可讲」", async () => {
@@ -98,7 +98,7 @@ describe("GET /api/dev/last-exit", () => {
   });
 
   it("拿不到 COMFYAPP_RUN_ID 时 currentRunId 为 null（不编一个值）", async () => {
-    delete process.env.COMFYAPP_RUN_ID;
+    delete process.env["COMFYAPP_RUN_ID"];
     writeRecord({ at: "t", reason: "x", kind: "dev-server" });
     expect((await get()).currentRunId).toBeNull();
   });

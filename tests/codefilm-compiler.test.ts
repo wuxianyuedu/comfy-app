@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   getConfig: vi.fn(() => Promise.resolve({ model: "test" })),
 }));
-
 vi.mock("~/lib/core/logger", async (importOriginal) => ({
   ...(await importOriginal<typeof LoggerModule>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -15,7 +14,6 @@ vi.mock("~/lib/llm/server", () => ({
   completeLLMStructured: mocks.complete,
   getLLMConfig: mocks.getConfig,
 }));
-
 import { isRecord } from "~/lib/is-record";
 import { compileContract } from "~/lib/codefilm/contract-compiler.server";
 
@@ -57,7 +55,9 @@ describe("codefilm / compiler", () => {
     const messages: Array<unknown> = Array.isArray(secondCallArgs) ? secondCallArgs : [];
     const userMessage = messages[1];
     expect(
-      isRecord(userMessage) && typeof userMessage.content === "string" ? userMessage.content : "",
+      isRecord(userMessage) && typeof userMessage["content"] === "string"
+        ? userMessage["content"]
+        : "",
     ).toContain("characterIds[0]");
   });
 
@@ -69,7 +69,7 @@ describe("codefilm / compiler", () => {
     mocks.complete.mockResolvedValue(bad);
     const err = await compileContract({ scriptMarkdown: "剧本" }).catch((error: unknown) => error);
     expect(err).toBeInstanceOf(Error);
-    expect(isRecord(err) && typeof err.message === "string" ? err.message : "").toContain(
+    expect(isRecord(err) && typeof err["message"] === "string" ? err["message"] : "").toContain(
       "3 次尝试",
     );
     expect(mocks.complete).toHaveBeenCalledTimes(3);

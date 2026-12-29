@@ -150,7 +150,7 @@ function beatActions(value: unknown): Array<string> {
     return [];
   }
   return value.flatMap((item) =>
-    isRecord(item) && typeof item.action === "string" ? [item.action] : [],
+    isRecord(item) && typeof item["action"] === "string" ? [item["action"]] : [],
   );
 }
 
@@ -166,7 +166,7 @@ describe("codefilm / 纯翻译", () => {
     expect(shots).toHaveLength(3);
     expect(shots.map((s) => s.index)).toEqual([0, 1, 2]);
     expect(shots[1]?.duration).toBe(1);
-    expect(beatActions(shots[1]?.params.actionBeats)).toEqual(["蓄力", "挥拳"]);
+    expect(beatActions(shots[1]?.params["actionBeats"])).toEqual(["蓄力", "挥拳"]);
   });
 
   it("合同 → Run：帧数按 fps 折算、动作进提示词", () => {

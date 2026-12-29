@@ -13,7 +13,6 @@
  *   · 撤档期间不响（#2634：判据照打差额、但明说「今天没判」，那种读数**不是红**）；
  *   · 读不出 ≠ 没到门限（§13.6.4.1）：取不到 / 认不出 / 窗口没盖住，一律不升并念出是哪一档。
  */
-
 /**
  * 预算闸自己的**判决行**。只认这两句 —— 金额、逐文件指纹都不认：这一格判的是
  * 「判据有没有判红」，不是替它再算一遍。`tests/ci-daily-failure-issue.test.ts` 拿
@@ -23,19 +22,16 @@ export const BUNDLE_GATE_MARKERS = {
   enforced: "[bundle-budget] 违规（阻断）",
   suspended: "[bundle-budget] 读数（不参与判定）",
 };
-
 /**
  * 陈旧度门限：基线记的那一版之后又过去这么多提交，还没人认账 / 压回 ⇒ 点名升级。
  * ISSUE #2639 的建议值（15 次 ≈ 现场 `dd8d4647` 其后 35 次的一半）；业主改这一条即可。
  */
 export const BUNDLE_BASELINE_STALE_COMMITS = 15;
-
 /**
  * 连续门限：预算闸连续红这么多天 ⇒ 点名升级。它治的是「每次都被重新签过账、
  * 但同一格同类账反复出现」那一形（#2639 那六次），所以与陈旧度**各判各的**。
  */
 export const BUNDLE_GATE_RED_STREAK_DAYS = 2;
-
 /**
  * 从预算闸那一格的日志正文里读「账有没有挂着」。**纯函数**：只认判据自己打的那几句。
  *
@@ -74,9 +70,13 @@ export function readBundleAccount(text) {
   /** @type {{kind:"commits"|"source-commits", n:number, rev:string|null}|{kind:"unknown"}} */
   let stale = { kind: "unknown" };
   if (since) {
-    stale = { kind: "commits", n: Number(since.groups?.commits), rev: since.groups?.rev ?? null };
+    stale = {
+      kind: "commits",
+      n: Number(since.groups?.["commits"]),
+      rev: since.groups?.["rev"] ?? null,
+    };
   } else if (byDate) {
-    stale = { kind: "source-commits", n: Number(byDate.groups?.commits), rev: null };
+    stale = { kind: "source-commits", n: Number(byDate.groups?.["commits"]), rev: null };
   }
   const note =
     marker === "unknown"

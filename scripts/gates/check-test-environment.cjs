@@ -198,7 +198,7 @@ function walk(dir) {
 /** @param {string} text */
 function declaredEnv(text) {
   const m = /^\/\/\s*@vitest-environment\s+(?<env>\S+)\s*$/m.exec(text);
-  return m ? (m.groups?.env ?? null) : null;
+  return m ? (m.groups?.["env"] ?? null) : null;
 }
 
 /**

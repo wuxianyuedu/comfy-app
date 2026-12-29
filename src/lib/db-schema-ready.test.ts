@@ -111,7 +111,7 @@ sweepStaleTempDirs();
 
 /** 单例客户端是否带可调用的 `close`（`globalThis.db` 的形状来自 `~/server/db`）。 */
 function hasClose(value: unknown): value is { close: () => void } {
-  return isRecord(value) && typeof value.close === "function";
+  return isRecord(value) && typeof value["close"] === "function";
 }
 
 afterEach(() => {
@@ -123,9 +123,9 @@ afterEach(() => {
   if (!isRecord(globalScope)) {
     throw new Error("globalThis 不是对象");
   }
-  const cached = globalScope.db;
+  const cached = globalScope["db"];
   if (isRecord(cached)) {
-    const client = cached.$client;
+    const client = cached["$client"];
     if (hasClose(client)) {
       client.close();
     }

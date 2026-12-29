@@ -57,7 +57,7 @@ beforeEach(() => {
   vi.mocked(collectComfyPythonCandidates).mockReturnValue([]);
   vi.mocked(readRegisteredLauncher).mockReturnValue(null);
   vi.mocked(launcherCommandCandidates).mockReturnValue([]);
-  delete process.env.COMFYUI_BASE;
+  delete process.env["COMFYUI_BASE"];
 });
 
 describe("queryInstanceByPath — 直接从配置路径拿事实", () => {
@@ -164,7 +164,7 @@ describe("baseForLocalPort — 端口 → 地址", () => {
   });
 
   it("COMFYUI_BASE 指向远端实例时不用本机端口事实", () => {
-    process.env.COMFYUI_BASE = "http://192.168.1.9:8188";
+    process.env["COMFYUI_BASE"] = "http://192.168.1.9:8188";
     expect(baseForLocalPort(8190)).toBeNull();
   });
 });

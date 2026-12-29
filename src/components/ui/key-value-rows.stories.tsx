@@ -118,7 +118,7 @@ export const ValueVsRaw: Story = {
         { key: "raw: 数字", raw: 42 },
         { key: "raw: null", raw: null },
         { key: "raw: 空串", raw: "" },
-        { key: "raw: undefined", raw: undefined },
+        { key: "raw: undefined" },
         { key: "raw: 布尔", raw: false },
         {
           key: "value: 节点",

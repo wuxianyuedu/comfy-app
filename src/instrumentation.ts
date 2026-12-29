@@ -20,7 +20,7 @@
  */
 
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs") {
+  if (process.env["NEXT_RUNTIME"] === "nodejs") {
     /* 进程级兜底（ISSUE #4216）：先于一切后台分支挂上——后台循环（成片监看、
      * 派发、reaper）的 rejection 不该打挂常驻服务。实现住在 `.server.ts`
      * （ISSUE #4568，见文件头），这里动态 import 保证它不进 Edge 编译图。 */
@@ -85,7 +85,7 @@ export async function register() {
        * `COMFYAPP_BOOT_BRANCH_FAIL=<名[,名…]>` 是测试注入点（强制某分支失败，
        * 验证提示链路用）。 */
       const attempt = (): Promise<unknown> => {
-        const forced = process.env.COMFYAPP_BOOT_BRANCH_FAIL?.split(",").includes(name);
+        const forced = process.env["COMFYAPP_BOOT_BRANCH_FAIL"]?.split(",").includes(name);
         if (forced === true) {
           return Promise.reject(new Error(`注入的启动失败（${name}）`));
         }

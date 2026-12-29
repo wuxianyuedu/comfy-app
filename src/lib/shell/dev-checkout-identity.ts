@@ -23,8 +23,8 @@ export type DevCheckoutIdentity = {
 export function readDevCheckoutIdentity(
   payload: Record<string, unknown>,
 ): DevCheckoutIdentity | null {
-  const root = payload.checkoutRoot;
-  const name = payload.checkoutName;
+  const root = payload["checkoutRoot"];
+  const name = payload["checkoutName"];
   if (typeof root !== "string" || root === "" || typeof name !== "string" || name === "") {
     return null;
   }

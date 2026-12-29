@@ -152,7 +152,7 @@ describe("test.todo 消费方门禁：该拦的形状（§11.24）", () => {
 function isTodoGateModule(
   value: unknown,
 ): value is { readForScan: (abs: string) => string | null } {
-  return isRecord(value) && typeof value.readForScan === "function";
+  return isRecord(value) && typeof value["readForScan"] === "function";
 }
 
 const todoGateModule: unknown = createRequire(import.meta.url)(

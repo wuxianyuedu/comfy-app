@@ -42,14 +42,14 @@ function isVoidFloatsBaseline(v: unknown): v is Record<string, unknown> & {
   if (!isPlainRecord(v)) {
     return false;
   }
-  const files = v.files;
+  const files = v["files"];
   if (!isPlainRecord(files)) {
     return false;
   }
   if (!Object.values(files).every((count) => typeof count === "number")) {
     return false;
   }
-  return typeof v.ruleVersion === "number" && typeof v.total === "number";
+  return typeof v["ruleVersion"] === "number" && typeof v["total"] === "number";
 }
 
 /** 读基线并收窄成「文件 → 处数」那张表。 */

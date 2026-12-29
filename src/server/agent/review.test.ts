@@ -63,7 +63,7 @@ function assertMessages(
 ): asserts value is Array<{ content: unknown; role: string }> {
   if (
     !Array.isArray(value) ||
-    !value.every((item) => isRecord(item) && typeof item.role === "string" && "content" in item)
+    !value.every((item) => isRecord(item) && typeof item["role"] === "string" && "content" in item)
   ) {
     throw new TypeError("消息不是含 role / content 的对象数组");
   }
@@ -72,7 +72,7 @@ function assertMessages(
 /** 内容块的收窄守卫：每项都必须是带字符串 `type` 的对象。 */
 type ContentPart = { image_url?: unknown; type: string };
 function isContentPart(value: unknown): value is ContentPart {
-  return isRecord(value) && typeof value.type === "string";
+  return isRecord(value) && typeof value["type"] === "string";
 }
 function assertContentParts(value: unknown): asserts value is Array<ContentPart> {
   if (!Array.isArray(value) || !value.every((item) => isContentPart(item))) {
@@ -142,11 +142,11 @@ describe("reviewContent", () => {
     });
     expect(typeof verdict.scoredAt).toBe("string");
     const [shot] = await rows("shots");
-    expect(shot?.review).toEqual(verdict);
+    expect(shot?.["review"]).toEqual(verdict);
     // 只写内容列，没碰 run（run 仍是 upsert 默认的空对象，无 status）
     const row = await productionRepository.getForUser(USER, PROJ);
     const run = row?.run;
-    expect(isRecord(run) ? run.status : undefined).toBeUndefined();
+    expect(isRecord(run) ? run["status"] : undefined).toBeUndefined();
   });
 
   it("评审角色卡：判定写回 character.review", async () => {
@@ -161,7 +161,7 @@ describe("reviewContent", () => {
     const verdict = await reviewContent(USER, PROJ, "character", "c1");
     expect(verdict.pass).toBe(true);
     const [c] = await rows("characters");
-    expect(c?.review).toEqual(verdict);
+    expect(c?.["review"]).toEqual(verdict);
   });
 
   it("目标 id 不存在 → 抛可行动错误，不调模型", async () => {
@@ -200,7 +200,7 @@ describe("reviewContent", () => {
       costume: { score: 2, note: "" },
     });
     const [c] = await rows("characters");
-    expect(c?.review).toEqual(verdict);
+    expect(c?.["review"]).toEqual(verdict);
   });
 });
 
@@ -216,7 +216,7 @@ describe("reviewScript", () => {
     const outcome = await reviewScript(USER, PROJ);
     expect(outcome.verdict.pass).toBe(false);
     expect(outcome.verdict.rubricVersion).toBe(REVIEW_RUBRICS.script.version);
-    expect(outcome.verdict.scores?.structure).toEqual({
+    expect(outcome.verdict.scores?.["structure"]).toEqual({
       score: 2,
       note: "无高潮",
     });
@@ -318,11 +318,11 @@ describe("regenerateShot", () => {
     });
     await regenerateShot(USER, PROJ, "s1", "gacha");
     const [shot] = await rows("shots");
-    expect(shot?.prompt).toBe("原提示词");
-    expect(shot?.imageUrl).toBeUndefined();
-    expect(shot?.clipUrl).toBeUndefined();
-    expect(shot?.status).toBe("idle");
-    expect(shot?.rev).toBe(3);
+    expect(shot?.["prompt"]).toBe("原提示词");
+    expect(shot?.["imageUrl"]).toBeUndefined();
+    expect(shot?.["clipUrl"]).toBeUndefined();
+    expect(shot?.["status"]).toBe("idle");
+    expect(shot?.["rev"]).toBe(3);
     expect(completeLLMStructured).not.toHaveBeenCalled();
   });
 
@@ -330,9 +330,9 @@ describe("regenerateShot", () => {
     await seed({ shots: [{ id: "s1", prompt: "旧", imageUrl: "/x", rev: 0 }] });
     await regenerateShot(USER, PROJ, "s1", "reprompt", "新的具象提示词");
     const [shot] = await rows("shots");
-    expect(shot?.prompt).toBe("新的具象提示词");
-    expect(shot?.imageUrl).toBeUndefined();
-    expect(shot?.rev).toBe(1);
+    expect(shot?.["prompt"]).toBe("新的具象提示词");
+    expect(shot?.["imageUrl"]).toBeUndefined();
+    expect(shot?.["rev"]).toBe(1);
     expect(completeLLMStructured).not.toHaveBeenCalled();
   });
 
@@ -359,8 +359,8 @@ describe("regenerateShot", () => {
     });
     await regenerateShot(USER, PROJ, "s1", "reprompt");
     const [shot] = await rows("shots");
-    expect(shot?.prompt).toBe("夜雨中，司机撑伞走过空荡街道");
-    expect(shot?.rev).toBe(2);
+    expect(shot?.["prompt"]).toBe("夜雨中，司机撑伞走过空荡街道");
+    expect(shot?.["rev"]).toBe(2);
     expect(completeLLMStructured).toHaveBeenCalledTimes(1);
   });
 
@@ -371,9 +371,9 @@ describe("regenerateShot", () => {
     completeLLMStructured.mockResolvedValueOnce({ prompt: "   " });
     await regenerateShot(USER, PROJ, "s1", "reprompt");
     const [shot] = await rows("shots");
-    expect(shot?.prompt).toBe("原样");
-    expect(shot?.imageUrl).toBeUndefined();
-    expect(shot?.rev).toBe(1);
+    expect(shot?.["prompt"]).toBe("原样");
+    expect(shot?.["imageUrl"]).toBeUndefined();
+    expect(shot?.["rev"]).toBe(1);
   });
 
   it("镜头不存在 → 抛可行动错误", async () => {
@@ -407,11 +407,11 @@ describe("reviewShotImage（P8-2 生图视觉评审）", () => {
     const verdict = await reviewShotImage(USER, PROJ, "s1");
     expect(verdict.pass).toBe(true);
     expect(verdict.rubricVersion).toBe(REVIEW_RUBRICS.shotImage.version);
-    expect(verdict.scores?.promptAlignment).toEqual({ score: 4, note: "对题" });
+    expect(verdict.scores?.["promptAlignment"]).toEqual({ score: 4, note: "对题" });
     const [shot] = await rows("shots");
     // 视觉判定独立落 imageReview，不污染文本 review
-    expect(shot?.imageReview).toEqual(verdict);
-    expect(shot?.review).toBeUndefined();
+    expect(shot?.["imageReview"]).toEqual(verdict);
+    expect(shot?.["review"]).toBeUndefined();
     // 视觉评审走独立视觉模型配置通道
     expect(getVisionLLMConfig).toHaveBeenCalledWith({ taskType: "review" });
     // 消息里带图：镜头图 + 定妆照都进了 image_url 块
@@ -427,10 +427,10 @@ describe("reviewShotImage（P8-2 生图视觉评审）", () => {
       .filter((part) => part.type === "image_url")
       .map((part) => {
         const imageUrl = part.image_url;
-        if (!isRecord(imageUrl) || typeof imageUrl.url !== "string") {
+        if (!isRecord(imageUrl) || typeof imageUrl["url"] !== "string") {
           throw new TypeError("image_url 块缺少字符串 url");
         }
-        return imageUrl.url;
+        return imageUrl["url"];
       });
     expect(imageUrls).toEqual(["/shot.png", "/portrait.png"]);
   });
@@ -522,12 +522,12 @@ describe("autoselectShotImage", () => {
     // 赢家判定落 shot.imageReview（与 reviewShotImage 同一落点）；镜头的
     // imageUrl / taskId 不被服务端动（草稿回写口径，字段所有权见 #2615）。
     const shot = (await rows("shots"))[0]!;
-    const imageReview = shot.imageReview;
+    const imageReview = shot["imageReview"];
     if (!isRecord(imageReview)) {
       throw new TypeError("镜头缺少对象形态的 imageReview");
     }
-    expect(imageReview.scores).toBeTruthy();
-    expect(shot.imageUrl).toBe("/generated/task-a/1.png");
+    expect(imageReview["scores"]).toBeTruthy();
+    expect(shot["imageUrl"]).toBe("/generated/task-a/1.png");
   });
 
   it("候选无产物 → 跳过并记录；全无产物 → 可行动错误", async () => {

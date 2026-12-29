@@ -63,14 +63,14 @@ export function auditArgs(file: string): Array<string> {
 export function parseAudit(stderr: string): FilmAudit {
   const numbers = (pattern: RegExp): Array<number> =>
     [...stderr.matchAll(pattern)]
-      .map((match) => Number(match.groups?.seconds))
+      .map((match) => Number(match.groups?.["seconds"]))
       .filter((value) => Number.isFinite(value) && value >= 0);
   const sum = (pattern: RegExp): number =>
     Math.round(numbers(pattern).reduce((total, value) => total + value, 0) * 100) / 100;
   const freezes = numbers(/freeze_duration:\s*(?<seconds>[\d.]+)/g);
   const loudMatch = /"input_i"\s*:\s*"(?<lufs>-?[\d.]+)"/.exec(stderr);
   const parsedLoudness =
-    loudMatch?.groups?.lufs === undefined ? Number.NaN : Number(loudMatch.groups.lufs);
+    loudMatch?.groups?.["lufs"] === undefined ? Number.NaN : Number(loudMatch.groups["lufs"]);
   return {
     blackSeconds: sum(/black_duration:\s*(?<seconds>[\d.]+)/g),
     frozenLongest: freezes.length === 0 ? 0 : Math.round(Math.max(...freezes) * 100) / 100,
@@ -162,7 +162,7 @@ export function checkFilmAudit(
 
 /** 真跑 ffmpeg 自检；拿不到 stderr 返回 null（区分「没量到」与「量到有问题」）。 */
 export async function runFilmAudit(file: string): Promise<FilmAudit | null> {
-  const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
+  const bin = process.env["FFMPEG_BIN"] ?? "ffmpeg";
   return new Promise((resolve) => {
     const cp = spawn(/*turbopackIgnore: true*/ bin, auditArgs(file), {
       stdio: ["ignore", "ignore", "pipe"],

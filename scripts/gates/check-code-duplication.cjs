@@ -149,7 +149,7 @@ function isShadcnPrimitiveFile(/** @type {string} */ rel) {
     return false;
   }
   const m = /^src\/components\/ui\/(?<name>[^/]+)\.tsx?$/.exec(rel);
-  return m !== null && SHADCN_PRIMITIVES.has(m.groups?.name ?? "");
+  return m !== null && SHADCN_PRIMITIVES.has(m.groups?.["name"] ?? "");
 }
 
 /** 测试/快照不算重复源：用例之间大量雷同是正常的。
@@ -269,8 +269,8 @@ function identifiersOf(/** @type {string[]} */ lines) {
   const out = new Set();
   for (const line of lines) {
     for (const m of line.matchAll(IDENTIFIER)) {
-      if (m.groups?.id) {
-        out.add(m.groups.id);
+      if (m.groups?.["id"]) {
+        out.add(m.groups["id"]);
       }
     }
   }

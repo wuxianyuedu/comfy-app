@@ -117,18 +117,18 @@ function parseRunning(value: unknown): ComfyRunningTask | null {
   if (!isRecord(value)) {
     return null;
   }
-  if (typeof value.taskId !== "string" || typeof value.startedAt !== "number") {
+  if (typeof value["taskId"] !== "string" || typeof value["startedAt"] !== "number") {
     return null;
   }
   return {
-    taskId: value.taskId,
-    workflowName: typeof value.workflowName === "string" ? value.workflowName : null,
-    model: typeof value.model === "string" ? value.model : null,
-    startedAt: value.startedAt,
-    progress: numberOr(value.progress, 0),
-    nodeType: typeof value.nodeType === "string" ? value.nodeType : null,
-    progressValue: numberOrNull(value.progressValue),
-    progressMax: numberOrNull(value.progressMax),
+    taskId: value["taskId"],
+    workflowName: typeof value["workflowName"] === "string" ? value["workflowName"] : null,
+    model: typeof value["model"] === "string" ? value["model"] : null,
+    startedAt: value["startedAt"],
+    progress: numberOr(value["progress"], 0),
+    nodeType: typeof value["nodeType"] === "string" ? value["nodeType"] : null,
+    progressValue: numberOrNull(value["progressValue"]),
+    progressMax: numberOrNull(value["progressMax"]),
   };
 }
 
@@ -136,16 +136,16 @@ function parseStatus(data: unknown): ComfyQueueStatus {
   if (!isRecord(data)) {
     return EMPTY;
   }
-  const comfy = isRecord(data.comfy) ? data.comfy : {};
+  const comfy = isRecord(data["comfy"]) ? data["comfy"] : {};
   return {
-    online: data.online === true,
+    online: data["online"] === true,
     comfy: {
-      running: numberOr(comfy.running, 0),
-      pending: numberOr(comfy.pending, 0),
+      running: numberOr(comfy["running"], 0),
+      pending: numberOr(comfy["pending"], 0),
     },
-    external: numberOr(data.external, 0),
-    running: parseRunning(data.running),
-    queued: numberOr(data.queued, 0),
+    external: numberOr(data["external"], 0),
+    running: parseRunning(data["running"]),
+    queued: numberOr(data["queued"], 0),
   };
 }
 

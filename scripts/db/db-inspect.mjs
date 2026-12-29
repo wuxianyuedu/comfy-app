@@ -47,14 +47,14 @@ function readTable(file, table, limit) {
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .all()
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      .map((r) => String(r?.name ?? ""));
+      .map((r) => String(r?.["name"] ?? ""));
     if (!known.includes(table)) {
       return { error: `表 ${table} 不在库里（已知：${known.join(", ")}）` };
     }
     const rows = db
       .prepare(`SELECT * FROM "${table}" LIMIT ${Math.min(Math.max(limit, 1), 100)}`)
       .all();
-    const total = Number(db.prepare(`SELECT count(*) AS c FROM "${table}"`).get()?.c ?? 0);
+    const total = Number(db.prepare(`SELECT count(*) AS c FROM "${table}"`).get()?.["c"] ?? 0);
     return { rows, total };
   } finally {
     db.close();

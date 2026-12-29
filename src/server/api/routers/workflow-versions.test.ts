@@ -81,7 +81,7 @@ async function seedDiskWorkflow() {
     sourceChecksum: "v1-checksum",
     sourceMtime: Math.floor(stat.mtimeMs / 1000),
   });
-  return { file, id: String(row.id) };
+  return { file, id: String(row["id"]) };
 }
 
 /** 磁盘文件改成 v2，并把 mtime 拨到「确实更新过」的位置。 */

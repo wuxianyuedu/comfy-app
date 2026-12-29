@@ -136,11 +136,11 @@ function parseDecisionFields(
   values: Record<string, RawScalar>,
   path: string,
 ): ReviewPackageDecision {
-  const note = values.note ?? "";
+  const note = values["note"] ?? "";
   return {
-    pass: scalarBooleanOrNull(values.pass ?? null, `${path}.pass`),
+    pass: scalarBooleanOrNull(values["pass"] ?? null, `${path}.pass`),
     note: scalarText(note, `${path}.note`),
-    rating: scalarRatingOrNull(values.rating ?? null, `${path}.rating`),
+    rating: scalarRatingOrNull(values["rating"] ?? null, `${path}.rating`),
   };
 }
 
@@ -275,10 +275,10 @@ export function parseReviewYaml(text: string): ReviewPackageDocument {
     const path = `shots[${String(index)}]`;
     const values = item.fields;
     return {
-      id: scalarText(values.id ?? null, `${path}.id`),
-      number: scalarNumber(values.number ?? null, `${path}.number`),
-      frame: scalarTextOrNull(values.frame ?? null, `${path}.frame`),
-      sketch: scalarTextOrNull(values.sketch ?? null, `${path}.sketch`),
+      id: scalarText(values["id"] ?? null, `${path}.id`),
+      number: scalarNumber(values["number"] ?? null, `${path}.number`),
+      frame: scalarTextOrNull(values["frame"] ?? null, `${path}.frame`),
+      sketch: scalarTextOrNull(values["sketch"] ?? null, `${path}.sketch`),
       ...parseDecisionFields(values, path),
     };
   });
@@ -286,10 +286,10 @@ export function parseReviewYaml(text: string): ReviewPackageDocument {
     const path = `characters[${String(index)}]`;
     const values = item.fields;
     return {
-      id: scalarText(values.id ?? null, `${path}.id`),
-      name: scalarText(values.name ?? "", `${path}.name`),
-      portrait: scalarTextOrNull(values.portrait ?? null, `${path}.portrait`),
-      threeView: scalarTextOrNull(values.threeView ?? null, `${path}.threeView`),
+      id: scalarText(values["id"] ?? null, `${path}.id`),
+      name: scalarText(values["name"] ?? "", `${path}.name`),
+      portrait: scalarTextOrNull(values["portrait"] ?? null, `${path}.portrait`),
+      threeView: scalarTextOrNull(values["threeView"] ?? null, `${path}.threeView`),
       ...parseDecisionFields(values, path),
     };
   });

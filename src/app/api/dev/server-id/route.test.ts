@@ -13,11 +13,11 @@ import { isRecord } from "~/lib/is-record";
 import { GET, checkoutIdentity, loopbackCorsHeaders } from "./route";
 
 beforeEach(() => {
-  process.env.COMFYAPP_RUN_ID = "a1b2c3";
+  process.env["COMFYAPP_RUN_ID"] = "a1b2c3";
 });
 
 afterEach(() => {
-  delete process.env.COMFYAPP_RUN_ID;
+  delete process.env["COMFYAPP_RUN_ID"];
 });
 
 const SERVER_ID_URL = "http://127.0.0.1:3797/api/dev/server-id";
@@ -27,7 +27,7 @@ async function get(init?: RequestInit): Promise<{ bootId: unknown; runId: unknow
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
-  return { bootId: raw.bootId, runId: raw.runId };
+  return { bootId: raw["bootId"], runId: raw["runId"] };
 }
 
 describe("GET /api/dev/server-id", () => {
@@ -45,12 +45,12 @@ describe("GET /api/dev/server-id", () => {
   });
 
   it("拿不到 COMFYAPP_RUN_ID 时 runId 为 null（纯手工 pnpm dev，不编一个值）", async () => {
-    delete process.env.COMFYAPP_RUN_ID;
+    delete process.env["COMFYAPP_RUN_ID"];
     expect((await get()).runId).toBeNull();
   });
 
   it("空串的 COMFYAPP_RUN_ID 同样当没有（不是一次启动标识）", async () => {
-    process.env.COMFYAPP_RUN_ID = "";
+    process.env["COMFYAPP_RUN_ID"] = "";
     expect((await get()).runId).toBeNull();
   });
 });
@@ -76,10 +76,10 @@ describe("GET /api/dev/server-id — 运行目录（ISSUE #5683）", () => {
       throw new Error("响应体不是对象");
     }
     /* 单测跑在仓库检出里 ⇒ `isDevCheckout(process.cwd())` 为真，两个字段都该是字符串。 */
-    expect(typeof raw.checkoutRoot).toBe("string");
-    expect(typeof raw.checkoutName).toBe("string");
-    expect(raw.checkoutRoot).not.toBe("");
-    expect(raw.checkoutName).not.toBe("");
+    expect(typeof raw["checkoutRoot"]).toBe("string");
+    expect(typeof raw["checkoutName"]).toBe("string");
+    expect(raw["checkoutRoot"]).not.toBe("");
+    expect(raw["checkoutName"]).not.toBe("");
   });
 
   it("checkoutIdentity：standalone 分发回 null（没有「多个检出」这回事，路径不该出现）", () => {

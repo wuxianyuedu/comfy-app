@@ -50,7 +50,7 @@ export function loggerMockBoundary(actual: Record<string, unknown>) {
 export function runtimeLogMockBoundary<
   T extends { createAppRuntimeLogger: (ns: string, file: string) => unknown },
 >(actual: T, tag: string) {
-  const runtimeLogFile = `${process.env.TMPDIR ?? "/tmp"}/${tag}-${process.pid}-${Date.now()}/app-runtime.log`;
+  const runtimeLogFile = `${process.env["TMPDIR"] ?? "/tmp"}/${tag}-${process.pid}-${Date.now()}/app-runtime.log`;
   return {
     ...actual,
     createAppRuntimeLogger: (ns: string) => actual.createAppRuntimeLogger(ns, runtimeLogFile),

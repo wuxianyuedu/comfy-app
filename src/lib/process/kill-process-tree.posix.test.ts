@@ -17,6 +17,7 @@
 //   · 同步版与异步版分叉（只改一边）→ 对应那一条红（两侧共用同一个判据函数）。
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 /* 平台切换改由 fixture 提供（`tests/helpers/platform-fixtures.ts`）：
  * 原来本文件自己写 `withLinux()` + 手动回滚，现在 `asPlatform("linux")` 是**用例的
  * 显式依赖**，收尾由 vitest 保证（用例中途 throw 也照样恢复）。 */
@@ -36,13 +37,11 @@ const { execFileMock, execFileSyncMock, spawnMock } = vi.hoisted(() => ({
   spawnMock:
     vi.fn<(cmd: string, args: Array<string>, options: unknown) => EventEmitter & { pid: number }>(),
 }));
-
 vi.mock("child_process", () => ({
   execFile: execFileMock,
   execFileSync: execFileSyncMock,
   spawn: spawnMock,
 }));
-
 import {
   killProcessTreeByImage,
   killProcessTreeSync,

@@ -5,7 +5,6 @@
  * 与两个加解密小件跟着本类走（只有它用）；跨表保存入口在 `./repository-llm-settings`。
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
@@ -14,7 +13,6 @@ import { llmConfig, parseNullableJsonColumn, type LlmConfig } from "~/server/db/
 import { eq } from "drizzle-orm";
 import type { DbExecutor } from "./repository-executor-types";
 import { OLLAMA_DEFAULT_BASE_URL } from "~/lib/endpoints";
-
 /* ── 逐条解密远端模型条目里的独立 apiKey（与整表 apiKey 字段同密） ─────── */
 function decryptRow(row: LlmConfig): LlmConfig {
   const apiKey = decryptLlmKey(row.apiKey);
@@ -32,7 +30,6 @@ function decryptRow(row: LlmConfig): LlmConfig {
     : row.extraModels;
   return { ...row, apiKey, extraModels };
 }
-
 type EncryptedLlmInput = {
   apiKey: string | null | undefined;
   extraModels: Array<RawExtraModel> | null | undefined;

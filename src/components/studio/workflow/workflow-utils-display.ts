@@ -34,7 +34,7 @@ export function resolveNodePackage(
   if (fromHeuristic !== undefined && fromHeuristic !== "") {
     return fromHeuristic;
   }
-  const cnr = properties?.cnr_id;
+  const cnr = properties?.["cnr_id"];
   if (typeof cnr === "string" && cnr.length > 0 && cnr !== "comfy-core") {
     return cnr;
   }
@@ -64,7 +64,7 @@ export function extractNoteTitle(text: string, fallback?: string): string {
   for (const line of lines) {
     const match = /^#{1,3}\s+(?<heading>.+?)\s*$/.exec(line);
     if (match) {
-      return match.groups?.heading ?? "";
+      return match.groups?.["heading"] ?? "";
     }
   }
   for (const line of lines) {

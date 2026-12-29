@@ -306,7 +306,7 @@ function judgeProduct(outDir, root = ROOT, typedocCfg = {}) {
     }
   }
 
-  if (typedocCfg.cleanOutputDir === false) {
+  if (typedocCfg["cleanOutputDir"] === false) {
     problems.push(
       "typedoc.json 把 cleanOutputDir 关了 —— 输出目录不会被清空，上一轮的孤儿页面" +
         "会留在这一轮里，这份副本就不再是「这一轮的产物」",
@@ -339,8 +339,8 @@ function judgeTypedocTail(log) {
   const summary = /Found (?<errors>\d+) errors and (?<warnings>\d+) warnings/.exec(cleanLog);
   const generated = /\[info\] html generated/.test(cleanLog);
   if (summary) {
-    const errors = Number(summary.groups?.errors ?? 0);
-    const warnings = Number(summary.groups?.warnings ?? 0);
+    const errors = Number(summary.groups?.["errors"] ?? 0);
+    const warnings = Number(summary.groups?.["warnings"] ?? 0);
     if (errors > 0 || warnings > 0) {
       return {
         problems: [

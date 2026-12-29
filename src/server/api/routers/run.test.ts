@@ -146,7 +146,7 @@ describe("run.start / 生命周期", () => {
     expect(res.run.goal).toBe("一句话");
     expect(res.action).toEqual({ kind: "generate_script" });
     const row = await productionRepository.getForUser("user-a", "proj_1");
-    expect(asRecord(row?.run)?.status).toBe("running");
+    expect(asRecord(row?.run)?.["status"]).toBe("running");
   });
 
   it("图缺 → 启动后下一步 render_images（只列缺图的镜）", async () => {
@@ -299,7 +299,7 @@ describe("run 人工侧（#2480）", () => {
     });
     const row = await productionRepository.getForUser("user-a", "proj_h");
     const shot = shotRows(row)[0];
-    expect(shot?.humanVerdict).toMatchObject({ pass: false, rev: 2 });
+    expect(shot?.["humanVerdict"]).toMatchObject({ pass: false, rev: 2 });
   });
 
   it("setHumanVerdict → 角色卡同型；目标不存在 → NOT_FOUND", async () => {
@@ -343,7 +343,7 @@ describe("run 人工侧（#2480）", () => {
       mode: "reextract",
     });
     let row = await productionRepository.getForUser("user-a", "proj_h");
-    expect(characterRows(row)[0]?.humanVerdict).toMatchObject({
+    expect(characterRows(row)[0]?.["humanVerdict"]).toMatchObject({
       pass: false,
       rev: 3,
       mode: "reextract",
@@ -357,8 +357,8 @@ describe("run 人工侧（#2480）", () => {
       note: "",
     });
     row = await productionRepository.getForUser("user-a", "proj_h");
-    expect(characterRows(row)[0]?.humanVerdict).toMatchObject({ pass: true, rev: 3 });
-    expect(characterRows(row)[0]?.humanVerdict).not.toHaveProperty("mode");
+    expect(characterRows(row)[0]?.["humanVerdict"]).toMatchObject({ pass: true, rev: 3 });
+    expect(characterRows(row)[0]?.["humanVerdict"]).not.toHaveProperty("mode");
 
     await expect(
       createCaller(makeCtx()).setHumanCharacterVerdict({
@@ -380,7 +380,7 @@ describe("run 人工侧（#2480）", () => {
     });
     let row = await productionRepository.getForUser("user-a", "proj_h");
     /* SAFETY: 类型断言已复核 */
-    expect(shotRows(row)[0]?.humanRating).toBe(3);
+    expect(shotRows(row)[0]?.["humanRating"]).toBe(3);
     await createCaller(makeCtx()).setHumanRating({
       projectId: "proj_h",
       shotId: "s1",
@@ -388,7 +388,7 @@ describe("run 人工侧（#2480）", () => {
     });
     row = await productionRepository.getForUser("user-a", "proj_h");
     /* SAFETY: 类型断言已复核 */
-    expect(shotRows(row)[0]?.humanRating).toBeNull();
+    expect(shotRows(row)[0]?.["humanRating"]).toBeNull();
     await expect(
       createCaller(makeCtx()).setHumanRating({
         projectId: "proj_h",
@@ -544,8 +544,8 @@ describe("run 控制路由原子合并（#3960）", () => {
     expect(res.run.storyboardScriptDigest).toBe("ef005678");
     expect(res.run.filmStartedAt).toBe("2026-01-01T00:00:01.000Z");
     const row = await productionRepository.getForUser("user-a", "proj_p");
-    expect(asRecord(row?.run)?.status).toBe("paused");
-    expect(asRecord(row?.run)?.stage).toBe("shots");
+    expect(asRecord(row?.run)?.["status"]).toBe("paused");
+    expect(asRecord(row?.run)?.["stage"]).toBe("shots");
   });
 
   it("start 保留引擎进度字段并更新控制参数", async () => {

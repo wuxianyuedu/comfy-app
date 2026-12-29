@@ -148,8 +148,8 @@ function importTsModule(absPath) {
 /** 顶层只取一次：它不随输入变，重复走一遍加载钩子只是白花时间。 */
 const sharedStripComments = (() => {
   const mod = importTsModule(STRIP_COMMENTS_PATH);
-  if (mod && typeof mod.stripComments === "function") {
-    return mod.stripComments;
+  if (mod && typeof mod["stripComments"] === "function") {
+    return mod["stripComments"];
   }
   return (/** @type {string} */ text) => text;
 })();
@@ -322,7 +322,7 @@ function readButtonBases() {
     text.slice(text.indexOf("size: {"), text.indexOf("defaultVariants:")),
   );
   const baseString = strings[0];
-  const sizeText = sizeDefault?.groups?.size ?? "";
+  const sizeText = sizeDefault?.groups?.["size"] ?? "";
   const map = new Map();
   for (const variant of variants) {
     const seg = variantSegment(text, variant);

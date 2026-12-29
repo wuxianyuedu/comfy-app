@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { isRecord } from "~/lib/is-record";
 
-process.env.SKIP_ENV_VALIDATION = "1";
+process.env["SKIP_ENV_VALIDATION"] = "1";
 
 const originalCwd = process.cwd();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "log-list-"));
@@ -44,13 +44,13 @@ type LogFile = { name: string; relativePath: string; size: number };
 function isListPayload(v: unknown): v is { files: Array<LogFile> } {
   return (
     isRecord(v) &&
-    Array.isArray(v.files) &&
-    v.files.every(
+    Array.isArray(v["files"]) &&
+    v["files"].every(
       (f) =>
         isRecord(f) &&
-        typeof f.name === "string" &&
-        typeof f.relativePath === "string" &&
-        typeof f.size === "number",
+        typeof f["name"] === "string" &&
+        typeof f["relativePath"] === "string" &&
+        typeof f["size"] === "number",
     )
   );
 }

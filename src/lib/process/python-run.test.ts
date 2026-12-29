@@ -21,7 +21,7 @@ import {
 
 /** `forEachOutputLine` 只用到 `.on`：假的流用它挂监听，运行期确认是对象且带 `on` 后收窄。 */
 function assertReadableStreamLike(value: unknown): asserts value is NodeJS.ReadableStream {
-  if (!isRecord(value) || typeof value.on !== "function") {
+  if (!isRecord(value) || typeof value["on"] !== "function") {
     throw new TypeError("假的流必须能挂监听（缺少 on）");
   }
 }
@@ -116,12 +116,12 @@ describe("按行切分：半行要拼回来，末尾不足一行也要算一行"
     return {
       stream,
       push: (chunk: string) => {
-        for (const cb of cbs.data ?? []) {
+        for (const cb of cbs["data"] ?? []) {
           cb(Buffer.from(chunk));
         }
       },
       end: () => {
-        for (const cb of cbs.end ?? []) {
+        for (const cb of cbs["end"] ?? []) {
           cb(undefined);
         }
       },

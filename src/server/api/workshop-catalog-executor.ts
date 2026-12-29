@@ -16,6 +16,7 @@ import { assetRouter } from "~/server/api/routers/asset";
 import { seriesRouter } from "~/server/api/routers/series";
 import * as workshopRepo from "~/server/workshop/repository";
 import { resolveOwnerUserId } from "~/server/workshop/production-bridge";
+import { listSkillCatalog, listWorkflowCatalogForUser } from "~/server/api/workshop-catalog-lookup";
 import type {
   AddToAssetLibraryInput,
   CreateEpisodeInput,
@@ -26,6 +27,8 @@ import type {
   ListEpisodesInput,
   ListSeriesAssetsInput,
   ListSeriesInput,
+  ListSkillsInput,
+  ListWorkflowsInput,
   PromoteCharacterToSeriesInput,
 } from "~/server/mcp/media-executor";
 
@@ -77,6 +80,14 @@ async function episodeIdOfSession(sessionId: string): Promise<string> {
 
 export function createCatalogMediaMethods() {
   return {
+    async listWorkflows(input: ListWorkflowsInput) {
+      return listWorkflowCatalogForUser(await userIdFor(input.sessionId), input.kind);
+    },
+
+    async listSkills(input?: ListSkillsInput) {
+      return listSkillCatalog(input);
+    },
+
     async listSeries(input: ListSeriesInput = {}) {
       return callerFor(await userIdFor(input.sessionId)).series.list();
     },

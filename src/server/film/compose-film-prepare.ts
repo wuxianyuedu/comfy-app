@@ -251,7 +251,7 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     interpolate: args.interpolate,
     width: size.width,
   });
-  const shotSize = asRecord(shot.params)?.size;
+  const shotSize = asRecord(shot.params)?.["size"];
   if (shotSize !== undefined) {
     const shotRatio = toSizeSpec(shotSize).ratio;
     const filmRatio = toSizeSpec(film.size).ratio;

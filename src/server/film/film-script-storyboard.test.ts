@@ -162,16 +162,16 @@ describe("createFilm — 从剧本建片与工坊分镜链同构", () => {
 
     expect(result).toEqual({ id: "film-1", shots: 2 });
     const production = prodRepo.upsertForUser.mock.calls[0]?.[1];
-    expect(JSON.stringify(production?.shots)).toMatch(/"characterIds":\["char_/);
-    expect(String(production?.scriptMarkdown)).toContain("你终于来了。");
+    expect(JSON.stringify(production?.["shots"])).toMatch(/"characterIds":\["char_/);
+    expect(String(production?.["scriptMarkdown"])).toContain("你终于来了。");
 
     const [, shots] = shotRepo.createMany.mock.calls[0]!;
-    expect(shots.map((shot) => shot.params.dialogue)).toEqual(["你终于来了。", "我等了很久。"]);
-    expect(shots[0]?.params.characterIds).toEqual(expect.arrayContaining([expect.any(String)]));
-    expectFiveAnchors(shots[0]?.params.anchors);
+    expect(shots.map((shot) => shot.params["dialogue"])).toEqual(["你终于来了。", "我等了很久。"]);
+    expect(shots[0]?.params["characterIds"]).toEqual(expect.arrayContaining([expect.any(String)]));
+    expectFiveAnchors(shots[0]?.params["anchors"]);
     expect(shots[0]?.prompt).toContain("冷蓝雨夜");
     expect(shots[0]?.negative).toContain("不要霓虹");
-    expect(shots[0]?.params.size).toMatchObject({ ratio: "16:9 横屏" });
+    expect(shots[0]?.params["size"]).toMatchObject({ ratio: "16:9 横屏" });
   });
 
   it("模型失败时回落离线解析并在影片日志留下 warn 读数", async () => {

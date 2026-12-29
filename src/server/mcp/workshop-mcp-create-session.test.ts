@@ -27,13 +27,13 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!Array.isArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -53,16 +53,16 @@ describe("workshop_create_session → CLI 的 projectId 交接", () => {
     });
     expect(created.isError).toBeFalsy();
     const payload = asRecord(JSON.parse(textOf(created)));
-    expect(payload?.sessionId).toBe("sess_new");
-    expect(payload?.projectId).toBe("proj_new");
-    const projectId = payload?.projectId;
+    expect(payload?.["sessionId"]).toBe("sess_new");
+    expect(payload?.["projectId"]).toBe("proj_new");
+    const projectId = payload?.["projectId"];
 
     const got = await client.callTool({
       name: "workshop_get_session",
       arguments: { sessionId: "sess_new" },
     });
     expect(got.isError).toBeFalsy();
-    expect(asRecord(JSON.parse(textOf(got)))?.projectId).toBe(projectId);
+    expect(asRecord(JSON.parse(textOf(got)))?.["projectId"]).toBe(projectId);
     expect(projectId).toBeTruthy();
   });
 });

@@ -31,7 +31,6 @@
  * import」留的锚，当前 scanner 视角不严格必要。
  */
 import { and, eq, notInArray, sql } from "drizzle-orm";
-
 import { TERMINAL_TASK_STATUSES } from "../task-state";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import {
@@ -49,7 +48,6 @@ import {
   type TaskClaimMode,
   type TaskWriteOutcome,
 } from "./repository-task-impl-ownership";
-
 /* 归属守卫与「写入结果」四态（#6444 拆件）：主工厂与队列扫描段共用同一份，
  * 本文件原样再导出，`~/lib/core/repository-task-impl` 的导入面零改动。 */
 export type {
@@ -57,7 +55,6 @@ export type {
   TaskClaimMode,
   TaskWriteOutcome,
 } from "./repository-task-impl-ownership";
-
 import type { TaskRepoDb } from "./repository-task-impl-types";
 
 /**

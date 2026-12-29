@@ -37,9 +37,9 @@ export type FileLogSlice = {
 function isFileLogSlice(value: unknown): value is FileLogSlice {
   return (
     isRecord(value) &&
-    typeof value.content === "string" &&
-    typeof value.offset === "number" &&
-    typeof value.size === "number"
+    typeof value["content"] === "string" &&
+    typeof value["offset"] === "number" &&
+    typeof value["size"] === "number"
   );
 }
 
@@ -113,13 +113,13 @@ export type RuntimeLogSourceKind = "comfyui-runtime" | "drizzle-studio-runtime" 
 function isLogSessionsPayload(value: unknown): value is LogSessionsPayload {
   return (
     isRecord(value) &&
-    typeof value.content === "string" &&
-    (value.selectedId === null || typeof value.selectedId === "string") &&
-    Array.isArray(value.sessions) &&
-    typeof value.size === "number" &&
-    typeof value.total === "number" &&
-    typeof value.truncated === "boolean" &&
-    typeof value.windowed === "boolean"
+    typeof value["content"] === "string" &&
+    (value["selectedId"] === null || typeof value["selectedId"] === "string") &&
+    Array.isArray(value["sessions"]) &&
+    typeof value["size"] === "number" &&
+    typeof value["total"] === "number" &&
+    typeof value["truncated"] === "boolean" &&
+    typeof value["windowed"] === "boolean"
   );
 }
 
@@ -173,7 +173,7 @@ export type SavedLogExport = {
 
 /** 运行期收窄导出/诊断端点的回执；`ok` 是两端共同依赖的唯一必填字段。 */
 function isSavedLogExport(value: unknown): value is SavedLogExport {
-  return isRecord(value) && typeof value.ok === "boolean";
+  return isRecord(value) && typeof value["ok"] === "boolean";
 }
 
 /**

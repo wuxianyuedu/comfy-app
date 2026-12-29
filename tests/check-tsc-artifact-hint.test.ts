@@ -26,9 +26,9 @@ function isArtifactHintModule(v: unknown): v is {
 } {
   return (
     isPlainRecord(v) &&
-    typeof v.buildHint === "function" &&
-    typeof v.classifyTscErrors === "function" &&
-    typeof v.isArtifact === "function"
+    typeof v["buildHint"] === "function" &&
+    typeof v["classifyTscErrors"] === "function" &&
+    typeof v["isArtifact"] === "function"
   );
 }
 

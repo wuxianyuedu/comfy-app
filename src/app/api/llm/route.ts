@@ -32,11 +32,11 @@ type LLMToolCallEntry = LLMToolCallList[number];
 function isLLMToolCall(v: unknown): v is LLMToolCallEntry {
   return (
     isRecord(v) &&
-    v.type === "function" &&
-    typeof v.id === "string" &&
-    isRecord(v.function) &&
-    typeof v.function.arguments === "string" &&
-    typeof v.function.name === "string"
+    v["type"] === "function" &&
+    typeof v["id"] === "string" &&
+    isRecord(v["function"]) &&
+    typeof v["function"]["arguments"] === "string" &&
+    typeof v["function"]["name"] === "string"
   );
 }
 
@@ -47,11 +47,11 @@ function isLLMToolCallList(v: unknown): v is LLMToolCallList {
 function isLLMTool(v: unknown): v is LLMTool {
   return (
     isRecord(v) &&
-    v.type === "function" &&
-    isRecord(v.function) &&
-    typeof v.function.name === "string" &&
-    typeof v.function.description === "string" &&
-    (v.function.parameters === undefined || isRecord(v.function.parameters))
+    v["type"] === "function" &&
+    isRecord(v["function"]) &&
+    typeof v["function"]["name"] === "string" &&
+    typeof v["function"]["description"] === "string" &&
+    (v["function"]["parameters"] === undefined || isRecord(v["function"]["parameters"]))
   );
 }
 
@@ -66,10 +66,10 @@ const BodySchema = {
     stream: boolean;
   } {
     const rec: Record<string, unknown> = isRecord(body) ? body : {};
-    if (!Array.isArray(rec.messages) || rec.messages.length === 0) {
+    if (!Array.isArray(rec["messages"]) || rec["messages"].length === 0) {
       throw new Error("messages 不能为空");
     }
-    const rawMessages: Array<unknown> = rec.messages;
+    const rawMessages: Array<unknown> = rec["messages"];
     const messages: Array<LLMMessage> = rawMessages.map((m: unknown) => {
       // 逐元素窄化;null/undefined 元素直接抛 TypeError → 400,与原 any 版一致。
       if (m === null || m === undefined) {
@@ -77,51 +77,51 @@ const BodySchema = {
       }
       const entry: Record<string, unknown> = isRecord(m) ? m : {};
       // 用 unknown 局部变量承接 `??` 结果,避免 String() 落在真值窄化后的 `{}` 类型上。
-      const rawContent: unknown = entry.content ?? "";
+      const rawContent: unknown = entry["content"] ?? "";
       const role =
-        entry.role === "assistant"
+        entry["role"] === "assistant"
           ? "assistant"
-          : entry.role === "user"
+          : entry["role"] === "user"
             ? "user"
-            : entry.role === "tool"
+            : entry["role"] === "tool"
               ? "tool"
               : "system";
       const base: LLMMessage = { role, content: String(rawContent) };
       // 透传 tool_calls（assistant 消息带）与 tool_call_id（tool 消息带）
-      if (role === "assistant" && isLLMToolCallList(entry.tool_calls)) {
-        base.tool_calls = entry.tool_calls;
+      if (role === "assistant" && isLLMToolCallList(entry["tool_calls"])) {
+        base.tool_calls = entry["tool_calls"];
       }
-      if (role === "tool" && typeof entry.tool_call_id === "string") {
-        base.tool_call_id = entry.tool_call_id;
+      if (role === "tool" && typeof entry["tool_call_id"] === "string") {
+        base.tool_call_id = entry["tool_call_id"];
       }
       return base;
     });
     const opts: LLMRequestOptions = {};
     // 只接受白名单内的 provider；非法值不进入 opts，下游按「非 remote 即本地」处理。
-    if (isLLMProviderType(rec.provider)) {
-      opts.provider = rec.provider;
+    if (isLLMProviderType(rec["provider"])) {
+      opts.provider = rec["provider"];
     }
-    const hasModel = Boolean(rec.model);
+    const hasModel = Boolean(rec["model"]);
     if (hasModel) {
-      const rawModel: unknown = rec.model;
+      const rawModel: unknown = rec["model"];
       opts.model = String(rawModel);
     }
-    if (typeof rec.temperature === "number") {
-      opts.temperature = rec.temperature;
+    if (typeof rec["temperature"] === "number") {
+      opts.temperature = rec["temperature"];
     }
-    if (typeof rec.maxTokens === "number") {
-      opts.maxTokens = rec.maxTokens;
+    if (typeof rec["maxTokens"] === "number") {
+      opts.maxTokens = rec["maxTokens"];
     }
-    if (rec.responseFormatJson === true) {
+    if (rec["responseFormatJson"] === true) {
       opts.responseFormatJson = true;
     }
-    if (isTaskType(rec.taskType)) {
-      opts.taskType = rec.taskType;
+    if (isTaskType(rec["taskType"])) {
+      opts.taskType = rec["taskType"];
     }
-    if (isLLMToolArray(rec.tools)) {
-      opts.tools = rec.tools;
+    if (isLLMToolArray(rec["tools"])) {
+      opts.tools = rec["tools"];
     }
-    return { messages, stream: rec.stream === true, opts };
+    return { messages, stream: rec["stream"] === true, opts };
   },
 };
 

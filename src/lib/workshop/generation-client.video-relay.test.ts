@@ -1,9 +1,7 @@
 // `apiSubmitVideo` / `apiPollVideo` 的中继请求体单测（#3590）：
 // model / mode / duration 三个新键的透传与「空值省略」口径。直接 mock 全局
 // fetch（postRelay 的传输层），请求组装逻辑保持真实执行。
-
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import { apiPollVideo, apiSubmitVideo } from "./generation-client";
 import { asRecord } from "~/lib/is-record";
 
@@ -39,10 +37,10 @@ describe("apiSubmitVideo：远端模型定向字段（#3590）", () => {
       }),
     ).resolves.toEqual({ url: "https://v/out.mp4" });
     const body = relayBodyOf(mock);
-    expect(body.kind).toBe("video");
-    expect(body.model).toBe("agnes-video-2.5-flash");
-    expect(body.mode).toBe("T2V");
-    expect(body.duration).toBe(5);
+    expect(body["kind"]).toBe("video");
+    expect(body["model"]).toBe("agnes-video-2.5-flash");
+    expect(body["mode"]).toBe("T2V");
+    expect(body["duration"]).toBe(5);
   });
 
   it("没带的键省略（空串与缺省同义 = 服务端按「没带」回落通道设置）", async () => {
@@ -65,9 +63,9 @@ describe("apiPollVideo：轮询带模型上下文（#3590）", () => {
       pending: false,
     });
     const body = relayBodyOf(mock);
-    expect(body.remoteTaskId).toBe("t-9");
-    expect(body.model).toBe("agnes-video-2.5-flash");
-    expect(body.mode).toBe("T2V");
+    expect(body["remoteTaskId"]).toBe("t-9");
+    expect(body["model"]).toBe("agnes-video-2.5-flash");
+    expect(body["mode"]).toBe("T2V");
   });
 
   it("不带 opts 时请求体只有 kind + remoteTaskId（工坊镜头链路不变）", async () => {

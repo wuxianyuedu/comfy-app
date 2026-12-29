@@ -37,7 +37,7 @@ export const LEDGER_TABLE = "__drizzle_migrations";
  * @returns {string[]}
  */
 export function migrationFiles(root, env = process.env) {
-  const override = env.COMFY_DB_MIGRATIONS_DIR;
+  const override = env["COMFY_DB_MIGRATIONS_DIR"];
   const dir = override ? path.resolve(root, override) : path.join(root, "drizzle");
   try {
     /* 排序口径是应用序（文件名序）。`toSorted` 那条建议在这里做不到：它要求
@@ -75,11 +75,11 @@ export function appliedMigrations(root, databaseUrl) {
       const exists = db
         .prepare("SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name = ?")
         .get(LEDGER_TABLE);
-      if (!exists || Number(exists.c ?? 0) === 0) {
+      if (!exists || Number(exists["c"] ?? 0) === 0) {
         return null;
       }
       const counted = db.prepare(`SELECT count(*) AS c FROM ${LEDGER_TABLE}`).get();
-      return counted ? Number(counted.c ?? 0) : null;
+      return counted ? Number(counted["c"] ?? 0) : null;
     } finally {
       db.close();
     }

@@ -24,7 +24,6 @@ export const projectRouter = createTRPCRouter({
     /* 容量保护：单用户项目数通常有限，仍加上上限避免异常数据放大响应（#4061）。 */
     return rows.slice(0, 500);
   }),
-
   /* POST /api/projects —— 新建：upsert (client-generated id) */
   upsert: authedProcedure
     .input(
@@ -59,7 +58,6 @@ export const projectRouter = createTRPCRouter({
         edges: input.edges,
       });
     }),
-
   /* GET /api/projects/[id] —— 读 */
   get: authedProcedure.input(z.object({ projectId: z.string() })).query(async ({ ctx, input }) => {
     const project = await projectRepository.findById(input.projectId);
@@ -87,13 +85,13 @@ export const projectRouter = createTRPCRouter({
       }
       const patch: Record<string, unknown> = {};
       if (input.name !== undefined) {
-        patch.name = input.name;
+        patch["name"] = input.name;
       }
       if (input.nodes !== undefined) {
-        patch.nodes = input.nodes;
+        patch["nodes"] = input.nodes;
       }
       if (input.edges !== undefined) {
-        patch.edges = input.edges;
+        patch["edges"] = input.edges;
       }
       return projectRepository.update(input.projectId, patch);
     }),
@@ -239,14 +237,14 @@ export const projectRouter = createTRPCRouter({
           prompt: task.prompt,
           negativePrompt: task.negativePrompt,
           seed:
-            typeof params.seed === "number" || typeof params.seed === "string"
-              ? String(params.seed)
+            typeof params["seed"] === "number" || typeof params["seed"] === "string"
+              ? String(params["seed"])
               : null,
-          size: typeof params.size === "string" ? params.size : null,
-          sampler: params.sampler ?? null,
-          steps: params.steps ?? null,
-          cfg: params.cfg ?? null,
-          checkpoint: params.checkpoint ?? null,
+          size: typeof params["size"] === "string" ? params["size"] : null,
+          sampler: params["sampler"] ?? null,
+          steps: params["steps"] ?? null,
+          cfg: params["cfg"] ?? null,
+          checkpoint: params["checkpoint"] ?? null,
           /* 引擎写入的是 string 列表；非字符串数组（损坏行）按空处理，不再原样透传。 */
           referenceImages:
             Array.isArray(task.referenceImages) &&

@@ -36,13 +36,13 @@ function staticSpecifiers(source: string): Array<string> {
   const code = stripComments(source);
   const specs: Array<string> = [];
   for (const m of code.matchAll(/from\s+["'](?<specifier>[^"']+)["']/g)) {
-    const spec = m.groups?.specifier;
+    const spec = m.groups?.["specifier"];
     if (spec !== undefined && spec !== "") {
       specs.push(spec);
     }
   }
   for (const m of code.matchAll(/\brequire\(\s*["'](?<specifier>[^"']+)["']\s*\)/g)) {
-    const spec = m.groups?.specifier;
+    const spec = m.groups?.["specifier"];
     if (spec !== undefined && spec !== "") {
       specs.push(spec);
     }
@@ -145,7 +145,7 @@ async function writeNarrowTsconfig(): Promise<{
 function isTsCompilerApi(value: unknown): value is {
   readConfigFile: (file: string, read: (p: string) => string | undefined) => unknown;
 } {
-  return isRecord(value) && typeof value.readConfigFile === "function";
+  return isRecord(value) && typeof value["readConfigFile"] === "function";
 }
 
 /** 「名 → 串」映射守卫（B5 清账）：scripts / bin 这类字段都按它收窄。 */
@@ -162,10 +162,10 @@ function repoExclude(): Array<string> {
   const parsed: unknown = tsModule.readConfigFile("tsconfig.json", (f) =>
     fs.readFileSync(f, "utf8"),
   );
-  if (!isRecord(parsed) || !isRecord(parsed.config)) {
+  if (!isRecord(parsed) || !isRecord(parsed["config"])) {
     throw new Error("tsconfig.json 读不出 config —— typescript 解析器返回形状变了？");
   }
-  const exclude: unknown = parsed.config.exclude;
+  const exclude: unknown = parsed["config"]["exclude"];
   expect(
     Array.isArray(exclude) && exclude.length > 0,
     "读不出仓库 tsconfig.json 的 exclude —— 窄项目无法据此解开 node_modules 这一条",
@@ -500,11 +500,11 @@ describe("Storybook 那份「类型程序读得到、磁盘上不入库」的输
   it("postinstall 的唯一入口仍然把它补上，且这一步失败只提示", () => {
     /* package.json 的消费形状守卫（B5 清账）：只取 scripts 映射这一面。 */
     const pkgParsed: unknown = JSON.parse(read("package.json"));
-    const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed.scripts : undefined;
+    const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed["scripts"] : undefined;
     const pkg = { scripts: isStringRecord(pkgScripts) ? pkgScripts : undefined };
     // 契约：postinstall 必须逐字是那一条、禁止 `&&`（launcher-core 的
     // checkPostinstall() 守的就是它，#636 的形态），所以「补输入」只能并进入口内部。
-    expect(String(pkg.scripts?.postinstall)).toBe("node scripts/install-git-hooks.mjs");
+    expect(String(pkg.scripts?.["postinstall"])).toBe("node scripts/install-git-hooks.mjs");
     const entry = stripComments(read(ENTRY_REL));
     // 动态 import 的那条说明符（prettier 会按行宽折行，所以按形状判而不是整行字面量）
     expect(entry).toMatch(/await import\(\s*["'].\/devtools\/storybook-assets\.mjs["']\s*\)/);
@@ -529,12 +529,12 @@ describe("Storybook 那份「类型程序读得到、磁盘上不入库」的输
       }
       expect(readAppOrigin()).toEqual(APP_ORIGIN_DEFAULTS);
       // 形状不对（端口不是数字）同样走缺省 —— 半份数据比没有更危险。
-      process.env.SB_APP_DEV_PORT = "not-a-port";
-      process.env.SB_APP_DEV_ORIGIN = "http://127.0.0.1:1";
-      process.env.SB_APP_DEV_PORT_SOURCE = "derived";
+      process.env["SB_APP_DEV_PORT"] = "not-a-port";
+      process.env["SB_APP_DEV_ORIGIN"] = "http://127.0.0.1:1";
+      process.env["SB_APP_DEV_PORT_SOURCE"] = "derived";
       expect(readAppOrigin()).toEqual(APP_ORIGIN_DEFAULTS);
       // 齐了就用它。
-      process.env.SB_APP_DEV_PORT = "3311";
+      process.env["SB_APP_DEV_PORT"] = "3311";
       expect(readAppOrigin()).toMatchObject({
         APP_DEV_PORT: 3311,
         APP_DEV_ORIGIN: "http://127.0.0.1:1",
@@ -636,7 +636,7 @@ function resolveTscBin(): {
     try {
       /* bin 字段两形皆可（串 = 单入口，映射 = 多入口），按字段读后收窄（B5 清账）。 */
       const pkgData: unknown = JSON.parse(fs.readFileSync(pkgJson, "utf8"));
-      const binField: unknown = isRecord(pkgData) ? pkgData.bin : undefined;
+      const binField: unknown = isRecord(pkgData) ? pkgData["bin"] : undefined;
       const entry: unknown = isRecord(binField) ? binField[binName] : binField;
       bin = typeof entry === "string" ? entry : undefined;
     } catch {
@@ -752,7 +752,7 @@ describe("restoreGeneratedFile：挪不动也必须把开发期输入找回来",
         throw new Error("挪回来的 app-origin.json 不是对象 —— 暂存/恢复链路坏了？");
       }
       const restored = restoredParsed;
-      expect(typeof restored.APP_DEV_PORT).toBe("number");
+      expect(typeof restored["APP_DEV_PORT"]).toBe("number");
       expect(fs.existsSync(path.dirname(stash)), "暂存目录不许留在缓存里").toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

@@ -66,7 +66,7 @@ describe("环境前提：两处判据不许各写一份答案", () => {
     expect(gate.length, "门禁那一份没命中 —— 夹具本身写坏了").toBe(4);
     expect(probe.length, "脚本那一份没命中 —— 副本漂了").toBe(gate.length);
     /* 行号必须指到同一行（差一行就等于有一边扫错了块边界）。 */
-    const lineOf = (s: string) => Number(/第 (?<line>\d+) 行/.exec(s)?.groups?.line ?? -1);
+    const lineOf = (s: string) => Number(/第 (?<line>\d+) 行/.exec(s)?.groups?.["line"] ?? -1);
     expect(probe.map(lineOf)).toEqual(gate.map(lineOf));
   });
 

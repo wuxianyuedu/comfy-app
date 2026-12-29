@@ -124,9 +124,9 @@ type FileLogSlice = { content: string; offset: number; size: number };
 function isFileLogSlice(value: unknown): value is FileLogSlice {
   return (
     isRecord(value) &&
-    typeof value.content === "string" &&
-    typeof value.offset === "number" &&
-    typeof value.size === "number"
+    typeof value["content"] === "string" &&
+    typeof value["offset"] === "number" &&
+    typeof value["size"] === "number"
   );
 }
 
@@ -136,9 +136,9 @@ type RuntimeLogCall = { fields?: unknown; level: string; msg: string };
 function isRuntimeLogCall(value: unknown): value is RuntimeLogCall {
   return (
     isRecord(value) &&
-    typeof value.level === "string" &&
-    typeof value.msg === "string" &&
-    (value.fields === undefined || isRecord(value.fields))
+    typeof value["level"] === "string" &&
+    typeof value["msg"] === "string" &&
+    (value["fields"] === undefined || isRecord(value["fields"]))
   );
 }
 
@@ -749,9 +749,9 @@ describe("useSettingsPage", () => {
     if (!isRecord(fields)) {
       throw new Error("错误日志条目缺少 fields");
     }
-    expect(fields.query).toBe("llm.configGet");
+    expect(fields["query"]).toBe("llm.configGet");
     // raw 是「给排查用」的原文，应含服务端报错本身
-    expect(fields.raw).toContain("no such table: llmConfig");
+    expect(fields["raw"]).toContain("no such table: llmConfig");
   });
 
   /* 回归 ISSUE #304：两个查询同批失败时，日志字段要把**两个**查询名都记上，
@@ -771,8 +771,8 @@ describe("useSettingsPage", () => {
     if (!isRecord(fields)) {
       throw new Error("错误日志条目缺少 fields");
     }
-    expect(fields.query).toContain("setting.get");
-    expect(fields.query).toContain("llm.configGet");
+    expect(fields["query"]).toContain("setting.get");
+    expect(fields["query"]).toContain("llm.configGet");
   });
 
   it("startOllama 失败 → flash 出可读文案（失败路径必须有出口）", async () => {

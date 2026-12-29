@@ -1,11 +1,9 @@
 "use client";
-
 // 分镜镜头「AI 评审 + 不合格重生成」的共享控制 hook（Phase 8 · P8-1b）。
 // IO 全走 `~/lib/production/run-client`（视图/hook 不碰 vanillaApi，§17）；
 // 评审是在途异步，用 `beginStaleRun` 作废守卫（弹窗中途关闭即不落地，§16.2.4.34）；
 // 重生成走 `useBusyAction` + `runAsyncAction`（忙碌位绑 finally 复位，§16.2.4.71 / §16.2.4.30）。
 import { useCallback, useState } from "react";
-
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useReviewGuard } from "~/components/ui/use-review-guard";
 import { useToast } from "~/components/studio/panels/ToastProvider";

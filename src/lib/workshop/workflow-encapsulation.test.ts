@@ -485,8 +485,8 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
 
   it("尾帧口没连线（工作流没有尾帧槽）→ 如实上报，不塞给别的上传口", () => {
     const io: WorkflowIOMap = {
-      prompt: VIDEO_IO.prompt!,
-      firstFrame: VIDEO_IO.firstFrame!,
+      prompt: VIDEO_IO["prompt"]!,
+      firstFrame: VIDEO_IO["firstFrame"]!,
     };
     const res = buildEncapsulatedInputs({
       io,
@@ -502,23 +502,9 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
     });
   });
 
-  it("工坊给了图、但这个模式不暴露图片口 → 如实上报（不静默丢图）", () => {
-    /* T2I 契约里只有提示词 / 负向 / 尺寸：给了参考图却没有任何口接住 ——
-     *  映射层只遍历契约条目，看不见「模式压根没有这个口」，由本层补报。 */
-    const res = buildEncapsulatedInputs({
-      io: IO,
-      paramMap: wire("T2I", { prompt: "text" }),
-      mode: "T2I",
-      values: { prompt: "x", referenceImages: ["r.png"] },
-    });
-    /* 如实报「参考图」这一口丢了，而不是套视频语义报「首帧未生效」（#4856）。 */
-    expect(res.unmatched).toContain("reference-image");
-    expect(res.unmatched).not.toContain("first-frame");
-  });
-
   it("图像模式：参考图全部经 reference-image 口落下，不报「首帧未生效」(#4856)", () => {
     const res = buildEncapsulatedInputs({
-      io: { ...IO, ref2: { ...IO.initImage!, nodeId: "11" } },
+      io: { ...IO, ref2: { ...IO["initImage"]!, nodeId: "11" } },
       paramMap: wire("I2I", {
         "reference-image": "initImage",
         "reference-image-2": "ref2",
@@ -591,7 +577,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("图生图：两张参考图各落到作者连的那一行（同名 pin 也分得清）", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const res = buildEncapsulatedInputs({
       io,
@@ -619,7 +605,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("参考图上限（#4537）：配置 maxReferences 后，超出上限的参考图不参与装载", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const paramMap = {
       ...wire("I2I", {
@@ -650,7 +636,7 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
   it("参考图上限未配置时行为不变（两张都落）", () => {
     const io: WorkflowIOMap = {
       ...IO,
-      ref2: { ...IO.initImage!, nodeId: "11" },
+      ref2: { ...IO["initImage"]!, nodeId: "11" },
     };
     const res = buildEncapsulatedInputs({
       io,
@@ -1215,5 +1201,17 @@ describe("blocked：比例口候选列表拿不到（COMBO options 缺失）", (
       "· 节点 19 的「aspect_ratio」输入：候选列表不可得",
     );
     expect(describeBlockedComboInputs([])).toBe("");
+  });
+});
+
+// oxfmt-ignore
+describe("参考图端口缺失/槽位不足的阻断与结构化告警", () => {
+  it("无参考口/身份超槽位阻断；未生效项给结构化 warningDetails", () => {
+    const ioOneRef = { ...IO, ref1: { ...IO.initImage!, nodeId: "11" } };
+    expect(() => buildEncapsulatedInputs({ io: IO, paramMap: wire("T2I", { prompt: "text" }), mode: "T2I", values: { prompt: "x", referenceImages: ["a.png"], identityReferenceCount: 1 } })).toThrow(/没有参考图输入口/);
+    expect(() => buildEncapsulatedInputs({ io: ioOneRef, paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }), mode: "I2I", contractIds: ["prompt", "negative", "reference-image", "size", "seed"], values: { prompt: "x", referenceImages: ["a.png", "b.png"], identityReferenceCount: 2 } })).toThrow(/放不下 2 个角色身份参考/);
+    const res = buildEncapsulatedInputs({ io: ioOneRef, paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }), mode: "I2I", contractIds: ["prompt", "negative", "reference-image", "size", "seed"], values: { prompt: "x", referenceImages: ["a.png", "b.png"] } });
+    expect(res.unmatched).toContain("reference-image");
+    expect(res.warningDetails?.some((d) => d.input === "reference-image" && d.reason.length > 0 && d.suggestion.length > 0)).toBe(true);
   });
 });

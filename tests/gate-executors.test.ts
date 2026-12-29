@@ -9,7 +9,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-
 import { defineGateRepo, describe } from "./helpers/gate-repo";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
@@ -18,7 +17,6 @@ const REPO_ROOT = process.cwd();
  * 又以它过滤「名字族」那一半盘点面 —— 域布局之后只写 basename 会让每一处都 `${ROOT}/scripts/<名>`
  * 拼出个不存在的路径，而读数长得像判据坏了。 */
 const SCRIPT_REL = "gates/check-gate-executors.cjs";
-
 /** 判据脚本的识别口径与脚本自身保持一致（前缀族）。 */
 const GATE_PREFIXES = [
   "check-",
@@ -27,7 +25,6 @@ const GATE_PREFIXES = [
   "render-doc-placeholders",
   "lib-node-only-scan",
 ];
-
 /**
  * 把判据脚本本体拷进临时工作区的 `scripts/`（台账由用例自己写）。为什么不用夹具的 `copy` 整目录灌 `scripts/`：
  * 那会把 `quality-gate.mjs` / `quality-gate.ps1` 带进来，而它们是本判据的**执行者来源**（`.githooks/` 与
@@ -47,7 +44,6 @@ function copyGateScripts(repo: { dir: string }): void {
     }
   }
 }
-
 const { test, expect } = defineGateRepo({
   script: SCRIPT_REL,
   workdir: "gate-executors",
@@ -81,10 +77,10 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
     const onDemand: unknown = JSON.parse(
       readFileSync(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"), "utf8"),
     );
-    if (!isRecord(onDemand) || !isRecord(onDemand.onDemand)) {
+    if (!isRecord(onDemand) || !isRecord(onDemand["onDemand"])) {
       throw new Error("台账形状不对（缺 onDemand）");
     }
-    expect(output).toContain(`按需召唤 ${Object.keys(onDemand.onDemand).length}`);
+    expect(output).toContain(`按需召唤 ${Object.keys(onDemand["onDemand"]).length}`);
     expect(output).toContain("报告型自称在跑 0");
   });
 
@@ -272,8 +268,8 @@ describe("pre-commit D 组的在位判据（ISSUE #1451 要求 2）", () => {
   /** D 组步骤 = `  run "<标签>" <命令>`（与同族用例同款解析，不许 toContain）。 */
   const steps = (): Array<{ cmd: string; label: string }> =>
     [...hook().matchAll(/^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm)].map((m) => ({
-      label: m.groups?.label ?? "",
-      cmd: m.groups?.cmd ?? "",
+      label: m.groups?.["label"] ?? "",
+      cmd: m.groups?.["cmd"] ?? "",
     }));
 
   test("「判据执行者台账」这一步真在 D 组里（被注掉的行不算在场）", () => {
@@ -345,22 +341,22 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     const collect = (text: string): void => {
       // 判据在 scripts/gates/（#3930）：命令里的路径可带域子目录，归一到 basename 再入集合。
       for (const mm of text.matchAll(/scripts[\\/]+(?<name>[A-Za-z0-9_./-]+\.(?:cjs|mjs))/g)) {
-        out.add((mm.groups?.name ?? "").split(/[\\/]/).pop() ?? "");
+        out.add((mm.groups?.["name"] ?? "").split(/[\\/]/).pop() ?? "");
       }
     };
     const read = (rel: string): string => readFileSync(join(REPO_ROOT, rel), "utf8");
     for (const m of read(".githooks/pre-commit").matchAll(/^ {2}run "[^"]+" (?<cmd>.+)$/gm)) {
-      collect(m.groups?.cmd ?? "");
+      collect(m.groups?.["cmd"] ?? "");
     }
     for (const m of read("scripts/gates/quality-gate.mjs").matchAll(
       /args:\s*\[(?<body>[^\]]*)\]/g,
     )) {
-      collect(m.groups?.body ?? "");
+      collect(m.groups?.["body"] ?? "");
     }
     for (const m of read("scripts/gates/quality-gate.ps1").matchAll(
       /Args\s*=\s*@\((?<body>[^)]*)\)/g,
     )) {
-      collect(m.groups?.body ?? "");
+      collect(m.groups?.["body"] ?? "");
     }
     return [...out];
   };
@@ -368,7 +364,7 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
   test("四份「名字不叫 check- 但在门禁链里跑」的判据确实被数进去了", () => {
     const output = runInRepo(["--report"]);
     // 份数必须 > 纯前缀口径的 40 —— 差额就是「链里认出、前缀认不出」的那几份。
-    const total = Number(/判据脚本 (?<count>\d+) 份/.exec(output)?.groups?.count ?? "0");
+    const total = Number(/判据脚本 (?<count>\d+) 份/.exec(output)?.groups?.["count"] ?? "0");
     expect(total, "扫描面必须含门禁链认出的判据").toBeGreaterThan(40);
     const chain = chainScripts();
     for (const name of ["shell-gate.mjs", "storybook-check.mjs"]) {
@@ -386,7 +382,7 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     const ledger: unknown = JSON.parse(
       readFileSync(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"), "utf8"),
     );
-    if (!isRecord(ledger) || !isRecord(ledger.notGates)) {
+    if (!isRecord(ledger) || !isRecord(ledger["notGates"])) {
       throw new Error("台账形状不对（缺 notGates）");
     }
     /* 判据不再靠散文举例认「不是判据」：那张表在册的条数与目录里「非判据脚本」的份数
@@ -405,7 +401,9 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     /* 判据表是**两张**：链上 / 名字族认出的那些，以及 `onDemand`（「它是判据，只是不进钩子」）。
      * 少算第二张时，一份按 §13.5.12 登记为按需召唤的判据会被数进「非判据脚本」，
      * 于是这条断言要求 notGates 为它留一条 —— 而它按定义不该在那里（ISSUE #5550）。 */
-    const onDemandNames = new Set(isRecord(ledger.onDemand) ? Object.keys(ledger.onDemand) : []);
+    const onDemandNames = new Set(
+      isRecord(ledger["onDemand"]) ? Object.keys(ledger["onDemand"]) : [],
+    );
     const gates = new Set(
       all.filter(
         (n) =>
@@ -414,7 +412,7 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
           onDemandNames.has(n),
       ),
     );
-    const registered = Object.keys(ledger.notGates);
+    const registered = Object.keys(ledger["notGates"]);
     expect(
       all.filter((n) => !gates.has(n)).length,
       "「非判据脚本」的份数 = notGates 在册条数（缺一条或孤儿一条都会差）",
@@ -428,7 +426,7 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     // ⚠️ 不写死份数：份数随「新写一份 `check-*.cjs` 还没接钩子」正当变动，上涨读数也随散文提及漂移（§12.14）。
     // 这里只钉三件与口径无关的事实：扫描面非空（坏掉退成 0 而 0 份照样「无违规」）、份数独立重数对账、名单逐字同源。
     const output = runInRepo(["--report"]);
-    const total = Number(/判据脚本 (?<count>\d+) 份/.exec(output)?.groups?.count ?? "0");
+    const total = Number(/判据脚本 (?<count>\d+) 份/.exec(output)?.groups?.["count"] ?? "0");
     expect(total, "扫描面空转（退成 0 时下面每一条都照样报 OK）").toBeGreaterThan(40);
     /* 名字族那一半按**域递归**枚举（#3930 之后判据可能落在 `scripts/<域>/` 里）：
      * 与判据自己的盘点面同口径 —— 只看顶层会把整批子目录里的判据漏成「不在数里」。 */
@@ -684,11 +682,11 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
     const ledger: unknown = JSON.parse(
       readFileSync(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"), "utf8"),
     );
-    if (!isRecord(ledger) || !isRecord(ledger.entrypoints)) {
+    if (!isRecord(ledger) || !isRecord(ledger["entrypoints"])) {
       throw new Error("台账形状不对（缺 entrypoints）");
     }
     const entrypoints: Record<string, Array<unknown>> = {};
-    for (const [key, value] of Object.entries(ledger.entrypoints)) {
+    for (const [key, value] of Object.entries(ledger["entrypoints"])) {
       if (!isUnknownArray(value)) {
         throw new Error(`台账 entrypoints.${key} 不是数组`);
       }
@@ -724,10 +722,12 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
     const after: unknown = JSON.parse(
       readFileSync(join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"), "utf8"),
     );
-    if (!isRecord(after) || !isRecord(after.entrypoints)) {
+    if (!isRecord(after) || !isRecord(after["entrypoints"])) {
       throw new Error("台账形状不对（缺 entrypoints）");
     }
-    const afterProbe = isUnknownArray(after.entrypoints[PROBE]) ? after.entrypoints[PROBE] : [];
+    const afterProbe = isUnknownArray(after["entrypoints"][PROBE])
+      ? after["entrypoints"][PROBE]
+      : [];
     expect(afterProbe.length, "--update 之后入口条目必须原样还在").toBe(2);
   });
 
@@ -751,26 +751,26 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
       return parsed;
     };
     const before = readLedger(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"));
-    if (!isRecord(before.notGates)) {
+    if (!isRecord(before["notGates"])) {
       throw new Error("真台账缺 notGates（用例前提不成立）");
     }
-    const expected = Object.keys(before.notGates).length;
+    const expected = Object.keys(before["notGates"]).length;
     expect(expected, "真台账的 notGates 不可能是空的").toBeGreaterThan(0);
 
     const { code, output } = repo.run(["--update"]);
     expect(code, output).toBe(0);
 
     const after = readLedger(join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"));
-    if (!isRecord(after.notGates)) {
+    if (!isRecord(after["notGates"])) {
       throw new Error("--update 之后 notGates 整块不见了 —— 这就是 #6740 的现场");
     }
-    expect(Object.keys(after.notGates).length, "notGates 一条都不许丢").toBe(expected);
+    expect(Object.keys(after["notGates"]).length, "notGates 一条都不许丢").toBe(expected);
     /* 原样保留而不只是条数相等：人工写的 what / why 也要逐字还在。 */
-    const sample = Object.keys(before.notGates)[0];
+    const sample = Object.keys(before["notGates"])[0];
     if (sample === undefined) {
       throw new Error("真台账 notGates 是空的（上面那条断言已挡，这里只为收窄类型）");
     }
-    expect(after.notGates[sample]).toEqual(before.notGates[sample]);
+    expect(after["notGates"][sample]).toEqual(before["notGates"][sample]);
   });
 
   test("--update 保留人工登记过的 onDemand 条目，只为新孤儿补占位（#6740）", ({ repo }) => {
@@ -783,34 +783,34 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
       return parsed;
     };
     const before = readLedger(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"));
-    if (!isRecord(before.onDemand)) {
+    if (!isRecord(before["onDemand"])) {
       throw new Error("真台账缺 onDemand（用例前提不成立）");
     }
-    const handwritten = Object.keys(before.onDemand);
+    const handwritten = Object.keys(before["onDemand"]);
 
     const { code, output } = repo.run(["--update"]);
     expect(code, output).toBe(0);
 
     const after = readLedger(join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"));
-    if (!isRecord(after.onDemand)) {
+    if (!isRecord(after["onDemand"])) {
       throw new Error("--update 之后 onDemand 整块不见了");
     }
     for (const name of handwritten) {
       /* 旧实现按 `judgeOrphaned` 重建这张表 ⇒ 人写过的条目（连带 why / who）被抹掉，
          实测 6 → 2。这里逐条比，不只看总数。 */
       expect(
-        Object.hasOwn(after.onDemand, name),
+        Object.hasOwn(after["onDemand"], name),
         `人工登记过的 onDemand 条目被抹掉了：${name}`,
       ).toBe(true);
-      expect(after.onDemand[name]).toEqual(before.onDemand[name]);
+      expect(after["onDemand"][name]).toEqual(before["onDemand"][name]);
     }
     /* 反向：新出现的无执行者判据仍要补占位（否则 `--update` 就没用了）。 */
-    const probeEntry = after.onDemand[PROBE];
+    const probeEntry = after["onDemand"][PROBE];
     expect(probeEntry, `新孤儿 ${PROBE} 没补上占位`).toBeDefined();
     if (!isRecord(probeEntry)) {
       throw new Error(`新孤儿的占位形状不对：${String(probeEntry)}`);
     }
-    expect(probeEntry.why).toContain("--update 后填写");
+    expect(probeEntry["why"]).toContain("--update 后填写");
   });
 
   /**

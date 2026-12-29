@@ -19,7 +19,7 @@ export type CspOptions = {
 
 /** 回退开关：显式设为 "0" 才关闭 nonce。 */
 export function cspNonceEnabled(
-  envValue: string | undefined = process.env.COMFY_CSP_NONCE,
+  envValue: string | undefined = process.env["COMFY_CSP_NONCE"],
 ): boolean {
   return envValue !== "0";
 }

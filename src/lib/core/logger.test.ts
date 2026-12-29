@@ -67,7 +67,7 @@ describe("core/logger — 核心层门面（实现只有一份，就是本模块
     log.info("i");
     log.warn("w");
     log.error("e");
-    expect(lines().map((l) => l.level)).toEqual([20, 30, 40, 50]);
+    expect(lines().map((l) => l["level"])).toEqual([20, 30, 40, 50]);
   });
 
   it("实例级别决定门槛：level=error 时只有 error 输出", () => {
@@ -88,22 +88,22 @@ describe("core/logger — 核心层门面（实现只有一份，就是本模块
       .split("\n")
       .filter(Boolean)
       .map((l) => parseLogLine(l));
-    expect(out.map((l) => l.level)).toEqual([50]);
+    expect(out.map((l) => l["level"])).toEqual([50]);
   });
 
   it("结构化字段原样进 JSON，不进 msg 字符串", () => {
     const { log, lines } = makeLogger("repo");
     log.debug("create", { id: "t1" });
     const [entry] = lines();
-    expect(entry?.msg).toBe("create");
-    expect(entry?.id).toBe("t1");
-    expect(entry?.ns).toBe("repo");
+    expect(entry?.["msg"]).toBe("create");
+    expect(entry?.["id"]).toBe("t1");
+    expect(entry?.["ns"]).toBe("repo");
   });
 
   it("child 的命名空间拼接为 parent:child", () => {
     const { log, lines } = makeLogger("a");
     log.child("b").info("hi");
-    expect(lines()[0]?.ns).toBe("a:b");
+    expect(lines()[0]?.["ns"]).toBe("a:b");
   });
 
   /* 旧实现「零脱敏」正是本条要根治的缺口：同一条字段在 pino 那条通道会被
@@ -122,8 +122,8 @@ describe("core/logger — 核心层门面（实现只有一份，就是本模块
     const b = makeLogger("b");
     a.log.info("from-a");
     b.log.info("from-b");
-    expect(a.lines()[0]?.ns).toBe("a");
-    expect(b.lines()[0]?.ns).toBe("b");
+    expect(a.lines()[0]?.["ns"]).toBe("a");
+    expect(b.lines()[0]?.["ns"]).toBe("b");
   });
 
   it("默认实例暴露标准方法", () => {

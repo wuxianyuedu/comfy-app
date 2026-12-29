@@ -768,9 +768,9 @@ describe("buildReprintPayload（ISSUE #4769：复制去重投的全量参数 JSO
       mode: "T2I",
       contracts: null,
     });
-    expect(payload.inputs.prompt).toBe("a");
-    expect(payload.inputs.negative).toBe("blurry");
-    expect(payload.inputs.seed).toBe("1");
+    expect(payload.inputs["prompt"]).toBe("a");
+    expect(payload.inputs["negative"]).toBe("blurry");
+    expect(payload.inputs["seed"]).toBe("1");
   });
 
   it("用户改过的模式契约决定口清单（只复制契约认得的口）", () => {
@@ -780,8 +780,8 @@ describe("buildReprintPayload（ISSUE #4769：复制去重投的全量参数 JSO
       mode: "T2I",
       contracts,
     });
-    expect(payload.inputs.prompt).toBe("x");
-    expect(payload.inputs.seed).toBeUndefined();
+    expect(payload.inputs["prompt"]).toBe("x");
+    expect(payload.inputs["seed"]).toBeUndefined();
   });
 
   it("模式码认不出时仍按内置契约口复制（提示词在），契约口之外的内部键不进载荷", () => {
@@ -796,7 +796,7 @@ describe("buildReprintPayload（ISSUE #4769：复制去重投的全量参数 JSO
       contracts: null,
     });
     /* 内置契约至少给提示词 / 负向两口 —— 未知模式也能把提示词带走。 */
-    expect(payload.inputs.prompt).toBe("原始提示词");
+    expect(payload.inputs["prompt"]).toBe("原始提示词");
     /* checkpoint / workflow / runtime 不是契约口：粘贴侧（测试模型）消费的是
        契约口值，模型本身由用户在测试页重新挑，这些内部键不进载荷。 */
     expect("checkpoint" in payload.inputs).toBe(false);
@@ -812,7 +812,7 @@ describe("buildReprintPayload（ISSUE #4769：复制去重投的全量参数 JSO
       contracts: [{ mode: "I2I", inputs: ["prompt", "reference-image", "reference-image-2"] }],
     });
     expect(payload.mode).toBe("I2I");
-    expect(payload.inputs.prompt).toBe("a");
+    expect(payload.inputs["prompt"]).toBe("a");
     expect(payload.inputs["reference-image"]).toBe("ref-1.png");
     expect(payload.inputs["reference-image-2"]).toBe("ref-2.png");
   });
@@ -830,7 +830,7 @@ describe("buildModelTestRetryPayload（#4841：历史「重试」带参预填测
       contracts: null,
     });
     expect(payload.mode).toBe("T2I");
-    expect(payload.inputs?.prompt).toBe("赛博朋克城市夜景");
+    expect(payload.inputs?.["prompt"]).toBe("赛博朋克城市夜景");
     expect(payload.inputs?.["aspect-ratio"]).toBe("16:9");
   });
 

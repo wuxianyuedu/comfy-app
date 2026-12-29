@@ -11,7 +11,7 @@ import path from "node:path";
  * 的尾部窗口契约）；「鉴权闸返回 null ⇒ 401」由专门用例翻面验证（ISSUE #4215）。
  * ⚠️ #3827 起真实实现无会话回落演示用户、从不返回 null；401 用例测的是路由的
  * 防御分支（闸真返回 null 时必须挡在最前面、不读日志），不是「应用要求登录」。 */
-process.env.SKIP_ENV_VALIDATION = "1";
+process.env["SKIP_ENV_VALIDATION"] = "1";
 let authed = true;
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: () => (authed ? { id: "u-test" } : null),
@@ -55,9 +55,9 @@ describe("GET /api/logs/history —— 尾部窗口（ISSUE #4252）", () => {
   it("小文件原样返回，不加截断说明", async () => {
     fs.writeFileSync(target, "hello log\n第二行");
     const { body } = await get();
-    expect(body.content).toBe("hello log\n第二行");
-    expect(body.size).toBe("hello log\n第二行".length);
-    expect(String(body.content)).not.toContain("仅显示最后");
+    expect(body["content"]).toBe("hello log\n第二行");
+    expect(body["size"]).toBe("hello log\n第二行".length);
+    expect(String(body["content"])).not.toContain("仅显示最后");
   });
 
   it("超过上限只回尾部窗口，并加截断说明", async () => {
@@ -65,11 +65,11 @@ describe("GET /api/logs/history —— 尾部窗口（ISSUE #4252）", () => {
     /* 造一份 > 8MB 的日志：前段填充 + 尾部标记行。 */
     fs.writeFileSync(target, `${"填充内容。".repeat(600_000)}\n${marker}\n`);
     const { body } = await get();
-    const content = String(body.content);
+    const content = String(body["content"]);
     expect(content.startsWith("…（日志过大，仅显示最后")).toBe(true);
     expect(content).toContain(marker);
     expect(content).not.toContain("填充内容。".repeat(3));
-    expect(body.size).toBe(content.length);
+    expect(body["size"]).toBe(content.length);
   });
 
   it("不存在的文件仍按 400 的「invalid or missing」出口", async () => {
@@ -100,8 +100,8 @@ describe("GET /api/logs/history · close 清理错误不覆盖原始异常（#47
       const res = await GET(new Request(`http://localhost/api/logs/history?file=${name}`));
       expect(res.status).toBe(500);
       const body: unknown = await res.json();
-      expect(isRecord(body) && typeof body.error === "string").toBe(true);
-      const message = isRecord(body) ? String(body.error) : "";
+      expect(isRecord(body) && typeof body["error"] === "string").toBe(true);
+      const message = isRecord(body) ? String(body["error"]) : "";
       expect(message).toContain("read 失败");
       expect(message).not.toContain("close 失败");
     } finally {

@@ -1,7 +1,6 @@
 // ── 共享的 LLM 类型 ─────────────────────────────────────
 // 本地（Ollama / LM Studio / vLLM）与远程（OpenAI 兼容）两类提供商，
 // 都讲 OpenAI 的 /v1/chat/completions 协议。
-
 import { isRecord } from "~/lib/is-record";
 import type { LlmApiFormat, ModelOutputType } from "./provider-types";
 
@@ -147,7 +146,7 @@ export type RemoteModelEntry = {
  *  非空串 → 去空白后的值；`null` / 空串 / 全空白 → `null`（显式清空）；
  *  缺键 / `undefined` / 其它类型 → `undefined`（不提供意见，保留库里既有）。 */
 export function normalizeEntryApiKey(rec: Record<string, unknown>): string | null | undefined {
-  const v: unknown = rec.apiKey;
+  const v: unknown = rec["apiKey"];
   if (typeof v === "string") {
     return v.trim() === "" ? null : v.trim();
   }
@@ -187,15 +186,16 @@ function normalizeExtraModelItem(item: unknown): RemoteModelEntry | null {
     return null;
   }
   const rec = item;
-  const name = typeof rec.name === "string" ? rec.name.trim() : "";
+  const name = typeof rec["name"] === "string" ? rec["name"].trim() : "";
   if (name === "") {
     return null;
   }
-  const kind: unknown = rec.kind;
+  const kind: unknown = rec["kind"];
   const apiKey = normalizeEntryApiKey(rec);
   return {
     name,
-    baseUrl: typeof rec.baseUrl === "string" && rec.baseUrl.trim() !== "" ? rec.baseUrl : null,
+    baseUrl:
+      typeof rec["baseUrl"] === "string" && rec["baseUrl"].trim() !== "" ? rec["baseUrl"] : null,
     // 三态：`undefined` 时**不挂这个键**（「不提供意见」不能被写成「清空」）
     ...(apiKey === undefined ? {} : { apiKey }),
     kind: isRemoteModelKind(kind) ? kind : null,

@@ -2547,6 +2547,13 @@
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
 - 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作；工具清单以 `docs/workshop-mcp.md` 为唯一出处（不在这里写死数字）
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / 系列与资产目录 / codefilm）。
+- 目录发现（ISSUE 7632）：新增 `workshop_list_workflows(kind)`（`image` / `video` / `tts` /
+  `lipsync`，返回 `id` / 名称 / 模型（主模型与模型清单）/ 参考口数 / 任务类型与可用模式）与
+  `workshop_list_skills`（风格与技能 slug 目录，两者共用 skill slug，支持可选 `category` / `q`）；
+  `workshop_list_voices` 增加 `voiceCatalog`（从 TTS 工作流 IO 音色枚举汇总 `{ id, name, workflowIds }`）；
+  所有要求 id 的入参 `.describe()` 写明取自哪个目录工具，目录读取失败如实报错（`workshop_list_voices`
+  在无媒体执行器时返回可行动错误，不再回落空数组）；`workshop_list_voices.ttsWorkflows` 与
+  `workshop_list_workflows(kind="tts")` 共用 `isTtsWorkflowRow` 判据。
 - 系列与资产目录面（ISSUE 7038）：`workshop_list_series` / `workshop_create_series` /
   `workshop_list_episodes` / `workshop_create_episode` / `workshop_list_series_assets` /
   `workshop_create_series_asset` / `workshop_link_series_asset` / `workshop_unlink_series_asset` /
@@ -2581,6 +2588,19 @@
   （显式值保留，不要求从 1 连续）；入参 schema 的 `.describe()` 写明 id / index 语义，工具描述附
   最小可用条目示例；`src/server/mcp/workshop-mcp.test.ts` 经真实 `tools/list` 与 `callTool`
   判据，调用方无需也不应自造 id。
+- 写面与单条 patch（ISSUE 7631）：整幅覆盖的写侧 schema 剥离服务端自有 / 产出字段（镜头
+  `status` / `taskId` / `imageUrl` / `audioUrl` / `approved` / `review` / `videoQC` / `previewUrl` /
+  `clipStatus` / `clipUrl` / `videoVia` / `lipSyncNotice` / `reworkHistory` / `clipTaskId`，角色
+  `rev` / `humanVerdict` / `portraitUrl` / `performanceUrl` / `performanceFrameUrl` /
+  `threeViewUrl` / `review` / `portraitReview` / `threeViewReview`；`portraits` 可显式写入候选参考图，省略时按旧记录保留），同 id 覆盖按旧数组回填保留
+  媒体状态与评审 / 审批 / 重试账，新镜头默认 `status: "idle"`；新增 `workshop_patch_shot` /
+  `workshop_patch_character`（按 `shotId` / `characterId` 局部更新，只改 `patch` 中显式创作字段，
+  未给出字段与服务端状态保持不变；改 `description` / `shotType` / `characterIds` 清 `prompt` 覆盖，
+  非空 `prompt` 置覆盖）；`set_characters` / `set_storyboard` 与两条 patch 写入前校验重复角色 id、
+  重复镜头 id / 重复 index、悬空 `characterIds` / `sceneId`，不通过回 `VALIDATION` 错误且不落库；
+  `workshop_set_*` 描述与 `destructiveHint` 写明整幅覆盖 / 省略即移除。回归用例：
+  `src/server/workshop/orchestrator-write.test.ts` 覆盖同 id 回填、校验拒收与 patch 局部更新，
+  `workshop-mcp.test.ts` 判默认读摘要（含 `description` 等创作字段）与写侧字段剥离。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
@@ -2593,9 +2613,11 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
-- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/mcp-tool-errors.ts`、
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-patch-tools.ts`、
+  `src/server/mcp/mcp-tool-errors.ts`、
   `src/server/mcp/workshop-catalog-tools.ts`、`src/server/api/workshop-catalog-executor.ts`、
-  `src/server/workshop/production-bridge.ts`（桥）、
+  `src/server/workshop/production-bridge.ts`（桥）、`src/server/workshop/write-validation.ts`、
+  `src/server/workshop/orchestrator-write.ts`、`src/lib/workshop/write-input.ts`、
   `tools/workshop-mcp-stdio.ts`、`tools/workshop-mcp-http.ts`、`docs/workshop-mcp.md`
 
 #### FR-MC-02 comfyapp:// 深链
@@ -3196,14 +3218,18 @@
   `workshop_get_run_status(wait=true, waitSeconds≤60)` 续等；stdio 经应用执行器启动同一份 run，
   应用内宿主拉起引擎；
   ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
-  投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
-  镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
+  投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，并含
+  `description` / `sceneHeading` / `sceneId` / `shotType` / `cameraMove` / `dialogue` / `duration` /
+  `characterIds` / `promptOverridden` / `motion` / `transition` / `lipSync` / `actionBeat` /
+  `dialogueTiming` / `soundMood` / `notes` / `cameraFocalLength` 等创作字段），
+  镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文（含提示词与服务端状态）；
   ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_start_run` /
   `workshop_control_run` / `workshop_run_to_next_stop` 的推荐用法）；
   ⑤ 回归用例：`src/server/mcp/workshop-run-tool.test.ts` 覆盖 MCP 起 run → 状态工具看到
   running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等；`workshop-mcp-batch.test.ts`
   覆盖 run 运行中再次调用 `workshop_run_to_next_stop` 不重启且保留 `runId` / 审批裁决 / 重试账。
-- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-patch-tools.ts`、
+  `src/server/mcp/workshop-mcp-parts.ts`、
   `src/server/mcp/workshop-run-tool.ts`、`src/server/mcp/workshop-run-input.ts`、
   `src/server/mcp/workshop-run-wait.ts`、`src/server/mcp/workshop-run-status-tool.ts`、
   `src/server/mcp/workshop-run-next-stop-tool.ts`、`src/server/mcp/workshop-session-projection.ts`、

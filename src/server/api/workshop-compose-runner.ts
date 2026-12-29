@@ -24,7 +24,6 @@ export type ComposeTaskRecord = {
   renderNote?: string;
   status: "failed" | "pending" | "running" | "succeeded";
 };
-
 export type ComposeExecution = {
   audit?:
     | {
@@ -137,8 +136,8 @@ export async function renderPreparedWorkshopCompose(
       fps: input.fps,
       interpolate: input.interpolate,
       resolution: input.resolution,
-      strict: input.strict,
-      title: input.title,
+      ...(input.strict === undefined ? {} : { strict: input.strict }),
+      ...(input.title === undefined ? {} : { title: input.title }),
     },
     plan: prepared.plan,
     planPath: prepared.planPath,

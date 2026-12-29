@@ -98,10 +98,10 @@ describe("project.upsert", () => {
       edges: EDGES,
     });
     expect(res.userId).toBe("user-b");
-    const row = tdb.$tables.projects.find((p) => p.id === "proj_b1")!;
-    expect(row.name).toBe("画布一");
-    expect(row.nodes).toEqual(NODES);
-    expect(row.edges).toEqual(EDGES);
+    const row = tdb.$tables.projects.find((p) => p["id"] === "proj_b1")!;
+    expect(row["name"]).toBe("画布一");
+    expect(row["nodes"]).toEqual(NODES);
+    expect(row["edges"]).toEqual(EDGES);
   });
 
   it("覆盖自己的项目：仍然一行，内容换掉", async () => {
@@ -111,10 +111,10 @@ describe("project.upsert", () => {
       name: "新名",
       nodes: NODES,
     });
-    const rows = tdb.$tables.projects.filter((p) => p.id === "p1");
+    const rows = tdb.$tables.projects.filter((p) => p["id"] === "p1");
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.name).toBe("新名");
-    expect(rows[0]!.nodes).toEqual(NODES);
+    expect(rows[0]!["name"]).toBe("新名");
+    expect(rows[0]!["nodes"]).toEqual(NODES);
   });
 
   it("他人项目的 id → FORBIDDEN，且对方那一行一字不动（越权写）", async () => {
@@ -134,10 +134,10 @@ describe("project.upsert", () => {
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-    const row = tdb.$tables.projects.find((p) => p.id === "p-victim")!;
-    expect(row.name).toBe("受害者画布");
-    expect(row.nodes).toEqual(NODES);
-    expect(row.userId).toBe("user-a");
+    const row = tdb.$tables.projects.find((p) => p["id"] === "p-victim")!;
+    expect(row["name"]).toBe("受害者画布");
+    expect(row["nodes"]).toEqual(NODES);
+    expect(row["userId"]).toBe("user-a");
     // 拒绝要有可查的出口（硬规则 4）：这条链路的客户端是「尽力而为的镜像」，
     // 失败被前端吞掉，服务端这一行 warn 是唯一留下的痕迹。
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("p-victim"));
@@ -217,9 +217,9 @@ describe("project.patch", () => {
     await expect(
       createCaller(ctxB()).patch({ projectId: "p-a", name: "改掉" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    const row = tdb.$tables.projects.find((p) => p.id === "p-a")!;
-    expect(row.name).toBe("受害画布");
-    expect(row.nodes).toEqual(NODES);
+    const row = tdb.$tables.projects.find((p) => p["id"] === "p-a")!;
+    expect(row["name"]).toBe("受害画布");
+    expect(row["nodes"]).toEqual(NODES);
   });
 });
 
@@ -231,7 +231,7 @@ describe("project.delete（rateLimitedProcedure）", () => {
     expect(await createCaller(makeCtx()).delete({ projectId: "p1" })).toEqual({
       ok: true,
     });
-    expect(tdb.$tables.projects.find((p) => p.id === "p1")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p1")).toBeUndefined();
   });
 
   it("他人项目 → 回 ok 但那一行还在（id+userId 双条件，附属行也一行不动）", async () => {
@@ -239,7 +239,7 @@ describe("project.delete（rateLimitedProcedure）", () => {
     expect(await createCaller(makeCtx()).delete({ projectId: "p-b" })).toEqual({
       ok: true,
     });
-    expect(tdb.$tables.projects.find((p) => p.id === "p-b")).toBeDefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p-b")).toBeDefined();
   });
 
   it("级联清理：production / 会话 / 成片（含镜与文件）/ 任务（含图与日志）/ 产物目录（#4737）", async () => {
@@ -275,14 +275,14 @@ describe("project.delete（rateLimitedProcedure）", () => {
 
     expect(await createCaller(makeCtx()).delete({ projectId: "p-casc" })).toEqual({ ok: true });
 
-    expect(tdb.$tables.projects.find((p) => p.id === "p-casc")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p-casc")).toBeUndefined();
     const prod = await tdb.select().from(schema.production);
     expect(prod).toEqual([]);
     const sessions = await tdb.select().from(schema.workshopSession);
     expect(sessions).toEqual([]);
-    expect(tdb.$tables.tasks.find((t) => t.id === "t-1")).toBeUndefined();
-    expect(tdb.$tables.taskImages.find((i) => i.id === "img-1")).toBeUndefined();
-    expect(tdb.$tables.taskLogs.find((l) => l.taskId === "t-1")).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "t-1")).toBeUndefined();
+    expect(tdb.$tables.taskImages.find((i) => i["id"] === "img-1")).toBeUndefined();
+    expect(tdb.$tables.taskLogs.find((l) => l["taskId"] === "t-1")).toBeUndefined();
     const films = await tdb.select().from(schema.filmProject);
     expect(films).toEqual([]);
     const shots = await tdb.select().from(schema.filmShot);

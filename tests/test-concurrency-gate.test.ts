@@ -16,7 +16,7 @@ import { copyGateDeps } from "./helpers/gate-repo";
 
 /** 判据模块的消费形状守卫（B5 清账）：只取 maskNonCode 一件。 */
 function isMaskModule(value: unknown): value is { maskNonCode: (src: string) => string } {
-  return isRecord(value) && typeof value.maskNonCode === "function";
+  return isRecord(value) && typeof value["maskNonCode"] === "function";
 }
 
 const SCRIPT = path.resolve(__dirname, "../scripts/gates/check-test-concurrency.cjs");

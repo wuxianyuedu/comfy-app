@@ -232,7 +232,7 @@ describe("① 判红：run / job / step / 注解 / 窗口 / 结论 / 绝对路�
   it("PR 号入口：从触发表里挑最新判红的 run（不是最新一条绿的）", () => {
     const greenNewer = { ...RED_RUN, conclusion: "success", id: 5000 };
     const redOlder = { ...RED_RUN, id: 4000 };
-    expect(selectRunForPr([greenNewer, redOlder], PR_NUMBER)?.id).toBe(4000);
+    expect(selectRunForPr([greenNewer, redOlder], PR_NUMBER)?.["id"]).toBe(4000);
     expect(selectRunForPr([{ ...RED_RUN, display_title: "PR #31950 · …" }], PR_NUMBER)).toBeNull();
   });
 

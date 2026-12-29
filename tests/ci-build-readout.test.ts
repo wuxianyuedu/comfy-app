@@ -981,19 +981,19 @@ function isStageJson(v: unknown): v is StageJson {
   if (!isPlainRecord(v)) {
     return false;
   }
-  if (v.duration !== undefined && typeof v.duration !== "number") {
+  if (v["duration"] !== undefined && typeof v["duration"] !== "number") {
     return false;
   }
-  if (v.error !== undefined && typeof v.error !== "string") {
+  if (v["error"] !== undefined && typeof v["error"] !== "string") {
     return false;
   }
-  if (v.id !== undefined && typeof v.id !== "string") {
+  if (v["id"] !== undefined && typeof v["id"] !== "string") {
     return false;
   }
-  if (v.name !== undefined && typeof v.name !== "string") {
+  if (v["name"] !== undefined && typeof v["name"] !== "string") {
     return false;
   }
-  if (v.status !== undefined && typeof v.status !== "string") {
+  if (v["status"] !== undefined && typeof v["status"] !== "string") {
     return false;
   }
   return true;
@@ -1009,16 +1009,16 @@ function isPipelineJson(v: unknown): v is {
   if (!isPlainRecord(v)) {
     return false;
   }
-  if (v.id !== undefined && typeof v.id !== "string") {
+  if (v["id"] !== undefined && typeof v["id"] !== "string") {
     return false;
   }
-  if (v.name !== undefined && typeof v.name !== "string") {
+  if (v["name"] !== undefined && typeof v["name"] !== "string") {
     return false;
   }
-  if (v.status !== undefined && typeof v.status !== "string") {
+  if (v["status"] !== undefined && typeof v["status"] !== "string") {
     return false;
   }
-  const stages: unknown = v.stages;
+  const stages: unknown = v["stages"];
   if (!isUnknownArray(stages)) {
     return false;
   }
@@ -1036,14 +1036,14 @@ function isBuildJson(v: unknown): v is BuildJson {
   if (!isPlainRecord(v)) {
     return false;
   }
-  const data: unknown = v.data;
+  const data: unknown = v["data"];
   if (!isPlainRecord(data)) {
     return false;
   }
-  if (data.status !== undefined && typeof data.status !== "string") {
+  if (data["status"] !== undefined && typeof data["status"] !== "string") {
     return false;
   }
-  const table: unknown = data.pipelinesStatus;
+  const table: unknown = data["pipelinesStatus"];
   if (!isPlainRecord(table)) {
     return false;
   }
@@ -1718,7 +1718,7 @@ describe("切分之后：ci-build 这一族的读数各只有一份定义", () =
      * 不锚行首的写法会从那句注释起、一路吞到真的转发块，于是清单里少转发一个名字也照样绿
      * （变异自证踩过：把 `formatOutcome` 从清单里删掉，这条当时没红）。 */
     const block =
-      /^export \{(?<exportBody>[\s\S]*?)\};/m.exec(readout?.src ?? "")?.groups?.exportBody ??
+      /^export \{(?<exportBody>[\s\S]*?)\};/m.exec(readout?.src ?? "")?.groups?.["exportBody"] ??
       "(没有转发块)";
     for (const name of ["formatOutcome", "stageLogExcerpt", "progressReadout"]) {
       expect(block, `转发清单里没有 ${name}`).toContain(name);

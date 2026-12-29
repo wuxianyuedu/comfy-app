@@ -83,8 +83,8 @@ describe("读写往返", () => {
     );
     expect(manualOutputSource(next, "9::output::MASK", "T2I")).toBe("9::output::IMAGE");
     /* 输入侧的 source 表不动 —— 两张表各管各的。 */
-    expect(next.source).toEqual({ "mode:T2I": { prompt: "9::widget::text" } });
-    expect(next.positiveNode).toBe("9");
+    expect(next["source"]).toEqual({ "mode:T2I": { prompt: "9::widget::text" } });
+    expect(next["positiveNode"]).toBe("9");
   });
 
   it("断开落库为 null，读回来仍是「显式断开」（不会被默认落点复活）", () => {
@@ -127,7 +127,7 @@ describe("读写往返", () => {
     expect(manualOutputSource(cleared, "9::output::MASK", "T2I")).toBe("9::output::IMAGE");
     const empty = clearOutputBindingEdit(cleared, "9::output::MASK", "T2I");
     /* 整条 mode 表删空后连命名空间一起摘掉：落库形状不留下空壳。 */
-    expect(empty.output).toBeUndefined();
+    expect(empty["output"]).toBeUndefined();
   });
 });
 

@@ -54,7 +54,7 @@ function isLinkRef(value: unknown): value is [number, number] {
 
 /** UI 图节点 → 命名参数：优先 `widgets_values_named`，缺则退回位置 `widgets_values`。 */
 function uiNodeParams(node: Record<string, unknown>): Record<string, unknown> {
-  const named = node.widgets_values_named;
+  const named = node["widgets_values_named"];
   if (isRecord(named) && Object.keys(named).length > 0) {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(named)) {
@@ -62,7 +62,7 @@ function uiNodeParams(node: Record<string, unknown>): Record<string, unknown> {
     }
     return out;
   }
-  const widgets = node.widgets_values;
+  const widgets = node["widgets_values"];
   if (Array.isArray(widgets)) {
     const out: Record<string, unknown> = {};
     widgets.forEach((value, index) => {
@@ -80,11 +80,11 @@ function fromApiGraph(prompt: Record<string, unknown>): Array<WorkflowParamNode>
     if (!isRecord(node)) {
       continue;
     }
-    const type = typeof node.class_type === "string" ? node.class_type : undefined;
+    const type = typeof node["class_type"] === "string" ? node["class_type"] : undefined;
     if (isNonParamNode(type)) {
       continue;
     }
-    const inputs = isRecord(node.inputs) ? node.inputs : {};
+    const inputs = isRecord(node["inputs"]) ? node["inputs"] : {};
     const params: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(inputs)) {
       params[key] = isLinkRef(value) ? `←节点${String(value[0])}` : shrink(value);
@@ -99,14 +99,14 @@ function fromApiGraph(prompt: Record<string, unknown>): Array<WorkflowParamNode>
 
 /** UI 图（`{nodes:[…]}`）→ 逐节点参数。 */
 function fromUiGraph(raw: Record<string, unknown>): Array<WorkflowParamNode> {
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes : [];
+  const nodes = Array.isArray(raw["nodes"]) ? raw["nodes"] : [];
   const out: Array<WorkflowParamNode> = [];
   for (const node of nodes) {
     if (!isRecord(node)) {
       continue;
     }
-    const type = typeof node.type === "string" ? node.type : undefined;
-    const title = typeof node.title === "string" ? node.title : undefined;
+    const type = typeof node["type"] === "string" ? node["type"] : undefined;
+    const title = typeof node["title"] === "string" ? node["title"] : undefined;
     if (isNonParamNode(type, title)) {
       continue;
     }
@@ -114,7 +114,7 @@ function fromUiGraph(raw: Record<string, unknown>): Array<WorkflowParamNode> {
     if (Object.keys(params).length === 0) {
       continue;
     }
-    const id = typeof node.id === "number" || typeof node.id === "string" ? node.id : "";
+    const id = typeof node["id"] === "number" || typeof node["id"] === "string" ? node["id"] : "";
     out.push({
       id,
       params,
@@ -130,7 +130,7 @@ export function summarizeWorkflowParams(payload: unknown): Array<WorkflowParamNo
   if (!isRecord(payload)) {
     return [];
   }
-  if (Array.isArray(payload.nodes)) {
+  if (Array.isArray(payload["nodes"])) {
     return fromUiGraph(payload);
   }
   return fromApiGraph(payload);

@@ -39,7 +39,7 @@ export const CanvasNode = React.memo(({ id, data, selected }: NodeProps<CanvasNo
     if (d.shotId === undefined || d.shotId === "") {
       return;
     }
-    patch({ status: "idle", resultPath: undefined, error: undefined });
+    patch({ status: "idle", resultPath: undefined });
     void requestShotRedo(getActiveId() ?? "", d.shotId);
   }, [d.shotId, patch]);
 

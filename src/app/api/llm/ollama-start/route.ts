@@ -43,7 +43,7 @@ const SPAWN_GRACE_MS = 1000;
 const G_KEY = "__ollamaServeSpawnLock_v2";
 
 function isSpawnLock(v: unknown): v is { starting: boolean } {
-  return isRecord(v) && typeof v.starting === "boolean";
+  return isRecord(v) && typeof v["starting"] === "boolean";
 }
 
 const existingLock: unknown = Reflect.get(globalThis, G_KEY);
@@ -94,11 +94,11 @@ async function resolveOllamaExe(): Promise<string> {
     return "ollama";
   }
   const candidates = [
-    process.env.LOCALAPPDATA !== undefined && process.env.LOCALAPPDATA !== ""
-      ? `${process.env.LOCALAPPDATA}\\Programs\\Ollama\\ollama.exe`
+    process.env["LOCALAPPDATA"] !== undefined && process.env["LOCALAPPDATA"] !== ""
+      ? `${process.env["LOCALAPPDATA"]}\\Programs\\Ollama\\ollama.exe`
       : null,
-    process.env.ProgramFiles !== undefined && process.env.ProgramFiles !== ""
-      ? `${process.env.ProgramFiles}\\Ollama\\ollama.exe`
+    process.env["ProgramFiles"] !== undefined && process.env["ProgramFiles"] !== ""
+      ? `${process.env["ProgramFiles"]}\\Ollama\\ollama.exe`
       : null,
     process.env["ProgramFiles(x86)"] !== undefined && process.env["ProgramFiles(x86)"] !== ""
       ? `${process.env["ProgramFiles(x86)"]}\\Ollama\\ollama.exe`

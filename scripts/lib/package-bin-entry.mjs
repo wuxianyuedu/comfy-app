@@ -184,7 +184,7 @@ function readDeclaredTarget(shimPath) {
     return null;
   }
   const m = /^# cmd-shim-target=(?<target>\S.*)$/m.exec(text);
-  const rawTarget = m?.groups?.target;
+  const rawTarget = m?.groups?.["target"];
   if (rawTarget === undefined) {
     return null;
   }
@@ -232,7 +232,7 @@ function readShimTarget(shimPath) {
   ];
   for (const pattern of patterns) {
     for (const match of text.matchAll(pattern)) {
-      const rel = match.groups?.rel;
+      const rel = match.groups?.["rel"];
       if (rel === undefined || rel === "") {
         continue;
       }

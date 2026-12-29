@@ -59,10 +59,10 @@ export async function runComposeWithAudio(
       ? {}
       : {
           audio: {
-            bgmDucking: audio.bgmDucking,
-            bgmVolume: audio.bgmVolume,
-            dialogue: audio.dialogue,
-            loudnorm: audio.loudnorm,
+            ...(audio.bgmDucking === undefined ? {} : { bgmDucking: audio.bgmDucking }),
+            ...(audio.bgmVolume === undefined ? {} : { bgmVolume: audio.bgmVolume }),
+            ...(audio.dialogue === undefined ? {} : { dialogue: audio.dialogue }),
+            ...(audio.loudnorm === undefined ? {} : { loudnorm: audio.loudnorm }),
           },
         }),
     ...(encodeProfile === undefined ? {} : { encodeProfile }),

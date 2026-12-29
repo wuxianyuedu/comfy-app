@@ -36,7 +36,7 @@ export function assetLinkOf(json) {
     return null;
   };
   const d = cnbData(json);
-  return pick(d) ?? pick(d && typeof d === "object" ? d.data : null) ?? pick(json);
+  return pick(d) ?? pick(d && typeof d === "object" ? d["data"] : null) ?? pick(json);
 }
 
 /**

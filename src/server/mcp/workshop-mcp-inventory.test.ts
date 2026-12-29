@@ -63,7 +63,7 @@ function documentedToolNames(): Array<string> {
   const end = markdown.indexOf("\n## ", start + 1);
   const section = markdown.slice(start, end === -1 ? undefined : end);
   return [...section.matchAll(/^\|\s*`(?<name>(?:workshop|codefilm)_[a-z_]+)`\s*\|/gm)]
-    .map((match) => match.groups?.name ?? "")
+    .map((match) => match.groups?.["name"] ?? "")
     .sort();
 }
 
@@ -74,6 +74,8 @@ const READ_ONLY_TOOL_NAMES = [
   "workshop_poll_task",
   "workshop_get_image",
   "workshop_list_voices",
+  "workshop_list_workflows",
+  "workshop_list_skills",
   "workshop_preview_script_impact",
   "workshop_estimate_run",
   "workshop_get_run_status",

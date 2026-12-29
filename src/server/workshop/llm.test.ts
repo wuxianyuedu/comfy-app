@@ -94,9 +94,9 @@ describe("completeWorkshopLLM 取消传播", () => {
     );
     const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls[0]?.[1].body ?? "{}");
     const body = isRecord(rawBody) ? rawBody : {};
-    expect(body.temperature).toBeUndefined();
-    expect(body.top_p).toBeUndefined();
-    expect(body.max_tokens).toBeUndefined();
+    expect(body["temperature"]).toBeUndefined();
+    expect(body["top_p"]).toBeUndefined();
+    expect(body["max_tokens"]).toBeUndefined();
   });
 
   it("成功响应仍按原形状返回回复文本", async () => {

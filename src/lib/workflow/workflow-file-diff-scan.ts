@@ -73,7 +73,7 @@ export function countLines(text: string): number {
 }
 
 export function nodeIdOf(node: Record<string, unknown>): string {
-  const id = node.id;
+  const id = node["id"];
   return typeof id === "string" ? id : typeof id === "number" ? String(id) : "";
 }
 
@@ -82,8 +82,8 @@ export function nodeRefOf(node: Record<string, unknown>): WorkflowFileDiffNodeRe
   if (id === "") {
     return null;
   }
-  const title = typeof node.title === "string" ? node.title : undefined;
-  const type = typeof node.type === "string" ? node.type : undefined;
+  const title = typeof node["title"] === "string" ? node["title"] : undefined;
+  const type = typeof node["type"] === "string" ? node["type"] : undefined;
   return {
     id,
     ...(title === undefined ? {} : { title }),
@@ -216,7 +216,7 @@ export function sectionSpansOf(text: string): Array<SectionSpan> {
   for (let i = 0; i < lines.length; i++) {
     const m = /^ {2}"(?<key>[^"]+)":/.exec(lines[i] ?? "");
     if (m) {
-      starts.push({ name: m.groups?.key ?? "", startLine: i + 1 });
+      starts.push({ name: m.groups?.["key"] ?? "", startLine: i + 1 });
     }
   }
   return starts.map((entry, index) => ({

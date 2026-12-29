@@ -77,13 +77,13 @@ function runHarness(host: string): Record<string, string> {
   const codes: Record<string, string> = {};
   for (const line of out.split(/\r?\n/)) {
     const m = /^CODE\|(?<key>[^|]+)\|(?<msg>.*)$/.exec(line.trim());
-    const codeKey = m?.groups?.key;
+    const codeKey = m?.groups?.["key"];
     if (codeKey !== undefined && codeKey !== "") {
-      codes[codeKey] = m?.groups?.msg ?? "";
+      codes[codeKey] = m?.groups?.["msg"] ?? "";
     }
   }
-  codes.status = String(r.status);
-  codes.output = out;
+  codes["status"] = String(r.status);
+  codes["output"] = out;
   return codes;
 }
 
@@ -131,14 +131,14 @@ describe.skipIf(!hasPs)("Invoke-Logged 真跑（三态跨宿主同形）", () =>
   for (const host of hosts) {
     it(`${host}：成功给 0、真失败给真码、命令起不来给 127 而不是上一次的 0`, () => {
       const c = runHarness(host);
-      const out = c.output ?? "";
-      expect(c.success, `成功的调用应记 0（输出：\n${out}）`).toBe("0");
+      const out = c["output"] ?? "";
+      expect(c["success"], `成功的调用应记 0（输出：\n${out}）`).toBe("0");
       // 决定性那条：陈旧值是 0，读回 0 就等于「没跑起来 = 通过」
       expect(
         c["missing-after-success"],
         `命令起不来却记成 ${c["missing-after-success"]}（陈旧码），输出：\n${out}`,
       ).toBe("127");
-      expect(c.exit3, `外部命令退 3 必须记 3，读到 ${c.exit3}`).toBe("3");
+      expect(c["exit3"], `外部命令退 3 必须记 3，读到 ${c["exit3"]}`).toBe("3");
       expect(c["missing-after-exit3"], `此时陈旧值是 3，必须被清成 127 而不是复用 3`).toBe("127");
       expect(out).toContain("[CMD-NOTFOUND]");
       // 三态各一条结论：不许把「判不了」塌成「跑了且失败」，也不许反过来

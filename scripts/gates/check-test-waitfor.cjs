@@ -154,7 +154,7 @@ function importsRtlWaitFor(raw) {
     if (!RTL_IMPORT_RE.test(m[0])) {
       continue;
     }
-    const names = m[0].match(/\{(?<names>[^}]*)\}/)?.groups?.names ?? "";
+    const names = m[0].match(/\{(?<names>[^}]*)\}/)?.groups?.["names"] ?? "";
     if (/(?<![\w$])waitFor\s*(?:,|$)/.test(names)) {
       return true;
     }

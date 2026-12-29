@@ -38,7 +38,7 @@ describe("findInstallationById", () => {
   it("顶层数组按 id 命中", () => {
     const hit = findInstallationById(installs, "inst-1782874099613");
     expect(hit).not.toBeNull();
-    expect(hit?.launchArgs).toContain("--enable-manager");
+    expect(hit?.["launchArgs"]).toContain("--enable-manager");
   });
   it("顶层对象直接键值命中", () => {
     const data = { "inst-xyz": { id: "inst-xyz", launchArgs: "--port 1" } };

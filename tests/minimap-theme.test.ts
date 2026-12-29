@@ -39,7 +39,7 @@ describe("MiniMap 主题 token", () => {
 
   it("`.react-flow__minimap` 用背景 token，而不是回落默认白底", () => {
     const block =
-      /\.react-flow__minimap\s*\{(?<body>[\s\S]*?)\n\}/.exec(cssSource)?.groups?.body ?? "";
+      /\.react-flow__minimap\s*\{(?<body>[\s\S]*?)\n\}/.exec(cssSource)?.groups?.["body"] ?? "";
 
     expect(block).toContain("--xy-minimap-background-color: var(--color-canvas-minimap-bg);");
     expect(block).toContain("background-color: var(--color-canvas-minimap-bg);");
@@ -48,7 +48,7 @@ describe("MiniMap 主题 token", () => {
 
   it("既有 `maskColor` / `nodeColor` 没有被组件侧写死覆盖", () => {
     const projectCanvas = fs.readFileSync(
-      path.join(ROOT, "src", "components", "studio", "ProjectCanvas.tsx"),
+      path.join(ROOT, "src", "components", "studio", "canvas", "ProjectCanvas.tsx"),
       "utf8",
     );
     const workflowCanvas = fs.readFileSync(

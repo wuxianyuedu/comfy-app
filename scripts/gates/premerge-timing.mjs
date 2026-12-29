@@ -195,22 +195,22 @@ export function formatTimingLedgerReport(runs, opts = {}) {
     "  逐次（新 → 旧；总 = 本次复算总墙钟，逐格因并发在同时跑、相加不是墙钟）：",
   ];
   for (const run of [...shown].reverse()) {
-    const at = String(run.at ?? "?")
+    const at = String(run["at"] ?? "?")
       .replace("T", " ")
       .slice(0, 19);
-    const total = Number(run.totalMs);
-    const entries = Array.isArray(run.entries) ? run.entries : [];
+    const total = Number(run["totalMs"]);
+    const entries = Array.isArray(run["entries"]) ? run["entries"] : [];
     const sum = entries.reduce((a, e) => a + (Number(e?.ms) || 0), 0);
     lines.push(
       `    ${at}  总 ${Number.isFinite(total) ? `${(total / 1000).toFixed(1)}s` : "（未记）"}  ` +
-        `${String(run.trigger ?? "manual")}  对 ${String(run.ref ?? "?")}  ` +
+        `${String(run["trigger"] ?? "manual")}  对 ${String(run["ref"] ?? "?")}  ` +
         `逐格 ${entries.length} 条 / 相加 ${(sum / 1000).toFixed(1)}s`,
     );
   }
   /** @type {Map<string, number[]>} */
   const byLabel = new Map();
   for (const run of shown) {
-    for (const e of Array.isArray(run.entries) ? run.entries : []) {
+    for (const e of Array.isArray(run["entries"]) ? run["entries"] : []) {
       if (e && typeof e.label === "string" && Number.isFinite(e.ms) && e.ms >= 0) {
         byLabel.set(e.label, [...(byLabel.get(e.label) ?? []), Number(e.ms)]);
       }

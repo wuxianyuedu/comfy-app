@@ -270,7 +270,7 @@ export function inheritDerivedFields(
     if (!isRecord(raw)) {
       continue;
     }
-    const id = raw.id;
+    const id = raw["id"];
     if (typeof id === "string") {
       byId.set(id, raw);
     }
@@ -279,7 +279,7 @@ export function inheritDerivedFields(
     if (!isRecord(raw)) {
       return raw;
     }
-    const id = raw.id;
+    const id = raw["id"];
     if (typeof id !== "string") {
       return raw;
     }

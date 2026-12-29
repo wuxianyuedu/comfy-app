@@ -211,11 +211,11 @@ describe("buildRawInputs — seed 后无哨兵槽的 legacy 配对（ISSUE #4931
   it("widgets_values 无哨兵槽时按无哨兵顺序配对（unet_name 不错位）", async () => {
     const { rawInputsById } = await buildRawInputs(seedlessSentinel, noCombo, noMultiline);
     const byName = valueByName(rawInputsById["105"]!);
-    expect(byName.prompt).toBe("a prompt");
-    expect(byName.noise_seed).toBe(757_358_688_076_805);
-    expect(byName.unet_name).toBe("unet.safetensors");
-    expect(byName.clip_name).toBe("clip.safetensors");
-    expect(byName.vae_name).toBe("vae.safetensors");
+    expect(byName["prompt"]).toBe("a prompt");
+    expect(byName["noise_seed"]).toBe(757_358_688_076_805);
+    expect(byName["unet_name"]).toBe("unet.safetensors");
+    expect(byName["clip_name"]).toBe("clip.safetensors");
+    expect(byName["vae_name"]).toBe("vae.safetensors");
     expect(rawInputsById["105"]!.find((e) => e.name === "noise_seed")!.seedMode).toBeUndefined();
   });
 
@@ -232,10 +232,10 @@ describe("buildRawInputs — seed 后无哨兵槽的 legacy 配对（ISSUE #4931
     ];
     const { rawInputsById } = await buildRawInputs(withSentinel, noCombo, noMultiline);
     const byName = valueByName(rawInputsById["105"]!);
-    expect(byName.noise_seed).toBe(757_358_688_076_805);
-    expect(byName.unet_name).toBe("unet.safetensors");
-    expect(byName.clip_name).toBe("clip.safetensors");
-    expect(byName.vae_name).toBe("vae.safetensors");
+    expect(byName["noise_seed"]).toBe(757_358_688_076_805);
+    expect(byName["unet_name"]).toBe("unet.safetensors");
+    expect(byName["clip_name"]).toBe("clip.safetensors");
+    expect(byName["vae_name"]).toBe("vae.safetensors");
     expect(rawInputsById["105"]!.find((e) => e.name === "noise_seed")!.seedMode).toBe("fixed");
   });
 });

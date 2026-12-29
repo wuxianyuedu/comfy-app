@@ -46,13 +46,13 @@ function requiredMediaStubs() {
 }
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -122,6 +122,66 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
     });
     expect(meta.isError).toBe(true);
     expect(textOf(meta)).toContain("项目类型无效");
+  });
+
+  it("list_workflows / list_skills 经媒体执行器返回目录并透传入参", async () => {
+    const spies = {
+      listSkills: vi.fn(() =>
+        Promise.resolve({
+          skills: [
+            {
+              category: "style",
+              description: "动漫风格",
+              name: "动漫",
+              recommendedModel: null,
+              slug: "anime",
+              tags: ["style"],
+            },
+          ],
+        }),
+      ),
+      listWorkflows: vi.fn(() =>
+        Promise.resolve({
+          kind: "image" as const,
+          workflows: [
+            {
+              defaultMode: "T2I",
+              id: "wf-1",
+              model: "animagine",
+              models: ["animagine"],
+              modes: ["T2I"],
+              name: "图类",
+              referenceSlots: 1,
+              taskType: "T2I",
+              typeCategory: "image",
+              typeLabel: "文生图",
+            },
+          ],
+        }),
+      ),
+    };
+    const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-discovery-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const workflows = await client.callTool({
+      name: "workshop_list_workflows",
+      arguments: { kind: "image", sessionId: "s1" },
+    });
+    expect(workflows.isError, textOf(workflows)).toBeFalsy();
+    expect(spies.listWorkflows).toHaveBeenCalledWith({ kind: "image", sessionId: "s1" });
+    expect(textOf(workflows)).toContain("wf-1");
+
+    const skills = await client.callTool({
+      name: "workshop_list_skills",
+      arguments: { category: "style", q: "动" },
+    });
+    expect(skills.isError, textOf(skills)).toBeFalsy();
+    expect(spies.listSkills).toHaveBeenCalledWith({ category: "style", q: "动" });
+    expect(textOf(skills)).toContain("anime");
   });
 
   it("11 个目录工具经媒体执行器调用对应出口并透传入参", async () => {

@@ -10,7 +10,7 @@ import { Hint } from "~/components/ui/hint";
 
 type SubgraphPinRowsProps = {
   connInputs: Array<{ inp: RawInputMeta; label: string }>;
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   io: IOEditContextValue | null;
   nodeId: string;
   outputs: Array<{ display: string; out: RawOutputMeta }>;

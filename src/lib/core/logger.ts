@@ -122,7 +122,7 @@ function resolveMirrorTarget(mirror?: PinoLoggerOptions["mirror"]) {
   }
   // `process.env.VITEST` 由 vitest 自己设置（不用 NODE_ENV：本仓库另有它用）。
   // 环境变量可能被置成空串，空串与未设置同义。
-  if (process.env.VITEST !== undefined && process.env.VITEST !== "") {
+  if (process.env["VITEST"] !== undefined && process.env["VITEST"] !== "") {
     return { error: () => undefined };
   }
   return appRuntimeLog;
@@ -136,7 +136,7 @@ export function createPinoLogger(opts: PinoLoggerOptions = {}) {
   const { destination, level, mirror, ns } = opts;
   const mirrorLog = resolveMirrorTarget(mirror);
   const base: LoggerOptions = {
-    level: level ?? process.env.LOG_LEVEL ?? "info",
+    level: level ?? process.env["LOG_LEVEL"] ?? "info",
     ...(ns === undefined ? {} : { base: { ns } }),
     redact: [...REDACT_PATHS],
     /**
@@ -176,7 +176,7 @@ export function createPinoLogger(opts: PinoLoggerOptions = {}) {
    * 开关由宿主在**加载本模块之前**设置（见 tools/workshop-mcp-stdio.ts 的动态 import）；
    * 这里用 JSON 直写（与 production 同形），不启 pino-pretty 的 worker transport ——
    * transport 的 worker 目的地默认落 fd 1，会再把日志漏进协议流。 */
-  if (process.env.LOG_TO_STDERR === "1") {
+  if (process.env["LOG_TO_STDERR"] === "1") {
     return pino(base, pino.destination({ fd: 2 }));
   }
 
@@ -269,7 +269,7 @@ function renderServerLogEntry(
   // **日志器自己的绑定名**（`loggerNs`）—— 它比 `server` 有信息量得多
   // （`app` / `trpc` / `comfyui`），也没有「把文案当命名空间」的风险。
   // 第二参数是文案 / 格式化实参，不能当命名空间（见上方 ISSUE #1696 说明）。
-  const payloadNs = [payload?.ns, payload?.event].find(
+  const payloadNs = [payload?.["ns"], payload?.["event"]].find(
     (v): v is string => typeof v === "string" && v.length > 0,
   );
   const ns = firstNonEmpty(payloadNs, loggerNs) ?? "server";
@@ -288,13 +288,13 @@ function renderServerLogMessage(payload?: Record<string, unknown>): string {
   if (!payload) {
     return "";
   }
-  const raw = payload.msg ?? payload.message;
+  const raw = payload["msg"] ?? payload["message"];
   if (typeof raw === "string" && raw.length > 0) {
     return raw;
   }
-  const rawErr = payload.err;
-  if (isRecord(rawErr) && typeof rawErr.message === "string" && rawErr.message.length > 0) {
-    return rawErr.message;
+  const rawErr = payload["err"];
+  if (isRecord(rawErr) && typeof rawErr["message"] === "string" && rawErr["message"].length > 0) {
+    return rawErr["message"];
   }
   return "";
 }
@@ -332,7 +332,7 @@ function wrap(inner: PinoLogger): Logger {
   // pino 的 `bindings()` 类型是 `Record<string, unknown>` 之外的自由形状，
   // 这里显式窄化，避免把 any 带进后续字符串拼接（本仓库零 any 口径）。
   /* SAFETY: 类型断言已复核 */
-  const binding: unknown = (inner.bindings() as Record<string, unknown>).ns;
+  const binding: unknown = (inner.bindings() as Record<string, unknown>)["ns"];
   const ns = typeof binding === "string" ? binding : "";
   const next = (childNs: string) => wrap(inner.child({ ns: ns ? `${ns}:${childNs}` : childNs }));
   return {

@@ -273,8 +273,8 @@ export function parseSizeText(text: unknown): SizeDims | null {
   if (!match) {
     return null;
   }
-  const width = Number(match.groups?.width);
-  const height = Number(match.groups?.height);
+  const width = Number(match.groups?.["width"]);
+  const height = Number(match.groups?.["height"]);
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return null;
   }
@@ -368,8 +368,8 @@ export function parseRatioFromText(text: string): number | null {
   if (!match) {
     return null;
   }
-  const w = Number(match.groups?.width);
-  const h = Number(match.groups?.height);
+  const w = Number(match.groups?.["width"]);
+  const h = Number(match.groups?.["height"]);
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
     return null;
   }

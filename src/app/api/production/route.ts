@@ -58,7 +58,7 @@ const FULL_SNAPSHOT_FIELDS = [
 
 /** 从请求体里取生产数据载荷（宽松读取，字段缺省由表的默认值兜底）。 */
 function productionFromBody(body: Record<string, unknown>): Record<string, unknown> | null {
-  return isRecord(body.production) ? body.production : null;
+  return isRecord(body["production"]) ? body["production"] : null;
 }
 
 function projectIdFrom(q: string | null): string | null {
@@ -86,42 +86,42 @@ function productionPatchFrom(
   existing: { characters: unknown; shots: unknown } | null,
 ): Omit<ProductionInput, "id"> {
   const patch: Omit<ProductionInput, "id"> = {};
-  if (typeof production.title === "string") {
-    patch.title = production.title;
+  if (typeof production["title"] === "string") {
+    patch.title = production["title"];
   }
-  if (typeof production.type === "string") {
-    patch.type = production.type;
+  if (typeof production["type"] === "string") {
+    patch.type = production["type"];
   }
-  if (typeof production.tone === "string") {
-    patch.tone = production.tone;
+  if (typeof production["tone"] === "string") {
+    patch.tone = production["tone"];
   }
-  if (typeof production.logline === "string") {
-    patch.logline = production.logline;
+  if (typeof production["logline"] === "string") {
+    patch.logline = production["logline"];
   }
-  if (typeof production.scriptMarkdown === "string") {
-    patch.scriptMarkdown = production.scriptMarkdown;
+  if (typeof production["scriptMarkdown"] === "string") {
+    patch.scriptMarkdown = production["scriptMarkdown"];
   }
-  if (production.output !== undefined) {
-    patch.output = production.output;
+  if (production["output"] !== undefined) {
+    patch.output = production["output"];
   }
-  if (Array.isArray(production.shots)) {
+  if (Array.isArray(production["shots"])) {
     const existingShots = existing && Array.isArray(existing.shots) ? existing.shots : [];
-    patch.shots = inheritDerivedFields(production.shots, existingShots, SHOT_DERIVED_FIELDS);
+    patch.shots = inheritDerivedFields(production["shots"], existingShots, SHOT_DERIVED_FIELDS);
   }
-  if (Array.isArray(production.characters)) {
+  if (Array.isArray(production["characters"])) {
     const existingCharacters =
       existing && Array.isArray(existing.characters) ? existing.characters : [];
     patch.characters = inheritDerivedFields(
-      production.characters,
+      production["characters"],
       existingCharacters,
       CHARACTER_DERIVED_FIELDS,
     );
   }
-  if (production.scenes !== undefined) {
-    patch.scenes = production.scenes;
+  if (production["scenes"] !== undefined) {
+    patch.scenes = production["scenes"];
   }
-  if (production.progress !== undefined) {
-    patch.progress = production.progress;
+  if (production["progress"] !== undefined) {
+    patch.progress = production["progress"];
   }
   return patch;
 }
@@ -181,7 +181,7 @@ type ParsedSave = {
 };
 
 function parseSavePayload(body: Record<string, unknown>): ParsedSave | Response {
-  const project = typeof body.project === "string" && body.project ? body.project : null;
+  const project = typeof body["project"] === "string" && body["project"] ? body["project"] : null;
   if (project === null || project === "") {
     return NextResponse.json({ error: "project 不能为空" }, { status: 400 });
   }
@@ -190,7 +190,7 @@ function parseSavePayload(body: Record<string, unknown>): ParsedSave | Response 
     return NextResponse.json({ error: "production 不能为空" }, { status: 400 });
   }
   /* 乐观并发凭据：上次读到的 `updatedAt`（ISO 串）。缺省 = 不参与 CAS。 */
-  const ifUpdatedAt = typeof body.ifUpdatedAt === "string" ? body.ifUpdatedAt : null;
+  const ifUpdatedAt = typeof body["ifUpdatedAt"] === "string" ? body["ifUpdatedAt"] : null;
   return { project, production, ifUpdatedAt, fullSnapshot: isFullSnapshot(production) };
 }
 

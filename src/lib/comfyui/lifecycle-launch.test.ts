@@ -63,7 +63,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 /* 日志目录隔离到临时目录（保活重定向文件按次落在这里）。 */
 vi.mock("~/lib/log/log-paths", () => {
-  const dir = `${process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"}/comfyapp-lifecycle-launch-test`;
+  const dir = `${process.env["TEMP"] ?? process.env["TMPDIR"] ?? "/tmp"}/comfyapp-lifecycle-launch-test`;
   return { SERVICES_LOG_DIR: dir };
 });
 /* 监督器本身的判死逻辑由 lifecycle-exit.test.ts 覆盖；这里只关心「有没有挂、

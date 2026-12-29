@@ -167,14 +167,14 @@ async function readMigrationJournal(targetRoot) {
     throw new Error(`存储迁移记录格式无效：${file}`);
   }
   if (
-    parsed.kind !== STORAGE_MIGRATION_KIND ||
-    parsed.version !== STORAGE_MIGRATION_VERSION ||
-    typeof parsed.from !== "string" ||
-    typeof parsed.to !== "string"
+    parsed["kind"] !== STORAGE_MIGRATION_KIND ||
+    parsed["version"] !== STORAGE_MIGRATION_VERSION ||
+    typeof parsed["from"] !== "string" ||
+    typeof parsed["to"] !== "string"
   ) {
     throw new Error(`存储迁移记录格式无效：${file}`);
   }
-  return { from: parsed.from, to: parsed.to };
+  return { from: parsed["from"], to: parsed["to"] };
 }
 
 /**

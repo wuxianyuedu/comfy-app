@@ -95,8 +95,8 @@ describe("errorResponse 日志分级契约（#4092）", () => {
     const [fields, msg] = loggerMocks.error.mock.calls[0] ?? [];
     expect(msg).toBe("rest_error");
     expect(fields).toMatchObject({ code: "internal", httpStatus: 500 });
-    expect(fields?.err).toBe(err);
-    expect(typeof fields?.stack).toBe("string");
+    expect(fields?.["err"]).toBe(err);
+    expect(typeof fields?.["stack"]).toBe("string");
     expect(loggerMocks.debug).not.toHaveBeenCalled();
   });
 

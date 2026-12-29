@@ -265,7 +265,7 @@ export async function ensureDrizzleStudioUp(
           );
         return Promise.resolve(
           modErr
-            ? `Drizzle Studio 启动后立即退出：缺少依赖（${modErr.groups?.moduleName ?? modErr.groups?.packageName}）——请确认已安装 drizzle-kit（pnpm install），详见 log/services/drizzle-studio-runtime.log`
+            ? `Drizzle Studio 启动后立即退出：缺少依赖（${modErr.groups?.["moduleName"] ?? modErr.groups?.["packageName"]}）——请确认已安装 drizzle-kit（pnpm install），详见 log/services/drizzle-studio-runtime.log`
             : "Drizzle Studio 进程启动后立即退出，详见 log/services/drizzle-studio-runtime.log",
         );
       },

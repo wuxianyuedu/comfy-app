@@ -90,7 +90,7 @@ function assignDuration(
   }
   const duration = durationValueFor({ io, resolved, values });
   if (duration !== undefined) {
-    out.duration = duration;
+    out["duration"] = duration;
   }
 }
 
@@ -105,19 +105,19 @@ export function toContractValues(args: ToContractValuesArgs): Record<string, unk
   const { io, mode, values, resolved, entries, table, warnings } = args;
   const out: Record<string, unknown> = {};
   if (values.prompt !== undefined) {
-    out.prompt = values.prompt;
+    out["prompt"] = values.prompt;
   }
   if (values.negativePrompt !== undefined) {
-    out.negative = values.negativePrompt;
+    out["negative"] = values.negativePrompt;
   }
   dropNegativeWhenUnlanded(out, values, resolved, warnings);
   if (values.size !== undefined) {
-    out.size = sizeSpecToWxH(normalizeSizeSpec(values.size), sceneFromMode(mode), table);
+    out["size"] = sizeSpecToWxH(normalizeSizeSpec(values.size), sceneFromMode(mode), table);
   }
   assignFramesAndReferences(out, values, mode, entries);
   assignDuration(out, values, io, resolved, mode);
   if (values.seed !== undefined) {
-    out.seed = values.seed;
+    out["seed"] = values.seed;
   }
   assignLoraContractValues(out, values, entries, warnings);
   assignCustom(out, values);

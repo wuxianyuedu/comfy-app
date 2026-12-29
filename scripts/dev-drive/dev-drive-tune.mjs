@@ -166,9 +166,9 @@ export function renderReport(report) {
  */
 function applyGitTuning(git) {
   const wanted = [
-    { key: "core.untrackedCache", value: "true", current: git.untrackedCache },
-    { key: "index.version", value: "4", current: git.indexVersion },
-    { key: "core.commitGraph", value: "true", current: git.commitGraph },
+    { key: "core.untrackedCache", value: "true", current: git["untrackedCache"] },
+    { key: "index.version", value: "4", current: git["indexVersion"] },
+    { key: "core.commitGraph", value: "true", current: git["commitGraph"] },
   ];
   const changed = [];
   for (const item of wanted) {

@@ -97,7 +97,7 @@ export async function readPersistedBootBranches(): Promise<Array<BootBranchOutco
   try {
     const raw = tryParseJsonUnknown(await fs.readFile(BOOT_BRANCHES_FILE, "utf8"));
     const record = isRecord(raw) ? raw : {};
-    const list: Array<unknown> = Array.isArray(record.branches) ? record.branches : [];
+    const list: Array<unknown> = Array.isArray(record["branches"]) ? record["branches"] : [];
     return list.filter(isOutcome);
   } catch {
     return [];
@@ -109,9 +109,9 @@ function isOutcome(value: unknown): value is BootBranchOutcome {
     return false;
   }
   return (
-    typeof value.at === "string" &&
-    typeof value.detail === "string" &&
-    typeof value.name === "string" &&
-    typeof value.ok === "boolean"
+    typeof value["at"] === "string" &&
+    typeof value["detail"] === "string" &&
+    typeof value["name"] === "string" &&
+    typeof value["ok"] === "boolean"
   );
 }

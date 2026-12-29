@@ -172,7 +172,7 @@ function markerReasons(blockText) {
       continue;
     }
     for (const mm of scanner.getTokenText().matchAll(MARKER_RE)) {
-      const reason = (mm.groups?.reason ?? "")
+      const reason = (mm.groups?.["reason"] ?? "")
         .replace(/\*\/\s*$/, "")
         .replace(/\s*\*+\s*$/, "")
         .trim();

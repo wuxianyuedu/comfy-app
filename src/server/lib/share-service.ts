@@ -35,7 +35,7 @@ export class ShareServiceError extends Error {
 }
 
 function buildShareUrl(token: string, origin?: string | null): string {
-  const base = (process.env.BETTER_AUTH_URL ?? origin ?? "").trim().replace(/\/+$/u, "");
+  const base = (process.env["BETTER_AUTH_URL"] ?? origin ?? "").trim().replace(/\/+$/u, "");
   const path = `/share/${encodeURIComponent(token)}`;
   return base === "" ? path : `${base}${path}`;
 }

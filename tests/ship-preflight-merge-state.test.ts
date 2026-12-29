@@ -153,15 +153,15 @@ async function withTarStub<T>(
    * 判据都按「扫描面 0 份」退 2、整格念成「不可测」）。所以真正切换是**环境变量**
    * `SHIP_MERGE_STATE_TAR`（`PATH` 的 shim 只负责转交），它换成真 `tar` 也无害 ——
    * 变量在那一刻指向的正是夹具。 */
-  const prevPath = process.env.PATH;
-  const prevFixture = process.env.SHIP_MERGE_STATE_FIXTURE;
-  const prevBlobs = process.env.SHIP_MERGE_STATE_BLOBS;
-  const prevTar = process.env.SHIP_MERGE_STATE_TAR;
-  process.env.PATH = `${tarShim()}${path.delimiter}${prevPath ?? ""}`;
-  process.env.SHIP_MERGE_STATE_FIXTURE = fixture;
-  process.env.SHIP_MERGE_STATE_BLOBS = blobsFile;
-  process.env.SHIP_MERGE_STATE_TAR = stub;
-  process.env.SHIP_MERGE_STATE_BLOBS = blobsFile;
+  const prevPath = process.env["PATH"];
+  const prevFixture = process.env["SHIP_MERGE_STATE_FIXTURE"];
+  const prevBlobs = process.env["SHIP_MERGE_STATE_BLOBS"];
+  const prevTar = process.env["SHIP_MERGE_STATE_TAR"];
+  process.env["PATH"] = `${tarShim()}${path.delimiter}${prevPath ?? ""}`;
+  process.env["SHIP_MERGE_STATE_FIXTURE"] = fixture;
+  process.env["SHIP_MERGE_STATE_BLOBS"] = blobsFile;
+  process.env["SHIP_MERGE_STATE_TAR"] = stub;
+  process.env["SHIP_MERGE_STATE_BLOBS"] = blobsFile;
   /* ⚠️ 快照目录在 `spawnSync("tar")` 那一刻必须在盘上 —— 它由 `materializeMergeSnapshot`
    * 先 `mkdtempSync` 再解包，「用完即删」在判据跑完之后 —— 这就是为什么这里不能在
    * `run()` 之外提前删。 */
@@ -169,7 +169,7 @@ async function withTarStub<T>(
    * 临时目录在**用例结束时**才删，而 `spawnSync` 起 `tar` 的时刻它还在 —— 这一点由
    * 「快照目录用完即删」那条用例与本文件的绿/红两条共同守。 */
   return run().finally(() => {
-    process.env.PATH = prevPath ?? "";
+    process.env["PATH"] = prevPath ?? "";
     const restore = (key: string, value: string | undefined) => {
       if (value === undefined) {
         Reflect.deleteProperty(process.env, key);

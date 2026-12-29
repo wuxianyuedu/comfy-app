@@ -26,10 +26,10 @@ function textOf(value: unknown): string {
 export function normalizeProjectWorkflowDefaults(raw: unknown): ProjectWorkflowDefaults {
   const rec = asRecord(raw) ?? {};
   return {
-    imageWorkflowId: textOf(rec.imageWorkflowId),
-    lipSyncWorkflowId: textOf(rec.lipSyncWorkflowId),
-    ttsWorkflowId: textOf(rec.ttsWorkflowId),
-    videoWorkflowId: textOf(rec.videoWorkflowId),
+    imageWorkflowId: textOf(rec["imageWorkflowId"]),
+    lipSyncWorkflowId: textOf(rec["lipSyncWorkflowId"]),
+    ttsWorkflowId: textOf(rec["ttsWorkflowId"]),
+    videoWorkflowId: textOf(rec["videoWorkflowId"]),
   };
 }
 

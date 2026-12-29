@@ -75,9 +75,9 @@ describe("PUT /api/production", () => {
     if (!isPlainRecord(body)) {
       throw new TypeError(`响应不是对象：${JSON.stringify(body)}`);
     }
-    expect(body.ok).toBe(true);
-    expect(body.stale).toBe(false);
-    expect(typeof body.updatedAt).toBe("string");
+    expect(body["ok"]).toBe(true);
+    expect(body["stale"]).toBe(false);
+    expect(typeof body["updatedAt"]).toBe("string");
     const got = await productionRepository.getForUser("u1", "proj_1");
     expect(got?.title).toBe("我的短剧");
     expect(got?.shots).toEqual([{ id: "s1", prompt: "p" }]);
@@ -129,10 +129,10 @@ describe("PUT /api/production", () => {
     }
     /* `stale` 仍是那一枚读数；`updatedAt` / `production` 是 #5147 加的现值回传
        （界面据此提示「服务端内容已更新，是否采用」）。 */
-    expect(body.ok).toBe(true);
-    expect(body.stale).toBe(true);
+    expect(body["ok"]).toBe(true);
+    expect(body["stale"]).toBe(true);
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    expect(body.updatedAt).toBe(before?.updatedAt?.toISOString());
+    expect(body["updatedAt"]).toBe(before?.updatedAt?.toISOString());
     const after = await productionRepository.getForUser("u1", "proj_1");
     expect(after?.title).toBe("第一版");
     expect(after?.shots).toEqual([{ id: "s1" }]);
@@ -201,15 +201,15 @@ describe("GET /api/production", () => {
     const body: unknown = await res.json();
     if (
       !isPlainRecord(body) ||
-      typeof body.exists !== "boolean" ||
-      !isPlainRecord(body.production) ||
-      typeof body.production.title !== "string"
+      typeof body["exists"] !== "boolean" ||
+      !isPlainRecord(body["production"]) ||
+      typeof body["production"]["title"] !== "string"
     ) {
       throw new Error(`生产数据响应形状不符：${JSON.stringify(body)}`);
     }
-    expect(body.exists).toBe(true);
-    expect(body.production.title).toBe("我的短剧");
-    expect(body.production.shots).toEqual([{ id: "s1" }]);
+    expect(body["exists"]).toBe(true);
+    expect(body["production"]["title"]).toBe("我的短剧");
+    expect(body["production"]["shots"]).toEqual([{ id: "s1" }]);
   });
 });
 
@@ -290,12 +290,12 @@ describe("PUT /api/production 窄字段写入（#5147）", () => {
     if (!isPlainRecord(body)) {
       throw new TypeError(`响应不是对象：${JSON.stringify(body)}`);
     }
-    expect(body.stale).toBe(true);
+    expect(body["stale"]).toBe(true);
     /* 现值随应答回给界面（「是否采用」的判据就在这份内容里）。 */
-    if (!isPlainRecord(body.production)) {
+    if (!isPlainRecord(body["production"])) {
       throw new TypeError("stale 应答应带服务端现值");
     }
-    expect(body.production.title).toBe("AI 的项目");
+    expect(body["production"]["title"]).toBe("AI 的项目");
     /* 库里一个字节都没变 —— 这是「拒绝」与「写了但内容一样」的分水岭。 */
     const after = await productionRepository.getForUser("u1", "proj_1");
     expect(after?.scenes).toEqual([{ id: "sc1" }, { id: "sc2" }]);
@@ -332,7 +332,7 @@ describe("PUT /api/production 窄字段写入（#5147）", () => {
     if (!isPlainRecord(body)) {
       throw new TypeError(`响应不是对象：${JSON.stringify(body)}`);
     }
-    expect(body.stale).toBe(false);
+    expect(body["stale"]).toBe(false);
     const after = await productionRepository.getForUser("u1", "proj_1");
     expect(after?.title).toBe("用户整份覆盖");
     expect(after?.scenes).toEqual([]);
@@ -380,7 +380,7 @@ describe("PUT /api/production 窄字段写入（#5147）", () => {
     }
     /* stale 仍是读数（界面据此提示「服务端也更新过」），但写入照旧落地：
      * 窄写入只覆盖用户改过的那一列，拦下来等于把用户的改动丢了。 */
-    expect(body.stale).toBe(true);
+    expect(body["stale"]).toBe(true);
     const after = await productionRepository.getForUser("u1", "proj_1");
     expect(after?.scriptMarkdown).toBe("# 用户改的");
     expect(after?.scenes).toEqual([{ id: "sc1" }, { id: "sc2" }]);
@@ -392,9 +392,9 @@ describe("PUT /api/production 窄字段写入（#5147）", () => {
     const body: unknown = await res.json();
     /* ISO 串（`production.updatedAt` 原值）：客户端把它原样当 `ifUpdatedAt`
      * 带回去做乐观并发 —— 换格式会让 CAS 永远对不上（#5221 的判据）。 */
-    if (!isPlainRecord(body) || typeof body.updatedAt !== "string") {
+    if (!isPlainRecord(body) || typeof body["updatedAt"] !== "string") {
       throw new TypeError(`应答应带 ISO 串 updatedAt：${JSON.stringify(body)}`);
     }
-    expect(Number.isNaN(Date.parse(body.updatedAt))).toBe(false);
+    expect(Number.isNaN(Date.parse(body["updatedAt"]))).toBe(false);
   });
 });

@@ -88,7 +88,7 @@ describe("reviewScript · 确定性质量检查", () => {
     const outcome = await reviewScript(USER, PROJ);
     expect(outcome.verdict.rubricVersion).toBe("script-v2");
     expect(outcome.verdict.pass).toBe(false);
-    expect(outcome.verdict.scores?.repetition?.score).toBeLessThanOrEqual(2);
+    expect(outcome.verdict.scores?.["repetition"]?.score).toBeLessThanOrEqual(2);
     expect(outcome.verdict.issues.join("；")).toContain("重复度低");
     const promptPayload = JSON.stringify(completeLLMStructured.mock.calls.at(-1)?.[1]);
     expect(promptPayload).toContain("确定性检查结果");
@@ -117,7 +117,7 @@ describe("reviewScript · 确定性质量检查", () => {
     });
     const outcome = await reviewScript(USER, PROJ);
     expect(outcome.verdict.pass).toBe(false);
-    expect(outcome.verdict.scores?.lengthPacing?.score).toBeLessThanOrEqual(2);
+    expect(outcome.verdict.scores?.["lengthPacing"]?.score).toBeLessThanOrEqual(2);
     expect(outcome.verdict.issues.join("；")).toContain("篇幅与节奏");
   });
 
@@ -131,7 +131,7 @@ describe("reviewScript · 确定性质量检查", () => {
     });
     const outcome = await reviewScript(USER, PROJ);
     expect(outcome.verdict.pass).toBe(false);
-    expect(outcome.verdict.scores?.filmability?.score).toBeLessThanOrEqual(2);
+    expect(outcome.verdict.scores?.["filmability"]?.score).toBeLessThanOrEqual(2);
     expect(outcome.verdict.issues.join("；")).toContain("可拍性");
   });
 });

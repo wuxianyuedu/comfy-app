@@ -105,7 +105,7 @@ describe("WorkflowRunLogModal — 运行查不到时的中性兜底（#4469）",
     expect(screen.getByText("记录已清理")).toBeTruthy();
     expect(screen.queryByText("运行中")).toBeNull();
     expect(screen.queryByTestId("wflib-log-cancel")).toBeNull();
-    expect(screen.getByTestId("raw-cli-stub").dataset.running).toBe("false");
+    expect(screen.getByTestId("raw-cli-stub").dataset["running"]).toBe("false");
     expect(screen.getByText("该运行的记录已清理，日志不可再取")).toBeTruthy();
     /* #5981 P2：空态补「为什么 + 下一步」，不再只有一句。 */
     expect(screen.getByText(/可关闭本窗重新发起运行/)).toBeTruthy();
@@ -117,7 +117,7 @@ describe("WorkflowRunLogModal — 运行查不到时的中性兜底（#4469）",
 
     expect(screen.getByText("运行中")).toBeTruthy();
     expect(screen.getByTestId("wflib-log-cancel")).toBeTruthy();
-    expect(screen.getByTestId("raw-cli-stub").dataset.running).toBe("true");
+    expect(screen.getByTestId("raw-cli-stub").dataset["running"]).toBe("true");
     /* #5981 P1：取消是实心危险主按钮，不再是挤在辅助控件里的淡红小字。 */
     expect(screen.getByTestId("wflib-log-cancel").className).toContain("bg-destructive");
     /* #5981 P2：运行中且还没日志 → 行骨架，不拿「等待日志…」空态冒充加载态。 */

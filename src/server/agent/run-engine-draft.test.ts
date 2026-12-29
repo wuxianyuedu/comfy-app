@@ -90,7 +90,7 @@ async function seedProduction(): Promise<void> {
 }
 
 function isStoredShot(value: unknown): value is StoredShot {
-  return isRecord(value) && typeof value.id === "string";
+  return isRecord(value) && typeof value["id"] === "string";
 }
 
 function shotsOf(value: unknown): Array<StoredShot> {

@@ -187,7 +187,7 @@ describe("受影响用例的启动器 —— 负载自适应（超时形态自�
     const baseCheck = readFileSync("scripts/base-check/verdict.mjs", "utf8");
     const pick = (text: string): Array<string> => {
       const block = /const TIMEOUT_SIGNATURES = \[(?<body>[\s\S]*?)\n\];/.exec(text);
-      return (block?.groups?.body ?? "")
+      return (block?.groups?.["body"] ?? "")
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line.startsWith("/"))
@@ -211,7 +211,7 @@ describe("受影响用例的启动器 —— 负载自适应（超时形态自�
      * 现场：无上界那一遍被平台掐断、零读数）。所以认「`spawn(` 之后到第一个 `]`」，两端放宽任意空白 —— 写死
      * `entry, [` 紧邻或 `] )` 在改动里会静默匹配不到，由下面 `toBeGreaterThanOrEqual(2)` 当场红兜住。 */
     const spawnSites = [...src.matchAll(/spawn\([\s\S]*?entry,\s*\[(?<args>[\s\S]*?)\]/g)].map(
-      (m) => m.groups?.args ?? "",
+      (m) => m.groups?.["args"] ?? "",
     );
     expect(
       spawnSites.length,

@@ -54,12 +54,12 @@ export function packNameToMs(name: string): number | null {
     return null;
   }
   const value = new Date(
-    Number(m.year),
-    Number(m.month) - 1,
-    Number(m.day),
-    Number(m.hour),
-    Number(m.minute),
-    Number(m.second),
+    Number(m["year"]),
+    Number(m["month"]) - 1,
+    Number(m["day"]),
+    Number(m["hour"]),
+    Number(m["minute"]),
+    Number(m["second"]),
   ).getTime();
   return Number.isFinite(value) ? value : null;
 }

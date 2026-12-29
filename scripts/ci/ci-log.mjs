@@ -157,13 +157,13 @@ const COLOR_BAND = "90";
  * @returns {boolean}
  */
 export function colorEnabled({ env = process.env, isTTY } = {}) {
-  if (env.NO_COLOR !== undefined) {
+  if (env["NO_COLOR"] !== undefined) {
     return false;
   }
-  if (env.FORCE_COLOR !== undefined) {
+  if (env["FORCE_COLOR"] !== undefined) {
     return true;
   }
-  const ciColor = env.COMFYAPP_CI_COLOR;
+  const ciColor = env["COMFYAPP_CI_COLOR"];
   /* 「0」按关算：这一枚是本仓私有的旗标，`X=0` 是它最自然的关法。 */
   if (ciColor !== undefined && ciColor !== "" && ciColor !== "0") {
     return true;
@@ -221,7 +221,7 @@ export function bandLine(line, { enabled = true, color } = {}) {
  */
 export function tagColorOf(line) {
   for (const m of String(line ?? "").matchAll(TAG_RE)) {
-    const key = `[${m.groups?.tag}]`;
+    const key = `[${m.groups?.["tag"]}]`;
     if (TAG_COLORS[key]) {
       return TAG_COLORS[key];
     }

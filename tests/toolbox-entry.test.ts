@@ -78,7 +78,7 @@ describe("tools/toolbox/entry.mjs：跨平台入口", () => {
 
   it("package.json 的 toolbox 脚本指向它", () => {
     const pkg: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-    expect(isRecord(pkg) && isRecord(pkg.scripts) ? pkg.scripts.toolbox : undefined).toBe(
+    expect(isRecord(pkg) && isRecord(pkg["scripts"]) ? pkg["scripts"]["toolbox"] : undefined).toBe(
       "node tools/toolbox/entry.mjs",
     );
   });

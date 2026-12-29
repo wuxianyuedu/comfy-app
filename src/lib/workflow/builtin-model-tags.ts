@@ -22,12 +22,12 @@ const NAME_MAX = 64;
 
 /** 把 JSON 值收窄成注册表；任何一条不合法整份返回 null（坏文件不静默降级）。 */
 export function parseBuiltinModelTagRegistry(value: unknown): BuiltinModelTagRegistry | null {
-  if (!isPlainRecord(value) || value.version !== 1 || !isUnknownArray(value.tags)) {
+  if (!isPlainRecord(value) || value["version"] !== 1 || !isUnknownArray(value["tags"])) {
     return null;
   }
   const tags: Array<string> = [];
   const seen = new Set<string>();
-  for (const entry of value.tags) {
+  for (const entry of value["tags"]) {
     if (typeof entry !== "string") {
       return null;
     }

@@ -42,7 +42,7 @@ function nextPagePath(link) {
   }
   for (const part of raw.split(",")) {
     const m = /<(?<href>[^>]+)>\s*;\s*rel="next"/.exec(part);
-    const href = m?.groups?.href;
+    const href = m?.groups?.["href"];
     if (!href) {
       continue;
     }

@@ -8,7 +8,6 @@
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
-
 import { asRecord, isRecord } from "~/lib/is-record";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { waitSecondsBudget } from "./workshop-run-wait";
@@ -33,7 +32,9 @@ const harness = vi.hoisted(() => {
       state.run = {
         ...state.run,
         approvalMode:
-          typeof input?.approvalMode === "string" ? input.approvalMode : state.run.approvalMode,
+          typeof input?.["approvalMode"] === "string"
+            ? input["approvalMode"]
+            : state.run["approvalMode"],
         runId: "run_1",
         status: "running",
       };
@@ -73,7 +74,6 @@ const harness = vi.hoisted(() => {
   };
   return { orchestrator, state };
 });
-
 vi.mock("~/server/workshop/orchestrator", () => harness.orchestrator);
 vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
@@ -81,13 +81,13 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!Array.isArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -157,11 +157,11 @@ describe("MCP 自主成片起 / 管工具", () => {
     });
     expect(started.isError, textOf(started)).toBeFalsy();
     const startedJson = jsonOf(started);
-    expect(startedJson.runId).toBe("run_1");
-    expect(startedJson.handle).toBe("run_1");
-    expect(startedJson.outcome).toBe("running");
-    expect(startedJson.pending).toBe(false);
-    expect(startedJson.engineKick).toBe("kicked");
+    expect(startedJson["runId"]).toBe("run_1");
+    expect(startedJson["handle"]).toBe("run_1");
+    expect(startedJson["outcome"]).toBe("running");
+    expect(startedJson["pending"]).toBe(false);
+    expect(startedJson["engineKick"]).toBe("kicked");
     expect(harness.state.startInput).toMatchObject({
       approvalMode: "auto",
       goal: "测试目标",
@@ -177,14 +177,14 @@ describe("MCP 自主成片起 / 管工具", () => {
       arguments: { sessionId: "sess_1" },
     });
     expect(status.isError, textOf(status)).toBeFalsy();
-    expect(asRecord(jsonOf(status).run)?.status).toBe("running");
+    expect(asRecord(jsonOf(status)["run"])?.["status"]).toBe("running");
 
     const paused = await client.callTool({
       name: "workshop_control_run",
       arguments: { sessionId: "sess_1", action: "pause" },
     });
     expect(paused.isError, textOf(paused)).toBeFalsy();
-    expect(asRecord(jsonOf(paused).run)?.status).toBe("paused");
+    expect(asRecord(jsonOf(paused)["run"])?.["status"]).toBe("paused");
     expect(harness.orchestrator.controlRun).toHaveBeenLastCalledWith("sess_1", "pause", undefined);
 
     const approved = await client.callTool({
@@ -192,7 +192,7 @@ describe("MCP 自主成片起 / 管工具", () => {
       arguments: { sessionId: "sess_1", action: "approve", appendBudget: 20 },
     });
     expect(approved.isError, textOf(approved)).toBeFalsy();
-    expect(asRecord(jsonOf(approved).run)?.status).toBe("running");
+    expect(asRecord(jsonOf(approved)["run"])?.["status"]).toBe("running");
     expect(harness.orchestrator.controlRun).toHaveBeenLastCalledWith("sess_1", "approve", {
       appendBudget: 20,
     });
@@ -202,7 +202,7 @@ describe("MCP 自主成片起 / 管工具", () => {
       arguments: { sessionId: "sess_1", action: "cancel" },
     });
     expect(cancelled.isError, textOf(cancelled)).toBeFalsy();
-    expect(asRecord(jsonOf(cancelled).run)?.status).toBe("cancelled");
+    expect(asRecord(jsonOf(cancelled)["run"])?.["status"]).toBe("cancelled");
   });
 
   it("wait 选项：auto + wait 跑到终态；宿主无法拉起时立即 pending 并可续查状态", async () => {
@@ -215,9 +215,9 @@ describe("MCP 自主成片起 / 管工具", () => {
     });
     expect(waited.isError, textOf(waited)).toBeFalsy();
     const waitedJson = jsonOf(waited);
-    expect(waitedJson.pending).toBe(false);
-    expect(waitedJson.outcome).toBe("done");
-    expect(waitedJson.runId).toBe("run_1");
+    expect(waitedJson["pending"]).toBe(false);
+    expect(waitedJson["outcome"]).toBe("done");
+    expect(waitedJson["runId"]).toBe("run_1");
 
     resetHarness();
     harness.state.unavailable = true;
@@ -228,9 +228,9 @@ describe("MCP 自主成片起 / 管工具", () => {
     });
     expect(pending.isError, textOf(pending)).toBeFalsy();
     const pendingJson = jsonOf(pending);
-    expect(pendingJson.pending).toBe(true);
-    expect(pendingJson.outcome).toBe("running");
-    expect(String(pendingJson.note)).toContain("workshop_get_run_status");
+    expect(pendingJson["pending"]).toBe(true);
+    expect(pendingJson["outcome"]).toBe("running");
+    expect(String(pendingJson["note"])).toContain("workshop_get_run_status");
 
     resetHarness();
     harness.state.statusQueue = ["awaiting_approval"];
@@ -240,8 +240,8 @@ describe("MCP 自主成片起 / 管工具", () => {
     });
     expect(continued.isError, textOf(continued)).toBeFalsy();
     const continuedJson = jsonOf(continued);
-    expect(continuedJson.pending).toBe(false);
-    expect(continuedJson.outcome).toBe("awaiting_approval");
+    expect(continuedJson["pending"]).toBe(false);
+    expect(continuedJson["outcome"]).toBe("awaiting_approval");
   });
 
   it("waitSeconds 预算：未点名立即返回，点名按上限 60 截断", () => {

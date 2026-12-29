@@ -64,7 +64,7 @@ export function alertLink(ghRepo, number) {
 
 /**
  * 网络层只要这四格（用例递替身时不必造一个完整的 `Response`）。
- * @typedef {(url: string, init?: {method?: string, body?: string, headers?: Record<string, string>, signal?: AbortSignal}) => Promise<{ok: boolean, status: number, headers: {get(key: string): string | null}, text(): Promise<string>}>} FetchLike
+ * @typedef {(url: string, init?: {method?: string, body?: string | undefined, headers?: Record<string, string>, signal?: AbortSignal}) => Promise<{ok: boolean, status: number, headers: {get(key: string): string | null}, text(): Promise<string>}>} FetchLike
  */
 
 /**
@@ -132,7 +132,7 @@ export function normalizeTitle(title) {
  */
 export function ruleOfTitle(title) {
   const m = /code-scanning:\s*(?<rule>[A-Za-z0-9._/-]+)/.exec(normalizeTitle(title));
-  return m?.groups?.rule ?? null;
+  return m?.groups?.["rule"] ?? null;
 }
 
 /**

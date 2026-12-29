@@ -62,10 +62,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -176,20 +176,20 @@ describe("FilmRepository / FilmShotRepository", () => {
     if (!isRecord(plainRow)) {
       throw new Error("findByIdForUser 未返回预期的成片行");
     }
-    expect(plainRow.shots).toBeUndefined();
+    expect(plainRow["shots"]).toBeUndefined();
 
     const withShots = await filmRepository.findByIdForUser("u1", f.id, {
       includeShots: true,
     });
     const withShotsRow: unknown = withShots;
-    if (!isRecord(withShotsRow) || !Array.isArray(withShotsRow.shots)) {
+    if (!isRecord(withShotsRow) || !Array.isArray(withShotsRow["shots"])) {
       throw new Error("findByIdForUser(includeShots) 未返回 shots 数组");
     }
-    const orders = withShotsRow.shots.map((shot: unknown) => {
-      if (!isRecord(shot) || typeof shot.order !== "number") {
+    const orders = withShotsRow["shots"].map((shot: unknown) => {
+      if (!isRecord(shot) || typeof shot["order"] !== "number") {
         throw new Error("filmShot 行缺少数值 order");
       }
-      return shot.order;
+      return shot["order"];
     });
     expect(orders).toEqual([0, 2]);
     expect(

@@ -301,9 +301,9 @@ test(
     if (!m) {
       throw new Error(`读数行没打出来：\n${out}`);
     }
-    const entries = Number(m.groups?.entries);
-    const scanned = Number(m.groups?.scanned);
-    const violating = Number(m.groups?.violating);
+    const entries = Number(m.groups?.["entries"]);
+    const scanned = Number(m.groups?.["scanned"]);
+    const violating = Number(m.groups?.["violating"]);
     expect(entries).toBeGreaterThan(0);
     expect(scanned).toBe(entries);
     expect(violating).toBe(entries);

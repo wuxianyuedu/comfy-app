@@ -77,10 +77,10 @@ export const EVIDENCE_PAGE_SIZE = 100;
  */
 export function prNumberFromEventUrl(url) {
   const m = /\/pulls?\/(?<pr>\d+)/.exec(String(url ?? ""));
-  if (!m?.groups?.pr) {
+  if (!m?.groups?.["pr"]) {
     return null;
   }
-  const n = Number(m.groups.pr);
+  const n = Number(m.groups["pr"]);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
@@ -101,11 +101,11 @@ export function mirrorCandidateSns(records, pr) {
   const out = [];
   for (const rec of Array.isArray(records) ? records : []) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    if (prNumberFromEventUrl(rec?.eventUrl) !== pr) {
+    if (prNumberFromEventUrl(rec?.["eventUrl"]) !== pr) {
       continue;
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    const sn = String(rec?.sn ?? "");
+    const sn = String(rec?.["sn"] ?? "");
     if (sn !== "") {
       out.push(sn);
     }

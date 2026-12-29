@@ -181,14 +181,14 @@ describe("ReferenceLoaderPresetModal — 看全 / 主次 / 图标档（#5989）"
   it("左列预设名带悬浮看全（Hint tooltip 触发器），不再是裸 truncate span", async () => {
     renderModal();
     const name = await screen.findByText("缩放对齐（4MP → 32 倍数）");
-    expect(name.dataset.slot).toBe("tooltip-trigger");
+    expect(name.dataset["slot"]).toBe("tooltip-trigger");
   });
 
   it("装载链步骤类名带悬浮看全", async () => {
     renderModal();
     await screen.findByLabelText("预设名称");
     const step = screen.getByText("ResizeImageMaskNode");
-    expect(step.dataset.slot).toBe("tooltip-trigger");
+    expect(step.dataset["slot"]).toBe("tooltip-trigger");
   });
 
   it("预设名称输入排在装载链之后（新建后第一眼是 LoadImage + 加节点）", async () => {

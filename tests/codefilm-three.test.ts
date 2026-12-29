@@ -157,7 +157,7 @@ describe("codefilm / render-three", () => {
             page: {
               evaluate: (fn: string) => {
                 const matched = /renderFrame\((?<frame>\d+)\)/.exec(fn);
-                drawn.push(Number(matched?.groups?.frame ?? -1));
+                drawn.push(Number(matched?.groups?.["frame"] ?? -1));
                 return Promise.resolve(PNG_DATA_URL);
               },
               setContent: () => Promise.resolve(),

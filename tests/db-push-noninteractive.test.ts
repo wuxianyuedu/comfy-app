@@ -208,7 +208,7 @@ describe("探测判据跨实现同源", () => {
     const m = /const SENTINEL_TABLE = "(?<table>[^"]+)"/.exec(tsSrc);
     expect(m, "TS 侧必须保留单一定义的 SENTINEL_TABLE").toBeTruthy();
     /* SAFETY: 类型断言已复核 */
-    expect((mjs as { SENTINEL_TABLE: string }).SENTINEL_TABLE).toBe(m?.groups?.table);
+    expect((mjs as { SENTINEL_TABLE: string }).SENTINEL_TABLE).toBe(m?.groups?.["table"]);
     // 探针名也要对得上，否则「在不在」的语义无从对照。
     expect(
       /* SAFETY: 类型断言已复核 */

@@ -116,7 +116,7 @@ describe("唯一性契约：schema ⇄ 测试库 DDL 同步", () => {
   );
   const ddlIndexNames = new Set(
     [...testDbSource.matchAll(/CREATE UNIQUE INDEX IF NOT EXISTS (?<name>\w+)/g)].map(
-      (m) => m.groups?.name ?? "",
+      (m) => m.groups?.["name"] ?? "",
     ),
   );
   const schemaIndexNames = new Set(

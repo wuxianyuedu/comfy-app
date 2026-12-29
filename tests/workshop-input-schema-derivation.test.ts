@@ -139,7 +139,7 @@ describe("工坊写侧 schema ⇄ 派生类型：同读数且可选性方向一�
       io: "input",
     }) as { properties?: Record<string, unknown>; required?: Array<string> };
 
-    expect(json.properties?.createdAt).toBeDefined();
+    expect(json.properties?.["createdAt"]).toBeDefined();
     expect(json.required ?? []).not.toContain("createdAt");
     expect(json.required ?? []).toContain("url");
   });

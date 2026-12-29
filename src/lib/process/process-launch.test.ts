@@ -122,8 +122,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete process.env.COMFYAPP_SHELL_EXE;
-  delete process.env.COMFYAPP_TASKKILL;
+  delete process.env["COMFYAPP_SHELL_EXE"];
+  delete process.env["COMFYAPP_TASKKILL"];
 });
 
 describe("escapePwshSingle", () => {
@@ -207,10 +207,10 @@ describe("spawnManaged —— bound（挂在应用进程树里）", () => {
     expect(command).toBe("node");
     expect(args).toEqual(["scripts/dev.mjs"]);
     /* 管道是 bound 的语义本体：调用方要读 stdout/stderr、要听 exit 事件。 */
-    expect(options.stdio).toEqual(["ignore", "pipe", "pipe"]);
-    expect(options.detached).toBeUndefined();
-    expect(options.cwd).toBeUndefined();
-    expect(options.env).toBeUndefined();
+    expect(options["stdio"]).toEqual(["ignore", "pipe", "pipe"]);
+    expect(options["detached"]).toBeUndefined();
+    expect(options["cwd"]).toBeUndefined();
+    expect(options["env"]).toBeUndefined();
   });
 
   it("windowsHide 只在 bound 透传，缺省是 false", () => {
@@ -222,11 +222,11 @@ describe("spawnManaged —— bound（挂在应用进程树里）", () => {
       env: callerEnv,
     });
     const [, , first] = lastSpawn();
-    expect(first.windowsHide).toBe(false);
-    expect(first.cwd).toBe("C:/work");
+    expect(first["windowsHide"]).toBe(false);
+    expect(first["cwd"]).toBe("C:/work");
     /* 同一份引用：调用方给什么就 spawn 什么（各服务生命周期都要在它上面叠
      * COMFYUI_* / PATH 一类的变量，这里若做一次复制或筛除就会丢）。 */
-    expect(first.env).toBe(callerEnv);
+    expect(first["env"]).toBe(callerEnv);
 
     spawnManaged({
       command: "node",
@@ -234,7 +234,7 @@ describe("spawnManaged —— bound（挂在应用进程树里）", () => {
       mode: "bound",
       windowsHide: true,
     });
-    expect(lastSpawn()[2].windowsHide).toBe(true);
+    expect(lastSpawn()[2]["windowsHide"]).toBe(true);
   });
 
   it("bound 下 spawn 同步抛错 → 收成 error 返回，不抛给调用方", () => {
@@ -299,9 +299,9 @@ describe("spawnManaged —— bound（挂在应用进程树里）", () => {
     for (const path of paths) {
       /* 夹具里的 shellExe 要么缺省要么是真实路径，只判缺省 */
       if (path.shellExe === undefined) {
-        delete process.env.COMFYAPP_SHELL_EXE;
+        delete process.env["COMFYAPP_SHELL_EXE"];
       } else {
-        process.env.COMFYAPP_SHELL_EXE = path.shellExe;
+        process.env["COMFYAPP_SHELL_EXE"] = path.shellExe;
       }
       spawnMock.mockImplementationOnce(() => hostileThrow(`${path.name} 抛的字符串`));
       expect(path.run(), path.name).toBe(`${path.name} 抛的字符串`);
@@ -327,10 +327,10 @@ describe("spawnManaged —— keepAlive / POSIX（detached + unref）", () => {
       const [command, args, options] = lastSpawn();
       expect(command).toBe("node");
       expect(args).toEqual(["server.js"]);
-      expect(options.detached).toBe(true);
-      expect(options.stdio).toEqual(["ignore", "ignore", "ignore"]);
-      expect(options.cwd).toBe("/srv");
-      expect(options.env).toBe(callerEnv);
+      expect(options["detached"]).toBe(true);
+      expect(options["stdio"]).toEqual(["ignore", "ignore", "ignore"]);
+      expect(options["cwd"]).toBe("/srv");
+      expect(options["env"]).toBe(callerEnv);
       /* unref 与 detached 是一对：只 detached 不 unref，父进程会被它吊住不退。 */
       expect(spawned.at(-1)?.unref).toHaveBeenCalledTimes(1);
     }
@@ -351,7 +351,7 @@ describe("spawnManaged —— keepAlive / POSIX（detached + unref）", () => {
         ["/log/err.txt", "w"],
       ]);
       const [, , options] = lastSpawn();
-      expect(options.stdio).toEqual(["ignore", 42, 42]);
+      expect(options["stdio"]).toEqual(["ignore", 42, 42]);
       /* 泄漏的 fd 在 Windows 上等于把日志文件锁住（轮转删不掉），
        * 在两端都是白占一个描述符 —— 子进程已经拿到它了，父侧没有理由留。 */
       expect(closeSyncMock.mock.calls.map((call) => call[0])).toEqual([42, 42]);
@@ -367,7 +367,7 @@ describe("spawnManaged —— keepAlive / POSIX（detached + unref）", () => {
       platform: POSIX,
     });
     expect(openSyncMock).not.toHaveBeenCalled();
-    expect(lastSpawn()[2].stdio).toEqual(["ignore", "ignore", "ignore"]);
+    expect(lastSpawn()[2]["stdio"]).toEqual(["ignore", "ignore", "ignore"]);
   });
 
   it("第二个文件开失败时，已经开出来的第一个 fd 也要关掉（不留半个句柄）", () => {
@@ -438,7 +438,7 @@ describe("spawnManaged —— keepAlive / Windows（两条中介形态）", () =
   }
 
   it("拿到 COMFYAPP_SHELL_EXE → 走壳的 CLI 形态，参数逐段拼对（唯一能逃 Job 的通道）", () => {
-    process.env.COMFYAPP_SHELL_EXE = "C:/app/comfyapp.exe";
+    process.env["COMFYAPP_SHELL_EXE"] = "C:/app/comfyapp.exe";
     const res = spawnManaged(
       windowsOptions({
         cwd: "C:/work dir",
@@ -466,15 +466,15 @@ describe("spawnManaged —— keepAlive / Windows（两条中介形态）", () =
     ]);
     /* 中介自己不是目标，父侧不持有它的 stdio：unref 是「立即退出也不拖住我们」，
      * pipe 是「被拒时 stderr 里那句原因要能读回来」（见 waitForDetachMediator）。 */
-    expect(options.stdio).toEqual(["ignore", "ignore", "pipe"]);
-    expect(options.windowsHide).toBe(true);
+    expect(options["stdio"]).toEqual(["ignore", "ignore", "pipe"]);
+    expect(options["windowsHide"]).toBe(true);
     expect(spawned.at(-1)?.unref).toHaveBeenCalledTimes(1);
     /* 重定向由壳负责开，父进程**不许**自己 openSync —— 那会让日志文件被两端同时持有。 */
     expect(openSyncMock).not.toHaveBeenCalled();
   });
 
   it("没给 cwd / 没给重定向文件时，对应的段**整段不出现**（空 --cwd 会让壳拒收）", () => {
-    process.env.COMFYAPP_SHELL_EXE = "C:/app/comfyapp.exe";
+    process.env["COMFYAPP_SHELL_EXE"] = "C:/app/comfyapp.exe";
     spawnManaged(windowsOptions());
     const [, cliArgs] = lastSpawn();
     expect(cliArgs).not.toContain("--cwd");
@@ -483,7 +483,7 @@ describe("spawnManaged —— keepAlive / Windows（两条中介形态）", () =
   });
 
   it("COMFYAPP_SHELL_EXE 是空白串 = 没给（spawn 空命令名的错与「命令不存在」完全不同）", () => {
-    process.env.COMFYAPP_SHELL_EXE = "   ";
+    process.env["COMFYAPP_SHELL_EXE"] = "   ";
     spawnManaged(windowsOptions());
     expect(lastSpawn()[0]).toBe("powershell.exe");
   });
@@ -496,8 +496,8 @@ describe("spawnManaged —— keepAlive / Windows（两条中介形态）", () =
 
     const [exe, args, options] = lastSpawn();
     expect(exe).toBe("powershell.exe");
-    expect(options.stdio).toEqual(["ignore", "ignore", "pipe"]);
-    expect(options.windowsHide).toBe(true);
+    expect(options["stdio"]).toEqual(["ignore", "ignore", "pipe"]);
+    expect(options["windowsHide"]).toBe(true);
     expect(spawned.at(-1)?.unref).toHaveBeenCalledTimes(1);
     /* 整段脚本走 `-Command` 的**一个** argv：拆成多个 argv 时 PowerShell 会把
      * 后面的当成额外位置参数，实测表现是 Start-Process 完全不执行。 */
@@ -539,7 +539,7 @@ describe("spawnManaged —— keepAlive / Windows（两条中介形态）", () =
   });
 
   it("壳 CLI 形态 spawn 抛错时同样收成 error，且不带出 child", () => {
-    process.env.COMFYAPP_SHELL_EXE = "C:/app/comfyapp.exe";
+    process.env["COMFYAPP_SHELL_EXE"] = "C:/app/comfyapp.exe";
     spawnMock.mockImplementationOnce(() => {
       throw new Error("EACCES comfyapp.exe");
     });

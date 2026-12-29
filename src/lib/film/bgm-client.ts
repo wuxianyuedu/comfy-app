@@ -1,14 +1,12 @@
 // ── 成片工作室 BGM 上传：浏览器侧 API 客户端（规范 17 §17.2 第②层的网络部分）──
 // 之前 `fetch("/api/film/bgm")` 内联在 FilmStudio 的视图里，失败提示与响应收窄
 // 散落在 JSX 事件处理器中。集中到此处后：错误信封改一处生效，视图零感知。
-
 import { readApiError, readJsonBody } from "~/lib/api-error";
 import { asRecord } from "~/lib/is-record";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 
 const ENDPOINT = "/api/film/bgm";
-
 /* 错误信封的读法收在 `~/lib/api-error`（规范 16 §16.2.4.35）。 */
 
 /**
@@ -23,7 +21,7 @@ export async function uploadBgm(file: File): Promise<string> {
   if (!res.ok) {
     throw new Error(readApiError(body) ?? "BGM 上传失败");
   }
-  const name = asRecord(body)?.name;
+  const name = asRecord(body)?.["name"];
   if (typeof name !== "string" || name.length === 0) {
     throw new Error("BGM 上传失败：响应缺少文件名");
   }
@@ -40,33 +38,35 @@ function trackOf(raw: unknown): BgmTrackInfo | null {
   const rec = asRecord(raw);
   if (
     rec === null ||
-    typeof rec.id !== "string" ||
-    typeof rec.ref !== "string" ||
-    typeof rec.label !== "string" ||
-    (rec.source !== "preset" && rec.source !== "uploaded")
+    typeof rec["id"] !== "string" ||
+    typeof rec["ref"] !== "string" ||
+    typeof rec["label"] !== "string" ||
+    (rec["source"] !== "preset" && rec["source"] !== "uploaded")
   ) {
     return null;
   }
   const durationSec =
-    typeof rec.durationSec === "number" && Number.isFinite(rec.durationSec)
-      ? rec.durationSec
+    typeof rec["durationSec"] === "number" && Number.isFinite(rec["durationSec"])
+      ? rec["durationSec"]
       : null;
   return {
-    id: rec.id,
-    ref: rec.ref,
-    name: typeof rec.name === "string" ? rec.name : rec.ref,
-    label: rec.label,
-    source: rec.source,
+    id: rec["id"],
+    ref: rec["ref"],
+    name: typeof rec["name"] === "string" ? rec["name"] : rec["ref"],
+    label: rec["label"],
+    source: rec["source"],
     durationSec,
-    tags: stringArrayOf(rec.tags),
-    loop: rec.loop === true,
+    tags: stringArrayOf(rec["tags"]),
+    loop: rec["loop"] === true,
     loopStartSec:
-      typeof rec.loopStartSec === "number" && Number.isFinite(rec.loopStartSec)
-        ? rec.loopStartSec
+      typeof rec["loopStartSec"] === "number" && Number.isFinite(rec["loopStartSec"])
+        ? rec["loopStartSec"]
         : 0,
     loopEndSec:
-      typeof rec.loopEndSec === "number" && Number.isFinite(rec.loopEndSec) ? rec.loopEndSec : null,
-    ...(typeof rec.description === "string" ? { description: rec.description } : {}),
+      typeof rec["loopEndSec"] === "number" && Number.isFinite(rec["loopEndSec"])
+        ? rec["loopEndSec"]
+        : null,
+    ...(typeof rec["description"] === "string" ? { description: rec["description"] } : {}),
   };
 }
 
@@ -77,7 +77,7 @@ export async function fetchBgmLibrary(): Promise<Array<BgmTrackInfo>> {
   if (!res.ok) {
     throw new Error(readApiError(body) ?? "读取 BGM 曲库失败");
   }
-  const raw = asRecord(body)?.tracks;
+  const raw = asRecord(body)?.["tracks"];
   if (!Array.isArray(raw)) {
     return [];
   }

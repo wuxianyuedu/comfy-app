@@ -15,7 +15,6 @@ import type { WorkshopMediaExecutor } from "./media-executor";
 const ONE_PIXEL_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const DATA_URL = `data:image/png;base64,${ONE_PIXEL_PNG}`;
-
 type SessionState = {
   characters: Array<{
     id: string;
@@ -24,7 +23,6 @@ type SessionState = {
   }>;
   shots: Array<{ id: string; imageUrl?: string }>;
 };
-
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(
     (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
@@ -33,7 +31,6 @@ const orchestrator = vi.hoisted(() => ({
   getSession: vi.fn((): Promise<SessionState | null> => Promise.resolve(null)),
 }));
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
-
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
 vi.mock("~/server/codefilm/mcp-compile", () => ({
@@ -43,7 +40,6 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
 });
-
 async function connect(media?: WorkshopMediaExecutor) {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
   const server = buildWorkshopMcpServer(media ? { media } : {});
@@ -52,17 +48,14 @@ async function connect(media?: WorkshopMediaExecutor) {
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   return client;
 }
-
 function contentOf(result: unknown): Array<Record<string, unknown>> {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   return Array.isArray(content) ? content.map((item) => asRecord(item) ?? {}) : [];
 }
-
 function textOf(result: unknown): string {
-  const first = contentOf(result).find((item) => item.type === "text");
-  return typeof first?.text === "string" ? first.text : "";
+  const first = contentOf(result).find((item) => item["type"] === "text");
+  return typeof first?.["text"] === "string" ? first["text"] : "";
 }
-
 function mediaExecutor(overrides: Partial<WorkshopMediaExecutor> = {}): WorkshopMediaExecutor {
   return {
     autoselectShot: () => Promise.resolve({}),
@@ -91,7 +84,6 @@ function mediaExecutor(overrides: Partial<WorkshopMediaExecutor> = {}): Workshop
     ...overrides,
   };
 }
-
 beforeEach(() => {
   orchestrator.generateImage.mockClear();
   orchestrator.getSession.mockReset();
@@ -107,12 +99,12 @@ describe("workshop_get_image", () => {
       arguments: { url: DATA_URL },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    const image = contentOf(result).find((item) => item.type === "image");
+    const image = contentOf(result).find((item) => item["type"] === "image");
     expect(image).toEqual({ data: ONE_PIXEL_PNG, mimeType: "image/png", type: "image" });
     const raw: unknown = JSON.parse(textOf(result));
     const meta = asRecord(raw);
-    expect(meta?.downscaled).toBe(false);
-    expect(meta?.mimeType).toBe("image/png");
+    expect(meta?.["downscaled"]).toBe(false);
+    expect(meta?.["mimeType"]).toBe("image/png");
   });
 
   it("按 sessionId + shotId 取镜头图", async () => {
@@ -126,7 +118,9 @@ describe("workshop_get_image", () => {
       arguments: { sessionId: "sess_1", shotId: "s1" },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    expect(contentOf(result).find((item) => item.type === "image")?.data).toBe(ONE_PIXEL_PNG);
+    expect(contentOf(result).find((item) => item["type"] === "image")?.["data"]).toBe(
+      ONE_PIXEL_PNG,
+    );
     expect(orchestrator.getSession).toHaveBeenCalledWith("sess_1");
   });
 
@@ -149,7 +143,9 @@ describe("workshop_get_image", () => {
       arguments: { sessionId: "sess_1", characterId: "c1" },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    expect(contentOf(result).find((item) => item.type === "image")?.data).toBe(ONE_PIXEL_PNG);
+    expect(contentOf(result).find((item) => item["type"] === "image")?.["data"]).toBe(
+      ONE_PIXEL_PNG,
+    );
   });
 
   it("镜头还没有图：明确报错而不是回空图", async () => {
@@ -180,7 +176,9 @@ describe("workshop_generate_image(returnImage)", () => {
       arguments: { sessionId: "sess_1", shotId: "s1", returnImage: true },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    expect(contentOf(result).find((item) => item.type === "image")?.data).toBe(ONE_PIXEL_PNG);
+    expect(contentOf(result).find((item) => item["type"] === "image")?.["data"]).toBe(
+      ONE_PIXEL_PNG,
+    );
     expect(textOf(result)).toContain('"seed": 2468');
   });
 
@@ -204,7 +202,9 @@ describe("workshop_generate_image(returnImage)", () => {
     expect(result.isError, textOf(result)).toBeFalsy();
     expect(renderShotImage).toHaveBeenCalled();
     expect(submitShotImage).not.toHaveBeenCalled();
-    expect(contentOf(result).find((item) => item.type === "image")?.data).toBe(ONE_PIXEL_PNG);
+    expect(contentOf(result).find((item) => item["type"] === "image")?.["data"]).toBe(
+      ONE_PIXEL_PNG,
+    );
     expect(textOf(result)).toContain('"seed": 777');
   });
 
@@ -215,7 +215,7 @@ describe("workshop_generate_image(returnImage)", () => {
       name: "workshop_generate_image",
       arguments: { sessionId: "sess_1", shotId: "s1" },
     });
-    expect(contentOf(result).some((item) => item.type === "image")).toBe(false);
+    expect(contentOf(result).some((item) => item["type"] === "image")).toBe(false);
     expect(textOf(result)).toContain('"seed": 1');
   });
 });

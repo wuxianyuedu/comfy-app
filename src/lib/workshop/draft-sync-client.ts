@@ -18,8 +18,8 @@ export async function fetchServerDraft(projectId: string): Promise<WorkshopDraft
       return null;
     }
     const data: unknown = await res.json();
-    if (isRecord(data) && data.exists === true && isRecord(data.draft)) {
-      return parseDraftDto(data.draft);
+    if (isRecord(data) && data["exists"] === true && isRecord(data["draft"])) {
+      return parseDraftDto(data["draft"]);
     }
     return null;
   } catch {

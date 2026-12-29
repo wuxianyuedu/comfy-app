@@ -1,5 +1,4 @@
 "use client";
-
 /* ScriptMarkdownEditor 的编辑动作：选区替换、包裹、行首前缀、列表、表格 / 链接 / 图片插入，
  * 以及目录跳转。只做文本变换与光标落位，内容回写经 emitChange、历史经 pushHistory。 */
 import type { RefObject } from "react";
@@ -38,13 +37,11 @@ export function useScriptMarkdownEditorCommands({
       el.setSelectionRange(nextStart, nextEnd);
     }, 0);
   }
-
   function wrapSelection(before: string, after: string, placeholder = "文本") {
     const { text } = getSelection();
     const wrapped = text || placeholder;
     replaceSelection(`${before}${wrapped}${after}`, before.length, wrapped.length);
   }
-
   function insertAtLineStart(prefix: string) {
     const el = textareaRef.current;
     if (!el) {

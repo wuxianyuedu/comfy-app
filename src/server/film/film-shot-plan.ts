@@ -1,5 +1,4 @@
 import "server-only";
-
 import { TRPCError } from "@trpc/server";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { stableShotSeed } from "~/lib/film/shot-consistency";
@@ -46,8 +45,8 @@ export function referencePlanOf(input: {
   const plan = buildShotReferenceInput(
     {
       characterIds,
-      referenceImages: input.referenceImages ?? stringListOf(input.params.referenceImages),
-      referenceRoles: input.referenceRoles ?? input.params.referenceRoles,
+      referenceImages: input.referenceImages ?? stringListOf(input.params["referenceImages"]),
+      referenceRoles: input.referenceRoles ?? input.params["referenceRoles"],
     },
     input.characters ?? [],
   );
@@ -66,7 +65,7 @@ export function seedOfShot(
 ): number {
   return stableShotSeed({
     characterIds,
-    override: params.seed,
+    override: params["seed"],
     sceneHeading: shot.sceneHeading ?? paramString(params, SHOT_PARAM_KEYS.sceneHeading),
     sceneId: shot.sceneId ?? paramString(params, SHOT_PARAM_KEYS.sceneId),
   });
@@ -108,13 +107,13 @@ export async function resolveRelayInput(opts: {
     return tail === null ? {} : { tailFrameUrl: tail };
   }
   const relayId =
-    typeof opts.params.tailFrameShotId === "string"
-      ? opts.params.tailFrameShotId.trim()
-      : typeof opts.params.continuityFromShotId === "string"
-        ? opts.params.continuityFromShotId.trim()
+    typeof opts.params["tailFrameShotId"] === "string"
+      ? opts.params["tailFrameShotId"].trim()
+      : typeof opts.params["continuityFromShotId"] === "string"
+        ? opts.params["continuityFromShotId"].trim()
         : "";
   const legacy =
-    typeof opts.params.tailFrameFrom === "string" ? opts.params.tailFrameFrom.trim() : "";
+    typeof opts.params["tailFrameFrom"] === "string" ? opts.params["tailFrameFrom"].trim() : "";
   if (relayId === "" && legacy === "") {
     return {};
   }
@@ -142,9 +141,9 @@ export function shotTimingOf(params: Record<string, unknown>): {
   fps: number;
   frames: number;
 } {
-  const frames = typeof params.frames === "number" ? params.frames : 81;
-  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  const frames = typeof params["frames"] === "number" ? params["frames"] : 81;
+  const fps = typeof params["fps"] === "number" && params["fps"] > 0 ? params["fps"] : 16;
+  const duration = typeof params["duration"] === "number" ? params["duration"] : frames / fps;
   return { duration, fps, frames };
 }
 

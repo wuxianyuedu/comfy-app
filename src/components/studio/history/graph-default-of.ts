@@ -22,7 +22,7 @@ export function graphDefaultOf(detail: TaskDetail | null, entry: WorkflowIOEntry
   if (!isRecord(snapshot)) {
     return undefined;
   }
-  const workflow = isRecord(snapshot.workflow) ? snapshot.workflow : undefined;
+  const workflow = isRecord(snapshot["workflow"]) ? snapshot["workflow"] : undefined;
   if (workflow === undefined) {
     return undefined;
   }
@@ -32,7 +32,7 @@ export function graphDefaultOf(detail: TaskDetail | null, entry: WorkflowIOEntry
       : [`${entry.hostNodeId}:${entry.nodeId}`, entry.nodeId];
   for (const nodeId of candidates) {
     const node = isRecord(workflow[nodeId]) ? workflow[nodeId] : undefined;
-    const inputs = isRecord(node?.inputs) ? node.inputs : undefined;
+    const inputs = isRecord(node?.["inputs"]) ? node["inputs"] : undefined;
     if (inputs !== undefined && Object.hasOwn(inputs, entry.name)) {
       return inputs[entry.name];
     }

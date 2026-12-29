@@ -56,7 +56,7 @@ function tempDir(): string {
 }
 
 afterEach(() => {
-  delete process.env.COMFYAPP_TASKKILL;
+  delete process.env["COMFYAPP_TASKKILL"];
   for (const dir of dirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -97,10 +97,10 @@ describe("Windows 回收命令构造（唯一出处）", () => {
 
   it("默认走系统自带 taskkill；COMFYAPP_TASKKILL 只作为显式注入口", () => {
     expect(windowsTaskkillPath()).toBe("taskkill");
-    process.env.COMFYAPP_TASKKILL = "/tmp/x/taskkill";
+    process.env["COMFYAPP_TASKKILL"] = "/tmp/x/taskkill";
     expect(windowsTaskkillPath()).toBe("/tmp/x/taskkill");
     // 空白串等于没给：spawn 一个空命令名会报出与「命令不存在」完全不同的错
-    process.env.COMFYAPP_TASKKILL = "   ";
+    process.env["COMFYAPP_TASKKILL"] = "   ";
     expect(windowsTaskkillPath()).toBe("taskkill");
   });
 });
@@ -121,7 +121,7 @@ describe("Windows 分支真跑（注入同名可执行文件）", () => {
   platformTest.skipIf(ON_WINDOWS)("真的以 /PID <pid> /T /F 调起 taskkill", async () => {
     const dir = tempDir();
     const { exe, logFile } = fakeTaskkill(dir);
-    process.env.COMFYAPP_TASKKILL = exe;
+    process.env["COMFYAPP_TASKKILL"] = exe;
     const result = await killProcessTreeWith({ pid: 4321 }, { windows: true });
     expect(result.ok).toBe(true);
     expect(result.via).toContain("/PID 4321 /T /F");
@@ -133,7 +133,7 @@ describe("Windows 分支真跑（注入同名可执行文件）", () => {
     async () => {
       const dir = tempDir();
       const { exe, logFile } = fakeTaskkill(dir);
-      process.env.COMFYAPP_TASKKILL = exe;
+      process.env["COMFYAPP_TASKKILL"] = exe;
       const result = await killProcessTreeWith(
         { pid: 1, mode: "image" },
         { windows: true, image: "ollama.exe" },
@@ -146,7 +146,7 @@ describe("Windows 分支真跑（注入同名可执行文件）", () => {
   it("空 target 直接返回 ok=false，不调 taskkill（禁止猜测性击杀）", async () => {
     const dir = tempDir();
     const { exe, logFile } = fakeTaskkill(dir);
-    process.env.COMFYAPP_TASKKILL = exe;
+    process.env["COMFYAPP_TASKKILL"] = exe;
     expect((await killProcessTreeWith({ pid: 0 }, { windows: true })).ok).toBe(false);
     expect(await readArgs(logFile, 300)).toBe("");
   });
@@ -159,7 +159,7 @@ describe("Windows 分支真跑（注入同名可执行文件）", () => {
  */
 describe("Windows 命令行在两端都判得到", () => {
   it("mode:image 用的是调用方给的映像名，**不许把 pid 塞进 /IM**", async () => {
-    process.env.COMFYAPP_TASKKILL = process.execPath;
+    process.env["COMFYAPP_TASKKILL"] = process.execPath;
     const result = await killProcessTreeWith(
       { pid: 1, mode: "image" },
       { windows: true, image: "ollama.exe" },
@@ -170,7 +170,7 @@ describe("Windows 命令行在两端都判得到", () => {
   });
 
   it("命令以 0 退出时回调收到 true（派发成功与失败不许混成一句话）", async () => {
-    process.env.COMFYAPP_TASKKILL = process.execPath;
+    process.env["COMFYAPP_TASKKILL"] = process.execPath;
     const outcomes: Array<boolean> = [];
     const via = spawnTaskkill(["--version"], (ok) => outcomes.push(ok));
     await expect
@@ -193,7 +193,7 @@ describe("另外两个 Windows 落点（映像名回收 / 同步入口）", () =
     "按映像名回收发的是 /IM <name> /T /F（不是 /PID，也不能漏掉 /T）",
     async ({ asPlatform }) => {
       asPlatform("win32");
-      process.env.COMFYAPP_TASKKILL = process.execPath;
+      process.env["COMFYAPP_TASKKILL"] = process.execPath;
       const result = await killProcessTreeByImage("ollama.exe");
       /* node 当 taskkill 必然非 0 退出（且不是 128「无匹配」）：#4332 起 ok 如实
        * 反映派发结果——这里只判命令形态。 */
@@ -204,7 +204,7 @@ describe("另外两个 Windows 落点（映像名回收 / 同步入口）", () =
 
   platformTest("同步入口在 Windows 上同样是 /PID <pid> /T /F，且不等命令结束", ({ asPlatform }) => {
     asPlatform("win32");
-    process.env.COMFYAPP_TASKKILL = process.execPath;
+    process.env["COMFYAPP_TASKKILL"] = process.execPath;
     const result = killProcessTreeSync({ pid: 4321 });
     expect(result.ok).toBe(true);
     expect(result.via).toBe(`${process.execPath} /PID 4321 /T /F`);
@@ -214,7 +214,7 @@ describe("另外两个 Windows 落点（映像名回收 / 同步入口）", () =
     "映像名回收在 Windows 上也拒绝空名字（`/IM ` 加空格名会杀到整台机器）",
     async ({ asPlatform }) => {
       asPlatform("win32");
-      process.env.COMFYAPP_TASKKILL = process.execPath;
+      process.env["COMFYAPP_TASKKILL"] = process.execPath;
       const result = await killProcessTreeByImage("  ");
       expect(result.ok).toBe(false);
       expect(result.via).toContain("无映像名");
@@ -240,7 +240,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
    * 目标（4321，不存在）已不在 = 回收完成，ok=true。
    */
   it("wait=true：等到命令结束，退出码进 via；目标已不在 = 回收完成", async () => {
-    process.env.COMFYAPP_TASKKILL = process.execPath;
+    process.env["COMFYAPP_TASKKILL"] = process.execPath;
     const result = await killProcessTreeWith({ pid: 4321, wait: true }, { windows: true });
     expect(result.via).toContain("/PID 4321 /T /F");
     expect(result.via).toMatch(/exit=\d+/);
@@ -249,7 +249,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
   });
 
   it("wait=false（默认）同样核结果：目标已不在 → 探活通过、ok=true（#4332）", async () => {
-    process.env.COMFYAPP_TASKKILL = process.execPath;
+    process.env["COMFYAPP_TASKKILL"] = process.execPath;
     const result = await killProcessTreeWith({ pid: 4321 }, { windows: true });
     expect(result.via).toContain("/PID 4321 /T /F");
     expect(result.via).toContain("探活通过");
@@ -257,7 +257,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
   });
 
   it("命令起不来 + 目标已不在：如实记因、不抛错（回收目标已达成）", async () => {
-    process.env.COMFYAPP_TASKKILL = join(tempDir(), "not-a-taskkill");
+    process.env["COMFYAPP_TASKKILL"] = join(tempDir(), "not-a-taskkill");
     const result = await killProcessTreeWith({ pid: 4321, wait: true }, { windows: true });
     expect(result.via).toContain("not-a-taskkill /PID 4321 /T /F");
     expect(result.via).toContain("taskkill 起不来");
@@ -268,7 +268,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
     const pid = spawnSleeper();
     expect(pid).toBeGreaterThan(0);
     try {
-      process.env.COMFYAPP_TASKKILL = join(tempDir(), "not-a-taskkill");
+      process.env["COMFYAPP_TASKKILL"] = join(tempDir(), "not-a-taskkill");
       const result = await killProcessTreeWith(
         { pid, wait: true, verifyBudgetMs: 300 },
         { windows: true },
@@ -291,7 +291,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
     try {
       /* 假 taskkill「成功退出」但根本没杀目标：结果只能由探活判定。 */
       const { exe } = fakeTaskkill(tempDir());
-      process.env.COMFYAPP_TASKKILL = exe;
+      process.env["COMFYAPP_TASKKILL"] = exe;
       const result = await killProcessTreeWith({ pid, verifyBudgetMs: 300 }, { windows: true });
       expect(result.ok).toBe(false);
       expect(result.via).toContain("仍存活");
@@ -310,7 +310,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
     try {
       process.kill(pid, "SIGKILL");
       /* 假 taskkill（node 自己）必然非 0 退出 —— 但结果由探活说了算。 */
-      process.env.COMFYAPP_TASKKILL = process.execPath;
+      process.env["COMFYAPP_TASKKILL"] = process.execPath;
       const result = await killProcessTreeWith({ pid, verifyBudgetMs: 300 }, { windows: true });
       expect(result.ok).toBe(true);
       expect(result.via).toContain("探活通过");
@@ -338,7 +338,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
       const exe = join(dir, "taskkill.cmd");
       /* 故意**不** chmod：让它存在但不可执行。 */
       writeFileSync(exe, "@echo off\r\nexit /b 0\r\n");
-      process.env.COMFYAPP_TASKKILL = exe;
+      process.env["COMFYAPP_TASKKILL"] = exe;
       const result = await killProcessTreeWith(
         { pid, wait: true, verifyBudgetMs: 300 },
         { windows: true },

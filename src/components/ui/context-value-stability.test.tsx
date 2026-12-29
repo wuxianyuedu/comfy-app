@@ -49,7 +49,7 @@ const TogglePair = ({ spacing }: { spacing: number }) => {
 
 function toggleSpacing(container: HTMLElement): string | null {
   return (
-    container.querySelector<HTMLElement>('[data-slot="toggle-group"]')?.dataset.spacing ?? null
+    container.querySelector<HTMLElement>('[data-slot="toggle-group"]')?.dataset["spacing"] ?? null
   );
 }
 

@@ -187,8 +187,8 @@ export function osRelease({ exists = existsSync, readFile = (p) => readFileSync(
   }
   try {
     const text = readFile(file);
-    const pretty = /^PRETTY_NAME="?(?<pretty>[^"\n]+)"?/m.exec(text)?.groups?.pretty;
-    const version = /^VERSION_ID="?(?<version>[^"\n]+)"?/m.exec(text)?.groups?.version;
+    const pretty = /^PRETTY_NAME="?(?<pretty>[^"\n]+)"?/m.exec(text)?.groups?.["pretty"];
+    const version = /^VERSION_ID="?(?<version>[^"\n]+)"?/m.exec(text)?.groups?.["version"];
     const name = pretty ?? (version ? `Linux ${version}` : "Linux（发行版名读不出）");
     return `${name} / ${process.platform} ${process.arch}`;
   } catch (error) {

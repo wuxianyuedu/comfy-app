@@ -39,8 +39,10 @@ import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
 import { registerWorkshopRunTool } from "./workshop-run-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
+import { registerWorkshopPatchTools } from "./workshop-patch-tools";
 import { registerReviewTools } from "./workshop-review-tools";
 import { registerCatalogTools } from "./workshop-catalog-tools";
+import { registerDiscoveryTools } from "./workshop-discovery-tools";
 import { registerAudioTools } from "./workshop-audio-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import type { CodeFilmExecutor } from "./codefilm-executor";
@@ -209,8 +211,9 @@ function registerWriteContentTools(
     {
       title: "写入角色卡",
       description:
-        "整幅覆盖该会话的角色卡与既有评审（被省略的角色卡会从会话中移除，原内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。" +
-        '每项 id 可省略：省略 = 服务端分配唯一 char_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；给已有 id = 覆盖该角色。最小可用示例：{"sessionId":"<id>","characters":[{"name":"炼","appearance":"黑发少年","costume":"黑色风衣"}]}。',
+        "整幅覆盖该会话的角色卡列表：被省略的角色卡会从角色卡列表中移除（原创作内容不保留），并自动重算 positive/negative 提示词；不删除绑定项目与磁盘产物。" +
+        "写面剥离服务端产出字段：portraitUrl / performanceUrl / threeViewUrl / review / rev 等不可写，给已有 id = 覆盖该角色时会按旧数组回填其定妆照 / 表演参考 / 三视图 / 评审 / 裁决（不会抹掉）；portraits 可显式写入候选参考图数组，省略时同样保留旧值；省略 id = 服务端分配唯一 char_ 前缀 id。重复角色 id 写入前校验拒绝（VALIDATION）。" +
+        '每项 id 可省略（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；只想改单个角色请用 workshop_patch_character。最小可用示例：{"sessionId":"<id>","characters":[{"name":"炼","appearance":"黑发少年","costume":"黑色风衣"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -257,9 +260,12 @@ function registerStoryboardWriteTool(
     {
       title: "写入分镜",
       description:
-        "整幅覆盖现有分镜与评审（被省略的镜头、既有图片/视频引用与评审不再保留），不删除绑定项目与磁盘产物；prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
-        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。回包 quality: { blocking, warnings } 给出与自主 run 同一口径的分镜质量判据（重复 id / 重复 index / 悬空角色或场景 / 全部镜头无角色 / 总时长为 0 等）及字段不自洽提示；不阻断写入。" +
-        '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
+        "整幅覆盖现有分镜列表：被省略的镜头会从分镜列表中移除（原创作内容不保留），不删除绑定项目与磁盘产物；同 id 既有镜头按旧数组回填图片 / 视频片段 / 评审 / 审批 / 重试账 / 任务号（不会抹掉）。" +
+        "写面只接受创作字段，服务端产出字段（status / taskId / imageUrl / audioUrl / approved / review / videoQC / previewUrl / clipStatus / clipUrl / videoVia / lipSyncNotice / reworkHistory / clipTaskId 等）不可写。" +
+        "prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
+        "写入前校验重复 id / 重复 index / 悬空 characterIds 或 sceneId，不通过回 VALIDATION 错误且不写入；其余质量判据与字段不自洽提示随回包 quality: { blocking, warnings } 返回（不阻断写入）。" +
+        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
+        '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。只想改单个镜头请用 workshop_patch_shot。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -321,7 +327,9 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
           .string()
           .nullable()
           .optional()
-          .describe("可选：直接把会话项目挂到这一集（episode.id），成片随项目归到集"),
+          .describe(
+            "可选：直接把会话项目挂到这一集（episodeId 取自 workshop_list_episodes 返回条目的 id），成片随项目归到集",
+          ),
         userId: z
           .string()
           .nullable()
@@ -332,7 +340,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
           .nullable()
           .optional()
           .describe(
-            "可选：绑定界面侧既有项目（proj_*，来自界面项目列表）。缺省新建一个项目；" +
+            "可选：绑定界面侧既有项目（proj_*，来自 workshop_list_sessions / workshop_create_session 返回的 projectId）。缺省新建一个项目；" +
               "绑定后人与 AI 读写同一份 production（界面刷新即见 AI 的写入）",
           ),
       },
@@ -416,8 +424,10 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   registerWorkshopRunToNextStopTool(server, orchestrator, media);
   registerWorkshopRunTool(server, orchestrator, media);
   registerStoryboardWriteTool(server, json, schemaGuard);
+  registerWorkshopPatchTools(server, json, schemaGuard);
   registerDefaultTools(server, media, codefilm, json);
   registerReviewTools(server, media);
+  registerDiscoveryTools(server, media);
   registerCatalogTools(server, media);
   return server;
 }

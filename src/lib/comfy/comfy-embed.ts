@@ -73,7 +73,7 @@ export function frameAncestorsAllows(csp: string | null, hostOrigin: string): bo
   if (!directive) {
     return null;
   }
-  const sources = (directive.groups?.sources ?? "").trim().split(/\s+/).filter(Boolean);
+  const sources = (directive.groups?.["sources"] ?? "").trim().split(/\s+/).filter(Boolean);
   if (sources.length === 0) {
     return null;
   }

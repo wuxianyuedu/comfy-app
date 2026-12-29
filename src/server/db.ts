@@ -78,11 +78,11 @@ setJsonColumnRowValidator(createJsonColumnRowValidator());
  * PRAGMA gate so every query is timed. The logger is best-effort (dev on by
  * default, production off unless COMFYAPP_DB_SLOW_QUERY=1) and never throws. */
 const slowQueryEnabled = resolveDbSlowQueryEnabled({
-  collectFlag: process.env.COMFYAPP_DB_SLOW_QUERY,
+  collectFlag: process.env["COMFYAPP_DB_SLOW_QUERY"],
   nodeEnv: env.NODE_ENV,
 });
 const slowQueryThresholdMs = resolveSlowQueryThreshold({
-  slowQueryMs: process.env.COMFYAPP_DB_SLOW_QUERY_MS,
+  slowQueryMs: process.env["COMFYAPP_DB_SLOW_QUERY_MS"],
 });
 const emitSlowQuery = createDbSlowQueryLogger({
   thresholdMs: slowQueryThresholdMs,

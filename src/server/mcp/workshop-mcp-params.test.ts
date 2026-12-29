@@ -69,6 +69,37 @@ describe("工坊 MCP 参数边界", () => {
     expect(JSON.stringify(shots)).not.toContain("hyper");
   });
 
+  it("set_storyboard 剥离服务端状态与产出字段，新镜头补 status:idle", async () => {
+    resetCalls();
+    const result = await client.callTool({
+      name: "workshop_set_storyboard",
+      arguments: {
+        ...SESSION,
+        shots: [
+          {
+            id: "s1",
+            index: 1,
+            description: "新描述",
+            status: "approved",
+            imageUrl: "/api/generated/fake.png",
+            clipUrl: "/api/generated/fake.mp4",
+            review: { verdict: "pass" },
+            approved: true,
+          },
+        ],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const shots = isUnknownArray(seen.shots) ? seen.shots.filter(isPlainRecord) : [];
+    expect(shots).toHaveLength(1);
+    expect(shots[0]?.status).toBe("idle");
+    expect(shots[0]?.description).toBe("新描述");
+    expect(shots[0]?.imageUrl).toBeUndefined();
+    expect(shots[0]?.clipUrl).toBeUndefined();
+    expect(shots[0]?.review).toBeUndefined();
+    expect(shots[0]?.approved).toBeUndefined();
+  });
+
   it("generate_image 的尺寸两种表达都归一成同一个 SizeSpec，一个都不给时传 undefined", async () => {
     resetCalls();
     await client.callTool({

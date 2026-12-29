@@ -44,12 +44,12 @@ export function lipSyncCoverageOf(shots: ReadonlyArray<{ params: unknown }>): Li
     if (rec === null) {
       continue;
     }
-    const dialogue = typeof rec.dialogue === "string" ? rec.dialogue.trim() : "";
+    const dialogue = typeof rec["dialogue"] === "string" ? rec["dialogue"].trim() : "";
     if (dialogue === "") {
       continue;
     }
     dialogueShots += 1;
-    if (rec.videoVia === "lipSync") {
+    if (rec["videoVia"] === "lipSync") {
       coveredShots += 1;
     }
   }

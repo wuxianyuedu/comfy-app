@@ -45,7 +45,7 @@ beforeEach(() => {
   writeCookieItem("sidebar_state", "", 0);
   window.matchMedia = (query: string): MediaQueryList => ({
     get matches() {
-      const max = /max-width:\s*(?<maxWidth>\d+)px/.exec(query)?.groups?.maxWidth;
+      const max = /max-width:\s*(?<maxWidth>\d+)px/.exec(query)?.groups?.["maxWidth"];
       return max === undefined ? false : window.innerWidth <= Number(max);
     },
     media: query,

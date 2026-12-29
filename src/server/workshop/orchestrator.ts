@@ -3,7 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
+import { advancePipelineStage } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -22,7 +22,7 @@ import {
   type RunStartInput,
 } from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async/async-action";
-import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
+import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
 import {
   buildExtractShotsMessages,
   buildShotsFromEntries,
@@ -41,7 +41,6 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
-  rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
@@ -298,88 +297,49 @@ export async function setIdea(id: string, idea: string) {
 
 // ── 阶段 1：脚本 ───────────────────────────────────────────────
 
+// oxfmt-ignore
 async function generateScriptImpl(id: string, force = false) {
   const { state, baseline } = await load(id);
-  if (!state.idea.trim()) {
-    throw new Error("请先设置 idea（灵感 / 梗概）再生成脚本");
-  }
-  /* 幂等闸：已有剧本时，重试 / 二次指令不再重跑 LLM（重复
-   * token 消耗 + 整幅覆盖）；显式 force 才重新生成。 */
-  if (
-    !force &&
-    state.meta.scriptMarkdown !== undefined &&
-    state.meta.scriptMarkdown.trim() !== ""
-  ) {
-    return {
-      script: state.meta.scriptMarkdown,
-      sceneCount: state.scenes.length,
-      scenes: state.scenes,
-      skipped: true,
-    };
+  if (!force && state.meta.scriptMarkdown !== undefined && state.meta.scriptMarkdown.trim() !== "") {
+    return { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true };
   }
   const cfg = await getWorkshopLLMConfig();
   const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
-  const scenes = parseIdeaToScenes(script, {
-    title: state.meta.title,
-    type: state.meta.type,
-    tone: state.meta.tone,
-    logline: state.meta.logline,
-  });
+  const parsed = parseIdeaToScenesDetailed(script, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
   state.meta = { ...state.meta, scriptMarkdown: script };
-  state.scenes = scenes;
+  state.scenes = parsed.scenes;
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
-  return { script, sceneCount: scenes.length, scenes };
+  return { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings };
 }
-
+// oxfmt-ignore
 export async function generateScript(id: string, force = false) {
-  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () =>
-    sessionMutationMutex.run(id, () => generateScriptImpl(id, force)),
-  );
+  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () => sessionMutationMutex.run(id, () => generateScriptImpl(id, force)));
 }
 
+// oxfmt-ignore
 async function setScriptImpl(id: string, markdown: string, parse = true) {
   const { state, baseline } = await load(id);
   state.meta = { ...state.meta, scriptMarkdown: markdown };
+  let parseWarnings: Array<string> = [];
   if (parse) {
-    state.scenes = parseIdeaToScenes(markdown, {
-      title: state.meta.title,
-      type: state.meta.type,
-      tone: state.meta.tone,
-      logline: state.meta.logline,
-    });
+    const parsed = parseIdeaToScenesDetailed(markdown, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
+    state.scenes = parsed.scenes;
+    parseWarnings = parsed.parseWarnings;
   }
   state.stage = advancePipelineStage(state.stage, "script");
   await repo.updateState(id, state, baseline);
-  return {
-    scriptLength: markdown.length,
-    sceneCount: state.scenes.length,
-    scenes: state.scenes,
-  };
+  return { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) };
 }
-
 export async function setScript(id: string, markdown: string, parse = true) {
   return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
-
 export async function extractCharacters(id: string, force = false) {
   return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
     sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
   );
-}
-
-async function setCharactersImpl(id: string, characters: Array<Character>) {
-  const { state, baseline } = await load(id);
-  state.characters = rebuildCharacterPrompts(characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return state.characters;
-}
-
-export async function setCharacters(id: string, characters: Array<Character>) {
-  return sessionMutationMutex.run(id, () => setCharactersImpl(id, characters));
 }
 
 // ── 阶段 3：分镜 ───────────────────────────────────────────────
@@ -425,18 +385,6 @@ export async function buildStoryboard(id: string, force = false) {
   );
 }
 
-async function setStoryboardImpl(id: string, shots: Array<Shot>) {
-  const { state, baseline } = await load(id);
-  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return state.shots;
-}
-
-export async function setStoryboard(id: string, shots: Array<Shot>) {
-  return sessionMutationMutex.run(id, () => setStoryboardImpl(id, shots));
-}
-
 export type { WorkshopSessionState };
 
 /* 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
@@ -444,3 +392,4 @@ export type { WorkshopSessionState };
 export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
+export * from "./orchestrator-write";

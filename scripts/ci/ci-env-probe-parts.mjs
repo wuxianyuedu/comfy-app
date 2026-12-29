@@ -33,7 +33,7 @@ export function stageBlockIn(text, name) {
   for (let i = 0; i < lines.length; i += 1) {
     const raw = lines[i] ?? "";
     const item = live.exec(raw);
-    if (item?.groups?.name === name) {
+    if (item?.groups?.["name"] === name) {
       start = i;
       break;
     }
@@ -41,7 +41,7 @@ export function stageBlockIn(text, name) {
   if (start < 0) {
     for (let i = 0; i < lines.length; i += 1) {
       const item = commented.exec(lines[i] ?? "");
-      if (item?.groups?.name === name) {
+      if (item?.groups?.["name"] === name) {
         start = i;
         strip = (l) => l.replace(/^#\s?/, "");
         break;

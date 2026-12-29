@@ -37,10 +37,10 @@ function isIOEntry(value: unknown): value is WorkflowIOMap[string] {
   }
   const rec = value;
   return (
-    typeof rec.nodeId === "string" &&
-    typeof rec.name === "string" &&
-    (rec.direction === "input" || rec.direction === "output") &&
-    typeof rec.kind === "string"
+    typeof rec["nodeId"] === "string" &&
+    typeof rec["name"] === "string" &&
+    (rec["direction"] === "input" || rec["direction"] === "output") &&
+    typeof rec["kind"] === "string"
   );
 }
 
