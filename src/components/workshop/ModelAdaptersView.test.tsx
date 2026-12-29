@@ -55,6 +55,7 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     adaptersError: null,
     adaptersLoading: false,
     addMode: vi.fn(),
+    cachedDirtyModels: vi.fn(() => []),
     cancelPending: vi.fn(),
     candidates: [
       { baseUrl: "https://a/v1", kind: "image", name: "agnes-image" },
@@ -65,6 +66,7 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     discardPending: vi.fn(),
     draft: [],
     error: null,
+    invalidateAdapters: vi.fn(() => Promise.resolve()),
     loading: false,
     message: null,
     modeContracts: stubModeContracts(),
@@ -481,5 +483,26 @@ describe("#5763 契约覆盖与必填校验", () => {
     expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /文生图/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
+});
+
+describe("复制到其他模型：使用当前草稿提示与目标缓存失效", () => {
+  it("跨模型复制后调用失效回调，并提示未保存改动与目标草稿覆盖风险", async () => {
+    const user = userEvent.setup();
+    const invalidateAdapters = vi.fn(() => Promise.resolve());
+    current = baseController({
+      cachedDirtyModels: vi.fn(() => ["nova-image"]),
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+      invalidateAdapters,
+    });
+    render(<ModelAdaptersView />);
+    await user.click(screen.getByRole("button", { name: "复制到…" }));
+    expect(screen.getByText(/跨模型复制会把这些改动一并写入目标模型/)).toBeInTheDocument();
+    expect(screen.getByText(/以下目标模型.*nova-image/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("nova-image"));
+    await user.click(screen.getByRole("button", { name: "确认复制" }));
+    await expect.poll(() => invalidateAdapters.mock.calls.length).toBe(1);
+    expect(invalidateAdapters).toHaveBeenCalledWith(["nova-image"]);
   });
 });

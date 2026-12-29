@@ -331,3 +331,30 @@ describe("useModelAdapters：切模型加载期间不按空数组播种", () => 
     });
   });
 });
+
+describe("useModelAdapters：复制到其他模型后清理目标缓存并失效查询", () => {
+  it("失效目标模型详情与概览查询，并清掉本页缓存里的目标草稿 / 基线", async () => {
+    adaptersByName["agnes-image"] = { endpointPath: "", adapters: [] };
+    const { result, invalidateSpy } = renderAdapters();
+    await expect.poll(() => result.current.candidates).toHaveLength(2);
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    await expect.poll(() => result.current.selectedModel).toBe("agnes-image");
+    act(() => {
+      result.current.addMode("T2I");
+    });
+    expect(result.current.cachedDirtyModels(["agnes-image"])).toEqual(["agnes-image"]);
+
+    await act(async () => {
+      await result.current.invalidateAdapters(["agnes-image"]);
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["llm", "workshopAdaptersGet", "agnes-image"],
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["llm", "workshopAdaptersSummary"],
+    });
+    expect(result.current.cachedDirtyModels(["agnes-image"])).toEqual([]);
+  });
+});
