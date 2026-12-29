@@ -6,6 +6,8 @@ import { logger } from "~/lib/core/logger";
 import { completeLLM, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
+import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
+import type { Scene } from "~/lib/workshop/types";
 import {
   appendRunStep,
   scriptDigestOf,
@@ -34,7 +36,7 @@ import type { Production } from "~/server/db/schema";
 
 import { projectMeta, type ExecResult } from "./run-engine-execs-shared";
 import { resolveRunStagePolicy, skillPromptBlock } from "./run-skill-policy";
-import { draftStoryboardFromScript } from "./run-storyboard-draft";
+import { draftStoryboardFromScript, resolveStoryboardScenes } from "./run-storyboard-draft";
 
 export async function execScript(
   userId: string,
@@ -51,12 +53,13 @@ export async function execScript(
   }
   /* 慢 IO 在锁外；写回内容列在 per-project 锁内串行化（ISSUE #3850），避免与
    * 其他写者（工坊保存/评审/人工裁决/生图回写等）并发覆盖整列。 */
+  const parsedScenes = parseIdeaToScenesDetailed(md, projectMeta(row)).scenes;
   await withProductionContentLock(projectId, async () => {
     await writeAiContentPatch({
       userId,
       projectId,
       run,
-      patch: { scriptMarkdown: md },
+      patch: { scriptMarkdown: md, scenes: parsedScenes },
       reason: "run.generate_script：AI 生成剧本",
     });
   });
@@ -154,6 +157,7 @@ async function applyStoryboardQualityReplan(args: {
   projectId: string;
   row: Production;
   run: ProductionRun;
+  scenes: Array<Scene>;
   targetDurationSec: number | null;
 }): Promise<{ draft: StoryboardDraft; replanNote: string }> {
   let draft = await args.buildDraft();
@@ -164,7 +168,7 @@ async function applyStoryboardQualityReplan(args: {
   const repairIssues = repairableStoryboardIssues(
     storyboardQualityOf({
       characters: args.row.characters,
-      scenes: args.row.scenes,
+      scenes: args.scenes,
       shots: draft.shots,
       targetDurationSec: args.targetDurationSec,
     }),
@@ -186,7 +190,7 @@ async function applyStoryboardQualityReplan(args: {
   const blocking = repairableStoryboardIssues(
     storyboardQualityOf({
       characters: args.row.characters,
-      scenes: args.row.scenes,
+      scenes: args.scenes,
       shots: draft.shots,
       targetDurationSec: args.targetDurationSec,
     }),
@@ -233,6 +237,8 @@ export async function execStoryboard(
   const knownNames = characters
     .filter((c) => typeof c.name === "string" && c.name !== "")
     .map((c) => String(c.name));
+  const resolvedScenes = resolveStoryboardScenes(row);
+  const scenes = resolvedScenes.scenes;
   const buildDraft = (revisionNotes: Array<string> = []) =>
     draftStoryboardFromScript({
       cfg,
@@ -242,6 +248,7 @@ export async function execStoryboard(
       revisionNotes,
       row,
       run,
+      scenes,
       skillName: policy.skillName,
       skillStyle: skillStyle ?? undefined,
       stylePrompt: policy.promptFragment,
@@ -252,6 +259,7 @@ export async function execStoryboard(
     projectId,
     row,
     run,
+    scenes,
     targetDurationSec,
   });
   const { planNotice, shots } = draft;
@@ -269,7 +277,10 @@ export async function execStoryboard(
       userId,
       projectId,
       run,
-      patch: { shots },
+      patch: {
+        shots,
+        ...(resolvedScenes.derived ? { scenes } : {}),
+      },
       reason: "run.plan_storyboard：AI 规划分镜",
     });
   });
