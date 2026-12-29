@@ -147,6 +147,64 @@ describe("工作流库网格视图", () => {
     expect(await screen.findByText(/对外参数未配置/)).toBeInTheDocument();
   });
 
+  it("卡片的就绪徽标与列表行同口径：对外参数已配置但没挂模型标签仍是「！」", async () => {
+    renderGrid({
+      workflows: [
+        row({
+          defaultMode: "T2I",
+          modelTags: [],
+          name: "image_z_image_int8_t2i",
+          paramMap: {
+            source: {
+              "mode:T2I": {
+                "size-height": "3::height",
+                "size-width": "3::width",
+                negative: "2::text",
+                prompt: "1::text",
+              },
+            },
+          },
+          workflowIO: {
+            "1::text": {
+              direction: "input",
+              kind: "widget",
+              name: "text",
+              nodeId: "1",
+              type: "STRING",
+            },
+            "2::text": {
+              direction: "input",
+              kind: "widget",
+              name: "negative",
+              nodeId: "2",
+              type: "STRING",
+            },
+            "3::height": {
+              direction: "input",
+              kind: "widget",
+              name: "height",
+              nodeId: "3",
+              type: "INT",
+            },
+            "3::width": {
+              direction: "input",
+              kind: "widget",
+              name: "width",
+              nodeId: "3",
+              type: "INT",
+            },
+          },
+        }),
+      ],
+    });
+
+    expect(screen.queryByText("✓")).toBeNull();
+    const mark = screen.getByText("！");
+    const user = userEvent.setup();
+    await user.hover(mark);
+    expect(await screen.findByText(/模型未配置/)).toBeInTheDocument();
+  });
+
   it("卡片有收藏 / 置顶按钮：点它们改状态但不打开详情", () => {
     const onSelect = vi.fn();
     renderGrid({ onSelect, workflows: [row()] });

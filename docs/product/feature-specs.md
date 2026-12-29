@@ -625,8 +625,13 @@
   模型筛选激活时，待载入区块整块隐藏**（`filterPending`），列表与页签计数同一套约定。
   `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
   全勾 = 该维不筛（等价旧「全部」）。
+- 列表行就绪标记：绿 ✓ = **对外参数已配置**且**模型已配置**（已挂模型标签）两条件同时成立
+  （`workflowListReadiness`）；缺模型时回落黄 ！，悬停提示写明「模型未配置：未挂模型标签，
+  先在详情里挂一个模型标签」，两类都缺时一并列出；`usable` 为假仍是「无可执行内容」分支。
+- 树分组标题：模式值为空（`taskType` 空 / 只有空白）的分组显示「未配置模式」（按来源 / 按用途
+  两种布局同源，列表头用途分堆同一句文案），不再出现空标题的分组行。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/local-workflows.ts`
+  `src/lib/workflow/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
 
 #### FR-WF-02 三条导入路径
 

@@ -10,6 +10,7 @@ import {
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
+import { workflowListReadiness } from "./workflow-list-readiness";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
 import { WorkflowRowControls, WorkflowRowStatusBadges } from "./WorkflowRowParts";
 
@@ -70,6 +71,9 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
+  /* 绿 ✓ 要两个条件同时成立：对外参数配好了**且**模型挂上了。
+   * 只判前者会让没挂模型的行也打对号，看起来可以直接用。 */
+  const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
   /* 分组标题已经说过的维度，行内不再重复：
    * - 按来源：一级=来源、二级=用途，两枚都已在标题里 → 都不显；
    * - 按用途：一级=用途 → 类型徽标不显，来源徽标仍有信息量 → 留；
@@ -133,8 +137,8 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
           )}
           <WorkflowRowStatusBadges
             canResync={canResync}
-            encapsulation={encapsulation}
             missing={missing}
+            readiness={readiness}
             usable={usable}
           />
           {!hideSourceTag && <SourceTag source={workflow.source} />}
