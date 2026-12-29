@@ -751,5 +751,8 @@ describe("详情头部：测试入口（#6358）", () => {
     const src = readFileSync(path.resolve(__dirname, "WorkflowLibraryDetailView.tsx"), "utf8");
     expect(src).toContain("requestModelTestOpen(workflow.id");
     expect(src).toContain("onTest={testTarget}");
+    /* 本地就判得出的两条原因先拦在详情侧（不跳转、就地提示）—— 判据与文案
+     * 共用工坊那份纯函数，行为面见 WorkflowLibraryDetailView.test.tsx。 */
+    expect(src).toContain("modelTestPrecheckForWorkflow(");
   });
 });
