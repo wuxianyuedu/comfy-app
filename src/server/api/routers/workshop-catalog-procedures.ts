@@ -4,9 +4,30 @@ import { z } from "zod";
 
 import { authedProcedure } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
+import { WORKFLOW_CATALOG_KINDS } from "~/lib/workflow/workflow-catalog";
 
 /** 工坊目录过程（系列 / 集 / 系列资产 / 资产库），拆出以守住单文件 400 行硬闸。 */
 export const workshopCatalogProcedures = {
+  listWorkflows: authedProcedure
+    .input(
+      z.object({
+        kind: z.enum(WORKFLOW_CATALOG_KINDS),
+        sessionId: z.string().min(1).optional(),
+      }),
+    )
+    .query(async ({ input }) => createAppMediaExecutor().listWorkflows(input)),
+
+  listSkills: authedProcedure
+    .input(
+      z
+        .object({
+          category: z.string().optional(),
+          q: z.string().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ input }) => createAppMediaExecutor().listSkills(input ?? {})),
+
   listSeries: authedProcedure
     .input(z.object({ sessionId: z.string().min(1).optional() }).optional())
     .query(async ({ input }) => createAppMediaExecutor().listSeries(input ?? {})),

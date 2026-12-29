@@ -21,9 +21,16 @@ const mocks = vi.hoisted(() => {
   };
   const asset = { list: vi.fn(), createFromTask: vi.fn() };
   const ctxs: Array<{ user?: { id?: string } }> = [];
+  const lookup = {
+    listWorkflowCatalogForUser: vi.fn<() => Promise<unknown>>(() =>
+      Promise.resolve({ kind: "image", workflows: [] }),
+    ),
+    listSkillCatalog: vi.fn<() => Promise<unknown>>(() => Promise.resolve({ skills: [] })),
+  };
   return {
     series,
     asset,
+    lookup,
     ctxs,
     createCallerFactory: vi.fn(() => (ctx: { user?: { id?: string } }) => {
       ctxs.push(ctx);
@@ -44,6 +51,10 @@ vi.mock("~/server/api/trpc", () => ({
   createCallerFactory: mocks.createCallerFactory,
 }));
 vi.mock("~/server/workshop/repository", () => ({ getSession: mocks.getSession }));
+vi.mock("./workshop-catalog-lookup", () => ({
+  listSkillCatalog: mocks.lookup.listSkillCatalog,
+  listWorkflowCatalogForUser: mocks.lookup.listWorkflowCatalogForUser,
+}));
 vi.mock("~/lib/core/repository-production", () => ({
   productionRepository: { getByProjectId: mocks.getByProjectId },
 }));
@@ -266,6 +277,40 @@ describe("workshop catalog executor · link / unlink / promote", () => {
     await expect(methods.promoteCharacterToSeries({ sessionId: "x" })).rejects.toThrow(
       "未绑定应用项目",
     );
+  });
+});
+
+describe("workshop catalog executor · workflow / skill directories", () => {
+  it("listWorkflows 按会话归属解析用户后查询工作流目录", async () => {
+    mocks.lookup.listWorkflowCatalogForUser.mockResolvedValueOnce({
+      kind: "image",
+      workflows: [{ id: "wf-1", name: "图类", referenceSlots: 1 }],
+    });
+    await expect(
+      methods.listWorkflows({ kind: "image", sessionId: "sess-1" }),
+    ).resolves.toMatchObject({ kind: "image", workflows: [{ id: "wf-1" }] });
+    expect(mocks.lookup.listWorkflowCatalogForUser).toHaveBeenCalledWith(owner, "image");
+  });
+
+  it("listWorkflows 透传未绑定项目 / 会话缺失错误", async () => {
+    mocks.getSession.mockResolvedValueOnce(null);
+    await expect(methods.listWorkflows({ kind: "video", sessionId: "bad" })).rejects.toThrow(
+      "工坊会话不存在",
+    );
+    mocks.getSession.mockResolvedValueOnce(stateWith({ projectId: null }));
+    await expect(methods.listWorkflows({ kind: "video", sessionId: "s" })).rejects.toThrow(
+      "未绑定应用项目",
+    );
+  });
+
+  it("listSkills 透传筛选条件并返回技能目录", async () => {
+    mocks.lookup.listSkillCatalog.mockResolvedValueOnce({
+      skills: [{ slug: "anime", name: "动漫" }],
+    });
+    await expect(methods.listSkills({ category: "style", q: "动" })).resolves.toMatchObject({
+      skills: [{ slug: "anime" }],
+    });
+    expect(mocks.lookup.listSkillCatalog).toHaveBeenCalledWith({ category: "style", q: "动" });
   });
 });
 

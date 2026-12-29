@@ -42,6 +42,7 @@ import { registerGetSessionTool } from "./workshop-session-tool";
 import { registerWorkshopPatchTools } from "./workshop-patch-tools";
 import { registerReviewTools } from "./workshop-review-tools";
 import { registerCatalogTools } from "./workshop-catalog-tools";
+import { registerDiscoveryTools } from "./workshop-discovery-tools";
 import { registerAudioTools } from "./workshop-audio-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import type { CodeFilmExecutor } from "./codefilm-executor";
@@ -326,7 +327,9 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
           .string()
           .nullable()
           .optional()
-          .describe("可选：直接把会话项目挂到这一集（episode.id），成片随项目归到集"),
+          .describe(
+            "可选：直接把会话项目挂到这一集（episodeId 取自 workshop_list_episodes 返回条目的 id），成片随项目归到集",
+          ),
         userId: z
           .string()
           .nullable()
@@ -337,7 +340,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
           .nullable()
           .optional()
           .describe(
-            "可选：绑定界面侧既有项目（proj_*，来自界面项目列表）。缺省新建一个项目；" +
+            "可选：绑定界面侧既有项目（proj_*，来自 workshop_list_sessions / workshop_create_session 返回的 projectId）。缺省新建一个项目；" +
               "绑定后人与 AI 读写同一份 production（界面刷新即见 AI 的写入）",
           ),
       },
@@ -424,6 +427,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   registerWorkshopPatchTools(server, json, schemaGuard);
   registerDefaultTools(server, media, codefilm, json);
   registerReviewTools(server, media);
+  registerDiscoveryTools(server, media);
   registerCatalogTools(server, media);
   return server;
 }

@@ -30,6 +30,8 @@ import type {
   ListEpisodesInput,
   ListSeriesAssetsInput,
   ListSeriesInput,
+  ListSkillsInput,
+  ListWorkflowsInput,
   PromoteCharacterToSeriesInput,
   AutoselectShotInput,
   ComposeInput,
@@ -52,7 +54,9 @@ import type {
   UploadShotAudioInput,
   UploadShotAudioResult,
   WorkshopMediaExecutor,
+  WorkshopSkillCatalog,
   WorkshopVoiceCatalog,
+  WorkshopWorkflowCatalog,
 } from "~/server/mcp/media-executor";
 
 function unwrap<T>(payload: unknown): T {
@@ -163,6 +167,12 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     },
     async listVoices(input: { sessionId: string }): Promise<WorkshopVoiceCatalog> {
       return get(baseUrl, "/api/trpc/workshop.listVoices", input);
+    },
+    async listWorkflows(input: ListWorkflowsInput): Promise<WorkshopWorkflowCatalog> {
+      return get(baseUrl, "/api/trpc/workshop.listWorkflows", input);
+    },
+    async listSkills(input: ListSkillsInput = {}): Promise<WorkshopSkillCatalog> {
+      return get(baseUrl, "/api/trpc/workshop.listSkills", input);
     },
     async synthesizeShotAudio(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult> {
       return post(baseUrl, "/api/trpc/workshop.synthesizeShotAudio", input);
