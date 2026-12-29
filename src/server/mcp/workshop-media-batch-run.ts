@@ -1,4 +1,5 @@
 /* sequential-await: 任务轮询必须逐轮等状态读数，同一轮内已用 Promise.all 并行 */
+import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import * as orchestrator from "~/server/workshop/orchestrator";
@@ -235,6 +236,18 @@ export async function runImageBatch(
   return { ok, failed, total: ok.length + failed.length };
 }
 
+function videoSubmitErrorOf(result: unknown): string | undefined {
+  const record = asRecord(result);
+  if (!record) {
+    return undefined;
+  }
+  if (record.status === "failed" || typeof record.error === "string") {
+    const error = record.error;
+    return typeof error === "string" && error !== "" ? error : "视频提交失败";
+  }
+  return undefined;
+}
+
 async function submitVideoOne(
   media: WorkshopMediaExecutor | undefined,
   args: VideoBatchArgs,
@@ -253,16 +266,21 @@ async function submitVideoOne(
       fps: args.fps,
       force,
     });
-    return result.status === "failed"
-      ? { error: result.error ?? "视频提交失败" }
-      : {
-          record: {
-            ...result,
-            ...(result.taskId !== undefined && result.pollWith === undefined
-              ? { pollWith: "workshop_poll_video" }
-              : {}),
-          },
-        };
+    const error =
+      result.status === "failed" || typeof result.error === "string"
+        ? (result.error ?? "视频提交失败")
+        : undefined;
+    if (error !== undefined) {
+      return { error };
+    }
+    return {
+      record: {
+        ...result,
+        ...(result.taskId !== undefined && result.pollWith === undefined
+          ? { pollWith: "workshop_poll_video" }
+          : {}),
+      },
+    };
   }
   const result = await orchestrator.submitVideo(args.sessionId, {
     shotId,
@@ -279,6 +297,10 @@ async function submitVideoOne(
     useLipSync: args.useLipSync,
     force,
   });
+  const error = videoSubmitErrorOf(result);
+  if (error !== undefined) {
+    return { error };
+  }
   return {
     record: {
       ...result,
