@@ -14,8 +14,25 @@ import { simpleKeyHandler, type SimpleKeyEvent } from "~/components/ui/simple-ke
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
+import type { ModeContract } from "~/lib/workshop/model-mode-contract";
+
 import type { ContractModeTreeGroup } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
+import { ModeContractDeleteConfirm } from "./ModeContractDeleteConfirm";
+
+export type PendingModeDelete = {
+  busy: boolean;
+  contracts?: ReadonlyArray<ModeContract>;
+  error: string | null;
+  mode: string | null;
+  onCancel: () => void;
+  onConfirm: (mode: string) => void;
+};
+
+export type ModeTreeDeleteControl = {
+  confirm: PendingModeDelete;
+  onStart: (mode: string) => void;
+};
 
 /** 当前可见的模式行顺序（供方向键 / Home / End 在折叠组之间跳转）。 */
 function visibleModeOrder(): Array<string> {
@@ -34,10 +51,10 @@ function visibleModeOrder(): Array<string> {
 export const ModeContractModeTree = ({
   activeMode,
   categoryExpansion,
+  deleteControl,
   focusableMode,
   groups,
   narrowing,
-  onDelete,
   onSelect,
   onToggleSelected,
   selected,
@@ -47,10 +64,11 @@ export const ModeContractModeTree = ({
 }: {
   activeMode: string | null;
   categoryExpansion: ExpansionSet;
+  /** 删除入口 + 当前待确认模式（确认块就地渲染在那一行正下方）。 */
+  deleteControl?: ModeTreeDeleteControl;
   focusableMode: string | null;
   groups: Array<ContractModeTreeGroup>;
   narrowing: boolean;
-  onDelete?: (mode: string) => void;
   onSelect: (mode: string) => void;
   onToggleSelected: (code: string) => void;
   selected: ReadonlySet<string>;
@@ -122,71 +140,83 @@ export const ModeContractModeTree = ({
                 const used = usage.get(t.code);
                 const useCount = (used?.workflows ?? 0) + (used?.models ?? 0);
                 return (
-                  <div className="flex items-center gap-0.5" key={t.code}>
-                    <Button
-                      aria-checked={active}
-                      className={cn(
-                        "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
-                        active
-                          ? "u-selection text-ink hover:bg-subtle"
-                          : "text-ink-muted hover:text-ink",
-                        selected.has(t.code) && "ring-primary/60 ring-1",
-                      )}
-                      data-mode={t.code}
-                      onClick={(event) => {
-                        if (event.ctrlKey || event.metaKey || event.shiftKey) {
-                          onToggleSelected(t.code);
-                          return;
-                        }
-                        onSelect(t.code);
-                      }}
-                      {...simpleKeyHandler(
-                        ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
-                        (event) => {
-                          handleKeyDown(event, t.code);
-                        },
-                      )}
-                      role="radio"
-                      tabIndex={focusableMode === t.code ? 0 : -1}
-                      variant="ghost"
-                    >
-                      <TruncatedText className="min-w-0 flex-1 truncate text-left">
-                        {t.label}
-                      </TruncatedText>
-                      {customized && (
-                        <span
-                          className={cn(
-                            "text-2xs shrink-0",
-                            active ? "text-primary-strong/70" : "text-ink-fainter",
-                          )}
-                        >
-                          已改
-                        </span>
-                      )}
-                      {unsaved && (
-                        <span className="text-warning-strong text-2xs shrink-0">未保存</span>
-                      )}
-                      {useCount > 0 && (
-                        <span
-                          className="text-ink-muted text-2xs shrink-0 tabular-nums"
-                          data-usage={`${used?.workflows ?? 0} 条工作流 · ${used?.models ?? 0} 个模型`}
-                        >
-                          {useCount}
-                        </span>
-                      )}
-                    </Button>
-                    {onDelete && (
+                  <div className="flex flex-col gap-1" key={t.code}>
+                    <div className="flex items-center gap-0.5">
                       <Button
-                        aria-label={`删除模式 ${t.label}`}
-                        className="text-ink-muted/60 hover:text-danger-strong size-7 shrink-0"
-                        onClick={() => {
-                          onDelete(t.code);
+                        aria-checked={active}
+                        className={cn(
+                          "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+                          active
+                            ? "u-selection text-ink hover:bg-subtle"
+                            : "text-ink-muted hover:text-ink",
+                          selected.has(t.code) && "ring-primary/60 ring-1",
+                        )}
+                        data-mode={t.code}
+                        onClick={(event) => {
+                          if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                            onToggleSelected(t.code);
+                            return;
+                          }
+                          onSelect(t.code);
                         }}
-                        size="icon-sm"
+                        {...simpleKeyHandler(
+                          ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
+                          (event) => {
+                            handleKeyDown(event, t.code);
+                          },
+                        )}
+                        role="radio"
+                        tabIndex={focusableMode === t.code ? 0 : -1}
                         variant="ghost"
                       >
-                        <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+                        <TruncatedText className="min-w-0 flex-1 truncate text-left">
+                          {t.label}
+                        </TruncatedText>
+                        {customized && (
+                          <span
+                            className={cn(
+                              "text-2xs shrink-0",
+                              active ? "text-primary-strong/70" : "text-ink-fainter",
+                            )}
+                          >
+                            已改
+                          </span>
+                        )}
+                        {unsaved && (
+                          <span className="text-warning-strong text-2xs shrink-0">未保存</span>
+                        )}
+                        {useCount > 0 && (
+                          <span
+                            className="text-ink-muted text-2xs shrink-0 tabular-nums"
+                            data-usage={`${used?.workflows ?? 0} 条工作流 · ${used?.models ?? 0} 个模型`}
+                          >
+                            {useCount}
+                          </span>
+                        )}
                       </Button>
+                      {deleteControl && (
+                        <Button
+                          aria-label={`删除模式 ${t.label}`}
+                          className="text-ink-muted/60 hover:text-danger-strong size-7 shrink-0"
+                          onClick={() => {
+                            deleteControl.onStart(t.code);
+                          }}
+                          size="icon-sm"
+                          variant="ghost"
+                        >
+                          <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+                        </Button>
+                      )}
+                    </div>
+                    {deleteControl?.confirm.mode === t.code && (
+                      <ModeContractDeleteConfirm
+                        busy={deleteControl.confirm.busy}
+                        contracts={deleteControl.confirm.contracts}
+                        error={deleteControl.confirm.error}
+                        mode={t.code}
+                        onCancel={deleteControl.confirm.onCancel}
+                        onConfirm={deleteControl.confirm.onConfirm}
+                      />
                     )}
                   </div>
                 );

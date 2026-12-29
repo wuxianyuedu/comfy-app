@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { effectiveModeContract } from "../mode-contract-config";
-import type { ModeContract } from "~/lib/workshop/model-mode-contract";
+import { modeContractSignature, type ModeContract } from "~/lib/workshop/model-mode-contract";
 import { changeSummaryFor, useModeContractHistory } from "./use-mode-contract-history";
 import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import type { useModeContracts } from "./use-mode-contracts";
@@ -25,8 +25,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     setSavedKind("local");
   }, []);
   const queue = useModeContractSaveQueue(registry.save, registry.contracts, markSaved);
-  /* 三个稳定引用：去抖 / 切模式 / 卸载都经它们调最新版本，不必把 registry /
-   * 队列身份排进依赖数组（身份随注册表刷新而变）。 */
+  /* 稳定引用：去抖 / 切模式 / 卸载都经它们调最新版本，避开随注册表变化的身份。 */
   const enqueueRef = useRef(queue.enqueue);
   useEffect(() => {
     enqueueRef.current = queue.enqueue;
@@ -80,7 +79,8 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
       return false;
     }
     const effective = effectiveModeContract(mode, registry.contracts, registry.configured).contract;
-    return JSON.stringify(draft) !== JSON.stringify(effective);
+    /* 只比内容不比键序：服务端读回的字段顺序可能与草稿不同，按 key 序比会一直判脏。 */
+    return modeContractSignature(draft) !== modeContractSignature(effective);
   }, [draft, mode, registry.contracts, registry.configured]);
 
   const doSelect = useCallback(
@@ -103,8 +103,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
       if (next === mode) {
         return;
       }
-      /* 修改即自动保存：切走前把当前草稿入队，失败草稿由队列
-       * 按模式留住，doSelect 下次选中时还原。 */
+      /* 修改即自动保存：切走前把当前草稿入队，失败草稿由队列按模式留住。 */
       if (dirty && draft) {
         void enqueueRef.current(draft);
       }
@@ -119,8 +118,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     }
     const effective = await registry.resetToDefault(mode);
     if (effective) {
-      /* 还原到默认之后草稿已经不是摘要描述的那一版 —— 挂着「删除 1」等于在说一件
-       *  已经不成立的事。 */
+      /* 还原到默认之后草稿换了一版，上一笔摘要随之作废。 */
       restoreDraft(effective);
     }
   }, [mode, registry, restoreDraft]);
@@ -178,7 +176,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     [],
   );
 
-  /* 当前模式的失败优先于队列的最后一次错误：重新选中失败模式时展示的是它。 */
+  /* 只展示当前模式自己的保存失败：别的模式的失败不跟到这个模式的区块里。 */
   const currentFailure = mode ? queue.failedDrafts.get(mode) : undefined;
 
   return {
@@ -187,7 +185,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     dirty,
     saved,
     savedKind,
-    saveError: currentFailure?.error ?? queue.lastError,
+    saveError: currentFailure?.error ?? null,
     selectMode,
     resetToDefault,
     save,

@@ -357,4 +357,60 @@ describe("模式级增 / 删 / 改名（界面操作）", () => {
     await user.click(screen.getByRole("button", { name: "确认删除模式" }));
     expect(onDeleteMode).toHaveBeenCalledWith("T2I");
   });
+
+  it("删除确认块就在被点那一项的正下方（不沉到列表最底部）", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: vi.fn(() => Promise.resolve(true)),
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    const confirm = container.querySelector('[data-slot="mode-contract-delete-confirm"]');
+    expect(confirm).toBeTruthy();
+    const row = container.querySelector('[data-mode="T2I"]');
+    /* 确认块与模式行同一个条目容器：紧挨在被点的那一项下面，而不是树的末尾。 */
+    expect(confirm?.parentElement?.contains(row ?? null)).toBe(true);
+    expect(confirm?.parentElement?.parentElement?.lastElementChild).not.toBe(confirm);
+  });
+
+  it("删除确认块支持 Esc 与点击外部取消", async () => {
+    const user = userEvent.setup();
+    render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: vi.fn(() => Promise.resolve(true)),
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    expect(screen.getByRole("button", { name: "确认删除模式" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "确认删除模式" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    expect(screen.getByRole("button", { name: "确认删除模式" })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("button", { name: "确认删除模式" })).toBeNull();
+  });
 });

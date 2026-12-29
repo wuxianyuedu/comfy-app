@@ -3,7 +3,7 @@
  * 右栏编辑区，各自独立滚动）；② 右栏跟着选中走，未选给空态文案。不锁样式类。折叠的判据在 `ModeContractModeNav.test.tsx`，这一层不感知它，不重复记两处的账。
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -129,7 +129,7 @@ describe("自动保存实时播报与重试", () => {
       />,
     );
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
-    expect(screen.getByText("正在保存…")).toBeTruthy();
+    expect(screen.getByText("保存中…")).toBeTruthy();
   });
 
   it("保存失败 role=alert 且重试保存调用 save", () => {
@@ -152,7 +152,19 @@ describe("自动保存实时播报与重试", () => {
         usage={EMPTY_USAGE}
       />,
     );
-    expect(screen.getByRole("status").textContent).toContain("已自动保存");
+    expect(screen.getByRole("status").textContent).toContain("已保存");
+  });
+
+  it("保存状态在页头全局状态区，不在模式卡片内部", () => {
+    const { container } = render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saving: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status.closest('[data-slot="contract-section"]')).toBeNull();
+    expect(container.querySelector('[data-component="page-header"]')?.contains(status)).toBe(true);
   });
 });
 
@@ -273,6 +285,25 @@ describe("分区结构与「交回代码库」", () => {
     }
   });
 
+  it("模式标题与输入口区合并为同一张卡，标题卡不再单独成块", () => {
+    const { container } = renderView(null);
+    const sections = [...container.querySelectorAll('[data-slot="contract-section"]')];
+    const heading = screen.getByRole("heading", { level: 2, name: /的统一对外参数/ });
+    expect(heading.closest('[data-slot="contract-section"]')).toBe(sections[0]);
+    expect(sections[0]?.textContent).toContain("输入口");
+    expect(sections[0]?.textContent).toContain("口径说明");
+  });
+
+  it("全局「导出全部」在页头且点击后有可见反馈", async () => {
+    renderView(null);
+    const button = screen.getByRole("button", { name: "导出全部" });
+    expect(button.closest('[data-component="page-header"]')).toBeTruthy();
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(screen.getByText(/已导出全部 \d+ 个模式/)).toBeTruthy();
+    });
+  });
+
   it("开发检出显示可直接操作的“保存到项目仓库”入口", () => {
     const dev = renderView({
       checkoutName: "comfy-app-t3",
@@ -280,7 +311,7 @@ describe("分区结构与「交回代码库」", () => {
       bootId: "dev-boot:1",
     });
     expect(screen.getByRole("button", { name: "保存到项目仓库" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制当前模式 T2I 的 JSON" })).toBeTruthy();
     dev.unmount();
   });
 
@@ -292,6 +323,59 @@ describe("分区结构与「交回代码库」", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "保存到项目仓库" })).toBeNull();
+  });
+
+  it("「待写回」只统计当前模式；其它模式的改动只在页头全局提示里出现", () => {
+    const baseT2I = derivedModeContract("T2I");
+    const baseI2I = derivedModeContract("I2I");
+    const dev = render(
+      <AppRuntimeProvider>
+        <ProbeReport
+          payload={{
+            checkoutName: "comfy-app-t3",
+            checkoutRoot: "/workspace",
+            bootId: "dev-boot:2",
+          }}
+        />
+        <ModeContractEditorView
+          controller={stubController("T2I", {
+            configured: [baseT2I, baseI2I],
+            stored: [baseT2I, { ...baseI2I, label: "改过的图生图" }],
+          })}
+          usage={EMPTY_USAGE}
+        />
+      </AppRuntimeProvider>,
+    );
+    expect(screen.getByText("当前模式与项目仓库基线一致。")).toBeTruthy();
+    expect(screen.queryByText(/改过的图生图.*待写回/)).toBeNull();
+    expect(screen.getByText("另有 1 个模式有未写回改动")).toBeTruthy();
+    dev.unmount();
+  });
+
+  it("当前模式有改动时，待写回提示与复制/下载入口都只指向当前模式", () => {
+    const baseT2I = derivedModeContract("T2I");
+    const baseI2I = derivedModeContract("I2I");
+    render(
+      <AppRuntimeProvider>
+        <ProbeReport
+          payload={{
+            checkoutName: "comfy-app-t3",
+            checkoutRoot: "/workspace",
+            bootId: "dev-boot:3",
+          }}
+        />
+        <ModeContractEditorView
+          controller={stubController("T2I", {
+            configured: [baseT2I, baseI2I],
+            stored: [{ ...baseT2I, label: "改过的文生图" }, baseI2I],
+          })}
+          usage={EMPTY_USAGE}
+        />
+      </AppRuntimeProvider>,
+    );
+    expect(screen.getByText(/当前模式「改过的文生图」有改动待写回项目基线/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制当前模式 T2I 的 JSON" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "下载 mode-contract-T2I.json" })).toBeTruthy();
   });
 });
 

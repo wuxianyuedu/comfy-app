@@ -64,16 +64,18 @@ export function useModeContractBatch(registry: RegistryLike) {
       mode: string | null,
       onImported: (contract: ModeContract) => void,
     ) => {
-      if (contracts.length === 0) {
+      /* 单模式区块里的导入只覆盖当前模式：其它模式即使出现在 JSON 里也不动。 */
+      const applicable = mode ? contracts.filter((contract) => contract.mode === mode) : contracts;
+      if (applicable.length === 0) {
         return;
       }
       let accumulated = registry.contracts;
-      for (const contract of contracts) {
+      for (const contract of applicable) {
         accumulated = [...accumulated.filter((c) => c.mode !== contract.mode), contract];
       }
       await registry.save(accumulated);
       if (mode) {
-        const imported = contracts.find((c) => c.mode === mode);
+        const imported = applicable.find((c) => c.mode === mode);
         if (imported) {
           onImported(imported);
         }

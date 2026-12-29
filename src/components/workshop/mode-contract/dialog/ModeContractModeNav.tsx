@@ -19,7 +19,6 @@ import { contractModeTree } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
 import type { NewModeArgs } from "../hooks/use-mode-contract-modes";
 import { ModeContractCreateForm } from "./ModeContractCreateForm";
-import { ModeContractDeleteConfirm } from "./ModeContractDeleteConfirm";
 import { ModeContractModeTree } from "./ModeContractModeTree";
 
 /** 模式级增删改的入口组（一处收口，避免导航 props 超过 12 个）。 */
@@ -186,16 +185,33 @@ export const ModeContractModeNav = ({
       <ModeContractModeTree
         activeMode={activeMode}
         categoryExpansion={categoryExpansion}
-        focusableMode={focusableMode}
-        groups={shownGroups}
-        narrowing={narrowing}
-        onDelete={
+        deleteControl={
           modeActions
-            ? (mode) => {
-                setConfirmDelete(mode);
+            ? {
+                confirm: {
+                  busy: modeActions.busy,
+                  contracts,
+                  error: modeActions.error,
+                  mode: confirmDelete,
+                  onCancel: () => {
+                    setConfirmDelete(null);
+                    modeActions.clearError();
+                  },
+                  onConfirm: (mode) => {
+                    setConfirmDelete(null);
+                    void modeActions.onDelete(mode);
+                  },
+                },
+                onStart: (mode) => {
+                  setConfirmDelete(mode);
+                  modeActions.clearError();
+                },
               }
             : undefined
         }
+        focusableMode={focusableMode}
+        groups={shownGroups}
+        narrowing={narrowing}
         onSelect={(code) => {
           onSelect(code);
           setSelected(new Set());
@@ -206,22 +222,6 @@ export const ModeContractModeNav = ({
         unsavedMode={unsavedMode}
         usage={usage}
       />
-      {confirmDelete !== null && modeActions && (
-        <ModeContractDeleteConfirm
-          busy={modeActions.busy}
-          contracts={contracts}
-          error={modeActions.error}
-          mode={confirmDelete}
-          onCancel={() => {
-            setConfirmDelete(null);
-            modeActions.clearError();
-          }}
-          onConfirm={(mode) => {
-            setConfirmDelete(null);
-            void modeActions.onDelete(mode);
-          }}
-        />
-      )}
     </>
   );
 };
