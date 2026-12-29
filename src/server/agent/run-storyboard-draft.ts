@@ -151,7 +151,7 @@ export async function draftStoryboardFromScript(
     const scene = matchSceneByHeading(it.sceneHeading, scenes);
     const trimmedHeading = it.sceneHeading.trim();
     const heading = trimmedHeading === "" ? (scene?.heading ?? "未命名场景") : trimmedHeading;
-    const base: Shot = {
+    const base = {
       id: workshopUid("shot"),
       index: Number(shotLabel(shotNo)),
       sceneId: scene?.id ?? "",
@@ -172,6 +172,7 @@ export async function draftStoryboardFromScript(
       duration: it.durationSec,
       params: {},
       status: "idle" as const,
+      rev: 0,
     };
     drafted.push({ linkedFull, shot: base });
   }
