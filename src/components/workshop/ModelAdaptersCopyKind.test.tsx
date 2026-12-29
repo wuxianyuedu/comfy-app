@@ -291,3 +291,23 @@ describe("模型适配导入 JSON：空内容与部分非法项", () => {
     expect(await screen.findByText(/已忽略 1 条无法识别或重复的适配器/)).toBeInTheDocument();
   });
 });
+
+describe("模型适配放弃未保存改动", () => {
+  it("确认框使用基线模式数并说明恢复到生效存档", () => {
+    current = baseController({
+      dirty: true,
+      draft: [
+        { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+        { mode: "I2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+      ],
+      pendingAction: { kind: "reset" },
+      savedBaseline: [
+        { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("heading", { name: "放弃未保存改动？" })).toBeInTheDocument();
+    expect(screen.getByText(/1 个模式配置/)).toBeInTheDocument();
+    expect(screen.queryByText(/2 个模式配置/)).toBeNull();
+  });
+});
