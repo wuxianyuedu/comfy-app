@@ -19,6 +19,15 @@ import {
   type ModelSort,
 } from "../ModelAdaptersViewParts";
 
+function resolveActiveMode(
+  activeMode: string | null,
+  draft: Array<RemoteModeAdapter>,
+): string | null {
+  return activeMode !== null && draft.some((a) => a.mode === activeMode)
+    ? activeMode
+    : (draft[0]?.mode ?? null);
+}
+
 /** 模型适配视图的局部状态与导入导出 / 校验胶水（主组件只负责布局）。 */
 export function useModelAdaptersView() {
   const {
@@ -52,7 +61,6 @@ export function useModelAdaptersView() {
     summary,
   } = useModelAdapters();
   const trpcClient = useTRPCClient();
-
   const [pendingRemove, setPendingRemove] = React.useState<string | null>(null);
   const [activeMode, setActiveMode] = React.useState<string | null>(null);
   const [modelSearch, setModelSearch] = React.useState("");
@@ -68,7 +76,8 @@ export function useModelAdaptersView() {
   }, [message]);
 
   const summaryByName = React.useMemo(() => new Map(summary.map((s) => [s.name, s])), [summary]);
-  const current = draft.find((a) => a.mode === activeMode) ?? draft[0] ?? null;
+  const effectiveActiveMode = resolveActiveMode(activeMode, draft);
+  const current = draft.find((a) => a.mode === effectiveActiveMode) ?? draft[0] ?? null;
   const updateAdapter = makeAdapterUpdater(setDraft);
   const { officialDiff, hasRowErrors, hasRequiredMissing } = useAdapterValidation(
     draft,
@@ -152,7 +161,7 @@ export function useModelAdaptersView() {
   );
 
   return {
-    activeMode,
+    activeMode: effectiveActiveMode,
     adaptersError,
     adaptersLoading,
     addMode,

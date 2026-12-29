@@ -205,3 +205,32 @@ describe("模型适配固定值输入", () => {
     expect(input).toHaveValue('{"a":1}');
   });
 });
+
+describe("模型适配切换模型：activeMode 回落对齐", () => {
+  it("切到不含旧模式的模型后首个模式高亮且右侧显示同一模式", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [
+        { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+        { mode: "I2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+      ],
+    });
+    const view = render(<ModelAdaptersView />);
+    const i2i = document.querySelector<HTMLElement>('[data-mode="I2I"]');
+    expect(i2i).not.toBeNull();
+    if (!i2i) {
+      return;
+    }
+    await user.click(i2i);
+    expect(i2i.getAttribute("aria-checked")).toBe("true");
+
+    current = baseController({
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+      selectedModel: "nova-image",
+    });
+    view.rerender(<ModelAdaptersView />);
+    const t2i = document.querySelector<HTMLElement>('[data-mode="T2I"]');
+    expect(t2i?.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("heading", { name: /文生图/ })).toBeInTheDocument();
+  });
+});
