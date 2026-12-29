@@ -22,12 +22,12 @@ import {
 
 /** 平铺列表（置顶 / 最近使用 / 收藏）渲染一行所需的回调集合。 */
 type RowHandlers = {
-  batch?: WorkflowBatchController;
+  batch?: WorkflowBatchController | undefined;
   favorites: Record<string, true>;
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
   pinned: Record<string, true>;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode?: boolean;
   toggleFavorite: (id: string) => void;
   togglePin: (id: string) => void;

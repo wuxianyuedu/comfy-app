@@ -19,7 +19,7 @@ import { isReferenceRecipe, referencePromptOf, type ReferenceRecipe } from "./re
 
 export type AssetDetailParamsPanelProps = {
   hasParams: boolean;
-  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
   paramRows: ReturnType<typeof deriveAssetParamRows>;
   params: unknown;
   regenerateError?: string | null;

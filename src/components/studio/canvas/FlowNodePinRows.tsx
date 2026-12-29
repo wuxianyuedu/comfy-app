@@ -3,7 +3,7 @@
  * 一行 22px 同时装下两者，较长一侧多出的部分独占后续行。
  * 句柄始终渲染，无论连线状态（「圆点常显」）。 */
 import { useCallback } from "react";
-import { Handle, Position } from "@xyflow/react";
+import { Handle, Position } from "./FlowHandleCompat";
 import { portColor } from "~/lib/comfyui/types";
 import { friendlyInputName } from "~/lib/comfyui/node-titles";
 import { sanitizeComboLabel } from "../workflow/workflow-utils";

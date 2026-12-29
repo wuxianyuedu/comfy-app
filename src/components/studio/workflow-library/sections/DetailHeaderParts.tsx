@@ -43,10 +43,12 @@ export type DetailHeaderProps = {
   canResync: boolean;
   /** 开发版本机覆盖入口（相关记录）：仅 dev 由详情 controller 提供；正式版缺省。
    *  `currentMs` 是本机库里的值（null = 没覆盖，实际用固件值）。 */
-  devTimeout?: {
-    currentMs: number | null;
-    patch: (ms: number) => Promise<void>;
-  };
+  devTimeout?:
+    | {
+        currentMs: number | null;
+        patch: (ms: number) => Promise<void>;
+      }
+    | undefined;
   /** 工作流是否启用（相关记录）：关闭后所有选用界面都拿不到它。 */
   enabled: boolean;
   isTechnical: boolean;

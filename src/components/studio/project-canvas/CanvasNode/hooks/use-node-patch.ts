@@ -3,25 +3,27 @@
 import { useCallback } from "react";
 import { useReactFlow } from "@xyflow/react";
 
-import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+import { asCanvasNodeData, type CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+
+/** 节点 patch 允许显式写 undefined（与省略同义，用于清空可选字段）。 */
+export type CanvasNodePatch = {
+  [K in keyof CanvasNodeData]?: CanvasNodeData[K] | undefined;
+};
 
 export function useNodePatch(id: string) {
   const { setNodes } = useReactFlow();
 
   const patch = useCallback(
-    (p: Partial<CanvasNodeData>) => {
+    (p: CanvasNodePatch) => {
       setNodes((nds) =>
-        nds.map((node) =>
-          node.id === id
-            ? {
-                ...node,
-                data: {
-                  ...node.data,
-                  ...p,
-                },
-              }
-            : node,
-        ),
+        nds.map((node) => {
+          if (node.id !== id) {
+            return node;
+          }
+          const data = { ...node.data };
+          Object.assign(data, p);
+          return { ...node, data: asCanvasNodeData(data) };
+        }),
       );
     },
     [id, setNodes],

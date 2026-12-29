@@ -61,9 +61,9 @@ export const TreeChildren = ({
   children,
 }: {
   children: React.ReactNode;
-  className?: string;
+  className?: string | undefined;
   depth?: number;
-  railClassName?: string;
+  railClassName?: string | undefined;
 }) => {
   return (
     <div

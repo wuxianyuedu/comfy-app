@@ -102,7 +102,7 @@ function renderShell(
       <AppShell
         active={opts.active ?? "home"}
         activeProjectId="p1"
-        activeViewKey={opts.activeViewKey}
+        {...(opts.activeViewKey === undefined ? {} : { activeViewKey: opts.activeViewKey })}
         onCloseViewTab={handlers.onCloseViewTab}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -110,7 +110,7 @@ function renderShell(
         onSelect={vi.fn()}
         onSelectViewTab={handlers.onSelectViewTab}
         onShowAllProjects={vi.fn()}
-        openableViews={opts.openableViews}
+        {...(opts.openableViews === undefined ? {} : { openableViews: opts.openableViews })}
         projectNameOf={(id) => (id === "p1" ? "雾中来信" : null)}
         projects={[{ id: "p1", name: "雾中来信" }]}
         viewTabs={opts.tabs ?? []}

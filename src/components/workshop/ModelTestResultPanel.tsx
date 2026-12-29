@@ -99,7 +99,7 @@ export const LogsCard = ({
   failed?: boolean;
   logs: Array<TaskLogEntry>;
   /** 打开「大屏查看日志」弹窗；不传 = 当前没有可看的任务（按钮不出现）。 */
-  onOpenScreen?: () => void;
+  onOpenScreen?: (() => void) | undefined;
 }) => {
   const [autoscroll, setAutoscroll] = useState(true);
   const hasLogs = logs.length > 0;

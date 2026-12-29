@@ -34,16 +34,16 @@ type StepperInputProps = {
    *  本件统一给足（箭头悬浮区），调用点不要再写 `pr-*` / `px-*`。 */
   inputClassName?: string;
   /** 允许的最大值（缺省不设上限）。 */
-  max?: number;
+  max?: number | undefined;
   /** 允许的最小值（缺省不设下限）。 */
-  min?: number;
+  min?: number | undefined;
   /** 失焦或点箭头后的提交回调（调用方在此落库）。 */
   onCommit?: () => void;
   /** 击键回调：草稿原样上抛，不做 clamp。 */
   onValueChange: (next: string) => void;
   placeholder?: string;
   /** 单击箭头的增 / 减量（默认 1；小数步进按它的小数位收口浮点 drift）。 */
-  step?: number;
+  step?: number | undefined;
   /** 当前值（受控字符串）。 */
   value: string;
 };

@@ -35,7 +35,7 @@ export const AssetListStates = ({
 }: {
   empty: { hint: string; title: string };
   error: string | null;
-  onOpenHistory?: () => void;
+  onOpenHistory?: (() => void) | undefined;
   onRetry: () => void;
   onUpload: () => void;
 }) => {

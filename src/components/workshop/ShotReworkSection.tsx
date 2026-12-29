@@ -14,6 +14,7 @@ import {
 } from "~/lib/workshop/shot-rework";
 import type { Shot } from "~/lib/workshop/types";
 import { useShotRework, type ShotReworkOptions } from "./hooks/use-shot-rework";
+import { narrowShotReworkHistoryEntry } from "./shot-rework-history";
 import { ReworkRegionPicker, type ReworkRegion } from "./ReworkRegionPicker";
 
 type ReworkEngine = ReturnType<typeof useShotRework>;
@@ -176,7 +177,8 @@ const ReworkHistory = ({ shot }: { shot: Shot }) => {
       <div className="text-ink-soft text-2xs">重跑历史（新任务指回原任务）</div>
       {history.map((entry, index) => (
         <div className="text-ink-muted text-3xs" key={`${entry.taskId ?? "pending"}-${index}`}>
-          {shotReworkEntryLabel(entry)} · {entry.parentTaskId} → {entry.taskId ?? "排队中"}
+          {shotReworkEntryLabel(narrowShotReworkHistoryEntry(entry))} · {entry.parentTaskId} →{" "}
+          {entry.taskId ?? "排队中"}
         </div>
       ))}
     </div>
@@ -189,7 +191,7 @@ export const ShotReworkSection = ({
   projectId,
   shot,
 }: {
-  onNotice?: (message: string) => void;
+  onNotice?: ((message: string) => void) | undefined;
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: string;
   shot: Shot;

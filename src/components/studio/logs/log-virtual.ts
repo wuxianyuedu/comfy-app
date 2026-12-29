@@ -171,7 +171,7 @@ export type LogLayoutOptions = {
  * 实测出口（`heightOf`）按**消息原文**查询，同理不受下标滑动影响。
  */
 export function layoutRows(
-  entries: ReadonlyArray<{ id?: string; message: string }>,
+  entries: ReadonlyArray<{ id?: string | undefined; message: string }>,
   wrap: boolean,
   availableWidth = 0,
   options: LogLayoutOptions = {},

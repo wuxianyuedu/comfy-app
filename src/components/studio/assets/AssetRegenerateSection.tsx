@@ -33,7 +33,7 @@ const STATUS_CLASS: Record<AssetRegenerateFieldStatus, string> = {
 export type AssetRegenerateSectionProps = {
   error?: string | null;
   loading?: boolean;
-  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
   plan?: AssetRegeneratePlan | null;
 };
 

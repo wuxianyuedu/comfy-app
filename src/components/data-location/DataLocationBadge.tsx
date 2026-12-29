@@ -93,7 +93,7 @@ export const DataLocationBadge = ({
   id,
   label,
 }: {
-  format?: DataLocationRunFormat;
+  format?: DataLocationRunFormat | undefined;
   /** 覆盖悬浮说明（默认走 `badgeLabel(id)` = target / targetLines）。 */
   hint?: string;
   id: DataLocationId;

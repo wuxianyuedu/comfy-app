@@ -78,18 +78,22 @@ export type WorkflowLibraryDetailProps = {
   onOpenDownloadDir: () => void;
   /** 持久化模型标签绑定。返回 `null` = 成功；否则为失败文案（唯一性冲突原因，
    *  ISSUE #4102），绑定弹窗就地展示。 */
-  onPatchModelTags?: (id: string, names: Array<string>) => Promise<string | null>;
+  onPatchModelTags?: ((id: string, names: Array<string>) => Promise<string | null>) | undefined;
   /** 持久化类型（modes + defaultMode）。 */
-  onPatchModes?: (id: string, modes: Array<string>, defaultMode: string) => Promise<void>;
+  onPatchModes?:
+    | ((id: string, modes: Array<string>, defaultMode: string) => Promise<void>)
+    | undefined;
   /** 整体落库 paramMap（预览面板拖圆点改对外参数落点）。 */
-  onPatchParamMap?: (id: string, paramMap: Record<string, unknown>) => Promise<void>;
+  onPatchParamMap?: ((id: string, paramMap: Record<string, unknown>) => Promise<void>) | undefined;
   /** 整体落库 workflowIO（预览面板的 seed「控件后行为」等参数级配置）。 */
-  onPatchWorkflowIO?: (id: string, workflowIO: Record<string, unknown>) => Promise<void>;
+  onPatchWorkflowIO?:
+    | ((id: string, workflowIO: Record<string, unknown>) => Promise<void>)
+    | undefined;
   /** 本地行推送到同名在线稳定版（#5338）：复制语义，本地行原地不动。 */
   onPublishToOnline: (id: string, name: string) => void;
   onResync: (id: string, name: string) => void;
   /** 切换启用态（#5676）：禁用后该工作流在所有选用界面消失。 */
-  onToggleEnabled?: (id: string, enabled: boolean) => Promise<void>;
+  onToggleEnabled?: ((id: string, enabled: boolean) => Promise<void>) | undefined;
   /** 「打开下载目录」进行中（服务端算目录 + spawn 文件管理器，防双击）。 */
   openDownloadDirBusy?: boolean;
   /** 详情打开耗时的记账口（ISSUE #4580）：父级在「选中一条工作流」那一刻写入

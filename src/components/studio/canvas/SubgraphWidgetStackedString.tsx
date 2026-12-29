@@ -25,7 +25,7 @@ export const stackedStringRow = (inp: RawInputMeta): boolean => {
 type SubgraphWidgetStackedStringProps = {
   /** 定尺寸节点（导入配置带显式尺寸）时 textarea 接入 flex 链填满剩余高度。 */
   hasSize: boolean;
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   inp: RawInputMeta;
   io: IOEditContextValue | null;
   label: string;

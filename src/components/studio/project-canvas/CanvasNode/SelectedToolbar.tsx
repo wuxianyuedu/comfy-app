@@ -23,7 +23,7 @@ export const SelectedToolbar = ({
   onDelete: () => void;
   onFocusNode: () => void;
   /** 提供时（镜头节点）在工具条上出现「退回让 AI 重做」按钮。 */
-  onRedo?: () => void;
+  onRedo?: (() => void) | undefined;
 }) => {
   const btn =
     "nodrag nopan text-ink-soft hover:bg-subtle flex size-7 items-center justify-center rounded-full text-sm transition-colors";

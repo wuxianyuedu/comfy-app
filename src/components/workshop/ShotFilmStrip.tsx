@@ -40,7 +40,7 @@ export const ShotFilmStrip = ({
   /** 跳到某一镜（由调用处决定是滚动定位还是同时展开那张卡）。 */
   onJump: (shot: Shot) => void;
   /** 选中某一镜（ISSUE #5324）：给了才渲染选中态，不给仍是纯导航胶片带。 */
-  selectedId?: string;
+  selectedId?: string | undefined;
   shots: Array<Shot>;
 }) => {
   const doneCount = useMemo(() => shots.filter((shot) => shot.status === "done").length, [shots]);

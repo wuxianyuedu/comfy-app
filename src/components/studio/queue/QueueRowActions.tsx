@@ -15,12 +15,12 @@ import type { QueueRow } from "./queue-monitor-config";
 export type QueueRowActionCallbacks = {
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
-  onMoveToPosition?: (row: QueueRow, position: number) => void;
+  onMoveToPosition?: ((row: QueueRow, position: number) => void) | undefined;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
-  onRetry?: (row: QueueRow) => void;
-  onToggleParams?: (id: string) => void;
+  onRetry?: ((row: QueueRow) => void) | undefined;
+  onToggleParams?: ((id: string) => void) | undefined;
 };
 
 export const QueueRowActions = ({

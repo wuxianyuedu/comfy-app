@@ -83,7 +83,7 @@ export function useAutoFillPrompts(
   shots: Array<Shot>,
   inputs: {
     characters: Array<Character>;
-    meta?: PromptMeta;
+    meta?: PromptMeta | undefined;
     scenes: Array<Scene>;
     styles: Array<StyleRef>;
   },
@@ -133,15 +133,15 @@ export function useAutoFillPrompts(
  *  不越过 400 行硬闸。I2I 只传可访问 URL 整组 `images`，不传单 `image`（上游两者同时收到会 500）。 */
 export async function generateRemoteShot(input: {
   characters: Array<Character>;
-  meta?: PromptMeta;
+  meta?: PromptMeta | undefined;
   modelSelection: ModelSelection;
   references?: RemoteReferenceSelection | null;
-  scene?: Scene;
+  scene?: Scene | undefined;
   seedInput: string;
   selectedCandidate: { name: string; workflow?: WorkshopWorkflowOption };
   shot: Shot;
   shotSize: ShotSizeState;
-  style?: StyleRef;
+  style?: StyleRef | undefined;
 }): Promise<{ url: string; warnings: Array<string> }> {
   const {
     characters,
@@ -166,6 +166,7 @@ export async function generateRemoteShot(input: {
         ? remoteReferenceSelection(shot, characters)
         : null
       : references;
+  const negative = shot.negativePrompt || undefined;
   const url = await apiGenerateImage({
     prompt: resolveShotModelPrompt({
       characters,
@@ -175,7 +176,7 @@ export async function generateRemoteShot(input: {
       shot,
       style,
     }),
-    negative: shot.negativePrompt || undefined,
+    ...(negative === undefined ? {} : { negative }),
     size:
       shot.params.size !== undefined && shot.params.size !== ""
         ? paramString(shot.params.size, shotSizeToParam(shotSize))

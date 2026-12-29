@@ -13,7 +13,7 @@ type SeriesCharacterLibraryProps = {
   /** 逻辑层 controller（来自 `useSeriesOrganizer`）。 */
   c: SeriesOrganizerController;
   /** 当前项目 id（来自 workspace 的活跃项目），提供时展示提升/注入按钮。 */
-  projectId?: string;
+  projectId?: string | undefined;
 };
 
 export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryProps) => {

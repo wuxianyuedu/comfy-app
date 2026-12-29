@@ -8,7 +8,7 @@ export type TaskItem = {
   cover: string | null;
   /** 产物行落库的封面高度（执行收口时随产物写入）；老行 / 非图像类为 null。 */
   coverHeight?: number | null;
-  coverIsCover?: boolean;
+  coverIsCover?: boolean | undefined;
   /** 产物行落库的封面宽度；卡片优先读它，null 时退回前端解码探针。 */
   coverWidth?: number | null;
 
@@ -20,14 +20,14 @@ export type TaskItem = {
   finishedAt?: string | null;
   id: string;
   /** 产物类型（列表投影；老数据没有该字段时按封面扩展名推断）。 */
-  mediaType?: "image" | "video" | "audio";
+  mediaType?: "image" | "video" | "audio" | undefined;
   /** 模型名称（ISSUE #4619）：任务所用工作流上挂的模型标签，服务端随
    *  task.list 批量解析；工作流没挂标签 / 模板引用缺失时为 null（前端回落
    *  工作流名，行上仍能认出这是哪次提交）。 */
   modelName?: string | null;
   negativePrompt?: string | null;
   /** 产物数量（#5702）：来自列表已装载的 `task.images` 行数，不新增查询。 */
-  outputCount?: number;
+  outputCount?: number | undefined;
   params?: Record<string, unknown> | null;
   prompt: string;
   /** 本次任务实际用到的参考图文件名（去重保序），与详情弹窗同一份派生。 */

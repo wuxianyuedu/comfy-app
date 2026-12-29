@@ -103,13 +103,13 @@ async function extractShotsByBatches(input: {
 export function useStoryboardExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
-  extract?: { actions: ExtractSessionActions; session: ExtractSession };
-  meta?: PromptMeta;
-  onCharactersChange?: (c: Array<Character>) => void;
+  extract?: { actions: ExtractSessionActions; session: ExtractSession } | undefined;
+  meta?: PromptMeta | undefined;
+  onCharactersChange?: ((c: Array<Character>) => void) | undefined;
   onShotsChange: (s: Array<Shot>) => void;
   openSettings: () => void;
   scenes: Array<Scene>;
-  scriptMarkdown?: string;
+  scriptMarkdown?: string | undefined;
   shots: Array<Shot>;
   styles: Array<StyleRef>;
 }) {

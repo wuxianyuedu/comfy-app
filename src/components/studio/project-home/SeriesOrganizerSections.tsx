@@ -174,7 +174,7 @@ export const SeriesOrganizerEpisodeSection = ({
   projectId,
 }: {
   c: ReturnType<typeof useSeriesOrganizer>;
-  projectId?: string;
+  projectId?: string | undefined;
 }) => {
   const [newEpisode, setNewEpisode] = useState("");
   const [genWorkflow, setGenWorkflow] = useState("");

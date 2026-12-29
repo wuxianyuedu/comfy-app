@@ -90,9 +90,9 @@ export const AssetDetailModal = ({
   detailError?: string | null;
   onClose: () => void;
   /** 把同参数 / 换种子预填载荷送入「测试模型」页；不传则重生成按钮禁用。 */
-  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
   /** 重试详情查询（#5982 P0）：由 hook 侧调 `detailQ.refetch`；不传则不渲染重试钮。 */
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
   /** 弹层开关：详情 id 非空才开——查询的 pending 态不能当开关（未点开时
    *  React Query 的 disabled 查询恒为 pending，按它算会把弹窗永开）。 */
   open: boolean;

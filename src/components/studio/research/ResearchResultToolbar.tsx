@@ -10,14 +10,14 @@ import { downloadUrl } from "~/lib/browser-io";
 
 /** 工具栏看得见的一条成品 / 失败结果（键 = 结果格键，横评格是复合键）。 */
 export type ResearchToolbarResult = {
-  generationParams?: Readonly<Record<string, string>>;
+  generationParams?: Readonly<Record<string, string>> | undefined;
   key: string;
-  modelName?: string;
+  modelName?: string | undefined;
   name: string;
-  negativePrompt?: string;
-  prompt?: string;
-  taskId?: string;
-  url?: string;
+  negativePrompt?: string | undefined;
+  prompt?: string | undefined;
+  taskId?: string | undefined;
+  url?: string | undefined;
 };
 
 export const ResearchResultToolbar = ({

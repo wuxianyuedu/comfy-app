@@ -53,9 +53,9 @@ export type LibraryWireFlowArgs = {
    *  删除（只读预览，避免误删）。与画布的 `canWire` 同源。 */
   canWire?: boolean;
   /** 输入侧落点写入（`use-param-wiring.connect`）。 */
-  connect?: (entryId: string, ioKey: string) => void;
+  connect?: ((entryId: string, ioKey: string) => void) | undefined;
   /** 输出侧取值行写入。 */
-  connectOutput?: (outputIoKey: string, targetIoKey: string) => void;
+  connectOutput?: ((outputIoKey: string, targetIoKey: string) => void) | undefined;
   /** 契约条目表（闸门判「这个口接受什么类型的端口」，与自动落点同一份）。 */
   entries: ReadonlyArray<ParamEntry>;
   /** 隐藏左右两列（未配置模式，#5658）：只留宿主节点，边也不派生。 */

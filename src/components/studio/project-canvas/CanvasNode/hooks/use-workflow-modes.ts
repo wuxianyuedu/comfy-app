@@ -16,7 +16,7 @@ export type UseWorkflowModesArgs = {
   /** 保存失败时的节点级报错（写进 d.error + status: "error"）。 */
   onFailed: (reason: string) => void;
   setModes: (next: WorkflowModesState) => void;
-  workflowId?: string;
+  workflowId?: string | undefined;
 };
 
 export type WorkflowModesController = {

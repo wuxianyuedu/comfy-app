@@ -272,8 +272,8 @@ export const ImageGenerationPanel = ({
       {shouldShowResultCard(kind, d.resultPath) ? (
         <ResultCard
           kind={kind}
-          mediaType={d.resultMediaType}
-          name={d.workflowName}
+          {...(d.resultMediaType === undefined ? {} : { mediaType: d.resultMediaType })}
+          {...(d.workflowName === undefined ? {} : { name: d.workflowName })}
           onReplace={onReplaceResult ?? (() => undefined)}
           path={d.resultPath ?? ""}
           status={d.status}

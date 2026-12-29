@@ -21,7 +21,7 @@ export const StyleRow = ({
   selected: boolean;
   style: StyleItem;
   /** 该画风最近一次生成成功的成品图（没生成过就没有）。 */
-  thumb?: string;
+  thumb?: string | undefined;
 }) => {
   return (
     <Toggle

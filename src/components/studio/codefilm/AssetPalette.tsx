@@ -30,10 +30,10 @@ const PAPER_OPTIONS = [
 
 type AssetPaletteProps = {
   /** 当前合同里的配乐引用（用于选中态回显）。 */
-  musicRef?: "dusk" | "night" | null;
+  musicRef?: "dusk" | "night" | null | undefined;
   onPatch: (patch: DraftPatch) => void;
   /** 当前纸面质感档（paperGrain > 0 时的 paperMode；null = 无颗粒）。 */
-  paperMode?: PaperMode | null;
+  paperMode?: PaperMode | null | undefined;
 };
 
 export const AssetPalette = ({ onPatch, musicRef = null, paperMode = null }: AssetPaletteProps) => {

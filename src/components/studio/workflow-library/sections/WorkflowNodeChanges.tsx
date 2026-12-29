@@ -211,7 +211,13 @@ const NodeWidgetDiff = ({
   );
 };
 
-const BeforeAfter = ({ after, before }: { after?: string; before?: string }) => {
+const BeforeAfter = ({
+  after,
+  before,
+}: {
+  after?: string | undefined;
+  before?: string | undefined;
+}) => {
   return (
     <>
       <span className="text-danger-strong">{before ?? "（无）"}</span>

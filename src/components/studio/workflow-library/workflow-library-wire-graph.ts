@@ -212,10 +212,10 @@ export type LibraryNodeContent = {
     /** 该模式生效的契约口清单（卡片头取名与列表行徽标同一份）。 */
     contractEntries: ReadonlyArray<{ id: string; label: string }>;
     /** 每个契约口的「必填 / 可选 + 落点状态」（#5345）：卡片头挂徽标。 */
-    contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
+    contractStatusById?: Record<string, { required: boolean; resolved: boolean }> | undefined;
     onReset: (entryId: string) => void;
     onSelect: (entryId: string | null) => void;
-    onSizeFromReferenceChange?: (enabled: boolean) => void;
+    onSizeFromReferenceChange?: ((enabled: boolean) => void) | undefined;
     selectedEntryId: string | null;
     /** 尺寸来源 = 第一张参考图（尺寸卡改展示来源说明、不接受连线）。 */
     sizeFromReference: boolean;

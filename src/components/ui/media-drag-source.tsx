@@ -28,7 +28,7 @@ export type MediaDragSourceArgs = {
   /** 媒体类型。 */
   kind: MediaDragPayload["mediaType"];
   /** 媒体 URL；为空时不可拖（拖了也只会丢投）。 */
-  url?: string | null;
+  url?: string | null | undefined;
 };
 
 export type MediaDragSourceProps = {

@@ -50,7 +50,7 @@ export const ModeContractModeTree = ({
   focusableMode: string | null;
   groups: Array<ContractModeTreeGroup>;
   narrowing: boolean;
-  onDelete?: (mode: string) => void;
+  onDelete?: ((mode: string) => void) | undefined;
   onSelect: (mode: string) => void;
   onToggleSelected: (code: string) => void;
   selected: ReadonlySet<string>;

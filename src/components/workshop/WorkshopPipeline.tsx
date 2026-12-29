@@ -21,9 +21,9 @@ import { cn } from "~/lib/utils";
 
 export type WorkshopPipelineProps = {
   /** 隐藏工坊内部的阶段轨道：项目页里六段已是项目左列表的分区，不重复展示。 */
-  hideStageRail?: boolean;
+  hideStageRail?: boolean | undefined;
   /** 受控模式下阶段变化的上报（项目页据此同步左列表高亮）。 */
-  onTabChange?: (tab: Tab) => void;
+  onTabChange?: ((tab: Tab) => void) | undefined;
   /** 受控阶段游标：项目页左侧列表驱动工坊分区时传入（ISSUE #4765）。
    *  不传 = 自治模式（独立 /workshop 路由），阶段状态由工坊自管。 */
   tab?: Tab;

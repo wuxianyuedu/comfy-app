@@ -23,7 +23,7 @@ import {
 export type ConsolePresetListProps = {
   /** 有命令在跑或动作在提交时禁用（避免用户以为点了就会插队执行）。 */
   disabled: boolean;
-  onAction?: (action: ConsoleActionId) => void;
+  onAction?: ((action: ConsoleActionId) => void) | undefined;
   onFill: (command: string) => void;
 };
 

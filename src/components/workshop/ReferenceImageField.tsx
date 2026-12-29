@@ -36,7 +36,7 @@ export const ReferenceImageField = ({
   required,
 }: {
   disabled?: boolean;
-  hint?: string;
+  hint?: string | undefined;
   id: string;
   images: Array<string>;
   label: string;

@@ -12,6 +12,7 @@ import {
   type ShotReworkWorkflowLike,
 } from "~/lib/workshop/shot-rework";
 import type { Shot } from "~/lib/workshop/types";
+import { narrowShotReworkHistory } from "../shot-rework-history";
 import {
   awaitReworkTask,
   executeReworkTask,
@@ -31,7 +32,7 @@ export function useShotRework({
   patchShot,
   projectId,
 }: {
-  onNotice?: (message: string) => void;
+  onNotice?: ((message: string) => void) | undefined;
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: string;
 }) {
@@ -114,7 +115,7 @@ export function useShotRework({
           const execution = await executeReworkTask({ onNotice, projectId, resolved, shot });
           patchShot(shot.id, { taskId: execution.taskId, status: "running" });
           const outcome = await awaitReworkTask(execution.taskId, shot.id, patchShot);
-          const history = appendShotReworkHistory(shot.reworkHistory, {
+          const history = appendShotReworkHistory(narrowShotReworkHistory(shot.reworkHistory), {
             kind,
             parentTaskId: shot.taskId ?? "",
             taskId: execution.taskId,

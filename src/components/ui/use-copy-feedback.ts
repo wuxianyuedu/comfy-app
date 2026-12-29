@@ -57,8 +57,8 @@ export function useCopyFeedback({
 }: UseCopyFeedbackOptions = {}): CopyController {
   /* 反馈回调常是行内箭头函数（每次渲染换引用），用 ref 持有最新一份，否则 `copy` 每次重建。写入放 effect 而非渲染期：`react-hooks/refs` 禁止渲染期写 ref；effect 在提交后跑，而 `copy` 只由事件触发，延迟透明。 */
   const handlersRef = useRef<{
-    failure?: CopyFeedback | "silent";
-    success?: CopyFeedback;
+    failure?: CopyFeedback | "silent" | undefined;
+    success?: CopyFeedback | undefined;
   }>({ success: onSuccess, failure: onFailure });
   useEffect(() => {
     handlersRef.current = { success: onSuccess, failure: onFailure };

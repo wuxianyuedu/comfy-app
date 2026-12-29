@@ -8,12 +8,12 @@
 import { clamp } from "~/lib/clamp";
 
 export type FitBoundsNode = {
-  height?: number;
-  id?: string;
-  measured?: { height?: number; width?: number };
+  height?: number | undefined;
+  id?: string | undefined;
+  measured?: { height?: number | undefined; width?: number | undefined } | undefined;
   position: { x: number; y: number };
-  style?: { height?: number | string; width?: number | string };
-  width?: number;
+  style?: { height?: number | string | undefined; width?: number | string | undefined } | undefined;
+  width?: number | undefined;
 };
 
 export type Bounds = {

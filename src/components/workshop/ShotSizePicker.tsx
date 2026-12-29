@@ -44,7 +44,7 @@ export const ShotSizePicker = ({
   disabled,
   scene = "image",
 }: {
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   onChange: (next: ShotSizeState) => void;
   /** 尺寸表口径：生图走图片场景，视频走行业标准场景。 */
   scene?: SizeScene;

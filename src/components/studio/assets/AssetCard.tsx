@@ -24,7 +24,7 @@ export type AssetCardProps = {
   /** 拖动卡片：多选时由外层把整组 id 写进 dataTransfer（#5811）。 */
   onDragStart?: (event: DragEvent<HTMLDivElement>, id: string) => void;
   /** 移动到其他目录（可选；目录树改版 #4943 起提供）。 */
-  onMove?: (id: string) => void;
+  onMove?: ((id: string) => void) | undefined;
   onOpenDetail: (id: string) => void;
   onRemove: (id: string) => void;
   /** 多选切换：点卡片或左上勾选框；Shift 由外层做连选。 */
