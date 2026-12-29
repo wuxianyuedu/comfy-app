@@ -2,12 +2,22 @@
  * 工作流库「测试」→ 测试模型页的落位判据（#6358）。
  * 诉求：选中某条工作流点「测试」要能在测试模型界面选中对应模型；跳不过去要说明原因。
  * 三条判据（模型标签 / 工坊封装 / 候选命中）各自的失败分支都要给得出人话。
+ *
+ * 前两条（模型标签 / 工坊封装）在工作流库详情里就判得出来 —— 那一组单独拆成
+ * `modelTestPrecheckForWorkflow`，详情侧命中时就地提示、不再跳转；测试页那份
+ * 落位判据复用同一份判据与文案。
  */
 import { describe, expect, it } from "vitest";
 
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
-import { modelTestModeForWorkflow, modelTestTargetForWorkflow } from "./model-test-open-target";
+import {
+  MODEL_TEST_NO_MODEL_TEXT,
+  MODEL_TEST_NOT_ENCAPSULATED_TEXT,
+  modelTestModeForWorkflow,
+  modelTestPrecheckForWorkflow,
+  modelTestTargetForWorkflow,
+} from "./model-test-open-target";
 import type { TestCandidate } from "./model-test-config";
 
 function workflowOption(
@@ -43,6 +53,68 @@ describe("modelTestModeForWorkflow", () => {
   });
 });
 
+describe("modelTestPrecheckForWorkflow：详情侧就地能判的两条", () => {
+  it("挂了模型标签且已完成工坊封装 ⇒ ok，可以跳转", () => {
+    const precheck = modelTestPrecheckForWorkflow({
+      encapsulationReady: true,
+      workflow: { modelTags: ["Flux3 Image Klein"] },
+    });
+    expect(precheck.ok).toBe(true);
+  });
+
+  it("没挂模型标签 ⇒ no-model，文案点明去详情顶部挂标签", () => {
+    const precheck = modelTestPrecheckForWorkflow({
+      encapsulationReady: true,
+      workflow: { modelTags: [] },
+    });
+    expect(precheck.ok).toBe(false);
+    if (precheck.ok) {
+      throw new Error("不该通过前置校验");
+    }
+    expect(precheck.reason).toBe("no-model");
+    expect(precheck.reasonText).toBe(MODEL_TEST_NO_MODEL_TEXT);
+    expect(precheck.reasonText).toContain("模型标签");
+  });
+
+  it("只有空白标签也算没挂（与 candidateModelName 的 trim 口径一致）", () => {
+    const precheck = modelTestPrecheckForWorkflow({
+      encapsulationReady: true,
+      workflow: { modelTags: ["  "] },
+    });
+    expect(precheck.ok).toBe(false);
+    if (precheck.ok) {
+      throw new Error("空白标签不算挂了模型");
+    }
+    expect(precheck.reason).toBe("no-model");
+  });
+
+  it("没完成工坊封装 ⇒ not-encapsulated，文案指向「编辑对外参数」页签", () => {
+    const precheck = modelTestPrecheckForWorkflow({
+      encapsulationReady: false,
+      workflow: { modelTags: ["Flux3 Image Klein"] },
+    });
+    expect(precheck.ok).toBe(false);
+    if (precheck.ok) {
+      throw new Error("不该通过前置校验");
+    }
+    expect(precheck.reason).toBe("not-encapsulated");
+    expect(precheck.reasonText).toBe(MODEL_TEST_NOT_ENCAPSULATED_TEXT);
+    expect(precheck.reasonText).toContain("封装");
+  });
+
+  it("两条都不过时先报「没挂模型标签」（顺序与落位判据一致）", () => {
+    const precheck = modelTestPrecheckForWorkflow({
+      encapsulationReady: false,
+      workflow: { modelTags: [] },
+    });
+    expect(precheck.ok).toBe(false);
+    if (precheck.ok) {
+      throw new Error("不该通过前置校验");
+    }
+    expect(precheck.reason).toBe("no-model");
+  });
+});
+
 describe("modelTestTargetForWorkflow：可落位", () => {
   it("判定可跳转时给出候选、用途与模式（视图据此预选并切页签）", () => {
     const workflow = workflowOption();
@@ -62,7 +134,7 @@ describe("modelTestTargetForWorkflow：可落位", () => {
 });
 
 describe("modelTestTargetForWorkflow：跳不过去要说明原因", () => {
-  it("没挂模型标签：说「先挂标签」，并指回详情", () => {
+  it("没挂模型标签：说「先挂标签」，文案与详情侧前置校验同一句", () => {
     const workflow = workflowOption({ modelTags: [] });
     const target = modelTestTargetForWorkflow({
       candidates: [workflowCandidate(workflow)],
@@ -74,7 +146,7 @@ describe("modelTestTargetForWorkflow：跳不过去要说明原因", () => {
       throw new Error("不该可落位");
     }
     expect(target.reason).toBe("no-model");
-    expect(target.reasonText).toContain("模型标签");
+    expect(target.reasonText).toBe(MODEL_TEST_NO_MODEL_TEXT);
   });
 
   it("没完成工坊封装：说「先配对外参数」，与未封装不可测的口径一致", () => {
@@ -89,7 +161,7 @@ describe("modelTestTargetForWorkflow：跳不过去要说明原因", () => {
       throw new Error("不该可落位");
     }
     expect(target.reason).toBe("not-encapsulated");
-    expect(target.reasonText).toContain("封装");
+    expect(target.reasonText).toBe(MODEL_TEST_NOT_ENCAPSULATED_TEXT);
   });
 
   it("候选里对不上（已停用 / 没进清单）：说明是哪一代候选缺失，不静默落空态", () => {

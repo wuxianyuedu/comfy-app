@@ -667,8 +667,17 @@
 - 行为与验收：默认页签 = 编辑对外参数（画布引擎按懒分块下载，首次打开付一次）；
   「编辑对外参数 / 画布」共用同一常驻实例，切页签只切视图模式，
   表单值与运行态不丢。
+- 头部「测试」：把这条工作流送到「测试模型」页并预选它（`wf::<id>`），按它声明的
+  模式摆放。**本地就判得出的两条原因就地提示、不跳转**：没挂模型标签、没完成工坊
+  封装 —— 这两种情况下测试页里选不到它，跳过去只是一次空跳；提示在详情页头部下方
+  （样式与测试页横幅同源），可关闭、换一条工作流即清，按钮本身不置灰。挂好标签 /
+  配完对外参数后再点照常跳转；「候选里没有它」仍是测试页判的第三条。
+  判据与文案收在一处（`modelTestPrecheckForWorkflow`），详情侧与测试页的落位判据
+  共用同一份，不各写一遍。
 - 落点：`src/components/studio/workflow-library/workflow-library-detail-config.ts`
-  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）
+  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）、
+  `src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx`、
+  `src/components/workshop/model-test-open-target.ts`
 
 #### FR-WF-09 详情 IO 预览页签
 
