@@ -7,6 +7,7 @@ import {
   addableContractInputs,
   contractModeTree,
   contractInputCatalog,
+  contractInputTypeInfo,
   contractModeLabel,
   customInputKindLabel,
   effectiveModeContract,
@@ -94,7 +95,7 @@ describe("全部参数表（「浏览全部参数」那一块）", () => {
       "duration",
       /* #942 抽卡纠偏起，种子是内置预制口之一（排在时长之后）。 */
       "seed",
-      /* 角色 LoRA 两枚（#2622）：排在种子之后（MODE_CONTRACT_INPUT_TYPES 的顺序）。 */
+      /* 角色 LoRA 两枚：排在种子之后（MODE_CONTRACT_INPUT_TYPES 的顺序）。 */
       "lora-name",
       "lora-strength",
       "reference-image",
@@ -117,5 +118,32 @@ describe("自定义口的简单类型清单", () => {
   it("三种类型各有展示名，看不懂的类型原样回显", () => {
     expect(CUSTOM_INPUT_KINDS.map((item) => item.kind)).toEqual(["text", "image", "number"]);
     expect(customInputKindLabel("number")).toBe("数字");
+  });
+});
+
+describe("类型说明与参考图计数", () => {
+  it("LoRA 名称 / 强度说明统一，带序号与不带序号同口径（0~2）", () => {
+    expect(contractInputTypeInfo("lora-name", [])).toEqual({
+      description: "角色 LoRA 名称",
+      type: "text",
+    });
+    expect(contractInputTypeInfo("lora-name-2", [])).toEqual({
+      description: "角色 LoRA 名称",
+      type: "text",
+    });
+    expect(contractInputTypeInfo("lora-strength", [])).toEqual({
+      description: "LoRA 强度（0~2）",
+      type: "number",
+    });
+    expect(contractInputTypeInfo("lora-strength-2", [])).toEqual({
+      description: "LoRA 强度（0~2）",
+      type: "number",
+    });
+  });
+
+  it("参考图目录项返回已有槽数量", () => {
+    const catalog = contractInputCatalog(["prompt", "reference-image-1", "reference-image-2"]);
+    expect(catalog.find((item) => item.type === "reference-image")?.count).toBe(2);
+    expect(catalog.find((item) => item.type === "prompt")?.count).toBe(1);
   });
 });

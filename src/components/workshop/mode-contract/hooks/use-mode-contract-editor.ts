@@ -50,6 +50,8 @@ export type ModeContractEditorController = {
   dirty: boolean;
   /** 当前编辑的契约草稿（null = 未选模式）。 */
   draft: ModeContract | null;
+  /** 保存失败、仍留着草稿的模式码（左栏持久标记 + 身份条轻提示）。 */
+  failedModes: ReadonlyArray<string>;
   /** 曲线救国的兜底：契约里一个必备口都没勾时要不要提示（视图据此给提示）。 */
   hasAnyRequired: boolean;
   /** 导入注册表（#5749）：并入当前注册表后落盘。 */
@@ -125,7 +127,11 @@ export function useModeContractEditor(): ModeContractEditorController {
     setDraft: draftState.setDraftRaw,
     setSaved: draftState.setSavedRaw,
   });
-  const batch = useModeContractBatch(registry);
+  const batch = useModeContractBatch(
+    registry,
+    draftState.enqueueRegistryResult,
+    draftState.clearFailedModes,
+  );
   const { mode, draft } = draftState;
   const modeActions = useModeContractModes({
     activeMode: mode,
@@ -156,6 +162,7 @@ export function useModeContractEditor(): ModeContractEditorController {
   return {
     mode,
     draft,
+    failedModes: draftState.failedModes,
     addMode: modeActions.addMode,
     deleteMode: modeActions.deleteMode,
     modeBusy: modeActions.busy,
@@ -195,8 +202,27 @@ export function useModeContractEditor(): ModeContractEditorController {
     lastChange: draftState.lastChange,
     applyToModes: (modes: ReadonlyArray<string>) =>
       draft ? batch.applyToModes(modes, draft) : Promise.resolve(),
-    resetModes: batch.resetModes,
+    resetModes: async (modes: ReadonlyArray<string>) => {
+      const includesCurrent = mode !== null && modes.some((target) => upperToken(target) === mode);
+      const previousDraft = draft;
+      /* 批量还原包含当前模式：先把草稿切到成品默认，避免等待落盘期间
+       * 800ms 自动保存把待保存的旧草稿又写回来。 */
+      if (includesCurrent) {
+        const fallback = registry.configured.find((contract) => contract.mode === mode);
+        if (fallback) {
+          draftState.restoreDraft(fallback);
+        }
+      }
+      try {
+        await batch.resetModes(modes);
+      } catch (error) {
+        if (includesCurrent && previousDraft) {
+          draftState.restoreDraft(previousDraft);
+        }
+        throw error;
+      }
+    },
     importContracts: (contracts: Array<ModeContract>) =>
-      batch.importContracts(contracts, mode, draftState.applyFromHistory),
+      batch.importContracts(contracts, mode, draftState.restoreDraft),
   };
 }

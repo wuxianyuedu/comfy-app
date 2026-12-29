@@ -15,6 +15,7 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
   return {
     mode: "T2I",
     draft: null,
+    failedModes: [],
     configured: [],
     devCheckout: true,
     stored: [],
@@ -62,6 +63,13 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
 const box = () => screen.getByRole("textbox", { name: "待导入的 JSON" });
 const confirmButton = () => screen.getByRole("button", { name: "确认导入" });
 const confirmIfAny = () => screen.queryByRole("button", { name: "确认导入" });
+function boxValue(): string {
+  const element = box();
+  if (!(element instanceof HTMLTextAreaElement)) {
+    throw new Error("待导入 JSON 的输入框不是 textarea");
+  }
+  return element.value;
+}
 
 function type(value: string) {
   fireEvent.change(box(), { target: { value } });
@@ -132,5 +140,49 @@ describe("JSON 面板的导入路", () => {
     await waitFor(() => {
       expect(confirmIfAny()).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("JSON 面板的诊断与导入反馈", () => {
+  it("非法 JSON 是整份错误提示，不出现「第 0 条」", async () => {
+    render(<ContractJsonPanel controller={stub()} />);
+    type("[{");
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("不是合法 JSON");
+    });
+    expect(screen.queryByText(/第 0 条/)).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("无法按条目定位");
+    expect(confirmIfAny()).toBeNull();
+  });
+
+  it("导入成功给出反馈并清空文本域，失败给出可见原因", async () => {
+    const controller = stub({ importContracts: vi.fn(() => Promise.resolve()) });
+    render(<ContractJsonPanel controller={controller} />);
+    type(T2I);
+    await waitFor(() => {
+      expect(confirmIfAny()).toBeInTheDocument();
+    });
+    fireEvent.click(confirmButton());
+    await waitFor(() => {
+      expect(screen.getByText(/已导入 1 个模式/)).toBeTruthy();
+    });
+    expect(boxValue()).toBe("");
+    expect(confirmIfAny()).toBeNull();
+  });
+
+  it("导入失败显示底层原因并保留输入", async () => {
+    const controller = stub({
+      importContracts: vi.fn(() => Promise.reject(new Error("写入失败"))),
+    });
+    render(<ContractJsonPanel controller={controller} />);
+    type(T2I);
+    await waitFor(() => {
+      expect(confirmIfAny()).toBeInTheDocument();
+    });
+    fireEvent.click(confirmButton());
+    await waitFor(() => {
+      expect(screen.getByText(/导入失败：写入失败/)).toBeTruthy();
+    });
+    expect(boxValue()).toBe(T2I);
   });
 });
