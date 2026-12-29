@@ -162,11 +162,28 @@ describe("planShotImage", () => {
 });
 
 describe("planCharacterImage", () => {
-  it("角色定妆照复用统一的视觉圣经与负向词口径", () => {
+  it("角色定妆照复用统一的视觉圣经与负向词口径，并带立绘约束与竖版默认尺寸", () => {
     const plan = planCharacterImage(character, meta, { seed: 5 });
     expect(plan.seed).toBe(5);
     expect(plan.prompt).toContain("暖色胶片");
+    expect(plan.prompt).toContain("full-body standing pose, front view");
+    expect(plan.prompt).toContain("single character only, solo");
+    expect(plan.prompt).not.toContain("mood:");
+    expect(plan.prompt).not.toContain("活泼");
     expect(plan.negative).toContain("文字水印");
+    expect(plan.negative).toContain("multiple people");
     expect(plan.promptDialect.dialect).toBe("natural");
+    expect(plan.size).toEqual({ ratio: "2:3", clarity: "1M", multiple: 64 });
+  });
+
+  it("显式传入提示词时仍补立绘约束；显式尺寸覆盖默认竖版", () => {
+    const plan = planCharacterImage(character, meta, {
+      prompt: "短发红裙女性",
+      size: { ratio: "9:16 竖屏", clarity: "2k", multiple: 64 },
+      seed: 6,
+    });
+    expect(plan.prompt).toContain("短发红裙女性");
+    expect(plan.prompt).toContain("character design sheet, character reference sheet");
+    expect(plan.size).toEqual({ ratio: "9:16 竖屏", clarity: "2k", multiple: 64 });
   });
 });
