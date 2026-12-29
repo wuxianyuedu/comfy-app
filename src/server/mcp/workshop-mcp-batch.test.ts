@@ -225,10 +225,7 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    const call = (vi.mocked(media.renderShotVideo).mock.calls.at(0)?.at(0) ?? {}) as Record<
-      string,
-      unknown
-    >;
+    const call = asRecord(vi.mocked(media.renderShotVideo).mock.lastCall?.[0]) ?? {};
     expect(call).toMatchObject({
       sessionId: "sess_1",
       shotId: "s1",
@@ -241,7 +238,7 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       fps: 16,
     });
     const size = asRecord(call.size);
-    expect(typeof size?.["ratio"] === "string" ? size["ratio"] : "").toContain("16:9");
+    expect(typeof size?.ratio === "string" ? size.ratio : "").toContain("16:9");
   });
 
   it("submit_video 无媒体执行器时 status:failed 归入 failed 并保留原始错误", async () => {
