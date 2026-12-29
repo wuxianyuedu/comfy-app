@@ -13,7 +13,7 @@ type LooseNode = Omit<Node, "height" | "width"> & {
 
 type SetNodesUpdater = Array<Node> | ((current: Array<Node>) => Array<Node | LooseNode>);
 
-type LooseReactFlowInstance = Omit<ReactFlowInstance<Node>, "setNodes"> & {
+type LooseReactFlowInstance = Omit<ReactFlowInstance, "setNodes"> & {
   setNodes: (updater: SetNodesUpdater) => void;
 };
 

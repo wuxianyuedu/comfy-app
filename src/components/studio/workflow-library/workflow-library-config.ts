@@ -91,13 +91,13 @@ export type WorkflowRow = {
   /** 来源分类（#5394）："disk" = 跟踪磁盘文件（临时版）；"official" = 随仓库固件
    *  种入的内置工作流；"cloud" = 存用户库的在线行；"local-pending" = 磁盘上有、
    *  但还没导入过的占位行。前三分由 `sourcePath` + `origin` 推导。 */
-  origin?: "disk" | "official" | "cloud" | undefined;
+  origin?: "disk" | "official" | "cloud";
   /** 这条工作流的 `paramMap` JSON 列（对外参数落点 / 输出取值行）。
    *  权威类型在 `~/lib/workflow/workflow-param-map`：服务端路由入参与这里
    *  是**同一份**声明。此前这里是 `Record<string, string>`（一层 key →
    *  string），而库里真实落的是按模式归拢的三层结构 —— 声明与运行时不符，
    *  没有任何消费点按它读，只靠双跳断言抹平（ISSUE #1460）。 */
-  paramMap?: WorkflowParamMap | null | undefined;
+  paramMap?: WorkflowParamMap | null;
   source?: "disk" | "official" | "cloud" | "local-pending" | undefined;
   sourceMtimeSec?: number | null | undefined;
   /** 导入来源在磁盘上的绝对路径。
