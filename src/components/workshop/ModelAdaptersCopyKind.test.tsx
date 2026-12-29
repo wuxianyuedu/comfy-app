@@ -311,3 +311,46 @@ describe("模型适配放弃未保存改动", () => {
     expect(screen.queryByText(/2 个模式配置/)).toBeNull();
   });
 });
+
+describe("模型适配左栏搜索与筛选提示", () => {
+  it("搜索中文模式名能命中挂该模式的模型", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      summary: [{ cloud: false, modes: ["T2I"], name: "agnes-image", official: true }],
+    });
+    render(<ModelAdaptersView />);
+    await user.type(screen.getByLabelText("搜索模型"), "文生图");
+    expect(document.querySelector('[data-model="agnes-image"]')).not.toBeNull();
+    expect(document.querySelector('[data-model="sora-video"]')).toBeNull();
+  });
+
+  it("当前未保存草稿里的模式也可搜索", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    await user.type(screen.getByLabelText("搜索模型"), "文生图");
+    expect(document.querySelector('[data-model="agnes-image"]')).not.toBeNull();
+    expect(document.querySelector('[data-model="sora-video"]')).toBeNull();
+  });
+
+  it("搜索无结果时显示空态", async () => {
+    const user = userEvent.setup();
+    current = baseController();
+    render(<ModelAdaptersView />);
+    await user.type(screen.getByLabelText("搜索模型"), "不存在");
+    expect(screen.getByText(/没有匹配的模型/)).toBeInTheDocument();
+  });
+
+  it("当前模型被筛选隐藏时给出提示", async () => {
+    const user = userEvent.setup();
+    current = baseController({
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    await user.type(screen.getByLabelText("搜索模型"), "nova");
+    expect(screen.getByText(/当前模型「agnes-image」已被筛选\/搜索隐藏/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /文生图/ })).toBeInTheDocument();
+  });
+});
