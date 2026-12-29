@@ -177,6 +177,8 @@ export const WorkflowLibraryIoPanelBody = ({
           onVisibilityChange={ioSource === "inApp" ? onVisibilityChange : undefined}
           seedModes={seedModes}
           showHiddenInMode
+          /* 同名参数（两行都叫 image）要靠来源节点名分辨：常驻显示，不只靠悬停。 */
+          showNodeTitle
           showOutputs
           values={defaultInputValues(previewIO, effectiveMode)}
           visibilityMode={effectiveMode}

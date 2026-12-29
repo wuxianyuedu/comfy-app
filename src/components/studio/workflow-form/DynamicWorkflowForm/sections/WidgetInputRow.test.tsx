@@ -172,3 +172,49 @@ describe("WidgetInputRow — 同名字段可辨识（#4960）", () => {
     expect(screen.queryByRole("button", { name: /定位到节点/ })).not.toBeInTheDocument();
   });
 });
+
+describe("WidgetInputRow — 行右侧常驻来源节点名", () => {
+  const imagePin = () =>
+    uploadPin({
+      nodeId: "164",
+      nodeTitle: "加载图像",
+      name: "image",
+      label: "image",
+      type: "COMBO",
+      control: "select",
+      ioKey: "164::widget::image",
+    });
+
+  it("缺省不渲染节点名（画布节点 / CreatePanel 观感不变）", () => {
+    renderRow(imagePin(), { onRequiredChange: vi.fn() });
+    expect(screen.queryByText("加载图像")).not.toBeInTheDocument();
+  });
+
+  it("showNodeTitle 时行右侧常驻显示节点名，不靠悬停", () => {
+    renderRow(imagePin(), { onRequiredChange: vi.fn(), showNodeTitle: true });
+    expect(screen.getByText("加载图像")).toBeInTheDocument();
+  });
+
+  it("节点标题为空时不渲染空标签，也不在悬停提示里留孤立的 ·", async () => {
+    const user = userEvent.setup();
+    renderRow(
+      uploadPin({
+        nodeId: "5",
+        nodeTitle: "  ",
+        name: "prompt",
+        label: "正向提示词",
+        type: "STRING",
+        control: "text",
+        ioKey: "5::widget::prompt",
+      }),
+      { onRequiredChange: vi.fn(), showNodeTitle: true },
+    );
+    expect(document.querySelector("body")?.textContent).not.toContain("· ·");
+    await user.hover(screen.getByText("正向提示词"));
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(
+        "#5 · prompt",
+      );
+    });
+  });
+});
