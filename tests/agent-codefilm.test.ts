@@ -332,6 +332,104 @@ describe("agent:codefilm 失败展示与 --json 失败路径", () => {
   });
 });
 
+describe("agent:codefilm 参数校验（子命令旗标与数值参数）", () => {
+  it("数值解析失败进入 errors（不静默吞掉）", () => {
+    expect(
+      validateCodeFilmArgs(parseCodeFilmArgs(["status", "--film", "f1", "--wait-seconds", "abc"])),
+    ).toEqual([expect.stringContaining("--wait-seconds 必须是 1–60 的整数")]);
+    expect(
+      validateCodeFilmArgs(parseCodeFilmArgs(["status", "--film", "f1", "--timeout", "abc"])),
+    ).toEqual([expect.stringContaining("--timeout 必须是正数毫秒")]);
+    expect(
+      validateCodeFilmArgs(
+        parseCodeFilmArgs(["generate", "--script-file", "s.md", "--target-shots", "abc"]),
+      ),
+    ).toEqual([expect.stringContaining("--target-shots 必须是正整数")]);
+  });
+
+  it("按子命令拒绝不相关旗标", () => {
+    expect(
+      validateCodeFilmArgs(
+        parseCodeFilmArgs(["status", "--film", "f1", "--contract-file", "c.json"]),
+      ),
+    ).toEqual([expect.stringContaining("codefilm:status 不支持参数 --contract-file")]);
+    expect(validateCodeFilmArgs(parseCodeFilmArgs(["start", "--film", "f1", "--wait"]))).toEqual([
+      expect.stringContaining("codefilm:start 不支持参数 --wait"),
+    ]);
+    expect(
+      validateCodeFilmArgs(parseCodeFilmArgs(["start", "--film", "f1", "--wait-seconds", "5"])),
+    ).toEqual([expect.stringContaining("codefilm:start 不支持参数 --wait-seconds")]);
+    expect(
+      validateCodeFilmArgs(parseCodeFilmArgs(["start", "--film", "f1", "--timeout", "5000"])),
+    ).toEqual([expect.stringContaining("codefilm:start 不支持参数 --timeout")]);
+  });
+
+  it("--json 下数值解析失败走 BAD_ARGS/exit2", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    try {
+      const code = await main(["status", "--film", "f1", "--wait-seconds", "abc", "--json"]);
+      expect(code).toBe(2);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "BAD_ARGS" });
+      expect(JSON.stringify(payload)).toContain("--wait-seconds 必须是 1–60 的整数");
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("--json 下 HTTP 失败保留 tRPC 错误码", async () => {
+    const out: Array<string> = [];
+    const err: Array<string> = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      err.push(String(chunk));
+      return true;
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ error: { json: { message: "代码成片不存在", code: "NOT_FOUND" } } }),
+          { status: 404, statusText: "Not Found", headers: { "content-type": "application/json" } },
+        ),
+      );
+    try {
+      const code = await main([
+        "status",
+        "--film",
+        "film_nope",
+        "--json",
+        "--url",
+        "http://127.0.0.1:9",
+      ]);
+      expect(code).toBe(1);
+      expect(err.join("")).toBe("");
+      const payload: unknown = JSON.parse(out.join(""));
+      expect(payload).toMatchObject({ ok: false, code: "STATUS_FAILED", trpcCode: "NOT_FOUND" });
+      expect(JSON.stringify(payload)).toContain("404");
+      expect(JSON.stringify(payload)).toContain("代码成片不存在");
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
 describe("agent:codefilm 帮助旗标对账", () => {
   it("HELP 里的 --旗标 集合 === 解析器认识的旗标集合", () => {
     const src = readFileSync(
