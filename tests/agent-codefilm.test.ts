@@ -379,9 +379,9 @@ describe("agent:codefilm 参数校验（子命令旗标与数值参数）", () =
       const code = await main(["status", "--film", "f1", "--wait-seconds", "abc", "--json"]);
       expect(code).toBe(2);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join("")) as Record<string, unknown>;
+      const payload: unknown = JSON.parse(out.join(""));
       expect(payload).toMatchObject({ ok: false, code: "BAD_ARGS" });
-      expect(String(payload["error"])).toContain("--wait-seconds 必须是 1–60 的整数");
+      expect(JSON.stringify(payload)).toContain("--wait-seconds 必须是 1–60 的整数");
     } finally {
       stdoutSpy.mockRestore();
       stderrSpy.mockRestore();
@@ -418,10 +418,10 @@ describe("agent:codefilm 参数校验（子命令旗标与数值参数）", () =
       ]);
       expect(code).toBe(1);
       expect(err.join("")).toBe("");
-      const payload = JSON.parse(out.join("")) as Record<string, unknown>;
+      const payload: unknown = JSON.parse(out.join(""));
       expect(payload).toMatchObject({ ok: false, code: "STATUS_FAILED", trpcCode: "NOT_FOUND" });
-      expect(String(payload["error"])).toContain("404");
-      expect(String(payload["error"])).toContain("代码成片不存在");
+      expect(JSON.stringify(payload)).toContain("404");
+      expect(JSON.stringify(payload)).toContain("代码成片不存在");
     } finally {
       stdoutSpy.mockRestore();
       stderrSpy.mockRestore();

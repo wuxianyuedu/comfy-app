@@ -65,7 +65,7 @@ export function parseSuperjsonEnvelope(payload) {
   const data =
     typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
-    return /** @type {RunSnapshot} */ (data.json);
+    return /** @type {RunSnapshot} */ (/** @type {unknown} */ (data.json));
   }
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
   return (data ?? payload) || {};
