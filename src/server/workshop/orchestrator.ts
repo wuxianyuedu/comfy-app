@@ -24,11 +24,8 @@ import {
 import { fireAndForget } from "~/lib/async/async-action";
 import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
 import {
-  buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
-  mergeCharacterDrafts,
-  parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
 import {
@@ -49,6 +46,7 @@ import {
   sessionMutationMutex,
 } from "./orchestrator-core";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
+import { extractCharactersImpl } from "./orchestrator-characters";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
@@ -334,21 +332,15 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
   await repo.updateState(id, state, baseline);
   return { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) };
 }
-// oxfmt-ignore
-export async function setScript(id: string, markdown: string, parse = true) { return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse)); }
-// oxfmt-ignore
-async function extractCharactersImpl(id: string, force = false) {
-  const { state, baseline } = await load(id);
-  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") { throw new Error("请先生成 / 设置脚本再提取角色"); }
-  if (!force && state.characters.length > 0) { return { added: 0, skipped: state.characters.length, total: state.characters.length, characters: state.characters }; }
-  const { items: drafts, notice } = await runWorkshopScriptBatches({ script: state.meta.scriptMarkdown, buildMessages: (batch) => buildExtractCharactersMessages(batch.text, { partLabel: batch.label, previousSummary: batch.previousSummary, projectType: state.meta.type }), parse: parseExtractedCharacters });
-  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
-  state.characters = list; state.stage = advancePipelineStage(state.stage, "character"); await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list, notice };
+export async function setScript(id: string, markdown: string, parse = true) {
+  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
 }
-// oxfmt-ignore
+
+// ── 阶段 2：角色卡 ─────────────────────────────────────────────
 export async function extractCharacters(id: string, force = false) {
-  return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () => sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)));
+  return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
+    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
+  );
 }
 
 async function setCharactersImpl(id: string, characters: Array<Character>) {
