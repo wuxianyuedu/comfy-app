@@ -3,7 +3,7 @@ import { z } from "zod";
 import { characterPatchSchema, shotPatchSchema } from "~/lib/workshop/write-input";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
-import { storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { storyboardWriteQualityForSession } from "./workshop-storyboard-gate";
 import { expectedUpdatedAtSchema, writeMetaOf, writeOptionsFor } from "./workshop-write-options";
 
 type TextToolResult = { content: Array<{ text: string; type: "text" }> };
@@ -75,7 +75,7 @@ export function registerWorkshopPatchTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等 patch 落库，再回读会话状态算分镜质量，顺序不可交换
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(session?.shots) ? session.shots : [];
-      const quality = storyboardWriteQuality(session, shots);
+      const quality = await storyboardWriteQualityForSession(session, shots);
       const shot = shots.find((item) => item.id === args.shotId) ?? saved;
       const meta = writeMetaOf(saved);
       return json({ quality, shot, ...meta });
