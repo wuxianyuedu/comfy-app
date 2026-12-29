@@ -127,6 +127,23 @@ describe("buildLibraryNodes — 首帧尺寸的声明方式", () => {
     expect(host.width).toBeUndefined();
   });
 
+  it("三列内容节点都不可拖，但自带命中外壳（pointerEvents all + nopan）", () => {
+    /* 三列是固定布局：拖散没有去处（拖完回原位 = 什么都没发生），所以节点
+     *  一律 draggable: false；但「不可拖」不能把卡面变成点不动 —— React Flow
+     *  在「可选中 / 可拖 / 挂回调」三者皆否时会把节点外壳写成 pointer-events:
+     *  none，表单输入、端点、按钮就全点不动了。命中面因此写在节点自己身上，
+     *  `nopan` 保证在卡面上按下起手不会把画布一起平移（平移仍走空白处）。 */
+    for (const id of [LIB_NODE_PARAMS, LIB_NODE_HOST, LIB_NODE_OUTPUTS]) {
+      const node = byId(id);
+      expect(node.draggable, `${id} 应不可拖`).toBe(false);
+      expect(node.style?.pointerEvents, `${id} 的卡面要拿得到指针事件`).toBe("all");
+      expect(node.className, `${id} 不参与画布平移`).toContain("nopan");
+      /* 不可选中 / 不可删那条保持原样（点选会挂蓝框、Delete 可能误删整列）。 */
+      expect(node.selectable, id).toBe(false);
+      expect(node.deletable, id).toBe(false);
+    }
+  });
+
   it("fitView 目标跟着可见节点收窄：隐藏两列时只按宿主缩放（#5658）", () => {
     expect(libraryFitViewOptions().nodes.map((item) => item.id)).toEqual([
       LIB_NODE_PARAMS,
