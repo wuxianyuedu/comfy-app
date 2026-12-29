@@ -231,7 +231,7 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
         useLipSync: true,
         frames: 81,
         fps: 16,
-        size: expect.objectContaining({ ratio: expect.stringContaining("16:9") }),
+        size: expect.objectContaining({ ratio: expect.stringContaining("16:9") }) as unknown,
       }),
     );
   });
