@@ -461,3 +461,47 @@ describe("编辑对外参数模式：参数值只读", () => {
     }
   });
 });
+
+/* 「编辑对外参数」页签中间宿主卡片（`LibraryHostCard` + compact 表单）同样在参数行
+ * 右侧常驻显示来源节点名：同名 `image` 两行要靠它分清来自哪个节点。 */
+describe("编辑对外参数：宿主卡片常驻显示来源节点名", () => {
+  const twoImages: WorkflowIOMap = {
+    "11::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "11",
+      name: "image",
+      label: "image",
+      nodeTitle: "首帧图像",
+      type: "COMBO",
+      defaultValue: "a.png",
+    },
+    "12::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "12",
+      name: "image",
+      label: "image",
+      nodeTitle: "尾帧图像",
+      type: "COMBO",
+      defaultValue: "b.png",
+    },
+  };
+
+  it("两个同名参数行各显示自己的来源节点名", () => {
+    render(
+      <WorkflowCanvasNodePreview
+        defaultMode="T2I"
+        onPatchParamMap={vi.fn()}
+        paramMap={{}}
+        taskType="t2i"
+        usable
+        workflowId="wf-3"
+        workflowIO={twoImages}
+        workflowName="首尾帧工作流"
+      />,
+    );
+    expect(screen.getByText("首帧图像")).toBeInTheDocument();
+    expect(screen.getByText("尾帧图像")).toBeInTheDocument();
+  });
+});
