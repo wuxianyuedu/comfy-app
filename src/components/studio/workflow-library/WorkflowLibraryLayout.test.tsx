@@ -440,11 +440,11 @@ describe("画布页签：画布铺到面板底部（ISSUE #596）", () => {
 describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动落点", () => {
   const ROOT = path.resolve(__dirname);
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
-
   it("第 1 条：不再显示「手动 / 自动」落点（相关字段也一并删了）", () => {
     /* 落点现在**只**来自作者画的线（没有第二条来源），「手动落点」这句话已经
      *  没有区分能力，留着只会让用户以为还有别的落点来源。 */
-    expect(read("WorkflowParamCardColumn.tsx")).not.toContain("手动落点");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
+    expect(column).not.toContain("手动落点");
     expect(read("LibraryHostCard.tsx")).not.toContain("手动落点");
     /* 状态派生的类型上也不再有这个字段（不是只把渲染删掉）。 */
     const status = readFileSync(
@@ -455,7 +455,7 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
   });
 
   it("第 2 条：每个口标出必填 / 可选（卡片头徽标，随模式契约）", () => {
-    const column = read("WorkflowParamCardColumn.tsx");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
     /* 必填 / 可选徽标走共享组件（ISSUE #4072）：模式契约编辑器与卡片列
        共用 `ContractRequiredBadge`，不各写一份胶囊类名。 */
     expect(column).toContain("<ContractRequiredBadge required={meta.required} />");
@@ -464,7 +464,7 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
   });
 
   it("第 2 条复审（ISSUE #720）：没落点的可选口不再多挂一个同义徽标", () => {
-    const column = read("WorkflowParamCardColumn.tsx");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
     /* 用户口径：「可选-未落地 有些重复了，前面已经显示了可选标签」。
        「必填 / 可选」读的正是「没落点会不会挡住运行」，再挂一个同义徽标就是把
        同一份事实换个说法说第二遍。判据先去掉注释 —— 把「为什么删掉它」写进

@@ -58,9 +58,9 @@ export function dispatchedState(written: Array<string>): {
   if (!isRecord(parsed)) {
     return {};
   }
-  const dispatched = parsed.dispatched;
-  const reason = parsed.reason;
-  const sha = parsed.sha;
+  const dispatched = parsed["dispatched"];
+  const reason = parsed["reason"];
+  const sha = parsed["sha"];
   return {
     dispatched: typeof dispatched === "boolean" ? dispatched : undefined,
     reason: typeof reason === "string" ? reason : undefined,
@@ -85,12 +85,12 @@ export function readDispatchBody(bodyText: string): {
   if (!isRecord(parsed)) {
     return {};
   }
-  const payload = parsed.client_payload;
+  const payload = parsed["client_payload"];
   const client = isRecord(payload) ? payload : undefined;
-  const headSha = client?.head_sha;
-  const mergeTree = client?.merge_tree;
-  const prTitle = client?.pr_title;
-  const eventType = parsed.event_type;
+  const headSha = client?.["head_sha"];
+  const mergeTree = client?.["merge_tree"];
+  const prTitle = client?.["pr_title"];
+  const eventType = parsed["event_type"];
   return {
     client_payload: client
       ? {
@@ -251,14 +251,14 @@ export function harnessPush(
       /* 清单里的对象逐字回一条 download，让核对判 OK（对象形状与 OID 无关，只数条数）。 */
       const bodyText = typeof init?.body === "string" ? init.body : "{}";
       const asked: unknown = JSON.parse(bodyText);
-      const askedObjects = isRecord(asked) ? asked.objects : undefined;
+      const askedObjects = isRecord(asked) ? asked["objects"] : undefined;
       const objects = isUnknownArray(askedObjects) ? askedObjects : [];
       return Promise.resolve(
         new Response(
           JSON.stringify({
             objects: objects.map((o) => ({
               actions: { download: { href: "https://lfs/ok" } },
-              oid: isRecord(o) && typeof o.oid === "string" ? o.oid : "",
+              oid: isRecord(o) && typeof o["oid"] === "string" ? o["oid"] : "",
             })),
           }),
           { status: 200 },

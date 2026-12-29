@@ -148,7 +148,7 @@ export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaul
 
 /** @param {Runner} run */
 function locateGitleaks(run = defaultRun) {
-  const bin = process.env.GITLEAKS_BIN || "gitleaks";
+  const bin = process.env["GITLEAKS_BIN"] || "gitleaks";
   const result = run(bin, ["version"]);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (result?.status !== 0) {

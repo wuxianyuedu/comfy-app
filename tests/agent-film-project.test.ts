@@ -55,12 +55,12 @@ describe("项目入口：--list-projects / --new / --delete-project 的纯逻辑
     expect(c.method).toBe("POST");
     expect(c.url).toBe(`${defaultBaseUrl()}/api/mcp`);
     const body = c.body;
-    if (!isRecord(body) || !isRecord(body.params) || !isRecord(body.params.arguments)) {
+    if (!isRecord(body) || !isRecord(body["params"]) || !isRecord(body["params"]["arguments"])) {
       throw new Error("MCP 建会话调用体形状不符：缺 params.arguments");
     }
-    expect(body.method).toBe("tools/call");
-    expect(body.params.name).toBe("workshop_create_session");
-    expect(body.params.arguments).toMatchObject({ title: "一只猫", idea: "一只猫" });
+    expect(body["method"]).toBe("tools/call");
+    expect(body["params"]["name"]).toBe("workshop_create_session");
+    expect(body["params"]["arguments"]).toMatchObject({ title: "一只猫", idea: "一只猫" });
   });
 
   it("parseCreateSessionResult：取回真实 projectId，缺号/错误信封都报错", () => {
@@ -89,12 +89,12 @@ describe("项目入口：--list-projects / --new / --delete-project 的纯逻辑
     expect(c.method).toBe("POST");
     expect(c.url).toBe(`${defaultBaseUrl()}/api/mcp`);
     const body = c.body;
-    if (!isRecord(body) || !isRecord(body.params) || !isRecord(body.params.arguments)) {
+    if (!isRecord(body) || !isRecord(body["params"]) || !isRecord(body["params"]["arguments"])) {
       throw new Error("MCP 删项目调用体形状不符：缺 params.arguments");
     }
-    expect(body.method).toBe("tools/call");
-    expect(body.params.name).toBe("workshop_delete_project");
-    expect(body.params.arguments).toMatchObject({ projectId: "proj_del" });
+    expect(body["method"]).toBe("tools/call");
+    expect(body["params"]["name"]).toBe("workshop_delete_project");
+    expect(body["params"]["arguments"]).toMatchObject({ projectId: "proj_del" });
   });
 
   it("parseDeleteProjectResult：取回 deleted / projectId，缺号/错误信封都报错", () => {

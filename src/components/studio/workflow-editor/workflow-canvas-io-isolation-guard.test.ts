@@ -123,7 +123,10 @@ describe("库内「画布节点」页签仍是映射连线的编辑面", () => {
      * （`endpoint`），卡片列只负责把槽位让出来。这条边界必须留在源码里：
      * 卡片列一旦直接用 `<Handle>`，它就不能再被非画布表面复用。 */
     const column = stripComments(
-      readFileSync(path.join(LIBRARY_DIR, "WorkflowParamCardColumn.tsx"), "utf8"),
+      [
+        readFileSync(path.join(LIBRARY_DIR, "WorkflowParamCardColumn.tsx"), "utf8"),
+        readFileSync(path.join(LIBRARY_DIR, "WorkflowParamCardColumnCards.tsx"), "utf8"),
+      ].join("\n"),
     );
     expect(column).toContain("endpoint");
     for (const forbidden of ["@xyflow/react", "Handle", "onConnect"]) {

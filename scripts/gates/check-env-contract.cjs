@@ -62,7 +62,7 @@ function objectKeys(objectLiteral) {
   /** @type {string[]} */
   const keys = [];
   for (const prop of objectLiteral.properties) {
-    if (!("name" in prop) || prop.name === undefined) {
+    if (!("name" in prop)) {
       continue;
     }
     const name = prop.name;

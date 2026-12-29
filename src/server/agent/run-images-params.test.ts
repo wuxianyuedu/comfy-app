@@ -131,11 +131,11 @@ describe("execImages · run 成片参数", () => {
     const view = toRunView(row);
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(String(arg.prompt)).not.toContain("@image_1=identity");
-    expect(String(arg.prompt)).not.toContain("@image_2=background");
+    expect(String(arg["prompt"])).not.toContain("@image_1=identity");
+    expect(String(arg["prompt"])).not.toContain("@image_2=background");
     // 身份参考优先且不被镜头自带参考图挤掉
-    expect(arg.referenceImages).toEqual(["/portrait-1.png", "/shot-1.png", "/shot-2.png"]);
-    expect(arg.loras).toEqual([{ name: "lora-a", strength: 0.5 }]);
+    expect(arg["referenceImages"]).toEqual(["/portrait-1.png", "/shot-1.png", "/shot-2.png"]);
+    expect(arg["loras"]).toEqual([{ name: "lora-a", strength: 0.5 }]);
   });
 
   it("run 未给 size 时回落镜头 params 里的画幅", async () => {
@@ -244,12 +244,12 @@ describe("execImages · run 成片参数", () => {
 
     const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
     const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
-    expect(preview.seed).toEqual(expect.any(Number));
-    expect(final.seed).toBe(preview.seed);
-    expect(preview.referenceImages).toEqual(["/api/refs/one.png"]);
-    expect(final.referenceImages).toEqual(preview.referenceImages);
-    expect(preview.prompt).toBe(final.prompt);
-    expect(String(preview.prompt)).not.toContain("@image_1=identity");
+    expect(preview["seed"]).toEqual(expect.any(Number));
+    expect(final["seed"]).toBe(preview["seed"]);
+    expect(preview["referenceImages"]).toEqual(["/api/refs/one.png"]);
+    expect(final["referenceImages"]).toEqual(preview["referenceImages"]);
+    expect(preview["prompt"]).toBe(final["prompt"]);
+    expect(String(preview["prompt"])).not.toContain("@image_1=identity");
     const saved = await productionRepository.getForUser(USER, PROJ);
     expect(savedShot(saved)).toEqual({
       previewUrl: "/api/generated/preview.png",
@@ -367,8 +367,8 @@ describe("execImages · 表演参考只把代表帧放进图生图参考", () =>
       expect(refs).toContain("/api/generated/acting-frame.jpg");
       expect(refs).toContain("/portrait.png");
       expect(refs.some((url) => url.endsWith(".mp4"))).toBe(false);
-      expect(String(arg.prompt)).not.toContain("@image_1=performance");
-      expect(String(arg.prompt)).not.toContain("这是表演参考，只取神态与动作");
+      expect(String(arg["prompt"])).not.toContain("@image_1=performance");
+      expect(String(arg["prompt"])).not.toContain("这是表演参考，只取神态与动作");
     }
   });
 

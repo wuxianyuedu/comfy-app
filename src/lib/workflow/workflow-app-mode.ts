@@ -36,35 +36,39 @@ export type LinearSourceNode = {
 
 /** 从 RAW 工作流 JSON 里收窄出 `extra.linearData`；缺失或形状不符返回 null
  *  （「没有 App Mode 选择」与「选择为空」是两回事：后者返回空 inputs/outputs）。 */
+function parseLinearInputEntry(entry: unknown): LinearInputTuple | null {
+  /* 元组收窄：前两项必须是字符串；config（第三项）存在时必须是普通对象。
+   * 形状不符的条目整条丢弃 —— 与 parseWorkflowIOMap 对坏条目的口径一致。 */
+  if (!isUnknownArray(entry) || entry.length < 2) {
+    return null;
+  }
+  const [widgetId, name, config] = entry;
+  if (typeof widgetId !== "string" || typeof name !== "string") {
+    return null;
+  }
+  if (config === undefined || config === null || !isPlainRecord(config)) {
+    return [widgetId, name];
+  }
+  return [widgetId, name, config];
+}
+
 export function extractLinearData(rawJson: unknown): LinearData | null {
   if (!isPlainRecord(rawJson)) {
     return null;
   }
-  const extra = rawJson.extra;
-  if (!isPlainRecord(extra) || !isPlainRecord(extra.linearData)) {
+  const extra = rawJson["extra"];
+  if (!isPlainRecord(extra) || !isPlainRecord(extra["linearData"])) {
     return null;
   }
-  const rawInputs = extra.linearData.inputs;
-  const rawOutputs = extra.linearData.outputs;
+  const rawInputs = extra["linearData"]["inputs"];
+  const rawOutputs = extra["linearData"]["outputs"];
   const inputs: Array<LinearInputTuple> = [];
   if (isUnknownArray(rawInputs)) {
     for (const entry of rawInputs) {
-      /* 元组收窄：前两项必须是字符串；config（第三项）存在时必须是普通对象。
-       * 形状不符的条目整条丢弃 —— 与 parseWorkflowIOMap 对坏条目的口径一致。 */
-      if (!isUnknownArray(entry) || entry.length < 2) {
-        continue;
+      const parsed = parseLinearInputEntry(entry);
+      if (parsed !== null) {
+        inputs.push(parsed);
       }
-      const [widgetId, name, config] = entry;
-      if (typeof widgetId !== "string" || typeof name !== "string") {
-        continue;
-      }
-      inputs.push(
-        config === undefined || config === null
-          ? [widgetId, name]
-          : isPlainRecord(config)
-            ? [widgetId, name, config]
-            : [widgetId, name],
-      );
     }
   }
   const outputs: Array<string> = isUnknownArray(rawOutputs)

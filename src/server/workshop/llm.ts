@@ -31,11 +31,11 @@ export type WorkshopLLMConfig = {
 
 function envDefaults(): WorkshopLLMConfig {
   return {
-    baseUrl: process.env.LLM_BASE_URL ?? OLLAMA_DEFAULT_BASE_URL,
-    model: process.env.LLM_MODEL ?? "",
-    apiKey: process.env.LLM_API_KEY ?? null,
-    temperature: Number(process.env.LLM_TEMPERATURE ?? 0.7),
-    maxTokens: Number(process.env.LLM_MAX_TOKENS ?? 2048),
+    baseUrl: process.env["LLM_BASE_URL"] ?? OLLAMA_DEFAULT_BASE_URL,
+    model: process.env["LLM_MODEL"] ?? "",
+    apiKey: process.env["LLM_API_KEY"] ?? null,
+    temperature: Number(process.env["LLM_TEMPERATURE"] ?? 0.7),
+    maxTokens: Number(process.env["LLM_MAX_TOKENS"] ?? 2048),
   };
 }
 
@@ -75,7 +75,7 @@ export async function getWorkshopLLMConfig(): Promise<WorkshopLLMConfig> {
 function headersFor(cfg: WorkshopLLMConfig): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (cfg.apiKey !== null && cfg.apiKey !== "") {
-    h.Authorization = `Bearer ${cfg.apiKey}`;
+    h["Authorization"] = `Bearer ${cfg.apiKey}`;
   }
   return h;
 }
@@ -111,17 +111,17 @@ function optionalCount(value: unknown): number | undefined {
 function readUpstreamUsage(
   root: Record<string, unknown> | null | undefined,
 ): WorkshopLLMUsage | null {
-  const usage = asRecord(root?.usage);
+  const usage = asRecord(root?.["usage"]);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (usage === undefined || usage === null) {
     return null;
   }
-  const details = asRecord(usage.prompt_tokens_details);
+  const details = asRecord(usage["prompt_tokens_details"]);
   const cached =
-    optionalCount(details?.cached_tokens) ?? optionalCount(usage.cache_read_input_tokens);
-  const completionTokens = optionalCount(usage.completion_tokens);
-  const promptTokens = optionalCount(usage.prompt_tokens);
-  const totalTokens = optionalCount(usage.total_tokens);
+    optionalCount(details?.["cached_tokens"]) ?? optionalCount(usage["cache_read_input_tokens"]);
+  const completionTokens = optionalCount(usage["completion_tokens"]);
+  const promptTokens = optionalCount(usage["prompt_tokens"]);
+  const totalTokens = optionalCount(usage["total_tokens"]);
   const result: WorkshopLLMUsage = {
     ...(completionTokens === undefined ? {} : { completionTokens }),
     ...(promptTokens === undefined ? {} : { promptTokens }),
@@ -211,12 +211,13 @@ export async function completeWorkshopLLMWithUsage(
   // LLM 响应体是外来 JSON：逐层按宽松对象/数组读，content 非字符串回落 ""。
   const raw: unknown = await res.json();
   const root = asRecord(raw);
-  const rawChoices = root?.choices;
+  const rawChoices = root?.["choices"];
   const choices = isUnknownArray(rawChoices) ? rawChoices : [];
   const choice = asRecord(choices[0]);
-  const message = asRecord(choice?.message);
-  const content = message?.content;
-  const finishReason = typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
+  const message = asRecord(choice?.["message"]);
+  const content = message?.["content"];
+  const finishReason =
+    typeof choice?.["finish_reason"] === "string" ? choice["finish_reason"] : null;
   return {
     finishReason,
     firstTokenMs: null,

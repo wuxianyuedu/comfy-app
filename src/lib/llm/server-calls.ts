@@ -73,11 +73,11 @@ export function composeUpstreamSignal(
 }
 
 type ChatCallOptions = {
-  responseFormatJson?: boolean;
+  responseFormatJson?: boolean | undefined;
   /** 外部取消信号（如 HTTP 路由的 `req.signal`）：客户端断开时连上游一起停。 */
   signal?: AbortSignal | undefined;
   stream: boolean;
-  tools?: Array<LLMTool>;
+  tools?: Array<LLMTool> | undefined;
 };
 
 /** 统一的上游对话请求（三种格式的 url / headers / body 由 `./api-format` 组装）：

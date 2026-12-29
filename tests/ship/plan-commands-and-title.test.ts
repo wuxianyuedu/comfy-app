@@ -213,7 +213,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
     for (const m of src.matchAll(
       /cnbJson\(run,\s*\[\s*"(?<module>\w+)"\s*,\s*"(?<tool>[\w-]+)"/g,
     )) {
-      called.add(`${m.groups?.module ?? ""} ${m.groups?.tool ?? ""}`);
+      called.add(`${m.groups?.["module"] ?? ""} ${m.groups?.["tool"] ?? ""}`);
     }
     const planned = new Set<string>();
     /* 两个显式动作**都拨上**才是「源码里可能伸手的全部集合」：`--merge` 与
@@ -239,7 +239,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
     })) {
       const m = /^cnb (?<module>\w+) (?<tool>[\w-]+)/.exec(line);
       if (m) {
-        planned.add(`${m.groups?.module ?? ""} ${m.groups?.tool ?? ""}`);
+        planned.add(`${m.groups?.["module"] ?? ""} ${m.groups?.["tool"] ?? ""}`);
       }
     }
     // 前置断言：提取本身要真的抓到东西（正则写漂会让两侧都成空集、于是恒绿）。

@@ -28,6 +28,12 @@ import {
 
 export const DEV_SERVER_PROBE_MS = 2000;
 
+function clearTimerRef(ref: { current: ReturnType<typeof setTimeout> | null }): void {
+  if (ref.current) {
+    clearTimeout(ref.current);
+  }
+}
+
 /**
  * 单拍探测超时。取 5s（ISSUE #4140）：进程**真死**时 TCP 立即被拒（ECONNREFUSED），
  * 探测瞬间失败、不走这条超时——真实断开的检出速度由「连拍门槛」决定，与这个数无关。
@@ -227,11 +233,12 @@ async function probeBootId(): Promise<ProbeResult> {
      *  「没有字段」处理（与旧代码读到 undefined 的回包结局一致）。 */
     const payload: unknown = await res.json();
     const data: Record<string, unknown> = isPlainRecord(payload) ? payload : {};
-    const runId = typeof data.runId === "string" && data.runId.length > 0 ? data.runId : null;
-    return typeof data.bootId === "string" && data.bootId.length > 0
+    const runId =
+      typeof data["runId"] === "string" && data["runId"].length > 0 ? data["runId"] : null;
+    return typeof data["bootId"] === "string" && data["bootId"].length > 0
       ? {
           ok: true,
-          bootId: data.bootId,
+          bootId: data["bootId"],
           runId,
           checkout: readDevCheckoutIdentity(data),
           payload: data,
@@ -254,6 +261,92 @@ async function probeBootId(): Promise<ProbeResult> {
       routeTableStale: false,
     };
   }
+}
+
+async function askShellProcessAlive(
+  stoppedRef: { current: boolean },
+  setProcessAlive: (value: boolean | null) => void,
+): Promise<void> {
+  try {
+    const answer = await withTimeoutResult(readAppServiceProcessAlive(), 2500, null);
+    if (!stoppedRef.current) {
+      setProcessAlive(answer);
+    }
+  } catch {
+    /* catch-ignore: 壳侧进程信号取不到时按无信号回退，不影响 HTTP 探活结论 */
+    if (!stoppedRef.current) {
+      setProcessAlive(null);
+    }
+  }
+}
+
+type ProbeSuccessContext = {
+  bootId: string;
+  exitFetchedForBootIdRef: { current: string | null };
+  lastBootIdRef: { current: string | null };
+  recentTimerRef: { current: ReturnType<typeof setTimeout> | null };
+  setLastExit: (value: AppServiceExitNotice) => void;
+  setLastExitAt: (value: number | null) => void;
+  setLastRestartAt: (value: number) => void;
+  setProcessIsNew: (value: boolean) => void;
+  setRestarting: (value: boolean) => void;
+  stoppedRef: { current: boolean };
+};
+
+async function applyProbeSuccess(ctx: ProbeSuccessContext): Promise<boolean> {
+  const {
+    bootId,
+    exitFetchedForBootIdRef,
+    lastBootIdRef,
+    recentTimerRef,
+    setLastExit,
+    setLastExitAt,
+    setLastRestartAt,
+    setProcessIsNew,
+    setRestarting,
+    stoppedRef,
+  } = ctx;
+  const prevBootId = lastBootIdRef.current;
+
+  /* 真正重启判定：已有对比基准（非首次/非刷新后首探）且 bootId 变化。
+   * 首次探测（prevBootId 为 null）只做基准记录，不算重启。 */
+  if (prevBootId !== null && prevBootId !== bootId) {
+    const now = Date.now();
+    setLastRestartAt(now);
+    writeSession(LAST_RESTART_KEY, String(now));
+    setRestarting(true);
+    setProcessIsNew(true);
+    if (recentTimerRef.current) {
+      clearTimeout(recentTimerRef.current);
+    }
+    recentTimerRef.current = setTimeout(() => {
+      if (!stoppedRef.current) {
+        setRestarting(false);
+      }
+    }, RESTART_RECENT_MS);
+  } else if (prevBootId === null) {
+    /* 首探且没有任何基准：这是一次冷启动，不是刷新后接着看同一份进程。 */
+    setProcessIsNew(true);
+  }
+
+  lastBootIdRef.current = bootId;
+  writeSession(LAST_BOOT_ID_KEY, bootId);
+
+  /* 就这个 bootId 取一次「上一次为什么结束」，每个 bootId 只取一次。 */
+  if (exitFetchedForBootIdRef.current !== bootId) {
+    exitFetchedForBootIdRef.current = bootId;
+    const exitProbe = await fetchAppServiceExit();
+    if (stoppedRef.current) {
+      return false;
+    }
+    const record = exitProbe.record;
+    /* 只认「说的是上一次运行」的记录。 */
+    if (record && isPreviousRunExit(record, exitProbe.currentRunId)) {
+      setLastExit(describeAppServiceExit(record));
+      setLastExitAt(Date.parse(record.at) || null);
+    }
+  }
+  return true;
 }
 
 export function useDevServerLiveness(): DevServerLiveness {
@@ -314,25 +407,6 @@ export function useDevServerLiveness(): DevServerLiveness {
    * （规范 16 §16.2.4.15）。 */
   const stoppedRef = useRef(false);
   const probe = useCallback(async () => {
-    /* 问壳「进程还在吗」（ISSUE #4146 / #4151，判据在壳侧：编排器会话名单或
-     * 它持有的 sidecar 句柄）。
-     * 每个失败拍都问：IPC 是读一份小文件 + 查几个 PID，毫秒级；而失败窗口正是
-     * 进程状态可能变化（死 / 被重启）的时段，不去重。答案只在本拍之后、恢复
-     * 之前被消费。超时走 withTimeoutResult 的统一出口（超时回 null = 「这一拍
-     * 没问到」），壳拿不到（浏览器 / 旧壳 / 两档都答不上）也是 null——判据按
-     * 「没有进程外信号」退回原行为，一次也不编答案。 */
-    const askShellWhetherProcessAlive = async (): Promise<void> => {
-      try {
-        const answer = await withTimeoutResult(readAppServiceProcessAlive(), 2500, null);
-        if (!stoppedRef.current) {
-          setProcessAlive(answer);
-        }
-      } catch {
-        if (!stoppedRef.current) {
-          setProcessAlive(null);
-        }
-      }
-    };
     /* 首次探测前补读持久化的上次 bootId，作为真正重启的对比基准。
      * （hydrate 阶段 sessionStorage 读不到，此处手动恢复。） */
     lastBootIdRef.current ??= readSessionString(LAST_BOOT_ID_KEY);
@@ -359,7 +433,7 @@ export function useDevServerLiveness(): DevServerLiveness {
     if (result.ok) {
       setProcessAlive(null);
     } else {
-      void askShellWhetherProcessAlive();
+      void askShellProcessAlive(stoppedRef, setProcessAlive);
     }
     /* 启动标识只认成功那一拍：与 `setProbeOk` 同一批落，于是「服务刚恢复」的
      * 下一个渲染里拿到的已经是**新一次启动**的 runId —— 恢复那条消息因此盖在
@@ -368,61 +442,23 @@ export function useDevServerLiveness(): DevServerLiveness {
       setCurrentRunId(result.runId);
       setCheckout(result.checkout);
       setProbePayload(result.payload);
-    }
-
-    if (result.ok) {
-      const bootId = result.bootId;
-      const prevBootId = lastBootIdRef.current;
-
-      /* 真正重启判定：已有对比基准（非首次/非刷新后首探）且 bootId 变化。
-       * 首次探测（prevBootId 为 null）只做基准记录，不算重启。 */
-      if (prevBootId !== null && prevBootId !== bootId) {
-        const now = Date.now();
-        setLastRestartAt(now);
-        writeSession(LAST_RESTART_KEY, String(now));
-        /* 短暂置「刚重启」高亮，随后自动复位。 */
-        setRestarting(true);
-        setProcessIsNew(true);
-        if (recentTimerRef.current) {
-          clearTimeout(recentTimerRef.current);
-        }
-        recentTimerRef.current = setTimeout(() => {
-          if (!stoppedRef.current) {
-            setRestarting(false);
-          }
-        }, RESTART_RECENT_MS);
-      } else if (prevBootId === null) {
-        /* 首探且**没有任何基准**（sessionStorage 里也没有）：这是一次冷启动，
-         * 不是「刷新后接着看同一份进程」。区别对消息中心很要紧——前者要记一条
-         * 「应用服务已启动」，后者（刷新前基准 == 本次 bootId）一条都不该记，
-         * 否则用户每按一次 Ctrl+R 就多一条。 */
-        setProcessIsNew(true);
-      }
-
-      lastBootIdRef.current = bootId;
-      writeSession(LAST_BOOT_ID_KEY, bootId);
-
-      /* 就这个 bootId 取一次「上一次为什么结束」（ISSUE #1692）。放在成功探测之后是必然的：
-       * 探活走的正是应用服务自己的 HTTP，服务不在时这条端点也不通 —— 记录只能在它恢复应答后读回。
-       * 每个 bootId 只取一次：轮询 2s 一拍，不去重等于每拍都打一次，而答案整个进程生命周期不变。 */
-      if (exitFetchedForBootIdRef.current !== bootId) {
-        exitFetchedForBootIdRef.current = bootId;
-        const exitProbe = await fetchAppServiceExit();
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
-        if (stoppedRef.current) {
-          return;
-        }
-        const record = exitProbe.record;
-        /* 只认「说的是上一次运行」的记录：记录带着结束那一次的 runId，与当前
-         * 进程的 runId 一致就说明它描写的不是过去那一次（判据见 lib）。 */
-        if (record && isPreviousRunExit(record, exitProbe.currentRunId)) {
-          setLastExit(describeAppServiceExit(record));
-          setLastExitAt(Date.parse(record.at) || null);
-        }
+      const finished = await applyProbeSuccess({
+        bootId: result.bootId,
+        exitFetchedForBootIdRef,
+        lastBootIdRef,
+        recentTimerRef,
+        setLastExit,
+        setLastExitAt,
+        setLastRestartAt,
+        setProcessIsNew,
+        setRestarting,
+        stoppedRef,
+      });
+      if (!finished) {
+        return;
       }
     }
-    /* 探测失败：不判定重启——这正是本次要排除的误报
-     * （显示器关闭 / 后台节流 / 瞬时断网）。也不动 lastRestartAt。 */
+    /* 探测失败：不判定重启。也不动 lastRestartAt。 */
 
     /* 首次探测完成后补读持久化的上次重启时间：setState 在异步回调里
      * 而非 effect 体（react-hooks/set-state-in-effect），且首帧保持
@@ -437,9 +473,7 @@ export function useDevServerLiveness(): DevServerLiveness {
     stoppedRef.current = false;
     return () => {
       stoppedRef.current = true;
-      if (recentTimerRef.current) {
-        clearTimeout(recentTimerRef.current);
-      }
+      clearTimerRef(recentTimerRef);
     };
   }, []);
 

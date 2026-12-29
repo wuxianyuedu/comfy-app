@@ -163,7 +163,7 @@ export type ModeContract = {
    *  「尺寸口是派生的」正是这一模式的口语语义 —— 只有工作流级
    *  `paramMap.sizeSource` 表达不了「同模式的每条工作流都不接收尺寸」。
    *  工作流级的个别覆盖仍优先（见 `resolveSizeSource`）。 */
-  sizeSource?: SizeSource;
+  sizeSource?: SizeSource | undefined;
 };
 
 /** 内置的必备口判定（一份契约没显式列必备口时用它）。
@@ -351,26 +351,27 @@ function parseContractOptionals(
   rec: Record<string, unknown>,
   inputs: ReadonlyArray<ModeContractInputId>,
 ): Pick<ModeContract, "label" | "category" | "required" | "seedMode" | "sizeSource"> {
-  const label = typeof rec.label === "string" ? rec.label.trim() : "";
+  const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
   const inputIds = new Set<string>(inputs);
   /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
    *  由 `requiredInputsFor` 回落内置默认）。 */
-  const required = Array.isArray(rec.required)
-    ? rec.required.filter(
+  const required = Array.isArray(rec["required"])
+    ? rec["required"].filter(
         (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
       )
     : undefined;
   /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
-  const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
+  const seedMode =
+    inputIds.has("seed") && isSeedMode(rec["seedMode"]) ? rec["seedMode"] : undefined;
   /* 尺寸来源：来源口必须在本契约的 inputs 里且是图片口（首帧 / 尾帧 / 参考图系），
    *  否则丢弃该字段 —— 悬空来源等于「指着不存在的口」，下游读不出图片却按派生处理。 */
   const sizeSource =
-    isSizeSource(rec.sizeSource) && sizeSourceAvailableIn(inputs, rec.sizeSource)
-      ? rec.sizeSource
+    isSizeSource(rec["sizeSource"]) && sizeSourceAvailableIn(inputs, rec["sizeSource"])
+      ? rec["sizeSource"]
       : undefined;
   return {
     ...(label ? { label } : {}),
-    ...(isWorkflowCategory(rec.category) ? { category: rec.category } : {}),
+    ...(isWorkflowCategory(rec["category"]) ? { category: rec["category"] } : {}),
     ...(required === undefined ? {} : { required }),
     ...(seedMode === undefined ? {} : { seedMode }),
     ...(sizeSource === undefined ? {} : { sizeSource }),
@@ -379,14 +380,14 @@ function parseContractOptionals(
 
 /** 归一化单条契约：非法模式码 / 空口清单返回 null（由调用方跳过）。 */
 function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
-  const mode = upperToken(rec.mode);
+  const mode = upperToken(rec["mode"]);
   if (!isModeCode(mode)) {
     return null;
   }
   /* 自定义口定义先解析：`inputs` 里的自定义口要靠它才能留下 —— 没有定义的口
    *  下游读不出名字与类型，列出来只会是一张无名卡片。 */
-  const customInputs = parseCustomInputs(rec.customInputs);
-  const rawInputs = Array.isArray(rec.inputs) ? rec.inputs : [];
+  const customInputs = parseCustomInputs(rec["customInputs"]);
+  const rawInputs = Array.isArray(rec["inputs"]) ? rec["inputs"] : [];
   const inputs = rawInputs.filter(
     (i): i is ModeContractInputId =>
       isModeContractInputId(i) &&

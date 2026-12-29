@@ -180,8 +180,8 @@ export function probeWorkshopSchema(databaseUrl?: string): WorkshopSchemaProbe {
       const rows = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
       const present = new Set<string>();
       for (const row of rows) {
-        if (typeof row.name === "string") {
-          present.add(row.name);
+        if (typeof row["name"] === "string") {
+          present.add(row["name"]);
         }
       }
       const missingTables = WORKSHOP_REQUIRED_TABLES.filter((name) => !present.has(name));

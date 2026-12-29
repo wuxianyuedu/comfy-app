@@ -202,7 +202,7 @@ function main() {
   if (!existsSync(SERVER)) {
     fail(`standalone payload has no server.js next to this entry: ${SERVER}`);
   }
-  const port = Number.parseInt(String(process.env.PORT ?? ""), 10);
+  const port = Number.parseInt(String(process.env["PORT"] ?? ""), 10);
   /** @type {NodeJS.ProcessEnv} */
   let childEnv;
   try {
@@ -258,7 +258,7 @@ function main() {
   };
   let host = spawnHostSupervisor();
   const restartHostDelayMs = () => {
-    const parsed = Number.parseInt(process.env.COMFYAPP_HOST_RESTART_DELAY_MS ?? "", 10);
+    const parsed = Number.parseInt(process.env["COMFYAPP_HOST_RESTART_DELAY_MS"] ?? "", 10);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1000;
   };
   /** @param {import('node:child_process').ChildProcess | null} child */

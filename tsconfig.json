@@ -20,8 +20,8 @@
     /* 可擦除语法：只允许可擦除语法（禁 enum / namespace / 参数属性）。 */
     "erasableSyntaxOnly": true,
     /* 编译器开关态度清单（与 docs/standards/05-类型安全.md §5.0 对账） */
-    "exactOptionalPropertyTypes": false,
-    "noPropertyAccessFromIndexSignature": false,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
     "noImplicitOverride": true,
     "noUncheckedSideEffectImports": true,
     "isolatedDeclarations": false,

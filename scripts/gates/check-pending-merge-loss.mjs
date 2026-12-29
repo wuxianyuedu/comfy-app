@@ -108,7 +108,7 @@ export const PENDING_MERGE_LOSS_REVERT_RATIO = 0.5;
  * 判定与文件头「判什么」三条逐字对应，检测核心取自共用内核
  * （`merged-side-loss-core.mjs` 的 `findEarlierVersion`）。
  *
- * @param {{source?: string}} [input] `prepare-commit-msg` 的 `$2`。
+ * @param {{source?: string | undefined}} [input] `prepare-commit-msg` 的 `$2`。
  * @returns {{ok: true, lost: string[]} | {ok: false, reason: string}}
  */
 

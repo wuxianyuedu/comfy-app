@@ -166,7 +166,7 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
   it("跨平台外壳注入 SKIP_ENV_VALIDATION，且不经 shell 起本地 knip", () => {
     const wrapper = read("scripts/devtools/deps-unused.mjs");
     // knip 把 next.config.js 当入口加载会触发 src/env.js 校验；仓库既有口径是注入这枚旗标
-    expect(wrapper).toContain('SKIP_ENV_VALIDATION: process.env.SKIP_ENV_VALIDATION ?? "1"');
+    expect(wrapper).toContain('SKIP_ENV_VALIDATION: process.env["SKIP_ENV_VALIDATION"] ?? "1"');
     // knip 6 的 exports 不暴露 package.json ⇒ 问垫片名字，而不是按包名正推（§12.18 复用）
     expect(wrapper).toContain('resolveBinEntryByName("knip"');
     expect(wrapper).not.toContain("shell: true");

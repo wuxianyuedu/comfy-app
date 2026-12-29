@@ -115,7 +115,7 @@ export function matchesWorkflowCatalogKind(
 
 /** 带工作流模式入参的参考口数计算（catalog 列表与单测共用的主入口）。 */
 function referenceSlotsWithMode(args: {
-  contracts?: ReadonlyArray<ModeContract> | null;
+  contracts?: ReadonlyArray<ModeContract> | null | undefined;
   mode: string | null | undefined;
   paramMap: unknown;
 }): number {

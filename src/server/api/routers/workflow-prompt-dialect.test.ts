@@ -74,8 +74,8 @@ describe("workflow.promptDialect", () => {
       promptDialect: "tag",
     });
     expect(updated.template.promptDialect).toBe("tag");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-dialect")!;
-    expect(row.promptDialect).toBe("tag");
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-dialect")!;
+    expect(row["promptDialect"]).toBe("tag");
     const list = await createCaller(makeCtx()).list();
     expect(withoutBuiltin(list.workflows).find((w) => w.id === "wf-dialect")?.promptDialect).toBe(
       "tag",

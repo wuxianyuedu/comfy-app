@@ -50,7 +50,8 @@ export async function complete(taskId: string, promptId: string) {
     await completeInner(taskId, promptId, executedWorkflow);
   } catch (error) {
     // 下载 / 落盘 / 写库任何一步炸了，都必须把任务收口，否则队列同样会卡死。
-    const failureMessage = isRecord(error) ? error.message : undefined;
+    // catch-ignore: 失败信息已转成任务失败落库，由 finalizeFailure 对外暴露
+    const failureMessage = isRecord(error) ? error["message"] : undefined;
     await finalizeFailure(taskId, promptId, failureMessage ?? "结果处理失败");
   }
 }
