@@ -15,6 +15,7 @@ import {
   requiredInputsFor,
   type ModeContract,
 } from "~/lib/workshop/model-mode-contract";
+import { sizeSourceDerivedNote } from "~/lib/workflow/workflow-size-source";
 
 /** 远端通道没承接的口：带序号参考图 + 自定义口（ISSUE #5747 / #5748）。 */
 function remoteMissing(id: string): boolean {
@@ -40,6 +41,52 @@ function controlLabel(control: string): string {
     }
   }
 }
+
+/** 预览里的一条控件形态（只读示例）：选项枚举 / 尺寸 / 图片 / 文本数字四支。
+ *  抽成组件是为了让预览主体的条件分支留在圈复杂度阈值内（规范 §19.2）。 */
+const PreviewControl = ({
+  entry,
+  label,
+}: {
+  entry: ReturnType<typeof modeContractEntries>[number];
+  label: string;
+}) => {
+  if (entry.config?.options && entry.config.options.length > 0) {
+    return (
+      <ToggleGroup aria-label={label} multiple={false} value={[entry.config.defaultValue ?? ""]}>
+        {entry.config.options.map((option) => (
+          <ToggleGroupItem key={option} value={option}>
+            {option}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    );
+  }
+  if (entry.control === "size") {
+    return entry.sizeSource === undefined ? (
+      <div className="flex flex-wrap gap-2">
+        <Input aria-label={`${label} 比例`} readOnly value="16:9" />
+        <Input aria-label={`${label} 分辨率`} readOnly value="1k" />
+      </div>
+    ) : (
+      <p className="text-ink-muted text-xs">{sizeSourceDerivedNote(entry.sizeSource)}</p>
+    );
+  }
+  if (entry.control === "image") {
+    return <Input aria-label={label} placeholder="选择图片…" readOnly />;
+  }
+  return (
+    <Input
+      aria-label={label}
+      max={entry.control === "number" ? entry.config?.max : undefined}
+      min={entry.control === "number" ? entry.config?.min : undefined}
+      placeholder={entry.config?.placeholder ?? controlLabel(entry.control)}
+      readOnly
+      type={entry.control === "number" || entry.control === "duration" ? "number" : "text"}
+      value={entry.config?.defaultValue ?? ""}
+    />
+  );
+};
 
 export const ContractFormPreview = ({ draft }: { draft: ModeContract }) => {
   const [view, setView] = useState<"local" | "remote">("local");
@@ -89,38 +136,7 @@ export const ContractFormPreview = ({ draft }: { draft: ModeContract }) => {
                   <span className="text-warning-strong text-2xs">仅本地工作流可用</span>
                 )}
               </div>
-              {entry.config?.options && entry.config.options.length > 0 ? (
-                <ToggleGroup
-                  aria-label={entry.label}
-                  multiple={false}
-                  value={[entry.config.defaultValue ?? ""]}
-                >
-                  {entry.config.options.map((option) => (
-                    <ToggleGroupItem key={option} value={option}>
-                      {option}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              ) : entry.control === "size" ? (
-                <div className="flex flex-wrap gap-2">
-                  <Input aria-label={`${entry.label} 比例`} readOnly value="16:9" />
-                  <Input aria-label={`${entry.label} 分辨率`} readOnly value="1k" />
-                </div>
-              ) : entry.control === "image" ? (
-                <Input aria-label={entry.label} placeholder="选择图片…" readOnly />
-              ) : (
-                <Input
-                  aria-label={entry.label}
-                  max={entry.control === "number" ? entry.config?.max : undefined}
-                  min={entry.control === "number" ? entry.config?.min : undefined}
-                  placeholder={entry.config?.placeholder ?? controlLabel(entry.control)}
-                  readOnly
-                  type={
-                    entry.control === "number" || entry.control === "duration" ? "number" : "text"
-                  }
-                  value={entry.config?.defaultValue ?? ""}
-                />
-              )}
+              <PreviewControl entry={entry} label={entry.label} />
               {entry.config?.help && <p className="text-ink-faint text-2xs">{entry.config.help}</p>}
               {entry.control === "number" &&
                 entry.config?.min !== undefined &&

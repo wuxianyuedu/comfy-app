@@ -8,6 +8,14 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 import { isSeedMode } from "~/lib/workflow/seed-mode";
+import {
+  isSizeSource,
+  SIZE_SOURCES,
+  sizeSourceAvailableIn,
+  sizeSourceDerivedNote,
+  sizeSourceOptionLabel,
+} from "~/lib/workflow/workflow-size-source";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { SeedModeButton } from "~/components/ui/seed-mode-button";
 import { contractInputTypeInfo, customInputKindLabel } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
@@ -199,6 +207,54 @@ export const ContractInputRow = ({
           </Button>
         </Hint>
       </span>
+    </div>
+  );
+};
+
+/** 契约的「尺寸来源」设置：这个模式的生成尺寸由哪张输入图的实际像素决定
+ *  （不接收外部尺寸值）。候选只列本契约里实际存在的图片口 —— 没声明（默认）时
+ *  尺寸口按原口径由外部尺寸值驱动。与工作流级 `paramMap.sizeSource` 的分工：
+ *  这里是**模式级默认**，那条是单条工作流上的个别覆盖。 */
+export const ContractSizeSourceSelect = ({
+  controller,
+  draft,
+}: {
+  controller: ModeContractEditorController;
+  draft: ModeContract;
+}) => {
+  const available = SIZE_SOURCES.filter((source) => sizeSourceAvailableIn(draft.inputs, source));
+  const current = draft.sizeSource;
+  const derived = current !== undefined && sizeSourceAvailableIn(draft.inputs, current);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Hint
+        label={
+          available.length === 0
+            ? "本契约里没有图片口（首帧图 / 尾帧图 / 参考图）—— 先加上对应输入口才能声明尺寸来源"
+            : "该模式的生成尺寸取这张图的实际像素，不接收外部尺寸值"
+        }
+        wrap
+      >
+        <span className="text-ink-muted text-xs">尺寸来源</span>
+      </Hint>
+      <NativeSelect
+        aria-label="尺寸来源"
+        disabled={available.length === 0}
+        onChange={(event) => {
+          const value = event.target.value;
+          controller.setSizeSource(value === "" || !isSizeSource(value) ? null : value);
+        }}
+        size="sm"
+        value={derived ? current : ""}
+      >
+        <NativeSelectOption value="">外部传入（默认）</NativeSelectOption>
+        {available.map((source) => (
+          <NativeSelectOption key={source} value={source}>
+            {sizeSourceOptionLabel(source)}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {derived && <span className="text-ink-faint text-2xs">{sizeSourceDerivedNote(current)}</span>}
     </div>
   );
 };

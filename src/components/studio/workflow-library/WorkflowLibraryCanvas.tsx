@@ -20,6 +20,7 @@ import "@xyflow/react/dist/style.css";
 import { useElementBox } from "~/components/ui/use-element-box";
 import type { ElementBox } from "~/lib/dom-rect";
 
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
@@ -80,13 +81,13 @@ export type WorkflowLibraryCanvasProps = {
   onResetParam: (entryId: string) => void;
   onSelectOutput: (ioKey: string | null) => void;
   onSelectParam: (entryId: string | null) => void;
-  onSizeFromReferenceChange?: (enabled: boolean) => void;
+  onSizeSourceChange?: (enabled: boolean) => void;
   outputCards: LibraryOutputCards;
   paramCards: LibraryParamCards;
   selectedEntryId: string | null;
   selectedOutputId: string | null;
-  /** 尺寸来源 = 第一张参考图（编辑对外参数页签的开关）。 */
-  sizeFromReference?: boolean;
+  /** 生效的尺寸来源（编辑对外参数页签的开关；null = 尺寸由外部传入）。 */
+  sizeSource?: SizeSource | null;
 };
 
 /** 三列的布局位置（模块级常量：吸附目标不随渲染重建）。 */
@@ -125,6 +126,71 @@ function useCanvasBackdropSize(box: ElementBox | null): {
   return useMemo(() => libraryBackdropSize(LAYOUT_SIZING, viewport), [viewport]);
 }
 
+/** 首帧定向 fitView（`libraryFitViewOptions`）+ 兜底定时器：`fitted` 之前画布不可见。
+ *  从 `WorkflowLibraryCanvasInner` 抽出（视图热点 ≤200 行的上限）。 */
+function useLibraryCanvasFitView(hideSideColumns: boolean): {
+  fitted: boolean;
+  handleInit: (instance: ReactFlowInstance) => void;
+  markFitted: () => void;
+} {
+  const [fitted, setFitted] = useState(false);
+  const markFitted = useCallback(() => {
+    setFitted(true);
+  }, []);
+  const handleInit = useCallback(
+    (instance: ReactFlowInstance) => {
+      void instance.fitView(libraryFitViewOptions(hideSideColumns)).then(markFitted, markFitted);
+    },
+    [hideSideColumns, markFitted],
+  );
+  /* 兜底：`fitView()` 在极少数路径上可能不 resolve（没有 panZoom 实例等）。
+   *  定时器只负责「别让画布卡在不可见」，不参与缩放口径。 */
+  useEffect(() => {
+    const timer = window.setTimeout(markFitted, 600);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [markFitted]);
+  return { fitted, handleInit, markFitted };
+}
+
+/** 派生边与背景板尺寸同步进 React Flow 的非受控 store（`setEdges` / `setNodes`）。 */
+function useLibraryCanvasStoreSync(args: {
+  backdropSize: { height: number; width: number };
+  flow: ReturnType<typeof useLibraryWireFlow>;
+}): void {
+  const { backdropSize, flow } = args;
+  const rf = useReactFlow();
+  /* 派生出来的边同步进 React Flow：不同步则库内新拖的线永远进不了画布
+   * （写入成功，用户却看到「松手线就消失」）。依赖是 `defaultEdges`
+   * 的引用（wires 派生），不会每帧触发。 */
+  useEffect(() => {
+    rf.setEdges(flow.defaultEdges);
+  }, [flow.defaultEdges, rf]);
+  /* 背景板尺寸随容器变化（窗口缩放 / 左右分栏拖动），而 React Flow 只在挂载时
+   * 读 `nodes`（不受控画布）—— 尺寸变了要把新尺寸同步进去，否则画布还停在旧
+   * 尺寸上、下方又会露出来。只更新**尺寸**，位置仍由 React Flow 自己的拖动
+   * 状态持有。 */
+  const backdropKey = `${backdropSize.width}x${backdropSize.height}`;
+  const lastBackdropKey = useRef(backdropKey);
+  const defaultNodes = flow.defaultNodes;
+  useEffect(() => {
+    if (lastBackdropKey.current === backdropKey) {
+      return;
+    }
+    lastBackdropKey.current = backdropKey;
+    rf.setNodes((current) =>
+      current.map((node) => {
+        const sized = findNodeById(defaultNodes, node.id);
+        if (!sized || node.width === sized.width) {
+          return node;
+        }
+        return { ...node, width: sized.width, height: sized.height };
+      }),
+    );
+  }, [backdropKey, defaultNodes, rf]);
+}
+
 /** 端点**清单**（哪个节点上有哪些口）—— 变了就主动重算落点。
  *  React Flow 的 handleBounds 只在节点元素尺寸变化时重算；恰好等高的替换
  *  （切模式换掉同高的候选口）不会重算，新端点登记不上且**静默**（连
@@ -148,28 +214,29 @@ function useHandleInventoryRefresh(inventory: string, hideSideColumns: boolean) 
   }, [inventory, hideSideColumns, updateNodeInternals]);
 }
 
-const WorkflowLibraryCanvasInner = ({
-  io,
-  paramCards,
-  outputCards,
-  entries,
-  contractEntries,
-  contractStatusById,
-  canWire,
-  selectedEntryId,
-  selectedOutputId,
-  onSelectParam,
-  onSelectOutput,
-  onResetParam,
-  onResetOutput,
-  onConnect,
-  onConnectOutput,
-  onDeleteWire,
-  hideSideColumns = false,
-  host,
-  sizeFromReference = false,
-  onSizeFromReferenceChange,
-}: WorkflowLibraryCanvasProps) => {
+const WorkflowLibraryCanvasInner = (props: WorkflowLibraryCanvasProps) => {
+  const {
+    io,
+    paramCards,
+    outputCards,
+    entries,
+    contractEntries,
+    contractStatusById,
+    canWire,
+    selectedEntryId,
+    selectedOutputId,
+    onSelectParam,
+    onSelectOutput,
+    onResetParam,
+    onResetOutput,
+    onConnect,
+    onConnectOutput,
+    onDeleteWire,
+    hideSideColumns = false,
+    host,
+    sizeSource = null,
+    onSizeSourceChange,
+  } = props;
   /* 画布容器：量它才知道「铺满」要铺到哪儿（ISSUE #596）。 */
   const containerRef = useRef<HTMLDivElement>(null);
   /* 「画布容器多大」交给唯一出口量（规范 16 §16.2.4.41）：`boxRef` 是它给的
@@ -201,12 +268,12 @@ const WorkflowLibraryCanvasInner = ({
     onResetParam,
     onSelectOutput,
     onSelectParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     paramCards,
     selectedEntryId,
     selectedOutputId,
-    sizeFromReference,
+    sizeSource,
   });
   const flow = useLibraryWireFlow({
     io,
@@ -224,73 +291,14 @@ const WorkflowLibraryCanvasInner = ({
     selectedEdgeIds,
   });
 
-  /* 首帧**定向 fitView**：只按三列内容节点缩放（见 `libraryFitViewOptions`）。
-   *  默认 fitView 按全部节点的并集包围盒缩放，背景板在两个方向都大于视口，
-   *  三列会被缩成一小团。`fitted` 之前画布不可见：React Flow 在量到容器尺寸
-   *  前会按 translate 0,0 scale 1 画一帧；fitView 完成 / 视口首次变化 / 兜底
-   *  定时器三条路径都会置 `fitted`，不会永远不显形。 */
-  const [fitted, setFitted] = useState(false);
-  const markFitted = useCallback(() => {
-    setFitted(true);
-  }, []);
-  const handleInit = useCallback(
-    (instance: ReactFlowInstance) => {
-      void instance.fitView(libraryFitViewOptions(hideSideColumns)).then(markFitted, markFitted);
-    },
-    [hideSideColumns, markFitted],
-  );
-  /* 兜底：`fitView()` 在极少数路径上可能不 resolve（没有 panZoom 实例等）。
-   *  定时器只负责「别让画布卡在不可见」，不参与缩放口径。 */
-  useEffect(() => {
-    const timer = window.setTimeout(markFitted, 600);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [markFitted]);
-
-  /* 节点与边在挂载时取一次：React Flow 自己持有视口、位置与选中。
-   *
-   *  节点渲染内容不进 `node.data` —— 否则只能冻在首帧或每帧 setNodes 打循环；
-   *  改由 `LibraryNodeContentContext` 下发，节点组件读最新那一份。
-   *
-   *  非受控画布（#4541，同 #4536）：节点 / 连线状态住 React Flow 自身 store，
-   *  派生边同步、背景板尺寸同步与拖后吸附都经 `rf.setNodes` / `rf.setEdges`
-   *  下发，不再经组件 state 的 effect 链。这个画布只有三个固定列节点，
-   *  拖拽后立即吸附回布局位，本来就不存在拖拽掉帧问题；统一形态是为了一致性。 */
+  /* 首帧 fitView（定向缩放 + 兜底定时器）与 React Flow store 的两条同步（边 /
+   *  背景板尺寸）收进同域 hook：内联在组件里会把主函数顶过视图热点上限。 */
+  const { fitted, handleInit, markFitted } = useLibraryCanvasFitView(hideSideColumns);
   const rf = useReactFlow();
-
   /* 首帧 fitView 跑在 0×0 容器上（画布挂载时视图整棵隐藏）会算出退化视口，
    * 且此后没人重算 —— 容器首次量到真实尺寸时补一次（ISSUE #4579）。 */
   useRefitOnFirstRealSize(rf, containerBox, markFitted, hideSideColumns);
-
-  /* 派生出来的边同步进 React Flow：不同步则库内新拖的线永远进不了画布
-   * （写入成功，用户却看到「松手线就消失」）。依赖是 `flow.defaultEdges`
-   * 的引用（wires 派生），不会每帧触发。 */
-  useEffect(() => {
-    rf.setEdges(flow.defaultEdges);
-  }, [flow.defaultEdges, rf]);
-
-  /* 背景板尺寸随容器变化（窗口缩放 / 左右分栏拖动），而 React Flow 只在挂载时
-   * 读 `nodes`（不受控画布）—— 尺寸变了要把新尺寸同步进去，否则画布还停在旧
-   * 尺寸上、下方又会露出来（ISSUE #596）。只更新**尺寸**，位置仍由 React Flow
-   * 自己的拖动状态持有。 */
-  const backdropKey = `${backdropSize.width}x${backdropSize.height}`;
-  const lastBackdropKey = useRef(backdropKey);
-  useEffect(() => {
-    if (lastBackdropKey.current === backdropKey) {
-      return;
-    }
-    lastBackdropKey.current = backdropKey;
-    rf.setNodes((current) =>
-      current.map((node) => {
-        const sized = findNodeById(flow.defaultNodes, node.id);
-        if (!sized || node.width === sized.width) {
-          return node;
-        }
-        return { ...node, width: sized.width, height: sized.height };
-      }),
-    );
-  }, [backdropKey, flow.defaultNodes, rf]);
+  useLibraryCanvasStoreSync({ backdropSize, flow });
 
   /* 节点被拖动后回到布局位置：三列是**固定布局**（左列说「要什么」、中间是宿主
    *  卡片、右列说「给什么」），拖散之后读者要自己重新认列 —— 而「可拖」这件事

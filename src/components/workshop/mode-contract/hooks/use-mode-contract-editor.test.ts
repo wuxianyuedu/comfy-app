@@ -139,3 +139,50 @@ describe("切模式不丢草稿（#5746）", () => {
     expect(result.current.lastChange).toBeNull();
   });
 });
+
+describe("契约的尺寸来源设置（sizeSource）", () => {
+  it("选定可用来源后写进草稿；来源口不存在时不写（只列本契约里的图片口）", () => {
+    const { result } = renderHook(() => useModeContractEditor());
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    /* T2I 契约里只有 prompt：没有图片口 → 选来源被拒（保持未声明）。 */
+    act(() => {
+      result.current.setSizeSource("first-frame");
+    });
+    expect(result.current.draft?.sizeSource).toBeUndefined();
+
+    act(() => {
+      result.current.appendInput("first-frame");
+    });
+    act(() => {
+      result.current.setSizeSource("first-frame");
+    });
+    expect(result.current.draft?.sizeSource).toBe("first-frame");
+
+    /* null = 清掉声明（回到「尺寸由外部传入」）。 */
+    act(() => {
+      result.current.setSizeSource(null);
+    });
+    expect(result.current.draft?.sizeSource).toBeUndefined();
+  });
+
+  it("删掉来源口时同步清掉 sizeSource，不留悬空引用", () => {
+    const { result } = renderHook(() => useModeContractEditor());
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("first-frame");
+    });
+    act(() => {
+      result.current.setSizeSource("first-frame");
+    });
+    expect(result.current.draft?.sizeSource).toBe("first-frame");
+
+    act(() => {
+      result.current.removeInput("first-frame");
+    });
+    expect(result.current.draft?.sizeSource).toBeUndefined();
+  });
+});

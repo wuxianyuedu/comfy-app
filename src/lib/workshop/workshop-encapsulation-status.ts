@@ -32,7 +32,7 @@ import {
   type ModeContractInputId,
 } from "./model-mode-contract";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
+import { resolveSizeSource, type SizeSource } from "~/lib/workflow/workflow-size-source";
 
 /** 工坊控件形态：尺寸在工坊里是「比例 + 分辨率 / 比例 + 百万像素 + 倍数」组合控件，
  *  时长是秒数选择。`number` 是数值输入框（自定义口的「数字」类型，以及 seed /
@@ -68,9 +68,9 @@ export type EncapsulationStatus = {
    *  恒为 ready（没有「缺了它就不能用」的口）。 */
   ready: boolean;
   resolvedCount: number;
-  /** 该模式是否声明「尺寸取自第一张参考图」——尺寸口因此不要求落点，
-   *  表单侧的尺寸控件改为只读展示首图大小。 */
-  sizeFromReference: boolean;
+  /** 该模式**生效的尺寸来源**（工作流级覆盖 > 模式契约默认；null = 尺寸由外部传入）：
+   *  非空时尺寸口不要求落点，表单侧的尺寸控件改为只读展示那张图的像素大小。 */
+  sizeSource: SizeSource | null;
 };
 
 /** 展示名：一律以契约 id 取**统一的那一份**展示名（`exposedParamDisplayLabel`），
@@ -103,12 +103,14 @@ export function deriveEncapsulationStatus(args: {
     id: string;
     label: string;
   }>;
+  /** 模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
+  contractSizeSource?: SizeSource | null | undefined;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
   paramMap: Record<string, unknown> | null | undefined;
   requiredInputs?: ReadonlyArray<string>;
 }): EncapsulationStatus {
-  const { io, paramMap, mode, contractEntries, requiredInputs } = args;
+  const { io, paramMap, mode, contractEntries, requiredInputs, contractSizeSource } = args;
   /* 调用方（封装面板 / 库列表 / 生成前预检）传的是**存库原始形状**
    *  （`{ source: { "mode:X": {…} } }`），而下游 `resolveMapping` /
    *  `manualTargetFor` 只认解析后的 `ParamMapping` —— 没有这一次解析，落点
@@ -148,8 +150,12 @@ export function deriveEncapsulationStatus(args: {
   for (const id of SIZE_SUB_IDS) {
     sizeWired[id] = resolved[id] ?? manualTargetFor(mapping, id, mode ?? null);
   }
-  const sizeFromReference = sizeSourceForMode(paramMap, mode ?? null) === "reference-image";
-  const sizeDetermined = sizeFromReference || isSizeDetermined(sizeWired);
+  const sizeSource = resolveSizeSource({
+    contractSizeSource,
+    mode: mode ?? null,
+    paramMap,
+  });
+  const sizeDetermined = sizeSource !== null || isSizeDetermined(sizeWired);
   const sizeSubTarget = (): string | null => {
     for (const id of SIZE_SUB_IDS) {
       const hit = sizeWired[id];
@@ -190,8 +196,8 @@ export function deriveEncapsulationStatus(args: {
   });
   const ordered = [...new Map(mapped.map((e) => [e.id, e])).values()];
   const resolvedCount = ordered.filter((e) => e.targetIoKey !== null).length;
-  /* 尺寸来源声明为首图时，尺寸卡没有落点属于设计意图，不进「未配置」清单。 */
-  const isSizeSlotUnwired = (id: string) => sizeFromReference && id === "size";
+  /* 尺寸来源已声明时，尺寸卡没有落点属于设计意图，不进「未配置」清单。 */
+  const isSizeSlotUnwired = (id: string) => sizeSource !== null && id === "size";
   const missingRequired = ordered
     .filter((e) => requiredSet.has(e.id) && e.targetIoKey === null && !isSizeSlotUnwired(e.id))
     .map((e) => e.label);
@@ -214,6 +220,6 @@ export function deriveEncapsulationStatus(args: {
     missingLabels: ordered
       .filter((e) => e.targetIoKey === null && !isSizeSlotUnwired(e.id))
       .map((e) => e.label),
-    sizeFromReference,
+    sizeSource,
   };
 }

@@ -75,7 +75,7 @@ export const WorkflowCanvasNodePreview = ({
     onDeleteWire,
     onResetOutput,
     onResetParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     outputs,
     paramCards,
@@ -91,7 +91,7 @@ export const WorkflowCanvasNodePreview = ({
     setDebugOutputIds,
     setUploadNotice,
     setValuesAndClearFailure,
-    sizeFromReference,
+    sizeSource,
     uploadNotice,
     values,
     viewMode,
@@ -164,12 +164,12 @@ export const WorkflowCanvasNodePreview = ({
           onResetParam={onResetParam}
           onSelectOutput={handleSelectOutput}
           onSelectParam={handleSelectParam}
-          onSizeFromReferenceChange={onSizeFromReferenceChange}
+          onSizeSourceChange={onSizeSourceChange}
           outputCards={outputCards}
           paramCards={paramCards}
           selectedEntryId={selectedParamId}
           selectedOutputId={selectedOutputId}
-          sizeFromReference={sizeFromReference}
+          sizeSource={sizeSource}
         />
       </>
     );
