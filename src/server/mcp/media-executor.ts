@@ -11,6 +11,7 @@ import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
 import type { PromptDialect, PromptDialectSource } from "~/lib/workshop/prompt-dialect";
 import type { WorkflowCatalogKind } from "~/lib/workflow/workflow-catalog";
+import type { WorkshopQueueStatus } from "~/server/workshop/queue";
 
 /** 回包里说明本次模型提示词用了哪种方言（ISSUE 7622）。 */
 export type PromptDialectReport = {
@@ -145,6 +146,8 @@ export type ComposeResult = {
 export type MediaTaskStatus = {
   audit?: ComposeAudit | null | undefined;
   error?: string | undefined;
+  /** 预计还要多久完成（秒）；估算值，完成 / 失败后缺省。 */
+  etaSeconds?: number | undefined;
   filmId?: string | undefined;
   imageUrl?: string | undefined;
   missingShots?: Array<ComposeMissingShot> | undefined;
@@ -154,9 +157,16 @@ export type MediaTaskStatus = {
   pollWith?: "workshop_poll_task" | "workshop_poll_video" | undefined;
   /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
   progress?: number | undefined;
+  /** 队列排位（前面还有几条任务；运行中为 0）。 */
+  queuePosition?: number | undefined;
   status: "failed" | "pending" | "running" | "succeeded";
   taskId: string;
   videoUrl?: string | undefined;
+};
+
+export type GetQueueInput = {
+  projectId?: string | null | undefined;
+  sessionId?: string | undefined;
 };
 
 export type WorkshopVoiceOption = {
@@ -410,6 +420,8 @@ export type WorkshopMediaExecutor = {
   createSeries?(input: CreateSeriesInput): Promise<unknown>;
   /** 在系列资产库登记风格 / 场景 / 镜头资产。 */
   createSeriesAsset?(input: CreateSeriesAssetInput): Promise<unknown>;
+  /** 共享 GPU 队列读数：当前排队 / 运行中的任务与预计等待。 */
+  getQueue?(input?: GetQueueInput): Promise<WorkshopQueueStatus>;
   getTaskStatus(taskId: string): Promise<MediaTaskStatus>;
   getVideoStatus(input: {
     sessionId: string;

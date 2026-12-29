@@ -197,6 +197,26 @@ export const workshopRouter = createTRPCRouter({
       return media.getTaskStatus(input.taskId);
     }),
 
+  getQueue: authedProcedure
+    .input(
+      z
+        .object({
+          projectId: z.string().nullable().optional(),
+          sessionId: z.string().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.getQueue === undefined) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "当前工坊执行器不支持共享队列查询",
+        });
+      }
+      return media.getQueue(input ?? {});
+    }),
+
   reviewScript: authedProcedure
     .input(z.object({ sessionId: z.string().min(1) }))
     .mutation(async ({ input }) => {
