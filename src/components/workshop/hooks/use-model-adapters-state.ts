@@ -24,7 +24,7 @@ function buildAdapterCandidates(
   if (!isRecord(raw)) {
     return [];
   }
-  const extra = raw.extraModels;
+  const extra = raw["extraModels"];
   if (!Array.isArray(extra)) {
     return [];
   }
@@ -33,9 +33,9 @@ function buildAdapterCandidates(
     if (!isRecord(item)) {
       continue;
     }
-    const name = typeof item.name === "string" ? item.name : "";
-    const kind = item.kind === "video" ? "video" : item.kind === "image" ? "image" : "chat";
-    const baseUrl = typeof item.baseUrl === "string" ? item.baseUrl : null;
+    const name = typeof item["name"] === "string" ? item["name"] : "";
+    const kind = item["kind"] === "video" ? "video" : item["kind"] === "image" ? "image" : "chat";
+    const baseUrl = typeof item["baseUrl"] === "string" ? item["baseUrl"] : null;
     if (!name || kind === "chat") {
       continue;
     }

@@ -126,7 +126,7 @@ export function parseStageScripts(text) {
 
   for (const raw of text.split("\n")) {
     const item = /^ {2}-\s+name:\s*(?<name>\S.*?)\s*$/.exec(raw);
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName !== undefined) {
       current = itemName;
       continue;
@@ -140,7 +140,7 @@ export function parseStageScripts(text) {
     }
 
     const script = /^ {4}script:\s*(?<script>\S.*)$/.exec(raw);
-    const scriptText = script?.groups?.script;
+    const scriptText = script?.groups?.["script"];
     if (scriptText !== undefined) {
       out.set(current, scriptText);
     }
@@ -173,15 +173,15 @@ export function collectExecutors(text, heavyGates, workflowText = "") {
     let stepName = null;
     for (const raw of workflowText.split("\n")) {
       const nm = /^\s*-\s+name:\s*(?<n>\S.*?)\s*$/.exec(raw);
-      if (nm?.groups?.n) {
-        stepName = nm.groups.n;
+      if (nm?.groups?.["n"]) {
+        stepName = nm.groups["n"];
         continue;
       }
       const run = /^\s*run:\s*(?<cmd>\S.*?)\s*$/.exec(raw);
-      if (run?.groups?.cmd && stepName) {
+      if (run?.groups?.["cmd"] && stepName) {
         const key = stepName.replace(/（[^）]*）\s*$/, "").trim();
         if (key && !out.has(key)) {
-          out.set(key, run.groups.cmd);
+          out.set(key, run.groups["cmd"]);
         }
         stepName = null;
       }

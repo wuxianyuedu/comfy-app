@@ -414,7 +414,7 @@ export async function reviewShotVideo(
     });
   }
   const verdict = await scoreShotVideo(row, rec, videoUrl);
-  const reading = videoQcReadingFromReview(verdict, rec.videoQC);
+  const reading = videoQcReadingFromReview(verdict, rec["videoQC"]);
   await withProductionContentLock(projectId, async () => {
     const fresh = listForKind(await loadRow(userId, projectId), "shot");
     if (!findRecord(fresh, shotId)) {
@@ -425,7 +425,7 @@ export async function reviewShotVideo(
     }
     const next = fresh.map((raw) => {
       const item = asRecord(raw);
-      if (!item || item.id !== shotId) {
+      if (!item || item["id"] !== shotId) {
         return raw;
       }
       return { ...item, videoQC: reading, videoReview: verdict };

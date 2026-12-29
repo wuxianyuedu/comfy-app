@@ -183,7 +183,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
     if (!m) {
       continue;
     }
-    const name = m.groups?.name;
+    const name = m.groups?.["name"];
     const startDepth = depthAtLine[i - 1] ?? 0;
     let end = -1;
     for (let j = i; j < lines.length; j++) {

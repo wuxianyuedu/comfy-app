@@ -111,7 +111,7 @@ export const FIX_ACTIONS = [
  */
 export function migrationFixState(root, env = process.env) {
   const files = migrationFiles(root, env);
-  const applied = appliedMigrations(root, env.DATABASE_URL);
+  const applied = appliedMigrations(root, env["DATABASE_URL"]);
   if (applied === null) {
     return { skip: true, note: "迁移账本读不到（库 / 表没建）⇒ 不自动执行 db:migrate" };
   }
@@ -256,7 +256,7 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
    * 直接失败（#6272）。pnpm 自己那行 `$ node …` banner 由调用方用 `--silent` 或
    * 直接 `node` 入口避开；工具能关的那一半在这里关掉。 */
   if (json) {
-    process.env.COMFYAPP_ECHO_COMMANDS = "0";
+    process.env["COMFYAPP_ECHO_COMMANDS"] = "0";
   }
 
   if (runDefaultFix || extraFixes.length > 0) {

@@ -24,10 +24,10 @@ async function get(): Promise<{ blocks: Array<unknown>; running: unknown }> {
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
-  if (!Array.isArray(raw.blocks)) {
+  if (!Array.isArray(raw["blocks"])) {
     throw new Error("blocks 不是数组");
   }
-  return { blocks: raw.blocks, running: raw.running };
+  return { blocks: raw["blocks"], running: raw["running"] };
 }
 
 vi.mock("next/server", async (importOriginal) => {

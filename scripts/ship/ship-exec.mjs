@@ -96,7 +96,7 @@ const PUSH_BUDGET_HEADROOM_MS = 180_000;
  */
 export function pushBudgetMs(env = process.env) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  const recompute = recomputeTimeoutMs(env?.COMFY_PREMERGE_TIMEOUT_MS);
+  const recompute = recomputeTimeoutMs(env?.["COMFY_PREMERGE_TIMEOUT_MS"]);
   return (recompute ?? 600_000) + PUSH_BUDGET_HEADROOM_MS;
 }
 
@@ -115,7 +115,7 @@ export function pushBudgetMs(env = process.env) {
  */
 export function commitBudgetMs(env = process.env) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  return recomputeTimeoutMs(env?.COMFY_PRECOMMIT_TIMEOUT_MS) ?? 600_000;
+  return recomputeTimeoutMs(env?.["COMFY_PRECOMMIT_TIMEOUT_MS"]) ?? 600_000;
 }
 
 /**
@@ -221,10 +221,10 @@ function runCommitViaHelper(cwd, args, opts) {
     },
   });
   const parsed = parseCommitHelperResult(result.stdout);
-  const headAfter = parsed?.headAfter
-    ? String(parsed.headAfter)
+  const headAfter = parsed?.["headAfter"]
+    ? String(parsed["headAfter"])
     : runGateStep("git", ["rev-parse", "HEAD"], { cwd, echo: false }).stdout.trim();
-  const parsedOutcome = typeof parsed?.outcome === "string" ? parsed.outcome : null;
+  const parsedOutcome = typeof parsed?.["outcome"] === "string" ? parsed["outcome"] : null;
   const outcome =
     parsedOutcome ??
     (result.timedOut
@@ -237,19 +237,19 @@ function runCommitViaHelper(cwd, args, opts) {
     outcome === "committed" || outcome === "timeout_committed"
       ? 0
       : outcome === "gate_failed"
-        ? Number.parseInt(String(parsed?.status ?? 1), 10) || 1
+        ? Number.parseInt(String(parsed?.["status"] ?? 1), 10) || 1
         : -1;
   return {
     status,
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: String(parsed?.stdout ?? result.stdout ?? ""),
+    stdout: String(parsed?.["stdout"] ?? result.stdout ?? ""),
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stderr: String(parsed?.stderr ?? result.stderr ?? ""),
+    stderr: String(parsed?.["stderr"] ?? result.stderr ?? ""),
     error:
       outcome === "timed_out" || outcome === "timeout_committed"
         ? "ETIMEDOUT"
         : outcome === "spawn_error"
-          ? String(parsed?.error ?? "COMMIT_HELPER_NO_RESULT")
+          ? String(parsed?.["error"] ?? "COMMIT_HELPER_NO_RESULT")
           : null,
     timedOut,
     commitOutcome: outcome,
@@ -327,7 +327,7 @@ export function makeRunner(cwd) {
 export function buildSnFromOutput(raw) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /"?sn"?\s*[:=]\s*"?(?<buildNumber>cnb-[A-Za-z0-9-]+)"?/.exec(String(raw ?? ""));
-  return m ? (m.groups?.buildNumber ?? null) : null;
+  return m ? (m.groups?.["buildNumber"] ?? null) : null;
 }
 
 /**

@@ -257,8 +257,8 @@ export function skipSitesIn(rel: string): Map<string, number> {
   for (const line of lines) {
     const def = ALIAS_DEF_RE.exec(line);
     if (def) {
-      const aliasName = def.groups?.name;
-      const aliasGuard = def.groups?.guard;
+      const aliasName = def.groups?.["name"];
+      const aliasGuard = def.groups?.["guard"];
       if (
         aliasName !== undefined &&
         aliasName !== "" &&
@@ -270,7 +270,7 @@ export function skipSitesIn(rel: string): Map<string, number> {
       }
       continue; // 定义行本身不是站点
     }
-    const usedName = /^\s*(?<name>\w+)\(/.exec(line)?.groups?.name;
+    const usedName = /^\s*(?<name>\w+)\(/.exec(line)?.groups?.["name"];
     if (usedName !== undefined && usedName !== "" && aliasNames.has(usedName)) {
       const guard = aliases.get(usedName) ?? "";
       byGuard.set(guard, (byGuard.get(guard) ?? 0) + 1);
@@ -278,7 +278,7 @@ export function skipSitesIn(rel: string): Map<string, number> {
     }
     const direct = DIRECT_SITE_RE.exec(line);
     if (direct) {
-      const guard = (direct.groups?.guard ?? "skip").trim();
+      const guard = (direct.groups?.["guard"] ?? "skip").trim();
       byGuard.set(guard, (byGuard.get(guard) ?? 0) + 1);
     }
   }

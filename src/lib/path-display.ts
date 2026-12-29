@@ -22,7 +22,6 @@
 //
 // 一句话判据：**要「给用户看的一条路径」用本模块；要「这条路径能不能用」是别的账**
 //（那走 `~/lib/safe-name` 的 `sanitizeFileName`）。
-
 /**
  * 把一段路径的相对部分与分隔符一次归一成**展示形态**。
  *
@@ -67,7 +66,6 @@ export function toDisplayPath(raw: string | null | undefined, base?: string | nu
   }
   return s;
 }
-
 /**
  * 剥掉一个**固定**前缀（如 `"ComfyUI-"` 包名前缀、`"data:image/png;base64,"` 之外
  * 的那些字面前缀）。命中才剥，未命中原样返回。
@@ -82,7 +80,6 @@ export function stripPathPrefix(raw: string | null | undefined, prefix: string):
   }
   return raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
 }
-
 /**
  * 取路径的**末 `n` 段**（`n ≤ 0` 给空串）。
  *

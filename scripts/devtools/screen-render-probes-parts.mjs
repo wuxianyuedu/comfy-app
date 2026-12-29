@@ -187,7 +187,7 @@ export function installDomRuntime() {
     keyOf: (el) =>
       [
         el.tagName.toLowerCase(),
-        el instanceof HTMLElement ? (el.dataset.slot ?? "") : "",
+        el instanceof HTMLElement ? (el.dataset["slot"] ?? "") : "",
         el.getAttribute("role") ?? "",
         api.nameOf(el),
       ].join("|"),
@@ -202,7 +202,7 @@ export function installDomRuntime() {
       for (let depth = 0; current?.nodeType === 1 && depth < 6; depth += 1) {
         const here = current;
         const tag = here.tagName.toLowerCase();
-        const slot = here instanceof HTMLElement ? here.dataset.slot : undefined;
+        const slot = here instanceof HTMLElement ? here.dataset["slot"] : undefined;
         let part = slot ? `${tag}[data-slot=${slot}]` : tag;
         if (here.id) {
           parts.unshift(`${part}#${here.id}`);

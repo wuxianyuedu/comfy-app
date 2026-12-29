@@ -53,12 +53,12 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!Array.isArray(content)) {
     return "";
   }
   const first = asRecord(content[0]);
-  return typeof first?.text === "string" ? first.text : "";
+  return typeof first?.["text"] === "string" ? first["text"] : "";
 }
 
 function jsonOf(result: unknown): Record<string, unknown> {
@@ -144,9 +144,9 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ force: false, sessionId: "sess_1", shotId: "s1" }),
     );
-    const ok = Array.isArray(data.ok) ? data.ok : [];
+    const ok = Array.isArray(data["ok"]) ? data["ok"] : [];
     expect(ok[0]).toMatchObject({ shotId: "s1", taskId: "t-s1" });
-    expect(data.failed).toEqual([]);
+    expect(data["failed"]).toEqual([]);
   });
 
   it("generate_image 批量按 shotIds + only:stale 过滤、保留缺失与失败明细", async () => {
@@ -171,8 +171,8 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ force: true, shotId: "boom" }),
     );
-    expect(data.ok).toEqual([expect.objectContaining({ shotId: "s3" })]);
-    expect(data.failed).toEqual([
+    expect(data["ok"]).toEqual([expect.objectContaining({ shotId: "s3" })]);
+    expect(data["failed"]).toEqual([
       { error: "镜头不存在", shotId: "nope" },
       { error: "提交炸了", shotId: "boom" },
     ]);
@@ -194,7 +194,7 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       expect.objectContaining({ force: true, sessionId: "sess_1", shotId: "boom" }),
     );
     const data = jsonOf(result);
-    const ok = Array.isArray(data.ok) ? data.ok : [];
+    const ok = Array.isArray(data["ok"]) ? data["ok"] : [];
     expect(ok).toHaveLength(2);
     expect(ok[0]).toMatchObject({
       shotId: "s3",
@@ -430,10 +430,10 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
-    const shots = Array.isArray(data.shots) ? data.shots : [];
+    const shots = Array.isArray(data["shots"]) ? data["shots"] : [];
     expect(shots).toHaveLength(1);
     expect(shots[0]).toMatchObject({ hasImage: true, id: "s1" });
-    expect(data.hasMore).toBe(true);
+    expect(data["hasMore"]).toBe(true);
     expect(textOf(result)).not.toContain("# 长剧本");
   });
 });

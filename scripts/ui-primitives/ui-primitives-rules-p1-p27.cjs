@@ -144,7 +144,7 @@ module.exports = {
         t2.match(/[A-Za-z_$][\w$]*\s*,?\s*\[\s*[^\]]+\s*\]\s*:\s*!\s*[A-Za-z_$][\w$]*\s*\[/g) ?? [];
       let n = 0;
       for (const flip of flips) {
-        const src = /!\s*(?<src>[A-Za-z_$][\w$]*)\s*\[/.exec(flip)?.groups?.src;
+        const src = /!\s*(?<src>[A-Za-z_$][\w$]*)\s*\[/.exec(flip)?.groups?.["src"];
         if (src && new RegExp(String.raw`\.\.\.\s*` + src + String.raw`\b`).test(t2)) {
           n++;
         }

@@ -42,7 +42,7 @@ describe("findNodeErrorsCarrier（深搜结构化校验错误）", () => {
 
   it("浅层找不到就放弃（不会无限递归循环引用）", () => {
     const a: Record<string, unknown> = {};
-    a.self = a;
+    a["self"] = a;
     expect(findNodeErrorsCarrier(a)).toBeUndefined();
   });
 });

@@ -180,8 +180,8 @@ export function relayFailedJobsInLog(logText = "") {
   const names = [];
   for (const line of logText.split(/\r?\n/u)) {
     const m = RELAY_JOB_HEADER.exec(line);
-    const conclusion = m?.groups?.conclusion;
-    const name = m?.groups?.name;
+    const conclusion = m?.groups?.["conclusion"];
+    const name = m?.groups?.["name"];
     if (
       conclusion !== undefined &&
       name !== undefined &&
@@ -316,27 +316,27 @@ export function parseRelayComment(body) {
   /** @type {Record<string, string | undefined>} */
   const kv = {};
   for (const m of text.matchAll(/(?<key>[a-z_]+)=(?<val>[^\s>]+)/gu)) {
-    const key = m.groups?.key ?? "";
+    const key = m.groups?.["key"] ?? "";
     if (key !== "") {
-      kv[key] = m.groups?.val ?? "";
+      kv[key] = m.groups?.["val"] ?? "";
     }
   }
   const link = /\]\((?<url>[^)]*\/-\/files\/[^)]+)\)/u.exec(text);
   if (!link) {
     return null;
   }
-  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.url ?? "");
+  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.["url"] ?? "");
   if (!hit) {
     return null;
   }
   return {
-    assetPath: hit.groups?.tail ?? "",
-    bytes: Number(kv.bytes ?? 0),
-    headSha: kv.head_sha ?? "",
-    jobs: Number(kv.jobs ?? 0),
-    pr: kv.pr ?? "",
-    run: kv.run ?? "",
-    scope: kv.scope === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
-    sha: kv.sha ?? "",
+    assetPath: hit.groups?.["tail"] ?? "",
+    bytes: Number(kv["bytes"] ?? 0),
+    headSha: kv["head_sha"] ?? "",
+    jobs: Number(kv["jobs"] ?? 0),
+    pr: kv["pr"] ?? "",
+    run: kv["run"] ?? "",
+    scope: kv["scope"] === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
+    sha: kv["sha"] ?? "",
   };
 }

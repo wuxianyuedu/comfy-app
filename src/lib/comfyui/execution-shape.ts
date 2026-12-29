@@ -31,7 +31,7 @@ export function hasRawContent(rawJson: unknown): boolean {
   if (!isPlainRecord(rawJson)) {
     return false;
   }
-  const nodes = rawJson.nodes;
+  const nodes = rawJson["nodes"];
   return Array.isArray(nodes) && nodes.length > 0;
 }
 

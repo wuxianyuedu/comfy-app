@@ -138,8 +138,8 @@ describe("readBind 的问法与失败形状", () => {
       },
     });
     expect(url).toContain("/-/git/commit-annotations/abc123");
-    expect(seen.Authorization).toBe("token tk");
-    expect(seen.Accept).toBe("application/json");
+    expect(seen["Authorization"]).toBe("token tk");
+    expect(seen["Accept"]).toBe("application/json");
     expect(got).toEqual({ map: {}, status: 200 });
   });
 

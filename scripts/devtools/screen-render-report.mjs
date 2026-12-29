@@ -46,7 +46,7 @@ function compareCandidates(a, b) {
  * @param {string} size
  */
 function sizeOf(size) {
-  const px = /[(](?<px>[0-9.]+px)[)]/u.exec(size)?.groups?.px;
+  const px = /[(](?<px>[0-9.]+px)[)]/u.exec(size)?.groups?.["px"];
   return px ? ` · ${px}` : "";
 }
 

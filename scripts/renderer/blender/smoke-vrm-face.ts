@@ -17,7 +17,7 @@ import { renderBlender } from "../../../src/server/codefilm/render-blender-core"
  */
 const FRAMES = 24;
 const SIZE = "480x270";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "smoke-vrm-face"));
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "smoke-vrm-face"));
 const SAMPLE_SECOND = 0.5;
 const PIXEL_DELTA = 24;
 const MIN_CHANGED_PIXELS = 80;
@@ -113,7 +113,7 @@ async function renderCase(name: string, actions: Array<Action>, blender: string)
 }
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write("VRM-FACE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时属正常）\n");
     return;

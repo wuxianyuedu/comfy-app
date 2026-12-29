@@ -65,7 +65,7 @@ module.exports = {
       const re = /(?:window\.)?requestAnimationFrame\s*\(\s*\(?\s*(?<param>\w+)?\s*\)?\s*=>/g;
       let m;
       while ((m = re.exec(t2)) !== null) {
-        const param = m.groups?.param;
+        const param = m.groups?.["param"];
         /* 帧循环：回调体内再次 rAF（`step` / `tick` 这类自递归采样器）。
          * 取回调体前 900 字符，够跨过循环里的收敛判断与视口下发。 */
         const body = t2.slice(m.index, m.index + 900);

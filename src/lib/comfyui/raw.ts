@@ -131,7 +131,7 @@ function hasControlAfterGenerate(
   if (type !== "INT") {
     return false;
   }
-  return SEED_WIDGET_NAMES.has(name) || options.control_after_generate === true;
+  return SEED_WIDGET_NAMES.has(name) || options["control_after_generate"] === true;
 }
 
 /**
@@ -342,7 +342,7 @@ function readInputSpec(spec: ObjectInfoInputSpec | undefined): {
     return { type: typeof head === "string" ? head : null, options };
   }
   if (spec && typeof spec === "object") {
-    const type = spec.type;
+    const type = spec["type"];
 
     if (Array.isArray(type)) {
       return { type: "COMBO", options: spec };
@@ -379,7 +379,7 @@ function resolveWidgetOrder(cls: ObjectInfoClassDef | undefined): Array<string> 
       return;
     }
     // forceInput 的标量输入被渲染成插槽，同样不占 widgets_values 的位置。
-    if (options.forceInput === true) {
+    if (options["forceInput"] === true) {
       return;
     }
     out.push(name);

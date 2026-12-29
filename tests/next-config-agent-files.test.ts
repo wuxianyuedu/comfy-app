@@ -19,8 +19,8 @@ const ROOT = path.resolve(__dirname, "..");
 function agentUpgradeValue(): string {
   const source = readFileSync(path.join(ROOT, "next.config.js"), "utf8");
   const m = /\bagentUpgrade\s*:\s*(?<rhs>[^\n]+)/u.exec(source);
-  expect(m?.groups?.rhs, "next.config.js 里找不到 agentUpgrade 的赋值").toBeTruthy();
-  return (m?.groups?.rhs ?? "")
+  expect(m?.groups?.["rhs"], "next.config.js 里找不到 agentUpgrade 的赋值").toBeTruthy();
+  return (m?.groups?.["rhs"] ?? "")
     .trim()
     .replace(/,$/u, "")
     .trim()

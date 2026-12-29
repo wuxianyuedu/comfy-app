@@ -36,14 +36,14 @@ function jsonColumnSites(): Array<ColumnSite> {
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? "";
       const tableMatch = /export const (?<table>\w+) = sqliteTable/.exec(line);
-      if (tableMatch?.groups?.table) {
-        table = tableMatch.groups.table;
+      if (tableMatch?.groups?.["table"]) {
+        table = tableMatch.groups["table"];
       }
       const colMatch = /(?<col>\w+):\s*text\("[^"]+",\s*\{\s*mode:\s*"json"\s*\}\)/.exec(line);
-      if (!colMatch?.groups?.col) {
+      if (!colMatch?.groups?.["col"]) {
         continue;
       }
-      const key = `${table}.${colMatch.groups.col}`;
+      const key = `${table}.${colMatch.groups["col"]}`;
       let block = line;
       for (let j = i + 1; j < lines.length; j += 1) {
         const next = lines[j] ?? "";

@@ -38,7 +38,7 @@ function routerSources(): Array<string> {
 /** 从真实判决配置里取 router 那一档生效的规则条目（配置变了，这里跟着变）。 */
 /** 判决配置里 router 那一档的形状守卫（B5 清账：不走 `as` 断言）。 */
 function isConfigBlock(value: unknown): value is ConfigBlock {
-  return isRecord(value) && isUnknownArray(value.files);
+  return isRecord(value) && isUnknownArray(value["files"]);
 }
 
 function routerRestrictedSyntax(): { block: ConfigBlock; entries: Array<RestrictedSyntaxEntry> } {
@@ -68,10 +68,10 @@ function routerRestrictedSyntax(): { block: ConfigBlock; entries: Array<Restrict
     for (const entry of rules) {
       if (
         isRecord(entry) &&
-        typeof entry.message === "string" &&
-        typeof entry.selector === "string"
+        typeof entry["message"] === "string" &&
+        typeof entry["selector"] === "string"
       ) {
-        entries.push({ message: entry.message, selector: entry.selector });
+        entries.push({ message: entry["message"], selector: entry["selector"] });
       }
     }
   }

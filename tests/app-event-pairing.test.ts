@@ -71,7 +71,7 @@ function readEventTable(source: string): Array<string> {
   for (const match of block.matchAll(
     /^\s{2}(?:"(?<value>[^"]+)"|(?<identifier>[A-Za-z_$][\w$]*))\s*:/gm,
   )) {
-    const name = match.groups?.value ?? match.groups?.identifier;
+    const name = match.groups?.["value"] ?? match.groups?.["identifier"];
     if (name !== undefined && name !== "") {
       names.push(name);
     }
@@ -90,8 +90,8 @@ function readNameConstants(sources: Array<SourceFile>): Map<string, string> {
     for (const match of file.text.matchAll(
       /\b(?:export\s+)?const\s+(?<identifier>[A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*"(?<name>[^"]+)"/g,
     )) {
-      const identifier = match.groups?.identifier;
-      const name = match.groups?.name;
+      const identifier = match.groups?.["identifier"];
+      const name = match.groups?.["name"];
       if (identifier !== undefined && identifier !== "" && name !== undefined && name !== "") {
         map.set(identifier, name);
       }

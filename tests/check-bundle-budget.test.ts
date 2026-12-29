@@ -8,7 +8,6 @@ import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import { afterAll, defineGateRepo, describe, expectGateRan } from "./helpers/gate-repo";
 import { sharedGateRepoTemplate } from "./helpers/shared-gate-repo-template";
 import { expectActionableRefusal } from "./helpers/ratchet-refusal";
-
 /**
  * 夹具模板只建一次：此前 30+ 条用例每条都 `git init` + 两次 `git config`
  * + `add` + `commit` + 重扫一次运行时源索引，平台实测单文件 174s。模板仍是**真 git 检出、
@@ -27,19 +26,16 @@ const { test: testWithGit } = defineGateRepo({
   workdir: "bundle-budget-git",
   setup: template.copyTo,
 });
-
 /** 在临时工作区里造一个 chunk（`.js`），返回它的相对路径。 */
 function chunk(repo: { write: (r: string, c: string) => void }, name: string, body: string) {
   repo.write(`.next/static/chunks/${name}`, body);
 }
-
 /** 造够下限（20 个）的 chunk，避免撞上「测量面退化」那一档。 */
 function seedChunks(repo: { write: (r: string, c: string) => void }, extra = 0): void {
   for (let i = 0; i < 20 + extra; i++) {
     chunk(repo, `08${String(i).padStart(2, "0")}.js`, `/* chunk ${i} */\n`);
   }
 }
-
 /**
  * 「判据那一半」的用例统一走**硬档**（ISSUE #2634）。2026-10-29 业主口径把两条总量判据开发期暂撤：
  * 默认档照量照打、不参与判定、退 0，于是「涨了要红」的用例若用默认档，断言的就成了撤档 —— 一律带
@@ -62,9 +58,11 @@ function isMetricBaseline(v: unknown): v is { metric: { gzip: number; raw: numbe
   if (!isBaselineObject(v)) {
     return false;
   }
-  const metric: unknown = v.metric;
+  const metric: unknown = v["metric"];
   return (
-    isBaselineObject(metric) && typeof metric.gzip === "number" && typeof metric.raw === "number"
+    isBaselineObject(metric) &&
+    typeof metric["gzip"] === "number" &&
+    typeof metric["raw"] === "number"
   );
 }
 
@@ -73,18 +71,20 @@ function isEntriesBaseline(v: unknown): v is { entries: Array<{ name: string; sh
   if (!isBaselineObject(v)) {
     return false;
   }
-  const entries: unknown = v.entries;
+  const entries: unknown = v["entries"];
   return (
     isUnknownArray(entries) &&
     entries.every(
-      (e) => isBaselineObject(e) && typeof e.name === "string" && typeof e.sha === "string",
+      (e) => isBaselineObject(e) && typeof e["name"] === "string" && typeof e["sha"] === "string",
     )
   );
 }
 
 /** 只关心 baselineRev 的基线（修订号那一档，字段允许缺省）。 */
 function isRevBaseline(v: unknown): v is { baselineRev?: string } {
-  return isBaselineObject(v) && (v.baselineRev === undefined || typeof v.baselineRev === "string");
+  return (
+    isBaselineObject(v) && (v["baselineRev"] === undefined || typeof v["baselineRev"] === "string")
+  );
 }
 
 /** 读回一份基线：外来 JSON 先落 unknown，过传入的形状守卫后才当具体基线用。 */
@@ -539,7 +539,7 @@ describe("check-bundle-budget.cjs（基线过期要有归因，规范 §13.5.4 /
       isBaselineObject,
     );
     /* 夹具的 `git()` 不回显 stdout，所以经过一次读文件 + 一次写回把修订号换成 HEAD。 */
-    baseline.baselineRev = execFileSync("git", ["rev-parse", "HEAD"], {
+    baseline["baselineRev"] = execFileSync("git", ["rev-parse", "HEAD"], {
       cwd: repo.dir,
       encoding: "utf8",
     }).trim();
@@ -587,7 +587,7 @@ describe("check-bundle-budget.cjs（基线过期要有归因，规范 §13.5.4 /
       isBaselineObject,
     );
     // 形状合法、本检出里不存在：squash 合入 + gc 之后的老形态。
-    baseline.baselineRev = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
+    baseline["baselineRev"] = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
     repo.write(
       "scripts/gates/.bundle-budget-baseline.json",
       `${JSON.stringify(baseline, null, 2)}\n`,
@@ -610,14 +610,14 @@ describe("check-bundle-budget.cjs（基线过期要有归因，规范 §13.5.4 /
       repo.read("scripts/gates/.bundle-budget-baseline.json"),
       isBaselineObject,
     );
-    baseline.baselineRev = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
+    baseline["baselineRev"] = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
     /* 归因第二通道按 `generatedAt` 数「其后 src/ 主干提交」：夹具的 seed 提交是当下落的，
        而 --update 写下的 generatedAt 也是今天 ⇒ `git log --since 今天 00:00` 会把 seed
        算进去，数出 1，与这条用例的前提「其后一次提交都没有」自相矛盾（#4848）。
        把基线日期推到 seed 之后一天，让这条合法分支稳定落回 0；不放宽判据本体，
        也不把断言退化成「0 或 1 都算过」。 */
     /* 跨一天足够甩开本地时区偏移（CI 可能非 UTC），用 +7 天稳一点。 */
-    baseline.generatedAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    baseline["generatedAt"] = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
     repo.write(
@@ -638,8 +638,8 @@ describe("check-bundle-budget.cjs（基线过期要有归因，规范 §13.5.4 /
       repo.read("scripts/gates/.bundle-budget-baseline.json"),
       isBaselineObject,
     );
-    baseline.baselineRev = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
-    delete baseline.generatedAt; // 第二通道唯一的输入没了 ⇒ 必须明说量不到
+    baseline["baselineRev"] = "b6c3c353bcfb3c4109f5ceebeaac629731ad221b";
+    delete baseline["generatedAt"]; // 第二通道唯一的输入没了 ⇒ 必须明说量不到
     repo.write(
       "scripts/gates/.bundle-budget-baseline.json",
       `${JSON.stringify(baseline, null, 2)}\n`,

@@ -127,7 +127,7 @@ describe("applyWireEdit", () => {
         mode: "T2I",
       },
     );
-    expect(next.positiveNode).toBe("9");
+    expect(next["positiveNode"]).toBe("9");
     expect(parseParamMapping(next).manualByMode).toEqual({
       OTHER: { prompt: "9::widget::text" },
       T2I: { "size-megapixels": "5::widget::megapixels" },

@@ -132,7 +132,7 @@ function envExampleKeys(source) {
   const keys = new Set();
   for (const line of source.split(/\r?\n/)) {
     const matched = /^\s*#?\s*(?<key>[A-Z][A-Z0-9_]*)\s*=/.exec(line);
-    const key = matched?.groups?.key;
+    const key = matched?.groups?.["key"];
     if (key !== undefined) {
       keys.add(key);
     }
@@ -155,7 +155,7 @@ function nextPublicReads(source, file) {
   ];
   for (const pattern of patterns) {
     for (const matched of source.matchAll(pattern)) {
-      const key = matched.groups?.key;
+      const key = matched.groups?.["key"];
       if (key === undefined) {
         continue;
       }

@@ -65,7 +65,7 @@ function pickOutUiOnlyNodes(nodes: Array<unknown>): {
      * `class_type`（与 `executor-cli` 里读节点类型同口径）。 */
     const type = strField(node, "type") ?? strField(node, "class_type");
     if (type !== undefined && type !== "" && UI_ONLY_NODE_TYPES.has(type)) {
-      const rawId = node.id;
+      const rawId = node["id"];
       if (typeof rawId === "string" || typeof rawId === "number") {
         removedIds.add(String(rawId));
       }
@@ -84,16 +84,16 @@ function pickOutUiOnlyNodes(nodes: Array<unknown>): {
  * 不清理会留下指向不存在节点的悬空连线（转换器按 id 查表时拿到 `undefined`）。
  */
 function dropLinksTo(container: Record<string, unknown>, removedIds: Set<string>): void {
-  const links = container.links;
+  const links = container["links"];
   if (!Array.isArray(links)) {
     return;
   }
-  container.links = links.filter((link) => {
+  container["links"] = links.filter((link) => {
     if (Array.isArray(link)) {
       return !removedIds.has(idOf(link[1])) && !removedIds.has(idOf(link[3]));
     }
     if (isRecord(link)) {
-      return !removedIds.has(idOf(link.origin_id)) && !removedIds.has(idOf(link.target_id));
+      return !removedIds.has(idOf(link["origin_id"])) && !removedIds.has(idOf(link["target_id"]));
     }
     return true;
   });
@@ -115,17 +115,17 @@ export function stripUiOnlyNodes(raw: Record<string, unknown>): {
 } {
   let removed = 0;
 
-  if (Array.isArray(raw.nodes)) {
-    const top = pickOutUiOnlyNodes(raw.nodes);
+  if (Array.isArray(raw["nodes"])) {
+    const top = pickOutUiOnlyNodes(raw["nodes"]);
     if (top.removedIds.size > 0) {
-      raw.nodes = top.kept;
+      raw["nodes"] = top.kept;
       dropLinksTo(raw, top.removedIds);
       removed += top.removedIds.size;
     }
   }
 
-  const defs = raw.definitions;
-  const subs = isRecord(defs) ? defs.subgraphs : undefined;
+  const defs = raw["definitions"];
+  const subs = isRecord(defs) ? defs["subgraphs"] : undefined;
   const list: Array<unknown> = Array.isArray(subs)
     ? subs
     : subs !== null && subs !== undefined && typeof subs === "object"
@@ -136,12 +136,12 @@ export function stripUiOnlyNodes(raw: Record<string, unknown>): {
       continue;
     }
     const def = sub;
-    if (!Array.isArray(def.nodes)) {
+    if (!Array.isArray(def["nodes"])) {
       continue;
     }
-    const inner = pickOutUiOnlyNodes(def.nodes);
+    const inner = pickOutUiOnlyNodes(def["nodes"]);
     if (inner.removedIds.size > 0) {
-      def.nodes = inner.kept;
+      def["nodes"] = inner.kept;
       dropLinksTo(def, inner.removedIds);
       removed += inner.removedIds.size;
     }

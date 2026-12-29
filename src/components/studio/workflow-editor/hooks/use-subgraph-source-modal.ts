@@ -14,11 +14,11 @@ function subgraphsOf(parentRawJson: unknown): Record<string, unknown> | undefine
   if (!isPlainRecord(parentRawJson)) {
     return undefined;
   }
-  const definitions = parentRawJson.definitions;
+  const definitions = parentRawJson["definitions"];
   if (!isPlainRecord(definitions)) {
     return undefined;
   }
-  const subgraphs = definitions.subgraphs;
+  const subgraphs = definitions["subgraphs"];
   return isPlainRecord(subgraphs) ? subgraphs : undefined;
 }
 
@@ -55,7 +55,7 @@ export function useSubgraphSourceModal(params: {
       }
       return (
         subs[ctx.subUid] ??
-        Object.values(subs).find((s) => isPlainRecord(s) && s.id === ctx.subUid) ??
+        Object.values(subs).find((s) => isPlainRecord(s) && s["id"] === ctx.subUid) ??
         null
       );
     })();

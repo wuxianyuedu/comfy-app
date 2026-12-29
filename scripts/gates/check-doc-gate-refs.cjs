@@ -170,7 +170,7 @@ const NON_D_GROUP_COMMANDS = new Set([
 /** @param {string} hookText */
 function hookDGroupCommands(hookText) {
   return [...hookText.matchAll(/^ {2}run "(?:[^"]+)" (?<command>.+)$/gm)].map((m) =>
-    (m.groups?.command ?? "").replaceAll(/\s+/g, " ").trim(),
+    (m.groups?.["command"] ?? "").replaceAll(/\s+/g, " ").trim(),
   );
 }
 

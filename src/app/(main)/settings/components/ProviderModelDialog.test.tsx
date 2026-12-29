@@ -24,28 +24,28 @@ afterEach(cleanup);
 function isDialogD(v: unknown): v is ProviderModelDialogs {
   return (
     isRecord(v) &&
-    isRecord(v.modelForm) &&
-    typeof v.modelForm.kind === "string" &&
-    typeof v.modelForm.apiFormat === "string" &&
-    typeof v.modelForm.smartConfig === "boolean" &&
-    isRecord(v.modelErrors) &&
-    (v.modelError === null || typeof v.modelError === "string") &&
-    typeof v.closeModelDialog === "function" &&
-    typeof v.patchModelForm === "function" &&
-    typeof v.resetModelForm === "function" &&
-    typeof v.toggleCapability === "function" &&
-    typeof v.toggleInputType === "function" &&
-    typeof v.toggleOutputType === "function"
+    isRecord(v["modelForm"]) &&
+    typeof v["modelForm"]["kind"] === "string" &&
+    typeof v["modelForm"]["apiFormat"] === "string" &&
+    typeof v["modelForm"]["smartConfig"] === "boolean" &&
+    isRecord(v["modelErrors"]) &&
+    (v["modelError"] === null || typeof v["modelError"] === "string") &&
+    typeof v["closeModelDialog"] === "function" &&
+    typeof v["patchModelForm"] === "function" &&
+    typeof v["resetModelForm"] === "function" &&
+    typeof v["toggleCapability"] === "function" &&
+    typeof v["toggleInputType"] === "function" &&
+    typeof v["toggleOutputType"] === "function"
   );
 }
 
 function isDialogP(v: unknown): v is SettingsProviders {
   return (
     isRecord(v) &&
-    typeof v.busy === "boolean" &&
-    Array.isArray(v.providers) &&
-    v.providers.every(
-      (provider: unknown) => isRecord(provider) && typeof provider.baseUrl === "string",
+    typeof v["busy"] === "boolean" &&
+    Array.isArray(v["providers"]) &&
+    v["providers"].every(
+      (provider: unknown) => isRecord(provider) && typeof provider["baseUrl"] === "string",
     )
   );
 }

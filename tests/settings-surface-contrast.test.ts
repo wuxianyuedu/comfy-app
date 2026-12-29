@@ -21,9 +21,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 import { beforeAll, describe, expect, it } from "vitest";
-
 import { contrast } from "./helpers/contrast";
 import { loadThemeTokens, type ThemeTokens } from "./helpers/theme-tokens";
 
@@ -153,7 +151,8 @@ describe("设置页表面层级只到第三层（ISSUE #5909）", () => {
 
   it("行不再带第三圈描边（可编辑控件自己仍有边框）", () => {
     const rowClass =
-      /export const SETTINGS_ROW_CLASS = "(?<rowClass>[^"]+)"/.exec(text)?.groups?.rowClass ?? "";
+      /export const SETTINGS_ROW_CLASS = "(?<rowClass>[^"]+)"/.exec(text)?.groups?.["rowClass"] ??
+      "";
     expect(rowClass, "`SETTINGS_ROW_CLASS` 应仍指向行表面这一档").toContain("bg-surface-row");
     expect(rowClass, "行再描边就是「卡片套内框」—— 卡片已有外框，第三层边界不增加信息").not.toMatch(
       /\bborder(?:-|\b)/,
@@ -162,8 +161,9 @@ describe("设置页表面层级只到第三层（ISSUE #5909）", () => {
 
   it("卡片不投影（平铺页面上不增加层级）", () => {
     const cardClass =
-      /"(?<cardClass>border-border bg-surface-1 text-ink[^"]*)"/.exec(text)?.groups?.cardClass ??
-      "";
+      /"(?<cardClass>border-border bg-surface-1 text-ink[^"]*)"/.exec(text)?.groups?.[
+        "cardClass"
+      ] ?? "";
     expect(cardClass, "卡片的外缘仍走 `--color-border` 实线描边").toContain("border-border");
     expect(cardClass, "卡片投影已撤（#5909）").not.toContain("shadow");
   });

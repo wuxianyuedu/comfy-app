@@ -69,7 +69,7 @@ export function useCharacterListState() {
   }, [debouncedQ, selectedTags.length, status]);
 
   /* 生成中角色的确定性轮询判据（页签隐藏自动暂停由 useInterval 管）。 */
-  const generating = (listQ.data?.statusCounts.generating ?? 0) > 0;
+  const generating = (listQ.data?.statusCounts["generating"] ?? 0) > 0;
 
   return {
     clearTags,

@@ -54,12 +54,12 @@ export function normalizeClipDecisions(raw: unknown): Record<string, ClipDecisio
       continue;
     }
     const rec = asRecord(value);
-    if (!rec || !isClipDecision(rec.decision)) {
+    if (!rec || !isClipDecision(rec["decision"])) {
       continue;
     }
     out[id] = {
-      decision: rec.decision,
-      reason: typeof rec.reason === "string" ? rec.reason : "",
+      decision: rec["decision"],
+      reason: typeof rec["reason"] === "string" ? rec["reason"] : "",
     };
   }
   return out;

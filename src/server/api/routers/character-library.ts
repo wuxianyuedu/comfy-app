@@ -139,7 +139,7 @@ export const characterLibraryRouter = createTRPCRouter({
       ...new Set(
         visible
           .map(({ task }) => {
-            const workflowId = asRecord(task.params)?.workflow;
+            const workflowId = asRecord(task.params)?.["workflow"];
             return typeof workflowId === "string" && workflowId !== "" ? workflowId : null;
           })
           .filter((id): id is string => id !== null),
@@ -151,7 +151,7 @@ export const characterLibraryRouter = createTRPCRouter({
         : await workflowModelTagRepository.getTemplateTagRows(templateIds);
     const modelNameByTemplate = new Map(tagRows.map((tagRow) => [tagRow.templateId, tagRow.name]));
     return visible.map(({ portrait, task }): PortraitHistoryEntry => {
-      const workflowId = asRecord(task.params)?.workflow;
+      const workflowId = asRecord(task.params)?.["workflow"];
       const templateId = typeof workflowId === "string" && workflowId !== "" ? workflowId : null;
       return {
         createdAt: task.createdAt.getTime(),

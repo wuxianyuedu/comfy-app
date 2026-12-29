@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * 系列组织者的「缓存失效」子 hook（use-series-organizer 的拆分件）：
  * 把每条查询的 invalidate 收成一组稳定命名的回调，供系列 / 角色 / 整季生成的
@@ -11,7 +10,6 @@ import { useTRPC } from "~/trpc/react";
 export function useSeriesInvalidation(projectId?: string, seasonId?: string | null) {
   const trpc = useTRPC();
   const qc = useQueryClient();
-
   const invalidateSeries = () => {
     void qc.invalidateQueries(trpc.series.list.queryFilter());
   };

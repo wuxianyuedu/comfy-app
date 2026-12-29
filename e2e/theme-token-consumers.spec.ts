@@ -102,11 +102,11 @@ function parseColor(css: string): Color {
     );
   if (space) {
     return {
-      r: Number(space.groups?.r) * 255,
-      g: Number(space.groups?.g) * 255,
-      b: Number(space.groups?.b) * 255,
+      r: Number(space.groups?.["r"]) * 255,
+      g: Number(space.groups?.["g"]) * 255,
+      b: Number(space.groups?.["b"]) * 255,
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      a: space.groups?.a === undefined ? 1 : Number(space.groups?.a),
+      a: space.groups?.["a"] === undefined ? 1 : Number(space.groups?.["a"]),
     };
   }
   const fn =
@@ -115,15 +115,15 @@ function parseColor(css: string): Color {
     );
   if (fn) {
     return {
-      r: Number(fn.groups?.r),
-      g: Number(fn.groups?.g),
-      b: Number(fn.groups?.b),
+      r: Number(fn.groups?.["r"]),
+      g: Number(fn.groups?.["g"]),
+      b: Number(fn.groups?.["b"]),
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      a: fn.groups?.a === undefined ? 1 : Number(fn.groups?.a),
+      a: fn.groups?.["a"] === undefined ? 1 : Number(fn.groups?.["a"]),
     };
   }
   const hex = /^#(?<digits>[0-9a-f]{3}|[0-9a-f]{6})$/i.exec(t);
-  const digits = hex?.groups?.digits;
+  const digits = hex?.groups?.["digits"];
   if (digits) {
     const full =
       digits.length === 3

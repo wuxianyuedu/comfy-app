@@ -77,9 +77,9 @@ describe("withReferenceLoaderBinding", () => {
       slotId: "reference-image",
       binding: { presetId: "p1" },
     });
-    expect(next.source).toEqual(PARAM_MAP.source);
-    expect(next.output).toEqual(PARAM_MAP.output);
-    expect(next.referenceLoaders).toEqual({
+    expect(next["source"]).toEqual(PARAM_MAP.source);
+    expect(next["output"]).toEqual(PARAM_MAP.output);
+    expect(next["referenceLoaders"]).toEqual({
       "mode:T2I": { "reference-image": { presetId: "p1" } },
     });
   });
@@ -97,8 +97,8 @@ describe("withReferenceLoaderBinding", () => {
       slotId: "reference-image",
       binding: null,
     });
-    expect(removed.referenceLoaders).toBeUndefined();
-    expect(removed.source).toEqual(PARAM_MAP.source);
+    expect(removed["referenceLoaders"]).toBeUndefined();
+    expect(removed["source"]).toEqual(PARAM_MAP.source);
   });
 
   it("空绑定等价于删除；原始 paramMap 不被修改", () => {
@@ -113,7 +113,7 @@ describe("withReferenceLoaderBinding", () => {
       slotId: "reference-image",
       binding: { presetId: "" },
     });
-    expect(next.referenceLoaders).toBeUndefined();
+    expect(next["referenceLoaders"]).toBeUndefined();
     expect(JSON.stringify(original)).toBe(snapshot);
   });
 });
@@ -147,12 +147,12 @@ describe("referenceLoaderMax / withReferenceLoaderMax（参考图上限，#4537�
 
   it("写上限只动 referenceLoaders 命名空间；越界 / null = 清除", () => {
     const next = withReferenceLoaderMax({ paramMap: PARAM_MAP, max: 3 });
-    expect(next.source).toEqual(PARAM_MAP.source);
-    expect(next.referenceLoaders).toEqual({ maxReferences: 3 });
+    expect(next["source"]).toEqual(PARAM_MAP.source);
+    expect(next["referenceLoaders"]).toEqual({ maxReferences: 3 });
     const cleared = withReferenceLoaderMax({ paramMap: next, max: null });
-    expect(cleared.referenceLoaders).toBeUndefined();
+    expect(cleared["referenceLoaders"]).toBeUndefined();
     const outOfRange = withReferenceLoaderMax({ paramMap: PARAM_MAP, max: 99 });
-    expect(outOfRange.referenceLoaders).toBeUndefined();
+    expect(outOfRange["referenceLoaders"]).toBeUndefined();
   });
 
   it("清除上限后命名空间里还有槽位绑定时保留命名空间", () => {
@@ -197,8 +197,8 @@ describe("referenceLoaderMountNodes / withReferenceLoaderMountNodes（挂载节�
       paramMap: PARAM_MAP,
       nodeIds: ["69", "69", "34"],
     });
-    expect(next.source).toEqual(PARAM_MAP.source);
-    expect(next.referenceLoaders).toEqual({ mountNodeIds: ["69", "34"] });
+    expect(next["source"]).toEqual(PARAM_MAP.source);
+    expect(next["referenceLoaders"]).toEqual({ mountNodeIds: ["69", "34"] });
     expect(JSON.stringify(PARAM_MAP)).toBe(snapshot);
   });
 

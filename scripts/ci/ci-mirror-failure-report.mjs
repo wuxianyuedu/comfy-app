@@ -156,7 +156,7 @@ export function explainRemoteProbeFailure(text) {
   }
   if (/unknown git lfs objects?/i.test(text)) {
     const ids = [...text.matchAll(/^\s*remote:\s+(?<oid>[0-9a-f]{64})\s*$/gim)]
-      .map((m) => m.groups?.oid)
+      .map((m) => m.groups?.["oid"])
       .filter((oid) => oid !== undefined);
     const shown = ids.slice(0, 2).join(", ");
     const tail = ids.length > 2 ? " …" : "";
@@ -166,10 +166,9 @@ export function explainRemoteProbeFailure(text) {
   if (/\[remote rejected\]/i.test(text) && !isTransientRemoteFailure(text)) {
     /* 原因词取第一行 `[remote rejected] <ref> (<reason>)`：后面的 `error: failed to push
      * some refs` 是 git 的收尾句，不是拒绝原因。读不到括号时也不退回「三选一」。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const reason = /\[remote rejected\][^\n]*\((?<reason>[^)]+)\)/i
       .exec(text)
-      ?.groups?.reason?.trim();
+      ?.groups?.["reason"]?.trim();
     const detail = reason ? `括号里的原因：${reason}` : "这一行没带括号原因词，看下面原话";
     return `推得进仓库、但这一条 ref 被拒（remote rejected；${detail}）⇒ 下一动作只做一件：去 GitHub 仓库 Settings / Branches / Rules（rulesets）查分支保护 / ruleset 是否覆盖 cnb-pr-*；别在本地反复 git ls-remote / git push --dry-run（那台机器不在你手上）`;
   }
@@ -203,9 +202,9 @@ function isRecord(value) {
  */
 export function isRetryableFetchFailure(error) {
   const e = isRecord(error) ? error : {};
-  const cause = isRecord(e.cause) ? e.cause : {};
-  const text = String(e.message ?? error);
-  const code = String(cause.code ?? "");
+  const cause = isRecord(e["cause"]) ? e["cause"] : {};
+  const text = String(e["message"] ?? error);
+  const code = String(cause["code"] ?? "");
   return (
     isEgressFailure(text) ||
     /fetch failed|network|socket|econnreset|econnrefused|enotfound|etimedout|eai_again/i.test(
@@ -370,7 +369,7 @@ export function parseLfsObjectCount(text) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     String(text ?? ""),
   );
-  return m ? `${m.groups?.done}/${m.groups?.total}` : null;
+  return m ? `${m.groups?.["done"]}/${m.groups?.["total"]}` : null;
 }
 
 /**

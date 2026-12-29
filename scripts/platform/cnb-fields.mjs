@@ -67,7 +67,7 @@ export function cnbData(json) {
   if (!isRecord(json)) {
     return null;
   }
-  return isRecord(json.data) ? json.data : null;
+  return isRecord(json["data"]) ? json["data"] : null;
 }
 
 /**
@@ -107,11 +107,11 @@ export function cnbRecords(json) {
   if (!isRecord(json)) {
     return [];
   }
-  if (isArray(json.data)) {
-    return json.data.filter(isRecord);
+  if (isArray(json["data"])) {
+    return json["data"].filter(isRecord);
   }
-  if (isRecord(json.data) && isArray(json.data.data)) {
-    return json.data.data.filter(isRecord);
+  if (isRecord(json["data"]) && isArray(json["data"]["data"])) {
+    return json["data"]["data"].filter(isRecord);
   }
   return [];
 }

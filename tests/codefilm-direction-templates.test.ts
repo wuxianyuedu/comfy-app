@@ -12,8 +12,8 @@ describe("codefilm / 演出模板第二批", () => {
     if (!shot0 || !shot1) {
       throw new Error("starter contract missing shots");
     }
-    const cam0 = shot0.cameraSpec ?? {};
-    const cam1 = shot1.cameraSpec ?? {};
+    const cam0 = shot0["cameraSpec"] ?? {};
+    const cam1 = shot1["cameraSpec"] ?? {};
     raw.shots[0] = {
       ...shot0,
       cameraSpec: {
@@ -41,7 +41,7 @@ describe("codefilm / 演出模板第二批", () => {
     if (!shot0) {
       throw new Error("starter contract missing shot");
     }
-    const cam0 = shot0.cameraSpec ?? {};
+    const cam0 = shot0["cameraSpec"] ?? {};
     raw.shots[0] = {
       ...shot0,
       cameraSpec: { ...cam0, composition: "unknown_comp" },
@@ -53,7 +53,7 @@ describe("codefilm / 演出模板第二批", () => {
     if (!s0) {
       throw new Error("starter contract missing shot");
     }
-    const cam2 = s0.cameraSpec ?? {};
+    const cam2 = s0["cameraSpec"] ?? {};
     raw2.shots[0] = {
       ...s0,
       cameraSpec: {

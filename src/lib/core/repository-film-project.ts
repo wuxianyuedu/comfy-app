@@ -6,7 +6,6 @@
  * 原样转出，既有调用方与用例的导入路径不变。
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import { filmProject, filmShot, parseJsonColumn, type FilmProject } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
@@ -17,13 +16,11 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { eq, and, desc, asc, inArray, notInArray, count } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";
-
 /** 影片日志追加的按片互斥（ISSUE #3836）：`logs` 是 JSON 列，追加是
  * 「读整列 → push → 写回」三条语句，`watchFilm`（每 4s 打进度）与
  * `composeFilm`（合成起止各打一条）并发时互相覆盖丢日志行。SQLite 单写者
  * 只保证单条语句原子，这里把整段追加以影片为粒度串行化（都在本进程内）。 */
 const filmLogMutexes = new KeyedAsyncMutex();
-
 /** 单个成片任务的日志行数上限：`logs` 是 JSON 列，每打一条日志都要把整个
  *  数组读出来、再整列写回去 —— 无上限时这条路的成本随日志条数线性变贵
  *  （成片监看每 4s 就打进度日志），界面也只显示最近一段。 */

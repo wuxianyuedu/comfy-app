@@ -27,7 +27,7 @@ describe("尺寸来源绑定", () => {
       ...original,
       sizeSource: { "mode:I2I": { from: "reference-image" } },
     });
-    expect((original as Record<string, unknown>).sizeSource).toBeUndefined();
+    expect((original as Record<string, unknown>)["sizeSource"]).toBeUndefined();
   });
 
   it("删除后不留空壳", () => {

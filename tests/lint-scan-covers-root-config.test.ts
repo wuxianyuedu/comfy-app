@@ -10,8 +10,8 @@ import { isRecord } from "~/lib/is-record";
  * 不再带 `oxlint-disable`。 */
 
 function readString(pkg: unknown, key: string): string {
-  if (isRecord(pkg) && isRecord(pkg.scripts)) {
-    const value = pkg.scripts[key];
+  if (isRecord(pkg) && isRecord(pkg["scripts"])) {
+    const value = pkg["scripts"][key];
     return typeof value === "string" ? value : "";
   }
   return "";

@@ -193,7 +193,7 @@ function reworkValues(
   const negative = shot.negativePrompt.trim();
   return {
     prompt,
-    size: parseShotSize(shot.params.size),
+    size: parseShotSize(shot.params["size"]),
     referenceImages: [sourceFile],
     ...(negative === "" ? {} : { negativePrompt: negative }),
     ...(mask.maskCustomId === null || mask.maskFile === null

@@ -65,7 +65,7 @@ export function findMissingRouteRefs(validatorText, typesDir, root) {
   const seen = new Set();
   const re = /import\(\s*(?<quote>["'])(?<spec>[^"']+)\k<quote>\s*\)/g;
   for (const match of validatorText.matchAll(re)) {
-    const spec = match.groups?.spec ?? "";
+    const spec = match.groups?.["spec"] ?? "";
     if (!spec.startsWith(".") || seen.has(spec)) {
       continue;
     }

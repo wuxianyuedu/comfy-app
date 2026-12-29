@@ -12,7 +12,6 @@
 import { describe, expect, it } from "vitest";
 import { CUSTOM_NODE_TYPES } from "~/config/custom-nodes";
 import { NODE_TYPE_REGISTRY, getNodeConfig, getAllNodeTypes } from "./node-registry";
-
 /** 一个 emoji / 符号「干净」的判据：没有任何括号、控制字符或代理项残留。 */
 function isCleanIcon(icon: string): boolean {
   if (icon.length === 0) {
@@ -24,7 +23,6 @@ function isCleanIcon(icon: string): boolean {
   // 未配对的代理项：期望不会有，出现即为「码点写错」。
   return !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(icon);
 }
-
 describe("NODE_TYPE_REGISTRY 的数据契约", () => {
   const entries = Object.entries(NODE_TYPE_REGISTRY);
 
@@ -55,11 +53,13 @@ describe("NODE_TYPE_REGISTRY 的数据契约", () => {
 
 describe("getNodeConfig — 三级回落", () => {
   it("已知内置节点返回注册表里的那条", () => {
-    expect(getNodeConfig("CheckpointLoaderSimple")).toBe(NODE_TYPE_REGISTRY.CheckpointLoaderSimple);
+    expect(getNodeConfig("CheckpointLoaderSimple")).toBe(
+      NODE_TYPE_REGISTRY["CheckpointLoaderSimple"],
+    );
   });
 
   it("自定义节点优先于内置表（manifest 可覆盖同名 class_type）", () => {
-    const custom = CUSTOM_NODE_TYPES.LoraLoader;
+    const custom = CUSTOM_NODE_TYPES["LoraLoader"];
     /* 自定义节点在本机可能没装（可缺席）：在场的形态只有一种 —— 配置取的就是
      * 自定义那份。可缺席分支收进合取式，断言本体无条件跑（no-conditional-expect）。 */
     expect(custom === undefined || getNodeConfig("LoraLoader") === custom).toBe(true);

@@ -130,7 +130,7 @@ describe("outputFileTracingIncludes：被排除子树误伤的白名单件必须
     config.indexOf("outputFileTracingIncludes"),
   );
   const excludeBases = [...excludesBlock.matchAll(/"\.\/(?<base>[^"/]+)\/\*\*"/g)]
-    .map((m) => m.groups?.base ?? "")
+    .map((m) => m.groups?.["base"] ?? "")
     .filter((base) => base !== "" && !base.includes("/"));
   const includesBlock = config.slice(config.indexOf("outputFileTracingIncludes"));
 
@@ -277,17 +277,17 @@ import { createRequire } from "node:module";
 describe("useTypeScriptCli 与解析到的 TypeScript 能力必须配对", () => {
   const code = stripComments(config);
   const flag = /useTypeScriptCli:\s*(?<flag>true|false)/.exec(code);
-  const useCli = flag?.groups?.flag === "true";
+  const useCli = flag?.groups?.["flag"] === "true";
 
   /** 从仓库根解析 `typescript` 那份包（本仓的 `typescript` 是 pnpm 别名，指向谁由安装态决定）。 */
   function resolvedTsPackage(): { bin: unknown; packageDir: string; version: string } {
     const requireFromRoot = createRequire(join(process.cwd(), "noop.js"));
     const pkgJsonPath = requireFromRoot.resolve("typescript/package.json");
     const pkg: unknown = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
-    if (!isRecord(pkg) || typeof pkg.version !== "string") {
+    if (!isRecord(pkg) || typeof pkg["version"] !== "string") {
       return { version: "", packageDir: dirname(pkgJsonPath), bin: undefined };
     }
-    return { version: pkg.version, packageDir: dirname(pkgJsonPath), bin: pkg.bin };
+    return { version: pkg["version"], packageDir: dirname(pkgJsonPath), bin: pkg["bin"] };
   }
 
   it("配置里显式写了 useTypeScriptCli 的布尔字面量（缺值等于两侧都判不了）", () => {
@@ -309,8 +309,8 @@ describe("useTypeScriptCli 与解析到的 TypeScript 能力必须配对", () =>
     const binMap: Record<string, unknown> =
       typeof bin === "string" ? { tsc: bin } : isRecord(bin) ? bin : {};
     const cliEntry =
-      typeof binMap.tsc === "string"
-        ? binMap.tsc
+      typeof binMap["tsc"] === "string"
+        ? binMap["tsc"]
         : Object.entries(binMap).find(([name]) => /^tsc\d+$/.test(name))?.[1];
     if (!cliMode) {
       if (major >= 7) {

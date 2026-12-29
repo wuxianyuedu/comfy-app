@@ -120,21 +120,21 @@ describe("临时仓库夹具的 git 环境隔离", () => {
 
     /* 走「继承」那条路：把它放进 `process.env` 再让 `gitSandboxEnv()` 去剥 ——
      * 这正是钩子里发生的事，也正是这一档要判的。 */
-    const saved = { dir: process.env.GIT_DIR, tree: process.env.GIT_WORK_TREE };
-    process.env.GIT_DIR = poisoned.GIT_DIR;
-    process.env.GIT_WORK_TREE = poisoned.GIT_WORK_TREE;
+    const saved = { dir: process.env["GIT_DIR"], tree: process.env["GIT_WORK_TREE"] };
+    process.env["GIT_DIR"] = poisoned.GIT_DIR;
+    process.env["GIT_WORK_TREE"] = poisoned.GIT_WORK_TREE;
     try {
       addProbeWithEnv(scratch, gitSandboxEnv());
     } finally {
       if (saved.dir === undefined) {
-        delete process.env.GIT_DIR;
+        delete process.env["GIT_DIR"];
       } else {
-        process.env.GIT_DIR = saved.dir;
+        process.env["GIT_DIR"] = saved.dir;
       }
       if (saved.tree === undefined) {
-        delete process.env.GIT_WORK_TREE;
+        delete process.env["GIT_WORK_TREE"];
       } else {
-        process.env.GIT_WORK_TREE = saved.tree;
+        process.env["GIT_WORK_TREE"] = saved.tree;
       }
     }
 
@@ -249,19 +249,19 @@ describe("临时仓库夹具的 git 环境隔离", () => {
     /* 另一条出口：`tests/setup.ts` 在 worker 启动时改的是 `process.env` 本身。
      * 两个出口剥的必须是**同一张清单** —— 只改一处时，另一处会静默漏掉新增的键。 */
     const marker = "[sandbox-env-probe]";
-    expect(poisoned.CNB_COMMIT).toBeTruthy();
-    process.env.CNB_COMMIT = "abad1dea".repeat(5);
-    process.env.CNB_PULL_REQUEST_TARGET_SHA = "deadbeef".repeat(5);
+    expect(poisoned["CNB_COMMIT"]).toBeTruthy();
+    process.env["CNB_COMMIT"] = "abad1dea".repeat(5);
+    process.env["CNB_PULL_REQUEST_TARGET_SHA"] = "deadbeef".repeat(5);
     try {
       stripInheritedGitEnv();
-      expect(process.env.CNB_COMMIT, `${marker} stripInheritedGitEnv() 没剥掉 CNB_COMMIT`).toBe(
+      expect(process.env["CNB_COMMIT"], `${marker} stripInheritedGitEnv() 没剥掉 CNB_COMMIT`).toBe(
         undefined,
       );
-      expect(process.env.CNB_PULL_REQUEST_TARGET_SHA).toBe(undefined);
+      expect(process.env["CNB_PULL_REQUEST_TARGET_SHA"]).toBe(undefined);
     } finally {
       /* 全局那一档是**就地改** `process.env` 的，用例必须自己收拾（同文件 `dirs` 的理由）。 */
-      delete process.env.CNB_COMMIT;
-      delete process.env.CNB_PULL_REQUEST_TARGET_SHA;
+      delete process.env["CNB_COMMIT"];
+      delete process.env["CNB_PULL_REQUEST_TARGET_SHA"];
     }
   });
 

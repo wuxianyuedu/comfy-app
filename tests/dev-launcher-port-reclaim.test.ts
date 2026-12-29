@@ -58,16 +58,16 @@ function verdictFor(
   const parsed: unknown = decidePort(script);
   if (
     !isRecord(parsed) ||
-    typeof parsed.ownership !== "string" ||
-    !isUnknownArray(parsed.ownPids) ||
-    !isUnknownArray(parsed.foreignPids)
+    typeof parsed["ownership"] !== "string" ||
+    !isUnknownArray(parsed["ownPids"]) ||
+    !isUnknownArray(parsed["foreignPids"])
   ) {
     throw new Error(`decidePort 的读数形状不对：${JSON.stringify(parsed)}`);
   }
   return {
-    foreignPids: parsed.foreignPids.filter((p): p is number => typeof p === "number"),
-    ownership: parsed.ownership,
-    ownPids: parsed.ownPids.filter((p): p is number => typeof p === "number"),
+    foreignPids: parsed["foreignPids"].filter((p): p is number => typeof p === "number"),
+    ownership: parsed["ownership"],
+    ownPids: parsed["ownPids"].filter((p): p is number => typeof p === "number"),
   };
 }
 

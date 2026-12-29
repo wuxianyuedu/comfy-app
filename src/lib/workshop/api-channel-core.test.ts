@@ -197,8 +197,8 @@ describe("callImageGeneration", () => {
     );
     expect(url).toBe("https://img/1.png");
     const body = bodyOf(fetchMock);
-    expect(body.n).toBe(1);
-    expect(body.response_format).toBe("url");
+    expect(body["n"]).toBe(1);
+    expect(body["response_format"]).toBe("url");
     // 空串不得以 "" 送进 payload（远端会当成"明确的空否定词"）
     expect("negative_prompt" in body).toBe(false);
     expect("size" in body).toBe(false);
@@ -293,8 +293,8 @@ describe("callVideoSubmit", () => {
     const fetchMock = stubFetch(() => jsonResponse({ url: "u" }));
     await callVideoSubmit({ prompt: "p", imageDataUrl: "data:image/png;base64,AAA" }, VIDEO);
     const body = bodyOf(fetchMock);
-    expect(body.image_url).toBe("data:image/png;base64,AAA");
-    expect(body.image).toBe("data:image/png;base64,AAA");
+    expect(body["image_url"]).toBe("data:image/png;base64,AAA");
+    expect(body["image"]).toBe("data:image/png;base64,AAA");
   });
 
   it("既无 URL 也无任务 id 时给明确文案", async () => {
@@ -351,7 +351,7 @@ describe("callVideoSubmit：远端模型定向（#3590）", () => {
     const headers = new Headers(init.headers);
     expect(headers.get("Authorization")).toBe("Bearer sk-ag");
     const body = bodyOf(fetchMock);
-    expect(body.model).toBe("agnes-video-2.5-flash");
+    expect(body["model"]).toBe("agnes-video-2.5-flash");
   });
 
   it("bodyOverride 优先于默认 videoBody（适配器翻译的请求体原样发出）", async () => {
@@ -361,10 +361,10 @@ describe("callVideoSubmit：远端模型定向（#3590）", () => {
       bodyOverride: { model: "m", prompt: "p", mode: "text", size: "720P", seconds: "5" },
     });
     const body = bodyOf(fetchMock);
-    expect(body.mode).toBe("text");
-    expect(body.size).toBe("720P");
-    expect(body.seconds).toBe("5");
-    expect(body.image_url).toBeUndefined();
+    expect(body["mode"]).toBe("text");
+    expect(body["size"]).toBe("720P");
+    expect(body["seconds"]).toBe("5");
+    expect(body["image_url"]).toBeUndefined();
   });
 
   it("outputField 命中时优先于通用提取", async () => {

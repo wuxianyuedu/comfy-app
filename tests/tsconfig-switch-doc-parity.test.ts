@@ -35,7 +35,7 @@ function readCompilerOptions(): Record<string, unknown> {
   if (!isRecord(config)) {
     throw new Error("tsconfig.json 解析结果不是对象");
   }
-  const options = config.compilerOptions;
+  const options = config["compilerOptions"];
   if (!isRecord(options)) {
     throw new Error("tsconfig.json 没有 compilerOptions");
   }
@@ -57,10 +57,10 @@ function readDocSwitches(): Map<string, { reason: string; state: string }> {
       /^\|\s*`(?<name>[A-Za-z0-9_]+)`\s*\|\s*(?<state>开|关)\s*\|\s*(?<reason>.*?)\s*\|$/.exec(
         line.trim(),
       );
-    if (m?.groups?.name) {
-      rows.set(m.groups.name, {
-        reason: m.groups.reason ?? "",
-        state: m.groups.state ?? "",
+    if (m?.groups?.["name"]) {
+      rows.set(m.groups["name"], {
+        reason: m.groups["reason"] ?? "",
+        state: m.groups["state"] ?? "",
       });
     }
   }
@@ -95,12 +95,12 @@ describe("TypeScript 编译器开关：文档表 ⇄ tsconfig", () => {
 
   it("文档里写的 TypeScript 大版本与 package.json 锁定别名一致", () => {
     const pkg: unknown = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    if (!isRecord(pkg) || !isRecord(pkg.devDependencies)) {
+    if (!isRecord(pkg) || !isRecord(pkg["devDependencies"])) {
       throw new Error("package.json 缺 devDependencies");
     }
-    const raw = pkg.devDependencies.typescript;
+    const raw = pkg["devDependencies"]["typescript"];
     expect(typeof raw).toBe("string");
-    const major = /typescript(?<major>\d+)/.exec(String(raw))?.groups?.major;
+    const major = /typescript(?<major>\d+)/.exec(String(raw))?.groups?.["major"];
     expect(major, "package.json 的 typescript 别名没有大版本后缀").toBeDefined();
     for (const file of [DOC_05, DOC_README]) {
       const head = readFileSync(file, "utf8").split(/\r?\n/).slice(0, 8).join("\n");

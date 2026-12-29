@@ -5,7 +5,6 @@
  * 它只被 `buildWorkflowDetailFull` 调用一次、返回字符串，抽成独立模块是为了让
  * 那份文件回到行数硬口径内，且这条转换能单独 profile。
  */
-
 import "server-only";
 import {
   parsePositionsColumn,
@@ -82,7 +81,6 @@ function resolveDetailPositions(
    * 返回 null，客户端的稀疏守卫才会生效并干净地往下走。 */
   return Object.keys(effectivePositions).length > 0 ? effectivePositions : null;
 }
-
 /* ComfyUI 的导出形态不一：新快照用 `class_type`，旧的与部分 rgthree-comfy
  * 导出只有 `type`。回落读 `type`，下游「是否为子图封装节点」的判断才能
  * 认出两个字段里任一处的 UUID 类名 —— 少了这道回落，每个节点都会被渲染成
@@ -92,12 +90,11 @@ function resolveDetailPositions(
  *  `a || b` ≡ `a ? a : b`，空串同样回退。） */
 function resolveNodeClassType(node: ApiWorkflowNode): string {
   return node.class_type === ""
-    ? typeof node.type === "string" && node.type !== ""
-      ? node.type
+    ? typeof node["type"] === "string" && node["type"] !== ""
+      ? node["type"]
       : "?"
     : node.class_type;
 }
-
 /* 子图封装节点（class_type === UUID）的显示名取自
  * raw.definitions.subgraphs[uid].name。与子图路由的 `sub` 解析器同一套
  * 查找方式（子图的键可能是 UUID，也可能是它内部的 `.id` 字段）。
@@ -164,22 +161,24 @@ function buildDetailGroups(raw: RawWorkflow | null): Array<WorkflowDetailGroup> 
         return;
       }
       const bounds: Array<unknown> =
-        Array.isArray(rec.bounding) && rec.bounding.length >= 4 ? rec.bounding : [0, 0, 0, 0];
+        Array.isArray(rec["bounding"]) && rec["bounding"].length >= 4
+          ? rec["bounding"]
+          : [0, 0, 0, 0];
       groups.push({
-        id: toStringValue(rec.id ?? `g-${idx}`),
-        title: typeof rec.title === "string" ? rec.title : "",
+        id: toStringValue(rec["id"] ?? `g-${idx}`),
+        title: typeof rec["title"] === "string" ? rec["title"] : "",
         bounding: [
           Number(bounds[0]) || 0,
           Number(bounds[1]) || 0,
           Number(bounds[2]) || 0,
           Number(bounds[3]) || 0,
         ],
-        color: typeof rec.color === "string" ? rec.color : "#3b3b3b",
+        color: typeof rec["color"] === "string" ? rec["color"] : "#3b3b3b",
         /* 分组旁路状态。透传出去，rgthree 的 `Fast Groups Bypasser`
          *  运行期 UI 才能反映、并经 PATCH 切换每个匹配分组的
          *  `flags.bypass`。存在 rawJson 里该分组的 `flags` 对象上 ——
          *  与 ComfyUI 自己的前端读的是同一处。 */
-        bypass: Boolean(asRecord(rec.flags)?.bypass),
+        bypass: Boolean(asRecord(rec["flags"])?.["bypass"]),
       });
     });
   }
@@ -213,7 +212,7 @@ function pushDetailNote(
     text,
     pos,
     size,
-    color: typeof n.color === "string" ? n.color : "#3a3a3a",
+    color: typeof n["color"] === "string" ? n["color"] : "#3a3a3a",
   });
 }
 

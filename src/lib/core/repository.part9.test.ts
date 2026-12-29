@@ -55,17 +55,16 @@ import {
 } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
-
 /** 把 catch 到的 `unknown` 收窄成「必有 message、cause 可选」的形态：drizzle 把
  *  宿主抛出的原因挂在 `cause` 上，断言要看 message 与 cause.message 两段。 */
 function errorText(error: unknown): { cause?: { message?: string }; message: string } {
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -142,12 +141,12 @@ describe("RemoteModelRepository.saveModel / deleteModel / setEnabled（3501）",
       smartConfig: false,
     });
 
-    const raw = tdb.$tables.remoteModels.find((r) => r.id === model.id);
-    expect(typeof raw?.apiKey).toBe("string");
-    expect(String(raw?.apiKey).startsWith("enc:v1:")).toBe(true);
+    const raw = tdb.$tables.remoteModels.find((r) => r["id"] === model.id);
+    expect(typeof raw?.["apiKey"]).toBe("string");
+    expect(String(raw?.["apiKey"]).startsWith("enc:v1:")).toBe(true);
     // 原始行的 JSON 列（test-db 已按 schema 解析）
-    expect(raw?.inputTypes).toEqual(["text", "image", "pdf"]);
-    expect(raw?.reasoningParamMapping).toEqual({
+    expect(raw?.["inputTypes"]).toEqual(["text", "image", "pdf"]);
+    expect(raw?.["reasoningParamMapping"]).toEqual({
       param: "reasoning_effort",
       values: { low: "low", high: "high" },
     });
@@ -192,7 +191,8 @@ describe("RemoteModelRepository.saveModel / deleteModel / setEnabled（3501）",
       apiKey: "sk-keep",
       contextWindow: 100_000,
     });
-    const cipher = () => tdb.$tables.remoteModels.find((r) => r.id === model.id)?.apiKey ?? null;
+    const cipher = () =>
+      tdb.$tables.remoteModels.find((r) => r["id"] === model.id)?.["apiKey"] ?? null;
     const before = cipher();
 
     const updated = await remoteModelRepository.saveModel({
@@ -243,7 +243,7 @@ describe("RemoteModelRepository.saveModel / deleteModel / setEnabled（3501）",
 
     const disabled = await remoteModelRepository.setEnabled(model.id, false);
     expect(disabled.enabled).toBe(false);
-    expect(tdb.$tables.remoteModels.find((r) => r.id === model.id)?.enabled).toBe(0);
+    expect(tdb.$tables.remoteModels.find((r) => r["id"] === model.id)?.["enabled"]).toBe(0);
     expect((await remoteModelRepository.setEnabled(model.id, true)).enabled).toBe(true);
     await expect(remoteModelRepository.setEnabled("nope", false)).rejects.toThrow("模型不存在");
 

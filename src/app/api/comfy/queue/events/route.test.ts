@@ -59,7 +59,7 @@ describe("GET /api/comfy/queue/events", () => {
     const res = GET();
     const frame = frameOf(await readOnce(res));
     expect(frame).toMatchObject({ changed: true });
-    expect(typeof frame.at).toBe("number");
+    expect(typeof frame["at"]).toBe("number");
     await res.body!.cancel();
   });
 

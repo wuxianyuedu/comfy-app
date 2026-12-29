@@ -33,11 +33,11 @@ export function ffprobeArgs(file: string): Array<string> {
 /** 外部 JSON → 受控读数；形状不对的字段落 null/false，不猜。 */
 export function parseProbe(json: unknown): FilmProbe {
   const root = asRecord(json) ?? {};
-  const streams: Array<unknown> = Array.isArray(root.streams)
-    ? root.streams.map((item: unknown) => item)
+  const streams: Array<unknown> = Array.isArray(root["streams"])
+    ? root["streams"].map((item: unknown) => item)
     : [];
-  const video = streams.find((s) => asRecord(s)?.codec_type === "video");
-  const audio = streams.some((s) => asRecord(s)?.codec_type === "audio");
+  const video = streams.find((s) => asRecord(s)?.["codec_type"] === "video");
+  const audio = streams.some((s) => asRecord(s)?.["codec_type"] === "audio");
   const videoRec = asRecord(video);
   const num = (value: unknown): number | null =>
     typeof value === "number" && Number.isFinite(value)
@@ -45,13 +45,13 @@ export function parseProbe(json: unknown): FilmProbe {
       : typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))
         ? Number(value)
         : null;
-  const format = asRecord(root.format) ?? {};
+  const format = asRecord(root["format"]) ?? {};
   return {
-    duration: num(videoRec?.duration) ?? num(format.duration),
+    duration: num(videoRec?.["duration"]) ?? num(format["duration"]),
     hasAudio: audio,
     hasVideo: videoRec !== null,
-    height: num(videoRec?.height),
-    width: num(videoRec?.width),
+    height: num(videoRec?.["height"]),
+    width: num(videoRec?.["width"]),
   };
 }
 
@@ -89,7 +89,7 @@ export function checkFilmQuality(
 export const FFPROBE_SPAWN_STDIO = ["ignore", "pipe", "ignore"] as const;
 
 export async function probeFilm(file: string): Promise<FilmProbe | null> {
-  const bin = process.env.FFPROBE_BIN ?? "ffprobe";
+  const bin = process.env["FFPROBE_BIN"] ?? "ffprobe";
   return new Promise((resolve) => {
     const cp = spawn(/*turbopackIgnore: true*/ bin, ffprobeArgs(file), {
       stdio: [...FFPROBE_SPAWN_STDIO],

@@ -202,7 +202,7 @@ describe("CLI 参数与输出契约（#5905）", () => {
     expect(result.stdout.startsWith("{")).toBe(true);
     expect(result.stdout).not.toContain(">>>");
     const parsed = parseJsonDocument(result.stdout);
-    expect(parsed.componentCount).toBeGreaterThan(0);
+    expect(parsed["componentCount"]).toBeGreaterThan(0);
   });
 
   it("deny 时 JSON 仍可解析且退 1；默认人读摘要与 deny 行保持不变", () => {
@@ -210,9 +210,9 @@ describe("CLI 参数与输出契约（#5905）", () => {
       const json = cli(["check", "--in", input, "--json"]);
       expect(json.status).toBe(1);
       const parsed = parseJsonDocument(json.stdout);
-      expect(parsed.ok).toBe(false);
-      expect(Array.isArray(parsed.denied)).toBe(true);
-      const denied = parsed.denied;
+      expect(parsed["ok"]).toBe(false);
+      expect(Array.isArray(parsed["denied"])).toBe(true);
+      const denied = parsed["denied"];
       expect(Array.isArray(denied) && denied[0]).toEqual(
         expect.objectContaining({ purl: "pkg:npm/example@1.0.0" }),
       );

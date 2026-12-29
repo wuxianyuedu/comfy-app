@@ -30,9 +30,9 @@ function isRecordShape(v: unknown): v is Record<string, unknown> {
 function requireProviders(v: unknown): SettingsProviders {
   if (
     !isRecordShape(v) ||
-    !Array.isArray(v.models) ||
-    !Array.isArray(v.providers) ||
-    typeof v.saveAsPreset !== "function"
+    !Array.isArray(v["models"]) ||
+    !Array.isArray(v["providers"]) ||
+    typeof v["saveAsPreset"] !== "function"
   ) {
     throw new Error("ProviderDetail 用例的数据桩缺少组件要读的字段");
   }

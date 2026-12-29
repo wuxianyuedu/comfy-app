@@ -83,7 +83,7 @@ function fakeRepo(overrides: Record<string, unknown> = {}) {
 
 /** 就绪门控只读 `readyState`；这里按运行期实际读取的字段校验形状。 */
 function isOpenWebSocket(v: unknown): v is WebSocket {
-  return isRecord(v) && v.readyState === WebSocket.OPEN;
+  return isRecord(v) && v["readyState"] === WebSocket.OPEN;
 }
 
 function openWsValue(): WebSocket {

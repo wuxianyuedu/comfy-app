@@ -381,8 +381,8 @@ describe("parseParamMapping / serializeParamMapping", () => {
       manualByMode: { I2I: { "size-width": "5::widget::resolution" } },
     };
     const merged = serializeParamMapping(mapping, { positiveNode: "9" });
-    expect(merged.positiveNode).toBe("9");
-    expect(merged.source).toEqual({
+    expect(merged["positiveNode"]).toBe("9");
+    expect(merged["source"]).toEqual({
       "mode:I2I": { "size-width": "5::widget::resolution" },
     });
     const parsed = parseParamMapping(merged);
@@ -450,7 +450,7 @@ describe("parseParamMapping / serializeParamMapping", () => {
 
   it("空模式表不落库", () => {
     const merged = serializeParamMapping({ manualByMode: { I2I: {} } }, {});
-    expect(merged.source).toEqual({});
+    expect(merged["source"]).toEqual({});
   });
 });
 

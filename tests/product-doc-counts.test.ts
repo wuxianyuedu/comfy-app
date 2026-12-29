@@ -43,7 +43,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 /** 文档里写的计数（可能一处都不写；一处写多个值就都收上来）。 */
 function statedCounts(text: string, pattern: RegExp): Array<number> {
-  return [...text.matchAll(pattern)].map((m) => Number(m.groups?.count));
+  return [...text.matchAll(pattern)].map((m) => Number(m.groups?.["count"]));
 }
 
 /** 从总表现场推导出的三样东西：域小节标题、表内出现的域缩写、需求编号。 */
@@ -57,10 +57,10 @@ function readCatalog(): CatalogFacts {
   const lines = readFileSync(join(ROOT, CATALOG), "utf8").split(/\r?\n/);
   const domainHeadings = lines
     .filter((line) => /^###\s+2\.\d+\s/.test(line))
-    .map((line) => /（(?<abbr>FR-[A-Z]+)）/.exec(line)?.groups?.abbr ?? "");
+    .map((line) => /（(?<abbr>FR-[A-Z]+)）/.exec(line)?.groups?.["abbr"] ?? "");
   const requirementIds = lines
     .filter((line) => /^\|\s*FR-[A-Z]+-\d+/.test(line))
-    .map((line) => /^\|\s*(?<id>FR-[A-Z]+-\d+)/.exec(line)?.groups?.id ?? "");
+    .map((line) => /^\|\s*(?<id>FR-[A-Z]+-\d+)/.exec(line)?.groups?.["id"] ?? "");
   const domainsFromRows = [...new Set(requirementIds.map((id) => id.replace(/-\d+$/, "")))];
   return { domainHeadings, domainsFromRows, requirementIds };
 }
@@ -76,9 +76,9 @@ function runCheck(checkScript: string, cwd: string): { code: number; output: str
     return { code: 0, output };
   } catch (error) {
     const fields = isRecord(error) ? error : null;
-    const status = fields?.status;
-    const stdout = fields?.stdout;
-    const stderr = fields?.stderr;
+    const status = fields?.["status"];
+    const stdout = fields?.["stdout"];
+    const stderr = fields?.["stderr"];
     return {
       code: typeof status === "number" ? status : 1,
       output: `${typeof stdout === "string" ? stdout : ""}${typeof stderr === "string" ? stderr : ""}`,

@@ -224,8 +224,8 @@ export const HOSTED_VERIFY_TIMEOUT_MS = 60_000;
 function gitEnv() {
   /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
+  delete env["GIT_DIR"];
+  delete env["GIT_WORK_TREE"];
   return env;
 }
 

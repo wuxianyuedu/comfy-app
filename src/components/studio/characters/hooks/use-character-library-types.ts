@@ -1,8 +1,6 @@
 "use client";
-
 // #6444 拆件：角色库 hook 的**类型契约**（四个行类型 + `CharacterLibraryController`）。
 // 被主 hook 与子 hook 共同引用，住叶子避免成环；纯类型，无运行时代码。
-
 import type { RouterOutputs } from "~/trpc/react";
 import type { CharacterStatusFilter } from "~/components/studio/characters/character-status";
 
@@ -12,7 +10,6 @@ export type CharacterListItem = Omit<
 > & {
   createdAt: string;
 };
-
 /** 详情接口的行形状。 */
 export type CharacterDetail = RouterOutputs["characterLibrary"]["detail"];
 

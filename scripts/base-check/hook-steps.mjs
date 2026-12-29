@@ -305,8 +305,8 @@ export function groupSteps(hookPath = HOOK) {
   /* `run_group <id> "<说明>" sh -c '<命令>'` —— 只认整行闭合的单引号，多行脚本不匹配。 */
   const re = /^run_group\s+\S+\s+"(?<label>[^"]+)"\s+sh -c '(?<command>[^'\n]+)'\s*$/gm;
   for (const m of text.matchAll(re)) {
-    const label = m.groups?.label;
-    const command = m.groups?.command;
+    const label = m.groups?.["label"];
+    const command = m.groups?.["command"];
     if (!label || !command) {
       continue;
     }
@@ -409,8 +409,8 @@ export function readHookSteps(hookPath = HOOK) {
     if (!m) {
       continue;
     }
-    const label = m.groups?.label;
-    const command = m.groups?.command;
+    const label = m.groups?.["label"];
+    const command = m.groups?.["command"];
     if (label === undefined || command === undefined) {
       continue;
     }
@@ -453,7 +453,7 @@ export function localTierLabels(hookPath = HOOK) {
       break;
     } // D0 那个 `sh -c '…'` 的收尾引号
     const m = line.match(/^\s*run\s+"(?<label>[^"]+)"/);
-    const label = m?.groups?.label;
+    const label = m?.groups?.["label"];
     if (label !== undefined) {
       out.add(label);
     }

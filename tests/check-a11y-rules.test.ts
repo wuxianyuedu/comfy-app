@@ -23,7 +23,7 @@ function isObjectShape(v: unknown): v is Record<string, unknown> {
 
 /** 判据配置的只读形状：overrides 可有可无，在则必须是数组。 */
 function isOxlintConfig(v: unknown): v is { overrides?: Array<unknown> } {
-  return isObjectShape(v) && (v.overrides === undefined || Array.isArray(v.overrides));
+  return isObjectShape(v) && (v["overrides"] === undefined || Array.isArray(v["overrides"]));
 }
 
 /* 收集期暖机一次：把「每进程只付一次」的真加载放在用例计时之外，否则谁排第一条就替全文件付那笔。
@@ -79,7 +79,7 @@ test("导出面：每个导出都是可调用的（不是「导了没人用」�
     throw new Error("判据导出面不对");
   }
   const mod: Record<string, unknown> = raw;
-  const surfaces: unknown = raw.VERIFIED_SURFACES;
+  const surfaces: unknown = raw["VERIFIED_SURFACES"];
   if (!isObjectShape(surfaces)) {
     throw new Error("VERIFIED_SURFACES 不是对象");
   }

@@ -117,16 +117,16 @@ export function queueTaskParamRows(detail: QueueTaskParamsSource): Array<QueueTa
 
   const params = asRecord(detail.params) ?? {};
   push("提示词", detail.prompt);
-  push("模型", detail.modelName ?? params.checkpoint);
+  push("模型", detail.modelName ?? params["checkpoint"]);
   push("工作流", detail.workflowName);
 
-  const inputs = Array.isArray(params.workflowInputs) ? params.workflowInputs : [];
+  const inputs = Array.isArray(params["workflowInputs"]) ? params["workflowInputs"] : [];
   for (const entry of inputs) {
     const record = asRecord(entry);
-    if (record === null || typeof record.name !== "string" || record.name === "") {
+    if (record === null || typeof record["name"] !== "string" || record["name"] === "") {
       continue;
     }
-    push(paramLabel(record.name), record.value);
+    push(paramLabel(record["name"]), record["value"]);
   }
   for (const [key, value] of Object.entries(params)) {
     if (INTERNAL_PARAM_KEYS.has(key)) {
@@ -150,7 +150,7 @@ export function runningRequestRow(detail: {
 }): ApiCallDebugRow {
   const params = asRecord(detail.params) ?? {};
   return {
-    body: { workflow: params.workflow ?? detail.workflowName, ...params },
+    body: { workflow: params["workflow"] ?? detail.workflowName, ...params },
     durationMs: null,
     endpoint: `本地 ComfyUI · ${detail.workflowName}`,
     excerpt: null,

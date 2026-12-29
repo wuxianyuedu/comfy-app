@@ -38,10 +38,10 @@ describe("EffectsLibrary", () => {
   it("复用 research 视图，分类为 effect、带分类筛选 / 流程 / 补充词", () => {
     render(<EffectsLibrary />);
     const view = screen.getByTestId("research-view");
-    expect(view.dataset.category).toBe("effect");
-    expect(view.dataset.view).toBe("effects");
-    expect(view.dataset.note).toBe("true");
-    expect(view.dataset.steps).toBe("5");
+    expect(view.dataset["category"]).toBe("effect");
+    expect(view.dataset["view"]).toBe("effects");
+    expect(view.dataset["note"]).toBe("true");
+    expect(view.dataset["steps"]).toBe("5");
     expect(view.textContent).toContain("特效");
   });
 });

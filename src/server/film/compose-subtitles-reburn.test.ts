@@ -66,9 +66,9 @@ let previousRoot: string | undefined;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  previousRoot = process.env.COMFYAPP_GENERATED_ROOT;
+  previousRoot = process.env["COMFYAPP_GENERATED_ROOT"];
   tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "film-subtitles-reburn-"));
-  process.env.COMFYAPP_GENERATED_ROOT = tempDir;
+  process.env["COMFYAPP_GENERATED_ROOT"] = tempDir;
   await fs.mkdir(path.join(tempDir, "films"), { recursive: true });
   await fs.writeFile(path.join(tempDir, "films", "f1.base.mp4"), "base");
   repo.findById.mockResolvedValue(film);
@@ -87,9 +87,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   if (previousRoot === undefined) {
-    delete process.env.COMFYAPP_GENERATED_ROOT;
+    delete process.env["COMFYAPP_GENERATED_ROOT"];
   } else {
-    process.env.COMFYAPP_GENERATED_ROOT = previousRoot;
+    process.env["COMFYAPP_GENERATED_ROOT"] = previousRoot;
   }
   await fs.rm(tempDir, { force: true, recursive: true });
 });

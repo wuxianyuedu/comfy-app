@@ -84,7 +84,7 @@ describe("ReferenceImageField 的拖拽上传（ISSUE #4975）", () => {
     });
 
     expect(onAdd).toHaveBeenCalledWith(files);
-    expect(dropTarget().dataset.active).toBe("false");
+    expect(dropTarget().dataset["active"]).toBe("false");
   });
 
   it("拖拽悬停点亮高亮（data-active），离开熄灭", () => {
@@ -92,10 +92,10 @@ describe("ReferenceImageField 的拖拽上传（ISSUE #4975）", () => {
     const row = dropTarget();
 
     fireEvent.dragEnter(row, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(row.dataset.active).toBe("true");
+    expect(row.dataset["active"]).toBe("true");
 
     fireEvent.dragLeave(row, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(row.dataset.active).toBe("false");
+    expect(row.dataset["active"]).toBe("false");
   });
 
   it("已有参考图：投放瓦片变为「添加图片」，仍可拖入追加", () => {

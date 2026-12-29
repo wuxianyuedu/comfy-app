@@ -139,7 +139,7 @@ export function readLocalRefs(run, remote = "origin") {
   const remoteRefs = new Set(
     remoteList.status === 0
       ? remoteList.stdout.split(/\r?\n/).flatMap((l) => {
-          const name = /refs\/heads\/(?<name>.+)$/.exec(l.trim())?.groups?.name;
+          const name = /refs\/heads\/(?<name>.+)$/.exec(l.trim())?.groups?.["name"];
           return name ? [name] : [];
         })
       : [],

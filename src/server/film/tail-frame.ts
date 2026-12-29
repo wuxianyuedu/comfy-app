@@ -5,7 +5,6 @@
  */
 /* sequential-await: 轮询来源镜状态需逐轮读取并等待间隔，不能并发跳过前序 */
 import "server-only";
-
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -151,7 +150,8 @@ function parseRelayParams(params: Record<string, unknown>): {
   const rawId =
     params[SHOT_PARAM_KEYS.tailFrameShotId] ?? params[SHOT_PARAM_KEYS.continuityFromShotId];
   const sourceId = typeof rawId === "string" ? rawId.trim() : "";
-  const legacyClip = typeof params.tailFrameFrom === "string" ? params.tailFrameFrom.trim() : "";
+  const legacyClip =
+    typeof params["tailFrameFrom"] === "string" ? params["tailFrameFrom"].trim() : "";
   return { legacyClip, sourceId };
 }
 

@@ -21,12 +21,12 @@ import { isRecord } from "../../../src/lib/is-record";
 import { checkContract } from "../../../src/lib/codefilm/qa-rules";
 import { renderBlender } from "../../../src/server/codefilm/render-blender-core";
 
-const FRAMES = Number(process.env.SMOKE_FRAMES ?? 48);
-const SIZE = process.env.SMOKE_SIZE ?? "640x360";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "blender-smoke"));
+const FRAMES = Number(process.env["SMOKE_FRAMES"] ?? 48);
+const SIZE = process.env["SMOKE_SIZE"] ?? "640x360";
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "blender-smoke"));
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write(
       "SMOKE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时这是正常结果）\n",
@@ -136,20 +136,20 @@ async function main() {
     );
     const parsedProbe: unknown = JSON.parse(probe);
     const info = isRecord(parsedProbe) ? parsedProbe : {};
-    const streams = Array.isArray(info.streams) ? info.streams : [];
+    const streams = Array.isArray(info["streams"]) ? info["streams"] : [];
     const first: Record<string, unknown> = isRecord(streams[0]) ? streams[0] : {};
-    const format = isRecord(info.format) ? info.format : {};
+    const format = isRecord(info["format"]) ? info["format"] : {};
     const [w, h] = SIZE.split("x").map(Number);
-    const frames = typeof first.nb_frames === "string" ? Number(first.nb_frames) : 0;
-    const duration = typeof format.duration === "string" ? Number(format.duration) : 0;
+    const frames = typeof first["nb_frames"] === "string" ? Number(first["nb_frames"]) : 0;
+    const duration = typeof format["duration"] === "string" ? Number(format["duration"]) : 0;
     const ok =
-      first.width === w &&
-      first.height === h &&
+      first["width"] === w &&
+      first["height"] === h &&
       frames === job.frames &&
       Math.abs(duration - job.frames / job.fps) < 0.15;
     process.stdout.write(
       `SMOKE ${ok ? "PASS" : "FAIL"} 用时 ${seconds.toFixed(1)}s 产物 ${result.outputPath} ` +
-        `分辨率 ${String(first.width)}x${String(first.height)} 帧数 ${frames} 时长 ${duration.toFixed(3)}s ` +
+        `分辨率 ${String(first["width"])}x${String(first["height"])} 帧数 ${frames} 时长 ${duration.toFixed(3)}s ` +
         `（期望 ${w}x${h} / ${job.frames} 帧 / ${(job.frames / job.fps).toFixed(3)}s）\n`,
     );
     if (!ok) {

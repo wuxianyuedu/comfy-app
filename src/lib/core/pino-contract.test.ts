@@ -69,7 +69,7 @@ function parseLogLine(line: string): Record<string, unknown> {
 const flush = () => new Promise((r) => setTimeout(r, 30));
 
 afterEach(() => {
-  delete process.env.LOG_LEVEL;
+  delete process.env["LOG_LEVEL"];
 });
 
 describe("pino 输出格式契约", () => {
@@ -82,10 +82,10 @@ describe("pino 输出格式契约", () => {
     expect(lines()).toHaveLength(1);
     const parsed = parseLogLine(firstLine(lines));
     // pino level 30 == info（数值编码，采集端靠数字分流）
-    expect(parsed.level).toBe(30);
-    expect(typeof parsed.time).toBe("number");
-    expect(parsed.msg).toBe("trpc_timing");
-    expect(parsed.taskId).toBe("t-1");
+    expect(parsed["level"]).toBe(30);
+    expect(typeof parsed["time"]).toBe("number");
+    expect(parsed["msg"]).toBe("trpc_timing");
+    expect(parsed["taskId"]).toBe("t-1");
   });
 
   it("REDACT_PATHS 覆盖认证/密钥类敏感字段路径", () => {
@@ -123,9 +123,9 @@ describe("pino 脱敏契约（redact 生效）", () => {
     expect(raw).not.toContain("sample-token-明文");
     expect(raw).not.toContain("sample-key-明文");
     const parsed = parseLogLine(raw);
-    expect(parsed.password).toBe("[Redacted]");
-    expect(parsed.token).toBe("[Redacted]");
-    expect(parsed.apiKey).toBe("[Redacted]");
+    expect(parsed["password"]).toBe("[Redacted]");
+    expect(parsed["token"]).toBe("[Redacted]");
+    expect(parsed["apiKey"]).toBe("[Redacted]");
   });
 
   it("嵌套字段（*.secret / apiSecret）与 req.headers 认证头被脱敏", async () => {
@@ -154,11 +154,11 @@ describe("pino 脱敏契约（redact 生效）", () => {
     expect(raw).not.toContain("sample-token-明文");
     expect(raw).not.toContain("sid=sample-session");
     const parsed = parseLogLine(raw);
-    expect(parsed.client).toEqual({
+    expect(parsed["client"]).toEqual({
       secret: "[Redacted]",
       apiSecret: "[Redacted]",
     });
-    expect(parsed.req).toEqual({
+    expect(parsed["req"]).toEqual({
       headers: { authorization: "[Redacted]", cookie: "[Redacted]" },
     });
   });
@@ -188,7 +188,7 @@ describe("日志不落 PII / prompt 原文（§11.5 埋点纪律扩展到日志�
     const raw = firstLine(lines);
     expect(raw).not.toContain("一只在月球上的猫");
     const parsed = parseLogLine(raw);
-    expect(parsed.prompt).toBe("[Redacted]");
+    expect(parsed["prompt"]).toBe("[Redacted]");
   });
 
   it("嵌套 prompt / negativePrompt 同样被脱敏", async () => {
@@ -201,12 +201,12 @@ describe("日志不落 PII / prompt 原文（§11.5 埋点纪律扩展到日志�
     expect(raw).not.toContain("negative 明文");
     expect(raw).not.toContain("n-明文");
     const parsed = parseLogLine(raw);
-    const request = parsed.request;
+    const request = parsed["request"];
     if (!isRecord(request)) {
       throw new Error("日志行的 request 字段不是对象");
     }
-    expect(request.prompt).toBe("[Redacted]");
-    expect(request.negativePrompt).toBe("[Redacted]");
+    expect(request["prompt"]).toBe("[Redacted]");
+    expect(request["negativePrompt"]).toBe("[Redacted]");
   });
 
   it("PII（email/phone）不作为明文字段落盘", async () => {
@@ -219,8 +219,8 @@ describe("日志不落 PII / prompt 原文（§11.5 埋点纪律扩展到日志�
     expect(raw).not.toContain("u@example.com");
     expect(raw).not.toContain("13800000000");
     const parsed = parseLogLine(raw);
-    expect(parsed.email).toBe("[Redacted]");
-    expect(parsed.phone).toBe("[Redacted]");
+    expect(parsed["email"]).toBe("[Redacted]");
+    expect(parsed["phone"]).toBe("[Redacted]");
   });
 });
 
@@ -428,7 +428,7 @@ describe("服务端 ERROR 镜像进面板（app-runtime）", () => {
     expect(redactSecretShaped(err)).toBe(err);
     // 环引用不炸
     const cyclic: Record<string, unknown> = {};
-    cyclic.self = cyclic;
+    cyclic["self"] = cyclic;
     expect(() => redactSecretShaped(cyclic)).not.toThrow();
   });
 

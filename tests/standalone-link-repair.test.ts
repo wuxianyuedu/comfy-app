@@ -346,12 +346,12 @@ describe("接线在位", () => {
     );
     if (
       !isRecord(parsed) ||
-      !isRecord(parsed.scripts) ||
-      typeof parsed.scripts.build !== "string"
+      !isRecord(parsed["scripts"]) ||
+      typeof parsed["scripts"]["build"] !== "string"
     ) {
       throw new Error("package.json 形状不对：scripts.build 缺失或不是字符串");
     }
-    const build = parsed.scripts.build;
+    const build = parsed["scripts"]["build"];
     const order = [
       "next build",
       "scripts/build/standalone-link-repair.mjs",

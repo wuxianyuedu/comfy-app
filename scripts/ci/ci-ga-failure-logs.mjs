@@ -381,7 +381,7 @@ export function renderLogReadout(
  *   {ok: false, reason: string}} 取不到形状时给失败，不拿空数组冒充「没有失败 job」
  */
 export function failedJobsFromJson(json) {
-  const rows = isRecord(json) && Array.isArray(json.jobs) ? json.jobs : null;
+  const rows = isRecord(json) && Array.isArray(json["jobs"]) ? json["jobs"] : null;
   if (!rows) {
     return { ok: false, reason: "job 清单应答不是预期形状（缺 jobs 数组）" };
   }
@@ -391,11 +391,11 @@ export function failedJobsFromJson(json) {
     if (!isRecord(row)) {
       continue;
     }
-    const id = row.id;
+    const id = row["id"];
     jobs.push({
-      conclusion: String(row.conclusion ?? ""),
+      conclusion: String(row["conclusion"] ?? ""),
       id: typeof id === "number" || typeof id === "string" ? id : undefined,
-      name: String(row.name ?? ""),
+      name: String(row["name"] ?? ""),
     });
   }
   return { jobs, ok: true };
@@ -472,9 +472,9 @@ export async function collectFailureLogReading(io) {
  */
 export async function main(io = {}) {
   const env = io.env ?? process.env;
-  const ghRepo = String(env.GITHUB_REPOSITORY ?? "").trim() || "wuxianyuedu/comfy-app";
-  const ghToken = String(env.GITHUB_TOKEN ?? env.GH_TOKEN ?? "").trim();
-  const runId = String(env.GITHUB_RUN_ID ?? "").trim();
+  const ghRepo = String(env["GITHUB_REPOSITORY"] ?? "").trim() || "wuxianyuedu/comfy-app";
+  const ghToken = String(env["GITHUB_TOKEN"] ?? env["GH_TOKEN"] ?? "").trim();
+  const runId = String(env["GITHUB_RUN_ID"] ?? "").trim();
   const log =
     io.log ??
     ((s) => {

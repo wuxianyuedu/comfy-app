@@ -85,7 +85,7 @@ export function sweepLegacyTimestamps(
     const columns = db
       .prepare("PRAGMA table_info(project)")
       .all()
-      .map((row) => String(row.name));
+      .map((row) => String(row["name"]));
     /** @type {string[]} */
     const pick = ISO_COLUMNS.filter((name) => columns.includes(name));
     if (pick.length === 0) {
@@ -97,7 +97,7 @@ export function sweepLegacyTimestamps(
     /** @type {{ id: string, column: string, iso: string }[]} */
     const updates = [];
     for (const row of rows) {
-      const id = String(row.id ?? "");
+      const id = String(row["id"] ?? "");
       for (const column of pick) {
         const raw = row[column];
         if (typeof raw !== "string" || raw === "") {
@@ -164,7 +164,7 @@ export function sweepLegacyTimestamps(
     process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
   if (invokedDirectly) {
     const root = path.resolve(import.meta.dirname, "../..");
-    const url = process.env.DATABASE_URL ?? "file:./db.sqlite";
+    const url = process.env["DATABASE_URL"] ?? "file:./db.sqlite";
     const raw = url.startsWith("file:") ? url.slice("file:".length) : url;
     sweepLegacyTimestamps(path.resolve(root, raw));
   }

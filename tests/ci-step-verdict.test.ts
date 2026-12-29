@@ -36,9 +36,9 @@ function runShell(args: Array<string>): { code: number; output: string } {
     /* `execFileSync` 失败时抛的是「带 `status` / `stdout` / `stderr` 的错」：
      * 逐字段收窄，缺的那几项按既有默认回落（退出码 1、输出空串）。 */
     const e: Record<string, unknown> = isRecord(error) ? error : {};
-    const status = e.status;
-    const stdout = e.stdout;
-    const stderr = e.stderr;
+    const status = e["status"];
+    const stdout = e["stdout"];
+    const stderr = e["stderr"];
     const code = typeof status === "number" ? status : 1;
     const out = typeof stdout === "string" ? stdout : "";
     const err = typeof stderr === "string" ? stderr : "";

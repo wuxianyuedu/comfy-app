@@ -44,34 +44,34 @@ export type RunCurrentStep = {
 
 export function parseRunCurrentStep(raw: unknown): RunCurrentStep | null {
   const rec = asRecord(raw);
-  if (!rec || typeof rec.kind !== "string" || typeof rec.label !== "string") {
+  if (!rec || typeof rec["kind"] !== "string" || typeof rec["label"] !== "string") {
     return null;
   }
-  const startedAt = typeof rec.startedAt === "string" ? rec.startedAt : "";
+  const startedAt = typeof rec["startedAt"] === "string" ? rec["startedAt"] : "";
   if (!startedAt) {
     return null;
   }
-  const progressRec = asRecord(rec.progress);
+  const progressRec = asRecord(rec["progress"]);
   const progress =
     progressRec &&
-    typeof progressRec.done === "number" &&
-    Number.isFinite(progressRec.done) &&
-    typeof progressRec.total === "number" &&
-    Number.isFinite(progressRec.total)
+    typeof progressRec["done"] === "number" &&
+    Number.isFinite(progressRec["done"]) &&
+    typeof progressRec["total"] === "number" &&
+    Number.isFinite(progressRec["total"])
       ? {
-          done: progressRec.done,
-          total: progressRec.total,
-          ...(typeof progressRec.unit === "string" && progressRec.unit
-            ? { unit: progressRec.unit }
+          done: progressRec["done"],
+          total: progressRec["total"],
+          ...(typeof progressRec["unit"] === "string" && progressRec["unit"]
+            ? { unit: progressRec["unit"] }
             : {}),
         }
       : null;
   return {
-    kind: rec.kind,
-    label: rec.label,
+    kind: rec["kind"],
+    label: rec["label"],
     startedAt,
     progress,
-    ...(typeof rec.detail === "string" && rec.detail ? { detail: rec.detail } : {}),
+    ...(typeof rec["detail"] === "string" && rec["detail"] ? { detail: rec["detail"] } : {}),
   };
 }
 
@@ -85,9 +85,9 @@ export function parseRunActiveFields(
   source: RunSource | null;
 } {
   return {
-    currentStep: status === "running" ? parseRunCurrentStep(obj.currentStep) : null,
-    liveActivity: parseRunLiveActivity(obj.liveActivity),
-    source: isRunSource(obj.source) ? obj.source : null,
+    currentStep: status === "running" ? parseRunCurrentStep(obj["currentStep"]) : null,
+    liveActivity: parseRunLiveActivity(obj["liveActivity"]),
+    source: isRunSource(obj["source"]) ? obj["source"] : null,
   };
 }
 
@@ -129,8 +129,8 @@ export function parseRunLiveActivity(raw: unknown): RunLiveActivity | null {
   if (!rec) {
     return null;
   }
-  const source = isRunSource(rec.source) ? rec.source : null;
-  const currentStep = parseRunCurrentStep(rec.currentStep);
+  const source = isRunSource(rec["source"]) ? rec["source"] : null;
+  const currentStep = parseRunCurrentStep(rec["currentStep"]);
   if (!source || !currentStep) {
     return null;
   }

@@ -85,7 +85,7 @@ describe("常驻根（resolveArtifactRoot）", () => {
     const derived = resolveArtifactRoot({ cwd: ROOT, env: {}, run: storeOn(volumeRoot) });
     /* 目录名取的是**本仓 package.json 的 name**（同依赖槽那一份推导），不写死字面量。 */
     const pkg: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const pkgName = isRecord(pkg) && typeof pkg.name === "string" ? pkg.name : "";
+    const pkgName = isRecord(pkg) && typeof pkg["name"] === "string" ? pkg["name"] : "";
     expect(derived.root).toBe(path.join(volumeRoot, "ci-artifacts", pkgName.toLowerCase()));
   });
 
@@ -180,11 +180,11 @@ describe("发布那一跑（main）", () => {
     if (!isRecord(manifest)) {
       throw new Error("manifest 不是对象");
     }
-    expect(manifest.label).toBe("r1");
-    expect(manifest.sha).toBe("cafe1234567890");
-    expect(manifest.keep).toBe(DEFAULT_KEEP);
-    const files = isUnknownArray(manifest.files) ? manifest.files : [];
-    expect(files.map((f) => (isRecord(f) ? f.path : ""))).toEqual([
+    expect(manifest["label"]).toBe("r1");
+    expect(manifest["sha"]).toBe("cafe1234567890");
+    expect(manifest["keep"]).toBe(DEFAULT_KEEP);
+    const files = isUnknownArray(manifest["files"]) ? manifest["files"] : [];
+    expect(files.map((f) => (isRecord(f) ? f["path"] : ""))).toEqual([
       "msi/app.msi",
       "nsis/app-setup.exe",
     ]);

@@ -26,7 +26,7 @@ import type { TaskClaimMode } from "../core/repository-task-impl";
  *  调用点用返回值同时决定两件事：`createQueued({ claimedBy })` 与
  *  `if (claim === "inline") enqueue(...)`——同一个判据读一次，不分两个函数防漂移。 */
 export function resolveExecutorClaim(): TaskClaimMode {
-  const raw = (process.env.COMFY_EXECUTOR ?? "").trim().toLowerCase();
+  const raw = (process.env["COMFY_EXECUTOR"] ?? "").trim().toLowerCase();
   if (raw === "host") {
     return "host";
   }

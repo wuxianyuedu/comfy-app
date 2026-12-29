@@ -36,5 +36,5 @@ export const WithSecondaryAction: Story = {
 
 /** 无 description 时兜底话术（保证不留空白）。 */
 export const WithoutDescription: Story = {
-  args: { description: undefined },
+  args: {},
 };

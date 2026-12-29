@@ -134,7 +134,7 @@ function snapshotOf(entry: unknown): Record<string, unknown> {
       flat[field] = value;
     }
   }
-  const overrides = entry.modeOverrides;
+  const overrides = entry["modeOverrides"];
   if (isPlainRecord(overrides)) {
     for (const mode of Object.keys(overrides)) {
       const layer = overrides[mode];
@@ -158,11 +158,11 @@ function titleOf(ioKey: string, before: unknown, after: unknown): string {
     if (!isPlainRecord(side)) {
       continue;
     }
-    const label = side.label;
+    const label = side["label"];
     if (typeof label === "string" && label !== "") {
       return label;
     }
-    const name = side.name;
+    const name = side["name"];
     if (typeof name === "string" && name !== "") {
       return name;
     }

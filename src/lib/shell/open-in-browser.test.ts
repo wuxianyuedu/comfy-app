@@ -54,12 +54,12 @@ function installFakeChild(errorCode?: string) {
     setTimeout(() => {
       /* 错误码要么缺省要么是非空串（EACCES 等），只判缺省 */
       if (errorCode !== undefined) {
-        for (const cb of handlers.error ?? []) {
+        for (const cb of handlers["error"] ?? []) {
           cb(Object.assign(new Error(`spawn ${errorCode}`), { code: errorCode }));
         }
         return;
       }
-      for (const cb of handlers.spawn ?? []) {
+      for (const cb of handlers["spawn"] ?? []) {
         cb();
       }
     }, 0);

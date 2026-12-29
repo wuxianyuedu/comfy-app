@@ -48,10 +48,10 @@ function characterIdsForProductionShot(
     return [];
   }
   for (const raw of row.shots) {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       continue;
     }
-    const ids = raw.characterIds;
+    const ids = raw["characterIds"];
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
   }
   return [];

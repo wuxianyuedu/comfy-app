@@ -85,50 +85,50 @@ function readRev(value: unknown): number {
 
 function toShotRunView(item: unknown): ShotRunView | null {
   const rec = asRecord(item);
-  if (!rec || typeof rec.id !== "string") {
+  if (!rec || typeof rec["id"] !== "string") {
     return null;
   }
   return {
-    id: rec.id,
+    id: rec["id"],
     /* 镜头级审批：显式 true/false 都保留；缺省的历史镜头由 approvableShotIds 当已批准，
      * 低清→高清正式档则只认显式 approved===true。 */
-    ...(typeof rec.approved === "boolean" ? { approved: rec.approved } : {}),
-    rev: readRev(rec.rev),
-    hasImage: Boolean(rec.imageUrl),
-    hasClip: Boolean(rec.clipUrl),
-    humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
-    humanRating: normalizeHumanRating(rec.humanRating),
+    ...(typeof rec["approved"] === "boolean" ? { approved: rec["approved"] } : {}),
+    rev: readRev(rec["rev"]),
+    hasImage: Boolean(rec["imageUrl"]),
+    hasClip: Boolean(rec["clipUrl"]),
+    humanVerdict: normalizeHumanVerdict(rec["humanVerdict"]),
+    humanRating: normalizeHumanRating(rec["humanRating"]),
   };
 }
 
 function toCharacterRunView(item: unknown): CharacterRunView | null {
   const rec = asRecord(item);
-  if (!rec || typeof rec.id !== "string") {
+  if (!rec || typeof rec["id"] !== "string") {
     return null;
   }
   const view: CharacterRunView = {
-    id: rec.id,
-    rev: readRev(rec.rev),
-    humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
+    id: rec["id"],
+    rev: readRev(rec["rev"]),
+    humanVerdict: normalizeHumanVerdict(rec["humanVerdict"]),
   };
-  if (typeof rec.name === "string" && rec.name.trim() !== "") {
+  if (typeof rec["name"] === "string" && rec["name"].trim() !== "") {
     view.hasCard = true;
   }
-  if (hasNonEmptyString(rec.portraitUrl)) {
+  if (hasNonEmptyString(rec["portraitUrl"])) {
     view.hasPortrait = true;
   }
-  if (hasNonEmptyString(rec.threeViewUrl)) {
+  if (hasNonEmptyString(rec["threeViewUrl"])) {
     view.hasThreeView = true;
   }
-  const review = normalizeReviewVerdict(rec.review);
+  const review = normalizeReviewVerdict(rec["review"]);
   if (review) {
     view.review = review;
   }
-  const portraitReview = normalizeReviewVerdict(rec.portraitReview);
+  const portraitReview = normalizeReviewVerdict(rec["portraitReview"]);
   if (portraitReview) {
     view.portraitReview = portraitReview;
   }
-  const threeViewReview = normalizeReviewVerdict(rec.threeViewReview);
+  const threeViewReview = normalizeReviewVerdict(rec["threeViewReview"]);
   if (threeViewReview) {
     view.threeViewReview = threeViewReview;
   }
@@ -148,15 +148,15 @@ function collectRunViews<T>(items: Array<unknown>, toView: (item: unknown) => T 
 
 function isPortraitPendingCharacter(item: unknown): boolean {
   const rec = asRecord(item);
-  return rec !== null && !hasNonEmptyString(rec.portraitUrl);
+  return rec !== null && !hasNonEmptyString(rec["portraitUrl"]);
 }
 
 function isThreeViewPendingCharacter(item: unknown): boolean {
   const rec = asRecord(item);
-  if (rec === null || !hasNonEmptyString(rec.portraitUrl)) {
+  if (rec === null || !hasNonEmptyString(rec["portraitUrl"])) {
     return false;
   }
-  return !hasNonEmptyString(rec.threeViewUrl);
+  return !hasNonEmptyString(rec["threeViewUrl"]);
 }
 
 /** 把 production 行归一成规划视图（无行 → 全空，等价「连剧本都还没有」）。 */
@@ -178,7 +178,7 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
     threeViewPendingCount: characters.filter(isThreeViewPendingCharacter).length,
     shots,
     filmRendered: normalizeProductionProgress(production?.progress).rendered,
-    scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
+    scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.["humanVerdict"]),
     ...(scriptSceneIssues.length > 0 ? { scriptSceneIssues } : {}),
   };
 }

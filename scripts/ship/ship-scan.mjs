@@ -196,18 +196,18 @@ export function findMergedPullForHeadSha(json, headSha, sink = null) {
     const head =
       /** @type {{sha?: unknown} | null} */ (
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        typeof p?.head === "object" && p.head !== null ? p.head : null
+        typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
       );
     if (String(head?.sha ?? "") !== sha) {
       continue;
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    if (p?.is_merged === true) {
-      return Number(p.number);
+    if (p?.["is_merged"] === true) {
+      return Number(p["number"]);
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    if (typeof p?.is_merged !== "boolean" && sink) {
-      sink.unknownPr = Number(p.number) || null;
+    if (typeof p?.["is_merged"] !== "boolean" && sink) {
+      sink.unknownPr = Number(p["number"]) || null;
     }
   }
   return null;
@@ -236,12 +236,12 @@ export function findMergedPullForBranch(json, branch) {
     const head =
       /** @type {{ref?: unknown} | null} */ (
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        typeof p?.head === "object" && p.head !== null ? p.head : null
+        typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
       );
     const ref = typeof head?.ref === "string" ? head.ref : "";
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    if (ref === `refs/heads/${name}` && p?.is_merged === true) {
-      return Number(p.number);
+    if (ref === `refs/heads/${name}` && p?.["is_merged"] === true) {
+      return Number(p["number"]);
     }
   }
   return null;

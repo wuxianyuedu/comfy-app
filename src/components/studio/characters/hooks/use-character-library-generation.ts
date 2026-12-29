@@ -1,22 +1,18 @@
 "use client";
-
 /**
  * 角色库的生成链路（`use-character-library` 的拆分件）：批量生图入队、生成对账
  * 轮询、单条取消、质量打分与重新生成有问题的立绘。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-
 import { useInterval } from "~/components/ui/use-interval";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import type { useToast } from "../../panels/ToastProvider";
 import type { useTRPC } from "~/trpc/react";
 import { useCharacterCancel } from "./use-character-cancel";
 import type { CharacterListItem, WorkflowRow } from "./use-character-library-types";
-
 /** 生成对账的轮询间隔（有生成中角色时）。 */
 const SYNC_INTERVAL_MS = 5000;
-
 type CharacterGenerationInput = {
   clearCharacterSelection: () => void;
   generating: boolean;

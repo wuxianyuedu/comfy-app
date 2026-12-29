@@ -46,7 +46,7 @@ import { describeLfsCheckFailure, renderMirrorSummary } from "./ci-mirror-failur
  * 默认分支，推完即就位，没有要叫醒的对象）。推送与回读的话术与 {@link runMirror} 同一族，
  * 前缀换成 `[mirror-master]`（文件头「--master」一节第 3 条）。
  *
- * @param {{env: Record<string, string | undefined>, runGit?: typeof realRunGit, sleep?: (ms: number) => Promise<void>, now?: () => number, dryRun?: boolean, log?: (line: string) => void, readout?: boolean, fetchImpl?: typeof fetch}} io
+ * @param {{env: Record<string, string | undefined>, runGit?: typeof realRunGit, sleep?: (ms: number) => Promise<void>, now?: () => number, dryRun?: boolean, log?: (line: string) => void, readout?: boolean, fetchImpl?: typeof fetch | undefined}} io
  * @returns {Promise<number>} 仓内三态退码
  */
 export async function runMasterMirror(io) {
@@ -73,7 +73,7 @@ export async function runMasterMirror(io) {
     summarize({ lfs: null, wire: "没跑（前提没配齐）" });
     return CODE.NO_FACT;
   }
-  const url = buildPushUrl(ctx.repo, ctx.token, (env.GITHUB_MIRROR_USER ?? "").trim() || "oauth2");
+  const url = buildPushUrl(ctx.repo, ctx.token, env["GITHUB_MIRROR_USER"]?.trim() || "oauth2");
   log(
     `[mirror-master] 计划：HEAD ${ctx.headSha.slice(0, 8)} → ${ctx.repo}:${ctx.ref} · LFS 增量推送 → 推 refs（不派发）`,
   );

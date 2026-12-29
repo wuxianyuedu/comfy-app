@@ -1,5 +1,4 @@
 "use client";
-
 import { errorMessage } from "~/lib/error-message";
 import {
   buildLibraryWorkflowInput,
@@ -24,7 +23,6 @@ import type { TestCandidate } from "../model-test-config-candidates";
 import type { Props } from "../ShotStudioParts";
 import { generateRemoteShot, resolveSeed } from "../ShotStudioParts";
 import { parseShotSize, type ShotSizeState } from "../shot-size-config";
-
 /** 参考图上传失败 / 槽位截断 / 工作流未命中端口的提示合并成一条（去重、丢弃空值）。 */
 function shotNoticeText(
   refs: { failedCount: number; warnings: ReadonlyArray<string> },
@@ -153,7 +151,9 @@ export function useShotStudioGeneration({
         /* 镜头存的是尺寸表达（老数据可能是"832x1216"，回读时归一）——
          * 尺寸只表达一次，两种目标形状都由它现算。 */
         const sizeSpec = parseShotSize(
-          shot.params.size !== undefined && shot.params.size !== "" ? shot.params.size : shotSize,
+          shot.params["size"] !== undefined && shot.params["size"] !== ""
+            ? shot.params["size"]
+            : shotSize,
         );
         /* 参考图（流程 §4 的口径）：镜头级多选（首张为主图）优先，
          * 留空回落出场角色的定妆照；没连参考图口的工作流会经 unmatched 提示，

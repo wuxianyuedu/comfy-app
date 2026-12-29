@@ -34,11 +34,11 @@ async function waitForActingVideo(taskId: string): Promise<string> {
         throw new Error(row.error ?? `表演参考生成失败（${row.status}）`);
       }
       const outputs: Array<unknown> = Array.isArray(row.resultImages) ? row.resultImages : [];
-      const video = outputs.find((item) => isRecord(item) && item.mediaType === "video");
-      if (!isRecord(video) || typeof video.localPath !== "string" || video.localPath === "") {
+      const video = outputs.find((item) => isRecord(item) && item["mediaType"] === "video");
+      if (!isRecord(video) || typeof video["localPath"] !== "string" || video["localPath"] === "") {
         throw new Error("表演参考无视频输出");
       }
-      return video.localPath;
+      return video["localPath"];
     }
     await new Promise((resolve) =>
       setTimeout(resolve, backoffDelayMs({ ...FIRST_FRAME_WAIT, attempt })),

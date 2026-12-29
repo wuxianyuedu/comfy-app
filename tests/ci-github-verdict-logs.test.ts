@@ -355,7 +355,7 @@ describe("dumpFailingRunLogs（日志取不到不改判决 / 全量落盘 / 窗�
     expect(bodyBytes).toBeLessThanOrEqual(STAGE_WINDOW_MAX_BYTES);
     /* 第二窗拿的是**剩余**预算 ⇒ 它的「上限」比第一窗小（而不是各自再拿 60 KiB）。 */
     const caps = [...heard.join("\n").matchAll(/已截到 \d+ 行 \/ 上限 (?<bytes>\d+) 字节/gu)].map(
-      (m) => Number(m.groups?.bytes ?? ""),
+      (m) => Number(m.groups?.["bytes"] ?? ""),
     );
     expect(caps).toHaveLength(2);
     const [firstCap, secondCap] = caps;

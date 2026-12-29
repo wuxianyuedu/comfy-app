@@ -20,13 +20,13 @@ function isChatParameters(value: unknown): value is ChatParameters {
     return false;
   }
   return (
-    typeof value.maxTokens === "number" &&
-    Number.isFinite(value.maxTokens) &&
-    typeof value.systemPrompt === "string" &&
-    typeof value.temperature === "number" &&
-    Number.isFinite(value.temperature) &&
-    typeof value.topP === "number" &&
-    Number.isFinite(value.topP)
+    typeof value["maxTokens"] === "number" &&
+    Number.isFinite(value["maxTokens"]) &&
+    typeof value["systemPrompt"] === "string" &&
+    typeof value["temperature"] === "number" &&
+    Number.isFinite(value["temperature"]) &&
+    typeof value["topP"] === "number" &&
+    Number.isFinite(value["topP"])
   );
 }
 
@@ -35,13 +35,13 @@ function parsePresets(raw: unknown): Array<ChatParameterPreset> {
     return [];
   }
   return raw.flatMap((item) => {
-    if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string") {
+    if (!isRecord(item) || typeof item["id"] !== "string" || typeof item["name"] !== "string") {
       return [];
     }
-    if (!isChatParameters(item.parameters)) {
+    if (!isChatParameters(item["parameters"])) {
       return [];
     }
-    return [{ id: item.id, name: item.name, parameters: item.parameters }];
+    return [{ id: item["id"], name: item["name"], parameters: item["parameters"] }];
   });
 }
 

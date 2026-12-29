@@ -86,7 +86,7 @@ const FIXTURE = (() => {
 // （`launcher-core/command-echo.mjs` 的默认 sink）。两种模式都不该带这行，所以按它自己的
 // 开关关掉；关掉的是回显，不是审计。
 if (AS_JSON || FIXTURE) {
-  process.env.COMFYAPP_ECHO_COMMANDS = "0";
+  process.env["COMFYAPP_ECHO_COMMANDS"] = "0";
 }
 
 /** 记账键：`(包名, advisory id)`。 */

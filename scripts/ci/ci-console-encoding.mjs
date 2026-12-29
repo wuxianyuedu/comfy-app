@@ -132,8 +132,8 @@ export function readConsoleEncoding(ports) {
   }
   /* 取**第一处**数字 = 第一行那个控制台代码页；`chcp` 排最后，故取最后一行当原文。
    * ACP 单独带标签，免得与 `chcp` 那行里的数字撞车。 */
-  const codePage = Number(/(?<code>\d{3,5})/.exec(out)?.groups?.code ?? Number.NaN);
-  const acp = Number(/ACP=(?<code>\d{3,5})/.exec(out)?.groups?.code ?? Number.NaN);
+  const codePage = Number(/(?<code>\d{3,5})/.exec(out)?.groups?.["code"] ?? Number.NaN);
+  const acp = Number(/ACP=(?<code>\d{3,5})/.exec(out)?.groups?.["code"] ?? Number.NaN);
   return {
     codePage: Number.isFinite(codePage) ? codePage : null,
     chcpRaw: out.split("\n").pop()?.trim() ?? null,
@@ -169,7 +169,7 @@ export function applyConsoleEncoding({ runImpl, platform = process.platform } = 
     `[Console]::OutputEncoding.CodePage`;
   const r = run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const after = Number(/(?<code>\d{3,5})/.exec(r.out ?? "")?.groups?.code ?? Number.NaN);
+  const after = Number(/(?<code>\d{3,5})/.exec(r.out ?? "")?.groups?.["code"] ?? Number.NaN);
   if (after === UTF8_CODE_PAGE) {
     return {
       applied: true,

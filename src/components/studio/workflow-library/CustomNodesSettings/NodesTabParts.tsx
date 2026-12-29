@@ -231,7 +231,7 @@ const NodesSubPackageRow = ({
   const { sub, saved, state } = row;
   const preset = ROW_STATE_PRESET[state.kind];
   const toolTip = subRowTooltip(state, sub.path);
-  const nodeCount = subRowNodeCount(state, sub.packageFileCount);
+  const nodeCount = subRowNodeCount(state, sub.packageFileCount ?? 0);
   // 点击展开只对有已解析节点的包可用。
   // 未导入 / 缺失 /
   // 空的包没东西可显示。

@@ -209,7 +209,6 @@ describe("target 与平台探测的边界", () => {
   it("navigator 不可用时按非 mac 处理（不抛错）", () => {
     const origNavigator = globalThis.navigator;
     Object.defineProperty(globalThis, "navigator", {
-      value: undefined,
       configurable: true,
     });
     try {

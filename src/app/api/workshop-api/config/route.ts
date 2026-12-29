@@ -38,11 +38,11 @@ export async function POST(req: NextRequest) {
   }
 
   const patch: { image?: unknown; video?: unknown } = {};
-  if (isRecord(body.image)) {
-    patch.image = body.image;
+  if (isRecord(body["image"])) {
+    patch.image = body["image"];
   }
-  if (isRecord(body.video)) {
-    patch.video = body.video;
+  if (isRecord(body["video"])) {
+    patch.video = body["video"];
   }
   if (patch.image === undefined && patch.video === undefined) {
     return NextResponse.json({ error: "缺少 image / video 配置" }, { status: 400 });

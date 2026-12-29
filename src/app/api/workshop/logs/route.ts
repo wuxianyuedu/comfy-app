@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (isErrorResponse(rec)) {
     return rec;
   }
-  const stage = parseGenerationLogStage(rec.stage);
+  const stage = parseGenerationLogStage(rec["stage"]);
   if (!stage) {
     return NextResponse.json(
       {
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
-  const entries: Array<unknown> = Array.isArray(rec.entries) ? rec.entries.slice(0, 200) : [];
+  const entries: Array<unknown> = Array.isArray(rec["entries"]) ? rec["entries"].slice(0, 200) : [];
   const saved = await appendGenerationLogs(stage, entries);
   return NextResponse.json({ saved });
 }

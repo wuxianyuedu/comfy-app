@@ -1,7 +1,6 @@
 // ── 模式契约的**形状与注册表**（纯函数层，ISSUE #6455 从 `model-mode-contract.ts` 拆出）──
 // `ModeContract` 的类型、内置必备口的推导、入库 JSON 的归一化与「改没改过」的签名。
 // 输入口那一族在 `mode-contract-inputs.ts`。
-
 import { isRecord } from "~/lib/is-record";
 import { compareText } from "~/lib/ordered-set";
 import { upperToken } from "~/lib/upper-token";
@@ -70,7 +69,7 @@ export function duplicateContractInputLabels(contract: ModeContract): Array<stri
 /** 带序号的参考图口的序号（`reference-image-2` → 2；非带序号口返回 0）。 */
 export function referenceImageSlotIndex(id: string): number {
   const m = /^reference-image-(?<index>\d+)$/.exec(id);
-  return m ? Number(m.groups?.index) : 0;
+  return m ? Number(m.groups?.["index"]) : 0;
 }
 
 /** 任意契约口 id 的展示名（带序号的参考图口显示为「参考图 2」，其余同基础口）。
@@ -392,8 +391,8 @@ function parseCustomConfig(raw: unknown): ModeContractCustomConfig | undefined {
       out[key] = value;
     }
   }
-  if (Array.isArray(raw.options)) {
-    const options = raw.options.filter(
+  if (Array.isArray(raw["options"])) {
+    const options = raw["options"].filter(
       (value): value is string => typeof value === "string" && value.trim() !== "",
     );
     if (options.length > 0) {
@@ -425,8 +424,8 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
       continue;
     }
     const rec = item;
-    const id = typeof rec.id === "string" ? rec.id : "";
-    const label = typeof rec.label === "string" ? rec.label.trim() : "";
+    const id = typeof rec["id"] === "string" ? rec["id"] : "";
+    const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
     const kind = customInputKindOf(id);
     if (!kind || !label || !isCustomContractInputId(id)) {
       continue;
@@ -434,7 +433,7 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
     if (out.some((def) => def.id === id)) {
       continue;
     }
-    out.push({ config: parseCustomConfig(rec.config), id, label, kind });
+    out.push({ config: parseCustomConfig(rec["config"]), id, label, kind });
   }
   return out;
 }

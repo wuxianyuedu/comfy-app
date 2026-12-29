@@ -156,7 +156,7 @@ export function main(deps = {}) {
    * 与「这次改了什么」无关；这一格独立成 stage 的前提就是它不依赖 PR 三点 diff
    * （diff 拿不到 / 为空时固定那格照跑，受影响那格才退 2）。`affected` 与缺省
    * （both）走原路：算面；面空先证那是不是「这个 PR 一处没改」（口径 ⑥），证不出来退 2。 */
-  const segFixed = (env.COMFY_AFFECTED_SEGMENT ?? "").trim() === "fixed";
+  const segFixed = (env["COMFY_AFFECTED_SEGMENT"] ?? "").trim() === "fixed";
   /* 字面量必须标成 `resolveChangedFiles` 的返回类型：不标的话 TS 把 `ok: true` 拓宽成
    * `boolean`，判别联合失效，下面 `!changed.ok` 分支里的 `.reason` 读不出来。 */
   const changed = /** @type {ReturnType<typeof resolveChangedFiles>} */ (

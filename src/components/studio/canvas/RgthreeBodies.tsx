@@ -115,7 +115,6 @@ export const RgthreeFastGroupsBypasserBody = ({
     </div>
   );
 };
-
 /** 把 classType 硬编码映射到包名，补服务清单解析器漏掉的知名自定义节点包
  *（源码树不在解析路径，或其 MAPPING/CATEGORY 无包声明）。表要保持很窄 ——
  *  超过约 5 条就该扩展解析器。当前：efficiency-nodes 的 SetNode / GetNode 无磁盘标记也无 `cnr_id`。 */
@@ -132,7 +131,6 @@ export const RgthreePowerLoraLoaderBody = ({ widgets }: { widgets: Array<unknown
     }
     return undefined;
   };
-
   // 逐 lora 行：过滤掉表头 widget 与空占位。
   // 行的形状取决于包（裸文件名字符串，或一条 widget 记录）。
   type PowerLoraWidget = string | Record<string, unknown>;
@@ -146,12 +144,11 @@ export const RgthreePowerLoraLoaderBody = ({ widgets }: { widgets: Array<unknown
     if (Object.keys(widget).length === 0) {
       return false;
     } // {} placeholder
-    if (widget.type === "PowerLoraLoaderHeaderWidget") {
+    if (widget["type"] === "PowerLoraLoaderHeaderWidget") {
       return false;
     } // header widget
     return true; // real lora tuple
   });
-
   return (
     <div className="flex w-full flex-col gap-0.75 px-1 pt-0.5 pb-1">
       {/* Lora 堆栈区头 —— 始终绘制（空堆栈时也与 rgthree
@@ -203,13 +200,15 @@ export const RgthreePowerLoraLoaderBody = ({ widgets }: { widgets: Array<unknown
         loras.map((widget, index) => {
           const isObj = typeof widget === "object" && !Array.isArray(widget);
           const rec = isObj ? widget : undefined;
-          const recName = rec?.name ?? rec?.lora_name ?? rec?.model_name;
+          const recName = rec?.["name"] ?? rec?.["lora_name"] ?? rec?.["model_name"];
           const name =
             typeof widget === "string" ? widget : typeof recName === "string" ? recName : "";
           const modelStr = isObj
-            ? fmtStrength(rec?.model_strength ?? rec?.model_str ?? rec?.strength)
+            ? fmtStrength(rec?.["model_strength"] ?? rec?.["model_str"] ?? rec?.["strength"])
             : undefined;
-          const clipStr = isObj ? fmtStrength(rec?.clip_strength ?? rec?.clip_str) : undefined;
+          const clipStr = isObj
+            ? fmtStrength(rec?.["clip_strength"] ?? rec?.["clip_str"])
+            : undefined;
           return (
             <div
               className="text-2xs flex items-center gap-2 rounded px-1.5 py-0.75"
@@ -287,21 +286,22 @@ export const RgthreeLabelBody = ({
   text: string;
 }) => {
   const p = properties;
-  const fontSize = typeof p.fontSize === "number" ? p.fontSize : 24;
-  const fontFamily = typeof p.fontFamily === "string" ? p.fontFamily : "sans-serif";
-  const fontColor = typeof p.fontColor === "string" ? p.fontColor : "#ffffff";
-  const textAlign = p.textAlign === "center" || p.textAlign === "right" ? p.textAlign : "left";
+  const fontSize = typeof p["fontSize"] === "number" ? p["fontSize"] : 24;
+  const fontFamily = typeof p["fontFamily"] === "string" ? p["fontFamily"] : "sans-serif";
+  const fontColor = typeof p["fontColor"] === "string" ? p["fontColor"] : "#ffffff";
+  const textAlign =
+    p["textAlign"] === "center" || p["textAlign"] === "right" ? p["textAlign"] : "left";
   const bg =
-    typeof p.backgroundColor === "string" && p.backgroundColor !== "transparent"
-      ? p.backgroundColor
+    typeof p["backgroundColor"] === "string" && p["backgroundColor"] !== "transparent"
+      ? p["backgroundColor"]
       : "transparent";
-  const angle = typeof p.angle === "number" ? p.angle : 0;
+  const angle = typeof p["angle"] === "number" ? p["angle"] : 0;
   return (
     <div
       className="flex min-h-6 w-full flex-1 items-center px-2 py-1"
       style={{
         background: bg,
-        borderRadius: typeof p.borderRadius === "number" ? p.borderRadius : 0,
+        borderRadius: typeof p["borderRadius"] === "number" ? p["borderRadius"] : 0,
         transform: angle ? `rotate(${angle}deg)` : undefined,
         overflow: "hidden",
       }}

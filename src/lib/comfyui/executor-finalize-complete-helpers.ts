@@ -104,8 +104,8 @@ export function buildTaskParamsPatched(
 ): Record<string, unknown> {
   const taskParamsPatched: Record<string, unknown> = { ...taskParams };
   if (Object.keys(runtime).length > 0) {
-    const prevRuntime = taskParamsPatched.runtime;
-    taskParamsPatched.runtime = {
+    const prevRuntime = taskParamsPatched["runtime"];
+    taskParamsPatched["runtime"] = {
       ...(typeof prevRuntime === "object" && prevRuntime ? prevRuntime : {}),
       ...(actualSeed === undefined ? {} : { seed: actualSeed }),
       ...(runtime.steps === undefined ? {} : { steps: runtime.steps }),

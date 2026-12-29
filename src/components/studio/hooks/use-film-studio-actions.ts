@@ -59,7 +59,7 @@ function isFilmView(value: unknown): value is Film {
       return false;
     }
   }
-  return Array.isArray(value.shots);
+  return Array.isArray(value["shots"]);
 }
 
 type FilmStudioActionsArgs = {

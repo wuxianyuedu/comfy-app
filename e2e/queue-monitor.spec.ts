@@ -110,8 +110,8 @@ async function headingCounts(section: ReturnType<typeof waitingSection>) {
   const text = await section.page().locator(`#${heading}`).innerText();
   const matched = /总计\s*(?<total>\d+)\s*·\s*当前列表\s*(?<loaded>\d+)/.exec(text);
   return {
-    total: matched ? Number(matched.groups?.total) : Number.NaN,
-    loaded: matched ? Number(matched.groups?.loaded) : Number.NaN,
+    total: matched ? Number(matched.groups?.["total"]) : Number.NaN,
+    loaded: matched ? Number(matched.groups?.["loaded"]) : Number.NaN,
     text,
   };
 }
@@ -175,7 +175,7 @@ test.describe("队列与运行屏 @critical", () => {
       .locator("li")
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       .evaluateAll((nodes) => nodes.map((n) => n.textContent ?? ""));
-    expect(rows.map((t) => /第 (?<count>\d+) 位/.exec(t)?.groups?.count ?? "?").join(",")).toBe(
+    expect(rows.map((t) => /第 (?<count>\d+) 位/.exec(t)?.groups?.["count"] ?? "?").join(",")).toBe(
       "1,2,3",
     );
     /* 最早提交的在最前面（方向反了时这里是「最后提交的」）。 */

@@ -37,11 +37,11 @@ function dragEvent() {
 /** 拖拽事件替身：出口只读 `dataTransfer` 的 `setData` / `getData` 与 `effectAllowed`。
  *  先按这些成员做运行时校验，再收窄成 `DragEvent<HTMLElement>`。 */
 function isDragEvent(value: unknown): value is DragEvent<HTMLElement> {
-  if (!isRecord(value) || !isRecord(value.dataTransfer)) {
+  if (!isRecord(value) || !isRecord(value["dataTransfer"])) {
     return false;
   }
-  const transfer = value.dataTransfer;
-  return typeof transfer.setData === "function" && typeof transfer.getData === "function";
+  const transfer = value["dataTransfer"];
+  return typeof transfer["setData"] === "function" && typeof transfer["getData"] === "function";
 }
 
 function dragEventOf(value: unknown): DragEvent<HTMLElement> {
@@ -91,7 +91,7 @@ describe("载荷形状由出口定义（源端与落点共用一份）", () => {
       kind: "image",
     }).onDragStart(dragEventOf(event));
     const payload = payloadOf(dragEventOf(event));
-    expect(payload.displayName).toBe("素材：封面");
+    expect(payload["displayName"]).toBe("素材：封面");
   });
 });
 
@@ -168,7 +168,7 @@ describe("audio / doc 也能拖（落点给「暂不支持」的提示）", () =
     const event = dragEvent();
     mediaDragSourceProps({ url: "/a.mp3", kind: "audio" }).onDragStart(dragEventOf(event));
     const payload = payloadOf(dragEventOf(event));
-    expect(payload.mediaType).toBe("audio");
+    expect(payload["mediaType"]).toBe("audio");
   });
 });
 

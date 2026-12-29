@@ -59,10 +59,10 @@ function parseReactVersion() {
   const match = /"react"\s*:\s*"[^\d]*(?<version>[\d.]+)"/.exec(
     readFileSync(new URL("package.json", import.meta.url), "utf8"),
   );
-  if (match?.groups?.version === undefined) {
+  if (match?.groups?.["version"] === undefined) {
     throw new Error("package.json 里读不到 react 版本");
   }
-  return match.groups.version;
+  return match.groups["version"];
 }
 
 const boundariesElements = [

@@ -552,10 +552,10 @@ export function createTestDb(): TestDb {
     const tagRows = (isUnknownArray(tagRowsUnknown) ? tagRowsUnknown : []).filter(
       (r): r is { name: string; tagId: string; userId: string; wtId: string } =>
         isRecord(r) &&
-        typeof r.name === "string" &&
-        typeof r.tagId === "string" &&
-        typeof r.userId === "string" &&
-        typeof r.wtId === "string",
+        typeof r["name"] === "string" &&
+        typeof r["tagId"] === "string" &&
+        typeof r["userId"] === "string" &&
+        typeof r["wtId"] === "string",
     );
     const byWt = new Map<string, Array<{ id: string; name: string; userId: string }>>();
     for (const r of tagRows) {
@@ -565,7 +565,7 @@ export function createTestDb(): TestDb {
     }
     return rows.map((row) => ({
       ...row,
-      modelTags: byWt.get(typeof row.id === "string" ? row.id : "") ?? [],
+      modelTags: byWt.get(typeof row["id"] === "string" ? row["id"] : "") ?? [],
     }));
   };
 
@@ -816,7 +816,7 @@ export function seedTask(_tdb: TestDb, input: SeedTaskInput): Row {
       sortIndex: idx,
       isCover: idx === 0 ? 1 : 0,
       ...img,
-      id: img.id ?? `${id}-img-${idx}`,
+      id: img["id"] ?? `${id}-img-${idx}`,
       taskId: id,
     });
   });

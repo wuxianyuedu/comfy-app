@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     try {
       ({ text, truncated } = await readLogTail(full, MAX_HISTORY_BYTES));
     } catch (error) {
-      if (isRecord(error) && error.code === "ENOENT") {
+      if (isRecord(error) && error["code"] === "ENOENT") {
         return invalidOrMissing();
       }
       throw error;

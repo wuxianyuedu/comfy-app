@@ -117,6 +117,6 @@ describe("TruncatedText", () => {
     /* 提示的 trigger 接管的是**同一个**元素（`Hint` 走 Base UI 的 render），
      * 父节点上没有多出来的包裹层。 */
     expect(text.parentElement?.tagName).toBe("DIV");
-    expect(text.dataset.slot).toBe("tooltip-trigger");
+    expect(text.dataset["slot"]).toBe("tooltip-trigger");
   });
 });

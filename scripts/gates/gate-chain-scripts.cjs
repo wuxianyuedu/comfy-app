@@ -40,7 +40,7 @@ function gateChainScripts() {
   const collect = (text) => {
     // 判据在 scripts/gates/（#3930）：命令里的路径可带域子目录，归一到 basename 再入集合。
     for (const m of text.matchAll(/scripts[\\/]+(?<script>[A-Za-z0-9_./-]+\.(?:cjs|mjs))/g)) {
-      const base = (m.groups?.script ?? "").split(/[\\/]/).pop();
+      const base = (m.groups?.["script"] ?? "").split(/[\\/]/).pop();
       if (base) {
         out.add(base);
       }
@@ -51,7 +51,7 @@ function gateChainScripts() {
   const hook = path.join(ROOT, ".githooks/pre-commit");
   if (fs.existsSync(hook)) {
     for (const m of fs.readFileSync(hook, "utf8").matchAll(/^ {2}run "[^"]+" (?<command>.+)$/gm)) {
-      collect(m.groups?.command ?? "");
+      collect(m.groups?.["command"] ?? "");
     }
   }
 
@@ -59,7 +59,7 @@ function gateChainScripts() {
   const qm = path.join(ROOT, "scripts/gates/quality-gate.mjs");
   if (fs.existsSync(qm)) {
     for (const m of fs.readFileSync(qm, "utf8").matchAll(/args:\s*\[(?<args>[^\]]*)\]/g)) {
-      collect(m.groups?.args ?? "");
+      collect(m.groups?.["args"] ?? "");
     }
   }
 
@@ -67,7 +67,7 @@ function gateChainScripts() {
   const qp = path.join(ROOT, "scripts/gates/quality-gate.ps1");
   if (fs.existsSync(qp)) {
     for (const m of fs.readFileSync(qp, "utf8").matchAll(/Args\s*=\s*@\((?<args>[^)]*)\)/g)) {
-      collect(m.groups?.args ?? "");
+      collect(m.groups?.["args"] ?? "");
     }
   }
 

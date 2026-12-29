@@ -73,20 +73,20 @@ export function parsePatchText(text: string): ContentPatch {
     return {};
   }
   const patch: ContentPatch = {};
-  if (typeof parsed.scriptMarkdown === "string") {
-    patch.scriptMarkdown = parsed.scriptMarkdown;
+  if (typeof parsed["scriptMarkdown"] === "string") {
+    patch.scriptMarkdown = parsed["scriptMarkdown"];
   }
   if ("scriptReview" in parsed) {
-    patch.scriptReview = parsed.scriptReview;
+    patch.scriptReview = parsed["scriptReview"];
   }
   if ("characters" in parsed) {
-    patch.characters = parsed.characters;
+    patch.characters = parsed["characters"];
   }
   if ("scenes" in parsed) {
-    patch.scenes = parsed.scenes;
+    patch.scenes = parsed["scenes"];
   }
   if ("shots" in parsed) {
-    patch.shots = parsed.shots;
+    patch.shots = parsed["shots"];
   }
   return patch;
 }

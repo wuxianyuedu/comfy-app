@@ -153,7 +153,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
   }
   const css = stripComments(fs.readFileSync(abs, "utf8"));
   for (const m of css.matchAll(CSS_VAR_DECL_RE)) {
-    declaredColorVars.add(m.groups?.token ?? "");
+    declaredColorVars.add(m.groups?.["token"] ?? "");
   }
 }
 
@@ -209,14 +209,14 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
     const codeLine = codeLines[i] ?? "";
     const rawLine = lines[i] ?? "";
     for (const m of codeLine.matchAll(COLOR_VAR_REF_RE)) {
-      if (declaredColorVars.has(m.groups?.token ?? "")) {
+      if (declaredColorVars.has(m.groups?.["token"] ?? "")) {
         continue;
       }
       ghosts.push({
         file: r,
         line: i + 1,
-        name: m.groups?.token ?? "",
-        fallback: m.groups?.close === ",",
+        name: m.groups?.["token"] ?? "",
+        fallback: m.groups?.["close"] === ",",
         text: rawLine.trim(),
       });
     }
@@ -232,7 +232,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
     }
     /* ⑦ 已定义 token 上的装饰性兜底：与 ④ 互补 —— 没定义的那半在幽灵循环里已经报了。 */
     for (const m of codeLine.matchAll(FALLBACK_ON_DEFINED_RES)) {
-      const token = m.groups?.token ?? "";
+      const token = m.groups?.["token"] ?? "";
       if (!declaredColorVars.has(token)) {
         continue;
       }

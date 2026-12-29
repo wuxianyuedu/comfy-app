@@ -25,9 +25,9 @@ type JudgeModule = {
 function isJudgeModule(v: unknown): v is JudgeModule {
   return (
     isPlainRecord(v) &&
-    typeof v.decidePythonVerdict === "function" &&
-    typeof v.isTimeoutLike === "function" &&
-    typeof v.probeCommand === "function"
+    typeof v["decidePythonVerdict"] === "function" &&
+    typeof v["isTimeoutLike"] === "function" &&
+    typeof v["probeCommand"] === "function"
   );
 }
 

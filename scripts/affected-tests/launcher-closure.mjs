@@ -69,7 +69,7 @@ export function collectLauncherScriptClosure(io = {}) {
     for (const m of code.matchAll(
       /from\s+"(?<fromSpec>\.[^"]+)"|import\(\s*"(?<importSpec>\.[^"]+)"\s*\)/g,
     )) {
-      const spec = m.groups?.fromSpec ?? m.groups?.importSpec;
+      const spec = m.groups?.["fromSpec"] ?? m.groups?.["importSpec"];
       if (spec === undefined || spec === "") {
         continue;
       }

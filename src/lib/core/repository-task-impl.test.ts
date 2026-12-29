@@ -88,7 +88,7 @@ async function seed(extra: Partial<typeof task.$inferInsert> = {}): Promise<stri
 }
 
 function readRow(id: string): Record<string, unknown> | undefined {
-  return tdb.$tables.tasks.find((r) => r.id === id);
+  return tdb.$tables.tasks.find((r) => r["id"] === id);
 }
 
 /** `claimedAt` 的毫秒值（没写过就是 null）。
@@ -96,7 +96,7 @@ function readRow(id: string): Record<string, unknown> | undefined {
  *  `parseRow`），所以这里比 `getTime()` 而不是比对象身份——每次读都是新构造的
  *  `Date`，`toBe` 会恒假。 */
 function claimedMs(id: string): number | null {
-  const value = readRow(id)?.claimedAt;
+  const value = readRow(id)?.["claimedAt"];
   return value instanceof Date ? value.getTime() : null;
 }
 
@@ -133,15 +133,15 @@ describe("updateProgress（compare-and-set：终态行不改写）", () => {
     const id = await seed({ status: "QUEUED" });
     expect(await impl.updateProgress(id, 42)).toBe(true);
     const row = readRow(id);
-    expect(row?.progress).toBe(42);
-    expect(row?.status).toBe("RUNNING");
+    expect(row?.["progress"]).toBe(42);
+    expect(row?.["status"]).toBe("RUNNING");
   });
 
   it("三种终态（SUCCEEDED / FAILED / CANCELLED）都返 false、行不变（迟到进度帧被丢弃）", async () => {
     for (const status of ["SUCCEEDED", "FAILED", "CANCELLED"]) {
       const id = await seed({ status, progress: 88 });
       expect(await impl.updateProgress(id, 50), `status=${status}`).toBe(false);
-      expect(readRow(id)?.progress).toBe(88);
+      expect(readRow(id)?.["progress"]).toBe(88);
     }
   });
 
@@ -149,11 +149,11 @@ describe("updateProgress（compare-and-set：终态行不改写）", () => {
     const id = await seed({ status: "QUEUED" });
     const node = { id: "76", value: 3, max: 20, label: "KSampler" };
     expect(await impl.updateProgress(id, 30, node)).toBe(true);
-    expect(readRow(id)?.progressNode).toEqual(node);
+    expect(readRow(id)?.["progressNode"]).toEqual(node);
     // 下一帧没带节点：progress 更新、progressNode 保留上一个（标签不闪没）
     expect(await impl.updateProgress(id, 40)).toBe(true);
-    expect(readRow(id)?.progress).toBe(40);
-    expect(readRow(id)?.progressNode).toEqual(node);
+    expect(readRow(id)?.["progress"]).toBe(40);
+    expect(readRow(id)?.["progressNode"]).toEqual(node);
   });
 
   it("progressNode 原样存 classType（4-B2：画布读 label、状态栏读类名）", async () => {
@@ -166,7 +166,7 @@ describe("updateProgress（compare-and-set：终态行不改写）", () => {
       label: "采样器",
     };
     expect(await impl.updateProgress(id, 30, node)).toBe(true);
-    expect(readRow(id)?.progressNode).toEqual(node);
+    expect(readRow(id)?.["progressNode"]).toEqual(node);
   });
 
   it("第一条进度帧把 claimedAt 从 NULL 定格，后续帧不刷新（4-B2 的耗时基准）", async () => {
@@ -189,14 +189,14 @@ describe("markRunning（同族 compare-and-set）", () => {
     const id = await seed({ status: "QUEUED" });
     expect(await impl.markRunning(id, "pid-1")).toBe(true);
     const row = readRow(id);
-    expect(row?.status).toBe("RUNNING");
-    expect(row?.promptId).toBe("pid-1");
+    expect(row?.["status"]).toBe("RUNNING");
+    expect(row?.["promptId"]).toBe("pid-1");
   });
 
   it("终态行不被打回 RUNNING", async () => {
     const id = await seed({ status: "SUCCEEDED", promptId: "orig" });
     expect(await impl.markRunning(id, "late")).toBe(false);
-    expect(readRow(id)?.promptId).toBe("orig");
+    expect(readRow(id)?.["promptId"]).toBe("orig");
   });
 
   it("没写过进度时由 markRunning 定格 claimedAt；已有则不覆写（4-B2）", async () => {
@@ -213,7 +213,7 @@ describe("markRunning（同族 compare-and-set）", () => {
      * 状态栏的耗时会从收尾那一刻重新开始。 */
     expect(await impl.markRunning(other, "pid-b")).toBe(true);
     expect(claimedMs(other)).toBe(fromProgress);
-    expect(readRow(other)?.promptId).toBe("pid-b");
+    expect(readRow(other)?.["promptId"]).toBe("pid-b");
   });
 });
 
@@ -225,10 +225,10 @@ describe("finalizeSuccess", () => {
       params: { seed: 1 },
     });
     const row = readRow(id);
-    expect(row?.status).toBe("SUCCEEDED");
-    expect(row?.progress).toBe(100);
-    expect(row?.finishedAt).toBeTruthy();
-    expect(row?.resultImages).toEqual([{ path: "a.png" }]);
+    expect(row?.["status"]).toBe("SUCCEEDED");
+    expect(row?.["progress"]).toBe(100);
+    expect(row?.["finishedAt"]).toBeTruthy();
+    expect(row?.["resultImages"]).toEqual([{ path: "a.png" }]);
   });
 
   it("workflowSnapshot undefined 分支不动原值；有值时覆盖", async () => {
@@ -237,7 +237,7 @@ describe("finalizeSuccess", () => {
       workflowSnapshot: { keep: true },
     });
     await impl.finalizeSuccess(id, { resultImages: [], params: {} });
-    expect(readRow(id)?.workflowSnapshot).toEqual({ keep: true });
+    expect(readRow(id)?.["workflowSnapshot"]).toEqual({ keep: true });
 
     const id2 = await seed({ status: "RUNNING" });
     await impl.finalizeSuccess(id2, {
@@ -245,7 +245,7 @@ describe("finalizeSuccess", () => {
       params: {},
       workflowSnapshot: { fresh: 1 },
     });
-    expect(readRow(id2)?.workflowSnapshot).toEqual({ fresh: 1 });
+    expect(readRow(id2)?.["workflowSnapshot"]).toEqual({ fresh: 1 });
   });
 });
 
@@ -253,11 +253,11 @@ describe("finalizeFailure", () => {
   it("写 FAILED + error + finishedAt；validationErrors 缺省与空数组都归一存 null", async () => {
     const idA = await seed({ status: "RUNNING" });
     await impl.finalizeFailure(idA, "boom");
-    expect(readRow(idA)?.validationErrors).toBeFalsy();
+    expect(readRow(idA)?.["validationErrors"]).toBeFalsy();
 
     const idB = await seed({ status: "RUNNING" });
     await impl.finalizeFailure(idB, "boom", []);
-    expect(readRow(idB)?.validationErrors).toBeFalsy();
+    expect(readRow(idB)?.["validationErrors"]).toBeFalsy();
   });
 
   it("非空数组走 JSON.stringify 落盘（$tables 视图已 parseRow 反序列化为对象）", async () => {
@@ -267,7 +267,7 @@ describe("finalizeFailure", () => {
     // 是反序列化后的对象（原始列经 `serializeValue` 落 JSON 字符串、parseRow
     // 再解回来）；因此断对象而不是断字符串。空数组与 undefined 归一为 null
     // 的分支由上一条断言覆盖。
-    expect(readRow(id)?.validationErrors).toEqual([{ msg: "x" }]);
+    expect(readRow(id)?.["validationErrors"]).toEqual([{ msg: "x" }]);
   });
 });
 
@@ -276,8 +276,8 @@ describe("cancel", () => {
     const id = await seed({ status: "RUNNING" });
     await impl.cancel(id);
     const row = readRow(id);
-    expect(row?.status).toBe("CANCELLED");
-    expect(row?.finishedAt).toBeTruthy();
+    expect(row?.["status"]).toBe("CANCELLED");
+    expect(row?.["finishedAt"]).toBeTruthy();
   });
 });
 
@@ -286,16 +286,16 @@ describe("finalizeFromReaper", () => {
     const id = await seed({ status: "RUNNING" });
     await impl.finalizeFromReaper(id, "SUCCEEDED", null);
     const row = readRow(id);
-    expect(row?.status).toBe("SUCCEEDED");
-    expect(row?.error).toBeNull();
+    expect(row?.["status"]).toBe("SUCCEEDED");
+    expect(row?.["error"]).toBeNull();
   });
 
   it("FAILED 分支带 error 字符串", async () => {
     const id = await seed({ status: "RUNNING" });
     await impl.finalizeFromReaper(id, "FAILED", "orphan");
     const row = readRow(id);
-    expect(row?.status).toBe("FAILED");
-    expect(row?.error).toBe("orphan");
+    expect(row?.["status"]).toBe("FAILED");
+    expect(row?.["error"]).toBe("orphan");
   });
 });
 
@@ -317,7 +317,7 @@ describe("replaceLogs（swallow 语义：写失败不抛，面板视图仍在）
   it("正常路径写入 logs 列", async () => {
     const id = await seed({});
     await impl.replaceLogs(id, [{ t: 1, level: "info", msg: "hi" }]);
-    expect(readRow(id)?.logs).toEqual([{ t: 1, level: "info", msg: "hi" }]);
+    expect(readRow(id)?.["logs"]).toEqual([{ t: 1, level: "info", msg: "hi" }]);
   });
 
   it("未知 id 也不抛（.catch(→undefined) 咽下）", async () => {
@@ -446,11 +446,11 @@ describe("createImages", () => {
     ]);
     /* SAFETY: 类型断言已复核 */
     const imgs = (tdb.$tables.taskImages as Array<Record<string, unknown>>).filter(
-      (r) => r.taskId === id,
+      (r) => r["taskId"] === id,
     );
     expect(imgs).toHaveLength(2);
-    const first = imgs.find((r) => r.localPath === "a.png");
-    const second = imgs.find((r) => r.localPath === "b.mp4");
+    const first = imgs.find((r) => r["localPath"] === "a.png");
+    const second = imgs.find((r) => r["localPath"] === "b.mp4");
     expect(first).toMatchObject({
       isCover: 1,
       seed: "42",
@@ -494,8 +494,8 @@ describe("claimNextQueued（Phase 3-A：单语句原子领取 + §6 归属谓词
       status: "RUNNING",
       claimedBy: "host",
     });
-    expect(readRow(inlineId)?.status).toBe("QUEUED");
-    expect(readRow(nullId)?.status).toBe("QUEUED");
+    expect(readRow(inlineId)?.["status"]).toBe("QUEUED");
+    expect(readRow(nullId)?.["status"]).toBe("QUEUED");
   });
 
   it("inline 领 NULL 与 'inline' 两种行，且领取时把 NULL 覆写成显式 'inline'", async () => {
@@ -511,7 +511,7 @@ describe("claimNextQueued（Phase 3-A：单语句原子领取 + §6 归属谓词
       status: "RUNNING",
       claimedBy: "inline",
     });
-    expect(readRow(hostId)?.status).toBe("QUEUED");
+    expect(readRow(hostId)?.["status"]).toBe("QUEUED");
   });
 
   it("同一提交毫秒按 id 排序，与队列展示位次一致", async () => {
@@ -576,7 +576,7 @@ describe("队列排序口径（sortOrder → createdAt → id）", () => {
     await seed({ id: "late", sortOrder: 0, createdAt: new Date(base + 3000) });
     await seed({ id: "jumped", sortOrder: -10, createdAt: new Date(base + 5000) });
     expect(await impl.claimNextQueued("inline", 1)).toEqual(["jumped"]);
-    expect(readRow("late")?.status).toBe("QUEUED");
+    expect(readRow("late")?.["status"]).toBe("QUEUED");
   });
 
   it("sortOrder 同值时按 createdAt 决胜，createdAt 也相同则按 id", async () => {
@@ -594,8 +594,8 @@ describe("队列排序口径（sortOrder → createdAt → id）", () => {
     await seed({ id: "jumped", sortOrder: -1, createdAt: new Date(base + 5000) });
     expect(await impl.peekNextQueued("inline")).toMatchObject({ id: "jumped" });
     expect(await impl.listQueuedIds("inline", 10)).toEqual(["jumped", "late"]);
-    expect(readRow("jumped")?.status).toBe("QUEUED");
-    expect(readRow("late")?.status).toBe("QUEUED");
+    expect(readRow("jumped")?.["status"]).toBe("QUEUED");
+    expect(readRow("late")?.["status"]).toBe("QUEUED");
   });
 });
 
@@ -651,14 +651,14 @@ describe("收口写入的终态守卫与归属守卫（Phase 4-A1 / ADR §14 D4�
   it("对已经结束的任务点取消不翻状态（SUCCEEDED 保持 SUCCEEDED）", async () => {
     const id = await seed({ status: "SUCCEEDED", claimedBy: "inline" });
     expect(await impl.cancel(id)).toBe("skipped-terminal");
-    expect(readRow(id)?.status).toBe("SUCCEEDED");
+    expect(readRow(id)?.["status"]).toBe("SUCCEEDED");
   });
 
   it("成功收口之后失败收口落不进去，且返回值说清是谁赢了", async () => {
     const id = await seed({ status: "RUNNING", claimedBy: "inline" });
     expect(await impl.finalizeSuccess(id, { resultImages: [], params: {} })).toBe("written");
     expect(await impl.finalizeFailure(id, "后到的原因")).toBe("skipped-terminal");
-    expect(readRow(id)?.status).toBe("SUCCEEDED");
+    expect(readRow(id)?.["status"]).toBe("SUCCEEDED");
   });
 
   it("inline 实例改不动 host 名下的行，原因回 skipped-not-owned", async () => {
@@ -678,7 +678,7 @@ describe("收口写入的终态守卫与归属守卫（Phase 4-A1 / ADR §14 D4�
   it("host 实例对自己那片照常落库", async () => {
     const id = await seed({ status: "RUNNING", claimedBy: "host" });
     expect(await hostImpl.finalizeFailure(id, "真的失败")).toBe("written");
-    expect(readRow(id)?.status).toBe("FAILED");
+    expect(readRow(id)?.["status"]).toBe("FAILED");
   });
 
   it("cancel 是唯一免归属的写：Next 侧实例能取消 host 名下的行", async () => {
@@ -688,19 +688,19 @@ describe("收口写入的终态守卫与归属守卫（Phase 4-A1 / ADR §14 D4�
       promptId: "p-4",
     });
     expect(await impl.cancel(id)).toBe("written");
-    expect(readRow(id)?.status).toBe("CANCELLED");
+    expect(readRow(id)?.["status"]).toBe("CANCELLED");
   });
 
   it("replaceLogs 带归属守卫、不带终态守卫（收口后的尾随日志不许被抹掉）", async () => {
     const hostRow = await seed({ status: "RUNNING", claimedBy: "host" });
     await impl.replaceLogs(hostRow, [{ level: "info", message: "越片写入" }]);
-    expect(readRow(hostRow)?.logs).not.toEqual([{ level: "info", message: "越片写入" }]);
+    expect(readRow(hostRow)?.["logs"]).not.toEqual([{ level: "info", message: "越片写入" }]);
     await hostImpl.replaceLogs(hostRow, [{ level: "info", message: "归我" }]);
-    expect(readRow(hostRow)?.logs).toEqual([{ level: "info", message: "归我" }]);
+    expect(readRow(hostRow)?.["logs"]).toEqual([{ level: "info", message: "归我" }]);
 
     const done = await seed({ status: "SUCCEEDED", claimedBy: "inline" });
     await impl.replaceLogs(done, [{ level: "info", message: "收口之后的尾行" }]);
-    expect(readRow(done)?.logs).toEqual([{ level: "info", message: "收口之后的尾行" }]);
+    expect(readRow(done)?.["logs"]).toEqual([{ level: "info", message: "收口之后的尾行" }]);
   });
 
   it("findExecJob 跨片读不到（要交给 ComfyUI 的图不许读成别人的）", async () => {
@@ -719,7 +719,7 @@ describe("收口写入的终态守卫与归属守卫（Phase 4-A1 / ADR §14 D4�
     // 表现是「判了却没落库」，守卫返回的原因就是排障的唯一线索。
     const id = await seed({ status: "RUNNING", claimedBy: "host" });
     expect(await impl.finalizeFromReaper(id, "FAILED", "对账判失败")).toBe("skipped-not-owned");
-    expect(readRow(id)?.status).toBe("RUNNING");
+    expect(readRow(id)?.["status"]).toBe("RUNNING");
   });
 
   it("行不存在时回 skipped-missing（与「已被别处收口」区分开）", async () => {
@@ -828,6 +828,6 @@ describe("任务日志增量（#4605）：appendLogs / readLogsSince / readAllLo
     expect(all[0]?.seq).toBe(1001);
     expect(all[4999]?.seq).toBe(6000);
     // 直接数表行双保险：readAllLogs 自带 limit，别让它替裁剪打掩护。
-    expect(tdb.$tables.taskLogs.filter((r) => r.taskId === id).length).toBe(5000);
+    expect(tdb.$tables.taskLogs.filter((r) => r["taskId"] === id).length).toBe(5000);
   });
 });

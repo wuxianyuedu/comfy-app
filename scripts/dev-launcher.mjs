@@ -466,7 +466,7 @@ export async function run(argv = process.argv.slice(2)) {
   });
 
   // 10) 打开浏览器（仅纯 Web 模式；桌面模式界面就是壳窗口）
-  if (args.open && process.env.NO_OPEN !== "1" && args.mode === "web") {
+  if (args.open && process.env["NO_OPEN"] !== "1" && args.mode === "web") {
     openBrowser(`http://localhost:${port}`);
   }
 
@@ -520,7 +520,7 @@ export async function run(argv = process.argv.slice(2)) {
 
 // 直跑（被 import 时不执行）：供测试复用上面这些纯函数。
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  if (process.env.COMFYAPP_LAUNCHER_DRY_RUN === "1") {
+  if (process.env["COMFYAPP_LAUNCHER_DRY_RUN"] === "1") {
     process.stdout.write("dry-run：未启动任何进程\n");
   } else {
     try {

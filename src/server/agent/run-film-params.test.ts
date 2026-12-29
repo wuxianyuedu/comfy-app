@@ -119,11 +119,11 @@ describe("execFilm / execVideos · 成片参数贯通", () => {
     const bare = normalizeProductionRun({ status: "running" });
     await execFilm("u1", "p1", bare);
     const called = orchestrator.createFilmFromProject.mock.calls[0]?.[0] ?? {};
-    expect(called.visualBible).toBeUndefined();
-    expect(called.negativeExtra).toBeUndefined();
-    expect(called.styleSlug).toBeUndefined();
-    expect(called.size).toBeUndefined();
-    expect(called.fps).toBeUndefined();
-    expect(called.ttsWorkflowId).toBeUndefined();
+    expect(called["visualBible"]).toBeUndefined();
+    expect(called["negativeExtra"]).toBeUndefined();
+    expect(called["styleSlug"]).toBeUndefined();
+    expect(called["size"]).toBeUndefined();
+    expect(called["fps"]).toBeUndefined();
+    expect(called["ttsWorkflowId"]).toBeUndefined();
   });
 });

@@ -160,17 +160,17 @@ async function checkBootBranches(runId: string, stopped: StoppedFlag): Promise<v
     const res = await fetch("/api/dev/boot-branches");
     const raw: unknown = await res.json();
     /* 卸载后再回来的一拍不再写消息（stopped 由 hook 的卸载守卫翻转）。 */
-    if (stopped.current || !isRecord(raw) || !Array.isArray(raw.branches)) {
+    if (stopped.current || !isRecord(raw) || !Array.isArray(raw["branches"])) {
       return;
     }
-    for (const branch of raw.branches) {
-      if (!isRecord(branch) || branch.ok !== false || typeof branch.name !== "string") {
+    for (const branch of raw["branches"]) {
+      if (!isRecord(branch) || branch["ok"] !== false || typeof branch["name"] !== "string") {
         continue;
       }
-      const notice = bootBranchNotice(branch.name);
+      const notice = bootBranchNotice(branch["name"]);
       push({
         kind: "info",
-        id: `boot-branch-${runId}-${branch.name}`,
+        id: `boot-branch-${runId}-${branch["name"]}`,
         title: notice.title,
         body: notice.body,
         runId,

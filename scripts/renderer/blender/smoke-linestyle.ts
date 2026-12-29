@@ -17,9 +17,9 @@ import { renderBlender } from "../../../src/server/codefilm/render-blender-core"
  *
  * 可选环境变量：SMOKE_OUT（默认 .tmp/smoke-linestyle）、SMOKE_FRAMES（默认 6）、SMOKE_SIZE（默认 320x180）。
  */
-const FRAMES = Math.max(3, Math.round(Number(process.env.SMOKE_FRAMES ?? "6")));
-const SIZE = process.env.SMOKE_SIZE ?? "320x180";
-const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "smoke-linestyle"));
+const FRAMES = Math.max(3, Math.round(Number(process.env["SMOKE_FRAMES"] ?? "6")));
+const SIZE = process.env["SMOKE_SIZE"] ?? "320x180";
+const OUT = path.resolve(process.env["SMOKE_OUT"] ?? path.join(".tmp", "smoke-linestyle"));
 
 type CaseItem = {
   lineQuality?: "default" | "enhanced";
@@ -137,7 +137,7 @@ function frameMetrics(file: string): string {
 }
 
 async function main() {
-  const blender = process.env.COMFYAPP_BLENDER ?? "";
+  const blender = process.env["COMFYAPP_BLENDER"] ?? "";
   if (blender.trim() === "") {
     process.stdout.write(
       "LINESTYLE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时属正常）\n",

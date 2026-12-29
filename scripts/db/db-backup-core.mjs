@@ -295,7 +295,7 @@ export function verifyBackupFile(file) {
   try {
     const row = db.prepare("PRAGMA integrity_check").get();
     /* `integrity_check` 正常时回**一行 `ok`**；有损坏时回一行行的问题描述。 */
-    const verdict = String(row?.integrity_check ?? "");
+    const verdict = String(row?.["integrity_check"] ?? "");
     if (verdict !== "ok") {
       return { ok: false, reason: `integrity_check 回「${verdict}」` };
     }
@@ -304,7 +304,7 @@ export function verifyBackupFile(file) {
         "SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
       )
       .get();
-    const tables = Number(count?.c ?? 0);
+    const tables = Number(count?.["c"] ?? 0);
     if (tables === 0) {
       return { ok: false, reason: "产物里一张表都没有（空壳，不是快照）" };
     }

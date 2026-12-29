@@ -8,12 +8,12 @@ function nodeIdsOf(raw: unknown): Array<unknown> {
   if (!isRecord(raw)) {
     throw new Error("raw 不是对象");
   }
-  const list: Array<unknown> = Array.isArray(raw.nodes) ? raw.nodes : [];
+  const list: Array<unknown> = Array.isArray(raw["nodes"]) ? raw["nodes"] : [];
   return list.map((n: unknown) => {
     if (!isRecord(n)) {
       throw new Error("节点不是对象");
     }
-    return n.id;
+    return n["id"];
   });
 }
 
@@ -22,11 +22,11 @@ function subgraphsOf(raw: unknown): unknown {
   if (!isRecord(raw)) {
     throw new Error("raw 不是对象");
   }
-  const definitions = raw.definitions;
+  const definitions = raw["definitions"];
   if (!isRecord(definitions)) {
     throw new Error("raw.definitions 不是对象");
   }
-  return definitions.subgraphs;
+  return definitions["subgraphs"];
 }
 
 /** 读取对象形态的某个子图定义。 */
@@ -57,12 +57,12 @@ function linkIdsOf(container: unknown): Array<unknown> {
   if (!isRecord(container)) {
     throw new Error("容器不是对象");
   }
-  const list: Array<unknown> = Array.isArray(container.links) ? container.links : [];
+  const list: Array<unknown> = Array.isArray(container["links"]) ? container["links"] : [];
   return list.map((l: unknown) => {
     if (!isRecord(l)) {
       throw new Error("连线不是对象");
     }
-    return l.id;
+    return l["id"];
   });
 }
 
@@ -86,7 +86,7 @@ describe("stripUiOnlyNodes —— 提交前剔除纯 UI 节点", () => {
     expect(removed).toBe(2);
     expect(nodeIdsOf(out)).toEqual([2]);
     // 只留下与两个幸存端点都无关的那一条
-    expect(out.links).toEqual([[12, 2, 1, 2, 2, "LATENT"]]);
+    expect(out["links"]).toEqual([[12, 2, 1, 2, 2, "LATENT"]]);
   });
 
   it("子图内部的批注节点也要剔除（现场 1512:1675 / 1512:1728 就是它）", () => {

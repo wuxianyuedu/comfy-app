@@ -61,10 +61,10 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
     if (!isRecord(parsed)) {
       return;
     }
-    if (typeof parsed.error === "string" && parsed.error !== "") {
-      throw new Error(parsed.error);
+    if (typeof parsed["error"] === "string" && parsed["error"] !== "") {
+      throw new Error(parsed["error"]);
     }
-    const token = typeof parsed.token === "string" ? parsed.token : "";
+    const token = typeof parsed["token"] === "string" ? parsed["token"] : "";
     if (token) {
       full += token;
       onToken?.(token);
@@ -118,7 +118,7 @@ export async function completeChat({ messages, opts, signal }: ChatArgs): Promis
   if (!res.ok) {
     throw new Error(readApiError(body) ?? `LLM 请求失败 (${res.status})`);
   }
-  const content: unknown = isRecord(body) ? body.content : undefined;
+  const content: unknown = isRecord(body) ? body["content"] : undefined;
   return typeof content === "string" ? content : "";
 }
 
@@ -163,14 +163,14 @@ export async function probeRemoteApi(input: RemoteProbeInput): Promise<RemotePro
   /* `detail` 优先（它是这条路由的**业务字段**：探测结论的说明），
    * 错误信封交唯一读法（规范 16 §16.2.4.35）。 */
   const detail =
-    typeof json.detail === "string"
-      ? json.detail
+    typeof json["detail"] === "string"
+      ? json["detail"]
       : (readApiError(body) ?? `请求失败 (${res.status})`);
   return {
-    ok: json.ok === true,
+    ok: json["ok"] === true,
     detail,
-    models: Array.isArray(json.models)
-      ? json.models.filter((m): m is string => typeof m === "string" && m !== "")
+    models: Array.isArray(json["models"])
+      ? json["models"].filter((m): m is string => typeof m === "string" && m !== "")
       : undefined,
   };
 }

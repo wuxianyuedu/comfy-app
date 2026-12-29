@@ -124,7 +124,7 @@ describe("fakeExecutorEnv：两个平台同一条形状", () => {
     expect(result.reason).toBeNull();
     expect(result.python).toContain("python3");
     expect(result.env[COMFY_CLI_PYTHON_KEY]).toBe(result.python);
-    expect(result.env.PYTHONPATH).toBe("/fake/fake-comfyui");
+    expect(result.env["PYTHONPATH"]).toBe("/fake/fake-comfyui");
     expect(result.env[FAKE_CLI_FAIL_SENTINEL_KEY]).toBe(FAKE_CLI_FAIL_SENTINEL_VALUE);
   });
 
@@ -141,7 +141,7 @@ describe("fakeExecutorEnv：两个平台同一条形状", () => {
      * 相等，生产形态逐字不变）。上一版用宿主 `path.delimiter`，而形状判据注入 `platform: "linux"`
      * 并按 POSIX 路径比对 —— 两条用例要求相反，Windows 上**必然恰好红一条**、POSIX 全绿：这批形状
      * 判据其实从没在非 POSIX 宿主上自证过（ISSUE #1767 的跨平台那一半）。 */
-    expect(result.env.PYTHONPATH).toBe("/fake/fake-comfyui:/someone/else");
+    expect(result.env["PYTHONPATH"]).toBe("/fake/fake-comfyui:/someone/else");
   });
 
   it("替身包不在 / PATH 上没有 Python：给空 env + reason，不抛", () => {
@@ -178,13 +178,13 @@ describe("fakeExecutorEnv：两个平台同一条形状", () => {
      * 本机不摘的话这一条必红，而红在「宿主机被压满」这件事上、不在判据上。
      * PATH 必须留着：解释器是**真从 PATH 上解析**的（这正是「真跑一次」的意思）。 */
     const env = { ...process.env };
-    delete env.PYTHONPATH;
+    delete env["PYTHONPATH"];
     const result = fakeExecutorEnv({ env });
     /* 能走到这里就说明本机有可用的 Python（守卫在上面那条 skipIf 上）。 */
     expect(result.reason).toBeNull();
     expect(result.python).toBeTruthy();
     expect(existsSync(path.join(FAKE_CLI_MODULE_ROOT, "comfy_cli", "__main__.py"))).toBe(true);
-    expect(result.env.PYTHONPATH).toBe(FAKE_CLI_MODULE_ROOT);
+    expect(result.env["PYTHONPATH"]).toBe(FAKE_CLI_MODULE_ROOT);
   });
 });
 

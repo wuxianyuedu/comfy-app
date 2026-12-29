@@ -10,7 +10,6 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-
 /**
  * 这份清单**不重抄** `esm-cross-host-imports.test.ts` 的 `CROSS_HOST_MODULES`：
  * 从那份文件里读出来（它是这条边界的唯一出处）。抄一遍会立刻被 §12.12 的孪生判据
@@ -18,16 +17,17 @@ const ROOT = path.resolve(import.meta.dirname, "..");
  */
 function crossHostModules(): Array<string> {
   const source = readFileSync(path.join(ROOT, "tests", "esm-cross-host-imports.test.ts"), "utf8");
-  const block = /const CROSS_HOST_MODULES\s*=\s*\[(?<body>[\s\S]*?)\]/.exec(source)?.groups?.body;
+  const block = /const CROSS_HOST_MODULES\s*=\s*\[(?<body>[\s\S]*?)\]/.exec(source)?.groups?.[
+    "body"
+  ];
   if (block === undefined) {
     throw new Error(
       "读不出 `esm-cross-host-imports.test.ts` 的 `CROSS_HOST_MODULES` —— " +
         "那条边界的清单搬家了就先更新本判据，别让它静默判空。",
     );
   }
-  return [...block.matchAll(/"(?<mod>[^"]+)"/g)].map((m) => m.groups?.mod ?? "");
+  return [...block.matchAll(/"(?<mod>[^"]+)"/g)].map((m) => m.groups?.["mod"] ?? "");
 }
-
 /** 在**真 Node 进程**里加载一个模块（不注册任何 loader）。 */
 function loadInRealNode(absPath: string): { message: string; ok: boolean } {
   const r = spawnSync(

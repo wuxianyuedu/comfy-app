@@ -15,9 +15,7 @@
 // 部件 vs 连线的判据与 comfy-cli 的 UI→API 转换器（`workflow_to_api.py`
 // `_is_widget_input`）对齐 —— RAW 链子图最终由它转成 API 提交，三处（编辑器 /
 // 建链 / 转换器）判据一致才不会错位。
-
 import { isRecord } from "~/lib/is-record";
-
 /** 一个入口/出口的最小定义。 */
 export type ReferenceChainPortDef = {
   /** 动态 COMBO（`COMFY_*COMBO*`）专有：选项清单，键序即选择器候选序。 */
@@ -94,18 +92,18 @@ function normalizeSpec(spec: unknown): NormalizedSpec {
     return {
       options,
       type: typeof head === "string" ? head : "UNKNOWN",
-      candidates: Array.isArray(options.options) ? options.options : [],
+      candidates: Array.isArray(options["options"]) ? options["options"] : [],
     };
   }
   if (isRecord(spec)) {
-    const type = spec.type;
+    const type = spec["type"];
     if (Array.isArray(type)) {
       return { options: spec, type: "COMBO", candidates: type };
     }
     if (typeof type === "string") {
       /* V3 对象形状：候选在 `options` 键（COMBO 的纯候选数组，或动态 COMBO 的
        * 选项对象数组 —— 调用方按 type 分流）。 */
-      const declared = spec.options;
+      const declared = spec["options"];
       return { options: spec, type, candidates: Array.isArray(declared) ? declared : [] };
     }
     return { options: spec, type: "UNKNOWN", candidates: [] };
@@ -116,13 +114,13 @@ function normalizeSpec(spec: unknown): NormalizedSpec {
 /** 部件 vs 连线：与 comfy-cli `_is_widget_input` 同判据（见模块头说明）。 */
 function isWidgetType(type: string, options: Record<string, unknown>): boolean {
   /* forceInput / defaultInput 显式把部件口降级成纯连线口（值不占 widgets 位）。 */
-  if (options.forceInput || options.defaultInput) {
+  if (options["forceInput"] || options["defaultInput"]) {
     return false;
   }
-  if (typeof options.widgetType === "string" && options.widgetType !== "") {
+  if (typeof options["widgetType"] === "string" && options["widgetType"] !== "") {
     return true;
   }
-  if (options.socketless) {
+  if (options["socketless"]) {
     return true;
   }
   if (WIDGET_SCALAR_TYPES.has(type)) {
@@ -150,7 +148,7 @@ function candidatesToChoices(candidates: Array<unknown>): Array<string> {
 /** COMBO 缺省值：优先 object_info 声明的 default（V3 COMBO 都带，如 scale_method
  *  的 "area"；旧形状多不带），声明值不是标量或缺席时回落首候选。 */
 function defaultOf(options: Record<string, unknown>, candidates: Array<unknown>): unknown {
-  const declared = options.default;
+  const declared = options["default"];
   if (
     typeof declared === "string" ||
     typeof declared === "number" ||
@@ -163,13 +161,13 @@ function defaultOf(options: Record<string, unknown>, candidates: Array<unknown>)
 
 /** 动态 COMBO 的选项对象 → 结构化选项（子输入递归走同一套归一）。 */
 function comboOptionOf(raw: unknown): ReferenceChainComboOption | null {
-  if (!isRecord(raw) || typeof raw.key !== "string") {
+  if (!isRecord(raw) || typeof raw["key"] !== "string") {
     return null;
   }
   const subs: Array<ReferenceChainSubInput> = [];
-  const input = isRecord(raw.inputs) ? raw.inputs : {};
-  const required = isRecord(input.required) ? input.required : {};
-  const optional = isRecord(input.optional) ? input.optional : {};
+  const input = isRecord(raw["inputs"]) ? raw["inputs"] : {};
+  const required = isRecord(input["required"]) ? input["required"] : {};
+  const optional = isRecord(input["optional"]) ? input["optional"] : {};
   for (const table of [required, optional]) {
     for (const [name, spec] of Object.entries(table)) {
       const { options, type, candidates } = normalizeSpec(spec);
@@ -190,7 +188,7 @@ function comboOptionOf(raw: unknown): ReferenceChainComboOption | null {
       });
     }
   }
-  return { key: raw.key, subs };
+  return { key: raw["key"], subs };
 }
 
 /** 同名部件不重复收集（required/optional 同名时 required 优先）。 */
@@ -224,12 +222,12 @@ export function buildReferenceChainCatalog(objectInfo: unknown): ReferenceChainC
     if (!isRecord(rawDef)) {
       continue;
     }
-    const input = isRecord(rawDef.input) ? rawDef.input : {};
-    const required = isRecord(input.required) ? input.required : {};
-    const optional = isRecord(input.optional) ? input.optional : {};
-    const order = isRecord(rawDef.input_order) ? rawDef.input_order : {};
-    const orderRequired: Array<unknown> = Array.isArray(order.required) ? order.required : [];
-    const orderOptional: Array<unknown> = Array.isArray(order.optional) ? order.optional : [];
+    const input = isRecord(rawDef["input"]) ? rawDef["input"] : {};
+    const required = isRecord(input["required"]) ? input["required"] : {};
+    const optional = isRecord(input["optional"]) ? input["optional"] : {};
+    const order = isRecord(rawDef["input_order"]) ? rawDef["input_order"] : {};
+    const orderRequired: Array<unknown> = Array.isArray(order["required"]) ? order["required"] : [];
+    const orderOptional: Array<unknown> = Array.isArray(order["optional"]) ? order["optional"] : [];
 
     const inputs: Array<ReferenceChainPortDef> = [];
     const widgetOrder: Array<string> = [];
@@ -263,8 +261,10 @@ export function buildReferenceChainCatalog(objectInfo: unknown): ReferenceChainC
     collectInputs(required, orderRequired, seen, collectOne);
     collectInputs(optional, [...orderRequired, ...orderOptional], seen, collectOne);
 
-    const outputTypes: Array<unknown> = Array.isArray(rawDef.output) ? rawDef.output : [];
-    const outputNames: Array<unknown> = Array.isArray(rawDef.output_name) ? rawDef.output_name : [];
+    const outputTypes: Array<unknown> = Array.isArray(rawDef["output"]) ? rawDef["output"] : [];
+    const outputNames: Array<unknown> = Array.isArray(rawDef["output_name"])
+      ? rawDef["output_name"]
+      : [];
     const outputs: Array<ReferenceChainPortDef> = outputTypes.map((type, index) => {
       const typeName = typeof type === "string" ? type : "UNKNOWN";
       const rawName = outputNames[index];

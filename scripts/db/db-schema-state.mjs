@@ -54,7 +54,7 @@ const SCHEMA_DIR = ["src", "server", "db"];
  * @returns {string} 绝对路径
  */
 export function resolveSqlitePath(root, databaseUrl) {
-  const candidates = [databaseUrl, process.env.DATABASE_URL, "file:./db.sqlite"];
+  const candidates = [databaseUrl, process.env["DATABASE_URL"], "file:./db.sqlite"];
   let url = "";
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate !== "") {
@@ -146,7 +146,7 @@ export function readSchemaFingerprint(root, databaseUrl) {
     const db = new DatabaseSync(file, { readOnly: true, open: true });
     try {
       const row = db.prepare("PRAGMA user_version").get();
-      return Number(row?.user_version ?? 0);
+      return Number(row?.["user_version"] ?? 0);
     } finally {
       db.close();
     }
@@ -263,7 +263,7 @@ export function schemaDigest(root, databaseUrl) {
         .all();
       return crypto
         .createHash("sha256")
-        .update(rows.map((r) => `${r.type}|${r.name}|${r.sql ?? ""}`).join("\n"))
+        .update(rows.map((r) => `${r["type"]}|${r["name"]}|${r["sql"] ?? ""}`).join("\n"))
         .digest("hex");
     } finally {
       db.close();

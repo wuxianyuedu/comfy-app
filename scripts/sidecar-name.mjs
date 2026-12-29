@@ -30,5 +30,5 @@ export function sidecarFileName(triple, platform = process.platform) {
 export function hostTripleFromCargoVersion(output) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /^host:\s*(?<host>\S+)$/m.exec(output ?? "");
-  return m?.groups?.host ?? null;
+  return m?.groups?.["host"] ?? null;
 }

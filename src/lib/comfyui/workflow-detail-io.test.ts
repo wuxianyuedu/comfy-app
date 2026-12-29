@@ -257,7 +257,7 @@ describe("enrichWorkflowIO — COMBO 存量值对齐服务器候选表", () => {
     const entry = result["94::widget::aspect_ratio"]!;
     /* 「竖版高清」解析不出宽高比、前缀也匹配不上任何候选 → 该模式的
      *  defaultValue 被摘掉；覆盖层里没有别的字段时整条不再下发。 */
-    expect(entry.modeOverrides?.T2I).toBeUndefined();
+    expect(entry.modeOverrides?.["T2I"]).toBeUndefined();
   });
 
   it("候选表缺失（ComfyUI 离线）时不清洗，保留原值", async () => {

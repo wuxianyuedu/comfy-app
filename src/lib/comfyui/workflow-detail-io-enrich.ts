@@ -107,13 +107,13 @@ function applyGraphFallbackFacts(
   canonicalNodeId: string,
   graph: Record<string, unknown>,
 ): void {
-  const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
+  const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.["inputs"]);
   const gv = graphInputs?.[v.name];
   if (state.defaultValue === undefined && gv !== undefined && !Array.isArray(gv)) {
     state.defaultValue = gv;
   }
   if (state.defaultSeedMode === undefined && /seed/i.test(v.name)) {
-    state.defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? "random";
+    state.defaultSeedMode = fromComfySeedMode(graphInputs?.["control_after_generate"]) ?? "random";
   }
   if (state.defaultValue === undefined && v.defaultValue !== undefined) {
     state.defaultValue = v.defaultValue;
@@ -200,7 +200,7 @@ function resolveEntryClassType(
   canonicalNodeId: string,
   params: WorkflowIOEnrichParams,
 ): string | undefined {
-  const graphClassType = asRecord(params.graph[canonicalNodeId])?.class_type;
+  const graphClassType = asRecord(params.graph[canonicalNodeId])?.["class_type"];
   const rawClassType = params.nodeTypeById[canonicalNodeId];
   if (rawClassType !== undefined && rawClassType !== "") {
     return rawClassType;

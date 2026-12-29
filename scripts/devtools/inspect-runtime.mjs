@@ -119,7 +119,7 @@ async function main(argv) {
   }
   /* 机器读只留 JSON（#6277）：`scanPorts` / 归属探测会回显 `>>> netstat …`。 */
   if (argv.includes("--json")) {
-    process.env.COMFYAPP_ECHO_COMMANDS = "0";
+    process.env["COMFYAPP_ECHO_COMMANDS"] = "0";
   }
   return inspectRuntime({ json: argv.includes("--json") });
 }

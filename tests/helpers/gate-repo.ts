@@ -20,11 +20,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test as base, expect } from "vitest";
-
 import { gitSandboxEnv, withSandboxGitConfig } from "./git-sandbox-env";
 
 export { afterAll, afterEach, beforeAll, beforeEach, describe } from "vitest";
-
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 /**
@@ -189,7 +187,9 @@ export function copyGateDeps(
       continue;
     }
     const src = readFileSync(abs, "utf8");
-    const specs = DEP_RES.flatMap((re) => [...src.matchAll(re)].map((m) => m.groups?.dep ?? ""));
+    const specs = DEP_RES.flatMap((re) =>
+      [...src.matchAll(re)].map((m) => m.groups?.["dep"] ?? ""),
+    );
     for (const spec of specs) {
       const source = sourceByBasename.get(path.basename(spec));
       const dest = path.resolve(curDir, spec);

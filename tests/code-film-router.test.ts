@@ -199,8 +199,8 @@ describe("codeFilm router / 执行者", () => {
     const asset = path.join(vrmDir, "seed_san.vrm");
     mkdirSync(vrmDir, { recursive: true });
     writeFileSync(asset, "fake-vrm-bytes");
-    const previous = process.env.COMFYAPP_BLENDER_ENGINE;
-    process.env.COMFYAPP_BLENDER_ENGINE = engineDir;
+    const previous = process.env["COMFYAPP_BLENDER_ENGINE"];
+    process.env["COMFYAPP_BLENDER_ENGINE"] = engineDir;
     try {
       const contract = {
         ...CONTRACT,
@@ -221,9 +221,9 @@ describe("codeFilm router / 执行者", () => {
       expect(missing.message).toContain("seed_san");
     } finally {
       if (previous === undefined) {
-        delete process.env.COMFYAPP_BLENDER_ENGINE;
+        delete process.env["COMFYAPP_BLENDER_ENGINE"];
       } else {
-        process.env.COMFYAPP_BLENDER_ENGINE = previous;
+        process.env["COMFYAPP_BLENDER_ENGINE"] = previous;
       }
       rmSync(root, { force: true, recursive: true });
     }

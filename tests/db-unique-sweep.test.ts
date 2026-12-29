@@ -30,7 +30,7 @@ function names(): Array<string> {
     return db
       .prepare("SELECT name FROM workflowTemplate ORDER BY rowid")
       .all()
-      .map((row) => String(row.name));
+      .map((row) => String(row["name"]));
   } finally {
     db.close();
   }

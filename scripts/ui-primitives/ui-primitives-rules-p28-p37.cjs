@@ -307,14 +307,14 @@ module.exports = {
       let hits = 0;
       let m;
       while ((m = slotRe.exec(t2)) !== null) {
-        if (isBusySlotName(m.groups?.slotName ?? "")) {
+        if (isBusySlotName(m.groups?.["slotName"] ?? "")) {
           hits += 1;
         }
       }
       /* 视图侧的比较形态：`<busy 名字> === <x>.id`。 */
       const cmpRe = /\b(?<busyName>\w*[Bb]usy\w*|\w*[Rr]etry\w*Id\w*)\s*===?\s*\w+\.id\b/g;
       while ((m = cmpRe.exec(t2)) !== null) {
-        if (isBusySlotName(m.groups?.busyName ?? "")) {
+        if (isBusySlotName(m.groups?.["busyName"] ?? "")) {
           hits += 1;
         }
       }

@@ -90,7 +90,7 @@ export function durationValueFor(args: {
   values: WorkshopExposedValues;
 }): number | undefined {
   const { io, resolved, values } = args;
-  const target = resolved.duration;
+  const target = resolved["duration"];
   const port = target !== undefined && target !== null && target !== "" ? io[target] : undefined;
   if (!port) {
     return values.duration ?? values.frames;

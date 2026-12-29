@@ -92,8 +92,8 @@ export function junitExecutedCount(xml) {
     }
     saw = true;
     const s = /skipped="(?<count>\d+)"/.exec(tag);
-    tests += Number(t.groups?.count);
-    skipped += s ? Number(s.groups?.count) : 0;
+    tests += Number(t.groups?.["count"]);
+    skipped += s ? Number(s.groups?.["count"]) : 0;
   }
   return saw ? tests - skipped : null;
 }

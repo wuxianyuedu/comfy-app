@@ -34,7 +34,7 @@ function tableNameOf(table: Table): string {
 function hasAll(value: unknown): value is {
   all(query: ReturnType<typeof sql.raw>): Promise<unknown>;
 } {
-  return isRecord(value) && typeof value.all === "function";
+  return isRecord(value) && typeof value["all"] === "function";
 }
 
 /** 读一张表的实际列名。`TestDb` 带 `[key: string]: unknown` 索引签名，`tdb.all` 类型是 unknown —— 守卫收窄后直呼。

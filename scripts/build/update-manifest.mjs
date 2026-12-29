@@ -196,10 +196,10 @@ function parseArgs(argv) {
     return i === -1 ? fallback : String(argv[i + 1] ?? "");
   };
   return {
-    bundleDir: flag("--bundle-dir", process.env.DESKTOP_BUNDLE_DIR || DEFAULT_BUNDLE_DIR),
+    bundleDir: flag("--bundle-dir", process.env["DESKTOP_BUNDLE_DIR"] || DEFAULT_BUNDLE_DIR),
     tauriConf: flag("--tauri-conf", DEFAULT_TAURI_CONF),
     outFile: flag("--out", DEFAULT_OUT),
-    baseUrl: flag("--base-url", process.env.UPDATE_MANIFEST_BASE_URL || DEFAULT_BASE_URL),
+    baseUrl: flag("--base-url", process.env["UPDATE_MANIFEST_BASE_URL"] || DEFAULT_BASE_URL),
     version: flag("--version"),
     notes: flag("--notes"),
     pubDate: flag("--pub-date"),

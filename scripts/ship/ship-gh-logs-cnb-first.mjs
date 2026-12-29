@@ -73,10 +73,10 @@ export function pickPrClaimSha(ctx, explicit) {
   if (explicit !== null) {
     return explicit;
   }
-  if (!io.cnbIo) {
+  if (!io["cnbIo"]) {
     return null;
   }
-  const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
+  const cnb = { run: io["cnbIo"].run, slug: io["cnbIo"].slug };
   const fromBuild = readPullMergeBuildSha({ ...cnb, pr: number });
   if (fromBuild !== null) {
     log(
@@ -112,7 +112,7 @@ function shortOf(sha) {
  * @returns {string} 一句人读得懂的回退能力读数
  */
 export function ghFallbackReadout(io) {
-  const env = io.env ?? {};
+  const env = io["env"] ?? {};
   const hasMirror = String(env.GITHUB_MIRROR_TOKEN ?? "").trim() !== "";
   const hasToken = String(env.GITHUB_TOKEN ?? "").trim() !== "";
   if (hasMirror || hasToken) {
@@ -139,29 +139,29 @@ export function ghFallbackReadout(io) {
  */
 export async function runCnbFirstLogs(ctx) {
   const { helpers, io, log, number } = ctx;
-  const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
+  const cnb = { run: io["cnbIo"].run, slug: io["cnbIo"].slug };
   const { shaMatches, shaVerdict, shortRelaySha } = helpers;
   /** @param {{meta: Record<string, any> | null, text: string | null}} relay 读回来的那条 relay @returns {void} */
   const render = (relay) =>
-    helpers.renderRelayLogs(
+    helpers["renderRelayLogs"](
       relay.text,
       relay.meta,
-      { brief: io.brief === true, dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
-      helpers.renderHelpers(),
+      { brief: io["brief"] === true, dir: io["dir"], log, windowMaxBytes: io["windowMaxBytes"] },
+      helpers["renderHelpers"](),
     );
   /* ISSUE #6138 / #6189：`pr:` 形态的认领与派发都以 **PR 的预合并 sha** 为目标，不是
    * 本地 HEAD。`headSha`（源分支头）与 marker 里那个预合并 sha「同树不同 sha」，
    * **故意不进**这一条链 —— 拿它当目标 sha 只会造出一条恒不命中的日志（那正是本单现场）。
    * 取数在 `pickPrClaimSha`（认领）与 `pickOnDemandTargetSha`（派发）里，两处都不认本地
    * HEAD；dry-run 那一档只读不写，照样取，于是计划里念出来的就是真会发出去的那一枚。 */
-  if (io.dryRun) {
-    if (io.onDemand) {
+  if (io["dryRun"]) {
+    if (io["onDemand"]) {
       /* ISSUE #6189：派发的目标 sha 与上面认领那一路同源（{@link pickPrClaimSha}）——
        * 计划里念出来的就是真会发出去的那一枚，也是随后会去认领的那一枚。 */
       const planned = triggerOnDemandLogs({
         ...cnb,
         dryRun: true,
-        explicitSha: pickPrClaimSha({ helpers, io, log, number }, io.sha ?? null),
+        explicitSha: pickPrClaimSha({ helpers, io, log, number }, io["sha"] ?? null),
         log,
         pr: number,
       });
@@ -177,7 +177,7 @@ export async function runCnbFirstLogs(ctx) {
     /* ISSUE #5890：`pr:` 形态要的是**这一跑**的日志，不是「最近一次有人搬过的那一条」。
      * 目标 sha 的优先级见 `pickPrClaimSha`：显式 `sha:<sha>` > PR 的预合并 sha >
      * 那条 `pull_request` build 的 sha > 不给（#6189）。**本地 HEAD 不在这一串里**。 */
-    const wantSha = pickPrClaimSha({ helpers, io, log, number }, io.sha ?? null);
+    const wantSha = pickPrClaimSha({ helpers, io, log, number }, io["sha"] ?? null);
     const relay = resolveRelayLogs({ ...cnb, number, sha: wantSha });
     if (relay.failed === "none" && relay.text !== null && relay.meta) {
       log(
@@ -199,10 +199,10 @@ export async function runCnbFirstLogs(ctx) {
        * （本地是源分支头，目标是平台预合并 sha），不念的话读者会以为「对不上 = 取错了」。
        * 顺带给出点名出口：真要看某一笔就 `--gh-logs sha:<那一笔>`。 */
       log(
-        `[ship] 目标 sha 是 PR 的预合并 sha（不是本地 HEAD：本地是 ${shortRelaySha(io.headSha)}，两者「同树不同 sha」）；` +
+        `[ship] 目标 sha 是 PR 的预合并 sha（不是本地 HEAD：本地是 ${shortRelaySha(io["headSha"])}，两者「同树不同 sha」）；` +
           "要核某一笔提交就点名 `--gh-logs sha:<sha>`。",
       );
-      if (io.onDemand) {
+      if (io["onDemand"]) {
         log(
           "[ship] 当前这一跑的日志还没搬进 CNB ⇒ 发起一次按需搬运并等回读（GA 判红收尾跑到过的不会重复写）",
         );
@@ -210,12 +210,12 @@ export async function runCnbFirstLogs(ctx) {
           ...cnb,
           baselineAssetPath: relay.meta?.assetPath ?? null,
           dryRun: false,
-          intervalMs: io.onDemand.intervalMs,
+          intervalMs: io["onDemand"].intervalMs,
           log,
-          maxMs: io.onDemand.maxMs,
-          now: io.onDemand.now,
+          maxMs: io["onDemand"].maxMs,
+          now: io["onDemand"].now,
           pr: number,
-          sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
+          sleep: io["onDemand"].sleep ?? (() => Promise.resolve()),
           /* ISSUE #6091：把这一跑的身份一路带到触发与命中判据上 —— 不带它，按需搬回来
            * 的 relay 是 `sha=`（空串），命中退化成「附件路径变了」。
            * ISSUE #6138 / #6189：递的就是上面认领用的那一枚（显式指令 > 预合并 sha >
@@ -241,16 +241,16 @@ export async function runCnbFirstLogs(ctx) {
      * （那会白派一条 GA run），如实退回原链路。只有连 marker 都没有，才是 #3667 那个
      * 根因：判绿 run 一条评论都没写。 */
     const stale = findRelayComment(cnb.run, cnb.slug, number);
-    if (io.onDemand && stale === null) {
+    if (io["onDemand"] && stale === null) {
       const ensured = await ensureOnDemandLogs({
         ...cnb,
         dryRun: false,
-        intervalMs: io.onDemand.intervalMs,
+        intervalMs: io["onDemand"].intervalMs,
         log,
-        maxMs: io.onDemand.maxMs,
-        now: io.onDemand.now,
+        maxMs: io["onDemand"].maxMs,
+        now: io["onDemand"].now,
         pr: number,
-        sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
+        sleep: io["onDemand"].sleep ?? (() => Promise.resolve()),
         /* ISSUE #6138 / #6189：同一条认领用的目标 sha（见上）。 */
         targetSha: wantSha,
       });

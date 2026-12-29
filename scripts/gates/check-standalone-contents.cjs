@@ -448,7 +448,7 @@ function checkDir(dir, label) {
   // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状。
   const strayScripts = files.filter((f) => {
     const m = /^scripts\/(?<name>.+)$/.exec(f);
-    const name = m?.groups?.name;
+    const name = m?.groups?.["name"];
     return name !== undefined && !ALLOWED_SCRIPTS.has(name);
   });
   // Next 自带运行时脚本**反向检查**：这里查的不是「不该有的」而是「必须有的」。

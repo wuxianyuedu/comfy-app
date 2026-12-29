@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * 「数据存放位置」总表 —— 把登记本体按数据种类分组铺开，每一行说清三件事：
  * 这一类数据叫什么、存在哪（那枚带图标的徽标 + 具体落点）、迁移时怎么搬
@@ -22,16 +21,18 @@
  * `useTRPC()` 会当场抛。`format` 省略 = 「这一处不按形态收」，与 `isDataLocationVisible`
  * 同口径：全部画出来。
  */
-
 import { SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import {
   listDataLocationGroups,
   type DataLocationRunFormat,
 } from "~/lib/data-location/data-locations";
-
 import { DataLocationBadge } from "./DataLocationBadge";
 
-export const DataLocationOverview = ({ format }: { format?: DataLocationRunFormat }) => {
+export const DataLocationOverview = ({
+  format,
+}: {
+  format?: DataLocationRunFormat | undefined;
+}) => {
   const groups = listDataLocationGroups(format);
   return (
     <div className="flex flex-col gap-5">

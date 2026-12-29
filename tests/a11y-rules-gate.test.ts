@@ -33,29 +33,29 @@ type LedgerSample = {
 
 /** 夹具 JSON 先过守卫再读：两个数组在场、条目是对象、四个字符串字段齐全。 */
 function isLedgerSample(v: unknown): v is LedgerSample {
-  if (!isPlainRecord(v) || typeof v.why !== "string") {
+  if (!isPlainRecord(v) || typeof v["why"] !== "string") {
     return false;
   }
-  const dialect = v.dialect;
-  const exemptions = v.inlineExemptions;
+  const dialect = v["dialect"];
+  const exemptions = v["inlineExemptions"];
   return (
     isUnknownArray(dialect) &&
     dialect.every(
       (d) =>
         isPlainRecord(d) &&
-        typeof d.decision === "string" &&
-        typeof d.keeper === "string" &&
-        typeof d.rule === "string" &&
-        typeof d.why === "string",
+        typeof d["decision"] === "string" &&
+        typeof d["keeper"] === "string" &&
+        typeof d["rule"] === "string" &&
+        typeof d["why"] === "string",
     ) &&
     isUnknownArray(exemptions) &&
     exemptions.every(
       (e) =>
         isPlainRecord(e) &&
-        typeof e.file === "string" &&
-        typeof e.keeper === "string" &&
-        typeof e.rule === "string" &&
-        typeof e.why === "string",
+        typeof e["file"] === "string" &&
+        typeof e["keeper"] === "string" &&
+        typeof e["rule"] === "string" &&
+        typeof e["why"] === "string",
     )
   );
 }
@@ -103,8 +103,8 @@ async function runWithLedger(ledger: Ledger, args: Array<string> = []) {
          `stdout` / `stderr` 非串按空 —— 与原来「可选字段」的口径一致。 */
       const err = isPlainRecord(error) ? error : {};
       return {
-        ok: (typeof err.code === "number" ? err.code : 1) === 0,
-        output: `${typeof err.stdout === "string" ? err.stdout : ""}${typeof err.stderr === "string" ? err.stderr : ""}`,
+        ok: (typeof err["code"] === "number" ? err["code"] : 1) === 0,
+        output: `${typeof err["stdout"] === "string" ? err["stdout"] : ""}${typeof err["stderr"] === "string" ? err["stderr"] : ""}`,
       };
     },
   );
@@ -289,8 +289,8 @@ test("⑩ `--ledger` 缺路径 → 退 2（不许静默退回真台账）", asyn
       /* 同上面那处：按字段收窄，非数字 / 非串的取值退到「失败 + 空输出」。 */
       const err = isPlainRecord(error) ? error : {};
       return {
-        code: typeof err.code === "number" ? err.code : 1,
-        output: `${typeof err.stdout === "string" ? err.stdout : ""}${typeof err.stderr === "string" ? err.stderr : ""}`,
+        code: typeof err["code"] === "number" ? err["code"] : 1,
+        output: `${typeof err["stdout"] === "string" ? err["stdout"] : ""}${typeof err["stderr"] === "string" ? err["stderr"] : ""}`,
       };
     },
   );

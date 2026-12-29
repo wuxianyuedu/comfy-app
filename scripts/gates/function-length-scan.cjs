@@ -263,7 +263,7 @@ function collectHeads(codeLines) {
       if (!brace) {
         continue;
       }
-      push({ decl: i, body: brace.line, name: m.groups?.name ?? null });
+      push({ decl: i, body: brace.line, name: m.groups?.["name"] ?? null });
       namedEnd = brace.line;
       break;
     }

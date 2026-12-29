@@ -63,7 +63,7 @@ function gaSn(run) {
   if (!isRecord(run)) {
     return "";
   }
-  const id = run.id ?? run.databaseId ?? run.node_id;
+  const id = run["id"] ?? run["databaseId"] ?? run["node_id"];
   return id === undefined || id === null ? "" : String(id);
 }
 
@@ -316,7 +316,7 @@ async function readGaPages(input) {
       failure: "取不到 GA daily.yml 构建列表（响应不是 JSON）",
     };
   }
-  const rawBatch = isRecord(json) ? json.workflow_runs : null;
+  const rawBatch = isRecord(json) ? json["workflow_runs"] : null;
   const batch = Array.isArray(rawBatch) ? rawBatch : null;
   if (batch === null) {
     return {

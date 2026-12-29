@@ -45,23 +45,23 @@ function rawFixture() {
 
 /** 从增强结果里按数字 id 取 RAW 节点（类型守卫收窄，不用断言）。 */
 function rawNodeOf(graph: unknown, id: number): Record<string, unknown> | undefined {
-  if (!isRecord(graph) || !Array.isArray(graph.nodes)) {
+  if (!isRecord(graph) || !Array.isArray(graph["nodes"])) {
     return undefined;
   }
-  const nodes: Array<unknown> = graph.nodes;
-  const found = nodes.find((node) => isRecord(node) && node.id === id);
+  const nodes: Array<unknown> = graph["nodes"];
+  const found = nodes.find((node) => isRecord(node) && node["id"] === id);
   return isRecord(found) ? found : undefined;
 }
 
 /** RAW 图的 links 数组（无则空）。 */
 function rawLinks(graph: unknown): Array<unknown> {
-  return isRecord(graph) && Array.isArray(graph.links) ? graph.links : [];
+  return isRecord(graph) && Array.isArray(graph["links"]) ? graph["links"] : [];
 }
 
 /** RAW 节点的 inputs 数组（无则空），逐项收窄成记录。 */
 function rawInputsOf(node: Record<string, unknown> | undefined): Array<Record<string, unknown>> {
-  return Array.isArray(node?.inputs)
-    ? node.inputs.filter((row): row is Record<string, unknown> => isRecord(row))
+  return Array.isArray(node?.["inputs"])
+    ? node["inputs"].filter((row): row is Record<string, unknown> => isRecord(row))
     : [];
 }
 
@@ -76,7 +76,7 @@ function apiNodeOf(graph: unknown, id: string): Record<string, unknown> | undefi
 
 /** API 节点的 inputs map（无则空）。 */
 function apiInputsOf(node: Record<string, unknown> | undefined): Record<string, unknown> {
-  const inputs = node?.inputs;
+  const inputs = node?.["inputs"];
   return isRecord(inputs) ? inputs : {};
 }
 
@@ -91,11 +91,11 @@ describe("augmentReferenceImageLoadersRaw", () => {
     expect(result.overrides).toEqual([{ nodeId: "70", name: "image", value: "ref-2.png" }]);
 
     const loader = rawNodeOf(result.graph, 70);
-    expect(loader?.type).toBe("LoadImage");
-    expect(loader?.widgets_values).toEqual(["ref-2.png", "image"]);
+    expect(loader?.["type"]).toBe("LoadImage");
+    expect(loader?.["widgets_values"]).toEqual(["ref-2.png", "image"]);
 
     const targetInputs = rawInputsOf(rawNodeOf(result.graph, 69));
-    expect(targetInputs[1]?.link).toBe(103);
+    expect(targetInputs[1]?.["link"]).toBe(103);
 
     expect(rawLinks(result.graph)).toContainEqual([103, 70, 0, 69, 1, "IMAGE"]);
   });
@@ -177,7 +177,7 @@ describe("augmentReferenceImageLoadersApi", () => {
 
     expect(result.added).toBe(1);
     expect(result.overrides).toEqual([{ nodeId: "70", name: "image", value: "ref-2.png" }]);
-    expect(apiNodeOf(result.graph, "70")?.class_type).toBe("LoadImage");
+    expect(apiNodeOf(result.graph, "70")?.["class_type"]).toBe("LoadImage");
     expect(apiInputsOf(apiNodeOf(result.graph, "70"))).toEqual({
       image: "ref-2.png",
       upload: "image",

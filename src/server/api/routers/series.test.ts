@@ -373,7 +373,7 @@ describe("production ↔ 系列库 双向同步（提升 / 注入）", () => {
       .from(schema.production)
       .where(eq(schema.production.id, "p3"));
     const chars = Array.isArray(prodRow?.characters) ? prodRow.characters : [];
-    const names = chars.filter(isPlainRecord).map((c) => c.name);
+    const names = chars.filter(isPlainRecord).map((c) => c["name"]);
     expect(names).toContain("新角");
     expect(names).toContain("已有");
   });
@@ -573,7 +573,7 @@ describe("FR-SR-04 整季生成进度与批量提交", () => {
     expect(t2?.prompt).toBe("清晨的码头，薄雾");
     const inputsOf = (task: schema.Task | undefined): Array<Record<string, unknown>> => {
       const params = isPlainRecord(task?.params) ? task.params : {};
-      const inputs = params.workflowInputs;
+      const inputs = params["workflowInputs"];
       if (!Array.isArray(inputs)) {
         return [];
       }
@@ -586,7 +586,7 @@ describe("FR-SR-04 整季生成进度与批量提交", () => {
     expect(inputs1).toContainEqual({ nodeId: "7", name: "text", value: "低质量" });
     expect(inputs2).toContainEqual({ nodeId: "6", name: "text", value: "清晨的码头，薄雾" });
     /* 负向为空的镜不下发 negative 口（与工坊单镜同一口径）。 */
-    expect(inputs2.some((i) => i.nodeId === "7")).toBe(false);
+    expect(inputs2.some((i) => i["nodeId"] === "7")).toBe(false);
     /* 不同镜头的注入内容彼此不同 —— 幂等与进度正常不能掩盖「内容全错」。 */
     expect(inputs1).not.toEqual(inputs2);
   });

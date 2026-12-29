@@ -196,10 +196,10 @@ export function normalizeRenderNodeCapabilities(raw: unknown): RenderNodeCapabil
     return { gpuCount: 1, maxConcurrency: 1, models: [], vramMb: 0 };
   }
   return {
-    gpuCount: Math.max(1, finiteNonNegativeInt(rec.gpuCount, 1)),
-    maxConcurrency: Math.max(1, finiteNonNegativeInt(rec.maxConcurrency, 1)),
-    models: readStringArray(rec.models),
-    vramMb: finiteNonNegativeInt(rec.vramMb, 0),
+    gpuCount: Math.max(1, finiteNonNegativeInt(rec["gpuCount"], 1)),
+    maxConcurrency: Math.max(1, finiteNonNegativeInt(rec["maxConcurrency"], 1)),
+    models: readStringArray(rec["models"]),
+    vramMb: finiteNonNegativeInt(rec["vramMb"], 0),
   };
 }
 
@@ -209,9 +209,9 @@ export function normalizeRenderNodeRates(raw: unknown): RenderNodeRates {
   if (!rec) {
     return {};
   }
-  const api = finitePositive(rec.apiCallsPerGeneration);
-  const image = finitePositive(rec.gpuSecondsPerImage);
-  const video = finitePositive(rec.gpuSecondsPerVideo);
+  const api = finitePositive(rec["apiCallsPerGeneration"]);
+  const image = finitePositive(rec["gpuSecondsPerImage"]);
+  const video = finitePositive(rec["gpuSecondsPerVideo"]);
   return {
     ...(api === undefined ? {} : { apiCallsPerGeneration: api }),
     ...(image === undefined ? {} : { gpuSecondsPerImage: image }),
@@ -254,12 +254,12 @@ function readTimeWindows(raw: unknown): Array<FarmTimeWindowQuota> | undefined {
     if (rec === null) {
       continue;
     }
-    const start = typeof rec.start === "string" ? rec.start : "";
-    const end = typeof rec.end === "string" ? rec.end : "";
+    const start = typeof rec["start"] === "string" ? rec["start"] : "";
+    const end = typeof rec["end"] === "string" ? rec["end"] : "";
     if (!HHMM_RE.test(start) || !HHMM_RE.test(end)) {
       continue;
     }
-    const maxActive = finitePositive(rec.maxActive);
+    const maxActive = finitePositive(rec["maxActive"]);
     windows.push({
       end,
       ...(maxActive === undefined ? {} : { maxActive: Math.floor(maxActive) }),
@@ -275,10 +275,10 @@ export function normalizeFarmQuotaPolicy(raw: unknown): FarmQuotaPolicy {
   if (!rec) {
     return {};
   }
-  const total = finitePositive(rec.maxActiveTotal);
-  const byProject = readPositiveRecord(rec.maxActiveByProject);
-  const byUser = readPositiveRecord(rec.maxActiveByUser);
-  const timeWindows = readTimeWindows(rec.timeWindows);
+  const total = finitePositive(rec["maxActiveTotal"]);
+  const byProject = readPositiveRecord(rec["maxActiveByProject"]);
+  const byUser = readPositiveRecord(rec["maxActiveByUser"]);
+  const timeWindows = readTimeWindows(rec["timeWindows"]);
   return {
     ...(total === undefined ? {} : { maxActiveTotal: Math.floor(total) }),
     ...(byProject === undefined ? {} : { maxActiveByProject: byProject }),

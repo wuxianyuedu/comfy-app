@@ -53,7 +53,7 @@ describe("apiErrorBody", () => {
     const body = apiErrorBody(new Error("boom"), "失败", {
       [RESPONSE_ERROR_KEY]: "不该出现",
     });
-    expect(body.error).toBe("boom");
+    expect(body["error"]).toBe("boom");
   });
 });
 

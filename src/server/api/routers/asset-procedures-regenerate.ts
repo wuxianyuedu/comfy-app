@@ -68,7 +68,7 @@ type TaskRow = NonNullable<Awaited<ReturnType<typeof taskRepository.findByIdForU
 type AssetRow = NonNullable<Awaited<ReturnType<typeof assetRepository.findOwned>>>;
 
 function workflowIdOf(params: Record<string, unknown>): string | null {
-  const raw = params.workflow;
+  const raw = params["workflow"];
   return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
 }
 

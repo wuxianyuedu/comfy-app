@@ -92,7 +92,7 @@ export function readManifestSummary() {
     }
     const m = parsed;
     const pkgs: Array<ManifestPackageSummary> = [];
-    const pmap: Record<string, unknown> = isPlainRecord(m.packages) ? m.packages : {};
+    const pmap: Record<string, unknown> = isPlainRecord(m["packages"]) ? m["packages"] : {};
     for (const [name, info] of Object.entries(pmap)) {
       const fields: Record<string, unknown> | undefined = isPlainRecord(info) ? info : undefined;
       pkgs.push({
@@ -109,7 +109,7 @@ export function readManifestSummary() {
       });
     }
     const sources: Array<string> = jsonField<Array<string>>(m, "sources", [], isStringArray);
-    const nodes: unknown = m.nodes ?? null;
+    const nodes: unknown = m["nodes"] ?? null;
     const summary = {
       generatedAt: jsonField<string | null>(m, "generatedAt", null, isStringOrNull),
       totalNodes: isPlainRecord(nodes) ? Object.keys(nodes).length : 0,

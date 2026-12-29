@@ -59,8 +59,8 @@ const MODE_OVERRIDE_FIELD = /^modeOverrides\.(?<mode>[^.]+)\.(?<field>.+)$/;
 function fieldLabelOf(field: string): string {
   const override = MODE_OVERRIDE_FIELD.exec(field);
   if (override?.groups !== undefined) {
-    const code = override.groups.mode ?? "";
-    const name = override.groups.field ?? "";
+    const code = override.groups["mode"] ?? "";
+    const name = override.groups["field"] ?? "";
     const inner = IO_FIELD_LABELS[name] ?? name;
     return `${modeLabel(code)} · ${inner}`;
   }

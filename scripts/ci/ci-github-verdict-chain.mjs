@@ -126,7 +126,7 @@ export function dispatchBranchFilter(text) {
     if (!inBranches) {
       const head = line.match(/^\s*branches:\s*(?<inline>.*)$/u);
       if (head) {
-        const inline = (head.groups?.inline ?? "").trim();
+        const inline = (head.groups?.["inline"] ?? "").trim();
         if (inline.startsWith("[") && inline.endsWith("]")) {
           branches.push(...inlineBranchNames(inline));
           inBranches = true;
@@ -144,7 +144,7 @@ export function dispatchBranchFilter(text) {
     }
     const item = line.match(/^\s*-\s*(?<branch>.+)$/u);
     if (item) {
-      const branch = (item.groups?.branch ?? "").trim().replaceAll(/^["']|["']$/gu, "");
+      const branch = (item.groups?.["branch"] ?? "").trim().replaceAll(/^["']|["']$/gu, "");
       if (branch !== "") {
         branches.push(branch);
       }
@@ -218,7 +218,7 @@ export async function probeDispatchChain(readJson, ctx) {
   if (repoRead.ok) {
     out.repo = "ok";
     const body = isRecord(repoRead.body) ? repoRead.body : undefined;
-    out.defaultBranch = String(body?.default_branch ?? "");
+    out.defaultBranch = String(body?.["default_branch"] ?? "");
     notes.push(`仓库身份：${ctx.repo} 可查（默认分支 ${out.defaultBranch || "?"}）`);
   } else {
     notes.push(`仓库身份：${ctx.repo} → 读不到（上层 HTTP / egress），按未知处理`);
@@ -227,10 +227,10 @@ export async function probeDispatchChain(readJson, ctx) {
   const wfRead = await readJson(workflowsUrl(ctx.repo), "workflow 清单");
   if (wfRead.ok) {
     const body = isRecord(wfRead.body) ? wfRead.body : undefined;
-    const list = Array.isArray(body?.workflows) ? body.workflows : [];
+    const list = Array.isArray(body?.["workflows"]) ? body["workflows"] : [];
     const found = list.find((item) => {
       const wf = isRecord(item) ? item : undefined;
-      return String(wf?.path ?? "").endsWith("/pr-gate.yml");
+      return String(wf?.["path"] ?? "").endsWith("/pr-gate.yml");
     });
     if (found === undefined) {
       out.workflow = "missing";
@@ -238,8 +238,8 @@ export async function probeDispatchChain(readJson, ctx) {
       notes.push(`workflow 清单：没有 ${out.workflowPath}`);
     } else {
       const wf = isRecord(found) ? found : undefined;
-      out.workflowPath = String(wf?.path ?? out.workflowPath);
-      out.workflowState = String(wf?.state ?? "");
+      out.workflowPath = String(wf?.["path"] ?? out.workflowPath);
+      out.workflowState = String(wf?.["state"] ?? "");
       if (out.workflowState === "active") {
         out.workflow = "ok";
         notes.push(`workflow 清单：${out.workflowPath} state=active`);
@@ -263,7 +263,7 @@ export async function probeDispatchChain(readJson, ctx) {
     const fileStatus = fileRead.status ?? 0;
     if (fileRead.ok) {
       const body = isRecord(fileRead.body) ? fileRead.body : undefined;
-      const raw = String(body?.content ?? "");
+      const raw = String(body?.["content"] ?? "");
       const text = raw === "" ? "" : Buffer.from(raw, "base64").toString("utf8");
       if (/\brepository_dispatch\b/u.test(text)) {
         out.event = "ok";

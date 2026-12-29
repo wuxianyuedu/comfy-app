@@ -147,7 +147,7 @@ describe("task.detail 的 images ↔ 客户端镜像", () => {
     const task = throughJsonWire<Record<string, unknown>>(
       await createCaller(makeCtx()).detail({ id: TASK_ID }),
     );
-    expect(Array.isArray(task.images)).toBe(true);
+    expect(Array.isArray(task["images"])).toBe(true);
     /* `taskId` 是关系那一侧才有的列（JSON 列里不会平白多出一个外键）。 */
     expect(rows[0]).toHaveProperty("taskId", TASK_ID);
   });

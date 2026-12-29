@@ -59,7 +59,7 @@ function fakeRepo(overrides: Record<string, unknown> = {}) {
 }
 
 function isOpenWebSocket(v: unknown): v is WebSocket {
-  return isRecord(v) && v.readyState === WebSocket.OPEN;
+  return isRecord(v) && v["readyState"] === WebSocket.OPEN;
 }
 
 function openWs() {

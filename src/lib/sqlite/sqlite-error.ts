@@ -55,7 +55,7 @@ function errcodeOf(value: unknown): number | null {
   if (!isRecord(value)) {
     return null;
   }
-  const raw = value.errcode;
+  const raw = value["errcode"];
   return typeof raw === "number" ? raw : null;
 }
 

@@ -94,10 +94,10 @@ describe("rawJson extra.linearData round-trip（App Mode 引脚选择随 RAW 原
 
   it("create：extra.linearData 随 RAW 原件逐字落库", async () => {
     const res = await createCaller(makeCtx()).create({ raw: RAW_WF_WITH_EXTRA });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === res.id);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === res.id);
     expect(row).toBeDefined();
     /* 用匹配器直接读 unknown，不靠不安全断言把 rawJson 收窄。 */
-    expect(row?.rawJson).toMatchObject({ extra: { linearData: LINEAR_DATA } });
+    expect(row?.["rawJson"]).toMatchObject({ extra: { linearData: LINEAR_DATA } });
   });
 
   it("update（positions 合并路径重建 rawJson）：extra.linearData 不被写丢", async () => {
@@ -107,10 +107,10 @@ describe("rawJson extra.linearData round-trip（App Mode 引脚选择随 RAW 原
       name: "改名不改图",
       positions: { "1": [100, 200] },
     });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === created.id);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === created.id);
     /* 用匹配器直接读 unknown，不靠不安全断言把 rawJson 收窄。 */
-    expect(row?.rawJson).toMatchObject({ extra: { linearData: LINEAR_DATA } });
-    expect(row?.name).toBe("改名不改图");
+    expect(row?.["rawJson"]).toMatchObject({ extra: { linearData: LINEAR_DATA } });
+    expect(row?.["name"]).toBe("改名不改图");
   });
 
   it("update（显式 rawJson）：新原件里的 extra.linearData 原样保留", async () => {
@@ -121,7 +121,7 @@ describe("rawJson extra.linearData round-trip（App Mode 引脚选择随 RAW 原
       extra: { linearData: { inputs: [["7:1", "image"]], outputs: ["9", "10"] } },
     };
     await createCaller(makeCtx()).update({ id: created.id, rawJson: nextRaw });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === created.id);
-    expect(row?.rawJson).toEqual(nextRaw);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === created.id);
+    expect(row?.["rawJson"]).toEqual(nextRaw);
   });
 });

@@ -98,7 +98,7 @@ describe("两块卷逐项比", () => {
       makeTarget({ bigWriteMbps: 2000 }),
       makeTarget({ label: "参考卷", bigWriteMbps: 1000 }),
     );
-    expect(compare.ratios.bigWrite).toBe(2);
+    expect(compare.ratios["bigWrite"]).toBe(2);
   });
 
   it("开发卷四项都不慢 → 判为更快", () => {
@@ -120,7 +120,7 @@ describe("两块卷逐项比", () => {
 
   it("参考卷那一项读数为 0 → 不比那一项（不拿 0 当分母）", () => {
     const compare = compareTargets(makeTarget(), makeTarget({ label: "参考卷", bigWriteMbps: 0 }));
-    expect(compare.ratios.bigWrite).toBeNull();
+    expect(compare.ratios["bigWrite"]).toBeNull();
   });
 });
 

@@ -32,10 +32,8 @@
  * 「为什么 + 能做什么」。写入侧（`.mjs` 与 Rust）与本模块共享**同一组字段名
  * 与同一组成因取值**，漂开即「记录写进去了、界面读不懂」。
  */
-
 import { isRecord } from "~/lib/is-record";
 import { tryParseJsonUnknown } from "~/lib/core/json-parse";
-
 /** 应用服务结束的成因（写入侧与本模块共用的取值，不许各写一套）。 */
 export type AppServiceExitKind =
   /** 服务自己退出（编译失败 / 端口被占 / pnpm 异常）。 */
@@ -87,20 +85,20 @@ export function parseAppServiceExitRecord(raw: unknown): AppServiceExitRecord | 
     return null;
   }
   const o = raw;
-  if (typeof o.at !== "string" || o.at === "") {
+  if (typeof o["at"] !== "string" || o["at"] === "") {
     return null;
   }
-  if (typeof o.reason !== "string") {
+  if (typeof o["reason"] !== "string") {
     return null;
   }
   return {
-    at: o.at,
-    kind: asExitKind(o.kind),
-    code: typeof o.code === "number" ? o.code : null,
-    signal: typeof o.signal === "string" && o.signal ? o.signal : null,
-    reason: o.reason,
-    port: typeof o.port === "number" ? o.port : null,
-    runId: typeof o.runId === "string" && o.runId ? o.runId : null,
+    at: o["at"],
+    kind: asExitKind(o["kind"]),
+    code: typeof o["code"] === "number" ? o["code"] : null,
+    signal: typeof o["signal"] === "string" && o["signal"] ? o["signal"] : null,
+    reason: o["reason"],
+    port: typeof o["port"] === "number" ? o["port"] : null,
+    runId: typeof o["runId"] === "string" && o["runId"] ? o["runId"] : null,
   };
 }
 
@@ -202,26 +200,26 @@ export function parseSidecarRestartExhaustedNotice(
   }
   const o = payload;
   if (
-    typeof o.attempts !== "number" ||
-    typeof o.reason !== "string" ||
-    o.reason === "" ||
-    typeof o.totalBackoffMs !== "number"
+    typeof o["attempts"] !== "number" ||
+    typeof o["reason"] !== "string" ||
+    o["reason"] === "" ||
+    typeof o["totalBackoffMs"] !== "number"
   ) {
     return null;
   }
   return {
-    attempts: o.attempts,
+    attempts: o["attempts"],
     exitRecord:
-      typeof o.exitRecord === "string" && o.exitRecord !== ""
-        ? o.exitRecord
+      typeof o["exitRecord"] === "string" && o["exitRecord"] !== ""
+        ? o["exitRecord"]
         : "run/app-service-exit.json",
-    lastExitCode: typeof o.lastExitCode === "number" ? o.lastExitCode : null,
-    reason: o.reason,
+    lastExitCode: typeof o["lastExitCode"] === "number" ? o["lastExitCode"] : null,
+    reason: o["reason"],
     shellLog:
-      typeof o.shellLog === "string" && o.shellLog !== ""
-        ? o.shellLog
+      typeof o["shellLog"] === "string" && o["shellLog"] !== ""
+        ? o["shellLog"]
         : "log/current/shell/shell.log",
-    totalBackoffMs: o.totalBackoffMs,
+    totalBackoffMs: o["totalBackoffMs"],
   };
 }
 
@@ -493,9 +491,11 @@ export async function fetchAppServiceExit(): Promise<AppServiceExitProbe> {
       return empty;
     }
     return {
-      record: parseAppServiceExitRecord(data.record),
+      record: parseAppServiceExitRecord(data["record"]),
       currentRunId:
-        typeof data.currentRunId === "string" && data.currentRunId ? data.currentRunId : null,
+        typeof data["currentRunId"] === "string" && data["currentRunId"]
+          ? data["currentRunId"]
+          : null,
     };
   } catch {
     return empty;

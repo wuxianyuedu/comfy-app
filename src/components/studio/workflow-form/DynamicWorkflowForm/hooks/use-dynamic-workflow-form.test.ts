@@ -71,13 +71,13 @@ function pickPickerFile(file: File) {
  *  `currentTarget` / `clientY`。先按这些成员做运行时校验，再收窄成
  *  `DragEvent<HTMLDivElement>`（不做整块形状的一次性断言）。 */
 function isDragEvent(value: unknown): value is DragEvent<HTMLDivElement> {
-  if (!isRecord(value) || !isRecord(value.dataTransfer)) {
+  if (!isRecord(value) || !isRecord(value["dataTransfer"])) {
     return false;
   }
-  if (value.preventDefault !== undefined && typeof value.preventDefault !== "function") {
+  if (value["preventDefault"] !== undefined && typeof value["preventDefault"] !== "function") {
     return false;
   }
-  if (value.clientY !== undefined && typeof value.clientY !== "number") {
+  if (value["clientY"] !== undefined && typeof value["clientY"] !== "number") {
     return false;
   }
   const { target, currentTarget } = value;

@@ -78,7 +78,7 @@ export function readCustomNodesManifest(root: string = process.cwd()): CustomNod
       stamp: customNodesManifestStamp(root),
     };
   } catch (error) {
-    const code = isRecord(error) && typeof error.code === "string" ? error.code : undefined;
+    const code = isRecord(error) && typeof error["code"] === "string" ? error["code"] : undefined;
     if (code === "ENOENT") {
       return { kind: "missing" };
     }

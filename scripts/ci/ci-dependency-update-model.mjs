@@ -86,11 +86,11 @@ export function beijingDate(now = new Date()) {
  * @returns {"dev" | "prod"}
  */
 export function depKindOf(row) {
-  const dependents = asRecord(row)?.dependents;
+  const dependents = asRecord(row)?.["dependents"];
   if (!Array.isArray(dependents)) {
     return "prod";
   }
-  const types = dependents.map((entry) => String(asRecord(entry)?.type ?? ""));
+  const types = dependents.map((entry) => String(asRecord(entry)?.["type"] ?? ""));
   return types.includes("devDependencies") && !types.includes("dependencies") ? "dev" : "prod";
 }
 
@@ -112,8 +112,8 @@ export function npmCandidates(raw) {
   const out = [];
   for (const [name, row] of Object.entries(raw)) {
     const record = asRecord(row);
-    const current = String(record?.current ?? "").trim();
-    const target = String(record?.latest ?? "").trim();
+    const current = String(record?.["current"] ?? "").trim();
+    const target = String(record?.["latest"] ?? "").trim();
     if (current === "" || target === "" || current === target) {
       continue;
     }
@@ -133,7 +133,7 @@ export function npmCandidates(raw) {
 export function majorOf(version) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /(?<major>\d+)(?:\.\d+)?(?:\.[\d\w.-]+)?/.exec(String(version ?? ""));
-  return m?.groups?.major ?? "";
+  return m?.groups?.["major"] ?? "";
 }
 
 /**

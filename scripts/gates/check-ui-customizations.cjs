@@ -117,7 +117,7 @@ function parseLedger(markdown) {
   for (const line of section) {
     const m = LEDGER_ROW_RE.exec(line.trim());
     if (m) {
-      names.add((m.groups?.name ?? "").trim());
+      names.add((m.groups?.["name"] ?? "").trim());
     }
   }
   return names;

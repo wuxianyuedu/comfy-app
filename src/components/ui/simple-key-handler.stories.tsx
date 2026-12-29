@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { isRecord } from "~/lib/is-record";
 
@@ -37,9 +36,10 @@ function demoPropsFromArgs(value: unknown): SimpleKeyHandlerProps {
     return { keys: [] };
   }
   return {
-    keys: isStringArray(value.keys) ? value.keys : [],
-    ignoreRepeat: typeof value.ignoreRepeat === "boolean" ? value.ignoreRepeat : undefined,
-    preventDefault: typeof value.preventDefault === "boolean" ? value.preventDefault : undefined,
+    keys: isStringArray(value["keys"]) ? value["keys"] : [],
+    ignoreRepeat: typeof value["ignoreRepeat"] === "boolean" ? value["ignoreRepeat"] : undefined,
+    preventDefault:
+      typeof value["preventDefault"] === "boolean" ? value["preventDefault"] : undefined,
   };
 }
 

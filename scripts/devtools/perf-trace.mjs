@@ -387,7 +387,7 @@ export async function captureTrace(input) {
     await sleep(input.settleMs);
     const summary = await collectSummary(page);
     if (input.gc) {
-      summary.memory = await collectGcMemory(page);
+      summary["memory"] = await collectGcMemory(page);
     }
     await browser.stopTracing();
     fs.mkdirSync(path.dirname(input.out), { recursive: true });

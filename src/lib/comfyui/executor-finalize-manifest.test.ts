@@ -88,8 +88,8 @@ describe("writeSuccessManifest", () => {
         runtime: { seed: 123, steps: 20 },
       },
     });
-    const time = manifest.time;
-    const createdAt = isRecord(time) ? time.createdAt : null;
+    const time = manifest["time"];
+    const createdAt = isRecord(time) ? time["createdAt"] : null;
     expect(typeof createdAt).toBe("string");
     expect(createdAt).toMatch(/\+08:00$/);
     expect(readJson(path.join(dir, "workflow.json"))).toEqual(executedWorkflow);
@@ -125,8 +125,8 @@ describe("writeSuccessManifest", () => {
       },
       workflow: { id: "wf-1", name: null, modes: [], defaultMode: null },
     });
-    const time = manifest.time;
-    expect(isRecord(time) ? time.createdAt : undefined).toBeNull();
+    const time = manifest["time"];
+    expect(isRecord(time) ? time["createdAt"] : undefined).toBeNull();
     expect(fs.existsSync(path.join(dir, "workflow.json"))).toBe(false);
   });
 
