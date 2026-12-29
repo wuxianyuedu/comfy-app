@@ -67,6 +67,7 @@ export const WorkflowLibraryDetailIoPane = ({
               }}
               onPatchWorkflowIO={patchWorkflowIO}
               storedIO={storedIO}
+              workflowId={workflowId}
               workflowIO={workflowIO}
             />
           </React.Suspense>
