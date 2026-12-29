@@ -7,12 +7,9 @@
  * 「未实现」与「没量到」在这里严格分开：没有人脸 / 道具 / 画风评测器就显式声明
  * 未实现；有评测器（色板直方图）但图未生成 / 解码失败则记没量到并附原因。
  */
-import "server-only";
-
-import { decodePng } from "~/lib/character/quality-check";
 import { logger } from "~/lib/core/logger";
-import { errorMessage } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
+import { decodePng } from "~/lib/media/png-decode";
 import {
   promptLintIssues,
   promptLintRulesOf,
@@ -38,13 +35,13 @@ import {
   firstHexOf,
   UNIMPLEMENTED_BIBLE_ANCHORS,
 } from "~/lib/workshop/consistency-measure";
-import { resolveMediaBytes } from "~/lib/workshop/media-source.server";
 import type { QcQueue } from "~/lib/workshop/qc-report";
 
+import { loadConsistencyBytes, type ConsistencyMediaOutcome } from "./consistency-media";
 import * as orchestrator from "./orchestrator";
 import { readProductionContent } from "./production-bridge";
 
-export type MediaBytesOutcome = { bytes: Uint8Array; ok: true } | { ok: false; reason: string };
+export type MediaBytesOutcome = ConsistencyMediaOutcome;
 
 export type ConsistencySource = {
   characters: ReadonlyArray<unknown>;
@@ -210,14 +207,11 @@ export async function measureConsistency(
 
 /** 生产侧媒体字节读取：失败留可读原因并记日志，不让一张坏图炸掉整集读数。 */
 async function loadMediaBytes(src: string): Promise<MediaBytesOutcome> {
-  try {
-    const resolved = await resolveMediaBytes(src, "");
-    return { bytes: resolved.buffer, ok: true };
-  } catch (error_: unknown) {
-    const reason = errorMessage(error_, "读取镜头图失败");
-    logger.warn(`一致性读数${reason}：${src.slice(0, 120)}`);
-    return { ok: false, reason };
+  const outcome = await loadConsistencyBytes(src);
+  if (!outcome.ok) {
+    logger.warn(`一致性读数${outcome.reason}：${src.slice(0, 120)}`);
   }
+  return outcome;
 }
 
 /** 按项目读生产内容算一致性；项目不存在抛可行动错误。 */
