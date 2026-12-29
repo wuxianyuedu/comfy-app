@@ -3175,7 +3175,12 @@
   长片批量工具不再产生每镜两次以上的工具往返。
 - 行为与验收：① 六阶段工具齐备（`workshop_generate_image` / `workshop_submit_video`
   支持 `shotIds` 批量与 `only: "missing" | "stale"` 过滤，`workshop_poll_task` /
-  `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`）；
+  `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`；
+  视频提交回包 `taskId` 为成片 id 并带 `pollWith: "workshop_poll_video"`，
+  `workshop_poll_task` / `workshop_get_task_status` / `workshop_cancel_task` 都能按该 id
+  查询 / 取消（不再误报「任务不存在」）；`workshop_poll_video` 支持 `waitSeconds`（0–60）
+  有界等待，`poll_task` / `poll_video` 超时回 `pending: true`、当前进度与 `nextPollSeconds`
+  建议间隔（不是失败，可继续等）；
   ② 自主成片起 / 管：`workshop_start_run` 薄封装应用内 `run.start`（与界面 / CLI / tRPC
   同一份 run），入参覆盖 `approvalMode` / 图与视频工作流 / `skillSlug` / 视觉圣经 / 负向词 /
   画幅 / 帧率 / TTS / 预算等，默认立即返回 `runId`（兼 `handle`）与当前 run，不阻塞；
