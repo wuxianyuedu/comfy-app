@@ -16,7 +16,7 @@ const withInputs = (draft: ModeContract, extra: Partial<ModeContract>): ModeCont
   ...extra,
 });
 
-describe("契约表单预览（#5748）", () => {
+describe("契约表单预览", () => {
   it("自定义数字口出现数字控件与作者填的名称", () => {
     const draft = withInputs(derivedModeContract("T2I"), {
       inputs: ["prompt", "custom-number-1"],
@@ -87,5 +87,28 @@ describe("契约表单预览（#5748）", () => {
     expect(screen.getByText("写实")).toBeTruthy();
     expect(screen.getByText("水彩")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "风格" })).toBeNull();
+  });
+});
+
+describe("预览只读与示例标注", () => {
+  it("枚举选项明确禁用，输入控件只读", () => {
+    const draft = withInputs(derivedModeContract("T2I"), {
+      inputs: ["prompt", "custom-text-1"],
+      customInputs: [
+        { config: { options: ["写实", "水彩"] }, id: "custom-text-1", kind: "text", label: "风格" },
+      ],
+    });
+    render(<ContractFormPreview draft={draft} />);
+    expect(screen.getByRole("button", { name: "写实" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "水彩" })).toBeDisabled();
+    const prompt = screen.getByLabelText("提示词");
+    expect(prompt.hasAttribute("readonly")).toBe(true);
+  });
+
+  it("尺寸示例标注示例值，并展示输入口顺序说明", () => {
+    render(<ContractFormPreview draft={derivedModeContract("T2I")} />);
+    expect(screen.getByText((text) => text.includes("示例值：16:9 / 1k"))).toBeTruthy();
+    expect(screen.getByText("第 1 项")).toBeTruthy();
+    expect(screen.getByText(/预览按契约的输入口顺序排列/)).toBeTruthy();
   });
 });

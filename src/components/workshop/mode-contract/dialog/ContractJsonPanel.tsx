@@ -6,6 +6,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { errorText } from "~/lib/error-message";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { FilePickerButton } from "~/components/ui/file-picker";
@@ -15,18 +16,32 @@ import { useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadJson } from "~/lib/browser-io";
 import { readFileAsText } from "~/lib/file-io";
 import { diffContracts, parseContractsWithDiagnostics } from "~/lib/workshop/mode-contract-io";
+import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
+type Candidate = {
+  contracts: Array<ModeContract>;
+  invalidJson: boolean;
+  rejected: ReturnType<typeof parseContractsWithDiagnostics>["rejected"];
+};
+
+const INVALID_JSON: Candidate = {
+  contracts: [],
+  invalidJson: true,
+  rejected: [],
+};
+
 /** 解析一份候选 JSON；不合法 / 空文本各自给读数（诊断面板与「确认导入」共用同一条）。 */
-function parseCandidate(text: string) {
+function parseCandidate(text: string): Candidate | null {
   if (text.trim() === "") {
     return null;
   }
   try {
-    return parseContractsWithDiagnostics(JSON.parse(text));
+    const parsed = parseContractsWithDiagnostics(JSON.parse(text));
+    return { ...parsed, invalidJson: false };
   } catch {
-    return { contracts: [], rejected: [{ index: -1, reason: "不是合法 JSON" }] };
+    return INVALID_JSON;
   }
 }
 
@@ -41,6 +56,11 @@ export const ContractJsonPanel = ({ controller }: { controller: ModeContractEdit
     },
   });
   const [raw, setRaw] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState<{
+    text: string;
+    tone: "error" | "ok";
+  } | null>(null);
   const json = useMemo(() => JSON.stringify(controller.stored, null, 2), [controller.stored]);
   /* 诊断与 diff 走**滞后档**：textarea 的值必须逐键即时（那是作者正在编辑的东西），
    * 而 `JSON.parse` + 全量 diff 只是派生读数。逐键重算时，粘贴或连打一大段 JSON 会把
@@ -51,9 +71,41 @@ export const ContractJsonPanel = ({ controller }: { controller: ModeContractEdit
   const diagnosticsStale = deferredRaw !== raw;
   const parsed = useMemo(() => parseCandidate(deferredRaw), [deferredRaw]);
   const diff = useMemo(
-    () => (parsed ? diffContracts(controller.stored, parsed.contracts) : null),
+    () =>
+      parsed && !parsed.invalidJson ? diffContracts(controller.stored, parsed.contracts) : null,
     [controller.stored, parsed],
   );
+  const updateRaw = (next: string) => {
+    setRaw(next);
+    setImportStatus(null);
+  };
+  const confirmImport = async () => {
+    /* ⚠️ 这里**不吃滞后档**：上面那些读数是过渡帧里的旧文本算出来的，
+     * 拿它去导入会把「上一帧的内容」当成作者刚打完的那一份。点击那一刻
+     * 按当前文本同步重算 —— 慢只慢这一下，而这是唯一必须准的一刻。 */
+    const fresh = parseCandidate(raw);
+    if (fresh === null || fresh.invalidJson || fresh.contracts.length === 0 || importing) {
+      return;
+    }
+    setImporting(true);
+    setImportStatus(null);
+    try {
+      await controller.importContracts(fresh.contracts);
+      setImportStatus({
+        tone: "ok",
+        text: `已导入 ${fresh.contracts.length} 个模式，已与现有注册表合并。`,
+      });
+      setRaw("");
+    } catch (error) {
+      /* catch-ignore: 导入失败转为面板可见错误状态，不再上抛 */
+      setImportStatus({
+        tone: "error",
+        text: errorText(error, "导入失败", "请稍后重试"),
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -81,7 +133,7 @@ export const ContractJsonPanel = ({ controller }: { controller: ModeContractEdit
           accept=".json,application/json"
           onPick={(file) => {
             void readFileAsText(file).then((text) => {
-              setRaw(text);
+              updateRaw(text);
             });
           }}
           size="sm"
@@ -94,19 +146,24 @@ export const ContractJsonPanel = ({ controller }: { controller: ModeContractEdit
       <Textarea
         aria-label="待导入的 JSON"
         onChange={(event) => {
-          setRaw(event.target.value);
+          updateRaw(event.target.value);
         }}
         placeholder="粘贴或选择一份契约 JSON"
         rows={4}
         value={raw}
       />
-      {parsed && (
+      {parsed?.invalidJson && (
+        <p className="text-danger-strong text-xs" role="alert">
+          不是合法 JSON，请检查整份文本（无法按条目定位）。
+        </p>
+      )}
+      {parsed && !parsed.invalidJson && (
         <div className="flex flex-col gap-1 text-xs">
           {parsed.rejected.length > 0 && (
             <ul className="text-danger-strong flex flex-col gap-0.5">
               {parsed.rejected.map((item) => (
                 <li key={`${item.index}-${item.reason}`}>
-                  第 {item.index + 1} 条：{item.reason}
+                  {item.index < 0 ? item.reason : `第 ${item.index + 1} 条：${item.reason}`}
                 </li>
               ))}
             </ul>
@@ -118,23 +175,30 @@ export const ContractJsonPanel = ({ controller }: { controller: ModeContractEdit
               {diagnosticsStale ? "（读数落后于输入框当前内容）" : ""}
             </p>
           )}
-          <Button
-            disabled={parsed.contracts.length === 0}
-            onClick={() => {
-              /* ⚠️ 这里**不吃滞后档**：上面那些读数是过渡帧里的旧文本算出来的，
-               * 拿它去导入会把「上一帧的内容」当成作者刚打完的那一份。点击那一刻
-               * 按当前文本同步重算 —— 慢只慢这一下，而这是唯一必须准的一刻。 */
-              const fresh = parseCandidate(raw);
-              if (fresh === null || fresh.contracts.length === 0) {
-                return;
-              }
-              void controller.importContracts(fresh.contracts);
-            }}
-            size="sm"
-          >
-            确认导入
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={parsed.contracts.length === 0 || importing}
+              onClick={() => {
+                void confirmImport();
+              }}
+              size="sm"
+            >
+              {importing ? "导入中…" : "确认导入"}
+            </Button>
+          </div>
         </div>
+      )}
+      {importStatus !== null && (
+        <p
+          className={
+            importStatus.tone === "ok"
+              ? "text-success-strong text-xs"
+              : "text-danger-strong text-xs"
+          }
+          role={importStatus.tone === "ok" ? "status" : "alert"}
+        >
+          {importStatus.text}
+        </p>
       )}
 
       <Disclosure
