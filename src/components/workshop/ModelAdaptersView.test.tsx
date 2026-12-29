@@ -371,6 +371,16 @@ describe("#5762 输入映射校验", () => {
     render(<ModelAdaptersView />);
     expect(screen.getAllByText(/该统一输入已映射/).length).toBeGreaterThan(0);
   });
+
+  it("输入映射删空时显示至少保留一条的错误并禁用保存", () => {
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText(/每个模式至少保留一条输入映射/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
 });
 
 describe("#5761 切模型未保存确认", () => {
