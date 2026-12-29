@@ -362,7 +362,7 @@ export type GateRepoOptions = {
    */
   copy?: Array<{ from: string; to: string }>;
   /** 脚本在工作区里的落点：`"scripts"`（默认为此）或 `"root"`。 */
-  dir?: "scripts" | "root";
+  dir?: "scripts" | "root" | undefined;
   /** 预先建好的空目录（被扫目录）。 */
   dirs?: Array<string>;
   /**

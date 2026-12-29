@@ -297,7 +297,7 @@ describe("--rerun-ci：空提交要说出自己的意图，否则 D0 把它读�
   type RunCall = {
     args: Array<string>;
     cmd: string;
-    opts?: { env?: Record<string, string> };
+    opts?: { env?: Record<string, string> } | undefined;
   };
 
   function rerunIo(env: { branch?: string; commitStatus?: number; dryRun?: boolean }) {

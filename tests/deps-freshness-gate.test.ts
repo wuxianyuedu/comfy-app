@@ -46,7 +46,7 @@ type FreshnessReport = {
   code: number;
   /** 环境不可信（拿不到 git 状态）—— ① ② 都没判，结论不成立。 */
   envBroken: boolean;
-  installDrift: { state: string; unresolved?: Array<string> } | null;
+  installDrift: { state: string; unresolved?: Array<string> | undefined } | null;
   remoteAgeMs: number | null;
   remoteChecked: boolean;
   remoteDrifts: Array<{ file: string; kind: string }>;

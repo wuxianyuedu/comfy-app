@@ -29,7 +29,7 @@ function res(status: number, body: unknown = ""): Response {
 
 /** CNB 侧假 fetch：记录每一步，可让上传 / PUT 任一步失败。 */
 function fakeCnb(opts: { fail?: "upload" | "put"; path?: string } = {}) {
-  const calls: Array<{ body?: string; method: string; url: string }> = [];
+  const calls: Array<{ body?: string | undefined; method: string; url: string }> = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     await Promise.resolve();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
