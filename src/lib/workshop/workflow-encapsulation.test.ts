@@ -1216,7 +1216,8 @@ describe("blocked：比例口候选列表拿不到（COMBO options 缺失）", (
 });
 
 describe("参考图端口缺失/槽位不足的阻断与结构化告警", () => {
-  it("没有任何参考图口且传入参考图时阻断并点名", () => {
+  it("无参考口/身份超槽位阻断；未生效项给结构化 warningDetails", () => {
+    const ioOneRef = { ...IO, ref1: { ...IO.initImage!, nodeId: "11" } };
     expect(() =>
       buildEncapsulatedInputs({
         io: IO,
@@ -1225,13 +1226,6 @@ describe("参考图端口缺失/槽位不足的阻断与结构化告警", () => 
         values: { prompt: "x", referenceImages: ["a.png"], identityReferenceCount: 1 },
       }),
     ).toThrow(/没有参考图输入口/);
-  });
-
-  it("参考口数量少于身份参考数时阻断并点名", () => {
-    const ioOneRef = {
-      ...IO,
-      ref1: { ...IO.initImage!, nodeId: "11" },
-    };
     expect(() =>
       buildEncapsulatedInputs({
         io: ioOneRef,
@@ -1241,13 +1235,6 @@ describe("参考图端口缺失/槽位不足的阻断与结构化告警", () => 
         values: { prompt: "x", referenceImages: ["a.png", "b.png"], identityReferenceCount: 2 },
       }),
     ).toThrow(/放不下 2 个角色身份参考/);
-  });
-
-  it("参考图能落下时返回结构化 warningDetails（未生效项）", () => {
-    const ioOneRef = {
-      ...IO,
-      ref1: { ...IO.initImage!, nodeId: "11" },
-    };
     const res = buildEncapsulatedInputs({
       io: ioOneRef,
       paramMap: wire("I2I", { prompt: "text", "reference-image": "ref1" }),

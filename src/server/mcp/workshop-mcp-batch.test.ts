@@ -225,7 +225,7 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
       },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    const raw = vi.mocked(media.renderShotVideo).mock.lastCall;
+    const raw: unknown = vi.mocked(media.renderShotVideo).mock.lastCall;
     const call = asRecord(Array.isArray(raw) ? raw[0] : undefined) ?? {};
     expect(call).toMatchObject({
       sessionId: "sess_1",

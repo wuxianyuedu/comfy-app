@@ -100,7 +100,7 @@ function expandIdea(
   meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
 ): Array<Scene> {
   const tone = meta.tone || "温暖治愈";
-  const type = meta.type || "short_video";
+  const type = meta.type;
   const base = idea.replace(/[。.！!？?\s]+$/, "");
 
   const template: ReadonlyArray<Omit<Scene, "id">> = [
