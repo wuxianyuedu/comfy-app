@@ -9,6 +9,11 @@ import {
   exposedParamsForMode,
 } from "~/lib/workflow/workflow-exposed-params";
 import { DEFAULT_SEED_MODE, isSeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
+import {
+  isSizeSource,
+  sizeSourceAvailableIn,
+  type SizeSource,
+} from "~/lib/workflow/workflow-size-source";
 import { ALL_WORKFLOW_TYPES, WORKFLOW_CATEGORIES } from "~/lib/workflow/workflow-types";
 import type { WorkflowCategory } from "~/lib/workflow/workflow-types";
 import defaultsJson from "./mode-contract-defaults.json";
@@ -150,6 +155,15 @@ export type ModeContract = {
    *  自己给那一条 seed 口配了 `seedMode` 时以作者为准（下游覆盖本默认）。
    *  `undefined` = 没配过（回落 `DEFAULT_SEED_MODE`，见 `derivedModeContract` / 归一化）。 */
   seedMode?: SeedMode;
+  /** 尺寸来源声明（模式级默认）：本模式的生成尺寸由哪一张输入图的实际像素决定，
+   *  不接收外部尺寸值（如首帧图生视频取 `first-frame`）。`undefined` = 没声明，
+   *  沿用「尺寸口由外部传入」的现状。
+   *
+   *  为什么挂在契约上：模式契约是「这一模式对外暴露哪些口」的权威口径，而
+   *  「尺寸口是派生的」正是这一模式的口语语义 —— 只有工作流级
+   *  `paramMap.sizeSource` 表达不了「同模式的每条工作流都不接收尺寸」。
+   *  工作流级的个别覆盖仍优先（见 `resolveSizeSource`）。 */
+  sizeSource?: SizeSource;
 };
 
 /** 内置的必备口判定（一份契约没显式列必备口时用它）。
@@ -291,6 +305,8 @@ export function modeContractSignature(contract: ModeContract): string {
     required: requiredInputsFor(contract),
     /* seed 口的四态是契约的一格（ISSUE #6514）：改它 = 改过，要进「已改」判据。 */
     seedMode: contract.seedMode ?? null,
+    /* 尺寸来源同样是契约的一格：改它 = 改过（保存 / 导入导出 / 差集都按签名判）。 */
+    sizeSource: contract.sizeSource ?? null,
     /* 自定义口定义是**查表**（真正的顺序由 `inputs` 决定），按 id 排一遍再比：
      * 两份来源的书写顺序不同不算「改过」。排序走 `ordered-set` 的 `compareText`
      *（区域设置排序只有那一处实现，规范 16 §16.2.4.55）。 */
@@ -328,14 +344,45 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
   return out;
 }
 
+/** 归一化契约的可选标量格（展示名 / 类别 / 必备口 / seed 四态 / 尺寸来源）。
+ *  与 `parseContractEntry` 分开：后者只做「模式码 + 口清单」这两道必须通过的判据，
+ *  可选格的逐项校验收在这里（圈复杂度账见规范 §19.2）。 */
+function parseContractOptionals(
+  rec: Record<string, unknown>,
+  inputs: ReadonlyArray<ModeContractInputId>,
+): Pick<ModeContract, "label" | "category" | "required" | "seedMode" | "sizeSource"> {
+  const label = typeof rec.label === "string" ? rec.label.trim() : "";
+  const inputIds = new Set<string>(inputs);
+  /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
+   *  由 `requiredInputsFor` 回落内置默认）。 */
+  const required = Array.isArray(rec.required)
+    ? rec.required.filter(
+        (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
+      )
+    : undefined;
+  /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
+  const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
+  /* 尺寸来源：来源口必须在本契约的 inputs 里且是图片口（首帧 / 尾帧 / 参考图系），
+   *  否则丢弃该字段 —— 悬空来源等于「指着不存在的口」，下游读不出图片却按派生处理。 */
+  const sizeSource =
+    isSizeSource(rec.sizeSource) && sizeSourceAvailableIn(inputs, rec.sizeSource)
+      ? rec.sizeSource
+      : undefined;
+  return {
+    ...(label ? { label } : {}),
+    ...(isWorkflowCategory(rec.category) ? { category: rec.category } : {}),
+    ...(required === undefined ? {} : { required }),
+    ...(seedMode === undefined ? {} : { seedMode }),
+    ...(sizeSource === undefined ? {} : { sizeSource }),
+  };
+}
+
 /** 归一化单条契约：非法模式码 / 空口清单返回 null（由调用方跳过）。 */
 function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
   const mode = upperToken(rec.mode);
   if (!isModeCode(mode)) {
     return null;
   }
-  const label = typeof rec.label === "string" ? rec.label.trim() : "";
-  const category = isWorkflowCategory(rec.category) ? rec.category : undefined;
   /* 自定义口定义先解析：`inputs` 里的自定义口要靠它才能留下 —— 没有定义的口
    *  下游读不出名字与类型，列出来只会是一张无名卡片。 */
   const customInputs = parseCustomInputs(rec.customInputs);
@@ -348,26 +395,14 @@ function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
   if (inputs.length === 0) {
     return null;
   }
-  /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
-   *  由 `requiredInputsFor` 回落内置默认）。 */
-  const inputIds = new Set<string>(inputs);
-  const required = Array.isArray(rec.required)
-    ? rec.required.filter(
-        (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
-      )
-    : undefined;
   /* 只留本契约真的用到的自定义口定义：`inputs` 里已删掉的口，定义跟着消失
    *  （否则注册表会随每次「加一个又删一个」永久膨胀）。 */
+  const inputIds = new Set<string>(inputs);
   const usedCustomInputs = customInputs.filter((def) => inputIds.has(def.id));
-  /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
-  const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
   return {
     mode,
-    ...(label ? { label } : {}),
-    ...(category ? { category } : {}),
     inputs,
-    ...(required === undefined ? {} : { required }),
-    ...(seedMode === undefined ? {} : { seedMode }),
+    ...parseContractOptionals(rec, inputs),
     ...(usedCustomInputs.length > 0 ? { customInputs: usedCustomInputs } : {}),
   };
 }

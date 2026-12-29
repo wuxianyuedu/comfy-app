@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Edge } from "@xyflow/react";
 
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { LibraryOutputCards, LibraryParamCards } from "../workflow-library-param-cards";
 import { libraryEdgeOwner } from "../workflow-library-wire-graph";
 
@@ -19,12 +20,12 @@ export type WorkflowLibraryCanvasNodeContentArgs = {
   onResetParam: (entryId: string) => void;
   onSelectOutput: (ioKey: string | null) => void;
   onSelectParam: (entryId: string | null) => void;
-  onSizeFromReferenceChange?: ((enabled: boolean) => void) | undefined;
+  onSizeSourceChange?: ((enabled: boolean) => void) | undefined;
   outputCards: LibraryOutputCards;
   paramCards: LibraryParamCards;
   selectedEntryId: string | null;
   selectedOutputId: string | null;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
 };
 
 export function useWorkflowLibraryCanvasNodeContent({
@@ -36,12 +37,12 @@ export function useWorkflowLibraryCanvasNodeContent({
   onResetParam,
   onSelectOutput,
   onSelectParam,
-  onSizeFromReferenceChange,
+  onSizeSourceChange,
   outputCards,
   paramCards,
   selectedEntryId,
   selectedOutputId,
-  sizeFromReference,
+  sizeSource,
 }: WorkflowLibraryCanvasNodeContentArgs) {
   /* 三列的渲染内容各做一层 memo：宿主内容（整张表单）keystroke 之间必然变化，
    * 左 / 右两列的内容对象引用保持稳定 —— 配合拆分后的三条 context，
@@ -55,8 +56,8 @@ export function useWorkflowLibraryCanvasNodeContent({
       selectedEntryId,
       onSelect: onSelectParam,
       onReset: onResetParam,
-      sizeFromReference,
-      onSizeFromReferenceChange,
+      sizeSource,
+      onSizeSourceChange,
     }),
     [
       paramCards,
@@ -66,8 +67,8 @@ export function useWorkflowLibraryCanvasNodeContent({
       selectedEntryId,
       onSelectParam,
       onResetParam,
-      sizeFromReference,
-      onSizeFromReferenceChange,
+      sizeSource,
+      onSizeSourceChange,
     ],
   );
   const hostNode = useMemo(() => ({ host }), [host]);

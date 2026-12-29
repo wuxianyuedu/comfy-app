@@ -4,6 +4,7 @@
 import type { SizePresetTable } from "~/lib/media/size-presets";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { ModeContract } from "./model-mode-contract";
 
 export type AssetRegenerateAssetInput = {
@@ -20,6 +21,8 @@ export type AssetRegenerateAssetInput = {
 export type AssetRegenerateWorkflowContext = {
   contractIds?: ReadonlyArray<string> | undefined;
   contracts?: ReadonlyArray<ModeContract> | null;
+  /** 该模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
+  contractSizeSource?: SizeSource | null | undefined;
   io: WorkflowIOMap | null;
   mode: string;
   paramMap: unknown;

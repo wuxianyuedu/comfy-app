@@ -27,6 +27,7 @@ export function useModelTest(): ModelTestController {
     runs: core.runHistory.runs,
     clearRuns: core.runHistory.clearRuns,
     candidateLabels: setup.candidateLabels,
+    contractSizeSource: core.contract?.sizeSource ?? null,
     responseRows: core.activeSession.responseRows,
     usage: core.activeSession.usage,
     requestRows: runtime.requestRows,

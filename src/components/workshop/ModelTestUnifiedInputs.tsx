@@ -7,21 +7,42 @@ import { ContractRequiredBadge } from "./mode-contract/ContractRequiredBadge";
 import { InputRow } from "./ModelTestInputRow";
 import { ModelTestSizeField } from "./ModelTestSizeField";
 import { ReferenceImageField } from "./ReferenceImageField";
-import type { ModelTestControl } from "./model-test-config";
+import type { SizeSource } from "~/lib/workflow/workflow-size-source";
+import type { ModelTestControl, ModelTestValues } from "./model-test-config";
 import type { useModelTest } from "./hooks/use-model-test";
 
 type ModelTestController = ReturnType<typeof useModelTest>;
 
 /** 统一输入态：未映射提示 + 逐项输入行（尺寸 / 参考图 / 普通控件）。 */
+/** 尺寸来源对应的那张图（data URL）：参考图取第一张，首帧 / 尾帧取对应输入值。
+ *  来源图还没上传时返回 undefined（只读区显示「上传后自动显示生成尺寸」）。 */
+function sizeSourceImageOf(
+  source: SizeSource | null,
+  args: { referenceImages: Array<string>; values: ModelTestValues },
+): string | undefined {
+  if (source === null) {
+    return undefined;
+  }
+  if (source === "reference-image") {
+    return args.referenceImages[0];
+  }
+  const value = args.values[source]?.trim() ?? "";
+  return value === "" ? undefined : value;
+}
+
 export const ModelTestUnifiedInputs = ({
   c,
-  sizeFromReference,
+  sizeSource,
   unmappedRows,
 }: {
   c: ModelTestController;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   unmappedRows: ModelTestController["inputRows"];
 }) => {
+  const sizeSourceImage = sizeSourceImageOf(sizeSource, {
+    referenceImages: c.referenceImages,
+    values: c.values,
+  });
   return (
     <div className="flex flex-col gap-4">
       {unmappedRows.length > 0 && (
@@ -58,8 +79,8 @@ export const ModelTestUnifiedInputs = ({
                   disabled={row.disabled}
                   mode={c.mode}
                   onPatchValues={c.patchValues}
-                  referenceImageSrc={c.referenceImages[0]}
-                  sizeFromReference={sizeFromReference}
+                  sizeSource={sizeSource}
+                  sourceImageSrc={sizeSourceImage}
                   values={c.values}
                 />
               )}
