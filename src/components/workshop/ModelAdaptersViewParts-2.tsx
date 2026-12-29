@@ -20,6 +20,7 @@ export const ModelAdaptersView = () => {
     adaptersLoading,
     addMode,
     cancelPending,
+    cachedDirtyModels,
     candidates,
     copyBusy,
     copyOpen,
@@ -39,6 +40,7 @@ export const ModelAdaptersView = () => {
     importError,
     importInputRef,
     importOpen,
+    invalidateAdapters,
     loading,
     message,
     messageRef,
@@ -155,6 +157,7 @@ export const ModelAdaptersView = () => {
       <ModelAdapterOverlays
         activeModeSetter={setActiveMode}
         availableModes={availableModes}
+        cachedDirtyModels={cachedDirtyModels}
         cancelPending={cancelPending}
         candidates={candidates}
         copyBusy={copyBusy}
@@ -163,11 +166,13 @@ export const ModelAdaptersView = () => {
         copyTargetModels={copyTargetModels}
         copyTargetModes={copyTargetModes}
         current={current}
+        dirty={dirty}
         discardPending={discardPending}
         draft={draft}
         importDiff={importDiff}
         importError={importError}
         importOpen={importOpen}
+        invalidateAdapters={invalidateAdapters}
         officialDiff={officialDiff}
         officialSaving={officialSaving}
         pendingAction={pendingAction}
