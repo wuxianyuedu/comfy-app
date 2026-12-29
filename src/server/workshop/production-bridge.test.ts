@@ -17,6 +17,7 @@ import type { Shot } from "~/lib/workshop/types";
 
 import { getTestDb, seedProject, seedUser } from "../../../tests/helpers/test-db";
 import { production, project, workshopSession } from "../db/schema";
+import { auditLog } from "../db/schema-llm";
 import { workshopDb } from "./db";
 import {
   ensureProductionProject,
@@ -25,6 +26,8 @@ import {
   writeProductionRun,
 } from "./production-bridge";
 import * as repo from "./repository";
+import { writeOutcomeOf } from "./write-outcome";
+import { WriteConflictError } from "./write-merge";
 
 const tdb = getTestDb();
 
@@ -461,5 +464,172 @@ describe("project output 桥接", () => {
     await repo.updateState(sessionId, next, state);
     const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
     expect(prod[0]?.output).toEqual({ ratio: "9:16 竖屏", clarity: "1080p", fps: 25 });
+  });
+});
+
+// ── 乐观并发 CAS（乐观并发）：带 expectedUpdatedAt 的三方比对 ──
+describe("updateState 乐观并发", () => {
+  beforeEach(() => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+  });
+
+  function mkShot(id: string, prompt: string): Shot {
+    return {
+      id,
+      index: 1,
+      sceneId: "",
+      sceneHeading: "",
+      shotType: "medium",
+      description: "",
+      characterIds: [],
+      prompt,
+      negativePrompt: "",
+      params: {},
+      status: "idle",
+    };
+  }
+
+  function shotsOf(row: { shots: unknown } | undefined): Array<Shot> {
+    const raw = row?.shots;
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.filter((s): s is Shot => isRecord(s) && typeof s["id"] === "string");
+  }
+
+  async function seededProject(): Promise<{ prodId: string; sessionId: string }> {
+    const { sessionId } = await repo.createSession({ title: "并发 CAS" });
+    const rows = await workshopDb
+      .select()
+      .from(workshopSession)
+      .where(eq(workshopSession.id, sessionId));
+    const prodId = rows[0]?.projectId;
+    if (prodId === undefined || prodId === null) {
+      throw new Error("绑定失败：会话行没有 projectId");
+    }
+    await workshopDb
+      .update(production)
+      .set({ shots: [mkShot("s1", "旧提示词"), mkShot("s2", "旧二号")] })
+      .where(eq(production.id, prodId));
+    return { prodId, sessionId };
+  }
+
+  async function readVersion(sessionId: string) {
+    const read = await repo.getSessionWithVersion(sessionId);
+    if (!read) {
+      throw new Error("会话不存在");
+    }
+    return { state: read.state, updatedAt: read.updatedAt };
+  }
+
+  it("两个客户端都带基线改同一镜头：后者被拒并点名冲突镜头与对方 actor", async () => {
+    const { prodId, sessionId } = await seededProject();
+    const a = await readVersion(sessionId);
+    const b = await readVersion(sessionId);
+    expect(a.updatedAt).toBe(b.updatedAt);
+
+    const nextA = structuredClone(a.state);
+    nextA.shots = [mkShot("s1", "A 改的提示词"), mkShot("s2", "旧二号")];
+    await repo.updateState(sessionId, nextA, structuredClone(a.state), {
+      expectedUpdatedAt: a.updatedAt,
+    });
+
+    await workshopDb.insert(auditLog).values({
+      event: "record_updated",
+      actorId: "ai-peer",
+      actorType: "ai",
+      projectId: prodId,
+      objectType: "project_content",
+      objectId: prodId,
+      createdAt: new Date(Date.now() + 1000),
+    });
+
+    const nextB = structuredClone(b.state);
+    nextB.shots = [mkShot("s1", "B 改的提示词"), mkShot("s2", "旧二号")];
+    let caught: unknown;
+    try {
+      await repo.updateState(sessionId, nextB, structuredClone(b.state), {
+        expectedUpdatedAt: b.updatedAt,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(WriteConflictError);
+    const message = caught instanceof Error ? caught.message : "";
+    expect(message).toContain("版本冲突");
+    expect(message).toContain("s1");
+    expect(message).toContain("ai-peer");
+
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    expect(shotsOf(prod[0]).find((shot) => shot.id === "s1")?.prompt).toBe("A 改的提示词");
+  });
+
+  it("两个客户端带基线改不同镜头：都成功且两处改动都在", async () => {
+    const { prodId, sessionId } = await seededProject();
+    const a = await readVersion(sessionId);
+    const b = await readVersion(sessionId);
+
+    const nextA = structuredClone(a.state);
+    nextA.shots = [mkShot("s1", "A 改一号"), mkShot("s2", "旧二号")];
+    await repo.updateState(sessionId, nextA, structuredClone(a.state), {
+      expectedUpdatedAt: a.updatedAt,
+    });
+
+    const nextB = structuredClone(b.state);
+    nextB.shots = [mkShot("s1", "旧提示词"), mkShot("s2", "B 改二号")];
+    await repo.updateState(sessionId, nextB, structuredClone(b.state), {
+      expectedUpdatedAt: b.updatedAt,
+    });
+
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    const shots = shotsOf(prod[0]);
+    expect(shots.find((shot) => shot.id === "s1")?.prompt).toBe("A 改一号");
+    expect(shots.find((shot) => shot.id === "s2")?.prompt).toBe("B 改二号");
+  });
+
+  it("两个客户端带基线改不同列：都不冲突且两列改动都在", async () => {
+    const { prodId, sessionId } = await seededProject();
+    const a = await readVersion(sessionId);
+    const b = await readVersion(sessionId);
+
+    const nextA = structuredClone(a.state);
+    nextA.meta.title = "A 改的标题";
+    await repo.updateState(sessionId, nextA, structuredClone(a.state), {
+      expectedUpdatedAt: a.updatedAt,
+    });
+
+    const nextB = structuredClone(b.state);
+    nextB.meta.scriptMarkdown = "# B 改的剧本";
+    await repo.updateState(sessionId, nextB, structuredClone(b.state), {
+      expectedUpdatedAt: b.updatedAt,
+    });
+
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    expect(prod[0]?.title).toBe("A 改的标题");
+    expect(prod[0]?.scriptMarkdown).toBe("# B 改的剧本");
+  });
+
+  it("不传 expectedUpdatedAt：读→写之间被别的写者推进过仍返回 stale 读数", async () => {
+    const { prodId, sessionId } = await seededProject();
+    const read = await readVersion(sessionId);
+
+    await workshopDb
+      .update(production)
+      .set({
+        scriptMarkdown: "# 界面在慢 IO 期间改的剧本",
+        updatedAt: new Date(Date.parse(read.updatedAt) + 1000),
+      })
+      .where(eq(production.id, prodId));
+
+    const next = structuredClone(read.state);
+    next.shots = [mkShot("s1", "AI 慢 IO 后的改动"), mkShot("s2", "旧二号")];
+    await repo.updateState(sessionId, next, structuredClone(read.state));
+
+    const outcome = writeOutcomeOf(next);
+    expect(outcome?.stale).toBe(true);
+    expect(outcome?.updatedAt).not.toBeNull();
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    expect(prod[0]?.scriptMarkdown).toBe("# 界面在慢 IO 期间改的剧本");
+    expect(shotsOf(prod[0]).find((shot) => shot.id === "s1")?.prompt).toBe("AI 慢 IO 后的改动");
   });
 });

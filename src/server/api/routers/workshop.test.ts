@@ -2,6 +2,7 @@
  * workshop.router 用例：媒体相关 procedure 走应用侧执行器（MCP/UI 共用同一入口）。
  */
 import { describe, expect, it, vi } from "vitest";
+import type * as LoggerModule from "~/lib/core/logger";
 
 const renderShotImage = vi.fn(() =>
   Promise.resolve({
@@ -79,7 +80,8 @@ vi.mock("~/server/db", async () => {
   return { db: createTestDb() };
 });
 vi.mock("~/server/better-auth", () => ({ auth: { api: { getSession: vi.fn(() => null) } } }));
-vi.mock("~/lib/core/logger", () => ({
+vi.mock("~/lib/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof LoggerModule>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("~/server/api/workshop-media-executor", () => ({

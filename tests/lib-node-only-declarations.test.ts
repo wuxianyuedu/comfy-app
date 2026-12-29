@@ -30,6 +30,9 @@ const PURE_NODE_HOSTS = [
   // 它必须与 Next 侧共用同一份密文实现（`src/server/workshop/llm.ts` 也引它），
   // 因此不能带 server-only（那会让 MCP 宿主直接 throw）。
   "src/lib/llm/secrets.ts",
+  // 纯 JS PNG 解码（node:zlib）：Next server 与 workshop MCP 纯 Node 宿主共用同一份
+  // 像素解码，给色板直方图读数供数；带 server-only 会让 MCP stdio/http 加载期 throw。
+  "src/lib/media/png-decode.ts",
   // P3 §5 ADR §14 D1：`runner-state.ts` 的 EventEmitter 已退役、不再顶层 import Node 内建值，登记随之撤掉；
   // 但「不许带 `server-only`」不变 —— 带上会让 host 侧 `bootRuntime()` 注入链加载它时 throw。
   // P3 迁移第 1 期·第三步（叶模块批）：以下三个只有 Node 内建 value import（`child_process`/`fs`/`path`），
