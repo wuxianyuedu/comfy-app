@@ -69,7 +69,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
     setBusy("idle");
     setAvailable(result.available);
     setVersion(result.update?.version ?? null);
-    setCurrentVersion(result.update?.currentVersion ?? null);
+    setCurrentVersion(result.currentVersion ?? null);
     setMessage(result.detail);
     lock.exit();
   }, [lock]);
