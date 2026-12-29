@@ -159,7 +159,7 @@ export const WidgetInputRowLabelRow = ({
    * 左侧。节点标题为空时两处都不渲染。 */
   const nodeTitleNode =
     showNodeTitle && nodeTitle !== "" ? (
-      <TruncatedText className="text-ink-faint text-2xs max-w-24 min-w-0 truncate">
+      <TruncatedText className="text-ink-faint text-2xs max-w-32 min-w-0 truncate">
         {nodeTitle}
       </TruncatedText>
     ) : null;
