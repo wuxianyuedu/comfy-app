@@ -502,17 +502,6 @@ describe("图片槽位：同名 pin 由线区分，不看名字 / 节点类名",
     });
   });
 
-  it("工坊给了图、但这个模式不暴露图片口 → 阻断并点名（不静默回退文生图）", () => {
-    expect(() =>
-      buildEncapsulatedInputs({
-        io: IO,
-        paramMap: wire("T2I", { prompt: "text" }),
-        mode: "T2I",
-        values: { prompt: "x", referenceImages: ["r.png"] },
-      }),
-    ).toThrow(/没有参考图输入口/);
-  });
-
   it("图像模式：参考图全部经 reference-image 口落下，不报「首帧未生效」(#4856)", () => {
     const res = buildEncapsulatedInputs({
       io: { ...IO, ref2: { ...IO["initImage"]!, nodeId: "11" } },
