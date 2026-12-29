@@ -56,6 +56,17 @@ describe("runControlDecision", () => {
     expect(!compose.noop && compose.next.composeApproved).toBe(true);
   });
 
+  it("approve：视频质检停点按已评 rev 放行（写 videoQcAcceptedRev），不改合成确认", () => {
+    const videoBlocked = normalizeProductionRun({
+      status: "awaiting_approval",
+      awaitingStage: "video",
+      videoReviewedRev: { a: 2, b: 1 },
+    });
+    const decision = runControlDecision("approve", videoBlocked);
+    expect(!decision.noop && decision.next.videoQcAcceptedRev).toEqual({ a: 2, b: 1 });
+    expect(!decision.noop && decision.next.composeApproved).toBe(false);
+  });
+
   it("cancel：非终态 → cancelled 且清 awaitingStage；done / failed / cancelled 幂等 noop", () => {
     for (const from of ["idle", "running", "awaiting_approval", "paused"]) {
       const decision = runControlDecision("cancel", run(from));

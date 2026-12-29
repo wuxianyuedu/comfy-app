@@ -1,4 +1,4 @@
-// 视频镜头多模态评审：抽首/中/末三帧对照定妆照，角色漂移写 videoQC 并进返修队列。
+// 视频镜头多模态评审：抽首/25%/中/75%/末五帧对照定妆照，角色漂移写 videoQC 并进返修队列。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { completeLLM, completeLLMStructured, getLLMConfig, getVisionLLMConfig, frames } = vi.hoisted(
@@ -97,7 +97,7 @@ beforeEach(() => {
 });
 
 describe("reviewShotVideo", () => {
-  it("抽首 / 中 / 末三帧 + 定妆照做多模态评审，角色漂移落 IDENTITY_DRIFT 返修队列", async () => {
+  it("抽首 / 25% / 中 / 75% / 末五帧 + 定妆照做多模态评审，角色漂移落 IDENTITY_DRIFT 返修队列", async () => {
     await seed([SHOT], CHARACTERS);
     completeLLMStructured.mockResolvedValueOnce({
       pass: false,
@@ -109,7 +109,9 @@ describe("reviewShotVideo", () => {
     const verdict = await reviewShotVideo(USER, PROJ, "s1");
 
     expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 0);
+    expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 1);
     expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 2);
+    expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 3);
     expect(frames.last).toHaveBeenCalledWith("/api/generated/clip.mp4");
     expect(getVisionLLMConfig).toHaveBeenCalledWith({ taskType: "review" });
     expect(verdict.pass).toBe(false);
@@ -132,13 +134,22 @@ describe("reviewShotVideo", () => {
           isRecord(part) && isRecord(part["image_url"]) ? part["image_url"]["url"] : null;
         return typeof image === "string" ? image : "";
       });
-    expect(urls).toEqual(["/first.jpg", "/mid.jpg", "/last.jpg", "/portrait.png"]);
+    expect(urls).toEqual([
+      "/first.jpg",
+      "/mid.jpg",
+      "/mid.jpg",
+      "/mid.jpg",
+      "/last.jpg",
+      "/portrait.png",
+    ]);
 
     const [shot] = await shotRows();
     expect(shot?.["videoReview"]).toEqual(verdict);
     const qc = isRecord(shot?.["videoQC"]) ? shot["videoQC"] : null;
     expect(qc?.["characterDrift"]).toBe(true);
     expect(qc?.["reviewPass"]).toBe(false);
+    expect(qc?.["hasClip"]).toBe(true);
+    expect(qc?.["expectedSec"]).toBe(4);
     expect(Number(qc?.["identityScore"])).toBeLessThan(0.85);
 
     const queue = reworkQueue([{ id: "s1", reading: shot?.["videoQC"] }]);

@@ -23,6 +23,7 @@ const CODE_LABEL: Record<QcItem["code"], string> = {
   IDENTITY_DRIFT: "身份漂移",
   LIP_SYNC_MISMATCH: "口型与对白",
   MOTION_MISMATCH: "运动不符",
+  REVIEW_FAILED: "视频评审未通过",
 };
 
 type Props = {
@@ -49,10 +50,13 @@ function queueOf(shots: Array<Shot>) {
       id: shot.id,
       reading: {
         ...shot.videoQC,
-        durationSec: shot.videoQC?.durationSec ?? shot.duration,
         expectedSec: shot.duration,
-        hasAudio: (shot.audioUrl ?? "") !== "" || (shot.dialogue ?? "") !== "",
-        hasClip: shot.clipStatus === "done" && Boolean(shot.clipUrl),
+        hasAudio:
+          shot.videoQC?.hasAudio === true ||
+          (shot.audioUrl ?? "") !== "" ||
+          (shot.dialogue ?? "") !== "",
+        hasClip:
+          shot.videoQC?.hasClip === true || (shot.clipStatus === "done" && Boolean(shot.clipUrl)),
       },
     })),
   );
@@ -132,7 +136,7 @@ export const VideoQualityPanel = ({ shots, onRework, onReworkFailed }: Props) =>
       )}
       {queue.unmeasured.length > 0 && (
         <p className="text-ink-soft mt-2 text-xs">
-          以下镜头缺质检读数（不按通过记账，也不阻断）：{queue.unmeasured.join("、")}。
+          以下镜头没量到质检读数（未实现或尚未评测，不按通过记账）：{queue.unmeasured.join("、")}。
         </p>
       )}
       {lipSyncNotices.length > 0 && (
@@ -149,14 +153,14 @@ export const VideoQualityPanel = ({ shots, onRework, onReworkFailed }: Props) =>
       )}
       {shots.length > 0 && failed.size === 0 && queue.unmeasured.length > 0 && (
         <p className="text-ink-soft mt-1 text-xs">
-          补齐人脸 / 闪烁 / 畸变等评测读数后，达标项才会计入通过。
+          没量到的项只提示不阻断手动合成；自动档会停在人工确认，不放行未量到的片段。
         </p>
       )}
     </section>
   );
 };
 
-/** 供视图决定「去合成」按钮是否放行：只有失败项才阻断，没量到不阻断。 */
+/** 供视图决定「去合成」按钮是否放行：只有失败项阻断手动合成；自动 run 另由规划器拦没量到。 */
 export function hasBlockingQcFailure(shots: Array<Shot>): boolean {
   return queueOf(shots).failed.length > 0;
 }

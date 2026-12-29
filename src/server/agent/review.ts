@@ -27,7 +27,7 @@ import {
   weakScoreEntries,
   type ReviewVerdict,
 } from "~/lib/production/review-types";
-import { videoQcReadingFromReview } from "~/lib/workshop/video-qc";
+import { normalizeQcReading, videoQcReadingFromReview } from "~/lib/workshop/video-qc";
 import {
   analyzeScriptQuality,
   mergeScriptQualityScores,
@@ -54,6 +54,11 @@ import {
 } from "./review-parts";
 import { scoreShotVideo } from "./review-video";
 import { targetDurationSecOfProject } from "./review-script-target";
+import {
+  expectedDurationOfShot,
+  hasAudioPlanOf,
+  measureVideoQc,
+} from "~/server/film/video-qc-measure";
 
 export { reviewContent, reviewShotImage } from "./review-parts";
 export type { ReviewKind } from "./review-parts";
@@ -388,8 +393,8 @@ export async function reviewCharacterAsset(
 }
 
 /**
- * 评审一条镜头的视频（多模态）：抽首 / 中 / 末三帧对照生效定妆照，判定写回
- * `shot.videoQC`（角色漂移落 `IDENTITY_DRIFT` 进返修队列）与 `shot.videoReview`。
+ * 评审一条镜头的视频（多模态）：先做实测质检（ffprobe 时长 / 首帧 dHash / 闪烁分），
+ * 再抽 5 帧对照生效定妆照给视觉评审，合并后写回 `shot.videoQC` 与 `shot.videoReview`。
  */
 export async function reviewShotVideo(
   userId: string,
@@ -413,8 +418,17 @@ export async function reviewShotVideo(
       message: "该镜头还没有生成视频（先生成视频再评审）",
     });
   }
-  const verdict = await scoreShotVideo(row, rec, videoUrl);
-  const reading = videoQcReadingFromReview(verdict, rec["videoQC"]);
+  const measured = await measureVideoQc({
+    clipUrl: videoUrl,
+    expectedSec: expectedDurationOfShot(rec),
+    hasAudioPlan: hasAudioPlanOf(rec),
+    imageUrl: str(rec, "imageUrl"),
+  });
+  const verdict = await scoreShotVideo(row, rec, videoUrl, measured.durationSec);
+  const reading = videoQcReadingFromReview(verdict, {
+    ...normalizeQcReading(rec["videoQC"]),
+    ...measured,
+  });
   await withProductionContentLock(projectId, async () => {
     const fresh = listForKind(await loadRow(userId, projectId), "shot");
     if (!findRecord(fresh, shotId)) {
