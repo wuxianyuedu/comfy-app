@@ -12,7 +12,9 @@ import type { LlmApiFormat } from "./provider-types";
 import { pickVisionModelName } from "./vision-model";
 import type { LLMConfig, LLMMessage, LLMRequestOptions, LLMTool } from "./types";
 import { ERR_NO_EFFECTIVE_MODEL, llmFailureMessage } from "./config-health";
+import { extractJson } from "./parse";
 import { describeFetchFailure, getLLMConfig } from "./server-config";
+import { errorText } from "~/lib/error-message";
 
 export async function getVisionLLMConfig(override?: LLMRequestOptions): Promise<LLMConfig | null> {
   const cfg = await getLLMConfig(override);
@@ -153,9 +155,14 @@ export async function completeLLM(
   cfg: LLMConfig,
   messages: Array<LLMMessage>,
   signal?: AbortSignal,
+  options: { responseFormatJson?: boolean } = {},
 ): Promise<string> {
   assertModelConfigured(cfg);
-  const res = await upstreamChat(cfg, messages, { stream: false, signal });
+  const res = await upstreamChat(cfg, messages, {
+    responseFormatJson: options.responseFormatJson,
+    signal,
+    stream: false,
+  });
   const json: unknown = await res.json();
   return extractText(formatOf(cfg), json);
 }
@@ -195,10 +202,15 @@ export async function streamLLM(
   messages: Array<LLMMessage>,
   onToken: (token: string) => void,
   signal?: AbortSignal,
+  options: { responseFormatJson?: boolean } = {},
 ): Promise<string> {
   assertModelConfigured(cfg);
   const format = formatOf(cfg);
-  const res = await upstreamChat(cfg, messages, { stream: true, signal });
+  const res = await upstreamChat(cfg, messages, {
+    responseFormatJson: options.responseFormatJson,
+    signal,
+    stream: true,
+  });
   if (!res.body) {
     throw new Error("LLM 服务未返回数据流，请重试");
   }
@@ -272,9 +284,11 @@ export async function completeLLMStructured<T>(
   const content = extractText(formatOf(cfg), json) || "{}";
   let parsed: unknown;
   try {
-    parsed = JSON.parse(content);
-  } catch {
-    throw new Error("LLM 返回非 JSON，无法解析结构化结果");
+    parsed = extractJson(content);
+  } catch (error) {
+    throw new Error(errorText(error, "LLM 返回非 JSON，无法解析结构化结果", "解析失败"), {
+      cause: error,
+    });
   }
   return schema.parse(parsed);
 }

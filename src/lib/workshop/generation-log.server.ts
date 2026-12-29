@@ -11,8 +11,6 @@ import { tailWindow } from "~/lib/page-window";
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 
-import "server-only";
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
@@ -26,6 +24,18 @@ import {
 } from "./generation-log";
 
 const log = createLogger("workshop:logs");
+
+/** 当天的工坊提取日志文件路径（与 appendGenerationLogs 同一文件名规则）。 */
+export function workshopGenerationLogPath(day: Date = new Date()): string {
+  return path.join(WORKSHOP_LOG_DIR, generationLogFileName(day));
+}
+
+/** 给回包用的日志指针：相对工作目录时用正斜杠，否则给绝对路径。 */
+export function workshopGenerationLogPointer(day: Date = new Date()): string {
+  const file = workshopGenerationLogPath(day);
+  const relative = path.relative(process.cwd(), file);
+  return relative !== "" && !relative.startsWith("..") ? relative.replaceAll("\\", "/") : file;
+}
 
 /** 解析单行 JSONL；坏行 / 非对象 / 非本环节一律返回 null（坏行跳过，不影响其余日志）。 */
 function parseGenerationLogLine(
