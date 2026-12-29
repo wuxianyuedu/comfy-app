@@ -6,13 +6,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { hasBlockingQcFailure, VideoQualityPanel } from "~/components/workshop/VideoQualityPanel";
-import type { Shot } from "~/lib/workshop/types";
-import { shotInputSchema } from "~/lib/workshop/write-input";
+import { shotSchema, type Shot } from "~/lib/workshop/types";
 
 afterEach(cleanup);
 
 function shot(id: string, over: Partial<Shot> = {}): Shot {
-  return shotInputSchema.parse({
+  return shotSchema.parse({
     id,
     index: 0,
     clipStatus: "done",
