@@ -151,6 +151,7 @@ const ContractCoveragePanel = ({
 export const AdapterCard = ({
   adapter,
   contract,
+  dirty,
   modelName,
   onChange,
   onPreview,
@@ -158,6 +159,7 @@ export const AdapterCard = ({
 }: {
   adapter: RemoteModeAdapter;
   contract: ModeContract;
+  dirty: boolean;
   modelName: string;
   onChange: (updater: (a: RemoteModeAdapter) => RemoteModeAdapter) => void;
   onPreview: () => Promise<
@@ -294,7 +296,7 @@ export const AdapterCard = ({
           </SelectChip>
         </div>
       </div>
-      <AdapterTestPanel modelName={modelName} onPreview={onPreview} onTest={onTest} />
+      <AdapterTestPanel dirty={dirty} modelName={modelName} onPreview={onPreview} onTest={onTest} />
       <SampleResponsePreview
         modeLabelText={modeLabel(adapter.mode)}
         onPickPath={(p) => {
