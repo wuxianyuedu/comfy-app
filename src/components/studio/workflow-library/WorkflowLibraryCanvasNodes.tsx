@@ -58,8 +58,8 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
     selectedEntryId,
     onSelect,
     onReset,
-    sizeFromReference,
-    onSizeFromReferenceChange,
+    sizeSource,
+    onSizeSourceChange,
   } = content;
   return (
     <div data-testid="wflib-canvas-node-params">
@@ -87,10 +87,10 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
         isManual={cards.isManual}
         onReset={onReset}
         onSelect={onSelect}
-        {...(onSizeFromReferenceChange === undefined ? {} : { onSizeFromReferenceChange })}
+        {...(onSizeSourceChange === undefined ? {} : { onSizeSourceChange })}
         resolved={cards.resolved}
         selectedEntryId={selectedEntryId}
-        sizeFromReference={sizeFromReference}
+        sizeSource={sizeSource}
       />
     </div>
   );

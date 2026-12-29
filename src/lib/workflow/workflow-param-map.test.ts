@@ -48,6 +48,23 @@ describe("parseWorkflowParamMap 读边界", () => {
   it("空对象是合法值（历史空列）", () => {
     expect(parseWorkflowParamMap({})).toEqual({});
   });
+
+  it("sizeSource 词表放宽到三种来源（旧值 reference-image 照读）", () => {
+    const parsed = parseWorkflowParamMap({
+      sizeSource: {
+        "mode:I2I": { from: "reference-image" },
+        "mode:FLF2VA": { from: "first-frame" },
+      },
+    });
+    expect(parsed?.sizeSource).toEqual({
+      "mode:I2I": { from: "reference-image" },
+      "mode:FLF2VA": { from: "first-frame" },
+    });
+  });
+
+  it("sizeSource 词表外的值整列判 null（形状不符）", () => {
+    expect(parseWorkflowParamMap({ sizeSource: { "mode:T2I": { from: "other" } } })).toBeNull();
+  });
 });
 
 describe("workflowParamMapInputSchema（三条路由入参共用）", () => {

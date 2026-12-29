@@ -541,13 +541,17 @@
   `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
   ③ 提取或新建角色后给出生成定妆照的引导；
   ④ 界面提取与自主 run 共用同一角色提取 schema 与提示词（字段含年龄 / 性别、外貌、服装、性格、气质、风格标签），
-  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色。
+  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色；
+  ⑤ 定妆照提示词带固定立绘约束（角色设定图、单人、全身站姿正面、纯色背景、无文字水印），
+  不把性格 / 气质写成 `mood:` 词；界面、自主 run、MCP 服务端角色生图统一默认竖版 `2:3`（可显式覆盖），
+  不跟成片画幅，与 `characterPortrait-v1` 的「单人主体 / 全身立绘构图」评审维度对齐。
 - 落点：`src/components/workshop/CharacterDesigner.tsx`、
   `src/components/workshop/CharacterCardEditor.tsx`、
   `src/components/workshop/CharacterPortraitStudio.tsx`、
-  `src/lib/workshop/character-extract-prompt.ts`；
+  `src/lib/workshop/character-extract-prompt.ts`、`src/lib/workshop/portrait-prompt.ts`；
   回归：`src/components/workshop/model-cascade-wiring.test.ts`、
-  `src/lib/workshop/character-extract-prompt.test.ts`
+  `src/lib/workshop/character-extract-prompt.test.ts`、`src/lib/workshop/portrait-prompt.test.ts`、
+  `src/lib/workshop/shot-media-plan.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 
@@ -625,8 +629,13 @@
   模型筛选激活时，待载入区块整块隐藏**（`filterPending`），列表与页签计数同一套约定。
   `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
   全勾 = 该维不筛（等价旧「全部」）。
+- 列表行就绪标记：绿 ✓ = **对外参数已配置**且**模型已配置**（已挂模型标签）两条件同时成立
+  （`workflowListReadiness`）；缺模型时回落黄 ！，悬停提示写明「模型未配置：未挂模型标签，
+  先在详情里挂一个模型标签」，两类都缺时一并列出；`usable` 为假仍是「无可执行内容」分支。
+- 树分组标题：模式值为空（`taskType` 空 / 只有空白）的分组显示「未配置模式」（按来源 / 按用途
+  两种布局同源，列表头用途分堆同一句文案），不再出现空标题的分组行。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/local-workflows.ts`
+  `src/lib/workflow/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -662,8 +671,17 @@
 - 行为与验收：默认页签 = 编辑对外参数（画布引擎按懒分块下载，首次打开付一次）；
   「编辑对外参数 / 画布」共用同一常驻实例，切页签只切视图模式，
   表单值与运行态不丢。
+- 头部「测试」：把这条工作流送到「测试模型」页并预选它（`wf::<id>`），按它声明的
+  模式摆放。**本地就判得出的两条原因就地提示、不跳转**：没挂模型标签、没完成工坊
+  封装 —— 这两种情况下测试页里选不到它，跳过去只是一次空跳；提示在详情页头部下方
+  （样式与测试页横幅同源），可关闭、换一条工作流即清，按钮本身不置灰。挂好标签 /
+  配完对外参数后再点照常跳转；「候选里没有它」仍是测试页判的第三条。
+  判据与文案收在一处（`modelTestPrecheckForWorkflow`），详情侧与测试页的落位判据
+  共用同一份，不各写一遍。
 - 落点：`src/components/studio/workflow-library/workflow-library-detail-config.ts`
-  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）
+  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）、
+  `src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx`、
+  `src/components/workshop/model-test-open-target.ts`
 
 #### FR-WF-09 详情 IO 预览页签
 
@@ -681,6 +699,11 @@
   random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
   `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
   编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
+  参数行右侧**常驻显示来源节点名**（`entry.nodeTitle`，弱化色、过长截断，截断后悬停看
+  全文）：「必填 / 可选」徽标左侧那一格，同名的参数（如两行 `image`）不必再靠悬停区分；
+  悬停提示仍是 `#节点ID · 节点标题 · 原始参数名`，节点标题为空时不留孤立的 `·`。
+  该展示只在工作流库这两处打开（「IO 预览」与「编辑对外参数」的宿主卡片），
+  画布节点 / CreatePanel 等复用同一行组件的场景保持原样。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -696,16 +719,36 @@
   给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用；
   此时「对外参数 / 对外输出参数」两列**不渲染**（#5658）—— 落点无处归属，
   两列只是不能连线的空壳，配置模式后自动恢复；中间的工作流表单与提示照常显示。
+  画布上三列节点**都不可拖动**（固定布局，拖了也不会有去处；不出现可拖动的指针
+  与位移反馈）；画布本身的拖动平移与滚轮缩放保留，节点内的输入框、按钮、
+  参数行改名 / 必填切换、端点拖线连接与点选删除不受影响。
   尺寸卡可显式声明「使用首张参考图尺寸」（按模式存在 `paramMap.sizeSource.mode:<模式>`）：
   开启后尺寸卡不接受落点连线，工坊与测试界面不再提供尺寸选择器，尺寸区只读展示
   第一张参考图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。
   未声明时按原口径由外部尺寸值驱动 / 工作流图内默认值兜底，不做「有参考图线且没尺寸线
   就自动推断」的猜测。
+  **尺寸来源是模式契约的一等声明**（`ModeContract.sizeSource`，词表 `SizeSource` =
+  `first-frame` / `last-frame` / `reference-image`，与 `paramMap.sizeSource` 同一份词表）：
+  该模式的生成尺寸取那张输入图的实际像素、不接收外部尺寸值（如首帧图生视频取 `first-frame`）。
+  生效来源由 `resolveSizeSource` 统一解析，顺序固定为「工作流级 `paramMap.sizeSource.mode:<模式>`
+  （个别覆盖）> 模式契约 `sizeSource`（模式默认）> 不声明」，封装状态派生、载荷组装、
+  测试页只读展示、编辑对外参数尺寸卡、远端适配器默认映射全部读它，不再各处判某个字面量。
+  契约声明的校验：来源口必须在本契约 `inputs` 内且是图片口（首帧 / 尾帧 / 参考图系），否则丢弃
+  该字段；契约里移除来源口时同步清掉 `sizeSource`，不留悬空引用。模式契约编辑器里按本契约
+  实际存在的图片口给「尺寸来源」选择器（外部传入 / 由首帧图决定 / 由尾帧图决定 / 由首张
+  参考图决定），契约表单预览的尺寸口随之显示「尺寸由<图>决定（不接收外部尺寸值）」；
+  `adapterInputsFromContract` / `expandContractInputs` 在声明了 `sizeSource` 时不为 `size`
+  产出默认映射行、也不把它报成「未映射」；编辑对外参数的尺寸卡开关措辞与写入值随可用图片口走
+  （首帧图生视频显示「使用首帧图尺寸」，写 `from: "first-frame"`；图生图显示「使用首张参考图尺寸」）；
+  测试模型的尺寸区按来源口取真实图片（`reference-image` 取参考图首张、`first-frame` /
+  `last-frame` 取对应输入值），只读展示「W × H（取自首帧图）」/「上传首帧图后自动显示生成尺寸」。
   参考图是**数组形态的同一个对外参数**（#4973）：编辑页里 `reference-image` 及带序号槽
   合在一张卡里，每个槽一行一颗端点；连上一条线后同卡自动冒出下一个参考图端点（上限 16），
   不必去模式契约页手动加口。新槽会写回该模式的契约（本机覆盖，按项目默认落差集），
   使运行期按契约 id 落点、按 `referenceImages` 数组下发；写回失败给可读出口，
   不静默变成「画了线但运行时不生效」。一张卡的 ↺ 撤销整组槽位。
+  中间宿主卡片的参数行右侧常驻显示来源节点名（节点标题，弱化色、过长截断，排在类型
+  标签左侧）—— 同名参数（如两行 `image`）不必再靠悬停区分；悬停提示保留。
 - 落点（提示）：`src/components/studio/workflow-library/WorkflowCanvasNodePreview.tsx`。
 - 落点：`src/lib/workflow/workflow-param-mapping.ts`、
   `src/lib/workflow/workflow-size-source.ts`、
@@ -1165,10 +1208,14 @@
 - 行为与验收：① 选择集在筛选 / 滚动后保持，全选只作用于当前筛选结果；
   ② 批量删除先二次确认，并明确只删库记录、不删磁盘原件；逐条汇总成功 / 失败，
   失败项不当作已删；③ 批量打标签为「并入」原标签，不覆盖；④ 下载 / 导出清单
-  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用。
+  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用；
+  ⑥ 网格视图与列表树同口径 —— 卡片渲染勾选框（批量模式点卡片 = 勾选）、收藏 / 置顶控件、
+  状态徽标（可执行 / 封装完备度 / 同步）与本地化标签（用途 / 来源中文名，不输出原始码）。
 - 落点：`src/components/studio/workflow-library/hooks/use-workflow-batch.ts`、
   `src/components/studio/workflow-library/WorkflowBatchBar.tsx`、
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
+  `src/components/studio/workflow-library/WorkflowGridView.tsx`、
+  `src/components/studio/workflow-library/WorkflowRowParts.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
 #### FR-WF-27 工作流历史版本与还原（ISSUE #6355）
@@ -2859,7 +2906,8 @@
   经标准契约口 `lora-name` / `lora-strength`（多槽依次 `-2`…）落到作者连线的 LoraLoader 端口——
   界面手动生图、自主 run 逐镜生图、成片逐镜视频共用同一份封装；工作流槽位不足时按序截断并回
   warnings，不静默丢；与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
-  ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
+  ④ 视觉一致性评审可用（生图 rubric 对照定妆照）；定妆照评审量表 `characterPortrait-v1` 的单人主体 /
+  全身立绘构图 / 无文字水印维度与生成端立绘约束（单人、全身站姿正面、纯色背景、角色设定图）同向对齐。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
@@ -2871,6 +2919,7 @@
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
+  `src/lib/workshop/portrait-prompt.ts`（定妆照立绘约束与默认竖版 2:3 口径）、
   `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
   `src/server/film/acting-reference.ts` + `src/server/film/tail-frame.ts`（表演参考视频与中段代表帧）、
   `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入整段表演参考）、

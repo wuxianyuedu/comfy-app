@@ -4,12 +4,9 @@
 // 纯展示：状态全部由外部传入，交互通过回调上抛。
 
 import type { ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
 
-import { Button } from "~/components/ui/button";
-import { EditableLabel } from "~/components/ui/editable-label";
-import { TruncatedText } from "~/components/ui/truncated-text";
 import { PortHandle } from "~/components/studio/workflow-form/WorkflowFormControls";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import {
   ioLabel,
   typeDisplay,
@@ -19,7 +16,7 @@ import {
 import { ACCENT } from "../constants";
 import { controlTypeFallback } from "../dynamic-workflow-form-config";
 import { WidgetControl } from "./WidgetControl";
-import { Hint } from "~/components/ui/hint";
+import { WidgetInputRowLabelRow } from "./WidgetInputRowLabelRow";
 import { TypeChip } from "~/components/studio/panels/TypeChip";
 
 type WidgetInputRowProps = {
@@ -50,6 +47,10 @@ type WidgetInputRowProps = {
   /** 该行用户刚选过图时的本地预览地址（data URL）；无则回退到按值算的 ComfyUI 代理地址。 */
   previewSrc?: string;
   seedMode?: string;
+  /** 标签行常驻显示来源节点名（`entry.nodeTitle`），弱化色、过长截断。
+   *  缺省不渲染 —— 画布节点 / CreatePanel 等复用同一行的场景保持原样；
+   *  工作流库「IO 预览」与「编辑对外参数」两处传 true。 */
+  showNodeTitle?: boolean;
   /** 行尾附加的只读徽标（工作流库画布节点用它标出该参数连到的「对外参数」）。
    *  缺省不渲染——画布 / 表单等等价场景不受影响。 */
   trailing?: ReactNode;
@@ -62,29 +63,85 @@ type WidgetInputRowProps = {
   withHandle?: boolean;
 };
 
-export const WidgetInputRow = ({
-  badge,
-  entry,
-  allPins,
-  value,
+/** link 类型没有可用控件：只保留端点、标签行与「只接受连线」提示。 */
+const LinkOnlyRow = ({
+  accent,
   compact,
-  disabled,
-  uploading,
-  seedMode,
-  onSeedModeChange,
-  onValueChange,
-  onPickFile,
-  previewSrc,
-  onFocusNode,
-  onLabelChange,
-  onRequiredChange,
-  visible,
-  onVisibilityChange,
-  dimmed = false,
-  withHandle = false,
+  dimmed,
+  entry,
   handleId,
-  trailing,
-}: WidgetInputRowProps) => {
+  label,
+  labelRow,
+  withHandle,
+}: {
+  accent: string;
+  compact: boolean;
+  dimmed: boolean;
+  entry: EnrichedWidget;
+  handleId?: string | undefined;
+  label: string;
+  labelRow: ReactNode;
+  withHandle: boolean;
+}) => {
+  if (compact) {
+    return (
+      <div className={`relative ${dimmed ? "opacity-50" : ""}`} data-io-key={entry.ioKey}>
+        {withHandle && (
+          <PortHandle
+            dir="in"
+            id={handleId ?? entry.ioKey}
+            style={{ top: 16, transform: "translateY(-50%)" }}
+            type={entry.type}
+          />
+        )}
+        <div className="px-3.5 pt-1.5">{labelRow}</div>
+        <div className="px-3.5 pt-1 pb-1.5">
+          <span className="text-ink-muted text-2xs">只接受连线</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={`relative ${dimmed ? "opacity-50" : ""}`}>
+      {withHandle && <PortHandle dir="in" id={handleId ?? entry.ioKey} type={entry.type} />}
+      <div className="bg-canvas-deep flex items-center gap-2 rounded-md px-2.5 py-1.5 pr-3.5 pl-3.5">
+        <span className="size-2 shrink-0 rounded-full" style={{ background: accent }} />
+        <TruncatedText className="text-ink-soft text-2xs min-w-0 flex-1 truncate">
+          {label}
+        </TruncatedText>
+        {/* link 行同样打印 pin 真实声明的类型：MODEL / CLIP / LATENT /
+            IMAGEUPLOAD 等自定义类型一律原样展示，不回退成 "*"。 */}
+        <TypeChip>{typeDisplay(entry.type)}</TypeChip>
+      </div>
+    </div>
+  );
+};
+
+export const WidgetInputRow = (props: WidgetInputRowProps) => {
+  const {
+    badge,
+    entry,
+    allPins,
+    value,
+    compact,
+    disabled,
+    uploading,
+    seedMode,
+    onSeedModeChange,
+    onValueChange,
+    onPickFile,
+    previewSrc,
+    onFocusNode,
+    onLabelChange,
+    onRequiredChange,
+    visible,
+    onVisibilityChange,
+    dimmed = false,
+    withHandle = false,
+    handleId,
+    trailing,
+    showNodeTitle = false,
+  } = props;
   const accent = ACCENT[entry.control];
   const label = ioLabel(entry, allPins);
 
@@ -100,131 +157,35 @@ export const WidgetInputRow = ({
    * 撤销）；未传时 EditableLabel 退化为普通 span，画布等只读表单不受影响。
    * 强调圆点与必填切换只在 IO-edit 模式出现（CreatePanel / 画布节点隐藏）。 */
   const labelRow = (
-    <div className="flex h-5 items-center justify-between gap-2.5">
-      {/* 标签区：圆点 + EditableLabel 占满左侧 flex-1 区域，长标签可截断。
-          圆点在 IO 编辑态可点定位到画布节点（#4960）：Hint 给出「#节点ID」，
-          与画布标题栏的 #164 同口径；无 onFocusNode 时退回纯色标，不影响画布节点。 */}
-      <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        {onRequiredChange &&
-          (onFocusNode ? (
-            <Hint label={`#${entry.nodeId} · 点击定位到画布节点`}>
-              <Button
-                aria-label={`定位到节点 #${entry.nodeId}`}
-                className="nodrag nopan size-2 shrink-0 cursor-pointer rounded-full border-0 p-0"
-                data-io-focus-node={entry.nodeId}
-                onClick={onFocusNode}
-                onMouseDown={(event) => {
-                  event.stopPropagation();
-                }}
-                style={{ background: accent }}
-                type="button"
-                variant="ghost"
-              />
-            </Hint>
-          ) : (
-            <span className="size-2 shrink-0 rounded-full" style={{ background: accent }} />
-          ))}
-        <EditableLabel
-          label={label}
-          onChange={onLabelChange}
-          title={`#${entry.nodeId} · ${entry.nodeTitle ?? ""} · ${entry.name}`}
-        />
-        {badge}
-      </span>
-      {/* 操作区：「必填 / 👁」与类型徽章始终固定在行右侧 —— 与编辑态与否无关，
-          避免一进入改名输入态按钮就跑到输入框旁边。 */}
-      <span className="flex shrink-0 items-center gap-1.5">
-        {onRequiredChange && (
-          <Hint
-            label={entry.required === true ? "已标记为必填，点击切换为可选" : "点击将其标记为必填"}
-          >
-            <Button
-              className={`nodrag nopan text-3xs h-auto shrink-0 rounded px-1.5 py-px font-medium ${
-                entry.required === true
-                  ? ""
-                  : "border-border-strong bg-subtle text-ink-muted border"
-              }`}
-              onClick={() => {
-                onRequiredChange(entry.required !== true);
-              }}
-              onMouseDown={(event) => {
-                event.stopPropagation();
-              }}
-              variant={entry.required === true ? "danger" : "ghost"}
-            >
-              {entry.required === true ? "必填" : "可选"}
-            </Button>
-          </Hint>
-        )}
-        {trailing}
-        {onVisibilityChange && (
-          <Hint
-            label={
-              visible === false
-                ? "该参数在当前模式下已隐藏，点击恢复显示"
-                : "点击在当前模式下隐藏此参数"
-            }
-          >
-            <Button
-              className={`nodrag nopan h-auto shrink-0 rounded p-0.5 ${
-                visible === false
-                  ? "text-ink-fainter hover:text-ink-soft"
-                  : "text-ink-soft hover:bg-surface-2 hover:text-ink-bright"
-              }`}
-              onClick={() => {
-                onVisibilityChange(visible === false);
-              }}
-              onMouseDown={(event) => {
-                event.stopPropagation();
-              }}
-              variant="ghost"
-            >
-              {visible === false ? (
-                <EyeOff data-icon="inline-start" size={11} />
-              ) : (
-                <Eye data-icon="inline-start" size={11} />
-              )}
-            </Button>
-          </Hint>
-        )}
-        {typeChip}
-      </span>
-    </div>
+    <WidgetInputRowLabelRow
+      accent={accent}
+      badge={badge}
+      entry={entry}
+      label={label}
+      onFocusNode={onFocusNode}
+      onLabelChange={onLabelChange}
+      onRequiredChange={onRequiredChange}
+      onVisibilityChange={onVisibilityChange}
+      showNodeTitle={showNodeTitle}
+      trailing={trailing}
+      typeChip={typeChip}
+      visible={visible}
+    />
   );
 
   /* link 类型没有可用控件，只保留端点与「只接受连线」提示。 */
   if (entry.control === "link") {
-    if (compact) {
-      return (
-        <div className={`relative ${dimmed ? "opacity-50" : ""}`} data-io-key={entry.ioKey}>
-          {withHandle && (
-            <PortHandle
-              dir="in"
-              id={handleId ?? entry.ioKey}
-              style={{ top: 16, transform: "translateY(-50%)" }}
-              type={entry.type}
-            />
-          )}
-          <div className="px-3.5 pt-1.5">{labelRow}</div>
-          <div className="px-3.5 pt-1 pb-1.5">
-            <span className="text-ink-muted text-2xs">只接受连线</span>
-          </div>
-        </div>
-      );
-    }
     return (
-      <div className={`relative ${dimmed ? "opacity-50" : ""}`}>
-        {withHandle && <PortHandle dir="in" id={handleId ?? entry.ioKey} type={entry.type} />}
-        <div className="bg-canvas-deep flex items-center gap-2 rounded-md px-2.5 py-1.5 pr-3.5 pl-3.5">
-          <span className="size-2 shrink-0 rounded-full" style={{ background: accent }} />
-          <TruncatedText className="text-ink-soft text-2xs min-w-0 flex-1 truncate">
-            {label}
-          </TruncatedText>
-          {/* link 行同样打印 pin 真实声明的类型：MODEL / CLIP / LATENT /
-              IMAGEUPLOAD 等自定义类型一律原样展示，不回退成 "*"。 */}
-          <TypeChip>{typeDisplay(entry.type)}</TypeChip>
-        </div>
-      </div>
+      <LinkOnlyRow
+        accent={accent}
+        compact={compact}
+        dimmed={dimmed}
+        entry={entry}
+        handleId={handleId}
+        label={label}
+        labelRow={labelRow}
+        withHandle={withHandle}
+      />
     );
   }
 
