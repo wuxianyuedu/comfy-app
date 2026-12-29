@@ -25,7 +25,10 @@ export const sizeArgs = {
     .string()
     .optional()
     .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
+  multiple: z
+    .union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)])
+    .optional()
+    .describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
   size: z
     .string()
     .optional()
