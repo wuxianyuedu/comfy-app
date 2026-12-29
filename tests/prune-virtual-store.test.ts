@@ -55,7 +55,7 @@ type Entry = {
 type Fixture = {
   entries?: Array<Entry>;
   /** 额外文件（例如造「目录在、package.json 不在」）。 */
-  extra?: Record<string, string>;
+  extra?: Record<string, string> | undefined;
   /** 不写 `pnpm-lock.yaml`（造「图读不到」）。 */
   noLock?: boolean;
   /** 不建 `.pnpm`（造「前置不成立」）。 */

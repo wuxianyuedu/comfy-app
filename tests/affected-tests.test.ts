@@ -53,7 +53,7 @@ function harness(
       changedPaths,
       testFiles,
       sourceFiles,
-      knownFailed: opts.knownFailed,
+      ...(opts.knownFailed === undefined ? {} : { knownFailed: opts.knownFailed }),
       readText: (rel: string) => files[rel] ?? null,
       tracked: opts.tracked ?? null,
     });

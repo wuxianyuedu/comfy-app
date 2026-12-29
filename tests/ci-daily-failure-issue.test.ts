@@ -79,9 +79,9 @@ const readPicked = (p: unknown): PickedLike => {
   const sn = p.sn;
   const outcome = p.outcome;
   return {
-    none: typeof none === "string" ? none : undefined,
-    sn: typeof sn === "string" ? sn : undefined,
-    outcome: isOutcome(outcome) ? { state: outcome.state } : undefined,
+    ...(typeof none === "string" ? { none } : {}),
+    ...(typeof sn === "string" ? { sn } : {}),
+    ...(isOutcome(outcome) ? { outcome: { state: outcome.state } } : {}),
   };
 };
 
