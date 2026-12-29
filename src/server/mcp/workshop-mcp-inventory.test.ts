@@ -70,6 +70,7 @@ function documentedToolNames(): Array<string> {
 const READ_ONLY_TOOL_NAMES = [
   "workshop_list_sessions",
   "workshop_get_session",
+  "workshop_get_activity",
   "workshop_get_task_status",
   "workshop_poll_task",
   "workshop_get_image",

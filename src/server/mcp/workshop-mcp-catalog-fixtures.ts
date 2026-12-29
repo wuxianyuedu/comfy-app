@@ -1,5 +1,6 @@
 /** 系列 / 资产目录工具的测试入参（独立成文件，避免主 MCP 测试文件撞行数棘轮）。 */
 export const CATALOG_TOOL_CALLS: Record<string, Record<string, unknown>> = {
+  workshop_get_activity: { sessionId: "sess_1" },
   workshop_list_workflows: { kind: "image" },
   workshop_list_skills: {},
   workshop_list_series: {},

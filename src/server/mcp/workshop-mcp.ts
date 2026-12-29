@@ -34,6 +34,7 @@ import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
 import { registerWorkshopRunTool } from "./workshop-run-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
+import { registerWorkshopActivityTool } from "./workshop-activity-tool";
 import { registerWorkshopPatchTools } from "./workshop-patch-tools";
 import { registerReviewTools } from "./workshop-review-tools";
 import { registerCatalogTools } from "./workshop-catalog-tools";
@@ -163,6 +164,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   );
 
   registerGetSessionTool(server, json);
+  registerWorkshopActivityTool(server, json);
 
   server.registerTool(
     "workshop_delete_session",
