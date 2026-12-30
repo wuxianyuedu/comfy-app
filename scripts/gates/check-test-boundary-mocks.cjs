@@ -1,22 +1,10 @@
 #!/usr/bin/env node
 /**
- * check-test-boundary-mocks.cjs —— 测试只替外部边界，新增业务模块 `vi.mock` 阻断门禁。
- *
- * 口径（docs/standards/11-测试与可观测性.md §11.30）：
- *   · 允许替外部边界：网络 / 时间 / 随机数 / 文件系统 / 子进程 / ComfyUI HTTP / 临时数据库，
- *     以及明列在 ALLOWED_BOUNDARY_PREFIXES 的基础设施适配器；
- *   · 业务模块之间禁止再新增整模块 `vi.mock` / `vi.doMock`：用参数注入、工厂或 adapter 传 fake，
- *     前端数据态走 MSW（`tests/helpers/trpc-msw.ts` / `tests/harness/render.tsx`）。
- *
- * 判据是「暂存面按文件计数不增长」：
- *   · `--staged`：对比 HEAD（或改名前的旧路径）与暂存索引里每份测试的**业务模块 mock 目标计数**，
- *     任一目标计数变大或出现新目标 ⇒ 退 1；挪行、格式化、删除存量不误报；
- *   · `--base <ref>`：平台重档形态（干净快照、没有暂存区），按 `<ref>...HEAD` 的 diff
- *     比较基线树与 HEAD 里改动测试的业务模块 mock 计数，口径同 `--staged`；
- *   · `--report`：只读统计全仓存量的测试业务 mock 数（趋势读数，恒退 0）；
- *   · 退 2 = git 读取失败 / 不在 git 检出（没跑成，不冒充「没有新增」）。
- *
- * 静态字符串字面量之外的动态目标（变量、拼接）不在这里猜；本判据只认 `vi.mock("…")` 形态。
+ * check-test-boundary-mocks.cjs —— 测试只替外部边界，禁止新增业务模块 `vi.mock`（规范 §11.30）。
+ * 允许外部边界（ALLOWED_BOUNDARY_PREFIXES 的基础设施适配器）；业务模块用参数注入/工厂/adapter 或
+ * MSW + 真实 tRPC。判据按文件计数不增长：`--staged` 比 HEAD 与暂存索引；`--base <ref>` 平台重档
+ * 比 `<ref>...HEAD` 的基线树与 HEAD；`--report` 只读存量趋势（恒退 0）；退 2 = 没跑成。
+ * 只认静态字符串字面量的 `vi.mock` / `vi.doMock`，动态目标不猜；注释与字符串先被掩码。
  */
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
@@ -332,13 +320,21 @@ function parseTestChanges(stdout) {
  * @returns {Array<{baselineRel: string, rel: string}> | null}
  */
 function testChangesFromDiff(diffArgs) {
-  const res = git(["-c", "core.quotePath=false", ...diffArgs]);
+  const res = git(diffArgs);
   return res.ok ? parseTestChanges(res.stdout) : null;
 }
 
 /** 解析 `git diff --cached --name-status -M` 的 A/M/R 行。 */
 function stagedTestChanges() {
-  return testChangesFromDiff(["diff", "--cached", "--name-status", "-M", "--diff-filter=AMR"]);
+  return testChangesFromDiff([
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "--cached",
+    "--name-status",
+    "-M",
+    "--diff-filter=AMR",
+  ]);
 }
 
 /**
@@ -406,6 +402,8 @@ function runBaseCheck(ref, log) {
     return 2;
   }
   const changes = testChangesFromDiff([
+    "-c",
+    "core.quotePath=false",
     "diff",
     "--name-status",
     "-M",
@@ -426,7 +424,7 @@ function runBaseCheck(ref, log) {
 
 /** @param {(line: string) => void} log @returns {number} */
 function runReport(log) {
-  const listed = git(["ls-files", "--", "*.test.ts", "*.test.tsx"]);
+  const listed = git(["-c", "core.quotePath=false", "ls-files", "--", "*.test.ts", "*.test.tsx"]);
   if (!listed.ok) {
     log(`${TAG} 读不到测试文件清单（git ls-files 失败）`);
     return 2;
