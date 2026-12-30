@@ -143,7 +143,7 @@ export const fullRulesetScopeExclusions = [
     rule: "typescript/no-non-null-assertion",
     files: ["**/tests/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
     reason:
-      "测试夹具里查得元素后带 ! 访问是常见写法；生产代码的非空断言由 check-non-null-assertions 硬闸守，该闸本就豁免测试文件。",
+      "测试夹具里查得元素后带 ! 访问是常见写法；生产代码的非空断言由本规则本身守，测试文件按文件类豁免。",
   },
   {
     rule: "max-nested-callbacks",

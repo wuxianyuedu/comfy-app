@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildExtractCharactersMessages } from "./character-extract-prompt";
 import {
+  allocateBatchTargetDurationSec,
   findScriptSceneByHeading,
   planScriptExtraction,
   runScriptExtraction,
@@ -85,6 +86,30 @@ describe("长剧本按场景分批", () => {
     expect(plan.notice).toContain("第 1 场之后未处理");
     expect(plan.notice).toContain("只处理了前 1 个场景");
     expect(plan.notice).toContain("共 2 场");
+  });
+
+  it("分批时长预算按字数比例分摊到各批，最后一批兜底保证总和不漂移", () => {
+    const batches = [
+      { sceneOrders: [1], text: "a".repeat(1000) },
+      { sceneOrders: [2], text: "b".repeat(3000) },
+      { sceneOrders: [3, 4], text: "c".repeat(6000) },
+    ];
+    const b1 = allocateBatchTargetDurationSec(100, batches, 0);
+    const b2 = allocateBatchTargetDurationSec(100, batches, 1);
+    const b3 = allocateBatchTargetDurationSec(100, batches, 2);
+    expect(b1?.batchTargetSec).toBe(10);
+    expect(b2?.batchTargetSec).toBe(30);
+    expect(b3?.batchTargetSec).toBe(60);
+    expect((b1?.batchTargetSec ?? 0) + (b2?.batchTargetSec ?? 0) + (b3?.batchTargetSec ?? 0)).toBe(
+      100,
+    );
+    expect(b2?.shareLabel).toContain("按字数比例分配");
+    expect(b2?.shareLabel).toContain("共 3 批");
+  });
+
+  it("单批不分摊全片时长预算", () => {
+    const batches = [{ sceneOrders: [1], text: "a".repeat(1000) }];
+    expect(allocateBatchTargetDurationSec(100, batches, 0)).toBeNull();
   });
 
   it("按镜头场景标题找回对应剧本块，且能忽略空白与大小写差异", () => {

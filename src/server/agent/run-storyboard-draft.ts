@@ -1,3 +1,4 @@
+/* sequential-await: 分批拆镜按剧本顺序逐批请求模型，后批依赖前批摘要 */
 import { logger } from "~/lib/core/logger";
 import { asRecord } from "~/lib/is-record";
 import { completeLLMStructured } from "~/lib/llm/server";
@@ -10,8 +11,9 @@ import {
 } from "~/lib/workshop/storyboard-prompt";
 import { matchSceneByHeading, matchedCharacters } from "~/lib/workshop/script-parse";
 import {
+  allocateBatchTargetDurationSec,
   parseIdeaToScenesDetailed,
-  runScriptExtraction,
+  planScriptExtraction,
   workshopUid,
 } from "~/lib/workshop/script-parser";
 import { shotLabel } from "~/lib/workshop/shot-label";
@@ -79,6 +81,62 @@ export function resolveStoryboardScenes(row: Production): {
   return { derived: true, scenes: parsed.scenes };
 }
 
+function batchDurationPromptOptions(
+  targetDurationSec: number | null,
+  batches: ReturnType<typeof planScriptExtraction>["batches"],
+  batchIndex: number,
+) {
+  if (targetDurationSec === null) {
+    return {};
+  }
+  const durationBudget = allocateBatchTargetDurationSec(targetDurationSec, batches, batchIndex);
+  if (!durationBudget) {
+    return { targetDurationSec };
+  }
+  return {
+    batchShareLabel: durationBudget.shareLabel,
+    batchTargetDurationSec: durationBudget.batchTargetSec,
+    totalTargetDurationSec: targetDurationSec,
+  };
+}
+
+async function collectStoryboardDraftItems(opts: {
+  cfg: LLMConfig;
+  knownNames: Array<string>;
+  meta: ReturnType<typeof projectMeta>;
+  revisionNotes: Array<string>;
+  scriptMarkdown: string;
+  styleName: string | undefined;
+  stylePrompt: string;
+  targetDurationSec: number | null;
+}) {
+  const plan = planScriptExtraction(opts.scriptMarkdown);
+  const items: Array<unknown> = [];
+  for (let i = 0; i < plan.batches.length; i++) {
+    const batch = plan.batches[i];
+    if (!batch) {
+      continue;
+    }
+    const partLabel = plan.batches.length > 1 ? batch.label : undefined;
+    const part = await completeLLMStructured(
+      opts.cfg,
+      buildStoryboardScriptMessages(batch.text, opts.knownNames, {
+        ...(partLabel === undefined ? {} : { partLabel }),
+        previousSummary: batch.previousSummary,
+        projectType: opts.meta.type,
+        ...(opts.styleName === undefined ? {} : { styleName: opts.styleName }),
+        tone: opts.meta.tone,
+        ...(opts.stylePrompt === "" ? {} : { stylePrompt: opts.stylePrompt }),
+        ...(opts.revisionNotes.length === 0 ? {} : { revisionNotes: opts.revisionNotes }),
+        ...batchDurationPromptOptions(opts.targetDurationSec, plan.batches, i),
+      }),
+      storyboardShotListSchema,
+    );
+    items.push(...part);
+  }
+  return { items, plan };
+}
+
 /** 按当前剧本（可带上一版质量评审的定向重拆意见）调模型拆镜并组装 Shot。 */
 export async function draftStoryboardFromScript(
   opts: DraftStoryboardOptions,
@@ -106,22 +164,16 @@ export async function draftStoryboardFromScript(
     ...(run.visualBible ? { visualBible: run.visualBible } : {}),
     ...(run.negativeExtra ? { negativeExtra: run.negativeExtra } : {}),
   };
-  const { items, plan } = await runScriptExtraction(row.scriptMarkdown, async (batch, batchMeta) =>
-    completeLLMStructured(
-      cfg,
-      buildStoryboardScriptMessages(batch.text, knownNames, {
-        partLabel: batchMeta.label,
-        previousSummary: batch.previousSummary,
-        projectType: meta.type,
-        tone: meta.tone,
-        styleName,
-        ...(stylePrompt === "" ? {} : { stylePrompt }),
-        ...(revisionNotes.length === 0 ? {} : { revisionNotes }),
-        ...(targetDurationSec === null ? {} : { targetDurationSec }),
-      }),
-      storyboardShotListSchema,
-    ),
-  );
+  const { items, plan } = await collectStoryboardDraftItems({
+    cfg,
+    knownNames,
+    meta,
+    revisionNotes,
+    scriptMarkdown: row.scriptMarkdown,
+    styleName,
+    stylePrompt,
+    targetDurationSec,
+  });
   const drafted: Array<{ linkedFull: Array<Character>; shot: Shot }> = [];
   let outputIndex = 0;
   for (const it of items.map((item) => normalizeStoryboardShot(item))) {
