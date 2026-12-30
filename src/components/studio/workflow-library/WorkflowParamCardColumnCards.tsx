@@ -14,8 +14,7 @@ import {
 } from "~/lib/workflow/workflow-param-mapping";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
 import {
-  preferredSizeSourceFor,
-  sizeSourceNote,
+  isSizeSource,
   sizeSourceSwitchLabel,
   type SizeSource,
 } from "~/lib/workflow/workflow-size-source";
@@ -50,15 +49,18 @@ export type WorkflowParamCardColumnProps = {
   isManual?: (entryId: string) => boolean;
   onReset?: (entryId: string) => void;
   onSelect?: (entryId: string | null) => void;
-  /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`）。只读消费方不传。 */
-  onSizeSourceChange?: (enabled: boolean) => void;
+  /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`；null = 关闭来源）。
+   *  只读消费方不传（图片卡上也不渲染开关）。 */
+  onSizeSourceChange?: (from: SizeSource | null) => void;
   /** 当前模式下「条目 → 目标 ioKey」的生效落点。 */
   resolved: Record<string, string | null>;
   /** 作者手里正选中的条目（线被点选 / 卡片被点）。 */
   selectedEntryId?: string | null;
-  /** 该模式生效的尺寸来源（工作流级覆盖 > 模式契约默认；null = 尺寸由外部传入）。
-   *  非空时尺寸卡不接受连线，展示来源说明而不是「未配置」。 */
+  /** 该模式生效的尺寸来源（`paramMap.sizeSource.mode:<模式>`；null = 尺寸由外部传入）。
+   *  非空时对应的图片卡开关点亮、尺寸卡置灰并展示「使用 X 尺寸」的只读说明。 */
   sizeSource?: SizeSource | null;
+  /** 图片卡开关措辞：视频类「作为视频尺寸」/ 生图类「作为图片尺寸」。缺省按视频类。 */
+  sizeSourceToggleLabel?: string | undefined;
 };
 
 /** 卡片宽度：与项目画布节点同宽，两列并排时仍放得下。 */
@@ -148,18 +150,21 @@ function hostNodeIdOf(entry: ParamEntry | undefined): string {
   return entry?.nodeId ?? "";
 }
 
-/** 尺寸来源开关的措辞与「打开后写哪个来源」：已生效的来源优先，否则按契约里实际
- *  可用的图片口取（没有口子清单时退回参考图，与词表引入前的既有行为一致）。 */
-function sizeToggleSourceOf(
-  sizeSource: SizeSource | null,
-  contractEntries: ReadonlyArray<{ id: string; label: string }> | undefined,
-): SizeSource {
-  return (
-    sizeSource ??
-    preferredSizeSourceFor((contractEntries ?? []).map((item) => item.id)) ??
-    "reference-image"
-  );
-}
+/** 图片卡内部的「作为视频 / 图片尺寸」开关：打开即把这张图设为该模式的尺寸来源（互斥）。 */
+const SizeSourceToggle = ({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (enabled: boolean) => void;
+}) => (
+  <FieldLabel className="text-ink-faint hover:text-ink text-2xs flex cursor-pointer items-center gap-1.5">
+    <Switch checked={checked} onCheckedChange={onChange} size="sm" />
+    {label}
+  </FieldLabel>
+);
 
 type ParamCardSlotProps = WorkflowParamCardColumnProps & {
   entry: ParamEntry;
@@ -184,7 +189,6 @@ const SizeParamCard = (props: SizeParamCardProps) => {
     onReset,
     endpoint,
     sizeSource = null,
-    onSizeSourceChange,
   } = props;
   const first = forms[0];
   if (first === undefined) {
@@ -194,60 +198,59 @@ const SizeParamCard = (props: SizeParamCardProps) => {
     contractEntries?.find((item) => item.id === "size")?.label ?? sizeSubLabel("size");
   const derived = sizeSource !== null;
   return (
-    <div className="flex flex-col gap-1" key="size">
-      <WorkflowParamCard
-        canReset={canWire && !derived && SIZE_SUB_IDS.some((id) => isManual?.(id) === true)}
-        canWire={canWire && !derived}
-        classLabel={paramClassStyle("size").label}
-        cls="size"
-        endpoint={derived ? undefined : endpoint}
-        entryId="size"
-        footNote={sizeSource === null ? undefined : sizeSourceNote(sizeSource)}
-        headerBadges={
-          <>
-            <WiringDiffBadge kind={pickDiffKind(diffBadgeById, SIZE_SUB_IDS)} />
-            {entryBadges(contractStatusById?.["size"])}
-          </>
-        }
-        hostNodeId={hostNodeIdOf(first)}
-        idLabel="size"
-        label={sizeLabel}
-        onReset={canWire && !derived ? () => onReset?.("size") : undefined}
-        onSelect={
-          onSelect
-            ? () => {
-                onSelect("size");
-              }
-            : undefined
-        }
-        outputPorts={forms.map((item) => {
-          const target = resolved[item.id] ?? null;
-          /* 类型**恒为这个形态自己的类型**，不随落点变（用户口径：「尺寸上是
-           *  什么类型就显示什么类型，不要跟连接的参数类型变换」）。
-           *  宽度 / 高度 / 像素量 = FLOAT，分辨率档 / 倍数 = INT，宽高比 =
-           *  COMBO（见 `sizeSubTypeDisplay`）。 */
-          return {
-            name: item.id,
-            display: sizeSubLabel(item.cls),
-            type: sizeSubTypeDisplay(item.cls),
-            connected: target !== null && target !== "",
-            ioKey: target ?? "",
-            handleId: item.id,
-            active: target !== null && target !== "",
-          };
-        })}
-        readOnly={!canWire}
-        /* 选中的可能是这张卡（`size`）或它的某一条线（子口 id）：两种都点亮。 */
-        selected={sizeGroupIds(selectedEntryId).some((id) => SIZE_SUB_IDS.includes(id))}
-        width={CARD_WIDTH}
-      />
-      {onSizeSourceChange ? (
-        <FieldLabel className="text-ink-faint hover:text-ink text-2xs flex cursor-pointer items-center gap-1.5 px-0.5">
-          <Switch checked={derived} onCheckedChange={onSizeSourceChange} size="sm" />
-          {sizeSourceSwitchLabel(sizeToggleSourceOf(sizeSource, contractEntries))}
-        </FieldLabel>
-      ) : null}
-    </div>
+    <WorkflowParamCard
+      canReset={canWire && !derived && SIZE_SUB_IDS.some((id) => isManual?.(id) === true)}
+      canWire={canWire && !derived}
+      classLabel={paramClassStyle("size").label}
+      cls="size"
+      dimmed={derived}
+      endpoint={derived ? undefined : endpoint}
+      entryId="size"
+      headerBadges={
+        <>
+          <WiringDiffBadge kind={pickDiffKind(diffBadgeById, SIZE_SUB_IDS)} />
+          {entryBadges(contractStatusById?.["size"])}
+        </>
+      }
+      hostNodeId={hostNodeIdOf(first)}
+      idLabel="size"
+      key="size"
+      label={sizeLabel}
+      onReset={canWire && !derived ? () => onReset?.("size") : undefined}
+      onSelect={
+        onSelect
+          ? () => {
+              onSelect("size");
+            }
+          : undefined
+      }
+      outputPorts={forms.map((item) => {
+        const target = resolved[item.id] ?? null;
+        /* 类型**恒为这个形态自己的类型**，不随落点变（用户口径：「尺寸上是
+         *  什么类型就显示什么类型，不要跟连接的参数类型变换」）。
+         *  宽度 / 高度 / 像素量 = FLOAT，分辨率档 / 倍数 = INT，宽高比 =
+         *  COMBO（见 `sizeSubTypeDisplay`）。 */
+        return {
+          name: item.id,
+          display: sizeSubLabel(item.cls),
+          type: sizeSubTypeDisplay(item.cls),
+          connected: target !== null && target !== "",
+          ioKey: target ?? "",
+          handleId: item.id,
+          active: target !== null && target !== "",
+        };
+      })}
+      readOnly={!canWire}
+      /* 选中的可能是这张卡（`size`）或它的某一条线（子口 id）：两种都点亮。 */
+      selected={sizeGroupIds(selectedEntryId).some((id) => SIZE_SUB_IDS.includes(id))}
+      /* 尺寸来源生效时，尺寸卡无效：卡内只显示「使用 X 尺寸」说明，不再放开关。 */
+      trailing={
+        sizeSource === null ? undefined : (
+          <span className="text-ink-soft text-2xs">{sizeSourceSwitchLabel(sizeSource)}</span>
+        )
+      }
+      width={CARD_WIDTH}
+    />
   );
 };
 
@@ -269,6 +272,9 @@ const ReferenceImageCard = (props: ReferenceImageCardProps) => {
     isManual,
     onReset,
     endpoint,
+    sizeSource = null,
+    sizeSourceToggleLabel = "作为视频尺寸",
+    onSizeSourceChange,
   } = props;
   const cardLabel =
     contractEntries?.find((item) => item.id === "reference-image")?.label ??
@@ -312,6 +318,17 @@ const ReferenceImageCard = (props: ReferenceImageCardProps) => {
       readOnly={!canWire}
       /* 选中这张卡或它下面任意一条线，都点亮整张卡。 */
       selected={slots.some((item) => selectedEntryId === item.id)}
+      trailing={
+        onSizeSourceChange ? (
+          <SizeSourceToggle
+            checked={sizeSource === "reference-image"}
+            label={sizeSourceToggleLabel}
+            onChange={(enabled) => {
+              onSizeSourceChange(enabled ? "reference-image" : null);
+            }}
+          />
+        ) : undefined
+      }
       width={CARD_WIDTH}
     />
   );
@@ -335,9 +352,13 @@ const EntryParamCard = (props: EntryParamCardProps) => {
     isManual,
     onReset,
     endpoint,
+    sizeSource = null,
+    sizeSourceToggleLabel = "作为视频尺寸",
+    onSizeSourceChange,
   } = props;
   const style = paramClassStyle(entry.cls);
   const cardLabel = contractEntries?.find((item) => item.id === entry.id)?.label ?? entry.label;
+  const source = isSizeSource(entry.id) ? entry.id : null;
   return (
     <WorkflowParamCard
       canReset={canWire && isManual?.(entry.id) === true}
@@ -367,6 +388,17 @@ const EntryParamCard = (props: EntryParamCardProps) => {
       outputPorts={paramOutputPorts(entry, io, resolved[entry.id], cardLabel)}
       readOnly={!canWire}
       selected={selectedEntryId === entry.id}
+      trailing={
+        source !== null && onSizeSourceChange ? (
+          <SizeSourceToggle
+            checked={sizeSource === source}
+            label={sizeSourceToggleLabel}
+            onChange={(enabled) => {
+              onSizeSourceChange(enabled ? source : null);
+            }}
+          />
+        ) : undefined
+      }
       width={CARD_WIDTH}
     />
   );

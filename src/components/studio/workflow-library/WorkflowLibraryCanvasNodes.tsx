@@ -59,6 +59,7 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
     onSelect,
     onReset,
     sizeSource,
+    sizeSourceToggleLabel,
     onSizeSourceChange,
   } = content;
   return (
@@ -91,6 +92,7 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
         resolved={cards.resolved}
         selectedEntryId={selectedEntryId}
         sizeSource={sizeSource}
+        sizeSourceToggleLabel={sizeSourceToggleLabel}
       />
     </div>
   );

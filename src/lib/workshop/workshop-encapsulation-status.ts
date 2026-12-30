@@ -32,7 +32,7 @@ import {
   type ModeContractInputId,
 } from "./model-mode-contract";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { resolveSizeSource, type SizeSource } from "~/lib/workflow/workflow-size-source";
+import { sizeSourceForMode, type SizeSource } from "~/lib/workflow/workflow-size-source";
 
 /** 工坊控件形态：尺寸在工坊里是「比例 + 分辨率 / 比例 + 百万像素 + 倍数」组合控件，
  *  时长是秒数选择。`number` 是数值输入框（自定义口的「数字」类型，以及 seed /
@@ -68,7 +68,7 @@ export type EncapsulationStatus = {
    *  恒为 ready（没有「缺了它就不能用」的口）。 */
   ready: boolean;
   resolvedCount: number;
-  /** 该模式**生效的尺寸来源**（工作流级覆盖 > 模式契约默认；null = 尺寸由外部传入）：
+  /** 该模式**生效的尺寸来源**（工作流级 `paramMap.sizeSource.mode:<模式>`；null = 尺寸由外部传入）：
    *  非空时尺寸口不要求落点，表单侧的尺寸控件改为只读展示那张图的像素大小。 */
   sizeSource: SizeSource | null;
 };
@@ -103,14 +103,12 @@ export function deriveEncapsulationStatus(args: {
     id: string;
     label: string;
   }>;
-  /** 模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
-  contractSizeSource?: SizeSource | null | undefined;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
   paramMap: Record<string, unknown> | null | undefined;
   requiredInputs?: ReadonlyArray<string>;
 }): EncapsulationStatus {
-  const { io, paramMap, mode, contractEntries, requiredInputs, contractSizeSource } = args;
+  const { io, paramMap, mode, contractEntries, requiredInputs } = args;
   /* 调用方（封装面板 / 库列表 / 生成前预检）传的是**存库原始形状**
    *  （`{ source: { "mode:X": {…} } }`），而下游 `resolveMapping` /
    *  `manualTargetFor` 只认解析后的 `ParamMapping` —— 没有这一次解析，落点
@@ -150,11 +148,7 @@ export function deriveEncapsulationStatus(args: {
   for (const id of SIZE_SUB_IDS) {
     sizeWired[id] = resolved[id] ?? manualTargetFor(mapping, id, mode ?? null);
   }
-  const sizeSource = resolveSizeSource({
-    contractSizeSource,
-    mode: mode ?? null,
-    paramMap,
-  });
+  const sizeSource = sizeSourceForMode(paramMap, mode ?? null);
   const sizeDetermined = sizeSource !== null || isSizeDetermined(sizeWired);
   const sizeSubTarget = (): string | null => {
     for (const id of SIZE_SUB_IDS) {

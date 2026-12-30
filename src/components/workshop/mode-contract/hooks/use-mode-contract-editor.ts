@@ -14,14 +14,12 @@ import type {
   ModeContractCustomKind,
   ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
-import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { upperToken } from "~/lib/upper-token";
 import { useModeContractBatch } from "./use-mode-contract-batch";
 import { useModeContractDraftInputs } from "./use-mode-contract-draft-inputs";
 import { useModeContractDraftState } from "./use-mode-contract-draft-state";
 import type { ContractChangeSummary } from "./use-mode-contract-history";
 import { useModeContractModes, type NewModeArgs } from "./use-mode-contract-modes";
-import { useModeContractSizeSource } from "./use-mode-contract-size-source";
 import { useModeContracts } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
@@ -104,8 +102,6 @@ export type ModeContractEditorController = {
   setDraft: (draft: ModeContract) => void;
   /** 批量设置必备 / 可选。 */
   setInputsRequired: (ids: ReadonlyArray<ModeContractInputId>, required: boolean) => void;
-  /** 设置尺寸来源（模式级默认；null = 清掉声明，尺寸口由外部传入）。 */
-  setSizeSource: (source: SizeSource | null) => void;
   /** 生效注册表（成品配置 + 本机覆盖，逐模式合并）。 */
   stored: Array<ModeContract>;
   /** 切换某个口的「必备」状态。 */
@@ -123,10 +119,6 @@ export function useModeContractEditor(): ModeContractEditorController {
     setSaved: draftState.setSavedRaw,
   });
   /* 批量 / 导入流程独立成子 hook（#5749 / #5751）。 */
-  const { setSizeSource } = useModeContractSizeSource({
-    setDraft: draftState.setDraftRaw,
-    setSaved: draftState.setSavedRaw,
-  });
   const batch = useModeContractBatch(
     registry,
     draftState.enqueueRegistryResult,
@@ -186,7 +178,6 @@ export function useModeContractEditor(): ModeContractEditorController {
     moveInputTo: inputs.moveInputTo,
     removeInputs: inputs.removeInputs,
     setInputsRequired: inputs.setInputsRequired,
-    setSizeSource,
     addCustomInput: inputs.addCustomInput,
     renameCustomInput: inputs.renameCustomInput,
     nextReferenceImageId: inputs.nextReferenceImageId,

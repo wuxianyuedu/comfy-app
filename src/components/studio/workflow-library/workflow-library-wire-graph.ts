@@ -217,9 +217,11 @@ export type LibraryNodeContent = {
     contractStatusById?: Record<string, { required: boolean; resolved: boolean }> | undefined;
     onReset: (entryId: string) => void;
     onSelect: (entryId: string | null) => void;
-    onSizeSourceChange?: ((enabled: boolean) => void) | undefined;
+    onSizeSourceChange?: ((from: SizeSource | null) => void) | undefined;
     selectedEntryId: string | null;
-    /** 生效的尺寸来源（非空时尺寸卡改展示来源说明、不接受连线）；null = 外部传入。 */
+    /** 生效的尺寸来源（非空时图片卡开关点亮、尺寸卡置灰并展示来源说明）；null = 外部传入。 */
     sizeSource: SizeSource | null;
+    /** 图片卡上尺寸来源开关的措辞（视频类「作为视频尺寸」/ 生图类「作为图片尺寸」）。 */
+    sizeSourceToggleLabel?: string | undefined;
   };
 };
