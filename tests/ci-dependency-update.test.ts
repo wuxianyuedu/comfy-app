@@ -373,4 +373,9 @@ describe("实现约束", () => {
     expect(WORKFLOW).toContain("schedule:");
     expect(PR_SOURCE).toContain('io.env["CNB_PULL_REQUEST_TOKEN"] ?? token');
   });
+
+  it("workflow 检出取全量历史（pre-commit 的来源锚要解析历史提交）", () => {
+    expect(WORKFLOW).toContain("fetch-depth: 0");
+    expect(WORKFLOW).not.toContain("fetch-depth: 1");
+  });
 });
