@@ -177,7 +177,7 @@ export function registerReviewTools(
     {
       title: "重出单镜",
       description:
-        "评审不合格后重出一个镜头：mode=gacha 同提示词换种子重出；mode=reprompt 据评审意见改写提示词（或用 newPrompt）后重出。会退回该镜头、覆盖当前图像引用并让 rev 自增（旧图不再被视为当前产物，已有评审失效；不删除绑定项目与磁盘文件），是否立即重跑由后续 run/生图决定。",
+        "评审不合格后重出一个镜头：mode=gacha 同提示词换种子重出；mode=reprompt 据评审意见改写提示词（或用 newPrompt）并同样换新种子后重出。会退回该镜头、覆盖当前图像引用并让 rev 自增（旧图不再被视为当前产物，已有评审失效；不删除绑定项目与磁盘文件），是否立即重跑由后续 run/生图决定。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
