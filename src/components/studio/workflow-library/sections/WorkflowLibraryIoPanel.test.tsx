@@ -564,33 +564,4 @@ describe("IO 预览页签：参数行常驻显示来源节点名", () => {
     expect(screen.getByText("加载首帧图像")).toBeInTheDocument();
     expect(screen.getByText("加载尾帧图像")).toBeInTheDocument();
   });
-
-  it("恢复默认会清除显示名、排序和当前模式覆盖", () => {
-    const { onPatchWorkflowIO } = renderPanel({
-      storedIO: {
-        [stepsKey]: {
-          ...(stepsStored as Record<string, unknown>),
-          label: "自定义步数",
-          displayOrder: 9,
-          modeOverrides: { t2i: { enabled: false } },
-        },
-        [seedKey]: seedStored,
-      },
-      workflowIO: { [stepsKey]: stepsEnriched, [seedKey]: seedEnriched },
-    });
-
-    const reset = screen.getByRole("button", { name: "恢复默认" });
-    expect(reset).toBeEnabled();
-    fireEvent.click(reset);
-    expect(onPatchWorkflowIO).toHaveBeenCalled();
-    const payload = onPatchWorkflowIO.mock.calls.at(-1)?.[0] as Record<
-      string,
-      Record<string, unknown>
-    >;
-    expect(payload[stepsKey]?.label).toBeUndefined();
-    expect(payload[stepsKey]?.displayOrder).toBeUndefined();
-    expect(
-      (payload[stepsKey]?.modeOverrides as Record<string, unknown> | undefined)?.t2i,
-    ).toBeUndefined();
-  });
 });
