@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { WorkflowLibraryIoPanel } from "./WorkflowLibraryIoPanel";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
 describe("WorkflowLibraryIoPanel reset", () => {
   it("恢复默认会清除显示名、排序和当前模式覆盖", () => {
     const stepsKey = "7::widget::steps";
@@ -27,7 +29,7 @@ describe("WorkflowLibraryIoPanel reset", () => {
       [stepsKey]: { ...base, label: "步数", type: "INT", defaultValue: 20 },
     };
     const onPatchWorkflowIO = vi
-      .fn<(io: WorkflowIOMap) => Promise<void>>()
+      .fn<(io: Record<string, unknown>) => Promise<void>>()
       .mockResolvedValue(undefined);
     render(
       <WorkflowLibraryIoPanel
@@ -46,8 +48,12 @@ describe("WorkflowLibraryIoPanel reset", () => {
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
     const arg = onPatchWorkflowIO.mock.calls.at(-1)?.[0] ?? {};
     const entry = arg[stepsKey];
-    expect(entry).not.toHaveProperty("label");
-    expect(entry).not.toHaveProperty("displayOrder");
-    expect(entry?.modeOverrides ?? {}).not.toHaveProperty("t2i");
+    if (!isRecord(entry)) {
+      throw new Error("expected patched entry");
+    }
+    expect(Object.hasOwn(entry, "label")).toBe(false);
+    expect(Object.hasOwn(entry, "displayOrder")).toBe(false);
+    const overrides = entry["modeOverrides"];
+    expect(isRecord(overrides) ? Object.hasOwn(overrides, "t2i") : false).toBe(false);
   });
 });
