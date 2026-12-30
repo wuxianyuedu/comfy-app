@@ -71,7 +71,9 @@ const STATE_CHANGE_KINDS: ReadonlyArray<ComfyStateChange["kind"]> = [
 ];
 
 function isStateChangeKind(value: unknown): value is ComfyStateChange["kind"] {
-  return typeof value === "string" && STATE_CHANGE_KINDS.some((kind) => kind === value);
+  return (
+    typeof value === "string" && (STATE_CHANGE_KINDS as ReadonlyArray<unknown>).includes(value)
+  );
 }
 
 /** 帧形状收窄：外部输入，逐字段判型。 */

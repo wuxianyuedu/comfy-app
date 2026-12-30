@@ -189,7 +189,7 @@ export function compareTargets(dev, reference) {
 export function thirdPartyEngineUsage(bench, thirdPartyFilters) {
   /** @type {EngineUsage} */
   const empty = { state: "unknown", label: "未知", seconds: 0, process: "" };
-  if (!bench || !bench.ran) {
+  if (!bench?.ran) {
     return empty;
   }
   for (const target of bench.targets) {

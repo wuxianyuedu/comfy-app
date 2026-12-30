@@ -189,7 +189,7 @@ describe("readPullDiffless：两条读命令，一次写动作都没有", () => 
     expect(got.found).toBe(2);
     expect(got.missing).toBe(0);
     expect(calls.some((c) => c.startsWith("cnb pulls list-pull-files"))).toBe(true);
-    expect(calls.some((c) => c === "git show 79fa95cf:a.ts")).toBe(true);
+    expect(calls.includes("git show 79fa95cf:a.ts")).toBe(true);
     for (const write of ["post-", "patch-pull", "merge-pull", "update-issue", "delete-"]) {
       expect(
         calls.some((c) => c.includes(write)),

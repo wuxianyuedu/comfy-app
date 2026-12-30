@@ -175,10 +175,8 @@ export function useVideoStudioGeneration(args: {
             resolve({ ok: true, newTaskId: taskId, outputUrl });
             return;
           }
-          {
-            patchShot(shotId, { clipStatus: "failed" });
-            setShotError(shotId, "任务超时（30 分钟无进展）");
-          }
+          patchShot(shotId, { clipStatus: "failed" });
+          setShotError(shotId, "任务超时（30 分钟无进展）");
           resolve({ ok: outputUrl !== null, newTaskId: taskId, outputUrl });
         },
       });

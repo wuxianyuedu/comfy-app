@@ -34,7 +34,7 @@ export const PROJECT_TYPES = [
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 /** `ProjectType` 运行期守卫：外来值收进 union，不在词表返回 false，由调用点按自己的口径回落。 */
 export function isProjectType(v: unknown): v is ProjectType {
-  return PROJECT_TYPES.some((candidate) => candidate === v);
+  return (PROJECT_TYPES as ReadonlyArray<unknown>).includes(v);
 }
 /* 剧本里的一个场景。 */
 export type Scene = {
@@ -104,7 +104,7 @@ export const DEFAULT_SHOT_TYPE: ShotType = "medium";
  *  不在清单里的一律回落默认档 —— 不抛错（一条镜头的景别写错不该毁掉整批解析），
  *  但也不放它进类型系统。 */
 function isShotType(v: unknown): v is ShotType {
-  return typeof v === "string" && SHOT_TYPES.some((type) => type === v);
+  return typeof v === "string" && (SHOT_TYPES as ReadonlyArray<string>).includes(v);
 }
 
 export function normalizeShotType(raw: unknown): ShotType {
@@ -231,7 +231,7 @@ function includesEnumValue<const T extends ReadonlyArray<string>>(
   values: T,
   value: unknown,
 ): value is T[number] {
-  return typeof value === "string" && values.some((candidate) => candidate === value);
+  return typeof value === "string" && (values as ReadonlyArray<unknown>).includes(value);
 }
 
 function optionalEnum<const T extends ReadonlyArray<string>>(values: T) {

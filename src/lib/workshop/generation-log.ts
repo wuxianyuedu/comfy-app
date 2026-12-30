@@ -35,7 +35,7 @@ export const MAX_LOG_SUMMARY_CHARS = 600;
 export const MAX_LOG_DETAIL_CHARS = 12_000;
 
 function isGenerationLogStage(v: unknown): v is GenerationLogStage {
-  return typeof v === "string" && GENERATION_LOG_STAGES.some((stage) => stage === v);
+  return typeof v === "string" && (GENERATION_LOG_STAGES as ReadonlyArray<unknown>).includes(v);
 }
 
 /** 任意输入 → 可落盘条目；形状不合法（无摘要）返回 null，坏数据不炸文件。 */

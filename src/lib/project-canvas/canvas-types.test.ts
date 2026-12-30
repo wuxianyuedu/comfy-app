@@ -33,13 +33,13 @@ describe("StrictCanvasNodeData — 字段名拼错必须编译不过", () => {
     const d: StrictCanvasNodeData = defaultData("image");
 
     // @ts-expect-error prompt 拼成 promt 必须报错（索引签名已不在严格声明里）
-    void d.promt;
+    expect(d.promt).toBeUndefined();
     // @ts-expect-error steps 拼成 stepz 必须报错
-    void d.stepz;
+    expect(d.stepz).toBeUndefined();
     // @ts-expect-error kind 拼成 knd 必须报错
-    void d.knd;
+    expect(d.knd).toBeUndefined();
     // @ts-expect-error 完全不存在字段必须报错
-    void d.thisFieldDoesNotExist;
+    expect(d.thisFieldDoesNotExist).toBeUndefined();
 
     expect(true).toBe(true);
   });
@@ -74,7 +74,7 @@ describe("asCanvasNodeData — 唯一的数据收口点", () => {
     const raw: unknown = {};
     const d = asCanvasNodeData(raw);
     // @ts-expect-error 收窄后拼错字段名同样报错——这是收口的意义
-    void d.promt;
+    expect(d.promt).toBeUndefined();
     expect(d).toBeDefined();
   });
 });
