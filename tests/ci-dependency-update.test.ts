@@ -222,6 +222,10 @@ describe("失败单幂等与动态标题", () => {
   type FakeResponse = { json: () => Promise<unknown>; ok: boolean; status: number };
   type FakeFetch = (url: string, init?: RequestInit) => Promise<FakeResponse>;
   type FetchCall = { init: RequestInit | undefined; url: string };
+  const parseBody = (call: FetchCall | undefined) => {
+    const body = call?.init?.body;
+    return typeof body === "string" ? asRecord(JSON.parse(body)) : null;
+  };
 
   it("标题按 reasons 动态生成：只有缺令牌才写「缺 CNB 侧令牌」", () => {
     expect(blockedIssueTitle(["`CNB_TOKEN` 缺席（这一格要在 CNB 源库推分支 / 开 PR）"])).toBe(
@@ -269,7 +273,7 @@ describe("失败单幂等与动态标题", () => {
       "https://api.github.com/repos/o/r/issues?state=open&labels=dependencies&per_page=100",
       "https://api.github.com/repos/o/r/issues/13/comments",
     ]);
-    const comment = asRecord(JSON.parse(String(calls[1]?.init?.body ?? "")));
+    const comment = parseBody(calls[1]);
     expect(comment?.["body"]).toContain("git push 退 1");
   });
 
@@ -296,7 +300,7 @@ describe("失败单幂等与动态标题", () => {
     expect(written).toBe(true);
     expect(calls).toHaveLength(2);
     expect(calls[1]?.url).toBe("https://api.github.com/repos/o/r/issues");
-    const posted = asRecord(JSON.parse(String(calls[1]?.init?.body ?? "")));
+    const posted = parseBody(calls[1]);
     expect(posted?.["title"]).toBe(
       "dependency-updates: 候选 PR 开不出来（pnpm-deps：cargo update 退 1）",
     );
