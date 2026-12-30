@@ -215,6 +215,8 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
           "gate-chain-scripts.cjs": { what: "门禁链扫描口径", why: "共享实现件" },
           "gate-executors-parts.cjs": { what: "判据执行者台账实现分片", why: "共享实现件" },
           "gate-scan-read.cjs": { what: "暂存清单读取", why: "共享实现件" },
+          "repo-context.cjs": { what: "仓库上下文快照读取", why: "共享实现件" },
+          "stats.cjs": { what: "子进程读数账本", why: "共享实现件" },
           "repair-probe.cjs": { what: "探针", why: "一次性工具，不是判据" },
         },
       }),
