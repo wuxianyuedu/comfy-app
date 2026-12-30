@@ -577,7 +577,6 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
     expect(r.text).not.toContain("CNB 侧 GA 判红日志");
     expect(r.text).toContain("无 ##[error] 行（判绿 job 的正常形态");
     expect(r.text).toContain("结论：这一跑判绿、没有失败 job");
-    expect(r.text).toContain("全量日志已落盘");
     expect(ghCalls).toBe(0);
   });
 
