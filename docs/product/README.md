@@ -84,9 +84,8 @@
   「做什么、怎么算做完」。
 - **带数字的需求 / 验收条款**：同批写判据或标「仅评审」并登记 `scripts/gates/.review-only-clauses.json`（与规范 19 章 §19.2 第 5 条同一条口径，清单条数只减不增，由 `pnpm doc:check` 判）。
 - 本目录的登记与校验范围见 `scripts/docs/doc-facts.cjs`（`SCOPED_DOCS` /
-  `SCOPED_DOC_DIRS`）与 `docs/README.md` §1 文档体系总览。
-- **两个计数（功能域数 / 编号化需求条数）在 `docs/README.md` 与本文件里各写一次**：
-  它们不是手抄的装饰，而是由 `pnpm doc:check` 按 `feature-catalog.md` 的总表
-  **现场核对**的事实（key：`product.domains.count` / `product.requirements.count`，
-  登记表见 `docs/reference-facts.md` §1.7）—— 改了总表却没改这两处，判据当场报错；
-  两处也从此不会再各说各的。
+  `SCOPED_DOC_DIRS`）与 `docs/README.md` 的文档体系总览。
+- **两个计数（功能域数 / 编号化需求条数）只写在本文件一处**（`docs/README.md` 不再抄第二份）：
+  它们由 `pnpm doc:check` 按 `feature-catalog.md` 的总表**现场核对**（key：
+  `product.domains.count` / `product.requirements.count`，登记表见
+  `docs/reference-facts.md` §1.7）—— 改了总表却没改这一处，判据当场报错。

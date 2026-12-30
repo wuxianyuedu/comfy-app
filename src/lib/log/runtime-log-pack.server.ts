@@ -30,7 +30,6 @@ import {
   legacyRuntimeLogFileName,
   parseRuntimeLogFileName,
   runtimeLogFileName,
-  type RuntimeLogFileName,
   type RuntimeLogSource,
 } from "~/lib/log/runtime-log-file";
 
@@ -270,4 +269,4 @@ export function countRuntimeLogFiles(
 }
 
 /** 名字形态的再导出一层（调用方从 `.server` 拿写入器时常常也要判形态）。 */
-export type { RuntimeLogFileName, RuntimeLogSource };
+export type { RuntimeLogSource };

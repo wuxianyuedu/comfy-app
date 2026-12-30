@@ -43,6 +43,10 @@ export const STORYBOARD_SECTION_LABELS = [
 
 /** 分镜提示词可选上下文（项目类型 / 基调 / 风格 / 目标总时长 / 分批上下文）。 */
 export type StoryboardPromptOptions = {
+  /** 分批时本批预算占比说明（如“按字数占比 30%”）。 */
+  batchShareLabel?: string;
+  /** 分批时本批时长预算（秒）；提供时优先作为本批目标，避免把全片预算重复下发到每批。 */
+  batchTargetDurationSec?: number;
   /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
@@ -57,6 +61,8 @@ export type StoryboardPromptOptions = {
   targetDurationSec?: number;
   /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
   tone?: string | undefined;
+  /** 分批时全片目标总时长（秒），与 batchTargetDurationSec 一起用于说明占比。 */
+  totalTargetDurationSec?: number;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
@@ -197,10 +203,26 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
   const sceneRule = options.singleScene
     ? "镜头数 2-5，景别与运镜要有变化。"
     : "按输入顺序拆出全部镜头，单场景镜头数 2-5，景别与运镜要有变化。";
-  const durationRule =
-    typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
-      ? `目标总时长 ${options.targetDurationSec} 秒：各镜 durationSec 之和应接近该目标。`
-      : "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
+  const totalTarget =
+    typeof options.totalTargetDurationSec === "number" && options.totalTargetDurationSec > 0
+      ? options.totalTargetDurationSec
+      : typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
+        ? options.targetDurationSec
+        : undefined;
+  const batchTarget =
+    typeof options.batchTargetDurationSec === "number" && options.batchTargetDurationSec > 0
+      ? options.batchTargetDurationSec
+      : undefined;
+  const totalLabel = totalTarget === undefined ? "" : `（全片目标总时长 ${totalTarget} 秒）`;
+  const shareLabel = options.batchShareLabel ? `，${options.batchShareLabel}` : "";
+  let durationRule = "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
+  if (batchTarget === undefined) {
+    if (totalTarget !== undefined) {
+      durationRule = `目标总时长 ${totalTarget} 秒：各镜 durationSec 之和应接近该目标。`;
+    }
+  } else {
+    durationRule = `本批目标时长 ${batchTarget} 秒${totalLabel}${shareLabel}：本批各镜 durationSec 之和应接近 ${batchTarget} 秒；不要按全片总时长给本批分配时长。`;
+  }
   const anchorExample = `{ ${CONTINUITY_ANCHORS.map(
     (key) => `"${key}": "${ANCHOR_LABELS[key]}"`,
   ).join(", ")} }`;
@@ -238,10 +260,23 @@ function contextLines(options: StoryboardPromptOptions): Array<string> {
     `项目类型：${projectTypeLabel(options.projectType)}`,
     `项目基调：${(options.tone ?? "").trim() || "未指定"}`,
   ];
-  if (typeof options.targetDurationSec === "number" && options.targetDurationSec > 0) {
-    lines.push(
-      `目标总时长：${options.targetDurationSec} 秒（各镜 durationSec 之和控制在目标附近）`,
-    );
+  const totalTarget =
+    typeof options.totalTargetDurationSec === "number" && options.totalTargetDurationSec > 0
+      ? options.totalTargetDurationSec
+      : typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
+        ? options.targetDurationSec
+        : undefined;
+  const batchTarget =
+    typeof options.batchTargetDurationSec === "number" && options.batchTargetDurationSec > 0
+      ? options.batchTargetDurationSec
+      : undefined;
+  if (batchTarget !== undefined) {
+    const totalLabel = totalTarget === undefined ? "" : `（全片目标总时长 ${totalTarget} 秒）`;
+    const shareLabel = options.batchShareLabel ? `，${options.batchShareLabel}` : "";
+    lines.push(`本批目标时长：${batchTarget} 秒${totalLabel}${shareLabel}`);
+    lines.push("注意：本批只负责本批场景的时长预算，不要按全片总时长分配。");
+  } else if (totalTarget !== undefined) {
+    lines.push(`目标总时长：${totalTarget} 秒（各镜 durationSec 之和控制在目标附近）`);
   }
   return lines;
 }

@@ -9,7 +9,7 @@
 - [ ] **反模式速查表**（见 [14](14-反模式速查表.md)）逐条对照，无命中
 - [ ] 触碰**共享可变状态 / 终态状态列 / 轮询 / SSE 消费**的改动，已按 [8.9 有序性与并发写纪律](08-异步与副作用.md#89-有序性与并发写纪律) 逐条对照：终态写入条件更新、check-then-act 原子化或先占位、异步回调只读发起时快照、轮询带轮次令牌、SSE 消费全窗去重
 - [ ] 触碰**业务唯一键 / 幂等写入**的改动：唯一性落在库层唯一约束并登记进 `tests/schema-uniqueness.test.ts` 的 `REQUIRED_UNIQUE_KEYS`；写入走单语句 upsert 或「先查后写 + 唯一冲突转业务 409」，并发路径按 [8.9 ②](08-异步与副作用.md#89-有序性与并发写纪律) 原子化（见 [1.10](01-架构与状态管理.md#110-数据层规范drizzle-orm--sqlite对齐主规范-23)）
-- [ ] 工作区换行符为 **LF**（CRLF 文件在本次提交一并转 LF，禁止增量混用，见 [13.7](#137-换行符与提交噪声lf对齐主规范-112)）
+- [ ] 工作区换行符为 **LF**（CRLF 文件在本次提交一并转 LF，禁止增量混用，见 [13.7](#137-换行符与提交噪声lf唯一出处)）
 - [ ] `tsc --noEmit` 通过（类型检查零错误）- 跑门禁前先确认依赖在：`pnpm check:toolchain`；`node_modules` 缺失 = **先装**
       （`pnpm install --frozen-lockfile`，冷装约 8 分钟），**不是**「本机跑不了门禁」。
       禁止以此为由跳过本清单里任何一条，见 [13.6.3](#1363-环境里跑不到门禁不是结论--先-pnpm-install)
@@ -31,14 +31,14 @@
 - [ ] 列表/日志有内存上限（见 [2.1](02-性能规范.md#21-列表日志必须有上限)）
 - [ ] 高频状态用 Zustand 而非 Context（见 [1.1](01-架构与状态管理.md#11-全局高频状态禁止用-react-context)）
 - [ ] 图标用 `lucide-react`，无新增内联 SVG（装饰性除外）
-- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 `node scripts/gates/check-click-keyboard.cjs` 在 pre-commit 强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物check-click-keyboardcjs)）
+- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 oxlint `jsx_a11y/click-events-have-key-events` + `jsx_a11y/no-static-element-interactions` 在 `pnpm lint` 中强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物)）
 - [ ] `jsx-a11y` 的规则没有被**悄悄**关掉，也没有**没人决定过**的规则（关一条 / 官方两份配置谁都没提到的非废弃规则，都要在 `scripts/gates/.a11y-rule-ledger.json` 登记「为什么 + 谁在守它」，由 `node scripts/gates/check-a11y-rules.cjs` 双核，见 [06](06-无障碍访问-a11y.md#612-jsx-a11y-的规则开关官方-recommended-全开方言逐条登记check-a11y-rulescjs)）
 - [ ] 无 monkey-patch（`history.pushState` 等）→ 改用 `usePathname`（见 [8.4](08-异步与副作用.md#84-禁止-monkey-patch-全局-api)）
 - [ ] 代码行为变更已同步文档（文档与代码同提交，见主规范 §9）
 - [ ] 说「行为面跑过了」时，证据不是 `-t` 的那一屏绿 —— `-t` 没命中会**跑 0 条也退 0**，
       拿它当证据等于给「没测」发证书；先对「该看到几条」，对不上就换文件级那一档
       （见 [11.13.2](testing-vitest-patterns.md#11132--t-的绿不是证据先分清跑了-0-条和跑过且绿了)）
-- [ ] Review 中发现的**可复用改进模式已归档**（见 [13.9](#139-优化点归档强制对齐主规范-64)）
+- [ ] Review 中发现的**可复用改进模式已归档**（见 [13.9](#139-优化点归档强制)）
 
 ### 13.2 Commit Message 规范
 
@@ -251,7 +251,6 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 命令行上限 —— 表现是「组 C 红、一条用例没跑、原因是一行 GBK 乱码」。
    # 面大时它还会在起 vitest **之前**打一段读数（这次多大 / 哪一刀最值 / 拆开估算剩多少），
    # 那是「把大改动拆小」那条建议的执行者；**纯提示、不改变退出码**（见下 13.5.8.2 第七笔账）
-✅ node scripts/gates/check-circular-deps.cjs --staged # 模块循环依赖硬闸（见 12 §12.7）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-unreachable-imports.cjs --staged # 断链 import 硬闸（见 12 §12.7.1，ISSUE #5441）
 ✅ node scripts/gates/check-barrel-heavy-deps.cjs   # 入口静态图上不许有重依赖（见 12 §12.19 / 02 §2.9）
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
@@ -484,13 +483,13 @@ node scripts/gates/base-check.mjs --merge-state <命令>
 
 PR 是否还有可合并内容以平台计算出的差异为准，不看本地三点 diff，也不要单凭关联编号判断。
 
-### 13.7 换行符与提交噪声（LF，对齐主规范 §11.2）
+### 13.7 换行符与提交噪声（LF，唯一出处）
 
 - **仓库统一 LF**（2026-08-27 起）。历史 CRLF 文件随下次改动一并转 LF，禁止增量混用（同一文件部分行 CRLF、部分 LF）。
 - 本地提交用 `git -c core.autocrlf=false add`，避免 autocrlf 改写换行造成全文件 diff 噪声。
 - 提交前检查：`git diff --stat` 若出现与功能无关的全文件变更，先核对换行符。
 
-### 13.8 Windows git-lfs 提交（对齐主规范 §5.2）
+### 13.8 Windows git-lfs 提交（唯一出处）
 
 Windows 环境提交时 git-lfs 可能挂起（`filter.lfs` 卡住）。统一加绕过参数：
 
@@ -501,11 +500,26 @@ git -c filter.lfs.process= -c filter.lfs.required=false commit -m "type(scope): 
 
 无 lfs 文件时亦可使用；避免无谓超时重试。
 
-### 13.9 优化点归档（强制，对齐主规范 §6.4）
+### 13.9 优化点归档（强制）
 
-- Review/排查中发现**可复用的改进模式**（如某类性能瓶颈、某种错误处理套路）必须归档到本套文档或主规范，禁止只口头同步。
+- Review/排查中发现**可复用的改进模式**（如某类性能瓶颈、某种错误处理套路）必须归档到本套文档，禁止只口头同步。
 - 开发过程中沉淀的**工具、脚本、流程约定、规范缺口** likewise 必须归档（例如新的诊断脚本用法、换行符处理参数、CHANGELOG 维护方式），确保后续开发者能复用而不是重新踩坑。
 - 归档时机：PR 合入前随代码一起提交（`docs` 类提交），保证"代码 + 规范"原子更新。
+- 本节是**归档的唯一落点**（主规范 §6.4 只留指针，不再另存一份）。
+
+已沉淀的可复用模式：
+
+| 模式                       | 适用场景                                                                                                                                                                                        | 落地方案（范例）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 大组件拆分三件套           | 组件文件过大（>1000 行），混合编排、持久化、CRUD                                                                                                                                                | 持久化 effect 抽 `useProjectPersistence` hook；纯函数逻辑抽 `canvas-helpers.ts`；CRUD 状态与方法抽 `useProjectManager` hook；容器只保留编排与 JSX（范例：`ProjectCanvas.tsx` 拆分）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 多形态节点类型洞           | 节点 data 形态随 type 变化，遍历时需按类型分派                                                                                                                                                  | 必须用 discriminated union（`type` 字面量判别），禁止 `as unknown as` 双重断言；遍历先守卫窄化（`isCanvasNode`）再访问字段（范例：`canvas-types.ts` CanvasNodeType）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 节点 id 工厂               | 多处重复 `n_${Date.now()}_${random}` 生成节点 id                                                                                                                                                | 收敛为单一工厂 `makeNodeId()`，禁止散落内联生成（范例：`canvas-helpers.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| fitView 时序               | 依赖 setTimeout 魔法数字等待布局完成                                                                                                                                                            | 用 `onInit` / `requestAnimationFrame` 双保险，禁止裸 setTimeout（范例：`makeFitViewScheduler`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 渲染链路分组               | 调试标签平铺无层级，难以区分画布级/节点级模块                                                                                                                                                   | `RenderChainModule.scope` 字段区分 `canvas`（容器/编排/状态）与 `node`（节点渲染/工具），DebugChainFooter 按组分行渲染（范例：`DebugChainFooter.tsx` + 各 `*-render-chain.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 弱元数据回退推断           | 元数据由外部服务富化、该服务不可达时字段为空（ComfyUI 离线 → `workflowIO` 无 `type`），下游按类型分派的功能**静默退化**（控件变纯文本框、组合选择器整块消失），用户只看到「组件不见了」而不报错 | 分派函数对空类型做**分级回退**：先按 `defaultValue` 实际类型，再按名称/标签关键词推断；回退判据与 `inferDimensionGroup` 共用同一张名字表（中文标签 宽度/高度/比例/纵横 也认），避免「分组认得出、控件认不出」的错位（那条「DimensionControl 消失」回归的中文侧）。**关键约束**：回退出的数值控件**不许造默认值**——`defaultValue` 缺失时 `defaultInputValues` 不下发该键，否则 ComfyUI 离线时静默下发一个猜出的数字会污染出图结果（与在线状态得到不同 payload，即「结果不一致」）。根上把 `type`/`defaultValue` 在**保存 IO 映射时**用图内字面量固化进库（`persistEnrichedWorkflowIO`，离线可用、不依赖 object_info），GET 时把存档值当兜底基线，富化链路查不到该节点也不退化成 `*`。回退逻辑是纯函数，**必须有单测锁定**，否则极易在下一次类型重构中静默回归（范例：`workflow-io.ts` 的 `inferControlFromName` + `defaultInputValues` + `inferDimensionGroup`，测试见 `workflow-io.test.ts` / `workflow-detail-io.test.ts`） |
+| exhaustive-deps 三分类处置 | 清理 `react/exhaustive-deps` 时机械地照规则加减依赖，导致副作用被放大或功能回归                                                                                                                 | 先判定属于哪一类再动手：**真缺失**（补上，往往顺带修复潜在 bug——fitView effect 缺 `nodes.length` 会让异步填充的画布永不 fit）、**不必要依赖**（模块级导出 / setState 等恒定引用，直接移除）、**规则静态盲区**（「重算触发器」「按 id 触发」这类无法被静态推断的意图，逐处 `eslint-disable-next-line` 并写明理由，禁止文件级 disable）。补依赖前一律先判断「该依赖每次渲染是否为新引用」（范例：`WorkflowEditorInner.tsx` fitView effect、`GlobalStepLogPanel.tsx` cachedIds）                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 不稳引用自激循环           | `useQuery` / `useMutation` 的返回值放进 effect 依赖数组（含依赖它们的 `useCallback`），而该 effect 里又做写动作（mutation / refetch）                                                           | 「挂载时跑一次」的 effect 依赖数组收成 `[]`，最新一份实现收进 ref（赋值写在另一个 effect 里，不写渲染期）；effect 在**零交互下持续打请求**是这类缺陷的特征，单测不重渲染时看不见，回归测试须 `rerender()` 数轮断言请求计数不增长（范例：`use-model-library.ts` / `use-model-folder-config.ts` / `use-workflow-library.ts`，判据与实测见 [08 §8.5.1](08-异步与副作用.md#851-依赖写全的反面不稳引用会把跑一次变成每次渲染都跑issue-1803)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 规则关闭后的失效指令回收   | 为消除某类告警而在配置层关闭规则后，代码里原有的行内 `eslint-disable` 变成「未使用的 disable 指令」，在 `reportUnusedDisableDirectives` 下又是一批新告警                                        | 关闭规则与回收失效指令必须**成对进行**：改完配置立刻 `eslint --fix`，否则只是把告警从一类搬到另一类（范例：关闭 `@next/next/no-img-element` 后回收 8 处失效 disable）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### 13.10 CHANGELOG 记录规范
 
@@ -528,7 +542,7 @@ git -c filter.lfs.process= -c filter.lfs.required=false commit -m "type(scope): 
   - ❌ `// TODO: fix`（无原因、无方案）
   - ✅ `// TODO: 该循环 O(n²)，节点数 >500 时卡顿；建议改为 Map 索引`
 - **文档归档**：可复用的模式、工具链约定、规范缺口，归档到本套文档或主规范
-  （见 [13.9](#139-优化点归档强制对齐主规范-64)）。
+  （见 [13.9](#139-优化点归档强制)）。
 - **Issue / 任务单**：涉及跨模块、需要排期的，建 issue 并在 TODO 中引用编号。
 
 #### 13.11.2 Review 时的债务拦截

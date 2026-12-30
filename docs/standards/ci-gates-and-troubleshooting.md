@@ -41,3 +41,24 @@ pnpm check:premerge --full                          # 手动本地全套
 - 失败像环境问题（找不到模块、没收集到用例、工具链占位文件）时，先按 §13.6.3 / §13.6.4 复算与隔离复跑；单独一态 `inconclusive` / `load-flake` 不作为登记依据。
 - 镜像身份由 `scripts/ci/ci-image-identity.mjs` 输出：`COMFYAPP_NODE_IMAGE` 与 `COMFYAPP_NODE_IMAGE_DIGEST` 只记录并指向补法，不判红。
 - 平台流水线拼图与 CNB ⇄ GA 回路详见 [ci-ga-flow.md](../guides/ci-ga-flow.md)。
+
+## 门禁 ROI 盘点（只读）
+
+`pnpm gates:roi` 只输出候选表，不是判据、不决定该留该删。四条边界：
+
+1. 在册 ≠ 出勤，出勤 ≠ 有收益；排序是候选，删前须逐条读代码确认。
+2. 耗时是本机读数，跨机绝对值不可比。
+3. 没有账本（`.tmp/timing/`）时耗时留空，不折成 0。
+4. 维护热度只统计未并入的 changelog 碎片，老门禁天然偏低。
+
+它按「维护热度低 + 自己重」排序，表内四栏取自 `.githooks/pre-commit` 注册行、最近 N 次提交的步骤耗时中位数、脚本行数与被用例点名行数、近 90 天提交数与碎片数。命令：
+
+```bash
+pnpm gates:roi                    # 全表
+pnpm gates:roi --json             # 机器读
+pnpm gates:roi --top 15           # 前 N 条
+pnpm gates:roi --last 30          # 耗时看最近 30 次提交
+pnpm exec vitest run tests/gate-roi.test.ts
+```
+
+它是读数器不是闸，登记在 `scripts/gates/.gate-executor-ledger.json` 的 `notGates`；退出码 `0` 打印读数、`2` 取不到门禁清单（无结论）。新增常驻门禁前先问能否写成行为用例、写清退出条件并同批登记注册表/阈值台账/执行者台账；过期门禁按各自退役口径删钩子行 + 撤注册 + 撤台账三处同批。

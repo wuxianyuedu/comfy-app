@@ -65,6 +65,10 @@
     ]
   },
   "notGates": {
+    "gate-roi.mjs": {
+      "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
+      "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
@@ -2276,6 +2280,38 @@
     "cas-gc.mjs": {
       "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
       "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
+    },
+    "doc-reading-table.mjs": {
+      "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
+      "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
+    },
+    "verify-changed.mjs": {
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
+      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "dev-status.mjs": {
+      "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
+      "why": "读数器不是闸：归属与进程表全部转调 launcher-core/** 的既有判据（processTable / listeningPortMap / establishedConnectionsOnPort / cmdlineBelongsToRoot），本入口只归并打印；只读、一个进程都不碰，三态退码（探不到退 2）所以按 §13.5.12 与 inspect-runtime.mjs / checkout-status.mjs 同档登记。不进 pre-commit / check:all。"
+    },
+    "dev-clean.mjs": {
+      "what": "开发实例孤儿清理入口（默认只列计划，--apply 才真收；--all / --root 显式点名才动活会话），由 pnpm dev:clean 跑",
+      "why": "运维动作入口不是判据：判据（孤儿 / 归属）在 launcher-core/dev-instances-clean.mjs，回收只走 kill-process-tree（硬规则 3 的唯一出口）；本入口只做旗标解析与打印。默认只读、无 --apply 不碰任何进程，因此不进 pre-commit / check:all。"
+    },
+    "dev-instances.mjs": {
+      "what": "多检出 dev 实例总览的判定与归并层（进程表 / 监听表 / 注册表 → 每个检出读数），供 pnpm dev:status 与 doctor 的「开发实例」项转调",
+      "why": "模块件：被 dev-status.mjs / doctor-checks.mjs / dev-instances-clean.mjs 静态 import，本身没有命令行入口也没有门禁判决。"
+    },
+    "dev-instances-clean.mjs": {
+      "what": "孤儿清理的判据与动作（planInstanceClean 纯判定 / reapInstanceTargets 执行），供 pnpm dev:clean 共用",
+      "why": "模块件：被 dev-clean.mjs 静态 import；回收转交 kill-process-tree，自己不判门禁红绿。"
+    },
+    "doctor-instances.mjs": {
+      "what": "doctor 的「开发实例」项薄桥（转调 launcher-core/dev-instances.mjs 的 inspectInstances 并交 doctor-core 的 describeDevInstances）",
+      "why": "模块件：被 doctor-checks.mjs 静态 import，本身没有命令行入口也没有门禁判决；分文件只为守住 doctor-checks.mjs 的行数基线。"
+    },
+    "proc-inventory.mjs": {
+      "what": "监听端口反向表与端口连接数的批量读数（listeningPortMap / establishedConnectionsOnPort），供 dev:status 的实例总览取数",
+      "why": "模块件：被 dev-instances.mjs 静态 import；与 procs.mjs 同族的平台探测，不是判据（不判门禁红绿）。"
     }
   }
 }
