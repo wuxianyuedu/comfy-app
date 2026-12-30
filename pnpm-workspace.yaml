@@ -143,8 +143,8 @@ overrides:
   #     五条全是**传递依赖**、全是**同 major 补丁版**，各取 registry 给的最小可达修复版。
   #     这批的规模本身是个读数：9 条 moderate **全部**有修复版 —— 所以「moderate 不判」
   #     这条口径此前挡住的不是「修不了的噪声」，是「还没人去修的那批」（ISSUE #1623 §一）。
-  #     · markdown-it 14.3.0 → 14.3.1（`typedoc > markdown-it`，linkify 的两条二次路径）。
-  #       只在 `pnpm docs` 这一条链上（devDependency），不进运行时、不进产物。
+  #     · markdown-it 14.3.0 → 14.3.1（传递依赖，linkify 的两条二次路径）。
+  #       不进运行时、不进产物。
   #       14.3.1 → 14.3.3（ISSUE #2989）：两条 High 的 patched 分别抬到 `>=14.3.2`
   #       （smartquotes 的二次复杂度）与 `>=14.3.3`（多行 link reference definition 的
   #       二次时间渲染，14.0 起的回归），取交集即 14.3.3。同一链、不进产物。
@@ -194,13 +194,6 @@ overrides:
   #       `>=7.0.0 <11.0.1`）。消费方 `@eslint/config-array@0.23.5`（eslint 10）、
   #       `@sentry/bundler-plugins`、storybook 链；registry 元数据里 11 与 10 同为
   #       ESM、exports / engines 相同，11 多一个 `@isaacs/nonrecursive-glob-match`。
-  #       ⚠️ **实测证伪（2026-11-07，ISSUE #3252）**：minimatch 11 删掉了实例方法
-  #       `Minimatch#matchOne`，而 typedoc 0.28.20 的 `glob()` 正好调它 ⇒ 每日档
-  #       `API 文档生成与自检` 崩在 `mini.matchOne is not a function`。「exports /
-  #       engines 相同」只覆盖装载面，不覆盖实例 API。处置：override 保留（其余消费方
-  #       不受影响），typedoc 用 `patchedDependencies` 打一处最小补丁换成等价的
-  #       `match(f, partial)`（`patches/typedoc@0.28.20.patch`）。typedoc 升级到已支持
-  #       minimatch 11 的版本后，删掉这条 patch。
   #       11.0.1 → 11.0.8（ISSUE #5724，GHSA-cf2h-pxjq-68xw high / GHSA-hqmv-qgp3-jx75
   #       medium）：11.0.1 落在 `>=11.0.0,<=11.0.6`，锁里另有自然解析的 11.0.5 落在两条
   #       区间交集。取 registry 给的**最小可达修复版** 11.0.8；同时补 `minimatch@11`
@@ -236,6 +229,3 @@ overrides:
   # 消费方自己声明的 range。键必须带 major：advisory 对 <6.0.7 另有一条区间，不加
   # major 的全局 override 会把 6.x 消费方一并顶到 7 上。
   "cross-spawn@7": "7.1.1"
-
-patchedDependencies:
-  typedoc@0.28.20: patches/typedoc@0.28.20.patch

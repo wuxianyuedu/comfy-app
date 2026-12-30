@@ -17,10 +17,7 @@ import {
   readCnbConfig,
 } from "../scripts/ci/ci-incremental-gates.mjs";
 import { HEAVY_GATES } from "../scripts/ci/ci-heavy-gates.mjs";
-import { DAILY_GATE_EXECUTORS } from "../scripts/ci/ci-ga-trigger-map.mjs";
-import { INPUT_GLOBS, INPUT_RES, matchedInputs } from "../scripts/gates/check-docs-api.cjs";
 import { SCAN_ROOTS, TRIGGER_GLOBS } from "../scripts/gates/file-structure-rules.cjs";
-import { globToRe } from "../scripts/affected-tests/vitest-projects.cjs";
 
 const CONFIG = readCnbConfig();
 /* ISSUE #3378 收尾：`生成态文档与源同步` 的收窄面由 GA `master-gate.yml` 的同名 step
@@ -135,8 +132,6 @@ describe("平台侧门禁的增量收窄（.cnb.yml ifModify ⇄ 登记表）", 
        *   中位 40.9s、占 30.6%），名字仍留在这一列 —— 它防的是「有人把它加回 push 并顺手挂
        *   `ifModify`」（那一跑会红）。它的每日档新名同样在这一列：每日档那一格也不许收窄。 */
       "文档引用与权威源一致",
-      "API 文档生成与自检",
-      "每日 API 文档生成与自检",
       "core 骨架单一事实源",
       "零消费导出",
       "core 出口纪律与基类纯度",
@@ -161,87 +156,6 @@ describe("平台侧门禁的增量收窄（.cnb.yml ifModify ⇄ 登记表）", 
     // 反过来：登记表里也不许出现它们（两个方向都堵住）。
     const inRegistry = MUST_ALWAYS_RUN.filter((n) => INCREMENTAL_GATE_NAMES.has(n));
     expect(inRegistry, `登记表里混进了全仓级 stage：${inRegistry.join(", ")}`).toEqual([]);
-  });
-
-  it("`API 文档生成与自检` 已降到每日档：PR/合并侧不再判它，每日档每跑必判", () => {
-    /* ISSUE #2537（事故 #2528）的收口：这一格的触发面不再是 PR/合并侧的 `ifModify`
-     * （面本身仍由 `docsApiTriggerGlobs()` 从 typedoc 解析根派生）。2026-11-05 起它不再在
-     * PR 侧即时判 —— 旧面 40% / 新面 98% 触发率（回放同 40 次 master 改动）、中位 40.9s、
-     * 占 140.2s 串行流水线的 30.6%；降频到每日档（最晚次日 01:37 暴露，窗口 ≤24h）。
-     * 本条判三件事：
-     *   ① PR/合并侧的触发面里**不再有它**（谁把它加回 push 并挂 `ifModify` 要红）；
-     *   ② 每日档里**有**这一格、判定门逐字在，且**不带 `ifModify`**（每日档是重跑语义）；
-     *   ③ 触发面的派生与对账**没被削弱**：`INPUT_RES` 仍是 `INPUT_GLOBS` 的机械转换，
-     *      判据认的每一类输入面照旧（逐文件「面罩得住事实面」的对账在
-     *      `tests/docs-api-input-closure.test.ts`，不在本条）。
-     */
-    const stageName = "API 文档生成与自检";
-    expect(
-      INCREMENTAL_GATE_NAMES.has(stageName),
-      "登记表里又出现了「API 文档生成与自检」—— 它 2026-11-05 已撤到每日档（无 ifModify）；" +
-        "加回 push 收窄面就是把 98% 触发率的成本重新背回关键路径（ISSUE #2537）",
-    ).toBe(false);
-    expect(
-      parseStageIfModify(CONFIG).has(stageName),
-      "`API 文档生成与自检` 又带上了 `ifModify` —— PR/合并侧不该再即时判它（ISSUE #2537）",
-    ).toBe(false);
-
-    const dailyName = "每日 API 文档生成与自检";
-    /* #3504 起执行者是 GA daily.yml 的 step（逻辑名 ⇄ step 名登记在
-     * `ci-ga-trigger-map.mjs` 的 `DAILY_GATE_EXECUTORS`），CNB 侧这一格已随构建
-     * 执行面整体退役 —— 「配置里解析不出 ⇒ 判据没有对象」的担忧搬到 GA step 名
-     * 这一侧（step 名改了而登记没跟，当场红在这里）。 */
-    const step = DAILY_GATE_EXECUTORS[dailyName];
-    const gaDaily = fs.readFileSync(
-      path.join(process.cwd(), ".github/workflows/daily.yml"),
-      "utf8",
-    );
-    const stepAt = gaDaily.indexOf(`      - name: ${step}`);
-    expect(
-      stepAt,
-      `GA daily.yml 里解析不出「${step}」step —— 每日档没有执行者，等于把这条判据删了`,
-    ).toBeGreaterThan(-1);
-    const blockEnd = gaDaily.indexOf("\n      - name:", stepAt + 1);
-    const block = gaDaily.slice(stepAt, blockEnd === -1 ? undefined : blockEnd);
-    expect(block).toContain("scripts/gates/check-docs-api.cjs");
-    /* 每日档是「重跑一遍」的语义；GA 侧没有 ifModify 的概念，判的是反向：
-     * CNB 侧谁把这个格名加回带 `ifModify` 的 stage，就在这里红。 */
-    expect(
-      parseStageIfModify(CONFIG).has(dailyName),
-      "「每日 API 文档生成与自检」挂上了 `ifModify` —— 每日档是「重跑一遍」的语义，按改动面跳过就不是每日档",
-    ).toBe(false);
-    const runLine = block.split("\n").find((l) => l.trim().startsWith("run:")) ?? "";
-    expect(runLine, `「${step}」step 解析不出 run 行`).not.toBe("");
-    expect(runLine).toContain("scripts/gates/check-docs-api.cjs");
-    expect(
-      runLine,
-      "那一格又带上了 `--autofix` —— 产物不进 git，没有「自动修完再提交」的对象（#2231）",
-    ).not.toContain("--autofix");
-    /* 判据认的每一类输入面（解析根覆盖的目录 + 根级文件 + 锁文件）都得被认下来 ——
-     * 这一半是「判据自己的触发面声明还在」的读数，与它挂在哪一格无关。 */
-    for (const f of [
-      "src/lib/a.ts",
-      "src/server/a.ts",
-      "src/trpc/a.ts",
-      /* ISSUE #2537：这些文件也在 typedoc 的解析面里，旧面漏判的就是它们。 */
-      "src/app/page.tsx",
-      "tests/publish-desktop-bundle.test.ts",
-      "scripts/build/publish-desktop-bundle.mjs",
-      "e2e/a.ts",
-      "typedoc.json",
-      "package.json",
-      "pnpm-lock.yaml",
-      "scripts/gates/check-docs-api.cjs",
-      "scripts/docs/typedoc-run.mjs",
-    ]) {
-      expect(matchedInputs([f]), `判据不认 ${f}，这条用例的样本已经过期`).toEqual([f]);
-    }
-    /* 只改文档的 PR 不许被「顺带」认成输入面（ISSUE #2537：不得把面放宽成全库）。 */
-    expect(matchedInputs(["docs/standards/13-提交与-code-review.md", "README.md"])).toEqual([]);
-    /* 形态同源：`INPUT_RES` 是 `INPUT_GLOBS` 的机械转换，不另写一份窄面 —— 两份会漂，
-     * 漂的形态就是「判据改了触发面、配置没跟」（ISSUE #2223 的漏判形态）。逐条对上。
-     * 「面罩得住事实面」的逐文件对账在 `tests/docs-api-input-closure.test.ts`（那边算 TS 程序）。 */
-    expect(INPUT_RES).toEqual(INPUT_GLOBS.map((g) => globToRe(g)));
   });
 
   it("`oxfmt 格式` 的判据面自洽，且 2026-11-05 起由 GA 每次 PR 跑（无收窄）", () => {

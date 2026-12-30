@@ -67,7 +67,7 @@ if ($Bench) { $nodeArgs += "--bench" }
 
 Write-Host ">>> node $($nodeArgs -join ' ')" -ForegroundColor Yellow
 
-# -NoNewWindow -Wait：输出留在当前窗口，退出码原样带回（与 tools\docs\generate-api-docs.ps1 同形）。
+# -NoNewWindow -Wait：输出留在当前窗口，退出码原样带回（与 tools\start\toolbox.ps1 同形）。
 $proc = Start-Process -FilePath $node.Source -ArgumentList $nodeArgs `
     -WorkingDirectory $root -NoNewWindow -Wait -PassThru
 $code = [int]$proc.ExitCode

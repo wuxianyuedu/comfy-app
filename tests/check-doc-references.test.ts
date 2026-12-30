@@ -278,14 +278,14 @@ describe("check-doc-references.cjs（pnpm doc:check）", () => {
     expect(code).toBe(0);
   });
 
-  it("报告里的裸值提示指向登记表与占位符", async () => {
-    // 裸值检测的文案契约：命中时必须给出「占位符 + 登记表」两条指引，
-    // 否则维护者不知道改什么。用正则锁原文，避免文案退化成沉默通过。
+  it("占位符事实仍在册且可提取（机器校验只保留高风险管理值）", async () => {
+    // 裸值检测的文案契约：命中时必须给出「占位符 + 登记表」两条指引。
+    // 占位符收敛后只留版本号 / 端口这类高风险事实（壳 exe 名与启动页名改为直接写真实值）。
     const facts = await loadFacts();
-    const splash = facts.find((f) => f.key === "shell.splash");
-    expect(splash?.kind).toBe("placeholder");
-    expect(splash?.placeholder).toBe("{{shell.splash}}");
-    expect(splash?.extract()).toBe("splash.html");
+    const registryPort = facts.find((f) => f.key === "registry.port");
+    expect(registryPort?.kind).toBe("placeholder");
+    expect(registryPort?.placeholder).toBe("{{registry.port}}");
+    expect(registryPort?.extract()).toBe("3874");
   });
 });
 
@@ -309,16 +309,14 @@ describe("FACTS 的并行引用点（onlyDocs ∪ otherDocs）", () => {
   });
 });
 
-describe("07 章 splash 三份副本（shell.splash 引用点）", () => {
+describe("07 章 splash 三份副本（启动页文件名直接写真实值）", () => {
   const doc = "docs/standards/07-日志系统.md";
 
-  it("编辑态文档用占位符而非裸值", () => {
+  it("启动页文件名直接写真实值（占位符收敛：普通说明不再依赖渲染）", () => {
     const text = docText(doc);
-    expect(text).toContain("src-tauri/splash-assets/{{shell.splash}}");
-    expect(text).toContain("public/{{shell.splash}}");
-    // 裸值不得回潮（完整路径形态）
-    expect(text).not.toContain("splash-assets/splash.html");
-    expect(text).not.toContain("public/splash.html");
+    expect(text).toContain("src-tauri/splash-assets/splash.html");
+    expect(text).toContain("public/splash.html");
+    expect(text).not.toContain("{{shell.splash}}");
   });
 
   it("本文声明了占位符约定（与其它纳入校验的文档一致）", () => {
@@ -327,14 +325,13 @@ describe("07 章 splash 三份副本（shell.splash 引用点）", () => {
     expect(text).toContain("docs/reference-facts.md");
   });
 
-  it("谁需要原文谁本地生成：doc:render 把占位符还原成真实值供直接阅读", () => {
+  it("谁需要原文谁本地生成：doc:render 把剩余占位符还原成真实值供直接阅读", () => {
     /* #3586：镜像退出入库产物，测试不再读 `REPO_ROOT/docs/generated/`（干净检出上
      * 根本没有它），而是走读者那条路 —— 本地跑一遍渲染器，读自己刚生成的那份。 */
     const mirror = renderLocalMirror([doc]);
     try {
       const text = mirror.text("07-日志系统.md");
       expect(text).toContain("src-tauri/splash-assets/splash.html");
-      expect(text).toContain("public/splash.html");
       expect(text).not.toContain("{{shell.splash}}");
     } finally {
       mirror.dispose();
@@ -684,13 +681,15 @@ describe("AGENTS.md ↔ standards 漂移守卫", () => {
     expect(script).toContain("在仓库中不存在");
   });
 
-  /* 运行期产物的**目录形态**同样豁免（2026-10-23，ISSUE #2231 的连带）：`docs/api/` 进 `.gitignore` 后，AGENTS.md
-   * 里「产物落在 `docs/api/`」在新克隆里指向不存在目录 ⇒ `pnpm doc:check` 在 CI 上恒红，而「去改 AGENTS.md」是错的
-   * （那句话讲产物落点，不是仓库里有这个目录）。旧实现只豁免根级单名，嵌套形态是同一个洞。必须用**差分**探针：
-   * 本机跑过 `pnpm run docs` 时该目录真在 ⇒ 探针名必须是**一定不存在**的，存在性检查本来会红、豁免让它不红。
-   * 那才有信号。 */
+  /* 运行期产物的**目录形态**同样豁免：`docs/generated/` 进 `.gitignore` 后，AGENTS.md
+   * 里提到「产物落在 `docs/generated/`」在新克隆里指向不存在目录 ⇒ `pnpm doc:check` 恒红，
+   * 而「去改 AGENTS.md」是错的（那句话讲产物落点，不是仓库里有这个目录）。
+   * 旧实现只豁免根级单名，嵌套形态是同一个洞。必须用**差分**探针：探针名是**一定不存在**的，
+   * 存在性检查本来会红、豁免让它不红 —— 那才有信号。 */
   it("被 .gitignore 忽略的嵌套目录形态同样豁免（差分探针）", () => {
-    const ignored = withAgentsMdProbe("临时探针：`docs/api/__probe_not_exists__.md` 用于测试。");
+    const ignored = withAgentsMdProbe(
+      "临时探针：`docs/generated/__probe_not_exists__.md` 用于测试。",
+    );
     expect(ignored.code, ignored.output).toBe(0);
     const notIgnored = withAgentsMdProbe("临时探针：`docs/__probe_not_exists__.md` 用于测试。");
     expect(notIgnored.code).not.toBe(0);

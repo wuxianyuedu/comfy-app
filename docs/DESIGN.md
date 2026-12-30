@@ -418,7 +418,9 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 
 **执行者**：`tests/text-tier-contrast.test.ts`（四档下限 × 逐承载面 × 明暗两态 + 装饰档的反向
 上界 + 别名同值那一条）。它判的是**档够不够亮**，判不了「这个位置该用哪一档」——
-后者按屏人工过，逐批推进的清单与读数在 `docs/audits/2026-12-11-text-tier-audit.md`。
+后者逐处看上下文，判据不变：**正文提亮 / 辅助换名 / 装饰与播报位不动**。
+复算入口：`grep -rn "text-muted-foreground" src` 应为 0（别名一律换成 `text-ink-*` 规范名）；
+`pnpm exec vitest run tests/text-tier-contrast.test.ts` 判四档下限。
 
 ### 微标签三档：`2xs` / `3xs` / `4xs`（低于 `text-xs` 的那一层，之前一直没名字）
 
@@ -489,7 +491,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
 | ---------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--spacing-title-bar`  | 2.25rem (36px)                                               | 标题行高，`TitleBar`（主窗口）/ `WindowTitleBar`（整屏页）**样式与几何由 `WINDOW_CHROME_CLASS` 同一份契约给出**（ISSUE #3824）；浮层让位也取这一处；主窗口自 #3807 起不再为标题行让侧栏 |
 | `--spacing-stage-rail` | 13rem (208px)                                                | 工坊竖向阶段轨道列宽，要装下「徽章 + 阶段名 + 完成度小字」的最长一行                                                                                                                    |
-| `--panel-right-width`  | 360px                                                        | 右侧面板宽，动画走 `transition-all + w-(--panel-right-width)`（主规范 §4.4.3 的面板级例外）                                                                                             |
+| `--panel-right-width`  | 360px                                                        | 右侧面板宽，动画走 `transition-all + w-(--panel-right-width)`（主规范 §4.4 的面板级例外）                                                                                               |
 | `--card-spacing`       | `--spacing(4)`=16px / `data-[size=sm]` → `--spacing(3)`=12px | `ui/card` 的局部变量，一个开关换两档内距                                                                                                                                                |
 
 全局常驻的底栏/日志面板要求贴底内容**自己预留 24px（`pb-6`）**，不再逐页补挂（`src/app/layout.tsx:41-42`）。

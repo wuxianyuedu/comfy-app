@@ -176,7 +176,7 @@ function runInScratchGit(rel: Array<string>) {
   git("config", "user.email", "t@t.t");
   git("config", "user.name", "t");
   /* 宿主可能全局开着 `commit.gpgsign` 而没有可用密钥 —— 夹具不许假定读者的
-   * git 配置（台账 R12-01 / ISSUE #1817），就地关掉签名。 */
+   * git 配置，就地关掉签名。 */
   git("config", "commit.gpgsign", "false");
   git("config", "tag.gpgsign", "false");
   for (const r of rel) {

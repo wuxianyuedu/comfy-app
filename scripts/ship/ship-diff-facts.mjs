@@ -11,13 +11,13 @@
  *   · 豁免标记按族计（族名 ⇄ 正则只在下表）：
  *       oxlint-disable 指令（含 -next-line / -line）、`@ts-nocheck`、
  *       跳过 / 待办调用（`.skip` 一族，带括号）、`catch-ignore` 标记、`coverage-exempt` 标记。
- *   · 规模不含锁文件（`pnpm-lock.yaml`）与生成物（`docs/generated/`、`docs/api/`）。
+ *   · 规模不含锁文件（`pnpm-lock.yaml`）与生成物（`docs/generated/`）。
  *   · 「带单号」= 提交信息 / PR 正文里出现 `#<数字>` / `对应单：<数字>` / `单号 <数字>` /
  *     `ISSUE #<数字>` 之一 —— 纯文本判定，不判单子内容（同 `check-commit-claims.mjs` 的边界）。
  */
 
 /** 不计入规模的路径（锁文件与生成物）。 */
-const SCALE_EXCLUDES = [/^pnpm-lock\.yaml$/, /^docs\/generated\//, /^docs\/api\//];
+const SCALE_EXCLUDES = [/^pnpm-lock\.yaml$/, /^docs\/generated\//];
 
 /** 豁免标记的族表：族名 → 逐行计数用的全局正则。 */
 export const EXEMPTION_FAMILIES = [

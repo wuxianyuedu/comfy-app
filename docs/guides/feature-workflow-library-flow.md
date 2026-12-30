@@ -13,7 +13,7 @@
 > `pnpm doc:check` 运行时从源码/配置动态提取核对；语义见
 > [`docs/reference-facts.md`](../reference-facts.md)。改动上游源码后运行
 > 改本文档由 `pnpm doc:check` 把关引用；`docs/generated/` 不入库（#3586），
-> 谁需要带真实值的原文谁本地 `pnpm doc:gen` 自己生成。
+> 谁需要带真实值的原文谁本地 `pnpm doc:check` + `pnpm doc:render` 自己生成。
 
 ---
 

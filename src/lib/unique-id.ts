@@ -84,11 +84,21 @@ export function uniqueStamp(prefix = "", options: { now?: number } = {}): string
  * 用于**文件名的可读段**：它们只在用户的文件系统里充当标记，不参与任何
  * 判据（去重、排序、引用），所以随机段比递增序号更合适
  *（不引入一个会随刷新重置的模块级状态）。
+ * 随机源走 CSPRNG（`crypto.getRandomValues`），与 `~/lib/comfyui/random-seed`
+ * 同一口径，不用 `Math.random`；base36 字母表 + 拒绝采样避免取模偏置。
  */
+const BASE36_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const REJECT_THRESHOLD = 252; // 7 * 36：252..255 拒绝，保证 b % 36 均匀
+
 export function randomToken(bytes = 6): string {
   let out = "";
+  const buf = new Uint8Array(1);
   while (out.length < bytes) {
-    out += Math.random().toString(36).slice(2);
+    globalThis.crypto.getRandomValues(buf);
+    const b = buf[0] ?? 0;
+    if (b < REJECT_THRESHOLD) {
+      out += BASE36_ALPHABET[b % 36];
+    }
   }
   return out.slice(0, bytes);
 }
