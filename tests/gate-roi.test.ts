@@ -69,7 +69,7 @@ describe("gates:roi —— 参数解析", () => {
   });
 });
 
-describe("gates:roi —— 步骤 ↦ 脚本", () => {
+describe("gates:roi —— 步骤 → 脚本", () => {
   it("从 argv 里认出 `scripts/**` 的 .cjs / .mjs（带域子目录也要认）", () => {
     expect(scriptOf(["node", "scripts/gates/check-x.cjs", "--staged"])).toBe(
       "scripts/gates/check-x.cjs",
