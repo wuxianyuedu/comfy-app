@@ -123,4 +123,14 @@ describe("POST /api/mcp · 调用方身份写入审计", () => {
     const after = (await workshopDb.select().from(auditLog)).length;
     expect(after).toBe(before);
   });
+
+  it("工具失败回包带上调用方身份前缀", async () => {
+    const res = await POST(
+      callTool(4, "workshop_get_session", { sessionId: "missing" }, "claude-code"),
+    );
+    expect(res.status).toBe(200);
+    const body: unknown = await res.json();
+    expect(hasToolError(body)).toBe(true);
+    expect(JSON.stringify(body)).toContain("[agent:claude-code] 工坊会话不存在：missing");
+  });
 });
