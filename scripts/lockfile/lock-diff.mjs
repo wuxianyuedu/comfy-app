@@ -309,7 +309,7 @@ export function parseDependencyTable(lines) {
   let nameIndent = Infinity;
   for (const line of lines) {
     const body = line.trim();
-    if (!body || !body.endsWith(":")) {
+    if (!body.endsWith(":")) {
       continue;
     }
     nameIndent = Math.min(nameIndent, indentOf(line));
