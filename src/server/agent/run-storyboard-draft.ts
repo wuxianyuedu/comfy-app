@@ -116,13 +116,14 @@ async function collectStoryboardDraftItems(opts: {
     if (!batch) {
       continue;
     }
+    const partLabel = plan.batches.length > 1 ? batch.label : undefined;
     const part = await completeLLMStructured(
       opts.cfg,
       buildStoryboardScriptMessages(batch.text, opts.knownNames, {
-        partLabel: plan.batches.length > 1 ? batch.label : undefined,
+        ...(partLabel === undefined ? {} : { partLabel }),
         previousSummary: batch.previousSummary,
         projectType: opts.meta.type,
-        styleName: opts.styleName,
+        ...(opts.styleName === undefined ? {} : { styleName: opts.styleName }),
         tone: opts.meta.tone,
         ...(opts.stylePrompt === "" ? {} : { stylePrompt: opts.stylePrompt }),
         ...(opts.revisionNotes.length === 0 ? {} : { revisionNotes: opts.revisionNotes }),
