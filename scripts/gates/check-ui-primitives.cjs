@@ -468,8 +468,8 @@ function main() {
         const rule = RULES[id];
         const hits = Object.entries(now)
           .filter(([, c]) => c[id])
-          .sort((a, b) => b[1][id] - a[1][id]);
-        const sum = hits.reduce((n, [, c]) => n + c[id], 0);
+          .sort((a, b) => (b[1][id] ?? 0) - (a[1][id] ?? 0));
+        const sum = hits.reduce((n, [, c]) => n + (c[id] ?? 0), 0);
         console.log(`[ui-primitives] ${id} ${rule.label} —— ${sum} 处 / ${hits.length} 文件`);
         for (const [rel, c] of hits.slice(0, 15)) {
           console.log(`  · ${rel}（${c[id]} 处）`);

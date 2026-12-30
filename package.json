@@ -85,6 +85,7 @@
     "build:tracked:dry": "node scripts/build/artifact-run.mjs --dry-run",
     "typecheck": "node scripts/next-types-clean.mjs && next typegen && tsc --noEmit",
     "check:scripts-types": "node scripts/gates/check-scripts-typecheck.cjs",
+    "check:dual-ts-parity": "node scripts/gates/dual-ts-parity.mjs",
     "check:all": "node scripts/gates/quality-gate.mjs",
     "verify:changed": "node scripts/devtools/verify-changed.mjs",
     "check:changed": "node scripts/devtools/verify-changed.mjs",
