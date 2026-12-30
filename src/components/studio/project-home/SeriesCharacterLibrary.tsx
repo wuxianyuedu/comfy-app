@@ -7,6 +7,8 @@ import { Button } from "~/components/ui/button";
 import { FieldLabel } from "~/components/ui/field";
 import { textHandler } from "~/lib/form-props";
 import { cn } from "~/lib/utils";
+import { InlineRenameInput } from "./InlineRenameInput";
+import { SeriesDeleteButton } from "./SeriesDeleteButton";
 import type { SeriesOrganizerController } from "./hooks/use-series-organizer";
 
 type SeriesCharacterLibraryProps = {
@@ -42,18 +44,19 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
           return (
             <div className="flex flex-col gap-1" key={ch.id}>
               <div className="group border-border flex items-center gap-2 rounded-lg border px-2 py-2">
-                <input
-                  className="focus-visible:ring-ring/50 flex-1 bg-transparent text-base outline-none focus-visible:ring-1"
-                  defaultValue={ch.name}
-                  onBlur={(e) => {
-                    if (e.target.value && e.target.value !== ch.name) {
-                      c.updateCharacter(ch.id, { name: e.target.value });
-                    }
-                  }}
+                <span
+                  className="flex min-w-0 flex-1"
                   onFocus={() => {
                     c.inspectCharacterEpisodes(ch.id);
                   }}
-                />
+                >
+                  <InlineRenameInput
+                    ariaLabel="角色名称"
+                    className="focus-visible:ring-ring/50 flex-1 bg-transparent text-base outline-none focus-visible:ring-1"
+                    onRename={(name) => c.updateCharacter(ch.id, { name })}
+                    value={ch.name}
+                  />
+                </span>
                 <Button
                   className="h-7 px-2 text-xs"
                   onClick={() => {
@@ -67,15 +70,13 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
                 >
                   {inspected ? "收起引用" : "引用"}
                 </Button>
-                <Button
-                  className="text-destructive h-7 px-2 text-xs"
-                  onClick={() => {
-                    c.deleteCharacter(ch.id);
-                  }}
-                  variant="ghost"
-                >
-                  删除
-                </Button>
+                <SeriesDeleteButton
+                  description={`删除角色「${ch.name}」${
+                    inspected ? `将从 ${refs.length} 集解除引用` : "将从所有引用它的集解除引用"
+                  }，且不可恢复。`}
+                  onDelete={() => c.deleteCharacter(ch.id)}
+                  title="删除此角色？"
+                />
               </div>
               {inspected && (
                 <div className="text-ink-faint pl-2 text-xs">
@@ -102,14 +103,24 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
         </FieldLabel>
         <Button
           className="h-8"
-          disabled={!newName.trim() || c.characters === undefined}
+          disabled={!newName.trim() || c.characters === undefined || c.createCharacterPending}
           onClick={() => {
-            c.createCharacter(seriesId, newName.trim());
-            setNewName("");
+            const name = newName.trim();
+            if (name === "") {
+              return;
+            }
+            void c
+              .createCharacter(seriesId, name)
+              .then(() => {
+                setNewName("");
+              })
+              .catch(() => {
+                /* catch-ignore: 创建失败已由 mutation 的 onError toast 反馈，输入保留供重试 */
+              });
           }}
           variant="primary-solid"
         >
-          新建角色
+          {c.createCharacterPending ? "创建中…" : "新建角色"}
         </Button>
       </div>
 

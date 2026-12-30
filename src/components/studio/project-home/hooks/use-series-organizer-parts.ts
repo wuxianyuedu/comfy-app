@@ -46,20 +46,24 @@ export type SeriesOrganizerController = {
   characters?: Array<CharacterEntity> | undefined;
   clearInspectedCharacter: () => void;
   /** 角色库：建 / 改 / 删。 */
-  createCharacter: (seriesId: string, name: string) => void;
-  createEpisode: (seasonId: string, title: string) => void;
+  createCharacter: (seriesId: string, name: string) => Promise<void>;
+  /** 新建角色在途（按钮禁用判据）。 */
+  createCharacterPending: boolean;
+  createEpisode: (seasonId: string, title: string) => Promise<void>;
   /** 新建集在途（按钮禁用判据，相关记录：双击不再重复建行）。 */
   createEpisodePending: boolean;
-  createSeason: (seriesId: string, title: string) => void;
+  createSeason: (seriesId: string, title: string) => Promise<void>;
   /** 新建季在途（按钮禁用判据，相关记录）。 */
   createSeasonPending: boolean;
-  createSeries: (title: string) => void;
+  createSeries: (title: string) => Promise<void>;
+  /** 新建系列在途（按钮禁用判据）。 */
+  createSeriesPending: boolean;
   /** 当前项目归属的集（无归属为 null）。 */
   currentEp?: Episode | null | undefined;
-  deleteCharacter: (id: string) => void;
-  deleteEpisode: (id: string) => void;
-  deleteSeason: (id: string) => void;
-  deleteSeries: (id: string) => void;
+  deleteCharacter: (id: string) => Promise<void>;
+  deleteEpisode: (id: string) => Promise<void>;
+  deleteSeason: (id: string) => Promise<void>;
+  deleteSeries: (id: string) => Promise<void>;
   /** 当前选中集已关联的角色（含定位 role）。 */
   episodeCharacters?: Array<EpisodeCharacterLink> | undefined;
   episodeId: string | null;
@@ -76,9 +80,9 @@ export type SeriesOrganizerController = {
   linkCharacter: (episodeId: string, characterId: string) => void;
   /** 双向同步：把项目角色提升进系列库 / 把系列库角色注入项目。 */
   promoteFromProduction: (projectId: string) => void;
-  renameEpisode: (id: string, title: string) => void;
-  renameSeason: (id: string, title: string) => void;
-  renameSeries: (id: string, title: string) => void;
+  renameEpisode: (id: string, title: string) => Promise<void>;
+  renameSeason: (id: string, title: string) => Promise<void>;
+  renameSeries: (id: string, title: string) => Promise<void>;
   seasonId: string | null;
   /** 整季生成进度（FR-SR-04 ③）：按集 总/完成/失败/进行中/待生成。 */
   seasonProgress?: Array<SeasonProgressRow> | undefined;
@@ -91,12 +95,12 @@ export type SeriesOrganizerController = {
   /** 系列列表。 */
   seriesList?: Array<Series> | undefined;
   unlinkCharacter: (episodeId: string, characterId: string) => void;
-  updateCharacter: (id: string, patch: CharacterPatch) => void;
+  updateCharacter: (id: string, patch: CharacterPatch) => Promise<void>;
   /** FR-SR-05：编辑集级元数据（简介 / 封面 / 目标时长，title 已有 renameEpisode）。 */
   updateEpisodeMeta: (
     id: string,
     patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
-  ) => void;
+  ) => Promise<void>;
   /** 工作流模板列表（供「整季生成」选择用）。 */
   workflows?: Array<{ id: string; name: string }> | undefined;
 };

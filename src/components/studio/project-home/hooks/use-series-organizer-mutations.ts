@@ -69,6 +69,7 @@ export function useSeriesTreeMutations({
         invalidateSeries();
         setSeriesId(null);
         setSeasonId(null);
+        setEpisodeId(null);
       },
       onError: reportFailure("删除系列失败"),
     }),
@@ -154,40 +155,41 @@ export function useSeriesTreeMutations({
 
   return {
     batchGenerating: batchGenerateMut.isPending,
+    createSeriesPending: createSeries.isPending,
     createSeasonPending: createSeason.isPending,
     createEpisodePending: createEpisode.isPending,
-    createSeries: (title: string) => {
-      createSeries.mutate({ title });
+    createSeries: async (title: string): Promise<void> => {
+      await createSeries.mutateAsync({ title });
     },
-    renameSeries: (id: string, title: string) => {
-      updateSeries.mutate({ id, title });
+    renameSeries: async (id: string, title: string): Promise<void> => {
+      await updateSeries.mutateAsync({ id, title });
     },
-    deleteSeries: (id: string) => {
-      deleteSeries.mutate({ id });
+    deleteSeries: async (id: string): Promise<void> => {
+      await deleteSeries.mutateAsync({ id });
     },
-    createSeason: (sid: string, title: string) => {
-      createSeason.mutate({ seriesId: sid, title });
+    createSeason: async (sid: string, title: string): Promise<void> => {
+      await createSeason.mutateAsync({ seriesId: sid, title });
     },
-    renameSeason: (id: string, title: string) => {
-      updateSeason.mutate({ id, title });
+    renameSeason: async (id: string, title: string): Promise<void> => {
+      await updateSeason.mutateAsync({ id, title });
     },
-    deleteSeason: (id: string) => {
-      deleteSeason.mutate({ id });
+    deleteSeason: async (id: string): Promise<void> => {
+      await deleteSeason.mutateAsync({ id });
     },
-    createEpisode: (sid: string, title: string) => {
-      createEpisode.mutate({ seasonId: sid, title });
+    createEpisode: async (sid: string, title: string): Promise<void> => {
+      await createEpisode.mutateAsync({ seasonId: sid, title });
     },
-    renameEpisode: (id: string, title: string) => {
-      updateEpisode.mutate({ id, title });
+    renameEpisode: async (id: string, title: string): Promise<void> => {
+      await updateEpisode.mutateAsync({ id, title });
     },
-    updateEpisodeMeta: (
+    updateEpisodeMeta: async (
       id: string,
       patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
-    ) => {
-      updateEpisode.mutate({ id, ...patch });
+    ): Promise<void> => {
+      await updateEpisode.mutateAsync({ id, ...patch });
     },
-    deleteEpisode: (id: string) => {
-      deleteEpisode.mutate({ id });
+    deleteEpisode: async (id: string): Promise<void> => {
+      await deleteEpisode.mutateAsync({ id });
     },
     assignCurrentProject: (epid: string) => {
       if (projectId === undefined || projectId === "") {
@@ -321,14 +323,15 @@ export function useSeriesCharacterMutations({
   );
 
   return {
-    createCharacter: (sid: string, name: string) => {
-      createCharacterMut.mutate({ seriesId: sid, name });
+    createCharacterPending: createCharacterMut.isPending,
+    createCharacter: async (sid: string, name: string): Promise<void> => {
+      await createCharacterMut.mutateAsync({ seriesId: sid, name });
     },
-    updateCharacter: (id: string, patch: CharacterPatch) => {
-      updateCharacterMut.mutate({ id, ...patch });
+    updateCharacter: async (id: string, patch: CharacterPatch): Promise<void> => {
+      await updateCharacterMut.mutateAsync({ id, ...patch });
     },
-    deleteCharacter: (id: string) => {
-      deleteCharacterMut.mutate({ id });
+    deleteCharacter: async (id: string): Promise<void> => {
+      await deleteCharacterMut.mutateAsync({ id });
     },
     linkCharacter: (epid: string, cid: string) => {
       linkCharacterMut.mutate({ episodeId: epid, characterId: cid });

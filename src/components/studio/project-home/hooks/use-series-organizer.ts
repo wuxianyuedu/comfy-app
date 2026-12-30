@@ -49,6 +49,8 @@ export function useSeriesOrganizer(projectId?: string): SeriesOrganizerControlle
     characterEpisodes: queries.characterEpisodes,
     ...(queries.seasonProgress === undefined ? {} : { seasonProgress: queries.seasonProgress }),
     batchGenerating: tree.batchGenerating,
+    createCharacterPending: characters.createCharacterPending,
+    createSeriesPending: tree.createSeriesPending,
     createSeasonPending: tree.createSeasonPending,
     createEpisodePending: tree.createEpisodePending,
     ...(queries.workflows === undefined ? {} : { workflows: queries.workflows }),
