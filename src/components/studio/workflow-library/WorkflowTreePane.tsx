@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
@@ -15,6 +15,7 @@ import {
 } from "./WorkflowLibraryListParts";
 import { pickWorkflowItem } from "./workflow-library-views";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
+import { pinnedHeadersInset } from "./workflow-tree-sticky";
 
 type WorkflowTreePaneProps = {
   batch?: WorkflowBatchController | undefined;
@@ -61,7 +62,7 @@ export const WorkflowTreePane = (props: WorkflowTreePaneProps) => {
     getScrollElement: () => scrollRef.current,
     overscan: 8,
   });
-  const { pinnedHeaderKeys, syncPinnedHeaders } = useWorkflowTreeStickyHeaders({
+  const { pinnedHeaderKeys } = useWorkflowTreeStickyHeaders({
     enabled: true,
     flatRows,
     measurements: virtualizer.measurementsCache,
@@ -72,23 +73,9 @@ export const WorkflowTreePane = (props: WorkflowTreePaneProps) => {
     const row = flatRows.find((item) => item.kind === "branch" && item.node.key === key);
     return row?.kind === "branch" ? [row] : [];
   });
-  const syncPinnedHeadersRef = useRef(syncPinnedHeaders);
-  useEffect(() => {
-    syncPinnedHeadersRef.current = syncPinnedHeaders;
-  }, [syncPinnedHeaders]);
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (scroll === null) {
-      return;
-    }
-    const handleScroll = () => {
-      syncPinnedHeadersRef.current();
-    };
-    scroll.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      scroll.removeEventListener("scroll", handleScroll);
-    };
-  }, [scrollRef]);
+  /* 浮层是零高度的 sticky 定位层，真正让内容不被压住的是给列表预留同等高度的
+   * 顶部占位：虚拟行整体下移后，第一条完整可见行始终落在浮层下沿之下。 */
+  const pinnedInset = pinnedHeadersInset(pinnedHeaderRows.length);
   useTreeFocusOnSearch(treeRef, search);
 
   const renderTreeRow = (row: FlatRow) =>
@@ -156,33 +143,39 @@ export const WorkflowTreePane = (props: WorkflowTreePaneProps) => {
         onToggle={toggleBranch}
         rows={pinnedHeaderRows}
       />
-      {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
-        <div className="flex flex-col gap-0.5">
-          {flatRows.map((row) => (
-            <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
-          ))}
-        </div>
-      ) : (
-        <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
-          {virtualizer.getVirtualItems().map((virtualRow) => {
-            const row = flatRows[virtualRow.index];
-            if (!row) {
-              return null;
-            }
-            return (
-              <div
-                className="absolute top-0 left-0 w-full pb-0.5"
-                data-index={virtualRow.index}
-                key={`${row.kind}:${row.node.key}`}
-                ref={virtualizer.measureElement}
-                style={{ transform: `translateY(${virtualRow.start}px)` }}
-              >
-                {renderTreeRow(row)}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div
+        className="w-full"
+        data-slot="tree-rows"
+        style={pinnedInset > 0 ? { paddingTop: `${pinnedInset}px` } : undefined}
+      >
+        {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
+          <div className="flex flex-col gap-0.5">
+            {flatRows.map((row) => (
+              <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
+            ))}
+          </div>
+        ) : (
+          <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const row = flatRows[virtualRow.index];
+              if (!row) {
+                return null;
+              }
+              return (
+                <div
+                  className="absolute top-0 left-0 w-full pb-0.5"
+                  data-index={virtualRow.index}
+                  key={`${row.kind}:${row.node.key}`}
+                  ref={virtualizer.measureElement}
+                  style={{ transform: `translateY(${virtualRow.start}px)` }}
+                >
+                  {renderTreeRow(row)}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

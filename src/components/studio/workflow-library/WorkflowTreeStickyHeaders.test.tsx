@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
@@ -7,7 +7,11 @@ import { WorkflowLibraryList } from "./WorkflowLibraryList";
 import type { WorkflowRow } from "./workflow-library-config";
 import { buildFlatRows } from "./WorkflowLibraryListParts";
 import { buildWorkflowTree } from "./workflow-tree";
-import { buildTreeStickyAncestors, firstVisibleFlatRowIndex } from "./workflow-tree-sticky";
+import {
+  buildTreeStickyAncestors,
+  firstVisibleFlatRowIndex,
+  pinnedHeadersInset,
+} from "./workflow-tree-sticky";
 
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
 
@@ -93,10 +97,16 @@ describe("工作流树吸顶头的纯计算", () => {
     expect(firstVisibleFlatRowIndex(measurements, 100)).toBe(-1);
     expect(firstVisibleFlatRowIndex([], 0)).toBe(-1);
   });
+
+  it("吸顶占位高度按标题行数计：无标题 0、一级 34、两级 68", () => {
+    expect(pinnedHeadersInset(0)).toBe(0);
+    expect(pinnedHeadersInset(1)).toBe(34);
+    expect(pinnedHeadersInset(2)).toBe(68);
+  });
 });
 
 describe("工作流树吸顶浮层", () => {
-  it("滚进分组内部后顶部同时显示所属的一级与二级分组，回到顶部不覆盖", () => {
+  it("滚进分组内部后顶部同时显示所属的一级与二级分组，原始行不再自带 sticky 且列表为浮层让位", async () => {
     const workflows = Array.from({ length: 20 }, (_, index) =>
       row({
         id: `disk-${index}`,
@@ -124,9 +134,16 @@ describe("工作流树吸顶浮层", () => {
       return;
     }
     expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
+    const rawTriggers = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]'),
+    ];
+    expect(rawTriggers.length).toBeGreaterThan(0);
+    for (const trigger of rawTriggers) {
+      expect(trigger.className).not.toContain("sticky");
+    }
 
     vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(mockRect(0));
-    vi.spyOn(tree, "getBoundingClientRect").mockReturnValue(mockRect(-300));
+    const treeRect = vi.spyOn(tree, "getBoundingClientRect").mockReturnValue(mockRect(-300));
     Object.defineProperty(scroller, "scrollTop", {
       configurable: true,
       value: 300,
@@ -134,13 +151,96 @@ describe("工作流树吸顶浮层", () => {
     });
     fireEvent.scroll(scroller);
 
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).not.toBeNull();
+    });
     const overlay = document.querySelector<HTMLElement>('[data-slot="tree-pinned-headers"]');
     expect(overlay).not.toBeNull();
     if (overlay === null) {
       return;
     }
+    expect(overlay.className).toContain("sticky");
+    expect(overlay.className).toContain("top-0");
+    expect(overlay.className).toContain("z-canvas-max");
     expect(within(overlay).getByText("磁盘")).toBeInTheDocument();
     expect(within(overlay).getByText("t2i")).toBeInTheDocument();
-    expect(overlay.querySelector('[data-tree-pinned="true"]')).not.toBeNull();
+    const pinnedTrigger = overlay.querySelector<HTMLElement>('[data-tree-pinned="true"]');
+    expect(pinnedTrigger).not.toBeNull();
+    expect(pinnedTrigger?.getAttribute("aria-hidden")).toBeNull();
+    const rowsWrapper = document.querySelector<HTMLElement>('[data-slot="tree-rows"]');
+    expect(rowsWrapper?.style.paddingTop).toBe("68px");
+
+    treeRect.mockReturnValue(mockRect(0));
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
+    });
+  });
+
+  it("快速连续滚动按最后一次位置更新，flatRows 变化后主动重算不残留旧分组", async () => {
+    const workflows = [
+      ...Array.from({ length: 20 }, (_, index) =>
+        row({
+          id: `disk-${index}`,
+          name: `磁盘工作流 ${index}`,
+          source: "disk",
+          taskType: "t2i",
+        }),
+      ),
+      ...Array.from({ length: 20 }, (_, index) =>
+        row({
+          id: `official-${index}`,
+          name: `官方工作流 ${index}`,
+          source: "official",
+          taskType: "t2v",
+        }),
+      ),
+    ];
+    const view = render(
+      <TooltipProvider delay={0}>
+        <WorkflowLibraryList
+          onSearchChange={() => undefined}
+          onSelect={() => undefined}
+          search=""
+          workflows={workflows}
+        />
+      </TooltipProvider>,
+    );
+    const tree = document.querySelector<HTMLElement>('[role="tree"]');
+    const scroller = tree?.closest<HTMLElement>(".overflow-y-auto") ?? null;
+    if (tree === null || scroller === null) {
+      throw new Error("未找到工作流树滚动容器");
+    }
+    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(mockRect(0));
+    vi.spyOn(tree, "getBoundingClientRect").mockReturnValue(mockRect(-900));
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      value: 900,
+      writable: true,
+    });
+
+    fireEvent.scroll(scroller);
+    expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-slot="tree-pinned-headers"]');
+      expect(overlay).not.toBeNull();
+      expect(within(overlay as HTMLElement).getByText("官方")).toBeInTheDocument();
+      expect(within(overlay as HTMLElement).getByText("t2v")).toBeInTheDocument();
+    });
+
+    view.rerender(
+      <TooltipProvider delay={0}>
+        <WorkflowLibraryList
+          onSearchChange={() => undefined}
+          onSelect={() => undefined}
+          search=""
+          workflows={[row({ id: "disk-only", source: "disk", taskType: "t2i" })]}
+        />
+      </TooltipProvider>,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
+    });
   });
 });
