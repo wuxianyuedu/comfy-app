@@ -92,7 +92,7 @@ function scan(
 
 /** API 格式：`inputs.<key>` 是模型文件名。 */
 function apiInput(record: Record<string, unknown>, key: string): string | null {
-  const inputs = record.inputs;
+  const inputs = record["inputs"];
   if (!isRecord(inputs)) {
     return null;
   }
@@ -101,11 +101,11 @@ function apiInput(record: Record<string, unknown>, key: string): string | null {
 
 /** UI 格式：节点类型在表里时取 `widgets_values[下标]`。 */
 function uiWidget(record: Record<string, unknown>): string | null {
-  const type = record.type;
+  const type = record["type"];
   if (typeof type !== "string" || !(type in UI_PRIMARY_TYPES)) {
     return null;
   }
-  const values = record.widgets_values;
+  const values = record["widgets_values"];
   if (!Array.isArray(values)) {
     return null;
   }

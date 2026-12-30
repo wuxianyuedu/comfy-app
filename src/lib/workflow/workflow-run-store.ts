@@ -1,5 +1,4 @@
 "use client";
-
 /* ── workflow-run-store.ts · 工作流库「就地运行」的跨窗口运行态 ──────────
  *
  * 为什么需要它
@@ -15,7 +14,6 @@
  *
  * 参照 project-canvas/step-log-cache.ts 的同款取舍，真值永远以服务端为准。
  */
-
 import { readStorageItem, removeStorageItem, writeStorageJson } from "../browser-storage";
 import type { TaskLogEntry } from "../workshop/generation-client";
 import type { SavedOutput } from "../workshop/api-channel-shared";
@@ -52,7 +50,7 @@ export type WorkflowRunMeta = {
   /** 运行产物（图片 / 视频 / 音频 / 其他），按收到顺序保留。 */
   results?: Array<SavedOutput>;
   /** @deprecated 旧字段：单张图片结果。读时迁移到 `results`，写入不再使用。 */
-  resultUrl?: string;
+  resultUrl?: string | undefined;
   /** 发起入口（缺省按 `canvas-node` 处理，兼容早期落库的记录）。 */
   source?: WorkflowRunSource;
   startedAt: number;
@@ -102,7 +100,9 @@ function persist(): void {
 /** 落库记录的最小可信形状：与 `hydrate` 的既有校验逐字一致（只看两个 id）。 */
 function isWorkflowRunMeta(value: unknown): value is WorkflowRunMeta {
   return (
-    isRecord(value) && typeof value.taskId === "string" && typeof value.workflowId === "string"
+    isRecord(value) &&
+    typeof value["taskId"] === "string" &&
+    typeof value["workflowId"] === "string"
   );
 }
 

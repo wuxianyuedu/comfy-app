@@ -1,7 +1,6 @@
 // ── 模式契约的**形状与注册表**（纯函数层，ISSUE #6455 从 `model-mode-contract.ts` 拆出）──
 // `ModeContract` 的类型、内置必备口的推导、入库 JSON 的归一化与「改没改过」的签名。
 // 输入口那一族在 `mode-contract-inputs.ts`。
-
 import { isRecord } from "~/lib/is-record";
 import { compareText } from "~/lib/ordered-set";
 import { upperToken } from "~/lib/upper-token";
@@ -70,7 +69,7 @@ export function duplicateContractInputLabels(contract: ModeContract): Array<stri
 /** 带序号的参考图口的序号（`reference-image-2` → 2；非带序号口返回 0）。 */
 export function referenceImageSlotIndex(id: string): number {
   const m = /^reference-image-(?<index>\d+)$/.exec(id);
-  return m ? Number(m.groups?.index) : 0;
+  return m ? Number(m.groups?.["index"]) : 0;
 }
 
 /** 任意契约口 id 的展示名（带序号的参考图口显示为「参考图 2」，其余同基础口）。
@@ -143,7 +142,7 @@ export type ModeContract = {
    *  用 `undefined` 而不是空数组表达「没配过」：内置默认（提示词）与「用户
    *  主动清空了必备口」是两个不同的状态，用空数组一锅端会让「我明明取消勾选了」
    *  与「我还没配过」读起来一样。 */
-  required?: ModeContractRequired;
+  required?: ModeContractRequired | undefined;
   /** 种子口的「控件后行为」四态（fixed / increment / decrement / random，ISSUE #6514）。
    *
    *  一种模式只有一个 seed 口，所以四态挂在契约级而不是逐口存。它是**模式级默认**：
@@ -171,7 +170,7 @@ export function builtInRequiredInputs(
  *  断言类型没有意义 —— 非契约 id 本来就落不进必备判据（会被 `inputs` 过滤掉）。 */
 export function requiredInputsFor(contract: {
   inputs: ReadonlyArray<string>;
-  required?: ReadonlyArray<string>;
+  required?: ReadonlyArray<string> | undefined;
 }): ModeContractRequired {
   const source =
     contract.required ??
@@ -329,18 +328,43 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
   return out;
 }
 
+/** 归一化契约的可选标量格（展示名 / 类别 / 必备口 / seed 四态）。
+ *  与 `parseContractEntry` 分开：后者只做「模式码 + 口清单」这两道必须通过的判据，
+ *  可选格的逐项校验收在这里（圈复杂度账见规范 §19.2）。 */
+function parseContractOptionals(
+  rec: Record<string, unknown>,
+  inputs: ReadonlyArray<ModeContractInputId>,
+): Pick<ModeContract, "label" | "category" | "required" | "seedMode"> {
+  const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
+  const inputIds = new Set<string>(inputs);
+  /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
+   *  由 `requiredInputsFor` 回落内置默认）。 */
+  const required = Array.isArray(rec["required"])
+    ? rec["required"].filter(
+        (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
+      )
+    : undefined;
+  /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
+  const seedMode =
+    inputIds.has("seed") && isSeedMode(rec["seedMode"]) ? rec["seedMode"] : undefined;
+  return {
+    ...(label ? { label } : {}),
+    ...(isWorkflowCategory(rec["category"]) ? { category: rec["category"] } : {}),
+    ...(required === undefined ? {} : { required }),
+    ...(seedMode === undefined ? {} : { seedMode }),
+  };
+}
+
 /** 归一化单条契约：非法模式码 / 空口清单返回 null（由调用方跳过）。 */
 function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
-  const mode = upperToken(rec.mode);
+  const mode = upperToken(rec["mode"]);
   if (!isModeCode(mode)) {
     return null;
   }
-  const label = typeof rec.label === "string" ? rec.label.trim() : "";
-  const category = isWorkflowCategory(rec.category) ? rec.category : undefined;
   /* 自定义口定义先解析：`inputs` 里的自定义口要靠它才能留下 —— 没有定义的口
    *  下游读不出名字与类型，列出来只会是一张无名卡片。 */
-  const customInputs = parseCustomInputs(rec.customInputs);
-  const rawInputs = Array.isArray(rec.inputs) ? rec.inputs : [];
+  const customInputs = parseCustomInputs(rec["customInputs"]);
+  const rawInputs = Array.isArray(rec["inputs"]) ? rec["inputs"] : [];
   const inputs = rawInputs.filter(
     (i): i is ModeContractInputId =>
       isModeContractInputId(i) &&
@@ -349,26 +373,14 @@ function parseContractEntry(rec: Record<string, unknown>): ModeContract | null {
   if (inputs.length === 0) {
     return null;
   }
-  /* 必备口：只收契约里真的存在的口（`required` 缺失 = 没配过 → 存 undefined，
-   *  由 `requiredInputsFor` 回落内置默认）。 */
-  const inputIds = new Set<string>(inputs);
-  const required = Array.isArray(rec.required)
-    ? rec.required.filter(
-        (i): i is ModeContractInputId => isModeContractInputId(i) && inputIds.has(i),
-      )
-    : undefined;
   /* 只留本契约真的用到的自定义口定义：`inputs` 里已删掉的口，定义跟着消失
    *  （否则注册表会随每次「加一个又删一个」永久膨胀）。 */
+  const inputIds = new Set<string>(inputs);
   const usedCustomInputs = customInputs.filter((def) => inputIds.has(def.id));
-  /* seed 口的四态：只在契约真的有 seed 口时保留，且值必须合法 */
-  const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
   return {
     mode,
-    ...(label ? { label } : {}),
-    ...(category ? { category } : {}),
     inputs,
-    ...(required === undefined ? {} : { required }),
-    ...(seedMode === undefined ? {} : { seedMode }),
+    ...parseContractOptionals(rec, inputs),
     ...(usedCustomInputs.length > 0 ? { customInputs: usedCustomInputs } : {}),
   };
 }
@@ -392,8 +404,8 @@ function parseCustomConfig(raw: unknown): ModeContractCustomConfig | undefined {
       out[key] = value;
     }
   }
-  if (Array.isArray(raw.options)) {
-    const options = raw.options.filter(
+  if (Array.isArray(raw["options"])) {
+    const options = raw["options"].filter(
       (value): value is string => typeof value === "string" && value.trim() !== "",
     );
     if (options.length > 0) {
@@ -425,8 +437,8 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
       continue;
     }
     const rec = item;
-    const id = typeof rec.id === "string" ? rec.id : "";
-    const label = typeof rec.label === "string" ? rec.label.trim() : "";
+    const id = typeof rec["id"] === "string" ? rec["id"] : "";
+    const label = typeof rec["label"] === "string" ? rec["label"].trim() : "";
     const kind = customInputKindOf(id);
     if (!kind || !label || !isCustomContractInputId(id)) {
       continue;
@@ -434,7 +446,7 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
     if (out.some((def) => def.id === id)) {
       continue;
     }
-    out.push({ config: parseCustomConfig(rec.config), id, label, kind });
+    out.push({ config: parseCustomConfig(rec["config"]), id, label, kind });
   }
   return out;
 }

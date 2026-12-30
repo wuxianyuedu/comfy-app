@@ -41,7 +41,7 @@ const MJS_HOSTS = [
 /** 一份 TS 里的相对 import 说明符。 */
 function relativeSpecifiers(src: string): Array<string> {
   return [...src.matchAll(/from "(?<spec>\.[^"]*)"/g)]
-    .map((m) => m.groups?.spec)
+    .map((m) => m.groups?.["spec"])
     .filter((v): v is string => v !== undefined);
 }
 

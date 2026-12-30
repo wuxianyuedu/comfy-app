@@ -32,8 +32,8 @@ export function claimNumbersFromTitle(text) {
    * 「一个括号里的号数」与分隔符（空格 / 全半角逗号顿号都认）。 */
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(text ?? "").matchAll(/[(（]\s*(?<claim>[#\s\d，,]+)[)）]/g)) {
-    for (const n of String(m.groups?.claim ?? "").matchAll(/#\s?(?<issue>\d{2,})/g)) {
-      out.push(Number(n.groups?.issue));
+    for (const n of String(m.groups?.["claim"] ?? "").matchAll(/#\s?(?<issue>\d{2,})/g)) {
+      out.push(Number(n.groups?.["issue"]));
     }
   }
   return [...new Set(out)];
@@ -110,19 +110,19 @@ export function scanClosedPull(item, want, unknown, proofs) {
     return false;
   }
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  if (item?.is_merged !== true) {
+  if (item?.["is_merged"] !== true) {
     /* 标题点名了目标单子而 `is_merged` 缺键 ⇒ 证明读数缺，不是「没证明」。
      * 缺键不按 false 处理：记下来，由关单那一格按读数缺失念并给独立退码。 */
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    if (typeof item?.is_merged !== "boolean") {
-      const prNumber = Number(item.number ?? 0);
-      const itemBody = pullTitleBody(String(item.title ?? ""), prNumber);
+    if (typeof item?.["is_merged"] !== "boolean") {
+      const prNumber = Number(item["number"] ?? 0);
+      const itemBody = pullTitleBody(String(item["title"] ?? ""), prNumber);
       collectUnknownClaims(itemBody, prNumber, want, unknown);
     }
     return false;
   }
-  const number = Number(item.number ?? 0);
-  const body = pullTitleBody(String(item.title ?? ""), number);
+  const number = Number(item["number"] ?? 0);
+  const body = pullTitleBody(String(item["title"] ?? ""), number);
   collectMergedProofs(body, number, want, proofs);
   return true;
 }

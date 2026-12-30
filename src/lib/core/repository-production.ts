@@ -3,7 +3,6 @@
  * @module core/repository-production — 生产模型（镜头/场景/角色/进度）按 proj_* 读写
  */
 import "server-only";
-
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
 import { production, parseJsonColumn, type Production } from "~/server/db/schema";
@@ -16,7 +15,6 @@ import {
   syncProductionEntities,
   type ProductionEntitiesRead,
 } from "./production-entities";
-
 /** 写一条生产数据（按 proj_* upsert）的入参；JSON 列传对象，Drizzle 负责序列化。 */
 export type ProductionInput = {
   characters?: unknown;
@@ -35,9 +33,7 @@ export type ProductionInput = {
   type?: string;
   workflowDefaults?: unknown;
 };
-
 type ProductionWriteValues = Partial<typeof production.$inferInsert> & { id: string };
-
 function productionWriteValues(data: ProductionInput): ProductionWriteValues {
   const values: ProductionWriteValues = { id: data.id };
   if (data.title !== undefined) {
@@ -82,12 +78,10 @@ function productionWriteValues(data: ProductionInput): ProductionWriteValues {
   }
   return values;
 }
-
 export class ProductionRepository extends DrizzleRepository<Production> {
   constructor() {
     super(production, production.id);
   }
-
   /** 读某用户某项目的生产数据；不存在或不属于该用户 → null。
    *  `executor`：由事务入口（如工坊自动保存那条 immediate 事务）传入，读走事务里
    *  的连接，避免读到提交前的旧行（§18.10.1 的同一条纪律）。 */
@@ -100,7 +94,6 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .limit(1);
     return rows[0] ?? null;
   }
-
   /** 按项目 id 读取生产数据（服务端受信路径：MCP/编排读取 run 状态）。 */
   async getByProjectId(id: string): Promise<Production | null> {
     const rows = await db.select().from(production).where(eq(production.id, id)).limit(1);
@@ -352,25 +345,25 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   ): Promise<boolean> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.scriptMarkdown !== undefined) {
-      set.scriptMarkdown = patch.scriptMarkdown;
+      set["scriptMarkdown"] = patch.scriptMarkdown;
     }
     if (patch.characters !== undefined) {
-      set.characters = parseJsonColumn("production.characters", patch.characters, id);
+      set["characters"] = parseJsonColumn("production.characters", patch.characters, id);
     }
     const parsedScenes =
       patch.scenes === undefined
         ? undefined
         : parseJsonColumn("production.scenes", patch.scenes, id);
     if (parsedScenes !== undefined) {
-      set.scenes = parsedScenes;
+      set["scenes"] = parsedScenes;
     }
     const parsedShots =
       patch.shots === undefined ? undefined : parseJsonColumn("production.shots", patch.shots, id);
     if (parsedShots !== undefined) {
-      set.shots = parsedShots;
+      set["shots"] = parsedShots;
     }
     if (patch.scriptReview !== undefined) {
-      set.scriptReview = parseJsonColumn("production.scriptReview", patch.scriptReview, id);
+      set["scriptReview"] = parseJsonColumn("production.scriptReview", patch.scriptReview, id);
     }
     const rows = await db
       .update(production)
@@ -378,7 +371,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .where(and(eq(production.id, id), eq(production.userId, userId)))
       .returning({ id: production.id });
     if (rows.length > 0 && (parsedScenes !== undefined || parsedShots !== undefined)) {
-      await syncProductionEntities(db, id, { scenes: parsedScenes, shots: parsedShots });
+      await syncProductionEntities(db, id, {
+        ...(parsedScenes === undefined ? {} : { scenes: parsedScenes }),
+        ...(parsedShots === undefined ? {} : { shots: parsedShots }),
+      });
     }
     return rows.length > 0;
   }
@@ -397,12 +393,12 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   ): Promise<boolean> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.progress !== undefined) {
-      set.progress = parseJsonColumn("production.progress", patch.progress, id);
+      set["progress"] = parseJsonColumn("production.progress", patch.progress, id);
     }
     const parsedShots =
       patch.shots === undefined ? undefined : parseJsonColumn("production.shots", patch.shots, id);
     if (parsedShots !== undefined) {
-      set.shots = parsedShots;
+      set["shots"] = parsedShots;
     }
     const rows = await db
       .update(production)

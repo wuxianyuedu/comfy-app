@@ -76,6 +76,7 @@ function renderRail() {
 
 /** 渲染「一行 + 它自己的 ✕」：`group` 决定挂哪个行级悬停组（普通行 / 项目分组行）。 */
 function renderRowWithClose(group: "menu-item" | "row"): HTMLElement | null {
+  const closeGroupProps: { group?: "row" } = group === "row" ? { group: "row" } : {};
   render(
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -85,11 +86,7 @@ function renderRowWithClose(group: "menu-item" | "row"): HTMLElement | null {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <span>行一</span>
-                  <SidebarRowClose
-                    group={group === "row" ? "row" : undefined}
-                    label="行一"
-                    onClose={() => undefined}
-                  />
+                  <SidebarRowClose {...closeGroupProps} label="行一" onClose={() => undefined} />
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
@@ -106,7 +103,7 @@ describe("图标轨的轨外关闭钮可达（ISSUE #6282）", () => {
   it("① 声明了 data-rail-overflow=visible 的列在图标档不裁切（否则 ✕ 整块被裁掉）", () => {
     const { content } = renderRail();
     expect(content).not.toBeNull();
-    expect(content?.dataset.railOverflow).toBe("visible");
+    expect(content?.dataset["railOverflow"]).toBe("visible");
     /* 判据必须挂在「属性 + 折叠档」这一对变体上：只写 overflow 会连展开态一起放开，
        只写折叠档则调用点声明了也没人读。 */
     expect(content?.className).toContain(

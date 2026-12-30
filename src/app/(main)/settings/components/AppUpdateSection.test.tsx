@@ -70,4 +70,18 @@ describe("AppUpdateSection 的主操作（#5961）", () => {
     );
     expect(screen.getByText(/更新通道未配置/)).toBeInTheDocument();
   });
+
+  it("已是最新时显示已读取的当前版本，而不是「尚未读取」", () => {
+    render(
+      <AppUpdateSection
+        c={controller({
+          currentVersion: "0.2.4",
+          message: "当前已是最新版本",
+        })}
+      />,
+    );
+    expect(screen.getByText("0.2.4")).toBeInTheDocument();
+    expect(screen.queryByText(/尚未读取/)).toBeNull();
+    expect(screen.getByText("当前已是最新版本")).toBeInTheDocument();
+  });
 });

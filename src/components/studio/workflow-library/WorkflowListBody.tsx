@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
 import type { WorkflowTreeViewId } from "./workflow-library-views";
@@ -10,25 +11,28 @@ import type { FlatRow } from "./WorkflowLibraryListParts";
 import { WorkflowListStates } from "./WorkflowListStates";
 import { WorkflowPendingPane, WorkflowRowSection, WorkflowViewPane } from "./WorkflowQuickAccess";
 import { WorkflowTreePane } from "./WorkflowTreePane";
-import { WorkflowGridView } from "./WorkflowLibraryListParts";
+import { WorkflowGridView } from "./WorkflowGridView";
 
 type WorkflowListBodyProps = {
-  batch?: WorkflowBatchController;
+  batch?: WorkflowBatchController | undefined;
   clearRecent: () => void;
   empty: boolean;
   expanded: Record<string, boolean>;
   favoriteRows: Array<WorkflowRow>;
   favorites: Record<string, true>;
   flatRows: ReadonlyArray<FlatRow>;
+  hasActiveFilters?: boolean | undefined;
   isFlatView: boolean;
   layout: WorkflowTreeLayoutId;
   loadError: string | null;
   loading: boolean;
   localRootsHint: string | null;
   markRecent: (id: string) => void;
-  onImport?: () => void;
-  onLoadPending?: (pending: PendingRow) => void;
-  onRefresh?: () => void;
+  modeContracts: Array<ModeContract>;
+  onClearFilters?: (() => void) | undefined;
+  onImport?: (() => void) | undefined;
+  onLoadPending?: ((pending: PendingRow) => void) | undefined;
+  onRefresh?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
   pendingLoading: Record<string, boolean>;
@@ -38,7 +42,7 @@ type WorkflowListBodyProps = {
   recentRows: Array<WorkflowRow>;
   scrollRef: RefObject<HTMLDivElement | null>;
   search: string;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode: boolean;
   stalled: boolean;
   toggleBranch: (key: string) => void;
@@ -59,12 +63,15 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
     favoriteRows,
     favorites,
     flatRows,
+    hasActiveFilters = false,
     isFlatView,
     layout,
     loadError,
     loading,
     localRootsHint,
     markRecent,
+    modeContracts,
+    onClearFilters,
     onImport,
     onLoadPending,
     onRefresh,
@@ -91,9 +98,11 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
   if (empty) {
     return (
       <WorkflowListStates
+        hasActiveFilters={hasActiveFilters}
         loadError={loadError}
         loading={loading}
         localRootsHint={localRootsHint}
+        onClearFilters={onClearFilters}
         onImport={onImport}
         onRefresh={onRefresh}
         onSearchChange={onSearchChange}
@@ -117,6 +126,7 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
         clearRecent={clearRecent}
         favorites={favorites}
         markRecent={markRecent}
+        modeContracts={modeContracts}
         onSelect={onSelect}
         pinned={pinned}
         rows={view === "recent" ? recentRows : favoriteRows}
@@ -131,9 +141,16 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
   if (viewMode === "grid") {
     return (
       <WorkflowGridView
+        batch={batch}
+        favorites={favorites}
         markRecent={markRecent}
+        modeContracts={modeContracts}
         onSelect={onSelect}
+        pinned={pinned}
         selectedId={selectedId}
+        selectionMode={selectionMode}
+        toggleFavorite={toggleFavorite}
+        togglePin={togglePin}
         workflows={workflows}
       />
     );

@@ -1,12 +1,10 @@
 "use client";
-
 // ── 「所有项目」屏逻辑层（规范 17 §17.2 第②层）──
 // 取数走 listProjectsWithServer() 并集，删除走 deleteProjectEverywhere()。
 // ISSUE #4765 起**只显示服务端已有的项目**（origin ≠ local）：本地还没推上去的
 // 草稿不再列出（新建入口已改为「先命名、确认后再创建」，创建即推服务端，
 // 首推成功会广播事件让本屏取回这一行）。拉取失败 serverOk=false，视图给一句
 // 降级说明，而不是把空列表说成「没有项目」。
-
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";
@@ -23,6 +21,8 @@ export type WorksGalleryController = {
   cancelDelete: () => void;
   /** 确认删除。落定后返回被删那一行的名字（toast 用；没有目标则 null）。 */
   confirmDelete: () => Promise<string | null>;
+  /** 删除失败原因（保留确认框供重试）。 */
+  deleteError?: string | null;
   /** 正在删（确认框的 spinner 态）。 */
   deleting: boolean;
   /** 首次取数完成前为真（视图显示加载态，而不是「还没有项目」）。 */
@@ -47,6 +47,7 @@ export function useWorksGallery(onOpenProject?: (id: string) => void): WorksGall
   const [serverOk, setServerOk] = useState(true);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   /* 卸载守卫（#4239）：快速切视图时 load 的回包可能晚于卸载——与
    * use-sidebar-projects 同款 alive 判据，卸载后不落地。 */
   const aliveRef = useRef(true);
@@ -144,6 +145,7 @@ export function useWorksGallery(onOpenProject?: (id: string) => void): WorksGall
   );
 
   const requestDelete = useCallback((id: string) => {
+    setDeleteError(null);
     setPendingDeleteId(id);
   }, []);
 
@@ -152,34 +154,41 @@ export function useWorksGallery(onOpenProject?: (id: string) => void): WorksGall
       return;
     }
     setPendingDeleteId(null);
+    setDeleteError(null);
   }, [deleting]);
 
-  const confirmDelete = useCallback((): Promise<string | null> => {
+  const confirmDelete = useCallback(async (): Promise<string | null> => {
     if (pendingDeleteId === null || pendingDeleteId === "") {
-      return Promise.resolve(null);
+      return null;
     }
     const target = projects.find((project) => project.id === pendingDeleteId);
     const id = pendingDeleteId;
     setDeleting(true);
+    setDeleteError(null);
     try {
       /* 用 `deleteProjectEverywhere` 而不是 `deleteProject`：前者对
        * 「索引里没有、只在服务端」的行才有行为（那正是这一屏新增的那一类）。 */
-      deleteProjectEverywhere(id, target?.name);
+      const ok = await deleteProjectEverywhere(id, target?.name);
+      if (ok === false) {
+        setDeleteError("删除失败，请检查网络或稍后重试");
+        return null;
+      }
       /* 广播是 `deleteProjectEverywhere` 发的（`comfyapp:canvas-store-changed`），
        * 上面那个订阅会重取；但索引里没有的那一行**不进**索引，重取仍然会从
        * 服务端列表里把它带回来直到删除落定 —— 所以这里本地先摘掉，
        * 免得好几秒内列表上它还挂着（用户以为没删掉、又点一次）。 */
       setProjects((prev) => prev.filter((project) => project.id !== id));
-      return Promise.resolve(target?.name ?? "未命名");
+      setPendingDeleteId(null);
+      return target?.name ?? "未命名";
     } finally {
       setDeleting(false);
-      setPendingDeleteId(null);
     }
   }, [pendingDeleteId, projects]);
 
   const pendingDelete = projects.find((project) => project.id === pendingDeleteId) ?? null;
 
   return {
+    deleteError,
     projects,
     loading,
     serverOk,

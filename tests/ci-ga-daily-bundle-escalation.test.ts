@@ -59,14 +59,14 @@ function gaWorld(opts: {
     }
     const jobsMatch = /\/actions\/runs\/(?<id>\d+)\/jobs$/.exec(path);
     if (jobsMatch) {
-      const jobs = opts.jobsByRun?.[jobsMatch.groups?.id ?? ""] ?? {
+      const jobs = opts.jobsByRun?.[jobsMatch.groups?.["id"] ?? ""] ?? {
         jobs: [{ conclusion: "failure", id: 9, name: "daily" }],
       };
       return Promise.resolve(res(200, jobs));
     }
     const logMatch = /\/actions\/jobs\/(?<id>\d+)\/logs$/.exec(path);
     if (logMatch) {
-      const log = opts.logByJob?.[logMatch.groups?.id ?? ""] ?? ENFORCED_LOG;
+      const log = opts.logByJob?.[logMatch.groups?.["id"] ?? ""] ?? ENFORCED_LOG;
       return Promise.resolve(res(200, log));
     }
     return Promise.resolve(res(404, { message: `unexpected ${path}` }));

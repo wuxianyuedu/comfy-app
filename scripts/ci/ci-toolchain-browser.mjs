@@ -171,8 +171,8 @@ export function playwrightOnly({
    * `chromium` 那一件是 `chrome-win64.zip` **205 MB** —— 实测这台节点把前者拉到
    * 120s 超时收场（同一镜像上 120 MB 那件是好的）。少装它**不改判据**（复验找的
    * 本来就是 headless shell），而它是「多下一件以防万一」变成红的唯一原因。 */
-  if (env.PLAYWRIGHT_DOWNLOAD_HOST) {
-    log(`下载根由 PLAYWRIGHT_DOWNLOAD_HOST 指定：${env.PLAYWRIGHT_DOWNLOAD_HOST}`);
+  if (env["PLAYWRIGHT_DOWNLOAD_HOST"]) {
+    log(`下载根由 PLAYWRIGHT_DOWNLOAD_HOST 指定：${env["PLAYWRIGHT_DOWNLOAD_HOST"]}`);
   }
   /* ⚠️ `pickRoots` 缺省是**活的**：把 `probe` 绑进去（`pickPlaywrightRoots` 自己的
    * `probe` 缺省是「一个都不量」，那是给判据用的安静档 —— 见它的头注）。少了这一行，
@@ -220,9 +220,9 @@ export function playwrightOnly({
     }
     log("---------------------------------");
   }
-  if (install.host && env.PLAYWRIGHT_DOWNLOAD_HOST !== install.host) {
+  if (install.host && env["PLAYWRIGHT_DOWNLOAD_HOST"] !== install.host) {
     log(
-      `⚠️ 配着的根（${env.PLAYWRIGHT_DOWNLOAD_HOST ?? "(未设)"}）这一趟量不到，` +
+      `⚠️ 配着的根（${env["PLAYWRIGHT_DOWNLOAD_HOST"] ?? "(未设)"}）这一趟量不到，` +
         `改用 ${install.host} —— 这只是「先试哪个」，配置本身没被改。`,
     );
   }
@@ -251,7 +251,7 @@ export function playwrightOnly({
      * 从猜测变成读数。 */
     for (const line of playwrightReachability({
       probe,
-      updateHost: env.PLAYWRIGHT_DOWNLOAD_HOST,
+      updateHost: env["PLAYWRIGHT_DOWNLOAD_HOST"],
     })) {
       log(line);
     }
@@ -369,7 +369,7 @@ export function browserExecutableExists({
   list = (dir) => readdirSync(dir),
 } = {}) {
   const { primary, fallback } = playwrightRootCandidates({ platform, env });
-  const envNote = env.PLAYWRIGHT_BROWSERS_PATH ?? "(未设)";
+  const envNote = env["PLAYWRIGHT_BROWSERS_PATH"] ?? "(未设)";
   const at = findBrowserExecutable({ root: primary, platform, list, envNote });
   if (at.found) {
     return { ok: true, out: at.found };
@@ -456,8 +456,8 @@ export const BROWSER_PACKAGES = ["chromium-headless-shell"];
  *   有没有 pnpm、也不真去下 100MB 浏览器。
  *   `pickRoots` 是「先量一次再决定试哪个根」那一层（见 {@link pickPlaywrightRoots}），
  *   同样给注入面：判据里换掉它就不出网、也不去量真 CDN。
- * @returns {{ok: boolean, out: string, command?: string, args?: string[], host?: string,
- *            probes?: string[]}}
+ * @returns {{ok: boolean, out: string, command?: string | undefined, args?: string[] | undefined, host?: string | undefined,
+ *            probes?: string[] | undefined}}
  */
 export function runPlaywrightInstall({
   find = required("find"),
@@ -501,7 +501,7 @@ export function runPlaywrightInstall({
    * 它的返回值也不再是「一个个去试」——它排序后的第一个就是「先试哪个」。 */
   const resolvedPickRoots =
     pickRoots ?? ((ports = {}) => pickPlaywrightRoots({ ...ports, probe: ports.probe ?? probe }));
-  const picked = env.PLAYWRIGHT_DOWNLOAD_HOST
+  const picked = env["PLAYWRIGHT_DOWNLOAD_HOST"]
     ? resolvedPickRoots({ roots: playwrightDownloadRoots(env), probe })
     : { roots: playwrightDownloadRoots(env), verdicts: [] };
   const probes = picked.verdicts.map((v) => `  ${v.root} → ${v.verdict}（${v.grade}）`);

@@ -72,7 +72,7 @@ export async function runFFmpeg(
   cwd?: string,
   timeout = 120_000,
 ): Promise<{ code: number; stderr: string }> {
-  const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
+  const bin = process.env["FFMPEG_BIN"] ?? "ffmpeg";
   const cp = spawn(/*turbopackIgnore: true*/ bin, args, { cwd });
   const stderrSink = createStderrTailSink();
   cp.stderr.on("data", stderrSink.sink);

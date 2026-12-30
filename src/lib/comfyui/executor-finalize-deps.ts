@@ -100,7 +100,7 @@ export function executionErrorMessageOf(msg: unknown): unknown {
     return undefined;
   }
   const payload: unknown = msg[1];
-  return isRecord(payload) ? payload.exception_message : undefined;
+  return isRecord(payload) ? payload["exception_message"] : undefined;
 }
 
 /** 只收字符串数组；不是数组（或含非字符串元素）时回落空数组。 */

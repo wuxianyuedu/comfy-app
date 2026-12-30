@@ -23,7 +23,7 @@ const RUN_ID_ENV = "COMFYAPP_RUN_ID";
 export function buildServerSentryTags(runId: string | null): Record<string, string> {
   const tags: Record<string, string> = { app: "comfy-app-t3" };
   if (runId) {
-    tags.run_id = runId;
+    tags["run_id"] = runId;
   }
   return tags;
 }
@@ -37,8 +37,8 @@ Sentry.init({
   // 敏感字段脱敏：避免 cookie / auth 头落盘
   beforeSend(event) {
     if (event.request?.headers) {
-      delete event.request.headers.cookie;
-      delete event.request.headers.authorization;
+      delete event.request.headers["cookie"];
+      delete event.request.headers["authorization"];
     }
     return event;
   },

@@ -10,9 +10,12 @@ import { authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { importFromLocalPath, parseWorkflowContent } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
+import {
+  hashWorkflowNoteText,
+  upsertWorkflowNoteTranslation,
+} from "~/lib/workflow/workflow-note-translations";
+import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
 import path from "node:path";
-
-import { assertOfficialWritable } from "./workflow-official-guard.server";
 import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 
 import {
@@ -66,12 +69,12 @@ export const setEnabledWorkflowMutation = authedProcedure
   });
 
 type CreateInput = {
-  defaultMode?: string | null;
-  modes?: Array<string>;
-  name?: string;
+  defaultMode?: string | null | undefined;
+  modes?: Array<string> | undefined;
+  name?: string | undefined;
   raw?: unknown;
-  sourcePath?: string;
-  taskType?: string;
+  sourcePath?: string | undefined;
+  taskType?: string | undefined;
 };
 
 /** create 的统一返回形状：本地导入带来源信息，粘贴 JSON 仅落库，故 `format`/`source`/`sourcePath` 可选。 */
@@ -82,9 +85,9 @@ type CreateResult = {
   name: string;
   paramMap: unknown;
   source?: "cloud" | "disk";
-  sourcePath?: string | null;
+  sourcePath?: string | null | undefined;
   taskType: string;
-  warnings?: Array<string>;
+  warnings?: Array<string> | undefined;
 };
 
 /** 本地导入结果对象的唯一形状（existing 早返回与新建两条出口共用，避免重复分支）。 */
@@ -100,17 +103,17 @@ function localImportResult(
     taskType: row.taskType,
     paramMap: row.paramMap,
     format: imported.format,
-    sourcePath: imported.sourcePath,
+    ...(imported.sourcePath === undefined ? {} : { sourcePath: imported.sourcePath }),
     source: imported.sourcePath ? "disk" : "cloud",
-    warnings,
+    ...(warnings === undefined ? {} : { warnings }),
     hasPositions: !!positions,
   };
 }
 
 /** 归一化导入 modes：空数组视为未指定，defaultMode 缺省回落首个 mode。 */
 function resolveImportModes(body: CreateInput): {
-  defaultMode?: string | null;
-  modes?: Array<string>;
+  defaultMode?: string | null | undefined;
+  modes?: Array<string> | undefined;
 } {
   const modes = Array.isArray(body.modes) && body.modes.length > 0 ? body.modes : undefined;
   const defaultMode =
@@ -215,10 +218,44 @@ async function createRawImport(body: CreateInput, userId: string): Promise<Creat
     name: tpl.name,
     taskType: tpl.taskType,
     paramMap: tpl.paramMap,
-    warnings: parsed.warnings.length ? parsed.warnings : undefined,
+    ...(parsed.warnings.length ? { warnings: parsed.warnings } : {}),
     hasPositions: !!parsed.positions,
   };
 }
+
+/** 保存一条说明译文（按原文 hash upsert），随工作流行持久化并共享。 */
+export const setNoteTranslationWorkflowMutation = authedProcedure
+  .input(
+    z.object({
+      id: z.string().min(1),
+      sourceText: z.string(),
+      translatedText: z.string(),
+      model: z.string().optional(),
+      provider: z.enum(["local", "remote"]).optional(),
+    }),
+  )
+  .mutation(async ({ ctx, input }) => {
+    return workflowUpdateMutex.run(input.id, async () => {
+      const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!existing) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+      }
+      await assertOfficialWritable(existing);
+      const sourceHash = hashWorkflowNoteText(input.sourceText);
+      const next = upsertWorkflowNoteTranslation(existing.noteTranslations, {
+        sourceHash,
+        lang: "zh-CN",
+        text: input.translatedText,
+        ...(input.model ? { model: input.model } : {}),
+        ...(input.provider ? { provider: input.provider } : {}),
+        translatedAt: new Date().toISOString(),
+      });
+      const updated = await workflowTemplateRepository.update(input.id, { noteTranslations: next });
+      await syncOfficialFirmware(updated);
+      invalidateWorkflowDetailCache(ctx.user.id, input.id);
+      return { noteTranslations: next };
+    });
+  });
 
 export const workflowMutationProcedures = {
   /* POST /api/workflows —— 新建：create/import (API graph, RAW UI json, or local file) */
@@ -246,6 +283,7 @@ export const workflowMutationProcedures = {
   setEnabled: setEnabledWorkflowMutation,
   resync: resyncWorkflowMutation,
   updateFromJson: updateFromJsonWorkflowMutation,
+  setNoteTranslation: setNoteTranslationWorkflowMutation,
 };
 
 /* 互斥锁住在 `-shared`，但 `workflow-copy` 按原路径从本文件取 —— 原样再导出。 */

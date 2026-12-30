@@ -18,6 +18,8 @@ import type { usePortraitHistory } from "~/components/workshop/hooks/use-portrai
 import { PORTRAIT_SOURCE_LABELS } from "~/lib/workshop/character-portrait";
 import type { portraitCandidates } from "~/lib/workshop/character-portrait";
 import type { Character } from "~/lib/workshop/types";
+import { resolvePromptDialect } from "~/lib/workshop/prompt-dialect";
+import { resolveWorkflowOptionDialect } from "~/lib/workshop/generation-client-workflows";
 
 type ResolvedCandidate = ReturnType<ReturnType<typeof useModelCatalog>["resolveCandidate"]>;
 
@@ -54,11 +56,15 @@ export function portraitGenerateTarget(selectedCandidate: ResolvedCandidate) {
     return undefined;
   }
   if (selectedCandidate.workflow === undefined) {
-    return { remoteModel: selectedCandidate.name };
+    return {
+      remoteModel: selectedCandidate.name,
+      promptDialect: resolvePromptDialect(undefined, { modelName: selectedCandidate.name }).dialect,
+    };
   }
   return {
     localWorkflowId: selectedCandidate.workflow.id,
     localLabel: candidateLabel(selectedCandidate),
+    promptDialect: resolveWorkflowOptionDialect(selectedCandidate.workflow).dialect,
   };
 }
 
@@ -137,7 +143,7 @@ const PortraitHistorySection = ({
       <Disclosure
         className="min-w-0 items-center gap-2"
         marker="caret"
-        open={busy ? true : undefined}
+        {...(busy ? { open: true } : {})}
         panelClassName="text-3xs"
         trigger={`生成过程${session.log.length > 0 ? `（${session.log.length} 条）` : ""}`}
       >

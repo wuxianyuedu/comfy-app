@@ -326,10 +326,10 @@ export async function loadImageContentBlock(input: {
 }
 
 export type GetImageArgs = {
-  characterId?: string;
-  sessionId?: string;
-  shotId?: string;
-  url?: string;
+  characterId?: string | undefined;
+  sessionId?: string | undefined;
+  shotId?: string | undefined;
+  url?: string | undefined;
 };
 type WorkshopSessionState = NonNullable<Awaited<ReturnType<typeof orchestrator.getSession>>>;
 

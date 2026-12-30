@@ -57,8 +57,8 @@ function read(rel: string): string {
  */
 function dGroupSteps(hookText: string) {
   return [...hookText.matchAll(/^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm)].map((m) => ({
-    label: m.groups?.label ?? "",
-    cmd: m.groups?.cmd ?? "",
+    label: m.groups?.["label"] ?? "",
+    cmd: m.groups?.["cmd"] ?? "",
   }));
 }
 
@@ -66,13 +66,13 @@ function dGroupSteps(hookText: string) {
 function launcherTargetNames(): Array<string> {
   const body = read(LAUNCHER);
   const fn = body.slice(body.indexOf("export function shellStaleWarning"));
-  const block = /const targets = \[(?<targets>[\s\S]*?)\];/.exec(fn)?.groups?.targets ?? "";
+  const block = /const targets = \[(?<targets>[\s\S]*?)\];/.exec(fn)?.groups?.["targets"] ?? "";
   // 条目形如 `path.join(root, "src-tauri", "tauri.conf.json")` —— 要的是**最后**那个
   // 字面量（`root` 与 `"src-tauri"` 是前缀，不是判据对象）。
   return [...block.matchAll(/path\.join\((?<args>[^)]*)\)/g)]
     .map((m) => {
-      const parts = [...(m.groups?.args ?? "").matchAll(/"(?<literal>[^"]+)"/g)].map(
-        (q) => q.groups?.literal ?? "",
+      const parts = [...(m.groups?.["args"] ?? "").matchAll(/"(?<literal>[^"]+)"/g)].map(
+        (q) => q.groups?.["literal"] ?? "",
       );
       const last = parts.at(-1) ?? "";
       return last.replace(/^src-tauri\//, "").replace(/\/$/, "");
@@ -442,18 +442,18 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
     /** 在受控环境下跑 `findCargo`：假 home + 受控 PATH + 无 CARGO_HOME。 */
     function findCargoIn(home: string): string | null {
       const saved = {
-        HOME: process.env.HOME,
-        USERPROFILE: process.env.USERPROFILE,
-        PATH: process.env.PATH,
-        CARGO_HOME: process.env.CARGO_HOME,
+        HOME: process.env["HOME"],
+        USERPROFILE: process.env["USERPROFILE"],
+        PATH: process.env["PATH"],
+        CARGO_HOME: process.env["CARGO_HOME"],
       };
       // `os.homedir()` 在 POSIX 读 HOME、在 Windows 读 USERPROFILE（两者都设才两端稳）。
-      process.env.HOME = home;
-      process.env.USERPROFILE = home;
+      process.env["HOME"] = home;
+      process.env["USERPROFILE"] = home;
       // PATH 清空 = 「容器里 cargo 不在 PATH 上」那一档；CARGO_HOME 也清掉，
       // 否则开发机上的真值会把回退判据盖过去。
-      process.env.PATH = "";
-      delete process.env.CARGO_HOME;
+      process.env["PATH"] = "";
+      delete process.env["CARGO_HOME"];
       try {
         return findCargo();
       } finally {
@@ -537,14 +537,14 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
         chmodSync(onPath, 0o755);
       }
 
-      const savedPath = process.env.PATH;
-      const savedHome = process.env.HOME;
-      const savedProfile = process.env.USERPROFILE;
-      const savedCargoHome = process.env.CARGO_HOME;
-      process.env.PATH = bin;
-      process.env.HOME = home;
-      process.env.USERPROFILE = home;
-      delete process.env.CARGO_HOME;
+      const savedPath = process.env["PATH"];
+      const savedHome = process.env["HOME"];
+      const savedProfile = process.env["USERPROFILE"];
+      const savedCargoHome = process.env["CARGO_HOME"];
+      process.env["PATH"] = bin;
+      process.env["HOME"] = home;
+      process.env["USERPROFILE"] = home;
+      delete process.env["CARGO_HOME"];
       try {
         const found = findCargo();
         // `whichCommand` 在各平台会补后缀 / 解析真实路径，所以判「落在 PATH 那个目录里」
@@ -552,24 +552,24 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
         expect(found?.startsWith(bin)).toBe(true);
       } finally {
         if (savedPath === undefined) {
-          delete process.env.PATH;
+          delete process.env["PATH"];
         } else {
-          process.env.PATH = savedPath;
+          process.env["PATH"] = savedPath;
         }
         if (savedHome === undefined) {
-          delete process.env.HOME;
+          delete process.env["HOME"];
         } else {
-          process.env.HOME = savedHome;
+          process.env["HOME"] = savedHome;
         }
         if (savedProfile === undefined) {
-          delete process.env.USERPROFILE;
+          delete process.env["USERPROFILE"];
         } else {
-          process.env.USERPROFILE = savedProfile;
+          process.env["USERPROFILE"] = savedProfile;
         }
         if (savedCargoHome === undefined) {
-          delete process.env.CARGO_HOME;
+          delete process.env["CARGO_HOME"];
         } else {
-          process.env.CARGO_HOME = savedCargoHome;
+          process.env["CARGO_HOME"] = savedCargoHome;
         }
       }
     });
@@ -1196,7 +1196,7 @@ describe("shell-gate —— 平台合成的 merge 提交不许把别人的壳改
     const { dir, base, source } = syntheticMerge();
     /* 先自证现场：**不带** CNB_COMMIT 时这一步确实命中壳 —— 那就是 #2325 的红。 */
     const withoutEnv = { ...process.env };
-    delete withoutEnv.CNB_COMMIT;
+    delete withoutEnv["CNB_COMMIT"];
     expect(runCli(dir, base, withoutEnv).stdout).toContain("命中 src-tauri");
 
     const ok = runCli(dir, base, { ...process.env, CNB_COMMIT: source });
@@ -1211,7 +1211,7 @@ describe("shell-gate —— 平台合成的 merge 提交不许把别人的壳改
   it("对不上账（没有 CNB_COMMIT）⇒ 照旧判，但把「没能对账」说出来（不猜）", () => {
     const { dir, base } = syntheticMerge();
     const env = { ...process.env };
-    delete env.CNB_COMMIT;
+    delete env["CNB_COMMIT"];
     const cli = runCli(dir, base, env);
     expect(cli.stdout).toContain("没能对账合成合并提交");
     expect(cli.stdout).toContain("CNB_COMMIT");

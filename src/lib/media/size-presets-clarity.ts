@@ -81,7 +81,7 @@ export function parseMegapixelLabel(label: string): number | null {
   if (!match) {
     return null;
   }
-  const value = Number(match.groups?.value);
+  const value = Number(match.groups?.["value"]);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 

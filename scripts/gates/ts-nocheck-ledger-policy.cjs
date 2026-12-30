@@ -37,7 +37,7 @@ function parseNocheck(text) {
     }
     const rest = line.replace(NOCHECK_RE, "").replace(/\*\/\s*$/, "");
     const m = /--\s*(?<reason>.*)$/.exec(rest);
-    return { hit: true, reason: (m?.groups?.reason ?? "").trim() };
+    return { hit: true, reason: (m?.groups?.["reason"] ?? "").trim() };
   }
   return { hit: false, reason: "" };
 }
@@ -64,7 +64,7 @@ function reasonDefect(reason) {
 /**
  * 纯判决：added 清单外新增 / stale 陈旧 / reasonless 缺理由 / srcHits src 零容忍 /
  * growth 相对主干新增未签字。
- * @param {{found: Map<string, string>, ledger: Map<string, {reason: string, kind?: string, movedFrom?: number, movedIssue?: string}>, baseline?: ReadonlyMap<string, unknown> | null}} input
+ * @param {{found: Map<string, string>, ledger: Map<string, {reason: string, kind?: string | undefined, movedFrom?: number, movedIssue?: string}>, baseline?: ReadonlyMap<string, unknown> | null}} input
  * @returns {{added: string[], stale: string[], reasonless: {path: string, why: string}[], srcHits: string[], growth: {path: string, why: string}[]}}
  */
 function judge({ found, ledger, baseline = null }) {

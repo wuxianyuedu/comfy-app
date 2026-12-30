@@ -19,9 +19,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
-
 import { copyGateDeps } from "./helpers/gate-repo";
 
 const SCRIPTS_DIR = path.resolve(__dirname, "../scripts");
@@ -40,7 +38,9 @@ function isSleepGateModule(value: unknown): value is {
   walk: (dir: string, out?: Array<string>) => Array<string>;
 } {
   return (
-    isRecord(value) && typeof value.scanFile === "function" && typeof value.walk === "function"
+    isRecord(value) &&
+    typeof value["scanFile"] === "function" &&
+    typeof value["walk"] === "function"
   );
 }
 

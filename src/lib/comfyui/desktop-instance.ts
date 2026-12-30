@@ -67,7 +67,7 @@ export function findInstallationById(
   }
   if (Array.isArray(data)) {
     for (const item of data) {
-      if (isRecord(item) && item.id === instanceId) {
+      if (isRecord(item) && item["id"] === instanceId) {
         return item;
       }
     }
@@ -98,7 +98,7 @@ function deepFindById(node: unknown, id: string, depth = 0): Record<string, unkn
     }
     return null;
   }
-  if (node.id === id) {
+  if (node["id"] === id) {
     return node;
   }
   for (const key of Object.keys(node)) {
@@ -118,7 +118,7 @@ function toArgList(launchArgs: unknown): Array<string> {
     const out: Array<string> = [];
     let m: RegExpExecArray | null;
     while ((m = re.exec(launchArgs))) {
-      out.push(m.groups?.quoted ?? m.groups?.bare ?? "");
+      out.push(m.groups?.["quoted"] ?? m.groups?.["bare"] ?? "");
     }
     return out;
   }
@@ -183,7 +183,7 @@ export function launchArgsToHeadless(raw: unknown): DesktopLaunchArgs {
     }
     const eq = /^--port=(?<port>.+)$/.exec(lower) ?? /^-p=(?<port>.+)$/.exec(lower);
     if (eq) {
-      const n = Number.parseInt(eq.groups?.port ?? "", 10);
+      const n = Number.parseInt(eq.groups?.["port"] ?? "", 10);
       if (!Number.isNaN(n)) {
         port = n;
       }
@@ -197,7 +197,7 @@ export function launchArgsToHeadless(raw: unknown): DesktopLaunchArgs {
 
 /** 从 installations.json 条目里解出 envVars（可能为对象或空）。 */
 function extractEnvVars(entry: Record<string, unknown> | null): Record<string, string> {
-  const ev = entry?.envVars;
+  const ev = entry?.["envVars"];
   if (isPlainRecord(ev)) {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(ev)) {
@@ -289,7 +289,7 @@ function comfyDesktopConfigRoot(override?: string): string | null {
     return null;
   }
   return path.join(
-    process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"),
+    process.env["APPDATA"] ?? path.join(os.homedir(), "AppData", "Roaming"),
     "Comfy Desktop",
   );
 }
@@ -355,7 +355,7 @@ export function parseDesktopLaunchArgs(
   if (!entry) {
     return null;
   }
-  const headless = launchArgsToHeadless(entry.launchArgs);
+  const headless = launchArgsToHeadless(entry["launchArgs"]);
   return { ...headless, envVars: extractEnvVars(entry) };
 }
 
@@ -406,7 +406,7 @@ export function splitArgTokens(s: string): Array<string> {
   const re = /"(?<quoted>[^"]*)"|(?<bare>\S+)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
-    out.push(m.groups?.quoted ?? m.groups?.bare ?? "");
+    out.push(m.groups?.["quoted"] ?? m.groups?.["bare"] ?? "");
   }
   return out;
 }

@@ -11,8 +11,14 @@ export type ChatArgs = {
   messages: Array<LLMMessage>;
   /** 每收到一个流式 token 就回调一次（仅流式模式）。 */
   onToken?: (token: string) => void;
-  opts?: LLMRequestOptions;
+  opts?: LLMRequestOptions | undefined;
   signal?: AbortSignal;
+};
+
+export type ChatCompletionMeta = {
+  content: string;
+  model?: string;
+  provider?: "local" | "remote";
 };
 
 /* 经服务端代理（/api/llm）做流式对话。API 密钥由服务端藏住，
@@ -24,7 +30,7 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: true, ...opts }),
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
 
   if (!res.ok || !res.body) {
@@ -61,10 +67,10 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
     if (!isRecord(parsed)) {
       return;
     }
-    if (typeof parsed.error === "string" && parsed.error !== "") {
-      throw new Error(parsed.error);
+    if (typeof parsed["error"] === "string" && parsed["error"] !== "") {
+      throw new Error(parsed["error"]);
     }
-    const token = typeof parsed.token === "string" ? parsed.token : "";
+    const token = typeof parsed["token"] === "string" ? parsed["token"] : "";
     if (token) {
       full += token;
       onToken?.(token);
@@ -106,34 +112,56 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
 
 /* 非流式的一次性对话。 */
 export async function completeChat({ messages, opts, signal }: ChatArgs): Promise<string> {
+  const result = await completeChatWithMeta({
+    messages,
+    opts,
+    ...(signal === undefined ? {} : { signal }),
+  });
+  return result.content;
+}
+
+/** 非流式对话，并带回服务端实际使用的模型/提供方（用于说明页签展示）。 */
+export async function completeChatWithMeta({
+  messages,
+  opts,
+  signal,
+}: ChatArgs): Promise<ChatCompletionMeta> {
   const res = await fetch("/api/llm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, stream: false, ...opts }),
     /* 调用方可取消（组件卸载 / 超时兜底）；服务端上游也有自己的预算。 */
-    signal,
+    ...(signal === undefined ? {} : { signal }),
   });
   /* 错误信封的读法收在一处（规范 16 §16.2.4.35）。 */
   const body = await readJsonBody(res);
   if (!res.ok) {
     throw new Error(readApiError(body) ?? `LLM 请求失败 (${res.status})`);
   }
-  const content: unknown = isRecord(body) ? body.content : undefined;
-  return typeof content === "string" ? content : "";
+  const rec = isRecord(body) ? body : undefined;
+  const content: unknown = rec?.["content"];
+  const model = typeof rec?.["model"] === "string" ? rec["model"] : undefined;
+  const provider =
+    rec?.["provider"] === "local" || rec?.["provider"] === "remote" ? rec["provider"] : undefined;
+  return {
+    content: typeof content === "string" ? content : "",
+    ...(model ? { model } : {}),
+    ...(provider ? { provider } : {}),
+  };
 }
 
 export type RemoteProbeResult = {
   detail: string;
   /** 服务端模型清单（/models 拉取成功时返回），供「添加模型」弹窗点选。 */
-  models?: Array<string>;
+  models?: Array<string> | undefined;
   ok: boolean;
 };
 
 export type RemoteProbeInput = {
   /** 接口格式：决定鉴权头与 `/models` 探测路径（缺省 chat-completions）。 */
   apiFormat?: LlmApiFormat;
-  apiKey?: string;
-  baseUrl?: string;
+  apiKey?: string | undefined;
+  baseUrl?: string | undefined;
   model?: string;
   /** 已保存的供应商 id：Base URL / 格式 / 密钥由服务端按 id 代查（浏览器没有明文密钥）。 */
   providerId?: string;
@@ -163,14 +191,14 @@ export async function probeRemoteApi(input: RemoteProbeInput): Promise<RemotePro
   /* `detail` 优先（它是这条路由的**业务字段**：探测结论的说明），
    * 错误信封交唯一读法（规范 16 §16.2.4.35）。 */
   const detail =
-    typeof json.detail === "string"
-      ? json.detail
+    typeof json["detail"] === "string"
+      ? json["detail"]
       : (readApiError(body) ?? `请求失败 (${res.status})`);
   return {
-    ok: json.ok === true,
+    ok: json["ok"] === true,
     detail,
-    models: Array.isArray(json.models)
-      ? json.models.filter((m): m is string => typeof m === "string" && m !== "")
+    models: Array.isArray(json["models"])
+      ? json["models"].filter((m): m is string => typeof m === "string" && m !== "")
       : undefined,
   };
 }

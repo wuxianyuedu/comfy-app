@@ -62,11 +62,11 @@ function widgetsOf(raw: unknown, subgraphUid: string, innerId: string): Array<un
   if (!isRecord(raw)) {
     throw new Error("raw 不是对象");
   }
-  const definitions = raw.definitions;
+  const definitions = raw["definitions"];
   if (!isRecord(definitions)) {
     throw new Error("raw.definitions 不是对象");
   }
-  const subgraphs = definitions.subgraphs;
+  const subgraphs = definitions["subgraphs"];
   if (!isRecord(subgraphs)) {
     throw new Error("raw.definitions.subgraphs 不是对象");
   }
@@ -74,13 +74,13 @@ function widgetsOf(raw: unknown, subgraphUid: string, innerId: string): Array<un
   if (!isRecord(subgraph)) {
     throw new Error(`子图 ${subgraphUid} 不是对象`);
   }
-  const list: Array<unknown> = Array.isArray(subgraph.nodes) ? subgraph.nodes : [];
+  const list: Array<unknown> = Array.isArray(subgraph["nodes"]) ? subgraph["nodes"] : [];
   const node = list.find(
     (n: unknown): n is { id: unknown; widgets_values: Array<unknown> } =>
       isRecord(n) &&
-      typeof n.id === "string" &&
-      n.id === innerId &&
-      Array.isArray(n.widgets_values),
+      typeof n["id"] === "string" &&
+      n["id"] === innerId &&
+      Array.isArray(n["widgets_values"]),
   );
   if (node === undefined) {
     throw new Error(`子图 ${subgraphUid} 里找不到内部节点 ${innerId}`);
@@ -93,12 +93,12 @@ function widgetsAt(raw: unknown, index: number): Array<unknown> {
   if (!isRecord(raw)) {
     throw new Error("raw 不是对象");
   }
-  const list: Array<unknown> = Array.isArray(raw.nodes) ? raw.nodes : [];
+  const list: Array<unknown> = Array.isArray(raw["nodes"]) ? raw["nodes"] : [];
   const node = list[index];
-  if (!isRecord(node) || !Array.isArray(node.widgets_values)) {
+  if (!isRecord(node) || !Array.isArray(node["widgets_values"])) {
     throw new Error(`raw.nodes[${index}] 没有 widgets_values`);
   }
-  const widgets: Array<unknown> = node.widgets_values;
+  const widgets: Array<unknown> = node["widgets_values"];
   return widgets;
 }
 
@@ -189,7 +189,7 @@ function apiNode(out: unknown, nodeId: string): Record<string, unknown> {
 
 /** API 图里按节点 id + 入参名取值。 */
 function apiInput(out: unknown, nodeId: string, name: string): unknown {
-  const inputs = apiNode(out, nodeId).inputs;
+  const inputs = apiNode(out, nodeId)["inputs"];
   if (!isRecord(inputs)) {
     throw new Error(`节点 ${nodeId} 没有 inputs`);
   }
@@ -247,7 +247,7 @@ describe("applyApiOverrides — API 格式载荷的覆盖注入", () => {
     ]);
 
     expect(apiInput(out, "3", "seed")).toBe(1);
-    expect(apiNode(out, "4").inputs).toBeUndefined();
+    expect(apiNode(out, "4")["inputs"]).toBeUndefined();
   });
 
   it("非对象输入（null / 数组）返回空对象而不是抛错", () => {

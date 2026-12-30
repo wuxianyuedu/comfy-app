@@ -75,8 +75,9 @@ const SQL_LINE = /^(?:ALTER|CREATE|DROP|INSERT|UPDATE|DELETE|PRAGMA|RENAME)\b/i;
  * 输入是**被交互挡下**的那一次输出（`strict: true` 下它先列出语句再问，
  * 无 TTY 时原地退出、库不动）—— 所以这一段恰好是一份 dry-run 结果。
  *
- * 只认「about to execute」之后、下一处状态行之前的非空行；多行语句或带编号
- * 前缀的形态都取不全，取不全时的结论是「不在白名单里」→ 交人工，安全方向。
+ * 只认「about to execute」之后、下一处状态行之前的 SQL；多行语句（drizzle
+ * 实际输出的 `CREATE TABLE (\n ...\n);`）会拼到 `;` 为止，避免只拿到第一行
+ * 半句。拼不完整的语句直接丢弃 —— 结论仍是「不在白名单里」→ 交人工，安全方向。
  *
  * @param {string} output drizzle-kit 被挡下那一次的输出（含 stdout 与 stderr）
  * @returns {string[]} 待执行语句（认不出时为空数组）
@@ -88,6 +89,8 @@ export function pendingStatements(output) {
     return [];
   }
   const out = [];
+  /** 正在拼的多行语句（空串 = 不在多行语句里）。 */
+  let current = "";
   for (const line of lines.slice(start + 1)) {
     const text = line.trim();
     /* 状态行（`[✓] Changes applied` / `[i] No changes detected` /
@@ -95,9 +98,66 @@ export function pendingStatements(output) {
     if (/^(?:\[|Reading config|Warning\b|No changes detected|Changes applied)/i.test(text)) {
       break;
     }
-    if (SQL_LINE.test(text)) {
-      out.push(text);
+    if (current !== "") {
+      if (text === "") {
+        continue;
+      }
+      current += `\n${text}`;
+      if (text.endsWith(";")) {
+        out.push(current);
+        current = "";
+      }
+      continue;
     }
+    if (SQL_LINE.test(text)) {
+      if (text.endsWith(";")) {
+        out.push(text);
+      } else {
+        current = text;
+      }
+    }
+  }
+  return out;
+}
+
+/** 从一批待执行语句里挑出「只建缺失表、绝不碰数据和重建临时表」的子集。
+ *
+ * 背景：`CREATE TABLE scene / shot` 与重建 `filmShot / task` 可能
+ * 被 drizzle 捆在同一批；后者要人工确认，但前者完全无破坏、本可先落地。
+ * 这里只收满足全部条件的语句：
+ *   1. 整条只有一句（分号只在末尾）；
+ *   2. 是 `CREATE TABLE [IF NOT EXISTS] \`table\` (...);`；
+ *   3. 表名不是 `__new_*`（SQLite 重建表的临时表）也不是 sqlite_ 内部表；
+ *   4. 表当前不存在（已存在的跳过，重复执行幂等）。
+ * 其余语句（DROP / RENAME / INSERT / ALTER / 索引）一律不碰，交回原批次。
+ *
+ * @param {string[]} statements `pendingStatements` 的结果
+ * @param {Iterable<string>} existingTables 库里已有的表名
+ * @returns {Array<{ table: string; statement: string }>} 可独立安全执行的建表语句
+ */
+export function independentMissingTableCreates(statements, existingTables) {
+  const existing = new Set(existingTables);
+  const creating = new Set();
+  const out = [];
+  for (const raw of statements) {
+    const statement = raw.trim();
+    /* 只允许末尾一个分号，防止一条记录里夹带第二条语句。 */
+    if (!statement.endsWith(";") || statement.slice(0, -1).includes(";")) {
+      continue;
+    }
+    const match = /^CREATE TABLE (?:IF NOT EXISTS )?`(?<table>[^`]+)`[\s\S]*;$/.exec(statement);
+    const table = match?.groups?.["table"];
+    if (table === undefined) {
+      continue;
+    }
+    if (table.startsWith("__new_") || table.startsWith("sqlite_")) {
+      continue;
+    }
+    if (existing.has(table) || creating.has(table)) {
+      continue;
+    }
+    creating.add(table);
+    out.push({ statement, table });
   }
   return out;
 }
@@ -141,7 +201,7 @@ export function preservingSuggestions(statements) {
   const adds = new Map();
   for (const statement of statements) {
     const m = ADD_COLUMN_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table !== undefined) {
       const list = adds.get(table) ?? [];
       list.push(statement.trim());
@@ -154,7 +214,7 @@ export function preservingSuggestions(statements) {
   const out = [];
   for (const statement of statements) {
     const m = DELETE_FROM_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table === undefined) {
       continue;
     }
@@ -185,7 +245,7 @@ export function preservingPlan(statements) {
       continue;
     }
     const m = DELETE_FROM_STATEMENT.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table === undefined || !tables.has(table)) {
       return null;
     }
@@ -194,7 +254,7 @@ export function preservingPlan(statements) {
    * （falsy-0 之外的形态）—— 只跳过清表补不了它，交回 force / 人工。 */
   for (const statement of statements) {
     const m = /^ALTER TABLE `(?<table>[^`]+)` ADD /i.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table !== undefined && tables.has(table) && !ADD_COLUMN_STATEMENT.test(statement.trim())) {
       return null;
     }
@@ -227,7 +287,7 @@ export function describeRiskyChanges(statements) {
   for (const s of statements) {
     const m = s.match(/^CREATE\s+TABLE\s+`__new_(?<table>[^`]+)`/i);
     if (m) {
-      recreated.add(m.groups?.table ?? "");
+      recreated.add(m.groups?.["table"] ?? "");
     }
   }
   /** @type {string[]} */
@@ -242,16 +302,16 @@ export function describeRiskyChanges(statements) {
     if (
       (m = sql.match(/^ALTER\s+TABLE\s+`(?<table>[^`]+)`\s+DROP\s+COLUMN\s+`(?<column>[^`]+)`$/i))
     ) {
-      desc = `${m.groups?.table ?? ""}.${m.groups?.column ?? ""}（删列，该列的数据会丢）`;
+      desc = `${m.groups?.["table"] ?? ""}.${m.groups?.["column"] ?? ""}（删列，该列的数据会丢）`;
     } else if ((m = sql.match(/^DROP\s+TABLE\s+`(?<table>[^`]+)`$/i))) {
-      desc = recreated.has(m.groups?.table ?? "")
-        ? `${m.groups?.table ?? ""}（重建表，对不上的列的数据会丢）`
-        : `${m.groups?.table ?? ""}（删表，整张表的数据会丢）`;
+      desc = recreated.has(m.groups?.["table"] ?? "")
+        ? `${m.groups?.["table"] ?? ""}（重建表，对不上的列的数据会丢）`
+        : `${m.groups?.["table"] ?? ""}（删表，整张表的数据会丢）`;
     } else if ((m = sql.match(/^DELETE\s+FROM\s+`?(?<table>[\w.]+)`?$/i))) {
       /* #5103：裸 `.default(0)` 被 drizzle-kit 当「无默认值」时，新增 NOT NULL 列
        * 的计划会先 `delete from <表>;` 清空数据再加列。它不是删表，表还在、
        * 结构最终也收敛，光看 DDL 摘要发现不了 —— 必须单独说清丢的是整表数据。 */
-      desc = `${m.groups?.table ?? ""}（清空整张表的数据）`;
+      desc = `${m.groups?.["table"] ?? ""}（清空整张表的数据）`;
     } else if (/__new_/.test(sql)) {
       continue; /* 重建表的搬运 / 改名步骤，上面那条已经讲过 */
     }
@@ -303,10 +363,10 @@ export function describeSpawnFailure(error) {
  * 跑一次 push 并复核收敛。
  *
  * @param {string} root 项目根（作为 drizzle-kit 的 cwd）
- * @param {{ databaseUrl?: string, force?: boolean,
- *           verifyConvergence?: boolean, timeoutMs?: number,
- *           run?: (args: string[], opts?: {cwd?: string, env?: Record<string, string | undefined>, stdio?: "pipe" | "inherit" | "ignore", timeoutMs?: number}) => RunOutcome,
- *           forward?: (chunk: string) => void }} [options]
+ * @param {{ databaseUrl?: string | undefined, force?: boolean | undefined,
+ *           verifyConvergence?: boolean | undefined, timeoutMs?: number | undefined,
+ *           run?: ((args: string[], opts?: {cwd?: string | undefined, env?: Record<string, string | undefined> | undefined, stdio?: "pipe" | "inherit" | "ignore", timeoutMs?: number | undefined}) => RunOutcome) | undefined,
+ *           forward?: ((chunk: string) => void) | undefined }} [options]
  *   `force` 为 true 时带 `--force`（自动批准「会丢数据」的语句，`pnpm db:push`
  *   的口径）；启动链路的自动同步**必须**用 false —— 那种变更要由人决定。
  *

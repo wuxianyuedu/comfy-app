@@ -32,7 +32,6 @@ export const actionDefSchema = z
   })
   .strict();
 
-export type PoseKeyframe = z.output<typeof poseKeyframeSchema>;
 export type ActionDef = z.output<typeof actionDefSchema>;
 
 /** 内置招式表（打斗场景的起承转合词汇）。LLM 可在合同里直接引用这些 id。 */

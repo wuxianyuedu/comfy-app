@@ -27,7 +27,7 @@ export const MegapixelStepper = ({
   className,
 }: {
   className?: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** 用新的（已 clamp 的）百万像素值调用。 */
   onChange: (megapixels: number) => void;
   /** 当前百万像素值。 */

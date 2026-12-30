@@ -15,7 +15,7 @@ export type UseCancelTaskArgs = {
   /** 失败时的本地回滚，形态由调用方决定（画布节点 patch，日志面板 setError）。 */
   onFailed: (reason: string) => void;
   /** 当前要取消的任务 id（可能还没就绪 —— 见下方取消回调注释）。 */
-  taskId?: string | null;
+  taskId?: string | null | undefined;
 };
 
 export type CancelTaskController = {

@@ -180,7 +180,7 @@ describe("ModelTagManager — 只读内置行看全名（#5986 P2）", () => {
     renderManager({ builtinEditable: false, tags: [longBuiltin] });
     const name = screen.getByText(longBuiltin.name);
     /* Hint 把 TooltipTrigger 的 data-slot 接管到该 span 上 ⇒ 名称被悬浮看全包住。 */
-    expect(name.dataset.slot).toBe("tooltip-trigger");
+    expect(name.dataset["slot"]).toBe("tooltip-trigger");
   });
 });
 

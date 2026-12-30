@@ -10,14 +10,12 @@
  *   ③ 执行者缺席（`run` 为 `null` / 缺省）⇒ 仍是那一份「起不来」的回执，不抛。
  */
 import { describe, expect, it } from "vitest";
-
 import {
   makeBudgetedExecutor,
   makeBudgetedRunner,
 } from "../scripts/ci/ci-ga-verdict-hop-runner.mjs";
 
 type Exec = (cmd: string, args: Array<string>, opts?: { timeoutMs?: number }) => unknown;
-
 /** 记下每一跳拿到的超时；回执照抄超时那一族的形状（`runGateStep` 的 `timedOut`）。 */
 const recording = () => {
   const spent: Array<number | undefined> = [];
@@ -27,7 +25,6 @@ const recording = () => {
   };
   return { exec, spent };
 };
-
 describe("makeBudgetedRunner：每一跳的超时 = max(1, min(单跳上限, 剩余预算))", () => {
   it("剩余预算比单跳上限窄 ⇒ 用剩余预算（180s 缺省不漏出来）", () => {
     const { exec, spent } = recording();

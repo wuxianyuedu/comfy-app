@@ -108,7 +108,7 @@ export function buildCharacterMessages(c: {
   costume?: string;
   name: string;
   personality?: string;
-  skillName?: string;
+  skillName?: string | undefined;
   styleTags?: Array<string>;
 }): Array<LLMMessage> {
   const brief = [
@@ -140,11 +140,11 @@ export function parseCharacter(text: string): RawCharacter {
   const obj = asRecord(extractJson(text)) ?? {};
 
   return {
-    appearance: asText(obj.appearance),
+    appearance: asText(obj["appearance"]),
 
-    costume: asText(obj.costume),
+    costume: asText(obj["costume"]),
 
-    personality: asText(obj.personality),
+    personality: asText(obj["personality"]),
   };
 }
 
@@ -170,13 +170,13 @@ export function parseCharacterFull(text: string): RawCharacterFull {
   const obj = asRecord(extractJson(text)) ?? {};
 
   return {
-    name: asText(obj.name, "未命名角色"),
+    name: asText(obj["name"], "未命名角色"),
 
-    appearance: asText(obj.appearance),
+    appearance: asText(obj["appearance"]),
 
-    costume: asText(obj.costume),
+    costume: asText(obj["costume"]),
 
-    personality: asText(obj.personality),
+    personality: asText(obj["personality"]),
   };
 }
 
@@ -242,7 +242,7 @@ ${sourceText}
   ];
 }
 
-export const REPROMPT_SYSTEM = `你是提示词改写助手。给定一条镜头的原提示词与评审意见，产出一版**改进后**的镜头画面提示词：保持原意与镜头定位，但具象化、修掉评审指出的缺陷（补主体/动作/光线，去掉含混或跑题的部分），用于 AI 文生图。
+export const REPROMPT_SYSTEM = `你是提示词改写助手。给定一条镜头的原提示词与评审意见，产出一版**改进后**的镜头画面提示词：保持原意与镜头定位，但具象化、修掉评审指出的缺陷（补主体/动作/光线，去掉含混或跑题的部分），用于 AI 文生图。若有视觉评审（看图）指出的画面硬伤（手部崩坏、角色走形、透视错误等），应优先修掉。
 只输出严格 JSON 对象，不要任何解释或代码围栏：
 { "prompt": "改进后的镜头提示词（中文，具象、可拍）" }`;
 
@@ -316,8 +316,8 @@ export function buildShotImageReviewMessages(
   ];
 }
 
-export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检评审（多模态）。用户会给你同一镜头视频的首帧、中帧、末帧三张抽帧图（可能还有该镜头出场角色的定妆照作参照），以及该镜头的提示词与景别设定。请按以下维度判断它是否合格：
-- 角色一致性：三帧里的角色是否与定妆照一致（发色 / 瞳色 / 服装 / 配饰 / 脸型），出现角色漂移即不合格；
+export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检评审（多模态）。用户会给你同一镜头视频按时间顺序抽取的 5 帧图（0% / 25% / 50% / 75% / 末帧，可能还有该镜头出场角色的定妆照作参照），以及该镜头的提示词与景别设定。请按以下维度判断它是否合格：
+- 角色一致性：各帧里的角色是否与定妆照一致（发色 / 瞳色 / 服装 / 配饰 / 脸型），任何一帧角色漂移即不合格；
 - 动作与分镜：动作是否连贯、有没有肢体畸形、多手多脚、穿模或突然变形；
 - 画面稳定：是否明显闪烁、糊成一团、背景崩坏或出现可读文字水印；
 - 与提示词对齐：画面主体、动作、风格是否还原设定。
@@ -327,7 +327,7 @@ export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检�
 
 export type ShotVideoReviewInput = {
   characterNames: Array<string>;
-  /** 视频抽帧图 URL（首帧 / 中帧 / 末帧；缺帧时按实际可用列出）。 */
+  /** 视频抽帧图 URL（按时间顺序的首 / 25% / 中 / 75% / 末帧；缺帧时按实际可用列出）。 */
   frameUrls: Array<string>;
   portraitUrls: Array<string>;
   prompt: string;
@@ -342,7 +342,7 @@ export function buildShotVideoReviewMessages(
 提示词：${input.prompt || "（无）"}
 景别：${input.shotType || "未指定"}
 出场角色：${input.characterNames.join("、") || "（无）"}
-视频抽帧（按首帧 / 中帧 / 末帧顺序）：${input.frameUrls.length} 张。
+视频抽帧（按时间顺序 0% / 25% / 50% / 75% / 末帧）：${input.frameUrls.length} 张。
 
 请对照上面的提示词、抽帧与定妆照，评审这个视频镜头是否合格（重点看角色漂移、动作连贯与画面稳定）。`;
   const imageParts: Array<LLMContentPart> = [

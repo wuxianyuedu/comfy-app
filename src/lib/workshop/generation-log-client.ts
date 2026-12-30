@@ -10,7 +10,7 @@ import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 
 /** 一条待落盘的执行日志（与界面条目同形：ts / kind / summary / detail?）。 */
 export type PersistableGenerationLog = {
-  detail?: string;
+  detail?: string | undefined;
   kind: string;
   summary: string;
   ts: number | string;
@@ -63,14 +63,14 @@ export async function fetchGenerationLogs(
   }
   try {
     const data: unknown = await res.json();
-    if (!isRecord(data) || !Array.isArray(data.entries)) {
+    if (!isRecord(data) || !Array.isArray(data["entries"])) {
       /* 对端可达但载荷不符合契约：也算失败（调用方给「拉取失败」，不是「没有历史」）。 */
       return { entries: [], ok: false };
     }
     return {
-      entries: data.entries.filter(
+      entries: data["entries"].filter(
         (e): e is PersistableGenerationLog =>
-          isRecord(e) && typeof e.summary === "string" && e.summary !== "",
+          isRecord(e) && typeof e["summary"] === "string" && e["summary"] !== "",
       ),
       ok: true,
     };

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     return body;
   }
 
-  const rawCommand = typeof body.command === "string" ? body.command : "";
+  const rawCommand = typeof body["command"] === "string" ? body["command"] : "";
   if (rawCommand.length > MAX_COMMAND_CHARS) {
     return NextResponse.json(apiErrorBody(null, `命令过长（上限 ${MAX_COMMAND_CHARS} 字符）`), {
       status: 400,

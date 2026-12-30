@@ -39,7 +39,7 @@ import { loadModeContracts } from "./mode-contract.server";
 /** 一次工作流库执行的入参：提示词 / 尺寸 / 参考图等对外参数 + 任务归属。 */
 export type RunWorkflowInput = {
   /** 任务归属画布 / 工坊项目。 */
-  projectId?: string | null;
+  projectId?: string | null | undefined;
   userId: string;
   values: WorkshopExposedValues;
   /** 工作流库工作流 id（`WorkflowTemplate.id`）。 */
@@ -52,7 +52,7 @@ export type RunWorkflowInput = {
 export type WorkflowRunContext = {
   /** 该模式**生效的契约口清单**（成品配置 + 本机覆盖；读不到注册表时 undefined
    *  = 回落内置契约，与 `createWorkflowRunTask` 旧口径一致）。 */
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
   /** 模板行的 workflowIO 解析结果（封装换算的落点表）。 */
   io: WorkflowIOMap;
   /** 生效模式（工作流默认模式，缺省回退 taskType / modes[0]）。 */
@@ -74,8 +74,10 @@ export async function prepareWorkflowRun(
     return null;
   }
   const modes = parseModesJson(tpl.modes);
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const mode = tpl.defaultMode ?? tpl.taskType ?? modes[0] ?? null;
+  const mode =
+    [tpl.defaultMode, tpl.taskType, modes[0]].find(
+      (value) => value !== null && value !== undefined,
+    ) ?? null;
   /* 生效 IO：App Mode 优先、应用内勾选兜底（#5666）。入队这一跳就与详情 /
    * 执行收口同一口径，避免「预览按 App Mode、运行还按旧 workflowIO」。 */
   const { io } = resolveEffectiveWorkflowIO({
@@ -103,7 +105,8 @@ export async function prepareWorkflowRun(
     });
   }
   const contracts = await loadModeContracts();
-  const contractIds = contracts.find((c) => c.mode === upperToken(mode))?.inputs;
+  const contract = contracts.find((c) => c.mode === upperToken(mode));
+  const contractIds = contract?.inputs;
   const sizeTable = await loadSizePresetTable();
   return { contractIds, io, mode, sizeTable, tpl };
 }
@@ -118,9 +121,9 @@ export function buildWorkflowRunParams(
   const {
     workflowInputs,
     unmatched,
-    resolved,
     blocked,
     warnings: encapsulatedWarnings,
+    warningDetails,
   } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
@@ -142,14 +145,6 @@ export function buildWorkflowRunParams(
   if (unmatchedWarning !== null) {
     warnings.push(unmatchedWarning);
   }
-  /* 无负向口时会把负向词折进正向词：不丢，但仍要留读数让用户知道
-   * 没走负向端口（否则「负向词没生效」仍查不出原因）。已被 unmatched 报过
-   * 的不重复补。 */
-  const negative = values.negativePrompt?.trim() ?? "";
-  const negativePortMissing = (resolved.negative ?? "") === "";
-  if (negative !== "" && negativePortMissing && !unmatched.includes("negative")) {
-    warnings.push("工作流没有连接负向提示词端口，负向词已改写为正向表述折进正向提示词");
-  }
   return {
     workflow: ctx.tpl.id,
     /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */
@@ -165,6 +160,7 @@ export function buildWorkflowRunParams(
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),
     /* 接不下去的参数不再静默丢弃：随任务参数落库，供任务详情 / run 日志 / MCP 回包消费。 */
     ...(warnings.length === 0 ? {} : { warnings }),
+    ...(warningDetails && warningDetails.length > 0 ? { warningDetails } : {}),
   };
 }
 
@@ -185,8 +181,8 @@ export async function createWorkflowRunTask(input: RunWorkflowInput): Promise<{
     throw new Error(`工作流不存在：${input.workflowId}`);
   }
   const params = buildWorkflowRunParams(ctx, input.values);
-  const warnings = Array.isArray(params.warnings)
-    ? params.warnings.filter((item): item is string => typeof item === "string")
+  const warnings = Array.isArray(params["warnings"])
+    ? params["warnings"].filter((item): item is string => typeof item === "string")
     : [];
 
   const executorClaim = resolveExecutorClaim();

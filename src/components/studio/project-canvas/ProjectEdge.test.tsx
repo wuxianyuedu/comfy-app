@@ -3,7 +3,6 @@
 // 两处画布的边渲染器是分开的（前景曲线算法不同：一个 R 角回折、一个直角圆角），
 // 但「选中节点的相关连线要加粗提亮、无关连线要压暗」这条观感必须一致 —— 这个
 // 用例就是钉住这一致性的地方。
-
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { Position, type EdgeProps } from "@xyflow/react";
@@ -14,7 +13,6 @@ import {
 } from "../canvas/hooks/use-related-edges-highlight";
 
 afterEach(cleanup);
-
 /** 项目画布的连线是渐变描边，样式里带 `filter` 提亮。 */
 const GRADIENT_STROKE = "url(#canvas-edge-gradient)";
 
@@ -29,7 +27,7 @@ function makeProps(data: Record<string, unknown> | undefined): EdgeProps {
     targetY: 0,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
-    data,
+    ...(data === undefined ? {} : { data }),
     style: { stroke: GRADIENT_STROKE, strokeWidth: 2.5 },
   };
 }
@@ -43,8 +41,10 @@ function wireStyle(data: Record<string, unknown> | undefined) {
   const style = painted[0]!.getAttribute("style") ?? "";
   return {
     style,
-    width: Number(/stroke-width:\s*(?<width>[\d.]+)/.exec(style)?.groups?.width),
-    opacity: Number(/(?:^|;)\s*opacity:\s*(?<opacity>[\d.]+)/.exec(style)?.groups?.opacity ?? "1"),
+    width: Number(/stroke-width:\s*(?<width>[\d.]+)/.exec(style)?.groups?.["width"]),
+    opacity: Number(
+      /(?:^|;)\s*opacity:\s*(?<opacity>[\d.]+)/.exec(style)?.groups?.["opacity"] ?? "1",
+    ),
   };
 }
 

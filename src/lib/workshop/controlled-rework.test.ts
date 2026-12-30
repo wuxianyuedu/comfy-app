@@ -95,15 +95,15 @@ describe("planRework · 不覆盖原产物的不变量", () => {
 
     expect(snapshot).toEqual(snapshotBefore); // 入参未被改动
     expect(plan.original).toEqual(snapshotBefore); // 原快照原样留存
-    expect(plan.params.seed).toBe(99); // 变更落在新任务参数
-    expect(plan.original.seed).toBe(1); // 原快照里的 seed 没被覆盖
+    expect(plan.params["seed"]).toBe(99); // 变更落在新任务参数
+    expect(plan.original["seed"]).toBe(1); // 原快照里的 seed 没被覆盖
     expect(plan.original).not.toBe(snapshot); // 深拷贝
     // params 与 original 解耦：改 params 不影响 original
-    const paramsRefs = plan.params.references;
+    const paramsRefs = plan.params["references"];
     if (isUnknownArray(paramsRefs)) {
       paramsRefs.push("y");
     }
-    const originalRefs = plan.original.references;
+    const originalRefs = plan.original["references"];
     expect(isUnknownArray(originalRefs) ? originalRefs : null).toEqual(["x"]);
   });
 
@@ -168,7 +168,7 @@ describe("planRework · 批量换 seed / 换模型保留约束", () => {
     );
     expect(plan.kind).toBe("reseed");
     expect(plan.scope).toBe("batch");
-    expect(plan.params.seed).toBe(1234);
+    expect(plan.params["seed"]).toBe(1234);
     expect(preservedConstraintsIntact(original, plan.params)).toBe(true);
     expect(batchChangeOnlyTouches(original, plan.params, ["seed"])).toBe(true);
     expect(plan.changeSummary.changed.map((c) => c.key)).toEqual(["seed"]);
@@ -189,7 +189,7 @@ describe("planRework · 批量换 seed / 换模型保留约束", () => {
     const plan = planRework(
       baseInput({ kind: "swap-model", scope: "batch", overrides: { model: "wan2.1" } }),
     );
-    expect(plan.params.model).toBe("wan2.1");
+    expect(plan.params["model"]).toBe("wan2.1");
     expect(preservedConstraintsIntact(original, plan.params)).toBe(true);
     expect(batchChangeOnlyTouches(original, plan.params, ["model"])).toBe(true);
     expect(plan.changeSummary.changed.map((c) => c.key)).toEqual(["model"]);
@@ -410,7 +410,7 @@ describe("导出报告 · 返修入口可读 + JSON/CSV", () => {
       parentVersion: 2,
       reason: "返修",
     });
-    expect(isPlainRecord(rec?.snapshot) ? rec.snapshot.seed : null).toBe(9);
+    expect(isPlainRecord(rec?.snapshot) ? rec.snapshot["seed"] : null).toBe(9);
     expect(plan.versionInput?.snapshot).toEqual(rec?.snapshot);
     expect(reworkVersionRecord(planRework(baseInput()))).toBeNull();
   });

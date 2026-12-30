@@ -21,7 +21,7 @@ export function midFrameArgs(clip: string, out: string, seconds: number): Array<
 
 /** 跑一次抽帧 ffmpeg，返回退出码；起不来（ffmpeg 不在）按失败码 -1 计。 */
 export async function runFrameFfmpeg(args: Array<string>): Promise<number> {
-  const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
+  const bin = process.env["FFMPEG_BIN"] ?? "ffmpeg";
   return new Promise((resolve) => {
     const cp = spawn(/*turbopackIgnore: true*/ bin, args, { stdio: "ignore" });
     cp.on("error", () => {

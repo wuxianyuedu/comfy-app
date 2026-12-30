@@ -79,11 +79,32 @@ describe("project.list", () => {
     seedProject(tdb, { id: "p-b", userId: "user-b", name: "别人的" });
 
     const res = await createCaller(makeCtx()).list();
-    expect(res.map((p) => p.id)).toEqual(["p-new", "p-old"]);
+    expect(res.items.map((p) => p.id)).toEqual(["p-new", "p-old"]);
+    expect(res.total).toBe(2);
+    expect(res.hasMore).toBe(false);
   });
 
   it("空库返回空列表", async () => {
-    expect(await createCaller(makeCtx()).list()).toEqual([]);
+    expect(await createCaller(makeCtx()).list()).toEqual({
+      items: [],
+      total: 0,
+      hasMore: false,
+    });
+  });
+
+  it("分页与截断标记：offset/take 与 total/hasMore 一致", async () => {
+    for (let i = 0; i < 3; i += 1) {
+      seedProject(tdb, {
+        id: `p-${i}`,
+        userId: "user-a",
+        name: `项目${i}`,
+        updatedAt: new Date(2026, 0, i + 1),
+      });
+    }
+    const page = await createCaller(makeCtx()).list({ offset: 1, take: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(3);
+    expect(page.hasMore).toBe(true);
   });
 });
 
@@ -98,10 +119,10 @@ describe("project.upsert", () => {
       edges: EDGES,
     });
     expect(res.userId).toBe("user-b");
-    const row = tdb.$tables.projects.find((p) => p.id === "proj_b1")!;
-    expect(row.name).toBe("画布一");
-    expect(row.nodes).toEqual(NODES);
-    expect(row.edges).toEqual(EDGES);
+    const row = tdb.$tables.projects.find((p) => p["id"] === "proj_b1")!;
+    expect(row["name"]).toBe("画布一");
+    expect(row["nodes"]).toEqual(NODES);
+    expect(row["edges"]).toEqual(EDGES);
   });
 
   it("覆盖自己的项目：仍然一行，内容换掉", async () => {
@@ -111,10 +132,10 @@ describe("project.upsert", () => {
       name: "新名",
       nodes: NODES,
     });
-    const rows = tdb.$tables.projects.filter((p) => p.id === "p1");
+    const rows = tdb.$tables.projects.filter((p) => p["id"] === "p1");
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.name).toBe("新名");
-    expect(rows[0]!.nodes).toEqual(NODES);
+    expect(rows[0]!["name"]).toBe("新名");
+    expect(rows[0]!["nodes"]).toEqual(NODES);
   });
 
   it("他人项目的 id → FORBIDDEN，且对方那一行一字不动（越权写）", async () => {
@@ -134,10 +155,10 @@ describe("project.upsert", () => {
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-    const row = tdb.$tables.projects.find((p) => p.id === "p-victim")!;
-    expect(row.name).toBe("受害者画布");
-    expect(row.nodes).toEqual(NODES);
-    expect(row.userId).toBe("user-a");
+    const row = tdb.$tables.projects.find((p) => p["id"] === "p-victim")!;
+    expect(row["name"]).toBe("受害者画布");
+    expect(row["nodes"]).toEqual(NODES);
+    expect(row["userId"]).toBe("user-a");
     // 拒绝要有可查的出口（硬规则 4）：这条链路的客户端是「尽力而为的镜像」，
     // 失败被前端吞掉，服务端这一行 warn 是唯一留下的痕迹。
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("p-victim"));
@@ -217,9 +238,9 @@ describe("project.patch", () => {
     await expect(
       createCaller(ctxB()).patch({ projectId: "p-a", name: "改掉" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    const row = tdb.$tables.projects.find((p) => p.id === "p-a")!;
-    expect(row.name).toBe("受害画布");
-    expect(row.nodes).toEqual(NODES);
+    const row = tdb.$tables.projects.find((p) => p["id"] === "p-a")!;
+    expect(row["name"]).toBe("受害画布");
+    expect(row["nodes"]).toEqual(NODES);
   });
 });
 
@@ -231,15 +252,21 @@ describe("project.delete（rateLimitedProcedure）", () => {
     expect(await createCaller(makeCtx()).delete({ projectId: "p1" })).toEqual({
       ok: true,
     });
-    expect(tdb.$tables.projects.find((p) => p.id === "p1")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p1")).toBeUndefined();
   });
 
-  it("他人项目 → 回 ok 但那一行还在（id+userId 双条件，附属行也一行不动）", async () => {
+  it("他人项目 → NOT_FOUND 且那一行还在（id+userId 双条件，附属行也一行不动）", async () => {
     seedProject(tdb, { id: "p-b", userId: "user-b", name: "别人的" });
-    expect(await createCaller(makeCtx()).delete({ projectId: "p-b" })).toEqual({
-      ok: true,
+    await expect(createCaller(makeCtx()).delete({ projectId: "p-b" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
     });
-    expect(tdb.$tables.projects.find((p) => p.id === "p-b")).toBeDefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p-b")).toBeDefined();
+  });
+
+  it("不存在的项目 → NOT_FOUND", async () => {
+    await expect(createCaller(makeCtx()).delete({ projectId: "nope" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 
   it("级联清理：production / 会话 / 成片（含镜与文件）/ 任务（含图与日志）/ 产物目录（#4737）", async () => {
@@ -275,14 +302,14 @@ describe("project.delete（rateLimitedProcedure）", () => {
 
     expect(await createCaller(makeCtx()).delete({ projectId: "p-casc" })).toEqual({ ok: true });
 
-    expect(tdb.$tables.projects.find((p) => p.id === "p-casc")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "p-casc")).toBeUndefined();
     const prod = await tdb.select().from(schema.production);
     expect(prod).toEqual([]);
     const sessions = await tdb.select().from(schema.workshopSession);
     expect(sessions).toEqual([]);
-    expect(tdb.$tables.tasks.find((t) => t.id === "t-1")).toBeUndefined();
-    expect(tdb.$tables.taskImages.find((i) => i.id === "img-1")).toBeUndefined();
-    expect(tdb.$tables.taskLogs.find((l) => l.taskId === "t-1")).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "t-1")).toBeUndefined();
+    expect(tdb.$tables.taskImages.find((i) => i["id"] === "img-1")).toBeUndefined();
+    expect(tdb.$tables.taskLogs.find((l) => l["taskId"] === "t-1")).toBeUndefined();
     const films = await tdb.select().from(schema.filmProject);
     expect(films).toEqual([]);
     const shots = await tdb.select().from(schema.filmShot);
@@ -337,6 +364,8 @@ describe("project.outputs", () => {
 
     const res = await createCaller(makeCtx()).outputs({ projectId: "p1" });
     expect(res.outputs).toHaveLength(1);
+    expect(res.total).toBe(1);
+    expect(res.hasMore).toBe(false);
     const [out] = res.outputs;
     expect(out).toMatchObject({
       id: "t1",
@@ -407,12 +436,27 @@ describe("project.outputs", () => {
       code: "NOT_FOUND",
     });
   });
+
+  it("超过 take 时返回 total 与 hasMore，offset 可翻页", async () => {
+    seedProject(tdb, { id: "p1", userId: "user-a", name: "我的" });
+    seedTask(tdb, { id: "t1", userId: "user-a", projectId: "p1" });
+    seedTask(tdb, { id: "t2", userId: "user-a", projectId: "p1" });
+    seedTask(tdb, { id: "t3", userId: "user-a", projectId: "p1" });
+    const first = await createCaller(makeCtx()).outputs({ projectId: "p1", take: 2 });
+    expect(first.outputs).toHaveLength(2);
+    expect(first.total).toBe(3);
+    expect(first.hasMore).toBe(true);
+    const second = await createCaller(makeCtx()).outputs({ projectId: "p1", take: 2, offset: 2 });
+    expect(second.outputs).toHaveLength(1);
+    expect(second.hasMore).toBe(false);
+  });
 });
 
 // ─────────────────────────────── filmOutput / setFilmOutput ───────────────────────────────
 
 describe("project.filmOutput / setFilmOutput", () => {
   it("缺省返回 16:9 / 1080p / 24 fps", async () => {
+    seedProject(tdb, { id: "p-new", userId: "user-a", name: "新项目" });
     const res = await createCaller(makeCtx()).filmOutput({ projectId: "p-new" });
     expect(res.output).toEqual({ clarity: "1080p", fps: 24, ratio: "16:9 横屏" });
   });
@@ -446,6 +490,16 @@ describe("project.filmOutput / setFilmOutput", () => {
       upscaleToTarget: false,
     });
     expect(off.output).not.toHaveProperty("upscaleToTarget");
+  });
+
+  it("不存在的项目读写均 NOT_FOUND，且不产生孤儿 production 行", async () => {
+    await expect(createCaller(makeCtx()).filmOutput({ projectId: "nope" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      createCaller(makeCtx()).setFilmOutput({ projectId: "nope", fps: 30 }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await tdb.select().from(schema.production)).toEqual([]);
   });
 
   it("他人项目读写均截断为 NOT_FOUND，且不改对方 production 行", async () => {

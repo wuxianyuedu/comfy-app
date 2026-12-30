@@ -51,49 +51,65 @@ export type RunConsoleOutcome =
   | { kind: "aborted" }
   | { kind: "failed"; reason: string };
 
+function parseStartFrame(payload: Record<string, unknown>): ConsoleClientEvent | null {
+  if (typeof payload["runId"] !== "string") {
+    return null;
+  }
+  return {
+    type: "start",
+    runId: payload["runId"],
+    command: typeof payload["command"] === "string" ? payload["command"] : "",
+    cwd: typeof payload["cwd"] === "string" ? payload["cwd"] : "",
+    startedAt: typeof payload["startedAt"] === "number" ? payload["startedAt"] : Date.now(),
+  };
+}
+
+function parseOutFrame(payload: Record<string, unknown>): ConsoleClientEvent | null {
+  if (typeof payload["text"] !== "string") {
+    return null;
+  }
+  return {
+    type: "out",
+    stream: payload["stream"] === "stderr" ? "stderr" : "stdout",
+    text: payload["text"],
+  };
+}
+
+function parseExitFrame(payload: Record<string, unknown>): ConsoleClientEvent {
+  return {
+    type: "exit",
+    code: typeof payload["code"] === "number" ? payload["code"] : null,
+    signal: typeof payload["signal"] === "string" ? payload["signal"] : null,
+    killed: payload["killed"] === true,
+    truncatedNote: typeof payload["truncatedNote"] === "string" ? payload["truncatedNote"] : null,
+    durationMs: typeof payload["durationMs"] === "number" ? payload["durationMs"] : 0,
+  };
+}
+
+function parseErrorFrame(payload: Record<string, unknown>): ConsoleClientEvent {
+  return {
+    type: "error",
+    message: typeof payload["message"] === "string" ? payload["message"] : "命令执行失败",
+  };
+}
+
 /** 把一帧 `data:` 载荷收窄成事件；认不出的形状返回 null（静默丢，不猜）。 */
 export function parseConsoleFrame(payload: unknown): ConsoleClientEvent | null {
   if (!isRecord(payload)) {
     return null;
   }
-  switch (payload.type) {
+  switch (payload["type"]) {
     case "start": {
-      if (typeof payload.runId !== "string") {
-        return null;
-      }
-      return {
-        type: "start",
-        runId: payload.runId,
-        command: typeof payload.command === "string" ? payload.command : "",
-        cwd: typeof payload.cwd === "string" ? payload.cwd : "",
-        startedAt: typeof payload.startedAt === "number" ? payload.startedAt : Date.now(),
-      };
+      return parseStartFrame(payload);
     }
     case "out": {
-      if (typeof payload.text !== "string") {
-        return null;
-      }
-      return {
-        type: "out",
-        stream: payload.stream === "stderr" ? "stderr" : "stdout",
-        text: payload.text,
-      };
+      return parseOutFrame(payload);
     }
     case "exit": {
-      return {
-        type: "exit",
-        code: typeof payload.code === "number" ? payload.code : null,
-        signal: typeof payload.signal === "string" ? payload.signal : null,
-        killed: payload.killed === true,
-        truncatedNote: typeof payload.truncatedNote === "string" ? payload.truncatedNote : null,
-        durationMs: typeof payload.durationMs === "number" ? payload.durationMs : 0,
-      };
+      return parseExitFrame(payload);
     }
     case "error": {
-      return {
-        type: "error",
-        message: typeof payload.message === "string" ? payload.message : "命令执行失败",
-      };
+      return parseErrorFrame(payload);
     }
     default: {
       return null;
@@ -155,7 +171,7 @@ export async function runConsoleCommand(opts: RunConsoleOptions): Promise<RunCon
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ command: opts.command }),
-      signal: opts.signal,
+      ...(opts.signal === undefined ? {} : { signal: opts.signal }),
       cache: "no-store",
     });
   } catch (error) {

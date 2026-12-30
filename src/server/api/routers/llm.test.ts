@@ -83,7 +83,6 @@ const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets 
     shell: {
       isDevCheckout: vi.fn(() => true),
     },
-
     /* 预置供应商基线的读写（ISSUE #5880）：真读写盘的那一层在
      * `builtin-providers-presets.server.test.ts` 里判，这里只判路由自己的闸。 */
     presets: {
@@ -143,7 +142,6 @@ const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets 
     },
   }),
 );
-
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
@@ -187,7 +185,6 @@ vi.mock("~/lib/workshop/api-channel.server", () => ({
   previewVideoSubmitViaApi: apiChannel.previewVideoSubmitViaApi,
   submitVideoViaApi: apiChannel.submitVideoViaApi,
 }));
-
 import { createCallerFactory } from "~/server/api/trpc";
 import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repository";
 import type { LlmConfig } from "~/server/db/schema";
@@ -197,7 +194,7 @@ import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc
 
 const createCaller = createCallerFactory(llmRouter);
 const tdb: TestDb = getTestDb();
-const caller = (signal?: AbortSignal) => createCaller(makeCtx(), { signal });
+const caller = (signal?: AbortSignal) => createCaller(makeCtx(), signal ? { signal } : {});
 
 /** upsertSingleton 的最小回执行：测试只消费 provider / apiKey 派生的脱敏视图与调用账。 */
 const upsertedConfig = {
@@ -297,7 +294,7 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
       baseUrl: "https://api.example/v1",
     });
     /* `list()` 读侧已解密（#3509），落盘形态只能读原始表行。 */
-    expect(String(tdb.$tables.remoteModels[0]!.apiKey).startsWith("enc:v1:")).toBe(true);
+    expect(String(tdb.$tables.remoteModels[0]!["apiKey"]).startsWith("enc:v1:")).toBe(true);
     upsert.mockRestore();
   });
 
@@ -416,10 +413,10 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     }
     expect(written.id).toBe("builtin:provider:agnes");
     expect(written.name).toBe("Agnes 20");
-    expect(written.models[0]?.id).toBe("builtin:model:agnes:agnes-2.5-flash");
+    expect(written.models[0]?.["id"]).toBe("builtin:model:agnes:agnes-2.5-flash");
     /* 入参没带的格子按形态补默认，别把 undefined 写进基线。 */
-    expect(written.models[0]?.contextWindow).toBeNull();
-    expect(written.models[0]?.inputTypes).toEqual(["text"]);
+    expect(written.models[0]?.["contextWindow"]).toBeNull();
+    expect(written.models[0]?.["inputTypes"]).toEqual(["text"]);
   });
 
   it("providerSavePreset 拒写不在基线里的 id（只有预置可写回）", async () => {
@@ -446,7 +443,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     });
     expect(created.providers[0]).not.toHaveProperty("apiKey");
     const providerId = created.providers[0]!.id;
-    expect(String(tdb.$tables.llmProviders[0]!.apiKey).startsWith("enc:v1:")).toBe(true);
+    expect(String(tdb.$tables.llmProviders[0]!["apiKey"]).startsWith("enc:v1:")).toBe(true);
 
     // 更新不带 apiKey ⇒ 保持既有；显式 null ⇒ 清空（hasApiKey 跟着变 false）
     const updated = await caller().providerSave({
@@ -470,7 +467,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       apiKey: null,
     });
     expect(cleared.providers[0]?.hasApiKey).toBe(false);
-    expect(tdb.$tables.llmProviders[0]!.apiKey).toBeNull();
+    expect(tdb.$tables.llmProviders[0]!["apiKey"]).toBeNull();
   });
 
   it("providerSave 的 zod 闸：Base URL 非 http(s) / 空名 / 未知格式都 BAD_REQUEST，且不落库", async () => {
@@ -522,7 +519,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
 
     const toggled = await caller().modelToggle({ id: modelId, enabled: false });
     expect(toggled.models[0]?.enabled).toBe(false);
-    expect(tdb.$tables.remoteModels[0]!.enabled).toBe(0);
+    expect(tdb.$tables.remoteModels[0]!["enabled"]).toBe(0);
 
     const deleted = await caller().modelDelete({ id: modelId });
     expect(deleted.models.filter((m) => !m.builtIn)).toEqual([]);
@@ -540,11 +537,11 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect(off.providers.find((p) => p.id === providerId)?.enabled).toBe(false);
     /* 模型行没被连带改动：只是候选侧按供应商状态过滤。 */
     expect(off.models.find((m) => m.name === "开关下的模型")?.enabled).toBe(true);
-    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(0);
+    expect(tdb.$tables.llmProviders.find((p) => p["id"] === providerId)?.["enabled"]).toBe(0);
 
     const on = await caller().providerSetEnabled({ id: providerId, enabled: true });
     expect(on.providers.find((p) => p.id === providerId)?.enabled).toBe(true);
-    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(1);
+    expect(tdb.$tables.llmProviders.find((p) => p["id"] === providerId)?.["enabled"]).toBe(1);
   });
 
   it("图像行的接口端点：下拉值落模型级适配器存档、白名单外回落默认第一项（#3656）", async () => {
@@ -561,7 +558,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect(saved.models[0]?.endpointPath).toBe("/v1/images/generations");
     /* workshopAdapters 列是 JSON 字符串（drizzle 侧 unknown）—— 解析成 doc 信封
      * 再比对，不做不安全断言（零回潮判据 no-unsafe-type-assertion） */
-    const adaptersRaw: unknown = tdb.$tables.remoteModels[0]!.workshopAdapters;
+    const adaptersRaw: unknown = tdb.$tables.remoteModels[0]!["workshopAdapters"];
     expect(JSON.parse(String(adaptersRaw))).toMatchObject({
       endpointPath: "/v1/images/generations",
       adapters: [],

@@ -38,7 +38,7 @@ export const ReadErrorState = ({
   secondary,
   title = "读取失败",
 }: {
-  description?: string | null;
+  description?: string | null | undefined;
   icon?: LucideIcon;
   minHeightClass?: string;
   onRetry?: () => void;

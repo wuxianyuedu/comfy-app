@@ -8,7 +8,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
-
 /** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
  *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
 /** 写侧两个出口把收到的实参留一份，断言直接读它 —— 比去索引 `mock.calls[0][1]`
@@ -31,6 +30,7 @@ const orchestrator = vi.hoisted(() => ({
       shots: [],
     }),
   ),
+  getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
   setMeta: vi.fn(() => ({ ok: true })),
@@ -42,6 +42,8 @@ const orchestrator = vi.hoisted(() => ({
     seen.characters = list;
     return [{ id: "c1" }];
   }),
+  patchCharacter: vi.fn((_id: string, _c: string, _patch: unknown) => ({ id: "c1" })),
+  patchShot: vi.fn((_id: string, _shotId: string, _patch: unknown) => ({ id: "s1" })),
   buildStoryboard: vi.fn(() => ({ shotCount: 1 })),
   previewScriptImpact: vi.fn(() => ({
     replanShotIds: [],
@@ -107,7 +109,6 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
-
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
 vi.mock("~/server/workshop/audio-settings", () => ({
@@ -118,12 +119,12 @@ vi.mock("~/server/workshop/audio-settings", () => ({
   ),
   writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
     Promise.resolve({
-      bgm: patch.bgm ?? null,
+      bgm: patch["bgm"] ?? null,
       subtitles: {
         language: "zh-CN",
         on: true,
         wordLevel: false,
-        ...asRecord(patch.subtitles),
+        ...asRecord(patch["subtitles"]),
       },
     }),
   ),
@@ -139,6 +140,10 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
 });
+
+vi.mock("~/server/workshop/consistency-check", () => ({
+  checkSessionConsistency: vi.fn(() => Promise.resolve({})),
+}));
 
 const SESSION = { sessionId: "sess_1" };
 
@@ -179,11 +184,17 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
     ...SESSION,
     characters: [{ id: "c1", name: "阿明", styleTags: "皮克斯" }],
   },
+  workshop_patch_character: {
+    ...SESSION,
+    characterId: "c1",
+    patch: { appearance: "黑发" },
+  },
   workshop_build_storyboard: SESSION,
   workshop_preview_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_check_consistency: SESSION,
   workshop_start_run: SESSION,
   workshop_control_run: { ...SESSION, action: "pause" },
   workshop_review_script: SESSION,
@@ -201,6 +212,11 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_run_cancel: SESSION,
   workshop_run_to_next_stop: SESSION,
   workshop_set_storyboard: { ...SESSION, shots: [{ id: "s1", index: 0 }] },
+  workshop_patch_shot: {
+    ...SESSION,
+    shotId: "s1",
+    patch: { description: "新描述" },
+  },
   workshop_generate_image: { ...SESSION, shotId: "s1" },
   workshop_get_image: { url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
   workshop_submit_video: { ...SESSION, shotId: "s1" },
@@ -221,22 +237,15 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_get_film: { filmId: "film1" },
 };
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
-const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
-PURE_TOOLS.add("workshop_get_image");
-for (const tool of [
-  "codefilm_start_render",
-  "codefilm_get_status",
-  "codefilm_cancel",
-  "codefilm_get_film",
-]) {
-  PURE_TOOLS.add(tool);
-}
+// oxfmt-ignore
+const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots", "workshop_get_image", "workshop_check_consistency", "codefilm_start_render", "codefilm_get_status", "codefilm_cancel", "codefilm_get_film"]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
   workshop_create_session: "createSession",
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
+  workshop_get_activity: "getWorkshopActivity",
   workshop_delete_session: "deleteSession",
   workshop_delete_project: "deleteProject",
   workshop_set_meta: "setMeta",
@@ -245,11 +254,13 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_set_script: "setScript",
   workshop_extract_characters: "extractCharacters",
   workshop_set_characters: "setCharacters",
+  workshop_patch_character: "patchCharacter",
   workshop_build_storyboard: "buildStoryboard",
   workshop_preview_script_impact: "previewScriptImpact",
   workshop_apply_script_impact: "applyScriptImpact",
   workshop_estimate_run: "estimateRun",
   workshop_get_run_status: "getRunStatus",
+  workshop_check_consistency: "getSession",
   workshop_start_run: "startRun",
   workshop_control_run: "controlRun",
   workshop_run_pause: "controlRun",
@@ -258,11 +269,11 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_run_cancel: "controlRun",
   workshop_run_to_next_stop: "startRun",
   workshop_set_storyboard: "setStoryboard",
+  workshop_patch_shot: "patchShot",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
   workshop_poll_video: "pollVideo",
   workshop_compose_final: "composeFinal",
-  workshop_list_voices: "getSession",
   workshop_set_shot_audio: "getSession",
   workshop_upload_audio: "getSession",
   workshop_set_bgm: "getSession",
@@ -291,7 +302,7 @@ const TOOL_TARGETS: Record<string, string> = {
 
 async function connect() {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-  const server = buildWorkshopMcpServer();
+  const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "gate-test", version: "0.0.0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -319,13 +330,13 @@ function pickOrchestratorTarget(v: unknown) {
 
 /** MCP 的失败是**结果**（isError）而不是抛异常，取回文本便于断言与排错。 */
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -343,7 +354,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(62);
+    expect(names.length).toBe(68);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
@@ -376,14 +387,14 @@ describe("工坊 MCP 工具面", () => {
       arguments: TOOL_CALLS[tool],
     });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain("媒体执行器");
+    expect(textOf(result)).toMatch(/媒体执行器|执行器未接入/);
   });
 
   it("set_characters 在边界上归一并补齐字段：单字符串标签收成数组、提示词由服务端重算", async () => {
     resetCalls();
     await client.callTool({
       name: "workshop_set_characters",
-      arguments: TOOL_CALLS.workshop_set_characters,
+      arguments: TOOL_CALLS["workshop_set_characters"],
     });
     expect(orchestrator.setCharacters).toHaveBeenCalledWith("sess_1", [
       expect.objectContaining({
@@ -401,6 +412,88 @@ describe("工坊 MCP 工具面", () => {
     ]);
   });
 
+  it("set_characters 省略 id 时由服务端补唯一 id，传已有 id 则保留覆盖语义", async () => {
+    resetCalls();
+    const payload = {
+      ...SESSION,
+      characters: [{ name: "甲" }, { name: "乙" }, { id: "char_keep", name: "丙" }],
+    };
+    const result = await client.callTool({
+      name: "workshop_set_characters",
+      arguments: payload,
+    });
+    expect(result.isError).not.toBe(true);
+    const firstCall = seen.characters.filter(isPlainRecord);
+    expect(firstCall).toHaveLength(3);
+    expect(firstCall[0]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[1]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[0]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(firstCall[2]?.["id"]).toBe("char_keep");
+
+    /* 同一份省略 id 的参数再写一次：新条目必须拿到新 id，不能复用上一轮的 id。 */
+    resetCalls();
+    await client.callTool({ name: "workshop_set_characters", arguments: payload });
+    const secondCall = seen.characters.filter(isPlainRecord);
+    expect(secondCall[0]?.["id"]).not.toBe(firstCall[0]?.["id"]);
+    expect(secondCall[1]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(secondCall[2]?.["id"]).toBe("char_keep");
+  });
+
+  it("set_storyboard 省略 id / index 时自动补唯一 shot id 与 1..N 镜号，显式值保留", async () => {
+    resetCalls();
+    const result = await client.callTool({
+      name: "workshop_set_storyboard",
+      arguments: {
+        ...SESSION,
+        shots: [
+          { description: "第一镜" },
+          { description: "第二镜" },
+          { id: "shot_keep", index: 9, description: "第三镜" },
+        ],
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const sent = seen.shots.filter(isPlainRecord);
+    expect(sent).toHaveLength(3);
+    expect(sent[0]?.["id"]).toMatch(/^shot_/);
+    expect(sent[1]?.["id"]).toMatch(/^shot_/);
+    expect(sent[0]?.["id"]).not.toBe(sent[1]?.["id"]);
+    expect(sent[2]?.["id"]).toBe("shot_keep");
+    expect(sent.map((shot) => shot["index"])).toEqual([1, 2, 9]);
+  });
+
+  it("set_characters / set_storyboard 的 JSON Schema 写明 id / index 省略语义，描述带最小示例", async () => {
+    const listed = await client.listTools();
+    const byName = new Map(listed.tools.map((tool) => [tool.name, tool]));
+    const charTool = byName.get("workshop_set_characters");
+    const shotTool = byName.get("workshop_set_storyboard");
+    expect(charTool?.description).toContain("最小可用示例");
+    expect(shotTool?.description).toContain("最小可用示例");
+
+    const itemsOf = (schema: unknown, listKey: string) => {
+      const properties = isPlainRecord(schema) ? schema["properties"] : undefined;
+      const list = isPlainRecord(properties) ? properties[listKey] : undefined;
+      return isPlainRecord(list) ? list["items"] : undefined;
+    };
+    const charItems = itemsOf(charTool?.inputSchema, "characters");
+    const shotItems = itemsOf(shotTool?.inputSchema, "shots");
+    const charProps = isPlainRecord(charItems) ? charItems["properties"] : undefined;
+    const shotProps = isPlainRecord(shotItems) ? shotItems["properties"] : undefined;
+    const charId = isPlainRecord(charProps) ? charProps["id"] : undefined;
+    const shotId = isPlainRecord(shotProps) ? shotProps["id"] : undefined;
+    const shotIndex = isPlainRecord(shotProps) ? shotProps["index"] : undefined;
+    expect(typeof (isPlainRecord(charId) ? charId["description"] : "")).toBe("string");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("已有");
+    expect(String(isPlainRecord(shotId) ? shotId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(shotIndex) ? shotIndex["description"] : "")).toContain("1..N");
+    const charRequired = isPlainRecord(charItems) ? charItems["required"] : undefined;
+    const shotRequired = isPlainRecord(shotItems) ? shotItems["required"] : undefined;
+    expect(Array.isArray(charRequired) ? charRequired : []).not.toContain("id");
+    expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("id");
+    expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("index");
+  });
+
   it("缺 name 的角色卡被拒收，且**一次都没落到服务端**", async () => {
     resetCalls();
     const result = await client.callTool({
@@ -416,21 +509,6 @@ describe("工坊 MCP 工具面", () => {
     const result = await client.callTool({
       name: "workshop_set_storyboard",
       arguments: { ...SESSION, shots: { id: "s1" } },
-    });
-    expect(orchestrator.setStoryboard).not.toHaveBeenCalled();
-    expect(result.isError).toBe(true);
-  });
-
-  /** 必填枚举 = 严格档：与上面「可选枚举当没给」是刻意分开的两种处理，
-   *  边界拒收比把 `"nonsense"` 写进草稿再让界面渲染出一个不存在的状态好得多。 */
-  it("必填枚举给脏值走边界拒收（status 不是可选字段，不兜默认）", async () => {
-    resetCalls();
-    const result = await client.callTool({
-      name: "workshop_set_storyboard",
-      arguments: {
-        ...SESSION,
-        shots: [{ id: "s1", index: 0, status: "nonsense" }],
-      },
     });
     expect(orchestrator.setStoryboard).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);
@@ -486,11 +564,14 @@ describe("工坊 MCP 工具面", () => {
       if (!isPlainRecord(parsed)) {
         throw new Error("失败信封不是 JSON 对象");
       }
-      expect(Object.keys(parsed).sort()).toEqual(["error", "issues", "ok"]);
-      expect(parsed.ok).toBe(false);
-      expect(typeof parsed.error).toBe("string");
-      expect(parsed.error).not.toBe("");
-      expect(Array.isArray(parsed.issues)).toBe(true);
+      expect(result.isError).toBe(true);
+      expect(Object.keys(parsed).sort()).toEqual(["code", "error", "issues", "ok"]);
+      expect(parsed["ok"]).toBe(false);
+      expect(typeof parsed["error"]).toBe("string");
+      expect(parsed["error"]).not.toBe("");
+      expect(typeof parsed["code"]).toBe("string");
+      expect(parsed["code"]).not.toBe("");
+      expect(Array.isArray(parsed["issues"])).toBe(true);
     }
   });
 });

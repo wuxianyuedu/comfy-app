@@ -44,7 +44,7 @@ type SplashInternals = {
 };
 
 function isSplashInternals(value: unknown): value is SplashInternals {
-  return isRecord(value) && typeof value.renderLog === "function";
+  return isRecord(value) && typeof value["renderLog"] === "function";
 }
 
 /** 把启动页装进当前 jsdom 文档并跑它的脚本（与 splash-log-scroll-follow 同一装载方式）。 */

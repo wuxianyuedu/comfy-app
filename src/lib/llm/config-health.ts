@@ -25,9 +25,6 @@ export const ERR_AUTH_INVALID =
 export const ERR_KEY_FILE_MISMATCH =
   "未读到生效密钥：若刚迁移过 db.sqlite，请把 data/llm-secret.key 一起恢复到同一检出；否则到「设置 → 远程模型」重新录入该供应商的 API Key";
 
-/** 空模型 / 本地服务未启动 / 鉴权失败三类判据（纯函数，不读库、不发请求）。 */
-export type LlmProblemKind = "no-model" | "auth-invalid" | "local-down";
-
 export function llmConfigProblem(cfg: LlmConfigTarget): {
   kind: "no-model";
   message: string;

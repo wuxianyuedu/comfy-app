@@ -30,10 +30,13 @@ import type {
   ListEpisodesInput,
   ListSeriesAssetsInput,
   ListSeriesInput,
+  ListSkillsInput,
+  ListWorkflowsInput,
   PromoteCharacterToSeriesInput,
   AutoselectShotInput,
   ComposeInput,
   ComposeResult,
+  GetQueueInput,
   MediaTaskStatus,
   RegenerateShotInput,
   RenderShotImageInput,
@@ -52,15 +55,18 @@ import type {
   UploadShotAudioInput,
   UploadShotAudioResult,
   WorkshopMediaExecutor,
+  WorkshopSkillCatalog,
   WorkshopVoiceCatalog,
+  WorkshopWorkflowCatalog,
 } from "~/server/mcp/media-executor";
+import type { WorkshopQueueStatus } from "~/server/workshop/queue";
 
 function unwrap<T>(payload: unknown): T {
-  if (isRecord(payload) && isRecord(payload.result) && isRecord(payload.result.data)) {
-    const data = payload.result.data;
+  if (isRecord(payload) && isRecord(payload["result"]) && isRecord(payload["result"]["data"])) {
+    const data = payload["result"]["data"];
     if (isRecord(data) && "json" in data) {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：tRPC envelope 已按字段收窄
-      return data.json as T;
+      return data["json"] as T;
     }
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：非 envelope 时按调用方声明的响应类型读取
@@ -127,6 +133,9 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     async getTaskStatus(taskId: string): Promise<MediaTaskStatus> {
       return get(baseUrl, "/api/trpc/workshop.getTaskStatus", { taskId });
     },
+    async getQueue(input?: GetQueueInput): Promise<WorkshopQueueStatus> {
+      return get(baseUrl, "/api/trpc/workshop.getQueue", input ?? {});
+    },
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });
       return { cancelled: true };
@@ -163,6 +172,12 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     },
     async listVoices(input: { sessionId: string }): Promise<WorkshopVoiceCatalog> {
       return get(baseUrl, "/api/trpc/workshop.listVoices", input);
+    },
+    async listWorkflows(input: ListWorkflowsInput): Promise<WorkshopWorkflowCatalog> {
+      return get(baseUrl, "/api/trpc/workshop.listWorkflows", input);
+    },
+    async listSkills(input: ListSkillsInput = {}): Promise<WorkshopSkillCatalog> {
+      return get(baseUrl, "/api/trpc/workshop.listSkills", input);
     },
     async synthesizeShotAudio(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult> {
       return post(baseUrl, "/api/trpc/workshop.synthesizeShotAudio", input);

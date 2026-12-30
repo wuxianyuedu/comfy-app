@@ -32,6 +32,8 @@ import type { Production } from "~/server/db/schema";
 import { stagePolicySize } from "~/lib/production/skill-stage-policy-ref";
 import { resolveRunStagePolicy, runRequestedSkillSlug } from "./run-skill-policy";
 import { generateOneShotDraft } from "./run-image-draft";
+import { workflowDialectInput } from "~/server/workshop-media/workflow-dialect.server";
+import type { PromptDialect, PromptDialectContext } from "~/lib/workshop/prompt-dialect";
 import {
   buildShotRenderPlan,
   type ShotImageOutcome,
@@ -135,8 +137,10 @@ async function generateOneShotImage(
   shot: Shot,
   row: Production,
   opts: {
+    dialectContext?: PromptDialectContext;
     negativeExtra: string;
     projectId: string;
+    promptDialect?: PromptDialect;
     size: SizeSpec | null;
     userId: string;
     visualBible: string;
@@ -201,12 +205,16 @@ function storyboardQualityReport(
     description: shot.description,
     dialogue: shot.dialogue,
     duration: shot.duration,
+    id: shot.id,
+    index: shot.index,
     prompt: shot.prompt,
+    sceneId: shot.sceneId,
     screenDirection: shot.screenDirection,
     shotType: shot.shotType,
   }));
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
+    ...(Array.isArray(row.scenes) ? { sceneIds: characterIdsOf(row.scenes) } : {}),
     shots: shotInputs,
     targetDurationSec,
   });
@@ -225,7 +233,14 @@ function storyboardQualityReport(
 }
 
 function wantedShotIds(shots: Array<Shot>, shotIds: Array<string>): Set<string> {
-  const blocked = new Set(approvableShotIds(shots).blocked);
+  const blocked = new Set(
+    approvableShotIds(
+      shots.map((shot) => ({
+        id: shot.id,
+        ...(shot.approved === undefined ? {} : { approved: shot.approved }),
+      })),
+    ).blocked,
+  );
   return new Set(shotIds.filter((id) => !blocked.has(id)));
 }
 
@@ -294,13 +309,16 @@ export async function execImages(
     warnings.add(stageInputs.fallbackWarning);
   }
   let doneSoFar = 0;
+  const dialectInput = await workflowDialectInput(userId, run.imageWorkflowId);
   for (const shot of shots) {
     if (!want.has(shot.id)) {
       continue;
     }
     const renderOpts = {
+      dialectContext: dialectInput.ctx,
       negativeExtra: stageInputs.negativeExtra,
       projectId,
+      ...(dialectInput.declared === null ? {} : { promptDialect: dialectInput.declared }),
       size: stageInputs.size,
       userId,
       visualBible: stageInputs.visualBible,

@@ -5,6 +5,7 @@
 // 服务端查询入参都收在这一处；视图只消费返回的 controller 字段。
 
 import { useCallback, useMemo, useState } from "react";
+import { useInterval } from "~/components/ui/use-interval";
 import { useQuery } from "@tanstack/react-query";
 
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
@@ -31,6 +32,7 @@ export type HistoryFiltersState = {
 
 export function useHistoryFilters(args: {
   filter: FilterKey;
+  onClearFilter?: () => void;
   sort: SortKey;
   trpc: ReturnType<typeof useTRPC>;
 }): {
@@ -46,20 +48,33 @@ export function useHistoryFilters(args: {
     take: number;
   };
 } {
-  const { filter, sort, trpc } = args;
+  const { filter, onClearFilter, sort, trpc } = args;
   const [keyword, setKeyword] = useState("");
   const debouncedKeyword = useDebouncedValue(keyword, 250);
   const [projectFilter, setProjectFilter] = useState("");
   const [mediaFilter, setMediaFilter] = useState<HistoryMediaFilter>("all");
   const [dateRange, setDateRange] = useState<HistoryDateRange>("all");
-  const dateFrom = useMemo(() => dateRangeStart(dateRange), [dateRange]);
+  // “今天/本周/本月”的边界要随跨日更新，否则应用跨零点后仍按昨天算。
+  const [dayKey, setDayKey] = useState(() => new Date().toDateString());
+  useInterval(
+    () => {
+      const next = new Date().toDateString();
+      setDayKey((prev) => (prev === next ? prev : next));
+    },
+    { immediate: false, ms: 60_000 },
+  );
+  const dateFrom = useMemo(() => {
+    // dayKey 仅作午夜刷新触发器：dateRangeStart 内部读取当前时间。
+    void dayKey;
+    return dateRangeStart(dateRange);
+  }, [dateRange, dayKey]);
 
   /* 项目筛选候选：读服务端项目表（只取 id/name；5 分钟陈旧窗口）。 */
   const projectsQ = useQuery(
     trpc.project.list.queryOptions(undefined, { staleTime: 5 * 60 * 1000 }),
   );
   const projects = useMemo(
-    () => (projectsQ.data ?? []).map((project) => ({ id: project.id, name: project.name })),
+    () => (projectsQ.data?.items ?? []).map((project) => ({ id: project.id, name: project.name })),
     [projectsQ.data],
   );
 
@@ -89,7 +104,8 @@ export function useHistoryFilters(args: {
     setProjectFilter("");
     setMediaFilter("all");
     setDateRange("all");
-  }, []);
+    onClearFilter?.();
+  }, [onClearFilter]);
 
   return {
     filters: {

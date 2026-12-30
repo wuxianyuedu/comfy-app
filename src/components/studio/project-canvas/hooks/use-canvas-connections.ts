@@ -1,5 +1,4 @@
 "use client";
-
 /** 从 ProjectCanvas 抽出 —— 连接串联逻辑（按哪个端口 / 句柄被连接来路由输出）。
  *  ref 对象由父级传入，因为回调要读**最新**的 nodes/edges 而不必在每次状态变化时重绑。
  */
@@ -23,7 +22,6 @@ export type UseCanvasConnectionsArgs = {
   setEdges: Dispatch<SetStateAction<Array<Edge>>>;
   setNodes: Dispatch<SetStateAction<Array<CanvasNodeType>>>;
 };
-
 export function useCanvasConnections({
   nodesRef,
   edgesRef,
@@ -44,7 +42,6 @@ export function useCanvasConnections({
       if (outEdges.length === 0) {
         return;
       }
-
       // 只在至少一个下游端口需要时才导入生成出的图片。
       // 当某个连线输入是 IMAGE 类型针脚时，工作流目标也需要
       // 这个导入文件（导入只做一次，下面复用）。

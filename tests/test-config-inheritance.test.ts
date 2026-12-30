@@ -42,8 +42,8 @@ const SHARED_EXPECTATIONS = {
    * 逐字相同。这一格判的是「**两档拿到了同一个值**」，不是「这个值必须是我印象里的那个数」
    * —— 后者会在 CI 按乘数放宽时变成一条与它要判的事无关的假红（而它的失效形态恰恰是
    * 「一档落后」，那件事乘数放宽时照样判得出来）。 */
-  testTimeout: resolveTimeoutBudget(process.env.COMFY_TEST_TIMEOUT_SCALE).testTimeout,
-  hookTimeout: resolveTimeoutBudget(process.env.COMFY_TEST_TIMEOUT_SCALE).hookTimeout,
+  testTimeout: resolveTimeoutBudget(process.env["COMFY_TEST_TIMEOUT_SCALE"]).testTimeout,
+  hookTimeout: resolveTimeoutBudget(process.env["COMFY_TEST_TIMEOUT_SCALE"]).hookTimeout,
   maxWorkers: ROOT_WORKERS,
   /* `reporters`（2026-11-09）：显式钉 `["default"]`，关掉 vitest 在 `GITHUB_ACTIONS=true`
    * 下自动追加的 `github-actions` reporter —— 它每个 vitest 进程各往 `$GITHUB_STEP_SUMMARY`
@@ -104,8 +104,8 @@ describe("根 `test` 的共享项落到两个 project 上（§11.17.3）", () =>
       const cfg = configRecord(project.config);
       const prefix = `[${project.name}]`;
       // setupFiles 在解析后是**绝对路径**，所以比形状（落在仓库根之下、名字对）。
-      const setupFiles = isUnknownArray(cfg.setupFiles)
-        ? cfg.setupFiles.filter((f): f is string => typeof f === "string")
+      const setupFiles = isUnknownArray(cfg["setupFiles"])
+        ? cfg["setupFiles"].filter((f): f is string => typeof f === "string")
         : [];
       /* 比较前归一分隔符：`path.relative()` 在 win32 上给出 `tests\setup.ts`，而期望
          值按配置源码写成 POSIX 形式 —— 不归一的话这条判据在每台 Windows 上都红，
@@ -114,19 +114,19 @@ describe("根 `test` 的共享项落到两个 project 上（§11.17.3）", () =>
         setupFiles.map((f) => path.relative(ROOT, f).split("\\").join("/")),
         prefix,
       ).toEqual(SHARED_EXPECTATIONS.setupFiles);
-      expect(cfg.globals, prefix).toBe(SHARED_EXPECTATIONS.globals);
-      expect(cfg.testTimeout, prefix).toBe(SHARED_EXPECTATIONS.testTimeout);
-      expect(cfg.hookTimeout, prefix).toBe(SHARED_EXPECTATIONS.hookTimeout);
-      expect(cfg.maxWorkers, prefix).toBe(SHARED_EXPECTATIONS.maxWorkers);
+      expect(cfg["globals"], prefix).toBe(SHARED_EXPECTATIONS.globals);
+      expect(cfg["testTimeout"], prefix).toBe(SHARED_EXPECTATIONS.testTimeout);
+      expect(cfg["hookTimeout"], prefix).toBe(SHARED_EXPECTATIONS.hookTimeout);
+      expect(cfg["maxWorkers"], prefix).toBe(SHARED_EXPECTATIONS.maxWorkers);
       /* vitest 解析后把 `reporters` 归一成 `[名字, 选项?]` 元组数组 —— 按名字归一后比，
        * 否则这条判据红在「配置写法」而不是「这一档拿没拿到」（同 setupFiles 的归一口径）。 */
-      const reporterEntries = isUnknownArray(cfg.reporters) ? cfg.reporters : [];
+      const reporterEntries = isUnknownArray(cfg["reporters"]) ? cfg["reporters"] : [];
       const reporterNames = reporterEntries.map((entry) =>
         Array.isArray(entry) ? String(entry[0]) : String(entry),
       );
       expect(reporterNames, prefix).toEqual(SHARED_EXPECTATIONS.reporters);
-      const expectCfg: unknown = cfg.expect;
-      expect(isRecord(expectCfg) ? expectCfg.poll : undefined, prefix).toEqual(EXPECT_POLL);
+      const expectCfg: unknown = cfg["expect"];
+      expect(isRecord(expectCfg) ? expectCfg["poll"] : undefined, prefix).toEqual(EXPECT_POLL);
     }
   });
 
@@ -153,7 +153,7 @@ describe("根 `test` 的共享项落到两个 project 上（§11.17.3）", () =>
     expect(source).not.toMatch(/extends\s*:\s*false/);
     for (const project of vitestRun.projects) {
       expect(
-        configRecord(project.config).globals,
+        configRecord(project.config)["globals"],
         `[${project.name}] 共享项缺席 = 这一档把继承关掉了`,
       ).toBe(SHARED_EXPECTATIONS.globals);
     }
@@ -178,15 +178,15 @@ describe("根 `test` 的共享项落到两个 project 上（§11.17.3）", () =>
       expect(declared, `共享项 \`${key}\` 该声明在根 \`test\` 上`).toContain(key);
     }
 
-    const projects: unknown = rootTest.projects ?? [];
+    const projects: unknown = rootTest["projects"] ?? [];
     for (const entry of isUnknownArray(projects) ? projects : []) {
-      const entryTest: unknown = isRecord(entry) ? entry.test : undefined;
+      const entryTest: unknown = isRecord(entry) ? entry["test"] : undefined;
       const duplicated = Object.keys(isRecord(entryTest) ? entryTest : {}).filter((k) =>
         Object.keys(SHARED_EXPECTATIONS).includes(k),
       );
       expect(
         duplicated,
-        `[${String(isRecord(entryTest) ? entryTest.name : "")}] 共享项该只在根 \`test\` 上定义一次`,
+        `[${String(isRecord(entryTest) ? entryTest["name"] : "")}] 共享项该只在根 \`test\` 上定义一次`,
       ).toEqual([]);
     }
   });
@@ -225,11 +225,11 @@ describe("判据预算的临时乘数（ISSUE #2959）", () => {
 
   it("这一跑**实际生效**的值就是乘数算出来的（不是只改了常量）", async () => {
     const vitestRun = await resolvedVitest();
-    const expected = resolveTimeoutBudget(process.env.COMFY_TEST_TIMEOUT_SCALE);
+    const expected = resolveTimeoutBudget(process.env["COMFY_TEST_TIMEOUT_SCALE"]);
     for (const project of vitestRun.projects) {
       const cfg = configRecord(project.config);
-      expect(cfg.testTimeout, `[${project.name}]`).toBe(expected.testTimeout);
-      expect(cfg.hookTimeout, `[${project.name}]`).toBe(expected.hookTimeout);
+      expect(cfg["testTimeout"], `[${project.name}]`).toBe(expected.testTimeout);
+      expect(cfg["hookTimeout"], `[${project.name}]`).toBe(expected.hookTimeout);
     }
   });
 

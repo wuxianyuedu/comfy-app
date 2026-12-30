@@ -126,8 +126,8 @@ describe("POST /api/logs/app-runtime 体积钳制", () => {
     if (!isRecord(fields)) {
       throw new Error("logger 收到的 fields 不是对象");
     }
-    expect(fields.truncated).toBe(true);
-    const originalChars: unknown = fields.originalChars;
+    expect(fields["truncated"]).toBe(true);
+    const originalChars: unknown = fields["originalChars"];
     if (typeof originalChars !== "number") {
       throw new Error("截断标记没带上原始字符数");
     }

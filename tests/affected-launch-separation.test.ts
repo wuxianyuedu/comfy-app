@@ -26,7 +26,7 @@ import { isPlainRecord } from "../src/lib/is-record";
 
 /** 落盘台账的 JSON 形状：files 是一本 { ms, source } 字典。 */
 function isTimingFile(v: unknown): v is { files: Record<string, { ms: number; source: string }> } {
-  return isPlainRecord(v) && isPlainRecord(v.files);
+  return isPlainRecord(v) && isPlainRecord(v["files"]);
 }
 
 describe("planSeparatedLaunches 的固定段分块帽（ISSUE #2863）", () => {
@@ -314,7 +314,10 @@ describe("runChunk 透传 filterLine 到两遍 spawn", () => {
   });
 
   /** 与 `spawnVitest(entry, args, options)` 的形状对齐（scripts/affected-tests/affected-launch-spawn.mjs）。 */
-  type SpawnOpts = { filterLine?: (line: string) => boolean; timeoutMs?: number };
+  type SpawnOpts = {
+    filterLine?: ((line: string) => boolean) | undefined;
+    timeoutMs?: number | undefined;
+  };
   type SpawnFn = (
     entry: string,
     args: Array<string>,
@@ -333,7 +336,7 @@ describe("runChunk 透传 filterLine 到两遍 spawn", () => {
 
   it("首遍 status 0：把 filterLine 透传给 spawn 的第三参数，且不复跑", async () => {
     dir = mkdtempSync(path.join(tmpdir(), "sep-"));
-    const calls: Array<{ args: Array<string>; opts?: SpawnOpts }> = [];
+    const calls: Array<{ args: Array<string>; opts?: SpawnOpts | undefined }> = [];
     const code = await runChunk([FIXED_STRUCTURAL_TESTS[0]!], {
       ...baseDeps((_entry: string, args: Array<string>, opts?: SpawnOpts) => {
         calls.push({ args, opts });
@@ -348,7 +351,7 @@ describe("runChunk 透传 filterLine 到两遍 spawn", () => {
 
   it("filterLine 不给时第三参数里没有 filterLine（与改动前逐字一致）", async () => {
     dir = mkdtempSync(path.join(tmpdir(), "sep-"));
-    const calls: Array<{ args: Array<string>; opts?: SpawnOpts }> = [];
+    const calls: Array<{ args: Array<string>; opts?: SpawnOpts | undefined }> = [];
     const code = await runChunk([FIXED_STRUCTURAL_TESTS[0]!], {
       ...baseDeps((_entry: string, args: Array<string>, opts?: SpawnOpts) => {
         calls.push({ args, opts });

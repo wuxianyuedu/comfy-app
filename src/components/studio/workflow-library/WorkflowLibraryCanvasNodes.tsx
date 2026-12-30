@@ -58,16 +58,17 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
     selectedEntryId,
     onSelect,
     onReset,
-    sizeFromReference,
-    onSizeFromReferenceChange,
+    sizeSource,
+    sizeSourceToggleLabel,
+    onSizeSourceChange,
   } = content;
   return (
     <div data-testid="wflib-canvas-node-params">
       <WorkflowParamCardColumn
         canWire={canWire}
         contractEntries={contractEntries}
-        contractStatusById={contractStatusById}
-        diffBadgeById={cards.diffBadgeById}
+        {...(contractStatusById === undefined ? {} : { contractStatusById })}
+        {...(cards.diffBadgeById === undefined ? {} : { diffBadgeById: cards.diffBadgeById })}
         endpoint={(port) => (
           <PortHandle
             dir="out"
@@ -87,10 +88,11 @@ export const LibraryParamsNode = memo((_props: NodeProps) => {
         isManual={cards.isManual}
         onReset={onReset}
         onSelect={onSelect}
-        onSizeFromReferenceChange={onSizeFromReferenceChange}
+        {...(onSizeSourceChange === undefined ? {} : { onSizeSourceChange })}
         resolved={cards.resolved}
         selectedEntryId={selectedEntryId}
-        sizeFromReference={sizeFromReference}
+        sizeSource={sizeSource}
+        sizeSourceToggleLabel={sizeSourceToggleLabel}
       />
     </div>
   );

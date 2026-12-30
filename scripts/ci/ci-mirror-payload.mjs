@@ -165,7 +165,7 @@ export function pullTitleArgs(slug, number) {
  * 注入面与镜像格同形：`cnbJson` 是取数动作（用例给假件，一次子进程都不起），
  * `run` 是外部命令执行者（缺省 `makeRunner(ROOT)`）。
  *
- * @param {{env: Record<string, string | undefined>, iid: string, log: (line: string) => void, cnbJson?: (run: any, args: string[]) => any, run?: (cmd: string, args: string[]) => any}} io
+ * @param {{env: Record<string, string | undefined>, iid: string, log: (line: string) => void, cnbJson?: ((run: any, args: string[]) => any) | undefined, run?: ((cmd: string, args: string[]) => any) | undefined}} io
  *   `env.CNB_REPO_SLUG` 是平台注入的仓库路径；`iid` 是 `CNB_PULL_REQUEST_IID`；
  *   `env.CNB_PULL_REQUEST_TITLE` 是平台在合并类事件上注入的只读标题（自托管与
  *   平台池同源，在场就不需要 cnb 通道 —— 托管机实验格没有 cnb 二进制，#3346）。
@@ -178,13 +178,13 @@ export function resolvePrTitle(io) {
    * EVENT_URL）—— 自托管与平台池同源，读它不需要 cnb 通道。缺席（本地自查 /
    * 旧事件形态）才落到下面的 `cnb pulls get-pull` 回读兜底。归一与回读路径同一把
    * `normalizeRunTitle`（折叠空白 / 截断），两条路产出的标题逐字同形。 */
-  const injected = normalizeRunTitle(String(env.CNB_PULL_REQUEST_TITLE ?? ""));
+  const injected = normalizeRunTitle(String(env["CNB_PULL_REQUEST_TITLE"] ?? ""));
   if (injected !== "") {
     log(`[mirror] PR 标题：${injected}（取自平台注入的 \`CNB_PULL_REQUEST_TITLE\`）`);
     return injected;
   }
   const readJson = io.cnbJson ?? cnbJson;
-  const slug = String(env.CNB_REPO_SLUG ?? "").trim();
+  const slug = String(env["CNB_REPO_SLUG"] ?? "").trim();
   if (slug === "") {
     log(
       "[mirror] PR 标题：跳过回读（`CNB_REPO_SLUG` 缺席）⇒ payload 的 `pr_title` 留空，run 标题退回 `PR #号 · sha`",

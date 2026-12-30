@@ -7,21 +7,23 @@ import {
   resolveEntryRequired,
   resolveEntrySeedMode,
 } from "~/components/studio/workflow/workflow-io";
-import { WidgetInputRow } from "./sections/WidgetInputRow";
+import { WidgetInputRow } from "./sections/WidgetInputRowCompat";
 
 type RowViewProps = {
   compact: boolean;
   disabled: boolean;
-  mode?: string | null;
-  onFocusNode?: (nodeId: string) => void;
-  onLabelChange?: (ioKey: string, label: string) => void;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
-  rowTrailing?: (entry: EnrichedWidget) => ReactNode;
-  seedModes?: Record<string, string>;
-  visibilityMode?: string | null;
+  mode?: string | null | undefined;
+  onFocusNode?: ((nodeId: string) => void) | undefined;
+  onLabelChange?: ((ioKey: string, label: string) => void) | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  rowTrailing?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  seedModes?: Record<string, string> | undefined;
+  /** 参数行右侧常驻显示来源节点名（工作流库 IO 预览 / 编辑对外参数为 true）。 */
+  showNodeTitle?: boolean | undefined;
+  visibilityMode?: string | null | undefined;
 };
 
 type VisibilityMode = string | null | undefined;
@@ -97,6 +99,7 @@ export const DynamicWorkflowFormRow = (props: {
     rowBadge,
     rowTrailing,
     seedModes,
+    showNodeTitle,
     visibilityMode,
   } = view;
   const { localPreviewUrl, pickFile, set, uploading, uploadTarget, values } = controller;
@@ -158,6 +161,7 @@ export const DynamicWorkflowFormRow = (props: {
       onVisibilityChange={visibilityHandler}
       previewSrc={localPreviewUrl(entry.ioKey)}
       seedMode={seedModes?.[entry.ioKey] ?? resolveEntrySeedMode(entry, mode)}
+      showNodeTitle={showNodeTitle === true}
       trailing={rowTrailing?.(entry)}
       uploading={uploading && uploadTarget === entry.ioKey}
       value={values[entry.ioKey]}

@@ -79,6 +79,7 @@ export function useModelTestTree(): ModelTestTreeCatalog {
   /* 三份查询在三个用途间共享（同一 queryKey），任一份失败三处都一样；
    * 按「有没有值」合并即可，不需要按用途区分。 */
   const errors: ModelTestCatalogErrors = {
+    adapters: image.errors.adapters ?? video.errors.adapters ?? chat.errors.adapters,
     config: image.errors.config ?? video.errors.config ?? chat.errors.config,
     contracts: image.errors.contracts ?? video.errors.contracts ?? chat.errors.contracts,
     workflows: image.errors.workflows ?? video.errors.workflows ?? chat.errors.workflows,

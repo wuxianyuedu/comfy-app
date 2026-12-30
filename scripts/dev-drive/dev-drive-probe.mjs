@@ -330,7 +330,7 @@ export function probeDevDrive(volume, platform) {
   const filterMatch = text.match(
     /filters currently attached[^\n]*:\s*\r?\n\s*(?<filters>[^\r\n]+)/i,
   );
-  const filters = (filterMatch?.groups?.filters ?? "")
+  const filters = (filterMatch?.groups?.["filters"] ?? "")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
@@ -359,7 +359,7 @@ function physicalClusters(file) {
     return null;
   }
   const matches = [...result.stdout.matchAll(/LCN:\s*(?<lcn>0x[0-9a-f]+)/g)].map(
-    (m) => m.groups?.lcn ?? "",
+    (m) => m.groups?.["lcn"] ?? "",
   );
   return matches.length > 0 ? matches.join(",") : null;
 }
@@ -456,7 +456,7 @@ export function probePnpmStore(platform) {
     const workspaceConfig = fs.readFileSync(path.join(ROOT, "pnpm-workspace.yaml"), "utf8");
     const matched = workspaceConfig.match(/^\s*package-import-method:\s*(?<method>\S+)/m);
     if (matched) {
-      importMethod = matched.groups?.method ?? null;
+      importMethod = matched.groups?.["method"] ?? null;
     }
   } catch {
     importMethod = null;
@@ -494,34 +494,34 @@ export function probeGitConfig() {
  * @returns {Record<string, CacheEntry | null>}
  */
 export function probeCacheLocations(platform) {
-  const home = process.env.USERPROFILE ?? osHome();
-  const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
+  const home = process.env["USERPROFILE"] ?? osHome();
+  const localAppData = process.env["LOCALAPPDATA"] ?? path.join(home, "AppData", "Local");
   const entries = [
     {
       key: "temp",
       envName: "TEMP",
-      value: process.env.TEMP,
+      value: process.env["TEMP"],
       fallback: path.join(localAppData, "Temp"),
       sub: "Temp",
     },
     {
       key: "cargoHome",
       envName: "CARGO_HOME",
-      value: process.env.CARGO_HOME,
+      value: process.env["CARGO_HOME"],
       fallback: path.join(home, ".cargo"),
       sub: ".cargo",
     },
     {
       key: "playwright",
       envName: "PLAYWRIGHT_BROWSERS_PATH",
-      value: process.env.PLAYWRIGHT_BROWSERS_PATH,
+      value: process.env["PLAYWRIGHT_BROWSERS_PATH"],
       fallback: path.join(localAppData, "ms-playwright"),
       sub: String.raw`.cache\ms-playwright`,
     },
     {
       key: "npmCache",
       envName: "npm_config_cache",
-      value: process.env.npm_config_cache,
+      value: process.env["npm_config_cache"],
       fallback: path.join(localAppData, "npm-cache"),
       sub: ".npm-cache",
     },
@@ -665,5 +665,5 @@ export function probeIndexMarking(platform) {
  * @returns {string}
  */
 function osHome() {
-  return process.env.HOME ?? process.cwd();
+  return process.env["HOME"] ?? process.cwd();
 }

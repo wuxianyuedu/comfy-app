@@ -29,8 +29,15 @@ vi.mock("~/trpc/react", () => ({
   }),
 }));
 const testClient = new QueryClient();
-const render = (ui: React.ReactElement) =>
-  rtlRender(<QueryClientProvider client={testClient}>{ui}</QueryClientProvider>);
+const render = (ui: React.ReactElement) => {
+  const result = rtlRender(<QueryClientProvider client={testClient}>{ui}</QueryClientProvider>);
+  return {
+    ...result,
+    rerender: (next: React.ReactElement) => {
+      result.rerender(<QueryClientProvider client={testClient}>{next}</QueryClientProvider>);
+    },
+  };
+};
 
 afterEach(cleanup);
 
@@ -45,6 +52,7 @@ function stubController(
   return {
     mode,
     draft,
+    failedModes: [],
     configured: [],
     devCheckout: true,
     stored: [],
@@ -100,6 +108,13 @@ describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
     expect(screen.getByText("历史（本次会话）")).toBeTruthy();
     expect(screen.getByText("JSON / 导入导出")).toBeTruthy();
     expect(screen.getByRole("button", { name: "撤销" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("模式契约不配置尺寸来源", () => {
+  it("编辑区不渲染「尺寸来源」选择器（尺寸来源只由工作流指定）", () => {
+    render(<ModeContractEditorView controller={stubController("FLF2VA")} usage={EMPTY_USAGE} />);
+    expect(screen.queryByRole("combobox", { name: "尺寸来源" })).toBeNull();
   });
 });
 
@@ -432,5 +447,71 @@ describe("seed 口的四态编辑", () => {
       <ModeContractEditorView controller={stubController("T2I", { draft })} usage={EMPTY_USAGE} />,
     );
     expect(screen.queryByText(/控件后行为/)).toBeNull();
+  });
+});
+
+describe("切模式局部状态重置与失败隔离", () => {
+  it("切换模式后输入口选中 / 自定义表单 / 还原确认全部清空", () => {
+    const { rerender } = render(
+      <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "选择输入口 提示词" }));
+    expect(screen.getByText(/已选 1 个输入口/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "＋ 新增自定义参数" }));
+    expect(screen.getByLabelText("自定义参数名称")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "还原默认" }));
+    expect(screen.getByText(/把当前模式从本机覆盖移除/)).toBeTruthy();
+
+    rerender(<ModeContractEditorView controller={stubController("I2I")} usage={EMPTY_USAGE} />);
+    expect(screen.queryByText(/已选/)).toBeNull();
+    expect(screen.queryByLabelText("自定义参数名称")).toBeNull();
+    expect(screen.queryByText(/把当前模式从本机覆盖移除/)).toBeNull();
+  });
+
+  it("草稿输入口变化后选中集合按现有口过滤，不残留已删口的计数", () => {
+    const { rerender } = render(
+      <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "选择输入口 提示词" }));
+    expect(screen.getByText(/已选 1 个输入口/)).toBeTruthy();
+    const nextDraft: ModeContract = { mode: "T2I", inputs: ["negative"], required: ["negative"] };
+    rerender(
+      <ModeContractEditorView
+        controller={stubController("T2I", { draft: nextDraft })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    expect(screen.queryByText(/已选/)).toBeNull();
+  });
+
+  it("其它模式保存失败时当前模式不显示自动保存失败，可一键跳到失败模式", () => {
+    const stored = [derivedModeContract("T2I"), derivedModeContract("I2I")];
+    const controller = stubController("I2I", {
+      configured: stored,
+      dirty: false,
+      failedModes: ["T2I"],
+      saved: true,
+      saveError: null,
+      stored,
+    });
+    render(<ModeContractEditorView controller={controller} usage={EMPTY_USAGE} />);
+    expect(screen.getByText(/另有 1 个模式保存失败/)).toBeTruthy();
+    expect(screen.queryByText(/自动保存失败/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /转到保存失败的模式/ }));
+    expect(controller.selectMode).toHaveBeenCalledWith("T2I");
+  });
+
+  it("使用量失败的重试入口同时接线到身份条", () => {
+    const retry = vi.fn();
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I")}
+        onRetryUsage={retry}
+        usage={EMPTY_USAGE}
+        usageError="network"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "重试读取使用量" }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

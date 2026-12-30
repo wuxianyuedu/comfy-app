@@ -451,7 +451,7 @@ export function extractClaims(message, commit) {
    * @param {boolean} absent
    */
   const pushSection = (raw, head, absent) => {
-    const nums = [...head.matchAll(SECTION_HEAD_RE)].map((n) => n.groups?.section);
+    const nums = [...head.matchAll(SECTION_HEAD_RE)].map((n) => n.groups?.["section"]);
     if (nums.length === 0) {
       return;
     }
@@ -490,7 +490,7 @@ export function extractClaims(message, commit) {
     }
     /* 第 1 组是必填分组，`PATH_UNTOUCHED_RE` 的形状保证它在场；`String()` 只为让类型收口
      * （收口出来的值过不了 `pathExistsInTree`，那一支本来也不该判成声明）。 */
-    const target = String(m.groups?.target);
+    const target = String(m.groups?.["target"]);
     if (!pathExistsInTree(commit, target)) {
       continue;
     }
@@ -501,8 +501,8 @@ export function extractClaims(message, commit) {
       continue;
     }
     /* 两个分组都是必填的（执行者 + 位数），形状上不会缺；`String()` 只为让类型收口。 */
-    const target = String(m.groups?.target);
-    claims.push({ kind: "count", raw: m[0], target, count: Number(m.groups?.count) });
+    const target = String(m.groups?.["target"]);
+    claims.push({ kind: "count", raw: m[0], target, count: Number(m.groups?.["count"]) });
   }
   return claims;
 }

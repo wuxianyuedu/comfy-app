@@ -25,7 +25,7 @@ export type ToolPlatform = "all" | "win32";
 
 export type ToolEntry = {
   /** 文件头声明的跨平台等价命令（有就显示）。 */
-  altCommand?: string;
+  altCommand?: string | undefined;
   /** 可直接交给 parseConsoleLine 的命令行。 */
   command: string;
   danger: boolean;
@@ -241,7 +241,7 @@ export function parsePs1Header(
     .slice(0, 60);
   const alt = /跨平台等价[：:]\s*(?<alt>pnpm(?: run)?\s+[A-Za-z0-9:_-]+)/u.exec(text);
   return {
-    altCommand: alt?.groups?.alt ?? null,
+    altCommand: alt?.groups?.["alt"] ?? null,
     description: text.slice(0, 2400),
     label: label || base,
   };
@@ -288,7 +288,7 @@ export function readPackageScripts(root: string): Record<string, string> {
   if (!isRecord(raw)) {
     return {};
   }
-  const scripts = raw.scripts;
+  const scripts = raw["scripts"];
   if (!isRecord(scripts)) {
     return {};
   }

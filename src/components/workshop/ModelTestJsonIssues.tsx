@@ -30,7 +30,7 @@ export const ModelTestJsonIssues = ({
   onDismiss,
 }: {
   /** 确认按钮文案（按已识别参数生成 / 应用）；缺省 = 没有可继续的值，只给返回修正。 */
-  confirmLabel?: string;
+  confirmLabel?: string | undefined;
   issues: Array<JsonApplyIssue>;
   /** 当前 JSON 文本：点击键名时在文本框里定位它。 */
   jsonText: string;

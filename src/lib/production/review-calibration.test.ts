@@ -66,12 +66,12 @@ describe("calibrateFromShots（#2480 校准读数）", () => {
       shot("b", { aiPass: true, aiMean: 2, human: 3 }),
     ]);
     const dims = Object.fromEntries(report.perDimension.map((d) => [d.key, d]));
-    expect(dims.promptAlignment?.aiAvg).toBeCloseTo(3, 5);
-    expect(dims.promptAlignment?.humanAvg).toBeCloseTo((5 + 3.4) / 2, 5);
-    expect(dims.promptAlignment?.samples).toBe(2);
+    expect(dims["promptAlignment"]?.aiAvg).toBeCloseTo(3, 5);
+    expect(dims["promptAlignment"]?.humanAvg).toBeCloseTo((5 + 3.4) / 2, 5);
+    expect(dims["promptAlignment"]?.samples).toBe(2);
     // 同一判定里的两个维度读数一致
-    expect(dims.characterConsistency?.aiAvg).toBe(dims.promptAlignment?.aiAvg);
-    expect(dims.characterConsistency?.humanAvg).toBe(dims.promptAlignment?.humanAvg);
+    expect(dims["characterConsistency"]?.aiAvg).toBe(dims["promptAlignment"]?.aiAvg);
+    expect(dims["characterConsistency"]?.humanAvg).toBe(dims["promptAlignment"]?.humanAvg);
     // 维度按 key 排序，读数稳定
     expect(report.perDimension.map((d) => d.key)).toEqual([
       "characterConsistency",

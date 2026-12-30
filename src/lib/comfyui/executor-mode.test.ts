@@ -14,40 +14,40 @@ vi.mock("~/lib/core/logger", () => ({
 
 import { resolveExecutorClaim } from "./executor-mode";
 
-const original = process.env.COMFY_EXECUTOR;
+const original = process.env["COMFY_EXECUTOR"];
 beforeEach(() => {
-  delete process.env.COMFY_EXECUTOR;
+  delete process.env["COMFY_EXECUTOR"];
   warnMock.mockClear();
 });
 afterAll(() => {
   if (original === undefined) {
-    delete process.env.COMFY_EXECUTOR;
+    delete process.env["COMFY_EXECUTOR"];
   } else {
-    process.env.COMFY_EXECUTOR = original;
+    process.env["COMFY_EXECUTOR"] = original;
   }
 });
 
 describe("resolveExecutorClaim", () => {
   it("未设 / 空串 → inline（现状默认）", () => {
     expect(resolveExecutorClaim()).toBe("inline");
-    process.env.COMFY_EXECUTOR = "   ";
+    process.env["COMFY_EXECUTOR"] = "   ";
     expect(resolveExecutorClaim()).toBe("inline");
   });
 
   it("host / HOST / 带空白 → host（大小写与首尾空白宽容）", () => {
-    process.env.COMFY_EXECUTOR = "host";
+    process.env["COMFY_EXECUTOR"] = "host";
     expect(resolveExecutorClaim()).toBe("host");
-    process.env.COMFY_EXECUTOR = " HOST ";
+    process.env["COMFY_EXECUTOR"] = " HOST ";
     expect(resolveExecutorClaim()).toBe("host");
   });
 
   it("非法值不猜意图：warn 一行后按 inline", () => {
-    process.env.COMFY_EXECUTOR = "deamon";
+    process.env["COMFY_EXECUTOR"] = "deamon";
     expect(resolveExecutorClaim()).toBe("inline");
     expect(warnMock).toHaveBeenCalledTimes(1);
   });
 });
 
 if (original !== undefined) {
-  process.env.COMFY_EXECUTOR = original;
+  process.env["COMFY_EXECUTOR"] = original;
 }

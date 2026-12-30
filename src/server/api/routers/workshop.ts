@@ -1,5 +1,4 @@
 import "server-only";
-
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
@@ -8,7 +7,9 @@ import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
-import { runStartBudgetShape } from "./run-start-input";
+import { compactRunStartInput, runStartBudgetShape } from "./run-start-input";
+import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
+import { checkProductionConsistency } from "~/server/workshop/consistency-check";
 
 const sizeArgs = z
   .object({
@@ -18,9 +19,15 @@ const sizeArgs = z
     size: z.string().optional(),
   })
   .optional();
-
 function parseSize(
-  args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
+  args:
+    | {
+        clarity?: string | undefined;
+        multiple?: number | undefined;
+        ratio?: string | undefined;
+        size?: string | undefined;
+      }
+    | undefined,
 ) {
   if (!args) {
     return undefined;
@@ -37,7 +44,6 @@ function parseSize(
   }
   return undefined;
 }
-
 const composeArgs = {
   audio: z
     .object({
@@ -63,8 +69,10 @@ const composeArgs = {
   strict: z.boolean().optional(),
   title: z.string().optional(),
 };
-
 export const workshopRouter = createTRPCRouter({
+  checkConsistency: authedProcedure
+    .input(z.object({ projectId: z.string().min(1) }))
+    .query(async ({ input }) => checkProductionConsistency(input.projectId)),
   renderShotImage: authedProcedure
     .input(
       z.object({
@@ -72,6 +80,7 @@ export const workshopRouter = createTRPCRouter({
         shotId: z.string().optional(),
         characterId: z.string().optional(),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         workflowId: z.string().optional(),
         referenceImages: z.array(z.string()).optional(),
@@ -85,44 +94,52 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.renderShotImage({
         sessionId: input.sessionId,
-        shotId: input.shotId,
+        ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
         negative: input.negative,
-        workflowId: input.workflowId,
+        ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
         referenceRoles: input.referenceRoles,
-        seed: input.seed,
+        ...(input.seed === undefined ? {} : { seed: input.seed }),
         force: input.force,
         size: parseSize(input.size ?? undefined),
       });
     }),
-
   renderShotVideo: authedProcedure
     .input(
       z.object({
         sessionId: z.string().min(1),
         shotId: z.string().min(1),
+        channel: z.enum(["api", "comfyui"]).optional(),
+        continuityFromShotId: z.string().optional(),
+        duration: z.number().int().positive().optional(),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         frames: z.number().optional(),
         fps: z.number().optional(),
+        seed: z.number().int().min(0).optional(),
+        size: sizeArgs.optional(),
         useFirstFrame: z.boolean().optional(),
+        useLipSync: z.boolean().optional(),
         force: z.boolean().optional(),
       }),
     )
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
-      return media.renderShotVideo(input);
+      return media.renderShotVideo({
+        ...input,
+        size: parseSize(input.size ?? undefined),
+      });
     }),
-
   getVideoStatus: authedProcedure
     .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
     .query(async ({ input }) => {
       const media = createAppMediaExecutor();
       return media.getVideoStatus(input);
     }),
-
   composeFinal: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
     const media = createAppMediaExecutor();
     return media.compose(input);
@@ -137,6 +154,7 @@ export const workshopRouter = createTRPCRouter({
         shotId: z.string().optional(),
         characterId: z.string().optional(),
         prompt: z.string().optional(),
+        promptDialect: z.enum(PROMPT_DIALECTS).optional(),
         negative: z.string().optional(),
         workflowId: z.string().optional(),
         referenceImages: z.array(z.string()).optional(),
@@ -150,14 +168,15 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.submitShotImage({
         sessionId: input.sessionId,
-        shotId: input.shotId,
+        ...(input.shotId === undefined ? {} : { shotId: input.shotId }),
         characterId: input.characterId,
         prompt: input.prompt,
+        ...(input.promptDialect === undefined ? {} : { promptDialect: input.promptDialect }),
         negative: input.negative,
-        workflowId: input.workflowId,
+        ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         referenceImages: input.referenceImages,
         referenceRoles: input.referenceRoles,
-        seed: input.seed,
+        ...(input.seed === undefined ? {} : { seed: input.seed }),
         force: input.force,
         size: parseSize(input.size ?? undefined),
       });
@@ -176,6 +195,26 @@ export const workshopRouter = createTRPCRouter({
     .query(async ({ input }) => {
       const media = createAppMediaExecutor();
       return media.getTaskStatus(input.taskId);
+    }),
+
+  getQueue: authedProcedure
+    .input(
+      z
+        .object({
+          projectId: z.string().nullable().optional(),
+          sessionId: z.string().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.getQueue === undefined) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "当前工坊执行器不支持共享队列查询",
+        });
+      }
+      return media.getQueue(input ?? {});
     }),
 
   reviewScript: authedProcedure
@@ -308,7 +347,7 @@ export const workshopRouter = createTRPCRouter({
     )
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
-      return media.startRun(input);
+      return media.startRun({ ...compactRunStartInput(input), sessionId: input.sessionId });
     }),
 
   listVoices: authedProcedure

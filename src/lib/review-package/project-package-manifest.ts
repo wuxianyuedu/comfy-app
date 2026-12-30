@@ -95,24 +95,24 @@ function parseV1Assets(
     const rec = asRecord(raw);
     if (
       rec === null ||
-      typeof rec.path !== "string" ||
-      typeof rec.url !== "string" ||
-      !isSafeZipPath(rec.path) ||
-      !rec.path.startsWith("assets/")
+      typeof rec["path"] !== "string" ||
+      typeof rec["url"] !== "string" ||
+      !isSafeZipPath(rec["path"]) ||
+      !rec["path"].startsWith("assets/")
     ) {
       throw new Error("项目包 manifest.assets 条目不合法");
     }
-    const data = files.get(rec.path);
+    const data = files.get(rec["path"]);
     if (data === undefined) {
-      throw new Error(`项目包缺少清单里登记的资产：${rec.path}`);
+      throw new Error(`项目包缺少清单里登记的资产：${rec["path"]}`);
     }
     entries.push({
-      path: rec.path,
-      url: rec.url,
+      path: rec["path"],
+      url: rec["url"],
       sha256: sha256HexBytes(data),
       size: data.byteLength,
     });
-    assets.set(rec.path, data);
+    assets.set(rec["path"], data);
   }
   return { assets, entries };
 }
@@ -125,16 +125,16 @@ function parseV2Assets(rawAssets: unknown): Array<ProjectPackageAssetEntry> {
     const rec = asRecord(raw);
     if (
       rec === null ||
-      typeof rec.path !== "string" ||
-      typeof rec.url !== "string" ||
-      !isSafeZipPath(rec.path) ||
-      !rec.path.startsWith("assets/") ||
-      !isSha256Hex(rec.sha256) ||
-      !isNonNegativeSafeInteger(rec.size)
+      typeof rec["path"] !== "string" ||
+      typeof rec["url"] !== "string" ||
+      !isSafeZipPath(rec["path"]) ||
+      !rec["path"].startsWith("assets/") ||
+      !isSha256Hex(rec["sha256"]) ||
+      !isNonNegativeSafeInteger(rec["size"])
     ) {
       throw new Error("项目包 manifest.assets 条目不合法（v2 须含 sha256 / size）");
     }
-    return { path: rec.path, url: rec.url, sha256: rec.sha256, size: rec.size };
+    return { path: rec["path"], url: rec["url"], sha256: rec["sha256"], size: rec["size"] };
   });
 }
 
@@ -147,17 +147,17 @@ function parseV2Files(rawFiles: unknown): Array<ProjectPackageFileEntry> {
     const rec = asRecord(raw);
     if (
       rec === null ||
-      typeof rec.path !== "string" ||
-      !isSafeZipPath(rec.path) ||
-      rec.path === "manifest.json" ||
-      seen.has(rec.path) ||
-      !isSha256Hex(rec.sha256) ||
-      !isNonNegativeSafeInteger(rec.size)
+      typeof rec["path"] !== "string" ||
+      !isSafeZipPath(rec["path"]) ||
+      rec["path"] === "manifest.json" ||
+      seen.has(rec["path"]) ||
+      !isSha256Hex(rec["sha256"]) ||
+      !isNonNegativeSafeInteger(rec["size"])
     ) {
       throw new Error("项目包 manifest.files 条目不合法（须含 path / sha256 / size）");
     }
-    seen.add(rec.path);
-    return { path: rec.path, sha256: rec.sha256, size: rec.size };
+    seen.add(rec["path"]);
+    return { path: rec["path"], sha256: rec["sha256"], size: rec["size"] };
   });
 }
 
@@ -171,18 +171,18 @@ export function parseManifestAssets(input: {
   fileEntries: Array<ProjectPackageFileEntry>;
 } {
   if (input.version === 1) {
-    const parsed = parseV1Assets(input.manifestRaw.assets, input.files);
+    const parsed = parseV1Assets(input.manifestRaw["assets"], input.files);
     return { assets: parsed.assets, entries: parsed.entries, fileEntries: [] };
   }
-  const entries = parseV2Assets(input.manifestRaw.assets);
-  const fileEntries = parseV2Files(input.manifestRaw.files);
+  const entries = parseV2Assets(input.manifestRaw["assets"]);
+  const fileEntries = parseV2Files(input.manifestRaw["files"]);
   const manifest: ProjectPackageManifest = {
     format: PROJECT_PACKAGE_FORMAT,
     version: PROJECT_PACKAGE_VERSION,
-    projectId: String(input.manifestRaw.projectId),
-    projectName: String(input.manifestRaw.projectName),
+    projectId: String(input.manifestRaw["projectId"]),
+    projectName: String(input.manifestRaw["projectName"]),
     exportedAt:
-      typeof input.manifestRaw.exportedAt === "string" ? input.manifestRaw.exportedAt : "",
+      typeof input.manifestRaw["exportedAt"] === "string" ? input.manifestRaw["exportedAt"] : "",
     assets: entries,
     files: fileEntries,
     missingAssets: [],

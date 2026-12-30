@@ -141,8 +141,8 @@ function validateShot(
     row.characterIds,
   );
   check(mismatches, base, "status", stringField(item, "status", "idle") || "idle", row.status);
-  check(mismatches, base, "taskId", row.taskId, item.taskId ?? null);
-  check(mismatches, base, "imageUrl", row.imageUrl, item.imageUrl ?? null);
+  check(mismatches, base, "taskId", row.taskId, item["taskId"] ?? null);
+  check(mismatches, base, "imageUrl", row.imageUrl, item["imageUrl"] ?? null);
   check(mismatches, base, "approved", boolField(item, "approved"), row.approved);
   check(mismatches, base, "prompt", stringField(item, "prompt"), row.prompt);
   check(

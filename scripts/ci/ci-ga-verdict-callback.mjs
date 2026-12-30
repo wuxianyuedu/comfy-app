@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 回调失败后按退避顺序重试，避免并发重复回传 */
 /**
  * `ci-ga-verdict-callback.mjs` —— GA 跑完把结论**主动送回 CNB** 的那一跳（ISSUE #3378）。
  *
@@ -70,17 +71,12 @@
  */
 import path from "node:path";
 import process from "node:process";
-
 import { readFileSync } from "node:fs";
-
 import { CODE } from "./ci-github-mirror-push.mjs";
-
 /** 回调的 API 触发事件名，与 `.cnb.yml` 的 `api_trigger_ga_verdict` 逐字配对。 */
 export const CALLBACK_EVENT = "api_trigger_ga_verdict";
-
 /** 回调 build 读的那枚环境变量名（与 `.cnb.yml` 内联判定同源）。 */
 export const VERDICT_ENV_KEY = "GA_VERDICT";
-
 /** 回调 build 读的「本条 build 绑定到哪个 sha」环境变量名（与 `.cnb.yml` 内联日志同源）。 */
 export const SHA_ENV_KEY = "GA_CALLBACK_SHA";
 
@@ -275,7 +271,7 @@ function readEventPayload(eventPath) {
  * @returns {string} 命中时的字符串值；没有这个键 / 不是字符串时为空串
  */
 export function payloadField(payload, key) {
-  const body = isRecord(payload) ? payload.client_payload : undefined;
+  const body = isRecord(payload) ? payload["client_payload"] : undefined;
   if (!isRecord(body)) {
     return "";
   }
@@ -294,11 +290,11 @@ export function payloadField(payload, key) {
 export function resolveCallbackContext({ argv, env, readPayload = readEventPayload }) {
   const reasons = [];
   /* 取值顺序：显式旗标（手跑复验）→ 派发 payload（自动档的唯一可信来源，理由见文件头「承重的前提」第 1 条）→ 环境变量（老形态 / 按需档兜底）。 */
-  const payload = readPayload(trimEnv(env.GITHUB_EVENT_PATH));
+  const payload = readPayload(trimEnv(env["GITHUB_EVENT_PATH"]));
   /* 按需档不送结论（ISSUE 7220，fail-closed）：workflow_dispatch 判的是点名提交自身的树
    * （非合并预览），绿若经 env 兜底绑进承重 status 会假绿翻承重红（PR 7205 现场）；
    * 显式 `--sha`（手跑复验，旗标第一优先）不受影响。 */
-  if (String(env.GA_ON_DEMAND ?? "").trim() === "1" && !readOption(argv, "--sha")) {
+  if (String(env["GA_ON_DEMAND"] ?? "").trim() === "1" && !readOption(argv, "--sha")) {
     const reason =
       "按需档不送结论（设计语义）：本跑判的是点名提交自身的树（非合并预览），verdict 不写 commit-status、不拦合 —— 按需档的本分是搬日志；要复验承重结论请走自动档（推空提交重跑镜像链），或手跑 `--sha <预合并 sha>` 显式复验。";
     return { ok: false, reasons: [reason] };
@@ -306,18 +302,23 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
   const sha = (
     readOption(argv, "--sha") ||
     payloadField(payload, "cnb_merge_sha") ||
-    env.CNB_PULL_REQUEST_MERGE_SHA ||
-    env.GA_MERGE_SHA ||
+    env["CNB_PULL_REQUEST_MERGE_SHA"] ||
+    env["GA_MERGE_SHA"] ||
     ""
   ).trim();
   const pr = (
     readOption(argv, "--pr") ||
     payloadField(payload, "pr_number") ||
-    env.CNB_PULL_REQUEST_IID ||
-    env.GA_PR_NUMBER ||
+    env["CNB_PULL_REQUEST_IID"] ||
+    env["GA_PR_NUMBER"] ||
     ""
   ).trim();
-  const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || env.GA_REPO_SLUG || "").trim();
+  const repo = (
+    readOption(argv, "--repo") ||
+    env["CNB_REPO_SLUG"] ||
+    env["GA_REPO_SLUG"] ||
+    ""
+  ).trim();
   /* 标题是**可选**项：拼不出来就不送（不参与前提判定，也不进 reasons —— 缺标题只让这一列回落平台缺省，不该让一条本可送达的结论送不出去）。
    * sha 写进标题是给回读侧留的身份出处（ISSUE #6550），不是给人看的装饰。 */
   const title = buildTitle(
@@ -325,11 +326,11 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
     pr,
     SHA_RE.test(sha) ? sha : "",
   );
-  const token = (env.CNB_TRIGGER_TOKEN ?? "").trim();
-  const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
+  const token = (env["CNB_TRIGGER_TOKEN"] ?? "").trim();
+  const endpoint = (env["CNB_API_ENDPOINT"] || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const conclusion =
     (readOption(argv, "--conclusion") || "").trim() ||
-    conclusionFromJobResults(env.GA_JOB_RESULTS ?? "");
+    conclusionFromJobResults(env["GA_JOB_RESULTS"] ?? "");
   if (!SHA_RE.test(sha)) {
     reasons.push("预合并 sha 缺席或不是 40 位十六进制（回调必须绑 PR 预合并 sha）");
   }
@@ -375,7 +376,7 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
  * 「这条回调属于哪张 PR」只能点进去看。标题拼得出来就送、拼不出来（PR 标题缺席）
  * **一个 `title` 键都不多写**，回落平台缺省。
  *
- * @param {{pr: string, sha: string, verdict: string, title?: string}} ctx
+ * @param {{pr: string, sha: string, verdict: string, title?: string | undefined}} ctx
  * @returns {{url: string, init: {method: string, headers: Record<string, string>, body: string}}}
  */
 export function startBuildRequest({ pr, sha, verdict, title = "" }) {
@@ -406,48 +407,37 @@ export function startBuildRequest({ pr, sha, verdict, title = "" }) {
   };
 }
 
+// oxfmt-ignore
 /**
- * 发一次回调；只认应答 JSON 里的 `data.sn`（`dto.BuildResult`）。
- *
- * 平台信封上的 HTTP 200 与「这一跑真起来了」毫无关系，`cnb` CLI 认不出的子命令
- * 也会退 0 打 usage（§13.6）。所以 sn 是唯一的在场证明：取不到 ⇒ 没发出去。
- *
- * @param {{ctx: {endpoint: string, repo: string, token: string, sha: string, pr: string, verdict: string, title?: string}, fetchImpl?: FetchLike, log: (line: string) => void}} io
- * @returns {Promise<string | null>} 构建号；没发出去时 null
+ * 发回调（网络异常有限重试）；只认应答 JSON 里的 `data.sn`。
+ * @param {{ctx: {endpoint:string,repo:string,token:string,sha:string,pr:string,verdict:string,title?:string|undefined}, fetchImpl?:FetchLike|undefined, log:(line:string)=>void, retries?:number, sleepMs?:number[], sleep?:(ms:number)=>Promise<void>}} io
+ * @returns {Promise<string | null>}
  */
-export async function sendCallback({ ctx, fetchImpl = fetch, log }) {
+export async function sendCallback(/** @type {any} */ {
+  ctx, fetchImpl = fetch, log, retries = 2, sleepMs = [1000, 3000],
+  sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
   const { init, url } = startBuildRequest(ctx);
   const full = `${ctx.endpoint}/${ctx.repo}${url}`;
-  let response;
-  try {
-    response = await fetchImpl(full, {
-      ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${ctx.token}` },
-      /* 判决信使的墙钟预算（#4447）：对端不回话时不再挂到 undici 默认超时
-       * （约 5 分钟），挤占 GA 收尾 job 的墙钟。 */
-      signal: AbortSignal.timeout(30_000),
-    });
-  } catch (error) {
-    log(`[ga-callback] 请求没发出去：${String(error)}`);
-    return null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetchImpl(full, {
+        ...init, headers: { ...init.headers, Authorization: `Bearer ${ctx.token}` }, signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) { log(`[ga-callback] 平台回 ${response.status} ⇒ 没发出去`); return null; }
+      let json;
+      try { json = await response.json(); } catch { log("[ga-callback] 应答不是 JSON ⇒ 没发出去"); return null; }
+      const sn = json?.data?.sn ?? json?.sn;
+      if (typeof sn !== "string" || !sn.startsWith("cnb-")) { log("[ga-callback] 应答里没有合法构建号 sn ⇒ 没发出去"); return null; }
+      return sn;
+    } catch (error) {
+      if (attempt >= retries) { log(`[ga-callback] 请求没发出去：${String(error)}`); return null; }
+      const waitMs = sleepMs[Math.min(attempt, sleepMs.length - 1)] ?? 1000;
+      log(`[ga-callback] 请求没发出去：${String(error)} ⇒ ${String(waitMs)}ms 后重试（${String(attempt + 2)}/${String(retries + 1)}）`);
+      await sleep(waitMs);
+    }
   }
-  if (!response.ok) {
-    log(`[ga-callback] 平台回 ${response.status} ⇒ 没发出去`);
-    return null;
-  }
-  let json;
-  try {
-    json = await response.json();
-  } catch {
-    log("[ga-callback] 应答不是 JSON ⇒ 没发出去");
-    return null;
-  }
-  const sn = json?.data?.sn ?? json?.sn;
-  if (typeof sn !== "string" || !sn.startsWith("cnb-")) {
-    log("[ga-callback] 应答里没有合法构建号 sn ⇒ 没发出去");
-    return null;
-  }
-  return sn;
+  return (log("[ga-callback] 请求没发出去：没有响应"), null);
 }
 
 /**

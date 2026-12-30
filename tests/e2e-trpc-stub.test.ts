@@ -50,17 +50,17 @@ async function unwrap(slot: unknown) {
   if (!isRecord(envelope) || !("result" in envelope)) {
     throw new Error("信封缺 result");
   }
-  const result: unknown = await Promise.resolve(envelope.result);
+  const result: unknown = await Promise.resolve(envelope["result"]);
   if (!isRecord(result) || !("data" in result)) {
     throw new Error("信封缺 data");
   }
-  return Promise.resolve(result.data);
+  return Promise.resolve(result["data"]);
 }
 
 /** 桩负载的形状守卫（B5 清账）：`unknown` → 桩里那份负载的类型。 */
 /** 桩负载的形状守卫（B5 清账）：`unknown` → 桩里那份负载的类型。 */
 function isPayload(value: unknown): value is typeof payload {
-  return isRecord(value) && isUnknownArray(value.tasks);
+  return isRecord(value) && isUnknownArray(value["tasks"]);
 }
 
 describe("e2e tRPC 桩产出真 JSON Lines 协议", () => {
@@ -70,10 +70,10 @@ describe("e2e tRPC 桩产出真 JSON Lines 协议", () => {
 
     const [firstLine, ...rest] = lines;
     const head: unknown = JSON.parse(firstLine ?? "");
-    if (!isRecord(head) || !isRecord(head.json)) {
+    if (!isRecord(head) || !isRecord(head["json"])) {
       throw new Error("head 行不是对象");
     }
-    expect(Object.keys(head.json)).toEqual(["0"]);
+    expect(Object.keys(head["json"])).toEqual(["0"]);
 
     for (const line of rest) {
       const parsed: unknown = JSON.parse(line);

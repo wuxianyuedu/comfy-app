@@ -6,6 +6,7 @@
 
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 
 import { contractModeLabel, isModeContractCustomized } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
@@ -15,11 +16,13 @@ import { ModeNameField } from "./ModeNameField";
 export const ContractIdentityCard = ({
   controller,
   draft,
+  onRetryUsage,
   usage,
   usageError = null,
 }: {
   controller: ModeContractEditorController;
   draft: ModeContract;
+  onRetryUsage?: (() => void) | undefined;
   usage: ModeUsage | undefined;
   usageError?: string | null;
 }) => {
@@ -51,6 +54,11 @@ export const ContractIdentityCard = ({
             ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
             : "使用量读取失败"}
         </span>
+        {usageError !== null && onRetryUsage && (
+          <Button aria-label="重试读取使用量" onClick={onRetryUsage} size="xs" variant="outline">
+            重试读取
+          </Button>
+        )}
       </div>
     </div>
   );

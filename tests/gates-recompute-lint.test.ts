@@ -9,9 +9,7 @@
  *      `base-check` 报的 `current-green` 被译成 `unchecked` 而不是「基线也绿」。
  */
 import path from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import {
   lintArgvOf,
   resolveLintInvocation,
@@ -136,12 +134,17 @@ describe("runCurrent：退出码与「没跑起来」分两格", () => {
   it("给了预算与 maxBuffer（全量诊断可达数 MB，1MB 缺省会被撑爆）", () => {
     /* 逐字段抄出来而不是整体断言成 `Record`：`spawnSync` 的选项类型本来是精确的，
      * 整体断言正是 `no-unsafe-type-assertion` 要拦的那个形状。 */
-    const seen: { maxBuffer?: number; stdio?: unknown; timeout?: number } = {};
+    const seen: {
+      maxBuffer?: number | undefined;
+      stdio?: unknown;
+      timeout?: number | undefined;
+    } = {};
     runCurrent(invocation, {
       run: (_command, _args, options) => {
-        seen.maxBuffer = typeof options.maxBuffer === "number" ? options.maxBuffer : undefined;
-        seen.stdio = options.stdio;
-        seen.timeout = typeof options.timeout === "number" ? options.timeout : undefined;
+        seen.maxBuffer =
+          typeof options["maxBuffer"] === "number" ? options["maxBuffer"] : undefined;
+        seen.stdio = options["stdio"];
+        seen.timeout = typeof options["timeout"] === "number" ? options["timeout"] : undefined;
         return spawnReading({});
       },
     });

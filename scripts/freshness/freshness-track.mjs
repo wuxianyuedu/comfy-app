@@ -41,10 +41,10 @@ export function gitUserCandidates() {
     echo: false, // 候选清单是读数，回显不得掺入
   }).stdout;
   return [
-    process.env.GIT_AUTHOR_NAME,
-    process.env.CNB_BUILD_USER_NICKNAME,
-    process.env.CNB_BUILD_USER,
-    process.env.CNB_COMMITTER,
+    process.env["GIT_AUTHOR_NAME"],
+    process.env["CNB_BUILD_USER_NICKNAME"],
+    process.env["CNB_BUILD_USER"],
+    process.env["CNB_COMMITTER"],
     typeof gitName === "string" ? gitName : undefined,
   ];
 }
@@ -180,7 +180,7 @@ export const FRESHNESS_TRACKS = {
  * @returns {"pr" | "master"}
  */
 export function contextSubject() {
-  const raw = String(process.env.COMFY_CI_SUBJECT ?? "").trim();
+  const raw = String(process.env["COMFY_CI_SUBJECT"] ?? "").trim();
   if (raw === "") {
     return "pr";
   }

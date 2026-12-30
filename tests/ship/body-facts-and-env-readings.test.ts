@@ -180,8 +180,8 @@ describe("ship 阶段 0：`.env` 缺键的读数与启动器同一份实现（�
     /* CI 的「受影响用例」格设了 `SKIP_ENV_VALIDATION=1`（`.cnb.yml`），而 `envInitHint()`
      * 按设计在该变量在场时整格静默 —— 不清掉它，这条验的就不是接线而是「跳过时不出声」。
      * 用例自己收起再还原，别让读数取决于跑在谁的机器上。 */
-    const savedSkip = process.env.SKIP_ENV_VALIDATION;
-    delete process.env.SKIP_ENV_VALIDATION;
+    const savedSkip = process.env["SKIP_ENV_VALIDATION"];
+    delete process.env["SKIP_ENV_VALIDATION"];
     const rootDir = mkdtempSync(path.join(os.tmpdir(), "ship-preflight-env-"));
     fs.writeFileSync(path.join(rootDir, ".env"), "BETTER_AUTH_SECRET=abc\n", "utf8");
     fs.writeFileSync(
@@ -226,9 +226,9 @@ describe("ship 阶段 0：`.env` 缺键的读数与启动器同一份实现（�
     } finally {
       rmSync(rootDir, { recursive: true, force: true });
       if (savedSkip === undefined) {
-        delete process.env.SKIP_ENV_VALIDATION;
+        delete process.env["SKIP_ENV_VALIDATION"];
       } else {
-        process.env.SKIP_ENV_VALIDATION = savedSkip;
+        process.env["SKIP_ENV_VALIDATION"] = savedSkip;
       }
     }
   });

@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-
 import { WorkflowPreviewRunFeedback } from "~/components/studio/workflow-library/WorkflowPreviewRunFeedback";
 import type { Phase } from "~/components/studio/workflow-library/hooks/use-generation-runner";
-
 /**
  * 工作流预览底部的运行反馈条（两种视图模式通用）。纯 props：`phase` 是
  * `use-generation-runner` 五档状态机投影。核心是交叉判据：进度条两种模式通用；
@@ -13,7 +11,7 @@ const SAMPLE_IMAGE = {
   url: "/storybook-assets/sample-landscape.svg",
 };
 
-const PHASES: Record<string, Phase> = {
+const PHASES = {
   idle: { kind: "idle" },
   starting: { kind: "starting" },
   running: {
@@ -27,7 +25,7 @@ const PHASES: Record<string, Phase> = {
     kind: "failed",
     message: "缺参：模型文件 sd_xl_base_1.0.safetensors 不在本机",
   },
-};
+} satisfies Record<string, Phase>;
 
 /**
  * 「两档视图 × 三条 phase」的矩阵行。写成具名常量而不是 `PHASES[key]`：
@@ -83,7 +81,11 @@ export const Running: Story = {};
 
 /** 执行中但没有节点名：退化成「正在执行工作流」整体进度，不显示步数。 */
 export const RunningWithoutNodeLabel: Story = {
-  args: { phase: PHASES.runningNoNode, nodeLabel: null, pct: 17 },
+  args: {
+    phase: PHASES.runningNoNode,
+    nodeLabel: null,
+    pct: 17,
+  },
 };
 
 /** 完成：结果产物挂在反馈条里（只有 use 模式会走到这条）。 */

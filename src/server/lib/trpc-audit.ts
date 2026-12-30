@@ -46,14 +46,14 @@ export async function resolveMutationProjectId(input: unknown): Promise<string |
     return null;
   }
   const rec = input;
-  if (typeof rec.projectId === "string" && rec.projectId !== "") {
-    return rec.projectId;
+  if (typeof rec["projectId"] === "string" && rec["projectId"] !== "") {
+    return rec["projectId"];
   }
-  if (typeof rec.sessionId === "string" && rec.sessionId !== "") {
+  if (typeof rec["sessionId"] === "string" && rec["sessionId"] !== "") {
     const rows = await db
       .select({ projectId: workshopSession.projectId })
       .from(workshopSession)
-      .where(eq(workshopSession.id, rec.sessionId))
+      .where(eq(workshopSession.id, rec["sessionId"]))
       .limit(1);
     return rows[0]?.projectId ?? null;
   }
@@ -108,11 +108,11 @@ async function captureSnapshot(projectId: string | null): Promise<Snapshot | nul
     scenes: p.scenes,
     characters: p.characters,
     shots: p.shots,
-    runStatus: runRec.status ?? null,
-    runStage: runRec.stage ?? null,
-    runApprovalMode: runRec.approvalMode ?? null,
-    runId: runRec.runId ?? null,
-    runAwaitingStage: runRec.awaitingStage ?? null,
+    runStatus: runRec["status"] ?? null,
+    runStage: runRec["stage"] ?? null,
+    runApprovalMode: runRec["approvalMode"] ?? null,
+    runId: runRec["runId"] ?? null,
+    runAwaitingStage: runRec["awaitingStage"] ?? null,
   };
 }
 
@@ -171,13 +171,13 @@ function classifySpecialMutation(
       event: "role_changed",
       action: path.endsWith("assignRole") ? "role_assigned" : "role_revoked",
       objectType: "role_assignment",
-      objectId: typeof input.userId === "string" ? input.userId : objectId,
+      objectId: typeof input["userId"] === "string" ? input["userId"] : objectId,
       meta: {
         path,
-        role: input.role ?? null,
-        scopeId: input.scopeId ?? "",
-        scopeType: input.scopeType ?? null,
-        targetUserId: input.userId ?? null,
+        role: input["role"] ?? null,
+        scopeId: input["scopeId"] ?? "",
+        scopeType: input["scopeType"] ?? null,
+        targetUserId: input["userId"] ?? null,
       },
     };
   }

@@ -1,12 +1,10 @@
 // `/api/dev/boot-branches` 的契约（ISSUE #4257）：回本进程**仍失败**的功能分支；
 // 观测类分支与成功的分支不出现；没有失败 = 空数组。
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/shell/boot-branches.server", () => ({
   failedFunctionalBootBranches: vi.fn(),
 }));
-
 import { failedFunctionalBootBranches } from "~/lib/shell/boot-branches.server";
 import { isRecord } from "~/lib/is-record";
 import { GET } from "./route";
@@ -19,10 +17,12 @@ afterEach(() => {
 
 async function namesOf(res: Response): Promise<Array<unknown>> {
   const raw: unknown = await res.json();
-  if (!isRecord(raw) || !Array.isArray(raw.branches)) {
+  if (!isRecord(raw) || !Array.isArray(raw["branches"])) {
     throw new Error("响应形状不合法");
   }
-  return raw.branches.filter((b): b is Record<string, unknown> => isRecord(b)).map((b) => b.name);
+  return raw["branches"]
+    .filter((b): b is Record<string, unknown> => isRecord(b))
+    .map((b) => b["name"]);
 }
 
 vi.mock("next/server", async (importOriginal) => {

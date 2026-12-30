@@ -36,11 +36,11 @@ export type BoundaryPin = {
   /** 作者在节点编辑器里设的业务标签（如 `FRAMES`、`IMAGE_FINAL`、
    *  `MODEL_HIGH_1st`）。渲染时优先用它，内层 IO 栏杆才能与父卡片上的
    *  输出条显示同一个名字。 */
-  label?: string;
+  label?: string | undefined;
   linkIds: Array<number>;
   /** ComfyUI 的 i18n 标签（简体中文等）。对代理 pin 来说通常就等于
    *  `type` / `name` —— 为完整性保留。 */
-  localized?: string;
+  localized?: string | undefined;
   name: string;
   pos: [number, number];
   type: string;
@@ -73,21 +73,21 @@ export function parseSubgraphPins(sub: RawSubgraphDef): {
     }
     const rec = parsed.data;
     const id = rec.id;
-    const posRaw: Array<unknown> = Array.isArray(rec.pos) ? rec.pos : [0, 0];
+    const posRaw: Array<unknown> = Array.isArray(rec["pos"]) ? rec["pos"] : [0, 0];
     const pos: [number, number] = [Number(posRaw[0]) || 0, Number(posRaw[1]) || 0];
-    const linkIdsRaw: Array<unknown> = Array.isArray(rec.linkIds)
-      ? rec.linkIds
-      : rec.link === undefined
-        ? Array.isArray(rec.links)
-          ? rec.links
+    const linkIdsRaw: Array<unknown> = Array.isArray(rec["linkIds"])
+      ? rec["linkIds"]
+      : rec["link"] === undefined
+        ? Array.isArray(rec["links"])
+          ? rec["links"]
           : []
-        : [rec.link];
+        : [rec["link"]];
     return {
       id,
-      name: typeof rec.name === "string" ? rec.name : "",
-      type: typeof rec.type === "string" ? rec.type : "*",
-      localized: typeof rec.localized_name === "string" ? rec.localized_name : undefined,
-      label: typeof rec.label === "string" ? rec.label : undefined,
+      name: typeof rec["name"] === "string" ? rec["name"] : "",
+      type: typeof rec["type"] === "string" ? rec["type"] : "*",
+      localized: typeof rec["localized_name"] === "string" ? rec["localized_name"] : undefined,
+      label: typeof rec["label"] === "string" ? rec["label"] : undefined,
       pos,
       linkIds: linkIdsRaw.map((n) => Number(n) || 0).filter((n) => n > 0),
     };
@@ -245,94 +245,103 @@ export function runtimeInnerId(key: string, hostId: string): string {
   return inner && !inner.includes(":") ? inner : "";
 }
 
-export function extractSubgraphAnnotations(
-  sub: RawSubgraphDef,
-  tplPositions: Record<string, [number, number]>,
-  hostId = "",
-): {
-  groups: Array<{
-    bounding: [number, number, number, number];
-    color: string;
-    id: string;
-    title: string;
-  }>;
-  notes: Array<{
-    color: string;
-    id: string;
-    pos: [number, number];
-    size: [number, number];
-    text: string;
-    title: string;
-  }>;
-  positions: Record<string, [number, number]>;
-} {
+export type AnnotationGroup = {
+  bounding: [number, number, number, number];
+  color: string;
+  id: string;
+  title: string;
+};
+
+export type AnnotationNote = {
+  color: string;
+  id: string;
+  pos: [number, number];
+  size: [number, number];
+  text: string;
+  title: string;
+};
+
+function annotationGroupFromRecord(rec: Record<string, unknown>, idx: number): AnnotationGroup {
+  const bounds: Array<unknown> =
+    Array.isArray(rec["bounding"]) && rec["bounding"].length >= 4 ? rec["bounding"] : [0, 0, 0, 0];
+  return {
+    id: toStringValue(rec["id"] ?? `g-${idx}`),
+    title: typeof rec["title"] === "string" ? rec["title"] : "",
+    bounding: [
+      Number(bounds[0]) || 0,
+      Number(bounds[1]) || 0,
+      Number(bounds[2]) || 0,
+      Number(bounds[3]) || 0,
+    ],
+    color: typeof rec["color"] === "string" ? rec["color"] : "#3b3b3b",
+  };
+}
+
+function collectAnnotationGroups(sub: RawSubgraphDef): Array<AnnotationGroup> {
   /* 内层的分组框。 */
-  const groups: Array<{
-    bounding: [number, number, number, number];
-    color: string;
-    id: string;
-    title: string;
-  }> = [];
-  if (Array.isArray(sub.groups)) {
-    sub.groups.forEach((g: unknown, idx: number) => {
-      const rec = asRecord(g);
-      if (!rec) {
-        return;
-      }
-
-      const bounds: Array<unknown> =
-        Array.isArray(rec.bounding) && rec.bounding.length >= 4 ? rec.bounding : [0, 0, 0, 0];
-
-      groups.push({
-        id: toStringValue(rec.id ?? `g-${idx}`),
-        title: typeof rec.title === "string" ? rec.title : "",
-        bounding: [
-          Number(bounds[0]) || 0,
-          Number(bounds[1]) || 0,
-          Number(bounds[2]) || 0,
-          Number(bounds[3]) || 0,
-        ],
-        color: typeof rec.color === "string" ? rec.color : "#3b3b3b",
-      });
-    });
+  const groups: Array<AnnotationGroup> = [];
+  if (!Array.isArray(sub.groups)) {
+    return groups;
   }
+  sub.groups.forEach((g: unknown, idx: number) => {
+    const rec = asRecord(g);
+    if (!rec) {
+      return;
+    }
+    groups.push(annotationGroupFromRecord(rec, idx));
+  });
+  return groups;
+}
 
+function annotationNotePos(n: RawNode): [number, number] {
+  const pos = Array.isArray(n.pos) && n.pos.length >= 2 ? n.pos : [0, 0];
+  return [Number(pos[0]) || 0, Number(pos[1]) || 0];
+}
+
+function annotationNoteSize(n: RawNode): [number, number] {
+  const size = Array.isArray(n.size) && n.size.length >= 2 ? n.size : [220, 120];
+  return [Number(size[0]) || 220, Number(size[1]) || 120];
+}
+
+function annotationNoteText(n: RawNode): string {
+  const wv = Array.isArray(n.widgets_values) ? n.widgets_values[0] : "";
+  return typeof wv === "string" ? wv : toStringValue(wv ?? "");
+}
+
+function collectAnnotationNotes(innerNodes: Array<RawNode>): Array<AnnotationNote> {
   /* 内层的便签注释。 */
-  const notes: Array<{
-    color: string;
-    id: string;
-    pos: [number, number];
-    size: [number, number];
-    text: string;
-    title: string;
-  }> = [];
-  const innerNodes: Array<RawNode> = Array.isArray(sub.nodes) ? sub.nodes : [];
+  const notes: Array<AnnotationNote> = [];
   for (const n of innerNodes) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!n || (n.type !== "Note" && n.type !== "MarkdownNote")) {
       continue;
     }
-    const pos = Array.isArray(n.pos) && n.pos.length >= 2 ? n.pos : [0, 0];
-    const size = Array.isArray(n.size) && n.size.length >= 2 ? n.size : [220, 120];
-    const wv = Array.isArray(n.widgets_values) ? n.widgets_values[0] : "";
-    const text = typeof wv === "string" ? wv : toStringValue(wv ?? "");
-    const title = typeof n.title === "string" ? n.title : "";
     notes.push({
       id: String(n.id),
-      title,
-      text,
-      pos: [Number(pos[0]) || 0, Number(pos[1]) || 0],
-      size: [Number(size[0]) || 220, Number(size[1]) || 120],
-      color: typeof n.color === "string" ? n.color : "#3a3a3a",
+      title: typeof n.title === "string" ? n.title : "",
+      text: annotationNoteText(n),
+      pos: annotationNotePos(n),
+      size: annotationNoteSize(n),
+      color: typeof n["color"] === "string" ? n["color"] : "#3a3a3a",
     });
   }
+  return notes;
+}
 
-  /* 位置：用户拖出来的覆盖值优先于原始坐标。
-   *  `host:inner` 与裸内部 id 两种键写法都会读 —— 见上面 `hostId` 的说明。 */
-  const innerNodeIdSet = new Set(
+function collectInnerNodeIdSet(innerNodes: Array<RawNode>): Set<string> {
+  return new Set(
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     innerNodes.filter((rn) => rn?.id !== null && rn?.id !== undefined).map((rn) => String(rn.id)),
   );
+}
+
+function collectDraggedPositions(
+  tplPositions: Record<string, [number, number]>,
+  innerNodeIdSet: Set<string>,
+  hostId: string,
+): Record<string, [number, number]> {
+  /* 位置：用户拖出来的覆盖值优先于原始坐标。
+   *  `host:inner` 与裸内部 id 两种键写法都会读 —— 见上面 `hostId` 的说明。 */
   const draggedByInnerId: Record<string, [number, number]> = {};
   for (const [key, pos] of Object.entries(tplPositions)) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
@@ -345,6 +354,13 @@ export function extractSubgraphAnnotations(
     }
     draggedByInnerId[innerId] = [Number(pos[0]) || 0, Number(pos[1]) || 0];
   }
+  return draggedByInnerId;
+}
+
+function collectAnnotationPositions(
+  innerNodes: Array<RawNode>,
+  draggedByInnerId: Record<string, [number, number]>,
+): Record<string, [number, number]> {
   const positions: Record<string, [number, number]> = {};
   for (const rn of innerNodes) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
@@ -364,6 +380,23 @@ export function extractSubgraphAnnotations(
       positions[id] = [Number(rn.pos[0]) || 0, Number(rn.pos[1]) || 0];
     }
   }
+  return positions;
+}
 
+export function extractSubgraphAnnotations(
+  sub: RawSubgraphDef,
+  tplPositions: Record<string, [number, number]>,
+  hostId = "",
+): {
+  groups: Array<AnnotationGroup>;
+  notes: Array<AnnotationNote>;
+  positions: Record<string, [number, number]>;
+} {
+  const innerNodes: Array<RawNode> = Array.isArray(sub.nodes) ? sub.nodes : [];
+  const groups = collectAnnotationGroups(sub);
+  const notes = collectAnnotationNotes(innerNodes);
+  const innerNodeIdSet = collectInnerNodeIdSet(innerNodes);
+  const draggedByInnerId = collectDraggedPositions(tplPositions, innerNodeIdSet, hostId);
+  const positions = collectAnnotationPositions(innerNodes, draggedByInnerId);
   return { groups, notes, positions };
 }

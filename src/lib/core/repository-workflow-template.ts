@@ -3,7 +3,6 @@
  * @module core/repository-workflow-template — WorkflowTemplate 业务仓储（Drizzle 版）
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import {
   parseOptionalJsonColumn,
@@ -16,7 +15,6 @@ import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, desc, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";
-
 /**
  * 「RAW 原件有没有内容」的物化判据 —— 与 `hasRawContent`
  * （`~/lib/comfyui/execution-shape`）同一口径：rawJson.nodes 是**非空数组**。
@@ -27,10 +25,9 @@ function listHasRaw(rawJson: unknown): boolean {
   if (!isPlainRecord(rawJson)) {
     return false;
   }
-  const nodes = rawJson.nodes;
+  const nodes = rawJson["nodes"];
   return Array.isArray(nodes) && nodes.length > 0;
 }
-
 /** 列表页需要的列：**大 JSON 列（rawJson / positions）都不再下发**（#4557）。
  *
  *  `positions` 一直没下发；`rawJson` 原本以「可执行性判据与紧凑预览都以它为
@@ -45,19 +42,20 @@ const LIST_ROW_COLUMNS = {
   taskType: workflowTemplate.taskType,
   modes: workflowTemplate.modes,
   defaultMode: workflowTemplate.defaultMode,
+  promptDialect: workflowTemplate.promptDialect,
   origin: workflowTemplate.origin,
   /* #5676：启用态随行下发，供详情头开关与列表停用徽标使用；「能否选用」的
    *  默认过滤在 workflow.list 的 where 里，不在这里（管理页要能看全量）。 */
   enabled: workflowTemplate.enabled,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
+  noteTranslations: workflowTemplate.noteTranslations,
   hasRaw: workflowTemplate.hasRaw,
   sourcePath: workflowTemplate.sourcePath,
   sourceChecksum: workflowTemplate.sourceChecksum,
   sourceMtime: workflowTemplate.sourceMtime,
   createdAt: workflowTemplate.createdAt,
 } as const;
-
 /** 详情加载时用来判断「磁盘上有没有新版本」的最小列集：只要这三列。 */
 /* SAFETY: 类型断言已复核 */
 const SOURCE_META_COLUMNS = {
@@ -85,6 +83,7 @@ export type BuiltinWorkflowSeedInput = {
   id: string;
   modes: Array<string>;
   name: string;
+  noteTranslations?: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -221,7 +220,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
    *  收窄、在行为层只影响读了多少 —— 见 `repository.test.ts` 的断言。 */
   async listForUser(
     userId: string,
-    opts: { orderBy?: Array<SQL>; where?: SQL } = {},
+    opts: { orderBy?: Array<SQL>; where?: SQL | undefined } = {},
   ): Promise<Array<WorkflowTemplateListRow>> {
     await db
       .update(workflowTemplate)
@@ -250,24 +249,42 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   ): Promise<WorkflowTemplate> {
     const checked: Partial<WorkflowTemplate> = { ...patch };
     if (patch.rawJson !== undefined) {
-      checked.rawJson = parseOptionalJsonColumn("workflowTemplate.rawJson", patch.rawJson, id);
+      const rawJson = parseOptionalJsonColumn("workflowTemplate.rawJson", patch.rawJson, id);
+      if (rawJson !== undefined) {
+        checked.rawJson = rawJson;
+      }
     }
     if (patch.paramMap !== undefined) {
-      checked.paramMap = parseOptionalJsonColumn("workflowTemplate.paramMap", patch.paramMap, id);
+      const paramMap = parseOptionalJsonColumn("workflowTemplate.paramMap", patch.paramMap, id);
+      if (paramMap !== undefined) {
+        checked.paramMap = paramMap;
+      }
     }
     if (patch.workflowIO !== undefined) {
-      checked.workflowIO = parseOptionalJsonColumn(
+      const workflowIO = parseOptionalJsonColumn(
         "workflowTemplate.workflowIO",
         patch.workflowIO,
         id,
       );
+      if (workflowIO !== undefined) {
+        checked.workflowIO = workflowIO;
+      }
     }
     if (patch.positions !== undefined) {
-      checked.positions = parseOptionalJsonColumn(
-        "workflowTemplate.positions",
-        patch.positions,
+      const positions = parseOptionalJsonColumn("workflowTemplate.positions", patch.positions, id);
+      if (positions !== undefined) {
+        checked.positions = positions;
+      }
+    }
+    if (patch.noteTranslations !== undefined) {
+      const noteTranslations = parseOptionalJsonColumn(
+        "workflowTemplate.noteTranslations",
+        patch.noteTranslations,
         id,
       );
+      if (noteTranslations !== undefined) {
+        checked.noteTranslations = noteTranslations;
+      }
     }
     const merged: Partial<WorkflowTemplate> =
       checked.rawJson === undefined ? checked : { ...checked, hasRaw: listHasRaw(checked.rawJson) };
@@ -275,14 +292,17 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   }
 
   async createImported(input: {
-    defaultMode?: string | null;
+    defaultMode?: string | null | undefined;
     enabled?: boolean;
-    modes?: Array<string>;
+    modes?: Array<string> | undefined;
     name: string;
+    /** 说明页签译文（随工作流共享）。 */
+    noteTranslations?: unknown;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
     origin?: "official" | "cloud";
     paramMap?: unknown;
     positions?: unknown;
+    promptDialect?: string | null;
     rawJson?: unknown;
     sourceChecksum?: string | null;
     sourceMtime?: number | null;
@@ -314,6 +334,11 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
           input.workflowIO,
           input.userId,
         ),
+        noteTranslations: parseOptionalJsonColumn(
+          "workflowTemplate.noteTranslations",
+          input.noteTranslations,
+          input.userId,
+        ),
         rawJson,
         hasRaw: listHasRaw(rawJson),
         positions: parseOptionalJsonColumn(
@@ -329,6 +354,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,
+        promptDialect: input.promptDialect ?? undefined,
       })
       .returning();
     return firstRowRequired(rows, "工作流模板插入");
@@ -382,6 +408,11 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
             rawJson: parseOptionalJsonColumn("workflowTemplate.rawJson", s.rawJson, s.id),
             paramMap: parseOptionalJsonColumn("workflowTemplate.paramMap", paramMap, s.id),
             workflowIO: parseOptionalJsonColumn("workflowTemplate.workflowIO", s.workflowIO, s.id),
+            noteTranslations: parseOptionalJsonColumn(
+              "workflowTemplate.noteTranslations",
+              s.noteTranslations,
+              s.id,
+            ),
             positions: parseOptionalJsonColumn("workflowTemplate.positions", s.positions, s.id),
             hasRaw: s.hasRaw,
           };

@@ -3,7 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
+import { advancePipelineStage } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -22,13 +22,10 @@ import {
   type RunStartInput,
 } from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async/async-action";
-import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
+import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
 import {
-  buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
-  mergeCharacterDrafts,
-  parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
 import {
@@ -44,11 +41,12 @@ import * as repo from "./repository";
 import {
   buildScriptMessages,
   load,
-  rebuildCharacterPrompts,
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
+import { extractCharactersImpl } from "./orchestrator-characters";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
@@ -287,149 +285,89 @@ export const deleteSession = (id: string) => repo.deleteSession(id);
 
 export { setMeta } from "./orchestrator-visual-bible";
 
-async function setIdeaImpl(id: string, idea: string) {
+async function setIdeaImpl(id: string, idea: string, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   state.idea = idea;
-  await repo.updateState(id, state, baseline);
-  return { idea: state.idea };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { idea: state.idea });
 }
 
-export async function setIdea(id: string, idea: string) {
-  return sessionMutationMutex.run(id, () => setIdeaImpl(id, idea));
+export async function setIdea(id: string, idea: string, options?: WriteOptions) {
+  return sessionMutationMutex.run(id, () => setIdeaImpl(id, idea, options));
 }
 
 // ── 阶段 1：脚本 ───────────────────────────────────────────────
 
-async function generateScriptImpl(id: string, force = false) {
+// oxfmt-ignore
+async function generateScriptImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
-  if (!state.idea.trim()) {
-    throw new Error("请先设置 idea（灵感 / 梗概）再生成脚本");
-  }
-  /* 幂等闸：已有剧本时，重试 / 二次指令不再重跑 LLM（重复
-   * token 消耗 + 整幅覆盖）；显式 force 才重新生成。 */
-  if (
-    !force &&
-    state.meta.scriptMarkdown !== undefined &&
-    state.meta.scriptMarkdown.trim() !== ""
-  ) {
-    return {
-      script: state.meta.scriptMarkdown,
-      sceneCount: state.scenes.length,
-      scenes: state.scenes,
-      skipped: true,
-    };
+  if (!force && state.meta.scriptMarkdown !== undefined && state.meta.scriptMarkdown.trim() !== "") {
+    return withWriteOutcome(state, { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true });
   }
   const cfg = await getWorkshopLLMConfig();
   const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
-  const scenes = parseIdeaToScenes(script, {
-    title: state.meta.title,
-    type: state.meta.type,
-    tone: state.meta.tone,
-    logline: state.meta.logline,
-  });
+  const parsed = parseIdeaToScenesDetailed(script, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
   state.meta = { ...state.meta, scriptMarkdown: script };
-  state.scenes = scenes;
+  state.scenes = parsed.scenes;
   state.stage = advancePipelineStage(state.stage, "script");
-  await repo.updateState(id, state, baseline);
-  return { script, sceneCount: scenes.length, scenes };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings });
+}
+// oxfmt-ignore
+export async function generateScript(id: string, force = false, options?: WriteOptions) {
+  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () => sessionMutationMutex.run(id, () => generateScriptImpl(id, force, options)));
 }
 
-export async function generateScript(id: string, force = false) {
-  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () =>
-    sessionMutationMutex.run(id, () => generateScriptImpl(id, force)),
-  );
-}
-
-async function setScriptImpl(id: string, markdown: string, parse = true) {
+// oxfmt-ignore
+async function setScriptImpl(id: string, markdown: string, parse = true, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   state.meta = { ...state.meta, scriptMarkdown: markdown };
+  let parseWarnings: Array<string> = [];
   if (parse) {
-    state.scenes = parseIdeaToScenes(markdown, {
-      title: state.meta.title,
-      type: state.meta.type,
-      tone: state.meta.tone,
-      logline: state.meta.logline,
-    });
+    const parsed = parseIdeaToScenesDetailed(markdown, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
+    state.scenes = parsed.scenes;
+    parseWarnings = parsed.parseWarnings;
   }
   state.stage = advancePipelineStage(state.stage, "script");
-  await repo.updateState(id, state, baseline);
-  return {
-    scriptLength: markdown.length,
-    sceneCount: state.scenes.length,
-    scenes: state.scenes,
-  };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { scriptLength: markdown.length, sceneCount: state.scenes.length, scenes: state.scenes, ...(parseWarnings.length > 0 ? { parseWarnings } : {}) });
 }
-
-export async function setScript(id: string, markdown: string, parse = true) {
-  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
+export async function setScript(
+  id: string,
+  markdown: string,
+  parse = true,
+  options?: WriteOptions,
+) {
+  return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse, options));
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
-
-async function extractCharactersImpl(id: string, force = false) {
-  const { state, baseline } = await load(id);
-  if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
-    throw new Error("请先生成 / 设置脚本再提取角色");
-  }
-  /* 幂等闸：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
-   * 按 name 幂等，但外部调用是重复消耗）；显式 force 才重跑。 */
-  if (!force && state.characters.length > 0) {
-    return {
-      added: 0,
-      skipped: state.characters.length,
-      total: state.characters.length,
-      characters: state.characters,
-    };
-  }
-  const { items: drafts, notice } = await runWorkshopScriptBatches({
-    script: state.meta.scriptMarkdown,
-    buildMessages: (batch) =>
-      buildExtractCharactersMessages(batch.text, {
-        partLabel: batch.label,
-        previousSummary: batch.previousSummary,
-        projectType: state.meta.type,
-      }),
-    parse: parseExtractedCharacters,
-  });
-  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
-  state.characters = list;
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list, notice };
-}
-
-export async function extractCharacters(id: string, force = false) {
+export async function extractCharacters(id: string, force = false, options?: WriteOptions) {
   return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
-    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
+    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force, options)),
   );
-}
-
-async function setCharactersImpl(id: string, characters: Array<Character>) {
-  const { state, baseline } = await load(id);
-  state.characters = rebuildCharacterPrompts(characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "character");
-  await repo.updateState(id, state, baseline);
-  return state.characters;
-}
-
-export async function setCharacters(id: string, characters: Array<Character>) {
-  return sessionMutationMutex.run(id, () => setCharactersImpl(id, characters));
 }
 
 // ── 阶段 3：分镜 ───────────────────────────────────────────────
 
-async function buildStoryboardImpl(id: string, force = false) {
+async function buildStoryboardImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
     throw new Error("请先生成 / 设置脚本再拆分分镜");
   }
   /* 幂等闸：已有分镜时重复调用不再重跑 LLM；显式 force 才重拆。 */
   if (!force && state.shots.length > 0) {
-    return { shotCount: state.shots.length, shots: state.shots, skipped: true };
+    return withWriteOutcome(state, {
+      shotCount: state.shots.length,
+      shots: state.shots,
+      skipped: true,
+    });
   }
   const names = state.characters.map((c) => c.name);
   const { items: entries, notice } = await runWorkshopScriptBatches({
+    context: { projectId: state.projectId ?? undefined, sessionId: id },
     script: state.meta.scriptMarkdown,
+    stage: "storyboard",
     buildMessages: (batch) =>
       buildExtractShotsMessages(batch.text, names, {
         partLabel: batch.label,
@@ -447,26 +385,14 @@ async function buildStoryboardImpl(id: string, force = false) {
   );
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return { shotCount: shots.length, shots, notice };
+  await persistState(id, state, baseline, options);
+  return withWriteOutcome(state, { shotCount: shots.length, shots, notice });
 }
 
-export async function buildStoryboard(id: string, force = false) {
+export async function buildStoryboard(id: string, force = false, options?: WriteOptions) {
   return withLiveActivity(id, { kind: "plan_storyboard", label: "正在规划分镜" }, () =>
-    sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force)),
+    sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force, options)),
   );
-}
-
-async function setStoryboardImpl(id: string, shots: Array<Shot>) {
-  const { state, baseline } = await load(id);
-  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters, state.meta);
-  state.stage = advancePipelineStage(state.stage, "storyboard");
-  await repo.updateState(id, state, baseline);
-  return state.shots;
-}
-
-export async function setStoryboard(id: string, shots: Array<Shot>) {
-  return sessionMutationMutex.run(id, () => setStoryboardImpl(id, shots));
 }
 
 export type { WorkshopSessionState };
@@ -476,3 +402,5 @@ export type { WorkshopSessionState };
 export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
+export * from "./orchestrator-write";
+export { getWorkshopActivity } from "./activity";

@@ -148,7 +148,17 @@ export const FieldImageButton = ({
           上传
         </Button>
       </Hint>
-      <FilePicker {...picker.inputProps} />
+      <FilePicker
+        {...(picker.inputProps.accept === undefined ? {} : { accept: picker.inputProps.accept })}
+        {...(picker.inputProps.inputProps === undefined
+          ? {}
+          : { inputProps: picker.inputProps.inputProps })}
+        {...(picker.inputProps.multiple === undefined
+          ? {}
+          : { multiple: picker.inputProps.multiple })}
+        handleRef={picker.inputProps.handleRef}
+        onPick={picker.inputProps.onPick}
+      />
     </>
   );
 };

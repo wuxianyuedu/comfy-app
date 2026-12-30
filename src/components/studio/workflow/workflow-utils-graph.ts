@@ -202,8 +202,11 @@ export function buildEdges(
 export function buildInputSources(
   inputs: Record<string, unknown> | undefined,
   nodesById: Record<string, ComfyGraphNode>,
-): Record<string, { classType?: string; id: string; slot: number; title: string }> {
-  const out: Record<string, { classType?: string; id: string; slot: number; title: string }> = {};
+): Record<string, { classType?: string | undefined; id: string; slot: number; title: string }> {
+  const out: Record<
+    string,
+    { classType?: string | undefined; id: string; slot: number; title: string }
+  > = {};
   if (!inputs) {
     return out;
   }
@@ -220,6 +223,32 @@ export function buildInputSources(
     };
   }
   return out;
+}
+
+type GraphLink = { slot: number; sourceId: string };
+
+function graphLinkOf(value: unknown): GraphLink | null {
+  if (!Array.isArray(value) || value.length < 1 || typeof value[0] !== "string") {
+    return null;
+  }
+  return { slot: Number(value[1] ?? 0), sourceId: value[0] };
+}
+
+function resolveConnectedOutputName(
+  node: ComfyGraphNode,
+  srcId: string,
+  slot: number,
+  outSlotNameById: Record<string, Array<string>> | undefined,
+  rawMetaById: Record<string, { outputs: Array<RawOutputMeta> }>,
+): string | null {
+  const slotNames = outSlotNameById?.[srcId];
+  if (slotNames && slot < slotNames.length) {
+    return slotNames[slot] ?? null;
+  }
+  const staticOuts = Object.keys(inferOutputTypeAll(node.class_type));
+  const rawOuts = rawMetaById[srcId]?.outputs ?? [];
+  /* `at()` 越界即 `undefined`，与上面的 `slot < length` 是同一判据。 */
+  return staticOuts.at(slot) ?? rawOuts.at(slot)?.name ?? null;
 }
 
 /* 扫一遍工作流图，为每个源节点算出「至少有一条下游边」的输出**名字**集合。WorkflowNode 与 WorkflowSubgraphNode 都靠它决定每行输出要不要渲染 source Handle ——「没有线就没有圆点」；输出名的解析方式与 buildWfNode / buildSubgraphNode 的输出清单一致，`connectedOutputs.has(name)` 才对得上行键。
@@ -240,35 +269,85 @@ export function buildConnectedOutputs(
 ): Record<string, Set<string>> {
   const map: Record<string, Set<string>> = {};
   for (const raw of Object.values(detail.graph)) {
-    const inp = asRecord(asRecord(raw)?.inputs) ?? {};
+    const inp = asRecord(asRecord(raw)?.["inputs"]) ?? {};
     for (const value of Object.values(inp)) {
-      if (!Array.isArray(value) || value.length < 1 || typeof value[0] !== "string") {
+      const link = graphLinkOf(value);
+      if (link === null) {
         continue;
       }
-      const srcId = value[0];
-      const slot = Number(value[1] ?? 0);
-      const node = nodesById[srcId];
+      const node = nodesById[link.sourceId];
       if (!node) {
         continue;
       }
-      const slotNames = outSlotNameById?.[srcId];
-      const staticOuts = Object.keys(inferOutputTypeAll(node.class_type));
-      const rawOuts = rawMetaById[srcId]?.outputs ?? [];
-      let name: string | null;
-      if (slotNames && slot < slotNames.length) {
-        name = slotNames[slot] ?? null;
-      } else {
-        /* `at()` 越界即 `undefined`，与上面的 `slot < length` 是同一判据。 */
-        name = staticOuts.at(slot) ?? rawOuts.at(slot)?.name ?? null;
-      }
+      const name = resolveConnectedOutputName(
+        node,
+        link.sourceId,
+        link.slot,
+        outSlotNameById,
+        rawMetaById,
+      );
       if (name === null || name === "") {
         continue;
       }
-      map[srcId] ??= new Set();
-      map[srcId].add(name);
+      const bucket = map[link.sourceId] ?? new Set<string>();
+      bucket.add(name);
+      map[link.sourceId] = bucket;
     }
   }
   return map;
+}
+
+function inferConsumerOutputNames(
+  detail: WorkflowDetail,
+  nodeId: string,
+): Record<number, Array<string>> {
+  const bySlot: Record<number, Array<string>> = {};
+  for (const consumerRaw of Object.values(detail.graph)) {
+    const inp = asRecord(asRecord(consumerRaw)?.["inputs"]) ?? {};
+    for (const [inputKey, value] of Object.entries(inp)) {
+      const link = graphLinkOf(value);
+      if (link === null || link.sourceId !== nodeId) {
+        continue;
+      }
+      const stripped = inputKey.replaceAll(/_\d+$/g, "");
+      const bucket = bySlot[link.slot] ?? [];
+      if (!bucket.includes(stripped)) {
+        bucket.push(stripped);
+      }
+      bySlot[link.slot] = bucket;
+    }
+  }
+  return bySlot;
+}
+
+function slotNamesFromConsumers(bySlot: Record<number, Array<string>>): Array<string> {
+  const slotCount = Math.max(1, ...Object.keys(bySlot).map(Number), 0);
+  const slotNames: Array<string> = [];
+  for (let i = 0; i <= slotCount; i++) {
+    const candidates = bySlot[i] ?? [];
+    slotNames.push(candidates[0] ?? `out${i + 1}`);
+  }
+  return slotNames;
+}
+
+function sourceOutNamesForNode(
+  detail: WorkflowDetail,
+  nodeId: string,
+  node: ComfyGraphNode,
+  rawMetaById: Record<string, { outputs: Array<RawOutputMeta> }>,
+): Array<string> | null {
+  const staticNames = Object.keys(inferOutputTypeAll(node.class_type));
+  if (staticNames.length > 0) {
+    return staticNames;
+  }
+  const rawNames = (rawMetaById[nodeId]?.outputs ?? []).map((output) => output.name);
+  if (rawNames.length > 0) {
+    return rawNames;
+  }
+
+  // 静态 + raw 都没有，从消费者（下游节点）的输入键反推
+  const slotNames = slotNamesFromConsumers(inferConsumerOutputNames(detail, nodeId));
+  return slotNames.length > 0 ? slotNames : null;
 }
 
 /* 为每个源节点推导「挂在它 source Handle 上的按槽位输出名」，哪怕该节点既不在静态 `inferOutputTypeAll` 表里、原始 JSON 里也没有 `outputs[]`。逐节点取值链：① 静态 `inferOutputTypeAll` 表（KSampler → LATENT 等）；② 导入 JSON 的原始 `outputs[]`。
@@ -287,44 +366,9 @@ export function inferSourceOutNames(
 ): Record<string, Array<string>> {
   const out: Record<string, Array<string>> = {};
   for (const [nodeId, node] of Object.entries(nodesById)) {
-    const staticNames = Object.keys(inferOutputTypeAll(node.class_type));
-    if (staticNames.length > 0) {
-      out[nodeId] = staticNames;
-      continue;
-    }
-    const rawNames = (rawMetaById[nodeId]?.outputs ?? []).map((output) => output.name);
-    if (rawNames.length > 0) {
-      out[nodeId] = rawNames;
-      continue;
-    }
-
-    // 静态 + raw 都没有，从消费者（下游节点）的输入键反推
-    const bySlot: Record<number, Array<string>> = {};
-    for (const consumerRaw of Object.values(detail.graph)) {
-      const inp = asRecord(asRecord(consumerRaw)?.inputs) ?? {};
-      for (const [inputKey, value] of Object.entries(inp)) {
-        if (!Array.isArray(value) || value.length < 1 || typeof value[0] !== "string") {
-          continue;
-        }
-        if (value[0] !== nodeId) {
-          continue;
-        }
-        const slot = Number(value[1] ?? 0);
-        const stripped = inputKey.replaceAll(/_\d+$/g, "");
-        bySlot[slot] ??= [];
-        if (!bySlot[slot].includes(stripped)) {
-          bySlot[slot].push(stripped);
-        }
-      }
-    }
-    const slotCount = Math.max(1, ...Object.keys(bySlot).map(Number), 0);
-    const slotNames: Array<string> = [];
-    for (let i = 0; i <= slotCount; i++) {
-      const candidates = bySlot[i] ?? [];
-      slotNames.push(candidates[0] ?? `out${i + 1}`);
-    }
-    if (slotNames.length > 0) {
-      out[nodeId] = slotNames;
+    const names = sourceOutNamesForNode(detail, nodeId, node, rawMetaById);
+    if (names !== null) {
+      out[nodeId] = names;
     }
   }
   return out;

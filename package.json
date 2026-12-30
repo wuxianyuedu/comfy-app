@@ -16,6 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:backfill-entities": "tsx scripts/db/backfill-production-entities.ts",
     "db:backup": "node scripts/db/db-backup.mjs",
+    "db:cas-gc": "node scripts/db/cas-gc.mjs",
     "db:migrate": "node scripts/db/db-migrate.mjs",
     "db:push": "node scripts/db/db-push.mjs",
     "env:init": "node scripts/devtools/env-init.mjs",
@@ -156,7 +157,7 @@
     "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
-    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code"
+    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

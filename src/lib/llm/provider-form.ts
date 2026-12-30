@@ -10,7 +10,6 @@
  *
  * @module lib/llm/provider-form
  */
-
 import { isHttpUrl } from "~/lib/url-scheme";
 import {
   inferModelDefaults,
@@ -28,9 +27,7 @@ import {
 } from "./provider-types";
 import { inferOutputTypesFromName, REMOTE_MODEL_KINDS, type RemoteModelKind } from "./types";
 import { EXTRA_BODY_TEXT_MAX, isExtraBodyJsonObject } from "./extra-body";
-
 /* ── 供应商 ─────────────────────────────────────────────────────── */
-
 /** 供应商表单的受控值（`apiKey` 是本次输入的新值，不回填明文）。
  *  接口格式自 #3517 起是**模型级**配置，供应商这一层不再持有它。 */
 export type ProviderFormValues = {

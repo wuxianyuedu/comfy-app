@@ -21,6 +21,8 @@ export type AssetLibrarySidebarProps = {
   onClearSelection: () => void;
   onCreateFolder: (parentPath: string | null) => void;
   onDeleteFolder: (node: FolderNode) => void;
+  /** 拖拽移动完成后只移除成功移动的 id（失败项留在选择集里，）。 */
+  onRemoveFromSelection?: ((ids: ReadonlyArray<string>) => void) | undefined;
   onRenameFolder: (path: string, name: string) => void;
 };
 
@@ -31,6 +33,7 @@ export const AssetLibrarySidebar = ({
   onClearSelection,
   onCreateFolder,
   onDeleteFolder,
+  onRemoveFromSelection,
   onRenameFolder,
 }: AssetLibrarySidebarProps) => {
   return (
@@ -60,10 +63,14 @@ export const AssetLibrarySidebar = ({
           onCreateFolder={onCreateFolder}
           onDeleteFolder={onDeleteFolder}
           onDropAssets={(ids, path) => {
-            void folders.moveAssets(ids, path).then((ok) => {
-              if (ok) {
-                onClearSelection();
+            void folders.moveAssets(ids, path).then((result) => {
+              if (onRemoveFromSelection === undefined) {
+                if (result.moved.length > 0) {
+                  onClearSelection();
+                }
+                return;
               }
+              onRemoveFromSelection(result.moved);
             });
           }}
           onRenameFolder={onRenameFolder}

@@ -50,6 +50,89 @@ function statusOf(session: CompareSession | undefined): string {
   return session.result === null ? "待生成" : "成功";
 }
 
+function compareRunMetaText(run: ModelTestRun | undefined): string {
+  if (run === undefined) {
+    return EMPTY_PLACEHOLDER;
+  }
+  const usageText = formatUsageSummary(run.usage);
+  const cost = estimateModelCost(run.usage, readModelTestPrice());
+  return `${String(run.durationMs)} ms${usageText === null ? "" : ` · ${usageText}`}${
+    cost === null ? "" : ` · ${formatCost(cost)}`
+  }`;
+}
+
+const CompareResultCard = ({
+  candidateLabel,
+  latestRun,
+  onCancel,
+  session,
+  sessionKey,
+}: {
+  candidateLabel: string;
+  latestRun: ModelTestRun | undefined;
+  onCancel: (sessionKey: string) => void;
+  session: CompareSession | undefined;
+  sessionKey: string;
+}) => {
+  const status = statusOf(session);
+  return (
+    <div className="border-border bg-surface-1 flex min-w-0 flex-col gap-2 rounded-lg border p-3">
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold">{candidateLabel}</span>
+        <span className="text-ink-muted text-2xs ml-auto">
+          {session?.generating === true ? "进行中" : compareRunMetaText(latestRun)}
+        </span>
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-2xs font-semibold",
+            status === "成功" && "bg-success/10 text-success-strong",
+            status === "失败" && "bg-destructive/10 text-destructive",
+            status === "生成中" && "bg-warning/10 text-warning-strong",
+            status === "待生成" && "bg-subtle text-ink-muted",
+          )}
+        >
+          {status}
+        </span>
+        {session?.generating === true && (
+          <Button
+            aria-label={`取消 ${candidateLabel}`}
+            className="min-w-6"
+            onClick={() => {
+              onCancel(sessionKey);
+            }}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
+            <X className="size-4" data-icon="inline-start" />
+          </Button>
+        )}
+      </div>
+      {session?.error !== null && session !== undefined && (
+        <p className="text-destructive text-2xs leading-relaxed">
+          {clampText(session.error, { maxLength: 200 })}
+        </p>
+      )}
+      {session?.result !== undefined && session.result !== null && (
+        <div className="bg-canvas-deep flex min-h-24 items-center justify-center overflow-hidden rounded-md">
+          {session.result.kind === "chat" ? (
+            <p className="text-2xs max-h-40 overflow-y-auto p-2 leading-relaxed break-words whitespace-pre-wrap">
+              {session.result.text}
+            </p>
+          ) : (
+            <MediaThumbnail
+              alt={candidateLabel}
+              as={session.result.kind}
+              className="max-h-40 w-full object-contain"
+              src={session.result.url}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const ModelTestComparePanel = ({
   candidates,
   kind,
@@ -71,19 +154,34 @@ export const ModelTestComparePanel = ({
   sessions: Record<string, CompareSession>;
 }) => {
   const [enabled, setEnabled] = useState(false);
-  const [selected, setSelected] = useState<Array<string>>([]);
-  const [started, setStarted] = useState(false);
+  const contextKey = `${kind}::${mode}`;
+  const [selectionState, setSelectionState] = useState<{
+    context: string;
+    values: Array<string>;
+  }>({ context: contextKey, values: [] });
+  const [startedState, setStartedState] = useState<{ context: string; value: boolean }>({
+    context: contextKey,
+    value: false,
+  });
+  const selected = selectionState.context === contextKey ? selectionState.values : [];
+  const started = startedState.context === contextKey ? startedState.value : false;
+  const activeSelected = selected.filter((value) =>
+    candidates.some((candidate) => candidate.value === value),
+  );
 
   const toggle = (value: string) => {
-    setSelected((previous) =>
-      previous.includes(value)
-        ? previous.filter((item) => item !== value)
-        : previous.length >= MAX_COMPARE
-          ? previous
-          : [...previous, value],
-    );
+    setSelectionState((previous) => {
+      const current = previous.context === contextKey ? previous.values : [];
+      const next = current.includes(value)
+        ? current.filter((item) => item !== value)
+        : current.length >= MAX_COMPARE
+          ? current
+          : [...current, value];
+      return { context: contextKey, values: next };
+    });
+    setStartedState({ context: contextKey, value: false });
   };
-  const sessionKeys = selected.map((value) => modelTestSessionKey(kind, mode, value));
+  const sessionKeys = activeSelected.map((value) => modelTestSessionKey(kind, mode, value));
 
   return (
     <section
@@ -109,14 +207,16 @@ export const ModelTestComparePanel = ({
           </p>
           <div className="flex flex-wrap gap-2">
             {candidates.map((candidate) => {
-              const checked = selected.includes(candidate.value);
+              const checked = activeSelected.includes(candidate.value);
               return (
                 <SelectChip
                   className={cn(
                     "text-2xs",
-                    !checked && selected.length >= MAX_COMPARE && "cursor-not-allowed opacity-50",
+                    !checked &&
+                      activeSelected.length >= MAX_COMPARE &&
+                      "cursor-not-allowed opacity-50",
                   )}
-                  disabled={!checked && selected.length >= MAX_COMPARE}
+                  disabled={!checked && activeSelected.length >= MAX_COMPARE}
                   key={candidate.value}
                   onClick={() => {
                     toggle(candidate.value);
@@ -131,9 +231,12 @@ export const ModelTestComparePanel = ({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              disabled={selected.length < 2}
+              disabled={activeSelected.length < 2}
               onClick={() => {
-                setStarted(true);
+                if (activeSelected.length < 2) {
+                  return;
+                }
+                setStartedState({ context: contextKey, value: true });
                 onRun(sessionKeys);
               }}
               size="sm"
@@ -141,89 +244,29 @@ export const ModelTestComparePanel = ({
               variant="outline"
             >
               <Play className="size-4" data-icon="inline-start" />
-              并行（会计费）{String(selected.length)} 个模型
+              并行（会计费）{String(activeSelected.length)} 个模型
             </Button>
-            {selected.length < 2 && <span className="text-ink-muted text-2xs">至少选 2 个</span>}
+            {activeSelected.length < 2 && (
+              <span className="text-ink-muted text-2xs">至少选 2 个</span>
+            )}
           </div>
         </>
       )}
-      {enabled && started && selected.length >= 2 && (
+      {enabled && started && activeSelected.length >= 2 && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {selected.map((value) => {
+          {activeSelected.map((value) => {
             const sessionKey = modelTestSessionKey(kind, mode, value);
-            const session = sessions[sessionKey];
-            const latestRun = runs.find((run) => run.sessionKey === sessionKey);
-            const label = candidates.find((candidate) => candidate.value === value)?.label ?? value;
             return (
-              <div
-                className="border-border bg-surface-1 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
+              <CompareResultCard
+                candidateLabel={
+                  candidates.find((candidate) => candidate.value === value)?.label ?? value
+                }
                 key={sessionKey}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold">{label}</span>
-                  <span className="text-ink-muted text-2xs ml-auto">
-                    {session?.generating === true
-                      ? "进行中"
-                      : latestRun === undefined
-                        ? EMPTY_PLACEHOLDER
-                        : `${String(latestRun.durationMs)} ms${
-                            formatUsageSummary(latestRun.usage) === null
-                              ? ""
-                              : ` · ${formatUsageSummary(latestRun.usage) ?? ""}`
-                          }${
-                            estimateModelCost(latestRun.usage, readModelTestPrice()) === null
-                              ? ""
-                              : ` · ${formatCost(estimateModelCost(latestRun.usage, readModelTestPrice()) ?? 0)}`
-                          }`}
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-2xs font-semibold",
-                      statusOf(session) === "成功" && "bg-success/10 text-success-strong",
-                      statusOf(session) === "失败" && "bg-destructive/10 text-destructive",
-                      statusOf(session) === "生成中" && "bg-warning/10 text-warning-strong",
-                      statusOf(session) === "待生成" && "bg-subtle text-ink-muted",
-                    )}
-                  >
-                    {statusOf(session)}
-                  </span>
-                  {session?.generating === true && (
-                    <Button
-                      aria-label={`取消 ${label}`}
-                      className="min-w-6"
-                      onClick={() => {
-                        onCancel(sessionKey);
-                      }}
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <X className="size-4" data-icon="inline-start" />
-                    </Button>
-                  )}
-                </div>
-                {session?.error !== null && session !== undefined && (
-                  <p className="text-destructive text-2xs leading-relaxed">
-                    {clampText(session.error, { maxLength: 200 })}
-                  </p>
-                )}
-                {session?.result !== undefined && session.result !== null && (
-                  <div className="bg-canvas-deep flex min-h-24 items-center justify-center overflow-hidden rounded-md">
-                    {session.result.kind === "chat" ? (
-                      <p className="text-2xs max-h-40 overflow-y-auto p-2 leading-relaxed break-words whitespace-pre-wrap">
-                        {session.result.text}
-                      </p>
-                    ) : (
-                      <MediaThumbnail
-                        alt={label}
-                        as={session.result.kind}
-                        className="max-h-40 w-full object-contain"
-                        src={session.result.url}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
+                latestRun={runs.find((run) => run.sessionKey === sessionKey)}
+                onCancel={onCancel}
+                session={sessions[sessionKey]}
+                sessionKey={sessionKey}
+              />
             );
           })}
         </div>

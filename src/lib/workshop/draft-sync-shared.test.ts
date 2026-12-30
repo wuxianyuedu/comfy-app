@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { characterInputSchema, shotInputSchema } from "./types";
+import { characterInputSchema, shotInputSchema } from "./write-input";
 import { describeDraftDifference, type WorkshopDraftDto } from "./draft-sync-shared";
 
 /* 变更差异摘要（ISSUE #5530）：本机 ↔ 服务端草稿的可读对比。 */

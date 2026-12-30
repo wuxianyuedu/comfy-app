@@ -46,7 +46,7 @@ export function extractViolation(payload: unknown): Record<string, unknown> | nu
       if (!isPlainRecord(item)) {
         continue;
       }
-      const body = item.body;
+      const body = item["body"];
       if (isPlainRecord(body)) {
         return body;
       }

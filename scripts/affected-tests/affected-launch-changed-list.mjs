@@ -51,7 +51,7 @@ const HERE = import.meta.dirname;
  * @returns {string[]}
  */
 export function changedFromEnv() {
-  return (process.env.COMFY_AFFECTED_CHANGED ?? "")
+  return (process.env["COMFY_AFFECTED_CHANGED"] ?? "")
     .split(/[\n\r]+/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -104,7 +104,7 @@ export function spawnAffected(extra, changed) {
  *
  * 条数也要一起念出来（对账用：送过去的条数与改动面条数必须对得上，不许静默截断）。
  *
- * @param {{status?: number|null, error?: {code?: string, message?: string}|null, changedCount?: number}} input
+ * @param {{status?: number|null|undefined, error?: {code?: string|undefined, message?: string|undefined}|null|undefined, changedCount?: number|undefined}} input
  * @returns {string}
  */
 export function describeListFailure({ status = null, error = null, changedCount = 0 } = {}) {

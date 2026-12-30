@@ -1,5 +1,4 @@
 "use client";
-
 import React, {
   createContext,
   useCallback,
@@ -18,14 +17,13 @@ import { nextId } from "~/lib/unique-id";
 type ToastKind = "success" | "error" | "info" | "loading";
 
 export type ToastItem = {
-  description?: string;
+  description?: string | undefined;
   /** 自动关闭前的毫秒数；0 = 手动关闭前一直停留 */
-  duration?: number;
+  duration?: number | undefined;
   id: string;
   kind: ToastKind;
   title: string;
 };
-
 export type ToastContextValue = {
   dismiss: (id: string) => void;
   error: (title: string, description?: string, duration?: number) => string;
@@ -46,6 +44,11 @@ export function useToast(): ToastContextValue {
     throw new Error("useToast must be used within <ToastProvider>");
   }
   return ctx;
+}
+
+/** 无 Provider 时返回 null（用于可独立渲染的弹窗）。 */
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
 }
 
 const KIND_STYLE: Record<ToastKind, { icon: string; iconColor: string; ring: string }> = {

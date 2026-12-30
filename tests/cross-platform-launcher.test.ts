@@ -698,7 +698,7 @@ describe("scripts 里的 src/lib 路径字面量（模块换子域时不许静�
       const rel = path.relative(ROOT, abs).split(path.sep).join("/");
       const source = stripComments(fs.readFileSync(abs, "utf8"));
       for (const match of source.matchAll(SPEC_LITERAL_RE)) {
-        const specifier = match.groups?.specifier;
+        const specifier = match.groups?.["specifier"];
         if (specifier === undefined || specifier === "") {
           continue;
         }

@@ -104,17 +104,17 @@ export function buildLevers(report) {
   levers.push(defenderLever(volume, report.defender));
   levers.push(searchIndexLever(drive, report.indexMarking));
   levers.push(gitIndexLever(git));
-  levers.push(cacheLever("temp", "构建期临时目录（TEMP / TMP）", cache.temp, drive));
-  levers.push(cacheLever("cargo-home", "Rust 依赖缓存（CARGO_HOME）", cache.cargoHome, drive));
+  levers.push(cacheLever("temp", "构建期临时目录（TEMP / TMP）", cache["temp"], drive));
+  levers.push(cacheLever("cargo-home", "Rust 依赖缓存（CARGO_HOME）", cache["cargoHome"], drive));
   levers.push(
     cacheLever(
       "playwright",
       "Playwright 浏览器（PLAYWRIGHT_BROWSERS_PATH）",
-      cache.playwright,
+      cache["playwright"],
       drive,
     ),
   );
-  levers.push(cacheLever("npm-cache", "npm 缓存（npm_config_cache）", cache.npmCache, drive));
+  levers.push(cacheLever("npm-cache", "npm 缓存（npm_config_cache）", cache["npmCache"], drive));
   levers.push(sparseLever(caps));
   levers.push(sqliteLever());
 
@@ -435,13 +435,13 @@ function searchIndexLever(drive, marking) {
  */
 function gitIndexLever(git) {
   const missing = [];
-  if (git.untrackedCache !== "true") {
+  if (git["untrackedCache"] !== "true") {
     missing.push("core.untrackedCache");
   }
-  if (Number(git.indexVersion ?? "2") < 4) {
+  if (Number(git["indexVersion"] ?? "2") < 4) {
     missing.push("index.version");
   }
-  if (git.commitGraph !== "true") {
+  if (git["commitGraph"] !== "true") {
     missing.push("core.commitGraph");
   }
   if (missing.length === 0) {

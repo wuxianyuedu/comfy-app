@@ -30,10 +30,10 @@ export function parseJunitPhaseCosts(xml) {
   for (const m of String(xml ?? "").matchAll(
     /<testsuite\b(?<attrs>[^>]*)>(?<body>[\s\S]*?)<\/testsuite>/g,
   )) {
-    const attrs = m.groups?.attrs ?? "";
-    const body = m.groups?.body ?? "";
-    const name = /\bname="(?<name>[^"]*)"/.exec(attrs)?.groups?.name;
-    const total = /\btime="(?<total>[^"]*)"/.exec(attrs)?.groups?.total;
+    const attrs = m.groups?.["attrs"] ?? "";
+    const body = m.groups?.["body"] ?? "";
+    const name = /\bname="(?<name>[^"]*)"/.exec(attrs)?.groups?.["name"];
+    const total = /\btime="(?<total>[^"]*)"/.exec(attrs)?.groups?.["total"];
     if (!name || total === undefined) {
       continue;
     }
@@ -44,7 +44,7 @@ export function parseJunitPhaseCosts(xml) {
     let testsMs = 0;
     let cases = 0;
     for (const c of body.matchAll(/<testcase\b[^>]*?\btime="(?<time>[0-9.eE+-]+)"/g)) {
-      const secs = Number(c.groups?.time);
+      const secs = Number(c.groups?.["time"]);
       if (!Number.isFinite(secs) || secs < 0) {
         continue;
       }

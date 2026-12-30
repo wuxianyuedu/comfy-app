@@ -353,7 +353,7 @@ function scanFile(abs) {
   for (const m of raw.matchAll(/\/\/.*$/gm)) {
     const hit = ISOLATION_DECL_RE.exec(m[0]);
     if (hit) {
-      isolationNotes.push(hit.groups?.reason?.trim() ?? "");
+      isolationNotes.push(hit.groups?.["reason"]?.trim() ?? "");
     }
   }
 

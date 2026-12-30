@@ -21,7 +21,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
 import { CODE } from "../scripts/ci/ci-github-mirror-push.mjs";
 import {
   collectBundles,
@@ -46,7 +45,6 @@ afterEach(() => {
   }
   tempRoots.length = 0;
 });
-
 const BASE_ENV = {
   CNB_RELEASE_TOKEN: "release-token",
   CNB_REPO_SLUG: "moon-read/comfy-app-t3",
@@ -254,7 +252,7 @@ function cnbFetch(
       auth = rawHeaders.get("Authorization") ?? "";
     } else if (rawHeaders && !Array.isArray(rawHeaders) && typeof rawHeaders === "object") {
       const record: Record<string, unknown> = rawHeaders;
-      auth = typeof record.Authorization === "string" ? record.Authorization : "";
+      auth = typeof record["Authorization"] === "string" ? record["Authorization"] : "";
     }
     const body = typeof init?.body === "string" ? init.body : init?.body;
     calls.push({ auth, body, method, url });
@@ -284,7 +282,7 @@ function cnbFetch(
       if (opts.missingTargetCommitish) {
         return json({ errcode: 2_000_001, errmsg: "target_commitish is required" }, 400);
       }
-      if (typeof form.target_commitish !== "string" || form.target_commitish === "") {
+      if (typeof form["target_commitish"] !== "string" || form["target_commitish"] === "") {
         return json({ errcode: 2_000_001, errmsg: "target_commitish is required" }, 400);
       }
       return json({ data: { id: "77" } }, 201);
@@ -296,7 +294,7 @@ function cnbFetch(
       const raw = typeof body === "string" ? body : "{}";
       const parsed: unknown = JSON.parse(raw);
       const form = isRecord(parsed) ? parsed : {};
-      if (opts.failMetaUrl && form.asset_name === SHELL_BUILD_INFO_ASSET) {
+      if (opts.failMetaUrl && form["asset_name"] === SHELL_BUILD_INFO_ASSET) {
         return json({ errcode: 500 }, 500);
       }
       return json(
@@ -354,9 +352,9 @@ describe("④ ensureRelease：复用已存在的 nightly，缺席才建", () => 
     const bodyText = typeof create?.body === "string" ? create.body : "{}";
     const parsed: unknown = JSON.parse(bodyText);
     const body = isRecord(parsed) ? parsed : {};
-    expect(body.tag_name).toBe(RELEASE_TAG);
-    expect(body.prerelease).toBe(true);
-    expect(body.target_commitish).toBe("master");
+    expect(body["tag_name"]).toBe(RELEASE_TAG);
+    expect(body["prerelease"]).toBe(true);
+    expect(body["target_commitish"]).toBe("master");
   });
 
   it("GET 非 404 的失败不冒充「没有」接着建", async () => {
@@ -666,15 +664,17 @@ describe("⑧ 端到端：出口话术给 CNB 站内取包地", () => {
     const metaPut = calls.filter((c) => c.method === "PUT").at(-1);
     const metaBody = metaPut?.body instanceof Buffer ? metaPut.body.toString("utf8") : "{}";
     const meta: unknown = JSON.parse(metaBody);
-    expect(isRecord(meta) && meta.asset).toBe(SHELL_ASSET_NAME);
-    expect(isRecord(meta) && meta.sha256).toBe(createHash("sha256").update("SHELL").digest("hex"));
-    expect(isRecord(meta) && meta.size).toBe(5);
-    expect(isRecord(meta) && meta.commit).toBe("a".repeat(40));
-    expect(isRecord(meta) && meta.run_id).toBe("4242");
-    expect(isRecord(meta) && meta.tag).toBe(RELEASE_TAG);
-    expect(isRecord(meta) && typeof meta.built_at === "string" && meta.built_at.length > 0).toBe(
-      true,
+    expect(isRecord(meta) && meta["asset"]).toBe(SHELL_ASSET_NAME);
+    expect(isRecord(meta) && meta["sha256"]).toBe(
+      createHash("sha256").update("SHELL").digest("hex"),
     );
+    expect(isRecord(meta) && meta["size"]).toBe(5);
+    expect(isRecord(meta) && meta["commit"]).toBe("a".repeat(40));
+    expect(isRecord(meta) && meta["run_id"]).toBe("4242");
+    expect(isRecord(meta) && meta["tag"]).toBe(RELEASE_TAG);
+    expect(
+      isRecord(meta) && typeof meta["built_at"] === "string" && meta["built_at"].length > 0,
+    ).toBe(true);
   });
 
   /* #4056 的失败分档：构建信息附件取地址失败 ⇒ 本格红（exe 本体虽已送达，
@@ -725,7 +725,7 @@ describe("⑧ 端到端：出口话术给 CNB 站内取包地", () => {
     expect(code).toBe(CODE.OK);
     const create = calls.find((c) => c.method === "POST" && c.url.endsWith("/-/releases"));
     const form: unknown = JSON.parse(typeof create?.body === "string" ? create.body : "{}");
-    expect(isRecord(form) && form.target_commitish).toBe("master");
+    expect(isRecord(form) && form["target_commitish"]).toBe("master");
     /* 读 tag(1) + create(1) + 3 份 × 3 步 = 11。 */
     expect(calls.length).toBe(11);
     expect(out.join("\n")).toContain("已搬到 CNB");

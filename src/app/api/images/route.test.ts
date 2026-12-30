@@ -123,10 +123,10 @@ describe("上游失败要分相", () => {
     const res = await GET(get("?filename=gone.png"));
     expect(res.status).toBe(404);
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || typeof raw.error !== "string") {
+    if (!isRecord(raw) || typeof raw["error"] !== "string") {
       throw new Error("响应体缺少 error");
     }
-    expect(raw.error).toBeTruthy();
+    expect(raw["error"]).toBeTruthy();
   });
 
   it("ComfyUI 回别的状态 → 502，不伪装成 500", async () => {
@@ -139,9 +139,9 @@ describe("上游失败要分相", () => {
     const res = await GET(get("?filename=a.png"));
     expect(res.status).toBe(503);
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || typeof raw.hint !== "string") {
+    if (!isRecord(raw) || typeof raw["hint"] !== "string") {
       throw new Error("响应体缺少 hint");
     }
-    expect(raw.hint).toBe("comfyui-unreachable");
+    expect(raw["hint"]).toBe("comfyui-unreachable");
   });
 });

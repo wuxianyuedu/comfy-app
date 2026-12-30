@@ -9,8 +9,10 @@ import React from "react";
 import type { Tab } from "~/components/workshop/stage-config";
 
 export type UseWorkshopPipelineOptions = {
-  controlledTab?: Tab;
-  onControlledTabChange?: (tab: Tab) => void;
+  controlledTab?: Tab | undefined;
+  onControlledTabChange?: ((tab: Tab) => void) | undefined;
+  /** 项目页签所属项目 id；不传时由草稿状态 hook 回落到作用域 / 全局活跃项目。 */
+  projectId?: string | undefined;
 };
 
 export function useWorkshopStageCursor(options: UseWorkshopPipelineOptions): {

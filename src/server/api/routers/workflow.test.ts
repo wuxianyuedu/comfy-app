@@ -1,9 +1,9 @@
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as EnvfileModule from "~/lib/envfile";
-
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 import type * as RawModule from "~/lib/comfyui/raw";
+
 /**
  * workflow.router 集成测试。mock 只限：db（`tests/helpers/test-db.ts` 内存替身）、better-auth `getSession`、logger（静音）、
  * envfile（屏蔽真 `.env`）、importSource（免真实磁盘）、raw 的 `fetchObjectInfo` 钉 null
@@ -17,7 +17,6 @@ const { getSessionMock } = vi.hoisted(() => ({
     Promise.resolve(null),
   ),
 }));
-
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
@@ -61,7 +60,6 @@ vi.mock("~/lib/comfyui/raw", async (importOriginal) => ({
   ...(await importOriginal<typeof RawModule>()),
   fetchObjectInfo: vi.fn(() => null),
 }));
-
 import { createCallerFactory, createTRPCContext } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { workflowRouter } from "~/server/api/routers/workflow";
@@ -71,7 +69,6 @@ import { makeCtx, errorEnvelope } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);
 const tdb = getTestDb();
-
 /** 一份最小的 ComfyUI 原始工作流（RAW / LiteGraph）—— 唯一支持的导入形态。 */
 const RAW_WF = {
   last_node_id: 3,
@@ -153,13 +150,13 @@ describe("workflow.list", () => {
     /* 没有 RAW 原件 → 不可执行（库里唯一可执行的形态就是 RAW 原件）。 */
     expect(emptyRow.hasRaw).toBe(false);
     expect(emptyRow.usable).toBe(false);
-    expect(emptyRow.id).toBe(noRaw.id);
+    expect(emptyRow.id).toBe(noRaw["id"]);
 
     const rawRow = mine[1]!;
     expect(rawRow.hasRaw).toBe(true);
     expect(rawRow.usable).toBe(true);
     expect(rawRow.modelTags).toEqual(["SDXL"]);
-    expect(rawRow.id).toBe(withRaw.id);
+    expect(rawRow.id).toBe(withRaw["id"]);
   });
 
   it("停用工作流默认不出现在 list，管理页 includeDisabled 才可见（#5676）", async () => {
@@ -284,11 +281,11 @@ describe("workflow.create", () => {
     const res = await createCaller(makeCtx()).create({ raw: RAW_WF });
     expect(res.name).toBe("未命名工作流");
     expect(res.hasPositions).toBe(true);
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === res.id);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === res.id);
     expect(row).toBeDefined();
-    expect(row?.userId).toBe("user-a");
-    expect(row?.rawJson).toEqual(RAW_WF);
-    expect(row?.positions).toEqual({
+    expect(row?.["userId"]).toBe("user-a");
+    expect(row?.["rawJson"]).toEqual(RAW_WF);
+    expect(row?.["positions"]).toEqual({
       "1": [10, 20],
       "2": [30, 40],
       "3": [50, 60],
@@ -332,8 +329,8 @@ describe("workflow.create", () => {
     });
     expect(res.name).toBe("my-flow"); // body.name 缺省 → 文件名
     expect(res.source).toBe("disk");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === res.id);
-    expect(row?.sourceChecksum).toBe("abc123");
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === res.id);
+    expect(row?.["sourceChecksum"]).toBe("abc123");
   });
 
   it("本地文件导入失败 → BAD_REQUEST（透传错误消息）", async () => {
@@ -579,13 +576,13 @@ describe("workflow.update", () => {
       modelTags: ["SDXL"],
     });
     expect(res.template.name).toBe("Renamed");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-1")!;
-    expect(row.taskType).toBe("T2I"); // normalizeTaskType("t2i") → 规范大写 "T2I"
-    expect(row.positions).toEqual({ "5": [0, 0], "1": [1, 2] }); // merge 不清空另一命名空间
-    const rawJson = asRecord(row.rawJson);
-    const nodes = Array.isArray(rawJson?.nodes) ? rawJson.nodes : [];
-    expect(isPlainRecord(nodes[0]) ? nodes[0].pos : undefined).toEqual([1, 2]);
-    expect(row.modelTags).toEqual([expect.objectContaining({ name: "SDXL", userId: "user-a" })]);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-1")!;
+    expect(row["taskType"]).toBe("T2I"); // normalizeTaskType("t2i") → 规范大写 "T2I"
+    expect(row["positions"]).toEqual({ "5": [0, 0], "1": [1, 2] }); // merge 不清空另一命名空间
+    const rawJson = asRecord(row["rawJson"]);
+    const nodes = Array.isArray(rawJson?.["nodes"]) ? rawJson["nodes"] : [];
+    expect(isPlainRecord(nodes[0]) ? nodes[0]["pos"] : undefined).toEqual([1, 2]);
+    expect(row["modelTags"]).toEqual([expect.objectContaining({ name: "SDXL", userId: "user-a" })]);
     expect(tdb.$tables.workflowModelTags).toHaveLength(1);
   });
 
@@ -601,8 +598,10 @@ describe("workflow.update", () => {
       modelTags: ["z-image"],
     });
     expect(res.template.name).toBe("Keep");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-2")!;
-    expect(row.modelTags).toEqual([expect.objectContaining({ name: "z-image", userId: "user-a" })]);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-2")!;
+    expect(row["modelTags"]).toEqual([
+      expect.objectContaining({ name: "z-image", userId: "user-a" }),
+    ]);
   });
 
   it("绑定唯一性：一个工作流只允许一个模型标签（多于一个 → BAD_REQUEST）", async () => {
@@ -640,8 +639,8 @@ describe("workflow.update", () => {
     expect(err.message).toContain("文生图");
     expect(err.message).toContain("image_z_image_int8_t2i");
     /* 被拒的那一笔不落库：B 仍是无标签。 */
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-b")!;
-    expect(row.modelTags ?? []).toHaveLength(0);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-b")!;
+    expect(row["modelTags"] ?? []).toHaveLength(0);
   });
 
   it("绑定唯一性：同标签但模式不相交 → 放行（同一模型可以按不同模式各挂一条工作流）", async () => {
@@ -665,8 +664,8 @@ describe("workflow.update", () => {
       modelTags: ["z-image"],
     });
     expect(res.template.id).toBe("wf-b2");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-b2")!;
-    expect(row.modelTags).toEqual([expect.objectContaining({ name: "z-image" })]);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-b2")!;
+    expect(row["modelTags"]).toEqual([expect.objectContaining({ name: "z-image" })]);
   });
 
   it("绑定唯一性：换绑/清空不受自己已占用的模式影响（排除自身后无冲突）", async () => {
@@ -687,8 +686,8 @@ describe("workflow.update", () => {
     /* 清空绑定也放行。 */
     const cleared = await createCaller(makeCtx()).update({ id: "wf-self", modelTags: [] });
     expect(cleared.template.id).toBe("wf-self");
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-self")!;
-    expect(row.modelTags ?? []).toHaveLength(0);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-self")!;
+    expect(row["modelTags"] ?? []).toHaveLength(0);
   });
 
   it("不存在 / 他人模板 → NOT_FOUND", async () => {
@@ -721,8 +720,8 @@ describe("workflow.update", () => {
       id: "wf-reset-top",
       resetPositionsScope: "",
     });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-reset-top")!;
-    expect(row.positions).toEqual({ "4:1670": [1000, 1000] });
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-reset-top")!;
+    expect(row["positions"]).toEqual({ "4:1670": [1000, 1000] });
   });
 
   it("resetPositionsScope 子图：只清本层拼接键，wrapper 本体与更深一层都不动", async () => {
@@ -741,8 +740,8 @@ describe("workflow.update", () => {
       id: "wf-reset-sub",
       resetPositionsScope: "4",
     });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-reset-sub")!;
-    expect(row.positions).toEqual({
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-reset-sub")!;
+    expect(row["positions"]).toEqual({
       "4": [10, 10],
       "4:5:1670": [500, 500],
       "9:1670": [700, 700],
@@ -759,8 +758,8 @@ describe("workflow.update", () => {
       id: "wf-reset-empty",
       resetPositionsScope: "",
     });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-reset-empty")!;
-    expect(row.positions).toBeNull();
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-reset-empty")!;
+    expect(row["positions"]).toBeNull();
   });
 
   it("resetPositionsScope 与 positions 互斥：重置时不被写回的数据覆盖", async () => {
@@ -774,8 +773,8 @@ describe("workflow.update", () => {
       resetPositionsScope: "",
       positions: { "1": [999, 999] },
     });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-reset-excl")!;
-    expect(row.positions).toBeNull();
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-reset-excl")!;
+    expect(row["positions"]).toBeNull();
   });
 });
 
@@ -789,7 +788,7 @@ describe("workflow.delete", () => {
     seedWorkflowTemplate(tdb, { id: "wf-b", userId: "user-b" });
     const caller = createCaller(makeCtx());
     expect(await caller.delete({ id: "wf-1" })).toEqual({ ok: true });
-    expect(tdb.$tables.workflowTemplates.find((r) => r.id === "wf-1")).toBeUndefined();
+    expect(tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-1")).toBeUndefined();
     await expect(caller.delete({ id: "wf-1" })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
@@ -844,10 +843,10 @@ describe("workflow.resync", () => {
     });
     const res = await createCaller(makeCtx()).resync({ id: "wf-1" });
     expect(res).toMatchObject({ updated: true });
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-1")!;
-    expect(row.sourceChecksum).toBe("chk-2");
-    expect(row.sourceMtime).toBe(200);
-    expect(row.rawJson).toEqual(RAW_WF);
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-1")!;
+    expect(row["sourceChecksum"]).toBe("chk-2");
+    expect(row["sourceMtime"]).toBe(200);
+    expect(row["rawJson"]).toEqual(RAW_WF);
     expect(reimportFromSource).toHaveBeenCalledWith(
       expect.objectContaining({
         sourcePath: "C:/wf/a.json",
@@ -871,7 +870,7 @@ describe("workflow 鉴权分支", () => {
     const res = await caller.list();
     expect(withoutBuiltin(res.workflows)).toEqual([]);
     const demo = tdb.$tables.users.find(
-      (u) => u.email === (process.env.DEMO_USER_EMAIL ?? "demo@comfy.app"),
+      (u) => u["email"] === (process.env["DEMO_USER_EMAIL"] ?? "demo@comfy.app"),
     );
     expect(demo).toBeDefined();
   });

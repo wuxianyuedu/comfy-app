@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { authedProcedure } from "~/server/api/trpc";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import {
   LLM_API_FORMATS,
   MODEL_CAPABILITIES,
@@ -108,17 +109,28 @@ export const providerProcedures = {
       /* 模型 id 一律按 slug + 名字重算：界面上改了名的那一行换一个新 id，
        * 而写进基线的永远是「基线里的这一条」，不从入参接 id。 */
       const models = input.models.map((model) => ({
-        ...model,
-        apiFormat: model.apiFormat ?? undefined,
-        capabilities: model.capabilities ?? undefined,
         contextWindow: model.contextWindow ?? null,
         enabled: model.enabled ?? true,
         id: builtinModelId(slug, model.name),
         inputTypes: model.inputTypes ?? ["text"],
+        kind: model.kind,
         maxOutputTokens: model.maxOutputTokens ?? null,
-        outputTypes: model.outputTypes ?? undefined,
-        reasoningLevels: model.reasoningLevels ?? undefined,
-        reasoningParamMapping: model.reasoningParamMapping ?? undefined,
+        name: model.name,
+        ...(model.apiFormat === null || model.apiFormat === undefined
+          ? {}
+          : { apiFormat: model.apiFormat }),
+        ...(model.capabilities === null || model.capabilities === undefined
+          ? {}
+          : { capabilities: model.capabilities }),
+        ...(model.outputTypes === null || model.outputTypes === undefined
+          ? {}
+          : { outputTypes: model.outputTypes }),
+        ...(model.reasoningLevels === null || model.reasoningLevels === undefined
+          ? {}
+          : { reasoningLevels: model.reasoningLevels }),
+        ...(model.reasoningParamMapping === null || model.reasoningParamMapping === undefined
+          ? {}
+          : { reasoningParamMapping: model.reasoningParamMapping }),
       }));
       const saved = await saveBuiltinProviderPreset({
         id: builtinProviderId(slug),
@@ -164,8 +176,29 @@ export const providerProcedures = {
      * 第二段失败时模型行已是新值、端点存档仍旧值（§08 8.12② 的失败窗口）。
      * 现在读-合并-写整体在 keyed mutex 内完成（并发保存的串行化不变），
      * 合并好的整份 doc 折进 saveModel 的同一条 INSERT/UPDATE。 */
+    const modelInput: Parameters<typeof remoteModelRepository.saveModel>[0] = {
+      name: input.name,
+      providerId: input.providerId,
+      ...definedPropsOf({
+        apiFormat: input.apiFormat,
+        apiKey: input.apiKey,
+        baseUrl: input.baseUrl,
+        capabilities: input.capabilities,
+        contextWindow: input.contextWindow,
+        enabled: input.enabled,
+        extraBody: input.extraBody,
+        id: input.id,
+        inputTypes: input.inputTypes,
+        kind: input.kind,
+        maxOutputTokens: input.maxOutputTokens,
+        outputTypes: input.outputTypes,
+        reasoningLevels: input.reasoningLevels,
+        reasoningParamMapping: input.reasoningParamMapping,
+        smartConfig: input.smartConfig,
+      }),
+    };
     if (input.endpointPath === undefined) {
-      await remoteModelRepository.saveModel(input);
+      await remoteModelRepository.saveModel(modelInput);
       return readProviderState({ ensureBuiltins: false });
     }
     await workshopAdaptersMutex.run(input.name.trim(), async () => {
@@ -177,7 +210,7 @@ export const providerProcedures = {
           ? input.endpointPath
           : "";
       const merged = endpointPath === doc.endpointPath ? doc : { ...doc, endpointPath };
-      await remoteModelRepository.saveModel(input, { workshopAdapters: merged });
+      await remoteModelRepository.saveModel(modelInput, { workshopAdapters: merged });
     });
     return readProviderState({ ensureBuiltins: false });
   }),

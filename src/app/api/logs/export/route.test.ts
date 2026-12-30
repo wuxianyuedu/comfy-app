@@ -73,10 +73,10 @@ type ExportPayload = {
 function isExportPayload(v: unknown): v is ExportPayload {
   return (
     isPlainRecord(v) &&
-    typeof v.bytes === "number" &&
-    typeof v.ok === "boolean" &&
-    typeof v.path === "string" &&
-    typeof v.relativePath === "string"
+    typeof v["bytes"] === "number" &&
+    typeof v["ok"] === "boolean" &&
+    typeof v["path"] === "string" &&
+    typeof v["relativePath"] === "string"
   );
 }
 

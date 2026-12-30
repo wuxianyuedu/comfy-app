@@ -145,16 +145,16 @@ function exportedValues(/** @type {string} */ src) {
     /^export\s+(?:declare\s+)?(?:async\s+)?(?:function|const|let|var|class|enum)\s+(?<name>[A-Za-z_$][\w$]*)/gm;
   let m;
   while ((m = re.exec(src))) {
-    out.push(m.groups?.name ?? "");
+    out.push(m.groups?.["name"] ?? "");
   }
   // `export { a, b as c }` 具名清单：只要别名（外部能引到的那个名字）。
   // 带 `from` 的是重导出（转发形态）：消费方在被转发模块侧判定，不算本模块的新声明。
   const listRe = /^export\s*\{(?<names>[^}]*)\}(?<tail>[^\n]*)/gm;
   while ((m = listRe.exec(src))) {
-    if (/\bfrom\b/.test(m.groups?.tail ?? "")) {
+    if (/\bfrom\b/.test(m.groups?.["tail"] ?? "")) {
       continue;
     }
-    for (const part of (m.groups?.names ?? "").split(",")) {
+    for (const part of (m.groups?.["names"] ?? "").split(",")) {
       const seg = part.trim();
       if (!seg) {
         continue;

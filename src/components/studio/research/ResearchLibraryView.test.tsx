@@ -170,8 +170,8 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
     fireEvent.click(screen.getByRole("button", { name: /加入资产库：甲服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
-    expect(dialog.dataset.taskId).toBe("task-local");
-    expect(dialog.dataset.candidate).toBe("");
+    expect(dialog.dataset["taskId"]).toBe("task-local");
+    expect(dialog.dataset["candidate"]).toBe("");
   });
 
   it("远端通道结果把 URL 作为候选送进入库弹窗", () => {
@@ -181,8 +181,8 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
     fireEvent.click(screen.getByRole("button", { name: /加入资产库：乙服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
-    expect(dialog.dataset.candidate).toBe("https://example.test/b.png");
-    expect(dialog.dataset.taskId).toBe("");
+    expect(dialog.dataset["candidate"]).toBe("https://example.test/b.png");
+    expect(dialog.dataset["taskId"]).toBe("");
   });
 
   it("失败卡按单条重试：默认分支调 retryOne，不再重跑整批（#6113）", () => {
@@ -197,7 +197,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     mocks.controller.results = { first: { error: "超时", status: "failed" } };
     const customConfig = {
       ...config,
-      renderResult: ({ onRetry }: { onRetry?: () => void }) => (
+      renderResult: ({ onRetry }: { onRetry?: (() => void) | undefined }) => (
         <button onClick={onRetry} type="button">
           自定义重试
         </button>
@@ -230,6 +230,8 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     const addToLibrary = screen.getByRole("button", { name: /加入资产库/ });
     expect(cancel.textContent).toContain("取消生成");
     expect(cancel.getAttribute("aria-label")).toContain("取消生成");
+    fireEvent.click(cancel);
+    expect(mocks.cancelOne).toHaveBeenCalledWith("first");
     expect(addToLibrary.textContent).toContain("加入资产库");
     expect(addToLibrary.getAttribute("aria-label")).toContain("加入资产库");
   });

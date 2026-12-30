@@ -1,5 +1,16 @@
 /** 评审/重出动作的 CLI 解析与 tRPC 调用构造（从 agent-film-lib 拆出，控文件长度）。 */
 
+import { applyArgCheck, parseEnumArg, REGEN_MODES } from "./agent-film-options-lib.mjs";
+
+/**
+ * parseReviewArg 写入的字段（完整形状见 agent-film-lib.mjs 的 FilmCliOpts）。
+ * @typedef {{
+ *   sessionId:string; reviewScript:boolean; reviseScript:boolean; reviewShot:string; reviewShotImage:string;
+ *   reviewCharacter:string; autoselectShot:string; taskIds:string[]; regenerateShot:string;
+ *   regenMode:"gacha"|"reprompt"; newPrompt:string; scriptRevisions:boolean; restoreScriptRevision:string;
+ *   argErrors?:string[];
+ * }} ReviewOpts */
+
 /** @param {{reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;regenerateShot:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts */
 export function reviewActionOf(opts) {
   /** @type {Array<[string, boolean|string]>} */
@@ -37,7 +48,9 @@ export function reviewActionOf(opts) {
   return given.length === 0 ? null : "__many__";
 }
 
-/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 @param {{url:string;sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts */
+/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。
+ *  @param {{url:string;sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts
+ *  @returns {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} */
 export function buildReviewCall(opts) {
   const base = opts.url.replace(/\/$/, "");
   const action = reviewActionOf(opts);
@@ -46,7 +59,6 @@ export function buildReviewCall(opts) {
     return {
       method: "GET",
       url: `${base}/api/trpc/workshop.scriptRevisions?input=${input}`,
-      body: undefined,
     };
   }
   /** @type {{proc: string, json: Record<string, unknown>}} */
@@ -107,7 +119,7 @@ export function buildReviewCall(opts) {
   return { method: "POST", url: `${base}/api/trpc/${call.proc}`, body: { json: call.json } };
 }
 
-/** 解析 review 相关参数，命中返回 true。 @param {{sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts @param {string} a @param {() => string} next */
+/** 解析 review 相关参数，命中返回 true。 @param {ReviewOpts} opts @param {string} a @param {() => string} next */
 export function parseReviewArg(opts, a, next) {
   switch (a) {
     case "--session": {
@@ -158,7 +170,9 @@ export function parseReviewArg(opts, a, next) {
       return true;
     }
     case "--mode": {
-      opts.regenMode = next() === "reprompt" ? "reprompt" : "gacha";
+      applyArgCheck(opts, parseEnumArg("--mode", next(), REGEN_MODES), (value) => {
+        opts.regenMode = value;
+      });
       return true;
     }
     case "--new-prompt": {

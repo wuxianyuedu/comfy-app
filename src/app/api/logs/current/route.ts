@@ -55,7 +55,7 @@ async function sizeOrNull(file: string): Promise<number | null> {
     const stat = await fs.promises.stat(/*turbopackIgnore: true*/ file);
     return stat.size;
   } catch (error) {
-    if (isRecord(error) && error.code === "ENOENT") {
+    if (isRecord(error) && error["code"] === "ENOENT") {
       return null;
     }
     throw error;

@@ -45,10 +45,10 @@ describe("redactClientSentryEvent：客户端崩溃事件脱敏", () => {
     expect(out).toBe(event);
     expect(out.message).toBe("崩溃：token=[Redacted]");
     expect(out.exception?.values?.[0]?.value).toContain("[Redacted]");
-    expect(out.extra?.prompt).toBe("正常的提示词原文");
-    expect(out.extra?.secret).toBe("[Redacted]");
-    const nested = out.extra?.nested;
-    expect(isRecord(nested) && nested.pem).toContain("[Redacted]");
+    expect(out.extra?.["prompt"]).toBe("正常的提示词原文");
+    expect(out.extra?.["secret"]).toBe("[Redacted]");
+    const nested = out.extra?.["nested"];
+    expect(isRecord(nested) && nested["pem"]).toContain("[Redacted]");
     expect(out.request?.headers).toEqual({ "x-request-id": "req-1" });
     expect(out.request?.data).toEqual({ apiKey: "[Redacted]", keep: "ok" });
     expect(out.breadcrumbs?.[0]?.message).toBe("step failed with [Redacted]");

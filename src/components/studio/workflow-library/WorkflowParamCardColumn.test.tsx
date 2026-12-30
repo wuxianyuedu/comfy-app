@@ -5,7 +5,7 @@
  * jsdom 里只断言两处的「有无」与文案，不断言像素。 */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -49,6 +49,41 @@ const io: WorkflowIOMap = {
 
 const entries = buildParamEntries(io);
 
+/** 首尾帧图生视频的 IO：带两张 IMAGE 口，用于验证图片卡上的尺寸来源开关。 */
+const imageIo: WorkflowIOMap = {
+  ...io,
+  "7::widget::image": {
+    direction: "input",
+    kind: "widget",
+    nodeId: "7",
+    nodeTitle: "图像输入",
+    name: "image",
+    label: "首帧图片",
+    type: "IMAGE",
+    defaultValue: "",
+  },
+  "7::widget::image_1": {
+    direction: "input",
+    kind: "widget",
+    nodeId: "7",
+    nodeTitle: "图像输入",
+    name: "image_1",
+    label: "尾帧图片",
+    type: "IMAGE",
+    defaultValue: "",
+  },
+};
+const imageEntries = buildParamEntries(imageIo, { mode: "FLF2VA" });
+
+/** 卡片本体（「作为视频尺寸」开关 / 来源说明都在卡片内部）。 */
+function cardGroup(container: HTMLElement, entryId: string): HTMLElement {
+  const card = container.querySelector<HTMLElement>(`[data-testid="param-node-${entryId}"]`);
+  if (!card) {
+    throw new Error(`找不到卡片 ${entryId}`);
+  }
+  return card;
+}
+
 /** 尺寸的子口按形态连到同名的那一行（真实工作流就是一条形态一行）。 */
 const SIZE_PIN_NAME: Record<string, string> = {
   "size-width": "width",
@@ -71,31 +106,134 @@ function wiredFor(list: Array<{ id: string; pins: Array<{ ioKey: string; name: s
 }
 
 describe("WorkflowParamCardColumn", () => {
-  it("尺寸卡可声明「使用首张参考图尺寸」：显示开关与来源说明，回调可关闭", async () => {
-    const onSizeFromReferenceChange = vi.fn();
-    render(
+  it("首帧图卡上的「作为视频尺寸」开关打开：尺寸卡置灰、只显示「使用首帧图尺寸」，关闭回调", async () => {
+    const onSizeSourceChange = vi.fn();
+    const { container } = render(
       wrap(
         <WorkflowParamCardColumn
           canWire
-          entries={entries}
-          io={io}
-          onSizeFromReferenceChange={onSizeFromReferenceChange}
-          resolved={wiredFor(entries)}
-          sizeFromReference
+          entries={imageEntries}
+          io={imageIo}
+          onSizeSourceChange={onSizeSourceChange}
+          resolved={wiredFor(imageEntries)}
+          sizeSource="first-frame"
         />,
       ),
     );
-    const toggle = screen.getByRole("switch");
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("使用首张参考图尺寸")).toBeTruthy();
-    expect(screen.getByText(/尺寸由第一张参考图决定/)).toBeTruthy();
-    await userEvent.click(toggle);
-    expect(onSizeFromReferenceChange.mock.calls[0]?.[0]).toBe(false);
+    const firstFrameGroup = cardGroup(container, "first-frame");
+    const lastFrameGroup = cardGroup(container, "last-frame");
+    const firstToggle = within(firstFrameGroup).getByRole("switch");
+    expect(within(firstFrameGroup).getByText("作为视频尺寸")).toBeTruthy();
+    expect(firstToggle.getAttribute("aria-checked")).toBe("true");
+    expect(within(lastFrameGroup).getByRole("switch").getAttribute("aria-checked")).toBe("false");
+
+    /* 尺寸卡无效：整卡置灰、下方只有只读说明（不再放开关与端点）。 */
+    const sizeCard = container.querySelector<HTMLElement>('[data-testid="param-node-size"]')!;
+    expect(sizeCard.dataset["dimmed"]).toBe("true");
+    expect(within(cardGroup(container, "size")).queryByRole("switch")).toBeNull();
+    expect(within(cardGroup(container, "size")).getByText("使用首帧图尺寸")).toBeTruthy();
+
+    await userEvent.click(firstToggle);
+    expect(onSizeSourceChange.mock.calls[0]?.[0]).toBeNull();
   });
 
-  it("只读消费方不渲染尺寸来源开关", () => {
-    render(<WorkflowParamCardColumn entries={entries} io={io} resolved={wiredFor(entries)} />);
-    expect(screen.queryByText("使用首张参考图尺寸")).toBeNull();
+  it("尺寸来源是尾帧图：仅尾帧开关点亮，尺寸卡说明「使用尾帧图尺寸」", () => {
+    const { container } = render(
+      wrap(
+        <WorkflowParamCardColumn
+          canWire
+          entries={imageEntries}
+          io={imageIo}
+          onSizeSourceChange={vi.fn()}
+          resolved={wiredFor(imageEntries)}
+          sizeSource="last-frame"
+        />,
+      ),
+    );
+    expect(
+      within(cardGroup(container, "first-frame")).getByRole("switch").getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      within(cardGroup(container, "last-frame")).getByRole("switch").getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(
+      container.querySelector<HTMLElement>('[data-testid="param-node-size"]')!.dataset["dimmed"],
+    ).toBe("true");
+    expect(within(cardGroup(container, "size")).getByText("使用尾帧图尺寸")).toBeTruthy();
+  });
+
+  it("没有尺寸来源时：尺寸卡不置灰、不显示来源说明；打开图片开关写入该图片口", async () => {
+    const onSizeSourceChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <WorkflowParamCardColumn
+          canWire
+          entries={imageEntries}
+          io={imageIo}
+          onSizeSourceChange={onSizeSourceChange}
+          resolved={wiredFor(imageEntries)}
+        />,
+      ),
+    );
+    expect(
+      container.querySelector<HTMLElement>('[data-testid="param-node-size"]')!.dataset["dimmed"],
+    ).toBeUndefined();
+    expect(within(cardGroup(container, "size")).queryByText(/^使用.*尺寸$/)).toBeNull();
+    const firstToggle = within(cardGroup(container, "first-frame")).getByRole("switch");
+    expect(firstToggle.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(firstToggle);
+    expect(onSizeSourceChange.mock.calls[0]?.[0]).toBe("first-frame");
+  });
+
+  it("参考图卡开关打开写入 reference-image", async () => {
+    const onSizeSourceChange = vi.fn();
+    const refIo: WorkflowIOMap = {
+      ...io,
+      "7::widget::image_0": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "7",
+        nodeTitle: "图像输入",
+        name: "image_0",
+        label: "image_0",
+        type: "IMAGE",
+        defaultValue: "",
+      },
+    };
+    const refEntries = buildParamEntries(refIo, {
+      mode: "I2I",
+      contractIds: ["prompt", "reference-image", "size"],
+    });
+    const { container } = render(
+      wrap(
+        <WorkflowParamCardColumn
+          canWire
+          entries={refEntries}
+          io={refIo}
+          onSizeSourceChange={onSizeSourceChange}
+          resolved={wiredFor(refEntries)}
+          sizeSourceToggleLabel="作为图片尺寸"
+        />,
+      ),
+    );
+    const refGroup = cardGroup(container, "reference-image");
+    expect(within(refGroup).getByText("作为图片尺寸")).toBeTruthy();
+    const toggle = within(refGroup).getByRole("switch");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(toggle);
+    expect(onSizeSourceChange.mock.calls[0]?.[0]).toBe("reference-image");
+  });
+
+  it("只读消费方不渲染图片卡上的尺寸来源开关", () => {
+    const { container } = render(
+      <WorkflowParamCardColumn
+        entries={imageEntries}
+        io={imageIo}
+        resolved={wiredFor(imageEntries)}
+      />,
+    );
+    expect(within(cardGroup(container, "first-frame")).queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("作为视频尺寸")).toBeNull();
   });
 
   it("每个对外参数一张卡片（尺寸的六行形态合成一张），卡片头是它的名字", () => {
@@ -267,7 +405,7 @@ describe("WorkflowParamCardColumn", () => {
     for (const cardId of ["prompt", "negative"]) {
       const card = container.querySelector(`[data-testid="param-node-${cardId}"]`)!;
       const handles = [...card.querySelectorAll<HTMLElement>("[data-endpoint-handle]")].map(
-        (el) => el.dataset.endpointHandle,
+        (el) => el.dataset["endpointHandle"],
       );
       /* 一个口一颗点：每张卡一颗，锚点就是它自己的条目 id —— 两卡不再共用候选 id。 */
       expect(handles, `${cardId} 卡应有一颗端点`).toEqual([cardId]);

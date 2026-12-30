@@ -1,6 +1,5 @@
 /** 仓库侧内置工作流固件的只读一致性（ISSUE #5377）。 */
 import { describe, expect, it } from "vitest";
-
 import { isRecord } from "~/lib/is-record";
 import firmware from "./minimax-h3-image-t2i.json";
 import {
@@ -10,7 +9,6 @@ import {
   validateBuiltinWorkflow,
   type BuiltinWorkflowSeed,
 } from "./registry";
-
 /** 清单非空守卫（noUncheckedIndexedAccess 下不靠裸下标断言）。 */
 function firstSeed(): BuiltinWorkflowSeed {
   const seed = BUILTIN_WORKFLOWS[0];
@@ -19,29 +17,31 @@ function firstSeed(): BuiltinWorkflowSeed {
   }
   return seed;
 }
-
 /** 取固件里那个 TextGenerateV2 节点的 widgets_values 数组。 */
 function captionWidgets(root: unknown): Array<unknown> {
   if (
     !isRecord(root) ||
-    !isRecord(root.definitions) ||
-    !Array.isArray(root.definitions.subgraphs)
+    !isRecord(root["definitions"]) ||
+    !Array.isArray(root["definitions"]["subgraphs"])
   ) {
     throw new Error("固件没有子图定义");
   }
-  for (const subgraph of root.definitions.subgraphs) {
-    if (!isRecord(subgraph) || !Array.isArray(subgraph.nodes)) {
+  for (const subgraph of root["definitions"]["subgraphs"]) {
+    if (!isRecord(subgraph) || !Array.isArray(subgraph["nodes"])) {
       continue;
     }
-    for (const node of subgraph.nodes) {
-      if (isRecord(node) && node.type === "TextGenerateV2" && Array.isArray(node.widgets_values)) {
-        return node.widgets_values;
+    for (const node of subgraph["nodes"]) {
+      if (
+        isRecord(node) &&
+        node["type"] === "TextGenerateV2" &&
+        Array.isArray(node["widgets_values"])
+      ) {
+        return node["widgets_values"];
       }
     }
   }
   throw new Error("固件里没有 TextGenerateV2 节点");
 }
-
 describe("内置工作流固件", () => {
   it("固件清单非空、稳定 id / key，且整份通过一致性校验", () => {
     expect(BUILTIN_WORKFLOWS.length).toBeGreaterThan(0);
@@ -61,10 +61,10 @@ describe("内置工作流固件", () => {
 
   it("四类数据随整行固件走：对外参数连线 / 模式 / 模式默认值 / RAW 原件", () => {
     const seed = firstSeed();
-    if (!isRecord(seed.paramMap) || !isRecord(seed.paramMap.source)) {
+    if (!isRecord(seed.paramMap) || !isRecord(seed.paramMap["source"])) {
       throw new Error("固件缺少 paramMap.source");
     }
-    expect(Object.keys(seed.paramMap.source).length).toBeGreaterThan(0);
+    expect(Object.keys(seed.paramMap["source"]).length).toBeGreaterThan(0);
     expect(seed.modes).toContain("T2I");
     expect(seed.defaultMode).toBe("T2I");
     if (!isRecord(seed.workflowIO)) {
@@ -80,7 +80,7 @@ describe("内置工作流固件", () => {
       throw new Error("固件副本不是对象");
     }
     /* thinking 是 TextGenerateV2 的第 11 个 widget（下标 10）。 */
-    captionWidgets(broken.rawJson)[10] = true;
+    captionWidgets(broken["rawJson"])[10] = true;
     expect(validateBuiltinWorkflow(parseBuiltinWorkflow(broken))).toContainEqual(
       expect.stringContaining("thinking 未关闭"),
     );
@@ -93,16 +93,16 @@ describe("内置工作流固件", () => {
       if (!isRecord(n)) {
         return;
       }
-      if (n.type === "TextGenerateV2") {
-        n.type = "ImageEdit";
+      if (n["type"] === "TextGenerateV2") {
+        n["type"] = "ImageEdit";
       }
-      if (Array.isArray(n.nodes)) {
-        for (const child of n.nodes) {
+      if (Array.isArray(n["nodes"])) {
+        for (const child of n["nodes"]) {
           strip(child);
         }
       }
-      if (isRecord(n.definitions) && Array.isArray(n.definitions.subgraphs)) {
-        for (const sub of n.definitions.subgraphs) {
+      if (isRecord(n["definitions"]) && Array.isArray(n["definitions"]["subgraphs"])) {
+        for (const sub of n["definitions"]["subgraphs"]) {
           strip(sub);
         }
       }

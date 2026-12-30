@@ -93,10 +93,10 @@ describe("createFilmFromProject · 成片参数", () => {
       imageWorkflowId: "img",
     });
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
-    expect(filmInput.styleSlug).toBe("anime");
-    expect(filmInput.fps).toBe(24);
-    expect(filmInput.framesPerShot).toBe(49);
-    expect(JSON.parse(String(filmInput.size))).toMatchObject({
+    expect(filmInput["styleSlug"]).toBe("anime");
+    expect(filmInput["fps"]).toBe(24);
+    expect(filmInput["framesPerShot"]).toBe(49);
+    expect(JSON.parse(String(filmInput["size"]))).toMatchObject({
       ratio: "9:16 竖屏",
       clarity: "2k",
     });
@@ -119,9 +119,9 @@ describe("createFilmFromProject · 成片参数", () => {
   it("缺省成片规格为 16:9 / 1080p / 24 fps，逐镜仍按 16 fps 生成", async () => {
     await createFilmFromProject({ userId: "u1", projectId: "p1" });
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
-    expect(filmInput.fps).toBe(24);
-    expect(filmInput.framesPerShot).toBe(49);
-    expect(JSON.parse(String(filmInput.size))).toEqual({
+    expect(filmInput["fps"]).toBe(24);
+    expect(filmInput["framesPerShot"]).toBe(49);
+    expect(JSON.parse(String(filmInput["size"]))).toEqual({
       ratio: "16:9 横屏",
       clarity: "2.0736M",
       multiple: 8,
@@ -142,8 +142,8 @@ describe("createFilmFromProject · 成片参数", () => {
     });
     await createFilmFromProject({ userId: "u1", projectId: "p1" });
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
-    expect(filmInput.fps).toBe(30);
-    expect(JSON.parse(String(filmInput.size))).toMatchObject({
+    expect(filmInput["fps"]).toBe(30);
+    expect(JSON.parse(String(filmInput["size"]))).toMatchObject({
       ratio: "9:16 竖屏",
       clarity: "2.0736M",
       multiple: 8,
@@ -162,8 +162,8 @@ describe("createFilmFromProject · 成片参数", () => {
       fps: 25,
     });
     const overridden = filmRepo.create.mock.calls[0]?.[0] ?? {};
-    expect(overridden.fps).toBe(25);
-    expect(JSON.parse(String(overridden.size))).toMatchObject({
+    expect(overridden["fps"]).toBe(25);
+    expect(JSON.parse(String(overridden["size"]))).toMatchObject({
       ratio: "16:9 横屏",
       clarity: "2k",
       multiple: 64,
@@ -186,7 +186,7 @@ describe("createFilmFromProject · 成片参数", () => {
     expect(String(shots[0]!.prompt)).toContain("项目圣经");
     expect(String(shots[0]!.negative)).toContain("项目负面");
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
-    expect(filmInput.styleSlug).toBeNull();
+    expect(filmInput["styleSlug"]).toBeNull();
   });
 
   it("把镜头的 transition 与 continuityFromShotId 带进镜头参数（合成转场可读取）", async () => {
@@ -285,7 +285,7 @@ describe("createFilmFromProject · 配音与 BGM 默认", () => {
       ttsWorkflowId: "wf-explicit",
     });
     const shot = createdShotArgs()[0];
-    expect(shot?.params?.ttsWorkflowId).toBe("wf-explicit");
+    expect(shot?.params?.["ttsWorkflowId"]).toBe("wf-explicit");
   });
 
   it("口型工作流取显式值优先于项目默认，并随影片落库；逐镜 lipSync 开关进镜头 params", async () => {

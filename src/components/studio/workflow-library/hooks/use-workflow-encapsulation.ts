@@ -17,6 +17,7 @@ import {
   requiredInputsFor,
   type ContractEntryDisplay,
 } from "~/lib/workshop/model-mode-contract";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   deriveEncapsulationStatus,
   type EncapsulationStatus,
@@ -35,15 +36,17 @@ export type WorkflowEncapsulation = {
   status: EncapsulationStatus;
 };
 
-export function useWorkflowEncapsulation(args: {
-  io: WorkflowIOMap | null | undefined;
-  mode: string | null | undefined;
-  paramMap: Record<string, unknown> | null | undefined;
-}): WorkflowEncapsulation {
+export function useWorkflowEncapsulationFromContracts(
+  args: {
+    io: WorkflowIOMap | null | undefined;
+    mode: string | null | undefined;
+    paramMap: Record<string, unknown> | null | undefined;
+  },
+  contracts: Array<ModeContract>,
+): WorkflowEncapsulation {
   const { mode, io, paramMap } = args;
-  const { contracts } = useModeContracts();
   const contractEntries = useMemo(() => modeContractEntries(mode, contracts), [mode, contracts]);
-  /* 参考图上限（ISSUE #4537）：这条工作流实际最多使用 N 张参考图——契约口里
+  /* 参考图上限：这条工作流实际最多使用 N 张参考图——契约口里
    * 序号超出上限的参考图槽位不进封装视图（装载页签 / 详情卡片列一致）。
    * 未配置 = 不设限，跟随模式契约的槽位数。 */
   const referenceCap = referenceLoaderMax(paramMap);
@@ -76,5 +79,19 @@ export function useWorkflowEncapsulation(args: {
       }),
     [io, paramMap, mode, effectiveEntries, requiredInputs],
   );
-  return { contractEntries: effectiveEntries, contractIds, requiredInputs, status };
+  return {
+    contractEntries: effectiveEntries,
+    contractIds,
+    requiredInputs,
+    status,
+  };
+}
+
+export function useWorkflowEncapsulation(args: {
+  io: WorkflowIOMap | null | undefined;
+  mode: string | null | undefined;
+  paramMap: Record<string, unknown> | null | undefined;
+}): WorkflowEncapsulation {
+  const { contracts } = useModeContracts();
+  return useWorkflowEncapsulationFromContracts(args, contracts);
 }

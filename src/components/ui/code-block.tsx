@@ -64,7 +64,7 @@ type ShikiBundle = {
 };
 
 function isShikiBundle(v: unknown): v is ShikiBundle {
-  return isPlainRecord(v) && typeof v.createHighlighter === "function";
+  return isPlainRecord(v) && typeof v["createHighlighter"] === "function";
 }
 
 async function getHighlighter(): Promise<ShikiHighlighter> {

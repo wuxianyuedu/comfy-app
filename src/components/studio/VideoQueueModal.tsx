@@ -51,7 +51,7 @@ const VideoQueueTaskRow = ({
   task,
 }: {
   index: number;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: ((taskId: string) => void) | undefined;
   task: VideoTask;
 }) => {
   const meta = statusMetaFor(task.status);
@@ -117,7 +117,7 @@ const VideoQueueTaskRow = ({
 export type VideoQueueModalProps = {
   onClose: () => void;
   /** 空态出口：去创作台的视频模式生成一条。 */
-  onOpenCreateVideo?: () => void;
+  onOpenCreateVideo?: (() => void) | undefined;
   /** 点某个片段时调用 —— 让父级打开它的详情视图。 */
   onOpenTask?: (taskId: string) => void;
   open: boolean;

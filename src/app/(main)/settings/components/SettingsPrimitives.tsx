@@ -38,7 +38,7 @@ export const Field = ({
    * className 覆盖 shadcn 默认回本页深色档：`h-auto` 让 py-2 定高、`bg-surface-2`
    * 深色底、文字与 placeholder 走项目色板。 */
   return (
-    <FormField className="mb-3" error={error} label={label}>
+    <FormField className="mb-3" error={error ?? null} label={label}>
       {(a11y) => (
         <Input
           {...a11y}

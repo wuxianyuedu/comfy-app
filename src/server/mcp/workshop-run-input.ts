@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import type { RunStartInput } from "~/lib/production/run-control";
+import { compactRunStartInput } from "~/server/api/routers/run-start-input";
 import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import { APPROVAL_MODES, RELAY_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 
@@ -14,14 +15,26 @@ export const runStartInputShape = {
     .string()
     .min(1)
     .optional()
-    .describe("可选：启动前把会话项目挂到这一集（成片归到集）"),
+    .describe(
+      "可选：启动前把会话项目挂到这一集（成片归到集）；episodeId 取自 workshop_list_episodes 返回条目的 id",
+    ),
   approvalMode: z
     .enum(APPROVAL_MODES)
     .optional()
     .describe("审批粒度：auto 全自动 / stage 每阶段确认 / shot 逐镜确认；缺省沿用已存设置"),
   goal: z.string().max(500).optional().describe("本次执行目标"),
-  imageWorkflowId: z.string().optional().describe("图类工作流 id（缺省沿用项目默认）"),
-  videoWorkflowId: z.string().optional().describe("视频类工作流 id（缺省沿用项目默认）"),
+  imageWorkflowId: z
+    .string()
+    .optional()
+    .describe(
+      '图类工作流 id（取自 workshop_list_workflows(kind="image") 返回条目的 id；缺省沿用项目默认）',
+    ),
+  videoWorkflowId: z
+    .string()
+    .optional()
+    .describe(
+      '视频类工作流 id（取自 workshop_list_workflows(kind="video") 返回条目的 id；缺省沿用项目默认）',
+    ),
   autoReview: z.boolean().optional().describe("生图后是否自动评审并抽卡重出"),
   draftFirst: z
     .boolean()
@@ -48,22 +61,33 @@ export const runStartInputShape = {
   relay: z.enum(RELAY_MODES).optional().describe("尾帧接力：auto 自动串链，off 关闭"),
   visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
   negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
-  styleSlug: z.string().min(1).optional().describe("风格锚 slug"),
+  styleSlug: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("风格锚 slug（取自 workshop_list_skills 返回条目的 slug）"),
   skillSlug: z
     .string()
     .min(1)
     .optional()
-    .describe("Skill 阶段策略 slug（提示词 / 负向词 / 阈值 / 张数）"),
+    .describe(
+      "Skill 阶段策略 slug（提示词 / 负向词 / 阈值 / 张数；取自 workshop_list_skills 返回条目的 slug）",
+    ),
   size: z
     .object({
       ratio: z.string().min(1).optional(),
       clarity: z.string().min(1).optional(),
-      multiple: z.number().int().positive().optional(),
+      multiple: z.union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)]).optional(),
     })
     .optional()
     .describe("成片 / 逐镜画幅（比例 + 清晰度，缺省项按成片默认画幅补齐）"),
   fps: z.number().int().positive().optional().describe("成片 / 逐镜帧率"),
-  ttsWorkflowId: z.string().optional().describe("逐镜对白 TTS 工作流 id（缺省回落项目默认）"),
+  ttsWorkflowId: z
+    .string()
+    .optional()
+    .describe(
+      '逐镜对白 TTS 工作流 id（取自 workshop_list_workflows(kind="tts") 或 workshop_list_voices 的 ttsWorkflows[].id；缺省回落项目默认）',
+    ),
   source: z.enum(RUN_SOURCES).optional().describe("触发来源：ui / cli / mcp；缺省 mcp"),
 } satisfies z.ZodRawShape;
 
@@ -71,7 +95,7 @@ export type RunStartToolArgs = z.infer<z.ZodObject<typeof runStartInputShape>>;
 
 /** MCP 工具入参 → RunStartInput（金额单价合并成 unitPrices；其余原样透传）。 */
 export function runStartInputOf(args: RunStartToolArgs): RunStartInput {
-  return {
+  return compactRunStartInput({
     approvalMode: args.approvalMode,
     autoReview: args.autoReview,
     draftFirst: args.draftFirst,
@@ -99,5 +123,5 @@ export function runStartInputOf(args: RunStartToolArgs): RunStartInput {
     fps: args.fps,
     ttsWorkflowId: args.ttsWorkflowId,
     ...(args.source === undefined ? {} : { source: args.source }),
-  };
+  });
 }

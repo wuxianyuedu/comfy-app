@@ -3,17 +3,16 @@
  * 未挂载时 measured 为 0，参与包围盒会算出远小于内容的框，打开停在空白，ISSUE #394）；
  * ② **包含折叠节点声明的尺寸**（折叠态不渲染 body，用 `style.width/height` 兜底）。
  * 坐标按**卡片顶边**参与（与 React Flow `position` 同口径，混用 body 顶边会整体上移）。 */
-
 /** 参与包围盒计算的节点最小结构。`wfNode` / `wfSubgraph` 节点与纯数据对象都能满足。 */
 import { clamp } from "~/lib/clamp";
 
 export type FitBoundsNode = {
-  height?: number;
-  id?: string;
-  measured?: { height?: number; width?: number };
+  height?: number | undefined;
+  id?: string | undefined;
+  measured?: { height?: number | undefined; width?: number | undefined } | undefined;
   position: { x: number; y: number };
-  style?: { height?: number | string; width?: number | string };
-  width?: number;
+  style?: { height?: number | string | undefined; width?: number | string | undefined } | undefined;
+  width?: number | undefined;
 };
 
 export type Bounds = {

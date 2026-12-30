@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { X } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
@@ -70,7 +71,7 @@ export const InputMappingRow = ({
   onRemove,
   error,
 }: {
-  error?: InputRowError;
+  error?: InputRowError | undefined;
   index: number;
   mode: string;
   onChange: (next: { field: string; type: WorkshopInputType }) => void;
@@ -235,6 +236,28 @@ export function hasConstantErrors(adapter: RemoteModeAdapter): boolean {
 }
 
 /** 固定值的一行（#3590/#5765）：请求体字段名 → 每次请求原样带上的值。 */
+const NUMBER_INPUT_RE = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function isIntermediateNumber(text: string): boolean {
+  return (
+    text === "" ||
+    text === "-" ||
+    text === "." ||
+    text === "-." ||
+    /^-?\d+\.$/.test(text) ||
+    /^-?\d+\.\d+[eE][+-]?$/.test(text)
+  );
+}
+
+function parseNumberInput(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed || !NUMBER_INPUT_RE.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export const ConstantRow = ({
   mode,
   row,
@@ -243,14 +266,17 @@ export const ConstantRow = ({
   onRemove,
   error,
 }: {
-  error?: ConstantRowError;
+  error?: ConstantRowError | undefined;
   index: number;
   mode: string;
   onChange: (next: { field: string; value: AdapterConstantValue }) => void;
   onRemove: () => void;
   row: { field: string; value: AdapterConstantValue };
 }) => {
-  const kind = constantKindOf(row.value);
+  const [kind, setKind] = useState<ConstantKind>(() => constantKindOf(row.value));
+  const [text, setText] = useState(() => constantValueText(row.value, kind));
+  const [localError, setLocalError] = useState<string | null>(null);
+  const shownError = error?.value ?? localError;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -279,7 +305,11 @@ export const ConstantRow = ({
               null: null,
               json: {},
             };
-            onChange({ field: row.field, value: defaults[nextKind] });
+            const nextValue = defaults[nextKind];
+            setKind(nextKind);
+            setText(constantValueText(nextValue, nextKind));
+            setLocalError(null);
+            onChange({ field: row.field, value: nextValue });
           }}
           size="sm"
           value={kind}
@@ -312,11 +342,46 @@ export const ConstantRow = ({
           <input
             aria-label={`${modeLabel(mode)} 第 ${index + 1} 行固定值的取值`}
             className="border-border bg-bg focus:border-primary min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs outline-none"
+            onBlur={() => {
+              if (kind === "number" && parseNumberInput(text) === null && text.trim() !== "") {
+                setLocalError("请输入有效数字");
+              }
+            }}
             onChange={(event) => {
-              onChange({ field: row.field, value: parseConstantValue(event.target.value, kind) });
+              const raw = event.target.value;
+              setText(raw);
+              if (kind === "string") {
+                setLocalError(null);
+                onChange({ field: row.field, value: raw });
+                return;
+              }
+              if (kind === "number") {
+                const parsed = parseNumberInput(raw);
+                if (parsed === null) {
+                  setLocalError(
+                    isIntermediateNumber(raw) || raw.trim() === "" ? null : "请输入有效数字",
+                  );
+                } else {
+                  setLocalError(null);
+                  onChange({ field: row.field, value: parsed });
+                }
+                return;
+              }
+              try {
+                const parsed: unknown = JSON.parse(raw);
+                if (isAdapterConstantValue(parsed)) {
+                  setLocalError(null);
+                  onChange({ field: row.field, value: parsed });
+                } else {
+                  setLocalError("JSON 不合法");
+                }
+              } catch {
+                /* catch-ignore: JSON 解析失败转为行内校验提示，由输入框展示给用户 */
+                setLocalError(raw.trim() === "" ? null : "JSON 不合法");
+              }
             }}
             placeholder={kind === "number" ? "20" : kind === "json" ? '{"key":"value"}' : "固定值"}
-            value={constantValueText(row.value, kind)}
+            value={text}
           />
         )}
         <Button
@@ -329,9 +394,9 @@ export const ConstantRow = ({
           <X aria-hidden className="size-4" data-icon="inline-start" />
         </Button>
       </div>
-      {(error?.field ?? error?.value) && (
+      {(error?.field ?? shownError) && (
         <p className="text-destructive text-2xs pl-1">
-          {[error.field, error.value].filter(Boolean).join("；")}
+          {[error?.field, shownError].filter(Boolean).join("；")}
         </p>
       )}
     </div>
@@ -341,6 +406,9 @@ export const ConstantRow = ({
 export type InputRowError = { field?: string; type?: string };
 
 export function validateAdapterInputs(adapter: RemoteModeAdapter): Array<InputRowError> {
+  if (adapter.inputs.length === 0) {
+    return [{ field: "每个模式至少保留一条输入映射" }];
+  }
   const typeCounts = new Map<string, number>();
   const fieldCounts = new Map<string, number>();
   for (const row of adapter.inputs) {

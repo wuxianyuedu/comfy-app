@@ -126,7 +126,7 @@ export async function runDiscoverStreaming(
      * 「0 个包」降级，后续父目录照常扫——此前进程卡住时整条流永久挂着。 */
     const guard = createStreamChildGuard({
       label: `自定义节点探测（${parent}）`,
-      signal,
+      ...(signal === undefined ? {} : { signal }),
       onGiveUp: (reason) => {
         if (progress.resolved) {
           return;
@@ -190,15 +190,15 @@ export async function runDiscoverStreaming(
           const fields: DiscoverProgressFields = { phase, msg: "" };
           const msgM = /\|?msg=(?<msg>[^|]*)/.exec(rest);
           if (msgM) {
-            fields.msg = msgM.groups?.msg ?? "";
+            fields.msg = msgM.groups?.["msg"] ?? "";
           } else {
             fields.msg = rest;
           }
           const kvRegex = /\|?(?<key>discovered|done|total)=(?<value>\d+)/g;
           let kv: RegExpExecArray | null;
           while ((kv = kvRegex.exec(rest)) !== null) {
-            const n = Number.parseInt(kv.groups?.value ?? "", 10);
-            const k = kv.groups?.key ?? "";
+            const n = Number.parseInt(kv.groups?.["value"] ?? "", 10);
+            const k = kv.groups?.["key"] ?? "";
             if (k === "discovered") {
               fields.discovered = n;
             } else if (k === "done") {

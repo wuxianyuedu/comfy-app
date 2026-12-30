@@ -1,10 +1,7 @@
 "use client";
-
 // ── 「模式契约」编辑器的输入口编辑动作 ────────────────────────────────────
 // 从 useModeContractEditor 拆出：对草稿的 inputs / 自定义口 / 必备口做增删改。
-
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
-
 import {
   isContractInputLabelTaken,
   moveContractInput,

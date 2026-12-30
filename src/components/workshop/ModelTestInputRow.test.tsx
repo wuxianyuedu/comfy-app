@@ -27,7 +27,7 @@ function renderImageRow({
   render(
     <InputRow
       control="image"
-      disabled={disabled}
+      {...(disabled === undefined ? {} : { disabled })}
       id="model-test-input-first-frame"
       label="首帧图片"
       onChange={onChange}
@@ -92,14 +92,14 @@ describe("InputRow 的图片拖拽上传（ISSUE #4975）", () => {
     const row = dropTarget();
 
     fireEvent.dragEnter(row, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(row.dataset.active).toBe("true");
+    expect(row.dataset["active"]).toBe("true");
 
     fireEvent.dragLeave(row, { dataTransfer: { types: ["Files"], files: [] } });
-    expect(row.dataset.active).toBe("false");
+    expect(row.dataset["active"]).toBe("false");
 
     fireEvent.dragEnter(row, { dataTransfer: { types: ["Files"], files: [] } });
     fireEvent.drop(row, { dataTransfer: { files: [imgFile()], types: ["Files"] } });
-    expect(row.dataset.active).toBe("false");
+    expect(row.dataset["active"]).toBe("false");
   });
 
   it("已有值：缩略图 + 换一张 / 清除；此时拖入图片仍走 onPickFile", () => {
@@ -123,7 +123,7 @@ describe("InputRow 的图片拖拽上传（ISSUE #4975）", () => {
     fireEvent.dragEnter(row, { dataTransfer: { types: ["Files"], files: [] } });
     fireEvent.drop(row, { dataTransfer: { files: [imgFile()], types: ["Files"] } });
 
-    expect(row.dataset.active).toBe("false");
+    expect(row.dataset["active"]).toBe("false");
   });
 });
 

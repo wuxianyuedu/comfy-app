@@ -1,9 +1,10 @@
 /* 画布节点挂载对账的终态收口：陈旧 status="running" 的任务在服务端已 TIMEOUT 时，
  * 节点必须从 running 收口到 error（默认文案「生成超时」），不能永远停在「生成中…」。 */
 import { cleanup, renderHook } from "@testing-library/react";
+import type { CanvasNodePatch } from "./use-node-patch";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultData, type CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+import { defaultData } from "~/lib/project-canvas/canvas-types";
 
 const detailQueryMock = vi.fn<(args: { id: string }) => Promise<unknown>>();
 vi.mock("~/trpc/vanilla", () => ({
@@ -22,7 +23,7 @@ afterEach(() => {
 function renderReconcile(
   status: "running" | "idle",
   taskId: string,
-  patch = vi.fn<(p: Partial<CanvasNodeData>) => void>(),
+  patch = vi.fn<(p: CanvasNodePatch) => void>(),
 ) {
   const data = { ...defaultData("image"), status, taskId };
   const result = renderHook(() =>

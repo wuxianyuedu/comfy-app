@@ -7,8 +7,8 @@
 // busy/importing 只是展示态、不能当并发守卫；② 结果只回写发起时所属项目的角色列表。
 
 import React from "react";
-import { createThrottleGate } from "~/components/ui/use-throttled-progress";
-import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
+import { createThrottleGate, type ThrottleGate } from "~/components/ui/use-throttled-progress";
+import { useReentrancyLock, type ReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 
 import { errorMessage } from "~/lib/error-message";
 import {
@@ -27,7 +27,9 @@ import {
 } from "~/lib/workshop/character-portrait-client";
 import { persistGenerationLogs } from "~/lib/workshop/generation-log-client";
 import type { Character, CharacterPortrait } from "~/lib/workshop/types";
-import { DEFAULT_SHOT_SIZE, shotSizeSummary, type ShotSizeState } from "../shot-size-config";
+import { shotSizeSummary, type ShotSizeState } from "../shot-size-config";
+import { compileCharacterPortraitPrompt, PORTRAIT_SIZE } from "~/lib/workshop/portrait-prompt";
+import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 
 /** 定妆照生成通道：本机 ComfyUI 工作流 / 远端 API 直连。 */
 export type PortraitChannel = "local" | "remote";
@@ -44,6 +46,8 @@ export type PortraitGenerateOverrides = {
   localLabel?: string;
   /** 本次使用的工作流库工作流 id（本地通道）。 */
   localWorkflowId?: string;
+  /** 模型提示词方言（缺省按底模族推断）。 */
+  promptDialect?: PromptDialect;
   /** 本次使用的设置页「远端模型」名（远端通道）。 */
   remoteModel?: string;
 };
@@ -101,6 +105,248 @@ function toPersistable(entry: PortraitLogEntry) {
   return { ts: entry.ts, kind: entry.level, summary: entry.text };
 }
 
+function portraitPromptOf(character: Character, overrides?: PortraitGenerateOverrides): string {
+  return compileCharacterPortraitPrompt({
+    character,
+    dialect: overrides?.promptDialect ?? "natural",
+  });
+}
+
+type PortraitRoute = {
+  channel: PortraitChannel;
+  localLabel: string;
+  localWorkflowId: string;
+  modelLabel: string;
+  remoteModel: string;
+};
+
+function portraitRouteOf(overrides?: PortraitGenerateOverrides): PortraitRoute {
+  const remoteModel = (overrides?.remoteModel ?? "").trim();
+  const localWorkflowId = (overrides?.localWorkflowId ?? "").trim();
+  const localLabel = (overrides?.localLabel ?? "").trim();
+  const channel: PortraitChannel = remoteModel === "" ? "local" : "remote";
+  const localText = localLabel === "" ? "库工作流" : localLabel;
+  const remoteText = remoteModel === "" ? "远端 API" : `远端 API · ${remoteModel}`;
+  const modelLabel = channel === "local" ? `本地 · ${localText}` : remoteText;
+  return { channel, localLabel, localWorkflowId, modelLabel, remoteModel };
+}
+
+function startLogOf(label: string, modelLabel: string, size: string): PortraitLogEntry {
+  return makePortraitLog("info", `开始为「${label}」生成定妆照（${modelLabel} · ${size}）`);
+}
+
+function localCandidateOf(url: string, taskId: string, localLabel: string): CharacterPortrait {
+  return {
+    url,
+    source: "local",
+    ...(localLabel === "" ? {} : { model: localLabel }),
+    taskId,
+    createdAt: Date.now(),
+  };
+}
+
+function remoteCandidateOf(url: string, remoteModel: string): CharacterPortrait {
+  return {
+    url,
+    source: "remote",
+    ...(remoteModel === "" ? {} : { model: remoteModel }),
+    createdAt: Date.now(),
+  };
+}
+
+type PortraitSessionContext = {
+  appendLog: (entry: PortraitLogEntry) => void;
+  fail: (message: string) => void;
+  progressGate: { current: ThrottleGate };
+  projectId: string;
+  setSession: React.Dispatch<React.SetStateAction<PortraitSession>>;
+  size: ShotSizeState;
+  taskLock: ReentrancyLock;
+  writeBackCandidate: (
+    characterId: string,
+    candidate: CharacterPortrait,
+    originProjectId: string,
+  ) => boolean;
+};
+
+async function runPortraitGenerate(
+  ctx: PortraitSessionContext,
+  character: Character,
+  overrides?: PortraitGenerateOverrides,
+): Promise<void> {
+  const { taskLock, fail, appendLog, setSession, projectId } = ctx;
+  /* 并发守卫用同步闸门，不读 session.busy（它是渲染态）：*/
+  if (!taskLock.tryEnter()) {
+    return;
+  }
+  /* 拿到锁之后的每一条路径（含门禁早退）都必须走到 finally 归还 ——
+   * 旧实现里「提示词为空 / 未选工作流」的门禁早退直接 return，锁被
+   * 永久占住，之后所有生成 / 导入都静默无响应（点了没反应）。 */
+  try {
+    const prompt = portraitPromptOf(character, overrides);
+    if (!prompt) {
+      fail("该角色还没有生成提示词，请先补全角色信息（外貌 / 服装等会自动合成提示词）");
+      return;
+    }
+    /* 通道由调用侧解析出的候选派生：带 remoteModel = 远端 API；
+     * 带 localWorkflowId = 本地工作流。两者都没带 = 没选模型，门禁早退。 */
+    const { channel, localLabel, localWorkflowId, modelLabel, remoteModel } =
+      portraitRouteOf(overrides);
+    if (channel === "local" && !localWorkflowId) {
+      fail("请先选择图片模型（先选模式，再在「本地 / 远端模型」里选一个）");
+      return;
+    }
+    /* 日志里写「比例 + 档位（+ 倍数）」而不是折算出来的像素 —— 尺寸的表达
+     *  就是这两种，具体像素由目标工作流按它自己的口径算。 */
+    const size = shotSizeSummary(ctx.size);
+    const label = character.name || "该角色";
+    /** 结果归属的项目：与 projectIdRef 比对，防止写进别的项目的角色列表。 */
+    const originProjectId = projectId;
+    /* 首行（本次用的通道 · 模型 · 尺寸）直接重置成会话日志，不经过 appendLog，
+     *  故这里单独落一次盘 —— 否则 log/workshop/ 的历史里只有「完成」没有「开始」，
+     *  回看时看不出这一张是用什么参数跑的。 */
+    const startLog = startLogOf(label, modelLabel, size);
+    persistGenerationLogs("portrait", [toPersistable(startLog)]);
+    setSession((prev) => ({
+      ...prev,
+      busy: true,
+      focusCharacterId: character.id,
+      /* 远端是一次性请求、不提供进度：这一路用 null 表示「不确定」，
+       *  别拿 0 冒充「刚开始」。 */
+      progress: channel === "remote" ? null : 0,
+      modelLabel,
+      status: "",
+      error: "",
+      log: [startLog],
+    }));
+    const negative = character.negativePrompt || undefined;
+    const req: PortraitRequest = {
+      prompt,
+      ...(negative === undefined ? {} : { negative }),
+      /* 尺寸表达原样带过去：三条通道各自要的形状由网络层现算。 */
+      size: ctx.size,
+    };
+    if (channel === "local") {
+      /* 本地通道只有库工作流这条路：内置 txt2img（+ Checkpoint）已移除。 */
+      const { taskId, url } = await generateWorkflowPortrait(
+        req,
+        { workflowId: localWorkflowId },
+        {
+          onProgress: (pct) => {
+            /* 高频回调：节流判据与别处同源（规范 16 §16.2.4.68）；
+             * 「焦点还是不是这个角色」是本域的判据，留在调用处。 */
+            if (!ctx.progressGate.current.allow(character.id)) {
+              return;
+            }
+            setSession((prev) =>
+              prev.focusCharacterId === character.id ? { ...prev, progress: pct } : prev,
+            );
+          },
+          onLog: (entry) => {
+            if (entry.level === "progress") {
+              return;
+            }
+            appendLog(makePortraitLog(entry.level === "error" ? "error" : "info", entry.msg));
+          },
+        },
+      );
+      const attached = ctx.writeBackCandidate(
+        character.id,
+        localCandidateOf(url, taskId, localLabel),
+        originProjectId,
+      );
+      if (!attached) {
+        return;
+      }
+      setSession((prev) => ({
+        ...prev,
+        progress: 100,
+        status: `已生成一张定妆照（${modelLabel}），可在下方候选里挑选`,
+      }));
+      appendLog(makePortraitLog("success", `定妆照生成完成（任务 ${taskId.slice(0, 12)}…）`));
+      return;
+    }
+    const url = await generateRemotePortrait(req, {
+      projectId,
+      name: `${label}-定妆照-${Date.now()}`,
+      ...(remoteModel === "" ? {} : { model: remoteModel }),
+    });
+    const attached = ctx.writeBackCandidate(
+      character.id,
+      remoteCandidateOf(url, remoteModel),
+      originProjectId,
+    );
+    if (!attached) {
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      status: `已生成一张定妆照（${modelLabel}），可在下方候选里挑选`,
+    }));
+    appendLog(makePortraitLog("success", "远端 API 返回图片完成"));
+  } catch (error: unknown) {
+    const message = errorMessage(error, "定妆照生成失败");
+    fail(message);
+    appendLog(makePortraitLog("error", message));
+  } finally {
+    /* focusCharacterId 保留：让发起本次生成的角色卡继续展示状态与日志。
+     * busy 与锁一起复位：门禁早退（return）也走这里，锁绝不带出函数。 */
+    taskLock.exit();
+    setSession((prev) => ({ ...prev, busy: false }));
+  }
+}
+
+async function runPortraitImport(
+  ctx: PortraitSessionContext,
+  character: Character,
+  file: File,
+): Promise<void> {
+  const { taskLock, fail, appendLog, setSession, projectId } = ctx;
+  /* 与生成共用同一把锁：导入与生成不允许叠加。 */
+  if (!taskLock.tryEnter()) {
+    return;
+  }
+  /* 拿到锁之后的每一条路径（含「非图片文件」的门禁早退）都必须走到
+   * finally 归还 —— 旧实现里类型检查失败直接 return，之后所有生成 /
+   * 导入都被这把没还的锁静默挡死（同 generate 的回归口径）。 */
+  try {
+    if (!file.type.startsWith("image/")) {
+      fail("只能导入图片文件");
+      return;
+    }
+    const originProjectId = projectId;
+    setSession((prev) => ({
+      ...prev,
+      importing: true,
+      focusCharacterId: character.id,
+      status: "",
+      error: "",
+    }));
+    const url = await importPortraitFile(file, { projectId });
+    const attached = ctx.writeBackCandidate(
+      character.id,
+      { url, source: "import", createdAt: Date.now() },
+      originProjectId,
+    );
+    if (!attached) {
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      status: `已导入 ${file.name}，可在下方候选里挑选`,
+    }));
+  } catch (error: unknown) {
+    const message = errorMessage(error, "导入定妆照失败");
+    fail(message);
+    /* 与生成失败同款：导入失败也进执行日志，否则「生成过程」面板与
+     *  log/workshop/ 的落盘历史里完全看不到这次失败。 */
+    appendLog(makePortraitLog("error", message));
+  } finally {
+    taskLock.exit();
+    setSession((prev) => ({ ...prev, importing: false }));
+  }
+}
+
 function initialSession(): PortraitSession {
   return {
     focusCharacterId: "",
@@ -109,7 +355,7 @@ function initialSession(): PortraitSession {
     channel: "local",
     remoteModel: "",
     localWorkflowId: "",
-    size: DEFAULT_SHOT_SIZE,
+    size: PORTRAIT_SIZE,
     progress: null,
     modelLabel: "",
     status: "",
@@ -209,200 +455,41 @@ export function useCharacterPortrait(opts: {
   );
 
   const generate = React.useCallback(
-    async (character: Character, overrides?: PortraitGenerateOverrides) => {
-      /* 并发守卫用同步闸门，不读 session.busy（它是渲染态）：*/
-      if (!taskLock.tryEnter()) {
-        return;
-      }
-      /* 拿到锁之后的每一条路径（含门禁早退）都必须走到 finally 归还 ——
-       * 旧实现里「提示词为空 / 未选工作流」的门禁早退直接 return，锁被
-       * 永久占住，之后所有生成 / 导入都静默无响应（点了没反应）。 */
-      try {
-        const prompt = character.positivePrompt.trim();
-        if (!prompt) {
-          fail("该角色还没有生成提示词，请先补全角色信息（外貌 / 服装等会自动合成提示词）");
-          return;
-        }
-        /* 通道由调用侧解析出的候选派生（#4834）：带 remoteModel = 远端 API；
-         * 带 localWorkflowId = 本地工作流。两者都没带 = 没选模型，门禁早退。 */
-        const remoteModel = (overrides?.remoteModel ?? "").trim();
-        const localWorkflowId = (overrides?.localWorkflowId ?? "").trim();
-        const channel: "local" | "remote" = remoteModel === "" ? "local" : "remote";
-        if (channel === "local" && !localWorkflowId) {
-          fail("请先选择图片模型（先选模式，再在「本地 / 远端模型」里选一个）");
-          return;
-        }
-        /* 日志里写「比例 + 档位（+ 倍数）」而不是折算出来的像素 —— 尺寸的表达
-         *  就是这两种，具体像素由目标工作流按它自己的口径算。 */
-        const size = shotSizeSummary(session.size);
-        const label = character.name || "该角色";
-        const localLabel = (overrides?.localLabel ?? "").trim();
-        const modelLabel =
-          channel === "local"
-            ? `本地 · ${localLabel || "库工作流"}`
-            : remoteModel
-              ? `远端 API · ${remoteModel}`
-              : "远端 API";
-        /* 从这里到第一个 await 之间是同步区：闸门已被上面的 `tryEnter` 占住，
-         *  第二次调用必定被那道守卫挡下。 */
-        /** 结果归属的项目：与 projectIdRef 比对，防止写进别的项目的角色列表。 */
-        const originProjectId = projectId;
-        /* 首行（本次用的通道 · 模型 · 尺寸）直接重置成会话日志，不经过 appendLog，
-         *  故这里单独落一次盘 —— 否则 log/workshop/ 的历史里只有「完成」没有「开始」，
-         *  回看时看不出这一张是用什么参数跑的。 */
-        const startLog = makePortraitLog(
-          "info",
-          `开始为「${label}」生成定妆照（${modelLabel} · ${size}）`,
-        );
-        persistGenerationLogs("portrait", [toPersistable(startLog)]);
-        setSession((prev) => ({
-          ...prev,
-          busy: true,
-          focusCharacterId: character.id,
-          /* 远端是一次性请求、不提供进度：这一路用 null 表示「不确定」，
-           *  别拿 0 冒充「刚开始」。 */
-          progress: channel === "remote" ? null : 0,
-          modelLabel,
-          status: "",
-          error: "",
-          log: [startLog],
-        }));
-        const req: PortraitRequest = {
-          prompt,
-          negative: character.negativePrompt || undefined,
-          /* 尺寸表达原样带过去：三条通道各自要的形状由网络层现算。 */
+    (character: Character, overrides?: PortraitGenerateOverrides) =>
+      runPortraitGenerate(
+        {
+          appendLog,
+          fail,
+          progressGate,
+          projectId,
+          setSession,
           size: session.size,
-        };
-        if (channel === "local") {
-          /* 本地通道只有库工作流这条路：内置 txt2img（+ Checkpoint）已移除。 */
-          const { taskId, url } = await generateWorkflowPortrait(
-            req,
-            { workflowId: localWorkflowId },
-            {
-              onProgress: (pct) => {
-                /* 高频回调：节流判据与别处同源（规范 16 §16.2.4.68）；
-                 * 「焦点还是不是这个角色」是本域的判据，留在调用处。 */
-                if (!progressGate.current.allow(character.id)) {
-                  return;
-                }
-                setSession((prev) =>
-                  prev.focusCharacterId === character.id ? { ...prev, progress: pct } : prev,
-                );
-              },
-              onLog: (entry) => {
-                if (entry.level === "progress") {
-                  return;
-                }
-                appendLog(makePortraitLog(entry.level === "error" ? "error" : "info", entry.msg));
-              },
-            },
-          );
-          const attached = writeBackCandidate(
-            character.id,
-            {
-              url,
-              source: "local",
-              ...(localLabel ? { model: localLabel } : {}),
-              taskId,
-              createdAt: Date.now(),
-            },
-            originProjectId,
-          );
-          if (!attached) {
-            return;
-          }
-          setSession((prev) => ({
-            ...prev,
-            progress: 100,
-            status: `已生成一张定妆照（${modelLabel}），可在下方候选里挑选`,
-          }));
-          appendLog(makePortraitLog("success", `定妆照生成完成（任务 ${taskId.slice(0, 12)}…）`));
-        } else {
-          const url = await generateRemotePortrait(req, {
-            projectId,
-            name: `${label}-定妆照-${Date.now()}`,
-            ...(remoteModel ? { model: remoteModel } : {}),
-          });
-          const attached = writeBackCandidate(
-            character.id,
-            {
-              url,
-              source: "remote",
-              ...(remoteModel ? { model: remoteModel } : {}),
-              createdAt: Date.now(),
-            },
-            originProjectId,
-          );
-          if (!attached) {
-            return;
-          }
-          setSession((prev) => ({
-            ...prev,
-            status: `已生成一张定妆照（${modelLabel}），可在下方候选里挑选`,
-          }));
-          appendLog(makePortraitLog("success", "远端 API 返回图片完成"));
-        }
-      } catch (error: unknown) {
-        const message = errorMessage(error, "定妆照生成失败");
-        fail(message);
-        appendLog(makePortraitLog("error", message));
-      } finally {
-        /* focusCharacterId 保留：让发起本次生成的角色卡继续展示状态与日志。
-         * busy 与锁一起复位：门禁早退（return）也走这里，锁绝不带出函数。 */
-        taskLock.exit();
-        setSession((prev) => ({ ...prev, busy: false }));
-      }
-    },
+          taskLock,
+          writeBackCandidate,
+        },
+        character,
+        overrides,
+      ),
     [taskLock, session.size, projectId, writeBackCandidate, appendLog, fail],
   );
 
   const importFile = React.useCallback(
-    async (character: Character, file: File) => {
-      /* 与生成共用同一把锁：导入与生成不允许叠加。 */
-      if (!taskLock.tryEnter()) {
-        return;
-      }
-      /* 拿到锁之后的每一条路径（含「非图片文件」的门禁早退）都必须走到
-       * finally 归还 —— 旧实现里类型检查失败直接 return，之后所有生成 /
-       * 导入都被这把没还的锁静默挡死（同 generate 的回归口径）。 */
-      try {
-        if (!file.type.startsWith("image/")) {
-          fail("只能导入图片文件");
-          return;
-        }
-        const originProjectId = projectId;
-        setSession((prev) => ({
-          ...prev,
-          importing: true,
-          focusCharacterId: character.id,
-          status: "",
-          error: "",
-        }));
-        const url = await importPortraitFile(file, { projectId });
-        const attached = writeBackCandidate(
-          character.id,
-          { url, source: "import", createdAt: Date.now() },
-          originProjectId,
-        );
-        if (!attached) {
-          return;
-        }
-        setSession((prev) => ({
-          ...prev,
-          status: `已导入 ${file.name}，可在下方候选里挑选`,
-        }));
-      } catch (error: unknown) {
-        const message = errorMessage(error, "导入定妆照失败");
-        fail(message);
-        /* 与生成失败同款：导入失败也进执行日志，否则「生成过程」面板与
-         *  log/workshop/ 的落盘历史里完全看不到这次失败。 */
-        appendLog(makePortraitLog("error", message));
-      } finally {
-        taskLock.exit();
-        setSession((prev) => ({ ...prev, importing: false }));
-      }
-    },
-    [taskLock, projectId, writeBackCandidate, appendLog, fail],
+    (character: Character, file: File) =>
+      runPortraitImport(
+        {
+          appendLog,
+          fail,
+          progressGate,
+          projectId,
+          setSession,
+          size: session.size,
+          taskLock,
+          writeBackCandidate,
+        },
+        character,
+        file,
+      ),
+    [taskLock, session.size, projectId, writeBackCandidate, appendLog, fail],
   );
 
   return [session, { patch, appendLog, generate, importFile, select, remove }];

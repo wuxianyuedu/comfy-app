@@ -31,22 +31,24 @@ type DynamicWorkflowFormViewProps = {
   /** 多模式：当前模式码。传入后 renderRow 按该模式解析 required / seedMode
    * （resolveEntryRequired / resolveEntrySeedMode），使行内「必填/可选」与
    * seed 递增递减显示的是该模式的覆盖值。不传 = 按条目全局值（兼容旧场景）。 */
-  mode?: string | null;
-  onFocusNode?: (nodeId: string) => void;
-  onLabelChange?: (ioKey: string, label: string) => void;
-  onReorder?: WorkflowIOReorderHandler;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  mode?: string | null | undefined;
+  onFocusNode?: ((nodeId: string) => void) | undefined;
+  onLabelChange?: ((ioKey: string, label: string) => void) | undefined;
+  onReorder?: WorkflowIOReorderHandler | undefined;
+  onRequiredChange?: ((ioKey: string, required: boolean) => void) | undefined;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
   /** 参数名旁的只读徽标（如必填 / 可选标记）；省略不渲染。 */
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   /** 行尾附加的只读徽标（工作流库画布节点用它标出每个参数连到的「对外参数」）。 */
-  rowTrailing?: (entry: EnrichedWidget) => ReactNode;
-  seedModes?: Record<string, string>;
+  rowTrailing?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  seedModes?: Record<string, string> | undefined;
+  /** 参数行右侧常驻显示来源节点名（见 DynamicWorkflowFormProps.showNodeTitle）。 */
+  showNodeTitle: boolean;
   showOutputs: boolean;
   /** IO 编辑态：行内 👁 切换参数在 visibilityMode 模式下的可见性。 */
-  visibilityMode?: string | null;
-  workflowId?: string;
+  visibilityMode?: string | null | undefined;
+  workflowId?: string | undefined;
 };
 
 function splitGroupedRows(
@@ -127,12 +129,12 @@ const FormPortSection = ({
 }: {
   compact: boolean;
   controller: DynamicWorkflowFormController;
-  onReorder?: WorkflowIOReorderHandler;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
+  onReorder?: WorkflowIOReorderHandler | undefined;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
   outputs: DynamicWorkflowFormController["outputs"];
   portEntries: DynamicWorkflowFormController["portEntries"];
-  rowBadge?: (entry: EnrichedWidget) => ReactNode;
-  seedModes?: Record<string, string>;
+  rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
+  seedModes?: Record<string, string> | undefined;
   showOutputs: boolean;
   uploading: boolean;
   uploadTarget: string | null;
@@ -172,26 +174,28 @@ const FormPortSection = ({
   );
 };
 
-export const DynamicWorkflowFormView = ({
-  controller,
-  loading,
-  disabled,
-  compact,
-  showOutputs,
-  emptyHint,
-  workflowId,
-  seedModes,
-  onSeedModeChange,
-  onFocusNode,
-  onLabelChange,
-  onRequiredChange,
-  visibilityMode,
-  onVisibilityChange,
-  onReorder,
-  mode,
-  rowBadge,
-  rowTrailing,
-}: DynamicWorkflowFormViewProps) => {
+export const DynamicWorkflowFormView = (props: DynamicWorkflowFormViewProps) => {
+  const {
+    controller,
+    loading,
+    disabled,
+    compact,
+    showOutputs,
+    emptyHint,
+    workflowId,
+    seedModes,
+    showNodeTitle,
+    onSeedModeChange,
+    onFocusNode,
+    onLabelChange,
+    onRequiredChange,
+    visibilityMode,
+    onVisibilityChange,
+    onReorder,
+    mode,
+    rowBadge,
+    rowTrailing,
+  } = props;
   if (loading) {
     return <LoadingSkeleton />;
   }
@@ -239,6 +243,7 @@ export const DynamicWorkflowFormView = ({
         rowBadge,
         rowTrailing,
         seedModes,
+        showNodeTitle,
         visibilityMode,
       }}
       withHandle={withHandle}

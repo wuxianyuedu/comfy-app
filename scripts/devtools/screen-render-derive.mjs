@@ -37,7 +37,7 @@ import { MIN_TARGET_PX } from "./screen-render-probes.mjs";
  * @property {string} [html] 命中元素的外层标签（截断过的原文）
  * @property {"control" | "container"} [kind] 焦点环候选：控件，还是带 tabindex 的容器
  * @property {string} [tag] 命中元素的标签名
- * @property {string} [shot] 焦点环候选的聚焦态截图落点（相对仓库根）
+ * @property {string | undefined} [shot] 焦点环候选的聚焦态截图落点（相对仓库根）
  */
 
 /**
@@ -89,33 +89,33 @@ export function deriveTruncated(census) {
   }
   const out = [];
   for (const item of census.text) {
-    const overflowX = String(item.overflowX ?? "");
-    const ellipsis = item.ellipsis === true;
+    const overflowX = String(item["overflowX"] ?? "");
+    const ellipsis = item["ellipsis"] === true;
     const clamped =
-      item.lineClamp !== undefined && item.lineClamp !== "none" && item.lineClamp !== "";
+      item["lineClamp"] !== undefined && item["lineClamp"] !== "none" && item["lineClamp"] !== "";
     const clips = overflowX === "hidden" || overflowX === "clip" || ellipsis || clamped;
-    const cw = Number(item.cw ?? 0);
-    const ch = Number(item.ch ?? 0);
+    const cw = Number(item["cw"] ?? 0);
+    const ch = Number(item["ch"] ?? 0);
     /* 可见面小于 8px 的不是「被截断的文字」，是被收起来的文字（折叠侧栏的标签、
      * 只留 1px 的占位）—— 那是布局的隐藏态，不进这一条的账。 */
     if (!clips || cw < 8 || ch < 8) {
       continue;
     }
-    const cutX = Number(item.sw ?? 0) > cw + 1;
-    const cutY = clamped && Number(item.sh ?? 0) > Number(item.ch ?? 0) + 1;
+    const cutX = Number(item["sw"] ?? 0) > cw + 1;
+    const cutY = clamped && Number(item["sh"] ?? 0) > Number(item["ch"] ?? 0) + 1;
     if (!cutX && !cutY) {
       continue;
     }
     out.push({
-      key: `${String(item.tag)}|${String(item.text)}`,
+      key: `${String(item["tag"])}|${String(item["text"])}`,
       level:
         ellipsis || cutY ? /** @type {"P1" | "P2"} */ ("P2") : /** @type {"P1" | "P2"} */ ("P1"),
-      name: `「${String(item.text)}」`,
-      path: String(item.path ?? ""),
-      reason: `可见 ${cutX ? `${String(item.cw)}px，需要 ${String(item.sw)}px` : `高 ${String(item.ch)}px，需要 ${String(item.sh)}px`} · ${
+      name: `「${String(item["text"])}」`,
+      path: String(item["path"] ?? ""),
+      reason: `可见 ${cutX ? `${String(item["cw"])}px，需要 ${String(item["sw"])}px` : `高 ${String(item["ch"])}px，需要 ${String(item["sh"])}px`} · ${
         ellipsis ? "带省略号" : clamped ? "多行截断" : "无省略号直接切掉"
-      } · ${item.way ? "有看全入口" : "没有看全入口"}`,
-      region: String(item.region ?? ""),
+      } · ${item["way"] ? "有看全入口" : "没有看全入口"}`,
+      region: String(item["region"] ?? ""),
       rule: "truncated-text",
     });
   }
@@ -140,19 +140,19 @@ export function deriveStyleStats(census) {
     }
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   };
-  const sizes = count(text.map((item) => String(item.fontSize ?? "")));
+  const sizes = count(text.map((item) => String(item["fontSize"] ?? "")));
   const pairs = count(
-    text.map((item) => `${String(item.fontSize ?? "")}/${String(item.fontWeight ?? "")}`),
+    text.map((item) => `${String(item["fontSize"] ?? "")}/${String(item["fontWeight"] ?? "")}`),
   );
   const top = pairs[0]?.[1] ?? 0;
   return {
-    colors: count(text.map((item) => String(item.color ?? ""))).length,
-    fontFamilyCount: new Set(text.map((item) => String(item.fontFamily ?? ""))).size,
+    colors: count(text.map((item) => String(item["color"] ?? ""))).length,
+    fontFamilyCount: new Set(text.map((item) => String(item["fontFamily"] ?? ""))).size,
     fontSizes: sizes,
     pairs,
     textElements: text.length,
     topPairShare: text.length === 0 ? 0 : Number((top / text.length).toFixed(2)),
-    weights: count(text.map((item) => String(item.fontWeight ?? ""))).length,
+    weights: count(text.map((item) => String(item["fontWeight"] ?? ""))).length,
   };
 }
 
@@ -621,18 +621,12 @@ export function parseContrast(message) {
   }
   const groups = match.groups;
   return {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    background: groups.background ?? "",
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    expected: `${groups.expected ?? ""}:1`,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    foreground: groups.foreground ?? "",
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    ratio: `${groups.ratio ?? ""}:1`,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    size: (groups.size ?? "").trim(),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    weight: (groups.weight ?? "").trim(),
+    background: groups["background"] ?? "",
+    expected: `${groups["expected"] ?? ""}:1`,
+    foreground: groups["foreground"] ?? "",
+    ratio: `${groups["ratio"] ?? ""}:1`,
+    size: (groups["size"] ?? "").trim(),
+    weight: (groups["weight"] ?? "").trim(),
   };
 }
 

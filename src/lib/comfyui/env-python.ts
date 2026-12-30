@@ -123,6 +123,104 @@ export type PythonCandidate = {
  *
  * `exists` / `readFile` / `readdir` / `env` 可注入，便于单测与跨平台验证。
  */
+type CollectPythonDepsInput = {
+  env?: PythonEnvVars;
+  exists?: (p: string) => boolean;
+  homedir?: string;
+  platform?: NodeJS.Platform;
+  readdir?: (p: string) => Array<string>;
+  readFile?: (p: string) => string;
+};
+
+type ResolvedPythonDeps = {
+  env: PythonEnvVars;
+  exists: (p: string) => boolean;
+  home: string;
+  platform: NodeJS.Platform;
+  readdir: (p: string) => Array<string>;
+  readFile: (p: string) => string;
+};
+
+function readFileDefault(p: string): string {
+  try {
+    return fs.readFileSync(/*turbopackIgnore: true*/ p, "utf8");
+  } catch {
+    return "";
+  }
+}
+
+function readdirDefault(p: string): Array<string> {
+  try {
+    return fs.readdirSync(/*turbopackIgnore: true*/ p);
+  } catch {
+    return [];
+  }
+}
+
+function resolvePythonDeps(deps: CollectPythonDepsInput): ResolvedPythonDeps {
+  return {
+    exists: deps.exists ?? ((p: string) => fs.existsSync(p)),
+    readFile: deps.readFile ?? readFileDefault,
+    readdir: deps.readdir ?? readdirDefault,
+    // 默认从 process.env 只取本模块关心的三项，避免把整份 ProcessEnv 传进
+    // 纯函数（也便于单测构造「空环境」）。
+    env: deps.env ?? {
+      UV_PYTHON_INSTALL_DIR: process.env["UV_PYTHON_INSTALL_DIR"],
+      LOCALAPPDATA: process.env["LOCALAPPDATA"],
+      XDG_DATA_HOME: process.env["XDG_DATA_HOME"],
+    },
+    platform: deps.platform ?? process.platform,
+    home: deps.homedir ?? os.homedir(),
+  };
+}
+
+function collectPyvenvCandidates(
+  envRoots: Array<string>,
+  deps: ResolvedPythonDeps,
+  push: (exe: string, via: string) => void,
+): void {
+  for (const envRoot of envRoots) {
+    const cfgPath = path.join(envRoot, "pyvenv.cfg");
+    if (!deps.exists(/*turbopackIgnore: true*/ cfgPath)) {
+      continue;
+    }
+    const cfg = parsePyvenvCfg(deps.readFile(cfgPath));
+    const via = `${path.basename(envRoot)} 的 pyvenv.cfg`;
+    for (const exe of pythonPathsFromPyvenv(cfg, deps.platform)) {
+      // home 只给出目录时可能并不真的存在该解释器，过滤掉不存在项，
+      // 免得把一堆无意义的路径喂给进程表查询（查询本身不便宜）。
+      if (deps.exists(/*turbopackIgnore: true*/ exe)) {
+        push(exe, via);
+      }
+    }
+  }
+}
+
+function collectUvCandidates(
+  deps: ResolvedPythonDeps,
+  push: (exe: string, via: string) => void,
+): void {
+  for (const dir of uvPythonDirs(deps.env, deps.platform, deps.home)) {
+    for (const entry of deps.readdir(/*turbopackIgnore: true*/ dir)) {
+      if (!/^cpython-/i.test(entry)) {
+        continue;
+      }
+      const envDir = path.join(dir, entry);
+      // 形态 A：<env>/python.exe；形态 B：<env>/install/python.exe。
+      const relativePaths =
+        deps.platform === "win32"
+          ? ["python.exe", path.join("install", "python.exe")]
+          : ["bin/python3", "bin/python", path.join("install", "bin", "python3")];
+      for (const rel of relativePaths) {
+        const exe = path.join(envDir, rel);
+        if (deps.exists(/*turbopackIgnore: true*/ exe)) {
+          push(exe, "uv 托管的解释器");
+        }
+      }
+    }
+  }
+}
+
 export function collectComfyPythonCandidates(
   installRoot: string,
   deps: {
@@ -134,34 +232,7 @@ export function collectComfyPythonCandidates(
     readFile?: (p: string) => string;
   } = {},
 ): Array<PythonCandidate> {
-  const exists = deps.exists ?? ((p: string) => fs.existsSync(p));
-  const readFile =
-    deps.readFile ??
-    ((p: string) => {
-      try {
-        return fs.readFileSync(/*turbopackIgnore: true*/ p, "utf8");
-      } catch {
-        return "";
-      }
-    });
-  const readdir =
-    deps.readdir ??
-    ((p: string) => {
-      try {
-        return fs.readdirSync(/*turbopackIgnore: true*/ p);
-      } catch {
-        return [];
-      }
-    });
-  // 默认从 process.env 只取本模块关心的三项，避免把整份 ProcessEnv 传进
-  // 纯函数（也便于单测构造「空环境」）。
-  const env: PythonEnvVars = deps.env ?? {
-    UV_PYTHON_INSTALL_DIR: process.env.UV_PYTHON_INSTALL_DIR,
-    LOCALAPPDATA: process.env.LOCALAPPDATA,
-    XDG_DATA_HOME: process.env.XDG_DATA_HOME,
-  };
-  const platform = deps.platform ?? process.platform;
-  const home = deps.homedir ?? os.homedir();
+  const resolved = resolvePythonDeps(deps);
 
   const out: Array<PythonCandidate> = [];
   const seen = new Set<string>();
@@ -188,40 +259,10 @@ export function collectComfyPythonCandidates(
     path.join(root, "ComfyUI", ".venv"),
     path.join(root, "ComfyUI", "venv"),
   ];
-  for (const envRoot of envRoots) {
-    const cfgPath = path.join(envRoot, "pyvenv.cfg");
-    if (!exists(/*turbopackIgnore: true*/ cfgPath)) {
-      continue;
-    }
-    const cfg = parsePyvenvCfg(readFile(cfgPath));
-    const via = `${path.basename(envRoot)} 的 pyvenv.cfg`;
-    for (const exe of pythonPathsFromPyvenv(cfg, platform)) {
-      // home 只给出目录时可能并不真的存在该解释器，过滤掉不存在项，
-      // 免得把一堆无意义的路径喂给进程表查询（查询本身不便宜）。
-      if (exists(/*turbopackIgnore: true*/ exe)) {
-        push(exe, via);
-      }
-    }
-  }
+  collectPyvenvCandidates(envRoots, resolved, push);
 
   // ② uv 托管目录：枚举各 cpython-* 环境下的解释器。
-  for (const dir of uvPythonDirs(env, platform, home)) {
-    for (const entry of readdir(/*turbopackIgnore: true*/ dir)) {
-      if (!/^cpython-/i.test(entry)) {
-        continue;
-      }
-      const envDir = path.join(dir, entry);
-      // 形态 A：<env>/python.exe；形态 B：<env>/install/python.exe。
-      for (const rel of platform === "win32"
-        ? ["python.exe", path.join("install", "python.exe")]
-        : ["bin/python3", "bin/python", path.join("install", "bin", "python3")]) {
-        const exe = path.join(envDir, rel);
-        if (exists(/*turbopackIgnore: true*/ exe)) {
-          push(exe, "uv 托管的解释器");
-        }
-      }
-    }
-  }
+  collectUvCandidates(resolved, push);
 
   return out;
 }

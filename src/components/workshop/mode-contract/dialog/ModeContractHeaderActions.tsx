@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { downloadJson } from "~/lib/browser-io";
 import { defaultsDiffAgainst } from "~/lib/workshop/mode-contract-export";
 
+import { contractModeLabel } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
 function saveStatusOf(controller: ModeContractEditorController): { text: string; tone: string } {
@@ -32,6 +33,7 @@ export const ModeContractHeaderActions = ({
 }) => {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const saveStatus = saveStatusOf(controller);
+  const otherFailed = controller.failedModes.filter((code) => code !== controller.mode);
   /* 其它模式的未写回变化只在全局提示里说一句，不混进当前模式的历史 / JSON 区块。 */
   const otherPending = useMemo(() => {
     const diff = defaultsDiffAgainst(controller.stored, controller.configured);
@@ -67,6 +69,28 @@ export const ModeContractHeaderActions = ({
             >
               重试保存
             </Button>
+          )}
+          {otherFailed.length > 0 && (
+            <span className="text-warning-strong flex flex-wrap items-center gap-1" role="status">
+              另有 {otherFailed.length} 个模式保存失败：
+              {otherFailed.map((code) => {
+                const label = contractModeLabel(code, controller.stored);
+                return (
+                  <Button
+                    aria-label={`转到保存失败的模式 ${label}`}
+                    className="text-warning-strong text-2xs h-auto px-1 py-0 underline"
+                    key={code}
+                    onClick={() => {
+                      controller.selectMode(code);
+                    }}
+                    size="xs"
+                    variant="ghost"
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </span>
           )}
         </div>
       )}

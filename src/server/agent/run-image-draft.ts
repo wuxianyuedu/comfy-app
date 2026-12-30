@@ -1,5 +1,6 @@
 /** FR-TM-07 低清草稿档执行件：只出 0.25M 预览图并落 previewUrl / seed。 */
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { PromptDialect, PromptDialectContext } from "~/lib/workshop/prompt-dialect";
 import type { Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 import { generateShotPreview } from "~/server/film/preview";
@@ -11,8 +12,10 @@ export async function generateOneShotDraft(
   shot: Shot,
   row: Production,
   opts: {
+    dialectContext?: PromptDialectContext;
     negativeExtra: string;
     projectId: string;
+    promptDialect?: PromptDialect;
     size: SizeSpec | null;
     userId: string;
     visualBible: string;

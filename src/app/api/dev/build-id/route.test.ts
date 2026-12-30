@@ -15,7 +15,7 @@ async function buildId(): Promise<string> {
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
-  const id = raw.buildId;
+  const id = raw["buildId"];
   expect(typeof id).toBe("string");
   if (typeof id !== "string") {
     throw new Error("buildId 不是字符串");

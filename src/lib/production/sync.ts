@@ -11,6 +11,7 @@
 // 本文件只做「值怎么换算/合并」，不碰存储与渲染；接线（工坊写入、画布物化）在
 // Phase 3b/3c。
 
+import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isRecord } from "~/lib/is-record";
 import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { Shot } from "~/lib/workshop/types";
@@ -43,10 +44,10 @@ export type ShotNodePatch = {
   kind: "image" | "video";
   negative: string;
   prompt: string;
-  resultPath?: string;
+  resultPath?: string | undefined;
   shotId: string;
   status: StrictCanvasNodeData["status"];
-  taskId?: string;
+  taskId?: string | undefined;
 };
 
 /** Shot → 节点补丁。当前阶段镜头图（imageUrl）投影为 image 节点的 resultPath；
@@ -155,9 +156,9 @@ export type ShotGenerationPatch = {
 /** 从画布镜头节点的 data 提炼生成态补丁。节点 resultPath ↔ Shot imageUrl（与
  *  shotToNodePatch 同口径）：仅 done 且有结果时才写 url，避免运行中清空已有 url。 */
 export function nodeGenToShot(node: {
-  resultPath?: string;
+  resultPath?: string | undefined;
   status: StrictCanvasNodeData["status"];
-  taskId?: string;
+  taskId?: string | undefined;
 }): ShotGenerationPatch {
   const patch: ShotGenerationPatch = {
     status: nodeStatusToShotStatus(node.status),
@@ -190,24 +191,28 @@ export function applyShotGeneration(
   return hit ? next : shots;
 }
 
-/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频、状态回落 idle、
+/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频/草图、状态回落 idle、
  *  并把 `rev` 自增，作为「用户改过」的显式信号 —— run 规划器据此把该镜重新纳入待办、只重做它。
+ *  同时写入新的随机 `params.seed`：重出必须换种子，且草图与正式图仍由该字段共享同一种子。
  *  作用于 production/draft 的 shots（unknown 记录）。无命中 → 原样返回入参引用。 */
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    const rev = typeof raw.rev === "number" && Number.isFinite(raw.rev) ? raw.rev : 0;
+    const rev = typeof raw["rev"] === "number" && Number.isFinite(raw["rev"]) ? raw["rev"] : 0;
+    const params = isRecord(raw["params"]) ? raw["params"] : {};
     return {
       ...raw,
       imageUrl: undefined,
       clipUrl: undefined,
+      previewUrl: undefined,
       status: "idle",
       clipStatus: "idle",
       rev: rev + 1,
+      params: { ...params, seed: randomSeed() },
     };
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
@@ -222,11 +227,11 @@ export function applyShotLipSync(
 ): Array<unknown> {
   let hit = false;
   const next = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;
-    if (raw.lipSync === mode) {
+    if (raw["lipSync"] === mode) {
       return raw;
     }
     return { ...raw, lipSync: mode };
@@ -236,8 +241,9 @@ export function applyShotLipSync(
 }
 
 /** 单镜「改提示词重新生成」（Phase 8 · P8-1a）：先把该镜 `prompt` 换成新值，再走 `applyShotRedo`
- *  的清产物 + rev 自增 —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、用新提示词重跑。
- *  复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。无命中 → 原样返回入参引用。 */
+ *  的清产物 + rev 自增 + 换新随机 seed —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、
+ *  用新提示词与新种子重跑。复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。
+ *  无命中 → 原样返回入参引用。 */
 export function applyReprompt(
   shots: Array<unknown>,
   shotId: string,
@@ -245,7 +251,7 @@ export function applyReprompt(
 ): Array<unknown> {
   let hit = false;
   const withPrompt = shots.map((raw) => {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       return raw;
     }
     hit = true;

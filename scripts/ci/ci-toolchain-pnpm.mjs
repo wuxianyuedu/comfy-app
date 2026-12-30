@@ -26,8 +26,8 @@ import path from "node:path";
  * @returns {string} 原文；没有这个变量时是空串
  */
 export function pnpmPathValue({ platform = process.platform, env = process.env } = {}) {
-  if (env.PATH !== undefined) {
-    return String(env.PATH);
+  if (env["PATH"] !== undefined) {
+    return String(env["PATH"]);
   }
   if (platform !== "win32") {
     return "";
@@ -204,11 +204,11 @@ export function findPnpm({
  * 与 `pythonForensics` 同口径：`PATH` 条目 + 每个候选落点的命中情况。
  *
  * @param {{
- *   platform?: NodeJS.Platform,
- *   env?: Record<string, string | undefined>,
- *   isFile?: (p: string) => boolean,
- *   tried?: string[],
- *   hostFound?: boolean,
+ *   platform?: NodeJS.Platform | undefined,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   isFile?: ((p: string) => boolean) | undefined,
+ *   tried?: string[] | undefined,
+ *   hostFound?: boolean | undefined,
  * }} [options]
  * @returns {string[]}
  */
@@ -323,7 +323,7 @@ function pnpmJsEntryIn(dropIn, { isFile }) {
     }
   };
   const own = manifestOf(dropIn);
-  if (own?.name === "pnpm") {
+  if (own?.["name"] === "pnpm") {
     candidates.push(dropIn);
   }
   for (const pkgDir of candidates) {
@@ -331,7 +331,7 @@ function pnpmJsEntryIn(dropIn, { isFile }) {
     if (!manifest) {
       continue;
     }
-    const bin = manifest.bin;
+    const bin = manifest["bin"];
     const rel = typeof bin === "string" ? bin : bin && typeof bin === "object" ? bin.pnpm : null;
     if (typeof rel === "string" && rel !== "") {
       const target = path.resolve(pkgDir, rel);
@@ -540,7 +540,7 @@ function powershellHost() {
   }
   for (const name of ["pwsh", "powershell"]) {
     for (const ext of [".EXE", ""]) {
-      for (const dir of String(process.env.PATH ?? "")
+      for (const dir of String(process.env["PATH"] ?? "")
         .split(path.delimiter)
         .filter(Boolean)) {
         const candidate = path.join(dir, name + ext);

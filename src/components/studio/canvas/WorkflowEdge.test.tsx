@@ -22,7 +22,7 @@ function makeProps(data: Record<string, unknown> | undefined): EdgeProps {
     targetY: 0,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
-    data,
+    ...(data === undefined ? {} : { data }),
   };
 }
 
@@ -40,8 +40,8 @@ function wireStyles(data: Record<string, unknown> | undefined) {
   return painted.map((path) => {
     const style = path.getAttribute("style") ?? "";
     return {
-      width: Number(/stroke-width:\s*(?<width>[\d.]+)/.exec(style)?.groups?.width),
-      opacity: Number(/(?:^|;)\s*opacity:\s*(?<opacity>[\d.]+)/.exec(style)?.groups?.opacity),
+      width: Number(/stroke-width:\s*(?<width>[\d.]+)/.exec(style)?.groups?.["width"]),
+      opacity: Number(/(?:^|;)\s*opacity:\s*(?<opacity>[\d.]+)/.exec(style)?.groups?.["opacity"]),
     };
   });
 }
@@ -96,7 +96,7 @@ describe("WorkflowEdge 选中态样式", () => {
     const stroke = painted.at(-1)!.getAttribute("style") ?? "";
     /* 提亮公式把 #10b981 推向白色 —— 亮度升上去，但仍是绿系（G 分量最大），
      * 用户依然能凭颜色读出这条线上流的是 IMAGE。 */
-    const rgbPart = /rgb\((?<rgb>[^)]+)\)/.exec(stroke)?.groups?.rgb;
+    const rgbPart = /rgb\((?<rgb>[^)]+)\)/.exec(stroke)?.groups?.["rgb"];
     expect(rgbPart).toBeTruthy();
     if (rgbPart === undefined) {
       throw new Error(`描边不是 rgb() 形式：${stroke}`);

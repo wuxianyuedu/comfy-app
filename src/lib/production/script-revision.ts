@@ -61,13 +61,13 @@ export function normalizeRevisionReviewSnapshot(raw: unknown): ScriptRevisionRev
   if (!obj) {
     return { review: null, history: [], humanVerdict: null };
   }
-  const history = (Array.isArray(obj.history) ? obj.history : [])
+  const history = (Array.isArray(obj["history"]) ? obj["history"] : [])
     .map((item) => normalizeReviewVerdict(item))
     .filter((item): item is ReviewVerdict => item !== null);
   return {
-    review: normalizeReviewVerdict(obj.review),
+    review: normalizeReviewVerdict(obj["review"]),
     history,
-    humanVerdict: normalizeHumanVerdict(obj.humanVerdict),
+    humanVerdict: normalizeHumanVerdict(obj["humanVerdict"]),
   };
 }
 

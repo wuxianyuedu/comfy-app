@@ -123,10 +123,10 @@ beforeEach(() => {
   tdb.$reset();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
-  delete process.env.LLM_PROVIDER;
-  delete process.env.LLM_BASE_URL;
-  delete process.env.LLM_MODEL;
-  delete process.env.LLM_API_KEY;
+  delete process.env["LLM_PROVIDER"];
+  delete process.env["LLM_BASE_URL"];
+  delete process.env["LLM_MODEL"];
+  delete process.env["LLM_API_KEY"];
 });
 
 afterEach(() => {
@@ -484,18 +484,18 @@ describe("completeLLM（一次性补全）", () => {
       max_tokens: 128,
       stream: false,
     });
-    expect(body.messages).toEqual([{ role: "user", content: "hi" }]);
+    expect(body["messages"]).toEqual([{ role: "user", content: "hi" }]);
   });
 
   it("provider=remote 且有 apiKey 时带 Bearer；local 不带", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ choices: [] }));
     await completeLLM(CFG({ provider: "remote", apiKey: "sk-1" }), []);
-    expect(sentHeaders().Authorization).toBe("Bearer sk-1");
+    expect(sentHeaders()["Authorization"]).toBe("Bearer sk-1");
 
     fetchMock.mockClear();
     fetchMock.mockResolvedValue(jsonResponse({ choices: [] }));
     await completeLLM(CFG({ provider: "local", apiKey: "sk-1" }), []);
-    expect(sentHeaders().Authorization).toBeUndefined();
+    expect(sentHeaders()["Authorization"]).toBeUndefined();
   });
 
   it("choices 缺失 / 空数组 / content 缺失 → 回空串而不是崩", async () => {
@@ -545,7 +545,7 @@ describe("streamLLM（流式补全）", () => {
     const full = await streamLLM(CFG(), [], (t) => tokens.push(t));
     expect(tokens).toEqual(["你", "好", "！"]);
     expect(full).toBe("你好！");
-    expect(sentBody().stream).toBe(true);
+    expect(sentBody()["stream"]).toBe(true);
   });
 
   it("忽略非 data: 行与空 delta（Ollama 的心跳/空内容）", async () => {
@@ -604,7 +604,7 @@ describe("completeLLMStructured（结构化补全）", () => {
     );
     const out = await completeLLMStructured(CFG(), [], schema);
     expect(out).toEqual({ name: "甲", n: 2 });
-    expect(sentBody().response_format).toEqual({ type: "json_object" });
+    expect(sentBody()["response_format"]).toEqual({ type: "json_object" });
   });
 
   it("返回非 JSON → 抛「无法解析结构化结果」", async () => {
@@ -660,7 +660,7 @@ describe("completeLLMTools（tools 协议）", () => {
         function: { name: "search", arguments: '{"q":"x"}' },
       },
     ]);
-    expect(sentBody().tools).toEqual(tools);
+    expect(sentBody()["tools"]).toEqual(tools);
   });
 
   it("残缺 tool_call（缺 id / 缺 name / arguments 非字符串）逐条丢弃，不整包失败", async () => {

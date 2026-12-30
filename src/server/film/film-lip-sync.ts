@@ -5,31 +5,18 @@
 import "server-only";
 
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { hasAudioPlaceholder } from "~/lib/film/lip-sync";
-import { normalizeTaskType, getWorkflowType } from "~/lib/workflow/workflow-types";
+import { isLipSyncWorkflowRow, type WorkflowCatalogRowLike } from "~/lib/workflow/workflow-catalog";
 import { lipSyncWorkflowTemplate } from "~/server/workshop/comfyui";
 
 export type LipSyncWorkflowOption = { id: string; name: string };
 
 /** 口型工作流判据所需的最小行形状。 */
-export type WorkflowRowLike = {
-  enabled?: boolean;
-  name: string;
-  rawJson?: unknown;
-  taskType?: string | null;
-};
+export type WorkflowRowLike = Pick<
+  WorkflowCatalogRowLike,
+  "enabled" | "name" | "rawJson" | "taskType"
+>;
 
-/** 候选口型工作流：工作流库里启用的视频工作流，且模板声明了 `{{audio}}` 占位。 */
-export function isLipSyncWorkflowRow(row: WorkflowRowLike): boolean {
-  if (row.enabled === false) {
-    return false;
-  }
-  const taskType = typeof row.taskType === "string" ? normalizeTaskType(row.taskType) : "";
-  if (getWorkflowType(taskType)?.category !== "video") {
-    return false;
-  }
-  return hasAudioPlaceholder(row.rawJson);
-}
+export { isLipSyncWorkflowRow };
 
 export async function listLipSyncWorkflowOptions(
   userId: string,
@@ -47,7 +34,7 @@ export async function listLipSyncWorkflowOptions(
 export type FilmLipSyncResolution = {
   source: "film" | "global" | "none";
   template: unknown;
-  warning?: string;
+  warning?: string | undefined;
   workflowId: string;
 };
 
@@ -56,7 +43,7 @@ export type FilmLipSyncResolution = {
  * 无效（不存在 / 停用 / 无 audio 占位）时给可见 warning 并回落全局 JSON。
  */
 export async function resolveFilmLipSyncTemplate(input: {
-  filmLipSyncWorkflowId?: string | null;
+  filmLipSyncWorkflowId?: string | null | undefined;
   userId: string;
 }): Promise<FilmLipSyncResolution> {
   const workflowId =

@@ -207,13 +207,13 @@ describe("episode 列表 / 增改删", () => {
 });
 
 describe("episode.byProject / assignProject（项目挂载）", () => {
-  it("把项目挂到集后，byProject 能定位回来", async () => {
+  it("把项目挂到集后，byProject 能定位回来并带出所属系列", async () => {
     seedProject(tdb, { id: "p1", userId: "user-a", name: "项目1" });
-    const { se } = await makeHierarchy();
+    const { s, se } = await makeHierarchy();
     const ep = await addEpisode(se.id, userCaller());
     await userCaller().assignProject({ episodeId: ep.id, projectId: "p1" });
     const found = await userCaller().byProject({ projectId: "p1" });
-    expect(found?.id).toBe(ep.id);
+    expect(found).toMatchObject({ id: ep.id, seriesId: s.id });
   });
   it("未挂载的项目 → byProject 返回 null", async () => {
     seedProject(tdb, { id: "p2", userId: "user-a", name: "项目2" });
@@ -373,7 +373,7 @@ describe("production ↔ 系列库 双向同步（提升 / 注入）", () => {
       .from(schema.production)
       .where(eq(schema.production.id, "p3"));
     const chars = Array.isArray(prodRow?.characters) ? prodRow.characters : [];
-    const names = chars.filter(isPlainRecord).map((c) => c.name);
+    const names = chars.filter(isPlainRecord).map((c) => c["name"]);
     expect(names).toContain("新角");
     expect(names).toContain("已有");
   });
@@ -573,7 +573,7 @@ describe("FR-SR-04 整季生成进度与批量提交", () => {
     expect(t2?.prompt).toBe("清晨的码头，薄雾");
     const inputsOf = (task: schema.Task | undefined): Array<Record<string, unknown>> => {
       const params = isPlainRecord(task?.params) ? task.params : {};
-      const inputs = params.workflowInputs;
+      const inputs = params["workflowInputs"];
       if (!Array.isArray(inputs)) {
         return [];
       }
@@ -586,7 +586,7 @@ describe("FR-SR-04 整季生成进度与批量提交", () => {
     expect(inputs1).toContainEqual({ nodeId: "7", name: "text", value: "低质量" });
     expect(inputs2).toContainEqual({ nodeId: "6", name: "text", value: "清晨的码头，薄雾" });
     /* 负向为空的镜不下发 negative 口（与工坊单镜同一口径）。 */
-    expect(inputs2.some((i) => i.nodeId === "7")).toBe(false);
+    expect(inputs2.some((i) => i["nodeId"] === "7")).toBe(false);
     /* 不同镜头的注入内容彼此不同 —— 幂等与进度正常不能掩盖「内容全错」。 */
     expect(inputs1).not.toEqual(inputs2);
   });

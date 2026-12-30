@@ -4,7 +4,7 @@
  * 借鉴 Higgsfield 角色视频元素：身份靠定妆照，表演靠短参照，不让一张图同时承担两者。
  */
 import { asRecord } from "~/lib/is-record";
-import { buildCharacterPrompt } from "./prompt-builder";
+import { compileCharacterModelPrompt } from "./prompt-compiler";
 import type { Character } from "./types";
 
 /** 表演参考的固定约束：不运镜、不换装、中性背景，只展示身份与克制的表演变化。 */
@@ -18,7 +18,7 @@ export const ACTING_CONSTRAINTS = [
 
 /** 生成表演参考用的提示词：角色身份/气质描述 + 固定表演约束。 */
 export function performancePromptOf(character: Character): string {
-  const identity = buildCharacterPrompt(character);
+  const identity = compileCharacterModelPrompt({ character, dialect: "video" });
   return [identity, ...ACTING_CONSTRAINTS].filter((part) => part !== "").join(", ");
 }
 
@@ -63,7 +63,7 @@ function refsOfField(
   for (const id of characterIds) {
     for (const item of characters) {
       const rec = asRecord(item);
-      if (rec === null || rec.id !== id) {
+      if (rec === null || rec["id"] !== id) {
         continue;
       }
       const url = rec[field];
@@ -113,7 +113,7 @@ export const THREE_VIEW_CONSTRAINTS = [
 
 /** 生成三视图用的提示词：角色身份描述 + 三视图约束。 */
 export function threeViewPromptOf(character: Character): string {
-  const identity = buildCharacterPrompt(character);
+  const identity = compileCharacterModelPrompt({ character, dialect: "natural" });
   return [identity, ...THREE_VIEW_CONSTRAINTS].filter((part) => part !== "").join(", ");
 }
 

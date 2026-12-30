@@ -145,7 +145,7 @@ function countNestedMinMax(text) {
   const re = /\bMath\.(?<kind>max|min)\s*\(/g;
   let m;
   while ((m = re.exec(text)) !== null) {
-    const outer = m.groups?.kind;
+    const outer = m.groups?.["kind"];
     const inner = outer === "max" ? "min" : "max";
     /* 从外层的左括号开始，扫到**它自己**的右括号为止；
      * 中途遇到 `Math.<inner>(` 即命中（该处夹取由外层负责数）。 */

@@ -33,7 +33,7 @@ export function parseHookSteps(hookText) {
      * 注释行以 `#` 打头，不会被这条正则命中。 */
     const m = /^\s*run\s+"(?<label>[^"]+)"\s+(?<command>.+?)\s*$/.exec(line);
     if (m) {
-      rows.push({ label: m.groups?.label ?? "", command: m.groups?.command ?? "" });
+      rows.push({ label: m.groups?.["label"] ?? "", command: m.groups?.["command"] ?? "" });
     }
   }
   return rows;

@@ -6,11 +6,9 @@ import type * as LoggerModule from "~/lib/core/logger";
 import type * as EnvfileModule from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
-
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getSessionMock } = vi.hoisted(() => ({
@@ -18,7 +16,6 @@ const { getSessionMock } = vi.hoisted(() => ({
     Promise.resolve(null),
   ),
 }));
-
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
@@ -57,7 +54,6 @@ vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
     }),
   ),
 }));
-
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import {
@@ -143,11 +139,13 @@ describe("exportForLocalEdit mode（#5659）", () => {
       rawJson: RAW,
       sourcePath: path.join(workDir, "x.json"),
     });
-    const before = tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length;
+    const before = tdb.$tables.workflowTemplates.filter((r) => r["userId"] === "user-a").length;
     await expect(caller().exportForLocalEdit({ id: "cloud-1" })).rejects.toMatchObject({
       code: "CONFLICT",
     });
-    expect(tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length).toBe(before);
+    expect(tdb.$tables.workflowTemplates.filter((r) => r["userId"] === "user-a").length).toBe(
+      before,
+    );
   });
 
   it("overwrite：更新既有本地行，不创建重复", async () => {
@@ -165,11 +163,13 @@ describe("exportForLocalEdit mode（#5659）", () => {
       rawJson: RAW,
       sourcePath: path.join(workDir, "x.json"),
     });
-    const before = tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length;
+    const before = tdb.$tables.workflowTemplates.filter((r) => r["userId"] === "user-a").length;
     const res = await caller().exportForLocalEdit({ id: "cloud-1", mode: "overwrite" });
     expect(res.created).toBe(false);
     expect(res.template.id).toBe("disk-1");
-    expect(tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length).toBe(before);
+    expect(tdb.$tables.workflowTemplates.filter((r) => r["userId"] === "user-a").length).toBe(
+      before,
+    );
   });
 
   it("block：目标文件已存在时 wx 拒绝，既有文件内容不变（#6062）", async () => {
@@ -188,7 +188,7 @@ describe("exportForLocalEdit mode（#5659）", () => {
       code: "CONFLICT",
     });
     expect(readFileSync(target, "utf8")).toBe("sentinel-existing");
-    expect(tdb.$tables.workflowTemplates.some((r) => r.sourcePath === target)).toBe(false);
+    expect(tdb.$tables.workflowTemplates.some((r) => r["sourcePath"] === target)).toBe(false);
   });
 
   it("并发两个同名在线来源转本地：只有一个成功，不产生两条磁盘行", async () => {
@@ -213,7 +213,7 @@ describe("exportForLocalEdit mode（#5659）", () => {
     expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
     expect(results.filter((r) => r.status === "rejected").length).toBe(1);
     const localDiskRows = tdb.$tables.workflowTemplates.filter(
-      (r) => r.userId === "user-a" && r.name === "x" && r.sourcePath !== null,
+      (r) => r["userId"] === "user-a" && r["name"] === "x" && r["sourcePath"] !== null,
     );
     expect(localDiskRows.length).toBe(1);
   });
@@ -244,10 +244,10 @@ describe("exportForLocalEdit mode（#5659）", () => {
     expect(res.created).toBe(true);
     expect(res.template.name).toBe("x (3)");
     const sameName = tdb.$tables.workflowTemplates.filter(
-      (r) => r.userId === "user-a" && r.name === "x",
+      (r) => r["userId"] === "user-a" && r["name"] === "x",
     );
-    expect(sameName.some((r) => r.sourcePath === null)).toBe(true); // 在线源还在
-    expect(tdb.$tables.workflowTemplates.some((r) => r.name === "x (3)")).toBe(true);
+    expect(sameName.some((r) => r["sourcePath"] === null)).toBe(true); // 在线源还在
+    expect(tdb.$tables.workflowTemplates.some((r) => r["name"] === "x (3)")).toBe(true);
   });
 
   it("rename：同 checksum 也不吞掉显式另存为新名", async () => {
@@ -270,6 +270,6 @@ describe("exportForLocalEdit mode（#5659）", () => {
     const res = await caller().exportForLocalEdit({ id: "cloud-1", mode: "rename" });
     expect(res.created).toBe(true);
     expect(res.template.name).toBe("x (2)");
-    expect(tdb.$tables.workflowTemplates.filter((r) => r.name === "x (2)").length).toBe(1);
+    expect(tdb.$tables.workflowTemplates.filter((r) => r["name"] === "x (2)").length).toBe(1);
   });
 });

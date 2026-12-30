@@ -65,8 +65,12 @@ function renderShell(
       <AppShell
         active={opts.active ?? "home"}
         activeProjectId={null}
-        defaultSidebarOpen={opts.defaultSidebarOpen}
-        generationPaused={opts.generationPaused}
+        {...(opts.defaultSidebarOpen === undefined
+          ? {}
+          : { defaultSidebarOpen: opts.defaultSidebarOpen })}
+        {...(opts.generationPaused === undefined
+          ? {}
+          : { generationPaused: opts.generationPaused })}
         onCloseViewTab={onCloseViewTab}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -315,7 +319,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(glyph!.className).toContain(
       "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
     );
-    expect(glyph!.dataset.active).toBe("");
+    expect(glyph!.dataset["active"]).toBe("");
   });
 
   it("折叠态未选中项不挂 data-active，也就不画框（#5566 的负控）", () => {
@@ -329,7 +333,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
       .getByRole("button", { name: "模型" })
       .querySelector<HTMLElement>('[data-open-state="true"]');
     expect(glyph, "打开态项应有胶片").not.toBeNull();
-    expect(glyph!.dataset.active).toBeUndefined();
+    expect(glyph!.dataset["active"]).toBeUndefined();
   });
 
   it("折叠态点关闭按钮仍走 pointerdown → onCloseViewTab（链路不回退）", () => {
@@ -364,7 +368,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(glyph?.className).toContain(
       "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
     );
-    expect(glyph?.dataset.active).toBe("");
+    expect(glyph?.dataset["active"]).toBe("");
   });
 
   it("折叠态选中但未打开页签的项仍保留外层框与左竖线，线索不丢（#6282）", () => {
@@ -372,7 +376,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     renderShell({ active: "home", tabs: [], defaultSidebarOpen: false });
     expectCollapsedContext();
     const button = screen.getByRole("button", { name: "首页" });
-    expect(button.dataset.active).toBe("");
+    expect(button.dataset["active"]).toBe("");
     expect(button.className).not.toContain(
       "group-data-[collapsible=icon]:data-[active]:shadow-none",
     );

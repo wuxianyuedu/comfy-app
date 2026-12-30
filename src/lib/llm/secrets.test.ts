@@ -19,15 +19,15 @@ async function loadSecrets() {
 beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), "llm-secrets-"));
   process.cwd = () => sandbox;
-  delete process.env.LLM_SECRET;
-  delete process.env.llm_secret;
+  delete process.env["LLM_SECRET"];
+  delete process.env["llm_secret"];
 });
 
 afterEach(() => {
   process.cwd = () => originalCwd;
   rmSync(sandbox, { recursive: true, force: true });
-  delete process.env.LLM_SECRET;
-  delete process.env.llm_secret;
+  delete process.env["LLM_SECRET"];
+  delete process.env["llm_secret"];
 });
 
 describe("isEncrypted", () => {
@@ -133,7 +133,7 @@ describe("密钥来源", () => {
     // 「文件不可读」造在 import 之前：先建一个同名目录占位。
     const { mkdirSync: ensureDir } = await import("node:fs");
     ensureDir(join(sandbox, "data", "llm-secret.key"), { recursive: true });
-    process.env.LLM_SECRET = "env-derived-value";
+    process.env["LLM_SECRET"] = "env-derived-value";
 
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
     const enc = encryptLlmKey("demo-via-env")!;
@@ -154,7 +154,7 @@ describe("密钥来源", () => {
   it("小写 llm_secret 也认（Workshop MCP 侧的历史写法）", async () => {
     const { mkdirSync: ensureDir } = await import("node:fs");
     ensureDir(join(sandbox, "data", "llm-secret.key"), { recursive: true });
-    process.env.llm_secret = "lowercase-env-value";
+    process.env["llm_secret"] = "lowercase-env-value";
 
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
     const enc = encryptLlmKey("demo-via-lower-env")!;
@@ -162,7 +162,7 @@ describe("密钥来源", () => {
   });
 
   it("太短的 env 口令不被采用（回落进程内随机，仍可往返）", async () => {
-    process.env.LLM_SECRET = "short";
+    process.env["LLM_SECRET"] = "short";
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
     const enc = encryptLlmKey("demo-fallback")!;
     expect(decryptLlmKey(enc)).toBe("demo-fallback");
@@ -171,7 +171,7 @@ describe("密钥来源", () => {
   it("派生是 SHA-256 归一化：不同长度口令都得到 32 字节密钥", async () => {
     // 直接核对 deriveKey 的口径（它未导出，用行为等价的方式验证）：
     // 长短两种口令都能正常加解密，说明长度不参与密钥形状。
-    process.env.LLM_SECRET = "a".repeat(200);
+    process.env["LLM_SECRET"] = "a".repeat(200);
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
     const enc = encryptLlmKey("demo-long-key")!;
     expect(decryptLlmKey(enc)).toBe("demo-long-key");
@@ -219,7 +219,7 @@ describe("密钥文件并发首启的重试（ISSUE #3956 / retry-policy KEY_FIL
   it("穷尽重试仍残缺 ⇒ 走 env 兜底（与读失败同路），残缺口令绝不固化进 cachedKey", async () => {
     mkdirSync(join(sandbox, "data"), { recursive: true });
     writeFileSync(join(sandbox, "data", "llm-secret.key"), "abc", { flag: "wx" });
-    process.env.LLM_SECRET = "exhausted-fallback-value";
+    process.env["LLM_SECRET"] = "exhausted-fallback-value";
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
     const enc = encryptLlmKey("demo-exhausted")!;
     expect(decryptLlmKey(enc)).toBe("demo-exhausted");

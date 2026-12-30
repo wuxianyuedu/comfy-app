@@ -28,7 +28,7 @@ describe("AccessoryLibrary 的分类接线（#5935）", () => {
   it("分类键从数据派生，每类都有 chip，groupOf 取预设首个 tag", () => {
     render(<AccessoryLibrary />);
     const view = screen.getByTestId("research-view");
-    expect(view.dataset.groups).toBe("all,发饰,头饰,耳饰,面饰,颈饰,胸饰,手饰,臂饰,腰饰,道具");
-    expect(view.dataset.first).toBe("发饰");
+    expect(view.dataset["groups"]).toBe("all,发饰,头饰,耳饰,面饰,颈饰,胸饰,手饰,臂饰,腰饰,道具");
+    expect(view.dataset["first"]).toBe("发饰");
   });
 });

@@ -28,13 +28,13 @@ afterEach(cleanup);
 function isModelView(v: unknown): v is ProviderModelView {
   return (
     isRecord(v) &&
-    typeof v.id === "string" &&
-    typeof v.name === "string" &&
-    typeof v.enabled === "boolean" &&
-    typeof v.builtIn === "boolean" &&
-    typeof v.apiFormat === "string" &&
-    typeof v.contextWindow === "number" &&
-    typeof v.maxOutputTokens === "number"
+    typeof v["id"] === "string" &&
+    typeof v["name"] === "string" &&
+    typeof v["enabled"] === "boolean" &&
+    typeof v["builtIn"] === "boolean" &&
+    typeof v["apiFormat"] === "string" &&
+    typeof v["contextWindow"] === "number" &&
+    typeof v["maxOutputTokens"] === "number"
   );
 }
 
@@ -71,22 +71,22 @@ function modelFixture(kind: "chat" | "image" | "video" = "chat"): ProviderModelV
 function isRowProviders(v: unknown): v is SettingsProviders {
   return (
     isRecord(v) &&
-    typeof v.busy === "boolean" &&
-    typeof v.toggleModel === "function" &&
-    typeof v.deleteModel === "function"
+    typeof v["busy"] === "boolean" &&
+    typeof v["toggleModel"] === "function" &&
+    typeof v["deleteModel"] === "function"
   );
 }
 
 function isRowDialogs(v: unknown): v is ProviderModelDialogs {
-  return isRecord(v) && typeof v.openEditModel === "function";
+  return isRecord(v) && typeof v["openEditModel"] === "function";
 }
 
 function isRowProvider(v: unknown): v is ProviderView {
-  return isRecord(v) && typeof v.baseUrl === "string";
+  return isRecord(v) && typeof v["baseUrl"] === "string";
 }
 
 function isRowUsage(v: unknown): v is UsageTestDialogs {
-  return isRecord(v) && typeof v.openUsageTest === "function";
+  return isRecord(v) && typeof v["openUsageTest"] === "function";
 }
 
 function renderRow(

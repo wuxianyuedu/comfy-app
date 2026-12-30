@@ -42,8 +42,8 @@ const SCOPES: Array<{ hint: string; id: MaterialScope; label: string }> = [
   { id: "cross", label: "跨项目", hint: "所有项目的素材聚合" },
 ];
 
-export const ResourceLibrary = () => {
-  const c = useResourceLibrary();
+export const ResourceLibrary = ({ projectId }: { projectId?: string | undefined } = {}) => {
+  const c = useResourceLibrary(projectId);
   const { library } = c;
   /* 显示密度是纯视觉偏好，与业务数据无关，留在视图层（与画布抽屉同一取舍）。 */
   const [display, setDisplay] = useState<"grid" | "list">("grid");

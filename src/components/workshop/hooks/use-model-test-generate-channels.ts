@@ -35,7 +35,7 @@ type RunCapture = ReturnType<typeof createRunCapture>;
 export type ModelTestRunOutcome = {
   endpoint: string | undefined;
   result: ModelTestResult;
-  seedMeta: { actualSeed?: string; seedMode?: SeedMode };
+  seedMeta: { actualSeed?: string | undefined; seedMode?: SeedMode | undefined };
   usage: ModelTestUsage | null;
 };
 
@@ -48,17 +48,17 @@ type NativeArg = {
 /** 生成前校验并按当前格清空上一次的响应 / 日志 / 进度 / 产物。 */
 export function prepareModelTestGenerate(args: {
   chatParameters: ChatParameters;
-  chatParametersOverride?: ChatParameters;
+  chatParametersOverride?: ChatParameters | undefined;
   inputMode: ModelTestInputMode;
   inputRows: ReadonlyArray<ModelTestInputRow>;
   native: ModelTestGenerateArgs["native"];
   patchSession: ModelTestGenerateArgs["patchSession"];
   referenceGroupImages: Array<string>;
-  referenceImagesOverride?: Array<string>;
+  referenceImagesOverride?: Array<string> | undefined;
   selectedCandidate: TestCandidate | null;
   sessionKey: string;
   values: ModelTestValues;
-  valuesOverride?: ModelTestValues;
+  valuesOverride?: ModelTestValues | undefined;
 }): {
   effective: ModelTestValues;
   effectiveChatParameters: ChatParameters;
@@ -149,7 +149,7 @@ export function createModelTestRunRecorder(args: {
       ...args.capture.snapshot(),
       chatParameters: args.kind === "chat" ? args.effectiveChatParameters : undefined,
       durationMs: Date.now() - args.startedAt,
-      endpoint: args.outcome.endpoint,
+      ...(args.outcome.endpoint === undefined ? {} : { endpoint: args.outcome.endpoint }),
       error,
       kind: args.kind,
       mode: args.mode,
@@ -184,6 +184,7 @@ export async function runWorkflowGeneration(args: {
   outcome: ModelTestRunOutcome;
   patchSession: ModelTestGenerateArgs["patchSession"];
   referenceImages: Array<string>;
+  requiredInputKeys?: ReadonlyArray<string>;
   sessionKey: string;
   setCancelController: ModelTestGenerateArgs["setCancelController"];
   workflow: WorkshopWorkflowOption;
@@ -203,6 +204,7 @@ export async function runWorkflowGeneration(args: {
     },
     patchSession: args.patchSession,
     referenceImages: args.referenceImages,
+    ...(args.requiredInputKeys === undefined ? {} : { requiredInputKeys: args.requiredInputKeys }),
     sessionKey: args.sessionKey,
     setCancelController: args.setCancelController,
     workflow: args.workflow,

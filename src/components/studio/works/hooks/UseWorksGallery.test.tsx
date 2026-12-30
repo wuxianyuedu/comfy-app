@@ -2,11 +2,9 @@
  * 删除对「索引里没有、只在服务端」的行也有行为（此前缺的口子）。
  * 取数与删除在 ~/lib/project-canvas/canvas-store，这里整体替换该模块 —— 断言编排
  *（何时重取、失败降级说什么、确认流两步）；并集口径与两侧一起删由 canvas-store.test.ts 守。 */
-
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { emitAppEvent } from "~/lib/app-events";
 
 type EntryRow = {
@@ -17,11 +15,12 @@ type EntryRow = {
   origin: "server" | "local" | "both";
   updatedAt: number;
 };
-
 const listProjectsWithServerMock = vi.hoisted(() =>
   vi.fn<(options?: { coalesce?: boolean }) => Promise<{ entries: Array<EntryRow>; ok: boolean }>>(),
 );
-const deleteProjectEverywhereMock = vi.hoisted(() => vi.fn<(id: string, name?: string) => void>());
+const deleteProjectEverywhereMock = vi.hoisted(() =>
+  vi.fn<(id: string, name?: string) => boolean | Promise<boolean>>(() => true),
+);
 const reapAllEmptyDraftsMock = vi.hoisted(() => vi.fn(() => 0));
 const getProjectMock = vi.hoisted(() =>
   vi.fn<
@@ -34,24 +33,21 @@ const getProjectMock = vi.hoisted(() =>
     } | null
   >(),
 );
-
 /* 拒收出口（`useSyncRefusalNotice`）要 `useToast` —— 这里替换掉，本文件断言的
  * 是列表与删除的编排，不是提示通道（提示通道由 use-project-persistence 那边守）。 */
 vi.mock("../../project-canvas/hooks/use-sync-refusal-notice", () => ({
   useSyncRefusalNotice: () => undefined,
 }));
-
 vi.mock("~/lib/project-canvas/canvas-store", () => ({
   /* 参数必须原样转发：事件触发那一跳的 `{ coalesce: true }` 标记要能被断言到
    * （ISSUE #4678 的接线判据 —— 丢了它两路合并就静默失效）。 */
   listProjectsWithServer: (options?: { coalesce?: boolean }) => listProjectsWithServerMock(options),
   deleteProjectEverywhere: (id: string, name?: string) => {
-    deleteProjectEverywhereMock(id, name);
+    return deleteProjectEverywhereMock(id, name);
   },
   reapAllEmptyDrafts: () => reapAllEmptyDraftsMock(),
   getProject: (id: string) => getProjectMock(id),
 }));
-
 import { useWorksGallery } from "./use-works-gallery";
 
 function entry(over: Partial<EntryRow> = {}): EntryRow {
@@ -125,6 +121,30 @@ describe("useWorksGallery", () => {
     // 确认框关掉、该行从列表里摘掉（不让用户以为没删掉、又点一次）。
     expect(result.current.pendingDelete).toBeNull();
     expect(result.current.projects).toHaveLength(0);
+  });
+
+  it("服务端删除失败：保留确认框与列表行，给出失败原因供重试", async () => {
+    listProjectsWithServerMock.mockResolvedValue({
+      entries: [entry({ id: "proj_orphan", name: "未命名", origin: "server" })],
+      ok: true,
+    });
+    deleteProjectEverywhereMock.mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useWorksGallery());
+    await expect.poll(() => result.current.loading).toBe(false);
+
+    act(() => {
+      result.current.requestDelete("proj_orphan");
+    });
+    let name: string | null = "sentinel";
+    await act(async () => {
+      name = await result.current.confirmDelete();
+    });
+
+    expect(name).toBeNull();
+    expect(result.current.pendingDelete?.id).toBe("proj_orphan");
+    expect(result.current.deleteError).toBe("删除失败，请检查网络或稍后重试");
+    expect(result.current.projects).toHaveLength(1);
+    expect(result.current.deleting).toBe(false);
   });
 
   it("取消不动任何东西", async () => {

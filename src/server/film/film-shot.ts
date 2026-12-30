@@ -4,7 +4,6 @@
  * 首帧决策链（机位覆盖末帧 → 跨镜尾帧 → 定稿图 → 本地合成）与两条通道
  * （口型 API / 工作流库图生视频）都在这里；调用方只拿到 `{ taskId, via }`。
  */
-
 import { TRPCError } from "@trpc/server";
 import { asRecord } from "~/lib/is-record";
 import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
@@ -18,12 +17,10 @@ import {
   lipSyncWorkflowTemplate,
   shouldUseLipSyncChannel,
 } from "~/server/workshop/comfyui";
-import { videoPerformanceAnnotation } from "~/lib/workshop/reference-roles";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 import { resolveFilmFirstFrame } from "./first-frame";
 import { createLipSyncVideoTask } from "./lip-sync-task";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
 import {
   mergeShotWarnings,
   referencePlanOf,
@@ -45,12 +42,12 @@ async function submitI2vTask(opts: {
   frames: number;
   inputImage: string;
   lipSyncFallback: string | null;
-  loras?: ReadonlyArray<CharacterLora>;
-  performanceVideos?: ReadonlyArray<string>;
-  projectId?: string | null;
-  referenceImages?: ReadonlyArray<string>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
+  performanceVideos?: ReadonlyArray<string> | undefined;
+  projectId?: string | null | undefined;
+  referenceImages?: ReadonlyArray<string> | undefined;
   seed: number;
-  shot: { negative?: string | null };
+  shot: { negative?: string | null | undefined };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
   videoWorkflowId: string;
@@ -112,7 +109,7 @@ function resolveLipSyncPolicy(input: {
   params: Record<string, unknown>;
   refs: {
     lipSyncTemplate?: unknown;
-    lipSyncTemplateResolved?: boolean;
+    lipSyncTemplateResolved?: boolean | undefined;
   };
   shot: { lipSync?: unknown };
 }): {
@@ -144,37 +141,32 @@ function resolveLipSyncPolicy(input: {
 }
 
 function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): string {
-  const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
+  const coverageFrom = typeof params["coverageFrom"] === "string" ? params["coverageFrom"] : "";
   if (coverageFrom === "") {
     return prompt;
   }
-  return `${prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
+  return `${prompt}, ${coveragePromptSuffix(params["coveragePreset"])}`;
 }
 
 function performanceVideosOf(
-  shot: { performanceVideos?: ReadonlyArray<string> },
-  refs: { performanceVideos?: ReadonlyArray<string> },
+  shot: { performanceVideos?: ReadonlyArray<string> | undefined },
+  refs: { performanceVideos?: ReadonlyArray<string> | undefined },
 ): Array<string> {
   const raw = shot.performanceVideos ?? refs.performanceVideos ?? [];
   return raw.filter((url) => typeof url === "string" && url.trim() !== "");
 }
 
-function withPerformanceAnnotation(prompt: string, videos: ReadonlyArray<string>): string {
-  const annotation = videoPerformanceAnnotation(videos.length);
-  return annotation === "" ? prompt : `${prompt}, ${annotation}`;
-}
-
 async function resolveVideoInputImage(opts: {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
-  loras?: ReadonlyArray<CharacterLora>;
+  currentShotId?: string | null | undefined;
+  currentShotRowId?: string | null | undefined;
+  filmId?: string | null | undefined;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   params: Record<string, unknown>;
-  projectId?: string | null;
+  projectId?: string | null | undefined;
   referenceAnnotation: string;
   referenceImages: ReadonlyArray<string>;
   seed: number;
-  shot: { negative?: string | null; prompt: string };
+  shot: { negative?: string | null | undefined; prompt: string };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
 }): Promise<{
@@ -183,7 +175,7 @@ async function resolveVideoInputImage(opts: {
   tailFrameUrl?: string;
   warnings?: Array<string>;
 }> {
-  const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
+  const rawInputImage = opts.params["inputImage"] ?? opts.params["firstFrame"];
   let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
   const relay = await resolveRelayInput(opts);
   if (relay.tailFrameUrl !== undefined) {
@@ -201,7 +193,7 @@ async function resolveVideoInputImage(opts: {
   }
 
   const imageWorkflowId =
-    typeof opts.params.imageWorkflowId === "string" ? opts.params.imageWorkflowId : "";
+    typeof opts.params["imageWorkflowId"] === "string" ? opts.params["imageWorkflowId"] : "";
   return synthesizeFirstFrameForShot({
     imageWorkflowId,
     loras: opts.loras,
@@ -224,13 +216,13 @@ type ShotVideoSubmissionInput = {
   inputImage: string;
   lipSyncFallback: string | null;
   lipSyncTemplate: unknown;
-  loras?: ReadonlyArray<CharacterLora>;
+  loras?: ReadonlyArray<CharacterLora> | undefined;
   performanceVideos: ReadonlyArray<string>;
-  projectId?: string | null;
-  referenceImages?: ReadonlyArray<string>;
+  projectId?: string | null | undefined;
+  referenceImages?: ReadonlyArray<string> | undefined;
   seed: number;
-  shot: { negative?: string | null };
-  shotId?: string | null;
+  shot: { negative?: string | null | undefined };
+  shotId?: string | null | undefined;
   size: ReturnType<typeof toSizeSpec>;
   useLipSync: boolean;
   userId: string;
@@ -293,30 +285,30 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
 export async function generateVideoShot(
   userId: string,
   shot: {
-    characterIds?: ReadonlyArray<string>;
-    characters?: ReadonlyArray<unknown>;
+    characterIds?: ReadonlyArray<string> | undefined;
+    characters?: ReadonlyArray<unknown> | undefined;
     lipSync?: unknown;
-    loras?: ReadonlyArray<CharacterLora>;
-    negative?: string | null;
+    loras?: ReadonlyArray<CharacterLora> | undefined;
+    negative?: string | null | undefined;
     params?: unknown;
-    performanceVideos?: ReadonlyArray<string>;
+    performanceVideos?: ReadonlyArray<string> | undefined;
     prompt: string;
-    referenceImages?: ReadonlyArray<string>;
+    referenceImages?: ReadonlyArray<string> | undefined;
     referenceRoles?: unknown;
-    sceneHeading?: string;
-    sceneId?: string;
+    sceneHeading?: string | undefined;
+    sceneId?: string | undefined;
   },
   refs: {
-    characters?: ReadonlyArray<unknown>;
-    filmId?: string | null;
-    filmShotId?: string | null;
+    characters?: ReadonlyArray<unknown> | undefined;
+    filmId?: string | null | undefined;
+    filmShotId?: string | null | undefined;
     lipSyncTemplate?: unknown;
     /** true = lipSyncTemplate（含 null）即最终生效模板；缺省回落全局 JSON 配置。 */
-    lipSyncTemplateResolved?: boolean;
-    loras?: ReadonlyArray<CharacterLora>;
-    performanceVideos?: ReadonlyArray<string>;
-    projectId?: string | null;
-    shotId?: string | null;
+    lipSyncTemplateResolved?: boolean | undefined;
+    loras?: ReadonlyArray<CharacterLora> | undefined;
+    performanceVideos?: ReadonlyArray<string> | undefined;
+    projectId?: string | null | undefined;
+    shotId?: string | null | undefined;
   } = {},
 ): Promise<{
   continuityNotice?: string;
@@ -338,10 +330,11 @@ export async function generateVideoShot(
   });
   const seed = seedOfShot(shot, params, referencePlan.characterIds);
 
-  const videoWorkflowId = typeof params.videoWorkflowId === "string" ? params.videoWorkflowId : "";
+  const videoWorkflowId =
+    typeof params["videoWorkflowId"] === "string" ? params["videoWorkflowId"] : "";
   /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
    * 报缺工作流——先合成首帧再发现没工作流会白烧一次出图。 */
-  const audioPath = typeof params.audioPath === "string" ? params.audioPath : "";
+  const audioPath = typeof params["audioPath"] === "string" ? params["audioPath"] : "";
   const lipSyncPolicy = resolveLipSyncPolicy({
     hasAudio: audioPath !== "",
     params,
@@ -358,7 +351,7 @@ export async function generateVideoShot(
     });
   }
 
-  const size = toSizeSpec(params.size ?? NATIVE_SHOT_VIDEO_SIZE);
+  const size = toSizeSpec(params["size"] ?? NATIVE_SHOT_VIDEO_SIZE);
 
   const {
     continuityNotice,
@@ -371,7 +364,7 @@ export async function generateVideoShot(
     filmId: refs.filmId,
     loras,
     params,
-    projectId: refs.projectId,
+    ...(refs.projectId === undefined ? {} : { projectId: refs.projectId }),
     referenceAnnotation: referencePlan.annotation,
     referenceImages: referencePlan.references.map((reference) => reference.url),
     seed,
@@ -381,11 +374,8 @@ export async function generateVideoShot(
   });
   const { duration, fps, frames } = shotTimingOf(params);
   const videoReferences = videoReferencePlanOf(referencePlan.references, tailFrameUrl);
-  const basePrompt = withPerformanceAnnotation(
-    effectiveVideoPrompt(params, shot.prompt),
-    performanceVideos,
-  );
-  const effectivePrompt = appendPromptOnce(basePrompt, videoReferences.annotation);
+  /* 参考注解 / 表演参考注解不进模型提示词（职责已在 referenceImages 参数位，ISSUE 7622）。 */
+  const effectivePrompt = effectiveVideoPrompt(params, shot.prompt);
   const generated = await submitVideoByChannel({
     audioPath,
     duration,

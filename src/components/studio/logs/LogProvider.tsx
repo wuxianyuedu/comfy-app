@@ -50,8 +50,8 @@ export function describeGlobalError(reason: unknown): string {
   if (typeof reason === "string") {
     return reason;
   }
-  if (isRecord(reason) && "message" in reason && typeof reason.message === "string") {
-    return reason.message;
+  if (isRecord(reason) && "message" in reason && typeof reason["message"] === "string") {
+    return reason["message"];
   }
   try {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
@@ -84,13 +84,37 @@ const POLL_MS = 2000;
  *  不暂停：启动期日志与 console 中继仍要靠这一拍入库，暂停会让故障现场丢条目。 */
 export const POLL_IDLE_MS = 30_000;
 
-export const LogProvider = ({ children }: { children: React.ReactNode }) => {
-  const addEntry = useLogStore((s) => s.addEntry);
-  const appendFileLogs = useLogStore((s) => s.appendFileLogs);
-  const toggleOpen = useLogStore((s) => s.toggleOpen);
-  const isOpen = useLogStore((s) => s.isOpen);
+type FileLogSlice = NonNullable<Awaited<ReturnType<typeof fetchFileLogSlice>>>;
 
-  // ── 拦截 console.*，好让日志出现在面板里 ──
+function applyBootIdChange(
+  source: PollSource,
+  data: FileLogSlice,
+  refs: {
+    bootIdRef: { current: string };
+    offsetsRef: { current: Partial<Record<PollSource, number>> };
+    setBootId: (bootId: string) => void;
+  },
+): void {
+  let forceReread = false;
+  if (typeof data.bootId === "string" && data.bootId !== "") {
+    if (refs.bootIdRef.current !== "" && data.bootId !== refs.bootIdRef.current) {
+      forceReread = true;
+      for (const key of POLL_SOURCES) {
+        refs.offsetsRef.current[key] = 0;
+      }
+    }
+    refs.bootIdRef.current = data.bootId;
+    refs.setBootId(data.bootId);
+  }
+  if (data.mismatch === true) {
+    forceReread = true;
+  }
+  if (forceReread) {
+    refs.offsetsRef.current[source] = 0;
+  }
+}
+
+function useConsoleInterceptor(addEntry: LogStoreState["addEntry"]) {
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
@@ -108,10 +132,7 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
     const makeLogger =
       (level: LogLevel) =>
       (...args: Array<unknown>) => {
-        /* 已识别的框架噪声（React Query / tRPC 往返日志等）不写日志面板。
-         * 它们通常由库打到 console.error，即便被过滤也会触发 Next dev
-         * overlay 的「Console Error」浮层（看似崩溃实为噪声），因此连带
-         * 把输出级别降级为 debug——devtools 的 Verbose 仍可见，便于排查。 */
+        /* 已识别的框架噪声不写日志面板，输出级别降级为 debug。 */
         if (
           isReactQueryLog(args) ||
           isRoutineRpcTimingLog(args) ||
@@ -127,10 +148,7 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
         }
         const location = captureLocation();
         const message = serialize(args);
-        /* 入库走「入队 → 轮询回调排空」（console-relay，ISSUE #4919）：console.*
-         * 可能在任何组件的渲染期被触发，直接（或微任务里）写 store 会在渲染期
-         * setState 更新 LogPanel —— React 的 set-state-in-render 禁则。队列是
-         * 纯数组操作，任何时刻调用都安全；打印时刻此刻记下，入库沿用。 */
+        /* 入库走「入队 → 轮询回调排空」，避免在渲染期写 store。 */
         queueConsoleEntry({
           level,
           message,
@@ -154,16 +172,13 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
       console.debug = originals.debug;
     };
   }, [addEntry]);
+}
 
-  // ── 监听 Tauri 后端日志事件（可选；浏览器里是空操作） ──
+function useTauriLogListener(addEntry: LogStoreState["addEntry"]) {
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
-    /* StrictMode 双挂载（ISSUE #3834）：第一次的 cleanup 跑在 `import()` 完成
-     * 之前 —— 手写 `cancelled` 标志那时还没置位，第一条监听器就此泄漏、壳日志
-     * 被处理两次。用 `beginStaleRun` 作废守卫（§16.2.4.34 的唯一出口）：清理
-     * 先于注册完成的那次订阅，到手后 `commit` 整段跳过。 */
     const guard = beginStaleRun();
     let unlisten: (() => void) | undefined;
 
@@ -186,10 +201,7 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
           unlisten = off;
         });
       } catch (error) {
-        /* 不在 Tauri 里运行是**正常形态**（浏览器 / 纯 web），静默即可。但「在壳里却监听失败」不是正常
-           形态：最常见是 CSP 的 connect-src 漏了 `ipc: http://ipc.localhost`（事件监听走 fetch 到 ipc://
-           通道，invoke 走 postMessage 不受影响），表现为「命令能调通、壳日志却进不了面板」且控制台只有
-           一条 CSP 报错。因此把失败**落进面板**，排查时不必再翻控制台。 */
+        /* catch-ignore: 浏览器非壳形态下监听不可用属正常，壳内失败已写入面板 */
         if (isDesktopShell()) {
           addEntry({
             level: "warn",
@@ -206,8 +218,9 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
       unlisten?.();
     };
   }, [addEntry]);
+}
 
-  // ── 全局未捕获错误与未处理 rejection → 面板（来源："system"） ──
+function useGlobalLogErrors(addEntry: LogStoreState["addEntry"]) {
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
@@ -229,6 +242,17 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
       window.removeEventListener("unhandledrejection", onRejection);
     };
   }, [addEntry]);
+}
+
+export const LogProvider = ({ children }: { children: React.ReactNode }) => {
+  const addEntry = useLogStore((s) => s.addEntry);
+  const appendFileLogs = useLogStore((s) => s.appendFileLogs);
+  const toggleOpen = useLogStore((s) => s.toggleOpen);
+  const isOpen = useLogStore((s) => s.isOpen);
+
+  useConsoleInterceptor(addEntry);
+  useTauriLogListener(addEntry);
+  useGlobalLogErrors(addEntry);
 
   // ── 加载启动器日志文件：启动日志 + 持续的 dev-server 输出 ──
   // 增量读取靠服务端回传的字节游标（`data.size`）。此前把「本轮新增」错当游标，而服务端在文件超出
@@ -281,27 +305,8 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        /* 服务端进程换过了（真重启 / 另一实例接管端口）：时间线里已有的行属于
-         * 上一个进程，与本次会话没有可比性。清空时间线、重置全部游标，本轮从
-         * 头读——否则两个进程的输出会混成一条线，用户看到的「重启后什么都没
-         * 有」正是这种污染的另一种表现（ISSUE #360）。 */
-        let forceReread = false;
-        if (typeof data.bootId === "string" && data.bootId !== "") {
-          if (bootIdRef.current !== "" && data.bootId !== bootIdRef.current) {
-            forceReread = true;
-            for (const key of POLL_SOURCES) {
-              offsetsRef.current[key] = 0;
-            }
-          }
-          bootIdRef.current = data.bootId;
-          setBootId(data.bootId);
-        }
-        if (data.mismatch === true) {
-          forceReread = true;
-        }
-        if (forceReread) {
-          offsetsRef.current[source] = 0;
-        }
+        /* 服务端进程换过了：重置全部游标，本轮从头读。 */
+        applyBootIdChange(source, data, { bootIdRef, offsetsRef, setBootId });
 
         /* 裸文本行（读不到时间戳）按解析当时的时刻落板；钳到本地当前时刻，
          * 保证面板时间线不会被未来的时间戳顶穿。 */

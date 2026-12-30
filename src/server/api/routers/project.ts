@@ -19,12 +19,27 @@ import { deleteProjectCascade } from "~/server/project/delete-project-cascade";
 
 export const projectRouter = createTRPCRouter({
   /* GET /api/projects —— 读 */
-  list: authedProcedure.query(async ({ ctx }) => {
-    const rows = await projectRepository.listByUser(ctx.user.id);
-    /* 容量保护：单用户项目数通常有限，仍加上上限避免异常数据放大响应（#4061）。 */
-    return rows.slice(0, 500);
-  }),
-
+  list: authedProcedure
+    .input(
+      z
+        .object({
+          offset: z.number().int().min(0).optional(),
+          take: z.number().int().min(1).max(2000).optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      const rows = await projectRepository.listByUser(ctx.user.id);
+      /* 容量保护：单用户项目数通常有限，仍加上上限避免异常数据放大响应。 */
+      const take = input?.take ?? 500;
+      const offset = input?.offset ?? 0;
+      const items = rows.slice(offset, offset + take);
+      return {
+        items,
+        total: rows.length,
+        hasMore: offset + items.length < rows.length,
+      };
+    }),
   /* POST /api/projects —— 新建：upsert (client-generated id) */
   upsert: authedProcedure
     .input(
@@ -59,7 +74,6 @@ export const projectRouter = createTRPCRouter({
         edges: input.edges,
       });
     }),
-
   /* GET /api/projects/[id] —— 读 */
   get: authedProcedure.input(z.object({ projectId: z.string() })).query(async ({ ctx, input }) => {
     const project = await projectRepository.findById(input.projectId);
@@ -87,24 +101,27 @@ export const projectRouter = createTRPCRouter({
       }
       const patch: Record<string, unknown> = {};
       if (input.name !== undefined) {
-        patch.name = input.name;
+        patch["name"] = input.name;
       }
       if (input.nodes !== undefined) {
-        patch.nodes = input.nodes;
+        patch["nodes"] = input.nodes;
       }
       if (input.edges !== undefined) {
-        patch.edges = input.edges;
+        patch["edges"] = input.edges;
       }
       return projectRepository.update(input.projectId, patch);
     }),
 
   /* DELETE /api/projects/[id] —— 删除（级联收口，ISSUE #4737）：连 production /
    * 工坊会话 / 成片 / 任务行与磁盘产物一起清，不再留孤儿。他人 / 不存在的项目
-   * 一行不动、仍回 ok（与旧 deleteForUser 的静默语义一致，前端无需分支）。 */
+   * 一行不动并回 NOT_FOUND，调用方据此区分是否真的删除成功。 */
   delete: rateLimitedProcedure
     .input(z.object({ projectId: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      await deleteProjectCascade(ctx.user.id, input.projectId);
+      const deleted = await deleteProjectCascade(ctx.user.id, input.projectId);
+      if (!deleted) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
       return { ok: true };
     }),
 
@@ -113,7 +130,7 @@ export const projectRouter = createTRPCRouter({
     .input(z.object({ projectId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const project = await projectRepository.findById(input.projectId);
-      if (project && project.userId !== ctx.user.id) {
+      if (project?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
       const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
@@ -139,17 +156,19 @@ export const projectRouter = createTRPCRouter({
         projectRepository.findById(input.projectId),
         productionRepository.getForUser(ctx.user.id, input.projectId),
       ]);
-      if ((project && project.userId !== ctx.user.id) || (!project && existing)) {
+      if (project?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
       const current = existing
         ? normalizeProjectWorkflowDefaults(existing.workflowDefaults)
         : { ...EMPTY_WORKFLOW_DEFAULTS };
       const defaults = mergeWorkflowDefaults(current, {
-        imageWorkflowId: input.imageWorkflowId,
-        lipSyncWorkflowId: input.lipSyncWorkflowId,
-        ttsWorkflowId: input.ttsWorkflowId,
-        videoWorkflowId: input.videoWorkflowId,
+        ...(input.imageWorkflowId === undefined ? {} : { imageWorkflowId: input.imageWorkflowId }),
+        ...(input.lipSyncWorkflowId === undefined
+          ? {}
+          : { lipSyncWorkflowId: input.lipSyncWorkflowId }),
+        ...(input.ttsWorkflowId === undefined ? {} : { ttsWorkflowId: input.ttsWorkflowId }),
+        ...(input.videoWorkflowId === undefined ? {} : { videoWorkflowId: input.videoWorkflowId }),
       });
       await productionRepository.upsertForUser(ctx.user.id, {
         id: input.projectId,
@@ -163,7 +182,7 @@ export const projectRouter = createTRPCRouter({
     .input(z.object({ projectId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const project = await projectRepository.findById(input.projectId);
-      if (project && project.userId !== ctx.user.id) {
+      if (project?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
       const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
@@ -187,17 +206,17 @@ export const projectRouter = createTRPCRouter({
         projectRepository.findById(input.projectId),
         productionRepository.getForUser(ctx.user.id, input.projectId),
       ]);
-      if ((project && project.userId !== ctx.user.id) || (!project && existing)) {
+      if (project?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
       const current = existing
         ? normalizeFilmOutputSpec(existing.output)
         : { ...DEFAULT_FILM_OUTPUT_SPEC };
       const output = mergeFilmOutputSpec(current, {
-        clarity: input.clarity,
-        fps: input.fps,
-        ratio: input.ratio,
-        upscaleToTarget: input.upscaleToTarget,
+        ...(input.clarity === undefined ? {} : { clarity: input.clarity }),
+        ...(input.fps === undefined ? {} : { fps: input.fps }),
+        ...(input.ratio === undefined ? {} : { ratio: input.ratio }),
+        ...(input.upscaleToTarget === undefined ? {} : { upscaleToTarget: input.upscaleToTarget }),
       });
       await productionRepository.upsertForUser(ctx.user.id, {
         id: input.projectId,
@@ -211,7 +230,8 @@ export const projectRouter = createTRPCRouter({
     .input(
       z.object({
         projectId: z.string(),
-        /* 容量保护：避免一次返回过大的输出集合（#4061）。 */
+        /* 容量保护：避免一次返回过大的输出集合。 */
+        offset: z.number().int().min(0).optional().default(0),
         take: z.number().int().min(1).max(2000).optional().default(500),
       }),
     )
@@ -220,10 +240,13 @@ export const projectRouter = createTRPCRouter({
       if (project?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
-      const tasks = await taskRepository.findByProjectIdWithImages(input.projectId, {
-        take: input.take,
-      });
-      const limited = tasks.slice(0, input.take);
+      const [total, tasks] = await Promise.all([
+        taskRepository.countByUser(ctx.user.id, { projectId: input.projectId }),
+        taskRepository.findByProjectIdWithImages(input.projectId, {
+          take: input.offset + input.take,
+        }),
+      ]);
+      const limited = tasks.slice(input.offset, input.offset + input.take);
       const outputs = limited.map((task) => {
         // params 是任务表的 JSON 列:非对象(标量)时所有属性读取均为 undefined,与原
         // `(task.params ?? {}) as Record<string, any>` 的读取结果一致。
@@ -237,14 +260,14 @@ export const projectRouter = createTRPCRouter({
           prompt: task.prompt,
           negativePrompt: task.negativePrompt,
           seed:
-            typeof params.seed === "number" || typeof params.seed === "string"
-              ? String(params.seed)
+            typeof params["seed"] === "number" || typeof params["seed"] === "string"
+              ? String(params["seed"])
               : null,
-          size: typeof params.size === "string" ? params.size : null,
-          sampler: params.sampler ?? null,
-          steps: params.steps ?? null,
-          cfg: params.cfg ?? null,
-          checkpoint: params.checkpoint ?? null,
+          size: typeof params["size"] === "string" ? params["size"] : null,
+          sampler: params["sampler"] ?? null,
+          steps: params["steps"] ?? null,
+          cfg: params["cfg"] ?? null,
+          checkpoint: params["checkpoint"] ?? null,
           /* 引擎写入的是 string 列表；非字符串数组（损坏行）按空处理，不再原样透传。 */
           referenceImages:
             Array.isArray(task.referenceImages) &&
@@ -264,6 +287,10 @@ export const projectRouter = createTRPCRouter({
           })),
         };
       });
-      return { outputs };
+      return {
+        outputs,
+        total,
+        hasMore: input.offset + limited.length < total,
+      };
     }),
 });

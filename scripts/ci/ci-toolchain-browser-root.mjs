@@ -60,9 +60,9 @@ export function platformDefaultBrowsersRoot({
    * 也与 `ci-toolchain-python.mjs` 的 `pathDrives` 记过的「按目标平台的分隔符切 PATH，
    * 不按宿主的」同源。 */
   const p = platform === "win32" ? path.win32 : path.posix;
-  const home = env.USERPROFILE ?? env.HOME ?? "";
+  const home = env["USERPROFILE"] ?? env["HOME"] ?? "";
   if (platform === "win32") {
-    const local = env.LOCALAPPDATA ?? (home ? p.join(home, "AppData", "Local") : "");
+    const local = env["LOCALAPPDATA"] ?? (home ? p.join(home, "AppData", "Local") : "");
     return local ? p.join(local, "ms-playwright") : "ms-playwright";
   }
   if (platform === "darwin") {
@@ -83,7 +83,7 @@ export function platformDefaultBrowsersRoot({
  * @returns {string}
  */
 export function playwrightBrowsersRoot({ platform = process.platform, env = process.env } = {}) {
-  const override = env.PLAYWRIGHT_BROWSERS_PATH;
+  const override = env["PLAYWRIGHT_BROWSERS_PATH"];
   if (override) {
     return override;
   }

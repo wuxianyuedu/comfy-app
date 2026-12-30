@@ -4,7 +4,6 @@
  */
 /* sequential-await: TTS 任务轮询与后台回写必须按轮读取任务终态后再落库，不能并发抢跑 */
 import "server-only";
-
 import { promises as fs } from "node:fs";
 import { atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
 import path from "node:path";
@@ -24,6 +23,7 @@ import {
   isWithinGeneratedRoot,
 } from "~/lib/media/output-paths";
 import { isTerminalTaskStatus } from "~/lib/task-state";
+import { isTtsWorkflowRow, voiceCatalogFromWorkflows } from "~/lib/workflow/workflow-catalog";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { resolveVoice, ttsParamsOf, type VoiceBinding } from "~/server/film/voice-track";
 import { readAudioSettings } from "~/server/workshop/audio-settings";
@@ -41,7 +41,6 @@ import type {
 
 const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
 const AUDIO_EXTENSIONS = new Set(["aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "webm"]);
-const TTS_WORKFLOW_PATTERN = /(?:tts|text[_-]?to[_-]?speech|audio|voice|speech|配音|语音)/i;
 
 function audioExtensionOf(value: string): string | undefined {
   const ext = extOfPath(value);
@@ -51,30 +50,30 @@ function audioExtensionOf(value: string): string | undefined {
 function audioPathOfTask(resultImages: unknown): string | undefined {
   const outputs = isUnknownArray(resultImages) ? resultImages : [];
   const audio =
-    asRecord(outputs.find((item) => asRecord(item)?.mediaType === "audio")) ?? asRecord(outputs[0]);
-  const localPath = audio?.localPath;
+    asRecord(outputs.find((item) => asRecord(item)?.["mediaType"] === "audio")) ??
+    asRecord(outputs[0]);
+  const localPath = audio?.["localPath"];
   return typeof localPath === "string" && localPath !== "" ? localPath : undefined;
 }
 
 export async function listVoicesForSession(
   userId: string | undefined,
 ): Promise<WorkshopVoiceCatalog> {
-  const ttsWorkflows: WorkshopVoiceCatalog["ttsWorkflows"] = [];
-  try {
-    if (userId !== undefined && userId !== "") {
-      const workflows = await workflowTemplateRepository.listByUser(userId);
-      for (const wf of workflows) {
-        if (!wf.enabled) {
-          continue;
-        }
-        if (TTS_WORKFLOW_PATTERN.test(wf.name) || TTS_WORKFLOW_PATTERN.test(wf.taskType)) {
-          ttsWorkflows.push({ id: wf.id, name: wf.name, taskType: wf.taskType });
-        }
-      }
-    }
-  } catch {
-    /* catch-ignore: 工作流库读取失败只影响候选清单，不阻断音频工具基本读写 */
+  if (userId === undefined || userId === "") {
+    throw new Error("无法解析会话归属用户，无法读取 TTS 工作流与音色目录");
   }
+  let workflows: Awaited<ReturnType<typeof workflowTemplateRepository.listByUser>>;
+  try {
+    workflows = await workflowTemplateRepository.listByUser(userId);
+  } catch (error) {
+    throw new Error(errorText(error, "列出 TTS 工作流目录失败"), { cause: error });
+  }
+  const ttsRows = workflows.filter((wf) => isTtsWorkflowRow(wf));
+  const ttsWorkflows: WorkshopVoiceCatalog["ttsWorkflows"] = ttsRows.map((wf) => ({
+    id: wf.id,
+    name: wf.name,
+    taskType: wf.taskType,
+  }));
   const bgmTracks: Array<string> = [];
   try {
     const entries = await fs.readdir(filmBgmRoot(), { withFileTypes: true });
@@ -87,10 +86,17 @@ export async function listVoicesForSession(
         bgmTracks.push(entry.name);
       }
     }
-  } catch {
-    /* catch-ignore: BGM 目录不存在 = 还没有上传曲目 */
+  } catch (error) {
+    const code = asRecord(error)?.["code"];
+    if (code !== "ENOENT") {
+      throw new Error(errorText(error, "读取 BGM 目录失败"), { cause: error });
+    }
   }
-  return { bgmTracks: bgmTracks.sort(), ttsWorkflows };
+  return {
+    bgmTracks: bgmTracks.sort(),
+    ttsWorkflows,
+    voiceCatalog: voiceCatalogFromWorkflows(ttsRows),
+  };
 }
 
 function resolveTtsWorkflowId(
@@ -352,12 +358,12 @@ function readDataUrlUpload(dataUrl: string): AudioUploadError | AudioUploadPaylo
   if (match?.groups === undefined) {
     return { error: "dataUrl 需为 audio/*;base64 形式" };
   }
-  const mime = match.groups.mime ?? "";
+  const mime = match.groups["mime"] ?? "";
   const extension = extForMime(mime) ?? undefined;
   if (extension === undefined) {
     return { error: `不支持的音频 MIME：${mime}` };
   }
-  return { bytes: Buffer.from(match.groups.data ?? "", "base64"), extension };
+  return { bytes: Buffer.from(match.groups["data"] ?? "", "base64"), extension };
 }
 
 async function readPathUpload(localPath: string): Promise<AudioUploadError | AudioUploadPayload> {

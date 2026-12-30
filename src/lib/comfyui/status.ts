@@ -51,10 +51,8 @@ import {
 } from "./status-types";
 import { emptySnapshot, snapshotOnce } from "./status-probe";
 
-let globalSt = (globalThis as typeof globalThis & { comfyRuntimeSnapshotV1?: SnapshotGlobal })
-  .comfyRuntimeSnapshotV1;
-globalSt ??= {};
-const st: SnapshotGlobal = globalSt;
+globalThis.comfyRuntimeSnapshotV1 ??= {};
+const st: SnapshotGlobal = globalThis.comfyRuntimeSnapshotV1;
 
 /** 该快照是否属于「正在启动」：进程在跑、但监听端口还没出现。
  *  这种结论到期极快（见 COMFY_UNBOUND_PORT_TTL_MS），否则会把状态行按在
@@ -98,7 +96,7 @@ export async function getComfyRuntimeSnapshot(
   if (opts.force !== true && st.inflight !== undefined) {
     return st.inflight;
   }
-  const task = snapshotOnce({ force: opts.force })
+  const task = snapshotOnce(opts.force === undefined ? {} : { force: opts.force })
     .catch((error: unknown) => {
       logger.warn(`[comfyui] ${errorText(error, "运行态快照失败")}`);
       // 探测异常不能报成「未运行」：标 unverified 让调用方退回 HTTP 判据。

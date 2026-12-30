@@ -5,7 +5,7 @@ import { extractJsonArray } from "~/lib/llm/parse";
 import type { Character, Scene, Shot, StyleRef } from "./types";
 import { asStr } from "./script-parse-characters";
 import type { ParsedCharacterDraft, ShotEntry } from "./script-parse-characters";
-import { normalizeExtractedCharacter } from "./character-extract-prompt";
+import { inspectExtractedCharacter, type CharacterCardIssue } from "./character-extract-prompt";
 import {
   buildCharacterNegative,
   buildCharacterPrompt,
@@ -19,17 +19,26 @@ import { isRecord } from "~/lib/is-record";
 import { normalizeAnchors } from "./segments";
 import { parseStoryboardShots } from "./storyboard-prompt";
 
-export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
+export function parseExtractedCharactersWithIssues(text: string): {
+  drafts: Array<ParsedCharacterDraft>;
+  issues: Array<CharacterCardIssue>;
+} {
   const arr = extractJsonArray(text);
   const out: Array<ParsedCharacterDraft> = [];
+  const issues: Array<CharacterCardIssue> = [];
   for (const item of arr) {
-    const normalized = normalizeExtractedCharacter(item);
-    if (normalized === null) {
+    const inspected = inspectExtractedCharacter(item);
+    if (inspected.character === null) {
+      issues.push({ name: inspected.name || "(未命名)", issues: inspected.issues });
       continue;
     }
-    out.push(normalized);
+    out.push(inspected.character);
   }
-  return out;
+  return { drafts: out, issues };
+}
+
+export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
+  return parseExtractedCharactersWithIssues(text).drafts;
 }
 
 /**
@@ -45,7 +54,10 @@ export function parseExtractedShots(text: string): Array<ShotEntry> {
       sceneHeading: item.sceneHeading,
       shotType: item.shotType,
       cameraMove: item.cameraMove,
+      ...(item.screenDirection === undefined ? {} : { screenDirection: item.screenDirection }),
+      ...(item.axisSide === undefined ? {} : { axisSide: item.axisSide }),
       description: item.description,
+      descriptionEn: item.descriptionEn,
       characterNames: item.characterNames.filter((name) => name.trim() !== ""),
       dialogue: item.dialogue,
       durationSec: item.durationSec,
@@ -72,8 +84,8 @@ export function parseImportedCharacterCards(raw: string): Array<ParsedCharacterD
   let items: Array<unknown>;
   if (Array.isArray(data)) {
     items = data;
-  } else if (isRecord(data) && Array.isArray(data.characters)) {
-    items = data.characters;
+  } else if (isRecord(data) && Array.isArray(data["characters"])) {
+    items = data["characters"];
   } else if (isRecord(data)) {
     items = [data];
   } else {
@@ -84,25 +96,27 @@ export function parseImportedCharacterCards(raw: string): Array<ParsedCharacterD
     if (!isRecord(item)) {
       continue;
     }
-    const name = asStr(item.name).trim();
+    const name = asStr(item["name"]).trim();
     if (!name) {
       continue;
     }
-    const rawTags: unknown = item.styleTags;
+    const rawTags: unknown = item["styleTags"];
     const styleTags = Array.isArray(rawTags)
       ? rawTags.filter((t): t is string => typeof t === "string")
       : [];
-    const skillSlug = asStr(item.skillSlug).trim();
+    const skillSlug = asStr(item["skillSlug"]).trim();
     out.push({
       name,
-      ageGender: asStr(item.ageGender),
-      appearance: asStr(item.appearance),
-      costume: asStr(item.costume),
-      personality: asStr(item.personality),
-      temperament: asStr(item.temperament),
+      ageGender: asStr(item["ageGender"]),
+      appearance: asStr(item["appearance"]),
+      appearanceEn: asStr(item["appearanceEn"]),
+      costume: asStr(item["costume"]),
+      costumeEn: asStr(item["costumeEn"]),
+      personality: asStr(item["personality"]),
+      temperament: asStr(item["temperament"]),
       styleTags,
       skillSlug: skillSlug || undefined,
-      params: isRecord(item.params) ? item.params : undefined,
+      params: isRecord(item["params"]) ? item["params"] : undefined,
     });
   }
   if (out.length === 0) {
@@ -141,7 +155,9 @@ export function mergeCharacterDrafts(
       rev: 0,
       ageGender: draft.ageGender,
       appearance: draft.appearance,
+      ...(draft.appearanceEn === undefined ? {} : { appearanceEn: draft.appearanceEn }),
       costume: draft.costume,
+      ...(draft.costumeEn === undefined ? {} : { costumeEn: draft.costumeEn }),
       personality: draft.personality,
       temperament: draft.temperament,
       styleTags: [...draft.styleTags],
@@ -217,7 +233,10 @@ export function buildShotsFromEntries(
       sceneHeading: heading,
       shotType: entry.shotType,
       cameraMove: entry.cameraMove ?? "static",
+      ...(entry.screenDirection === undefined ? {} : { screenDirection: entry.screenDirection }),
+      ...(entry.axisSide === undefined ? {} : { axisSide: entry.axisSide }),
       description: entry.description,
+      ...(entry.descriptionEn === undefined ? {} : { descriptionEn: entry.descriptionEn }),
       promptHints: entry.promptHints,
       negativeHints: entry.negativeHints,
       characterIds: linked.map((c) => c.id),

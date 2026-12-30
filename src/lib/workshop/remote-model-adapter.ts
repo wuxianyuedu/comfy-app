@@ -214,6 +214,89 @@ export function defaultEndpointPathForKind(kind: "image" | "video" | "audio"): s
   return kind === "video" ? "/videos/generations" : "/images/generations";
 }
 
+function parseAdapterInput(row: unknown): { field: string; type: WorkshopInputType } | null {
+  if (!isRecord(row) || !isWorkshopInputType(row["type"])) {
+    return null;
+  }
+  const field = typeof row["field"] === "string" ? row["field"].trim() : "";
+  if (!field) {
+    return null;
+  }
+  return { type: row["type"], field };
+}
+
+function collectAdapterInputs(
+  rawInputs: unknown,
+): Array<{ field: string; type: WorkshopInputType }> {
+  const inputs: Array<{ field: string; type: WorkshopInputType }> = [];
+  if (!Array.isArray(rawInputs)) {
+    return inputs;
+  }
+  for (const row of rawInputs) {
+    const input = parseAdapterInput(row);
+    if (input !== null && !inputs.some((item) => item.type === input.type)) {
+      inputs.push(input);
+    }
+  }
+  return inputs;
+}
+
+function collectAdapterConstants(
+  rawConstants: unknown,
+): Array<{ field: string; value: AdapterConstantValue }> {
+  const constants: Array<{ field: string; value: AdapterConstantValue }> = [];
+  if (!Array.isArray(rawConstants)) {
+    return constants;
+  }
+  for (const row of rawConstants) {
+    if (!isRecord(row)) {
+      continue;
+    }
+    const field = typeof row["field"] === "string" ? row["field"].trim() : "";
+    if (!field || constants.some((c) => c.field === field)) {
+      continue;
+    }
+    const cellValue = row["value"];
+    if (
+      typeof cellValue === "string" ||
+      typeof cellValue === "number" ||
+      typeof cellValue === "boolean" ||
+      cellValue === null
+    ) {
+      constants.push({ field, value: cellValue });
+      continue;
+    }
+    /* JSON 对象/数组：保留可序列化值（UI 的 JSON 类型可产出）。 */
+    if (Array.isArray(cellValue) || isRecord(cellValue)) {
+      constants.push({ field, value: cellValue as AdapterConstantValue });
+    }
+  }
+  return constants;
+}
+
+function parseAdapterRecord(item: unknown): RemoteModeAdapter | null {
+  if (!isRecord(item)) {
+    return null;
+  }
+  const rec = item;
+  const mode = upperToken(rec["mode"]);
+  const inputs = collectAdapterInputs(rec["inputs"]);
+  if (inputs.length === 0) {
+    return null;
+  }
+  const outputField = typeof rec["outputField"] === "string" ? rec["outputField"].trim() : "";
+  /* 固定值字段：field 非空才算一行；同名字段保留**先到的那条**（与 inputs
+   * 的「同一类型只留一行」同精神）。value 保留 JSON 类型（数字/布尔/null/
+   * JSON 标量不再被压成字符串）；空串也合法。坏行丢弃不报错。 */
+  const constants = collectAdapterConstants(rec["constants"]);
+  return {
+    mode,
+    inputs,
+    outputField,
+    ...(constants.length > 0 ? { constants } : {}),
+  };
+}
+
 /** 归一化适配器数组（丢弃非法项：无模式 / 无字段映射）。 */
 export function parseRemoteModeAdapters(raw: unknown): Array<RemoteModeAdapter> {
   if (!Array.isArray(raw)) {
@@ -222,75 +305,16 @@ export function parseRemoteModeAdapters(raw: unknown): Array<RemoteModeAdapter> 
   const out: Array<RemoteModeAdapter> = [];
   const seen = new Set<string>();
   for (const item of raw) {
-    if (!isRecord(item)) {
+    const adapter = parseAdapterRecord(item);
+    if (adapter === null) {
       continue;
     }
-    const rec = item;
-    const mode = upperToken(rec.mode);
+    const mode = adapter.mode;
     if (!mode || seen.has(mode)) {
       continue;
     }
-    const inputs: Array<{ field: string; type: WorkshopInputType }> = [];
-    if (Array.isArray(rec.inputs)) {
-      for (const row of rec.inputs) {
-        if (!isRecord(row)) {
-          continue;
-        }
-        const r = row;
-        if (!isWorkshopInputType(r.type)) {
-          continue;
-        }
-        const field = typeof r.field === "string" ? r.field.trim() : "";
-        if (!field) {
-          continue;
-        }
-        if (inputs.some((i) => i.type === r.type)) {
-          continue;
-        }
-        inputs.push({ type: r.type, field });
-      }
-    }
-    if (inputs.length === 0) {
-      continue;
-    }
     seen.add(mode);
-    const outputField = typeof rec.outputField === "string" ? rec.outputField.trim() : "";
-    /* 固定值字段：field 非空才算一行；同名字段保留**先到的那条**（与 inputs
-     * 的「同一类型只留一行」同精神）。value 保留 JSON 类型（#5765：数字/布尔/null/
-     * JSON 标量不再被压成字符串）；空串也合法。坏行丢弃不报错。 */
-    const constants: Array<{ field: string; value: AdapterConstantValue }> = [];
-    if (Array.isArray(rec.constants)) {
-      for (const row of rec.constants) {
-        if (!isRecord(row)) {
-          continue;
-        }
-        const r = row;
-        const field = typeof r.field === "string" ? r.field.trim() : "";
-        if (!field || constants.some((c) => c.field === field)) {
-          continue;
-        }
-        const cellValue = r.value;
-        if (
-          typeof cellValue === "string" ||
-          typeof cellValue === "number" ||
-          typeof cellValue === "boolean" ||
-          cellValue === null
-        ) {
-          constants.push({ field, value: cellValue });
-          continue;
-        }
-        /* JSON 对象/数组：保留可序列化值（UI 的 JSON 类型可产出）。 */
-        if (Array.isArray(cellValue) || isRecord(cellValue)) {
-          constants.push({ field, value: cellValue as AdapterConstantValue });
-        }
-      }
-    }
-    out.push({
-      mode,
-      inputs,
-      outputField,
-      ...(constants.length > 0 ? { constants } : {}),
-    });
+    out.push(adapter);
   }
   return out;
 }
@@ -309,11 +333,11 @@ export function parseRemoteModelAdaptersDoc(raw: unknown): RemoteModelAdaptersDo
   }
   /* 路径强制根相对（与 sanitizeChannel 的 path 同一纪律）：拼接
    * `${baseUrl}${path}` 才能保持格式正确；空串 = 未配置（请求侧推导）。 */
-  const rawPath = typeof raw.endpointPath === "string" ? raw.endpointPath.trim() : "";
+  const rawPath = typeof raw["endpointPath"] === "string" ? raw["endpointPath"].trim() : "";
   const endpointPath = rawPath === "" || rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
   return {
     endpointPath,
-    adapters: parseRemoteModeAdapters(raw.adapters),
+    adapters: parseRemoteModeAdapters(raw["adapters"]),
   };
 }
 

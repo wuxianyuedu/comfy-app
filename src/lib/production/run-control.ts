@@ -57,8 +57,12 @@ export function preserveProgress(
     scriptReviewDigest: current.scriptReviewDigest,
     scriptReviewAttempts: current.scriptReviewAttempts,
     scriptRevisionPending: current.scriptRevisionPending,
+    storyboardPassedRev: current.storyboardPassedRev,
+    storyboardReviewedRev: current.storyboardReviewedRev,
     storyboardScriptDigest: current.storyboardScriptDigest,
     filmStartedAt: current.filmStartedAt,
+    videoReviewedRev: patch.videoReviewedRev ?? current.videoReviewedRev,
+    videoQcAcceptedRev: patch.videoQcAcceptedRev ?? current.videoQcAcceptedRev,
     currentStep: patch.currentStep ?? null,
     updatedAt: new Date().toISOString(),
   };
@@ -119,6 +123,8 @@ export function runStartDecision(
       draftFirst,
       draftApproved: false,
       draftShotRev: {},
+      videoReviewedRev: {},
+      videoQcAcceptedRev: {},
       executionWindow:
         input.executionWindow === undefined
           ? current.executionWindow
@@ -177,7 +183,7 @@ const CONTROL_PATCH: Record<RunControlVerb, Partial<ProductionRun>> = {
 export function runControlDecision(
   verb: RunControlVerb,
   current: ProductionRun,
-  opts: { appendBudget?: number } = {},
+  opts: { appendBudget?: number | undefined } = {},
 ): RunControlDecision {
   if (!CONTROL_FROM[verb].includes(current.status)) {
     return { noop: true, run: current };
@@ -186,6 +192,10 @@ export function runControlDecision(
   if (verb === "approve") {
     if (current.awaitingStage === "render") {
       patch.composeApproved = true;
+    }
+    if (current.awaitingStage === "video") {
+      /* 视频质检未通过 / 未量到的停点：人工 approve 视为按当前已评 rev 放行。 */
+      patch.videoQcAcceptedRev = { ...current.videoReviewedRev };
     }
     if (current.draftFirst && current.awaitingStage === "shots" && !current.draftApproved) {
       patch.draftApproved = true;

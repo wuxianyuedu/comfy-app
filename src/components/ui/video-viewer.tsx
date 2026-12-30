@@ -39,7 +39,7 @@ type VideoMeta = {
 export type VideoViewerProps = {
   alt?: string;
   /** 弹窗标题；缺省回退到 `alt`，再回退到一句通用文案。 */
-  label?: string;
+  label?: string | undefined;
   /** 关闭（Esc / 点遮罩 / 右上角 ✕ 都走它）。 */
   onClose: () => void;
   /** 要查看的视频地址；`null` 时组件不渲染（调用处据此表达「关着」）。 */

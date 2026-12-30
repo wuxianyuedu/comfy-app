@@ -46,7 +46,7 @@ type FreshnessReport = {
   code: number;
   /** 环境不可信（拿不到 git 状态）—— ① ② 都没判，结论不成立。 */
   envBroken: boolean;
-  installDrift: { state: string; unresolved?: Array<string> } | null;
+  installDrift: { state: string; unresolved?: Array<string> | undefined } | null;
   remoteAgeMs: number | null;
   remoteChecked: boolean;
   remoteDrifts: Array<{ file: string; kind: string }>;
@@ -60,28 +60,28 @@ type FreshnessReport = {
 function parseReport(output: string): FreshnessReport {
   const raw: unknown = JSON.parse(output);
   /* 运行时收窄（B5 清账：不走 `as` 断言）—— 形状改坏时这一行就红。 */
-  if (!isRecord(raw) || !isUnknownArray(raw.remoteDrifts)) {
+  if (!isRecord(raw) || !isUnknownArray(raw["remoteDrifts"])) {
     throw new Error(`--json 输出形状不对（缺 remoteDrifts 数组）：${output}`);
   }
-  const remoteDrifts = raw.remoteDrifts.filter(
+  const remoteDrifts = raw["remoteDrifts"].filter(
     (entry): entry is { file: string; kind: string } =>
-      isRecord(entry) && typeof entry.file === "string" && typeof entry.kind === "string",
+      isRecord(entry) && typeof entry["file"] === "string" && typeof entry["kind"] === "string",
   );
-  const installDrift = isRecord(raw.installDrift)
+  const installDrift = isRecord(raw["installDrift"])
     ? {
-        state: typeof raw.installDrift.state === "string" ? raw.installDrift.state : "",
-        unresolved: isUnknownArray(raw.installDrift.unresolved)
-          ? raw.installDrift.unresolved.filter((u): u is string => typeof u === "string")
+        state: typeof raw["installDrift"]["state"] === "string" ? raw["installDrift"]["state"] : "",
+        unresolved: isUnknownArray(raw["installDrift"]["unresolved"])
+          ? raw["installDrift"]["unresolved"].filter((u): u is string => typeof u === "string")
           : undefined,
       }
     : null;
   return {
-    code: typeof raw.code === "number" ? raw.code : -1,
-    remoteChecked: raw.remoteChecked === true,
-    remoteAgeMs: typeof raw.remoteAgeMs === "number" ? raw.remoteAgeMs : null,
+    code: typeof raw["code"] === "number" ? raw["code"] : -1,
+    remoteChecked: raw["remoteChecked"] === true,
+    remoteAgeMs: typeof raw["remoteAgeMs"] === "number" ? raw["remoteAgeMs"] : null,
     remoteDrifts,
     installDrift,
-    envBroken: raw.envBroken === true,
+    envBroken: raw["envBroken"] === true,
   };
 }
 
@@ -334,10 +334,10 @@ describe("check-deps-freshness 契约", () => {
     if (!isRecord(facts) || !("FACTS" in facts)) {
       throw new Error("doc-facts.cjs 缺 FACTS");
     }
-    const probesFact = isUnknownArray(facts.FACTS)
-      ? facts.FACTS.find(
+    const probesFact = isUnknownArray(facts["FACTS"])
+      ? facts["FACTS"].find(
           (entry): entry is { extract: () => unknown; key: string } =>
-            isRecord(entry) && entry.key === "deps.resolveProbes",
+            isRecord(entry) && entry["key"] === "deps.resolveProbes",
         )
       : undefined;
     if (probesFact === undefined) {
@@ -349,12 +349,12 @@ describe("check-deps-freshness 契约", () => {
     if (!isRecord(worktree) || !("RESOLVE_PROBES" in worktree)) {
       throw new Error("worktree.mjs 缺 RESOLVE_PROBES");
     }
-    expect(worktree.RESOLVE_PROBES).toEqual(declared);
+    expect(worktree["RESOLVE_PROBES"]).toEqual(declared);
     // 清单非空也是判据的一部分：空的探针清单会让解析层**永远判绿**，
     // 而那正是它要拦的那件事。
-    expect(isUnknownArray(worktree.RESOLVE_PROBES) && worktree.RESOLVE_PROBES.length > 0).toBe(
-      true,
-    );
+    expect(
+      isUnknownArray(worktree["RESOLVE_PROBES"]) && worktree["RESOLVE_PROBES"].length > 0,
+    ).toBe(true);
   });
 
   test("依赖树完好（全部探针都在）→ 解析层不误报", ({ repo }) => {

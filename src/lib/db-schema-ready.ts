@@ -63,6 +63,24 @@ import path from "node:path";
 /** Table readiness state. */
 export type SchemaReadiness = "ready" | "missing" | "unknown";
 
+/** Tables that the workshop script / storyboard write path needs before it can
+ *  safely touch SQLite. `task` is the historical sentinel; `production` /
+ *  `workshopSession` / `scene` / `shot` cover the workshop bridge + entity
+ *  tables that a half-applied schema may be missing. */
+export const WORKSHOP_REQUIRED_TABLES = [
+  "task",
+  "production",
+  "workshopSession",
+  "scene",
+  "shot",
+] as const;
+
+/** Result of probing the workshop-critical tables. */
+export type WorkshopSchemaProbe = {
+  missingTables: Array<string>;
+  state: SchemaReadiness;
+};
+
 /** Probe result cache: a positive ("ready") probe is cached for the process
  *  lifetime; a negative one is never cached (see `isSchemaReady`). */
 let cached: SchemaReadiness | null = null;
@@ -80,7 +98,7 @@ const SENTINEL_TABLE = "task";
  * never disagree about which file they are looking at.
  */
 export function resolveSqlitePath(databaseUrl?: string): string {
-  const url = databaseUrl ?? process.env.DATABASE_URL ?? "file:./db.sqlite";
+  const url = databaseUrl ?? process.env["DATABASE_URL"] ?? "file:./db.sqlite";
   const raw = url.startsWith("file:") ? url.slice("file:".length) : url;
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), raw);
 }
@@ -145,4 +163,36 @@ export function isSchemaReady(databaseUrl?: string): boolean {
  *  "ready" and a "not ready" database. */
 export function resetSchemaReadinessCache(): void {
   cached = null;
+}
+
+/**
+ * Probe the workshop-critical tables without caching. `missing` lists the
+ * sentinel tables absent from sqlite_master; `unknown` means the database
+ * could not be read (missing file / permission / lock).
+ */
+export function probeWorkshopSchema(databaseUrl?: string): WorkshopSchemaProbe {
+  try {
+    const db = new DatabaseSync(resolveSqlitePath(databaseUrl), {
+      readOnly: true,
+      open: true,
+    });
+    try {
+      const rows = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+      const present = new Set<string>();
+      for (const row of rows) {
+        if (typeof row["name"] === "string") {
+          present.add(row["name"]);
+        }
+      }
+      const missingTables = WORKSHOP_REQUIRED_TABLES.filter((name) => !present.has(name));
+      return {
+        missingTables,
+        state: missingTables.length === 0 ? "ready" : "missing",
+      };
+    } finally {
+      db.close();
+    }
+  } catch {
+    return { missingTables: [...WORKSHOP_REQUIRED_TABLES], state: "unknown" };
+  }
 }

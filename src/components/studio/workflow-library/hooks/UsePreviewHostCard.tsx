@@ -19,7 +19,7 @@ export type PreviewHostCardArgs = {
   effectiveMode: string | null;
   hostRef: RefObject<HTMLDivElement | null>;
   inputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
   ownersByPin: Record<string, string>;
   seedModes: Record<string, string>;
@@ -63,6 +63,8 @@ export function usePreviewHostCard({
             onUploadProgress={setUploadNotice}
             rowTrailing={(entry) => <ParamOwnerTag label={ownersByPin[entry.ioKey]} />}
             seedModes={seedModes}
+            /* 行右侧常驻显示来源节点名（与 IO 预览同一口径）：同名参数要能分清。 */
+            showNodeTitle
             showOutputs={false}
             values={values}
             workflowId={workflowId}

@@ -28,8 +28,8 @@ export function useWorkflowCanvasNodePreviewMapping({
   clearFailure: () => void;
   effectiveMode: string | null;
   groupedKeys: ReadonlySet<string>;
-  onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
-  paramMap?: Record<string, unknown>;
+  onPatchParamMap?: ((next: Record<string, unknown>) => void | Promise<void>) | undefined;
+  paramMap?: Record<string, unknown> | undefined;
   workflowIO: WorkflowIOMap | null;
 }) {
   const { contracts: storedContracts, save: saveModeContracts } = useModeContracts();
@@ -116,7 +116,7 @@ export function useWorkflowCanvasNodePreviewMapping({
     commitParamMap: wiring.commitParamMap,
   });
 
-  const { onSizeFromReferenceChange, sizeFromReference } = useSizeSource({
+  const { onSizeSourceChange, sizeSource, toggleLabel } = useSizeSource({
     commitParamMap: wiring.commitParamMap,
     effectiveMode,
     effectiveParamMap: wiring.effectiveParamMap,
@@ -140,16 +140,17 @@ export function useWorkflowCanvasNodePreviewMapping({
     contractEntries,
     contractStatusById,
     effectiveParamMap: wiring.effectiveParamMap,
+    sizeSourceToggleLabel: toggleLabel,
     notice,
     onConnect,
     onConnectOutput: outputWiring.connect,
     onDeleteWire,
     onResetOutput: outputWiring.reset,
     onResetParam: resetParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     paramCards,
     paramEntries,
-    sizeFromReference,
+    sizeSource,
   };
 }

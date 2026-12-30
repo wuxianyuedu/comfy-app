@@ -3,19 +3,11 @@
 // 分镜 / 剧本评审 / 剧本返修。每个执行器只做一件事，写回走 `patchContent`。
 
 import { logger } from "~/lib/core/logger";
-import { shotLabel } from "~/lib/workshop/shot-label";
-import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
+import { completeLLM, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
-import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
-import {
-  buildExtractCharactersMessages,
-  characterExtractListSchema,
-  characterExtractSchema,
-  mergeExtractedCharacters,
-} from "~/lib/workshop/character-extract-prompt";
-import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
-import { matchedCharacters } from "~/lib/workshop/script-parse";
+import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
+import type { Scene } from "~/lib/workshop/types";
 import {
   appendRunStep,
   scriptDigestOf,
@@ -32,20 +24,19 @@ import { reviewContent, reviewScript, reviseScript } from "~/server/agent/review
 import { errorMessage, errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
 import { omitKey } from "~/lib/omit-key";
-import {
-  buildStoryboardScriptMessages,
-  normalizeStoryboardShot,
-  storyboardShotListSchema,
-} from "~/lib/workshop/storyboard-prompt";
-import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
 import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
-import { storyboardDurationReadout } from "~/lib/workshop/storyboard-quality";
+import {
+  repairableStoryboardIssues,
+  storyboardDurationReadout,
+  storyboardQualityOf,
+} from "~/lib/workshop/storyboard-quality";
 import { targetDurationSecOfProject } from "./review-script-target";
-import { characterListSchema, type Character, type Shot } from "~/lib/workshop/types";
+import { characterListSchema } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
 import { projectMeta, type ExecResult } from "./run-engine-execs-shared";
 import { resolveRunStagePolicy, skillPromptBlock } from "./run-skill-policy";
+import { draftStoryboardFromScript, resolveStoryboardScenes } from "./run-storyboard-draft";
 
 export async function execScript(
   userId: string,
@@ -62,77 +53,20 @@ export async function execScript(
   }
   /* 慢 IO 在锁外；写回内容列在 per-project 锁内串行化（ISSUE #3850），避免与
    * 其他写者（工坊保存/评审/人工裁决/生图回写等）并发覆盖整列。 */
+  const parsedScenes = parseIdeaToScenesDetailed(md, projectMeta(row)).scenes;
   await withProductionContentLock(projectId, async () => {
     await writeAiContentPatch({
       userId,
       projectId,
       run,
-      patch: { scriptMarkdown: md },
+      patch: { scriptMarkdown: md, scenes: parsedScenes },
       reason: "run.generate_script：AI 生成剧本",
     });
   });
   return { ok: true, summary: `已生成剧本（${md.length} 字）` };
 }
 
-export async function execCharacters(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: Production,
-): Promise<ExecResult> {
-  if (!row.scriptMarkdown.trim()) {
-    return { ok: false, error: "剧本为空，无法提取角色" };
-  }
-  const policy = await resolveRunStagePolicy(run, "character", { projectId });
-  const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
-  const meta = projectMeta(row);
-  const { items: extracted, plan } = await runScriptExtraction(
-    row.scriptMarkdown,
-    async (batch, batchMeta) => {
-      const items = await completeLLMStructured(
-        cfg,
-        buildExtractCharactersMessages(batch.text, {
-          partLabel: batchMeta.label,
-          previousSummary: batch.previousSummary,
-          projectType: meta.type,
-          ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
-        }),
-        characterExtractListSchema,
-      );
-      return items.map((item) => characterExtractSchema.parse(item));
-    },
-  );
-  if (plan.notice !== "") {
-    logger.warn(`[run] project=${projectId} 角色提取：${plan.notice}`);
-  }
-  const briefs = mergeExtractedCharacters(extracted);
-  const created: Array<Character> = briefs.map(({ name, ...fields }) => ({
-    id: workshopUid("char"),
-    name,
-    rev: 0,
-    ...fields,
-    positivePrompt: "",
-    negativePrompt: "",
-    params: {},
-  }));
-  if (created.length === 0) {
-    return { ok: false, error: "未从剧本解析出角色" };
-  }
-  /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化（ISSUE #3850）。 */
-  await withProductionContentLock(projectId, async () => {
-    await writeAiContentPatch({
-      userId,
-      projectId,
-      run,
-      patch: { characters: created },
-      reason: "run.extract_characters：AI 提取角色卡",
-    });
-  });
-  return {
-    ok: true,
-    summary: `已提取 ${created.length} 个角色${plan.notice === "" ? "" : `；${plan.notice}`}`,
-  };
-}
+export { execCharacters } from "./run-engine-characters";
 
 /**
  * 角色卡文本评审执行器：逐角色复用 `reviewContent(..., "character", ...)`，
@@ -149,9 +83,9 @@ export async function execReviewCharacters(
   if (Array.isArray(row.characters)) {
     for (const item of row.characters) {
       const rec = asRecord(item);
-      if (rec !== null && typeof rec.id === "string") {
-        const rev = typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0;
-        revById.set(rec.id, rev);
+      if (rec !== null && typeof rec["id"] === "string") {
+        const rev = typeof rec["rev"] === "number" && Number.isFinite(rec["rev"]) ? rec["rev"] : 0;
+        revById.set(rec["id"], rev);
       }
     }
   }
@@ -216,6 +150,59 @@ export async function execReviewCharacters(
   };
 }
 
+type StoryboardDraft = Awaited<ReturnType<typeof draftStoryboardFromScript>>;
+
+async function applyStoryboardQualityReplan(args: {
+  buildDraft: (revisionNotes?: Array<string>) => Promise<StoryboardDraft>;
+  projectId: string;
+  row: Production;
+  run: ProductionRun;
+  scenes: Array<Scene>;
+  targetDurationSec: number | null;
+}): Promise<{ draft: StoryboardDraft; replanNote: string }> {
+  let draft = await args.buildDraft();
+  let replanNote = "";
+  if (!args.run.autoReview) {
+    return { draft, replanNote };
+  }
+  const repairIssues = repairableStoryboardIssues(
+    storyboardQualityOf({
+      characters: args.row.characters,
+      scenes: args.scenes,
+      shots: draft.shots,
+      targetDurationSec: args.targetDurationSec,
+    }),
+  );
+  if (repairIssues.length === 0) {
+    return { draft, replanNote };
+  }
+  const notes = repairIssues.map((issue) => issue.message);
+  logger.warn(
+    `[run] project=${args.projectId} 分镜质量评审未通过，定向重拆一次：${notes.join("；")}`,
+  );
+  const repaired = await args.buildDraft(notes);
+  if (repaired.shots.length === 0) {
+    logger.warn(`[run] project=${args.projectId} 定向重拆未返回可用镜头，保留首版分镜`);
+    return { draft, replanNote };
+  }
+  draft = repaired;
+  replanNote = "；分镜质量评审未通过，已定向重拆 1 次";
+  const blocking = repairableStoryboardIssues(
+    storyboardQualityOf({
+      characters: args.row.characters,
+      scenes: args.scenes,
+      shots: draft.shots,
+      targetDurationSec: args.targetDurationSec,
+    }),
+  ).filter((issue) => issue.severity === "blocking");
+  if (blocking.length > 0) {
+    const detail = blocking.map((issue) => issue.message).join("；");
+    logger.warn(`[run] project=${args.projectId} 定向重拆后仍有阻断：${detail}`);
+    replanNote += `（仍有阻断：${detail}）`;
+  }
+  return { draft, replanNote };
+}
+
 export async function execStoryboard(
   userId: string,
   projectId: string,
@@ -235,12 +222,6 @@ export async function execStoryboard(
     getLLMConfig(policy.model ? { model: policy.model } : undefined),
     targetDurationSecOfProject(projectId),
   ]);
-  const meta = projectMeta(row);
-  const promptMeta: PromptMeta = {
-    ...meta,
-    visualBible: run.visualBible || undefined,
-    negativeExtra: run.negativeExtra || undefined,
-  };
   /* 角色卡来自 JSON 列：逐项收窄成对象再喂给共用的名字匹配（界面通道同一条规则）。 */
   const characters: Array<{ id?: unknown; name?: unknown }> = [];
   if (Array.isArray(row.characters)) {
@@ -256,72 +237,35 @@ export async function execStoryboard(
   const knownNames = characters
     .filter((c) => typeof c.name === "string" && c.name !== "")
     .map((c) => String(c.name));
-  const { items, plan } = await runScriptExtraction(row.scriptMarkdown, async (batch, batchMeta) =>
-    completeLLMStructured(
+  const resolvedScenes = resolveStoryboardScenes(row);
+  const scenes = resolvedScenes.scenes;
+  const buildDraft = (revisionNotes: Array<string> = []) =>
+    draftStoryboardFromScript({
       cfg,
-      buildStoryboardScriptMessages(batch.text, knownNames, {
-        partLabel: batchMeta.label,
-        previousSummary: batch.previousSummary,
-        projectType: meta.type,
-        tone: meta.tone,
-        styleName: policy.skillName || run.styleSlug || undefined,
-        ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
-        ...(targetDurationSec === null ? {} : { targetDurationSec }),
-      }),
-      storyboardShotListSchema,
-    ),
-  );
-  if (plan.notice !== "") {
-    logger.warn(`[run] project=${projectId} 分镜规划：${plan.notice}`);
-  }
-  const drafted: Array<Shot> = items
-    .map((item) => normalizeStoryboardShot(item))
-    .filter((it) => it.description !== "")
-    .map((it, i) => {
-      const names = it.characterNames;
-      const linked = matchedCharacters(names, characters);
-      const unmatched = names
-        .map((n) => n.trim())
-        .filter((n) => n !== "" && !linked.some((c) => c.name === n));
-      if (unmatched.length > 0) {
-        logger.warn(
-          `分镜第 ${shotLabel(i + 1)} 镜的出场角色名未匹配到角色卡：${[...new Set(unmatched)].join("、")}`,
-        );
-      }
-      const characterIds = linked
-        .map((c) => (typeof c.id === "string" ? c.id : ""))
-        .filter((id) => id !== "");
-      const linkedFull = matchedCharacters(names, fullCharacters);
-      const base = {
-        id: workshopUid("shot"),
-        index: Number(shotLabel(i + 1)),
-        sceneId: "",
-        sceneHeading: it.sceneHeading,
-        anchors: it.anchors,
-        shotType: it.shotType,
-        cameraMove: it.cameraMove,
-        description: it.description,
-        promptHints: it.promptHints,
-        negativeHints: it.negativeHints,
-        characterIds,
-        prompt: "",
-        negativePrompt: "",
-        dialogue: it.dialogue || undefined,
-        duration: it.durationSec,
-        params: {},
-        status: "idle" as const,
-        rev: 0,
-      };
-      return {
-        ...base,
-        prompt: buildShotPrompt(base, undefined, linkedFull, skillStyle ?? undefined, promptMeta),
-        negativePrompt: buildShotNegative(linkedFull, skillStyle ?? undefined, promptMeta),
-      };
+      characters,
+      fullCharacters,
+      knownNames,
+      revisionNotes,
+      row,
+      run,
+      scenes,
+      skillName: policy.skillName,
+      skillStyle: skillStyle ?? undefined,
+      stylePrompt: policy.promptFragment,
+      targetDurationSec,
     });
-  const shots: Array<Shot> = applyStoryboardContinuity(drafted, {
-    characters: fullCharacters,
-    relay: run.relay,
+  const { draft, replanNote } = await applyStoryboardQualityReplan({
+    buildDraft,
+    projectId,
+    row,
+    run,
+    scenes,
+    targetDurationSec,
   });
+  const { planNotice, shots } = draft;
+  if (planNotice !== "") {
+    logger.warn(`[run] project=${projectId} 分镜规划：${planNotice}`);
+  }
   if (shots.length === 0) {
     return { ok: false, error: "未解析出分镜镜头" };
   }
@@ -333,7 +277,10 @@ export async function execStoryboard(
       userId,
       projectId,
       run,
-      patch: { shots },
+      patch: {
+        shots,
+        ...(resolvedScenes.derived ? { scenes } : {}),
+      },
       reason: "run.plan_storyboard：AI 规划分镜",
     });
   });
@@ -342,7 +289,7 @@ export async function execStoryboard(
   const durationReadout = storyboardDurationReadout(shots, targetDurationSec);
   return {
     ok: true,
-    summary: `已规划 ${shots.length} 个镜头${durationReadout === null ? "" : `；${durationReadout.message}`}${plan.notice === "" ? "" : `；${plan.notice}`}`,
+    summary: `已规划 ${shots.length} 个镜头${durationReadout === null ? "" : `；${durationReadout.message}`}${replanNote}${planNotice === "" ? "" : `；${planNotice}`}`,
     run: { ...run, storyboardScriptDigest: digest },
   };
 }

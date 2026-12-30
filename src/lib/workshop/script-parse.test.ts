@@ -207,12 +207,24 @@ describe("parseShotDrafts 从剧本拆分镜头", () => {
 describe("parseExtractedCharacters 解析 LLM 角色卡 JSON", () => {
   it("容忍代码围栏与前后杂文,并丢弃缺 name 的元素", () => {
     const text =
-      '好的,结果如下:\n```json\n[{"name":"小满","appearance":"短发"},{"costume":"裙子"}]\n```\n以上。';
+      '好的,结果如下:\n```json\n[{"name":"小满","ageGender":"女，25岁","appearance":"黑色短发","costume":"白色连衣裙"},{"costume":"裙子"}]\n```\n以上。';
     const drafts = parseExtractedCharacters(text);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]?.name).toBe("小满");
-    expect(drafts[0]?.appearance).toBe("短发");
+    expect(drafts[0]?.appearance).toBe("黑色短发");
     expect(drafts[0]?.styleTags).toEqual([]);
+  });
+
+  it("占位词外形 / 缺年龄性别的角色卡不能通过提取", () => {
+    const text = JSON.stringify([
+      {
+        name: "炼",
+        ageGender: "",
+        appearance: "发色, 发型, 瞳色, 体型, 白衣剑士",
+        costume: "白色剑士服",
+      },
+    ]);
+    expect(parseExtractedCharacters(text)).toEqual([]);
   });
 
   it("非法 JSON 抛错,供组件层降级提示", () => {
@@ -223,12 +235,14 @@ describe("parseExtractedCharacters 解析 LLM 角色卡 JSON", () => {
 
 describe("parseExtractedShots 解析 LLM 分镜 JSON", () => {
   it("非法景别回退 medium,缺 sceneHeading/description 的条目跳过", () => {
-    const text = `[{"sceneHeading":"1-1 场景","shotType":"close","description":"甲抬头","characterNames":["小满"],"dialogue":"V1 台词"},
+    const text = `[{"sceneHeading":"1-1 场景","shotType":"close","screenDirection":"toward-left","axisSide":"right","description":"甲抬头","characterNames":["小满"],"dialogue":"V1 台词"},
       {"name":"小满","appearance":"角色卡混入"},
       {"sceneHeading":"","shotType":"wide","description":""}]`;
     const entries = parseExtractedShots(text);
     expect(entries).toHaveLength(1);
     expect(entries[0]?.shotType).toBe("close");
+    expect(entries[0]?.screenDirection).toBe("toward-left");
+    expect(entries[0]?.axisSide).toBe("right");
     expect(entries[0]?.characterNames).toEqual(["小满"]);
   });
 

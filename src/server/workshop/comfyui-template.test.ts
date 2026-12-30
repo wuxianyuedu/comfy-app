@@ -38,7 +38,7 @@ describe("substitutePlaceholders 数值档", () => {
         width: 768,
       }),
     )!;
-    expect(asRecord(asRecord(out["3"])!.inputs)).toEqual({
+    expect(asRecord(asRecord(out["3"])!["inputs"])).toEqual({
       cfg: 5.5,
       checkpoint: "anime.safetensors",
       height: 1024,
@@ -62,20 +62,20 @@ describe("substitutePlaceholders 数值档", () => {
     const out = asRecord(
       substitutePlaceholders(numericTemplate, { duration: 5, fps: 24, frames: 121, prompt: "p" }),
     )!;
-    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
-    expect(inputs4.duration).toBe(5);
-    expect(inputs4.fps).toBe(24);
-    const inputs5 = asRecord(asRecord(out["5"])!.inputs)!;
-    expect(inputs5.frames).toBe(121);
-    expect(inputs5.note).toBe("f=121");
+    const inputs4 = asRecord(asRecord(out["4"])!["inputs"])!;
+    expect(inputs4["duration"]).toBe(5);
+    expect(inputs4["fps"]).toBe(24);
+    const inputs5 = asRecord(asRecord(out["5"])!["inputs"])!;
+    expect(inputs5["frames"]).toBe(121);
+    expect(inputs5["note"]).toBe("f=121");
   });
 
   it("数值档缺省时占位符原样保留：不把 {{seed}} 替成空串打断 INT 控件", () => {
     const numericTemplate = { "4": { inputs: { duration: "{{duration}}", seed: "{{seed}}" } } };
     const out = asRecord(substitutePlaceholders(numericTemplate, { duration: 5, prompt: "p" }))!;
-    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
-    expect(inputs4.duration).toBe(5);
-    expect(inputs4.seed).toBe("{{seed}}");
+    const inputs4 = asRecord(asRecord(out["4"])!["inputs"])!;
+    expect(inputs4["duration"]).toBe(5);
+    expect(inputs4["seed"]).toBe("{{seed}}");
   });
 });
 

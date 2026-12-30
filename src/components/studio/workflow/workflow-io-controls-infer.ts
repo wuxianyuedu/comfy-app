@@ -56,7 +56,10 @@ export function hasDeclaredType(e: WorkflowIOEntry): boolean {
  *  与分组判据（`isDimWidth` / `isDimHeight` / `isDimMultiple` / `isDimMegapixels`）
  *  **共用一份名字表**——避免「分组认得出这个 pin，控件推断却认不出」的错位
  *  （分组判据认中文标签 宽度/高度/横向/纵向/倍数/倍率，控件推断原先只认英文整词）。 */
-export function isNumericPinName(e: { label?: string; name?: string }): boolean {
+export function isNumericPinName(e: {
+  label?: string | undefined;
+  name?: string | undefined;
+}): boolean {
   const name = (e.name ?? "").toLowerCase();
   const label = e.label ?? "";
   if (

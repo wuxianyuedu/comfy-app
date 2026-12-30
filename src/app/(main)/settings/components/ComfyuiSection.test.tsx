@@ -28,14 +28,14 @@ function isComfyuiSectionController(v: unknown): v is ReadySettingsPageControlle
   if (!isRecord(v)) {
     return false;
   }
-  const drafts = v.drafts;
+  const drafts = v["drafts"];
   return (
     isRecord(drafts) &&
-    isRecord(drafts.settings) &&
-    typeof v.comfyDefaultPort === "number" &&
-    typeof v.saving === "boolean" &&
-    typeof v.savePrefs === "function" &&
-    typeof v.patchSettings === "function"
+    isRecord(drafts["settings"]) &&
+    typeof v["comfyDefaultPort"] === "number" &&
+    typeof v["saving"] === "boolean" &&
+    typeof v["savePrefs"] === "function" &&
+    typeof v["patchSettings"] === "function"
   );
 }
 

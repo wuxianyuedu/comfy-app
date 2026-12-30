@@ -123,7 +123,7 @@ describe("RAW 装载链生成", () => {
     expect(links.some((l) => l[1] === loader!.id + 2 && l[3] === 69)).toBe(true);
     const targetNode = nodes.find((n) => n.id === 69);
     /* 链占了 11/12/13 三条线：11=装载源→一级、12=一级→二级、13=二级→目标入口。 */
-    expect(targetNode?.inputs[1]?.link).toBe(13);
+    expect(targetNode?.inputs[1]?.["link"]).toBe(13);
     /* 覆盖项改写到新装载节点。 */
     expect(result.overrides).toEqual([
       { nodeId: String(loader!.id), name: "image", value: "ref.png" },
@@ -258,7 +258,7 @@ describe("API 装载链生成", () => {
     expect(root["70"]!.inputs).toMatchObject({ image: "ref.png" });
     expect(root["71"]!.inputs).toMatchObject({ 输入: ["70", 0], megapixels: 4 });
     expect(root["72"]!.inputs).toMatchObject({ 输入: ["71", 0], multiple: 32 });
-    expect(root["69"]!.inputs.image_1).toEqual(["72", 0]);
+    expect(root["69"]!.inputs["image_1"]).toEqual(["72", 0]);
     expect(result.overrides).toEqual([{ nodeId: "70", name: "image", value: "ref.png" }]);
   });
 
@@ -349,8 +349,8 @@ describe("V3 输入形状的装载链（#4404）", () => {
     const step = nodes.find((n) => n.type === "ResizeImageMaskNode");
     expect(step?.widgets_values).toEqual(["scale to multiple", 32, "area"]);
     /* input（MATCHTYPE）是连线口：占一条内部连线，没有 widget 标记。 */
-    const stepInput = step?.inputs.find((item) => item.name === "input");
-    expect(stepInput?.widget).toBeUndefined();
+    const stepInput = step?.inputs.find((item) => item["name"] === "input");
+    expect(stepInput?.["widget"]).toBeUndefined();
     expect(links.some((l) => l[1] === 70 && l[3] === step?.id)).toBe(true);
     expect(result.overrides).toEqual([{ nodeId: "70", name: "image", value: "ref.png" }]);
   });
@@ -392,7 +392,7 @@ describe("V3 输入形状的装载链（#4404）", () => {
       "resize_type.multiple": 32,
       scale_method: "area",
     });
-    expect(root["69"]!.inputs.image_1).toEqual(["71", 0]);
+    expect(root["69"]!.inputs["image_1"]).toEqual(["71", 0]);
   });
 
   it("选中项带连线型子输入（match size 的参考口）→ 整端点回落裸增强，不留半条链", () => {

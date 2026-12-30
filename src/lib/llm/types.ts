@@ -1,7 +1,6 @@
 // ── 共享的 LLM 类型 ─────────────────────────────────────
 // 本地（Ollama / LM Studio / vLLM）与远程（OpenAI 兼容）两类提供商，
 // 都讲 OpenAI 的 /v1/chat/completions 协议。
-
 import { isRecord } from "~/lib/is-record";
 import type { LlmApiFormat, ModelOutputType } from "./provider-types";
 
@@ -147,7 +146,7 @@ export type RemoteModelEntry = {
  *  非空串 → 去空白后的值；`null` / 空串 / 全空白 → `null`（显式清空）；
  *  缺键 / `undefined` / 其它类型 → `undefined`（不提供意见，保留库里既有）。 */
 export function normalizeEntryApiKey(rec: Record<string, unknown>): string | null | undefined {
-  const v: unknown = rec.apiKey;
+  const v: unknown = rec["apiKey"];
   if (typeof v === "string") {
     return v.trim() === "" ? null : v.trim();
   }
@@ -187,15 +186,16 @@ function normalizeExtraModelItem(item: unknown): RemoteModelEntry | null {
     return null;
   }
   const rec = item;
-  const name = typeof rec.name === "string" ? rec.name.trim() : "";
+  const name = typeof rec["name"] === "string" ? rec["name"].trim() : "";
   if (name === "") {
     return null;
   }
-  const kind: unknown = rec.kind;
+  const kind: unknown = rec["kind"];
   const apiKey = normalizeEntryApiKey(rec);
   return {
     name,
-    baseUrl: typeof rec.baseUrl === "string" && rec.baseUrl.trim() !== "" ? rec.baseUrl : null,
+    baseUrl:
+      typeof rec["baseUrl"] === "string" && rec["baseUrl"].trim() !== "" ? rec["baseUrl"] : null,
     // 三态：`undefined` 时**不挂这个键**（「不提供意见」不能被写成「清空」）
     ...(apiKey === undefined ? {} : { apiKey }),
     kind: isRemoteModelKind(kind) ? kind : null,
@@ -376,10 +376,10 @@ export function chatFallbackGroupForCurrentModel(opts: {
  *   该任务的用户覆盖值 → 调用方显式指定的温度 → 该任务推荐默认 → 全局默认。
  */
 export function resolveTaskTemperature(opts: {
-  explicitTemperature?: number | null;
+  explicitTemperature?: number | null | undefined;
   fallback: number;
   overrides?: Partial<Record<TaskType, number>> | null;
-  taskType?: TaskType;
+  taskType?: TaskType | undefined;
 }): number {
   const { taskType, explicitTemperature, overrides, fallback } = opts;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
@@ -427,7 +427,7 @@ export type LLMConfigView = {
   model: string;
   provider: LLMProviderType;
   temperature: number;
-  temperatureByTask?: Record<TaskType, number> | null;
+  temperatureByTask?: Record<TaskType, number> | null | undefined;
 };
 
 /**
@@ -463,32 +463,12 @@ export type LLMTool = {
   type: "function";
 };
 
-/** OpenAI 兼容响应中的 tool_call 条目。 */
-export type LLMToolCall = {
-  function: {
-    arguments: string;
-    name: string;
-  };
-  id: string;
-  type: "function";
-};
-
-/** 工坊阶段的 key —— 供按阶段挑选模型 / 提示各阶段能力 */
-/* SAFETY: 类型断言已复核 */
-export const WORKSHOP_STAGES = [
-  { id: "script", label: "剧本" },
-  { id: "character", label: "角色卡" },
-  { id: "storyboard", label: "分镜" },
-  { id: "prompt", label: "图片提示词" },
-] as const;
-
-export type WorkshopStage = (typeof WORKSHOP_STAGES)[number]["id"];
-
 export type LLMRequestOptions = {
   baseUrl?: string;
   maxTokens?: number;
-  model?: string;
+  model?: string | undefined;
   provider?: LLMProviderType;
+  responseFormatJson?: boolean; // 结构化输出：要求上游走 JSON 模式 / 约束解码
   /** 调用方指定的任务类型，用于查找 temperatureByTask 覆盖 */
   taskType?: TaskType;
   temperature?: number;

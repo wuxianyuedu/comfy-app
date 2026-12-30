@@ -39,7 +39,7 @@ const comboOptionsFromSpec = (spec: unknown): Array<string> | undefined => {
   }
   const extra: unknown = spec[1];
   if (isRecord(extra)) {
-    const opts = extra.options;
+    const opts = extra["options"];
     if (Array.isArray(opts)) {
       const list = opts.filter((x): x is string => typeof x === "string");
       return list.length ? list : undefined;
@@ -199,7 +199,7 @@ export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
     if (!isRecord(extra)) {
       return undefined;
     }
-    return extra.multiline === true;
+    return extra["multiline"] === true;
   };
 
   return {

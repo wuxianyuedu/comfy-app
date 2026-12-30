@@ -22,7 +22,7 @@ export const ModeContractDeleteConfirm = ({
   onConfirm,
 }: {
   busy: boolean;
-  contracts?: ReadonlyArray<ModeContract>;
+  contracts?: ReadonlyArray<ModeContract> | undefined;
   error: string | null;
   mode: string;
   onCancel: () => void;

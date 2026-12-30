@@ -8,7 +8,7 @@ export function planImagePhase(view: ProductionRunView, run: ProductionRun): Run
   return run.draftFirst ? planDraftFirstImagePhase(view, run) : planPlainImagePhase(view, run);
 }
 
-function needsImage(shot: ShotRunView, run: ProductionRun): boolean {
+export function shotNeedsImage(shot: ShotRunView, run: ProductionRun): boolean {
   if (!shot.hasImage) {
     return true;
   }
@@ -17,7 +17,7 @@ function needsImage(shot: ShotRunView, run: ProductionRun): boolean {
 }
 
 function planPlainImagePhase(view: ProductionRunView, run: ProductionRun): RunAction | null {
-  const pendingShots = view.shots.filter((shot) => needsImage(shot, run));
+  const pendingShots = view.shots.filter((shot) => shotNeedsImage(shot, run));
   const approval = approvableShotIds(pendingShots);
   if (approval.ids.length > 0) {
     return { kind: "render_images", shotIds: approval.ids };
@@ -55,7 +55,7 @@ function planDraftFirstImagePhase(view: ProductionRunView, run: ProductionRun): 
   }
   const finalIds: Array<string> = [];
   for (const shot of view.shots) {
-    if (shot.approved === true && needsImage(shot, run)) {
+    if (shot.approved === true && shotNeedsImage(shot, run)) {
       finalIds.push(shot.id);
     }
   }

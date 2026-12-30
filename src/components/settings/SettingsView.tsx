@@ -168,8 +168,8 @@ export const SettingsView = ({
   onConsumeSection,
 }: SettingsViewProps) => {
   const c = useSettingsPage({
-    initialSection,
-    onConsumeInitialSection: onConsumeSection,
+    ...(initialSection === undefined ? {} : { initialSection }),
+    ...(onConsumeSection === undefined ? {} : { onConsumeInitialSection: onConsumeSection }),
   });
 
   /* 分区切换耗时（ISSUE #4580）：点击分区那一刻记时刻，切换提交完成（本

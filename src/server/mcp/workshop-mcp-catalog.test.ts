@@ -46,34 +46,45 @@ function requiredMediaStubs() {
 }
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
 }
 
 describe("工坊 MCP 系列 / 资产目录工具", () => {
-  it("create_session 透传 episodeId，set_meta 透传视觉圣经与负面上限", async () => {
+  it("create_session 透传 episodeId 与元信息，set_meta 透传视觉圣经与负面上限", async () => {
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs() };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-meta-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
 
     const created = await client.callTool({
       name: "workshop_create_session",
-      arguments: { episodeId: "ep_1", idea: "一集" },
+      arguments: {
+        episodeId: "ep_1",
+        idea: "一集",
+        logline: "一句话梗概",
+        tone: "热血",
+        type: "animation",
+      },
     });
     expect(created.isError, textOf(created)).toBeFalsy();
     expect(orchestrator.createSession).toHaveBeenCalledWith(
-      expect.objectContaining({ episodeId: "ep_1" }),
+      expect.objectContaining({
+        episodeId: "ep_1",
+        logline: "一句话梗概",
+        tone: "热血",
+        type: "animation",
+      }),
     );
 
     const meta = await client.callTool({
@@ -89,6 +100,88 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
       type: undefined,
       visualBible: "暖色胶片",
     });
+  });
+
+  it("create_session / set_meta 对词表外 type 报错而非静默忽略", async () => {
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-invalid-type-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const created = await client.callTool({
+      name: "workshop_create_session",
+      arguments: { type: "movie" },
+    });
+    expect(created.isError).toBe(true);
+    expect(textOf(created)).toContain("项目类型无效");
+
+    const meta = await client.callTool({
+      name: "workshop_set_meta",
+      arguments: { sessionId: "s1", type: "movie" },
+    });
+    expect(meta.isError).toBe(true);
+    expect(textOf(meta)).toContain("项目类型无效");
+  });
+
+  it("list_workflows / list_skills 经媒体执行器返回目录并透传入参", async () => {
+    const spies = {
+      listSkills: vi.fn(() =>
+        Promise.resolve({
+          skills: [
+            {
+              category: "style",
+              description: "动漫风格",
+              name: "动漫",
+              recommendedModel: null,
+              slug: "anime",
+              tags: ["style"],
+            },
+          ],
+        }),
+      ),
+      listWorkflows: vi.fn(() =>
+        Promise.resolve({
+          kind: "image" as const,
+          workflows: [
+            {
+              defaultMode: "T2I",
+              id: "wf-1",
+              model: "animagine",
+              models: ["animagine"],
+              modes: ["T2I"],
+              name: "图类",
+              referenceSlots: 1,
+              taskType: "T2I",
+              typeCategory: "image",
+              typeLabel: "文生图",
+            },
+          ],
+        }),
+      ),
+    };
+    const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-discovery-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const workflows = await client.callTool({
+      name: "workshop_list_workflows",
+      arguments: { kind: "image", sessionId: "s1" },
+    });
+    expect(workflows.isError, textOf(workflows)).toBeFalsy();
+    expect(spies.listWorkflows).toHaveBeenCalledWith({ kind: "image", sessionId: "s1" });
+    expect(textOf(workflows)).toContain("wf-1");
+
+    const skills = await client.callTool({
+      name: "workshop_list_skills",
+      arguments: { category: "style", q: "动" },
+    });
+    expect(skills.isError, textOf(skills)).toBeFalsy();
+    expect(spies.listSkills).toHaveBeenCalledWith({ category: "style", q: "动" });
+    expect(textOf(skills)).toContain("anime");
   });
 
   it("11 个目录工具经媒体执行器调用对应出口并透传入参", async () => {
@@ -117,7 +210,7 @@ describe("工坊 MCP 系列 / 资产目录工具", () => {
     };
     const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
+    const server = buildWorkshopMcpServer({ media, schemaGuard: () => undefined });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "catalog-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

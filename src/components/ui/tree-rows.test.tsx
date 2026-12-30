@@ -49,8 +49,8 @@ describe("stickyTreeHeaderClass（ISSUE #5622）", () => {
   it("层级越深 z 越低（二级不盖住一级），且叶子行不吸顶", () => {
     const first = stickyTreeHeaderClass(0, "bg-surface");
     const second = stickyTreeHeaderClass(1, "bg-surface");
-    expect(Number(/z-(?<level>\d+)/.exec(first)?.groups?.level)).toBeGreaterThan(
-      Number(/z-(?<level>\d+)/.exec(second)?.groups?.level),
+    expect(Number(/z-(?<level>\d+)/.exec(first)?.groups?.["level"])).toBeGreaterThan(
+      Number(/z-(?<level>\d+)/.exec(second)?.groups?.["level"]),
     );
     expect(stickyTreeHeaderClass(2, "bg-surface")).toBe("");
   });

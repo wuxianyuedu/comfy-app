@@ -21,6 +21,11 @@ import { errorText } from "~/lib/error-message";
 import { DEFAULT_FILM_OUTPUT_SPEC, filmOutputToSizeSpec } from "~/lib/film/film-output";
 import { safeFileNameSegment } from "~/lib/safe-name";
 import {
+  formatMissingShotsMessage,
+  missingClipReason,
+  NO_COMPOSE_SHOTS_ERROR,
+} from "~/lib/workshop/compose-readiness";
+import {
   artifactDiskPath,
   artifactUrl,
   generatedRoot,
@@ -88,13 +93,6 @@ function resolveComposeFps(fps?: number): number | undefined {
     throw new Error(`成片帧率必须是 1–120 的整数：${String(fps)}`);
   }
   return fps;
-}
-
-function missingShotsMessage(missing: ReadonlyArray<WorkshopMissingShot>): string {
-  const detail = missing
-    .map((item) => `第 ${item.order} 镜（${item.shotId}）：${item.reason}`)
-    .join("；");
-  return `缺镜，无法合成成片：${detail}。请先补齐/重新生成这些镜头后重试`;
 }
 
 function safeSegment(value: string): string {
@@ -192,11 +190,9 @@ async function prepareClip(
   clipUrl: string | null,
 ): Promise<{ reason?: string; url?: string }> {
   const ref = clipUrl?.trim() ?? "";
-  if (ref === "") {
-    return { reason: "没有视频片段（只有图片或尚未生成视频）" };
-  }
-  if (ref.startsWith("task:")) {
-    return { reason: `视频任务尚未完成（${ref}）` };
+  const gap = missingClipReason(clipUrl);
+  if (gap !== null) {
+    return { reason: gap };
   }
   if (/^https?:\/\//i.test(ref)) {
     try {
@@ -302,10 +298,10 @@ async function bindFilmShots(args: {
       transition: normalizeTransition(segment.transition),
     };
     if (audioUrl !== undefined && audioUrl !== "") {
-      patch.audioPath = audioUrl;
+      patch["audioPath"] = audioUrl;
     }
     if (typeof continuityFromShotId === "string" && continuityFromShotId !== "") {
-      patch.continuityFromShotId = continuityFromShotId;
+      patch["continuityFromShotId"] = continuityFromShotId;
     }
     await filmShotRepository.patchParams(row.id, patch);
     await filmShotRepository.updateFromTask(row.id, {
@@ -351,7 +347,7 @@ export async function runWorkshopCompose(args: {
   }
   if (plan.segments.length === 0) {
     return {
-      error: "没有可合成的镜头：请先完成分镜与视频片段",
+      error: NO_COMPOSE_SHOTS_ERROR,
       missingShots: [],
       planPath,
       status: "failed",
@@ -361,7 +357,7 @@ export async function runWorkshopCompose(args: {
   const strict = input.strict !== false;
   if (missing.length > 0 && strict) {
     return {
-      error: missingShotsMessage(missing),
+      error: formatMissingShotsMessage(missing),
       missingShots: missing,
       planPath,
       status: "failed",

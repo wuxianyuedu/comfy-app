@@ -1,5 +1,6 @@
 /** run.start 组装生效工作流入参（图类 / 视频类 / TTS）：把默认回落逻辑从路由文件拆出。 */
 import { z } from "zod";
+import { isPlainRecord } from "~/lib/is-record";
 import type { RunStartInput } from "~/lib/production/run-control";
 import type { ProductionRun } from "~/lib/production/run-types";
 import { resolveRunTtsWorkflowId } from "~/lib/production/workflow-defaults";
@@ -17,15 +18,42 @@ export const runStartBudgetShape = {
     .optional(),
 };
 
+function compactValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(compactValue);
+  }
+  if (isPlainRecord(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (item !== undefined) {
+        out[key] = compactValue(item);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+/** 把请求里显式带的 undefined 键逐层剔除，得到可选字段不带 undefined 的 RunStartInput。 */
+export function compactRunStartInput<T extends object>(input: T): RunStartInput {
+  const out: RunStartInput = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) {
+      Object.assign(out, { [key]: compactValue(value) });
+    }
+  }
+  return out;
+}
+
 export function buildRunStartInput(args: {
   currentRun: ProductionRun;
   imageWorkflowId: string;
-  input: RunStartInput;
+  input: object & { ttsWorkflowId?: string | undefined };
   ttsDefault: string;
   videoWorkflowId: string;
 }): RunStartInput {
   return {
-    ...args.input,
+    ...compactRunStartInput(args.input),
     imageWorkflowId: args.imageWorkflowId,
     videoWorkflowId: args.videoWorkflowId,
     ttsWorkflowId: resolveRunTtsWorkflowId({

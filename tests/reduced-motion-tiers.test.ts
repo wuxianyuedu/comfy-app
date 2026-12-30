@@ -70,7 +70,7 @@ function reduceBlockOf(text: string): string | null {
 function slotsNamedIn(block: string): Array<string> {
   return [
     ...new Set(
-      [...block.matchAll(/\[data-slot="(?<slot>[^"]+)"\]/g)].map((m) => m.groups?.slot ?? ""),
+      [...block.matchAll(/\[data-slot="(?<slot>[^"]+)"\]/g)].map((m) => m.groups?.["slot"] ?? ""),
     ),
   ];
 }

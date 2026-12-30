@@ -26,10 +26,10 @@ export function resolveWorkflowTimeoutMs(input: {
   paramMap?: unknown;
   workflowId?: unknown;
 }): number {
-  const dev = (input.nodeEnv ?? process.env.NODE_ENV) === "development";
+  const dev = (input.nodeEnv ?? process.env["NODE_ENV"]) === "development";
   const paramMap = isRecord(input.paramMap) ? input.paramMap : null;
   if (dev) {
-    const inline = positiveTimeoutMs(paramMap?.timeoutMs, 0);
+    const inline = positiveTimeoutMs(paramMap?.["timeoutMs"], 0);
     if (inline > 0) {
       return inline;
     }
@@ -39,11 +39,11 @@ export function resolveWorkflowTimeoutMs(input: {
   if (builtin !== null) {
     return positiveTimeoutMs(builtin, COMFY_JOB_TIMEOUT_MS);
   }
-  return positiveTimeoutMs(paramMap?.timeoutMs, COMFY_JOB_TIMEOUT_MS);
+  return positiveTimeoutMs(paramMap?.["timeoutMs"], COMFY_JOB_TIMEOUT_MS);
 }
 
 /** 执行侧：从任务 `params` 列读回超时；脏行 / 老行回退全局常量。 */
 export function resolveTaskTimeoutMs(params: unknown): number {
   const record = isRecord(params) ? params : null;
-  return positiveTimeoutMs(record?.timeoutMs, COMFY_JOB_TIMEOUT_MS);
+  return positiveTimeoutMs(record?.["timeoutMs"], COMFY_JOB_TIMEOUT_MS);
 }

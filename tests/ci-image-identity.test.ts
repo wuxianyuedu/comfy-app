@@ -296,7 +296,7 @@ describe("容器格：哪几格进容器是**决定**，不是随手写的（ISS
      */
     const text = read(".cnb.yml");
     const override = /^[ \t]*PLAYWRIGHT_BROWSERS_PATH:[ \t]*(?<value>.*)$/m.exec(text);
-    const value = (override?.groups?.value ?? "").trim().replaceAll(/^["']|["']$/g, "");
+    const value = (override?.groups?.["value"] ?? "").trim().replaceAll(/^["']|["']$/g, "");
     expect(
       value,
       "`.cnb.yml` 里 `PLAYWRIGHT_BROWSERS_PATH` 指向了容器那个路径 —— " +

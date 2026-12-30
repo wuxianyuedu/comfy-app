@@ -63,24 +63,24 @@ export type EnrichedWidget = WorkflowIOEntry & {
 export type DimensionGroup = {
   /** ResolutionSelector 风格的成对项 —— 渲染「比例 + 像素」快捷选择器，
    *  直接写进那两个暴露出来的 widget。 */
-  aspect?: EnrichedWidget;
+  aspect?: EnrichedWidget | undefined;
   groupId: string;
-  height?: EnrichedWidget;
+  height?: EnrichedWidget | undefined;
   kind: "dimension";
-  megapixels?: EnrichedWidget;
+  megapixels?: EnrichedWidget | undefined;
   /** 倍数（upscale multiple）—— 存在时并入「比例 + 像素」popover 的
    *  第三段，而不是散落成独立数字框。 */
-  multiple?: EnrichedWidget;
+  multiple?: EnrichedWidget | undefined;
   /** 常规的 W/H 成对项 —— 渲染「比例 + 清晰度」选择器。 */
-  width?: EnrichedWidget;
+  width?: EnrichedWidget | undefined;
 };
 
 export type VideoGroup = {
-  aspect?: EnrichedWidget;
+  aspect?: EnrichedWidget | undefined;
   groupId: string;
   kind: "video";
-  length?: EnrichedWidget;
-  quality?: EnrichedWidget;
+  length?: EnrichedWidget | undefined;
+  quality?: EnrichedWidget | undefined;
 };
 
 export type InferredGroup = DimensionGroup | VideoGroup;
@@ -173,8 +173,8 @@ export function parseRatioFromLabel(value: string): number | null {
   if (!match) {
     return null;
   }
-  const w = Number(match.groups?.width);
-  const h = Number(match.groups?.height);
+  const w = Number(match.groups?.["width"]);
+  const h = Number(match.groups?.["height"]);
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
     return null;
   }
@@ -477,7 +477,7 @@ function sizeSpecFromRawJson(rawJson: unknown): SizeSpec | null {
   if (!isRecord(rawJson)) {
     return null;
   }
-  const nodes = rawJson.nodes;
+  const nodes = rawJson["nodes"];
   if (!Array.isArray(nodes)) {
     return null;
   }

@@ -8,8 +8,6 @@ import {
   BackgroundVariant,
   ReactFlow,
   type Edge,
-  type Node,
-  type OnNodeDrag,
   type ReactFlowInstance,
 } from "@xyflow/react";
 import type { MouseEvent } from "react";
@@ -63,7 +61,6 @@ export const WorkflowLibraryCanvasFlow = ({
   handleInit,
   markFitted,
   onPaneClick,
-  resetNodePositions,
 }: {
   canWire: boolean;
   flow: LibraryCanvasWireFlow;
@@ -72,7 +69,6 @@ export const WorkflowLibraryCanvasFlow = ({
   handleInit: (instance: ReactFlowInstance) => void;
   markFitted: () => void;
   onPaneClick: () => void;
-  resetNodePositions: OnNodeDrag<Node>;
 }) => {
   return (
     <ReactFlow
@@ -85,13 +81,13 @@ export const WorkflowLibraryCanvasFlow = ({
       isValidConnection={flow.isValidConnection}
       maxZoom={2}
       minZoom={0.2}
-      nodeDragThreshold={6}
       nodesConnectable={canWire}
-      /* 节点**可拖**：关掉它，列与宿主卡片整块变成 pointer-events: none，
-       *  输入、圆点、按钮全部点不动。`nodeDragThreshold` 6px 过滤误拖；
-       *  拖完吸附回布局位置（见 onNodeDragStop）。节点不可选中/不可删：
-       *  选中会挂蓝框、Delete 可能误删整列；连线的选中/删除只针对 edge。 */
-      nodesDraggable
+      /* 节点**不可拖**（三列是固定布局，拖了也没处落）：关掉全局开关不等于把卡面
+       *  变成点不动 —— 命中面由节点自己的 `pointerEvents: "all"` 撑住，见
+       *  `buildLibraryNodes` 的 `contentNode`。拖拽吸附那一套（阈值 / 拖后回位）
+       *  随之收掉。节点不可选中/不可删：选中会挂蓝框、Delete 可能误删整列；
+       *  连线的选中/删除只针对 edge。 */
+      nodesDraggable={false}
       nodeTypes={NODE_TYPES}
       onConnect={flow.onConnect}
       onConnectEnd={flow.onConnectEnd}
@@ -109,7 +105,6 @@ export const WorkflowLibraryCanvasFlow = ({
        *  过滤（见文件头说明）—— 直接关掉。 */
       onlyRenderVisibleElements={false}
       onMoveStart={markFitted}
-      onNodeDragStop={resetNodePositions}
       /* 点空白 = 取消选中（与「点一条线选中它对应的口」互补）。 */
       onPaneClick={onPaneClick}
       panOnDrag

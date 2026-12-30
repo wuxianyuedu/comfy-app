@@ -32,7 +32,7 @@ export function normalizeTransition(value: unknown): Transition {
 
 /** `filmShot.params.transition` 的唯一读法（与下一镜的转场）。 */
 export function transitionOfParams(params: unknown): Transition {
-  return normalizeTransition(asRecord(params)?.transition);
+  return normalizeTransition(asRecord(params)?.["transition"]);
 }
 
 /** `filmShot.params.continuityFromShotId`：非空字符串才算尾帧接力链上的镜头。 */
@@ -210,7 +210,7 @@ function fadeBlackFilters(opts: {
 
 /** 相邻两片段的一次转场合并参数（叠化 xfade / 黑场 fade），一次只吃两路输入。 */
 export function buildTransitionMergeArgs(opts: {
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   first: string;
   firstDuration: number;
   out: string;
@@ -244,7 +244,7 @@ export function buildTransitionMergeArgs(opts: {
 
 /** 片段拼装清单：全硬切沿用快路径（concat copy）；有转场时重编码成统一流参数。 */
 export function buildConcatArgs(opts: {
-  encodeProfile?: FilmEncodeProfileId;
+  encodeProfile?: FilmEncodeProfileId | undefined;
   listPath: string;
   out: string;
   transitions: boolean;

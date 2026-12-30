@@ -4,7 +4,6 @@
  */
 import { asRecord, isRecord } from "~/lib/is-record";
 import { DEFAULT_SIZE_PRESET_TABLE } from "~/lib/media/size-presets";
-
 import { modeContractEntries, type ModeContract } from "./model-mode-contract";
 import type {
   AssetRegenerateAssetInput,
@@ -22,7 +21,6 @@ export type SnapshotCollection = {
   inputs: Record<string, string>;
   referenceCount: number;
 };
-
 const SIZE_PIN_TO_TEST_KEY: Readonly<Record<string, string>> = {
   aspect_ratio: "aspect-ratio",
   "aspect-ratio": "aspect-ratio",
@@ -60,19 +58,19 @@ function valueText(value: unknown): string {
 }
 
 function workflowInputsOf(params: Record<string, unknown>): Array<RawInput> {
-  const raw = params.workflowInputs;
+  const raw = params["workflowInputs"];
   if (!Array.isArray(raw)) {
     return [];
   }
   const out: Array<RawInput> = [];
   for (const item of raw) {
-    if (!isRecord(item) || typeof item.name !== "string") {
+    if (!isRecord(item) || typeof item["name"] !== "string") {
       continue;
     }
     out.push({
-      name: item.name,
-      value: item.value,
-      ...(typeof item.nodeId === "string" ? { nodeId: item.nodeId } : {}),
+      name: item["name"],
+      value: item["value"],
+      ...(typeof item["nodeId"] === "string" ? { nodeId: item["nodeId"] } : {}),
     });
   }
   return out;
@@ -126,11 +124,11 @@ function sizePartsOf(
       push(key, input.value);
     }
   }
-  const size = asRecord(params.size);
+  const size = asRecord(params["size"]);
   if (size) {
-    push("aspect-ratio", size.ratio);
-    push("resolution", size.clarity);
-    push("multiple", size.multiple);
+    push("aspect-ratio", size["ratio"]);
+    push("resolution", size["clarity"]);
+    push("multiple", size["multiple"]);
   }
   return parts;
 }
@@ -142,29 +140,31 @@ type SnapshotResolver = (
 ) => unknown;
 
 const SNAPSHOT_RESOLVERS = new Map<string, SnapshotResolver>([
-  ["prompt", (asset, params) => (valueText(asset.prompt) === "" ? params.prompt : asset.prompt)],
+  ["prompt", (asset, params) => (valueText(asset.prompt) === "" ? params["prompt"] : asset.prompt)],
   [
     "negative",
     (asset, params) =>
       (valueText(asset.negativePrompt) === "" ? undefined : asset.negativePrompt) ??
-      params.negative ??
-      params.negativePrompt,
+      params["negative"] ??
+      params["negativePrompt"],
   ],
-  ["seed", (_asset, params, inputs) => params.seed ?? seedPinValue(inputs)],
+  ["seed", (_asset, params, inputs) => params["seed"] ?? seedPinValue(inputs)],
   [
     "duration",
     (_asset, params, inputs) =>
-      params.duration ?? params.frames ?? pinValue(inputs, ["duration", "length", "frames"]),
+      params["duration"] ?? params["frames"] ?? pinValue(inputs, ["duration", "length", "frames"]),
   ],
   [
     "first-frame",
     (_asset, params, inputs) =>
-      params.firstFrame ?? params["first-frame"] ?? pinValue(inputs, ["first_frame", "firstFrame"]),
+      params["firstFrame"] ??
+      params["first-frame"] ??
+      pinValue(inputs, ["first_frame", "firstFrame"]),
   ],
   [
     "last-frame",
     (_asset, params, inputs) =>
-      params.lastFrame ?? params["last-frame"] ?? pinValue(inputs, ["last_frame", "lastFrame"]),
+      params["lastFrame"] ?? params["last-frame"] ?? pinValue(inputs, ["last_frame", "lastFrame"]),
   ],
 ]);
 
@@ -216,8 +216,8 @@ function addContractPart(
 }
 
 function referenceCountOf(params: Record<string, unknown>): number {
-  return Array.isArray(params.referenceImages)
-    ? params.referenceImages.filter((item): item is string => typeof item === "string").length
+  return Array.isArray(params["referenceImages"])
+    ? params["referenceImages"].filter((item): item is string => typeof item === "string").length
     : 0;
 }
 
@@ -259,8 +259,8 @@ function numericValue(value: string | undefined): number | undefined {
 
 function sizeSpecFromInputs(inputs: Record<string, string>): WorkshopExposedValues["size"] {
   const ratio = inputs["aspect-ratio"];
-  const clarity = inputs.resolution ?? inputs.megapixels;
-  const multiple = numericValue(inputs.multiple);
+  const clarity = inputs["resolution"] ?? inputs["megapixels"];
+  const multiple = numericValue(inputs["multiple"]);
   if (ratio === undefined && clarity === undefined && multiple === undefined) {
     return undefined;
   }
@@ -278,12 +278,12 @@ function exposedValuesOf(inputs: Record<string, string>): WorkshopExposedValues 
       custom[key] = value;
     }
   }
-  const seed = numericSeed(inputs.seed);
-  const duration = numericValue(inputs.duration);
+  const seed = numericSeed(inputs["seed"]);
+  const duration = numericValue(inputs["duration"]);
   const size = sizeSpecFromInputs(inputs);
   return {
-    ...(inputs.prompt === undefined ? {} : { prompt: inputs.prompt }),
-    ...(inputs.negative === undefined ? {} : { negativePrompt: inputs.negative }),
+    ...(inputs["prompt"] === undefined ? {} : { prompt: inputs["prompt"] }),
+    ...(inputs["negative"] === undefined ? {} : { negativePrompt: inputs["negative"] }),
     ...(inputs["first-frame"] === undefined ? {} : { firstFrame: inputs["first-frame"] }),
     ...(inputs["last-frame"] === undefined ? {} : { lastFrame: inputs["last-frame"] }),
     ...(duration === undefined ? {} : { duration }),

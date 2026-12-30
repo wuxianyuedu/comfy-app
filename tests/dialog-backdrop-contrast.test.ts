@@ -19,7 +19,7 @@ function parseColor(value: string): { a: number; rgb: [number, number, number] }
   const v = value.trim();
   const hex = /^#(?<hex>[0-9a-f]{6})$/i.exec(v);
   if (hex) {
-    const n = Number.parseInt(hex.groups?.hex ?? "", 16);
+    const n = Number.parseInt(hex.groups?.["hex"] ?? "", 16);
     return { rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255], a: 1 };
   }
   const m = /^rgb\(\s*(?<r>\d+)\s+(?<g>\d+)\s+(?<b>\d+)\s*(?:\/\s*(?<alpha>[\d.]+)\s*)?\)$/.exec(v);
@@ -27,9 +27,9 @@ function parseColor(value: string): { a: number; rgb: [number, number, number] }
     throw new Error(`期望 rgb(r g b / a) 或 #rrggbb，实际是 ${JSON.stringify(value)}`);
   }
   return {
-    rgb: [Number(m.groups?.r ?? 0), Number(m.groups?.g ?? 0), Number(m.groups?.b ?? 0)],
+    rgb: [Number(m.groups?.["r"] ?? 0), Number(m.groups?.["g"] ?? 0), Number(m.groups?.["b"] ?? 0)],
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    a: m.groups?.alpha === undefined ? 1 : Number(m.groups?.alpha),
+    a: m.groups?.["alpha"] === undefined ? 1 : Number(m.groups?.["alpha"]),
   };
 }
 

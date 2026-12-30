@@ -1,5 +1,8 @@
 /** 系列 / 资产目录工具的测试入参（独立成文件，避免主 MCP 测试文件撞行数棘轮）。 */
 export const CATALOG_TOOL_CALLS: Record<string, Record<string, unknown>> = {
+  workshop_get_activity: { sessionId: "sess_1" },
+  workshop_list_workflows: { kind: "image" },
+  workshop_list_skills: {},
   workshop_list_series: {},
   workshop_create_series: { title: "测试系列" },
   workshop_list_episodes: {},
@@ -26,6 +29,9 @@ export const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_regenerate_shot",
   "workshop_set_shot_audio",
   "workshop_upload_audio",
+  "workshop_list_voices",
+  "workshop_list_workflows",
+  "workshop_list_skills",
   "workshop_list_series",
   "workshop_create_series",
   "workshop_list_episodes",
@@ -37,4 +43,8 @@ export const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_promote_character_to_series",
   "workshop_list_assets",
   "workshop_add_to_asset_library",
+  "codefilm_start_render",
+  "codefilm_get_status",
+  "codefilm_cancel",
+  "codefilm_get_film",
 ]);

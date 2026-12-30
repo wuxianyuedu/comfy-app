@@ -67,7 +67,7 @@ describe("run.start 工作流启动前校验", () => {
     expect(env.message).toContain("项目设置");
     expect(env.message).toContain("--image-workflow");
     const row = await productionRepository.getForUser("user-a", "proj_empty");
-    expect(asRecord(row?.run)?.status ?? "idle").toBe("idle");
+    expect(asRecord(row?.run)?.["status"] ?? "idle").toBe("idle");
   });
 
   it("传了已删除 / 已停用 / 别人的工作流 id → 点名失效原因", async () => {

@@ -7,7 +7,6 @@
  */
 import { z } from "zod";
 import { isPlainRecord } from "~/lib/is-record";
-
 /* 一个暴露出来的引脚，形状与 GET /api/workflows/[id] 返回的一致。 */
 export type WorkflowIOEntry = {
   /** 所属节点的 class_type（如 "LoadImage"）—— 富化时从 rawJson / 派生图取。
@@ -33,24 +32,24 @@ export type WorkflowIOEntry = {
   /** IO 编辑模式里选的**语义**分桶 —— 不是数据类型。
    *  取值为 "param" / "widget" / "output"（自定义种类可自由取值）。 */
   kind: string;
-  label?: string;
+  label?: string | undefined;
   /** 多模式参数覆盖层。键为模式码，值为该模式下的默认值与可见性。
    *  存在 workflowIO 的 JSON 列内，因此新增模式无需改表结构。
    *  键名 `modeOverrides` 刻意与 `WorkflowTemplate.modes`（工作流级模式清单）
    *  区分开 —— 两者都叫 `modes` 时是同一个 JSON 列里的两种含义，读的人分不清，
    *  所以**只有一个名字**（历史列里那个 `modes` 键由 `parseWorkflowIOMap` 归一）。 */
-  modeOverrides?: Record<string, WorkflowIOModeOverride>;
+  modeOverrides?: Record<string, WorkflowIOModeOverride> | undefined;
   multiline?: boolean;
   name: string;
   nodeId: string;
-  nodeTitle?: string;
+  nodeTitle?: string | undefined;
   /** 由 ComfyUI /object_info 解析出的 COMBO 候选项列表。 */
   options?: Array<string>;
   /** 把某个由控件支撑的输入标为必填。 */
-  required?: boolean;
+  required?: boolean | undefined;
   /** seed 类参数的「控件后行为」（fixed / increment / decrement / random），
    *  与 ComfyUI 的 control_after_generate 对应；仅 seed 类 widget 有意义。 */
-  seedMode?: string;
+  seedMode?: string | undefined;
   /** 本层槽位上**作者写的**业务名（与槽位名不同才有值）。
    *
    *  富化链里它排在通用翻译（`localized`）之后，故不参与显示；但它是判定
@@ -59,9 +58,8 @@ export type WorkflowIOEntry = {
    *  写入时会被当成作者命名固化回库，显示名随即退回别名（ISSUE #349）。 */
   slotLabel?: string;
   /** ComfyUI 的数据类型：STRING / INT / FLOAT / BOOLEAN / IMAGE / VIDEO … */
-  type?: string;
+  type?: string | undefined;
 };
-
 /** 单个参数在某一个模式下的覆盖项。 */
 export type WorkflowIOModeOverride = {
   /** 覆盖该模式下的默认值；undefined = 不覆盖，回退到通用默认值。 */
@@ -74,7 +72,6 @@ export type WorkflowIOModeOverride = {
   /** 该模式下是否显示此参数；undefined = 显示（默认可见）。 */
   visible?: boolean;
 };
-
 /** 方向 × 种类判别联合：合法的 (direction, kind) 组合只有 `input+param`、
  *  `input+widget`、`output+output` 三种；`output+param` 这类非法组合在类型层面
  *  就被排除（`kind` 仍是开放字符串，自定义种类经 `WorkflowIOEntry` 透传，
@@ -105,9 +102,9 @@ function isModeOverride(value: unknown): value is WorkflowIOModeOverride {
   if (!isPlainRecord(value)) {
     return false;
   }
-  const required = value.required;
-  const seedMode = value.seedMode;
-  const visible = value.visible;
+  const required = value["required"];
+  const seedMode = value["seedMode"];
+  const visible = value["visible"];
   return (
     (required === undefined || typeof required === "boolean") &&
     (seedMode === undefined || typeof seedMode === "string") &&
@@ -145,10 +142,10 @@ export function parseWorkflowIOMap(value: unknown): WorkflowIOMap {
     /* 旧键先删掉、再按需落新键：留着它等于让同一份覆盖层以两个名字在本列里
      * 往返 —— 下游读哪个都能读通，于是「谁是权威」永远说不清（而 `.loose()`
      * 会让它一路透传回写库）。 */
-    const legacy = rec.modes;
-    delete rec.modes;
-    if (entry.modeOverrides === undefined && isModeOverrideMap(legacy)) {
-      entry.modeOverrides = legacy;
+    const legacy = rec["modes"];
+    delete rec["modes"];
+    if (entry["modeOverrides"] === undefined && isModeOverrideMap(legacy)) {
+      entry["modeOverrides"] = legacy;
     }
     data[key] = entry;
   }
@@ -160,7 +157,7 @@ export function parseWorkflowIOMap(value: unknown): WorkflowIOMap {
  *  入参刻意只要求「带 modeOverrides 字段」这一结构子集，这样派生产物
  *  （WorkflowIOEntry & { ioKey, control } 等）也能直接传进来。 */
 export function isVisibleInMode(
-  entry: { modeOverrides?: Record<string, WorkflowIOModeOverride> } | undefined | null,
+  entry: { modeOverrides?: Record<string, WorkflowIOModeOverride> | undefined } | undefined | null,
   mode?: string | null,
 ): boolean {
   if (!entry || typeof entry !== "object") {

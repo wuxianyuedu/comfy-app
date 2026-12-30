@@ -8,7 +8,6 @@ import fs, { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, vi, describe, expect, test } from "vitest";
-
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import { printMergeStateReport } from "../scripts/base-check/merge-state-report.mjs";
 import {
@@ -38,12 +37,10 @@ import {
   tokenize,
 } from "../scripts/gates/base-check.mjs";
 import { evaluateMergeState } from "../scripts/gates/base-check-parts.mjs";
-
 /* 每条用例都真起 git 进程（init / commit / worktree add / 跑一次被判判据），实测单条最慢约 4.9s
  * （load ≈65 下），故 hook 预算收到 30s（全局 hookTimeout 45s 是给 `theme` 真编 CSS 的 beforeAll 留的）。
  * ⚠️ `testTimeout` 这里**不写**：全局已是 30_000（`vitest.config.ts`），再写同值即死代码（§11.13）。 */
 vi.setConfig({ hookTimeout: 30_000 });
-
 const REPO_ROOT = process.cwd();
 const SCRIPT = join(REPO_ROOT, "scripts", "gates", "base-check.mjs");
 
@@ -130,9 +127,9 @@ function runBaseCheckOnce(
   } catch (error) {
     const e: Record<string, unknown> = isExecFailure(error) ? error : {};
     return {
-      code: typeof e.status === "number" ? e.status : -1,
-      stdout: typeof e.stdout === "string" ? e.stdout : "",
-      stderr: typeof e.stderr === "string" ? e.stderr : "",
+      code: typeof e["status"] === "number" ? e["status"] : -1,
+      stdout: typeof e["stdout"] === "string" ? e["stdout"] : "",
+      stderr: typeof e["stderr"] === "string" ? e["stderr"] : "",
     };
   }
 }
@@ -274,7 +271,10 @@ afterAll(() => {
 });
 
 /** 共享夹具的隔离拷贝（毫秒级，不付 git 进程）；`prepare` 可在拷贝里改 HEAD / 文件。 */
-function copyFixture(prepare?: (work: string) => void): { drop: () => void; work: string } {
+function copyFixture(prepare?: (work: string) => void): {
+  drop: () => void;
+  work: string;
+} {
   const root = mkdtempSync(join(tmpdir(), "base-check-case-"));
   const work = join(root, "repo");
   cpSync(SHARED.dir, work, { recursive: true });

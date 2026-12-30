@@ -66,14 +66,14 @@ function downgradeToV1(files: Map<string, Uint8Array>): Map<string, Uint8Array> 
   if (!isPlainRecord(manifest)) {
     throw new Error("测试夹具 manifest 不是对象");
   }
-  manifest.version = 1;
-  delete manifest.files;
-  const assets: Array<unknown> = Array.isArray(manifest.assets) ? manifest.assets : [];
-  manifest.assets = assets.map((asset) => {
+  manifest["version"] = 1;
+  delete manifest["files"];
+  const assets: Array<unknown> = Array.isArray(manifest["assets"]) ? manifest["assets"] : [];
+  manifest["assets"] = assets.map((asset) => {
     if (!isPlainRecord(asset)) {
       return asset;
     }
-    return { path: asset.path, url: asset.url };
+    return { path: asset["path"], url: asset["url"] };
   });
   files.set("manifest.json", enc.encode(JSON.stringify(manifest)));
   return files;
@@ -167,15 +167,15 @@ describe("项目包 v2", () => {
 
     const tamperedManifest = await goodV2Files();
     const manifest: unknown = JSON.parse(dec.decode(tamperedManifest.get("manifest.json")));
-    if (!isPlainRecord(manifest) || !Array.isArray(manifest.assets)) {
+    if (!isPlainRecord(manifest) || !Array.isArray(manifest["assets"])) {
       throw new Error("测试夹具 manifest 不是对象");
     }
-    const assets: Array<unknown> = manifest.assets;
+    const assets: Array<unknown> = manifest["assets"];
     const first = assets[0];
     if (!isPlainRecord(first)) {
       throw new Error("测试夹具资产不是对象");
     }
-    first.sha256 = "0".repeat(64);
+    first["sha256"] = "0".repeat(64);
     tamperedManifest.set("manifest.json", enc.encode(JSON.stringify(manifest)));
     expect(() => parseProjectPackage(tamperedManifest)).toThrow("assets/001-a.png");
     expect(() => parseProjectPackage(tamperedManifest)).toThrow("哈希不符");
@@ -261,20 +261,20 @@ describe("项目包 v2", () => {
   it("v2 结构错误仍按项目 / 生产字段报错", async () => {
     const badProject = await goodV2Files();
     const manifest: unknown = JSON.parse(dec.decode(badProject.get("manifest.json")));
-    if (!isPlainRecord(manifest) || !Array.isArray(manifest.files)) {
+    if (!isPlainRecord(manifest) || !Array.isArray(manifest["files"])) {
       throw new Error("测试夹具 manifest 不是对象");
     }
     const projectBytes = enc.encode(JSON.stringify({ name: "" }));
     badProject.set("project.json", projectBytes);
-    const projectEntry = manifest.files.find(
+    const projectEntry = manifest["files"].find(
       (file): file is Record<string, unknown> =>
-        isPlainRecord(file) && file.path === "project.json",
+        isPlainRecord(file) && file["path"] === "project.json",
     );
     if (projectEntry === undefined) {
       throw new Error("测试夹具缺 project.json 哈希");
     }
-    projectEntry.sha256 = sha256Of(projectBytes);
-    projectEntry.size = projectBytes.byteLength;
+    projectEntry["sha256"] = sha256Of(projectBytes);
+    projectEntry["size"] = projectBytes.byteLength;
     badProject.set("manifest.json", enc.encode(JSON.stringify(manifest)));
     expect(() => parseProjectPackage(badProject)).toThrow("缺少项目名");
 
@@ -283,7 +283,7 @@ describe("项目包 v2", () => {
     if (!isPlainRecord(manifest2)) {
       throw new Error("测试夹具 manifest 不是对象");
     }
-    manifest2.missingAssets = [1];
+    manifest2["missingAssets"] = [1];
     weirdMissing.set("manifest.json", enc.encode(JSON.stringify(manifest2)));
     expect(parseProjectPackage(weirdMissing).manifest.missingAssets).toEqual([]);
   });

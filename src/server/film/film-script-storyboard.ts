@@ -48,7 +48,6 @@ const FALLBACK_LABELS = new Set([
   "类型",
   "基调",
 ]);
-
 export type ScriptStoryboardPlan = {
   characters: Array<Character>;
   /** 模型失败时的原因；成功为 null（影片日志据此追加 warn 读数）。 */
@@ -56,11 +55,9 @@ export type ScriptStoryboardPlan = {
   scenes: Array<Scene>;
   shots: Array<Shot>;
 };
-
 function normalizeProjectType(type: string | undefined): ProjectType {
   return type !== undefined && isProjectType(type) ? type : "short_video";
 }
-
 function metaOf(
   type: ProjectType,
   stylePrompt?: string,
@@ -79,7 +76,6 @@ function metaOf(
   }
   return meta;
 }
-
 function charactersOf(script: string): Array<Character> {
   return characterDraftsOf(script).map((draft) => {
     const base: Character = {
@@ -88,7 +84,9 @@ function charactersOf(script: string): Array<Character> {
       rev: 0,
       ageGender: draft.ageGender,
       appearance: draft.appearance,
+      ...(draft.appearanceEn === undefined ? {} : { appearanceEn: draft.appearanceEn }),
       costume: draft.costume,
+      ...(draft.costumeEn === undefined ? {} : { costumeEn: draft.costumeEn }),
       personality: draft.personality,
       temperament: draft.temperament,
       styleTags: [...draft.styleTags],
@@ -170,6 +168,7 @@ function buildShotsFromDrafts(
       shotType: entry.shotType,
       cameraMove: entry.cameraMove,
       description: entry.description,
+      descriptionEn: entry.descriptionEn,
       promptHints: entry.promptHints,
       negativeHints: entry.negativeHints,
       characterIds: linked.map((character) => character.id),
@@ -186,13 +185,72 @@ function buildShotsFromDrafts(
       negativePrompt: buildShotNegative(linked, undefined, meta),
     };
   });
-  return applyStoryboardContinuity(built, { characters, relay });
+  return applyStoryboardContinuityToShots(built, { characters, relay });
+}
+
+/** 把镜头行收敛成覆盖顺序判据的最小输入：缺省 `coverageFromShotId` 时省略属性。 */
+export function coverageOrderInputOf(
+  shots: ReadonlyArray<{ coverageFromShotId?: string | undefined; id: string; index: number }>,
+): Array<{ coverageFromShotId?: string; id: string; index: number }> {
+  return shots.map((shot) => ({
+    id: shot.id,
+    index: shot.index,
+    ...(shot.coverageFromShotId === undefined
+      ? {}
+      : { coverageFromShotId: shot.coverageFromShotId }),
+  }));
+}
+
+/** 给工坊镜头数组补跨镜五锚与尾帧接力：把 `Shot` 收敛成连续性判据的最小输入，再合回原镜头。 */
+export function applyStoryboardContinuityToShots<
+  T extends {
+    anchors?: unknown;
+    characterIds?: ReadonlyArray<string> | undefined;
+    id: string;
+    promptHints?: { light?: string | undefined } | undefined;
+    sceneHeading?: string | undefined;
+    sceneId?: string | undefined;
+    transition?: unknown;
+  },
+>(
+  shots: ReadonlyArray<T>,
+  options: {
+    characters?:
+      | ReadonlyArray<{ costume?: string | undefined; id?: unknown; name?: unknown }>
+      | undefined;
+    relay?: RelayMode | undefined;
+  },
+): Array<T> {
+  const continuityInput = shots.map((shot) => ({
+    id: shot.id,
+    ...(shot.anchors === undefined ? {} : { anchors: shot.anchors }),
+    ...(shot.characterIds === undefined ? {} : { characterIds: shot.characterIds }),
+    ...(shot.promptHints === undefined
+      ? {}
+      : {
+          promptHints:
+            shot.promptHints.light === undefined ? {} : { light: shot.promptHints.light },
+        }),
+    ...(shot.sceneHeading === undefined ? {} : { sceneHeading: shot.sceneHeading }),
+    ...(shot.sceneId === undefined ? {} : { sceneId: shot.sceneId }),
+    ...(shot.transition === undefined ? {} : { transition: shot.transition }),
+  }));
+  const characters = options.characters?.map((character) => ({
+    ...(character.costume === undefined ? {} : { costume: character.costume }),
+    ...(character.id === undefined ? {} : { id: character.id }),
+    ...(character.name === undefined ? {} : { name: character.name }),
+  }));
+  const patched = applyStoryboardContinuity(continuityInput, {
+    ...(characters === undefined ? {} : { characters }),
+    ...(options.relay === undefined ? {} : { relay: options.relay }),
+  });
+  return shots.map((shot, index) => ({ ...shot, ...patched[index] }));
 }
 
 /** 自由剧本里以「角色名：台词」/「V1 角色名：台词」出现的说话人。 */
 function speakerNameOf(line: string): string {
   const match = /^\s*(?:V\d+\s+)?[（(]?(?<name>[^\s：:（）()]{1,16})[）)]?\s*[：:]\s*\S/.exec(line);
-  const name = (match?.groups?.name ?? "").trim();
+  const name = (match?.groups?.["name"] ?? "").trim();
   if (name === "" || name === "旁白" || FALLBACK_LABELS.has(name) || /^场景\d+$/.test(name)) {
     return "";
   }
@@ -241,10 +299,13 @@ function offlineEntry(
 ): StoryboardShotDraft {
   return {
     anchors: {},
+    axisSide: undefined,
     sceneHeading: scene.heading,
     shotType: index === 0 ? "wide" : "medium",
     cameraMove: "static",
+    screenDirection: undefined,
     description: scene.action.trim() || scene.heading,
+    descriptionEn: "",
     characterNames: namesInText(characterNames, scene.action),
     dialogue: scene.dialogue,
     durationSec: DEFAULT_SHOT_DURATION_SEC,
@@ -268,7 +329,11 @@ function offlineEntries(script: string, scenes: Array<Scene>, characterNames: Ar
 async function requestStoryboardDrafts(
   script: string,
   characterNames: Array<string>,
-  options: { projectType: ProjectType; stylePrompt?: string; tone?: string },
+  options: {
+    projectType: ProjectType;
+    stylePrompt?: string | undefined;
+    tone?: string | undefined;
+  },
 ): Promise<Array<StoryboardShotDraft>> {
   const cfg = await getLLMConfig();
   const raw = await completeLLMStructured(
@@ -294,12 +359,12 @@ async function requestStoryboardDrafts(
 export async function planScriptStoryboard(
   script: string,
   input: {
-    relay?: RelayMode;
-    styleNegative?: string;
-    stylePrompt?: string;
+    relay?: RelayMode | undefined;
+    styleNegative?: string | undefined;
+    stylePrompt?: string | undefined;
     title: string;
-    tone?: string;
-    type?: string;
+    tone?: string | undefined;
+    type?: string | undefined;
   },
 ): Promise<ScriptStoryboardPlan> {
   const type = normalizeProjectType(input.type);

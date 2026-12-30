@@ -11,7 +11,7 @@ import {
 } from "~/lib/media/size-presets";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { durationValueFor, negativeAsPositiveText } from "./workflow-encapsulation-duration";
+import { durationValueFor } from "./workflow-encapsulation-duration";
 import { assignLoraContractValues } from "./workflow-encapsulation-loras";
 import type { WorkshopExposedValues } from "./workflow-encapsulation-types";
 
@@ -29,24 +29,23 @@ export type ToContractValuesArgs = {
   warnings: Array<string>;
 };
 
-function foldNegativeWhenUnlanded(
+function dropNegativeWhenUnlanded(
   out: Record<string, unknown>,
   values: WorkshopExposedValues,
   resolved: Record<string, string | null>,
+  warnings: Array<string>,
 ): void {
   const negative = values.negativePrompt?.trim() ?? "";
-  const negativeLands = typeof resolved.negative === "string" && resolved.negative !== "";
-  const promptLands = typeof resolved.prompt === "string" && resolved.prompt !== "";
-  if (negative === "" || negativeLands || !promptLands) {
+  const negativeLands = typeof resolved["negative"] === "string" && resolved["negative"] !== "";
+  if (negativeLands) {
     return;
   }
-  const folded = negativeAsPositiveText(negative);
-  if (folded === "") {
+  if (negative === "") {
+    delete out["negative"];
     return;
   }
-  delete out.negative;
-  const base = typeof out.prompt === "string" ? out.prompt : "";
-  out.prompt = base === "" ? folded : `${base}，${folded}`;
+  delete out["negative"];
+  warnings.push("工作流没有连接负向提示词端口，负面词未生效");
 }
 
 function assignFramesAndReferences(
@@ -91,7 +90,7 @@ function assignDuration(
   }
   const duration = durationValueFor({ io, resolved, values });
   if (duration !== undefined) {
-    out.duration = duration;
+    out["duration"] = duration;
   }
 }
 
@@ -106,19 +105,19 @@ export function toContractValues(args: ToContractValuesArgs): Record<string, unk
   const { io, mode, values, resolved, entries, table, warnings } = args;
   const out: Record<string, unknown> = {};
   if (values.prompt !== undefined) {
-    out.prompt = values.prompt;
+    out["prompt"] = values.prompt;
   }
   if (values.negativePrompt !== undefined) {
-    out.negative = values.negativePrompt;
+    out["negative"] = values.negativePrompt;
   }
-  foldNegativeWhenUnlanded(out, values, resolved);
+  dropNegativeWhenUnlanded(out, values, resolved, warnings);
   if (values.size !== undefined) {
-    out.size = sizeSpecToWxH(normalizeSizeSpec(values.size), sceneFromMode(mode), table);
+    out["size"] = sizeSpecToWxH(normalizeSizeSpec(values.size), sceneFromMode(mode), table);
   }
   assignFramesAndReferences(out, values, mode, entries);
   assignDuration(out, values, io, resolved, mode);
   if (values.seed !== undefined) {
-    out.seed = values.seed;
+    out["seed"] = values.seed;
   }
   assignLoraContractValues(out, values, entries, warnings);
   assignCustom(out, values);

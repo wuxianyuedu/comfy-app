@@ -12,11 +12,99 @@ import { isRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
 import { readFieldPath } from "./AdapterMappingRows";
 
+type AdapterPreviewState =
+  | { body: unknown; endpoint?: string | undefined; ok: true }
+  | { error: string; ok: false };
+
+type AdapterTestResultState =
+  | {
+      endpoint: string | null;
+      extracted: string | null;
+      kind: "image" | "video";
+      ok: true;
+      requestBody: unknown;
+      response: unknown;
+      status: number | null;
+    }
+  | {
+      endpoint: string | null;
+      error: string;
+      errorKind: string;
+      ok: false;
+      requestBody: unknown;
+      response: unknown;
+      status: number | null;
+    };
+
+const PreviewEndpointHint = ({ previewResult }: { previewResult: AdapterPreviewState | null }) => {
+  if (previewResult === null || !previewResult.ok) {
+    return null;
+  }
+  return (
+    <TruncatedText className="text-ink-muted text-2xs min-w-0 truncate">
+      {previewResult.endpoint ?? EMPTY_PLACEHOLDER}
+    </TruncatedText>
+  );
+};
+
+const PreviewResultBody = ({ previewResult }: { previewResult: AdapterPreviewState | null }) => {
+  if (previewResult === null) {
+    return null;
+  }
+  return (
+    <pre
+      className={cn(
+        "mt-2 max-h-48 overflow-auto rounded-lg px-3 py-2 text-xs whitespace-pre-wrap",
+        previewResult.ok ? "bg-surface-2 text-ink" : "bg-destructive/10 text-destructive",
+      )}
+    >
+      {previewResult.ok ? JSON.stringify(previewResult.body, null, 2) : previewResult.error}
+    </pre>
+  );
+};
+
+const TestResultBody = ({ testResult }: { testResult: AdapterTestResultState | null }) => {
+  if (testResult === null) {
+    return null;
+  }
+  return (
+    <div
+      className={cn(
+        "mt-2 flex flex-col gap-2 rounded-lg px-3 py-2 text-xs",
+        testResult.ok ? "bg-success/10 text-success-strong" : "bg-destructive/10 text-destructive",
+      )}
+    >
+      <p className="font-medium">
+        {testResult.ok
+          ? `测试通过（${testResult.status ?? "?"}）`
+          : `测试失败：${testResult.errorKind}`}
+      </p>
+      {!testResult.ok && <p>{testResult.error}</p>}
+      <p className="text-ink-soft">端点：{testResult.endpoint ?? EMPTY_PLACEHOLDER}</p>
+      <p className="text-ink-soft">状态：{testResult.status ?? EMPTY_PLACEHOLDER}</p>
+      {testResult.ok && testResult.extracted ? (
+        <p className="break-all">提取结果：{testResult.extracted}</p>
+      ) : null}
+      <Disclosure className="cursor-pointer" panelClassName="mt-1" trigger="请求体 / 响应">
+        <pre className="bg-surface-2 text-ink max-h-48 overflow-auto rounded p-2 whitespace-pre-wrap">
+          {JSON.stringify(
+            { requestBody: testResult.requestBody, response: testResult.response },
+            null,
+            2,
+          )}
+        </pre>
+      </Disclosure>
+    </div>
+  );
+};
+
 export const AdapterTestPanel = ({
+  dirty,
   modelName,
   onPreview,
   onTest,
 }: {
+  dirty: boolean;
   modelName: string;
   onPreview: () => Promise<
     | { ok: true; row: { body?: unknown; endpoint?: string; status?: number | null } }
@@ -44,40 +132,20 @@ export const AdapterTestPanel = ({
   >;
 }) => {
   const [previewing, setPreviewing] = useState(false);
-  const [previewResult, setPreviewResult] = useState<
-    { body: unknown; endpoint?: string; ok: true } | { error: string; ok: false } | null
-  >(null);
+  const [previewResult, setPreviewResult] = useState<AdapterPreviewState | null>(null);
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<
-    | {
-        endpoint: string | null;
-        extracted: string | null;
-        kind: "image" | "video";
-        ok: true;
-        requestBody: unknown;
-        response: unknown;
-        status: number | null;
-      }
-    | {
-        endpoint: string | null;
-        error: string;
-        errorKind: string;
-        ok: false;
-        requestBody: unknown;
-        response: unknown;
-        status: number | null;
-      }
-    | null
-  >(null);
+  const [testResult, setTestResult] = useState<AdapterTestResultState | null>(null);
   return (
     <div className="mt-4">
       <SectionLabel hint="预览不发请求；测试会向上游发一次最小请求，不写历史/不落正式产物">
         联调测试 / 请求预览
       </SectionLabel>
       <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-soft text-2xs">基于已保存版本</span>
+        {dirty && <span className="text-warning-strong text-2xs">请先保存适配器再预览/测试</span>}
         <Button
           className="px-3 py-1.5 text-xs"
-          disabled={previewing || !modelName}
+          disabled={dirty || previewing || !modelName}
           onClick={() => {
             void (async () => {
               setPreviewing(true);
@@ -104,7 +172,7 @@ export const AdapterTestPanel = ({
         </Button>
         <Button
           className="px-3 py-1.5 text-xs"
-          disabled={testing || !modelName}
+          disabled={dirty || testing || !modelName}
           onClick={() => {
             void (async () => {
               setTesting(true);
@@ -130,53 +198,10 @@ export const AdapterTestPanel = ({
         >
           {testing ? "测试中…" : "测试适配器"}
         </Button>
-        {previewResult?.ok && (
-          <TruncatedText className="text-ink-muted text-2xs min-w-0 truncate">
-            {previewResult.endpoint ?? EMPTY_PLACEHOLDER}
-          </TruncatedText>
-        )}
+        <PreviewEndpointHint previewResult={previewResult} />
       </div>
-      {previewResult && (
-        <pre
-          className={cn(
-            "mt-2 max-h-48 overflow-auto rounded-lg px-3 py-2 text-xs whitespace-pre-wrap",
-            previewResult.ok ? "bg-surface-2 text-ink" : "bg-destructive/10 text-destructive",
-          )}
-        >
-          {previewResult.ok ? JSON.stringify(previewResult.body, null, 2) : previewResult.error}
-        </pre>
-      )}
-      {testResult && (
-        <div
-          className={cn(
-            "mt-2 flex flex-col gap-2 rounded-lg px-3 py-2 text-xs",
-            testResult.ok
-              ? "bg-success/10 text-success-strong"
-              : "bg-destructive/10 text-destructive",
-          )}
-        >
-          <p className="font-medium">
-            {testResult.ok
-              ? `测试通过（${testResult.status ?? "?"}）`
-              : `测试失败：${testResult.errorKind}`}
-          </p>
-          {!testResult.ok && <p>{testResult.error}</p>}
-          <p className="text-ink-soft">端点：{testResult.endpoint ?? EMPTY_PLACEHOLDER}</p>
-          <p className="text-ink-soft">状态：{testResult.status ?? EMPTY_PLACEHOLDER}</p>
-          {testResult.ok && testResult.extracted ? (
-            <p className="break-all">提取结果：{testResult.extracted}</p>
-          ) : null}
-          <Disclosure className="cursor-pointer" panelClassName="mt-1" trigger="请求体 / 响应">
-            <pre className="bg-surface-2 text-ink max-h-48 overflow-auto rounded p-2 whitespace-pre-wrap">
-              {JSON.stringify(
-                { requestBody: testResult.requestBody, response: testResult.response },
-                null,
-                2,
-              )}
-            </pre>
-          </Disclosure>
-        </div>
-      )}
+      <PreviewResultBody previewResult={previewResult} />
+      <TestResultBody testResult={testResult} />
     </div>
   );
 };

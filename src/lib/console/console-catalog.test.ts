@@ -149,7 +149,7 @@ describe("预设命令表", () => {
     if (!isRecord(parsedPkg)) {
       throw new Error("package.json 不是对象");
     }
-    const scripts = parsedPkg.scripts;
+    const scripts = parsedPkg["scripts"];
     if (!isRecord(scripts)) {
       throw new Error("package.json 缺少 scripts");
     }

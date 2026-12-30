@@ -2,6 +2,7 @@
  * workshop.router 用例：媒体相关 procedure 走应用侧执行器（MCP/UI 共用同一入口）。
  */
 import { describe, expect, it, vi } from "vitest";
+import type * as LoggerModule from "~/lib/core/logger";
 
 const renderShotImage = vi.fn(() =>
   Promise.resolve({
@@ -25,6 +26,16 @@ const submitCompose = vi.fn(() =>
 );
 const getTaskStatus = vi.fn(() =>
   Promise.resolve({ taskId: "t-img", status: "running" as const, progress: 40 }),
+);
+const getQueue = vi.fn(() =>
+  Promise.resolve({
+    activeCount: 0,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    items: [],
+    queuedCount: 0,
+    runningCount: 0,
+    tasks: [],
+  }),
 );
 const startRun = vi.fn(() =>
   Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
@@ -71,13 +82,16 @@ const unlinkSeriesAsset = vi.fn(() => Promise.resolve({ ok: true }));
 const promoteCharacterToSeries = vi.fn(() => Promise.resolve({ created: 0 }));
 const listAssets = vi.fn(() => Promise.resolve({ rows: [], total: 0 }));
 const addToAssetLibrary = vi.fn(() => Promise.resolve({ id: "lib-1" }));
+const listWorkflows = vi.fn(() => Promise.resolve({ kind: "image", workflows: [] }));
+const listSkills = vi.fn(() => Promise.resolve({ skills: [] }));
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
 });
 vi.mock("~/server/better-auth", () => ({ auth: { api: { getSession: vi.fn(() => null) } } }));
-vi.mock("~/lib/core/logger", () => ({
+vi.mock("~/lib/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof LoggerModule>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("~/server/api/workshop-media-executor", () => ({
@@ -89,6 +103,7 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitShotImage,
     submitCompose,
     getTaskStatus,
+    getQueue,
     startRun,
     reviewScript,
     reviseScript,
@@ -113,6 +128,8 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     promoteCharacterToSeries,
     listAssets,
     addToAssetLibrary,
+    listWorkflows,
+    listSkills,
   }),
 }));
 
@@ -173,6 +190,12 @@ describe("workshop router media procedures", () => {
     expect(res.status).toBe("running");
     expect(res.progress).toBe(40);
     expect(getTaskStatus).toHaveBeenCalledWith("t-img");
+  });
+
+  it("getQueue delegates to app media executor（共享队列读数）", async () => {
+    const res = await caller().getQueue({ sessionId: "s1" });
+    expect(res.activeCount).toBe(0);
+    expect(getQueue).toHaveBeenCalledWith({ sessionId: "s1" });
   });
 
   it("startRun delegates to app media executor（含 skill / 画幅预算等新字段）", async () => {
@@ -317,8 +340,12 @@ describe("workshop router media procedures", () => {
     await c.promoteCharacterToSeries({ sessionId: "s1" });
     await c.listAssets({ sessionId: "s1" });
     await c.addToAssetLibrary({ sessionId: "s1", shotId: "shot-1" });
+    await c.listWorkflows({ kind: "image" });
+    await c.listSkills({});
     expect(listSeries).toHaveBeenCalledWith({});
     expect(createSeries).toHaveBeenCalledWith({ title: "系列" });
+    expect(listWorkflows).toHaveBeenCalledWith({ kind: "image" });
+    expect(listSkills).toHaveBeenCalledWith({});
     expect(listEpisodes).toHaveBeenCalledWith({ seriesId: "series-1" });
     expect(createEpisode).toHaveBeenCalledWith({ seriesId: "series-1", title: "第一集" });
     expect(listSeriesAssets).toHaveBeenCalledWith({ seriesId: "series-1" });

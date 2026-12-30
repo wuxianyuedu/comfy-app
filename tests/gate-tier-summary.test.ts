@@ -29,7 +29,7 @@ describe("gate-tier-summary：按这一轮实际跑了什么念", () => {
   for (const m of readFileSync(HOOK, "utf8").matchAll(
     /^run_group (?<id>[A-Z0-9]+) "(?<desc>[^"]*)"/gm,
   )) {
-    hookLabels.set(m.groups?.id ?? "", m.groups?.desc ?? "");
+    hookLabels.set(m.groups?.["id"] ?? "", m.groups?.["desc"] ?? "");
   }
 
   it("默认档：降下来的 A B D 逐组点名，带上钩子里那份说明", () => {

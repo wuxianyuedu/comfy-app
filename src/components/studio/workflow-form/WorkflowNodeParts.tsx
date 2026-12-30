@@ -137,7 +137,7 @@ export const WorkflowNodeActionButton = ({
   /** `own` = 卡片不裁切，按钮自带下沿圆角；`clipped` = 卡片 `overflow-hidden`，四角交还给卡片。 */
   corner?: "own" | "clipped";
   disabled?: boolean;
-  hint?: string;
+  hint?: string | undefined;
   label: React.ReactNode;
   onClick?: () => void;
 }) => {
@@ -183,7 +183,7 @@ export const WorkflowNodeOutputsRow = ({
   inputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
   output: WorkflowIOEntry & { ioKey: string };
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  renderHandle?: (arg: { dir: "out"; id: string; type: string }) => React.ReactNode;
+  renderHandle?: ((arg: { dir: "out"; id: string; type: string }) => React.ReactNode) | undefined;
 }) => {
   const oLabel = ioLabel(output, [...inputs, ...outputs]);
   const oType = output.type ?? "*";

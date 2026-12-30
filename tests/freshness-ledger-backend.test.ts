@@ -34,7 +34,7 @@ const PRISTINE = snapshotPaths([path.join(ROOT, E2E_REL)]);
  */
 function e2eTrack(ledger: Record<string, unknown> | null): { verifiedAt?: string } | undefined {
   /* 运行时守卫收窄（B5 清账，不走 as 断言）。 */
-  const track: unknown = ledger?.e2e;
+  const track: unknown = ledger?.["e2e"];
   if (typeof track !== "object" || track === null || !("verifiedAt" in track)) {
     return undefined;
   }
@@ -79,11 +79,11 @@ beforeAll(() => {
     "探针没能把 `scripts/freshness/.e2e-freshness.json` 还原成进用例前那一版",
   ).toEqual([]);
   git(`reset -q HEAD -- ${E2E_REL}`);
-  process.env.FRESHNESS_LEDGER_BRANCH = BRANCH;
+  process.env["FRESHNESS_LEDGER_BRANCH"] = BRANCH;
 });
 
 afterAll(() => {
-  delete process.env.FRESHNESS_LEDGER_BRANCH;
+  delete process.env["FRESHNESS_LEDGER_BRANCH"];
   git(`branch -D ${BRANCH}`);
   /* 再走一次：`beforeAll` 若在 `update-ref` 那一步之前抛了，假账就还留在工作树上。
    * 已一致时这里一次写都不做（`restoreToSnapshot` 先比字节）。 */
@@ -106,17 +106,17 @@ describe("freshness ledger 机器分支回看（#2247）", () => {
   });
 
   it("pushFreshnessLedger 在本地（无 CNB 平台身份）时是 no-op、绝不误推", () => {
-    delete process.env.CNB_BUILD_USER_NICKNAME;
-    delete process.env.CNB_COMMITTER;
-    delete process.env.CNB_BUILD_USER;
-    delete process.env.FRESHNESS_LEDGER_PUSH;
+    delete process.env["CNB_BUILD_USER_NICKNAME"];
+    delete process.env["CNB_COMMITTER"];
+    delete process.env["CNB_BUILD_USER"];
+    delete process.env["FRESHNESS_LEDGER_PUSH"];
     const r = pushFreshnessLedger({ root: ROOT, kinds: ["e2e"] });
     expect(r.pushed).toBe(false);
     expect(r.reason).toBe("not-platform");
   });
 
   it("机器分支缺失时回退工作树账（本地自证仍作兜底读数）", () => {
-    delete process.env.FRESHNESS_LEDGER_BRANCH;
+    delete process.env["FRESHNESS_LEDGER_BRANCH"];
     const ledger = readFreshnessLedger("e2e", ROOT, "master");
     expect(e2eTrack(ledger)?.verifiedAt).not.toBe("2099-01-01T00:00:00.000Z");
   });
@@ -142,7 +142,7 @@ describe("账回写失败：念出原因并撤回暂存（ISSUE #2344）", () =>
       for (const [k, v] of Object.entries(LEDGER_ENV)) {
         process.env[k] = v;
       }
-      delete process.env.FRESHNESS_LEDGER_BRANCH;
+      delete process.env["FRESHNESS_LEDGER_BRANCH"];
       return fn();
     } finally {
       for (const [k, v] of saved) {
@@ -250,16 +250,16 @@ describe("账回写失败：念出原因并撤回暂存（ISSUE #2344）", () =>
   });
 
   it("非平台身份那一支的 reason 逐字不变（不许被这次改动带跑）", () => {
-    const saved = process.env.CNB_BUILD_USER_NICKNAME;
-    delete process.env.CNB_BUILD_USER_NICKNAME;
-    delete process.env.CNB_COMMITTER;
-    delete process.env.CNB_BUILD_USER;
+    const saved = process.env["CNB_BUILD_USER_NICKNAME"];
+    delete process.env["CNB_BUILD_USER_NICKNAME"];
+    delete process.env["CNB_COMMITTER"];
+    delete process.env["CNB_BUILD_USER"];
     try {
       const r = pushFreshnessLedger({ root: ROOT, kinds: ["e2e"] });
       expect(r.reason).toBe("not-platform");
     } finally {
       if (saved !== undefined) {
-        process.env.CNB_BUILD_USER_NICKNAME = saved;
+        process.env["CNB_BUILD_USER_NICKNAME"] = saved;
       }
     }
   });

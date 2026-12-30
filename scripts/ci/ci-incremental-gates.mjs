@@ -217,7 +217,7 @@ export function parseStageIfModify(text) {
   for (const raw of lines) {
     // stage 列表项：恰好两空格缩进的 `- name: X`（`stages:` 的直接子项）。
     const item = /^ {2}-\s+name:\s*(?<name>\S.*?)\s*$/.exec(raw);
-    const itemName = item?.groups?.name;
+    const itemName = item?.groups?.["name"];
     if (itemName !== undefined) {
       current = itemName;
       mode = null;
@@ -234,7 +234,7 @@ export function parseStageIfModify(text) {
     // `ifModify:` 开一行（缩进 4 空格，与 `script:` / `timeout:` 同级）。
     const head = /^ {4}ifModify:\s*(?<inline>.*?)\s*$/.exec(raw);
     if (head) {
-      const inline = head.groups?.inline ?? "";
+      const inline = head.groups?.["inline"] ?? "";
       if (inline && !inline.startsWith("#")) {
         // 单行标量形态（`ifModify: "src/**"`）—— 去掉可能有的引号。
         mode = null;
@@ -248,7 +248,7 @@ export function parseStageIfModify(text) {
     }
     if (mode === "list") {
       const li = /^ {6}-\s+(?<glob>\S.*?)\s*$/.exec(raw);
-      const glob = li?.groups?.glob;
+      const glob = li?.groups?.["glob"];
       if (glob !== undefined) {
         out.get(current)?.push(glob.replaceAll(/^["']|["']$/g, ""));
         continue;

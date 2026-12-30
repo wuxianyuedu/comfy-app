@@ -14,8 +14,8 @@ import {
 import { runBudgetStopReason } from "~/lib/production/run-spend";
 import { executionWindowStopReason } from "~/lib/production/render-farm";
 import { attachRunFarmSummary } from "./run-farm-summary";
-import type { ProductionStage } from "~/lib/production/progress";
 import { execVideos } from "~/server/agent/run-videos";
+import { execReviewVideos } from "~/server/agent/run-video-review";
 import { execImages } from "~/server/agent/run-images";
 import { syncRunSpend } from "~/server/agent/run-spend";
 import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
@@ -31,44 +31,11 @@ import {
   execStoryboard,
 } from "./run-engine-execs-script";
 import { execFilm, execReviewShots } from "./run-engine-execs-shot";
+import { execReviewStoryboard } from "./run-engine-execs-storyboard";
 import { actionLabel } from "./run-action-labels";
+import { actionShotCount, gateStageFor } from "./run-action-stage";
 
 const nowIso = () => new Date().toISOString();
-
-export function gateStageFor(action: RunAction): ProductionStage | null {
-  switch (action.kind) {
-    case "generate_script":
-    case "review_script":
-    case "revise_script": {
-      return "script";
-    }
-    case "extract_characters":
-    case "review_characters":
-    case "redo_character":
-    case "render_character_refs":
-    case "render_character_three_views": {
-      return "character";
-    }
-    case "plan_storyboard": {
-      return "storyboard";
-    }
-    case "render_images":
-    case "review_shots": {
-      return "shots";
-    }
-    case "render_videos": {
-      /* 生视频后独立停点：先过质检 / 片段审批，再进成片合成。
-       * 与 render_film 的 "render" 分开，三个停点才各自可控。 */
-      return "video";
-    }
-    case "render_film": {
-      return "render";
-    }
-    default: {
-      return null;
-    }
-  }
-}
 
 async function saveRun(userId: string, projectId: string, run: ProductionRun) {
   /* 原子回写：事务内重读当前 run 并按控制态优先级合并，关闭「读 → 分支 → 整列写」
@@ -86,20 +53,6 @@ export type EngineTickState = {
 };
 
 export type TickOutcome = "next" | "stop" | "wait";
-
-function actionShotCount(action: RunAction): number {
-  if (
-    action.kind === "render_images" ||
-    action.kind === "render_videos" ||
-    action.kind === "review_shots"
-  ) {
-    return action.shotIds.length;
-  }
-  if (action.kind === "review_characters") {
-    return action.characterIds.length;
-  }
-  return 0;
-}
 
 async function saveActionStarted(
   userId: string,
@@ -121,76 +74,81 @@ async function saveActionStarted(
   return next;
 }
 
-async function dispatchAction(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: RunRow,
-  input: { action: RunAction; view: ReturnType<typeof toRunView> },
-): Promise<ExecResult> {
-  const { action, view } = input;
-  const actionKindText = String(action.kind);
-  const actionLabelText = actionLabel(action);
-  switch (action.kind) {
-    case "generate_script": {
-      return execScript(userId, projectId, run, row);
-    }
-    case "review_script": {
-      return execReviewScript(userId, projectId, run, row);
-    }
-    case "revise_script": {
-      return execReviseScript(userId, projectId, run);
-    }
-    case "extract_characters": {
-      return execCharacters(userId, projectId, run, row);
-    }
-    case "review_characters": {
-      return execReviewCharacters(userId, projectId, run, row, action.characterIds);
-    }
-    case "redo_character": {
-      return execCharacterRedo(userId, projectId, run, row, action);
-    }
-    case "render_character_refs": {
-      return execCharacterRefs(userId, projectId, run, row);
-    }
-    case "render_character_three_views": {
-      return execCharacterThreeViews(userId, projectId, run, row);
-    }
-    case "plan_storyboard": {
-      return execStoryboard(userId, projectId, run, row);
-    }
-    case "render_images": {
-      return execImages(userId, projectId, run, row, {
-        ...(action.imageTier === undefined ? {} : { imageTier: action.imageTier }),
-        view,
-        shotIds: action.shotIds,
-        onProgress: async (done, total) => {
-          await saveRun(userId, projectId, {
-            ...run,
-            currentStep: {
-              kind: action.kind,
-              label: actionLabelText,
-              startedAt: run.currentStep?.startedAt ?? nowIso(),
-              progress: { done, total, unit: "镜" },
-              detail: `第 ${done}/${total} 镜`,
-            },
-          });
-        },
-      });
-    }
-    case "review_shots": {
-      return execReviewShots(userId, projectId, run, view, action.shotIds);
-    }
-    case "render_videos": {
-      return execVideos(userId, projectId, run, view, action.shotIds);
-    }
-    case "render_film": {
-      return execFilm(userId, projectId, run);
-    }
-    default: {
-      throw new Error(`未知的执行动作：${actionKindText}`);
-    }
+type ActionContext = {
+  action: RunAction;
+  projectId: string;
+  row: RunRow;
+  run: ProductionRun;
+  userId: string;
+  view: ReturnType<typeof toRunView>;
+};
+
+type ActionExecutor = (ctx: ActionContext) => Promise<ExecResult>;
+
+const ACTION_EXECUTORS: Partial<Record<RunAction["kind"], ActionExecutor>> = {
+  generate_script: ({ userId, projectId, run, row }) => execScript(userId, projectId, run, row),
+  review_script: ({ userId, projectId, run, row }) => execReviewScript(userId, projectId, run, row),
+  revise_script: ({ userId, projectId, run }) => execReviseScript(userId, projectId, run),
+  extract_characters: ({ userId, projectId, run, row }) =>
+    execCharacters(userId, projectId, run, row),
+  review_characters: ({ userId, projectId, run, row, action }) =>
+    action.kind === "review_characters"
+      ? execReviewCharacters(userId, projectId, run, row, action.characterIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  redo_character: ({ userId, projectId, run, row, action }) =>
+    action.kind === "redo_character"
+      ? execCharacterRedo(userId, projectId, run, row, action)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  render_character_refs: ({ userId, projectId, run, row }) =>
+    execCharacterRefs(userId, projectId, run, row),
+  render_character_three_views: ({ userId, projectId, run, row }) =>
+    execCharacterThreeViews(userId, projectId, run, row),
+  plan_storyboard: ({ userId, projectId, run, row }) => execStoryboard(userId, projectId, run, row),
+  review_storyboard: ({ userId, projectId, run, view, action }) =>
+    action.kind === "review_storyboard"
+      ? execReviewStoryboard(userId, projectId, run, view, action.shotIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  render_images: ({ userId, projectId, run, row, action, view }) =>
+    execImages(userId, projectId, run, row, {
+      ...(action.kind === "render_images" && action.imageTier !== undefined
+        ? { imageTier: action.imageTier }
+        : {}),
+      view,
+      shotIds: action.kind === "render_images" ? action.shotIds : [],
+      onProgress: async (done, total) => {
+        await saveRun(userId, projectId, {
+          ...run,
+          currentStep: {
+            kind: action.kind,
+            label: actionLabel(action),
+            startedAt: run.currentStep?.startedAt ?? nowIso(),
+            progress: { done, total, unit: "镜" },
+            detail: `第 ${done}/${total} 镜`,
+          },
+        });
+      },
+    }),
+  review_shots: ({ userId, projectId, run, view, action }) =>
+    action.kind === "review_shots"
+      ? execReviewShots(userId, projectId, run, view, action.shotIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  render_videos: ({ userId, projectId, run, view, action }) =>
+    action.kind === "render_videos"
+      ? execVideos(userId, projectId, run, view, action.shotIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  review_videos: ({ userId, projectId, run, view, action }) =>
+    action.kind === "review_videos"
+      ? execReviewVideos(userId, projectId, run, view, action.shotIds)
+      : Promise.resolve({ ok: false, error: "动作类型不匹配" }),
+  render_film: ({ userId, projectId, run }) => execFilm(userId, projectId, run),
+};
+
+async function dispatchAction(ctx: ActionContext): Promise<ExecResult> {
+  const executor = ACTION_EXECUTORS[ctx.action.kind];
+  if (!executor) {
+    throw new Error(`未知的执行动作：${String(ctx.action.kind)}`);
   }
+  return executor(ctx);
 }
 
 function applyActionResult(run: ProductionRun, action: RunAction, res: ExecResult): ProductionRun {
@@ -338,7 +296,13 @@ async function gateAfterAction(
   action: RunAction,
 ): Promise<void> {
   const stage = gateStageFor(action) ?? run.stage;
-  if (run.approvalMode !== "auto") {
+  /* 视频质检 / 出图前文本评审是进入人工停点前的内部收口动作：不单独要一次空 approve，
+   * 下一拍由规划器按评审结果给出下一动作或明确停点。 */
+  if (
+    run.approvalMode !== "auto" &&
+    action.kind !== "review_videos" &&
+    action.kind !== "review_storyboard"
+  ) {
     await saveRun(userId, projectId, {
       ...run,
       stage,
@@ -379,7 +343,7 @@ export async function runEngineTick(
     return "stop";
   }
   const current = await saveActionStarted(userId, projectId, run, action);
-  const res = await dispatchAction(userId, projectId, current, row, { action, view });
+  const res = await dispatchAction({ action, projectId, row, run: current, userId, view });
   let next = applyActionResult(current, action, res);
   next = await syncRunSpend(projectId, next, {
     /* skipLog 步（视频生成中 / 就绪快照）不计付费动作：起片那一拍已经计过一次，

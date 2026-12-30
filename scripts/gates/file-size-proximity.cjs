@@ -38,7 +38,7 @@ function nearLimitFiles(entries, { warnAt, hardAt }) {
  * 渲染提醒读数（**纯函数**：回行数组，打不打、打到哪个流由调用方决定）。
  *
  * @param {{tag: string, near: Array<[string, number]>, warnAt: number, hardAt: number,
- *          scopeNote?: string}} input
+ *          scopeNote?: string | undefined}} input
  *   `scopeNote` 说明这份清单覆盖了谁（如「本次暂存触碰的文件」），缺席按全量口径念。
  * @returns {string[]} 空清单回 `[]`（一个字都不打 —— 安静是这项读数的常态）
  */

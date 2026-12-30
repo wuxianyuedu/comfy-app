@@ -74,7 +74,7 @@ describe("POST /api/film/bgm", () => {
     const res = await POST(reqWith(audioForm("主题曲.mp3", "audio/mpeg")));
     expect(res.status).toBe(200);
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || typeof raw.name !== "string") {
+    if (!isRecord(raw) || typeof raw["name"] !== "string") {
       throw new Error("响应体缺少 name");
     }
     const { name } = raw;
@@ -122,13 +122,13 @@ describe("GET /api/film/bgm", () => {
     const res = await GET();
     expect(res.status).toBe(200);
     const body: unknown = await res.json();
-    if (!isRecord(body) || !Array.isArray(body.tracks)) {
+    if (!isRecord(body) || !Array.isArray(body["tracks"])) {
       throw new Error("响应体缺少 tracks");
     }
-    const refs = body.tracks.map((item) => (isRecord(item) ? item.ref : null));
+    const refs = body["tracks"].map((item) => (isRecord(item) ? item["ref"] : null));
     expect(refs).toContain("preset:dusk");
     expect(refs).toContain("preset:night");
-    expect(body.tracks[0]).toMatchObject({ source: "preset", loop: true, loopStartSec: 0 });
+    expect(body["tracks"][0]).toMatchObject({ source: "preset", loop: true, loopStartSec: 0 });
   });
 
   it("无会话 → 401", async () => {

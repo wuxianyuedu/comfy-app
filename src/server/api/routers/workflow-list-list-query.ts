@@ -40,7 +40,7 @@ export type WorkflowListInput =
 
 type LocalRoots = ReturnType<typeof getLocalWorkflowRoots>;
 type WorkflowTemplateList = Awaited<ReturnType<typeof WorkflowTemplateRepositoryType.listForUser>>;
-export type RootedRow = WorkflowListRow & { sourceRoot: string | undefined };
+export type RootedRow = Omit<WorkflowListRow, "sourceRoot"> & { sourceRoot: string | undefined };
 
 function enabledWhereConditions(input: WorkflowListInput): Array<SQL> {
   if (input?.includeDisabled === true) {
@@ -158,6 +158,7 @@ export function enrichWorkflowRows({
       taskType: row.taskType,
       modes: parseModesJson(row.modes),
       defaultMode: row.defaultMode ?? null,
+      promptDialect: row.promptDialect ?? null,
       createdAt: row.createdAt,
       /* 走权威读边界：这一列的形状有唯一出处（`WorkflowParamMap`），
        * 路由只负责把它收窄，不在出口再抄一份声明（相关记录）。 */

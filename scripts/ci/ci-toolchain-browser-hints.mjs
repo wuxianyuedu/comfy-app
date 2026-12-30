@@ -53,7 +53,7 @@ export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 30_000;
  * 动作**分岔：做过的点名为「已经做过了」，只剩没做过的那些才给出去。
  *
  * @param {string} out `playwright install` 的输出
- * @param {{timeoutMs?: number | null, host?: string | null}} [facts]
+ * @param {{timeoutMs?: number | null | undefined, host?: string | null | undefined}} [facts]
  *   见 {@link playwrightInstallHintFacts}。`timeoutMs` 是 `PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`
  *   解析出的**生效值**（`null` = 它没生效 / 解析不出，**不是**「等于缺省」），
  *   `host` 是配着的 `PLAYWRIGHT_DOWNLOAD_HOST`（`null` / 缺席 = 没配）。
@@ -69,7 +69,7 @@ export function playwrightInstallHints(out, facts = {}) {
   const host = stringOrNull(facts.host);
   const urls = [
     ...new Set(
-      [...text.matchAll(/Request to (?<url>\S+?) timed out/g)].map((m) => m.groups?.url ?? ""),
+      [...text.matchAll(/Request to (?<url>\S+?) timed out/g)].map((m) => m.groups?.["url"] ?? ""),
     ),
   ];
   /* `Downloading … from <url>` 里给的是**真资源 URL**（根 + `builds/cft/<版本>/<档>/<包>`），
@@ -78,7 +78,7 @@ export function playwrightInstallHints(out, facts = {}) {
   const triedRoots = [
     ...new Set(
       [...text.matchAll(/Downloading (?:[^\n]+?) from (?<root>\S+)/g)]
-        .map((m) => downloadRootOf(m.groups?.root ?? ""))
+        .map((m) => downloadRootOf(m.groups?.["root"] ?? ""))
         .filter((h) => typeof h === "string"),
     ),
   ];
@@ -206,11 +206,11 @@ function hintActions({ sameFamily, configuredRootFailed, host, triedRoots, timeo
  * @returns {{timeoutMs: number | null, host: string | undefined}}
  */
 export function playwrightInstallHintFacts(env = {}) {
-  const raw = env.PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT;
+  const raw = env["PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT"];
   const parsed = Number(raw ?? "");
   return {
     timeoutMs: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
-    host: env.PLAYWRIGHT_DOWNLOAD_HOST,
+    host: env["PLAYWRIGHT_DOWNLOAD_HOST"],
   };
 }
 
@@ -229,7 +229,7 @@ function observedTimeoutMs(text) {
   if (!m) {
     return null;
   }
-  const n = Number(m.groups?.ms);
+  const n = Number(m.groups?.["ms"]);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -286,7 +286,7 @@ function stringOrNull(value) {
  * @returns {Array<string | undefined>}
  */
 export function playwrightHostsToTry(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
+  const configured = env["PLAYWRIGHT_DOWNLOAD_HOST"];
   return configured ? [configured] : [undefined];
 }
 
@@ -329,6 +329,6 @@ export function playwrightHostsToTry(env) {
  * @returns {Array<string | undefined>}
  */
 export function playwrightDownloadRoots(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
+  const configured = env["PLAYWRIGHT_DOWNLOAD_HOST"];
   return configured ? [configured] : [undefined];
 }

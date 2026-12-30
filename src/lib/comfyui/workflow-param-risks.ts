@@ -7,7 +7,6 @@
  * 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
  */
 import { isRecord } from "~/lib/is-record";
-
 /** 超过这个 token 预算就提示（当前默认 8192 属于「高预算」那一档）。 */
 const HIGH_TOKEN_BUDGET = 4096;
 
@@ -18,19 +17,19 @@ function isTruthy(value: unknown): boolean {
 
 function widgetValuesOf(node: Record<string, unknown>): Map<string, unknown> {
   const out = new Map<string, unknown>();
-  const inputs = Array.isArray(node.inputs) ? node.inputs : [];
-  const values = Array.isArray(node.widgets_values) ? node.widgets_values : [];
+  const inputs = Array.isArray(node["inputs"]) ? node["inputs"] : [];
+  const values = Array.isArray(node["widgets_values"]) ? node["widgets_values"] : [];
   let index = 0;
   for (const input of inputs) {
     if (!isRecord(input) || !("widget" in input)) {
       continue;
     }
-    const widget = input.widget;
+    const widget = input["widget"];
     const name =
-      isRecord(widget) && typeof widget.name === "string"
-        ? widget.name
-        : typeof input.name === "string"
-          ? input.name
+      isRecord(widget) && typeof widget["name"] === "string"
+        ? widget["name"]
+        : typeof input["name"] === "string"
+          ? input["name"]
           : "";
     if (name !== "") {
       out.set(name, values[index]);
@@ -47,15 +46,15 @@ function allNodes(graph: unknown): Array<Record<string, unknown>> {
     if (depth > 6 || !isRecord(value)) {
       return;
     }
-    if (Array.isArray(value.nodes)) {
-      for (const node of value.nodes) {
+    if (Array.isArray(value["nodes"])) {
+      for (const node of value["nodes"]) {
         if (isRecord(node)) {
           nodes.push(node);
         }
       }
     }
-    if (isRecord(value.definitions) && Array.isArray(value.definitions.subgraphs)) {
-      for (const subgraph of value.definitions.subgraphs) {
+    if (isRecord(value["definitions"]) && Array.isArray(value["definitions"]["subgraphs"])) {
+      for (const subgraph of value["definitions"]["subgraphs"]) {
         visit(subgraph, depth + 1);
       }
     }
@@ -71,12 +70,13 @@ function allNodes(graph: unknown): Array<Record<string, unknown>> {
 export function pinnedParamRisks(raw: unknown): Array<string> {
   const risks: Array<string> = [];
   for (const node of allNodes(raw)) {
-    const type = node.type;
+    const type = node["type"];
     if (type !== "TextGenerateV2") {
       continue;
     }
     const widgets = widgetValuesOf(node);
-    const id = typeof node.id === "string" || typeof node.id === "number" ? String(node.id) : "?";
+    const id =
+      typeof node["id"] === "string" || typeof node["id"] === "number" ? String(node["id"]) : "?";
     if (isTruthy(widgets.get("thinking"))) {
       risks.push(`节点 ${id} 的 caption 扩写开启了 thinking（单条出图可达 5~11 分钟且极易超时）`);
     }

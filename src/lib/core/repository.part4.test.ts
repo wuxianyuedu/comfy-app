@@ -62,10 +62,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }

@@ -11,20 +11,32 @@ import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { taskRepository } from "~/lib/core/repository-task";
-import { errorText } from "~/lib/error-message";
+import { rootErrorMessage } from "~/lib/error-message";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { planCharacterImage, planShotImage } from "~/lib/workshop/shot-media-plan";
+import { resolvePromptDialect, type PromptDialectResolution } from "~/lib/workshop/prompt-dialect";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { Shot } from "~/lib/workshop/types";
-import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { readProductionRunRow } from "~/server/workshop/production-bridge";
 import * as workshopRepo from "~/server/workshop/repository";
 import { writeBackImageToSession } from "~/server/api/workshop-media-executor-review";
 import { patchShotClipState } from "./shot-media-status.server";
+import {
+  applyVideoShotOverrides,
+  existingShotVideoResult,
+  startShotFilm,
+  videoSubmitPreconditionError,
+} from "./shot-media-video.server";
+import {
+  dialectReportOf,
+  workflowDialectInput,
+  type WorkflowDialectInput,
+} from "./workflow-dialect.server";
 import type {
   RenderShotImageInput,
   RenderShotImageResult,
@@ -33,7 +45,11 @@ import type {
   SubmitTaskResult,
 } from "~/server/mcp/media-executor";
 
-export { cancelMediaTask, getShotVideoStatus } from "./shot-media-status.server";
+export {
+  cancelMediaTask,
+  findFilmTaskStatus,
+  getShotVideoStatus,
+} from "./shot-media-status.server";
 
 export type MediaOwner = { projectId: string; userId: string };
 
@@ -108,44 +124,36 @@ function findImageTarget(
 }
 
 type ImagePlan = {
+  identityReferenceCount: number;
   loras: ReturnType<typeof planShotImage>["loras"];
   negative?: string;
   prompt: string;
+  promptDialect: PromptDialectResolution;
   referenceImages: Array<string>;
   seed: number;
   size?: SizeSpec;
   warnings: Array<string>;
 };
 
-function imagePlanFor(
-  state: SessionState,
-  input: RenderShotImageInput,
-  shot: Shot | undefined,
-  character: SessionState["characters"][number] | undefined,
-  meta: Pick<SessionState["meta"], "negativeExtra" | "visualBible">,
-): ImagePlan {
+// oxfmt-ignore
+function imagePlanFor(args: { character: SessionState["characters"][number] | undefined; dialectInput: WorkflowDialectInput; input: RenderShotImageInput; shot: Shot | undefined; state: SessionState }): ImagePlan {
+  const { state, input, shot, character, dialectInput } = args;
+  const meta = state.meta;
+  const declared = input.promptDialect ?? dialectInput.declared ?? undefined;
+  const scene = shot ? (Array.isArray(state.scenes) ? state.scenes : []).find((item) => item.id === shot.sceneId) : undefined;
   if (shot) {
     return planShotImage(shot, state.characters, meta, {
-      ...(input.negative === undefined ? {} : { negative: input.negative }),
-      ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-      ...(input.referenceImages === undefined ? {} : { referenceImages: input.referenceImages }),
-      ...(input.referenceRoles === undefined ? {} : { referenceRoles: input.referenceRoles }),
-      ...(input.seed === undefined ? {} : { seed: input.seed }),
-      ...(input.size === undefined ? {} : { size: input.size }),
+      dialectContext: dialectInput.ctx,
+      ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, referenceImages: input.referenceImages, referenceRoles: input.referenceRoles, seed: input.seed, size: input.size, scene }),
     });
   }
-  if (!character) {
-    throw new Error("工坊生图需要有效的 shotId 或 characterId");
-  }
+  if (!character) { throw new Error("工坊生图需要有效的 shotId 或 characterId"); }
   const plan = planCharacterImage(character, meta, {
-    ...(input.negative === undefined ? {} : { negative: input.negative }),
-    ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
-    ...(input.seed === undefined ? {} : { seed: input.seed }),
-    ...(input.size === undefined ? {} : { size: input.size }),
+    dialectContext: dialectInput.ctx,
+    ...definedPropsOf({ negative: input.negative, prompt: input.prompt, promptDialect: declared, seed: input.seed, size: input.size }),
   });
-  return { ...plan, referenceImages: [], loras: [] };
+  return { ...plan, identityReferenceCount: 0, referenceImages: [], loras: [] };
 }
-
 /** 提交即回：建工作流任务行后后台等终态并回写镜头 / 角色产物。 */
 export async function submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult> {
   try {
@@ -161,7 +169,8 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
       return { status: "failed", error: "工坊生图需要有效的 shotId 或 characterId" };
     }
     const workflowId = await resolveImageWorkflowId(projectId, input.workflowId);
-    const plan = imagePlanFor(state, input, shot, character, state.meta);
+    const dialectInput = await workflowDialectInput(userId, workflowId);
+    const plan = imagePlanFor({ state, input, shot, character, dialectInput });
     const { taskId, warnings } = await createWorkflowRunTask({
       userId,
       workflowId,
@@ -172,14 +181,18 @@ export async function submitShotImage(input: RenderShotImageInput): Promise<Subm
         ...(plan.size === undefined ? {} : { size: plan.size }),
         seed: plan.seed,
         ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
-        ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+        // oxfmt-ignore
+        ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages, ...(plan.identityReferenceCount > 0 ? { identityReferenceCount: plan.identityReferenceCount } : {}) }),
       },
     });
     const allWarnings = [...plan.warnings, ...(warnings ?? [])];
     waitImageTaskAndWriteBack(taskId, input, plan.prompt, plan.seed);
-    return withWarnings({ status: "submitted", taskId, seed: plan.seed }, allWarnings);
+    return withWarnings(
+      { status: "submitted", taskId, seed: plan.seed, ...dialectReportOf(plan.promptDialect) },
+      allWarnings,
+    );
   } catch (error) {
-    return { status: "failed", error: errorText(error, "提交生图任务") };
+    return { status: "failed", error: `提交生图任务：${rootErrorMessage(error, "未知错误")}` };
   }
 }
 
@@ -190,21 +203,23 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
     workshopRepo.getSession(input.sessionId),
   ]);
   if (!state) {
-    return { status: "failed" };
+    return { status: "failed", error: `工坊会话不存在：${input.sessionId}` };
   }
   const { shot, character } = findImageTarget(state, input);
   if (!shot && !character) {
     throw new Error("工坊生图需要有效的 shotId 或 characterId");
   }
   const workflowId = await resolveImageWorkflowId(projectId, input.workflowId);
-  const plan = imagePlanFor(state, input, shot, character, state.meta);
+  const dialectInput = await workflowDialectInput(userId, workflowId);
+  const plan = imagePlanFor({ state, input, shot, character, dialectInput });
   const result = await synthesizeFirstFrame({
     userId,
     workflowId,
     prompt: plan.prompt,
     ...(plan.negative === undefined ? {} : { negative: plan.negative }),
     projectId,
-    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+    // oxfmt-ignore
+    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages, ...(plan.identityReferenceCount > 0 ? { identityReferenceCount: plan.identityReferenceCount } : {}) }),
     ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
     seed: plan.seed,
     ...(plan.size === undefined ? {} : { size: plan.size }),
@@ -218,7 +233,13 @@ export async function renderShotImage(input: RenderShotImageInput): Promise<Rend
   );
   const allWarnings = [...plan.warnings, ...(result.warnings ?? [])];
   return withWarnings(
-    { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed: plan.seed },
+    {
+      status: "succeeded",
+      imageUrl: result.imageUrl,
+      taskId: result.taskId,
+      seed: plan.seed,
+      ...dialectReportOf(plan.promptDialect),
+    },
     allWarnings,
   );
 }
@@ -242,8 +263,8 @@ export function waitImageTaskAndWriteBack(
           throw new Error(row.error ?? `生图任务失败（${row.status}）`);
         }
         const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
-        const first = asRecord(images.find((im) => asRecord(im)?.mediaType === "image"));
-        const url = typeof first?.localPath === "string" ? first.localPath : undefined;
+        const first = asRecord(images.find((im) => asRecord(im)?.["mediaType"] === "image"));
+        const url = typeof first?.["localPath"] === "string" ? first["localPath"] : undefined;
         if (url === undefined || url === "") {
           throw new Error("生图任务无图像输出");
         }
@@ -265,91 +286,97 @@ export function waitImageTaskAndWriteBack(
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
   })().catch((error: unknown) => {
-    logger.warn(`[mcp-media] 生图任务 ${taskId} 后续处理失败：${errorText(error, "等待出图")}`);
+    logger.warn(
+      `[mcp-media] 生图任务 ${taskId} 后续处理失败：等待出图：${rootErrorMessage(error, "未知错误")}`,
+    );
   });
 }
 
-function existingShotVideoResult(
-  shot: Shot | undefined,
-  force: boolean | undefined,
-): RenderShotVideoResult | undefined {
-  const clip = shot?.clipUrl ?? "";
-  if (clip === "" || force === true) {
-    return undefined;
-  }
-  if (clip.startsWith("film:")) {
-    return { status: "submitted", taskId: clip.slice("film:".length) };
-  }
-  return { status: "succeeded", videoUrl: clip };
+// oxfmt-ignore
+function videoParamsNote(input: RenderShotVideoInput): Record<string, string> | undefined {
+  const e = ([
+    ["channel", input.channel !== undefined, "成片管线执行器忽略 channel（由应用成片管线决定通道）"],
+    ["duration", input.duration !== undefined, "成片管线执行器未按逐镜 duration 覆写（时长由成片阶段统一）"],
+    ["seed", input.seed !== undefined, "成片管线执行器未透传 seed 到视频生成"],
+    ["size", input.size !== undefined, "成片管线执行器未透传逐镜画幅（画幅由成片阶段统一）"],
+    ["continuityFromShotId", input.continuityFromShotId !== undefined && input.continuityFromShotId !== "", "成片管线执行器未执行尾帧接力（continuityFromShotId 未生效）"],
+    ["useLipSync", input.useLipSync !== undefined, "成片管线执行器未按逐镜 useLipSync 覆写（沿用会话/镜头配置）"],
+  ] as const).filter(([, on]) => on).map(([k, , msg]) => [k, msg] as const);
+  return e.length > 0 ? Object.fromEntries(e) : undefined;
 }
-
-async function applyVideoShotOverrides(
-  sessionId: string,
-  state: SessionState | null,
-  shot: Shot | undefined,
-  input: RenderShotVideoInput,
-): Promise<void> {
-  if (!state || !shot) {
-    return;
-  }
-  if (input.prompt === undefined && input.negative === undefined) {
-    return;
-  }
-  const baseline = structuredClone(state);
-  if (input.prompt !== undefined) {
-    shot.prompt = input.prompt;
-  }
-  if (input.negative !== undefined) {
-    shot.negativePrompt = input.negative;
-  }
-  await workshopRepo.updateState(sessionId, state, baseline);
-}
-
-async function startShotFilm(
-  input: RenderShotVideoInput,
-  owner: MediaOwner,
-  state: SessionState | null,
-): Promise<{ filmId: string; warnings?: Array<string> }> {
-  const defaults = await resolveWorkflowDefaults(owner.projectId);
-  const meta = state?.meta;
-  const created = await createFilmFromProject({
-    userId: owner.userId,
-    projectId: owner.projectId,
-    shotIds: [input.shotId],
-    ...(input.frames === undefined ? {} : { framesPerShot: input.frames }),
-    ...(defaults.imageWorkflowId === "" ? {} : { imageWorkflowId: defaults.imageWorkflowId }),
-    ...(defaults.videoWorkflowId === "" ? {} : { videoWorkflowId: defaults.videoWorkflowId }),
-    ...(meta?.visualBible ? { visualBible: meta.visualBible } : {}),
-    ...(meta?.negativeExtra ? { negativeExtra: meta.negativeExtra } : {}),
-  });
-  const started = await startFilm(created.id, { skipCompose: true });
-  const result: { filmId: string; warnings?: Array<string> } = { filmId: created.id };
-  if (started?.warnings !== undefined) {
-    result.warnings = started.warnings;
-  }
-  return result;
-}
-
 /** 生视频走应用成片管线（建片 → 逐镜入队），镜头先记 `film:<id>` 供后续查询 / 取消。 */
 export async function submitShotVideo(
   input: RenderShotVideoInput,
   owner?: MediaOwner,
 ): Promise<RenderShotVideoResult> {
-  const resolvedOwner = owner ?? (await resolveMediaOwner(input.sessionId));
-  const state = await workshopRepo.getSession(input.sessionId);
-  const shot = state?.shots.find((item) => item.id === input.shotId);
-  if (state && !shot) {
-    throw new Error(`镜头不存在：${input.shotId}`);
+  let resolvedOwner: MediaOwner;
+  let state: SessionState | null;
+  try {
+    resolvedOwner = owner ?? (await resolveMediaOwner(input.sessionId));
+    state = await workshopRepo.getSession(input.sessionId);
+  } catch (error) {
+    return { status: "failed", error: rootErrorMessage(error, "未知错误") };
   }
+  if (!state) {
+    return { status: "failed", error: `工坊会话不存在：${input.sessionId}` };
+  }
+  const shot = state.shots.find((item) => item.id === input.shotId);
+  if (!shot) {
+    return { status: "failed", error: `镜头不存在：${input.shotId}` };
+  }
+  const defaults = await resolveWorkflowDefaults(resolvedOwner.projectId);
   const existing = existingShotVideoResult(shot, input.force);
+  if (existing === undefined) {
+    const preconditionError = await videoSubmitPreconditionError({
+      defaults,
+      shot,
+      state,
+      useFirstFrame: input.useFirstFrame,
+      userId: resolvedOwner.userId,
+    });
+    if (preconditionError !== null) {
+      return { status: "failed", error: preconditionError };
+    }
+  }
+  const videoWorkflow = defaults.videoWorkflowId
+    ? await workflowDialectInput(resolvedOwner.userId, defaults.videoWorkflowId)
+    : { ctx: { taskType: "I2V" }, declared: null };
+  const dialectResolution = resolvePromptDialect(
+    input.promptDialect ?? videoWorkflow.declared ?? undefined,
+    videoWorkflow.ctx,
+  );
   if (existing !== undefined) {
-    return existing;
+    return { ...existing, ...dialectReportOf(dialectResolution) };
   }
   await applyVideoShotOverrides(input.sessionId, state, shot, input);
-  const { filmId, warnings } = await startShotFilm(input, resolvedOwner, state);
+  const { filmId, started, warnings } = await startShotFilm(
+    input,
+    resolvedOwner,
+    state,
+    defaults,
+    dialectResolution.dialect,
+  );
+  if (!started) {
+    return {
+      status: "failed",
+      error:
+        `提交视频失败：成片管线未启动（影片 ${filmId} 当前状态不可生成）。` +
+        "请稍后用 workshop_poll_video(shotId) 查询，或传 force 重试；本次未返回 taskId。",
+    };
+  }
   await patchShotClipState(input.sessionId, input.shotId, {
     clipStatus: "running",
     clipUrl: `film:${filmId}`,
   });
-  return withWarnings({ status: "submitted", taskId: filmId }, warnings);
+  const paramsNote = videoParamsNote(input);
+  return withWarnings(
+    {
+      pollWith: "workshop_poll_video" as const,
+      status: "submitted",
+      taskId: filmId,
+      ...(paramsNote ? { paramsNote } : {}),
+      ...dialectReportOf(dialectResolution),
+    },
+    warnings,
+  );
 }

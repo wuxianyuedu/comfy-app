@@ -172,10 +172,10 @@ $Blocks = @(
   # 日志与 db.sqlite、回答运行期稳定性而非本次改动形态；三态退码 0/1/2。
   @{ Name = "executorHostStability"; Label = "Executor host stability attendance (runtime host boot + task closure per day)";
      Cmd = "node"; Args = @("scripts/gates/check-executor-host-stability.mjs"); Run = $false }
-  # 未使用依赖 / src 未引用文件 / 幽灵依赖（knip）只读盘点。与 quality-gate.mjs 的
+  # 未使用依赖 / src 未引用文件 / 幽灵依赖 / 未用导出与类型（knip）只读盘点。与 quality-gate.mjs 的
   # GATES.depsUnused 同批同步。Run=$false：全仓扫描、首阶段只出读数不判红，
-  # 不进每次提交；与 check-dead-exports 互补，不自动删除。
-  @{ Name = "depsUnused"; Label = "Unused dependencies / unreferenced files / unlisted imports (knip read-only)";
+  # 不进每次提交；与 check-dead-exports 互补，待存量清零后收编硬闸，不自动删除。
+  @{ Name = "depsUnused"; Label = "Unused dependencies / files / unlisted imports / exports / types (knip read-only)";
      Cmd = "pnpm"; Args = @("deps:unused"); Run = $false }
   # 全量 lint 的两侧复算（ISSUE #5550）。与 quality-gate.mjs 的 GATES.lintRecompute
   # 同批同步。Run=$false：本检出一遍全量 lint 约 17s、基线侧还要建快照再跑一遍 ——

@@ -31,25 +31,38 @@ export type StoryboardExportRow = {
 
 /** 从 `Shot` 归一成导出行；专业字段未给 → 该键整体缺省（不补空串假值）。 */
 export function storyboardExportRows(shots: ReadonlyArray<Shot>): Array<StoryboardExportRow> {
-  return shots.map((shot) => ({
-    actionBeat: shot.actionBeat,
-    cameraFocalLength: shot.cameraFocalLength,
-    characterIds: Array.isArray(shot.characterIds) ? shot.characterIds : [],
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    description: shot.description ?? "",
-    dialogueTiming: shot.dialogueTiming,
-    id: shot.id,
-    index: shotNumber(shot.index),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    negativePrompt: shot.negativePrompt ?? "",
-    notes: shot.notes,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    sceneHeading: shot.sceneHeading ?? "",
-    shotType: shot.shotType,
-    soundMood: shot.soundMood,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    prompt: shot.prompt ?? "",
-  }));
+  return shots.map((shot) => {
+    const row: StoryboardExportRow = {
+      characterIds: Array.isArray(shot.characterIds) ? shot.characterIds : [],
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      description: shot.description ?? "",
+      id: shot.id,
+      index: shotNumber(shot.index),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      negativePrompt: shot.negativePrompt ?? "",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      sceneHeading: shot.sceneHeading ?? "",
+      shotType: shot.shotType,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      prompt: shot.prompt ?? "",
+    };
+    if (shot.actionBeat !== undefined) {
+      row.actionBeat = shot.actionBeat;
+    }
+    if (shot.cameraFocalLength !== undefined) {
+      row.cameraFocalLength = shot.cameraFocalLength;
+    }
+    if (shot.dialogueTiming !== undefined) {
+      row.dialogueTiming = shot.dialogueTiming;
+    }
+    if (shot.notes !== undefined) {
+      row.notes = shot.notes;
+    }
+    if (shot.soundMood !== undefined) {
+      row.soundMood = shot.soundMood;
+    }
+    return row;
+  });
 }
 
 /** 人读分镜表 → CSV（header + 每镜一行；字段内逗号 / 换行按最小 quoting 转义）。 */

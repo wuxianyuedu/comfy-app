@@ -234,12 +234,6 @@ export const MODEL_CAPABILITY_LABELS: Record<ModelCapability, string> = {
   "max-tokens": "最大 Token",
 };
 
-/* ── 推理等级 ───────────────────────────────────────────────────── */
-
-/* SAFETY: 类型断言已复核 */
-export const REASONING_LEVELS = ["low", "medium", "high"] as const;
-export type ReasoningLevel = (typeof REASONING_LEVELS)[number];
-
 /**
  * 推理参数映射：把「推理等级」翻成上游请求体里的一格。
  *
@@ -260,9 +254,9 @@ export function parseReasoningParamMapping(raw: unknown): ReasoningParamMapping 
   if (!isRecord(raw)) {
     return null;
   }
-  const param = typeof raw.param === "string" ? raw.param.trim() : "";
+  const param = typeof raw["param"] === "string" ? raw["param"].trim() : "";
   const values: Record<string, string> = {};
-  const rawValues: unknown = raw.values;
+  const rawValues: unknown = raw["values"];
   if (isRecord(rawValues)) {
     for (const [level, value] of Object.entries(rawValues)) {
       if (typeof value === "string" && level.trim() !== "") {

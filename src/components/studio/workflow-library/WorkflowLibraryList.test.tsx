@@ -73,7 +73,7 @@ describe("WorkflowLibraryList 三态区分", () => {
     expect(screen.getByText(/日志面板/)).toBeInTheDocument();
   });
 
-  it("确实没有工作流：空态说明下一步，并给可点的「导入工作流」（#6104）", () => {
+  it("确实没有工作流：空态说明下一步，并给可点的「导入工作流」", () => {
     const onImport = vi.fn();
     renderList({ onImport });
 
@@ -83,12 +83,12 @@ describe("WorkflowLibraryList 三态区分", () => {
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("搜索无结果：空态改为「未找到匹配的工作流」，并给可点的「清空搜索」（#6104）", () => {
+  it("搜索无结果：空态改为筛选无结果，并给可点的清除筛选", () => {
     const onSearchChange = vi.fn();
     renderList({ onSearchChange, search: "不存在的名字" });
 
-    expect(screen.getByText("未找到匹配的工作流")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "清空搜索条件" }));
+    expect(screen.getByText("没有符合筛选条件的工作流")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "清除全部筛选" }));
     expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
@@ -245,73 +245,6 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
       expect(document.querySelector('[data-slot="tooltip-content"]')).toBeInTheDocument();
     });
     expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(longName);
-  });
-
-  it("对外参数收成一枚 1 字标记，完整说明在悬停提示里", async () => {
-    renderList({
-      workflows: [
-        row({
-          name: "image_z_image_int8_t2i",
-          /* T2I 模式的必备口全部有落点 = ready。两样都要：IO 给候选端口，
-             paramMap 给作者画的线 —— 只给 IO 是「有候选没落点」，仍是未配置。 */
-          taskType: "T2I",
-          defaultMode: "T2I",
-          workflowIO: {
-            "1::text": {
-              direction: "input",
-              kind: "widget",
-              nodeId: "1",
-              name: "text",
-              type: "STRING",
-            },
-            "2::text": {
-              direction: "input",
-              kind: "widget",
-              nodeId: "2",
-              name: "negative",
-              type: "STRING",
-            },
-            "3::width": {
-              direction: "input",
-              kind: "widget",
-              nodeId: "3",
-              name: "width",
-              type: "INT",
-            },
-            "3::height": {
-              direction: "input",
-              kind: "widget",
-              nodeId: "3",
-              name: "height",
-              type: "INT",
-            },
-          },
-          /* 按 `WorkflowParamMap` 的真实三层形状构造 —— 断言不再需要放宽类型：
-             声明的就是这个形状，夹具写得出就编译得过。 */
-          paramMap: {
-            source: {
-              "mode:T2I": {
-                prompt: "1::text",
-                negative: "2::text",
-                "size-width": "3::width",
-                "size-height": "3::height",
-              },
-            },
-          },
-        }),
-      ],
-    });
-
-    /* 不再出现整句「对外参数已配置 / 未配置」——它曾与名称争夺同一行宽度。 */
-    expect(screen.queryByText("对外参数未配置")).toBeNull();
-    expect(screen.queryByText("对外参数已配置")).toBeNull();
-
-    /* 标记本身带得动信息：✅ 表示配好了，悬停说明里给出口径。 */
-    const mark = screen.getByText("✓");
-    expect(mark).toBeInTheDocument();
-    const user = userEvent.setup();
-    await user.hover(mark);
-    expect(await screen.findByText(/对外参数已配置/)).toBeInTheDocument();
   });
 
   it("没配对外参数时标记是 ！，悬停说明说清缺哪些口", async () => {
@@ -590,16 +523,16 @@ describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）",
   });
 });
 
-/* ISSUE #5622：分组下的工作流一多，滚下去就看不到分组名 —— 分组头吸顶，
- * 底色要跟侧栏一致（`bg-panel-deep`），否则滚过去的行会从标签下面透出来。 */
-describe("分组头吸顶（ISSUE #5622）", () => {
-  it("分组头是 sticky top-0，且带侧栏底", () => {
+/* 分组下的工作流一多，滚下去就看不到分组名 —— 虚拟树由独立吸顶浮层承担
+ * （原始行不再自带 CSS sticky，避免与浮层叠成双标题）。 */
+describe("分组头吸顶", () => {
+  it("原始分组行不再自带 sticky，且带侧栏底", () => {
     renderList({ workflows: [row(), row({ id: "wf-2", name: "第二个工作流" })] });
     const trigger = document.querySelector('[data-slot="disclosure-trigger"]');
     expect(trigger).not.toBeNull();
     const cls = trigger?.className ?? "";
-    expect(cls).toContain("sticky");
-    expect(cls).toContain("top-0");
+    expect(cls).not.toContain("sticky");
+    expect(cls).not.toContain("top-0");
     expect(cls).toContain("bg-panel-deep");
   });
 

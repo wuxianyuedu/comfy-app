@@ -8,6 +8,7 @@
 import { useEffect } from "react";
 
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
+import type { CanvasNodePatch } from "./use-node-patch";
 import { beginStaleRun } from "~/lib/stale-run";
 import { vanillaApi } from "~/trpc/vanilla";
 
@@ -16,7 +17,7 @@ export function useTaskReconcile({
   status,
   taskId,
 }: {
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
   status: CanvasNodeData["status"];
   taskId: string;
 }) {
@@ -42,7 +43,6 @@ export function useTaskReconcile({
           guard.commit(() => {
             patch({
               status: "done",
-              error: undefined,
               progress: 100,
               ...(hasImages ? { resultImages: t.resultImages } : {}),
             });

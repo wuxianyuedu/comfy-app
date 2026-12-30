@@ -86,8 +86,8 @@ for (const entity of plan.entities) {
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.copy(scenePosition(entity));
-  mesh.userData.baseY = mesh.position.y;
-  mesh.userData.entityId = entity.id;
+  mesh.userData["baseY"] = mesh.position.y;
+  mesh.userData["entityId"] = entity.id;
   scene.add(mesh);
   meshes.set(entity.id, mesh);
 }
@@ -111,14 +111,14 @@ async function loadVrms(): Promise<void> {
   let index = 0;
   for (const c of chars) {
     const gltf = await loader.loadAsync(c.dataUrl);
-    const rawVrm: unknown = gltf.userData.vrm;
+    const rawVrm: unknown = gltf.userData["vrm"];
     const vrm = asVrm(rawVrm);
     const root = vrm?.scene ?? gltf.scene;
     root.position.set((index - (chars.length - 1) / 2) * 0.8, 0, 0);
     root.rotation.y = Math.PI;
-    root.userData.baseY = root.position.y;
-    root.userData.entityId = c.actorId;
-    root.userData.vrm = vrm;
+    root.userData["baseY"] = root.position.y;
+    root.userData["entityId"] = c.actorId;
+    root.userData["vrm"] = vrm;
     scene.add(root);
     meshes.set(c.actorId, root);
     index += 1;
@@ -145,14 +145,14 @@ window.renderFrame = async (frame: number): Promise<string> => {
   await ensureReady();
   const commands = plan.frames.filter((f) => f.frame === frame);
   for (const mesh of meshes.values()) {
-    const rawBase: unknown = mesh.userData.baseY;
-    const rawId: unknown = mesh.userData.entityId;
+    const rawBase: unknown = mesh.userData["baseY"];
+    const rawId: unknown = mesh.userData["entityId"];
     if (typeof rawBase !== "number" || typeof rawId !== "string") {
       continue;
     }
     const cmd = commands.find((c) => c.actorId === rawId);
     mesh.position.y = rawBase + (cmd === undefined ? 0 : cmd.pose.includes("下沉") ? -0.3 : 0.35);
-    const rawVrm: unknown = mesh.userData.vrm;
+    const rawVrm: unknown = mesh.userData["vrm"];
     const vrm = asVrm(rawVrm);
     if (vrm !== undefined) {
       vrm.update(1 / Math.max(1, plan.fps));

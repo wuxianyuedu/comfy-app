@@ -257,7 +257,7 @@ module.exports = {
       const setters = new Set();
       let m;
       while ((m = decl.exec(t2)) !== null) {
-        setters.add(m.groups?.setter ?? "");
+        setters.add(m.groups?.["setter"] ?? "");
       }
       let hits = 0;
       for (const setter of setters) {
@@ -320,7 +320,7 @@ module.exports = {
       let m;
       let hits = 0;
       while ((m = decl.exec(t2)) !== null) {
-        const name = m.groups?.name ?? "";
+        const name = m.groups?.["name"] ?? "";
         /* 只认「闸门语义」的名字 —— 镜像 ref / 计数 ref 不算。 */
         if (!/busy|pending|inflight|locked|running|checked/i.test(name)) {
           continue;

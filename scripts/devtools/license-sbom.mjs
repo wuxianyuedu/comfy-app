@@ -86,9 +86,9 @@ export function parseCargoLock(text) {
   /** @type {Array<{ name: string, version: string, source: string }>} */
   const rows = [];
   for (const block of text.split("[[package]]").slice(1)) {
-    const name = /^name\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.value;
-    const version = /^version\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.value;
-    const source = /^source\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.value ?? "";
+    const name = /^name\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.["value"];
+    const version = /^version\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.["value"];
+    const source = /^source\s*=\s*"(?<value>[^"]+)"/m.exec(block)?.groups?.["value"] ?? "";
     if (name === undefined || version === undefined) {
       continue;
     }
@@ -128,7 +128,7 @@ function withCachedCargoLicenses(rows, cargoHome) {
         }
         const match = /^license\s*=\s*"(?<value>[^"]+)"/m.exec(fs.readFileSync(manifest, "utf8"));
         if (match !== null) {
-          cache.set(crate.name, match.groups?.value ?? "unknown");
+          cache.set(crate.name, match.groups?.["value"] ?? "unknown");
         }
       }
     }
@@ -232,7 +232,7 @@ function collect() {
   const npmRows = flattenNpmLicenses(npmRaw);
   const cargoRows = withCachedCargoLicenses(
     parseCargoLock(fs.readFileSync(CARGO_LOCK, "utf8")),
-    process.env.CARGO_HOME ?? path.join(process.env.USERPROFILE ?? "~", ".cargo"),
+    process.env["CARGO_HOME"] ?? path.join(process.env["USERPROFILE"] ?? "~", ".cargo"),
   );
   return [...npmRows, ...cargoRows];
 }
@@ -301,7 +301,7 @@ export function runLicenseSbomCli(argv, io = {}) {
   /* 机器读只留 JSON（#6272）：不给 `--in` 时 `collect()` 会跑
    * `pnpm licenses list --json`，`>>>` 回显默认走 stdout。 */
   if (parsed.values.json === true) {
-    process.env.COMFYAPP_ECHO_COMMANDS = "0";
+    process.env["COMFYAPP_ECHO_COMMANDS"] = "0";
   }
 
   try {

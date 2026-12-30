@@ -252,7 +252,7 @@ function passthrough(argv) {
  * @returns {{enforce: boolean, reading: string}}
  */
 export function coverageGate(argv, env = process.env) {
-  const enforce = argv.includes("--enforce-coverage") || env.COMFY_COVERAGE_ENFORCE === "1";
+  const enforce = argv.includes("--enforce-coverage") || env["COMFY_COVERAGE_ENFORCE"] === "1";
   return {
     enforce,
     reading: enforce

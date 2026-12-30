@@ -147,7 +147,7 @@ export function prIidFromUrl(url) {
   if (!m) {
     return null;
   }
-  const n = Number(m.groups?.pr);
+  const n = Number(m.groups?.["pr"]);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
@@ -165,9 +165,9 @@ export function prIidFromUrl(url) {
  *   `why` 非空表示「这一跑不归本格管」的原因（不是失败）
  */
 export function resolveTarget({ env, list, sn, lane = null }) {
-  const fromEnv = String(env.CNB_PULL_REQUEST_IID ?? "").trim();
+  const fromEnv = String(env["CNB_PULL_REQUEST_IID"] ?? "").trim();
   const row = (Array.isArray(list) ? list : []).find((b) => String(b?.sn ?? "") === sn);
-  const event = String(row?.event ?? env.CNB_BUILD_EVENT ?? "");
+  const event = String(row?.event ?? env["CNB_BUILD_EVENT"] ?? "");
   const eventUrl = String(row?.eventUrl ?? "");
   const prIid = /^\d+$/.test(fromEnv) ? Number(fromEnv) : prIidFromUrl(eventUrl);
   /* `--lane` 是「这一档的立案口就是我」的显式声明（ISSUE #2550）：给了它，非
@@ -391,7 +391,7 @@ export function main(io = {}) {
   /** @type {Array<{sn:string,json:any}>} */
   let details = [];
   /** @type {string} */
-  let sn = String(env.CNB_BUILD_ID ?? "").trim();
+  let sn = String(env["CNB_BUILD_ID"] ?? "").trim();
 
   if (offline) {
     if (!from || !fs.existsSync(from)) {

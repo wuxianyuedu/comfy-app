@@ -126,8 +126,8 @@ describe("workshop-compose：分辨率口径", () => {
 describe("workshop-compose：应用成片管线", () => {
   beforeAll(async () => {
     generatedDir = await fs.mkdtemp(path.join(os.tmpdir(), "workshop-compose-"));
-    previousGeneratedRoot = process.env.COMFYAPP_GENERATED_ROOT;
-    process.env.COMFYAPP_GENERATED_ROOT = generatedDir;
+    previousGeneratedRoot = process.env["COMFYAPP_GENERATED_ROOT"];
+    process.env["COMFYAPP_GENERATED_ROOT"] = generatedDir;
     await fs.mkdir(path.join(generatedDir, "clips"), { recursive: true });
     await fs.writeFile(path.join(generatedDir, "clips", "s1.mp4"), "clip-1");
     await fs.writeFile(path.join(generatedDir, "clips", "s2.mp4"), "clip-2");
@@ -135,9 +135,9 @@ describe("workshop-compose：应用成片管线", () => {
 
   afterAll(async () => {
     if (previousGeneratedRoot === undefined) {
-      delete process.env.COMFYAPP_GENERATED_ROOT;
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
     } else {
-      process.env.COMFYAPP_GENERATED_ROOT = previousGeneratedRoot;
+      process.env["COMFYAPP_GENERATED_ROOT"] = previousGeneratedRoot;
     }
     await fs.rm(generatedDir, { force: true, recursive: true });
   });

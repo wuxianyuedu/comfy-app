@@ -235,6 +235,6 @@ function formatPrefix(runId, tag) {
  * @param {string | null} [runId]
  * @returns {string}
  */
-export function linePrefix(tag, runId = process.env.COMFYAPP_RUN_ID ?? null) {
+export function linePrefix(tag, runId = process.env["COMFYAPP_RUN_ID"] ?? null) {
   return formatPrefix(runId, tag);
 }

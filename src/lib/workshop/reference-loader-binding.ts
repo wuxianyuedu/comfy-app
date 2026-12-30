@@ -8,20 +8,15 @@
 // `reference-loader-plan.ts` 的 mountImagePortsForNodes）。
 //
 // 纯函数、无 React、无 IO；视图（绑定编辑）与工坊载荷构造（装载计划）共用。
-
 import { isPlainRecord } from "~/lib/is-record";
 import { MODE_KEY_PREFIX } from "~/lib/workflow/workflow-param-mapping";
-
 import type { ReferenceLoaderPreset } from "./reference-loader-preset";
-
 /** 一个槽位的装载绑定。 */
 export type ReferenceLoaderBinding = {
   /** 装载预设 id；缺省 / 预设已删 = 裸 LoadImage 直连（#4355 行为）。 */
-  presetId?: string;
+  presetId?: string | undefined;
 };
-
 export type ReferenceLoaderBindingTable = Record<string, ReferenceLoaderBinding>;
-
 /** 某一模式下生效的装载绑定表（`{ <槽位id>: 绑定 }`）；没有配置 → 空对象。
  *  畸形数据按「没配」处理，不把脏形状带给执行期。 */
 export function referenceLoaderBindingsForMode(
@@ -31,7 +26,7 @@ export function referenceLoaderBindingsForMode(
   if (!isPlainRecord(paramMap) || mode === null || mode === undefined || mode === "") {
     return {};
   }
-  const namespace = paramMap.referenceLoaders;
+  const namespace = paramMap["referenceLoaders"];
   if (!isPlainRecord(namespace)) {
     return {};
   }
@@ -45,13 +40,12 @@ export function referenceLoaderBindingsForMode(
       continue;
     }
     /* 存量数据里可能残留已移除的追加端口键（#4547），读端按「没配」忽略。 */
-    if (typeof value.presetId === "string" && value.presetId !== "") {
-      out[slotId] = { presetId: value.presetId };
+    if (typeof value["presetId"] === "string" && value["presetId"] !== "") {
+      out[slotId] = { presetId: value["presetId"] };
     }
   }
   return out;
 }
-
 /** 把某个槽位的绑定写回 paramMap（不可变返回；`binding: null` = 删除该槽位的绑定）。
  *
  *  只增改 `referenceLoaders` 命名空间，`source` / `output` 与其余键原样保留；
@@ -65,7 +59,7 @@ export function withReferenceLoaderBinding(args: {
 }): Record<string, unknown> {
   const { paramMap, mode, slotId, binding } = args;
   const base = isPlainRecord(paramMap) ? { ...paramMap } : {};
-  const namespace = isPlainRecord(base.referenceLoaders) ? { ...base.referenceLoaders } : {};
+  const namespace = isPlainRecord(base["referenceLoaders"]) ? { ...base["referenceLoaders"] } : {};
   const modeKey = `${MODE_KEY_PREFIX}${mode}`;
   const byMode = isPlainRecord(namespace[modeKey]) ? { ...namespace[modeKey] } : {};
   if (binding === null) {
@@ -83,9 +77,9 @@ export function withReferenceLoaderBinding(args: {
     Reflect.deleteProperty(namespace, modeKey);
   }
   if (Object.keys(namespace).length > 0) {
-    base.referenceLoaders = namespace;
+    base["referenceLoaders"] = namespace;
   } else {
-    delete base.referenceLoaders;
+    delete base["referenceLoaders"];
   }
   return base;
 }
@@ -103,11 +97,11 @@ export function referenceLoaderMax(paramMap: unknown): number | null {
   if (!isPlainRecord(paramMap)) {
     return null;
   }
-  const namespace = paramMap.referenceLoaders;
+  const namespace = paramMap["referenceLoaders"];
   if (!isPlainRecord(namespace)) {
     return null;
   }
-  const value = namespace.maxReferences;
+  const value = namespace["maxReferences"];
   if (typeof value !== "number" || !Number.isInteger(value)) {
     return null;
   }
@@ -129,16 +123,16 @@ export function withReferenceLoaderMax(args: {
 }): Record<string, unknown> {
   const { max, paramMap } = args;
   const base = isPlainRecord(paramMap) ? { ...paramMap } : {};
-  const namespace = isPlainRecord(base.referenceLoaders) ? { ...base.referenceLoaders } : {};
+  const namespace = isPlainRecord(base["referenceLoaders"]) ? { ...base["referenceLoaders"] } : {};
   if (max !== null && Number.isInteger(max) && max >= 1 && max <= REFERENCE_LOADER_CAP_LIMIT) {
-    namespace.maxReferences = max;
+    namespace["maxReferences"] = max;
   } else {
-    delete namespace.maxReferences;
+    delete namespace["maxReferences"];
   }
   if (Object.keys(namespace).length > 0) {
-    base.referenceLoaders = namespace;
+    base["referenceLoaders"] = namespace;
   } else {
-    delete base.referenceLoaders;
+    delete base["referenceLoaders"];
   }
   return base;
 }
@@ -151,11 +145,11 @@ export function referenceLoaderMountNodes(paramMap: unknown): ReadonlyArray<stri
   if (!isPlainRecord(paramMap)) {
     return [];
   }
-  const namespace = paramMap.referenceLoaders;
+  const namespace = paramMap["referenceLoaders"];
   if (!isPlainRecord(namespace)) {
     return [];
   }
-  const value = namespace.mountNodeIds;
+  const value = namespace["mountNodeIds"];
   if (!Array.isArray(value)) {
     return [];
   }
@@ -178,7 +172,7 @@ export function withReferenceLoaderMountNodes(args: {
 }): Record<string, unknown> {
   const { nodeIds, paramMap } = args;
   const base = isPlainRecord(paramMap) ? { ...paramMap } : {};
-  const namespace = isPlainRecord(base.referenceLoaders) ? { ...base.referenceLoaders } : {};
+  const namespace = isPlainRecord(base["referenceLoaders"]) ? { ...base["referenceLoaders"] } : {};
   const clean: Array<string> = [];
   for (const id of nodeIds) {
     if (typeof id === "string" && id !== "" && !clean.includes(id)) {
@@ -186,14 +180,14 @@ export function withReferenceLoaderMountNodes(args: {
     }
   }
   if (clean.length > 0) {
-    namespace.mountNodeIds = clean;
+    namespace["mountNodeIds"] = clean;
   } else {
-    delete namespace.mountNodeIds;
+    delete namespace["mountNodeIds"];
   }
   if (Object.keys(namespace).length > 0) {
-    base.referenceLoaders = namespace;
+    base["referenceLoaders"] = namespace;
   } else {
-    delete base.referenceLoaders;
+    delete base["referenceLoaders"];
   }
   return base;
 }
@@ -237,22 +231,28 @@ export function resolveReferenceMountNodes(args: {
     return [];
   }
   const titles = new Map<string, string>();
-  if (isPlainRecord(rawJson) && Array.isArray(rawJson.nodes)) {
-    for (const node of rawJson.nodes) {
+  if (isPlainRecord(rawJson) && Array.isArray(rawJson["nodes"])) {
+    for (const node of rawJson["nodes"]) {
       if (!isPlainRecord(node)) {
         continue;
       }
       /* RAW 节点 id 是数字，容错处理其它形状；归不出给空串 = 跳过
        * （与 workflow-update-remap 的 nodeIdOf 同一口径）。 */
       const id =
-        typeof node.id === "string" ? node.id : typeof node.id === "number" ? String(node.id) : "";
+        typeof node["id"] === "string"
+          ? node["id"]
+          : typeof node["id"] === "number"
+            ? String(node["id"])
+            : "";
       if (id === "" || titles.has(id)) {
         continue;
       }
-      const type = typeof node.type === "string" && node.type !== "" ? node.type : "节点";
+      const type = typeof node["type"] === "string" && node["type"] !== "" ? node["type"] : "节点";
       titles.set(
         id,
-        typeof node.title === "string" && node.title !== "" ? node.title : `${type} #${id}`,
+        typeof node["title"] === "string" && node["title"] !== ""
+          ? node["title"]
+          : `${type} #${id}`,
       );
     }
   }

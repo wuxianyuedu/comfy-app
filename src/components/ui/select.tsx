@@ -115,7 +115,7 @@ const SelectContent = ({
     /* 定位层（portal 宿主）的额外 class。层级必须在**这一层**给：Popup 自己的
        层级只在 positioner 建立的 stacking context 内部生效，改它不解决被外层
        遮罩压住的问题（清单见 §16.2.5 与 ISSUE #262）。 */
-    positionerClassName?: string;
+    positionerClassName?: string | undefined;
   }) => {
   /* 浮层可用区域：视口减去应用级标题行（壳态）—— 见 `useOverlayBoundary`。 */
   const boundary = useOverlayBoundary();

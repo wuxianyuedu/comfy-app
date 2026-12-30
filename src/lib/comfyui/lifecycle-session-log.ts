@@ -11,7 +11,6 @@
  * （`lifecycle.ts` 被启动编排与 Next 两侧共用，见那边的 §18.4 说明）。
  */
 import fs from "node:fs";
-
 import { isRecord } from "~/lib/is-record";
 import { SERVICES_LOG_DIR } from "~/lib/log/log-paths";
 import {
@@ -20,7 +19,6 @@ import {
   type RuntimeLogWriter,
 } from "~/lib/log/runtime-log-pack.server";
 import { formatLocalStamp } from "~/lib/time-format";
-
 import { noteComfyExit } from "./liveness-signal";
 import {
   describeStaleSession,
@@ -52,20 +50,22 @@ function isComfySessionMark(v: unknown): v is ComfySessionMark {
   if (!isRecord(v)) {
     return false;
   }
-  if (typeof v.startedAt !== "string") {
+  if (typeof v["startedAt"] !== "string") {
     return false;
   }
-  if (!(v.pid === null || typeof v.pid === "number")) {
+  if (!(v["pid"] === null || typeof v["pid"] === "number")) {
     return false;
   }
-  if (!SESSION_MODES.some((mode) => v.mode === mode)) {
+  if (!SESSION_MODES.some((mode) => v["mode"] === mode)) {
     return false;
   }
-  const exited = v.exited;
+  const exited = v["exited"];
   if (exited === null) {
     return true;
   }
-  return isRecord(exited) && typeof exited.at === "string" && typeof exited.reason === "string";
+  return (
+    isRecord(exited) && typeof exited["at"] === "string" && typeof exited["reason"] === "string"
+  );
 }
 
 export function readSessionMark(): ComfySessionMark | null {

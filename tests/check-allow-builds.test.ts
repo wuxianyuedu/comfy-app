@@ -268,8 +268,8 @@ test("动了 pnpm-workspace.yaml（名单自己）也算命中依赖面", ({ rep
 function dGroupSteps(hookText: string): Array<{ cmd: string; label: string }> {
   const re = /^ {2}run "(?<label>[^"]+)" (?<cmd>.+)$/gm;
   return [...hookText.matchAll(re)].map((m) => ({
-    label: m.groups?.label ?? "",
-    cmd: m.groups?.cmd ?? "",
+    label: m.groups?.["label"] ?? "",
+    cmd: m.groups?.["cmd"] ?? "",
   }));
 }
 

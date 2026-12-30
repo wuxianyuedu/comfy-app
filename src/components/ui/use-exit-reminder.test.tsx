@@ -34,6 +34,6 @@ describe("ExitReminder", () => {
     if (!(host instanceof HTMLElement)) {
       throw new Error("ExitReminder 未渲染成 HTMLElement");
     }
-    expect(host.dataset.dirty !== undefined).toBe(true);
+    expect(host.dataset["dirty"] !== undefined).toBe(true);
   });
 });

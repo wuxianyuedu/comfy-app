@@ -5,6 +5,7 @@
 
 import { memo } from "react";
 
+import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { StatusBadge } from "~/components/ui/status-badge";
@@ -40,14 +41,36 @@ export const Field = ({ label, children }: { children: string; label: string }) 
 
 /** 展开后的输入参数表：两列网格，行来自 `queue-task-params` 的纯派生（长值已截断）。 */
 export const QueueParamTable = ({
+  detailError,
   detailLoading,
+  onRetry,
   paramRows,
 }: {
+  detailError?: string | null | undefined;
   detailLoading: boolean;
+  onRetry?: (() => void) | undefined;
   paramRows: Array<QueueTaskParamRow>;
 }) => {
   if (detailLoading) {
     return <p className="text-ink-fainter px-0.5 text-xs">正在读取任务详情…</p>;
+  }
+  if (detailError) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 px-0.5 text-xs">
+        <span className="text-danger-strong">{detailError}</span>
+        {onRetry ? (
+          <Button
+            className="h-auto px-0 underline underline-offset-2"
+            onClick={onRetry}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            重试
+          </Button>
+        ) : null}
+      </div>
+    );
   }
   if (paramRows.length === 0) {
     return <p className="text-ink-fainter px-0.5 text-xs">没有读到可展示的输入参数。</p>;
@@ -67,17 +90,17 @@ export const QueueParamTable = ({
 const EMPTY_PARAM_ROWS: Array<QueueTaskParamRow> = [];
 
 type QueueRowLineProps = {
-  etaText?: string;
+  etaText?: string | undefined;
   isBusy: (id: string) => boolean;
-  leading?: string;
+  leading?: string | undefined;
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
-  onMoveToPosition?: (row: QueueRow, position: number) => void;
+  onMoveToPosition?: ((row: QueueRow, position: number) => void) | undefined;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
-  onRetry?: (row: QueueRow) => void;
-  onSelect?: (id: string) => void;
+  onRetry?: ((row: QueueRow) => void) | undefined;
+  onSelect?: ((id: string) => void) | undefined;
   onToggleParams?: (id: string) => void;
   paramRows: Array<QueueTaskParamRow>;
   paramsExpanded: boolean;
@@ -94,9 +117,9 @@ const QueueRowLeading = ({
   row,
   selected,
 }: {
-  etaText?: string;
-  leading?: string;
-  onSelect?: (id: string) => void;
+  etaText?: string | undefined;
+  leading?: string | undefined;
+  onSelect?: ((id: string) => void) | undefined;
   row: QueueRow;
   selected: boolean;
 }) => {

@@ -56,7 +56,7 @@ export type TaskLogRow = {
   level: string;
   msg: string;
   seq: number;
-  src?: string;
+  src?: string | undefined;
   t: number;
 };
 

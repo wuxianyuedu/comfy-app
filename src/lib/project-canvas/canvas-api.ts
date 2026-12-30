@@ -7,7 +7,6 @@
  * 响应收窄与错误解析只此一份：服务端改错误信封时改这里即可，视图零感知。
  * 失败一律「抛出带中文文案的 Error」，由调用方（hook）决定提示形态。
  */
-
 import { waitForComfyReady } from "~/lib/comfy/comfy-readiness-client";
 import { lastSegments } from "~/lib/path-display";
 import { asRecord } from "~/lib/is-record";
@@ -46,15 +45,16 @@ async function postUpload(file: File): Promise<UploadAttempt> {
     d = undefined;
   }
   const obj = asRecord(d);
-  const name = typeof obj?.name === "string" ? obj.name : "";
+  const name = typeof obj?.["name"] === "string" ? obj["name"] : "";
   if (name) {
     return { ok: true, name };
   }
-  const errRaw = obj?.error;
+  const errRaw = obj?.["error"];
   /* ComfyUI 未运行时的 503（`hint: comfyui-unreachable`）是可重试的：服务端
    * 此时会顺手把实例拉起来，调用方等一会儿再传就能成功（ISSUE #345）。 */
   const retryable =
-    res.status === 503 || (typeof obj?.hint === "string" && obj.hint === "comfyui-unreachable");
+    res.status === 503 ||
+    (typeof obj?.["hint"] === "string" && obj["hint"] === "comfyui-unreachable");
   return {
     ok: false,
     retryable,
@@ -180,7 +180,7 @@ export type TaskFailure = {
   taskId: string;
   /** 结构化的 ComfyUI /prompt 校验错误（摊平后的 `node_errors`），
    *  好让界面渲染出精确到字段的列表，而不是去解析 `error` 里那句英文摘要。 */
-  validationErrors?: Array<ValidationError>;
+  validationErrors?: Array<ValidationError> | undefined;
 };
 
 /** 每次轮询回传的进度快照：百分比之外还带采样步数与开始时刻，
@@ -325,5 +325,5 @@ export async function pollTask(
 /* 成功分支的类型守卫 —— 让既有的 `if (result)` 调用点语义不变
  *（填充过的 TaskResult 依旧是真值），同时让失败分支有类型安全。 */
 export function isTaskSuccess(r: TaskResult | TaskFailure): r is TaskResult {
-  return typeof asRecord(r)?.localPath === "string";
+  return typeof asRecord(r)?.["localPath"] === "string";
 }

@@ -4,7 +4,7 @@
 // 从 useModeContractEditor 拆出：草稿 / 选中模式 / 历史快照 / 自动保存队列都在这里，
 // 输入口编辑动作在 `use-mode-contract-draft-inputs`，主 hook 只做接线。
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { effectiveModeContract } from "../mode-contract-config";
 import { modeContractSignature, type ModeContract } from "~/lib/workshop/model-mode-contract";
@@ -12,6 +12,25 @@ import { changeSummaryFor, useModeContractHistory } from "./use-mode-contract-hi
 import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import type { useModeContracts } from "./use-mode-contracts";
 
+function useDraftHistorySnapshot(
+  draft: ModeContract | null,
+  recordHistory: (before: ModeContract, after: ModeContract) => void,
+  suppressRecordRef: MutableRefObject<boolean>,
+): void {
+  const prevDraftRef = useRef<ModeContract | null>(null);
+  useEffect(() => {
+    if (suppressRecordRef.current) {
+      suppressRecordRef.current = false;
+      prevDraftRef.current = draft;
+      return;
+    }
+    const prev = prevDraftRef.current;
+    if (prev && draft && prev !== draft && prev.mode === draft.mode) {
+      recordHistory(prev, draft);
+    }
+    prevDraftRef.current = draft;
+  }, [draft, recordHistory, suppressRecordRef]);
+}
 export function useModeContractDraftState(registry: ReturnType<typeof useModeContracts>) {
   const [mode, setMode] = useState<string | null>(null);
   const [draft, setDraft] = useState<ModeContract | null>(null);
@@ -25,7 +44,8 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     setSavedKind("local");
   }, []);
   const queue = useModeContractSaveQueue(registry.save, registry.contracts, markSaved);
-  /* 稳定引用：去抖 / 切模式 / 卸载都经它们调最新版本，避开随注册表变化的身份。 */
+  /* 三个稳定引用：去抖 / 切模式 / 卸载都经它们调最新版本，不必把 registry /
+   * 队列身份排进依赖数组（身份随注册表刷新而变）。 */
   const enqueueRef = useRef(queue.enqueue);
   useEffect(() => {
     enqueueRef.current = queue.enqueue;
@@ -37,21 +57,8 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
 
   /* 历史快照：同模式草稿变化记「改之前」；整体换版走抑制位并同步清摘要。 */
   const history = useModeContractHistory();
-  const { record: recordHistory } = history;
-  const prevDraftRef = useRef<ModeContract | null>(null);
   const suppressRecordRef = useRef(false);
-  useEffect(() => {
-    if (suppressRecordRef.current) {
-      suppressRecordRef.current = false;
-      prevDraftRef.current = draft;
-      return;
-    }
-    const prev = prevDraftRef.current;
-    if (prev && draft && prev !== draft && prev.mode === draft.mode) {
-      recordHistory(prev, draft);
-    }
-    prevDraftRef.current = draft;
-  }, [draft, recordHistory]);
+  useDraftHistorySnapshot(draft, history.record, suppressRecordRef);
 
   /* 「整体换版」的唯一出口：换草稿 + 作废上一笔摘要。 */
   const restoreDraft = useCallback(
@@ -79,7 +86,6 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
       return false;
     }
     const effective = effectiveModeContract(mode, registry.contracts, registry.configured).contract;
-    /* 只比内容不比键序：服务端读回的字段顺序可能与草稿不同，按 key 序比会一直判脏。 */
     return modeContractSignature(draft) !== modeContractSignature(effective);
   }, [draft, mode, registry.contracts, registry.configured]);
 
@@ -103,7 +109,8 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
       if (next === mode) {
         return;
       }
-      /* 修改即自动保存：切走前把当前草稿入队，失败草稿由队列按模式留住。 */
+      /* 修改即自动保存：切走前把当前草稿入队，失败草稿由队列
+       * 按模式留住，doSelect 下次选中时还原。 */
       if (dirty && draft) {
         void enqueueRef.current(draft);
       }
@@ -112,16 +119,19 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     [dirty, draft, mode, doSelect],
   );
 
+  const clearFailedModes = queue.clearFailedModes;
   const resetToDefault = useCallback(async () => {
     if (!mode) {
       return;
     }
     const effective = await registry.resetToDefault(mode);
+    clearFailedModes([mode]);
     if (effective) {
-      /* 还原到默认之后草稿换了一版，上一笔摘要随之作废。 */
+      /* 还原到默认之后草稿已经不是摘要描述的那一版 —— 挂着「删除 1」等于在说一件
+       *  已经不成立的事。 */
       restoreDraft(effective);
     }
-  }, [mode, registry, restoreDraft]);
+  }, [clearFailedModes, mode, registry, restoreDraft]);
 
   /* 失败要有用户可见出口：错误由队列接住、按模式留住草稿。 */
   const save = useCallback(async () => {
@@ -176,8 +186,10 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     [],
   );
 
-  /* 只展示当前模式自己的保存失败：别的模式的失败不跟到这个模式的区块里。 */
+  /* 保存失败只归到失败的那个模式：当前模式正常时不能显示「自动保存失败」，
+   * 其它模式的失败另走独立提示 + 左栏持久标记。 */
   const currentFailure = mode ? queue.failedDrafts.get(mode) : undefined;
+  const failedModes = useMemo(() => [...queue.failedDrafts.keys()], [queue.failedDrafts]);
 
   return {
     mode,
@@ -186,6 +198,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     saved,
     savedKind,
     saveError: currentFailure?.error ?? null,
+    failedModes,
     selectMode,
     resetToDefault,
     save,
@@ -195,11 +208,14 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
     canRedo: history.canRedo(mode),
     lastChange: changeSummaryFor(history.lastEntry, draft),
     applyFromHistory,
+    restoreDraft,
+    clearFailedModes,
     /* 输入口编辑动作需要的是原始 setter（它只改草稿字段 + 复位 saved）。 */
     setDraftRaw: setDraft,
     setSavedRaw: setSaved,
-    /* 模式级整表操作（新增 / 删除）与草稿自动保存共用串行链。 */
+    /* 模式级整表操作与草稿自动保存共用串行链。 */
     enqueueRegistry: queue.enqueueRegistry,
+    enqueueRegistryResult: queue.enqueueRegistryResult,
     /* 对外 setDraft 会同时复位 saved / savedKind（整体换一版草稿）。 */
     setDraft: (next: ModeContract) => {
       setDraft(next);

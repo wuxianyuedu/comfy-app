@@ -6,9 +6,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import { main, makeLedgerDir, resolveChangedFiles } from "../scripts/ci/ci-affected-tests.mjs";
 
 /** 接住 `main` 的两条读数出口（夹具话术不进报告，见文件头）。 */
@@ -188,9 +186,9 @@ describe("ci-affected-tests — 主流程（不起真 vitest）", () => {
      * 被平台读成「固定结构用例 红」，而 `toContain("run-affected-tests.mjs")` 全绿。 */
     expect(path.basename(seen[0]!.script)).toBe("run-affected-tests.mjs");
     expect(existsSync(seen[0]!.script)).toBe(true);
-    expect(seen[0]!.env.COMFY_AFFECTED_CHANGED).toBe("src/a.ts\nsrc/b.ts");
+    expect(seen[0]!.env["COMFY_AFFECTED_CHANGED"]).toBe("src/a.ts\nsrc/b.ts");
     /* 并发按 ci-load 的唯一出处收敛（COMFY_CI_MAX_WORKERS=2 ⇒ 2），不在这里另写数。 */
-    expect(seen[0]!.env.COMFY_PRECOMMIT_MAX_WORKERS).toBe("2");
+    expect(seen[0]!.env["COMFY_PRECOMMIT_MAX_WORKERS"]).toBe("2");
   });
 
   it("改名那一路：旧路径也经 env 递进判决链（#2226）", () => {
@@ -207,7 +205,9 @@ describe("ci-affected-tests — 主流程（不起真 vitest）", () => {
       installed: true,
     });
     expect(code).toBe(0);
-    expect(seen[0]!.env.COMFY_AFFECTED_CHANGED).toBe("scripts/old-name.mjs\nscripts/new-name.mjs");
+    expect(seen[0]!.env["COMFY_AFFECTED_CHANGED"]).toBe(
+      "scripts/old-name.mjs\nscripts/new-name.mjs",
+    );
   });
 
   it("退出码原样透传（红就是红，不在入口里翻译）", () => {
@@ -358,8 +358,8 @@ describe("ci-affected-tests — 主流程（不起真 vitest）", () => {
     expect(code).toBe(0);
     expect(gitCalls).toBe(0);
     expect(seen).toHaveLength(1);
-    expect(seen[0]!.env.COMFY_AFFECTED_CHANGED).toBe("");
-    expect(seen[0]!.env.COMFY_AFFECTED_SEGMENT).toBe("fixed");
+    expect(seen[0]!.env["COMFY_AFFECTED_CHANGED"]).toBe("");
+    expect(seen[0]!.env["COMFY_AFFECTED_SEGMENT"]).toBe("fixed");
   });
 
   it("段开关认不出的值不在入口拦 —— 由 run-affected-tests 的解析器退 2（口径一处）", () => {
@@ -378,7 +378,7 @@ describe("ci-affected-tests — 主流程（不起真 vitest）", () => {
       installed: true,
     });
     expect(code).toBe(0);
-    expect(seen[0]!.env.COMFY_AFFECTED_SEGMENT).toBe("Fixed");
+    expect(seen[0]!.env["COMFY_AFFECTED_SEGMENT"]).toBe("Fixed");
   });
 });
 
@@ -504,7 +504,7 @@ describe("ci-affected-tests — 分文件读数目录（ISSUE #2074）", () => {
       writeOut: (t: string) => out.push(t),
       writeErr: (t: string) => err.push(t),
     });
-    expect(seen[0]!.env.LOGD).toBe(ledger);
+    expect(seen[0]!.env["LOGD"]).toBe(ledger);
     expect(out.join("")).toContain(ledger);
     expect(existsSync(ledger), "自己造的目录随这一跑清理").toBe(false);
     expect(err.join("")).toContain("分文件读数 2 份");
@@ -527,7 +527,7 @@ describe("ci-affected-tests — 分文件读数目录（ISSUE #2074）", () => {
         writeOut: () => undefined,
         writeErr: (t: string) => err.push(t),
       });
-      expect(seen[0]!.env.LOGD).toBe(ledger);
+      expect(seen[0]!.env["LOGD"]).toBe(ledger);
       expect(existsSync(ledger)).toBe(true);
       expect(err.join("")).toContain("分文件读数 1 份");
       expect(code).toBe(0);
@@ -549,7 +549,7 @@ describe("ci-affected-tests — 分文件读数目录（ISSUE #2074）", () => {
       writeErr: (t: string) => err.push(t),
     });
     /* 空串而不是「没有这个键」：进程环境里可能已经有一份旧 `LOGD`，继承过去就落错地方。 */
-    expect(seen[0]!.env.LOGD).toBe("");
+    expect(seen[0]!.env["LOGD"]).toBe("");
     expect(err.join("")).toContain("造不出分文件读数目录");
     expect(err.join("")).toContain("没有落点");
     expect(code).toBe(0);

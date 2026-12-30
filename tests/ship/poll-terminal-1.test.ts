@@ -51,7 +51,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
           state: "open",
         };
         if (!opts.omitMergeableState) {
-          data.mergeable_state = opts.mergeableState ?? "mergeable";
+          data["mergeable_state"] = opts.mergeableState ?? "mergeable";
         }
         return ok(JSON.stringify({ status: 200, data }));
       }

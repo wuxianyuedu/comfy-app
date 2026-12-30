@@ -81,8 +81,8 @@ const ALLOWED_SCRIPTS = new Set([
   // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用。
   // 它 import 的 app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "platform/agent-film.mjs",
-  // agent-film.mjs 的展示层，CLI 静态 import，同批放行。
   "platform/agent-film-lib.mjs",
+  "platform/schema-preflight-lib.mjs", // CLI 静态 import 的展示层与发起前 /api/schema 预检。
   // 「应用服务为什么结束」的落盘侧（ISSUE #1692），与 RUNTIME_SCRIPTS 同源。
   "app-service-exit.mjs",
   "devtools/env-preflight.mjs",
@@ -448,7 +448,7 @@ function checkDir(dir, label) {
   // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状。
   const strayScripts = files.filter((f) => {
     const m = /^scripts\/(?<name>.+)$/.exec(f);
-    const name = m?.groups?.name;
+    const name = m?.groups?.["name"];
     return name !== undefined && !ALLOWED_SCRIPTS.has(name);
   });
   // Next 自带运行时脚本**反向检查**：这里查的不是「不该有的」而是「必须有的」。
@@ -557,7 +557,6 @@ function checkDir(dir, label) {
    * 在「真文件」口径下它什么都不算，但它确实随包出去了。`src` 是例外——那格走
    * 「祖先放行、叶子逐文件判」，叶子在下一条里单独判。
    */
-  const allowedTop = allowedTopLevelFor(label);
   const topEntries = fs.readdirSync(dir, { withFileTypes: true }).map((e) => e.name);
   /* **只有真的是装配产物时才数顶层**（ISSUE #2629）：`src-tauri/static/` 由
    * `build-desktop.mjs` 装配，判据本仓里唯一能认出「装配过」的事实就是那一层有没有
@@ -571,7 +570,7 @@ function checkDir(dir, label) {
    * ⚠️ 这不是放宽：装配过的层（有 `server.js`）照旧逐个顶层条目判，白名单一个字没改。 */
   const assembled = label !== "static" || files.includes("server.js");
   const strayTop = assembled
-    ? topEntries.filter((name) => name !== "src" && !allowedTop.includes(name))
+    ? topEntries.filter((name) => name !== "src" && !allowedTopLevelFor(label).includes(name))
     : [];
   if (!assembled) {
     /* 这一句**不管目录里有没有东西都要打**：空目录时它曾是 `[static] ✓ 产物干净
@@ -595,7 +594,7 @@ function checkDir(dir, label) {
         .slice(0, 12)
         .join("\n  ")}${
         strayTop.length > 12 ? `\n  …（其余 ${strayTop.length - 12} 个省略）` : ""
-      }\n  允许的就这些：${allowedTop.join(" / ")}（外加逐文件放行的 src/）。` +
+      }\n  允许的就这些：${allowedTopLevelFor(label).join(" / ")}（外加逐文件放行的 src/）。` +
         `\n  新增一项必须**同批**改两处：剔除侧 \`standalone-private-inputs.mjs\` 与这里` +
         `（两份清单逐字同源，由 tests/dist-artifact-hygiene.test.ts 核对），并写清` +
         `「谁在运行期读它」——只补一处会得到「删掉了却仍判违规」或反过来。` +

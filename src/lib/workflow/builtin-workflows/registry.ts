@@ -9,6 +9,7 @@ import { isRecord } from "~/lib/is-record";
 import { parseWorkflowIOMap } from "../workflow-io-types";
 import { parseWorkflowParamMap } from "../workflow-param-map";
 import { parseModesJson } from "../workflow-types";
+import { parseWorkflowNoteTranslations } from "../workflow-note-translations";
 import firmware from "./minimax-h3-image-t2i.json";
 
 /** 一条内置工作流固件在仓储层的形状（字段与 workflowTemplate 行一一对应）。 */
@@ -21,6 +22,8 @@ export type BuiltinWorkflowSeed = {
   key: string;
   modes: Array<string>;
   name: string;
+  /** 说明页签译文（按原文 hash；随固件发布共享）。 */
+  noteTranslations: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -48,7 +51,7 @@ export function parseBuiltinWorkflow(value: unknown): BuiltinWorkflowSeed {
   ) {
     throw new Error("内置工作流固件缺少 id / key / name / taskType");
   }
-  const paramMap = parseWorkflowParamMap(value.paramMap);
+  const paramMap = parseWorkflowParamMap(value["paramMap"]);
   if (paramMap === null) {
     throw new Error(`内置工作流固件 ${key} 的 paramMap 不合法`);
   }
@@ -57,14 +60,15 @@ export function parseBuiltinWorkflow(value: unknown): BuiltinWorkflowSeed {
     key,
     name,
     taskType,
-    modes: parseModesJson(value.modes),
+    modes: parseModesJson(value["modes"]),
     defaultMode: typeof defaultMode === "string" ? defaultMode : null,
     rawJson,
     paramMap,
-    workflowIO: parseWorkflowIOMap(value.workflowIO),
+    workflowIO: parseWorkflowIOMap(value["workflowIO"]),
+    noteTranslations: parseWorkflowNoteTranslations(value["noteTranslations"]),
     positions: positions ?? null,
-    hasRaw: value.hasRaw === true,
-    timeoutMs: typeof value.timeoutMs === "number" ? value.timeoutMs : null,
+    hasRaw: value["hasRaw"] === true,
+    timeoutMs: typeof value["timeoutMs"] === "number" ? value["timeoutMs"] : null,
   };
 }
 
@@ -76,31 +80,31 @@ function captionThinkingValues(raw: unknown): Array<unknown> {
       return;
     }
     if (
-      node.type === "TextGenerateV2" &&
-      Array.isArray(node.inputs) &&
-      Array.isArray(node.widgets_values)
+      node["type"] === "TextGenerateV2" &&
+      Array.isArray(node["inputs"]) &&
+      Array.isArray(node["widgets_values"])
     ) {
       /* widgets_values 只按「带 widget 的输入」顺序排列，inputs 数组里还夹着
        * clip / image / audio 这些连线输入，不能直接用 inputs 的下标。 */
       let widgetIndex = -1;
-      for (const input of node.inputs) {
-        if (!isRecord(input) || !isRecord(input.widget)) {
+      for (const input of node["inputs"]) {
+        if (!isRecord(input) || !isRecord(input["widget"])) {
           continue;
         }
         widgetIndex++;
-        if (input.widget.name === "thinking") {
-          values.push(node.widgets_values[widgetIndex]);
+        if (input["widget"]["name"] === "thinking") {
+          values.push(node["widgets_values"][widgetIndex]);
           break;
         }
       }
     }
-    if (Array.isArray(node.nodes)) {
-      for (const child of node.nodes) {
+    if (Array.isArray(node["nodes"])) {
+      for (const child of node["nodes"]) {
         visit(child, depth + 1);
       }
     }
-    if (isRecord(node.definitions) && Array.isArray(node.definitions.subgraphs)) {
-      for (const subgraph of node.definitions.subgraphs) {
+    if (isRecord(node["definitions"]) && Array.isArray(node["definitions"]["subgraphs"])) {
+      for (const subgraph of node["definitions"]["subgraphs"]) {
         visit(subgraph, depth + 1);
       }
     }
@@ -118,10 +122,10 @@ export function validateBuiltinWorkflow(seed: BuiltinWorkflowSeed): Array<string
   if (seed.defaultMode !== null && !seed.modes.includes(seed.defaultMode)) {
     problems.push(`${seed.key}：defaultMode 不在 modes 里`);
   }
-  if (!isRecord(seed.rawJson) || !Array.isArray(seed.rawJson.nodes)) {
+  if (!isRecord(seed.rawJson) || !Array.isArray(seed.rawJson["nodes"])) {
     problems.push(`${seed.key}：rawJson 没有 nodes 数组`);
   }
-  if (!isRecord(seed.paramMap) || !isRecord(seed.paramMap.source)) {
+  if (!isRecord(seed.paramMap) || !isRecord(seed.paramMap["source"])) {
     problems.push(`${seed.key}：paramMap.source（对外参数连线）缺失`);
   }
   if (!isRecord(seed.workflowIO) || Object.keys(seed.workflowIO).length === 0) {
@@ -160,6 +164,7 @@ export type OfficializableWorkflowRow = {
   id: string;
   modes: string | Array<string>;
   name: string;
+  noteTranslations?: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -192,6 +197,7 @@ export function seedFromWorkflowRow(row: OfficializableWorkflowRow): BuiltinWork
     paramMap: parseWorkflowParamMap(row.paramMap) ?? {},
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     workflowIO: parseWorkflowIOMap(row.workflowIO) ?? {},
+    noteTranslations: parseWorkflowNoteTranslations(row.noteTranslations),
     positions: row.positions ?? null,
     hasRaw: row.hasRaw === true,
     timeoutMs: null,

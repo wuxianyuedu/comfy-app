@@ -178,7 +178,7 @@ export function addedLinesFromDiff(run, diffArgs) {
     }
     const hunk = /^@@ -\d+(?:,\d+)? \+(?<a>\d+)/.exec(raw);
     if (hunk !== null) {
-      cur = Number(hunk.groups?.a ?? 1);
+      cur = Number(hunk.groups?.["a"] ?? 1);
       continue;
     }
     if (rel === null || !raw.startsWith("+")) {

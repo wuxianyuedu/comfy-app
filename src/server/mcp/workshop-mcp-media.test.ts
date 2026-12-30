@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { normalizeProductionRun } from "~/lib/production/run-types";
+import type { RenderShotVideoResult, SubmitTaskResult } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(() => ({ taskId: "t1" })),
@@ -15,14 +16,20 @@ const orchestrator = vi.hoisted(() => ({
   pollVideo: vi.fn(() => ({ status: "done" })),
   composeFinal: vi.fn(() => ({ filmUrl: "/api/generated/f.mp4" })),
   getSession: vi.fn(() => ({
-    characters: [],
+    characters: [{ id: "c1" }],
     idea: "",
     meta: { logline: "", scriptMarkdown: "", title: "", tone: "", type: "" },
     projectId: "p1",
     scenes: [],
     shots: [
-      { id: "s1", imageUrl: "", status: "idle" },
-      { id: "s2", imageUrl: "http://img/s2.png", status: "stale" },
+      { characterIds: ["c1"], duration: 3, id: "s1", imageUrl: "", status: "idle" },
+      {
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s2",
+        imageUrl: "http://img/s2.png",
+        status: "stale",
+      },
     ],
     stage: "storyboard",
   })),
@@ -39,13 +46,13 @@ const SESSION = { sessionId: "sess_1" };
 
 /** MCP 的失败是结果信封（isError）而不是抛异常，取回文本便于断言。 */
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!isUnknownArray(content)) {
     return "";
   }
   return content
     .map((part) => {
-      const text = asRecord(part)?.text;
+      const text = asRecord(part)?.["text"];
       return typeof text === "string" ? text : "";
     })
     .join("\n");
@@ -69,8 +76,8 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
           taskId: "task-1",
         }),
       ),
-      renderShotVideo: vi.fn(() =>
-        Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
+      renderShotVideo: vi.fn((): Promise<RenderShotVideoResult> =>
+        Promise.resolve({ status: "submitted", taskId: "task-v1" }),
       ),
       startRun: vi.fn(() =>
         Promise.resolve({
@@ -81,7 +88,7 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
           wrote: true,
         }),
       ),
-      submitCompose: vi.fn(() =>
+      submitCompose: vi.fn((): Promise<SubmitTaskResult> =>
         Promise.resolve({ status: "submitted" as const, taskId: "compose:sess_1" }),
       ),
       compose: vi.fn(() =>
@@ -147,6 +154,23 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1" }),
     );
     expect(orchestrator.submitVideo).not.toHaveBeenCalled();
+    const vidText = textOf(vid);
+    expect(vidText).toContain("task-v1");
+    expect(vidText).toContain("pollWith");
+    expect(vidText).toContain("workshop_poll_video");
+    expect(vidText).toContain("workshop_poll_task");
+
+    media.renderShotVideo.mockResolvedValueOnce({
+      status: "failed",
+      error: "缺少视频类工作流（videoWorkflowId）",
+    });
+    const vidFailed = await local.callTool({
+      name: "workshop_submit_video",
+      arguments: { ...SESSION, shotId: "s1" },
+    });
+    expect(vidFailed.isError, textOf(vidFailed)).toBe(true);
+    expect(textOf(vidFailed)).toContain("缺少视频类工作流");
+    expect(textOf(vidFailed)).not.toContain("pollWith");
 
     const comp = await local.callTool({
       name: "workshop_compose_final",
@@ -158,6 +182,20 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
     );
     expect(orchestrator.composeFinal).not.toHaveBeenCalled();
     expect(textOf(comp)).toContain("compose:sess_1");
+
+    /* 提交前预检失败：直接回错误信封，不补「已提交」说明，也不给 taskId。 */
+    media.submitCompose.mockResolvedValueOnce({
+      error: "没有可合成的镜头：请先完成分镜与视频片段",
+      missingShots: [],
+      status: "failed",
+    });
+    const rejected = await local.callTool({
+      name: "workshop_compose_final",
+      arguments: { ...SESSION, render: true },
+    });
+    expect(rejected.isError, textOf(rejected)).toBe(true);
+    expect(textOf(rejected)).toContain("没有可合成的镜头");
+    expect(textOf(rejected)).not.toContain("合成已提交");
 
     /* poll_task：首轮 running、次轮 succeeded ⇒ 返回成功（不是 pending）。 */
     const done = await local.callTool({

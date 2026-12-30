@@ -11,33 +11,44 @@ export type ActivityItem = {
   source?: string;
 };
 
-export async function fetchProjectActivity(projectId: string): Promise<Array<ActivityItem>> {
+export type ProjectActivityResult =
+  | { error: null; items: Array<ActivityItem>; ok: true }
+  | { error: string; items: Array<ActivityItem>; ok: false };
+
+const ACTIVITY_READ_ERROR = "活动流读取失败，请检查网络或稍后重试。";
+
+export async function fetchProjectActivity(projectId: string): Promise<ProjectActivityResult> {
   if (!projectId) {
-    return [];
+    return { error: null, items: [], ok: true };
   }
   try {
     const res = await fetchWithTimeout(withQuery("/api/activity", { project: projectId }));
     if (!res.ok) {
-      return [];
+      return { error: `活动流读取失败（HTTP ${String(res.status)}）。`, items: [], ok: false };
     }
     const body: unknown = await res.json();
-    if (!isRecord(body) || !Array.isArray(body.items)) {
-      return [];
+    if (!isRecord(body) || !Array.isArray(body["items"])) {
+      return { error: "活动流返回格式异常。", items: [], ok: false };
     }
-    return body.items.flatMap((row): Array<ActivityItem> => {
-      if (!isRecord(row) || typeof row.event !== "string" || typeof row.createdAt !== "string") {
+    const items = body["items"].flatMap((row): Array<ActivityItem> => {
+      if (!isRecord(row)) {
+        return [];
+      }
+      const { event, createdAt, id, source } = row;
+      if (typeof event !== "string" || typeof createdAt !== "string") {
         return [];
       }
       return [
         {
-          createdAt: row.createdAt,
-          event: row.event,
-          id: typeof row.id === "string" ? row.id : row.createdAt,
-          ...(typeof row.source === "string" ? { source: row.source } : {}),
+          createdAt,
+          event,
+          id: typeof id === "string" ? id : createdAt,
+          ...(typeof source === "string" ? { source } : {}),
         },
       ];
     });
+    return { error: null, items, ok: true };
   } catch {
-    return [];
+    return { error: ACTIVITY_READ_ERROR, items: [], ok: false };
   }
 }

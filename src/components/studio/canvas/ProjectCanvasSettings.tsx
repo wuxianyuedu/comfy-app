@@ -19,6 +19,7 @@ import { ProjectWorkflowDefaultsSection } from "../project-canvas/ProjectWorkflo
 import { useProjectFilmOutput } from "../project-canvas/hooks/use-project-film-output";
 import { useProjectWorkflowDefaults } from "../project-canvas/hooks/use-project-workflow-defaults";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "../project-workspace/ProjectScope";
 
 /* ── 开关（内联，镜像 CanvasSettingsPanel 的 ToggleRow 观感） ── */
 const ToggleRow = ({
@@ -53,14 +54,23 @@ const ToggleRow = ({
 };
 
 /* ── Drawer ── */
-export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
+export const ProjectSettingsDrawer = ({
+  onClose,
+  projectId: projectIdProp,
+}: {
+  onClose: () => void;
+  projectId?: string | null;
+}) => {
   /* 「渲染链路标签」开关走全局 debug-store（与工作流画布顶栏"调试"按钮、
    *  workflow-canvas ComfyNode 共用同一开关）；「日志面板」开关走
    *  useCanvasSettings.debugMode（与工作流画布设置抽屉共享）。 */
+  const scopedProjectId = useScopedProjectId();
   const debugMode = useDebugStore((state) => state.debugMode);
   const toggleDebugMode = useDebugStore((state) => state.toggleDebugMode);
   const { debugMode: logPanelMode, setDebugMode: setLogPanelMode } = useDebugMode();
-  const [projectId] = useState<string | null>(() => getActiveId());
+  const [fallbackProjectId] = useState<string | null>(() => getActiveId());
+  const projectId =
+    projectIdProp === undefined ? (scopedProjectId ?? fallbackProjectId) : projectIdProp;
   const filmOutput = useProjectFilmOutput(projectId);
   const workflowDefaults = useProjectWorkflowDefaults(projectId);
 

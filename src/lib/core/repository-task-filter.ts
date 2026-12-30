@@ -3,21 +3,19 @@
  * @module core/repository-task-filter — 列表过滤与排序的唯一定义
  */
 import "server-only";
-
 import { db } from "~/lib/db";
 import { task, workflowModelTag, workflowModelTagToWorkflowTemplate } from "~/server/db/schema";
 import { exists, or, eq, and, inArray, desc, asc, sql } from "drizzle-orm";
-
 /** listByUser / countByUser 共用的过滤条件（同一口径，别两处各写一套）。
  *  过滤值空串与缺省同义 = 不加该条件（查询参数可能出现空串）。 */
 export function taskListWhere(
   userId: string,
   opts?: {
-    dateFrom?: string;
-    dateTo?: string;
-    projectId?: string;
-    q?: string;
-    statusList?: Array<string>;
+    dateFrom?: string | undefined;
+    dateTo?: string | undefined;
+    projectId?: string | undefined;
+    q?: string | undefined;
+    statusList?: Array<string> | undefined;
   },
 ) {
   const keyword = opts?.q?.trim() ?? "";

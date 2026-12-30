@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { isRecord } from "~/lib/is-record";
 
@@ -21,9 +20,9 @@ const meta = {
 export default meta;
 
 type SimpleKeyHandlerProps = {
-  ignoreRepeat?: boolean;
+  ignoreRepeat?: boolean | undefined;
   keys: ReadonlyArray<string>;
-  preventDefault?: boolean;
+  preventDefault?: boolean | undefined;
 };
 
 /** 无 `component` 的 meta 上，`StoryObj<typeof meta>` 把渲染入参收窄成 `{}`；
@@ -37,9 +36,10 @@ function demoPropsFromArgs(value: unknown): SimpleKeyHandlerProps {
     return { keys: [] };
   }
   return {
-    keys: isStringArray(value.keys) ? value.keys : [],
-    ignoreRepeat: typeof value.ignoreRepeat === "boolean" ? value.ignoreRepeat : undefined,
-    preventDefault: typeof value.preventDefault === "boolean" ? value.preventDefault : undefined,
+    keys: isStringArray(value["keys"]) ? value["keys"] : [],
+    ignoreRepeat: typeof value["ignoreRepeat"] === "boolean" ? value["ignoreRepeat"] : undefined,
+    preventDefault:
+      typeof value["preventDefault"] === "boolean" ? value["preventDefault"] : undefined,
   };
 }
 

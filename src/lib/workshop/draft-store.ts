@@ -12,10 +12,8 @@ import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { emptyProject } from "~/lib/workshop/script-parser";
 import type { WorkshopDraftDto } from "~/lib/workshop/draft-sync-shared";
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
-
 /** 默认项目元信息的唯一出处（`emptyProject()`），别处不得再抄一份（§12.14）。 */
 export const DEFAULT_META: ProjectMeta = emptyProject();
-
 /** 一个生成入口按「测试模型」级联选中的模型（#4834）。`model` 是测试模型
  *  候选的取值空间（candidateValue）：远端 / 本地 Ollama 模型名，或本地工作流
  *  `wf::<工作流id>`；`mode` 是工坊模式码（T2I / I2V …），文本没有模式维度（""）。 */
@@ -25,14 +23,14 @@ export type WorkshopModelSelection = { mode: string; model: string };
  *  `text` = 提取 / 生成剧本 / 分镜提取共用的文本模型；`portrait` = 定妆照；
  *  `shot` = 镜头生图；`video` = 视频生成。 */
 export type WorkshopModelSelections = {
-  portrait?: WorkshopModelSelection;
-  shot?: WorkshopModelSelection;
-  text?: WorkshopModelSelection;
-  video?: WorkshopModelSelection;
+  portrait?: WorkshopModelSelection | undefined;
+  shot?: WorkshopModelSelection | undefined;
+  text?: WorkshopModelSelection | undefined;
+  video?: WorkshopModelSelection | undefined;
 };
 
 function isModelSelection(v: unknown): v is WorkshopModelSelection {
-  return isRecord(v) && typeof v.model === "string" && typeof v.mode === "string";
+  return isRecord(v) && typeof v["model"] === "string" && typeof v["mode"] === "string";
 }
 
 function isModelSelections(v: unknown): v is WorkshopModelSelections {
@@ -69,13 +67,13 @@ export type WorkshopDraft = {
   meta: ProjectMeta;
   /** 各生成入口按「测试模型」级联选中的模型（#4834）。仅本地持久化
    *  （服务端镜像不含此字段）。 */
-  modelSelections?: WorkshopModelSelections;
+  modelSelections?: WorkshopModelSelections | undefined;
   scenes: Array<Scene>;
   scriptMarkdown: string;
   shots: Array<Shot>;
   /** 最近一次写入时刻（epoch ms，#4023）：与服务端镜像做版本对账
    *  （恢复时取较新的一侧）。缺省 = 旧数据，不参与对账。 */
-  updatedAt?: number;
+  updatedAt?: number | undefined;
   /** 工坊「视频」阶段选定的「工作流库工作流」id。
    *  字段与生图分开 —— 两类工作流的对外参数口径不同（生图无首帧、视频有），
    *  共用一个 id 会互相串味。
@@ -137,19 +135,21 @@ function parseDraft(raw: string | null): WorkshopDraft {
     const parsed: unknown = JSON.parse(raw);
     const draft = isRecord(parsed) ? parsed : {};
     return {
-      meta: isProjectMeta(draft.meta)
-        ? { ...draft.meta, output: normalizeFilmOutputSpec(draft.meta.output) }
+      meta: isProjectMeta(draft["meta"])
+        ? { ...draft["meta"], output: normalizeFilmOutputSpec(draft["meta"].output) }
         : DEFAULT_META,
-      scriptMarkdown: typeof draft.scriptMarkdown === "string" ? draft.scriptMarkdown : "",
-      scenes: isSceneList(draft.scenes) ? draft.scenes : [],
-      characters: isCharacterList(draft.characters) ? draft.characters : [],
-      shots: isShotList(draft.shots) ? draft.shots : [],
-      workflowId: typeof draft.workflowId === "string" ? draft.workflowId : "",
-      videoWorkflowId: typeof draft.videoWorkflowId === "string" ? draft.videoWorkflowId : "",
-      modelSelections: isModelSelections(draft.modelSelections) ? draft.modelSelections : undefined,
+      scriptMarkdown: typeof draft["scriptMarkdown"] === "string" ? draft["scriptMarkdown"] : "",
+      scenes: isSceneList(draft["scenes"]) ? draft["scenes"] : [],
+      characters: isCharacterList(draft["characters"]) ? draft["characters"] : [],
+      shots: isShotList(draft["shots"]) ? draft["shots"] : [],
+      workflowId: typeof draft["workflowId"] === "string" ? draft["workflowId"] : "",
+      videoWorkflowId: typeof draft["videoWorkflowId"] === "string" ? draft["videoWorkflowId"] : "",
+      modelSelections: isModelSelections(draft["modelSelections"])
+        ? draft["modelSelections"]
+        : undefined,
       updatedAt:
-        typeof draft.updatedAt === "number" && Number.isFinite(draft.updatedAt)
-          ? draft.updatedAt
+        typeof draft["updatedAt"] === "number" && Number.isFinite(draft["updatedAt"])
+          ? draft["updatedAt"]
           : undefined,
     };
   } catch {

@@ -132,7 +132,7 @@ export function normalizeTitle(title) {
  */
 export function ruleOfTitle(title) {
   const m = /code-scanning:\s*(?<rule>[A-Za-z0-9._/-]+)/.exec(normalizeTitle(title));
-  return m?.groups?.rule ?? null;
+  return m?.groups?.["rule"] ?? null;
 }
 
 /**

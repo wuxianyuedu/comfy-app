@@ -6,22 +6,22 @@
 export function substitutePlaceholders(
   template: unknown,
   vars: {
-    audio?: string;
-    cfg?: number;
-    checkpoint?: string;
-    duration?: number;
-    fps?: number;
-    frames?: number;
-    height?: number;
-    image?: string;
-    images?: Array<string>;
-    negative?: string;
+    audio?: string | undefined;
+    cfg?: number | undefined;
+    checkpoint?: string | undefined;
+    duration?: number | undefined;
+    fps?: number | undefined;
+    frames?: number | undefined;
+    height?: number | undefined;
+    image?: string | undefined;
+    images?: Array<string> | undefined;
+    negative?: string | undefined;
     prompt: string;
-    samplerName?: string;
-    scheduler?: string;
-    seed?: number;
-    steps?: number;
-    width?: number;
+    samplerName?: string | undefined;
+    scheduler?: string | undefined;
+    seed?: number | undefined;
+    steps?: number | undefined;
+    width?: number | undefined;
   },
 ): unknown {
   let parsed: unknown = template;
@@ -36,22 +36,22 @@ export function substitutePlaceholders(
 }
 
 type SubVars = {
-  audio?: string;
-  cfg?: number;
-  checkpoint?: string;
-  duration?: number;
-  fps?: number;
-  frames?: number;
-  height?: number;
-  image?: string;
-  images?: Array<string>;
-  negative?: string;
+  audio?: string | undefined;
+  cfg?: number | undefined;
+  checkpoint?: string | undefined;
+  duration?: number | undefined;
+  fps?: number | undefined;
+  frames?: number | undefined;
+  height?: number | undefined;
+  image?: string | undefined;
+  images?: Array<string> | undefined;
+  negative?: string | undefined;
   prompt: string;
-  samplerName?: string;
-  scheduler?: string;
-  seed?: number;
-  steps?: number;
-  width?: number;
+  samplerName?: string | undefined;
+  scheduler?: string | undefined;
+  seed?: number | undefined;
+  steps?: number | undefined;
+  width?: number | undefined;
 };
 
 /** 整格命中时保留 number 的数字档（ComfyUI 的 seed/steps/size 等节点字段吃 number）。 */
@@ -150,7 +150,7 @@ export function collectPlaceholderTokens(template: unknown): Set<string> {
   const walk = (value: unknown): void => {
     if (typeof value === "string") {
       for (const hit of value.matchAll(/\{\{(?<token>\w+)\}\}/g)) {
-        const token = hit.groups?.token;
+        const token = hit.groups?.["token"];
         if (token !== undefined) {
           tokens.add(token);
         }

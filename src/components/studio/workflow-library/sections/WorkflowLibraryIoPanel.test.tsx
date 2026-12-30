@@ -44,6 +44,7 @@ function setup(ioSource: "appMode" | "inApp" = "inApp") {
       onModesChange={onModesChange}
       onPatchWorkflowIO={onPatchWorkflowIO}
       storedIO={stored}
+      workflowId="wf-1"
       workflowIO={enriched}
     />,
   );
@@ -74,7 +75,7 @@ describe("工作流库 IO 预览页签（ISSUE #3632）", () => {
     if (!isPlainRecord(steps)) {
       throw new Error("steps 条目不是对象");
     }
-    expect(steps.modeOverrides).toEqual({ t2i: { required: true } });
+    expect(steps["modeOverrides"]).toEqual({ t2i: { required: true } });
     /* 落库底稿里没有富化字段：type / label / defaultValue 没被写回。 */
     expect(steps).not.toHaveProperty("type");
     expect(steps).not.toHaveProperty("defaultValue");
@@ -91,6 +92,7 @@ describe("工作流库 IO 预览页签（ISSUE #3632）", () => {
         onModesChange={vi.fn()}
         onPatchWorkflowIO={vi.fn().mockResolvedValue(undefined)}
         storedIO={{}}
+        workflowId="wf-empty"
         workflowIO={{}}
       />,
     );
@@ -142,6 +144,7 @@ describe("IO 预览页签与编辑器同形（ISSUE #3800）", () => {
         onModesChange={vi.fn()}
         onPatchWorkflowIO={vi.fn().mockResolvedValue(undefined)}
         storedIO={stored}
+        workflowId="wf-1"
         workflowIO={enriched}
       />,
     );
@@ -152,6 +155,83 @@ describe("IO 预览页签与编辑器同形（ISSUE #3800）", () => {
     expect(screen.getByRole("button", { name: "选择模式" })).toBeInTheDocument();
     /* 参数表单不渲染（旧兜底会拿 [taskType] 造一个空模式把表单摆出来）。 */
     expect(screen.queryByText("步数")).not.toBeInTheDocument();
+  });
+});
+
+describe("IO 预览草稿按工作流隔离（回显记忆不串写）", () => {
+  it("切到 storedIO 等于 A 历史发送快照的 B 时，显示 B 自己的草稿", () => {
+    const onPatchWorkflowIO = vi.fn().mockResolvedValue(undefined);
+    const baseStored = {
+      "7::widget::steps": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "7",
+        name: "steps",
+      },
+    };
+    const requiredStored = {
+      "7::widget::steps": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "7",
+        name: "steps",
+        modeOverrides: { t2i: { required: true } },
+      },
+    };
+    const enrichedBase: WorkflowIOMap = {
+      "7::widget::steps": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "7",
+        name: "steps",
+        label: "步数",
+        type: "INT",
+        defaultValue: 20,
+      },
+    };
+
+    const view = render(
+      <WorkflowLibraryIoPanel
+        activeMode="t2i"
+        defaultMode="t2i"
+        ioSource="inApp"
+        modes={["t2i"]}
+        onActiveModeChange={vi.fn()}
+        onModesChange={vi.fn()}
+        onPatchWorkflowIO={onPatchWorkflowIO}
+        storedIO={baseStored}
+        workflowId="wf-a"
+        workflowIO={enrichedBase}
+      />,
+    );
+
+    // A: 可选 -> 必填（发送 S1，recentlySent 记录 S1）
+    fireEvent.click(screen.getByRole("button", { name: "可选" }));
+    expect(onPatchWorkflowIO).toHaveBeenCalledTimes(1);
+    // A: 必填 -> 可选（发送 S0，recentlySent 记录 S0；草稿当前=S0）
+    fireEvent.click(screen.getByRole("button", { name: "必填" }));
+    expect(onPatchWorkflowIO).toHaveBeenCalledTimes(2);
+
+    // 切到 B：B 的 storedIO = S1（恰好等于 A 曾发出的快照），B 应显示“必填”
+    view.rerender(
+      <WorkflowLibraryIoPanel
+        activeMode="t2i"
+        defaultMode="t2i"
+        ioSource="inApp"
+        modes={["t2i"]}
+        onActiveModeChange={vi.fn()}
+        onModesChange={vi.fn()}
+        onPatchWorkflowIO={onPatchWorkflowIO}
+        storedIO={requiredStored}
+        workflowId="wf-b"
+        workflowIO={enrichedBase}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "必填" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "可选" })).not.toBeInTheDocument();
+    // 切换不应触发落库
+    expect(onPatchWorkflowIO).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -191,6 +271,7 @@ describe("IO 预览草稿随服务端事实源重播种（#4458）", () => {
         onModesChange={vi.fn()}
         onPatchWorkflowIO={onPatchWorkflowIO}
         storedIO={props.storedIO}
+        workflowId="wf-1"
         workflowIO={props.workflowIO}
       />,
     );
@@ -224,6 +305,7 @@ describe("IO 预览草稿随服务端事实源重播种（#4458）", () => {
         onModesChange={vi.fn()}
         onPatchWorkflowIO={onPatchWorkflowIO}
         storedIO={{ [seedKey]: seedStored }}
+        workflowId="wf-1"
         workflowIO={{ [seedKey]: seedEnriched }}
       />,
     );
@@ -284,6 +366,7 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
         onModesChange={vi.fn()}
         onPatchWorkflowIO={onPatchWorkflowIO}
         storedIO={stringStored}
+        workflowId="wf-1"
         workflowIO={stringEnriched}
       />,
     );
@@ -316,17 +399,17 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
       if (!isPlainRecord(entry)) {
         throw new Error("trigger 条目不是对象");
       }
-      const overrides: unknown = entry.modeOverrides;
+      const overrides: unknown = entry["modeOverrides"];
       expect(isPlainRecord(overrides)).toBe(true);
       if (!isPlainRecord(overrides)) {
         throw new Error("modeOverrides 不是对象");
       }
-      const t2i: unknown = overrides.t2i;
+      const t2i: unknown = overrides["t2i"];
       expect(isPlainRecord(t2i)).toBe(true);
       if (!isPlainRecord(t2i)) {
         throw new Error("t2i 覆盖不是对象");
       }
-      expect(t2i.defaultValue).toBe("abc");
+      expect(t2i["defaultValue"]).toBe("abc");
     } finally {
       vi.useRealTimers();
     }
@@ -354,6 +437,7 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
           onModesChange={vi.fn()}
           onPatchWorkflowIO={onPatchWorkflowIO}
           storedIO={storedWithDefault("b")}
+          workflowId="wf-1"
           workflowIO={stringEnriched}
         />,
       );
@@ -381,6 +465,7 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
           onModesChange={vi.fn()}
           onPatchWorkflowIO={onPatchWorkflowIO}
           storedIO={storedWithDefault("gg")}
+          workflowId="wf-1"
           workflowIO={stringEnriched}
         />,
       );
@@ -409,17 +494,17 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
       if (!isPlainRecord(entry)) {
         throw new Error("trigger 条目不是对象");
       }
-      const overrides: unknown = entry.modeOverrides;
+      const overrides: unknown = entry["modeOverrides"];
       expect(isPlainRecord(overrides)).toBe(true);
       if (!isPlainRecord(overrides)) {
         throw new Error("modeOverrides 不是对象");
       }
-      const t2i: unknown = overrides.t2i;
+      const t2i: unknown = overrides["t2i"];
       expect(isPlainRecord(t2i)).toBe(true);
       if (!isPlainRecord(t2i)) {
         throw new Error("t2i 覆盖不是对象");
       }
-      expect(t2i.defaultValue).toBe("xyz");
+      expect(t2i["defaultValue"]).toBe("xyz");
     } finally {
       vi.useRealTimers();
     }
@@ -434,5 +519,49 @@ describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草�
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/* IO 预览页签：参数行右侧常驻显示来源节点名（同名 image 两行靠它分辨），
+ * 与「编辑对外参数」的宿主卡片同一口径；悬停提示仍保留 #节点ID · 节点标题 · 原始参数名。 */
+describe("IO 预览页签：参数行常驻显示来源节点名", () => {
+  const twoImages: WorkflowIOMap = {
+    "11::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "11",
+      name: "image",
+      label: "image",
+      nodeTitle: "加载首帧图像",
+      type: "COMBO",
+    },
+    "12::widget::image": {
+      direction: "input",
+      kind: "widget",
+      nodeId: "12",
+      name: "image",
+      label: "image",
+      nodeTitle: "加载尾帧图像",
+      type: "COMBO",
+    },
+  };
+
+  it("同名参数两行各自显示自己的来源节点名", () => {
+    render(
+      <WorkflowLibraryIoPanel
+        activeMode="t2i"
+        defaultMode="t2i"
+        ioSource="appMode"
+        modes={["t2i"]}
+        onActiveModeChange={vi.fn()}
+        onModesChange={vi.fn()}
+        onPatchWorkflowIO={vi.fn().mockResolvedValue(undefined)}
+        storedIO={{}}
+        workflowId="wf-1"
+        workflowIO={twoImages}
+      />,
+    );
+    expect(screen.getByText("加载首帧图像")).toBeInTheDocument();
+    expect(screen.getByText("加载尾帧图像")).toBeInTheDocument();
   });
 });

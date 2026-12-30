@@ -315,12 +315,12 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
     expect(usage.database.kinds).toEqual([{ count: 2, label: "文生图" }]);
   });
 
-  it("没有 taskType 的行算「未标注」；认不出的自定义码原样显示", () => {
+  it("没有 taskType 的行算「未配置模式」；认不出的自定义码原样显示", () => {
     const usage = storageUsageByLocation([
       makeRow({ id: "x", name: "x", taskType: "", source: "cloud", origin: "cloud" }),
       makeRow({ id: "y", name: "y", taskType: "MY-CUSTOM", source: "cloud", origin: "cloud" }),
     ]);
-    expect(labelsOf(usage.database.kinds)).toEqual(["MY-CUSTOM", "未标注"]);
+    expect(labelsOf(usage.database.kinds)).toEqual(["MY-CUSTOM", "未配置模式"]);
     expect(usage.database.kinds.every((kind) => kind.count === 1)).toBe(true);
   });
 

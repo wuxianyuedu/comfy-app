@@ -124,8 +124,8 @@ function expandIpv6(raw: string): string | null {
   const zoneStripped = raw.split("%", 1)[0] ?? "";
   const lower = zoneStripped.toLowerCase();
   const mapped = /^::ffff:(?<v4>\d+\.\d+\.\d+\.\d+)$/u.exec(lower);
-  if (mapped?.groups?.v4 !== undefined) {
-    return `::ffff:${mapped.groups.v4}`;
+  if (mapped?.groups?.["v4"] !== undefined) {
+    return `::ffff:${mapped.groups["v4"]}`;
   }
   const parts = lower.split("::");
   if (parts.length > 2) {
@@ -153,15 +153,15 @@ function expandIpv6(raw: string): string | null {
 
 function ipv4FromMappedIpv6(expanded: string): string | null {
   const m = /^0000:0000:0000:0000:0000:ffff:(?<v4>\d+\.\d+\.\d+\.\d+)$/u.exec(expanded);
-  if (m?.groups?.v4 !== undefined) {
-    return m.groups.v4;
+  if (m?.groups?.["v4"] !== undefined) {
+    return m.groups["v4"];
   }
   // ::ffff:wxyz 形式在 expand 前已部分处理；再处理 hex 形式 ::ffff:7f00:1
   const hex = /^0000:0000:0000:0000:0000:ffff:(?<hi>[0-9a-f]{4}):(?<lo>[0-9a-f]{4})$/u.exec(
     expanded,
   );
-  const hiHex = hex?.groups?.hi;
-  const loHex = hex?.groups?.lo;
+  const hiHex = hex?.groups?.["hi"];
+  const loHex = hex?.groups?.["lo"];
   if (hiHex === undefined || loHex === undefined) {
     return null;
   }
@@ -412,7 +412,7 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
       method !== "HEAD"
     ) {
       requestInit.method = "GET";
-      requestInit.body = undefined;
+      delete requestInit.body;
       if (requestInit.headers !== undefined) {
         const h = new Headers(requestInit.headers);
         h.delete("content-length");

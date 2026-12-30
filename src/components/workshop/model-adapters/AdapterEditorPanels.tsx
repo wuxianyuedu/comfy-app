@@ -28,11 +28,113 @@ import { AdapterTestPanel, SampleResponsePreview } from "./AdapterEditorPanelsPa
 
 export { AdapterTestPanel, SampleResponsePreview } from "./AdapterEditorPanelsParts";
 
+/** 契约口 → 适配器覆盖读数（可映射 / 已映射）。抽成纯函数只为压住
+ *  `AdapterCard` 的函数长度（规范 §12.13）。 */
+function contractCoverageOf(
+  contract: ModeContract,
+  inputs: RemoteModeAdapter["inputs"],
+): Array<
+  ReturnType<typeof expandContractInputs>[number] & {
+    label: string;
+    mappable: boolean;
+    mapped: boolean;
+  }
+> {
+  return expandContractInputs(contract).map((entry) => {
+    const mappable = entry.types.length > 0;
+    const mapped = mappable && entry.types.some((type) => hasInputType(inputs, type));
+    return {
+      ...entry,
+      mappable,
+      mapped,
+      label: modeContractInputIdLabel(entry.id, contract.customInputs),
+    };
+  });
+}
+
+/** 契约覆盖区块（可映射 / 已映射 + 缺必填提示）。抽成独立组件只为让
+ *  `AdapterCard` 留在视图热点上限内（≤200 行，规范 §12.13）。 */
+const ContractCoveragePanel = ({
+  adapter,
+  contract,
+  onUpdate,
+}: {
+  adapter: RemoteModeAdapter;
+  contract: ModeContract;
+  onUpdate: (updater: (a: RemoteModeAdapter) => RemoteModeAdapter) => void;
+}) => {
+  const contractCoverage = useMemo(
+    () => contractCoverageOf(contract, adapter.inputs),
+    [adapter.inputs, contract],
+  );
+  const missingRequired = contractCoverage.filter((c) => c.required && c.mappable && !c.mapped);
+  const unmappable = contractCoverage.filter((c) => !c.mappable);
+  return (
+    <div className="border-border mb-4 rounded-lg border p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-ink text-xs font-medium">契约覆盖</span>
+        <Button
+          className="px-2 py-1 text-xs"
+          onClick={() => {
+            const defaults = adapterInputsFromContract(contract);
+            onUpdate((x) => {
+              const existing = new Set(x.inputs.map((r) => r.type));
+              const toAdd = defaults.filter((r) => !existing.has(r.type));
+              return toAdd.length ? { ...x, inputs: [...x.inputs, ...toAdd] } : x;
+            });
+          }}
+          size="xs"
+          variant="outline"
+        >
+          按契约补齐缺失映射
+        </Button>
+      </div>
+      <div className="flex flex-col gap-1">
+        {contractCoverage.map((c) => (
+          <div className="flex items-center justify-between gap-2 text-xs" key={c.id}>
+            <span className="min-w-0 truncate">
+              {c.label}
+              <span className={cn("ml-1", c.required ? "text-destructive" : "text-ink-muted")}>
+                {c.required ? "必填" : "可选"}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "shrink-0",
+                c.mappable
+                  ? c.mapped
+                    ? "text-success-strong"
+                    : c.required
+                      ? "text-destructive"
+                      : "text-warning-strong"
+                  : "text-ink-muted",
+              )}
+            >
+              {c.mappable ? (c.mapped ? "已映射" : "未映射") : "仅本地工作流可用"}
+            </span>
+          </div>
+        ))}
+      </div>
+      {missingRequired.length > 0 && (
+        <p className="text-destructive mt-2 text-xs font-medium">
+          {missingRequired.map((c) => `必填口 ${c.id} 未映射`).join("；")}；保存前请补齐。
+        </p>
+      )}
+      {unmappable.length > 0 && (
+        <p className="text-ink-soft text-2xs mt-2">
+          {unmappable.length} 个自定义/非远端口仅本地工作流可用。
+        </p>
+      )}
+    </div>
+  );
+};
+
 /** 当前选中模式的适配编辑卡：输入映射 + 固定值 + 产物字段路径。
  *  端点路径不在这页（#3631）—— 模型级端点在「设置 → 远程模型」的接口端点下拉。 */
 export const AdapterCard = ({
   adapter,
   contract,
+  dirty,
   modelName,
   onChange,
   onPreview,
@@ -40,6 +142,7 @@ export const AdapterCard = ({
 }: {
   adapter: RemoteModeAdapter;
   contract: ModeContract;
+  dirty: boolean;
   modelName: string;
   onChange: (updater: (a: RemoteModeAdapter) => RemoteModeAdapter) => void;
   onPreview: () => Promise<
@@ -73,21 +176,6 @@ export const AdapterCard = ({
     () => WORKSHOP_INPUT_TYPES.filter((t) => !adapter.inputs.some((r) => r.type === t.type)),
     [adapter.inputs],
   );
-  const contractCoverage = useMemo(() => {
-    const entries = expandContractInputs(contract);
-    return entries.map((entry) => {
-      const mappable = entry.types.length > 0;
-      const mapped = mappable && entry.types.some((type) => hasInputType(adapter.inputs, type));
-      return {
-        ...entry,
-        mappable,
-        mapped,
-        label: modeContractInputIdLabel(entry.id, contract.customInputs),
-      };
-    });
-  }, [adapter.inputs, contract]);
-  const missingRequired = contractCoverage.filter((c) => c.required && c.mappable && !c.mapped);
-  const unmappable = contractCoverage.filter((c) => !c.mappable);
   return (
     <section className="border-border bg-surface mt-4 rounded-xl border p-4">
       <div className="border-border mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
@@ -100,62 +188,7 @@ export const AdapterCard = ({
           {getWorkflowType(adapter.mode)?.category === "video" ? "视频（video）" : "图片（image）"}
         </span>
       </div>
-      <div className="border-border mb-4 rounded-lg border p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-ink text-xs font-medium">契约覆盖</span>
-          <Button
-            className="px-2 py-1 text-xs"
-            onClick={() => {
-              const defaults = adapterInputsFromContract(contract);
-              update((x) => {
-                const existing = new Set(x.inputs.map((r) => r.type));
-                const toAdd = defaults.filter((r) => !existing.has(r.type));
-                return toAdd.length ? { ...x, inputs: [...x.inputs, ...toAdd] } : x;
-              });
-            }}
-            size="xs"
-            variant="outline"
-          >
-            按契约补齐缺失映射
-          </Button>
-        </div>
-        <div className="flex flex-col gap-1">
-          {contractCoverage.map((c) => (
-            <div className="flex items-center justify-between gap-2 text-xs" key={c.id}>
-              <span className="min-w-0 truncate">
-                {c.label}
-                <span className={cn("ml-1", c.required ? "text-destructive" : "text-ink-muted")}>
-                  {c.required ? "必填" : "可选"}
-                </span>
-              </span>
-              <span
-                className={cn(
-                  "shrink-0",
-                  c.mappable
-                    ? c.mapped
-                      ? "text-success-strong"
-                      : c.required
-                        ? "text-destructive"
-                        : "text-warning-strong"
-                    : "text-ink-muted",
-                )}
-              >
-                {c.mappable ? (c.mapped ? "已映射" : "未映射") : "仅本地工作流可用"}
-              </span>
-            </div>
-          ))}
-        </div>
-        {missingRequired.length > 0 && (
-          <p className="text-destructive mt-2 text-xs font-medium">
-            {missingRequired.map((c) => `必填口 ${c.id} 未映射`).join("；")}；保存前请补齐。
-          </p>
-        )}
-        {unmappable.length > 0 && (
-          <p className="text-ink-soft text-2xs mt-2">
-            {unmappable.length} 个自定义/非远端口仅本地工作流可用。
-          </p>
-        )}
-      </div>
+      <ContractCoveragePanel adapter={adapter} contract={contract} onUpdate={update} />
       <div className="mt-1">
         <SectionLabel hint="每行把一种统一输入映射到该接口的请求字段">输入映射</SectionLabel>
         <div className="flex flex-col gap-2">
@@ -174,6 +207,11 @@ export const AdapterCard = ({
               row={row}
             />
           ))}
+          {adapter.inputs.length === 0 && (
+            <p className="text-destructive text-2xs">
+              每个模式至少保留一条输入映射；不需要该模式请在左栏删除模式。
+            </p>
+          )}
           <SelectChip
             className="self-start px-2.5 py-1 text-xs"
             disabled={availableInputTypes.length === 0}
@@ -241,7 +279,7 @@ export const AdapterCard = ({
           </SelectChip>
         </div>
       </div>
-      <AdapterTestPanel modelName={modelName} onPreview={onPreview} onTest={onTest} />
+      <AdapterTestPanel dirty={dirty} modelName={modelName} onPreview={onPreview} onTest={onTest} />
       <SampleResponsePreview
         modeLabelText={modeLabel(adapter.mode)}
         onPickPath={(p) => {

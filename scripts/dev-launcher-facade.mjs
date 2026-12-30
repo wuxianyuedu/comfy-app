@@ -145,7 +145,7 @@ try {
 }
 const { runId } = startRun(ROOT, {
   args: process.argv.slice(2),
-  mode: process.env.COMFYAPP_LAUNCH_MODE ?? "",
+  mode: process.env["COMFYAPP_LAUNCH_MODE"] ?? "",
 });
 /** 本次运行的 runId：行前缀与跨进程传递都用它。 */
 export const RUN_ID = runId;
@@ -160,10 +160,10 @@ export const RUN_ID = runId;
  * 上一次运行」。判据在 `~/lib/shell/app-service-exit` 一处。 */
 // 让被 spawn 的子进程（executor-host / standalone server）也带上同一个 runId ——
 // 「grep runId 一把梭」要求所有通道都写这一列，靠各进程自己生成就散了。
-process.env.COMFYAPP_RUN_ID = runId;
+process.env["COMFYAPP_RUN_ID"] = runId;
 /* 协作活动流的来源标签（相关记录）：从既有 handle 取值链算出后注入应用级变量，
  * 不把 `COMFYAPP_DEV_HANDLE` 本身带进运行期 / 客户端。 */
-process.env.COMFYAPP_ACTIVITY_SOURCE = resolveDevHandle({ root: ROOT, env: process.env }).name;
+process.env["COMFYAPP_ACTIVITY_SOURCE"] = resolveDevHandle({ root: ROOT, env: process.env }).name;
 
 const launcherLogDir = currentDirOf("launcher", ROOT);
 const nextjsLogDir = currentDirOf("nextjs", ROOT);
@@ -185,7 +185,7 @@ const runTimestamp = runStamp();
  *  的写方，使「launcher 写的预检提醒」与「应用随后写的业务日志」落在同一份
  *  文件上（见 `appRuntimeLogFileName`）。 */
 export const launchStamp = runtimeStamp();
-process.env.COMFYAPP_LAUNCH_STAMP = launchStamp;
+process.env["COMFYAPP_LAUNCH_STAMP"] = launchStamp;
 // 保留策略异步跑（启动路径上绝不能因为它变慢或挂住）；失败静默。
 void pruneRuns(ROOT).catch(() => {});
 
@@ -377,7 +377,7 @@ export function parseArgs(argv) {
 /** 心跳定时器的引用遮蔽（避免被 tree-shaking 式的误读当成未使用）。 */
 /** @param {NodeJS.Timeout} timer */
 function clearIntervalGuard(timer) {
-  if (process.env.COMFYAPP_LAUNCHER_NO_HEARTBEAT === "1") {
+  if (process.env["COMFYAPP_LAUNCHER_NO_HEARTBEAT"] === "1") {
     clearInterval(timer);
   }
 }
@@ -431,7 +431,7 @@ export function createDevRestarter(ctx) {
     /** @type {Record<string, string>} */
     const extraEnv = { COMFYAPP_RESTART_REASON: reason };
     if (detail) {
-      extraEnv.COMFYAPP_RESTART_DETAIL = detail;
+      extraEnv["COMFYAPP_RESTART_DETAIL"] = detail;
     }
     const nextDev = spawnDevServer({
       port: ctx.port,

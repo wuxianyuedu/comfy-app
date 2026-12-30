@@ -45,9 +45,9 @@ export function isUnknownArray(v: unknown): v is Array<unknown> {
 
 /** 从落盘假件的量具里取出**最后一份**派发形状（那次改动 给回读格的输入）。 */
 export function dispatchedState(written: Array<string>): {
-  dispatched?: boolean;
-  reason?: string;
-  sha?: string;
+  dispatched?: boolean | undefined;
+  reason?: string | undefined;
+  sha?: string | undefined;
 } {
   const last = written.at(-1) ?? "";
   const json = last.slice(last.indexOf("\n") + 1).trim();
@@ -58,9 +58,9 @@ export function dispatchedState(written: Array<string>): {
   if (!isRecord(parsed)) {
     return {};
   }
-  const dispatched = parsed.dispatched;
-  const reason = parsed.reason;
-  const sha = parsed.sha;
+  const dispatched = parsed["dispatched"];
+  const reason = parsed["reason"];
+  const sha = parsed["sha"];
   return {
     dispatched: typeof dispatched === "boolean" ? dispatched : undefined,
     reason: typeof reason === "string" ? reason : undefined,
@@ -72,19 +72,25 @@ export function dispatchedState(written: Array<string>): {
  * 派发请求体：先落 `unknown`，再逐字段收窄（读不出的字段就是没有，不替它猜）。
  */
 export function readDispatchBody(bodyText: string): {
-  client_payload?: { head_sha?: string; merge_tree?: string; pr_title?: string };
-  event_type?: string;
+  client_payload?:
+    | {
+        head_sha?: string | undefined;
+        merge_tree?: string | undefined;
+        pr_title?: string | undefined;
+      }
+    | undefined;
+  event_type?: string | undefined;
 } {
   const parsed: unknown = JSON.parse(bodyText);
   if (!isRecord(parsed)) {
     return {};
   }
-  const payload = parsed.client_payload;
+  const payload = parsed["client_payload"];
   const client = isRecord(payload) ? payload : undefined;
-  const headSha = client?.head_sha;
-  const mergeTree = client?.merge_tree;
-  const prTitle = client?.pr_title;
-  const eventType = parsed.event_type;
+  const headSha = client?.["head_sha"];
+  const mergeTree = client?.["merge_tree"];
+  const prTitle = client?.["pr_title"];
+  const eventType = parsed["event_type"];
   return {
     client_payload: client
       ? {
@@ -245,14 +251,14 @@ export function harnessPush(
       /* 清单里的对象逐字回一条 download，让核对判 OK（对象形状与 OID 无关，只数条数）。 */
       const bodyText = typeof init?.body === "string" ? init.body : "{}";
       const asked: unknown = JSON.parse(bodyText);
-      const askedObjects = isRecord(asked) ? asked.objects : undefined;
+      const askedObjects = isRecord(asked) ? asked["objects"] : undefined;
       const objects = isUnknownArray(askedObjects) ? askedObjects : [];
       return Promise.resolve(
         new Response(
           JSON.stringify({
             objects: objects.map((o) => ({
               actions: { download: { href: "https://lfs/ok" } },
-              oid: isRecord(o) && typeof o.oid === "string" ? o.oid : "",
+              oid: isRecord(o) && typeof o["oid"] === "string" ? o["oid"] : "",
             })),
           }),
           { status: 200 },
@@ -404,7 +410,7 @@ export function harnessMaster(
   };
   const io = {
     env: opts.env ?? { GITHUB_MIRROR_TOKEN: TOKEN },
-    fetchImpl: opts.fetchImpl,
+    ...(opts.fetchImpl === undefined ? {} : { fetchImpl: opts.fetchImpl }),
     log: (line: string) => heard.push(line),
     runGit,
     sleep: (ms: number) => {

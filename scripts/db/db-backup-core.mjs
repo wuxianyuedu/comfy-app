@@ -173,9 +173,9 @@ export function listBackups(root) {
  * 不该让同步本身崩掉，但也不能不声不响地跳过）。
  *
  * @param {string} root 应用根
- * @param {{ databaseUrl?: string, now?: Date, keep?: number, includeCas?: boolean,
- *           onRotateFail?: (name: string, error: unknown) => void,
- *           protect?: readonly string[] }} [options]
+ * @param {{ databaseUrl?: string | undefined, now?: Date | undefined, keep?: number | undefined, includeCas?: boolean | undefined,
+ *           onRotateFail?: ((name: string, error: unknown) => void) | undefined,
+ *           protect?: readonly string[] | undefined }} [options]
  *   `protect` 是**绝不删**的名字（见 `selectBackupsToPrune`）—— 恢复路径用它
  *   保住「正在被恢复的那一份」，否则轮转会在「先做退路、再换文件」中间把它删掉。
  * @returns {BackupResult}
@@ -295,7 +295,7 @@ export function verifyBackupFile(file) {
   try {
     const row = db.prepare("PRAGMA integrity_check").get();
     /* `integrity_check` 正常时回**一行 `ok`**；有损坏时回一行行的问题描述。 */
-    const verdict = String(row?.integrity_check ?? "");
+    const verdict = String(row?.["integrity_check"] ?? "");
     if (verdict !== "ok") {
       return { ok: false, reason: `integrity_check 回「${verdict}」` };
     }
@@ -304,7 +304,7 @@ export function verifyBackupFile(file) {
         "SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
       )
       .get();
-    const tables = Number(count?.c ?? 0);
+    const tables = Number(count?.["c"] ?? 0);
     if (tables === 0) {
       return { ok: false, reason: "产物里一张表都没有（空壳，不是快照）" };
     }
@@ -489,7 +489,7 @@ export function readRestoreRequest(root) {
  *      留着 —— 恢复完也得能再恢复一次）。
  *
  * @param {string} root 应用根
- * @param {{ databaseUrl?: string, now?: Date }} [options]
+ * @param {{ databaseUrl?: string | undefined, now?: Date | undefined }} [options]
  * @returns {RestoreResult}
  */
 export function applyPendingRestore(root, options = {}) {

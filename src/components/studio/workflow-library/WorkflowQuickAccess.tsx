@@ -13,6 +13,8 @@ import { StatusDot } from "~/components/ui/status-dot";
 import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { WorkflowListItem } from "./WorkflowListItem";
+import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   emptyViewHint,
   pickWorkflowItem,
@@ -22,12 +24,12 @@ import {
 
 /** 平铺列表（置顶 / 最近使用 / 收藏）渲染一行所需的回调集合。 */
 type RowHandlers = {
-  batch?: WorkflowBatchController;
+  batch?: WorkflowBatchController | undefined;
   favorites: Record<string, true>;
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
   pinned: Record<string, true>;
-  selectedId?: string | null;
+  selectedId?: string | null | undefined;
   selectionMode?: boolean;
   toggleFavorite: (id: string) => void;
   togglePin: (id: string) => void;
@@ -68,6 +70,7 @@ export const WorkflowRowSection = ({
   rows,
   ...handlers
 }: RowHandlers & { label: string; rows: Array<WorkflowRow> }) => {
+  const { contracts: modeContracts } = useModeContracts();
   if (rows.length === 0) {
     return null;
   }
@@ -80,6 +83,7 @@ export const WorkflowRowSection = ({
           favorite={!!handlers.favorites[row.id]}
           key={`${label}:${row.id}`}
           level={1}
+          modeContracts={modeContracts}
           onClick={() => {
             handlers.markRecent(row.id);
             pickWorkflowItem(
@@ -117,6 +121,7 @@ export const WorkflowViewPane = ({
   ...handlers
 }: RowHandlers & {
   clearRecent: () => void;
+  modeContracts?: Array<ModeContract>;
   rows: Array<WorkflowRow>;
   view: WorkflowTreeViewId;
 }) => {

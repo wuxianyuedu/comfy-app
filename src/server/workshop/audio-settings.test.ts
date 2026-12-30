@@ -17,16 +17,16 @@ let tempDir = "";
 let previous: string | undefined;
 
 beforeEach(async () => {
-  previous = process.env.COMFY_APP_DATA_DIR;
+  previous = process.env["COMFY_APP_DATA_DIR"];
   tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "workshop-audio-settings-"));
-  process.env.COMFY_APP_DATA_DIR = tempDir;
+  process.env["COMFY_APP_DATA_DIR"] = tempDir;
 });
 
 afterEach(async () => {
   if (previous === undefined) {
-    delete process.env.COMFY_APP_DATA_DIR;
+    delete process.env["COMFY_APP_DATA_DIR"];
   } else {
-    process.env.COMFY_APP_DATA_DIR = previous;
+    process.env["COMFY_APP_DATA_DIR"] = previous;
   }
   await fs.rm(tempDir, { recursive: true, force: true });
 });

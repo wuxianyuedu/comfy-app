@@ -67,9 +67,9 @@ export function normalizeTaskType(raw: string): string {
  *  优先级：声明的 defaultMode（且必须仍在 modes 里）→ modes[0] → taskType。
  *  都为空 = 该工作流确实没有模式（此时才谈得上「未声明模式」）。 */
 export function resolveWorkflowMode(args: {
-  defaultMode?: string | null;
-  modes?: ReadonlyArray<string> | null;
-  taskType?: string | null;
+  defaultMode?: string | null | undefined;
+  modes?: ReadonlyArray<string> | null | undefined;
+  taskType?: string | null | undefined;
 }): string | null {
   const modes = (args.modes ?? []).filter(
     (mode): mode is string => typeof mode === "string" && mode.length > 0,

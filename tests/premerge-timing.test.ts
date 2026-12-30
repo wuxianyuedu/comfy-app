@@ -60,7 +60,7 @@ describe("recordTimingLedger —— 追加写、best-effort", () => {
     expect(lines).toHaveLength(2);
     /* 首行用运行时守卫收窄（B5 清账：不走 `as` 断言），字段断言在下面逐条兜。 */
     const first: unknown = JSON.parse(lines[0] ?? "");
-    const ledgerEntries: unknown = isRecord(first) ? first.entries : undefined;
+    const ledgerEntries: unknown = isRecord(first) ? first["entries"] : undefined;
     if (!isUnknownArray(ledgerEntries)) {
       throw new Error("计时账首行形状不对");
     }
@@ -71,16 +71,16 @@ describe("recordTimingLedger —— 追加写、best-effort", () => {
       }
       return entry;
     };
-    expect(isRecord(first) && first.ref).toBe("origin/master");
-    expect(entryAt(0).ms).toBe(4200); // 取整
-    expect(String(entryAt(1).label)).toContain("tsc");
+    expect(isRecord(first) && first["ref"]).toBe("origin/master");
+    expect(entryAt(0)["ms"]).toBe(4200); // 取整
+    expect(String(entryAt(1)["label"])).toContain("tsc");
     /* 总墙钟与触发来源是 ISSUE #4520 补的两格：逐格相加不是墙钟；push 触发与手工跑
      * 的读数不能混着比。没给的那一格不冒充（第二条 trigger 缺省 → manual）。 */
-    expect(isRecord(first) && first.totalMs).toBe(602_501);
-    expect(isRecord(first) && first.trigger).toBe("pre-push");
+    expect(isRecord(first) && first["totalMs"]).toBe(602_501);
+    expect(isRecord(first) && first["trigger"]).toBe("pre-push");
     const second: unknown = JSON.parse(lines[1] ?? "");
-    expect(isRecord(second) && second.trigger).toBe("manual");
-    expect(isRecord(second) && second.totalMs).toBeUndefined();
+    expect(isRecord(second) && second["trigger"]).toBe("manual");
+    expect(isRecord(second) && second["totalMs"]).toBeUndefined();
   });
 
   it("空读数不落盘（回 false，连文件都不建）", () => {

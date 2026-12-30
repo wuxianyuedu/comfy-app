@@ -170,7 +170,8 @@ export const parityTsRulesA = {
     "error",
     { prefer: "type-imports", fixStyle: "inline-type-imports" },
   ],
-  "typescript/dot-notation": "error",
+  // noPropertyAccessFromIndexSignature 迁移期间关闭：开关打开后索引签名必须方括号访问，与本规则冲突。
+  "typescript/dot-notation": "off",
   "typescript/no-array-constructor": "error",
   "typescript/no-array-delete": "error",
   "typescript/no-base-to-string": "error",

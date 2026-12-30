@@ -53,9 +53,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
-
 import { NSIS_PLAN, resolveTauriCacheRoot } from "../build/tauri-tools-cache.mjs";
-
 /**
  * 一次 PowerShell 把全部现场读数取回（**单个子进程**，不为每一问各起一次）。
  *
@@ -183,7 +181,7 @@ export function sameWindowsPath(a, b) {
  * 自托管节点上装的是 Windows PowerShell 5.1，名字是 `powershell`）。
  *
  * @param {string} script
- * @param {{run?: (cmd: string, args: string[]) => {status: number | null, stdout?: string, stderr?: string, error?: Error | null}}} [io]
+ * @param {{run?: ((cmd: string, args: string[]) => {status: number | null, stdout?: string, stderr?: string, error?: Error | null}) | undefined}} [io]
  * @returns {{ok: boolean, data: Record<string, unknown> | null, detail: string}}
  */
 export function readProbe(script, io = {}) {
@@ -231,12 +229,14 @@ function isRecord(v) {
  */
 export function formatTree(label, v) {
   const o = isRecord(v) ? v : {};
-  const missing = Array.isArray(o.requiredMissing) ? o.requiredMissing.map(String).join(", ") : "?";
+  const missing = Array.isArray(o["requiredMissing"])
+    ? o["requiredMissing"].map(String).join(", ")
+    : "?";
   return (
     `[读数] ${label}：` +
-    `Test-Path=${o.exists ?? "?"}·Length=${o.length ?? "?"}·整树文件数=${o.treeCount ?? "?"}·` +
-    `/VERSION exit=${o.versionExit ?? "?"}·输出=${String(o.versionOut ?? "").trim() || "(空)"}·` +
-    `缺必需件=${missing || "(无)"}·Owner=${o.aclOwner ?? "?"}`
+    `Test-Path=${o["exists"] ?? "?"}·Length=${o["length"] ?? "?"}·整树文件数=${o["treeCount"] ?? "?"}·` +
+    `/VERSION exit=${o["versionExit"] ?? "?"}·输出=${String(o["versionOut"] ?? "").trim() || "(空)"}·` +
+    `缺必需件=${missing || "(无)"}·Owner=${o["aclOwner"] ?? "?"}`
   );
 }
 
@@ -260,7 +260,7 @@ export function nsisToolProbe(io = {}) {
    * 不另写 `path.join(env.LOCALAPPDATA, "tauri", "NSIS")`。 */
   const resolved = resolveTauriCacheRoot(env);
   const ensureDir = resolved.dir ? path.join(resolved.dir, NSIS_PLAN.cacheRel) : null;
-  log(`[读数] ensure 侧 %LOCALAPPDATA%=${String(env.LOCALAPPDATA ?? "").trim() || "(未设)"}`);
+  log(`[读数] ensure 侧 %LOCALAPPDATA%=${String(env["LOCALAPPDATA"] ?? "").trim() || "(未设)"}`);
   log(`[读数] ensure 侧落点来源=${resolved.from}`);
   log(`[读数] ensure 侧 tauri\\${NSIS_PLAN.cacheRel} 落点=${ensureDir ?? "(问不出)"}`);
 
@@ -282,11 +282,11 @@ export function nsisToolProbe(io = {}) {
     return 0;
   }
   const d = probe.data;
-  const knownLocal = String(d.knownLocalAppData ?? "").trim();
-  const knownNsis = String(d.knownNsis ?? "").trim();
+  const knownLocal = String(d["knownLocalAppData"] ?? "").trim();
+  const knownNsis = String(d["knownNsis"] ?? "").trim();
   log(`[读数] bundler known folder LocalApplicationData=${knownLocal || "(取不到)"}`);
   log(`[读数] bundler 侧 tauri\\${NSIS_PLAN.cacheRel} 落点=${knownNsis || "(取不到)"}`);
-  log(`[读数] 进程账号=${String(d.account ?? "?")}`);
+  log(`[读数] 进程账号=${String(d["account"] ?? "?")}`);
   const same =
     ensureDir && knownNsis
       ? sameWindowsPath(ensureDir, knownNsis)
@@ -294,8 +294,8 @@ export function nsisToolProbe(io = {}) {
         : "**否**"
       : "没法比（有一侧问不出）";
   log(`[读数] 两处落点是否同值=${same}`);
-  log(formatTree("ensure 侧 makensis.exe", d.ensure));
-  log(formatTree("bundler 侧 makensis.exe", d.known));
+  log(formatTree("ensure 侧 makensis.exe", d["ensure"]));
+  log(formatTree("bundler 侧 makensis.exe", d["known"]));
   log(
     "[读数] 结论=以上全是读数，不判绿判红；两处不同值或 /VERSION 跑不起来 ⇒ 照本单期望分叉定处置",
   );

@@ -1,5 +1,4 @@
 "use client";
-
 /* CanvasNode 的任务运行逻辑：挂载对账（useTaskReconcile）、runGenerate
  * （工作流分支，含轮询生命周期、下游自动孵化）与 retryGenerate。
  * 组件作用域闭包（d / patch / wfIO / React Flow setter）都经 args 显式传入。
@@ -12,6 +11,7 @@ import {
   type WorkflowIOMap,
 } from "~/components/studio/workflow/workflow-io";
 import { type CanvasNodeData, defaultData } from "~/lib/project-canvas/canvas-types";
+import type { CanvasNodePatch } from "./use-node-patch";
 import { makeNodeId, placeCanvasNode } from "~/lib/project-canvas/canvas-helpers";
 import {
   importOutputAsInput,
@@ -21,6 +21,7 @@ import {
   type TaskResult,
 } from "~/lib/project-canvas/canvas-api";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { describeSampleProgress, type SampleProgressText } from "~/lib/progress";
 import { setActiveTaskId } from "~/components/studio/project-canvas/active-task";
 import { emitAppEvent } from "~/lib/app-events";
@@ -28,9 +29,7 @@ import { buildCanvasGeneratePayload } from "~/components/studio/project-canvas/C
 import { loadEffectiveSeedMode } from "~/lib/workshop/mode-contract-source";
 import { parseGenerateInput, type GenerateInput } from "~/lib/workflow/workflow-generate-input";
 import { errorMessage } from "~/lib/error-message";
-
 import { useTaskReconcile } from "./use-task-reconcile";
-
 /** 导入产物失败就回落 null（调用处按「没有导入成功」分支处理）。 */
 async function importOutputOrNull(localPath: string): Promise<string | null> {
   try {
@@ -39,7 +38,6 @@ async function importOutputOrNull(localPath: string): Promise<string | null> {
     return null;
   }
 }
-
 /** 成功产物自动孵化一个下游图片 / 视频节点并连到本节点输出句柄；返回 sinkId。 */
 async function spawnDownstreamSink({
   base,
@@ -160,7 +158,7 @@ export type UseGenerateArgs = {
   d: CanvasNodeData;
   getNode: (id: string) => Node | undefined;
   id: string;
-  patch: (p: Partial<CanvasNodeData>) => void;
+  patch: (p: CanvasNodePatch) => void;
   /** 屏幕坐标 → 画布坐标（`useReactFlow().screenToFlowPosition`）——
    *  自动孵化下游节点时由出口用它换算落点。 */
   screenToFlowPosition: (p: XYPosition) => XYPosition;
@@ -185,6 +183,7 @@ export function useGenerate({
   getNode,
   screenToFlowPosition,
 }: UseGenerateArgs) {
+  const scopedProjectId = useScopedProjectId();
   /* 轮询期间最新一拍的进度明细（步数 / 已用 / 预估剩余 / 速度）。 */
   const [progressDetail, setProgressDetail] = useState<SampleProgressText | null>(null);
   useTaskReconcile({
@@ -207,7 +206,7 @@ export function useGenerate({
         return;
       }
       /* 同时把进度重置为 0，好让水填充覆盖层从底部起步。 */
-      patch({ status: "running", error: undefined, progress: 0 });
+      patch({ status: "running", progress: 0 });
       setProgressDetail(null);
       /* 把 `payload` 提到外层，好让 catch 块也能把请求快照进 errorContext。 */
       let payload: GenerateInput | null = null;
@@ -219,7 +218,7 @@ export function useGenerate({
           wfIO,
           wfParamMap,
           wfMode,
-          projectId: getActiveId(),
+          projectId: scopedProjectId ?? getActiveId(),
           contractSeedMode,
         });
         const taskId = await startGenerate(payload);
@@ -247,7 +246,9 @@ export function useGenerate({
             error: result.error,
             taskId: result.taskId,
             errorStatus: result.status,
-            validationErrors: result.validationErrors,
+            ...(result.validationErrors === undefined
+              ? {}
+              : { validationErrors: result.validationErrors }),
             errorContext: {
               request: result.params ?? payload,
               timestamp: new Date().toISOString(),
@@ -286,7 +287,7 @@ export function useGenerate({
       return;
     }
     try {
-      patch({ status: "running", error: undefined });
+      patch({ status: "running" });
       setProgressDetail(null);
       const taskId = await startGenerate(parsed.input);
       patch({ taskId });
@@ -307,7 +308,9 @@ export function useGenerate({
           error: result.error,
           taskId: result.taskId,
           errorStatus: result.status,
-          validationErrors: result.validationErrors,
+          ...(result.validationErrors === undefined
+            ? {}
+            : { validationErrors: result.validationErrors }),
           errorContext: {
             request: result.params ?? req,
             timestamp: new Date().toISOString(),

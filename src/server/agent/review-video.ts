@@ -16,11 +16,15 @@ import { extractMidFrameUrl, extractTailFrameUrl } from "~/server/film/tail-fram
 import { characterRefsOf } from "./review-refs";
 import { str, VERDICT_SCHEMA, visionConfigOrThrow, nowIso } from "./review-parts";
 
+const REVIEW_FRAME_FRACTIONS = [0, 0.25, 0.5, 0.75] as const;
+
+/** 抽 5 帧（首帧 / 25% / 中帧 / 75% / 末帧）：比三帧更容易暴露中段漂移与闪烁。 */
 async function extractReviewFrames(videoUrl: string, duration: number): Promise<Array<string>> {
-  const midSeconds = duration > 0 ? duration / 2 : 1.5;
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 3;
   const frames = await Promise.all([
-    extractMidFrameUrl(videoUrl, 0),
-    extractMidFrameUrl(videoUrl, midSeconds),
+    ...REVIEW_FRAME_FRACTIONS.map((fraction) =>
+      extractMidFrameUrl(videoUrl, Math.round(safeDuration * fraction * 100) / 100),
+    ),
     extractTailFrameUrl(videoUrl),
   ]);
   const urls = frames.filter((url): url is string => typeof url === "string" && url !== "");
@@ -34,15 +38,19 @@ async function extractReviewFrames(videoUrl: string, duration: number): Promise<
 }
 
 /**
- * 视频视觉评审内核：抽首 / 中 / 末三帧并与生效定妆照比对，按 shotImage rubric
+ * 视频视觉评审内核：抽首 / 25% / 中 / 75% / 末五帧并与生效定妆照比对，按 shotImage rubric
  * （动漫项目自动走动漫量表）判定；无写副作用，调用方决定判定落到哪。
  */
 export async function scoreShotVideo(
   row: Pick<Production, "characters" | "type">,
   rec: Record<string, unknown>,
   videoUrl: string,
+  durationOverride?: number,
 ): Promise<ReviewVerdict> {
-  const duration = typeof rec.duration === "number" && rec.duration > 0 ? rec.duration : 3;
+  const recDuration =
+    typeof rec["duration"] === "number" && rec["duration"] > 0 ? rec["duration"] : 3;
+  const duration =
+    durationOverride !== undefined && durationOverride > 0 ? durationOverride : recDuration;
   const frameUrls = await extractReviewFrames(videoUrl, duration);
   const { characterNames, portraitUrls } = characterRefsOf(row, rec);
   const cfg = await visionConfigOrThrow();

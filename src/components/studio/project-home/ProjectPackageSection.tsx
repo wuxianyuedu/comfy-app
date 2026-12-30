@@ -9,6 +9,7 @@ import { Download, FileArchive, Upload } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { FilePickerButton } from "~/components/ui/file-picker";
 import { fmtBytes } from "~/lib/format-bytes";
+import { cn } from "~/lib/utils";
 import type {
   ProjectExportNotice,
   ProjectImportNotice,
@@ -41,100 +42,175 @@ const MissingAssets = ({ assets }: { assets: Array<string> }) => {
   );
 };
 
-const ReviewExportResultView = ({ notice }: { notice: ReviewExportNotice }) => (
+const ResultCard = ({
+  children,
+  className,
+  closeLabel,
+  onClose,
+  testId,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  closeLabel: string;
+  onClose: () => void;
+  testId: string;
+}) => (
   <div
-    className="border-border-subtle bg-surface-1 rounded-lg border px-3 py-2 text-xs"
-    data-testid="review-export-result"
+    className={cn(
+      "border-border-subtle bg-surface-1 rounded-lg border px-3 py-2 text-xs",
+      className,
+    )}
+    data-testid={testId}
     role="status"
   >
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      <Button
+        aria-label={closeLabel}
+        className="h-6 shrink-0 px-1.5 text-xs"
+        onClick={onClose}
+        size="xs"
+        variant="ghost"
+      >
+        关闭
+      </Button>
+    </div>
+  </div>
+);
+
+const ReviewExportResultView = ({
+  notice,
+  onClose,
+}: {
+  notice: ReviewExportNotice;
+  onClose: () => void;
+}) => (
+  <ResultCard closeLabel="关闭评审导出结果" onClose={onClose} testId="review-export-result">
     <p className="text-ink">
       已导出评审包 <span className="font-medium">{notice.fileName}</span>（{sizeText(notice.size)}
       ）：镜头 {String(notice.summary.shots)} · 角色 {String(notice.summary.characters)} · 关键帧{" "}
       {String(notice.summary.frames)}
     </p>
     <MissingAssets assets={notice.missingAssets} />
-  </div>
+  </ResultCard>
 );
 
-const ReviewImportResultView = ({ notice }: { notice: ReviewImportNotice }) => (
-  <div
-    className="border-border-subtle bg-surface-1 flex flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs"
-    data-testid="review-import-result"
-    role="status"
+const ReviewImportResultView = ({
+  notice,
+  onClose,
+}: {
+  notice: ReviewImportNotice;
+  onClose: () => void;
+}) => (
+  <ResultCard
+    className="flex flex-col gap-1.5"
+    closeLabel="关闭评审导入结果"
+    onClose={onClose}
+    testId="review-import-result"
   >
-    <p className="text-ink font-medium">评审意见导入结果</p>
-    {notice.stale && (
-      <p className="text-warning-strong" data-testid="review-import-stale" role="alert">
-        旧版提示：{notice.warning ?? "意见对应的是旧版（项目指纹已变化），请核对后再采用"}
+    <div className="flex flex-col gap-1.5">
+      <p className="text-ink font-medium">评审意见导入结果</p>
+      {notice.stale && (
+        <p className="text-warning-strong" data-testid="review-import-stale" role="alert">
+          旧版提示：{notice.warning ?? "意见对应的是旧版（项目指纹已变化），请核对后再采用"}
+        </p>
+      )}
+      <p className="text-ink-soft">
+        已写回：剧本 {notice.applied.script ? "1 条" : "0 条"} · 镜头裁决{" "}
+        {String(notice.applied.shotVerdicts)} 条 · 镜头评分 {String(notice.applied.shotRatings)} 条
+        · 角色裁决 {String(notice.applied.characterVerdicts)} 条
       </p>
-    )}
-    <p className="text-ink-soft">
-      已写回：剧本 {notice.applied.script ? "1 条" : "0 条"} · 镜头裁决{" "}
-      {String(notice.applied.shotVerdicts)} 条 · 镜头评分 {String(notice.applied.shotRatings)} 条 ·
-      角色裁决 {String(notice.applied.characterVerdicts)} 条
-    </p>
-    {notice.notes.length > 0 && (
-      <div>
-        <p className="text-ink-muted">说明</p>
-        <ul className="text-ink-soft list-disc pl-5" data-testid="review-import-notes">
-          {notice.notes.map((note, index) => (
-            <li key={`${String(index)}:${note}`}>{note}</li>
-          ))}
-        </ul>
-      </div>
-    )}
-    {notice.errors.length > 0 && (
-      <div>
-        <p className="text-destructive">未写回条目（{String(notice.errors.length)} 条）</p>
-        <ul className="text-destructive list-disc pl-5" data-testid="review-import-errors">
-          {notice.errors.map((error, index) => (
-            <li key={`${String(index)}:${error.section}:${error.id}`}>
-              {error.section} · {error.id}：{error.message}
-            </li>
-          ))}
-        </ul>
-      </div>
-    )}
-  </div>
+      {notice.notes.length > 0 && (
+        <div>
+          <p className="text-ink-muted">说明</p>
+          <ul className="text-ink-soft list-disc pl-5" data-testid="review-import-notes">
+            {notice.notes.map((note, index) => (
+              <li key={`${String(index)}:${note}`}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {notice.errors.length > 0 && (
+        <div>
+          <p className="text-destructive">未写回条目（{String(notice.errors.length)} 条）</p>
+          <ul className="text-destructive list-disc pl-5" data-testid="review-import-errors">
+            {notice.errors.map((error, index) => (
+              <li key={`${String(index)}:${error.section}:${error.id}`}>
+                {error.section} · {error.id}：{error.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  </ResultCard>
 );
 
-const ProjectExportResultView = ({ notice }: { notice: ProjectExportNotice }) => (
-  <div
-    className="border-border-subtle bg-surface-1 rounded-lg border px-3 py-2 text-xs"
-    data-testid="project-export-result"
-    role="status"
-  >
+const ProjectExportResultView = ({
+  notice,
+  onClose,
+}: {
+  notice: ProjectExportNotice;
+  onClose: () => void;
+}) => (
+  <ResultCard closeLabel="关闭项目导出结果" onClose={onClose} testId="project-export-result">
     <p className="text-ink">
       已导出项目包 <span className="font-medium">{notice.fileName}</span>（{sizeText(notice.size)}
       ）· 资产 {String(notice.assets)} 个
     </p>
     <MissingAssets assets={notice.missingAssets} />
-  </div>
+  </ResultCard>
 );
 
-const ProjectImportResultView = ({ notice }: { notice: ProjectImportNotice }) => (
-  <div
-    className="border-border-subtle bg-surface-1 flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs"
-    data-testid="project-import-result"
-    role="status"
-  >
-    <p className="text-ink">
-      已导入项目「{notice.name}」 · 新项目 id：
-      <code className="font-mono">{notice.projectId}</code> · 资产 {String(notice.assetsWritten)}{" "}
-      个（项目列表已刷新）
-    </p>
-    {notice.warnings.length > 0 && (
-      <ul className="text-warning-strong list-disc pl-5">
-        {notice.warnings.map((warning) => (
-          <li key={warning}>{warning}</li>
-        ))}
-      </ul>
-    )}
-    <MissingAssets assets={notice.missingAssets} />
-  </div>
+const ProjectImportResultView = ({
+  notice,
+  onClose,
+  onOpenProject,
+}: {
+  notice: ProjectImportNotice;
+  onClose: () => void;
+  onOpenProject?: ((projectId: string) => void) | undefined;
+}) => (
+  <ResultCard closeLabel="关闭项目导入结果" onClose={onClose} testId="project-import-result">
+    <div className="flex flex-col gap-1">
+      <p className="text-ink">
+        已导入项目「{notice.name}」 · 新项目 id：
+        <code className="font-mono">{notice.projectId}</code> · 资产 {String(notice.assetsWritten)}{" "}
+        个（项目列表已刷新）
+      </p>
+      {onOpenProject !== undefined && (
+        <div>
+          <Button
+            className="h-7 px-2 text-xs"
+            onClick={() => {
+              onOpenProject(notice.projectId);
+            }}
+            size="xs"
+            variant="primary"
+          >
+            打开项目
+          </Button>
+        </div>
+      )}
+      {notice.warnings.length > 0 && (
+        <ul className="text-warning-strong list-disc pl-5">
+          {notice.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      )}
+      <MissingAssets assets={notice.missingAssets} />
+    </div>
+  </ResultCard>
 );
 
-export const ProjectPackageSection = ({ projectId }: { projectId?: string }) => {
+export const ProjectPackageSection = ({
+  projectId,
+  onOpenProject,
+}: {
+  onOpenProject?: ((projectId: string) => void) | undefined;
+  projectId?: string | undefined;
+}) => {
   const c = useReviewPackageActions(projectId);
   const hasProject = projectId !== undefined && projectId !== "";
   return (
@@ -200,10 +276,22 @@ export const ProjectPackageSection = ({ projectId }: { projectId?: string }) => 
             导出评审包 / 项目包需要先打开一个项目；导入项目包可直接使用。
           </p>
         )}
-        {c.reviewExport !== null && <ReviewExportResultView notice={c.reviewExport} />}
-        {c.reviewImport !== null && <ReviewImportResultView notice={c.reviewImport} />}
-        {c.projectExport !== null && <ProjectExportResultView notice={c.projectExport} />}
-        {c.projectImport !== null && <ProjectImportResultView notice={c.projectImport} />}
+        {c.reviewExport !== null && (
+          <ReviewExportResultView notice={c.reviewExport} onClose={c.clearReviewExport} />
+        )}
+        {c.reviewImport !== null && (
+          <ReviewImportResultView notice={c.reviewImport} onClose={c.clearReviewImport} />
+        )}
+        {c.projectExport !== null && (
+          <ProjectExportResultView notice={c.projectExport} onClose={c.clearProjectExport} />
+        )}
+        {c.projectImport !== null && (
+          <ProjectImportResultView
+            notice={c.projectImport}
+            onClose={c.clearProjectImport}
+            onOpenProject={onOpenProject}
+          />
+        )}
       </div>
     </section>
   );

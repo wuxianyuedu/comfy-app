@@ -292,10 +292,10 @@ describe("synthesizeFirstFrame · 角色 LoRA", () => {
     ];
     const res = await mod.synthesizeFirstFrame({ ...opts, loras });
     const input = mocks.createTask.mock.calls[0]?.[0];
-    if (!isRecord(input) || !isRecord(input.values)) {
+    if (!isRecord(input) || !isRecord(input["values"])) {
       throw new TypeError("createWorkflowRunTask 入参缺 values");
     }
-    expect(input.values.loras).toEqual(loras);
+    expect(input["values"]["loras"]).toEqual(loras);
     expect(res.warnings).toEqual([
       "工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b",
     ]);

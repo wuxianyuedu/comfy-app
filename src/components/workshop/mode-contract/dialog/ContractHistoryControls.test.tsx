@@ -16,6 +16,7 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
   return {
     mode: "T2I",
     draft: derivedModeContract("T2I"),
+    failedModes: [],
     configured: [],
     devCheckout: true,
     stored: [],

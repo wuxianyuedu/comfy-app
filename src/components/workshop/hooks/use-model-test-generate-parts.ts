@@ -21,12 +21,15 @@ import type {
 
 /** 生成 / 取消动作的入参：主 hook 的状态与读数按引用传入。 */
 export type ModelTestGenerateArgs = {
+  /** 全量候选（含跨用途）：按会话键反解出的目标模型解析候选。 */
+  allCandidates: ReadonlyArray<TestCandidate>;
   appendResponseRows: (key: string, rows: ReadonlyArray<ApiCallDebugRow>) => void;
   appendTaskLog: (key: string, entry: TaskLogEntry) => void;
   /** 请求体组装（唯一入口）：值由调用处显式给（生成可带表单值覆盖，相关记录）。 */
   buildBodies: (
     values: ModelTestValues,
     referenceImages?: Array<string>,
+    target?: { kind: ModelTestKind; mode: string; model: string },
   ) => ReturnType<typeof buildRequestBodies>;
   chatParameters: ChatParameters;
   /** 对话测试：显式接收取消信号，取消会穿透 tRPC 到达上游请求。 */

@@ -165,7 +165,7 @@ describe("asset.regeneratePlan —— 按参数快照重生成（FR-AL-04）", (
     expect(plan.prefill.workflowId).toBe("wf-1");
     expect(plan.prefill.sourceAssetId).toBe(assetId);
     expect(plan.newSeed).not.toBe(871_224_519);
-    expect(plan.newSeedPrefill?.inputs.seed).toBe(String(plan.newSeed));
+    expect(plan.newSeedPrefill?.inputs["seed"]).toBe(String(plan.newSeed));
     expect(plan.fields.find((field) => field.id === "workflow")?.status).toBe("same");
     expect(plan.fields.find((field) => field.id === "prompt")?.nextValue).toBe(
       "霓虹雨夜的赛博朋克街景",
@@ -182,7 +182,7 @@ describe("asset.regeneratePlan —— 按参数快照重生成（FR-AL-04）", (
     expect(plan.workflowFound).toBe(false);
     expect(plan.workflowMessage).toContain("工作流已不存在或不可用");
     expect(plan.prefill.workflowId).toBeUndefined();
-    expect(plan.prefill.inputs.prompt).toBe("霓虹雨夜的赛博朋克街景");
+    expect(plan.prefill.inputs["prompt"]).toBe("霓虹雨夜的赛博朋克街景");
     expect(plan.fields.find((field) => field.id === "workflow")?.status).toBe("missing");
     expect(plan.warnings).toContain(plan.workflowMessage);
   });

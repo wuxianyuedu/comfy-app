@@ -15,6 +15,7 @@ import type { ProductionRun } from "~/lib/production/run-types";
 import type { StartRunResult, WorkshopMediaExecutor } from "./media-executor";
 import { runStartInputOf, runStartInputShape } from "./workshop-run-input";
 import { waitForRunStop, waitSecondsBudget, type RunStatusSnapshot } from "./workshop-run-wait";
+import { DESTRUCTIVE_ANNOTATIONS } from "./mcp-tool-annotations";
 
 export type WorkshopRunToolOrchestrator = {
   controlRun(
@@ -68,7 +69,8 @@ export function registerWorkshopRunTool(
     {
       title: "启动自主成片",
       description:
-        "立即启动绑定项目的自主执行 run（与界面 / CLI / run.start 同一份 run），不阻塞地返回 runId（同时作为 handle）与当前 run/action；可用于驱动「剧本→成片」或从已有进度续跑。approvalMode=auto 自动推进，stage/shot 在审批停点停下。可选 wait=true 或 waitSeconds（1–60，默认 50）做有界等待到下一停点；超时回 pending=true，可再用 workshop_get_run_status(wait=true) 续等；取消用 workshop_control_run(action=cancel)。",
+        "立即启动绑定项目的自主执行 run（与界面 / CLI / run.start 同一份 run），不阻塞地返回 runId（同时作为 handle）与当前 run/action；可用于驱动「剧本→成片」或从已有进度续跑。approvalMode=auto 自动推进，stage/shot 在审批停点停下。可选 wait=true 或 waitSeconds（1–60，默认 50）做有界等待到下一停点；超时回 pending=true，可再用 workshop_get_run_status(wait=true) 续等；取消用 workshop_control_run(action=cancel)。destructive：启动执行会消耗预算并自动生成 / 覆盖项目内产物（旧产物可能不再被采用，不可恢复），不删除绑定项目。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().min(1).describe("工坊会话 id（绑定项目）"),
         ...runStartInputShape,
@@ -120,7 +122,8 @@ export function registerWorkshopRunTool(
     {
       title: "控制自主成片",
       description:
-        "统一控制绑定项目的自主执行 run：action=pause|resume|approve|cancel 与 tRPC run.pause/resume/approve/cancel 同一份 production.run 裁决（界面刷新即见，应用内宿主会拉起执行引擎；approve 可带 appendBudget 追加预算）；action=regenerate_shot 需 shotId 与 mode=gacha|reprompt（可带 newPrompt），经应用媒体执行器重出单镜并让 rev 自增。返回当前 run/action 或重出结果。",
+        "统一控制绑定项目的自主执行 run：action=pause|resume|approve|cancel 与 tRPC run.pause/resume/approve/cancel 同一份 production.run 裁决（界面刷新即见，应用内宿主会拉起执行引擎；approve 可带 appendBudget 追加预算）；action=regenerate_shot 需 shotId 与 mode=gacha|reprompt（可带 newPrompt），经应用媒体执行器重出单镜（两种模式都会换新种子）并让 rev 自增。返回当前 run/action 或重出结果。destructive：cancel 会中止当前 run，未完成进度不再推进（不可恢复）；resume/approve 会继续自动生成、消耗预算并可能产生 / 覆盖产物；regenerate_shot 会退回并重出该镜、已有评审失效且旧产物不再被采用；均不删除绑定项目。",
+      annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().min(1).describe("工坊会话 id（绑定项目）"),
         action: z
@@ -135,7 +138,9 @@ export function registerWorkshopRunTool(
         mode: z
           .enum(["gacha", "reprompt"])
           .optional()
-          .describe("action=regenerate_shot 时必填：gacha 换种子 / reprompt 改写提示词"),
+          .describe(
+            "action=regenerate_shot 时必填：gacha 同提示词换种子 / reprompt 改写提示词并换新种子",
+          ),
         newPrompt: z
           .string()
           .max(2000)

@@ -92,7 +92,7 @@ describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", (
      * 入口，不引 TS），真源在 `endpoints.ts` / `client.ts`。两边对不上就红。 */
     const rangeMatch = /const PROBE_RANGE = (?<range>\d+);/.exec(CLIENT_FAMILY_SRC);
     expect(rangeMatch, "client 一族里找不到 PROBE_RANGE").not.toBeNull();
-    const probeRange = Number(rangeMatch?.groups?.range);
+    const probeRange = Number(rangeMatch?.groups?.["range"]);
 
     const ports = comfyProbeWindowPorts();
     expect(ports).toEqual(
@@ -133,7 +133,7 @@ describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", (
     );
     // 应用侧那个键是 `comfyui/client.ts` 的最高优先级覆盖（也是
     // `baseForLocalPort()` 见到就放弃进程表反查的那个）—— 名字不能写错。
-    expect(CLIENT_FAMILY_SRC).toContain("process.env.COMFYUI_BASE");
+    expect(CLIENT_FAMILY_SRC).toContain('process.env["COMFYUI_BASE"]');
   });
 });
 
@@ -525,7 +525,7 @@ describe("探测时机：判「起之前有没有别人」就不能挂在 global
     expect(runner).toContain("webServerPluginsForConfig(config2)");
     const config = readText("playwright.config.ts");
     // 两条 webServer 各有一处 `reuseExistingServer: !process.env.CI`。
-    const flags = config.match(/reuseExistingServer: !process\.env\.CI/g) ?? [];
+    const flags = config.match(/reuseExistingServer: !process\.env(?:\.CI|\["CI"\])/g) ?? [];
     expect(flags.length).toBe(2);
   });
 
@@ -583,7 +583,7 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
      * —— 这里把它与模块导出对一遍，漂了就红。 */
     const cliSrc = readText("e2e/support/fake-comfyui/comfy_cli/cli.py");
     const defaults = [...cliSrc.matchAll(/E2E_FAKE_COMFY_PORT", "(?<port>\d+)"/g)].map((m) =>
-      Number(m.groups?.port),
+      Number(m.groups?.["port"]),
     );
     expect(defaults.length).toBeGreaterThan(0);
     for (const d of defaults) {

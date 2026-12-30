@@ -156,7 +156,7 @@ async function seedControlInputs(args: {
   mode: string | null;
   resolved: Record<string, string | null>;
 }): Promise<WorkflowInputs> {
-  const seedIoKey = args.resolved.seed;
+  const seedIoKey = args.resolved["seed"];
   const seedEntry =
     typeof seedIoKey === "string" && seedIoKey !== "" ? args.io[seedIoKey] : undefined;
   const seedNodeId = seedEntry === undefined ? undefined : seedEntry.nodeId;
@@ -197,7 +197,10 @@ export async function buildLibraryWorkflowInput(
   const io = detail.workflowIO;
   const modes = availableModesOf(detail);
   const mode = resolveModeForRequest(detail, modes, requestedMode);
-  const effectiveContractIds = contractIds ?? (await loadEffectiveContract(mode))?.inputs;
+  /* 契约只用来取口清单（调用方给了就用它的）；尺寸来源由工作流自己的 paramMap 指定。
+   * 契约读不到时回落 —— 不因注册表不可用阻断生成。 */
+  const effectiveContract = await loadEffectiveContract(mode);
+  const effectiveContractIds = contractIds ?? effectiveContract?.inputs;
   const mountPorts = mountImagePortsForNodes({
     graphImagePorts: detail.imageInputPorts,
     mountNodeIds: referenceLoaderMountNodes(detail.paramMap),

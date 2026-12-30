@@ -14,6 +14,7 @@ const orchestrator = vi.hoisted(() => ({
     (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
       Promise.resolve({ url: "file://comfy/1.png" }),
   ),
+  getSession: vi.fn(() => null),
 }));
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
 
@@ -37,12 +38,12 @@ async function connect(media?: WorkshopMediaExecutor) {
 }
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   if (!Array.isArray(content)) {
     return "";
   }
   const first = asRecord(content[0]);
-  return typeof first?.text === "string" ? first.text : "";
+  return typeof first?.["text"] === "string" ? first["text"] : "";
 }
 
 beforeEach(() => {

@@ -68,8 +68,8 @@ function gate(files: Record<string, string>): { ok: boolean; output: string } {
     };
   } catch (error) {
     const e: Record<string, unknown> = isExecFailure(error) ? error : {};
-    const stdout = typeof e.stdout === "string" ? e.stdout : "";
-    const stderr = typeof e.stderr === "string" ? e.stderr : "";
+    const stdout = typeof e["stdout"] === "string" ? e["stdout"] : "";
+    const stderr = typeof e["stderr"] === "string" ? e["stderr"] : "";
     return { ok: false, output: `${stdout}${stderr}` };
   }
 }

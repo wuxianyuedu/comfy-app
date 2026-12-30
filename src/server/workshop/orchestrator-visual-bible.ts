@@ -4,6 +4,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq } from "drizzle-orm";
 
+import { parseProjectType } from "~/lib/workshop/project-type";
 import type { ProjectMeta } from "~/lib/workshop/types";
 import { parseJsonColumn } from "~/server/db/json-columns";
 import { episode, episodeAsset, season, seriesAsset } from "~/server/db/schema";
@@ -14,18 +15,40 @@ import {
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
+import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import * as repo from "./repository";
 import type { WorkshopSessionState } from "./types";
 
 export const VISUAL_BIBLE_ASSET_NAME = "视觉圣经";
 
-export type MetaPatch = Partial<
-  Pick<ProjectMeta, "title" | "type" | "tone" | "logline" | "visualBible" | "negativeExtra">
->;
+export type MetaPatch = {
+  [K in "title" | "tone" | "logline" | "visualBible" | "negativeExtra"]?:
+    | ProjectMeta[K]
+    | undefined;
+} & { type?: string | undefined };
+
+type NormalizedMetaPatch = {
+  [K in "title" | "type" | "tone" | "logline" | "visualBible" | "negativeExtra"]?:
+    | ProjectMeta[K]
+    | undefined;
+};
+
+function normalizeMetaPatch(patch: MetaPatch): NormalizedMetaPatch {
+  const { type, ...rest } = patch;
+  return type === undefined ? rest : { ...rest, type: parseProjectType(type) };
+}
 
 /** 把元信息补丁并进会话状态；写视觉圣经 / 负面清单时重算角色与镜头提示词。 */
-export function applyMetaPatch(state: WorkshopSessionState, patch: MetaPatch): boolean {
-  state.meta = { ...state.meta, ...patch };
+export function applyMetaPatch(state: WorkshopSessionState, patch: NormalizedMetaPatch): boolean {
+  state.meta = {
+    ...state.meta,
+    ...(patch.title === undefined ? {} : { title: patch.title }),
+    ...(patch.type === undefined ? {} : { type: patch.type }),
+    ...(patch.tone === undefined ? {} : { tone: patch.tone }),
+    ...(patch.logline === undefined ? {} : { logline: patch.logline }),
+    ...(patch.visualBible === undefined ? {} : { visualBible: patch.visualBible }),
+    ...(patch.negativeExtra === undefined ? {} : { negativeExtra: patch.negativeExtra }),
+  };
   const promptMetaChanged = patch.visualBible !== undefined || patch.negativeExtra !== undefined;
   if (!promptMetaChanged) {
     return false;
@@ -45,18 +68,19 @@ export async function bindEpisodeIfGiven(
   await repo.bindEpisodeToProject({ episodeId, projectId });
 }
 
-async function setMetaImpl(id: string, patch: MetaPatch) {
+async function setMetaImpl(id: string, patch: NormalizedMetaPatch, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   const changed = applyMetaPatch(state, patch);
-  await repo.updateState(id, state, baseline);
+  await persistState(id, state, baseline, options);
   if (changed && state.projectId) {
     await syncVisualBibleSeriesAsset(state.projectId, state.meta);
   }
-  return state.meta;
+  return withWriteOutcome(state, state.meta);
 }
 
-export async function setMeta(id: string, patch: MetaPatch) {
-  return sessionMutationMutex.run(id, () => setMetaImpl(id, patch));
+export async function setMeta(id: string, patch: MetaPatch, options?: WriteOptions) {
+  const normalized = normalizeMetaPatch(patch);
+  return sessionMutationMutex.run(id, () => setMetaImpl(id, normalized, options));
 }
 
 export async function syncVisualBibleSeriesAsset(

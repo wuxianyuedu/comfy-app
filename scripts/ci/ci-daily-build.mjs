@@ -73,9 +73,9 @@ import { main as artifactMain } from "../build/artifact-run.mjs";
  */
 export function runContext(env = process.env) {
   return {
-    event: String(env.CNB_EVENT ?? "(本机 / 无事件变量)"),
-    buildId: String(env.CNB_BUILD_ID ?? "(无)"),
-    user: String(env.CNB_BUILD_USER_NICKNAME ?? env.CNB_BUILD_USER ?? "(无)"),
+    event: String(env["CNB_EVENT"] ?? "(本机 / 无事件变量)"),
+    buildId: String(env["CNB_BUILD_ID"] ?? "(无)"),
+    user: String(env["CNB_BUILD_USER_NICKNAME"] ?? env["CNB_BUILD_USER"] ?? "(无)"),
   };
 }
 

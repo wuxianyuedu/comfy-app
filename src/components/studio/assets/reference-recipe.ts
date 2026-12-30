@@ -49,18 +49,18 @@ const ROLES: ReadonlyArray<ReferenceRole> = REFERENCE_RECIPE_ROLES;
 
 /** 外部 JSON 进来的形状逐字段判，不信任 `params` 的断言。 */
 export function isReferenceRecipe(value: unknown): value is ReferenceRecipe {
-  if (!isPlainRecord(value) || !Array.isArray(value.slots)) {
+  if (!isPlainRecord(value) || !Array.isArray(value["slots"])) {
     return false;
   }
-  return value.slots.every((slot) => {
+  return value["slots"].every((slot) => {
     if (!isPlainRecord(slot)) {
       return false;
     }
     return (
-      typeof slot.role === "string" &&
-      ROLES.some((role) => role === slot.role) &&
-      typeof slot.label === "string" &&
-      typeof slot.localPath === "string"
+      typeof slot["role"] === "string" &&
+      ROLES.some((role) => role === slot["role"]) &&
+      typeof slot["label"] === "string" &&
+      typeof slot["localPath"] === "string"
     );
   });
 }

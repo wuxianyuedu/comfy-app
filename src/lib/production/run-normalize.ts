@@ -107,6 +107,16 @@ export type ProductionRun = RunFilmOptions & {
   stage: ProductionStage;
   status: RunStatus;
   /**
+   * 分镜文本评审通过（pass=true）的镜头 rev 快照：出图后 `review_shots` 可据此跳过重复文本评审，
+   * 只做视觉评审；改写过的提示词不记在这里，出图后仍会复评新提示词的文本质量。
+   */
+  storyboardPassedRev: Record<string, number>;
+  /**
+   * 出图前文本评审已收口的镜头 rev 快照（通过或已按意见改写提示词）：rev 变大则重新纳入
+   * `review_storyboard`，避免在生图前反复评审同一版提示词。
+   */
+  storyboardReviewedRev: Record<string, number>;
+  /**
    * 分镜联动：上次规划分镜时的剧本指纹。与当前不等 → 剧本在分镜之后变过
    * （AI 改写定稿 / 人手改）→ 重排分镜，让下游真的吃到新剧本（仅 autoReview 生效）。
    */
@@ -124,6 +134,10 @@ export type ProductionRun = RunFilmOptions & {
   videoDoneAt: string;
   /** 逐镜视频阶段已建的影片 id（非空=视频在跑/已就绪，成片阶段只等合成）。 */
   videoFilmId: string;
+  /** 人工放行视频质检（approve 停在 video 的质检闸）时的 rev 快照；重出后 rev 变新即失效。 */
+  videoQcAcceptedRev: Record<string, number>;
+  /** 每个镜头「视频质检已按当前 rev 完成」的快照（成功或失败读数都算完成）。 */
+  videoReviewedRev: Record<string, number>;
   /** 每个镜头「视频已按当前 rev 生成」的快照；rev 变大 → 该镜需重出视频。 */
   videoShotRev: Record<string, number>;
   /** 逐镜视频认领时间（非空=本 run 已 kick 过视频，避免重复起管线）。 */
@@ -165,14 +179,14 @@ function parseRunLog(raw: unknown): Array<RunStep> {
   const steps: Array<RunStep> = [];
   for (const step of raw) {
     const rec = asRecord(step);
-    if (!rec || typeof rec.ts !== "string") {
+    if (!rec || typeof rec["ts"] !== "string") {
       continue;
     }
     steps.push({
-      ts: rec.ts,
-      kind: stringOr(rec.kind, "info"),
-      ok: rec.ok !== false,
-      detail: stringOr(rec.detail),
+      ts: rec["ts"],
+      kind: stringOr(rec["kind"], "info"),
+      ok: rec["ok"] !== false,
+      detail: stringOr(rec["detail"]),
     });
   }
   return steps;
@@ -225,6 +239,8 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   videoDoneAt: "",
   videoAttempts: {},
   videoShotRev: {},
+  videoReviewedRev: {},
+  videoQcAcceptedRev: {},
   processedShotRev: {},
   autoReview: false,
   characterRefsDone: false,
@@ -244,6 +260,8 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   scriptReviewDigest: "",
   scriptReviewAttempts: 0,
   scriptRevisionPending: false,
+  storyboardPassedRev: {},
+  storyboardReviewedRev: {},
   storyboardScriptDigest: "",
   liveActivity: null,
   log: [],
@@ -260,60 +278,64 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
   if (!obj) {
     return { ...DEFAULT_PRODUCTION_RUN };
   }
-  const status = isRunStatus(obj.status) ? obj.status : "idle";
-  const approvalMode = isApprovalMode(obj.approvalMode) ? obj.approvalMode : "stage";
+  const status = isRunStatus(obj["status"]) ? obj["status"] : "idle";
+  const approvalMode = isApprovalMode(obj["approvalMode"]) ? obj["approvalMode"] : "stage";
   const { currentStep, liveActivity, source } = parseRunActiveFields(obj, status);
   return {
     ...normalizeRunFilmOptions(obj),
     status,
     approvalMode,
-    runId: stringOr(obj.runId),
-    stage: isProductionStage(obj.stage) ? obj.stage : "script",
-    goal: stringOr(obj.goal),
-    awaitingStage: isProductionStage(obj.awaitingStage) ? obj.awaitingStage : null,
-    awaitingReason: stringOr(obj.awaitingReason),
-    clipDecisions: normalizeClipDecisions(obj.clipDecisions),
-    composeApproved: obj.composeApproved === true,
-    draftApproved: obj.draftApproved === true,
-    draftFirst: obj.draftFirst === true,
-    draftShotRev: parseRevMap(obj.draftShotRev),
-    executionWindow: normalizeExecutionWindow(obj.executionWindow),
-    farmSummary: normalizeRunFarmSummary(obj.farmSummary),
-    spend: normalizeRunSpend(obj.spend),
-    imageWorkflowId: stringOr(obj.imageWorkflowId),
-    videoWorkflowId: stringOr(obj.videoWorkflowId),
-    filmStartedAt: stringOr(obj.filmStartedAt),
-    videoFilmId: stringOr(obj.videoFilmId),
-    videoStartedAt: stringOr(obj.videoStartedAt),
-    videoDoneAt: stringOr(obj.videoDoneAt),
-    videoAttempts: parseRevMap(obj.videoAttempts),
-    videoShotRev: parseRevMap(obj.videoShotRev),
-    processedShotRev: parseRevMap(obj.processedShotRev),
-    autoReview: obj.autoReview === true,
-    characterRefsDone: obj.characterRefsDone === true,
-    characterReviewAttempts: parseRevMap(obj.characterReviewAttempts),
-    characterThreeViewsDone: obj.characterThreeViewsDone === true,
-    skipCharacterRefs: obj.skipCharacterRefs === true,
-    reviewedCharacterRev: parseRevMap(obj.reviewedCharacterRev),
-    reviewedShotRev: parseRevMap(obj.reviewedShotRev),
-    reviewAttempts: parseRevMap(obj.reviewAttempts),
-    repromptedShotIds: parseStringList(obj.repromptedShotIds),
-    threeViewReviewAttempts: parseRevMap(obj.threeViewReviewAttempts),
-    unreviewedCharacterIds: parseStringList(obj.unreviewedCharacterIds),
-    unreviewedShotIds: parseStringList(obj.unreviewedShotIds),
-    scriptReviewDigest: stringOr(obj.scriptReviewDigest),
-    scriptReviewAttempts: parseNonNegativeInt(obj.scriptReviewAttempts),
-    scriptRevisionPending: obj.scriptRevisionPending === true,
-    storyboardScriptDigest: stringOr(obj.storyboardScriptDigest),
+    runId: stringOr(obj["runId"]),
+    stage: isProductionStage(obj["stage"]) ? obj["stage"] : "script",
+    goal: stringOr(obj["goal"]),
+    awaitingStage: isProductionStage(obj["awaitingStage"]) ? obj["awaitingStage"] : null,
+    awaitingReason: stringOr(obj["awaitingReason"]),
+    clipDecisions: normalizeClipDecisions(obj["clipDecisions"]),
+    composeApproved: obj["composeApproved"] === true,
+    draftApproved: obj["draftApproved"] === true,
+    draftFirst: obj["draftFirst"] === true,
+    draftShotRev: parseRevMap(obj["draftShotRev"]),
+    executionWindow: normalizeExecutionWindow(obj["executionWindow"]),
+    farmSummary: normalizeRunFarmSummary(obj["farmSummary"]),
+    spend: normalizeRunSpend(obj["spend"]),
+    imageWorkflowId: stringOr(obj["imageWorkflowId"]),
+    videoWorkflowId: stringOr(obj["videoWorkflowId"]),
+    filmStartedAt: stringOr(obj["filmStartedAt"]),
+    videoFilmId: stringOr(obj["videoFilmId"]),
+    videoStartedAt: stringOr(obj["videoStartedAt"]),
+    videoDoneAt: stringOr(obj["videoDoneAt"]),
+    videoAttempts: parseRevMap(obj["videoAttempts"]),
+    videoShotRev: parseRevMap(obj["videoShotRev"]),
+    videoReviewedRev: parseRevMap(obj["videoReviewedRev"]),
+    videoQcAcceptedRev: parseRevMap(obj["videoQcAcceptedRev"]),
+    processedShotRev: parseRevMap(obj["processedShotRev"]),
+    autoReview: obj["autoReview"] === true,
+    characterRefsDone: obj["characterRefsDone"] === true,
+    characterReviewAttempts: parseRevMap(obj["characterReviewAttempts"]),
+    characterThreeViewsDone: obj["characterThreeViewsDone"] === true,
+    skipCharacterRefs: obj["skipCharacterRefs"] === true,
+    reviewedCharacterRev: parseRevMap(obj["reviewedCharacterRev"]),
+    reviewedShotRev: parseRevMap(obj["reviewedShotRev"]),
+    reviewAttempts: parseRevMap(obj["reviewAttempts"]),
+    repromptedShotIds: parseStringList(obj["repromptedShotIds"]),
+    threeViewReviewAttempts: parseRevMap(obj["threeViewReviewAttempts"]),
+    unreviewedCharacterIds: parseStringList(obj["unreviewedCharacterIds"]),
+    unreviewedShotIds: parseStringList(obj["unreviewedShotIds"]),
+    scriptReviewDigest: stringOr(obj["scriptReviewDigest"]),
+    scriptReviewAttempts: parseNonNegativeInt(obj["scriptReviewAttempts"]),
+    scriptRevisionPending: obj["scriptRevisionPending"] === true,
+    storyboardPassedRev: parseRevMap(obj["storyboardPassedRev"]),
+    storyboardReviewedRev: parseRevMap(obj["storyboardReviewedRev"]),
+    storyboardScriptDigest: stringOr(obj["storyboardScriptDigest"]),
     liveActivity,
-    log: parseRunLog(obj.log),
-    failedCharacterReviewRev: parseRevMap(obj.failedCharacterReviewRev),
-    failedPortraitReviewRev: parseRevMap(obj.failedPortraitReviewRev),
-    failedThreeViewReviewRev: parseRevMap(obj.failedThreeViewReviewRev),
-    portraitReviewAttempts: parseRevMap(obj.portraitReviewAttempts),
+    log: parseRunLog(obj["log"]),
+    failedCharacterReviewRev: parseRevMap(obj["failedCharacterReviewRev"]),
+    failedPortraitReviewRev: parseRevMap(obj["failedPortraitReviewRev"]),
+    failedThreeViewReviewRev: parseRevMap(obj["failedThreeViewReviewRev"]),
+    portraitReviewAttempts: parseRevMap(obj["portraitReviewAttempts"]),
     currentStep,
     source,
-    error: typeof obj.error === "string" ? obj.error : null,
-    updatedAt: stringOr(obj.updatedAt),
+    error: typeof obj["error"] === "string" ? obj["error"] : null,
+    updatedAt: stringOr(obj["updatedAt"]),
   };
 }

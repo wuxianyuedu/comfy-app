@@ -2,7 +2,6 @@
 // 验证「脚本 → 角色 → 分镜 → 生图 → 生视频」五阶段串联逻辑，以及
 // 提示词重算纯函数。覆盖规范 §11 要求的纯函数 + 逻辑测试。
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { LLMMessage } from "~/lib/llm/types";
 import type { WorkshopSessionState } from "./types";
 import type { WorkshopLLMConfig } from "./llm";
@@ -15,7 +14,6 @@ const { renderShotImage, submitShotVideo, getShotVideoStatus } = vi.hoisted(() =
   submitShotVideo: vi.fn(),
   getShotVideoStatus: vi.fn(),
 }));
-
 vi.mock("~/server/workshop-media/shot-media.server", () => ({
   renderShotImage,
   submitShotVideo,
@@ -251,16 +249,18 @@ describe("workshop orchestrator 全流程", () => {
         const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
         sentUsers.push(user);
         const scriptPart = user.split("本批剧本:")[1] ?? user;
-        const hits = [...scriptPart.matchAll(/独有标记(?<n>\d)/g)].map((m) => m.groups?.n ?? "1");
+        const hits = [...scriptPart.matchAll(/独有标记(?<n>\d)/g)].map(
+          (m) => m.groups?.["n"] ?? "1",
+        );
         const nums = hits.length > 0 ? hits : ["1"];
         if (sys.includes("剧本分析师")) {
           return Promise.resolve(
             JSON.stringify(
               nums.map((n) => ({
                 name: `角色${n}号`,
-                ageGender: "未知",
-                appearance: "",
-                costume: "",
+                ageGender: "女，20岁",
+                appearance: "黑色短发",
+                costume: "蓝色制服",
                 personality: "",
                 styleTags: [],
               })),
@@ -299,7 +299,7 @@ describe("workshop orchestrator 全流程", () => {
     }
   });
 
-  it("rebuildCharacterPrompts 重算提示词含角色名", () => {
+  it("rebuildCharacterPrompts 重算定妆照提示词：含立绘约束、不带性格 mood 词", () => {
     const out = orchestrator.rebuildCharacterPrompts([
       {
         id: "c1",
@@ -315,7 +315,7 @@ describe("workshop orchestrator 全流程", () => {
         params: {},
       } satisfies Character,
     ]);
-    expect(out[0]?.positivePrompt).toContain("活泼");
+    expect(out[0]?.positivePrompt).not.toContain("活泼");
     expect(out[0]?.negativePrompt.length ?? 0).toBeGreaterThan(0);
   });
 

@@ -43,8 +43,8 @@ export function parseEnvFile(content) {
     if (!m) {
       continue;
     }
-    const key = m.groups?.key ?? "";
-    let value = (m.groups?.value ?? "").trim();
+    const key = m.groups?.["key"] ?? "";
+    let value = (m.groups?.["value"] ?? "").trim();
     // 去掉成对引号（.env.example / prepare-local-run.ps1 都写成 KEY="..."）。
     if (
       (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
@@ -111,7 +111,7 @@ function buildHint({ envPath, missingFile, emptyKeys }) {
  * @returns {{ message: string } | null}
  */
 export function checkEnvFile(root, envVars = process.env) {
-  if (envVars.SKIP_ENV_VALIDATION) {
+  if (envVars["SKIP_ENV_VALIDATION"]) {
     return null;
   }
   const envPath = path.join(root, ".env");
@@ -147,7 +147,7 @@ export function checkEnvFile(root, envVars = process.env) {
  * @returns {string | null}
  */
 export function envInitHint(root, envVars = process.env) {
-  if (envVars.SKIP_ENV_VALIDATION) {
+  if (envVars["SKIP_ENV_VALIDATION"]) {
     return null;
   }
   try {

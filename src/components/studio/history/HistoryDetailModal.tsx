@@ -1,11 +1,9 @@
 import { useMemo } from "react";
-
 import { HistoryProductsSection } from "./HistoryProductsSection";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { Skeleton } from "~/components/ui/skeleton";
 import { fetchTaskWorkflow, revealTaskFolder } from "~/lib/history-detail-actions";
 import { isPlainRecord } from "~/lib/is-record";
-
 import {
   deriveReferenceImages,
   deriveTaskOrigin,
@@ -92,7 +90,6 @@ export const HistoryDetailModal = ({
     () => JSON.stringify(Object.fromEntries(workflowParams.topLevelEntries), null, 2),
     [workflowParams.topLevelEntries],
   );
-  const firstImage = Array.isArray(detail?.images) ? detail.images[0] : undefined;
   /* 精灵图序列（ISSUE #6613）：任务 params 带 sprite 才是能播的产物，读不出仍当普通图。 */
   const sprite = useMemo(() => readSpriteSheetParams(detail?.params), [detail?.params]);
 
@@ -106,7 +103,9 @@ export const HistoryDetailModal = ({
    *  其余（null / 旧数据 / 非字符串）都按「磁盘回退快照」显示。 */
   const snapshot = current?.workflowSnapshot;
   const snapSource =
-    isPlainRecord(snapshot) && typeof snapshot.source === "string" ? snapshot.source : undefined;
+    isPlainRecord(snapshot) && typeof snapshot["source"] === "string"
+      ? snapshot["source"]
+      : undefined;
   const sourceLabel =
     snapSource === "backfill"
       ? "历史记录回填快照"
@@ -137,7 +136,6 @@ export const HistoryDetailModal = ({
           <DetailHeader
             actions={actions}
             current={current}
-            firstImage={firstImage}
             onClose={onClose}
             sourceLabel={sourceLabel}
           />

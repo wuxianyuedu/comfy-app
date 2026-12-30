@@ -30,9 +30,9 @@ export type CanvasGeneratePayloadArgs = {
   /** 该工作流的对外 IO 表；没有（还没加载完）时按「全部走工作流默认值」兜底。 */
   wfIO: WorkflowIOMap | null;
   /** 工作流当前生效的模式（落点覆盖按它归属，`source.mode:<模式>`）。 */
-  wfMode?: string | null;
+  wfMode?: string | null | undefined;
   /** 作者在工作流库配的「对外参数 → 节点端口」映射（`paramMap.source`）。 */
-  wfParamMap?: Record<string, unknown> | null;
+  wfParamMap?: Record<string, unknown> | null | undefined;
 };
 
 /** 把「这个节点要点一次生成」翻译成 tRPC 入参。 */

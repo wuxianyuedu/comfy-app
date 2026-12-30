@@ -140,7 +140,7 @@ const config = {
      *   · 若多个开发者 / 多次检出稳定复现（一周 ≥3 个独立报告），再回退默认值并恢复
      *     #3559 的原处置；没有报告前不预先判死。
      * 启动器 `scripts/dev.mjs` 会念一行观察期提示（含回退与上报入口）。 */
-    turbopackFileSystemCacheForDev: process.env.COMFY_TURBOPACK_DEV_CACHE !== "0",
+    turbopackFileSystemCacheForDev: process.env["COMFY_TURBOPACK_DEV_CACHE"] !== "0",
     // #2542 第一格（历史结论，**本仓不设这个键**）：Turbopack 插件运行时曾评估从
     // 默认的 childProcesses 换成 workerThreads（Next 16.4.3 config-shared.d.ts：
     // 'workerThreads' | 'childProcesses' | 'forceWorkerThreads'），当时记录的冷/暖
@@ -156,7 +156,7 @@ const config = {
     // 把「symlinked dependencies 可能解析进的那份槽根」登记为附加根，Turbopack 即顺着
     // 链解析而不再拒。仅当 CI 接槽（COMFY_CI_SLOT=1）时登记；其余场景无出根 junction，
     // 配 ignoreIfMissing 仅告警忽略。槽根推导与 ci-cache-slot.mjs 同源（不在此另抄事实）。
-    ...(process.env.COMFY_CI_SLOT === "1"
+    ...(process.env["COMFY_CI_SLOT"] === "1"
       ? (() => {
           const root = resolveCiSlotCacheRoot();
           return root
@@ -356,13 +356,13 @@ const config = {
 //     （硬规则 17）；带 `project:releases` 权限的 org:ci token 由 `sentry token create` 生成。
 //   · 上传后删 .map（deleteSourcemapsAfterUpload），且 standalone 产物层另有兜底删除
 //     （scripts/standalone-private-inputs.mjs），确保 .map 不随分发包出厂（§7.3）。
-const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+const sentryAuthToken = process.env["SENTRY_AUTH_TOKEN"];
 const sentryUploadEnabled = Boolean(sentryAuthToken);
 
 export default withSentryConfig(config, {
-  org: process.env.SENTRY_ORG || "readimpact",
-  project: process.env.SENTRY_PROJECT || "comfy-app-t3",
-  authToken: sentryAuthToken,
+  org: process.env["SENTRY_ORG"] || "readimpact",
+  project: process.env["SENTRY_PROJECT"] || "comfy-app-t3",
+  ...(sentryAuthToken === undefined ? {} : { authToken: sentryAuthToken }),
   /* release 取 git sha（SDK 默认 getGitRevision()）；关闭自动 create release 以免
    * 无 token 时发请求，有 token 时才创建。 */
   release: { create: sentryUploadEnabled },

@@ -62,10 +62,10 @@ function errorText(error: unknown): { cause?: { message?: string }; message: str
   if (!isRecord(error)) {
     throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
   }
-  const message = typeof error.message === "string" ? error.message : "";
+  const message = typeof error["message"] === "string" ? error["message"] : "";
   const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
+    isRecord(error["cause"]) && typeof error["cause"]["message"] === "string"
+      ? { message: error["cause"]["message"] }
       : undefined;
   return cause === undefined ? { message } : { cause, message };
 }
@@ -234,10 +234,10 @@ describe("WorkflowModelTagRepository", () => {
     expect("positions" in row).toBe(false);
     expect("rawJson" in row).toBe(false);
     // 列表页真正要用的列一个都不能少（少一列 = 列表静默缺字段）。
-    expect(row.id).toBe("wt-pos");
-    expect(typeof row.taskType).toBe("string");
+    expect(row["id"]).toBe("wt-pos");
+    expect(typeof row["taskType"]).toBe("string");
     /* hasRaw 物化列：seed 没带（NULL）→ 列表查询惰性回填，按 rawJson 形状判真。 */
-    expect(row.hasRaw).toBe(true);
+    expect(row["hasRaw"]).toBe(true);
   });
 
   it("hasRaw 物化：写入 rawJson 时随批更新，存量 NULL 行由列表查询回填", async () => {

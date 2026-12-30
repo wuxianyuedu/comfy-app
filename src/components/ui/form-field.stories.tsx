@@ -87,7 +87,6 @@ export const LabelOnly: Story = {
   args: {
     label: "节点级覆盖",
     hint: "这一行的取值不会写回模板。",
-    id: undefined,
   },
   render: (args) => (
     <div className="w-96 border-l-2 border-dashed pl-3">

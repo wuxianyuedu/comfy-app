@@ -177,7 +177,7 @@ function firstNonNegative(...values: Array<unknown>): number | null {
 function readStageTextConfig(rec: Record<string, unknown>): SkillStagePolicyConfig {
   const prompt = firstText(rec, ["promptFragment", "prompt", "stylePrompt"]);
   const negative = firstText(rec, ["negativePrompt", "negative"]);
-  const model = textOf(rec.model);
+  const model = textOf(rec["model"]);
   return {
     ...(prompt === "" ? {} : { promptFragment: prompt }),
     ...(negative === "" ? {} : { negativePrompt: negative }),
@@ -186,10 +186,10 @@ function readStageTextConfig(rec: Record<string, unknown>): SkillStagePolicyConf
 }
 
 function readStageNumberConfig(rec: Record<string, unknown>): SkillStagePolicyConfig {
-  const reviewThreshold = firstPositive(rec.reviewThreshold, rec.threshold);
-  const maxRetry = nonNegativeInteger(rec.maxRetry);
-  const candidateCount = firstNonNegative(rec.candidateCount, rec.candidates);
-  const portraitCount = nonNegativeInteger(rec.portraitCount);
+  const reviewThreshold = firstPositive(rec["reviewThreshold"], rec["threshold"]);
+  const maxRetry = nonNegativeInteger(rec["maxRetry"]);
+  const candidateCount = firstNonNegative(rec["candidateCount"], rec["candidates"]);
+  const portraitCount = nonNegativeInteger(rec["portraitCount"]);
   return {
     ...(reviewThreshold === null ? {} : { reviewThreshold }),
     ...(maxRetry === null ? {} : { maxRetry }),
@@ -203,7 +203,7 @@ function readStageConfig(raw: unknown): SkillStagePolicyConfig | null {
   if (!rec) {
     return null;
   }
-  const params = asRecord(rec.params);
+  const params = asRecord(rec["params"]);
   const config: SkillStagePolicyConfig = {
     ...readStageTextConfig(rec),
     ...readStageNumberConfig(rec),
@@ -215,7 +215,7 @@ function readStageConfig(raw: unknown): SkillStagePolicyConfig | null {
 function readStagePolicies(
   defaults: Record<string, unknown>,
 ): Partial<Record<SkillPolicyStage, SkillStagePolicyConfig>> {
-  const rawStages = asRecord(defaults.stages);
+  const rawStages = asRecord(defaults["stages"]);
   if (!rawStages) {
     return {};
   }
@@ -254,9 +254,9 @@ export function skillPolicyForSkill(
     return null;
   }
   const defaults = asRecord(skill.defaultParams) ?? {};
-  const modelSelection = readStringMap(defaults.modelSelection);
-  const qualityThresholds = readNumberMap(defaults.qualityThresholds);
-  const shotStrategySkill = textOf(defaults.shotStrategySkill);
+  const modelSelection = readStringMap(defaults["modelSelection"]);
+  const qualityThresholds = readNumberMap(defaults["qualityThresholds"]);
+  const shotStrategySkill = textOf(defaults["shotStrategySkill"]);
   const policy: SkillPolicy = {
     projectId: "",
     seriesId: "",
@@ -303,7 +303,7 @@ function rootModelOf(
   modelSelection: Record<string, string> | undefined,
   stage: SkillPolicyStage,
 ): string | null {
-  const selected = modelSelection?.[stage] ?? modelSelection?.default ?? null;
+  const selected = modelSelection?.[stage] ?? modelSelection?.["default"] ?? null;
   if (selected !== null) {
     return selected;
   }
@@ -316,11 +316,11 @@ function rootThresholdOf(
   thresholds: Record<string, number> | undefined,
 ): number | null {
   return firstPositive(
-    defaults.reviewThreshold,
-    defaults.threshold,
-    thresholds?.scriptScore,
-    thresholds?.reviewThreshold,
-    thresholds?.threshold,
+    defaults["reviewThreshold"],
+    defaults["threshold"],
+    thresholds?.["scriptScore"],
+    thresholds?.["reviewThreshold"],
+    thresholds?.["threshold"],
   );
 }
 
@@ -331,12 +331,12 @@ function buildRootStageConfig(
   stage: SkillPolicyStage,
 ): RootStageConfig {
   return {
-    candidateCount: firstNonNegative(defaults.candidateCount, defaults.candidates),
-    maxRetry: nonNegativeInteger(defaults.maxRetry),
+    candidateCount: firstNonNegative(defaults["candidateCount"], defaults["candidates"]),
+    maxRetry: nonNegativeInteger(defaults["maxRetry"]),
     model: rootModelOf(skill, policy.modelSelection, stage),
     negativePrompt: textOf(skill.negativePrompt),
     params: rootGenerationParams(defaults),
-    portraitCount: nonNegativeInteger(defaults.portraitCount),
+    portraitCount: nonNegativeInteger(defaults["portraitCount"]),
     promptFragment: stylePromptFragment(skill.promptTemplate),
     reviewThreshold: rootThresholdOf(defaults, policy.qualityThresholds),
   };

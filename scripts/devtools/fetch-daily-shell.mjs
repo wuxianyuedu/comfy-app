@@ -193,7 +193,7 @@ export function describeTokenCandidates(paths, io = {}) {
  */
 export function resolveEndpoint(env) {
   return (
-    String(env.CNB_API_ENDPOINT ?? "")
+    String(env["CNB_API_ENDPOINT"] ?? "")
       .trim()
       .replace(/\/+$/u, "") || DEFAULT_API_ENDPOINT
   );
@@ -259,8 +259,8 @@ export function findRunningProcessesByImage(imageName, io = {}) {
   for (const row of String(res.stdout).split(/\r?\n/u)) {
     /* CSV 行形如 `"app.exe","1234","Console","1","…"`；首列映像名、次列 PID。 */
     const m = row.match(/^"(?<name>[^"]+)"\s*,\s*"(?<pid>\d+)"/u);
-    const name = m?.groups?.name;
-    const pid = m?.groups?.pid;
+    const name = m?.groups?.["name"];
+    const pid = m?.groups?.["pid"];
     if (name !== undefined && pid !== undefined && name.trim().toLowerCase() === lower) {
       found.push({ name: name.trim(), pid: Number(pid) });
     }
@@ -358,7 +358,7 @@ function removeTempQuietly(tmp) {
 }
 
 /**
- * @param {{argv?: string[], env?: NodeJS.ProcessEnv, cwd?: string, fetchImpl?: typeof fetch, platform?: NodeJS.Platform, spawn?: typeof spawnSync, configPaths?: string[], writeFile?: typeof writeFileAtomic}} io
+ * @param {{argv?: string[] | undefined, env?: NodeJS.ProcessEnv | undefined, cwd?: string | undefined, fetchImpl?: typeof fetch | undefined, platform?: NodeJS.Platform | undefined, spawn?: typeof spawnSync | undefined, configPaths?: string[] | undefined, writeFile?: typeof writeFileAtomic | undefined}} io
  */
 export async function main(io = {}) {
   const argv = io.argv ?? process.argv.slice(2);

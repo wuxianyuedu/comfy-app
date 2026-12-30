@@ -34,7 +34,6 @@
  * @module core/repository-base — Repository 模式的契约与泛型基类（Drizzle 版）
  */
 import "server-only";
-
 import { eq } from "drizzle-orm";
 import { db } from "~/lib/db";
 import type { AnySQLiteColumn, AnySQLiteTable } from "drizzle-orm/sqlite-core";
@@ -42,7 +41,6 @@ import type { DbExecutor } from "./repository-executor-types";
 import { AppError, NotFoundError } from "./errors";
 import type { Task, TaskImage } from "~/server/db/schema";
 import { isRecord } from "~/lib/is-record";
-
 /** 带首张封面图的任务行（画廊/历史面板专用）。 */
 export type TaskWithCover = Task & { images: Array<TaskImage> };
 
@@ -53,12 +51,14 @@ export type Identifiable = {
 
 /** drizzle 的列对象在运行期带 `name` / `dataType` 字符串字段。 */
 function isColumn(value: unknown): value is AnySQLiteColumn {
-  return isRecord(value) && typeof value.name === "string" && typeof value.dataType === "string";
+  return (
+    isRecord(value) && typeof value["name"] === "string" && typeof value["dataType"] === "string"
+  );
 }
 
 /** 运行期确认一行满足实体契约（至少是带字符串主键的对象）。 */
 function isEntityOf<T extends Identifiable>(value: unknown): value is T {
-  return isRecord(value) && typeof value.id === "string";
+  return isRecord(value) && typeof value["id"] === "string";
 }
 
 /**
@@ -86,7 +86,7 @@ export type Repository<T extends Identifiable> = {
  */
 export class DrizzleRepository<T extends Identifiable> implements Repository<T> {
   protected readonly table: AnySQLiteTable;
-  protected readonly idColumn?: AnySQLiteColumn;
+  protected readonly idColumn: AnySQLiteColumn | undefined;
   constructor(table: AnySQLiteTable, idColumn?: AnySQLiteColumn) {
     this.table = table;
     this.idColumn = idColumn;
@@ -101,7 +101,7 @@ export class DrizzleRepository<T extends Identifiable> implements Repository<T> 
      *  （基类拿到了一张没有 id 的表），在这里显式失败 —— 原来的 `!` 会把
      *  它变成下游某次 SQL 上的莫名报错。 */
     const table: unknown = this.table;
-    const implicit = isRecord(table) ? table.id : undefined;
+    const implicit = isRecord(table) ? table["id"] : undefined;
     if (!isColumn(implicit)) {
       throw new AppError("仓储基类需要一张带 id 列的表（或显式传入 idColumn）");
     }

@@ -129,13 +129,13 @@ describe("workflow.updateFromJson（#4377）", () => {
     expect(res.droppedIOKeys).toEqual(["9::param::images"]);
 
     /* 库里的 rawJson 已替换；paramMap 只保留存活连线；workflowIO 同步清洗。 */
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-online");
-    expect(row?.rawJson).toEqual(NEW_RAW);
-    expect(row?.paramMap).toEqual({
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-online");
+    expect(row?.["rawJson"]).toEqual(NEW_RAW);
+    expect(row?.["paramMap"]).toEqual({
       source: { "mode:T2I": { seed: "1::widget::seed" } },
       output: { "mode:T2I": { latent: "1::output::LATENT" } },
     });
-    expect(row?.workflowIO).toEqual({
+    expect(row?.["workflowIO"]).toEqual({
       "1::widget::seed": WORKFLOW_IO["1::widget::seed"],
     });
   });
@@ -194,8 +194,8 @@ describe("workflow.resync 的断线报告（#4377）", () => {
       { namespace: "mode:T2I", entryId: "images", ioKey: "9::param::images" },
     ]);
 
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === "wf-sync");
-    expect(row?.paramMap).toEqual({
+    const row = tdb.$tables.workflowTemplates.find((r) => r["id"] === "wf-sync");
+    expect(row?.["paramMap"]).toEqual({
       source: { "mode:T2I": { seed: "1::widget::seed" } },
       output: { "mode:T2I": { latent: "1::output::LATENT" } },
     });

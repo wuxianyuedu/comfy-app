@@ -22,6 +22,8 @@ export const workflowTemplate = sqliteTable(
     taskType: text("taskType").notNull().default("TXT2IMG"),
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
+    /** 模型提示词方言声明（tag / natural / video）；null = 按底模族与任务类型推断。 */
+    promptDialect: text("promptDialect"),
     origin: text("origin").notNull().default("cloud"),
     /* 启用态（#5676）：停用行不进 workflow.list、拒绝执行；默认 true（存量自动启用）。 */
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
@@ -30,6 +32,10 @@ export const workflowTemplate = sqliteTable(
     >(),
     workflowIO: text("workflowIO", { mode: "json" }).$type<
       JsonColumnType<"workflowTemplate.workflowIO">
+    >(),
+    /** 工作流说明（note）译文缓存：按原文 hash 存译文与模型元信息，随工作流共享。 */
+    noteTranslations: text("noteTranslations", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplate.noteTranslations">
     >(),
     rawJson: text("rawJson", { mode: "json" }).$type<JsonColumnType<"workflowTemplate.rawJson">>(),
     /* 列表行的「RAW 原件有内容」物化列（#4557）：workflow.list 不再把 rawJson

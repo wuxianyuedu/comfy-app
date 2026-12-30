@@ -33,13 +33,14 @@ export function useAssetDelete(args: {
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const deleteMutation = useMutation(trpc.asset.delete.mutationOptions());
 
-  const confirmRemove = useCallback(async () => {
+  /** 单删确认：成功返回被删 id（供选择集只移除成功项），失败 / 无目标返回 null。 */
+  const confirmRemove = useCallback(async (): Promise<string | null> => {
     const id = removeTarget;
     if (id === null) {
-      return;
+      return null;
     }
     setRemoveTarget(null);
-    await runAsyncAction(
+    const result = await runAsyncAction(
       async () => {
         await deleteMutation.mutateAsync({ id });
         return { ok: true as const };
@@ -51,6 +52,7 @@ export function useAssetDelete(args: {
       },
     );
     refresh();
+    return result.ok ? id : null;
   }, [deleteMutation, refresh, removeTarget, toast]);
 
   /* 在飞门禁 + 串行逐条 + 逐条点名失败 + 结果条。 */
@@ -62,14 +64,16 @@ export function useAssetDelete(args: {
     [items],
   );
 
+  /** 批量删除：串行逐条，返回**成功删除的 id 列表**（失败项保留，供选择集只移除成功项，）。 */
   const confirmRemoveMany = useCallback(
-    async (ids: ReadonlyArray<string>): Promise<void> => {
+    async (ids: ReadonlyArray<string>): Promise<Array<string>> => {
       if (ids.length === 0 || removingManyLock.isLocked()) {
-        return;
+        return [];
       }
       if (!removingManyLock.tryEnter()) {
-        return; // 在飞期间重入 no-op
+        return []; // 在飞期间重入 no-op
       }
+      const removed: Array<string> = [];
       try {
         await removingManyAction.run(async () => {
           let ok = 0;
@@ -78,6 +82,7 @@ export function useAssetDelete(args: {
             try {
               await deleteMutation.mutateAsync({ id });
               ok += 1;
+              removed.push(id);
             } catch (error) {
               /* catch-ignore: 单条删除失败已收集到 failed 并在结果条逐条点名，不中断其余条目 */
               failed.push({ id, message: errorText(error, "删除失败"), name: nameOf(id) });
@@ -97,6 +102,7 @@ export function useAssetDelete(args: {
       } finally {
         removingManyLock.exit();
       }
+      return removed;
     },
     [deleteMutation, nameOf, refresh, removingManyAction, removingManyLock, toast],
   );

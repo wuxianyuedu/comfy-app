@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { pruneTempWorkflowFiles } from "./executor-cli";
 import { isRecord } from "~/lib/is-record";
 import { applyRawOverrides } from "./raw-overrides";
-
 /**
  * Subgraph wrapper（liblib raw UI-format）：暴露了内层 KSampler 的 seed，
  * 但没暴露它的随机化控制。ComfyUI 会把该 control_after_generate 隔离进
@@ -39,7 +38,6 @@ const subgraphWrapperNode = {
     "ae.safetensors",
   ],
 };
-
 function rawJsonWith(node: unknown) {
   return { nodes: [node], links: [] };
 }
@@ -324,11 +322,11 @@ type FixtureResult = {
 
 /** 收窄成 `applyRawOverrides` 结果里的顶层节点表。 */
 function isRawNodesFixture(v: unknown): v is { nodes: Array<FixtureNode> } {
-  return isRecord(v) && isFixtureNodeList(v.nodes);
+  return isRecord(v) && isFixtureNodeList(v["nodes"]);
 }
 
 function isFixtureNode(v: unknown): v is FixtureNode {
-  return isRecord(v) && typeof v.id === "number" && Array.isArray(v.widgets_values);
+  return isRecord(v) && typeof v["id"] === "number" && Array.isArray(v["widgets_values"]);
 }
 
 function isFixtureNodeList(v: unknown): v is Array<FixtureNode> {
@@ -337,13 +335,15 @@ function isFixtureNodeList(v: unknown): v is Array<FixtureNode> {
 
 /** 收窄成带子图定义的完整夹具形状（顶层 nodes + definitions.subgraphs.nodes）。 */
 function isFixtureResult(v: unknown): v is FixtureResult {
-  if (!isRecord(v) || !isFixtureNodeList(v.nodes)) {
+  if (!isRecord(v) || !isFixtureNodeList(v["nodes"])) {
     return false;
   }
-  if (!isRecord(v.definitions) || !Array.isArray(v.definitions.subgraphs)) {
+  if (!isRecord(v["definitions"]) || !Array.isArray(v["definitions"]["subgraphs"])) {
     return false;
   }
-  return v.definitions.subgraphs.every((sub) => isRecord(sub) && isFixtureNodeList(sub.nodes));
+  return v["definitions"]["subgraphs"].every(
+    (sub) => isRecord(sub) && isFixtureNodeList(sub["nodes"]),
+  );
 }
 
 describe("applyRawOverrides — 子图 wrapper 覆盖同步到内层节点", () => {

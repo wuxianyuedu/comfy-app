@@ -20,9 +20,9 @@ export function normalizeSegments(raw: unknown): Array<ShotSegment> {
   const result: Array<ShotSegment> = [];
   for (const item of raw) {
     const rec = asRecord(item);
-    const start = rec?.start;
-    const end = rec?.end;
-    const purpose = rec?.purpose;
+    const start = rec?.["start"];
+    const end = rec?.["end"];
+    const purpose = rec?.["purpose"];
     if (
       typeof start === "number" &&
       Number.isFinite(start) &&
@@ -59,7 +59,7 @@ export const CONTINUITY_ANCHORS = [
 ] as const;
 
 export type ContinuityAnchorKey = (typeof CONTINUITY_ANCHORS)[number];
-export type ShotAnchors = Partial<Record<ContinuityAnchorKey, string>>;
+export type ShotAnchors = Partial<Record<ContinuityAnchorKey, string | undefined>>;
 
 export const ANCHOR_LABELS: Record<ContinuityAnchorKey, string> = {
   ambience: "音床",
@@ -131,8 +131,8 @@ function collectEntityIds(raw: unknown): Set<string> {
   }
   for (const item of raw) {
     const rec = asRecord(item);
-    if (rec !== null && typeof rec.id === "string" && rec.id !== "") {
-      ids.add(rec.id);
+    if (rec !== null && typeof rec["id"] === "string" && rec["id"] !== "") {
+      ids.add(rec["id"]);
     }
   }
   return ids;

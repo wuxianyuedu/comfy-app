@@ -106,7 +106,7 @@ export const ContractInputRow = ({
           }
           wrap
         >
-          <span className="text-ink-bright min-w-0 cursor-help text-sm">
+          <span className="text-ink-bright min-w-0 text-sm">
             <span className="bg-subtle text-ink-muted text-2xs mr-1.5 rounded-md px-1.5 py-0.5 font-medium tabular-nums">
               {index + 1}
             </span>

@@ -5,7 +5,6 @@
 // 从 `reaper.ts` 拆出来的（那条文件顶到 800 行量级，规范要求每次改动往小里走）。
 // 地基（注入接缝 / 常量 / 状态 / 认领判据）在 `./reaper-core`；本文件是这一条 sweeper
 // 与它的零件：主循环只分派，两行各自的处理在下面（嵌套深度跟着降下来）。
-
 import { isRecord } from "~/lib/is-record";
 import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { logger } from "~/lib/core/logger";
@@ -51,7 +50,6 @@ export async function reapStaleRunningTasks(): Promise<void> {
     const s = state();
     /* 本轮见到的「RUNNING 且无 promptId」行；循环结束后整体替换登记表。 */
     const noPromptThisRound = new Set<string>();
-
     for (const t of stale) {
       const promptId = t.promptId;
       if (promptId === null) {
@@ -308,11 +306,13 @@ async function verdictFromHistory(
   if (!entry) {
     return await verdictWhenMissing(base, promptId);
   }
-  const status = entry.status;
-  const errorField = entry.error;
+  const status = entry["status"];
+  const errorField = entry["error"];
   const errMsg =
-    isRecord(errorField) && typeof errorField.message === "string" ? errorField.message : undefined;
-  if ((isRecord(status) && status.errored) || errMsg) {
+    isRecord(errorField) && typeof errorField["message"] === "string"
+      ? errorField["message"]
+      : undefined;
+  if ((isRecord(status) && status["errored"]) || errMsg) {
     return {
       reason: `ComfyUI execution_error: ${errMsg ?? "未知原因"} (promptId=${promptId})`,
       verdict: "failed",
@@ -356,7 +356,7 @@ async function promptStillQueued(base: string, promptId: string): Promise<boolea
     }
     const qd: unknown = await q.json();
     const all = [...queueEntries(qd, "queue_running"), ...queueEntries(qd, "queue_pending")];
-    return all.some((row) => row.prompt_id === promptId);
+    return all.some((row) => row["prompt_id"] === promptId);
   } catch {
     /* 队列探测失败 —— 落到「未知」分支 */
     return false;

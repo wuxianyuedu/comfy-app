@@ -18,7 +18,7 @@ const SCRIPT = path.resolve(__dirname, "..", SCRIPT_REL);
 function isScanModule(
   value: unknown,
 ): value is { scanFile: (abs: string) => Array<unknown> | null } {
-  return isRecord(value) && typeof value.scanFile === "function";
+  return isRecord(value) && typeof value["scanFile"] === "function";
 }
 
 /**

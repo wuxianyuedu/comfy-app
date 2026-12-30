@@ -141,6 +141,7 @@ export async function upsertDraft(
     characters: parseJsonColumn("workshopDraft.characters", draft.characters, id),
     shots: parseJsonColumn("workshopDraft.shots", draft.shots, id),
   };
+  const visibleWhere = draftVisibleTo(userId);
   await workshopDb
     .insert(workshopDraft)
     .values(insertRow)
@@ -149,7 +150,7 @@ export async function upsertDraft(
       /* 归属守卫：只更新无主行或本人行，他人的草稿不动——
        * where 不命中 ⇒ 本语句零行更新、不报错。set 里的 userId 因此只可能
        * 是「无主行被认领」或「本人行原值回写」，不会把他人草稿接管成调用方。 */
-      where: draftVisibleTo(userId),
+      ...(visibleWhere === undefined ? {} : { where: visibleWhere }),
       // update 分支：只改内容列（id / createdAt 不动）。
       set: {
         userId: insertRow.userId,
@@ -176,6 +177,6 @@ export async function deleteDraft(id: string, userId: string): Promise<boolean> 
   // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场）：
   // drizzle 的 SqliteRemoteResult 类型只声明 rows，故按驱动实际返回形状取一次；
   // 只有数字才认，外来/异常值按 0 回落。
-  const changes = asRecord(result)?.changes;
+  const changes = asRecord(result)?.["changes"];
   return (typeof changes === "number" ? changes : 0) > 0;
 }

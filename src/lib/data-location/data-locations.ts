@@ -29,9 +29,7 @@
  * 东西）。形如有 `formats` 这一格的登记项，只在列出的形态里出现；没写这一格的
  * （库 / 本机应用数据 / 本机磁盘 / 浏览器存储）在所有形态里都成立。
  */
-
 import { compareText } from "~/lib/ordered-set";
-
 /**
  * 存放位置的类别：图标按这一层配（用户问的是「存在哪儿」，不是「是哪类数据」）。
  *
@@ -45,7 +43,6 @@ export type DataLocationCategory =
   | "database"
   | "local-disk"
   | "repo-file";
-
 /**
  * 运行形态（ISSUE #5450）：「这台机器上跑的是哪一种应用」。
  *
@@ -60,7 +57,6 @@ export type DataLocationCategory =
  * 本模块只提供**纯数据**，不读任何运行期事实。
  */
 export type DataLocationRunFormat = "dev-checkout" | "standalone";
-
 /** 一类存放位置的展示口径：图标 / 名称 / 徽标语义色。 */
 export type DataLocationCategoryInfo = {
   /** `~/components/ui/icon` 的图标键。键写错时那枚图标会**静默不渲染**，用例钉着这一点。 */
@@ -70,7 +66,6 @@ export type DataLocationCategoryInfo = {
   /** 徽标语义色（`ui/badge` 的 `tone` 轴）：区分「这份数据有多脆」。 */
   tone: "danger" | "neutral" | "primary" | "success" | "warning";
 };
-
 /** 数据种类（用户心里的一类数据；同一类可能有多个存放位置，如「模式契约」）。 */
 export type DataKind =
   | "app-settings"

@@ -28,8 +28,8 @@ export type FieldDef = {
    *  并给出匹配的文件列表时，编辑器会渲染真正的文件 <select> 控件。 */
   modelFolder?: string;
   multiline?: boolean; // for text type
-  options?: Array<string>; // for select type
-  placeholder?: string;
+  options?: Array<string> | undefined; // for select type
+  placeholder?: string | undefined;
   step?: number;
   type: FieldType;
 };

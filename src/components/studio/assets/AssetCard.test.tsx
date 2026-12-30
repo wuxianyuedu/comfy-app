@@ -81,6 +81,33 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     }
   });
 
+  it("卡片主按钮打开详情、勾选框只切选择不打开详情", () => {
+    const onOpenDetail = vi.fn();
+    const onToggleSelect = vi.fn();
+    render(
+      <AssetCard
+        asset={asset}
+        onOpenDetail={onOpenDetail}
+        onRemove={vi.fn()}
+        onToggleSelect={onToggleSelect}
+        selected={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: `选择资产 ${asset.name}` }));
+    expect(onToggleSelect).toHaveBeenCalledTimes(1);
+    expect(onOpenDetail).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: `查看 ${asset.name} 的详情` }));
+    expect(onOpenDetail).toHaveBeenCalledWith(asset.id);
+  });
+
+  it("操作按钮在触屏 / 窄屏常驻可见，不靠 hover 才露出", () => {
+    renderCard(vi.fn());
+    const actions = screen.getByLabelText(`删除资产 ${asset.name}`).parentElement;
+    expect(actions?.className).toContain("max-md:opacity-100");
+    expect(actions?.className).toContain("[@media(hover:none)]:opacity-100");
+  });
+
   it("多选：勾选框切换，选中态挂 data 与品牌描边（#5811）", () => {
     const onToggleSelect = vi.fn();
     const { rerender } = render(
@@ -95,7 +122,7 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: `选择资产 ${asset.name}` }));
     expect(onToggleSelect).toHaveBeenCalledWith(asset, false);
     const card = document.querySelector<HTMLElement>(`[data-asset-id="${asset.id}"]`);
-    expect(card?.dataset.assetSelected).toBeUndefined();
+    expect(card?.dataset["assetSelected"]).toBeUndefined();
 
     rerender(
       <AssetCard
@@ -106,7 +133,7 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
         selected
       />,
     );
-    expect(card?.dataset.assetSelected).toBe("true");
+    expect(card?.dataset["assetSelected"]).toBe("true");
     expect(card?.className).toContain("ring-2");
   });
 });

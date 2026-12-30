@@ -176,7 +176,7 @@ function readEventPayload(eventPath) {
  * `fetchImpl` 是注入面（同 `ci-ga-verdict-callback.mjs` 那一族的做法）：只吃
  * `url` + 回一个 `{ ok, status, json }`，不逼假件去造整个 `Response`。
  *
- * @param {{env?: Record<string, string | undefined>, fetchImpl?: FetchLike, log?: (line: string) => void, readPayload?: (eventPath: string) => unknown}} io
+ * @param {{env?: Record<string, string | undefined>, fetchImpl?: FetchLike | undefined, log?: (line: string) => void, readPayload?: (eventPath: string) => unknown}} io
  * @returns {Promise<number>} 0 已落盘 / 2 没拿到
  */
 export async function main(io = {}) {
@@ -186,7 +186,7 @@ export async function main(io = {}) {
     ((line) => {
       console.log(line);
     });
-  const envFile = trim(env.GITHUB_ENV);
+  const envFile = trim(env["GITHUB_ENV"]);
   if (!envFile) {
     log("[ga-title] 没有 GITHUB_ENV（不在 actions runner 上？）⇒ 标题传不到下一步");
     return CODE.NO_FACT;
@@ -195,14 +195,14 @@ export async function main(io = {}) {
   /* ① 显式注入（手跑复验用；也是唯一能压过 payload 的那条路）。 */
   let title = trim(env[TITLE_ENV_KEY]);
   let source = "env";
-  let pr = trim(env.CNB_PULL_REQUEST_IID);
+  let pr = trim(env["CNB_PULL_REQUEST_IID"]);
 
   /* ② 自动档：镜像格送来的 `client_payload.pr_title`（ISSUE #3980 —— 这里此前
    * 读的是 `github.event.pull_request.title`，而本 workflow 没有那个触发形态，
    * 于是自动档从来没写进过任何东西）。PR 号顺带从同一份 payload 取，
    * 免得下游 `/pulls/{n}` 那一步因为表达式算不出号而空转。 */
   if (!title) {
-    const payload = (io.readPayload ?? readEventPayload)(trim(env.GITHUB_EVENT_PATH));
+    const payload = (io.readPayload ?? readEventPayload)(trim(env["GITHUB_EVENT_PATH"]));
     title = titleFromEvent(payload);
     source = "payload";
     if (!pr && typeof payload === "object" && payload !== null && "client_payload" in payload) {
@@ -217,9 +217,9 @@ export async function main(io = {}) {
   /* ③ 站内补读：按需档没有 payload（也没有老 payload 的 `pr_title`）。 */
   if (!title) {
     source = "api";
-    const repo = trim(env.CNB_REPO_SLUG);
-    const token = trim(env.CNB_TRIGGER_TOKEN);
-    const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
+    const repo = trim(env["CNB_REPO_SLUG"]);
+    const token = trim(env["CNB_TRIGGER_TOKEN"]);
+    const endpoint = (env["CNB_API_ENDPOINT"] || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
     if (!/^\d+$/.test(pr)) {
       log(`[ga-title] 前两条路都没有标题，且 PR 号缺席或不是纯数字（${pr || "空"}）⇒ 回落平台缺省`);
       return CODE.NO_FACT;

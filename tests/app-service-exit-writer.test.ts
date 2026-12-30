@@ -24,9 +24,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 function isExitModule(v: unknown): v is ExitModule {
   return (
     isPlainObject(v) &&
-    typeof v.APP_SERVICE_EXIT_FILE === "string" &&
-    typeof v.appServiceExitPath === "function" &&
-    typeof v.writeAppServiceExit === "function"
+    typeof v["APP_SERVICE_EXIT_FILE"] === "string" &&
+    typeof v["appServiceExitPath"] === "function" &&
+    typeof v["writeAppServiceExit"] === "function"
   );
 }
 
@@ -66,7 +66,7 @@ describe("writeAppServiceExit", () => {
     const root = tmpRoot();
     expect(mod.writeAppServiceExit(root, { kind: "dev-server", reason: "x" })).toBe(true);
     expect(mod.appServiceExitPath(root)).toBe(join(root, "run", mod.APP_SERVICE_EXIT_FILE));
-    expect(read(root).kind).toBe("dev-server");
+    expect(read(root)["kind"]).toBe("dev-server");
   });
 
   it("无 BOM（读取侧 JSON.parse 遇 BOM 会当场失败）", () => {
@@ -81,8 +81,8 @@ describe("writeAppServiceExit", () => {
     mod.writeAppServiceExit(root, { kind: "dev-server", reason: "x" });
     const body = read(root);
     // 0 是「正常退出」这个具体结论，编出来会把故障说成正常。
-    expect(body.code).toBeNull();
-    expect(body.signal).toBeNull();
+    expect(body["code"]).toBeNull();
+    expect(body["signal"]).toBeNull();
   });
 
   it("type 不对的可选字段退回 null（不把字符串当数字写）", () => {

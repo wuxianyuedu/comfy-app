@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import {
   useMaterialLibrary,
   type MaterialLibraryController,
@@ -30,9 +31,12 @@ export type ResourceLibraryController = {
  * 活跃项目 id 跟随 canvas-store。不放进 useMaterialLibrary：素材库面板由画布传入 projectId，
  * 资源库是独立页签、得自己订阅；订阅方式与 ProjectOutputs / workspace/page.tsx 同一约定（canvas-store-changed 事件）。
  */
-function useActiveProjectId(): string | null {
-  const [projectId, setProjectId] = useState<string | null>(null);
+function useActiveProjectId(override?: string | null): string | null {
+  const [projectId, setProjectId] = useState<string | null>(() => override ?? null);
   useEffect(() => {
+    if (override !== undefined) {
+      return;
+    }
     // 首帧后同步一次：getActiveId 读 localStorage，SSR 阶段拿不到。
     // （setState 发生在 `sync` 里而不是 effect 体直接调用，规范 08 §8.6
     //   那条 lint 不会触发，因此这里不需要 disable 指令。）
@@ -47,12 +51,13 @@ function useActiveProjectId(): string | null {
         sync();
       }
     });
-  }, []);
-  return projectId;
+  }, [override]);
+  return override === undefined ? projectId : override;
 }
 
-export function useResourceLibrary(): ResourceLibraryController {
-  const projectId = useActiveProjectId();
+export function useResourceLibrary(projectIdOverride?: string | null): ResourceLibraryController {
+  const scopedProjectId = useScopedProjectId();
+  const projectId = useActiveProjectId(projectIdOverride ?? scopedProjectId);
   const library = useMaterialLibrary({ projectId });
 
   /* 「跨项目」聚合没有活跃项目也成立（它就是所有项目 + 共享的合集），

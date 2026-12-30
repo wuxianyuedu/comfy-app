@@ -96,6 +96,8 @@ describe("run 花费上限停点", () => {
       status: "running",
       approvalMode: "auto",
       imageWorkflowId: "wf-img",
+      characterRefsDone: true,
+      characterThreeViewsDone: true,
       spend,
     });
 

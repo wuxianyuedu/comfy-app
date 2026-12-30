@@ -197,8 +197,8 @@ export function parseJunitXml(xml) {
   /** @type {{name: string, ms: number}[]} */
   const out = [];
   for (const tag of suiteTags(xml)) {
-    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.name;
-    const time = /\btime="(?<time>[^"]*)"/.exec(tag)?.groups?.time;
+    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.["name"];
+    const time = /\btime="(?<time>[^"]*)"/.exec(tag)?.groups?.["time"];
     if (!name || time === undefined) {
       continue;
     }
@@ -229,7 +229,7 @@ export function failingSuitesFromJunit(xml) {
   /** @type {string[]} */
   const out = [];
   for (const tag of suiteTags(xml)) {
-    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.name;
+    const name = /\bname="(?<name>[^"]*)"/.exec(tag)?.groups?.["name"];
     if (!name) {
       continue;
     }
@@ -354,10 +354,10 @@ export function formatFileTimings(runs, opts = {}) {
       "先提交一次就会有。\n"
     );
   }
-  const at = String(run.at ?? "?")
+  const at = String(run["at"] ?? "?")
     .replace("T", " ")
     .slice(0, 19);
-  const files = Array.isArray(run.files) ? run.files : [];
+  const files = Array.isArray(run["files"]) ? run["files"] : [];
   if (files.length === 0) {
     return (
       `[precommit-timing] 这一次（${at}）**没有逐份读数** —— 钩子没递 \`--junit-dir\`` +
@@ -369,9 +369,9 @@ export function formatFileTimings(runs, opts = {}) {
     .filter((f) => f && typeof f.name === "string")
     .map((f) => ({ name: String(f.name), ms: Number(f.ms) || 0 }))
     .sort((a, b) => b.ms - a.ms);
-  const expected = Number(run.filesExpected) || 0;
-  const missing = Number(run.filesMissing) || 0;
-  const deduped = Number(run.filesDeduped) || 0;
+  const expected = Number(run["filesExpected"]) || 0;
+  const missing = Number(run["filesMissing"]) || 0;
+  const deduped = Number(run["filesDeduped"]) || 0;
   const cGroup = groupsOf(run).find((g) => g.name === "C");
   const sumMs = ranked.reduce((s, r) => s + r.ms, 0);
   const shown = top > 0 ? ranked.slice(0, top) : ranked;

@@ -562,17 +562,17 @@ describe("oxfmt 格式：本地判 + 本地修，平台只判（ISSUE #2610）",
     ).toContain("--changed");
     const pkg: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
     /* 运行时守卫收窄（B5 清账，不走 `as` 断言）。 */
-    if (!isRecord(pkg) || !isRecord(pkg.scripts) || !isRecord(pkg.devDependencies)) {
+    if (!isRecord(pkg) || !isRecord(pkg["scripts"]) || !isRecord(pkg["devDependencies"])) {
       throw new Error("package.json 形状不对（缺 scripts/devDependencies）");
     }
-    expect(pkg.scripts["format:check"], "本地 `format:check` 必须与平台格同一条命令").toBe(
+    expect(pkg["scripts"]["format:check"], "本地 `format:check` 必须与平台格同一条命令").toBe(
       "node scripts/gates/check-format.cjs --changed",
     );
-    expect(pkg.scripts["format:report"], "存量盘点走 `--report`（只列清单、不阻断）").toBe(
+    expect(pkg["scripts"]["format:report"], "存量盘点走 `--report`（只列清单、不阻断）").toBe(
       "node scripts/gates/check-format.cjs --report",
     );
     expect(
-      pkg.devDependencies.oxfmt,
+      pkg["devDependencies"]["oxfmt"],
       "oxfmt 必须是精确版本：范围写法会让本地与平台各装一份（ISSUE #3011）",
     ).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
   });

@@ -1,4 +1,4 @@
-// 视频镜头多模态评审：抽首/中/末三帧对照定妆照，角色漂移写 videoQC 并进返修队列。
+// 视频镜头多模态评审：抽首/25%/中/75%/末五帧对照定妆照，角色漂移写 videoQC 并进返修队列。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { completeLLM, completeLLMStructured, getLLMConfig, getVisionLLMConfig, frames } = vi.hoisted(
@@ -35,7 +35,6 @@ vi.mock("~/server/film/tail-frame", () => ({
   extractMidFrameUrl: frames.first,
   extractTailFrameUrl: frames.last,
 }));
-
 import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
 import { reworkQueue } from "~/lib/workshop/video-qc";
@@ -98,7 +97,7 @@ beforeEach(() => {
 });
 
 describe("reviewShotVideo", () => {
-  it("抽首 / 中 / 末三帧 + 定妆照做多模态评审，角色漂移落 IDENTITY_DRIFT 返修队列", async () => {
+  it("抽首 / 25% / 中 / 75% / 末五帧 + 定妆照做多模态评审，角色漂移落 IDENTITY_DRIFT 返修队列", async () => {
     await seed([SHOT], CHARACTERS);
     completeLLMStructured.mockResolvedValueOnce({
       pass: false,
@@ -110,7 +109,9 @@ describe("reviewShotVideo", () => {
     const verdict = await reviewShotVideo(USER, PROJ, "s1");
 
     expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 0);
+    expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 1);
     expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 2);
+    expect(frames.first).toHaveBeenCalledWith("/api/generated/clip.mp4", 3);
     expect(frames.last).toHaveBeenCalledWith("/api/generated/clip.mp4");
     expect(getVisionLLMConfig).toHaveBeenCalledWith({ taskType: "review" });
     expect(verdict.pass).toBe(false);
@@ -122,26 +123,36 @@ describe("reviewShotVideo", () => {
     if (!isRecord(userMsg)) {
       throw new TypeError("第二条消息不是对象");
     }
-    const content = userMsg.content;
+    const content = userMsg["content"];
     if (!Array.isArray(content)) {
       throw new TypeError("消息 content 不是数组");
     }
     const urls = content
-      .filter((part) => isRecord(part) && part.type === "image_url")
+      .filter((part) => isRecord(part) && part["type"] === "image_url")
       .map((part) => {
-        const image = isRecord(part) && isRecord(part.image_url) ? part.image_url.url : null;
+        const image =
+          isRecord(part) && isRecord(part["image_url"]) ? part["image_url"]["url"] : null;
         return typeof image === "string" ? image : "";
       });
-    expect(urls).toEqual(["/first.jpg", "/mid.jpg", "/last.jpg", "/portrait.png"]);
+    expect(urls).toEqual([
+      "/first.jpg",
+      "/mid.jpg",
+      "/mid.jpg",
+      "/mid.jpg",
+      "/last.jpg",
+      "/portrait.png",
+    ]);
 
     const [shot] = await shotRows();
-    expect(shot?.videoReview).toEqual(verdict);
-    const qc = isRecord(shot?.videoQC) ? shot.videoQC : null;
-    expect(qc?.characterDrift).toBe(true);
-    expect(qc?.reviewPass).toBe(false);
-    expect(Number(qc?.identityScore)).toBeLessThan(0.85);
+    expect(shot?.["videoReview"]).toEqual(verdict);
+    const qc = isRecord(shot?.["videoQC"]) ? shot["videoQC"] : null;
+    expect(qc?.["characterDrift"]).toBe(true);
+    expect(qc?.["reviewPass"]).toBe(false);
+    expect(qc?.["hasClip"]).toBe(true);
+    expect(qc?.["expectedSec"]).toBe(4);
+    expect(Number(qc?.["identityScore"])).toBeLessThan(0.85);
 
-    const queue = reworkQueue([{ id: "s1", reading: shot?.videoQC }]);
+    const queue = reworkQueue([{ id: "s1", reading: shot?.["videoQC"] }]);
     expect(queue.failed[0]?.codes).toContain("IDENTITY_DRIFT");
   });
 
@@ -161,10 +172,10 @@ describe("reviewShotVideo", () => {
     const verdict = await reviewShotVideo(USER, PROJ, "s1");
     expect(verdict.pass).toBe(true);
     const [shot] = await shotRows();
-    const qc = isRecord(shot?.videoQC) ? shot.videoQC : null;
-    expect(qc?.characterDrift).toBe(false);
-    expect(qc?.identityScore).toBe(1);
-    expect(reworkQueue([{ id: "s1", reading: shot?.videoQC }]).failed).toEqual([]);
+    const qc = isRecord(shot?.["videoQC"]) ? shot["videoQC"] : null;
+    expect(qc?.["characterDrift"]).toBe(false);
+    expect(qc?.["identityScore"]).toBe(1);
+    expect(reworkQueue([{ id: "s1", reading: shot?.["videoQC"] }]).failed).toEqual([]);
   });
 
   it("没有视频片段 / 抽帧全失败 / 镜头不存在都给可行动错误", async () => {

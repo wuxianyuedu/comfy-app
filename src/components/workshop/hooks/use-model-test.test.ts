@@ -12,28 +12,23 @@ import type * as TanStackQuery from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import type { ModelTestRun } from "../model-test-runs";
 import { isRecord } from "~/lib/is-record";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
-
 import {
   MODEL_TEST_DEFAULT_RESOLUTION,
   modeTabsForKind,
   summarizeGeneratingSessions,
 } from "../model-test-config";
-
 import { useModelTest } from "./use-model-test";
-
 /* 测试态（声明在 vi.mock 之前：工厂闭包在调用时才读它们）。 */
 let configData: unknown;
 let contractsData: unknown;
 let adaptersByName: Record<string, unknown>;
 let adaptersAll: unknown;
 let upstreamPreview: Array<ApiCallDebugRow>;
-
 const apiPreviewRequestMock =
   vi.fn<
     (body: Record<string, unknown>, kind: "image" | "video") => Promise<Array<ApiCallDebugRow>>
@@ -51,7 +46,6 @@ const pollVideoUntilDoneMock = vi.fn<(opts: { signal?: AbortSignal }) => Promise
 /** tRPC mutation 的统一替身：对话测试（#4080）与外链打开都走它，按需给返回值。 */
 const mutateAsyncSpy =
   vi.fn<(input: unknown, opts?: { signal?: AbortSignal }) => Promise<unknown>>();
-
 /* 工作流候选（#4080 评论 4）的测试态：fetchWorkshopWorkflows 的读数走 useQuery
  * 替身的 workshop 分支；本地通道的四个执行者各自给替身。 */
 let workflowsData: Array<Record<string, unknown>>;
@@ -188,8 +182,20 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
           };
         }
         return workflowsQueryPending
-          ? { data: undefined, isError: false, isLoading: true, isSuccess: false }
-          : { data: workflowsData, isError: false, isLoading: false, isSuccess: true };
+          ? {
+              data: undefined,
+              isError: false,
+              isLoading: true,
+              isSuccess: false,
+              refetch: refetchSpy,
+            }
+          : {
+              data: workflowsData,
+              isError: false,
+              isLoading: false,
+              isSuccess: true,
+              refetch: refetchSpy,
+            };
       }
       if (ns === "llm" && ep === "modeContractsGet") {
         return {
@@ -204,11 +210,13 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
       if (ns === "llm" && ep === "workshopAdaptersGet") {
         return {
           data: typeof name === "string" ? adaptersByName[name] : undefined,
+          isEnabled: typeof name === "string" && name !== "",
           isLoading: false,
+          refetch: refetchSpy,
         };
       }
       if (ns === "llm" && ep === "workshopAdaptersAll") {
-        return { data: adaptersAll, isLoading: false };
+        return { data: adaptersAll, isLoading: false, refetch: refetchSpy };
       }
       if (ns === "workflow" && ep === "detailFull") {
         return {
@@ -326,7 +334,6 @@ describe("useModelTest：生成前的请求预览（ISSUE #3995）", () => {
     });
     expect(result.current.requestRows[1]).toEqual(UPSTREAM_ROW);
   });
-
   it("未选模型：不发预览请求，也不给预览行", async () => {
     const { result } = renderModelTest();
     act(() => {
@@ -338,7 +345,6 @@ describe("useModelTest：生成前的请求预览（ISSUE #3995）", () => {
     expect(apiPreviewRequestMock).not.toHaveBeenCalled();
     expect(result.current.requestRows).toEqual([]);
   });
-
   it("点生成：请求行保留（本地提交），真实读数进响应区（#4080 评论 13）", async () => {
     apiGenerateImageMock.mockImplementation(
       (
@@ -486,7 +492,6 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
       { name: "qwen3-8b", kind: "chat", baseUrl: null, local: true },
     ]);
   });
-
   it("对话测试：点发送走 llm.chatTest，产物是回复文本，请求详情带端点与耗时", async () => {
     configData = { config: { extraModels: ["qwen3-8b"] } };
     mutateAsyncSpy.mockResolvedValue({
@@ -545,7 +550,6 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
     expect(chatRow?.excerpt).toBe("pong");
     expect(chatRow?.body).toMatchObject({ kind: "chat", model: "qwen3-8b", prompt: "ping" });
   });
-
   it("对话测试取消：信号传到执行层，迟到回复不回写当前格", async () => {
     configData = { config: { extraModels: ["qwen3-8b"] } };
     let settle: (() => void) | undefined;
@@ -633,7 +637,6 @@ describe("useModelTest：对话候选的主模型兜底（ISSUE #4823）", () =>
     ]);
     expect(result.current.kindCandidateCount).toBe(1);
   });
-
   it("误存成远端的主模型（回环 + 无密钥）按生效提供方归本地组", () => {
     configData = {
       config: {
@@ -652,7 +655,6 @@ describe("useModelTest：对话候选的主模型兜底（ISSUE #4823）", () =>
       { name: "qwen3:14b", kind: "chat", baseUrl: null, local: true },
     ]);
   });
-
   it("真远端主模型归远端组：候选带地址，点发送走 llm.chatTest 且 local:false", async () => {
     configData = {
       config: {
@@ -698,7 +700,6 @@ describe("useModelTest：对话候选的主模型兜底（ISSUE #4823）", () =>
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.result).toEqual({ kind: "chat", text: "pong" });
   });
-
   it("主模型已在候选清单里时不重复兜底；远端 image 用途的主模型不进对话", () => {
     configData = {
       config: {
@@ -745,7 +746,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     source: "disk",
     encapsulationReady: true,
   };
-
   it("工作流候选作为本地候选进入图片/视频用途，对话用途不出现", () => {
     workflowsData = [
       WF_IMAGE,
@@ -780,7 +780,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     });
     expect(result.current.candidates.map((c) => c.name)).toEqual(["工作流·视频B"]);
   });
-
   it("工作流候选按 modes 声明做模式收窄，选中后切到不支持的模式会清空选择", () => {
     workflowsData = [WF_IMAGE];
     const { result } = renderModelTest();
@@ -799,13 +798,11 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     /* 选中工作流后切到不支持的模式：按 modes 判支持并清掉选择。 */
     expect(result.current.selectedModel).toBe("");
   });
-
   it("modeTabsForKind 的页签徽标计入工作流候选", () => {
     const tabs = modeTabsForKind("image", {}, [WF_IMAGE]);
     expect(tabs.find((t) => t.mode === "T2I")?.modelCount).toBe(1);
     expect(tabs.find((t) => t.mode === "I2I")?.modelCount).toBe(0);
   });
-
   it("未封装工作流不进候选（#5713）：不可选中，也就到不了生成入口", () => {
     workflowsData = [{ ...WF_IMAGE, encapsulationReady: false }];
     const { result } = renderModelTest();
@@ -817,7 +814,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     expect(result.current.kindCandidateCount).toBe(1);
     expect(startLocalGenerateMock).not.toHaveBeenCalled();
   });
-
   it("点生成走本地 ComfyUI 通道：封装 → 入队 → 观察，产物落位", async () => {
     workflowsData = [WF_IMAGE];
     buildLibraryWorkflowInputMock.mockResolvedValue({
@@ -883,7 +879,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     });
     expect(recorded?.responseRows?.[0]?.phase).toBe("local-task");
   });
-
   it("seed 四态接线：表单选固定值，下发的 control_after_generate 必须是 fixed", async () => {
     /* 接线层判据（此前只有纯函数层有）：封装层会按模板把 control_after_generate
      * 原样带下来（ComfyUI 默认 randomize），用户在 seed 行选的四态必须在提交前
@@ -930,7 +925,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
       ],
     });
   });
-
   it("工作流库「测试」直送：目标不支持当前模式时按声明摆位（树里才有那格）", async () => {
     /* 树条目按 modes 声明建：I2I 工作流只挂在「图像编辑」组下。直送补选若不看
      * 当前模式就把模型设上，页面停在默认 T2I —— 参数进来了、左栏树里却没有
@@ -946,7 +940,6 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     expect(result.current.mode).toBe("I2I");
     expect(result.current.selectedModel).toBe("wf::wf-edit");
   });
-
   it("切模型不清参考图（对比挑选要来回切）：回来还在", async () => {
     /* 参考图跟用途 / 模式走，不随模型清空 —— 对比挑选要在几个模型间来回切，
      * 选好的参考图每次都被清掉就得重选（用户实测现场）。 */
@@ -1218,7 +1211,7 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
       }),
     );
     startLocalGenerateMock.mockImplementation((input: unknown) =>
-      Promise.resolve(isRecord(input) && input.workflow === "wf-1" ? "task-1" : "task-2"),
+      Promise.resolve(isRecord(input) && input["workflow"] === "wf-1" ? "task-1" : "task-2"),
     );
     cancelLocalTaskMock.mockResolvedValue(undefined);
     /* 任务不落定：停在等 SSE 的状态。 */
@@ -1861,7 +1854,7 @@ describe("候选目录取数失败（#5709）", () => {
     expect(result.current.candidates.map((c) => c.name)).toEqual(["agnes-image"]);
   });
 
-  it("retryCatalog 重取三份查询，且保留当前选中模型（不重置表单）", () => {
+  it("retryCatalog 重取候选与适配器查询，且保留当前选中模型（不重置表单）", () => {
     workflowsQueryFailed = true;
     const { result } = renderModelTest();
     act(() => {
@@ -1872,8 +1865,8 @@ describe("候选目录取数失败（#5709）", () => {
       result.current.retryCatalog();
     });
 
-    /* configGet / modeContractsGet / workflows 三份各拉一次。 */
-    expect(refetchSpy).toHaveBeenCalledTimes(3);
+    /* configGet / modeContractsGet / workflows / 全量适配器索引 / 选中模型适配器各拉一次。 */
+    expect(refetchSpy).toHaveBeenCalledTimes(5);
     expect(result.current.selectedModel).toBe("agnes-image");
   });
 });

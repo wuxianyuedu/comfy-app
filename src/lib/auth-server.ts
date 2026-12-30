@@ -29,7 +29,7 @@ export type SessionLike = {
   user?: { email?: string | null; name?: string | null };
 };
 
-const DEMO_EMAIL = process.env.DEMO_USER_EMAIL ?? "demo@comfy.app";
+const DEMO_EMAIL = process.env["DEMO_USER_EMAIL"] ?? "demo@comfy.app";
 const DEMO_NAME = "体验用户";
 
 /**

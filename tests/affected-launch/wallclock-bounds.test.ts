@@ -28,7 +28,7 @@ describe("墙钟预算必须真的到得了第一遍（cnb-53r-1k6b6besn 的现�
       `await\\s+run${chunkSuffix}\\(chunk\\.files, \\{(?<body>[\\s\\S]*?)\\}\\)`,
     ).exec(src);
     expect(call, "找不到 `runChunk(chunk.files, { … })` 那个调用点").not.toBeNull();
-    expect(call?.groups?.body ?? "").toMatch(/\bstageBudget\b/);
+    expect(call?.groups?.["body"] ?? "").toMatch(/\bstageBudget\b/);
   });
 
   it("它在分块循环之前声明，且只声明一次", () => {

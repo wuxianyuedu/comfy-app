@@ -78,7 +78,7 @@ export type AppSettings = {
    * 留空（老设置文件里没有这个键）→ 桌面壳内默认 `yield`、浏览器形态默认
    * `off`（那里没有「同一个窗口里干别的活」这回事）。
    */
-  comfyuiCpuLimit?: CpuLimitMode;
+  comfyuiCpuLimit?: CpuLimitMode | undefined;
   /** 传给 ComfyUI main.py 的额外命令行参数（如 --input-directory ...）。 */
   comfyuiExtraArgs: string;
   /**
@@ -122,15 +122,11 @@ export type AppSettings = {
 };
 
 export const DEFAULTS: AppSettings = {
-  comfyuiPath: process.env.COMFYUI_PATH ?? "",
+  comfyuiPath: process.env["COMFYUI_PATH"] ?? "",
   comfyuiExtraArgs: "",
-  /* 这里刻意**不写死**一个档位：默认值按「桌面壳 / 浏览器」分叉，判据在
-   * `~/lib/comfyui/cpu-limit` 的 `resolveCpuLimitMode`。写死一处会让
-   * 浏览器形态也跟着降速，而那里没有降速的理由。 */
-  comfyuiCpuLimit: undefined,
   // 环境变量只是这一项的**默认值**（与上面 comfyuiPath 同形）；设置页里填过的值优先。
-  comfyCliPython: process.env.COMFY_CLI_PYTHON ?? "",
-  blenderPath: process.env.COMFYAPP_BLENDER ?? "",
+  comfyCliPython: process.env["COMFY_CLI_PYTHON"] ?? "",
+  blenderPath: process.env["COMFYAPP_BLENDER"] ?? "",
   comfyuiAutoStart: true,
   comfyuiPort: 0,
   exitKillComfyui: false,

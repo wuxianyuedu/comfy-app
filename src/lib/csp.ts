@@ -14,12 +14,12 @@ export type CspOptions = {
   /** 是否开发模式（决定 unsafe-eval / upgrade-insecure-requests）。 */
   isDev: boolean;
   /** 本次请求的脚本 nonce；缺省表示不使用 nonce（回退档）。 */
-  nonce?: string;
+  nonce?: string | undefined;
 };
 
 /** 回退开关：显式设为 "0" 才关闭 nonce。 */
 export function cspNonceEnabled(
-  envValue: string | undefined = process.env.COMFY_CSP_NONCE,
+  envValue: string | undefined = process.env["COMFY_CSP_NONCE"],
 ): boolean {
   return envValue !== "0";
 }

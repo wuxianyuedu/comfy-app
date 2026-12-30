@@ -203,7 +203,7 @@ export function firstCommentParagraph(source: string): string {
 /** 读目标脚本文件头；读不到返回 null（不抛）。 */
 export function scriptDescription(root: string, command: string): string | null {
   const match = /(?:^|\s)(?:node|tsx)\s+(?<file>[^\s&|]+)/u.exec(command);
-  const rel = match?.groups?.file?.replaceAll(/^["']|["']$/gu, "");
+  const rel = match?.groups?.["file"]?.replaceAll(/^["']|["']$/gu, "");
   if (!rel) {
     return null;
   }

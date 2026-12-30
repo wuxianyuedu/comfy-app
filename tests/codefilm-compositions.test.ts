@@ -9,7 +9,7 @@ import { isRecord } from "~/lib/is-record";
 /** 在首镜 cameraSpec 上打补丁（cameraSpec 是 unknown，逐层收窄）。 */
 function rawWithComposition(composition: string) {
   const raw = starterCodeFilmContractRaw();
-  const spec: unknown = raw.shots[0]?.cameraSpec;
+  const spec: unknown = raw.shots[0]?.["cameraSpec"];
   raw.shots = raw.shots.map((shot, i) =>
     i === 0 ? { ...shot, cameraSpec: { ...(isRecord(spec) ? spec : {}), composition } } : shot,
   );

@@ -105,11 +105,11 @@ describe("execCharacterRedo · 视觉派生资产清理", () => {
       throw new Error("角色未落库");
     }
     expect(first).toMatchObject({ appearance: "银发", costume: "黑风衣", rev: 2 });
-    expect(first.portraits).toBeUndefined();
-    expect(first.portraitUrl).toBeUndefined();
-    expect(first.performanceUrl).toBeUndefined();
-    expect(first.performanceFrameUrl).toBeUndefined();
-    expect(first.threeViewUrl).toBeUndefined();
+    expect(first["portraits"]).toBeUndefined();
+    expect(first["portraitUrl"]).toBeUndefined();
+    expect(first["performanceUrl"]).toBeUndefined();
+    expect(first["performanceFrameUrl"]).toBeUndefined();
+    expect(first["threeViewUrl"]).toBeUndefined();
     expect(threeViewRefsOf(updated?.characters, ["c1"])).toEqual([]);
     expect(res.run?.characterRefsDone).toBe(false);
     expect(res.run?.characterThreeViewsDone).toBe(false);

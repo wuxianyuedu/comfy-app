@@ -145,10 +145,10 @@ export async function main(io = {}) {
     ((line) => {
       console.log(line);
     });
-  const pr = (readOption(argv, "--pr") || env.CNB_PULL_REQUEST_IID || "").trim();
-  const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || "").trim();
-  const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
-  const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
+  const pr = (readOption(argv, "--pr") || env["CNB_PULL_REQUEST_IID"] || "").trim();
+  const repo = (readOption(argv, "--repo") || env["CNB_REPO_SLUG"] || "").trim();
+  const token = (env["CNB_TOKEN"] || env["CNB_TRIGGER_TOKEN"] || "").trim();
+  const endpoint = (env["CNB_API_ENDPOINT"] || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const reasons = [];
   if (!/^\d+$/.test(pr)) {
     reasons.push("PR 编号缺席（--pr / CNB_PULL_REQUEST_IID）");

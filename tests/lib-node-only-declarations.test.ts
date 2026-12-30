@@ -30,6 +30,9 @@ const PURE_NODE_HOSTS = [
   // 它必须与 Next 侧共用同一份密文实现（`src/server/workshop/llm.ts` 也引它），
   // 因此不能带 server-only（那会让 MCP 宿主直接 throw）。
   "src/lib/llm/secrets.ts",
+  // 纯 JS PNG 解码（node:zlib）：Next server 与 workshop MCP 纯 Node 宿主共用同一份
+  // 像素解码，给色板直方图读数供数；带 server-only 会让 MCP stdio/http 加载期 throw。
+  "src/lib/media/png-decode.ts",
   // P3 §5 ADR §14 D1：`runner-state.ts` 的 EventEmitter 已退役、不再顶层 import Node 内建值，登记随之撤掉；
   // 但「不许带 `server-only`」不变 —— 带上会让 host 侧 `bootRuntime()` 注入链加载它时 throw。
   // P3 迁移第 1 期·第三步（叶模块批）：以下三个只有 Node 内建 value import（`child_process`/`fs`/`path`），
@@ -192,9 +195,9 @@ type Report = {
 function isReachableRow(value: unknown): value is { chain: Array<string>; module: string } {
   return (
     isRecord(value) &&
-    isUnknownArray(value.chain) &&
-    value.chain.every((hop) => typeof hop === "string") &&
-    typeof value.module === "string"
+    isUnknownArray(value["chain"]) &&
+    value["chain"].every((hop) => typeof hop === "string") &&
+    typeof value["module"] === "string"
   );
 }
 
@@ -202,16 +205,16 @@ function isReachableRow(value: unknown): value is { chain: Array<string>; module
 function isReport(value: unknown): value is Report {
   return (
     isRecord(value) &&
-    isUnknownArray(value.clientReachable) &&
-    value.clientReachable.every(isReachableRow) &&
-    isRecord(value.counts) &&
-    Object.values(value.counts).every((count) => typeof count === "number") &&
-    isUnknownArray(value.libOnlyReachable) &&
-    value.libOnlyReachable.every(isReachableRow) &&
-    isUnknownArray(value.mcpServerOnlyReachable) &&
-    value.mcpServerOnlyReachable.every(isReachableRow) &&
-    isUnknownArray(value.unguarded) &&
-    value.unguarded.every((rel) => typeof rel === "string")
+    isUnknownArray(value["clientReachable"]) &&
+    value["clientReachable"].every(isReachableRow) &&
+    isRecord(value["counts"]) &&
+    Object.values(value["counts"]).every((count) => typeof count === "number") &&
+    isUnknownArray(value["libOnlyReachable"]) &&
+    value["libOnlyReachable"].every(isReachableRow) &&
+    isUnknownArray(value["mcpServerOnlyReachable"]) &&
+    value["mcpServerOnlyReachable"].every(isReachableRow) &&
+    isUnknownArray(value["unguarded"]) &&
+    value["unguarded"].every((rel) => typeof rel === "string")
   );
 }
 
@@ -317,8 +320,8 @@ describe("src/lib 的 Node-only 声明（规范 §18.4）", () => {
 
   it("扫描器本身有效：三类形态都被它看见（不是「永远返回空」）", () => {
     // 反向验证：若扫描器只返回空数组，上面几条会全绿而毫无价值。
-    expect(report.counts.nodeImports).toBeGreaterThan(30);
-    expect(report.counts.guardedServerOnly).toBeGreaterThan(10);
-    expect(report.counts.guardedServerSuffix).toBeGreaterThan(3);
+    expect(report.counts["nodeImports"]).toBeGreaterThan(30);
+    expect(report.counts["guardedServerOnly"]).toBeGreaterThan(10);
+    expect(report.counts["guardedServerSuffix"]).toBeGreaterThan(3);
   });
 });

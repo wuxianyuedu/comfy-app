@@ -28,7 +28,7 @@ export type McpCompileResult = {
 /** 编译合同；不抛异常，把错误以结果字段返回给 MCP 客户端。 */
 export async function mcpCompileContract(
   scriptMarkdown: string,
-  meta?: { title?: string; tone?: string },
+  meta?: { title?: string | undefined; tone?: string | undefined },
 ): Promise<McpCompileResult> {
   const cfg = await getWorkshopLLMConfig();
   let lastIssues: Array<{ message: string; path: string }> = [];

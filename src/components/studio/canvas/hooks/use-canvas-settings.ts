@@ -33,23 +33,23 @@ function readSettings(): CanvasSettings {
       return DEFAULT_CANVAS_SETTINGS;
     }
     return {
-      debugMode: booleanOr(parsed.debugMode, DEFAULT_CANVAS_SETTINGS.debugMode),
-      gridGap: numberOr(parsed.gridGap, DEFAULT_CANVAS_SETTINGS.gridGap),
-      gridMajorAlpha: numberOr(parsed.gridMajorAlpha, DEFAULT_CANVAS_SETTINGS.gridMajorAlpha),
+      debugMode: booleanOr(parsed["debugMode"], DEFAULT_CANVAS_SETTINGS.debugMode),
+      gridGap: numberOr(parsed["gridGap"], DEFAULT_CANVAS_SETTINGS.gridGap),
+      gridMajorAlpha: numberOr(parsed["gridMajorAlpha"], DEFAULT_CANVAS_SETTINGS.gridMajorAlpha),
       gridMajorLineWidth: numberOr(
-        parsed.gridMajorLineWidth,
+        parsed["gridMajorLineWidth"],
         DEFAULT_CANVAS_SETTINGS.gridMajorLineWidth,
       ),
-      gridMinorAlpha: numberOr(parsed.gridMinorAlpha, DEFAULT_CANVAS_SETTINGS.gridMinorAlpha),
+      gridMinorAlpha: numberOr(parsed["gridMinorAlpha"], DEFAULT_CANVAS_SETTINGS.gridMinorAlpha),
       gridMinorLineWidth: numberOr(
-        parsed.gridMinorLineWidth,
+        parsed["gridMinorLineWidth"],
         DEFAULT_CANVAS_SETTINGS.gridMinorLineWidth,
       ),
-      maxZoom: numberOr(parsed.maxZoom, DEFAULT_CANVAS_SETTINGS.maxZoom),
-      minZoom: numberOr(parsed.minZoom, DEFAULT_CANVAS_SETTINGS.minZoom),
-      showGrid: booleanOr(parsed.showGrid, DEFAULT_CANVAS_SETTINGS.showGrid),
-      showMiniMap: booleanOr(parsed.showMiniMap, DEFAULT_CANVAS_SETTINGS.showMiniMap),
-      showRulers: booleanOr(parsed.showRulers, DEFAULT_CANVAS_SETTINGS.showRulers),
+      maxZoom: numberOr(parsed["maxZoom"], DEFAULT_CANVAS_SETTINGS.maxZoom),
+      minZoom: numberOr(parsed["minZoom"], DEFAULT_CANVAS_SETTINGS.minZoom),
+      showGrid: booleanOr(parsed["showGrid"], DEFAULT_CANVAS_SETTINGS.showGrid),
+      showMiniMap: booleanOr(parsed["showMiniMap"], DEFAULT_CANVAS_SETTINGS.showMiniMap),
+      showRulers: booleanOr(parsed["showRulers"], DEFAULT_CANVAS_SETTINGS.showRulers),
     };
   });
 }

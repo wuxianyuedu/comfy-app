@@ -55,7 +55,7 @@ export type MaterialLibraryController = {
 
 export type UseMaterialLibraryOptions = {
   /** 当前画布项目 id；为空时只能看共享素材，上传会被禁用。 */
-  projectId?: string | null;
+  projectId?: string | null | undefined;
 };
 
 /** 把 unknown 抛值捞成中文消息——失败路径始终有可读文案（硬规则）。 */

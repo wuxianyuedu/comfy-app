@@ -9,6 +9,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { SourceModalData } from "~/components/studio/panels/SourceModal";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { WorkflowNote } from "~/components/studio/workflow/workflow-types";
+import {
+  parseWorkflowNoteTranslations,
+  type WorkflowNoteTranslations,
+} from "~/lib/workflow/workflow-note-translations";
 import { useTRPC } from "~/trpc/react";
 import {
   buildSourceData,
@@ -83,10 +87,12 @@ export type WorkflowLibraryDetailController = {
   canvasMounted: boolean;
   /** 开发版本机覆盖按工作流超时（#5386）：仅 `NODE_ENV=development` 提供。
    *  正式版不提供 —— 在线工作流的配置跟仓库走，仓库固件是权威。 */
-  devTimeout?: {
-    currentMs: number | null;
-    patch: (ms: number) => Promise<void>;
-  };
+  devTimeout?:
+    | {
+        currentMs: number | null;
+        patch: (ms: number) => Promise<void>;
+      }
+    | undefined;
   /** 磁盘文件相对库里快照有改动（#6314）：对比页签据此决定要不要给「磁盘当前内容」目标。 */
   dirty: boolean;
   /** 当前工作流是否启用（#5676）；未选中时按启用处理。 */
@@ -106,6 +112,8 @@ export type WorkflowLibraryDetailController = {
   /** 工作流内 note 节点的说明清单（随 detailFull 富化到达，零新增请求）。
    *  「说明」页签用它逐条渲染原文并翻译；详情未排空时为空数组。 */
   notes: ReadonlyArray<WorkflowNote>;
+  /** 说明页签译文（按原文 hash）；随 detailFull 到达，空值兜底空对象。 */
+  noteTranslations: WorkflowNoteTranslations;
   /** 模板 paramMap（`source.mode:<模式>` 的对外参数落点），画布节点页签据此
    *  标出每个对外参数与它落到的那一行。 */
   paramMap: Record<string, unknown>;
@@ -190,7 +198,7 @@ function buildDevTimeout(
   if (process.env.NODE_ENV !== "development") {
     return undefined;
   }
-  const raw = paramMap.timeoutMs;
+  const raw = paramMap["timeoutMs"];
   const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
   return {
     currentMs,
@@ -245,35 +253,10 @@ export function resolveActiveMode(
   return override.workflowId === workflowId ? override.mode : defaultMode;
 }
 
-export function useWorkflowLibraryDetail(
-  props: WorkflowLibraryDetailProps,
-): WorkflowLibraryDetailController {
-  const trpc = useTRPC();
-  const {
-    workflow,
-    allModelTags = [],
-    onPatchModes,
-    onPatchModelTags,
-    onPatchWorkflowIO,
-    onPatchParamMap,
-    isBundleBusy,
-    isConvertBusy,
-    isExportBusy,
-    isPublishBusy,
-    isResyncBusy,
-    isToggleEnabledBusy,
-    onToggleEnabled,
-    onEdit,
-    onDelete,
-    onDownload,
-    onOpenDownloadDir,
-    onResync,
-    onConvertToOnline,
-    onConvertToOfficial,
-    onPublishToOnline,
-    onExportForLocalEdit,
-  } = props;
-
+function useWorkflowLibraryDetailControls(
+  workflow: WorkflowRow | null,
+  onPatchWorkflowIO: WorkflowLibraryDetailProps["onPatchWorkflowIO"],
+) {
   /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
    *  这条知识只在那张表里写一次，这里不另抄一个页签键，否则重排页签时默认值
    *  会偷偷留在旧档。 */
@@ -323,6 +306,52 @@ export function useWorkflowLibraryDetail(
     },
     [workflow, onPatchWorkflowIO],
   );
+
+  /* 生效模式：用户切过就用切过的，否则用该工作流的默认模式解析值。
+   *  必须以 `workflow.id` 对齐 —— 只按「有没有 override」判会把上一条工作流的
+   *  查看模式带到下一条（模式码恰好同名时更难发现）。 */
+  const defaultMode = useMemo(() => resolveDefaultModeFor(workflow), [workflow]);
+  const activeMode = resolveActiveMode(modeOverride, workflow?.id ?? null, defaultMode);
+  return {
+    activeMode,
+    activeTab,
+    canvasMounted: resolveCanvasMounted(activeTab, canvasVisitedFor, workflow?.id ?? null),
+    handleTabChange,
+    patchWorkflowIO,
+    setActiveMode,
+  };
+}
+
+export function useWorkflowLibraryDetail(
+  props: WorkflowLibraryDetailProps,
+): WorkflowLibraryDetailController {
+  const trpc = useTRPC();
+  const {
+    workflow,
+    allModelTags = [],
+    onPatchModes,
+    onPatchModelTags,
+    onPatchWorkflowIO,
+    onPatchParamMap,
+    isBundleBusy,
+    isConvertBusy,
+    isExportBusy,
+    isPublishBusy,
+    isResyncBusy,
+    isToggleEnabledBusy,
+    onToggleEnabled,
+    onEdit,
+    onDelete,
+    onDownload,
+    onOpenDownloadDir,
+    onResync,
+    onConvertToOnline,
+    onConvertToOfficial,
+    onPublishToOnline,
+    onExportForLocalEdit,
+  } = props;
+  const { activeMode, activeTab, canvasMounted, handleTabChange, patchWorkflowIO, setActiveMode } =
+    useWorkflowLibraryDetailControls(workflow, onPatchWorkflowIO);
 
   /* 未选中工作流时不发请求（enabled:false）。hooks 顺序必须稳定，因此这里不
    * 做 early return —— 空态交给视图渲染。 */
@@ -427,12 +456,6 @@ export function useWorkflowLibraryDetail(
     template,
   });
 
-  /* 生效模式：用户切过就用切过的，否则用该工作流的默认模式解析值。
-   *  必须以 `workflow.id` 对齐 —— 只按「有没有 override」判会把上一条工作流的
-   *  查看模式带到下一条（模式码恰好同名时更难发现）。 */
-  const defaultMode = useMemo(() => resolveDefaultModeFor(workflow), [workflow]);
-  const activeMode = resolveActiveMode(modeOverride, workflow?.id ?? null, defaultMode);
-
   return {
     workflow,
     metaEditor,
@@ -441,7 +464,7 @@ export function useWorkflowLibraryDetail(
     patchWorkflowIO,
     /* 画布预览那份常驻实例该不该挂载：当前正停在画布页签，或本工作流访问过画布
      *  页签（切回工坊封装也不卸载）。判据收在纯函数里，见 resolveCanvasMounted。 */
-    canvasMounted: resolveCanvasMounted(activeTab, canvasVisitedFor, workflow?.id ?? null),
+    canvasMounted,
     devTimeout,
     activeMode,
     setActiveMode,
@@ -456,6 +479,7 @@ export function useWorkflowLibraryDetail(
     imageInputPorts,
     /* note 说明已从 detailFull 富化好，直接透出（空值兜底空数组）。 */
     notes: enrichedQuery.data?.notes ?? [],
+    noteTranslations: parseWorkflowNoteTranslations(enrichedQuery.data?.noteTranslations),
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,

@@ -11,11 +11,12 @@ import { useItemAction } from "~/components/ui/use-item-action";
 import { useItemErrors } from "~/components/ui/use-item-errors";
 import type { Character, StyleRef } from "~/lib/workshop/types";
 import { buildCharacterPrompt, buildCharacterNegative } from "~/lib/workshop/prompt-builder";
+import { runCharacterExtractionWithRetry } from "~/lib/workshop/character-extract-prompt";
 import {
   buildExtractCharactersMessages,
   mergeCharacterDrafts,
   parseCharacterEntries,
-  parseExtractedCharacters,
+  parseExtractedCharactersWithIssues,
   parseImportedCharacterCards,
 } from "~/lib/workshop/script-parse";
 import type { ParsedCharacterDraft } from "~/lib/workshop/script-parse";
@@ -135,12 +136,13 @@ function applyCharacterExtractionResult(input: {
 export function useCharacterExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
-  extract?: { actions: ExtractSessionActions; session: ExtractSession };
+  extract?: { actions: ExtractSessionActions; session: ExtractSession } | undefined;
   onCharactersChange: (list: Array<Character>) => void;
   openSettings: () => void;
-  projectType?: string;
-  scriptMarkdown?: string;
+  projectType?: string | undefined;
+  scriptMarkdown?: string | undefined;
   styles: Array<StyleRef>;
+  visualBible?: string | undefined;
 }) {
   const {
     characters,
@@ -148,6 +150,7 @@ export function useCharacterExtractFlow(input: {
     onCharactersChange,
     scriptMarkdown,
     projectType,
+    visualBible,
     extract,
     config,
     openSettings,
@@ -215,30 +218,38 @@ export function useCharacterExtractFlow(input: {
             progress: "",
             status: `正在调用模型提取角色卡（${batchLabel}）…`,
           });
-          const requestMessages = buildExtractCharactersMessages(batch.text, {
-            partLabel: batchMeta.label,
-            previousSummary: batch.previousSummary,
-            projectType,
-          });
-          appendLog(
-            makeExtractLog(
-              "request",
-              `${batchLabel}向模型发送请求（provider=${channelProvider(extractChannel)}, model=${parseChannelOption(extractChannelValue).model || "默认"}）`,
-              formatRequestMessages(requestMessages),
-            ),
-          );
-          const full = await streamChat({
-            messages: requestMessages,
-            opts: {
-              provider: channelProvider(extractChannel),
-              model: parseChannelOption(extractChannelValue).model,
+          return runCharacterExtractionWithRetry({
+            attempt: async (feedback) => {
+              const requestMessages = buildExtractCharactersMessages(batch.text, {
+                partLabel: batchMeta.label,
+                previousSummary: batch.previousSummary,
+                projectType,
+                visualBible,
+                ...(feedback === undefined ? {} : { feedback }),
+              });
+              appendLog(
+                makeExtractLog(
+                  "request",
+                  `${batchLabel}向模型发送请求（provider=${channelProvider(extractChannel)}, model=${parseChannelOption(extractChannelValue).model || "默认"}）`,
+                  formatRequestMessages(requestMessages),
+                ),
+              );
+              const full = await streamChat({
+                messages: requestMessages,
+                opts: {
+                  provider: channelProvider(extractChannel),
+                  model: parseChannelOption(extractChannelValue).model,
+                  responseFormatJson: true,
+                },
+                onToken: (token) => {
+                  appendProgress(token);
+                },
+              });
+              appendLog(makeExtractLog("output", `${batchLabel}模型返回完成，正在解析…`, full));
+              const parsed = parseExtractedCharactersWithIssues(full);
+              return { issues: parsed.issues, items: parsed.drafts };
             },
-            onToken: (token) => {
-              appendProgress(token);
-            },
           });
-          appendLog(makeExtractLog("output", `${batchLabel}模型返回完成，正在解析…`, full));
-          return parseExtractedCharacters(full);
         },
       );
       applyCharacterExtractionResult({

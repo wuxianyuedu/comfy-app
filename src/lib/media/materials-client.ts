@@ -2,12 +2,10 @@
 // 面板不再自己 fetch —— 列表/上传/删除三个请求集中在这里，失败解析与响应
 // 收窄只此一份。服务端改错误信封时改这里即可，视图零感知。
 // 类型镜像 /api/materials 响应（服务端形状见 src/lib/materials.ts）。
-
 import { readApiError, readJsonBody } from "~/lib/api-error";
 import { withQuery } from "~/lib/query-string";
 import { isRecord } from "~/lib/is-record";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
-
 /** 分类（文件夹）摘要，含该分类素材条数。 */
 export type MaterialFolder = {
   count: number;
@@ -41,9 +39,9 @@ export type MaterialListQuery = {
   /** 进入的分类；未传（且无搜索）时只返回分类计数。 */
   folder?: string | null;
   /** 画布项目 id；为空则只看共享素材。 */
-  projectId?: string | null;
+  projectId?: string | null | undefined;
   /** 搜索关键字，优先于 folder。 */
-  q?: string;
+  q?: string | undefined;
   /** project = 本项目 + 共享；cross = 跨项目聚合。 */
   scope: "project" | "cross";
 };
@@ -58,15 +56,15 @@ function isItem(v: unknown): v is MaterialItem {
     return false;
   }
   return (
-    typeof v.id === "string" &&
-    typeof v.name === "string" &&
-    typeof v.folder === "string" &&
-    typeof v.folderName === "string" &&
-    typeof v.kind === "string" &&
-    typeof v.url === "string" &&
-    typeof v.size === "number" &&
-    typeof v.updatedAt === "string" &&
-    typeof v.scope === "string"
+    typeof v["id"] === "string" &&
+    typeof v["name"] === "string" &&
+    typeof v["folder"] === "string" &&
+    typeof v["folderName"] === "string" &&
+    typeof v["kind"] === "string" &&
+    typeof v["url"] === "string" &&
+    typeof v["size"] === "number" &&
+    typeof v["updatedAt"] === "string" &&
+    typeof v["scope"] === "string"
   );
 }
 
@@ -74,15 +72,17 @@ function isFolder(v: unknown): v is MaterialFolder {
   if (!isRecord(v)) {
     return false;
   }
-  return typeof v.id === "string" && typeof v.name === "string" && typeof v.count === "number";
+  return (
+    typeof v["id"] === "string" && typeof v["name"] === "string" && typeof v["count"] === "number"
+  );
 }
 
 function parseList(body: unknown): MaterialListResult {
   if (!isRecord(body)) {
     return { folders: [], items: [] };
   }
-  const foldersRaw = body.folders;
-  const itemsRaw = body.items;
+  const foldersRaw = body["folders"];
+  const itemsRaw = body["items"];
   return {
     folders: Array.isArray(foldersRaw) ? foldersRaw.filter(isFolder) : [],
     items: Array.isArray(itemsRaw) ? itemsRaw.filter(isItem) : [],
@@ -113,7 +113,7 @@ export async function fetchMaterials(query: MaterialListQuery): Promise<Material
 /** 上传的公共部分：拼 FormData、发请求、按错误信封抛错。 */
 async function postMaterial(
   file: File,
-  opts: { folder: string; projectId?: string | null },
+  opts: { folder: string; projectId?: string | null | undefined },
 ): Promise<unknown> {
   const fd = new FormData();
   fd.append("file", file);
@@ -135,7 +135,7 @@ async function postMaterial(
 /** 上传素材（不需要回执时用它）。projectId 为空时传 shared=true 落到共享目录。 */
 export async function uploadMaterial(
   file: File,
-  opts: { folder: string; projectId?: string | null },
+  opts: { folder: string; projectId?: string | null | undefined },
 ): Promise<void> {
   await postMaterial(file, opts);
 }
@@ -156,15 +156,15 @@ export async function uploadMaterialItem(
   opts: { folder: string; projectId?: string | null },
 ): Promise<MaterialUploadResult> {
   const body = await postMaterial(file, opts);
-  const item = isRecord(body) ? body.item : undefined;
-  const url = isRecord(item) && typeof item.url === "string" ? item.url : "";
+  const item = isRecord(body) ? body["item"] : undefined;
+  const url = isRecord(item) && typeof item["url"] === "string" ? item["url"] : "";
   if (!url) {
     throw new Error("上传成功但服务端未返回素材地址");
   }
   return {
     url,
-    id: isRecord(item) && typeof item.id === "string" ? item.id : url,
-    name: isRecord(item) && typeof item.name === "string" ? item.name : file.name,
+    id: isRecord(item) && typeof item["id"] === "string" ? item["id"] : url,
+    name: isRecord(item) && typeof item["name"] === "string" ? item["name"] : file.name,
   };
 }
 

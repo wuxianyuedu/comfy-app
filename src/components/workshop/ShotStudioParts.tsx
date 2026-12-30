@@ -5,12 +5,11 @@ import { randomSeed } from "~/lib/comfyui/random-seed";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
-import {
-  appendPromptOnce,
-  buildShotNegative,
-  buildShotPrompt,
-  type PromptMeta,
-} from "~/lib/workshop/prompt-builder";
+import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
+import { resolveShotModelPrompt } from "~/lib/workshop/prompt-compiler";
+import { resolvePromptDialect } from "~/lib/workshop/prompt-dialect";
+import { resolveWorkflowOptionDialect } from "~/lib/workshop/generation-client-workflows";
+import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client-workflows";
 import { apiGenerateImage, remoteReferenceSelection } from "~/lib/workshop/generation-client";
 import type { RemoteReferenceSelection } from "~/lib/workshop/generation-client";
 import type { ModelSelection } from "./ModelCascadeSelect";
@@ -84,7 +83,7 @@ export function useAutoFillPrompts(
   shots: Array<Shot>,
   inputs: {
     characters: Array<Character>;
-    meta?: PromptMeta;
+    meta?: PromptMeta | undefined;
     scenes: Array<Scene>;
     styles: Array<StyleRef>;
   },
@@ -134,28 +133,53 @@ export function useAutoFillPrompts(
  *  不越过 400 行硬闸。I2I 只传可访问 URL 整组 `images`，不传单 `image`（上游两者同时收到会 500）。 */
 export async function generateRemoteShot(input: {
   characters: Array<Character>;
+  meta?: PromptMeta | undefined;
   modelSelection: ModelSelection;
   references?: RemoteReferenceSelection | null;
+  scene?: Scene | undefined;
   seedInput: string;
-  selectedCandidate: { name: string };
+  selectedCandidate: { name: string; workflow?: WorkshopWorkflowOption };
   shot: Shot;
   shotSize: ShotSizeState;
+  style?: StyleRef | undefined;
 }): Promise<{ url: string; warnings: Array<string> }> {
-  const { characters, modelSelection, references, selectedCandidate, seedInput, shot, shotSize } =
-    input;
+  const {
+    characters,
+    meta,
+    modelSelection,
+    references,
+    scene,
+    selectedCandidate,
+    seedInput,
+    shot,
+    shotSize,
+    style,
+  } = input;
   const mode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
+  const dialect =
+    selectedCandidate.workflow === undefined
+      ? resolvePromptDialect(undefined, { modelName: selectedCandidate.name, taskType: mode })
+      : resolveWorkflowOptionDialect(selectedCandidate.workflow);
   const refs =
     references === undefined
       ? mode === "I2I"
         ? remoteReferenceSelection(shot, characters)
         : null
       : references;
+  const negative = shot.negativePrompt || undefined;
   const url = await apiGenerateImage({
-    prompt: appendPromptOnce(shot.prompt, refs?.annotation),
-    negative: shot.negativePrompt || undefined,
+    prompt: resolveShotModelPrompt({
+      characters,
+      dialect: dialect.dialect,
+      meta,
+      scene,
+      shot,
+      style,
+    }),
+    ...(negative === undefined ? {} : { negative }),
     size:
-      shot.params.size !== undefined && shot.params.size !== ""
-        ? paramString(shot.params.size, shotSizeToParam(shotSize))
+      shot.params["size"] !== undefined && shot.params["size"] !== ""
+        ? paramString(shot.params["size"], shotSizeToParam(shotSize))
         : shotSizeToParam(shotSize),
     model: selectedCandidate.name,
     mode,

@@ -1,17 +1,14 @@
 "use client";
-
 // ── 成片工作室：业务逻辑层（规范 17 §17.2 第②层）
 // 承载表单状态、成片轮询、一键成片/取消/重新合成三个动作与 BGM 上传；
 // 视图只消费 controller，不再出现 vanillaApi / fetch。
 // 时间轴编辑（镜头列表、播放态、播放头）是纯视觉状态，按规范留在视图层。
 // 具体实现拆在同目录的 options / project / actions 三个子 hook 里，这里只做组合。
-
 import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { ClipDecision } from "~/lib/film/clip-approval";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 import type { SubtitleCue } from "~/lib/film/subtitles";
-
 import type { Film, ShotListItem } from "../film/film-studio-config";
 import { useFilmStudioActions } from "./use-film-studio-actions";
 import { useFilmStudioOptions } from "./use-film-studio-options";
@@ -114,9 +111,9 @@ export type FilmStudioController = {
  * 轮询器写成局部函数而非 `useCallback` 自引用——自引用会让 React Compiler
  * 无法校验 memo 化（rh/preserve-manual-memoization），局部函数语义等价。
  */
-export function useFilmStudio(): FilmStudioController {
+export function useFilmStudio(projectId?: string | null): FilmStudioController {
   const options = useFilmStudioOptions();
-  const project = useFilmStudioProjectShots();
+  const project = useFilmStudioProjectShots(projectId);
   const actions = useFilmStudioActions({
     activeProjectId: project.activeProjectId,
     bgmFadeIn: options.bgmFadeIn,

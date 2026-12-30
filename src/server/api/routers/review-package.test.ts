@@ -26,7 +26,6 @@ vi.mock("~/server/better-auth", () => ({
 vi.mock("~/server/agent/run-engine", () => ({
   advanceRunLoop: vi.fn(() => undefined),
 }));
-
 import { createCallerFactory } from "~/server/api/trpc";
 import { db } from "~/server/db";
 import * as schema from "~/server/db/schema";
@@ -42,19 +41,15 @@ import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(reviewPackageRouter);
 const USER_ID = "user-a";
-
 function recordList(value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value) ? value.filter(isPlainRecord) : [];
 }
-
 function recordOf(value: unknown): Record<string, unknown> {
   return isPlainRecord(value) ? value : {};
 }
-
 function sha256Of(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
-
 function casUrlOf(text: string): string {
   const hash = sha256Of(text);
   return `/api/generated/objects/sha256/${hash.slice(0, 2)}/${hash}`;
@@ -134,18 +129,18 @@ async function editReviewZip(
 }
 
 beforeEach(async () => {
-  previousRoot = process.env.COMFYAPP_GENERATED_ROOT;
+  previousRoot = process.env["COMFYAPP_GENERATED_ROOT"];
   tempRoot = mkdtempSync(path.join(tmpdir(), "review-pkg-"));
-  process.env.COMFYAPP_GENERATED_ROOT = tempRoot;
+  process.env["COMFYAPP_GENERATED_ROOT"] = tempRoot;
   getTestDb().$reset();
   await seedFixture();
 });
 
 afterEach(() => {
   if (previousRoot === undefined) {
-    delete process.env.COMFYAPP_GENERATED_ROOT;
+    delete process.env["COMFYAPP_GENERATED_ROOT"];
   } else {
-    process.env.COMFYAPP_GENERATED_ROOT = previousRoot;
+    process.env["COMFYAPP_GENERATED_ROOT"] = previousRoot;
   }
   rmSync(tempRoot, { recursive: true, force: true });
 });
@@ -207,21 +202,23 @@ describe("reviewPackage 路由", () => {
     expect(result.notes.join("|")).toContain("角色 char-1 的评分");
     const row = await productionRepository.getForUser(USER_ID, PROJECT_ID);
     const scriptReview = recordOf(row?.scriptReview);
-    const scriptVerdict = recordOf(scriptReview.humanVerdict);
-    expect(scriptVerdict.pass).toBe(false);
-    expect(scriptVerdict.note).toBe("开场太慢");
+    const scriptVerdict = recordOf(scriptReview["humanVerdict"]);
+    expect(scriptVerdict["pass"]).toBe(false);
+    expect(scriptVerdict["note"]).toBe("开场太慢");
     const shots = recordList(row?.shots);
-    const shot1 = shots.find((shot) => shot.id === "shot-1");
-    const shot2 = shots.find((shot) => shot.id === "shot-2");
-    expect(recordOf(shot1?.humanVerdict)).toMatchObject({
+    const shot1 = shots.find((shot) => shot["id"] === "shot-1");
+    const shot2 = shots.find((shot) => shot["id"] === "shot-2");
+    expect(recordOf(shot1?.["humanVerdict"])).toMatchObject({
       pass: false,
       note: "重拍雨景",
     });
-    expect(shot1?.humanRating).toBe(2);
-    expect(recordOf(shot2?.humanVerdict).pass).toBe(true);
-    expect(shot2?.humanRating).toBe(5);
+    expect(shot1?.["humanRating"]).toBe(2);
+    expect(recordOf(shot2?.["humanVerdict"])["pass"]).toBe(true);
+    expect(shot2?.["humanRating"]).toBe(5);
     const characters = recordList(row?.characters);
-    expect(recordOf(characters.find((item) => item.id === "char-1")?.humanVerdict)).toMatchObject({
+    expect(
+      recordOf(characters.find((item) => item["id"] === "char-1")?.["humanVerdict"]),
+    ).toMatchObject({
       pass: true,
       note: "定妆通过",
     });
@@ -264,8 +261,8 @@ describe("reviewPackage 路由", () => {
     expect(result.notes.join("|")).toContain("超过 200 字");
     const row = await productionRepository.getForUser(USER_ID, PROJECT_ID);
     const shots = recordList(row?.shots);
-    const shot1Verdict = recordOf(shots.find((shot) => shot.id === "shot-1")?.humanVerdict);
-    expect(shot1Verdict.note).toHaveLength(200);
+    const shot1Verdict = recordOf(shots.find((shot) => shot["id"] === "shot-1")?.["humanVerdict"]);
+    expect(shot1Verdict["note"]).toHaveLength(200);
 
     // 去掉不存在条目后其余条目照常写回
     const fixed = await editReviewZip(exported.base64, (doc) => {
@@ -355,7 +352,7 @@ describe("reviewPackage 路由", () => {
       "project.json",
     ]);
     const manifest: unknown = JSON.parse(new TextDecoder().decode(zipFiles.get("manifest.json")));
-    expect(recordOf(manifest).version).toBe(2);
+    expect(recordOf(manifest)["version"]).toBe(2);
     const imported = await caller.importProjectPackage({ zipBase64: exported.base64 });
     expect(imported.projectId).toMatch(/^proj_[0-9a-f]{16}$/);
     expect(imported.projectId).not.toBe(PROJECT_ID);
@@ -366,13 +363,13 @@ describe("reviewPackage 路由", () => {
     const newProject = await projectRepository.findById(imported.projectId);
     expect(newProject?.name).toBe("测试项目");
     const nodes = recordList(newProject?.nodes);
-    const nodeData = recordOf(nodes[0]?.data);
-    expect(nodeData.imageUrl).toBe(casUrlOf("final-bytes"));
+    const nodeData = recordOf(nodes[0]?.["data"]);
+    expect(nodeData["imageUrl"]).toBe(casUrlOf("final-bytes"));
     const newProduction = await productionRepository.getForUser(USER_ID, imported.projectId);
     expect(newProduction?.title).toBe("雨夜");
     const shots = recordList(newProduction?.shots);
-    expect(shots[0]?.imageUrl).toBe(casUrlOf("final-bytes"));
-    expect(shots[0]?.previewUrl).toBe(casUrlOf("sketch-bytes"));
+    expect(shots[0]?.["imageUrl"]).toBe(casUrlOf("final-bytes"));
+    expect(shots[0]?.["previewUrl"]).toBe(casUrlOf("sketch-bytes"));
     const written = casDiskPathOf("final-bytes");
     expect(existsSync(written)).toBe(true);
     expect(readFileSync(written, "utf8")).toBe("final-bytes");
@@ -385,7 +382,9 @@ describe("reviewPackage 路由", () => {
     // 原项目 / 原产物仍在
     const original = await productionRepository.getForUser(USER_ID, PROJECT_ID);
     const originalShots = recordList(original?.shots);
-    expect(originalShots[0]?.imageUrl).toBe("/api/generated/projects/proj_review_1/t/final.png");
+    expect(originalShots[0]?.["imageUrl"]).toBe(
+      "/api/generated/projects/proj_review_1/t/final.png",
+    );
     expect(existsSync(path.join(tempRoot, "projects/proj_review_1/t/final.png"))).toBe(true);
   });
 
@@ -399,8 +398,8 @@ describe("reviewPackage 路由", () => {
     const secondProduction = await productionRepository.getForUser(USER_ID, second.projectId);
     const firstShot = recordList(firstProduction?.shots)[0];
     const secondShot = recordList(secondProduction?.shots)[0];
-    expect(firstShot?.imageUrl).toBe(casUrlOf("final-bytes"));
-    expect(secondShot?.imageUrl).toBe(firstShot?.imageUrl);
+    expect(firstShot?.["imageUrl"]).toBe(casUrlOf("final-bytes"));
+    expect(secondShot?.["imageUrl"]).toBe(firstShot?.["imageUrl"]);
     const hash = sha256Of("final-bytes");
     const prefixDir = path.join(generatedRoot(), "objects", "sha256", hash.slice(0, 2));
     const entries = readdirSync(prefixDir);

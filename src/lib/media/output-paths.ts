@@ -236,7 +236,7 @@ export function artifactDiskPath(
   root: string = generatedRoot(),
   previousRoots: ReadonlyArray<string> = generatedPreviousRoots(),
 ): string | null {
-  const matched = /^\/(?:api\/)?generated\/(?<matched>.+)$/.exec(url)?.groups?.matched;
+  const matched = /^\/(?:api\/)?generated\/(?<matched>.+)$/.exec(url)?.groups?.["matched"];
   if (matched === undefined) {
     return null;
   }

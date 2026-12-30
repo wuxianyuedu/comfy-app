@@ -22,6 +22,7 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
+import type { WorkshopExposedValues } from "~/lib/workshop/workflow-encapsulation-types";
 
 export type SynthesizeFirstFrameResult = {
   /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
@@ -35,37 +36,52 @@ export type SynthesizeFirstFrameResult = {
   warnings?: Array<string>;
 };
 
-export async function synthesizeFirstFrame(opts: {
+export type SynthesizeFirstFrameOpts = {
+  /** 本次参考图里身份参考（定妆照/三视图）的数量；用于封装层槽位不足时阻断。 */
+  identityReferenceCount?: number;
   /** 角色 LoRA 绑定（按出场顺序收集；经封装层按工作流槽位下发 / 截断）。 */
   loras?: ReadonlyArray<CharacterLora>;
-  negative?: string;
+  negative?: string | undefined;
   projectId?: string | null;
   prompt: string;
-  /** 参考图（已上传到 ComfyUI 输入目录）：包含角色定妆照 / 三视图 / 表演参考代表帧。
-   *  图生图只吃图片；表演参考整段视频只在视频生成阶段下发，绝不塞进这里。 */
+  /** 参考图（已上传到 ComfyUI 输入目录）：包含角色定妆照 / 三视图 / 表演参考代表帧。 */
   referenceImages?: Array<string>;
-  /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。
-   *  「抽卡重生成」传一个新的随机值，让同提示词也能换图。 */
+  /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。 */
   seed?: number;
-  size?: SizeSpec;
+  size?: SizeSpec | undefined;
   userId: string;
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;
-}): Promise<SynthesizeFirstFrameResult> {
-  const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages, loras } =
-    opts;
+};
+
+function buildFirstFrameValues(opts: SynthesizeFirstFrameOpts): WorkshopExposedValues {
+  const refs = opts.referenceImages;
+  const hasRefs = refs !== undefined && refs.length > 0;
+  const hasIdentity = (opts.identityReferenceCount ?? 0) > 0;
+  return {
+    prompt: opts.prompt,
+    ...(opts.loras === undefined || opts.loras.length === 0 ? {} : { loras: [...opts.loras] }),
+    ...(opts.negative === undefined ? {} : { negativePrompt: opts.negative }),
+    ...(opts.size === undefined ? {} : { size: opts.size }),
+    ...(opts.seed === undefined ? {} : { seed: opts.seed }),
+    ...(hasRefs
+      ? {
+          referenceImages: refs,
+          ...(hasIdentity ? { identityReferenceCount: opts.identityReferenceCount } : {}),
+        }
+      : {}),
+  };
+}
+
+export async function synthesizeFirstFrame(
+  opts: SynthesizeFirstFrameOpts,
+): Promise<SynthesizeFirstFrameResult> {
+  const { userId, workflowId, projectId } = opts;
   const { taskId, warnings } = await createWorkflowRunTask({
     userId,
     workflowId,
     projectId: projectId ?? null,
-    values: {
-      prompt,
-      ...(loras === undefined || loras.length === 0 ? {} : { loras: [...loras] }),
-      ...(negative === undefined ? {} : { negativePrompt: negative }),
-      ...(size === undefined ? {} : { size }),
-      ...(seed === undefined ? {} : { seed }),
-      ...(referenceImages === undefined || referenceImages.length === 0 ? {} : { referenceImages }),
-    },
+    values: buildFirstFrameValues(opts),
   });
 
   /* 等待失败要补偿取消（#4222）：这个 taskId 已经在队列里，失败/超时后若不撤，
@@ -109,7 +125,7 @@ export async function synthesizeFirstFrame(opts: {
     imageUrl: localPath,
     inputImageName: res.name,
     taskId,
-    ...(seed === undefined ? {} : { seed }),
+    ...(opts.seed === undefined ? {} : { seed: opts.seed }),
     ...(warnings === undefined ? {} : { warnings }),
   };
 }
@@ -140,11 +156,11 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
         throw new Error(row.error ?? fallback);
       }
       const outputs: Array<unknown> = Array.isArray(row.resultImages) ? row.resultImages : [];
-      const first = outputs.find((im) => isRecord(im) && im.mediaType === "image");
-      if (!isRecord(first) || typeof first.localPath !== "string" || first.localPath === "") {
+      const first = outputs.find((im) => isRecord(im) && im["mediaType"] === "image");
+      if (!isRecord(first) || typeof first["localPath"] !== "string" || first["localPath"] === "") {
         throw new Error("首帧无图像输出");
       }
-      return first.localPath;
+      return first["localPath"];
     }
     /* 与 WS 执行器同一口径：进度（或排队 → 运行）发生变化才算有活动并续期；
      * 停在同一个进度超过无活动窗口才放弃，不再按固定总墙钟提前撤单。 */

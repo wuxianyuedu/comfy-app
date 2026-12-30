@@ -255,10 +255,14 @@ describe("useCharacterPortrait 生成", () => {
       });
     });
 
-    expect(mockedRemote).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: character.positivePrompt }),
-      expect.objectContaining({ projectId: "p1", model: "dall-e-3" }),
-    );
+    const call = mockedRemote.mock.calls[0];
+    expect(call?.[0].prompt).toContain(character.positivePrompt);
+    expect(call?.[0].prompt).toContain("single character only, solo");
+    expect(call?.[0].prompt).toContain("full-body standing pose, front view");
+    expect(call?.[0].prompt).toContain("plain solid color background");
+    expect(call?.[0].prompt).not.toContain("mood:");
+    expect(call?.[0].size).toEqual({ ratio: "2:3", clarity: "1M", multiple: 64 });
+    expect(call?.[1]).toMatchObject({ projectId: "p1", model: "dall-e-3" });
     const portraits = result.current.characters[0]!.portraits ?? [];
     expect(portraits[0]).toMatchObject({
       url: "/api/materials/characters/remote.png",

@@ -41,6 +41,8 @@ export type ComfySettings = {
   /** 口型同步工作流：镜头有对白音轨时优先用它，含 {{audio}} 占位；
    *  没配则回落 videoWorkflow 常规图生视频。 */
   lipSyncWorkflow?: unknown;
+  /** 内置 txt2img 的模型提示词方言声明（tag / natural / video）；缺省按 checkpoint 推断。 */
+  promptDialect?: string;
   samplerName?: string;
   scheduler?: string;
   steps?: number;
@@ -55,7 +57,7 @@ function isOptionalString(v: unknown): boolean {
 // （与 IO 失败的 catch 同口径）；其余字段由 resolveTxt2ImgParams 逐项校验类型，
 // 单个脏值只回落该字段的默认档，不连坐整份配置。imageWorkflow/videoWorkflow 原样留着。
 export function isComfySettings(v: unknown): v is ComfySettings {
-  return isPlainRecord(v) && isOptionalString(v.checkpoint);
+  return isPlainRecord(v) && isOptionalString(v["checkpoint"]);
 }
 
 function nonEmptyString(value: unknown, fallback: string): string {
@@ -72,7 +74,7 @@ function positiveInteger(value: unknown, fallback: number): number {
 
 /** 把设置 / 环境变量折叠成内置 txt2img 的最终参数（设置 > 环境变量 > 动漫默认档）。 */
 export function resolveTxt2ImgParams(settings: ComfySettings = loadSettings()): Txt2ImgParams {
-  const envCheckpoint = nonEmptyString(process.env.WORKSHOP_COMFYUI_CHECKPOINT, "");
+  const envCheckpoint = nonEmptyString(process.env["WORKSHOP_COMFYUI_CHECKPOINT"], "");
   return {
     checkpoint: nonEmptyString(
       settings.checkpoint,
@@ -96,8 +98,8 @@ export type ComfyPromptResult = {
 export function isComfyPromptResult(v: unknown): v is ComfyPromptResult {
   return (
     isPlainRecord(v) &&
-    (v.error === undefined || typeof v.error === "string") &&
-    (v.prompt_id === undefined || typeof v.prompt_id === "string")
+    (v["error"] === undefined || typeof v["error"] === "string") &&
+    (v["prompt_id"] === undefined || typeof v["prompt_id"] === "string")
   );
 }
 

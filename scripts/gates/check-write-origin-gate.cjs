@@ -92,7 +92,7 @@ function isDelegateCovered(file, src) {
    * 也算覆盖。只认同目录相对导入（./ 或 ../），并回读被委托模块的原文核实它真的
    * 调了闸（不是任何 import 都算数）；TS 省略扩展名的形态逐个试。 */
   return [...src.matchAll(/import\s[^;]*?from\s+"(?<spec>\.{1,2}\/[^"]+)"/g)].some((m) => {
-    const base = path.resolve(path.dirname(file), m.groups?.spec ?? "");
+    const base = path.resolve(path.dirname(file), m.groups?.["spec"] ?? "");
     for (const candidate of [
       base,
       `${base}.ts`,

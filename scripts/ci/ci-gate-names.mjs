@@ -189,7 +189,7 @@ export function commentedStageNames(text) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(text ?? "").split("\n")) {
     const m = /^\s*#\s*-\s+name:\s*(?<name>\S.*?)\s*$/.exec(line);
-    const name = m?.groups?.name;
+    const name = m?.groups?.["name"];
     if (name) {
       out.add(name);
     }
@@ -233,7 +233,7 @@ export function gaWorkflowStepArgvs(text) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(text ?? "").split("\n")) {
     const m = /^\s*run:\s*(?<command>.+?)\s*$/u.exec(line);
-    const command = m?.groups?.command;
+    const command = m?.groups?.["command"];
     if (command === undefined) {
       continue;
     }

@@ -1,7 +1,5 @@
 "use client";
-
 import React from "react";
-
 import { Button } from "~/components/ui/button";
 import type { OmitOwnProps } from "~/lib/dom-props";
 
@@ -10,14 +8,16 @@ import type { OmitOwnProps } from "~/lib/dom-props";
 
 export type FilePickerProps = {
   /** 透传给 `<input>` 的 `accept`，把系统文件对话框筛成期望类型。 */
-  accept?: string;
+  accept?: string | undefined;
   /** 额外透传给 `<input>` 的属性（如 `id`，供 `<label htmlFor>` 关联）。 */
-  inputProps?: OmitOwnProps<
-    React.InputHTMLAttributes<HTMLInputElement>,
-    "type" | "accept" | "multiple" | "onChange" | "className"
-  >;
+  inputProps?:
+    | OmitOwnProps<
+        React.InputHTMLAttributes<HTMLInputElement>,
+        "type" | "accept" | "multiple" | "onChange" | "className"
+      >
+    | undefined;
   /** 是否允许一次选多个。默认单选。 */
-  multiple?: boolean;
+  multiple?: boolean | undefined;
   /** 选中文件后的回调。用户取消时不会被调用。
    * `files` 原样保留浏览器的 `FileList`（多选场景要整份交给上传管线按序串行）；`file` 是它的第一项。两个都传是为了让调用方不必自己写 `files[0]` —— 那正是此前 9 份实现里各写一遍、且有两处忘了判空的地方。 */
   onPick: (file: File, files: FileList) => void;

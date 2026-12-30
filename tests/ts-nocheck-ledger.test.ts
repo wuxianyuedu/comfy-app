@@ -18,13 +18,11 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-
 import { defineGateRepo, describe, expectGateRan, type GateRepo } from "./helpers/gate-repo";
 import { expect as vExpect, test as pureTest } from "vitest";
 import { asRecord, isRecord } from "~/lib/is-record";
 
 const SCRIPT_REL = "gates/check-ts-nocheck-ledger.cjs";
-
 /** 判据的导出面（与 `module.exports` 对齐）。 */
 type Verdict = {
   added: Array<string>;
@@ -393,8 +391,8 @@ test("--update 只做加法：把**有理由**的新增收进台账，光秃的�
    * （2 处里第 2 处，ISSUE #5551）。改走 `asRecord()` 收窄 + 逐元素取 `path`：
    * 台账形状变了就是 `undefined[]`，下面两条断言当场红，归因留在本用例。 */
   const ledger = asRecord(JSON.parse(repo.read("scripts/gates/.ts-nocheck-baseline.json")));
-  const ledgerFiles: Array<unknown> = Array.isArray(ledger?.files) ? ledger.files : [];
-  const ledgerPaths = ledgerFiles.map((entry) => asRecord(entry)?.path);
+  const ledgerFiles: Array<unknown> = Array.isArray(ledger?.["files"]) ? ledger["files"] : [];
+  const ledgerPaths = ledgerFiles.map((entry) => asRecord(entry)?.["path"]);
   repoExpect(ledgerPaths).toContain("scripts/ok.mjs");
   repoExpect(ledgerPaths).not.toContain("scripts/bare.mjs");
 });
@@ -488,5 +486,7 @@ test("真仓正控：本仓库的台账与事实相符（这一档今天不该�
   });
   repoExpect(/台账与事实相符|台账已清零/.test(out), "真仓台账应与事实相符（含清零态）").toBe(true);
   const counts = /带 @ts-nocheck (?<scanned>\d+) 份 · 台账 (?<ledger>\d+) 条/.exec(out)?.groups;
-  repoExpect(counts?.scanned, "判据读数里带指令份数与台账条数应对得上").toBe(counts?.ledger);
+  repoExpect(counts?.["scanned"], "判据读数里带指令份数与台账条数应对得上").toBe(
+    counts?.["ledger"],
+  );
 });

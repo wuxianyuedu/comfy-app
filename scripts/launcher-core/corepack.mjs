@@ -94,7 +94,7 @@ const probeMemo = new Map();
 function probeKey(root, env, platform) {
   /* 分隔符用 \u0000（转义写法，源码里不留真字节 —— 见 §12.11）：PATH 里不会出现
    * 它，所以「platform + root + PATH」的三段拼接不可能被用户内容撞成同一条键。 */
-  return [platform, root, env.PATH ?? ""].join("\u0000");
+  return [platform, root, env["PATH"] ?? ""].join("\u0000");
 }
 
 /** 丢掉所有探测结论。任何可能改变「pnpm 是什么版本」的动作之后都要调一次。 */
@@ -112,7 +112,7 @@ export function packageManagerVersion(root = process.cwd()) {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     const match = /^pnpm@(?<version>\S+)$/.exec(String(pkg.packageManager ?? ""));
-    return match?.groups?.version ?? null;
+    return match?.groups?.["version"] ?? null;
   } catch {
     return null;
   }
@@ -204,7 +204,7 @@ export function probeCommand(
     );
   }
   const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;
-  const version = /(?<version>\d+\.\d+[\w.-]*)/.exec(output)?.groups?.version ?? null;
+  const version = /(?<version>\d+\.\d+[\w.-]*)/.exec(output)?.groups?.["version"] ?? null;
   if (probe.status !== 0) {
     return failed(command, "exit-nonzero", firstLines(output), probe.status ?? null);
   }

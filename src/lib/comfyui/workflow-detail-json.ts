@@ -5,7 +5,6 @@
  * 它只被 `buildWorkflowDetailFull` 调用一次、返回字符串，抽成独立模块是为了让
  * 那份文件回到行数硬口径内，且这条转换能单独 profile。
  */
-
 import "server-only";
 import {
   parsePositionsColumn,
@@ -28,6 +27,7 @@ import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { parseWorkflowParamMap } from "~/lib/workflow/workflow-param-map";
+import { parseWorkflowNoteTranslations } from "~/lib/workflow/workflow-note-translations";
 import {
   buildRawInputs,
   buildRawNodeMeta,
@@ -40,11 +40,7 @@ import {
 } from "~/lib/comfyui/workflow-detail-raw";
 import { hasExecutableWorkflow, hasRawContent } from "~/lib/comfyui/execution-shape";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
-import {
-  enrichWorkflowIO,
-  type WorkflowIOEntry,
-  type WorkflowIORawEntry,
-} from "~/lib/comfyui/workflow-detail-io";
+import { enrichWorkflowIO, type WorkflowIOEntry } from "~/lib/comfyui/workflow-detail-io";
 
 /* 算出**生效**的节点位置。
  *
@@ -82,7 +78,6 @@ function resolveDetailPositions(
    * 返回 null，客户端的稀疏守卫才会生效并干净地往下走。 */
   return Object.keys(effectivePositions).length > 0 ? effectivePositions : null;
 }
-
 /* ComfyUI 的导出形态不一：新快照用 `class_type`，旧的与部分 rgthree-comfy
  * 导出只有 `type`。回落读 `type`，下游「是否为子图封装节点」的判断才能
  * 认出两个字段里任一处的 UUID 类名 —— 少了这道回落，每个节点都会被渲染成
@@ -92,12 +87,11 @@ function resolveDetailPositions(
  *  `a || b` ≡ `a ? a : b`，空串同样回退。） */
 function resolveNodeClassType(node: ApiWorkflowNode): string {
   return node.class_type === ""
-    ? typeof node.type === "string" && node.type !== ""
-      ? node.type
+    ? typeof node["type"] === "string" && node["type"] !== ""
+      ? node["type"]
       : "?"
     : node.class_type;
 }
-
 /* 子图封装节点（class_type === UUID）的显示名取自
  * raw.definitions.subgraphs[uid].name。与子图路由的 `sub` 解析器同一套
  * 查找方式（子图的键可能是 UUID，也可能是它内部的 `.id` 字段）。
@@ -164,22 +158,24 @@ function buildDetailGroups(raw: RawWorkflow | null): Array<WorkflowDetailGroup> 
         return;
       }
       const bounds: Array<unknown> =
-        Array.isArray(rec.bounding) && rec.bounding.length >= 4 ? rec.bounding : [0, 0, 0, 0];
+        Array.isArray(rec["bounding"]) && rec["bounding"].length >= 4
+          ? rec["bounding"]
+          : [0, 0, 0, 0];
       groups.push({
-        id: toStringValue(rec.id ?? `g-${idx}`),
-        title: typeof rec.title === "string" ? rec.title : "",
+        id: toStringValue(rec["id"] ?? `g-${idx}`),
+        title: typeof rec["title"] === "string" ? rec["title"] : "",
         bounding: [
           Number(bounds[0]) || 0,
           Number(bounds[1]) || 0,
           Number(bounds[2]) || 0,
           Number(bounds[3]) || 0,
         ],
-        color: typeof rec.color === "string" ? rec.color : "#3b3b3b",
+        color: typeof rec["color"] === "string" ? rec["color"] : "#3b3b3b",
         /* 分组旁路状态。透传出去，rgthree 的 `Fast Groups Bypasser`
          *  运行期 UI 才能反映、并经 PATCH 切换每个匹配分组的
          *  `flags.bypass`。存在 rawJson 里该分组的 `flags` 对象上 ——
          *  与 ComfyUI 自己的前端读的是同一处。 */
-        bypass: Boolean(asRecord(rec.flags)?.bypass),
+        bypass: Boolean(asRecord(rec["flags"])?.["bypass"]),
       });
     });
   }
@@ -213,7 +209,7 @@ function pushDetailNote(
     text,
     pos,
     size,
-    color: typeof n.color === "string" ? n.color : "#3a3a3a",
+    color: typeof n["color"] === "string" ? n["color"] : "#3a3a3a",
   });
 }
 
@@ -317,8 +313,7 @@ export async function buildWorkflowDetailJson(input: {
     rawJson: tpl.rawJson,
     workflowIO: tpl.workflowIO,
   });
-  /* SAFETY: 类型断言已复核 */
-  const workflowIORaw = effectiveIO.io as Record<string, WorkflowIORawEntry>;
+  const workflowIORaw = effectiveIO.io;
 
   const nodeTitleById: Record<string, string> = {};
   for (const n of nodes) {
@@ -368,6 +363,7 @@ export async function buildWorkflowDetailJson(input: {
 
   const groups = buildDetailGroups(raw);
   const notes = buildDetailNotes(raw);
+  const noteTranslations = parseWorkflowNoteTranslations(tpl.noteTranslations);
 
   /* 执行载荷恒为 RAW 原件 —— comfy-cli 直接吃它（按节点类定义做权威 UI→API
    * 转换），所以可执行性就是「rawJson 列有没有内容」（判据的唯一出处
@@ -402,6 +398,7 @@ export async function buildWorkflowDetailJson(input: {
     positions,
     groups,
     notes,
+    noteTranslations,
     rawNodes: rawNodeMeta,
     format: "raw",
     hasRaw: detailHasRaw,

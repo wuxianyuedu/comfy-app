@@ -48,10 +48,10 @@ function characterIdsForProductionShot(
     return [];
   }
   for (const raw of row.shots) {
-    if (!isRecord(raw) || raw.id !== shotId) {
+    if (!isRecord(raw) || raw["id"] !== shotId) {
       continue;
     }
-    const ids = raw.characterIds;
+    const ids = raw["characterIds"];
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
   }
   return [];
@@ -183,7 +183,7 @@ export type LaunchFilmShotResult = {
 };
 
 async function resolveShotLipSync(input: {
-  filmLipSyncWorkflowId?: string | null;
+  filmLipSyncWorkflowId?: string | null | undefined;
   shot: LaunchableFilmShot;
   userId: string;
 }) {
@@ -199,11 +199,11 @@ async function resolveShotLipSync(input: {
 }
 
 type ShotGenerationResult = {
-  continuityNotice?: string;
-  lipSyncFallback?: string;
+  continuityNotice?: string | undefined;
+  lipSyncFallback?: string | undefined;
   taskId: string;
   via: "lipSync" | "i2v";
-  warnings?: Array<string>;
+  warnings?: Array<string> | undefined;
 };
 
 async function logShotNotices(
@@ -226,7 +226,7 @@ async function logShotNotices(
 async function accountQueuedShot(input: {
   filmId: string;
   generated: ShotGenerationResult;
-  lipSyncWarning?: string;
+  lipSyncWarning?: string | undefined;
   shot: LaunchableFilmShot;
   userId: string;
   waitForAudio: boolean;
@@ -259,7 +259,7 @@ async function accountQueuedShot(input: {
 export async function launchFilmShot(input: {
   filmId: string;
   /** 影片级口型工作流 id（工作流库）；缺省/无效时由 resolver 回落全局 JSON 配置。 */
-  filmLipSyncWorkflowId?: string | null;
+  filmLipSyncWorkflowId?: string | null | undefined;
   production: FilmProductionRow | null;
   projectId: string | null;
   shot: LaunchableFilmShot;

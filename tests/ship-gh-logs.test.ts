@@ -232,7 +232,7 @@ describe("① 判红：run / job / step / 注解 / 窗口 / 结论 / 绝对路�
   it("PR 号入口：从触发表里挑最新判红的 run（不是最新一条绿的）", () => {
     const greenNewer = { ...RED_RUN, conclusion: "success", id: 5000 };
     const redOlder = { ...RED_RUN, id: 4000 };
-    expect(selectRunForPr([greenNewer, redOlder], PR_NUMBER)?.id).toBe(4000);
+    expect(selectRunForPr([greenNewer, redOlder], PR_NUMBER)?.["id"]).toBe(4000);
     expect(selectRunForPr([{ ...RED_RUN, display_title: "PR #31950 · …" }], PR_NUMBER)).toBeNull();
   });
 
@@ -576,7 +576,7 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
     expect(r.text).toContain("CNB 侧 GA 日志·全量");
     expect(r.text).not.toContain("CNB 侧 GA 判红日志");
     expect(r.text).toContain("无 ##[error] 行（判绿 job 的正常形态");
-    expect(r.text).toContain("全量日志已落盘");
+    expect(r.text).toContain("结论：这一跑判绿、没有失败 job");
     expect(ghCalls).toBe(0);
   });
 
@@ -1027,11 +1027,11 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
       input: "pr:5868",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · sha ${MERGE_SHA.slice(0, 8)}`);
-    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
+    // oxfmt-ignore
+    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · marker sha=${MERGE_SHA.slice(0, 8)} · head_sha=n/a`);
+    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致（按 marker sha）`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
   });
-
   it("平台也取不到预合并 sha 时如实念出来（读到的是最新一条 relay，未必属于这一跑）", async () => {
     /* 三跳都取不到：没有显式 sha、`get-pull` 没有 `head.sha`、也没有那条 build。 */
     const noShaCnb = staleOnlyCnbIo();

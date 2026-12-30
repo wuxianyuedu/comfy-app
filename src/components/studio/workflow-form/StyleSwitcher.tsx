@@ -34,7 +34,7 @@ export const StyleSwitcher = ({
   narrow,
 }: {
   /** 画布 / 库内的紧凑版式：下拉按内容收窄，不再拽满整行。 */
-  narrow?: boolean;
+  narrow?: boolean | undefined;
   onChange: (s: GroupStyle) => void;
   options: Array<{ label: string; value: GroupStyle }>;
   style: GroupStyle;

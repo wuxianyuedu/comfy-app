@@ -77,8 +77,9 @@ export type AppEvents = {
     /** `save`=upsert 自动保存（含画布侧改名）；`rename`=改项目名（侧栏右键，
      * #4808：本地有行的改名走 `save` 就地改行，服务端-only 行走这条结构性重取）；
      * `delete`=删本地索引行；`delete-remote`=删服务端-only 行；
-     * `hydrate`=服务端对账落盘；`draft`=新建草稿（索引未变，只动了 active-id）。 */
-    reason: "delete" | "delete-remote" | "draft" | "hydrate" | "rename" | "save";
+     * `hydrate`=服务端对账落盘；`draft`=新建草稿（索引未变，只动了 active-id）；
+     * `active`=活跃项目切换或清空（索引未变，订阅方只重读 active-id）。 */
+    reason: "active" | "delete" | "delete-remote" | "draft" | "hydrate" | "rename" | "save";
   };
   /**
    * 画布的**服务端镜像**状态变了（某条被永久拒收、或某条重新同步成功）。
@@ -113,6 +114,8 @@ export type AppEvents = {
    * 分区枚举（§18 硬规则 22）—— 合法性由订阅侧按白名单收敛。`projectId`
    * 供多项目页签同场时各自过滤「这条是不是叫我了」。
    */
+  /** 项目 production 数据发生变化（如系列角色注入项目），主页据此重读。 */
+  "project:production-changed": { projectId: string };
   "project:section": { projectId?: string; section: string };
   /**
    * 请求工作区切到某个视图。载荷：视图 id（`WorkspaceView`）。
@@ -141,37 +144,36 @@ export type AppEvents = {
 /** 应用事件名的联合类型。 */
 export type AppEventName = keyof AppEvents;
 
-/** 某个事件的载荷类型。 */
-export type AppEventPayload<K extends AppEventName> = AppEvents[K];
-
 /** 派发侧只经由 `emitAppEvent`（P61 收口），但跨进程 / 手工派发仍可能塞进任意值 ——
  * 读侧按表逐条校验**最小形状**，不合格的广播直接忽略（不让脏载荷进业务逻辑）。 */
 const PAYLOAD_VALIDATORS: { [K in AppEventName]: (value: unknown) => value is AppEvents[K] } = {
   "canvas:produce": (value): value is AppEvents["canvas:produce"] =>
     isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.resultPath === "string" &&
-    (value.resultMediaType === undefined || typeof value.resultMediaType === "string"),
+    typeof value["id"] === "string" &&
+    typeof value["resultPath"] === "string" &&
+    (value["resultMediaType"] === undefined || typeof value["resultMediaType"] === "string"),
   "comfyapp:brand-logo-changed": (value): value is undefined => value === undefined,
   "comfyapp:canvas-store-changed": (value): value is AppEvents["comfyapp:canvas-store-changed"] =>
     isRecord(value) &&
-    typeof value.reason === "string" &&
+    typeof value["reason"] === "string" &&
     (
       ["delete", "delete-remote", "draft", "hydrate", "rename", "save"] as ReadonlyArray<string>
-    ).includes(value.reason) &&
-    (value.projectId === undefined || typeof value.projectId === "string"),
+    ).includes(value["reason"]) &&
+    (value["projectId"] === undefined || typeof value["projectId"] === "string"),
   "comfyapp:canvas-sync-changed": (value): value is undefined => value === undefined,
   "comfyapp:custom-nodes-updated": (value): value is undefined => value === undefined,
+  "project:production-changed": (value): value is AppEvents["project:production-changed"] =>
+    isRecord(value) && typeof value["projectId"] === "string",
   "project:section": (value): value is AppEvents["project:section"] =>
     isRecord(value) &&
-    typeof value.section === "string" &&
-    (value.projectId === undefined || typeof value.projectId === "string"),
+    typeof value["section"] === "string" &&
+    (value["projectId"] === undefined || typeof value["projectId"] === "string"),
   "workspace:navigate": (value): value is AppEvents["workspace:navigate"] =>
     isRecord(value) &&
-    typeof value.view === "string" &&
-    (value.section === undefined || typeof value.section === "string"),
+    typeof value["view"] === "string" &&
+    (value["section"] === undefined || typeof value["section"] === "string"),
   "workspace:open-project": (value): value is AppEvents["workspace:open-project"] =>
-    isRecord(value) && typeof value.projectId === "string",
+    isRecord(value) && typeof value["projectId"] === "string",
 };
 
 /**

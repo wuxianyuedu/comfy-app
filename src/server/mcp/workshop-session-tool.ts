@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { READ_ONLY_ANNOTATIONS } from "./mcp-tool-annotations";
 import {
   DEFAULT_SHOT_LIMIT,
   MAX_SHOT_LIMIT,
@@ -17,7 +18,8 @@ export function registerGetSessionTool(
     {
       title: "获取会话状态（按需投影）",
       description:
-        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头。",
+        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，以及 description / sceneHeading / sceneId / shotType / cameraMove / dialogue / duration / characterIds / promptOverridden / motion / transition / lipSync / actionBeat / dialogueTiming / soundMood / notes / cameraFocalLength 等创作字段），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头（含提示词与服务端状态）。",
+      annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
         include: z
@@ -45,13 +47,18 @@ export function registerGetSessionTool(
       if (!state) {
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
+      const updatedAt = (state as { updatedAt?: unknown }).updatedAt;
       const projected = projectWorkshopSession(state, {
         include: args.include ?? ["shots"],
         shotDetail: args.shotDetail ?? "summary",
         shotOffset: args.shotOffset ?? args.offset ?? 0,
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
-      return json({ sessionId: args.sessionId, ...projected });
+      return json({
+        sessionId: args.sessionId,
+        ...(typeof updatedAt === "string" ? { updatedAt } : {}),
+        ...projected,
+      });
     },
   );
 }

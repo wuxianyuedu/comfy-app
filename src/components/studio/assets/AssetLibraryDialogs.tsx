@@ -11,6 +11,8 @@ export type AssetLibraryDialogsProps = {
   controller: AssetLibraryController;
   onBatchDeleteClose: () => void;
   onBatchDeleteConfirm: () => void;
+  /** 单删确认：成功才从选择集剔除该 id。 */
+  onConfirmRemove?: (() => Promise<void>) | undefined;
   onRegenerateToModelTest?: (payload: AssetRegeneratePrefill) => void;
   removeTargetAsset: AssetRow | null;
   selectedCount: number;
@@ -22,6 +24,7 @@ export const AssetLibraryDialogs = ({
   controller: c,
   onBatchDeleteClose,
   onBatchDeleteConfirm,
+  onConfirmRemove,
   onRegenerateToModelTest,
   removeTargetAsset,
   selectedCount,
@@ -39,19 +42,21 @@ export const AssetLibraryDialogs = ({
         regenerateError={c.regenerateError}
         regenerateLoading={c.regenerateLoading}
         regeneratePlan={c.regeneratePlan}
+        retryRegenerate={c.retryRegenerate}
       />
 
-      {/* ── 资产删除确认（非阻塞，与历史页同一纪律） ── */}
+      {/* ── 资产删除确认（非阻塞，与历史页同一纪律）。
+          CAS 下删除只摘逻辑引用，共享 blob 不随之从磁盘清除。 ── */}
       <ConfirmDialog
         confirmLabel="删除"
         danger
         description={
           removeTargetAsset === null
             ? ""
-            : `即将删除「${removeTargetAsset.name}」。资产文件将一并从磁盘清除；原任务的产物不受影响。`
+            : `即将删除「${removeTargetAsset.name}」。只删除资产记录，不会立即删除磁盘上的共享文件（同一文件可能被其他资产、角色或项目包引用；物理清理由维护性回收负责）；原任务的产物不受影响。`
         }
         onClose={c.cancelRemove}
-        onConfirm={c.confirmRemove}
+        onConfirm={onConfirmRemove ?? c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除这份资产？"
       />
@@ -60,7 +65,7 @@ export const AssetLibraryDialogs = ({
       <ConfirmDialog
         confirmLabel="批量删除"
         danger
-        description={`即将删除选中的 ${String(selectedCount)} 份资产。资产文件将一并从磁盘清除；原任务的产物不受影响。`}
+        description={`即将删除选中的 ${String(selectedCount)} 份资产。只删除资产记录，不会立即删除磁盘上的共享文件（物理清理由维护性回收负责）；原任务的产物不受影响。`}
         onClose={onBatchDeleteClose}
         onConfirm={onBatchDeleteConfirm}
         open={batchDeleteOpen}

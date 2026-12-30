@@ -5,6 +5,8 @@
  */
 import { z } from "zod";
 
+import { workflowNoteTranslationsSchema } from "~/lib/workflow/workflow-note-translations";
+
 export const jsonRecordSchema = z.record(z.string(), z.unknown());
 export const jsonArraySchema = z.array(z.unknown());
 export const jsonStringArraySchema = z.array(z.string());
@@ -92,6 +94,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "task.referenceImages": jsonArraySchema,
   "task.resultImages": jsonArraySchema,
   "task.workflowSnapshot": jsonRecordSchema,
+  "workflowTemplate.noteTranslations": workflowNoteTranslationsSchema,
   "workflowTemplate.paramMap": jsonRecordSchema,
   "workflowTemplate.positions": jsonRecordSchema,
   "workflowTemplate.rawJson": jsonRecordSchema,

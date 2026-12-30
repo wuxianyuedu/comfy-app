@@ -23,8 +23,7 @@
  *
  * 无 React、无 IO（规范 §17.2 第②层），因此可直接单测。
  */
-// #6444 拆件：**时长口与负向词**这一族 —— 端口按帧还是按秒、值怎么对齐端口候选、
-// 负向词折成正向补充词。
+// 拆件：**时长口**这一族 —— 端口按帧还是按秒、值怎么对齐端口候选。
 import type { WorkflowIOEntry, WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 import type { WorkshopExposedValues } from "./workflow-encapsulation-types";
@@ -91,7 +90,7 @@ export function durationValueFor(args: {
   values: WorkshopExposedValues;
 }): number | undefined {
   const { io, resolved, values } = args;
-  const target = resolved.duration;
+  const target = resolved["duration"];
   const port = target !== undefined && target !== null && target !== "" ? io[target] : undefined;
   if (!port) {
     return values.duration ?? values.frames;
@@ -103,21 +102,4 @@ export function durationValueFor(args: {
   }
   const matched = matchDurationOption(port, raw);
   return typeof matched === "number" ? matched : undefined;
-}
-
-/** 把负向提示词改写成**正向表述**（逐项「无X」，ISSUE #5042）。
- *
- *  用于不接负向词的模型 / 工作流：负向词没有落点时，把它按中英文顿号 / 逗号
- *  切项、逐项改成「无X」折进正向词，约束仍然生效（「文字，水印」→
- *  「无文字，无水印」）。确定性纯函数：同样的负向词永远得到同样的改写，可单测。
- *  切不出任何项（空白 / 纯分隔符）返回空串，调用方不折。 */
-export function negativeAsPositiveText(negative: string): string {
-  const items = negative
-    .split(/[，,、;；\n]/)
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
-  if (items.length === 0) {
-    return "";
-  }
-  return `无${items.join("，无")}`;
 }

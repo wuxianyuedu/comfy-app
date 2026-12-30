@@ -18,6 +18,7 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
   return {
     mode: "T2I",
     draft,
+    failedModes: [],
     configured: [],
     devCheckout: true,
     stored: [draft],
@@ -64,11 +65,19 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
 const box = () => screen.getByRole("textbox", { name: "待导入的 JSON" });
 const confirmButton = () => screen.getByRole("button", { name: "确认导入" });
 const confirmIfAny = () => screen.queryByRole("button", { name: "确认导入" });
+function boxValue(): string {
+  const element = box();
+  if (!(element instanceof HTMLTextAreaElement)) {
+    throw new Error("待导入 JSON 的输入框不是 textarea");
+  }
+  return element.value;
+}
 
 function type(value: string) {
   fireEvent.change(box(), { target: { value } });
 }
 
+const T2I = '[{"inputs":["prompt"],"mode":"T2I"}]';
 const WITH_EXTRA =
   '[{"inputs":["prompt","negative"],"mode":"T2I"},{"inputs":["first-frame"],"mode":"I2V"}]';
 
@@ -103,6 +112,18 @@ describe("JSON 面板的导入路（只作用于当前模式）", () => {
     expect(imported?.[0]?.inputs).toEqual(["first-frame", "duration"]);
   });
 
+  it("单对象 JSON 也可导入，并固定为当前模式", async () => {
+    const controller = stub();
+    render(<ContractJsonPanel controller={controller} />);
+    type('{"inputs":["prompt"],"mode":"I2V"}');
+    await waitFor(() => {
+      expect(confirmIfAny()).toBeInTheDocument();
+    });
+    fireEvent.click(confirmButton());
+    const imported = vi.mocked(controller.importContracts).mock.calls[0]?.[0];
+    expect(imported?.map((c) => c.mode)).toEqual(["T2I"]);
+  });
+
   it("校验失败：念出诊断提示且不出现确认按钮", async () => {
     const controller = stub();
     render(<ContractJsonPanel controller={controller} />);
@@ -115,17 +136,20 @@ describe("JSON 面板的导入路（只作用于当前模式）", () => {
     expect(controller.importContracts).not.toHaveBeenCalled();
   });
 
-  it("不是合法 JSON：给一条整体诊断而不是崩掉面板", async () => {
+  it("非法 JSON 是整份错误提示，不出现「第 0 条」", async () => {
     render(<ContractJsonPanel controller={stub()} />);
     type("[{");
     await waitFor(() => {
-      expect(screen.getByText(/不是合法 JSON/)).toBeInTheDocument();
+      expect(screen.getByRole("alert").textContent).toContain("不是合法 JSON");
     });
+    expect(screen.queryByText(/第 0 条/)).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("无法按条目定位");
+    expect(confirmIfAny()).toBeNull();
   });
 
   it("清空文本：诊断区整块撤掉（不去读空解析结果的字段）", async () => {
     render(<ContractJsonPanel controller={stub()} />);
-    type(WITH_EXTRA);
+    type(T2I);
     await waitFor(() => {
       expect(confirmIfAny()).toBeInTheDocument();
     });
@@ -138,5 +162,36 @@ describe("JSON 面板的导入路（只作用于当前模式）", () => {
   it("导出区不再出现「导出全部」按钮（已挪到全局操作区）", () => {
     render(<ContractJsonPanel controller={stub()} />);
     expect(screen.queryByRole("button", { name: "导出全部" })).toBeNull();
+  });
+});
+
+describe("JSON 面板的诊断与导入反馈", () => {
+  it("导入成功给出反馈并清空文本域，失败给出可见原因", async () => {
+    const controller = stub({ importContracts: vi.fn(() => Promise.resolve()) });
+    render(<ContractJsonPanel controller={controller} />);
+    type(T2I);
+    await waitFor(() => {
+      expect(confirmIfAny()).toBeInTheDocument();
+    });
+    fireEvent.click(confirmButton());
+    await waitFor(() => {
+      expect(screen.getByText(/已导入当前模式 T2I 的 JSON/)).toBeTruthy();
+    });
+    expect(boxValue()).toBe("");
+    expect(confirmIfAny()).toBeNull();
+  });
+
+  it("导入失败显示底层原因并保留输入", async () => {
+    const controller = stub({
+      importContracts: vi.fn(() => Promise.reject(new Error("写入失败"))),
+    });
+    render(<ContractJsonPanel controller={controller} />);
+    type(T2I);
+    await waitFor(() => {
+      expect(confirmIfAny()).toBeInTheDocument();
+    });
+    fireEvent.click(confirmButton());
+    await expect.poll(() => screen.queryByText(/导入失败：写入失败/)).toBeTruthy();
+    expect(boxValue()).toBe(T2I);
   });
 });

@@ -538,8 +538,8 @@ describe("白名单只有一份（documentation ⇄ 判据共读）", () => {
     );
     expect(header, `无法解析 --report 表头：${report.output}`).toBeTruthy();
     expect(
-      Number(header?.groups?.lineCount ?? -1),
-      `${header?.groups?.fileCount ?? 0} 个文件里有 ${header?.groups?.lineCount ?? 0} 行英文注释 —— ` +
+      Number(header?.groups?.["lineCount"] ?? -1),
+      `${header?.groups?.["fileCount"] ?? 0} 个文件里有 ${header?.groups?.["lineCount"] ?? 0} 行英文注释 —— ` +
         "注释一律中文（§12.4.6）。属构建期纯 ASCII 模块就把路径登记进 " +
         "docs/reference-facts.md 的 `comment.language.asciiOnly` 一行。",
     ).toBe(0);

@@ -205,7 +205,7 @@ export function failureLines(text, budget = WINDOW_BUDGET + ERROR_BUDGET) {
  *
  * @param {{
  *   ghRepo: string,
- *   jobs: Array<{conclusion: string, id?: number|string, name?: string}>,
+ *   jobs: Array<{conclusion: string, id?: number|string|undefined, name?: string|undefined}>,
  *   ok: boolean,
  *   reason?: string,
  *   runId: string,
@@ -377,25 +377,25 @@ export function renderLogReadout(
  * 已经问过一次 jobs（立案要靠它的 step conclusion 认红格），这里不再问第二次。
  *
  * @param {unknown} json `GET /repos/{repo}/actions/runs/{id}/jobs` 的应答
- * @returns {{ok: true, jobs: Array<{conclusion: string, id?: number|string, name?: string}>} |
+ * @returns {{ok: true, jobs: Array<{conclusion: string, id?: number|string|undefined, name?: string|undefined}>} |
  *   {ok: false, reason: string}} 取不到形状时给失败，不拿空数组冒充「没有失败 job」
  */
 export function failedJobsFromJson(json) {
-  const rows = isRecord(json) && Array.isArray(json.jobs) ? json.jobs : null;
+  const rows = isRecord(json) && Array.isArray(json["jobs"]) ? json["jobs"] : null;
   if (!rows) {
     return { ok: false, reason: "job 清单应答不是预期形状（缺 jobs 数组）" };
   }
-  /** @type {Array<{conclusion: string, id?: number|string, name?: string}>} */
+  /** @type {Array<{conclusion: string, id?: number|string|undefined, name?: string|undefined}>} */
   const jobs = [];
   for (const row of rows) {
     if (!isRecord(row)) {
       continue;
     }
-    const id = row.id;
+    const id = row["id"];
     jobs.push({
-      conclusion: String(row.conclusion ?? ""),
+      conclusion: String(row["conclusion"] ?? ""),
       id: typeof id === "number" || typeof id === "string" ? id : undefined,
-      name: String(row.name ?? ""),
+      name: String(row["name"] ?? ""),
     });
   }
   return { jobs, ok: true };
@@ -410,7 +410,7 @@ export function failedJobsFromJson(json) {
  *   sleep?: (ms:number)=>Promise<void>}} io
  *   `jobsJson` 是调用方已经取到的 jobs 应答（立案那一跳复用它认红格）；
  *   缺省时本模块自己问一次，供独立入口 `ci-ga-failure-logs.mjs` 用。
- * @returns {Promise<{ghRepo:string, jobs:Array<{conclusion:string,id?:number|string,name?:string}>,
+ * @returns {Promise<{ghRepo:string, jobs:Array<{conclusion:string,id?:number|string|undefined,name?:string|undefined}>,
  *   ok:boolean, reason?:string, runId:string, text:string, rawText?:string}>}
  *   `text` 是做过单行形状归一的正文（渲染进正文用）；`rawText` 是同一份但**不做**单行
  *   归一（两者都已在取数层脱敏）——附件上传用它，完整日志不丢「超长单行被截」的那部分。
@@ -472,9 +472,9 @@ export async function collectFailureLogReading(io) {
  */
 export async function main(io = {}) {
   const env = io.env ?? process.env;
-  const ghRepo = String(env.GITHUB_REPOSITORY ?? "").trim() || "wuxianyuedu/comfy-app";
-  const ghToken = String(env.GITHUB_TOKEN ?? env.GH_TOKEN ?? "").trim();
-  const runId = String(env.GITHUB_RUN_ID ?? "").trim();
+  const ghRepo = String(env["GITHUB_REPOSITORY"] ?? "").trim() || "wuxianyuedu/comfy-app";
+  const ghToken = String(env["GITHUB_TOKEN"] ?? env["GH_TOKEN"] ?? "").trim();
+  const runId = String(env["GITHUB_RUN_ID"] ?? "").trim();
   const log =
     io.log ??
     ((s) => {

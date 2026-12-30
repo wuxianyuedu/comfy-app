@@ -35,7 +35,10 @@ function qualityInputOf(shot: Shot): ShotQualityInput {
     description: shot.description,
     dialogue: shot.dialogue,
     duration: shot.duration,
+    id: shot.id,
+    index: shot.index,
     prompt: shot.prompt,
+    sceneId: shot.sceneId,
     screenDirection: shot.screenDirection,
     shotType: shot.shotType,
   };
@@ -51,6 +54,7 @@ export const ShotJudgementSection = ({
   const shotInputs = allShots.map(qualityInputOf);
   const quality = checkStoryboardQuality({
     characterIds: characterIdsOf(characters),
+    ...(Array.isArray(scenes) ? { sceneIds: characterIdsOf(scenes) } : {}),
     shots: shotInputs,
     targetDurationSec,
   });
@@ -61,8 +65,8 @@ export const ShotJudgementSection = ({
     shots: allShots.map((item) => ({
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       characterIds: item.characterIds ?? [],
-      dialogue: item.dialogue,
-      duration: item.duration,
+      ...(item.dialogue === undefined ? {} : { dialogue: item.dialogue }),
+      ...(item.duration === undefined ? {} : { duration: item.duration }),
       sceneId: item.sceneId,
     })),
   });

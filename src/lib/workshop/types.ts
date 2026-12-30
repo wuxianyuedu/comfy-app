@@ -7,16 +7,15 @@ import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields
 
 export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
-import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
 import { shotReworkHistorySchema } from "./shot-rework-history-schema";
 /* 整条流水线的项目元数据。 */
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
   negativeExtra?: string; // 额外负面提示词
-  output?: FilmOutputSpec; // 项目级成片规格（缺省 16:9 / 1080p / 24fps）
+  output?: FilmOutputSpec | undefined; // 项目级成片规格（缺省 16:9 / 1080p / 24fps）
   /** 用 Markdown 写的自由剧本全文（在剧本编辑器里可见）。 */
-  scriptMarkdown?: string;
+  scriptMarkdown?: string | undefined;
   title: string;
   tone: string; // e.g. "温暖治愈", "悬疑紧张"
   ttsWorkflowId?: string; // 项目级默认 TTS 工作流：自主 run 建片时给逐镜对白配音
@@ -132,10 +131,10 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
 
 /* 从技能系统取来的风格预设（SkillData 的子集）。 */
 export type StyleRef = {
-  defaultParams?: Record<string, unknown>;
+  defaultParams?: Record<string, unknown> | undefined;
   icon: string;
   name: string;
-  negativePrompt?: string;
+  negativePrompt?: string | undefined;
   promptTemplate: string;
   slug: string;
 };
@@ -175,14 +174,6 @@ export function advancePipelineStage(
 }
 
 export type StageStatus = "locked" | "pending" | "ready" | "done" | "stale";
-
-export type PipelineStage = {
-  count: number; // e.g. scenes / characters / shots / completed shots
-  id: PipelineStageId;
-  label: string;
-  status: StageStatus;
-  total: number; // total expected items; 0 means not estimable yet
-};
 
 export type AssetKind =
   | "script"
@@ -284,9 +275,8 @@ export const characterPortraitInputSchema = z.object({
     .nonnegative()
     .default(() => Date.now()),
 });
-
 /** 写读两侧共用的角色字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
-const characterBaseSchema = z.object({
+export const characterBaseSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   /** 用户每改一次该角色就 +1（#2623）；旧数据缺省按 0 读，人工裁决据它判新鲜度。 */
@@ -296,6 +286,8 @@ const characterBaseSchema = z.object({
   ageGender: z.string().default(""), // 年龄/性别
   appearance: z.string().default(""), // 外貌特征
   costume: z.string().default(""), // 服装
+  appearanceEn: z.string().optional(),
+  costumeEn: z.string().optional(),
   personality: z.string().default(""), // 性格
   temperament: z.string().default(""), // 气质
   styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
@@ -331,7 +323,6 @@ const characterBaseSchema = z.object({
   portraitReview: z.unknown().optional(),
   threeViewReview: z.unknown().optional(),
 });
-
 /**
  * 读侧 / 持久化角色形状（ISSUE #5536）：与写侧共用字段，但**保留**
  * `positivePrompt` / `negativePrompt`（缺省补空串）。
@@ -345,16 +336,6 @@ export const characterSchema = characterBaseSchema.extend({
   negativePrompt: z.string().default(""),
 });
 
-/**
- * MCP 写侧角色入参契约：提示词由服务端 `rebuildCharacterPrompts` 重算，
- * 输入里带什么都不信 ⇒ 输出强制空串（#5536 只拆形状，不放开写侧直写提示词）。
- */
-export const characterInputSchema = characterBaseSchema.transform((character) => ({
-  ...character,
-  positivePrompt: "",
-  negativePrompt: "",
-}));
-
 /** 跨镜五锚（ISSUE #5304）：光照 / 服装 / 时段 / 地理 / 音床，逐字复制防漂移；
  *  全部可选，留空 = 这一项不参与核对，老草稿不破。显式列字段而非 z.record(z.string())，
  *  避免在 MCP 的 JSON Schema 上落成「任意对象」真空口。 */
@@ -367,7 +348,7 @@ export const shotAnchorsSchema = z.object({
 });
 
 /** 写读两侧共用的镜头字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
-const shotBaseSchema = z.object({
+export const shotBaseSchema = z.object({
   id: z.string().min(1),
   index: z.number().int(), // 镜号
   sceneId: z.string().default(""), // 来源场景
@@ -390,7 +371,8 @@ const shotBaseSchema = z.object({
     .string()
     .transform((value) => normalizeCameraMove(value))
     .optional(),
-  description: z.string().default(""), // 画面描述
+  description: z.string().default(""),
+  descriptionEn: z.string().optional(), // 画面描述
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
   negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色
@@ -499,22 +481,12 @@ const shotBaseSchema = z.object({
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),
 });
-
 /** 读侧 / 持久化镜头形状（ISSUE #5536）：保留 `prompt` / `negativePrompt`（缺省补空串）。 */
 export const shotSchema = shotBaseSchema.extend({
   prompt: z.string().default(""),
   negativePrompt: z.string().default(""),
 });
 
-/** MCP 写侧镜头入参契约（prompt 默认由服务端 `rebuildShotPrompts` 重算，仅显式 `promptOverridden:true` 保留）。 */
-export const shotInputSchema = shotBaseSchema
-  .extend({ prompt: z.string().optional() })
-  .transform(normalizeShotPromptInput);
-
-/** 一份角色卡数组（MCP `workshop_set_characters` 的入参形状）。 */
-export const characterListInputSchema = z.array(characterInputSchema);
-/** 一份镜头数组（MCP `workshop_set_storyboard` 的入参形状）。 */
-export const shotListInputSchema = z.array(shotInputSchema);
 /** 读侧 / 持久化的角色卡数组（保留提示词，ISSUE #5536）。 */
 export const characterListSchema = z.array(characterSchema);
 /* ── 消费侧类型：由**读侧** schema 派生，不再另写一份声明 ─────────────────

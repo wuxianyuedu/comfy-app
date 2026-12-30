@@ -152,7 +152,7 @@ export const ShotStudio = (props: Props) => {
   /** 全镜头共用的「比例 + 像素 + 对齐」尺寸三段状态（issue #145 需求 3）。
    * 初值取第一条镜头已带的 WxH 参数反解，历史尺寸不丢。 */
   const [shotSize, setShotSize] = React.useState<ShotSizeState>(() =>
-    parseShotSize(shots[0]?.params.size ?? undefined),
+    parseShotSize(shots[0]?.params["size"] ?? undefined),
   );
   /* 多镜头同时在跑时的**按条目**进度表（节流 + 同值短路 + 卸载守卫都收在
    * 出口里，规范 16 §16.2.4.68）。此前这一行在两个文件里逐字相同。 */
@@ -181,15 +181,18 @@ export const ShotStudio = (props: Props) => {
   const { generateShot } = useShotStudioGeneration({
     characters,
     flushProgress,
+    meta,
     modelSelection,
     onNotice,
     patchShot,
     projectId,
     reportProgress,
+    scenes,
     seedInput,
     selectedCandidate,
     setShotError,
     shotSize,
+    styles,
   });
 
   /** 抽卡优选（FR-QA-04④ · #2612）：连发 N 次单镜生成收集候选任务号，

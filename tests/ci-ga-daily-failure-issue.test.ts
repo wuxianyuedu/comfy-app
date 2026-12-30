@@ -10,7 +10,6 @@
  */
 import process from "node:process";
 import { describe, expect, it } from "vitest";
-
 import {
   AUTO_PRIORITY,
   CODE,
@@ -22,7 +21,6 @@ import {
   main,
   titleKey,
 } from "../scripts/ci/ci-ga-daily-failure-issue.mjs";
-
 import {
   GH_REPO,
   RUN_ID,
@@ -50,7 +48,6 @@ describe("failedStepsFromJobs", () => {
     ]);
     expect(failedStepsFromJobs(json)).toEqual(["全量E2E"]);
   });
-
   it("同名去重并保留出现顺序；空格名跳过", () => {
     const json = jobsJson([
       { name: "单元测试", conclusion: "failure" },
@@ -137,7 +134,7 @@ describe("下游 job 拓扑（#3563）：红格在上游那个 job 里", () => {
           return res(200, {
             labels: [{ name: "提单人:ci-ga-daily" }],
             number: 3500,
-            title: seen.posted?.title ?? "",
+            title: seen.posted?.["title"] ?? "",
           });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -161,7 +158,7 @@ describe("下游 job 拓扑（#3563）：红格在上游那个 job 里", () => {
     const { lines, log } = logs();
     const code = await main({ argv: [], env: env(), ghFetch, cnbFetch: wrapped, log });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.title ?? "").toContain(titleKey(red));
+    expect(seen.posted?.["title"] ?? "").toContain(titleKey(red));
     /* 反面锚：#3563 的失效形态是「读得到 jobs 却零写入」。这里必须真发过建单那一跳，
      * 且屏幕上不许出现那句「红格 0 个」—— 否则用例绿而事故重演。 */
     expect(calls.some((c) => c === `CNB POST /${SLUG}/-/issues`)).toBe(true);
@@ -306,7 +303,7 @@ describe("main：该写就写", () => {
           return res(200, {
             labels: [{ name: "提单人:ci-ga-daily" }],
             number: 3500,
-            title: seen.posted?.title ?? "",
+            title: seen.posted?.["title"] ?? "",
           });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -331,8 +328,8 @@ describe("main：该写就写", () => {
     const { log } = logs();
     const code = await main({ argv: [], env: env(), ghFetch, cnbFetch: wrapped, log });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.title ?? "").toContain(titleKey("全量E2E"));
-    expect(seen.posted?.priority).toBe(AUTO_PRIORITY);
+    expect(seen.posted?.["title"] ?? "").toContain(titleKey("全量E2E"));
+    expect(seen.posted?.["priority"]).toBe(AUTO_PRIORITY);
   });
 
   it("建单正文真的带上失败日志读数（#3584：立案时把红的那部分粘进单子）", async () => {
@@ -347,7 +344,7 @@ describe("main：该写就写", () => {
           return res(200, {
             labels: [{ name: "提单人:ci-ga-daily" }],
             number: 3500,
-            title: seen.posted?.title ?? "",
+            title: seen.posted?.["title"] ?? "",
           });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -386,9 +383,9 @@ describe("main：该写就写", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.body ?? "").toContain("## 失败日志（平台原样摘录，已脱敏）");
-    expect(seen.posted?.body ?? "").toContain("##[error]FAIL  tests/full-suite-run.test.ts");
-    expect(seen.posted?.body ?? "").toContain("## 当场读数（出处）");
+    expect(seen.posted?.["body"] ?? "").toContain("## 失败日志（平台原样摘录，已脱敏）");
+    expect(seen.posted?.["body"] ?? "").toContain("##[error]FAIL  tests/full-suite-run.test.ts");
+    expect(seen.posted?.["body"] ?? "").toContain("## 当场读数（出处）");
   });
 
   it("日志取不到也照建单，正文只多一节「取不到 + 出口」", async () => {
@@ -403,7 +400,7 @@ describe("main：该写就写", () => {
           return res(200, {
             labels: [{ name: "提单人:ci-ga-daily" }],
             number: 3500,
-            title: seen.posted?.title ?? "",
+            title: seen.posted?.["title"] ?? "",
           });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -441,9 +438,9 @@ describe("main：该写就写", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.body ?? "").toContain("取不到");
-    expect(seen.posted?.body ?? "").toContain("HTTP 403");
-    expect(seen.posted?.body ?? "").toContain("--log-failed");
+    expect(seen.posted?.["body"] ?? "").toContain("取不到");
+    expect(seen.posted?.["body"] ?? "").toContain("HTTP 403");
+    expect(seen.posted?.["body"] ?? "").toContain("--log-failed");
   });
 
   it("有旧单 ⇒ 追加评论、不新建", async () => {
@@ -467,7 +464,7 @@ describe("main：该写就写", () => {
         }
         if (method === "POST" && path.endsWith("/comments")) {
           // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-          commentBodies.push(readFields(init?.body, ["body"]).body ?? "");
+          commentBodies.push(readFields(init?.body, ["body"])["body"] ?? "");
           return res(200, { id: 9 });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -525,7 +522,7 @@ describe("main：该写就写", () => {
         }
         if (method === "POST" && path.endsWith("/comments")) {
           // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-          commentBodies.push(readFields(init?.body, ["body"]).body ?? "");
+          commentBodies.push(readFields(init?.body, ["body"])["body"] ?? "");
           return res(200, { id: 9 });
         }
         if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -590,7 +587,10 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
    * CNB 侧假件：附件两步（POST 取链接 + PUT 正文）与建单三步全通，
    * 并记下 PUT 收到的正文——附件要逐字可下载，PUT 的就是完整日志原文。
    */
-  function cnbWithAttachment(seen: { posted?: Record<string, string | undefined>; put?: string }) {
+  function cnbWithAttachment(seen: {
+    posted?: Record<string, string | undefined>;
+    put?: string | undefined;
+  }) {
     return (method: string, path: string, init: Init): ResponseLike => {
       if (method === "POST" && path === `/${SLUG}/-/upload/files`) {
         return res(200, {
@@ -600,7 +600,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
         });
       }
       if (method === "PUT") {
-        seen.put = init.body;
+        seen.put = init.body ?? "";
         return res(200, "");
       }
       if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
@@ -610,7 +610,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
         return res(200, {
           labels: [{ name: "提单人:ci-ga-daily" }],
           number: 3500,
-          title: seen.posted?.title ?? "",
+          title: seen.posted?.["title"] ?? "",
         });
       }
       if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -655,7 +655,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
       },
     });
     expect(code).toBe(CODE.DONE);
-    const body = seen.posted?.body ?? "";
+    const body = seen.posted?.["body"] ?? "";
     /* 附件链接进正文：CNB 站内相对链接，本地直接下载。 */
     expect(body).toContain("已作为附件挂在本单");
     expect(body).toContain("(/-/files/u/key/ga-daily.log)");
@@ -711,7 +711,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
       },
     });
     expect(code).toBe(CODE.DONE);
-    const body = seen.posted?.body ?? "";
+    const body = seen.posted?.["body"] ?? "";
     expect(body).toContain("超出正文预算");
     expect(body).toContain("api.github.com");
     expect(body).not.toContain("/-/files/");
@@ -888,7 +888,7 @@ function cnbWithReadback(seen: { posted?: Record<string, string | undefined> }) 
       return res(200, {
         labels: [{ name: "提单人:ci-ga-daily" }],
         number: 3500,
-        title: seen.posted?.title ?? "",
+        title: seen.posted?.["title"] ?? "",
       });
     }
     if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
@@ -953,9 +953,9 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.body ?? "").toContain("该有人出面了（预算账读数触发器");
-    expect(seen.posted?.body ?? "").toContain("35 次提交");
-    expect(seen.posted?.body ?? "").toContain("连续红");
+    expect(seen.posted?.["body"] ?? "").toContain("该有人出面了（预算账读数触发器");
+    expect(seen.posted?.["body"] ?? "").toContain("35 次提交");
+    expect(seen.posted?.["body"] ?? "").toContain("连续红");
     expect(ghCalls.some((c) => c.includes("/actions/workflows/daily.yml/runs"))).toBe(true);
     expect(lines.join("\n")).toContain("预算账触发器：升");
   });
@@ -996,7 +996,7 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
     });
     expect(code).toBe(CODE.DONE);
     expect(ghCalls.some((c) => c.includes("/actions/workflows/daily.yml/runs"))).toBe(true);
-    expect(seen.posted?.body ?? "").not.toContain("该有人出面了");
+    expect(seen.posted?.["body"] ?? "").not.toContain("该有人出面了");
   });
 
   it("预算闸暂撤（读数、不参与判定）⇒ 正文不带升级节，且不发 runs-list 请求", async () => {
@@ -1029,7 +1029,7 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.body ?? "").not.toContain("该有人出面了");
+    expect(seen.posted?.["body"] ?? "").not.toContain("该有人出面了");
     expect(ghCalls.some((c) => c.includes("/actions/workflows/daily.yml/runs"))).toBe(false);
     expect(lines.join("\n")).toContain("预算账触发器：不升");
   });
@@ -1064,7 +1064,7 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
       },
     });
     expect(code).toBe(CODE.DONE);
-    expect(seen.posted?.body ?? "").not.toContain("该有人出面了");
+    expect(seen.posted?.["body"] ?? "").not.toContain("该有人出面了");
     expect(ghCalls.some((c) => c.includes("/actions/workflows/daily.yml/runs"))).toBe(false);
   });
 

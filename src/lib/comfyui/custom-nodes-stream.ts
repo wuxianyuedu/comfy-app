@@ -40,7 +40,7 @@ export type DiscoveredSubpkg = {
   fileCount: number;
   isLeaf: boolean;
   name: string;
-  packageFileCount: number;
+  packageFileCount: number | undefined;
   parent: string;
   path: string;
   sizeBytes: number;
@@ -50,7 +50,7 @@ export type DiscoveredSubpkg = {
 /** 清单里一个包的摘要（服务端产出、前端与 SSE 共用）。generatedAt 允许 null
  *  （清单里旧条目可能没有时间戳）。 */
 export type SummaryPkg = {
-  contentHash?: string;
+  contentHash?: string | undefined;
   errors: Array<unknown>;
   generatedAt?: string | null;
   name: string;

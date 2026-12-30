@@ -204,12 +204,12 @@ function isSignedDrop(drop, key, metric, from, to) {
     return false;
   }
   return (
-    drop.key === key &&
-    drop.metric === metric &&
-    Number(drop.movedFrom) === from &&
-    Number(drop.value) === to &&
-    typeof drop.movedIssue === "string" &&
-    SIGN_RE.test(drop.movedIssue)
+    drop["key"] === key &&
+    drop["metric"] === metric &&
+    Number(drop["movedFrom"]) === from &&
+    Number(drop["value"]) === to &&
+    typeof drop["movedIssue"] === "string" &&
+    SIGN_RE.test(drop["movedIssue"])
   );
 }
 
@@ -241,9 +241,9 @@ function analyzeCoverageThresholds({ current, baseline, signedDrops = [] }) {
         (d) =>
           typeof d === "object" &&
           "renamedFrom" in d &&
-          d.renamedFrom === key &&
-          typeof d.renamedTo === "string" &&
-          current[d.renamedTo] !== undefined,
+          d["renamedFrom"] === key &&
+          typeof d["renamedTo"] === "string" &&
+          current[d["renamedTo"]] !== undefined,
       );
       if (renamed) {
         continue;

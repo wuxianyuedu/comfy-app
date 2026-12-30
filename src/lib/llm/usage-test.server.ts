@@ -36,6 +36,9 @@ import { joinApiUrl } from "~/lib/llm/provider-types";
 import { parseExtraBodyObject } from "~/lib/llm/extra-body";
 import { REMOTE_MODEL_KINDS, type RemoteModelKind } from "~/lib/llm/types";
 import { llmProviderRepository, remoteModelRepository } from "~/lib/core/repository";
+import { missingProviderKeyMessage, normalizeUpstreamUrl } from "~/lib/llm/usage-test-upstream";
+
+export { normalizeEndpointPath } from "~/lib/llm/usage-test-upstream";
 
 /** chat / 生图 / 生视频的单次调用超时（生视频提交后若走任务制则由
  *  video-task-util 轮询取回，不受此上限约束，见 VIDEO_POLL_TOTAL_MS）。 */
@@ -66,14 +69,6 @@ export function firstNonEmpty(...vals: Array<string | null | undefined>): string
     }
   }
   return "";
-}
-
-/** 端点路径归一：非空时必须根相对，否则 `${base}${path}` 拼不出合法地址。 */
-export function normalizeEndpointPath(raw: string): string {
-  if (raw !== "" && !raw.startsWith("/")) {
-    return `/${raw}`;
-  }
-  return raw;
 }
 
 export type ResolvedUpstream = {
@@ -177,40 +172,17 @@ export async function resolveUpstream(
     chain.ok ? chain.providerApiKey : null,
     cfg.apiKey,
   );
-  if (
-    apiKey === "" &&
-    chain.ok &&
-    chain.providerName !== null &&
-    !chain.hasKey &&
-    /* 独立 baseUrl（模型行自带的接口覆盖）可能本身就不需要密钥；只有「跟着
-     *  供应商走」（没有独立覆盖）还两手空空的才算配置缺口。 */
-    (entry?.baseUrl ?? "") === ""
-  ) {
-    return {
-      error: `「${name}」挂在供应商「${chain.providerName}」下，但该供应商未配置 API 密钥 —— 到「设置 → 远程模型」的供应商详情里填好密钥再测。`,
-    };
+  const providerKeyError = missingProviderKeyMessage(name, apiKey, entry, chain);
+  if (providerKeyError !== null) {
+    return { error: providerKeyError };
   }
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
   if (apiKey) {
-    headers.Authorization = `Bearer ${apiKey}`;
+    headers["Authorization"] = `Bearer ${apiKey}`;
   }
-  let base = baseUrl.replace(/\/+$/, "");
-  let path = normalizeEndpointPath(rawPath);
-  /* 图像（#3656）：Base URL 带资源段（…/images）的历史形态 → 剥掉，老弹窗草稿
-   * 的短动作段（/generations）并进 path。 */
-  if (kind === "image" && /\/images\/?$/i.test(base)) {
-    base = base.replace(/\/images\/?$/i, "");
-    if (path === "/generations") {
-      path = "/images/generations";
-    }
-  }
-  /* 视频（#3656）：Base URL 带资源段（…/videos）且动作段非空（动作段为空 =
-   * 「直接用 base 当端点」的历史预填，剥了反而丢段）→ 同样归一。 */
-  if (kind === "video" && path !== "" && /\/videos\/?$/i.test(base)) {
-    base = base.replace(/\/videos\/?$/i, "");
-  }
+  const { base, path } = normalizeUpstreamUrl(baseUrl, rawPath, kind);
   const url = joinApiUrl(base, path);
   try {
     await assertSafeOutboundUrl(url, "llm-upstream");
@@ -327,10 +299,10 @@ export function chatTextFrom(payload: unknown): string {
   if (!isRecord(payload)) {
     return "";
   }
-  const choices: unknown = payload.choices;
+  const choices: unknown = payload["choices"];
   const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
-  const message = isRecord(first) && isRecord(first.message) ? first.message : null;
-  const content: unknown = message?.content;
+  const message = isRecord(first) && isRecord(first["message"]) ? first["message"] : null;
+  const content: unknown = message?.["content"];
   if (typeof content === "string") {
     return content;
   }
@@ -338,7 +310,7 @@ export function chatTextFrom(payload: unknown): string {
     return "";
   }
   return content
-    .map((part) => (isRecord(part) && typeof part.text === "string" ? part.text : ""))
+    .map((part) => (isRecord(part) && typeof part["text"] === "string" ? part["text"] : ""))
     .join("");
 }
 

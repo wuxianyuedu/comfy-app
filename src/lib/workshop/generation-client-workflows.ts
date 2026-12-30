@@ -13,6 +13,12 @@ import type { StyleRef } from "./types";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { deriveEncapsulationStatus } from "./workshop-encapsulation-status";
+import {
+  normalizePromptDialect,
+  resolvePromptDialect,
+  type PromptDialect,
+  type PromptDialectResolution,
+} from "./prompt-dialect";
 
 /** 工坊里可选的生成模式：先把工作流按「内容类别（图 / 视频）」分栏，
  *  再在栏内按具体模式（文生图 / 图生图 / 文生视频 / 图生视频…）分类。
@@ -37,53 +43,52 @@ export type WorkshopWorkflowOption = {
   /** 工作流库落库的 paramMap（含落点线与尺寸来源声明）——测试页据此判断
    *  「尺寸是否由首张参考图决定」，与封装页读同一份事实。 */
   paramMap?: Record<string, unknown>;
+  /** 模型提示词方言声明（工作流库「模型提示词方言」）；缺省按底模族/模型标签推断。 */
+  promptDialect?: PromptDialect;
   /** 工作流库来源；测试模型树据此区分磁盘 / 官方 / 云端。 */
   source: WorkshopWorkflowSource;
   taskType?: string;
 };
 
+/** 工作流选项 → 方言解析结果（界面与 MCP 同一份口径：显式声明 > 底模族/任务推断）。 */
+export function resolveWorkflowOptionDialect(
+  option: Pick<WorkshopWorkflowOption, "modelTags" | "modes" | "name" | "taskType"> & {
+    promptDialect?: PromptDialect;
+  },
+): PromptDialectResolution {
+  return resolvePromptDialect(option.promptDialect, {
+    modes: option.modes,
+    modelTags: option.modelTags,
+    taskType: option.taskType,
+    workflowName: option.name,
+  });
+}
+
 /** 工作流列表项 → 工坊选项；字段缺失/异常时给出安全缺省。
  *
  *  类别优先取服务端富化的 typeCategory（由 taskType 在类型体系里查到），
- *  查不到则退到「模式码是否视频」。 */
+ *  查不到则退到「模式码是否视频」。
+ *
+ */
 function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption | null {
-  const id = row.id;
-  const name = row.name;
+  const id = row["id"];
+  const name = row["name"];
   if (typeof id !== "string" || typeof name !== "string") {
     return null;
   }
-  const taskType = typeof row.taskType === "string" ? row.taskType : undefined;
-  const modes = Array.isArray(row.modes)
-    ? row.modes.filter((mode): mode is string => typeof mode === "string")
-    : [];
-  const declared = row.typeCategory;
-  const category: WorkshopWorkflowCategory =
-    declared === "video"
-      ? "video"
-      : declared === "image"
-        ? "image"
-        : isVideoMode(taskType) || modes.some((mode) => isVideoMode(mode))
-          ? "video"
-          : "image";
-  const modelTags = Array.isArray(row.modelTags)
-    ? row.modelTags.filter((tag): tag is string => typeof tag === "string" && tag !== "")
-    : [];
-  const mode = row.defaultMode ?? taskType ?? modes[0] ?? null;
+  const taskType = typeof row["taskType"] === "string" ? row["taskType"] : undefined;
+  const modes = stringArrayOf(row["modes"]);
+  const category = categoryOf(row["typeCategory"], taskType, modes);
+  const modelTags = nonEmptyStringArrayOf(row["modelTags"]);
+  const mode = modeOf(row, taskType, modes);
+  const promptDialect = normalizePromptDialect(row["promptDialect"]);
+  const paramMap = isPlainRecord(row["paramMap"]) ? row["paramMap"] : null;
   const encapsulationReady = deriveEncapsulationStatus({
-    io: parseWorkflowIOMap(row.workflowIO),
-    paramMap: isPlainRecord(row.paramMap) ? row.paramMap : null,
-    mode: typeof mode === "string" ? mode : null,
+    io: parseWorkflowIOMap(row["workflowIO"]),
+    paramMap,
+    mode,
   }).ready;
-  /* 有磁盘路径的一律是临时版；在线行再按官方 / 云端分档。
-   * 老载荷缺 source 时用 origin 兜底，默认与工作流库一致落云端。 */
-  const source: WorkshopWorkflowSource =
-    typeof row.sourcePath === "string" && row.sourcePath !== ""
-      ? "disk"
-      : row.source === "disk" || row.source === "official" || row.source === "cloud"
-        ? row.source
-        : row.origin === "official"
-          ? "official"
-          : "cloud";
+  const source = sourceOf(row);
   return {
     id,
     name,
@@ -93,8 +98,57 @@ function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption 
     modelTags,
     encapsulationReady,
     source,
-    ...(isPlainRecord(row.paramMap) ? { paramMap: row.paramMap } : {}),
+    ...(promptDialect === null ? {} : { promptDialect }),
+    ...(paramMap === null ? {} : { paramMap }),
   };
+}
+
+function stringArrayOf(value: unknown): Array<string> {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function nonEmptyStringArrayOf(value: unknown): Array<string> {
+  return stringArrayOf(value).filter((item) => item !== "");
+}
+
+function categoryOf(
+  declared: unknown,
+  taskType: string | undefined,
+  modes: Array<string>,
+): WorkshopWorkflowCategory {
+  if (declared === "video" || declared === "image") {
+    return declared;
+  }
+  if (isVideoMode(taskType) || modes.some((mode) => isVideoMode(mode))) {
+    return "video";
+  }
+  return "image";
+}
+
+function modeOf(
+  row: Record<string, unknown>,
+  taskType: string | undefined,
+  modes: Array<string>,
+): string | null {
+  const mode = row["defaultMode"] ?? taskType ?? modes[0];
+  return typeof mode === "string" ? mode : null;
+}
+
+/* 有磁盘路径的一律是临时版；在线行再按官方 / 云端分档。
+ * 老载荷缺 source 时用 origin 兜底，默认与工作流库一致落云端。 */
+function sourceOf(row: Record<string, unknown>): WorkshopWorkflowSource {
+  const sourcePath = row["sourcePath"];
+  if (typeof sourcePath === "string" && sourcePath !== "") {
+    return "disk";
+  }
+  const source = row["source"];
+  if (source === "disk" || source === "official" || source === "cloud") {
+    return source;
+  }
+  return row["origin"] === "official" ? "official" : "cloud";
 }
 
 /** 拉取工作流列表，供工坊选择「用哪个工作流库工作流生成」。
@@ -129,19 +183,19 @@ export async function fetchWorkshopWorkflows(): Promise<Array<WorkshopWorkflowOp
 /** 技能行 → 风格卡；缺字段的行**丢掉**而不是抛错 —— 少一张风格卡比整块面板
  *  空白好，且这条口在挂载期的三路拉取里，抛出去会被调用点的 catch 吞成「没有技能」。 */
 function toStyleRef(row: Record<string, unknown>): StyleRef | null {
-  const slug = row.slug;
-  const name = row.name;
-  const promptTemplate = row.promptTemplate;
+  const slug = row["slug"];
+  const name = row["name"];
+  const promptTemplate = row["promptTemplate"];
   if (typeof slug !== "string" || typeof name !== "string" || typeof promptTemplate !== "string") {
     return null;
   }
   return {
     slug,
     name,
-    icon: typeof row.icon === "string" ? row.icon : "✨",
+    icon: typeof row["icon"] === "string" ? row["icon"] : "✨",
     promptTemplate,
-    negativePrompt: typeof row.negativePrompt === "string" ? row.negativePrompt : undefined,
-    defaultParams: isRecord(row.defaultParams) ? row.defaultParams : undefined,
+    negativePrompt: typeof row["negativePrompt"] === "string" ? row["negativePrompt"] : undefined,
+    defaultParams: isRecord(row["defaultParams"]) ? row["defaultParams"] : undefined,
   };
 }
 

@@ -61,6 +61,29 @@ describe("useWorkshopPipeline 剧本持久化回归（Phase 2：按 proj_* 键�
     expect(getActiveId()).toBe(project.id);
   });
 
+  it("多项目页签同场：显式 projectId 各读自己的草稿，不串全局活跃项目", () => {
+    const projectA = createProject("项目A");
+    const projectB = createProject("项目B");
+    expect(getActiveId()).toBe(projectB.id);
+
+    const a = renderHook(() => useWorkshopPipeline({ projectId: projectA.id }));
+    expect(a.result.current.activeProjectId).toBe(projectA.id);
+    expect(a.result.current.scriptMarkdown).toBe("");
+    act(() => {
+      a.result.current.setScriptMarkdown(SCRIPT);
+    });
+
+    const b = renderHook(() => useWorkshopPipeline({ projectId: projectB.id }));
+    expect(b.result.current.activeProjectId).toBe(projectB.id);
+    expect(b.result.current.scriptMarkdown).toBe("");
+
+    a.unmount();
+    const aAgain = renderHook(() => useWorkshopPipeline({ projectId: projectA.id }));
+    expect(aAgain.result.current.scriptMarkdown).toBe(SCRIPT);
+    aAgain.unmount();
+    b.unmount();
+  });
+
   it("导入剧本后切页签(卸载)再切回，内容不丢失", () => {
     const project = createProject();
     const projectId = project.id;
@@ -84,10 +107,10 @@ describe("useWorkshopPipeline 剧本持久化回归（Phase 2：按 proj_* 键�
       throw new Error("卸载未把剧本落盘");
     }
     const parsed: unknown = JSON.parse(stored);
-    if (!isPlainRecord(parsed) || typeof parsed.scriptMarkdown !== "string") {
+    if (!isPlainRecord(parsed) || typeof parsed["scriptMarkdown"] !== "string") {
       throw new Error("落盘的草稿不是预期的 JSON 对象");
     }
-    expect(parsed.scriptMarkdown).toBe(SCRIPT);
+    expect(parsed["scriptMarkdown"]).toBe(SCRIPT);
 
     // 切回 → 重挂载，剧本应恢复而非清空
     const second = renderHook(() => useWorkshopPipeline());

@@ -138,7 +138,7 @@ export function wideReasonFor(rel) {
  * 核心解析：改动清单 + 测试清单 +（注入的）读文件函数 → 该跑哪些测试。
  * 不碰 git、不碰真实磁盘，便于用例喂夹具。
  *
- * @param {{changedPaths: string[], testFiles: string[], sourceFiles: string[], readText: (rel: string) => string | null, knownFailed?: string[], graph?: {importedBy: Map<string, Set<string>>, codeTexts: Map<string, string>, declaredBy: Map<string, Set<string>>}, tracked?: string[] | null, launcherClosure?: Set<string> | null}} input
+ * @param {{changedPaths: string[], testFiles: string[], sourceFiles: string[], readText: (rel: string) => string | null, knownFailed?: string[] | undefined, graph?: {importedBy: Map<string, Set<string>>, codeTexts: Map<string, string>, declaredBy: Map<string, Set<string>>}, tracked?: string[] | null, launcherClosure?: Set<string> | null}} input
  *   `tracked` 是当前树/索引里的全部路径（`git ls-files`）。给了它才对**已消失的旧路径**
  *   （改名旧侧、删除）做「旧路径片」匹配；不给则只认整串字面量（用例夹具的默认口径）。
  *   `launcherClosure` 是编排器（`dev-launcher.mjs`）的相对 import 闭包成员（相对仓库根）；
@@ -203,7 +203,7 @@ export function resolveAffectedTests({
       reasons: note ? { note } : reasons,
     };
     if (pickedFixed.skipped.length > 0) {
-      out.reasons.faceSkipped = pickedFixed.skipped.map((s) => s.test).join(" ");
+      out.reasons["faceSkipped"] = pickedFixed.skipped.map((s) => s.test).join(" ");
     }
     return out;
   };
@@ -260,8 +260,8 @@ export function resolveAffectedTests({
     // 门禁脚本按名字配它的回归测试。
     const script = /^scripts\/(?<stem>.+)\.(?:cjs|mjs|py)$/.exec(rel);
     if (script) {
-      add(`tests/${script.groups?.stem}.test.ts`, "脚本同名回归");
-      add(`tests/${script.groups?.stem}.test.tsx`, "脚本同名回归");
+      add(`tests/${script.groups?.["stem"]}.test.ts`, "脚本同名回归");
+      add(`tests/${script.groups?.["stem"]}.test.tsx`, "脚本同名回归");
     }
     // 判据 ⑤：编排器闭包成员 / 清单判据的消费源 → dist-artifact-hygiene（ISSUE #3812）。
     noteLauncherHygiene(rel, launcherClosure, add);
@@ -344,7 +344,7 @@ export function resolveAffectedTests({
 
   const out = withFixed(wideNote ? "all" : "subset", picked, wideNote || undefined);
   if (skipped.length > 0) {
-    out.reasons.skipped = skipped.join(" ");
+    out.reasons["skipped"] = skipped.join(" ");
   }
   return out;
 }
@@ -668,7 +668,7 @@ function main() {
      * 与给规则看的：规则那一侧不建模索引访问，按 §5.10 的 C 格留在原地。 */
     process.stderr.write(
       wideFallbackNote(
-        res.reasons.note ?? "见 --json",
+        res.reasons["note"] ?? "见 --json",
         res.tests.length - extra.length,
         extra.length,
       ),
@@ -688,18 +688,18 @@ function main() {
         "按「目录 + 文件名」分片读它的用例按「旧路径片引用」入选\n",
     );
   }
-  if (res.reasons.faceSkipped) {
-    const skipped = res.reasons.faceSkipped.split(" ").filter(Boolean);
+  if (res.reasons["faceSkipped"]) {
+    const skipped = res.reasons["faceSkipped"].split(" ").filter(Boolean);
     process.stderr.write(
       `[affected] 固定清单按**输入面**跳过 ${skipped.length} 条（${skipped.join(" ")}）` +
         "—— 名单与每条的面在 scripts/gates/fixed-gate-input-faces.mjs，" +
         "「改到被测工具却没跑」是不允许的形态，所以这里逐条点名而不是静默少跑\n",
     );
   }
-  if (res.reasons.skipped) {
+  if (res.reasons["skipped"]) {
     process.stderr.write(
-      `[affected] 跳过已知基线红 ${res.reasons.skipped.split(" ").length} 个` +
-        `（${res.reasons.skipped}）—— 清单在 scripts/gates/quality-gate-shared.mjs，` +
+      `[affected] 跳过已知基线红 ${res.reasons["skipped"].split(" ").length} 个` +
+        `（${res.reasons["skipped"]}）—— 清单在 scripts/gates/quality-gate-shared.mjs，` +
         "修好后立刻删，别让它长期静默\n",
     );
   }

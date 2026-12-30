@@ -9,6 +9,7 @@ import { extractJsonArray } from "~/lib/llm/parse";
 import type { LLMMessage } from "~/lib/llm/types";
 import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
 import { ANCHOR_LABELS, CONTINUITY_ANCHORS, normalizeAnchors, type ShotAnchors } from "./segments";
+import { AXIS_SIDES, SCREEN_DIRECTIONS, type AxisSide, type ScreenDirection } from "./shot-axis";
 
 import {
   CAMERA_MOVES,
@@ -46,27 +47,35 @@ export type StoryboardPromptOptions = {
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
   previousSummary?: string;
-  projectType?: string;
+  projectType?: string | undefined;
+  /** 定向重拆意见（上一版分镜的质量评审问题）：只修正涉及镜头，保留其余镜头一致性。 */
+  revisionNotes?: Array<string>;
   singleScene?: boolean;
-  styleName?: string;
+  styleName?: string | undefined;
   /** Skill 风格约束片段（promptTemplate 去掉 {subject} 占位）：进系统 / 用户提示词。 */
   stylePrompt?: string;
   targetDurationSec?: number;
   /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
-  tone?: string;
+  tone?: string | undefined;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
 export type StoryboardShotDraft = {
   anchors: ShotAnchors;
+  /** 机位在轴线哪一侧；模型未给出合法枚举时为 undefined。 */
+  axisSide: AxisSide | undefined;
   cameraMove: CameraMove;
   characterNames: Array<string>;
   description: string;
+  /** 英文画面描述（给模型用；中文 description 留给审阅）。 */
+  descriptionEn: string;
   dialogue: string;
   durationSec: number;
   negativeHints: Array<string>;
   promptHints: Required<ShotPromptHints>;
   sceneHeading: string;
+  /** 画面主体视线 / 运动方向；模型未给出合法枚举时为 undefined。 */
+  screenDirection: ScreenDirection | undefined;
   shotType: ShotType;
 };
 
@@ -86,25 +95,36 @@ function durationOf(value: unknown): number {
   return clamp(Math.round(parsed * 10) / 10, 0.5, 120);
 }
 
+function enumValueOf<T extends string>(value: unknown, allowed: ReadonlyArray<T>): T | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return allowed.find((item) => item === trimmed);
+}
+
 /** 把外来镜头对象收进统一草稿：景别 / 运镜走词表归一，缺省字段补稳定默认值。 */
 export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
-  const hints = isRecord(record.promptHints) ? record.promptHints : {};
+  const hints = isRecord(record["promptHints"]) ? record["promptHints"] : {};
   return {
-    anchors: normalizeAnchors(record.anchors),
-    sceneHeading: textOf(record.sceneHeading),
-    shotType: normalizeShotType(record.shotType),
-    cameraMove: normalizeCameraMove(record.cameraMove),
-    description: textOf(record.description),
-    characterNames: namesOf(record.characterNames),
-    dialogue: textOf(record.dialogue),
-    durationSec: durationOf(record.durationSec),
+    anchors: normalizeAnchors(record["anchors"]),
+    axisSide: enumValueOf(record["axisSide"], AXIS_SIDES),
+    sceneHeading: textOf(record["sceneHeading"]),
+    shotType: normalizeShotType(record["shotType"]),
+    cameraMove: normalizeCameraMove(record["cameraMove"]),
+    screenDirection: enumValueOf(record["screenDirection"], SCREEN_DIRECTIONS),
+    description: textOf(record["description"]),
+    descriptionEn: textOf(record["descriptionEn"]),
+    characterNames: namesOf(record["characterNames"]),
+    dialogue: textOf(record["dialogue"]),
+    durationSec: durationOf(record["durationSec"]),
     promptHints: {
-      light: textOf(hints.light),
-      exposure: textOf(hints.exposure),
-      texture: textOf(hints.texture),
+      light: textOf(hints["light"]),
+      exposure: textOf(hints["exposure"]),
+      texture: textOf(hints["texture"]),
     },
-    negativeHints: namesOf(record.negativeHints),
+    negativeHints: namesOf(record["negativeHints"]),
   };
 }
 
@@ -115,7 +135,10 @@ export const storyboardShotSchema = z
     sceneHeading: z.string().nullish(),
     shotType: z.string().nullish(),
     cameraMove: z.string().nullish(),
+    screenDirection: z.string().nullish(),
+    axisSide: z.string().nullish(),
     description: z.string().nullish(),
+    descriptionEn: z.string().nullish(),
     characterNames: z.array(z.unknown()).nullish(),
     dialogue: z.string().nullish(),
     durationSec: z.union([z.number(), z.string()]).nullish(),
@@ -184,10 +207,12 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
   const lines = [
     "你是分镜师。把用户给出的剧本或场景拆解为按顺序排列的分镜镜头序列。",
     "只输出严格 JSON 数组，不要任何额外文字或代码围栏。每个元素必须包含：",
-    `{ "sceneHeading": "所属场景标题", "anchors": ${anchorExample}, "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "description": "画面描述（具象，含主体动作与位置）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
+    `{ "sceneHeading": "所属场景标题", "anchors": ${anchorExample}, "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "screenDirection": "画面视线/运动方向，取值之一：${SCREEN_DIRECTIONS.join(" / ")}", "axisSide": "机位在轴线哪一侧，取值之一：${AXIS_SIDES.join(" / ")}", "description": "画面描述（中文，具象，含主体动作与位置）", "descriptionEn": "英文画面描述（英文短语/短句：主体、动作、构图、光线、质感；不含画幅/声音/参考/避免/台词）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
     `每镜按十段结构组织画面信息，顺序固定：${STORYBOARD_SECTION_LABELS.join(" / ")}。`,
+    `- 每镜必须填 screenDirection（${SCREEN_DIRECTIONS.join(" 或 ")}：主体视线 / 运动方向）与 axisSide（${AXIS_SIDES.join(" 或 ")}：机位在轴线哪一侧）；同一场景相邻镜 axisSide 必须保持一致，screenDirection 除有明确叙事动机外不得反转；两项不得留空。`,
     "- 画幅由成片层统一；参考写 @角色（只取外貌/服装）与 @场景（只取空间）；主体位置写明谁在画面哪一格、占多大；空间写前景/中景/背景与留白；动作写怎么动、多快、镜头怎么运动；光线/曝光/质感分别落到 promptHints；声音写环境音与对白；避免列 negativeHints。",
     "- 台词必须保留在 dialogue，不要塞进 description；出场角色名必须取自给定名单。",
+    "- description 用中文给审阅；descriptionEn 用英文给模型：写成英文短语或短句，覆盖主体、动作、构图、光线与质感；不要写画幅、声音、参考、避免、台词，也不要写中文。",
     `- anchors 五锚（${CONTINUITY_ANCHORS.join(" / ")}）：同一场景内相邻镜逐字沿用上一镜的五项取值，场景切换时才给新值；每个键都写非空字符串。`,
     `- ${durationRule}`,
     `- ${sceneRule}`,
@@ -197,7 +222,7 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
           `- Skill 风格约束：${options.stylePrompt.trim()}；镜头语言、画面描述与 promptHints 必须体现该约束。`,
         ]
       : []),
-    "- 全程使用中文。",
+    "- 除 descriptionEn 用英文外，其余字段全程使用中文。",
   ];
   if (options.projectType === "animation") {
     lines.push("", animeStoryboardGuidance());
@@ -264,6 +289,12 @@ export function buildStoryboardScriptMessages(
     options.stylePrompt !== undefined && options.stylePrompt.trim() !== ""
       ? `Skill 风格约束：${options.stylePrompt.trim()}`
       : "",
+    ...(options.revisionNotes !== undefined && options.revisionNotes.length > 0
+      ? [
+          "上一版分镜存在以下质量问题，请做定向重拆修正；未涉及镜头的场景锚点、角色与时间连续性保持一致：",
+          ...options.revisionNotes.map((note) => `- ${note}`),
+        ]
+      : []),
     "",
     options.partLabel ? "本批剧本:" : "剧本全文:",
     script,

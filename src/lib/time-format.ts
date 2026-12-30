@@ -24,9 +24,9 @@ const MINUTE = 60_000;
 /** 相对时间档位的调用处差异。 */
 export type RelativeTimeOptions = {
   /** 超过该天数返回 `null`，由调用方退化成绝对日期（此前只有一处这么做）。 */
-  maxDays?: number;
+  maxDays?: number | undefined;
   /** 每档文案后缀，如 `"修改"`（`"3 分钟前"` → `"3 分钟前修改"`）。 */
-  suffix?: string;
+  suffix?: string | undefined;
 };
 
 /**

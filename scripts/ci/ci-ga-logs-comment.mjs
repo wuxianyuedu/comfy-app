@@ -41,13 +41,15 @@ export function relayIdentitySha(sha) {
 /**
  * 「本跑有没有身份」那一行读数（ISSUE #6124）。**只念、不改三态**。
  *
- * @param {{sha:string, runId:string, scope:string}} c 身份读数
+ * @param {{sha:string, runId:string, scope:string, headSha?:string|undefined}} c 身份读数
  * @returns {string} 一行读数（有身份时念短 sha，没有时明说「认不出」）
  */
 export function relayIdentityReadout(c) {
   const sha = relayIdentitySha(c.sha);
+  const headSha = relayIdentitySha(c.headSha);
   if (sha !== "") {
-    return `[ga-logs-relay] 本跑身份：run ${c.runId} · sha ${sha.slice(0, 8)}（marker 里的 \`sha=\` 就是它）`;
+    const head = headSha === "" ? "" : ` · head_sha ${headSha.slice(0, 8)}`;
+    return `[ga-logs-relay] 本跑身份：run ${c.runId} · merge_sha ${sha.slice(0, 8)}${head}（marker \`sha=\`=merge/预合并侧 sha，\`head_sha=\`=源分支头；两者来源不同）`;
   }
   return (
     "[ga-logs-relay] 本跑没有身份：marker 的 `sha=` 是空串 ⇒ 本地读者不会把这条 relay " +
@@ -61,7 +63,7 @@ export function relayIdentityReadout(c) {
  * `headSha` 是**源分支头**（自动档 `client_payload.cnb_commit`，可缺席）：marker 的
  * `sha=` 恒绑预合并 sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 ——
  * 两个 sha 都写上，本地按任一命中即可认领（缺席时整个字段不写，旧 marker 逐字不变）。
- * @param {{pr:string, runId:string, sha:string, headSha?:string, jobs:number, bytes:number, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, jobs:number, bytes:number, scope?:string|undefined}} c
  * @returns {string} 一行 HTML 注释 marker
  */
 export function relayMarkerLine(c) {
@@ -180,8 +182,8 @@ export function relayFailedJobsInLog(logText = "") {
   const names = [];
   for (const line of logText.split(/\r?\n/u)) {
     const m = RELAY_JOB_HEADER.exec(line);
-    const conclusion = m?.groups?.conclusion;
-    const name = m?.groups?.name;
+    const conclusion = m?.groups?.["conclusion"];
+    const name = m?.groups?.["name"];
     if (
       conclusion !== undefined &&
       name !== undefined &&
@@ -222,11 +224,14 @@ function redSection(redJobs, digest, hasLog) {
 /**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string|undefined, logText?:string|undefined, jobResults?:string|undefined, onDemand?:boolean|undefined}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const headShort = relayIdentitySha(c.headSha).slice(0, 8);
+  const shaLabel =
+    headShort === "" ? `merge_sha ${short}` : `merge_sha ${short} · head_sha ${headShort}`;
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
@@ -237,9 +242,9 @@ export function renderRelayDescriptionBlock(c) {
     title,
     "",
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
-    `run ${c.runId} · sha ${short} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
+    `run ${c.runId} · ${shaLabel} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
-    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整拉取（落盘）：\`pnpm ship --gh-logs pr:${c.pr}\` · 附件：${assetLink(c.fileName, c.assetPath)}`,
     "",
     RELAY_DESCRIPTION_END,
   ].join("\n");
@@ -277,25 +282,28 @@ export function mergeRelayDescription(previous, block) {
  * 失败点清单）+ 一行取回出口，附件链给要看全量的人。解释性长文（判决/送达）不占篇幅。
  * 摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string|undefined, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string|undefined, onDemand?:boolean|undefined, scope?:string|undefined, logText?:string|undefined}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const headShort = relayIdentitySha(c.headSha).slice(0, 8);
+  const shaLabel =
+    headShort === "" ? `merge_sha ${short}` : `merge_sha ${short} · head_sha ${headShort}`;
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
   const redJobs = green ? "" : relayFailedJobsLine(relayFailedJobsInLog(c.logText));
   const headline =
     scope === RELAY_SCOPE.ALL
-      ? `GA 日志（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个 job`
-      : `GA 判红（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个失败 job`;
+      ? `GA 日志（run ${c.runId} · ${shaLabel}）：${String(c.jobs)} 个 job`
+      : `GA 判红（run ${c.runId} · ${shaLabel}）：${String(c.jobs)} 个失败 job`;
   return [
     relayMarkerLine(c),
     headline,
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
-    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：[${c.fileName}](/-/files/${c.assetPath})`,
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整拉取（落盘）：\`pnpm ship --gh-logs pr:${c.pr}\` · 附件：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");
 }
 
@@ -316,27 +324,27 @@ export function parseRelayComment(body) {
   /** @type {Record<string, string | undefined>} */
   const kv = {};
   for (const m of text.matchAll(/(?<key>[a-z_]+)=(?<val>[^\s>]+)/gu)) {
-    const key = m.groups?.key ?? "";
+    const key = m.groups?.["key"] ?? "";
     if (key !== "") {
-      kv[key] = m.groups?.val ?? "";
+      kv[key] = m.groups?.["val"] ?? "";
     }
   }
   const link = /\]\((?<url>[^)]*\/-\/files\/[^)]+)\)/u.exec(text);
   if (!link) {
     return null;
   }
-  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.url ?? "");
+  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.["url"] ?? "");
   if (!hit) {
     return null;
   }
   return {
-    assetPath: hit.groups?.tail ?? "",
-    bytes: Number(kv.bytes ?? 0),
-    headSha: kv.head_sha ?? "",
-    jobs: Number(kv.jobs ?? 0),
-    pr: kv.pr ?? "",
-    run: kv.run ?? "",
-    scope: kv.scope === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
-    sha: kv.sha ?? "",
+    assetPath: hit.groups?.["tail"] ?? "",
+    bytes: Number(kv["bytes"] ?? 0),
+    headSha: kv["head_sha"] ?? "",
+    jobs: Number(kv["jobs"] ?? 0),
+    pr: kv["pr"] ?? "",
+    run: kv["run"] ?? "",
+    scope: kv["scope"] === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
+    sha: kv["sha"] ?? "",
   };
 }

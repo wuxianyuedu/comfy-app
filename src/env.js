@@ -9,7 +9,7 @@ import { z } from "zod";
 // 语义是「整段跳过」，而原来写成「先算路径、只在用结果时看旗标」—— 于是被打包后
 // 路径那一句自己就抛 `ERR_INVALID_ARG_TYPE`，两个显式设了这枚旗标的执行者
 // （`.cnb.yml` 的构建、`standalone-runtime-env.mjs` 的桌包运行期）一个都躲不掉。
-if (process.env.NEXT_RUNTIME !== "edge" && !process.env.SKIP_ENV_VALIDATION) {
+if (process.env["NEXT_RUNTIME"] !== "edge" && !process.env["SKIP_ENV_VALIDATION"]) {
   const { existsSync } = await import("node:fs");
   const { dirname, join } = await import("node:path");
   const { fileURLToPath } = await import("node:url");
@@ -57,7 +57,7 @@ export const env = createEnv({
    */
   server: {
     BETTER_AUTH_SECRET:
-      process.env.NODE_ENV === "production" ? z.string().min(32) : z.string().min(32).optional(),
+      process.env["NODE_ENV"] === "production" ? z.string().min(32) : z.string().min(32).optional(),
     BETTER_AUTH_URL: z.url().optional(),
     BETTER_AUTH_GITHUB_CLIENT_ID: z.string(),
     BETTER_AUTH_GITHUB_CLIENT_SECRET: z.string(),
@@ -100,26 +100,26 @@ export const env = createEnv({
    * 你不能把 `process.env` 当普通对象解构，所以要手动解构。
    */
   runtimeEnv: {
-    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
-    BETTER_AUTH_GITHUB_CLIENT_ID: process.env.BETTER_AUTH_GITHUB_CLIENT_ID,
-    BETTER_AUTH_GITHUB_CLIENT_SECRET: process.env.BETTER_AUTH_GITHUB_CLIENT_SECRET,
-    DATABASE_URL: process.env.DATABASE_URL,
-    COMFYAPP_ACTIVITY_SOURCE: process.env.COMFYAPP_ACTIVITY_SOURCE,
-    COMFYAPP_PERF_COLLECT: process.env.COMFYAPP_PERF_COLLECT,
-    NEXT_PUBLIC_PERF_COLLECT: process.env.NEXT_PUBLIC_PERF_COLLECT,
+    BETTER_AUTH_SECRET: process.env["BETTER_AUTH_SECRET"],
+    BETTER_AUTH_URL: process.env["BETTER_AUTH_URL"],
+    BETTER_AUTH_GITHUB_CLIENT_ID: process.env["BETTER_AUTH_GITHUB_CLIENT_ID"],
+    BETTER_AUTH_GITHUB_CLIENT_SECRET: process.env["BETTER_AUTH_GITHUB_CLIENT_SECRET"],
+    DATABASE_URL: process.env["DATABASE_URL"],
+    COMFYAPP_ACTIVITY_SOURCE: process.env["COMFYAPP_ACTIVITY_SOURCE"],
+    COMFYAPP_PERF_COLLECT: process.env["COMFYAPP_PERF_COLLECT"],
+    NEXT_PUBLIC_PERF_COLLECT: process.env["NEXT_PUBLIC_PERF_COLLECT"],
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
-      process.env.NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES,
-    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
-    NODE_ENV: process.env.NODE_ENV,
-    LOG_LEVEL: process.env.LOG_LEVEL,
-    SENTRY_DSN: process.env.SENTRY_DSN,
+      process.env["NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES"],
+    NEXT_PUBLIC_SENTRY_DSN: process.env["NEXT_PUBLIC_SENTRY_DSN"],
+    NODE_ENV: process.env["NODE_ENV"],
+    LOG_LEVEL: process.env["LOG_LEVEL"],
+    SENTRY_DSN: process.env["SENTRY_DSN"],
   },
   /**
    * 带 `SKIP_ENV_VALIDATION` 跑 `build` 或 `dev` 可跳过 env 校验。
    * Docker 构建时尤其有用。
    */
-  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+  skipValidation: !!process.env["SKIP_ENV_VALIDATION"],
   /**
    * 让空字符串被当成 undefined。`SOME_VAR: z.string()` 与
    * `SOME_VAR=''` 都会抛错。

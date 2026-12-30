@@ -40,7 +40,7 @@ export type DynamicWorkflowFormProps = {
   onChange: (next: Record<string, unknown>) => void;
   /** IO 编辑态：点行首类型圆点定位到画布上该 pin 所属节点（传节点 ID）。
    *  仅 IO 预览面板接线；画布节点 / CreatePanel / 库侧面板不传，圆点保持纯色标。 */
-  onFocusNode?: (nodeId: string) => void;
+  onFocusNode?: ((nodeId: string) => void) | undefined;
   /** 设置后，每个输入行的标签变成可点击编辑（铅笔图标 →
    *  点击 → 内联 <input> → blur / Enter 提交）。新标签写进
    *  `workflowIO[key].label`，其中 `key` 是 ioKey —— 这是
@@ -51,20 +51,20 @@ export type DynamicWorkflowFormProps = {
    *  回调收到 (fromKey, targetKey, position)：position 按指针在该行上/下半区给出，
    *  targetKey === null 表示「送到同组末尾」。消费方负责重排 displayOrder 并落盘 —— 这里只发意图。
    *  不传 = 行不可拖（只读场景如 CreatePanel、WorkflowLibrary、画布 workflow 节点）。 */
-  onReorder?: WorkflowIOReorderHandler;
+  onReorder?: WorkflowIOReorderHandler | undefined;
   /** 设置后，每个 widget 行在标签旁得到「必填 / 可选」切换按钮。
    *  点击它翻转 `workflowIO[ioKey].required`。仍为空的必填
    *  行会把输入渲染成红边框，逼作者面对 —— 这是
    *  IO 编辑模式下 `onLabelChange` 的对应物。 */
   onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onSeedModeChange?: (ioKey: string, mode: string) => void;
+  onSeedModeChange?: ((ioKey: string, mode: string) => void) | undefined;
   /** 上传失败时把可读原因交给调用方渲染（「正在启动 ComfyUI…」「启动超时…」）。
    *  上传位没有自己的错误区，只记 console 的话用户看不到失败原因，
    *  也拿不到「去设置页手动启动」这条出口（ISSUE #345）。 */
   onUploadError?: (message: string) => void;
   /** 上传被 ComfyUI 未就绪挡住、正在等待启动时回调一次，供调用方显示进行态。 */
   onUploadProgress?: (message: string) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  onVisibilityChange?: ((ioKey: string, visible: boolean) => void) | undefined;
   /** 参数名旁的只读徽标（如测试模型原生 IO 的必填 / 可选标记）。
    *  缺省不渲染：画布节点 / CreatePanel / 表单预览的观感一律不变。 */
   rowBadge?: (entry: EnrichedWidget) => ReactNode;
@@ -75,9 +75,13 @@ export type DynamicWorkflowFormProps = {
    *  ioKey 索引。在类 seed 的 int 行上渲染成可点击的章，让用户
    *  不离开节点就能选 固定 / 递增 / 递减 / 随机。
    *  模式值经 onSeedModeChange 上抛。 */
-  seedModes?: Record<string, string>;
+  seedModes?: Record<string, string> | undefined;
   /** IO 编辑预览置 true：隐藏行不过滤、置灰呈现（作者靠 👁 恢复显示）。 */
   showHiddenInMode?: boolean;
+  /** 每个参数行在行右侧常驻显示来源节点名（`entry.nodeTitle`）。缺省 false：
+   *  画布节点 / CreatePanel 等复用同一行组件、但看不到节点名更清爽的场景保持原样。
+   *  工作流库「IO 预览」与「编辑对外参数」的宿主卡片传 true（同名参数要靠它分辨来源）。 */
+  showNodeTitle?: boolean;
   /** 在输入下方渲染「此工作流输出」条。 */
   showOutputs?: boolean;
   /** 当前取值，按 ioKey 索引。 */
@@ -90,7 +94,7 @@ export type DynamicWorkflowFormProps = {
    *（分别填写 ⇄ 比例+清晰度 / 时长+画质+比例）限定在 localStorage 作用域，好让
    *  这个偏好扛过重新加载。省略则回落到按浏览器的
    *  全局 key。 */
-  workflowId?: string;
+  workflowId?: string | undefined;
 };
 /** ComfyUI 里渲染成可连接端口行而不是通用
  *  widget 行的类型，好让它们保持画布的单行 33h 布局（由

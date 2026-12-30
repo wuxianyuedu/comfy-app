@@ -1,3 +1,4 @@
+import { rootErrorMessage } from "~/lib/error-message";
 import type { Shot } from "~/lib/workshop/types";
 
 export type MediaBatchFilter = "missing" | "stale";
@@ -30,8 +31,8 @@ export function selectBatchShots(
   shots: Array<Shot>,
   options: {
     kind: MediaBatchKind;
-    only?: MediaBatchFilter;
-    shotIds?: Array<string>;
+    only?: MediaBatchFilter | undefined;
+    shotIds?: Array<string> | undefined;
   },
 ): SelectBatchShotsResult {
   if (options.shotIds === undefined) {
@@ -65,5 +66,5 @@ export function selectBatchShots(
 }
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return rootErrorMessage(error, "未知错误");
 }

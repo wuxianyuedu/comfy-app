@@ -166,8 +166,8 @@ export function estimateSerialRerunMs(firstPassMs) {
  * 一句话都没有，还是先去量一份」。买不起那一份时那句话里要带上**逐文件补跑**这条
  * 下一动作（见 `wallClockSkipReport`）。
  *
- * @param {{budget?: {deadline: number} | null, estimateMs: number, nowMs?: number,
- *   probeFiles?: number, probePerFileMs?: number}} 入参 —— 前三个是整块判点，
+ * @param {{budget?: {deadline: number} | null | undefined, estimateMs: number, nowMs?: number | undefined,
+ *   probeFiles?: number | undefined, probePerFileMs?: number | undefined}} 入参 —— 前三个是整块判点，
  *   后两个是「逐文件补跑」那一档（份数与上一份的实测单价）
  *   `probeFiles` = 逐文件补跑要跑的份数（0 / 不给 ⇒ 按原来的整块判点）；`probePerFileMs`
  *   = 上一份实测单价（0 = 还没有单价）。
@@ -227,7 +227,7 @@ export function budgetAllows({
  *   · 界已过（剩余 ≤ 0）⇒ 一份都不开，连「先去拿个单价」都不许；
  *   · 还没有单价可读（第一份）⇒ 只放**一份**过去 —— 它的产出就是后面那些的单价。
  *
- * @param {{budget?: {deadline: number} | null, perFileMs: number, pending: number, nowMs?: number}} args
+ * @param {{budget?: {deadline: number} | null | undefined, perFileMs: number, pending: number, nowMs?: number | undefined}} args
  * @returns {number} 还能跑的份数（0 = 剩下的退回既有那条「拿不到自己的读数 ⇒ 退 2 并点名」）
  */
 export function affordablePerFileCount({ budget, perFileMs, pending, nowMs = Date.now() }) {
@@ -412,8 +412,8 @@ export function resolveWallClockMs(raw) {
  * ⚠️ 它**不新增结论档**：拦下来就是「没判」（退 2），与 `budgetAllows` 那两档同一口径 ——
  * 没跑 ≠ 绿，也不等于红（§13.6.2）。
  *
- * @param {{budget?: {deadline: number, budgetMs: number} | null,
- *   files: number, perFileMs: number, nowMs?: number}} 入参
+ * @param {{budget?: {deadline: number, budgetMs: number} | null | undefined,
+ *   files: number, perFileMs: number, nowMs?: number | undefined}} 入参
  *   `files` = 这一遍要跑的份数；`perFileMs` = 单份的实测单价（≤0 / 不给 ⇒ 不拦）
  * @returns {{ok: boolean, remainingMs: number | null, estimateMs: number, note: string}}
  *   `estimateMs` = 这一遍的估时；`note` 是要打到 stderr 的正文（空串 = 不用说话）
@@ -455,8 +455,8 @@ export function gateFirstPassByWallClock({ budget, files, perFileMs, nowMs = Dat
  * 而它判的是一件事（还开不开下一遍），拆成两段读的人就得自己把读数拼回去。放到这里
  * 还顺带让它可单独钉住（纯函数，不读盘、不读时钟：`firstPassMs` 由调用点量好传进来）。
  *
- * @param {{budget?: {deadline: number, budgetMs: number} | null, firstPassMs: number,
- *   retryFiles: number, nowMs?: number}} 入参 —— 首遍墙钟、要复跑的份数、当下时刻
+ * @param {{budget?: {deadline: number, budgetMs: number} | null | undefined, firstPassMs: number,
+ *   retryFiles: number, nowMs?: number | undefined}} 入参 —— 首遍墙钟、要复跑的份数、当下时刻
  * @returns {{ok: boolean, via: "block" | "probe", probeCount?: number,
  *   remainingMs: number | null, estimateMs: number, note: string}} 判决与那句话
  *   （`via` 说的是「开的是哪一种」，与 `budgetAllows` 的同一格逐字同源）

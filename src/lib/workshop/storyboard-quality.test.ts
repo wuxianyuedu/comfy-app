@@ -9,9 +9,12 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
   previewSizeOf,
+  repairableStoryboardIssues,
   setShotApproved,
+  shotGenerationBlockers,
   shotSeedOf,
   storyboardDurationReadout,
+  summarizeStoryboardQuality,
 } from "./storyboard-quality";
 
 describe("characterIdsOf", () => {
@@ -101,7 +104,7 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.severity).toBe("warning");
   });
 
-  it("相邻镜景别同档/越轴时整表级点名，仍是 warning", () => {
+  it("相邻镜景别同档只 warn，越轴升为 blocking 并进入定向重拆清单", () => {
     const issues = checkStoryboardQuality({
       characterIds: ["c1"],
       shots: [
@@ -110,6 +113,7 @@ describe("checkStoryboardQuality", () => {
           characterIds: ["c1"],
           duration: 3,
           prompt: "a",
+          screenDirection: "toward-right",
           shotType: "medium",
         },
         {
@@ -117,6 +121,7 @@ describe("checkStoryboardQuality", () => {
           characterIds: ["c1"],
           duration: 3,
           prompt: "b",
+          screenDirection: "toward-left",
           shotType: "medium",
         },
       ],
@@ -124,17 +129,87 @@ describe("checkStoryboardQuality", () => {
     const text = issues.map((i) => i.message).join(" ");
     expect(text).toContain("景别同档");
     expect(text).toContain("越轴");
-    expect(issues.every((i) => i.index === 0)).toBe(true);
-    expect(issues.every((i) => i.severity === "warning")).toBe(true);
+    expect(issues.find((i) => i.kind === "shot-scale-flat")?.severity).toBe("warning");
+    expect(
+      issues.filter((i) => i.kind === "axis-violation").every((i) => i.severity === "blocking"),
+    ).toBe(true);
+    const repairable = repairableStoryboardIssues(issues);
+    expect(repairable.some((i) => i.kind === "axis-violation")).toBe(true);
+    expect(repairable.some((i) => i.kind === "shot-scale-flat")).toBe(true);
   });
 
-  it("总时长与目标差一个量级时给出同量级提示，但不阻断", () => {
+  it("总时长与目标差一个量级是 blocking 且可被定向重拆修正", () => {
     const issues = checkStoryboardQuality({
       characterIds: ["c1"],
       shots: [{ characterIds: ["c1"], duration: 300, prompt: "x" }],
       targetDurationSec: 7,
     });
-    expect(issues.find((i) => i.message.includes("不在同一量级"))?.severity).toBe("warning");
+    expect(issues.find((i) => i.message.includes("不在同一量级"))).toMatchObject({
+      kind: "duration-scale",
+      severity: "blocking",
+    });
+  });
+
+  it("重复 id / 重复镜号 / 悬空 sceneId 都是 blocking，且与角色引用同一把尺", () => {
+    const issues = checkStoryboardQuality({
+      characterIds: ["c1"],
+      sceneIds: ["sc1"],
+      shots: [
+        { characterIds: ["c1"], duration: 3, id: "s1", index: 1, sceneId: "sc1" },
+        { characterIds: ["ghost"], duration: 3, id: "s1", index: 1, sceneId: "ghost-scene" },
+      ],
+    });
+    const text = issues.map((i) => i.message).join(" ");
+    expect(text).toContain("镜头 id 重复：s1");
+    expect(text).toContain("镜号重复：1");
+    expect(text).toContain("不存在的角色 ghost");
+    expect(text).toContain("不存在的场景 ghost-scene");
+    expect(issues.filter((i) => i.severity === "blocking")).toHaveLength(4);
+  });
+
+  it("未提供场景清单时不新增悬空 sceneId 判据", () => {
+    expect(
+      checkStoryboardQuality({
+        characterIds: ["c1"],
+        shots: [{ characterIds: ["c1"], duration: 3, id: "s1", index: 1, sceneId: "unknown" }],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("summarizeStoryboardQuality / shotGenerationBlockers", () => {
+  it("按 severity 拆成 blocking / warnings 消息串", () => {
+    const summary = summarizeStoryboardQuality(
+      checkStoryboardQuality({
+        characterIds: [],
+        shots: [{ characterIds: ["ghost"], description: "同句", duration: 0, prompt: "同句" }],
+      }),
+    );
+    expect(summary.blocking.join(" ")).toContain("不存在的角色 ghost");
+    expect(summary.warnings.join(" ")).toContain("提示词与画面描述相同");
+  });
+
+  it("驳回、本镜 blocking 与整表级 blocking 都拒绝，其他镜的 blocking 不误伤", () => {
+    const shots = [
+      { characterIds: ["c1"], duration: 3, id: "s1", index: 1 },
+      { approved: false, characterIds: ["c1"], duration: 3, id: "s2", index: 2 },
+      { characterIds: ["ghost"], duration: 3, id: "s3", index: 3 },
+    ];
+    const issues = checkStoryboardQuality({ characterIds: ["c1"], shots });
+    expect(shotGenerationBlockers({ issues, shots, shotId: "s1" })).toEqual([]);
+    expect(shotGenerationBlockers({ issues, shots, shotId: "s2" }).join(" ")).toContain(
+      "已被人工驳回",
+    );
+    expect(shotGenerationBlockers({ issues, shots, shotId: "s3" }).join(" ")).toContain(
+      "不存在的角色 ghost",
+    );
+    const globalIssues = checkStoryboardQuality({
+      characterIds: ["c1"],
+      shots: [{ characterIds: ["c1"], duration: 0, id: "s1", index: 1 }],
+    });
+    expect(
+      shotGenerationBlockers({ issues: globalIssues, shots, shotId: "s1" }).join(" "),
+    ).toContain("时长之和为 0");
   });
 });
 

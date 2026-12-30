@@ -41,9 +41,9 @@ function narrowLogEntry(raw: unknown): TaskLogEntry | null {
   if (!isRecord(raw)) {
     return null;
   }
-  const t = raw.t;
-  const level = raw.level;
-  const msg = raw.msg;
+  const t = raw["t"];
+  const level = raw["level"];
+  const msg = raw["msg"];
   if (typeof t !== "number" || typeof msg !== "string") {
     return null;
   }
@@ -57,7 +57,7 @@ function narrowLogEntry(raw: unknown): TaskLogEntry | null {
     t,
     level: lv,
     msg,
-    ...(typeof raw.src === "string" && raw.src ? { src: raw.src } : {}),
+    ...(typeof raw["src"] === "string" && raw["src"] ? { src: raw["src"] } : {}),
   };
 }
 
@@ -67,10 +67,10 @@ function progressNodeOf(rawNode: unknown): TaskProgressNode | undefined {
   if (!isRecord(rawNode)) {
     return undefined;
   }
-  const id: unknown = rawNode.id;
-  const value: unknown = rawNode.value;
-  const max: unknown = rawNode.max;
-  const label: unknown = rawNode.label;
+  const id: unknown = rawNode["id"];
+  const value: unknown = rawNode["value"];
+  const max: unknown = rawNode["max"];
+  const label: unknown = rawNode["label"];
   if (typeof id !== "string" || typeof value !== "number" || typeof max !== "number") {
     return undefined;
   }
@@ -128,73 +128,84 @@ export function watchTask(taskId: string, h: TaskWatchHandlers): () => void {
     settled = true;
     es.close();
     note(ok ? "落定：成功，已关闭流" : `落定：失败，已关闭流（原因：${message ?? "未提供"}）`);
-    h.onSettled({ ok, message });
+    h.onSettled(message === undefined ? { ok } : { ok, message });
   };
+  const handleSucceededState = (msg: Record<string, unknown>) => {
+    /*  成功收口走这条：终态 state 帧带 DB 的产出清单（与 TaskImage 同源，
+     * 见 executor-finalize 的 `saved`）。inline 与 host 执行的任务到这里
+     * 完全同形——进程内 done 帧已随 ADR §14 D1 退役，不存在「另一种宿主
+     * 收不到成功」的那半边流量了。
+     * 已落定时整帧跳过：产出回调不许重发（同一终态可能被轮询发两次）。 */
+    if (settled) {
+      return;
+    }
+    const outputs = extractSavedOutputs(msg["images"]);
+    if (outputs.length === 0) {
+      note("收到 state 帧 status=SUCCEEDED 但无产出，按失败落定");
+      settle(false, "任务完成但没有产出文件");
+      return;
+    }
+    note("收到 state 帧 status=SUCCEEDED，按成功落定");
+    outputs.forEach((out) => h.onOutput?.(out));
+    settle(true);
+  };
+
+  const handleStateFrame = (msg: Record<string, unknown>) => {
+    const p: unknown = msg["progress"];
+    if (typeof p === "number" && Number.isFinite(p)) {
+      // 节点级信息（可选）：progress 消息里带的当前节点 id / 类别名 / 步数
+      h.onProgress?.(clampPct(p), progressNodeOf(msg["node"]));
+    }
+    // 数据库侧的实情轮询会把发射器漏掉的终态结论补发一次。
+    // 终态集合（含 NOT_FOUND）读 ~/lib/task-state 的共享判据：
+    // 服务端新增终态帧值时这里不会再漏 —— 漏掉的表现是帧被丢弃、
+    // 流关闭重连 404，用户看到误导性的「任务连接中断」。
+    const st: unknown = msg["status"];
+    if (isFailedTaskStreamStatus(st)) {
+      const err: unknown = msg["error"];
+      note(`收到 state 帧 status=${String(st)}，按失败落定`);
+      settle(false, typeof err === "string" && err.trim() ? err : `任务 ${String(st)}`);
+      return;
+    }
+    if (st === "SUCCEEDED") {
+      handleSucceededState(msg);
+      return;
+    }
+    /* 非终态（QUEUED/RUNNING）与无 status 的 state 帧只刷进度、
+     * 不落定；同一 status 只记一行诊断，防刷屏。 */
+    const stStr = typeof st === "string" ? st : "";
+    if (stStr !== lastStateStatus) {
+      lastStateStatus = stStr;
+      note(
+        stStr ? `收到 state 帧 status=${stStr}，非终态不落定` : "收到无 status 的 state 帧，跳过",
+      );
+    }
+  };
+
+  const handleMessage = (msg: Record<string, unknown>) => {
+    const type: unknown = msg["type"];
+    if (type === "state") {
+      handleStateFrame(msg);
+      return;
+    }
+    if (type === "log") {
+      const entry = narrowLogEntry(msg["entry"]);
+      if (entry) {
+        h.onLog?.(entry);
+      }
+    }
+    /*  这里过去还分两条分支收口 `done` / `error` 帧：那是 SSE 直接转发进程内
+     *  EventEmitter 的年代（P3 §5 ADR §13-3C 之前）。流路由现在只发 `log` 与
+     *  `state` 两种帧，终态一律由上面的 status 判回收口，两宿主同形。 */
+  };
+
   es.onmessage = (ev: MessageEvent<string>) => {
     try {
       const msg: unknown = JSON.parse(ev.data);
       if (!isRecord(msg)) {
         return;
       }
-      const type: unknown = msg.type;
-      if (type === "state") {
-        const p: unknown = msg.progress;
-        if (typeof p === "number" && Number.isFinite(p)) {
-          // 节点级信息（可选）：progress 消息里带的当前节点 id / 类别名 / 步数
-          h.onProgress?.(clampPct(p), progressNodeOf(msg.node));
-        }
-        // 数据库侧的实情轮询会把发射器漏掉的终态结论补发一次。
-        // 终态集合（含 NOT_FOUND）读 ~/lib/task-state 的共享判据（#4606）：
-        // 服务端新增终态帧值时这里不会再漏 —— 漏掉的表现是帧被丢弃、
-        // 流关闭重连 404，用户看到误导性的「任务连接中断」。
-        const st: unknown = msg.status;
-        if (isFailedTaskStreamStatus(st)) {
-          const err: unknown = msg.error;
-          note(`收到 state 帧 status=${String(st)}，按失败落定`);
-          settle(false, typeof err === "string" && err.trim() ? err : `任务 ${String(st)}`);
-        } else if (st === "SUCCEEDED") {
-          /*  成功收口走这条：终态 state 帧带 DB 的产出清单（与 TaskImage 同源，
-           * 见 executor-finalize 的 `saved`）。inline 与 host 执行的任务到这里
-           * 完全同形——进程内 done 帧已随 ADR §14 D1 退役，不存在「另一种宿主
-           * 收不到成功」的那半边流量了。
-           * 已落定时整帧跳过：产出回调不许重发（同一终态可能被轮询发两次）。 */
-          if (settled) {
-            return;
-          }
-          const outputs = extractSavedOutputs(msg.images);
-          if (outputs.length === 0) {
-            note("收到 state 帧 status=SUCCEEDED 但无产出，按失败落定");
-            settle(false, "任务完成但没有产出文件");
-            return;
-          }
-          note("收到 state 帧 status=SUCCEEDED，按成功落定");
-          outputs.forEach((out) => h.onOutput?.(out));
-          settle(true);
-        } else {
-          /* 非终态（QUEUED/RUNNING）与无 status 的 state 帧只刷进度、
-           * 不落定；同一 status 只记一行诊断，防刷屏。 */
-          const stStr = typeof st === "string" ? st : "";
-          if (stStr !== lastStateStatus) {
-            lastStateStatus = stStr;
-            note(
-              stStr
-                ? `收到 state 帧 status=${stStr}，非终态不落定`
-                : "收到无 status 的 state 帧，跳过",
-            );
-          }
-        }
-        return;
-      }
-      if (type === "log") {
-        const entry = narrowLogEntry(msg.entry);
-        if (entry) {
-          h.onLog?.(entry);
-        }
-        return;
-      }
-      /*  这里过去还分两条分支收口 `done` / `error` 帧：那是 SSE 直接转发进程内
-       *  EventEmitter 的年代（P3 §5 ADR §13-3C 之前）。流路由现在只发 `log` 与
-       *  `state` 两种帧，终态一律由上面的 status 判回收口，两宿主同形。 */
+      handleMessage(msg);
     } catch {
       /* catch-ignore: SSE 帧格式错误 —— 忽略这一条消息 */
     }

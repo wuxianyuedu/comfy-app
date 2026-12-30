@@ -11,6 +11,7 @@ import {
   buildShotRepromptMessages,
 } from "~/lib/llm/prompts";
 import type { ContentReviewContext } from "~/lib/llm/prompts";
+import { promptLintIssues, promptLintRulesOf } from "~/lib/production/prompt-lint";
 import {
   applyImageReview,
   applyReview,
@@ -79,7 +80,13 @@ export type ReviewContextTarget = {
   sceneHeading?: string;
 };
 
-function reviewScriptExcerpt(row: Production, target: ReviewContextTarget): string {
+/** 评审上下文 / 提示词改写只依赖这些项目字段，调用方可传轻量行对象。 */
+export type ReviewContextRow = Pick<
+  Production,
+  "title" | "type" | "tone" | "logline" | "scriptMarkdown" | "scenes"
+>;
+
+function reviewScriptExcerpt(row: ReviewContextRow, target: ReviewContextTarget): string {
   const heading = target.sceneHeading?.trim() ?? "";
   if (heading !== "") {
     return findScriptSceneByHeading(row.scriptMarkdown, heading)?.text ?? "";
@@ -97,7 +104,7 @@ function reviewScriptExcerpt(row: Production, target: ReviewContextTarget): stri
 }
 
 export function reviewContext(
-  row: Production,
+  row: ReviewContextRow,
   target: ReviewContextTarget = {},
 ): ContentReviewContext {
   return {
@@ -110,7 +117,7 @@ export function reviewContext(
 }
 
 /** 镜头记录所属场景标题：优先 sceneHeading，缺失时按 sceneId 反查 scenes。 */
-function shotSceneHeading(row: Production, rec: Record<string, unknown>): string {
+function shotSceneHeading(row: ReviewContextRow, rec: Record<string, unknown>): string {
   const direct = str(rec, "sceneHeading").trim();
   if (direct !== "") {
     return direct;
@@ -122,8 +129,8 @@ function shotSceneHeading(row: Production, rec: Record<string, unknown>): string
   const scenes = Array.isArray(row.scenes) ? row.scenes : [];
   for (const raw of scenes) {
     const scene = asRecord(raw);
-    if (scene?.id === sceneId && typeof scene.heading === "string") {
-      return scene.heading;
+    if (scene?.["id"] === sceneId && typeof scene["heading"] === "string") {
+      return scene["heading"];
     }
   }
   return "";
@@ -133,8 +140,8 @@ function shotSceneHeading(row: Production, rec: Record<string, unknown>): string
 export function shotReviewText(rec: Record<string, unknown>): string {
   // 镜号是数字：只在它是 number/string 基元时拼进模板，避免对 unknown 做隐式字符串化。
   const indexText =
-    typeof rec.index === "number" || typeof rec.index === "string"
-      ? `镜号 ${shotLabel(rec.index)}`
+    typeof rec["index"] === "number" || typeof rec["index"] === "string"
+      ? `镜号 ${shotLabel(rec["index"])}`
       : "";
   const parts = [
     indexText,
@@ -170,7 +177,7 @@ export function listForKind(row: Production, kind: ReviewKind): Array<unknown> {
 export function findRecord(list: Array<unknown>, id: string): Record<string, unknown> | null {
   for (const raw of list) {
     const rec = asRecord(raw);
-    if (rec?.id === id) {
+    if (rec?.["id"] === id) {
       return rec;
     }
   }
@@ -241,7 +248,12 @@ export async function reviewContent(
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
-  const gated = applyRubricThreshold(verdict, rubric);
+  /* 分镜叠加确定性提示词合规（与 MCP / 一致性共用同一把尺）。 */
+  // oxfmt-ignore
+  const lintIssues = kind === "shot" ? promptLintIssues([{ id: targetId, negativePrompt: str(rec, "negativePrompt"), prompt: str(rec, "prompt") }], promptLintRulesOf({ negativeExtra: row.negativeExtra, visualBible: row.visualBible })).map((issue) => issue.message) : [];
+  // oxfmt-ignore
+  const reviewed: ReviewVerdict = { ...verdict, issues: [...new Set([...verdict.issues, ...lintIssues])], pass: verdict.pass && lintIssues.length === 0 };
+  const gated = applyRubricThreshold(reviewed, rubric);
   /* 写回收进 per-project 内容写锁（相关记录）：锁内重读最新列表，把判定落到
    * 最新数据上——评审的模型调用（秒~分钟级）留在锁外，不占其它写者的路。 */
   await withProductionContentLock(projectId, async () => {
@@ -405,13 +417,36 @@ export async function reviewShotImage(
   return verdict;
 }
 
-/** 据镜头上已存的评审判定（或空意见）让模型产出一版改进提示词。 */
-export async function revisePrompt(row: Production, rec: Record<string, unknown>): Promise<string> {
-  const review = asRecord(rec.review);
-  const issues = Array.isArray(review?.issues)
-    ? review.issues.filter((x): x is string => typeof x === "string")
-    : [];
-  const suggestion = review && typeof review.suggestion === "string" ? review.suggestion : "";
+/** 从一条已存判定里提取可读缺陷与建议（缺字段 / 畸形值宽容回落为空）。 */
+function repromptFeedbackOf(raw: unknown): { issues: Array<string>; suggestion: string } {
+  const rec = asRecord(raw);
+  const issues: Array<string> = [];
+  if (Array.isArray(rec?.["issues"])) {
+    for (const item of rec["issues"]) {
+      if (typeof item !== "string") {
+        continue;
+      }
+      const issue = item.trim();
+      if (issue !== "") {
+        issues.push(issue);
+      }
+    }
+  }
+  const suggestion = rec && typeof rec["suggestion"] === "string" ? rec["suggestion"].trim() : "";
+  return { issues, suggestion };
+}
+
+/** 据镜头上已存的评审判定（视觉优先 + 文本兜底）让模型产出一版改进提示词。 */
+export async function revisePrompt(
+  row: ReviewContextRow,
+  rec: Record<string, unknown>,
+): Promise<string> {
+  const imageFeedback = repromptFeedbackOf(rec["imageReview"]);
+  const textFeedback = repromptFeedbackOf(rec["review"]);
+  const issues = [...new Set([...imageFeedback.issues, ...textFeedback.issues])];
+  const suggestion = [
+    ...new Set([imageFeedback.suggestion, textFeedback.suggestion].filter((item) => item !== "")),
+  ].join("；");
   const cfg = await getLLMConfig({ taskType: "review" });
   const { prompt } = await completeLLMStructured(
     cfg,

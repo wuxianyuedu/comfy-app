@@ -166,7 +166,7 @@ const ROOT = process.cwd();
 const ARGS = new Set(process.argv.slice(2));
 
 function resolveOxfmtEntry() {
-  const fromEnv = process.env.COMFYAPP_OXFMT_ENTRY;
+  const fromEnv = process.env["COMFYAPP_OXFMT_ENTRY"];
   if (fromEnv) {
     return fs.existsSync(fromEnv) ? fromEnv : null;
   }

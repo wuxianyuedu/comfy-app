@@ -118,7 +118,7 @@ function importsVitestHosts(raw) {
     if (!/from\s*["']vitest["']/.test(m[0])) {
       continue;
     }
-    const names = m[0].match(/\{(?<names>[^}]*)\}/)?.groups?.names ?? "";
+    const names = m[0].match(/\{(?<names>[^}]*)\}/)?.groups?.["names"] ?? "";
     for (const host of HOSTS) {
       if (new RegExp(`(?<![\\w$])${host}\\s*(?:,|$)`).test(names)) {
         return true;

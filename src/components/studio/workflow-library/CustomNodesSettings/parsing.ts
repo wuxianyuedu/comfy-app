@@ -22,28 +22,17 @@ export function pathKey(path: string): string {
   return normalized.toLowerCase();
 }
 
-export function deriveRowState(sub: DiscoveredSubpkg, saved: SummaryPkg | undefined): RowState {
-  if (!sub.exists || sub.status === "missing") {
-    return { kind: "missing" };
-  }
+function deriveErrorState(saved: SummaryPkg): RowState {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  if (sub.status === "empty" && (sub.packageFileCount ?? 0) === 0) {
-    return { kind: "empty" };
-  }
-  if (!saved) {
-    return { kind: "unimported" };
-  }
-  if (saved.status === "error") {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const firstErr = (saved.errors ?? [])[0];
-    const reason =
-      isPlainRecord(firstErr) && typeof firstErr.error === "string" ? firstErr.error : "解析出错";
-    return { kind: "error", reason };
-  }
-  if (saved.status === "missing") {
-    return { kind: "missing" };
-  }
-  const savedHash = saved.contentHash ?? "";
+  const firstErr = (saved.errors ?? [])[0];
+  const reason =
+    isPlainRecord(firstErr) && typeof firstErr["error"] === "string"
+      ? firstErr["error"]
+      : "解析出错";
+  return { kind: "error", reason };
+}
+
+function deriveHashedState(sub: DiscoveredSubpkg, saved: SummaryPkg, savedHash: string): RowState {
   if (!savedHash || !sub.contentHash) {
     // 两边都没有哈希信息 —— 仅当已保存侧 status==='ok' 时才当作已加载
     if (saved.status === "ok") {
@@ -60,6 +49,25 @@ export function deriveRowState(sub: DiscoveredSubpkg, saved: SummaryPkg | undefi
     savedNodeCount: saved.nodeCount,
     diskHash: sub.contentHash,
   };
+}
+
+export function deriveRowState(sub: DiscoveredSubpkg, saved: SummaryPkg | undefined): RowState {
+  if (!sub.exists || sub.status === "missing") {
+    return { kind: "missing" };
+  }
+  if (sub.status === "empty" && (sub.packageFileCount ?? 0) === 0) {
+    return { kind: "empty" };
+  }
+  if (!saved) {
+    return { kind: "unimported" };
+  }
+  if (saved.status === "error") {
+    return deriveErrorState(saved);
+  }
+  if (saved.status === "missing") {
+    return { kind: "missing" };
+  }
+  return deriveHashedState(sub, saved, saved.contentHash ?? "");
 }
 
 export function splitPaths(text: string): Array<string> {

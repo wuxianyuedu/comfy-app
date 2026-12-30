@@ -148,10 +148,10 @@ export function syncNextCache(root, env, fingerprint = configFingerprint(root)) 
     return reason;
   };
 
-  if (env.FORCE_CLEAN === "1") {
+  if (env["FORCE_CLEAN"] === "1") {
     return { cleaned: fs.existsSync(nextDir), reason: wipe("FORCE_CLEAN=1") };
   }
-  if (env.SKIP_CLEAN === "1") {
+  if (env["SKIP_CLEAN"] === "1") {
     return { cleaned: false, reason: "SKIP_CLEAN=1" };
   }
   if (!fs.existsSync(nextDir)) {

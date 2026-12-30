@@ -186,7 +186,7 @@ export function anchorRunnerShapes(text) {
         break; // 出了这一块
       }
       if (body.trim() === "runner:") {
-        out.set(m.groups?.anchor ?? "", readRunnerBlock(lines, k, 2));
+        out.set(m.groups?.["anchor"] ?? "", readRunnerBlock(lines, k, 2));
         return;
       }
     }
@@ -278,9 +278,9 @@ export function pipelineRunnerShapes(text) {
     } else if (runnerAt) {
       shape = readRunnerBlock(lines, runnerAt.at, 6);
       declaredBy = "自身声明";
-    } else if (merge && anchors.has(merge.groups?.anchor ?? "")) {
-      shape = anchors.get(merge.groups?.anchor ?? "") ?? null;
-      declaredBy = `锚点 &${merge.groups?.anchor}`;
+    } else if (merge && anchors.has(merge.groups?.["anchor"] ?? "")) {
+      shape = anchors.get(merge.groups?.["anchor"] ?? "") ?? null;
+      declaredBy = `锚点 &${merge.groups?.["anchor"]}`;
     }
     out.push({
       event: event ?? "(无事件段)",

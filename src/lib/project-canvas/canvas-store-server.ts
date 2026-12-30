@@ -4,6 +4,7 @@
  * `canvas-store-internal`。 */
 
 import { fireAndForget } from "~/lib/async/async-action";
+import { isPlainRecord, isRecord, isUnknownArray } from "~/lib/is-record";
 import type { PersistedEdge, PersistedNode } from "~/lib/project-canvas/canvas-persistence-types";
 import {
   clearSyncFailure,
@@ -175,19 +176,54 @@ export function upsertProject(p: CanvasProject): void {
   persistProjectToServer(next);
 }
 
-export function deleteProject(id: string): void {
+export function deleteProjectLocal(id: string): CanvasProject | null {
   const before = readIndex();
-  /* 名字要在过滤**之前**取：拒收提示要落在用户认得出的那条画布上，
-   * 而删掉之后索引里已经没有这一条了。 */
   const removed = before.find((project) => project.id === id);
   writeIndex(before.filter((project) => project.id !== id));
   if (getActiveId() === id) {
     removeStorageItem(ACTIVE_KEY);
   }
   emitChanged("delete", id);
+  return removed ?? null;
+}
+
+export function deleteProject(id: string): void {
+  const removed = deleteProjectLocal(id);
   // 尽力在服务端也删掉。
   if (removed) {
     deleteProjectOnServer(removed);
+  }
+}
+
+/** 删除任何一行（含索引里没有、只在服务端的那一种），返回服务端是否删成功。 */
+export async function deleteProjectEverywhere(id: string, name?: string): Promise<boolean> {
+  const local = readIndex().find((project) => project.id === id);
+  const target: CanvasProject = local ?? {
+    id,
+    name: name ?? "",
+    updatedAt: Date.now(),
+    nodes: [],
+    edges: [],
+  };
+  if (local) {
+    deleteProjectLocal(id);
+  } else {
+    if (getActiveId() === id) {
+      removeStorageItem(ACTIVE_KEY);
+    }
+    emitChanged("delete", id);
+  }
+  if (typeof window === "undefined") {
+    return true;
+  }
+  try {
+    await vanillaApi.project.delete.mutate({ projectId: id });
+    clearSyncFailure(id);
+    return true;
+  } catch (error) {
+    /* catch-ignore: 删除失败登记到同步失败提示，由界面与日志出口统一展示 */
+    reportMirrorFailure("这份画布没能从服务端删掉", target, error);
+    return false;
   }
 }
 
@@ -201,6 +237,32 @@ export type ServerProjectRow = {
   updatedAt: string | Date;
 };
 
+/** 把服务端回包里的行收窄成 `ServerProjectRow`（丢弃形状不对的元素）。 */
+function parseServerProjectRows(value: unknown): Array<ServerProjectRow> {
+  if (!isUnknownArray(value)) {
+    return [];
+  }
+  const rows: Array<ServerProjectRow> = [];
+  for (const item of value) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const id = item["id"];
+    const name = item["name"];
+    const rawUpdatedAt = item["updatedAt"];
+    const updatedAt =
+      typeof rawUpdatedAt === "number"
+        ? new Date(rawUpdatedAt)
+        : typeof rawUpdatedAt === "string" || rawUpdatedAt instanceof Date
+          ? rawUpdatedAt
+          : null;
+    if (typeof id === "string" && typeof name === "string" && updatedAt !== null) {
+      rows.push({ ...item, id, name, updatedAt });
+    }
+  }
+  return rows;
+}
+
 /**
  * 读服务端的项目列表（按用户，`project.list`）。
  *
@@ -212,9 +274,26 @@ export type ServerProjectRow = {
  * 归一收在这里：服务端两路（tRPC 的 SuperJSON Date / REST 的 ISO 串）进来的是
  * 同一列的两个形状，调用方要的只是一个能比较的毫秒数。
  */
+export async function fetchServerProjectsPage(): Promise<{
+  hasMore: boolean;
+  rows: Array<ServerProjectRow>;
+  total: number;
+}> {
+  const result: unknown = await vanillaApi.project.list.query();
+  if (isUnknownArray(result)) {
+    const rows = parseServerProjectRows(result);
+    return { hasMore: false, rows, total: rows.length };
+  }
+  if (isPlainRecord(result)) {
+    const rows = parseServerProjectRows(result["items"]);
+    const total = typeof result["total"] === "number" ? result["total"] : rows.length;
+    return { hasMore: result["hasMore"] === true, rows, total };
+  }
+  return { hasMore: false, rows: [], total: 0 };
+}
+
 export async function fetchServerProjects(): Promise<Array<ServerProjectRow>> {
-  const rows = (await vanillaApi.project.list.query()) as Array<ServerProjectRow>;
-  return Array.isArray(rows) ? rows : [];
+  return (await fetchServerProjectsPage()).rows;
 }
 
 /** 把一行服务端记录归一成本地索引用的 `CanvasProject`。 */

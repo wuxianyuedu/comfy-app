@@ -21,7 +21,7 @@ export function useOutputWiring(params: {
   /* 本地 overlay 已经并入的生效 paramMap（useParamWiring 吐出的那份）——
    * 卡片列与连线要读的是同一份。 */
   effectiveParamMap: Record<string, unknown>;
-  onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
+  onPatchParamMap?: ((next: Record<string, unknown>) => void | Promise<void>) | undefined;
   outputCards: ReturnType<typeof deriveLibraryOutputCards>;
   workflowIO: WorkflowIOMap | null;
 }) {

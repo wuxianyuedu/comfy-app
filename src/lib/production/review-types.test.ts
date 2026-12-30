@@ -142,9 +142,9 @@ describe("applyReview", () => {
     const out = applyReview(entities, "b", verdict);
     expect(out[0]).toBe(entities[0]);
     expect(out[1]).not.toBe(entities[1]);
-    expect(asRecord(out[1])?.review).toEqual(verdict);
+    expect(asRecord(out[1])?.["review"]).toEqual(verdict);
     // 不改原入参（不可变）
-    expect(asRecord(entities[1])?.review).toBeUndefined();
+    expect(asRecord(entities[1])?.["review"]).toBeUndefined();
   });
 
   it("无命中 / 非记录项 → 原样返回入参引用（调用方据此判断无需落库）", () => {
@@ -169,25 +169,25 @@ describe("applyReview", () => {
     };
     const out = applyReview(applyReview([{ id: "a" }], "a", first), "a", second);
     const record = asRecord(out[0]);
-    expect(record?.review).toEqual(second);
+    expect(record?.["review"]).toEqual(second);
     // history 只存「本轮之前」的判定；曲线 = [...reviewHistory, review]（旧→新）
-    expect(record?.reviewHistory).toEqual([first]);
+    expect(record?.["reviewHistory"]).toEqual([first]);
   });
 
   it("轮次历史：旧判定无效（缺 pass）时不塞垃圾；历史超上限从头裁剪", () => {
     let entities: Array<unknown> = [{ id: "a", review: { nope: true } }];
     entities = applyReview(entities, "a", verdict);
-    expect(asRecord(entities[0])?.reviewHistory).toBeUndefined();
+    expect(asRecord(entities[0])?.["reviewHistory"]).toBeUndefined();
 
     let chain: Array<unknown> = [{ id: "a" }];
     for (let i = 0; i < 12; i++) {
       chain = applyReview(chain, "a", { ...verdict, scoredAt: `t${i}` });
     }
-    const historyRaw = asRecord(chain[0])?.reviewHistory;
+    const historyRaw = asRecord(chain[0])?.["reviewHistory"];
     const history = Array.isArray(historyRaw) ? historyRaw : [];
     expect(history).toHaveLength(9); // REVIEW_HISTORY_LIMIT
-    expect(asRecord(history[0])?.scoredAt).toBe("t2"); // 最早的 2 轮被裁掉
-    expect(asRecord(chain[0])?.review).toMatchObject({
+    expect(asRecord(history[0])?.["scoredAt"]).toBe("t2"); // 最早的 2 轮被裁掉
+    expect(asRecord(chain[0])?.["review"]).toMatchObject({
       scoredAt: "t11",
     });
   });
@@ -214,8 +214,8 @@ describe("applyImageReview / getRecordImageReview（P8-2 视觉评审写回）",
       verdict,
     );
     const record = asRecord(out[0]);
-    expect(record?.imageReview).toEqual(verdict);
-    expect(record?.review).toEqual({
+    expect(record?.["imageReview"]).toEqual(verdict);
+    expect(record?.["review"]).toEqual({
       pass: true,
       issues: [],
       suggestion: "",
@@ -386,10 +386,10 @@ describe("人工裁决 / 人评分（#2480）", () => {
     ];
     const out = applyHumanVerdict(entities, "a", verdict);
     const record = asRecord(out[0]);
-    expect(record?.humanVerdict).toEqual(verdict);
+    expect(record?.["humanVerdict"]).toEqual(verdict);
     // AI 的两套判定原样保留
-    expect(record?.review).toMatchObject({ pass: true });
-    expect(record?.imageReview).toMatchObject({ pass: true });
+    expect(record?.["review"]).toMatchObject({ pass: true });
+    expect(record?.["imageReview"]).toMatchObject({ pass: true });
     expect(applyHumanVerdict(entities, "missing", verdict)).toBe(entities);
   });
 
@@ -404,8 +404,8 @@ describe("人工裁决 / 人评分（#2480）", () => {
     const characters = [{ id: "c1", rev: 2, name: "阿宁" }];
     const out = applyHumanCharacterVerdict(characters, "c1", verdictWithMode);
     const record = asRecord(out[0]);
-    expect(record?.humanVerdict).toEqual(verdictWithMode);
-    expect(record?.rev).toBe(2);
+    expect(record?.["humanVerdict"]).toEqual(verdictWithMode);
+    expect(record?.["rev"]).toBe(2);
     expect(applyHumanCharacterVerdict(characters, "missing", verdictWithMode)).toBe(characters);
   });
 
@@ -426,8 +426,8 @@ describe("人工裁决 / 人评分（#2480）", () => {
 
   it("applyHumanRating：写 / 清（null）；无命中原样返回入参引用", () => {
     const entities = [{ id: "a" }];
-    expect(asRecord(applyHumanRating(entities, "a", 4)[0])?.humanRating).toBe(4);
-    expect(asRecord(applyHumanRating(entities, "a", null)[0])?.humanRating).toBeNull();
+    expect(asRecord(applyHumanRating(entities, "a", 4)[0])?.["humanRating"]).toBe(4);
+    expect(asRecord(applyHumanRating(entities, "a", null)[0])?.["humanRating"]).toBeNull();
     expect(applyHumanRating(entities, "missing", 4)).toBe(entities);
   });
 

@@ -23,7 +23,7 @@ describe("describeGlobalError", () => {
     expect(describeGlobalError(42)).toBe("42");
     // 循环引用 JSON.stringify 会抛错，应走 String() 兜底而不是抛出
     const circular: Record<string, unknown> = {};
-    circular.self = circular;
+    circular["self"] = circular;
     expect(() => describeGlobalError(circular)).not.toThrow();
     expect(describeGlobalError(circular)).toContain("[object Object]");
   });

@@ -8,7 +8,9 @@
  */
 
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { authedProcedure } from "~/server/api/trpc";
+import { definedPropsOf } from "~/server/lib/defined-props";
 import { parseAdaptersDocJson, remoteModelRepository } from "~/lib/core/repository";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
 import {
@@ -26,6 +28,83 @@ import {
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { adapterSchema, modeContractsInputSchema, workshopAdaptersMutex } from "./llm-schemas";
 
+type ModeContractInput = z.infer<typeof modeContractsInputSchema>["contracts"];
+
+function saveableModeContracts(contracts: ModeContractInput) {
+  return contracts.map((contract) => ({
+    inputs: contract.inputs,
+    mode: contract.mode,
+    ...(contract.category === undefined ? {} : { category: contract.category }),
+    ...(contract.customInputs === undefined ? {} : { customInputs: contract.customInputs }),
+    ...(contract.label === undefined ? {} : { label: contract.label }),
+    ...(contract.required === undefined ? {} : { required: contract.required }),
+    ...(contract.seedMode === undefined ? {} : { seedMode: contract.seedMode }),
+  }));
+}
+
+type AdapterTestDebugRow = {
+  body?: unknown;
+  endpoint?: string;
+  excerpt?: unknown;
+  status?: number | null;
+};
+
+function errorTextOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function classifyAdapterTestError(message: string, status: number | null): string {
+  if (status === 401 || status === 403 || /鉴权|unauthorized|forbidden|api key/i.test(message)) {
+    return "鉴权";
+  }
+  if (status === 404 || /未配置|endpoint|base url|ENOTFOUND|ECONN|连接|地址/i.test(message)) {
+    return "端点";
+  }
+  if (status === 400 || status === 422 || /请求体|字段|参数|invalid|required/i.test(message)) {
+    return "请求体";
+  }
+  if (/未找到图片|未找到.*产物|提取|outputField|b64/i.test(message)) {
+    return "产物提取";
+  }
+  if (status !== null && status >= 500) {
+    return "响应结构";
+  }
+  if (/json|解析|响应结构|unexpected/i.test(message)) {
+    return "响应结构";
+  }
+  return status === null ? "端点" : "响应结构";
+}
+
+function adapterTestOkOf(
+  kind: "image" | "video",
+  row: AdapterTestDebugRow | undefined,
+  fallbackResponse: unknown,
+  extracted: string | null,
+) {
+  return {
+    ok: true as const,
+    kind,
+    endpoint: row?.endpoint ?? null,
+    status: row?.status ?? null,
+    requestBody: row?.body ?? null,
+    response: row?.excerpt ?? fallbackResponse,
+    extracted,
+  };
+}
+
+function adapterTestErrorOf(error: unknown, row: AdapterTestDebugRow | undefined) {
+  const message = errorTextOf(error);
+  return {
+    ok: false as const,
+    error: message,
+    errorKind: classifyAdapterTestError(message, row?.status ?? null),
+    endpoint: row?.endpoint ?? null,
+    status: row?.status ?? null,
+    requestBody: row?.body ?? null,
+    response: row?.excerpt ?? null,
+  };
+}
+
 export const workshopProcedures = {
   /** 模式契约注册表：每种模式的统一输入。
    *
@@ -42,7 +121,7 @@ export const workshopProcedures = {
   modeContractsSave: authedProcedure.input(modeContractsInputSchema).mutation(async ({ input }) => {
     // 口 id 由 isModeContractInputId 做类型守卫（zod 随之把入参窄化成契约口），
     // saveModeContracts 内部再做一次契约归一化。
-    await saveModeContracts(input.contracts);
+    await saveModeContracts(saveableModeContracts(input.contracts));
     // 返回**保存后的生效注册表**（覆盖落盘 → 重读三层），界面据此刷新，
     // 不用再等一次查询往返。
     const { contracts } = await loadModeContractLayers();
@@ -55,7 +134,9 @@ export const workshopProcedures = {
   modeContractDefaultsSave: authedProcedure
     .input(modeContractsInputSchema)
     .mutation(async ({ input }) => {
-      const { contracts: configured } = await saveModeContractDefaults(input.contracts);
+      const { contracts: configured } = await saveModeContractDefaults(
+        saveableModeContracts(input.contracts),
+      );
       const { contracts } = await loadModeContractLayers();
       return { configured, contracts };
     }),
@@ -97,9 +178,23 @@ export const workshopProcedures = {
       }),
     )
     .mutation(async ({ input }) => {
-      const adapters = parseRemoteModeAdapters(
-        input.adapters.map((a) => ({ ...a, mode: a.mode.toUpperCase() })),
-      );
+      const normalized = input.adapters.map((a) => ({ ...a, mode: a.mode.toUpperCase() }));
+      const adapters = parseRemoteModeAdapters(normalized);
+      const requestedModes = new Set<string>();
+      for (const adapter of normalized) {
+        const mode = adapter.mode.trim();
+        if (mode) {
+          requestedModes.add(mode);
+        }
+      }
+      const savedModes = new Set(adapters.map((a) => a.mode));
+      const droppedModes = [...requestedModes].filter((mode) => !savedModes.has(mode));
+      if (droppedModes.length > 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `适配器保存失败：模式 ${droppedModes.join("、")} 缺少有效输入映射（每个模式至少保留一条）`,
+        });
+      }
       /* 读-改-写收进按模型名的互斥（ISSUE #3871）：与 modelSave 的 endpointPath
        * 合并同锁，互相不再覆盖。 */
       return workshopAdaptersMutex.run(input.name, async () => {
@@ -173,6 +268,27 @@ export const workshopProcedures = {
         const v = values[k]?.trim() ?? "";
         return v === "" ? undefined : v;
       };
+      const negative = s("negative");
+      const aspectRatio = s("aspect-ratio");
+      const megapixels = s("megapixels");
+      const resolution = s("resolution");
+      const multiple = n("multiple");
+      const image = s("image");
+      const seed = n("seed");
+      const imageRequest = {
+        model: input.model,
+        mode: input.mode,
+        prompt: input.prompt ?? s("prompt") ?? "test",
+        ...definedPropsOf({
+          negative,
+          aspectRatio,
+          megapixels,
+          resolution,
+          multiple,
+          image,
+          seed,
+        }),
+      };
       try {
         const row = isVideoMode(input.mode)
           ? await previewVideoSubmitViaApi({
@@ -184,18 +300,7 @@ export const workshopProcedures = {
               duration: n("duration"),
               seed: n("seed"),
             })
-          : await previewImageRequestViaApi({
-              model: input.model,
-              mode: input.mode,
-              prompt: input.prompt ?? s("prompt") ?? "test",
-              negative: s("negative"),
-              aspectRatio: s("aspect-ratio"),
-              megapixels: s("megapixels"),
-              resolution: s("resolution"),
-              multiple: n("multiple"),
-              image: s("image"),
-              seed: n("seed"),
-            });
+          : await previewImageRequestViaApi(imageRequest);
         return { ok: true as const, row };
       } catch (error) {
         return {
@@ -229,48 +334,41 @@ export const workshopProcedures = {
         const v = values[k]?.trim() ?? "";
         return v === "" ? undefined : v;
       };
-      const classify = (message: string, status: number | null): string => {
-        if (
-          status === 401 ||
-          status === 403 ||
-          /鉴权|unauthorized|forbidden|api key/i.test(message)
-        ) {
-          return "鉴权";
-        }
-        if (status === 404 || /未配置|endpoint|base url|ENOTFOUND|ECONN|连接|地址/i.test(message)) {
-          return "端点";
-        }
-        if (
-          status === 400 ||
-          status === 422 ||
-          /请求体|字段|参数|invalid|required/i.test(message)
-        ) {
-          return "请求体";
-        }
-        if (/未找到图片|未找到.*产物|提取|outputField|b64/i.test(message)) {
-          return "产物提取";
-        }
-        if (status !== null && status >= 500) {
-          return "响应结构";
-        }
-        if (/json|解析|响应结构|unexpected/i.test(message)) {
-          return "响应结构";
-        }
-        return status === null ? "端点" : "响应结构";
-      };
       const debugRows: Array<{
         body?: unknown;
         endpoint?: string;
         excerpt?: unknown;
         status?: number | null;
       }> = [];
+      const prompt = input.prompt ?? s("prompt") ?? "test";
+      const negative = s("negative");
+      const aspectRatio = s("aspect-ratio");
+      const megapixels = s("megapixels");
+      const resolution = s("resolution");
+      const multiple = n("multiple");
+      const image = s("image");
+      const seed = n("seed");
+      const imageRequest = {
+        model: input.model,
+        mode: input.mode,
+        prompt,
+        ...definedPropsOf({
+          negative,
+          aspectRatio,
+          megapixels,
+          resolution,
+          multiple,
+          image,
+          seed,
+        }),
+      };
       try {
         if (isVideoMode(input.mode)) {
           const res = await submitVideoViaApi(
             {
               model: input.model,
               mode: input.mode,
-              prompt: input.prompt ?? s("prompt") ?? "test",
+              prompt,
               negative: s("negative"),
               imageDataUrl: s("first-frame") ?? s("image"),
               duration: n("duration"),
@@ -278,54 +376,19 @@ export const workshopProcedures = {
             },
             { debug: (row) => debugRows.push(row) },
           );
-          const row = debugRows.at(-1);
-          return {
-            ok: true as const,
-            kind: "video" as const,
-            endpoint: row?.endpoint ?? null,
-            status: row?.status ?? null,
-            requestBody: row?.body ?? null,
-            response: row?.excerpt ?? res,
-            extracted: res.url ?? res.remoteTaskId ?? null,
-          };
+          return adapterTestOkOf(
+            "video",
+            debugRows.at(-1),
+            res,
+            res.url ?? res.remoteTaskId ?? null,
+          );
         }
-        const url = await generateImageViaApi(
-          {
-            model: input.model,
-            mode: input.mode,
-            prompt: input.prompt ?? s("prompt") ?? "test",
-            negative: s("negative"),
-            aspectRatio: s("aspect-ratio"),
-            megapixels: s("megapixels"),
-            resolution: s("resolution"),
-            multiple: n("multiple"),
-            image: s("image"),
-            seed: n("seed"),
-          },
-          { debug: (row) => debugRows.push(row) },
-        );
-        const row = debugRows.at(-1);
-        return {
-          ok: true as const,
-          kind: "image" as const,
-          endpoint: row?.endpoint ?? null,
-          status: row?.status ?? null,
-          requestBody: row?.body ?? null,
-          response: row?.excerpt ?? null,
-          extracted: url,
-        };
+        const url = await generateImageViaApi(imageRequest, {
+          debug: (row) => debugRows.push(row),
+        });
+        return adapterTestOkOf("image", debugRows.at(-1), null, url);
       } catch (error) {
-        const row = debugRows.at(-1);
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-          ok: false as const,
-          error: message,
-          errorKind: classify(message, row?.status ?? null),
-          endpoint: row?.endpoint ?? null,
-          status: row?.status ?? null,
-          requestBody: row?.body ?? null,
-          response: row?.excerpt ?? null,
-        };
+        return adapterTestErrorOf(error, debugRows.at(-1));
       }
     }),
 

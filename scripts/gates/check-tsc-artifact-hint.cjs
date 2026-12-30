@@ -69,7 +69,7 @@ function classifyTscErrors(text) {
   let total = 0;
   for (const m of String(text).matchAll(ERROR_LINE)) {
     total += 1;
-    const file = m.groups?.barePath ?? m.groups?.quotedPath ?? "";
+    const file = m.groups?.["barePath"] ?? m.groups?.["quotedPath"] ?? "";
     if (file) {
       files.push(file);
     }

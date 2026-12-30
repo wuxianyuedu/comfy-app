@@ -5,7 +5,6 @@
  * 在不同画风下的区别」，混入参考图会把变量从画风扩散到素材。新增一条预设
  * 就出现在下拉里，不散落到组件或逻辑（需求「方便扩展」）。
  */
-
 /** 一条可选预设：id 是稳定键，description 直接拼进提示词。 */
 export type StylePresetOption = {
   description: string;
@@ -13,7 +12,6 @@ export type StylePresetOption = {
   name: string;
   tags: ReadonlyArray<string>;
 };
-
 /** 动漫角色形象预设。 */
 export const ANIME_CHARACTER_PRESETS = [
   {
@@ -68,7 +66,6 @@ export const ANIME_CHARACTER_PRESETS = [
     tags: ["机器人", "可爱", "伙伴"],
   },
 ] as const satisfies ReadonlyArray<StylePresetOption>;
-
 /** 场景预设（配合角色构成同一份基础提示词）。 */
 export const SCENE_PRESETS = [
   {
@@ -134,8 +131,8 @@ export function findPreset(
 
 /** 把「用户输入 + 角色 + 场景」拼成基础提示词（不含画风）。 */
 export function composeBasePrompt(input: {
-  character?: string;
-  scene?: string;
+  character?: string | undefined;
+  scene?: string | undefined;
   userPrompt: string;
 }): string {
   return [input.userPrompt, input.character, input.scene]

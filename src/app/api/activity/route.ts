@@ -18,7 +18,7 @@ function readSource(meta: string | null): string | undefined {
   try {
     const parsed: unknown = JSON.parse(meta);
     const record = isPlainRecord(parsed) ? parsed : null;
-    const source = record?.source;
+    const source = record?.["source"];
     return typeof source === "string" && source.trim() !== "" ? source : undefined;
   } catch {
     return undefined;

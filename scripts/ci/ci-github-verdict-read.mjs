@@ -238,13 +238,13 @@ export function readDispatchState(readFile, root) {
     const raw = readFile(path.join(root, DISPATCH_STATE_DIR, DISPATCH_STATE_FILE), "utf8");
     /** @type {unknown} */
     const parsed = JSON.parse(raw);
-    if (!isRecord(parsed) || typeof parsed.dispatched !== "boolean") {
+    if (!isRecord(parsed) || typeof parsed["dispatched"] !== "boolean") {
       return null;
     }
     /** @type {{dispatched: boolean, reason: string, sha?: string}} */
-    const out = { dispatched: parsed.dispatched, reason: String(parsed.reason ?? "") };
-    if (typeof parsed.sha === "string" && /^[0-9a-f]{40}$/i.test(parsed.sha)) {
-      out.sha = parsed.sha;
+    const out = { dispatched: parsed["dispatched"], reason: String(parsed["reason"] ?? "") };
+    if (typeof parsed["sha"] === "string" && /^[0-9a-f]{40}$/i.test(parsed["sha"])) {
+      out.sha = parsed["sha"];
     }
     return out;
   } catch {
@@ -261,7 +261,7 @@ export function readDispatchState(readFile, root) {
  * @returns {boolean} true ⇒ 是本跑
  */
 export function matchesTargetSha(run, sha) {
-  const title = String((isRecord(run) ? run.display_title : undefined) ?? "");
+  const title = String((isRecord(run) ? run["display_title"] : undefined) ?? "");
   return title.includes(sha);
 }
 
@@ -283,7 +283,7 @@ export function renderTitleSamples(runs) {
     return "触发表里零条 run";
   }
   const titles = runs.slice(0, SAMPLE_TITLES_LIMIT).map((item) => {
-    const raw = String((isRecord(item) ? item.display_title : undefined) ?? "").trim();
+    const raw = String((isRecord(item) ? item["display_title"] : undefined) ?? "").trim();
     const text = raw === "" ? "(无标题)" : raw;
     return text.length > SAMPLE_TITLE_MAX_CHARS
       ? `${text.slice(0, SAMPLE_TITLE_MAX_CHARS)}…`
@@ -342,7 +342,7 @@ async function readMainPath(io, ctx) {
   const res = await requestJson(io, workflowRunsUrl(ctx.repo), "主路径（runs API）");
   if (res.ok) {
     const body = isRecord(res.body) ? res.body : undefined;
-    const all = Array.isArray(body?.workflow_runs) ? body.workflow_runs : [];
+    const all = Array.isArray(body?.["workflow_runs"]) ? body["workflow_runs"] : [];
     const runs = all.filter((r) => matchesTargetSha(r, ctx.headSha));
     /* 认不上时把**触发表原样**带出去（`items`，样本渲染与提前夭折判据都要它）：
      * 只念一句「没认出本跑」分不开「标题里没 sha」与「是别的 sha」两种形（#3142 的现场）。 */
@@ -362,7 +362,7 @@ async function readChecksPath(io, ctx) {
   const res = await requestJson(io, checkRunsUrl(ctx.repo, ctx.headSha), "兜底（checks API）");
   if (res.ok) {
     const body = isRecord(res.body) ? res.body : undefined;
-    return { runs: Array.isArray(body?.check_runs) ? body.check_runs : [], state: "data" };
+    return { runs: Array.isArray(body?.["check_runs"]) ? body["check_runs"] : [], state: "data" };
   }
   return failState(res);
 }

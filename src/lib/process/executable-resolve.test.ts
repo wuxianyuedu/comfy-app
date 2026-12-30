@@ -217,7 +217,7 @@ describe("resolveCommandInvocation：控制台起进程前的那一问", () => {
         `fs.appendFileSync(${JSON.stringify(marker)}, "EXECUTED\\n");\n`,
     );
     const r = resolveCommandInvocation("node", [script, "--some-real-flag"], {
-      env: { PATH: process.env.PATH ?? "" },
+      env: { PATH: process.env["PATH"] ?? "" },
       platform: process.platform,
     });
     /* 解析本身照旧成立，参数一个字节不改写。 */
@@ -749,9 +749,9 @@ describe("resolveCommandInvocation —— 解析结论的进程级缓存（ISSUE
   it("未命中结论短窗黏滞：窗口内不重扫，过期后重新解析（装上命令能自愈）", () => {
     vi.useFakeTimers();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "exec-cache-4201-"));
-    const savedPath = process.env.PATH;
+    const savedPath = process.env["PATH"];
     const name = "totally-fake-cmd-4201";
-    process.env.PATH = `${dir}${path.delimiter}${savedPath ?? ""}`;
+    process.env["PATH"] = `${dir}${path.delimiter}${savedPath ?? ""}`;
     try {
       /* 还没装：完整扫描后落「未命中」结论并黏滞。 */
       expect(resolveCommandInvocation(name, []).resolved).toBe(false);
@@ -765,7 +765,7 @@ describe("resolveCommandInvocation —— 解析结论的进程级缓存（ISSUE
        * 过期结论也黏滞死了（装上命令无法自愈）。 */
       expect(resolveCommandInvocation(name, []).resolved).toBe(true);
     } finally {
-      process.env.PATH = savedPath;
+      process.env["PATH"] = savedPath;
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

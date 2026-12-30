@@ -70,7 +70,7 @@ export function normalizeManifest(parsed) {
     }
     numbers.push(value);
   }
-  if (typeof record.sha256 !== "string" || record.sha256 === "") {
+  if (typeof record["sha256"] !== "string" || record["sha256"] === "") {
     return null;
   }
   const [chunkCount = 0, printedChunks = 0, gzipBytes = 0, rawBytes = 0] = numbers;
@@ -79,7 +79,7 @@ export function normalizeManifest(parsed) {
     printedChunks,
     gzipBytes,
     rawBytes,
-    sha256: record.sha256,
+    sha256: record["sha256"],
   };
 }
 

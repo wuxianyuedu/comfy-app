@@ -5,9 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-
 import { describe, expect, it } from "vitest";
-
 import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -41,9 +39,11 @@ function pythonEnvKeys(rel: string): { keys: Array<string>; name: string } {
       }
     }
     const body = src.slice(start + 1, i);
-    const keys = [...body.matchAll(/(?<key>[A-Z][A-Z0-9_]*)\s*:/g)].map((k) => k.groups?.key ?? "");
+    const keys = [...body.matchAll(/(?<key>[A-Z][A-Z0-9_]*)\s*:/g)].map(
+      (k) => k.groups?.["key"] ?? "",
+    );
     if (keys.some((k) => k.startsWith("PYTHON"))) {
-      found.push({ name: m.groups?.name ?? m.groups?.helper ?? "", keys });
+      found.push({ name: m.groups?.["name"] ?? m.groups?.["helper"] ?? "", keys });
     }
   }
   expect(
@@ -73,7 +73,7 @@ describe("Python 子进程必须被锁在 UTF-8（ISSUE #1164）", () => {
       readFileSync(path.join(ROOT, "src/lib/comfyui/executor-cli.ts"), "utf8"),
     );
     const decodes = [...src.matchAll(/\.setEncoding\(\s*"(?<encoding>[^"]+)"\s*\)/g)].map(
-      (m) => m.groups?.encoding ?? "",
+      (m) => m.groups?.["encoding"] ?? "",
     );
     expect(decodes.length).toBeGreaterThanOrEqual(2); // stdout + stderr
     /* oxlint 的 `unicorn/text-encoding-identifier-case` 把编码标识统一成规范短名

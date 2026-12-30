@@ -26,7 +26,7 @@ function extractLocationTime(marker: string, tailRaw: string): { location: strin
 
   const paren = /[(（](?<time>[^()（）]*)[)）]\s*$/.exec(tail);
   if (paren) {
-    const maybeTime = (paren.groups?.time ?? "").trim();
+    const maybeTime = (paren.groups?.["time"] ?? "").trim();
     const loc = tail
       .slice(0, paren.index)
       .trim()
@@ -36,7 +36,7 @@ function extractLocationTime(marker: string, tailRaw: string): { location: strin
     }
   }
   const t = TIME_WORDS_RE.exec(tail);
-  const time = t?.groups?.time;
+  const time = t?.groups?.["time"];
   if (t && time !== undefined) {
     const loc = (tail.slice(0, t.index) + tail.slice(t.index + time.length))
       .trim()
@@ -114,12 +114,12 @@ export function parseShotDrafts(
     }
     const am = ACTION_LINE_RE.exec(s);
     if (am) {
-      cur.items.push({ description: (am.groups?.action ?? "").trim(), dialogue: [] });
+      cur.items.push({ description: (am.groups?.["action"] ?? "").trim(), dialogue: [] });
       continue;
     }
     const dm = DIALOGUE_LINE_RE.exec(s);
     if (dm) {
-      const text = (dm.groups?.dialogText ?? "").trim();
+      const text = (dm.groups?.["dialogText"] ?? "").trim();
       if (!text) {
         continue;
       }

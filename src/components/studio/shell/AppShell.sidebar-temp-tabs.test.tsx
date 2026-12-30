@@ -102,7 +102,7 @@ function renderShell(
       <AppShell
         active={opts.active ?? "home"}
         activeProjectId="p1"
-        activeViewKey={opts.activeViewKey}
+        {...(opts.activeViewKey === undefined ? {} : { activeViewKey: opts.activeViewKey })}
         onCloseViewTab={handlers.onCloseViewTab}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -110,7 +110,7 @@ function renderShell(
         onSelect={vi.fn()}
         onSelectViewTab={handlers.onSelectViewTab}
         onShowAllProjects={vi.fn()}
-        openableViews={opts.openableViews}
+        {...(opts.openableViews === undefined ? {} : { openableViews: opts.openableViews })}
         projectNameOf={(id) => (id === "p1" ? "雾中来信" : null)}
         projects={[{ id: "p1", name: "雾中来信" }]}
         viewTabs={opts.tabs ?? []}
@@ -183,7 +183,7 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
       activeViewKey: tabKey("settings", null),
       tabs: tabsOf(["home", null], ["settings", null], ["workshop", "p1"]),
     });
-    expect(tempButton("设置").dataset.active).toBeDefined();
+    expect(tempButton("设置").dataset["active"]).toBeDefined();
 
     fireEvent.click(tempButton("设置"));
     expect(onSelectViewTab).toHaveBeenCalledWith(tabKey("settings", null));
@@ -237,9 +237,9 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
       activeViewKey: tabKey("settings", null),
       tabs: tabsOf(["home", null], ["settings", null]),
     });
-    expect(tempButton("预览页").dataset.active).toBeDefined();
+    expect(tempButton("预览页").dataset["active"]).toBeDefined();
     /* iframe 页签激活时，主应用整体被盖住 —— 视图页签即使是 activeViewKey 也不亮。 */
-    expect(tempButton("设置").dataset.active).toBeUndefined();
+    expect(tempButton("设置").dataset["active"]).toBeUndefined();
   });
 
   it("点其它 iframe 页签切换它，点它的关闭按钮关掉它（走 shell-tabs-store）", () => {

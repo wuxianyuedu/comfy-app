@@ -74,6 +74,135 @@ function detailHeaderDescription(asset: AssetDetail | null, detailError: string 
   return `${assetCategoryLabel(asset.category)} · ${assetScopeLabel(asset.scope)}`;
 }
 
+const AssetDetailSkeleton = () => (
+  /* 加载态与真实两列布局同形：不再一行居中文字冒充整个视图。 */
+  <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
+    <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
+      <Skeleton className="aspect-square w-full rounded-xl" />
+      <Skeleton className="h-4 w-3/5" />
+      <Skeleton className="h-3 w-2/5" />
+    </div>
+    <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <Skeleton className="h-4 w-40" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-4/6" />
+      </div>
+    </div>
+  </div>
+);
+
+const AssetDetailErrorState = ({
+  detailError,
+  onClose,
+  onRetry,
+}: {
+  detailError: string;
+  onClose: () => void;
+  onRetry?: (() => void) | undefined;
+}) => (
+  /* 读取失败 ≠ 停在「读取中…」：错误就地给「为什么 + 怎么重试」，
+     重试入口透传 `onRetry`（hook 侧 `detailQ.refetch`）。 */
+  <div className="flex flex-col items-start gap-3" data-testid="asset-detail-error">
+    <div>
+      <p className="text-ink-strong text-sm font-medium">读取资产详情失败</p>
+      <p className="text-ink-muted mt-1 text-sm">
+        资产仍在库里，只是这一份详情没能取回；可点「重试」再取一次。
+      </p>
+      <p className="text-ink-faint text-2xs mt-1">（{detailError}）</p>
+    </div>
+    <div className="flex items-center gap-2">
+      {onRetry !== undefined && (
+        <Button onClick={onRetry} size="sm" variant="outline">
+          重试
+        </Button>
+      )}
+      <Button onClick={onClose} size="sm" variant="ghost">
+        关闭
+      </Button>
+    </div>
+  </div>
+);
+
+function paramBadgeClass(hasParams: boolean, regenerateBlocked: boolean): string {
+  return hasParams && !regenerateBlocked
+    ? "bg-success/15 text-success-strong"
+    : "bg-warning-soft text-warning-strong";
+}
+
+function paramBadgeLabel(hasParams: boolean, regenerateBlocked: boolean): string {
+  if (!hasParams) {
+    return "● 缺生成参数";
+  }
+  return regenerateBlocked ? "● 参数完整 · 不可直接复现" : "● 参数完整 · 可复现";
+}
+
+const AssetDetailContent = ({
+  asset,
+  hasParams,
+  onRegenerate,
+  paramRows,
+  params,
+  regenerateBlocked,
+  regenerateError = null,
+  regenerateLoading = false,
+  regeneratePlan = null,
+  sprite,
+  retryRegenerate,
+}: {
+  asset: AssetDetail;
+  hasParams: boolean;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
+  paramRows: ReturnType<typeof deriveAssetParamRows>;
+  params: unknown;
+  regenerateBlocked: boolean;
+  regenerateError?: string | null;
+  regenerateLoading?: boolean;
+  regeneratePlan?: AssetRegeneratePlan | null;
+  retryRegenerate?: (() => void) | undefined;
+  sprite: ReturnType<typeof readSpriteSheetParams>;
+}) => (
+  <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
+    {/* ── 左列：方形预览 + 名称与归属 ── */}
+    <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
+      <div className="bg-panel-deep aspect-square w-full overflow-hidden rounded-xl">
+        <AssetPreviewMedia asset={asset} />
+      </div>
+      {/* 精灵图序列：特效资产就是一张精灵图，方形预览只看得到
+          整张网格，这里按特效那样播 / 逐帧；上面的预览保留，仍可点开看原图。 */}
+      {sprite !== null && asset.mediaType === "image" && (
+        <SpriteSequenceView name={asset.name} sprite={sprite} src={asset.localPath} />
+      )}
+      <p className="text-ink-strong text-sm font-semibold">{asset.name}</p>
+      <p className="text-ink-fainter text-xs">
+        {assetCategoryLabel(asset.category)}
+        {asset.subdir !== null && asset.subdir !== "" ? ` · ${asset.subdir}` : ""} ·{" "}
+        {assetScopeLabel(asset.scope)}
+      </p>
+      <span
+        className={cn(
+          "text-2xs w-fit rounded-full px-2 py-0.5 font-medium",
+          paramBadgeClass(hasParams, regenerateBlocked),
+        )}
+      >
+        {paramBadgeLabel(hasParams, regenerateBlocked)}
+      </span>
+    </div>
+    {/* ── 右列：完整生成参数 / 重生成 / 参考素材配方 ── */}
+    <AssetDetailParamsPanel
+      hasParams={hasParams}
+      onRegenerate={onRegenerate}
+      onRetryRegenerate={retryRegenerate}
+      paramRows={paramRows}
+      params={params}
+      regenerateError={regenerateError}
+      regenerateLoading={regenerateLoading}
+      regeneratePlan={regeneratePlan}
+    />
+  </div>
+);
+
 export const AssetDetailModal = ({
   asset,
   detailError = null,
@@ -84,15 +213,16 @@ export const AssetDetailModal = ({
   regenerateError = null,
   regenerateLoading = false,
   regeneratePlan = null,
+  retryRegenerate,
 }: {
   asset: AssetDetail | null;
   /** 详情读取失败的原因（#5982 P0）：非 null 时正文换错误态并给重试出口。 */
   detailError?: string | null;
   onClose: () => void;
   /** 把同参数 / 换种子预填载荷送入「测试模型」页；不传则重生成按钮禁用。 */
-  onRegenerate?: (payload: AssetRegeneratePrefill) => void;
+  onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
   /** 重试详情查询（#5982 P0）：由 hook 侧调 `detailQ.refetch`；不传则不渲染重试钮。 */
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
   /** 弹层开关：详情 id 非空才开——查询的 pending 态不能当开关（未点开时
    *  React Query 的 disabled 查询恒为 pending，按它算会把弹窗永开）。 */
   open: boolean;
@@ -101,6 +231,8 @@ export const AssetDetailModal = ({
   regenerateLoading?: boolean;
   /** 服务端按快照 + 当前工作流算出的重生成计划（逐字段对照 + 预填载荷）。 */
   regeneratePlan?: AssetRegeneratePlan | null;
+  /** 重试读取重生成计划。 */
+  retryRegenerate?: (() => void) | undefined;
 }) => {
   const params = asset?.params ?? null;
   /* 精灵图序列（ISSUE #6613）：资产继承任务 `params`，所以特效微调出来的资产
@@ -111,6 +243,9 @@ export const AssetDetailModal = ({
      实际行数，而不是 `asset.params !== null` —— 后者对 `{}` 或只含空串值的 params
      也判「参数完整」，与右侧「没有保存生成参数」同时出现就是相反结论。 */
   const hasParams = paramRows.length > 0;
+  /* 重生成计划明确判不可重生成时，徽标不能继续承诺「可复现」；
+   * 计划尚未到位（null）时保持原措辞。 */
+  const regenerateBlocked = hasParams && regeneratePlan !== null && !regeneratePlan.canRegenerate;
   const headerDescription = detailHeaderDescription(asset, detailError);
 
   return (
@@ -129,85 +264,24 @@ export const AssetDetailModal = ({
         </DialogHeader>
         {detailError === null ? (
           asset === null ? (
-            /* 加载态与真实两列布局同形（#5982 P2-a）：不再一行居中文字冒充整个视图。 */
-            <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
-              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
-                <Skeleton className="aspect-square w-full rounded-xl" />
-                <Skeleton className="h-4 w-3/5" />
-                <Skeleton className="h-3 w-2/5" />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <Skeleton className="h-4 w-40" />
-                <div className="flex flex-col gap-2">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-5/6" />
-                  <Skeleton className="h-4 w-4/6" />
-                </div>
-              </div>
-            </div>
+            <AssetDetailSkeleton />
           ) : (
-            <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
-              {/* ── 左列：方形预览 + 名称与归属 ── */}
-              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
-                <div className="bg-panel-deep aspect-square w-full overflow-hidden rounded-xl">
-                  <AssetPreviewMedia asset={asset} />
-                </div>
-                {/* 精灵图序列（ISSUE #6613）：特效资产就是一张精灵图，方形预览只看得到
-                    整张网格，这里按特效那样播 / 逐帧；上面的预览保留，仍可点开看原图。 */}
-                {sprite !== null && asset.mediaType === "image" && (
-                  <SpriteSequenceView name={asset.name} sprite={sprite} src={asset.localPath} />
-                )}
-                <p className="text-ink-strong text-sm font-semibold">{asset.name}</p>
-                <p className="text-ink-fainter text-xs">
-                  {assetCategoryLabel(asset.category)}
-                  {asset.subdir !== null && asset.subdir !== "" ? ` · ${asset.subdir}` : ""} ·{" "}
-                  {assetScopeLabel(asset.scope)}
-                </p>
-                <span
-                  className={cn(
-                    "text-2xs w-fit rounded-full px-2 py-0.5 font-medium",
-                    hasParams
-                      ? "bg-success/15 text-success-strong"
-                      : "bg-warning-soft text-warning-strong",
-                  )}
-                >
-                  {hasParams ? "● 参数完整 · 可复现" : "● 缺生成参数"}
-                </span>
-              </div>
-              {/* ── 右列：完整生成参数 / 重生成 / 参考素材配方 ── */}
-              <AssetDetailParamsPanel
-                hasParams={hasParams}
-                onRegenerate={onRegenerate}
-                paramRows={paramRows}
-                params={params}
-                regenerateError={regenerateError}
-                regenerateLoading={regenerateLoading}
-                regeneratePlan={regeneratePlan}
-              />
-            </div>
+            <AssetDetailContent
+              asset={asset}
+              hasParams={hasParams}
+              onRegenerate={onRegenerate}
+              paramRows={paramRows}
+              params={params}
+              regenerateBlocked={regenerateBlocked}
+              regenerateError={regenerateError}
+              regenerateLoading={regenerateLoading}
+              regeneratePlan={regeneratePlan}
+              retryRegenerate={retryRegenerate}
+              sprite={sprite}
+            />
           )
         ) : (
-          /* 读取失败 ≠ 停在「读取中…」（#5982 P0）：错误就地给「为什么 + 怎么重试」，
-             重试入口透传 `onRetry`（hook 侧 `detailQ.refetch`）。 */
-          <div className="flex flex-col items-start gap-3" data-testid="asset-detail-error">
-            <div>
-              <p className="text-ink-strong text-sm font-medium">读取资产详情失败</p>
-              <p className="text-ink-muted mt-1 text-sm">
-                资产仍在库里，只是这一份详情没能取回；可点「重试」再取一次。
-              </p>
-              <p className="text-ink-faint text-2xs mt-1">（{detailError}）</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {onRetry !== undefined && (
-                <Button onClick={onRetry} size="sm" variant="outline">
-                  重试
-                </Button>
-              )}
-              <Button onClick={onClose} size="sm" variant="ghost">
-                关闭
-              </Button>
-            </div>
-          </div>
+          <AssetDetailErrorState detailError={detailError} onClose={onClose} onRetry={onRetry} />
         )}
       </DialogContent>
     </Dialog>

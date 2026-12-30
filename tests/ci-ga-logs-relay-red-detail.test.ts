@@ -47,7 +47,7 @@ const BASE_ENV = {
 };
 /** GA jobs API + GA job logs + CNB 上传/PUT/发评论的最小 fetch 组合探针。 */
 function relayFetch(jobs: unknown, logText: string) {
-  const calls: Array<{ body?: string; method: string; url: string }> = [];
+  const calls: Array<{ body?: string | undefined; method: string; url: string }> = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     await Promise.resolve();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

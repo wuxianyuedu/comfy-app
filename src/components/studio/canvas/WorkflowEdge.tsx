@@ -4,7 +4,7 @@ import { clamp } from "~/lib/clamp";
 import React from "react";
 import { BaseEdge, type EdgeProps, Position } from "@xyflow/react";
 import { shouldDimEdge, type EdgeFocusRole } from "./flow-focus-endpoints";
-import { readEdgeFocusRole } from "./hooks/use-related-edges-highlight";
+import { readEdgeFocusRole } from "./read-edge-focus-role-compat";
 
 /**
  * WorkflowEdge —— ComfyUI 风格贝塞尔连线。
@@ -86,6 +86,47 @@ function parseHexColor(color: string): [number, number, number] | null {
   return null;
 }
 
+function isFocusedRole(role: EdgeFocusRole): boolean {
+  return role === "upstream" || role === "downstream";
+}
+
+function edgePresentation(input: {
+  dimmed: boolean;
+  focused: boolean;
+  focusStroke: string;
+  style: EdgeProps["style"];
+  wireStroke: string;
+}): {
+  dotOpacity: number;
+  dotRadius: number;
+  dotStroke: string;
+  dotStrokeWidth: number;
+  glowStyle: React.CSSProperties;
+  mainStyle: React.CSSProperties;
+} {
+  const { dimmed, focusStroke, focused, style, wireStroke } = input;
+  const stroke = focused ? focusStroke : wireStroke;
+  return {
+    dotOpacity: focused ? 1 : dimmed ? 0.5 : 1,
+    dotRadius: focused ? 5 : 4,
+    dotStroke: focused ? focusStroke : "rgba(167,139,250,0.9)",
+    dotStrokeWidth: focused ? 2 : 1,
+    glowStyle: {
+      ...style,
+      stroke,
+      strokeWidth: focused ? 9 : 6,
+      opacity: focused ? 0.55 : dimmed ? 0.16 : 0.35,
+      filter: focused ? "blur(3px)" : "blur(2.5px)",
+    },
+    mainStyle: {
+      ...style,
+      stroke,
+      strokeWidth: focused ? 4 : dimmed ? 2 : 2.5,
+      opacity: focused ? 1 : dimmed ? 0.45 : 1,
+    },
+  };
+}
+
 export const WorkflowEdge = React.memo((props: EdgeProps) => {
   const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data } =
     props;
@@ -116,15 +157,16 @@ export const WorkflowEdge = React.memo((props: EdgeProps) => {
    * 没有选中任何节点时全图都是 "none"，观感与改动前完全一致。 */
   const edgeData = data;
   const focusRole: EdgeFocusRole = readEdgeFocusRole({ data: edgeData });
-  const focused = focusRole === "upstream" || focusRole === "downstream";
+  const focused = isFocusedRole(focusRole);
   /* 画布是否有选中项由 hook 写在边数据上（每条边都读同一份全局值）——边渲染层
    * 拿不到「选中了什么」，只有这个开关能告诉它「现在该给无关连线降噪了」。 */
-  const hasSelection = edgeData?.focusActive === true;
+  const hasSelection = edgeData?.["focusActive"] === true;
   const dimmed = shouldDimEdge({ focus: focusRole, hasSelection });
   const wireStroke = style?.stroke ?? "rgba(167,139,250,1)";
   /* 提亮：把线的颜色往白里推，而不是换一种颜色 —— 换色会让「这是 IMAGE 线还是
    *  MODEL 线」的类型语义丢失，而类型颜色正是用户读图的依据。 */
   const focusStroke = focusColor(wireStroke);
+  const presentation = edgePresentation({ dimmed, focusStroke, focused, style, wireStroke });
 
   return (
     <>
@@ -132,27 +174,8 @@ export const WorkflowEdge = React.memo((props: EdgeProps) => {
        *  仍读得出是连线（尤其对那少数
        *  顶层边 —— 子图内部节点没被缝合进渲染图时它们会留下来）。
        *  先画它，好让干净的前景描边压在它模糊的光晕之上。 */}
-      <BaseEdge
-        id={`${id}-glow`}
-        path={edgePath}
-        style={{
-          ...style,
-          stroke: focused ? focusStroke : wireStroke,
-          strokeWidth: focused ? 9 : 6,
-          opacity: focused ? 0.55 : dimmed ? 0.16 : 0.35,
-          filter: focused ? "blur(3px)" : "blur(2.5px)",
-        }}
-      />
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        style={{
-          ...style,
-          stroke: focused ? focusStroke : wireStroke,
-          strokeWidth: focused ? 4 : dimmed ? 2 : 2.5,
-          opacity: focused ? 1 : dimmed ? 0.45 : 1,
-        }}
-      />
+      <BaseEdge id={`${id}-glow`} path={edgePath} style={presentation.glowStyle} />
+      <BaseEdge id={id} path={edgePath} style={presentation.mainStyle} />
       {/* 曲线中点处的 ComfyUI 风格枢纽圆点。比默认的
        *  r=3.5 / 0.55 略大（r=4）也更亮，好让它在低
        *  缩放下也存活 —— 那时线本身只有几个屏幕像素。
@@ -165,11 +188,11 @@ export const WorkflowEdge = React.memo((props: EdgeProps) => {
            改随主题 token（浅色 = 深中性点、深色 = 白点）。focus/dim 的
            强弱区分仍由 `r` 与 `opacity` 承担，不靠填充色的明暗。 */
         fill="var(--color-edge-hub-dot)"
-        opacity={focused ? 1 : dimmed ? 0.5 : 1}
+        opacity={presentation.dotOpacity}
         pointerEvents="none"
-        r={focused ? 5 : 4}
-        stroke={focused ? focusStroke : "rgba(167,139,250,0.9)"}
-        strokeWidth={focused ? 2 : 1}
+        r={presentation.dotRadius}
+        stroke={presentation.dotStroke}
+        strokeWidth={presentation.dotStrokeWidth}
       />
     </>
   );

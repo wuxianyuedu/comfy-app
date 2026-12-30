@@ -6,7 +6,7 @@ import { ModelCascadeSelect, type ModelSelection } from "~/components/workshop/M
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { Disclosure } from "~/components/ui/disclosure";
+import { Disclosure } from "./DisclosureCompat";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import type { ExtractLogEntry } from "~/lib/workshop/extraction-log";
 import { fetchGenerationLogs } from "~/lib/workshop/generation-log-client";

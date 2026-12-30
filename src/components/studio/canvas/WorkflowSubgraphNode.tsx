@@ -13,7 +13,7 @@ import { SubgraphEnterFooter } from "./SubgraphEnterFooter";
 import { SubgraphHeader } from "./SubgraphHeader";
 import { useHoverElevation } from "../workflow-editor/HoverElevation";
 import { SubgraphCollapsedAnchors } from "./SubgraphCollapsedAnchors";
-import { SubgraphPinRows } from "./SubgraphPinRows";
+import { SubgraphPinRows } from "./SubgraphPinRowsCompat";
 import { SubgraphWidgetRow } from "./SubgraphWidgetRow";
 import { SubgraphWidgetStackedString, stackedStringRow } from "./SubgraphWidgetStackedString";
 
@@ -31,10 +31,69 @@ const exposedName = (inp: RawInputMeta): string =>
   inp.name ||
   "";
 
+function when(condition: boolean, content: React.ReactNode): React.ReactNode {
+  return condition ? content : null;
+}
+
+function subgraphAccent(nodeMode: number): string {
+  return nodeMode === 4 ? "#ec4899" : nodeMode === 2 ? "#6b7280" : "#7C5CFC";
+}
+
+function subgraphCardStyle(input: {
+  accent: string;
+  data: WorkflowSubgraphData;
+  isCollapsed: boolean;
+  selected: boolean | undefined;
+}): React.CSSProperties {
+  const { accent, data, isCollapsed, selected } = input;
+  return {
+    // 有 ComfyUI 保存的 `size.w` 时宽度就跟随它（固定宽度框，
+    //  与 ComfyUI 完全一致 —— 只有高度是流动的）。
+    //  没带尺寸时回落到一个合理的最小宽度。
+    width: data.size ? data.size.w : undefined,
+    // 两种状态下高度都完全由内容驱动（`auto`）：展开时子图卡片随 pin 一起
+    //  变高，折叠时自动收到标题栏那么高。
+    //  `minHeight` 下限保证展开的框不会低于 ComfyUI 保存的 `size.h`；
+    //  折叠态也永远不会低于它自己的标题栏。
+    height: "auto",
+    minWidth: data.size ? data.size.w : 280,
+    // data.size.h 是**主体内容**高度（size[1]）。
+    //  WorkflowSubgraphNode 的外层 div **包含**那条钉死的 30px 标题栏，
+    //  因此总下限 = 内容 + 标题 = size[1] + 30。
+    //  与 WorkflowNode 的修正一致，卡片才能填满 React Flow 的节点框，
+    //  而不是矮 30px。
+    minHeight: isCollapsed ? NODE_TITLE_H : data.size ? data.size.h + NODE_TITLE_H : undefined,
+    // 这里同样不设 maxWidth 上限：ComfyUI 允许用户自由调整子图框，
+    //  而我们必须尊重配置里带的 `size`
+    //  （硬写 320 的上限会把用户在 ComfyUI 里明确调宽的框裁掉）。
+    borderColor: hexToRgba(accent, 0.55),
+    // 旁路 / 禁用子图的模式着色在 <NodeFrost> 里，叠在**不透明**的
+    //  `bg-node` 底上（与 WorkflowNode 同一修正）：
+    //  旧版半透明 + backdrop-filter 会随悬停抬层改变取样背影、颜色漂移。
+    //  根节点保留 `isolation`，把着色层的负 z 关在里面。
+    isolation: "isolate",
+    // ComfyUI 会给当前激活的节点画一圈亮色选中矩形。
+    outline: selected === true ? "2px solid rgba(56,189,248,0.9)" : "none",
+    outlineOffset: selected === true ? "2px" : undefined,
+  };
+}
+
+function subgraphOutputRef(firstOutputName: string | undefined): { name: string } | null {
+  return firstOutputName === undefined || firstOutputName === "" ? null : { name: firstOutputName };
+}
+
+function shouldShowSubgraphFrost(accent: string, nodeMode: number): boolean {
+  return accent !== "" && nodeMode !== 0;
+}
+
+function shouldShowWidgetArea(isCollapsed: boolean, widgetInputs: { length: number }): boolean {
+  return !isCollapsed && widgetInputs.length > 0;
+}
+
 export const WorkflowSubgraphNode = React.memo(
   ({ data, selected }: { data: WorkflowSubgraphData; selected?: boolean }) => {
     const io = useIOEditContext();
-    /* 悬浮置顶：与 FlowNode 同一套语义（ISSUE #400）—— 鼠标指着的子图卡片
+    /* 悬浮置顶：与 FlowNode 同一套语义 —— 鼠标指着的子图卡片
      *  也要压住连线。状态在本节点内，悬浮进出不影响其余节点。 */
     const { hoverHandlers, hoverRef } = useHoverElevation();
 
@@ -47,9 +106,9 @@ export const WorkflowSubgraphNode = React.memo(
     const nodeMode = data.mode ?? 0;
 
     /*  子图封装节点与 WorkflowNode 一样，经 <NodeFrost> 叠模式着色 ——
-     *  底色不透明（`bg-node`），不再透采画布（ISSUE #4578 补充）。
+     *  底色不透明（`bg-node`），不再透采画布。
      *  <PseudoFrostLayer> 仍是不启用的兜底。 */
-    const accent = nodeMode === 4 ? "#ec4899" : nodeMode === 2 ? "#6b7280" : "#7C5CFC"; // subgraph default purple identity (mode 0)
+    const accent = subgraphAccent(nodeMode);
 
     /* 外框语义与 WorkflowNode 相同：导入的配置带显式尺寸时，
      *  根 div 被强制成 width/height: 100%（见下面的 `style` 块），
@@ -62,7 +121,7 @@ export const WorkflowSubgraphNode = React.memo(
      *  `userCollapsed` 的初值取自导入的 `flags.collapsed`，
      *  这样一开始就折叠的子图仍能靠开关展开（与 WorkflowNode 同一个
      *  `true || 任何值` 的坑 —— 两者**不能**做或运算）。 */
-    const [userCollapsed, setUserCollapsed] = useState<boolean>(data.flags?.collapsed === true);
+    const [userCollapsed, setUserCollapsed] = useState<boolean>(data.flags?.["collapsed"] === true);
     const isCollapsed = userCollapsed;
 
     /* 过滤空标签行，并把封装输入拆成两桶（收进 memo）：connInputs 为纯类型端口，
@@ -90,6 +149,8 @@ export const WorkflowSubgraphNode = React.memo(
 
     /* 首个输出口名 —— 空数组即没有（`outputRef` 传 null）。 */
     const firstOutputName = cleanedOutputs.at(0)?.out.name;
+    const cardStyle = subgraphCardStyle({ accent, data, isCollapsed, selected });
+    const outputRef = subgraphOutputRef(firstOutputName);
 
     return (
       <div
@@ -97,43 +158,12 @@ export const WorkflowSubgraphNode = React.memo(
         data-node-id={data.nodeId}
         ref={hoverRef}
         {...hoverHandlers}
-        style={{
-          // 有 ComfyUI 保存的 `size.w` 时宽度就跟随它（固定宽度框，
-          //  与 ComfyUI 完全一致 —— 只有高度是流动的）。
-          //  没带尺寸时回落到一个合理的最小宽度。
-          width: data.size ? data.size.w : undefined,
-          // 两种状态下高度都完全由内容驱动（`auto`）：展开时子图卡片随 pin 一起
-          //  变高，折叠时自动收到标题栏那么高。
-          //  `minHeight` 下限保证展开的框不会低于 ComfyUI 保存的 `size.h`；
-          //  折叠态也永远不会低于它自己的标题栏。
-          height: "auto",
-          minWidth: data.size ? data.size.w : 280,
-          // data.size.h 是**主体内容**高度（size[1]）。
-          //  WorkflowSubgraphNode 的外层 div **包含**那条钉死的 30px 标题栏，
-          //  因此总下限 = 内容 + 标题 = size[1] + 30。
-          //  与 WorkflowNode 的修正一致，卡片才能填满 React Flow 的节点框，
-          //  而不是矮 30px。
-          minHeight: isCollapsed
-            ? NODE_TITLE_H
-            : data.size
-              ? data.size.h + NODE_TITLE_H
-              : undefined,
-          // 这里同样不设 maxWidth 上限：ComfyUI 允许用户自由调整子图框，
-          //  而我们必须尊重配置里带的 `size`
-          //  （硬写 320 的上限会把用户在 ComfyUI 里明确调宽的框裁掉）。
-          borderColor: hexToRgba(accent, 0.55),
-          // 旁路 / 禁用子图的模式着色在 <NodeFrost> 里，叠在**不透明**的
-          //  `bg-node` 底上（与 WorkflowNode 同一修正，ISSUE #4578 补充）：
-          //  旧版半透明 + backdrop-filter 会随悬停抬层改变取样背影、颜色漂移。
-          //  根节点保留 `isolation`，把着色层的负 z 关在里面。
-          isolation: "isolate",
-          // ComfyUI 会给当前激活的节点画一圈亮色选中矩形。
-          outline: selected === true ? "2px solid rgba(56,189,248,0.9)" : "none",
-          outlineOffset: selected === true ? "2px" : undefined,
-        }}
+        style={cardStyle}
       >
-        {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据 */}
-        {accent && nodeMode !== 0 && <FrostLayer color={accent} nodeMode={nodeMode} />}
+        {when(
+          shouldShowSubgraphFrost(accent, nodeMode),
+          <FrostLayer color={accent} nodeMode={nodeMode} />,
+        )}
         {/* 头部 —— 紫色强调（子图身份）。与普通 WorkflowNode 头部同一个
          *  NODE_TITLE_H，好让带标题的节点在网格上对齐。 */}
         <SubgraphHeader
@@ -144,40 +174,39 @@ export const WorkflowSubgraphNode = React.memo(
           onToggle={() => {
             setUserCollapsed((value) => !value);
           }}
-          outputRef={
-            firstOutputName !== undefined && firstOutputName !== ""
-              ? { name: firstOutputName }
-              : null
-          }
+          outputRef={outputRef}
           title={data.title}
         />
 
         {/* 折叠态句柄锚点：连线型边界输入在左一根圆柱、声明了输出就在右一根，
          *  底下坐着不可见的每端口 <Handle>，让活连线几何在切换前后保持不变。 */}
-        {isCollapsed && (
+        {when(
+          isCollapsed,
           <SubgraphCollapsedAnchors
             connectedInputs={data.connectedInputs}
             connectedOutputs={data.connectedOutputs}
             connInputs={connInputs}
             outputs={cleanedOutputs}
-          />
+          />,
         )}
 
         {/* 顶部针脚区 —— 纯连接型输入端口与暴露出的输出端口拉链式成对；
          *  用户 / 配置把章标成折叠时隐藏。 */}
-        {!isCollapsed && (
+        {when(
+          !isCollapsed,
           <SubgraphPinRows
             connInputs={connInputs}
             hostNodeId={data.hostNodeId}
             io={io}
             nodeId={data.nodeId}
             outputs={cleanedOutputs}
-          />
+          />,
         )}
 
         {/* Widget 区：暴露的包裹 widget 输入按 LABEL|VALUE 行排。仅槽位同时接线
           （isConnection/isBoundary）才挂目标 Handle；值照常显示。长 STRING 拆成上下堆叠块，章折叠时隐藏。 */}
-        {!isCollapsed && widgetInputs.length > 0 && (
+        {when(
+          shouldShowWidgetArea(isCollapsed, widgetInputs),
           /* widget 区与卡片同底（`bg-node`）：此前取 `bg-surface-1`（近黑），
            *  节点框改灰之后它会变成「灰框里的黑块」，nodeMode ≠ 0 时又必须
            *  有一层不透明底（磨砂在负 z，透明会把行压到画布上）。 */
@@ -221,12 +250,12 @@ export const WorkflowSubgraphNode = React.memo(
                 />
               ),
             )}
-          </div>
+          </div>,
         )}
 
         {/* 底部「进入子图」进入条 —— 新版 ComfyUI 形态：整宽、居中弱化色文字 +
          *  图标，悬停提亮。下钻的唯一入口（标题栏不再放钻入章）。折叠态不渲染。 */}
-        {!isCollapsed && <SubgraphEnterFooter onEnter={data.onEnter} />}
+        {when(!isCollapsed, <SubgraphEnterFooter onEnter={data.onEnter} />)}
       </div>
     );
   },

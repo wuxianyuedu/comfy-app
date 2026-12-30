@@ -21,14 +21,11 @@
 //
 // 渲染侧（track + fill + 百分比文字）的唯一出口是
 // `~/components/ui/progress` 的 `ProgressBar` —— 本文件只管**数值怎么算**。
-
 import { clamp } from "~/lib/clamp";
 import { asRecord } from "~/lib/is-record";
 import { fixed } from "~/lib/number-format";
-
 /** 上限。进度条的天然量纲是百分比。 */
 export const PROGRESS_MAX = 100;
-
 /**
  * 夹取到 `[0, 100]` 的整数百分比。
  *
@@ -78,7 +75,10 @@ export function toPct(done: number, total: number): number | null {
  * pctToWidth(50, { minVisible: 4 })// 50
  * ```
  */
-export function pctToWidth(pct: number | null, options: { minVisible?: number } = {}): number {
+export function pctToWidth(
+  pct: number | null,
+  options: { minVisible?: number | undefined } = {},
+): number {
   if (pct === null) {
     return 0;
   }
@@ -172,7 +172,7 @@ export function readProgressNodeSteps(raw: unknown): { max: number | null; value
       typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
     return Number.isFinite(n) ? n : null;
   };
-  return { max: toNum(rec.max), value: toNum(rec.value) };
+  return { max: toNum(rec["max"]), value: toNum(rec["value"]) };
 }
 
 /** 一次进度观测：百分比 + 步数 + 开始时刻（画布轮询与状态栏聚合共用这一形状）。 */

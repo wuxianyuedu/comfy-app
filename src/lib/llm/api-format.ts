@@ -25,11 +25,11 @@ import { requestUrlForFormat, type LlmApiFormat } from "./provider-types";
 import type { LLMContentPart, LLMMessage, LLMTool } from "./types";
 
 export type ChatRequestInput = {
-  apiKey?: string | null;
+  apiKey?: string | null | undefined;
   baseUrl: string;
   /** 模型级透传字段（#3626）：厂商特有 JSON 字段（如 `extra_body.response_format`），
    *  落在请求 body **最后** —— 覆盖运行时的默认组装。已在写入侧校验为 JSON 对象。 */
-  extraBody?: Record<string, unknown>;
+  extraBody?: Record<string, unknown> | undefined;
   /** 本次调用的接口格式（由命中的供应商决定）。 */
   format: LlmApiFormat;
   /** 本地 Ollama：只有 chat-completions 这一支有区别（图块进 `images` 字段）。 */
@@ -38,10 +38,10 @@ export type ChatRequestInput = {
   messages: Array<LLMMessage>;
   model: string;
   /** 结构化输出：只对 chat-completions / responses 生效。 */
-  responseFormatJson?: boolean;
+  responseFormatJson?: boolean | undefined;
   stream: boolean;
   temperature: number;
-  tools?: Array<LLMTool>;
+  tools?: Array<LLMTool> | undefined;
 };
 
 /** 上游请求地址：版本段与动作路径的拼装唯一出处是 `requestUrlForFormat`
@@ -65,7 +65,7 @@ export function chatHeaders(
     headers["anthropic-version"] = "2023-06-01";
     return headers;
   }
-  headers.Authorization = `Bearer ${key}`;
+  headers["Authorization"] = `Bearer ${key}`;
   return headers;
 }
 
@@ -87,29 +87,29 @@ function openAiMessages(
   return messages.map((m) => {
     const base: Record<string, unknown> = { role: m.role };
     if (typeof m.content === "string") {
-      base.content = m.content;
+      base["content"] = m.content;
     } else if (local) {
       const texts = m.content
         .filter(isTextPart)
         .map((p) => p.text)
         .join("\n");
       const images = m.content.filter(isImagePart).map((p) => p.image_url.url);
-      base.content = texts;
+      base["content"] = texts;
       if (images.length > 0) {
-        base.images = images;
+        base["images"] = images;
       }
     } else {
-      base.content = m.content.map((p) =>
+      base["content"] = m.content.map((p) =>
         p.type === "text"
           ? { type: "text", text: p.text }
           : { type: "image_url", image_url: p.image_url },
       );
     }
     if (m.tool_calls) {
-      base.tool_calls = m.tool_calls;
+      base["tool_calls"] = m.tool_calls;
     }
     if (typeof m.tool_call_id === "string" && m.tool_call_id !== "") {
-      base.tool_call_id = m.tool_call_id;
+      base["tool_call_id"] = m.tool_call_id;
     }
     return base;
   });
@@ -239,10 +239,10 @@ export function buildChatRequest(input: ChatRequestInput): {
       stream: input.stream,
     };
     if (wire.system !== "") {
-      body.system = wire.system;
+      body["system"] = wire.system;
     }
     if (input.tools !== undefined && input.tools.length > 0) {
-      body.tools = toolsForAnthropic(input.tools);
+      body["tools"] = toolsForAnthropic(input.tools);
     }
     /* 模型级透传字段（#3626）：用户写的厂商字段覆盖上面的默认组装 ——
      * 他配 `extra_body.response_format` 就是为了这个。 */
@@ -258,13 +258,13 @@ export function buildChatRequest(input: ChatRequestInput): {
       stream: input.stream,
     };
     if (wire.instructions !== "") {
-      body.instructions = wire.instructions;
+      body["instructions"] = wire.instructions;
     }
     if (input.responseFormatJson === true) {
-      body.text = { format: { type: "json_object" } };
+      body["text"] = { format: { type: "json_object" } };
     }
     if (input.tools !== undefined && input.tools.length > 0) {
-      body.tools = toolsForResponses(input.tools);
+      body["tools"] = toolsForResponses(input.tools);
     }
     return { url, headers, body: { ...body, ...input.extraBody } };
   }
@@ -276,10 +276,10 @@ export function buildChatRequest(input: ChatRequestInput): {
     stream: input.stream,
   };
   if (input.responseFormatJson === true) {
-    body.response_format = { type: "json_object" };
+    body["response_format"] = { type: "json_object" };
   }
   if (input.tools !== undefined && input.tools.length > 0) {
-    body.tools = input.tools;
+    body["tools"] = input.tools;
   }
   return { url, headers, body: { ...body, ...input.extraBody } };
 }
@@ -288,7 +288,7 @@ export function buildChatRequest(input: ChatRequestInput): {
 
 function firstChoice(payload: unknown): Record<string, unknown> | null {
   const rec = asRecord(payload);
-  const choices = rec === null ? undefined : rec.choices;
+  const choices = rec === null ? undefined : rec["choices"];
   const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
   return asRecord(first);
 }
@@ -302,36 +302,36 @@ function stringField(rec: Record<string, unknown> | null, key: string, fallback:
 export function extractText(format: LlmApiFormat, payload: unknown): string {
   if (format === "anthropic-messages") {
     const rec = asRecord(payload);
-    const blocks = rec === null ? undefined : rec.content;
+    const blocks = rec === null ? undefined : rec["content"];
     if (!Array.isArray(blocks)) {
       return "";
     }
     return blocks
       .map((block) => {
         const b = asRecord(block);
-        return b?.type === "text" ? stringField(b, "text", "") : "";
+        return b?.["type"] === "text" ? stringField(b, "text", "") : "";
       })
       .join("");
   }
   if (format === "responses") {
     const rec = asRecord(payload);
     if (rec !== null) {
-      if (typeof rec.output_text === "string") {
-        return rec.output_text;
+      if (typeof rec["output_text"] === "string") {
+        return rec["output_text"];
       }
-      const output = rec.output;
+      const output = rec["output"];
       if (Array.isArray(output)) {
         return output
           .map((item) => {
             const it = asRecord(item);
-            const content = it === null ? undefined : it.content;
+            const content = it === null ? undefined : it["content"];
             if (!Array.isArray(content)) {
               return "";
             }
             return content
               .map((part) => {
                 const p = asRecord(part);
-                return p !== null && typeof p.text === "string" ? p.text : "";
+                return p !== null && typeof p["text"] === "string" ? p["text"] : "";
               })
               .join("");
           })
@@ -341,7 +341,7 @@ export function extractText(format: LlmApiFormat, payload: unknown): string {
     return "";
   }
   const choice = firstChoice(payload);
-  const message = choice === null ? null : asRecord(choice.message);
+  const message = choice === null ? null : asRecord(choice["message"]);
   return stringField(message, "content", "");
 }
 
@@ -349,105 +349,22 @@ export function extractText(format: LlmApiFormat, payload: unknown): string {
 export function extractStreamDelta(format: LlmApiFormat, payload: unknown): string {
   if (format === "anthropic-messages") {
     const rec = asRecord(payload);
-    if (rec === null || rec.type !== "content_block_delta") {
+    if (rec === null || rec["type"] !== "content_block_delta") {
       return "";
     }
-    const delta = asRecord(rec.delta);
+    const delta = asRecord(rec["delta"]);
     return stringField(delta, "text", "");
   }
   if (format === "responses") {
     const rec = asRecord(payload);
-    if (rec === null || rec.type !== "response.output_text.delta") {
+    if (rec === null || rec["type"] !== "response.output_text.delta") {
       return "";
     }
     return stringField(rec, "delta", "");
   }
   const choice = firstChoice(payload);
-  const delta = choice === null ? null : asRecord(choice.delta);
+  const delta = choice === null ? null : asRecord(choice["delta"]);
   return stringField(delta, "content", "");
 }
 
-export type ParsedToolCall = {
-  function: { arguments: string; name: string };
-  id: string;
-  type: "function";
-};
-
-/** 从响应体取工具调用（只有 chat-completions 保证支持；其余两条也顺手解析）。 */
-export function extractToolCalls(format: LlmApiFormat, payload: unknown): Array<ParsedToolCall> {
-  if (format === "anthropic-messages") {
-    const rec = asRecord(payload);
-    const blocks = rec === null ? undefined : rec.content;
-    if (!Array.isArray(blocks)) {
-      return [];
-    }
-    const out: Array<ParsedToolCall> = [];
-    for (const block of blocks) {
-      const b = asRecord(block);
-      if (b === null || b.type !== "tool_use" || typeof b.id !== "string") {
-        continue;
-      }
-      const name = stringField(b, "name", "");
-      if (name === "") {
-        continue;
-      }
-      out.push({
-        id: b.id,
-        type: "function",
-        function: { name, arguments: JSON.stringify(b.input ?? {}) },
-      });
-    }
-    return out;
-  }
-  if (format === "responses") {
-    const rec = asRecord(payload);
-    const output = rec === null ? undefined : rec.output;
-    if (!Array.isArray(output)) {
-      return [];
-    }
-    const out: Array<ParsedToolCall> = [];
-    for (const item of output) {
-      const it = asRecord(item);
-      if (it === null || it.type !== "function_call") {
-        continue;
-      }
-      const callId = typeof it.call_id === "string" ? it.call_id : "";
-      const name = stringField(it, "name", "");
-      if (callId === "" || name === "") {
-        continue;
-      }
-      out.push({
-        id: callId,
-        type: "function",
-        function: { name, arguments: stringField(it, "arguments", "{}") },
-      });
-    }
-    return out;
-  }
-  const choice = firstChoice(payload);
-  const message = choice === null ? null : asRecord(choice.message);
-  const rawCallsValue: unknown = message === null ? undefined : message.tool_calls;
-  const rawCalls: Array<unknown> = Array.isArray(rawCallsValue) ? rawCallsValue : [];
-  const out: Array<ParsedToolCall> = [];
-  for (const call of rawCalls) {
-    const callRecord = asRecord(call);
-    const fn = callRecord === null ? null : asRecord(callRecord.function);
-    if (callRecord === null || fn === null) {
-      continue;
-    }
-    const id = callRecord.id;
-    const fnName = fn.name;
-    const fnArguments = fn.arguments;
-    if (
-      typeof id !== "string" ||
-      id === "" ||
-      typeof fnName !== "string" ||
-      fnName === "" ||
-      typeof fnArguments !== "string"
-    ) {
-      continue;
-    }
-    out.push({ id, type: "function", function: { name: fnName, arguments: fnArguments } });
-  }
-  return out;
-}
+export { extractToolCalls, type ParsedToolCall } from "./api-format-tool-calls";

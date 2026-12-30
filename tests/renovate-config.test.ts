@@ -19,7 +19,7 @@ const parsed: unknown = JSON.parse(RAW);
 if (!isRecord(parsed)) {
   throw new Error("renovate.json 不是对象");
 }
-const rules: Array<unknown> = Array.isArray(parsed.packageRules) ? parsed.packageRules : [];
+const rules: Array<unknown> = Array.isArray(parsed["packageRules"]) ? parsed["packageRules"] : [];
 const ruleRecords = rules.filter(isRecord);
 
 /** @param {unknown} value @returns {boolean} */
@@ -30,7 +30,7 @@ function hasAutomergeTrue(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
   }
-  if (value.automerge === true) {
+  if (value["automerge"] === true) {
     return true;
   }
   return Object.values(value).some(hasAutomergeTrue);
@@ -38,19 +38,19 @@ function hasAutomergeTrue(value: unknown): boolean {
 
 describe("renovate.json（ISSUE #5425）", () => {
   it("周排班、Asia/Shanghai、replace + conflicted，且不自动合并", () => {
-    expect(parsed.$schema).toContain("renovatebot.com/renovate-schema.json");
-    expect(parsed.timezone).toBe("Asia/Shanghai");
-    expect(parsed.schedule).toEqual(["before 5am on monday"]);
-    expect(parsed.rangeStrategy).toBe("replace");
-    expect(parsed.rebaseWhen).toBe("conflicted");
-    expect(parsed.automerge).toBe(false);
-    expect(parsed.separateMajorMinor).toBe(true);
+    expect(parsed["$schema"]).toContain("renovatebot.com/renovate-schema.json");
+    expect(parsed["timezone"]).toBe("Asia/Shanghai");
+    expect(parsed["schedule"]).toEqual(["before 5am on monday"]);
+    expect(parsed["rangeStrategy"]).toBe("replace");
+    expect(parsed["rebaseWhen"]).toBe("conflicted");
+    expect(parsed["automerge"]).toBe(false);
+    expect(parsed["separateMajorMinor"]).toBe(true);
     expect(hasAutomergeTrue(parsed)).toBe(false);
   });
 
   it("分组：pnpm devDeps / prod 非 major、tauri(npm)、cargo(src-tauri) 四组都在", () => {
     const groups = ruleRecords
-      .map((rule) => rule.groupName)
+      .map((rule) => rule["groupName"])
       .filter((name): name is string => typeof name === "string");
     expect(groups).toContain("pnpm devDependencies (non-major)");
     expect(groups).toContain("pnpm dependencies (non-major)");
@@ -60,7 +60,7 @@ describe("renovate.json（ISSUE #5425）", () => {
 
   it("双锁面都进管理面：npm 与 cargo 的 matchManagers 都在", () => {
     const managers = ruleRecords.flatMap((rule) =>
-      Array.isArray(rule.matchManagers) ? rule.matchManagers.map(String) : [],
+      Array.isArray(rule["matchManagers"]) ? rule["matchManagers"].map(String) : [],
     );
     expect(managers).toContain("npm");
     expect(managers).toContain("cargo");

@@ -5,9 +5,7 @@
  */
 import { createRequire } from "node:module";
 import path from "node:path";
-
 import { isRecord } from "~/lib/is-record";
-
 /** 判据脚本本体（`scripts/gates/check-a11y-rules.cjs`）。 */
 export const SCRIPT = path.resolve(__dirname, "../../scripts/gates/check-a11y-rules.cjs");
 
@@ -74,7 +72,9 @@ function isA11yJudgeModule(value: unknown): value is A11yJudgeModule {
     "readLedger",
     "rulesInNeitherConfig",
   ];
-  return fns.every((key) => typeof value[key] === "function") && isRecord(value.VERIFIED_SURFACES);
+  return (
+    fns.every((key) => typeof value[key] === "function") && isRecord(value["VERIFIED_SURFACES"])
+  );
 }
 
 /**

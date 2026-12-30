@@ -95,7 +95,7 @@ export const MIN_WORKERS = 1;
  * @returns {{cores: number, source: "CNB_CPUS" | "os" | "fallback", note: string | null}}
  */
 export function resolveCores(env = process.env) {
-  const raw = String(env.CNB_CPUS ?? "").trim();
+  const raw = String(env["CNB_CPUS"] ?? "").trim();
   if (raw !== "") {
     const parsed = Number(raw);
     if (Number.isInteger(parsed) && parsed >= 1) {
@@ -150,7 +150,7 @@ export function workersForCores(cores, perWorker = CORES_PER_WORKER) {
  * @returns {boolean}
  */
 export function isGitHubActions(env = process.env) {
-  return String(env.GITHUB_ACTIONS ?? "").trim() === "true";
+  return String(env["GITHUB_ACTIONS"] ?? "").trim() === "true";
 }
 
 /**
@@ -165,13 +165,13 @@ export function isGitHubActions(env = process.env) {
  * @returns {boolean}
  */
 export function isCiEnvironment(env = process.env) {
-  if (String(env.CNB_CPUS ?? "").trim() !== "") {
+  if (String(env["CNB_CPUS"] ?? "").trim() !== "") {
     return true;
   }
   if (isGitHubActions(env)) {
     return true;
   }
-  const ci = String(env.CI ?? "").trim();
+  const ci = String(env["CI"] ?? "").trim();
   return ci !== "" && ci !== "false" && ci !== "0";
 }
 
@@ -209,7 +209,7 @@ export function platformCpusPerWorker(env = process.env) {
 export function resolveCiWorkers({ env = process.env } = {}) {
   const { cores, source, note } = resolveCores(env);
   const derived = workersForCores(cores, platformCpusPerWorker(env));
-  const raw = String(env.COMFY_CI_MAX_WORKERS ?? "").trim();
+  const raw = String(env["COMFY_CI_MAX_WORKERS"] ?? "").trim();
   if (raw === "") {
     return { workers: derived, cores, source, note };
   }

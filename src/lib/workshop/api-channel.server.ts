@@ -12,13 +12,10 @@ import { isRecord } from "~/lib/is-record";
 import { upperToken } from "~/lib/upper-token";
 import "server-only";
 import { parseExtraBodyObject } from "~/lib/llm/extra-body";
-
 import { promises as fs, readFileSync } from "node:fs";
 import { hash } from "node:crypto";
 import path from "node:path";
-
 import type { RemoteModeAdapter, WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
-
 import {
   callImageGeneration,
   callVideoPoll,
@@ -51,7 +48,6 @@ import { resolveRemoteModelConnection } from "./api-channel.server-parts";
 import { videoBody } from "./api-channel-video-body";
 
 const FILE = path.join(process.cwd(), "data", WORKSHOP_API_SETTINGS_FILE);
-
 /** 两个通道的默认值来自环境变量（同一套变量名，MCP 入口共用）。 */
 const DEFAULTS = defaultChannelsFromEnv();
 
@@ -80,8 +76,8 @@ export function getWorkshopApiSettingsSync(): WorkshopApiSettings {
       const parsed: unknown = JSON.parse(raw);
       if (isRecord(parsed)) {
         stored = {
-          image: sanitizeChannel(parsed.image, DEFAULTS.image),
-          video: sanitizeChannel(parsed.video, DEFAULTS.video),
+          image: sanitizeChannel(parsed["image"], DEFAULTS.image),
+          video: sanitizeChannel(parsed["video"], DEFAULTS.video),
         };
       }
     } catch {
@@ -198,7 +194,7 @@ function bodyFromAdapter(
     setAdapterField(body, field, value);
   }
   if (model) {
-    body.model = model;
+    body["model"] = model;
   }
   return body;
 }
@@ -382,7 +378,7 @@ function bodyFromVideoAdapter(
     body[field] = value;
   }
   if (model) {
-    body.model = model;
+    body["model"] = model;
   }
   return body;
 }
@@ -460,7 +456,11 @@ export async function submitVideoViaApi(
  * 其次按 Base URL 形态推导，最后既有回落 /videos。 */
 export async function pollVideoViaApi(
   remoteTaskId: string,
-  opts: { debug?: (row: ApiCallDebugRow) => void; mode?: string; model?: string } = {},
+  opts: {
+    debug?: (row: ApiCallDebugRow) => void;
+    mode?: string | undefined;
+    model?: string | undefined;
+  } = {},
 ): Promise<{ pending: boolean; url?: string }> {
   const channel = getWorkshopApiSettingsSync().video;
   const wantedModel = (opts.model ?? "").trim();

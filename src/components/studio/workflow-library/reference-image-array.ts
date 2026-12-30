@@ -39,7 +39,7 @@ export function wiredReferenceSlotIds(
   if (mode === null || mode === undefined || mode === "" || !isPlainRecord(paramMap)) {
     return [];
   }
-  const source = paramMap.source;
+  const source = paramMap["source"];
   if (!isPlainRecord(source)) {
     return [];
   }

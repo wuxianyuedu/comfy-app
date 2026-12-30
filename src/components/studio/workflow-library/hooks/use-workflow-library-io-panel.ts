@@ -37,10 +37,10 @@ function isIOEntry(value: unknown): value is WorkflowIOMap[string] {
   }
   const rec = value;
   return (
-    typeof rec.nodeId === "string" &&
-    typeof rec.name === "string" &&
-    (rec.direction === "input" || rec.direction === "output") &&
-    typeof rec.kind === "string"
+    typeof rec["nodeId"] === "string" &&
+    typeof rec["name"] === "string" &&
+    (rec["direction"] === "input" || rec["direction"] === "output") &&
+    typeof rec["kind"] === "string"
   );
 }
 
@@ -92,11 +92,13 @@ function useWorkflowLibraryIoDraftState({
   activeMode,
   modes,
   recentlySentRef,
+  workflowId,
 }: {
   activeMode: string | null;
   modes: Array<string>;
   recentlySentRef: RefObject<Array<string>>;
   storedIO: Record<string, unknown>;
+  workflowId: string;
   workflowIO: WorkflowIOMap | null;
 }) {
   /* 草稿 = 原始 DB 列的深拷贝（只嵌套到条目这一层），编辑动作先改它、再即时
@@ -112,6 +114,20 @@ function useWorkflowLibraryIoDraftState({
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const storedIOSnapshot = useMemo(() => JSON.stringify(storedIO ?? {}), [storedIO]);
   const draftBaseRef = useRef(storedIOSnapshot);
+  const workflowIdRef = useRef(workflowId);
+  useEffect(() => {
+    if (workflowIdRef.current === workflowId) {
+      return;
+    }
+    /* 换工作流：清空“自己刚送出”的回显记忆，并把草稿基线对齐到新工作流。
+     * 不能只靠 storedIOSnapshot：两条工作流的原始 IO 快照可能完全相同（模板副本
+     * / 内容回到历史发送值），此时旧 ref 里残留的发送记录会误判为“自家回显”，
+     * 导致新工作流沿用上一条工作流的草稿，后续编辑会串写到错误工作流。 */
+    workflowIdRef.current = workflowId;
+    recentlySentRef.current = [];
+    draftBaseRef.current = storedIOSnapshot;
+    setDraft(asIOMap(storedIO));
+  }, [recentlySentRef, storedIO, storedIOSnapshot, workflowId]);
   useEffect(() => {
     if (draftBaseRef.current === storedIOSnapshot) {
       return;
@@ -154,13 +170,22 @@ function useWorkflowLibraryIoDraftState({
     return out;
   }, [draft, workflowIO]);
 
-  /* 「恢复默认」是否可用：当前模式落过覆盖就亮。 */
+  /* 「恢复默认」是否可用：当前模式有覆盖，或有自定义显示名/排序时可恢复。 */
   const hasModeOverrides = useMemo(
     () =>
-      effectiveMode !== null &&
-      effectiveMode !== "" &&
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      Object.values(draft).some((entry) => entry?.modeOverrides?.[effectiveMode] !== undefined),
+      Object.values(draft).some((entry) => {
+        if (entry.label !== undefined && entry.label !== "") {
+          return true;
+        }
+        if (typeof entry.displayOrder === "number") {
+          return true;
+        }
+        return (
+          effectiveMode !== null &&
+          effectiveMode !== "" &&
+          entry.modeOverrides?.[effectiveMode] !== undefined
+        );
+      }),
     [draft, effectiveMode],
   );
 
@@ -323,10 +348,24 @@ function useWorkflowLibraryIoHandlers({
   );
 
   const handleReset = useCallback(() => {
-    if (effectiveMode === null || effectiveMode === "") {
-      return;
+    const cleared =
+      effectiveMode !== null && effectiveMode !== ""
+        ? clearModeOverrides(draft, effectiveMode)
+        : draft;
+    let changed = cleared !== draft;
+    const next: WorkflowIOMap = {};
+    for (const [key, entry] of Object.entries(cleared)) {
+      if (entry.label === undefined && entry.displayOrder === undefined) {
+        next[key] = entry;
+        continue;
+      }
+      changed = true;
+      const rest = { ...entry };
+      delete (rest as { label?: unknown }).label;
+      delete (rest as { displayOrder?: unknown }).displayOrder;
+      next[key] = rest;
     }
-    commit(clearModeOverrides(draft, effectiveMode), { immediate: true });
+    commit(changed ? next : draft, { immediate: true });
   }, [commit, draft, effectiveMode]);
 
   /* 参数顺序可调（与编辑器内查看同能力）：拖到某一行的前 / 后即改原始列并重编
@@ -361,11 +400,13 @@ export function useWorkflowLibraryIoPanel({
   activeMode,
   modes,
   onPatchWorkflowIO,
+  workflowId,
 }: {
   activeMode: string | null;
   modes: Array<string>;
   onPatchWorkflowIO: (next: Record<string, unknown>) => Promise<void>;
   storedIO: Record<string, unknown>;
+  workflowId: string;
   workflowIO: WorkflowIOMap | null;
 }) {
   /* 最近送出去的草稿内容（键序无关）。PATCH 之后必然重拉，回来的 `storedIO` 十有八九
@@ -377,6 +418,7 @@ export function useWorkflowLibraryIoPanel({
     activeMode,
     modes,
     recentlySentRef,
+    workflowId,
   });
   const handlers = useWorkflowLibraryIoHandlers({
     draft: state.draft,

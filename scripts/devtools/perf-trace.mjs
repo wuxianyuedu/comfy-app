@@ -187,7 +187,7 @@ export function usage() {
  * 应用在不在跑（探一次端口）。
  *
  * @param {string} origin
- * @param {{timeoutMs?: number, fetchImpl?: typeof fetch}} [io]
+ * @param {{timeoutMs?: number | undefined, fetchImpl?: typeof fetch | undefined}} [io]
  * @returns {Promise<boolean>}
  */
 export async function isAppUp(origin, io = {}) {
@@ -387,7 +387,7 @@ export async function captureTrace(input) {
     await sleep(input.settleMs);
     const summary = await collectSummary(page);
     if (input.gc) {
-      summary.memory = await collectGcMemory(page);
+      summary["memory"] = await collectGcMemory(page);
     }
     await browser.stopTracing();
     fs.mkdirSync(path.dirname(input.out), { recursive: true });

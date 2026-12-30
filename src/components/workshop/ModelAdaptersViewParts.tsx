@@ -45,7 +45,7 @@ export function pickFirstAdapters(models: unknown): unknown {
     return null;
   }
   const first: unknown = models[0];
-  return isRecord(first) ? first.adapters : null;
+  return isRecord(first) ? first["adapters"] : null;
 }
 
 /** 模型筛选/排序下拉的取值走类型守卫收窄（`as` 会把任意串塞进联合类型）。 */
@@ -99,6 +99,24 @@ export const ModelAdaptersErrorState = ({
       onRetry={onRetry}
       secondary={<RemoteModelSettingsButton />}
       title="远端模型配置读取失败"
+    />
+  );
+};
+
+/** 当前模型的适配存档读取失败（查询失败 ≠ 还没配置，不能拿空数组冒充）。 */
+export const ModelAdaptersArchiveErrorState = ({
+  error,
+  onRetry,
+}: {
+  error: string;
+  onRetry: () => void;
+}) => {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-40"
+      onRetry={onRetry}
+      title="适配存档读取失败"
     />
   );
 };

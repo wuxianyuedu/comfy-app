@@ -10,7 +10,7 @@ import { isRecord } from "~/lib/is-record";
 
 function rawWithMove(move: Record<string, unknown>) {
   const raw = starterCodeFilmContractRaw();
-  const spec: unknown = raw.shots[0]?.cameraSpec;
+  const spec: unknown = raw.shots[0]?.["cameraSpec"];
   raw.shots = raw.shots.map((shot, i) =>
     i === 0 ? { ...shot, cameraSpec: { ...(isRecord(spec) ? spec : {}), move } } : shot,
   );

@@ -36,15 +36,12 @@
 // 只用 Node 内建能力：`lsof`、`pstree` 这类外部命令在很多发行版默认不装，
 // 依赖它们等于把「回收失败」变成静默失败。POSIX 进程组用 `ps`（POSIX 必备）
 // 读 PGID，其余走 `process.kill`。
-
 import { execFile, execFileSync, spawn } from "node:child_process";
-
 /* 本模块会被 .mjs 宿主（reap-process.mjs / e2e）用**真 Node**直接加载（见
  * tests/host-ts-loads-in-node.test.ts 与 tests/esm-cross-host-imports.test.ts）：
  * 那里没有 tsconfig 的 `~` 别名，且跨宿主地基层模块必须保持**叶子**（只依赖
  * node 内建与清单内模块）—— 所以这里不 import 任何仓库模块，超时收口也不用
  * with-timeout（见 dispatchTaskkillAwait 的说明）。 */
-
 /** 回收目标的描述。pid <= 0 一律视为「没有可回收目标」，直接返回 ok。 */
 export type KillProcessTreeOptions = {
   /** 子进程是否以 detached 方式拉起。仅作为「连 ps 都拿不到 PGID」时的
@@ -124,7 +121,7 @@ const TREE_KILL_BUDGET_MS = 15_000;
 /** 预算读数（测试注入口，与 `COMFYAPP_TASKKILL` 同族）：默认 15s；测试用
  *  `COMFYAPP_TREE_KILL_BUDGET_MS` 调小以驱动超时分支，不影响生产判据。 */
 export function treeKillBudgetMs(): number {
-  const override = Number(process.env.COMFYAPP_TREE_KILL_BUDGET_MS);
+  const override = Number(process.env["COMFYAPP_TREE_KILL_BUDGET_MS"]);
   return Number.isFinite(override) && override > 0 ? override : TREE_KILL_BUDGET_MS;
 }
 
@@ -401,7 +398,7 @@ export async function killProcessTreeByImage(image: string): Promise<KillProcess
  *  因此命令原文一律写进 `via`，让运行日志能给出可复现线索。 */
 export function windowsTaskkillPath(): string {
   // 空白串等于没给（否则会 spawn 一个空命令名，报错形态与「命令不存在」完全不同）。
-  const override = process.env.COMFYAPP_TASKKILL?.trim() ?? "";
+  const override = process.env["COMFYAPP_TASKKILL"]?.trim() ?? "";
   return override.length > 0 ? override : "taskkill";
 }
 

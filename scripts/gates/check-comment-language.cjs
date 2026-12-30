@@ -174,7 +174,7 @@ function jsdocStructuralOnly(text) {
   } // 有中文说明 → 本就不计入
   let rest = stripJsdocTypeSyntax(text);
   const param = PARAM_TAG_RE.exec(text);
-  const paramName = param?.groups?.name;
+  const paramName = param?.groups?.["name"];
   if (paramName !== undefined) {
     // 剥掉参数名那一处（整词），余下才是说明部分。
     rest = rest.replace(

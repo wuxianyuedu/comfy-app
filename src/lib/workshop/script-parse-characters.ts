@@ -1,6 +1,7 @@
 // ── 剧本 → 角色卡 的确定性解析（#6444 从 script-parse.ts 拆出）──
 // 纯函数。类型契约与角色条目解析住这里，场景 / 分镜侧住同族另两份。
 import { SHOT_TYPES, type CameraMove, type ShotPromptHints, type ShotType } from "./types";
+import type { AxisSide, ScreenDirection } from "./shot-axis";
 import type { ShotAnchors } from "./segments";
 
 // 数据草稿类型(不改既有 Character / Shot 结构,仅作为提取中间态)
@@ -10,13 +11,17 @@ import type { ShotAnchors } from "./segments";
 export type ParsedCharacterDraft = {
   ageGender: string;
   appearance: string;
+  /** 英文外貌描述（LLM 提取时同时产出；工具解析 / 导入缺省时回落中文）。 */
+  appearanceEn?: string;
   costume: string;
+  /** 英文服装描述（LLM 提取时同时产出；工具解析 / 导入缺省时回落中文）。 */
+  costumeEn?: string;
   name: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  params?: Record<string, unknown>;
+  params?: Record<string, unknown> | undefined;
   personality: string;
   /** 角色卡 JSON 导入时可携带;工具解析产生的草稿为 undefined */
-  skillSlug?: string;
+  skillSlug?: string | undefined;
   styleTags: Array<string>;
   temperament: string;
 };
@@ -24,14 +29,18 @@ export type ParsedCharacterDraft = {
 /** 分镜条目:写入 Shot 前的中间态(含已校验的景别、运镜与十段提示信息) */
 export type ShotEntry = {
   anchors?: ShotAnchors;
+  axisSide?: AxisSide | undefined;
   cameraMove?: CameraMove;
   characterNames: Array<string>;
   description: string;
+  /** 英文画面描述（拆镜阶段与中文 description 同时产出，给模型用）。 */
+  descriptionEn?: string;
   dialogue: string;
   durationSec?: number;
   negativeHints?: Array<string>;
   promptHints?: ShotPromptHints;
   sceneHeading: string;
+  screenDirection?: ScreenDirection | undefined;
   shotType: ShotType;
 };
 
@@ -83,7 +92,7 @@ export function parseCharacterEntries(markdown: string): Array<ParsedCharacterDr
     if (!m) {
       continue;
     }
-    for (const seg of (m.groups?.character ?? "").split(ENTRY_SPLIT_RE)) {
+    for (const seg of (m.groups?.["character"] ?? "").split(ENTRY_SPLIT_RE)) {
       const draft = parseCharacterEntry(seg);
       if (!draft) {
         continue;

@@ -138,24 +138,26 @@ vi.mock("~/server/workshop-media/shot-media.server", () => ({
     store.set(input.sessionId, state);
     return { status: "succeeded", imageUrl: url, seed: 42 };
   }),
-  submitShotVideo: vi.fn(async (input: { sessionId: string; shotId: string }) => {
-    const existing = store.get(input.sessionId)?.shots.find((s) => s.id === input.shotId);
-    if (existing?.clipUrl) {
-      return { status: "submitted", taskId: existing.clipUrl.slice("film:".length) };
-    }
-    calls.submitVideo += 1;
-    await sleep(6);
-    const taskId = `task${calls.submitVideo}`;
-    const state = structuredClone(store.get(input.sessionId)!);
-    const target = state.shots.find((s) => s.id === input.shotId);
-    if (target) {
-      target.clipUrl = `film:${taskId}`;
-      target.clipStatus = "running";
-    }
-    await sleep(delays.write);
-    store.set(input.sessionId, state);
-    return { status: "submitted", taskId };
-  }),
+  submitShotVideo: vi.fn(
+    async (input: { sessionId: string; shotId: string }): Promise<Record<string, unknown>> => {
+      const existing = store.get(input.sessionId)?.shots.find((s) => s.id === input.shotId);
+      if (existing?.clipUrl) {
+        return { status: "submitted", taskId: existing.clipUrl.slice("film:".length) };
+      }
+      calls.submitVideo += 1;
+      await sleep(6);
+      const taskId = `task${calls.submitVideo}`;
+      const state = structuredClone(store.get(input.sessionId)!);
+      const target = state.shots.find((s) => s.id === input.shotId);
+      if (target) {
+        target.clipUrl = `film:${taskId}`;
+        target.clipStatus = "running";
+      }
+      await sleep(delays.write);
+      store.set(input.sessionId, state);
+      return { status: "submitted", taskId };
+    },
+  ),
   getShotVideoStatus: vi.fn(() =>
     Promise.resolve({ status: "succeeded", url: "http://vid/1.mp4" }),
   ),
@@ -173,6 +175,7 @@ vi.mock("./final-compose", () => ({
 }));
 
 import * as orchestrator from "./orchestrator";
+import * as shotMedia from "~/server/workshop-media/shot-media.server";
 
 /** 走完整管线到一个「有分镜」的会话（镜头数来自分镜师 mock 的两条）。 */
 async function setupSessionWithShots(idea: string): Promise<string> {
@@ -231,6 +234,16 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
     expect(store.get(id)?.shots[0]?.clipUrl).toBe("film:task1");
   });
 
+  it("submitVideo 保留成片管线回传的失败原因", async () => {
+    const id = await setupSessionWithShots("submit-video-fail");
+    const shotId = store.get(id)!.shots[0]!.id;
+    vi.mocked(shotMedia.submitShotVideo).mockResolvedValueOnce({
+      status: "failed",
+      error: "提交视频失败：缺少视频类工作流（videoWorkflowId）",
+    });
+    await expect(orchestrator.submitVideo(id, { shotId })).rejects.toThrow("缺少视频类工作流");
+  });
+
   it("#3902 stage 只进不退：final_edit 之后补调 setScript 不把游标拉回去", async () => {
     const id = await setupSessionWithShots("stage-monotonic");
     expect(store.get(id)?.stage).toBe("storyboard");
@@ -243,6 +256,15 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
 
     await orchestrator.setScript(id, "# 场景1 · 再重写\nΔ 再来。");
     expect(store.get(id)?.stage).toBe("final_edit");
+  });
+
+  it("composeFinal 零镜头会话直接拒绝：不写清单，stage 留在 script", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "compose-empty-7618" });
+    expect(store.get(id)?.stage).toBe("script");
+    await expect(orchestrator.composeFinal(id, { render: true })).rejects.toThrow(
+      "没有可合成的镜头",
+    );
+    expect(store.get(id)?.stage).toBe("script");
   });
 
   it("advancePipelineStage：取更靠后的那一格", () => {

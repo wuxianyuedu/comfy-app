@@ -84,8 +84,8 @@ export function checksum(text: string): string {
 export async function parseWorkflowContent(
   content: string,
   opts: {
-    defaultName?: string;
-    preferredTaskType?: string;
+    defaultName?: string | undefined;
+    preferredTaskType?: string | undefined;
   } = {},
 ): Promise<ParsedWorkflow> {
   let candidate: unknown;
@@ -165,8 +165,8 @@ export type ImportedFromFile = {
 export async function importFromLocalPath(
   absPath: string,
   opts: {
-    defaultName?: string;
-    preferredTaskType?: string;
+    defaultName?: string | undefined;
+    preferredTaskType?: string | undefined;
   } = {},
 ): Promise<ImportedFromFile> {
   const { text, mtimeMs } = await readLocalFile(absPath);
@@ -223,7 +223,7 @@ export async function reimportFromSource(tpl: {
   try {
     stat = await fs.stat(tpl.sourcePath);
   } catch (error: unknown) {
-    const code = isRecord(error) ? error.code : undefined;
+    const code = isRecord(error) ? error["code"] : undefined;
     if (code === "ENOENT") {
       return { missing: true };
     }

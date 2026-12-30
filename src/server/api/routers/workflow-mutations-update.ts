@@ -11,6 +11,7 @@ import { authedProcedure } from "~/server/api/trpc";
 import { workflowModelTagRepository, workflowTemplateRepository } from "~/lib/core/repository";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { persistEnrichedWorkflowIO } from "~/lib/comfyui/workflow-detail-io";
+import type { WorkflowIORawEntry } from "~/lib/comfyui/workflow-detail-io-types";
 import {
   getWorkflowType,
   normalizeTaskType,
@@ -21,21 +22,24 @@ import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { definedPropsOf } from "~/server/lib/defined-props";
+import { normalizePromptDialect } from "~/lib/workshop/prompt-dialect";
 
 import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
 import { uniqueConflict } from "./unique-conflict";
 import { isPositionMap, modeClashOf, workflowUpdateMutex } from "./workflow-mutations-shared";
 
 type UpdateWorkflowInput = {
-  defaultMode?: string | null;
+  defaultMode?: string | null | undefined;
   groups?: unknown;
-  mergePositions?: boolean;
-  modelTags?: Array<string>;
-  modes?: Array<string>;
+  mergePositions?: boolean | undefined;
+  modelTags?: Array<string> | undefined;
+  modes?: Array<string> | undefined;
   notes?: unknown;
-  positions?: Record<string, unknown> | null;
-  resetPositionsScope?: string;
-  taskType?: string;
+  positions?: Record<string, unknown> | null | undefined;
+  promptDialect?: string | null | undefined;
+  resetPositionsScope?: string | undefined;
+  taskType?: string | undefined;
   workflowIO?: unknown;
 };
 
@@ -68,15 +72,25 @@ function workflowIOPatch(workflowIO: unknown, existing: WorkflowTemplate) {
   if (workflowIO === undefined) {
     return undefined;
   }
+  const parsed = parseWorkflowIOMap(workflowIO);
+  const rawEntries: Record<string, WorkflowIORawEntry> = {};
+  for (const [key, entry] of Object.entries(parsed)) {
+    const { modeOverrides, type, ...rest } = entry;
+    rawEntries[key] = {
+      ...rest,
+      ...(type === undefined ? {} : { type }),
+      ...(modeOverrides === undefined ? {} : { modeOverrides }),
+    };
+  }
   return persistEnrichedWorkflowIO(
     isPlainRecord(existing.rawJson) ? existing.rawJson : null,
-    parseWorkflowIOMap(workflowIO),
+    rawEntries,
   );
 }
 
 function applyScalarPatch(
   patch: Partial<WorkflowTemplate>,
-  input: Pick<UpdateWorkflowInput, "defaultMode" | "modes" | "taskType">,
+  input: Pick<UpdateWorkflowInput, "defaultMode" | "modes" | "promptDialect" | "taskType">,
 ): void {
   if (input.taskType !== undefined) {
     patch.taskType = normalizeTaskType(input.taskType);
@@ -86,6 +100,9 @@ function applyScalarPatch(
   }
   if (input.defaultMode !== undefined) {
     patch.defaultMode = input.defaultMode;
+  }
+  if (input.promptDialect !== undefined) {
+    patch.promptDialect = normalizePromptDialect(input.promptDialect);
   }
 }
 
@@ -164,20 +181,20 @@ function buildRawPatch(
     return null;
   }
   const writable = nextRawJson ? { ...nextRawJson } : {};
-  const rawNodes: unknown = writable.nodes;
+  const rawNodes: unknown = writable["nodes"];
   const nodes: Array<unknown> = isUnknownArray(rawNodes) ? [...rawNodes] : [];
   if (writePositions) {
     const posMap = isPositionMap(input.positions) ? input.positions : {};
     applyNodePositions(nodes, posMap);
   }
   if (groups !== undefined) {
-    writable.groups = groups;
+    writable["groups"] = groups;
   }
   if (notes !== undefined) {
-    writable.notes = notes;
+    writable["notes"] = notes;
   }
   if (nodes.length > 0) {
-    writable.nodes = nodes;
+    writable["nodes"] = nodes;
   }
   const positions = writePositions
     ? mergedPositions(existing, input.positions, input.mergePositions)
@@ -221,6 +238,7 @@ export const updateWorkflowMutation = authedProcedure
       taskType: z.string().optional(),
       modes: z.array(z.string()).optional(),
       defaultMode: z.string().nullable().optional(),
+      promptDialect: z.enum(["tag", "natural", "video"]).nullable().optional(),
       modelTags: z.array(z.string()).optional(),
       mergePositions: z.boolean().optional(),
       /** 「重置布局」用：删掉该命名空间下的全部坐标覆盖，让节点回到工作流
@@ -250,31 +268,31 @@ export const updateWorkflowMutation = authedProcedure
       // patch 为显式字段构造（不含 ...rest 展开），故 mergePositions / groups /
       // notes 无需在此排除——它们的读取走下方具名变量。
       const { id, modelTags, groups, notes, ...rest } = input;
-      const patch: Partial<WorkflowTemplate> = {
+      const rawPatch = buildRawPatch(existing, input, groups, notes);
+      let positions: Record<string, unknown> | null | undefined = rest.positions;
+      if (input.resetPositionsScope !== undefined) {
+        positions = positionsAfterReset(existing, input.resetPositionsScope);
+      }
+      if (rawPatch?.writePositions) {
+        positions = rawPatch.positions;
+      }
+      const workflowIO = workflowIOPatch(rest.workflowIO, existing);
+      const patch: Partial<WorkflowTemplate> = definedPropsOf({
         name: rest.name,
         taskType: rest.taskType,
         defaultMode: rest.defaultMode,
+        promptDialect: rest.promptDialect,
         rawJson: rest.rawJson,
         paramMap: rest.paramMap,
-        positions: rest.positions,
+        positions,
         /* 保存 IO 映射时把类型 / 默认值固化进库（fix 4）：用图里当前字面量补全
          * 缺失的 type / defaultValue，离线也能做，不依赖 object_info 重算。 */
-        workflowIO: workflowIOPatch(rest.workflowIO, existing),
-      };
+        workflowIO,
+      });
 
       applyScalarPatch(patch, input);
-      /* 「重置布局」= 清除本视图的坐标覆盖；只删当前命名空间（子图只清
-       * `<host>:<inner>`，顶层保留子图坐标、清掉裸 id 与 `grp:bpin:*`）。 */
-      if (input.resetPositionsScope !== undefined) {
-        patch.positions = positionsAfterReset(existing, input.resetPositionsScope);
-      }
-      // 位置的合并 / 替换，以及把分组与便签写回 rawJson
-      const rawPatch = buildRawPatch(existing, input, groups, notes);
       if (rawPatch !== null) {
         patch.rawJson = rawPatch.rawJson;
-        if (rawPatch.writePositions) {
-          patch.positions = rawPatch.positions;
-        }
       }
 
       // drizzle 的 set() 遇到全 undefined 的 patch 会抛 "No values to set"。

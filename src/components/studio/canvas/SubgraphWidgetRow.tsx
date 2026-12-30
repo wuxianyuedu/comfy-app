@@ -13,7 +13,7 @@ import type { RawInputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 type SubgraphWidgetRowProps = {
-  hostNodeId?: string;
+  hostNodeId?: string | undefined;
   inp: RawInputMeta;
   io: IOEditContextValue | null;
   label: string;

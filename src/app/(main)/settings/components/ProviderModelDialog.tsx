@@ -59,6 +59,10 @@ const EXTRA_BODY_PLACEHOLDER =
 /** 「额外请求体字段（JSON · 透传）」折叠块（#3626）：**文本 / 图像 / 视频三种 kind
  *  都出现**（厂商扩展不分协议）。这一格整体未配置 = 请求体零变化；配了就原样盖进
  *  请求体、覆盖运行时默认组装同名键。从主函数拆出来（规范 §12.13 函数长度硬闸）。 */
+function formErrorOf(error: string | null | undefined): string | null {
+  return error ?? null;
+}
+
 const ModelExtraBodyFieldset = ({
   d,
   defaultOpen,
@@ -88,7 +92,7 @@ const ModelExtraBodyFieldset = ({
       {open && (
         <FormField
           className="mt-3"
-          error={d.modelErrors.extraBody}
+          error={formErrorOf(d.modelErrors.extraBody)}
           hint={EXTRA_BODY_HINT}
           id="model-extra-body"
           label="额外请求体字段"
@@ -111,6 +115,36 @@ const ModelExtraBodyFieldset = ({
     </fieldset>
   );
 };
+function modelDialogTitleOf(dialog: NonNullable<ModelDialog>): string {
+  return dialog.mode === "edit" ? "编辑模型" : "添加模型";
+}
+
+function modelDialogDerived(
+  d: ProviderModelDialogs,
+  dialog: NonNullable<ModelDialog>,
+  p: SettingsProviders,
+) {
+  const providerId = dialog.mode === "add" ? dialog.providerId : dialog.model.providerId;
+  const provider = p.providers.find((candidate) => candidate.id === providerId);
+  const providerBaseUrl = provider?.baseUrl ?? "";
+  const isChat = d.modelForm.kind === "chat";
+  const mediaOptions: ReadonlyArray<string> =
+    d.modelForm.kind === "chat" ? [] : REMOTE_MEDIA_ENDPOINT_OPTIONS[d.modelForm.kind];
+  const mediaEndpointUrl =
+    !isChat && d.modelForm.endpointPath !== ""
+      ? joinApiUrl(providerBaseUrl, d.modelForm.endpointPath)
+      : "";
+  return {
+    isChat,
+    mediaEndpointUrl,
+    mediaOptions,
+    provider,
+    providerBaseUrl,
+    requestUrl: requestUrlForFormat(providerBaseUrl, d.modelForm.apiFormat),
+    windowPreview: formatContextWindow(Number(d.modelForm.contextWindow) || null),
+  };
+}
+
 export const ProviderModelDialog = ({
   d,
   dialog,
@@ -121,22 +155,20 @@ export const ProviderModelDialog = ({
   dialog: NonNullable<ModelDialog>;
   p: SettingsProviders;
 }) => {
-  const providerId = dialog.mode === "add" ? dialog.providerId : dialog.model.providerId;
-  const provider = p.providers.find((candidate) => candidate.id === providerId);
-  const providerBaseUrl = provider?.baseUrl ?? "";
-  const requestUrl = requestUrlForFormat(providerBaseUrl, d.modelForm.apiFormat);
   /* 图像 / 视频（#3656）：「接口端点」是下拉（词表 `REMOTE_MEDIA_ENDPOINT_OPTIONS`，
    * 生效值在表单里，库里没配 = 用途默认第一项）；下拉的触发框与选项只显示词表
    * 路径段本身（/v1 起那段），完整请求地址由下方「实际请求地址」提示承担（#3671）
    * —— 同一信息不念两遍，也不让整串地址挤爆一行。 */
-  const isChat = d.modelForm.kind === "chat";
-  const mediaOptions: ReadonlyArray<string> =
-    d.modelForm.kind === "chat" ? [] : REMOTE_MEDIA_ENDPOINT_OPTIONS[d.modelForm.kind];
-  const mediaEndpointUrl =
-    !isChat && d.modelForm.endpointPath !== ""
-      ? joinApiUrl(providerBaseUrl, d.modelForm.endpointPath)
-      : "";
-  const windowPreview = formatContextWindow(Number(d.modelForm.contextWindow) || null);
+  const {
+    isChat,
+    mediaEndpointUrl,
+    mediaOptions,
+    provider,
+    providerBaseUrl,
+    requestUrl,
+    windowPreview,
+  } = modelDialogDerived(d, dialog, p);
+  const dialogTitle = modelDialogTitleOf(dialog);
 
   return (
     <Dialog
@@ -148,7 +180,7 @@ export const ProviderModelDialog = ({
       open
     >
       <DialogContent
-        aria-label={dialog.mode === "edit" ? "编辑模型" : "添加模型"}
+        aria-label={dialogTitle}
         className="bg-transparent p-0 ring-0"
         popupClassName="max-w-lg"
         showCloseButton={false}
@@ -160,7 +192,7 @@ export const ProviderModelDialog = ({
         <div className="border-border bg-surface max-h-[calc(100vh-12rem)] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 shadow-2xl">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="u-title">{dialog.mode === "edit" ? "编辑模型" : "添加模型"}</h3>
+              <h3 className="u-title">{dialogTitle}</h3>
               {provider && (
                 <Hint label={`所属供应商：${provider.name}`}>
                   <p className="text-ink-muted text-2xs mt-0.5 truncate">
@@ -205,7 +237,7 @@ export const ProviderModelDialog = ({
 
           <FormField
             className="mb-3"
-            error={d.modelErrors.name}
+            error={formErrorOf(d.modelErrors.name)}
             id="model-id"
             label="模型 ID"
             required
@@ -324,7 +356,7 @@ export const ProviderModelDialog = ({
           {isChat && (
             <div className="mb-3 grid grid-cols-2 gap-3">
               <FormField
-                error={d.modelErrors.contextWindow}
+                error={formErrorOf(d.modelErrors.contextWindow)}
                 hint={
                   windowPreview === EMPTY_PLACEHOLDER
                     ? "常见文本模型 128K～1M；留空 = 未知"
@@ -347,7 +379,7 @@ export const ProviderModelDialog = ({
                 )}
               </FormField>
               <FormField
-                error={d.modelErrors.maxOutputTokens}
+                error={formErrorOf(d.modelErrors.maxOutputTokens)}
                 hint="单次回答最多生成多少 token"
                 id="model-max-output"
                 label="最大输出 Token"

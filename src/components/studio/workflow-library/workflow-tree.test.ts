@@ -64,6 +64,31 @@ describe("按用途布局", () => {
   });
 });
 
+describe("未配置模式的分组", () => {
+  const blank: Array<WorkflowRow> = [
+    row({ id: "b1", name: "video_pika_h3_ref2va", source: "disk", taskType: "", modelTags: [] }),
+  ];
+
+  it("按来源：二级分组标题是「未配置模式」，不是空标题", () => {
+    const tree = buildWorkflowTree("source", blank);
+    const disk = tree.find((node) => node.label === "磁盘");
+    expect(disk?.children.map((node) => node.label)).toEqual(["未配置模式"]);
+  });
+
+  it("按用途：空模式落进「未配置模式」分组，叶子各出现一次", () => {
+    const tree = buildWorkflowTree("kind", blank);
+    expect(tree.map((node) => node.label)).toEqual(["未配置模式"]);
+    expect(leafIds(tree)).toEqual(["b1"]);
+  });
+
+  it("只有空白的模式码也归到「未配置模式」", () => {
+    const tree = buildWorkflowTree("kind", [
+      row({ id: "b2", name: "blank-only", taskType: "   ", modelTags: [] }),
+    ]);
+    expect(tree.map((node) => node.label)).toEqual(["未配置模式"]);
+  });
+});
+
 describe("按模型布局", () => {
   it("每个模型标签一组，多标签工作流在各组都出现；无标签归「未标记模型」", () => {
     const tree = buildWorkflowTree("model", rows);

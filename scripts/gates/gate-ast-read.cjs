@@ -93,7 +93,7 @@ function tsOrNull() {
  * @param {string[]} options.roots 扫描根清单（相对 `root` 的 POSIX 路径）
  * @param {string} [options.root] 仓库根，默认 `process.cwd()`
  * @param {RegExp} [options.fileRe] 文件名过滤器，默认 `/\.tsx?$/`
- * @param {RegExp | null} [options.skipFileRe] 要跳过的文件名形态，默认跳 `.test.*`；
+ * @param {RegExp | null | undefined} [options.skipFileRe] 要跳过的文件名形态，默认跳 `.test.*`；
  *   传 `null` = 一个都不跳（多数判据的 `--with-tests` 档）
  * @param {boolean} [options.trimRel] 相对路径以扫描根为基准（默认以 `root` 为基准）
  * @param {(src: ParsedSource) => void} options.perSource 每份源文件调一次

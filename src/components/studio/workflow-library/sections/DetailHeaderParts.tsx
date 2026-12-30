@@ -1,9 +1,7 @@
 "use client";
-
 import { formatLocalStamp } from "~/lib/time-format";
 import type { WorkflowRow } from "../workflow-library-config";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
-
 /** 详情里的文件名：只取路径末段（完整路径走 Hint）。列表不再显示这三项（相关记录），
  *  改为点开工作流后在详情里如实呈现。 */
 export function fileNameOf(sourcePath: string | null | undefined): string | null {
@@ -43,10 +41,12 @@ export type DetailHeaderProps = {
   canResync: boolean;
   /** 开发版本机覆盖入口（相关记录）：仅 dev 由详情 controller 提供；正式版缺省。
    *  `currentMs` 是本机库里的值（null = 没覆盖，实际用固件值）。 */
-  devTimeout?: {
-    currentMs: number | null;
-    patch: (ms: number) => Promise<void>;
-  };
+  devTimeout?:
+    | {
+        currentMs: number | null;
+        patch: (ms: number) => Promise<void>;
+      }
+    | undefined;
   /** 工作流是否启用（相关记录）：关闭后所有选用界面都拿不到它。 */
   enabled: boolean;
   isTechnical: boolean;

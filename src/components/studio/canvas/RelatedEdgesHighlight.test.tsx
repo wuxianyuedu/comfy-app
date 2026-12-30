@@ -86,7 +86,7 @@ const Stage = ({
 }: {
   edges: Array<Edge>;
   nodeIds: ReadonlyArray<string>;
-  resolveNodeId?: (visualNodeId: string) => string | null;
+  resolveNodeId?: ((visualNodeId: string) => string | null) | undefined;
   sink: Sink;
 }) => {
   const [nodes, setNodes] = useNodesState(asNodes(nodeIds));
@@ -106,7 +106,10 @@ const Stage = ({
     },
     [setNodes],
   );
-  useRelatedEdgesHighlight(applyEdges, { resolveNodeId, setNodes: applyNodes });
+  useRelatedEdgesHighlight(applyEdges, {
+    ...(resolveNodeId === undefined ? {} : { resolveNodeId }),
+    setNodes: applyNodes,
+  });
 
   const select = useCallback(
     (nodeId: string, selected: boolean) => {
@@ -227,7 +230,7 @@ describe("订阅成本（#5128）", () => {
 
 describe("readEdgeFocusRole", () => {
   it("未标记 / 非法值都归零，只认三种关注级别", () => {
-    expect(readEdgeFocusRole({ data: undefined })).toBe("none");
+    expect(readEdgeFocusRole({})).toBe("none");
     expect(readEdgeFocusRole({ data: {} })).toBe("none");
     expect(readEdgeFocusRole({ data: { [EDGE_FOCUS_DATA_KEY]: "nonsense" } })).toBe("none");
     expect(readEdgeFocusRole({ data: { [EDGE_FOCUS_DATA_KEY]: "upstream" } })).toBe("upstream");

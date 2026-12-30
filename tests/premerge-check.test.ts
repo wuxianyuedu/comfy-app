@@ -161,13 +161,13 @@ describe("premerge-check —— 段的筛选", () => {
     expectAnchorMissRead(code, output);
     expect(code).toBe(0);
     const parsed: unknown = JSON.parse(output);
-    if (!isRecord(parsed) || !isUnknownArray(parsed.segments)) {
+    if (!isRecord(parsed) || !isUnknownArray(parsed["segments"])) {
       throw new Error("--json 输出形状不对（缺 segments 数组）");
     }
-    expect(parsed.code).toBe(0);
-    expect(parsed.segments).toHaveLength(1);
-    const firstSegment = parsed.segments[0];
-    if (!isRecord(firstSegment) || firstSegment.key !== "claims") {
+    expect(parsed["code"]).toBe(0);
+    expect(parsed["segments"]).toHaveLength(1);
+    const firstSegment = parsed["segments"][0];
+    if (!isRecord(firstSegment) || firstSegment["key"] !== "claims") {
       throw new Error("--json 的第一段不是 claims");
     }
   });
@@ -258,7 +258,7 @@ describe("premerge-check —— 带锚点的那两段真的在跑（不许恒退
      */
     /* 段表是 `Record<string, 联合>`，取数形状那一格在各成员上键不同 —— 这里按判据
      * 要问的三样取一个视图，而不是往生产类型里塞可选键。 */
-    const claims: { args?: Array<string>; kind: string; shape?: string } = SEGMENTS.claims!;
+    const claims: { args?: Array<string>; kind: string; shape?: string } = SEGMENTS["claims"]!;
     expect(claims.kind).toBe("anchored");
     expect(claims.shape).toBe("range");
     /* 反向那半：这一段不许再带回「空 args」的旧形态 —— 那就是缺陷本身。 */

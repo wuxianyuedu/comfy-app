@@ -33,7 +33,7 @@ import {
 } from "~/lib/workflow/workflow-param-mapping";
 import { isVideoMode, loraClassOf, loraSlotIndex } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
+import { sizeSourceForMode, type SizeSource } from "~/lib/workflow/workflow-size-source";
 import { referenceLoaderMax } from "./reference-loader-binding";
 
 /* #6444 拆件：本文件留「对外值 → 契约口 id → 值」（`toContractValues`）、
@@ -47,14 +47,15 @@ export {
   pruneEmptyExposedValues,
 } from "./workflow-encapsulation-values";
 import { toContractValues } from "./workflow-encapsulation-contract-values";
-import type { EncapsulatedInputs, WorkshopExposedValues } from "./workflow-encapsulation-types";
 
-export { negativeAsPositiveText } from "./workflow-encapsulation-duration";
-export type {
-  WorkshopExposedValues,
-  SizeSpecValue,
+import type {
   EncapsulatedInputs,
+  EncapsulationWarning,
+  SizeSpecValue,
+  WorkshopExposedValues,
 } from "./workflow-encapsulation-types";
+
+export type { EncapsulatedInputs, EncapsulationWarning, SizeSpecValue, WorkshopExposedValues };
 
 function hasEntry(entries: ReadonlyArray<{ id: string }>, id: string): boolean {
   return entries.some((entry) => entry.id === id);
@@ -64,17 +65,18 @@ function effectiveValuesFor(args: {
   mode: string | null | undefined;
   paramMap: unknown;
   values: WorkshopExposedValues;
-}): { effectiveValues: WorkshopExposedValues; sizeFromReference: boolean } {
+}): { effectiveValues: WorkshopExposedValues; sizeSource: SizeSource | null } {
   const referenceCap = referenceLoaderMax(args.paramMap);
-  const sizeFromReference = sizeSourceForMode(args.paramMap, args.mode) === "reference-image";
+  const sizeSource = sizeSourceForMode(args.paramMap, args.mode);
+  /* 尺寸来源已声明 ⇒ 尺寸是派生口：清掉外部尺寸值，不把它下发给工作流。 */
   const refs = args.values.referenceImages ?? [];
   const cappedRefs =
     referenceCap !== null && refs.length > referenceCap ? refs.slice(0, referenceCap) : undefined;
   const effectiveValues: WorkshopExposedValues = {
     ...(cappedRefs === undefined ? args.values : { ...args.values, referenceImages: cappedRefs }),
-    ...(sizeFromReference ? { size: undefined } : {}),
+    ...(sizeSource === null ? {} : { size: undefined }),
   };
-  return { effectiveValues, sizeFromReference };
+  return { effectiveValues, sizeSource };
 }
 
 function isReferenceUnlanded(args: {
@@ -131,10 +133,10 @@ function addSizeUnmatched(args: {
   entries: ReadonlyArray<{ id: string }>;
   reported: Set<string>;
   resolved: Record<string, string | null>;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   sizeValue: WorkshopExposedValues["size"];
 }): void {
-  if (args.sizeFromReference || args.sizeValue === undefined) {
+  if (args.sizeSource !== null || args.sizeValue === undefined) {
     return;
   }
   const sizeIds = args.entries
@@ -164,13 +166,79 @@ function addCustomUnmatched(args: {
   }
 }
 
+function assertReferenceCapacity(args: {
+  effectiveValues: WorkshopExposedValues;
+  entries: ReadonlyArray<{ cls: string; id: string }>;
+  identityReferenceCount: number;
+  mountReferenceCapacity?: number | undefined;
+}): { hasReferencePort: boolean; identityCount: number; referenceCapacity: number } {
+  const refs = args.effectiveValues.referenceImages ?? [];
+  const refSlotCount = args.entries.filter((entry) => entry.cls === "reference-image").length;
+  const referenceCapacity = Math.max(refSlotCount, args.mountReferenceCapacity ?? 0);
+  const identityCount = Math.max(0, args.identityReferenceCount);
+  const hasReferencePort = referenceCapacity > 0 || hasEntry(args.entries, "first-frame");
+  if (refs.length > 0 && !hasReferencePort) {
+    throw new Error(
+      `该工作流没有参考图输入口，本次 ${refs.length} 张参考图（含 ${identityCount} 张角色身份参考）无法生效；请换用带参考图输入口的工作流，或去工作流库为该工作流连参考图线`,
+    );
+  }
+  const firstFrameCanConsume =
+    refSlotCount === 0 &&
+    hasEntry(args.entries, "first-frame") &&
+    args.effectiveValues.firstFrame === undefined
+      ? 1
+      : 0;
+  const effectiveIdentityCapacity = referenceCapacity + firstFrameCanConsume;
+  if (identityCount > 0 && effectiveIdentityCapacity < identityCount) {
+    throw new Error(
+      `该工作流只有 ${effectiveIdentityCapacity} 个参考口，放不下 ${identityCount} 个角色身份参考（定妆照/三视图）；请换用参考口更多的工作流，或减少本次参与角色后再试`,
+    );
+  }
+  return { hasReferencePort, identityCount, referenceCapacity };
+}
+
+function buildWarningDetails(args: {
+  effectiveMode: string | null;
+  effectiveValues: WorkshopExposedValues;
+  hasReferencePort: boolean;
+  identityCount: number;
+  referenceCapacity: number;
+  reported: Array<string>;
+}): Array<EncapsulationWarning> {
+  const details: Array<EncapsulationWarning> = [];
+  const refs = args.effectiveValues.referenceImages ?? [];
+  for (const id of args.reported) {
+    if (id === "reference-image" || /^reference-image-\d+$/.test(id)) {
+      const reason = args.hasReferencePort
+        ? `工作流参考口容量不足（可用 ${args.referenceCapacity} 个，本次参考图 ${refs.length} 张）`
+        : "工作流没有参考图输入口，参考图无法落到任何端口";
+      details.push({
+        code: args.hasReferencePort ? "reference_slots_insufficient" : "reference_port_missing",
+        input: id,
+        reason,
+        suggestion: args.hasReferencePort
+          ? "请换用参考口更多的工作流，或减少参考图/角色数量后再试"
+          : "请换用带参考图输入口的工作流，或去工作流库为该工作流连参考图线",
+      });
+      continue;
+    }
+    details.push({
+      code: "unmatched_input",
+      input: id,
+      reason: "工作流没有连到对应端口的线，值无法落下",
+      suggestion: "请到工作流库给该工作流连线，或换用其它工作流",
+    });
+  }
+  return details;
+}
+
 function collectReportedUnmatched(args: {
   effectiveMode: string | null;
   effectiveValues: WorkshopExposedValues;
   entries: ReadonlyArray<{ cls: string; id: string }>;
   mountReferenceCapacity: number | undefined;
   resolved: Record<string, string | null>;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   unmatched: Array<string>;
 }): Array<string> {
   const reported = new Set(args.unmatched);
@@ -199,7 +267,7 @@ function collectReportedUnmatched(args: {
     entries: args.entries,
     reported,
     resolved: args.resolved,
-    sizeFromReference: args.sizeFromReference,
+    sizeSource: args.sizeSource,
     sizeValue: args.effectiveValues.size,
   });
   addCustomUnmatched({ entries: args.entries, reported, values: args.effectiveValues });
@@ -216,10 +284,12 @@ function collectReportedUnmatched(args: {
  *     不凭空造端口。
  */
 export function buildEncapsulatedInputs(args: {
-  contractIds?: ReadonlyArray<string>;
+  contractIds?: ReadonlyArray<string> | undefined;
+  /** 本次参考图里身份参考（定妆照/三视图）的数量；用于槽位不足时阻断并点名。 */
+  identityReferenceCount?: number;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
-  mountReferenceCapacity?: number;
+  mountReferenceCapacity?: number | undefined;
   paramMap: unknown;
   table?: SizePresetTable;
   values: WorkshopExposedValues;
@@ -236,7 +306,7 @@ export function buildEncapsulatedInputs(args: {
   if (!io || typeof io !== "object") {
     return { workflowInputs: [], unmatched: [], resolved: {}, blocked: [], warnings: [] };
   }
-  const { effectiveValues, sizeFromReference } = effectiveValuesFor({ mode, paramMap, values });
+  const { effectiveValues, sizeSource } = effectiveValuesFor({ mode, paramMap, values });
   const effectiveMode = mode ?? null;
   const entries = buildParamEntries(io, { mode: effectiveMode, contractIds });
   const mapping = parseParamMapping(paramMap);
@@ -264,10 +334,34 @@ export function buildEncapsulatedInputs(args: {
     entries,
     mountReferenceCapacity,
     resolved,
-    sizeFromReference,
+    sizeSource,
     unmatched,
   });
-  return { workflowInputs: inputs, unmatched: reported, resolved, blocked, warnings };
+
+  const { identityCount, referenceCapacity } = assertReferenceCapacity({
+    effectiveValues,
+    entries,
+    identityReferenceCount: args.identityReferenceCount ?? values.identityReferenceCount ?? 0,
+    mountReferenceCapacity,
+  });
+
+  const warningDetails = buildWarningDetails({
+    effectiveMode,
+    effectiveValues,
+    hasReferencePort: referenceCapacity > 0 || hasEntry(entries, "first-frame"),
+    reported,
+    identityCount,
+    referenceCapacity,
+  });
+
+  return {
+    workflowInputs: inputs,
+    unmatched: reported,
+    resolved,
+    blocked,
+    warnings,
+    ...(warningDetails.length > 0 ? { warningDetails } : {}),
+  };
 }
 
 /* ── unmatched 的用户口径 ──────────────────────────────────────────────

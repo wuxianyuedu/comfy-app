@@ -27,13 +27,13 @@ export function summarizeItems(runs, redConclusions) {
   const pending = [];
   for (const item of runs) {
     const run = isRecord(item) ? item : undefined;
-    const name = String(run?.name ?? "(未命名)");
-    if (run?.status !== "completed") {
-      pending.push(`${name}（${String(run?.status ?? "?")}）`);
+    const name = String(run?.["name"] ?? "(未命名)");
+    if (run?.["status"] !== "completed") {
+      pending.push(`${name}（${String(run?.["status"] ?? "?")}）`);
       continue;
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    const conclusion = String(run?.conclusion ?? "?");
+    const conclusion = String(run?.["conclusion"] ?? "?");
     if (redConclusions.has(conclusion)) {
       failing.push(`${name}（${conclusion}）`);
     } else {

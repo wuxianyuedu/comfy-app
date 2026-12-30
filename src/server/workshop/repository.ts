@@ -4,8 +4,15 @@ import { desc, eq, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { asRecord } from "~/lib/is-record";
 import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
-import { isProjectType } from "~/lib/workshop/types";
-import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
+import { parseProjectType } from "~/lib/workshop/project-type";
+import {
+  isProjectType,
+  type Character,
+  type PipelineStageId,
+  type ProjectType,
+  type Scene,
+  type Shot,
+} from "~/lib/workshop/types";
 import {
   episode,
   parseJsonColumn,
@@ -22,9 +29,12 @@ import {
   ensureProductionProject,
   readProductionContent,
   resolveOwnerUserId,
-  writeContentToProduction,
+  writeContentToProductionWithOutcome,
   type SessionContent,
 } from "./production-bridge";
+import { lookupContentSnapshot, rememberContentSnapshot } from "./content-snapshot-cache";
+import { updatedAtIso } from "./updated-at";
+import { recordStateWriteOutcome } from "./write-outcome";
 import type { WorkshopSessionState, WorkshopSessionSummary } from "./types";
 
 const VALID_STAGES: ReadonlyArray<PipelineStageId> = [
@@ -140,16 +150,16 @@ export function rowToState(row: WorkshopSession): WorkshopSessionState {
 
 export type CreateSessionInput = {
   /** 可选：建会话 / 绑项目时直接把项目归到这一集（episode.id）。 */
-  episodeId?: string | null;
-  idea?: string;
-  logline?: string;
+  episodeId?: string | null | undefined;
+  idea?: string | undefined;
+  logline?: string | undefined;
   /** 可选：绑定界面侧**既有**项目（proj_* = production.id）。缺省新建一对
    * project + production 行；给了就必须存在且归属一致（桥的口径）。 */
-  projectId?: string | null;
-  title?: string;
-  tone?: string;
-  type?: string;
-  userId?: string | null;
+  projectId?: string | null | undefined;
+  title?: string | undefined;
+  tone?: string | undefined;
+  type?: string | undefined;
+  userId?: string | null | undefined;
 };
 
 /** 把项目挂到集（唯一归属）：校验集归属与项目归属一致，已绑本项目则幂等。 */
@@ -199,19 +209,48 @@ export async function bindEpisodeToProject(input: {
     .where(eq(episode.id, input.episodeId));
 }
 
+type SessionMetaPatch = Partial<{
+  logline: string;
+  title: string;
+  tone: string;
+  type: ProjectType;
+}>;
+
+function pickSessionMetaPatch(
+  input: CreateSessionInput,
+  type: ProjectType | undefined,
+): SessionMetaPatch {
+  const patch: SessionMetaPatch = {};
+  if (input.title !== undefined) {
+    patch.title = input.title;
+  }
+  if (type !== undefined) {
+    patch.type = type;
+  }
+  if (input.tone !== undefined) {
+    patch.tone = input.tone;
+  }
+  if (input.logline !== undefined) {
+    patch.logline = input.logline;
+  }
+  return patch;
+}
+
 /** 新建会话并绑一对 project + production；回包带真实 projectId，供 MCP / CLI 直接交接（proj_*）。 */
 export async function createSession(
   input: CreateSessionInput = {},
 ): Promise<{ projectId: string; sessionId: string }> {
+  const type = input.type === undefined ? undefined : parseProjectType(input.type);
   const id = createId();
+  const title = input.title ?? "未命名工坊项目";
   // 桥：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
   const ownerId = await resolveOwnerUserId(input.userId ?? null);
-  const projectId = await ensureProductionProject(
-    input.projectId ?? null,
-    ownerId,
-    input.title ?? "未命名工坊项目",
-  );
+  const metaPatch = pickSessionMetaPatch(input, type);
+  const projectId = await ensureProductionProject(input.projectId ?? null, ownerId, title);
+  if (Object.keys(metaPatch).length > 0) {
+    await workshopDb.update(production).set(metaPatch).where(eq(production.id, projectId));
+  }
   if (input.episodeId !== undefined && input.episodeId !== null && input.episodeId !== "") {
     await bindEpisodeToProject({ episodeId: input.episodeId, ownerId, projectId });
   }
@@ -219,8 +258,8 @@ export async function createSession(
     id,
     userId: input.userId ?? null,
     projectId,
-    title: input.title ?? "未命名工坊项目",
-    type: input.type ?? "short_video",
+    title,
+    type: type ?? "short_video",
     tone: input.tone ?? "",
     logline: input.logline ?? "",
     idea: input.idea ?? "",
@@ -229,7 +268,9 @@ export async function createSession(
   return { projectId, sessionId: id };
 }
 
-export async function getSession(id: string): Promise<WorkshopSessionState | null> {
+export async function getSessionWithVersion(
+  id: string,
+): Promise<{ state: WorkshopSessionState; updatedAt: string } | null> {
   const rows = await workshopDb
     .select()
     .from(workshopSession)
@@ -239,16 +280,36 @@ export async function getSession(id: string): Promise<WorkshopSessionState | nul
   if (!row) {
     return null;
   }
-  const state = rowToState(row);
+  let state = rowToState(row);
+  let updatedAt = updatedAtIso(row.updatedAt) ?? new Date().toISOString();
   // 桥：绑定过的会话，内容权威读在 production——人在界面改了，
   // AI 下一次 get 读到的就是新的（FR-AG-01①「人改 AI 见」）。
   if (row.projectId !== null) {
     const content = await readProductionContent(row.projectId);
     if (content) {
-      return applyContentToState(state, content);
+      state = applyContentToState(state, content);
+      const prodRows = await workshopDb
+        .select({ updatedAt: production.updatedAt })
+        .from(production)
+        .where(eq(production.id, row.projectId))
+        .limit(1);
+      const prodUpdatedAt = updatedAtIso(prodRows[0]?.updatedAt);
+      if (prodUpdatedAt !== null) {
+        updatedAt = prodUpdatedAt;
+      }
     }
   }
-  return state;
+  state.updatedAt = updatedAt;
+  const snapshot = contentOf(state);
+  rememberContentSnapshot(`session:${id}`, updatedAt, snapshot);
+  if (row.projectId !== null) {
+    rememberContentSnapshot(`project:${row.projectId}`, updatedAt, snapshot);
+  }
+  return { state, updatedAt };
+}
+
+export async function getSession(id: string): Promise<WorkshopSessionState | null> {
+  return (await getSessionWithVersion(id))?.state ?? null;
 }
 
 export async function listSessions(): Promise<Array<WorkshopSessionSummary>> {
@@ -300,6 +361,11 @@ export async function listSessions(): Promise<Array<WorkshopSessionSummary>> {
   }));
 }
 
+export type UpdateStateOptions = {
+  /** 调用方读到的 updatedAt；给出且与当前不一致时做三方合并 / 冲突拒绝。 */
+  expectedUpdatedAt?: string | undefined;
+};
+
 export async function updateState(
   id: string,
   state: WorkshopSessionState,
@@ -307,6 +373,7 @@ export async function updateState(
    *  比对、只写会话真正改过的列（shots 按 shotId 叠加合并）——MCP 慢 IO 期间
    *  界面的并发改动不再被旧快照整列覆盖。 */
   baseline?: WorkshopSessionState,
+  options: UpdateStateOptions = {},
 ): Promise<void> {
   await workshopDb.transaction(
     async (tx) => {
@@ -329,16 +396,31 @@ export async function updateState(
         const ownerId = await resolveOwnerUserId(row.userId);
         projectId = await ensureProductionProject(null, ownerId, state.meta.title, tx);
       }
-      await writeContentToProduction(
+      const expectedUpdatedAt = options.expectedUpdatedAt;
+      const callerBaseline =
+        expectedUpdatedAt === undefined
+          ? null
+          : (lookupContentSnapshot(`project:${projectId}`, expectedUpdatedAt) ??
+            lookupContentSnapshot(`session:${id}`, expectedUpdatedAt));
+      const outcome = await writeContentToProductionWithOutcome(
         projectId,
         row.userId ?? (await resolveOwnerUserId(row.userId)),
         contentOf(state),
         tx,
-        baseline === undefined ? undefined : contentOf(baseline),
+        {
+          baseline: baseline === undefined ? undefined : contentOf(baseline),
+          options: {
+            ...(callerBaseline === null ? {} : { callerBaseline }),
+            ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
+            ...(state.updatedAt === undefined ? {} : { writeVersion: state.updatedAt }),
+          },
+        },
       );
       // 会话行：idea / stage / projectId 是自己的权威字段；内容列写镜像，
       // 防「直接读表的人看到陈旧内容」的第二真值困惑（权威读始终在 production）。
-      const nextRow = stateToRow(state);
+      // 三方合并后内容以 outcome.content 为准，镜像也同步成合并后的内容。
+      const mirrored = applyContentToState(state, outcome.content);
+      const nextRow = stateToRow(mirrored);
       nextRow.scenes = parseJsonColumn("workshopSession.scenes", nextRow.scenes, id);
       nextRow.characters = parseJsonColumn("workshopSession.characters", nextRow.characters, id);
       nextRow.shots = parseJsonColumn("workshopSession.shots", nextRow.shots, id);
@@ -346,6 +428,10 @@ export async function updateState(
         .update(workshopSession)
         .set({ ...nextRow, projectId })
         .where(eq(workshopSession.id, id));
+      rememberContentSnapshot(`session:${id}`, outcome.updatedAt, outcome.content);
+      rememberContentSnapshot(`project:${projectId}`, outcome.updatedAt, outcome.content);
+      state.updatedAt = outcome.updatedAt;
+      recordStateWriteOutcome(state, { stale: outcome.stale, updatedAt: outcome.updatedAt });
     },
     { behavior: "immediate" },
   );
@@ -356,7 +442,7 @@ export async function deleteSession(id: string): Promise<boolean> {
   // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场）：
   // drizzle 的 SqliteRemoteResult 类型只声明 rows，故按驱动实际返回形状取一次；
   // 只有数字才认，外来/异常值按 0 回落。
-  const changes = asRecord(result)?.changes;
+  const changes = asRecord(result)?.["changes"];
   return (typeof changes === "number" ? changes : 0) > 0;
 }
 

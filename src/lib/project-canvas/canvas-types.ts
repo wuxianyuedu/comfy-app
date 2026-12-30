@@ -15,22 +15,6 @@ export type NodeKind =
   | "picture"
   | "movie";
 
-/* 某个模型在它节点界面上暴露哪些参数。
- * 不同模型 → 不同参数集。节点只渲染这里列出的参数、并按列出的顺序排列，
- * 因此换模型会动态更新表单。 */
-export type ModelParamSchema = {
-  cfg?: boolean;
-  duration?: boolean; // 视频时长（秒）
-  fps?: boolean; // video
-  frames?: boolean; // 视频帧数
-  negative?: boolean;
-  prompt?: boolean;
-  ratio?: boolean; // 宽高比选择器
-  seed?: boolean;
-  size?: boolean; // 图片分辨率，或视频分辨率
-  steps?: boolean;
-};
-
 /**
  * 画布逻辑节点的**严格字段声明**（不含索引签名）。
  *
@@ -100,7 +84,7 @@ export type StrictCanvasNodeData = {
   mediaKind?: "image" | "video";
 
   /** 上传素材（图片 / 影片）的原始文件名，显示在卡片头部。 */
-  mediaName?: string;
+  mediaName?: string | undefined;
 
   /** `/api/upload` 产出的 ComfyUI input 目录文件名
    * （它已经可以直接当 LoadImage / LoadVideo 的输入源）。 */
@@ -124,7 +108,7 @@ export type StrictCanvasNodeData = {
   prompt: string;
 
   resultMediaType?: string;
-  resultPath?: string;
+  resultPath?: string | undefined;
 
   scriptText?: string;
   seed: string;
@@ -150,7 +134,7 @@ export type StrictCanvasNodeData = {
   status: "idle" | "running" | "done" | "error";
   steps: number;
   // 结果
-  taskId?: string;
+  taskId?: string | undefined;
   // script node
   theme: string;
   // 链路串联：这个 inputImage 是从哪个上游节点自动喂进来的（节点 id）

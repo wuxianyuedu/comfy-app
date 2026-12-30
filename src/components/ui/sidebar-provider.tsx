@@ -36,7 +36,7 @@ export const SidebarProvider = ({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  defaultOpen?: boolean;
+  defaultOpen?: boolean | undefined;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
 }) => {

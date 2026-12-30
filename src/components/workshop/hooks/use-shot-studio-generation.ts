@@ -1,5 +1,4 @@
 "use client";
-
 import { errorMessage } from "~/lib/error-message";
 import {
   buildLibraryWorkflowInput,
@@ -12,16 +11,18 @@ import {
   type GenerateInput,
   type RemoteReferenceSelection,
 } from "~/lib/workshop/generation-client";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
-import { buildShotReferenceInput, referenceRoleAnnotation } from "~/lib/workshop/reference-roles";
+import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
+import { resolveShotModelPrompt } from "~/lib/workshop/prompt-compiler";
+import { resolveWorkflowOptionDialect } from "~/lib/workshop/generation-client-workflows";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
-import type { Shot } from "~/lib/workshop/types";
+import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
+import type { PromptMeta } from "~/lib/workshop/prompt-builder";
+import { findSceneById, findStyleBySlug } from "../shot-studio-helpers";
 import type { TestCandidate } from "../model-test-config-candidates";
 import type { Props } from "../ShotStudioParts";
 import { generateRemoteShot, resolveSeed } from "../ShotStudioParts";
 import { parseShotSize, type ShotSizeState } from "../shot-size-config";
-
 /** 参考图上传失败 / 槽位截断 / 工作流未命中端口的提示合并成一条（去重、丢弃空值）。 */
 function shotNoticeText(
   refs: { failedCount: number; warnings: ReadonlyArray<string> },
@@ -55,27 +56,33 @@ function remoteReferencesFor(
 export function useShotStudioGeneration({
   characters,
   flushProgress,
+  meta,
   modelSelection,
   onNotice,
   patchShot,
   projectId,
   reportProgress,
+  scenes,
   seedInput,
   selectedCandidate,
   setShotError,
   shotSize,
+  styles,
 }: {
-  characters: Props["characters"];
+  characters: Array<Character>;
   flushProgress: (key: string, value: number) => void;
+  meta?: PromptMeta | undefined;
   modelSelection: Props["modelSelection"];
   onNotice: Props["onNotice"];
   patchShot: (id: string, patch: Partial<Shot>) => void;
   projectId: Props["projectId"];
   reportProgress: (key: string, value: number) => void;
+  scenes: Array<Scene>;
   seedInput: string;
   selectedCandidate: TestCandidate | null;
   setShotError: (id: string, message: string | undefined) => void;
   shotSize: ShotSizeState;
+  styles: Array<StyleRef>;
 }) {
   /** 等一个本地 ComfyUI 任务；SSE 流落定后 resolve。
    *
@@ -144,7 +151,9 @@ export function useShotStudioGeneration({
         /* 镜头存的是尺寸表达（老数据可能是"832x1216"，回读时归一）——
          * 尺寸只表达一次，两种目标形状都由它现算。 */
         const sizeSpec = parseShotSize(
-          shot.params.size !== undefined && shot.params.size !== "" ? shot.params.size : shotSize,
+          shot.params["size"] !== undefined && shot.params["size"] !== ""
+            ? shot.params["size"]
+            : shotSize,
         );
         /* 参考图（流程 §4 的口径）：镜头级多选（首张为主图）优先，
          * 留空回落出场角色的定妆照；没连参考图口的工作流会经 unmatched 提示，
@@ -153,7 +162,17 @@ export function useShotStudioGeneration({
         /* 参考图注解与自主 run 同源：按上传后实际保留的槽位与职责拼接，超限如
          * 16 张槽上限也随 warnings 一并上屏。 */
         const referenceInput = buildShotReferenceInput(shot, characters);
-        const prompt = appendPromptOnce(shot.prompt, referenceRoleAnnotation(refs.roles, true));
+        const scene = findSceneById(scenes, shot.sceneId);
+        const style = findStyleBySlug(styles, shot.skillSlug);
+        const dialect = resolveWorkflowOptionDialect(selectedCandidate.workflow);
+        const prompt = resolveShotModelPrompt({
+          characters,
+          dialect: dialect.dialect,
+          meta,
+          scene,
+          shot,
+          style,
+        });
         /* 没有内置模板作为回落：本地通道必须先在工作流库选好一个生图工作流
          *（封装口径只暴露 提示词 / 尺寸 / 参考图，其余走工作流默认值），否则
          * 没有可执行的图。见 generateShot 入口的门禁。 */
@@ -167,7 +186,12 @@ export function useShotStudioGeneration({
           ...(loras.length > 0 ? { loras } : {}),
           // 高级 · 种子：默认随机（留空每次新 seed），填数字则 pin 住（见 resolveSeed）。
           seed: resolveSeed(seedInput),
-          ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
+          ...(refs.files.length > 0
+            ? {
+                referenceImages: refs.files,
+                identityReferenceCount: referenceInput.identityReferenceCount,
+              }
+            : {}),
         });
         /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
          * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */
@@ -191,11 +215,14 @@ export function useShotStudioGeneration({
       const { url } = await generateRemoteShot({
         shot,
         characters,
+        meta,
         references,
+        scene: findSceneById(scenes, shot.sceneId),
         selectedCandidate,
         modelSelection,
         shotSize,
         seedInput,
+        style: findStyleBySlug(styles, shot.skillSlug),
       });
       patchShot(shot.id, { status: "done", imageUrl: url });
       return null;

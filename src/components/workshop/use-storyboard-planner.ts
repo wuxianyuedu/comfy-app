@@ -1,12 +1,10 @@
 "use client";
 /* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
-
 /**
  * StoryboardPlanner 的状态与全部业务逻辑抽离为 hook：三通道提取 + 外部导入、
  * 从剧本导入 / AI 智能拆镜 / 批量生成 / 清空、镜头字段更新与提示词重算。
  * 主组件仅负责渲染；行为与原组件内联实现逐值一致。
  */
-
 import { useState } from "react";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import type { Shot, Scene, Character, StyleRef } from "~/lib/workshop/types";
@@ -18,6 +16,7 @@ import {
 } from "~/lib/workshop/prompt-builder";
 import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
 import { setShotApproved as applyShotApproved } from "~/lib/workshop/storyboard-quality";
+import { shotApprovalShapeOf } from "./shot-approval-shape";
 import { nextPromptOverride, resolveShotPrompt } from "~/lib/workshop/prompt-override";
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { runWithConcurrency } from "~/lib/async/async-pool";
@@ -32,10 +31,8 @@ import { buildStoryboardMessages, parseStoryboard, type RawShot } from "~/lib/ll
 import { errorMessage } from "~/lib/error-message";
 import { useStoryboardExtractFlow } from "./use-storyboard-extract-flow";
 import { useStoryboardPolish } from "./use-storyboard-polish";
-
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别），由管线页传入。 */
 export type ShotProgress = Record<string, { label?: string; pct: number }>;
-
 export type Props = {
   characters: Array<Character>;
   /** 分镜「从剧本提取」会话(busy/progress/日志)已收归 controller，经 props 注入；
@@ -56,7 +53,6 @@ export type Props = {
   shots: Array<Shot>;
   styles: Array<StyleRef>;
 };
-
 /** 条目 → 既有 Shot 结构(场景/角色关联与提示词重算复用既有链路) */
 function recompute(
   shot: Shot,
@@ -75,7 +71,6 @@ function recompute(
     params: { ...shot.params, ...params },
   };
 }
-
 function scriptShots(scenes: Array<Scene>, existingCount: number, meta?: PromptMeta): Array<Shot> {
   const built: Array<Shot> = [];
   let n = existingCount;
@@ -103,7 +98,6 @@ function scriptShots(scenes: Array<Scene>, existingCount: number, meta?: PromptM
   });
   return built;
 }
-
 function applyShotPatch(shot: Shot, patch: Partial<Shot>): Shot {
   const next = { ...shot, ...patch };
   const override = nextPromptOverride(shot.promptOverridden, patch);
@@ -122,7 +116,7 @@ function shotFromRaw(
   scene: Scene,
   index: number,
   characters: Array<Character>,
-  options: { meta?: PromptMeta; style?: StyleRef },
+  options: { meta?: PromptMeta | undefined; style?: StyleRef | undefined },
 ): Shot {
   const rawNames = new Set(raw.characterNames);
   const charIds = characters
@@ -228,7 +222,7 @@ export function useStoryboardPlanner(props: Props) {
   /* 镜头级人工审批（FR-QA-03 ⑤）：只翻 `approved` 一个键，**不经 `updateShot`**——
    * 不走 `recompute()`，避免重建提示词覆盖用户手改；写回走既有 `onShotsChange`，不新增 IO。 */
   function setShotApproved(id: string, approved: boolean) {
-    onShotsChange(applyShotApproved(shots, id, approved));
+    onShotsChange(applyShotApproved(shots.map(shotApprovalShapeOf), id, approved));
   }
 
   /* 清空走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生 `confirm()`

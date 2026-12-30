@@ -44,13 +44,10 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { requestJson, requestText } from "./ci-github-verdict-request.mjs";
-
 /** 落盘文件里单 job 日志的字节上限（64 MiB）：正常失败日志远小于它，超界时保留首尾并明示。 */
 export const JOB_LOG_FILE_MAX_BYTES = 64 * 1024 * 1024;
-
 /** 一次回读落盘的总量上限（256 MiB）：多 job 都超界时也不至于把磁盘写爆。 */
 export const RUN_LOGS_TOTAL_MAX_BYTES = 256 * 1024 * 1024;
-
 /**
  * stage 日志里「失败 step 窗口」的字节预算（60 KiB）。
  *
@@ -58,23 +55,17 @@ export const RUN_LOGS_TOTAL_MAX_BYTES = 256 * 1024 * 1024;
  * 与落盘路径，留 40 KiB 给这些读数 ⇒ 窗口压到 60 KiB 以内，保证窗口**自己**完整可见。
  */
 export const STAGE_WINDOW_MAX_BYTES = 60 * 1024;
-
 /** 失败窗口找不到 `##[group]` 边界时，兜底取末这么多行（没有边界时末段最接近真因）。 */
 export const FAILURE_WINDOW_TAIL_LINES = 200;
-
 /** 窗口截断时保留的首尾行数（与 `truncateJobLog` 同一族口径）。 */
 export const WINDOW_HEAD_LINES = 60;
 export const WINDOW_TAIL_LINES = 160;
-
 /** 落盘目录（相对检出根，`.comfy-ci/` 在 `.gitignore` 内）。 */
 export const JOB_LOGS_DIR_REL = ".comfy-ci/tmp/github-verdict-logs";
-
 /** 落盘文件名（一次回读一份）。 */
 export const JOB_LOGS_FILE_NAME = "verdict-logs.txt";
-
 /** 判定文件（回读格只**写**它、退码 0；`ci-github-verdict-decide.mjs` 读它、退真码）。 */
 export const VERDICT_DECISION_FILE_NAME = "decision.json";
-
 /**
  * 压缩分块的单块 base64 字节上限：**90000**。
  *
@@ -83,10 +74,8 @@ export const VERDICT_DECISION_FILE_NAME = "decision.json";
  * （90000 × 1.008 ≈ 90720）⇒ 单 stage 合计约 91 KiB，留 11 KiB 余量给平台自己那行。
  */
 export const LOG_CHUNK_MAX_BYTES = 90_000;
-
 /** base64 每行字符数（折行只为让日志可读 / 可复制，不改变字节语义）。 */
 export const LOG_CHUNK_WRAP_CHARS = 120;
-
 /**
  * 静态分块 stage 的块数（`.cnb.yml` 里就这么多格）——**别搞出几十个**。
  *
@@ -96,16 +85,12 @@ export const LOG_CHUNK_WRAP_CHARS = 120;
  * 超出的那一档照实念「只有前 3 块」，全量仍走每个 job 的下载端点（不静默丢）。
  */
 export const LOG_CHUNK_STATIC_STAGES = 3;
-
 /** 分块落地目录（相对检出根，与全量正文同一个 `tmp` 子树，gitignore 内）。 */
 export const LOG_CHUNKS_DIR_REL = `${JOB_LOGS_DIR_REL}/chunks`;
-
 /** 分块清单文件名（块数 / 整包 sha256 / 尺寸都在它里面）。 */
 export const LOG_MANIFEST_FILE_NAME = "manifest.json";
-
 /** `ghp_…` / `github_pat_…` 这类令牌形状（脱敏兜底；精确令牌值另有一跳）。 */
 const TOKEN_SHAPES = [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/gu, /\bgh[pousr]_[A-Za-z0-9]{20,}\b/gu];
-
 /**
  * 敏感键名（`*_TOKEN` / `*_SECRET` / `PASSWORD` / `*_KEY` …）。
  *
@@ -113,16 +98,12 @@ const TOKEN_SHAPES = [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/gu, /\bgh[pousr]_[A-Za-z
  * （`{"password":"…"}`）—— 只抹裸串的话，落盘文件里仍会留下可直接复用的凭据。
  */
 const SECRET_KEY = String.raw`[A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|ACCESS_KEY|CREDENTIAL)[A-Za-z0-9_]*`;
-
 /** `KEY=value` 形状（env 文件 / 命令行回显）；值抹成 `<redacted>`，键名保留可读。 */
 const ENV_SECRET = new RegExp(String.raw`(${SECRET_KEY})(\s*=\s*)([^\s"'\x60]+)`, "giu");
-
 /** `{"key":"value"}` 形状（JSON 回显）；只抹值，引号与键名保留。 */
 const JSON_SECRET = new RegExp(String.raw`("${SECRET_KEY}"\s*:\s*")([^"]*)(")`, "giu");
-
 /** 本仓检出根（`scripts/` 的上一层）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
-
 /**
  * 是不是一个可按键取值的对象（API 回话里的条目都是 `unknown`，先过这一跳）。
  *
@@ -132,7 +113,6 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 function isRecord(value) {
   return typeof value === "object" && value !== null;
 }
-
 /**
  * 数组读数（不是数组时给空表 —— 调用方不必再判一次）。
  *
@@ -142,7 +122,6 @@ function isRecord(value) {
 function asList(value) {
   return Array.isArray(value) ? value : [];
 }
-
 /**
  * job 清单 URL。
  *
@@ -153,7 +132,6 @@ function asList(value) {
 export function runJobsUrl(repo, runId) {
   return `https://api.github.com/repos/${repo}/actions/runs/${String(runId)}/jobs?per_page=100`;
 }
-
 /**
  * 单 job 日志 URL（`/actions/jobs/{job_id}/logs`，需 `actions: read`）。
  *
@@ -164,7 +142,6 @@ export function runJobsUrl(repo, runId) {
 export function jobLogUrl(repo, jobId) {
   return `https://api.github.com/repos/${repo}/actions/jobs/${String(jobId)}/logs`;
 }
-
 /**
  * 抹掉令牌：**精确值**先抹（环境变量里那一串），再抹 `ghp_…` / `github_pat_…` 形状 ——
  * 日志里可能带别的令牌片段，形状兜底不留空档。落盘前必须过这一跳。
@@ -189,7 +166,6 @@ export function redactSecrets(text, token) {
   );
   return out;
 }
-
 /**
  * 按字节上限截断一段文本：未超界原样返回；超界保留首尾并明示截了多少。
  * 单行超长时只在整体超界的情形下再压行（防「一行几十 MB」）。
@@ -222,7 +198,6 @@ export function truncateJobLog(text, maxBytes = JOB_LOG_FILE_MAX_BYTES) {
     truncated: true,
   };
 }
-
 /**
  * 从一段 job 日志里抽出「失败窗口」：优先取 `##[error]` 所在的 `##[group]` 段
  * （GitHub 把每一步的日志用 `##[group]Run …` 包起来），找不到边界时取末
@@ -256,7 +231,6 @@ export function extractFailureWindow(text) {
   }
   return { errors, lines: lines.slice(start, end), startLine: start + 1 };
 }
-
 /**
  * 把失败窗口压进 stage 预算：超界保留首尾，写「已截到 N 行 / 上限 M 字节（全量见下载端点）」。
  *
@@ -319,7 +293,6 @@ export function capStageWindow(win, maxBytes = STAGE_WINDOW_MAX_BYTES) {
     maxBytes,
   };
 }
-
 /**
  * 把一次读数的失败形态翻译成**一行可读的缺因**（带 HTTP 状态 / 网络错误原文）。
  *
@@ -346,7 +319,6 @@ function noteReadFailure(log, what, res) {
     `[verdict]   ${what}取不到：网络没通（${String(res.error ?? "未知")}）—— 缺的只是日志，判决不受影响`,
   );
 }
-
 /**
  * 真身落盘：先清掉上一次的文件（单 run 只留一份，防大文件堆积），再写这一份。
  *
@@ -360,7 +332,6 @@ function writeLogsFile(text) {
   writeFileSync(path.join(dir, JOB_LOGS_FILE_NAME), text, "utf8");
   return `${JOB_LOGS_DIR_REL}/${JOB_LOGS_FILE_NAME}`;
 }
-
 /**
  * base64 折行（纯函数）：只换行、不改字符 —— 拼回来必须与原串逐字相同。
  *
@@ -378,7 +349,6 @@ export function wrapBase64(text, width = LOG_CHUNK_WRAP_CHARS) {
   }
   return lines.join("\n");
 }
-
 /**
  * 把全量正文压成可打印的分块包（纯函数）：`gzip` → `base64` → 按
  * {@link LOG_CHUNK_MAX_BYTES} 切块。
@@ -411,7 +381,6 @@ export function packFailingLogs(text) {
     sha256: createHash("sha256").update(gzip).digest("hex"),
   };
 }
-
 /**
  * 分块清单（纯函数）：块数 / 印几块 / 整包 sha256 / 尺寸 / 拼回命令，一次写全。
  *
@@ -438,7 +407,6 @@ export function buildChunkManifest(pack, printed = LOG_CHUNK_STATIC_STAGES) {
       "按 chunk-1.b64 … chunk-N.b64 顺序拼接（去掉换行）→ base64 解码 → gunzip → 取 sha256 核对",
   };
 }
-
 /**
  * 真身落分块：与全量正文同一个 `tmp` 子树，**每次先清空上一次的块**（单 run 只留一份）。
  *
@@ -456,7 +424,6 @@ function writeChunkFiles(pack, manifest) {
   writeFileSync(path.join(dir, LOG_MANIFEST_FILE_NAME), JSON.stringify(manifest, null, 2), "utf8");
   return `${LOG_CHUNKS_DIR_REL}/${LOG_MANIFEST_FILE_NAME}`;
 }
-
 /**
  * 打掉一个判红 job 的失败 step（只念、不改判决）。
  *
@@ -465,18 +432,17 @@ function writeChunkFiles(pack, manifest) {
  * @param {ReadonlySet<string>} redConclusions 判红词表
  */
 function logFailedJobSteps(io, job, redConclusions) {
-  for (const step of asList(job.steps)) {
+  for (const step of asList(job["steps"])) {
     if (!isRecord(step)) {
       continue;
     }
-    if (redConclusions.has(String(step.conclusion))) {
+    if (redConclusions.has(String(step["conclusion"]))) {
       io.log(
-        `[verdict]     失败 step #${String(step.number ?? "?")}「${String(step.name ?? "(未命名 step)")}」（${String(step.conclusion)}）`,
+        `[verdict]     失败 step #${String(step["number"] ?? "?")}「${String(step["name"] ?? "(未命名 step)")}」（${String(step["conclusion"])}）`,
       );
     }
   }
 }
-
 /**
  * 按剩余 stage 预算打失败注解；返回扣完之后的预算。
  *
@@ -504,7 +470,6 @@ function emitFailureAnnotations(io, errors, stageBudget) {
   }
   return budget;
 }
-
 /**
  * 判红那一跑的回读入口：**永不抛异常、永不改判据**。
  *
@@ -521,7 +486,7 @@ function emitFailureAnnotations(io, errors, stageBudget) {
 export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
   try {
     const redRuns = runs.filter(
-      (run) => isRecord(run) && redConclusions.has(String(run.conclusion)),
+      (run) => isRecord(run) && redConclusions.has(String(run["conclusion"])),
     );
     if (redRuns.length === 0) {
       io.log(
@@ -546,8 +511,8 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
       if (!isRecord(run)) {
         continue;
       }
-      const runId = run.id;
-      const title = String(run.display_title ?? "");
+      const runId = run["id"];
+      const title = String(run["display_title"] ?? "");
       if (runId === undefined || runId === null) {
         io.log("[verdict]   run 回话里没有 id —— 跳过 job 日志（只回读 conclusion）");
         continue;
@@ -561,15 +526,13 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
         continue;
       }
       const body = isRecord(res.body) ? res.body : {};
-      const jobs = asList(body.jobs);
+      const jobs = asList(body["jobs"]);
       if (jobs.length === 0) {
         io.log("[verdict]   job 列表读到了但为空（0 个 job）—— 与「取不到」不是同一形");
         continue;
       }
-      const failed = jobs.filter(
-        (job) =>
-          isRecord(job) && job.status === "completed" && redConclusions.has(String(job.conclusion)),
-      );
+      // oxfmt-ignore
+      const failed = jobs.filter((job) => isRecord(job) && job["status"] === "completed" && redConclusions.has(String(job["conclusion"])));
       if (failed.length === 0) {
         io.log(`[verdict]   这条 run 的 ${String(jobs.length)} 个 job 里没有判红的（日志无对象）`);
         continue;
@@ -578,14 +541,15 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
         if (!isRecord(job)) {
           continue;
         }
-        const name = String(job.name ?? "(未命名 job)");
-        io.log(`[verdict]   ✗ job「${name}」（${String(job.conclusion)}）`);
+        const name = String(job["name"] ?? "(未命名 job)");
+        io.log(`[verdict]   ✗ job「${name}」（${String(job["conclusion"])}）`);
         logFailedJobSteps(io, job, redConclusions);
-        if (job.id === undefined || job.id === null) {
+        if (job["id"] === undefined || job["id"] === null) {
           io.log(`[verdict]   job「${name}」没有 id —— 跳过日志（只回读 conclusion）`);
           continue;
         }
-        const logRes = await requestText(io, jobLogUrl(repo, String(job.id)), `job「${name}」日志`);
+        // oxfmt-ignore
+        const logRes = await requestText(io, jobLogUrl(repo, String(job["id"])), `job「${name}」日志`);
         if (!logRes.ok) {
           noteReadFailure(io.log, `job「${name}」日志`, logRes);
           continue;
@@ -598,7 +562,7 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
         /* 全量通道 = GA 的日志端点本身（这一档上没 docker：`cnbcool/attachments` 那类上传格
          * 0s 就红 `Runner does not enable Docker.`）。给 URL，不再把正文印第二遍。 */
         io.log(
-          `[verdict]     全量下载：${jobLogUrl(repo, String(job.id))}（需 actions: read；共 ${String(clean.split("\n").length)} 行 / ${String(Buffer.byteLength(clean, "utf8"))} 字节）`,
+          `[verdict]     全量下载：${jobLogUrl(repo, String(job["id"]))}（需 actions: read；共 ${String(clean.split("\n").length)} 行 / ${String(Buffer.byteLength(clean, "utf8"))} 字节）`,
         );
         if (archiveBytes < RUN_LOGS_TOTAL_MAX_BYTES) {
           const cut = truncateJobLog(clean, JOB_LOG_FILE_MAX_BYTES);
@@ -606,7 +570,7 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
           archiveFiles += 1;
           archive.push(
             "",
-            `== run ${String(runId)} / job「${name}」（${String(job.conclusion)}）==`,
+            `== run ${String(runId)} / job「${name}」（${String(job["conclusion"])}）==`,
             cut.truncated
               ? `# 已截到 ${String(cut.shownLines)} 行 / 上限 ${String(JOB_LOG_FILE_MAX_BYTES)} 字节（原始 ${String(cut.totalLines)} 行 / ${String(cut.bytes)} 字节）`
               : `# ${String(cut.totalLines)} 行 / ${String(cut.bytes)} 字节`,

@@ -44,6 +44,8 @@ type Props = {
   /** 工坊流水线的剧本 markdown(既有状态,经 props 传入,不改变数据归属) */
   scriptMarkdown?: string;
   styles: Array<StyleRef>; // available Skill styles
+  /** 视觉圣经（已知设定，含角色识别色）：提取角色时喂给模型。 */
+  visualBible?: string | undefined;
 };
 
 /** 一句话生成区里的文本模型级联：候选解析与通道值换算收在调用处，
@@ -79,6 +81,7 @@ export const CharacterDesigner = ({
   styles,
   onCharactersChange,
   scriptMarkdown,
+  visualBible,
   projectType,
   extract,
   portrait,
@@ -116,6 +119,7 @@ export const CharacterDesigner = ({
     styles,
     onCharactersChange,
     scriptMarkdown,
+    visualBible,
     projectType,
     extract,
     config,

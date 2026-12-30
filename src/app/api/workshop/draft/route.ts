@@ -70,11 +70,11 @@ export async function PUT(req: NextRequest) {
   if (isErrorResponse(body)) {
     return body;
   }
-  const project = typeof body.project === "string" && body.project ? body.project : null;
+  const project = typeof body["project"] === "string" && body["project"] ? body["project"] : null;
   if (project === null || project === "") {
     return NextResponse.json({ error: "project 不能为空" }, { status: 400 });
   }
-  const draft = parseDraftDto(body.draft);
+  const draft = parseDraftDto(body["draft"]);
   try {
     /* 归属校验（ISSUE #4556，与 tRPC task.detail 同口径）：他人的草稿按 NOT_FOUND
      * 拒绝——不区分「不存在」与「不是你的」，避免借状态码探得他人项目 id 的存在性。

@@ -56,44 +56,42 @@ export function feedbackFileName(stamp: string): string {
   return `feedback-${stamp}`;
 }
 
+function isFeedbackImage(image: unknown): boolean {
+  if (typeof image !== "object" || image === null) {
+    return false;
+  }
+  const rec = asRecord(image);
+  if (rec === null || typeof rec["dataUrl"] !== "string" || !rec["dataUrl"].startsWith("data:")) {
+    return false;
+  }
+  return typeof rec["name"] === "string";
+}
+
 /** 校验一份反馈草稿；同时收窄类型（校验即守卫，服务端不必再作类型断言）。 */
 export function validateFeedbackDraft(draft: unknown): draft is FeedbackDraft {
   if (typeof draft !== "object" || draft === null) {
     return false;
   }
   const d = asRecord(draft);
-  if (d === null || typeof d.description !== "string" || d.description.trim() === "") {
+  if (
+    d === null ||
+    typeof d["description"] !== "string" ||
+    d["description"].trim() === "" ||
+    d["description"].length > MAX_DESCRIPTION_CHARS
+  ) {
     return false;
   }
-  if (d.description.length > MAX_DESCRIPTION_CHARS) {
+  if (!Array.isArray(d["images"]) || d["images"].length > MAX_IMAGES) {
     return false;
   }
-  if (!Array.isArray(d.images) || d.images.length > MAX_IMAGES) {
-    return false;
-  }
-  if (!isEnvironment(d.environment)) {
-    return false;
-  }
-  if (typeof d.includeDiagnostics !== "boolean") {
+  if (!isEnvironment(d["environment"]) || typeof d["includeDiagnostics"] !== "boolean") {
     return false;
   }
   /* 元信息可缺省（老客户端不带），带了就四个字段都得是字符串。 */
-  if (d.meta !== undefined && !isFeedbackMeta(d.meta)) {
+  if (d["meta"] !== undefined && !isFeedbackMeta(d["meta"])) {
     return false;
   }
-  for (const image of d.images) {
-    if (typeof image !== "object" || image === null) {
-      return false;
-    }
-    const rec = asRecord(image);
-    if (rec === null || typeof rec.dataUrl !== "string" || !rec.dataUrl.startsWith("data:")) {
-      return false;
-    }
-    if (typeof rec.name !== "string") {
-      return false;
-    }
-  }
-  return true;
+  return d["images"].every(isFeedbackImage);
 }
 
 /** 环境信息只作展示，四个字段都要求字符串；缺一不收窄（不是错误，只是形状不符）。 */
@@ -104,10 +102,10 @@ function isEnvironment(value: unknown): boolean {
   const e = asRecord(value);
   return (
     e !== null &&
-    typeof e.appVersion === "string" &&
-    typeof e.platform === "string" &&
-    typeof e.userAgent === "string" &&
-    typeof e.when === "string"
+    typeof e["appVersion"] === "string" &&
+    typeof e["platform"] === "string" &&
+    typeof e["userAgent"] === "string" &&
+    typeof e["when"] === "string"
   );
 }
 
@@ -119,10 +117,10 @@ function isFeedbackMeta(value: unknown): value is FeedbackMeta {
   const m = asRecord(value);
   return (
     m !== null &&
-    typeof m.area === "string" &&
-    typeof m.kind === "string" &&
-    typeof m.severity === "string" &&
-    typeof m.reproducibility === "string"
+    typeof m["area"] === "string" &&
+    typeof m["kind"] === "string" &&
+    typeof m["severity"] === "string" &&
+    typeof m["reproducibility"] === "string"
   );
 }
 
@@ -132,13 +130,13 @@ export function feedbackValidationReason(draft: unknown): string {
     return "反馈内容格式不正确";
   }
   const d = asRecord(draft);
-  if (d === null || typeof d.description !== "string" || d.description.trim() === "") {
+  if (d === null || typeof d["description"] !== "string" || d["description"].trim() === "") {
     return "请填写问题描述";
   }
-  if (typeof d.description === "string" && d.description.length > MAX_DESCRIPTION_CHARS) {
+  if (typeof d["description"] === "string" && d["description"].length > MAX_DESCRIPTION_CHARS) {
     return `问题描述不能超过 ${MAX_DESCRIPTION_CHARS} 字`;
   }
-  if (!Array.isArray(d.images) || d.images.length > MAX_IMAGES) {
+  if (!Array.isArray(d["images"]) || d["images"].length > MAX_IMAGES) {
     return `最多附加 ${MAX_IMAGES} 张截图`;
   }
   return "反馈内容格式不正确";

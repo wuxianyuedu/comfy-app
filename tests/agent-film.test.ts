@@ -36,7 +36,7 @@ import {
 const noopSleep = () => Promise.resolve(undefined);
 
 /** mock.calls 的元素对 TS 是 any：统一经 isRecord 窄化取 url，不让 any 传播。 */
-const callUrl = (call: unknown): string => (isRecord(call) ? String(call.url) : "");
+const callUrl = (call: unknown): string => (isRecord(call) ? String(call["url"]) : "");
 
 describe("parseArgs", () => {
   it("默认值：approval=auto、url 来自 resolveAppPort（不再写死 3000）、dry-run=false", () => {
@@ -109,7 +109,7 @@ describe("build*Call（superjson 编码）", () => {
         "vid",
       ]),
     );
-    expect(withWf.body!.json).toMatchObject({
+    expect(withWf.body!["json"]).toMatchObject({
       imageWorkflowId: "img",
       videoWorkflowId: "vid",
     });
@@ -288,7 +288,7 @@ describe("driveFilmRun（假 request 驱动轮询状态机）", () => {
     );
     expect(snapshot?.run?.status).toBe("awaiting_approval");
     expect(
-      request.mock.calls.some(([c]) => isRecord(c) && String(c.url).includes("run.approve")),
+      request.mock.calls.some(([c]) => isRecord(c) && String(c["url"]).includes("run.approve")),
     ).toBe(false);
   });
 
@@ -307,7 +307,7 @@ describe("driveFilmRun（假 request 驱动轮询状态机）", () => {
     expect(snapshot?.run?.status).toBe("done");
     expect(timedOut).toBe(false);
     expect(
-      request.mock.calls.some(([c]) => isRecord(c) && String(c.url).includes("run.approve")),
+      request.mock.calls.some(([c]) => isRecord(c) && String(c["url"]).includes("run.approve")),
     ).toBe(true);
     expect(lines.some((l) => l.includes("自动批准"))).toBe(true);
   });
@@ -440,12 +440,12 @@ describe("项目入口：--list-projects / --new 的纯逻辑", () => {
     expect(c.method).toBe("POST");
     expect(c.url).toBe(`${defaultBaseUrl()}/api/mcp`);
     const body = c.body;
-    if (!isRecord(body) || !isRecord(body.params) || !isRecord(body.params.arguments)) {
+    if (!isRecord(body) || !isRecord(body["params"]) || !isRecord(body["params"]["arguments"])) {
       throw new Error("MCP 建会话调用体形状不符：缺 params.arguments");
     }
-    expect(body.method).toBe("tools/call");
-    expect(body.params.name).toBe("workshop_create_session");
-    expect(body.params.arguments).toMatchObject({ title: "一只猫", idea: "一只猫" });
+    expect(body["method"]).toBe("tools/call");
+    expect(body["params"]["name"]).toBe("workshop_create_session");
+    expect(body["params"]["arguments"]).toMatchObject({ title: "一只猫", idea: "一只猫" });
   });
 
   it("parseCreateSessionResult：取回真实 projectId，缺号/错误信封都报错", () => {

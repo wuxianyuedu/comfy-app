@@ -22,17 +22,18 @@ import {
   referenceRoleAnnotation,
   type ReferenceRole,
 } from "./reference-roles";
+import { buildImageRelayBody, type ImageRelayRequest } from "./generation-api-body";
 
 /* 从中继错误信封里取出可读信息
  *（形如 `{ error: string }`，或鉴权失败时的 `{ error: { message } }`）。 */
 function relayErrorMessage(data: unknown, status: number): string {
   if (isRecord(data)) {
-    const err: unknown = data.error;
+    const err: unknown = data["error"];
     if (typeof err === "string" && err) {
       return err;
     }
     if (isRecord(err)) {
-      const msg: unknown = err.message;
+      const msg: unknown = err["message"];
       if (typeof msg === "string" && msg) {
         return msg;
       }
@@ -59,7 +60,7 @@ const RELAY_TIMEOUT_MS = 10 * 60 * 1000;
 export type RelayDebugSink = (rows: Array<ApiRelayDebugRow>) => void;
 
 function relayDebugRows(data: RelayResponse): Array<ApiRelayDebugRow> {
-  const raw = data?.debug;
+  const raw = data?.["debug"];
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -127,61 +128,15 @@ async function postRelay(
  * 当 `model` 传的是设置页里的远端模型名（remoteModel 表）时，服务端按该条目的
  * 连接参数生图；不传则回落到工坊 API 通道设置（旧行为）。 */
 export async function apiGenerateImage(
-  req: {
-    /** 统一输入：宽高比（如 "16:9"）/ 百万像素（如 "1.5"）/ 分辨率档（"1k"）/
-     *  宽高对齐倍数 / 输入图。合起来就是工坊的尺寸表达 —— 百万像素由
-     *  `shotSizeToRelay` 换算下发；分辨率档位名（ISSUE #3622）原样带出，
-     *  适配器映射了「分辨率」口的远端接口直接拿到 "1k"/"2k"/"4k"。 */
-    aspectRatio?: string;
-    image?: string;
-    /** 参考图组（#3949 需求 6/7）：多张以数组随请求下发；首张另走 `image`
-     *  （既有单图适配器不受影响）。 */
-    images?: Array<string>;
-    megapixels?: string;
-    /** 工坊模式码（T2I / I2I / …）：远端模型有该模式适配器时按它翻译字段 */
-    mode?: string;
-    /** 设置页配置的远端模型名（remoteModel 表按名取连接参数） */
-    model?: string;
-    multiple?: number;
-    negative?: string;
-    prompt: string;
-    /** 统一输入「分辨率」的取值（清晰度档位名，如 "1k"）。 */
-    resolution?: string;
-    seed?: number;
-    size?: string;
-  },
+  req: ImageRelayRequest,
   opts: { onDebug?: RelayDebugSink; signal?: AbortSignal } = {},
 ): Promise<string> {
   const data = await postRelay(
-    {
-      kind: "image",
-      prompt: req.prompt,
-      negative: req.negative,
-      size: req.size,
-      ...(req.model !== undefined && req.model !== "" ? { model: req.model } : {}),
-      ...(req.mode !== undefined && req.mode !== "" ? { mode: req.mode } : {}),
-      ...(req.aspectRatio !== undefined && req.aspectRatio !== ""
-        ? { aspectRatio: req.aspectRatio }
-        : {}),
-      ...(req.megapixels !== undefined && req.megapixels !== ""
-        ? { megapixels: req.megapixels }
-        : {}),
-      ...(req.resolution !== undefined && req.resolution !== ""
-        ? { resolution: req.resolution }
-        : {}),
-      ...(req.multiple === undefined ? {} : { multiple: req.multiple }),
-      ...(req.image !== undefined && req.image !== "" ? { image: req.image } : {}),
-      ...(req.images !== undefined && req.images.length > 0 ? { images: req.images } : {}),
-      /* 种子（ISSUE #3778）：此前请求体组装漏了这一键 —— 路由解析得到、
-       * 客户端从未发送，用户填的种子静默丢失。 */
-      ...(req.seed === undefined ? {} : { seed: req.seed }),
-      /* 请求读数（ISSUE #3791）：带了 onDebug 就向 relay 要 debug 读数。 */
-      ...(opts.onDebug === undefined ? {} : { debug: true }),
-    },
+    buildImageRelayBody(req, opts.onDebug !== undefined),
     opts.onDebug,
     opts.signal,
   );
-  const url = data && typeof data.url === "string" && data.url ? data.url : null;
+  const url = data && typeof data["url"] === "string" && data["url"] ? data["url"] : null;
   if (url === null) {
     throw new Error("API 生图响应中未找到图片 URL");
   }
@@ -190,9 +145,9 @@ export async function apiGenerateImage(
 
 export type ApiVideoSubmitResult = {
   /* 否则用 apiPollVideo 轮询的异步任务 id。 */
-  remoteTaskId?: string;
+  remoteTaskId?: string | undefined;
   /* 上游同步返回时给出的成品视频 URL。 */
-  url?: string;
+  url?: string | undefined;
 };
 
 /* API 通道：提交一个（图生）视频任务。 */
@@ -238,9 +193,11 @@ export async function apiSubmitVideo(
   if (!data) {
     throw new Error("API 视频响应格式错误");
   }
-  const url = typeof data.url === "string" && data.url ? data.url : undefined;
+  const url = typeof data["url"] === "string" && data["url"] ? data["url"] : undefined;
   const remoteTaskId =
-    typeof data.remoteTaskId === "string" && data.remoteTaskId ? data.remoteTaskId : undefined;
+    typeof data["remoteTaskId"] === "string" && data["remoteTaskId"]
+      ? data["remoteTaskId"]
+      : undefined;
   if (url === undefined && remoteTaskId === undefined) {
     throw new Error("API 视频响应中未找到视频 URL 或任务 ID");
   }
@@ -258,7 +215,7 @@ export async function apiSubmitVideo(
     onDebug?: RelayDebugSink;
     signal?: AbortSignal;
   } = {},
-): Promise<{ pending: boolean; url?: string }> {
+): Promise<{ pending: boolean; url?: string | undefined }> {
   const data = await postRelay(
     {
       kind: "video",
@@ -273,7 +230,7 @@ export async function apiSubmitVideo(
   if (!data) {
     return { pending: true };
   }
-  const url = typeof data.url === "string" && data.url ? data.url : undefined;
+  const url = typeof data["url"] === "string" && data["url"] ? data["url"] : undefined;
   return { url, pending: url === undefined };
 }
 
@@ -334,7 +291,9 @@ export async function prepareLocalInputImage(image: string): Promise<string> {
     data = undefined;
   }
   const filename =
-    isRecord(data) && typeof data.filename === "string" && data.filename ? data.filename : null;
+    isRecord(data) && typeof data["filename"] === "string" && data["filename"]
+      ? data["filename"]
+      : null;
   if (!res.ok || filename === null) {
     throw new Error(res.ok ? "参考图准备失败" : relayErrorMessage(data, res.status));
   }
@@ -467,11 +426,11 @@ export async function prepareShotReferences(
 function narrowChannel(v: unknown, fallbackPath: string): ApiChannelView {
   const rec = isRecord(v) ? v : {};
   return {
-    configured: rec.configured === true,
-    baseUrl: typeof rec.baseUrl === "string" ? rec.baseUrl : "",
-    path: typeof rec.path === "string" && rec.path ? rec.path : fallbackPath,
-    model: typeof rec.model === "string" ? rec.model : "",
-    hasApiKey: rec.hasApiKey === true,
+    configured: rec["configured"] === true,
+    baseUrl: typeof rec["baseUrl"] === "string" ? rec["baseUrl"] : "",
+    path: typeof rec["path"] === "string" && rec["path"] ? rec["path"] : fallbackPath,
+    model: typeof rec["model"] === "string" ? rec["model"] : "",
+    hasApiKey: rec["hasApiKey"] === true,
   };
 }
 
@@ -484,13 +443,13 @@ export async function fetchApiChannels(): Promise<ApiChannelsView | null> {
       return null;
     }
     const data: unknown = await res.json();
-    const channels = isRecord(data) ? data.channels : undefined;
+    const channels = isRecord(data) ? data["channels"] : undefined;
     if (!isRecord(channels)) {
       return null;
     }
     return {
-      image: narrowChannel(channels.image, "/images/generations"),
-      video: narrowChannel(channels.video, "/videos/generations"),
+      image: narrowChannel(channels["image"], "/images/generations"),
+      video: narrowChannel(channels["video"], "/videos/generations"),
     };
   } catch {
     return null;

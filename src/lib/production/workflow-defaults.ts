@@ -26,10 +26,10 @@ function textOf(value: unknown): string {
 export function normalizeProjectWorkflowDefaults(raw: unknown): ProjectWorkflowDefaults {
   const rec = asRecord(raw) ?? {};
   return {
-    imageWorkflowId: textOf(rec.imageWorkflowId),
-    lipSyncWorkflowId: textOf(rec.lipSyncWorkflowId),
-    ttsWorkflowId: textOf(rec.ttsWorkflowId),
-    videoWorkflowId: textOf(rec.videoWorkflowId),
+    imageWorkflowId: textOf(rec["imageWorkflowId"]),
+    lipSyncWorkflowId: textOf(rec["lipSyncWorkflowId"]),
+    ttsWorkflowId: textOf(rec["ttsWorkflowId"]),
+    videoWorkflowId: textOf(rec["videoWorkflowId"]),
   };
 }
 
@@ -86,7 +86,7 @@ function pickWorkflow(
 export function resolveRunWorkflowSelection(args: {
   current: { imageWorkflowId: string; videoWorkflowId: string };
   defaults: ProjectWorkflowDefaults;
-  input: { imageWorkflowId?: string; videoWorkflowId?: string };
+  input: { imageWorkflowId?: string | undefined; videoWorkflowId?: string | undefined };
 }): RunWorkflowSelection {
   const image = pickWorkflow(
     args.input.imageWorkflowId,

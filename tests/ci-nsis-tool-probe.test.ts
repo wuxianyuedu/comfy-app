@@ -75,7 +75,7 @@ describe("readProbe（宿主回退 / JSON 解析 / 量不到不冒充结论）",
       },
     });
     expect(r.ok).toBe(true);
-    expect(r.data?.account).toBe(String.raw`NT AUTHORITY\SYSTEM`);
+    expect(r.data?.["account"]).toBe(String.raw`NT AUTHORITY\SYSTEM`);
     expect(calls).toEqual(["pwsh"]);
   });
 

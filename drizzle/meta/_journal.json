@@ -246,6 +246,20 @@
       "when": 1798264598965,
       "tag": "0034_production_scene_shot_entities",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1798470476997,
+      "tag": "0035_aromatic_black_bolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798549699675,
+      "tag": "0036_colorful_baron_strucker",
+      "breakpoints": true
     }
   ]
 }

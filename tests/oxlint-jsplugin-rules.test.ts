@@ -69,11 +69,11 @@ function isConfigBlock(value: unknown): value is ConfigBlock {
     return false;
   }
   const pluginsOk =
-    value.jsPlugins === undefined ||
-    (isUnknownArray(value.jsPlugins) && value.jsPlugins.every((p) => isRecord(p)));
+    value["jsPlugins"] === undefined ||
+    (isUnknownArray(value["jsPlugins"]) && value["jsPlugins"].every((p) => isRecord(p)));
   const overridesOk =
-    value.overrides === undefined ||
-    (isUnknownArray(value.overrides) && value.overrides.every(isConfigBlock));
+    value["overrides"] === undefined ||
+    (isUnknownArray(value["overrides"]) && value["overrides"].every(isConfigBlock));
   return pluginsOk && overridesOk;
 }
 
@@ -107,10 +107,10 @@ function packageReactVersion(): string {
   const match = /"react"\s*:\s*"[^\d]*(?<version>[\d.]+)"/.exec(
     readFileSync(path.join(ROOT, "package.json"), "utf8"),
   );
-  if (match?.groups?.version === undefined) {
+  if (match?.groups?.["version"] === undefined) {
     throw new Error("package.json 里读不到 react 版本");
   }
-  return match.groups.version;
+  return match.groups["version"];
 }
 
 /** 在 `node_modules/.cache/` 写一份只含这 2 条规则的最小探针配置（跑完即删）。

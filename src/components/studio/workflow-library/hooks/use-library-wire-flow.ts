@@ -53,9 +53,9 @@ export type LibraryWireFlowArgs = {
    *  删除（只读预览，避免误删）。与画布的 `canWire` 同源。 */
   canWire?: boolean;
   /** 输入侧落点写入（`use-param-wiring.connect`）。 */
-  connect?: (entryId: string, ioKey: string) => void;
+  connect?: ((entryId: string, ioKey: string) => void) | undefined;
   /** 输出侧取值行写入。 */
-  connectOutput?: (outputIoKey: string, targetIoKey: string) => void;
+  connectOutput?: ((outputIoKey: string, targetIoKey: string) => void) | undefined;
   /** 契约条目表（闸门判「这个口接受什么类型的端口」，与自动落点同一份）。 */
   entries: ReadonlyArray<ParamEntry>;
   /** 隐藏左右两列（未配置模式，#5658）：只留宿主节点，边也不派生。 */
@@ -289,10 +289,10 @@ export function libraryFitViewOptions(hideSideColumns = false): {
   };
 }
 
-/** 三列节点的位置与首帧尺寸（真实尺寸由内容撑开）。`nodesDraggable` 要求节点有可
- *  放置内容的拖拽命中面，但「撑起画布高度」不能靠给卡片节点虚报尺寸（虚报会被当作
- *  端口几何依据）。改为在三列之下垫背景板（`LIB_NODE_BACKDROP`，无内容、无端口）：
- *  包围盒撑到可视高度，fitView 只会落在「等比铺满视口」的缩放上（ISSUE #596）。 */
+/** 三列节点的位置与首帧尺寸（真实尺寸由内容撑开）。「撑起画布高度」不能靠给卡片
+ *  节点虚报尺寸（虚报会被当作端口几何依据），改为在三列之下垫背景板
+ *  （`LIB_NODE_BACKDROP`，无内容、无端口）：包围盒撑到可视高度，fitView 只会落在
+ *  「等比铺满视口」的缩放上。 */
 export function buildLibraryNodes(
   sizing: LayoutSizing,
   backdropSize?: { height: number; width: number },
@@ -314,10 +314,15 @@ export function buildLibraryNodes(
     position: at[id],
     initialWidth: width,
     initialHeight: sizing.envelopeHeight,
-    /* 三列卡片是固定布局列：不可选中 / 不可删，否则点选会挂蓝框、按 Delete
-     *  还会删掉整列；连线的选中与删除只针对 edge（见 buildInputEdge /
-     *  buildOutputEdge 的 `selectable` / `deletable`）。卡片内的表单与端点
-     *  交互不受影响（draggable / connectable 仍按全局开关生效）。 */
+    /* 三列卡片是固定布局列：不可选中 / 不可删 / **不可拖动** —— 位置由布局常量
+     *  给定（拖散之后位置既落不了库、也没有意义）。拖不动之后卡面上的表单、圆点、
+     *  按钮仍要能点：`pointerEvents: "all"` 就是那张命中面。React Flow 把
+     *  「可选中 / 可拖 / 挂了回调」当成「这块要给指针事件」的开关，三者都关时会把
+     *  节点外壳写成 `pointer-events: none`（卡面整块点不动）；这里显式打开，
+     *  且 `nopan` 让在卡面上按下拖动不触发画布平移（平移仍走空白处）。 */
+    draggable: false,
+    className: "nopan",
+    style: { pointerEvents: "all" },
     selectable: false,
     deletable: false,
     data: {},

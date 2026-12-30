@@ -39,17 +39,7 @@ import { useReferenceMountMode } from "./hooks/use-reference-mount-mode";
 import { useEdgeClickActivation } from "./hooks/use-edge-click-activation";
 import { WorkflowEditorBodyView } from "./WorkflowEditorBodyView";
 
-/* 内层：全部既有逻辑。经 useIOEditApi/useRgthreeApi/useViewerApi 直读直写
- * store（hook 在 <WFStoresProvider> 之下才合法，故体逻辑用 *Api 访问）。 */
-const WorkflowEditorBody = ({
-  workflowId,
-  onClose,
-  onSave,
-}: {
-  onClose: () => void;
-  onSave?: () => void;
-  workflowId: string;
-}) => {
+function useWorkflowEditorCanvasState(workflowId: string) {
   const ioApi = useIOEditApi();
   const rgthreeApi = useRgthreeApi();
   const viewerApi = useViewerApi();
@@ -183,25 +173,82 @@ const WorkflowEditorBody = ({
       setSubgraphRawContext,
       setSubgraphError,
     });
-
   /* 当前视图的宿主（外层封装）节点 id 链 —— 顶层为空串，下钻后是 `4`（或嵌套
    *  时的 `4:5`）。本层节点都是子图内部节点（id 形如 `1670`），带上它才能在勾选
    *  时落库「外层 + 内层」两个 id，运行期确定性还原成 `4:1670`（ISSUE #349 后续：
    *  不再靠「拿裸 id 扫一遍所有子图定义」兜底）。 */
   const viewHostNodeId = subgraphStack.at(-1)?.nodeId ?? "";
+  return {
+    ioApi,
+    rgthreeApi,
+    viewerApi,
+    detail,
+    setDetail,
+    loading,
+    saving,
+    setSaving,
+    paramMap,
+    setParamMap,
+    workflowIO,
+    ioEditMode,
+    ioPreviewOpen,
+    savePatch,
+    canvasSettingsOpen,
+    setCanvasSettingsOpen,
+    canvasSettings,
+    updateCanvasSetting,
+    resetCanvasSettings,
+    canvasSettingsHydrated,
+    viewJsonOpen,
+    setViewJsonOpen,
+    setIoPreviewOpen,
+    error,
+    setError,
+    subgraphStack,
+    setSubgraphStack,
+    rootWorkflowName,
+    subgraphLoading,
+    subgraphError,
+    setSubgraphError,
+    subgraphRawContext,
+    sourceModalData,
+    rf,
+    onMiniMapJump,
+    focusIONode,
+    fetchDetail,
+    forceReloadDetail,
+    onEnterSubgraph,
+    onExitSubgraph,
+    viewHostNodeId,
+  };
+}
+
+/* 内层：全部既有逻辑。经 useIOEditApi/useRgthreeApi/useViewerApi 直读直写
+ * store（hook 在 <WFStoresProvider> 之下才合法，故体逻辑用 *Api 访问）。 */
+const WorkflowEditorBody = ({
+  workflowId,
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave?: (() => void) | undefined;
+  workflowId: string;
+}) => {
+  const state = useWorkflowEditorCanvasState(workflowId);
+
   /* 派生管线：raw meta / 按视图范围的详情 / 输出槽位名 / IO 富化数据源 /
    * 图节点；派生结果同时发布进 viewer / rgthree store
    * （详见 use-workflow-graph-derivation）。 */
   const { scopeDetail, outSlotNameById, ioDetailMap, graphNodes } = useWorkflowGraphDerivation({
-    detail,
-    paramMap,
-    onEnterSubgraph,
-    viewHostNodeId,
+    detail: state.detail,
+    paramMap: state.paramMap,
+    onEnterSubgraph: state.onEnterSubgraph,
+    viewHostNodeId: state.viewHostNodeId,
     workflowId,
-    viewerApi,
-    rgthreeApi,
-    subgraphRawContext,
-    subgraphStackLength: subgraphStack.length,
+    viewerApi: state.viewerApi,
+    rgthreeApi: state.rgthreeApi,
+    subgraphRawContext: state.subgraphRawContext,
+    subgraphStackLength: state.subgraphStack.length,
   });
 
   /* ── 对外参数映射：编辑器不碰 ──
@@ -221,7 +268,7 @@ const WorkflowEditorBody = ({
    *  旧快照写回覆盖（ISSUE #5037，机制见 use-rf-table-writers 文件头）。
    *  画布挂载发生在 detail 就绪之后（loading 档先返回），`defaultNodes` /
    *  `defaultEdges` 拿到的就是当帧的派生图；此后同步全走 effect。 */
-  const { rfSetNodes, rfSetEdges } = useRfTableWriters(rf);
+  const { rfSetNodes, rfSetEdges } = useRfTableWriters(state.rf);
 
   /* ── 参考图挂载编辑态（ISSUE #4534）── 逻辑收在 hook（规范 §17.2 第②层）：
    * 顶栏按钮进入 / 退出；编辑态里点击节点即标记 / 取消多参考图挂载点（即时
@@ -232,7 +279,13 @@ const WorkflowEditorBody = ({
     toggleRefMountMode: handleToggleRefMountMode,
     handleNodeClick,
     decoratedNodes,
-  } = useReferenceMountMode({ workflowId, paramMap, graphNodes, savePatch, setParamMap });
+  } = useReferenceMountMode({
+    workflowId,
+    paramMap: state.paramMap,
+    graphNodes,
+    savePatch: state.savePatch,
+    setParamMap: state.setParamMap,
+  });
 
   /* 画布上只有**工作流图**本身：图节点与图连线都来自工作流自身
    * （`buildInitialNodes` / `buildEdges`）。对外参数卡片与其映射线已从编辑器移除
@@ -242,19 +295,19 @@ const WorkflowEditorBody = ({
    * 拖拽期间这些依赖都不变，effect 不会打断进行中的拖拽。
    * 节点走**装饰后**的列表（参考图挂载高亮，#4534）。 */
   useEffect(() => {
-    rf.setNodes(decoratedNodes);
+    state.rf.setNodes(decoratedNodes);
     /* 连线只有一种来源：工作流图自身的 `buildEdges`。 */
-    rf.setEdges(buildEdges(scopeDetail, graphNodes, outSlotNameById));
-  }, [decoratedNodes, graphNodes, scopeDetail, outSlotNameById, rf]);
+    state.rf.setEdges(buildEdges(scopeDetail, graphNodes, outSlotNameById));
+  }, [decoratedNodes, graphNodes, scopeDetail, outSlotNameById, state.rf]);
 
   /* 视口贴合：自动聚焦的排程 / 收敛 / 「居中」出口收在
    * use-workflow-viewport-fit（聚焦路径的容器尺寸口径判据也随迁到那里）。
    * nodesCount 用派生图的长度：它在「图真的换了」的那一帧变化，触发重新聚焦；
    * 拖拽不改变它，不会抢视角。 */
   const { fitToContent, recenterCanvas } = useWorkflowViewportFit({
-    rf,
-    canvasSettings,
-    fitKey: detail?.id ?? "__root__",
+    rf: state.rf,
+    canvasSettings: state.canvasSettings,
+    fitKey: state.detail?.id ?? "__root__",
     nodesCount: graphNodes.length,
   });
 
@@ -270,81 +323,81 @@ const WorkflowEditorBody = ({
 
   const { resetLayout, handleSave, onNodeDragStop } = useWorkflowPersistence({
     workflowId,
-    detail,
-    setDetail,
+    detail: state.detail,
+    setDetail: state.setDetail,
     setNodes: rfSetNodes,
-    paramMap,
-    workflowIO,
+    paramMap: state.paramMap,
+    workflowIO: state.workflowIO,
     fitToContent,
-    savePatch,
-    onSave,
+    savePatch: state.savePatch,
+    ...(onSave === undefined ? {} : { onSave }),
     onClose,
-    setSaving,
-    setError,
+    setSaving: state.setSaving,
+    setError: state.setError,
     /* 重置布局之后重新拉当前视图：服务端已经把坐标覆盖删掉，重拉拿到的就是
      * 工作流自带的原始布局。 */
     reloadView: () => {
-      forceReloadDetail(viewHostNodeId, true);
+      state.forceReloadDetail(state.viewHostNodeId, true);
     },
     /* 子图视图下把宿主链路传进去：内部节点 id 要拼成 `宿主:内部` 才与
      *  `positions` 列里的键同口径（见 use-workflow-persistence 的说明）。 */
-    hostNodeId: viewHostNodeId,
+    hostNodeId: state.viewHostNodeId,
   });
   /* IO 预览面板的「模式集合变更」落库（编排细节见 use-io-modes-commit）。 */
   const handleModesChange = useIoModesCommit({
-    ioApi,
-    detail,
-    setDetail,
-    savePatch,
+    ioApi: state.ioApi,
+    detail: state.detail,
+    setDetail: state.setDetail,
+    savePatch: state.savePatch,
     workflowId,
   });
 
   return (
     <WorkflowEditorBodyView
-      canvasSettings={canvasSettings}
-      canvasSettingsHydrated={canvasSettingsHydrated}
-      canvasSettingsOpen={canvasSettingsOpen}
+      canvasSettings={state.canvasSettings}
+      canvasSettingsHydrated={state.canvasSettingsHydrated}
+      canvasSettingsOpen={state.canvasSettingsOpen}
       decoratedNodes={decoratedNodes}
-      detail={detail}
-      error={error}
-      fetchDetail={fetchDetail}
-      focusIONode={focusIONode}
-      forceReloadDetail={forceReloadDetail}
+      detail={state.detail}
+      error={state.error}
+      fetchDetail={state.fetchDetail}
+      focusIONode={state.focusIONode}
+      forceReloadDetail={state.forceReloadDetail}
       handleModesChange={handleModesChange}
       handleNodeClick={handleNodeClick}
       handleSave={handleSave}
       handleToggleRefMountMode={handleToggleRefMountMode}
       ioDetailMap={ioDetailMap}
-      ioEditMode={ioEditMode}
-      ioPreviewOpen={ioPreviewOpen}
-      loading={loading}
+      ioEditMode={state.ioEditMode}
+      ioPreviewOpen={state.ioPreviewOpen}
+      loading={state.loading}
       mountedNodeIds={mountedNodeIds}
       onClose={onClose}
       onEdgeClick={onEdgeClick}
-      onExitSubgraph={onExitSubgraph}
-      onMiniMapJump={onMiniMapJump}
+      onExitSubgraph={state.onExitSubgraph}
+      onMiniMapJump={state.onMiniMapJump}
       onNodeDragStop={onNodeDragStop}
       recenterCanvas={recenterCanvas}
       refMountMode={refMountMode}
-      resetCanvasSettings={resetCanvasSettings}
+      resetCanvasSettings={state.resetCanvasSettings}
       resetLayout={resetLayout}
       rfSetEdges={rfSetEdges}
       rfSetNodes={rfSetNodes}
-      rootWorkflowName={rootWorkflowName}
-      saving={saving}
-      setCanvasSettingsOpen={setCanvasSettingsOpen}
-      setIoPreviewOpen={setIoPreviewOpen}
-      setSubgraphError={setSubgraphError}
-      setSubgraphStack={setSubgraphStack}
-      setViewJsonOpen={setViewJsonOpen}
-      sourceModalData={sourceModalData}
-      subgraphError={subgraphError}
-      subgraphLoading={subgraphLoading}
-      subgraphStack={subgraphStack}
-      updateCanvasSetting={updateCanvasSetting}
-      viewHostNodeId={viewHostNodeId}
-      viewJsonOpen={viewJsonOpen}
-      workflowIO={workflowIO}
+      rootWorkflowName={state.rootWorkflowName}
+      saving={state.saving}
+      setCanvasSettingsOpen={state.setCanvasSettingsOpen}
+      setIoPreviewOpen={state.setIoPreviewOpen}
+      setSubgraphError={state.setSubgraphError}
+      setSubgraphStack={state.setSubgraphStack}
+      setViewJsonOpen={state.setViewJsonOpen}
+      sourceModalData={state.sourceModalData}
+      subgraphError={state.subgraphError}
+      subgraphLoading={state.subgraphLoading}
+      subgraphStack={state.subgraphStack}
+      updateCanvasSetting={state.updateCanvasSetting}
+      viewHostNodeId={state.viewHostNodeId}
+      viewJsonOpen={state.viewJsonOpen}
+      workflowIO={state.workflowIO}
     />
   );
 };

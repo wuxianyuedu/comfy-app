@@ -23,20 +23,16 @@ import {
   VERIFY_MAX_ATTEMPTS,
 } from "./ci-mirror-retry-policy.mjs";
 import { createWireBudget } from "./ci-mirror-wire-budget.mjs";
-
 /**
  * 收尾小结的入参（去掉 `prefix` / `readout`，由各档闭包自己给）。
  * @typedef {Omit<Parameters<typeof renderMirrorSummary>[0], "prefix" | "readout">} MirrorSummaryFields
  */
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 有事实是红 / `2` 没跑起来）。 */
 export const CODE = { FAIL: 1, NO_FACT: 2, OK: 0 };
-
 /** 镜像仓库缺省坐标（`GITHUB_MIRROR_REPO` 可覆盖）。 */
 export const DEFAULT_REPO = "wuxianyuedu/comfy-app";
-
 /** `--master` 模式推的目标分支（GitHub 侧的默认分支；CNB `master` 的唯一镜像出口）。 */
 export const MASTER_REF = "master";
-
 /** 本仓检出根（`scripts/` 的上一层）—— 所有 git 子进程在这里跑，不靠继承的工作目录。 */
 export const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -108,11 +104,11 @@ export function buildPushUrl(repo, token, user = "oauth2") {
 export function resolveContext(io) {
   const { env, runGit } = io;
   const reasons = [];
-  const token = env.GITHUB_MIRROR_TOKEN ?? "";
+  const token = env["GITHUB_MIRROR_TOKEN"] ?? "";
   if (!token.trim()) {
     reasons.push("`GITHUB_MIRROR_TOKEN` 未配置（平台侧注入；本地自查用 --dry-run）");
   }
-  const iid = (env.CNB_PULL_REQUEST_IID ?? "").trim();
+  const iid = (env["CNB_PULL_REQUEST_IID"] ?? "").trim();
   if (!/^\d+$/.test(iid)) {
     reasons.push("`CNB_PULL_REQUEST_IID` 不是纯数字（本格只挂在 PR 流水线的质量门禁那一档上）");
   }
@@ -127,21 +123,21 @@ export function resolveContext(io) {
   }
   return {
     /* base sha 只进 payload（GitHub 侧对账用），缺席不阻断 —— 那一格不读它。 */
-    baseSha: (env.CNB_PULL_REQUEST_TARGET_SHA ?? "").trim(),
+    baseSha: (env["CNB_PULL_REQUEST_TARGET_SHA"] ?? "").trim(),
     /* CNB_COMMIT（源分支 head）也只进 payload：GitHub 侧重档的「格式化提交与行为改动
      * 分离」判据（reformat-preview-range.mjs）需要它才能认出合成合并预览的两个父。
      * 缺席不阻断 —— 缺了那一档照旧退「没判」，与 CNB 侧缺变量的行为一致。 */
-    cnbCommit: (env.CNB_COMMIT ?? "").trim(),
+    cnbCommit: (env["CNB_COMMIT"] ?? "").trim(),
     /* PR 预合并 sha（CNB 平台合成的 merge 提交）= commit-statuses 的 sha。
      * GA 回调 build 必须绑这一笔才能把终态写进那张 statuses 集合；与 headSha
      * 「同树不同 sha」，别拿本跑 HEAD 顶替（相关记录探针读数）。 */
-    cnbMergeSha: (env.CNB_PULL_REQUEST_MERGE_SHA ?? "").trim(),
+    cnbMergeSha: (env["CNB_PULL_REQUEST_MERGE_SHA"] ?? "").trim(),
     headSha: headSha.stdout.trim(),
     mergeTree: /^[0-9a-f]{40}$/i.test(mergeTree.stdout.trim()) ? mergeTree.stdout.trim() : "",
     iid,
     ok: true,
     ref: mirrorRefFor(iid),
-    repo: (env.GITHUB_MIRROR_REPO ?? DEFAULT_REPO).trim(),
+    repo: (env["GITHUB_MIRROR_REPO"] ?? DEFAULT_REPO).trim(),
     token: token.trim(),
   };
 }
@@ -156,7 +152,7 @@ export function resolveContext(io) {
 export function resolveMasterContext(io) {
   const { env, runGit } = io;
   const reasons = [];
-  const token = env.GITHUB_MIRROR_TOKEN ?? "";
+  const token = env["GITHUB_MIRROR_TOKEN"] ?? "";
   if (!token.trim()) {
     reasons.push(
       "`GITHUB_MIRROR_TOKEN` 未配置（push 流水线经 imports 注入；本地自查用 --dry-run）",
@@ -173,7 +169,7 @@ export function resolveMasterContext(io) {
     headSha: headSha.stdout.trim(),
     ok: true,
     ref: MASTER_REF,
-    repo: (env.GITHUB_MIRROR_REPO ?? DEFAULT_REPO).trim(),
+    repo: (env["GITHUB_MIRROR_REPO"] ?? DEFAULT_REPO).trim(),
     token: token.trim(),
   };
 }
@@ -223,7 +219,11 @@ export async function runMirror(io) {
     leave(false, "前提没配齐（令牌 / IID / HEAD 取不到）⇒ 派发没发生");
     return CODE.NO_FACT;
   }
-  const url = buildPushUrl(ctx.repo, ctx.token, (env.GITHUB_MIRROR_USER ?? "").trim() || "oauth2");
+  const url = buildPushUrl(
+    ctx.repo,
+    ctx.token,
+    (env["GITHUB_MIRROR_USER"] ?? "").trim() || "oauth2",
+  );
   /* PR 标题：读不到就留空，不判红、不改三态（`ci-mirror-payload.mjs` 口径 1）。
    * dry-run 刻意不读平台 —— 它承诺「不发任何请求」，那一档看到的是回落格式。 */
   const prTitle = dryRun ? "" : resolvePrTitle({ cnbJson: io.cnbJson, env, iid: ctx.iid, log });
@@ -336,7 +336,7 @@ export async function runMirror(io) {
   }
   log(`[mirror] LFS 对象回读：${lfsCheck.note}`);
   /* 推送预算的起点就在**推 refs 第一刀之前**（`ci-mirror-wire-budget.mjs` 的语义没变）：
-   * LFS 先行之后不能把起点提到格子上头 —— 那会让 LFS 的 60s 预算 + 首刀 240s 吃掉推送的重试窗。 */
+   * LFS 先行之后不能把起点提到格子上头 —— 那会让 LFS 的 300s 预算（含首刀 240s）挤占整格外框。 */
   const wireBudget = createWireBudget(io.now);
   const push = await runGitWithRetry(pushArgs(url, `refs/heads/${ctx.ref}`), {
     budgetMs: wireBudget(),

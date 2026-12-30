@@ -67,7 +67,7 @@ describe("vi.mock 说明符必须解析到真实模块（死 mock 门禁）", ()
         const re = /vi\.(?:mock|doMock)\(\s*["'`](?<specifier>[^"'`]+)["'`]/g;
         let match: RegExpExecArray | null;
         while ((match = re.exec(text))) {
-          const specifier = match.groups?.specifier ?? "";
+          const specifier = match.groups?.["specifier"] ?? "";
           if (!specifier.startsWith(".") && !specifier.startsWith("~/")) {
             continue;
           }
