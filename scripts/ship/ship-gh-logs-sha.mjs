@@ -170,13 +170,20 @@ export function renderRelayLogs(text, meta, io, helpers) {
     for (const line of renderFailureWindow(`job「${label}」`, win)) {
       log(line);
     }
-    readings.push({ kind: classifyFailureName(label), name: label });
+    // scope=all 是判绿全量档：绿 job 没有失败注解，不得当成失败读数去归因。
+    if (raw.errors.length > 0 || scope === "failed") {
+      readings.push({ kind: classifyFailureName(label), name: label });
+    }
     archive.push("", `== ${sec.split("\n")[0]}`, clean);
   }
   const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? helpers["GH_LOGS_DIR"]);
   log(`[ship] 全量日志已落盘：${absPath}（CNB 侧 relay 正文）`);
   log(`[ship] 清理提示：删掉 ${path.dirname(absPath)} 即可（系统临时目录，不进仓库）`);
-  log(`[ship] 结论：${classifyFailureOrigin(readings)}`);
+  const conclusion =
+    scope === "all" && readings.length === 0
+      ? "这一跑判绿、没有失败 job"
+      : classifyFailureOrigin(readings);
+  log(`[ship] 结论：${conclusion}`);
 }
 
 /**
