@@ -112,6 +112,7 @@ export const SCRIPT_GROUPS: Array<{
       { name: "perf:trace", fallback: "录一段页面性能 trace（按需取证）" },
       { name: "perf:report", fallback: "运行时性能采集汇总（LoAF / 长任务 / 慢交互）" },
       { name: "gates:which", fallback: "按改动面给出门禁 / 用例 / 规范阅读建议" },
+      { name: "gates:roi", fallback: "门禁 ROI 盘点（成本 / 维护热度读数，候选不是判决）" },
       { name: "e2e:which", fallback: "按改动面给出相关 e2e spec 与复跑命令" },
     ],
   },
