@@ -1027,9 +1027,8 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
       input: "pr:5868",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain(
-      `CNB 侧 relay 身份：run 47113908167 · marker sha=${MERGE_SHA.slice(0, 8)} · head_sha=n/a`,
-    );
+    // oxfmt-ignore
+    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · marker sha=${MERGE_SHA.slice(0, 8)} · head_sha=n/a`);
     expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致（按 marker sha）`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
   });
