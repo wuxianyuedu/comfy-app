@@ -43,7 +43,6 @@
  * **文本解析**（正则 + 逐行扫），所以按仓里既有的口径收成两份文本副本（与
  * `check-app-port-vectors.cjs` ⇄ `python-candidates.ts` 同一处置），由用例逐项对账。
  */
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -56,11 +55,13 @@ import {
 import { codePageIsUtf8, readConsoleEncoding } from "./ci-console-encoding.mjs";
 import { findPython } from "./ci-toolchain-python.mjs";
 import { stageBlockIn } from "./ci-env-probe-parts.mjs";
+import { isMainModule } from "../lib/cli.mjs";
+import { repoRoot } from "../lib/git.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 export { stageBlockIn };
 const HERE = import.meta.dirname;
-/** 仓库根 —— 本脚本住在 `scripts/` 下。 */
-export const ROOT = path.resolve(HERE, "../..");
+export const ROOT = repoRoot(HERE);
 /**
  * `.cnb.yml` 里 host 侧 PowerShell **不认**的语法面 —— 与
  * `tests/no-platform-ci-config.test.ts` 的 `PS7_ONLY` **逐项同一份**（两份文本副本，
@@ -332,11 +333,10 @@ export function stageEnvValue(text, stage, key) {
  */
 function run(cmd, args) {
   /* 预算（#4448）：子进程挂死时不再无限等。 */
-  const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
+  const r = runCommand(cmd, args, { echo: false, timeoutMs: 60_000 });
   return {
     ok: r.status === 0 && !r.error,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(),
+    out: `${r.stdout}${r.stderr}`.trim(),
   };
 }
 
@@ -730,7 +730,7 @@ export function envProbe({
  * 于是这一段一次都不跑、**退出码恒 0 且一行输出都没有**（`工具链自证` /
  * `Python 可用性` 在自托管节点上就栽在这上面：两步双双空转，缺 Python 一路滑到
  * 18 分钟后的 E2E 才暴露）。判据见 `tests/script-main-guard.test.ts`。 */
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
   process.exitCode = envProbe();
 }
