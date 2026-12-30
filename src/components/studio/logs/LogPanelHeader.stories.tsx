@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { LogPanelHeader } from "~/components/studio/logs/LogPanelHeader";
 import { useLogPanel } from "~/components/studio/logs/LogProvider";
-import { logSceneArgType } from "../../../../.storybook/store-sources";
 import { useWidePanel } from "~/components/ui/wide-panel";
 import { modalWidth } from "~/components/ui/dialog-width";
 
@@ -94,11 +93,6 @@ export const Empty: Story = {
 export const WrapEnabled: Story = {
   render: () => <HeaderHarness wrapInitial />,
 };
-
-/* 场景名清单由注入层给（`logSceneArgType()` 是 Args 面板的下拉选项源）。
-   这一行的用意只是把「有哪些场景」在 story 文件里留个可见的入口 ——
-   story 自己的场景声明在 `parameters.storeScene` 上（见文件头）。 */
-void logSceneArgType;
 
 /**
  * 只有一路来源（`singleOrigin`）：来源分桶塌缩成一维时的行头

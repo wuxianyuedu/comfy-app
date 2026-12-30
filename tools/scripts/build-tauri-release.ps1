@@ -140,6 +140,14 @@ if ($buildErr -ne 0) {
     exit 1
 }
 
+# 壳旁的内容指纹戳记（与 shell-inputs-hash 判据配套）：`shellStaleWarning()` 比
+# 「当前壳输入内容」与「戳记里那份」，没有戳记就只能退回 mtime 判据。编壳成功之后
+# 这一刻必须记一次，否则白编一只壳却依然按时间戳判新旧。
+Invoke-Logged "node scripts/build/shell-input-stamp.mjs"
+if ($script:LAST_INVOKE_CODE -ne 0) {
+    Log "  [警告] 壳输入指纹没记上（exit=$($script:LAST_INVOKE_CODE)）—— 下次启动会退回 mtime 判据，不影响壳本体。"
+}
+
 Log ""
 Log "=========================================================="
 Log "  构建完成"

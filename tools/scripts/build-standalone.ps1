@@ -68,6 +68,12 @@ if ($buildErr -ne 0) {
     exit 1
 }
 
+# 壳输入内容指纹戳记（与 `shellStaleWarning()` 的判据配套）：编壳成功后记一次。
+Invoke-Logged "node scripts/build/shell-input-stamp.mjs"
+if ($script:LAST_INVOKE_CODE -ne 0) {
+    Log "  [警告] 壳输入指纹没记上（exit=$($script:LAST_INVOKE_CODE)）—— 下次启动会退回 mtime 判据，不影响壳本体。"
+}
+
 Log ""
 Log "=========================================================="
 Log "  构建完成（独立模式）"

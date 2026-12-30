@@ -2136,7 +2136,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(true);
     const buttons = readFileSync(triggerFile, "utf8");
     const bound = [
-      ...buttons.matchAll(/^[ 	]*event:[ 	]*(?<event>web_trigger_\w+)[ 	]*$/gm),
+      ...buttons.matchAll(/^[ \t]*event:[ \t]*(?<event>web_trigger_\w+)[ \t]*$/gm),
     ].map((m) => m.groups?.["event"]);
     expect(bound.length, "`.cnb/web_trigger.yml` 里一个 `event:` 都没有").toBeGreaterThan(0);
     for (const ev of bound) {
@@ -2156,7 +2156,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(
       buttons,
       "按钮的 `reg` 必须锚定到 master（正则要带 ^ 与 $）—— 否则每日档能在别的分支上被点",
-    ).toMatch(/^ {2}- reg: \^\S+\$[ 	]*$/m);
+    ).toMatch(/^ {2}- reg: \^\S+\$[ \t]*$/m);
   });
 
   /**
@@ -2944,8 +2944,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       (m) => m.groups?.["name"] ?? "",
     );
     const stray = used.filter(
-      /* 成员判断改 some + 等值（B5 清账）：不再为 includes 的参数型断言收窄。 */
-      (name) => !LOCK_KEY_ALLOWED_VARS.some((allowed) => allowed === name),
+      /* as const 只读元组收窄成字符串数组，避免为 includes 扩宽常量本身。 */
+      (name) => !(LOCK_KEY_ALLOWED_VARS as ReadonlyArray<string>).includes(name),
     );
     expect(
       stray,

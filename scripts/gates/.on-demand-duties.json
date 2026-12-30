@@ -182,6 +182,16 @@
       "executor": "按需召唤 `pnpm check:lint:recompute`（quality-gate run:false）。命令从 `package.json` 的 `lint` 现读、原样交 `base-check --json` 判归属；`--no-baseline` 只量本检出。它是读数不是闸：不 fix、不 fetch、不改判据"
     },
     {
+      "id": "dual-ts-parity",
+      "name": "两套类型编译器的诊断差集（ts7 native vs typescript6）",
+      "notInHook": "两套各跑一遍全量约 90s（主面 13s + 另一套 75s），而它判的是「两套编译器等价」这个不随每次改动变化的前提；改依赖版本 / 改严格度项 / 动 @ts-expect-error 之后复核一次即可",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "dual-ts-parity.mjs"
+      },
+      "executor": "按需召唤 `pnpm check:dual-ts-parity`（= node scripts/gates/dual-ts-parity.mjs；`--config` 换配置文件、`--json` 出结构化结论）。三态退码：0 差集为空 / 1 差集非空（逐条点名）/ 2 没跑起来不算绿"
+    },
+    {
       "id": "lint-recompute-ledger",
       "name": "全量 lint 两侧复算（判据执行者台账里的那一条）",
       "notInHook": "同上一行：它是**判定型**脚本（三态退码），所以按 §13.5.12 的口径登记在 .gate-executor-ledger.json 的 onDemand 里，而不是「不是判据」的 notGates —— 两处登记的是同一件事的两个面，缺一面就是「账面说有主、事实没人跑」",

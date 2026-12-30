@@ -69,9 +69,7 @@ function makeProps(shots: Array<Shot>, onShotsChange: (s: Array<Shot>) => void) 
 
 describe("useStoryboardPlanner 提示词覆盖", () => {
   it("polishOne 写回的润色结果保留，不再被模板重算冲掉", async () => {
-    const onShotsChange = vi.fn((shots: Array<Shot>) => {
-      void shots;
-    });
+    const onShotsChange = vi.fn((_shots: Array<Shot>) => undefined);
     const { result } = renderHook(() => useStoryboardPlanner(makeProps([baseShot], onShotsChange)));
     await act(async () => {
       await result.current.polishOne(baseShot);
@@ -83,9 +81,7 @@ describe("useStoryboardPlanner 提示词覆盖", () => {
   });
 
   it("手改 prompt 后改描述 → 清覆盖并恢复模板派生", () => {
-    const onShotsChange = vi.fn((shots: Array<Shot>) => {
-      void shots;
-    });
+    const onShotsChange = vi.fn((_shots: Array<Shot>) => undefined);
     const { result, rerender } = renderHook((props) => useStoryboardPlanner(props), {
       initialProps: makeProps([baseShot], onShotsChange),
     });

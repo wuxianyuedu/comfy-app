@@ -37,7 +37,7 @@ type AdapterTestResultState =
     };
 
 const PreviewEndpointHint = ({ previewResult }: { previewResult: AdapterPreviewState | null }) => {
-  if (previewResult === null || !previewResult.ok) {
+  if (!previewResult?.ok) {
     return null;
   }
   return (

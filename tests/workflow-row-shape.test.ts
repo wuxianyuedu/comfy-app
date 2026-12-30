@@ -39,7 +39,6 @@ function typeLevelSubsetCheck(row: WorkflowListRow): WorkflowRow {
    * 这句就是判据① 本体，函数不需要被调用。 */
   return row;
 }
-void typeLevelSubsetCheck;
 
 /** ② 的编译期半边：`paramMap` 的权威类型必须是三层结构 —— 视图声明的
  *  `paramMap` 能接住 `{ source: { "mode:T2I": { prompt: "1::text" } } }`。 */
@@ -47,10 +46,10 @@ const paramMapShape: WorkflowParamMap = {
   source: { "mode:T2I": { prompt: "1::text", negative: null } },
   output: { "mode:T2I": { images: "5::output::IMAGE" } },
 };
-void paramMapShape;
 
 describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460）", () => {
   it("视图 hook 落 state 时不再有双跳断言", () => {
+    expect(typeof typeLevelSubsetCheck).toBe("function");
     const code = readSource(LIST_HOOK);
     expect(code).toContain("setWorkflows(listQ.data.workflows ?? []);");
     /* `as unknown as WorkflowRow` / `as WorkflowRow[]`（及切泛形后的
@@ -76,6 +75,7 @@ describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460�
   });
 
   it("`paramMap` 走权威类型，不再是一层 key → string", () => {
+    expect(paramMapShape.source?.["mode:T2I"]?.["prompt"]).toBe("1::text");
     const code = readSource(CONFIG);
     expect(code).toMatch(/paramMap\?:\s*WorkflowParamMap\s*\|\s*null;/);
     expect(code).not.toMatch(/paramMap\?:\s*Record<string,\s*string>/);

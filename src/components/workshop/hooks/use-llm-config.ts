@@ -20,7 +20,7 @@ import { useBusyAction } from "~/components/ui/use-busy-action";
 import { isRecord } from "~/lib/is-record";
 
 function isRemoteModelKind(value: string): value is RemoteModelKind {
-  return REMOTE_MODEL_KINDS.some((candidate) => candidate === value);
+  return (REMOTE_MODEL_KINDS as ReadonlyArray<string>).includes(value);
 }
 
 /** 候选模型条目（兼容旧字符串与新对象）→ 名字数组，供工坊切换选择。

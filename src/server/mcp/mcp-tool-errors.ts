@@ -29,7 +29,7 @@ export const MCP_TOOL_ERROR_CODES = [
 export type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
 
 function isMcpToolErrorCode(value: unknown): value is McpToolErrorCode {
-  return MCP_TOOL_ERROR_CODES.some((code) => code === value);
+  return (MCP_TOOL_ERROR_CODES as ReadonlyArray<unknown>).includes(value);
 }
 
 const DB_SCHEMA_RE =

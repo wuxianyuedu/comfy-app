@@ -20,7 +20,7 @@ const ALLOWED_NS = new Set(["settings", "app"]);
 const ALLOWED_LEVEL: ReadonlyArray<"info" | "warn" | "error"> = ["info", "warn", "error"];
 
 function isAllowedLevel(v: unknown): v is "info" | "warn" | "error" {
-  return typeof v === "string" && ALLOWED_LEVEL.some((level) => level === v);
+  return typeof v === "string" && (ALLOWED_LEVEL as ReadonlyArray<unknown>).includes(v);
 }
 
 /**

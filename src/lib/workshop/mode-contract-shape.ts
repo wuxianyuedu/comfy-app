@@ -420,7 +420,7 @@ function parseCustomConfig(raw: unknown): ModeContractCustomConfig | undefined {
 
 /** 类别值域守卫（与 `WORKFLOW_CATEGORIES` 同源，不手抄词表）。 */
 function isWorkflowCategory(value: unknown): value is WorkflowCategory {
-  return WORKFLOW_CATEGORIES.some((category) => category === value);
+  return (WORKFLOW_CATEGORIES as ReadonlyArray<unknown>).includes(value);
 }
 
 /** 解析一份契约里的自定义口定义（非法项丢弃）。
