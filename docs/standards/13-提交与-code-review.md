@@ -31,7 +31,7 @@
 - [ ] 列表/日志有内存上限（见 [2.1](02-性能规范.md#21-列表日志必须有上限)）
 - [ ] 高频状态用 Zustand 而非 Context（见 [1.1](01-架构与状态管理.md#11-全局高频状态禁止用-react-context)）
 - [ ] 图标用 `lucide-react`，无新增内联 SVG（装饰性除外）
-- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 `node scripts/gates/check-click-keyboard.cjs` 在 pre-commit 强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物check-click-keyboardcjs)）
+- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 oxlint `jsx_a11y/click-events-have-key-events` + `jsx_a11y/no-static-element-interactions` 在 `pnpm lint` 中强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物)）
 - [ ] `jsx-a11y` 的规则没有被**悄悄**关掉，也没有**没人决定过**的规则（关一条 / 官方两份配置谁都没提到的非废弃规则，都要在 `scripts/gates/.a11y-rule-ledger.json` 登记「为什么 + 谁在守它」，由 `node scripts/gates/check-a11y-rules.cjs` 双核，见 [06](06-无障碍访问-a11y.md#612-jsx-a11y-的规则开关官方-recommended-全开方言逐条登记check-a11y-rulescjs)）
 - [ ] 无 monkey-patch（`history.pushState` 等）→ 改用 `usePathname`（见 [8.4](08-异步与副作用.md#84-禁止-monkey-patch-全局-api)）
 - [ ] 代码行为变更已同步文档（文档与代码同提交，见主规范 §9）
@@ -251,7 +251,6 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 命令行上限 —— 表现是「组 C 红、一条用例没跑、原因是一行 GBK 乱码」。
    # 面大时它还会在起 vitest **之前**打一段读数（这次多大 / 哪一刀最值 / 拆开估算剩多少），
    # 那是「把大改动拆小」那条建议的执行者；**纯提示、不改变退出码**（见下 13.5.8.2 第七笔账）
-✅ node scripts/gates/check-circular-deps.cjs --staged # 模块循环依赖硬闸（见 12 §12.7）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-unreachable-imports.cjs --staged # 断链 import 硬闸（见 12 §12.7.1，ISSUE #5441）
 ✅ node scripts/gates/check-barrel-heavy-deps.cjs   # 入口静态图上不许有重依赖（见 12 §12.19 / 02 §2.9）
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
@@ -2547,7 +2546,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 | `pnpm doc:check`（文档引用与权威源一致）                                        | **有**（2026-10-16 起：它从钩子挪到了这里，理由见 §13.5.17；2026-10-19 起跑在聚合档 `重档静态判据` 的条目里，仍是一次不落）                                                                                                                                                                                                                                                                                                                                                                                                                                                      | **已不在钩子里**（D 组那一步撤销）。ISSUE #1371 翻掉旧「手动档」签字的结论不撤回 —— 它只是换了个执行者。本地出口：`pnpm doc:check`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `docs/generated/**` 生成态文档与源同步（`render-doc-placeholders.cjs --check`） | **已退役（#3586）** —— `docs/generated/**` 退出入库产物（`.gitignore` 的 `/docs/generated/`）：平台侧这一格、GA `master-gate.yml` 的 `--check --autofix` step、两张收窄/自动修登记与本地 D0 配对判据一并撤掉（沿革见 §13.5.5）                                                                                                                                                                                                                                                                                                                                                   | **没有「提交进 git 的镜像」可比，也没有「同批带上」这个动作**。谁想看带真实值的原文，本地跑一次 `pnpm doc:render`（`--only <源>` 只生成点名那几份），产物只在本机；`--check` 保留给本地自检，不进任何提交门禁。编辑态引用仍由 `pnpm doc:check` 把关（上一行）                                                                                                                                                                                                                                                                                                                                                                      |
 | `tw4-canonical-report` / `tw4-spacing-canonical`（CSS 等价改写汇总）            | **不跑**（起 Tailwind 引擎 ~6s/次，代价判据见 13.5.4）；例外：`tw4-spacing-canonical --check --staged` 自 #5742 起在 **D0**（判暂存面那一行，见 03 §3.14）                                                                                                                                                                                                                                                                                                                                                                                                                       | **按需召唤 + 硬闸**：各带 `--check` 判定档（候选须为 0），并登记 `scripts/gates/.gate-executor-ledger.json`（详见 §13.5.12）。ISSUE #1811 的 tw4 项已把它们从「基线 `total: 0` 的棘轮」翻成硬闸                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `report-ts-duplicate-keys`（同一属性指定两次）                                  | **不跑**（同上）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **已收成判定档**：`check-ts-duplicate-keys.cjs` 接进 D 组「TS 重复属性判定」。落地时实测 0 处，按硬闸落、不走棘轮（ISSUE #1451）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 同一属性指定两次（重复键）                                                      | **跑**（`pnpm lint` 的 oxlint `no-dupe-keys`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **已收编到 oxlint**：规则在 `oxlint.parity.config.mjs` 的 TS 档判 `error`；测试文件按夹具豁免；不再维护独立脚本                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 > **平台侧那份清单不是这份的副本**（#1229 就是这么栽的）：平台侧跑的是「**钩子不跑的
 > 那几档 + 钩子的核心几档**」，而两台机器的语义不同 —— 钩子走 `--staged` 增量、
@@ -5725,42 +5724,14 @@ CI 往返，且红话指着那个人根本没碰过的文件 —— 与 §13.6.2
 同族第一处（`docs/generated/` 渲染态镜像）仍在：见上一节，命令是 `pnpm doc:check` 与
 `pnpm doc:render`。
 
-#### 13.5.6 src 非空断言 `!` 硬闸（`node scripts/gates/check-non-null-assertions.cjs`）
+#### 13.5.6 src 非空断言 `!` 硬闸（oxlint `typescript/no-non-null-assertion`）
 
-**须为 0**。判据走 TypeScript AST 的 `ts.isNonNullExpression`（不用正则——
-正则会把 `!==` / `!x` / 注释里的 `!` 全误伤），扫描 src 下的 .ts/.tsx
-非测试文件（测试里 `expect(x!.field)` 是常见形态，`.d.ts` 是类型声明，
-一并豁免）。
+**须为 0**。判据由 oxlint 的 `typescript/no-non-null-assertion` 在 `pnpm lint` 中强制
+（`oxlint.parity.config.mjs` 的「全规则档」规则本体 + 文件类例外），扫描 `src/**`
+生产代码；测试文件按既有口径豁免（`expect(x!.field)` 是常见形态，`.d.ts` 是类型声明）。
 
-**为什么不是 eslint `@typescript-eslint/no-non-null-assertion`**：lib 侧 102 处
-`!` 分两族——13 处「filter/map 不 narrow 病灶」与 ~89 处 `arr[i]!` /
-`match[N]!`（`noUncheckedIndexedAccess` 打开后的惯用法）。直接开规则一次报
-100+ 处，评审看下来全是"这里其实合理"的噪声；不开规则又挡不住下一轮病灶
-长出。**扫描范围是整个 src**：只挡 lib 等于给病灶留一条**漂移通道**——写视图
-侧的 `!` 门不会响（v1 的 102 只算 lib，v2 首跑落到 225 处 / 85 文件）。
-
-**为什么先棘轮、后翻硬闸**（ISSUE #1811）：160 处存量一次清不干净，所以先以
-基线棘轮（与 §12.12 / §12.13 同构）逐批治理；**归零之后翻成硬闸**——棘轮在
-0 上只剩坏处：`--update`（收紧）与 `--strict`（要求下降）两个动作都无事可做，
-留下的却是一条「手改那份 JSON 就能把新违规登记成已知存量」的通道，而硬闸类
-**本来没有**这个中间态（§13.6.2 的两类对照）。
-
-**合法例外走 `LEGIT_SITES`，逐条登记理由**——这是这条判据**唯一**的例外车道
-（与 `check-click-keyboard` 的 `EXEMPT_SITES` 同构）。登记的靶子是
-`RegExpExecArray` 的捕获组（`m[2]!`、`match[1]!`）与 drizzle 的判据构造
-（`or(...)!`）：它们的下标/返回值**在结构上必然存在**，`!` 不是省略判据，而是
-唯一准确的表达（写 `?? ""` 会把「匹配到了但组是空」也吞掉）。键是
-**「文件 + 所在函数名 + 变量名 + 组下标」而不是行号**——行号会随无关改动漂移，漂了就等于
-没登记；函数名锚点让同文件的同名变量在不同函数里不再一刀放行。
-
-新登记一条的门槛：必须能指着代码说出「这个下标/返回值在**结构上**必然存在」
-（正则组的定义、被调方的返回契约），而不是「跑起来没出过问题」。
-
-这条判据在 ISSUE #1811 里**翻了硬闸**：存量清零后删基线、删 `--update`，
-于是原先那个「判据口径变了才允许一次性重记」的 `RULE_VERSION` 常量（v1 → v2 =
-扫描范围从 lib 扩到 src；v2 → v3 = 存量清零）**连同基线一并删除** —— 没有基线
-就没有「两个口径时代」要拉平。今后扩展形态（`<T>x!` / `x?.y!`）直接扩判据即可，
-不需要版本号。判据排在 `.githooks/pre-commit` 的 D 组（AST 判据聚合档）。
+合法例外走 oxlint 行内禁用，并写明理由（例如 `repository-skill.ts` 的 drizzle `or(...)`
+构造）；不再维护自研脚本的 `LEGIT_SITES` 台账。
 
 #### 13.5.7 src/lib `void someFn(...)` 悬空棘轮（`node scripts/gates/check-void-floats.cjs`）
 
@@ -6458,10 +6429,7 @@ COMFY_PRECOMMIT_MAX_WORKERS=1 git commit …   # 机器被别的东西占着时
 | 判据                                                    | 扫描面                                              | 热跑（全库） |
 | ------------------------------------------------------- | --------------------------------------------------- | ------------ |
 | `check-a11y-rules.cjs`                                  | 读 eslint 配置（不进这一轮）                        | 1.85s        |
-| `check-ts-duplicate-keys.cjs`                           | `src/**`                                            | 1.23s        |
-| `check-non-null-assertions.cjs`                         | `src/**`                                            | 1.09s        |
 | `check-react-updater-purity.cjs`                        | `src/**`                                            | 1.02s        |
-| `check-click-keyboard.cjs`                              | `src/**`（`.tsx`）                                  | 0.78s        |
 | `check-code-duplication.cjs`                            | `src/**`                                            | 0.72s        |
 | `check-form-field-wiring.cjs`                           | `src/**`（`.tsx`）                                  | 0.71s        |
 | `check-dead-exports.cjs`                                | `src/lib` + `src/trpc` + 语料 `src`/`scripts`/`e2e` | 0.36s        |
@@ -6469,7 +6437,6 @@ COMFY_PRECOMMIT_MAX_WORKERS=1 git commit …   # 机器被别的东西占着时
 | `check-function-length.cjs`                             | `src/**`                                            | 0.35s        |
 | `check-overlay-z.cjs` / `check-title-bar-clearance.cjs` | `src/components` + `src/app`                        | 0.27 / 0.09s |
 | `check-import-alias.cjs`                                | `src` + `e2e`                                       | 0.17s        |
-| `check-circular-deps.cjs`                               | `src/**`                                            | 0.15s        |
 | `check-inline-style.cjs`                                | `src/**`                                            | 0.09s        |
 
 它们的扫描面**都只是全库的一个子集**（`git ls-files` 跟踪 5952 份、`src/**` 的
@@ -7346,12 +7313,7 @@ C 组的固定清单里、每次提交都执行 —— 那是真的执行者，�
 读者丢了、执行者从门禁链里被摘掉、或索引自己静默降级，都红。两节维度不同、**互不替代**
 （本节判「判据在场 ≠ 判据在跑」里的**脚本**那一半，§11.23 判**声明**那一半）。
 
-**还有一条**：`scripts/gates/check-ts-duplicate-keys.cjs` 此前是报告型
-（`scripts/report-ts-duplicate-keys.mjs`，0 处 `process.exit`）、**零判定档** ——
-而它判的正是「命令行全绿、编辑器标红」那一族（项目钉的 `typescript6` 对重复属性不报，
-editor 的 TS 服务报 `ts(2783)`），判据只能落在源码形态上。收成判定档的前提是
-**实测量产为 0**（落地时全仓 0 处；读数由它自己每次打印，见上），所以按**硬闸**落、不走棘轮，
-并接进 D 组「TS 重复属性判定」。`--with-tests` 不进判定档：测试里的重复多半是有意夹具。
+**还有一条**：同一属性指定两次（重复键）由 oxlint `no-dupe-keys` 在 `pnpm lint` 中判定（项目钉的 `typescript6` 对重复属性不报，editor 的 TS 服务报 `ts(2783)`）；测试夹具按文件类豁免。
 
 **第五个方向：⑤「不是判据」也要有名字**（ISSUE #5441）。前面四个方向判的都是「被判成判据的
 那些有没有主」，它们的盲区是**没被判成判据**的那一类 —— 而这条盲区的边界此前只由**散文**画：
@@ -7999,8 +7961,7 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 事实照旧列出，不因 `exit 2` 被吞。
 
 **为什么是条件触发（`--staged`）而不是每次提交都扫**：一次全树扫描实测 4.5s、零网络、
-零子进程，与 `check-non-null-assertions.cjs` / `check-ui-primitives.cjs` 同档（同为全树扫描
-那一类），而能让「带构建脚本的依赖」发生变化的输入**只有那三个文件** —— `package.json`
+零子进程，与 `check-ui-primitives.cjs` 同档（同为全树扫描那一类），而能让「带构建脚本的依赖」发生变化的输入**只有那三个文件** —— `package.json`
 （直接依赖）、`pnpm-lock.yaml`（解析结果；传递依赖的新版本可能新带一个 postinstall）、
 `pnpm-workspace.yaml`（名单自己）。只加碎片 / 只改文档 / 只动 `src/` 的那一类提交根本不在
 靶子里，扫多少遍结论都一样。这与 ISSUE #1747 给 D 组两步全库扫描定的口径同源，也是
@@ -14486,6 +14447,74 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
 **本轮顺带记下的两条存量问题**（各自单独立案，不在本条处置）：#5569 `base-check` 的判据
 执行器没有 `maxBuffer`（判据输出超 1MB 时 `ENOBUFS` 被归一成 `127 找不到模块` ⇒
 **红被读成没跑起来**）；#5573 `package.json` 的扫描面把根目录 `*.config.*` 静默丢了。
+
+---
+
+#### 13.5.46 门禁 ROI 盘点：只读读数（`pnpm gates:roi`），不判该留该删
+
+常驻判据只增不减，于是「这条还值不值」这个问题没有机器读数可依 —— 问起来只能凭印象。
+本节补的是**读数**那一半（`scripts/gates/gate-roi.mjs`，入口 `pnpm gates:roi`），
+**判决那一半仍在人**：它不是判据，不判退出码的第三态，不进钩子、不进一键门禁。
+
+**四条边界先写在前面**（读它的人必须先看见，否则排序会被当成砍单）：
+
+1. **在册 ≠ 出勤，出勤 ≠ 有收益**。本入口量的是成本与维护热度，量不出「拦过几次真问题」——
+   那件事的机器读数在本仓**不存在**（判红只在当时的终端上，没入库）。所以排序是
+   **候选**，低分那几条要人逐条读代码确认，不是自动砍单。
+2. **耗时是本机读数**。不同机器差几倍是常态（§13.5.8.1），跨机比绝对值没有意义。
+3. **没有账本时耗时那一栏是空的**，不折成 0 —— 「0ms」与「没量到」在排序里长得一样，
+   前者会让最贵的那条排到最后。账本住 `.tmp/timing/`（本机、不入库），提交一次之后
+   自动有账（钩子每次记一行）。
+4. **维护热度用的碎片只数「未并入」的那一批**（并入 `CHANGELOG.md` 后就不再计数）⇒
+   对老门禁天然偏低，不能单独拿它当「没人管」的证据。
+
+**它把哪四栏摆出来**（全部现算，不抄第二份清单）：
+
+| 栏                        | 取法                                                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 判据清单 + 档位           | `readHookSteps()` / `localTierLabels()`（`.githooks/pre-commit` 的 `run "标签" …` 步骤行与 D0 成员；与 `gates:which` 同一份解析器） |
+| 耗时（中位数）            | `readRuns()` 取最近 N 次提交的 `steps`，按**标签**配对；取中位数而不是平均（单次受负载影响几倍，平均会被离群值拉走，§13.5.8.3）     |
+| 自己多长 + 拖着多少用例行 | 读盘取该脚本行数；`tests/**` 与 `src/**` 的 `.test.ts(x)` 里点名它（basename / 去扩展名的 stem）的总行数                            |
+| 维护热度（近 90 天）      | 该脚本路径的提交数（`git` 不可用记 `null`，**不折成 0**）+ 点名它的未并入 changelog 碎片份数                                        |
+
+**排序口径**：维护热度低 + 自己重的排前面 —— 回答的是「这条还活着吗」，逐条读代码的成本有限，
+所以先读最可能已经没人管的那几条。**同热度按行数降序**。
+
+**为什么不做成判据**：它不回答「该不该删」（那是收益判断），也不预设阈值 ——
+「行数超多少就砍」「90 天没人动就删」都会变成一条会误报的机器判据，而误报的判据活不过一次评审
+（同 §12.18 那条「不做启发式扫描器」）。这条口径的产出是**一张待人确认的表**，
+与 `design:audit` 的「候选不是判决」同一族：跑 `pnpm gates:roi` 拿表，
+逐条读代码确认之后再谈删，删的时候按各判据自己的退役口径走（删执行者行 + 注销登记，两处同批）。
+
+**它是读数器不是闸** ⇒ 登记在 `scripts/gates/.gate-executor-ledger.json` 的 `notGates`
+（同 `gates-which.mjs` / `e2e-which.mjs`）；退出码 `0` = 打印了读数、`2` = 取不到门禁清单
+（没有结论，不是「没有门禁」）。
+
+```text
+pnpm gates:roi                    # 全表（低收益候选排前）
+pnpm gates:roi --json             # 机器读
+pnpm gates:roi --top 15           # 只看排序后的前 N 条
+pnpm gates:roi --last 30          # 耗时取最近 30 次提交的账（缺省 10）
+pnpm exec vitest run tests/gate-roi.test.ts   # 读数口径的用例（排序 / 缺账本 / 参数拼错）
+```
+
+**下一刀该砍谁，不由本入口说**。它给出的只是「先读哪几条」的顺序；
+真要退役一条，走的是该判据自己的口径（删钩子行 + 撤注册表 + 撤台账条目，三处必须同批，
+否则 `check-gate-executors` 与 `tests/commit-gate-tier.test.ts` 的双向对账当场红）。
+
+**新增一条常驻门禁的准入**（治「一次事故长一条、只增不减」这个形状 —— 同一件事的**上游**那一刀）：
+
+1. **先问「能不能只是一条用例」**。事故的回归面优先写成行为用例：用例只在受影响的那一份上跑，
+   常驻门禁再便宜也会落在**每一次**提交上（D0 是串行前置档，它的墙钟等于本组之和）。
+   只有「用例判不到 / 判太慢 / 判不绿」的形态才考虑常驻（同 §13.5.4 的成本判据）。
+2. **写一句退出条件**：这条判据在什么条件下退役（那类问题被结构消除 / 有更强的判据接了它 /
+   存量清零后变成一次性动作）。**没写退出条件的不接进钩子** —— 它与「过期的判据」在文本上一模一样。
+3. **落点先算预算**：进 D0 还是重档按 `.githooks/pre-commit` 文件头那两条口径判（
+   「判这次提交自身的形态」且落在整组预算里 → D0；其余 → 重档）。带 `--staged` 的增量档优先。
+4. **登记面同批**：`scripts/base-check/declared-hook-steps.mjs` 的注册表、
+   `scripts/gates/.gate-thresholds.json`（有承重数值时）、`.gate-executor-ledger.json`（有按需形态时）——
+   三处任一漏改都会被双向对账当场点名。
+5. **过期就该退役，别只降档**：`pnpm gates:roi` 里维护热度最低的那几条正是「先读一遍」的候选。
 
 ---
 

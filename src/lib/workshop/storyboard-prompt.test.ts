@@ -70,6 +70,25 @@ const DRAFT_PAYLOAD = JSON.stringify([
   },
 ]);
 
+describe("分批时长预算", () => {
+  it("分批时提示词使用本批预算，不把全片目标重复下发成每批目标", () => {
+    const messages = buildStoryboardScriptMessages("## 场景1 · 天台\nΔ 小满回头。", [], {
+      partLabel: "第 1-2 场",
+      batchTargetDurationSec: 18,
+      totalTargetDurationSec: 60,
+      batchShareLabel: "本批占比约 30%（按字数比例分配，共 3 批，本批 2 场）",
+    });
+    const system = typeof messages[0]?.content === "string" ? messages[0].content : "";
+    const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
+    expect(system).toContain("本批目标时长 18 秒");
+    expect(system).toContain("全片目标总时长 60 秒");
+    expect(system).toContain("不要按全片总时长给本批分配时长");
+    expect(user).toContain("本批目标时长：18 秒（全片目标总时长 60 秒）");
+    expect(user).toContain("不要按全片总时长分配");
+    expect(system).not.toContain("目标总时长 60 秒：各镜 durationSec 之和应接近该目标。");
+  });
+});
+
 describe("Skill 风格约束进入分镜提示词", () => {
   it("系统提示词与批次用户消息都带 Skill 风格约束", () => {
     const system = buildStoryboardSystemPrompt({ stylePrompt: "3D cel-shaded anime" });

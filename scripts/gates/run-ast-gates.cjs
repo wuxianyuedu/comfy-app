@@ -78,13 +78,6 @@ const GATES = [
     parsedKey: "rel",
   },
   {
-    script: "check-non-null-assertions.cjs",
-    tag: "[non-null]",
-    what: "src 非空断言硬闸",
-    roots: ["src"],
-    parsedKey: "rel",
-  },
-  {
     script: "check-void-floats.cjs",
     tag: "[void-floats]",
     what: "src/lib void 悬空 Promise 棘轮",
@@ -92,23 +85,9 @@ const GATES = [
     parsedKey: "rel",
   },
   {
-    script: "check-ts-duplicate-keys.cjs",
-    tag: "[ts-duplicate-keys]",
-    what: "TS 重复属性判定",
-    roots: ["src"],
-    parsedKey: "abs",
-  },
-  {
     script: "check-form-field-wiring.cjs",
     tag: "[form-field-wiring]",
     what: "FormField 标签⇄控件接线",
-    roots: ["src"],
-    parsedKey: "abs",
-  },
-  {
-    script: "check-click-keyboard.cjs",
-    tag: "[click-keyboard]",
-    what: "非原生元素点击的键等价物",
     roots: ["src"],
     parsedKey: "abs",
   },

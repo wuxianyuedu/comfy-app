@@ -66,7 +66,6 @@ const LEDGER: Array<string> = [
   "tests/shell-self-launch.test.ts",
   // —— 纯 Node 门禁层（不能直接 import TS 那份 helper）——
   "scripts/gates/check-barrel-heavy-deps.cjs",
-  "scripts/gates/check-circular-deps.cjs",
   "scripts/gates/check-overlay-z.cjs",
   "scripts/gates/check-tsc-diagnostic-executors.cjs",
   "scripts/gates/theme-colors-gate-parts.cjs",
