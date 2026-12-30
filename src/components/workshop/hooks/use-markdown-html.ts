@@ -15,8 +15,22 @@ import { beginStaleRun } from "~/lib/stale-run";
 /** 预览解析的防抖窗口：连续敲键只解析最后一次（#4610 给的 200~300ms 取中值）。 */
 export const PREVIEW_PARSE_DEBOUNCE_MS = 250;
 
-/** @param text 要渲染的 markdown；空串 / 全空白时不加载渲染器，直接给空串。 */
-export function useMarkdownHtml(text: string): string {
+export type MarkdownRendererModule = { markdownToHtml: (text: string) => string };
+export type LoadMarkdownRenderer = () => Promise<MarkdownRendererModule>;
+
+const loadDefaultMarkdownRenderer: LoadMarkdownRenderer = async () => {
+  const { loadMarkdownRenderer } = await import("~/lib/markdown");
+  return loadMarkdownRenderer();
+};
+
+/**
+ * @param text 要渲染的 markdown；空串 / 全空白时不加载渲染器，直接给空串。
+ * @param loadRenderer 渲染器加载适配器；默认动态加载 `~/lib/markdown`，测试可注入 fake。
+ */
+export function useMarkdownHtml(
+  text: string,
+  loadRenderer: LoadMarkdownRenderer = loadDefaultMarkdownRenderer,
+): string {
   /* 结果连同「它是由哪一段文本渲染出来的」一起存 —— 于是「当前该显示什么」
    * 是一次**渲染期**对比就能得出的纯派生值，不必在 effect 里同步 `setState`
    *（规范 08 §8.6：React 19 的 `react-hooks/set-state-in-effect` 认这个形状）。 */
@@ -34,8 +48,7 @@ export function useMarkdownHtml(text: string): string {
     }
     const guard = beginStaleRun();
     void (async () => {
-      const { loadMarkdownRenderer } = await import("~/lib/markdown");
-      const { markdownToHtml } = await loadMarkdownRenderer();
+      const { markdownToHtml } = await loadRenderer();
       /* 加载期间防抖值可能已经变了（用户接着编辑剧本）—— 旧轮次的结果不落地。 */
       guard.commit(() => {
         setRendered({ from: debouncedText, html: markdownToHtml(debouncedText) });
@@ -50,7 +63,7 @@ export function useMarkdownHtml(text: string): string {
     return () => {
       guard.dispose();
     };
-  }, [debouncedText]);
+  }, [debouncedText, loadRenderer]);
 
   /* 防抖窗口内 `text` 领先于已解析的 `debouncedText`：继续显示**上一份已解析**
    * 的 HTML —— 预览慢半拍是 markdown 编辑器的标准形态，好过每键闪空；

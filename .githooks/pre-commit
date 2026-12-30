@@ -443,6 +443,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 为什么在 D0：纯文本、零网络、零子进程，只看本次暂存的**新增行**；硬规则 34 的判红形态
   # 此前没有任何自动执行者（「提交前人工跑」不是执行者），这一行补上它。
   run "仓库内容不留 tracker 号（新增行）" node scripts/gates/check-issue-refs.mjs --staged
+  # 测试只替外部边界（规范 §11.30）：对比暂存索引与 HEAD 里每份测试的业务模块 vi.mock 计数，
+  # 任一目标增长即阻断；挪行 / 格式化 / 删除存量不误报。纯文本 + git diff，毫秒级。
+  run "测试业务模块 mock 边界（新增）" node scripts/gates/check-test-boundary-mocks.cjs --staged
   # 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
   # 零子进程，实测 0.3s，判的是「文档里的裸值 / 路径 / 命令与权威源一致」—— 秒级且每次
   # 提交的文档改动都该当场被发现，不该等到平台那一跑。它此前在平台侧（见 §13.5.17），
