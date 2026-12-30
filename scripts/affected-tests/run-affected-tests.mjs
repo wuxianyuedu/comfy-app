@@ -199,13 +199,13 @@ import {
  * （§12.6 姊妹档 check-infra-file-size.cjs）。转出是为了既有 import 面不变。 */
 import {
   planLaunches,
+  resolveLaunchWorkers,
   resolveMaxWorkers,
   resolveVitestEntry,
   spawnVitest,
 } from "./affected-launch-spawn.mjs";
 
 export { planLaunches, resolveMaxWorkers, resolveVitestEntry };
-
 /* 并发只有一个出处（ISSUE #2324）：兜底档由这里取，`resolveMaxWorkers` 自己不读核数。 */
 import { resolveCiWorkers } from "../ci/ci-load.mjs";
 import { existsSync } from "node:fs";
@@ -337,9 +337,9 @@ async function main(/** @type {string[]} */ argv) {
       write: (text) => process.stderr.write(text),
     });
   }
-  const { workers, note } = resolveMaxWorkers(
+  const { workers, note } = resolveLaunchWorkers(
     process.env["COMFY_PRECOMMIT_MAX_WORKERS"],
-    resolveCiWorkers().workers,
+    process.env,
   );
   if (note) {
     process.stderr.write(`[affected-launch] ${note}\n`);
