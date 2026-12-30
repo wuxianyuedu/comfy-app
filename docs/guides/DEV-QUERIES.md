@@ -148,6 +148,7 @@ pnpm check
 ```bash
 pnpm status:checkout              # HEAD / 脏文件 / stash / worktree / 上次 ship 结论 / 本检出实例（缺省零网络，--fetch 只刷新引用）
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
+pnpm verify:changed              # 本地可信增量校验：改动面上的 format / lint / typecheck / 受影响用例四档一串（四档都调既有执行者）
 pnpm test:affected --report       # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
 pnpm ship --find-issues "关键词"  # 开工前查重单；取不满报「没取到」退 2，不读成「没有」

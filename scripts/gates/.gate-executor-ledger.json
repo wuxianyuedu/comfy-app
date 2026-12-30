@@ -2276,6 +2276,10 @@
     "cas-gc.mjs": {
       "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
       "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
+    },
+    "verify-changed.mjs": {
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
+      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     }
   }
 }
