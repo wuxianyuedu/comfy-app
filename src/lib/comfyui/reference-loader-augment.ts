@@ -73,7 +73,7 @@ export function chainNodeTitle(index: number, presetName: string): string {
   return `${prefix}（预设：${presetName}）`;
 }
 
-type RawAugmentState = {
+export type RawAugmentState = {
   added: number;
   nextLinkId: number;
   nextNodeId: number;
@@ -348,13 +348,13 @@ export function augmentReferenceImageLoadersApi(
   return { graph: root, overrides: nextOverrides, added: state.added };
 }
 
-type ApiBuiltStep = {
+export type ApiBuiltStep = {
   classType: string;
   id: string;
   inputs: Record<string, unknown>;
 };
 
-type ApiBuiltChain = {
+export type ApiBuiltChain = {
   built: Array<ApiBuiltStep>;
   cursorId: string;
 };

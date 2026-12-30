@@ -6,7 +6,7 @@ import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 import { storyboardWriteQualityForSession } from "./workshop-storyboard-gate";
 import { expectedUpdatedAtSchema, writeMetaOf, writeOptionsFor } from "./workshop-write-options";
 
-type TextToolResult = { content: Array<{ text: string; type: "text" }> };
+export type TextToolResult = { content: Array<{ text: string; type: "text" }> };
 
 /** 单条 patch 工具：按 id 局部更新，只改显式给出的创作字段，不碰服务端状态。 */
 export function registerWorkshopPatchTools(
