@@ -1,5 +1,6 @@
 "use client";
 
+import { FolderOpen } from "lucide-react";
 import { taskStatusLabel } from "~/lib/task-state";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -8,6 +9,9 @@ import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
 import { Skeleton } from "~/components/ui/skeleton";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
+import { AuroraBackdrop } from "~/components/ui/aurora-background";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { Icon } from "~/components/ui/icon";
 import { displayValue, EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { TimeAgo } from "~/components/ui/time-ago";
@@ -253,3 +257,99 @@ export function taskCover(images: Array<ProjectOutputImage>): ProjectOutputImage
   }
   return images[0] ?? null;
 }
+
+/** 封面区：加载骨架 / 封面图 / 占位三态。 */
+export const OutputsCoverBanner = ({
+  cover,
+  loading,
+  name,
+}: {
+  cover: ProjectOutputImage | null;
+  loading: boolean;
+  name: string;
+}) => {
+  return (
+    <div className="border-primary/20 relative mb-6 h-45 overflow-hidden rounded-2xl border">
+      {loading ? (
+        /* 加载期不打印成品态文案：封面区补 loading 档，与真实 `h-45` 封面同形。 */
+        <Skeleton aria-label="加载封面" className="h-full w-full rounded-none" role="status" />
+      ) : cover ? (
+        <MediaThumbnail
+          alt=""
+          autoPlay
+          className="h-full w-full object-cover"
+          loop
+          src={cover.localPath}
+        />
+      ) : (
+        <div className="text-ink-muted from-primary/10 to-accent/20 grid h-full place-items-center bg-linear-to-br text-sm">
+          生成结果将作为封面展示在这里
+        </div>
+      )}
+      <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent" />
+      <div className="absolute bottom-3 left-4">
+        <span className="text-2xs bg-primary/90 rounded-md px-2 py-0.5 font-semibold text-white">
+          封面
+        </span>
+        <p className="font-title mt-1.5 text-lg font-bold text-white drop-shadow">
+          {name} · 创作合集
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/** 产出数量徽标文案：读失败且无内容时不说 0；命中上限时说明截断与总数。 */
+export function outputsCountLabel(
+  error: string | null,
+  shown: number,
+  hasMore: boolean,
+  total: number,
+): string {
+  if (error !== null && shown === 0) {
+    return "读取失败";
+  }
+  return hasMore ? `仅显示最近 ${shown} 条，共 ${total} 条` : `${total} 个产出`;
+}
+
+/** 命中服务端上限时的「加载更多」入口。 */
+export const OutputsLoadMore = ({
+  hasMore,
+  onLoadMore,
+  total,
+}: {
+  hasMore: boolean;
+  onLoadMore: () => void;
+  total: number;
+}) => {
+  if (!hasMore) {
+    return null;
+  }
+  return (
+    <div className="mt-4 flex justify-center">
+      <Button onClick={onLoadMore} size="sm" variant="outline">
+        加载更多（共 {total} 条）
+      </Button>
+    </div>
+  );
+};
+
+/** 未打开任何项目时的空态。 */
+export const OutputsNoProjectState = ({ onGoCanvas }: { onGoCanvas: () => void }) => {
+  return (
+    <DocumentFrame backdrop={<AuroraBackdrop />} className="px-6 py-8" width="medium">
+      <EmptyState
+        action={
+          <Button onClick={onGoCanvas} size="sm" variant="outline">
+            <Icon data-icon="inline-start" name="play" size={16} />
+            去画布新建或打开项目
+          </Button>
+        }
+        description="请先在「画布」中创建或打开一个项目，生成结果会自动归档到项目目录并在这里展示。"
+        icon={FolderOpen}
+        minHeightClass="min-h-[60vh]"
+        title="还没有打开任何画布项目"
+      />
+    </DocumentFrame>
+  );
+};

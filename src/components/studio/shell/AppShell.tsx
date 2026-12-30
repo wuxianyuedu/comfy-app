@@ -39,7 +39,7 @@ import type { ViewTab } from "../canvas/workspace-tabs";
 import { SidebarProjectsGroup, type SidebarProject } from "./AppShellSidebarProjectsCompat";
 import { AppShellSidebarNav } from "./AppShellSidebarNav";
 import { ViewActionsProvider } from "../panels/ViewActions";
-import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { MAIN_TAB_ID, useShellTabs, type ShellTab } from "~/lib/shell/shell-tabs-store";
 import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 
 export type AppShellProps = {
@@ -59,7 +59,8 @@ export type AppShellProps = {
   generationPaused?: boolean;
   onCloseViewTab?: (key: string) => void;
   /** 删除项目（侧栏「项目」行右键菜单）：上层负责删本地+服务端、关页签、刷新。 */
-  onDeleteProject?: (id: string) => void;
+  // oxlint-disable-next-line typescript/no-invalid-void-type -- 兼容同步上层回调与异步删除结果
+  onDeleteProject?: (id: string) => Promise<boolean> | void;
   /** 点开某个项目 → 进入项目界面（画布为其默认页签）。 */
   onOpenProject: (id: string) => void;
   /** 打开设置 —— 切到 `settings` **视图页签**（与历史 / 队列 / 控制台同一套），
@@ -79,6 +80,64 @@ export type AppShellProps = {
   viewTabs?: Array<ViewTab>;
 };
 
+/** 主内容列：桌面壳标题栏插槽 + 顶栏 + 主应用内容 / iframe 页签内容。 */
+const AppShellMainContent = ({
+  active,
+  children,
+  iframeTabs,
+  onOpenSearch,
+  onOpenSettings,
+  shellActiveTabId,
+  shellTabActive,
+  titleBarSlot,
+  titleBarTabs,
+}: {
+  active: WorkspaceView;
+  children: ReactNode;
+  iframeTabs: Array<ShellTab>;
+  onOpenSearch: () => void;
+  onOpenSettings: () => void;
+  shellActiveTabId: string;
+  shellTabActive: boolean;
+  titleBarSlot: ReactNode;
+  titleBarTabs: boolean;
+}) => {
+  return (
+    <SidebarInset className="bg-canvas text-ink min-w-0 overflow-hidden">
+      {/* 顶部那一条（摆位与页签退役）：桌面壳渲染 `ShellTabs` 经
+          `TitleBarSlotProvider` 交下来的 `TitleBar`（拖拽区 + 窗口按钮）；浏览器 / dev
+          没有这条 chrome，内容列直接从 TopBar 起。已打开的页签不再住这里 ——
+          它们改在左侧栏「临时页签」组里列出。 */}
+      {titleBarTabs && titleBarSlot ? titleBarSlot : null}
+
+      <TopBar
+        active={active}
+        onOpenSearch={() => {
+          onOpenSearch();
+        }}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {/* 内容列：主应用内容与 iframe 页签内容（ComfyUI 等）同列、CSS 显隐切换
+          —— 两者都保持挂载，切走不卸载（不丢 workspace 编辑态，ComfyUI 不因
+          切回主应用而重载）。此前 iframe 激活时整棵壳在这里被藏掉，侧栏与
+          窗口按钮一起消失，用户切不回主应用。 */}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* 主应用内容：`pb-6` 给全局底部状态栏（根布局挂载的 24px 固定悬浮层）
+            让位；iframe 页签不吃这条间距 —— 它要拿满内容列全部高度，容纳
+            ComfyUI 自绘的底部控件（运行操作栏、扩展面板）。 */}
+        <div
+          aria-hidden={shellTabActive}
+          className={cn("flex min-h-0 min-w-0 flex-1 flex-col pb-6", shellTabActive && "hidden")}
+        >
+          {children}
+        </div>
+        <ShellTabContent activeTabId={shellActiveTabId} tabs={iframeTabs} />
+      </div>
+    </SidebarInset>
+  );
+};
+
 /**
  * 应用外壳 —— 左侧栏（`ui/sidebar`）+ 顶部工具条（`TopBar`）+ 主内容。
  * 侧栏顶部是常驻全局项（设置不在其中，入口在顶栏应用菜单）；其下是「临时页签」组
@@ -86,26 +145,27 @@ export type AppShellProps = {
  * （入口在「临时页签」组的「+」菜单），按分区归属定型、不随视图漂移。
 
  */
-export const AppShell = ({
-  active,
-  onSelect,
-  onOpenSettings,
-  defaultSidebarOpen,
-  projects,
-  activeProjectId,
-  onOpenProject,
-  onShowAllProjects,
-  viewTabs,
-  activeViewKey,
-  generationPaused = false,
-  projectNameOf,
-  onSelectViewTab,
-  onCloseViewTab,
-  onDeleteProject,
-  openableViews,
-  onOpenView,
-  children,
-}: AppShellProps) => {
+export const AppShell = (props: AppShellProps) => {
+  const {
+    active,
+    onSelect,
+    onOpenSettings,
+    defaultSidebarOpen,
+    projects,
+    activeProjectId,
+    onOpenProject,
+    onShowAllProjects,
+    viewTabs,
+    activeViewKey,
+    generationPaused = false,
+    projectNameOf,
+    onSelectViewTab,
+    onCloseViewTab,
+    onDeleteProject,
+    openableViews,
+    onOpenView,
+    children,
+  } = props;
   /* 全局命令面板（⌘/Ctrl+K）。状态留在这里：搜索按钮在 TopBar、键盘监听用
    * P20 唯一出口 useHotkey，面板本身由 CommandPalette 渲染。 */
   /* 桌面壳里标题行（拖拽区 + 窗口按钮）由 `ShellTabs` 组装后经插槽交下来，
@@ -256,41 +316,20 @@ export const AppShell = ({
           <SidebarRail />
         </Sidebar>
 
-        <SidebarInset className="bg-canvas text-ink min-w-0 overflow-hidden">
-          {/* 顶部那一条（ISSUE #3807 摆位、#4770 退役页签）：桌面壳渲染 `ShellTabs` 经
-              `TitleBarSlotProvider` 交下来的 `TitleBar`（拖拽区 + 窗口按钮）；浏览器 / dev
-              没有这条 chrome，内容列直接从 TopBar 起。已打开的页签不再住这里 ——
-              它们改在左侧栏「临时页签」组里列出。 */}
-          {titleBarTabs && titleBarSlot ? titleBarSlot : null}
-
-          <TopBar
-            active={active}
-            onOpenSearch={() => {
-              setCommandOpen(true);
-            }}
-            onOpenSettings={onOpenSettings}
-          />
-
-          {/* 内容列：主应用内容与 iframe 页签内容（ComfyUI 等）同列、CSS 显隐切换
-              —— 两者都保持挂载，切走不卸载（不丢 workspace 编辑态，ComfyUI 不因
-              切回主应用而重载）。此前 iframe 激活时整棵壳在这里被藏掉，侧栏与
-              窗口按钮一起消失，用户切不回主应用（ISSUE #4898）。 */}
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* 主应用内容：`pb-6` 给全局底部状态栏（根布局挂载的 24px 固定悬浮层）
-                让位；iframe 页签不吃这条间距 —— 它要拿满内容列全部高度，容纳
-                ComfyUI 自绘的底部控件（运行操作栏、扩展面板）。 */}
-            <div
-              aria-hidden={shellTabActive}
-              className={cn(
-                "flex min-h-0 min-w-0 flex-1 flex-col pb-6",
-                shellTabActive && "hidden",
-              )}
-            >
-              {children}
-            </div>
-            <ShellTabContent activeTabId={shellActiveTabId} tabs={iframeTabs} />
-          </div>
-        </SidebarInset>
+        <AppShellMainContent
+          active={active}
+          iframeTabs={iframeTabs}
+          onOpenSearch={() => {
+            setCommandOpen(true);
+          }}
+          onOpenSettings={onOpenSettings}
+          shellActiveTabId={shellActiveTabId}
+          shellTabActive={shellTabActive}
+          titleBarSlot={titleBarSlot}
+          titleBarTabs={titleBarTabs}
+        >
+          {children}
+        </AppShellMainContent>
 
         <CommandPalette
           active={active}

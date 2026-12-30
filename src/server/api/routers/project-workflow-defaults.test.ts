@@ -12,6 +12,7 @@ vi.mock("~/server/better-auth", () => ({
 import { createCallerFactory } from "~/server/api/trpc";
 import { projectRouter } from "~/server/api/routers/project";
 import { projectRepository } from "~/lib/core/repository";
+import * as schema from "~/server/db/schema";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -50,6 +51,17 @@ describe("project.workflowDefaults", () => {
     const res = await caller.workflowDefaults({ projectId: "proj_1" });
     expect(res.defaults.imageWorkflowId).toBe("");
     expect(res.defaults.videoWorkflowId).toBe("wf-v");
+  });
+
+  it("不存在的项目读写均 NOT_FOUND，且不产生孤儿 production 行", async () => {
+    const caller = createCaller(makeCtx());
+    await expect(caller.workflowDefaults({ projectId: "nope" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      caller.setWorkflowDefaults({ projectId: "nope", imageWorkflowId: "wf-x" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await tdb.select().from(schema.production)).toEqual([]);
   });
 
   it("他人项目读写都拒绝", async () => {
