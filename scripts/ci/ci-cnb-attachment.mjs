@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 上传链路按步骤顺序执行，失败后退避重试 */
 /**
  * `ci-cnb-attachment.mjs` —— 把一份文本搬上 CNB 仓库附件（`/-/files/`）的共享底层。
  *

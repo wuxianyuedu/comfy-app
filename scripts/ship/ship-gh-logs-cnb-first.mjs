@@ -180,7 +180,7 @@ export async function runCnbFirstLogs(ctx) {
     const wantSha = pickPrClaimSha({ helpers, io, log, number }, io["sha"] ?? null);
     const relay = resolveRelayLogs({ ...cnb, number, sha: wantSha });
     if (relay.failed === "none" && relay.text !== null && relay.meta) {
-      const headSha = String(/** @type {any} */ (relay.meta).headSha ?? "");
+      const headSha = String(/** @type {{headSha?: unknown}} */ (relay.meta).headSha ?? "");
       log(
         `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · marker sha=${shortRelaySha(relay.meta.sha)} · head_sha=${shortRelaySha(headSha) || "n/a"}${shaVerdict(wantSha, relay.meta.sha, headSha)}`,
       );
@@ -224,7 +224,9 @@ export async function runCnbFirstLogs(ctx) {
            * 发出去的是 B」那种永远等不到的等待。 */
           targetSha: wantSha,
         });
-        const ensuredHeadSha = String(/** @type {any} */ (ensured.relay?.meta)?.headSha ?? "");
+        const ensuredHeadSha = String(
+          /** @type {{headSha?: unknown} | undefined} */ (ensured.relay?.meta)?.headSha ?? "",
+        );
         if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha, ensuredHeadSha)) {
           log(
             `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · marker sha=${shortRelaySha(ensured.relay.meta.sha)} · head_sha=${shortRelaySha(ensuredHeadSha) || "n/a"}${shaVerdict(wantSha, ensured.relay.meta.sha, ensuredHeadSha)}`,

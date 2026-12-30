@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 回调失败后按退避顺序重试，避免并发重复回传 */
 /**
  * `ci-ga-verdict-callback.mjs` —— GA 跑完把结论**主动送回 CNB** 的那一跳（ISSUE #3378）。
  *
