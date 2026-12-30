@@ -1,9 +1,11 @@
 /**
  * `asset-categories.ts` — 资产库的**纯派生层**（规范 17 §17.2 第①层）：
- * 分类 / 归属的键 ↔ 展示名、详情参数表的可读化。不引 React、不发请求。
+ * 分类 / 归属的键 ↔ 展示名。不引 React、不发请求。
+ * 参数表的派生在 `~/lib/media/asset-params`（与列表 `hasParams` 共用，），
+ * 这里原样转出以保持既有引用。
  * @module studio/assets/asset-categories — 资产库纯派生
  */
-import { isRecord } from "~/lib/is-record";
+export { deriveAssetParamRows, type AssetParamRow } from "~/lib/media/asset-params";
 
 /** 资产分类（与 ardot 设计稿一致的四类媒体 + 三类用途，键即 `asset.category`）。 */
 export const ASSET_CATEGORIES = [
@@ -39,83 +41,6 @@ export function assetScopeLabel(key: string): string {
 /** 运行时守卫：RadioGroup 等字符串出口收敛回两档键。 */
 export function isAssetScopeKey(value: string): value is AssetScopeKey {
   return ASSET_SCOPES.some((s) => s.key === value);
-}
-
-/** 详情参数表的行（键已译成可读名）。 */
-export type AssetParamRow = { label: string; value: string };
-
-/** 参数键 → 可读名（优先命中；其余键原样展示，不编名字）。 */
-const PARAM_LABELS: ReadonlyArray<[RegExp, string]> = [
-  [/^(?:checkpoint|model)$/i, "模型"],
-  [/^prompt$/i, "提示词"],
-  [/^negative[_ ]?prompt$/i, "负向提示词"],
-  [/^(?:sampler|sampler[_ ]?name)$/i, "采样器"],
-  [/^steps$/i, "步数"],
-  [/^cfg(?:_scale)?$/i, "CFG"],
-  [/^seed$/i, "种子"],
-  [/^(?:width|height|size|aspect[_ ]?ratio|megapixels)$/i, "尺寸"],
-];
-
-function paramLabelOf(key: string): string {
-  for (const [pattern, label] of PARAM_LABELS) {
-    if (pattern.test(key)) {
-      return label;
-    }
-  }
-  return key;
-}
-
-function paramValueText(value: unknown): string {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  return JSON.stringify(value);
-}
-
-/**
- * 把参数快照折成详情弹窗的行：已知键按可读名排前，其余键保持原键名跟在后面；
- * 值一律转字符串（对象 / 数组 JSON 化，不截断——弹窗内自行滚动）。
- * `workflowName` 单独给（它不在 params 里）。
- */
-export function deriveAssetParamRows(
-  params: unknown,
-  extra?: { workflowName?: string | null },
-): Array<AssetParamRow> {
-  const rows: Array<AssetParamRow> = [];
-  const seen = new Set<string>();
-  const push = (label: string, value: unknown) => {
-    const text = paramValueText(value);
-    if (text === "") {
-      return;
-    }
-    rows.push({ label, value: text });
-    seen.add(label);
-  };
-  if (extra?.workflowName) {
-    push("工作流", extra.workflowName);
-  }
-  if (isRecord(params)) {
-    for (const [pattern, label] of PARAM_LABELS) {
-      for (const key of Object.keys(params)) {
-        if (pattern.test(key) && !seen.has(label)) {
-          push(label, params[key]);
-        }
-      }
-    }
-    for (const key of Object.keys(params)) {
-      const label = paramLabelOf(key);
-      if (!seen.has(label)) {
-        push(label, params[key]);
-      }
-    }
-  }
-  return rows;
 }
 
 /** 网格列宽三档（大小滑块的档位）：值是 `minmax` 的列宽下限（px）。 */

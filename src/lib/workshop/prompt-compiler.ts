@@ -39,16 +39,16 @@ type CharacterLike = {
 function characterLikeOf(raw: unknown): CharacterLike {
   const record = asRecord(raw) ?? {};
   const text = (value: unknown): string => (typeof value === "string" ? value : "");
-  const tags = Array.isArray(record.styleTags)
-    ? record.styleTags.filter((tag): tag is string => typeof tag === "string")
+  const tags = Array.isArray(record["styleTags"])
+    ? record["styleTags"].filter((tag): tag is string => typeof tag === "string")
     : [];
   return {
-    appearance: text(record.appearance),
-    appearanceEn: text(record.appearanceEn),
-    costume: text(record.costume),
-    costumeEn: text(record.costumeEn),
-    id: text(record.id),
-    name: text(record.name),
+    appearance: text(record["appearance"]),
+    appearanceEn: text(record["appearanceEn"]),
+    costume: text(record["costume"]),
+    costumeEn: text(record["costumeEn"]),
+    id: text(record["id"]),
+    name: text(record["name"]),
     styleTags: tags,
   };
 }

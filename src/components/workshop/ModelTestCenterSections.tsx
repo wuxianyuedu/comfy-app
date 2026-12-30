@@ -25,6 +25,7 @@ export const ModelTestCenterSections = ({
   runScope: "all" | "current";
   setRunScope: (scope: "all" | "current") => void;
 }) => {
+  const currentSessionKey = modelTestSessionKey(c.kind, c.mode, c.selectedModel);
   return (
     <>
       {/* 多模型并排对比：复用同一组表单值并行触发各格生成，
@@ -58,7 +59,9 @@ export const ModelTestCenterSections = ({
       />
       <ModelTestRunHistory
         generating={c.generating}
-        onClear={c.clearRuns}
+        onClear={() => {
+          c.clearRuns(runScope, currentSessionKey);
+        }}
         onRetry={(run) => {
           /* 只恢复参数到表单：真实调用仍要用户再点「生成」。 */
           c.restoreRun(run);
@@ -68,8 +71,9 @@ export const ModelTestCenterSections = ({
           /* 查看该次运行：参数 / 参考图 / 产物 / 状态整份载入，不发起生成。 */
           c.viewRun(run);
         }}
-        runs={runsForScope(c.runs, runScope, modelTestSessionKey(c.kind, c.mode, c.selectedModel))}
+        runs={runsForScope(c.runs, runScope, currentSessionKey)}
         scope={runScope}
+        storageNotice={c.storageNotice}
       />
     </>
   );

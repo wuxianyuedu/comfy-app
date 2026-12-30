@@ -14,7 +14,7 @@
     },
     "deps-unused.mjs": {
       "why": "**只读盘点入口，不是判据**（ISSUE #6311 / #5423）：`pnpm deps:unused` 由它注入 `SKIP_ENV_VALIDATION=1` 后转起本地 knip，只把未使用依赖 / 未引用文件 / 幽灵依赖摆到台面上；knip 带 `--no-exit-code`，这一档不判红、不自动删除、不进 pre-commit / check:all（契约测试 `tests/deps-unused.test.ts` 钉住这些口径）。它有三态退码（起不来给非 0），所以按 §13.5.12 登记为按需召唤，不塞进 notGates。",
-      "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
+      "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
     },
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
@@ -386,6 +386,14 @@
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-dependabot-triage.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-blocked-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-git.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
@@ -921,10 +929,6 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "docs-api-input-closure.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "doctor-checks.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1099,14 +1103,6 @@
     },
     "gates-which.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-api-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "git-dir-literal-scan.mjs": {
@@ -1805,10 +1801,6 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "typedoc-run.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "ui-primitives-engine.cjs": {
       "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1875,7 +1867,7 @@
     },
     "vrt.mjs": {
       "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
-      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
+      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次；决策与边界见 docs/standards/11-测试与可观测性.md §11.8。"
     },
     "wait-for-ship.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
@@ -2280,6 +2272,10 @@
     "storage-root-migrate.mjs": {
       "what": "存储根一次性迁移实现（copy → sha256/size 校验 → 原子切配置 → 旧根只读），由 `storage:migrate` CLI 调用",
       "why": "模块件：被 `scripts/devtools/storage-root.mjs` 静态 import，没有自己的命令行入口或门禁判决；迁移失败抛错由 CLI 转成非零退出。"
+    },
+    "cas-gc.mjs": {
+      "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
+      "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
     }
   }
 }

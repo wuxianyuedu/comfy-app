@@ -38,7 +38,6 @@ export const seasonContractSchema = z
   .strict();
 
 export type SeasonContract = z.output<typeof seasonContractSchema>;
-export type SeasonEpisode = z.output<typeof seasonEpisodeSchema>;
 
 /** 拆季异常：带可下钻的字段路径，供 QA 重试与前端提示。 */
 export type SeasonIssue = { message: string; path: string };

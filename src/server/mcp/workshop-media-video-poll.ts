@@ -1,12 +1,53 @@
 /* sequential-await: 任务轮询必须逐轮等状态读数，同一轮内已用 Promise.all 并行 */
 import { asRecord } from "~/lib/is-record";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { queueInfoForTask, type WorkshopQueueStatus } from "~/server/workshop/queue";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
 
 export const POLL_INTERVAL_MS = 1500;
 export const NEXT_POLL_SECONDS = 5;
 export const NEXT_POLL_HINT = `建议隔 ${NEXT_POLL_SECONDS}–10 秒再查`;
+
+function withVideoQueueFields(
+  record: Record<string, unknown>,
+  snapshot: WorkshopQueueStatus | undefined,
+): Record<string, unknown> {
+  if (
+    snapshot === undefined ||
+    (record["queuePosition"] !== undefined && record["etaSeconds"] !== undefined)
+  ) {
+    return record;
+  }
+  const taskId = typeof record["taskId"] === "string" ? record["taskId"] : "";
+  if (taskId === "") {
+    return record;
+  }
+  const info = queueInfoForTask(snapshot, taskId);
+  if (info === undefined) {
+    return record;
+  }
+  return {
+    ...record,
+    ...(info.etaSeconds === undefined ? {} : { etaSeconds: info.etaSeconds }),
+    queuePosition: info.queuePosition,
+  };
+}
+
+async function loadVideoQueue(
+  media: WorkshopMediaExecutor | undefined,
+  sessionId: string,
+): Promise<WorkshopQueueStatus | undefined> {
+  if (media?.getQueue === undefined) {
+    return undefined;
+  }
+  try {
+    return await media.getQueue({ sessionId });
+  } catch {
+    /* catch-ignore: 队列读数失败时仍回视频状态本身 */
+    return undefined;
+  }
+}
 
 function videoPollState(result: unknown): {
   error?: string;
@@ -16,14 +57,14 @@ function videoPollState(result: unknown): {
   if (record === null) {
     return { state: "ok" };
   }
-  const status = typeof record.status === "string" ? record.status : "";
-  if (status === "failed" || typeof record.error === "string") {
+  const status = typeof record["status"] === "string" ? record["status"] : "";
+  if (status === "failed" || typeof record["error"] === "string") {
     return {
       state: "failed",
-      error: typeof record.error === "string" ? record.error : "视频任务失败",
+      error: typeof record["error"] === "string" ? record["error"] : "视频任务失败",
     };
   }
-  if (record.pending === true || status === "pending" || status === "running") {
+  if (record["pending"] === true || status === "pending" || status === "running") {
     return { state: "pending" };
   }
   return { state: "ok" };
@@ -47,8 +88,9 @@ export async function waitVideoOne(
       return record;
     }
     if (budget <= 0 || Date.now() >= deadline) {
+      const queue = await loadVideoQueue(media, sessionId);
       return {
-        ...record,
+        ...withVideoQueueFields(record, queue),
         pending: true,
         nextPollSeconds: NEXT_POLL_SECONDS,
         note: `视频任务仍在进行；${NEXT_POLL_HINT}再次调用 workshop_poll_video(shotId, waitSeconds≤60) 继续等，超时不是失败`,
@@ -132,6 +174,12 @@ export async function pollVideoBatch(
       });
     } else {
       ok.push({ shotId: shot.id, ...record });
+    }
+  }
+  if (pending.length > 0) {
+    const queue = await loadVideoQueue(media, sessionId);
+    for (const [index, item] of pending.entries()) {
+      pending[index] = withVideoQueueFields(item, queue);
     }
   }
   return {

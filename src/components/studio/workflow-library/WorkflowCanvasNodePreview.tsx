@@ -75,7 +75,7 @@ export const WorkflowCanvasNodePreview = ({
     onDeleteWire,
     onResetOutput,
     onResetParam,
-    onSizeFromReferenceChange,
+    onSizeSourceChange,
     outputCards,
     outputs,
     paramCards,
@@ -91,7 +91,8 @@ export const WorkflowCanvasNodePreview = ({
     setDebugOutputIds,
     setUploadNotice,
     setValuesAndClearFailure,
-    sizeFromReference,
+    sizeSource,
+    sizeSourceToggleLabel,
     uploadNotice,
     values,
     viewMode,
@@ -132,10 +133,8 @@ export const WorkflowCanvasNodePreview = ({
       <>
         {/* ── edit 模式：参数连线画布（三列 React Flow） ── */}
         {effectiveMode === null && onPatchParamMap !== undefined && (
-          /* 未配置模式的提示：落点必须归属一个模式，没有
-           *  模式时两列无处归属、连线被拒 —— 现在连两列都不渲染，只留这句可操作
-           *  的出口（过去两列空摆着、拖线没反应）。只读消费方（无 onPatchParamMap）
-           *  不提示，但仍按 hasMode 收窄两列。 */
+          /* 未配置模式：两列无处归属、连线被拒，只留这句可操作的出口；
+           *  只读消费方（无 onPatchParamMap）不提示，但仍收窄两列。 */
           <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
             这条工作流还没有配置模式，对外输入 / 输出暂不显示（落点必须归属一个模式）。
             到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里就能看到两列并拖卡片圆点连线。
@@ -147,29 +146,33 @@ export const WorkflowCanvasNodePreview = ({
           </p>
         )}
         <WorkflowLibraryCanvas
-          canWire={hasWiring}
-          contractEntries={contractEntries}
-          /* 闸门（`isValidConnection`）按它判类型 —— 必须与卡片列**同一份**
-                 契约（含作者自定义的口），否则自定义口的圆点拖到宿主行上会被判成
-                 「这一行不收这个口子」，而卡片列明明画着它。 */
-          contractStatusById={contractStatusById}
-          entries={paramEntries}
-          /* 未配置模式：两列无处归属、不能连线，连空壳都不显示。
-           * 只读消费方同样收窄 —— 空壳对只读的人也是误导。 */
-          hideSideColumns={effectiveMode === null}
-          host={hostCard}
-          io={workflowIO}
-          {...(hasWiring ? { onConnect, onConnectOutput, onDeleteWire } : {})}
-          onResetOutput={onResetOutput}
-          onResetParam={onResetParam}
-          onSelectOutput={handleSelectOutput}
-          onSelectParam={handleSelectParam}
-          onSizeFromReferenceChange={onSizeFromReferenceChange}
-          outputCards={outputCards}
-          paramCards={paramCards}
-          selectedEntryId={selectedParamId}
-          selectedOutputId={selectedOutputId}
-          sizeFromReference={sizeFromReference}
+          actions={{
+            ...(hasWiring ? { onConnect, onConnectOutput, onDeleteWire } : {}),
+            onResetOutput,
+            onResetParam,
+            onSelectOutput: handleSelectOutput,
+            onSelectParam: handleSelectParam,
+            onSizeSourceChange,
+          }}
+          data={{
+            /* 闸门按 entries 判类型：必须与卡片列同一份契约（含作者自定义的口）。 */
+            contractEntries,
+            contractStatusById,
+            entries: paramEntries,
+            host: hostCard,
+            io: workflowIO,
+            outputCards,
+            paramCards,
+          }}
+          view={{
+            canWire: hasWiring,
+            /* 未配置模式 / 只读消费方：两列无处归属，连空壳都不显示。 */
+            hideSideColumns: effectiveMode === null,
+            selectedEntryId: selectedParamId,
+            selectedOutputId,
+            sizeSource,
+            sizeSourceToggleLabel,
+          }}
         />
       </>
     );

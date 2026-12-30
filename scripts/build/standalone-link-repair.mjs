@@ -2,7 +2,7 @@
  * standalone-link-repair.mjs — 把 standalone 产物里「穿不过去」的符号链接按原链接文本重建
  * ===========================================================================
  *
- * 背景（审查台账 R8-01）：`next build` 的 standalone 产物里，`node_modules` 这一层是
+ * 背景：`next build` 的 standalone 产物里，`node_modules` 这一层是
  * **符号链接**，实测在同一份产物、同一台机器上有一部分**不可跟随** —— `lstat` 说它是链接、
  * `readlink` 拿得到目标文本、目标目录确实存在，但 `fs.stat()` 报 `EPERM`。于是
  * `server.js` 起不来，表现是 `Cannot find package 'promise-limit'`，而那个包**就在产物里**。

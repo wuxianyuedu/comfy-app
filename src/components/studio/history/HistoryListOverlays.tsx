@@ -65,17 +65,17 @@ export const HistoryListOverlays = ({
       <ConfirmDialog
         confirmLabel="删除"
         danger
-        description="已生成的文件不会从磁盘删除。"
+        description="将删除该任务记录，并删除这条任务对应的产物目录（已生成文件会从磁盘移除）。"
         onClose={c.cancelRemove}
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
-        title="删除任务记录"
+        title="删除任务记录与产物"
       />
-      {/* 批量删除：只删记录、不删磁盘文件；失败项保持选中可重试。 */}
+      {/* 批量删除：会删除任务记录与产物目录；失败项保持选中可重试。 */}
       <ConfirmDialog
-        confirmLabel="删除记录"
+        confirmLabel="删除记录与产物"
         danger
-        description="只删除任务记录，不会从磁盘删除已生成的文件；失败的记录会保持选中，可重试。"
+        description="将删除选中任务的记录，并删除对应产物目录（已生成文件会从磁盘移除）；失败的记录会保持选中，可重试。"
         onClose={c.batch.cancelDelete}
         onConfirm={c.batch.confirmDelete}
         open={c.batch.pendingDelete}

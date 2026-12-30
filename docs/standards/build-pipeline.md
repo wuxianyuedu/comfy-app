@@ -15,7 +15,7 @@
 | Cache Components（**当前关闭**）                      | `next.config.js` 顶层 `cacheComponents: false`                                                                          | 逐请求 nonce CSP 要求页面逐请求动态渲染，而 PPR 的静态壳在构建期生成、脚本标签拿不到请求 nonce（Next 官方明确 PPR 与 nonce CSP 互斥）⇒ 关闭 Cache Components / PPR 以保住既有严格 CSP。原迁移约束（路由段配置清理、请求时 GET 显式 `await connection()`）仍保留并继续有效。契约测试 `tests/next-cache-components.test.ts`。                                                                                                                                                                     |
 | 前端 bundle 体积预算（判定档）                        | `pnpm check:bundle`（`node scripts/gates/check-bundle-budget.cjs`；也挂在 `pnpm build` 收尾）                           | client chunk（`.next/static/chunks` 下 `.js`）的 **gzip 总量 + 文件数**棘轮，基线 `scripts/gates/.bundle-budget-baseline.json`（另存逐文件 `sha256` 指纹，只服务诊断：诊断按**内容**对齐，同内容换名不计变化）。量的是**默认 Turbopack 链**的产物（与 `pnpm analyze` 的强制 `--webpack` 别混着比）；抬高基线要在 PR 里贴 before/after 两档读数 + 理由，**由造成这批字节的那条 PR 同批** `--allow-increase --update`。规范 §13.5.4。                                                             |
 | 页面级运行时读数（e2e 档， 的右半边）                 | `pnpm test:e2e`（随全量 e2e 一起跑；`e2e/runtime-budget.spec.ts` + `e2e/support/runtime-budget.ts`）                    | 首页 `/workspace` 首屏的 `loadEventEnd` / `FCP`，口径是**每轮开新 page + 弃前 4 轮取 `min`**（同一 page 反复导航时 FCP 结构性缺失，成因与实测见规范 11 §11.8.1）。阈值 = 基线 × 2，基线读数与口径常量同源（`e2e/.runtime-budget-baseline.json`）。**不新增档/账/入口** —— 与全量 e2e 是同一笔开销（起 webServer + 浏览器）                                                                                                                                                                      |
-| 重新打包双击启动器（**已废弃**）                      | —（Python 启动器与打包链已随 删除）                                                                                     | 现在双击的就是 `src-tauri\target\release\{{shell.app.exe}}` 本身                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 重新打包双击启动器（**已废弃**）                      | —（Python 启动器与打包链已随那次收口删除）                                                                              | 现在双击的就是 `src-tauri\target\release\app.exe` 本身                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 开发者工具箱（逐条命令）                              | 见 `tools/README.md` 的入口表                                                                                           | 曾有 Python tkinter 的 `dev-tools.exe` 聚合面板（`scripts/dev_tools_launcher.py` + PyInstaller `dev-tools.spec`），已随一并移除 —— 常用动作现在都有 `.ps1` 双击入口与等价的 `pnpm` 脚本，不需要第二个 exe                                                                                                                                                                                                                                                                                       |
 
 ### 7.0 构建耗时报告（`tools/scripts/Log-Common.ps1`）
@@ -46,7 +46,7 @@
 
 `build-tauri-release.ps1` / `build-standalone.ps1` 在动手前 dot-source
 `tools/scripts/Build-Guard.ps1`，调用 `Assert-ShellNotRunning` 检查
-`src-tauri\target\{release,debug}\{{shell.app.exe}}` 是否正被运行中的桌面壳占用：
+`src-tauri\target\{release,debug}\app.exe` 是否正被运行中的桌面壳占用：
 
 - **陈旧壳自动回收后继续构建**：命中占用的壳先分类——「陈旧壳」（连可执行文件路径
   都指不到本仓库的老式残留，窗口多半已关掉、只剩进程）与「非交互构建下的占用」
@@ -447,10 +447,10 @@ pnpm check:standalone   # [standalone] ✓ 产物干净
   只有它对最终产物负责）。
 - **顶层改成默认拒绝**（同一条 issue），两层各一张顶层白名单：
 
-  | 层                 | 允许的顶层条目                                                                | 清单                          |
-  | ------------------ | ----------------------------------------------------------------------------- | ----------------------------- |
-  | `.next/standalone` | `.next` `node_modules` `package.json` `public` `scripts` `server.js`          | `STANDALONE_ALLOWED_TOPLEVEL` |
-  | `src-tauri/static` | 上面这些 + `schema.sql` `{{shell.splash}}` `index.html`（装配步才产出的三件） | `STATIC_ALLOWED_TOPLEVEL`     |
+  | 层                 | 允许的顶层条目                                                           | 清单                          |
+  | ------------------ | ------------------------------------------------------------------------ | ----------------------------- |
+  | `.next/standalone` | `.next` `node_modules` `package.json` `public` `scripts` `server.js`     | `STANDALONE_ALLOWED_TOPLEVEL` |
+  | `src-tauri/static` | 上面这些 + `schema.sql` `splash.html` `index.html`（装配步才产出的三件） | `STATIC_ALLOWED_TOPLEVEL`     |
 
 > 仓库根曾有一层 `config/`（只装模式契约注册表）、并随包分发。PR 之后
 > **这一层不存在了**：模式契约的内置默认是入库的那份基线

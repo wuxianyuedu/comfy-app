@@ -4,6 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SeriesOrganizer } from "./SeriesOrganizer";
 
+const queryState = { error: null, loading: false, retry: vi.fn() };
+const queryStates = {
+  characterEpisodes: queryState,
+  characters: queryState,
+  currentEp: queryState,
+  episodeCharacters: queryState,
+  episodes: queryState,
+  seasons: queryState,
+  seriesList: queryState,
+  workflows: queryState,
+};
+
 const controller = {
   assignCurrentProject: vi.fn(),
   batchGenerateSeason: vi.fn(),
@@ -14,6 +26,7 @@ const controller = {
   createSeasonPending: false,
   createSeries: vi.fn(),
   currentEp: null,
+  queryStates,
   deleteEpisode: vi.fn(),
   deleteSeason: vi.fn(),
   deleteSeries: vi.fn(),

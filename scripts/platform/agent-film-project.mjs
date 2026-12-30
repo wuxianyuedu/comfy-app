@@ -160,10 +160,9 @@ export function parseProjectList(payload) {
   const result = root !== null && "result" in root ? root.result : null;
   const data =
     result !== null && typeof result === "object" && "data" in result ? result.data : null;
-  const rows = data !== null && typeof data === "object" && "json" in data ? data.json : null;
-  if (!Array.isArray(rows)) {
-    return [];
-  }
+  const raw = data !== null && typeof data === "object" && "json" in data ? data.json : null;
+  const items = raw !== null && typeof raw === "object" && "items" in raw ? raw["items"] : null;
+  const rows = Array.isArray(raw) ? raw : Array.isArray(items) ? items : [];
   return rows.map((row) => {
     const r = typeof row === "object" && row !== null ? row : null;
     const id = r !== null && "id" in r && typeof r.id === "string" ? r.id : "-";

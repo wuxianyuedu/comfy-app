@@ -15,22 +15,6 @@ export type NodeKind =
   | "picture"
   | "movie";
 
-/* 某个模型在它节点界面上暴露哪些参数。
- * 不同模型 → 不同参数集。节点只渲染这里列出的参数、并按列出的顺序排列，
- * 因此换模型会动态更新表单。 */
-export type ModelParamSchema = {
-  cfg?: boolean;
-  duration?: boolean; // 视频时长（秒）
-  fps?: boolean; // video
-  frames?: boolean; // 视频帧数
-  negative?: boolean;
-  prompt?: boolean;
-  ratio?: boolean; // 宽高比选择器
-  seed?: boolean;
-  size?: boolean; // 图片分辨率，或视频分辨率
-  steps?: boolean;
-};
-
 /**
  * 画布逻辑节点的**严格字段声明**（不含索引签名）。
  *

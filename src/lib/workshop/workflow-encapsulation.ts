@@ -33,7 +33,7 @@ import {
 } from "~/lib/workflow/workflow-param-mapping";
 import { isVideoMode, loraClassOf, loraSlotIndex } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
+import { sizeSourceForMode, type SizeSource } from "~/lib/workflow/workflow-size-source";
 import { referenceLoaderMax } from "./reference-loader-binding";
 
 /* #6444 拆件：本文件留「对外值 → 契约口 id → 值」（`toContractValues`）、
@@ -65,17 +65,18 @@ function effectiveValuesFor(args: {
   mode: string | null | undefined;
   paramMap: unknown;
   values: WorkshopExposedValues;
-}): { effectiveValues: WorkshopExposedValues; sizeFromReference: boolean } {
+}): { effectiveValues: WorkshopExposedValues; sizeSource: SizeSource | null } {
   const referenceCap = referenceLoaderMax(args.paramMap);
-  const sizeFromReference = sizeSourceForMode(args.paramMap, args.mode) === "reference-image";
+  const sizeSource = sizeSourceForMode(args.paramMap, args.mode);
+  /* 尺寸来源已声明 ⇒ 尺寸是派生口：清掉外部尺寸值，不把它下发给工作流。 */
   const refs = args.values.referenceImages ?? [];
   const cappedRefs =
     referenceCap !== null && refs.length > referenceCap ? refs.slice(0, referenceCap) : undefined;
   const effectiveValues: WorkshopExposedValues = {
     ...(cappedRefs === undefined ? args.values : { ...args.values, referenceImages: cappedRefs }),
-    ...(sizeFromReference ? { size: undefined } : {}),
+    ...(sizeSource === null ? {} : { size: undefined }),
   };
-  return { effectiveValues, sizeFromReference };
+  return { effectiveValues, sizeSource };
 }
 
 function isReferenceUnlanded(args: {
@@ -132,10 +133,10 @@ function addSizeUnmatched(args: {
   entries: ReadonlyArray<{ id: string }>;
   reported: Set<string>;
   resolved: Record<string, string | null>;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   sizeValue: WorkshopExposedValues["size"];
 }): void {
-  if (args.sizeFromReference || args.sizeValue === undefined) {
+  if (args.sizeSource !== null || args.sizeValue === undefined) {
     return;
   }
   const sizeIds = args.entries
@@ -169,7 +170,7 @@ function assertReferenceCapacity(args: {
   effectiveValues: WorkshopExposedValues;
   entries: ReadonlyArray<{ cls: string; id: string }>;
   identityReferenceCount: number;
-  mountReferenceCapacity?: number;
+  mountReferenceCapacity?: number | undefined;
 }): { hasReferencePort: boolean; identityCount: number; referenceCapacity: number } {
   const refs = args.effectiveValues.referenceImages ?? [];
   const refSlotCount = args.entries.filter((entry) => entry.cls === "reference-image").length;
@@ -237,7 +238,7 @@ function collectReportedUnmatched(args: {
   entries: ReadonlyArray<{ cls: string; id: string }>;
   mountReferenceCapacity: number | undefined;
   resolved: Record<string, string | null>;
-  sizeFromReference: boolean;
+  sizeSource: SizeSource | null;
   unmatched: Array<string>;
 }): Array<string> {
   const reported = new Set(args.unmatched);
@@ -266,7 +267,7 @@ function collectReportedUnmatched(args: {
     entries: args.entries,
     reported,
     resolved: args.resolved,
-    sizeFromReference: args.sizeFromReference,
+    sizeSource: args.sizeSource,
     sizeValue: args.effectiveValues.size,
   });
   addCustomUnmatched({ entries: args.entries, reported, values: args.effectiveValues });
@@ -288,7 +289,7 @@ export function buildEncapsulatedInputs(args: {
   identityReferenceCount?: number;
   io: WorkflowIOMap | null | undefined;
   mode: string | null | undefined;
-  mountReferenceCapacity?: number;
+  mountReferenceCapacity?: number | undefined;
   paramMap: unknown;
   table?: SizePresetTable;
   values: WorkshopExposedValues;
@@ -305,7 +306,7 @@ export function buildEncapsulatedInputs(args: {
   if (!io || typeof io !== "object") {
     return { workflowInputs: [], unmatched: [], resolved: {}, blocked: [], warnings: [] };
   }
-  const { effectiveValues, sizeFromReference } = effectiveValuesFor({ mode, paramMap, values });
+  const { effectiveValues, sizeSource } = effectiveValuesFor({ mode, paramMap, values });
   const effectiveMode = mode ?? null;
   const entries = buildParamEntries(io, { mode: effectiveMode, contractIds });
   const mapping = parseParamMapping(paramMap);
@@ -333,7 +334,7 @@ export function buildEncapsulatedInputs(args: {
     entries,
     mountReferenceCapacity,
     resolved,
-    sizeFromReference,
+    sizeSource,
     unmatched,
   });
 

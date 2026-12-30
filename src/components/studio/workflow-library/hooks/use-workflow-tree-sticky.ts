@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { offsetWithin } from "~/lib/dom-rect";
+import { onNextFrame, type CancelNextFrame } from "~/lib/next-frame";
 
 import type { FlatRow } from "../WorkflowLibraryListParts";
 import {
@@ -20,9 +21,9 @@ type UseWorkflowTreeStickyHeadersArgs = {
 };
 
 /**
- * 吸顶分组浮层的状态：滚动时只记录当前可视首行的 key；渲染时再从最新的
- * flatRows 反查它的一 / 二级分组 key。折叠把首行移除后浮层自然收起，
- * 不需要用 effect 追着行数组补一次 setState。
+ * 吸顶分组浮层的状态：滚动事件先经 rAF 合并再记录当前可视首行的 key；
+ * 渲染时再从最新的 flatRows 反查它的一 / 二级分组 key。flatRows / 测量 /
+ * 容器尺寸变化时也会主动重算一帧，避免折叠、切布局或搜索后停在旧分组。
  */
 export function useWorkflowTreeStickyHeaders({
   enabled,
@@ -32,8 +33,6 @@ export function useWorkflowTreeStickyHeaders({
   treeRef,
 }: UseWorkflowTreeStickyHeadersArgs): {
   pinnedHeaderKeys: Array<string>;
-  resetPinnedHeaders: () => void;
-  syncPinnedHeaders: () => void;
 } {
   const ancestorMap = useMemo(() => buildTreeStickyAncestors(flatRows), [flatRows]);
   const [firstVisibleKey, setFirstVisibleKey] = useState<string | null>(null);
@@ -57,9 +56,63 @@ export function useWorkflowTreeStickyHeaders({
     setFirstVisibleKey((prev) => (prev === nextKey ? prev : nextKey));
   }, [enabled, flatRows, measurements, scrollRef, treeRef]);
 
-  const resetPinnedHeaders = useCallback(() => {
-    setFirstVisibleKey(null);
+  const syncPinnedHeadersRef = useRef(syncPinnedHeaders);
+  useEffect(() => {
+    syncPinnedHeadersRef.current = syncPinnedHeaders;
+  }, [syncPinnedHeaders]);
+
+  const pendingFrameRef = useRef<CancelNextFrame | null>(null);
+  const cancelPendingFrame = useCallback(() => {
+    pendingFrameRef.current?.();
+    pendingFrameRef.current = null;
   }, []);
+  const scheduleSync = useCallback(() => {
+    if (pendingFrameRef.current !== null) {
+      return;
+    }
+    pendingFrameRef.current = onNextFrame(() => {
+      pendingFrameRef.current = null;
+      syncPinnedHeadersRef.current();
+    });
+  }, []);
+
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!enabled || scroll === null) {
+      return;
+    }
+    scroll.addEventListener("scroll", scheduleSync, { passive: true });
+    return () => {
+      scroll.removeEventListener("scroll", scheduleSync);
+      cancelPendingFrame();
+    };
+  }, [cancelPendingFrame, enabled, scheduleSync, scrollRef]);
+
+  /* 折叠 / 切换分组维度 / 搜索过滤 / 数据刷新都会改变 flatRows 或测量值：
+   * 排到下一帧重算一次，旧 key 失效前不会停留或短暂消失。 */
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    return onNextFrame(() => {
+      syncPinnedHeadersRef.current();
+    });
+  }, [enabled, flatRows, measurements]);
+
+  /* 容器尺寸变化（窗口缩放 / 布局切换）同样重算，避免偏移还按旧尺寸算。 */
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!enabled || scroll === null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      scheduleSync();
+    });
+    observer.observe(scroll);
+    return () => {
+      observer.disconnect();
+    };
+  }, [enabled, scheduleSync, scrollRef]);
 
   const pinnedHeaderKeys = useMemo(() => {
     if (!enabled || firstVisibleKey === null) {
@@ -83,5 +136,5 @@ export function useWorkflowTreeStickyHeaders({
     return keys;
   }, [ancestorMap, enabled, firstVisibleKey, flatRows]);
 
-  return { pinnedHeaderKeys, resetPinnedHeaders, syncPinnedHeaders };
+  return { pinnedHeaderKeys };
 }

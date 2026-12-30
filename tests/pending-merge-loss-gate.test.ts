@@ -146,19 +146,19 @@ describe("check-pending-merge-loss —— 提交前档（整份取非 HEAD 侧�
   });
 
   test("⑥ 生成物整份取一侧 → 不报（退回即常态）", ({ repo }) => {
-    repo.write("docs/api/modules/lib_x.html", "<html>v1</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v1</html>\n");
     repo.write("src/a.ts", "a=1\n");
     repo.git("add", "-A");
     repo.commit("chore: 初始化");
 
     repo.git("checkout", "-q", "-b", "feat");
-    repo.write("docs/api/modules/lib_x.html", "<html>v-feat</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v-feat</html>\n");
     repo.write("src/a.ts", "a=feat\n");
     repo.git("add", "-A");
     repo.commit("feat: 对方改产物与 a.ts");
 
     repo.git("checkout", "-q", "main");
-    repo.write("docs/api/modules/lib_x.html", "<html>v-main</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v-main</html>\n");
     repo.write("src/a.ts", "a=main\n");
     repo.git("add", "-A");
     repo.commit("chore: 本侧也改产物与 a.ts");
@@ -169,7 +169,7 @@ describe("check-pending-merge-loss —— 提交前档（整份取非 HEAD 侧�
       /* catch-ignore: 测试故意制造冲突现场，清理失败属预期可忽略 */
     }
     /* 结果：产物整份取 feat 版（常态，不判）；a.ts 正确保留两侧。 */
-    repo.write("docs/api/modules/lib_x.html", "<html>v-feat</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v-feat</html>\n");
     repo.write("src/a.ts", "a=main+feat\n");
     repo.git("add", "-A");
 

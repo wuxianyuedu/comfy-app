@@ -13,6 +13,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { logger } from "~/lib/core/logger";
 import { rootErrorMessage, sanitizeErrorMessage } from "~/lib/error-message";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { withBridgeActorTag } from "~/server/workshop/bridge-actor";
 
 export const MCP_TOOL_ERROR_CODES = [
   "DB_SCHEMA_STALE",
@@ -71,13 +72,13 @@ function errorSignals(error: unknown): string {
     if (typeof current === "object") {
       const record = asRecord(current);
       if (record) {
-        if (typeof record.name === "string") {
-          parts.push(record.name);
+        if (typeof record["name"] === "string") {
+          parts.push(record["name"]);
         }
-        if (typeof record.code === "string") {
-          parts.push(record.code);
+        if (typeof record["code"] === "string") {
+          parts.push(record["code"]);
         }
-        current = record.cause;
+        current = record["cause"];
       }
     } else {
       current = undefined;
@@ -119,10 +120,10 @@ export function classifyToolError(
 ): McpToolErrorCode {
   if (typeof error === "object" && error !== null) {
     const own = asRecord(error);
-    if (own && isMcpToolErrorCode(own.code)) {
-      return own.code;
+    if (own && isMcpToolErrorCode(own["code"])) {
+      return own["code"];
     }
-    if (own?.name === "ZodError") {
+    if (own?.["name"] === "ZodError") {
       return "VALIDATION";
     }
   }
@@ -163,11 +164,18 @@ function failureResult(
   message: string,
   extra?: Record<string, unknown>,
 ): Record<string, unknown> {
-  logToolError(tool, code, message, extra);
+  const actorMessage = withBridgeActorTag(message);
+  logToolError(tool, code, actorMessage, extra);
   const payload = base.payload ?? {};
   const existingCode =
-    typeof payload.code === "string" && payload.code.length > 0 ? payload.code : code;
-  const envelope: Record<string, unknown> = { ...payload, code: existingCode, error: message };
+    typeof payload["code"] === "string" && payload["code"].length > 0 ? payload["code"] : code;
+  const envelope: Record<string, unknown> = {
+    ok: false,
+    issues: [],
+    ...payload,
+    code: existingCode,
+    error: actorMessage,
+  };
   const content = base.content ?? [];
   if (base.textIndex === undefined) {
     return { content: [jsonTextPart(envelope)], isError: true };
@@ -182,7 +190,9 @@ export function thrownToolErrorResult(tool: string, error: unknown): Record<stri
   const code = classifyToolError(error, message);
   const own = typeof error === "object" && error !== null ? asRecord(error) : null;
   const logPointer =
-    typeof own?.logPointer === "string" && own.logPointer.length > 0 ? own.logPointer : undefined;
+    typeof own?.["logPointer"] === "string" && own["logPointer"].length > 0
+      ? own["logPointer"]
+      : undefined;
   return failureResult(
     tool,
     logPointer === undefined ? {} : { payload: { extractionLog: logPointer } },
@@ -196,11 +206,11 @@ function parseJsonObject(
 ): { payload: Record<string, unknown>; textIndex: number } | null {
   for (let index = 0; index < content.length; index += 1) {
     const part = asRecord(content[index]);
-    if (part?.type !== "text" || typeof part.text !== "string") {
+    if (part?.["type"] !== "text" || typeof part["text"] !== "string") {
       continue;
     }
     try {
-      const parsed: unknown = JSON.parse(part.text);
+      const parsed: unknown = JSON.parse(part["text"]);
       if (isPlainRecord(parsed)) {
         return { payload: parsed, textIndex: index };
       }
@@ -215,8 +225,8 @@ function joinedText(content: ToolContent): string {
   const parts: Array<string> = [];
   for (const part of content) {
     const record = asRecord(part);
-    if (record && typeof record.text === "string" && record.text.length > 0) {
-      parts.push(record.text);
+    if (record && typeof record["text"] === "string" && record["text"].length > 0) {
+      parts.push(record["text"]);
     }
   }
   return parts.join("\n");
@@ -231,8 +241,8 @@ type FailureShape = {
 function firstBatchError(failed: Array<unknown>): string | undefined {
   for (const item of failed) {
     const record = asRecord(item);
-    if (record && typeof record.error === "string" && record.error.length > 0) {
-      return record.error;
+    if (record && typeof record["error"] === "string" && record["error"].length > 0) {
+      return record["error"];
     }
   }
   return undefined;
@@ -246,10 +256,10 @@ const SUCCESS_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 function isSuccessPayload(payload: Record<string, unknown>): boolean {
-  if (payload.ok === true) {
+  if (payload["ok"] === true) {
     return true;
   }
-  const status = payload.status;
+  const status = payload["status"];
   return typeof status === "string" && SUCCESS_STATUSES.has(status);
 }
 
@@ -258,19 +268,19 @@ function isExplicitFailurePayload(
   batchFailure: boolean,
 ): boolean {
   return (
-    payload.isError === true ||
-    payload.ok === false ||
-    payload.status === "failed" ||
-    payload.cancelled === false ||
+    payload["isError"] === true ||
+    payload["ok"] === false ||
+    payload["status"] === "failed" ||
+    payload["cancelled"] === false ||
     batchFailure
   );
 }
 
 function payloadFailure(payload: Record<string, unknown>): FailureShape | null {
-  const failed = isUnknownArray(payload.failed) ? payload.failed : [];
+  const failed = isUnknownArray(payload["failed"]) ? payload["failed"] : [];
   const batchFailure = failed.length > 0;
   const explicit = isExplicitFailurePayload(payload, batchFailure);
-  const rawError = typeof payload.error === "string" ? payload.error.trim() : "";
+  const rawError = typeof payload["error"] === "string" ? payload["error"].trim() : "";
   if (!explicit && (rawError.length === 0 || isSuccessPayload(payload))) {
     return null;
   }
@@ -283,7 +293,7 @@ function payloadFailure(payload: Record<string, unknown>): FailureShape | null {
       message,
     };
   }
-  const fallback = payload.cancelled === false ? "取消失败" : "工具执行失败";
+  const fallback = payload["cancelled"] === false ? "取消失败" : "工具执行失败";
   const message = sanitizeErrorMessage(rawError.length > 0 ? rawError : fallback, fallback);
   return { code: classifyText(message), message };
 }
@@ -291,13 +301,13 @@ function payloadFailure(payload: Record<string, unknown>): FailureShape | null {
 /** 归一单个工具返回值：保留成功结果原样，失败载荷统一补 code / error 与 isError。 */
 export function normalizeToolResult(tool: string, result: unknown): unknown {
   const record = asRecord(result);
-  if (!record || !isUnknownArray(record.content)) {
+  if (!record || !isUnknownArray(record["content"])) {
     return result;
   }
-  const content = record.content;
+  const content = record["content"];
   const parsed = parseJsonObject(content);
   if (!parsed) {
-    if (record.isError !== true) {
+    if (record["isError"] !== true) {
       return result;
     }
     const raw = joinedText(content);
@@ -305,12 +315,12 @@ export function normalizeToolResult(tool: string, result: unknown): unknown {
     return failureResult(tool, { content, textIndex: undefined }, classifyText(message), message);
   }
   const failure = payloadFailure(parsed.payload);
-  if (failure === null && record.isError !== true) {
+  if (failure === null && record["isError"] !== true) {
     return result;
   }
   const isStructuredFailure = failure !== null;
   const fallbackRaw =
-    typeof parsed.payload.error === "string" ? parsed.payload.error : joinedText(content);
+    typeof parsed.payload["error"] === "string" ? parsed.payload["error"] : joinedText(content);
   const message =
     failure?.message ??
     sanitizeErrorMessage(fallbackRaw.length > 0 ? fallbackRaw : "工具执行失败", "工具执行失败");
@@ -330,7 +340,7 @@ export function normalizeToolResult(tool: string, result: unknown): unknown {
 
 function sdkToolName(message: string): string {
   const match = /(?:for tool|Tool)\s+(?<tool>[A-Za-z0-9_-]+)/.exec(message);
-  return match?.groups?.tool ?? "mcp";
+  return match?.groups?.["tool"] ?? "mcp";
 }
 
 function sanitizeSdkMessage(message: string): string {

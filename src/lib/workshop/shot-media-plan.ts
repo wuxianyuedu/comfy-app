@@ -15,10 +15,12 @@ import {
   buildCharacterNegative,
   dedupeNegativeText,
 } from "~/lib/workshop/prompt-builder";
+import { resolveShotModelPrompt } from "~/lib/workshop/prompt-compiler";
 import {
-  compileCharacterModelPrompt,
-  resolveShotModelPrompt,
-} from "~/lib/workshop/prompt-compiler";
+  appendPortraitConstraints,
+  compileCharacterPortraitPrompt,
+  PORTRAIT_SIZE,
+} from "~/lib/workshop/portrait-prompt";
 import {
   resolvePromptDialect,
   type PromptDialect,
@@ -74,7 +76,7 @@ export type CharacterImagePlan = {
   prompt: string;
   promptDialect: PromptDialectResolution;
   seed: number;
-  size?: SizeSpec;
+  size: SizeSpec;
   warnings: Array<string>;
 };
 
@@ -173,13 +175,15 @@ export function planCharacterImage(
   const dialect = resolvePromptDialect(overrides.promptDialect, overrides.dialectContext);
   const prompt =
     overrides.prompt === undefined
-      ? compileCharacterModelPrompt({
+      ? compileCharacterPortraitPrompt({
           character,
           dialect: dialect.dialect,
           meta,
           style: overrides.style,
         })
-      : appendPromptOnce(overrides.prompt, visualBibleForCharacter(meta, character.name));
+      : appendPortraitConstraints(
+          appendPromptOnce(overrides.prompt, visualBibleForCharacter(meta, character.name)),
+        );
   const characterNegative = dedupeNegativeText([
     overrides.negative ?? (buildCharacterNegative(character, undefined, meta) || ""),
     meta.negativeExtra,
@@ -190,7 +194,7 @@ export function planCharacterImage(
     prompt,
     promptDialect: dialect,
     seed: overrides.seed ?? randomSeed(),
-    ...(overrides.size === undefined ? {} : { size: overrides.size }),
+    size: overrides.size ?? PORTRAIT_SIZE,
     warnings: [],
   };
 }

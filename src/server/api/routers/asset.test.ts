@@ -139,7 +139,6 @@ describe("asset.createFromTask —— 入库契约", () => {
     expect(sprite?.[1]).toEqual({ columns: 4, frames: 8 });
     expect(plain?.[1]).toBeNull();
   });
-
   it("项目入库必须带 projectId，否则 BAD_REQUEST", async () => {
     seedTask(tdb, {
       id: "task-2",
@@ -150,7 +149,6 @@ describe("asset.createFromTask —— 入库契约", () => {
       caller().createFromTask({ taskId: "task-2", scope: "project", category: "scene" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
-
   it("项目入库把 projectId 落到行上；scope=project 的列表只出项目资产", async () => {
     seedTask(tdb, {
       id: "task-3",
@@ -169,7 +167,6 @@ describe("asset.createFromTask —— 入库契约", () => {
     expect(list.items[0]?.projectId).toBe("proj-1");
     expect(list.items[0]?.subdir).toBe("街景/雨夜");
   });
-
   it("别人的任务不能入库（NOT_FOUND）；没有产物的任务拒绝（BAD_REQUEST）", async () => {
     seedTask(tdb, {
       id: "task-other",
@@ -184,7 +181,6 @@ describe("asset.createFromTask —— 入库契约", () => {
       caller().createFromTask({ taskId: "task-empty", scope: "public", category: "style" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
-
   it("复制失败的产物跳过（部分成功语义）：created 与 skipped 如实回报", async () => {
     seedTask(tdb, {
       id: "task-mixed",
@@ -418,7 +414,7 @@ describe("asset 目录树（folderTree / subdirPrefix / renameFolder / updateSub
     expect(character).toContainEqual({ category: "character", subdir: null, count: 1 });
     /* 项目档的同名目录不出现在公共档 */
     expect(character.filter((e) => e.subdir === "少女")).toHaveLength(1);
-    const proj = await caller().folderTree({ scope: "project" });
+    const proj = await caller().folderTree({ scope: "project", projectId: "proj-1" });
     expect(proj.entries).toContainEqual({ category: "character", subdir: "少女", count: 1 });
     expect(proj.entries).not.toContainEqual({ category: "character", subdir: "御姐", count: 1 });
   });
@@ -465,7 +461,11 @@ describe("asset 目录树（folderTree / subdirPrefix / renameFolder / updateSub
     expect(subdirs).toContain("萝莉/活泼");
     expect(subdirs).not.toContain("少女");
     /* 项目档那条「少女」原样不动 */
-    const proj = await caller().list({ scope: "project", category: "character" });
+    const proj = await caller().list({
+      scope: "project",
+      category: "character",
+      projectId: "proj-1",
+    });
     expect(proj.items[0]?.subdir).toBe("少女");
     /* 树角标跟着新路径走 */
     const tree = await caller().folderTree({ scope: "public" });

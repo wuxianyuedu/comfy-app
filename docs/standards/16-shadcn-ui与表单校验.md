@@ -19,7 +19,7 @@ shadcn 的本质是**把组件源码复制进仓库**，而非引入一个版本
 
 `shadcn` 是个 **CLI**：`src` 里零处 import 它，`components.json` 才是它的配置，它生成的
 组件源码直接进 `src/components/ui/**`（那才是运行时依赖的东西）。所以它归
-`devDependencies` —— 与 `drizzle-kit`、`typedoc`、`shadcn-registry` 那套同族。
+`devDependencies` —— 与 `drizzle-kit`、`oxlint`、`shadcn-registry` 那套同族。
 
 **收益是语义准确，不是体积**：本仓是桌面应用、打包时 `dependencies` 与
 `devDependencies` **不做区分**（`build-desktop.mjs` 整树解引用拷贝 `.next/standalone`），
@@ -253,7 +253,7 @@ export function LoginForm() {
 #### 目录（本地，独立于项目仓库）
 
 ```
-{{registry.dir}}/
+<registry 目录>/
 ├── index.json            ← 注册表索引（= r/registry.json）
 ├── r/
 │   ├── registry.json     ← 索引副本（shadcn list 需要）
@@ -275,7 +275,7 @@ export function LoginForm() {
 双击 `tools\shadcn-registry\start-shadcn-registry.ps1`（或手动）：
 
 ```bash
-node {{registry.dir}}/serve.mjs {{registry.port}}
+node <registry 目录>/serve.mjs {{registry.port}}
 # → http://127.0.0.1:{{registry.port}}   （前台运行；关掉终端即停；端口占用会提示已在运行）
 ```
 
@@ -300,7 +300,7 @@ shadcn add @comfy-app-t3/form @comfy-app-t3/select
 
 #### 新增/更新一个团队组件
 
-- **批量（推荐）**：改完 `src/components/ui/*.tsx` 后跑 `node {{registry.dir}}/gen.mjs`，自动抽依赖、写 `r/<name>.json`、重建 `index.json` + `r/registry.json`（已存在的 manifest 不会被覆盖，保留手调内容）。
+- **批量（推荐）**：改完 `src/components/ui/*.tsx` 后跑 `node <registry 目录>/gen.mjs`，自动抽依赖、写 `r/<name>.json`、重建 `index.json` + `r/registry.json`（已存在的 manifest 不会被覆盖，保留手调内容）。
 - **手动**：复制源码到 `r/<name>.json` 的 `files[].content`（`target` 指定落地 `src/components/ui/<name>.tsx`），并在 `index.json` + `r/registry.json` 的 `items` 登记 `name`/`type: registry:ui`/`title`/`description`/`dependencies`/`registryDependencies`。
 - 服务已在跑则立即生效，无需重启。
 

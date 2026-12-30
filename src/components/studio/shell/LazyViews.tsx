@@ -148,20 +148,20 @@ export const EffectsLibraryView = lazyView("effects", () =>
 /* ── 项目内分区（一项目一页签后由项目页容器按需拉起） ── */
 
 /* 资源库：整页素材管理（分类 / 搜索 / 上传 / 删除），与画布那块抽屉同源取数。 */
-export const ResourceLibrary = lazyView("library", () =>
+export const ResourceLibrary = lazyView<{ projectId?: string | undefined }>("library", () =>
   import("~/components/studio/library/ResourceLibrary").then((mod) => mod.ResourceLibrary),
 );
 
 /* 客户端上懒加载更重的画布 / 影片编辑器（ReactFlow 等）。 */
-export const FilmStudio = lazyView("film", () =>
+export const FilmStudio = lazyView<{ projectId?: string | undefined }>("film", () =>
   import("~/components/studio/film/FilmStudio").then((mod) => mod.FilmStudio),
 );
-export const ProjectCanvas = lazyView("canvas", () =>
+export const ProjectCanvas = lazyView<{ projectId?: string | undefined }>("canvas", () =>
   import("~/components/studio/canvas/ProjectCanvas").then((mod) => mod.ProjectCanvas),
 );
 
 /* 产出：项目生成了什么（图片 / 视频 / 成片清单）。 */
-export const ProjectOutputs = lazyView("outputs", () =>
+export const ProjectOutputs = lazyView<{ projectId?: string | undefined }>("outputs", () =>
   import("~/components/studio/canvas/ProjectOutputs").then((mod) => mod.ProjectOutputs),
 );
 

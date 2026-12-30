@@ -30,7 +30,7 @@ export function applyIndependentMissingTableCreates(dbFile, pending) {
   const db = new DatabaseSync(dbFile);
   try {
     const rows = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
-    const existing = rows.map((row) => String(row.name));
+    const existing = rows.map((row) => String(row["name"]));
     const creates = independentMissingTableCreates(pending, existing);
     if (creates.length === 0) {
       return [];
@@ -64,7 +64,7 @@ export function applyIndependentMissingTableCreates(dbFile, pending) {
 function countTableRows(db, table) {
   try {
     const row = db.prepare(`SELECT count(*) AS c FROM \`${table}\``).get();
-    return row ? `${table} 当前 ${Number(row.c ?? 0)} 行` : null;
+    return row ? `${table} 当前 ${Number(row["c"] ?? 0)} 行` : null;
   } catch {
     /* 表不存在 / 读不到 —— 跳过这一张 */
     return null;
@@ -80,7 +80,7 @@ export function rowCountsForClearedTables(dbFile, statements) {
   const tables = [];
   for (const statement of statements) {
     const m = /^delete from `?(?<table>[^`;]+)`?;?$/i.exec(statement.trim());
-    const table = m?.groups?.table;
+    const table = m?.groups?.["table"];
     if (table !== undefined) {
       tables.push(table);
     }

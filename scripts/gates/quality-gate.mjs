@@ -344,14 +344,14 @@ export const GATES = {
     run: false,
   },
   /**
-   * 未使用依赖 / src 未引用文件 / 幽灵依赖（knip）只读盘点（规范 §12.16 / §12.18）。
+   * 未使用依赖 / src 未引用文件 / 幽灵依赖 / 未用导出与类型（knip）只读盘点（规范 §12.16 / §12.18）。
    *
    * **它不在 `all` 里**（`run: false`）：全仓扫描、首阶段只出读数不判红，
-   * 不进每次提交；与 `check-dead-exports`（地基层值导出零消费硬闸）互补，不替代。
+   * 不进每次提交；与 `check-dead-exports`（地基层值导出零消费硬闸）互补，待存量清零后收编硬闸。
    * 不自动删除；清单收窄到可信后再谈未使用依赖棘轮。
    */
   depsUnused: {
-    label: "Unused dependencies / unreferenced files / unlisted imports (knip read-only)",
+    label: "Unused dependencies / files / unlisted imports / exports / types (knip read-only)",
     args: ["deps:unused"],
     run: false,
   },

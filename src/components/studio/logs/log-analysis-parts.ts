@@ -2,6 +2,15 @@ import { isRecord } from "~/lib/is-record";
 import type { LogEntry, LogLevel, LogOriginFilter } from "./log-types";
 import { logEntryKey } from "./log-timeline";
 
+function serializeRecordLike(value: Record<string, unknown>): string | null {
+  const stack = value["stack"];
+  if (typeof stack !== "string") {
+    return null;
+  }
+  const head = typeof value["message"] === "string" ? value["message"] : JSON.stringify(value);
+  return `${head}\n${stack}`;
+}
+
 export function serializeOne(a: unknown): string {
   if (typeof a === "string") {
     return a;
@@ -22,24 +31,15 @@ export function serializeOne(a: unknown): string {
   }
   // 保留可能来自序列化错误对象的类栈字符串。
   if (isRecord(a)) {
-    const stack = a.stack;
-    if (typeof stack === "string") {
-      const head = typeof a.message === "string" ? a.message : JSON.stringify(a);
-      return `${head}\n${stack}`;
+    const recordLike = serializeRecordLike(a);
+    if (recordLike !== null) {
+      return recordLike;
     }
   }
   try {
     return JSON.stringify(a, null, 2);
   } catch {
-    if (
-      typeof a === "string" ||
-      typeof a === "number" ||
-      typeof a === "boolean" ||
-      typeof a === "bigint"
-    ) {
-      return String(a);
-    }
-    return "";
+    return typeof a === "bigint" ? String(a) : "";
   }
 }
 

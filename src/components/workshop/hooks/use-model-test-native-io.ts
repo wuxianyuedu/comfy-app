@@ -4,7 +4,7 @@
 // 从 useModelTest 拆出（文件行数约束）：输入方式三选一 + 原生 IO 表单值的
 // 按模式播种 / 写入 + seed 四态覆盖；只有本地工作流候选能进 native 档。
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { defaultInputValues } from "~/components/studio/workflow/workflow-io";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
@@ -35,11 +35,20 @@ export function useModelTestNativeIo(args: {
   setNativeValues: (next: Record<string, unknown>) => void;
 } {
   const { activeKeyRef, activeSession, mode, patchSession, selectedCandidate, workflowIO } = args;
-  const [inputModeState, setInputMode] = useState<ModelTestInputMode>("unified");
+  /* 输入方式按会话格持久化：切到别的格子保留各自的统一 / JSON / 原生档；
+   * 非本地工作流候选没有原生 IO，存储值回落统一输入。 */
   const inputMode =
-    inputModeState === "native" && selectedCandidate?.workflow === undefined
+    activeSession.inputMode === "native" && selectedCandidate?.workflow === undefined
       ? "unified"
-      : inputModeState;
+      : activeSession.inputMode;
+  const setInputMode = useCallback(
+    (nextMode: ModelTestInputMode) => {
+      const next =
+        nextMode === "native" && selectedCandidate?.workflow === undefined ? "unified" : nextMode;
+      patchSession(activeKeyRef.current, { inputMode: next });
+    },
+    [activeKeyRef, patchSession, selectedCandidate],
+  );
 
   /* 原生 IO 表单值：工作流详情到达后按当前模式播种默认值（用户已改过则保留）。
    * 会话键含模式 / 模型，切格即重新播种；没有可编辑端口时不写空表，避免无谓重渲。 */

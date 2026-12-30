@@ -27,6 +27,16 @@ const submitCompose = vi.fn(() =>
 const getTaskStatus = vi.fn(() =>
   Promise.resolve({ taskId: "t-img", status: "running" as const, progress: 40 }),
 );
+const getQueue = vi.fn(() =>
+  Promise.resolve({
+    activeCount: 0,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    items: [],
+    queuedCount: 0,
+    runningCount: 0,
+    tasks: [],
+  }),
+);
 const startRun = vi.fn(() =>
   Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
 );
@@ -93,6 +103,7 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitShotImage,
     submitCompose,
     getTaskStatus,
+    getQueue,
     startRun,
     reviewScript,
     reviseScript,
@@ -179,6 +190,12 @@ describe("workshop router media procedures", () => {
     expect(res.status).toBe("running");
     expect(res.progress).toBe(40);
     expect(getTaskStatus).toHaveBeenCalledWith("t-img");
+  });
+
+  it("getQueue delegates to app media executor（共享队列读数）", async () => {
+    const res = await caller().getQueue({ sessionId: "s1" });
+    expect(res.activeCount).toBe(0);
+    expect(getQueue).toHaveBeenCalledWith({ sessionId: "s1" });
   });
 
   it("startRun delegates to app media executor（含 skill / 画幅预算等新字段）", async () => {

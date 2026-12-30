@@ -418,7 +418,9 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 
 **执行者**：`tests/text-tier-contrast.test.ts`（四档下限 × 逐承载面 × 明暗两态 + 装饰档的反向
 上界 + 别名同值那一条）。它判的是**档够不够亮**，判不了「这个位置该用哪一档」——
-后者按屏人工过，逐批推进的清单与读数在 `docs/audits/2026-12-11-text-tier-audit.md`。
+后者逐处看上下文，判据不变：**正文提亮 / 辅助换名 / 装饰与播报位不动**。
+复算入口：`grep -rn "text-muted-foreground" src` 应为 0（别名一律换成 `text-ink-*` 规范名）；
+`pnpm exec vitest run tests/text-tier-contrast.test.ts` 判四档下限。
 
 ### 微标签三档：`2xs` / `3xs` / `4xs`（低于 `text-xs` 的那一层，之前一直没名字）
 

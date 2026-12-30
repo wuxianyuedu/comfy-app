@@ -76,7 +76,7 @@ export function checkStoryboardQuality(opts: {
   /** 已知场景 id；缺省不核对 sceneId（老调用方不传就不新增判据）。 */
   sceneIds?: ReadonlyArray<string>;
   shots: ReadonlyArray<ShotQualityInput>;
-  targetDurationSec?: number | null;
+  targetDurationSec?: number | null | undefined;
 }): Array<StoryboardIssue> {
   const { characterIds, sceneIds, shots, targetDurationSec } = opts;
   const known = new Set(characterIds);

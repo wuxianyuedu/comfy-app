@@ -9,6 +9,6 @@ import { ShotCard as BaseShotCard } from "./VideoStudio.parts";
 type Props = ComponentProps<typeof BaseShotCard>;
 
 export const ShotCard = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseShotCard {...cleaned} />;
 };

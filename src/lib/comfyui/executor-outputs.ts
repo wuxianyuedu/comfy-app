@@ -31,7 +31,7 @@ export type CollectedOutputs = {
 
 /** 输出数组里的文件条目：`filename` 必须是字符串（`subfolder` / `type` 允许缺省）。 */
 function isCollectedOutputFile(v: unknown): v is CollectedOutputFile {
-  return isRecord(v) && typeof v.filename === "string";
+  return isRecord(v) && typeof v["filename"] === "string";
 }
 
 /** 从工作流 IO 勾选（`workflowTemplate.workflowIO`，编辑 IO / App Mode 都写这里）
@@ -55,6 +55,57 @@ export function selectedOutputNodeIds(workflowIO: unknown): ReadonlySet<string> 
   return ids.size > 0 ? ids : null;
 }
 
+const NAMED_OUTPUT_KEYS = new Set(["images", "videos", "gifs", "audios", "text"]);
+
+function appendCollectedFiles(target: Array<CollectedOutputFile>, raw: unknown): void {
+  if (Array.isArray(raw)) {
+    target.push(...raw.filter(isCollectedOutputFile));
+  }
+}
+
+function appendTextOutputs(texts: Array<string>, rawText: unknown): void {
+  // ShowText / 文本输出节点：保留渲染文本（无文件）。
+  if (typeof rawText === "string") {
+    if (rawText.trim()) {
+      texts.push(rawText);
+    }
+    return;
+  }
+  if (!Array.isArray(rawText)) {
+    return;
+  }
+  for (const item of rawText) {
+    if (typeof item === "string" && item.trim()) {
+      texts.push(item);
+    }
+  }
+}
+
+function collectOtherOutputs(
+  others: Array<CollectedOutputFile>,
+  node: Record<string, unknown>,
+): void {
+  // 3D / 未知文件输出（Hunyuan3D、mesh、gltf…）：兜底收集任何其它
+  // 「数组内含 {filename,...}」的输出，避免被静默丢弃。
+  // 只收 type=output：调试 / 预览节点（ImageCompare 的 a_images / b_images、
+  // PreviewImage 族）把中间图标成 type=temp 塞在未知键下，此前会被当成
+  // 产物下载落库 —— 用户实测「产物只有一张，详情里显示三张」。
+  // 具名桶（images / videos / gifs / audios）不动：VHS save_output=false 之类
+  // 把成片标成 temp 的既有形态不在这条修正的射程里。
+  for (const [k, v] of Object.entries(node)) {
+    if (NAMED_OUTPUT_KEYS.has(k)) {
+      continue;
+    }
+    if (!Array.isArray(v)) {
+      continue;
+    }
+    const files = v.filter(isCollectedOutputFile);
+    if (files.length && files.length === v.length) {
+      others.push(...files.filter((file) => file.type !== "temp"));
+    }
+  }
+}
+
 /**
  * 从 ComfyUI history 的 outputs 中收集各类产物。
  * 纯函数，便于单测（P2：补齐 audio/text/3D，避免只认 images/videos 导致的死锁）。
@@ -72,58 +123,23 @@ export function collectOutputs(
   const audios: Array<CollectedOutputFile> = [];
   const others: Array<CollectedOutputFile> = [];
   const texts: Array<string> = [];
+  const only = options?.onlyNodeIds;
   for (const [nodeId, node] of Object.entries(outputs)) {
     if (!isRecord(node)) {
       continue;
     }
-    /* 作者没勾成输出的节点整格不算产物（#5109）。勾选集为空时保持旧行为。 */
-    const only = options?.onlyNodeIds;
+    /* 作者没勾成输出的节点整格不算产物。勾选集为空时保持旧行为。 */
     if (only !== undefined && only !== null && !only.has(nodeId)) {
       continue;
     }
-    if (Array.isArray(node.images)) {
-      images.push(...node.images.filter(isCollectedOutputFile));
-    }
-    if (Array.isArray(node.videos)) {
-      videos.push(...node.videos.filter(isCollectedOutputFile));
-    }
+    appendCollectedFiles(images, node["images"]);
+    appendCollectedFiles(videos, node["videos"]);
     // VHS_VideoCombine 把文件发在 `gifs` 下（实际是 mp4/gif/webm）。
-    if (Array.isArray(node.gifs)) {
-      videos.push(...node.gifs.filter(isCollectedOutputFile));
-    }
+    appendCollectedFiles(videos, node["gifs"]);
     // SaveAudio 与 AudioComposite 把文件发在 `audios` 下。
-    if (Array.isArray(node.audios)) {
-      audios.push(...node.audios.filter(isCollectedOutputFile));
-    }
-    // ShowText / 文本输出节点：保留渲染文本（无文件）。
-    if (typeof node.text === "string" && node.text.trim()) {
-      texts.push(node.text);
-    } else if (Array.isArray(node.text)) {
-      for (const t of node.text) {
-        if (typeof t === "string" && t.trim()) {
-          texts.push(t);
-        }
-      }
-    }
-    // 3D / 未知文件输出（Hunyuan3D、mesh、gltf…）：兜底收集任何其它
-    // 「数组内含 {filename,...}」的输出，避免被静默丢弃。
-    // 只收 type=output：调试 / 预览节点（ImageCompare 的 a_images / b_images、
-    // PreviewImage 族）把中间图标成 type=temp 塞在未知键下，此前会被当成
-    // 产物下载落库 —— 用户实测「产物只有一张，详情里显示三张」（ISSUE #4910）。
-    // 具名桶（images / videos / gifs / audios）不动：VHS save_output=false 之类
-    // 把成片标成 temp 的既有形态不在这条修正的射程里。
-    for (const [k, v] of Object.entries(node)) {
-      if (k === "images" || k === "videos" || k === "gifs" || k === "audios" || k === "text") {
-        continue;
-      }
-      if (!Array.isArray(v)) {
-        continue;
-      }
-      const files = v.filter(isCollectedOutputFile);
-      if (files.length && files.length === v.length) {
-        others.push(...files.filter((file) => file.type !== "temp"));
-      }
-    }
+    appendCollectedFiles(audios, node["audios"]);
+    appendTextOutputs(texts, node["text"]);
+    collectOtherOutputs(others, node);
   }
   return { images, videos, audios, others, texts };
 }
@@ -182,7 +198,7 @@ function readSamplerNode(
   classType: string,
   inputs: Record<string, unknown>,
 ): SamplerRuntime {
-  const seedRaw = inputs.noise_seed ?? inputs.seed;
+  const seedRaw = inputs["noise_seed"] ?? inputs["seed"];
   const seed =
     typeof seedRaw === "number"
       ? seedRaw
@@ -193,54 +209,42 @@ function readSamplerNode(
   if (typeof seed === "number" && Number.isFinite(seed)) {
     out.seed = seed;
   }
-  if (typeof inputs.steps === "number") {
-    out.steps = inputs.steps;
+  if (typeof inputs["steps"] === "number") {
+    out.steps = inputs["steps"];
   }
-  if (typeof inputs.cfg === "number") {
-    out.cfg = inputs.cfg;
+  if (typeof inputs["cfg"] === "number") {
+    out.cfg = inputs["cfg"];
   }
-  if (typeof inputs.sampler_name === "string" && inputs.sampler_name) {
-    out.sampler_name = inputs.sampler_name;
+  if (typeof inputs["sampler_name"] === "string" && inputs["sampler_name"]) {
+    out.sampler_name = inputs["sampler_name"];
   }
-  if (typeof inputs.scheduler === "string" && inputs.scheduler) {
-    out.scheduler = inputs.scheduler;
+  if (typeof inputs["scheduler"] === "string" && inputs["scheduler"]) {
+    out.scheduler = inputs["scheduler"];
   }
-  if (typeof inputs.denoise === "number") {
-    out.denoise = inputs.denoise;
+  if (typeof inputs["denoise"] === "number") {
+    out.denoise = inputs["denoise"];
   }
   return out;
 }
 
-export function extractRuntimeParams(entry: unknown): RuntimeParams {
-  const out: RuntimeParams = {};
-  const entryObj = isRecord(entry) ? entry : undefined;
-  const promptRaw: unknown = entryObj?.prompt;
-  const graphRaw: unknown = Array.isArray(promptRaw) ? promptRaw[2] : undefined;
-  if (!isRecord(graphRaw)) {
-    return out;
-  }
+function collectSamplerEntries(graphRaw: Record<string, unknown>): Array<SamplerRuntime> {
   const samplers: Array<SamplerRuntime> = [];
   for (const [nid, nodeRaw] of Object.entries(graphRaw)) {
     if (!isRecord(nodeRaw)) {
       continue;
     }
-    const t = typeof nodeRaw.class_type === "string" ? nodeRaw.class_type : "";
+    const t = typeof nodeRaw["class_type"] === "string" ? nodeRaw["class_type"] : "";
     if (!isSamplerClassType(t)) {
       continue;
     }
-    const inputsRaw: unknown = nodeRaw.inputs;
+    const inputsRaw: unknown = nodeRaw["inputs"];
     const inputs: Record<string, unknown> = isRecord(inputsRaw) ? inputsRaw : {};
     samplers.push(readSamplerNode(nid, t, inputs));
   }
-  if (samplers.length === 0) {
-    return out;
-  }
-  out.samplers = samplers;
-  /* 主采样器 = graph 顺序第一个：摊平到顶层，保持历史既有形态（下游零改动）。 */
-  const primary = samplers[0];
-  if (!primary) {
-    return out;
-  }
+  return samplers;
+}
+
+function assignPrimarySampler(out: RuntimeParams, primary: SamplerRuntime): void {
   out.samplerNodeId = primary.nodeId;
   out.samplerClassType = primary.classType;
   if (primary.seed !== undefined) {
@@ -261,5 +265,26 @@ export function extractRuntimeParams(entry: unknown): RuntimeParams {
   if (primary.denoise !== undefined) {
     out.denoise = primary.denoise;
   }
+}
+
+export function extractRuntimeParams(entry: unknown): RuntimeParams {
+  const out: RuntimeParams = {};
+  const entryObj = isRecord(entry) ? entry : undefined;
+  const promptRaw: unknown = entryObj?.["prompt"];
+  const graphRaw: unknown = Array.isArray(promptRaw) ? promptRaw[2] : undefined;
+  if (!isRecord(graphRaw)) {
+    return out;
+  }
+  const samplers = collectSamplerEntries(graphRaw);
+  if (samplers.length === 0) {
+    return out;
+  }
+  out.samplers = samplers;
+  /* 主采样器 = graph 顺序第一个：摊平到顶层，保持历史既有形态（下游零改动）。 */
+  const primary = samplers[0];
+  if (!primary) {
+    return out;
+  }
+  assignPrimarySampler(out, primary);
   return out;
 }

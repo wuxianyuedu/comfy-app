@@ -30,9 +30,10 @@ export const ModelTestCatalogNotice = ({
   /** danger = 没有任何候选可用；warning = 部分来源失败、已有候选仍可用。 */
   tone?: "danger" | "warning";
 }) => {
-  const lines = [errors.config, errors.contracts, errors.workflows].filter(
-    (line): line is string => line !== null,
+  const lines = [errors.config, errors.contracts, errors.workflows, errors.adapters].filter(
+    (line): line is string => typeof line === "string" && line !== "",
   );
+  const uniqueLines = [...new Set(lines)];
   if (lines.length === 0) {
     return null;
   }
@@ -46,7 +47,7 @@ export const ModelTestCatalogNotice = ({
           {tone === "danger" ? "候选模型没有加载出来" : "部分数据没加载出来"}
         </p>
         <ul className="mt-1 list-disc pl-4">
-          {lines.map((line) => (
+          {uniqueLines.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -68,7 +69,7 @@ export const ModelTestCatalogNotice = ({
       <AlertTitle>{tone === "danger" ? "候选模型没有加载出来" : "部分数据没加载出来"}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc pl-4">
-          {lines.map((line) => (
+          {uniqueLines.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>

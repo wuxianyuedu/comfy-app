@@ -20,7 +20,6 @@
 | 状态管理 | Zustand                                                                                                     |
 | 桌面壳   | Tauri v2（Rust）+ WebView2                                                                                  |
 | 测试     | Vitest（单元/组件）、Playwright（e2e）                                                                      |
-| 文档     | TypeDoc（输出至 `docs/`）                                                                                   |
 
 ---
 
@@ -70,7 +69,7 @@ Comfy-APP-T3/
 │  ├─ scripts/              # 上述入口对应的逻辑脚本（与入口同名不同层）
 │  └─ README.md             # 入口/逻辑对照与各脚本的详细说明
 ├─ public/                  # 静态资源（含 splash.html 启动加载页、favicon.ico）
-├─ docs/                    # API 文档（TypeDoc 生成，HTML）
+├─ docs/                    # 规范 / 指南 / 产品文档（`docs/generated/` 本地渲染态不入库）
 ├─ e2e/                     # Playwright e2e 测试
 ├─ tests/                   # Vitest 单元/组件测试
 ├─ .workbuddy/              # 本地临时目录（不入库）
@@ -91,9 +90,8 @@ Comfy-APP-T3/
 | `.oxfmtrc.json`                               | 格式化配置（格式化器是 **oxfmt**，prettier 已随 #2541 退役；`format:*` 脚本与格式门禁 `scripts/gates/check-format.cjs` 共用这一份）                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `postcss.config.js`                           | Tailwind CSS v4 接入                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `vitest.config.ts` `playwright.config.ts`     | 测试配置                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `typedoc.json`                                | API 文档生成配置                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `public/splash.html`                          | 桌面壳启动加载页（编译时嵌入，由 Tauri 窗口初始显示）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `CHANGELOG.md`                                | 变更日志（**不要直接改**：条目先进 `changelog.d/` 碎片，见 [规范 §13.10.5](docs/standards/13-提交与-code-review.md#13105-碎片化落地改-changelogd不改-changelogmd)）                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `CHANGELOG.md`                                | 变更日志（**不要直接改**：条目先进 `changelog.d/` 碎片，见 [规范 §13.10.5](docs/standards/changelog-and-issue-workflow.md#13105-碎片化落地改-changelogd不改-changelogmd)）                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `CHANGELOG-archive.md`                        | 历史条目归档：`changelog.d/` 建成至 2026-10 的全部碎片原文（逐份收录、一字未改），供检索历史变更（**它入库给人读，但不进代码索引** —— 单份体量最大，检索走 `grep`/`git`，见下方 `.qoderignore` 那一行）                                                                                                                                                                                                                                                                                                                                                                                        |
 | `changelog.d/`                                | 变更日志碎片：一件变更一个文件，避免并行分支在 `CHANGELOG.md` 上冲突；**只放尚未并入的条目**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `.qoderignore`                                | Qoder 代码索引的排除表（**不要手改**：由 `scripts/docs/qoder-ignore.mjs` 渲染，`pnpm qoder:ignore` 写 / 刷新、`pnpm qoder:ignore:check` 比对；绝大多数条目本来也被 `.gitignore` 忽略，另有**入库但刻意只出索引**的 `CHANGELOG-archive.md` 历史归档 —— 它给人读，只是不该让每次文档检索都命中历史碎片；`docs/generated/` 生成态镜像自 #3586 起**不再入库**（谁需要谁本地 `pnpm doc:render`），这一条排除项保留是为了本地生成后仍不进索引；改完要重启 Qoder CN 进程才生效，见 [规范 §12.20](docs/standards/12-代码组织与文件结构.md#1220-重复的手工流程收成有名字的入口能做成工具的就做成工具)） |
@@ -196,7 +194,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 同步依赖 + lint                           | `pnpm deps:guard && pnpm install && pnpm lint` | `tools/start/sync-lint.ps1`        |
 | 生成 `.env`                               | `pnpm env:init`                                | `tools/start/run-local.ps1`        |
 | 建库                                      | `pnpm db:push`                                 | （双击启动链路会自动做）           |
-| 生成原文文档                              | `pnpm doc:gen`                                 | `tools/docs/generate-docs.ps1`     |
+| 校验文档引用 / 生成原文                   | `pnpm doc:check` · `pnpm doc:render`           | （Windows 侧同两条命令）           |
 | 起组件工作台                              | `pnpm storybook`                               | `tools/start/storybook.ps1`        |
 | 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                       | `tools/start/toolbox.ps1`          |
 | 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                       | `tools/start/take-screenshot.ps1`  |
@@ -428,7 +426,6 @@ pnpm shell:smoke  # 真实 Windows 会话的壳冒烟（前台 / Z 序 / 闪烁�
 pnpm test:e2e     # Playwright e2e
 pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改完一屏用 --screen 复核那屏；候选不是判决）
 pnpm design:audit:render # 逐界面设计审计 · 渲染态层：起应用在真浏览器里量（axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区 / 明暗截图）；候选不是判决
-pnpm run docs     # 生成 API 文档到 docs/api（必须是 run docs：pnpm docs 是内建命令）
 pnpm storybook    # 起组件工作台（http://127.0.0.1:6006）
 pnpm toolbox      # 独立工具台：按分组列出本仓开发工具（含 tools/**/*.ps1 与 design:audit），显示注释并可运行
 pnpm db:push      # 同步 Drizzle schema 到 db.sqlite（非交互、复核建表结果）

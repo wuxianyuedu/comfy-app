@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { COMFY_QUEUE_POLL_MS } from "~/components/studio/hooks/use-comfy-queue";
+import { useInterval } from "~/components/ui/use-interval";
 import { useTRPC } from "~/trpc/react";
 
 import { type QueueStats, sameStats } from "../queue-monitor-config";
@@ -29,11 +30,20 @@ const statsCache = new WeakMap<object, QueueStats>();
  */
 export function useQueueSummary(isTabActive: boolean) {
   const trpc = useTRPC();
-  const [todayStart] = useState(() => {
+  const [todayStart, setTodayStart] = useState(() => {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     return midnight;
   });
+  // 跨零点后“今天”边界要前移，否则统计/仅看今日会停在昨天口径。
+  useInterval(
+    () => {
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      setTodayStart((prev) => (prev.getTime() === midnight.getTime() ? prev : midnight));
+    },
+    { immediate: false, ms: 60_000 },
+  );
   /* 字符串进 memo 依赖：Date 每渲染都是新引用，同一天的 ISO 才稳定（#5913）。 */
   const todayStartIso = todayStart.toISOString();
   const [statsToken] = useState(() => ({}));

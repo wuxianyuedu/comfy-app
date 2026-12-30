@@ -4,7 +4,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { QueueMonitor } from "./QueueMonitor";
 import type { QueueModelTreeController } from "./hooks/use-queue-model-tree";
 import type { QueueMonitorController } from "./hooks/use-queue-monitor";
@@ -59,7 +58,6 @@ function row(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): QueueRo
     ...over,
   };
 }
-
 function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorController {
   /* base 先按完整类型落定，再并入 over：TS7 对「Partial 展开」的收窄会把手写
    * 夹具判成可选属性不全（CI typecheck 实测），显式标注后两侧一致。 */
@@ -77,6 +75,7 @@ function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorCon
     closeCancelConfirm: vi.fn(),
     closeLog: vi.fn(),
     confirmCancel: vi.fn(),
+    detailError: null,
     confirmCancelAll: vi.fn(),
     copyForReprint: vi.fn(),
     detailLoading: false,
@@ -107,6 +106,7 @@ function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorCon
     requestCancel: vi.fn(),
     requestCancelAll: vi.fn(),
     retry: vi.fn(),
+    retryDetail: vi.fn(),
     running: null,
     runningDetail: null,
     runningLogs: [],

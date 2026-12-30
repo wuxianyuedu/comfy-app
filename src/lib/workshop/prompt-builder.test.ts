@@ -42,6 +42,25 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(appendPromptOnce("", "film grain")).toBe("film grain");
   });
 
+  it("角色定妆照提示词含单人 / 全身立绘 / 纯背景约束，不带性格气质 mood 词", () => {
+    const cp = buildCharacterPrompt(character(), undefined, {
+      negativeExtra: "extra limbs",
+      visualBible: "统一暖色调胶片",
+    });
+    expect(cp).toContain("统一暖色调胶片");
+    for (const term of [
+      "character design sheet",
+      "single character only",
+      "full-body standing pose",
+      "front view",
+      "plain solid color background",
+    ]) {
+      expect(cp).toContain(term);
+    }
+    expect(cp).not.toContain("mood:");
+    expect(cp).not.toContain("活泼");
+  });
+
   it("角色与镜头提示词带视觉圣经且不重复，角色子提示不重复注入", () => {
     const meta = { negativeExtra: "extra limbs", visualBible: "统一暖色调胶片" };
     const cp = buildCharacterPrompt(character(), undefined, meta);
@@ -139,6 +158,32 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     const negative = buildShotNegative([lian], undefined, meta);
     expect(negative).toContain("照片写实");
     expect(negative).toContain("赛博霓虹");
+  });
+
+  it("五锚进入空间 / 光线 / 服装段：相邻镜锚一致时三段逐字一致", () => {
+    const anchors = {
+      ambience: "雨声与霓虹电流声",
+      geography: "天台东北角",
+      light: "冷蓝霓虹顶光，湿地面反光",
+      timeOfDay: "雨夜",
+      wardrobe: "小满：湿透的深色风衣",
+    };
+    const first = buildShotPrompt(
+      { anchors, description: "小满推门上天台", shotType: "wide" },
+      scene,
+      [character()],
+    );
+    const second = buildShotPrompt(
+      { anchors, description: "小满回头看向远处", shotType: "close" },
+      scene,
+      [character()],
+    );
+    expect(first).toContain("连续性锚｜地理锚：天台东北角；时段锚：雨夜；氛围锚：雨声与霓虹电流声");
+    expect(first).toContain("光线 | 冷蓝霓虹顶光，湿地面反光");
+    expect(first).toContain("服装锚：小满：湿透的深色风衣");
+    const crossShotSections = (prompt: string): Array<string> =>
+      prompt.split("\n").filter((line) => /^(?:参考|空间|光线) \|/.test(line));
+    expect(crossShotSections(first)).toEqual(crossShotSections(second));
   });
 
   it("负向词逐项去重：角色负向词里的重复默认项不再整串叠加", () => {

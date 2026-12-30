@@ -21,6 +21,8 @@ type RowViewProps = {
   rowBadge?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   rowTrailing?: ((entry: EnrichedWidget) => ReactNode) | undefined;
   seedModes?: Record<string, string> | undefined;
+  /** 参数行右侧常驻显示来源节点名（工作流库 IO 预览 / 编辑对外参数为 true）。 */
+  showNodeTitle?: boolean | undefined;
   visibilityMode?: string | null | undefined;
 };
 
@@ -97,6 +99,7 @@ export const DynamicWorkflowFormRow = (props: {
     rowBadge,
     rowTrailing,
     seedModes,
+    showNodeTitle,
     visibilityMode,
   } = view;
   const { localPreviewUrl, pickFile, set, uploading, uploadTarget, values } = controller;
@@ -158,6 +161,7 @@ export const DynamicWorkflowFormRow = (props: {
       onVisibilityChange={visibilityHandler}
       previewSrc={localPreviewUrl(entry.ioKey)}
       seedMode={seedModes?.[entry.ioKey] ?? resolveEntrySeedMode(entry, mode)}
+      showNodeTitle={showNodeTitle === true}
       trailing={rowTrailing?.(entry)}
       uploading={uploading && uploadTarget === entry.ioKey}
       value={values[entry.ioKey]}

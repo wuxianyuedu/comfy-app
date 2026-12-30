@@ -25,7 +25,7 @@ function parserFlags(): Array<string> {
   for (const file of PARSER_FILES) {
     const source = readFileSync(path.join(PLATFORM_DIR, file), "utf8");
     for (const match of source.matchAll(/case\s+["'](?<flag>-{1,2}[a-z0-9-]+)["']/g)) {
-      const flag = match.groups?.flag;
+      const flag = match.groups?.["flag"];
       if (flag !== undefined) {
         flags.add(flag);
       }

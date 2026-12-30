@@ -36,22 +36,27 @@ export async function openTaskFolder(taskId: string): Promise<OpenFolderResult> 
  * 对产物目录天然成立：它由 `taskOutputDir()` 算自 `<cwd>/generated`。
  */
 export async function revealTaskFolder(taskId: string): Promise<{ detail: string; ok: boolean }> {
-  const folder = await openTaskFolder(taskId);
-  if (
-    !folder.opened ||
-    folder.absolutePath === undefined ||
-    folder.absolutePath === null ||
-    folder.absolutePath === ""
-  ) {
-    return {
-      ok: false,
-      detail: folder.reason ?? "未能打开输出目录，可在任务详情里复制文件路径",
-    };
+  try {
+    const folder = await openTaskFolder(taskId);
+    if (
+      !folder.opened ||
+      folder.absolutePath === undefined ||
+      folder.absolutePath === null ||
+      folder.absolutePath === ""
+    ) {
+      return {
+        ok: false,
+        detail: folder.reason ?? "未能打开输出目录，可在任务详情里复制文件路径",
+      };
+    }
+    const revealed = await vanillaApi.setting.revealPath.mutate({
+      path: folder.absolutePath,
+    });
+    return { ok: revealed.ok === true, detail: revealed.detail };
+  } catch (error) {
+    const detail = error instanceof Error && error.message ? error.message : "未能打开输出目录";
+    return { ok: false, detail };
   }
-  const revealed = await vanillaApi.setting.revealPath.mutate({
-    path: folder.absolutePath,
-  });
-  return { ok: revealed.ok === true, detail: revealed.detail };
 }
 
 /** 拉取任务执行时捕获的工作流快照（下载 workflow.json 用）。 */

@@ -8,7 +8,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
-
 /** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
  *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
 /** 写侧两个出口把收到的实参留一份，断言直接读它 —— 比去索引 `mock.calls[0][1]`
@@ -31,6 +30,7 @@ const orchestrator = vi.hoisted(() => ({
       shots: [],
     }),
   ),
+  getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
   setMeta: vi.fn(() => ({ ok: true })),
@@ -109,7 +109,6 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
-
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
 vi.mock("~/server/workshop/audio-settings", () => ({
@@ -246,6 +245,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_create_session: "createSession",
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
+  workshop_get_activity: "getWorkshopActivity",
   workshop_delete_session: "deleteSession",
   workshop_delete_project: "deleteProject",
   workshop_set_meta: "setMeta",
@@ -354,7 +354,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(67);
+    expect(names.length).toBe(68);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
@@ -425,18 +425,18 @@ describe("工坊 MCP 工具面", () => {
     expect(result.isError).not.toBe(true);
     const firstCall = seen.characters.filter(isPlainRecord);
     expect(firstCall).toHaveLength(3);
-    expect(firstCall[0]?.id).toMatch(/^char_/);
-    expect(firstCall[1]?.id).toMatch(/^char_/);
-    expect(firstCall[0]?.id).not.toBe(firstCall[1]?.id);
-    expect(firstCall[2]?.id).toBe("char_keep");
+    expect(firstCall[0]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[1]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[0]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(firstCall[2]?.["id"]).toBe("char_keep");
 
     /* 同一份省略 id 的参数再写一次：新条目必须拿到新 id，不能复用上一轮的 id。 */
     resetCalls();
     await client.callTool({ name: "workshop_set_characters", arguments: payload });
     const secondCall = seen.characters.filter(isPlainRecord);
-    expect(secondCall[0]?.id).not.toBe(firstCall[0]?.id);
-    expect(secondCall[1]?.id).not.toBe(firstCall[1]?.id);
-    expect(secondCall[2]?.id).toBe("char_keep");
+    expect(secondCall[0]?.["id"]).not.toBe(firstCall[0]?.["id"]);
+    expect(secondCall[1]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(secondCall[2]?.["id"]).toBe("char_keep");
   });
 
   it("set_storyboard 省略 id / index 时自动补唯一 shot id 与 1..N 镜号，显式值保留", async () => {
@@ -455,11 +455,11 @@ describe("工坊 MCP 工具面", () => {
     expect(result.isError).not.toBe(true);
     const sent = seen.shots.filter(isPlainRecord);
     expect(sent).toHaveLength(3);
-    expect(sent[0]?.id).toMatch(/^shot_/);
-    expect(sent[1]?.id).toMatch(/^shot_/);
-    expect(sent[0]?.id).not.toBe(sent[1]?.id);
-    expect(sent[2]?.id).toBe("shot_keep");
-    expect(sent.map((shot) => shot.index)).toEqual([1, 2, 9]);
+    expect(sent[0]?.["id"]).toMatch(/^shot_/);
+    expect(sent[1]?.["id"]).toMatch(/^shot_/);
+    expect(sent[0]?.["id"]).not.toBe(sent[1]?.["id"]);
+    expect(sent[2]?.["id"]).toBe("shot_keep");
+    expect(sent.map((shot) => shot["index"])).toEqual([1, 2, 9]);
   });
 
   it("set_characters / set_storyboard 的 JSON Schema 写明 id / index 省略语义，描述带最小示例", async () => {
@@ -471,24 +471,24 @@ describe("工坊 MCP 工具面", () => {
     expect(shotTool?.description).toContain("最小可用示例");
 
     const itemsOf = (schema: unknown, listKey: string) => {
-      const properties = isPlainRecord(schema) ? schema.properties : undefined;
+      const properties = isPlainRecord(schema) ? schema["properties"] : undefined;
       const list = isPlainRecord(properties) ? properties[listKey] : undefined;
-      return isPlainRecord(list) ? list.items : undefined;
+      return isPlainRecord(list) ? list["items"] : undefined;
     };
     const charItems = itemsOf(charTool?.inputSchema, "characters");
     const shotItems = itemsOf(shotTool?.inputSchema, "shots");
-    const charProps = isPlainRecord(charItems) ? charItems.properties : undefined;
-    const shotProps = isPlainRecord(shotItems) ? shotItems.properties : undefined;
-    const charId = isPlainRecord(charProps) ? charProps.id : undefined;
-    const shotId = isPlainRecord(shotProps) ? shotProps.id : undefined;
-    const shotIndex = isPlainRecord(shotProps) ? shotProps.index : undefined;
-    expect(typeof (isPlainRecord(charId) ? charId.description : "")).toBe("string");
-    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("省略");
-    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("已有");
-    expect(String(isPlainRecord(shotId) ? shotId.description : "")).toContain("省略");
-    expect(String(isPlainRecord(shotIndex) ? shotIndex.description : "")).toContain("1..N");
-    const charRequired = isPlainRecord(charItems) ? charItems.required : undefined;
-    const shotRequired = isPlainRecord(shotItems) ? shotItems.required : undefined;
+    const charProps = isPlainRecord(charItems) ? charItems["properties"] : undefined;
+    const shotProps = isPlainRecord(shotItems) ? shotItems["properties"] : undefined;
+    const charId = isPlainRecord(charProps) ? charProps["id"] : undefined;
+    const shotId = isPlainRecord(shotProps) ? shotProps["id"] : undefined;
+    const shotIndex = isPlainRecord(shotProps) ? shotProps["index"] : undefined;
+    expect(typeof (isPlainRecord(charId) ? charId["description"] : "")).toBe("string");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("已有");
+    expect(String(isPlainRecord(shotId) ? shotId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(shotIndex) ? shotIndex["description"] : "")).toContain("1..N");
+    const charRequired = isPlainRecord(charItems) ? charItems["required"] : undefined;
+    const shotRequired = isPlainRecord(shotItems) ? shotItems["required"] : undefined;
     expect(Array.isArray(charRequired) ? charRequired : []).not.toContain("id");
     expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("id");
     expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("index");
@@ -566,12 +566,12 @@ describe("工坊 MCP 工具面", () => {
       }
       expect(result.isError).toBe(true);
       expect(Object.keys(parsed).sort()).toEqual(["code", "error", "issues", "ok"]);
-      expect(parsed.ok).toBe(false);
-      expect(typeof parsed.error).toBe("string");
-      expect(parsed.error).not.toBe("");
-      expect(typeof parsed.code).toBe("string");
-      expect(parsed.code).not.toBe("");
-      expect(Array.isArray(parsed.issues)).toBe(true);
+      expect(parsed["ok"]).toBe(false);
+      expect(typeof parsed["error"]).toBe("string");
+      expect(parsed["error"]).not.toBe("");
+      expect(typeof parsed["code"]).toBe("string");
+      expect(parsed["code"]).not.toBe("");
+      expect(Array.isArray(parsed["issues"])).toBe(true);
     }
   });
 });

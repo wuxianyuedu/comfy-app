@@ -297,3 +297,88 @@ describe("状态与事件（ISSUE #3923）", () => {
     expect(runResultQuery({ log: () => undefined, root: ROOT, resolve })).toBe(1);
   });
 });
+
+describe("判红精简读数（一次 --result 读到失败格 / 失败行，免二次 diagnose）", () => {
+  it("从判红自动回读原文认出 job / step / 注解 / 归因 / 日志路径，独立封顶", () => {
+    const sink = createShipResultSink({ root: ROOT, resolve });
+    sink.append(
+      "[ship] ✗ CI 红（build cnb-s6b-1kb0qjlfo）。日志：https://cnb.cool/x/-/build/logs/cnb-s6b-1kb0qjlfo",
+    );
+    sink.append("[ship] ✗ job「test-gates」失败注解（共 2 条）：");
+    sink.append("[ship]   失败 step #1「固定结构用例」（failure）");
+    sink.append(
+      "[ship]     2026-12-29T12:01:39.3464229Z ##[error]固定结构用例 红（退出码 1）： FAIL node tests/lib-node-only-declarations.test.ts",
+    );
+    sink.append(
+      "[ship]     2026-12-29T12:01:39.3517346Z ##[error]Process completed with exit code 1.",
+    );
+    sink.append(
+      String.raw`[ship] 全量日志已落盘：G:\Temp\comfy-ship-gh-logs\run-52515965824.log（CNB 侧 relay 正文）`,
+    );
+    sink.append(
+      "[ship] 结论：内容判据（失败在判据步骤「固定结构用例」—— 本轮改动要过的那一格没过去）",
+    );
+    sink.append("[ship] 结论：exit 1 —— 有事实是红的");
+    sink.finish(1);
+
+    const r = readShipResult(ROOT, resolve).result;
+    expect(r?.failure).toMatchObject({
+      jobs: ["test-gates"],
+      steps: ["固定结构用例"],
+      errors: [
+        "固定结构用例 红（退出码 1）： FAIL node tests/lib-node-only-declarations.test.ts",
+        "Process completed with exit code 1.",
+      ],
+      origin: "内容判据（失败在判据步骤「固定结构用例」—— 本轮改动要过的那一格没过去）",
+      logFile: String.raw`G:\Temp\comfy-ship-gh-logs\run-52515965824.log`,
+    });
+    /* 主结论仍是最终那句 exit 1，归因另存不覆盖。 */
+    expect(r?.conclusion).toContain("exit 1");
+    const text = formatShipResult(readShipResult(ROOT, resolve)).join("\n");
+    expect(text).toContain("失败精简读数");
+    expect(text).toContain("失败 job：test-gates");
+    expect(text).toContain("失败行：固定结构用例 红");
+    expect(text).toContain("归因：内容判据");
+  });
+
+  it("失败注解超上限 ⇒ 封顶 8 条，且不受 lines 500 行裁剪影响", () => {
+    const sink = createShipResultSink({ root: ROOT, resolve });
+    /* 先把 lines 顶过上限，验证 failure 是独立字段、不被裁掉。 */
+    for (let i = 0; i < 540; i += 1) {
+      sink.append(`噪音行 ${i}`);
+    }
+    sink.append("[ship] ✗ job「static-gates」");
+    for (let i = 0; i < 20; i += 1) {
+      sink.append(`[ship]     ##[error]失败注解 ${i}`);
+    }
+    const r = readShipResult(ROOT, resolve).result;
+    expect(r?.truncated).toBe(true);
+    expect(r?.failure?.jobs).toEqual(["static-gates"]);
+    expect(r?.failure?.errors).toHaveLength(8);
+    expect(r?.failure?.errors[0]).toBe("失败注解 0");
+  });
+
+  it("绿跑不留空壳 failure 字段；畸形 failure 字段按「没有」读，不炸回读", () => {
+    const sink = createShipResultSink({ root: ROOT, resolve });
+    sink.append("[ship] 结论：exit 0 —— 全绿到终态");
+    sink.finish(0);
+    expect(readShipResult(ROOT, resolve).result?.failure).toBeUndefined();
+
+    fs.writeFileSync(
+      resultFile(),
+      JSON.stringify({
+        version: 2,
+        status: "red",
+        startedAt: "T0",
+        stages: [],
+        lines: [],
+        failure: "畸形字符串",
+      }),
+      "utf8",
+    );
+    expect(() => formatShipResult(readShipResult(ROOT, resolve))).not.toThrow();
+    expect(formatShipResult(readShipResult(ROOT, resolve)).join("\n")).not.toContain(
+      "失败精简读数",
+    );
+  });
+});

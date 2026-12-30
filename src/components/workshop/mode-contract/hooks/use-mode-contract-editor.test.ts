@@ -139,3 +139,73 @@ describe("切模式不丢草稿（#5746）", () => {
     expect(result.current.lastChange).toBeNull();
   });
 });
+
+describe("批量操作与失败隔离", () => {
+  it("其它模式保存失败时当前正常模式不显示保存失败，失败模式单独可查", async () => {
+    saveMock.mockReset();
+    saveMock.mockRejectedValueOnce(new Error("写入失败")).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useModeContractEditor());
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await settle(() => {
+      result.current.selectMode("I2I");
+    });
+    expect(result.current.mode).toBe("I2I");
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(result.current.saveError).toBeNull();
+    expect(result.current.failedModes).toContain("T2I");
+    expect(result.current.failedModes).not.toContain("I2I");
+  });
+
+  it("批量还原包含当前模式：清掉未落盘草稿并保存成品默认", async () => {
+    saveMock.mockReset();
+    saveMock.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useModeContractEditor());
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await act(async () => {
+      await result.current.resetModes(["T2I"]);
+    });
+    const last = saveMock.mock.calls.at(-1)?.[0];
+    expect(last?.find((c) => c.mode === "T2I")?.inputs).toEqual(["prompt"]);
+    expect(result.current.draft?.inputs).toEqual(["prompt"]);
+    expect(result.current.dirty).toBe(false);
+  });
+
+  it("有待保存草稿时批量应用：队列串行，后续自动保存不覆盖批量结果", async () => {
+    saveMock.mockReset();
+    saveMock.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useModeContractEditor());
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await act(async () => {
+      await result.current.applyToModes(["I2I"]);
+    });
+    let last = saveMock.mock.calls.at(-1)?.[0];
+    expect(last?.find((c) => c.mode === "I2I")?.inputs).toContain("negative");
+
+    await act(async () => {
+      await result.current.save();
+    });
+    last = saveMock.mock.calls.at(-1)?.[0];
+    expect(last?.find((c) => c.mode === "I2I")?.inputs).toContain("negative");
+    expect(last?.find((c) => c.mode === "T2I")?.inputs).toContain("negative");
+  });
+});

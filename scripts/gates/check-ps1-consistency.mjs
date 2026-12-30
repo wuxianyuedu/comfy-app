@@ -135,7 +135,7 @@ function parsePairs() {
     /* `matchAll` 的捕获组按下标取是 `string | undefined`；把空值收掉之后再进表，
      * 否则下面每一处 `f.endsWith(".ps1")` 都要重新问一遍「这会不会是 undefined」。 */
     const files = [...line.matchAll(/`(?<file>[\w./-]+\.(?:ps1|mjs|cjs|py))`/g)]
-      .map((m) => m.groups?.file)
+      .map((m) => m.groups?.["file"])
       .filter((f) => f !== undefined);
     if (files.length === 0) {
       continue;
@@ -290,7 +290,7 @@ function readmeSection(title) {
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i] ?? "";
     const m = line.match(/^(?<hashes>#+)\s/);
-    if (m && (m.groups?.hashes ?? "").length <= level) {
+    if (m && (m.groups?.["hashes"] ?? "").length <= level) {
       break;
     }
     out.push(line);
@@ -309,7 +309,7 @@ function readmeSection(title) {
  * @param {RegExp} re 必须带一个命名为 `value` 的捕获组，取的就是那一组
  * @returns {string[]} */
 function pathsIn(text, re) {
-  return [...text.matchAll(re)].map((m) => m.groups?.value).filter((p) => p !== undefined);
+  return [...text.matchAll(re)].map((m) => m.groups?.["value"]).filter((p) => p !== undefined);
 }
 
 /** 收集磁盘上真实存在的双击入口（`tools/**`，排除逻辑层）。 */
@@ -409,7 +409,7 @@ function checkReadmeEntryList() {
     }
   }
   for (const m of cross.matchAll(/`pnpm\s+run\s+(?<name>[\w:@.-]+)/g)) {
-    const name = m.groups?.name;
+    const name = m.groups?.["name"];
     if (!name) {
       continue;
     } // 捕获组不可能缺（正则里它是必选的），这一句是写给检查器的
@@ -436,7 +436,7 @@ function checkReadmeEntryList() {
       ? []
       : [...indexText.matchAll(/`(?<value>(?:tools\/)?[\w-]+\/[\w.-]+\.ps1)`/g)]
     )
-      .map((m) => m.groups?.value)
+      .map((m) => m.groups?.["value"])
       .filter((p) => p !== undefined)
       .map((p) => (p.startsWith("tools/") ? p : `tools/${p}`)),
   );

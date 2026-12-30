@@ -403,3 +403,4 @@ export { deleteProject, rebuildCharacterPrompts, rebuildShotPrompts } from "./or
 export * from "./orchestrator-media";
 export * from "./orchestrator-script-impact";
 export * from "./orchestrator-write";
+export { getWorkshopActivity } from "./activity";

@@ -48,7 +48,7 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   catalogRetrying: boolean;
   chatParameters: ChatParameters;
   chatPresets: Array<ChatParameterPreset>;
-  clearRuns: () => void;
+  clearRuns: (scope?: "all" | "current", currentSessionKey?: string) => void;
   deleteChatPreset: (id: string) => void;
   /** 最近一次生成的失败文案（空 = 没失败）。 */
   error: string | null;
@@ -75,6 +75,8 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   inputMode: ModelTestInputMode;
   /** 统一输入行清单（ISSUE #3778：来自当前模式契约，带必备标记与承接状态）。 */
   inputRows: Array<ModelTestInputRow>;
+  /** 当前格的 JSON 输入文本（按会话格持久化）。 */
+  jsonText: string;
   /** 当前用途（图片 / 视频 / 对话页签）。 */
   kind: ModelTestKind;
   /** 按用途过滤（未按模式收窄）的候选数：区分「这个用途没模型」与
@@ -137,11 +139,14 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   /** 选中的工作流候选（#4080 评论 4）；null = 选中的是远端 / Ollama 模型或未选。 */
   selectedWorkflow: WorkshopWorkflowOption | null;
   selectModel: (name: string) => void;
+  /** 当前会话格键（用途 + 模式 + 模型）：用于切格重置视图侧临时状态。 */
+  sessionKey: string;
   /** 全部格（用途 + 模式 + 模型）的运行状态，并排对比视图按 sessionKey 取。 */
   sessions: Record<string, ModelTestSession>;
   /** 图片输入行选完文件后由视图调用：读成 data URL 存进表单值。 */
   setInputFromFile: (type: "first-frame" | "image", file: File) => Promise<void>;
   setInputMode: (mode: ModelTestInputMode) => void;
+  setJsonText: (value: string) => void;
   /** 切换用途页签（候选 / 选中 / 表单随之重置）。 */
   setKind: (kind: ModelTestKind) => void;
   setMode: (mode: string) => void;
@@ -150,6 +155,8 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   /** 往当前格反馈位写一条错误读数（拖拽上传等输入侧错误与生成失败同一条
    *  通道，#4975）。 */
   showNotice: (text: string) => void;
+  /** 运行记录持久化提示（写入失败 / 体积淘汰 / 恢复时大图已省略）；null = 一切正常。 */
+  storageNotice: string | null;
   /** 当前格本地工作流任务 id（入队后登记；null = 没有可看大屏的任务）。 */
   taskId: string | null;
   /** 当前格的执行日志（SSE log 帧，#4080 评论 8）。 */

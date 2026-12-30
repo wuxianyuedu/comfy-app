@@ -157,7 +157,7 @@ Cannot find package 'promise-limit' imported from …\.next\standalone\…
 
 **第 6 层：写模式的调用点够不到真安装形态**（第 1–5 层修好后重跑壳才暴露）。`COMFYAPP_LAUNCH_MODE` 原先只在 `start_self_orchestration` 里写，而 `self_launch` 的判据含「项目根推得出来」；安装目录里既没有 `package.json` 也没有 `scripts/dev-launcher.mjs` ⇒ 项目根为空 ⇒ 那条链整段不跑 ⇒ `setup_standalone_runtime` 读到空串，走 else 分支「跳过 standalone sidecar，使用 dev URL」——壳日志是 `launch mode=""`。也就是说**桌包永远起不了内嵌 server**，与载荷对不对无关。修法：release 分支里在 `setup_standalone_runtime` 之前先 `ensure_launch_mode(&project_root)`（该函数幂等，prebuilt 那条链的顺序不变）。
 
-**第 7 层：启动页把应用地址在第一轮锁死**。载荷与 sidecar 都真起来了（日志里 `boot pid=… port=1239`、`/api/health` 200），窗口却永远停在启动页 0%。原因是启动页（`{{shell.splash}}`）的 `if (!appUrl) appUrl = await resolveAppUrl()`：第一轮问到的地址是壳的**初始** `app_url`（按检出路径推导的默认端口），而 standalone 的 sidecar 听的是 `pick_free_port()` 现挑的空闲端口、在那之后才写回状态——于是页面每轮探测的都是一个没人听的端口。壳侧那句注释「更新应用 URL，供启动页 ready 后导航」本来就要求一条**持续**的更新通道，一次性锁存把它掐断了。修法：每轮向壳重取 `get_app_url`，取不到才走兜底链（兜底仍只走一次，否则每轮多刷一次 `get_launch_status`）。用例：`tests/shell-self-launch.test.ts` 里「应用地址每轮向壳重取」。
+**第 7 层：启动页把应用地址在第一轮锁死**。载荷与 sidecar 都真起来了（日志里 `boot pid=… port=1239`、`/api/health` 200），窗口却永远停在启动页 0%。原因是启动页（`splash.html`）的 `if (!appUrl) appUrl = await resolveAppUrl()`：第一轮问到的地址是壳的**初始** `app_url`（按检出路径推导的默认端口），而 standalone 的 sidecar 听的是 `pick_free_port()` 现挑的空闲端口、在那之后才写回状态——于是页面每轮探测的都是一个没人听的端口。壳侧那句注释「更新应用 URL，供启动页 ready 后导航」本来就要求一条**持续**的更新通道，一次性锁存把它掐断了。修法：每轮向壳重取 `get_app_url`，取不到才走兜底链（兜底仍只走一次，否则每轮多刷一次 `get_launch_status`）。用例：`tests/shell-self-launch.test.ts` 里「应用地址每轮向壳重取」。
 
 **第 8 层：模式定得太晚，于是启动页在健康启动上说假话**。第 6 层的修法（在 release 分支里补一次 `ensure_launch_mode`）位置仍然偏晚：它在 setup 的末尾，而启动页从**建窗那一刻**起每 250ms 问一次状态。standalone 实测从建窗到定模式隔着 8 秒，这 8 秒里壳只能按「项目根推不出来」回答——画面上是三段指错方向的提示（「回检出启动」「用 tools\build\build-standalone.ps1 构建」），日志里是 66 条一模一样的 WARN（同一形态放跑一次没被杀，33 分钟就是 2MB）。修法：把这一次决定提到 `run()` 里、建启动页之前，并把结果**记进应用状态**（`AppState::new(..., launch_mode == "standalone")`）；`get_launch_status` 在空根时先判这个标记，standalone 直接回「独立版由壳自己拉起内嵌服务，没有编排器状态文件」，不再报故障。两条契约由 Rust 用例 `launch_mode_is_decided_before_the_splash_ever_asks` 与 `standalone_reports_no_status_file_without_the_env_warning` 钉住（后者还反向钉住「模式判据只有一处」：`get_launch_status` 与 `LaunchContext::collect` 都不许自己再读一遍环境变量）。
 
@@ -197,7 +197,7 @@ Cannot find package 'promise-limit' imported from …\.next\standalone\…
 
 **`src` 为什么按文件放行**：桌包的回收入口 `scripts/reap-process.mjs`（以及 `dev-launcher.mjs`）运行期 `await import("../src/lib/process/kill-process-tree.ts")`——硬规则 3 的平台机制单点就在那份 TS 里。随包能用是因为 Node 22.18+/24 的类型擦除默认开启，而**随包的 Node 是构建机那一份二进制**（`build-desktop.mjs` 复制 `process.execPath`），所以这个能力在构建时就钉死了，与使用者装没装 Node 无关。清单只放这一份文件（`RUNTIME_SRC`），由 `tests/standalone-runtime.test.ts` 与两处说明符逐字比对——将来给它加个 `enum` 之类的非可擦除语法，红的是这条用例而不是用户的双击。
 
-**装配之后必须再数一次产物（台账 R5-01）**：`pnpm build` 收尾那次
+**装配之后必须再数一次产物**：`pnpm build` 收尾那次
 `check-standalone-contents.cjs` 数的是 `.next/standalone` 与**组装前**的中间态，而
 本节的装配（整树 `dereference` 拷贝 → 白名单剪枝 → §分发卫生 → §首启建表 →
 §载荷实体化 上提 + 删 `.pnpm`）全部发生在**之后**——真正被 `bundle.resources`
@@ -240,7 +240,7 @@ pnpm check:executor-host-stability                                # 宿主稳定
 pnpm check:standalone                          # 真数产物：不该有的 + 必须有的（build-desktop 装配后也会同批调它，见上一段）
 ```
 
-**但上面三条都验不到第 6–8 层**——那三层要的是「壳自己起一遍」。不装安装包的复演法（本次实测用的就是它）：在**检出之外**建一个与打包器同布局的目录（`{{shell.app.exe}}` + `node.exe` + `static\**`，`static` 用真拷贝而不是符号链，否则运行期写入会落回载荷目录把产物弄脏），把 `src-tauri/target/release/{{shell.app.exe}}` 复制进去双击。第 6–8 层各留下一条只在壳侧才有的日志证据（`launch mode=""` / 探测端口与 `boot pid=… port=…` 不一致 / 建窗到定模式之间的 WARN 串）。
+**但上面三条都验不到第 6–8 层**——那三层要的是「壳自己起一遍」。不装安装包的复演法（本次实测用的就是它）：在**检出之外**建一个与打包器同布局的目录（`app.exe` + `node.exe` + `static\**`，`static` 用真拷贝而不是符号链，否则运行期写入会落回载荷目录把产物弄脏），把 `src-tauri/target/release/app.exe` 复制进去双击。第 6–8 层各留下一条只在壳侧才有的日志证据（`launch mode=""` / 探测端口与 `boot pid=… port=…` 不一致 / 建窗到定模式之间的 WARN 串）。
 
 `cargo test --release --features custom-protocol --lib` 里的 `standalone_payload_tests` 钉壳侧两条拼法与 conf 同形、模式决定的位置、以及「空根按形态说话」这一条（判据落的是源码形态，因为「窗口停在启动页」需要一次真双击才看得见）。
 
@@ -292,10 +292,10 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 >
 > **「只有完全成品的包吗」不是**：诉求原意含 `build-tauri-release.ps1` 那个**只编壳、
 > 不打包**的形态（本地 dev server 照用，免去本地编壳这一步）。`pnpm tauri build` 在打
-> nsis/msi 之前先编出的 `src-tauri/target/release/{{shell.app.exe}}` 就是它：启动页已
+> nsis/msi 之前先编出的 `src-tauri/target/release/app.exe` 就是它：启动页已
 > 编译期内嵌、不依赖外挂 `static/**`（那层是打包器后才挂的资源目录）。脚本从盘上真读
 > 这一个文件、以固定名 `ComfyAPP-shell.exe` 并列回传；下载后放进项目检出根的
-> `src-tauri/target/release/{{shell.app.exe}}`（与本地 `build-tauri-release.ps1` 同一
+> `src-tauri/target/release/app.exe`（与本地 `build-tauri-release.ps1` 同一
 > 落点），壳推得出项目根 ⇒ `ensure_launch_mode` 判 prebuilt ⇒ 自编排起
 > `scripts/dev-launcher.mjs`（§1.5），页面由本地 dev server 提供 —— 不用装完整桌包、
 > 不用本地重编壳。`tools/start/start-tauri.ps1` / 根目录快捷方式都不用改。
@@ -324,7 +324,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 > 400 不是 403 ⇒ 令牌权限没问题，别去动 `CNB_RELEASE_TOKEN`。
 
 > ⚠️ **（2026-11-18）起触发面再补一口：GA 侧 `push`（master + paths）**：壳相关内容
-> （`src-tauri/**`、`public/{{shell.splash}}`、`scripts/build-desktop.mjs` 等装配链脚本）合入
+> （`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs` 等装配链脚本）合入
 > master 即自动构建一次，不等每晚 03:37 的定时档。镜像格把 CNB master 的 squash 合并以
 > `--force` 推到镜像仓默认分支（force push 必触发 push 事件，§7.7.1 已坐实），push 事件的
 > paths 按 before/after compare 取这一次合并的改动面；compare 解析不了 before（force-push
@@ -364,7 +364,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 `tauri build` 的 `beforeBuildCommand` 就是 `scripts/build-desktop.mjs`，它内部那条
 `pnpm build` 链带着硬规则 17/18 的产物级两道防线（`check-standalone-contents.cjs` 数两层
 产物 / `check-bundle-budget.cjs` 体积棘轮）。**发布只能排在它绿之后** —— 也不许带
-`--no-bundle`（带上就回到「只有 `{{shell.app.exe}}`、没有安装包」的原点）。
+`--no-bundle`（带上就回到「只有 `app.exe`、没有安装包」的原点）。
 
 **实测读数（基线 `47c8d99a`，2026-10-27 本机，同一次运行内分段计时；不是预估）**：
 
@@ -379,8 +379,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 > **16.5.0 的本机基线**（2026-12-07）：暖态 `Compiled` **106–111s**（16.4.6 为
 > 138s）、`.next/cache` **441–446 MB**（16.4.6 为 497–502 MB）、冷态编译**没有结论**（同版本两次
 > 210s / 144s 自差 66s）、总墙钟被 `output: "standalone"` 的约 9.5 GB 产物复制主导
-> （237–365s，不能做版本对比）。逐条读数与复跑命令见
-> [`docs/audits/2026-12-07-next-16-5-build-baseline.md`](../audits/2026-12-07-next-16-5-build-baseline.md)。
+> （237–365s，不能做版本对比）。**要今天的数就按本节末那两条命令再跑一次**（读数不跨版本引用）。
 
 | 段            | 入口                                            | 读数                                                                                                                  |
 | ------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -546,7 +545,7 @@ Windows 双击入口 `tools/build/package-portable.ps1`）：它只读三件现�
 
 ```
 ComfyAPP-portable.zip
-├─ {{shell.app.exe}}     ← src-tauri/target/release/app[.exe]（defaultShellExe 判名字）
+├─ app.exe     ← src-tauri/target/release/app[.exe]（defaultShellExe 判名字）
 ├─ node[.exe]            ← src-tauri/binaries/node-<triple>[.exe]，落包时剥三元组后缀
 └─ static/**             ← src-tauri/static（server.js + 运行入口 + 裁剪 node_modules）
 ```

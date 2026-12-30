@@ -346,6 +346,31 @@ function rawNodesOf(def: RawSubgraphDef | undefined): Array<Record<string, unkno
   return isRawNodesArray(nodes) ? nodes : null;
 }
 
+function resolveSubgraphRawNodes(
+  subgraphRawContext: { parentRawJson: unknown; subUid: string } | null,
+  subgraphStackLength: number,
+): Array<Record<string, unknown>> | null {
+  if (!(subgraphStackLength > 0 && subgraphRawContext !== null)) {
+    return null;
+  }
+  const subs = subgraphsOf(subgraphRawContext.parentRawJson) ?? {};
+  const targetUid = subgraphRawContext.subUid;
+  const candidate: unknown = subs[targetUid];
+  const rawNodes = rawNodesOf(isRawSubgraphDef(candidate) ? candidate : undefined);
+  if (rawNodes !== null) {
+    return rawNodes;
+  }
+  const matchKey = Object.keys(subs).find((key) => {
+    const value: unknown = subs[key];
+    return isRawSubgraphDef(value) && value.id === targetUid;
+  });
+  if (matchKey === undefined || matchKey === "") {
+    return null;
+  }
+  const matched: unknown = subs[matchKey];
+  return rawNodesOf(isRawSubgraphDef(matched) ? matched : undefined);
+}
+
 export function createNodeJsonViewerStore(
   params: NodeJsonViewerStoreParams,
 ): StoreApi<NodeJsonViewerStore> {
@@ -373,37 +398,14 @@ export function createNodeJsonViewerStore(
       }
       const rawEntry: unknown = detail.graph[nodeId];
       const entry = isPlainRecord(rawEntry) ? rawEntry : null;
-      let rawNodesSource: Array<Record<string, unknown>> | null = null;
-      const isSubView = subgraphStackLength > 0 && subgraphRawContext !== null;
-      if (isSubView) {
-        const subs = subgraphsOf(subgraphRawContext.parentRawJson);
-        const targetUid = subgraphRawContext.subUid;
-        const candidate: unknown = subs?.[targetUid];
-        const subDef = isRawSubgraphDef(candidate) ? candidate : undefined;
-        let rawNodes = rawNodesOf(subDef);
-        if (rawNodes === null) {
-          const matchKey = subs
-            ? Object.keys(subs).find((key) => {
-                const value: unknown = subs[key];
-                return isRawSubgraphDef(value) && value.id === targetUid;
-              })
-            : undefined;
-          if (matchKey !== undefined && matchKey !== "" && subs !== undefined) {
-            const matched: unknown = subs[matchKey];
-            rawNodes = rawNodesOf(isRawSubgraphDef(matched) ? matched : undefined);
-          }
-        }
-        if (rawNodes !== null) {
-          rawNodesSource = rawNodes;
-        }
-      }
-      const rawJsonNodes = isPlainRecord(detail.rawJson) ? detail.rawJson.nodes : undefined;
+      let rawNodesSource = resolveSubgraphRawNodes(subgraphRawContext, subgraphStackLength);
+      const rawJsonNodes = isPlainRecord(detail.rawJson) ? detail.rawJson["nodes"] : undefined;
       if (!rawNodesSource && isRawNodesArray(rawJsonNodes)) {
         rawNodesSource = rawJsonNodes;
       }
       const rawNode = rawNodesSource
         ? // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-          (rawNodesSource.find((candidate) => String(candidate?.id) === nodeId) ?? null)
+          (rawNodesSource.find((candidate) => String(candidate?.["id"]) === nodeId) ?? null)
         : null;
       return {
         entry,

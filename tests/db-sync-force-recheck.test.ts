@@ -83,7 +83,7 @@ function columnsOf(file: string, table: string): Array<string> {
         if (typeof row !== "object" || row === null || !("name" in row)) {
           throw new Error(`PRAGMA table_info(${table}) 的行缺 name`);
         }
-        return String(row.name);
+        return String(row["name"]);
       });
   } finally {
     db.close();
@@ -130,7 +130,7 @@ describe("ensureSchemaCurrent force 分支：drizzle-kit 0.31.11 warning-only �
     makeDb(dbFile, "db.exec('ALTER TABLE user ADD COLUMN legacy text')");
     let dryCalls = 0;
     const push = (_root: string, opts?: Record<string, unknown>): PushResult => {
-      if (opts?.force === true) {
+      if (opts?.["force"] === true) {
         execSql(dbFile, "ALTER TABLE user DROP COLUMN legacy");
         /* 0.31.11 真实形态：执行了重建表，但只输出 Warning + SQL 列表、不带收敛关键词。 */
         return mkPush(false, RISKY_DROP_OUTPUT);
@@ -155,7 +155,7 @@ describe("ensureSchemaCurrent force 分支：drizzle-kit 0.31.11 warning-only �
     const { ensureSchemaCurrent } = await import("../scripts/db/db-schema-state.mjs");
     makeDb(dbFile, "db.exec('ALTER TABLE user ADD COLUMN legacy text')");
     const push = (_root: string, opts?: Record<string, unknown>): PushResult => {
-      if (opts?.force === true) {
+      if (opts?.["force"] === true) {
         /* 库确实变了（after !== before），但没改对：legacy 还在。 */
         execSql(dbFile, "ALTER TABLE user ADD COLUMN stillWrong text");
         return mkPush(false, RISKY_DROP_OUTPUT);

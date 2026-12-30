@@ -197,19 +197,25 @@ export const WorkflowParamDiffCanvas = ({
   return (
     <div className="h-130 w-full">
       <WorkflowLibraryCanvas
-        canWire={false}
-        entries={paramCards.entries}
-        hideSideColumns={mode === null}
-        host={host}
-        io={hostIo}
-        onResetOutput={noop}
-        onResetParam={noop}
-        onSelectOutput={noop}
-        onSelectParam={noop}
-        outputCards={outputCards}
-        paramCards={paramCards}
-        selectedEntryId={null}
-        selectedOutputId={null}
+        actions={{
+          onResetOutput: noop,
+          onResetParam: noop,
+          onSelectOutput: noop,
+          onSelectParam: noop,
+        }}
+        data={{
+          entries: paramCards.entries,
+          host,
+          io: hostIo,
+          outputCards,
+          paramCards,
+        }}
+        view={{
+          canWire: false,
+          hideSideColumns: mode === null,
+          selectedEntryId: null,
+          selectedOutputId: null,
+        }}
       />
     </div>
   );

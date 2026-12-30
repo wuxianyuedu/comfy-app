@@ -9,6 +9,6 @@ import { SubgraphPinRows as BaseSubgraphPinRows } from "./SubgraphPinRows";
 type Props = ComponentProps<typeof BaseSubgraphPinRows>;
 
 export const SubgraphPinRows = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseSubgraphPinRows {...cleaned} />;
 };

@@ -166,12 +166,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           content: result.content,
           tool_calls: result.toolCalls,
+          model: cfg.model,
+          provider: cfg.provider,
         });
       }
       const content = await completeLLM(cfg, parsed.messages, req.signal, {
         responseFormatJson: parsed.opts.responseFormatJson === true,
       });
-      return NextResponse.json({ content });
+      return NextResponse.json({ content, model: cfg.model, provider: cfg.provider });
     } catch (error) {
       return NextResponse.json(apiErrorBody(error, "LLM 调用失败"), {
         status: 502,

@@ -5,6 +5,7 @@ import type { PromptDialect } from "~/lib/workshop/prompt-dialect";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import type { MediaTaskStatus, WorkshopMediaExecutor } from "./media-executor";
 import { errorMessage, selectBatchShots } from "./workshop-media-batch";
+import { loadMediaQueue, mergePendingQueueFields } from "./workshop-queue-merge";
 import { NEXT_POLL_HINT, NEXT_POLL_SECONDS, POLL_INTERVAL_MS } from "./workshop-media-video-poll";
 import { shotImageGateReasonsForSession } from "./workshop-storyboard-gate";
 
@@ -99,7 +100,7 @@ export async function pollTaskBatch(
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
   const ok: Array<MediaTaskStatus> = [];
-  const pending: Array<MediaTaskStatus> = [];
+  let pending: Array<MediaTaskStatus> = [];
   const failed: Array<{ error: string; taskId: string }> = [];
   for (const id of ids) {
     const error = errors.get(id);
@@ -117,6 +118,9 @@ export async function pollTaskBatch(
           : { taskId: id, status: "pending", nextPollSeconds: NEXT_POLL_SECONDS },
       );
     }
+  }
+  if (pending.length > 0) {
+    pending = mergePendingQueueFields(pending, await loadMediaQueue(media, {}));
   }
   return {
     ok,
@@ -265,15 +269,15 @@ function videoSubmitErrorOf(result: unknown): string | undefined {
   if (!record) {
     return undefined;
   }
-  if (record.status === "failed" || typeof record.error === "string") {
-    const error = record.error;
+  if (record["status"] === "failed" || typeof record["error"] === "string") {
+    const error = record["error"];
     return typeof error === "string" && error !== "" ? error : "视频提交失败";
   }
   return undefined;
 }
 
 function withVideoPoll(record: Record<string, unknown>): Record<string, unknown> {
-  if (record.taskId !== undefined && record.pollWith === undefined) {
+  if (record["taskId"] !== undefined && record["pollWith"] === undefined) {
     return { ...record, pollWith: "workshop_poll_video" };
   }
   return { ...record };
@@ -394,7 +398,7 @@ export async function runVideoBatch(
     ok,
     failed,
     total: ok.length + failed.length,
-    ...(ok.some((row) => typeof row.taskId === "string")
+    ...(ok.some((row) => typeof row["taskId"] === "string")
       ? {
           note: "视频任务已提交：用 workshop_poll_video(sessionId, shotIds, waitSeconds≤60) 等结果并回写 clipUrl，也可用 workshop_poll_task(taskId, waitSeconds≤60) 查询；超时不是失败",
         }

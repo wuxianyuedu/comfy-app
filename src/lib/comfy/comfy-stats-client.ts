@@ -3,7 +3,7 @@
  * ComfyUI /system_stats）。执行总控悬浮面板与首页算力卡消费同一份读数。
  */
 
-import { isRecord } from "~/lib/is-record";
+import { z } from "zod";
 
 export type ComfyStatsPayload = {
   /** 主机 CPU 占用率（0–100）；首拍无基线或缺读时为 undefined。 */
@@ -23,24 +23,23 @@ export type ComfyStatsPayload = {
   vramUsed: number;
 };
 
-/** 响应体形状收窄：必填字段逐项判型，可选字段出现时也判型。 */
+/** 响应体形状收窄：必填字段判型，可选字段出现时也判型（zod 收口，不手写 typeof 逐项判）。 */
+const comfyStatsSchema = z.object({
+  cpuUsage: z.number().optional(),
+  gpuName: z.string().optional(),
+  online: z.boolean(),
+  processAlive: z.boolean().optional(),
+  ramTotal: z.number(),
+  ramUsed: z.number(),
+  smiVramTotal: z.number().optional(),
+  smiVramUsed: z.number().optional(),
+  vramFree: z.number(),
+  vramTotal: z.number(),
+  vramUsed: z.number(),
+});
+
 function isComfyStatsPayload(value: unknown): value is ComfyStatsPayload {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return (
-    typeof value.online === "boolean" &&
-    typeof value.ramTotal === "number" &&
-    typeof value.ramUsed === "number" &&
-    typeof value.vramFree === "number" &&
-    typeof value.vramTotal === "number" &&
-    typeof value.vramUsed === "number" &&
-    (value.cpuUsage === undefined || typeof value.cpuUsage === "number") &&
-    (value.gpuName === undefined || typeof value.gpuName === "string") &&
-    (value.processAlive === undefined || typeof value.processAlive === "boolean") &&
-    (value.smiVramTotal === undefined || typeof value.smiVramTotal === "number") &&
-    (value.smiVramUsed === undefined || typeof value.smiVramUsed === "number")
-  );
+  return comfyStatsSchema.safeParse(value).success;
 }
 
 /** 拉取一次系统指标；请求失败（路由不可达等）也返回 online:false 便于降级。 */

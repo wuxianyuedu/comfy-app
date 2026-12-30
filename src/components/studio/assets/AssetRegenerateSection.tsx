@@ -34,6 +34,8 @@ export type AssetRegenerateSectionProps = {
   error?: string | null;
   loading?: boolean;
   onRegenerate?: ((payload: AssetRegeneratePrefill) => void) | undefined;
+  /** 读取重生成计划失败时的重试出口。 */
+  onRetry?: (() => void) | undefined;
   plan?: AssetRegeneratePlan | null;
 };
 
@@ -41,13 +43,22 @@ export const AssetRegenerateSection = ({
   error = null,
   loading = false,
   onRegenerate,
+  onRetry,
   plan = null,
 }: AssetRegenerateSectionProps) => {
   if (error !== null) {
     return (
-      <p className="text-warning-strong text-xs" role="alert">
-        读取重生成计划失败：{error}
-      </p>
+      <div
+        className="border-warning/30 bg-warning/10 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+        role="alert"
+      >
+        <p className="text-warning-strong text-xs">读取重生成计划失败：{error}</p>
+        {onRetry !== undefined && (
+          <Button onClick={onRetry} size="xs" variant="outline">
+            重试
+          </Button>
+        )}
+      </div>
     );
   }
   if (loading) {
@@ -58,8 +69,30 @@ export const AssetRegenerateSection = ({
       </div>
     );
   }
-  if (plan === null || !plan.canRegenerate) {
+  if (plan === null) {
     return null;
+  }
+  /* 不可直接重生成不再整区消失：给出原因与替代出口，别让人以为
+   * 「参数完整」却没按钮。 */
+  if (!plan.canRegenerate) {
+    const reason =
+      plan.unmatchedMessage ??
+      plan.workflowMessage ??
+      "当前工作流与快照对不上或缺少必要参数，无法直接 1:1 复现；可复制参数 JSON 手动重配，或到「测试模型」页重新选择工作流后再生成。";
+    return (
+      <div
+        className="border-warning/30 bg-warning/10 flex flex-col gap-1.5 rounded-xl border p-3"
+        data-component="asset-regenerate-unavailable"
+      >
+        <p className="text-ink-soft text-sm font-semibold">无法按参数直接重新生成</p>
+        <p className="text-warning-strong text-xs" role="note">
+          {reason}
+        </p>
+        {plan.workflowMessage !== null && plan.workflowMessage !== reason && (
+          <p className="text-ink-fainter text-2xs">{plan.workflowMessage}</p>
+        )}
+      </div>
+    );
   }
   const disabled = onRegenerate === undefined;
   return (

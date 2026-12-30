@@ -170,13 +170,20 @@ export function renderRelayLogs(text, meta, io, helpers) {
     for (const line of renderFailureWindow(`job「${label}」`, win)) {
       log(line);
     }
-    readings.push({ kind: classifyFailureName(label), name: label });
+    // scope=all 是判绿全量档：绿 job 没有失败注解，不得当成失败读数去归因。
+    if (raw.errors.length > 0 || scope === "failed") {
+      readings.push({ kind: classifyFailureName(label), name: label });
+    }
     archive.push("", `== ${sec.split("\n")[0]}`, clean);
   }
   const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? helpers["GH_LOGS_DIR"]);
   log(`[ship] 全量日志已落盘：${absPath}（CNB 侧 relay 正文）`);
   log(`[ship] 清理提示：删掉 ${path.dirname(absPath)} 即可（系统临时目录，不进仓库）`);
-  log(`[ship] 结论：${classifyFailureOrigin(readings)}`);
+  const conclusion =
+    scope === "all" && readings.length === 0
+      ? "这一跑判绿、没有失败 job"
+      : classifyFailureOrigin(readings);
+  log(`[ship] 结论：${conclusion}`);
 }
 
 /**
@@ -217,8 +224,9 @@ export async function runShaLogs(ctx) {
         slug: io["cnbIo"].slug,
       });
       if (relay.failed === "none" && relay.text !== null && relay.meta) {
+        const head = relay.meta.headSha ? ` · head_sha=${shortRelaySha(relay.meta.headSha)}` : "";
         log(
-          `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)} · 与目标 sha ${short} 一致`,
+          `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · marker sha=${shortRelaySha(relay.meta.sha)}${head} · 与目标 sha ${short} 一致`,
         );
         helperRenderRelayLogs(
           relay.text,
@@ -283,9 +291,16 @@ export async function runShaLogs(ctx) {
     /** @param {unknown} v 一条 run @returns {number} 排序用的 id */
     const idOf = (v) => (isRecord(v) ? Number(v["id"] ?? 0) : 0);
     const run = mine.sort((a, b) => idOf(b) - idOf(a))[0] ?? null;
+    const runStatus = isRecord(run) ? String(run["status"] ?? "") : "";
+    const runConclusion = isRecord(run) ? String(run["conclusion"] ?? "") : "";
     log(
       `[ship] GH 按 sha 命中 run #${String(isRecord(run) ? (run["id"] ?? "?") : "?")}（head_sha=${short}，共 ${String(mine.length)} 条）`,
     );
+    if (runStatus !== "" && runStatus !== "completed") {
+      log(
+        `[ship] 该 run 仍在跑（status=${runStatus}${runConclusion ? ` conclusion=${runConclusion}` : ""}）⇒ 日志可能不完整/尚未产出；可稍后再跑同一条命令。`,
+      );
+    }
     return await readRunJobLogs({ ghRepo, helpers, io, log, reqIo, run, token });
   } catch (error) {
     log(`[ship] 按 sha 回读出现异常（不改三态）：${redactSecrets(String(error), token)}`);

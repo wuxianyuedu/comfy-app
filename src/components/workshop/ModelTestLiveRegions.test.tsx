@@ -42,7 +42,7 @@ function renderCard(controller: Controller, cancelled = false) {
       jsonText=""
       setInputMode={vi.fn()}
       setJsonText={vi.fn()}
-      sizeFromReference={false}
+      sizeSource={null}
     />,
   );
 }
@@ -86,7 +86,7 @@ describe("ModelTestInputCard 的异步反馈实时区域（#5711）", () => {
         jsonText=""
         setInputMode={vi.fn()}
         setJsonText={vi.fn()}
-        sizeFromReference={false}
+        sizeSource={null}
       />,
     );
     const alert = screen.getByRole("alert");

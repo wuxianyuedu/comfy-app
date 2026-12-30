@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 上传链路按步骤顺序执行，失败后退避重试 */
 /**
  * `ci-cnb-attachment.mjs` —— 把一份文本搬上 CNB 仓库附件（`/-/files/`）的共享底层。
  *
@@ -29,7 +30,7 @@ const SAFE_NAME = /[^0-9A-Za-z._-]/gu;
  * 传输层只需要的最小 fetch 形状：真 `fetch`、测试假件、`FetchLike` 注入件都满足它
  * （cnbRequest 只读 `ok` / `status` / `text()`，不读头、不读 `json()`）。
  *
- * @typedef {(input: string, init?: {body?: string | undefined, headers?: Record<string, string>,
+ * @typedef {(input: string, init?: {body?: string, headers?: Record<string, string>,
  *   method?: string, signal?: AbortSignal}) => Promise<{ok: boolean, status: number,
  *   text: () => Promise<string>}>} FetchTextLike
  */
@@ -78,39 +79,76 @@ export function assetLink(fileName, assetPath) {
  * @param {{json?:unknown, text?:string, contentType?:string}} [body] 请求体
  * @returns {Promise<{ok:true, status:number, json:unknown, text:string} | {ok:false, status:number, detail:string}>}
  */
-export async function cnbRequest(io, method, target, body = {}) {
-  try {
-    /** @type {Record<string,string>} */
-    const headers = { Accept: "application/json", Authorization: `Bearer ${io.ctx.token}` };
-    /** @type {string | undefined} */
-    let payload;
-    if (body.json !== undefined) {
-      headers["Content-Type"] = "application/json";
-      payload = JSON.stringify(body.json);
-    } else if (body.text !== undefined) {
-      headers["Content-Type"] = body.contentType ?? "text/plain";
-      headers["Content-Length"] = String(Buffer.byteLength(body.text, "utf8"));
-      payload = body.text;
-    }
-    const res = await io.fetchImpl(target, {
-      ...(payload === undefined ? {} : { body: payload }),
-      headers,
-      method,
-      signal: AbortSignal.timeout(30_000),
-    });
-    const text = await res.text();
-    let json = null;
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+async function sleep(ms) {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * 瞬时网络故障（fetch 抛异常 / status=-1）才重试；HTTP 4xx/5xx 直接返回。
+ *
+ * @param {{fetchImpl: FetchTextLike, ctx: {token:string}}} io
+ * @param {"GET"|"POST"|"PUT"|"PATCH"} method
+ * @param {string} target
+ * @param {{json?: unknown, text?: string, contentType?: string}} [body]
+ * @param {{retries?: number, sleepMs?: number[], log?: ((line:string)=>void)|undefined, label?: string}} [opt]
+ */
+export async function cnbRequest(io, method, target, body = {}, opt = {}) {
+  const retries = Number.isInteger(opt.retries) ? Math.max(0, Number(opt.retries)) : 2;
+  const sleepMs = Array.isArray(opt.sleepMs) ? opt.sleepMs : [1000, 3000];
+  const label = opt.label ?? `${method} ${target}`;
+  /** @type {{ok:true,json:any,status:number,text:string} | {ok:false,status:number,detail:string}} */
+  let last = { detail: "未发起请求", ok: false, status: -1 };
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      json = text === "" ? null : JSON.parse(text);
-    } catch {
-      /* 2xx 但不是 JSON：PUT 上传、GET 附件正文都走这一档。 */
+      /** @type {Record<string,string>} */
+      const headers = { Accept: "application/json", Authorization: `Bearer ${io.ctx.token}` };
+      /** @type {string | undefined} */
+      let payload;
+      if (body.json !== undefined) {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body.json);
+      } else if (body.text !== undefined) {
+        headers["Content-Type"] = body.contentType ?? "text/plain";
+        headers["Content-Length"] = String(Buffer.byteLength(body.text, "utf8"));
+        payload = body.text;
+      }
+      const res = await io.fetchImpl(target, {
+        ...(payload === undefined ? {} : { body: payload }),
+        headers,
+        method,
+        signal: AbortSignal.timeout(30_000),
+      });
+      const text = await res.text();
+      let json = null;
+      try {
+        json = text === "" ? null : JSON.parse(text);
+      } catch {
+        /* 2xx 但不是 JSON：PUT 上传、GET 附件正文都走这一档。 */
+      }
+      last = res.ok
+        ? { json, ok: true, status: res.status, text }
+        : { detail: text.slice(0, 300), ok: false, status: res.status };
+      return last;
+    } catch (error) {
+      last = { detail: String(error), ok: false, status: -1 };
+      const hasNext = attempt < retries;
+      if (hasNext) {
+        const waitMs = sleepMs[Math.min(attempt, sleepMs.length - 1)] ?? 1000;
+        opt.log?.(
+          `[cnb-request] ${label} 网络失败（${String(error)}）⇒ ${String(waitMs)}ms 后重试（${String(attempt + 2)}/${String(retries + 1)}）`,
+        );
+        await sleep(waitMs);
+        continue;
+      }
     }
-    return res.ok
-      ? { json, ok: true, status: res.status, text }
-      : { detail: text.slice(0, 300), ok: false, status: res.status };
-  } catch (error) {
-    return { detail: String(error), ok: false, status: -1 };
   }
+  return last;
 }
 
 /**

@@ -31,6 +31,14 @@ export function useAssetLibraryViewState(input: {
   /* 删除确认的目标行（ConfirmDialog 文案要名字）。 */
   const removeTargetAsset = c.items.find((item) => item.id === c.removeTarget) ?? null;
 
+  /** 单删确认：成功才把该 id 从选择集剔除（失败保留，）。 */
+  const confirmRemove = async (): Promise<void> => {
+    const removedId = await c.confirmRemove();
+    if (removedId !== null) {
+      selection.remove([removedId]);
+    }
+  };
+
   /** 命名弹窗提交：新建 / 重命名各走逻辑层的对应动作；成功即关弹窗。 */
   const submitFolderName = async (name: string): Promise<boolean> => {
     if (folderNameRequest === null) {
@@ -85,13 +93,14 @@ export function useAssetLibraryViewState(input: {
 
   const confirmBatchDelete = () => {
     /* 在飞期间 no-op（`confirmRemoveMany` 自带单飞闸门）+ `pending` 禁用两钮；
-     * 弹窗等动作 settle 之后才关，不在飞期间重复下发。 */
+     * 弹窗等动作 settle 之后才关，不在飞期间重复下发。只移除成功删掉的 id，
+     * 失败项留在选择集里。 */
     if (c.removingMany) {
       return;
     }
     const ids = [...selection.selectedIds];
-    void c.confirmRemoveMany(ids).then(() => {
-      selection.clear();
+    void c.confirmRemoveMany(ids).then((removed) => {
+      selection.remove(removed);
       setBatchDeleteOpen(false);
     });
   };
@@ -111,14 +120,18 @@ export function useAssetLibraryViewState(input: {
     if (moveTarget === null) {
       return false;
     }
-    const ok =
-      moveTarget.ids.length === 1
-        ? await folders.moveAsset(moveTarget.ids[0] ?? "", path)
-        : await folders.moveAssets(moveTarget.ids, path);
-    if (ok) {
-      selection.clear();
+    if (moveTarget.ids.length === 1) {
+      const id = moveTarget.ids[0] ?? "";
+      const ok = await folders.moveAsset(id, path);
+      if (ok) {
+        selection.remove([id]);
+      }
+      return ok;
     }
-    return ok;
+    const result = await folders.moveAssets(moveTarget.ids, path);
+    /* 只移除成功移动的 id，失败项留在选择集里。 */
+    selection.remove(result.moved);
+    return result.failed === 0;
   };
 
   return {
@@ -137,6 +150,7 @@ export function useAssetLibraryViewState(input: {
     },
     confirmBatchDelete,
     confirmFolderDelete,
+    confirmRemove,
     folderNameRequest,
     folderToDelete,
     handleBatchMove,

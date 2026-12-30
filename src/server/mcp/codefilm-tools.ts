@@ -64,6 +64,10 @@ const userIdArg = z
   .optional()
   .describe("可选：归属用户 id（缺省落本机最早创建的用户）");
 
+/** 给 MCP 暴露真实合同形状（tools/list 可见），同时允许任意对象穿过 SDK 校验，
+ * 以便 handler 返回带字段路径的结构化 issues（而不是 SDK 通用报错）。 */
+const contractInput = z.union([codeFilmContractSchema, z.record(z.string(), z.unknown())]);
+
 async function callExecutor(
   executor: CodeFilmExecutor | undefined,
   run: (executor: CodeFilmExecutor) => Promise<unknown>,
@@ -112,7 +116,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
       description:
         "对制片合同跑静态 QA：时间轴连续性、实体引用可解析、动作节拍顺序、镜头/帧数上限。返回逐条字段路径，不抛错；不通过统一回 { ok:false, error, issues }。",
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: { contract: z.unknown().describe("制片合同 JSON") },
+      inputSchema: { contract: contractInput.describe("制片合同 JSON") },
     },
     (args) => {
       const parsed = codeFilmContractSchema.safeParse(args.contract);
@@ -135,8 +139,13 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
         "把制片合同翻译成工坊镜头表与逐镜生成入参（不落库、不入队），供入队前核对分镜与动作编排。合同不合法或未过 QA 时统一回 { ok:false, error, issues }。",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
-        contract: z.unknown().describe("制片合同 JSON"),
-        fps: z.number().int().positive().optional(),
+        contract: contractInput.describe("制片合同 JSON"),
+        fps: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("预览帧率（正整数 fps，缺省沿用合同默认）"),
       },
     },
     (args) => {
@@ -159,7 +168,7 @@ export function registerCodeFilmTools(server: McpServer, executor?: CodeFilmExec
         "保存（或更新 / 复用）制片合同并逐镜入队渲染，立即返回影片 id（filmId）与各镜句柄（renderId / status）；随后用 codefilm_get_status 查进度、codefilm_cancel 取消、codefilm_get_film 取成片路径与各镜采用版本。传 contract 新建 / 更新并渲染；只传 filmId 则复跑已有成片（会覆盖 / 重新生成其逐镜产物与成片结果，旧产物不再被采用，不可恢复；不删除项目）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
-        contract: z.unknown().optional().describe("制片合同 JSON（新建或更新影片时给）"),
+        contract: contractInput.optional().describe("制片合同 JSON（新建或更新影片时给）"),
         filmId: z.string().min(1).optional().describe("已有成片 id（复跑 / 重渲已有影片时给）"),
         title: z.string().min(1).optional().describe("作品标题（缺省取合同 meta.title）"),
         projectId: z.string().optional().describe("可选：关联的统一项目 id（proj_*）"),

@@ -184,7 +184,7 @@ for (const file of files) {
   const literals = /\.tsx?$/.test(file)
     ? stringLiterals(read(file))
     : [...read(file).matchAll(LITERAL_IN_NON_JS)].map((m) => ({
-        content: m.groups?.content ?? "",
+        content: m.groups?.["content"] ?? "",
       }));
   for (const match of literals) {
     for (const token of match.content.split(/\s+/)) {

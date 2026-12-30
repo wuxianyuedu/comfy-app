@@ -81,7 +81,7 @@ export function contractTestRows(
     if (entry.id === "size") {
       return {
         control: "size",
-        disabled: !entry.types.some((t) => relay.has(t)),
+        disabled: entry.types.length > 0 && !entry.types.some((t) => relay.has(t)),
         id: entry.id,
         label,
         required: entry.required,

@@ -34,17 +34,20 @@ function saveStatusOf(controller: ModeContractEditorController): { text: string;
 export const ContractIdentityCard = ({
   controller,
   draft,
+  onRetryUsage,
   usage,
   usageError = null,
 }: {
   controller: ModeContractEditorController;
   draft: ModeContract;
+  onRetryUsage?: (() => void) | undefined;
   usage: ModeUsage | undefined;
   usageError?: string | null;
 }) => {
   const displayLabel = contractModeLabel(draft.mode, controller.stored);
   const customized = isModeContractCustomized(draft.mode, controller.stored, controller.configured);
   const saveStatus = saveStatusOf(controller);
+  const otherFailed = controller.failedModes.filter((code) => code !== draft.mode);
 
   return (
     <section className="border-border bg-surface rounded-xl border p-5 shadow-sm">
@@ -72,6 +75,11 @@ export const ContractIdentityCard = ({
               ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
               : "使用量读取失败"}
           </span>
+          {usageError !== null && onRetryUsage && (
+            <Button aria-label="重试读取使用量" onClick={onRetryUsage} size="xs" variant="outline">
+              重试读取
+            </Button>
+          )}
         </div>
       </div>
 
@@ -100,6 +108,28 @@ export const ContractIdentityCard = ({
           >
             重试保存
           </Button>
+        )}
+        {otherFailed.length > 0 && (
+          <span className="text-warning-strong flex flex-wrap items-center gap-1" role="status">
+            另有 {otherFailed.length} 个模式保存失败：
+            {otherFailed.map((code) => {
+              const label = contractModeLabel(code, controller.stored);
+              return (
+                <Button
+                  aria-label={`转到保存失败的模式 ${label}`}
+                  className="text-warning-strong text-2xs h-auto px-1 py-0 underline"
+                  key={code}
+                  onClick={() => {
+                    controller.selectMode(code);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  {label}
+                </Button>
+              );
+            })}
+          </span>
         )}
       </div>
     </section>

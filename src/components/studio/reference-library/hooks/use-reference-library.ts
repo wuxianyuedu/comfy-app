@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
+import { randomSeed } from "~/lib/comfyui/random-seed";
 import { errorText } from "~/lib/error-message";
 import { ceilDiv } from "~/lib/page-window";
 import { artifactUrl, ARTIFACT_ROOT_DIR } from "~/lib/media/output-layout";
@@ -234,7 +235,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     const { positive, negative } = referencePromptOf(recipe);
     const prompt = `${positive}；画面：日式剑道动画风格，16:9 横版电影感`;
     const fullNegative = `low quality, blurry, deformed, watermark, text, distorted, extra limbs, bad anatomy, ${negative}`;
-    const seed = Math.floor(Math.random() * 9_000_000_000_000_000);
+    const seed = randomSeed();
     setResultPath(null);
     const res = await generateMutation.mutateAsync({
       workflow: "nm5ni3vap18nn4kmq4rc2chc",

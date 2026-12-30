@@ -6,10 +6,16 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { logger } from "~/server/lib/logger";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
-import { mcpInternalErrorBody } from "~/server/mcp/mcp-json-rpc-error";
+import { mcpInternalErrorBody, mcpInvalidRequestErrorBody } from "~/server/mcp/mcp-json-rpc-error";
 import { buildWorkshopMcpServer } from "~/server/mcp/workshop-mcp";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { createAppCodeFilmExecutor } from "~/server/api/codefilm-mcp-executor";
+import {
+  AGENT_HEADER,
+  formatBridgeActorMessage,
+  parseAgentName,
+  runWithBridgeActor,
+} from "~/server/workshop/bridge-actor";
 
 /**
  * stateless 的 MCP POST 端点：每个请求新建一对 server/transport，没有会话存储、
@@ -20,6 +26,14 @@ export async function POST(request: Request): Promise<Response> {
   if (denied) {
     return denied;
   }
+  /* 同机多 AI 协同：请求头 `x-comfy-agent` 声明调用方身份；含控制字符直接拒收。 */
+  const parsedAgent = parseAgentName(request.headers.get(AGENT_HEADER));
+  if (!parsedAgent.ok) {
+    return Response.json(mcpInvalidRequestErrorBody(`${AGENT_HEADER} 头含非法控制字符，拒绝请求`), {
+      status: 400,
+    });
+  }
+  const actor = parsedAgent.agent;
   /* 限流收口（写端点限流覆盖硬闸的要求）：每个 POST 都新建一对 server/transport
    * 并 connect，拉起一整套工坊工具注册面，属于「会拉进程面」的贵端点。默认预算
    * （10s / 20 次）对单用户创作节奏足够宽，只拦连发滥用；GET/DELETE 是 405 桩，
@@ -37,11 +51,15 @@ export async function POST(request: Request): Promise<Response> {
       codefilm: createAppCodeFilmExecutor(),
     });
     await server.connect(transport);
-    return await transport.handleRequest(request);
+    /* 归一化后的身份带进本次请求的工具调用与桥写审计（工具失败回包也会带上前缀）。 */
+    return await runWithBridgeActor(actor, () => transport.handleRequest(request));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    logger.error(`[mcp] POST failed | ${reason}`);
-    return Response.json(mcpInternalErrorBody("MCP request failed"), { status: 500 });
+    logger.error(`[mcp] POST failed | ${formatBridgeActorMessage(actor, "internal")} | ${reason}`);
+    return Response.json(
+      mcpInternalErrorBody(formatBridgeActorMessage(actor, "MCP request failed")),
+      { status: 500 },
+    );
   }
 }
 

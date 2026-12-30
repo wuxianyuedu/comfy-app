@@ -26,6 +26,7 @@ const jsonColumns = new Set<string>([
   "rawCli",
   "paramMap",
   "workflowIO",
+  "noteTranslations",
   "rawJson",
   "positions",
   "defaultParams",
@@ -154,7 +155,7 @@ CREATE TABLE IF NOT EXISTS taskLog (
 CREATE TABLE IF NOT EXISTS workflowTemplate (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, taskType TEXT NOT NULL DEFAULT 'TXT2IMG',
   modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, promptDialect TEXT, origin TEXT NOT NULL DEFAULT 'cloud', enabled INTEGER NOT NULL DEFAULT 1,
-  paramMap TEXT, workflowIO TEXT, rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
+  paramMap TEXT, workflowIO TEXT, noteTranslations TEXT, rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, createdAt TEXT NOT NULL
@@ -163,8 +164,7 @@ CREATE TABLE IF NOT EXISTS workflowTemplateVersion (
   id TEXT PRIMARY KEY, workflowTemplateId TEXT NOT NULL, userId TEXT NOT NULL, reason TEXT NOT NULL,
   rawJson TEXT, paramMap TEXT, workflowIO TEXT, positions TEXT, sourceChecksum TEXT, sourceMtime INTEGER,
   taskType TEXT NOT NULL DEFAULT 'TXT2IMG', createdAt TEXT NOT NULL,
-  FOREIGN KEY (workflowTemplateId) REFERENCES workflowTemplate(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
+  FOREIGN KEY (workflowTemplateId) REFERENCES workflowTemplate(id) ON DELETE CASCADE, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag_workflowTemplate (
   workflowModelTag TEXT NOT NULL, workflowTemplate TEXT NOT NULL

@@ -111,9 +111,9 @@ export type FilmStudioController = {
  * 轮询器写成局部函数而非 `useCallback` 自引用——自引用会让 React Compiler
  * 无法校验 memo 化（rh/preserve-manual-memoization），局部函数语义等价。
  */
-export function useFilmStudio(): FilmStudioController {
+export function useFilmStudio(projectId?: string | null): FilmStudioController {
   const options = useFilmStudioOptions();
-  const project = useFilmStudioProjectShots();
+  const project = useFilmStudioProjectShots(projectId);
   const actions = useFilmStudioActions({
     activeProjectId: project.activeProjectId,
     bgmFadeIn: options.bgmFadeIn,

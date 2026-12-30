@@ -237,5 +237,3 @@ overrides:
   # major 的全局 override 会把 6.x 消费方一并顶到 7 上。
   "cross-spawn@7": "7.1.1"
 
-patchedDependencies:
-  typedoc@0.28.20: patches/typedoc@0.28.20.patch

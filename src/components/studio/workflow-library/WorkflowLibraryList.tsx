@@ -13,6 +13,7 @@ import { WorkflowListBody } from "./WorkflowListBody";
 import { WorkflowListHeader } from "./WorkflowListHeader";
 import { buildFlatRows, WorkflowListToolbar } from "./WorkflowLibraryListParts";
 import { useWorkflowListUiState } from "./workflow-library-list-state";
+import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { buildWorkflowTree } from "./workflow-tree";
 import type { WorkflowTreeViewId } from "./workflow-library-views";
@@ -23,9 +24,11 @@ type WorkflowLibraryListProps = {
   batchTags?: ReadonlyArray<string>;
   dragActive?: boolean;
   fileErr?: string | null;
+  hasActiveFilters?: boolean | undefined;
   loadError?: string | null;
   loading?: boolean;
   localRootsHint?: string | null;
+  onClearFilters?: (() => void) | undefined;
   onDragEnter?: DragEventHandler<HTMLDivElement>;
   onDragLeave?: DragEventHandler<HTMLDivElement>;
   onDragOver?: DragEventHandler<HTMLDivElement>;
@@ -53,6 +56,14 @@ type WorkflowLibraryListProps = {
  * 测试模型页同款交互），选中项高亮，右侧详情联动。三态必须可区分（规范 10.5）：
  * 加载中 → 骨架；拉取超时 → 提示「仍在加载」；确实没有 → 引导导入或配置目录。
  */
+
+const recentWorkflowRows = (recents: Array<string>, workflows: Array<WorkflowRow>) => {
+  const byId = new Map(workflows.map((row) => [row.id, row]));
+  return recents
+    .map((id) => byId.get(id))
+    .filter((row): row is WorkflowRow => !!row)
+    .slice(0, 20);
+};
 export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
   const {
     workflows,
@@ -63,7 +74,9 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
     onToggleSelectionMode,
     selectedId,
     search,
+    hasActiveFilters = false,
     onSearchChange,
+    onClearFilters,
     onSelect,
     onLoadPending,
     loading = false,
@@ -99,8 +112,7 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
     view,
     viewMode,
   } = useWorkflowListUiState();
-  /* 「全部」视图里置顶项单独成组（见 WorkflowRowSection），树只排未置顶的，
-   * 免得同一行在置顶组和分组里各出现一遍（#6471）。其余视图渲染平铺列表，树不参与。 */
+  const { contracts: modeContracts } = useModeContracts();
   const isFlatView = view !== "all";
   const treeWorkflows = useMemo(
     () => (view === "all" ? workflows.filter((row) => !pinned[row.id]) : workflows),
@@ -112,13 +124,7 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
     [favorites, workflows],
   );
   const pinnedRows = useMemo(() => workflows.filter((row) => pinned[row.id]), [pinned, workflows]);
-  const recentRows = useMemo(() => {
-    const byId = new Map(workflows.map((row) => [row.id, row]));
-    const found = recents.map((id) => byId.get(id)).filter((row): row is WorkflowRow => !!row);
-    return found.slice(0, 20);
-  }, [recents, workflows]);
-  /* 视图页签计数：全部 = 工作流总数；最近使用 / 收藏 = 各自平铺列表的行数；
-   * 未载入（#6551）= 磁盘扫到但未载入的占位行数。 */
+  const recentRows = useMemo(() => recentWorkflowRows(recents, workflows), [recents, workflows]);
   const viewCounts = useMemo<Record<WorkflowTreeViewId, number>>(
     () => ({
       all: workflows.length,
@@ -133,7 +139,11 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
   const toggleBranch = (key: string) => {
     setExpanded((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }));
   };
-  const batchIds = workflows.map((row) => row.id);
+  const batchIds = useMemo(() => workflows.map((row) => row.id), [workflows]);
+  const storageUsage = useMemo(
+    () => storageUsageByLocation(workflows, pendingRows.length),
+    [workflows, pendingRows.length],
+  );
 
   return (
     <div
@@ -152,7 +162,7 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
         onToggleSelectionMode={onToggleSelectionMode}
         search={search}
         selectionMode={selectionMode}
-        usage={storageUsageByLocation(workflows, pendingRows.length)}
+        usage={storageUsage}
       />
       {dragActive && (
         <p
@@ -207,12 +217,15 @@ export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
           favoriteRows={favoriteRows}
           favorites={favorites}
           flatRows={flatRows}
+          hasActiveFilters={hasActiveFilters}
           isFlatView={isFlatView}
           layout={layout}
           loadError={loadError}
           loading={loading}
           localRootsHint={localRootsHint}
           markRecent={markRecent}
+          modeContracts={modeContracts}
+          onClearFilters={onClearFilters}
           onImport={onImport}
           onLoadPending={onLoadPending}
           onRefresh={onRefresh}

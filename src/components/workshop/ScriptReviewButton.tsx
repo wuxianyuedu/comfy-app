@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { rubricFor } from "~/lib/production/review-rubrics";
 import type { HumanVerdict } from "~/lib/production/review-types";
 import { setScriptHumanVerdict } from "~/lib/production/run-client";
@@ -23,7 +24,9 @@ export type ScriptReviewButtonProps = {
 };
 
 export const ScriptReviewButton = ({ onScriptRevised }: ScriptReviewButtonProps) => {
-  const [projectId] = useState<string>(() => getActiveId() ?? "");
+  const scopedProjectId = useScopedProjectId();
+  const [fallbackProjectId] = useState<string>(() => getActiveId() ?? "");
+  const projectId = scopedProjectId ?? fallbackProjectId;
   const review = useScriptReview(projectId, onScriptRevised);
   const toast = useToast();
   /** 本次会话内提交过的剧本人工裁决（落库返回值回显）。 */

@@ -1,7 +1,8 @@
 "use client";
 
 // 工作流库左栏的**呈现件**（#6471 从 WorkflowLibraryList 拆出，过 `max-lines` 硬口径）：
-// 视图切换工具栏、网格视图、树的分支行、树的键盘导航。入口组件只负责把它们拼起来。
+// 视图切换工具栏、树的分支行、树的键盘导航。网格视图住 `WorkflowGridView`，
+// 入口组件只负责把它们拼起来。
 
 import type { KeyboardEvent } from "react";
 import { useEffect } from "react";
@@ -13,11 +14,10 @@ import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Spinner } from "~/components/ui/spinner";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
 import { isKeyIn } from "~/lib/keyboard";
 import { cn } from "~/lib/utils";
-import { deriveFormatFlags, sourceOf, type WorkflowRow } from "./workflow-library-config";
+import type { WorkflowRow } from "./workflow-library-config";
 import {
   leafCount,
   WORKFLOW_TREE_LAYOUTS,
@@ -171,57 +171,6 @@ export const WorkflowListToolbar = ({
   );
 };
 
-export const WorkflowGridView = ({
-  onSelect,
-  markRecent,
-  selectedId,
-  workflows,
-}: {
-  markRecent: (id: string) => void;
-  onSelect: (id: string) => void;
-  selectedId?: string | null | undefined;
-  selectionMode?: boolean;
-  workflows: Array<WorkflowRow>;
-}) => {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {workflows.map((workflow) => {
-        const { usable } = deriveFormatFlags(workflow);
-        return (
-          <Button
-            className={cn(
-              "border-border bg-subtle hover:bg-subtle-hover flex h-auto flex-col items-stretch gap-1.5 rounded-lg border p-2 text-left font-normal",
-              selectedId === workflow.id && "border-selection-edge bg-selection-tone",
-            )}
-            key={workflow.id}
-            onClick={() => {
-              markRecent(workflow.id);
-              onSelect(workflow.id);
-            }}
-            type="button"
-            variant="ghost"
-          >
-            <div className="bg-panel-deep text-ink-faint text-2xs flex h-20 items-center justify-center rounded-md">
-              {workflow.taskType}
-            </div>
-            <div className="flex min-w-0 items-center gap-1">
-              <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
-                {workflow.name}
-              </TruncatedText>
-            </div>
-            <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
-              <span>{sourceOf(workflow)}</span>
-              <span>·</span>
-              <span>{workflow.taskType}</span>
-              {!usable && <span className="text-destructive">· 无可执行内容</span>}
-            </div>
-          </Button>
-        );
-      })}
-    </div>
-  );
-};
-
 export const WorkflowTreeBranchRow = ({
   depth,
   expanded,
@@ -233,22 +182,22 @@ export const WorkflowTreeBranchRow = ({
   expanded: boolean;
   node: WorkflowTreeNode;
   onToggle: () => void;
-  /** 吸顶浮层里的只读副本：不参与键盘树顺序，仅承接鼠标折叠。 */
+  /** 吸顶浮层里的副本：不参与键盘树顺序（仍保留可读语义供读屏与点击折叠）。 */
   pinned?: boolean;
 }) => {
   /* 分组行是悬在内容卡片上方的分区标题，不是卡片本身：ghost 变体自带的
    * `aria-expanded:bg-muted` 会把展开态染成与叶子相同的 `bg-subtle`，
    * 因此显式覆盖回侧栏底 `bg-panel-deep`。两级计数保持同形、右内距同用
    * `px-2`；二级左缩进用 padding 表达（按钮 `w-full`，`ml-*` 会撑出横向滚动条）。
-   * 虚拟列表里的原始行保留 sticky 类只是历史形态；真正吸顶由外层独立浮层承担。 */
+   * 虚拟列表内的原始行不再自带 CSS sticky：吸顶只由外层独立浮层一套机制承担，
+   * 否则 TanStack Virtual 的绝对定位 + transform 行里 sticky 会与浮层重叠成双标题。 */
   const isTop = depth === 0;
   return (
     <Button
       aria-expanded={expanded}
-      aria-hidden={pinned ? true : undefined}
       aria-level={depth + 1}
       className={cn(
-        pinned ? "h-8" : cn(stickyTreeHeaderClass(depth, "bg-panel-deep"), "h-auto"),
+        pinned ? "h-8" : "h-auto",
         "aria-expanded:bg-panel-deep flex w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
         isTop
           ? "border-border-subtle text-ink-bright aria-expanded:text-ink-bright border text-xs font-semibold"
@@ -300,8 +249,11 @@ export const WorkflowTreePinnedHeaders = ({
     return null;
   }
   return (
-    <div className="z-base sticky top-0 h-0 w-full" data-slot="tree-pinned-headers">
-      <div className="bg-panel-deep border-border-subtle flex flex-col gap-0.5 rounded-md border shadow-sm">
+    <div className="z-canvas-max sticky top-0 h-0 w-full" data-slot="tree-pinned-headers">
+      <div
+        className="bg-panel-deep border-border-subtle flex w-full flex-col gap-0.5 rounded-md border shadow-sm"
+        data-slot="tree-pinned-panel"
+      >
         {rows.map((row) => (
           <WorkflowTreeBranchRow
             depth={row.depth}

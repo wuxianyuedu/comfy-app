@@ -139,10 +139,9 @@ export const REMOTE_REF_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * 暂存改动是否命中依赖面（`--staged` 的触发面）。
  *
- * 与 `check-docs-api.cjs --staged` 的 `INPUT_RES` **刻意不共用**：那份问的是
- * 「typedoc 产物的输入面变没变」（含 `src/lib|server|trpc/**`），本函数问的是
- * 「依赖声明变没变」——两者恰好都含 `package.json`，但集合与语义都不同，合并会
- * 让任意一侧的收窄静默改变另一侧的行为（§12.12 的反面：不是字面相同就该合并）。
+ * 与其它 `--staged` 判据的输入面（如 `check-format.cjs` 的改动面）**刻意不共用**：
+ * 本函数问的是「依赖声明与安装规则变没变」，与「源码改动面」集合与语义都不同，
+ * 合并会让任一侧的收窄静默改变另一侧的行为（§12.12 的反面：不是字面相同就该合并）。
  * @param {string[]} files 相对仓库根、正斜杠
  * @returns {string[]} 命中的文件（空数组 = 不触发）
  */
@@ -166,7 +165,7 @@ function stagedFiles(root) {
 export const DEFAULT_REMOTE_REV = "origin/master";
 
 /**
- * 要比对的那条远端引用 —— **不假定远端叫 `origin`**（审查台账 R12-01）。
+ * 要比对的那条远端引用 —— **不假定远端叫 `origin`**（远端名是每台克隆机自己的事实）。
  *
  * 本仓的远端实测叫 `cnb`，而此前这一格写死 `origin/master`：在本检出上恒「没有可用的远端
  * 引用」⇒ AGENTS 硬规则 25 的执行者在这份检出里**恒不判**（它降级得很诚实，报 `[未校验]`
@@ -262,7 +261,7 @@ export function remoteRefTimestamp(root, rev = DEFAULT_REMOTE_REV) {
    * branch=`master`；`origin/release/1.2` → remote=`origin`、branch=`release/1.2`
    * （reflog 的落点就是 `logs/refs/remotes/<remote>/<branch>`，分支名带斜杠时是目录嵌套）。
    * 旧实现按「去掉 `origin/` 前缀」算 branch，于是 `cnb/master` 会被拼成
-   * `logs/refs/remotes/origin/cnb/master` —— 永远取不到，正是 R12-01 那一格。 */
+   * `logs/refs/remotes/origin/cnb/master` —— 永远取不到。 */
   const at = rev.lastIndexOf("/");
   const remote = at > 0 ? rev.slice(0, at) : "origin";
   const branch = at > 0 ? rev.slice(at + 1) : rev;
@@ -299,7 +298,7 @@ export function readAtRev(rev, rel, cwd) {
  *
  * 一个结论只写一份（硬规则 24）：`forkPoint()` 用它决定「② 没有可比的对象」，
  * `runFreshnessCheck()` 用同一句决定「这是**判过了、没有待同步对象**，不是没看」。
- * 台账 R12-01 的验收点名的正是后一种形态 —— 此前 `forkPoint()` 里已经有这条判断，
+ * 这里要的正是后一种形态 —— 此前 `forkPoint()` 里已经有这条判断，
  * 只是它把结论压进了 `null`，调用方分不出来，于是第二次写同一条 git 命令。
  *
  * @param {string} root
@@ -536,7 +535,7 @@ function renderInstallDrift(drift) {
  * @returns {{ code: number, remoteChecked: boolean, remoteAgeMs: number | null, remoteDrifts: Drift[], installDrift: InstallDrift | null, lines: string[], remoteRev?: string, remoteAlreadyContained?: boolean, envBroken?: boolean }}
  */
 export function runFreshnessCheck(root, opts = {}) {
-  /* 不写死 `origin/master`（R12-01）：远端名是每台克隆机的属性，按引用现算。
+  /* 不写死 `origin/master`：远端名是每台克隆机的属性，按引用现算。
    * 显式传 `rev` 的调用方（钩子 / 用例）优先。 */
   const resolvedRev = resolveRemoteMasterRev(root);
   const rev = opts.rev ?? resolvedRev ?? DEFAULT_REMOTE_REV;
@@ -569,7 +568,7 @@ export function runFreshnessCheck(root, opts = {}) {
     remoteChecked = remoteAgeMs !== null;
     const base = forkPoint(root, rev);
     /* `forkPoint()` 回 `null` 混着两种状态：真的算不出分叉点，与「这条远端引用已经在
-     * 本地历史里」。后者是**判过了、没有待同步对象**，不是没看 —— 台账 R12-01 的验收
+     * 本地历史里」。后者是**判过了、没有待同步对象**，不是没看 ——
      * 点名的就是这个形态（远端不领先时不许回落成「未校验」，否则「没看」与「看了且没有」
      * 在输出上同形，而那正是本判据存在的理由）。 */
     /* 到这里 `merging` 恒假（外层 if 的第三个条件已把它挡掉）—— 写 `!merging &&` 纯属

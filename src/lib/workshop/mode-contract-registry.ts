@@ -121,14 +121,14 @@ export function parseOverrideFile(raw: unknown): ModeContractOverride {
   if (!isRecord(raw)) {
     return { contracts: [], removedModes: [] };
   }
-  const removedModes = Array.isArray(raw.removedModes)
+  const removedModes = Array.isArray(raw["removedModes"])
     ? [
         ...new Set(
-          raw.removedModes.map((mode) => upperToken(mode)).filter((mode) => isModeCode(mode)),
+          raw["removedModes"].map((mode) => upperToken(mode)).filter((mode) => isModeCode(mode)),
         ),
       ]
     : [];
-  return { contracts: parseModeContracts(raw.contracts), removedModes };
+  return { contracts: parseModeContracts(raw["contracts"]), removedModes };
 }
 
 /** 本机覆盖文件的落盘文本：无删除时保持老数组形状；有删除时才写对象形状。 */

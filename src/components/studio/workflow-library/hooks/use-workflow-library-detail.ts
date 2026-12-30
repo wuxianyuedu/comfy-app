@@ -9,6 +9,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { SourceModalData } from "~/components/studio/panels/SourceModal";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { WorkflowNote } from "~/components/studio/workflow/workflow-types";
+import {
+  parseWorkflowNoteTranslations,
+  type WorkflowNoteTranslations,
+} from "~/lib/workflow/workflow-note-translations";
 import { useTRPC } from "~/trpc/react";
 import {
   buildSourceData,
@@ -108,6 +112,8 @@ export type WorkflowLibraryDetailController = {
   /** 工作流内 note 节点的说明清单（随 detailFull 富化到达，零新增请求）。
    *  「说明」页签用它逐条渲染原文并翻译；详情未排空时为空数组。 */
   notes: ReadonlyArray<WorkflowNote>;
+  /** 说明页签译文（按原文 hash）；随 detailFull 到达，空值兜底空对象。 */
+  noteTranslations: WorkflowNoteTranslations;
   /** 模板 paramMap（`source.mode:<模式>` 的对外参数落点），画布节点页签据此
    *  标出每个对外参数与它落到的那一行。 */
   paramMap: Record<string, unknown>;
@@ -192,7 +198,7 @@ function buildDevTimeout(
   if (process.env.NODE_ENV !== "development") {
     return undefined;
   }
-  const raw = paramMap.timeoutMs;
+  const raw = paramMap["timeoutMs"];
   const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
   return {
     currentMs,
@@ -473,6 +479,7 @@ export function useWorkflowLibraryDetail(
     imageInputPorts,
     /* note 说明已从 detailFull 富化好，直接透出（空值兜底空数组）。 */
     notes: enrichedQuery.data?.notes ?? [],
+    noteTranslations: parseWorkflowNoteTranslations(enrichedQuery.data?.noteTranslations),
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,

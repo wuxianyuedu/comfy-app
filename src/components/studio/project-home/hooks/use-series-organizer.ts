@@ -20,6 +20,7 @@ import {
 } from "./use-series-organizer-mutations";
 
 export type { CharacterPatch, SeriesOrganizerController } from "./use-series-organizer-parts";
+export type { SeriesQueryState, SeriesQueryStates } from "./use-series-organizer-queries";
 
 export function useSeriesOrganizer(projectId?: string): SeriesOrganizerController {
   const queries = useSeriesOrganizerQueries(projectId);
@@ -44,11 +45,14 @@ export function useSeriesOrganizer(projectId?: string): SeriesOrganizerControlle
     ...(queries.seasons === undefined ? {} : { seasons: queries.seasons }),
     ...(queries.episodes === undefined ? {} : { episodes: queries.episodes }),
     currentEp: queries.currentEp,
+    queryStates: queries.queryStates,
     characters: queries.characters,
     episodeCharacters: queries.episodeCharacters,
     characterEpisodes: queries.characterEpisodes,
     ...(queries.seasonProgress === undefined ? {} : { seasonProgress: queries.seasonProgress }),
     batchGenerating: tree.batchGenerating,
+    createCharacterPending: characters.createCharacterPending,
+    createSeriesPending: tree.createSeriesPending,
     createSeasonPending: tree.createSeasonPending,
     createEpisodePending: tree.createEpisodePending,
     ...(queries.workflows === undefined ? {} : { workflows: queries.workflows }),

@@ -29,7 +29,7 @@ if (versionIdx === -1) {
 
 const KEEP_DEF_KEYS = new Set(["input", "input_order", "python_module", "name"]);
 
-/** @typedef {{at?: number, def?: Record<string, unknown>}} CachedEntry */
+/** @typedef {{at?: number | undefined, def?: Record<string, unknown> | undefined}} CachedEntry */
 /** @typedef {{meta?: {comfyuiVersion?: string|null, generatedAt?: number}, classes?: Record<string, CachedEntry>}} CacheFile */
 
 /** @param {string} file @returns {Promise<CacheFile>} */
@@ -76,17 +76,21 @@ const addStringValues = (list, out) => {
 const comboCandidates = (def) => {
   /** @type {Set<string>} */
   const out = new Set();
-  if (!isRecord(def.input)) {
+  if (!isRecord(def["input"])) {
     return out;
   }
-  for (const group of Object.values(def.input)) {
+  for (const group of Object.values(def["input"])) {
     if (!isRecord(group)) {
       continue;
     }
     for (const spec of Object.values(group)) {
       if (Array.isArray(spec)) {
         const head = spec[0];
-        const list = Array.isArray(head) ? head : isRecord(spec[1]) ? spec[1].options : undefined;
+        const list = Array.isArray(head)
+          ? head
+          : isRecord(spec[1])
+            ? spec[1]["options"]
+            : undefined;
         if (Array.isArray(list)) {
           addStringValues(list, out);
         }

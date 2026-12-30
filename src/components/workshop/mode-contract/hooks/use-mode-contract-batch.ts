@@ -1,13 +1,15 @@
 "use client";
 
-// ── 批量应用 / 还原 / 导入（ISSUE #5749 / #5751）──────────────────────
-// 这三类动作都写「整份注册表」，串行提交以免多份快照互相覆盖。独立成子 hook
-// 让编辑器主 hook 不含这段流程（函数长度硬闸）。
+// ── 批量应用 / 还原 / 导入 ─────────────────────────────────────────────
+// 三类动作都写「整份注册表」，且统一走草稿保存队列的串行链与基线 —— 与自动保存
+// 排队、不各自拿快照互相覆盖；失败抛给调用方（导航 / JSON 面板）做可见提示。
 
 import { useCallback } from "react";
 
 import { upperToken } from "~/lib/upper-token";
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
+
+import type { RegistrySaveOutcome } from "./use-mode-contract-save-queue";
 
 /** 把整表中的某个模式替换为给定草稿（其余保持原顺序）。 */
 function replaceMode(contracts: Array<ModeContract>, next: ModeContract): Array<ModeContract> {
@@ -15,47 +17,78 @@ function replaceMode(contracts: Array<ModeContract>, next: ModeContract): Array<
 }
 
 type RegistryLike = {
-  contracts: Array<ModeContract>;
+  configured: ReadonlyArray<ModeContract>;
   refetch: () => Promise<unknown>;
-  resetToDefault: (mode: string) => Promise<ModeContract | null>;
-  save: (contracts: Array<ModeContract>) => Promise<void>;
 };
 
-export function useModeContractBatch(registry: RegistryLike) {
+type EnqueueRegistryResult = (
+  apply: (base: ReadonlyArray<ModeContract>) => Array<ModeContract>,
+) => Promise<RegistrySaveOutcome>;
+
+export function useModeContractBatch(
+  registry: RegistryLike,
+  enqueueRegistryResult: EnqueueRegistryResult,
+  clearFailedModes: (modes: ReadonlyArray<string>) => void,
+) {
   const applyToModes = useCallback(
     async (modes: ReadonlyArray<string>, draft: ModeContract) => {
-      if (modes.length === 0) {
+      const targets = new Set<string>();
+      for (const mode of modes) {
+        const code = upperToken(mode);
+        if (code !== draft.mode) {
+          targets.add(code);
+        }
+      }
+      if (targets.size === 0) {
         return;
       }
-      let accumulated = registry.contracts;
-      /* 串行链而非循环 await：既保持「后一份以前一份落盘结果为基线」，
-       * 又不踩 no-await-in-loop（每环拿上一环的结果才继续）。 */
-      await modes.reduce<Promise<void>>(
-        (chain, target) =>
-          chain.then(() => {
-            const code = upperToken(target);
-            if (code === draft.mode) {
-              return;
-            }
-            const copied = { ...draft, mode: code };
-            accumulated = replaceMode(accumulated, copied);
-            return registry.save(accumulated);
-          }),
-        Promise.resolve(),
+      const outcome = await enqueueRegistryResult((base) =>
+        base.map((contract) =>
+          targets.has(contract.mode) ? { ...draft, mode: contract.mode } : contract,
+        ),
       );
+      if (!outcome.ok) {
+        throw new Error(outcome.error ?? "批量应用失败，请重试");
+      }
       await registry.refetch();
     },
-    [registry],
+    [enqueueRegistryResult, registry],
   );
 
   const resetModes = useCallback(
     async (modes: ReadonlyArray<string>) => {
-      await modes.reduce<Promise<unknown>>(
-        (chain, target) => chain.then(() => registry.resetToDefault(target)),
-        Promise.resolve<unknown>(undefined),
-      );
+      const targets = new Set(modes.map((mode) => upperToken(mode)));
+      if (targets.size === 0) {
+        return;
+      }
+      const fallbackByMode = new Map<string, ModeContract>();
+      for (const item of registry.configured) {
+        if (targets.has(item.mode)) {
+          fallbackByMode.set(item.mode, item);
+        }
+      }
+      const outcome = await enqueueRegistryResult((base) => {
+        const next: Array<ModeContract> = [];
+        for (const contract of base) {
+          if (!targets.has(contract.mode)) {
+            next.push(contract);
+            continue;
+          }
+          /* 还原默认 = 回落成品配置；用户新增的模式没有默认项，整条移除。 */
+          const fallback = fallbackByMode.get(contract.mode);
+          if (fallback) {
+            next.push(fallback);
+          }
+        }
+        return next;
+      });
+      if (!outcome.ok) {
+        throw new Error(outcome.error ?? "批量还原失败，请重试");
+      }
+      clearFailedModes([...targets]);
+      await registry.refetch();
     },
-    [registry],
+    [clearFailedModes, enqueueRegistryResult, registry],
   );
 
   const importContracts = useCallback(
@@ -67,19 +100,25 @@ export function useModeContractBatch(registry: RegistryLike) {
       if (contracts.length === 0) {
         return;
       }
-      let accumulated = registry.contracts;
-      for (const contract of contracts) {
-        accumulated = [...accumulated.filter((c) => c.mode !== contract.mode), contract];
+      const outcome = await enqueueRegistryResult((base) => {
+        let next: Array<ModeContract> = [...base];
+        for (const contract of contracts) {
+          next = replaceMode(next, contract);
+        }
+        return next;
+      });
+      if (!outcome.ok) {
+        throw new Error(outcome.error ?? "导入失败，请重试");
       }
-      await registry.save(accumulated);
       if (mode) {
         const imported = contracts.find((c) => c.mode === mode);
         if (imported) {
           onImported(imported);
         }
       }
+      await registry.refetch();
     },
-    [registry],
+    [enqueueRegistryResult, registry],
   );
 
   return { applyToModes, importContracts, resetModes };

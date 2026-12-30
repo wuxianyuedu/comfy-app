@@ -4,6 +4,7 @@
 // 注意：所有日志必须走 stderr，stdout 仅用于 MCP 协议帧。
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { LOOPBACK_HOST } from "~/lib/endpoints";
+import { currentBridgeActor } from "~/server/workshop/bridge-actor";
 import { workshopDataRoot } from "~/server/workshop/data-root";
 import { resolveAppPort, resolveRepoRoot } from "../scripts/app-port.mjs";
 /* 日志目的地钉到 fd 2，必须在加载 workshop-mcp（及其整条 logger 链）之前完成：
@@ -33,7 +34,7 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(
-    `[workshop-mcp-stdio] 应用根=${APP_ROOT} · 数据根=${workshopDataRoot(APP_ROOT)} · cwd 已校准=${CWD_CORRECTED}`,
+    `[workshop-mcp-stdio] 应用根=${APP_ROOT} · 数据根=${workshopDataRoot(APP_ROOT)} · cwd 已校准=${CWD_CORRECTED} · 身份=${currentBridgeActor() ?? "未声明（可设 COMFYAPP_AGENT_ID）"}`,
   );
   // 进程随 transport 读取 stdin 保持存活；错误走 stderr，不污染协议流。
 }

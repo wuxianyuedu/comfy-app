@@ -36,6 +36,7 @@ export type WorkflowLibraryController = {
   /* 忙碌标志（由 `useItemAction` 给：id + 「这一条忙不忙」的判据） */
   bundleBusy: string | null;
   cancelDelete: () => void;
+  clearFilters: () => void;
   closeConflict: () => void;
   closeImport: () => void;
   closeOnlineCopyConfirm: () => void;
@@ -62,6 +63,7 @@ export type WorkflowLibraryController = {
   handleResync: (id: string, name: string) => Promise<void>;
   /** 切换启用态（相关记录）：禁用后该工作流在所有选用界面消失。 */
   handleToggleEnabled: (id: string, enabled: boolean) => Promise<void>;
+  hasActiveFilters: boolean;
   importState: ReturnType<typeof useWorkflowImport>;
   isBundleBusy: (id: string) => boolean;
   isConvertBusy: (id: string) => boolean;
@@ -69,6 +71,7 @@ export type WorkflowLibraryController = {
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
   isToggleEnabledBusy: (id: string) => boolean;
+  libraryEmpty: boolean;
   /* 动作 */
   load: () => Promise<unknown>;
   /* 错误：列表拉取失败（重新拉取成功即消失） */
@@ -127,6 +130,7 @@ export type WorkflowLibraryController = {
   /* 筛选 / 搜索状态 */
   search: string;
   /* 选择 */
+  selectedHiddenByFilter: boolean;
   selectedId: string | null;
   selectedRow: WorkflowRow | null;
   setEditingId: (id: string | null) => void;

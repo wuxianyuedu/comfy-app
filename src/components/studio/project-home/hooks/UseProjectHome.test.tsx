@@ -23,6 +23,7 @@ function production(over: Partial<ProductionData> = {}): ProductionData {
 const client = vi.hoisted(() => ({
   outcome: vi.fn<(projectId: string) => Promise<ProductionReadOutcome>>(),
 }));
+const agentRun = vi.hoisted(() => ({ projectIds: [] as Array<string | undefined> }));
 
 vi.mock("~/lib/production/production-client", () => ({
   fetchProductionOutcome: (projectId: string) => client.outcome(projectId),
@@ -34,11 +35,15 @@ vi.mock("~/lib/project-canvas/canvas-store", () => ({
 
 /* 主页只读 `run.run.status`；这里喂最小的空闲态，避免把 agent-run 的轮询一起拉起。 */
 vi.mock("~/components/agent-run/use-agent-run", () => ({
-  useAgentRun: () => ({ run: { status: "idle" } }),
+  useAgentRun: (projectId?: string) => {
+    agentRun.projectIds.push(projectId);
+    return { run: { status: "idle" } };
+  },
 }));
 
 beforeEach(() => {
   client.outcome.mockReset();
+  agentRun.projectIds.length = 0;
 });
 
 afterEach(cleanup);
@@ -94,5 +99,18 @@ describe("useProjectHome 的取数结论（#5947）", () => {
 
     await expect.poll(() => result.current.loading).toBe(false);
     expect(result.current.error).toContain("项目状态没读到");
+  });
+});
+
+describe("useProjectHome 的显式 projectId", () => {
+  it("传入 projectId 时按它取数，不再读全局活跃项目", async () => {
+    client.outcome.mockResolvedValue({ ok: true, production: production({ title: "显式项目" }) });
+    const { result } = renderHook(() => useProjectHome("proj-explicit"));
+
+    await expect.poll(() => result.current.loading).toBe(false);
+    expect(result.current.projectId).toBe("proj-explicit");
+    expect(client.outcome).toHaveBeenCalledWith("proj-explicit");
+    expect(client.outcome).not.toHaveBeenCalledWith("proj-1");
+    expect(agentRun.projectIds.at(-1)).toBe("proj-explicit");
   });
 });

@@ -13,6 +13,8 @@ import { StatusDot } from "~/components/ui/status-dot";
 import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { WorkflowListItem } from "./WorkflowListItem";
+import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   emptyViewHint,
   pickWorkflowItem,
@@ -68,6 +70,7 @@ export const WorkflowRowSection = ({
   rows,
   ...handlers
 }: RowHandlers & { label: string; rows: Array<WorkflowRow> }) => {
+  const { contracts: modeContracts } = useModeContracts();
   if (rows.length === 0) {
     return null;
   }
@@ -80,6 +83,7 @@ export const WorkflowRowSection = ({
           favorite={!!handlers.favorites[row.id]}
           key={`${label}:${row.id}`}
           level={1}
+          modeContracts={modeContracts}
           onClick={() => {
             handlers.markRecent(row.id);
             pickWorkflowItem(
@@ -117,6 +121,7 @@ export const WorkflowViewPane = ({
   ...handlers
 }: RowHandlers & {
   clearRecent: () => void;
+  modeContracts?: Array<ModeContract>;
   rows: Array<WorkflowRow>;
   view: WorkflowTreeViewId;
 }) => {

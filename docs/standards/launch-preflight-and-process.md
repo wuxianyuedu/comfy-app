@@ -443,7 +443,7 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
    > 差异定位只是把「为什么不一致」讲清楚，不改变谁触发重装。
    > 两份 lockfile 的正文段必须用 `splitTopSections` 统一处理：仓库 lockfile 头部含一段
    > pnpm 自举（bundled CLI）内容与正文同形，整体拿去比对会被误判成「重复段落」。
-7. **壳时效提醒**：{{shell.app.exe}} 比 tauri.conf.json / src\*.rs / splash-assets 旧时
+7. **壳时效提醒**：app.exe 比 tauri.conf.json / src\*.rs / splash-assets 旧时
    WARN 提醒重编（`cd src-tauri; cargo build --release --features custom-protocol`）。
    窗口配置与启动页是编译期内嵌的，只改源码不重编壳 = 跑旧逻辑（黑屏问题的
    直接来源）。
@@ -711,10 +711,10 @@ Job Object 兜底）时锚点仍会留下，由上面这条探活接住。
 `portOwnershipVerdict`）里，本机平台机制由前者按平台实现（POSIX 读
 `/proc/<pid>/cwd`；Windows 经 `Win32_Process` 的命令行）：
 
-| 层                            | 判据                   | 说明                                                                                                                                                 |
-| ----------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ① 工作目录 / 命令行命中检出根 | `pidBelongsToRoot`     | 「该 PID 的命令行里有没有出现过本检出根路径」                                                                                                        |
-| ② **应用服务自证**            | `portOwnershipVerdict` | 命令行跑的是本仓库的启动脚本（`scripts/{{dev.script}}` / `scripts/start.mjs`）或 `next dev` / `next start` CLI。**只在端口由编排器显式指定时才成立** |
+| 层                            | 判据                   | 说明                                                                                                                                          |
+| ----------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| ① 工作目录 / 命令行命中检出根 | `pidBelongsToRoot`     | 「该 PID 的命令行里有没有出现过本检出根路径」                                                                                                 |
+| ② **应用服务自证**            | `portOwnershipVerdict` | 命令行跑的是本仓库的启动脚本（`scripts/dev.mjs` / `scripts/start.mjs`）或 `next dev` / `next start` CLI。**只在端口由编排器显式指定时才成立** |
 
 **为什么需要第 ② 层**：第 ① 层回答不了「这个进程是不是本仓库的
 应用服务」——`node_modules`、缓存路径、用户传进来的相对路径参数**都会**把检出根
@@ -768,7 +768,7 @@ Job Object 兜底）时锚点仍会留下，由上面这条探活接住。
 
 第二半只能由壳做：`child_process.spawn` 与 `Start-Process` 都传不了这个创建标志，
 而服务是被 **Next server（Node）** 拉起的（Tauri 的命令面只有 webview 够得着，
-服务端叫不到）。因此壳多一个入口：`{{shell.app.exe}} --spawn-detached --cmd <exe> --arg … --out … --err …`
+服务端叫不到）。因此壳多一个入口：`app.exe --spawn-detached --cmd <exe> --arg … --out … --err …`
 —— 带该标志启动时不做 GUI，只当一次中介就退出（`run()` 最前面分叉，见
 `detached_spawn` 模块头）。壳把自身路径经 `COMFYAPP_SHELL_EXE` 发布给下游
 （编排器 → dev server），`process-launch.ts` 的 Windows keepAlive 分支据此优先走它，
@@ -787,10 +787,10 @@ Job Object 兜底）时锚点仍会留下，由上面这条探活接住。
 与边界。除此之外，`src-tauri/src/**` 的生产路径上不应再出现
 `std::process::Command::new` —— 要加第三处，先改本节并写清「为什么插件做不到」。
 
-| 例外                                                                   | 在哪                                                                                                                             | 为什么不能经插件                                                                                                                                                                    | 边界（不许扩）                                                                                                                                                                                           |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **回收补刀**：起 `node` 跑 `scripts/reap-process.mjs`                  | `shell_launch::reap_command`（唯一实现）；调用点 `shell_launch::spawn_reaper`（编排器）与 `lib.rs::reap_process_tree`（sidecar） | 插件管的是**它自己拉起的** `CommandChild`；补刀要收的树（`node → pnpm → next → turbopack worker`，或 sidecar 之下那几层）不在插件句柄里，插件也没有「跑一个脚本并等它结束」这个能力 | 命令构造只许经 `reap_command`；平台判据仍只在 `kill-process-tree.ts` / `reap-process.mjs`，Rust 侧不写 `taskkill` / `kill`。两处调用点的差异只允许是 `extra_args`（编排器那一路多 `--detach`）与日志角色 |
-| **保活拉起**：`{{shell.app.exe}} --spawn-detached` 起 `keepAlive` 服务 | `src-tauri/src/detached_spawn.rs`（壳的 CLI 形态）                                                                               | 目标是**逃出**壳的 Job Object（`CREATE_BREAKAWAY_FROM_JOB`），而插件起的子进程会再挂进 job。机制与两半配合见 §3.4                                                                   | 只在 Windows keepAlive 分支、且 `COMFYAPP_SHELL_EXE` 在场时使用；回收仍按 pid 走 `kill-process-tree`，这里只管「起」                                                                                     |
+| 例外                                                         | 在哪                                                                                                                             | 为什么不能经插件                                                                                                                                                                    | 边界（不许扩）                                                                                                                                                                                           |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **回收补刀**：起 `node` 跑 `scripts/reap-process.mjs`        | `shell_launch::reap_command`（唯一实现）；调用点 `shell_launch::spawn_reaper`（编排器）与 `lib.rs::reap_process_tree`（sidecar） | 插件管的是**它自己拉起的** `CommandChild`；补刀要收的树（`node → pnpm → next → turbopack worker`，或 sidecar 之下那几层）不在插件句柄里，插件也没有「跑一个脚本并等它结束」这个能力 | 命令构造只许经 `reap_command`；平台判据仍只在 `kill-process-tree.ts` / `reap-process.mjs`，Rust 侧不写 `taskkill` / `kill`。两处调用点的差异只允许是 `extra_args`（编排器那一路多 `--detach`）与日志角色 |
+| **保活拉起**：`app.exe --spawn-detached` 起 `keepAlive` 服务 | `src-tauri/src/detached_spawn.rs`（壳的 CLI 形态）                                                                               | 目标是**逃出**壳的 Job Object（`CREATE_BREAKAWAY_FROM_JOB`），而插件起的子进程会再挂进 job。机制与两半配合见 §3.4                                                                   | 只在 Windows keepAlive 分支、且 `COMFYAPP_SHELL_EXE` 在场时使用；回收仍按 pid 走 `kill-process-tree`，这里只管「起」                                                                                     |
 
 判据：`shell_launch.rs` 的 `reap_command_shapes_node_invocation`（命令形状 + 「脚本不在场
 ⇒ 返回 `None`，由调用方按各自出口处理」），以及 §3.4 点名的 `detached_spawn.rs` 4 条单测。

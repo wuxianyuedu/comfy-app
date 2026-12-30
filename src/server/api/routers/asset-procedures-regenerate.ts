@@ -139,9 +139,11 @@ async function loadRegenerateContext(
   ]);
   const mode = resolveRegenerateModeOf({ asset, sourceTask, tpl });
   const workflowFound = tpl !== null;
+  const matchedContract = contracts.find(
+    (contract) => upperToken(contract.mode) === upperToken(mode),
+  );
   return {
-    contractIds: contracts.find((contract) => upperToken(contract.mode) === upperToken(mode))
-      ?.inputs,
+    contractIds: matchedContract?.inputs,
     contracts,
     io: effectiveIoOf(tpl),
     mode,

@@ -175,7 +175,7 @@ export function registerMediaTools(
       if (args.returnImage !== true) {
         return json(generated);
       }
-      const generatedUrl = asRecord(generated)?.url;
+      const generatedUrl = asRecord(generated)?.["url"];
       return resultWithImage(
         generated,
         typeof generatedUrl === "string" ? generatedUrl : undefined,

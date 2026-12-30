@@ -27,6 +27,7 @@ import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { parseWorkflowParamMap } from "~/lib/workflow/workflow-param-map";
+import { parseWorkflowNoteTranslations } from "~/lib/workflow/workflow-note-translations";
 import {
   buildRawInputs,
   buildRawNodeMeta,
@@ -39,11 +40,7 @@ import {
 } from "~/lib/comfyui/workflow-detail-raw";
 import { hasExecutableWorkflow, hasRawContent } from "~/lib/comfyui/execution-shape";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
-import {
-  enrichWorkflowIO,
-  type WorkflowIOEntry,
-  type WorkflowIORawEntry,
-} from "~/lib/comfyui/workflow-detail-io";
+import { enrichWorkflowIO, type WorkflowIOEntry } from "~/lib/comfyui/workflow-detail-io";
 
 /* 算出**生效**的节点位置。
  *
@@ -316,8 +313,7 @@ export async function buildWorkflowDetailJson(input: {
     rawJson: tpl.rawJson,
     workflowIO: tpl.workflowIO,
   });
-  /* SAFETY: 类型断言已复核 */
-  const workflowIORaw = effectiveIO.io as Record<string, WorkflowIORawEntry>;
+  const workflowIORaw = effectiveIO.io;
 
   const nodeTitleById: Record<string, string> = {};
   for (const n of nodes) {
@@ -367,6 +363,7 @@ export async function buildWorkflowDetailJson(input: {
 
   const groups = buildDetailGroups(raw);
   const notes = buildDetailNotes(raw);
+  const noteTranslations = parseWorkflowNoteTranslations(tpl.noteTranslations);
 
   /* 执行载荷恒为 RAW 原件 —— comfy-cli 直接吃它（按节点类定义做权威 UI→API
    * 转换），所以可执行性就是「rawJson 列有没有内容」（判据的唯一出处
@@ -401,6 +398,7 @@ export async function buildWorkflowDetailJson(input: {
     positions,
     groups,
     notes,
+    noteTranslations,
     rawNodes: rawNodeMeta,
     format: "raw",
     hasRaw: detailHasRaw,

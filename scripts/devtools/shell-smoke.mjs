@@ -40,7 +40,7 @@ function main() {
     );
     return 2;
   }
-  const python = process.env.COMFYAPP_SMOKE_PYTHON || "python";
+  const python = process.env["COMFYAPP_SMOKE_PYTHON"] || "python";
   const probe = runGateStep(python, ["--version"], { timeoutMs: 30_000, echo: false });
   if (probe.status !== 0) {
     console.error(

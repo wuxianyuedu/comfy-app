@@ -10,6 +10,7 @@ import { useToast } from "~/components/studio/panels/ToastProvider";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { downloadJson } from "~/lib/browser-io";
 import { errorText } from "~/lib/error-message";
+import { emitAppEvent } from "~/lib/app-events";
 import type { CharacterPatch } from "./use-series-organizer-parts";
 import type { SeriesInvalidators } from "./use-series-organizer-invalidation";
 
@@ -67,8 +68,10 @@ export function useSeriesTreeMutations({
     trpc.series.delete.mutationOptions({
       onSuccess: () => {
         invalidateSeries();
+        invalidateCurrent();
         setSeriesId(null);
         setSeasonId(null);
+        setEpisodeId(null);
       },
       onError: reportFailure("删除系列失败"),
     }),
@@ -90,6 +93,7 @@ export function useSeriesTreeMutations({
         if (seriesId !== null && seriesId !== "") {
           invalidateSeasons(seriesId);
         }
+        invalidateCurrent();
       },
       onError: reportFailure("重命名季失败"),
     }),
@@ -100,7 +104,9 @@ export function useSeriesTreeMutations({
         if (seriesId !== null && seriesId !== "") {
           invalidateSeasons(seriesId);
         }
+        invalidateCurrent();
         setSeasonId(null);
+        setEpisodeId(null);
       },
       onError: reportFailure("删除季失败"),
     }),
@@ -122,6 +128,7 @@ export function useSeriesTreeMutations({
         if (seasonId !== null && seasonId !== "") {
           invalidateEpisodes(seasonId);
         }
+        invalidateCurrent();
       },
       onError: reportFailure("重命名集失败"),
     }),
@@ -132,6 +139,7 @@ export function useSeriesTreeMutations({
         if (seasonId !== null && seasonId !== "") {
           invalidateEpisodes(seasonId);
         }
+        invalidateCurrent();
         setEpisodeId(null);
       },
       onError: reportFailure("删除集失败"),
@@ -154,40 +162,41 @@ export function useSeriesTreeMutations({
 
   return {
     batchGenerating: batchGenerateMut.isPending,
+    createSeriesPending: createSeries.isPending,
     createSeasonPending: createSeason.isPending,
     createEpisodePending: createEpisode.isPending,
-    createSeries: (title: string) => {
-      createSeries.mutate({ title });
+    createSeries: async (title: string): Promise<void> => {
+      await createSeries.mutateAsync({ title });
     },
-    renameSeries: (id: string, title: string) => {
-      updateSeries.mutate({ id, title });
+    renameSeries: async (id: string, title: string): Promise<void> => {
+      await updateSeries.mutateAsync({ id, title });
     },
-    deleteSeries: (id: string) => {
-      deleteSeries.mutate({ id });
+    deleteSeries: async (id: string): Promise<void> => {
+      await deleteSeries.mutateAsync({ id });
     },
-    createSeason: (sid: string, title: string) => {
-      createSeason.mutate({ seriesId: sid, title });
+    createSeason: async (sid: string, title: string): Promise<void> => {
+      await createSeason.mutateAsync({ seriesId: sid, title });
     },
-    renameSeason: (id: string, title: string) => {
-      updateSeason.mutate({ id, title });
+    renameSeason: async (id: string, title: string): Promise<void> => {
+      await updateSeason.mutateAsync({ id, title });
     },
-    deleteSeason: (id: string) => {
-      deleteSeason.mutate({ id });
+    deleteSeason: async (id: string): Promise<void> => {
+      await deleteSeason.mutateAsync({ id });
     },
-    createEpisode: (sid: string, title: string) => {
-      createEpisode.mutate({ seasonId: sid, title });
+    createEpisode: async (sid: string, title: string): Promise<void> => {
+      await createEpisode.mutateAsync({ seasonId: sid, title });
     },
-    renameEpisode: (id: string, title: string) => {
-      updateEpisode.mutate({ id, title });
+    renameEpisode: async (id: string, title: string): Promise<void> => {
+      await updateEpisode.mutateAsync({ id, title });
     },
-    updateEpisodeMeta: (
+    updateEpisodeMeta: async (
       id: string,
       patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
-    ) => {
-      updateEpisode.mutate({ id, ...patch });
+    ): Promise<void> => {
+      await updateEpisode.mutateAsync({ id, ...patch });
     },
-    deleteEpisode: (id: string) => {
-      deleteEpisode.mutate({ id });
+    deleteEpisode: async (id: string): Promise<void> => {
+      await deleteEpisode.mutateAsync({ id });
     },
     assignCurrentProject: (epid: string) => {
       if (projectId === undefined || projectId === "") {
@@ -238,6 +247,7 @@ export function useSeriesCharacterMutations({
   const toast = useToast();
   const reportFailure = makeReportFailure(toast);
   const {
+    invalidateAllCharacterEpisodes,
     invalidateCharacterEpisodes,
     invalidateCharacters,
     invalidateCurrent,
@@ -257,23 +267,28 @@ export function useSeriesCharacterMutations({
   );
   const updateCharacterMut = useMutation(
     trpc.series.updateCharacter.mutationOptions({
-      onSuccess: () => {
-        if (seriesId !== null && seriesId !== "") {
-          invalidateCharacters(seriesId);
-        }
-      },
-      onError: reportFailure("保存角色失败"),
-    }),
-  );
-  const deleteCharacterMut = useMutation(
-    trpc.series.deleteCharacter.mutationOptions({
-      onSuccess: () => {
+      onSuccess: (_data, vars) => {
         if (seriesId !== null && seriesId !== "") {
           invalidateCharacters(seriesId);
         }
         if (episodeId !== null && episodeId !== "") {
           invalidateEpisodeChars(episodeId);
         }
+        invalidateCharacterEpisodes(vars.id);
+      },
+      onError: reportFailure("保存角色失败"),
+    }),
+  );
+  const deleteCharacterMut = useMutation(
+    trpc.series.deleteCharacter.mutationOptions({
+      onSuccess: (_data, vars) => {
+        if (seriesId !== null && seriesId !== "") {
+          invalidateCharacters(seriesId);
+        }
+        if (episodeId !== null && episodeId !== "") {
+          invalidateEpisodeChars(episodeId);
+        }
+        invalidateCharacterEpisodes(vars.id);
       },
       onError: reportFailure("删除角色失败"),
     }),
@@ -309,26 +324,34 @@ export function useSeriesCharacterMutations({
         if (episodeId !== null && episodeId !== "") {
           invalidateEpisodeChars(episodeId);
         }
+        invalidateAllCharacterEpisodes();
       },
       onError: reportFailure("把项目角色提升进系列库失败"),
     }),
   );
   const injectMut = useMutation(
     trpc.series.injectToProduction.mutationOptions({
-      onSuccess: invalidateCurrent,
+      onSuccess: (_data, vars) => {
+        invalidateCurrent();
+        if (episodeId !== null && episodeId !== "") {
+          invalidateEpisodeChars(episodeId);
+        }
+        emitAppEvent("project:production-changed", { projectId: vars.projectId });
+      },
       onError: reportFailure("把系列角色注入项目失败"),
     }),
   );
 
   return {
-    createCharacter: (sid: string, name: string) => {
-      createCharacterMut.mutate({ seriesId: sid, name });
+    createCharacterPending: createCharacterMut.isPending,
+    createCharacter: async (sid: string, name: string): Promise<void> => {
+      await createCharacterMut.mutateAsync({ seriesId: sid, name });
     },
-    updateCharacter: (id: string, patch: CharacterPatch) => {
-      updateCharacterMut.mutate({ id, ...patch });
+    updateCharacter: async (id: string, patch: CharacterPatch): Promise<void> => {
+      await updateCharacterMut.mutateAsync({ id, ...patch });
     },
-    deleteCharacter: (id: string) => {
-      deleteCharacterMut.mutate({ id });
+    deleteCharacter: async (id: string): Promise<void> => {
+      await deleteCharacterMut.mutateAsync({ id });
     },
     linkCharacter: (epid: string, cid: string) => {
       linkCharacterMut.mutate({ episodeId: epid, characterId: cid });
@@ -336,11 +359,11 @@ export function useSeriesCharacterMutations({
     unlinkCharacter: (epid: string, cid: string) => {
       unlinkCharacterMut.mutate({ episodeId: epid, characterId: cid });
     },
-    promoteFromProduction: (pid: string) => {
-      promoteMut.mutate({ projectId: pid });
+    promoteFromProduction: async (pid: string): Promise<void> => {
+      await promoteMut.mutateAsync({ projectId: pid });
     },
-    injectToProduction: (pid: string) => {
-      injectMut.mutate({ projectId: pid });
+    injectToProduction: async (pid: string): Promise<void> => {
+      await injectMut.mutateAsync({ projectId: pid });
     },
   };
 }

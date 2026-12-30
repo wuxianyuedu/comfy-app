@@ -90,7 +90,6 @@ export const HistoryDetailModal = ({
     () => JSON.stringify(Object.fromEntries(workflowParams.topLevelEntries), null, 2),
     [workflowParams.topLevelEntries],
   );
-  const firstImage = Array.isArray(detail?.images) ? detail.images[0] : undefined;
   /* 精灵图序列（ISSUE #6613）：任务 params 带 sprite 才是能播的产物，读不出仍当普通图。 */
   const sprite = useMemo(() => readSpriteSheetParams(detail?.params), [detail?.params]);
 
@@ -137,7 +136,6 @@ export const HistoryDetailModal = ({
           <DetailHeader
             actions={actions}
             current={current}
-            firstImage={firstImage}
             onClose={onClose}
             sourceLabel={sourceLabel}
           />
