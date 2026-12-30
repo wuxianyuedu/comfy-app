@@ -28,6 +28,9 @@ import {
   clearSession,
   isPidAlive,
   isSessionOwnerAlive,
+  normalizeInstanceRoot,
+  planOrphanTargets,
+  readInstanceRecords,
   readSession,
 } from "../dev-launcher-session.mjs";
 
@@ -427,4 +430,76 @@ export async function waitForPortsFree(
     }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+}
+
+/**
+ * **跨检出孤儿**的计划与回收（`pnpm dev:clean` 与编排器启动自清共用这一份）。
+ *
+ * 为什么要有它：`reapStaleSession` 只看**本检出**的 `run/` 锚点 —— 另一份检出
+ * （branch5 的 next 占着 5 GB 挂了一夜）在它的视角里根本不存在。注册表
+ * （`readInstanceRecords`）把各检出的会话镜像到一处，这里把记录翻成「实例形状」
+ * 交给**唯一**的孤儿判据 `planOrphanTargets`（不另立第二套「什么算孤儿」）。
+ *
+ * 回收一律走 `reapProcessTree`（`kill-process-tree` 是硬规则 3 的唯一出口），
+ * 且逐个 PID 复核命令行归属（`cmdlineBelongsToRoot`，路径边界版 ⇒ 跨分支不误杀）。
+ *
+ * @param {{ root?: string, all?: boolean, env?: Record<string, string | undefined>,
+ *           now?: number, isAlive?: (pid: number) => boolean }} [options]
+ * @returns {{ targets: Array<{ root: string, reason: string, pids: number[], live: boolean }>,
+ *             skipped: Array<{ root: string, reason: string }> }}
+ */
+export function planCrossCheckoutClean({
+  root,
+  all = false,
+  env,
+  now = Date.now(),
+  isAlive = isPidAlive,
+} = {}) {
+  const selfKey = root ? normalizeInstanceRoot(root) : null;
+  const instances = readInstanceRecords(env === undefined ? {} : { env })
+    .filter(({ record }) => selfKey === null || normalizeInstanceRoot(record.root) !== selfKey)
+    .map(({ record }) => ({
+      root: record.root,
+      registered: true,
+      ownerAlive: isAlive(record.launcher_pid),
+      heartbeatAgeMs: now - record.updated_at,
+      pids: record.child_pids.filter((pid) => pid > 0),
+    }));
+  return planOrphanTargets(instances, root === undefined ? { all } : { all, root });
+}
+
+/**
+ * 启动时的**跨检出孤儿自清**：只收孤儿、探不到不阻断（这是保养，不是门禁）。
+ *
+ * @param {{ root?: string, now?: number }} [options]
+ * @returns {Promise<{ swept: number, skipped: number, unavailable: string | null }>}
+ */
+export async function sweepCrossCheckoutOrphans({ root, now = Date.now() } = {}) {
+  let plan;
+  try {
+    plan = planCrossCheckoutClean(root === undefined ? { now } : { root, now });
+  } catch (error) {
+    return {
+      swept: 0,
+      skipped: 0,
+      unavailable: error instanceof Error ? error.message : String(error),
+    };
+  }
+  let swept = 0;
+  for (const target of plan.targets) {
+    const lines = await processCommandLines(target.pids).catch(() => null);
+    if (lines === null) {
+      continue; // 命令行没量到 ⇒ 保守跳过（不猜着杀）
+    }
+    for (const pid of target.pids) {
+      if (!cmdlineBelongsToRoot(lines.get(pid) ?? "", target.root)) {
+        continue; // PID 复用：命令行验不出这个检出 ⇒ 跳过
+      }
+      await reapProcessTree({ pid, detached: !isWindows(), force: true }).catch(() => {
+        /* 回收失败不阻断启动：下一轮启动还会再发现它 */
+      });
+      swept += 1;
+    }
+  }
+  return { swept, skipped: plan.skipped.length, unavailable: null };
 }

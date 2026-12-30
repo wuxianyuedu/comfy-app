@@ -20,6 +20,7 @@
 import process from "node:process";
 
 import { checkStorageRoot as runStoragePreflightGate } from "./preflight.mjs";
+import { sweepCrossCheckoutOrphans } from "./port-reap.mjs";
 
 /**
  * 跑预检桥段。返回 `{ error }` 时调用方写启动页并退 1；否则带回解析出的端口。
@@ -60,6 +61,20 @@ export async function runStartupGates(ctx, target) {
   timeline?.end("stale-reap");
   if (reaped) {
     log(`回收上一次运行遗留的进程树：PID ${reaped.join(", ")}`, "WARN");
+  }
+
+  // 0.5) 跨检出孤儿自清：上面只看**本检出**的 `run/` 锚点，另一份检出（另一分支的
+  //      next 占着内存挂了一夜）在它视角里不存在。注册表里按「孤儿」判据挑目标、
+  //      动手前逐 PID 复核归属。**只收孤儿、探不到只记一句、不阻断启动**。
+  if (process.env["COMFYAPP_DISABLE_ORPHAN_SWEEP"] !== "1") {
+    timeline?.begin("orphan-sweep", "跨检出孤儿清理");
+    const swept = await sweepCrossCheckoutOrphans({ root });
+    timeline?.end("orphan-sweep");
+    if (swept.unavailable !== null) {
+      log(`跨检出孤儿扫描没量到（${swept.unavailable}）——不阻断启动`, "WARN");
+    } else if (swept.swept > 0) {
+      log(`回收跨检出孤儿进程：${swept.swept} 个`, "WARN");
+    }
   }
 
   // 1) 预检：环境文件（与 dev.mjs / start.mjs 同判据）+ 工具链
