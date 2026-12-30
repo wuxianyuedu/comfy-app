@@ -21,6 +21,7 @@ import {
   type TaskResult,
 } from "~/lib/project-canvas/canvas-api";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { describeSampleProgress, type SampleProgressText } from "~/lib/progress";
 import { setActiveTaskId } from "~/components/studio/project-canvas/active-task";
 import { emitAppEvent } from "~/lib/app-events";
@@ -182,6 +183,7 @@ export function useGenerate({
   getNode,
   screenToFlowPosition,
 }: UseGenerateArgs) {
+  const scopedProjectId = useScopedProjectId();
   /* 轮询期间最新一拍的进度明细（步数 / 已用 / 预估剩余 / 速度）。 */
   const [progressDetail, setProgressDetail] = useState<SampleProgressText | null>(null);
   useTaskReconcile({
@@ -216,7 +218,7 @@ export function useGenerate({
           wfIO,
           wfParamMap,
           wfMode,
-          projectId: getActiveId(),
+          projectId: scopedProjectId ?? getActiveId(),
           contractSeedMode,
         });
         const taskId = await startGenerate(payload);

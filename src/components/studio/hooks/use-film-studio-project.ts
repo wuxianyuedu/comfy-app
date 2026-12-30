@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { fetchProduction } from "~/lib/production/production-client";
 import type { LipSyncMode } from "~/lib/film/lip-sync";
 import { requestShotLipSync, requestShotRedo } from "~/lib/production/shot-writeback";
@@ -16,10 +17,13 @@ import { productionShotsToShotList, type ShotListItem } from "../film/film-studi
 /** 成片镜头来源：统一项目的镜头（工坊产出），或自由文本剧本自动分镜。 */
 export type FilmShotSource = "project" | "script";
 
-export function useFilmStudioProjectShots() {
-  /* 进入时读一次活跃项目的镜头数；用户没手动选过来源、且项目确有镜头时，
-   * 默认切到「项目镜头」。 */
-  const [activeProjectId] = useState<string | null>(() => getActiveId());
+export function useFilmStudioProjectShots(projectIdOverride?: string | null) {
+  /* 进入时读一次所属项目的镜头数；用户没手动选过来源、且项目确有镜头时，
+   * 默认切到「项目镜头」。项目页签显式传 projectId，独立使用时回落全局活跃项目。 */
+  const scopedProjectId = useScopedProjectId();
+  const [fallbackProjectId] = useState<string | null>(() => getActiveId());
+  const activeProjectId =
+    projectIdOverride === undefined ? (scopedProjectId ?? fallbackProjectId) : projectIdOverride;
   const [projectShotCount, setProjectShotCount] = useState(0);
   const [projectShots, setProjectShots] = useState<Array<ShotListItem>>([]);
   const [shotSource, setShotSourceState] = useState<FilmShotSource>("script");

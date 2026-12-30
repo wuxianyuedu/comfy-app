@@ -68,8 +68,8 @@ export type WorkspaceViewStackProps = {
   /** 项目页签无活跃项目时，闸门的两个出口。 */
   onEnterProject: () => void;
   onExitProject: () => void;
-  /** 项目视图内部的跳转（项目主页的四张卡）。 */
-  onNavigate: (view: WorkspaceView) => void;
+  /** 项目视图内部的跳转（项目主页的四张卡）。第二参为当前页签绑定的项目 id。 */
+  onNavigate: (view: WorkspaceView, projectId?: string | null) => void;
   onNewProject: () => void;
   onOpenCanvasProject: (id: string) => void;
   /** 队列屏的离线出口：切到侧栏「ComfyUI」页。 */

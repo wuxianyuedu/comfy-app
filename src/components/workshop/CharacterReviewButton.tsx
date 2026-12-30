@@ -7,6 +7,7 @@
 import { useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { getRecordHumanVerdict, type CharacterVerdictMode } from "~/lib/production/review-types";
 import { setHumanCharacterVerdict } from "~/lib/production/run-client";
 import type { Character } from "~/lib/workshop/types";
@@ -25,7 +26,9 @@ const VERDICT_MODE_OPTIONS = [
 ];
 
 export const CharacterReviewButton = ({ character }: CharacterReviewButtonProps) => {
-  const [projectId] = useState<string>(() => getActiveId() ?? "");
+  const scopedProjectId = useScopedProjectId();
+  const [fallbackProjectId] = useState<string>(() => getActiveId() ?? "");
+  const projectId = scopedProjectId ?? fallbackProjectId;
   const [humanVerdict, setHumanVerdict] = useState(() => getRecordHumanVerdict(character));
   const review = useCharacterReview(projectId);
 

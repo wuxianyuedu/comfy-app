@@ -31,6 +31,15 @@ import { EMPTY_DRAFT_NAME, findNextAvailableName } from "./canvas-store-names";
 export type { CanvasProject, CanvasStoreChangeReason } from "./canvas-store-internal";
 export { getProject, listProjects } from "./canvas-store-internal";
 export { getActiveId, setActive } from "./canvas-store-internal";
+
+/** 清掉当前活跃项目（切到首页 / 全局页签，且已无当前项目页签时使用）。 */
+export function clearActive(): void {
+  if (getActiveId() === null) {
+    return;
+  }
+  removeStorageItem(ACTIVE_KEY);
+  emitChanged("active");
+}
 export * from "./canvas-store-names";
 export * from "./canvas-store-server";
 

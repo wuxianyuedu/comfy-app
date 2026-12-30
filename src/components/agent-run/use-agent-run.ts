@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useInterval } from "~/components/ui/use-interval";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import {
@@ -60,8 +61,11 @@ export type AgentRunController = {
   start: () => Promise<void>;
 };
 
-export function useAgentRun(): AgentRunController {
-  const [projectId, setProjectId] = useState<string>(() => getActiveId() ?? "");
+export function useAgentRun(projectIdOverride?: string): AgentRunController {
+  const scopedProjectId = useScopedProjectId();
+  const fixedProjectId = projectIdOverride ?? scopedProjectId;
+  const [globalProjectId, setGlobalProjectId] = useState<string>(() => getActiveId() ?? "");
+  const projectId = fixedProjectId ?? globalProjectId;
   const [run, setRun] = useState<ProductionRun>(() => normalizeProductionRun(null));
   const [action, setAction] = useState<RunAction>({ kind: "idle" });
   const busyAction = useBusyAction();
@@ -88,7 +92,10 @@ export function useAgentRun(): AgentRunController {
   const apply = useCallback((snap: RunSnapshot, pid: string) => {
     setRun(snap.run);
     setAction(snap.action);
-    setRunActivitySnapshot({ projectId: pid, run: snap.run, action: snap.action });
+    /* 全局活动快照只反映当前活跃项目：隐藏项目页签的轮询回来时不覆盖它。 */
+    if (getActiveId() === pid) {
+      setRunActivitySnapshot({ projectId: pid, run: snap.run, action: snap.action });
+    }
   }, []);
 
   // 挂载拉一次；轮询在 useInterval 里独立驱动。
@@ -128,17 +135,21 @@ export function useAgentRun(): AgentRunController {
   }, []);
   useInterval(
     () => {
-      const currentProjectId = getActiveId() ?? "";
+      const currentProjectId = fixedProjectId ?? getActiveId() ?? "";
       if (currentProjectId !== projectId) {
-        setProjectId(currentProjectId);
+        if (fixedProjectId === undefined) {
+          setGlobalProjectId(currentProjectId);
+        }
         if (!currentProjectId) {
           setRun(normalizeProductionRun(null));
           setAction({ kind: "idle" });
-          setRunActivitySnapshot({
-            projectId: "",
-            run: normalizeProductionRun(null),
-            action: { kind: "idle" },
-          });
+          if (getActiveId() === null) {
+            setRunActivitySnapshot({
+              projectId: "",
+              run: normalizeProductionRun(null),
+              action: { kind: "idle" },
+            });
+          }
           return;
         }
       }

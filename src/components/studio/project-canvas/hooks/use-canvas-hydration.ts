@@ -37,6 +37,8 @@ import { useToast } from "~/components/studio/panels/ToastProvider";
 type PlaceFlowFn = Parameters<typeof placeCanvasNode>[0]["flow"]["screenToFlowPosition"];
 
 export type UseCanvasHydrationDeps = {
+  /** 所属项目 id；项目页签显式传入时不读全局活跃项目，也不反写 active-id。 */
+  projectId?: string | null;
   requestFitView: () => void;
   screenToFlowPosition: PlaceFlowFn;
   setEdges: (edges: Array<Edge>) => void;
@@ -139,7 +141,8 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
          * 隐式创建草稿项目（本地不留草稿）。active 指向的行也必须真的在
          * 索引里 —— 对账后索引已含全部服务端行，仍找不到说明这一行已被删
          * 或从未属于本机：明确报错（catch 里给 toast），不静默换一个项目。 */
-        const activeId = getActiveId();
+        const explicitProjectId = mountRef.current.projectId;
+        const activeId = explicitProjectId ?? getActiveId();
         const proj: CanvasProject | null =
           activeId !== null && activeId !== "" ? getProject(activeId) : null;
         if (proj === null) {
@@ -168,7 +171,9 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
           mountRef.current.setNodes(nextNodes);
           // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           mountRef.current.setEdges(proj.edges ?? []);
-          setActive(proj.id);
+          if (explicitProjectId === undefined || explicitProjectId === null) {
+            setActive(proj.id);
+          }
           setHydrating(false);
         });
         // fit after nodes are applied（双 rAF，等 ReactFlow 完成布局）

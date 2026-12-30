@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInterval } from "~/components/ui/use-interval";
 import { useAgentRun, type AgentRunController } from "~/components/agent-run/use-agent-run";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { subscribeAppEvent } from "~/lib/app-events";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { fetchProductionOutcome } from "~/lib/production/production-client";
@@ -49,9 +50,10 @@ export type ProjectHomeController = {
 };
 
 export function useProjectHome(projectId?: string): ProjectHomeController {
+  const scopedProjectId = useScopedProjectId();
   const [fallbackProjectId] = useState(() => getActiveId() ?? "");
-  const activeProjectId = projectId ?? fallbackProjectId;
-  const run = useAgentRun();
+  const activeProjectId = projectId ?? scopedProjectId ?? fallbackProjectId;
+  const run = useAgentRun(activeProjectId);
 
   const [runView, setRunView] = useState(() => toRunView(null));
   const [progress, setProgress] = useState(DEFAULT_PRODUCTION_PROGRESS);

@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/button";
 import { Toggle } from "~/components/ui/toggle";
 import { useToast } from "~/components/studio/panels/ToastProvider";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import {
   describeScriptRevision,
   diffScriptLines,
@@ -48,7 +49,9 @@ function snapshotSummary(version: ScriptRevisionView): string {
 }
 
 export const ScriptRevisionPanel = ({ currentMarkdown, onRestored }: ScriptRevisionPanelProps) => {
-  const [projectId] = useState<string>(() => getActiveId() ?? "");
+  const scopedProjectId = useScopedProjectId();
+  const [fallbackProjectId] = useState<string>(() => getActiveId() ?? "");
+  const projectId = scopedProjectId ?? fallbackProjectId;
   const controller = useScriptRevisions(projectId, onRestored);
   const [selectedId, setSelectedId] = useState("");
   const toast = useToast();

@@ -23,6 +23,7 @@ export const ACTIVE_KEY = "comfyapp.canvas.active.v1";
 /** 画布仓库变更的类型（`comfyapp:canvas-store-changed` 的载荷，ISSUE #4600）：
  * 自动保存每 500ms 一拍，订阅方凭 `save` 就地增量更新那行，结构性变化才全量重取。 */
 export type CanvasStoreChangeReason =
+  | "active"
   | "delete"
   | "delete-remote"
   | "draft"
@@ -106,7 +107,11 @@ export function writeIndex(all: Array<CanvasProject>): void {
 }
 
 export function setActive(id: string): void {
+  if (getActiveId() === id) {
+    return;
+  }
   writeStorageItem(ACTIVE_KEY, id);
+  emitChanged("active", id);
 }
 
 export function getActiveId(): string | null {

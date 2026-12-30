@@ -57,6 +57,15 @@ describe("ResourceLibrary", () => {
     expect(await screen.findByText("参考素材")).toBeTruthy();
   });
 
+  it("显式 projectId 优先于全局活跃项目发起素材查询", async () => {
+    const fetchMock = mockFetch(BODY);
+    render(<ResourceLibrary projectId="proj-tab" />);
+    expect(await screen.findByText("参考素材")).toBeTruthy();
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes("projectId=proj-tab"))).toBe(true);
+    expect(urls.some((url) => url.includes("projectId=proj-test"))).toBe(false);
+  });
+
   it("两个作用域档都渲染，且初始停在「本项目」", async () => {
     mockFetch(BODY);
     render(<ResourceLibrary />);
