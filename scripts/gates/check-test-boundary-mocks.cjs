@@ -72,7 +72,7 @@ function isTestFile(rel) {
  */
 function readStringLiteral(src, afterParen) {
   let i = afterParen;
-  while (i < src.length && /\s/.test(src[i])) {
+  while (i < src.length && /\s/.test(src.charAt(i))) {
     i += 1;
   }
   const quote = src[i];
