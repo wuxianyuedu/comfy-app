@@ -31,15 +31,20 @@ export const ModeContractDeleteConfirm = ({
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    rootRef.current?.querySelector<HTMLButtonElement>('button[aria-label="确认删除模式"]')?.focus();
-    rootRef.current?.scrollIntoView?.({ block: "nearest" });
+    const root = rootRef.current;
+    if (root === null) {
+      return;
+    }
+    root.querySelector<HTMLButtonElement>('button[aria-label="确认删除模式"]')?.focus();
+    root.scrollIntoView({ block: "nearest" });
   }, []);
 
   useHotkey({ key: "Escape" }, onCancel, { filterInput: false });
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const root = rootRef.current;
+      if (root !== null && event.target instanceof Node && !root.contains(event.target)) {
         onCancel();
       }
     };

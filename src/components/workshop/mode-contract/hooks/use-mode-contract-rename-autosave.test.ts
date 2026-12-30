@@ -46,7 +46,7 @@ vi.mock("./use-mode-contracts", () => ({
       configured: store.configured,
       devCheckout: true,
       loading: false,
-      save: async (next: Array<ModeContract>) => {
+      save: (next: Array<ModeContract>) => {
         store.saves.push(next);
         /* 模拟服务端读回：字段顺序与本地草稿不同，但内容一致。 */
         setContracts(
@@ -57,6 +57,7 @@ vi.mock("./use-mode-contracts", () => ({
             ...(contract.required ? { required: contract.required } : {}),
           })),
         );
+        return Promise.resolve();
       },
       resetToDefault: vi.fn((mode: string) =>
         Promise.resolve({ mode, inputs: ["prompt"], required: ["prompt"] }),

@@ -3,7 +3,7 @@
  * 右栏编辑区，各自独立滚动）；② 右栏跟着选中走，未选给空态文案。不锁样式类。折叠的判据在 `ModeContractModeNav.test.tsx`，这一层不感知它，不重复记两处的账。
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -309,14 +309,12 @@ describe("分区结构与「交回代码库」", () => {
     expect(sections[0]?.textContent).toContain("口径说明");
   });
 
-  it("全局「导出全部」在页头且点击后有可见反馈", async () => {
+  it("全局「导出全部」在页头且点击后有可见反馈", () => {
     renderView(null);
     const button = screen.getByRole("button", { name: "导出全部" });
     expect(button.closest('[data-component="page-header"]')).toBeTruthy();
     fireEvent.click(button);
-    await waitFor(() => {
-      expect(screen.getByText(/已导出全部 \d+ 个模式/)).toBeTruthy();
-    });
+    expect(screen.getByText(/已导出全部 \d+ 个模式/)).toBeTruthy();
   });
 
   it("开发检出显示可直接操作的“保存到项目仓库”入口", () => {

@@ -5,7 +5,7 @@
 // 写回时也只把当前模式带进项目基线（其它模式保持原样）。复制 / 下载的内容
 // 与文件名都体现当前模式。正式包没有源码可写，这一块整块不渲染。
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SectionLabel } from "~/components/ui/section-label";
@@ -99,14 +99,6 @@ export const ContractCodebasePanel = ({
   const writtenKey = current === null ? null : modeContractSignature(current);
   const writeBack = useContractDefaultsWriteBack();
   const written = writtenKey !== null && writeBack.writtenKey === writtenKey;
-  /* 只把当前模式带进项目基线：其它未写回模式不随这一次写回被动改掉。 */
-  const nextBaseline = useMemo(
-    () =>
-      current === null
-        ? controller.configured
-        : [...controller.configured.filter((c) => c.mode !== mode), current],
-    [controller.configured, current, mode],
-  );
 
   if (!controller.devCheckout) {
     return null;
@@ -124,6 +116,11 @@ export const ContractCodebasePanel = ({
           aria-label="保存到项目仓库"
           disabled={!pending || writeBack.pending}
           onClick={() => {
+            /* 只把当前模式带进项目基线：其它未写回模式不随这一次写回被动改掉。 */
+            const nextBaseline =
+              current === null
+                ? controller.configured
+                : [...controller.configured.filter((c) => c.mode !== mode), current];
             writeBack.write(nextBaseline, writtenKey ?? "");
           }}
           size="sm"
