@@ -523,16 +523,16 @@ describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）",
   });
 });
 
-/* ISSUE #5622：分组下的工作流一多，滚下去就看不到分组名 —— 分组头吸顶，
- * 底色要跟侧栏一致（`bg-panel-deep`），否则滚过去的行会从标签下面透出来。 */
-describe("分组头吸顶（ISSUE #5622）", () => {
-  it("分组头是 sticky top-0，且带侧栏底", () => {
+/* 分组下的工作流一多，滚下去就看不到分组名 —— 虚拟树由独立吸顶浮层承担
+ * （原始行不再自带 CSS sticky，避免与浮层叠成双标题）。 */
+describe("分组头吸顶", () => {
+  it("原始分组行不再自带 sticky，且带侧栏底", () => {
     renderList({ workflows: [row(), row({ id: "wf-2", name: "第二个工作流" })] });
     const trigger = document.querySelector('[data-slot="disclosure-trigger"]');
     expect(trigger).not.toBeNull();
     const cls = trigger?.className ?? "";
-    expect(cls).toContain("sticky");
-    expect(cls).toContain("top-0");
+    expect(cls).not.toContain("sticky");
+    expect(cls).not.toContain("top-0");
     expect(cls).toContain("bg-panel-deep");
   });
 
