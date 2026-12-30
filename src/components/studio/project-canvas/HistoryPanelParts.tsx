@@ -238,7 +238,7 @@ const HistoryGridCard = ({
       {onUse && cover !== null && cover !== "" && (
         <Hint accessibleName label="加入画布">
           <Button
-            className="absolute top-1 right-1 hidden rounded bg-black/70 text-white/90 group-hover:flex hover:bg-black/80 hover:text-white"
+            className="pointer-events-none absolute top-1 right-1 flex rounded bg-black/70 text-white/90 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-black/80 hover:text-white focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
             onClick={() => {
               onUse({
                 id: task.id,
@@ -313,7 +313,7 @@ const HistoryListRow = ({
         </div>
       </div>
 
-      <div className="hidden shrink-0 items-center gap-1 pr-1 group-hover:flex">
+      <div className="pointer-events-none flex shrink-0 items-center gap-1 pr-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
         {onUse && cover !== null && cover !== "" && (
           <Hint accessibleName label="加入画布">
             <Button

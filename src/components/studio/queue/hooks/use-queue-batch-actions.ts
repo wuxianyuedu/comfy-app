@@ -28,8 +28,26 @@ export function useQueueBatchActions({
   retryM: { mutateAsync: (args: { id: string }) => Promise<unknown> };
 }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [visibleIds, setVisibleIdsState] = useState<ReadonlySet<string> | null>(null);
+  const setVisibleIds = useCallback((ids: ReadonlySet<string>) => {
+    setVisibleIdsState((prev) => {
+      if (prev && prev.size === ids.size) {
+        let same = true;
+        for (const id of ids) {
+          if (!prev.has(id)) {
+            same = false;
+            break;
+          }
+        }
+        if (same) {
+          return prev;
+        }
+      }
+      return ids;
+    });
+  }, []);
   const selectedSet = useMemo(() => {
-    const visible = new Set(loadedRows.map((row) => row.id));
+    const visible = visibleIds ?? new Set(loadedRows.map((row) => row.id));
     const next = new Set<string>();
     for (const id of selectedIds) {
       if (visible.has(id)) {
@@ -37,7 +55,7 @@ export function useQueueBatchActions({
       }
     }
     return next;
-  }, [loadedRows, selectedIds]);
+  }, [loadedRows, selectedIds, visibleIds]);
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -49,30 +67,52 @@ export function useQueueBatchActions({
       return next;
     });
   }, []);
-  const selectAllLoaded = useCallback((ids: Array<string>) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      for (const id of ids) {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
+  const selectAllLoaded = useCallback(
+    (_ids?: Array<string>) => {
+      const visible = visibleIds ?? new Set(loadedRows.map((row) => row.id));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const row of loadedRows) {
+          if (visible.has(row.id)) {
+            next.add(row.id);
+          }
+        }
+        return next;
+      });
+    },
+    [loadedRows, visibleIds],
+  );
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
   }, []);
+  const selectedQueuedIds = useMemo(
+    () =>
+      loadedRows
+        .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
+        .map((row) => row.id),
+    [loadedRows, selectedSet],
+  );
+  const selectedFailedIds = useMemo(
+    () =>
+      loadedRows
+        .filter(
+          (row) => selectedSet.has(row.id) && (row.status === "FAILED" || row.status === "TIMEOUT"),
+        )
+        .map((row) => row.id),
+    [loadedRows, selectedSet],
+  );
+
   const batchCancel = useCallback(async () => {
-    const ids = loadedRows
-      .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
-      .map((row) => row.id);
+    const ids = selectedQueuedIds;
     if (ids.length === 0) {
+      report("err", "没有可取消的排队任务（请勾选排队中的任务）");
       return;
     }
     /* 确认由视图层 `ConfirmDialog` 承担（`no-alert`，ISSUE #6444）：原生 `confirm()` 是
      * 阻塞对话框，内嵌浏览器里未处置时整页卡住。本函数只管「取消这些 id」。 */
     await action.run(null, async () => {
       let ok = 0;
-      let fail = 0;
+      const failedIds: Array<string> = [];
       for (const id of ids) {
         const result = await runAsyncAction(() => cancelTask(id), {
           report: () => undefined,
@@ -81,24 +121,26 @@ export function useQueueBatchActions({
         if (result.ok) {
           ok += 1;
         } else {
-          fail += 1;
+          failedIds.push(id);
         }
       }
-      report(fail === 0 ? "ok" : "err", `批量取消完成：成功 ${ok} 条，失败 ${fail} 条`);
-      clearSelection();
+      report(
+        failedIds.length === 0 ? "ok" : "err",
+        `批量取消完成：成功 ${ok} 条，失败 ${failedIds.length} 条`,
+      );
+      setSelectedIds(new Set(failedIds));
       refresh();
     });
-  }, [action, clearSelection, loadedRows, refresh, report, selectedSet]);
+  }, [action, refresh, report, selectedQueuedIds]);
   const batchMoveToFront = useCallback(async () => {
-    const ids = loadedRows
-      .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
-      .map((row) => row.id);
+    const ids = selectedQueuedIds;
     if (ids.length === 0) {
+      report("err", "没有可提前的排队任务（请勾选排队中的任务）");
       return;
     }
     await action.run(null, async () => {
       let ok = 0;
-      let fail = 0;
+      const failedIds: Array<string> = [];
       for (const id of [...ids].reverse()) {
         const result = await runAsyncAction(() => reorderM.mutateAsync({ id, targetPosition: 1 }), {
           report: () => undefined,
@@ -107,26 +149,26 @@ export function useQueueBatchActions({
         if (result.ok) {
           ok += 1;
         } else {
-          fail += 1;
+          failedIds.push(id);
         }
       }
-      report(fail === 0 ? "ok" : "err", `批量提前完成：成功 ${ok} 条，失败 ${fail} 条`);
-      clearSelection();
+      report(
+        failedIds.length === 0 ? "ok" : "err",
+        `批量提前完成：成功 ${ok} 条，失败 ${failedIds.length} 条`,
+      );
+      setSelectedIds(new Set(failedIds));
       refresh();
     });
-  }, [action, clearSelection, loadedRows, refresh, reorderM, report, selectedSet]);
+  }, [action, refresh, reorderM, report, selectedQueuedIds]);
   const batchRetryFailed = useCallback(async () => {
-    const ids = loadedRows
-      .filter(
-        (row) => selectedSet.has(row.id) && (row.status === "FAILED" || row.status === "TIMEOUT"),
-      )
-      .map((row) => row.id);
+    const ids = selectedFailedIds;
     if (ids.length === 0) {
+      report("err", "没有可重试的失败任务（请勾选失败/超时任务）");
       return;
     }
     await action.run(null, async () => {
       let ok = 0;
-      let fail = 0;
+      const failedIds: Array<string> = [];
       for (const id of ids) {
         const result = await runAsyncAction(() => retryM.mutateAsync({ id }), {
           report: () => undefined,
@@ -135,14 +177,17 @@ export function useQueueBatchActions({
         if (result.ok) {
           ok += 1;
         } else {
-          fail += 1;
+          failedIds.push(id);
         }
       }
-      report(fail === 0 ? "ok" : "err", `批量重试完成：成功 ${ok} 条，失败 ${fail} 条`);
-      clearSelection();
+      report(
+        failedIds.length === 0 ? "ok" : "err",
+        `批量重试完成：成功 ${ok} 条，失败 ${failedIds.length} 条`,
+      );
+      setSelectedIds(new Set(failedIds));
       refresh();
     });
-  }, [action, clearSelection, loadedRows, refresh, report, retryM, selectedSet]);
+  }, [action, refresh, report, retryM, selectedFailedIds]);
 
   return {
     batchCancel,
@@ -150,7 +195,10 @@ export function useQueueBatchActions({
     batchRetryFailed,
     clearSelection,
     selectAllLoaded,
+    selectedFailedCount: selectedFailedIds.length,
+    selectedQueuedCount: selectedQueuedIds.length,
     selectedSet,
+    setVisibleIds,
     toggleSelect,
   };
 }

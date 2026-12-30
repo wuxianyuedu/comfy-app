@@ -119,7 +119,10 @@ export function useHistoryPanel({ projectId }: UseHistoryPanelArgs): HistoryPane
      * 一律不落地。 */
     const guard = beginStaleRun();
     const run = async () => {
-      setLoading(true);
+      const hasRows = lastRows.current.length > 0;
+      if (!hasRows) {
+        setLoading(true);
+      }
       setError(null);
       const params: {
         media?: TaskMediaType;
@@ -142,13 +145,15 @@ export function useHistoryPanel({ projectId }: UseHistoryPanelArgs): HistoryPane
         const rows = await fetchHistoryTasks(params);
         guard.commit(() => {
           stableSetTasks(rows);
+          setError(null);
         });
       } catch (error_) {
-        /* 错误文案与清空列表都属于「这一轮的结论」，一起过守卫。 */
+        /* catch-ignore: 后台轮询失败时保留已有列表，只把错误写入状态 */
         guard.commit(() => {
           setError(errorMessage(error_, "读取历史记录失败"));
-          lastRows.current = [];
-          setTasks([]);
+          if (lastRows.current.length === 0) {
+            setTasks([]);
+          }
         });
       } finally {
         guard.commit(() => {

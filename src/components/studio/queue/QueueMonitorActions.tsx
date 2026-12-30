@@ -22,6 +22,7 @@ export const QueueActionBar = ({
   onOpenVideoQueue,
   pauseBusy,
   paused,
+  pauseKnown,
   refresh,
   refreshing,
   requestCancelAll,
@@ -34,6 +35,7 @@ export const QueueActionBar = ({
   onOpenVideoQueue: () => void;
   pauseBusy: boolean;
   paused: boolean;
+  pauseKnown?: boolean | undefined;
   refresh: (showFeedback?: boolean) => void;
   refreshing: boolean;
   requestCancelAll: () => void;
@@ -60,7 +62,7 @@ export const QueueActionBar = ({
       <Button
         aria-label={paused ? "恢复生成" : "暂停生成"}
         className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
-        disabled={pauseBusy}
+        disabled={pauseBusy || pauseKnown === false}
         onClick={togglePause}
         size="xs"
         variant="outline"
@@ -70,7 +72,7 @@ export const QueueActionBar = ({
         ) : (
           <Pause aria-hidden className="size-3" data-icon="inline-start" />
         )}
-        {paused ? "恢复生成" : "暂停生成"}
+        {pauseKnown === false ? "暂停状态读取中" : paused ? "恢复生成" : "暂停生成"}
       </Button>
       <Button
         aria-label="打开取消全部确认"
@@ -183,10 +185,14 @@ export const QueueBatchBar = ({ c }: { c: QueueMonitorController }) => {
   if (c.selectedIds.size === 0) {
     return null;
   }
-  const selectedQueuedCount = c.queued.filter((entry) => c.selectedIds.has(entry.row.id)).length;
+  const selectedQueuedCount = c.selectedQueuedCount ?? 0;
+  const selectedFailedCount = c.selectedFailedCount ?? 0;
   return (
     <div className="border-border bg-card mb-3 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
-      <span className="text-ink-muted">已选 {c.selectedIds.size} 条（当前已加载）</span>
+      <span className="text-ink-muted">
+        已选 {c.selectedIds.size} 条（可取消排队 {c.selectedQueuedCount} 条 / 可重试失败{" "}
+        {c.selectedFailedCount} 条）
+      </span>
       <Button
         className="px-2"
         onClick={() => {
@@ -234,6 +240,7 @@ export const QueueBatchBar = ({ c }: { c: QueueMonitorController }) => {
       />
       <Button
         className="px-2"
+        disabled={c.cancelAllBusy || selectedQueuedCount === 0}
         onClick={() => {
           void c.batchMoveToFront();
         }}
@@ -244,6 +251,7 @@ export const QueueBatchBar = ({ c }: { c: QueueMonitorController }) => {
       </Button>
       <Button
         className="px-2"
+        disabled={selectedFailedCount === 0}
         onClick={() => {
           void c.batchRetryFailed();
         }}

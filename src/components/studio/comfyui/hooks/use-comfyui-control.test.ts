@@ -285,9 +285,9 @@ beforeEach(() => {
         size: 0,
       }),
     ),
-    /* 「运行态变了」那条长轮询通道：默认永远回 204（没有变化）。不装 handler
-     * 的话，只要用例渲染了这一页，客户端那一轮长轮询就会以
-     * `onUnhandledFrame: error` 抛 unhandled InternalError。 */
+    // 队列轮询在部分用例会触发；兜底避免 onUnhandledFrame=error 偶发失败。
+    http.get("*/api/comfy/queue", () => HttpResponse.json({ pending: [], running: [] })),
+    /* 「运行态变了」长轮询通道：默认 204（无变化）；缺 handler 会触发 unhandled。 */
     http.get("*/api/comfy/state", ({ request }) => {
       const since = Number.parseInt(new URL(request.url).searchParams.get("since") ?? "0", 10);
       stateRequests.push(new URL(request.url).search);
