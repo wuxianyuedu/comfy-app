@@ -16,7 +16,9 @@ import type { WorkspaceView } from "../panels/NavItems";
 import { ProjectHomeStatus } from "./ProjectHomeStatus";
 import { ProjectPackageSection } from "./ProjectPackageSection";
 import { SeriesOrganizer } from "./SeriesOrganizer";
-import { useProjectHome } from "./hooks/use-project-home";
+import { useProjectHome, type ProjectHomeController } from "./hooks/use-project-home";
+import { emitAppEvent } from "~/lib/app-events";
+import { ProjectActivityPanel } from "./ProjectActivityPanel";
 
 /** 一处「去这个视图继续」的入口。 */
 type HomeEntry = {
@@ -33,16 +35,29 @@ const ENTRIES: Array<HomeEntry> = [
 ];
 
 export type ProjectHomePageProps = {
+  /** 外部注入的单一 controller（ProjectWorkspace 持有，避免同项目重复取数）。 */
+  controller?: ProjectHomeController;
   /** 切到项目内的某个页签。 */
   onNavigate: (view: WorkspaceView) => void;
+  /** 打开项目（导入项目包后的「打开项目」入口）。 */
+  onOpenProject?: ((projectId: string) => void) | undefined;
   /** 当前项目 id（活跃项目）—— 供「系列归层」面板把本项目挂到某集。 */
   projectId?: string;
   /** 当前项目名（由 workspace 从本地项目索引读，主页不重复读一份）。 */
   projectName: string;
 };
 
-export const ProjectHomePage = ({ projectName, onNavigate, projectId }: ProjectHomePageProps) => {
-  const controller = useProjectHome();
+type ProjectHomeContentProps = Omit<ProjectHomePageProps, "controller"> & {
+  controller: ProjectHomeController;
+};
+
+const ProjectHomeContent = ({
+  controller,
+  projectName,
+  onNavigate,
+  onOpenProject,
+  projectId,
+}: ProjectHomeContentProps) => {
   const { overview, headline, loading, error, refresh } = controller;
   /* 错误也是「没有可展示的数据」：计数与阶段都回到占位符，别把空项目的 0 当真读数。 */
   const pending = loading || error !== "";
@@ -129,11 +144,34 @@ export const ProjectHomePage = ({ projectName, onNavigate, projectId }: ProjectH
         </div>
       </section>
 
+      {/* ── 最近活动：项目级活动流（概览主区域）────────────── */}
+      <ProjectActivityPanel projectId={projectId} />
+
       {/* ── 评审包 / 项目包：FR-TM-02 ───────────────────── */}
-      <ProjectPackageSection projectId={projectId} />
+      <ProjectPackageSection
+        onOpenProject={
+          onOpenProject ??
+          ((openedProjectId) => {
+            emitAppEvent("workspace:open-project", { projectId: openedProjectId });
+          })
+        }
+        projectId={projectId}
+      />
 
       {/* ── 系列归层：FR-SR-01/02（#2477）────────────────── */}
       <SeriesOrganizer projectId={projectId} />
     </DocumentFrame>
   );
+};
+
+const ProjectHomePageStandalone = (props: ProjectHomePageProps) => {
+  const controller = useProjectHome(props.projectId);
+  return <ProjectHomeContent {...props} controller={controller} />;
+};
+
+export const ProjectHomePage = (props: ProjectHomePageProps) => {
+  if (props.controller !== undefined) {
+    return <ProjectHomeContent {...props} controller={props.controller} />;
+  }
+  return <ProjectHomePageStandalone {...props} />;
 };

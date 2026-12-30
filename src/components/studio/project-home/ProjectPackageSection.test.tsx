@@ -10,6 +10,10 @@ const controller = vi.hoisted((): { current: ReviewPackageController } => ({
   current: {
     busy: false,
     busyAction: null,
+    clearProjectExport: vi.fn(),
+    clearProjectImport: vi.fn(),
+    clearReviewExport: vi.fn(),
+    clearReviewImport: vi.fn(),
     exportProject: vi.fn(() => Promise.resolve()),
     exportReview: vi.fn(() => Promise.resolve()),
     importProject: vi.fn(() => Promise.resolve()),
@@ -29,6 +33,10 @@ function idle(): ReviewPackageController {
   return {
     busy: false,
     busyAction: null,
+    clearProjectExport: vi.fn(),
+    clearProjectImport: vi.fn(),
+    clearReviewExport: vi.fn(),
+    clearReviewImport: vi.fn(),
     exportProject: vi.fn(() => Promise.resolve()),
     exportReview: vi.fn(() => Promise.resolve()),
     importProject: vi.fn(() => Promise.resolve()),
@@ -130,6 +138,26 @@ describe("ProjectPackageSection", () => {
     expect(projectImport).toContain("proj_imported_1");
     expect(projectImport).toContain("项目列表已刷新");
     expect(projectImport).toContain("导出时部分产物缺失");
+  });
+
+  it("项目导入结果提供打开项目与关闭通知入口", () => {
+    const openProject = vi.fn();
+    controller.current = {
+      ...idle(),
+      projectImport: {
+        assetsWritten: 1,
+        missingAssets: [],
+        name: "迁入项目",
+        projectId: "proj_imported_1",
+        warnings: [],
+      },
+    };
+    render(<ProjectPackageSection onOpenProject={openProject} projectId="proj-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "打开项目" }));
+    expect(openProject).toHaveBeenCalledWith("proj_imported_1");
+    fireEvent.click(screen.getByRole("button", { name: "关闭项目导入结果" }));
+    expect(controller.current.clearProjectImport).toHaveBeenCalledTimes(1);
   });
 
   it("进行中禁用全部动作；无项目时禁用导出但保留导入项目包", () => {

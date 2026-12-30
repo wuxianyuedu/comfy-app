@@ -55,9 +55,10 @@ export const ProjectWorkspace = ({
   onDeleteProject,
 }: ProjectWorkspaceProps) => {
   const toast = useToast();
-  /* 左列表的阶段状态与项目主页同一份 production 派生（概览分区自己也取一份，
-   * 两处口径一致；取数失败各自静默回落空态，与主页既有行为相同）。 */
-  const { overview, loading, error: homeError } = useProjectHome();
+  /* 单一 useProjectHome 实例：左列表阶段状态与项目主页共用同一份取数 /
+   * Agent Run 轮询，避免同项目双份请求与两个实例短时读数不一致。 */
+  const home = useProjectHome(projectId);
+  const { overview, loading, error: homeError } = home;
 
   /* 当前分区：挂载时先读「这个项目最近被请求过哪个分区」—— 导航事件可能早于
    * 本容器挂载（页签刚打开、懒加载分块未到）发出，广播不补发；之后靠
@@ -148,6 +149,7 @@ export const ProjectWorkspace = ({
       case "overview": {
         return (
           <ProjectHomePage
+            controller={home}
             onNavigate={onNavigate}
             projectId={projectId}
             projectName={projectName}

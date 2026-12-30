@@ -14,7 +14,6 @@ import {
   SeriesOrganizerSeriesSection,
 } from "./SeriesOrganizerSections";
 import { SeriesCharacterLibrary } from "./SeriesCharacterLibrary";
-import { ProjectActivityPanel } from "./ProjectActivityPanel";
 import { SeriesQueryError } from "./SeriesQueryError";
 
 type SeriesOrganizerProps = {
@@ -62,8 +61,6 @@ export const SeriesOrganizer = ({ projectId }: SeriesOrganizerProps) => {
           <SeriesCharacterLibrary c={c} projectId={projectId} />
         </div>
       )}
-
-      <ProjectActivityPanel projectId={projectId} />
     </section>
   );
 };
