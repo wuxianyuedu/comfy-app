@@ -46,15 +46,15 @@ export const ModeContractDraftPanel = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <ContractIdentityCard
-        controller={controller}
-        draft={draft}
-        onRetryUsage={onRetryUsage}
-        usage={usage}
-        usageError={usageError}
-      />
-
       <ContractSection>
+        {/* 标题/元信息与输入口同属一张卡：卡片头就是模式身份条，下面直接接输入口区。 */}
+        <ContractIdentityCard
+          controller={controller}
+          draft={draft}
+          onRetryUsage={onRetryUsage}
+          usage={usage}
+          usageError={usageError}
+        />
         <Disclosure
           className="text-ink-muted hover:text-ink text-xs"
           marker="chevron"
@@ -150,8 +150,8 @@ export const ModeContractDraftPanel = ({
       </ContractSection>
 
       <ContractSection>
-        <ContractHistoryControls controller={controller} />
-        <ContractCodebasePanel controller={controller} />
+        <ContractHistoryControls controller={controller} key={`history:${draft.mode}`} />
+        <ContractCodebasePanel controller={controller} key={`codebase:${draft.mode}`} />
       </ContractSection>
 
       <ContractSection>

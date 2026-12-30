@@ -185,26 +185,28 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 `.ps1` 只解决「Windows 上怎么被双击」；**逻辑是跨平台的，入口不是**。常用动作逐条对照
 （完整表与它对应的门禁见 [launch-and-build.md §9.5](docs/standards/launch-and-build.md)）：
 
-| 我想…                                     | Linux / macOS / CI                             | 对应 Windows 双击                  |
-| ----------------------------------------- | ---------------------------------------------- | ---------------------------------- |
-| 启动开发环境                              | `pnpm dev`                                     | `tools/start/start-web.ps1`        |
-| 跑质量门禁（typecheck / lint / vitest）   | `pnpm check:all`                               | `tools/start/verify-quality.ps1`   |
-| 只跑测试                                  | `pnpm test:file [文件]`                        | `tools/start/run-tests.ps1`        |
-| 连已知基线失败一起跑                      | `pnpm test:full`                               | `tools/start/run-tests.ps1 -Full`  |
-| 同步依赖 + lint                           | `pnpm deps:guard && pnpm install && pnpm lint` | `tools/start/sync-lint.ps1`        |
-| 生成 `.env`                               | `pnpm env:init`                                | `tools/start/run-local.ps1`        |
-| 建库                                      | `pnpm db:push`                                 | （双击启动链路会自动做）           |
-| 校验文档引用 / 生成原文                   | `pnpm doc:check` · `pnpm doc:render`           | （Windows 侧同两条命令）           |
-| 起组件工作台                              | `pnpm storybook`                               | `tools/start/storybook.ps1`        |
-| 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                       | `tools/start/toolbox.ps1`          |
-| 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                       | `tools/start/take-screenshot.ps1`  |
-| 录一段页面 / 操作的性能 trace（性能取证） | `pnpm perf:trace [路由]`                       | `tools/start/perf-trace.ps1`       |
-| 出一份节点镜像的操作计划（装机提速）      | `pnpm ci:image-plan`                           | （Windows 侧同一条命令）           |
-| 组装免安装版（portable zip）              | `pnpm package:portable`                        | `tools/build/package-portable.ps1` |
-| 探测开发盘红利并调优                      | `pnpm dev:drive`                               | `tools/start/tune-dev-drive.ps1`   |
-| 建立本地代码索引（codegraph / zvec-grep） | `pnpm agent:index --init`                      | `tools/start/agent-index.ps1`      |
-| 体检开发环境（十项三态 + 下一步）         | `pnpm doctor:env`（`pnpm run doctor` 兼容）    | `tools/start/doctor.ps1`           |
-| 看钩子 / 复算的耗时账（人读版）           | `pnpm timing:view`                             | `tools/start/view-timing.ps1`      |
+| 我想…                                     | Linux / macOS / CI                               | 对应 Windows 双击                  |
+| ----------------------------------------- | ------------------------------------------------ | ---------------------------------- |
+| 启动开发环境                              | `pnpm dev`                                       | `tools/start/start-web.ps1`        |
+| 跑质量门禁（typecheck / lint / vitest）   | `pnpm check:all`                                 | `tools/start/verify-quality.ps1`   |
+| 只跑测试                                  | `pnpm test:file [文件]`                          | `tools/start/run-tests.ps1`        |
+| 连已知基线失败一起跑                      | `pnpm test:full`                                 | `tools/start/run-tests.ps1 -Full`  |
+| 同步依赖 + lint                           | `pnpm deps:guard && pnpm install && pnpm lint`   | `tools/start/sync-lint.ps1`        |
+| 生成 `.env`                               | `pnpm env:init`                                  | `tools/start/run-local.ps1`        |
+| 建库                                      | `pnpm db:push`                                   | （双击启动链路会自动做）           |
+| 校验文档引用 / 生成原文                   | `pnpm doc:check` · `pnpm doc:render`             | （Windows 侧同两条命令）           |
+| 起组件工作台                              | `pnpm storybook`                                 | `tools/start/storybook.ps1`        |
+| 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                         | `tools/start/toolbox.ps1`          |
+| 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                         | `tools/start/take-screenshot.ps1`  |
+| 录一段页面 / 操作的性能 trace（性能取证） | `pnpm perf:trace [路由]`                         | `tools/start/perf-trace.ps1`       |
+| 出一份节点镜像的操作计划（装机提速）      | `pnpm ci:image-plan`                             | （Windows 侧同一条命令）           |
+| 组装免安装版（portable zip）              | `pnpm package:portable`                          | `tools/build/package-portable.ps1` |
+| 探测开发盘红利并调优                      | `pnpm dev:drive`                                 | `tools/start/tune-dev-drive.ps1`   |
+| 建立本地代码索引（codegraph / zvec-grep） | `pnpm agent:index --init`                        | `tools/start/agent-index.ps1`      |
+| 看各检出开发实例（端口 / 内存 / 连接数）  | `pnpm dev:status`                                | （Windows 侧同一条命令）           |
+| 收掉孤儿开发实例                          | `pnpm dev:clean`（默认只列计划，`--apply` 真收） | （Windows 侧同一条命令）           |
+| 体检开发环境（十一项三态 + 下一步）       | `pnpm doctor:env`（`pnpm run doctor` 兼容）      | `tools/start/doctor.ps1`           |
+| 看钩子 / 复算的耗时账（人读版）           | `pnpm timing:view`                               | `tools/start/view-timing.ps1`      |
 
 > 这两张表不是「文档承诺」：`scripts/gates/check-ps1-consistency.mjs` 挂在 `.githooks/pre-commit`，
 > 平台侧也有同名那一格在跑（在场哪几格以 `.cnb.yml` 自己列的为准；口径见 `docs/standards/13-提交与-code-review.md` §13.5）——
@@ -422,7 +424,11 @@ pnpm verify:changed # 本地可信增量校验：按改动面串跑 format / lin
 pnpm ship         # 交出去：提交 → push → 开 PR → 等 CI（--mode auto 全托管 / --mode confirm 关键步确认 / 合并要显式）
 pnpm ship:wait    # 确定性等待后台 ship 出终态（短间隔 + 明确终止条件 + 总上限；坏消息立即返回，禁止命令间插无意义 sleep）
 pnpm report:session --range A..B  # 开发汇报骨架（第五节：本轮发现**已立案的号**，不是「要不要提单」的待办；§13.10.9 / §13.10.14）
-pnpm test         # Vitest 单元测试
+pnpm test         # Vitest 默认快速层（unit + integration；＃7913）
+pnpm test:unit    # 只跑 unit 层
+pnpm test:integration # 只跑 integration 层（tRPC / SQLite / 文件系统 / API）
+pnpm test:gates   # 只跑 gate 层（scripts/ci、scripts/gates、ship、文档/配置校验）
+pnpm test:full    # 全量单测（含 gate 层）
 pnpm shell:smoke  # 真实 Windows 会话的壳冒烟（前台 / Z 序 / 闪烁收口；需先重编 release 壳，见 §11.10.4）
 pnpm test:e2e     # Playwright e2e
 pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改完一屏用 --screen 复核那屏；候选不是判决）

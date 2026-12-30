@@ -65,6 +65,18 @@
     ]
   },
   "notGates": {
+    "test-layers.mjs": {
+      "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
+      "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"
+    },
+    "vitest-layer-config.mjs": {
+      "what": "把 test-layers 的分类结果转成 vitest projects（node / happy-dom 两档）的模块件",
+      "why": "模块件：只被四个 vitest.*.config.ts 静态 import，自身没有命令行入口、不判退出码；分层判据本体在 tests/test-layers.test.ts。"
+    },
+    "gate-roi.mjs": {
+      "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
+      "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
@@ -940,6 +952,14 @@
     "dev-next.mjs": {
       "what": "「接下来开发什么」的只读聚合读数入口（需求未做 / 生产缺口 / 路线阶段 / 开放工单），由 pnpm dev:next 跑（ISSUE #6429）",
       "why": "读数器不是闸：它运行时转调各出处原值、只归并呈现，不复制清单、不判「先做哪条」（排序归人）；恒退 0（仅未知旗标退 2），不进 pre-commit / check:all（同类先例 doctor.mjs / gates-which.mjs）。某源读不到点名「没读到」而非折成 0 条。口径见 docs/guides/dev-next.md 与 tests/dev-next.test.ts。"
+    },
+    "work-status-core.mjs": {
+      "what": "work-status 的取数与归并分件：六格的读数、「没读到」三态与本地归属判定都在这",
+      "why": "模块件：被 work-status.mjs 静态 import，自身没有命令行入口（`node` 直接跑它什么也不做）、不判退出码；拆出只为把入口压回 lint 的 max-lines 400 行硬口径内（取数与呈现两种变化方向各归一份）。口径见 docs/guides/work-status.md 与 tests/work-status.test.ts。"
+    },
+    "work-status.mjs": {
+      "what": "开发状态的一张屏只读总览入口（领取中 / 高优待办 / CI 红单 / 开放 PR 与 CI 原值 / 可收分支 / 本检出实例），由 pnpm work:status 跑",
+      "why": "读数器不是闸：它只转述既有出处的原值（list-issues / list-pulls / list-pull-commit-statuses 的原始字段、ship-branches 的 branchLandingRows、port-reap 的 runningAppInstances），不判红、不排序、不写平台；恒退 0（仅未知旗标 / 用法错退 2），不进 pre-commit / check:all（同类先例 dev-next.mjs / doctor.mjs）。某格读不到点名「没读到」而非折成 0 条。口径见 docs/guides/work-status.md 与 tests/work-status.test.ts。"
     },
     "doctor-deps.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
@@ -2292,6 +2312,30 @@
     "verify-changed.mjs": {
       "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
       "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "dev-status.mjs": {
+      "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
+      "why": "读数器不是闸：归属与进程表全部转调 launcher-core/** 的既有判据（processTable / listeningPortMap / establishedConnectionsOnPort / cmdlineBelongsToRoot），本入口只归并打印；只读、一个进程都不碰，三态退码（探不到退 2）所以按 §13.5.12 与 inspect-runtime.mjs / checkout-status.mjs 同档登记。不进 pre-commit / check:all。"
+    },
+    "dev-clean.mjs": {
+      "what": "开发实例孤儿清理入口（默认只列计划，--apply 才真收；--all / --root 显式点名才动活会话），由 pnpm dev:clean 跑",
+      "why": "运维动作入口不是判据：判据（孤儿 / 归属）在 launcher-core/dev-instances-clean.mjs，回收只走 kill-process-tree（硬规则 3 的唯一出口）；本入口只做旗标解析与打印。默认只读、无 --apply 不碰任何进程，因此不进 pre-commit / check:all。"
+    },
+    "dev-instances.mjs": {
+      "what": "多检出 dev 实例总览的判定与归并层（进程表 / 监听表 / 注册表 → 每个检出读数），供 pnpm dev:status 与 doctor 的「开发实例」项转调",
+      "why": "模块件：被 dev-status.mjs / doctor-checks.mjs / dev-instances-clean.mjs 静态 import，本身没有命令行入口也没有门禁判决。"
+    },
+    "dev-instances-clean.mjs": {
+      "what": "孤儿清理的判据与动作（planInstanceClean 纯判定 / reapInstanceTargets 执行），供 pnpm dev:clean 共用",
+      "why": "模块件：被 dev-clean.mjs 静态 import；回收转交 kill-process-tree，自己不判门禁红绿。"
+    },
+    "doctor-instances.mjs": {
+      "what": "doctor 的「开发实例」项薄桥（转调 launcher-core/dev-instances.mjs 的 inspectInstances 并交 doctor-core 的 describeDevInstances）",
+      "why": "模块件：被 doctor-checks.mjs 静态 import，本身没有命令行入口也没有门禁判决；分文件只为守住 doctor-checks.mjs 的行数基线。"
+    },
+    "proc-inventory.mjs": {
+      "what": "监听端口反向表与端口连接数的批量读数（listeningPortMap / establishedConnectionsOnPort），供 dev:status 的实例总览取数",
+      "why": "模块件：被 dev-instances.mjs 静态 import；与 procs.mjs 同族的平台探测，不是判据（不判门禁红绿）。"
     }
   }
 }

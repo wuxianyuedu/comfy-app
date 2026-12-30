@@ -4,7 +4,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { diffContracts, parseContractsWithDiagnostics } from "./mode-contract-io";
+import {
+  diffContracts,
+  parseContractsWithDiagnostics,
+  parseModeImportWithDiagnostics,
+} from "./mode-contract-io";
 import type { ModeContract } from "./model-mode-contract";
 
 describe("契约导入诊断（#5749）", () => {
@@ -29,6 +33,23 @@ describe("契约导入诊断（#5749）", () => {
       "条目不是对象",
     ]);
     expect(parseContractsWithDiagnostics({}).rejected[0]?.reason).toBe("JSON 顶层不是数组");
+  });
+
+  it("单模式导入：接受单个对象或数组，并固定覆盖当前模式", () => {
+    const single = parseModeImportWithDiagnostics({ mode: "I2V", inputs: ["first-frame"] }, "T2I");
+    expect(single.contract?.mode).toBe("T2I");
+    expect(single.contract?.inputs).toEqual(["first-frame"]);
+
+    const multi = parseModeImportWithDiagnostics(
+      [
+        { mode: "I2V", inputs: ["first-frame"] },
+        { mode: "T2I", inputs: ["prompt", "negative"] },
+      ],
+      "T2I",
+    );
+    expect(multi.contract?.mode).toBe("T2I");
+    expect(multi.contract?.inputs).toEqual(["prompt", "negative"]);
+    expect(parseModeImportWithDiagnostics([], "T2I").rejected[0]?.reason).toContain("没有契约");
   });
 
   it("diff 给出新增删除的模式与口", () => {
