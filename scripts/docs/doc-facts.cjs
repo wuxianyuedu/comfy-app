@@ -461,7 +461,7 @@ const FACTS = [
     label: "数据库表总数",
     pattern: /(?:共|，)\s*\*{0,2}(?<count>\d+)\s*张表/g,
     extract: () => extractSchemaTableCounts().total,
-    onlyDocs: ["docs/product/overview.md", "docs/standards/launch-and-build.md"],
+    onlyDocs: ["docs/product/overview.md", "docs/standards/build-pipeline.md"],
   },
   {
     key: "db.tables.business.count",

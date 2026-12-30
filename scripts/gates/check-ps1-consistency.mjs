@@ -9,7 +9,7 @@
  *
  * 本门禁把两条约定机器化：
  *
- *   ① **动作对** 一一对应：每条 `.mjs` 都必须在 `launch-and-build.md` §9.5 的
+ *   ① **动作对** 一一对应：每条 `.mjs` 都必须在 `windows-and-cross-platform.md` §9.5 的
  *      对照表里登记，且表中每一条的 `.ps1`/`.mjs` 两侧文件都真实存在。
  *      新增一个跨平台动作却忘了另一侧 → 这里失败（而不是等用户在另一个平台上
  *      发现「文档里那条命令不存在」）。
@@ -33,7 +33,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const problems = [];
 
 /** 跨平台动作对照表所在的规范文档（唯一登记处）。 */
-const SPEC_REL = "docs/standards/launch-and-build.md";
+const SPEC_REL = "docs/standards/windows-and-cross-platform.md";
 /** 清单类标记的单点定义处。 */
 const SHARED_REL = "scripts/gates/quality-gate-shared.mjs";
 /** 本门禁自身（它的正则里会出现被检标记的字面量，必须跳过自己）。 */
@@ -493,7 +493,7 @@ if (problems.length > 0) {
   }
   console.error("");
   console.error(
-    `  规范：docs/standards/launch-and-build.md §9（跨平台模式）与 §9.5（跨平台动作对照表）`,
+    `  规范：docs/standards/windows-and-cross-platform.md §9（跨平台模式）与 §9.5（跨平台动作对照表）`,
   );
   process.exit(1);
 }

@@ -616,7 +616,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     先读 §19.2 与 §19.4。
 
 36. **提 PR 后构建结束先看 `--brief`，看不清失败文件与错误就直接改掉**（规范正文见
-    [13-提交与-code-review.md](docs/standards/13-提交与-code-review.md) §13.10.18）：
+    [ship-diagnosis-and-replies.md](docs/standards/ship-diagnosis-and-replies.md) §13.10.18）：
     提 PR 后等构建（CI）出终态，**判红时先跑 `pnpm ship --gh-logs pr:<号> --brief`**
     （轻量直取失败点：文件 / 行号 / 错误行，不拉全量日志落盘；`sha:` / `run:` 形态同）。
     如果 brief 拿到的内容**看不清是哪些文件出问题、出什么问题**（如「0 条可识别的失败行」、

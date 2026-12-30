@@ -137,5 +137,5 @@ dev server HMR 自动生效，无需打扰；但上表第 2 列那批「**改完
 这件事由另一条链路观测与提示（构建标识轮询 + 应用内通知），**不要**并入本节的检测：
 把 `src/` 加进来会让它开始对每次前端改动都报「需重启」，而绝大多数改动根本不需要。
 机制与判据见
-[`standards/launch-and-build.md` §4.3](standards/launch-and-build.md#43-陈旧实例运行图落后于源码时的可观测性issue-389)，
+[`standards/launch-and-build.md` §4.3](standards/launch-logs-and-troubleshooting.md#43-陈旧实例运行图落后于源码时的可观测性)，
 用户侧处置见 [`guide-stale-code.md`](guide-stale-code.md)。
