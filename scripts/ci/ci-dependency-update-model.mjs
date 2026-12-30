@@ -263,6 +263,63 @@ export function candidateRows(candidates) {
 }
 
 /**
+ * 解析 `npm:` 别名依赖声明（`npm:<包名>@<范围>`）。
+ * @param {string} spec 依赖声明串
+ * @returns {{name: string, range: string} | null}
+ */
+export function parseAliasSpec(spec) {
+  const m = /^npm:(?<name>(?:@[^/@]+\/)?[^@]+)@(?<range>.+)$/.exec(spec);
+  if (!m?.groups) {
+    return null;
+  }
+  const name = m.groups["name"] ?? "";
+  const range = m.groups["range"] ?? "";
+  return name === "" || range === "" ? null : { name, range };
+}
+
+/**
+ * 把 npm 候选写进 package.json 的 dependencies / devDependencies。
+ *
+ * 匹配按依赖的**实际包名**而不是字段名：`pnpm outdated` 对别名依赖报的是包名，
+ * 例如 `"@typescript/native": "npm:typescript@^7.0.2"` 报的是 `typescript`，
+ * 直接按字段名找会误改同名的另一个别名（`typescript -> @typescript/typescript6`）。
+ * 别名保留 `npm:<包名>@` 前缀，普通依赖保留原有的 `^` / `~` 前缀。
+ *
+ * @param {Record<string, unknown>} pkg package.json 对象（就地改写）
+ * @param {Array<{name: string, target: string}>} candidates 本组候选
+ * @returns {string[]} 实际改写的字段名（按字典序）
+ */
+export function applyNpmCandidates(pkg, candidates) {
+  const changed = new Set();
+  for (const field of ["dependencies", "devDependencies"]) {
+    const bucket = asRecord(pkg[field]);
+    if (!bucket) {
+      continue;
+    }
+    for (const [fieldName, raw] of Object.entries(bucket)) {
+      if (typeof raw !== "string") {
+        continue;
+      }
+      const alias = parseAliasSpec(raw);
+      const packageName = alias?.name ?? fieldName;
+      const candidate = candidates.find((item) => item.name === packageName);
+      if (!candidate) {
+        continue;
+      }
+      if (alias) {
+        const prefix = /^[\^~]/.exec(alias.range)?.[0] ?? "";
+        bucket[fieldName] = `npm:${alias.name}@${prefix}${candidate.target}`;
+      } else {
+        const prefix = /^[\^~]/.exec(raw)?.[0] ?? "";
+        bucket[fieldName] = `${prefix}${candidate.target}`;
+      }
+      changed.add(fieldName);
+    }
+  }
+  return [...changed].sort();
+}
+
+/**
  * PR 正文。读数优先：每一格都带「怎么复现这条读数」的命令。
  * @param {{group: UpdateGroup, date: string, ghRepo?: string | undefined, runUrl?: string | undefined}} input 入参
  * @returns {string}
