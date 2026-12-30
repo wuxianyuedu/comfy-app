@@ -36,3 +36,7 @@
 - **合并 master 的冲突处理**：上游同批动了 AGENTS.md / `docs/README.md` / 主规范（TypeDoc 链退役、`doc:check`
   回到 D0）。冲突三份都取了本分支的精简版，再把上游事实并进来：`docs/README.md` 的 API 文档那行改成
   「TypeDoc 链已整体删除」、AGENTS.md 硬规则 7 补上 D0 含 `pnpm doc:check`。
+
+- **第二次合并 master（清理 audits/superpowers 历史过程文档）**：`docs/doc-lifecycle.md` 同步上游那两节的
+  新判据（过程文档去留只看「还有没有未闭环诉求 / 还有没有人引用它」；结论留下、流水不留）；
+  `docs/README.md` 的审计台账 / 设计规格两行改成「只留仍被引用的 / 仍在推进或被引用的」。

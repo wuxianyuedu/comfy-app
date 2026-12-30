@@ -34,8 +34,8 @@ AIGC:
 | 流程图 · CI 判决链                                    | [guides/ci-ga-flow.md](guides/ci-ga-flow.md)                                       | 流程地图                    |
 | 使用指南（各 `docs/guide-*.md` / `docs/guides/*.md`） | `docs/guides/`、`docs/guide-*.md`                                                  | 配套                        |
 | 文档生命周期与台账巡检                                | [doc-lifecycle.md](doc-lifecycle.md)                                               | 流程规则                    |
-| 审计整改报告                                          | `docs/audits/`                                                                     | 过程跟踪（闭环后删）        |
-| 功能设计规格                                          | `docs/superpowers/specs/`                                                          | 归档参考                    |
+| 审计整改报告 / 读数台账                               | `docs/audits/`                                                                     | 过程跟踪（只留仍被引用的）  |
+| 功能设计规格                                          | `docs/superpowers/specs/`                                                          | 只留仍在推进或被引用的      |
 | 生成文档（占位符原文）                                | 本地 `pnpm doc:render` 生成（不入库）                                              | 自动生成                    |
 | API 文档（已退役）                                    | TypeDoc 链已整体删除；需要时直接查源码与 JSDoc                                     | 无                          |
 

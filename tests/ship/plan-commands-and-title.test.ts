@@ -13,7 +13,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
     hasMessage: true,
     merge: true,
     /* 远端名是**每台克隆机器自己的事实**（并行检出里实测见过 `cnb`，本检出是
-     * `origin`，见 docs/audits/2026-10-12 R12-01），所以夹具故意给一个不是 `origin`
+     * `origin`），所以夹具故意给一个不是 `origin`
      * 的名字：计划里那一行必须用**解析出的**远端名 —— 写死 `origin` 时这一版在 push
      * 那一段就起不来，而 dry-run 照样打印得很漂亮：计划与执行两头都写着同一条错。 */
     remote: "cnb",
