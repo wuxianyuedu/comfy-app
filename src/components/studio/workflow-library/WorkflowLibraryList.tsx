@@ -56,6 +56,14 @@ type WorkflowLibraryListProps = {
  * 测试模型页同款交互），选中项高亮，右侧详情联动。三态必须可区分（规范 10.5）：
  * 加载中 → 骨架；拉取超时 → 提示「仍在加载」；确实没有 → 引导导入或配置目录。
  */
+
+const recentWorkflowRows = (recents: Array<string>, workflows: Array<WorkflowRow>) => {
+  const byId = new Map(workflows.map((row) => [row.id, row]));
+  return recents
+    .map((id) => byId.get(id))
+    .filter((row): row is WorkflowRow => !!row)
+    .slice(0, 20);
+};
 export const WorkflowLibraryList = (props: WorkflowLibraryListProps) => {
   const {
     workflows,

@@ -76,7 +76,6 @@ export const WorkflowLibrary = () => {
             dragActive={c.importState.listDragActive}
             fileErr={c.importState.dropErr}
             hasActiveFilters={c.hasActiveFilters}
-            libraryEmpty={c.libraryEmpty}
             loadError={c.loadError}
             loading={c.loading}
             localRootsHint={c.localRootsHint}

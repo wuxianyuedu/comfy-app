@@ -44,7 +44,7 @@ export const WorkflowLibraryDetailPane = ({
   detailOpenedAtRef,
 }: {
   c: WorkflowLibraryController;
-  detailOpenedAtRef: { current: number };
+  detailOpenedAtRef: { current: number | null };
 }) => (
   <ResizablePanel defaultSize="70" minSize="40">
     <div className="h-full min-w-0 overflow-hidden">
