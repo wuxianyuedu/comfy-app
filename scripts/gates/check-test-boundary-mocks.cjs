@@ -64,7 +64,12 @@ function isTestFile(rel) {
   return TEST_FILE_RE.test(rel);
 }
 
-/** 从 `(` 之后读取静态字符串字面量（单/双引号；模板串按字面）；@param {string} src @param {number} afterParen @returns {string | null} */
+/**
+ * 从 `(` 之后读取静态字符串字面量（单/双引号；模板串按字面）。
+ * @param {string} src
+ * @param {number} afterParen
+ * @returns {string | null}
+ */
 function readStringLiteral(src, afterParen) {
   let i = afterParen;
   while (i < src.length && /\s/.test(src[i])) {
@@ -185,7 +190,12 @@ function normalizeTargetPath(target) {
     .replace(/\/index$/, "");
 }
 
-/** 把 mock 说明符解析成仓库相对 src 路径（POSIX）；外部包/Node 内置/tests 不算业务模块，非业务返回 null；@param {string} target @param {string} testRel @returns {string | null} */
+/**
+ * 把 mock 说明符解析成仓库相对 src 路径（POSIX）；外部包/Node 内置/tests 不算业务模块，非业务返回 null。
+ * @param {string} target
+ * @param {string} testRel
+ * @returns {string | null}
+ */
 function resolveSrcTarget(target, testRel) {
   let raw = target;
   if (raw.startsWith("~/") || raw.startsWith("@/")) {
@@ -370,6 +380,7 @@ function compareChanges(changes, readBaseline, readAfter, log) {
     );
     return 1;
   }
+  log(`${TAG} ✓ 没有新增业务模块 mock（${changes.length} 份改动测试）`);
   return 0;
 }
 
