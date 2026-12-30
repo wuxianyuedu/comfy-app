@@ -420,7 +420,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 两边任一取不到都退 2（没有结论，不是「没有违规」）。纯读文件、零网络、零子进程。
   run "cn() 静默丢类" node scripts/gates/check-cn-lost-classes.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
-  run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
   # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
   # D 组里剩下的、带 `--staged` 的判据**全部**搬进来（`--changed` 的「故事面」留在
   # D 组：它的改动面语义不同 —— 含本地未暂存 / 未跟踪，提交那一刻判的不是「这次
@@ -433,7 +432,7 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 拆成 6 条各起一次进程反而更贵。
   # 代价：D0 组步之和 ≈47s（暂存面命中 src 时）、≈15s（只碰文档 / 碎片时）。
   # 换来的是这些形态红在**提交那一刻**就现形，不必等平台 CI 那一趟往返。
-  run "AST 判据聚合（6 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
+  run "AST 判据聚合（7 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
   run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
@@ -662,7 +661,7 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 退出入库产物（与 #2231 对 `docs/api/` 的处置同族），没有「提交进 git 的镜像」
   # 可判，也没有「同批带上」这个动作。谁需要原文谁本地跑一次 `pnpm doc:render`，
   # 产物只在本机（`.gitignore` 的 `/docs/generated/`）。
-  # API 文档生成与自检（`check-docs-api.cjs --staged`，规范 §13.5.5.1）**已挪到
+  # （原 API 文档生成与自检已移除，#7897）
   # 平台侧**，2026-11-05 起进一步降到**每日档**（`.cnb.yml` 的「每日 API 文档生成与自检」，
   # 见 §13.5.23 / ISSUE #2537）：PR 侧不再即时判，最晚次日 01:00 暴露（窗口 ≤24h）。挪它的
   # 理由与上面那条同款，但这一条更硬：它的**输入面跳过是必要条件、不是优化** —— 重生成一次是
