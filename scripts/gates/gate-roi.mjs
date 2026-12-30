@@ -202,12 +202,23 @@ function collectTests() {
 export function churnMap(days = WINDOW_DAYS) {
   let out;
   try {
-    out = execFileSync("git", ["log", `--since=${days} days ago`, "--name-only", "--format=%x1e"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    out = execFileSync(
+      "git",
+      [
+        "-c",
+        "core.quotePath=false",
+        "log",
+        `--since=${days} days ago`,
+        "--name-only",
+        "--format=%x1e",
+      ],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
   } catch {
     return null;
   }
