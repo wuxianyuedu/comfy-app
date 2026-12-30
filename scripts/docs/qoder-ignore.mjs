@@ -86,10 +86,6 @@ export const IGNORE_SECTIONS = [
     section: "生成物与工具缓存",
     entries: [
       {
-        pattern: "/docs/api/",
-        why: "TypeDoc 的生成物（几千份 .md；判据那一格会自己重新生成，不进 git）",
-      },
-      {
         pattern: "/docs/generated/",
         why: "编辑文档的渲染态镜像（#3586 起不入库）：本地跑 pnpm doc:render 才存在，正文与源逐字重复，不必让检索命中两份",
       },
