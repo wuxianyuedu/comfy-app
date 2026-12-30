@@ -91,10 +91,13 @@ describe("跨平台启动编排（dev-launcher.mjs）", () => {
     `进程组回收真跑：spawnInGroup 起的进程树被杀完不留孤儿`,
     async () => {
       // 目标：一条带两个子进程的 shell —— 单杀 leader 会留下这两个子进程。
+      // 子命令写成 `sleep 60; :`（而不是单条 `sleep 60 # marker`）：`.sh` 是 bash 的宿主上
+      // bash / dash 都会把「最后一条命令」exec 优化成 sleep 本身，那条 `# marker` 随 sh 一起消失，
+      // 于是 `ps` 只剩 1 条命中、断言恒假 —— 判据（进程组回收）根本没被测到。
       const marker = `comfyapp-tree-${Date.now()}`;
       const child = spawnInGroup({
         command: "sh",
-        args: ["-c", `sh -c 'sleep 60 # ${marker}' & sh -c 'sleep 60 # ${marker}' & wait`],
+        args: ["-c", `sh -c 'sleep 60; : # ${marker}' & sh -c 'sleep 60; : # ${marker}' & wait`],
         cwd: process.cwd(),
       });
       expect(await waitUntil(() => countMarkedProcesses(marker) >= 3, 8000)).toBe(true);
