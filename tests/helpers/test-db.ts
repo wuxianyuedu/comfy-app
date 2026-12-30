@@ -343,9 +343,9 @@ export type TestTables = {
   workflowTemplates: Array<Row>;
 };
 
-/* 实例本体就是 drizzle（$reset/$tables/$sqlTrace 是 Object.assign 挂上去的附加键，
- * 见 getTestDb 内注释）：类型取与 drizzle 的交集，测试里不再需要强转。 */
+/* 实例本体就是 drizzle（$reset/$dispose/$tables/$sqlTrace 是 Object.assign 附加键）：交集类型避免强转。 */
 export type TestDb = SqliteRemoteDatabase<typeof schema> & {
+  $dispose(): void;
   $reset(): void;
   /** 本条用例经过宿主的 SQL 顺序（`$reset()` 清空）。判「读有没有落在事务内」用它。 */
   $sqlTrace: Array<string>;
@@ -438,10 +438,8 @@ function getRow(table: string, id: string): Row {
 }
 
 /**
- * 语句级注入点（ISSUE #2586 用它的唯一理由：验「中途失败 ⇒ 已提交的写不留痕」）。`sqlite-proxy` 的宿主回调是
- * 本仓唯一「所有 SQL 都经过、且能改行为」的地方 —— 没有这个口子就无法测事务回滚：真库里造「第二条必失败」
- * 要么依赖巧合（约束冲突面已被仓储挡掉），要么得往生产代码塞测试钩子。生命周期：钩子挂在模块上，由 `$reset()`
- * （每个用例的 `beforeEach` 都调）摘干净，作用域就是**一条用例**，忘了摘也不会传染下一条。 */
+ * 语句级注入点：`sqlite-proxy` 宿主回调是本仓唯一所有 SQL 都经过、能改行为的地方；
+ * 钩子由 `$reset()` 清空，作用域就是一条用例。 */
 type StatementHook = {
   hits: number;
   left: number;
@@ -453,10 +451,8 @@ const statementHooks: Array<StatementHook> = [];
 const sqlTrace: Array<string> = [];
 
 /**
- * 让接下来匹配这条谓词的语句抛错（默认只拦一次，之后原样放行）。
- * @param makeError 造错误用的工厂。**默认给非锁族错误**：那样 #2586 的有界重试会「认不出原因就原样抛」，测到的
- *        是回滚而不是重试。要测撞锁那条路，自己造 `cause.code = "SQLITE_BUSY"` 的错误（`sqlite-error.ts` 沿 cause 链取码）。
- * @returns `hits()` 读到这条钩子实际拦下几次 —— 「第二条失败 ⇒ 只试了一次」这类断言靠它。 */
+ * 让接下来匹配这条谓词的语句抛错（默认只拦一次，之后原样放行）。默认非锁族错误：测回滚而非重试；
+ * 测撞锁自己造 `SQLITE_BUSY`。`hits()` 返回实际拦下次数。 */
 export function armStatementFailure(
   match: (sql: string, method: string) => boolean,
   makeError: () => Error = () => new Error("测试注入：这条语句被用例挡住"),
@@ -618,8 +614,16 @@ export function createTestDb(): TestDb {
     sqlTrace.length = 0;
   };
 
-  // 把 $reset / $tables 挂到 drizzle 实例上，供测试与 vi.mock 共用同一对象
+  // 把 $reset / $dispose / $tables 挂到 drizzle 实例上，供测试与 vi.mock 共用同一对象
+  const dispose = (): void => {
+    sqlite.close();
+    if (currentSqlite === sqlite) {
+      currentSqlite = null;
+      currentDb = null;
+    }
+  };
   const api: TestDb = Object.assign(db, {
+    $dispose: dispose,
     $reset: reset,
     $tables: tables,
     $sqlTrace: sqlTrace,
@@ -641,11 +645,7 @@ export function getTestDb(): TestDb {
 
 let seedSeq = 0;
 
-/**
- * seed 期用的密钥加密：与 `lib/core/repository-user.ts` 落库前调用的是**同一个**
- * `encryptLlmKey`（不是再写一份），否则 helper 与生产写入会各自漂移 —— 而
- * 「密文形态」恰恰是 `LlmConfigRepository` / `RemoteModelRepository` 的关键行为。
- */
+/** seed 期密钥加密复用 `repository-user.ts` 同一个 `encryptLlmKey`，避免密文形态漂移。 */
 function encryptSeedLlmKey(plain: string | null | undefined): string | null {
   if (plain === null || plain === undefined || plain === "") {
     return null;
@@ -654,13 +654,8 @@ function encryptSeedLlmKey(plain: string | null | undefined): string | null {
 }
 
 /**
- * 直接往 `llmConfig` 插一行指定 id 的配置（不合规形态的夹具）。
- *
- * 仓储只会写 `id = "singleton"`（`upsertSingleton` 的 `findSingleton` 也按这个字面量读），
- * 而**历史 / 手写 / 迁移**会在那张表里留下别的 id。要复现那一形态（ISSUE #5440：一行 id
- * 写偏就让「模型适配」页整页空态），夹具必须造得出「表里有行、但读侧取不到」的状态 ——
- * 走仓储造不出来。
- */
+ * 直接往 `llmConfig` 插一行指定 id 的配置（不合规形态夹具）：复现历史 / 迁移留下的非 `singleton`
+ * 行，走仓储造不出来。 */
 export function insertRawLlmConfigRow(id: string, over: { extraModels?: unknown } = {}): void {
   insertInto("llmConfig", {
     id,
