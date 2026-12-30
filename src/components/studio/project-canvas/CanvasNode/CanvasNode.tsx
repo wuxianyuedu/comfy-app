@@ -19,6 +19,7 @@ import { useGenerate } from "./hooks/use-generate";
 import { useShotGenerationWriteback } from "./hooks/use-shot-generation-writeback";
 import { requestShotRedo } from "~/lib/production/shot-writeback";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "../../project-workspace/ProjectScope";
 import { ErrorPanel } from "./ErrorPanel";
 import { FilePicker } from "~/components/ui/file-picker";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
@@ -26,6 +27,7 @@ import { CanvasNodeContent, CanvasNodeKindBody } from "./CanvasNodeBody";
 
 export const CanvasNode = React.memo(({ id, data, selected }: NodeProps<CanvasNodeType>) => {
   const d = data;
+  const scopedProjectId = useScopedProjectId();
   const { setNodes, getNode, setEdges, fitView, screenToFlowPosition } = useReactFlow();
 
   /* 镜头节点生成落定 → 回写对应 Shot（Phase 3c-2b，见 hook 注释）。 */
@@ -40,8 +42,8 @@ export const CanvasNode = React.memo(({ id, data, selected }: NodeProps<CanvasNo
       return;
     }
     patch({ status: "idle", resultPath: undefined });
-    void requestShotRedo(getActiveId() ?? "", d.shotId);
-  }, [d.shotId, patch]);
+    void requestShotRedo(scopedProjectId ?? getActiveId() ?? "", d.shotId);
+  }, [d.shotId, patch, scopedProjectId]);
 
   const focusNode = () => fitView({ nodes: [{ id }], duration: 300, padding: 0.2, maxZoom: 1.2 });
 

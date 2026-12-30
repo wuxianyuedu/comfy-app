@@ -39,6 +39,7 @@ import { useMiniMapJump } from "../panels/use-mini-map-jump";
 import { useRelatedEdgesHighlight } from "./hooks/use-related-edges-highlight";
 import { ProjectEdge } from "../project-canvas/ProjectEdge";
 import { ProjectCanvasOverlays } from "./ProjectCanvasOverlays";
+import { useScopedProjectId } from "../project-workspace/ProjectScope";
 
 /* nodeTypes 注册：
  *  - canvasNode       ：原有逻辑节点（kind=image/video/script/agent/workflow/...）
@@ -188,10 +189,10 @@ function useCanvasProjectActions(
 }
 
 /* ── 内层画布（必须在 ReactFlowProvider 里） ── */
-const CanvasInner = () => {
+const CanvasInner = ({ projectId: projectIdProp }: { projectId?: string | undefined }) => {
   const toast = useToast();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(() => projectIdProp ?? null);
   const [projectName, setProjectName] = useState("未命名");
   /* 统一生产模型的完成状态（与工坊共读 production 行的 progress 一份，Phase 4b / §7）。 */
   const [progress, setProgress] = useState<ProductionProgress | null>(null);
@@ -218,7 +219,6 @@ const CanvasInner = () => {
   /* MiniMap → 主视口单击跳转。
    *  与下面 <MiniMap pannable zoomable onClick={onMiniMapJump} /> 配对。 */
   const onMiniMapJump = useMiniMapJump(rf);
-
   /* 双 rAF fitView：等 ReactFlow 完成本轮布局后再 fit，
    * 替代 setTimeout(80ms) 魔法数字（慢机器上可能布局未完成）。 */
   const requestFitView = useRequestFitView(fitView);
@@ -228,6 +228,7 @@ const CanvasInner = () => {
   /* 挂载水合抽到 use-canvas-hydration（#4235）：编排 + 失败收口 + 卸载守卫在那边
    * 一处内聚，这里只留接线。 */
   const hydrating = useCanvasHydration({
+    projectId: projectIdProp ?? null,
     requestFitView,
     screenToFlowPosition,
     setEdges,
@@ -390,10 +391,11 @@ const CanvasInner = () => {
 };
 
 /* ── Public component ── */
-export const ProjectCanvas = () => {
+export const ProjectCanvas = ({ projectId }: { projectId?: string | undefined } = {}) => {
+  const scopedProjectId = useScopedProjectId();
   return (
     <ReactFlowProvider>
-      <CanvasInner />
+      <CanvasInner projectId={projectId ?? scopedProjectId} />
     </ReactFlowProvider>
   );
 };

@@ -29,7 +29,7 @@ import {
 import { requestProjectSection, sectionFromView } from "../project-workspace/project-sections";
 import type { SidebarTabConfig } from "~/lib/shell/sidebar-tab-behavior";
 import { readSessionStorageItem, writeSessionStorageItem } from "~/lib/browser-storage";
-import { getActiveId, setActive } from "~/lib/project-canvas/canvas-store";
+import { clearActive, getActiveId, setActive } from "~/lib/project-canvas/canvas-store";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 import { useSidebarTabConfigQuery } from "./use-sidebar-tab-config";
@@ -112,8 +112,9 @@ export type WorkspaceTabsController = {
   closeProjectTabs: (projectId: string) => void;
   /** 页签条上点关闭。 */
   closeTab: (key: string) => void;
-  /** 打开/聚焦一个视图页签（侧栏、首页入口、应用事件都走这里）。 */
-  navigateTo: (view: WorkspaceView) => void;
+  /** 打开/聚焦一个视图页签（侧栏、首页入口、应用事件都走这里）。
+   *  项目页内跳转可显式传入所属项目 id，避免依赖全局活跃项目。 */
+  navigateTo: (view: WorkspaceView, projectIdOverride?: string | null) => void;
   /** 页签条上点某一页。 */
   selectTab: (key: string) => void;
   /** 页签列表（渲染页签条用）。 */
@@ -164,6 +165,20 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
     }
     writeTabsState(tabsState, isTransient);
   }, [tabsState, hydrated, isTransient]);
+  useEffect(() => {
+    /* 活跃项目始终跟随当前页签：切换 / 关闭 / 删除 / 重启恢复后，页签绑定的
+     * projectId 与全局活跃项目保持一致；当前页不是项目页签时清空。 */
+    if (!hydrated) {
+      return;
+    }
+    const activeTab = findTab(tabsState.tabs, tabsState.activeKey);
+    const projectId = activeTab?.projectId;
+    if (projectId !== null && projectId !== undefined && projectId !== "") {
+      setActive(projectId);
+    } else {
+      clearActive();
+    }
+  }, [tabsState, hydrated]);
 
   /* 当前视图 id —— 判据只认「视图」，同一视图的两个项目页签算同一屏。
    * 「界面打开」的日志（含耗时）不在这里写：它要等这一屏**内容真的挂载**才算
@@ -171,11 +186,10 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
   const viewMode: WorkspaceView = findTab(tabsState.tabs, tabsState.activeKey)?.view ?? HOME_VIEW;
 
   const navigateTo = useCallback(
-    (view: WorkspaceView) => {
-      /* 绑的是 store 的同步读数，不是组件里那个 `activeProjectId` React 状态：
-         「打开项目」的 handler 里 setActive(id) 与 navigateTo 是同一次事件先后调用的，
-         读状态会拿到旧值 ⇒ 项目页签被开成"无项目"或直接丢绑。 */
-      const projectId = getActiveId();
+    (view: WorkspaceView, projectIdOverride?: string | null) => {
+      /* 项目页内跳转显式携带页签自己的 projectId；其余入口读同步过的全局
+       * 活跃项目（页签状态变更后的同步 effect 保证二者一致）。 */
+      const projectId = projectIdOverride === undefined ? getActiveId() : projectIdOverride;
       setTabsState((prev) => openViewTab(prev, view, projectId, isTransient));
       /* 切视图时把壳的激活页带回主应用（#4898「点了没反应」）；但落回 ComfyUI 视图时按
          上次那档恢复（网页档且页签仍在 → 回 iframe，不重载）（#6599）。 */

@@ -347,6 +347,15 @@ describe("useFilmStudio", () => {
     expect(result.current.projectShotCount).toBe(2);
   });
 
+  it("显式 projectId 优先于全局活跃项目（隐藏页签不串项目）", async () => {
+    getActiveIdMock.mockReturnValue("proj_global");
+    fetchProductionMock.mockResolvedValue({ shots: [{ id: "a" }] });
+    const { result } = renderHook(() => useFilmStudio("proj_tab"));
+    await expect.poll(() => fetchProductionMock).toHaveBeenCalledWith("proj_tab");
+    await expect.poll(() => result.current.projectShotCount).toBe(1);
+    expect(fetchProductionMock).not.toHaveBeenCalledWith("proj_global");
+  });
+
   it("无活跃项目 / 无镜头时回落剧本模式", async () => {
     const { result } = renderHook(() => useFilmStudio());
     await expect.poll(() => vanilla.skill.list.query).toHaveBeenCalled();

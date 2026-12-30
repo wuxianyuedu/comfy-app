@@ -24,15 +24,23 @@ export type WorkshopPipelineProps = {
   hideStageRail?: boolean | undefined;
   /** 受控模式下阶段变化的上报（项目页据此同步左列表高亮）。 */
   onTabChange?: ((tab: Tab) => void) | undefined;
+  /** 所属项目 id；项目页签显式传入，独立路由不传时回落作用域 / 全局活跃项目。 */
+  projectId?: string;
   /** 受控阶段游标：项目页左侧列表驱动工坊分区时传入（ISSUE #4765）。
    *  不传 = 自治模式（独立 /workshop 路由），阶段状态由工坊自管。 */
   tab?: Tab;
 };
 
-export const WorkshopPipeline = ({ tab, onTabChange, hideStageRail }: WorkshopPipelineProps) => {
-  const controller = useWorkshopPipeline(
-    tab === undefined ? undefined : { controlledTab: tab, onControlledTabChange: onTabChange },
-  );
+export const WorkshopPipeline = ({
+  tab,
+  onTabChange,
+  hideStageRail,
+  projectId,
+}: WorkshopPipelineProps) => {
+  const controller = useWorkshopPipeline({
+    ...(tab === undefined ? {} : { controlledTab: tab, onControlledTabChange: onTabChange }),
+    ...(projectId === undefined ? {} : { projectId }),
+  });
 
   /* 剧本阶段聚焦（ISSUE #5395）：参考 Arc Studio / Final Draft 的 Focus Mode ——
    * 当前阶段只留写作所需面板。纯视觉开关，不写草稿、不改阶段状态；其他阶段

@@ -25,6 +25,7 @@ import { useProjectHome } from "../project-home/hooks/use-project-home";
 import type { WorkspaceView } from "../panels/NavItems";
 import type { Tab } from "~/components/workshop/stage-config";
 import { ProjectSectionRail } from "./ProjectSectionRail";
+import { ProjectScopeProvider } from "./ProjectScope";
 import {
   isWorkshopSection,
   peekPendingSection,
@@ -36,8 +37,9 @@ export type ProjectWorkspaceProps = {
   /** 删除本项目（上层负责：删本地+服务端、关页签、刷新活跃项目）。 */
   // oxlint-disable-next-line typescript/no-invalid-void-type -- 兼容同步上层回调（返回 void）与异步删除结果
   onDeleteProject: (projectId: string) => Promise<boolean> | void;
-  /** 旧的视图级跳转入口（项目主页入口卡 / 状态卡「去工坊继续」）—— 上层翻译成分区。 */
-  onNavigate: (view: WorkspaceView) => void;
+  /** 旧的视图级跳转入口（项目主页入口卡 / 状态卡「去工坊继续」）—— 上层翻译成分区。
+   *  第二个参数是当前页签自己的项目 id（不依赖全局活跃项目）。 */
+  onNavigate: (view: WorkspaceView, projectId?: string | null) => void;
   /** 当前项目 id —— 页签绑定的那一个（多项目页签同场时各渲染各的，不读全局活跃）。 */
   projectId: string;
   projectName: string;
@@ -101,6 +103,12 @@ export const ProjectWorkspace = ({
   }, []);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const handleNavigate = useCallback(
+    (view: WorkspaceView) => {
+      onNavigate(view, projectId);
+    },
+    [onNavigate, projectId],
+  );
   const [deletingProject, setDeletingProject] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const handleConfirmDelete = useCallback(async () => {
@@ -129,28 +137,29 @@ export const ProjectWorkspace = ({
         <WorkshopPipeline
           hideStageRail
           onTabChange={handleWorkshopTabChange}
+          projectId={projectId}
           tab={activeWorkshopTab}
         />
       );
     }
     switch (key) {
       case "canvas": {
-        return <ProjectCanvas />;
+        return <ProjectCanvas projectId={projectId} />;
       }
       case "film": {
-        return <FilmStudio />;
+        return <FilmStudio projectId={projectId} />;
       }
       case "library": {
-        return <ResourceLibrary />;
+        return <ResourceLibrary projectId={projectId} />;
       }
       case "outputs": {
-        return <ProjectOutputs />;
+        return <ProjectOutputs projectId={projectId} />;
       }
       case "overview": {
         return (
           <ProjectHomePage
             controller={home}
-            onNavigate={onNavigate}
+            onNavigate={handleNavigate}
             projectId={projectId}
             projectName={projectName}
           />
@@ -163,49 +172,51 @@ export const ProjectWorkspace = ({
   };
 
   return (
-    <div className="bg-canvas text-ink flex h-full min-h-0">
-      <aside className="border-border-subtle bg-sidebar/30 flex w-60 shrink-0 flex-col overflow-y-auto border-r p-3 lg:w-64">
-        <ProjectSectionRail
-          current={section}
-          onDelete={() => {
-            setConfirmDeleteOpen(true);
-          }}
-          onSelect={setSection}
-          overview={overview}
-          unavailable={loading || homeError !== ""}
-        />
-      </aside>
-      <div className="min-h-0 min-w-0 flex-1">
-        {[...mounted].map((key) => {
-          const active = mountKeyOf(section) === key;
-          return (
-            <div aria-hidden={!active} className={active ? "h-full" : "hidden h-full"} key={key}>
-              {renderMounted(key)}
-            </div>
-          );
-        })}
-      </div>
+    <ProjectScopeProvider projectId={projectId}>
+      <div className="bg-canvas text-ink flex h-full min-h-0">
+        <aside className="border-border-subtle bg-sidebar/30 flex w-60 shrink-0 flex-col overflow-y-auto border-r p-3 lg:w-64">
+          <ProjectSectionRail
+            current={section}
+            onDelete={() => {
+              setConfirmDeleteOpen(true);
+            }}
+            onSelect={setSection}
+            overview={overview}
+            unavailable={loading || homeError !== ""}
+          />
+        </aside>
+        <div className="min-h-0 min-w-0 flex-1">
+          {[...mounted].map((key) => {
+            const active = mountKeyOf(section) === key;
+            return (
+              <div aria-hidden={!active} className={active ? "h-full" : "hidden h-full"} key={key}>
+                {renderMounted(key)}
+              </div>
+            );
+          })}
+        </div>
 
-      {/* 删除确认：文案与「所有项目」屏同族 —— 该项目将连同画布内容一并删除。 */}
-      <ConfirmDialog
-        cancelLabel="取消"
-        confirmLabel="删除项目"
-        danger
-        description={`即将永久删除「${projectName}」。\n该操作不可撤销：画布内的节点与连线、生成任务、成片与工坊内容（含磁盘产物）、系列归属等将一并永久删除。${deleteError === null ? "" : `\n删除失败：${deleteError}`}`}
-        initialFocus="cancel"
-        onClose={() => {
-          if (!deletingProject) {
-            setConfirmDeleteOpen(false);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={() => {
-          void handleConfirmDelete();
-        }}
-        open={confirmDeleteOpen}
-        pending={deletingProject}
-        title="删除此画布项目？"
-      />
-    </div>
+        {/* 删除确认：文案与「所有项目」屏同族 —— 该项目将连同画布内容一并删除。 */}
+        <ConfirmDialog
+          cancelLabel="取消"
+          confirmLabel="删除项目"
+          danger
+          description={`即将永久删除「${projectName}」。\n该操作不可撤销：画布内的节点与连线、生成任务、成片与工坊内容（含磁盘产物）、系列归属等将一并永久删除。${deleteError === null ? "" : `\n删除失败：${deleteError}`}`}
+          initialFocus="cancel"
+          onClose={() => {
+            if (!deletingProject) {
+              setConfirmDeleteOpen(false);
+              setDeleteError(null);
+            }
+          }}
+          onConfirm={() => {
+            void handleConfirmDelete();
+          }}
+          open={confirmDeleteOpen}
+          pending={deletingProject}
+          title="删除此画布项目？"
+        />
+      </div>
+    </ProjectScopeProvider>
   );
 };

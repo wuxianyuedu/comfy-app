@@ -181,6 +181,47 @@ describe("关闭语义", () => {
   });
 });
 
+describe("项目页签批量关闭（dropProjectTabs）", () => {
+  it("关掉当前项目页签时落回最近的左邻项目页", () => {
+    const s = state(
+      [
+        ["project", "p1"],
+        ["project", "p2"],
+      ],
+      ["project", "p2"],
+    );
+    const after = dropProjectTabs(s, "p2");
+    expect(after.activeKey).toBe(projectTabKey("p1"));
+    expect(after.tabs.map((tab) => tab.projectId)).toEqual([null, "p1"]);
+  });
+
+  it("左侧没有可落的项目页时回首页", () => {
+    const s = state(
+      [
+        ["project", "p1"],
+        ["project", "p2"],
+      ],
+      ["project", "p1"],
+    );
+    const after = dropProjectTabs(s, "p1");
+    expect(after.activeKey).toBe(homeTab().key);
+    expect(after.tabs.map((tab) => tab.projectId)).toEqual([null, "p2"]);
+  });
+
+  it("删的不是当前页签时保持原 activeKey 不变", () => {
+    const s = state(
+      [
+        ["project", "p1"],
+        ["project", "p2"],
+      ],
+      ["project", "p2"],
+    );
+    const after = dropProjectTabs(s, "p1");
+    expect(after.activeKey).toBe(projectTabKey("p2"));
+    expect(after.tabs.map((tab) => tab.projectId)).toEqual([null, "p2"]);
+  });
+});
+
 describe("瞬时页签：切走即关（最多只有当前页可以是 transient）", () => {
   it("设置 / 模型库 / UI 控件总览 是瞬时页签，项目页 / 测试模型不是", () => {
     /* 默认判据 = 项目默认那份配置（ISSUE #3623 / #3798：每个全局视图的瞬时与否

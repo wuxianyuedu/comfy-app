@@ -62,7 +62,7 @@ export function useWorkshopPipeline(
     styles,
     videoWorkflowId,
     workflowId,
-  } = useWorkshopDraftState();
+  } = useWorkshopDraftState(options.projectId);
   const episodeTargetDurationSec = useEpisodeTargetDuration(activeProjectId);
   /* 镜头进度的节流闸门（见 `~/components/ui/use-throttled-progress`）。 */
   const [rendered, setRendered] = React.useState(false);
