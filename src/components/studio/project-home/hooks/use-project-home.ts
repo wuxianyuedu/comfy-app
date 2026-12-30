@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInterval } from "~/components/ui/use-interval";
 import { useAgentRun, type AgentRunController } from "~/components/agent-run/use-agent-run";
+import { subscribeAppEvent } from "~/lib/app-events";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { fetchProductionOutcome } from "~/lib/production/production-client";
 import {
@@ -121,6 +122,17 @@ export function useProjectHome(): ProjectHomeController {
       guard.dispose();
     };
   }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) {
+      return;
+    }
+    return subscribeAppEvent("project:production-changed", (payload) => {
+      if (payload.projectId === projectId) {
+        void load();
+      }
+    });
+  }, [projectId, load]);
 
   /* run 跑动 / 待确认时顺带刷新项目状态：引擎每一步都会改 production，
    * 不刷的话主页的阶段条会停在「启动前」的样子。停着的时候不轮询（无人看时

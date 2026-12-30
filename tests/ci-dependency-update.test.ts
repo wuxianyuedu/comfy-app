@@ -24,7 +24,7 @@ import {
   prBody,
   prTitle,
 } from "../scripts/ci/ci-dependency-update-model.mjs";
-import { fileBlockedIssue } from "../scripts/ci/ci-dependency-update-pr.mjs";
+import { fileBlockedIssue } from "../scripts/ci/ci-dependency-update-blocked-issue.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WORKFLOW = readFileSync(
@@ -360,11 +360,22 @@ describe("实现约束", () => {
     expect(shellOption).toBeNull();
   });
 
+  it("提交自带 bot 身份（GitHub 托管 runner 没有全局 git 身份）", () => {
+    expect(PR_SOURCE).toContain("user.name=github-actions[bot]");
+    expect(PR_SOURCE).toContain("user.email=41898282+github-actions[bot]@users.noreply.github.com");
+    expect(PR_SOURCE).toContain('verb === "commit"');
+  });
+
   it("workflow 走镜像令牌开 PR（源库侧），不是内置 token", () => {
     expect(WORKFLOW).toContain("secrets.CNB_MIRROR_TOKEN");
     expect(WORKFLOW).toContain("secrets.CNB_PULL_REQUEST_TOKEN");
     expect(WORKFLOW).toContain("ci-dependency-update-pr.mjs");
     expect(WORKFLOW).toContain("schedule:");
     expect(PR_SOURCE).toContain('io.env["CNB_PULL_REQUEST_TOKEN"] ?? token');
+  });
+
+  it("workflow 检出取全量历史（pre-commit 的来源锚要解析历史提交）", () => {
+    expect(WORKFLOW).toContain("fetch-depth: 0");
+    expect(WORKFLOW).not.toContain("fetch-depth: 1");
   });
 });

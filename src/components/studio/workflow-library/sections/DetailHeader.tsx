@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { Switch } from "~/components/ui/switch";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
-import { modeLabel } from "../workflow-library-config";
+import { modeGroupLabel, modeLabel } from "../workflow-library-config";
 import type { WorkflowRow } from "../workflow-library-config";
 import type { DetailHeaderProps } from "./DetailHeaderParts";
 import { fileNameOf, mtimeOf } from "./DetailHeaderParts";
@@ -67,7 +67,7 @@ const ModesChip = ({ workflow }: { workflow: WorkflowRow }) => {
               ? "该工作流支持多种模式，点击查看全部"
               : modes[0] !== undefined && modes[0] !== ""
                 ? `${modeLabel(modes[0])}（${modes[0]}）`
-                : undefined
+                : modeGroupLabel(workflow.taskType)
           }
           wrap
         >
@@ -95,7 +95,7 @@ const ModesChip = ({ workflow }: { workflow: WorkflowRow }) => {
               }`}
               key={code}
             >
-              {modeLabel(code)}
+              {modeGroupLabel(code)}
               {code === workflow.defaultMode ? "（默认）" : ""}
             </span>
           ))}

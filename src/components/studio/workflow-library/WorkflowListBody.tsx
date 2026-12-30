@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
 import type { WorkflowTreeViewId } from "./workflow-library-views";
@@ -20,12 +21,15 @@ type WorkflowListBodyProps = {
   favoriteRows: Array<WorkflowRow>;
   favorites: Record<string, true>;
   flatRows: ReadonlyArray<FlatRow>;
+  hasActiveFilters?: boolean | undefined;
   isFlatView: boolean;
   layout: WorkflowTreeLayoutId;
   loadError: string | null;
   loading: boolean;
   localRootsHint: string | null;
   markRecent: (id: string) => void;
+  modeContracts: Array<ModeContract>;
+  onClearFilters?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onLoadPending?: ((pending: PendingRow) => void) | undefined;
   onRefresh?: (() => void) | undefined;
@@ -59,12 +63,15 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
     favoriteRows,
     favorites,
     flatRows,
+    hasActiveFilters = false,
     isFlatView,
     layout,
     loadError,
     loading,
     localRootsHint,
     markRecent,
+    modeContracts,
+    onClearFilters,
     onImport,
     onLoadPending,
     onRefresh,
@@ -91,9 +98,11 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
   if (empty) {
     return (
       <WorkflowListStates
+        hasActiveFilters={hasActiveFilters}
         loadError={loadError}
         loading={loading}
         localRootsHint={localRootsHint}
+        onClearFilters={onClearFilters}
         onImport={onImport}
         onRefresh={onRefresh}
         onSearchChange={onSearchChange}
@@ -117,6 +126,7 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
         clearRecent={clearRecent}
         favorites={favorites}
         markRecent={markRecent}
+        modeContracts={modeContracts}
         onSelect={onSelect}
         pinned={pinned}
         rows={view === "recent" ? recentRows : favoriteRows}
@@ -134,6 +144,7 @@ export const WorkflowListBody = (props: WorkflowListBodyProps) => {
         batch={batch}
         favorites={favorites}
         markRecent={markRecent}
+        modeContracts={modeContracts}
         onSelect={onSelect}
         pinned={pinned}
         selectedId={selectedId}

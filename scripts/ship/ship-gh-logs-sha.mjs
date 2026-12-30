@@ -217,8 +217,9 @@ export async function runShaLogs(ctx) {
         slug: io["cnbIo"].slug,
       });
       if (relay.failed === "none" && relay.text !== null && relay.meta) {
+        const head = relay.meta.headSha ? ` · head_sha=${shortRelaySha(relay.meta.headSha)}` : "";
         log(
-          `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)} · 与目标 sha ${short} 一致`,
+          `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · marker sha=${shortRelaySha(relay.meta.sha)}${head} · 与目标 sha ${short} 一致`,
         );
         helperRenderRelayLogs(
           relay.text,
@@ -283,9 +284,16 @@ export async function runShaLogs(ctx) {
     /** @param {unknown} v 一条 run @returns {number} 排序用的 id */
     const idOf = (v) => (isRecord(v) ? Number(v["id"] ?? 0) : 0);
     const run = mine.sort((a, b) => idOf(b) - idOf(a))[0] ?? null;
+    const runStatus = isRecord(run) ? String(run["status"] ?? "") : "";
+    const runConclusion = isRecord(run) ? String(run["conclusion"] ?? "") : "";
     log(
       `[ship] GH 按 sha 命中 run #${String(isRecord(run) ? (run["id"] ?? "?") : "?")}（head_sha=${short}，共 ${String(mine.length)} 条）`,
     );
+    if (runStatus !== "" && runStatus !== "completed") {
+      log(
+        `[ship] 该 run 仍在跑（status=${runStatus}${runConclusion ? ` conclusion=${runConclusion}` : ""}）⇒ 日志可能不完整/尚未产出；可稍后再跑同一条命令。`,
+      );
+    }
     return await readRunJobLogs({ ghRepo, helpers, io, log, reqIo, run, token });
   } catch (error) {
     log(`[ship] 按 sha 回读出现异常（不改三态）：${redactSecrets(String(error), token)}`);

@@ -113,6 +113,8 @@ export type AppEvents = {
    * 分区枚举（§18 硬规则 22）—— 合法性由订阅侧按白名单收敛。`projectId`
    * 供多项目页签同场时各自过滤「这条是不是叫我了」。
    */
+  /** 项目 production 数据发生变化（如系列角色注入项目），主页据此重读。 */
+  "project:production-changed": { projectId: string };
   "project:section": { projectId?: string; section: string };
   /**
    * 请求工作区切到某个视图。载荷：视图 id（`WorkspaceView`）。
@@ -162,6 +164,8 @@ const PAYLOAD_VALIDATORS: { [K in AppEventName]: (value: unknown) => value is Ap
     (value["projectId"] === undefined || typeof value["projectId"] === "string"),
   "comfyapp:canvas-sync-changed": (value): value is undefined => value === undefined,
   "comfyapp:custom-nodes-updated": (value): value is undefined => value === undefined,
+  "project:production-changed": (value): value is AppEvents["project:production-changed"] =>
+    isRecord(value) && typeof value["projectId"] === "string",
   "project:section": (value): value is AppEvents["project:section"] =>
     isRecord(value) &&
     typeof value["section"] === "string" &&

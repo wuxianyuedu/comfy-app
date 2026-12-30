@@ -7,6 +7,42 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "~/trpc/react";
+import { errorText } from "~/lib/error-message";
+
+export type SeriesQueryState = {
+  error: string | null;
+  loading: boolean;
+  retry: () => void;
+};
+
+export type SeriesQueryStates = {
+  characterEpisodes: SeriesQueryState;
+  characters: SeriesQueryState;
+  currentEp: SeriesQueryState;
+  episodeCharacters: SeriesQueryState;
+  episodes: SeriesQueryState;
+  seasons: SeriesQueryState;
+  seriesList: SeriesQueryState;
+  workflows: SeriesQueryState;
+};
+
+function toQueryState(
+  query: {
+    error: unknown;
+    isError: boolean;
+    isLoading: boolean;
+    refetch: () => Promise<unknown>;
+  },
+  action: string,
+): SeriesQueryState {
+  return {
+    error: query.isError ? errorText(query.error, action) : null,
+    loading: query.isLoading,
+    retry: () => {
+      void query.refetch();
+    },
+  };
+}
 
 export function useSeriesOrganizerQueries(projectId?: string) {
   const trpc = useTRPC();
@@ -60,7 +96,19 @@ export function useSeriesOrganizerQueries(projectId?: string) {
   );
   const workflowList = useQuery(trpc.workflow.list.queryOptions(undefined));
 
+  const queryStates: SeriesQueryStates = {
+    seriesList: toQueryState(seriesList, "系列列表读取失败"),
+    seasons: toQueryState(seasons, "季列表读取失败"),
+    episodes: toQueryState(episodes, "集列表读取失败"),
+    currentEp: toQueryState(currentEp, "项目归属读取失败"),
+    characters: toQueryState(characterList, "角色列表读取失败"),
+    episodeCharacters: toQueryState(episodeChars, "本集角色读取失败"),
+    characterEpisodes: toQueryState(charEpisodes, "角色引用读取失败"),
+    workflows: toQueryState(workflowList, "工作流列表读取失败"),
+  };
+
   return {
+    queryStates,
     seriesList: seriesList.data,
     seasons: seasons.data,
     episodes: episodes.data,

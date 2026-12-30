@@ -7,6 +7,10 @@ import { Button } from "~/components/ui/button";
 import { FieldLabel } from "~/components/ui/field";
 import { textHandler } from "~/lib/form-props";
 import { cn } from "~/lib/utils";
+import { InlineRenameInput } from "./InlineRenameInput";
+import { SeriesProductionSync } from "./SeriesProductionSync";
+import { SeriesQueryError } from "./SeriesQueryError";
+import { SeriesDeleteButton } from "./SeriesDeleteButton";
 import type { SeriesOrganizerController } from "./hooks/use-series-organizer";
 
 type SeriesCharacterLibraryProps = {
@@ -29,6 +33,8 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
     return <div className="text-ink-faint text-xs">选择一个系列后，可管理该系列的角色库。</div>;
   }
   const seriesId = c.seriesId;
+  const seriesTitle =
+    (c.seriesList ?? []).find((item) => item.id === seriesId)?.title ?? "当前系列";
 
   return (
     <div className="flex flex-col gap-2">
@@ -42,18 +48,19 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
           return (
             <div className="flex flex-col gap-1" key={ch.id}>
               <div className="group border-border flex items-center gap-2 rounded-lg border px-2 py-2">
-                <input
-                  className="focus-visible:ring-ring/50 flex-1 bg-transparent text-base outline-none focus-visible:ring-1"
-                  defaultValue={ch.name}
-                  onBlur={(e) => {
-                    if (e.target.value && e.target.value !== ch.name) {
-                      c.updateCharacter(ch.id, { name: e.target.value });
-                    }
-                  }}
+                <span
+                  className="flex min-w-0 flex-1"
                   onFocus={() => {
                     c.inspectCharacterEpisodes(ch.id);
                   }}
-                />
+                >
+                  <InlineRenameInput
+                    ariaLabel="角色名称"
+                    className="focus-visible:ring-ring/50 flex-1 bg-transparent text-base outline-none focus-visible:ring-1"
+                    onRename={(name) => c.updateCharacter(ch.id, { name })}
+                    value={ch.name}
+                  />
+                </span>
                 <Button
                   className="h-7 px-2 text-xs"
                   onClick={() => {
@@ -67,29 +74,35 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
                 >
                   {inspected ? "收起引用" : "引用"}
                 </Button>
-                <Button
-                  className="text-destructive h-7 px-2 text-xs"
-                  onClick={() => {
-                    c.deleteCharacter(ch.id);
-                  }}
-                  variant="ghost"
-                >
-                  删除
-                </Button>
+                <SeriesDeleteButton
+                  description={`删除角色「${ch.name}」${
+                    inspected ? `将从 ${refs.length} 集解除引用` : "将从所有引用它的集解除引用"
+                  }，且不可恢复。`}
+                  onDelete={() => c.deleteCharacter(ch.id)}
+                  title="删除此角色？"
+                />
               </div>
               {inspected && (
-                <div className="text-ink-faint pl-2 text-xs">
-                  {refs.length === 0
-                    ? "该角色尚未被任何集引用。"
-                    : `该角色被 ${refs.length} 集引用（改动会影响这些集）：${refs
-                        .map((r) => `S${r.seasonNumber}E${r.episodeNumber} ${r.title || "未命名"}`)
-                        .join("、")}`}
+                <div className="pl-2">
+                  <SeriesQueryError state={c.queryStates.characterEpisodes} />
+                  {c.queryStates.characterEpisodes.error === null && (
+                    <div className="text-ink-faint text-xs">
+                      {refs.length === 0
+                        ? "该角色尚未被任何集引用。"
+                        : `该角色被 ${refs.length} 集引用（改动会影响这些集）：${refs
+                            .map(
+                              (r) => `S${r.seasonNumber}E${r.episodeNumber} ${r.title || "未命名"}`,
+                            )
+                            .join("、")}`}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           );
         })}
       </div>
+      <SeriesQueryError state={c.queryStates.characters} />
       <div className="flex items-center gap-2">
         <FieldLabel className="flex flex-1 items-center gap-2">
           <span className="text-ink-faint text-xs">新角色</span>
@@ -102,14 +115,24 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
         </FieldLabel>
         <Button
           className="h-8"
-          disabled={!newName.trim() || c.characters === undefined}
+          disabled={!newName.trim() || c.characters === undefined || c.createCharacterPending}
           onClick={() => {
-            c.createCharacter(seriesId, newName.trim());
-            setNewName("");
+            const name = newName.trim();
+            if (name === "") {
+              return;
+            }
+            void c
+              .createCharacter(seriesId, name)
+              .then(() => {
+                setNewName("");
+              })
+              .catch(() => {
+                /* catch-ignore: 创建失败已由 mutation 的 onError toast 反馈，输入保留供重试 */
+              });
           }}
           variant="primary-solid"
         >
-          新建角色
+          {c.createCharacterPending ? "创建中…" : "新建角色"}
         </Button>
       </div>
 
@@ -139,10 +162,12 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
                     </Button>
                   </div>
                 ))}
-                {(c.episodeCharacters ?? []).length === 0 && (
-                  <span className="text-ink-faint text-xs">本集尚未关联任何角色。</span>
-                )}
+                {c.queryStates.episodeCharacters.error === null &&
+                  (c.episodeCharacters ?? []).length === 0 && (
+                    <span className="text-ink-faint text-xs">本集尚未关联任何角色。</span>
+                  )}
               </div>
+              <SeriesQueryError state={c.queryStates.episodeCharacters} />
 
               {unlinked.length > 0 && (
                 <div className="flex flex-col gap-1.5">
@@ -167,28 +192,9 @@ export const SeriesCharacterLibrary = ({ c, projectId }: SeriesCharacterLibraryP
           );
         })()}
 
-      {/* 双向同步（提供项目时） */}
-      {projectId !== undefined && c.episodeId !== null && (
-        <div className="border-border flex items-center gap-2 border-t pt-2">
-          <Button
-            className="h-8"
-            onClick={() => {
-              c.promoteFromProduction(projectId);
-            }}
-            variant="outline"
-          >
-            从项目提升角色
-          </Button>
-          <Button
-            className="h-8"
-            onClick={() => {
-              c.injectToProduction(projectId);
-            }}
-            variant="outline"
-          >
-            注入角色到项目
-          </Button>
-        </div>
+      {/* 双向同步（提供项目时）：仅当项目归属当前系列才可操作 */}
+      {projectId !== undefined && projectId !== "" && (
+        <SeriesProductionSync c={c} projectId={projectId} seriesTitle={seriesTitle} />
       )}
     </div>
   );

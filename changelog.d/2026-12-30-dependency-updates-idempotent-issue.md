@@ -1,4 +1,4 @@
 ## Fixed
 
 - 修复每周依赖升级候选 workflow 缺令牌或写 CNB 失败时反复新建失败单的问题：失败单按 `dependencies` 标签与标题前缀查重，已有 open 单时追加评论，不再重复建单；标题与正文根因按实际失败原因动态生成，不再写死「缺 CNB 侧令牌」。
-- 依赖升级候选 workflow 支持推分支与开 PR 分用 `CNB_MIRROR_TOKEN`（`repo-code:rw`）与 `CNB_PULL_REQUEST_TOKEN`（`repo-pr:rw`，缺席时回落前者）。
+- 依赖升级候选 workflow 支持推分支与开 PR 分用 `CNB_MIRROR_TOKEN`（`repo-code:rw`）与 `CNB_PULL_REQUEST_TOKEN`（`repo-pr:rw`，缺席时回落前者），并在提交时显式带固定 bot 身份以适配 GitHub 托管 runner；检出改为全量历史，避免 pre-commit 的来源锚判据在浅克隆上解析不出历史提交而红。

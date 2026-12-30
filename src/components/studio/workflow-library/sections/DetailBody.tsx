@@ -14,7 +14,7 @@ import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
 import { PageLoading } from "~/components/ui/page-loading";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectMenu } from "~/components/ui/select-menu";
-import { modeLabel } from "../workflow-library-config";
+import { modeGroupLabel, modeLabel } from "../workflow-library-config";
 import { ReferenceLoaderTab } from "./ReferenceLoaderTab";
 
 /* ── 两个页签的重型内容各自懒加载（规范 §12.19 / 02 §2.9）──
@@ -124,7 +124,7 @@ export const DetailBody = ({
               />
             ) : (
               <span className="border-border-strong text-ink-bright text-2xs rounded-md border px-2 py-0.5 font-medium">
-                {modeLabel(effectiveMode ?? workflow.taskType)}
+                {modeGroupLabel(effectiveMode ?? workflow.taskType)}
               </span>
             )}
           </div>
