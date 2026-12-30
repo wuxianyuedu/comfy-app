@@ -139,11 +139,10 @@ export function useWorkflowLibraryActions({
         if (result.ok) {
           setWorkflows((prev) => withEnabledState(prev, id, enabled));
           await queryClient.invalidateQueries({ queryKey: trpc.workflow.list.queryKey() });
-          void load();
         }
       });
     },
-    [toggleEnabledAction, setEnabledMut, setActionError, setWorkflows, queryClient, trpc, load],
+    [toggleEnabledAction, setEnabledMut, setActionError, setWorkflows, queryClient, trpc],
   );
   const handleDeleteClick = useCallback(
     (id: string, name: string) => {
