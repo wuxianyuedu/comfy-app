@@ -124,11 +124,11 @@ const ParamCardHeader = ({
   classLabel: string;
   color: string;
   entryId: string;
-  headerBadges?: ReactNode;
+  headerBadges?: ReactNode | undefined;
   hostNodeId: string;
-  idLabel?: string;
+  idLabel?: string | undefined;
   label: string;
-  onReset?: () => void;
+  onReset?: (() => void) | undefined;
 }) => (
   <div
     className="flex shrink-0 items-center gap-1.5 px-2"
@@ -191,7 +191,7 @@ const ParamCardOutputPorts = ({
   side,
 }: {
   color: string;
-  endpoint?: (port: ParamOutputPort, index: number) => ReactNode;
+  endpoint?: ((port: ParamOutputPort, index: number) => ReactNode) | undefined;
   entryId: string;
   outputPorts: ReadonlyArray<ParamOutputPort>;
   side: "right" | "left";

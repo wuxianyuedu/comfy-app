@@ -323,7 +323,9 @@ const ReferenceImageCard = (props: ReferenceImageCardProps) => {
           <SizeSourceToggle
             checked={sizeSource === "reference-image"}
             label={sizeSourceToggleLabel}
-            onChange={(enabled) => onSizeSourceChange(enabled ? "reference-image" : null)}
+            onChange={(enabled) => {
+              onSizeSourceChange(enabled ? "reference-image" : null);
+            }}
           />
         ) : undefined
       }
@@ -391,7 +393,9 @@ const EntryParamCard = (props: EntryParamCardProps) => {
           <SizeSourceToggle
             checked={sizeSource === source}
             label={sizeSourceToggleLabel}
-            onChange={(enabled) => onSizeSourceChange(enabled ? source : null)}
+            onChange={(enabled) => {
+              onSizeSourceChange(enabled ? source : null);
+            }}
           />
         ) : undefined
       }
