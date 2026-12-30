@@ -42,6 +42,14 @@
   stdio 入口在加载 MCP 依赖图**之前**把 `LOG_TO_STDERR` 置位，应用日志（pino）改走 fd 2，
   stdout 只走 JSON-RPC 帧；`tests/mcp-entry-smoke.test.ts` 起真子进程触发一次 warn，
   断言 stdout 每行仍是协议帧、warn 出现在 stderr。
+- `src/server/workshop/bridge-actor.ts` — **调用方身份（同机多 AI 协同的地基）**：
+  HTTP 入口（应用内 `POST /api/mcp` 与开发检出 `tools/workshop-mcp-http.ts`）读请求头
+  `x-comfy-agent`，stdio 入口（`pnpm mcp:stdio`）读环境变量 `COMFYAPP_AGENT_ID`；
+  归一化（去首尾空白、内部空白折连字符、限长 40、含控制字符判非法并拒收）后经
+  `AsyncLocalStorage` 带进本次请求。工坊桥写审计记 `actorId: "agent:<名>"` 与
+  `meta.agent: "<名>"`（`actorType` 仍为 `ai`）；未声明身份时保持旧口径
+  `actorId: "workshop-bridge"`、`meta` 不带 `agent`。工具失败回包 / 冲突提示同样带
+  `[agent:<名>] ` 前缀，同机多个 AI 写同一个项目时可按身份归因。
 
 > 为什么需要本地模块：原 `api-channel.server.ts`、`llm/server.ts` 顶部 `import "server-only"`，
 > 该包在纯 Node 进程会抛错；所以 MCP 服务端用一套不触碰 `server-only` 的实现复用纯函数
@@ -164,6 +172,19 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
   }
 }
 ```
+
+### 调用方身份（同机多 AI 协同）
+
+同一台机器上跑多个 AI 客户端时，为避免所有 MCP 写入在审计里都记成同一个来源，调用方可声明身份：
+
+- **HTTP 入口**（应用内 `POST /api/mcp` 与 `pnpm mcp:http`）：在 MCP 客户端配置里加请求头
+  `x-comfy-agent: <名字>`（如 `claude-code` / `zcode` / `codex`）。头值会归一化（去首尾空白、
+  内部空白折成一个连字符、截断到 40 字符）；含控制字符的头按非法请求拒收（HTTP 400，
+  JSON-RPC `-32600`）。
+- **stdio 入口**（`pnpm mcp:stdio`）：设置环境变量 `COMFYAPP_AGENT_ID=<名字>`。
+- 生效范围：工坊桥写审计的 `actorId` 记 `agent:<名字>`、`meta.agent` 记名字（`actorType` 仍为
+  `ai`）；工具失败回包 / 冲突提示同样带 `[agent:<名字>] ` 前缀。未声明身份时保持旧口径
+  （`actorId: "workshop-bridge"`）。`SERVER_INSTRUCTIONS` 里也会提示客户端带上该头。
 
 ## 工具清单（以 `src/server/mcp/**` 的 `registerTool` 为权威源，下表逐条列全 —— 故意不写死数字）
 
