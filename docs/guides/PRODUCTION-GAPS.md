@@ -1275,7 +1275,7 @@
   有 `每日全量E2E`，它跑的是**不带 `--grep` 的** `node scripts/e2e/e2e-run.mjs` ⇒ 81 条全档，
   且 `每日生产构建` / `每日浏览器安装` 必须排在它之前（两道前提各有顺序判据）。
   2026-10-21 那次每日跑实测到 `1 failed / 80 passed`、本格 100.0s（红在一条主题 token 断言，
-  三次 retry 同形 —— 见 `docs/audits/2026-10-21-timing-baseline-refs-volume.md` 的立案 5；
+  三次 retry 同形（读数记在 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`）；
   这一格此前**零执行记录**，是它前面的构建格一直红着把它挡住了）。
   本地那一档仍然只有人敲的 `pnpm test:e2e`，pre-commit 只有一步读文本的
   `freshness-gate.mjs`、不起 Playwright —— 这是刻意的分工（§13.5.21 那条「并发下的墙钟读数不可信」

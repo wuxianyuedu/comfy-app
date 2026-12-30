@@ -658,7 +658,7 @@ CI / 每日档的读数为准——不要把「本地整档跑过了」写成交
 
 **文档里的秒数都要带出处问一句**：开发与 CI 已从 `F:`/NTFS 搬到 `G:`/**ReFS**（同一块 NVMe），
 而同一份「装依赖」在冷 / 暖两态之间跨数倍 —— **冷态与暖态比文件系统承重**，拿旧账本里的数字
-当今天的因果读数是错的。逐格新读数见
+当今天的因果读数是错的。可引用的读数与复算入口见
 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`。
 
 **改了 `src/lib` / `src/server` / `src/trpc` 就会触发平台侧的「API 文档生成与自检」那一格**（它由**平台侧流水线**跑，ISSUE #1975 起不再进 pre-commit，见 §13.5.17）：它**自己生成一份** `docs/api/` 并判这份可不可用（① 跑得通 ② 骨架齐全 ③ 可移植）。**产物不再进 git**（ISSUE #2231，`.gitignore` 的 `docs/api/`）—— 此前它进 git，而「进库就得有人守它」那道守门（平台那一格带 `--autofix`：「先就地重生成、再判」）恰好让漂移在 CI 上隐形（#2231 的现场：master 上差 9 处而平台报绿）；产物出库之后，「提交进 git 的那份与源同不同步」这个问题**没有对象**了。**不要手改生成物**，也不要指望本地跑一次能替 CI 交差 —— 本地跑出来的那份只在本机（`docs/api/` 已被忽略），平台侧各跑各的。⚠️ **别写 `pnpm docs`**：那是 pnpm 的**内建命令**（`pnpm docs <PACKAGE>` 打开某包的文档），会抢在脚本前面、typedoc 根本不跑（实测报 `the following required arguments were not provided: <PACKAGE>`）—— 带脚本名的动词要用 `pnpm run <脚本>`。`pnpm run docs` 现在**按产物判成败**：typedoc 写出失败时照样退 0、日志照样收在 `[info] html generated at …` 上（「退出码 0 + 说生成了 + 产物一个没更新」三件套），所以那一层验的是 `index.html` 是不是这一轮写的、失败会重试，全失败才退非零（唯一实现 `scripts/docs/typedoc-run.mjs`，`docs:check` 用的是同一份）。

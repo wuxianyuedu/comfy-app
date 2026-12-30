@@ -297,7 +297,7 @@ export function parseSlug(remoteUrl) {
  *
  * 为什么要有这一件：这一版此前两处**写死 `origin`**（`git remote get-url origin` 与
  * `git diff origin/master...HEAD -- changelog.d`）。远端名与默认分支**都是每台克隆
- * 机器自己的事实**（`docs/audits/2026-10-12-architecture-risk-review.md` R12-01 记的
+ * 机器自己的事实**（
  * 正是这一格：并行检出里实测见过 `cnb`，而本检出 `git remote -v` 只有 `origin`）
  * ⇒ 写死哪一边都会在另一边失败。后果不是「少一句提示」：
  * 两条 git 命令都**失败**，而失败在这里长得与「答案为空」一模一样 ——
