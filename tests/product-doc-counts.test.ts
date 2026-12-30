@@ -29,8 +29,13 @@ afterEach(() => {
 });
 /** 权威源：产品功能需求清单（分域总表在这里）。 */
 const CATALOG = "docs/product/feature-catalog.md";
-/** 两份索引文档：两个计数各写一次，判据逐处核对。 */
-const INDEX_DOCS = ["docs/README.md", "docs/product/README.md"];
+/**
+ * 计数只写在**一处**（产品文档索引）。docs/README.md 此前也抄了一份，于是「总表加一条就得
+ * 记得回头改两处」——现在那一处不再写数字，本判据改为：索引一处写对，且全仓没有第二份手抄。
+ */
+const INDEX_DOCS = ["docs/product/README.md"];
+/** 不允许再出现这两个计数的重复书写面（单一出处）。 */
+const NO_COPY_DOCS = ["docs/README.md"];
 
 /** 文档里那句计数表述的形态（数字 + 量词）；与 `scripts/docs/doc-facts.cjs` 的事实同形。 */
 const DOMAINS_PATTERN = /(?<count>\d+)\s*个功能域/g;
@@ -126,15 +131,12 @@ describe("两份索引文档的计数（ISSUE #3649 的落点）", () => {
     }
   });
 
-  it("两处口径统一（两份文档写的数字完全一样）", () => {
-    const [first, second] = INDEX_DOCS;
-    if (!first || !second) {
-      throw new Error("INDEX_DOCS 应当是两份");
+  it("单一出处：其它文档不再抄这两个计数", () => {
+    for (const doc of NO_COPY_DOCS) {
+      const text = readFileSync(join(ROOT, doc), "utf8");
+      expect(statedCounts(text, DOMAINS_PATTERN), `${doc} 又抄了功能域数`).toEqual([]);
+      expect(statedCounts(text, REQUIREMENTS_PATTERN), `${doc} 又抄了需求条数`).toEqual([]);
     }
-    const a = readFileSync(join(ROOT, first), "utf8");
-    const b = readFileSync(join(ROOT, second), "utf8");
-    expect(statedCounts(a, DOMAINS_PATTERN)).toEqual(statedCounts(b, DOMAINS_PATTERN));
-    expect(statedCounts(a, REQUIREMENTS_PATTERN)).toEqual(statedCounts(b, REQUIREMENTS_PATTERN));
   });
 });
 
@@ -147,7 +149,7 @@ describe("计数判据的正控（判据存在 ≠ 判据会红）", () => {
       const probe = createProbeTree(ROOT, { sparse: DOC_GATE_PROBE_SPARSE });
       try {
         const check = join(probe.dir, "scripts", "gates/check-doc-references.cjs");
-        const docAbs = join(probe.dir, "docs", "README.md");
+        const docAbs = join(probe.dir, "docs", "product", "README.md");
         const original = readFileSync(docAbs, "utf8");
 
         // 负控：原样跑必须绿（判据在当前仓库上是通的，不是恒红）。
