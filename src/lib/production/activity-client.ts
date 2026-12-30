@@ -11,20 +11,26 @@ export type ActivityItem = {
   source?: string;
 };
 
-export async function fetchProjectActivity(projectId: string): Promise<Array<ActivityItem>> {
+export type ProjectActivityResult =
+  | { error: null; items: Array<ActivityItem>; ok: true }
+  | { error: string; items: Array<ActivityItem>; ok: false };
+
+const ACTIVITY_READ_ERROR = "活动流读取失败，请检查网络或稍后重试。";
+
+export async function fetchProjectActivity(projectId: string): Promise<ProjectActivityResult> {
   if (!projectId) {
-    return [];
+    return { error: null, items: [], ok: true };
   }
   try {
     const res = await fetchWithTimeout(withQuery("/api/activity", { project: projectId }));
     if (!res.ok) {
-      return [];
+      return { error: `活动流读取失败（HTTP ${String(res.status)}）。`, items: [], ok: false };
     }
     const body: unknown = await res.json();
     if (!isRecord(body) || !Array.isArray(body["items"])) {
-      return [];
+      return { error: "活动流返回格式异常。", items: [], ok: false };
     }
-    return body["items"].flatMap((row): Array<ActivityItem> => {
+    const items = body["items"].flatMap((row): Array<ActivityItem> => {
       if (!isRecord(row)) {
         return [];
       }
@@ -41,7 +47,8 @@ export async function fetchProjectActivity(projectId: string): Promise<Array<Act
         },
       ];
     });
+    return { error: null, items, ok: true };
   } catch {
-    return [];
+    return { error: ACTIVITY_READ_ERROR, items: [], ok: false };
   }
 }

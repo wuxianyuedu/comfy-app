@@ -4,61 +4,37 @@
  * 评审包 / 项目包界面动作（FR-TM-02）：导出下载 zip、导入评审意见、项目整包
  * 导出与导入。视图层只摆按钮与读数，tRPC 调用、下载、读文件与列表刷新都在本 hook。
  */
-import { useCallback, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
 
 import { useToast } from "~/components/studio/panels/ToastProvider";
 import { emitAppEvent } from "~/lib/app-events";
-import { downloadBlob } from "~/lib/browser-io";
 import { errorText } from "~/lib/error-message";
-import { readFileAsDataUrl } from "~/lib/file-io";
-import { base64PayloadOf } from "~/lib/media/data-url";
-import { useTRPC } from "~/trpc/react";
+import type {
+  ProjectExportNotice,
+  ProjectImportNotice,
+  ReviewExportNotice,
+  ReviewImportNotice,
+  ReviewPackageBusyAction,
+} from "./review-package-types";
+import { downloadZip, readZipBase64 } from "./review-package-io";
+import { useReviewPackageMutations } from "./use-review-package-mutations";
+import { useReviewPackageNotices } from "./use-review-package-notices";
 
-export type ReviewExportNotice = {
-  fileName: string;
-  missingAssets: Array<string>;
-  size: number;
-  summary: { characters: number; frames: number; shots: number };
-};
-
-export type ReviewImportNotice = {
-  applied: {
-    characterVerdicts: number;
-    script: boolean;
-    shotRatings: number;
-    shotVerdicts: number;
-  };
-  errors: Array<{ id: string; message: string; section: string }>;
-  notes: Array<string>;
-  stale: boolean;
-  warning: string | null;
-};
-
-export type ProjectExportNotice = {
-  assets: number;
-  fileName: string;
-  missingAssets: Array<string>;
-  size: number;
-};
-
-export type ProjectImportNotice = {
-  assetsWritten: number;
-  missingAssets: Array<string>;
-  name: string;
-  projectId: string;
-  warnings: Array<string>;
-};
-
-export type ReviewPackageBusyAction =
-  | "exportProject"
-  | "exportReview"
-  | "importProject"
-  | "importReview";
+export type {
+  ProjectExportNotice,
+  ProjectImportNotice,
+  ReviewExportNotice,
+  ReviewImportNotice,
+  ReviewPackageBusyAction,
+} from "./review-package-types";
 
 export type ReviewPackageController = {
   busy: boolean;
   busyAction: ReviewPackageBusyAction | null;
+  clearProjectExport: () => void;
+  clearProjectImport: () => void;
+  clearReviewExport: () => void;
+  clearReviewImport: () => void;
   exportProject: () => Promise<void>;
   exportReview: () => Promise<void>;
   importProject: (file: File) => Promise<void>;
@@ -69,68 +45,42 @@ export type ReviewPackageController = {
   reviewImport: ReviewImportNotice | null;
 };
 
-function zipBlobFromBase64(base64: string): Blob {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return new Blob([bytes], { type: "application/zip" });
-}
-
-function downloadZip(base64: string, fileName: string): boolean {
-  return downloadBlob(zipBlobFromBase64(base64), fileName);
-}
-
-async function readZipBase64(file: File): Promise<string> {
-  const dataUrl = await readFileAsDataUrl(file);
-  const base64 = base64PayloadOf(dataUrl);
-  if (base64 === null) {
-    throw new Error("读取 zip 文件失败");
-  }
-  return base64;
-}
-
-function requireProjectId(projectId: string | undefined, action: string): string | null {
-  if (projectId === undefined || projectId === "") {
-    return `${action}需要先打开一个项目`;
-  }
-  return null;
-}
-
 export function useReviewPackageActions(projectId?: string): ReviewPackageController {
-  const trpc = useTRPC();
   const toast = useToast();
   const [busyAction, setBusyAction] = useState<ReviewPackageBusyAction | null>(null);
-  const [reviewExport, setReviewExport] = useState<ReviewExportNotice | null>(null);
-  const [reviewImport, setReviewImport] = useState<ReviewImportNotice | null>(null);
-  const [projectExport, setProjectExport] = useState<ProjectExportNotice | null>(null);
-  const [projectImport, setProjectImport] = useState<ProjectImportNotice | null>(null);
-  const exportReviewMutation = useMutation(
-    trpc.reviewPackage.exportReviewPackage.mutationOptions(),
-  );
-  const importReviewMutation = useMutation(
-    trpc.reviewPackage.importReviewPackage.mutationOptions(),
-  );
-  const exportProjectMutation = useMutation(
-    trpc.reviewPackage.exportProjectPackage.mutationOptions(),
-  );
-  const importProjectMutation = useMutation(
-    trpc.reviewPackage.importProjectPackage.mutationOptions(),
-  );
+  /* 同步锁：React state 在同一渲染周期的连续双击里还是旧值，必须用 ref 挡并发。 */
+  const inFlightRef = useRef(false);
+  const {
+    clearProjectExport,
+    clearProjectImport,
+    clearReviewExport,
+    clearReviewImport,
+    projectExport,
+    projectImport,
+    reviewExport,
+    reviewImport,
+    setProjectExport,
+    setProjectImport,
+    setReviewExport,
+    setReviewImport,
+  } = useReviewPackageNotices();
+  const {
+    exportProjectMutation,
+    exportReviewMutation,
+    importProjectMutation,
+    importReviewMutation,
+  } = useReviewPackageMutations();
 
   const exportReview = useCallback(async (): Promise<void> => {
-    if (busyAction !== null) {
+    if (inFlightRef.current) {
       return;
     }
-    const missing = requireProjectId(projectId, "导出评审包");
-    if (missing !== null) {
-      toast.error(missing);
+    if (projectId === undefined || projectId === "") {
+      toast.error("导出评审包需要先打开一个项目");
       return;
     }
-    if (projectId === undefined) {
-      return;
-    }
+    inFlightRef.current = true;
+    setReviewExport(null);
     setBusyAction("exportReview");
     try {
       const result = await exportReviewMutation.mutateAsync({ projectId });
@@ -154,23 +104,22 @@ export function useReviewPackageActions(projectId?: string): ReviewPackageContro
       /* catch-ignore: 失败原因已通过 toast 向用户展示 */
       toast.error("导出评审包失败", errorText(error, "导出评审包"));
     } finally {
+      inFlightRef.current = false;
       setBusyAction(null);
     }
-  }, [busyAction, exportReviewMutation, projectId, toast]);
+  }, [exportReviewMutation, projectId, setReviewExport, toast]);
 
   const importReview = useCallback(
     async (file: File): Promise<void> => {
-      if (busyAction !== null) {
+      if (inFlightRef.current) {
         return;
       }
-      const missing = requireProjectId(projectId, "导入评审意见");
-      if (missing !== null) {
-        toast.error(missing);
+      if (projectId === undefined || projectId === "") {
+        toast.error("导入评审意见需要先打开一个项目");
         return;
       }
-      if (projectId === undefined) {
-        return;
-      }
+      inFlightRef.current = true;
+      setReviewImport(null);
       setBusyAction("importReview");
       try {
         const zipBase64 = await readZipBase64(file);
@@ -198,24 +147,23 @@ export function useReviewPackageActions(projectId?: string): ReviewPackageContro
         /* catch-ignore: 失败原因已通过 toast 向用户展示 */
         toast.error("导入评审意见失败", errorText(error, "导入评审意见"));
       } finally {
+        inFlightRef.current = false;
         setBusyAction(null);
       }
     },
-    [busyAction, importReviewMutation, projectId, toast],
+    [importReviewMutation, projectId, setReviewImport, toast],
   );
 
   const exportProject = useCallback(async (): Promise<void> => {
-    if (busyAction !== null) {
+    if (inFlightRef.current) {
       return;
     }
-    const missing = requireProjectId(projectId, "导出项目包");
-    if (missing !== null) {
-      toast.error(missing);
+    if (projectId === undefined || projectId === "") {
+      toast.error("导出项目包需要先打开一个项目");
       return;
     }
-    if (projectId === undefined) {
-      return;
-    }
+    inFlightRef.current = true;
+    setProjectExport(null);
     setBusyAction("exportProject");
     try {
       const result = await exportProjectMutation.mutateAsync({ projectId });
@@ -239,15 +187,18 @@ export function useReviewPackageActions(projectId?: string): ReviewPackageContro
       /* catch-ignore: 失败原因已通过 toast 向用户展示 */
       toast.error("导出项目包失败", errorText(error, "导出项目包"));
     } finally {
+      inFlightRef.current = false;
       setBusyAction(null);
     }
-  }, [busyAction, exportProjectMutation, projectId, toast]);
+  }, [exportProjectMutation, projectId, setProjectExport, toast]);
 
   const importProject = useCallback(
     async (file: File): Promise<void> => {
-      if (busyAction !== null) {
+      if (inFlightRef.current) {
         return;
       }
+      inFlightRef.current = true;
+      setProjectImport(null);
       setBusyAction("importProject");
       try {
         const zipBase64 = await readZipBase64(file);
@@ -268,15 +219,20 @@ export function useReviewPackageActions(projectId?: string): ReviewPackageContro
         /* catch-ignore: 失败原因已通过 toast 向用户展示 */
         toast.error("导入项目包失败", errorText(error, "导入项目包"));
       } finally {
+        inFlightRef.current = false;
         setBusyAction(null);
       }
     },
-    [busyAction, importProjectMutation, toast],
+    [importProjectMutation, setProjectImport, toast],
   );
 
   return {
     busy: busyAction !== null,
     busyAction,
+    clearProjectExport,
+    clearProjectImport,
+    clearReviewExport,
+    clearReviewImport,
     exportProject,
     exportReview,
     importProject,

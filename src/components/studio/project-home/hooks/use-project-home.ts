@@ -48,27 +48,28 @@ export type ProjectHomeController = {
   run: AgentRunController;
 };
 
-export function useProjectHome(): ProjectHomeController {
-  const [projectId] = useState(() => getActiveId() ?? "");
+export function useProjectHome(projectId?: string): ProjectHomeController {
+  const [fallbackProjectId] = useState(() => getActiveId() ?? "");
+  const activeProjectId = projectId ?? fallbackProjectId;
   const run = useAgentRun();
 
   const [runView, setRunView] = useState(() => toRunView(null));
   const [progress, setProgress] = useState(DEFAULT_PRODUCTION_PROGRESS);
-  const [loading, setLoading] = useState(() => projectId !== "");
+  const [loading, setLoading] = useState(() => activeProjectId !== "");
   const [error, setError] = useState("");
 
   /* 轮次令牌（ISSUE #3906）：轮询间隔内的两发在途时，先发后至者不得把旧
    * 快照盖在新快照上（样板见 use-runtime-log-source 的 seqRef）。 */
   const loadSeqRef = useRef(0);
   const load = useCallback(async (): Promise<void> => {
-    if (!projectId) {
+    if (!activeProjectId) {
       setLoading(false);
       return;
     }
     const seq = ++loadSeqRef.current;
     setError("");
     try {
-      const outcome = await fetchProductionOutcome(projectId);
+      const outcome = await fetchProductionOutcome(activeProjectId);
       if (seq !== loadSeqRef.current) {
         return;
       }
@@ -89,16 +90,16 @@ export function useProjectHome(): ProjectHomeController {
         setLoading(false);
       }
     }
-  }, [projectId]);
+  }, [activeProjectId]);
 
   useEffect(() => {
-    if (!projectId) {
+    if (!activeProjectId) {
       return;
     }
     const guard = beginStaleRun();
     void (async () => {
       try {
-        const outcome = await fetchProductionOutcome(projectId);
+        const outcome = await fetchProductionOutcome(activeProjectId);
         guard.commit(() => {
           if (!outcome.ok) {
             setError(LOAD_ERROR);
@@ -121,18 +122,18 @@ export function useProjectHome(): ProjectHomeController {
     return () => {
       guard.dispose();
     };
-  }, [projectId]);
+  }, [activeProjectId]);
 
   useEffect(() => {
-    if (!projectId) {
+    if (!activeProjectId) {
       return;
     }
     return subscribeAppEvent("project:production-changed", (payload) => {
-      if (payload.projectId === projectId) {
+      if (payload.projectId === activeProjectId) {
         void load();
       }
     });
-  }, [projectId, load]);
+  }, [activeProjectId, load]);
 
   /* run 跑动 / 待确认时顺带刷新项目状态：引擎每一步都会改 production，
    * 不刷的话主页的阶段条会停在「启动前」的样子。停着的时候不轮询（无人看时
@@ -155,7 +156,7 @@ export function useProjectHome(): ProjectHomeController {
   }, [load]);
 
   return {
-    projectId,
+    projectId: activeProjectId,
     overview,
     headline: overviewHeadline(overview),
     error,
