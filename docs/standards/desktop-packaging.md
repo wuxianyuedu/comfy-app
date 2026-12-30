@@ -103,8 +103,9 @@ Cannot find package 'promise-limit' imported from …\.next\standalone\…
 
 - **保留相对链接文本**，不 `resolve` 成绝对路径，也不用 `junction`（junction 存绝对目标，
   载荷一搬走就断）；产物必须能整体搬走。
-- **可跟随的一条都不碰**：重建会换掉链接自身的 mtime，而 mtime 是壳产物时效判据
-  （`shell-gate.mjs` 复用 `dev-launcher.mjs` 的 `shellStaleWarning()`）的输入。
+- **可跟随的一条都不碰**：重建会换掉链接自身的 mtime，而没有内容指纹戳记的壳上，
+  mtime 就是壳产物时效判据（`shell-gate.mjs` 复用 `dev-launcher.mjs` 的
+  `shellStaleWarning()`）的降级输入。
 - **先在临时名上建、验可跟随、再删旧换上**：`symlinkSync` 因权限失败（Windows 无开发者模式）时
   原链接**还在**，这一步不会把产物改得比修之前更坏。
 

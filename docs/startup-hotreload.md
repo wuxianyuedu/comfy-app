@@ -117,6 +117,11 @@ dev server HMR 自动生效，无需打扰；但上表第 2 列那批「**改完
 - **基线**：`/api/update-check` 首次被请求时把上述文件扫描成模块级基线（近似 dev
   server 启动时刻），之后每次 GET 与当前状态比对，回报「哪一组、具体哪些文件」在
   运行期被改过。dev server 重启后基线自然重置，重启后不再误报。
+- **判脏只认内容指纹**：每个文件取内容 sha256（`~/lib/shell/shell-inputs-hash.server`
+  的 `hashFileContent`，判据本体在 `~/lib/shell/update-check-scan.server`）。
+  `touch` 一个没改过的文件不算「源码更新」，`git checkout` 换回旧版本内容则判「已回退」
+  —— 时间型指纹（mtime+size）在这两类上都给相反结论。全量哈希本机实测 ≈8 ms
+  （75 个文件 / 5.5 MB），30s 轮询无压力。
 - **触发**：运行时轮询（默认开启，可关）+ 快捷键 `Ctrl+Shift+U` 手动检测一次。
 - **形态**：应用内 toast（走项目 `ToastProvider`），安静、不抢焦点，不做系统级弹窗。
 - **开关**：设置页「应用更新 → 本地更新检测」卡片，纯前端偏好，存 `localStorage`。
