@@ -14,6 +14,8 @@
 import http from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { LOOPBACK_HOST } from "~/lib/endpoints";
+import { mcpInvalidRequestErrorBody } from "~/server/mcp/mcp-json-rpc-error";
+import { AGENT_HEADER, parseAgentName, runWithBridgeActor } from "~/server/workshop/bridge-actor";
 import { workshopDataRoot } from "~/server/workshop/data-root";
 import { resolveAppPort, resolveMcpHttpPort, resolveRepoRoot } from "../scripts/app-port.mjs";
 
@@ -45,7 +47,10 @@ const httpServer = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, MCP-Protocol-Version");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Accept, MCP-Protocol-Version, X-Comfy-Agent",
+    );
   }
 
   if (req.method === "OPTIONS") {
@@ -63,6 +68,16 @@ const httpServer = http.createServer((req, res) => {
 
 async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
+    const header = req.headers[AGENT_HEADER];
+    const rawAgent = Array.isArray(header) ? (header[0] ?? null) : (header ?? null);
+    const parsedAgent = parseAgentName(rawAgent);
+    if (!parsedAgent.ok) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify(mcpInvalidRequestErrorBody(`${AGENT_HEADER} 头含非法控制字符，拒绝请求`)),
+      );
+      return;
+    }
     /* 动态 import 保证整条 MCP 模块图在 cwd 校准之后才求值（配置/产物路径按 cwd 起算）。 */
     const [{ buildWorkshopMcpServer }, { createHttpMediaExecutor, createHttpCodeFilmExecutor }] =
       await Promise.all([
@@ -81,7 +96,7 @@ async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): 
       void mcp.close();
     });
     await mcp.connect(transport);
-    await transport.handleRequest(req, res);
+    await runWithBridgeActor(parsedAgent.agent, () => transport.handleRequest(req, res));
   } catch (error) {
     console.error("[workshop-mcp-http] 处理请求失败:", error);
     if (!res.headersSent) {
