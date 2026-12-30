@@ -13,6 +13,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { logger } from "~/lib/core/logger";
 import { rootErrorMessage, sanitizeErrorMessage } from "~/lib/error-message";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { withBridgeActorTag } from "~/server/workshop/bridge-actor";
 
 export const MCP_TOOL_ERROR_CODES = [
   "DB_SCHEMA_STALE",
@@ -163,7 +164,8 @@ function failureResult(
   message: string,
   extra?: Record<string, unknown>,
 ): Record<string, unknown> {
-  logToolError(tool, code, message, extra);
+  const actorMessage = withBridgeActorTag(message);
+  logToolError(tool, code, actorMessage, extra);
   const payload = base.payload ?? {};
   const existingCode =
     typeof payload["code"] === "string" && payload["code"].length > 0 ? payload["code"] : code;
@@ -172,7 +174,7 @@ function failureResult(
     issues: [],
     ...payload,
     code: existingCode,
-    error: message,
+    error: actorMessage,
   };
   const content = base.content ?? [];
   if (base.textIndex === undefined) {

@@ -27,13 +27,11 @@ import { Button } from "~/components/ui/button";
 export const DetailHeader = ({
   actions,
   current,
-  firstImage,
   onClose,
   sourceLabel,
 }: {
   actions: ReturnType<typeof useHistoryDetailActions>;
   current: TaskDetail | null;
-  firstImage: TaskDetail["images"][number] | undefined;
   onClose: () => void;
   sourceLabel: string;
 }) => {
@@ -93,7 +91,7 @@ export const DetailHeader = ({
             打开目录
           </Button>
         </Hint>
-        {firstImage !== undefined && firstImage.localPath !== "" && (
+        {current !== null && current.id !== "" && (
           <div className="flex items-center gap-2">
             <Hint
               label="下载本次执行实际用到的工作流 JSON（含当时的节点与参数，工作流模板后续改动也不影响复现）"
@@ -103,9 +101,6 @@ export const DetailHeader = ({
                 className="border-border text-ink-muted hover:border-border-strong hover:text-ink rounded-lg px-2.5 text-xs font-medium"
                 disabled={actions.downloading}
                 onClick={() => {
-                  if (current === null || current.id === "") {
-                    return;
-                  }
                   void actions.downloadWorkflow(current.id);
                 }}
                 size="xs"

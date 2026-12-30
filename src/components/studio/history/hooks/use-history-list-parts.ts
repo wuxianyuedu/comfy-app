@@ -109,8 +109,10 @@ export type HistoryListController = {
   retryList: () => void;
   /** 选择模型（相关记录）：跨页保持，刷新不丢；批量动作只作用于已加载行。 */
   selection: {
+    actionableCount: number;
     clear: () => void;
     count: number;
+    deselect: (ids: Array<string>) => void;
     ids: ReadonlySet<string>;
     isSelected: (id: string) => boolean;
     keepOnly: (ids: Array<string>) => void;

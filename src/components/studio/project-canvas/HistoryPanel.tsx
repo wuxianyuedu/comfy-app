@@ -71,6 +71,11 @@ export const HistoryPanel = ({ onClose, projectId, onUse }: HistoryPanelProps) =
           scope={scope}
           tasks={tasks}
         />
+        {!loading && tasks.length >= 80 ? (
+          <p className="text-ink-fainter text-2xs px-2 pt-2 pb-1 text-center">
+            仅显示最近 80 条，更早记录请到「历史」页查看。
+          </p>
+        ) : null}
       </div>
     </aside>
   );

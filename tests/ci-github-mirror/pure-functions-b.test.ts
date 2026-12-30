@@ -62,10 +62,13 @@ describe("纯函数" + " · 第 2 段", () => {
      * 同日 19:47 同 runner 却通过 —— 15s 把「慢但活着」的抖动截成了「没通」。 */
     expect(REMOTE_READ_TIMEOUT_MS).toBe(30_000);
     /* 那次改动：推送前不再有探活，推送第一刀就是这一格唯一的网络写入口；回读另领
-     * 60s 预算（VERIFY_RETRY_BUDGET_MS），不占推送预算。加上 LFS 首刀的单跳上限，
-     * 480 + 240 = 720s 仍落在 15m 外框内（那次改动：预算翻倍后外框同批 10m → 15m）。 */
+     * 60s 预算（VERIFY_RETRY_BUDGET_MS），不占推送预算。wire 预算 480s +
+     * LFS 预算 300s + 回读 60s = 840s 仍落在 15m 外框内（预算翻倍后外框 10m → 15m）。 */
     expect(VERIFY_MAX_ATTEMPTS).toBe(3);
     expect(VERIFY_RETRY_BUDGET_MS).toBe(60_000);
+    expect(PUSH_RETRY_BUDGET_MS + LFS_PUSH_RETRY_BUDGET_MS + VERIFY_RETRY_BUDGET_MS).toBeLessThan(
+      15 * 60_000,
+    );
     expect(PUSH_RETRY_BUDGET_MS + PUSH_TIMEOUT_MS).toBeLessThan(15 * 60_000);
   });
 
@@ -132,8 +135,8 @@ describe("纯函数" + " · 第 2 段", () => {
     expect(t).toBeLessThanOrEqual(PUSH_RETRY_BUDGET_MS + 200_000);
   });
 
-  it("预算只裁重试、不裁首刀：LFS 首跳仍吃 240s，重试才按剩余预算裁", async () => {
-    /* 反控制：LFS 只有 60s 预算，若把首刀也裁到 60s，一次「慢但正常」的对象上传会被掐死。
+  it("预算只裁重试、不裁首刀：LFS 首跳仍吃 240s，预算充足时重试也以单跳上限封顶", async () => {
+    /* 反控制：LFS 预算 300s 若把首刀裁到预算，一次「慢但正常」的对象上传会被掐死。
      * 这里用假时钟钉死剩余量，逐次记下传给 git 执行器的超时参数。 */
     const seen: Array<{ timeout?: number | undefined } | undefined> = [];
     const result = await runGitWithRetry(lfsPushArgs(MIRROR_REMOTE_NAME), {
@@ -151,7 +154,50 @@ describe("纯函数" + " · 第 2 段", () => {
     });
     expect(result.attempts).toBe(2);
     expect(seen[0]).toBeUndefined();
-    expect(seen[1]).toEqual({ timeout: LFS_PUSH_RETRY_BUDGET_MS - RETRY_BACKOFF_MS[0]! });
+    expect(seen[1]).toEqual({
+      timeout: Math.min(PUSH_TIMEOUT_MS, LFS_PUSH_RETRY_BUDGET_MS - RETRY_BACKOFF_MS[0]!),
+    });
+  });
+
+  it("LFS 首刀挂满 240s 超时后仍会发起重试（预算盖过超时刀 + 退避 + 最小尝试）", async () => {
+    expect(LFS_PUSH_RETRY_BUDGET_MS).toBeGreaterThanOrEqual(
+      PUSH_TIMEOUT_MS + RETRY_BACKOFF_MS[0]! + RETRY_MIN_ATTEMPT_MS,
+    );
+    let t = 0;
+    const seen: Array<{ timeout?: number | undefined } | undefined> = [];
+    const sleeps: Array<number> = [];
+    const result = await runGitWithRetry(lfsPushArgs(MIRROR_REMOTE_NAME), {
+      budgetMs: LFS_PUSH_RETRY_BUDGET_MS,
+      label: "LFS 推送",
+      log: () => undefined,
+      maxAttempts: 2,
+      now: () => t,
+      prefix: "mirror",
+      runGit: (_args: Array<string>, opts?: { timeout?: number | undefined }) => {
+        seen.push(opts);
+        if (seen.length === 1) {
+          t += opts?.timeout ?? PUSH_TIMEOUT_MS;
+          return {
+            code: -1,
+            stderr: `git lfs 超时（>${String(PUSH_TIMEOUT_MS)} ms）：这一跳没拿到任何回话 —— 是没通，不是判出的红`,
+            stdout: "",
+          };
+        }
+        return { code: 0, stderr: "", stdout: "Uploading LFS objects: 100% (1/1), 8.6 MB" };
+      },
+      sleep: (ms: number) => {
+        sleeps.push(ms);
+        t += ms;
+        return Promise.resolve();
+      },
+    });
+    expect(result.code).toBe(0);
+    expect(result.attempts).toBe(2);
+    expect(seen[0]).toBeUndefined();
+    expect(sleeps).toEqual([RETRY_BACKOFF_MS[0]]);
+    expect(seen[1]).toEqual({
+      timeout: LFS_PUSH_RETRY_BUDGET_MS - PUSH_TIMEOUT_MS - RETRY_BACKOFF_MS[0]!,
+    });
   });
 
   it("isEgressFailure：egress 那组判据与话术函数同源，认证 / 仓库类不认", () => {

@@ -1,4 +1,4 @@
-/* sequential-await: 顺序依赖：每条各自收口，串行避免与派发循环抢同一个槽 */
+/* oxlint-disable max-lines -- 存量超限路由待拆分，本次只收门禁不扩范围 sequential-await: 顺序依赖每条各自收口串行避免与派发循环抢同一个槽 */
 import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -429,7 +429,6 @@ export const taskRouter = createTRPCRouter({
     await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
     return { ok: true, newTaskId: created.id };
   }),
-
   /** 打开产物目录：返回 comfyapp:// 深链（协议未注册时的引导见 openTaskFolder）。 */
   openFolder: authedProcedure
     .input(z.object({ id: z.string() }))
@@ -440,10 +439,12 @@ export const taskRouter = createTRPCRouter({
         throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
       }
       const fsPromises = await import("node:fs/promises");
-      /* 目录从库里这条任务的 `localPath` 反推（`taskDirFromLocalPath`）：它正是
-       * 写侧当时落盘的形状，三级分类或迁移前的旧平铺都认得，不必在打开侧再
-       * 拼一遍布局。解析不出 / 越界返回 null → 这里按越界处置。 */
-      const dir = taskDirFromLocalPath(task.images[0]?.localPath);
+      /* 目录从库里首图 `localPath` 反推（兼容新旧布局）；无 localPath=尚未生成目录，有但越界=拒绝。 */
+      const localPath = task.images[0]?.localPath;
+      if (!localPath) {
+        return { absolutePath: null, opened: false, reason: "该任务尚未生成文件目录" };
+      }
+      const dir = taskDirFromLocalPath(localPath);
       if (dir === null) {
         logger.warn(
           `[task.openFolder] 产物目录越界，已拒绝：taskId=${input.id} projectId=${task.projectId}`,
@@ -452,8 +453,7 @@ export const taskRouter = createTRPCRouter({
       }
       let exists;
       try {
-        const st = await fsPromises.stat(dir);
-        exists = st.isDirectory();
+        exists = (await fsPromises.stat(dir)).isDirectory();
       } catch {
         exists = false;
       }

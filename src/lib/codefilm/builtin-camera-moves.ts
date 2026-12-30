@@ -27,8 +27,6 @@ export const cameraMoveSpecSchema = z
   })
   .strict();
 
-export type CameraMoveSpec = z.output<typeof cameraMoveSpecSchema>;
-
 export const cameraMoveDefSchema = z
   .object({
     defaults: z.record(z.string(), z.number()),

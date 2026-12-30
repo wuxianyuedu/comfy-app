@@ -31,8 +31,9 @@
  *
  * 这一跳原先是「至多 2 次 + 5s 退避」，与内容推送那次改动前同一个毛病：瞬时
  * `Connection was reset` 一次 0.3s ⇒ **6s 就交账**。现在整档（主路径 + 可能的回退）
- * 共用 `LFS_PUSH_RETRY_BUDGET_MS` = 60s、至多 5 次；常量与取法在
- * `ci-mirror-retry-policy.mjs`。**两跳共用一个窗口**，不各领一份叠成 120s。
+ * 共用 `LFS_PUSH_RETRY_BUDGET_MS` = 300s、至多 5 次；常量与取法在
+ * `ci-mirror-retry-policy.mjs`。预算特意盖过 240s 的单跳超时上限：首刀挂到超时后
+ * 仍剩约 55s 发起一次重试，不会「挂一次就交账」。**两跳共用一个窗口**，不各领一份。
  *
  * ## 第 11 条：目标只能用**具名 remote**，不能是裸 URL（ISSUE #5534）
  *
@@ -225,7 +226,7 @@ export function detachMirrorRemote(ctx) {
  * 推 refs 之前那一跳：先把 LFS 对象送过去（文件头第 9 条）。
  *
  * 失败 ⇒ `CODE.FAIL`，由调用方**不派发**：refs 已在而对象不在，GitHub 侧 checkout
- * 开 `lfs: true` 的那几格会拿指针文件跑出一格假红。重试用 LFS 自己的 60s 墙钟预算
+ * 开 `lfs: true` 的那几格会拿指针文件跑出一格假红。重试用 LFS 自己的 300s 墙钟预算
  * （`budgetMs` 由本函数按「整档还剩多少」算，主路径与回退共用，理由见文件头）；
  * 首刀不裁超时，仍是 `PUSH_TIMEOUT_MS`。
  *

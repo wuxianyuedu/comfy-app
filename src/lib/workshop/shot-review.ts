@@ -17,8 +17,6 @@ export const REJECTION_REASONS = [
   { code: "other", label: "其它" },
 ] as const;
 
-export type RejectionReasonCode = (typeof REJECTION_REASONS)[number]["code"];
-
 export const SHOT_REVIEW_VERDICTS = ["pending", "approved", "rejected", "rework"] as const;
 export type ShotReviewVerdict = (typeof SHOT_REVIEW_VERDICTS)[number];
 

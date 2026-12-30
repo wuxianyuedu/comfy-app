@@ -244,7 +244,7 @@ export function renderRelayDescriptionBlock(c) {
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     `run ${c.runId} · ${shaLabel} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
-    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整拉取（落盘）：\`pnpm ship --gh-logs pr:${c.pr}\` · 附件：${assetLink(c.fileName, c.assetPath)}`,
     "",
     RELAY_DESCRIPTION_END,
   ].join("\n");
@@ -303,7 +303,7 @@ export function relayCommentBody(c) {
     headline,
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
-    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：[${c.fileName}](/-/files/${c.assetPath})`,
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整拉取（落盘）：\`pnpm ship --gh-logs pr:${c.pr}\` · 附件：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");
 }
 

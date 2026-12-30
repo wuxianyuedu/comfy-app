@@ -157,7 +157,7 @@
     "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
-    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code"
+    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -168,9 +168,9 @@
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-virtual": "^3.15.5",
-    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@trpc/client": "^11.37.2",
     "@trpc/server": "^11.37.2",
     "@trpc/tanstack-react-query": "^11.37.2",
@@ -215,7 +215,7 @@
     "@storybook/addon-themes": "10.6.4",
     "@storybook/nextjs-vite": "10.6.4",
     "@tailwindcss/postcss": "^4.3.5",
-    "@tauri-apps/cli": "^2.12.4",
+    "@tauri-apps/cli": "^2.13.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
