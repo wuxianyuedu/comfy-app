@@ -66,6 +66,7 @@ pnpm work:status --help
 
 ## 相关
 
+- 跨检出的开发实例（各 worktree 的端口 / PID / 内存 / 孤儿）：`pnpm dev:status`（只读）与 `pnpm dev:clean`（收孤儿）—— 本入口只看**本检出**那一格。
 - 「接下来开发什么」：`docs/guides/dev-next.md`
 - 开发诊断命令速查：`docs/guides/DEV-QUERIES.md`
 - 提交 / PR / 合并这条流程：`pnpm ship`（见 `.qoder/skills/ship/SKILL.md`）
