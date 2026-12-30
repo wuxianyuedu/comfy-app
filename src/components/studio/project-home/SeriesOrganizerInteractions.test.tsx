@@ -6,6 +6,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SeriesOrganizer } from "./SeriesOrganizer";
 
+const queryState = { error: null, loading: false, retry: vi.fn() };
+const queryStates = {
+  characterEpisodes: queryState,
+  characters: queryState,
+  currentEp: queryState,
+  episodeCharacters: queryState,
+  episodes: queryState,
+  seasons: queryState,
+  seriesList: queryState,
+  workflows: queryState,
+};
+
 const controller = {
   assignCurrentProject: vi.fn(),
   batchGenerateSeason: vi.fn(),
@@ -18,7 +30,8 @@ const controller = {
   createSeasonPending: false,
   createSeries: vi.fn(() => Promise.resolve()),
   createSeriesPending: false,
-  currentEp: { id: "e1", episodeNumber: 1, title: "第一集" },
+  currentEp: { id: "e1", episodeNumber: 1, title: "第一集", seriesId: "s1" },
+  queryStates,
   deleteCharacter: vi.fn(() => Promise.resolve()),
   deleteEpisode: vi.fn(() => Promise.resolve()),
   deleteSeason: vi.fn(() => Promise.resolve()),
