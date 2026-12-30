@@ -224,9 +224,7 @@ export async function runCnbFirstLogs(ctx) {
            * 发出去的是 B」那种永远等不到的等待。 */
           targetSha: wantSha,
         });
-        const ensuredHeadSha = String(
-          /** @type {{headSha?: unknown} | undefined} */ (ensured.relay?.meta)?.headSha ?? "",
-        );
+        const ensuredHeadSha = String(Object(ensured.relay?.meta ?? {})["headSha"] ?? "");
         if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha, ensuredHeadSha)) {
           log(
             `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · marker sha=${shortRelaySha(ensured.relay.meta.sha)} · head_sha=${shortRelaySha(ensuredHeadSha) || "n/a"}${shaVerdict(wantSha, ensured.relay.meta.sha, ensuredHeadSha)}`,
