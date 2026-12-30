@@ -27,9 +27,6 @@ import { sleep } from "~/lib/with-timeout";
 
 /** 就绪探测：返回可达 base（不可达为 null）。 */
 export type ComfyProbe = () => Promise<string | null>;
-/** 判死：返回 true 表示进程已确定不会起来（保活进程未出现 / 子进程消失）。 */
-export type ComfyDeadCheck = () => Promise<boolean>;
-
 export type WaitForComfyReadyOpts = {
   /** 硬超时绝对时间戳（null = 不设硬超时，一直等）。 */
   deadline: number | null;

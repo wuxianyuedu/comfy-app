@@ -71,6 +71,14 @@ function gridCards(): Array<HTMLElement> {
   return screen.getAllByRole("option");
 }
 
+function cardAt(cards: Array<HTMLElement>, index: number): HTMLElement {
+  const card = cards[index];
+  if (!card) {
+    throw new Error(`找不到第 ${String(index)} 张网格卡片`);
+  }
+  return card;
+}
+
 /** 卡片主点击面：整卡（点卡片 = 选中 / 勾选，与列表行同口径）。 */
 function cardMainButton(): HTMLElement {
   const card = gridCards()[0];
@@ -225,5 +233,73 @@ describe("工作流库网格视图", () => {
 
     expect(await screen.findByRole("button", { name: "取消收藏 演示工作流" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "取消置顶 演示工作流" })).toBeInTheDocument();
+  });
+
+  it("网格是单一 Tab 停靠点：默认第一张卡为 0，其余为 -1；有选中项时停靠在选中卡", () => {
+    const workflows = [
+      row({ id: "wf-1", name: "工作流一" }),
+      row({ id: "wf-2", name: "工作流二" }),
+      row({ id: "wf-3", name: "工作流三" }),
+    ];
+    const { unmount } = renderGrid({ workflows });
+    expect(gridCards().map((card) => card.tabIndex)).toEqual([0, -1, -1]);
+    unmount();
+
+    renderGrid({ selectedId: "wf-2", workflows });
+    expect(gridCards().map((card) => card.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it("方向键在卡片间漫游：↑↓ 移动焦点并同步 roving tabIndex，Home/End 到首尾", () => {
+    const workflows = [
+      row({ id: "wf-1", name: "工作流一" }),
+      row({ id: "wf-2", name: "工作流二" }),
+      row({ id: "wf-3", name: "工作流三" }),
+    ];
+    renderGrid({ workflows });
+    const cards = gridCards();
+    const first = cardAt(cards, 0);
+    const second = cardAt(cards, 1);
+    const third = cardAt(cards, 2);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(second);
+    expect(cards.map((card) => card.tabIndex)).toEqual([-1, 0, -1]);
+
+    fireEvent.keyDown(second, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(third);
+    expect(cards.map((card) => card.tabIndex)).toEqual([-1, -1, 0]);
+
+    fireEvent.keyDown(third, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(second);
+    expect(cards.map((card) => card.tabIndex)).toEqual([-1, 0, -1]);
+
+    fireEvent.keyDown(second, { key: "End" });
+    expect(document.activeElement).toBe(third);
+    expect(cards.map((card) => card.tabIndex)).toEqual([-1, -1, 0]);
+
+    fireEvent.keyDown(third, { key: "Home" });
+    expect(document.activeElement).toBe(first);
+    expect(cards.map((card) => card.tabIndex)).toEqual([0, -1, -1]);
+
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("方向键漫游后 Enter 仍激活当前焦点卡片", () => {
+    const onSelect = vi.fn();
+    renderGrid({
+      onSelect,
+      workflows: [row({ id: "wf-1", name: "工作流一" }), row({ id: "wf-2", name: "工作流二" })],
+    });
+    const cards = gridCards();
+    const first = cardAt(cards, 0);
+    const second = cardAt(cards, 1);
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    fireEvent.keyDown(second, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("wf-2");
   });
 });

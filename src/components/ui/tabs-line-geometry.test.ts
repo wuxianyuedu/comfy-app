@@ -32,7 +32,10 @@ describe("line 变体页签条的几何出口", () => {
 
   const consumers = [
     { file: "components/studio/library/ResourceLibrary.tsx", hook: "line-tab-trigger-flush" },
-    { file: "components/studio/project-canvas/HistoryPanel.tsx", hook: "line-tab-trigger-on-rule" },
+    {
+      file: "components/studio/project-canvas/HistoryPanelParts.tsx",
+      hook: "line-tab-trigger-on-rule",
+    },
     {
       file: "components/studio/project-canvas/MaterialLibraryPanel.tsx",
       hook: "line-tab-trigger-on-rule",
