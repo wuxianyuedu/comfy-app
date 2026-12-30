@@ -65,6 +65,14 @@
     ]
   },
   "notGates": {
+    "test-layers.mjs": {
+      "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
+      "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"
+    },
+    "vitest-layer-config.mjs": {
+      "what": "把 test-layers 的分类结果转成 vitest projects（node / happy-dom 两档）的模块件",
+      "why": "模块件：只被四个 vitest.*.config.ts 静态 import，自身没有命令行入口、不判退出码；分层判据本体在 tests/test-layers.test.ts。"
+    },
     "gate-roi.mjs": {
       "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
       "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
