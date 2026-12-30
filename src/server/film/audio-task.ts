@@ -32,6 +32,42 @@ function isResultImages(v: unknown): v is Array<{ localPath?: string; mediaType?
   return Array.isArray(v);
 }
 
+function resolveAudioIntent(
+  rec: Record<string, unknown>,
+): { values: Record<string, unknown>; workflowId: string } | null {
+  const workflowId = typeof rec["ttsWorkflowId"] === "string" ? rec["ttsWorkflowId"] : "";
+  const values = asRecord(rec["ttsParams"]);
+  if (workflowId === "" || values === null) {
+    return null;
+  }
+  return { values, workflowId };
+}
+
+function resolveExistingAudioResult(rec: Record<string, unknown>): EnsureShotAudioResult | null {
+  const audioPath = rec["audioPath"];
+  if (typeof audioPath === "string" && audioPath !== "") {
+    return { audioPath, error: "", taskId: "" };
+  }
+  const audioTaskId = rec["audioTaskId"];
+  if (typeof audioTaskId === "string" && audioTaskId !== "") {
+    return { audioPath: "", error: "", taskId: audioTaskId };
+  }
+  return null;
+}
+
+function resolveAudioAttempts(rec: Record<string, unknown>): number {
+  const attempts = rec["audioAttempts"];
+  return typeof attempts === "number" && Number.isFinite(attempts) ? attempts : 0;
+}
+
+function resolveAudioRetryError(attempts: number, rec: Record<string, unknown>): string | null {
+  const lastError = typeof rec["audioError"] === "string" ? rec["audioError"] : "";
+  if (attempts > 0 && !shouldRetryTts(attempts - 1, lastError)) {
+    return lastError || "对白音轨重试次数已用尽";
+  }
+  return null;
+}
+
 /** 建片/提交视频时给有 TTS 载荷的镜头起一条音频任务；已排队或已有产物则不重复起。 */
 export async function ensureShotAudio(
   userId: string,
@@ -41,27 +77,25 @@ export async function ensureShotAudio(
 ): Promise<EnsureShotAudioResult> {
   const empty = { audioPath: "", error: "", taskId: "" };
   const rec = asRecord(params) ?? {};
-  const workflowId = typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "";
-  const values = asRecord(rec.ttsParams);
-  if (workflowId === "" || values === null) {
+  const intent = resolveAudioIntent(rec);
+  if (intent === null) {
     return empty;
   }
-  if (typeof rec.audioPath === "string" && rec.audioPath !== "") {
-    return { ...empty, audioPath: rec.audioPath };
+  const existing = resolveExistingAudioResult(rec);
+  if (existing !== null) {
+    return existing;
   }
-  if (typeof rec.audioTaskId === "string" && rec.audioTaskId !== "") {
-    return { ...empty, taskId: rec.audioTaskId };
-  }
-  const attempts =
-    typeof rec.audioAttempts === "number" && Number.isFinite(rec.audioAttempts)
-      ? rec.audioAttempts
-      : 0;
-  const lastError = typeof rec.audioError === "string" ? rec.audioError : "";
-  if (attempts > 0 && !shouldRetryTts(attempts - 1, lastError)) {
-    return { ...empty, error: lastError || "对白音轨重试次数已用尽" };
+  const attempts = resolveAudioAttempts(rec);
+  const retryError = resolveAudioRetryError(attempts, rec);
+  if (retryError !== null) {
+    return { ...empty, error: retryError };
   }
   try {
-    const { taskId } = await createWorkflowRunTask({ userId, workflowId, values });
+    const { taskId } = await createWorkflowRunTask({
+      userId,
+      workflowId: intent.workflowId,
+      values: intent.values,
+    });
     await filmShotRepository.patchParams(shotId, {
       audioAttempts: attempts + 1,
       audioTaskId: taskId,
@@ -94,8 +128,8 @@ export async function prepareShotAudio(input: {
   userId: string;
 }): Promise<{ audioPath: string; error: string }> {
   const rec = asRecord(input.params) ?? {};
-  if (typeof rec.audioPath === "string" && rec.audioPath !== "") {
-    return { audioPath: rec.audioPath, error: "" };
+  if (typeof rec["audioPath"] === "string" && rec["audioPath"] !== "") {
+    return { audioPath: rec["audioPath"], error: "" };
   }
   const started = await ensureShotAudio(input.userId, input.filmId, input.shotId, input.params);
   if (started.audioPath !== "") {
@@ -150,22 +184,22 @@ export async function syncShotAudio(shots: Array<ShotWithParams>, filmId: string
   const pending = shots.filter((shot) => {
     const rec = asRecord(shot.params) ?? {};
     return (
-      typeof rec.audioTaskId === "string" &&
-      rec.audioTaskId !== "" &&
-      !(typeof rec.audioPath === "string" && rec.audioPath !== "")
+      typeof rec["audioTaskId"] === "string" &&
+      rec["audioTaskId"] !== "" &&
+      !(typeof rec["audioPath"] === "string" && rec["audioPath"] !== "")
     );
   });
   if (pending.length === 0) {
     return;
   }
   const rows = await taskRepository.findExecutionProgressMany(
-    pending.map((shot) => String(asRecord(shot.params)?.audioTaskId)),
+    pending.map((shot) => String(asRecord(shot.params)?.["audioTaskId"])),
   );
   const byId = new Map(rows.map((row) => [row.id, row]));
   const writes: Array<Promise<void>> = [];
   for (const shot of pending) {
     const rec = asRecord(shot.params) ?? {};
-    const task = byId.get(String(rec.audioTaskId));
+    const task = byId.get(String(rec["audioTaskId"]));
     if (task === undefined) {
       continue;
     }

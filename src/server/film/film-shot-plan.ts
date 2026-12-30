@@ -101,7 +101,8 @@ export async function resolveRelayInput(opts: {
   filmId?: string | null | undefined;
   params: Record<string, unknown>;
 }): Promise<{ notice?: string | undefined; tailFrameUrl?: string | undefined }> {
-  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
+  const coverageFrom =
+    typeof opts.params["coverageFrom"] === "string" ? opts.params["coverageFrom"] : "";
   if (coverageFrom !== "") {
     const tail = await extractTailFrameUrl(coverageFrom);
     return tail === null ? {} : { tailFrameUrl: tail };

@@ -9,6 +9,6 @@ import { WirePortRows as BaseWirePortRows } from "./WorkflowWirePortRows";
 type Props = ComponentProps<typeof BaseWirePortRows>;
 
 export const WirePortRows = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseWirePortRows {...cleaned} />;
 };

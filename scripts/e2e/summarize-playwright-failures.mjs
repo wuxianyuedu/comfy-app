@@ -24,7 +24,7 @@ import fs from "node:fs";
  * @typedef {{ suites?: PlaywrightSuite[], errors?: Array<{ message?: string }> }} PlaywrightReport
  */
 
-const resultsPath = process.env.COMFY_E2E_RESULTS_JSON ?? "test-results/results.json";
+const resultsPath = process.env["COMFY_E2E_RESULTS_JSON"] ?? "test-results/results.json";
 
 /**
  * GitHub workflow command 的 message 转义。

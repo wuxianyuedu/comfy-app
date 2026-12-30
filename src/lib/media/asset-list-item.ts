@@ -7,6 +7,7 @@
  * 一条 200 项的列表不背整份生成参数，只带卡片裁切要用的 `{ columns, frames }`；
  * 读不出（旧资产 / 形状不对）为 `null`，卡片按普通图片显示，不猜帧数（ISSUE #6623）。
  */
+import { hasGenerationParams } from "~/lib/media/asset-params";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 
 /** 仓储行的形状（只声明本投影读得到的那些枚，DB 行对象多余字段照旧忽略）。 */
@@ -54,7 +55,8 @@ export function toAssetListItem(row: AssetRowLike): AssetListItemLike {
   return {
     category: row.category,
     createdAt: row.createdAt,
-    hasParams: row.params !== null && row.params !== undefined,
+    /* 与详情同口径：只带内部记账键（sourceKey）或空值的快照不算有参数。 */
+    hasParams: hasGenerationParams(row.params),
     height: row.height,
     id: row.id,
     localPath: row.localPath,

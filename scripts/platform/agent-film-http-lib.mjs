@@ -114,7 +114,7 @@ export function describeConnectionFailure(url, error) {
   if (connection === null) {
     return error instanceof Error ? error.message : String(error);
   }
-  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.port ?? "未知";
+  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.["port"] ?? "未知";
   return (
     `${connection}；应用未在 ${url} 监听（端口 ${port} 来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底）。` +
     `应用在别的端口时加 --url http://127.0.0.1:<端口>；先起应用 pnpm dev。`

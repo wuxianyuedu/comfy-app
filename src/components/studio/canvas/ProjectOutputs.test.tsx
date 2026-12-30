@@ -31,17 +31,25 @@ function makeOutputs(n: number): Array<ProjectOutputItem> {
 }
 
 const outputsMock = vi.fn<() => Array<ProjectOutputItem>>(() => []);
+const loadMoreMock = vi.fn<() => void>();
 const state = vi.hoisted(() => ({
   activeId: "proj-1" as string | null,
   loading: false,
   error: null as string | null,
+  hasMore: false,
+  total: 0,
 }));
 vi.mock("../hooks/use-project-outputs", () => ({
   useProjectOutputs: () => ({
     outputs: outputsMock(),
     loading: state.loading,
     error: state.error,
+    hasMore: state.hasMore,
+    loadMore: () => {
+      loadMoreMock();
+    },
     refetch: () => undefined,
+    total: state.total,
   }),
 }));
 /* 页面还读项目索引（项目下拉/封面名）。这里只测网格，索引给最小单项目。 */
@@ -56,6 +64,9 @@ afterEach(() => {
   state.activeId = "proj-1";
   state.loading = false;
   state.error = null;
+  state.hasMore = false;
+  state.total = 0;
+  loadMoreMock.mockReset();
 });
 
 function makeVideoOutput(): ProjectOutputItem {
@@ -179,5 +190,16 @@ describe("ProjectOutputs 的产出网格（虚拟化 + 未量测兜底）", () =
     expect(screen.getByText("产出读取失败")).toBeTruthy();
     expect(screen.getByRole("button", { name: /重试/ })).toBeTruthy();
     expect(screen.getByText(/服务返回了非预期内容/)).toBeTruthy();
+  });
+
+  it("服务端还有更多产出：徽标说明截断并给出「加载更多」入口", async () => {
+    outputsMock.mockReturnValue(makeOutputs(3));
+    state.hasMore = true;
+    state.total = 12;
+    render(<ProjectOutputs />);
+
+    expect(await screen.findByText("仅显示最近 3 条，共 12 条")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "加载更多（共 12 条）" }));
+    expect(loadMoreMock).toHaveBeenCalledTimes(1);
   });
 });

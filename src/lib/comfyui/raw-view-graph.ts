@@ -184,6 +184,74 @@ function indexRawNodes(raw: RawWorkflow): Map<string, IndexedNode> {
  * 不含任何「转成 API 提交」的语义：控件值不由这里映射
  *（画布的参数值走 `rawInputsById` 与 rawNodes 的 `widgets_values` 两处）。
  */
+function buildNodeInputs(
+  idx: IndexedNode,
+  linkIndex: Map<number, LinkRef>,
+): Record<string, unknown> {
+  const inputs: Record<string, unknown> = {};
+  for (const slot of idx.inputs) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+    if (slot.link === null || slot.link === undefined) {
+      continue;
+    }
+    const ref = linkIndex.get(slot.link);
+    if (!ref) {
+      continue;
+    }
+    inputs[slot.name] = [ref.originId, ref.originSlot];
+  }
+  return inputs;
+}
+
+function buildInputTypes(idx: IndexedNode): Record<string, string> | undefined {
+  const types: Record<string, string> = {};
+  for (const s of idx.inputs) {
+    if (s.type !== undefined && s.type !== "") {
+      types[s.name] = s.type;
+    }
+  }
+  return Object.keys(types).length ? types : undefined;
+}
+
+function applyInactiveMeta(meta: ApiNodeMeta, idx: IndexedNode): void {
+  meta.inputOrder = idx.inputs.map((input) => input.name);
+  const types = buildInputTypes(idx);
+  if (types) {
+    meta.inputTypes = types;
+  }
+  if (idx.outputTypes.length) {
+    meta.outputTypes = idx.outputTypes;
+  }
+  if (idx.type === "PrimitiveNode") {
+    const value = Array.isArray(idx.raw.widgets_values) ? idx.raw.widgets_values[0] : undefined;
+    if (value !== undefined) {
+      meta.value = value;
+    }
+  }
+}
+
+function buildNodeMeta(idx: IndexedNode): ApiNodeMeta {
+  /* `_meta` 是**展示 + 提交前穿透**两份用途的共同载体（见文件头）：
+   * title/mode 供节点面板与 JSON 面板显示，virtual/value/inputOrder/
+   * inputTypes/outputTypes 供 `execution-graph` 在提交前穿透旁路节点。 */
+  const meta: ApiNodeMeta = {};
+  const title = idx.raw.title ?? idx.raw.properties?.["title"];
+  if (title) {
+    meta.title = toStringValue(title);
+  }
+  if (idx.mode !== NODE_MODE_ALWAYS) {
+    meta.mode = idx.mode;
+  }
+  if (idx.virtual) {
+    meta.virtual = true;
+  }
+  const inactive = idx.virtual || idx.mode === NODE_MODE_NEVER || idx.mode === NODE_MODE_BYPASS;
+  if (inactive) {
+    applyInactiveMeta(meta, idx);
+  }
+  return meta;
+}
+
 export function buildRawViewGraph(raw: RawWorkflow): Record<string, ApiWorkflowNode> {
   const graph: Record<string, ApiWorkflowNode> = {};
   if (!Array.isArray(raw.nodes)) {
@@ -194,57 +262,8 @@ export function buildRawViewGraph(raw: RawWorkflow): Record<string, ApiWorkflowN
   const index = indexRawNodes(raw);
 
   for (const idx of index.values()) {
-    const inputs: Record<string, unknown> = {};
-    for (const slot of idx.inputs) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-      if (slot.link === null || slot.link === undefined) {
-        continue;
-      }
-      const ref = linkIndex.get(slot.link);
-      if (!ref) {
-        continue;
-      }
-      inputs[slot.name] = [ref.originId, ref.originSlot];
-    }
-
-    /* `_meta` 是**展示 + 提交前穿透**两份用途的共同载体（见文件头）：
-     * title/mode 供节点面板与 JSON 面板显示，virtual/value/inputOrder/
-     * inputTypes/outputTypes 供 `execution-graph` 在提交前穿透旁路节点。 */
-    const meta: ApiNodeMeta = {};
-    const title = idx.raw.title ?? idx.raw.properties?.title;
-    if (title) {
-      meta.title = toStringValue(title);
-    }
-    if (idx.mode !== NODE_MODE_ALWAYS) {
-      meta.mode = idx.mode;
-    }
-    if (idx.virtual) {
-      meta.virtual = true;
-    }
-
-    const inactive = idx.virtual || idx.mode === NODE_MODE_NEVER || idx.mode === NODE_MODE_BYPASS;
-    if (inactive) {
-      meta.inputOrder = idx.inputs.map((input) => input.name);
-      const types: Record<string, string> = {};
-      for (const s of idx.inputs) {
-        if (s.type !== undefined && s.type !== "") {
-          types[s.name] = s.type;
-        }
-      }
-      if (Object.keys(types).length) {
-        meta.inputTypes = types;
-      }
-      if (idx.outputTypes.length) {
-        meta.outputTypes = idx.outputTypes;
-      }
-      if (idx.type === "PrimitiveNode") {
-        const value = Array.isArray(idx.raw.widgets_values) ? idx.raw.widgets_values[0] : undefined;
-        if (value !== undefined) {
-          meta.value = value;
-        }
-      }
-    }
-
+    const inputs = buildNodeInputs(idx, linkIndex);
+    const meta = buildNodeMeta(idx);
     graph[idx.id] = {
       class_type: idx.type,
       inputs,

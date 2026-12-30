@@ -96,6 +96,97 @@ const PRO_OPTIONS = { hideAttribution: true };
 const INITIAL_NODES: Array<FlowNode> = [];
 const INITIAL_EDGES: Array<Edge> = [];
 
+type CanvasFlowInstance = ReturnType<typeof useReactFlow>;
+
+function useCanvasFlowState(rf: CanvasFlowInstance) {
+  const setCanvasNodes = useCallback(
+    (value: SetStateAction<Array<CanvasNodeType>>) => {
+      /* 类型守卫收回画布节点类型（禁新增字面断言）。 */
+      const current = rf.getNodes().filter(isCanvasNodeType);
+      rf.setNodes(typeof value === "function" ? value(current) : value);
+    },
+    [rf],
+  );
+  const setEdges = useCallback(
+    (value: SetStateAction<Array<Edge>>) => {
+      const current = rf.getEdges();
+      rf.setEdges(typeof value === "function" ? value(current) : value);
+    },
+    [rf],
+  );
+  const nodesRef = useMemo(
+    () => ({
+      get current() {
+        return rf.getNodes().filter(isCanvasNodeType);
+      },
+    }),
+    [rf],
+  );
+  const edgesRef = useMemo(
+    () => ({
+      get current() {
+        return rf.getEdges();
+      },
+    }),
+    [rf],
+  );
+  return { setCanvasNodes, setEdges, nodesRef, edgesRef };
+}
+
+function miniMapNodeColor(node: { data?: unknown }): string {
+  const data = node.data;
+  if (!isPlainRecord(data)) {
+    return "#6B7280";
+  }
+  const kind = data["kind"];
+  if (!isNodeKind(kind)) {
+    return "#6B7280";
+  }
+  return MINIMAP_COLOR_BY_KIND.get(kind) ?? "#6B7280";
+}
+
+function useRequestFitView(fitView: CanvasFlowInstance["fitView"]) {
+  return useMemo(
+    () =>
+      makeFitViewScheduler((...fitViewArgs: Parameters<typeof fitView>) => {
+        fitView(...fitViewArgs).catch(() => {
+          /* noop */
+        });
+      }),
+    [fitView],
+  );
+}
+
+function useCanvasProjectActions(
+  rf: CanvasFlowInstance,
+  toast: ReturnType<typeof useToast>,
+  projectName: string,
+  setConfirmClear: (value: boolean) => void,
+) {
+  const clearCanvas = useCallback(() => {
+    if (rf.getNodes().length === 0 && rf.getEdges().length === 0) {
+      toast.info("画布已是空的", undefined);
+      return;
+    }
+    setConfirmClear(true);
+  }, [rf, toast, setConfirmClear]);
+
+  const applyClearCanvas = useCallback(() => {
+    rf.setNodes([]);
+    rf.setEdges([]);
+    setConfirmClear(false);
+  }, [rf, setConfirmClear]);
+
+  const exportJson = useCallback(() => {
+    downloadJson(
+      { nodes: rf.getNodes(), edges: rf.getEdges() },
+      `${projectName || "comfy-canvas"}.json`,
+    );
+  }, [rf, projectName]);
+
+  return { clearCanvas, applyClearCanvas, exportJson };
+}
+
 /* ── 内层画布（必须在 ReactFlowProvider 里） ── */
 const CanvasInner = () => {
   const toast = useToast();
@@ -115,47 +206,13 @@ const CanvasInner = () => {
   const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const rf = useReactFlow();
   const { screenToFlowPosition, fitView } = rf;
-  /* ── 非受控画布（#4541，同 #4536 的编辑器画布）── 节点 / 连线状态住 React Flow
+  /* ── 非受控画布（同工作流编辑器画布）── 节点 / 连线状态住 React Flow
    *  自身 store：拖拽的逐帧位置更新只发生在 store 里（按节点订阅，仅被拖节点
    *  重渲染），不再经 setState 把整棵宿主树（工具栏 / 面板 / ReactFlow）逐帧
    *  重渲染。各 hook 的写回走下面两个适配器（入参形状与原 setState 一致：
    *  值或 updater）；响应式读数（空态提示）用 useStore 选择器，回读用
    *  rf.getNodes() / rf.getEdges()。 */
-  const setCanvasNodes = useCallback(
-    (value: SetStateAction<Array<CanvasNodeType>>) => {
-      /* 类型守卫收回画布节点类型（禁新增字面断言）：本画布只创建 canvasNode /
-       * workflowArdot 两种节点，守卫在实践中是恒等过滤。 */
-      const current = rf.getNodes().filter(isCanvasNodeType);
-      rf.setNodes(typeof value === "function" ? value(current) : value);
-    },
-    [rf],
-  );
-  const setEdges = useCallback(
-    (value: SetStateAction<Array<Edge>>) => {
-      const current = rf.getEdges();
-      rf.setEdges(typeof value === "function" ? value(current) : value);
-    },
-    [rf],
-  );
-  /* 回调里读「最新节点 / 连线」的活引用：直接透传 React Flow store 的当前值，
-   * 不再镜像 React state（非受控后没有 state 可镜像）。getter 只读 ——
-   * 消费方（连线串联）只读不写。 */
-  const nodesRef = useMemo(
-    () => ({
-      get current() {
-        return rf.getNodes().filter(isCanvasNodeType);
-      },
-    }),
-    [rf],
-  );
-  const edgesRef = useMemo(
-    () => ({
-      get current() {
-        return rf.getEdges();
-      },
-    }),
-    [rf],
-  );
+  const { setCanvasNodes, setEdges, nodesRef, edgesRef } = useCanvasFlowState(rf);
   /* 空态提示的响应式读数：只在「空 ↔ 非空」翻转时重渲染。 */
   const canvasEmpty = useStore((state) => state.nodes.length === 0);
   /* MiniMap → 主视口单击跳转。
@@ -164,15 +221,7 @@ const CanvasInner = () => {
 
   /* 双 rAF fitView：等 ReactFlow 完成本轮布局后再 fit，
    * 替代 setTimeout(80ms) 魔法数字（慢机器上可能布局未完成）。 */
-  const requestFitView = useMemo(
-    () =>
-      makeFitViewScheduler((...fitViewArgs: Parameters<typeof fitView>) => {
-        fitView(...fitViewArgs).catch(() => {
-          /* noop */
-        });
-      }),
-    [fitView],
-  );
+  const requestFitView = useRequestFitView(fitView);
 
   // 初始项目从存储水合完成前一直是 true。
   // 避免内容加载时闪一下「空画布」提示。
@@ -222,21 +271,6 @@ const CanvasInner = () => {
     },
   });
 
-  /* MiniMap 用的「稳定身份 → 颜色」查表。不依赖任何东西
-   *（类别色是静态的），所以拖节点时 MiniMap 不会因为回调
-   * 换了引用而重新渲染。 */
-  const miniMapNodeColor = useCallback((node: { data?: unknown }) => {
-    const data = node.data;
-    if (!isPlainRecord(data)) {
-      return "#6B7280";
-    }
-    const kind = data.kind;
-    if (!isNodeKind(kind)) {
-      return "#6B7280";
-    }
-    return MINIMAP_COLOR_BY_KIND.get(kind) ?? "#6B7280";
-  }, []);
-
   /* 右键菜单 + 落子的一簇回调（抽到 useCanvasMenu，CanvasInner 只留编排，§12.13）。 */
   const { onPaneContextMenu, createNode, createTestWorkflowNode, onNodeClick, openAddMenu } =
     useCanvasMenu({
@@ -246,27 +280,12 @@ const CanvasInner = () => {
       screenToFlowPosition,
     });
 
-  const clearCanvas = useCallback(() => {
-    if (rf.getNodes().length === 0 && rf.getEdges().length === 0) {
-      toast.info("画布已是空的", undefined);
-      return;
-    }
-    setConfirmClear(true);
-  }, [rf, toast]);
-
-  /** 真正的 clearCanvas 动作 —— 由 ConfirmDialog 的确认按钮调用。 */
-  const applyClearCanvas = useCallback(() => {
-    rf.setNodes([]);
-    rf.setEdges([]);
-    setConfirmClear(false);
-  }, [rf]);
-
-  const exportJson = useCallback(() => {
-    downloadJson(
-      { nodes: rf.getNodes(), edges: rf.getEdges() },
-      `${projectName || "comfy-canvas"}.json`,
-    );
-  }, [rf, projectName]);
+  const { clearCanvas, applyClearCanvas, exportJson } = useCanvasProjectActions(
+    rf,
+    toast,
+    projectName,
+    setConfirmClear,
+  );
 
   return (
     <div

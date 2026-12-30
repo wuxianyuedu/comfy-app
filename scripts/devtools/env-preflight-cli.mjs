@@ -47,7 +47,7 @@ const root = path.resolve(import.meta.dirname, "..", "..");
  * @returns {{ code: number, detail: string, hint: string | null }}
  */
 export function runEnvPreflight(projectRoot, envVars = process.env) {
-  if (envVars.SKIP_ENV_VALIDATION) {
+  if (envVars["SKIP_ENV_VALIDATION"]) {
     return {
       code: 0,
       detail: `.env 预检被跳过（SKIP_ENV_VALIDATION 已设，与 src/env.js 同口径）`,

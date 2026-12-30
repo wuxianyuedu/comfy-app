@@ -14,19 +14,16 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import JsonView from "react18-json-view";
-import { textHandler } from "~/lib/form-props";
 import { isRecord } from "~/lib/is-record";
 import "react18-json-view/src/style.css";
-import { Button } from "~/components/ui/button";
-import { Hint } from "~/components/ui/hint";
 import { onNextFrame } from "~/lib/next-frame";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import { useHotkey } from "~/components/ui/use-hotkey";
-import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
+import { useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
-import { Icon } from "~/components/ui/icon";
 import type { JsonViewerProps } from "./json-viewer-parts";
 import { setActiveMark, clearPreviousHighlights } from "./json-viewer-parts";
+import { JsonViewerToolbar } from "./json-viewer-toolbar";
 
 export type { JsonViewerProps };
 
@@ -138,7 +135,7 @@ function ensureHighlightCss() {
     return;
   }
   const style = document.createElement("style");
-  style.dataset.jvHilite = "true";
+  style.dataset["jvHilite"] = "true";
   style.textContent = `
 /* string value 内的 substring mark */
 .json-view mark.jv-hit-sub {
@@ -354,95 +351,24 @@ export const JsonViewer = (props: JsonViewerProps) => {
 
   return (
     <div className="bg-panel-deep flex h-full min-h-0 flex-col">
-      {/* Toolbar */}
-      <div className="border-border bg-panel flex items-center gap-2 border-b px-3 py-1.5 text-xs">
-        <span className="text-ink-bright font-medium">{title}</span>
-        <span className="flex-1" />
-        <Hint label={copyFailed ? copyFailureText() : "把当前 JSON 复制到剪贴板"}>
-          <Button
-            className="text-ink-muted hover:bg-subtle hover:text-ink-bright bg-transparent"
-            onClick={() => {
-              copy(JSON.stringify(data, null, 2));
-            }}
-            size="xs"
-            variant="outline"
-          >
-            {copyFailed ? "复制失败" : copied.on ? "已复制" : "复制"}
-          </Button>
-        </Hint>
-      </div>
-
-      {/* 搜索条 */}
-      <div className="border-border-subtle flex items-center gap-2 border-b px-3 py-1.5 text-xs">
-        <Icon className="text-ink-fainter shrink-0" name="search" size={14} />
-        <input
-          aria-label="在 JSON 里搜索"
-          className="border-border bg-canvas-deep text-ink-bright placeholder:text-ink-fainter focus:border-primary-400/60 flex-1 rounded border px-2 py-0.5 font-mono outline-none"
-          onChange={textHandler(setQuery)}
-          onKeyDown={onSearchKey}
-          placeholder="搜索 key / string / number / bool / null…（⌘F / Ctrl+F）"
-          ref={searchRef}
-          type="text"
-          value={query}
-        />
-        {query && (
-          <span className="text-ink-muted font-mono">
-            {hits.length === 0 ? "0 / 0" : `${hitIndex + 1} / ${hits.length}`}
-          </span>
-        )}
-        {query && (
-          <>
-            <Hint accessibleName label="上一个 (Shift+Enter)">
-              <Button
-                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-                disabled={hits.length === 0}
-                onClick={() => {
-                  nextHit(-1);
-                }}
-                size="icon-xs"
-                variant="outline"
-              >
-                <Icon
-                  className="text-ink-muted"
-                  data-icon="inline-start"
-                  name="chevronup"
-                  size={14}
-                />
-              </Button>
-            </Hint>
-            <Hint accessibleName label="下一个 (Enter)">
-              <Button
-                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-                disabled={hits.length === 0}
-                onClick={() => {
-                  nextHit(1);
-                }}
-                size="icon-xs"
-                variant="outline"
-              >
-                <Icon
-                  className="text-ink-muted"
-                  data-icon="inline-start"
-                  name="chevrondown"
-                  size={14}
-                />
-              </Button>
-            </Hint>
-            <Hint accessibleName label="清空 (Esc)">
-              <Button
-                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-                onClick={() => {
-                  setQuery("");
-                }}
-                size="icon-xs"
-                variant="outline"
-              >
-                <Icon className="text-ink-muted" data-icon="inline-start" name="close" size={14} />
-              </Button>
-            </Hint>
-          </>
-        )}
-      </div>
+      <JsonViewerToolbar
+        copied={copied.on}
+        copyFailed={copyFailed}
+        hitCount={hits.length}
+        hitIndex={hitIndex}
+        onClear={() => {
+          setQuery("");
+        }}
+        onCopy={() => {
+          copy(JSON.stringify(data, null, 2));
+        }}
+        onNextHit={nextHit}
+        onQueryChange={setQuery}
+        onSearchKey={onSearchKey}
+        query={query}
+        searchRef={searchRef}
+        title={title}
+      />
 
       {/* 主体 (lib 渲染) */}
       <div

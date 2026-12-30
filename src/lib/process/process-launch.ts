@@ -242,65 +242,149 @@ function attachSpawnErrorLogger(child: ChildProcess, label: string): void {
   });
 }
 
+function spawnBoundManaged(
+  opts: ManagedSpawnOptions,
+  command: string,
+  args: Array<string>,
+): ManagedSpawnResult {
+  try {
+    const child = spawn(command, args, {
+      cwd: opts.cwd,
+      env: opts.env,
+      windowsHide: opts.windowsHide ?? false,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { child };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function closeOpenedFds(outFd: number | undefined, errFd: number | undefined): void {
+  for (const fd of [outFd, errFd]) {
+    if (fd === undefined) {
+      continue;
+    }
+    try {
+      closeSync(fd);
+    } catch {
+      /* catch-ignore: 关不掉不改变结论：子进程已经拿到自己的副本，这里是父侧的清理， 把它当失败上报只会让调用方误判「这次拉起没发生」。 */
+    }
+  }
+}
+
+function spawnKeepAlivePosix(
+  opts: ManagedSpawnOptions,
+  command: string,
+  args: Array<string>,
+): ManagedSpawnResult {
+  /* fd 声明在 try **外面**：半途失败（第二个文件开不出来、spawn 自己抛错）时
+   * 也要把已经开出来的那一个关掉。泄漏的句柄不是「少一个描述符」这么轻 ——
+   * 父进程长期持有日志文件，Windows 上表现为文件锁死（轮转与删除都失败），
+   * 而调用方拿到 error 之后并不知道自己还占着它。 */
+  let outFd: number | undefined;
+  let errFd: number | undefined;
+  try {
+    // 有重定向文件时把文件描述符直接交给 stdio（脱离进程树后依然落盘），
+    // 父进程侧的副本用完即关。
+    let stdio: Array<"ignore" | number> = ["ignore", "ignore", "ignore"];
+    if (hasRedirectPair(opts)) {
+      outFd = openSync(opts.redirectStdoutFile, "w");
+      errFd = openSync(opts.redirectStderrFile, "w");
+      stdio = ["ignore", outFd, errFd];
+    }
+    const child = spawn(command, args, {
+      cwd: opts.cwd,
+      env: opts.env,
+      detached: true,
+      stdio,
+    });
+    attachSpawnErrorLogger(child, `keepAlive ${command}`);
+    child.unref();
+    closeOpenedFds(outFd, errFd);
+    return { child };
+  } catch (error) {
+    closeOpenedFds(outFd, errFd);
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function spawnKeepAliveShellMediator(
+  opts: ManagedSpawnOptions,
+  command: string,
+  args: Array<string>,
+  shellExe: string,
+): ManagedSpawnResult {
+  const cliArgs = ["--spawn-detached", "--cmd", command, ...args.flatMap((a) => ["--arg", a])];
+  if (opts.cwd !== undefined && opts.cwd !== "") {
+    cliArgs.push("--cwd", opts.cwd);
+  }
+  if (hasRedirectPair(opts)) {
+    cliArgs.push("--out", opts.redirectStdoutFile, "--err", opts.redirectStderrFile);
+  }
+  try {
+    // 不传 env：与下面的 powershell 中介同语义（继承本进程环境，目标再由它继承）。
+    const mediator = spawn(shellExe, cliArgs, {
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    attachSpawnErrorLogger(mediator, `keepAlive 中介（壳 CLI）${shellExe}`);
+    mediator.unref();
+    return { child: mediator };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function buildStartProcessScript(
+  opts: ManagedSpawnOptions,
+  command: string,
+  args: Array<string>,
+): string {
+  const cwdArg =
+    opts.cwd !== undefined && opts.cwd !== ""
+      ? ` -WorkingDirectory ${escapePwshSingle(opts.cwd)}`
+      : "";
+  const redirectArg = hasRedirectPair(opts)
+    ? ` -RedirectStandardOutput ${escapePwshSingle(opts.redirectStdoutFile)}` +
+      ` -RedirectStandardError ${escapePwshSingle(opts.redirectStderrFile)}`
+    : "";
+  return (
+    `Start-Process -FilePath ${escapePwshSingle(command)}` +
+    ` -ArgumentList ${buildStartProcessArgumentList(args)}` +
+    ` -WindowStyle Hidden${redirectArg}${cwdArg}; exit`
+  );
+}
+
+function spawnStartProcessMediator(
+  opts: ManagedSpawnOptions,
+  command: string,
+  args: Array<string>,
+): ManagedSpawnResult {
+  const ps = buildStartProcessScript(opts, command, args);
+  try {
+    const mediator = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    attachSpawnErrorLogger(mediator, "keepAlive 中介（powershell 回退）");
+    mediator.unref();
+    // 中介是立即退出的 powershell；返回它仅供调用方持有引用，pid 不代表目标。
+    return { child: mediator };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export function spawnManaged(opts: ManagedSpawnOptions): ManagedSpawnResult {
   const { command, args, mode } = opts;
   if (mode === "bound") {
-    try {
-      const child = spawn(command, args, {
-        cwd: opts.cwd,
-        env: opts.env,
-        windowsHide: opts.windowsHide ?? false,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      return { child };
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
-    }
+    return spawnBoundManaged(opts, command, args);
   }
 
   // ── keepAlive ─────────────────────────────────────────────
   if ((opts.platform ?? process.platform) !== "win32") {
-    /* fd 声明在 try **外面**：半途失败（第二个文件开不出来、spawn 自己抛错）时
-     * 也要把已经开出来的那一个关掉。泄漏的句柄不是「少一个描述符」这么轻 ——
-     * 父进程长期持有日志文件，Windows 上表现为文件锁死（轮转与删除都失败），
-     * 而调用方拿到 error 之后并不知道自己还占着它。 */
-    let outFd: number | undefined;
-    let errFd: number | undefined;
-    const closeOpenedFds = (): void => {
-      for (const fd of [outFd, errFd]) {
-        if (fd === undefined) {
-          continue;
-        }
-        try {
-          closeSync(fd);
-        } catch {
-          /* catch-ignore: 关不掉不改变结论：子进程已经拿到自己的副本，这里是父侧的清理， 把它当失败上报只会让调用方误判「这次拉起没发生」。 */
-        }
-      }
-    };
-    try {
-      // 有重定向文件时把文件描述符直接交给 stdio（脱离进程树后依然落盘），
-      // 父进程侧的副本用完即关。
-      let stdio: Array<"ignore" | number> = ["ignore", "ignore", "ignore"];
-      if (hasRedirectPair(opts)) {
-        outFd = openSync(opts.redirectStdoutFile, "w");
-        errFd = openSync(opts.redirectStderrFile, "w");
-        stdio = ["ignore", outFd, errFd];
-      }
-      const child = spawn(command, args, {
-        cwd: opts.cwd,
-        env: opts.env,
-        detached: true,
-        stdio,
-      });
-      attachSpawnErrorLogger(child, `keepAlive ${command}`);
-      child.unref();
-      closeOpenedFds();
-      return { child };
-    } catch (error) {
-      closeOpenedFds();
-      return { error: error instanceof Error ? error.message : String(error) };
-    }
+    return spawnKeepAlivePosix(opts, command, args);
   }
 
   /* Windows keepAlive：**优先**走壳的 CLI 形态中介（`app.exe --spawn-detached`）。
@@ -317,27 +401,9 @@ export function spawnManaged(opts: ManagedSpawnOptions): ManagedSpawnResult {
    * 壳把自身路径经 `COMFYAPP_SHELL_EXE` 发布给下游（编排器 → dev server）；
    * 拿不到时（例如 `pnpm tauri dev`：那时没有 job 要逃）退回下面的中介。
    * 两侧契约一致：中介立即退出，退出码非 0 表示拉起被拒，stderr 带原因。 */
-  const shellExe = process.env.COMFYAPP_SHELL_EXE?.trim();
+  const shellExe = process.env["COMFYAPP_SHELL_EXE"]?.trim();
   if (shellExe !== undefined && shellExe !== "") {
-    const cliArgs = ["--spawn-detached", "--cmd", command, ...args.flatMap((a) => ["--arg", a])];
-    if (opts.cwd !== undefined && opts.cwd !== "") {
-      cliArgs.push("--cwd", opts.cwd);
-    }
-    if (hasRedirectPair(opts)) {
-      cliArgs.push("--out", opts.redirectStdoutFile, "--err", opts.redirectStderrFile);
-    }
-    try {
-      // 不传 env：与下面的 powershell 中介同语义（继承本进程环境，目标再由它继承）。
-      const mediator = spawn(shellExe, cliArgs, {
-        windowsHide: true,
-        stdio: ["ignore", "ignore", "pipe"],
-      });
-      attachSpawnErrorLogger(mediator, `keepAlive 中介（壳 CLI）${shellExe}`);
-      mediator.unref();
-      return { child: mediator };
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
-    }
+    return spawnKeepAliveShellMediator(opts, command, args, shellExe);
   }
 
   /* 拿不到壳路径 → 只能退回 Start-Process：它只把目标变成孤儿，**逃不出壳的
@@ -355,28 +421,5 @@ export function spawnManaged(opts: ManagedSpawnOptions): ManagedSpawnResult {
 
   // 退回：powershell Start-Process 孤儿中介。stderr 用 pipe 带出
   // （调用方经 waitForDetachMediator 读），拉起被拒时才有可行动的报错。
-  const cwdArg =
-    opts.cwd !== undefined && opts.cwd !== ""
-      ? ` -WorkingDirectory ${escapePwshSingle(opts.cwd)}`
-      : "";
-  const redirectArg = hasRedirectPair(opts)
-    ? ` -RedirectStandardOutput ${escapePwshSingle(opts.redirectStdoutFile)}` +
-      ` -RedirectStandardError ${escapePwshSingle(opts.redirectStderrFile)}`
-    : "";
-  const ps =
-    `Start-Process -FilePath ${escapePwshSingle(command)}` +
-    ` -ArgumentList ${buildStartProcessArgumentList(args)}` +
-    ` -WindowStyle Hidden${redirectArg}${cwdArg}; exit`;
-  try {
-    const mediator = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
-      windowsHide: true,
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-    attachSpawnErrorLogger(mediator, "keepAlive 中介（powershell 回退）");
-    mediator.unref();
-    // 中介是立即退出的 powershell；返回它仅供调用方持有引用，pid 不代表目标。
-    return { child: mediator };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
-  }
+  return spawnStartProcessMediator(opts, command, args);
 }

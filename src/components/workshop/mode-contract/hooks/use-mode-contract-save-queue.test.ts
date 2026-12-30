@@ -85,3 +85,57 @@ describe("模式契约保存队列（#5746）", () => {
     expect(result.current.failedDrafts.has("B")).toBe(false);
   });
 });
+
+describe("整表基线与外部注册表同步", () => {
+  it("保存一次 → 外部还原默认（注册表变化）→ 改另一模式保存，不把旧覆盖写回", async () => {
+    const savedA: ModeContract = {
+      mode: "T2I",
+      inputs: ["prompt", "negative"],
+      required: ["prompt"],
+    };
+    const restoredA: ModeContract = { mode: "T2I", inputs: ["prompt"], required: ["prompt"] };
+    const b = contract("I2I");
+    const seen: Array<Array<ModeContract>> = [];
+    const save = vi.fn((all: Array<ModeContract>) => {
+      seen.push(all);
+      return Promise.resolve();
+    });
+    const { result, rerender } = renderHook(
+      ({ registry }: { registry: Array<ModeContract> }) =>
+        useModeContractSaveQueue(save, registry, vi.fn()),
+      { initialProps: { registry: [savedA, b] } },
+    );
+    await act(async () => {
+      await result.current.enqueue(savedA);
+    });
+    rerender({ registry: [restoredA, b] });
+    const changedB: ModeContract = { ...b, inputs: ["prompt", "reference-image-1"] };
+    await act(async () => {
+      await result.current.enqueue(changedB);
+    });
+    const last = seen.at(-1) ?? [];
+    expect(last.find((c) => c.mode === "T2I")?.inputs).toEqual(["prompt"]);
+    expect(last.find((c) => c.mode === "I2I")?.inputs).toEqual(["prompt", "reference-image-1"]);
+  });
+
+  it("整表操作失败返回失败原因且不进基线，后续草稿仍能保存", async () => {
+    const save = vi
+      .fn<(contracts: Array<ModeContract>) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("磁盘满"))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useModeContractSaveQueue(save, [contract("I2I")], vi.fn()));
+    await act(async () => {
+      const outcome = await result.current.enqueueRegistryResult((base) => [
+        ...base,
+        { mode: "T2I", inputs: ["prompt"], required: ["prompt"] },
+      ]);
+      expect(outcome).toEqual({ error: "磁盘满", ok: false });
+    });
+    expect(result.current.lastError).toContain("磁盘满");
+    await act(async () => {
+      const all = await result.current.enqueue(contract("T2I"));
+      expect(all?.some((c) => c.mode === "T2I")).toBe(true);
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+});

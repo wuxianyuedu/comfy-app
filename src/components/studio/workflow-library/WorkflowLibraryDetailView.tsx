@@ -46,7 +46,7 @@ type TestNotice = { text: string; workflowId: string };
 function useDetailSubviewTiming(args: {
   activeTab: DetailTab;
   isLoading: boolean;
-  openedAtRef?: React.RefObject<number | null>;
+  openedAtRef?: React.RefObject<number | null> | undefined;
   workflow: WorkflowRow | null;
 }) {
   const { activeTab, isLoading, openedAtRef, workflow } = args;
@@ -233,7 +233,7 @@ export const WorkflowLibraryDetailView = ({
 }: {
   controller: WorkflowLibraryDetailController;
   /** 详情打开耗时的记账口（父级在点击那一刻写入；可缺省，见 config 的类型注释）。 */
-  openedAtRef?: React.RefObject<number | null>;
+  openedAtRef?: React.RefObject<number | null> | undefined;
 }) => {
   const {
     workflow,

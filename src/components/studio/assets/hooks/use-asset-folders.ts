@@ -11,20 +11,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readStorageJson, writeStorageJson } from "~/lib/browser-storage";
-import { runAsyncAction } from "~/lib/async-action";
 import { normalizeNeedle } from "~/lib/list-filter";
 import {
-  addDeclaredPath,
-  buildFolderTree,
   FOLDER_DECLARATIONS_KEY,
   folderDeclarationKey,
-  isValidFolderName,
-  joinFolderPath,
-  mergeFolderPaths,
-  normalizeFolderPath,
   readDeclaredPaths,
   removeDeclaredPath,
-  rewriteDeclaredPrefix,
   type FolderDeclarations,
   type FolderNode,
 } from "~/lib/media/asset-folders";
@@ -33,7 +25,17 @@ import { useToast } from "../../panels/ToastProvider";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
-import { ASSET_CATEGORIES, type AssetCategoryKey } from "../asset-categories";
+import {
+  buildFolderTreeSummary,
+  createFolderAction,
+  moveAssetsAction,
+  moveSingleAsset,
+  renameFolderAction,
+} from "./asset-folder-ops";
+import type { AssetCategoryKey } from "../asset-categories";
+import type { FolderTreeEntryRow } from "./asset-folder-ops";
+
+const EMPTY_FOLDER_ENTRIES: ReadonlyArray<FolderTreeEntryRow> = [];
 
 /** 目录树控制器的形状（视图层只认这份契约）。 */
 export type AssetFoldersController = {
@@ -49,8 +51,11 @@ export type AssetFoldersController = {
   loading: boolean;
   /** 把一条资产移动到目录（根级传空串）。 */
   moveAsset: (assetId: string, targetPath: string) => Promise<boolean>;
-  /** 批量移动（#5811）：逐条改 subdir，汇总一条成功 / 失败提示。 */
-  moveAssets: (assetIds: ReadonlyArray<string>, targetPath: string) => Promise<boolean>;
+  /** 批量移动：逐条改 subdir，汇总一条成功 / 失败提示；返回成功移动的 id。 */
+  moveAssets: (
+    assetIds: ReadonlyArray<string>,
+    targetPath: string,
+  ) => Promise<{ failed: number; moved: ReadonlyArray<string> }>;
   /** 任一目录写操作进行中（按钮禁用）。 */
   pending: boolean;
   /** 重命名目录（目录内资产的 subdir 前缀由服务端一并改写）。 */
@@ -62,26 +67,34 @@ export type AssetFoldersController = {
 };
 
 /**
- * 目录树逻辑。`scope` / `category` / `q` 由页面（useAssetLibrary 的controller）
- * 传入：树角标与列表同口径（同 scope、同关键词过滤）。
+ * 目录树逻辑。`scope` / `projectId` / `category` / `q` 由页面（useAssetLibrary 的
+ * controller）传入：树角标与列表同口径（同 scope、同项目、同关键词过滤）。
+ * 项目档必须带 `projectId` 才查（未选项目不出任何项目的树，）。
  */
 export function useAssetFolders(input: {
   category: AssetCategoryKey;
+  projectId: string | null;
   q: string;
   scope: "public" | "project";
 }): AssetFoldersController {
-  const { category, scope } = input;
+  const { category, projectId, scope } = input;
   /* 搜索词归一化走唯一出口（P13）：去空白 + 折小写，树角标与列表同口径。 */
   const q = normalizeNeedle(input.q);
   const trpc = useTRPC();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const scopedProjectId = scope === "project" ? projectId : null;
+  const hasScopedProject = scope !== "project" || scopedProjectId !== null;
 
   const treeQ = useQuery(
-    trpc.asset.folderTree.queryOptions({
-      scope,
-      ...(q === "" ? {} : { q }),
-    }),
+    trpc.asset.folderTree.queryOptions(
+      {
+        scope,
+        ...(scopedProjectId === null ? {} : { projectId: scopedProjectId }),
+        ...(q === "" ? {} : { q }),
+      },
+      { enabled: hasScopedProject },
+    ),
   );
 
   /* 空目录声明从 localStorage 恢复（SSR / 隐私模式回落空表）。 */
@@ -104,107 +117,61 @@ export function useAssetFolders(input: {
     void queryClient.invalidateQueries({ queryKey: trpc.asset.list.queryKey() });
   }, [queryClient, trpc]);
 
-  const declarationKey = folderDeclarationKey(scope, category);
-  const { treesByCategory, categoryTotals } = useMemo(() => {
-    const entries = treeQ.data?.entries ?? [];
-    const trees: Record<string, Array<FolderNode>> = {};
-    const totals: Record<string, number> = {};
-    for (const cat of ASSET_CATEGORIES) {
-      const directCounts = new Map<string, number>();
-      let total = 0;
-      for (const entry of entries) {
-        if (entry.category !== cat.key) {
-          continue;
-        }
-        total += entry.count;
-        if (entry.subdir === null || entry.subdir === "") {
-          continue;
-        }
-        directCounts.set(entry.subdir, entry.count);
-      }
-      const declared = readDeclaredPaths(declarations, folderDeclarationKey(scope, cat.key));
-      const paths = mergeFolderPaths([...directCounts.keys()], declared);
-      trees[cat.key] = buildFolderTree(
-        paths.map((path) => ({ path, count: directCounts.get(path) ?? 0 })),
-      );
-      totals[cat.key] = total;
-    }
-    return { treesByCategory: trees, categoryTotals: totals };
-  }, [declarations, scope, treeQ.data]);
+  const declarationKey = folderDeclarationKey(scope, category, scopedProjectId);
+  const entries = treeQ.data?.entries ?? EMPTY_FOLDER_ENTRIES;
+  const { treesByCategory, categoryTotals } = useMemo(
+    () =>
+      buildFolderTreeSummary({
+        declarations,
+        entries,
+        hasScopedProject,
+        scope,
+        scopedProjectId,
+      }),
+    [declarations, entries, hasScopedProject, scope, scopedProjectId],
+  );
 
   const createFolder = useCallback(
-    (parentPath: string | null, name: string): string | null => {
-      const cleanName = name.trim();
-      if (!isValidFolderName(cleanName)) {
-        toast.error("目录名不合法：不能为空、不能含 / 、长度不超过 60");
-        return null;
-      }
-      const path = normalizeFolderPath(joinFolderPath(parentPath, cleanName));
-      if (path === null) {
-        toast.error("目录路径不合法");
-        return null;
-      }
-      const entries = treeQ.data?.entries ?? [];
-      const existsInAssets = entries.some(
-        (entry) => entry.category === category && entry.subdir === path,
-      );
-      const declared = readDeclaredPaths(declarations, declarationKey);
-      if (existsInAssets || declared.includes(path)) {
-        toast.error("同名目录已存在");
-        return null;
-      }
-      persistDeclarations({ ...declarations, [declarationKey]: addDeclaredPath(declared, path) });
-      toast.info("已创建目录");
-      return path;
-    },
-    [category, declarationKey, declarations, persistDeclarations, toast, treeQ.data],
+    (parentPath: string | null, name: string): string | null =>
+      createFolderAction({
+        category,
+        declarationKey,
+        declarations,
+        entries,
+        hasScopedProject,
+        name,
+        parentPath,
+        persistDeclarations,
+        toast,
+        treesByCategory,
+      }),
+    [
+      category,
+      declarationKey,
+      declarations,
+      entries,
+      hasScopedProject,
+      persistDeclarations,
+      toast,
+      treesByCategory,
+    ],
   );
 
   const renameFolder = useCallback(
-    async (oldPath: string, newName: string): Promise<string | null> => {
-      const cleanName = newName.trim();
-      if (!isValidFolderName(cleanName)) {
-        toast.error("目录名不合法：不能为空、不能含 / 、长度不超过 60");
-        return null;
-      }
-      const parentPath = oldPath.includes("/") ? oldPath.slice(0, oldPath.lastIndexOf("/")) : "";
-      const newPath = normalizeFolderPath(joinFolderPath(parentPath, cleanName));
-      if (newPath === null) {
-        toast.error("目录路径不合法");
-        return null;
-      }
-      if (newPath === oldPath) {
-        return newPath;
-      }
-      const declared = readDeclaredPaths(declarations, declarationKey);
-      if (declared.includes(newPath)) {
-        toast.error("同名目录已存在");
-        return null;
-      }
-      const result = await runAsyncAction(
-        () =>
-          renameMutation.mutateAsync({
-            scope,
-            category,
-            oldPath,
-            newPath,
-          }),
-        {
-          report: (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
-          failureText: "重命名目录失败",
-          successText: "已重命名目录",
-        },
-      );
-      if (!result.ok) {
-        return null;
-      }
-      persistDeclarations({
-        ...declarations,
-        [declarationKey]: rewriteDeclaredPrefix(declared, oldPath, newPath),
-      });
-      invalidate();
-      return newPath;
-    },
+    (oldPath: string, newName: string) =>
+      renameFolderAction({
+        category,
+        declarationKey,
+        declarations,
+        invalidate,
+        newName,
+        oldPath,
+        persistDeclarations,
+        renameMutation,
+        scope,
+        scopedProjectId,
+        toast,
+      }),
     [
       category,
       declarationKey,
@@ -213,6 +180,7 @@ export function useAssetFolders(input: {
       persistDeclarations,
       renameMutation,
       scope,
+      scopedProjectId,
       toast,
     ],
   );
@@ -239,71 +207,23 @@ export function useAssetFolders(input: {
   );
 
   const moveAsset = useCallback(
-    async (assetId: string, targetPath: string): Promise<boolean> => {
-      let subdir: string | null = null;
-      if (targetPath !== "") {
-        subdir = normalizeFolderPath(targetPath);
-        if (subdir === null) {
-          toast.error("目录路径不合法");
-          return false;
-        }
-      }
-      const result = await runAsyncAction(
-        () => moveMutation.mutateAsync({ id: assetId, ...(subdir === null ? {} : { subdir }) }),
-        {
-          report: (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
-          failureText: "移动资产失败",
-          successText: "已移动资产",
-        },
-      );
-      if (result.ok) {
-        invalidate();
-      }
-      return result.ok;
-    },
+    (assetId: string, targetPath: string): Promise<boolean> =>
+      moveSingleAsset({ assetId, invalidate, moveMutation, targetPath, toast }),
     [invalidate, moveMutation, toast],
   );
 
   const moveLock = useReentrancyLock();
   const moveAssets = useCallback(
-    async (assetIds: ReadonlyArray<string>, targetPath: string): Promise<boolean> => {
-      if (assetIds.length === 0) {
-        return false;
-      }
-      let subdir: string | null = null;
-      if (targetPath !== "") {
-        subdir = normalizeFolderPath(targetPath);
-        if (subdir === null) {
-          toast.error("目录路径不合法");
-          return false;
-        }
-      }
+    async (
+      assetIds: ReadonlyArray<string>,
+      targetPath: string,
+    ): Promise<{ failed: number; moved: ReadonlyArray<string> }> => {
       // #6061：在飞期间重入 no-op（弹层不能重复提交）
       if (moveLock.isLocked() || !moveLock.tryEnter()) {
-        return false;
+        return { failed: 0, moved: [] };
       }
       try {
-        // #6061：串行逐条（桌面壳 SQLite 单写者，不 N 条并发）+ 逐条点名失败；不并发吞错
-        let ok = 0;
-        const failed: Array<{ id: string; message: string }> = [];
-        for (const id of assetIds) {
-          try {
-            await moveMutation.mutateAsync({ id, ...(subdir === null ? {} : { subdir }) });
-            ok += 1;
-          } catch (error) {
-            failed.push({ id, message: errorText(error, "移动失败") });
-          }
-        }
-        if (ok > 0) {
-          invalidate();
-          toast.info(`已移动 ${String(ok)} 份资产`);
-        }
-        if (failed.length > 0) {
-          toast.error(
-            `${String(failed.length)} 份资产移动失败：${failed.map((f) => `${f.id}（${f.message}）`).join("、")}`,
-          );
-        }
-        return failed.length === 0;
+        return await moveAssetsAction({ assetIds, invalidate, moveMutation, targetPath, toast });
       } finally {
         moveLock.exit();
       }

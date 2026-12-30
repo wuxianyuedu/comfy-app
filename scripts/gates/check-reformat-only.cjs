@@ -602,7 +602,6 @@ async function main() {
         perCommit,
       ),
     );
-    return;
   }
 
   /* `--range <before>..<after>` 的两侧:改动前的内容从 `before` 取,改动后的

@@ -393,7 +393,7 @@ describe("纯函数" + " · 第 2 段", () => {
         headSha: SHA,
         prNumber: "",
         ref: "cnb-pr-manual",
-      }).client_payload.pr_number,
+      }).client_payload["pr_number"],
     ).toBe(MANUAL_PR_MARKER);
     /* 给了标题就原样进 payload（归一在 `ci-mirror-payload.mjs` 那一侧做，这里不做二次改写）。 */
     expect(
@@ -405,7 +405,7 @@ describe("纯函数" + " · 第 2 段", () => {
         prNumber: "2649",
         ref: mirrorRefFor("2649"),
         title: "fix(ci): run 标题带上 PR 标题",
-      }).client_payload.pr_title,
+      }).client_payload["pr_title"],
     ).toBe("fix(ci): run 标题带上 PR 标题");
     /* merge_tree 与 title 同款：缺省（老调用方 / 取不到）键在、值为空串 ⇒ GA 侧配方格
      * 对空值只打印配方、不核对（增量契约，不把没有指纹的旧形状判红）。 */
@@ -417,7 +417,7 @@ describe("纯函数" + " · 第 2 段", () => {
         headSha: SHA,
         prNumber: "2649",
         ref: mirrorRefFor("2649"),
-      }).client_payload.merge_tree,
+      }).client_payload["merge_tree"],
     ).toBe("");
   });
 });

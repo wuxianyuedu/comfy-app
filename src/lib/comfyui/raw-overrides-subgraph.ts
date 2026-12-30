@@ -40,6 +40,74 @@ type SubgraphTargets = {
  * `inputs[i]` 取其 `linkIds` 中第一条「起点是 `-10`（输入轨）」的边界连线，
  * 该连线的 `target_id` / `target_slot` 即内层节点与其入参槽位。
  */
+function collectInnerNodes(sub: RawSubgraph): Map<string, RawUiNode> {
+  const innerById = new Map<string, RawUiNode>();
+  for (const n of Array.isArray(sub.nodes) ? sub.nodes : []) {
+    const parsed = UiNodeIdentitySchema.safeParse(n);
+    if (!parsed.success) {
+      continue;
+    }
+    innerById.set(String(parsed.data.id), parsed.data);
+  }
+  return innerById;
+}
+
+function collectSubgraphLinks(sub: RawSubgraph): Map<string, SubgraphLink> {
+  const linksById = new Map<string, SubgraphLink>();
+  for (const l of Array.isArray(sub.links) ? sub.links : []) {
+    if (!isRecord(l)) {
+      continue;
+    }
+    if (typeof l["id"] !== "string" && typeof l["id"] !== "number") {
+      continue;
+    }
+    linksById.set(String(l["id"]), {
+      id: l["id"],
+      origin_id: l["origin_id"],
+      target_id: l["target_id"],
+      target_slot: l["target_slot"],
+    });
+  }
+  return linksById;
+}
+
+function collectSubgraphInputs(sub: RawSubgraph): Array<SubgraphPin> {
+  const defInputs: Array<SubgraphPin> = [];
+  for (const i of Array.isArray(sub.inputs) ? sub.inputs : []) {
+    if (!isRecord(i)) {
+      continue;
+    }
+    defInputs.push({ linkIds: i["linkIds"], name: i["name"] });
+  }
+  return defInputs;
+}
+
+function resolveInputTarget(
+  pin: SubgraphPin,
+  linksById: Map<string, SubgraphLink>,
+  innerById: Map<string, RawUiNode>,
+): { nodeId: string; slot: number } | undefined {
+  for (const lid of Array.isArray(pin.linkIds) ? pin.linkIds : []) {
+    if (typeof lid !== "string" && typeof lid !== "number") {
+      continue;
+    }
+    const link = linksById.get(String(lid));
+    if (!link || Number(link.origin_id) !== SUBGRAPH_INPUT_NODE_ID) {
+      continue;
+    }
+    if (typeof link.target_id !== "string" && typeof link.target_id !== "number") {
+      continue;
+    }
+    const nodeId = String(link.target_id);
+    const slot = Number(link.target_slot);
+    if (!innerById.has(nodeId) || !Number.isFinite(slot)) {
+      continue;
+    }
+    return { nodeId, slot: Math.trunc(slot) };
+  }
+  return undefined;
+}
+
 function collectSubgraphTargets(raw: JsonRecord, wrapper: RawUiNode): SubgraphTargets | null {
   const classType = typeof wrapper.type === "string" ? wrapper.type : undefined;
   if (classType === undefined || classType === "") {
@@ -50,68 +118,19 @@ function collectSubgraphTargets(raw: JsonRecord, wrapper: RawUiNode): SubgraphTa
     return null;
   }
 
-  const innerById = new Map<string, RawUiNode>();
-  for (const n of Array.isArray(sub.nodes) ? sub.nodes : []) {
-    const parsed = UiNodeIdentitySchema.safeParse(n);
-    if (!parsed.success) {
-      continue;
-    }
-    innerById.set(String(parsed.data.id), parsed.data);
-  }
-
-  const linksById = new Map<string, SubgraphLink>();
-  for (const l of Array.isArray(sub.links) ? sub.links : []) {
-    if (!isRecord(l)) {
-      continue;
-    }
-    if (typeof l.id !== "string" && typeof l.id !== "number") {
-      continue;
-    }
-    linksById.set(String(l.id), {
-      id: l.id,
-      origin_id: l.origin_id,
-      target_id: l.target_id,
-      target_slot: l.target_slot,
-    });
-  }
-
-  const defInputs: Array<SubgraphPin> = [];
-  for (const i of Array.isArray(sub.inputs) ? sub.inputs : []) {
-    if (!isRecord(i)) {
-      continue;
-    }
-    defInputs.push({ linkIds: i.linkIds, name: i.name });
-  }
-
+  const innerById = collectInnerNodes(sub);
+  const linksById = collectSubgraphLinks(sub);
+  const defInputs = collectSubgraphInputs(sub);
   const targetByName = new Map<string, { nodeId: string; slot: number }>();
   for (const pin of defInputs) {
     if (typeof pin.name !== "string") {
       continue;
     }
-    for (const lid of Array.isArray(pin.linkIds) ? pin.linkIds : []) {
-      if (typeof lid !== "string" && typeof lid !== "number") {
-        continue;
-      }
-      const link = linksById.get(String(lid));
-      if (!link) {
-        continue;
-      }
-      if (Number(link.origin_id) !== SUBGRAPH_INPUT_NODE_ID) {
-        continue;
-      }
-      if (typeof link.target_id !== "string" && typeof link.target_id !== "number") {
-        continue;
-      }
-      const tid = String(link.target_id);
-      const slot = Number(link.target_slot);
-      if (!innerById.has(tid) || !Number.isFinite(slot)) {
-        continue;
-      }
-      targetByName.set(pin.name, { nodeId: tid, slot: Math.trunc(slot) });
-      break;
+    const target = resolveInputTarget(pin, linksById, innerById);
+    if (target) {
+      targetByName.set(pin.name, target);
     }
   }
-
   return { sub, innerById, targetByName, defInputs };
 }
 
@@ -195,32 +214,104 @@ export function applySubgraphInteriorOverrides(
  *
  * 只改深拷贝出来的载荷，库里的工作流不受影响。
  */
+/** comfy-cli 的判据（复刻自 `comfy_cli.cql.promoted.promoted_inputs`）。 */
+function cliWidgetIndexes(t: SubgraphTargets): Map<string, number> {
+  const out = new Map<string, number>();
+  let idx = 0;
+  for (const pin of t.defInputs) {
+    if (typeof pin.name !== "string") {
+      continue;
+    }
+    const target = t.targetByName.get(pin.name);
+    if (!target) {
+      continue;
+    }
+    const inner = t.innerById.get(target.nodeId);
+    if (!inner?.inputs?.[target.slot]?.widget) {
+      continue;
+    }
+    out.set(pin.name, idx);
+    idx += 1;
+  }
+  return out;
+}
+
+function hasHostDrift(cli: Map<string, number>, ours: Map<string, number>): boolean {
+  if (cli.size !== ours.size) {
+    return true;
+  }
+  for (const [name, idx] of ours) {
+    if (cli.get(name) !== idx) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function readHostWidgetValues(node: RawUiNode): Array<unknown> {
+  /* zod 解析出的副本上 `widgets_values` 是 `any[]`：这里显式收成 `unknown[]`，
+   * 逐项取出的值才不会把 `any` 带进「写回内层」的那一步。 */
+  return Array.isArray(node["widgets_values"]) ? node["widgets_values"] : [];
+}
+
+function writeHostValuesToInner(
+  t: SubgraphTargets,
+  ours: Map<string, number>,
+  host: Array<unknown>,
+): void {
+  for (const [name, idx] of ours) {
+    const value = host[idx];
+    if (value === undefined) {
+      continue;
+    }
+    const target = t.targetByName.get(name);
+    const inner = target ? t.innerById.get(target.nodeId) : undefined;
+    if (!target || !inner) {
+      continue;
+    }
+    const slot = mapInputSlotToWidgetSlot(inner, target.slot);
+    if (slot < 0 || !Array.isArray(inner.widgets_values)) {
+      continue;
+    }
+    inner.widgets_values[slot] = value;
+  }
+}
+
+function clearHostWidgetValues(node: RawUiNode): void {
+  /* **就地**清空，不能重新赋值：`UiNodeIdentitySchema.safeParse` 给出的
+   * `node` 是解析出的副本，给它换一个数组不会反映到载荷上；清空**同一份**
+   * 数组才会（本模块其它写入同理，都只改数组元素）。 */
+  if (Array.isArray(node["widgets_values"])) {
+    node["widgets_values"].length = 0;
+  }
+}
+
+function neutralizeNode(
+  raw: JsonRecord,
+  node: RawUiNode,
+  depth: number,
+  visit: (nodes: unknown, depth: number) => void,
+): void {
+  const t = collectSubgraphTargets(raw, node);
+  if (!t) {
+    return;
+  }
+  /* 先下钻：与 comfy-cli 一致（内层实例先处理，外层后处理）。 */
+  visit(t.sub.nodes, depth + 1);
+
+  const cli = cliWidgetIndexes(t);
+  const ours = hostWidgetIndexes(node);
+  if (!hasHostDrift(cli, ours)) {
+    return;
+  }
+  writeHostValuesToInner(t, ours, readHostWidgetValues(node));
+  clearHostWidgetValues(node);
+}
+
 export function neutralizePromotedHostDrift(raw: JsonRecord): void {
   if (typeof raw !== "object" || Array.isArray(raw)) {
     return;
   }
-  /** comfy-cli 的判据（复刻自 `comfy_cli.cql.promoted.promoted_inputs`）。 */
-  const cliWidgetIndexes = (t: SubgraphTargets): Map<string, number> => {
-    const out = new Map<string, number>();
-    let idx = 0;
-    for (const pin of t.defInputs) {
-      if (typeof pin.name !== "string") {
-        continue;
-      }
-      const target = t.targetByName.get(pin.name);
-      if (!target) {
-        continue;
-      }
-      const inner = t.innerById.get(target.nodeId);
-      if (!inner?.inputs?.[target.slot]?.widget) {
-        continue;
-      }
-      out.set(pin.name, idx);
-      idx += 1;
-    }
-    return out;
-  };
-
   const visit = (nodes: unknown, depth: number): void => {
     /* 嵌套层数只是防止定义里的环把遍历拖死；真实工作流远到不了这个深度。 */
     if (depth > 8 || !Array.isArray(nodes)) {
@@ -231,65 +322,9 @@ export function neutralizePromotedHostDrift(raw: JsonRecord): void {
       if (!parsed.success) {
         continue;
       }
-      const node = parsed.data;
-      const t = collectSubgraphTargets(raw, node);
-      if (!t) {
-        continue;
-      }
-      /* 先下钻：与 comfy-cli 一致（内层实例先处理，外层后处理）。 */
-      visit(t.sub.nodes, depth + 1);
-
-      const cli = cliWidgetIndexes(t);
-      const ours = hostWidgetIndexes(node);
-      let drift = cli.size !== ours.size;
-      if (!drift) {
-        for (const [name, idx] of ours) {
-          if (cli.get(name) !== idx) {
-            drift = true;
-            break;
-          }
-        }
-      }
-      if (!drift) {
-        continue;
-      }
-
-      /* zod 解析出的副本上 `widgets_values` 是 `any[]`：这里显式收成 `unknown[]`，
-       * 逐项取出的值才不会把 `any` 带进「写回内层」的那一步。 */
-      /* SAFETY: 类型断言已复核 */
-      const host = (
-        Array.isArray(node.widgets_values) ? node.widgets_values : []
-      ) as Array<unknown>;
-      for (const [name, idx] of ours) {
-        const value = host[idx];
-        if (value === undefined) {
-          continue;
-        }
-        const target = t.targetByName.get(name);
-        if (!target) {
-          continue;
-        }
-        const inner = t.innerById.get(target.nodeId);
-        if (!inner) {
-          continue;
-        }
-        const slot = mapInputSlotToWidgetSlot(inner, target.slot);
-        if (slot < 0) {
-          continue;
-        }
-        if (!Array.isArray(inner.widgets_values)) {
-          continue;
-        }
-        inner.widgets_values[slot] = value;
-      }
-      /* **就地**清空，不能重新赋值：`UiNodeIdentitySchema.safeParse` 给出的
-       * `node` 是解析出的副本，给它换一个数组不会反映到载荷上；清空**同一份**
-       * 数组才会（本模块其它写入同理，都只改数组元素）。 */
-      if (Array.isArray(node.widgets_values)) {
-        node.widgets_values.length = 0;
-      }
+      neutralizeNode(raw, parsed.data, depth, visit);
     }
   };
 
-  visit(raw.nodes, 0);
+  visit(raw["nodes"], 0);
 }

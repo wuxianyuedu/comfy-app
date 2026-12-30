@@ -264,6 +264,24 @@ export type HistoryVerdict = {
   statusStr?: string;
 };
 
+function executionErrorMessageFromStatus(status: Record<string, unknown>): string | undefined {
+  const messages = status["messages"];
+  if (!Array.isArray(messages)) {
+    return undefined;
+  }
+  for (const msg of messages) {
+    if (!Array.isArray(msg) || msg[0] !== "execution_error") {
+      continue;
+    }
+    const payload: unknown = msg[1];
+    const ex = isRecord(payload) ? (payload["exception_message"] ?? payload["message"]) : undefined;
+    if (typeof ex === "string" && ex.trim()) {
+      return ex;
+    }
+  }
+  return undefined;
+}
+
 /**
  * 从 /history 条目里提炼「有没有结果、为什么没有」的结论（纯函数，便于单测）。
  *
@@ -280,30 +298,16 @@ export function historyTraceSummary(
   if (!entry) {
     return { found: false, outputNodeCount: 0 };
   }
-  const rawOutputs = entry.outputs;
+  const rawOutputs = entry["outputs"];
   const outputs = isRecord(rawOutputs) ? rawOutputs : {};
-  const rawStatus = entry.status;
+  const rawStatus = entry["status"];
   const status = isRecord(rawStatus) ? rawStatus : {};
-  const messages = status.messages;
-  let executionError: string | undefined;
-  if (Array.isArray(messages)) {
-    for (const msg of messages) {
-      if (!Array.isArray(msg) || msg[0] !== "execution_error") {
-        continue;
-      }
-      const payload: unknown = msg[1];
-      const ex = isRecord(payload) ? (payload.exception_message ?? payload.message) : undefined;
-      if (typeof ex === "string" && ex.trim()) {
-        executionError = ex;
-        break;
-      }
-    }
-  }
+  const executionError = executionErrorMessageFromStatus(status);
   return {
     found: true,
     outputNodeCount: Object.keys(outputs).length,
-    ...(typeof status.status_str === "string" ? { statusStr: status.status_str } : {}),
-    ...(typeof status.completed === "boolean" ? { completed: status.completed } : {}),
+    ...(typeof status["status_str"] === "string" ? { statusStr: status["status_str"] } : {}),
+    ...(typeof status["completed"] === "boolean" ? { completed: status["completed"] } : {}),
     ...(executionError === undefined ? {} : { executionError }),
   };
 }
@@ -319,7 +323,7 @@ export function historyOutputKeys(
 ): Array<{ keys: Array<string>; nodeId: string }> {
   const candidate = hist && promptId ? hist[promptId] : undefined;
   const entry = isRecord(candidate) ? candidate : undefined;
-  const outputs = entry?.outputs;
+  const outputs = entry?.["outputs"];
   if (typeof outputs !== "object" || outputs === null) {
     return [];
   }

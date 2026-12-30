@@ -14,6 +14,6 @@ export type { SidebarProject };
 type Props = ComponentProps<typeof BaseSidebarProjectsGroup>;
 
 export const SidebarProjectsGroup = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseSidebarProjectsGroup {...cleaned} />;
 };

@@ -114,7 +114,7 @@ function countUserTables() {
       if (!row) {
         return -1;
       }
-      return Number(row.c ?? 0);
+      return Number(row["c"] ?? 0);
     } finally {
       db.close();
     }

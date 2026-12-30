@@ -265,10 +265,10 @@ function baseNameOf(p: string): string {
 /** 从 runtime 正文解析出保活会话的 out / err 文件名；非保活会话或未登记返回 null。 */
 export function parseKeepAliveRedirectNames(text: string): { err: string; out: string } | null {
   const m = KEEPALIVE_REDIRECT_RE.exec(text);
-  if (m?.groups?.out === undefined || m.groups.err === undefined) {
+  if (m?.groups?.["out"] === undefined || m.groups["err"] === undefined) {
     return null;
   }
-  return { err: baseNameOf(m.groups.err), out: baseNameOf(m.groups.out) };
+  return { err: baseNameOf(m.groups["err"]), out: baseNameOf(m.groups["out"]) };
 }
 
 /** runtime 正文里是否已出现等待循环跟进的 `[out] ` / `[err] ` 行。 */

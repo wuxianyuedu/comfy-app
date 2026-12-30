@@ -103,7 +103,7 @@ export function checkDeclaredAnchors(
   assets: ReadonlyArray<BibleAsset>,
   options: {
     /** 数据模型尚无字段的锚点：报「未实现」，不按缺锚点阻断。 */
-    unimplementedAnchors?: ReadonlyArray<BibleAnchorKind>;
+    unimplementedAnchors?: ReadonlyArray<BibleAnchorKind> | undefined;
   } = {},
 ): {
   issues: Array<{ anchor: BibleAnchorKind; assetId: string; detail: string }>;

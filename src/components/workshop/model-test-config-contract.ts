@@ -42,10 +42,37 @@ export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
  * 「真的没有候选」—— 视图按它显示错误 / 部分失败与重试。
  */
 export type ModelTestCatalogErrors = {
+  adapters: string | null;
   config: string | null;
   contracts: string | null;
   workflows: string | null;
 };
+
+/** 从会话键反解目标格（格式 `kind::mode::model`；工作流候选的 `wf::id` 自带 `::`，
+ *  因此只按前两个分隔符切）。解析失败返回 null。 */
+export function parseModelTestSessionKey(key: string): {
+  kind: ModelTestKind;
+  mode: string;
+  model: string;
+} | null {
+  const first = key.indexOf("::");
+  if (first <= 0) {
+    return null;
+  }
+  const second = key.indexOf("::", first + 2);
+  if (second === -1) {
+    return null;
+  }
+  const kind = key.slice(0, first);
+  if (kind !== "image" && kind !== "video" && kind !== "chat") {
+    return null;
+  }
+  const model = key.slice(second + 2);
+  if (model === "") {
+    return null;
+  }
+  return { kind, mode: key.slice(first + 2, second), model };
+}
 
 /** 提示词的常用随机样本（ISSUE #3742：随机按钮从这里取）。 */
 export const PROMPT_PRESETS = [

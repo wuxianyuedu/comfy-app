@@ -25,7 +25,8 @@ export function useRequestPreview(args: {
   buildBodies: (values: ModelTestValues) => ReturnType<typeof buildRequestBodies>;
   busy: boolean;
   kind: ModelTestKind;
-  onError: (text: string) => void;
+  /** 预览失败回写到发起请求的会话格（不是闭包里的当前格）。 */
+  onError: (sessionKey: string, text: string) => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
   selectedModel: string;
   sessionKey: string;
@@ -80,8 +81,8 @@ export function useRequestPreview(args: {
         },
         {
           report: (reportKind, text) => {
-            if (reportKind === "err") {
-              onError(text);
+            if (reportKind === "err" && aliveRef.current && seqRef.current === seq) {
+              onError(sessionKey, text);
             }
           },
           failureText: "请求预览失败",

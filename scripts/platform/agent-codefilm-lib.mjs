@@ -200,13 +200,13 @@ export function buildCodeFilmGenerateCall(opts, scriptMarkdown) {
   /** @type {Record<string,unknown>} */
   const json = { scriptMarkdown };
   if (opts.title || opts.tone) {
-    json.meta = {
+    json["meta"] = {
       ...(opts.title ? { title: opts.title } : {}),
       ...(opts.tone ? { tone: opts.tone } : {}),
     };
   }
   if (opts.targetShots !== undefined) {
-    json.targetShots = opts.targetShots;
+    json["targetShots"] = opts.targetShots;
   }
   return {
     method: "POST",
@@ -220,10 +220,10 @@ export function buildCodeFilmCancelCall(opts) {
   /** @type {Record<string,unknown>} */
   const json = {};
   if (opts.filmId) {
-    json.filmId = opts.filmId;
+    json["filmId"] = opts.filmId;
   }
   if (opts.renderId) {
-    json.renderId = opts.renderId;
+    json["renderId"] = opts.renderId;
   }
   return {
     method: "POST",

@@ -253,7 +253,7 @@ async function prepareMigrationTarget(targetRoot) {
  * @param {{
  *   appRoot?: string,
  *   root: string,
- *   sourceRoot?: string,
+ *   sourceRoot?: string | undefined,
  *   env?: Record<string, string | undefined>,
  * }} options
  * @returns {Promise<{

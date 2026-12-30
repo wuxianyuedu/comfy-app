@@ -189,7 +189,7 @@ export function inspectExtractedCharacter(raw: unknown): ExtractedCharacterInspe
   if (!isRecord(raw)) {
     return { character: null, issues: ["角色条目不是对象"], name: "" };
   }
-  const rawName = typeof raw.name === "string" ? raw.name.trim() : "";
+  const rawName = typeof raw["name"] === "string" ? raw["name"].trim() : "";
   const parsed = characterExtractSchema.safeParse(raw);
   if (!parsed.success) {
     return { character: null, issues: ["角色字段形状不合法"], name: rawName };

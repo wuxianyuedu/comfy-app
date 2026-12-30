@@ -87,7 +87,7 @@ export async function listVoicesForSession(
       }
     }
   } catch (error) {
-    const code = asRecord(error)?.code;
+    const code = asRecord(error)?.["code"];
     if (code !== "ENOENT") {
       throw new Error(errorText(error, "读取 BGM 目录失败"), { cause: error });
     }

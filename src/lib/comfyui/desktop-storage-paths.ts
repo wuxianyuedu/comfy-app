@@ -158,113 +158,154 @@ export function classifyStorageSlot(entry: string): StorageSlot {
  * 逐分支钉死。容错口径：无法归属的写法跳过而不是抛错 —— 一行手改坏了不该
  * 让整页设置打不开。
  */
-export function parseExtraModelPathsYaml(text: string): ExtraModelPathsFile {
-  const result: ExtraModelPathsFile = { basePath: null, entries: [] };
-  let current: ExtraModelPathEntry | null = null;
-  let awaitingPathItems = false;
-  /* 多行块标量（`text_encoders: |`）里的每行都是一条路径；块随缩进变浅或遇到
-   * 下一个字段结束。 */
-  let blockKey: string | null = null;
-  let blockIndent = -1;
-  /* 收尾一个块：没有 basePath 的条目无法定位目录，没有 paths 的条目什么都
-   * 不并入 —— 两者都按 ComfyUI 的行为跳过，留在结果里只会让界面多出空行。 */
-  const flush = () => {
-    if (current !== null && current.basePath !== "" && current.paths.length > 0) {
-      result.entries.push(current);
-    }
-    current = null;
-    awaitingPathItems = false;
-    blockKey = null;
-    blockIndent = -1;
-  };
+type YamlParseState = {
+  awaitingPathItems: boolean;
+  blockIndent: number;
+  blockKey: string | null;
+  current: ExtraModelPathEntry | null;
+  result: ExtraModelPathsFile;
+};
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trimEnd();
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue;
-    }
-
-    const indent = line.length - line.trimStart().length;
-
-    /* 多行块标量的内容行：缩进比块头深（YAML 块标量要求内容缩进更深）。先于此
-     * 判断，避免把块内纯文本行误当新字段。 */
-    if (blockKey !== null && indent > blockIndent) {
-      const value = stripScalar(trimmed);
-      if (value && current) {
-        current.paths.push(value);
-      }
-      continue;
-    }
-    blockKey = null;
-
-    if (indent === 0) {
-      const match = TOP_KEY_RE.exec(trimmed);
-      flush();
-      if (!match) {
-        continue;
-      }
-      const key = match.groups?.key ?? "";
-      const value = stripScalar(match.groups?.value ?? "");
-      if (value) {
-        // 顶层标量：ComfyUI 只认 `base_path` 一种（覆盖主 base 目录）。
-        if (key === "base_path") {
-          result.basePath = value;
-        }
-        continue;
-      }
-      current = { key, basePath: "", paths: [] };
-      continue;
-    }
-
-    if (!current) {
-      continue;
-    }
-    const item = LIST_ITEM_RE.exec(line);
-    if (item && awaitingPathItems) {
-      const value = stripScalar(item.groups?.value ?? "");
-      if (value) {
-        current.paths.push(value);
-      }
-      continue;
-    }
-    const field = FIELD_RE.exec(line);
-    if (!field) {
-      continue;
-    }
-    /* 带引号的字段名剥掉引号再判（`'checkpoints'` → `checkpoints`）。 */
-    const name = (field.groups?.name ?? "").replace(/^['"]/, "").replace(/['"]$/, "");
-    const rawFieldValue = (field.groups?.value ?? "").trim();
-    /* 块标量指示符（`|` / `>`）：`text_encoders: |`、`clip_vision: |-` 等。
-     * 「空值」是列表还是块，要在 stripScalar 之前认 —— 块值剥掉指示符后是
-     * 非空（`|`），一并当作路径就会把 `|` 收进目录。 */
-    const isBlockScalar = /^[|>]/.test(rawFieldValue);
-    const value = stripScalar(rawFieldValue);
-    awaitingPathItems = name === "paths" && !value && !isBlockScalar;
-    if (name === "base_path") {
-      current.basePath = value;
-    } else if (name === "is_default") {
-      /* 布尔标记，无目录含义，忽略。 */
-    } else if (name === "paths" && value && !isBlockScalar) {
-      current.paths.push(...parseInlineList(value));
-    } else if (value && !isBlockScalar) {
-      /* 经典写法：`checkpoints: checkpoints/`、`sensenova: sensenova/` ——
-       * 段内「名字: 相对路径」即一条并入路径。这是 ComfyUI 官方示例与「恢复
-       * Desktop 实例共享目录」用的写法（base_path 后直接跟各类型名与相对路径），
-       * 本应用此前只认 `paths:` 列表形式，于是那份 yaml 被算成零条目、设置页
-       * 显示「未配置共享目录」。 */
-      current.paths.push(value);
-    } else if (isBlockScalar) {
-      /* 多行块标量（`text_encoders: |` 等）：之后比块头缩进更深的每一行都是
-       * 一条路径，由循环顶部的 blockKey 分支收集。 */
-      blockKey = name;
-      blockIndent = indent;
-    }
-    /* 其余：`paths:` 列表的开始（空值、非块）→ 留待后续 `- 项` 行收集。 */
+function flushParsedEntry(state: YamlParseState): void {
+  if (state.current !== null && state.current.basePath !== "" && state.current.paths.length > 0) {
+    state.result.entries.push(state.current);
   }
+  state.current = null;
+  state.awaitingPathItems = false;
+  state.blockKey = null;
+  state.blockIndent = -1;
+}
 
-  flush();
-  return result;
+function consumeBlockScalarLine(state: YamlParseState, indent: number, trimmed: string): boolean {
+  if (state.blockKey === null) {
+    return false;
+  }
+  if (indent <= state.blockIndent) {
+    state.blockKey = null;
+    return false;
+  }
+  const value = stripScalar(trimmed);
+  if (value && state.current) {
+    state.current.paths.push(value);
+  }
+  return true;
+}
+
+function handleTopLevelLine(state: YamlParseState, trimmed: string): void {
+  const match = TOP_KEY_RE.exec(trimmed);
+  flushParsedEntry(state);
+  if (!match) {
+    return;
+  }
+  const key = match.groups?.["key"] ?? "";
+  const value = stripScalar(match.groups?.["value"] ?? "");
+  if (value) {
+    // 顶层标量：ComfyUI 只认 `base_path` 一种（覆盖主 base 目录）。
+    if (key === "base_path") {
+      state.result.basePath = value;
+    }
+    return;
+  }
+  state.current = { key, basePath: "", paths: [] };
+}
+
+function applyFieldLine(
+  state: YamlParseState,
+  current: ExtraModelPathEntry,
+  field: RegExpExecArray,
+  indent: number,
+): void {
+  /* 带引号的字段名剥掉引号再判（`'checkpoints'` → `checkpoints`）。 */
+  const name = (field.groups?.["name"] ?? "").replace(/^['"]/, "").replace(/['"]$/, "");
+  const rawFieldValue = (field.groups?.["value"] ?? "").trim();
+  /* 块标量指示符（`|` / `>`）：`text_encoders: |`、`clip_vision: |-` 等。
+   * 「空值」是列表还是块，要在 stripScalar 之前认 —— 块值剥掉指示符后是
+   * 非空（`|`），一并当作路径就会把 `|` 收进目录。 */
+  const isBlockScalar = /^[|>]/.test(rawFieldValue);
+  const value = stripScalar(rawFieldValue);
+  state.awaitingPathItems = name === "paths" && !value && !isBlockScalar;
+  if (name === "base_path") {
+    current.basePath = value;
+    return;
+  }
+  if (name === "is_default") {
+    /* 布尔标记，无目录含义，忽略。 */
+    return;
+  }
+  if (name === "paths" && value && !isBlockScalar) {
+    current.paths.push(...parseInlineList(value));
+    return;
+  }
+  if (value && !isBlockScalar) {
+    /* 经典写法：`checkpoints: checkpoints/`、`sensenova: sensenova/` ——
+     * 段内「名字: 相对路径」即一条并入路径。这是 ComfyUI 官方示例与「恢复
+     * Desktop 实例共享目录」用的写法（base_path 后直接跟各类型名与相对路径），
+     * 本应用此前只认 `paths:` 列表形式，于是那份 yaml 被算成零条目、设置页
+     * 显示「未配置共享目录」。 */
+    current.paths.push(value);
+    return;
+  }
+  if (isBlockScalar) {
+    /* 多行块标量（`text_encoders: |` 等）：之后比块头缩进更深的每一行都是
+     * 一条路径，由循环顶部的 blockKey 分支收集。 */
+    state.blockKey = name;
+    state.blockIndent = indent;
+  }
+  /* 其余：`paths:` 列表的开始（空值、非块）→ 留待后续 `- 项` 行收集。 */
+}
+
+function handleIndentedLine(state: YamlParseState, line: string, indent: number): void {
+  const current = state.current;
+  if (!current) {
+    return;
+  }
+  const item = LIST_ITEM_RE.exec(line);
+  if (item && state.awaitingPathItems) {
+    const value = stripScalar(item.groups?.["value"] ?? "");
+    if (value) {
+      current.paths.push(value);
+    }
+    return;
+  }
+  const field = FIELD_RE.exec(line);
+  if (!field) {
+    return;
+  }
+  applyFieldLine(state, current, field, indent);
+}
+
+function processYamlLine(state: YamlParseState, rawLine: string): void {
+  const line = rawLine.trimEnd();
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("#")) {
+    return;
+  }
+  const indent = line.length - line.trimStart().length;
+  /* 多行块标量的内容行：缩进比块头深（YAML 块标量要求内容缩进更深）。先于此
+   * 判断，避免把块内纯文本行误当新字段。 */
+  if (consumeBlockScalarLine(state, indent, trimmed)) {
+    return;
+  }
+  if (indent === 0) {
+    handleTopLevelLine(state, trimmed);
+    return;
+  }
+  handleIndentedLine(state, line, indent);
+}
+
+export function parseExtraModelPathsYaml(text: string): ExtraModelPathsFile {
+  const state: YamlParseState = {
+    awaitingPathItems: false,
+    blockIndent: -1,
+    blockKey: null,
+    current: null,
+    result: { basePath: null, entries: [] },
+  };
+  for (const rawLine of text.split(/\r?\n/)) {
+    processYamlLine(state, rawLine);
+  }
+  flushParsedEntry(state);
+  return state.result;
 }
 
 /** 目录参数名 → 覆盖字段名；只认 ComfyUI argparse 声明的三个。 */

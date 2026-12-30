@@ -201,8 +201,8 @@ export function linkedCharacterNames(
     if (record === null) {
       continue;
     }
-    const id = typeof record.id === "string" ? record.id : "";
-    const name = typeof record.name === "string" ? record.name.trim() : "";
+    const id = typeof record["id"] === "string" ? record["id"] : "";
+    const name = typeof record["name"] === "string" ? record["name"].trim() : "";
     if (name === "") {
       continue;
     }

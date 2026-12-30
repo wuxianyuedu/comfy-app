@@ -110,27 +110,28 @@ export type WorkflowEditorCanvasProps = {
   setNodes: (updater: (nodes: Array<Node>) => Array<Node>) => void;
 };
 
-export const WorkflowEditorCanvas = ({
-  defaultNodes,
-  onNodeDragStop,
-  canvasSettings,
-  canvasSettingsHydrated,
-  onMiniMapJump,
-  onNodeClick,
-  onOpenSettings,
-  onRecenter,
-  onEdgeClick,
-  onConnect,
-  isValidConnection,
-  setEdges,
-  setNodes,
-}: WorkflowEditorCanvasProps) => {
+export const WorkflowEditorCanvas = (props: WorkflowEditorCanvasProps) => {
+  const {
+    defaultNodes,
+    onNodeDragStop,
+    canvasSettings,
+    canvasSettingsHydrated,
+    onMiniMapJump,
+    onNodeClick,
+    onOpenSettings,
+    onRecenter,
+    onEdgeClick,
+    onConnect,
+    isValidConnection,
+    setEdges,
+    setNodes,
+  } = props;
   /* MiniMap 用的「稳定身份 → 颜色」查表。不依赖任何东西
    *（角色色是静态的），所以拖节点时 MiniMap 不会因为回调
    * 换了引用而重新渲染。 */
   const miniMapNodeColor = useCallback((node: Node) => {
     const d = isPlainRecord(node.data) ? node.data : undefined;
-    const rawRole = d?.assignedRole;
+    const rawRole = d?.["assignedRole"];
     const role = typeof rawRole === "string" ? rawRole : null;
     return (
       (role !== null && role !== "" ? ROLE_COLOR_BY_KEY.get(role) : undefined) ??

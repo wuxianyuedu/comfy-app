@@ -160,11 +160,10 @@ async function persist(table: SizePresetTable): Promise<void> {
  * 生效表。本机覆盖是相对项目默认算的，所以合并也要拿那份当基准 —— 拿编译进包的
  * 旧快照当基准会把项目默认刚改过的值顶掉。
  */
-export async function hydrateSizePresetsFromServer(): Promise<void> {
-  if (typeof window === "undefined" || typeof fetch === "undefined" || hydrateStarted) {
-    return;
-  }
-  hydrateStarted = true;
+async function loadServerPresets(): Promise<{
+  serverDefaults: SizePresetTable | null;
+  serverTable: SizePresetTable | null;
+}> {
   let serverTable: SizePresetTable | null = null;
   let serverDefaults: SizePresetTable | null = null;
   try {
@@ -172,8 +171,8 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
     if (response.ok) {
       const raw: unknown = await response.json();
       const payload = isRecord(raw) ? raw : null;
-      const defaultsRaw = payload?.defaults;
-      const tableRaw = payload?.table;
+      const defaultsRaw = payload?.["defaults"];
+      const tableRaw = payload?.["table"];
       /* 两份都用 `mergeSizePresetTable` 归一（它收 `unknown`、回合法表）：
          服务端回的是**完整表**，归一后缺行缺档都回落到基准，不会带坏形状进来。 */
       serverDefaults = defaultsRaw === undefined ? null : mergeSizePresetTable(defaultsRaw);
@@ -182,16 +181,37 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
   } catch {
     /* catch-ignore: 服务端读不到（应用服务未起等）：保持默认表，不影响生成。 */
   }
-  /* 旧键迁移：浏览器里还留着的自定义表比「服务端没有覆盖」要新 —— 用它压一格。 */
-  let legacyTable: SizePresetTable | null = null;
+  return { serverDefaults, serverTable };
+}
+
+function readLegacySizePresetTable(serverDefaults: SizePresetTable | null): SizePresetTable | null {
   try {
     const raw = window.localStorage.getItem(SIZE_PRESET_LEGACY_STORAGE_KEY);
     if (raw) {
-      legacyTable = mergeSizePresetTable(JSON.parse(raw), serverDefaults ?? undefined);
+      return mergeSizePresetTable(JSON.parse(raw), serverDefaults ?? undefined);
     }
   } catch {
     /* catch-ignore: 旧存储键损坏按不存在处理，继续默认流程 */
   }
+  return null;
+}
+
+function clearLegacySizePresetTable(): void {
+  try {
+    window.localStorage.removeItem(SIZE_PRESET_LEGACY_STORAGE_KEY);
+  } catch {
+    /* catch-ignore: 清不掉就算了：下次启动还会尝试迁移（幂等）。 */
+  }
+}
+
+export async function hydrateSizePresetsFromServer(): Promise<void> {
+  if (typeof window === "undefined" || typeof fetch === "undefined" || hydrateStarted) {
+    return;
+  }
+  hydrateStarted = true;
+  const { serverDefaults, serverTable } = await loadServerPresets();
+  /* 旧键迁移：浏览器里还留着的自定义表比「服务端没有覆盖」要新 —— 用它压一格。 */
+  const legacyTable = readLegacySizePresetTable(serverDefaults);
   const base = serverDefaults ?? DEFAULT_SIZE_PRESET_TABLE;
   const effective =
     legacyTable ?? (serverTable === null ? base : mergeSizePresetTable(serverTable, base));
@@ -205,11 +225,7 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
   dirtyWhileHydrating = false;
   commit(merged);
   if (legacyTable !== null) {
-    try {
-      window.localStorage.removeItem(SIZE_PRESET_LEGACY_STORAGE_KEY);
-    } catch {
-      /* catch-ignore: 清不掉就算了：下次启动还会尝试迁移（幂等）。 */
-    }
+    clearLegacySizePresetTable();
   }
 }
 
