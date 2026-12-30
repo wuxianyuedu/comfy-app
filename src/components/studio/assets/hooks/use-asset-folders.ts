@@ -33,6 +33,9 @@ import {
   renameFolderAction,
 } from "./asset-folder-ops";
 import type { AssetCategoryKey } from "../asset-categories";
+import type { FolderTreeEntryRow } from "./asset-folder-ops";
+
+const EMPTY_FOLDER_ENTRIES: ReadonlyArray<FolderTreeEntryRow> = [];
 
 /** 目录树控制器的形状（视图层只认这份契约）。 */
 export type AssetFoldersController = {
@@ -115,7 +118,7 @@ export function useAssetFolders(input: {
   }, [queryClient, trpc]);
 
   const declarationKey = folderDeclarationKey(scope, category, scopedProjectId);
-  const entries = treeQ.data?.entries ?? [];
+  const entries = treeQ.data?.entries ?? EMPTY_FOLDER_ENTRIES;
   const { treesByCategory, categoryTotals } = useMemo(
     () =>
       buildFolderTreeSummary({

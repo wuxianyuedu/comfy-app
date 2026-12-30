@@ -79,11 +79,11 @@ export function collectReferencedHashes(dbPath) {
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .all()
-      .map((row) => String(row?.["name"] ?? ""));
+      .map((row) => String(row["name"] ?? ""));
     for (const table of tables) {
       const rows = db.prepare(`SELECT * FROM "${table.replaceAll('"', '""')}"`).all();
       for (const row of rows) {
-        collectRowHashes(row ?? undefined, referenced);
+        collectRowHashes(row, referenced);
       }
     }
   } finally {

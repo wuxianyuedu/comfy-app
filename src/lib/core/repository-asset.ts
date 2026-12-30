@@ -186,7 +186,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
     scope: "public" | "project";
     userId: string;
   }): Promise<number> {
-    const scopeConditions: Array<SQL> = [
+    const renameConditions: Array<SQL> = [
       eq(asset.userId, input.userId),
       eq(asset.scope, input.scope),
       eq(asset.category, input.category),
@@ -195,7 +195,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
       if (input.projectId === undefined || input.projectId === "") {
         throw new Error("项目档目录重命名必须指定 projectId");
       }
-      scopeConditions.push(eq(asset.projectId, input.projectId));
+      renameConditions.push(eq(asset.projectId, input.projectId));
     }
     const rows = await db
       .update(asset)
@@ -204,7 +204,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
       })
       .where(
         and(
-          ...scopeConditions,
+          ...renameConditions,
           or(
             eq(asset.subdir, input.oldPath),
             sql`${asset.subdir} like ${likePrefixPattern(input.oldPath)} escape '\\'`,

@@ -1,3 +1,4 @@
+/* sequential-await: 批量移动逐条等待并按任务汇总成败，不并发吞错 */
 // ── 资产库目录操作辅助函数─────────────────────────
 // 新建目录查重、重命名目录、单条移动资产的纯辅助逻辑，从 use-asset-folders 抽出来
 // 控制单文件长度。
@@ -140,7 +141,13 @@ export async function renameFolderAction(args: RenameFolderArgs): Promise<string
         newPath,
       }),
     {
-      report: (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
+      report: (kind, detail) => {
+        if (kind === "ok") {
+          toast.info(detail);
+        } else {
+          toast.error(detail);
+        }
+      },
       failureText: "重命名目录失败",
       successText: "已重命名目录",
     },
@@ -175,7 +182,13 @@ export async function moveSingleAsset(args: {
   const result = await runAsyncAction(
     () => moveMutation.mutateAsync({ id: assetId, ...(subdir === null ? {} : { subdir }) }),
     {
-      report: (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
+      report: (kind, detail) => {
+        if (kind === "ok") {
+          toast.info(detail);
+        } else {
+          toast.error(detail);
+        }
+      },
       failureText: "移动资产失败",
       successText: "已移动资产",
     },
