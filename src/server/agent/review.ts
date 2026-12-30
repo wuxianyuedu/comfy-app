@@ -1,8 +1,8 @@
 /* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // 服务端 AI 评审执行器（Phase 8 · P8-1a）：消费 `review-types` 判定模型与 `llm/prompts` 构建器，把
 // 「对分镜镜头 / 角色卡给过/不过判定」落成可测调用：读 `production` → 提炼文本 → 结构化补全 → 归一判定
-// → 写回 `shot.review` / `character.review`。重生成：gacha 走 `applyShotRedo`（清产物 + rev 自增，
-// 换种子重出）；reprompt 先据意见产出提示词再 `applyReprompt`。只写内容列（`patchContent`），不碰 run / progress。
+// → 写回 `shot.review` / `character.review`。重生成：gacha 走 `applyShotRedo`（清产物 + 换新随机 seed + rev 自增，
+// 换种子重出）；reprompt 先据意见产出提示词再 `applyReprompt`（同样换新随机 seed）。只写内容列（`patchContent`），不碰 run / progress。
 // 视觉评审（镜头图/成片）依赖多模态地基，留待 P8-2。
 import "server-only";
 

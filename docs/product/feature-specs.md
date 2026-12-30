@@ -3066,7 +3066,8 @@
   ⑤ 视觉评审可用（#2479 · P8-2 已落）：生图后按生图 rubric 打分（与提示词对齐 /
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
-  `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  `reprompt`：重出统一经 `applyShotRedo` 写入新的随机 `params.seed` 并清掉旧草图（草图与正式图仍共享本轮种子），
+  连续抽卡不会再沿用旧种子复现同图；抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
   出图前文本评审前移：分镜拆完后、生图之前先跑 `review_storyboard`（文本评审）——
   通过记 `storyboardPassedRev` 后交给 `render_images`，出图后的 `review_shots` 对已通过
   的 rev 跳过重复文本评审、只做视觉评审；未通过先 `reprompt` 改写提示词并把新 rev 记入

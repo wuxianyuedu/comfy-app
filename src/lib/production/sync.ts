@@ -11,6 +11,7 @@
 // 本文件只做「值怎么换算/合并」，不碰存储与渲染；接线（工坊写入、画布物化）在
 // Phase 3b/3c。
 
+import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isRecord } from "~/lib/is-record";
 import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { Shot } from "~/lib/workshop/types";
@@ -190,8 +191,9 @@ export function applyShotGeneration(
   return hit ? next : shots;
 }
 
-/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频、状态回落 idle、
+/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频/草图、状态回落 idle、
  *  并把 `rev` 自增，作为「用户改过」的显式信号 —— run 规划器据此把该镜重新纳入待办、只重做它。
+ *  同时写入新的随机 `params.seed`：重出必须换种子，且草图与正式图仍由该字段共享同一种子。
  *  作用于 production/draft 的 shots（unknown 记录）。无命中 → 原样返回入参引用。 */
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
@@ -201,13 +203,16 @@ export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unkn
     }
     hit = true;
     const rev = typeof raw["rev"] === "number" && Number.isFinite(raw["rev"]) ? raw["rev"] : 0;
+    const params = isRecord(raw["params"]) ? raw["params"] : {};
     return {
       ...raw,
       imageUrl: undefined,
       clipUrl: undefined,
+      previewUrl: undefined,
       status: "idle",
       clipStatus: "idle",
       rev: rev + 1,
+      params: { ...params, seed: randomSeed() },
     };
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
@@ -236,8 +241,9 @@ export function applyShotLipSync(
 }
 
 /** 单镜「改提示词重新生成」（Phase 8 · P8-1a）：先把该镜 `prompt` 换成新值，再走 `applyShotRedo`
- *  的清产物 + rev 自增 —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、用新提示词重跑。
- *  复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。无命中 → 原样返回入参引用。 */
+ *  的清产物 + rev 自增 + 换新随机 seed —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、
+ *  用新提示词与新种子重跑。复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。
+ *  无命中 → 原样返回入参引用。 */
 export function applyReprompt(
   shots: Array<unknown>,
   shotId: string,
