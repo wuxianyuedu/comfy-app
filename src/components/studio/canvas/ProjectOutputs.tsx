@@ -15,6 +15,7 @@ import { Icon } from "~/components/ui/icon";
 import { ReadErrorState } from "~/components/ui/read-error-state";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { artifactDirDisplay } from "~/lib/media/output-layout";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { taxonomyFrom } from "~/lib/media/artifact-taxonomy";
 import { downloadText } from "~/lib/browser-io";
 import { useCopyFeedback } from "~/components/ui/use-copy-feedback";
@@ -53,18 +54,18 @@ function sameProjectRows(prev: Array<CanvasProject>, next: Array<CanvasProject>)
 }
 
 /** 画布项目索引订阅：活跃 id + 项目列表（自动保存只就地更新改名的那一行）。 */
-function useCanvasProjectsIndex(): {
+function useCanvasProjectsIndex(projectIdOverride?: string | null): {
   projectId: string | null;
   projects: Array<CanvasProject>;
   setProjectId: (id: string | null) => void;
 } {
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(() => projectIdOverride ?? null);
   const [projects, setProjects] = useState<Array<CanvasProject>>([]);
   useEffect(() => {
     /* 事件回调里要基于「当前列表」做增量判断，state 闭包会过期 —— 镜像一份。 */
     const projectsRef = { current: [] as Array<CanvasProject> };
     const syncAll = () => {
-      setProjectId(getActiveId());
+      setProjectId(projectIdOverride ?? getActiveId());
       const next = listProjects();
       setProjects((prev) => (sameProjectRows(prev, next) ? prev : next));
       projectsRef.current = next;
@@ -103,7 +104,7 @@ function useCanvasProjectsIndex(): {
       }
       syncAll();
     });
-  }, []);
+  }, [projectIdOverride]);
   return { projectId, projects, setProjectId };
 }
 
@@ -155,8 +156,15 @@ const OutputsPageHeader = ({
   );
 };
 
-export const ProjectOutputs = () => {
-  const { projectId, projects, setProjectId } = useCanvasProjectsIndex();
+export const ProjectOutputs = ({
+  projectId: projectIdProp,
+}: {
+  projectId?: string | undefined;
+} = {}) => {
+  const scopedProjectId = useScopedProjectId();
+  const { projectId, projects, setProjectId } = useCanvasProjectsIndex(
+    projectIdProp ?? scopedProjectId,
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /* 「已复制 ✓」的一次性反馈：亮 1.5s 自动复位（连点/卸载由 hook 收口）。 */
   const copied = useFlashState();

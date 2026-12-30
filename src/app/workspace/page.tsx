@@ -104,8 +104,8 @@ function useWorkspaceNavigation() {
     navigateTo("home");
   }, [navigateTo]);
   const handleNavSelect = useCallback(
-    (id: WorkspaceView) => {
-      navigateTo(id);
+    (id: WorkspaceView, projectId?: string | null) => {
+      navigateTo(id, projectId);
     },
     [navigateTo],
   );

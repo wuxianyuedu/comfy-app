@@ -37,20 +37,24 @@ const state = vi.hoisted(() => ({
   loading: false,
   error: null as string | null,
   hasMore: false,
+  requestedIds: [] as Array<string | null>,
   total: 0,
 }));
 vi.mock("../hooks/use-project-outputs", () => ({
-  useProjectOutputs: () => ({
-    outputs: outputsMock(),
-    loading: state.loading,
-    error: state.error,
-    hasMore: state.hasMore,
-    loadMore: () => {
-      loadMoreMock();
-    },
-    refetch: () => undefined,
-    total: state.total,
-  }),
+  useProjectOutputs: (projectId?: string | null) => {
+    state.requestedIds.push(projectId ?? null);
+    return {
+      outputs: outputsMock(),
+      loading: state.loading,
+      error: state.error,
+      hasMore: state.hasMore,
+      loadMore: () => {
+        loadMoreMock();
+      },
+      refetch: () => undefined,
+      total: state.total,
+    };
+  },
 }));
 /* 页面还读项目索引（项目下拉/封面名）。这里只测网格，索引给最小单项目。 */
 vi.mock("~/lib/project-canvas/canvas-store", () => ({
@@ -65,6 +69,7 @@ afterEach(() => {
   state.loading = false;
   state.error = null;
   state.hasMore = false;
+  state.requestedIds.length = 0;
   state.total = 0;
   loadMoreMock.mockReset();
 });
@@ -190,6 +195,14 @@ describe("ProjectOutputs 的产出网格（虚拟化 + 未量测兜底）", () =
     expect(screen.getByText("产出读取失败")).toBeTruthy();
     expect(screen.getByRole("button", { name: /重试/ })).toBeTruthy();
     expect(screen.getByText(/服务返回了非预期内容/)).toBeTruthy();
+  });
+
+  it("显式 projectId 优先于全局活跃项目读取产出", async () => {
+    state.activeId = "proj-1";
+    render(<ProjectOutputs projectId="proj-2" />);
+    expect(await screen.findByText("还没有产出")).toBeVisible();
+    expect(state.requestedIds.at(-1)).toBe("proj-2");
+    expect(state.requestedIds).not.toContain("proj-1");
   });
 
   it("服务端还有更多产出：徽标说明截断并给出「加载更多」入口", async () => {

@@ -77,8 +77,9 @@ export type AppEvents = {
     /** `save`=upsert 自动保存（含画布侧改名）；`rename`=改项目名（侧栏右键，
      * #4808：本地有行的改名走 `save` 就地改行，服务端-only 行走这条结构性重取）；
      * `delete`=删本地索引行；`delete-remote`=删服务端-only 行；
-     * `hydrate`=服务端对账落盘；`draft`=新建草稿（索引未变，只动了 active-id）。 */
-    reason: "delete" | "delete-remote" | "draft" | "hydrate" | "rename" | "save";
+     * `hydrate`=服务端对账落盘；`draft`=新建草稿（索引未变，只动了 active-id）；
+     * `active`=活跃项目切换或清空（索引未变，订阅方只重读 active-id）。 */
+    reason: "active" | "delete" | "delete-remote" | "draft" | "hydrate" | "rename" | "save";
   };
   /**
    * 画布的**服务端镜像**状态变了（某条被永久拒收、或某条重新同步成功）。

@@ -145,6 +145,25 @@ describe("useCanvasHydration（#4235）", () => {
     expect(String(toast.error.mock.calls[0]?.[0])).toContain("项目数据不在本机");
   });
 
+  it("显式 projectId 优先于全局活跃项目，且不反写 active-id（多项目页签同挂载）", async () => {
+    const tabProject = { id: "proj-tab", name: "页签项目", nodes: [], edges: [] };
+    store.getActiveId.mockReturnValue("proj-other");
+    store.getProject.mockImplementation((id: string) => (id === "proj-tab" ? tabProject : null));
+
+    const setProjectId = vi.fn();
+    const { result } = renderHook(() =>
+      useCanvasHydration({ ...setupDeps(), projectId: "proj-tab", setProjectId }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current).toBe(false);
+    expect(setProjectId).toHaveBeenCalledWith("proj-tab");
+    expect(fetchProductionMock).toHaveBeenCalledWith("proj-tab");
+    expect(store.setActive).not.toHaveBeenCalled();
+  });
+
   it("卸载守卫：await 之后才结算的落库结果不写（发起时快照纪律）", async () => {
     let release: () => void = () => undefined;
     store.hydrateFromServer.mockReturnValue(

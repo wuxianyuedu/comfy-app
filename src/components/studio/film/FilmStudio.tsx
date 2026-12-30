@@ -29,8 +29,8 @@ import { FilmStudioPropertyPanel } from "./FilmStudioPropertyPanel";
  * + lib/film/bgm-client.ts，常量与类型在 film-studio-config.ts。本文件只做渲染与上抛事件，对外导出名
  * 与组件签名保持不变（消费方 app/workspace/page.tsx 零改动）。视觉区域拆在同目录（本组件只持有时间轴本地状态与组合）。
  */
-export const FilmStudio = () => {
-  const c = useFilmStudio();
+export const FilmStudio = ({ projectId }: { projectId?: string | undefined } = {}) => {
+  const c = useFilmStudio(projectId);
   const readiness = useComfyReadiness();
 
   /* ── 时间轴编辑器状态：纯视觉、无网络副作用，故留在视图层 ── */
