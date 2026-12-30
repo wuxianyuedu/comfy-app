@@ -99,7 +99,7 @@ export function useHistoryListTaskActions(args: {
           queryKey: trpc.task.list.infiniteQueryKey(listInput),
         });
       },
-      { report, failureText: "删除失败", successText: "已删除任务" },
+      { report, failureText: "删除失败", successText: "已删除任务记录与产物" },
     );
   }, [
     deleteTask,
