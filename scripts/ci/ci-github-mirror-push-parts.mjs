@@ -336,7 +336,7 @@ export async function runMirror(io) {
   }
   log(`[mirror] LFS 对象回读：${lfsCheck.note}`);
   /* 推送预算的起点就在**推 refs 第一刀之前**（`ci-mirror-wire-budget.mjs` 的语义没变）：
-   * LFS 先行之后不能把起点提到格子上头 —— 那会让 LFS 的 60s 预算 + 首刀 240s 吃掉推送的重试窗。 */
+   * LFS 先行之后不能把起点提到格子上头 —— 那会让 LFS 的 300s 预算（含首刀 240s）挤占整格外框。 */
   const wireBudget = createWireBudget(io.now);
   const push = await runGitWithRetry(pushArgs(url, `refs/heads/${ctx.ref}`), {
     budgetMs: wireBudget(),
