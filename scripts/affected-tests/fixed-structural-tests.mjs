@@ -250,11 +250,6 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 「合并前的固定动作接在 push 上」这条接线本身（规范 §13.6.2.1）：钩子被注掉一行、
   // 或 stdin 那份一次性输入被两处之一吃掉，表现都不是红而是「这一跳回到靠人的记性」。
   "tests/premerge-push-trigger.test.ts",
-  // `docs/api/**` 生成物与源同步的判据（ISSUE #1329 收尾）。同上一族：这一步的
-  // 触发面与三向比对都是**下一次新增/删模块**时才响的守卫，而它挂的那一步在钩子里
-  // 带 `--staged`（改了 src/lib 才跑）—— 只跟着改动走的话，「有人把 --staged 抹掉、
-  // 让它对每个提交重生成一整轮（数十秒级，现值取法见规范 §13.5.17）」那次改动恰好落到 `.githooks/**` 上、本脚本放弃收窄，
-  // 于是这条守卫不在清单里。表现是所有人被拖慢，然后开始 `--no-verify`。
   // 「页面内广播通道只剩一端」（台账 E9）：`AppEvents` 表里每一条都必须既有派发方
   // 又有订阅方。装机实测到三个死端（两条死监听 + 一条没人听的广播），它们的共同
   // 表现是「界面该刷新的时候没刷新」，而没有任何构建 / 测试会报它 ——
@@ -682,15 +677,6 @@ export const FIXED_STRUCTURAL_TESTS = [
   // （它不在本文件的 import 图里），所以必须固定跑：#2445 修完 typedoc，第二处
   //（storybook）是靠 grep 肉眼找到的，那一族正是「发现第三处靠运气」。
   "tests/spawn-shell-scan.test.ts",
-  // 「`docs/api/**` 的产物到底由哪些文件决定」（ISSUE #2223）：收窄面原先只有三根
-  // （`src/lib` / `src/server` / `src/trpc`），而 typedoc 沿 import 走 —— 三根之外的
-  // 文件也会进产物（`BackupResult` 定义在 `scripts/db/db-backup-core.mjs`，它出现在
-  // `docs/api/**` 里）⇒ 改那份文件**不会被判到**，而漏判是静默的（`ifModify` 跳过的
-  // 形态与「判过且通过」在读数上无差别）。这条守的是「**面 ⇄ 事实**」：闭包由
-  // `scripts/docs/docs-api-input-closure.mjs` 从 `typedoc.json` 算出，收窄面罩不住它就红。
-  // 触发面是「某个 `src/lib` 下的模块新 import 了一个根外的文件」—— 那条改动**不在**
-  // 本用例的静态 import 图里（它改的是别的模块），只在受影响时才跑等于让它随下一次
-  // 新增 import 过去，故进固定清单。
   // 「钩子注册表总数」判据（ISSUE #2135 的冻结源）：它读的是 `.githooks/pre-commit`
   // 的 run 行文本（`readHookSteps()` 解析 `run "<label>" <cmd>`），import 图一概追不到
   // —— 改 `scripts/` 下的判据脚本或 `.githooks/**` 都不会把它带进增量面。后果正是 #2135

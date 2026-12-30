@@ -131,29 +131,30 @@ function readChecklistCommands() {
   );
 }
 
-describe("doc:check 在平台侧、不在钩子里（ISSUE #1371 立档 → ISSUE #1975 挪执行者）", () => {
+describe("doc:check 回到 pre-commit 的 D0 形态前置档（平台 GA master-gate 仍跑同一份）", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
 
-  /* 这一条守的动作**变过一次**，两半都要留着：ISSUE #1371 翻档是把它**接进**钩子；ISSUE #1975 又从钩子**挪到
-   * 平台侧**（§13.5.17：判的是文档面，挡不住代码回归；平台侧回来后有第二个执行者）。所以判两半：钩子里不再有
-   * 它、平台侧那一步在。只判一半的话「钩子撤掉 + 平台侧也忘了加」会全绿，失效形态正是「谁都没跑它」。 */
-  it("钩子 D 组**不再**执行这一步（它已在平台侧，见 §13.5.17）", () => {
+  /* 这一条守的动作**变过两次**：先接进钩子 → 再挪到平台侧 →
+   * 现在回到提交这一跳（`check-doc-references.cjs` 纯文本、零网络、0.3s，判的是「文档里
+   * 的裸值 / 路径 / 命令与权威源一致」，秒级且每次提交的文档改动都该当场发现）。
+   * 两半都要在：钩子 D0 里有它、平台侧 GA master-gate 也有它（第二层）。 */
+  it("钩子 D0 真的执行这一步（判据就是 scripts/gates/check-doc-references.cjs）", () => {
     const hit = steps.find((s) => s.cmd.includes("scripts/gates/check-doc-references.cjs"));
     expect(
       hit,
-      `门禁链 ${steps.length} 步里又有 doc:check 了 —— 它已随 ISSUE #1975 挪到平台侧 ` +
-        "（`.cnb.yml` 的「文档引用与权威源一致」）。要么把它从钩子里去掉，要么同步改本判据",
-    ).toBeUndefined();
+      `门禁链 ${steps.length} 步里没有 doc:check —— 它是秒级的纯文本判据，` +
+        "不进提交这一跳就会漂到没人当场看见（口径见 §13.5.17）",
+    ).toBeDefined();
+    expect(hit?.label).toBe("文档引用与权威源一致");
   });
 
-  it("平台侧真的在跑这一步（挪走 ≠ 没人跑）", () => {
+  it("平台侧那一步仍在（第二层）", () => {
     const executor = platformExecutor("文档引用与权威源一致");
     expect(
       executor,
       "平台侧（`.cnb.yml` 的 stage 清单与聚合档 `重档静态判据` 的条目表）都没有" +
-        "「文档引用与权威源一致」—— 钩子撤掉 + 平台侧没加 = 这条判据一个执行者都没有，" +
-        "而它正是本判据要拦的形态（§13.5.17）",
+        "「文档引用与权威源一致」—— 提交那一跳之外还得有第二层（§13.5.17）",
     ).not.toBeNull();
     expect(
       executor?.command,
@@ -997,6 +998,10 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是
    * 执行者），进了 D0 才是真阻断 —— 纯文本、零网络，只看本次暂存的新增行。 */
   ["仓库内容不留 tracker 号（新增行）", "node scripts/gates/check-issue-refs.mjs --staged"],
+  /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
+   * 0.3s；此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」
+   * 正是 D0 的入选口径。 */
+  ["文档引用与权威源一致", "node scripts/gates/check-doc-references.cjs"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。

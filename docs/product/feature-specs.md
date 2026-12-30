@@ -202,7 +202,7 @@
 - 落点：`scripts/launcher-core/timeline.mjs`（唯一实现）、
   `scripts/dev-launcher.mjs`（埋点与分解行）、
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
-  `{{shell.splash}}`（逐行耗时分解渲染）、
+  `splash.html`（逐行耗时分解渲染）、
   `src/components/studio/TopBar.tsx`（应用菜单入口）、
   `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
   `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、

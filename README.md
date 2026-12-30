@@ -20,7 +20,6 @@
 | 状态管理 | Zustand                                                                                                     |
 | 桌面壳   | Tauri v2（Rust）+ WebView2                                                                                  |
 | 测试     | Vitest（单元/组件）、Playwright（e2e）                                                                      |
-| 文档     | TypeDoc（输出至 `docs/`）                                                                                   |
 
 ---
 
@@ -70,7 +69,7 @@ Comfy-APP-T3/
 │  ├─ scripts/              # 上述入口对应的逻辑脚本（与入口同名不同层）
 │  └─ README.md             # 入口/逻辑对照与各脚本的详细说明
 ├─ public/                  # 静态资源（含 splash.html 启动加载页、favicon.ico）
-├─ docs/                    # API 文档（TypeDoc 生成，HTML）
+├─ docs/                    # 规范 / 指南 / 产品文档（`docs/generated/` 本地渲染态不入库）
 ├─ e2e/                     # Playwright e2e 测试
 ├─ tests/                   # Vitest 单元/组件测试
 ├─ .workbuddy/              # 本地临时目录（不入库）
@@ -195,7 +194,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 同步依赖 + lint                           | `pnpm deps:guard && pnpm install && pnpm lint` | `tools/start/sync-lint.ps1`        |
 | 生成 `.env`                               | `pnpm env:init`                                | `tools/start/run-local.ps1`        |
 | 建库                                      | `pnpm db:push`                                 | （双击启动链路会自动做）           |
-| 生成原文文档                              | `pnpm doc:gen`                                 | `tools/docs/generate-docs.ps1`     |
+| 校验文档引用 / 生成原文                   | `pnpm doc:check` · `pnpm doc:render`           | （Windows 侧同两条命令）           |
 | 起组件工作台                              | `pnpm storybook`                               | `tools/start/storybook.ps1`        |
 | 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                       | `tools/start/toolbox.ps1`          |
 | 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                       | `tools/start/take-screenshot.ps1`  |

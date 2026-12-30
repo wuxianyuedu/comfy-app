@@ -153,7 +153,6 @@
     "theme:selection": "node scripts/gates/selection-tone-uses.cjs",
     "theme:selection:report": "node scripts/gates/selection-tone-uses.cjs --report",
     "doc:render": "node scripts/docs/render-doc-placeholders.cjs",
-    "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
     "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code"
   },

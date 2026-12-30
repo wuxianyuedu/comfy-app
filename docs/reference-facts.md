@@ -45,16 +45,17 @@
 ### 1.2 唯一的启动入口（Rust 壳 exe）
 
 > **只有一个 exe**：Python 启动器（`start-tauri*.exe`）与它的 `LAUNCHER_NAME`
-> 打包链已随 ISSUE #784 整体移除 —— 双击 `{{shell.app.exe}}` 就是完整的启动形态，
+> 打包链已随「只在 exe 上做编排」那次收口整体移除 —— 双击 `app.exe` 就是完整的启动形态，
 > 编排（起 dev server / 端口 / 缓存 / 回收）由壳自己承担
 > （`src-tauri/src/shell_launch.rs`）。
 
-### 1.3 Rust 壳目标文件
+### 1.3 Rust 壳目标文件（**不再走占位符**）
 
-| key             | placeholder         | meaning（可读语义）                   | source（权威定义文件）                                                                                              | extract                                                                                                                                                 |
-| --------------- | ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shell.app.exe` | `{{shell.app.exe}}` | 编译出的 Tauri 壳 exe（**唯一入口**） | `scripts/launcher-core/shell-ops.mjs` 的 `defaultShellExe()` 候选路径（「壳在哪」的唯一判据；主文件只是同名薄包装） | 读候选路径里的文件名（Windows 产物 `app.exe`）。**不要**取 `productName`（是 `ComfyAPP`）或 `externalBin`（是 Node sidecar）：两者都不是这个 exe 的名字 |
-| `shell.splash`  | `{{shell.splash}}`  | 启动页文件名                          | `src-tauri/src/lib.rs` 的 `create_splash_window`（#4412 起程序化建窗，`app.windows` 已清空）                        | 读建窗调用里 `WebviewUrl::App("splash.html")` 的 URL 值                                                                                                 |
+壳 exe 名 `app.exe` 与启动页文件名 `splash.html` 是普通说明文字，文档里**直接写真实值**：
+它们由 cargo / tauri 目标名（crate 名 `app`）与 `src-tauri/src/lib.rs` 的
+`create_splash_window` 字面量决定，极少变动；为它们保留占位符只会让读者看到 `{{…}}`
+却看不出值（占位符只留给版本号 / 端口这类高风险事实）。壳在哪的唯一判据仍是
+`scripts/launcher-core/shell-ops.mjs` 的 `defaultShellExe()`（主文件只是同名薄包装）。
 
 ### 1.4 独立单值端口（非 dev 端口族）
 
@@ -81,18 +82,12 @@
 | `app.version`   | `{{app.version}}`   | 产品版本号（D7）                  | `package.json` 的 `version`                             | 读 `package.json` 的 `version`；**另两处**（`src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` 的 `[package]`）由 `scripts/gates/check-app-version.cjs` 守着与它逐字相等（规范 launch-and-build §7.1.1）。本行管的是**第四种抄法**：在文档里再写一遍具体版本号 —— 那会在下一次升版本时静默过期。校验范围刻意只在「引用产品版本」的两篇（`PRODUCTION-GAPS.md` / 主规范），不放开全量：被扫描文档里允许出现**别的**版本号（依赖 / Node / Rust），判「提到 `0.1.0` 就红」会误报一片                               |
 | `comfyui.port`  | `{{comfyui.port}}`  | ComfyUI 默认监听端口              | `src/lib/endpoints.ts` 的 `COMFYUI_DEFAULT_PORT` 常量   | 读常量的值（`8188`）；校验范围 = `onlyDocs`（`docs/workshop-mcp.md`）+ `otherDocs`（主规范「开发端口」行）。**权威源换过两次**：#536 P3 之前这个端口散落在 5 个文件里（`client.ts` 只是其中一处），先收敛成 `app-settings.ts` 的常量；#534 P1 再把**定义**搬到零依赖的 `endpoints.ts`（设置页视图也要读它，而 `app-settings.ts` 顶层 `import fs`，浏览器图一 import 就整页 500），`app-settings.ts` 只再导出同名。因此提取规则指向 `endpoints.ts` 的定义处（迁移原因与门禁见规范 launch-and-build §9.2 第 5 条） |
 
-### 1.4.1 团队 shadcn Registry 的内容目录（非本仓库）
+### 1.4.1 团队 shadcn Registry 的内容目录（**不再走占位符**）
 
-> 这一项是**本仓库里唯一一个不在仓库内的路径**：registry 的内容（`index.json` /
-> `r/*.json` / `serve.mjs` / `gen.mjs`）由使用者在**本机任意目录**自建，脚本里的路径
-> 是**权威定义**，文档里不得再抄一遍（抄了就是第二事实，换机器 / 换用户必然失真）。
->
-> 文档里的正确形态是占位符 `{{registry.dir}}`，`pnpm doc:render` 会把它替换成
-> 提取到的真实路径；反向（文档里写死绝对路径）由 `doc:check` 的裸值规则拦下。
-
-| key            | placeholder        | meaning（可读语义）                                     | source（权威定义文件）                                      | extract                                                                            |
-| -------------- | ------------------ | ------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `registry.dir` | `{{registry.dir}}` | 团队 shadcn Registry 的**内容目录**（仓库外，本机自建） | `tools/scripts/start-shadcn-registry.ps1` 的 `$RegistryDir` | 读 `$RegistryDir` 的值；`serve.mjs` / `gen.mjs` 都落在这个目录下，文档只引用占位符 |
+> registry 的内容（`index.json` / `r/*.json` / `serve.mjs` / `gen.mjs`）由使用者在**本机任意目录**自建，
+> 权威定义是 `tools/scripts/start-shadcn-registry.ps1` 的 `$RegistryDir`。文档里**不抄开发机的
+> 绝对路径**（换机器即失真），写成「registry 目录（`$RegistryDir` 指向的位置）」这类说明即可，
+> 不再为它保留占位符与机器校验。
 
 ### 1.5 注释语言的「纯 ASCII 模块」白名单（ISSUE #678）
 
@@ -243,8 +238,7 @@
 > `tests/audits-doc-references.test.ts` 管，判的是「点名一份**已删的棘轮基线**时必须在
 > 同一行写明它是历史快照」；射程刻意不收「台账里的路径都得存在」，因为 `src-tauri/static`
 > 是构建产物、`docs/standards/12` 是章节号，判它们等于造假红）、`docs/superpowers/`（设计归档）、
-> `docs/generated/`（本体系自动生成产物，#3586 起**不进 git**）、`docs/api/`（TypeDoc 自动生成 —— 它由**另一条**
-> typedoc 生成与自检链已移除。
+> `docs/generated/`（本体系自动生成产物，某次收敛起**不进 git**）。`docs/api/` 曾在此列 —— TypeDoc 链已整体退役，该目录不再存在。
 > `docs/glossary.md`（术语表）位于 `docs/` 根、不在 `SCOPED_DOC_DIRS` 内：它由**术语 →
 > 所指 → 代码落点**的对照表构成，路径以可读的代码落点写法出现（非「存在性引用」），
 > 纳入裸值/路径扫描会因表格里的示例标识符误报；如需把其中某个具体路径升级为存在性核对，
@@ -285,7 +279,7 @@
 >
 > | 态           | 位置                                                                     | 内容                                               | 维护者                                                 |
 > | ------------ | ------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------ |
-> | **编辑文档** | 上表 SCOPED_DOCS 对应的源文件（如 "docs/standards/launch-and-build.md"） | 用语义化占位符 {{shell.app.exe}} 作单一事实        | 人写，配合 pnpm doc:check 防裸值回潮                   |
+> | **编辑文档** | 上表 SCOPED_DOCS 对应的源文件（如 "docs/standards/launch-and-build.md"） | 用语义化占位符 {{app.version}} 作单一事实          | 人写，配合 pnpm doc:check 防裸值回潮                   |
 > | **生成文档** | 运行 pnpm doc:render 输出到本机 docs/generated/（**不进 git**）          | 占位符已替换成从源码提取的**真实值**（如 app.exe） | 脚本自动生成，**不手改、不提交**；谁需要原文谁本地生成 |
 >
 > - **单一事实**：两态共用同一份 FACTS（scripts/docs/doc-facts.cjs），真实值只从
@@ -296,8 +290,8 @@
 > - **何时重新生成**：本地想看带真实值的原文时，运行 pnpm doc:render 刷新本机的
 >   docs/generated/。**它不随源码提交**（#3586，`.gitignore` 的 `/docs/generated/`），
 >   仓库里只维护编辑态那一态，也没有「同批带上」的配对门禁。
-> - **可执行工具**：`tools/docs/generate-docs.ps1` 是傻瓜式入口（双击即跑
->   `doc:check` + `doc:render`，产物只在本机），逻辑在 `scripts/docs/generate-docs.ps1`。
+> - **可执行工具**：直接跑 `pnpm doc:check`（校验）与 `pnpm doc:render`（渲染），
+>   两条命令跨平台同形；`doc:gen` 那个把它们串起来的入口已删（命令面收敛，见 AGENTS 硬规则 7）。
 
 ## 3.6 AGENTS.md ↔ standards 漂移守卫
 
@@ -449,7 +443,7 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
    无括号 `:8188`、在主规范里是 `localhost:3100` / `:8188` 并列行）时：
    用 `onlyDocs` 声明主适用文档组 + `otherDocs` 追加其余引用点，**不要把引用点
    挪出校验范围**——挪出去等于放弃防回潮，下次改端口这两处就静默过期。
-3. **占位符要可读**：`placeholder` 用语义化命名（如 `{{dev.port}}`、`{{shell.app.exe}}`），
+3. **占位符要可读**：`placeholder` 用语义化命名（如 `{{registry.port}}`、`{{comfyui.port}}`），
    禁止 `{{x1}}` 这类晦涩代号；表内 `meaning` 列给出人类可读解释。
 4. **本表不存值**：禁止在本表硬编码真实值（那是第二事实）。值只在源码，由脚本提取。
    > 例外的边界：§1.1 表格里出现的 `:3100` / `:3311` 是**文档形态示例**（说明「这类值在文档里

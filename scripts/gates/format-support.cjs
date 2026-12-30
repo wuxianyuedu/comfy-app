@@ -55,7 +55,6 @@ const SCAN_ROOTS = ["."];
 const IGNORE_GLOBS = [
   "tests/**",
   "public/**",
-  "docs/api/**",
   "docs/generated/**",
   /* `drizzle/**` 是 `drizzle-kit generate` 写的快照（外部生成器，样式不由本仓决定）：
    * 纳入判面等于「谁跑一次 generate 谁就得再跑一次 oxfmt」，而那批文件的内容本身

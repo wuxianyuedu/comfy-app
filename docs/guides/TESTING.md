@@ -232,12 +232,10 @@ platformTest("同步入口在 Windows 上是 /PID …", ({ asPlatform }) => {
 - **fixture 的收尾要有执行者**（本仓库用 `test.fails` 故意抛一条，见
   `tests/helpers/platform-fixtures.failure.test.ts`）。
 
-## API 文档（TypeDoc）
+## API 文档（TypeDoc 已退役）
 
-- 配置：`typedoc.json`
-- 入口：`src/lib`、`src/server`、`src/trpc` 下非测试 TS 文件
-- （API 文档 typedoc 生成链已移除；当前不再生成 `docs/api` 产物）
-- 排除：`*.test.ts`、`node_modules`、`workflows`
+TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费却占每日档分钟级生成自检。
+需要 API 说明时直接查源码与 JSDoc，不再有对应命令与门禁。
 
 ## 已知边界（当前真实状态）
 
@@ -305,7 +303,7 @@ platformTest("同步入口在 Windows 上是 /PID …", ({ asPlatform }) => {
 - [x] 存量 `.snap` 结构快照已按行为断言迁移完并删除（见 §11.9）。
 - [ ] `log-store.parseFileLogs`：`[WARNING]` 行当前回退 info 级（源码怪癖，测试已按现状断言并标注）。
 - [x] Tauri 壳冒烟自动化落地（ISSUE #3570）：真实 Windows 会话里跑 release 版
-      `{{shell.app.exe}}`，观察 Win32 前台归属 / Z 序 / 任务栏闪烁收口与「交接后不重放」
+      `app.exe`，观察 Win32 前台归属 / Z 序 / 任务栏闪烁收口与「交接后不重放」
       （运行期计数信号 #3569 + 壳日志交叉印证）。入口 `pnpm shell:smoke`
       （`scripts/devtools/shell-smoke.mjs` → `scripts/devtools/win32-shell-smoke.py`，只吃标准库）；
       五个场景、读数口径与退出码见规范 §11.10.4 末段。改动 src-tauri 仍需

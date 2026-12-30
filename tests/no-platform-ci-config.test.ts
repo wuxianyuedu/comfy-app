@@ -3738,7 +3738,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       ),
       "桌包那一档按现役配置认不出构建格 —— 那张表的量程又比它自称的小了一圈（#2883）",
     ).toContain("桌面成品构建（cnb 同款判据一字不改）");
-    /* 反例：现役 push 清单里那几格的样子（安装 / typedoc / 文档对账 / 读 git 的脚本）。
+    /* 反例：现役 push 清单里那几格的样子（安装 / 文档对账 / 读 git 的脚本）。
      * 其中 `安装依赖` 那一行含 `ci-install-deps.mjs` —— 名字里带 "install"，别把它读成构建。 */
     expect(
       stagesWithBuildConsumer(
@@ -3752,6 +3752,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
           [
             "安装依赖",
             ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-install-deps.mjs"],
+          ],
+          [
+            "文档引用与权威源一致",
+            ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-doc-references.cjs"],
           ],
           [
             "工作区出处",

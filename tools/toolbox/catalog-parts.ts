@@ -97,7 +97,6 @@ export const SCRIPT_GROUPS: Array<{
     scripts: [
       { name: "doc:check", fallback: "文档里的引用 / 值与权威源一致" },
       { name: "doc:render", fallback: "把编辑态占位符渲染成原文（只写本机 docs/generated）" },
-      { name: "doc:gen", fallback: "生成原文文档（doc:check + doc:render）" },
       { name: "qoder:ignore:check", fallback: "代码索引排除表与生成器是否一致" },
     ],
   },

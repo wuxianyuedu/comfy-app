@@ -10,11 +10,9 @@
  * 说的「漂开的形态是静默的」）。同一族做法的先例是 `endpoints.ts`（默认地址只定义一次）
  * 与 `gate-scan-read.cjs`（扫描与 `--staged` 短路只实现一次）。
  *
- * ⚠️ **与 `check-docs-api.cjs` 的 `INPUT_RES` 刻意不共用**（那条口径见
- * `check-deps-freshness.mjs` 里 `matchedDependencyFiles()` 的文件头）：那一份问的是
- * 「typedoc 产物的输入面变没变」，本份问的是「**依赖声明与安装规则**变没变」。
- * 两份恰好都含 `package.json`，但集合与语义不同 —— 合并会让任一侧的收窄静默改变
- * 另一侧的行为。
+ * ⚠️ **与源码改动面的那类判据刻意不共用**（口径见 `check-deps-freshness.mjs` 里
+ * `matchedDependencyFiles()` 的文件头）：本份问的是「**依赖声明与安装规则**变没变」，
+ * 与「源码改动面」集合与语义不同 —— 合并会让任一侧的收窄静默改变另一侧的行为。
  */
 
 /**

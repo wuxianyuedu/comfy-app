@@ -295,20 +295,16 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    **PR 事实段里的「判据读数」是这条义务的凭据**（`pnpm ship` 拼的 PR 正文带「判据与豁免读数」小节：
    本地只跑形态档 D0、其余组在平台；豁免净增 > 0 须在提交信息里带单号——`check-exemption-growth.cjs`
    挂在 `prepare-commit-msg`，豁免族表在 `scripts/ship/ship-diff-facts.mjs`）：没有这一节 = 该 PR 没按义务披露。
-   **两份生成物：一份本地读者自取，一份平台自检**（`docs/generated/**` 见 §13.5.5、
-   `docs/api/**` 见 §13.5.5.1）：
-   **`docs/generated/**` 自 #3586 起退出入库产物**（`.gitignore` 的 `/docs/generated/`，
-   与 #2231 对 `docs/api/` 的处置同族）—— 只维护编辑态文档源，谁需要原文谁本地
-   `pnpm doc:render` 自己生成自己看，产物只在本机。**同批退役三格**：平台侧
-   「生成态文档与源同步」（`render-doc-placeholders.cjs --check --autofix`、
-   GA `master-gate.yml` 的 step、`ci-autofix-duties` / `ci-incremental-gates` 两条登记）
-   与本地 D0 的「文档源 ⇄ 生成态镜像同批」（`check-doc-mirror-pairing.cjs`）——
-   **没有入库的镜像，既没有内容可比、也没有「同批带上」这个动作**；配对判据与它的
-   自测一并删掉，不留空壳。仍在场的只有 `pnpm doc:check`（判编辑态文档里的引用与
-   权威源一致，GA `master-gate.yml` 每笔 master push 都跑）与本地 `pnpm doc:render`
-   （纯生成入口，不进任何门禁）。本地想生成几份就用
-   `pnpm run doc:render -- --only <点名的源>`，`--check` 只判不写；口径见 §13.5.5。
-   **`docs/api/**` typedoc 生成与自检链已移除**：产物不再进 git，也不再有该门禁/生成入口；`docs/api/` 若在本机存在仅是历史残留。
+   **文档链只剩两条命令**：`pnpm doc:check`（判编辑态文档里的引用 / 裸值 / 路径与权威源
+   一致，秒级纯文本零网络）与 `pnpm doc:render`（把占位符渲染成本机 `docs/generated/` 原文）。
+   `doc:check` 现在跑在 **pre-commit 的 D0 形态前置档**（每次提交当场判），GA
+   `master-gate.yml` 每笔 master push 仍跑同一份作第二层；`doc:render` 是纯生成入口、
+   不进任何门禁，产物不进 git（`.gitignore` 的 `docs/generated/`，沿革见 §13.5.5）。
+   本地想生成几份就用 `pnpm run doc:render -- --only <点名的源>`，`--check` 只判不写。
+   **TypeDoc 那一族已整体退役**（`docs` / `docs:check` 两个命令、TypeDoc 生成与自检脚本、
+   `typedoc.json`、每日档那一格与 typedoc 依赖都已删除）：产物零消费、不进 git，却要每天花
+   数十秒到分钟级生成自检，且本机 Windows 常撞目录占用。需要 API 文档时按需查源码与 JSDoc
+   即可，不再有门禁。口径见 §13.5.17。
    测试那一层是「改到哪、测到哪」的增量层（固定清单 + 改动面沿**静态 import 图**
    追溯到的用例，外加用例用 `@affected-source` 显式声明的源依赖，判据与**已知边界**
    见 §13.5.8）——没声明的运行时拼路径仍抓不到、也不是全量，全量仍由 `pnpm test` /
@@ -626,7 +622,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
 
 ## 快速排障
 
-被提交门槛拦下时，先看报错指出的规范章节（分支守卫 → §13.6.1、文件结构 / 命名 → §12.8、源码控制字符 → §12.11、跨平台动作对照 → §9.5、CHANGELOG 碎片 → §13.10.5、**生成物与源同步** → §13.5.5 / §13.5.5.1、**「钩子怎么这么快/这么慢」→ §13.5.25**），**不要用 `--no-verify` 换一条干净历史**。
+被提交门槛拦下时，先看报错指出的规范章节（分支守卫 → §13.6.1、文件结构 / 命名 → §12.8、源码控制字符 → §12.11、跨平台动作对照 → §9.5、CHANGELOG 碎片 → §13.10.5、**生成物与源同步** → §13.5.5、**「钩子怎么这么快/这么慢」→ §13.5.25**），**不要用 `--no-verify` 换一条干净历史**。
 
 **lint 红且唯一命中是 `tests/__tmp-*.test.ts`（常带 `Unused eslint-disable directive`）→ 先看它是不是未跟踪文件；是 ⇒ 那是上个会话的临时探针残留，删掉重跑**（ISSUE #3803 / §13.5.42）：`--deny-warnings` 连未跟踪文件一起扫，探针顺手贴的 disable 指令没压住东西会被判死豁免再报一条 ⇒ 全仓 lint 退 1，pre-push 的 `check:premerge` 跟着被拦。临时探针的落点约定：**默认写普通脚本进 `.workbuddy/`**（不在 lint 扫描面与 vitest 收集面里）；确需 vitest 能力的进 `tests/__tmp-*` **跑完当场删**。不要为此改 lint 配置、不要补豁免。仓库根的 **`.tmp/` 是本机作业目录（§12.8.8）：按生产者分目录（`issues/<号>/`、`timing/`、`issue-drafts/`），根上不散落文件，整个目录随时可删**。
 
@@ -654,8 +650,6 @@ CI / 每日档的读数为准——不要把「本地整档跑过了」写成交
 而同一份「装依赖」在冷 / 暖两态之间跨数倍 —— **冷态与暖态比文件系统承重**，拿旧账本里的数字
 当今天的因果读数是错的。逐格新读数见
 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`。
-
-**API 文档（typedoc → `docs/api/**`）生成与自检链已移除**：不再有该 CI 门禁/本地入口，`docs/api/` 不进 git；不再运行 `pnpm run docs` / `docs:check`。
 
 **报错指向的文件你根本没碰过 → 先复算 master 基线再怀疑自己**：PR 在平台侧是 squash 合并、不跑本地钩子，而平台侧那条流水线（#1959 起）取自源分支、跑的是另一份清单，所以硬闸违规仍可能落进 `master` 成为所有人的基线（棘轮类有数字可记账，**硬闸类须为 0、没有「带病通行」的中间态** → 一旦落地就拦住从它分出的每一个提交）。**复算的执行者是 `node scripts/gates/base-check.mjs <拦住你的那条>`**（整条命令 / 钩子标签 / 裸脚本名都认；`--fetch` 先拉、`--json` 给机器可读）——它把那条门禁在干净的上游提交上重跑一遍，给五态之一：`baseline-red`（别线的红，就地修或登记）/ `yours`（你自己的）/ `current-green` / `inconclusive`（**没跑起来，不构成证据**：最典型是那条判据只存在你未提交的改动里）/ `load-flake`（两侧都红且两侧输出都是超时形态 ⇒ 疑似负载假红，先隔离复跑，**不许**照 `baseline-red` 登记、**不许**抬 `testTimeout`）。`--merge-state` 那一档多一态：`merge-red`（本检出绿、**合并态红** ⇒ 红来自「分支 ⊕ 目标」的组合，本地复现这棵树修自己的分支；#3043 —— 平台建的是合并态，「本地绿 + 平台红」那一形 `current-green` 的「无需复算」不构成证据）。五态的下一动作与**不许**为它放宽判据的口径见 §13.6.2；时间型判据在 CPU 高负载下的完整处置（含「拿不到测量 ≠ 测量结果是红的」那一档，以及「分不出哪份是超时」不等于「整块都只是超时」）见 §13.6.4 / §13.6.4.1。
 
