@@ -40,6 +40,10 @@ const PR_SOURCE = readFileSync(
   path.join(ROOT, "scripts", "ci", "ci-dependency-update-pr.mjs"),
   "utf8",
 );
+const GIT_SOURCE = readFileSync(
+  path.join(ROOT, "scripts", "ci", "ci-dependency-update-git.mjs"),
+  "utf8",
+);
 
 describe("pnpm 侧候选（npmCandidates）", () => {
   const raw = {
@@ -384,20 +388,23 @@ describe("实现约束", () => {
    *      （那是 `spawn-shell-scan.mjs` 明令禁止的形态：DEP0190 + 参数不转义）。
    * 反向复算：把 `mjsBinRoot` 摘掉，① 当场红；把 `shell: true` 加回去，② 当场红。 */
   it("run() 经 resolveCommandInvocation 解析命令形态，且给出检出根（ISSUE #5535）", () => {
-    expect(PR_SOURCE).toContain("resolveCommandInvocation(");
-    expect(PR_SOURCE).toContain("mjsBinRoot: ROOT");
+    expect(GIT_SOURCE).toContain("resolveCommandInvocation(");
+    expect(GIT_SOURCE).toContain("mjsBinRoot: ROOT");
   });
 
   it("编排层不开 shell（修 EINVAL 不许靠 shell: true）", () => {
     /* 只判选项键：正文里出现 `shell` 这个词（比如注释讲「不开 shell」）不算违例。 */
     const shellOption = /^\s*shell\s*:/m.exec(PR_SOURCE);
     expect(shellOption).toBeNull();
+    expect(/^\s*shell\s*:/m.exec(GIT_SOURCE)).toBeNull();
   });
 
   it("提交自带 bot 身份（GitHub 托管 runner 没有全局 git 身份）", () => {
-    expect(PR_SOURCE).toContain("user.name=github-actions[bot]");
-    expect(PR_SOURCE).toContain("user.email=41898282+github-actions[bot]@users.noreply.github.com");
-    expect(PR_SOURCE).toContain('verb === "commit"');
+    expect(GIT_SOURCE).toContain("user.name=github-actions[bot]");
+    expect(GIT_SOURCE).toContain(
+      "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+    );
+    expect(GIT_SOURCE).toContain('verb === "commit"');
   });
 
   it("workflow 走镜像令牌开 PR（源库侧），不是内置 token", () => {
@@ -415,9 +422,22 @@ describe("实现约束", () => {
 
   it("候选分支从基线切出并推到 CNB 源库（GitHub 检出的 origin 是镜像仓）", () => {
     expect(PR_SOURCE).toContain('["rev-parse", "HEAD"]');
-    expect(PR_SOURCE).toContain('["checkout", ["-B", branch, baseSha]]');
-    expect(PR_SOURCE).toContain("https://cnb.cool/${slug}.git");
-    expect(PR_SOURCE).not.toContain('"push", ["--force", "origin"');
+    expect(GIT_SOURCE).toContain('["checkout", "-B", branch, baseSha]');
+    expect(GIT_SOURCE).toContain("https://cnb.cool/${slug}.git");
+    expect(GIT_SOURCE).not.toContain('"push", ["--force", "origin"');
+  });
+
+  it("先切基线分支再改依赖（上一组的提交已占着工作区，顺序反了 checkout 会退 1）", () => {
+    const checkoutAt = PR_SOURCE.indexOf("checkoutBranch(branch, baseSha)");
+    const applyAt = PR_SOURCE.indexOf("applyGroup({ group })");
+    expect(checkoutAt).toBeGreaterThanOrEqual(0);
+    expect(applyAt).toBeGreaterThan(checkoutAt);
+  });
+
+  it("重跑同日 workflow 时按 head 复用已有开放 PR，不重复建", () => {
+    expect(PR_SOURCE).toContain("pulls?state=open&page=1&page_size=100");
+    expect(PR_SOURCE).toContain("findPullForBranch(listed.json, head)");
+    expect(PR_SOURCE).toContain("已有开放 PR");
   });
 
   it("改完 lockfile 后同步安装记录（pre-commit 依赖新鲜度判据要它）", () => {
