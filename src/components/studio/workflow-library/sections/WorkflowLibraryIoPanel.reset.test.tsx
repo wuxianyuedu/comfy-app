@@ -27,7 +27,7 @@ describe("WorkflowLibraryIoPanel reset", () => {
       [stepsKey]: { ...base, label: "步数", type: "INT", defaultValue: 20 },
     };
     const onPatchWorkflowIO = vi
-      .fn<(io: Record<string, unknown>) => Promise<void>>()
+      .fn<(io: WorkflowIOMap) => Promise<void>>()
       .mockResolvedValue(undefined);
     render(
       <WorkflowLibraryIoPanel
