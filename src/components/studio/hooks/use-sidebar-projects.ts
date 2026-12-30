@@ -2,11 +2,11 @@
 
 // ── 侧栏「项目」分组的逻辑层（规范 17 §17.2 第②层）
 // 取数与 use-works-gallery 同一支：读 `listProjectsWithServer()` 的并集（本地 ∪ 服务端）。
-// 不能只读本地索引：index 是 hydrate 对账后的副本，画布页没开过就没有对账（ISSUE #1522）。
-// ISSUE #4765 起**只列服务端已有的项目**（origin ≠ local），与「所有项目」屏同一口径；
-// 本地刚建、还没推上去的行不列，等首推成功的事件把它带回来。
+// 不能只读本地索引：index 是 hydrate 对账后的副本，画布页没开过就没有对账。
+// 只列服务端已有的项目（origin ≠ local），与「所有项目」屏同一口径；
+// 服务端列表拉取失败时改为展示本地项目并返回 serverOk=false 供视图给出降级说明与重试。
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";
 import { getProject, listProjectsWithServer } from "~/lib/project-canvas/canvas-store";
@@ -20,13 +20,32 @@ export type SidebarProjectEntry = {
 /** 侧栏「项目」分组最多列几条 —— 列表长了该去「所有项目」那一屏看。 */
 export const SIDEBAR_PROJECT_LIMIT = 8;
 
-export function useSidebarProjects(): Array<SidebarProjectEntry> {
+export type SidebarProjectsState = {
+  loading: boolean;
+  projects: Array<SidebarProjectEntry>;
+  retry: () => void;
+  /** 服务端列表这一轮拉到了没有；false 时 projects 是本地兜底行。 */
+  serverOk: boolean;
+  /** 可展示项目总数（截断前），用于「查看全部（共 N 个）」提示。 */
+  total: number;
+};
+
+export function useSidebarProjectsState(): SidebarProjectsState {
   const [projects, setProjects] = useState<Array<SidebarProjectEntry>>([]);
+  const [serverOk, setServerOk] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
   /* 事件回调里要基于「当前列表」做增量判断，state 闭包会过期 —— 镜像一份。 */
   const projectsRef = useRef<Array<SidebarProjectEntry>>([]);
   useEffect(() => {
     projectsRef.current = projects;
   }, [projects]);
+
+  const retry = useCallback(() => {
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -34,21 +53,34 @@ export function useSidebarProjects(): Array<SidebarProjectEntry> {
      * 同一短 TTL 在飞请求，不再两路各发一次 `project.list`；挂载首拉不带它，
      * 永远拿新鲜读数。 */
     const compute = (coalesce = false) => {
-      void listProjectsWithServer({ coalesce }).then(({ entries }) => {
-        /* 卸载后落定就别再 setState（`listProjectsWithServer` 是 async，
-         * 快速切视图时这一帧可能已经不在）。 */
-        if (!alive) {
-          return;
-        }
-        /* 只列服务端已有的行（ISSUE #4765，与「所有项目」屏同一口径）：
-         * 本地刚建、还没推上去的项目不进侧栏，等首推成功的事件带回来。 */
-        const next = entries
-          .filter((project) => project.origin !== "local")
-          .slice(0, SIDEBAR_PROJECT_LIMIT)
-          .map((project) => ({ id: project.id, name: project.name }));
-        projectsRef.current = next;
-        setProjects(next);
-      });
+      void listProjectsWithServer({ coalesce })
+        .then(({ entries, ok }) => {
+          /* 卸载后落定就别再 setState（`listProjectsWithServer` 是 async，
+           * 快速切视图时这一帧可能已经不在）。 */
+          if (!alive) {
+            return;
+          }
+          /* 服务端可用时只列服务端已有的行（与「所有项目」屏同一口径）：
+           * 本地刚建、还没推上去的项目不进侧栏，等首推成功的事件带回来。
+           * 服务端拉取失败时展示本地项目兜底，避免侧栏静默空白。 */
+          const visible = ok ? entries.filter((project) => project.origin !== "local") : entries;
+          const next = visible.slice(0, SIDEBAR_PROJECT_LIMIT).map((project) => ({
+            id: project.id,
+            name: project.name,
+          }));
+          projectsRef.current = next;
+          setProjects(next);
+          setServerOk(ok);
+          setTotal(visible.length);
+          setLoading(false);
+        })
+        .catch(() => {
+          /* catch-ignore: listProjectsWithServer 内部已兜底，这里只防意外拒绝 */
+          if (alive) {
+            setServerOk(false);
+            setLoading(false);
+          }
+        });
     };
     /* 自动保存（save）就地改那一行，不再全量重拉并集（ISSUE #4600）：保存
      * 不改变「服务端有哪些行」，侧栏只消费 id/name——名字没变连 setState
@@ -97,7 +129,12 @@ export function useSidebarProjects(): Array<SidebarProjectEntry> {
       alive = false;
       unsubscribe();
     };
-  }, []);
+  }, [reloadKey]);
 
-  return projects;
+  return { loading, projects, retry, serverOk, total };
+}
+
+/** 兼容旧调用方：只取项目数组（弹窗的项目下拉等只需要列表）。 */
+export function useSidebarProjects(): Array<SidebarProjectEntry> {
+  return useSidebarProjectsState().projects;
 }

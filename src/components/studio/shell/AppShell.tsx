@@ -76,6 +76,13 @@ export type AppShellProps = {
   projectNameOf?: (projectId: string | null) => string | null | undefined;
   /** 底部「项目」分组列出的项目（来自 canvas-store）。 */
   projects: Array<SidebarProject>;
+  /** 侧栏项目列表的加载 / 服务端降级 / 截断信息。 */
+  projectsInfo?: {
+    loading: boolean;
+    onRetry: () => void;
+    serverOk: boolean;
+    total: number;
+  };
   /** 视图页签（首页 / 模型 / 工坊·项目名 …）。侧栏据此渲染打开态与「临时页签」组。 */
   viewTabs?: Array<ViewTab>;
 };
@@ -162,6 +169,7 @@ export const AppShell = (props: AppShellProps) => {
     onSelectViewTab,
     onCloseViewTab,
     onDeleteProject,
+    projectsInfo,
     openableViews,
     onOpenView,
     children,
@@ -281,6 +289,7 @@ export const AppShell = (props: AppShellProps) => {
               onOpenProject={onOpenProject}
               onShowAllProjects={onShowAllProjects}
               projects={projects}
+              projectsInfo={projectsInfo}
               viewTabs={viewTabs}
             />
 
