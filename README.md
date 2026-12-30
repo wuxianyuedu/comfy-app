@@ -424,7 +424,11 @@ pnpm verify:changed # 本地可信增量校验：按改动面串跑 format / lin
 pnpm ship         # 交出去：提交 → push → 开 PR → 等 CI（--mode auto 全托管 / --mode confirm 关键步确认 / 合并要显式）
 pnpm ship:wait    # 确定性等待后台 ship 出终态（短间隔 + 明确终止条件 + 总上限；坏消息立即返回，禁止命令间插无意义 sleep）
 pnpm report:session --range A..B  # 开发汇报骨架（第五节：本轮发现**已立案的号**，不是「要不要提单」的待办；§13.10.9 / §13.10.14）
-pnpm test         # Vitest 单元测试
+pnpm test         # Vitest 默认快速层（unit + integration；＃7913）
+pnpm test:unit    # 只跑 unit 层
+pnpm test:integration # 只跑 integration 层（tRPC / SQLite / 文件系统 / API）
+pnpm test:gates   # 只跑 gate 层（scripts/ci、scripts/gates、ship、文档/配置校验）
+pnpm test:full    # 全量单测（含 gate 层）
 pnpm shell:smoke  # 真实 Windows 会话的壳冒烟（前台 / Z 序 / 闪烁收口；需先重编 release 壳，见 §11.10.4）
 pnpm test:e2e     # Playwright e2e
 pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改完一屏用 --screen 复核那屏；候选不是判决）

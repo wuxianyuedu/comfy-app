@@ -12,6 +12,7 @@ import { PageHeader } from "~/components/ui/page-header";
 import { SectionLabel } from "~/components/ui/section-label";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
+import { ModeContractHeaderActions } from "./ModeContractHeaderActions";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 import { ModeContractDraftPanel } from "./ModeContractEditorViewParts-2";
 
@@ -41,7 +42,11 @@ export const ModeContractEditorView = ({
           横向留白只在这一层（`px-4 sm:px-8`）；上内距收成 `pt-4 sm:pt-5`（ISSUE #1871：
           换 `WorkspaceFrame` 后外壳不再给内距，而页眉可见内容只有 sr-only 屏名）。 */}
       <div className="px-4 sm:px-8">
-        <PageHeader className="pt-4 pb-3 sm:pt-5" srTitle={pageHeaderTitle("mode-contract")} />
+        <PageHeader
+          actions={<ModeContractHeaderActions controller={controller} />}
+          className="pt-4 pb-3 sm:pt-5"
+          srTitle={pageHeaderTitle("mode-contract")}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">

@@ -97,12 +97,14 @@ export function useModeContractBatch(
       mode: string | null,
       onImported: (contract: ModeContract) => void,
     ) => {
-      if (contracts.length === 0) {
+      /* 单模式区块里的导入只覆盖当前模式：其它模式即使出现在 JSON 里也不动。 */
+      const applicable = mode ? contracts.filter((contract) => contract.mode === mode) : contracts;
+      if (applicable.length === 0) {
         return;
       }
       const outcome = await enqueueRegistryResult((base) => {
         let next: Array<ModeContract> = [...base];
-        for (const contract of contracts) {
+        for (const contract of applicable) {
           next = replaceMode(next, contract);
         }
         return next;
@@ -111,7 +113,7 @@ export function useModeContractBatch(
         throw new Error(outcome.error ?? "导入失败，请重试");
       }
       if (mode) {
-        const imported = contracts.find((c) => c.mode === mode);
+        const imported = applicable.find((c) => c.mode === mode);
         if (imported) {
           onImported(imported);
         }

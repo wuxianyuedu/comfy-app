@@ -70,6 +70,10 @@ const SCOPED_DOCS = [
    * （`scripts/dev-next/dev-next.mjs`）、`pnpm dev:next` 命令都是会失效的引用 —— 漂了就会指着一个
    * 不存在的入口，纳入校验。 */
   "docs/guides/dev-next.md",
+  /* 开发状态总览指南：它点名的六个出处（`scripts/work-status/work-status.mjs`、
+   * `scripts/ship/ship-branches.mjs`、`scripts/launcher-core/port-reap.mjs`）与
+   * `pnpm work:status` / `pnpm dev:next` / `pnpm ship --claims` 等命令都是会失效的引用。 */
+  "docs/guides/work-status.md",
   /* 代码成片使用与排期指南：它点名的实现落点（`src/lib/codefilm/render-budget.ts`
    * 等）、术语分组与需求编号都是会失效的引用，纳入校验才不会在文件搬走后继续成立。 */
   "docs/guides/codefilm-usage.md",

@@ -14,8 +14,25 @@ import { simpleKeyHandler, type SimpleKeyEvent } from "~/components/ui/simple-ke
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
+import type { ModeContract } from "~/lib/workshop/model-mode-contract";
+
 import type { ContractModeTreeGroup } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
+import { ModeContractDeleteConfirm } from "./ModeContractDeleteConfirm";
+
+export type PendingModeDelete = {
+  busy: boolean;
+  contracts?: ReadonlyArray<ModeContract> | undefined;
+  error: string | null;
+  mode: string | null;
+  onCancel: () => void;
+  onConfirm: (mode: string) => void;
+};
+
+export type ModeTreeDeleteControl = {
+  confirm: PendingModeDelete;
+  onStart: (mode: string) => void;
+};
 
 /** 当前可见的模式行顺序（供方向键 / Home / End 在折叠组之间跳转）。 */
 function visibleModeOrder(): Array<string> {
@@ -50,7 +67,8 @@ export type ModeTreeState = {
 };
 
 export type ModeTreeActions = {
-  onDelete?: ((mode: string) => void) | undefined;
+  /** 删除入口 + 当前待确认模式（确认块就地渲染在那一行正下方）。 */
+  deleteControl?: ModeTreeDeleteControl | undefined;
   onSelect: (mode: string) => void;
   onToggleSelected: (code: string) => void;
 };
@@ -116,65 +134,77 @@ const ModeContractModeRow = ({
   const used = state.usage.get(item.code);
   const useCount = (used?.workflows ?? 0) + (used?.models ?? 0);
   return (
-    <div className="flex items-center gap-0.5">
-      {state.batchMode && (
-        <input
-          aria-label={`批量选择 ${item.label}`}
-          checked={state.selected.has(item.code)}
-          className="accent-primary mx-1 size-3.5 shrink-0"
-          onChange={() => {
-            actions.onToggleSelected(item.code);
-          }}
-          type="checkbox"
-        />
-      )}
-      <Button
-        aria-checked={active}
-        className={cn(
-          "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
-          active ? "u-selection text-ink hover:bg-subtle" : "text-ink-muted hover:text-ink",
-          state.selected.has(item.code) && "ring-primary/60 ring-1",
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-0.5">
+        {state.batchMode && (
+          <input
+            aria-label={`批量选择 ${item.label}`}
+            checked={state.selected.has(item.code)}
+            className="accent-primary mx-1 size-3.5 shrink-0"
+            onChange={() => {
+              actions.onToggleSelected(item.code);
+            }}
+            type="checkbox"
+          />
         )}
-        data-mode={item.code}
-        onClick={(event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey) {
-            actions.onToggleSelected(item.code);
-            return;
-          }
-          actions.onSelect(item.code);
-        }}
-        {...simpleKeyHandler(
-          ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
-          (event) => {
-            onKeyDown(event, item.code);
-          },
-        )}
-        role="radio"
-        tabIndex={state.focusableMode === item.code ? 0 : -1}
-        variant="ghost"
-      >
-        <TruncatedText className="min-w-0 flex-1 truncate text-left">{item.label}</TruncatedText>
-        <ModeRowBadges
-          active={active}
-          customized={customized}
-          failed={failed}
-          unsaved={unsaved}
-          usage={used}
-          useCount={useCount}
-        />
-      </Button>
-      {actions.onDelete && (
         <Button
-          aria-label={`删除模式 ${item.label}`}
-          className="text-ink-muted/60 hover:text-danger-strong size-7 shrink-0"
-          onClick={() => {
-            actions.onDelete?.(item.code);
+          aria-checked={active}
+          className={cn(
+            "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+            active ? "u-selection text-ink hover:bg-subtle" : "text-ink-muted hover:text-ink",
+            state.selected.has(item.code) && "ring-primary/60 ring-1",
+          )}
+          data-mode={item.code}
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) {
+              actions.onToggleSelected(item.code);
+              return;
+            }
+            actions.onSelect(item.code);
           }}
-          size="icon-sm"
+          {...simpleKeyHandler(
+            ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
+            (event) => {
+              onKeyDown(event, item.code);
+            },
+          )}
+          role="radio"
+          tabIndex={state.focusableMode === item.code ? 0 : -1}
           variant="ghost"
         >
-          <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+          <TruncatedText className="min-w-0 flex-1 truncate text-left">{item.label}</TruncatedText>
+          <ModeRowBadges
+            active={active}
+            customized={customized}
+            failed={failed}
+            unsaved={unsaved}
+            usage={used}
+            useCount={useCount}
+          />
         </Button>
+        {actions.deleteControl && (
+          <Button
+            aria-label={`删除模式 ${item.label}`}
+            className="text-ink-muted/60 hover:text-danger-strong size-7 shrink-0"
+            onClick={() => {
+              actions.deleteControl?.onStart(item.code);
+            }}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+          </Button>
+        )}
+      </div>
+      {actions.deleteControl?.confirm.mode === item.code && (
+        <ModeContractDeleteConfirm
+          busy={actions.deleteControl.confirm.busy}
+          contracts={actions.deleteControl.confirm.contracts}
+          error={actions.deleteControl.confirm.error}
+          mode={item.code}
+          onCancel={actions.deleteControl.confirm.onCancel}
+          onConfirm={actions.deleteControl.confirm.onConfirm}
+        />
       )}
     </div>
   );
