@@ -151,9 +151,9 @@ describe("工作流树吸顶浮层", () => {
     });
     fireEvent.scroll(scroller);
 
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).not.toBeNull();
-    });
+    await expect
+      .poll(() => document.querySelector('[data-slot="tree-pinned-headers"]'))
+      .not.toBeNull();
     const overlay = document.querySelector<HTMLElement>('[data-slot="tree-pinned-headers"]');
     expect(overlay).not.toBeNull();
     if (overlay === null) {
@@ -173,9 +173,7 @@ describe("工作流树吸顶浮层", () => {
     treeRect.mockReturnValue(mockRect(0));
     scroller.scrollTop = 0;
     fireEvent.scroll(scroller);
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
-    });
+    await expect.poll(() => document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
   });
 
   it("快速连续滚动按最后一次位置更新，flatRows 变化后主动重算不残留旧分组", async () => {
@@ -241,8 +239,6 @@ describe("工作流树吸顶浮层", () => {
         />
       </TooltipProvider>,
     );
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
-    });
+    await expect.poll(() => document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
   });
 });
