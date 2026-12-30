@@ -1,3 +1,4 @@
+/* sequential-await: 长剧本分批提取需按批次顺序请求并累积结果 */
 // ── 工坊长剧本分批调用（角色提取 / 分镜提取共用）─────────────
 // 按场景装批的纯函数在 `~/lib/workshop/script-parser`，这里只负责把每批消息送模型并合并结果。
 import type { LLMMessage } from "~/lib/llm/types";
@@ -8,7 +9,11 @@ import {
 } from "~/lib/workshop/character-extract-prompt";
 import type { GenerationLogStage } from "~/lib/workshop/generation-log";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
-import { runScriptExtraction, type ScriptExtractionBatch } from "~/lib/workshop/script-parser";
+import {
+  planScriptExtraction,
+  runScriptExtraction,
+  type ScriptExtractionBatch,
+} from "~/lib/workshop/script-parser";
 import {
   ExtractionFailureError,
   logExtractionFailure,
@@ -40,7 +45,10 @@ async function parseWithFailureLog<T>(input: {
 }
 
 export async function runWorkshopScriptBatches<T>(input: {
-  buildMessages: (batch: ScriptExtractionBatch) => Array<LLMMessage>;
+  buildMessages: (
+    batch: ScriptExtractionBatch,
+    meta: { batchCount: number; batches: Array<ScriptExtractionBatch>; batchIndex: number },
+  ) => Array<LLMMessage>;
   context?: ExtractionFailureContext | undefined;
   parse: (text: string) => Array<T>;
   script: string;
@@ -51,18 +59,32 @@ export async function runWorkshopScriptBatches<T>(input: {
     throw new Error(`剧本不可拆：${sceneCheck.issues.join("；")}`);
   }
   const cfg = await getWorkshopLLMConfig();
-  const { items, plan } = await runScriptExtraction(input.script, async (batch) => {
-    const text = await completeWorkshopLLM(cfg, input.buildMessages(batch), undefined, {
-      responseFormatJson: true,
-    });
-    return parseWithFailureLog({
+  const plan = planScriptExtraction(input.script);
+  const items: Array<T> = [];
+  for (let i = 0; i < plan.batches.length; i++) {
+    const batch = plan.batches[i];
+    if (!batch) {
+      continue;
+    }
+    const text = await completeWorkshopLLM(
+      cfg,
+      input.buildMessages(batch, {
+        batchIndex: i,
+        batchCount: plan.batches.length,
+        batches: plan.batches,
+      }),
+      undefined,
+      { responseFormatJson: true },
+    );
+    const part = await parseWithFailureLog({
       context: input.context,
       errorLabel: "分镜提取失败",
       parse: input.parse,
       stage: input.stage ?? "storyboard",
       text,
     });
-  });
+    items.push(...part);
+  }
   return { items, notice: plan.notice };
 }
 
