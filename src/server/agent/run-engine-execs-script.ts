@@ -287,6 +287,21 @@ export async function execStoryboard(
   // 记下「这次分镜是按哪版剧本拆的」：之后剧本变（AI 改写定稿 / 人手改）→
   // 规划器按指纹差把分镜重新纳入（#2478 ④ 的分镜联动）。
   const durationReadout = storyboardDurationReadout(shots, targetDurationSec);
+  const blockingDuration = repairableStoryboardIssues(
+    storyboardQualityOf({
+      characters: row.characters,
+      scenes,
+      shots,
+      targetDurationSec,
+    }),
+  ).find((issue) => issue.kind === "duration-scale" && issue.severity === "blocking");
+  if (blockingDuration) {
+    return {
+      ok: false,
+      error: `分镜总时长偏离目标过大，已暂停等待评审：${blockingDuration.message}${replanNote}${planNotice === "" ? "" : `；${planNotice}`}`,
+      run: { ...run, storyboardScriptDigest: digest },
+    };
+  }
   return {
     ok: true,
     summary: `已规划 ${shots.length} 个镜头${durationReadout === null ? "" : `；${durationReadout.message}`}${replanNote}${planNotice === "" ? "" : `；${planNotice}`}`,

@@ -345,6 +345,44 @@ export function planScriptExtraction(
   };
 }
 
+/**
+ * 分批拆镜时把全片时长预算按批内字数比例切给当前批。
+ * 用字数比例而非简单均分：场景长短不一时更贴近实际叙事量。
+ */
+export function allocateBatchTargetDurationSec(
+  totalTargetSec: number,
+  batches: ReadonlyArray<Pick<ScriptExtractionBatch, "sceneOrders" | "text">>,
+  batchIndex: number,
+): { batchTargetSec: number; shareLabel: string } | null {
+  if (!(totalTargetSec > 0) || batches.length <= 1) {
+    return null;
+  }
+  const totalChars = batches.reduce((sum, b) => sum + Math.max(1, b.text.length), 0);
+  if (totalChars <= 0) {
+    return null;
+  }
+  const batch = batches[batchIndex];
+  if (!batch) {
+    return null;
+  }
+  const chars = Math.max(1, batch.text.length);
+  const ratio = chars / totalChars;
+  const raw = totalTargetSec * ratio;
+  // 保底 1 秒，避免极小批次拿到 0；最后一批用剩余量兜底，保证总和不漂移。
+  let batchTargetSec = Math.max(1, Math.round(raw));
+  if (batchIndex === batches.length - 1) {
+    const prev = batches.slice(0, -1).reduce((sum, b) => {
+      const r = Math.max(1, b.text.length) / totalChars;
+      return sum + Math.max(1, Math.round(totalTargetSec * r));
+    }, 0);
+    batchTargetSec = Math.max(1, totalTargetSec - prev);
+  }
+  const pct = Math.round(ratio * 1000) / 10;
+  const sceneCount = batch.sceneOrders.length;
+  const shareLabel = `本批占比约 ${pct}%（按字数比例分配，共 ${batches.length} 批，本批 ${sceneCount} 场）`;
+  return { batchTargetSec, shareLabel };
+}
+
 export type ScriptBatchRunMeta = {
   batchCount: number;
   batchNumber: number;
