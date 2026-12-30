@@ -53,18 +53,15 @@ import path from "node:path";
 import process from "node:process";
 
 import {
-  BLOCKED_ISSUE_LABEL,
   beijingDate,
-  blockedIssueBody,
-  blockedIssueTitle,
   branchName,
   cargoCandidates,
-  findBlockedIssue,
   groupCandidates,
   npmCandidates,
   prBody,
   prTitle,
 } from "./ci-dependency-update-model.mjs";
+import { fileBlockedIssue } from "./ci-dependency-update-blocked-issue.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
 /* 住在 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出，见那里的说明）；跨宿主叶子，`.ts` 必写。 */
 import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
@@ -78,6 +75,14 @@ const DEFAULT_GH_REPO = "wuxianyuedu/comfy-app";
 
 /** 本仓检出根（`scripts/` 的上一层）—— 所有命令与 git 子进程在这里跑。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
+
+/** GitHub 托管 runner 没有全局 git 身份；提交时显式带上固定 bot 身份。 */
+const COMMIT_IDENTITY = [
+  "-c",
+  "user.name=github-actions[bot]",
+  "-c",
+  "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+];
 
 /**
  * 会被回显的每一处都先过它（令牌只出现在进程参数里）。
@@ -352,7 +357,9 @@ function pushBranch(branch, files, opt = {}, token) {
     const real =
       verb === "push"
         ? ["-c", `http.extraHeader=Authorization: Bearer ${token}`, verb, ...args]
-        : [verb, ...args];
+        : verb === "commit"
+          ? [...COMMIT_IDENTITY, verb, ...args]
+          : [verb, ...args];
     const done = run("git", real, repoRoot);
     if (done.status !== 0) {
       return {
@@ -363,80 +370,6 @@ function pushBranch(branch, files, opt = {}, token) {
   }
   log(`[deps] 已推 ${branch}`);
   return { ok: true };
-}
-
-/**
- * 退 1 时那条可见的单（内置 token 写**镜像仓** issue），按标题/标签幂等：
- * 先找同族 open 单，有则追加评论，没有才新建。
- * @param {{reasons: string[], ghRepo: string, runUrl?: string | undefined, token: string, fetchImpl: (url: string, init?: RequestInit) => Promise<{ok: boolean, status: number, json: () => Promise<unknown>}>}} input 入参
- * @returns {Promise<boolean>} 写成了没有
- */
-export async function fileBlockedIssue(input) {
-  if (input.token === "") {
-    log("[deps] GH_TOKEN 缺席：这条「没能开 PR」的单也建不出来（读数只在 run 日志里）");
-    return false;
-  }
-  const headers = {
-    Authorization: `Bearer ${input.token}`,
-    Accept: "application/vnd.github+json",
-    "Content-Type": "application/json",
-  };
-  const body = blockedIssueBody({ reasons: input.reasons, runUrl: input.runUrl });
-  const listed = await input
-    .fetchImpl(
-      `https://api.github.com/repos/${input.ghRepo}/issues?state=open&labels=${BLOCKED_ISSUE_LABEL}&per_page=100`,
-      { headers, signal: AbortSignal.timeout(20_000) },
-    )
-    .catch(() => null);
-  if (!listed?.ok) {
-    log(`[deps] 失败单查重没通（${String(listed?.status ?? "network")}）⇒ 不新建，避免重复单`);
-    return false;
-  }
-  const listedJson = await listed.json().catch(() => null);
-  if (!Array.isArray(listedJson)) {
-    log("[deps] 失败单查重返回不是列表 ⇒ 不新建，避免重复单");
-    return false;
-  }
-  const existing = findBlockedIssue(listedJson);
-  if (existing) {
-    const commented = await input
-      .fetchImpl(
-        `https://api.github.com/repos/${input.ghRepo}/issues/${String(existing.number)}/comments`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ body }),
-          signal: AbortSignal.timeout(20_000),
-        },
-      )
-      .catch(() => null);
-    if (!commented?.ok) {
-      log(
-        `[deps] 已有失败单 #${String(existing.number)} 追加评论没通（${String(commented?.status ?? "network")}）`,
-      );
-      return false;
-    }
-    log(`[deps] 已在镜像仓 #${String(existing.number)} 追加本轮失败读数`);
-    return true;
-  }
-  const res = await input
-    .fetchImpl(`https://api.github.com/repos/${input.ghRepo}/issues`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        title: blockedIssueTitle(input.reasons),
-        body,
-        labels: [BLOCKED_ISSUE_LABEL],
-      }),
-      signal: AbortSignal.timeout(20_000),
-    })
-    .catch(() => null);
-  if (!res?.ok) {
-    log(`[deps] 那条单没建成（${String(res?.status ?? "network")}）`);
-    return false;
-  }
-  log("[deps] 已在镜像仓建一条「没能开 PR」的单");
-  return true;
 }
 
 /**
@@ -472,7 +405,14 @@ export async function main(io) {
   }
   if (token === "" && !args.dryRun) {
     const reasons = ["`CNB_TOKEN` 缺席（这一格要在 CNB 源库推分支 / 开 PR）"];
-    await fileBlockedIssue({ reasons, ghRepo, runUrl, token: ghToken, fetchImpl: io.fetchImpl });
+    await fileBlockedIssue({
+      reasons,
+      ghRepo,
+      runUrl,
+      token: ghToken,
+      fetchImpl: io.fetchImpl,
+      log,
+    });
     return CODE.WRITE_FAILED;
   }
   const ctx = { fetchImpl: io.fetchImpl, token: prToken, base, slug };
@@ -513,6 +453,7 @@ export async function main(io) {
       runUrl,
       token: ghToken,
       fetchImpl: io.fetchImpl,
+      log,
     });
     return CODE.WRITE_FAILED;
   }
