@@ -1,7 +1,10 @@
 // Phase 3a：生产模型同步 reducer 的单测（纯函数，无需 render / 网络）。
 // 锁住 shot ↔ 画布节点 的换算与「单一写入者」边界：投影写生成态、回写只动编辑面。
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const randomSeed = vi.hoisted(() => vi.fn(() => 1001));
+vi.mock("~/lib/comfyui/random-seed", () => ({ randomSeed }));
 
 import { isRecord } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";
@@ -26,6 +29,11 @@ function recordAt(items: Array<unknown>, index: number): Record<string, unknown>
     throw new TypeError(`第 ${index} 项不是对象`);
   }
   return item;
+}
+
+function seedAt(items: Array<unknown>, index: number): unknown {
+  const params = recordAt(items, index)["params"];
+  return isRecord(params) ? params["seed"] : undefined;
 }
 
 function makeShot(over: Partial<Shot> = {}): Shot {
@@ -216,14 +224,17 @@ describe("applyShotLipSync", () => {
 });
 
 describe("applyShotRedo", () => {
-  it("命中镜头：清图/视频、状态回 idle、rev 自增；其它镜头原样引用", () => {
+  it("命中镜头：清图/视频/草图、状态回 idle、rev 自增、写入新随机种子并保留其它 params", () => {
+    randomSeed.mockReturnValueOnce(8801);
     const shots = [
       {
         id: "a",
         imageUrl: "/x.png",
         clipUrl: "/y.mp4",
+        previewUrl: "/preview.png",
         status: "done",
         rev: 2,
+        params: { seed: 42, steps: 20 },
       },
       { id: "b", imageUrl: "/z.png" },
     ];
@@ -231,11 +242,22 @@ describe("applyShotRedo", () => {
     const a = recordAt(out, 0);
     expect(a["imageUrl"]).toBeUndefined();
     expect(a["clipUrl"]).toBeUndefined();
+    expect(a["previewUrl"]).toBeUndefined();
     expect(a["status"]).toBe("idle");
     expect(a["clipStatus"]).toBe("idle");
     expect(a["rev"]).toBe(3);
+    expect(a["params"]).toEqual({ seed: 8801, steps: 20 });
     expect(out[1]).toBe(shots[1]);
     expect(out[0]).not.toBe(shots[0]);
+  });
+
+  it("同一镜头连续两次抽卡重出会得到不同种子", () => {
+    randomSeed.mockReturnValueOnce(111).mockReturnValueOnce(222);
+    const first = applyShotRedo([{ id: "a", params: { seed: 1 } }], "a");
+    const second = applyShotRedo(first, "a");
+    expect(seedAt(first, 0)).toBe(111);
+    expect(seedAt(second, 0)).toBe(222);
+    expect(seedAt(second, 0)).not.toBe(seedAt(first, 0));
   });
 
   it("无 rev 的镜头按 0 起，退回后置 1", () => {
