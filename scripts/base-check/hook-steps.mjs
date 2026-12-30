@@ -344,16 +344,13 @@ export function groupSteps(hookPath = HOOK) {
  * 夹带（现场 `cnb-kf6-1k6bvdese` 120/162、`cnb-3lk-1k6d2lm2l` 118/164）。
  * 同一个问题在 #3035 一并收口到判据那一侧，`--range` 形态因此没有调用方。
  *
- * 这两条在平台那一格（干净快照、没有暂存区）上**恒绿**：
- *   · 前者自认「暂存区是空的 —— 没有什么可判（这不是「已通过」）」并退 0；
- *   · 后者**一个字都不打**就退 0。
- * ⇒ 两条都登记进来，让复合档给它们 `--base <ref>`（换判决面），
- * 也让合并前复算**不收**它们（`mayDecideOnCleanSnapshot`）—— 那条复算在干净快照上
- * 同样没有暂存区，收进去只会多一行恒绿。
+ * 两条在平台那一格（干净快照、没有暂存区）上**恒绿**：前者自认「暂存区是空的」退 0，
+ * 后者一个字都不打就退 0；登记进来让复合档换发 `--base <ref>`，合并前复算也不收它们。
  */
 export const CHANGED_SCOPED = [
   "scripts/gates/shell-gate.mjs",
   "scripts/gates/known-failed-selftest-gate.mjs",
+  "scripts/gates/check-test-boundary-mocks.cjs",
 ];
 
 /**

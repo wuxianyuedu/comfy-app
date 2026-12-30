@@ -11,6 +11,8 @@
  * 判据是「暂存面按文件计数不增长」：
  *   · `--staged`：对比 HEAD（或改名前的旧路径）与暂存索引里每份测试的**业务模块 mock 目标计数**，
  *     任一目标计数变大或出现新目标 ⇒ 退 1；挪行、格式化、删除存量不误报；
+ *   · `--base <ref>`：平台重档形态（干净快照、没有暂存区），按 `<ref>...HEAD` 的 diff
+ *     比较基线树与 HEAD 里改动测试的业务模块 mock 计数，口径同 `--staged`；
  *   · `--report`：只读统计全仓存量的测试业务 mock 数（趋势读数，恒退 0）；
  *   · 退 2 = git 读取失败 / 不在 git 检出（没跑成，不冒充「没有新增」）。
  *
@@ -57,11 +59,12 @@ const ALLOWED_BOUNDARY_PREFIXES = [
   "src/components/studio/panels/ToastProvider",
 ];
 
+/** @param {string} rel @returns {boolean} */
 function isTestFile(rel) {
   return TEST_FILE_RE.test(rel);
 }
 
-/** 从 `(` 之后读取一个静态字符串字面量（单/双引号；模板串按字面处理）。 */
+/** 从 `(` 之后读取静态字符串字面量（单/双引号；模板串按字面）；@param {string} src @param {number} afterParen @returns {string | null} */
 function readStringLiteral(src, afterParen) {
   let i = afterParen;
   while (i < src.length && /\s/.test(src[i])) {
@@ -90,6 +93,10 @@ function readStringLiteral(src, afterParen) {
 /**
  * 把注释与字符串内容挖成等长空格（保留偏移）：调用点只在真代码里被识别，
  * 夹具字符串里写的 `vi.mock(...)` 不会被误判成站点。
+ */
+/**
+ * @param {string} src
+ * @returns {string}
  */
 function maskNonCode(src) {
   const out = src.split("");
@@ -170,6 +177,7 @@ function maskNonCode(src) {
   return out.join("");
 }
 
+/** @param {string} target @returns {string} */
 function normalizeTargetPath(target) {
   return target
     .replaceAll("\\", "/")
@@ -177,10 +185,7 @@ function normalizeTargetPath(target) {
     .replace(/\/index$/, "");
 }
 
-/**
- * 把 mock 说明符解析成仓库相对的 src 路径（POSIX）；非业务 src 目标返回 null。
- * 外部包、node 内置模块、tests/ 下的测试基建都不算业务模块。
- */
+/** 把 mock 说明符解析成仓库相对 src 路径（POSIX）；外部包/Node 内置/tests 不算业务模块，非业务返回 null；@param {string} target @param {string} testRel @returns {string | null} */
 function resolveSrcTarget(target, testRel) {
   let raw = target;
   if (raw.startsWith("~/") || raw.startsWith("@/")) {
@@ -196,6 +201,7 @@ function resolveSrcTarget(target, testRel) {
   return normalizeTargetPath(raw);
 }
 
+/** @param {string} srcTarget @returns {boolean} */
 function isAllowedBoundary(srcTarget) {
   return ALLOWED_BOUNDARY_PREFIXES.some(
     (prefix) =>
@@ -203,9 +209,13 @@ function isAllowedBoundary(srcTarget) {
   );
 }
 
+/** @typedef {{line: number, target: string}} MockSite */
+
 /**
  * 列一份测试源码里的业务模块 mock 站点。
- * @returns {Array<{line: number, target: string}>}
+ * @param {string} source
+ * @param {string} testRel
+ * @returns {Array<MockSite>}
  */
 function businessMocksInSource(source, testRel) {
   const masked = maskNonCode(source);
@@ -226,6 +236,10 @@ function businessMocksInSource(source, testRel) {
   return sites;
 }
 
+/**
+ * @param {Array<MockSite>} sites
+ * @returns {Map<string, {count: number, line: number}>}
+ */
 function countSites(sites) {
   /** @type {Map<string, {count: number, line: number}>} */
   const map = new Map();
@@ -241,6 +255,11 @@ function countSites(sites) {
   return map;
 }
 
+/**
+ * @param {Array<string>} args
+ * @param {string} [input]
+ * @returns {{ok: boolean, stdout: string, stderr: string}}
+ */
 function git(args, input) {
   const res = spawnSync("git", args, {
     cwd: ROOT,
@@ -256,32 +275,27 @@ function git(args, input) {
   };
 }
 
+/** @param {string} rel @returns {string | null} */
 function readIndexFile(rel) {
   const res = git(["show", `:${rel}`]);
   return res.ok ? res.stdout : null;
 }
 
+/** @param {string} rel @returns {string} */
 function readHeadFile(rel) {
   const res = git(["show", `HEAD:${rel}`]);
   return res.ok ? res.stdout : "";
 }
 
-/** 解析 `git diff --cached --name-status -M` 的 A/M/R 行。 */
-function stagedTestChanges() {
-  const res = git([
-    "-c",
-    "core.quotePath=false",
-    "diff",
-    "--cached",
-    "--name-status",
-    "-M",
-    "--diff-filter=AMR",
-  ]);
-  if (!res.ok) {
-    return null;
-  }
+/**
+ * 解析 `git diff --name-status -M` 的 A/M/R 行，只留测试文件。
+ * @param {string} stdout
+ * @returns {Array<{baselineRel: string, rel: string}>}
+ */
+function parseTestChanges(stdout) {
+  /** @type {Array<{baselineRel: string, rel: string}>} */
   const changes = [];
-  for (const line of res.stdout.split(/\r?\n/)) {
+  for (const line of stdout.split(/\r?\n/)) {
     if (line.trim() === "") {
       continue;
     }
@@ -303,22 +317,39 @@ function stagedTestChanges() {
   return changes;
 }
 
-function runStagedCheck(log) {
-  const changes = stagedTestChanges();
-  if (changes === null) {
-    log(`${TAG} 读不到暂存清单（git diff --cached 失败）`);
-    return 2;
-  }
+/**
+ * @param {Array<string>} diffArgs
+ * @returns {Array<{baselineRel: string, rel: string}> | null}
+ */
+function testChangesFromDiff(diffArgs) {
+  const res = git(["-c", "core.quotePath=false", ...diffArgs]);
+  return res.ok ? parseTestChanges(res.stdout) : null;
+}
+
+/** 解析 `git diff --cached --name-status -M` 的 A/M/R 行。 */
+function stagedTestChanges() {
+  return testChangesFromDiff(["diff", "--cached", "--name-status", "-M", "--diff-filter=AMR"]);
+}
+
+/**
+ * 按同一口径比较改动测试的基线树与当前树。
+ * @param {Array<{baselineRel: string, rel: string}>} changes
+ * @param {(rel: string) => string | null} readBaseline
+ * @param {(rel: string) => string | null} readAfter
+ * @param {(line: string) => void} log
+ * @returns {number}
+ */
+function compareChanges(changes, readBaseline, readAfter, log) {
   const problems = [];
   for (const { baselineRel, rel } of changes) {
-    const stagedSource = readIndexFile(rel);
-    if (stagedSource === null) {
-      log(`${TAG} 读不到暂存文件：${rel}`);
+    const afterSource = readAfter(rel);
+    if (afterSource === null) {
+      log(`${TAG} 读不到待判文件：${rel}`);
       return 2;
     }
-    const baselineSource = readHeadFile(baselineRel);
+    const baselineSource = readBaseline(baselineRel) ?? "";
     const before = countSites(businessMocksInSource(baselineSource, baselineRel));
-    const after = countSites(businessMocksInSource(stagedSource, rel));
+    const after = countSites(businessMocksInSource(afterSource, rel));
     for (const [target, current] of after) {
       const previous = before.get(target)?.count ?? 0;
       if (current.count > previous) {
@@ -342,6 +373,47 @@ function runStagedCheck(log) {
   return 0;
 }
 
+/** @param {(line: string) => void} log @returns {number} */
+function runStagedCheck(log) {
+  const changes = stagedTestChanges();
+  if (changes === null) {
+    log(`${TAG} 读不到暂存清单（git diff --cached 失败）`);
+    return 2;
+  }
+  return compareChanges(changes, readHeadFile, readIndexFile, log);
+}
+
+/**
+ * @param {string} ref
+ * @param {(line: string) => void} log
+ * @returns {number}
+ */
+function runBaseCheck(ref, log) {
+  const baseRef = ref.trim();
+  if (baseRef === "") {
+    log(`${TAG} --base 要一条基线（用法：--base <ref>）—— 拿不到基线就没有判决面`);
+    return 2;
+  }
+  const changes = testChangesFromDiff([
+    "diff",
+    "--name-status",
+    "-M",
+    "--diff-filter=AMR",
+    `${baseRef}...HEAD`,
+  ]);
+  if (changes === null) {
+    log(`${TAG} 读不到 ${baseRef}...HEAD 的改动清单（git diff 失败）`);
+    return 2;
+  }
+  /** @param {string} rel @returns {string | null} */
+  const readBaseline = (rel) => {
+    const res = git(["show", `${baseRef}:${rel}`]);
+    return res.ok ? res.stdout : null;
+  };
+  return compareChanges(changes, readBaseline, readHeadFile, log);
+}
+
+/** @param {(line: string) => void} log @returns {number} */
 function runReport(log) {
   const listed = git(["ls-files", "--", "*.test.ts", "*.test.tsx"]);
   if (!listed.ok) {
@@ -376,6 +448,11 @@ function runReport(log) {
   return 0;
 }
 
+/**
+ * @param {Array<string>} argv
+ * @param {(line: string) => void} [log]
+ * @returns {number}
+ */
 function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
   if (!git(["rev-parse", "--is-inside-work-tree"]).ok) {
     log(`${TAG} 不在 git 检出内，无法读取改动面`);
@@ -387,14 +464,19 @@ function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
   if (argv.includes("--staged")) {
     return runStagedCheck(log);
   }
-  log(`${TAG} 用法：node scripts/gates/check-test-boundary-mocks.cjs --staged | --report`);
+  const baseIdx = argv.indexOf("--base");
+  if (baseIdx !== -1) {
+    return runBaseCheck(argv[baseIdx + 1] ?? "", log);
+  }
+  log(
+    `${TAG} 用法：node scripts/gates/check-test-boundary-mocks.cjs --staged | --base <ref> | --report`,
+  );
   return 2;
 }
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
-
 module.exports = {
   ALLOWED_BOUNDARY_PREFIXES,
   businessMocksInSource,
