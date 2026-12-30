@@ -2,9 +2,8 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { LogPanelFooter } from "~/components/studio/logs/LogPanelFooter";
 import { useLogPanel } from "~/components/studio/logs/LogProvider";
-import { LOG_PAGE_SIZE, LOG_STORE_MAX } from "~/components/studio/logs/log-store";
+import { LOG_PAGE_SIZE } from "~/components/studio/logs/log-store";
 import { tailPages } from "~/lib/page-window";
-import { logSceneArgType } from "../../../../.storybook/store-sources";
 
 /**
  * 日志面板的**页脚**：一行「现在看的是哪一段、还有多少」+ 翻页 + 「回到最新」。纯 props。
@@ -94,8 +93,3 @@ export const Empty: Story = {
   parameters: { storeScene: "empty" },
   render: () => <FooterHarness />,
 };
-
-/* 页大小与内存上限都取自 store 常量（上面派生用），不手抄数字。
-   `LOG_STORE_MAX` 这一行是刻意留下的可见入口：`droppedTotal` 只在那之上才非零。 */
-void LOG_STORE_MAX;
-void logSceneArgType;

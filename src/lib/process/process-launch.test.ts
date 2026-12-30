@@ -314,48 +314,44 @@ describe("spawnManaged —— bound（挂在应用进程树里）", () => {
  * 会让 Windows 那组在 Linux/CI 上悄悄跑 POSIX 分支。 */
 describe("spawnManaged —— keepAlive / POSIX（detached + unref）", () => {
   it("detached:true 后立刻 unref，且默认 stdio 全 ignore（没有可读管道这回事）", () => {
-    {
-      const res = spawnManaged({
-        command: "node",
-        args: ["server.js"],
-        mode: "keepAlive",
-        cwd: "/srv",
-        env: callerEnv,
-        platform: POSIX,
-      });
-      expect(res.error).toBeUndefined();
-      const [command, args, options] = lastSpawn();
-      expect(command).toBe("node");
-      expect(args).toEqual(["server.js"]);
-      expect(options["detached"]).toBe(true);
-      expect(options["stdio"]).toEqual(["ignore", "ignore", "ignore"]);
-      expect(options["cwd"]).toBe("/srv");
-      expect(options["env"]).toBe(callerEnv);
-      /* unref 与 detached 是一对：只 detached 不 unref，父进程会被它吊住不退。 */
-      expect(spawned.at(-1)?.unref).toHaveBeenCalledTimes(1);
-    }
+    const res = spawnManaged({
+      command: "node",
+      args: ["server.js"],
+      mode: "keepAlive",
+      cwd: "/srv",
+      env: callerEnv,
+      platform: POSIX,
+    });
+    expect(res.error).toBeUndefined();
+    const [command, args, options] = lastSpawn();
+    expect(command).toBe("node");
+    expect(args).toEqual(["server.js"]);
+    expect(options["detached"]).toBe(true);
+    expect(options["stdio"]).toEqual(["ignore", "ignore", "ignore"]);
+    expect(options["cwd"]).toBe("/srv");
+    expect(options["env"]).toBe(callerEnv);
+    /* unref 与 detached 是一对：只 detached 不 unref，父进程会被它吊住不退。 */
+    expect(spawned.at(-1)?.unref).toHaveBeenCalledTimes(1);
   });
 
   it("给了成对的重定向文件 → fd 交给 stdio，**父侧副本用完即关**（两个都关）", () => {
-    {
-      spawnManaged({
-        command: "node",
-        args: [],
-        mode: "keepAlive",
-        redirectStdoutFile: "/log/out.txt",
-        redirectStderrFile: "/log/err.txt",
-        platform: POSIX,
-      });
-      expect(openSyncMock.mock.calls).toEqual([
-        ["/log/out.txt", "w"],
-        ["/log/err.txt", "w"],
-      ]);
-      const [, , options] = lastSpawn();
-      expect(options["stdio"]).toEqual(["ignore", 42, 42]);
-      /* 泄漏的 fd 在 Windows 上等于把日志文件锁住（轮转删不掉），
-       * 在两端都是白占一个描述符 —— 子进程已经拿到它了，父侧没有理由留。 */
-      expect(closeSyncMock.mock.calls.map((call) => call[0])).toEqual([42, 42]);
-    }
+    spawnManaged({
+      command: "node",
+      args: [],
+      mode: "keepAlive",
+      redirectStdoutFile: "/log/out.txt",
+      redirectStderrFile: "/log/err.txt",
+      platform: POSIX,
+    });
+    expect(openSyncMock.mock.calls).toEqual([
+      ["/log/out.txt", "w"],
+      ["/log/err.txt", "w"],
+    ]);
+    const [, , options] = lastSpawn();
+    expect(options["stdio"]).toEqual(["ignore", 42, 42]);
+    /* 泄漏的 fd 在 Windows 上等于把日志文件锁住（轮转删不掉），
+     * 在两端都是白占一个描述符 —— 子进程已经拿到它了，父侧没有理由留。 */
+    expect(closeSyncMock.mock.calls.map((call) => call[0])).toEqual([42, 42]);
   });
 
   it("只给一个文件时**一个都不开**：半套重定向会把 undefined 塞进 stdio", () => {

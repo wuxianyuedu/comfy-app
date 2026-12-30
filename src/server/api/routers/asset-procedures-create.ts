@@ -31,7 +31,7 @@ async function downloadRemoteImage(
     scenario: "remote-media",
     timeoutMs: 20_000,
   }).catch(() => null);
-  if (res === null || !res.ok) {
+  if (!res?.ok) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "远端图片读取失败" });
   }
   const contentType = res.headers.get("content-type") ?? "";

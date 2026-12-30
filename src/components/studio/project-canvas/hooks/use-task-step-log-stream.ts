@@ -48,7 +48,7 @@ const STEP_LOG_LEVELS: ReadonlyArray<StepLogEntry["level"]> = [
 const FAILURE_STATUSES: ReadonlySet<string> = new Set(["FAILED", "ERROR", "CANCELLED"]);
 
 function isStepLogLevel(v: unknown): v is StepLogEntry["level"] {
-  return STEP_LOG_LEVELS.some((level) => level === v);
+  return (STEP_LOG_LEVELS as ReadonlyArray<unknown>).includes(v);
 }
 
 /** `JSON.parse` 产出 `unknown`：是普通对象才按帧字段继续收窄。 */

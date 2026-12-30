@@ -151,7 +151,7 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(pkg.scripts["deps:unused"]).toBe(
       "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code",
     );
-    expect(pkg.devDependencies["knip"]).toBe("6.49.0");
+    expect(pkg.devDependencies["knip"]).toBe("6.59.0");
     expect(pkg.devDependencies["knip"]).not.toMatch(/^\^/);
     expect(pkg.devDependencies["knip"]).not.toBe("latest");
     // knip 是工具，不是运行时依赖

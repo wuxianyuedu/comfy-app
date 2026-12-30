@@ -22,7 +22,7 @@ const LAUNCHER_LOG_FILE = LAUNCHER_SHELL_LOG;
 const SENTINEL_FILE = DEV_LAUNCHER_CURRENT_SENTINEL;
 
 function isRuntimeLogSource(v: unknown): v is RuntimeLogSource {
-  return typeof v === "string" && RUNTIME_LOG_SOURCES.some((source) => source === v);
+  return typeof v === "string" && (RUNTIME_LOG_SOURCES as ReadonlyArray<unknown>).includes(v);
 }
 
 /* 壳侧启动链路的两份日志（壳自持 log/current/shell/shell.log + 壳侧编排链路

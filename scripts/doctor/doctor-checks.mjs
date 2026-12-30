@@ -392,8 +392,8 @@ export function checkMcpServers(root, env) {
   const names = Object.keys(servers);
   /** @type {Array<{name: string, command: string, why: string, next: string}>} */
   const absent = [];
-  for (const name of names) {
-    const command = servers[name]?.command ?? "";
+  for (const [name, server] of Object.entries(servers)) {
+    const command = server.command ?? "";
     if (command === "") {
       absent.push({ name, command, why: "没写 command", next: "" });
       continue;

@@ -47,7 +47,7 @@ function isKnownView(
   value: unknown,
   knownViews: ReadonlyArray<WorkspaceView>,
 ): value is WorkspaceView {
-  return typeof value === "string" && knownViews.some((known) => known === value);
+  return typeof value === "string" && (knownViews as ReadonlyArray<unknown>).includes(value);
 }
 
 /** 页签身份的唯一编码处 —— 别在调用点各拼一遍分隔符。 */
