@@ -137,12 +137,13 @@ const ALLOWED_SCRIPTS = new Set([
   // 「收尾定性」这一族（ISSUE #1692 / 规范 §4.5.3）：四种成因的判决表与文案、
   // 以及运行期退出的写点判据。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/downstream-exit.mjs",
-  // 基础设施层拆分带出来的五份内部分件（ISSUE #1811 第四刀，PR #1823）：
-  // dev-launcher.mjs 顶层静态 import 它们，缺一份就是加载期 ERR_MODULE_NOT_FOUND
-  // ——「双击没反应」而本地开发一切照旧。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 基础设施层拆分带出来的五份内部分件（第四刀）：dev-launcher.mjs
+  // 顶层静态 import 它们，缺一份就是加载期 ERR_MODULE_NOT_FOUND ——「双击没反应」而本地
+  // 开发一切照旧。与 RUNTIME_SCRIPTS 同源，缺一份即红；shell-inputs.mjs 是壳时效的指纹件。
   "launcher-core/downstream.mjs",
   "launcher-core/preflight.mjs",
   "launcher-core/storage-preflight.mjs",
+  "launcher-core/shell-inputs.mjs",
   "launcher-core/storage-root.mjs",
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
@@ -301,9 +302,7 @@ const REQUIRED_HOST_FILES = [
   "scripts/executor-host.runtime.mjs", // 预编译运行时图（缺它 = 退回 tsx 分支 → boot FAILED）
   "scripts/executor-host.build.json", // 构建清单：inputs/externals，供门禁复算
 ];
-/**
- * 桌包载荷必备件；缺件只在用户双击时表现为起不来（判据同 REQUIRED_HOST_FILES）。
- */
+/** 桌包载荷必备件；缺件只在用户双击时表现为起不来（判据同 REQUIRED_HOST_FILES）。 */
 const REQUIRED_PAYLOAD_FILES = [
   // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
   "scripts/renderer/blender/driver.py",

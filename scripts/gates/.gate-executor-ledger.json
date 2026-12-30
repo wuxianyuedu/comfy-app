@@ -2281,6 +2281,14 @@
       "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
       "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
     },
+    "shell-inputs.mjs": {
+      "what": "壳输入内容指纹（五类壳输入逐文件 sha256 再组合）与壳旁戳记的读写（`shellStaleWarning` 与构建收尾步共用的唯一实现）",
+      "why": "模块件：被 `scripts/launcher-core/preflight.mjs` 与 `scripts/build/shell-input-stamp.mjs` 静态 import，自身没有命令行入口、不判退出码；它是判据的输入层（指纹算法与戳记形态），不是判据。"
+    },
+    "shell-input-stamp.mjs": {
+      "what": "编壳成功后的收尾步：把当前壳输入内容指纹写到壳 exe 旁（`.comfy-shell-inputs.json`）",
+      "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
+    },
     "verify-changed.mjs": {
       "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
       "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
