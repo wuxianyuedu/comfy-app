@@ -72,7 +72,7 @@
     "fetch:daily-shell": "node scripts/devtools/fetch-daily-shell.mjs",
     "screenshot": "node scripts/devtools/screenshot.mjs",
     "status:checkout": "node scripts/devtools/checkout-status.mjs",
-    "work:status": "node scripts/devtools/checkout-status.mjs",
+    "work:status": "node scripts/work-status/work-status.mjs",
     "inspect:runtime": "node scripts/devtools/inspect-runtime.mjs",
     "perf:trace": "node scripts/devtools/perf-trace.mjs",
     "perf:report": "node scripts/devtools/perf-report.mjs",

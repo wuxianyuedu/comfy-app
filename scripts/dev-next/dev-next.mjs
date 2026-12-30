@@ -10,6 +10,14 @@
  * （`docs/product/team-architecture-roadmap.md` §3）、可开工工单（CNB open issues）。
  * 本入口把四类来源**在运行时转调各自的既有出处**、归并成一张屏，让人一眼看清候选。
  *
+ * ## 唯一可执行待办源是 CNB Issue
+ *
+ * 「可执行」这一档只有一处：**平台的 open Issue**（有号、有优先级、能领取、能关单、能被
+ * `pnpm work:status` / `pnpm ship --claims` 读到）。仓内那三处（需求目录的状态列、缺口台账、
+ * 路线阶段）是**背景口径**：它们说的是「这件事的验收标准与来龙去脉」，**不是勾选台账** ——
+ * 拿它们当待办清单，就会出现「台账上还挂着未勾、平台上的承接单早已关了」这类双份真值
+ * （本入口的屏上因此把工单排在最前，另外三组明写「背景口径」）。
+ *
  * ## 它是读数，不是判据，也不复制清单
  *
  * 本仓地基纪律是「唯一出处、不复制清单」（`feature-catalog.md` §3 明写「生产级缺口以
@@ -411,11 +419,12 @@ export function renderHuman(reading, opts) {
   const s = reading.sources;
   const lines = [
     `${TAG} 「接下来开发什么」的只读聚合（转调各出处原值，不复制清单、不判先做哪条——取舍归人）`,
+    `${TAG} 唯一可执行待办源 = CNB Issue（能领取 / 能关单 / 有优先级）；下面其余三组是背景口径，不是勾选台账。`,
   ];
-  lines.push(...renderSection(`需求侧未做（${CATALOG_REL} §2）`, s.catalog, opts));
-  lines.push(...renderSection(`生产级缺口（${GAPS_REL} 未勾）`, s.gaps, opts));
-  lines.push(...renderSection(`路线阶段（${ROADMAP_REL} §3）`, s.roadmap, opts));
-  lines.push(...renderSection("开放工单（CNB issues）", s.issues, opts));
+  lines.push(...renderSection("可执行待办（CNB Issue · 唯一可执行待办源）", s.issues, opts));
+  lines.push(...renderSection(`背景口径 · 需求侧状态（${CATALOG_REL} §2）`, s.catalog, opts));
+  lines.push(...renderSection(`背景口径 · 生产级缺口（${GAPS_REL} 未勾）`, s.gaps, opts));
+  lines.push(...renderSection(`背景口径 · 路线阶段（${ROADMAP_REL} §3）`, s.roadmap, opts));
   const c = reading.counts;
   lines.push(
     `${TAG} 计数：需求 ${c.catalog} · 缺口 ${c.gaps} · 阶段 ${c.roadmap} · 工单 ${c.issues}`,
@@ -448,7 +457,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
   if (argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(
       "用法：\n" +
-        "  pnpm dev:next               人读的一屏（需求 / 缺口 / 路线 / 工单）\n" +
+        "  pnpm dev:next               人读的一屏（工单在前；需求 / 缺口 / 路线是背景口径）\n" +
         "  pnpm --silent dev:next --json  机器读（code / sources / counts）\n" +
         "  pnpm dev:next --no-issues   不联网、只读仓内三处（离线时用）\n" +
         "  pnpm dev:next --limit N     每源最多列 N 条（默认 40，0 = 不限）\n" +
