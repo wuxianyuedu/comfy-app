@@ -357,16 +357,37 @@ describe("悬停才显示错误与操作（#5415 / #5607）", () => {
     expect(screen.getByRole("button", { name: /详情：查看这一条的任务/ })).toBeInTheDocument();
   });
 
-  it("开关开启后动作收进覆盖面板，失败首行仍默认可见（#5937）", () => {
+  it("开关开启后错误条与动作排都收进覆盖面板，卡片正文只留状态与内容", () => {
     renderCard({ task: failedTask, hoverReveal: true });
-    const panel = document.querySelector('[data-hover-panel="true"]');
+    const root = document.querySelector<HTMLElement>('[data-hover-reveal="true"]');
+    const panel = document.querySelector<HTMLElement>('[data-hover-panel="true"]');
     expect(panel).not.toBeNull();
-    // 失败首行默认可见，不藏在 hover 面板里。
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(panel?.querySelector('[role="alert"]')).toBeNull();
+    // 错误条不再留在卡片正文流里，而是跟着动作排一起收进悬停面板。
+    expect(root?.querySelector(':scope > [role="alert"]')).toBeNull();
+    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
     // 动作仍在面板 DOM 中（hover/focus/点按后可见）。
     expect(panel?.querySelector('[aria-label="更多操作"]')).not.toBeNull();
-    expect(screen.getByRole("button", { name: "显示操作按钮" })).toBeInTheDocument();
+    // 常驻的「显示操作」按钮也一起收起，不再额外撑高卡片。
+    expect(screen.queryByRole("button", { name: "显示操作按钮" })).toBeNull();
+  });
+
+  it("触屏 / 无 hover 时点卡片固定展开，再点收起；点交互元素不切换", async () => {
+    renderCard({ task: failedTask, hoverReveal: true });
+    const root = document.querySelector<HTMLElement>('[data-hover-reveal="true"]');
+    expect(root).not.toBeNull();
+    if (!root) {
+      throw new Error("缺少悬停档卡片根节点");
+    }
+    expect(root.dataset.hoverPinned).toBeUndefined();
+    await userEvent.click(root);
+    expect(root.dataset.hoverPinned).toBe("true");
+    await userEvent.click(root);
+    expect(root.dataset.hoverPinned).toBeUndefined();
+    await userEvent.click(screen.getByRole("checkbox", { name: "选择任务 测试工作流" }));
+    expect(root.dataset.hoverPinned).toBeUndefined();
+    root.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(root.dataset.hoverPinned).toBe("true");
   });
 });
 
@@ -535,6 +556,9 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
     expect(panel?.className).toContain("opacity-0");
     expect(panel?.className).toContain("group-hover:opacity-100");
     expect(screen.getByRole("button", { name: /详情：查看这一条的任务/ })).toBeTruthy();
+    // 错误条与动作排同处一张绝对定位面板，卡片正文高度不再被二者撑开。
+    expect(panel?.querySelector('[aria-label="详情：查看这一条的任务"]')).not.toBeNull();
+    expect(root?.querySelector(":scope > div:last-child")).toBe(panel);
   });
 
   it("悬停档展开面板与卡片拼成完整圆角矩形，且背景/边框连续（用户反馈：层级遮挡 + 圆角割裂）", () => {
