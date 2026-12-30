@@ -74,7 +74,9 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 import { formatTimingSummary, recordTimingLedger } from "./premerge-timing.mjs";
 import { startProgressSync } from "./progress-heartbeat.mjs";
 import { performance } from "node:perf_hooks";
-import { parseArgs } from "./premerge-check-parts.mjs";
+import { openPremergeContext, parseArgs, lastSummary } from "./premerge-check-parts.mjs";
+
+export { lastSummary };
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -343,9 +345,9 @@ export function combineCodes(codes) {
 
 /**
  * @param {string[]} argv
- * @returns {number} 退出码
+ * @returns {Promise<number>} 退出码
  */
-function main(argv) {
+async function main(argv) {
   const { json, only, skip, light: lightRecompute, full, unknown } = parseArgs(argv);
 
   /* 认不出的旗标 ⇒ 退 2 并**点名**（#2764）。与 `quality-gate.mjs` 的「未知门禁」
@@ -389,6 +391,7 @@ function main(argv) {
     return 2;
   }
 
+  const ctx = await openPremergeContext(ROOT);
   /** @type {Array<{key: string, label: string, code: number, output: string}>} */
   const results = [];
   /* `base` 段**实际跑过**的脚本（见 `scriptsInCommands` 那段：按筛过的批算）。
@@ -586,15 +589,18 @@ function main(argv) {
 
   progress.done();
 
+  const proc = ctx.getProc();
   const timingOk = recordTimingLedger({
     at: new Date().toISOString(),
     ref: ledgerRef,
     totalMs: performance.now() - runT0,
     trigger: process.env["COMFY_PREMERGE_TRIGGER"] === "pre-push" ? "pre-push" : "manual",
     entries: gateTimings,
+    ...(proc ? { proc } : {}),
   });
   if (timingOk) {
     process.stderr.write(formatTimingSummary(gateTimings));
+    ctx.reportProc(proc);
   } else {
     process.stderr.write(
       "[premerge-timing] 台账没落盘（无读数或写失败）—— 只影响记账，不影响结论\n",
@@ -687,41 +693,7 @@ function captureStdout(fn) {
   return { output: buffer, value };
 }
 
-/**
- * 从 `base-check` 的报告里读回那个结论词。
- *
- * 它只在最后一行写 `[base-check] 结论：<verdict>`（`reportMany` 的既有输出契约），
- * 所以按**那一行的前缀**取，不做全文匹配 —— 全文匹配会把正文里提到的词（例如
- * 「不许把 127 读成 baseline-red」这类说明）一起命中，读出一个假的结论。
- *
- * @param {string} output
- * @returns {"current-green" | "inconclusive" | "baseline-red" | "yours" | null}
- */
-export function lastSummary(output) {
-  const line = output
-    .split("\n")
-    .reverse()
-    .find((l) => l.trimStart().startsWith("[base-check] 结论："));
-  if (!line) {
-    return null;
-  }
-  const word = line.slice(line.indexOf("结论：") + "结论：".length).trim();
-  if (word.startsWith("current-green")) {
-    return "current-green";
-  }
-  if (word.startsWith("inconclusive")) {
-    return "inconclusive";
-  }
-  if (word.startsWith("baseline-red")) {
-    return "baseline-red";
-  }
-  if (word.startsWith("yours")) {
-    return "yours";
-  }
-  return null;
-}
-
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main(process.argv.slice(2)));
+  main(process.argv.slice(2)).then((code) => process.exit(code));
 }

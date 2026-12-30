@@ -13,7 +13,7 @@ const { readStagedPaths } = require("./gate-scan-read.cjs");
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条 —— #5548 的现场就是「本地这棵树绿、平台合并态红」）。解析只有一份实现。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
-const { resolveRepoRoot } = require("../lib/git-dir.mjs");
+const { absentFromTrackedTree, isGitCheckout } = require("../lib/tracked-tree.cjs");
 const {
   judge,
   narrowToStaged,
@@ -280,60 +280,12 @@ function update(found, ledger, baseline = null) {
 
 /**
  * 台账条目的源文件不在这一棵树上时不算陈旧（合并态快照 / 稀疏检出）：
- * 以 git 索引认不认该路径 + 磁盘是否仍在为准；夹具无 git 时回落老口径。
+ * 优先读共享快照，回落既有 git 索引查询；夹具无 git 时回落老口径。
  * @param {string} rel
  * @returns {boolean}
  */
-/** 这棵树是否自带版控身份（与 git-dir.mjs 同一实现，结果缓存一次）。 */
-/** @type {boolean | null} */
-let gitCheckoutCache = null;
-/** @param {string} root @returns {boolean} */
-function isGitCheckout(root) {
-  if (gitCheckoutCache === null) {
-    gitCheckoutCache = resolveRepoRoot(root) !== null;
-  }
-  return gitCheckoutCache;
-}
-
-/** @param {string} rel */
 function absentInTree(rel) {
-  /* 夹具 / 非 git 目录没有「另一棵树」，回落老口径（照判陈旧）。 */
-  if (!isGitCheckout(ROOT)) {
-    return false;
-  }
-  /* 先看这一轮的对象树上**认不认**这份路径（索引里有没有它）。 */
-  const tracked = spawnSync(
-    "git",
-    ["-c", "core.quotePath=false", "ls-files", "--error-unmatch", "--", rel],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。 */
-  if (tracked.error || (tracked.status !== 0 && tracked.status !== 1)) {
-    return false;
-  }
-  if (tracked.status !== 0) {
-    /* 索引里也没有它 ⇒ 这份路径在这棵树上压根不存在。 */
-    return true;
-  }
-  /* 索引里有它但磁盘没有 = 真删了（陈旧），不是缺席；用 --cached 区分并集语义。 */
-  const cached = spawnSync(
-    "git",
-    ["-c", "core.quotePath=false", "ls-files", "--cached", "--error-unmatch", "--", rel],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  if (cached.status !== 0) {
-    return true;
-  }
-  /* 在索引里：路径存在于这棵树，不算缺席；磁盘有无都不改变这一点。 */
-  return false;
+  return absentFromTrackedTree(ROOT, rel);
 }
 
 /** 打印与退码。 */

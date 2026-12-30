@@ -87,6 +87,7 @@ export function recordTimingLedger(run, opts = {}) {
             e.ms >= 0,
         )
         .map((/** @type {any} */ e) => ({ label: String(e.label), ms: Math.round(e.ms) })),
+      ...(run.proc && typeof run.proc === "object" ? { proc: run.proc } : {}),
     })}\n`;
     fs.mkdirSync(dir, { recursive: true });
     fs.appendFileSync(path.join(dir, LEDGER_NAME), line, "utf8");
@@ -129,6 +130,36 @@ export function formatTimingSummary(entries) {
       `  ……其余 ${rest.length - SUMMARY_TOP} 条合计 ${(
         rest.slice(SUMMARY_TOP).reduce((a, e) => a + e.ms, 0) / 1000
       ).toFixed(1)}s（完整表看 .tmp/timing 里的 ${LEDGER_NAME}）`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * @param {unknown} proc
+ * @returns {string}
+ */
+export function formatProcSummary(proc) {
+  if (!proc || typeof proc !== "object") {
+    return "";
+  }
+  const p = /** @type {Record<string, unknown>} */ (proc);
+  if (!(Number(p["records"]) > 0)) {
+    return "";
+  }
+  const lines = [
+    `[premerge-timing] 子进程与复用读数：记录 ${Number(p["records"]) || 0} 个进程 · ` +
+      `子进程 ${Number(p["spawns"]) || 0} 个（git ${Number(p["gitSpawns"]) || 0}）· ` +
+      `快照复用 ${Number(p["reused"]) || 0} 次`,
+  ];
+  const rawScripts = Array.isArray(p["scripts"]) ? p["scripts"] : [];
+  for (const raw of rawScripts.slice(0, 8)) {
+    if (!raw || typeof raw !== "object") {
+      continue;
+    }
+    const s = /** @type {Record<string, unknown>} */ (raw);
+    lines.push(
+      `  ${((Number(s["ms"]) || 0) / 1000).toFixed(1)}s  ${String(s["script"] ?? "")}  子进程 ${Number(s["spawns"]) || 0}  复用 ${Number(s["reused"]) || 0}`,
     );
   }
   return `${lines.join("\n")}\n`;

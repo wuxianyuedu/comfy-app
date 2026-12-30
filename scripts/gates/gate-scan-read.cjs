@@ -42,6 +42,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const procStats = require("../lib/proc/stats.cjs");
+const repoContext = require("../lib/repo-context.cjs");
+
 /** 默认不进去的目录：依赖与产物。要更多豁免由调用方传 `skipDirs`。 */
 const DEFAULT_SKIP_DIRS = new Set(["node_modules"]);
 
@@ -272,11 +275,17 @@ function readStagedPaths(root = process.cwd()) {
  * @returns {string[]|null}
  */
 function gitNameOnly(root, args) {
+  const startedAt = Date.now();
   const res = spawnSync("git", ["-c", "core.quotePath=false", ...args, "--name-only"], {
     cwd: root,
     encoding: "utf8",
     timeout: 30_000,
     maxBuffer: 64 * 1024 * 1024,
+  });
+  procStats.noteSpawn("git", args, {
+    ms: Date.now() - startedAt,
+    status: res.status ?? null,
+    timedOut: /** @type {{ code?: string }} */ (res.error ?? {}).code === "ETIMEDOUT",
   });
   if (res.status !== 0) {
     return null;
@@ -304,14 +313,23 @@ function gitNameOnly(root, args) {
  * @returns {{files: string[], rawCount: number, mergeNarrowed: boolean}|null}
  */
 function readCommitFace(root = process.cwd()) {
+  const shared = repoContext.getCommitFace(root);
+  if (shared) {
+    return shared;
+  }
   const raw = gitNameOnly(root, ["diff", "--cached"]);
   if (raw === null) {
     return null;
   }
+  const startedAt = Date.now();
   const mergeHead = spawnSync("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
     cwd: root,
     encoding: "utf8",
     timeout: 15_000,
+  });
+  procStats.noteSpawn("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
+    ms: Date.now() - startedAt,
+    status: mergeHead.status ?? null,
   });
   if (mergeHead.status !== 0) {
     return { files: raw, rawCount: raw.length, mergeNarrowed: false };
@@ -338,13 +356,27 @@ function readCommitFace(root = process.cwd()) {
  * @returns {Map<string, Set<number>>|null}
  */
 function stagedAddedLinesByFile(root = process.cwd()) {
-  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
-  });
-  const mergeArgs =
-    mergeHead.status === 0 && mergeHead.stdout.trim() !== "" ? [mergeHead.stdout.trim()] : [];
+  const sharedMergeHead = repoContext.getMergeHead(root);
+  let mergeHeadValue;
+  if (typeof sharedMergeHead === "string") {
+    mergeHeadValue = sharedMergeHead;
+  } else if (sharedMergeHead === null) {
+    mergeHeadValue = "";
+  } else {
+    const startedAt = Date.now();
+    const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    procStats.noteSpawn("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+      ms: Date.now() - startedAt,
+      status: mergeHead.status ?? null,
+    });
+    mergeHeadValue = mergeHead.status === 0 ? String(mergeHead.stdout || "").trim() : "";
+  }
+  const mergeArgs = mergeHeadValue === "" ? [] : [mergeHeadValue];
+  const startedAt = Date.now();
   const res = spawnSync(
     "git",
     [
@@ -359,6 +391,11 @@ function stagedAddedLinesByFile(root = process.cwd()) {
     ],
     { cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024 },
   );
+  procStats.noteSpawn("git", ["diff", "--cached", ...mergeArgs, "-U0"], {
+    ms: Date.now() - startedAt,
+    status: res.status ?? null,
+    timedOut: /** @type {{ code?: string }} */ (res.error ?? {}).code === "ETIMEDOUT",
+  });
   if (res.status !== 0) {
     return null;
   }
