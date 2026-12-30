@@ -30,7 +30,9 @@ export function useHistoryRefresh(args: {
 
   /* 窗口聚焦 / 从后台回来时补拉最新一页（1 个请求），保留已翻页内容。 */
   const refreshOnFocus = useCallback(() => {
-    if (!isTabActive) return;
+    if (!isTabActive) {
+      return;
+    }
     refresh();
   }, [isTabActive, refresh]);
   useEffect(() => {

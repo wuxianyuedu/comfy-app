@@ -158,9 +158,7 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
     const arg: unknown = invalidateQueries.mock.calls[1]?.[0];
     expect(isRecord(arg)).toBe(true);
-    if (isRecord(arg)) {
-      expect(arg["refetchType"]).toBe("active");
-    }
+    expect(isRecord(arg) ? arg["refetchType"] : undefined).toBe("active");
     expect(resetQueries).not.toHaveBeenCalled();
   });
 });

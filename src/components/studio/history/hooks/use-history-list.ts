@@ -4,7 +4,7 @@
 // 承载查询、筛选/排序/分页、详情弹层开关、取消/删除/重试三个动作。
 // HistoryList 视图只消费本 hook 返回的 controller，不再自己发请求。
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { ActionReport } from "~/lib/async/async-action";
@@ -74,9 +74,11 @@ export function useHistoryList(args: {
     tasks: query.tasks,
     trpc,
   });
-  deselectRef.current = (id: string) => {
-    selection.deselect([id]);
-  };
+  useEffect(() => {
+    deselectRef.current = (id: string) => {
+      selection.deselect([id]);
+    };
+  }, [selection]);
 
   return {
     tasks: query.tasks,
