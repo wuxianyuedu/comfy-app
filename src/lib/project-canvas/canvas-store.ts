@@ -2,6 +2,8 @@
  * 用一套「项目索引」取代旧的单草稿 localStorage 键，
  * 让用户可以保留多个命名画布并安全切换。
  */
+import { createId } from "@paralleldrive/cuid2";
+
 import {
   clearSyncFailure,
   logSyncIssue,
@@ -45,7 +47,7 @@ export * from "./canvas-store-server";
 
 export function createProject(name?: string): CanvasProject {
   const p: CanvasProject = {
-    id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: `proj_${createId()}`,
     name: findNextAvailableName(name?.trim() ?? EMPTY_DRAFT_NAME),
     updatedAt: Date.now(),
     nodes: [],
