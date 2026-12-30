@@ -63,9 +63,10 @@ export const HistoryListOverlays = ({
       {/* 删除确认走非阻塞弹窗：原生 confirm() 在内嵌浏览器里
           未被处置会以 0 CPU 卡死同源渲染进程（连 splash.html 都冻结）。 */}
       <ConfirmDialog
-        confirmLabel="删除"
+        confirmLabel="删除记录与产物"
         danger
-        description="将删除该任务记录，并删除这条任务对应的产物目录（已生成文件会从磁盘移除）。"
+        description="将永久删除该任务记录，并删除这条任务对应的产物目录（已生成文件会从磁盘移除，不可恢复）。"
+        initialFocus="cancel"
         onClose={c.cancelRemove}
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
@@ -75,11 +76,12 @@ export const HistoryListOverlays = ({
       <ConfirmDialog
         confirmLabel="删除记录与产物"
         danger
-        description="将删除选中任务的记录，并删除对应产物目录（已生成文件会从磁盘移除）；失败的记录会保持选中，可重试。"
+        description="将永久删除选中任务的记录，并删除对应产物目录（已生成文件会从磁盘移除，不可恢复）；失败的记录会保持选中，可重试。"
+        initialFocus="cancel"
         onClose={c.batch.cancelDelete}
         onConfirm={c.batch.confirmDelete}
         open={c.batch.pendingDelete}
-        title={`删除 ${c.selection.count} 条任务记录`}
+        title={`删除 ${c.selection.count} 条任务记录与产物`}
       />
     </>
   );

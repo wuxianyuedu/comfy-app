@@ -273,7 +273,7 @@ export function useHistorySelection(args: SelectionArgs): {
         });
       }
       setBatchBusy(false);
-      setBatchReport({ action: "删除记录", failed, ok: okIds.length });
+      setBatchReport({ action: "删除记录与产物", failed, ok: okIds.length });
       sel.setSelectedIds(new Set(failed.map((failure) => failure.id)));
     },
     [deleteTask, detailId, listInput, queryClient, sel, setDetailId, tasks, trpc],

@@ -99,7 +99,7 @@ export function useHistoryListTaskActions(args: {
           queryKey: trpc.task.list.infiniteQueryKey(listInput),
         });
       },
-      { report, failureText: "删除失败", successText: "已删除任务" },
+      { report, failureText: "删除失败", successText: "已删除任务记录与产物" },
     );
   }, [
     deleteTask,
@@ -131,7 +131,6 @@ export function useHistoryListTaskActions(args: {
               buildModelTestRetryPayload({
                 detail: taskDetail,
                 mode: taskDetail.type,
-                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 contracts: contracts.contracts ?? null,
               }),
             );
