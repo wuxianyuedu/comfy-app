@@ -250,7 +250,7 @@ export function registryProblems(hookSteps, localTier) {
 
   /* 本地档两向核：成员与位置。位置那一件是语义 —— D0 在其余档之前串行跑完，
    * 「边界取错」的失效形态正是原测试点名的「本地档恰好少一条」那种静默漂移。 */
-  const tier = localTier instanceof Set ? localTier : new Set(localTier ?? []);
+  const tier = localTier instanceof Set ? localTier : new Set(localTier);
   for (const label of DECLARED_D0_STEPS) {
     if (!tier.has(label)) {
       problems.push(

@@ -58,7 +58,7 @@ export function isReferenceRecipe(value: unknown): value is ReferenceRecipe {
     }
     return (
       typeof slot["role"] === "string" &&
-      ROLES.some((role) => role === slot["role"]) &&
+      (ROLES as ReadonlyArray<unknown>).includes(slot["role"]) &&
       typeof slot["label"] === "string" &&
       typeof slot["localPath"] === "string"
     );

@@ -62,3 +62,17 @@ pnpm exec vitest run tests/gate-roi.test.ts
 ```
 
 它是读数器不是闸，登记在 `scripts/gates/.gate-executor-ledger.json` 的 `notGates`；退出码 `0` 打印读数、`2` 取不到门禁清单（无结论）。新增常驻门禁前先问能否写成行为用例、写清退出条件并同批登记注册表/阈值台账/执行者台账；过期门禁按各自退役口径删钩子行 + 撤注册 + 撤台账三处同批。
+
+## 双 TypeScript 编译器诊断差集（按需）
+
+仓库并存两套编译器：主面 `@typescript/native`（`typescript@7.0.2`，`.bin/tsc`）与 `typescript` 别名（`@typescript/typescript6@6.0.2`，`.bin/tsc6`，供 oxlint 的 typescript 规则）。`node scripts/gates/dual-ts-parity.mjs` 用同一份 `tsconfig.json` 各跑一遍，比对 `(文件, 行, TS 码)` 的对称差集；首次对比发现另一套独有 12 处（11 处 `{}` 缺索引签名 + 1 处 JSDoc 裸露 `@/`），已按主面 TS7 口径修正清零。
+
+```bash
+node scripts/gates/dual-ts-parity.mjs                       # 默认 tsconfig.json
+node scripts/gates/dual-ts-parity.mjs --config tsconfig.scripts.json
+node scripts/gates/dual-ts-parity.mjs --json
+```
+
+退码：`0` 两套结论等价（差集为空）；`1` 差集非空（逐条点名仅主面/仅另一套）；`2` 没跑起来（不算绿）。它是按需读数、不进钩子：两套全量约 90s，只在改依赖版本、改 tsconfig 严格度项或动 `@ts-expect-error` 位置后复核；登记在 `.gate-executor-ledger.json` 的 `onDemand` 与 `.on-demand-duties.json` 的 `dual-ts-parity`（`fact.kind = on-demand-ledger`），入口 `pnpm check:dual-ts-parity`。
+
+边界：不判断「代码有没有类型错误」（那是主面 `tsc --noEmit` 的职责），只判两套诊断差集；不比措辞，只按位置 + TS 码；差异定性以主面为准；别名包按 `bin` 唯一键解析，不按包名猜。

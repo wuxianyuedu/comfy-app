@@ -20,39 +20,17 @@ vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../tests/helpers/test-db");
   return { db: createTestDb() };
 });
-import { DrizzleRepository } from "~/lib/core/repository-base";
 import { isRecord } from "~/lib/is-record";
 
 /** `NotFoundError` 从**定义处**导入而不是 `repository-base`：基类只是 import 它
  *  （没有 re-export），`TaskWithCover` 也只经 `repository-task` 可用 —— 见本文件
  *  末尾「零消费导出」那一组断言。 */
-import { NotFoundError } from "~/lib/core/errors";
-import { projectRepository } from "~/lib/core/repository-project";
-import { taskRepository } from "~/lib/core/repository-task";
-import { workflowTemplateRepository } from "~/lib/core/repository-workflow-template";
-import { workflowModelTagRepository } from "~/lib/core/repository-model-tag";
-import { modelRepository } from "~/lib/core/repository-model";
-import { filmRepository, filmShotRepository } from "~/lib/core/repository-film";
-import { skillRepository } from "~/lib/core/repository-skill";
 import {
-  userRepository,
   llmConfigRepository,
   llmProviderRepository,
   remoteModelRepository,
-  saveLlmSettings,
-  parseAdaptersDocJson,
 } from "~/lib/core/repository-user";
-import { decryptLlmKey } from "~/lib/llm/secrets";
-import { db } from "~/lib/db";
-import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { postRepository } from "~/lib/core/repository-post";
-import {
-  armStatementFailure,
-  getTestDb,
-  seedUser,
-  seedRemoteModel,
-  seedWorkflowTemplate,
-} from "../../../tests/helpers/test-db";
+import { getTestDb, seedRemoteModel } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
 /** 把 catch 到的 `unknown` 收窄成「必有 message、cause 可选」的形态：drizzle 把
@@ -338,24 +316,3 @@ describe("LlmProviderRepository（3501 供应商）", () => {
     expect((await remoteModelRepository.findByName("甲"))?.providerId).toBe(existing.id);
   });
 });
-void DrizzleRepository;
-void NotFoundError;
-void projectRepository;
-void taskRepository;
-void workflowTemplateRepository;
-void workflowModelTagRepository;
-void modelRepository;
-void skillRepository;
-void userRepository;
-void saveLlmSettings;
-void parseAdaptersDocJson;
-void decryptLlmKey;
-void db;
-void SETTINGS_DB_WRITE;
-void postRepository;
-void armStatementFailure;
-void seedUser;
-void seedWorkflowTemplate;
-
-void filmRepository;
-void filmShotRepository;

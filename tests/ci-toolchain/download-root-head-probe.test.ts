@@ -54,7 +54,6 @@ describe("下载根探测：HEAD 答不了「取得下来吗」，必须真取�
     } finally {
       child.kill();
     }
-    void kind;
   }
 
   it("206 + 一段 body ⇒ 判通，并把实收字节数报出来", async () => {

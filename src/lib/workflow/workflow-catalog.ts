@@ -81,7 +81,7 @@ export function isTtsWorkflowRow(
   if (TTS_WORKFLOW_PATTERN.test(row.name) || TTS_WORKFLOW_PATTERN.test(row.taskType ?? "")) {
     return true;
   }
-  return workflowModesOf(row).some((code) => code === "T2S");
+  return workflowModesOf(row).includes("T2S");
 }
 
 /** 口型工作流判据：启用 + 视频分类 + 模板声明了 {{audio}} 占位。 */
