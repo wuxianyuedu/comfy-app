@@ -255,7 +255,6 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 带 `--staged`（改了 src/lib 才跑）—— 只跟着改动走的话，「有人把 --staged 抹掉、
   // 让它对每个提交重生成一整轮（数十秒级，现值取法见规范 §13.5.17）」那次改动恰好落到 `.githooks/**` 上、本脚本放弃收窄，
   // 于是这条守卫不在清单里。表现是所有人被拖慢，然后开始 `--no-verify`。
-  "tests/check-docs-api.test.ts",
   // 「页面内广播通道只剩一端」（台账 E9）：`AppEvents` 表里每一条都必须既有派发方
   // 又有订阅方。装机实测到三个死端（两条死监听 + 一条没人听的广播），它们的共同
   // 表现是「界面该刷新的时候没刷新」，而没有任何构建 / 测试会报它 ——
@@ -692,7 +691,6 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 触发面是「某个 `src/lib` 下的模块新 import 了一个根外的文件」—— 那条改动**不在**
   // 本用例的静态 import 图里（它改的是别的模块），只在受影响时才跑等于让它随下一次
   // 新增 import 过去，故进固定清单。
-  "tests/docs-api-input-closure.test.ts",
   // 「钩子注册表总数」判据（ISSUE #2135 的冻结源）：它读的是 `.githooks/pre-commit`
   // 的 run 行文本（`readHookSteps()` 解析 `run "<label>" <cmd>`），import 图一概追不到
   // —— 改 `scripts/` 下的判据脚本或 `.githooks/**` 都不会把它带进增量面。后果正是 #2135

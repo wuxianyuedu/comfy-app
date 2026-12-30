@@ -561,7 +561,6 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   },
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
-  { name: "API 文档生成与自检（cnb 同款判据一字不改）", tier: "daily" },
   { name: "仓库内容的 tracker 引用核对（新增行不留号）", tier: "daily" },
   {
     name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
@@ -2784,38 +2783,6 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it("`API 文档生成与自检` 只在每日档：push 侧不再即时判，GA 每日档排在单元测试之前（ISSUE #2537）", () => {
-    /* 2026-11-05 的口径变更：这一格从 push 撤到每日档 —— **PR 侧不再即时判**，
-     * 最晚次日 01:37 暴露，暴露窗口 ≤24h。判三件事：
-     *   ① push 清单里没有旧名（有人改回去要红）；
-     *   ② GA 每日档有这一格，且**在 `单元测试` 之前**（后者必须是最后一个会红的格）；
-     *   ③ GA 那格点的还是同一份判据。
-     * ⚠️「触发面 = typedoc 派生面」的对账**没有因为挪档而削弱**：它在
-     * `tests/ci-incremental-gates.test.ts`（`INPUT_RES` 形态）与
-     * `tests/docs-api-input-closure.test.ts`（面罩得住事实面）里照旧判着。 */
-    const text = readRegisteredConfig();
-    expect(
-      registeredPushGateOrder(text),
-      "「API 文档生成与自检」回到了 push 清单 —— 2026-11-05 起它只在每日档（ISSUE #2537：98% 触发率、40.9s 中位、占 30.6%）",
-    ).not.toContain("API 文档生成与自检");
-
-    const steps = gaDailyJobSteps();
-    const at = steps.findIndex((n) => n.startsWith("API 文档生成与自检"));
-    const lastRed = steps.findIndex((n) => n.startsWith("单元测试"));
-    expect(
-      at,
-      "GA daily.yml 里没有「API 文档生成与自检」—— 降频之后这一格没有执行者了",
-    ).toBeGreaterThanOrEqual(0);
-    expect(lastRed, "GA daily.yml 里没有「单元测试」").toBeGreaterThanOrEqual(0);
-    expect(
-      at,
-      "「API 文档生成与自检」必须排在「单元测试」之前 —— 后者必须是最后一个会红的格",
-    ).toBeLessThan(lastRed);
-    const block = gaStepBlock(DAILY_YML, DAILY_GATE_EXECUTORS["每日 API 文档生成与自检"] ?? "");
-    expect(block, "GA 每日档里解析不出「API 文档生成与自检」这一格").toBeTruthy();
-    expect(block).toContain("scripts/gates/check-docs-api.cjs");
-  });
-
   it("被停用的 stage 在 `COMFYAPP_CI_DISABLED_GATES` 里登记了，且原文以注释形态留着", () => {
     const text = readRegisteredConfig();
     const disabled = registeredDisabledGates(text);
@@ -3785,10 +3752,6 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
           [
             "安装依赖",
             ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-install-deps.mjs"],
-          ],
-          [
-            "API 文档生成与自检",
-            ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-docs-api.cjs"],
           ],
           [
             "工作区出处",

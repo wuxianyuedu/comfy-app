@@ -236,7 +236,7 @@ platformTest("同步入口在 Windows 上是 /PID …", ({ asPlatform }) => {
 
 - 配置：`typedoc.json`
 - 入口：`src/lib`、`src/server`、`src/trpc` 下非测试 TS 文件
-- 输出：`docs/api`（HTML）
+- （API 文档 typedoc 生成链已移除；当前不再生成 `docs/api` 产物）
 - 排除：`*.test.ts`、`node_modules`、`workflows`
 
 ## 已知边界（当前真实状态）

@@ -78,7 +78,6 @@
     "timing:view": "node scripts/gates/precommit-timing.mjs && node scripts/gates/premerge-timing.mjs",
     "build:tracked": "node scripts/build/artifact-run.mjs",
     "build:tracked:dry": "node scripts/build/artifact-run.mjs --dry-run",
-    "docs": "node scripts/docs/generate-api-docs.mjs",
     "typecheck": "node scripts/next-types-clean.mjs && next typegen && tsc --noEmit",
     "check:scripts-types": "node scripts/gates/check-scripts-typecheck.cjs",
     "check:all": "node scripts/gates/quality-gate.mjs",
@@ -154,7 +153,6 @@
     "theme:selection": "node scripts/gates/selection-tone-uses.cjs",
     "theme:selection:report": "node scripts/gates/selection-tone-uses.cjs --report",
     "doc:render": "node scripts/docs/render-doc-placeholders.cjs",
-    "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
     "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code"
@@ -253,7 +251,6 @@
     "storybook": "10.6.4",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
-    "typedoc": "^0.28.20",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.0.5"
   },
