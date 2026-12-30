@@ -346,6 +346,8 @@ export type TestTables = {
 /* 实例本体就是 drizzle（$reset/$tables/$sqlTrace 是 Object.assign 挂上去的附加键，
  * 见 getTestDb 内注释）：类型取与 drizzle 的交集，测试里不再需要强转。 */
 export type TestDb = SqliteRemoteDatabase<typeof schema> & {
+  /** 关闭底层 SQLite 连接并清空当前实例（测试脚手架 teardown 用）。 */
+  $dispose(): void;
   $reset(): void;
   /** 本条用例经过宿主的 SQL 顺序（`$reset()` 清空）。判「读有没有落在事务内」用它。 */
   $sqlTrace: Array<string>;
@@ -618,8 +620,21 @@ export function createTestDb(): TestDb {
     sqlTrace.length = 0;
   };
 
-  // 把 $reset / $tables 挂到 drizzle 实例上，供测试与 vi.mock 共用同一对象
+  // 把 $reset / $dispose / $tables 挂到 drizzle 实例上，供测试与 vi.mock 共用同一对象
+  let disposed = false;
+  const dispose = (): void => {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    if (currentSqlite === sqlite) {
+      currentSqlite = null;
+      currentDb = null;
+    }
+    sqlite.close();
+  };
   const api: TestDb = Object.assign(db, {
+    $dispose: dispose,
     $reset: reset,
     $tables: tables,
     $sqlTrace: sqlTrace,
