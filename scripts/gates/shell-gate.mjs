@@ -82,16 +82,16 @@ import path from "node:path";
 import process from "node:process";
 
 import { defaultShellExe, shellStaleWarning } from "../dev-launcher.mjs";
-import { abortedAdvice, runGateStep } from "../launcher-core/shell.mjs";
+import { getArgValue, isMainModule, positionalsAfterFlag } from "../lib/cli.mjs";
 import { findCargo, findCargoLookup } from "./shell-gate-cargo.mjs";
 import { runRustLint, rustLintSteps } from "./shell-gate-rust-lint.mjs";
-import { resolveGitDir } from "../lib/git-dir.mjs";
+import { repoRoot as resolveRepoRoot, resolveGitDir } from "../lib/git.mjs";
+import { abortedAdvice, runGateStep } from "../lib/proc.mjs";
 import { changedFilesForBaseRef, reconcileSyntheticMergeFace } from "../lib/changed-scope.mjs";
 import { hostTripleFromCargoVersion, sidecarFileName } from "../sidecar-name.mjs";
 import { linesFor } from "./shell-gate-parts.mjs";
 
 export { linesFor };
-
 /* cargo 的**寻址判据**（PATH 优先、安装位兜底、探针取证）整段在 `shell-gate-cargo.mjs`
  * —— R5 的 900 行硬闸不给人留「再挤一挤」的余地，而按职责切的口子在「怎么找 cargo」
  * 与「找到之后判什么」之间（ISSUE #2374 落地时本文件 925 行）。
@@ -113,7 +113,7 @@ export {
 } from "./shell-gate-cargo.mjs";
 
 const HERE = import.meta.dirname;
-const ROOT = path.resolve(HERE, "..", "..");
+const ROOT = resolveRepoRoot(HERE);
 
 /** 会改变壳二进制内容的五类输入（与 `shellStaleWarning` 的 targets 同集合）。 */
 export const SHELL_INPUT_RE =
@@ -705,7 +705,7 @@ function main() {
   if (baseIdx !== -1) {
     /* `--base <ref>`：判决面 = 「相对那条基线改了什么」（平台侧那一档）。 */
     mode = "base";
-    const baseRef = (argv[baseIdx + 1] ?? "").trim();
+    const baseRef = (getArgValue(argv, "--base") ?? "").trim();
     if (!baseRef) {
       console.error(
         "[shell-gate] `--base` 要一条基线（用法：`--base <ref>`）—— 拿不到基线就没有判决面，" +
@@ -749,7 +749,7 @@ function main() {
     // 显式清单（`--staged a b c`）是调试 / 覆写通道，调用方说了算，不过采纳过滤；
     // 只有从暂存区自动推导时，才剔除「原样采纳对方那侧」的壳文件
     // （见 dropAdoptedShellInputs）—— 否则纯前端 PR 只要拉了 master 就被永久拦住。
-    staged = argv.slice(stagedIdx + 1);
+    staged = positionalsAfterFlag(argv, "--staged");
   }
 
   const { touchesShell, needsCargoTest } = decide(staged);
@@ -784,6 +784,6 @@ function main() {
   return result.exitCode;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }
