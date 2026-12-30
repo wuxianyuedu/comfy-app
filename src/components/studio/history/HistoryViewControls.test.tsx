@@ -82,6 +82,7 @@ describe("悬停显示开关（#5415 实验）", () => {
     const { onHoverRevealChange } = renderControls();
     const control = screen.getByRole("switch", { name: "悬停时才显示错误与操作按钮（实验）" });
     expect(control.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(/悬停显示错误与按钮（实验，触屏点卡片）/)).toBeInTheDocument();
     await userEvent.click(control);
     expect(onHoverRevealChange).toHaveBeenCalledWith(true);
   });

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * check-function-complexity.cjs —— 函数复杂度判据：**圈复杂度 / 嵌套深度 / 参数个数**（规范 §19.2 第 2 条）。
+ * check-function-complexity.cjs —— 函数复杂度判据：**圈复杂度**增量档（规范 §19.2 第 2 条）。
  *
- * 对 `src/**`（非测试）里每个**带块体的函数**算三件事：圈复杂度（1 + if/for/while/case/catch/
- * ?:/&&/||/??，嵌套函数各自算）、嵌套深度（控制流语句最大层数，else-if 同层）、参数个数（解构算一个）。
- * 阈值 `MAX_COMPLEXITY` = 15、`MAX_NESTING_DEPTH` = 4、`MAX_PARAMS` = 5（违规判「大于」，等于不红）。
+ * 对 `src/**`（非测试）里每个**带块体的函数**算圈复杂度（1 + if/for/while/case/catch/
+ * ?:/&&/||/??，嵌套函数各自算）。参数个数 / 嵌套深度已交给 oxlint 的
+ * `eslint/max-params` / `max-depth`（全量 lint 面），本脚本只保留 oxlint 未实现的
+ * 圈复杂度，并且只判**改动到的**函数（行区间与本次暂存新增行有交集）。
  *
- * 判决面只判**改动到的**函数（行区间与本次暂存新增行有交集），全量档 / `--report` 只出分布读数恒退 0。
+ * 阈值 `MAX_COMPLEXITY` = 15（违规判「大于」，等于不红）。
  * 用法：`--staged` 钩子档；`--report` 分布读数；裸调用 = 全量读数（聚合档在平台剥掉 `--staged` 后跑它）。
  * 退出码：0 通过 / 读数；1 改动到的函数超过阈值；2 输入面取不到（不构成结论）。
  */
@@ -17,10 +18,6 @@ const ROOT = path.resolve(__dirname, "..", "..");
 
 /** 圈复杂度上限（> 即违规）。 */
 const MAX_COMPLEXITY = 15;
-/** 控制流嵌套深度上限（> 即违规）。 */
-const MAX_NESTING_DEPTH = 4;
-/** 形参个数上限（> 即违规；与 oxlint `eslint/max-params` 的 5 同值）。 */
-const MAX_PARAMS = 5;
 
 /** @returns {typeof import("typescript")} */
 function tsLib() {
@@ -28,10 +25,10 @@ function tsLib() {
 }
 
 /**
- * 算一个函数节点的三项指标。**不进入嵌套函数**（它是另一个函数，各自算）。
+ * 算一个函数节点的圈复杂度。**不进入嵌套函数**（它是另一个函数，各自算）。
  *
- * @param {{ body?: import("typescript").Node | undefined, parameters: { length: number } }} fnNode 带 `body` 的函数式节点
- * @returns {{complexity: number, depth: number, params: number}}
+ * @param {{ body?: import("typescript").Node | undefined }} fnNode 带 `body` 的函数式节点
+ * @returns {{complexity: number}}
  */
 function measureFunction(fnNode) {
   const ts = tsLib();
@@ -41,30 +38,18 @@ function measureFunction(fnNode) {
     ts.SyntaxKind.QuestionQuestionToken,
   ]);
   let complexity = 1;
-  let depth = 0;
-  /** @param {number} d */
-  const bump = (d) => {
-    if (d > depth) {
-      depth = d;
-    }
-  };
   const self = /** @type {unknown} */ (fnNode);
-  /** @param {import("typescript").Node} n @param {number} d */
-  const walk = (n, d) => {
+  /** @param {import("typescript").Node} n */
+  const walk = (n) => {
     if (ts.isFunctionLike(n) && /** @type {unknown} */ (n) !== self) {
       return;
     }
     if (ts.isIfStatement(n)) {
       complexity += 1;
-      bump(d + 1);
-      walk(n.expression, d);
-      walk(n.thenStatement, d + 1);
+      walk(n.expression);
+      walk(n.thenStatement);
       if (n.elseStatement) {
-        if (ts.isIfStatement(n.elseStatement)) {
-          walk(n.elseStatement, d);
-        } else {
-          walk(n.elseStatement, d + 1);
-        }
+        walk(n.elseStatement);
       }
       return;
     }
@@ -76,57 +61,53 @@ function measureFunction(fnNode) {
       ts.isDoStatement(n)
     ) {
       complexity += 1;
-      bump(d + 1);
       ts.forEachChild(n, (c) => {
-        walk(c, d + 1);
+        walk(c);
       });
       return;
     }
     if (ts.isSwitchStatement(n)) {
-      bump(d + 1);
       for (const clause of n.caseBlock.clauses) {
         if (ts.isCaseClause(clause)) {
           complexity += 1;
         }
         ts.forEachChild(clause, (c) => {
-          walk(c, d + 1);
+          walk(c);
         });
       }
-      walk(n.expression, d);
+      walk(n.expression);
       return;
     }
     if (ts.isCatchClause(n)) {
       complexity += 1;
-      bump(d + 1);
       ts.forEachChild(n, (c) => {
-        walk(c, d + 1);
+        walk(c);
       });
       return;
     }
     if (ts.isConditionalExpression(n)) {
       complexity += 1;
       ts.forEachChild(n, (c) => {
-        walk(c, d);
+        walk(c);
       });
       return;
     }
     if (ts.isBinaryExpression(n) && decisionOps.has(n.operatorToken.kind)) {
       complexity += 1;
       ts.forEachChild(n, (c) => {
-        walk(c, d);
+        walk(c);
       });
       return;
     }
     ts.forEachChild(n, (c) => {
-      walk(c, d);
+      walk(c);
     });
   };
-  const params = fnNode.parameters.length;
   if (!fnNode.body) {
-    return { complexity: 1, depth: 0, params };
+    return { complexity: 1 };
   }
-  walk(fnNode.body, 0);
-  return { complexity, depth, params };
+  walk(fnNode.body);
+  return { complexity };
 }
 /**
  * 给函数起一个可读名字（声明 / 赋值给变量 / 属性 / 方法）；取不到给 `(anonymous)`。
@@ -180,14 +161,14 @@ function isFnWithBody(n) {
 }
 
 /**
- * 一份 `SourceFile` 里所有带块体的函数（按出现顺序），各带行区间与三项指标。
+ * 一份 `SourceFile` 里所有带块体的函数（按出现顺序），各带行区间与圈复杂度。
  *
  * @param {import("typescript").SourceFile} sourceFile
- * @returns {Array<{name: string, startLine: number, endLine: number, complexity: number, depth: number, params: number}>}
+ * @returns {Array<{name: string, startLine: number, endLine: number, complexity: number}>}
  */
 function functionsIn(sourceFile) {
   const ts = tsLib();
-  /** @type {Array<{name: string, startLine: number, endLine: number, complexity: number, depth: number, params: number}>} */
+  /** @type {Array<{name: string, startLine: number, endLine: number, complexity: number}>} */
   const out = [];
   /** @param {import("typescript").Node} n */
   const visit = (n) => {
@@ -241,12 +222,6 @@ function violationsFor(rel, sourceFile, addedLines) {
     const bad = [];
     if (f.complexity > MAX_COMPLEXITY) {
       bad.push(`圈复杂度 ${f.complexity} > ${MAX_COMPLEXITY}`);
-    }
-    if (f.depth > MAX_NESTING_DEPTH) {
-      bad.push(`嵌套深度 ${f.depth} > ${MAX_NESTING_DEPTH}`);
-    }
-    if (f.params > MAX_PARAMS) {
-      bad.push(`参数 ${f.params} > ${MAX_PARAMS}`);
     }
     if (bad.length > 0) {
       hits.push({ rel, name: f.name, line: f.startLine, bad });
@@ -304,15 +279,9 @@ function collectSources(parsed) {
 function report(files) {
   /** @type {number[]} */
   const cc = [];
-  /** @type {number[]} */
-  const dp = [];
-  /** @type {number[]} */
-  const pa = [];
   for (const { sourceFile } of files) {
     for (const f of functionsIn(sourceFile)) {
       cc.push(f.complexity);
-      dp.push(f.depth);
-      pa.push(f.params);
     }
   }
   /** @param {string} label @param {number[]} arr @param {number} max @returns {string} */
@@ -327,8 +296,9 @@ function report(files) {
     `[fn-complexity] 全量读数（只读不判红——判决面是改动面）：${cc.length} 个函数 / ${files.length} 份文件`,
   );
   console.log(line("圈复杂度", cc, MAX_COMPLEXITY));
-  console.log(line("嵌套深度", dp, MAX_NESTING_DEPTH));
-  console.log(line("参数个数", pa, MAX_PARAMS));
+  console.log(
+    "[fn-complexity] 说明：参数个数 / 嵌套深度已交给 oxlint 的 eslint/max-params、eslint/max-depth（全量 lint 面）。",
+  );
   return 0;
 }
 
@@ -414,12 +384,12 @@ function main(parsed) {
     const { hits, judged } = collectStaged(added, parsed);
     if (hits.length === 0) {
       console.log(
-        `[fn-complexity] ✓ 改动到的函数（${judged} 个）都在阈值内（圈复杂度 ≤ ${MAX_COMPLEXITY}、嵌套 ≤ ${MAX_NESTING_DEPTH}、参数 ≤ ${MAX_PARAMS}）。`,
+        `[fn-complexity] ✓ 改动到的函数（${judged} 个）都在阈值内（圈复杂度 ≤ ${MAX_COMPLEXITY}）。`,
       );
       return 0;
     }
     console.error(
-      `[fn-complexity] ✗ 改动到的函数超过复杂度阈值（${hits.length} 处；阈值 圈复杂度 ≤ ${MAX_COMPLEXITY} / 嵌套 ≤ ${MAX_NESTING_DEPTH} / 参数 ≤ ${MAX_PARAMS}）：`,
+      `[fn-complexity] ✗ 改动到的函数超过复杂度阈值（${hits.length} 处；阈值 圈复杂度 ≤ ${MAX_COMPLEXITY}）：`,
     );
     for (const h of hits) {
       console.error(`  · ${h.rel}:${h.line} ${h.name} —— ${h.bad.join("；")}`);
@@ -438,8 +408,6 @@ module.exports = {
   functionsIn,
   violationsFor,
   MAX_COMPLEXITY,
-  MAX_NESTING_DEPTH,
-  MAX_PARAMS,
 };
 
 if (require.main === module) {

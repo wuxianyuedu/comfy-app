@@ -133,7 +133,7 @@ let netstatInFlight = null;
 /** netstat 全量快照。**恒返回 Promise**：命中缓存也包成已决 Promise，
  *  否则返回值随冷 / 热在 string 与 Promise 之间摇摆，调用方永远写不对。
  *  @returns {Promise<string>} */
-async function netstatTcpSnapshot() {
+export async function netstatTcpSnapshot() {
   if (Date.now() - netstatSnapshot.at < NETSTAT_SNAPSHOT_TTL_MS) {
     return Promise.resolve(netstatSnapshot.text);
   }
@@ -357,4 +357,80 @@ export async function pidAlive(pid) {
     `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).Id`,
   ]);
   return out.trim() === String(pid);
+}
+
+/** 进程表的一行。
+ *  @typedef {{ pid: number, ppid: number, rssBytes: number, cmdline: string }} ProcessRow */
+
+/**
+ * 读整张进程表（跨平台，含常驻内存 RSS 字节）。
+ *
+ * 为什么需要它（`listeningPidsOnPort` / `processCommandLines` 不够）：「多检出开发实例
+ * 总览」要按**归属根**把散落的进程（编排器 / dev.mjs / next / next-server / 编译 worker）
+ * 归到一个检出名下并报它的常驻内存 —— 那两件都只在「已经知道 PID」的前提下答得出来，
+ * 而这里要的是**反方向**：先枚举，再归并。平台机制同族（POSIX `ps`，Windows
+ * PowerShell CIM），不引 lsof / psutil。
+ *
+ * ⚠️ 探测命令起不来就抛 `ProbeUnavailableError`（同 `processCommandLines`）：
+ * 「没量到进程表」与「进程表是空」必须是两种读数。
+ *  @returns {Promise<ProcessRow[]>} */
+export async function processTable() {
+  if (!isWindows()) {
+    const text = await runCaptureStrict("ps", ["-eo", "pid=,ppid=,rss=,args="], 20_000);
+    /** @type {ProcessRow[]} */
+    const rows = [];
+    for (const line of text.split("\n")) {
+      const m = /^\s*(?<pid>\d+)\s+(?<ppid>\d+)\s+(?<rss>\d+)\s+(?<args>.+)$/.exec(line);
+      if (!m?.groups) {
+        continue;
+      }
+      const pid = Number.parseInt(m.groups["pid"] ?? "", 10);
+      const ppid = Number.parseInt(m.groups["ppid"] ?? "", 10);
+      const rssKb = Number.parseInt(m.groups["rss"] ?? "", 10);
+      if (!Number.isFinite(pid) || !Number.isFinite(ppid) || !Number.isFinite(rssKb)) {
+        continue;
+      }
+      rows.push({ pid, ppid, rssBytes: rssKb * 1024, cmdline: m.groups["args"] ?? "" });
+    }
+    return rows;
+  }
+  const text = await runCaptureStrict(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine | ConvertTo-Json -Compress",
+    ],
+    20_000,
+  );
+  /** @type {unknown} */
+  let parsed;
+  try {
+    parsed = JSON.parse(text || "null");
+  } catch {
+    throw new ProbeUnavailableError("powershell", ["Win32_Process"], "输出不是 JSON，进程表读不懂");
+  }
+  const list = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+  /** @type {ProcessRow[]} */
+  const rows = [];
+  for (const raw of list) {
+    if (typeof raw !== "object" || raw === null) {
+      continue;
+    }
+    /** @type {Record<string, unknown>} */
+    const row = raw;
+    const pid = Number.parseInt(String(row["ProcessId"] ?? ""), 10);
+    if (!Number.isFinite(pid)) {
+      continue;
+    }
+    const ppid = Number.parseInt(String(row["ParentProcessId"] ?? ""), 10);
+    const rssBytes = Number.parseInt(String(row["WorkingSetSize"] ?? ""), 10);
+    rows.push({
+      pid,
+      ppid: Number.isFinite(ppid) ? ppid : 0,
+      rssBytes: Number.isFinite(rssBytes) ? rssBytes : 0,
+      cmdline: typeof row["CommandLine"] === "string" ? row["CommandLine"] : "",
+    });
+  }
+  return rows;
 }
