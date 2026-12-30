@@ -1,7 +1,7 @@
 /**
  * `check-deps-freshness.mjs` 的契约测试（规范 §13.5.6 同族：判据自己也要有判据）。判「远端改过依赖而本地
  * 没同步」能否被看见，故在真 git 仓库跑（「远端」= `refs/remotes/<remote>/master` + reflog，名按引用现算，本仓
- * 实测 `cnb`，R12-01）。分界：① 版本变⇒红 ② 解析变⇒红 ③ 只动注释⇒不报 ④ 无取证⇒`[未校验]` ⑤ `--offline` 只判本地 ⑥ `MERGE_HEAD`⇒不判 ⑦ 解析不到⇒红（#1721）。
+ * 实测 `cnb`）。分界：① 版本变⇒红 ② 解析变⇒红 ③ 只动注释⇒不报 ④ 无取证⇒`[未校验]` ⑤ `--offline` 只判本地 ⑥ `MERGE_HEAD`⇒不判 ⑦ 解析不到⇒红。
  */
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 import { defineGateRepo, describe } from "./helpers/gate-repo";
@@ -111,7 +111,7 @@ const { test, expect } = defineGateRepo({
     repo.git("config", "user.email", "gate@example.com");
     repo.git("config", "user.name", "gate");
     /* 宿主可能全局开着 `commit.gpgsign` 而没有可用密钥 —— 夹具不许假定读者的
-     * git 配置（台账 R12-01 / ISSUE #1817），就地关掉签名。 */
+     * git 配置，就地关掉签名。 */
     repo.git("config", "commit.gpgsign", "false");
     repo.git("config", "tag.gpgsign", "false");
     // ① 分叉点提交：本地分支从**旧的依赖**这里分出来（= 用户当初 clone 到的样子）。
@@ -195,7 +195,7 @@ describe("check-deps-freshness 契约", () => {
   });
 
   /**
-   * 台账 R12-01（ISSUE #1817 记的那格）：夹具默认把远端叫 `origin`，而本仓的远端叫 `cnb`
+   * 夹具默认把远端叫 `origin`，而本仓的远端叫 `cnb`
    * —— 旧实现写死 `origin/master`，在那份检出上恒取不到引用，于是**硬规则 25 的执行者恒不判**
    * （降级话术是诚实的，但承诺的能力为空）。这两条用例把「按引用现算」与「不领先≠没看」钉住。
    */

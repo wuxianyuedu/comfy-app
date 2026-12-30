@@ -11,7 +11,7 @@
 //   2) production 表镜像（读-改-写，保留 progress 等其它字段）—— 画布重挂载 fetchProduction
 //      再物化时不回退成旧态。
 //
-// 单一写入者（§6.4）：只写生成态字段，编辑面（prompt/negative）仍是工坊写入面，这里不碰。
+// 单一写入者：只写生成态字段，编辑面（prompt/negative）仍是工坊写入面，这里不碰。
 // 放 src/lib/<domain>-client 层，视图/hook 不经手 fetch（对齐 §17 / 硬规则 10）。
 import { fetchProduction, pushProduction } from "~/lib/production/production-client";
 import type { LipSyncMode } from "~/lib/film/lip-sync";

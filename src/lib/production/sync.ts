@@ -3,7 +3,7 @@
 // 画布节点 ↔ 工坊镜头（Shot）的 shot 级双向映射。这是「工坊产出什么、画布就出现
 // 什么」的换算内核：两侧都经这里搬运，视图不各写一份（§12.12 去重、§17 逻辑收口）。
 //
-// 单一写入者（ADR §6.4）：
+// 单一写入者（画布与工坊共用同一批 Shot，只写自己那一面）：
 //   · 镜头「编辑面」（prompt / negative）—— 画布节点可改，回写进 Shot；
 //   · 镜头「生成态」（status / taskId / 产物 url）—— 由工坊/任务侧写，投影到节点；
 // 两侧写的是同一批 Shot 的不同字段，不互相覆盖。
@@ -123,7 +123,7 @@ export function applyShotPatches<T extends ShotAnchoredNode>(
 /* ── 画布 → Shot 生成态回写（Phase 3c-2b）────────────────────────────────
  *  画布上对某镜头节点触发生图，产出的生成态（status / taskId / 结果 url）回写进
  *  对应 Shot，让工坊反映「画布上跑的镜头」。与 shotStatusToNodeStatus 对偶的反向
- *  映射收在一处。单一写入者（ADR §6.4）：这里只写生成态字段，绝不碰编辑面
+ *  映射收在一处。单一写入者：这里只写生成态字段，绝不碰编辑面
  *  （prompt/negative 是工坊写入面）。 */
 
 /** 画布节点生成态词表 → Shot.status 反向映射（与 shotStatusToNodeStatus 对偶）。
