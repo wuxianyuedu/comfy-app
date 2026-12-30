@@ -10,9 +10,12 @@ import { authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { importFromLocalPath, parseWorkflowContent } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
+import {
+  hashWorkflowNoteText,
+  upsertWorkflowNoteTranslation,
+} from "~/lib/workflow/workflow-note-translations";
+import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
 import path from "node:path";
-
-import { assertOfficialWritable } from "./workflow-official-guard.server";
 import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 
 import {
@@ -220,6 +223,40 @@ async function createRawImport(body: CreateInput, userId: string): Promise<Creat
   };
 }
 
+/** 保存一条说明译文（按原文 hash upsert），随工作流行持久化并共享。 */
+export const setNoteTranslationWorkflowMutation = authedProcedure
+  .input(
+    z.object({
+      id: z.string().min(1),
+      sourceText: z.string(),
+      translatedText: z.string(),
+      model: z.string().optional(),
+      provider: z.enum(["local", "remote"]).optional(),
+    }),
+  )
+  .mutation(async ({ ctx, input }) => {
+    return workflowUpdateMutex.run(input.id, async () => {
+      const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!existing) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+      }
+      await assertOfficialWritable(existing);
+      const sourceHash = hashWorkflowNoteText(input.sourceText);
+      const next = upsertWorkflowNoteTranslation(existing.noteTranslations, {
+        sourceHash,
+        lang: "zh-CN",
+        text: input.translatedText,
+        ...(input.model ? { model: input.model } : {}),
+        ...(input.provider ? { provider: input.provider } : {}),
+        translatedAt: new Date().toISOString(),
+      });
+      const updated = await workflowTemplateRepository.update(input.id, { noteTranslations: next });
+      await syncOfficialFirmware(updated);
+      invalidateWorkflowDetailCache(ctx.user.id, input.id);
+      return { noteTranslations: next };
+    });
+  });
+
 export const workflowMutationProcedures = {
   /* POST /api/workflows —— 新建：create/import (API graph, RAW UI json, or local file) */
   create: authedProcedure
@@ -246,6 +283,7 @@ export const workflowMutationProcedures = {
   setEnabled: setEnabledWorkflowMutation,
   resync: resyncWorkflowMutation,
   updateFromJson: updateFromJsonWorkflowMutation,
+  setNoteTranslation: setNoteTranslationWorkflowMutation,
 };
 
 /* 互斥锁住在 `-shared`，但 `workflow-copy` 按原路径从本文件取 —— 原样再导出。 */

@@ -49,6 +49,7 @@ const LIST_ROW_COLUMNS = {
   enabled: workflowTemplate.enabled,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
+  noteTranslations: workflowTemplate.noteTranslations,
   hasRaw: workflowTemplate.hasRaw,
   sourcePath: workflowTemplate.sourcePath,
   sourceChecksum: workflowTemplate.sourceChecksum,
@@ -82,6 +83,7 @@ export type BuiltinWorkflowSeedInput = {
   id: string;
   modes: Array<string>;
   name: string;
+  noteTranslations?: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -274,6 +276,16 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         checked.positions = positions;
       }
     }
+    if (patch.noteTranslations !== undefined) {
+      const noteTranslations = parseOptionalJsonColumn(
+        "workflowTemplate.noteTranslations",
+        patch.noteTranslations,
+        id,
+      );
+      if (noteTranslations !== undefined) {
+        checked.noteTranslations = noteTranslations;
+      }
+    }
     const merged: Partial<WorkflowTemplate> =
       checked.rawJson === undefined ? checked : { ...checked, hasRaw: listHasRaw(checked.rawJson) };
     return super.update(id, merged, executor);
@@ -284,6 +296,8 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     enabled?: boolean;
     modes?: Array<string> | undefined;
     name: string;
+    /** 说明页签译文（随工作流共享）。 */
+    noteTranslations?: unknown;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
     origin?: "official" | "cloud";
     paramMap?: unknown;
@@ -318,6 +332,11 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         workflowIO: parseOptionalJsonColumn(
           "workflowTemplate.workflowIO",
           input.workflowIO,
+          input.userId,
+        ),
+        noteTranslations: parseOptionalJsonColumn(
+          "workflowTemplate.noteTranslations",
+          input.noteTranslations,
           input.userId,
         ),
         rawJson,
@@ -389,6 +408,11 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
             rawJson: parseOptionalJsonColumn("workflowTemplate.rawJson", s.rawJson, s.id),
             paramMap: parseOptionalJsonColumn("workflowTemplate.paramMap", paramMap, s.id),
             workflowIO: parseOptionalJsonColumn("workflowTemplate.workflowIO", s.workflowIO, s.id),
+            noteTranslations: parseOptionalJsonColumn(
+              "workflowTemplate.noteTranslations",
+              s.noteTranslations,
+              s.id,
+            ),
             positions: parseOptionalJsonColumn("workflowTemplate.positions", s.positions, s.id),
             hasRaw: s.hasRaw,
           };

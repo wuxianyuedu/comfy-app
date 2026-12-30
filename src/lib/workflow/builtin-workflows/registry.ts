@@ -9,6 +9,7 @@ import { isRecord } from "~/lib/is-record";
 import { parseWorkflowIOMap } from "../workflow-io-types";
 import { parseWorkflowParamMap } from "../workflow-param-map";
 import { parseModesJson } from "../workflow-types";
+import { parseWorkflowNoteTranslations } from "../workflow-note-translations";
 import firmware from "./minimax-h3-image-t2i.json";
 
 /** 一条内置工作流固件在仓储层的形状（字段与 workflowTemplate 行一一对应）。 */
@@ -21,6 +22,8 @@ export type BuiltinWorkflowSeed = {
   key: string;
   modes: Array<string>;
   name: string;
+  /** 说明页签译文（按原文 hash；随固件发布共享）。 */
+  noteTranslations: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -62,6 +65,7 @@ export function parseBuiltinWorkflow(value: unknown): BuiltinWorkflowSeed {
     rawJson,
     paramMap,
     workflowIO: parseWorkflowIOMap(value["workflowIO"]),
+    noteTranslations: parseWorkflowNoteTranslations(value["noteTranslations"]),
     positions: positions ?? null,
     hasRaw: value["hasRaw"] === true,
     timeoutMs: typeof value["timeoutMs"] === "number" ? value["timeoutMs"] : null,
@@ -160,6 +164,7 @@ export type OfficializableWorkflowRow = {
   id: string;
   modes: string | Array<string>;
   name: string;
+  noteTranslations?: unknown;
   paramMap: unknown;
   positions: unknown;
   rawJson: unknown;
@@ -192,6 +197,7 @@ export function seedFromWorkflowRow(row: OfficializableWorkflowRow): BuiltinWork
     paramMap: parseWorkflowParamMap(row.paramMap) ?? {},
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     workflowIO: parseWorkflowIOMap(row.workflowIO) ?? {},
+    noteTranslations: parseWorkflowNoteTranslations(row.noteTranslations),
     positions: row.positions ?? null,
     hasRaw: row.hasRaw === true,
     timeoutMs: null,

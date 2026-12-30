@@ -33,6 +33,10 @@ export const workflowTemplate = sqliteTable(
     workflowIO: text("workflowIO", { mode: "json" }).$type<
       JsonColumnType<"workflowTemplate.workflowIO">
     >(),
+    /** 工作流说明（note）译文缓存：按原文 hash 存译文与模型元信息，随工作流共享。 */
+    noteTranslations: text("noteTranslations", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplate.noteTranslations">
+    >(),
     rawJson: text("rawJson", { mode: "json" }).$type<JsonColumnType<"workflowTemplate.rawJson">>(),
     /* 列表行的「RAW 原件有内容」物化列（#4557）：workflow.list 不再把 rawJson
      * 大列整批拉进列表（单行可达数 MB），hasRaw 由仓储在写入 rawJson 时物化
