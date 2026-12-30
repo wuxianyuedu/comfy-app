@@ -3,6 +3,7 @@
 import { Search, Upload } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 
 import { AssetSizeSlider } from "./AssetSizeSlider";
 import type { AssetLibraryController } from "./hooks/use-asset-library";
@@ -36,6 +37,29 @@ export const AssetLibraryToolbar = ({
           value={c.q}
         />
       </div>
+      {/* 项目档必须选定项目才查列表与目录树：未选项目时不显示任何项目资产。 */}
+      {c.scope === "project" && (
+        <div className="flex items-center gap-1.5">
+          <NativeSelect
+            aria-label="选择项目"
+            className="h-8 w-44 text-xs"
+            onChange={(event) => {
+              c.setProjectId(event.target.value === "" ? null : event.target.value);
+            }}
+            value={c.projectId ?? ""}
+          >
+            <NativeSelectOption value="">请选择项目…</NativeSelectOption>
+            {c.projects.map((project) => (
+              <NativeSelectOption key={project.id} value={project.id}>
+                {project.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          {c.projects.length === 0 && (
+            <span className="text-warning-strong text-2xs">当前没有可选项目</span>
+          )}
+        </div>
+      )}
       <Button
         disabled={c.uploading}
         onClick={onOpenUpload}
@@ -52,13 +76,17 @@ export const AssetLibraryToolbar = ({
       </span>
       {/* 大小滑块跟着工具栏走：它不再浮在右下角与执行总控抢位置，
           窄屏换行时仍靠 ml-auto 贴右。 */}
-      {/* 「选择已加载的 N 份」而非「全选当前筛选」：c.items 是本页已加载的一份
-          （take 封顶 200 / 默认 120、无继续加载），N 即按钮上那个数；
-          跨搜索累加由批量条「其中 M 份不在当前列表」披露。 */}
+      {/* 「选择已加载的 N 份」而非「全选当前筛选」：c.items 是已加载的那几页；
+          N 即按钮上那个数；跨搜索累加由批量条「其中 M 份不在当前列表」披露。 */}
       {!c.loading && c.items.length > 0 && (
         <Button onClick={onSelectAll} size="xs" variant="ghost">
           选择已加载的 {c.items.length} 份
         </Button>
+      )}
+      {!c.loading && c.items.length > 0 && (
+        <span className="text-ink-fainter text-2xs" data-testid="asset-loaded-count">
+          已加载 {c.items.length} / 共 {c.total} 份
+        </span>
       )}
       <AssetSizeSlider className="ml-auto" onChange={c.setSize} size={c.size} />
     </div>

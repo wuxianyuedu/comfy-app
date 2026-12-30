@@ -2280,6 +2280,10 @@
     "storage-root-migrate.mjs": {
       "what": "存储根一次性迁移实现（copy → sha256/size 校验 → 原子切配置 → 旧根只读），由 `storage:migrate` CLI 调用",
       "why": "模块件：被 `scripts/devtools/storage-root.mjs` 静态 import，没有自己的命令行入口或门禁判决；迁移失败抛错由 CLI 转成非零退出。"
+    },
+    "cas-gc.mjs": {
+      "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
+      "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
     }
   }
 }

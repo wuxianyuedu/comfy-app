@@ -14,7 +14,9 @@ export function normalizeEndpointPath(raw: string): string {
   return raw;
 }
 
-type ProviderKeyChain = { hasKey: boolean; ok: true; providerName: string | null } | { ok: false };
+export type ProviderKeyChain =
+  | { hasKey: boolean; ok: true; providerName: string | null }
+  | { ok: false };
 
 export function missingProviderKeyMessage(
   name: string,

@@ -245,14 +245,14 @@ export function runtimeInnerId(key: string, hostId: string): string {
   return inner && !inner.includes(":") ? inner : "";
 }
 
-type AnnotationGroup = {
+export type AnnotationGroup = {
   bounding: [number, number, number, number];
   color: string;
   id: string;
   title: string;
 };
 
-type AnnotationNote = {
+export type AnnotationNote = {
   color: string;
   id: string;
   pos: [number, number];

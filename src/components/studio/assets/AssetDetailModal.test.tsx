@@ -68,7 +68,9 @@ function renderModal(props: {
   detailError?: string | null;
   onRegenerate?: (payload: AssetRegeneratePrefill) => void;
   onRetry?: () => void;
+  regenerateError?: string | null;
   regeneratePlan?: AssetRegeneratePlan | null;
+  retryRegenerate?: () => void;
 }) {
   return render(
     <AssetDetailModal
@@ -78,7 +80,9 @@ function renderModal(props: {
       onRegenerate={props.onRegenerate}
       onRetry={props.onRetry}
       open
+      regenerateError={props.regenerateError ?? null}
       regeneratePlan={props.regeneratePlan ?? null}
+      retryRegenerate={props.retryRegenerate}
     />,
   );
 }
@@ -255,5 +259,47 @@ describe("AssetDetailModal 按参数重生成（FR-AL-04）", () => {
       regeneratePlan: { ...plan, canRegenerate: false },
     });
     expect(screen.queryByText("按参数重新生成")).toBeNull();
+  });
+
+  it("仅带 sourceKey 的资产三处口径一致判「缺生成参数」", () => {
+    renderModal({
+      asset: makeDetail({ params: { sourceKey: "upload" } }),
+      regeneratePlan: { ...plan, canRegenerate: false },
+    });
+    expect(screen.getByText("● 缺生成参数")).toBeTruthy();
+    expect(screen.queryByText("● 参数完整 · 可复现")).toBeNull();
+    expect(screen.getByText(/没有保存生成参数，无法 1:1 复现/)).toBeTruthy();
+  });
+
+  it("plan.canRegenerate=false 时徽标 / 尾注不再承诺可复现，并给出不可重生成原因", () => {
+    renderModal({
+      asset: makeDetail({ params: { prompt: "霓虹雨夜", seed: 42 } }),
+      onRegenerate: vi.fn(),
+      regeneratePlan: {
+        ...plan,
+        canRegenerate: false,
+        unmatchedMessage: "工作流已不存在或不可用（wf-1）",
+        workflowFound: false,
+        workflowMessage: "工作流已不存在或不可用（wf-1）",
+      },
+    });
+    expect(screen.getByText("● 参数完整 · 不可直接复现")).toBeTruthy();
+    expect(screen.queryByText("● 参数完整 · 可复现")).toBeNull();
+    expect(screen.queryByText(/任何时候都可 1:1 重新生成/)).toBeNull();
+    expect(screen.getByText(/无法直接 1:1\s*重新生成/)).toBeTruthy();
+    expect(screen.getByText("无法按参数直接重新生成")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "用此参数生成" })).toBeNull();
+  });
+
+  it("重生成计划读取失败时给重试出口并透传 retryRegenerate", () => {
+    const retryRegenerate = vi.fn();
+    renderModal({
+      asset: makeDetail({ params: { prompt: "霓虹雨夜", seed: 42 } }),
+      regenerateError: "网络不可用",
+      retryRegenerate,
+    });
+    expect(screen.getByRole("alert").textContent).toContain("网络不可用");
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(retryRegenerate).toHaveBeenCalledTimes(1);
   });
 });
