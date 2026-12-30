@@ -115,9 +115,9 @@ const ALLOWED_SCRIPTS = new Set([
   "platform/dev-handle.mjs",
   "lockfile/render-lock-diff.mjs",
   "lockfile/lock-diff.mjs",
-  // 编排器的内部分件（逐项登记；与 RUNTIME_SCRIPTS 同源）
   "launcher-core/procs.mjs",
   "launcher-core/shell.mjs",
+  "launcher-core/shell-outcomes.mjs",
   // COMFY_EXECUTOR 判据的纯 Node 侧唯一定义（launcher 门控与 executor-host 都
   // 静态 import 它；ADR §14 D5）。缺它时 host 静默跑成骨架。
   "launcher-core/executor-mode.mjs",

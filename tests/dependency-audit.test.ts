@@ -37,6 +37,7 @@ function mkRepo(): string {
   tempDirs.push(dir);
   mkdirSync(path.join(dir, "scripts", "gates"), { recursive: true });
   mkdirSync(path.join(dir, "scripts", "launcher-core"), { recursive: true });
+  mkdirSync(path.join(dir, "scripts", "lib", "proc"), { recursive: true });
   mkdirSync(path.join(dir, "src", "lib", "process"), { recursive: true });
   // 真脚本 + 它的整条 import 链都得在场。漏了 `launcher-core/shell.mjs` 的话，子进程
   // 在**加载阶段**就 ERR_MODULE_NOT_FOUND，用例读到的是「脚本崩了」而不是判据结论 ——
@@ -44,6 +45,8 @@ function mkRepo(): string {
   copyFileSync(SCRIPT, path.join(dir, "scripts", "gates/check-dependency-audit.mjs"));
   for (const rel of [
     "scripts/launcher-core/shell.mjs",
+    "scripts/launcher-core/shell-outcomes.mjs",
+    "scripts/lib/proc/stats.cjs",
     "scripts/launcher-core/command-echo.mjs",
     // `shell.mjs` 静态 import 它（ISSUE #1327）：可执行形态判据的唯一实现。
     // 漏了同样在加载阶段就断，见上面那条注释。

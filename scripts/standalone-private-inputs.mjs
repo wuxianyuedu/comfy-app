@@ -291,11 +291,11 @@ export const RUNTIME_SCRIPTS = [
   "lockfile/lock-diff.mjs",
   // 编排器的内部分件（procs / shell / log / worktree / orchestrator / corepack /
   // splash-assets）：逐项登记而不是放行整个目录 —— 目录级放行会让**以后新增**的
-  // 脚本自动进产物，而「新增脚本默认不进产物」正是这条白名单的意义。
-  // corepack 负责工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页
-  // 资源，两者也都在 dev-launcher.mjs 的顶层静态 import 里。
+  // 脚本自动进产物，而「新增脚本默认不进产物」正是这条白名单的意义。corepack 负责
+  // 工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页资源。
   "launcher-core/procs.mjs",
   "launcher-core/shell.mjs",
+  "launcher-core/shell-outcomes.mjs",
   // `COMFY_EXECUTOR` 判据的纯 Node 侧唯一定义（ADR §14 D5）：launcher 的门控与
   // host 脚本的运行时开关都静态 import 它，缺一份就是 host 静默跑成骨架。
   "launcher-core/executor-mode.mjs",
