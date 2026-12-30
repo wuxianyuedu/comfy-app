@@ -19,7 +19,7 @@
 
 > ⚠️ **端口不是固定的，别照抄 3100**：`pnpm dev` 的端口由 `.env` 的
 > `COMFYAPP_PORT` → **按检出路径推导（3200~3999）** → 兜底 3100 三步决定
-> （见 [规范 §1.1](../docs/standards/launch-and-build.md#11-端口统一配置comfyapp_port)）。
+> （见 [规范 §1.1](standards/launch-and-build.md#11-端口统一配置comfyapp_port)）。
 > 缺省（没在 `.env` 里固定）时拿到的是**路径推导值**，同一台机器上不同目录可能
 > 是 3200~3999 里的任意一个，`3100` 只是异常兜底。**以启动窗口打印的
 > `[dev.mjs] COMFYAPP_PORT=<端口>` 为准**；照文档写死的 3100 去打开，
