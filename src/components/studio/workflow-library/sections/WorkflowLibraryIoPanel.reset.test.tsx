@@ -26,7 +26,9 @@ describe("WorkflowLibraryIoPanel reset", () => {
     const workflowIO: WorkflowIOMap = {
       [stepsKey]: { ...base, label: "步数", type: "INT", defaultValue: 20 },
     };
-    const onPatchWorkflowIO = vi.fn();
+    const onPatchWorkflowIO = vi
+      .fn<(io: WorkflowIOMap) => Promise<void>>()
+      .mockResolvedValue(undefined);
     render(
       <WorkflowLibraryIoPanel
         activeMode="t2i"
@@ -42,14 +44,12 @@ describe("WorkflowLibraryIoPanel reset", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
-    const p = (onPatchWorkflowIO.mock.calls.at(-1)?.[0] ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >;
-    expect(p[stepsKey]?.["label"]).toBeUndefined();
-    expect(p[stepsKey]?.["displayOrder"]).toBeUndefined();
-    expect(
-      (p[stepsKey]?.["modeOverrides"] as Record<string, unknown> | undefined)?.["t2i"],
-    ).toBeUndefined();
+    const arg = onPatchWorkflowIO.mock.calls.at(-1)?.[0] ?? {};
+    const entry = arg[stepsKey];
+    expect(entry).not.toHaveProperty("label");
+    expect(entry).not.toHaveProperty("displayOrder");
+    const overrides = (entry as { modeOverrides?: Record<string, unknown> } | undefined)
+      ?.modeOverrides;
+    expect(overrides?.["t2i"]).toBeUndefined();
   });
 });
