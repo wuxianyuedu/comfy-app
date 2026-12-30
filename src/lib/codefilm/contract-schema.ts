@@ -240,14 +240,10 @@ export const codeFilmContractSchema = z
   })
   .strict();
 
-export type LayoutEntity = z.output<typeof layoutEntitySchema>;
 export type ActionBeat = z.output<typeof actionBeatSchema>;
 export type CameraSpec = z.output<typeof cameraSpecSchema>;
 export type ProceduralActionUse = z.output<typeof proceduralActionUseSchema>;
 export type Character = z.output<typeof characterSpecSchema>;
-export type PropSpec = z.output<typeof propSpecSchema>;
 export type RenderSpec = z.output<typeof renderSpecSchema>;
 export type ShotSpec = z.output<typeof shotSpecSchema>;
-export type TimelineSlice = z.output<typeof timelineSliceSchema>;
-export type QaRules = z.output<typeof qaRulesSchema>;
 export type CodeFilmContract = z.output<typeof codeFilmContractSchema>;

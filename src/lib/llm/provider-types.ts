@@ -234,12 +234,6 @@ export const MODEL_CAPABILITY_LABELS: Record<ModelCapability, string> = {
   "max-tokens": "最大 Token",
 };
 
-/* ── 推理等级 ───────────────────────────────────────────────────── */
-
-/* SAFETY: 类型断言已复核 */
-export const REASONING_LEVELS = ["low", "medium", "high"] as const;
-export type ReasoningLevel = (typeof REASONING_LEVELS)[number];
-
 /**
  * 推理参数映射：把「推理等级」翻成上游请求体里的一格。
  *
