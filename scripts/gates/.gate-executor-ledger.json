@@ -2280,6 +2280,10 @@
     "doc-reading-table.mjs": {
       "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
       "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
+    },
+    "verify-changed.mjs": {
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
+      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     }
   }
 }

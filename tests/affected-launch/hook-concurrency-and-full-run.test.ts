@@ -114,9 +114,12 @@ describe("钩子档并发：兜底由调用点注入（唯一出处 ci-load）�
        下跑时「不给值＝走兜底」会假红，而那种失效长的样子是「判据真的坏了」。
        第二件同理：核数只在 `ci-load.mjs` 读，调用点把结果传进来（那次改动）。 */
     const src = readFileSync(LAUNCHER_PATH, "utf8");
+    /* 本地默认并发收敛那一档：兜底取的是 `resolveAffectedWorkers()` 的结论
+     * （它内部走 `resolveCiWorkers()`，本地默认收敛到 1），不再是裸的 `resolveCiWorkers().workers`。 */
     expect(src).toMatch(
-      /resolveMaxWorkers\(\s*\n?\s*process\.env(?:\.COMFY_PRECOMMIT_MAX_WORKERS|\["COMFY_PRECOMMIT_MAX_WORKERS"\]),\s*\n?\s*resolveCiWorkers\(\)\.workers,/,
+      /resolveLaunchWorkers\(\s*\n?\s*process\.env(?:\.COMFY_PRECOMMIT_MAX_WORKERS|\["COMFY_PRECOMMIT_MAX_WORKERS"\]),\s*\n?\s*process\.env,/,
     );
+    expect(src).toContain("resolveLaunchWorkers");
     // 函数体里不许再出现 process.env，也不许自己 import 核数（那会让它不再纯）。
     // 函数体读的是它**现在**住的那一份（合并 master 之后随「起进程」那一层出列）。
     const body = /export function resolveMaxWorkers\((?<body>[\s\S]*?)\n\}/.exec(
