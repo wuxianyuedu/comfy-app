@@ -254,7 +254,7 @@ describe("scripts/gates/spawn-shell-scan.mjs", () => {
 
 describe("scripts/lib/package-bin-entry.mjs", () => {
   it("本仓三个 CLI 都解析得到包真身（不在 .bin 垫片下）", () => {
-    for (const pkg of ["typedoc", "vitest", "storybook"]) {
+    for (const pkg of ["oxfmt", "vitest", "storybook"]) {
       const entry = resolvePackageBinEntry(pkg);
       expect(entry, `${pkg} 解析不到`).toBeTruthy();
       const rel = entry!.replaceAll("\\", "/");

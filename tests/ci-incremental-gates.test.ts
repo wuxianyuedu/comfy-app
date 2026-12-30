@@ -17,9 +17,7 @@ import {
   readCnbConfig,
 } from "../scripts/ci/ci-incremental-gates.mjs";
 import { HEAVY_GATES } from "../scripts/ci/ci-heavy-gates.mjs";
-import { DAILY_GATE_EXECUTORS } from "../scripts/ci/ci-ga-trigger-map.mjs";
 import { SCAN_ROOTS, TRIGGER_GLOBS } from "../scripts/gates/file-structure-rules.cjs";
-import { globToRe } from "../scripts/affected-tests/vitest-projects.cjs";
 
 const CONFIG = readCnbConfig();
 /* ISSUE #3378 收尾：`生成态文档与源同步` 的收窄面由 GA `master-gate.yml` 的同名 step
