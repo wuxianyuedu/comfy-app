@@ -21,6 +21,7 @@ function makeConflict(): LocalConflict {
     origin: "cloud",
     paramMap: null,
     workflowIO: null,
+    noteTranslations: null,
     rawJson: null,
     hasRaw: null,
     positions: null,

@@ -250,6 +250,13 @@ function applyGroup(input) {
   if (installed.status !== 0) {
     return { ok: false, detail: `pnpm install --lockfile-only 退 ${String(installed.status)}` };
   }
+  /* `--lockfile-only` 只改 pnpm-lock.yaml，不动安装记录；而 pre-commit 的
+   * 依赖新鲜度判据会比对 `node_modules/.pnpm/lock.yaml` 与仓库 lockfile，
+   * 这里同步装一次让提交能过钩子（新版本解析不到时也在这里就红）。 */
+  const synced = run("pnpm", ["install", "--frozen-lockfile"], ROOT);
+  if (synced.status !== 0) {
+    return { ok: false, detail: `pnpm install --frozen-lockfile 退 ${String(synced.status)}` };
+  }
   touched.add("pnpm-lock.yaml");
   return { ok: true, touched: [...touched] };
 }
@@ -261,11 +268,11 @@ function applyGroup(input) {
  * 那一笔提交已经在了，重跑只要推一次空提交就能把 PR 的 head 与 base 重新对齐
  * （否则平台会在旧合并态上判出「无变更」）。
  *
- * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, pushToken: string, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string | undefined}} input 入参
+ * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, pushToken: string, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string | undefined, baseSha: string}} input 入参
  * @returns {Promise<{ok: true, branch: string, pr: number | null, retried: boolean} | {ok: false, detail: string}>}
  */
 async function publishGroup(input) {
-  const { ctx, pushToken, group, date, dryRun, ghRepo, runUrl } = input;
+  const { ctx, pushToken, group, date, dryRun, ghRepo, runUrl, baseSha } = input;
   const branch = branchName(group.key, date);
   const title = prTitle(group, date);
   const body = prBody({ group, date, ghRepo, runUrl });
@@ -279,7 +286,11 @@ async function publishGroup(input) {
   if (!applied.ok) {
     return { ok: false, detail: `${group.key}：${applied.detail}` };
   }
-  const pushed = pushBranch(branch, applied.touched, undefined, pushToken);
+  const pushed = pushBranch(branch, applied.touched, {
+    token: pushToken,
+    slug: ctx.slug,
+    baseSha,
+  });
   if (!pushed.ok) {
     return { ok: false, detail: `${group.key}：${pushed.detail}` };
   }
@@ -289,7 +300,12 @@ async function publishGroup(input) {
       ? { ok: true, branch, pr: created.number, retried: false }
       : { ok: false, detail: `${group.key}：开 PR 失败 —— ${created.detail}` };
   }
-  const retried = pushBranch(branch, applied.touched, { empty: true }, pushToken);
+  const retried = pushBranch(branch, applied.touched, {
+    empty: true,
+    token: pushToken,
+    slug: ctx.slug,
+    baseSha,
+  });
   if (!retried.ok) {
     return { ok: false, detail: `${group.key}：重推失败 —— ${retried.detail}` };
   }
@@ -320,27 +336,28 @@ async function createPullRequest(ctx, pr) {
 }
 
 /**
- * 在这棵检出上建一条分支、提交改动并推回 origin（CNB）。
+ * 在这棵检出上从基线切出分支、提交改动并推到 CNB 源库。
  *
- * 推送走 `git -c http.extraHeader=…`：令牌不进 URL、不进 `git remote` 的配置
- * （平台检出里 `origin` 是 https + 凭据，改不得，硬规则 17 也不许把它落进配置）。
+ * 推送地址显式取 CNB（不能用 `origin`）：GitHub Actions 检出的 `origin` 是镜像仓，
+ * 令牌也不进 URL / remote 配置，只经 `git -c http.extraHeader=…` 传给 CNB。
  *
  * @param {string} branch 分支名
  * @param {string[]} files 这一笔要提交的路径（逐个点名，不 `git add -A`）
- * @param {{empty?: boolean} | undefined} opt `empty` = 只推一笔空提交（重试那一跳）
- * @param {string} token 推分支令牌（`repo-code:rw`）
+ * @param {{empty?: boolean | undefined, token: string, slug: string, baseSha: string}} input `empty` = 只推一笔空提交（重试那一跳）；`token` 推分支令牌（`repo-code:rw`）；`slug` CNB 源库坐标（`组织/仓库`）；`baseSha` 基线提交（脚本启动时的 HEAD；各组都从它切分支，不叠在前一组的提交上）
  * @returns {{ok: true} | {ok: false, detail: string}}
  */
-function pushBranch(branch, files, opt = {}, token) {
+function pushBranch(branch, files, input) {
   const repoRoot = process.cwd();
+  const { empty = false, token, slug, baseSha } = input;
+  const pushUrl = `https://cnb.cool/${slug}.git`;
   /** @type {Array<[string, string[]]>} */
-  const steps = opt.empty
+  const steps = empty
     ? [
         ["commit", ["--allow-empty", "-m", `chore(deps): 重对齐 ${branch}`]],
-        ["push", ["--force", "origin", `HEAD:refs/heads/${branch}`]],
+        ["push", ["--force", pushUrl, `HEAD:refs/heads/${branch}`]],
       ]
     : [
-        ["checkout", ["-B", branch]],
+        ["checkout", ["-B", branch, baseSha]],
         ["add", ["--", ...files]],
         [
           "commit",
@@ -351,7 +368,7 @@ function pushBranch(branch, files, opt = {}, token) {
             "由 .github/workflows/dependency-updates.yml 产出（ISSUE #5425）；只出候选，不自动合并。",
           ],
         ],
-        ["push", ["--force", "origin", `HEAD:refs/heads/${branch}`]],
+        ["push", ["--force", pushUrl, `HEAD:refs/heads/${branch}`]],
       ];
   for (const [verb, args] of steps) {
     const real =
@@ -389,6 +406,7 @@ export async function main(io) {
   const prToken = io.env["CNB_PULL_REQUEST_TOKEN"] ?? token;
   const ghToken = io.env["GH_TOKEN"] ?? io.env["GITHUB_TOKEN"] ?? "";
   const date = beijingDate();
+  const baseSha = run("git", ["rev-parse", "HEAD"], ROOT).output.trim();
 
   const read = readCandidates(args);
   if (!read.ok) {
@@ -429,6 +447,7 @@ export async function main(io) {
       dryRun: args.dryRun,
       ghRepo,
       runUrl,
+      baseSha,
     });
     results.push({ group, result });
   }, Promise.resolve());
