@@ -53,6 +53,7 @@ import path from "node:path";
 import process from "node:process";
 
 import {
+  applyNpmCandidates,
   beijingDate,
   branchName,
   cargoCandidates,
@@ -234,17 +235,7 @@ function applyGroup(input) {
   }
   const pkgPath = path.join(ROOT, "package.json");
   const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-  const touched = new Set(["package.json"]);
-  for (const candidate of group.candidates) {
-    for (const field of ["dependencies", "devDependencies"]) {
-      const bucket = pkg[field];
-      if (bucket && typeof bucket === "object" && candidate.name in bucket) {
-        const previous = String(bucket[candidate.name] ?? "");
-        const prefix = /^[\^~]/.exec(previous)?.[0] ?? "";
-        bucket[candidate.name] = `${prefix}${candidate.target}`;
-      }
-    }
-  }
+  applyNpmCandidates(pkg, group.candidates);
   fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
   const installed = run("pnpm", ["install", "--lockfile-only"], ROOT);
   if (installed.status !== 0) {
@@ -257,8 +248,7 @@ function applyGroup(input) {
   if (synced.status !== 0) {
     return { ok: false, detail: `pnpm install --frozen-lockfile 退 ${String(synced.status)}` };
   }
-  touched.add("pnpm-lock.yaml");
-  return { ok: true, touched: [...touched] };
+  return { ok: true, touched: ["package.json", "pnpm-lock.yaml"] };
 }
 
 /**

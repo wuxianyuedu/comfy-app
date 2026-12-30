@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { asRecord } from "~/lib/is-record";
 
 import {
+  applyNpmCandidates,
   beijingDate,
   blockedIssueBody,
   blockedIssueTitle,
@@ -167,6 +168,39 @@ describe("分组（groupCandidates）", () => {
     for (const group of groups) {
       expect(groupNames).toContain(group.groupName);
     }
+  });
+  it("按实际包名匹配 npm: 别名并保留别名前缀，不误改同名依赖", () => {
+    const pkg: {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    } = {
+      dependencies: {
+        "@typescript/native": "npm:typescript@^7.0.2",
+        lodash: "~4.17.20",
+      },
+      devDependencies: {
+        typescript: "npm:@typescript/typescript6@^6.0.2",
+      },
+    };
+    const changed = applyNpmCandidates(pkg, [
+      { name: "typescript", target: "7.1.2" },
+      { name: "lodash", target: "4.17.21" },
+    ]);
+    expect(changed).toEqual(["@typescript/native", "lodash"]);
+    expect(pkg.dependencies["@typescript/native"]).toBe("npm:typescript@^7.1.2");
+    expect(pkg.dependencies["lodash"]).toBe("~4.17.21");
+    expect(pkg.devDependencies["typescript"]).toBe("npm:@typescript/typescript6@^6.0.2");
+  });
+
+  it("普通依赖保持原有的 ^ / ~ 前缀", () => {
+    const pkg = { dependencies: { lodash: "^4.17.20", react: "19.0.0" } };
+    const changed = applyNpmCandidates(pkg, [
+      { name: "lodash", target: "4.17.21" },
+      { name: "react", target: "19.1.0" },
+    ]);
+    expect(changed).toEqual(["lodash", "react"]);
+    expect(pkg.dependencies.lodash).toBe("^4.17.21");
+    expect(pkg.dependencies.react).toBe("19.1.0");
   });
 });
 
