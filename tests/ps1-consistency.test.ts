@@ -17,7 +17,7 @@ import { isRecord } from "~/lib/is-record";
 import { parseMjsGates, parsePs1Gates } from "./helpers/quality-gate-gates";
 
 const GUARD = path.join(process.cwd(), "scripts", "gates/check-ps1-consistency.mjs");
-const SPEC = path.join("docs", "standards", "launch-and-build.md");
+const SPEC = path.join("docs", "standards", "windows-and-cross-platform.md");
 
 /** 入口清单的两份权威（判据 ③）：README 的入口表 + `tools/README.md` 的全目录视图。 */
 const README = "README.md";

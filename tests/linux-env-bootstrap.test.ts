@@ -501,7 +501,7 @@ describe("dev/start 在起 Next 之前预检", () => {
 
 describe("文档不再把「cp 一下就够」写成唯一动作", () => {
   it("README 与规范 §9.1 都给出 env:init", () => {
-    for (const rel of ["README.md", "docs/standards/launch-and-build.md"]) {
+    for (const rel of ["README.md", "docs/standards/windows-and-cross-platform.md"]) {
       const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
       expect(src, `${rel} 必须提到 pnpm env:init`).toContain("pnpm env:init");
     }

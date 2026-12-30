@@ -19029,7 +19029,7 @@ Refactor `useWorkflowDetailLoader` (workflow editor subgraph navigation):
   - `src/lib/console/console-run.test.ts`：`busy()` 那条从「睡 200ms 再赌它起来了」换成等 `busy()?.runId`；孙进程那条把两个手搓 `for` 轮询换成 `expect.poll`；三处 `await new Promise(r => setTimeout(r, N))` 清零。
   - `src/lib/async-pool.test.ts`、`src/lib/comfy/comfy-stats-store.test.ts`、`src/app/api/comfy/liveness/route.test.ts`、`src/components/workshop/CharacterDesigner.extract.test.tsx`：`vi.waitFor` 与裸 `sleep` 换成 `expect.poll`（回调计数、订阅者数量这类「等不到就说不清差在哪」的断言尤其受益）。
   - `vitest.config.ts` 新增 `expect: { poll: { timeout: 4000, interval: 50 } }` —— vitest 出厂的 1000ms 是给「内存里的状态翻转」定的，本仓库一大批轮询等的是**真进程动作**（`spawn` 落地、孙进程被 `taskkill` 收走），实测单次已越过 1s。口径与 `testTimeout` 一致：**是给真进程留的余量，不是给慢用例兜底** —— 走到超时说明被等的事根本没发生。
-  - 规范 [11 §11.14](docs/standards/11-测试与可观测性.md#1114-等异步落定expectpoll-取代手搓轮询与裸-sleep) 落地口径（三写法对照表、默认预算的唯一落点、`onTestFinished` 收尾、纯延时仍然合法的那一类），并补齐 §11.9 快照形态的选择（大块人工 review 产物的落点是 `toMatchFileSnapshot`）。
+  - 规范 [11 §11.14](docs/standards/testing-vitest-patterns.md#1114-等异步落定expectpoll-取代手搓轮询与裸-sleep) 落地口径（三写法对照表、默认预算的唯一落点、`onTestFinished` 收尾、纯延时仍然合法的那一类），并补齐 §11.9 快照形态的选择（大块人工 review 产物的落点是 `toMatchFileSnapshot`）。
 
 ### `1485-expect-type-of-verdict.md`
 
@@ -19338,7 +19338,7 @@ Refactor `useWorkflowDetailLoader` (workflow editor subgraph navigation):
 - **参数化用例全面改用 vitest 5 的 `test.for`（ISSUE #1485，第二件）**：63 处 `it.each` 逐条转成 `it.for`，落在 36 份用例文件里 —— 差别是**「一行数据」的表示方式**：`it.each` 把元素**隐式摊开**成多个回调参数，`it.for` 把元素**原样**交给回调（是元组时由回调自己解构）。`tsc` 恰好逐条指出了每一处形状不匹配，这正说明摊开规则是隐式的、人和类型检查器都会算错。
   - 一列标量（`it.for([...])` + 单参回调）与多列元组（`it.for([[...]])` + 解构）两种形状，转换时按 `tsc` 的报错逐个定形，不做通用启发式猜测。
   - 顺带补上 `as const`：`it.for([["a", 1]])` 的元素类型是 `(string | number)[]`，解构出的每一项都带 `undefined`，`as const` 之后才是只读元组、每列类型确定。这是 `tsc` 逼出来的，不是风格偏好。
-  - 规范 [11 §11.15](docs/standards/11-测试与可观测性.md#1115-参数化用例testfor-取代-iteach) 落地口径（两写法对照表、`as const` 的必要性、模板串形式与数组形式的语义差别、以及「这条管新增与顺手收口、不动换了反而更难读的存量」）。
+  - 规范 [11 §11.15](docs/standards/testing-vitest-patterns.md#1115-参数化用例testfor-取代-iteach) 落地口径（两写法对照表、`as const` 的必要性、模板串形式与数组形式的语义差别、以及「这条管新增与顺手收口、不动换了反而更难读的存量」）。
 
 ### `1485-test-per-directory-env.md`
 

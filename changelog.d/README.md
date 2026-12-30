@@ -45,7 +45,7 @@ node scripts/docs/merge-changelog-fragments.mjs --release 0.2.0   # 顺带把 [U
 ```
 
 哪条变更该进 CHANGELOG、哪条不该进，判据见
-[规范 §13.10](../docs/standards/13-提交与-code-review.md#1310-changelog-记录规范)。
+[规范 §13.10](../docs/standards/changelog-and-issue-workflow.md#1310-changelog-记录规范)。
 
 ## 历史条目去哪了
 

@@ -209,7 +209,7 @@ const panelVariants = cva("rounded-2xl border transition-colors", {
 **层级不是一个「随便挑个够大的数」的自由参数**：它是**刻度表**里的一档 ——
 `z-base` / `z-canvas-ui` / `z-canvas-max` / `z-modal` / `z-popup` / `z-toast`
 （行内写法用 `Z.*`，见 `src/lib/shell/overlay-z.ts`）。见
-[16 §16.2.5](16-shadcn-ui与表单校验.md#1625-浮层层级是一张刻度表issue-672-p2--p4机器强制)；
+[16 §16.2.5](ui-overlay-z-index.md#1625-浮层层级是一张刻度表p2--p4机器强制)；
 写了表外的数由 `pnpm ui:overlay-z` 在提交阶段拦下。
 
 ### 3.4 图标统一用 lucide-react
