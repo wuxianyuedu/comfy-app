@@ -18,7 +18,9 @@ type EntryRow = {
 const listProjectsWithServerMock = vi.hoisted(() =>
   vi.fn<(options?: { coalesce?: boolean }) => Promise<{ entries: Array<EntryRow>; ok: boolean }>>(),
 );
-const deleteProjectEverywhereMock = vi.hoisted(() => vi.fn<(id: string, name?: string) => void>());
+const deleteProjectEverywhereMock = vi.hoisted(() =>
+  vi.fn<(id: string, name?: string) => boolean | Promise<boolean>>(() => true),
+);
 const reapAllEmptyDraftsMock = vi.hoisted(() => vi.fn(() => 0));
 const getProjectMock = vi.hoisted(() =>
   vi.fn<
@@ -41,7 +43,7 @@ vi.mock("~/lib/project-canvas/canvas-store", () => ({
    * （ISSUE #4678 的接线判据 —— 丢了它两路合并就静默失效）。 */
   listProjectsWithServer: (options?: { coalesce?: boolean }) => listProjectsWithServerMock(options),
   deleteProjectEverywhere: (id: string, name?: string) => {
-    deleteProjectEverywhereMock(id, name);
+    return deleteProjectEverywhereMock(id, name);
   },
   reapAllEmptyDrafts: () => reapAllEmptyDraftsMock(),
   getProject: (id: string) => getProjectMock(id),
@@ -119,6 +121,30 @@ describe("useWorksGallery", () => {
     // 确认框关掉、该行从列表里摘掉（不让用户以为没删掉、又点一次）。
     expect(result.current.pendingDelete).toBeNull();
     expect(result.current.projects).toHaveLength(0);
+  });
+
+  it("服务端删除失败：保留确认框与列表行，给出失败原因供重试", async () => {
+    listProjectsWithServerMock.mockResolvedValue({
+      entries: [entry({ id: "proj_orphan", name: "未命名", origin: "server" })],
+      ok: true,
+    });
+    deleteProjectEverywhereMock.mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useWorksGallery());
+    await expect.poll(() => result.current.loading).toBe(false);
+
+    act(() => {
+      result.current.requestDelete("proj_orphan");
+    });
+    let name: string | null = "sentinel";
+    await act(async () => {
+      name = await result.current.confirmDelete();
+    });
+
+    expect(name).toBeNull();
+    expect(result.current.pendingDelete?.id).toBe("proj_orphan");
+    expect(result.current.deleteError).toBe("删除失败，请检查网络或稍后重试");
+    expect(result.current.projects).toHaveLength(1);
+    expect(result.current.deleting).toBe(false);
   });
 
   it("取消不动任何东西", async () => {

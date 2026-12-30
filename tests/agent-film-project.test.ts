@@ -12,6 +12,7 @@ import {
   formatProjectList,
   parseCreateSessionResult,
   parseDeleteProjectResult,
+  parseProjectList,
 } from "../scripts/platform/agent-film-project.mjs";
 
 describe("项目入口：--list-projects / --new / --delete-project 的纯逻辑", () => {
@@ -48,6 +49,14 @@ describe("项目入口：--list-projects / --new / --delete-project 的纯逻辑
     expect(c.method).toBe("GET");
     expect(c.url).toBe(`${defaultBaseUrl()}/api/trpc/project.list`);
     expect(c.body).toBeUndefined();
+  });
+
+  it("parseProjectList 兼容 {items,total,hasMore} 与旧数组两种回包形状", () => {
+    const row = { id: "p1", name: "山与海", updatedAt: "2026-01-02T03:04:05.000Z" };
+    const envelope = (json: unknown) => ({ result: { data: { json } } });
+    expect(parseProjectList(envelope({ items: [row], total: 1, hasMore: false }))).toEqual([row]);
+    expect(parseProjectList(envelope([row]))).toEqual([row]);
+    expect(parseProjectList(envelope({ items: "bad", total: 0, hasMore: false }))).toEqual([]);
   });
 
   it("buildCreateSessionCall：POST 应用内 MCP 的 tools/call，参数带标题与创意", () => {
