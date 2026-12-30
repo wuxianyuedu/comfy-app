@@ -69,6 +69,38 @@
     ]
   },
   "notGates": {
+    "affected-tracked-paths.mjs": {
+      "what": "受影响用例链的 tracked 文件读取助手：优先复用共享仓库快照，否则回落 git ls-files",
+      "why": "模块件：被 affected-tests.mjs 静态 import，只提供巡检输入列表，不自行判红或决定退出码。"
+    },
+    "shell-outcomes.mjs": {
+      "what": "同步子进程收场判定（ran / aborted）与失败话术的纯函数模块",
+      "why": "模块件：被 launcher-core/shell.mjs re-export 并内部调用，只做结果归类与文案拼装，不判退出码。"
+    },
+    "process-runner.mjs": {
+      "what": "工具脚本异步子进程执行器、并发池与限流器",
+      "why": "模块件：为各门禁脚本提供统一子进程执行与整树回收能力，本身不定义判据也不决定退出码。"
+    },
+    "stats.cjs": {
+      "what": "子进程 spawn 与快照复用读数账本记录及聚合助手",
+      "why": "模块件：只累计与汇总 proc.jsonl 读数，被执行器与报表脚本调用，不判红。"
+    },
+    "index.mjs": {
+      "what": "scripts/lib/proc 子域的导出汇总入口",
+      "why": "模块件：仅 re-export 子进程执行器与读数接口，不含可执行入口或退出码判定。"
+    },
+    "repo-context.cjs": {
+      "what": "单轮仓库上下文快照生成、读取与查询助手（tracked 列表 / 暂存面 / MERGE_HEAD）",
+      "why": "模块件：提供共享只读快照供多个门禁脚本复用，不定义判据也不决定退码。"
+    },
+    "tracked-texts.cjs": {
+      "what": "全仓被跟踪文本读取助手（排除名单与二进制跳过）",
+      "why": "模块件：只负责按仓库根读取 tracked 文本，被 check-tracked-secrets 调用，不自行判红。"
+    },
+    "tracked-tree.cjs": {
+      "what": "git 检出身份与「路径是否缺席于 tracked 树」的查询助手",
+      "why": "模块件：统一复用仓库快照或 git ls-files 查询，被多个门禁脚本 import，不定义判据。"
+    },
     "test-layers.mjs": {
       "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
       "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"

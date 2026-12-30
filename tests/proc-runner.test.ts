@@ -21,7 +21,7 @@ describe("工具脚本子进程执行器", () => {
     const results = await mapLimit([1, 2, 3, 4, 5], 2, async (n) => {
       active += 1;
       peak = Math.max(peak, active);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise((resolve) => setTimeout(resolve, 0));
       active -= 1;
       return n * 2;
     });
@@ -38,7 +38,7 @@ describe("工具脚本子进程执行器", () => {
         runLimited(async () => {
           active += 1;
           peak = Math.max(peak, active);
-          await new Promise((resolve) => setTimeout(resolve, 4));
+          await new Promise((resolve) => setTimeout(resolve, 0));
           active -= 1;
         }),
       ),
