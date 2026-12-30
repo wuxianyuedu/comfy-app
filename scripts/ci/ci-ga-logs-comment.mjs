@@ -41,13 +41,15 @@ export function relayIdentitySha(sha) {
 /**
  * 「本跑有没有身份」那一行读数（ISSUE #6124）。**只念、不改三态**。
  *
- * @param {{sha:string, runId:string, scope:string}} c 身份读数
+ * @param {{sha:string, runId:string, scope:string, headSha?:string|undefined}} c 身份读数
  * @returns {string} 一行读数（有身份时念短 sha，没有时明说「认不出」）
  */
 export function relayIdentityReadout(c) {
   const sha = relayIdentitySha(c.sha);
+  const headSha = relayIdentitySha(c.headSha);
   if (sha !== "") {
-    return `[ga-logs-relay] 本跑身份：run ${c.runId} · sha ${sha.slice(0, 8)}（marker 里的 \`sha=\` 就是它）`;
+    const head = headSha === "" ? "" : ` · head_sha ${headSha.slice(0, 8)}`;
+    return `[ga-logs-relay] 本跑身份：run ${c.runId} · merge_sha ${sha.slice(0, 8)}${head}（marker \`sha=\`=merge/预合并侧 sha，\`head_sha=\`=源分支头；两者来源不同）`;
   }
   return (
     "[ga-logs-relay] 本跑没有身份：marker 的 `sha=` 是空串 ⇒ 本地读者不会把这条 relay " +
@@ -227,6 +229,9 @@ function redSection(redJobs, digest, hasLog) {
  */
 export function renderRelayDescriptionBlock(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const headShort = relayIdentitySha(c.headSha).slice(0, 8);
+  const shaLabel =
+    headShort === "" ? `merge_sha ${short}` : `merge_sha ${short} · head_sha ${headShort}`;
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
@@ -237,7 +242,7 @@ export function renderRelayDescriptionBlock(c) {
     title,
     "",
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
-    `run ${c.runId} · sha ${short} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
+    `run ${c.runId} · ${shaLabel} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
     "",
@@ -282,14 +287,17 @@ export function mergeRelayDescription(previous, block) {
  */
 export function relayCommentBody(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const headShort = relayIdentitySha(c.headSha).slice(0, 8);
+  const shaLabel =
+    headShort === "" ? `merge_sha ${short}` : `merge_sha ${short} · head_sha ${headShort}`;
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
   const redJobs = green ? "" : relayFailedJobsLine(relayFailedJobsInLog(c.logText));
   const headline =
     scope === RELAY_SCOPE.ALL
-      ? `GA 日志（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个 job`
-      : `GA 判红（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个失败 job`;
+      ? `GA 日志（run ${c.runId} · ${shaLabel}）：${String(c.jobs)} 个 job`
+      : `GA 判红（run ${c.runId} · ${shaLabel}）：${String(c.jobs)} 个失败 job`;
   return [
     relayMarkerLine(c),
     headline,
