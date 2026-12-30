@@ -378,4 +378,16 @@ describe("实现约束", () => {
     expect(WORKFLOW).toContain("fetch-depth: 0");
     expect(WORKFLOW).not.toContain("fetch-depth: 1");
   });
+
+  it("候选分支从基线切出并推到 CNB 源库（GitHub 检出的 origin 是镜像仓）", () => {
+    expect(PR_SOURCE).toContain('["rev-parse", "HEAD"]');
+    expect(PR_SOURCE).toContain('["checkout", ["-B", branch, baseSha]]');
+    expect(PR_SOURCE).toContain("https://cnb.cool/${slug}.git");
+    expect(PR_SOURCE).not.toContain('"push", ["--force", "origin"');
+  });
+
+  it("改完 lockfile 后同步安装记录（pre-commit 依赖新鲜度判据要它）", () => {
+    expect(PR_SOURCE).toContain('["install", "--lockfile-only"]');
+    expect(PR_SOURCE).toContain('["install", "--frozen-lockfile"]');
+  });
 });
