@@ -2,6 +2,9 @@
 /**
  * 函数长度扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.13 与第 19 章 §19.2。
  *
+ * 自研只留 **函数体行数**（oxlint 无 `max-lines-per-function`）；文件行数上限由 oxlint
+ * `max-lines`（全规则档）与 R5（`check-file-structure.cjs`，900 行硬闸）各自负责。
+ *
  * 两把尺：
  *   · **硬闸**：函数体超过 `HINT_LINES`(300) 行即阻断（全量档；增量档只扫本次改动的文件）。
  *   · **新代码目标值**：新写的函数超过 `NEW_FUNCTION_LINES`(200) 行阻断；合并基线里已超过
