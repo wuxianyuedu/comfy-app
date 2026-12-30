@@ -47,7 +47,6 @@
  *   · `GH_TOKEN`（退 1 时建可见单用，内置 `github.token` 即可；`issues: write`）
  *   · `GITHUB_REPOSITORY`（缺省 `wuxianyuedu/comfy-app`）· `GITHUB_RUN_ID`
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -63,9 +62,9 @@ import {
   prTitle,
 } from "./ci-dependency-update-model.mjs";
 import { fileBlockedIssue } from "./ci-dependency-update-blocked-issue.mjs";
+import { checkoutBranch, pushBranch, run } from "./ci-dependency-update-git.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
-/* 住在 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出，见那里的说明）；跨宿主叶子，`.ts` 必写。 */
-import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
+import { findPullForBranch } from "../ship/ship-core.mjs";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 该写的没写成 / `2` 没拿到读数）。 */
 export const CODE = { DONE: 0, WRITE_FAILED: 1, NO_FACT: 2 };
@@ -76,14 +75,6 @@ const DEFAULT_GH_REPO = "wuxianyuedu/comfy-app";
 
 /** 本仓检出根（`scripts/` 的上一层）—— 所有命令与 git 子进程在这里跑。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
-
-/** GitHub 托管 runner 没有全局 git 身份；提交时显式带上固定 bot 身份。 */
-const COMMIT_IDENTITY = [
-  "-c",
-  "user.name=github-actions[bot]",
-  "-c",
-  "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-];
 
 /**
  * 会被回显的每一处都先过它（令牌只出现在进程参数里）。
@@ -99,39 +90,6 @@ function redact(text) {
 /** @param {string} line 日志一行 @returns {void} */
 function log(line) {
   process.stdout.write(`${redact(line)}\n`);
-}
-
-/**
- * 跑一条命令，返回 stdout+stderr 与退码（不抛错：非零本身就是读数）。
- *
- * 参数一律走数组、**不开 shell**（`spawn-shell-scan.mjs` 那条判据守的就是这件事）。
- * 而「不开 shell 怎么在 Windows 上起得动」由 `resolveCommandInvocation` 的
- * `mjsBinRoot` 那一跳回答（ISSUE #5535）：`pnpm` / `git` 在 Windows 上命中的是
- * `.CMD` 垫片 —— Node 直起批处理是 `EINVAL`（规范 §2.1.1 的实测，与 Node 版本无关），
- * 所以先问 `node_modules/.bin` 里那份垫片「它指向哪儿」，拿到包真身的 JS 入口就用
- * `process.execPath` 起。解析不到（`cargo` 这类原生可执行文件、或在 PATH 上的 git）
- * 就照原样起这个名字 —— **不退回 `shell: true`**。
- *
- * @param {string} command 命令
- * @param {string[]} args 参数
- * @param {string} cwd 工作目录
- * @returns {{status: number, output: string}}
- */
-function run(command, args, cwd) {
-  const invocation = resolveCommandInvocation(command, args, {
-    probeArgs: [],
-    mjsBinRoot: ROOT,
-  });
-  const done = spawnSync(invocation.command, invocation.args, {
-    cwd,
-    encoding: "utf8",
-    timeout: 10 * 60_000,
-  });
-  return {
-    status: done.status ?? -1,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    output: `${done.stdout ?? ""}${done.stderr ?? ""}`,
-  };
 }
 
 /**
@@ -272,6 +230,10 @@ async function publishGroup(input) {
     );
     return { ok: true, branch, pr: null, retried: false };
   }
+  const checkedOut = checkoutBranch(branch, baseSha);
+  if (!checkedOut.ok) {
+    return { ok: false, detail: `${group.key}：${checkedOut.detail}` };
+  }
   const applied = applyGroup({ group });
   if (!applied.ok) {
     return { ok: false, detail: `${group.key}：${applied.detail}` };
@@ -279,7 +241,7 @@ async function publishGroup(input) {
   const pushed = pushBranch(branch, applied.touched, {
     token: pushToken,
     slug: ctx.slug,
-    baseSha,
+    log,
   });
   if (!pushed.ok) {
     return { ok: false, detail: `${group.key}：${pushed.detail}` };
@@ -294,7 +256,7 @@ async function publishGroup(input) {
     empty: true,
     token: pushToken,
     slug: ctx.slug,
-    baseSha,
+    log,
   });
   if (!retried.ok) {
     return { ok: false, detail: `${group.key}：重推失败 —— ${retried.detail}` };
@@ -320,63 +282,34 @@ async function createPullRequest(ctx, pr) {
     log(`[deps] ✓ ${pr.head} → PR #${String(number)}`);
     return { ok: true, number: number === 0 ? null : number };
   }
-  /* 409/422 是「同一条 head 已有 PR / base 无新提交」那一族：重推一次空提交再试。 */
+  /* 409/422 是「同一条 head 已有 PR / base 无新提交」那一族。重跑同日 workflow 时
+   * 同一条分支的开放 PR 已存在：先按 head 找回来复用，不重复建；找不到才走
+   * 「重推空提交再试」那一跳。 */
+  if (created.status === 409 || created.status === 422) {
+    const existing = await findOpenPull(ctx, pr.head);
+    if (existing !== null) {
+      log(`[deps] 已有开放 PR #${String(existing)}（${pr.head}）⇒ 复用，不重建`);
+      return { ok: true, number: existing };
+    }
+  }
   const retryable = created.status === 409 || created.status === 422;
   return { ok: false, retryable, detail: created.detail };
 }
 
 /**
- * 在这棵检出上从基线切出分支、提交改动并推到 CNB 源库。
- *
- * 推送地址显式取 CNB（不能用 `origin`）：GitHub Actions 检出的 `origin` 是镜像仓，
- * 令牌也不进 URL / remote 配置，只经 `git -c http.extraHeader=…` 传给 CNB。
- *
- * @param {string} branch 分支名
- * @param {string[]} files 这一笔要提交的路径（逐个点名，不 `git add -A`）
- * @param {{empty?: boolean | undefined, token: string, slug: string, baseSha: string}} input `empty` = 只推一笔空提交（重试那一跳）；`token` 推分支令牌（`repo-code:rw`）；`slug` CNB 源库坐标（`组织/仓库`）；`baseSha` 基线提交（脚本启动时的 HEAD；各组都从它切分支，不叠在前一组的提交上）
- * @returns {{ok: true} | {ok: false, detail: string}}
+ * 开放 PR 清单里按 head 分支找已有 PR。
+ * @param {{fetchImpl: typeof fetch, token: string, base: string, slug: string}} ctx CNB 连接
+ * @param {string} head 源分支名
+ * @returns {Promise<number | null>}
  */
-function pushBranch(branch, files, input) {
-  const repoRoot = process.cwd();
-  const { empty = false, token, slug, baseSha } = input;
-  const pushUrl = `https://cnb.cool/${slug}.git`;
-  /** @type {Array<[string, string[]]>} */
-  const steps = empty
-    ? [
-        ["commit", ["--allow-empty", "-m", `chore(deps): 重对齐 ${branch}`]],
-        ["push", ["--force", pushUrl, `HEAD:refs/heads/${branch}`]],
-      ]
-    : [
-        ["checkout", ["-B", branch, baseSha]],
-        ["add", ["--", ...files]],
-        [
-          "commit",
-          [
-            "-m",
-            `chore(deps): 依赖升级候选（${branch}）`,
-            "-m",
-            "由 .github/workflows/dependency-updates.yml 产出（ISSUE #5425）；只出候选，不自动合并。",
-          ],
-        ],
-        ["push", ["--force", pushUrl, `HEAD:refs/heads/${branch}`]],
-      ];
-  for (const [verb, args] of steps) {
-    const real =
-      verb === "push"
-        ? ["-c", `http.extraHeader=Authorization: Bearer ${token}`, verb, ...args]
-        : verb === "commit"
-          ? [...COMMIT_IDENTITY, verb, ...args]
-          : [verb, ...args];
-    const done = run("git", real, repoRoot);
-    if (done.status !== 0) {
-      return {
-        ok: false,
-        detail: `git ${verb} 退 ${String(done.status)}：${done.output.trim().slice(0, 200)}`,
-      };
-    }
+async function findOpenPull(ctx, head) {
+  const listed = await cnbCall(ctx, "GET", "pulls?state=open&page=1&page_size=100", {
+    retries: 1,
+  });
+  if (!listed.ok) {
+    return null;
   }
-  log(`[deps] 已推 ${branch}`);
-  return { ok: true };
+  return findPullForBranch(listed.json, head);
 }
 
 /**
