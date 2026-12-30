@@ -608,7 +608,6 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "跨文件重复块", tier: "ga-pr" },
   { name: "函数长度 TS", tier: "ga-pr" },
   { name: "函数长度 Rust", tier: "ga-pr" },
-  { name: "模块循环依赖", tier: "ga-pr" },
   { name: "端口推导跨语言一致性", tier: "ga-pr" },
   { name: "CHANGELOG 碎片", tier: "ga-pr" },
   { name: "主题色扫描", tier: "ga-pr" },

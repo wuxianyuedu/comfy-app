@@ -765,11 +765,6 @@ const SECOND_TIER: ReadonlyArray<readonly [string, string, string]> = [
     "node scripts/gates/check-function-length.cjs --staged",
   ],
   [
-    "模块循环依赖(硬闸)",
-    "check-circular-deps.cjs",
-    "node scripts/gates/check-circular-deps.cjs --staged",
-  ],
-  [
     "地基层零消费导出(硬闸)",
     "check-dead-exports.cjs",
     "node scripts/gates/check-dead-exports.cjs --staged",
@@ -784,11 +779,8 @@ const SECOND_TIER: ReadonlyArray<readonly [string, string, string]> = [
  */
 const AGGREGATED_AST_GATES: ReadonlyArray<string> = [
   "check-react-updater-purity.cjs",
-  "check-non-null-assertions.cjs",
   "check-void-floats.cjs",
-  "check-ts-duplicate-keys.cjs",
   "check-form-field-wiring.cjs",
-  "check-click-keyboard.cjs",
 ];
 
 describe("第二梯队全库扫描的输入面跳过接进 D 组（ISSUE #1747 续）", () => {
@@ -1069,13 +1061,12 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* `cn()` 静默丢类（ISSUE #6230）：纯读文件、零网络、零子进程，与上面几条同量级。 */
   ["cn() 静默丢类", "node scripts/gates/check-cn-lost-classes.cjs --staged"],
   ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
-  ["模块循环依赖(硬闸)", "node scripts/gates/check-circular-deps.cjs --staged"],
   /* 第三批挪进 D0 的七条（#5830）：D 组里剩下的、带 `--staged` 的判据全部搬进来
    * （`--changed` 的「故事面」留在 D 组：它的改动面含本地未暂存 / 未跟踪）。
    * 本机实测单条（暂存面命中时，中位）：格式化提交与行为改动分离 6.05s / AST 判据聚合
    * 4.65s / 断链 import 2.60s / 地基层零消费导出 2.10s / 视图层自己取数 1.99s /
    * import 别名统一 1.17s / 浮层层级刻度 0.78s。 */
-  ["AST 判据聚合（6 条共享一次解析）", "node scripts/gates/run-ast-gates.cjs --staged"],
+  ["AST 判据聚合（7 条共享一次解析）", "node scripts/gates/run-ast-gates.cjs --staged"],
   ["断链 import(硬闸)", "node scripts/gates/check-unreachable-imports.cjs --staged"],
   ["格式化提交与行为改动分离", "node scripts/gates/check-reformat-only.cjs --staged"],
   ["浮层层级刻度硬闸", "node scripts/gates/check-overlay-z.cjs --staged"],
