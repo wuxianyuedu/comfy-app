@@ -11,7 +11,7 @@
  *
  * ## 它是读数，不是判据
  *
- * 十项**全部转调既有入口**（清单与转调对象在 `doctor-checks.mjs` 文件头），本入口
+ * 十一项**全部转调既有入口**（清单与转调对象在 `doctor-checks.mjs` 文件头），本入口
  * 只做三件事：跑一遍 → 归一成三态 → 给下一步。判据仍只有一份出处
  * （`scripts/gates/**` 与 `.githooks/pre-commit`），doctor 不是第二套判定 ——
  * 它**不进 pre-commit**，也**不许**被读成「跑过了就等于环境好了」。
@@ -24,7 +24,7 @@
  * | `缺`     | 量到了、缺（附可执行下一步） | 1    |
  * | `没量到` | 拿不到读数（附原因）         | 2    |
  *
- * 汇总退码取十项的**最坏值**（`没量到` 压 `缺` 压 `ok`）—— 一份「`.env` 缺 + 检索 MCP
+ * 汇总退码取十一项的**最坏值**（`没量到` 压 `缺` 压 `ok`）—— 一份「`.env` 缺 + 检索 MCP
  * 没量到」的读数退 1 会让人以为「修完 `.env` 就好了」，而那一项连查都没查成。
  * **`没量到` 绝不落成 `ok`**：那是本单要治的那种静默。
  *
@@ -50,7 +50,7 @@
  *   pnpm doctor:env --fix-db [--dry-run]
  *                              显式扩展：建索引 / 补迁移；`--dry-run` 只打印命令
  *
- * 退出码：0 = 十项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。
+ * 退出码：0 = 十一项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。
  */
 import path from "node:path";
 import process from "node:process";
@@ -331,7 +331,7 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
     return code;
   }
 
-  process.stdout.write(`${TAG} 只读体检（十项全部转调既有入口；它不是门禁，跑过 ≠ 环境好了）\n`);
+  process.stdout.write(`${TAG} 只读体检（十一项全部转调既有入口；它不是门禁，跑过 ≠ 环境好了）\n`);
   for (const it of items) {
     for (const line of renderItem(it)) {
       process.stdout.write(`${line}\n`);

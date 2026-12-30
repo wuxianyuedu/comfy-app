@@ -41,6 +41,29 @@ export function parseContractsWithDiagnostics(raw: unknown): ContractParseResult
   return { contracts: parseModeContracts(raw), rejected };
 }
 
+/** 单模式导入：接受单个契约对象或契约数组，只取当前模式要覆盖的那一份
+ *  （数组里优先取同模式码的条目），并把模式码固定为当前模式。 */
+export function parseModeImportWithDiagnostics(
+  raw: unknown,
+  mode: string,
+): { contract: ModeContract | null; rejected: Array<ContractRejection> } {
+  if (Array.isArray(raw) && raw.length === 0) {
+    return { contract: null, rejected: [{ index: -1, reason: "JSON 里没有契约条目" }] };
+  }
+  const parsed = parseContractsWithDiagnostics(Array.isArray(raw) ? raw : [raw]);
+  if (parsed.contracts.length === 0) {
+    return { contract: null, rejected: parsed.rejected };
+  }
+  const upper = mode.toUpperCase();
+  const picked =
+    parsed.contracts.find((contract) => contract.mode.toUpperCase() === upper) ??
+    parsed.contracts[0];
+  return {
+    contract: picked ? { ...picked, mode: upper } : null,
+    rejected: parsed.rejected,
+  };
+}
+
 export type ContractDiff = {
   addedInputs: Array<string>;
   addedModes: Array<string>;

@@ -7,7 +7,7 @@
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { effectiveModeContract } from "../mode-contract-config";
-import type { ModeContract } from "~/lib/workshop/model-mode-contract";
+import { modeContractSignature, type ModeContract } from "~/lib/workshop/model-mode-contract";
 import { changeSummaryFor, useModeContractHistory } from "./use-mode-contract-history";
 import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import type { useModeContracts } from "./use-mode-contracts";
@@ -86,7 +86,7 @@ export function useModeContractDraftState(registry: ReturnType<typeof useModeCon
       return false;
     }
     const effective = effectiveModeContract(mode, registry.contracts, registry.configured).contract;
-    return JSON.stringify(draft) !== JSON.stringify(effective);
+    return modeContractSignature(draft) !== modeContractSignature(effective);
   }, [draft, mode, registry.contracts, registry.configured]);
 
   const doSelect = useCallback(
