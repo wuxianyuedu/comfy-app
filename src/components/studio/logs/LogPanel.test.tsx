@@ -329,9 +329,6 @@ describe("LogPanel 日志面板", () => {
     });
     render(<LogPanel />);
 
-    /* 该分类出现在下拉选项里（带它自己的计数），而不是只在「全部来源」下能看见。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const optionTexts = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
     expect(useLogStore.getState().countsByOrigin.console.all).toBe(1);
 
     act(() => {
@@ -341,7 +338,6 @@ describe("LogPanel 日志面板", () => {
     expect(screen.queryByText(/开发服务已就绪/)).not.toBeInTheDocument();
     /* 计数与内容同口径：按钮上的数就是切过去能看到的行数。 */
     expect(levelButton("全部").textContent).toContain("1");
-    void optionTexts;
   });
 
   it("来源列表里每一项都自带「条数 / 信息 / 警告 / 错误」的计数", async () => {

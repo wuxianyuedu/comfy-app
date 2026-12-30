@@ -9,7 +9,6 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import {
   getWorkflowRunStoreSnapshot,
-  listWorkflowRuns,
   subscribeWorkflowRunStore,
 } from "~/lib/workflow/workflow-run-store";
 
@@ -69,9 +68,8 @@ export function useWorkflowLibraryFilters(
 
   const filteredWorkflows = useMemo(() => {
     // 依赖 runSnapshot：运行记录变化时重算最近运行时间/排序。
-    void runSnapshot;
     const lastRunAt: Record<string, number> = {};
-    for (const run of listWorkflowRuns()) {
+    for (const run of runSnapshot.runs) {
       const ts = run.startedAt;
       if (!Number.isFinite(ts)) {
         continue;

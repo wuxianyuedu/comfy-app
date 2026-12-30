@@ -67,7 +67,7 @@ export function planStubResults(
   const results = procedures.map(
     (procedure) => Object.entries(handlers).find(([name]) => procedure.includes(name))?.[1],
   );
-  if (results.some((result) => result === undefined)) {
+  if (results.includes(undefined)) {
     return null;
   }
   return results;
@@ -86,7 +86,7 @@ export async function stubTrpc(page: Page, handlers: Record<string, unknown>): P
     const results = procedures.map(
       (procedure) => Object.entries(handlers).find(([name]) => procedure.includes(name))?.[1],
     );
-    if (results.length === 0 || results.some((r) => r === undefined)) {
+    if (results.length === 0 || results.includes(undefined)) {
       await route.continue();
       return;
     }

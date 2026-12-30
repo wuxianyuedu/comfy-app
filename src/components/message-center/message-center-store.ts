@@ -173,7 +173,7 @@ const MESSAGE_KINDS: ReadonlyArray<MessageKind> = ["update", "restart", "offline
 
 /** 只认白名单里的档位；持久化里的 kind 是外部输入，先收窄再采用。 */
 function isMessageKind(v: unknown): v is MessageKind {
-  return typeof v === "string" && MESSAGE_KINDS.some((kind) => kind === v);
+  return typeof v === "string" && (MESSAGE_KINDS as ReadonlyArray<unknown>).includes(v);
 }
 
 /** 一条记录是否可用（字段齐、类型对、kind 认识）。

@@ -19,7 +19,7 @@ import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 const PROVIDER_TYPES: ReadonlyArray<LLMProviderType> = ["local", "remote"];
 
 function isLLMProviderType(v: unknown): v is LLMProviderType {
-  return typeof v === "string" && PROVIDER_TYPES.some((provider) => provider === v);
+  return typeof v === "string" && (PROVIDER_TYPES as ReadonlyArray<unknown>).includes(v);
 }
 
 function isTaskType(v: unknown): v is TaskType {

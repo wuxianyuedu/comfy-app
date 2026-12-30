@@ -29,16 +29,14 @@ function characterDetailSubtitle(character: CharacterDetail | null): string {
   if (character === null) {
     return "加载中…";
   }
-  return (
-    [
-      character.archetype === "" ? "未设原型" : character.archetype,
-      character.gender,
-      CHARACTER_STATUS_LABELS[character.status] ?? character.status,
-    ]
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-      .filter((part) => part !== "" && part !== undefined)
-      .join(" · ")
-  );
+  return [
+    character.archetype === "" ? "未设原型" : character.archetype,
+    character.gender,
+    CHARACTER_STATUS_LABELS[character.status] ?? character.status,
+  ]
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+    .filter((part) => part !== "" && part !== undefined)
+    .join(" · ");
 }
 
 function resolveActivePortrait(

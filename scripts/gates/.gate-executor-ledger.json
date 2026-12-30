@@ -16,6 +16,10 @@
       "why": "**只读盘点入口，不是判据**（ISSUE #6311 / #5423）：`pnpm deps:unused` 由它注入 `SKIP_ENV_VALIDATION=1` 后转起本地 knip，只把未使用依赖 / 未引用文件 / 幽灵依赖摆到台面上；knip 带 `--no-exit-code`，这一档不判红、不自动删除、不进 pre-commit / check:all（契约测试 `tests/deps-unused.test.ts` 钉住这些口径）。它有三态退码（起不来给非 0），所以按 §13.5.12 登记为按需召唤，不塞进 notGates。",
       "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
     },
+    "dual-ts-parity.mjs": {
+      "why": "**两套编译器的诊断差集复算入口，不是提交钩子档**（规范 §13.5.14.3）：本仓 devDependencies 里 `@typescript/native`（TS7，`tsc --noEmit` 那条主面）与 `typescript`（typescript6 别名，oxlint 的 typescript 侧解析用）是两份不同的编译器，而「`tsc` 绿」这句话此前没写清是哪一套、也没人证明另一套同样绿。本入口把两套各跑一遍同一份 tsconfig、比 `(文件, 行, TS 码)` 的对称差集。不进 pre-commit / check:all：两套全量约 90s（主面 13s + 另一套 75s），而它判的是「两套编译器等价」这个不随每次改动变化的前提（改依赖版本 / 改严格度项 / 动 `@ts-expect-error` 之后复核一次即可）。登记见 quality-gate 的 dualTscParity `run: false` 与 .on-demand-duties.json 的 dual-ts-parity。它确是**判定型**（三态退码：0 差集为空 / 1 差集非空 / 2 没跑起来），所以按 §13.5.12 走「登记按需召唤」那一格，不是 notGates。",
+      "who": "复核两套 TypeScript 编译器（ts7 native ⇄ typescript6）的诊断差集：pnpm check:dual-ts-parity（= node scripts/gates/dual-ts-parity.mjs；--config tsconfig.scripts.json 换配置文件、--json 结构化结论）。跑它的现场：升 @typescript/native 或 typescript 别名版本、改 tsconfig.json 的严格度项、新增或清理 @ts-expect-error 一类位置、以及任何一次「tsc 绿了但某个执行者看到的却是红」的归因。"
+    },
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
       "who": "全量 lint 的两侧复算读数入口（ISSUE #5550）：命令从 package.json 的 lint 现读、本检出真跑一次、基线侧整条交 base-check --json 判归属。跑法：pnpm check:lint:recompute（--no-baseline 只量本检出，--json 出结构化结论）。"
@@ -2300,6 +2304,14 @@
     "doc-reading-table.mjs": {
       "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
       "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
+    },
+    "shell-inputs.mjs": {
+      "what": "壳输入内容指纹（五类壳输入逐文件 sha256 再组合）与壳旁戳记的读写（`shellStaleWarning` 与构建收尾步共用的唯一实现）",
+      "why": "模块件：被 `scripts/launcher-core/preflight.mjs` 与 `scripts/build/shell-input-stamp.mjs` 静态 import，自身没有命令行入口、不判退出码；它是判据的输入层（指纹算法与戳记形态），不是判据。"
+    },
+    "shell-input-stamp.mjs": {
+      "what": "编壳成功后的收尾步：把当前壳输入内容指纹写到壳 exe 旁（`.comfy-shell-inputs.json`）",
+      "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
       "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",

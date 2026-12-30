@@ -56,7 +56,7 @@ function isComfySessionMark(v: unknown): v is ComfySessionMark {
   if (!(v["pid"] === null || typeof v["pid"] === "number")) {
     return false;
   }
-  if (!SESSION_MODES.some((mode) => v["mode"] === mode)) {
+  if (!(SESSION_MODES as ReadonlyArray<unknown>).includes(v["mode"])) {
     return false;
   }
   const exited = v["exited"];
