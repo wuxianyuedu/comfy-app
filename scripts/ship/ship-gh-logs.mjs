@@ -206,41 +206,41 @@ export function selectRunForPr(runs, number) {
 }
 
 /**
- * relay 的 sha 是不是我们要的那一笔（短 sha 比前缀）。没有目标 sha 时恒真 ——
- * 那种情况下调用方本来就在读「最新一条」（#3437 原行为）。
- *
- * @param {string | null | undefined} want 目标 sha（未归一，可能未给）
- * @param {unknown} [got] relay marker 里的 sha
- * @returns {boolean} 是不是同一笔
+ * relay 的 sha 是不是我们要的那一笔（短 sha 比前缀）。没有目标 sha 时恒真。
+ * marker 的 `sha` 与 `head_sha` 来源不同，任一命中即同一笔（同 `pickRelayForSha`）。
+ * @param {string | null | undefined} want @param {unknown} [got] @param {unknown} [headGot]
+ * @returns {boolean}
  */
-export function shaMatches(want, got = "") {
+export function shaMatches(want, got = "", headGot = "") {
   const w = normalizeSha(want);
   if (w === null) {
     return true;
   }
-  const g = String(got ?? "").toLowerCase();
-  const n = Math.min(g.length, w.length);
-  return g !== "" && g.slice(0, n) === w.slice(0, n);
+  const matchOne = (candidate) => {
+    const g = String(candidate ?? "").toLowerCase();
+    const n = Math.min(g.length, w.length);
+    return g !== "" && g.slice(0, n) === w.slice(0, n);
+  };
+  return matchOne(got) || matchOne(headGot);
 }
 
 /**
- * 比对「relay 属于哪一笔」与「我们要哪一笔」，给一句可直接读的判决（ISSUE #5890）。
- *
- * 不给目标 sha 时明说「没有 sha 判据」—— 那种情况下读到的是最新一条 relay，与当前
- * HEAD 未必是同一笔；不把这件事说出来，「旧 sha 冒充当前失败」就还是隐形的。
- *
- * @param {string | null | undefined} want 目标 sha（未归一，可能未给）
- * @param {unknown} [got] relay marker 里的 sha
- * @returns {string} 拼在身份读数尾部的一句话
+ * 比对 relay 与目标 sha，给一句可直接读的判决。
+ * @param {string | null | undefined} want @param {unknown} [got] @param {unknown} [headGot]
+ * @returns {string}
  */
-export function shaVerdict(want, got = "") {
+export function shaVerdict(want, got = "", headGot = "") {
   const w = normalizeSha(want);
   if (w === null) {
     return ` · 本次没有 sha 判据（读到的是最新一条 relay，未必属于当前 HEAD）`;
   }
-  return shaMatches(w, got)
-    ? ` · 与目标 sha ${shortRelaySha(w)} 一致`
-    : ` · 与目标 sha ${shortRelaySha(w)} **不一致**`;
+  const g = String(got ?? "").toLowerCase();
+  const h = String(headGot ?? "").toLowerCase();
+  const by = shaMatches(w, got, "") ? "marker sha" : shaMatches(w, "", headGot) ? "head_sha" : null;
+  if (by) {
+    return ` · 与目标 sha ${shortRelaySha(w)} 一致（按 ${by}）`;
+  }
+  return ` · 与目标 sha ${shortRelaySha(w)} **不一致**（marker sha=${shortRelaySha(g)} · head_sha=${shortRelaySha(h) || "n/a"}；两者来源不同，任一命中才算同一笔）`;
 }
 
 /**
