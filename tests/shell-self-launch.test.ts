@@ -112,10 +112,10 @@ describe("壳自编排：认亲判据", () => {
     ]) {
       expect(fs.existsSync(path.join(ROOT, rel)), `${rel} 应已删除`).toBe(false);
     }
-    // 唯一的双击入口（.ps1 壳层）指向那个 exe 本身，不再指向第二层启动器。
-    const entry = read("tools/start/start-tauri.ps1");
-    expect(entry).toContain("src-tauri");
-    expect(entry).toContain("app.exe");
+    // 入口只转交 dispatcher；启动目标仍是 app.exe 本身，不再指向第二层启动器。
+    const target = read("scripts/devtools/start-tauri.mjs");
+    expect(read("tools/start/start-tauri.ps1")).toContain("scripts/devtools/tool-dispatch.mjs");
+    expect(target).toMatch(/src-tauri[\s\S]*app\.exe/);
   });
 });
 

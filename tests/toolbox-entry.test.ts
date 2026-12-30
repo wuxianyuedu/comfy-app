@@ -51,18 +51,31 @@ describe("tools/start/toolbox.ps1：Windows 双击入口形态", () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   });
 
-  it("头注释写清跨平台等价与双击会打开浏览器", () => {
-    const text = bytes.toString("utf8");
-    expect(text).toContain("跨平台等价：pnpm toolbox");
-    expect(text).toContain("--open");
-    expect(text).toContain("自动用系统默认浏览器");
+  it("registry 头元数据写清跨平台等价与自动打开浏览器参数", () => {
+    const registry: unknown = JSON.parse(
+      readFileSync(join(ROOT, "tools/tools.registry.json"), "utf8"),
+    );
+    const tools = isRecord(registry) && Array.isArray(registry["tools"]) ? registry["tools"] : [];
+    const tb = tools.find(
+      (item): item is Record<string, unknown> =>
+        isRecord(item) && item["id"] === "ps1:tools/start/toolbox.ps1",
+    );
+    expect(tb?.["altCommand"]).toBe("pnpm toolbox");
+    const description = typeof tb?.["description"] === "string" ? tb["description"] : "";
+    expect(description).toContain("--open");
+    expect(description).toContain("自动用系统默认浏览器");
+    expect(tb?.["dispatch"]).toMatchObject({
+      kind: "pnpm",
+      script: "toolbox",
+      fixedArgs: ["--open"],
+    });
   });
 
-  it("只做定位 → 转交 → 收尾：经 pnpm 转交，不在 .ps1 里再起一份服务", () => {
+  it("只做定位 → 转交 → 收尾：经 dispatcher 转交，不在 .ps1 里再起一份服务", () => {
     const text = bytes.toString("utf8");
-    expect(text).toContain("Get-ProjectRoot");
-    expect(text).toContain("Complete-Entry");
-    expect(text).toContain('"run", "toolbox", "--", "--open"');
+    expect(text).toContain("scripts/devtools/tool-dispatch.mjs");
+    expect(text).toContain('"ps1:tools/start/toolbox.ps1"');
+    expect(text).toContain("exit $LASTEXITCODE");
     expect(text).not.toContain("http.createServer");
     expect(text).not.toContain("server.listen");
   });
