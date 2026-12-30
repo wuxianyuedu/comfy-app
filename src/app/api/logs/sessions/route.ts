@@ -38,7 +38,7 @@ import { listRuntimeLogFiles, type RuntimeLogFileEntry } from "~/lib/log/runtime
  */
 
 function isRuntimeLogSource(v: unknown): v is RuntimeLogSource {
-  return typeof v === "string" && RUNTIME_LOG_SOURCES.some((source) => source === v);
+  return typeof v === "string" && (RUNTIME_LOG_SOURCES as ReadonlyArray<unknown>).includes(v);
 }
 
 /** 单次请求最多返回的正文字节数（约 40 万字符量级）。 */

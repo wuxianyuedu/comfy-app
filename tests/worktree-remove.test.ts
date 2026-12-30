@@ -95,7 +95,7 @@ function runRemove(checkout: string, wt: string) {
 function registeredWorktree(checkout: string, wt: string): boolean {
   const r = gitIn(checkout, ["worktree", "list", "--porcelain"]);
   expect(r.status, `git worktree list: ${r.stderr}`).toBe(0);
-  return r.stdout.split("\n").some((line) => line === `worktree ${wt}`);
+  return r.stdout.split("\n").includes(`worktree ${wt}`);
 }
 
 /** 两形共用一套断言：worktree 收干净、登记没了、主树的哨兵逐字还在。 */

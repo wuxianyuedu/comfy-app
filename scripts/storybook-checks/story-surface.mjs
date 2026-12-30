@@ -589,7 +589,7 @@ export function dominantGroup(stories) {
 /** `title` 的第一段（分组前缀）；没有 title 时给 null。
  *  @param {string | null} title @returns {string | null} */
 function groupOf(title) {
-  if (title === null || !title.includes("/")) {
+  if (!title?.includes("/")) {
     return null;
   }
   return title.split("/")[0] ?? null;

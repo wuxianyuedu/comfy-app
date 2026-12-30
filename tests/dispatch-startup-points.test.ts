@@ -66,21 +66,19 @@ const REPO_SOURCES = scanRepoSources();
 function loopCallSites(): Array<string> {
   /* 先按原文粗筛（实测：面 1371 份、读 + prefilter 188ms、命中 3 份），
    * 只对幸存者剥注释再判形状 —— 这一格的语义不变，成本也不变成 1371 次正则。 */
-  return (
-    REPO_SOURCES.filter((rel) =>
-      readFileSync(path.join(ROOT, rel), "utf8").includes("startDispatchLoop"),
-    )
-      /* 只数**调用点**：声明行（`export function startDispatchLoop(`）与 barrel 的
-       * 再导出列表都带这个名字，把它们算进来会把 dispatch 自己报成第二个启动点。 */
-      .filter((rel) =>
-        code(rel)
-          .split("\n")
-          .some(
-            (line) =>
-              line.includes("startDispatchLoop(") && !line.includes("function startDispatchLoop"),
-          ),
-      )
-  );
+  return REPO_SOURCES.filter((rel) =>
+    readFileSync(path.join(ROOT, rel), "utf8").includes("startDispatchLoop"),
+  )
+    /* 只数**调用点**：声明行（`export function startDispatchLoop(`）与 barrel 的
+     * 再导出列表都带这个名字，把它们算进来会把 dispatch 自己报成第二个启动点。 */
+    .filter((rel) =>
+      code(rel)
+        .split("\n")
+        .some(
+          (line) =>
+            line.includes("startDispatchLoop(") && !line.includes("function startDispatchLoop"),
+        ),
+    );
 }
 
 describe("派发循环的启动点：每宿主一处，且只一处", () => {

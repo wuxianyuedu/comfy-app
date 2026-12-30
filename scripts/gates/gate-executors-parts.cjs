@@ -150,7 +150,6 @@ function testFiles() {
  * @returns {{commandText: string, testSources: Array<{rel:string,text:string}>}}
  */
 function executorSources() {
-  let vanishedTests = 0;
   const commandParts = [];
   for (const rel of EXECUTOR_SOURCES) {
     const full = path.join(ROOT, rel);
@@ -166,7 +165,6 @@ function executorSources() {
     if (src === null) {
       /* 这一轮没读到那一份文件 —— 计数进结论行，不许静默（静默会让「某条判据的执行者
          只剩这一份文件」这种情况读成「没有执行者」，报出一条假红）。 */
-      vanishedTests += 1;
       continue;
     }
     if (/\b(?:execFileSync|execFile|spawnSync|spawn)\s*\(/.test(src)) {

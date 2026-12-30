@@ -100,7 +100,6 @@ function expandIdea(
   meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
 ): Array<Scene> {
   const tone = meta.tone || "温暖治愈";
-  const type = meta.type;
   const base = idea.replace(/[。.！!？?\s]+$/, "");
 
   const template: ReadonlyArray<Omit<Scene, "id">> = [
@@ -130,7 +129,6 @@ function expandIdea(
     },
   ];
 
-  void type;
   // 逐字段展开而不是 `{ id, ...t }` 一把梭：Scene 未来加字段时，这里少给一个
   // tsc 会立刻报缺属性——把「新字段是否需要在预制模板里给个默认」这道问题
   // 留在编译器手里，而不是等运行时用到才发现是 undefined。

@@ -86,7 +86,7 @@ export function runRelease(ctx) {
       }
       const back = readCommentBodies({ run, slug, number });
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      if (!back || !back.some((body) => String(body ?? "").includes(sentence))) {
+      if (!back?.some((body) => String(body ?? "").includes(sentence))) {
         log(`[ship] #${number} 误领释放评论写后回读里看不到 ⇒ 标签保留`);
         return CODE.NOT_RUN;
       }

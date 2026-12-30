@@ -41,11 +41,11 @@ import type {
 const PROVIDER_TYPES: ReadonlyArray<LLMProviderType> = ["local", "remote"];
 
 function isLLMProviderType(v: unknown): v is LLMProviderType {
-  return typeof v === "string" && PROVIDER_TYPES.some((provider) => provider === v);
+  return typeof v === "string" && (PROVIDER_TYPES as ReadonlyArray<unknown>).includes(v);
 }
 
 function isRemoteModelKind(v: unknown): v is RemoteModelKind {
-  return typeof v === "string" && REMOTE_MODEL_KINDS.some((kind) => kind === v);
+  return typeof v === "string" && (REMOTE_MODEL_KINDS as ReadonlyArray<unknown>).includes(v);
 }
 
 /** 只把「键都在任务白名单、值都是数字」的字典收窄成按任务温度覆盖表（空字典也合法）。 */
