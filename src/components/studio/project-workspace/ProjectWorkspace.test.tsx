@@ -14,8 +14,15 @@ const mocks = vi.hoisted(() => ({
     refresh: vi.fn(),
     run: {},
   },
-  homeProps: [] as Array<Record<string, unknown>>,
-  railProps: [] as Array<Record<string, unknown>>,
+  homeProps: [] as Array<{
+    onNavigate?: (view: string) => void;
+    projectId?: string;
+  }>,
+  railProps: [] as Array<{
+    onSelect?: (next: string) => void;
+    overview?: unknown;
+    unavailable?: boolean;
+  }>,
   useProjectHome: vi.fn(),
 }));
 
@@ -38,13 +45,17 @@ vi.mock("~/components/studio/shell/LazyViews", () => {
   };
 });
 vi.mock("~/components/studio/project-home", () => ({
-  ProjectHomePage: (props: Record<string, unknown>) => {
+  ProjectHomePage: (props: { onNavigate?: (view: string) => void; projectId?: string }) => {
     mocks.homeProps.push(props);
     return null;
   },
 }));
 vi.mock("./ProjectSectionRail", () => ({
-  ProjectSectionRail: (props: Record<string, unknown>) => {
+  ProjectSectionRail: (props: {
+    onSelect?: (next: string) => void;
+    overview?: unknown;
+    unavailable?: boolean;
+  }) => {
     mocks.railProps.push(props);
     return null;
   },
@@ -100,11 +111,14 @@ describe("ProjectWorkspace 的单一项目主页 controller", () => {
     );
 
     const rail = mocks.railProps[0];
-    const onSelect = rail?.["onSelect"];
+    const onSelect = rail?.onSelect;
     expect(typeof onSelect).toBe("function");
+    if (typeof onSelect !== "function") {
+      throw new Error("ProjectSectionRail 应收到 onSelect");
+    }
     for (const section of ["canvas", "film", "library", "outputs", "workshop"]) {
       act(() => {
-        (onSelect as (next: string) => void)(section);
+        onSelect(section);
       });
     }
     const byName = new Map(mocks.childProps.map((entry) => [entry.name, entry.projectId]));
@@ -117,10 +131,13 @@ describe("ProjectWorkspace 的单一项目主页 controller", () => {
     });
 
     const home = mocks.homeProps.at(-1);
-    const navigate = home?.["onNavigate"];
+    const navigate = home?.onNavigate;
     expect(typeof navigate).toBe("function");
+    if (typeof navigate !== "function") {
+      throw new Error("ProjectHomePage 应收到 onNavigate");
+    }
     act(() => {
-      (navigate as (view: string) => void)("workshop");
+      navigate("workshop");
     });
     expect(onNavigate).toHaveBeenCalledWith("workshop", "p1");
   });

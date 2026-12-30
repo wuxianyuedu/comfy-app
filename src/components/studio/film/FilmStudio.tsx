@@ -67,9 +67,9 @@ export const FilmStudio = ({ projectId }: { projectId?: string | undefined } = {
 
   /* 空态出口：把项目页切到工坊的「镜头生图」分区（项目页容器订阅 project:section）。 */
   const handleGoToShots = useCallback(() => {
-    const projectId = c.activeProjectId;
-    if (projectId !== null && projectId !== "") {
-      requestProjectSection(projectId, "shots");
+    const targetProjectId = c.activeProjectId;
+    if (targetProjectId !== null && targetProjectId !== "") {
+      requestProjectSection(targetProjectId, "shots");
     }
   }, [c.activeProjectId]);
 
