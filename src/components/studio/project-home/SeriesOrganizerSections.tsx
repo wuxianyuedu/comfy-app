@@ -6,6 +6,8 @@ import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
 import { textHandler } from "~/lib/form-props";
 import { cn } from "~/lib/utils";
 import { EpisodeMetaEditor } from "./EpisodeMetaEditor";
+import { InlineRenameInput } from "./InlineRenameInput";
+import { SeriesDeleteButton } from "./SeriesDeleteButton";
 import type { useSeriesOrganizer } from "./hooks/use-series-organizer";
 
 /* 改名输入是行内裸 input（无边框），必须靠焦点环表达焦点（评审 / 03 §3.16.2 第 9 条）；
@@ -35,14 +37,11 @@ export const SeriesOrganizerSeriesSection = ({
               )}
               key={s.id}
             >
-              <input
+              <InlineRenameInput
+                ariaLabel="系列名称"
                 className={RENAME_INPUT_CLASS}
-                defaultValue={s.title}
-                onBlur={(e) => {
-                  if (e.target.value && e.target.value !== s.title) {
-                    c.renameSeries(s.id, e.target.value);
-                  }
-                }}
+                onRename={(title) => c.renameSeries(s.id, title)}
+                value={s.title}
               />
               <Button
                 className="h-7 px-2 text-xs"
@@ -53,15 +52,11 @@ export const SeriesOrganizerSeriesSection = ({
               >
                 {c.seriesId === s.id ? "收起" : "展开"}
               </Button>
-              <Button
-                className="text-destructive h-7 px-2 text-xs"
-                onClick={() => {
-                  c.deleteSeries(s.id);
-                }}
-                variant="ghost"
-              >
-                删除
-              </Button>
+              <SeriesDeleteButton
+                description={`删除系列「${s.title}」将连同其下所有季、集及角色关联一并永久删除，且不可恢复。`}
+                onDelete={() => c.deleteSeries(s.id)}
+                title="删除此系列？"
+              />
             </div>
           ))}
         </div>
@@ -74,14 +69,24 @@ export const SeriesOrganizerSeriesSection = ({
           />
           <Button
             className="h-8"
-            disabled={!newSeries.trim() || c.seriesList === undefined}
+            disabled={!newSeries.trim() || c.seriesList === undefined || c.createSeriesPending}
             onClick={() => {
-              c.createSeries(newSeries.trim());
-              setNewSeries("");
+              const title = newSeries.trim();
+              if (title === "") {
+                return;
+              }
+              void c
+                .createSeries(title)
+                .then(() => {
+                  setNewSeries("");
+                })
+                .catch(() => {
+                  /* catch-ignore: 创建失败已由 mutation 的 onError toast 反馈，输入保留供重试 */
+                });
             }}
             variant="primary-solid"
           >
-            新建系列
+            {c.createSeriesPending ? "创建中…" : "新建系列"}
           </Button>
         </div>
       </div>
@@ -111,14 +116,11 @@ export const SeriesOrganizerSeasonSection = ({
                 key={se.id}
               >
                 <span className="text-ink-faint w-6 text-xs">S{se.seasonNumber}</span>
-                <input
+                <InlineRenameInput
+                  ariaLabel="季名称"
                   className={RENAME_INPUT_CLASS}
-                  defaultValue={se.title}
-                  onBlur={(e) => {
-                    if (e.target.value !== se.title) {
-                      c.renameSeason(se.id, e.target.value);
-                    }
-                  }}
+                  onRename={(title) => c.renameSeason(se.id, title)}
+                  value={se.title}
                 />
                 <Button
                   className="h-7 px-2 text-xs"
@@ -129,15 +131,11 @@ export const SeriesOrganizerSeasonSection = ({
                 >
                   {c.seasonId === se.id ? "收起" : "展开"}
                 </Button>
-                <Button
-                  className="text-destructive h-7 px-2 text-xs"
-                  onClick={() => {
-                    c.deleteSeason(se.id);
-                  }}
-                  variant="ghost"
-                >
-                  删除
-                </Button>
+                <SeriesDeleteButton
+                  description={`删除第 ${se.seasonNumber} 季「${se.title}」将连同其下所有集一并永久删除，且不可恢复。`}
+                  onDelete={() => c.deleteSeason(se.id)}
+                  title="删除此季？"
+                />
               </div>
             ))}
           </div>
@@ -155,12 +153,18 @@ export const SeriesOrganizerSeasonSection = ({
                 if (c.seriesId === null || c.seriesId === "") {
                   return;
                 }
-                c.createSeason(c.seriesId, newSeason.trim());
-                setNewSeason("");
+                void c
+                  .createSeason(c.seriesId, newSeason.trim())
+                  .then(() => {
+                    setNewSeason("");
+                  })
+                  .catch(() => {
+                    /* catch-ignore: 创建失败已由 mutation 的 onError toast 反馈，输入保留供重试 */
+                  });
               }}
               variant="outline"
             >
-              新建季
+              {c.createSeasonPending ? "创建中…" : "新建季"}
             </Button>
           </div>
         </div>
@@ -198,14 +202,11 @@ export const SeriesOrganizerEpisodeSection = ({
                 key={e.id}
               >
                 <span className="text-ink-faint w-6 text-xs">E{e.episodeNumber}</span>
-                <input
+                <InlineRenameInput
+                  ariaLabel="集名称"
                   className={RENAME_INPUT_CLASS}
-                  defaultValue={e.title}
-                  onBlur={(ev) => {
-                    if (ev.target.value !== e.title) {
-                      c.renameEpisode(e.id, ev.target.value);
-                    }
-                  }}
+                  onRename={(title) => c.renameEpisode(e.id, title)}
+                  value={e.title}
                 />
                 {(() => {
                   const p = progressById.get(e.id);
@@ -231,21 +232,20 @@ export const SeriesOrganizerEpisodeSection = ({
                     {c.episodeId === e.id ? "已选" : "选定"}
                   </Button>
                 )}
-                <Button
-                  className="text-destructive h-7 px-2 text-xs"
-                  onClick={() => {
-                    c.deleteEpisode(e.id);
-                  }}
-                  variant="ghost"
-                >
-                  删除
-                </Button>
+                <SeriesDeleteButton
+                  description={`删除第 ${e.episodeNumber} 集「${e.title}」${
+                    projectId !== undefined && c.currentEp?.id === e.id
+                      ? "（当前项目归属此集，项目归属也会移除）"
+                      : ""
+                  }，且不可恢复。`}
+                  onDelete={() => c.deleteEpisode(e.id)}
+                  title="删除此集？"
+                />
                 <div className="basis-full">
                   <EpisodeMetaEditor
                     coverUrl={e.coverUrl ?? null}
-                    key={`${e.id}-${e.synopsis}-${e.coverUrl ?? ""}-${e.targetDurationSec ?? ""}`}
                     onSave={(patch) => {
-                      c.updateEpisodeMeta(e.id, patch);
+                      return c.updateEpisodeMeta(e.id, patch);
                     }}
                     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                     synopsis={e.synopsis ?? ""}
@@ -281,12 +281,18 @@ export const SeriesOrganizerEpisodeSection = ({
                 if (c.seasonId === null || c.seasonId === "") {
                   return;
                 }
-                c.createEpisode(c.seasonId, newEpisode.trim());
-                setNewEpisode("");
+                void c
+                  .createEpisode(c.seasonId, newEpisode.trim())
+                  .then(() => {
+                    setNewEpisode("");
+                  })
+                  .catch(() => {
+                    /* catch-ignore: 创建失败已由 mutation 的 onError toast 反馈，输入保留供重试 */
+                  });
               }}
               variant="outline"
             >
-              新建集
+              {c.createEpisodePending ? "创建中…" : "新建集"}
             </Button>
           </div>
           {projectId !== undefined &&
