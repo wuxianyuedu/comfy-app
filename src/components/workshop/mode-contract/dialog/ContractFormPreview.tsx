@@ -15,7 +15,6 @@ import {
   requiredInputsFor,
   type ModeContract,
 } from "~/lib/workshop/model-mode-contract";
-import { sizeSourceDerivedNote } from "~/lib/workflow/workflow-size-source";
 
 /** 远端通道没承接的口：带序号参考图 + 自定义口（ISSUE #5747 / #5748）。 */
 function remoteMissing(id: string): boolean {
@@ -69,7 +68,7 @@ const PreviewControl = ({
     );
   }
   if (entry.control === "size") {
-    return entry.sizeSource === undefined ? (
+    return (
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap gap-2">
           <Input aria-disabled="true" aria-label={`${label} 比例`} readOnly value="16:9" />
@@ -79,8 +78,6 @@ const PreviewControl = ({
           示例值：16:9 / 1k（仅示意控件形态，不是契约固定值）。
         </p>
       </div>
-    ) : (
-      <p className="text-ink-muted text-xs">{sizeSourceDerivedNote(entry.sizeSource)}</p>
     );
   }
   if (entry.control === "image") {

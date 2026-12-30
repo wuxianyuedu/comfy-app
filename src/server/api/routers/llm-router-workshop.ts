@@ -39,7 +39,6 @@ function saveableModeContracts(contracts: ModeContractInput) {
     ...(contract.label === undefined ? {} : { label: contract.label }),
     ...(contract.required === undefined ? {} : { required: contract.required }),
     ...(contract.seedMode === undefined ? {} : { seedMode: contract.seedMode }),
-    ...(contract.sizeSource === undefined ? {} : { sizeSource: contract.sizeSource }),
   }));
 }
 

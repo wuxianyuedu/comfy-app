@@ -33,7 +33,7 @@ import {
 } from "~/lib/workflow/workflow-param-mapping";
 import { isVideoMode, loraClassOf, loraSlotIndex } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { resolveSizeSource, type SizeSource } from "~/lib/workflow/workflow-size-source";
+import { sizeSourceForMode, type SizeSource } from "~/lib/workflow/workflow-size-source";
 import { referenceLoaderMax } from "./reference-loader-binding";
 
 /* #6444 拆件：本文件留「对外值 → 契约口 id → 值」（`toContractValues`）、
@@ -62,18 +62,12 @@ function hasEntry(entries: ReadonlyArray<{ id: string }>, id: string): boolean {
 }
 
 function effectiveValuesFor(args: {
-  /** 模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
-  contractSizeSource?: SizeSource | null | undefined;
   mode: string | null | undefined;
   paramMap: unknown;
   values: WorkshopExposedValues;
 }): { effectiveValues: WorkshopExposedValues; sizeSource: SizeSource | null } {
   const referenceCap = referenceLoaderMax(args.paramMap);
-  const sizeSource = resolveSizeSource({
-    contractSizeSource: args.contractSizeSource,
-    mode: args.mode,
-    paramMap: args.paramMap,
-  });
+  const sizeSource = sizeSourceForMode(args.paramMap, args.mode);
   /* 尺寸来源已声明 ⇒ 尺寸是派生口：清掉外部尺寸值，不把它下发给工作流。 */
   const refs = args.values.referenceImages ?? [];
   const cappedRefs =
@@ -291,8 +285,6 @@ function collectReportedUnmatched(args: {
  */
 export function buildEncapsulatedInputs(args: {
   contractIds?: ReadonlyArray<string> | undefined;
-  /** 模式契约声明的尺寸来源（模式级默认；工作流级 `paramMap.sizeSource` 优先）。 */
-  contractSizeSource?: SizeSource | null | undefined;
   /** 本次参考图里身份参考（定妆照/三视图）的数量；用于槽位不足时阻断并点名。 */
   identityReferenceCount?: number;
   io: WorkflowIOMap | null | undefined;
@@ -314,12 +306,7 @@ export function buildEncapsulatedInputs(args: {
   if (!io || typeof io !== "object") {
     return { workflowInputs: [], unmatched: [], resolved: {}, blocked: [], warnings: [] };
   }
-  const { effectiveValues, sizeSource } = effectiveValuesFor({
-    contractSizeSource: args.contractSizeSource,
-    mode,
-    paramMap,
-    values,
-  });
+  const { effectiveValues, sizeSource } = effectiveValuesFor({ mode, paramMap, values });
   const effectiveMode = mode ?? null;
   const entries = buildParamEntries(io, { mode: effectiveMode, contractIds });
   const mapping = parseParamMapping(paramMap);

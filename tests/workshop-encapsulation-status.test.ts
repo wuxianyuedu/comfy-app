@@ -150,11 +150,13 @@ describe("deriveEncapsulationStatus", () => {
     expect(status.missingLabels).not.toContain(SIZE_LABEL);
   });
 
-  it("模式契约声明 sizeSource 后（无工作流级声明、无尺寸连线），尺寸口是派生口", () => {
+  it("工作流级声明 first-frame 后（无尺寸连线），尺寸口是派生口", () => {
     const status = deriveEncapsulationStatus({
-      contractSizeSource: "first-frame",
       io: IO,
-      paramMap: { source: { "mode:flf2va": { prompt: "positive_prompt" } } },
+      paramMap: {
+        source: { "mode:flf2va": { prompt: "positive_prompt" } },
+        sizeSource: { "mode:flf2va": { from: "first-frame" } },
+      },
       mode: "flf2va",
       requiredInputs: ["prompt", "size"],
     });
@@ -164,17 +166,16 @@ describe("deriveEncapsulationStatus", () => {
     expect(status.missingLabels).not.toContain(SIZE_LABEL);
   });
 
-  it("工作流级 paramMap.sizeSource 压过契约默认（个别覆盖）", () => {
+  it("别的模式的声明不串味", () => {
     const status = deriveEncapsulationStatus({
-      contractSizeSource: "first-frame",
       io: IO,
       paramMap: {
         source: { "mode:flf2va": { prompt: "positive_prompt" } },
-        sizeSource: { "mode:flf2va": { from: "last-frame" } },
+        sizeSource: { "mode:i2i": { from: "reference-image" } },
       },
       mode: "flf2va",
     });
-    expect(status.sizeSource).toBe("last-frame");
+    expect(status.sizeSource).toBeNull();
   });
 
   it("契约没声明、paramMap 也没声明 → sizeSource 为 null（尺寸由外部传入）", () => {

@@ -6,7 +6,7 @@
  * **一行一个端口：端点 + 参数名 + 类型**；此前另有一段「输入端口行」把同一批端口
  * 再列一遍（ISSUE #355 复审后删去），现在只留输出端口这一段（「全量候选出口」）。 */
 
-import type { DOMAttributes } from "react";
+import type { DOMAttributes, ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -34,17 +34,19 @@ export type WorkflowParamCardProps = {
    *  伪分类 `"output"`（输出不参与映射，见 `PARAM_OUTPUT_STYLE`）。两者只影响
    *  配色与展示名，不影响卡片结构。 */
   cls: ParamEntry["cls"] | "output";
+  /** 该卡此刻无效（如尺寸来源生效时的尺寸卡）：整卡置灰、不接受选中与连线。 */
+  dimmed?: boolean;
   /** **每一行**输出端口右侧的端点槽位（编辑器 = <Handle>，库里 = 只读圆点）。
    *
    *  每颗圆点各带自己的 handle id（见 `ParamOutputPort.handleId`），拖哪颗点就连到
    *  哪个候选端口。没有模式（返回 null）时该行不渲染端点 = 那个候选连不了。 */
-  endpoint?: (port: ParamOutputPort, index: number) => React.ReactNode;
+  endpoint?: (port: ParamOutputPort, index: number) => ReactNode;
   entryId: string;
   /** 页脚说明（一句话说清这个口现在连上了没有、该怎么改）。只读消费不传。 */
   footNote?: string;
   /** 卡片头上的**状态徽标组**（#5345：库详情卡片列挂「必填 / 可选 + 未落点」）。
    *  视觉本体不关心徽标语义 —— 内容由消费方给（编辑器画布不传，头部与旧观感一致）。 */
-  headerBadges?: React.ReactNode;
+  headerBadges?: ReactNode;
   hostNodeId: string;
   /** 鼠标进出卡片本体时的事件（节点渲染器用 useHoverElevation 生成）。 */
   hoverEvents?: DOMAttributes<HTMLDivElement>;
@@ -77,6 +79,9 @@ export type WorkflowParamCardProps = {
    *  宿主输出行进来）。两侧共用同一套视觉与几何常量（行高 / 圆点尺寸 / 骑跨偏移），
    *  输入卡与输出卡不会一边贴边、一边内缩；换的只是行内顺序与端点定位侧。 */
   side?: "right" | "left";
+  /** 卡片底部内侧的附加行（如图片卡的「作为视频 / 图片尺寸」开关、尺寸卡的来源说明），
+   *  位于卡片边框之内、与节点成为一体。 */
+  trailing?: ReactNode;
   width: number;
   /** 该对外参数在当前模式下是否**已经落到了**宿主卡片的某一行。
    *
@@ -103,157 +108,212 @@ function rowTitle(port: ParamOutputPort, side: "right" | "left"): string {
   return `${head} → 落到 ${target}`;
 }
 
-export const WorkflowParamCard = ({
-  entryId,
-  cls,
-  label,
-  idLabel,
-  headerBadges,
-  classLabel,
-  hostNodeId,
-  width,
-  canWire,
-  readOnly = false,
+/** 卡片头：分类圆点 + 对外参数名 + 徽标 + 「恢复默认」。 */
+const ParamCardHeader = ({
   canReset,
+  classLabel,
+  color,
+  entryId,
+  headerBadges,
+  hostNodeId,
+  idLabel,
+  label,
   onReset,
-  outputPorts,
-  footNote,
-  wired = false,
+}: {
+  canReset: boolean;
+  classLabel: string;
+  color: string;
+  entryId: string;
+  headerBadges?: ReactNode;
+  hostNodeId: string;
+  idLabel?: string;
+  label: string;
+  onReset?: () => void;
+}) => (
+  <div
+    className="flex shrink-0 items-center gap-1.5 px-2"
+    style={{
+      height: PARAM_NODE_HEADER_H,
+      borderBottom: "1px solid var(--color-border-subtle)",
+      background: `${color}14`,
+    }}
+  >
+    <span
+      className="size-1.5 shrink-0 rounded-full"
+      style={{ background: color, boxShadow: `0 0 6px ${color}` }}
+    />
+    <Hint label={`${classLabel} · ${hostNodeId}`}>
+      <span className="text-ink-bright text-2xs min-w-0 flex-1 truncate font-semibold">
+        {label}
+        {idLabel !== undefined && idLabel !== "" && (
+          <span className="text-ink-faint text-3xs ml-1 font-mono font-normal">{idLabel}</span>
+        )}
+      </span>
+    </Hint>
+    {headerBadges}
+    {onReset && (
+      <Hint
+        label={
+          canReset
+            ? "恢复默认：撤销该对外参数在当前模式下的连线，回到自动探测的默认线"
+            : "已是默认连线状态"
+        }
+        wrap
+      >
+        <Button
+          aria-label="恢复默认"
+          /* 卡片上的小圆钮沿用自己这套尺寸与内边距：基元 `size` 变体写死了
+           *  h/w，必须 `h-auto w-auto` 让回来（16 §16.2.4.2 第 3 条）。 */
+          className={`nodrag nopan h-auto w-auto shrink-0 rounded p-0.5 ${
+            canReset
+              ? "text-ink-soft hover:bg-subtle hover:text-ink-bright"
+              : "text-ink-fainter cursor-default"
+          }`}
+          data-testid={`param-node-reset-${entryId}`}
+          disabled={!canReset}
+          onClick={onReset}
+          size="icon-xs"
+          variant="ghost"
+        >
+          <RotateCcw data-icon="inline-start" size={11} />
+        </Button>
+      </Hint>
+    )}
+  </div>
+);
+
+/** 输出端口行：每行 = 一个对外口 + 它自己的圆点；类型恒取这个口自己的。 */
+const ParamCardOutputPorts = ({
+  color,
   endpoint,
-  side = "right",
-  selected = false,
-  onSelect,
-  hoverRef,
-  hoverEvents,
-}: WorkflowParamCardProps) => {
+  entryId,
+  outputPorts,
+  side,
+}: {
+  color: string;
+  endpoint?: (port: ParamOutputPort, index: number) => ReactNode;
+  entryId: string;
+  outputPorts: ReadonlyArray<ParamOutputPort>;
+  side: "right" | "left";
+}) => (
+  <div className="flex flex-col px-2 pb-1">
+    {outputPorts.map((port, index) => (
+      <Hint key={`${port.name}-${index}`} label={rowTitle(port, side)}>
+        <div
+          /* `relative` 是端点定位的锚：注入的端点（画布上的 <Handle>、库内
+           *  的只读圆点）都以**这一行**为参照居中，而不是整张卡片 —— 否则
+           *  多行输出端口时圆点会全部叠在卡片中线，看不出连的是哪一行。 */
+          className={`text-2xs relative flex min-w-0 items-center gap-1.5 ${
+            side === "left" ? "justify-start" : "justify-end"
+          }`}
+          data-testid={`param-node-out-${entryId}-${index}`}
+          style={{ height: PARAM_NODE_OUTPUT_ROW_H }}
+        >
+          {/* 端点槽位与「名字 + 类型」的相对顺序跟着端点所在的一侧走：
+            圆点在左时槽位在前（DOM 顺序 = 视觉顺序），在右时槽位在后。 */}
+          {side === "left" ? endpoint?.(port, index) : null}
+          <span
+            className={`min-w-0 truncate ${port.connected ? "text-ink-soft" : "text-ink-fainter"}`}
+          >
+            {port.display ?? port.name}
+          </span>
+          <span
+            className="text-4xs shrink-0 rounded px-1 font-mono leading-3.5"
+            data-testid={`param-node-out-type-${entryId}-${index}`}
+            style={{
+              color,
+              background: `${color}1f`,
+              border: `1px solid ${color}44`,
+            }}
+          >
+            {port.type}
+          </span>
+          {side === "right" ? endpoint?.(port, index) : null}
+        </div>
+      </Hint>
+    ))}
+  </div>
+);
+
+export const WorkflowParamCard = (props: WorkflowParamCardProps) => {
+  const {
+    canReset,
+    canWire,
+    classLabel,
+    cls,
+    dimmed = false,
+    endpoint,
+    entryId,
+    footNote,
+    headerBadges,
+    hostNodeId,
+    hoverEvents,
+    hoverRef,
+    idLabel,
+    label,
+    onReset,
+    onSelect,
+    outputPorts,
+    readOnly = false,
+    selected = false,
+    side = "right",
+    trailing,
+    width,
+    wired = false,
+  } = props;
   const style = paramClassStyle(cls);
   const disabled = !canWire || readOnly;
+  /* 描边配色：选中 → 分类色；**可编辑但当前不可连**（没有模式语境）→ 灰，
+   * 那是「现在改不了」的提示；只读呈现（`readOnly`，如右侧的对外输出
+   * 参数卡片）→ 照常按分类上色，它不是「不可用」，只是没有可改的口。 */
+  const borderColor = selected
+    ? style.color
+    : disabled && !readOnly
+      ? "color-mix(in srgb, var(--color-ink-faint) 28%, transparent)"
+      : `${style.color}66`;
 
   return (
     /* `onSelect` 只做**选中高亮**（真正可交互的是 React Flow 的边），卡片是
        鼠标便捷落点 —— 卡上的动作按钮是 `<Button>`（§6.11 的 EXEMPT_SITES）。 */
     /* oxlint-disable-next-line jsx_a11y/click-events-have-key-events, jsx_a11y/no-static-element-interactions -- 选中高亮的便捷落点，不是交互本体 */
     <div
-      className="bg-card shadow-card relative flex flex-col rounded-lg border"
+      className={`bg-card shadow-card relative flex flex-col rounded-lg border ${dimmed ? "opacity-60 grayscale" : ""}`}
+      data-dimmed={dimmed ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
-      onClick={onSelect}
+      onClick={dimmed ? undefined : onSelect}
       /* 悬浮态由消费方（画布节点）的钩子写到 React Flow 外壳上 —— 抬层级的是
        *  外壳（它自带 position:absolute + z-index，自成层叠上下文），不是这张
        *  卡片（见 HoverElevation 的注释）。 */
       ref={hoverRef}
-      style={{
-        width,
-        /* 描边配色：选中 → 分类色；**可编辑但当前不可连**（没有模式语境）→ 灰，
-         * 那是「现在改不了」的提示；只读呈现（`readOnly`，如右侧的对外输出
-         * 参数卡片）→ 照常按分类上色，它不是「不可用」，只是没有可改的口。 */
-        borderColor: selected
-          ? style.color
-          : disabled && !readOnly
-            ? "color-mix(in srgb, var(--color-ink-faint) 28%, transparent)"
-            : `${style.color}66`,
-        isolation: "isolate",
-      }}
+      style={{ width, borderColor, isolation: "isolate" }}
       {...hoverEvents}
       data-testid={`param-node-${entryId}`}
     >
-      {/* 头部：分类圆点 + 对外参数名 + 「恢复默认」 */}
-      <div
-        className="flex shrink-0 items-center gap-1.5 px-2"
-        style={{
-          height: PARAM_NODE_HEADER_H,
-          borderBottom: "1px solid var(--color-border-subtle)",
-          background: `${style.color}14`,
-        }}
-      >
-        <span
-          className="size-1.5 shrink-0 rounded-full"
-          style={{
-            background: style.color,
-            boxShadow: `0 0 6px ${style.color}`,
-          }}
-        />
-        <Hint label={`${classLabel} · ${hostNodeId}`}>
-          <span className="text-ink-bright text-2xs min-w-0 flex-1 truncate font-semibold">
-            {label}
-            {idLabel !== undefined && idLabel !== "" && (
-              <span className="text-ink-faint text-3xs ml-1 font-mono font-normal">{idLabel}</span>
-            )}
-          </span>
-        </Hint>
-        {headerBadges}
-        {onReset && (
-          <Hint
-            label={
-              canReset
-                ? "恢复默认：撤销该对外参数在当前模式下的连线，回到自动探测的默认线"
-                : "已是默认连线状态"
-            }
-            wrap
-          >
-            <Button
-              aria-label="恢复默认"
-              /* 卡片上的小圆钮沿用自己这套尺寸与内边距：基元 `size` 变体写死了
-               *  h/w，必须 `h-auto w-auto` 让回来（16 §16.2.4.2 第 3 条）。 */
-              className={`nodrag nopan h-auto w-auto shrink-0 rounded p-0.5 ${
-                canReset
-                  ? "text-ink-soft hover:bg-subtle hover:text-ink-bright"
-                  : "text-ink-fainter cursor-default"
-              }`}
-              data-testid={`param-node-reset-${entryId}`}
-              disabled={!canReset}
-              onClick={onReset}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <RotateCcw data-icon="inline-start" size={11} />
-            </Button>
-          </Hint>
-        )}
-      </div>
-
+      <ParamCardHeader
+        canReset={canReset}
+        classLabel={classLabel}
+        color={style.color}
+        entryId={entryId}
+        headerBadges={headerBadges}
+        hostNodeId={hostNodeId}
+        idLabel={idLabel}
+        label={label}
+        onReset={onReset}
+      />
       {/* ── 输出端口 ── 每行 = 一个对外口 + 它自己的圆点：圆点出去是什么类型、叫什么
-          名字看这一行即可。类型**恒取这个口自己的**（提示词 STRING、首帧 IMAGE、尺寸
-          子口按形态），连上哪一行都不改口 —— 改的是线；落点行声明的类型在行 title 里。
-          端点压在行右端，所以「类型 + 名称」整组右对齐到端点，才读得出这颗点连到谁。 */}
-      <div className="flex flex-col px-2 pb-1">
-        {outputPorts.map((port, index) => (
-          <Hint key={`${port.name}-${index}`} label={rowTitle(port, side)}>
-            <div
-              /* `relative` 是端点定位的锚：注入的端点（画布上的 <Handle>、库内
-               *  的只读圆点）都以**这一行**为参照居中，而不是整张卡片 —— 否则
-               *  多行输出端口时圆点会全部叠在卡片中线，看不出连的是哪一行。 */
-              className={`text-2xs relative flex min-w-0 items-center gap-1.5 ${
-                side === "left" ? "justify-start" : "justify-end"
-              }`}
-              data-testid={`param-node-out-${entryId}-${index}`}
-              style={{ height: PARAM_NODE_OUTPUT_ROW_H }}
-            >
-              {/* 端点槽位与「名字 + 类型」的相对顺序跟着端点所在的一侧走：
-                圆点在左时槽位在前（DOM 顺序 = 视觉顺序），在右时槽位在后。 */}
-              {side === "left" ? endpoint?.(port, index) : null}
-              <span
-                className={`min-w-0 truncate ${
-                  port.connected ? "text-ink-soft" : "text-ink-fainter"
-                }`}
-              >
-                {port.display ?? port.name}
-              </span>
-              <span
-                className="text-4xs shrink-0 rounded px-1 font-mono leading-3.5"
-                data-testid={`param-node-out-type-${entryId}-${index}`}
-                style={{
-                  color: style.color,
-                  background: `${style.color}1f`,
-                  border: `1px solid ${style.color}44`,
-                }}
-              >
-                {port.type}
-              </span>
-              {side === "right" ? endpoint?.(port, index) : null}
-            </div>
-          </Hint>
-        ))}
-      </div>
+          名字看这一行即可；端点压在行右端，「类型 + 名称」整组右对齐到端点。 */}
+      <ParamCardOutputPorts
+        color={style.color}
+        endpoint={endpoint}
+        entryId={entryId}
+        outputPorts={outputPorts}
+        side={side}
+      />
+
+      {/* 卡片内底部附加行：与卡片边框一体，避免开关/说明浮在节点外面。 */}
+      {trailing !== undefined && (
+        <div className="border-border-subtle flex items-center border-t px-2 py-1">{trailing}</div>
+      )}
 
       {/* 页脚说明由消费方给出（`footNote`）：卡片本体是画布无关的视觉本体，它
           不该知道「连线手势怎么用」。库内只读消费不传它 —— 那里没有可做的操作。
