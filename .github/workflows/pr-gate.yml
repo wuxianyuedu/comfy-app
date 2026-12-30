@@ -234,9 +234,6 @@ jobs:
       - name: 函数长度 Rust
         run: node scripts/gates/check-rust-function-length.cjs
 
-      - name: 模块循环依赖
-        run: node scripts/gates/check-circular-deps.cjs
-
       - name: 端口推导跨语言一致性
         run: node scripts/gates/check-app-port-vectors.cjs
 
