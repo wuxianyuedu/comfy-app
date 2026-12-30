@@ -1,12 +1,15 @@
 "use client";
 
 import type { RouterOutputs } from "~/trpc/react";
+import type { SeriesQueryStates } from "./use-series-organizer-queries";
 
 export type Series = RouterOutputs["series"]["list"][number];
 
 export type Season = RouterOutputs["series"]["seasons"][number];
 
-export type Episode = NonNullable<RouterOutputs["series"]["byProject"]>;
+export type Episode = RouterOutputs["series"]["episodes"][number];
+
+export type CurrentEpisode = NonNullable<RouterOutputs["series"]["byProject"]>;
 
 export type CharacterEntity = RouterOutputs["series"]["characters"][number];
 
@@ -59,7 +62,7 @@ export type SeriesOrganizerController = {
   /** 新建系列在途（按钮禁用判据）。 */
   createSeriesPending: boolean;
   /** 当前项目归属的集（无归属为 null）。 */
-  currentEp?: Episode | null | undefined;
+  currentEp?: CurrentEpisode | null | undefined;
   deleteCharacter: (id: string) => Promise<void>;
   deleteEpisode: (id: string) => Promise<void>;
   deleteSeason: (id: string) => Promise<void>;
@@ -71,7 +74,7 @@ export type SeriesOrganizerController = {
   episodes?: Array<Episode> | undefined;
   /** FR-SR-05 ①：导出本季剧集交付清单（逐集成片路径 / 时长 / 分辨率 / 文件大小 / 字幕），下载 JSON。 */
   exportDeliveryManifest: (seasonId: string) => Promise<void>;
-  injectToProduction: (projectId: string) => void;
+  injectToProduction: (projectId: string) => Promise<void>;
   /** 反向查询：查看某角色被哪些集引用（FR-SR-03 ②）。 */
   inspectCharacterEpisodes: (characterId: string) => void;
   /** 正在查看引用集的角色 id（null = 没在查看）。 */
@@ -79,7 +82,9 @@ export type SeriesOrganizerController = {
   /** 集 ↔ 角色关联。 */
   linkCharacter: (episodeId: string, characterId: string) => void;
   /** 双向同步：把项目角色提升进系列库 / 把系列库角色注入项目。 */
-  promoteFromProduction: (projectId: string) => void;
+  promoteFromProduction: (projectId: string) => Promise<void>;
+  /** 各查询的错误 / 加载 / 重试状态。 */
+  queryStates: SeriesQueryStates;
   renameEpisode: (id: string, title: string) => Promise<void>;
   renameSeason: (id: string, title: string) => Promise<void>;
   renameSeries: (id: string, title: string) => Promise<void>;

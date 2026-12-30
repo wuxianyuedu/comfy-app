@@ -327,7 +327,7 @@ export const seriesRouter = createTRPCRouter({
       if (owner?.userId !== ctx.user.id) {
         return null;
       }
-      return ep;
+      return { ...ep, seriesId: se.seriesId };
     }),
 
   /** 把某个 project 挂到某集（唯一：一个项目至多属一集）。 */
