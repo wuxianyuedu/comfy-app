@@ -1,3 +1,4 @@
+/* sequential-await: 长剧本分批提取需按批次顺序请求并累积结果 */
 // ── 工坊长剧本分批调用（角色提取 / 分镜提取共用）─────────────
 // 按场景装批的纯函数在 `~/lib/workshop/script-parser`，这里只负责把每批消息送模型并合并结果。
 import type { LLMMessage } from "~/lib/llm/types";

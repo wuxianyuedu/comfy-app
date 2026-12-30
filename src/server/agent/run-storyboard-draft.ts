@@ -1,3 +1,4 @@
+/* sequential-await: 分批拆镜按剧本顺序逐批请求模型，后批依赖前批摘要 */
 import { logger } from "~/lib/core/logger";
 import { asRecord } from "~/lib/is-record";
 import { completeLLMStructured } from "~/lib/llm/server";

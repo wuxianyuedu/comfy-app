@@ -78,8 +78,8 @@ describe("分批时长预算", () => {
       totalTargetDurationSec: 60,
       batchShareLabel: "本批占比约 30%（按字数比例分配，共 3 批，本批 2 场）",
     });
-    const system = String(messages[0]?.content ?? "");
-    const user = String(messages[1]?.content ?? "");
+    const system = typeof messages[0]?.content === "string" ? messages[0].content : "";
+    const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
     expect(system).toContain("本批目标时长 18 秒");
     expect(system).toContain("全片目标总时长 60 秒");
     expect(system).toContain("不要按全片总时长给本批分配时长");
