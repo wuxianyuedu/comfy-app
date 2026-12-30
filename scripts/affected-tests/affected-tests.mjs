@@ -76,6 +76,7 @@ import { declaredSourceHits, reachFrom } from "./affected-graph.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "./fixed-structural-tests.mjs";
 import { selectFixedByFace } from "../gates/fixed-gate-input-faces.mjs";
 import { changedPathsFromNameStatus, normalizeRel } from "../lib/git-name-status.mjs";
+import { trackedPaths } from "./affected-tracked-paths.mjs";
 import { launcherClosureIfNeeded, noteLauncherHygiene } from "./affected-launcher-hygiene.mjs";
 import { isTestPath, buildImportedBy } from "./affected-tests-parts.mjs";
 
@@ -546,23 +547,6 @@ export function isSourcePath(rel) {
 }
 
 /**
- * `git ls-files` 走索引、不扫盘：未跟踪的临时文件不该进图。
- * @returns {string[] | null}
- */
-function trackedPaths() {
-  /* `-c core.quotePath=false`：路径要原样（ISSUE #2272，机制见 `scripts/lib/changed-scope.mjs`
-   * 的文件头「口径 ④」）。转义过的路径在图里认不出来 ⇒ 按路径消费的用例会漏跑。 */
-  const out = git(["-c", "core.quotePath=false", "ls-files"]);
-  if (out === null) {
-    return null;
-  }
-  return out
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-/**
  * @param {string} rel
  * @returns {string | null}
  */
@@ -580,7 +564,7 @@ function readText(rel) {
  * @returns {{testFiles: string[], sourceFiles: string[], tracked: string[]} | null}
  */
 function collectInputs() {
-  const tracked = trackedPaths();
+  const tracked = trackedPaths(ROOT, git);
   if (tracked === null) {
     return null;
   }

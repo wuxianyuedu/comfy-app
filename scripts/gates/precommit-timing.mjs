@@ -55,7 +55,9 @@ import {
   groupsOf,
   median,
   realFs,
-  timingDir,
+  ledgerPath,
+  readProcSummary,
+  formatProcSuffix,
   suiteTags,
   secs,
   flag,
@@ -108,15 +110,6 @@ export const C_MANIFEST_NAME = "comfy-c-files.txt";
  */
 export function cFileXmlName(dir, chunkId, attempt) {
   return path.join(dir, `${C_FILES_PREFIX}${chunkId}-${attempt}.xml`);
-}
-
-/**
- * @param {string | null} repoRoot
- * @returns {string | null}
- */
-function ledgerPath(repoRoot) {
-  const dir = timingDir(repoRoot);
-  return dir ? path.join(dir, LEDGER_NAME) : null;
 }
 
 /**
@@ -436,6 +429,7 @@ export function recordRun(argv, cwd = process.cwd()) {
   const cRead = junitDir
     ? collectFileTimings({ dir: junitDir })
     : { files: [], expected: 0, missing: 0, dropped: 0, deduped: 0 };
+  const procRead = junitDir ? readProcSummary(junitDir) : null;
 
   const record = {
     at: new Date().toISOString(),
@@ -451,6 +445,7 @@ export function recordRun(argv, cwd = process.cwd()) {
      * 清单对不上时它是一个可能的真因，不该靠人去猜。旧记录没有这一格 ⇒
      * 读侧只在 >0 时念。 */
     filesDeduped: cRead.deduped,
+    ...(procRead ? { proc: procRead } : {}),
   };
   const { ok, reason } = appendRun({ repoRoot, record });
   if (!ok) {
@@ -461,7 +456,7 @@ export function recordRun(argv, cwd = process.cwd()) {
   process.stdout.write(
     `[precommit-timing] 已记录本次耗时：总 ${secs(record.totalMs)}（${groups.length} 组 / ${steps.length} 步${
       cRead.files.length > 0 ? ` / 组 C 分文件 ${cRead.files.length} 份` : ""
-    }）\n${
+    }${formatProcSuffix(procRead)}）\n${
       cRead.missing > 0
         ? `[precommit-timing] 组 C 清单 ${cRead.expected} 份里有 ${cRead.missing} 份没给出读数` +
           "（加载即炸 / 被跳过 / reporter 没记上）—— 它们**不是 0 秒**，别按 0 算进砍线\n"

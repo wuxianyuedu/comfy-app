@@ -48,6 +48,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import repoContext from "../lib/repo-context.cjs";
 
 import { KNOWN_FAILED_FILES } from "./quality-gate-shared.mjs";
 
@@ -279,6 +280,10 @@ function runRegistered(registered) {
  * @returns {boolean}
  */
 function isTracked(rel) {
+  const shared = repoContext.getTrackedFiles(ROOT);
+  if (shared) {
+    return shared.includes(rel.replaceAll("\\", "/"));
+  }
   const r = runGateStep("git", ["ls-files", "--error-unmatch", "--", rel], {
     cwd: ROOT,
     timeoutMs: 30_000,

@@ -143,6 +143,76 @@ export function formatReport(runs, opts = {}) {
       );
     }
   }
+  /* ── 子进程 / 快照复用读数 ───────────────────────────────────────────── */
+  /** @type {Map<string, {ms: number[], spawns: number[], reused: number[]}>} */
+  const procScripts = new Map();
+  let procSeen = 0;
+  /** @type {Record<string, unknown> | null} */
+  let procLast = null;
+  for (const run of shown) {
+    const proc = run["proc"];
+    if (!proc || typeof proc !== "object") {
+      continue;
+    }
+    const p = /** @type {Record<string, unknown>} */ (proc);
+    const scripts = Array.isArray(p["scripts"]) ? p["scripts"] : [];
+    if (scripts.length > 0) {
+      procSeen += 1;
+      procLast = p;
+    }
+    for (const raw of scripts) {
+      if (!raw || typeof raw !== "object") {
+        continue;
+      }
+      const s = /** @type {Record<string, unknown>} */ (raw);
+      const name = typeof s["script"] === "string" ? s["script"] : "";
+      if (!name) {
+        continue;
+      }
+      const bucket = procScripts.get(name) ?? { ms: [], spawns: [], reused: [] };
+      bucket.ms.push(Number(s["ms"]) || 0);
+      bucket.spawns.push(Number(s["spawns"]) || 0);
+      bucket.reused.push(Number(s["reused"]) || 0);
+      procScripts.set(name, bucket);
+    }
+  }
+  if (procSeen > 0 && procLast) {
+    const ranked = [...procScripts.entries()]
+      .map(([name, values]) => ({
+        name,
+        ms: median(values.ms),
+        spawns: Math.round(median(values.spawns)),
+        reused: Math.round(median(values.reused)),
+        n: values.ms.length,
+      }))
+      .sort((a, b) => b.ms - a.ms || b.spawns - a.spawns);
+    lines.push("");
+    lines.push(
+      `  子进程与快照复用（最近一次有读数：${procSeen} 次；记录 ${Number(procLast["records"]) || 0} 个进程 · ` +
+        `子进程 ${Number(procLast["spawns"]) || 0} 个（git ${Number(procLast["gitSpawns"]) || 0}）· ` +
+        `快照复用 ${Number(procLast["reused"]) || 0} 次）：`,
+    );
+    lines.push(`  Top 慢脚本（中位数，前 ${Math.min(8, ranked.length)} 名）：`);
+    for (const s of ranked.slice(0, 8)) {
+      lines.push(
+        `    ${secs(s.ms).padStart(7)}  ${s.name}  子进程 ${s.spawns}  复用 ${s.reused}${s.n < procSeen ? `（${s.n}/${procSeen} 次有读数）` : ""}`,
+      );
+    }
+    for (const slowest of ranked.slice(0, 1)) {
+      const history = procScripts.get(slowest.name)?.ms ?? [];
+      const prev = history.length > 1 ? history.at(-2) : undefined;
+      const cur = history.at(-1) ?? slowest.ms;
+      const trend =
+        prev === undefined
+          ? "暂无上一次可比读数"
+          : prev === 0
+            ? "上一次为 0ms"
+            : `${secs(prev)} → ${secs(cur)}（${cur <= prev ? "↓" : "↑"}${Math.abs(
+                Math.round(((cur - prev) / prev) * 100),
+              )}%）`;
+      lines.push(`  只降不增观察（最慢脚本 ${slowest.name}）：${trend}`);
+    }
+  }
   lines.push("");
   return `${lines.join("\n")}\n`;
 }
