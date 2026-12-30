@@ -8,7 +8,7 @@
 不再有 `build-launcher*.ps1` / `start-tauri.spec` / `start-tauri*.exe`。
 
 > **结构约定（2026-09-04 修订）**：Windows 双击入口一律 `*.ps1`，按用途归入子目录
-> （`start/` 启动与初始化、`build/` 打包类、`docs/` 文档工具、`shadcn-registry/` 团队 Registry、
+> （`start/` 启动与初始化、`build/` 打包类、`shadcn-registry/` 团队 Registry、
 > `database-studio/` 数据库工具等）；业务逻辑放在 `tools/scripts/*.ps1`，与 `build/` 下的入口一一对应（同名的两个
 > 文件必然一个是入口、一个是逻辑，见下方「入口 / 逻辑对照」）。入口只做三件事：定位项目根、
 > 调用逻辑脚本、透传退出码——这些公共能力收敛在 `scripts/entry-common.ps1`。所有 `.ps1`
@@ -29,13 +29,13 @@
 > **`.ps1` 不是逻辑层，也不等于「这个仓库只能在 Windows 用」**：本目录下的入口只解决
 > 「Windows 上怎么被双击 / 被 exe 拉起」。同一件事在 Linux / macOS / CI 上的入口是等价
 > 的 `pnpm` 脚本（例如 `pnpm check:all` = `verify-quality.ps1`、`pnpm test:file` =
-> `run-tests.ps1`、`pnpm doc:gen` = `generate-docs.ps1`），逐条对照见
+> `run-tests.ps1`），逐条对照见
 > [launch-and-build.md §9.5](../docs/standards/launch-and-build.md) 的
 > **跨平台动作对照表**，由 `scripts/gates/check-ps1-consistency.mjs` 在 pre-commit 与 CI 守着
 > —— 新增动作却只写了一侧会在提交时被拦下，而不是等用户在另一个平台上踩空。
 >
 > **各分类目录另有 README**（该目录「有哪些入口、各自什么时候用」）：
-> [start/](start/README.md) · [build/](build/README.md) · [docs/](docs/README.md) ·
+> [start/](start/README.md) · [build/](build/README.md) ·
 > [shadcn-registry/](shadcn-registry/README.md) · [database-studio/](database-studio/README.md) · [scripts/](scripts/README.md)
 > 。本文件保留**全目录视图**与深度说明（打包 / 启动流程 / 排障），不重复各目录的清单。
 >
@@ -79,8 +79,6 @@
 | `build/rebuild-static.ps1`                        | build/           | 资源                 | 清理并重建 `src-tauri/static`（standalone / 嵌入资源来源）                                                                                                                                                                                                                                                                                                                        |
 | `build/package-portable.ps1`                      | build/           | 免安装版             | 组装解压即用的 portable zip（逻辑 `scripts/build/package-desktop-portable.mjs`，跨平台 `pnpm package:portable`，规范 §7.7 / ISSUE #3345）                                                                                                                                                                                                                                         |
 | `build/clean-target.ps1`                          | build/           | 清理                 | 清理 Rust 构建产物 `src-tauri/target` 腾磁盘：默认只清 `incremental/`，`-Release` / `-All`（= `cargo clean`）加大档位，`-DryRun` 只列清单（逻辑 `scripts/clean-target.ps1`，跨平台 `pnpm target:prune`，规范 §5 排障 / ISSUE #4489 / #4988）                                                                                                                                      |
-| `docs/generate-docs.ps1`                          | docs/            | 文档                 | 一键生成原文文档：`pnpm doc:check` 校验一致性 + `pnpm doc:render` 生成本机 `docs/generated/`（**不入库**，#3586；跨平台等价：`pnpm doc:gen`；逻辑在 `scripts/docs/generate-docs.ps1` / `scripts/docs/generate-docs.mjs`）                                                                                                                                                         |
-| `docs/generate-api-docs.ps1`                      | docs/            | 文档                 | 一键重生成 API 文档 `docs/api/**`（跨平台等价：`pnpm run docs`；逻辑在 `scripts/docs/generate-api-docs.mjs`，跑 + 验 + 重试在 `scripts/docs/typedoc-run.mjs`）                                                                                                                                                                                                                    |
 | `shadcn-registry/start-shadcn-registry.ps1`       | shadcn-registry/ | 团队 shadcn Registry | 启动本地 shadcn Registry HTTP 服务（`D:/dev/Comfy-APP-T3/registry`，供 `shadcn add @comfy-app-t3/*`）                                                                                                                                                                                                                                                                             |
 | `README.md`                                       | (根)             | 文档                 | 本文件                                                                                                                                                                                                                                                                                                                                                                            |
 | `toolbox/server.ts`                               | toolbox/         | 独立工具台           | `pnpm toolbox` 起的本地页面（独立进程，不进主应用）：按分组列出上述入口与精选 `pnpm` 脚本、显示文件头注释、点选运行并实时看输出；只绑 `127.0.0.1`、运行请求只收工具 id（指南 `docs/guide-toolbox.md`）                                                                                                                                                                            |
@@ -113,8 +111,6 @@
 | `start/run-tests.ps1`                       | `scripts/affected-tests/run-tests.ps1`                                                                                                     |
 | `start/sync-lint.ps1`                       | `scripts/devtools/sync-lint.ps1`                                                                                                           |
 | `start/tune-dev-drive.ps1`                  | `scripts/dev-drive/dev-drive-tune.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明）        |
-| `docs/generate-docs.ps1`                    | `scripts/docs/generate-docs.ps1`                                                                                                           |
-| `docs/generate-api-docs.ps1`                | `scripts/docs/generate-api-docs.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明）          |
 | `start/register-comfyapp-protocol.ps1`      | `scripts/devtools/install-comfyapp-helper.ps1`                                                                                             |
 | `start/fetch-daily-shell.ps1`               | `scripts/devtools/fetch-daily-shell.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                   |
 | `start/agent-index.ps1`                     | `scripts/platform/agent-index.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                         |

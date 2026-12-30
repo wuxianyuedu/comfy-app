@@ -93,40 +93,6 @@ function extractDerivedAppPort() {
   return String(port);
 }
 
-/** 桌面壳的 exe 名（**唯一**的启动入口）。
- *
- *  **权威源是编排器里那份「壳在哪」的判据**（`defaultShellExe` 的候选路径），
- *  而不是 tauri.conf.json 里的某个名字：`productName` 是 `ComfyAPP`、
- *  `bundle.externalBin` 指的是 Node **sidecar**，两者都不是这个 exe 的名字。
- *  Python 启动器与它的 `LAUNCHER_NAME` 打包链已随 ISSUE #784 移除，壳的产物名
- *  现在只由 cargo / tauri 的目标名（crate 名 `app`）决定。
- *
- *  **读的是实现所在的那一份**：`defaultShellExe` 随编排器拆分搬到
- *  `launcher-core/shell-ops.mjs`（ISSUE #1811），主文件只剩同名薄包装 ——
- *  锚在主文件上时那个正则一条都不命中，而报错会说「无法提取」，看着像
- *  「壳的产物名没了」。 */
-function extractShellAppExe() {
-  const src = readText("scripts/launcher-core/shell-ops.mjs");
-  const m = src.match(/"(?:src-tauri\/target\/release\/(?<file>[^"/]+))\.exe"/);
-  if (!m) {
-    throw new Error("无法从 scripts/launcher-core/shell-ops.mjs 的 defaultShellExe 提取壳文件名");
-  }
-  return `${m.groups?.["file"]}.exe`;
-}
-function extractSplash() {
-  // 权威源随 #4412 挪进代码：splash 由 src-tauri/src/lib.rs 的 create_splash_window
-  // 程序化创建（tauri.conf.json 的 app.windows 已清空——声明式建窗失败直达框架
-  // panic，无声崩溃）。从建窗调用里提取 WebviewUrl::App 的 URL 值。
-  const t = readText("src-tauri/src/lib.rs");
-  const m = t.match(/WebviewUrl::App\("(?<splash>[^"]+)"\.into\(\)\)/);
-  if (!m) {
-    throw new Error(
-      "无法从 src-tauri/src/lib.rs 提取 splash（create_splash_window 的 WebviewUrl::App）",
-    );
-  }
-  return m.groups?.["splash"];
-}
-
 // ---- 扩展：项目自身"值类"端口（独立单值，非 dev 端口族） ----
 function extractRegistryPort() {
   // shadcn 团队 Registry 服务端口，权威源 tools/scripts/start-shadcn-registry.ps1 的 $Port = <n>。
@@ -136,17 +102,6 @@ function extractRegistryPort() {
     throw new Error("无法从 tools/scripts/start-shadcn-registry.ps1 提取 Port");
   }
   return m.groups?.["port"];
-}
-function extractRegistryDir() {
-  // shadcn 团队 Registry 的**内容目录**（在仓库外，本机自建），权威源同上脚本的
-  // $RegistryDir。它此前没有事实登记：文档里直接抄了开发机的绝对路径
-  // `D:/dev/Comfy-APP-T3/registry`，换机器 / 换用户即失真（ISSUE #1926）。
-  const t = readText("tools/scripts/start-shadcn-registry.ps1");
-  const m = t.match(/\$RegistryDir\s*=\s*"(?<dir>[^"]+)"/);
-  if (!m) {
-    throw new Error("无法从 tools/scripts/start-shadcn-registry.ps1 提取 RegistryDir");
-  }
-  return m.groups?.["dir"];
 }
 function extractMcpHttpPort() {
   // Workshop MCP HTTP 端口族基址，权威源 scripts/app-port.mjs 的 MCP_HTTP_PORT_BASE。
@@ -340,21 +295,10 @@ function extractResolveProbes() {
 //   path 类：核对路径指向的文件存在。
 // --------------------------------------------------------------------------
 const FACTS = [
-  // 占位符类：文档用占位符替代裸值
-  // 桌面壳的 exe 名：**唯一**的启动入口（Python 启动器与它的三个 LAUNCHER_NAME
-  // 产物已随 ISSUE #784 移除，只剩这一条事实）。
-  {
-    key: "shell.app.exe",
-    placeholder: "{{shell.app.exe}}",
-    kind: "placeholder",
-    extract: extractShellAppExe,
-  },
-  {
-    key: "shell.splash",
-    placeholder: "{{shell.splash}}",
-    kind: "placeholder",
-    extract: extractSplash,
-  },
+  // 占位符类：文档用占位符替代裸值。
+  // 壳 exe 名（`app.exe`）与启动页文件名（`splash.html`）**不再走占位符**：它们由
+  // cargo / tauri 的目标名与 `create_splash_window` 的字面量决定，极少变动，文档里
+  // 直接写真实值更可读（占位符收敛：只留版本号 / 端口这类高风险事实的机器校验）。
   // 核对类：文档保留直观值，脚本核对权威源当前端口族
   { key: "dev.host", kind: "verify", extract: () => extractDevHostPort().host },
   // dev 端口族仅对描述 dev 启动链路的文档校验；workshop-mcp.md 的 4300 是 MCP HTTP
@@ -390,12 +334,6 @@ const FACTS = [
     placeholder: "{{registry.port}}",
     kind: "placeholder",
     extract: extractRegistryPort,
-  },
-  {
-    key: "registry.dir",
-    placeholder: "{{registry.dir}}",
-    kind: "placeholder",
-    extract: extractRegistryDir,
   },
   // MCP / ComfyUI 端口是「独立单值」；MCP 默认端口已取在 dev 回落族之外（4300），
   // 但为明确语义仍用占位符，并限定仅在 workshop-mcp.md 校验避免跨文档误判。
@@ -437,15 +375,15 @@ const FACTS = [
    * 「直观值核对类」同一条思路。不改成占位符：这两个数字恰恰是读者第一眼想知道的，
    * 换成 `{{…}}` 只会更难读；留在文档里、漂了由判据拦下。
    *
-   * 适用文档按 `onlyDocs` 声明（两份索引文档各写一次同样的数字，判据逐处核对，
-   * 于是「两处口径统一」不再靠人记得两处一起改）。 */
+   * 适用文档按 `onlyDocs` 声明：**只写在产品文档索引一处**（docs/README.md 不再抄第二份 ——
+   * 单一出处，漏改另一处这种事从结构上消失）。 */
   {
     key: "product.domains.count",
     kind: "count",
     label: "功能域数",
     pattern: /(?<count>\d+)\s*个功能域/g,
     extract: () => extractProductCatalogCounts().domains,
-    onlyDocs: ["docs/README.md", "docs/product/README.md"],
+    onlyDocs: ["docs/product/README.md"],
   },
   {
     key: "product.requirements.count",
@@ -453,7 +391,7 @@ const FACTS = [
     label: "编号化需求条数",
     pattern: /(?<count>\d+)\s*条编号化需求/g,
     extract: () => extractProductCatalogCounts().requirements,
-    onlyDocs: ["docs/README.md", "docs/product/README.md"],
+    onlyDocs: ["docs/product/README.md"],
   },
   {
     key: "db.tables.count",
@@ -593,8 +531,6 @@ module.exports = {
   exists,
   extractDevHostPort,
   extractFallbackPorts,
-  extractShellAppExe,
-  extractSplash,
   extractRegistryPort,
   extractMcpHttpPort,
   extractAsciiOnlyModules,

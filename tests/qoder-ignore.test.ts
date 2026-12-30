@@ -28,7 +28,6 @@ const MUST_COVER = [
   "/python-venv/",
   "/log/",
   "/data/",
-  "/docs/api/",
   /* 两个代码索引工具自己的工作区目录：它们是**检索工具本身的产物**，再被索引一遍
    * 既没意义又让「索引为什么这么贵」重新长回来（ISSUE #2762）。 */
   "/.codegraph/",

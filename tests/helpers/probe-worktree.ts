@@ -49,6 +49,7 @@ export const DOC_GATE_PROBE_SPARSE: ProbeTreeSparse = {
   files: [
     "src/env.js",
     "src/lib/comfyui/reaper.ts",
+    "src/lib/comfyui/launch-path.ts",
     "src/lib/db-schema-ready.ts",
     "src/lib/endpoints.ts",
     "src/lib/media/output-layout.ts",

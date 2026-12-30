@@ -173,8 +173,6 @@ export function advancePipelineStage(
     : current;
 }
 
-export type StageStatus = "locked" | "pending" | "ready" | "done" | "stale";
-
 export type AssetKind =
   | "script"
   | "storyboard_script"

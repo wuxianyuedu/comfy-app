@@ -302,12 +302,6 @@ export const CONSOLE_PRESETS: Array<ConsolePresetGroup> = [
         desc: "把文档里的占位符（端口 / 文件名 / 数量）与源码实测值对一遍",
       },
       {
-        id: "docs-check",
-        label: "API 文档生成与自检",
-        command: "pnpm run docs:check",
-        desc: "生成一份 API 文档并自检（跑得通 / 骨架齐全 / 可移植）；产物不在 git 里，本地不必跑",
-      },
-      {
         id: "overlay-z",
         label: "浮层层级自检",
         command: "pnpm run ui:overlay-z",

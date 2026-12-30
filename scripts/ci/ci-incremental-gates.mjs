@@ -98,10 +98,6 @@
  * 环境类的 globs 由上面的条件手写（「脚本里有 `SCAN_DIR`」正是它们的判据）；而
  * （#3586 前）`生成态文档与源同步` 那一档的面由 `docs/**` 直接给出（源与产物都在它下面）。
  *
- * ⚠️ **2026-11-05：`API 文档生成与自检` 已从 push 撤到每日档**（ISSUE #2537）——
- * 那一档在每日档**不带 `ifModify`**（每跑必判），所以它的触发面**不再进这张表**。
- * 触发面本身没有收窄：`docsApiTriggerGlobs()` 仍从 typedoc 的解析根派生，供判据自己的
- * `--staged` 档与 `tests/docs-api-input-closure.test.ts` 使用（面照旧只有一处出处）。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -139,23 +135,6 @@ const ROOT = path.resolve(HERE, "../..");
  * 处置：恢复成各自的活 stage，`ifModify` 挂在这一格上（平台的 `ifModify` 是**按格**的，
  * 而复合执行者一条都不许挂 —— 见下面 `COMPOUND_EXECUTORS`）。触发面从判据自己那份
  * 声明里取，不在本表抄第二份（**2026-11-05 起本表只剩后一条**；前一条的历史保留作背景）：
- *   · `API 文档生成与自检` ⇒ `check-docs-api.cjs` 的 `INPUT_GLOBS`（它自己的
- *     输入面）。**产物面 `docs/api/**` 已不在面里**（ISSUE #2231）：产物不再进 git ⇒
- *     它既不在变更文件清单里、也不会被谁改坏 ⇒ 留在面里只是白占一行。
- *     ⚠️ **2026-10-23 订正（ISSUE #2223）**：那份「输入面」原先被称作「**上界**形态」，
- *     而它**不是上界** —— typedoc 沿 import 走，三根之外的文件也会进产物
- *     （`BackupResult` 定义在 `scripts/db/db-backup-core.mjs`，它出现在 `docs/api/**` 里）。
- *     面判窄了 = **漏判**，而漏判是静默的（这一格被 `ifModify` 跳过，与「判过且通过」
- *     在读数上无差别）。
- * ⚠️ **2026-11-05 再订正（ISSUE #2537 / 事故 #2528）**：只按 `entryPoints` 走的闭包
- *     仍然偏窄 —— typedoc **解析**的是 TS 程序（`tsconfig.json` 展开的根 ∪ 沿 import
- *     走到的文件），`entryPoints` 只决定渲染哪几页。`scripts/build/publish-desktop-bundle.mjs`
- *     正是被 `tests/**` import 进程序、却不在旧面里的那类 ⇒ 那一格静默跳格。
- *     现在面由 `scripts/docs/docs-api-input-closure.mjs` 的 `docsApiTriggerGlobs()` **从解析根
- *     派生**（tsconfig 展开 ∩ git 跟踪文件 → `dir/**` + 根级 `*.<ext>`），由
- *     `tests/docs-api-input-closure.test.ts` 双向对账（事实面罩不住 ⇒ 红；面被改窄 ⇒ 红）。
- *     **同日起这一档从 push 撤到每日档**（无 `ifModify`）⇒ 上面这份派生面不再写进本表，
- *     但仍保留在判据的 `--staged` 档与上面那条对账里。
  *   · （`生成态文档与源同步` 曾在这一族（面 `docs/**`，源与产物都在它下面），
  *     #3586 随 `docs/generated/**` 退出入库产物一并退役 —— 没有入库的产物可判。）
  */
