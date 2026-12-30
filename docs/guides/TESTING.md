@@ -54,6 +54,19 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 `src/server/**`、`src/app/api/**` 等归 integration；其余归 unit），配置文件只负责把各层
 拆成 node / happy-dom 两档；判据见 `tests/test-layers.test.ts`。
 
+### 统一测试脚手架 `tests/harness`
+
+新用例优先从 `tests/harness` 取公共夹具（完整职责边界见规范 §11.29）：
+
+- `createTestDb()`：临时内存 SQLite + `seed` 工厂 + `reset()` / `dispose()`；
+- `createCaller(options)`：统一 tRPC ctx / 身份，走真实主路由；
+- `createTempRepo(options)`：临时文件树 / 可选 git 仓库，结束 `dispose()`（`defineGateRepo` 复用同一内核）；
+- `renderFeature(ui, options)`：真实 QueryClient + tRPC 管线，默认包 `ToastProvider`；
+- `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`：外部边界 fake；
+- `test` / `expect`：Vitest `test.extend` fixture（`fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`，自动收尾）。
+
+原有 `tests/helpers/**` 专项夹具继续保留；两者职责不重叠。
+
 ### 测试替身边界
 
 测试只替外部边界（网络 / 时间 / 随机 / 文件 / 子进程 / 数据库 / 日志 / 鉴权等基础设施），

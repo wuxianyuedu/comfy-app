@@ -155,7 +155,7 @@ function collectFileRules(rel, text, files) {
  *  硬闸判据（HARD_GATE_RULES）一并收进来，由 main 分开判定：棘轮只看前者，
  *  后者必须恒为 0。 */
 function collect() {
-  const files = {};
+  const files = /** @type {Record<string, Record<string, number>>} */ ({});
   for (const dir of SCAN_DIRS) {
     for (const rel of walk(dir)) {
       if (!/\.[jt]sx?$/.test(rel) || rel.endsWith(".d.ts")) {

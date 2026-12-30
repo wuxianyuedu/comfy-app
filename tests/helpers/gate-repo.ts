@@ -3,23 +3,22 @@
  * mkdtemp/copy/run/write/rm；漏 `cwd`、`status` 兜 1、漏 `stdio: pipe` 都静默）。收口：收尾交 vitest、工作区非模块级
  * `let`、脚本落点 `dir` 显式、三件事实分开交（`ran`/`status`/`spawnError`/`signal`，ISSUE #2405；`code`/`output` 值未改，`repo` per-test）。
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
-  rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { test as base, expect } from "vitest";
+
+import { createTempRepo } from "../harness/temp-repo";
+
 import { gitSandboxEnv, withSandboxGitConfig } from "./git-sandbox-env";
 
 export { afterAll, afterEach, beforeAll, beforeEach, describe } from "vitest";
@@ -407,10 +406,14 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
       .replace(/^check-/, "")
       .replace(/\.(?:c|m)?js$/, "");
 
-  const root = mkdtempSync(path.join(tmpdir(), `${prefix}-gate-`));
-  /* 边界标记先落（上面 `SANDBOX_PACKAGE_MARKER` 那段）：它必须在任何「解析向上走」的
-   * 判据起子进程**之前**就在盘上。 */
-  writeFileSync(path.join(root, "package.json"), SANDBOX_PACKAGE_MARKER);
+  const baseRepo = createTempRepo({
+    prefix: `${prefix}-gate`,
+    packageMarker: SANDBOX_PACKAGE_MARKER,
+  });
+  const { repo: repoCore, dispose } = baseRepo;
+  const root = repoCore.dir;
+  /* 边界标记由 `createTempRepo` 先落（上面 `SANDBOX_PACKAGE_MARKER` 那段）：它必须在任何
+   * 「解析向上走」的判据起子进程**之前**就在盘上。 */
   const scriptDir = path.dirname(path.join(root, scriptRel));
   mkdirSync(scriptDir, { recursive: true });
   /* 权限位显式补齐：某些沙箱 / 受限 umask 下新建目录是 `drwxr-xr-x`，
@@ -425,10 +428,7 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
   }
 
   const abs = (rel: string) => path.join(root, rel);
-  const put = (rel: string, content: string) => {
-    mkdirSync(path.dirname(abs(rel)), { recursive: true });
-    writeFileSync(abs(rel), content);
-  };
+  const put = repoCore.write;
   for (const [rel, content] of Object.entries(files ?? {})) {
     put(rel, content);
   }
@@ -467,62 +467,13 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
   copyGateDeps(path.join(root, scriptRel), place, copySeeds);
 
   const api: GateRepo = {
-    dir: root,
-    write: put,
-    mkdir: (rel) => mkdirSync(abs(rel), { recursive: true }),
+    ...repoCore,
     installDep: (name, version = "1.0.0") => {
       mkdirSync(abs(path.join("node_modules", name)), { recursive: true });
       put(
         path.join("node_modules", name, "package.json"),
         `{"name":"${name}","version":"${version}"}\n`,
       );
-    },
-    remove: (rel) => {
-      rmSync(abs(rel), { recursive: true, force: true });
-    },
-    read: (rel) => readFileSync(abs(rel), "utf8"),
-    exists: (rel) => existsSync(abs(rel)),
-    git: (...args) => {
-      /* 显式传 `gitSandboxEnv()`：共享夹具自带隔离，不假定调用前有人做过全局清理（`tests/setup.ts` 覆盖用例，
-       * 这里覆盖夹具的直接使用者）；「禁签名 + 身份」也在 `withSandboxGitConfig` 里，于是 `git("commit", …)` 直路与
-       * `commit()` 同一处判据。**失败必须带上 git 自己那句话**：此前 `stdio: "ignore"`，环境故障（没配身份、git 不在
-       * PATH）只剩一句「命令失败」，像夹具坏了 —— 正是「报错指不到夹具」（#1959 自托管节点首跑 7 条里 5 条如此）。
-       * 现在把 stderr 拼进抛出消息，当场可读。 */
-      try {
-        execFileSync("git", args, {
-          cwd: root,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-          env: gitSandboxEnv(),
-        });
-      } catch (error) {
-        /* 失败形状按字段读（B5 清账）：status / stderr / stdout 缺省当「没给」。 */
-        const e: { status?: unknown; stderr?: unknown; stdout?: unknown } =
-          typeof error === "object" && error !== null ? error : {};
-        const status = typeof e.status === "number" ? e.status : "?";
-        const text =
-          (typeof e.stderr === "string"
-            ? e.stderr
-            : typeof e.stdout === "string"
-              ? e.stdout
-              : ""
-          ).trim() || "git 没有输出";
-        throw new Error(
-          `夹具里 git ${args.join(" ")} 失败（cwd=${root}，退出码 ${status}）：${text}`,
-          { cause: error },
-        );
-      }
-    },
-    commit: (message) => {
-      /* 只做 commit，**不**替调用点 `git add` —— `git add` 的粒度是用例的被测形状
-       * 之一（`check-reformat-only` 与 `check-commit-claims` 都按暂存区判）。
-       * 身份与禁签名由 `gitSandboxEnv()` 统一注入（见 `withSandboxGitConfig`），
-       * 这里不再自己拼 `-c` 那三连。 */
-      execFileSync("git", ["commit", "-qm", message], {
-        cwd: root,
-        stdio: "ignore",
-        env: gitSandboxEnv(),
-      });
     },
     run: (args = [], overrides) => {
       /* 基座环境先过 `gitSandboxEnv()`：被测判据自己也常调 git
@@ -572,12 +523,7 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
   };
   setup?.(api);
 
-  return {
-    repo: api,
-    dispose: () => {
-      rmSync(root, { recursive: true, force: true });
-    },
-  };
+  return { repo: api, dispose };
 }
 
 /**

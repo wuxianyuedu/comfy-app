@@ -50,9 +50,10 @@
 import path from "node:path";
 import process from "node:process";
 
-import { runGateStep } from "../launcher-core/shell.mjs";
-
+import { isMainModule } from "../lib/cli.mjs";
 import { confirmEmptyChangeFace, resolveChangedFiles } from "../lib/changed-scope.mjs";
+import { repoRoot } from "../lib/git.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { resolveCiWorkers } from "./ci-load.mjs";
 import { describeWorktreeDeps, worktreeDepsProblem } from "./ci-worktree-deps.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -64,7 +65,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs
 export { resolveChangedFiles };
 
 const HERE = import.meta.dirname;
-const ROOT = path.resolve(HERE, "../..");
+const ROOT = repoRoot(HERE);
 
 /**
  * 造一份**这一次跑**的分文件读数目录（与钩子 `$LOGD` 同一个布局）。
@@ -305,6 +306,6 @@ export function main(deps = {}) {
 }
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

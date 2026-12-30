@@ -235,7 +235,7 @@ function lostVsBase(
   if (lost.length === 0) {
     return null;
   }
-  const winners = {};
+  const winners = /** @type {Record<string, string[]>} */ ({});
   for (const l of lost) {
     const survived = new Set(
       cn(base, tokens.filter((t) => t !== l).join(" "))

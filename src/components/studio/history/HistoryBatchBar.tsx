@@ -78,7 +78,7 @@ export const HistoryBatchBar = ({
                 size="xs"
                 variant="ghost"
               >
-                删除记录
+                删除记录与产物
               </Button>
               <Button
                 className="rounded-lg px-2.5"
