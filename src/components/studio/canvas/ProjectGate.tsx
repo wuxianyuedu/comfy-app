@@ -36,7 +36,13 @@ export const ProjectGate = ({ onEnter, onExit }: ProjectGateProps) => {
           画布、工坊与成片都在同一个项目里协同创作。给项目起个名字开始，或打开一个已有项目。
         </p>
 
-        <Button className="mt-5 w-full" onClick={() => setCreateOpen(true)} variant="primary-solid">
+        <Button
+          className="mt-5 w-full"
+          onClick={() => {
+            setCreateOpen(true);
+          }}
+          variant="primary-solid"
+        >
           新建项目…
         </Button>
 
@@ -92,7 +98,9 @@ export const ProjectGate = ({ onEnter, onExit }: ProjectGateProps) => {
 
       {createOpen ? (
         <CreateProjectDialog
-          onClose={() => setCreateOpen(false)}
+          onClose={() => {
+            setCreateOpen(false);
+          }}
           onCreated={() => {
             setCreateOpen(false);
             onEnter();

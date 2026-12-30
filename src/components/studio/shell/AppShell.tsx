@@ -74,9 +74,14 @@ export type AppShellProps = {
   onShowAllProjects: () => void;
   openableViews?: Array<OpenableView>;
   projectNameOf?: (projectId: string | null) => string | null | undefined;
-  /** 底部「项目」分组列出的项目（来自 canvas-store）。 */
-  projects: Array<SidebarProject>;
-  /** 侧栏项目列表的加载 / 服务端降级 / 截断信息。 */
+  /** 底部「项目」分组列出的项目（来自 canvas-store，可附带加载 / 降级 / 截断信息）。 */
+  projects: Array<SidebarProject> & {
+    loading?: boolean;
+    retry?: () => void;
+    serverOk?: boolean;
+    total?: number;
+  };
+  /** 侧栏项目列表的加载 / 服务端降级 / 截断信息（显式传入时优先）。 */
   projectsInfo?: {
     loading: boolean;
     onRetry: () => void;
@@ -86,6 +91,28 @@ export type AppShellProps = {
   /** 视图页签（首页 / 模型 / 工坊·项目名 …）。侧栏据此渲染打开态与「临时页签」组。 */
   viewTabs?: Array<ViewTab>;
 };
+
+type ProjectsInfo = {
+  loading: boolean;
+  onRetry: () => void;
+  serverOk: boolean;
+  total: number;
+};
+
+function resolveProjectsInfo(
+  projects: AppShellProps["projects"],
+  projectsInfo: ProjectsInfo | undefined,
+): ProjectsInfo {
+  if (projectsInfo !== undefined) {
+    return projectsInfo;
+  }
+  return {
+    loading: projects.loading ?? false,
+    onRetry: projects.retry ?? (() => undefined),
+    serverOk: projects.serverOk ?? true,
+    total: projects.total ?? projects.length,
+  };
+}
 
 /** 主内容列：桌面壳标题栏插槽 + 顶栏 + 主应用内容 / iframe 页签内容。 */
 const AppShellMainContent = ({
@@ -289,7 +316,7 @@ export const AppShell = (props: AppShellProps) => {
               onOpenProject={onOpenProject}
               onShowAllProjects={onShowAllProjects}
               projects={projects}
-              projectsInfo={projectsInfo}
+              projectsInfo={resolveProjectsInfo(projects, projectsInfo)}
               viewTabs={viewTabs}
             />
 

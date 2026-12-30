@@ -4,7 +4,7 @@ import { subscribeAppEvent } from "~/lib/app-events";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { VideoQueueModal, AppShell } from "~/components/studio/panels/index";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
-import { useSidebarProjectsState } from "~/components/studio/hooks/use-sidebar-projects";
+import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
 import { useRecentProjects } from "~/components/studio/hooks/use-recent-projects";
 import { useWorkspaceOpenProjectEvent } from "~/components/studio/hooks/use-workspace-open-project-event";
 import { useGenerationPauseState } from "~/components/studio/queue/hooks/use-generation-pause-state";
@@ -248,7 +248,7 @@ function useWorkspaceProjects(
    * 见 `useSidebarProjects`）。此前这里直接用 `recentProjects`，而它读的是
    * 本地索引：画布页没打开过就没有 `hydrateFromServer` 那次对账，于是
    * 「服务端有一行、索引里没有」的项目在侧栏**一条都不列**（ISSUE #1874）。 */
-  const sidebarProjects = useSidebarProjectsState();
+  const sidebarProjects = useSidebarProjects();
   /* 删除项目（项目页内左列表底部的危险入口）：本地 + 服务端一并删，并关掉
    * 该项目名下的页签 —— 当前页被关则按规则落回首页（ISSUE #4765）。 */
   const handleDeleteProject = useCallback(
@@ -349,13 +349,7 @@ const WorkspacePage = () => {
           onShowAllProjects={nav.handleShowAllProjects}
           openableViews={openableViews}
           projectNameOf={projects.projectNameOf}
-          projects={projects.sidebarProjects.projects}
-          projectsInfo={{
-            loading: projects.sidebarProjects.loading,
-            onRetry: projects.sidebarProjects.retry,
-            serverOk: projects.sidebarProjects.serverOk,
-            total: projects.sidebarProjects.total,
-          }}
+          projects={projects.sidebarProjects}
           viewTabs={nav.viewTabs}
         >
           {/* 常驻视图栈：打开的每一页都**保持挂载**，用 CSS 显隐切换 ——

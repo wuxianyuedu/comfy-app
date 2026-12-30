@@ -134,7 +134,11 @@ export function useSidebarProjectsState(): SidebarProjectsState {
   return { loading, projects, retry, serverOk, total };
 }
 
-/** 兼容旧调用方：只取项目数组（弹窗的项目下拉等只需要列表）。 */
-export function useSidebarProjects(): Array<SidebarProjectEntry> {
-  return useSidebarProjectsState().projects;
+/** 项目数组同时携带加载 / 降级 / 截断信息（数组接口保持向后兼容）。 */
+export type SidebarProjectsList = Array<SidebarProjectEntry> & SidebarProjectsState;
+
+/** 侧栏 / 工作区使用的项目列表：数组元素供现有消费方，状态字段供侧栏分组。 */
+export function useSidebarProjects(): SidebarProjectsList {
+  const state = useSidebarProjectsState();
+  return Object.assign([...state.projects], state);
 }
