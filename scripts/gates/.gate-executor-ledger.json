@@ -97,6 +97,34 @@
       "what": "全仓被跟踪文本读取助手（排除名单与二进制跳过）",
       "why": "模块件：只负责按仓库根读取 tracked 文本，被 check-tracked-secrets 调用，不自行判红。"
     },
+    "tool-dispatch.mjs": {
+      "what": "Windows 工具入口的统一调度器：按注册表把工具 id 与参数转成 Node / PowerShell / pnpm 子进程",
+      "why": "入口调度件：不判红也不定义门禁判据，只负责参数归一、启动子进程并透传退出码；一致性判据在 tools-registry 与 check-ps1-consistency。"
+    },
+    "tools-registry.mjs": {
+      "what": "入口注册表生成器与一致性校验器（pnpm tools:sync / pnpm tools:check）",
+      "why": "生成/校验工具件：生成薄入口并供 check-ps1-consistency 调用；判据执行者是 check-ps1-consistency，本文件自身不接管提交流程。"
+    },
+    "start-desktop.mjs": {
+      "what": "桌面版自检与启动入口的 Node 调度目标",
+      "why": "启动动作件：检查目录与壳产物后拉起 app.exe，不定义门禁判据，由 registry 的 start-desktop 入口调用。"
+    },
+    "start-tauri.mjs": {
+      "what": "桌面壳 release app.exe 启动入口的 Node 调度目标",
+      "why": "启动动作件：检查壳与依赖、触发壳自更新后拉起 app.exe，不判红。"
+    },
+    "start-tauri-dev.mjs": {
+      "what": "隐藏窗口启动 dev-launcher.ps1 -Tauri 的 Node 调度目标",
+      "why": "启动动作件：只负责拉起开发壳子进程并打印 PID，不定义判据。"
+    },
+    "create-app-shortcut.mjs": {
+      "what": "生成项目根 Comfy APP.lnk 快捷方式的 Node 调度目标",
+      "why": "一次性动作件：经 PowerShell COM 写快捷方式，不参与门禁判定。"
+    },
+    "view-timing.mjs": {
+      "what": "耗时账查看入口的 Node 调度目标：按 Target 依次调用 precommit / premerge 账本渲染",
+      "why": "读数展示件：只透传参数并汇总子进程退出码，不判红也不改账本。"
+    },
     "tracked-tree.cjs": {
       "what": "git 检出身份与「路径是否缺席于 tracked 树」的查询助手",
       "why": "模块件：统一复用仓库快照或 git ls-files 查询，被多个门禁脚本 import，不定义判据。"
