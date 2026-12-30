@@ -124,7 +124,6 @@ const ALLOWED_SCRIPTS = new Set([
   // 「按开关拉起执行器宿主」的同一份实现（ISSUE #1767）：编排 6.5 步与生产启动
   // 链路都经它，缺这份 = 编排器加载期 ERR_MODULE_NOT_FOUND。
   "launcher-core/executor-host-spawn.mjs",
-  // shell.mjs / procs.mjs 的命令行回显出口（少这份 = 运行期 ERR_MODULE_NOT_FOUND）
   "launcher-core/command-echo.mjs",
   "launcher-core/log.mjs",
   "launcher-core/run.mjs",
@@ -171,6 +170,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
+  "lib/proc/stats.cjs",
   // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
