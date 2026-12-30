@@ -144,9 +144,6 @@ export type AppEvents = {
 /** 应用事件名的联合类型。 */
 export type AppEventName = keyof AppEvents;
 
-/** 某个事件的载荷类型。 */
-export type AppEventPayload<K extends AppEventName> = AppEvents[K];
-
 /** 派发侧只经由 `emitAppEvent`（P61 收口），但跨进程 / 手工派发仍可能塞进任意值 ——
  * 读侧按表逐条校验**最小形状**，不合格的广播直接忽略（不让脏载荷进业务逻辑）。 */
 const PAYLOAD_VALIDATORS: { [K in AppEventName]: (value: unknown) => value is AppEvents[K] } = {

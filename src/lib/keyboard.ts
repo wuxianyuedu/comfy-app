@@ -30,9 +30,6 @@ export const KEY = {
   ArrowRight: "ArrowRight",
 } as const;
 
-/** 具名键的字面量类型。 */
-export type KeyName = (typeof KEY)[keyof typeof KEY];
-
 /**
  * 把「一个键的名字」归一成**只用于比较**的形态。
  *
