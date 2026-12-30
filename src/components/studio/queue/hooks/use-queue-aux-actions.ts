@@ -133,7 +133,10 @@ export function useQueueAuxActions({
     [action, refresh, report, retryM],
   );
   const pauseQ = useQuery(
-    trpc.generationControl.pauseState.queryOptions(undefined, { enabled: isTabActive }),
+    trpc.generationControl.pauseState.queryOptions(undefined, {
+      enabled: isTabActive,
+      refetchInterval: 30_000,
+    }),
   );
   const setPausedM = useMutation(
     trpc.generationControl.setPaused.mutationOptions({
@@ -143,13 +146,18 @@ export function useQueueAuxActions({
     }),
   );
   const togglePause = useCallback(() => {
-    const next = !(pauseQ.data?.paused ?? false);
+    if (pauseQ.data?.paused === undefined) {
+      report("err", "暂停状态未知，请稍后重试");
+      void pauseQ.refetch();
+      return;
+    }
+    const next = !pauseQ.data.paused;
     void runAsyncAction(() => setPausedM.mutateAsync({ paused: next }), {
       report,
       successText: next ? "已暂停：当前任务跑完后不再领取新的生图任务" : "已恢复：按队列序继续生成",
       failureText: next ? "暂停失败，请稍后重试" : "恢复失败，请稍后重试",
     });
-  }, [pauseQ.data, setPausedM, report]);
+  }, [pauseQ, report, setPausedM]);
   const isBusy = useCallback((id: string) => action.isBusy(id), [action]);
   const openLog = useCallback(
     (task: QueueTaskLogTarget) => {
@@ -170,8 +178,9 @@ export function useQueueAuxActions({
     moveToPosition,
     moveUp,
     openLog,
-    pauseBusy: setPausedM.isPending,
-    paused: pauseQ.data?.paused ?? false,
+    pauseBusy: setPausedM.isPending || pauseQ.isPending,
+    pauseKnown: pauseQ.data?.paused !== undefined && !pauseQ.isError,
+    paused: pauseQ.data?.paused === true,
     requestCancelAll,
     retry,
     runningDetail,

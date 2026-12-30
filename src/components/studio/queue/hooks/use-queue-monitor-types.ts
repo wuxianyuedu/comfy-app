@@ -58,6 +58,7 @@ export type QueueMonitorController = {
   confirmCancel: () => Promise<void>;
   confirmCancelAll: () => Promise<void>;
   copyForReprint: (row: QueueRow) => Promise<void>;
+  detailError: string | null;
   detailLoading: boolean;
   expandedId: string | null;
   hasMore: boolean;
@@ -78,6 +79,7 @@ export type QueueMonitorController = {
   paramRows: Array<ReturnType<typeof queueTaskParamRows>[number]>;
   pauseBusy: boolean;
   paused: boolean;
+  pauseKnown?: boolean;
   queued: Array<{ position: number | null; row: QueueRow }>;
   recent: Array<QueueRow>;
   refresh: (showFeedback?: boolean) => void;
@@ -86,6 +88,7 @@ export type QueueMonitorController = {
   requestCancel: (id: string, label: string, status: string) => void;
   requestCancelAll: () => void;
   retry: (row: QueueRow) => Promise<void>;
+  retryDetail: () => void;
   running: RunningCardView | null;
   runningDetail: Pick<
     NonNullable<RouterOutputs["task"]["detail"]>,
@@ -95,12 +98,15 @@ export type QueueMonitorController = {
   runningRows: Array<QueueRow>;
   runningSettled: ReturnType<typeof useTaskLogStream>["settled"];
   search: string;
-  selectAllLoaded: (ids: Array<string>) => void;
+  selectAllLoaded: (ids?: Array<string>) => void;
+  selectedFailedCount?: number;
   selectedIds: Set<string>;
+  selectedQueuedCount?: number;
   /** 今日完成 / 失败卡：同时设置状态与今日范围。 */
   selectTodayFilter: (filter: "succeeded" | "failed") => void;
   setSearch: (value: string) => void;
   setStatusFilter: (value: QueueStatusFilter) => void;
+  setVisibleIds?: (ids: ReadonlySet<string>) => void;
   stats: QueueStats;
   statusFilter: QueueStatusFilter;
   /** 当前列表是否只看今日（时间范围来自「今日完成 / 今日失败」卡）。 */

@@ -95,8 +95,10 @@ export const RunningCard = ({
       {c.expandedId === running.id ? (
         <RunningDetails
           detail={c.runningDetail}
+          detailError={c.detailError}
           detailLoading={c.detailLoading}
           logs={c.runningLogs}
+          onRetryDetail={c.retryDetail}
           paramRows={c.paramRows}
           progressPct={running.progressPct}
           settled={c.runningSettled}
@@ -107,38 +109,43 @@ export const RunningCard = ({
 };
 
 export const QueueListSections = ({
+  actions,
   c,
   filterLabel,
-  handleCancel,
-  handleCopy,
-  handleMoveToPosition,
-  handleMoveUp,
-  handleOpenFolder,
-  handleOpenLog,
-  handleRetry,
-  handleToggleParams,
   onClearFilter,
   queued,
   queuedRows,
   recent,
   totalQueueEtaText,
 }: {
+  actions: {
+    cancel: (row: QueueRow) => void;
+    copy: (row: QueueRow) => void;
+    moveToPosition: (row: QueueRow, position: number) => void;
+    moveUp: (row: QueueRow) => void;
+    openFolder: (row: QueueRow) => void;
+    openLog: (row: QueueRow) => void;
+    retry: (row: QueueRow) => void;
+    toggleParams: (id: string) => void;
+  };
   c: QueueMonitorController;
   filterLabel: string | null;
-  handleCancel: (row: QueueRow) => void;
-  handleCopy: (row: QueueRow) => void;
-  handleMoveToPosition: (row: QueueRow, position: number) => void;
-  handleMoveUp: (row: QueueRow) => void;
-  handleOpenFolder: (row: QueueRow) => void;
-  handleOpenLog: (row: QueueRow) => void;
-  handleRetry: (row: QueueRow) => void;
-  handleToggleParams: (id: string) => void;
   onClearFilter: () => void;
   queued: Array<{ position: number | null; row: QueueRow }>;
   queuedRows: Array<{ etaText?: string; leading?: string; row: QueueRow }>;
   recent: Array<QueueRow>;
   totalQueueEtaText: string;
 }) => {
+  const {
+    cancel: handleCancel,
+    copy: handleCopy,
+    moveToPosition: handleMoveToPosition,
+    moveUp: handleMoveUp,
+    openFolder: handleOpenFolder,
+    openLog: handleOpenLog,
+    retry: handleRetry,
+    toggleParams: handleToggleParams,
+  } = actions;
   return (
     <>
       <section aria-labelledby="queue-waiting-heading">

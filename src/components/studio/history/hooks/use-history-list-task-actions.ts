@@ -26,6 +26,7 @@ type ListInputLike = { countStatus: string; status: string; take: number };
 export function useHistoryListTaskActions(args: {
   detailId: string | null;
   listInput: ListInputLike;
+  onDeleted?: (id: string) => void;
   onReprintToModelTest: (payload: ModelTestRetryPayload) => void;
   queryClient: ReturnType<typeof useQueryClient>;
   refresh: () => void;
@@ -36,6 +37,7 @@ export function useHistoryListTaskActions(args: {
   const {
     detailId,
     listInput,
+    onDeleted,
     onReprintToModelTest,
     queryClient,
     refresh,
@@ -91,10 +93,25 @@ export function useHistoryListTaskActions(args: {
         if (detailId === id) {
           setDetailId(null);
         }
+        onDeleted?.(id);
+        // 删除后总数/状态计数与 skip 游标会漂移：重置列表查询保证计数与分页正确。
+        void queryClient.invalidateQueries({
+          queryKey: trpc.task.list.infiniteQueryKey(listInput),
+        });
       },
       { report, failureText: "删除失败", successText: "已删除任务" },
     );
-  }, [deleteTask, detailId, listInput, removeTarget, report, queryClient, setDetailId, trpc]);
+  }, [
+    deleteTask,
+    detailId,
+    listInput,
+    onDeleted,
+    removeTarget,
+    report,
+    queryClient,
+    setDetailId,
+    trpc,
+  ]);
 
   /* 重试 = 折成带参预填载荷交给「测试模型」，用户确认后点生成才真正重跑。 */
   /* 重试忙碌位收在 useItemAction（§16.2.4.40）：四处共用一份「同一条重复点」判据。 */

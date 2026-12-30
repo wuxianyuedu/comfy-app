@@ -56,7 +56,10 @@ export function useQueueMonitor(): QueueMonitorController {
     batchRetryFailed,
     clearSelection,
     selectAllLoaded,
+    selectedFailedCount,
+    selectedQueuedCount,
     selectedSet,
+    setVisibleIds,
     toggleSelect,
   } = useQueueBatchActions({
     action,
@@ -79,6 +82,7 @@ export function useQueueMonitor(): QueueMonitorController {
     moveUp,
     openLog,
     pauseBusy,
+    pauseKnown,
     paused,
     requestCancelAll,
     retry,
@@ -132,10 +136,14 @@ export function useQueueMonitor(): QueueMonitorController {
     logRow: list.logRow,
     expandedId: list.expandedId,
     toggleExpanded: list.toggleExpanded,
+    detailError: list.detailQ.isError ? "读取任务详情失败" : null,
     detailLoading: list.detailQ.isFetching,
     paramRows: list.paramRows,
     isBusy,
     refresh,
+    retryDetail: () => {
+      void list.detailQ.refetch();
+    },
     /* 后台 summary 轮询不再进 refreshing（#5158）：每轮 isFetching 抖动两次
      * 会让视图连渲两次，而「刷新中」只该由用户主动动作驱动。 */
     refreshing: refreshingComfy || list.listQ.isFetching,
@@ -158,6 +166,7 @@ export function useQueueMonitor(): QueueMonitorController {
     retry,
     paused,
     pauseBusy,
+    pauseKnown,
     togglePause,
     cancelAllOpen,
     cancelAllBusy,
@@ -167,7 +176,10 @@ export function useQueueMonitor(): QueueMonitorController {
     openLog,
     closeLog,
     selectAllLoaded,
+    selectedFailedCount,
     selectedIds: selectedSet,
+    selectedQueuedCount,
+    setVisibleIds,
     toggleSelect,
   };
 }
