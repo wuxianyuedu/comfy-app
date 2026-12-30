@@ -112,7 +112,7 @@ export const HistoryViewControls = ({
           size="sm"
         />
         <Label className="text-ink-muted text-2xs" htmlFor="history-hover-reveal">
-          悬停显示错误与按钮（实验，触屏点“显示操作”）
+          悬停显示错误与按钮（实验，触屏点卡片）
         </Label>
       </div>
     </div>

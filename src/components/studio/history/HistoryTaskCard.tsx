@@ -27,12 +27,12 @@ import { isRetryableTaskStatus, isTerminalTaskStatus } from "~/lib/task-state";
 import { cn } from "~/lib/utils";
 
 import { HistoryTaskMetaRow } from "./HistoryTaskMetaRow";
+import { useHoverRevealPin } from "./hooks/use-hover-reveal-pin";
 
 import type { TaskItem } from "./history-types";
 import { activityAtOf, modelLabelOf, modeLabelOf, taskDurationTextOf } from "./history-list-derive";
 import { outputUnitOf, QUEUED_STATUS_STYLE, STATUS_STYLE, type StatusStyle } from "./history-utils";
-import type { HistoryTaskCardProps } from "./HistoryTaskCardParts";
-import { HistoryTaskActionBar } from "./HistoryTaskCardParts";
+import { HistoryTaskActionBar, type HistoryTaskCardProps } from "./HistoryTaskCardParts";
 
 /** 失败卡的错误警示条：折叠态只留单行（truncate），「展开」开关与错误同一行放在行尾；
  *  点「展开」看完整错误 + 修复建议 + 结构化校验清单。完整文案始终在 DOM 里。 */
@@ -292,43 +292,42 @@ function cardContainerClass(hoverReveal: boolean, hoverPinned: boolean, selected
   );
 }
 
-/** 悬停档覆盖面板：错误条与动作排在悬停 / 聚焦 / 点按时盖住下方格子，卡片占位不变。 */
+/** 悬停档覆盖面板：错误条与动作排在悬停 / 聚焦 / 点按时盖住下方格子，卡片占位不变。
+ *  错误条与动作都在面板内，卡片正文不再被它们撑高；触屏 / 无 hover 时点卡片固定展开。 */
 const HistoryTaskCardHoverPanel = ({
   actionBar,
   errorBar,
   hoverPinned,
-  onTogglePinned,
 }: {
   actionBar: ReactNode;
   errorBar: ReactNode;
   hoverPinned: boolean;
-  onTogglePinned: () => void;
 }) => (
-  <>
+  <div
+    className={cn(
+      "bg-card group-hover:bg-subtle group-focus-within:bg-subtle border-border-subtle group-hover:border-primary group-focus-within:border-primary z-canvas-ui pointer-events-none absolute -inset-x-px top-full rounded-b-xl border-x border-b opacity-0 shadow-lg shadow-black/5 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none dark:shadow-black/25",
+      hoverPinned && "bg-subtle border-primary pointer-events-auto opacity-100",
+    )}
+    data-hover-panel="true"
+  >
     {errorBar}
-    <div className="px-4 pb-2">
-      <Button
-        aria-expanded={hoverPinned}
-        aria-label={hoverPinned ? "收起操作按钮" : "显示操作按钮"}
-        className="text-ink-faint hover:text-ink-strong px-2"
-        onClick={onTogglePinned}
-        size="xs"
-        variant="ghost"
-      >
-        {hoverPinned ? "收起操作" : "显示操作"}
-      </Button>
-    </div>
-    <div
-      className={cn(
-        "bg-card group-hover:bg-subtle group-focus-within:bg-subtle border-border-subtle group-hover:border-primary group-focus-within:border-primary z-canvas-ui pointer-events-none absolute -inset-x-px top-full rounded-b-xl border-x border-b opacity-0 shadow-lg shadow-black/5 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none dark:shadow-black/25",
-        hoverPinned && "bg-subtle border-primary pointer-events-auto opacity-100",
-      )}
-      data-hover-panel="true"
-    >
-      {actionBar}
-    </div>
-  </>
+    {actionBar}
+  </div>
 );
+
+function errorBarOf(task: TaskItem, failed: boolean, st: StatusStyle): ReactNode {
+  const errorMessage = failed ? (task.error ?? "") : "";
+  if (errorMessage === "") {
+    return null;
+  }
+  return (
+    <CardErrorBar
+      message={errorMessage}
+      suggestion={st.failureSuggestion?.(errorMessage) ?? null}
+      validationErrors={task.validationErrors}
+    />
+  );
+}
 
 /** 历史记录列表中的单条任务卡片（缩略图 + 状态 + 模型/模式 + 提示词 + 错误 + 操作区）。
  *
@@ -342,16 +341,8 @@ const HistoryTaskCardContent = (props: HistoryTaskCardProps) => {
   const failed = isRetryableTaskStatus(task.status);
   /* hoverReveal 下点卡片可固定展开：触屏无 hover，点一下卡片等同展开；
    * 再点一次收起。点击按钮/链接/输入等交互元素不触发切换。 */
-  const [hoverPinned, setHoverPinned] = useState(false);
-  const errorMessage = failed ? (task.error ?? "") : "";
-  const showError = failed && errorMessage !== "";
-  const errorBar = showError ? (
-    <CardErrorBar
-      message={errorMessage}
-      suggestion={st.failureSuggestion?.(errorMessage) ?? null}
-      validationErrors={task.validationErrors}
-    />
-  ) : null;
+  const { hoverPinned, onCardClick, onCardKeyDown } = useHoverRevealPin(hoverReveal);
+  const errorBar = errorBarOf(task, failed, st);
   const actionBar = (
     <HistoryTaskActionBar
       actions={props}
@@ -364,11 +355,17 @@ const HistoryTaskCardContent = (props: HistoryTaskCardProps) => {
     />
   );
   return (
+    /* oxlint-disable jsx-a11y/no-static-element-interactions -- 悬停档下卡片根承载点按/键盘切换（同一分支才给 role="group" 与 tabIndex），内部交互元素不触发切换 */
     <div
+      aria-label={hoverReveal ? "任务卡片操作" : undefined}
       className={cardContainerClass(hoverReveal, hoverPinned, selected)}
       data-hover-pinned={hoverReveal && hoverPinned ? "true" : undefined}
       data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
+      onClick={hoverReveal ? onCardClick : undefined}
+      onKeyDown={hoverReveal ? onCardKeyDown : undefined}
+      role={hoverReveal ? "group" : undefined}
+      tabIndex={hoverReveal ? 0 : undefined}
     >
       {/* 左缘状态短条：辅助线索，状态另有可见文字（WCAG 2.1 SC 1.4.1）。 */}
       <div aria-hidden className={`absolute top-3 left-0 h-5 w-1 rounded-r-full ${st.toneCls}`} />
@@ -391,15 +388,12 @@ const HistoryTaskCardContent = (props: HistoryTaskCardProps) => {
         </div>
       </div>
 
-      {/* 错误条 + 底部动作区：常规档在卡片流内；悬停档收进绝对定位面板。 */}
+      {/* 错误条 + 底部动作区：常规档在卡片流内；悬停档全部收进绝对定位面板。 */}
       {hoverReveal ? (
         <HistoryTaskCardHoverPanel
           actionBar={actionBar}
           errorBar={errorBar}
           hoverPinned={hoverPinned}
-          onTogglePinned={() => {
-            setHoverPinned((prev) => !prev);
-          }}
         />
       ) : (
         <>
@@ -408,6 +402,7 @@ const HistoryTaskCardContent = (props: HistoryTaskCardProps) => {
         </>
       )}
     </div>
+    /* oxlint-enable jsx-a11y/no-static-element-interactions */
   );
 };
 export const HistoryTaskCard = memo(HistoryTaskCardContent);
