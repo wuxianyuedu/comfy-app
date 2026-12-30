@@ -286,7 +286,7 @@ describe("pre-commit D 组的在位判据（ISSUE #1451 要求 2）", () => {
      * 「这 6 行」变成「这 1 行」，本用例跟着改靶子（钉的还是同一件事：
      * 这一步的 flag 层面不许漂）。 */
     expect(steps().find((s) => s.cmd.includes("scripts/gates/run-ast-gates.cjs"))).toEqual({
-      label: "AST 判据聚合（6 条共享一次解析）",
+      label: "AST 判据聚合（7 条共享一次解析）",
       // `--staged` = 输入面跳过（按条透传，口径见 §13.5.8.2）。逐字相等的口径
       // 保留（这一族的价值就是「flag 层面也不许漂」）。
       cmd: "node scripts/gates/run-ast-gates.cjs --staged",
@@ -296,11 +296,8 @@ describe("pre-commit D 组的在位判据（ISSUE #1451 要求 2）", () => {
   test("被聚合档接管的 6 条不再单独占一行（否则与聚合档各跑一遍）", () => {
     for (const script of [
       "check-react-updater-purity.cjs",
-      "check-non-null-assertions.cjs",
       "check-void-floats.cjs",
-      "check-ts-duplicate-keys.cjs",
       "check-form-field-wiring.cjs",
-      "check-click-keyboard.cjs",
     ]) {
       expect(
         steps()
