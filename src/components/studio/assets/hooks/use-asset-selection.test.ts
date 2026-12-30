@@ -98,6 +98,22 @@ describe("useAssetSelection（#5811）", () => {
     expect(result.current.selectedIds).toEqual(["b"]);
   });
 
+  it("remove 只删给定 id，其余选择保留", () => {
+    const { result } = renderHook(() => useAssetSelection([A, B, C], "public:character", true));
+    act(() => {
+      result.current.selectAll([A, B, C]);
+    });
+    act(() => {
+      result.current.remove(["a", "c"]);
+    });
+    expect(result.current.selectedIds).toEqual(["b"]);
+    /* 批量删除里没被删掉的失败项继续留在选择集里。 */
+    act(() => {
+      result.current.remove(["nope"]);
+    });
+    expect(result.current.selectedIds).toEqual(["b"]);
+  });
+
   it("选择已加载跨搜索累加（ISSUE #6068：刻意设计，界面按「其中 M 份不在当前列表」披露）", () => {
     /* #6068 定案：保留快照累加语义（与历史页「选择已加载 / 选择筛选结果」里
      * 「已加载」一档同型），不在 hook 里清空 —— 两次「选择已加载」的并集是

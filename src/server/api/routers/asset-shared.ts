@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { normalizeFolderPath } from "~/lib/media/asset-folders";
 import { kindOf } from "~/lib/media/media-kind";
 import { extForMime } from "~/lib/media/mime-ext";
 
@@ -59,6 +61,43 @@ export function remoteImageExtension(contentType: string): string {
 
 /** 远端生图结果的最大可接受体积（20MB；防止把超大外链拉进本机）。 */
 export const REMOTE_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * 归属档 → 读写必须带的 `projectId`。
+ * 项目档未指定项目时直接拒绝（BAD_REQUEST），不让读写退化成「全部项目」。
+ */
+export function requireProjectIdForScope(
+  scope: "public" | "project",
+  projectId: string | undefined,
+): string | undefined {
+  if (scope !== "project") {
+    return undefined;
+  }
+  const trimmed = projectId?.trim() ?? "";
+  if (trimmed === "") {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "项目资产必须指定所属项目（projectId）",
+    });
+  }
+  return trimmed;
+}
+
+/** 子目录入参：统一经 `normalizeFolderPath` 规范化，空串视为 null，非法路径拒绝。 */
+export function normalizeAssetSubdir(subdir: string | undefined): string | null {
+  if (subdir === undefined || subdir.trim() === "") {
+    return null;
+  }
+  const normalized = normalizeFolderPath(subdir);
+  if (normalized === null) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        "子目录路径不合法：每段不能为空、不能是 . 或 ..、不能含控制字符、单段不超过 60 字、总长不超过 120 字",
+    });
+  }
+  return normalized;
+}
 
 /** 上传 data URL 的字符上限：20MB 二进制按 base64 约 27.96MB 字符，留一点余量。 */
 export const UPLOAD_DATA_URL_MAX_CHARS = 28 * 1024 * 1024;

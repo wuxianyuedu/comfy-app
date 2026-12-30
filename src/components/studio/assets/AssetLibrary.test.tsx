@@ -60,8 +60,9 @@ function baseLibraryController(): AssetLibraryController {
     cancelRemove: vi.fn(),
     category: "character",
     closeDetail: vi.fn(),
-    confirmRemove: vi.fn(() => Promise.resolve(undefined)),
-    confirmRemoveMany: vi.fn(() => Promise.resolve(undefined)),
+    confirmRemove: vi.fn(() => Promise.resolve(null)),
+    confirmRemoveMany: vi.fn(() => Promise.resolve([])),
+    debouncedQ: "",
     batchReport: null,
     removingMany: false,
     deleting: false,
@@ -70,11 +71,17 @@ function baseLibraryController(): AssetLibraryController {
     detailId: null,
     detailLoading: false,
     empty: { title: "资产库还是空的", hint: "先去加入" },
+    hasMore: false,
     items: [],
     listError: null,
+    loadMore: vi.fn(),
     loading: false,
+    loadingMore: false,
     openDetail: vi.fn(),
     openRemove: vi.fn(),
+    projects: [],
+    projectId: null,
+    projectRequired: false,
     q: "",
     refresh: vi.fn(),
     regenerateError: null,
@@ -82,15 +89,19 @@ function baseLibraryController(): AssetLibraryController {
     regeneratePlan: null,
     removeTarget: null,
     retryDetail: vi.fn(),
+    retryRegenerate: vi.fn(),
+    retryList: vi.fn(),
     scope: "public",
     selectFolder: vi.fn(),
+    setProjectId: vi.fn(),
     setQ: vi.fn(),
     setScope: vi.fn(),
     setSize: vi.fn(),
     size: "standard",
     subdirPath: null,
     switchCategory: vi.fn(),
-    uploadFiles: vi.fn(() => Promise.resolve()),
+    total: 0,
+    uploadFiles: vi.fn(() => Promise.resolve({ failed: [], ok: 0 })),
     uploading: false,
   };
 }
@@ -103,7 +114,7 @@ function baseFoldersController(): AssetFoldersController {
     error: null,
     loading: false,
     moveAsset: vi.fn(() => Promise.resolve(true)),
-    moveAssets: vi.fn(() => Promise.resolve(true)),
+    moveAssets: vi.fn(() => Promise.resolve({ failed: 0, moved: [] })),
     pending: false,
     renameFolder: vi.fn(() => Promise.resolve("少女2")),
     retry: vi.fn(),
@@ -319,5 +330,83 @@ describe("资产库多选与批量动作（#5811）", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "批量删除" }));
     expect(screen.getByText(/即将删除选中的 2 份资产/)).toBeTruthy();
+  });
+});
+
+describe("资产库项目档 / 分页 / 刷新失败", () => {
+  it("项目档未选项目时显示「请先选择所属项目」，不渲染资产卡", () => {
+    libraryController = {
+      ...baseLibraryController(),
+      items: [],
+      projectRequired: true,
+      scope: "project",
+    };
+    foldersController = baseFoldersController();
+    render(libraryView());
+    expect(screen.getByText("请先选择所属项目")).toBeTruthy();
+    expect(document.querySelector("[data-asset-id='asset-1']")).toBeNull();
+  });
+
+  it("项目档工具栏给项目下拉，选定项目回调 setProjectId", () => {
+    const setProjectId = vi.fn();
+    libraryController = {
+      ...baseLibraryController(),
+      projectId: null,
+      projects: [
+        { id: "proj-1", name: "项目一" },
+        { id: "proj-2", name: "项目二" },
+      ],
+      scope: "project",
+      setProjectId,
+    };
+    foldersController = baseFoldersController();
+    render(libraryView());
+    const select = screen.getByLabelText("选择项目");
+    expect(select.textContent).toContain("项目二");
+    fireEvent.change(select, { target: { value: "proj-2" } });
+    expect(setProjectId).toHaveBeenCalledWith("proj-2");
+  });
+
+  it("已加载计数 + 「加载更多」调用 loadMore；loadingMore 时按钮禁用", () => {
+    const loadMore = vi.fn();
+    libraryController = {
+      ...baseLibraryController(),
+      hasMore: true,
+      items: [assetRow],
+      loadMore,
+      total: 200,
+    };
+    foldersController = baseFoldersController();
+    render(libraryView());
+    expect(screen.getByTestId("asset-pagination-status").textContent).toContain(
+      "已加载 1 / 共 200 份",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
+    expect(loadMore).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    libraryController = { ...libraryController, loadingMore: true };
+    render(libraryView());
+    expect(screen.getByRole("button", { name: "加载中…" })).toBeDisabled();
+  });
+
+  it("刷新失败但旧数据仍在：显示非阻塞错误条，点重试调用 retryList", () => {
+    const retryList = vi.fn();
+    libraryController = {
+      ...baseLibraryController(),
+      items: [assetRow],
+      listError: "连接被拒绝",
+      retryList,
+      total: 1,
+    };
+    foldersController = baseFoldersController();
+    render(libraryView());
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("刷新资产列表失败");
+    expect(alert.textContent).toContain("连接被拒绝");
+    /* 旧数据保留在屏幕上 */
+    expect(document.querySelector("[data-asset-id='asset-1']")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(retryList).toHaveBeenCalledTimes(1);
   });
 });
