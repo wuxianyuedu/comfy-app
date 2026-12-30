@@ -41,7 +41,7 @@ export function relayIdentitySha(sha) {
 /**
  * 「本跑有没有身份」那一行读数（ISSUE #6124）。**只念、不改三态**。
  *
- * @param {{sha:string, runId:string, scope:string}} c 身份读数
+ * @param {{sha:string, runId:string, scope:string, headSha?:string|undefined}} c 身份读数
  * @returns {string} 一行读数（有身份时念短 sha，没有时明说「认不出」）
  */
 export function relayIdentityReadout(c) {

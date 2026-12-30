@@ -98,7 +98,7 @@ async function sleep(ms) {
  * @param {{retries?: number, sleepMs?: number[], log?: ((line:string)=>void)|undefined, label?: string}} [opt]
  */
 export async function cnbRequest(io, method, target, body = {}, opt = {}) {
-  const retries = Number.isInteger(opt.retries) ? Math.max(0, opt.retries) : 2;
+  const retries = Number.isInteger(opt.retries) ? Math.max(0, Number(opt.retries)) : 2;
   const sleepMs = Array.isArray(opt.sleepMs) ? opt.sleepMs : [1000, 3000];
   const label = opt.label ?? `${method} ${target}`;
   /** @type {{ok:true,json:any,status:number,text:string} | {ok:false,status:number,detail:string}} */
