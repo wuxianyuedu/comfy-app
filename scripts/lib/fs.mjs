@@ -9,7 +9,7 @@ import path from "node:path";
  * @returns {string}
  */
 export function toPosixPath(p) {
-  return p.split(path.sep).join("/");
+  return p.replaceAll("\\", "/");
 }
 
 /**
