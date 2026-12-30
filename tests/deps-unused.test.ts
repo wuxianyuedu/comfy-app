@@ -200,7 +200,6 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     // 忽略生成物 / 构建产物 / 临时目录
     for (const ignored of [
       "docs/generated/**",
-      "docs/api/**",
       ".next/**",
       "src-tauri/target/**",
       "log/**",
@@ -218,9 +217,9 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     // 同文件自用不算死导出：与 check-dead-exports「同文件消费」及 §12.16 口径一致
     expect(ws.ignoreExportsUsedInFile).toBe(true);
 
-    // 配置键 / 动态路径消费方（oxlint settings、a11y 规则表、typedoc bin 路径）
+    // 配置键 / 动态路径消费方（oxlint settings、a11y 规则表）
     const ignoredDeps = [...(knip.ignoreDependencies ?? []), ...(ws.ignoreDependencies ?? [])];
-    for (const dep of ["eslint-import-resolver-oxc", "eslint-plugin-jsx-a11y", "typedoc"]) {
+    for (const dep of ["eslint-import-resolver-oxc", "eslint-plugin-jsx-a11y"]) {
       expect(ignoredDeps).toContain(dep);
     }
     // shadcn 不隐藏：它的「同域消费/barrel 不误报」靠 knip 入口，不靠 ignoreDependencies 掩盖

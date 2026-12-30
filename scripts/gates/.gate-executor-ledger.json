@@ -929,10 +929,6 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "docs-api-input-closure.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "doctor-checks.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1107,14 +1103,6 @@
     },
     "gates-which.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-api-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "git-dir-literal-scan.mjs": {
@@ -1813,10 +1801,6 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "typedoc-run.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "ui-primitives-engine.cjs": {
       "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1883,7 +1867,7 @@
     },
     "vrt.mjs": {
       "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
-      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
+      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次；决策与边界见 docs/standards/11-测试与可观测性.md §11.8。"
     },
     "wait-for-ship.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
@@ -2292,6 +2276,10 @@
     "cas-gc.mjs": {
       "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
       "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
+    },
+    "doc-reading-table.mjs": {
+      "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
+      "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
     }
   }
 }

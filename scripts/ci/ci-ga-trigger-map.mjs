@@ -123,7 +123,6 @@ export const DAILY_GATE_EXECUTORS = {
   "每日 ESLint 零警告": "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）",
   每日浏览器安装: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）",
   每日全量E2E: "全量E2E（cnb 同款判据一字不改）",
-  "每日 API 文档生成与自检": "API 文档生成与自检（cnb 同款判据一字不改）",
   每日单元测试: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
   覆盖率上报: "覆盖率报告（artifact；对位 CNB 的 `覆盖率上报` 格）",
 };

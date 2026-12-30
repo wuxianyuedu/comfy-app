@@ -3,7 +3,7 @@
  * ComfyUI /system_stats）。执行总控悬浮面板与首页算力卡消费同一份读数。
  */
 
-import { isRecord } from "~/lib/is-record";
+import { z } from "zod";
 
 export type ComfyStatsPayload = {
   /** 主机 CPU 占用率（0–100）；首拍无基线或缺读时为 undefined。 */
@@ -23,46 +23,23 @@ export type ComfyStatsPayload = {
   vramUsed: number;
 };
 
-const OPTIONAL_NUMBER_FIELDS = ["cpuUsage", "smiVramTotal", "smiVramUsed"] as const;
-const OPTIONAL_STRING_FIELDS = ["gpuName"] as const;
-const OPTIONAL_BOOLEAN_FIELDS = ["processAlive"] as const;
+/** 响应体形状收窄：必填字段判型，可选字段出现时也判型（zod 收口，不手写 typeof 逐项判）。 */
+const comfyStatsSchema = z.object({
+  cpuUsage: z.number().optional(),
+  gpuName: z.string().optional(),
+  online: z.boolean(),
+  processAlive: z.boolean().optional(),
+  ramTotal: z.number(),
+  ramUsed: z.number(),
+  smiVramTotal: z.number().optional(),
+  smiVramUsed: z.number().optional(),
+  vramFree: z.number(),
+  vramTotal: z.number(),
+  vramUsed: z.number(),
+});
 
-function hasRequiredStatsFields(value: Record<string, unknown>): boolean {
-  return (
-    typeof value["online"] === "boolean" &&
-    typeof value["ramTotal"] === "number" &&
-    typeof value["ramUsed"] === "number" &&
-    typeof value["vramFree"] === "number" &&
-    typeof value["vramTotal"] === "number" &&
-    typeof value["vramUsed"] === "number"
-  );
-}
-
-function optionalFieldsMatchType(
-  value: Record<string, unknown>,
-  fields: ReadonlyArray<string>,
-  expected: "boolean" | "number" | "string",
-): boolean {
-  for (const field of fields) {
-    const fieldValue = value[field];
-    if (fieldValue !== undefined && typeof fieldValue !== expected) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/** 响应体形状收窄：必填字段逐项判型，可选字段出现时也判型。 */
 function isComfyStatsPayload(value: unknown): value is ComfyStatsPayload {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return (
-    hasRequiredStatsFields(value) &&
-    optionalFieldsMatchType(value, OPTIONAL_NUMBER_FIELDS, "number") &&
-    optionalFieldsMatchType(value, OPTIONAL_STRING_FIELDS, "string") &&
-    optionalFieldsMatchType(value, OPTIONAL_BOOLEAN_FIELDS, "boolean")
-  );
+  return comfyStatsSchema.safeParse(value).success;
 }
 
 /** 拉取一次系统指标；请求失败（路由不可达等）也返回 online:false 便于降级。 */

@@ -30,7 +30,6 @@ const DENOMINATOR_EXCLUDES = [
   /\.test\.(?:ts|tsx)$/, // 测试自己（约定形状 `foo.test.ts`）
   /\.d\.ts$/, // 声明文件
   /^src\/generated\//, // 生成物
-  /^docs\/api\//, // 生成物（typedoc）
 ];
 
 /** 分母口径的**包含**形状：`src/**` 的 ts/tsx（其它根不在 patch 的量程里）。 */

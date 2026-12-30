@@ -45,7 +45,7 @@ describe("ship-diff-facts：豁免增量与规模", () => {
     expect(scaleFacts(DIFF)).toEqual({ files: 1, plus: 4, minus: 1 });
   });
 
-  it("规模把生成物也剔掉（docs/generated、docs/api）", () => {
+  it("规模把生成物也剔掉（docs/generated）", () => {
     const text = [
       "diff --git a/docs/generated/a.md b/docs/generated/a.md",
       "+++ b/docs/generated/a.md",

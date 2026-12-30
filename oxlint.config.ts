@@ -149,7 +149,7 @@ export default defineConfig({
    *
    * `vitest` 是**唯一**的追加（2026-11-04）：oxlint 原生插件（73 条规则，`node_modules`
    * 里没有独立包，不需要装依赖），只在评估尺注册、**规则一条未开** —— 试跑读数与
-   * 「开哪几条」的建议见 `docs/audits/2026-11-04-oxlint-t1-burndown.md` §六，等口径后再进判决面。 */
+   * 开/不开的口径见 `docs/audits/2026-11-04-oxlint-t1-burndown.md` 的「维度边界」一节，等口径后再进判决面。 */
   plugins: [
     "import",
     "jsx-a11y",

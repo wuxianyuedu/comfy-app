@@ -71,7 +71,7 @@ describe("patch coverage —— 分母口径（写死在判据里，#2687）", (
     expect(inDenominator("tests/lib/foo.test.ts")).toBe(false);
     expect(inDenominator("src/lib/types.d.ts")).toBe(false);
     expect(inDenominator("src/generated/whatever.ts")).toBe(false);
-    expect(inDenominator("docs/api/marker.ts")).toBe(false);
+    expect(inDenominator("docs/generated/marker.ts")).toBe(false);
     expect(inDenominator("scripts/tool.mjs")).toBe(false);
   });
 

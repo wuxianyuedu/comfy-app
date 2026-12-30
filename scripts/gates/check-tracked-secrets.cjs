@@ -332,10 +332,7 @@ function stagedAddedLines() {
  * `--all` 那一档不扫的东西：第三方产物里的合法长串会误报，而误报的下一动作一定是有人加旁路。
  * 这里**不写条数**（条数随检出变，没有任何一格会随它过期而红）。
  */
-const ALL_EXCLUDES = [
-  /^docs\/api\//, // typedoc 产物（它自己的账在 §13.5.5.1）
-  /^pnpm-lock\.yaml$/,
-];
+const ALL_EXCLUDES = [/^pnpm-lock\.yaml$/];
 
 /**
  * 全仓被跟踪文本。二进制按「前 8000 字节里有没有 NUL」判 —— 与 `git grep -I` 同一条口径，

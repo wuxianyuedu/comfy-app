@@ -202,7 +202,7 @@
 - 落点：`scripts/launcher-core/timeline.mjs`（唯一实现）、
   `scripts/dev-launcher.mjs`（埋点与分解行）、
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
-  `{{shell.splash}}`（逐行耗时分解渲染）、
+  `splash.html`（逐行耗时分解渲染）、
   `src/components/studio/TopBar.tsx`（应用菜单入口）、
   `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
   `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、
@@ -2664,7 +2664,10 @@
   `workshop-mcp.test.ts` 判默认读摘要（含 `description` 等创作字段）与写侧字段剥离。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
-  （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
+  （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。**调用方身份（同机多 AI 协同）**：HTTP 入口读
+  `x-comfy-agent` 请求头、stdio 入口读 `COMFYAPP_AGENT_ID` 环境变量，归一化后带入本次请求：
+  桥写审计 `actorId = agent:<名>` / `meta.agent = <名>`（不带时保持 `workshop-bridge`），
+  含控制字符的头被 400 拒收，工具失败回包 / 冲突提示带 `[agent:<名>]` 前缀。会话绑定界面项目
   （`workshop_create_session` 可带 `projectId` 绑既有项目，缺省新建一对
   project + production 行；新建时 `title` / `type` / `tone` / `logline` 一并落
   production，绑既有项目按 patch 语义只改显式给出的字段；`type` 不在词表时

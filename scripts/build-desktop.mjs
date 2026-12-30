@@ -632,7 +632,7 @@ console.log(
     `数体积这一遍耗时 ${sizeMs}）`,
 );
 
-// ── 2.6 §出厂计数：装配后的 static 再数一次（AGENTS 硬规则 18 / 台账 R5-01）──
+// ── 2.6 §出厂计数：装配后的 static 再数一次（AGENTS 硬规则 18）──
 progress.step("2.6 出厂计数");
 // 「产物要数两层」的第二层此前是空的：`pnpm build` 收尾那次
 // `check-standalone-contents.cjs` 数的是 `.next/standalone` 与**组装前**的中间态，
