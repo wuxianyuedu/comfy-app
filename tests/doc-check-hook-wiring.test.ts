@@ -25,7 +25,6 @@ const HOOK = join(REPO_ROOT, ".githooks", "pre-commit");
 const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
 const STRUCTURE = join(REPO_ROOT, "scripts", "gates/check-file-structure.cjs");
 const R5_BASELINE = join(REPO_ROOT, "scripts", ".file-size-baseline.json");
-
 /**
  * 钩子里**全部** `run "<标签>" <命令>` 步骤行（D0 前置档 + D 静态判据档，不分组）：在场判据要的正是这个并集，
  * 一条判据在不在门禁链里与它在哪组无关（从并行档挪进前置档不该让任何在场判据变红）。解析而非 `toContain(那一行)`：

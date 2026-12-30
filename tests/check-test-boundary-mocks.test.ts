@@ -6,7 +6,7 @@ function mockLine(target: string, factory = "() => ({})"): string {
 }
 
 const { test, expect } = defineGateRepo({
-  script: "check-test-boundary-mocks.cjs",
+  script: "gates/check-test-boundary-mocks.cjs",
   dirs: ["src/lib"],
   setup: (repo) => {
     repo.write("src/lib/business.ts", "export const business = 1;\n");
