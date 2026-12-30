@@ -48,8 +48,6 @@ describe("WorkflowLibraryIoPanel reset", () => {
     const entry = arg[stepsKey];
     expect(entry).not.toHaveProperty("label");
     expect(entry).not.toHaveProperty("displayOrder");
-    const overrides = (entry as { modeOverrides?: Record<string, unknown> } | undefined)
-      ?.modeOverrides;
-    expect(overrides?.["t2i"]).toBeUndefined();
+    expect(entry?.modeOverrides ?? {}).not.toHaveProperty("t2i");
   });
 });
