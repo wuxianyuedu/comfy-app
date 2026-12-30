@@ -16,11 +16,6 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
 import {
-  isSizeSource,
-  sizeSourceFigure,
-  type SizeSource,
-} from "~/lib/workflow/workflow-size-source";
-import {
   hasInputType,
   FieldLabelRow,
   InputMappingRow,
@@ -33,14 +28,13 @@ import { AdapterTestPanel, SampleResponsePreview } from "./AdapterEditorPanelsPa
 
 export { AdapterTestPanel, SampleResponsePreview } from "./AdapterEditorPanelsParts";
 
-/** 契约口 → 适配器覆盖读数（可映射 / 已映射 / 尺寸派生）。抽成纯函数只为压住
+/** 契约口 → 适配器覆盖读数（可映射 / 已映射）。抽成纯函数只为压住
  *  `AdapterCard` 的函数长度（规范 §12.13）。 */
 function contractCoverageOf(
   contract: ModeContract,
   inputs: RemoteModeAdapter["inputs"],
 ): Array<
   ReturnType<typeof expandContractInputs>[number] & {
-    derivedSize: SizeSource | null;
     label: string;
     mappable: boolean;
     mapped: boolean;
@@ -49,13 +43,8 @@ function contractCoverageOf(
   return expandContractInputs(contract).map((entry) => {
     const mappable = entry.types.length > 0;
     const mapped = mappable && entry.types.some((type) => hasInputType(inputs, type));
-    /* 尺寸来源已声明时 size 口是派生口（由那张图的实际像素决定）：它既没有可映射的
-     *  输入类型，也不该被说成「仅本地工作流可用」。 */
-    const derivedSize =
-      entry.id === "size" && isSizeSource(contract.sizeSource) ? contract.sizeSource : null;
     return {
       ...entry,
-      derivedSize,
       mappable,
       mapped,
       label: modeContractInputIdLabel(entry.id, contract.customInputs),
@@ -63,7 +52,7 @@ function contractCoverageOf(
   });
 }
 
-/** 契约覆盖区块（可映射 / 已映射 / 派生尺寸 + 缺必填提示）。抽成独立组件只为让
+/** 契约覆盖区块（可映射 / 已映射 + 缺必填提示）。抽成独立组件只为让
  *  `AdapterCard` 留在视图热点上限内（≤200 行，规范 §12.13）。 */
 const ContractCoveragePanel = ({
   adapter,
@@ -79,7 +68,7 @@ const ContractCoveragePanel = ({
     [adapter.inputs, contract],
   );
   const missingRequired = contractCoverage.filter((c) => c.required && c.mappable && !c.mapped);
-  const unmappable = contractCoverage.filter((c) => !c.mappable && c.derivedSize === null);
+  const unmappable = contractCoverage.filter((c) => !c.mappable);
   return (
     <div className="border-border mb-4 rounded-lg border p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -121,13 +110,7 @@ const ContractCoveragePanel = ({
                   : "text-ink-muted",
               )}
             >
-              {c.mappable
-                ? c.mapped
-                  ? "已映射"
-                  : "未映射"
-                : c.derivedSize === null
-                  ? "仅本地工作流可用"
-                  : `尺寸由${sizeSourceFigure(c.derivedSize)}决定`}
+              {c.mappable ? (c.mapped ? "已映射" : "未映射") : "仅本地工作流可用"}
             </span>
           </div>
         ))}

@@ -8,7 +8,7 @@ import type { WorkshopMediaExecutor } from "./media-executor";
 import { runVideoBatch } from "./workshop-media-batch-run";
 import { promptDialectArg, sizeArgs, sizeSpecOf } from "./workshop-media-tool-args";
 
-type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
+export type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
 
 function submittedVideoReply(value: unknown): unknown {
   const record = asRecord(value);

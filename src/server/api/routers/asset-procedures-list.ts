@@ -4,7 +4,12 @@ import { authedProcedure } from "~/server/api/trpc";
 import { assetRepository } from "~/lib/core/repository";
 import { normalizeFolderPath } from "~/lib/media/asset-folders";
 import { toAssetListItem } from "~/lib/media/asset-list-item";
-import { ASSET_SCOPE_KEYS, categorySchema } from "./asset-shared";
+import {
+  ASSET_SCOPE_KEYS,
+  categorySchema,
+  normalizeAssetSubdir,
+  requireProjectIdForScope,
+} from "./asset-shared";
 
 export const assetListProcedures = {
   /** 列表：归属 / 分类 / 媒体类型 / 关键词 / 目录前缀过滤。目录树角标走 `folderTree`。 */
@@ -25,7 +30,8 @@ export const assetListProcedures = {
           q: z.string().optional(),
           subdirPrefix: z.string().optional(),
           skip: z.number().int().min(0).optional().default(0),
-          take: z.number().int().min(1).max(200).optional().default(120),
+          /* take 上限与服务端同口径：客户端「加载更多」按页扩到 600。 */
+          take: z.number().int().min(1).max(600).optional().default(120),
         })
         .default({ scope: "all", category: "all", mediaType: "all", skip: 0, take: 120 }),
     )
@@ -39,12 +45,17 @@ export const assetListProcedures = {
         }
         subdirPrefix = normalized;
       }
+      /* scope=project 必须带 projectId：缺项目直接拒绝，不退化成全部项目。 */
+      const projectId =
+        input.scope === "project"
+          ? requireProjectIdForScope("project", input.projectId)
+          : input.projectId;
       const baseFilter = {
         userId: ctx.user.id,
         scope: input.scope,
         category: input.category,
         mediaType: input.mediaType,
-        projectId: input.projectId,
+        projectId,
         q: input.q,
         subdirPrefix,
       };
@@ -58,7 +69,7 @@ export const assetListProcedures = {
           userId: ctx.user.id,
           scope: input.scope,
           mediaType: input.mediaType,
-          projectId: input.projectId,
+          projectId,
           q: input.q,
         }),
         assetRepository.countByUser(baseFilter),
@@ -89,25 +100,28 @@ export const assetListProcedures = {
         .default({ scope: "public", mediaType: "all" }),
     )
     .query(async ({ ctx, input }) => {
+      const projectId = requireProjectIdForScope(input.scope, input.projectId);
       return {
         entries: await assetRepository.countBySubdir({
           userId: ctx.user.id,
           scope: input.scope,
           mediaType: input.mediaType,
-          projectId: input.projectId,
+          projectId,
           q: input.q,
         }),
       };
     }),
   /**
    * 重命名目录：该分类下落在旧路径及其后代的资产 subdir 前缀整体改写。
-   * 只作用于所选归属档（公共 / 项目两棵树互不影响）；目标路径已有资产时拒绝
+   * 只作用于所选归属档（公共 / 项目两棵树互不影响）；项目档必须带 `projectId`
+   * 。目标路径已有资产时拒绝
    * （合并两个目录是另一个动作，不该被「重命名」顺带做掉）。
    */
   renameFolder: authedProcedure
     .input(
       z.object({
         scope: z.enum(ASSET_SCOPE_KEYS),
+        projectId: z.string().optional(),
         category: categorySchema,
         oldPath: z.string().min(1).max(120),
         newPath: z.string().min(1).max(120),
@@ -119,12 +133,14 @@ export const assetListProcedures = {
       if (oldPath === null || newPath === null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "目录路径不合法" });
       }
+      const projectId = requireProjectIdForScope(input.scope, input.projectId);
       if (oldPath === newPath) {
         return { renamed: 0 };
       }
       const occupied = await assetRepository.listByUser({
         userId: ctx.user.id,
         scope: input.scope,
+        projectId,
         category: input.category,
         subdirPrefix: newPath,
         take: 1,
@@ -135,6 +151,7 @@ export const assetListProcedures = {
       const renamed = await assetRepository.renameSubdirPrefix({
         userId: ctx.user.id,
         scope: input.scope,
+        projectId,
         category: input.category,
         oldPath,
         newPath,
@@ -154,14 +171,7 @@ export const assetListProcedures = {
       if (row === null) {
         throw new TRPCError({ code: "NOT_FOUND", message: "资产不存在" });
       }
-      let subdir: string | null = null;
-      if (input.subdir !== undefined && input.subdir !== "") {
-        const normalized = normalizeFolderPath(input.subdir);
-        if (normalized === null) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "目录路径不合法" });
-        }
-        subdir = normalized;
-      }
+      const subdir = normalizeAssetSubdir(input.subdir);
       const updated = await assetRepository.updateSubdir(row.id, ctx.user.id, subdir);
       if (updated === null) {
         throw new TRPCError({ code: "NOT_FOUND", message: "资产不存在" });

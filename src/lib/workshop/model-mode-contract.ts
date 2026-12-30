@@ -10,7 +10,6 @@
 import { upperToken } from "~/lib/upper-token";
 import { exposedParamsForMode, loraClassOf } from "~/lib/workflow/workflow-exposed-params";
 import type { SeedMode } from "~/lib/workflow/seed-mode";
-import { isSizeSource, type SizeSource } from "~/lib/workflow/workflow-size-source";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import {
   isModeContractInputId,
@@ -42,8 +41,6 @@ export type ContractEntryDisplay = {
   label: string;
   /** seed 口的「控件后行为」四态（ISSUE #6514）；非 seed 口 / 契约未配时缺省。 */
   seedMode?: SeedMode;
-  /** 该契约声明的尺寸来源（只在 `size` 口上带）：尺寸口是派生口，不接收外部值。 */
-  sizeSource?: SizeSource;
 };
 
 /** 契约口 id → 工坊控件形态（尺寸是组合控件、时长是秒数选择、其余按图示）。
@@ -122,10 +119,6 @@ export function contractToStatusEntries(contract: ModeContract): Array<ContractE
     /* seed 口带上契约配的四态（ISSUE #6514），下游（编辑器 / 封装 / 生成）据此呈现
      * 与下发；非 seed 口不带这一格。 */
     ...(type === "seed" && contract.seedMode !== undefined ? { seedMode: contract.seedMode } : {}),
-    /* 尺寸来源声明挂在 `size` 口上：下游据此知道这一口是派生口（只读展示来源图的像素）。 */
-    ...(type === "size" && isSizeSource(contract.sizeSource)
-      ? { sizeSource: contract.sizeSource }
-      : {}),
   }));
 }
 
@@ -176,13 +169,7 @@ export function adapterInputsFromContract(
   contract: ModeContract,
 ): Array<{ field: string; type: WorkshopInputType }> {
   const out: Array<{ field: string; type: WorkshopInputType }> = [];
-  const sizeDerived = isSizeSource(contract.sizeSource);
   for (const id of contract.inputs) {
-    /* 契约声明了尺寸来源 ⇒ 尺寸是派生口（由那张图的实际像素决定），不接收外部
-     *  尺寸值 —— 远端适配器不再为它产出三行默认映射，也不把它报成「未映射」。 */
-    if (sizeDerived && id === "size") {
-      continue;
-    }
     // 带序号的参考图口 (`reference-image-${n}`) 与自定义口 (`custom-${k}-${n}`)
     // 由本地工作流侧连线声明落点，不进这张表；判据用 isModeContractInputType
     // 精确挑出「字面量预制口」这一族。
@@ -216,10 +203,8 @@ export type ContractInputEntry = {
 export function expandContractInputs(contract: {
   inputs: ReadonlyArray<string>;
   required?: ReadonlyArray<string> | undefined;
-  sizeSource?: SizeSource | undefined;
 }): Array<ContractInputEntry> {
   const requiredSet = new Set<string>(requiredInputsFor(contract));
-  const sizeDerived = isSizeSource(contract.sizeSource);
   const out: Array<ContractInputEntry> = [];
   for (const id of contract.inputs) {
     /* 非契约口 id（脏数据）跳过：下游读不出标签与类型，留着只会渲染出
@@ -230,12 +215,9 @@ export function expandContractInputs(contract: {
     out.push({
       id,
       required: requiredSet.has(id),
-      /* 契约声明了尺寸来源 ⇒ 尺寸口是派生口，远端通道没有可映射的输入类型
-       *  （与自定义口同档：只剩「本地 / 只读展示」这一面）。 */
-      types:
-        isModeContractInputType(id) && !(sizeDerived && id === "size")
-          ? CONTRACT_INPUT_TO_ADAPTER[id].map((row) => row.type)
-          : [],
+      types: isModeContractInputType(id)
+        ? CONTRACT_INPUT_TO_ADAPTER[id].map((row) => row.type)
+        : [],
     });
   }
   return out;

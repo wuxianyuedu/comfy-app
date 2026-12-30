@@ -20,7 +20,7 @@ import {
   writeOptionsFor,
 } from "./workshop-write-options";
 
-type TextToolResult = { content: Array<{ text: string; type: "text" }> };
+export type TextToolResult = { content: Array<{ text: string; type: "text" }> };
 
 /** 写内容工具统一前置守卫：未就绪时抛出可行动错误，MCP SDK 会转成 isError 结果。 */
 function withSchemaWriteGuard<Args>(

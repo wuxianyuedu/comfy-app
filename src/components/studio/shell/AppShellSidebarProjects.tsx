@@ -5,19 +5,20 @@
 // 菜单与对话框走 Portal，DOM 位置不影响呈现，所以整组连同它自己的状态一起搬出来。
 
 import { useState } from "react";
-import { ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
 import { RenameProjectDialog } from "../panels/RenameProjectDialog";
 import { AppShellSidebarProjectDeleteDialog } from "./AppShellSidebarProjectDeleteDialog";
+import { SidebarProjectsContextMenu } from "./AppShellSidebarProjectsMenu";
+import { SidebarProjectsHeader } from "./AppShellSidebarProjectsHeader";
+import {
+  COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
+  OPEN_TAB_ACTIVE_SHADOW_CLASS,
+  OPEN_TAB_GLYPH_CLASS,
+} from "./sidebar-project-classes";
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import {
   SidebarGroup,
@@ -31,48 +32,11 @@ import { PROJECTS_ENTRY, type WorkspaceView } from "../panels/NavItems";
 import { SidebarRowClose } from "../panels/SidebarRowClose";
 import { isTabClosable, type ViewTab } from "../canvas/workspace-tabs";
 
-/* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
- * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：
- * 展开态是 size-6 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
- * 胶片若参与流内排版会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐 ——
- * 所以折叠态把它**绝对定位**到按钮中心（absolute + left-1/2 + translate），图标回到按钮
- * 中心，与裸图标同列 —— 注意这时 left 是负的（滚到左缘外 8px），宽度百分数是
- * 按「按钮内容盒 + 8px」算的，所以任何 100%+N 的写法都会把右缘顶出按钮。
- * 尺寸两档都取 size-6（24px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
- * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。
- * #6390 起从 28px 收到 24px 并让内层图标小一档（视觉 14px）：32px 的按钮里 28px 的方底
- * 只剩 2px 边距，配上**比内容盒还大**的 16px 图标（基类 [&_svg]:size-4 压过内联 size），
- * 读起来就是「背景框不住图标」；悬浮右扩的那几像素还会再顶出去（它就是这单的现场）。
- * 现在方底 24px（按钮里留 4px）+ 图标 14px（离底边 5px）；悬浮那一下也收在按钮里
- * （100%-5px，24px → 27px）—— 100% 是「滚到左缘外 8px 之后」的宽度（32px），
- * 所以 100%+N 一律越框。实测悬停 27px 时左 11 / 右 38，按钮右缘 40，四边都在框内。
- * 折叠档选中**只留这一枚胶片上的框**（`OPEN_TAB_ACTIVE_SHADOW_CLASS`）——一个状态一个形状
- * 线索：框与会居中/悬停右扩的胶片同生同灭；按钮外层的 `data-active:shadow` 与左缘
- * `::before` 竖线在这一档淡出（`COLLAPSED_SINGLE_SELECTION_CUE_CLASS`），否则 32px 里会叠出
- * 外 32px 框 + 内 28px 框 + 竖线 + 焦点环四层紫（#6282）。未打开页签的项没有这枚胶片，
- * 仍由 `ui/sidebar` 基类的框 + 竖线承担，线索不丢。
- * 按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible 并藏掉名称，
- * 免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
-export const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-hover/menu-column:group-data-[collapsible=icon]:w-[calc(100%-5px)] [&_svg]:size-3.5";
-
-/* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
- * 比框大一圈的方块，悬停向右扩之后还会把画在按钮上的 `data-active:shadow`
- * 整个盖掉，只剩左缘一条 —— 就是这单的现场）。把框挂到底上，它与底同生同灭、
- * 悬停拉宽时一起变宽。#6282 起同时**撤掉按钮外层那圈框与左竖线**，避免两圈紫框
- * 与竖线在 32px 内叠出；未打开页签的项不走这一档，仍用基类的框 + 竖线。
- * 选择器的两处讲究都是实测出来的：①要用 `data-[active]:`，裸的 `[data-active]:`
- * 会被编译成 `:is(data-active)`（把方括号当元素名，永不命中）；②`group-data-[…]:`
- * 要排在前面，这样折叠档这条才排到变体里 `data-active:shadow`（同一组、后出现者
- * 胜）之后，展开态继续由变体负责、这块底在展开态不画框。 */
-export const OPEN_TAB_ACTIVE_SHADOW_CLASS =
-  "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]";
-
-/* 有打开态胶片的项在折叠档撤掉「按钮外层框 + 左缘竖线」，只留胶片上的那一圈
- * （#6282）：两个修饰组都比基类 `data-active:*` 多一层 `.group[data-collapsible=icon]`，
- * 优先级更高；`cn` 的变体不同也不会把基类字符串合掉（用例仍钉基类）。 */
-export const COLLAPSED_SINGLE_SELECTION_CUE_CLASS =
-  "group-data-[collapsible=icon]:data-[active]:shadow-none group-data-[collapsible=icon]:before:opacity-0";
+export {
+  COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
+  OPEN_TAB_ACTIVE_SHADOW_CLASS,
+  OPEN_TAB_GLYPH_CLASS,
+} from "./sidebar-project-classes";
 
 /** 侧栏底部「项目」分组里列出的一条项目（只需 id + 展示名）。 */
 export type SidebarProject = {
@@ -144,6 +108,24 @@ const SidebarProjectRow = ({
         )}
         <span className="group-data-[collapsible=icon]:sr-only">{project.name}</span>
       </SidebarMenuButton>
+      <Button
+        aria-label={`项目操作：${project.name}`}
+        className={cn(
+          "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-1/2 z-base -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:opacity-100",
+          openProjectTabs.length > 0 ? "right-8" : "right-2",
+        )}
+        data-sidebar="menu-action"
+        onClick={(event) => {
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onContextMenu(project, rect.left, rect.bottom);
+        }}
+        size="icon-xs"
+        type="button"
+        variant="ghost"
+      >
+        <MoreHorizontal data-icon="inline-start" size={12} />
+      </Button>
       {openProjectTabs.length > 0 ? (
         /* 关闭按钮（悬停浮现）：关掉这个项目开着的**全部**页签
    —— 侧栏这一行表达的是「项目界面」这个整体，不是其中
@@ -163,133 +145,6 @@ const SidebarProjectRow = ({
   );
 };
 
-/** 「项目」行右键菜单：锚点开在右键那个点上。 */
-const SidebarProjectsContextMenu = ({
-  onClose,
-  onDelete,
-  onRename,
-  target,
-}: {
-  onClose: () => void;
-  onDelete: (project: SidebarProject) => void;
-  onRename: (project: SidebarProject) => void;
-  target: { project: SidebarProject; x: number; y: number };
-}) => {
-  return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-      open
-    >
-      {/* 零尺寸定位锚点（与 CanvasContextMenu 同一手法）：菜单开在右键那个点上。 */}
-      <DropdownMenuTrigger
-        aria-hidden
-        className="pointer-events-none fixed size-0"
-        style={{ left: target.x, top: target.y }}
-        tabIndex={-1}
-      />
-      <DropdownMenuContent align="start" side="bottom">
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            onClick={() => {
-              onRename(target.project);
-            }}
-          >
-            <Pencil data-icon="inline-start" size={14} />
-            <span>编辑名称</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              onDelete(target.project);
-            }}
-            variant="destructive"
-          >
-            <Trash2 data-icon="inline-start" size={14} />
-            <span>删除项目</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
-/** 「项目」分组头行：打开「所有项目」视图 + 折叠面板开关。 */
-const SidebarProjectsHeader = ({
-  active,
-  onCloseViewTab,
-  onShowAllProjects,
-  projectsPanelOpen,
-  worksTab,
-}: {
-  active: WorkspaceView;
-  onCloseViewTab?: ((key: string) => void) | undefined;
-  onShowAllProjects: () => void;
-  projectsPanelOpen: boolean;
-  worksTab: ViewTab | undefined;
-}) => {
-  return (
-    <div className="group/menu-item relative flex items-center gap-1">
-      <CollapsiblePrimitive.Trigger
-        aria-label={projectsPanelOpen ? "收起项目列表" : "展开项目列表"}
-        className={cn(
-          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-          "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md",
-          "text-ink-muted hover:text-ink",
-          /* 图标轨上折叠控制隐藏（见上）：这一档只剩「打开视图」一个动作。 */
-          "group-data-[collapsible=icon]:hidden",
-        )}
-        data-slot="projects-group-toggle"
-      >
-        <ChevronRight
-          aria-hidden
-          className={cn("size-4 transition-transform", projectsPanelOpen && "rotate-90")}
-        />
-      </CollapsiblePrimitive.Trigger>
-      <SidebarMenuButton
-        className={cn(
-          /* 关闭按钮悬停时行背景也带上悬停色（同全局导航项的组悬停接法）。 */
-          "group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground",
-          /* 折叠态打开项放开 overflow，让悬浮拉宽的胶片不被裁。 */
-          worksTab !== undefined && "group-data-[collapsible=icon]:overflow-visible",
-          /* 打开态项折叠档只留胶片框，撤外层框 + 左竖线。 */
-          worksTab !== undefined && COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
-        )}
-        isActive={active === PROJECTS_ENTRY.id}
-        onClick={onShowAllProjects}
-        size="sm"
-        tooltip={PROJECTS_ENTRY.label}
-      >
-        {worksTab ? (
-          <span
-            className={cn(
-              OPEN_TAB_GLYPH_CLASS,
-              active === PROJECTS_ENTRY.id && OPEN_TAB_ACTIVE_SHADOW_CLASS,
-            )}
-            data-active={active === PROJECTS_ENTRY.id ? "" : undefined}
-            data-open-state="true"
-          >
-            {PROJECTS_ENTRY.icon}
-          </span>
-        ) : (
-          PROJECTS_ENTRY.icon
-        )}
-        <span className="group-data-[collapsible=icon]:sr-only">{PROJECTS_ENTRY.label}</span>
-      </SidebarMenuButton>
-      {worksTab ? (
-        <SidebarRowClose
-          label={PROJECTS_ENTRY.label}
-          onClose={() => {
-            onCloseViewTab?.(worksTab.key);
-          }}
-        />
-      ) : null}
-    </div>
-  );
-};
-
 /** 侧栏底部「项目」分组（从 `AppShell` 拆出 —— §12.13： 的右键菜单把
  *  `AppShell` 函数顶过 400 行闸）：入口行的折叠面板 + 项目行（打开态 / 关页签 /
  *  右键菜单）。新建项目的入口只留在「所有项目」屏与首页（ISSUE #6390：侧栏那条
@@ -305,6 +160,7 @@ export const SidebarProjectsGroup = ({
   onOpenProject,
   onShowAllProjects,
   projects,
+  projectsInfo,
   viewTabs,
 }: {
   active: WorkspaceView;
@@ -318,8 +174,22 @@ export const SidebarProjectsGroup = ({
   onOpenProject: (id: string) => void;
   onShowAllProjects: () => void;
   projects: Array<SidebarProject>;
+  projectsInfo?:
+    | {
+        loading: boolean;
+        onRetry: () => void;
+        serverOk: boolean;
+        total: number;
+      }
+    | undefined;
   viewTabs?: Array<ViewTab>;
 }) => {
+  const info = projectsInfo ?? {
+    loading: false,
+    onRetry: () => undefined,
+    serverOk: true,
+    total: projects.length,
+  };
   /* 头行 chevron 的受控开合（ISSUE #6232）：面板缺省展开（与旧 Disclosure 的
    * defaultOpen 同口径）；标签位的「打开视图」不受面板开合影响，两件事正交。 */
   const [projectsPanelOpen, setProjectsPanelOpen] = useState(true);
@@ -396,6 +266,28 @@ export const SidebarProjectsGroup = ({
                       />
                     ))}
                   </SidebarMenu>
+                  {info.loading ? (
+                    <p className="text-ink-faint px-2 py-1 text-xs" role="status">
+                      正在加载项目…
+                    </p>
+                  ) : info.serverOk ? (
+                    info.total > projects.length ? (
+                      <Button
+                        className="text-ink-faint hover:text-ink h-auto w-full justify-start px-2 py-1 text-xs"
+                        onClick={onShowAllProjects}
+                        variant="link"
+                      >
+                        查看全部（共 {info.total} 个）
+                      </Button>
+                    ) : null
+                  ) : (
+                    <div className="text-warning-strong flex flex-wrap items-center gap-1 px-2 py-1 text-xs">
+                      <span>服务端项目列表未拉到，仅显示本地项目</span>
+                      <Button className="h-auto px-0 text-xs" onClick={info.onRetry} variant="link">
+                        重试
+                      </Button>
+                    </div>
+                  )}
                 </CollapsiblePrimitive.Panel>
               </CollapsiblePrimitive.Root>
             </SidebarMenuItem>

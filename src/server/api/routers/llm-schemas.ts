@@ -21,7 +21,6 @@ import {
 import type { LlmProvider, RemoteModel } from "~/server/db/schema";
 import { isCustomContractInputId, isModeContractInputId } from "~/lib/workshop/model-mode-contract";
 import { isSeedMode } from "~/lib/workflow/seed-mode";
-import { isSizeSource } from "~/lib/workflow/workflow-size-source";
 import { WORKSHOP_INPUT_TYPES } from "~/lib/workshop/remote-model-adapter";
 import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
@@ -242,15 +241,6 @@ export const modeContractsInputSchema = z.object({
       seedMode: z
         .string()
         .refine(isSeedMode, { message: "seedMode 必须是 fixed|increment|decrement|random 之一" })
-        .optional(),
-      /* 尺寸来源（模式级默认）：本模式的生成尺寸由哪张输入图决定。词表与
-       *  `~/lib/workflow/workflow-size-source` 同一份；来源口不在 inputs 里由
-       *  归一化侧（`parseModeContracts`）丢弃，入参这里只把词表卡死。 */
-      sizeSource: z
-        .string()
-        .refine(isSizeSource, {
-          message: "sizeSource 必须是 first-frame|last-frame|reference-image 之一",
-        })
         .optional(),
       /* 作者自定义的口：名字由作者填，类型是「简单类型」之一（决定工坊
        *  控件形态与它接受哪一族端口）。归一化（丢弃无定义的口）在

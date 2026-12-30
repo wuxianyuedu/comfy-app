@@ -24,6 +24,8 @@ const EMPTY_ROWS = new Map<string, AssetRow>();
 export type AssetSelectionController = {
   clear: () => void;
   isSelected: (id: string) => boolean;
+  /** 只从选择集移除给定 id（批量删除 / 移动成功后剔除成功项、保留失败项，）。 */
+  remove: (ids: ReadonlyArray<string>) => void;
   /** 选择已加载项（只加传入的可见项，不冒充整个资产库；跨搜索累加，见文件头）。 */
   selectAll: (items: ReadonlyArray<AssetRow>) => void;
   selectedAssets: ReadonlyArray<AssetRow>;
@@ -144,11 +146,44 @@ export function useAssetSelection(
     setState({ anchorId: null, key, rows: new Map() });
   }, [key]);
 
+  const remove = useCallback(
+    (ids: ReadonlyArray<string>) => {
+      if (ids.length === 0) {
+        return;
+      }
+      const drop = new Set(ids);
+      setState((prev) => {
+        if (prev.key !== key) {
+          return prev;
+        }
+        let changed = false;
+        const rows = new Map<string, AssetRow>();
+        for (const [id, row] of prev.rows) {
+          if (drop.has(id)) {
+            changed = true;
+          } else {
+            rows.set(id, row);
+          }
+        }
+        if (!changed) {
+          return prev;
+        }
+        return {
+          ...prev,
+          anchorId: prev.anchorId !== null && drop.has(prev.anchorId) ? null : prev.anchorId,
+          rows,
+        };
+      });
+    },
+    [key],
+  );
+
   const isSelected = useCallback((id: string) => selectedIdSet.has(id), [selectedIdSet]);
 
   return {
     clear,
     isSelected,
+    remove,
     selectAll,
     selectedAssets,
     selectedOutsideCount,

@@ -1,6 +1,6 @@
 /**
- * 载荷组装侧的尺寸来源声明：模式契约 `sizeSource` 声明后，外部尺寸值不下发、
- * 也不报 `unmatched: size`（与工作流级 `paramMap.sizeSource` 同一口径）。
+ * 载荷组装侧的尺寸来源声明：工作流级 `paramMap.sizeSource.mode:<模式>` 声明后，
+ * 外部尺寸值不下发、也不报 `unmatched: size`。
  */
 import { describe, expect, it } from "vitest";
 
@@ -41,13 +41,15 @@ function wire(mode: string, targets: Record<string, string>): Record<string, unk
   return { source: { [`mode:${mode}`]: targets } };
 }
 
-describe("模式契约 sizeSource → 封装载荷", () => {
-  it("契约声明 sizeSource 后，外部尺寸值不下发也不报 unmatched", () => {
+describe("工作流级 sizeSource → 封装载荷", () => {
+  it("声明 sizeSource 后，外部尺寸值不下发也不报 unmatched", () => {
     const res = buildEncapsulatedInputs({
-      contractSizeSource: "first-frame",
       io: IO,
       mode: "FLF2VA",
-      paramMap: wire("FLF2VA", { "size-width": "width", "size-height": "height" }),
+      paramMap: {
+        ...wire("FLF2VA", { "size-width": "width", "size-height": "height" }),
+        sizeSource: { "mode:FLF2VA": { from: "first-frame" } },
+      },
       values: { size: SIZE },
     });
     const names = res.workflowInputs.map((item) => item.name);
@@ -56,7 +58,7 @@ describe("模式契约 sizeSource → 封装载荷", () => {
     expect(res.unmatched).toEqual([]);
   });
 
-  it("没声明 sizeSource 时照旧下发（契约没声明 = 尺寸由外部传入）", () => {
+  it("没声明 sizeSource 时照旧下发（尺寸由外部传入）", () => {
     const res = buildEncapsulatedInputs({
       io: IO,
       mode: "T2I",
@@ -68,18 +70,16 @@ describe("模式契约 sizeSource → 封装载荷", () => {
     expect(names).toContain("height");
   });
 
-  it("工作流级 paramMap.sizeSource 仍压过契约默认（个别覆盖）", () => {
+  it("别的模式的声明不串味", () => {
     const res = buildEncapsulatedInputs({
-      contractSizeSource: "first-frame",
       io: IO,
       mode: "FLF2VA",
       paramMap: {
         ...wire("FLF2VA", { "size-width": "width", "size-height": "height" }),
-        sizeSource: { "mode:FLF2VA": { from: "last-frame" } },
+        sizeSource: { "mode:I2I": { from: "reference-image" } },
       },
       values: { size: SIZE },
     });
-    expect(res.workflowInputs.map((item) => item.name)).not.toContain("width");
-    expect(res.unmatched).toEqual([]);
+    expect(res.workflowInputs.map((item) => item.name)).toContain("width");
   });
 });

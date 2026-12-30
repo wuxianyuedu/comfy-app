@@ -48,39 +48,60 @@ export type AssetListFilter = {
  * 目录前缀用原生 LIKE + ESCAPE：drizzle 的 `like()` 不带 escape 参数，
  * 而目录名是用户输入，`%` `_` `\` 必须转义后才能进模式串。
  */
-function filterConditions(filter: AssetListFilter): Array<SQL> {
-  const conditions: Array<SQL> = [eq(asset.userId, filter.userId)];
+function projectScopeCondition(projectId: string | undefined): SQL {
+  /* 项目档未指定项目 ⇒ 零行，绝不退化成「该用户全部项目的资产」。 */
+  return projectId !== undefined && projectId !== "" ? eq(asset.projectId, projectId) : sql`1 = 0`;
+}
+
+function scopeConditions(filter: AssetListFilter): Array<SQL> {
   if (filter.scope === "public") {
-    conditions.push(eq(asset.scope, "public"));
-  } else if (filter.scope === "project") {
-    conditions.push(eq(asset.scope, "project"));
-    if (filter.projectId !== undefined && filter.projectId !== "") {
-      conditions.push(eq(asset.projectId, filter.projectId));
-    }
+    return [eq(asset.scope, "public")];
   }
-  if (filter.category !== undefined && filter.category !== "" && filter.category !== "all") {
-    conditions.push(eq(asset.category, filter.category));
+  if (filter.scope === "project") {
+    return [eq(asset.scope, "project"), projectScopeCondition(filter.projectId)];
   }
-  if (filter.mediaType !== undefined && filter.mediaType !== "" && filter.mediaType !== "all") {
-    conditions.push(eq(asset.mediaType, filter.mediaType));
+  return [];
+}
+
+function keywordCondition(q: string | undefined): SQL | undefined {
+  if (q === undefined || q === "") {
+    return undefined;
   }
-  if (filter.q !== undefined && filter.q !== "") {
-    const nameOrPrompt = or(like(asset.name, `%${filter.q}%`), like(asset.prompt, `%${filter.q}%`));
-    if (nameOrPrompt !== undefined) {
-      conditions.push(nameOrPrompt);
-    }
+  return or(like(asset.name, `%${q}%`), like(asset.prompt, `%${q}%`));
+}
+
+function subdirPrefixCondition(prefix: string | undefined): SQL | undefined {
+  if (prefix === undefined || prefix === "") {
+    return undefined;
   }
-  if (filter.subdirPrefix !== undefined && filter.subdirPrefix !== "") {
-    const prefix = filter.subdirPrefix;
-    const inFolder = or(
-      eq(asset.subdir, prefix),
-      sql`${asset.subdir} like ${likePrefixPattern(prefix)} escape '\\'`,
-    );
-    if (inFolder !== undefined) {
-      conditions.push(inFolder);
-    }
+  return or(
+    eq(asset.subdir, prefix),
+    sql`${asset.subdir} like ${likePrefixPattern(prefix)} escape '\\'`,
+  );
+}
+
+function simpleFilterCondition(
+  value: string | undefined,
+  column: typeof asset.category | typeof asset.mediaType,
+): SQL | undefined {
+  if (value === undefined || value === "" || value === "all") {
+    return undefined;
   }
-  return conditions;
+  return eq(column, value);
+}
+
+function filterConditions(filter: AssetListFilter): Array<SQL> {
+  const extra: Array<SQL | undefined> = [
+    ...scopeConditions(filter),
+    simpleFilterCondition(filter.category, asset.category),
+    simpleFilterCondition(filter.mediaType, asset.mediaType),
+    keywordCondition(filter.q),
+    subdirPrefixCondition(filter.subdirPrefix),
+  ];
+  return [
+    eq(asset.userId, filter.userId),
+    ...extra.filter((condition): condition is SQL => condition !== undefined),
+  ];
 }
 
 export class AssetRepository extends DrizzleRepository<Asset> {
@@ -90,7 +111,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
 
   /**
    * 按过滤条件列资产（新到旧）。`scope = all` 时公共 + 项目一并出；
-   * `scope = project` 时可再按 `projectId` 收窄（缺项目 = 该用户全部项目资产）。
+   * `scope = project` 时必须带 `projectId`（缺项目 ⇒ 空结果，）。
    * 关键词命中名称或提示词；`subdirPrefix` 命中目录本身与其后代。
    */
   async listByUser(filter: AssetListFilter): Promise<Array<Asset>> {
@@ -152,7 +173,8 @@ export class AssetRepository extends DrizzleRepository<Asset> {
 
   /**
    * 重命名目录：把所选归属档下、该分类中落在 `oldPath` 及其后代的资产 `subdir`
-   * 前缀整体改写。公共 / 项目两棵树互不影响，所以 scope 是必传的改写范围。
+   * 前缀整体改写。公共 / 项目两棵树互不影响，所以 scope 是必传的改写范围；
+   * 项目档还必须带 `projectId`。
    * SQLite `substr` 从 1 起算：`substr(subdir, len(old)+1)` 取出「父路径之后」的
    * 尾巴（含分隔符），拼上新前缀即为新路径；目录本身（尾巴为空串）同样成立。
    */
@@ -160,9 +182,21 @@ export class AssetRepository extends DrizzleRepository<Asset> {
     category: string;
     newPath: string;
     oldPath: string;
+    projectId?: string | undefined;
     scope: "public" | "project";
     userId: string;
   }): Promise<number> {
+    const renameConditions: Array<SQL> = [
+      eq(asset.userId, input.userId),
+      eq(asset.scope, input.scope),
+      eq(asset.category, input.category),
+    ];
+    if (input.scope === "project") {
+      if (input.projectId === undefined || input.projectId === "") {
+        throw new Error("项目档目录重命名必须指定 projectId");
+      }
+      renameConditions.push(eq(asset.projectId, input.projectId));
+    }
     const rows = await db
       .update(asset)
       .set({
@@ -170,9 +204,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
       })
       .where(
         and(
-          eq(asset.userId, input.userId),
-          eq(asset.scope, input.scope),
-          eq(asset.category, input.category),
+          ...renameConditions,
           or(
             eq(asset.subdir, input.oldPath),
             sql`${asset.subdir} like ${likePrefixPattern(input.oldPath)} escape '\\'`,

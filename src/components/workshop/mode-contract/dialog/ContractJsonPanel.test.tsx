@@ -38,7 +38,6 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
     moveInputTo: vi.fn(),
     removeInputs: vi.fn(),
     setInputsRequired: vi.fn(),
-    setSizeSource: vi.fn(),
     addCustomInput: vi.fn(),
     renameCustomInput: vi.fn(),
     isRequired: () => false,

@@ -300,15 +300,101 @@ export function prBody(input) {
 }
 
 /**
+ * 失败单标题的稳定前缀：去重与检索只认这一段，动态原因放在括号里。
+ */
+export const BLOCKED_ISSUE_TITLE_PREFIX = "dependency-updates: 候选 PR 开不出来";
+
+/** 失败单统一标签。 */
+export const BLOCKED_ISSUE_LABEL = "dependencies";
+
+/**
+ * 这组失败原因里是否包含「CNB 令牌缺席」。
+ * @param {string[]} reasons 失败原因
+ * @returns {boolean}
+ */
+export function isTokenMissingReason(reasons) {
+  return reasons.some((reason) => reason.includes("CNB_TOKEN") && reason.includes("缺席"));
+}
+
+/**
+ * 失败单标题：按实际失败原因生成，不写死「缺 CNB 侧令牌」。
+ * @param {string[]} reasons 失败原因
+ * @returns {string}
+ */
+export function blockedIssueTitle(reasons) {
+  if (isTokenMissingReason(reasons)) {
+    return `${BLOCKED_ISSUE_TITLE_PREFIX}（缺 CNB 侧令牌）`;
+  }
+  const first =
+    reasons
+      .map((reason) =>
+        String(reason)
+          .replaceAll(/[`\r\n]+/g, " ")
+          .replaceAll(/\s+/g, " ")
+          .trim(),
+      )
+      .find((reason) => reason !== "") ?? "";
+  if (first === "") {
+    return BLOCKED_ISSUE_TITLE_PREFIX;
+  }
+  const chars = [...first];
+  const summary = chars.length > 32 ? `${chars.slice(0, 32).join("")}…` : first;
+  return `${BLOCKED_ISSUE_TITLE_PREFIX}（${summary}）`;
+}
+
+/**
+ * 在 open issue 列表里找出同族失败单（标题前缀匹配且不是 PR）。
+ * @param {unknown} raw GitHub issues 列表 JSON
+ * @returns {{number: number, title: string} | null}
+ */
+export function findBlockedIssue(raw) {
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  for (const item of raw) {
+    const record = asRecord(item);
+    if (!record || record["pull_request"] !== undefined) {
+      continue;
+    }
+    const number = Number(record["number"]);
+    const title = String(record["title"] ?? "");
+    if (Number.isFinite(number) && number > 0 && title.startsWith(BLOCKED_ISSUE_TITLE_PREFIX)) {
+      return { number, title };
+    }
+  }
+  return null;
+}
+
+/**
  * 「没能开 PR」那条单的正文（内置 token 的落点）。
  * @param {{reasons: string[], runUrl?: string | undefined}} input 缺席原因
  * @returns {string}
  */
 export function blockedIssueBody(input) {
+  const tokenMissing = isTokenMissingReason(input.reasons);
+  const rootCause = tokenMissing
+    ? [
+        "这一格要在 **CNB 源库**开分支与 PR，而 GitHub 托管 runner 上能拿到的两枚身份都不是那件事的执行者：",
+        "内置 `GITHUB_TOKEN` 只对镜像仓有效；镜像令牌缺 `repo-pr:rw` 时同样开不出 PR。",
+      ]
+    : [
+        "这一格在 CNB 源库开分支 / 开 PR 的过程中失败，具体失败点见上方「当场读数」。",
+        "同一族失败单按标题前缀去重：再次失败会追加评论到已有 open 单，不再重复建单。",
+      ];
+  const expectation = tokenMissing
+    ? [
+        "在镜像仓配一枚 GitHub secret `CNB_MIRROR_TOKEN`（可复用现有的 `CNB_ISSUE_TOKEN`），",
+        "其 CNB 侧权限面 = `repo-code:rw`（推 refs）+ `repo-pr:rw`（开 PR）。",
+        "配好之后重跑一次 workflow，那一跑会自己变成绿的。",
+      ]
+    : [
+        "按上方「当场读数」逐条修复失败点后重跑 workflow（手动 `workflow_dispatch` 或下一次周一排班）。",
+        "同一族失败会落回已有 open 单追加评论；成功开出候选 PR 后本单可以关闭。",
+      ];
   return [
     "## 症状",
     "",
-    "`.github/workflows/dependency-updates.yml`（ISSUE #5425，每周一次的依赖升级候选）跑不起来。",
+    "`.github/workflows/dependency-updates.yml`（每周一次的依赖升级候选）跑不起来。",
     "",
     "## 当场读数",
     "",
@@ -317,13 +403,10 @@ export function blockedIssueBody(input) {
     "",
     "## 根因",
     "",
-    "这一格要在 **CNB 源库**开分支与 PR，而 GitHub 托管 runner 上能拿到的两枚身份都不是那件事的执行者：",
-    "内置 `GITHUB_TOKEN` 只对镜像仓有效；镜像令牌缺 `repo-pr:rw` 时同样开不出 PR。",
+    ...rootCause,
     "",
     "## 期望",
     "",
-    "在镜像仓配一枚 GitHub secret `CNB_MIRROR_TOKEN`（可复用现有的 `CNB_ISSUE_TOKEN`），",
-    "其 CNB 侧权限面 = `repo-code:rw`（推 refs）+ `repo-pr:rw`（开 PR）。",
-    "配好之后本单可以关 —— 那一跑会自己变成绿的。",
+    ...expectation,
   ].join("\n");
 }

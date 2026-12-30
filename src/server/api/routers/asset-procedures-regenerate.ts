@@ -144,7 +144,6 @@ async function loadRegenerateContext(
   );
   return {
     contractIds: matchedContract?.inputs,
-    contractSizeSource: matchedContract?.sizeSource,
     contracts,
     io: effectiveIoOf(tpl),
     mode,

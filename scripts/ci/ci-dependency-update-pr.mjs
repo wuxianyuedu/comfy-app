@@ -41,7 +41,8 @@
  * ```
  *
  * 环境变量：
- *   · `CNB_TOKEN` —— 在 CNB 源库开分支 / PR（`repo-code:rw` + `repo-pr:rw`）
+ *   · `CNB_TOKEN` —— 在 CNB 源库推分支（`repo-code:rw`）
+ *   · `CNB_PULL_REQUEST_TOKEN` —— 在 CNB 源库开 PR（`repo-pr:rw`）；缺席时回落 `CNB_TOKEN`
  *   · `CNB_REPO_SLUG`（缺省 `moon-read/comfy-app-t3`）· `CNB_API_ENDPOINT`（缺省 `https://api.cnb.cool`）
  *   · `GH_TOKEN`（退 1 时建可见单用，内置 `github.token` 即可；`issues: write`）
  *   · `GITHUB_REPOSITORY`（缺省 `wuxianyuedu/comfy-app`）· `GITHUB_RUN_ID`
@@ -52,10 +53,13 @@ import path from "node:path";
 import process from "node:process";
 
 import {
+  BLOCKED_ISSUE_LABEL,
   beijingDate,
   blockedIssueBody,
+  blockedIssueTitle,
   branchName,
   cargoCandidates,
+  findBlockedIssue,
   groupCandidates,
   npmCandidates,
   prBody,
@@ -83,7 +87,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 function redact(text) {
   return String(text ?? "")
     .replaceAll(/Bearer\s+[A-Za-z0-9._~+/=-]+/g, "Bearer ***")
-    .replaceAll(/(?:CNB_TOKEN|GH_TOKEN|GITHUB_TOKEN)=\S+/g, "$&=***");
+    .replaceAll(/(?:CNB_TOKEN|CNB_PULL_REQUEST_TOKEN|GH_TOKEN|GITHUB_TOKEN)=\S+/g, "$&=***");
 }
 
 /** @param {string} line 日志一行 @returns {void} */
@@ -252,11 +256,11 @@ function applyGroup(input) {
  * 那一笔提交已经在了，重跑只要推一次空提交就能把 PR 的 head 与 base 重新对齐
  * （否则平台会在旧合并态上判出「无变更」）。
  *
- * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string | undefined}} input 入参
+ * @param {{ctx: {fetchImpl: typeof fetch, token: string, base: string, slug: string}, pushToken: string, group: import("./ci-dependency-update-model.mjs").UpdateGroup, date: string, dryRun: boolean, ghRepo: string, runUrl?: string | undefined}} input 入参
  * @returns {Promise<{ok: true, branch: string, pr: number | null, retried: boolean} | {ok: false, detail: string}>}
  */
 async function publishGroup(input) {
-  const { ctx, group, date, dryRun, ghRepo, runUrl } = input;
+  const { ctx, pushToken, group, date, dryRun, ghRepo, runUrl } = input;
   const branch = branchName(group.key, date);
   const title = prTitle(group, date);
   const body = prBody({ group, date, ghRepo, runUrl });
@@ -270,7 +274,7 @@ async function publishGroup(input) {
   if (!applied.ok) {
     return { ok: false, detail: `${group.key}：${applied.detail}` };
   }
-  const pushed = pushBranch(branch, applied.touched);
+  const pushed = pushBranch(branch, applied.touched, undefined, pushToken);
   if (!pushed.ok) {
     return { ok: false, detail: `${group.key}：${pushed.detail}` };
   }
@@ -280,7 +284,7 @@ async function publishGroup(input) {
       ? { ok: true, branch, pr: created.number, retried: false }
       : { ok: false, detail: `${group.key}：开 PR 失败 —— ${created.detail}` };
   }
-  const retried = pushBranch(branch, applied.touched, { empty: true });
+  const retried = pushBranch(branch, applied.touched, { empty: true }, pushToken);
   if (!retried.ok) {
     return { ok: false, detail: `${group.key}：重推失败 —— ${retried.detail}` };
   }
@@ -318,11 +322,11 @@ async function createPullRequest(ctx, pr) {
  *
  * @param {string} branch 分支名
  * @param {string[]} files 这一笔要提交的路径（逐个点名，不 `git add -A`）
- * @param {{empty?: boolean}} [opt] `empty` = 只推一笔空提交（重试那一跳）
+ * @param {{empty?: boolean} | undefined} opt `empty` = 只推一笔空提交（重试那一跳）
+ * @param {string} token 推分支令牌（`repo-code:rw`）
  * @returns {{ok: true} | {ok: false, detail: string}}
  */
-function pushBranch(branch, files, opt = {}) {
-  const token = process.env["CNB_TOKEN"] ?? "";
+function pushBranch(branch, files, opt = {}, token) {
   const repoRoot = process.cwd();
   /** @type {Array<[string, string[]]>} */
   const steps = opt.empty
@@ -362,30 +366,71 @@ function pushBranch(branch, files, opt = {}) {
 }
 
 /**
- * 退 1 时那条可见的单（内置 token 写**镜像仓** issue）。
- * @param {{reasons: string[], ghRepo: string, runUrl?: string | undefined}} input 入参
- * @returns {Promise<boolean>} 建成了没有
+ * 退 1 时那条可见的单（内置 token 写**镜像仓** issue），按标题/标签幂等：
+ * 先找同族 open 单，有则追加评论，没有才新建。
+ * @param {{reasons: string[], ghRepo: string, runUrl?: string | undefined, token: string, fetchImpl: (url: string, init?: RequestInit) => Promise<{ok: boolean, status: number, json: () => Promise<unknown>}>}} input 入参
+ * @returns {Promise<boolean>} 写成了没有
  */
-async function fileBlockedIssue(input) {
-  const token = process.env["GH_TOKEN"] ?? process.env["GITHUB_TOKEN"] ?? "";
-  if (token === "") {
+export async function fileBlockedIssue(input) {
+  if (input.token === "") {
     log("[deps] GH_TOKEN 缺席：这条「没能开 PR」的单也建不出来（读数只在 run 日志里）");
     return false;
   }
-  const res = await fetch(`https://api.github.com/repos/${input.ghRepo}/issues`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      title: "dependency-updates: 候选 PR 开不出来（缺 CNB 侧令牌）",
-      body: blockedIssueBody({ reasons: input.reasons, runUrl: input.runUrl }),
-      labels: ["dependencies"],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  }).catch(() => null);
+  const headers = {
+    Authorization: `Bearer ${input.token}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+  };
+  const body = blockedIssueBody({ reasons: input.reasons, runUrl: input.runUrl });
+  const listed = await input
+    .fetchImpl(
+      `https://api.github.com/repos/${input.ghRepo}/issues?state=open&labels=${BLOCKED_ISSUE_LABEL}&per_page=100`,
+      { headers, signal: AbortSignal.timeout(20_000) },
+    )
+    .catch(() => null);
+  if (!listed?.ok) {
+    log(`[deps] 失败单查重没通（${String(listed?.status ?? "network")}）⇒ 不新建，避免重复单`);
+    return false;
+  }
+  const listedJson = await listed.json().catch(() => null);
+  if (!Array.isArray(listedJson)) {
+    log("[deps] 失败单查重返回不是列表 ⇒ 不新建，避免重复单");
+    return false;
+  }
+  const existing = findBlockedIssue(listedJson);
+  if (existing) {
+    const commented = await input
+      .fetchImpl(
+        `https://api.github.com/repos/${input.ghRepo}/issues/${String(existing.number)}/comments`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ body }),
+          signal: AbortSignal.timeout(20_000),
+        },
+      )
+      .catch(() => null);
+    if (!commented?.ok) {
+      log(
+        `[deps] 已有失败单 #${String(existing.number)} 追加评论没通（${String(commented?.status ?? "network")}）`,
+      );
+      return false;
+    }
+    log(`[deps] 已在镜像仓 #${String(existing.number)} 追加本轮失败读数`);
+    return true;
+  }
+  const res = await input
+    .fetchImpl(`https://api.github.com/repos/${input.ghRepo}/issues`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: blockedIssueTitle(input.reasons),
+        body,
+        labels: [BLOCKED_ISSUE_LABEL],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    .catch(() => null);
   if (!res?.ok) {
     log(`[deps] 那条单没建成（${String(res?.status ?? "network")}）`);
     return false;
@@ -408,6 +453,8 @@ export async function main(io) {
     ? `https://github.com/${ghRepo}/actions/runs/${io.env["GITHUB_RUN_ID"]}`
     : undefined;
   const token = io.env["CNB_TOKEN"] ?? "";
+  const prToken = io.env["CNB_PULL_REQUEST_TOKEN"] ?? token;
+  const ghToken = io.env["GH_TOKEN"] ?? io.env["GITHUB_TOKEN"] ?? "";
   const date = beijingDate();
 
   const read = readCandidates(args);
@@ -425,16 +472,24 @@ export async function main(io) {
   }
   if (token === "" && !args.dryRun) {
     const reasons = ["`CNB_TOKEN` 缺席（这一格要在 CNB 源库推分支 / 开 PR）"];
-    await fileBlockedIssue({ reasons, ghRepo, runUrl });
+    await fileBlockedIssue({ reasons, ghRepo, runUrl, token: ghToken, fetchImpl: io.fetchImpl });
     return CODE.WRITE_FAILED;
   }
-  const ctx = { fetchImpl: io.fetchImpl, token, base, slug };
+  const ctx = { fetchImpl: io.fetchImpl, token: prToken, base, slug };
   /* 顺序跑（递归而不是 `for … await`）：同一棵检出上不能并发建分支 / 提交。 */
   /** @type {Array<{group: (typeof groups)[number], result: Awaited<ReturnType<typeof publishGroup>>}>} */
   const results = [];
   await groups.reduce(async (previous, group) => {
     await previous;
-    const result = await publishGroup({ ctx, group, date, dryRun: args.dryRun, ghRepo, runUrl });
+    const result = await publishGroup({
+      ctx,
+      pushToken: token,
+      group,
+      date,
+      dryRun: args.dryRun,
+      ghRepo,
+      runUrl,
+    });
     results.push({ group, result });
   }, Promise.resolve());
   for (const { group, result } of results) {
@@ -452,7 +507,13 @@ export async function main(io) {
     for (const detail of failures) {
       log(`  · ${detail}`);
     }
-    await fileBlockedIssue({ reasons: failures, ghRepo, runUrl });
+    await fileBlockedIssue({
+      reasons: failures,
+      ghRepo,
+      runUrl,
+      token: ghToken,
+      fetchImpl: io.fetchImpl,
+    });
     return CODE.WRITE_FAILED;
   }
   return CODE.DONE;
