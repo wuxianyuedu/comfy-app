@@ -7,26 +7,35 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { readRegistry } from "../scripts/devtools/tool-dispatch.mjs";
+
 const ENTRY = join(process.cwd(), "tools", "start", "run-tests.ps1");
 const LOGIC = join(process.cwd(), "scripts", "affected-tests", "run-tests.ps1");
 const GATE = join(process.cwd(), "scripts", "gates", "quality-gate.ps1");
 const entry = readFileSync(ENTRY, "utf8");
 const logic = readFileSync(LOGIC, "utf8");
 const gate = readFileSync(GATE, "utf8");
+const registered = readRegistry(process.cwd()).tools.find(
+  (tool) => tool.id === "ps1:tools/start/run-tests.ps1",
+);
 
 describe("tools 里的 vitest 单跑入口", () => {
   it("入口与逻辑分层齐全（入口归 tools/start/，逻辑归 scripts/）", () => {
-    // 规范 §8.2：双击入口在 tools/<分类>/，业务逻辑下沉到 scripts/
-    expect(entry).toContain(String.raw`scripts\entry-common.ps1`);
-    expect(entry).toContain(String.raw`"scripts\affected-tests\run-tests.ps1"`);
+    // 入口只负责调用统一 dispatcher；目标脚本登记在唯一注册表里。
+    expect(entry).toContain("scripts/devtools/tool-dispatch.mjs");
+    expect(entry).toContain('"ps1:tools/start/run-tests.ps1"');
+    expect(registered?.dispatch).toMatchObject({
+      kind: "powershell",
+      script: "scripts/affected-tests/run-tests.ps1",
+    });
     expect(logic).toContain('@("exec", "vitest", "run")');
   });
 
-  it("入口把参数与 -Full 开关透传给逻辑脚本", () => {
-    // 少了透传就退化成「只能全量跑」，等于又把刚补的路径丢掉
-    expect(entry).toContain("ValueFromRemainingArguments");
-    expect(entry).toContain("-ScriptArgs $scriptArgs");
-    expect(entry).toContain('$scriptArgs += "-Full"');
+  it("registry 声明参数透传，逻辑脚本仍保留 -Full 开关", () => {
+    // 薄入口把原始参数（含 -Full）透传给 dispatcher；少了透传就退化成只能全量跑。
+    expect(registered?.passthroughArgs).toBe(true);
+    expect(entry).toContain("@args");
+    expect(entry).toContain("exit $LASTEXITCODE");
     expect(logic).toContain("ValueFromRemainingArguments");
   });
 
