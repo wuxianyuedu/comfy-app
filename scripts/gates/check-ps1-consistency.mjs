@@ -477,7 +477,7 @@ function checkToolsRegistry() {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    const out = `${String(result.stdout ?? "")}${String(result.stderr ?? "")}`.split("\n")[0];
+    const out = `${result.stdout}${result.stderr}`.split("\n")[0];
     problems.push(`入口注册表或生成薄入口不一致：${out}`);
   }
 }
