@@ -1236,8 +1236,17 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
    > 差异定位只是把「为什么不一致」讲清楚，不改变谁触发重装。
    > 两份 lockfile 的正文段必须用 `splitTopSections` 统一处理：仓库 lockfile 头部含一段
    > pnpm 自举（bundled CLI）内容与正文同形，整体拿去比对会被误判成「重复段落」。
-7. **壳时效提醒**：app.exe 比 tauri.conf.json / src\*.rs / splash-assets 旧时
+7. **壳时效提醒**：app.exe 的**壳输入内容指纹**（`src-tauri/tauri.conf.json` /
+   `build.rs` / `src/` / `splash-assets/` / `icons/`，唯一实现在
+   `scripts/launcher-core/shell-inputs.mjs`）与编出这只壳时的指纹不一致时，
    WARN 提醒重编（`cd src-tauri; cargo build --release --features custom-protocol`）。
+   指纹戳记（`.comfy-shell-inputs.json`，与 exe 同目录、`target/` 下不入库）由
+   `scripts/build/shell-input-stamp.mjs` 在编壳成功后写入（`build-tauri-release.ps1`
+   / `build-standalone.ps1` / `build-all.ps1` 三处收尾步）。**没有戳记**（手动
+   `cargo build`、从 nightly 取回的壳）或**戳记描述的已不是这只 exe**（exe 的
+   mtime/size 对不上）时退回 mtime 比较 —— 降级而不是失效。
+   为什么不用 mtime 做判据：`touch` 一个没改过的文件、`git checkout` 换回旧版本、
+   同一秒内的等长改写，时间戳都会给出与事实相反的结论；判据只认内容摘要。
    窗口配置与启动页是编译期内嵌的，只改源码不重编壳 = 跑旧逻辑（黑屏问题的
    直接来源）。
    **可选 feature `devtools`**：要让桌面包能开 webview 开发者工具（顶栏「开发者工具」
@@ -3323,8 +3332,9 @@ Cannot find package 'promise-limit' imported from …\.next\standalone\…
 
 - **保留相对链接文本**，不 `resolve` 成绝对路径，也不用 `junction`（junction 存绝对目标，
   载荷一搬走就断）；产物必须能整体搬走。
-- **可跟随的一条都不碰**：重建会换掉链接自身的 mtime，而 mtime 是壳产物时效判据
-  （`shell-gate.mjs` 复用 `dev-launcher.mjs` 的 `shellStaleWarning()`）的输入。
+- **可跟随的一条都不碰**：重建会换掉链接自身的 mtime，而没有内容指纹戳记的壳上，
+  mtime 就是壳产物时效判据（`shell-gate.mjs` 复用 `dev-launcher.mjs` 的
+  `shellStaleWarning()`）的降级输入。
 - **先在临时名上建、验可跟随、再删旧换上**：`symlinkSync` 因权限失败（Windows 无开发者模式）时
   原链接**还在**，这一步不会把产物改得比修之前更坏。
 
