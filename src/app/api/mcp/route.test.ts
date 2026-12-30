@@ -144,8 +144,8 @@ describe("POST /api/mcp", () => {
       id: null,
       error: { code: -32_600 },
     });
-    const error = isRecord(body) ? body.error : undefined;
-    const message = isRecord(error) ? error.message : undefined;
+    const error = isRecord(body) ? body["error"] : undefined;
+    const message = isRecord(error) ? error["message"] : undefined;
     expect(typeof message).toBe("string");
     expect(String(message)).toContain("x-comfy-agent");
     expect(logger.error).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("POST /api/mcp", () => {
   });
 
   it("不带头：作用域内没有身份（null，环境变量也未设时）", async () => {
-    delete process.env.COMFYAPP_AGENT_ID;
+    delete process.env["COMFYAPP_AGENT_ID"];
     const res = await POST(post(frame(4, "tools/call", { name: "actorProbe", arguments: {} })));
     expect(res.status).toBe(200);
     expect(await actorProbeText(res)).toBe("null");
@@ -174,10 +174,10 @@ describe("POST /api/mcp", () => {
 /** 从 tools/call 的 JSON-RPC 回包里取第一段文本（actorProbe 的返回值）。 */
 async function actorProbeText(res: Response): Promise<unknown> {
   const body: unknown = await res.json();
-  const result = isRecord(body) ? body.result : undefined;
-  const content = isRecord(result) ? result.content : undefined;
+  const result = isRecord(body) ? body["result"] : undefined;
+  const content = isRecord(result) ? result["content"] : undefined;
   const first = isUnknownArray(content) ? content[0] : undefined;
-  return isRecord(first) ? first.text : undefined;
+  return isRecord(first) ? first["text"] : undefined;
 }
 
 describe("GET / DELETE /api/mcp", () => {

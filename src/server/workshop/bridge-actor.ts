@@ -63,7 +63,7 @@ export function currentBridgeActor(): string | null {
   if (scoped !== undefined) {
     return scoped;
   }
-  return normalizeAgentName(process.env.COMFYAPP_AGENT_ID);
+  return normalizeAgentName(process.env["COMFYAPP_AGENT_ID"]);
 }
 
 /** 在给定 AI 身份下执行（MCP 请求入口用）：作用域内的桥写审计记 `agent:<名>`。没给身份就原样执行。 */
