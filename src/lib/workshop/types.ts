@@ -175,14 +175,6 @@ export function advancePipelineStage(
 
 export type StageStatus = "locked" | "pending" | "ready" | "done" | "stale";
 
-export type PipelineStage = {
-  count: number; // e.g. scenes / characters / shots / completed shots
-  id: PipelineStageId;
-  label: string;
-  status: StageStatus;
-  total: number; // total expected items; 0 means not estimable yet
-};
-
 export type AssetKind =
   | "script"
   | "storyboard_script"

@@ -6,7 +6,7 @@
  * knip 未使用依赖 / 未引用文件 / 幽灵依赖只读盘点（ISSUE #5423）。
  *
  * 首阶段只出读数、不判红、不自动删除；与 check-dead-exports（地基层值导出零消费硬闸）
- * 互补，不替代。未使用依赖棘轮在清单收窄到可信后另做，不在本用例锁定。
+ * 互补，待 knip 存量清零后再收编硬闸。未使用依赖棘轮在清单收窄到可信后另做，不在本用例锁定。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,6 +49,7 @@ type KnipWorkspace = {
   entry?: Array<string>;
   ignore?: Array<string>;
   ignoreDependencies?: Array<string>;
+  ignoreExportsUsedInFile?: boolean;
   project?: Array<string>;
 };
 
@@ -93,6 +94,9 @@ function readKnipWorkspace(value: unknown): KnipWorkspace {
     ...(isStringArray(value["ignore"]) ? { ignore: value["ignore"] } : {}),
     ...(isStringArray(value["ignoreDependencies"])
       ? { ignoreDependencies: value["ignoreDependencies"] }
+      : {}),
+    ...(typeof value["ignoreExportsUsedInFile"] === "boolean"
+      ? { ignoreExportsUsedInFile: value["ignoreExportsUsedInFile"] }
       : {}),
   };
 }
@@ -145,7 +149,7 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
   it("package.json 暴露 pnpm deps:unused，且 knip 固定版本非 latest", () => {
     const pkg = readPackageJson("package.json");
     expect(pkg.scripts["deps:unused"]).toBe(
-      "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code",
+      "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code",
     );
     expect(pkg.devDependencies["knip"]).toBe("6.49.0");
     expect(pkg.devDependencies["knip"]).not.toMatch(/^\^/);
@@ -154,9 +158,9 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(pkg.dependencies["knip"]).toBeUndefined();
   });
 
-  it("deps:unused 只读三维度、不判红、不自动删除", () => {
+  it("deps:unused 只读五维度、不判红、不自动删除", () => {
     const script = readPackageJson("package.json").scripts["deps:unused"] ?? "";
-    expect(script).toContain("--include files,dependencies,unlisted");
+    expect(script).toContain("--include files,dependencies,unlisted,exports,types");
     expect(script).toContain("--no-exit-code");
     expect(script).not.toContain("--fix");
     expect(script).not.toContain("--allow-remove-files");
@@ -210,6 +214,9 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(entry).toContain("tests/stubs/server-only.ts");
     // 架构锚点：被用例按文本断言而非 import 消费，不是活入口也不是死文件
     expect(ignore).toContain("src/lib/core/index.ts");
+
+    // 同文件自用不算死导出：与 check-dead-exports「同文件消费」及 §12.16 口径一致
+    expect(ws.ignoreExportsUsedInFile).toBe(true);
 
     // 配置键 / 动态路径消费方（oxlint settings、a11y 规则表、typedoc bin 路径）
     const ignoredDeps = [...(knip.ignoreDependencies ?? []), ...(ws.ignoreDependencies ?? [])];
