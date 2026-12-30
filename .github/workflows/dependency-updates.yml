@@ -53,7 +53,9 @@ jobs:
       - name: 检出
         uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          # pre-commit 的 changelog-versions 判据要解析 CHANGELOG 来源锚（git cat-file），
+          # 浅克隆会让锚对象缺席而误判红，这里取全量历史。
+          fetch-depth: 0
 
       - name: 装 pnpm（版本取 package.json 的 packageManager）
         uses: pnpm/action-setup@v6
