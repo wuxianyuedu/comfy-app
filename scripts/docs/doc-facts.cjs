@@ -437,15 +437,15 @@ const FACTS = [
    * 「直观值核对类」同一条思路。不改成占位符：这两个数字恰恰是读者第一眼想知道的，
    * 换成 `{{…}}` 只会更难读；留在文档里、漂了由判据拦下。
    *
-   * 适用文档按 `onlyDocs` 声明（两份索引文档各写一次同样的数字，判据逐处核对，
-   * 于是「两处口径统一」不再靠人记得两处一起改）。 */
+   * 适用文档按 `onlyDocs` 声明：**只写在产品文档索引一处**（docs/README.md 不再抄第二份 ——
+   * 单一出处，漏改另一处这种事从结构上消失）。 */
   {
     key: "product.domains.count",
     kind: "count",
     label: "功能域数",
     pattern: /(?<count>\d+)\s*个功能域/g,
     extract: () => extractProductCatalogCounts().domains,
-    onlyDocs: ["docs/README.md", "docs/product/README.md"],
+    onlyDocs: ["docs/product/README.md"],
   },
   {
     key: "product.requirements.count",
@@ -453,7 +453,7 @@ const FACTS = [
     label: "编号化需求条数",
     pattern: /(?<count>\d+)\s*条编号化需求/g,
     extract: () => extractProductCatalogCounts().requirements,
-    onlyDocs: ["docs/README.md", "docs/product/README.md"],
+    onlyDocs: ["docs/product/README.md"],
   },
   {
     key: "db.tables.count",
