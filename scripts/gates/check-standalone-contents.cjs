@@ -78,8 +78,8 @@ const ALLOWED_SCRIPTS = new Set([
   "dev-launcher-session.mjs",
   "app-port.mjs",
   // 随包分发的 AI 指挥 CLI：桌包里没有 pnpm / 检出，用户与外部 AI 直接
-  // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用。
-  // 它 import 的 app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用；它 import 的
+  // app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "platform/agent-film.mjs",
   "platform/agent-film-lib.mjs",
   "platform/schema-preflight-lib.mjs", // CLI 静态 import 的展示层与发起前 /api/schema 预检。
@@ -90,8 +90,8 @@ const ALLOWED_SCRIPTS = new Set([
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：dev-launcher.mjs 顶层静态 import
-  // 它（换文件必须排在起 Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 顶层静态 import 它（换文件必须排在起
+  // Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
@@ -327,13 +327,10 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  for (const allowed of ALLOWED_SRC_FILES) {
+  return ALLOWED_SRC_FILES.some((allowed) => {
     const full = `src/${allowed}`;
-    if (rel === full || full.startsWith(`${rel}/`)) {
-      return true;
-    }
-  }
-  return false;
+    return rel === full || full.startsWith(`${rel}/`);
+  });
 }
 
 /**
