@@ -5,8 +5,6 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/components/ui/icon", () => ({ Icon: () => null }));
-
 import { ToastProvider, useToast } from "./ToastProvider";
 
 afterEach(cleanup);

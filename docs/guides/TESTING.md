@@ -67,6 +67,14 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 原有 `tests/helpers/**` 专项夹具继续保留；两者职责不重叠。
 
+### 测试替身边界
+
+测试只替外部边界（网络 / 时间 / 随机 / 文件 / 子进程 / 数据库 / 日志 / 鉴权等基础设施），
+不要新增业务模块整模块 `vi.mock`：用参数注入 / 工厂 / adapter 传 fake，真实数据层用 `createTestDb()`，
+前端数据态走 MSW + 真实 tRPC 管线。新增业务模块 mock 会被 pre-commit 的
+`scripts/gates/check-test-boundary-mocks.cjs --staged` 阻断（口径见规范 §11.30）；
+`node scripts/gates/check-test-boundary-mocks.cjs --report` 可看存量趋势。
+
 ## 单元测试（Vitest）
 
 > CI 配置文件（`.cnb.yml` / `.github/workflows`）有独立的真解析器校验：

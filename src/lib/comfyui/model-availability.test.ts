@@ -1,12 +1,13 @@
 /**
  * 工作流钉死的模型文件预检（ISSUE #5144）：纯派生负责形状，异步壳只负责取清单。
  */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-/* 本用例只判纯派生形状：异步壳依赖 DB / env，换桩避免加载仓储触发 env 校验。 */
-vi.mock("~/lib/models", () => ({ localModelFileNames: vi.fn() }));
-
-import { missingModelFiles, modelFileNamesInGraph } from "./model-availability";
+import {
+  missingModelFiles,
+  missingModelsForGraph,
+  modelFileNamesInGraph,
+} from "./model-availability";
 
 const RAW_GRAPH = {
   nodes: [
@@ -50,5 +51,18 @@ describe("missingModelFiles", () => {
       new Set(["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"]),
     );
     expect(missing).toContain("qwen3vl_32b_minimax_h3_int8_convrot.safetensors");
+  });
+});
+
+describe("missingModelsForGraph", () => {
+  it("异步壳可注入本机清单 loader，无需加载模型服务", async () => {
+    const seenFolders: Array<Array<string>> = [];
+    const missing = await missingModelsForGraph(RAW_GRAPH, (folders) => {
+      seenFolders.push(folders);
+      return Promise.resolve(["z_image_int8_convrot.safetensors"]);
+    });
+    expect(seenFolders).toHaveLength(1);
+    expect(seenFolders[0]).toContain("checkpoints");
+    expect(missing).toEqual(["qwen3vl_32b_minimax_h3_int8_convrot.safetensors"]);
   });
 });
