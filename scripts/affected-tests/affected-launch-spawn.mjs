@@ -22,6 +22,7 @@
 /* 命令行长预算留在启动器那一层：它是「整条链怎么分批」的那个数，与分块函数同域，
  * 但账（`scripts/gates/.gate-thresholds.json`）与用例都按它的老落点记 —— 这里只 import。 */
 import { SAFE_ARGV_BUDGET } from "./affected-argv-budget.mjs";
+import { resolveAffectedWorkers } from "../ci/ci-load.mjs";
 
 import { spawnSync } from "node:child_process";
 import process from "node:process";
@@ -85,6 +86,24 @@ export function resolveMaxWorkers(raw, fallback) {
       `按 COMFY_PRECOMMIT_MAX_WORKERS 用 --maxWorkers=${parsed}` +
       `（默认 ${fallback}；这只调并发，不动任何判据）`,
   };
+}
+
+/**
+ * 启动器那一跳的并发结论：本地默认收敛 + 显式覆盖两层合成一处。
+ *
+ * `resolveAffectedWorkers()`（`ci-load.mjs`）管本地默认档，`resolveMaxWorkers()` 管
+ * 显式覆盖；两条 note 合成一句，调用点只读一次。两个纯函数各自仍不碰 `process.env`，
+ * 环境由调用点传进来（用例里也不被进程继承值污染）。
+ *
+ * @param {string | undefined} raw `COMFY_PRECOMMIT_MAX_WORKERS` 的原值
+ * @param {Record<string, string | undefined>} env
+ * @returns {{workers: number, note: string | null}}
+ */
+export function resolveLaunchWorkers(raw, env) {
+  const plan = resolveAffectedWorkers({ env });
+  const { workers, note } = resolveMaxWorkers(raw, plan.workers);
+  const notes = [plan.note, note].filter((x) => x !== null && x !== "");
+  return { workers, note: notes.length === 0 ? null : notes.join("；") };
 }
 
 /**

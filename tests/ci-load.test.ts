@@ -10,8 +10,10 @@ import {
   FALLBACK_CORES,
   GA_CORES_PER_WORKER,
   LOCAL_CORES_PER_WORKER,
+  LOCAL_AFFECTED_WORKERS,
   MIN_WORKERS,
   isCiEnvironment,
+  resolveAffectedWorkers,
   platformCpusPerWorker,
   resolveCiWorkers,
   resolveCores,
@@ -180,5 +182,28 @@ describe("本地档：独占开发机按 cores/2 铺开（ISSUE #4613）", () =>
     const r = resolveCiWorkers({ env: { COMFY_CI_MAX_WORKERS: "2" } });
     expect(r.workers).toBe(2);
     expect(r.note).toContain("只调并发");
+  });
+});
+
+describe("受影响用例启动器的本地默认并发", () => {
+  it("本地默认收敛到 1：多 worker 的失效形态是 forks worker 起不来（整批读成「未校验」）", () => {
+    expect(LOCAL_AFFECTED_WORKERS).toBe(1);
+    const r = resolveAffectedWorkers({ env: {} });
+    expect(r.workers).toBe(1);
+    expect(r.note).toContain("本地默认并发收敛");
+  });
+
+  it("CI 侧一个数不改（CNB / GA 仍走 resolveCiWorkers 的按核折算）", () => {
+    expect(resolveAffectedWorkers({ env: { CNB_CPUS: "16" } }).workers).toBe(2);
+    expect(resolveAffectedWorkers({ env: { GITHUB_ACTIONS: "true", CNB_CPUS: "4" } }).workers).toBe(
+      2,
+    );
+  });
+
+  it("人的显式出口不被默认档压回去（COMFY_CI_MAX_WORKERS）", () => {
+    expect(resolveAffectedWorkers({ env: { COMFY_CI_MAX_WORKERS: "4" } }).workers).toBe(4);
+    /* COMFY_PRECOMMIT_MAX_WORKERS 是 `resolveMaxWorkers` 那一层的叠盖：本函数给出的是兜底，
+     * 所以它照旧给 1（那一枚生效时由调用点换成 3）。 */
+    expect(resolveAffectedWorkers({ env: { COMFY_PRECOMMIT_MAX_WORKERS: "3" } }).workers).toBe(1);
   });
 });
