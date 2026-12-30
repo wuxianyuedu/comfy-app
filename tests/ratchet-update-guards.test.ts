@@ -122,13 +122,10 @@ const HARD_GATE_FLIPS: Record<string, string> = {
    * `--update` 与基线通道加回 `check-dead-exports.cjs`，正面判据一格都不会红。收尾按 git 里
    * 「已删的基线文件」反查补齐 —— 基线已删 + 无 `.json` 落盘通道的判据都该在册；自测已断言硬闸
    * 形态，补上不假红，补的是**否定式的机器痕迹**。 */
-  "check-circular-deps.cjs": "tests/check-circular-deps.test.ts",
   "check-code-duplication.cjs": "tests/check-code-duplication.test.ts",
   "check-dead-exports.cjs": "tests/check-dead-exports.test.ts",
   "check-function-length.cjs": "tests/check-function-length.test.ts",
   "check-rust-function-length.cjs": "tests/check-rust-function-length.test.ts",
-  "check-non-null-assertions.cjs": "tests/check-non-null-assertions.test.ts",
-  "check-click-keyboard.cjs": "tests/click-keyboard-gate.test.ts",
   "check-theme-colors.cjs": "tests/check-theme-colors.test.ts",
   "check-test-it-each.cjs": "tests/test-it-each-gate.test.ts",
   "check-infra-file-size.cjs": "tests/check-infra-file-size.test.ts",

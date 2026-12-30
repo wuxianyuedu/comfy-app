@@ -153,7 +153,7 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
     expect(shots[0]?.["axisSide"]).toBe("right");
   });
 
-  it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，run 摘要带时长偏差", async () => {
+  it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，偏差过大时暂停等待评审", async () => {
     completeLLMStructured.mockResolvedValueOnce([
       {
         anchors: {},
@@ -186,10 +186,11 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
       throw new Error("生产数据未写入");
     }
     const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(false);
     const promptText = JSON.stringify(completeLLMStructured.mock.calls[0]?.[1]);
     expect(promptText).toContain("目标总时长：180 秒");
-    expect(result.summary).toContain("分镜总时长 3s / 目标 180s（偏差 -177s，-98.3%）");
+    expect(result.error).toContain("分镜总时长偏离目标过大，已暂停等待评审");
+    expect(result.error).toContain("镜头总时长 3s 与目标 180s 不在同一量级");
   });
 
   function draftShot(overrides: Record<string, unknown>) {

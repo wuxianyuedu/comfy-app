@@ -22,23 +22,24 @@
 | 拿 `comfy-mcp` 做片                     | prompt 绕开任务系统直投；做片请走 `comfy-workshop` / `comfy film`（边界见非开发者指南 §11） |
 | `.mcp.json` 四个 server 各自的前提      | `codegraph` / `zg` 是全局工具；两个 dlx 形态要网 + pnpm                                     |
 
-## 2. 十项检查与它们的转调对象
+## 2. 十一项检查与它们的转调对象
 
 **一个检查项都不新写**：每一项都转调既有入口，doctor 只做「跑一遍 + 归一 + 给下一步」。
 判据仍只有一份出处（`scripts/gates/**` 与 `.githooks/pre-commit`）。
 
-| #   | 检查项                                          | 转调谁                                                                     |
-| --- | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | 工具链（node / pnpm）                           | `scripts/gates/check-pnpm-available.mjs` 的 `orchestratePnpm`              |
-| 2   | 依赖 + 原生件能不能加载                         | `scripts/launcher-core/worktree.mjs` 的 `checkNodeModules` + 真 `import()` |
-| 3   | 依赖新鲜度                                      | `scripts/gates/check-deps-freshness.mjs` 的 `runFreshnessCheck`            |
-| 4   | `.env`                                          | `scripts/devtools/env-preflight.mjs` 的 `checkEnvFile`（与启动链路同一条） |
-| 5   | 库（文件 / 表 / schema 指纹）                   | `scripts/db/db-schema-state.mjs` 的 `probeSchemaSync` / `probeSchemaFresh` |
-| 6   | 迁移账本（`drizzle/` ⇄ `__drizzle_migrations`） | `scripts/doctor/doctor-migrations.mjs`（只读一份，见该文件头）             |
-| 7   | git hooks（`core.hooksPath`）                   | `git config --local --get core.hooksPath`                                  |
-| 8   | 检索 MCP（codegraph / zvec-grep）               | `scripts/platform/agent-index.mjs` 的两个探针                              |
-| 9   | python-venv                                     | `python-venv/comfy-cli` 在不在                                             |
-| 10  | `.mcp.json` 的 server 命令                      | `whichCommand`（**不联网**：dlx 那两个只判 pnpm 在）                       |
+| #   | 检查项                                          | 转调谁                                                                                         |
+| --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | 工具链（node / pnpm）                           | `scripts/gates/check-pnpm-available.mjs` 的 `orchestratePnpm`                                  |
+| 2   | 依赖 + 原生件能不能加载                         | `scripts/launcher-core/worktree.mjs` 的 `checkNodeModules` + 真 `import()`                     |
+| 3   | 依赖新鲜度                                      | `scripts/gates/check-deps-freshness.mjs` 的 `runFreshnessCheck`                                |
+| 4   | `.env`                                          | `scripts/devtools/env-preflight.mjs` 的 `checkEnvFile`（与启动链路同一条）                     |
+| 5   | 库（文件 / 表 / schema 指纹）                   | `scripts/db/db-schema-state.mjs` 的 `probeSchemaSync` / `probeSchemaFresh`                     |
+| 6   | 迁移账本（`drizzle/` ⇄ `__drizzle_migrations`） | `scripts/doctor/doctor-migrations.mjs`（只读一份，见该文件头）                                 |
+| 7   | git hooks（`core.hooksPath`）                   | `git config --local --get core.hooksPath`                                                      |
+| 8   | 检索 MCP（codegraph / zvec-grep）               | `scripts/platform/agent-index.mjs` 的两个探针                                                  |
+| 9   | python-venv                                     | `python-venv/comfy-cli` 在不在                                                                 |
+| 10  | `.mcp.json` 的 server 命令                      | `whichCommand`（**不联网**：dlx 那两个只判 pnpm 在）                                           |
+| 11  | 开发实例（跨检出孤儿巡检）                      | `scripts/launcher-core/dev-instances.mjs` 的 `inspectInstances`（与 `pnpm dev:status` 同一份） |
 
 这两个出口在报告里各占一行：第 5 / 6 项是「库」的同一次读的两个出口，
 
@@ -52,7 +53,7 @@
 | `缺`     | 量到了、缺（附可执行下一步） | 1    |
 | `没量到` | 拿不到读数（附原因）         | 2    |
 
-汇总退码取十项的**最坏值**（`没量到` 压 `缺` 压 `ok`）。这一条不是洁癖：
+汇总退码取十一项的**最坏值**（`没量到` 压 `缺` 压 `ok`）。这一条不是洁癖：
 
 - 把 `没量到` 折成 `ok` 就是**假绿**（`agent:index` 的退 2 治的是同一件事）；
 - 折成 `缺` 是**指的动** —— 让人去修一件根本没人查过的事；
@@ -81,7 +82,7 @@ doctor 只把「要不要装」念出来（并提醒先 `pnpm deps:guard`）。
 ## 5. 边界（它不是什么）
 
 - **不是门禁**：不进 pre-commit、不进 `pnpm check:all`。跑过 ≠ 环境好了。
-- **不是第二套判定**：十项全是转调；如果你在 doctor 里看到一条「自己判的结论」，那是缺陷。
+- **不是第二套判定**：十一项全是转调；如果你在 doctor 里看到一条「自己判的结论」，那是缺陷。
 - **不出机器**：全部本机读数，无网络请求（`pnpm dlx` 那两个 server 也只判 pnpm 在）。
   面向「用户报障」的诊断包是另一件事（见 `docs/guides/DEV-QUERIES.md` 与相关单子）。
 
@@ -95,3 +96,4 @@ doctor 只把「要不要装」念出来（并提醒先 `pnpm deps:guard`）。
 | `pnpm agent:index`                                        | 两个检索工具就绪没有                           |
 | `pnpm deps:sync`                                          | 拉取更新后同步依赖（**动作**，不是读数）       |
 | `pnpm status:checkout` / `inspect:runtime` / `db:inspect` | git 三列 / 端口与进程 / 库明细                 |
+| `pnpm dev:status` / `dev:clean`                           | 跨检出开发实例总览 / 收孤儿（读写分开）        |
