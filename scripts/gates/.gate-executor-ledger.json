@@ -1867,7 +1867,7 @@
     },
     "vrt.mjs": {
       "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
-      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
+      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次；决策与边界见 docs/standards/11-测试与可观测性.md §11.8。"
     },
     "wait-for-ship.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",

@@ -113,7 +113,7 @@ export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ t
    * （零网络）当主干；两处都取不到时才退 `<远端>/master` 并标明是推的。
    *
    * 远端名同样是每台克隆自己的事实，不写死（并行检出里见过 `cnb`，本检出实测只有
-   * `origin`；见 docs/audits/2026-10-12 R12-01）。推不出远端名时**不在这里**判红：
+   * `origin`）。推不出远端名时**不在这里**判红：
    * 各阶段拿 `up.remote === null` 自己退 NOT_RUN —— 「取不到远端」与
    * 「这一步跑出来是红的」是两件事（三态退出码那条口径）。 */
   const upRes = run("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
