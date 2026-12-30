@@ -23,7 +23,7 @@ import process from "node:process";
 export const LAUNCHER_ENTRY = "scripts/dev-launcher.mjs";
 
 /**
- * 收集编排器的相对 import 闭包（只跟 `scripts/` 下的 `.mjs`，含入口自身）。
+ * 收集编排器的相对 import 闭包（只跟 `scripts/` 下的 `.mjs` / `.cjs`，含入口自身）。
  *
  * @param {{ entry?: string, readText?: (abs: string) => string | null, exists?: (abs: string) => boolean }} [io]
  *   `entry` 相对仓库根（也接受绝对路径）；`readText` / `exists` 可注入（单测夹具），
@@ -76,7 +76,7 @@ export function collectLauncherScriptClosure(io = {}) {
       const target = resolve(dirname(file), spec);
       // `../src/**` 由 Next 的编译产物提供（不在 scripts/ 的白名单管辖内），
       // `.d.mts` 之类的类型声明也不参与运行期加载
-      if (!target.startsWith(scriptsRoot) || !target.endsWith(".mjs")) {
+      if (!target.startsWith(scriptsRoot) || !/\.(?:mjs|cjs)$/.test(target)) {
         continue;
       }
       if (!exists(target)) {

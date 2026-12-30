@@ -115,6 +115,11 @@ node scripts/gates/check-branch-guard.cjs || exit 1
 # 各组输出写到各自日志，跑完再按组归属打印（并行 stdout 交错的补救）。
 LOGD="$(mktemp -d "${TMPDIR:-/tmp}/comfy-precommit.XXXXXX")" || exit 1
 export LOGD
+# 本轮共享仓库上下文：全仓文件清单 / 暂存面 / 合并态只取一次，后续判据读快照。
+node scripts/lib/repo-context.cjs prepare --out "$LOGD/repo-context.json" >/dev/null 2>&1 || true
+COMFY_REPO_CONTEXT="$LOGD/repo-context.json"
+COMFY_PROC_LEDGER="$LOGD/proc.jsonl"
+export COMFY_REPO_CONTEXT COMFY_PROC_LEDGER
 
 # 总计时起点。记在 `$LOGD` 外面只有一处用途：**记账**（见 record_timing）。
 set_now_ms _T0_MS

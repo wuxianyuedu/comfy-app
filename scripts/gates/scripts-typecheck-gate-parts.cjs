@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { runGateStep } = require("../launcher-core/shell.mjs");
+const repoContext = require("../lib/repo-context.cjs");
 
 /**
  * 判决面的根 = 被测的那棵树。默认是本仓库；用例可以把它指向一棵**临时夹具仓库**
@@ -136,6 +137,13 @@ function trackedMjs(root) {
  * @returns {{kind: "ok", files: Set<string>} | {kind: "not-git-top"} | {kind: "error", reason: string}}
  */
 function trackedMjsDetailed(root) {
+  const shared = repoContext.getTrackedFiles(root);
+  if (shared) {
+    return {
+      kind: "ok",
+      files: new Set(shared.filter((file) => file.endsWith(".mjs"))),
+    };
+  }
   /** stderr 的首个非空行 —— 红的时候只念这一行就够定位，整段倒出来反而淹掉要点。 */
   /** @param {unknown} stderr */
   const firstErrLine = (stderr) =>

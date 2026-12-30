@@ -289,13 +289,12 @@ export const RUNTIME_SCRIPTS = [
   // worktree 解析同一份差异对象（lock-diff）—— 两者都是静态 import。
   "lockfile/render-lock-diff.mjs",
   "lockfile/lock-diff.mjs",
-  // 编排器的内部分件（procs / shell / log / worktree / orchestrator / corepack /
-  // splash-assets）：逐项登记而不是放行整个目录 —— 目录级放行会让**以后新增**的
-  // 脚本自动进产物，而「新增脚本默认不进产物」正是这条白名单的意义。
-  // corepack 负责工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页
-  // 资源，两者也都在 dev-launcher.mjs 的顶层静态 import 里。
+  // 编排器的内部分件（procs / shell / log / worktree / orchestrator / corepack / splash-assets）：
+  // 逐项登记而不是放行整个目录 —— 目录级放行会让以后新增的脚本自动进产物。corepack 负责
+  // 工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页资源。
   "launcher-core/procs.mjs",
   "launcher-core/shell.mjs",
+  "launcher-core/shell-outcomes.mjs",
   // `COMFY_EXECUTOR` 判据的纯 Node 侧唯一定义（ADR §14 D5）：launcher 的门控与
   // host 脚本的运行时开关都静态 import 它，缺一份就是 host 静默跑成骨架。
   "launcher-core/executor-mode.mjs",
@@ -365,6 +364,7 @@ export const RUNTIME_SCRIPTS = [
   // 而本地源码树齐全、看不出任何异常。登记漏在 #2072 那一批（改了代码没改清单），
   // 由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来。
   "lib/git-dir.mjs",
+  "lib/proc/stats.cjs",
   // 桌包 standalone 形态的运行入口与它的环境装配（ISSUE #1216）：壳把
   // `node server.js` 换成 `node scripts/standalone-runtime.mjs`，缺这份就是
   // standalone 桌包回到「起不来且没人知道为什么」。

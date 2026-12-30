@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import procStats from "../lib/proc/stats.cjs";
+
 /**
  * 一份 vitest junit XML → **失败过的**用例文件，连它们各自的失败文本一起。
  *
@@ -207,6 +209,47 @@ export function timingDir(repoRoot) {
   return repoRoot ? path.join(repoRoot, ".tmp", "timing") : null;
 }
 
+export const LEDGER_NAME = "comfy-precommit-timing.jsonl";
+
+/**
+ * @param {string | null} repoRoot
+ * @returns {string | null}
+ */
+export function ledgerPath(repoRoot) {
+  const dir = timingDir(repoRoot);
+  return dir ? path.join(dir, LEDGER_NAME) : null;
+}
+
+/**
+ * 读一轮 junit 目录里的子进程读数账；没有记录时返回 null。
+ * @param {string} junitDir
+ * @returns {{records: number, spawns: number, gitSpawns: number, reused: number,
+ *   scripts: Array<{script: string, ms: number, spawns: number, gitSpawns: number, reused: number, records: number}>} | null}
+ */
+export function readProcSummary(junitDir) {
+  const read = procStats.aggregateLedgerFile(path.join(junitDir, "proc.jsonl"));
+  if (!(read.records > 0)) {
+    return null;
+  }
+  return {
+    records: read.records,
+    spawns: read.spawns,
+    gitSpawns: read.gitSpawns,
+    reused: read.reused,
+    scripts: read.scripts,
+  };
+}
+
+/**
+ * @param {{spawns: number, gitSpawns: number, reused: number} | null} proc
+ * @returns {string}
+ */
+export function formatProcSuffix(proc) {
+  return proc
+    ? ` / 子进程 ${proc.spawns} 个（git ${proc.gitSpawns}）· 快照复用 ${proc.reused} 次`
+    : "";
+}
+
 /**
  * 内层 `<testsuite …>` 标签（一个用例文件一条）。
  *
@@ -240,8 +283,6 @@ export function secs(ms) {
 export function flag(argv, name) {
   return argv.includes(name) || argv.some((a) => a.startsWith(`${name}=`));
 }
-
-export const LEDGER_NAME = "comfy-precommit-timing.jsonl";
 
 /** 默认看最近多少次。与钩子的节奏（一天几十次提交）比，10 次是「一眼能读完」的一屏。 */
 export const DEFAULT_LAST = 10;

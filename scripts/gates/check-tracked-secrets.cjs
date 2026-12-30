@@ -48,8 +48,9 @@
  * 退出码：0 没命中；1 命中（只点名文件:行与形状）；2 输入面取不到（git 不可用 ⇒ 不构成结论）。
  */
 const { execFileSync } = require("node:child_process");
-const fs = require("node:fs");
 const path = require("node:path");
+
+const { readTrackedTexts } = require("../lib/tracked-texts.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -332,8 +333,6 @@ function stagedAddedLines() {
  * `--all` 那一档不扫的东西：第三方产物里的合法长串会误报，而误报的下一动作一定是有人加旁路。
  * 这里**不写条数**（条数随检出变，没有任何一格会随它过期而红）。
  */
-const ALL_EXCLUDES = [/^pnpm-lock\.yaml$/];
-
 /**
  * 全仓被跟踪文本。二进制按「前 8000 字节里有没有 NUL」判 —— 与 `git grep -I` 同一条口径，
  * 而源码里的 NUL 本身就被 R12 禁止（§12.11）。
@@ -341,32 +340,7 @@ const ALL_EXCLUDES = [/^pnpm-lock\.yaml$/];
  * @returns {{texts: Array<{file: string, text: string}>, unreadable: string[]}}
  */
 function trackedTexts() {
-  const list = execFileSync("git", ["ls-files", "-z"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((s) => s !== "");
-  /** @type {Array<{file: string, text: string}>} */
-  const texts = [];
-  /** @type {string[]} */
-  const unreadable = [];
-  for (const f of list) {
-    if (ALL_EXCLUDES.some((re) => re.test(f))) {
-      continue;
-    }
-    try {
-      const buf = fs.readFileSync(path.join(ROOT, f));
-      if (buf.subarray(0, 8000).includes(0)) {
-        continue;
-      }
-      texts.push({ file: f, text: buf.toString("utf8") });
-    } catch {
-      // 读不到不等于「干净」：单独点名，让结论的分母是真的分母。
-      unreadable.push(f);
-    }
-  }
-  return { texts, unreadable };
+  return readTrackedTexts(ROOT);
 }
 
 /**
