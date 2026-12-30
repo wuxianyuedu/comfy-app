@@ -29,6 +29,24 @@ const SCOPED_DOCS = [
   /* 代码质量最严规范：它点名的每个执行者（`scripts/gates/**` 的判据与读数入口）都是会失效的
    * 路径，漂了就会指着一个不存在的判据说「有人守」—— 与其余各章同族，纳入校验。 */
   "docs/standards/19-代码质量最严规范.md",
+  /* 超大章拆出的分篇：与母章同样纳入值类/路径/命令引用校验，避免拆出后变成静默盲区。 */
+  "docs/standards/ci-gates-and-troubleshooting.md",
+  "docs/standards/changelog-and-issue-workflow.md",
+  "docs/standards/ship-diagnosis-and-replies.md",
+  "docs/standards/ui-primitive-reuse-rules.md",
+  "docs/standards/ui-storybook-governance.md",
+  "docs/standards/ui-overlay-z-index.md",
+  "docs/standards/testing-e2e-visual.md",
+  "docs/standards/testing-shell-and-local-gates.md",
+  "docs/standards/testing-vitest-patterns.md",
+  "docs/standards/testing-env-and-concurrency.md",
+  "docs/standards/testing-static-contracts.md",
+  "docs/standards/testing-ratchets-inventory.md",
+  "docs/standards/launch-preflight-and-process.md",
+  "docs/standards/launch-logs-and-troubleshooting.md",
+  "docs/standards/build-pipeline.md",
+  "docs/standards/desktop-packaging.md",
+  "docs/standards/windows-and-cross-platform.md",
   // 全量：guides 规范指南（不含 reviews 评审归档、api 自动生成、superpowers 设计归档、audits 过程文件）
   // 功能流程图：与规范同样纳入，保证图里引用的路径 / 值不会随源码静默过期。
   "docs/guides/feature-workshop-flow.md",

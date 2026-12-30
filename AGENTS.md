@@ -32,7 +32,7 @@
    `cd src-tauri && cargo build --release --features custom-protocol`（feature 不能省，否则启动页被导航到
    devUrl、冷启动必现错误页）。`scripts/gates/shell-gate.mjs` 拦「没重编就提交」，同一触发面跑
    `cargo test` / `cargo fmt --check` / `cargo clippy -- -D warnings`（触发面与 mtime 边界见
-   `docs/standards/11-测试与可观测性.md` §11.10.4）。
+   [11 §11.10.4](docs/standards/testing-shell-and-local-gates.md#11104-壳冒烟质量门禁)）。
 6. **不在 `master` 上直接提交**，一切走分支 + PR：本地组 0 是 `scripts/gates/check-branch-guard.cjs`
    （判据是 HEAD 父提交数），平台侧 `.cnb.yml` 调它的 `--pr-check` / `--merge-commit` 形态。
    误提交到本地 `master`：`git branch feat/<描述>` → `git reset --hard origin/master` →

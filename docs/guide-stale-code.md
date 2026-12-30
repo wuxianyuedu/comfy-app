@@ -5,7 +5,7 @@
 > 整块白屏 / 报错**——以及遇到它时该做什么。
 >
 > 想了解背后的机制与实现，见
-> [`standards/launch-and-build.md` §4.3](standards/launch-and-build.md#43-陈旧实例运行图落后于源码时的可观测性issue-389)。
+> [`standards/launch-and-build.md` §4.3](standards/launch-logs-and-troubleshooting.md#43-陈旧实例运行图落后于源码时的可观测性)。
 
 > **占位符约定**：本文中 `{{...}}` 形式的占位符代表文档引用的真实值（如可执行文件名、地址），
 > 真实值由 `pnpm doc:check` 运行时从源码/配置动态提取并核对。占位符语义见
@@ -87,7 +87,7 @@
    让「页面是否还跑着旧代码」的判定覆盖到它。
 
 详细的机制、判据与回归测试清单见
-[`standards/launch-and-build.md` §4.3](standards/launch-and-build.md#43-陈旧实例运行图落后于源码时的可观测性issue-389)。
+[`standards/launch-and-build.md` §4.3](standards/launch-logs-and-troubleshooting.md#43-陈旧实例运行图落后于源码时的可观测性)。
 
 ---
 
