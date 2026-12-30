@@ -112,7 +112,11 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
 
 /* 非流式的一次性对话。 */
 export async function completeChat({ messages, opts, signal }: ChatArgs): Promise<string> {
-  const result = await completeChatWithMeta({ messages, opts, signal });
+  const result = await completeChatWithMeta({
+    messages,
+    opts,
+    ...(signal === undefined ? {} : { signal }),
+  });
   return result.content;
 }
 

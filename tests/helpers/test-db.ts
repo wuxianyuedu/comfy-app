@@ -24,7 +24,6 @@ const jsonColumns = new Set<string>([
   "execPayload",
   "progressNode",
   "rawCli",
-  // oxfmt-ignore
   "paramMap",
   "workflowIO",
   "noteTranslations",
