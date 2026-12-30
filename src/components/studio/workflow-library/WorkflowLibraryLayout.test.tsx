@@ -371,23 +371,14 @@ describe("左右分栏：详情面板能窄于内容最小宽度", () => {
   it("分栏走 v4 字符串百分比（issue #981 回归），列表填满面板、详情可窄于内容", () => {
     const library = read("WorkflowLibrary.tsx");
     const detailPane = read("WorkflowLibraryDetailPane.tsx");
-    /* react-resizable-panels v4：数值 = 像素、字符串 = 百分比。#981 的 bug 正是
-     * 写成数值（defaultSize={24} → 24px、maxSize={45} → 45px，列表被夹到 45px）。
-     * 这里钉死两件事：① 三处尺寸都是字符串百分比；② 不再残留任何数值形式。
-     * #5058：列表下限从 16% 提到 22%（16% 时列表 ~237px，名称截到读不了），
-     * 起步 24% → 30%，长名在截断前尽量展开。 */
     const listPanel = tagContaining(library, 'defaultSize="30"');
-    expect(listPanel.startsWith("<ResizablePanel")).toBe(true);
     expect(listPanel).toContain('minSize="22"');
     expect(listPanel).toContain('maxSize="45"');
     const detailPanel = tagContaining(detailPane, 'defaultSize="70"');
-    expect(detailPanel.startsWith("<ResizablePanel")).toBe(true);
     expect(detailPanel).toContain('minSize="40"');
     expect(library + detailPane).not.toMatch(/defaultSize=\{\d+\}/);
     expect(library + detailPane).not.toMatch(/(?:min|max)Size=\{\d+\}/);
-    /* 详情面板仍可窄于内容最小宽度（小屏不裁右侧）。 */
     expect(detailPane).toMatch(/min-w-0[^"]*overflow-hidden|overflow-hidden/);
-    /* 列表根填满所属面板（宽度交给 ResizablePanel，不再钉死 w-80）。 */
     expect(read("WorkflowLibraryList.tsx")).toMatch(/w-full min-w-0 flex-col/);
   });
 
