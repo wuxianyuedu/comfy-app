@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * run-tests.mjs — 只跑测试的跨平台入口（`pnpm test` / `pnpm test:file ...`）
+ * run-tests.mjs — 只跑测试的跨平台入口（`pnpm test:file ...` / `pnpm test:full`）
  *
  * 与 `scripts/affected-tests/run-tests.ps1` 同一套语义（规范 11.12）：
  *   · 默认排除**已知基线失败**文件（清单唯一来源 `quality-gate-shared.mjs`），

@@ -65,6 +65,14 @@
     ]
   },
   "notGates": {
+    "test-layers.mjs": {
+      "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
+      "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"
+    },
+    "vitest-layer-config.mjs": {
+      "what": "把 test-layers 的分类结果转成 vitest projects（node / happy-dom 两档）的模块件",
+      "why": "模块件：只被四个 vitest.*.config.ts 静态 import，自身没有命令行入口、不判退出码；分层判据本体在 tests/test-layers.test.ts。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
