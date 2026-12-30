@@ -453,8 +453,7 @@ export const taskRouter = createTRPCRouter({
       }
       let exists;
       try {
-        const st = await fsPromises.stat(dir);
-        exists = st.isDirectory();
+        exists = (await fsPromises.stat(dir)).isDirectory();
       } catch {
         exists = false;
       }
