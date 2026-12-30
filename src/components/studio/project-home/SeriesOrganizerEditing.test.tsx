@@ -5,7 +5,7 @@
  * - 集元数据非法时长给出校验错误，保存失败回滚草稿。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { EpisodeMetaEditor } from "./EpisodeMetaEditor";
 import { InlineRenameInput } from "./InlineRenameInput";
@@ -33,9 +33,7 @@ describe("InlineRenameInput", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("名称不能为空");
     expect(onRename).not.toHaveBeenCalled();
-    await waitFor(() => {
-      expect(input.value).toBe("旧名");
-    });
+    await expect.poll(() => input.value).toBe("旧名");
   });
 
   it("保存失败回滚到服务端值并显示字段错误", async () => {
@@ -48,9 +46,7 @@ describe("InlineRenameInput", () => {
 
     expect(onRename).toHaveBeenCalledWith("新季");
     expect(await screen.findByRole("alert")).toHaveTextContent("db busy");
-    await waitFor(() => {
-      expect(input.value).toBe("旧季");
-    });
+    await expect.poll(() => input.value).toBe("旧季");
   });
 
   it("保存成功后保留提交的草稿", async () => {
@@ -61,10 +57,8 @@ describe("InlineRenameInput", () => {
     fireEvent.change(input, { target: { value: "新集" } });
     fireEvent.blur(input);
 
-    await waitFor(() => {
-      expect(onRename).toHaveBeenCalledWith("新集");
-    });
-    expect(input.value).toBe("新集");
+    await expect.poll(() => onRename).toHaveBeenCalledWith("新集");
+    await expect.poll(() => input.value).toBe("新集");
   });
 });
 
@@ -85,12 +79,8 @@ describe("SeriesDeleteButton", () => {
 
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "删除" }));
-    await waitFor(() => {
-      expect(onDelete).toHaveBeenCalledTimes(1);
-    });
-    await waitFor(() => {
-      expect(screen.queryByText("删除此系列？")).toBeNull();
-    });
+    await expect.poll(() => onDelete.mock.calls.length).toBe(1);
+    await expect.poll(() => screen.queryByText("删除此系列？")).toBeNull();
   });
 
   it("删除失败保留确认框并显示原因", async () => {
@@ -135,9 +125,7 @@ describe("EpisodeMetaEditor", () => {
     fireEvent.blur(input);
 
     expect(await screen.findByText(/保存失败/)).toBeTruthy();
-    await waitFor(() => {
-      expect(input.value).toBe("旧简介");
-    });
+    await expect.poll(() => input.value).toBe("旧简介");
   });
 
   it("合法目标时长保存成功", async () => {
@@ -149,8 +137,6 @@ describe("EpisodeMetaEditor", () => {
     fireEvent.change(input, { target: { value: "90" } });
     fireEvent.blur(input);
 
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith({ targetDurationSec: 90 });
-    });
+    await expect.poll(() => onSave).toHaveBeenCalledWith({ targetDurationSec: 90 });
   });
 });
