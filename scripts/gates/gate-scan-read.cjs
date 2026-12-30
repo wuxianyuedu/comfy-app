@@ -247,7 +247,7 @@ function vanishedNote(count) {
  *
  * **为什么收在这里**：`--staged` 那一族的门禁（「只碰了它的输入面才做全量工作」）
  * 实测有 9 处各自手写同一段 `git diff --cached --name-only` + 按行切 + 反斜杠归一
- * （`check-docs-api.cjs` / `check-format.cjs` / `check-ui-primitives.cjs` /
+ * （`check-format.cjs` / `check-ui-primitives.cjs` /
  * `check-deps-freshness.mjs` / `freshness-gate.mjs` / `shell-gate.mjs` /
  * `storybook-check.mjs` / `known-failed-selftest-gate.mjs` / `affected-tests.mjs`）——
  * 与 `walk()` 当年被收进这里同一个理由（§12.12 的孪生对、§12.18 的「写之前先查」）。

@@ -37,7 +37,8 @@
    （判据是 HEAD 父提交数），平台侧 `.cnb.yml` 调它的 `--pr-check` / `--merge-commit` 形态。
    误提交到本地 `master`：`git branch feat/<描述>` → `git reset --hard origin/master` →
    `git checkout feat/<描述>`。三种拓扑与 pre-push 复算（`pnpm check:premerge --light`，降档会被逐组点名）见 13 §13.6.1。
-7. **提交必须过 `.githooks/pre-commit`**：默认档只跑形态档（组 0 + D0），tsc / lint / 其余静态判据在平台。
+7. **提交必须过 `.githooks/pre-commit`**：默认档只跑形态档（组 0 + D0，含 `pnpm doc:check`），
+   tsc / lint / 其余静态判据在平台。
    本地不跑整档当凭证（覆盖率 / 全量 E2E / 生产构建），只跑
    `pnpm exec vitest run --no-file-parallelism <点名文件…>` 定性；PR 上在场哪几格以 `.cnb.yml` 的
    `COMFYAPP_CI_GATES` 为准（本文不抄格名）。判红读 `pnpm ship --diagnose` / `--gh-logs`，禁 `--no-verify`。

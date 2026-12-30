@@ -32,3 +32,7 @@
 
 - `tests/doc-reading-table.test.ts`：渲染结果带围栏 + 每个登记一行 + 动作行不落空单元格 +
   AGENTS.md 逐字一致（手改即红）+ 围栏缺失退 2 + `replace` 幂等 + `--check` 退 0。
+
+- **合并 master 的冲突处理**：上游同批动了 AGENTS.md / `docs/README.md` / 主规范（TypeDoc 链退役、`doc:check`
+  回到 D0）。冲突三份都取了本分支的精简版，再把上游事实并进来：`docs/README.md` 的 API 文档那行改成
+  「TypeDoc 链已整体删除」、AGENTS.md 硬规则 7 补上 D0 含 `pnpm doc:check`。

@@ -36,8 +36,8 @@ AIGC:
 | 文档生命周期与台账巡检                                | [doc-lifecycle.md](doc-lifecycle.md)                                               | 流程规则                    |
 | 审计整改报告                                          | `docs/audits/`                                                                     | 过程跟踪（闭环后删）        |
 | 功能设计规格                                          | `docs/superpowers/specs/`                                                          | 归档参考                    |
-| API 文档                                              | 本地 `pnpm run docs` 生成（不入库）                                                | 自动生成                    |
 | 生成文档（占位符原文）                                | 本地 `pnpm doc:render` 生成（不入库）                                              | 自动生成                    |
+| API 文档（已退役）                                    | TypeDoc 链已整体删除；需要时直接查源码与 JSDoc                                     | 无                          |
 
 **裁决链**：同主题两处口径不一致时，细则以 standards 对应章为准、总纲以主规范为准；
 需求表述以 `docs/product/` 为准；**术语一律以 [glossary.md](glossary.md) 为最高**。

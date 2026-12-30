@@ -198,7 +198,6 @@ export const INPUT_FACES = [
       "oxlint.parity.config.mjs",
       "scripts/gates/check-eslint-exemptions.cjs",
       "scripts/gates/check-a11y-rules.cjs",
-      "scripts/gates/check-docs-api.cjs",
       "scripts/gates/check-format.cjs",
       "scripts/gates/check-theme-colors.cjs",
       "scripts/ci/ci-build-readout.mjs",
