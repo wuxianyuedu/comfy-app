@@ -28,7 +28,6 @@ export function useModelTest(): ModelTestController {
     storageNotice: core.runHistory.storageNotice,
     clearRuns: core.runHistory.clearRuns,
     candidateLabels: setup.candidateLabels,
-    contractSizeSource: core.contract?.sizeSource ?? null,
     responseRows: core.activeSession.responseRows,
     usage: core.activeSession.usage,
     requestRows: runtime.requestRows,

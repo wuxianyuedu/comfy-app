@@ -92,6 +92,7 @@ export const WorkflowCanvasNodePreview = ({
     setUploadNotice,
     setValuesAndClearFailure,
     sizeSource,
+    sizeSourceToggleLabel,
     uploadNotice,
     values,
     viewMode,
@@ -132,9 +133,8 @@ export const WorkflowCanvasNodePreview = ({
       <>
         {/* ── edit 模式：参数连线画布（三列 React Flow） ── */}
         {effectiveMode === null && onPatchParamMap !== undefined && (
-          /* 未配置模式的提示：没有模式时两列无处归属、连线被拒，连两列都不渲染，
-           *  只留这句可操作的出口。只读消费方（无 onPatchParamMap）不提示，
-           *  但仍按 hasMode 收窄两列。 */
+          /* 未配置模式：两列无处归属、连线被拒，只留这句可操作的出口；
+           *  只读消费方（无 onPatchParamMap）不提示，但仍收窄两列。 */
           <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
             这条工作流还没有配置模式，对外输入 / 输出暂不显示（落点必须归属一个模式）。
             到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里就能看到两列并拖卡片圆点连线。
@@ -166,12 +166,12 @@ export const WorkflowCanvasNodePreview = ({
           }}
           view={{
             canWire: hasWiring,
-            /* 未配置模式：两列无处归属、不能连线，连空壳都不显示。
-             * 只读消费方同样收窄 —— 空壳对只读的人也是误导。 */
+            /* 未配置模式 / 只读消费方：两列无处归属，连空壳都不显示。 */
             hideSideColumns: effectiveMode === null,
             selectedEntryId: selectedParamId,
             selectedOutputId,
             sizeSource,
+            sizeSourceToggleLabel,
           }}
         />
       </>

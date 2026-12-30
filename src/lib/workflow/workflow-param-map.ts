@@ -84,8 +84,8 @@ const referenceLoaderNamespaceSchema = z
   });
 
 /** 尺寸来源声明：某个模式的尺寸由某一张输入图决定（不接收外部尺寸值）。
- *  取值与模式契约 `ModeContract.sizeSource` 同一份词表（`SIZE_SOURCE_VALUES`）；
- *  读写执行者见 `~/lib/workflow/workflow-size-source`；形状不符的条目按「没声明」处理。 */
+ *  取值词表见 `SIZE_SOURCE_VALUES`；读写执行者见 `~/lib/workflow/workflow-size-source`；
+ *  形状不符的条目按「没声明」处理。 */
 const sizeSourceNamespaceSchema = z.record(
   z.string(),
   z.object({ from: z.enum(SIZE_SOURCE_VALUES) }),
@@ -99,8 +99,8 @@ export const workflowParamMapSchema = z.looseObject({
   /** 参考图装载绑定（#4376）：`mode:<模式>` → `{ <槽位id>: 绑定 }`。 */
   referenceLoaders: referenceLoaderNamespaceSchema.optional(),
   /** 尺寸来源（由哪张图决定生成尺寸）：`mode:<模式>` → `{ from: SizeSource }`。
-   *  这是**工作流级个别覆盖**；模式级默认在 `ModeContract.sizeSource`，生效值由
-   *  `resolveSizeSource` 统一解析（覆盖 > 契约）。 */
+   *  尺寸来源只由工作流指定（模式契约不配置）；读取执行者是
+   *  `sizeSourceForMode`。 */
   sizeSource: sizeSourceNamespaceSchema.optional(),
 });
 
