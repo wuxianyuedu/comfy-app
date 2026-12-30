@@ -91,6 +91,7 @@ export const parityTsRulesA = {
   "no-debugger": "error",
   "no-delete-var": "error",
   "no-dupe-else-if": "error",
+  "no-dupe-keys": "error",
   "no-duplicate-case": "error",
   "no-empty": "error",
   "no-empty-character-class": "error",

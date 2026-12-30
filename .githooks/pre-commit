@@ -420,7 +420,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 两边任一取不到都退 2（没有结论，不是「没有违规」）。纯读文件、零网络、零子进程。
   run "cn() 静默丢类" node scripts/gates/check-cn-lost-classes.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
-  run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
   # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
   # D 组里剩下的、带 `--staged` 的判据**全部**搬进来（`--changed` 的「故事面」留在
   # D 组：它的改动面语义不同 —— 含本地未暂存 / 未跟踪，提交那一刻判的不是「这次
@@ -433,7 +432,7 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 拆成 6 条各起一次进程反而更贵。
   # 代价：D0 组步之和 ≈47s（暂存面命中 src 时）、≈15s（只碰文档 / 碎片时）。
   # 换来的是这些形态红在**提交那一刻**就现形，不必等平台 CI 那一趟往返。
-  run "AST 判据聚合（6 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
+  run "AST 判据聚合（7 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
   run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
