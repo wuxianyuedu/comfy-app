@@ -96,3 +96,15 @@ describe("useProjectHome 的取数结论（#5947）", () => {
     expect(result.current.error).toContain("项目状态没读到");
   });
 });
+
+describe("useProjectHome 的显式 projectId", () => {
+  it("传入 projectId 时按它取数，不再读全局活跃项目", async () => {
+    client.outcome.mockResolvedValue({ ok: true, production: production({ title: "显式项目" }) });
+    const { result } = renderHook(() => useProjectHome("proj-explicit"));
+
+    await expect.poll(() => result.current.loading).toBe(false);
+    expect(result.current.projectId).toBe("proj-explicit");
+    expect(client.outcome).toHaveBeenCalledWith("proj-explicit");
+    expect(client.outcome).not.toHaveBeenCalledWith("proj-1");
+  });
+});

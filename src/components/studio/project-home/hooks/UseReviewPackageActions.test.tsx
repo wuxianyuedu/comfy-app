@@ -263,6 +263,109 @@ describe("useReviewPackageActions", () => {
     expect(result.current.busy).toBe(false);
   });
 
+  it("同步连续调用两次导出只发起一次 mutation（ref 锁）", async () => {
+    let resolveExport: ((value: ExportProjectResult) => void) | null = null;
+    backend.exportProject.mockReturnValue(
+      new Promise((resolve) => {
+        resolveExport = resolve;
+      }),
+    );
+    const { result } = renderActions();
+
+    const first = result.current.exportProject();
+    const second = result.current.exportProject();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(backend.exportProject).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveExport?.({
+        assets: 0,
+        base64: "UEsDBA==",
+        fileName: "project-proj-1.zip",
+        mimeType: "application/zip",
+        missingAssets: [],
+        size: 1,
+      });
+      await Promise.all([first, second]);
+    });
+    expect(backend.exportProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("同步连续导入两次项目包只读取并提交一次", async () => {
+    let resolveRead: ((value: string) => void) | null = null;
+    io.readFileAsDataUrl.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+    backend.importProject.mockResolvedValue({
+      assetsWritten: 0,
+      missingAssets: [],
+      name: "导入项目",
+      projectId: "proj_new123",
+      warnings: [],
+    });
+    const { result } = renderActions();
+    const file = new File(["zip"], "project.zip");
+
+    const first = result.current.importProject(file);
+    const second = result.current.importProject(file);
+    expect(io.readFileAsDataUrl).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveRead?.("data:application/zip;base64,UEsDBA==");
+      await Promise.all([first, second]);
+    });
+    expect(backend.importProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("结果通知可关闭，发起同类新操作时清掉旧结果", async () => {
+    backend.importProject.mockResolvedValue({
+      assetsWritten: 0,
+      missingAssets: [],
+      name: "导入项目",
+      projectId: "proj_new123",
+      warnings: [],
+    });
+    const { result } = renderActions();
+    await act(async () => {
+      await result.current.importProject(new File(["zip"], "project.zip"));
+    });
+    expect(result.current.projectImport?.projectId).toBe("proj_new123");
+
+    act(() => {
+      result.current.clearProjectImport();
+    });
+    expect(result.current.projectImport).toBeNull();
+
+    backend.exportReview.mockResolvedValue({
+      base64: "UEsDBA==",
+      fileName: "review-proj-1.zip",
+      mimeType: "application/zip",
+      missingAssets: [],
+      size: 1,
+      summary: { characters: 0, frames: 0, shots: 0 },
+    });
+    await act(async () => {
+      await result.current.exportReview();
+    });
+    expect(result.current.reviewExport).not.toBeNull();
+    backend.exportReview.mockResolvedValueOnce({
+      base64: "UEsDBA==",
+      fileName: "review-proj-1-2.zip",
+      mimeType: "application/zip",
+      missingAssets: [],
+      size: 1,
+      summary: { characters: 0, frames: 0, shots: 0 },
+    });
+    await act(async () => {
+      await result.current.exportReview();
+    });
+    expect(result.current.reviewExport?.fileName).toBe("review-proj-1-2.zip");
+  });
+
   it("没有项目时导出直接提示，不调用服务端", async () => {
     const { result } = renderActions("");
     await act(async () => {
