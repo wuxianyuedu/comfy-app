@@ -224,9 +224,11 @@ describe("工作流树吸顶浮层", () => {
     expect(document.querySelector('[data-slot="tree-pinned-headers"]')).toBeNull();
     await waitFor(() => {
       const overlay = document.querySelector<HTMLElement>('[data-slot="tree-pinned-headers"]');
-      expect(overlay).not.toBeNull();
-      expect(within(overlay as HTMLElement).getByText("官方")).toBeInTheDocument();
-      expect(within(overlay as HTMLElement).getByText("t2v")).toBeInTheDocument();
+      if (overlay === null) {
+        throw new Error("吸顶浮层尚未渲染");
+      }
+      expect(within(overlay).getByText("官方")).toBeInTheDocument();
+      expect(within(overlay).getByText("t2v")).toBeInTheDocument();
     });
 
     view.rerender(
