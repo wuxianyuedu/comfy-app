@@ -3453,6 +3453,18 @@
   批量删除 `ConfirmDialog` 传 `pending`、在飞 `onConfirm` no-op；失败项不当作已删；
   未来若补服务端 `asset.batchUpdateSubdir` / `asset.batchDelete`（事务 + 逐条成败回报）
   再切换，但不破坏上述对外语义。
+  ⑨ 项目档隔离与必需项目：项目档的列表 / 目录树 / 重命名必须带
+  `projectId`，缺省即 `BAD_REQUEST`，不退化成跨项目全集；目录树查询、空目录声明键与
+  重命名都按项目隔离，未选项目时显示「请先选择所属项目」空态；项目下拉列出全部
+  非本地来源项目（不截断到侧栏 8 条，）；子目录路径统一规范化预校验（每段非空、
+  不能是 `.` / `..`、不含控制字符、单段 ≤60、总长 ≤120，）。
+  ⑩ 分页与刷新：列表每次取 120 条、累计上限 600 条，
+  工具栏显示已载数量、网格底部「加载更多」，切换筛选 / 项目 / 搜索词即重置分页；
+  列表搜索与树角标同用防抖后的关键词；刷新失败保留上一页数据并给可重试错误条，
+  不闪空态；切换归属 / 项目时清理已不在当前视图的选择。
+  ⑪ 卡片触屏可发现性：整卡是真实详情按钮，左上角独立勾选框只切选择不打开
+  详情；操作按钮与目录行尾操作在无 hover 设备 / 触屏常驻可见，目录选中区另有一行
+  「重命名」「删除空目录」文本入口。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-05）、
@@ -3489,9 +3501,15 @@
   ④ 无参数的资产（如手工上传）如实显示「缺生成参数」，不编造；
   ⑤ 详情左侧预览与资产卡同口径：图片点开进图片查看器，视频点开进应用内
   统一视频查看器（原生控件播放 / 进度 / 音量 / 全屏，可缩放 / 拖拽平移）。
+  ⑥ 参数快照里的内部键（如 `sourceKey`）不算生成参数：手工上传只有内部键时列表
+  `hasParams` 为 false、详情判「缺生成参数」。
+  ⑦ 当前工作流对不上或缺少必要参数时不承诺可复现：参数面板与详情徽标改为
+  「暂不可直接复现」，重生成区不再消失而给出不可重生成原因块（可复制参数 JSON 手动
+  重配或去「测试模型」页重选工作流）；读取重生成计划失败时错误态带「重试」。
 - 落点：`src/server/api/routers/asset.ts`（`asset.detail`）、
   `src/components/studio/assets/AssetDetailModal.tsx`、
-  `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）
+  `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）、
+  `src/lib/media/asset-params.ts`（内部键过滤与参数派生）
 
 #### FR-AL-04 按参数一键重生成与资产手工上传
 
@@ -3512,7 +3530,13 @@
   ⑤ 「用此参数生成」与「换种子再出一张」把服务端 `asset.regeneratePlan` 折好的预填载荷
   交给「测试模型」既有预填通道（同款工作流预选 + 统一输入预填），换种子只替换种子值；
   预填提醒（工作流缺失 / 未匹配字段）在测试模型页就地展示；新任务经该通道生成的参数
-  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）。
+  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）；
+  ⑥ 上传失败反馈：失败项不关闭弹窗，弹窗列出失败文件与原因（最多前三条）
+  并提供「重试失败项（N 个）」，成功项照常入库；子目录非法时就地报错并禁用提交；
+  拖拽区只接收图片，非图片给明确提示；
+  ⑦ 加入资产库弹窗只在带 `taskIds` 或 `candidates` 时也能打开，批量模式同样校验
+  项目与子目录、不豁免项目归属校验；
+  ⑧ 不可直接重生成时的原因说明、徽标与重试见 FR-AL-03 ⑦。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`、
   `src/components/studio/assets/AssetUploadDialog.tsx`、
   `src/components/studio/assets/AssetDetailModal.tsx` + `AssetRegenerateSection.tsx`、
@@ -3536,7 +3560,12 @@
   目录内资产的 `subdir` 前缀由服务端整体改写，公共 / 项目两棵树互不影响，
   目标路径已有资产时拒绝；④ 资产卡可「移动」到其他目录（含移回分类根）；
   ⑤ 空目录刷新后仍在（本地声明），有资产的目录以数据库为准，不丢数据；
-  ⑥ 目录名不能含 `/` 与控制字符、同层级不重名、路径总长 ≤120。
+  ⑥ 目录名不能含 `/` 与控制字符、同层级不重名、路径总长 ≤120；
+  ⑦ 新建目录按完整树路径（资产 subdir ∪ 隐式祖先 ∪ 已声明空目录）查重，命中自身或
+  已存在的子路径均拒；父目录不存在时提示「上级目录不存在，请先创建上级目录」，不造
+  悬空路径；
+  ⑧ 项目档目录树与重命名按 `projectId` 隔离：项目 A 重命名目录不改项目 B 同名目录，
+  目录树只返回所选项目的声明与计数。
 - 落点：`src/lib/media/asset-folders.ts`（路径 / 建树纯派生，两侧共用）、
   `src/server/api/routers/asset.ts`（`asset.folderTree` / `renameFolder` / `updateSubdir`、
   `list` 的 `subdirPrefix` 过滤）、`src/lib/core/repository-asset.ts`（前缀匹配与改写）、
@@ -4020,7 +4049,7 @@
   - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：`manifest.assets[]` 逐项记录 `sha256` / `size`，`manifest.files[]` 覆盖 `project.json` / `production.json` 等全部清单文件，完整性校验拒绝缺件、哈希 / 大小不符与未登记文件并逐条指出文件；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入的每个资产先经 `asset-store.ts` 入 CAS 再建引用，命中已有 blob 复用，不复制到项目目录、不覆盖原项目与原产物。
   - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制备份库中缺失的 blob，并写数据库快照、应用数据与带哈希清单的 `manifest.json`（记录每个 blob 的 `sha256` / `size`、快照时间与完整性摘要）；所有产物先写同目录临时文件再原子 rename，任一步失败回滚已发布产物、不留半成品快照，中断后重跑只补缺失部分。恢复前校验数据库完整性、清单与备份库 blob，现有且哈希一致的对象跳过、缺失或损坏的回填并校验哈希，失败保留当前库与明确原因；轮转只删旧快照的 DB / 应用数据 / 元数据，未被任何快照引用的 blob 延迟到显式清理释放。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
-  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`。
+  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。资产面同步加固：项目档列表 / 目录树 / 重命名缺 `projectId` 一律拒绝、查询与目录前缀改写按 `projectId` 收窄、子目录路径统一规范化校验；删除资产只删逻辑引用，弹窗文案按 CAS 口径说明，物理清理新增维护脚本 `scripts/db/cas-gc.mjs`（`pnpm db:cas-gc` 默认只读巡检全库引用，`--delete` 才删除无引用孤儿对象，删前重扫引用集，幂等）。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`、`src/server/api/routers/asset-scope.test.ts`、`tests/db-cas-gc.test.ts`。
   - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线或部分实现。
   - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
   - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。

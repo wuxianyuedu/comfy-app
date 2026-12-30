@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useQuery: () => ({ data: undefined, isSuccess: false, isPending: false, isFetching: false }),
   useMutation: () => ({ mutateAsync: vi.fn(() => Promise.resolve({})), isPending: false }),
+  keepPreviousData: (data: unknown) => data,
 }));
 
 import { useAssetLibrary } from "./use-asset-library";

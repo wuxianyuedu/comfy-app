@@ -418,7 +418,7 @@ describe("asset 目录树（folderTree / subdirPrefix / renameFolder / updateSub
     expect(character).toContainEqual({ category: "character", subdir: null, count: 1 });
     /* 项目档的同名目录不出现在公共档 */
     expect(character.filter((e) => e.subdir === "少女")).toHaveLength(1);
-    const proj = await caller().folderTree({ scope: "project" });
+    const proj = await caller().folderTree({ scope: "project", projectId: "proj-1" });
     expect(proj.entries).toContainEqual({ category: "character", subdir: "少女", count: 1 });
     expect(proj.entries).not.toContainEqual({ category: "character", subdir: "御姐", count: 1 });
   });
@@ -465,7 +465,11 @@ describe("asset 目录树（folderTree / subdirPrefix / renameFolder / updateSub
     expect(subdirs).toContain("萝莉/活泼");
     expect(subdirs).not.toContain("少女");
     /* 项目档那条「少女」原样不动 */
-    const proj = await caller().list({ scope: "project", category: "character" });
+    const proj = await caller().list({
+      scope: "project",
+      category: "character",
+      projectId: "proj-1",
+    });
     expect(proj.items[0]?.subdir).toBe("少女");
     /* 树角标跟着新路径走 */
     const tree = await caller().folderTree({ scope: "public" });
