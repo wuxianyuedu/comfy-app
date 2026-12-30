@@ -216,7 +216,7 @@ export function shaMatches(want, got = "", headGot = "") {
   if (w === null) {
     return true;
   }
-  const matchOne = (candidate) => {
+  const matchOne = (/** @type {unknown} */ candidate) => {
     const g = String(candidate ?? "").toLowerCase();
     const n = Math.min(g.length, w.length);
     return g !== "" && g.slice(0, n) === w.slice(0, n);

@@ -1033,7 +1033,6 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致（按 marker sha）`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
   });
-
   it("平台也取不到预合并 sha 时如实念出来（读到的是最新一条 relay，未必属于这一跑）", async () => {
     /* 三跳都取不到：没有显式 sha、`get-pull` 没有 `head.sha`、也没有那条 build。 */
     const noShaCnb = staleOnlyCnbIo();

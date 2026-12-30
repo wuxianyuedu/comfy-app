@@ -82,8 +82,8 @@ export function assetLink(fileName, assetPath) {
  * @param {number} ms
  * @returns {Promise<void>}
  */
-function sleep(ms) {
-  return new Promise((resolve) => {
+async function sleep(ms) {
+  await new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 }
@@ -92,7 +92,7 @@ function sleep(ms) {
  * 瞬时网络故障（fetch 抛异常 / status=-1）才重试；HTTP 4xx/5xx 直接返回。
  *
  * @param {{fetchImpl: FetchTextLike, ctx: {token:string}}} io
- * @param {"GET"|"POST"|"PUT"} method
+ * @param {"GET"|"POST"|"PUT"|"PATCH"} method
  * @param {string} target
  * @param {{json?: unknown, text?: string, contentType?: string}} [body]
  * @param {{retries?: number, sleepMs?: number[], log?: ((line:string)=>void)|undefined, label?: string}} [opt]

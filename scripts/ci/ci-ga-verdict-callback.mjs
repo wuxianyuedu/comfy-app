@@ -407,10 +407,14 @@ export function startBuildRequest({ pr, sha, verdict, title = "" }) {
 }
 
 // oxfmt-ignore
-/** 发回调（网络异常有限重试）；只认应答 JSON 里的 `data.sn`。 */
-export async function sendCallback({
+/**
+ * 发回调（网络异常有限重试）；只认应答 JSON 里的 `data.sn`。
+ * @param {{ctx: {endpoint:string,repo:string,token:string,sha:string,pr:string,verdict:string,title?:string|undefined}, fetchImpl?:FetchLike|undefined, log:(line:string)=>void, retries?:number, sleepMs?:number[], sleep?:(ms:number)=>Promise<void>}} io
+ * @returns {Promise<string | null>}
+ */
+export async function sendCallback(/** @type {any} */ {
   ctx, fetchImpl = fetch, log, retries = 2, sleepMs = [1000, 3000],
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }) {
   const { init, url } = startBuildRequest(ctx);
   const full = `${ctx.endpoint}/${ctx.repo}${url}`;
