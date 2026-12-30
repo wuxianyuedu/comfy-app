@@ -986,3 +986,33 @@ git 注销登记。别手敲 `cmd /c rmdir` 再丢掉退出码 —— 那一形�
   `test.extend` fixture，让 vitest 在用例抛错时也执行收尾。
 - **复杂夹具自带自测**：`tests/harness/*.test.ts(x)` 覆盖 fake 的状态流转、临时仓库清理与 caller 走真实主路由；
   改这些公共入口必须同批更新自测。
+
+### 11.30 测试只替外部边界，业务模块禁止新增 `vi.mock`
+
+测试替身只放在**外部边界**：网络 / 时间 / 随机数 / 文件系统 / 子进程 / ComfyUI HTTP / 临时数据库 /
+日志 / 鉴权等基础设施适配器。业务模块之间不再新增整模块 `vi.mock` / `vi.doMock`：需要替换的行为
+用参数注入、工厂或 adapter 传 fake，真实数据层用内存 SQLite，前端数据态走 MSW + 真实 tRPC 管线
+（边界 fake 见 §11.29 的 `tests/harness`）。
+
+**执行者**：`scripts/gates/check-test-boundary-mocks.cjs`，挂在 pre-commit 的 D0 档
+（`--staged`）。判据是「暂存面按文件计数不增长」：
+
+- 对本次暂存的每份测试（含改名后的新路径），分别统计 HEAD（或改名前的旧路径）与暂存索引里
+  **业务模块 mock 目标计数**；任一目标计数变大，或出现 HEAD 里没有的新目标 ⇒ 退 1 并点名
+  `文件:行` 与目标；
+- 挪行、格式化、删除存量、替换成允许的基础设施目标都不误报；重复 mock 同一业务目标按计数增长判；
+- `--base <ref>` / 无参：平台重档形态（干净快照、没有暂存区；无参时用 `resolveBaseRef` 取基线），
+  按 `<ref>...HEAD` 的 diff 比较基线树与 HEAD 里改动测试的业务模块 mock 计数，口径同 `--staged`；基线取不到退 2；
+- `--report` 只读统计全仓存量（趋势读数，恒退 0）；git 读取失败 / 不在 git 检出退 2（不冒充「没有新增」）。
+
+**允许边界**：`ALLOWED_BOUNDARY_PREFIXES` 明列基础设施适配器（数据库、鉴权、日志、网络/传输、
+文件/OS 边界、ComfyUI HTTP/进程、LLM HTTP、`ToastProvider` 等 UI 提示边界），外部包与 Node 内置模块
+不计入业务目标。加白名单只收基础设施模块，业务模块永远不进表。
+
+**已知边界**：只识别静态字符串字面量形态的 `vi.mock("…")` / `vi.doMock("…")`，变量、拼接等动态目标
+不在这里猜；注释与字符串内容先被掩码，不会被误判。本判据只管 mock 目标面，不阻止用真实依赖或
+参数注入替换 mock。
+
+本轮存量迁移示例：组件测试改用真实时间格式化 / 真实 UI 基础件；`missingModelsForGraph` 与
+`useMarkdownHtml` 把业务依赖改成可注入的加载适配器（默认实现延迟加载原模块），测试注入 fake 而不是
+`vi.mock` 业务模块。新用例若需要外部边界 fake，优先用 `tests/harness` 提供的 ComfyUI / 时钟 / ID fake。
