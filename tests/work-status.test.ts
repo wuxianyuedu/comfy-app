@@ -20,6 +20,7 @@ import {
   parseSlug,
   pullsCell,
 } from "../scripts/work-status/work-status-core.mjs";
+import type { Cell } from "../scripts/work-status/work-status-core.mjs";
 import { main, renderHuman } from "../scripts/work-status/work-status.mjs";
 
 type Exec = { error: null; status: number; stderr: string; stdout: string };
@@ -149,7 +150,7 @@ describe("openIssues：取不到不折成「0 条」，翻不满要说明", () =
 });
 
 describe("claimsCell / highPriorityCell / ciRedCell：按标签与优先级分组，不发明判据", () => {
-  const ISSUES = {
+  const ISSUES: Cell = {
     state: "ok",
     items: [
       { number: 5, priority: "P2", title: "P2 不算高优", labels: ["处理人:me", "提单人:me"] },
@@ -161,22 +162,22 @@ describe("claimsCell / highPriorityCell / ciRedCell：按标签与优先级分�
 
   it("领取中只认 `处理人:`（`参与人:` 是历史集合、不是当前状态）", () => {
     const got = claimsCell({ issues: ISSUES, handle: "me" });
-    expect(got.items.map((r: { number: number }) => r.number)).toEqual([5]);
+    expect(got.items.map((r) => r.number)).toEqual([5]);
     expect(claimsCell({ issues: ISSUES, handle: "" }).state).toBe("unreadable");
   });
 
   it("高优单按优先级再按号倒序", () => {
     const got = highPriorityCell({ issues: ISSUES });
-    expect(got.items.map((r: { number: number }) => r.number)).toEqual([9, 8, 3]);
+    expect(got.items.map((r) => r.number)).toEqual([9, 8, 3]);
   });
 
   it("CI 红单认 `提单人:ci-*` 这两枚机器署名的标签", () => {
     const got = ciRedCell({ issues: ISSUES });
-    expect(got.items.map((r: { number: number }) => r.number)).toEqual([9, 8]);
+    expect(got.items.map((r) => r.number)).toEqual([9, 8]);
   });
 
   it("上游状态是 unreadable 时三格原样透传（不各自折成 ok）", () => {
-    const lost = { state: "unreadable", items: [], reason: "x" };
+    const lost: Cell = { state: "unreadable", items: [], reason: "x" };
     expect(claimsCell({ issues: lost, handle: "me" }).state).toBe("unreadable");
     expect(highPriorityCell({ issues: lost }).state).toBe("unreadable");
     expect(ciRedCell({ issues: lost }).state).toBe("unreadable");
@@ -196,8 +197,8 @@ describe("pullsCell：CI 读数取不到时留 null，不冒充绿", () => {
     });
     const got = pullsCell({ run, slug: SLUG, limit: 20 });
     expect(got.state).toBe("ok");
-    expect(got.items[0].ci).toBe("success");
-    expect(got.items[1].mergeable).toBe("conflict");
+    expect(got.items[0]?.ci).toBe("success");
+    expect(got.items[1]?.mergeable).toBe("conflict");
     expect(calls.some((c) => c.includes("list-pull-commit-statuses"))).toBe(true);
 
     const noStatus = fakeRun({
@@ -205,7 +206,7 @@ describe("pullsCell：CI 读数取不到时留 null，不冒充绿", () => {
         data: [{ number: 42, title: "t", mergeable_state: "mergeable", head: { ref: "f" } }],
       },
     });
-    expect(pullsCell({ run: noStatus.run, slug: SLUG, limit: 20 }).items[0].ci).toBeNull();
+    expect(pullsCell({ run: noStatus.run, slug: SLUG, limit: 20 }).items[0]?.ci).toBeNull();
   });
 
   it("清单没答 ⇒ unreadable", () => {
@@ -240,12 +241,12 @@ describe("branchesCell：落地判定沿用 branchLandingRows 的三态", () => 
     const full = make(100);
     const gotFull = branchesCell({ run: full.run, slug: SLUG, limit: 20, maxPages: 1 });
     expect(gotFull.state).toBe("ok");
-    expect(gotFull.items[0].verdict).toBe("no-pull-in-window");
+    expect(gotFull.items[0]?.verdict).toBe("no-pull-in-window");
 
     const complete = make(0);
     const gotComplete = branchesCell({ run: complete.run, slug: SLUG, limit: 20, maxPages: 1 });
     expect(gotComplete.state).toBe("ok");
-    expect(gotComplete.items[0].verdict).toBe("not-merged");
+    expect(gotComplete.items[0]?.verdict).toBe("not-merged");
   });
 
   it("本地读不到分支清单 ⇒ unreadable（不是「没有分支」）", () => {
