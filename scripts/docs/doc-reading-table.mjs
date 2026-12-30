@@ -17,7 +17,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path from "node:path";
 
 import { DOC_READING_MAP } from "./doc-reading-map.mjs";
 
@@ -190,6 +190,6 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   process.exitCode = main(process.argv.slice(2));
 }
