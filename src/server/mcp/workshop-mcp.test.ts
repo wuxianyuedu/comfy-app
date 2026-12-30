@@ -24,8 +24,14 @@ const orchestrator = vi.hoisted(() => ({
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   getSession: vi.fn(
-    (): { characters: Array<unknown>; id: string; shots: Array<unknown> } | null => ({
+    (): {
+      characters: Array<unknown>;
+      id: string;
+      projectId: string;
+      shots: Array<unknown>;
+    } | null => ({
       id: "sess_1",
+      projectId: "proj_1",
       characters: [],
       shots: [],
     }),
@@ -109,8 +115,27 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
+const repo = vi.hoisted(() => ({
+  projectRepository: { findById: vi.fn(() => ({ id: "proj_1", userId: "user_1" })) },
+  productionRepository: {
+    getForUser: vi.fn(() => null),
+    upsertForUser: vi.fn(() => ({ id: "proj_1" })),
+  },
+  workflowTemplateRepository: {
+    findByIdForUser: vi.fn(() => ({
+      id: "wf_img",
+      name: "图像工作流",
+      taskType: "IMG2IMG",
+      enabled: true,
+      modes: "[]",
+      defaultMode: null,
+      rawJson: null,
+    })),
+  },
+}));
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
+vi.mock("~/lib/core/repository", () => repo);
 vi.mock("~/server/workshop/audio-settings", () => ({
   DEFAULT_BGM_DUCKING: true,
   DEFAULT_BGM_VOLUME: 0.35,
@@ -173,6 +198,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_create_session: { title: "测试片", idea: "一只猫" },
   workshop_list_sessions: {},
   workshop_get_session: SESSION,
+  workshop_set_workflow_defaults: { ...SESSION },
   workshop_delete_session: SESSION,
   workshop_delete_project: { projectId: "proj_1" },
   workshop_set_meta: { ...SESSION, title: "改名" },
@@ -245,6 +271,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_create_session: "createSession",
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
+  workshop_set_workflow_defaults: "getSession",
   workshop_get_activity: "getWorkshopActivity",
   workshop_delete_session: "deleteSession",
   workshop_delete_project: "deleteProject",
@@ -354,7 +381,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(68);
+    expect(names.length).toBe(69);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
