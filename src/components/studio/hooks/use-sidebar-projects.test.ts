@@ -9,7 +9,7 @@ import { cleanup, renderHook, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { emitAppEvent } from "~/lib/app-events";
-import { SIDEBAR_PROJECT_LIMIT, useSidebarProjects } from "./use-sidebar-projects";
+import { SIDEBAR_PROJECT_LIMIT, useSidebarProjectsState } from "./use-sidebar-projects";
 
 const { getProject, listProjectsWithServer } = vi.hoisted(() => ({
   getProject: vi.fn(),
@@ -44,36 +44,58 @@ describe("useSidebarProjects", () => {
       ],
     });
 
-    const { result } = renderHook(() => useSidebarProjects());
+    const { result } = renderHook(() => useSidebarProjectsState());
 
-    await expect.poll(() => result.current.map((p) => p.id)).toEqual(["proj_server", "proj_both"]);
+    await expect
+      .poll(() => result.current.projects.map((p) => p.id))
+      .toEqual(["proj_server", "proj_both"]);
   });
 
-  it("拉取失败（离线）时本地独有的行也不再列出（只列服务端已有的）", async () => {
+  it("拉取失败（离线）时展示本地项目兜底，并返回 serverOk=false 供降级提示", async () => {
     listProjectsWithServer.mockResolvedValue({
       ok: false,
       entries: [{ id: "proj_local", name: "本地那一份", origin: "local" }],
     });
 
-    const { result } = renderHook(() => useSidebarProjects());
+    const { result } = renderHook(() => useSidebarProjectsState());
 
-    await expect.poll(() => result.current).toEqual([]);
+    await expect.poll(() => result.current.projects.map((p) => p.id)).toEqual(["proj_local"]);
+    expect(result.current.serverOk).toBe(false);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.total).toBe(1);
+  });
+
+  it("截断时 total 仍是截断前的总数，重试会重新拉取并进入加载态", async () => {
+    listProjectsWithServer.mockResolvedValueOnce({ ok: true, entries: entriesOf(20) });
+    const { result } = renderHook(() => useSidebarProjectsState());
+    await expect.poll(() => result.current.projects).toHaveLength(SIDEBAR_PROJECT_LIMIT);
+    expect(result.current.total).toBe(20);
+    expect(result.current.loading).toBe(false);
+
+    listProjectsWithServer.mockResolvedValueOnce({ ok: true, entries: entriesOf(3) });
+    act(() => {
+      result.current.retry();
+    });
+    expect(result.current.loading).toBe(true);
+    await expect.poll(() => result.current.projects).toHaveLength(3);
+    expect(result.current.loading).toBe(false);
+    expect(listProjectsWithServer).toHaveBeenCalledTimes(2);
   });
 
   it("列表长度收在 SIDEBAR_PROJECT_LIMIT 以内", async () => {
     listProjectsWithServer.mockResolvedValue({ ok: true, entries: entriesOf(20) });
 
-    const { result } = renderHook(() => useSidebarProjects());
+    const { result } = renderHook(() => useSidebarProjectsState());
 
-    await expect.poll(() => result.current).toHaveLength(SIDEBAR_PROJECT_LIMIT);
+    await expect.poll(() => result.current.projects).toHaveLength(SIDEBAR_PROJECT_LIMIT);
   });
 
   it("save 事件：列表内那一行就地改名，不重拉并集（ISSUE #4600）", async () => {
     listProjectsWithServer.mockResolvedValue({ ok: true, entries: entriesOf(2) });
     getProject.mockReturnValue({ id: "proj_1", name: "新名字" });
 
-    const { result } = renderHook(() => useSidebarProjects());
-    await expect.poll(() => result.current).toHaveLength(2);
+    const { result } = renderHook(() => useSidebarProjectsState());
+    await expect.poll(() => result.current.projects).toHaveLength(2);
     expect(listProjectsWithServer).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -81,37 +103,39 @@ describe("useSidebarProjects", () => {
     });
 
     expect(listProjectsWithServer, "自动保存不触发并集重拉").toHaveBeenCalledTimes(1);
-    await expect.poll(() => result.current.find((p) => p.id === "proj_1")?.name).toBe("新名字");
+    await expect
+      .poll(() => result.current.projects.find((p) => p.id === "proj_1")?.name)
+      .toBe("新名字");
   });
 
   it("save 事件：名字没变就复用旧引用，也不重拉（编辑期每拍零渲染税）", async () => {
     listProjectsWithServer.mockResolvedValue({ ok: true, entries: entriesOf(2) });
     getProject.mockReturnValue({ id: "proj_0", name: "项目 0" });
 
-    const { result } = renderHook(() => useSidebarProjects());
-    await expect.poll(() => result.current).toHaveLength(2);
-    const before = result.current;
+    const { result } = renderHook(() => useSidebarProjectsState());
+    await expect.poll(() => result.current.projects).toHaveLength(2);
+    const before = result.current.projects;
 
     act(() => {
       emitAppEvent("comfyapp:canvas-store-changed", { reason: "save", projectId: "proj_0" });
     });
 
     expect(listProjectsWithServer).toHaveBeenCalledTimes(1);
-    expect(result.current).toBe(before);
+    expect(result.current.projects).toBe(before);
   });
 
   it("结构性变化（delete / hydrate / draft）仍整表重取", async () => {
     listProjectsWithServer.mockResolvedValue({ ok: true, entries: entriesOf(2) });
 
-    const { result } = renderHook(() => useSidebarProjects());
-    await expect.poll(() => result.current).toHaveLength(2);
+    const { result } = renderHook(() => useSidebarProjectsState());
+    await expect.poll(() => result.current.projects).toHaveLength(2);
 
     listProjectsWithServer.mockResolvedValue({ ok: true, entries: entriesOf(1) });
     act(() => {
       emitAppEvent("comfyapp:canvas-store-changed", { reason: "delete", projectId: "proj_1" });
     });
 
-    await expect.poll(() => result.current).toHaveLength(1);
+    await expect.poll(() => result.current.projects).toHaveLength(1);
     expect(listProjectsWithServer).toHaveBeenCalledTimes(2);
     /* 事件触发的那一跳带合并标记（ISSUE #4678）：与作品库共享短 TTL 在飞请求，
      * 同一拍的结构性事件不再两路各发一次 project.list。 */
@@ -130,8 +154,8 @@ describe("useSidebarProjects", () => {
         entries: [{ id: "proj_new", name: "出端之刃", origin: "both" }],
       });
 
-    const { result } = renderHook(() => useSidebarProjects());
-    await expect.poll(() => result.current).toEqual([]);
+    const { result } = renderHook(() => useSidebarProjectsState());
+    await expect.poll(() => result.current.projects).toEqual([]);
 
     act(() => {
       emitAppEvent("comfyapp:canvas-store-changed", { reason: "save", projectId: "proj_new" });
@@ -141,7 +165,7 @@ describe("useSidebarProjects", () => {
     });
 
     /* hydrate 那一跳必须绕开合并窗（fresh），新项目这才被取回来。 */
-    await expect.poll(() => result.current.map((p) => p.id)).toEqual(["proj_new"]);
+    await expect.poll(() => result.current.projects.map((p) => p.id)).toEqual(["proj_new"]);
     expect(listProjectsWithServer).toHaveBeenLastCalledWith({ coalesce: false });
   });
 });

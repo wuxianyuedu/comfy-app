@@ -65,13 +65,13 @@ describe("repository.deleteProject", () => {
 
     expect(await deleteProject("proj_del")).toBe(true);
 
-    expect(tdb.$tables.projects.find((p) => p.id === "proj_del")).toBeUndefined();
-    expect(tdb.$tables.projects.find((p) => p.id === "proj_keep")).toBeDefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "proj_del")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "proj_keep")).toBeDefined();
     expect(await tdb.select().from(schema.production)).toHaveLength(1);
     expect(await tdb.select().from(schema.workshopSession)).toHaveLength(1);
-    expect(tdb.$tables.tasks.find((t) => t.id === "t-del")).toBeUndefined();
-    expect(tdb.$tables.taskImages.find((i) => i.id === "img-del")).toBeUndefined();
-    expect(tdb.$tables.taskLogs.find((l) => l.taskId === "t-del")).toBeUndefined();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "t-del")).toBeUndefined();
+    expect(tdb.$tables.taskImages.find((i) => i["id"] === "img-del")).toBeUndefined();
+    expect(tdb.$tables.taskLogs.find((l) => l["taskId"] === "t-del")).toBeUndefined();
     expect(await tdb.select().from(schema.filmProject)).toEqual([]);
     expect(await tdb.select().from(schema.filmShot)).toEqual([]);
     expect(rmMock).toHaveBeenCalledWith(path.resolve(generatedRoot(), "projects", "proj_del"), {
@@ -91,10 +91,10 @@ describe("repository.deleteProject", () => {
   it("显式 userId 与项目归属不一致时一行不动（归属闸）", async () => {
     seedProject(tdb, { id: "proj_u2", userId: "u2", name: "别人的" });
     expect(await deleteProject("proj_u2", "u1")).toBe(false);
-    expect(tdb.$tables.projects.find((p) => p.id === "proj_u2")).toBeDefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "proj_u2")).toBeDefined();
     expect(rmMock).not.toHaveBeenCalled();
 
     expect(await deleteProject("proj_u2", "u2")).toBe(true);
-    expect(tdb.$tables.projects.find((p) => p.id === "proj_u2")).toBeUndefined();
+    expect(tdb.$tables.projects.find((p) => p["id"] === "proj_u2")).toBeUndefined();
   });
 });

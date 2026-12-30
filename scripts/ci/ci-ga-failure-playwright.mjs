@@ -29,18 +29,18 @@ export function parsePlaywrightFailure(text, lineNo) {
   /* 显式按 `Record<string, string | undefined>` 读命名捕获组：tsconfig 的
    * `noUncheckedIndexedAccess` 下组值可能是 undefined，而正则本体已保证必填组命中。 */
   const groups = /** @type {Record<string, string | undefined>} */ (match.groups);
-  let title = String(groups.rest ?? "").trim();
+  let title = String(groups["rest"] ?? "").trim();
   let previous = "";
   while (title !== previous) {
     previous = title;
     title = title.replace(PLAYWRIGHT_TRAILING, "").trim();
   }
   return {
-    col: String(groups.col ?? ""),
-    file: String(groups.file ?? ""),
+    col: String(groups["col"] ?? ""),
+    file: String(groups["file"] ?? ""),
     lineNo,
     raw,
-    specLine: String(groups.line ?? ""),
+    specLine: String(groups["line"] ?? ""),
     title,
   };
 }

@@ -191,30 +191,30 @@ export function applyShotPatch(existing: Shot, patch: ShotPatchInput): Shot {
   }
   const next: Shot = { ...existing };
   Object.assign(next, clean);
-  const promptPatch = typeof clean.prompt === "string" ? clean.prompt : undefined;
+  const promptPatch = typeof clean["prompt"] === "string" ? clean["prompt"] : undefined;
   if (promptPatch !== undefined) {
     next.prompt = promptPatch;
     if (promptPatch.trim() === "") {
       next.promptOverridden = false;
     } else {
-      next.promptOverridden = clean.promptOverridden !== false;
+      next.promptOverridden = clean["promptOverridden"] !== false;
     }
-  } else if (typeof clean.promptOverridden === "boolean") {
-    next.promptOverridden = clean.promptOverridden && existing.prompt.trim() !== "";
+  } else if (typeof clean["promptOverridden"] === "boolean") {
+    next.promptOverridden = clean["promptOverridden"] && existing.prompt.trim() !== "";
   } else {
     const promptFields: {
       characterIds?: Array<string>;
       description?: string;
       shotType?: string;
     } = {};
-    if (typeof clean.description === "string") {
-      promptFields.description = clean.description;
+    if (typeof clean["description"] === "string") {
+      promptFields.description = clean["description"];
     }
-    if (typeof clean.shotType === "string") {
-      promptFields.shotType = clean.shotType;
+    if (typeof clean["shotType"] === "string") {
+      promptFields.shotType = clean["shotType"];
     }
-    if (Array.isArray(clean.characterIds)) {
-      promptFields.characterIds = clean.characterIds.filter(
+    if (Array.isArray(clean["characterIds"])) {
+      promptFields.characterIds = clean["characterIds"].filter(
         (id): id is string => typeof id === "string",
       );
     }

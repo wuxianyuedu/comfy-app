@@ -192,7 +192,7 @@ function buildDevTimeout(
   if (process.env.NODE_ENV !== "development") {
     return undefined;
   }
-  const raw = paramMap.timeoutMs;
+  const raw = paramMap["timeoutMs"];
   const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
   return {
     currentMs,

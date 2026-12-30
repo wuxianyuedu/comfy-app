@@ -9,6 +9,7 @@ import { useCallback } from "react";
 import type { ReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 
 import type { ChatParameters, ModelTestValues } from "../model-test-config";
+import { parseModelTestSessionKey } from "../model-test-config";
 import type { ModelTestGenerateArgs } from "./use-model-test-generate-parts";
 
 export function useModelTestGenerateGate(args: {
@@ -20,7 +21,6 @@ export function useModelTestGenerateGate(args: {
     referenceImagesOverride?: Array<string>,
     chatParametersOverride?: ChatParameters,
   ) => Promise<void>;
-  selectedModel: string;
 }): {
   generate: (
     sessionKey: string,
@@ -29,7 +29,7 @@ export function useModelTestGenerateGate(args: {
     chatParametersOverride?: ChatParameters,
   ) => Promise<void>;
 } {
-  const { lockFor, patchSession, runGenerate, selectedModel } = args;
+  const { lockFor, patchSession, runGenerate } = args;
   const generate = useCallback(
     async (
       sessionKey: string,
@@ -37,7 +37,7 @@ export function useModelTestGenerateGate(args: {
       referenceImagesOverride?: Array<string>,
       chatParametersOverride?: ChatParameters,
     ) => {
-      if (selectedModel === "") {
+      if (parseModelTestSessionKey(sessionKey) === null) {
         return;
       }
       const lock = lockFor(sessionKey);
@@ -57,7 +57,7 @@ export function useModelTestGenerateGate(args: {
         lock.exit();
       }
     },
-    [lockFor, patchSession, runGenerate, selectedModel],
+    [lockFor, patchSession, runGenerate],
   );
   return { generate };
 }

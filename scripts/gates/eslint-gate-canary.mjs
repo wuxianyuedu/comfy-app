@@ -181,8 +181,8 @@ function normalizeRule(code) {
   if (!m) {
     return code;
   }
-  const plugin = m.groups?.plugin ?? "";
-  const rule = m.groups?.rule ?? "";
+  const plugin = m.groups?.["plugin"] ?? "";
+  const rule = m.groups?.["rule"] ?? "";
   /* oxlint 把「core / eslint 插件」都记成 `eslint(...)`；TS 插件记成 `typescript(...)`。 */
   return plugin === "eslint" ? rule : `${plugin}/${rule}`;
 }

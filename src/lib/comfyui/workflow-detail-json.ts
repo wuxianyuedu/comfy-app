@@ -39,11 +39,7 @@ import {
 } from "~/lib/comfyui/workflow-detail-raw";
 import { hasExecutableWorkflow, hasRawContent } from "~/lib/comfyui/execution-shape";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
-import {
-  enrichWorkflowIO,
-  type WorkflowIOEntry,
-  type WorkflowIORawEntry,
-} from "~/lib/comfyui/workflow-detail-io";
+import { enrichWorkflowIO, type WorkflowIOEntry } from "~/lib/comfyui/workflow-detail-io";
 
 /* 算出**生效**的节点位置。
  *
@@ -316,8 +312,7 @@ export async function buildWorkflowDetailJson(input: {
     rawJson: tpl.rawJson,
     workflowIO: tpl.workflowIO,
   });
-  /* SAFETY: 类型断言已复核 */
-  const workflowIORaw = effectiveIO.io as Record<string, WorkflowIORawEntry>;
+  const workflowIORaw = effectiveIO.io;
 
   const nodeTitleById: Record<string, string> = {};
   for (const n of nodes) {

@@ -8,19 +8,19 @@ import type { WorkshopMediaExecutor } from "./media-executor";
 import { runVideoBatch } from "./workshop-media-batch-run";
 import { promptDialectArg, sizeArgs, sizeSpecOf } from "./workshop-media-tool-args";
 
-type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
+export type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
 
 function submittedVideoReply(value: unknown): unknown {
   const record = asRecord(value);
   if (
     record === null ||
-    record.status !== "submitted" ||
-    typeof record.taskId !== "string" ||
-    record.taskId === ""
+    record["status"] !== "submitted" ||
+    typeof record["taskId"] !== "string" ||
+    record["taskId"] === ""
   ) {
     return value;
   }
-  const note = typeof record.note === "string" ? record.note : "";
+  const note = typeof record["note"] === "string" ? record["note"] : "";
   return {
     ...record,
     pollWith: "workshop_poll_video",
@@ -165,8 +165,8 @@ export function registerSubmitVideoTool(
         force: args.force,
       });
       const submittedRecord = asRecord(submitted);
-      if (submittedRecord?.status === "failed") {
-        const error = submittedRecord.error;
+      if (submittedRecord?.["status"] === "failed") {
+        const error = submittedRecord["error"];
         throw new Error(typeof error === "string" && error !== "" ? error : "视频提交失败");
       }
       return json(submittedVideoReply(submitted));

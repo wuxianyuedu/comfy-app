@@ -119,14 +119,14 @@ function canonicalize(token) {
   /* 三个捕获组都给了默认值：`TOKEN` 里它们都是必选的，但在 `noUncheckedIndexedAccess`
    * 下解构出来仍是 `string | undefined`，而这一串值要进 `PX_VALUE.exec(…)`、`Number(…)`
    * 与拼 `to` 的那个模板串 —— 留 undefined 进去就是往候选里写一串 "undefined"。 */
-  const base = match.groups?.base ?? "";
-  const value = match.groups?.value ?? "";
-  const bang = match.groups?.bang ?? "";
+  const base = match.groups?.["base"] ?? "";
+  const value = match.groups?.["value"] ?? "";
+  const bang = match.groups?.["bang"] ?? "";
   const px = PX_VALUE.exec(value);
   if (!px) {
     return null;
   }
-  const k = Number(px.groups?.value) / BASE_SPACING_PX;
+  const k = Number(px.groups?.["value"]) / BASE_SPACING_PX;
   if (!Number.isFinite(k) || k <= 0) {
     return null;
   }
@@ -187,11 +187,11 @@ function rewriteStringContent(content, changes) {
     }
     const w = W_TOKEN.exec(piece);
     if (w) {
-      wSlots.set(w.groups?.value ?? "", i);
+      wSlots.set(w.groups?.["value"] ?? "", i);
     }
     const h = H_TOKEN.exec(piece);
     if (h) {
-      hSlots.set(h.groups?.value ?? "", i);
+      hSlots.set(h.groups?.["value"] ?? "", i);
     }
   }
   let merged = false;

@@ -317,7 +317,7 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     expect(res.taskId).toBeUndefined();
     expect(createFilmMock).not.toHaveBeenCalled();
     expect(startFilmMock).not.toHaveBeenCalled();
-    expect(firstShotOf("sess1").clipUrl).toBeUndefined();
+    expect(firstShotOf("sess1")["clipUrl"]).toBeUndefined();
   });
 
   it("配置的视频工作流不存在或已停用 ⇒ 直接回 failed，不建片", async () => {
@@ -369,7 +369,7 @@ describe("submitShotVideo / getShotVideoStatus（成片管线）", () => {
     const res = await submitShotVideo({ sessionId: "sess1", shotId: "s1" });
     expect(res.status).toBe("failed");
     expect(res.error).toContain("成片管线未启动");
-    expect(firstShotOf("sess1").clipUrl).toBeUndefined();
+    expect(firstShotOf("sess1")["clipUrl"]).toBeUndefined();
   });
 
   it("成片状态 running → pending；成功读 filmShot.videoPath 并回写 clipUrl（不再回查外部通道）", async () => {

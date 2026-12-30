@@ -49,7 +49,7 @@ async function call(req) {
         accept: "application/json",
         ...(req.body ? { "content-type": "application/json" } : {}),
       },
-      body: req.body ? JSON.stringify(req.body) : undefined,
+      ...(req.body ? { body: JSON.stringify(req.body) } : {}),
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
     const text = await res.text();
@@ -111,12 +111,12 @@ export async function main(io = {}) {
   const env = io.env ?? process.env;
   const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
 
-  const token = String(env.CNB_TOKEN ?? "");
-  const endpoint = String(env.CNB_API_ENDPOINT ?? "").replace(/\/+$/, "");
-  const repo = String(env.CNB_REPO_SLUG ?? "");
+  const token = String(env["CNB_TOKEN"] ?? "");
+  const endpoint = String(env["CNB_API_ENDPOINT"] ?? "").replace(/\/+$/, "");
+  const repo = String(env["CNB_REPO_SLUG"] ?? "");
   // 预合并 sha 在 PR 事件注入；回调侧那一跑读的是自己 env 里那枚同名变量。
-  const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA ?? env.GA_CALLBACK_SHA ?? "");
-  const isCallback = !env.CNB_PULL_REQUEST_MERGE_SHA && Boolean(env.GA_CALLBACK_SHA);
+  const sha = String(env["CNB_PULL_REQUEST_MERGE_SHA"] ?? env["GA_CALLBACK_SHA"] ?? "");
+  const isCallback = !env["CNB_PULL_REQUEST_MERGE_SHA"] && Boolean(env["GA_CALLBACK_SHA"]);
 
   const missing = [
     !token && "CNB_TOKEN",

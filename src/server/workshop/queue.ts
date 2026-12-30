@@ -11,7 +11,7 @@ export type QueueTaskStatus = "pending" | "running";
 
 export type QueueTaskItem = {
   actor: string;
-  etaSeconds?: number;
+  etaSeconds?: number | undefined;
   kind: QueueTaskKind;
   progress: number;
   queuePosition: number;

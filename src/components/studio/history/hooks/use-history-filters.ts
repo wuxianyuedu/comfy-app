@@ -70,7 +70,7 @@ export function useHistoryFilters(args: {
     trpc.project.list.queryOptions(undefined, { staleTime: 5 * 60 * 1000 }),
   );
   const projects = useMemo(
-    () => (projectsQ.data ?? []).map((project) => ({ id: project.id, name: project.name })),
+    () => (projectsQ.data?.items ?? []).map((project) => ({ id: project.id, name: project.name })),
     [projectsQ.data],
   );
 

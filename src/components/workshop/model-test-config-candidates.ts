@@ -12,7 +12,6 @@ import {
   type ModeContractCustomInput,
 } from "~/lib/workshop/model-mode-contract";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
-import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { workshopInputLabel } from "~/lib/workshop/remote-model-adapter";
 import type { ModelCapability } from "~/lib/llm/provider-types";
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
@@ -68,7 +67,6 @@ export function contractTestRows(
     customInputs?: Array<ModeContractCustomInput> | undefined;
     inputs: ReadonlyArray<string>;
     required?: ReadonlyArray<string> | undefined;
-    sizeSource?: SizeSource | undefined;
   } | null,
   kind: ModelTestKind,
   /** 候选走的通道（#4080 评论 4）：决定「未承接」按哪个集合判。 */
@@ -81,8 +79,6 @@ export function contractTestRows(
   return expandContractInputs(contract).map((entry) => {
     const label = modeContractInputIdLabel(entry.id, contract.customInputs);
     if (entry.id === "size") {
-      /* 尺寸来源已声明时 `types` 为空（派生口，远端通道没有可映射的输入类型）：
-       *  它照常渲染成只读的来源像素展示，不算「通道未承接」。 */
       return {
         control: "size",
         disabled: entry.types.length > 0 && !entry.types.some((t) => relay.has(t)),

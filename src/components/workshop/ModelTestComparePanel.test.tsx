@@ -91,4 +91,66 @@ describe("ModelTestComparePanel（#5716）", () => {
     fireEvent.click(screen.getByRole("button", { name: "取消 模型甲" }));
     expect(onCancel).toHaveBeenCalledWith("chat::::model-a");
   });
+
+  it("用途或模式切换后清空已选与已启动状态，旧选择不会带进新上下文", () => {
+    const onRun = vi.fn();
+    const { rerender } = render(
+      <ModelTestComparePanel
+        candidates={CANDIDATES}
+        kind="chat"
+        mode=""
+        onCancel={vi.fn()}
+        onRun={onRun}
+        runs={[]}
+        sessions={{}}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "多模型对比（2–4 个）" }));
+    fireEvent.click(screen.getByRole("radio", { name: "模型甲" }));
+    fireEvent.click(screen.getByRole("radio", { name: "模型乙" }));
+    fireEvent.click(screen.getByRole("button", { name: "并行（会计费）2 个模型" }));
+    expect(onRun).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ModelTestComparePanel
+        candidates={[
+          { label: "模型甲", value: "wf::a" },
+          { label: "模型乙", value: "wf::b" },
+        ]}
+        kind="image"
+        mode="T2I"
+        onCancel={vi.fn()}
+        onRun={onRun}
+        runs={[]}
+        sessions={{}}
+      />,
+    );
+    const runButton = screen.getByRole("button", { name: "并行（会计费）0 个模型" });
+    expect(runButton).toHaveProperty("disabled", true);
+    expect(screen.getByRole("radio", { name: "模型甲" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+
+    rerender(
+      <ModelTestComparePanel
+        candidates={[
+          { label: "模型甲", value: "model-a" },
+          { label: "模型乙", value: "model-b" },
+        ]}
+        kind="image"
+        mode="T2I"
+        onCancel={vi.fn()}
+        onRun={onRun}
+        runs={[]}
+        sessions={{}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "并行（会计费）0 个模型" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.getByRole("radio", { name: "模型甲" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+  });
 });

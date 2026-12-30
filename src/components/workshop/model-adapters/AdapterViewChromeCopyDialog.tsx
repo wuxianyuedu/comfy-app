@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { Label } from "~/components/ui/label";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
+import { getWorkflowType } from "~/lib/workflow/workflow-types";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import type { useTRPCClient } from "~/trpc/react";
 import { modeLabel } from "./AdapterMappingRows";
@@ -52,7 +53,7 @@ const CopyTargetModelsSection = ({
   selectedModel,
   setCopyTargetModels,
 }: {
-  candidates: Array<{ name: string }>;
+  candidates: Array<{ kind: string; name: string }>;
   copyTargetModels: Array<string>;
   selectedModel: string;
   setCopyTargetModels: React.Dispatch<React.SetStateAction<Array<string>>>;
@@ -85,18 +86,46 @@ const CopyTargetModelsSection = ({
 );
 
 const copyAdaptersToTargets = async ({
+  candidates,
   copyTargetModels,
   copyTargetModes,
   current,
+  invalidateAdapters,
+  selectedModel,
   setDraft,
   trpcClient,
 }: {
+  candidates: Array<{ kind: string; name: string }>;
   copyTargetModels: Array<string>;
   copyTargetModes: Array<string>;
   current: RemoteModeAdapter;
+  invalidateAdapters: (models: Array<string>) => Promise<void>;
+  selectedModel: string;
   setDraft: React.Dispatch<React.SetStateAction<Array<RemoteModeAdapter>>>;
   trpcClient: ReturnType<typeof useTRPCClient>;
 }): Promise<Array<string>> => {
+  const sourceKind = candidates.find((c) => c.name === selectedModel)?.kind ?? null;
+  const incompatibleModes =
+    sourceKind === null
+      ? []
+      : copyTargetModes.filter((mode) => getWorkflowType(mode)?.category !== sourceKind);
+  const incompatibleModels = copyTargetModels.filter((name) => {
+    if (sourceKind === null) {
+      return false;
+    }
+    const candidate = candidates.find((c) => c.name === name);
+    return candidate !== undefined && candidate.kind !== sourceKind;
+  });
+  if (incompatibleModes.length > 0 || incompatibleModels.length > 0) {
+    const parts: Array<string> = [];
+    if (incompatibleModes.length > 0) {
+      parts.push(`模式类别不匹配：${incompatibleModes.join("、")}`);
+    }
+    if (incompatibleModels.length > 0) {
+      parts.push(`模型类别不匹配：${incompatibleModels.join("、")}`);
+    }
+    return [parts.join("；")];
+  }
   if (copyTargetModes.length > 0) {
     setDraft((prev) => {
       const src = prev.find((a) => a.mode === current.mode);
@@ -132,39 +161,34 @@ const copyAdaptersToTargets = async ({
       return modelName;
     }),
   );
-  return results.flatMap((r, i) =>
-    r.status === "rejected"
-      ? [`${copyTargetModels[i]}: ${r.reason instanceof Error ? r.reason.message : "失败"}`]
-      : [],
-  );
+  const succeededModels: Array<string> = [];
+  const failures: Array<string> = [];
+  results.forEach((r, i) => {
+    if (r.status === "rejected") {
+      const reason: unknown = r.reason;
+      failures.push(`${copyTargetModels[i]}: ${reason instanceof Error ? reason.message : "失败"}`);
+      return;
+    }
+    succeededModels.push(r.value);
+  });
+  if (succeededModels.length > 0) {
+    await invalidateAdapters(succeededModels);
+  }
+  return failures;
 };
 
-export const CopyAdapterDialog = ({
-  availableModes,
-  candidates,
-  copyBusy,
-  copyOpen,
-  copyReport,
-  copyTargetModes,
-  copyTargetModels,
-  current,
-  selectedModel,
-  setCopyBusy,
-  setCopyOpen,
-  setCopyReport,
-  setCopyTargetModes,
-  setCopyTargetModels,
-  setDraft,
-  trpcClient,
-}: {
+type CopyAdapterDialogProps = {
   availableModes: Array<{ code: string; label: string }>;
-  candidates: Array<{ name: string }>;
+  cachedDirtyModels: (models: Array<string>) => Array<string>;
+  candidates: Array<{ kind: string; name: string }>;
   copyBusy: boolean;
   copyOpen: boolean;
   copyReport: string | null;
   copyTargetModels: Array<string>;
   copyTargetModes: Array<string>;
   current: RemoteModeAdapter | null;
+  dirty: boolean;
+  invalidateAdapters: (models: Array<string>) => Promise<void>;
   selectedModel: string;
   setCopyBusy: (v: boolean) => void;
   setCopyOpen: (v: boolean) => void;
@@ -173,13 +197,23 @@ export const CopyAdapterDialog = ({
   setCopyTargetModes: React.Dispatch<React.SetStateAction<Array<string>>>;
   setDraft: React.Dispatch<React.SetStateAction<Array<RemoteModeAdapter>>>;
   trpcClient: ReturnType<typeof useTRPCClient>;
-}) => {
+};
+
+export const CopyAdapterDialog = (props: CopyAdapterDialogProps) => {
   const resetDialog = () => {
-    setCopyOpen(false);
-    setCopyReport(null);
-    setCopyTargetModes([]);
-    setCopyTargetModels([]);
+    props.setCopyOpen(false);
+    props.setCopyReport(null);
+    props.setCopyTargetModes([]);
+    props.setCopyTargetModels([]);
   };
+  const dirtyTargets = props.copyOpen ? props.cachedDirtyModels(props.copyTargetModels) : [];
+  const sourceKind = props.candidates.find((c) => c.name === props.selectedModel)?.kind ?? null;
+  const compatibleModes = props.availableModes.filter(
+    (m) => sourceKind === null || getWorkflowType(m.code)?.category === sourceKind,
+  );
+  const compatibleCandidates = props.candidates.filter(
+    (c) => c.name !== props.selectedModel && (sourceKind === null || c.kind === sourceKind),
+  );
   return (
     /* 相关记录：复制当前模式到其他模式/模型 */
     <Dialog
@@ -188,65 +222,83 @@ export const CopyAdapterDialog = ({
           resetDialog();
         }
       }}
-      open={copyOpen && Boolean(current)}
+      open={props.copyOpen && Boolean(props.current)}
     >
       <DialogContent className="max-w-lg" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>复制适配器</DialogTitle>
         </DialogHeader>
-        {current && (
+        {props.current && (
           <>
             <p className="text-ink-soft -mt-2 text-xs">
-              复制「{modeLabel(current.mode)}」的映射到所选目标。覆盖目标会在确认后生效。
+              复制「{modeLabel(props.current.mode)}
+              」的映射到所选目标。同模型其他模式：仅修改当前草稿，点「保存适配器」后生效。其他模型：立即写入目标模型存档，覆盖同名模式。
             </p>
+            {props.dirty && (
+              <p className="text-warning-strong text-xs">
+                当前草稿含未保存改动：跨模型复制会把这些改动一并写入目标模型。
+              </p>
+            )}
+            {dirtyTargets.length > 0 && (
+              <p className="text-warning-strong text-xs">
+                以下目标模型在本页有未保存草稿，复制会覆盖它们：{dirtyTargets.join("、")}。
+              </p>
+            )}
             <CopyTargetModesSection
-              availableModes={availableModes}
-              copyTargetModes={copyTargetModes}
-              currentMode={current.mode}
-              setCopyTargetModes={setCopyTargetModes}
+              availableModes={compatibleModes}
+              copyTargetModes={props.copyTargetModes}
+              currentMode={props.current.mode}
+              setCopyTargetModes={props.setCopyTargetModes}
             />
             <CopyTargetModelsSection
-              candidates={candidates}
-              copyTargetModels={copyTargetModels}
-              selectedModel={selectedModel}
-              setCopyTargetModels={setCopyTargetModels}
+              candidates={compatibleCandidates}
+              copyTargetModels={props.copyTargetModels}
+              selectedModel={props.selectedModel}
+              setCopyTargetModels={props.setCopyTargetModels}
             />
-            {copyReport && <p className="text-ink-soft text-xs">{copyReport}</p>}
+            {props.copyReport && <p className="text-ink-soft text-xs">{props.copyReport}</p>}
             <div className="flex justify-end gap-2">
               <Button onClick={resetDialog} variant="outline">
                 取消
               </Button>
               <Button
                 disabled={
-                  copyBusy || (copyTargetModes.length === 0 && copyTargetModels.length === 0)
+                  props.copyBusy ||
+                  (props.copyTargetModes.length === 0 && props.copyTargetModels.length === 0)
                 }
                 onClick={() => {
                   void (async () => {
-                    setCopyBusy(true);
-                    setCopyReport(null);
+                    if (!props.current) {
+                      return;
+                    }
+                    props.setCopyBusy(true);
+                    props.setCopyReport(null);
                     try {
                       const failures = await copyAdaptersToTargets({
-                        copyTargetModes,
-                        copyTargetModels,
-                        current,
-                        setDraft,
-                        trpcClient,
+                        candidates: props.candidates,
+                        copyTargetModes: props.copyTargetModes,
+                        copyTargetModels: props.copyTargetModels,
+                        current: props.current,
+                        invalidateAdapters: props.invalidateAdapters,
+                        selectedModel: props.selectedModel,
+                        setDraft: props.setDraft,
+                        trpcClient: props.trpcClient,
                       });
                       if (failures.length > 0) {
-                        setCopyReport(`部分失败：${failures.join("；")}`);
+                        props.setCopyReport(`部分失败：${failures.join("；")}`);
                       } else {
-                        setCopyOpen(false);
-                        setCopyTargetModes([]);
-                        setCopyTargetModels([]);
+                        props.setCopyOpen(false);
+                        props.setCopyTargetModes([]);
+                        props.setCopyTargetModels([]);
                       }
                     } finally {
-                      setCopyBusy(false);
+                      props.setCopyBusy(false);
                     }
                   })();
                 }}
                 variant="primary"
               >
-                {copyBusy ? "复制中…" : "确认复制"}
+                {props.copyBusy ? "复制中…" : "确认复制"}
               </Button>
             </div>
           </>

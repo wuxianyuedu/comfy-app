@@ -16,7 +16,7 @@ describe("readFreshnessState：判据原值里三件不同的事必须分开读"
 
   const json = (o: unknown): FakeResult => ({
     /* code 按字段读（B5 清账）：缺席 / 空值都当 0。 */
-    status: Number(isRecord(o) && o.code !== undefined && o.code !== null ? o.code : 0),
+    status: Number(isRecord(o) && o["code"] !== undefined && o["code"] !== null ? o["code"] : 0),
     stdout: JSON.stringify(o),
     stderr: "",
     error: null,
@@ -135,7 +135,7 @@ describe("readFreshnessState：判据原值里三件不同的事必须分开读"
 describe("freshnessDriftAdvice：drift 按判据原值分形态给下一动作（那次改动）", () => {
   const json = (o: unknown): FakeResult => ({
     /* code 按字段读（B5 清账）：缺席 / 空值都当 0。 */
-    status: Number(isRecord(o) && o.code !== undefined && o.code !== null ? o.code : 0),
+    status: Number(isRecord(o) && o["code"] !== undefined && o["code"] !== null ? o["code"] : 0),
     stdout: JSON.stringify(o),
     stderr: "",
     error: null,

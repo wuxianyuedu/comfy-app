@@ -14,6 +14,7 @@ import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import {
   MODEL_TEST_NO_MODEL_TEXT,
   MODEL_TEST_NOT_ENCAPSULATED_TEXT,
+  MODEL_TEST_WORKFLOW_UNAVAILABLE_TEXT,
   modelTestModeForWorkflow,
   modelTestPrecheckForWorkflow,
   modelTestTargetForWorkflow,
@@ -37,7 +38,8 @@ function workflowOption(
 }
 
 function workflowCandidate(workflow: WorkshopWorkflowOption): TestCandidate {
-  return { baseUrl: null, kind: "image", local: true, name: workflow.name, workflow };
+  const kind = workflow.category === "video" ? "video" : "image";
+  return { baseUrl: null, kind, local: true, name: workflow.name, workflow };
 }
 
 describe("modelTestModeForWorkflow", () => {
@@ -164,7 +166,7 @@ describe("modelTestTargetForWorkflow：跳不过去要说明原因", () => {
     expect(target.reasonText).toBe(MODEL_TEST_NOT_ENCAPSULATED_TEXT);
   });
 
-  it("候选里对不上（已停用 / 没进清单）：说明是哪一代候选缺失，不静默落空态", () => {
+  it("工作流已在本地清单但候选对不上（已停用 / 没声明模式）：报没有候选，不误报没挂模型", () => {
     const workflow = workflowOption();
     const target = modelTestTargetForWorkflow({
       candidates: [],
@@ -175,7 +177,51 @@ describe("modelTestTargetForWorkflow：跳不过去要说明原因", () => {
     if (target.ok) {
       throw new Error("不该可落位");
     }
-    expect(target.reason).toBe("no-model");
+    expect(target.reason).toBe("no-candidate");
+    expect(target.reasonText).toContain("T2I");
+  });
+
+  it("工作流找不到（停用 / 删除 / 清单未刷新）：报 workflow-unavailable，不回落成没挂模型", () => {
+    const target = modelTestTargetForWorkflow({
+      candidates: [],
+      mode: "T2I",
+      workflow: {
+        encapsulationReady: false,
+        found: false,
+        id: "wf-gone",
+        modelTags: [],
+        modes: [],
+        taskType: "",
+      },
+    });
+    expect(target.ok).toBe(false);
+    if (target.ok) {
+      throw new Error("不该可落位");
+    }
+    expect(target.reason).toBe("workflow-unavailable");
+    expect(target.reasonText).toBe(MODEL_TEST_WORKFLOW_UNAVAILABLE_TEXT);
+  });
+
+  it("跨用途工作流（视频）在全量候选里命中时按视频用途落位", () => {
+    const videoWorkflow = workflowOption({
+      category: "video",
+      id: "wf-video",
+      modes: ["T2V"],
+      name: "video_h3_t2v",
+      taskType: "T2V",
+    });
+    const target = modelTestTargetForWorkflow({
+      candidates: [workflowCandidate(workflowOption()), workflowCandidate(videoWorkflow)],
+      mode: "T2V",
+      workflow: videoWorkflow,
+    });
+    expect(target.ok).toBe(true);
+    if (!target.ok) {
+      throw new Error("应当可落位");
+    }
+    expect(target.kind).toBe("video");
+    expect(target.mode).toBe("T2V");
+    expect(target.candidate.workflow?.id).toBe("wf-video");
   });
 
   it("候选在、但没声明目标模式：报「没有该模式候选」，不是「没模型」", () => {

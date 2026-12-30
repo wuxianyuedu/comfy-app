@@ -52,7 +52,10 @@ function stubModeContracts(): ReturnType<typeof useModeContracts> {
 /** 造一份控制器：两个图像模型 + 一个视频模型；默认选中第一个图像模型。 */
 function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdaptersController {
   return {
+    adaptersError: null,
+    adaptersLoading: false,
     addMode: vi.fn(),
+    cachedDirtyModels: vi.fn(() => []),
     cancelPending: vi.fn(),
     candidates: [
       { baseUrl: "https://a/v1", kind: "image", name: "agnes-image" },
@@ -63,6 +66,7 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     discardPending: vi.fn(),
     draft: [],
     error: null,
+    invalidateAdapters: vi.fn(() => Promise.resolve()),
     loading: false,
     message: null,
     modeContracts: stubModeContracts(),
@@ -321,7 +325,7 @@ describe("#5770 dirty 状态", () => {
     });
     const { rerender } = render(<ModelAdaptersView />);
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "还原默认" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "放弃未保存改动" })).toBeDisabled();
 
     current = baseController({
       dirty: true,
@@ -330,7 +334,7 @@ describe("#5770 dirty 状态", () => {
     rerender(<ModelAdaptersView />);
     expect(screen.getByText("有未保存改动")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "还原默认" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "放弃未保存改动" })).toBeEnabled();
   });
 
   it("没有远端模型时用中性表面并给可点的设置入口（#5941）", () => {
@@ -369,6 +373,16 @@ describe("#5762 输入映射校验", () => {
     render(<ModelAdaptersView />);
     expect(screen.getAllByText(/该统一输入已映射/).length).toBeGreaterThan(0);
   });
+
+  it("输入映射删空时显示至少保留一条的错误并禁用保存", () => {
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText(/每个模式至少保留一条输入映射/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
 });
 
 describe("#5761 切模型未保存确认", () => {
@@ -400,6 +414,23 @@ describe("#5769 保存状态 live region", () => {
     rerender(<ModelAdaptersView />);
     expect(screen.getByRole("alert")).toHaveTextContent("失败：网络错误");
     expect(screen.getByRole("button", { name: "重试保存" })).toBeInTheDocument();
+  });
+
+  it("保存为官方预制失败后的重试按钮只调用 saveOfficial", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn(() => Promise.resolve(true));
+    const saveOfficial = vi.fn(() => Promise.resolve());
+    current = baseController({
+      dirty: true,
+      message: { kind: "err", retry: "saveOfficial", text: "官方写入失败" },
+      save,
+      saveOfficial,
+    });
+    render(<ModelAdaptersView />);
+    const button = screen.getByRole("button", { name: "重试写入官方预制" });
+    await user.click(button);
+    expect(saveOfficial).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
   });
 });
 
@@ -439,5 +470,39 @@ describe("#5763 契约覆盖与必填校验", () => {
     expect(screen.getByRole("alert").textContent).toContain("远端模型配置读取失败");
     expect(screen.queryByText(/还没有远端模型/)).toBeNull();
     expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
+  });
+
+  it("适配存档读取失败时右栏显示错误与重试，不渲染空表单且保存不可用", () => {
+    current = baseController({
+      adaptersError: "适配存档读取失败：网络错误",
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText("适配存档读取失败")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /文生图/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
+});
+
+describe("复制到其他模型：使用当前草稿提示与目标缓存失效", () => {
+  it("跨模型复制后调用失效回调，并提示未保存改动与目标草稿覆盖风险", async () => {
+    const user = userEvent.setup();
+    const invalidateAdapters = vi.fn(() => Promise.resolve());
+    current = baseController({
+      cachedDirtyModels: vi.fn(() => ["nova-image"]),
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+      invalidateAdapters,
+    });
+    render(<ModelAdaptersView />);
+    await user.click(screen.getByRole("button", { name: "复制到…" }));
+    expect(screen.getByText(/跨模型复制会把这些改动一并写入目标模型/)).toBeInTheDocument();
+    expect(screen.getByText(/以下目标模型.*nova-image/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("nova-image"));
+    await user.click(screen.getByRole("button", { name: "确认复制" }));
+    await expect.poll(() => invalidateAdapters.mock.calls.length).toBe(1);
+    expect(invalidateAdapters).toHaveBeenCalledWith(["nova-image"]);
   });
 });

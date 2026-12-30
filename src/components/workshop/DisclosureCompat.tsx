@@ -9,6 +9,6 @@ import { Disclosure as BaseDisclosure } from "~/components/ui/disclosure";
 type Props = ComponentProps<typeof BaseDisclosure>;
 
 export const Disclosure = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseDisclosure {...cleaned} />;
 };

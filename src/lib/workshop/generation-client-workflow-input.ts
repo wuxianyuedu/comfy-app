@@ -197,8 +197,8 @@ export async function buildLibraryWorkflowInput(
   const io = detail.workflowIO;
   const modes = availableModesOf(detail);
   const mode = resolveModeForRequest(detail, modes, requestedMode);
-  /* 契约读两份读数：口清单（调用方给了就用它的）与尺寸来源（模式级默认）。
-   * 契约读不到时都回落 —— 不因注册表不可用阻断生成。 */
+  /* 契约只用来取口清单（调用方给了就用它的）；尺寸来源由工作流自己的 paramMap 指定。
+   * 契约读不到时回落 —— 不因注册表不可用阻断生成。 */
   const effectiveContract = await loadEffectiveContract(mode);
   const effectiveContractIds = contractIds ?? effectiveContract?.inputs;
   const mountPorts = mountImagePortsForNodes({
@@ -211,9 +211,6 @@ export async function buildLibraryWorkflowInput(
     mode,
     values,
     contractIds: effectiveContractIds,
-    ...(effectiveContract?.sizeSource === undefined
-      ? {}
-      : { contractSizeSource: effectiveContract.sizeSource }),
     table: getSizePresetTable(),
     mountReferenceCapacity: mountReferenceCapacityOf(mountPorts),
   });

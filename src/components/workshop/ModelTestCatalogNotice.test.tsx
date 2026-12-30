@@ -10,6 +10,7 @@ const CONFIG_ERROR = "模型配置读取失败：网络连接失败，请检查�
 const WORKFLOW_ERROR = "本地工作流清单未加载：请求超时";
 
 const errors: ModelTestCatalogErrors = {
+  adapters: null,
   config: CONFIG_ERROR,
   contracts: null,
   workflows: WORKFLOW_ERROR,
@@ -33,7 +34,7 @@ describe("ModelTestCatalogNotice（#5709）", () => {
   it("三份都成功时不渲染任何东西", () => {
     const { container } = render(
       <ModelTestCatalogNotice
-        errors={{ config: null, contracts: null, workflows: null }}
+        errors={{ adapters: null, config: null, contracts: null, workflows: null }}
         onRetry={vi.fn()}
       />,
     );

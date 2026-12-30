@@ -104,10 +104,10 @@ async function probeWithFormat(
     }
     const parsed: unknown = await res.json();
     // OpenAI 兼容 /models → { data: [{ id }] }
-    const rawList = isRecord(parsed) ? parsed.data : undefined;
+    const rawList = isRecord(parsed) ? parsed["data"] : undefined;
     const models = Array.isArray(rawList)
       ? rawList
-          .map((m) => (isRecord(m) && typeof m.id === "string" ? m.id.trim() : ""))
+          .map((m) => (isRecord(m) && typeof m["id"] === "string" ? m["id"].trim() : ""))
           .filter((n) => n !== "")
       : [];
     let detail = `连接成功，服务端共 ${models.length} 个模型`;
@@ -166,6 +166,77 @@ async function candidateFormats(input: {
   return out;
 }
 
+function trimStringField(record: Record<string, unknown>, key: string): string {
+  const raw = record[key];
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function resolveProbeBaseUrl(
+  record: Record<string, unknown>,
+  provider: LlmProvider | null,
+  cfg: Awaited<ReturnType<typeof getLLMConfig>>,
+): string {
+  const input = trimStringField(record, "baseUrl");
+  if (input !== "") {
+    return input;
+  }
+  if (provider !== null && provider.baseUrl.trim() !== "") {
+    return provider.baseUrl.trim();
+  }
+  return cfg.baseUrl;
+}
+
+function resolveProbeApiKey(
+  record: Record<string, unknown>,
+  provider: LlmProvider | null,
+  cfg: Awaited<ReturnType<typeof getLLMConfig>>,
+): string {
+  const input = trimStringField(record, "apiKey");
+  if (input !== "") {
+    return input;
+  }
+  return provider?.apiKey ?? cfg.apiKey ?? "";
+}
+
+type ProbeCollection =
+  | { kind: "failure"; outcome: ProbeOutcome | null }
+  | { detail: string; kind: "network" }
+  | { kind: "success"; outcome: Extract<ProbeOutcome, { kind: "ok" }> };
+
+async function probeAllFormats(
+  formats: Array<LlmApiFormat>,
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+): Promise<ProbeCollection> {
+  let firstFailure: ProbeOutcome | null = null;
+  for (const format of formats) {
+    const outcome = await probeWithFormat(baseUrl, format, apiKey, model);
+    if (outcome.kind === "ok") {
+      return { kind: "success", outcome };
+    }
+    if (outcome.kind === "network") {
+      return { kind: "network", detail: outcome.detail };
+    }
+    firstFailure ??= outcome;
+  }
+  return { kind: "failure", outcome: firstFailure };
+}
+
+async function syncProviderCatalog(providerId: string, models: Array<string>): Promise<void> {
+  if (providerId === "" || models.length === 0) {
+    return;
+  }
+  try {
+    await remoteModelRepository.syncProviderCatalog(providerId, models);
+  } catch (error) {
+    logger.error(
+      { detail: apiErrorDetail(error, "同步失败") },
+      "[llm/test] 服务端模型目录同步失败",
+    );
+  }
+}
+
 /**
  * POST /api/llm/test —— 测试上游接口连通性（设置页供应商用）。body 的
  * baseUrl/apiKey/apiFormat 省略或空白时回落到已保存配置：给了 `providerId` 就用该
@@ -197,27 +268,15 @@ export async function POST(req: NextRequest) {
   const rec = isRecord(body) ? body : {};
   const cfg = await getLLMConfig();
 
-  const rawProviderId: unknown = rec.providerId;
-  const providerId = typeof rawProviderId === "string" ? rawProviderId.trim() : "";
+  const providerId = trimStringField(rec, "providerId");
   const provider = providerId === "" ? null : await llmProviderRepository.findById(providerId);
   if (providerId !== "" && provider === null) {
     return NextResponse.json({ ok: false, detail: "供应商不存在，请刷新后重试" });
   }
 
-  const rawBaseUrl: unknown = rec.baseUrl;
-  const baseUrl =
-    typeof rawBaseUrl === "string" && rawBaseUrl.trim() !== ""
-      ? rawBaseUrl.trim()
-      : provider !== null && provider.baseUrl.trim() !== ""
-        ? provider.baseUrl.trim()
-        : cfg.baseUrl;
-  const rawApiKey: unknown = rec.apiKey;
-  const apiKey =
-    typeof rawApiKey === "string" && rawApiKey.trim() !== ""
-      ? rawApiKey.trim()
-      : (provider?.apiKey ?? cfg.apiKey ?? "");
-  const rawModel: unknown = rec.model;
-  const model = typeof rawModel === "string" ? rawModel.trim() : "";
+  const baseUrl = resolveProbeBaseUrl(rec, provider, cfg);
+  const apiKey = resolveProbeApiKey(rec, provider, cfg);
+  const model = trimStringField(rec, "model");
 
   if (!baseUrl) {
     return NextResponse.json({
@@ -226,40 +285,25 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const formats = await candidateFormats({ explicit: rec.apiFormat, model, provider });
-  let firstFailure: ProbeOutcome | null = null;
-  let firstOk: Extract<ProbeOutcome, { kind: "ok" }> | null = null;
-  for (const format of formats) {
-    const outcome = await probeWithFormat(baseUrl, format, apiKey, model);
-    if (outcome.kind === "ok") {
-      firstOk = outcome;
-      break;
-    }
-    if (outcome.kind === "network") {
-      return NextResponse.json({ ok: false, detail: outcome.detail });
-    }
-    firstFailure ??= outcome;
+  const formats = await candidateFormats({ explicit: rec["apiFormat"], model, provider });
+  const result = await probeAllFormats(formats, baseUrl, apiKey, model);
+  if (result.kind === "network") {
+    return NextResponse.json({ ok: false, detail: result.detail });
   }
-  if (firstOk !== null) {
-    /* 目录同步（#3577「获取到的模型应该全部显示出来，默认关闭状态」）：
-     * 连接成功即把服务端模型清单补进该供应商名下 —— 已存在的名字一行不动，
+  if (result.kind === "success") {
+    /* 目录同步（连接成功即把服务端模型清单补进该供应商名下 —— 已存在的名字一行不动，
      * 缺的插成停用行，启用 / 配置在模型列表上做。没有 providerId（弹窗草稿、
      * 全局配置探测）不落库。落库失败不推翻连通性结论：下次成功的探测会再补。
      * （放在探测循环之外：同步至多一次，也不在循环体里再叠一层 await。） */
-    if (providerId !== "" && firstOk.models.length > 0) {
-      try {
-        await remoteModelRepository.syncProviderCatalog(providerId, firstOk.models);
-      } catch (error) {
-        logger.error(
-          { detail: apiErrorDetail(error, "同步失败") },
-          "[llm/test] 服务端模型目录同步失败",
-        );
-      }
-    }
-    return NextResponse.json({ ok: true, detail: firstOk.detail, models: firstOk.models });
+    await syncProviderCatalog(providerId, result.outcome.models);
+    return NextResponse.json({
+      ok: true,
+      detail: result.outcome.detail,
+      models: result.outcome.models,
+    });
   }
   return NextResponse.json({
     ok: false,
-    detail: firstFailure?.detail ?? "连接失败",
+    detail: result.outcome?.detail ?? "连接失败",
   });
 }

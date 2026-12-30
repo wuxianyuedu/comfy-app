@@ -22,7 +22,6 @@ import {
   type EncapsulationStatus,
 } from "~/lib/workshop/workshop-encapsulation-status";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
-import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 
 export type WorkflowEncapsulation = {
@@ -30,8 +29,6 @@ export type WorkflowEncapsulation = {
   contractEntries: Array<ContractEntryDisplay>;
   /** 契约口 id 清单（流程测试组载荷用）。 */
   contractIds: Array<string>;
-  /** 模式契约声明的尺寸来源（模式级默认；null = 没声明）。 */
-  contractSizeSource: SizeSource | null;
   /** 该模式的必备口（随模式契约配置）。 */
   requiredInputs: Array<string>;
   /** 封装状态派生（逐口落点 / 缺口 / ready）。 */
@@ -68,27 +65,20 @@ export function useWorkflowEncapsulation(args: {
       }),
     [contractIds, mode, contracts],
   );
-  /* 模式契约声明的尺寸来源（模式级默认）：命令封装状态 / 尺寸卡据此把尺寸口当派生口。 */
-  const contractSizeSource = useMemo(
-    () => contracts.find((c) => c.mode === upperToken(mode))?.sizeSource,
-    [contracts, mode],
-  );
   const status = useMemo(
     () =>
       deriveEncapsulationStatus({
-        contractSizeSource,
         io,
         paramMap,
         mode,
         contractEntries: effectiveEntries,
         requiredInputs,
       }),
-    [contractSizeSource, io, paramMap, mode, effectiveEntries, requiredInputs],
+    [io, paramMap, mode, effectiveEntries, requiredInputs],
   );
   return {
     contractEntries: effectiveEntries,
     contractIds,
-    contractSizeSource: contractSizeSource ?? null,
     requiredInputs,
     status,
   };

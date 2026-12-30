@@ -133,7 +133,7 @@ describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", (
     );
     // 应用侧那个键是 `comfyui/client.ts` 的最高优先级覆盖（也是
     // `baseForLocalPort()` 见到就放弃进程表反查的那个）—— 名字不能写错。
-    expect(CLIENT_FAMILY_SRC).toContain("process.env.COMFYUI_BASE");
+    expect(CLIENT_FAMILY_SRC).toContain('process.env["COMFYUI_BASE"]');
   });
 });
 

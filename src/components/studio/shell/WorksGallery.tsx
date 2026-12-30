@@ -18,7 +18,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { PageHeader } from "~/components/ui/page-header";
-import type { ProjectOrigin } from "~/lib/project-canvas/canvas-store";
+import type { ProjectListEntry, ProjectOrigin } from "~/lib/project-canvas/canvas-store";
 import { PROJECTS_ENTRY } from "../panels/NavItems";
 import { useWorksGallery } from "../works/hooks/use-works-gallery";
 import { Hint } from "~/components/ui/hint";
@@ -46,6 +46,22 @@ function bodySummary(nodeCount: number, edgeCount: number): string {
   return nodeCount > 0 ? `${nodeCount} 节点 · ${edgeCount} 连线` : "空画布";
 }
 
+/** 删除确认框文案：按出处分叉，并把级联范围与失败原因一并说清。 */
+function deleteDescription(
+  pendingDelete: { name: string; origin: ProjectOrigin },
+  deleteError: string | null | undefined,
+): string {
+  const name = pendingDelete.name || "未命名项目";
+  const cascade = "生成任务、成片与工坊内容（含磁盘产物）、系列归属";
+  const body =
+    pendingDelete.origin === "server"
+      ? `即将从服务端永久删除「${name}」。\n本机没有它的副本，删除后无法恢复。\n该项目的${cascade}也将一并删除。`
+      : `即将永久删除「${name}」。\n该操作不可撤销：画布内的节点与连线、${cascade}等将一并永久删除。`;
+  const failure =
+    deleteError === null || deleteError === undefined ? "" : `\n删除失败：${deleteError}`;
+  return `${body}${failure}`;
+}
+
 export type WorksGalleryProps = {
   /** 打开一个项目（设为活跃 + 跳到项目主页）。 */
   onOpenCanvasProject?: (id: string) => void;
@@ -53,11 +69,90 @@ export type WorksGalleryProps = {
   onOpenTask?: (id: string) => void;
 };
 
+/** 单张项目卡：打开 + 悬停删除 + 出处标。 */
+const WorksGalleryCard = ({
+  onDelete,
+  onOpen,
+  project,
+}: {
+  onDelete: (id: string) => void;
+  onOpen: (id: string) => void;
+  project: ProjectListEntry;
+}) => {
+  const nodeCount = project.nodes.length;
+  const edgeCount = project.edges.length;
+  const badge = ORIGIN_BADGE[project.origin];
+  const hint = ORIGIN_HINT[project.origin];
+  const displayName = project.name || "未命名项目";
+  return (
+    <div className="group border-border-subtle bg-card relative rounded-2xl border transition-[border-color,background-color] hover:border-cyan-400/25 hover:bg-cyan-400/4">
+      <Button
+        className="flex h-auto w-full items-start gap-3 rounded-2xl p-3.5 text-left font-normal"
+        onClick={() => {
+          onOpen(project.id);
+        }}
+        variant="ghost"
+      >
+        <div
+          className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${WORKS_CATEGORY_ICON_BG}`}
+        >
+          <CanvasGlyph size={16} />
+        </div>
+        <div className="min-w-0 flex-1">
+          {/* 标题要让出右上角那颗悬停删除按钮的宽度。
+                  删除按钮是**绝对定位**的，不参与 flex 分配 —— 标题若
+                  铺满整行，长名字会径直压到「删除」两个字底下（用户看到
+                  的是两段字叠在一起）。`pr-*` 在这里是给它的**让位**，
+                  不是内边距：宽度不够时标题先截断，按钮始终完整。 */}
+          <TruncatedText className="text-ink-bright group-hover:text-ink truncate pr-12 text-sm font-medium">
+            {displayName}
+          </TruncatedText>
+          <TruncatedText className="text-ink-muted text-2xs mt-1 truncate">
+            {bodySummary(nodeCount, edgeCount)}
+          </TruncatedText>
+          <p className="text-ink-fainter text-2xs mt-0.5">
+            <TimeAgo fallback="刚刚修改" suffix="修改" value={project.updatedAt} />
+          </p>
+        </div>
+      </Button>
+
+      {/* 出处标：只给「只在一侧」的行。`both` 是正常行，标出来是噪声。 */}
+      {badge !== undefined && badge !== "" && (
+        <Hint label={hint}>
+          <span className="text-ink-fainter border-border-subtle bg-surface-2 text-3xs absolute bottom-2.5 left-3.5 rounded-md border px-1.5 py-0.5">
+            {badge}
+          </span>
+        </Hint>
+      )}
+
+      {/* 逐卡片删除：仅悬停显示，右上角。
+               阻断冒泡，好让父级卡片打开按钮不触发。
+               带不透明底 + `z-base`（规范 16 §16.2.5 刻度表里「卡片内
+               遮罩」那一档）：标题靠 `pr-12` 让位是**主**防线，这里是
+               **兜底** —— 万一别的文案更宽，按钮也不会被字透出来。 */}
+      <Button
+        aria-label={`删除项目「${displayName}」`}
+        className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong text-2xs bg-card z-base absolute top-2 right-2 gap-1 rounded-md px-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(project.id);
+        }}
+        size="xs"
+        variant="ghost"
+      >
+        <Trash2 data-icon="inline-start" size={12} />
+        <span>删除</span>
+      </Button>
+    </div>
+  );
+};
+
 export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryProps) => {
   const toast = useToast();
   const controller = useWorksGallery(onOpenCanvasProject);
   const {
     projects,
+    deleteError,
     loading,
     serverOk,
     requestDelete,
@@ -145,77 +240,14 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             <span className="text-ink-fainter text-2xs">可继续编辑</span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {projects.map((project) => {
-              const nodeCount = project.nodes.length;
-              const edgeCount = project.edges.length;
-              const badge = ORIGIN_BADGE[project.origin];
-              const hint = ORIGIN_HINT[project.origin];
-              const displayName = project.name || "未命名项目";
-              return (
-                <div
-                  className="group border-border-subtle bg-card relative rounded-2xl border transition-[border-color,background-color] hover:border-cyan-400/25 hover:bg-cyan-400/4"
-                  key={project.id}
-                >
-                  <Button
-                    className="flex h-auto w-full items-start gap-3 rounded-2xl p-3.5 text-left font-normal"
-                    onClick={() => {
-                      controller.openProject(project.id);
-                    }}
-                    variant="ghost"
-                  >
-                    <div
-                      className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${WORKS_CATEGORY_ICON_BG}`}
-                    >
-                      <CanvasGlyph size={16} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      {/* 标题要让出右上角那颗悬停删除按钮的宽度。
-                          删除按钮是**绝对定位**的，不参与 flex 分配 —— 标题若
-                          铺满整行，长名字会径直压到「删除」两个字底下（用户看到
-                          的是两段字叠在一起）。`pr-*` 在这里是给它的**让位**，
-                          不是内边距：宽度不够时标题先截断，按钮始终完整。 */}
-                      <TruncatedText className="text-ink-bright group-hover:text-ink truncate pr-12 text-sm font-medium">
-                        {displayName}
-                      </TruncatedText>
-                      <TruncatedText className="text-ink-muted text-2xs mt-1 truncate">
-                        {bodySummary(nodeCount, edgeCount)}
-                      </TruncatedText>
-                      <p className="text-ink-fainter text-2xs mt-0.5">
-                        <TimeAgo fallback="刚刚修改" suffix="修改" value={project.updatedAt} />
-                      </p>
-                    </div>
-                  </Button>
-
-                  {/* 出处标：只给「只在一侧」的行。`both` 是正常行，标出来是噪声。 */}
-                  {badge !== undefined && badge !== "" && (
-                    <Hint label={hint}>
-                      <span className="text-ink-fainter border-border-subtle bg-surface-2 text-3xs absolute bottom-2.5 left-3.5 rounded-md border px-1.5 py-0.5">
-                        {badge}
-                      </span>
-                    </Hint>
-                  )}
-
-                  {/* 逐卡片删除：仅悬停显示，右上角。
-                       阻断冒泡，好让父级卡片打开按钮不触发。
-                       带不透明底 + `z-base`（规范 16 §16.2.5 刻度表里「卡片内
-                       遮罩」那一档）：标题靠 `pr-12` 让位是**主**防线，这里是
-                       **兜底** —— 万一别的文案更宽，按钮也不会被字透出来。 */}
-                  <Button
-                    aria-label={`删除项目「${displayName}」`}
-                    className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong text-2xs bg-card z-base absolute top-2 right-2 gap-1 rounded-md px-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      requestDelete(project.id);
-                    }}
-                    size="xs"
-                    variant="ghost"
-                  >
-                    <Trash2 data-icon="inline-start" size={12} />
-                    <span>删除</span>
-                  </Button>
-                </div>
-              );
-            })}
+            {projects.map((project) => (
+              <WorksGalleryCard
+                key={project.id}
+                onDelete={requestDelete}
+                onOpen={controller.openProject}
+                project={project}
+              />
+            ))}
           </div>
         </section>
       ) : (
@@ -257,15 +289,7 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
         cancelLabel="取消"
         confirmLabel="删除项目"
         danger
-        description={
-          pendingDelete
-            ? pendingDelete.origin === "server"
-              ? /* #4737：删除会级联清掉项目的生成任务、成片与工坊内容（库行 +
-                 * 磁盘产物）—— 破坏面变大后让用户先知情，不删完才发现。 */
-                `即将从服务端永久删除「${pendingDelete.name || "未命名项目"}」。\n本机没有它的副本，删除后无法恢复。\n该项目的生成任务、成片与工坊内容（含磁盘产物）也将一并删除。`
-              : `即将永久删除「${pendingDelete.name || "未命名项目"}」。\n该操作不可撤销，画布内的节点与连线将一并丢失。\n该项目的生成任务、成片与工坊内容（含磁盘产物）也将一并删除。`
-            : ""
-        }
+        description={pendingDelete ? deleteDescription(pendingDelete, deleteError) : ""}
         onClose={cancelDelete}
         onConfirm={() => {
           void confirmDelete().then((name) => {

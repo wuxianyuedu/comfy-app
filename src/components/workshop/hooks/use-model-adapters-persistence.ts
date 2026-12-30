@@ -70,6 +70,7 @@ export function useModelAdaptersPersistence(state: ModelAdaptersState) {
     } catch (error) {
       setMessage({
         kind: "err",
+        retry: "save",
         text: errorMessage(error, "保存失败"),
       });
       return false;
@@ -123,6 +124,7 @@ export function useModelAdaptersPersistence(state: ModelAdaptersState) {
       /* catch-ignore: 失败原因已写入 setMessage 错误提示，不重抛 */
       setMessage({
         kind: "err",
+        retry: "saveOfficial",
         text: errorMessage(error, "保存为官方预制失败"),
       });
     }

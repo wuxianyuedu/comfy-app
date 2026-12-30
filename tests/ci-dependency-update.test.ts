@@ -14,6 +14,7 @@ import { asRecord } from "~/lib/is-record";
 import {
   beijingDate,
   blockedIssueBody,
+  blockedIssueTitle,
   branchName,
   cargoCandidates,
   depKindOf,
@@ -23,6 +24,7 @@ import {
   prBody,
   prTitle,
 } from "../scripts/ci/ci-dependency-update-model.mjs";
+import { fileBlockedIssue } from "../scripts/ci/ci-dependency-update-blocked-issue.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WORKFLOW = readFileSync(
@@ -208,6 +210,119 @@ describe("分支名 / 标题 / 正文", () => {
     expect(body).toContain("CNB_TOKEN");
     expect(body).toContain("repo-pr:rw");
   });
+
+  it("非令牌失败的正文不再写死令牌配置", () => {
+    const body = blockedIssueBody({ reasons: ["pnpm-deps：cargo update 退 1"] });
+    expect(body).toContain("cargo update 退 1");
+    expect(body).not.toContain("repo-pr:rw");
+  });
+});
+
+describe("失败单幂等与动态标题", () => {
+  type FakeResponse = { json: () => Promise<unknown>; ok: boolean; status: number };
+  type FakeFetch = (url: string, init?: RequestInit) => Promise<FakeResponse>;
+  type FetchCall = { init: RequestInit | undefined; url: string };
+  const parseBody = (call: FetchCall | undefined) => {
+    const body = call?.init?.body;
+    return typeof body === "string" ? asRecord(JSON.parse(body)) : null;
+  };
+
+  it("标题按 reasons 动态生成：只有缺令牌才写「缺 CNB 侧令牌」", () => {
+    expect(blockedIssueTitle(["`CNB_TOKEN` 缺席（这一格要在 CNB 源库推分支 / 开 PR）"])).toBe(
+      "dependency-updates: 候选 PR 开不出来（缺 CNB 侧令牌）",
+    );
+    const other = blockedIssueTitle(["pnpm-deps：cargo update 退 1"]);
+    expect(other).toContain("pnpm-deps：cargo update 退 1");
+    expect(other).not.toContain("缺 CNB 侧令牌");
+    expect(blockedIssueTitle([])).toBe("dependency-updates: 候选 PR 开不出来");
+    const long = blockedIssueTitle(["x".repeat(60)]);
+    expect(long).toContain("…");
+    expect(long).not.toContain("x".repeat(40));
+  });
+
+  it("已有同族 open 单时追加评论，跳过 PR 条目且不新建单", async () => {
+    const calls: Array<FetchCall> = [];
+    const fetchImpl: FakeFetch = (url, init) => {
+      calls.push({ url, init });
+      if (url.includes("/issues?")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve([
+              {
+                number: 99,
+                title: "dependency-updates: 候选 PR 开不出来（缺 CNB 侧令牌）",
+                pull_request: {},
+              },
+              { number: 13, title: "dependency-updates: 候选 PR 开不出来（缺 CNB 侧令牌）" },
+            ]),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({}) });
+    };
+    const written = await fileBlockedIssue({
+      reasons: ["pnpm-deps：git push 退 1"],
+      ghRepo: "o/r",
+      runUrl: "https://example.test/run/1",
+      token: "gh-token",
+      fetchImpl,
+    });
+    expect(written).toBe(true);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.github.com/repos/o/r/issues?state=open&labels=dependencies&per_page=100",
+      "https://api.github.com/repos/o/r/issues/13/comments",
+    ]);
+    const comment = parseBody(calls[1]);
+    expect(comment?.["body"]).toContain("git push 退 1");
+  });
+
+  it("没有同族 open 单时按动态标题新建", async () => {
+    const calls: Array<FetchCall> = [];
+    const fetchImpl: FakeFetch = (url, init) => {
+      calls.push({ url, init });
+      if (url.includes("/issues?")) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 201,
+        json: () => Promise.resolve({ number: 21 }),
+      });
+    };
+    const written = await fileBlockedIssue({
+      reasons: ["pnpm-deps：cargo update 退 1"],
+      ghRepo: "o/r",
+      runUrl: undefined,
+      token: "gh-token",
+      fetchImpl,
+    });
+    expect(written).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toBe("https://api.github.com/repos/o/r/issues");
+    const posted = parseBody(calls[1]);
+    expect(posted?.["title"]).toBe(
+      "dependency-updates: 候选 PR 开不出来（pnpm-deps：cargo update 退 1）",
+    );
+    expect(posted?.["labels"]).toEqual(["dependencies"]);
+  });
+
+  it("查重失败时不新建，避免重复单", async () => {
+    const calls: Array<FetchCall> = [];
+    const fetchImpl: FakeFetch = (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    };
+    const written = await fileBlockedIssue({
+      reasons: ["`CNB_TOKEN` 缺席"],
+      ghRepo: "o/r",
+      runUrl: undefined,
+      token: "gh-token",
+      fetchImpl,
+    });
+    expect(written).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 describe("实现约束", () => {
@@ -245,9 +360,17 @@ describe("实现约束", () => {
     expect(shellOption).toBeNull();
   });
 
+  it("提交自带 bot 身份（GitHub 托管 runner 没有全局 git 身份）", () => {
+    expect(PR_SOURCE).toContain("user.name=github-actions[bot]");
+    expect(PR_SOURCE).toContain("user.email=41898282+github-actions[bot]@users.noreply.github.com");
+    expect(PR_SOURCE).toContain('verb === "commit"');
+  });
+
   it("workflow 走镜像令牌开 PR（源库侧），不是内置 token", () => {
     expect(WORKFLOW).toContain("secrets.CNB_MIRROR_TOKEN");
+    expect(WORKFLOW).toContain("secrets.CNB_PULL_REQUEST_TOKEN");
     expect(WORKFLOW).toContain("ci-dependency-update-pr.mjs");
     expect(WORKFLOW).toContain("schedule:");
+    expect(PR_SOURCE).toContain('io.env["CNB_PULL_REQUEST_TOKEN"] ?? token');
   });
 });

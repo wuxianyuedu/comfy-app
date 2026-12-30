@@ -77,10 +77,7 @@ export function emptySnapshot(): ComfyRuntimeSnapshot {
  * `setBoundChildPidReader` 注入桩，避免为一条判据去搭真实子进程。
  */
 let readBoundChildPid: () => number | null = () => {
-  const lifecycleGlobal = (
-    globalThis as typeof globalThis & { comfyLifecycleV1?: { child?: { pid?: number } } }
-  ).comfyLifecycleV1;
-  const pid = lifecycleGlobal?.child?.pid;
+  const pid = globalThis.comfyLifecycleV1?.child?.pid;
   return typeof pid === "number" && pid > 0 ? pid : null;
 };
 
@@ -137,7 +134,7 @@ export function readRegisteredLauncher(comfyuiPath: string): string | null {
   if (cmds === null) {
     return null;
   }
-  const first = /^"(?<cmd>[^"]+)"/.exec(cmds)?.groups?.cmd ?? cmds.trim().split(/\s+/)[0];
+  const first = /^"(?<cmd>[^"]+)"/.exec(cmds)?.groups?.["cmd"] ?? cmds.trim().split(/\s+/)[0];
   if (first === undefined || !/\.exe$|python/i.test(first)) {
     return null;
   }
@@ -151,11 +148,11 @@ export function extractSetupCmds(raw: string): string | null {
     if (!isRecord(parsed)) {
       return null;
     }
-    const setup = parsed.setup;
+    const setup = parsed["setup"];
     if (!isRecord(setup)) {
       return null;
     }
-    const cmds = setup.cmds;
+    const cmds = setup["cmds"];
     return typeof cmds === "string" && cmds.trim() ? cmds : null;
   } catch {
     return null;

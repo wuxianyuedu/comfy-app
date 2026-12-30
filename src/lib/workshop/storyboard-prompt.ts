@@ -108,17 +108,17 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
   const hints = isRecord(record["promptHints"]) ? record["promptHints"] : {};
   return {
-    anchors: normalizeAnchors(record.anchors),
-    axisSide: enumValueOf(record.axisSide, AXIS_SIDES),
-    sceneHeading: textOf(record.sceneHeading),
-    shotType: normalizeShotType(record.shotType),
-    cameraMove: normalizeCameraMove(record.cameraMove),
-    screenDirection: enumValueOf(record.screenDirection, SCREEN_DIRECTIONS),
-    description: textOf(record.description),
-    descriptionEn: textOf(record.descriptionEn),
-    characterNames: namesOf(record.characterNames),
-    dialogue: textOf(record.dialogue),
-    durationSec: durationOf(record.durationSec),
+    anchors: normalizeAnchors(record["anchors"]),
+    axisSide: enumValueOf(record["axisSide"], AXIS_SIDES),
+    sceneHeading: textOf(record["sceneHeading"]),
+    shotType: normalizeShotType(record["shotType"]),
+    cameraMove: normalizeCameraMove(record["cameraMove"]),
+    screenDirection: enumValueOf(record["screenDirection"], SCREEN_DIRECTIONS),
+    description: textOf(record["description"]),
+    descriptionEn: textOf(record["descriptionEn"]),
+    characterNames: namesOf(record["characterNames"]),
+    dialogue: textOf(record["dialogue"]),
+    durationSec: durationOf(record["durationSec"]),
     promptHints: {
       light: textOf(hints["light"]),
       exposure: textOf(hints["exposure"]),

@@ -71,39 +71,47 @@ function isBibleAnchorKind(value: string): value is BibleAnchorKind {
   return ANCHOR_SET.has(value);
 }
 
+function normalizeBibleAnchor(item: unknown): BibleAnchor | null {
+  const a = asRecord(item);
+  if (a === null) {
+    return null;
+  }
+  const anchorKind = typeof a["kind"] === "string" ? a["kind"] : "";
+  const anchorId = typeof a["id"] === "string" ? a["id"].trim() : "";
+  if (!isBibleAnchorKind(anchorKind) || anchorId === "") {
+    return null;
+  }
+  const ref = typeof a["ref"] === "string" ? a["ref"].trim() : "";
+  return { id: anchorId, kind: anchorKind, ...(ref === "" ? {} : { ref }) };
+}
+
 /** 宽容解析一份资产；缺 id / 非法 kind → null（脏数据不进判据）。 */
 export function normalizeBibleAsset(raw: unknown): BibleAsset | null {
   const obj = asRecord(raw);
   if (obj === null) {
     return null;
   }
-  const id = typeof obj.id === "string" ? obj.id.trim() : "";
-  const kind = typeof obj.kind === "string" ? obj.kind : "";
+  const id = typeof obj["id"] === "string" ? obj["id"].trim() : "";
+  const kind = typeof obj["kind"] === "string" ? obj["kind"] : "";
   if (id === "" || !isBibleKind(kind)) {
     return null;
   }
   const anchors: Array<BibleAnchor> = [];
-  if (isUnknownArray(obj.anchors)) {
-    for (const item of obj.anchors) {
-      const a = asRecord(item);
-      if (a === null) {
-        continue;
+  if (isUnknownArray(obj["anchors"])) {
+    for (const item of obj["anchors"]) {
+      const anchor = normalizeBibleAnchor(item);
+      if (anchor !== null) {
+        anchors.push(anchor);
       }
-      const anchorKind = typeof a.kind === "string" ? a.kind : "";
-      const anchorId = typeof a.id === "string" ? a.id.trim() : "";
-      if (!isBibleAnchorKind(anchorKind) || anchorId === "") {
-        continue;
-      }
-      const ref = typeof a.ref === "string" ? a.ref.trim() : "";
-      anchors.push({ id: anchorId, kind: anchorKind, ...(ref === "" ? {} : { ref }) });
     }
   }
   return {
     anchors,
     id,
     kind,
-    name: typeof obj.name === "string" ? obj.name.trim() : "",
-    version: typeof obj.version === "number" && Number.isFinite(obj.version) ? obj.version : 1,
+    name: typeof obj["name"] === "string" ? obj["name"].trim() : "",
+    version:
+      typeof obj["version"] === "number" && Number.isFinite(obj["version"]) ? obj["version"] : 1,
   };
 }
 

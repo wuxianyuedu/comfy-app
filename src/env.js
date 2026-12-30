@@ -57,7 +57,7 @@ export const env = createEnv({
    */
   server: {
     BETTER_AUTH_SECRET:
-      process.env.NODE_ENV === "production" ? z.string().min(32) : z.string().min(32).optional(),
+      process.env["NODE_ENV"] === "production" ? z.string().min(32) : z.string().min(32).optional(),
     BETTER_AUTH_URL: z.url().optional(),
     BETTER_AUTH_GITHUB_CLIENT_ID: z.string(),
     BETTER_AUTH_GITHUB_CLIENT_SECRET: z.string(),
@@ -111,7 +111,7 @@ export const env = createEnv({
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
       process.env["NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES"],
     NEXT_PUBLIC_SENTRY_DSN: process.env["NEXT_PUBLIC_SENTRY_DSN"],
-    NODE_ENV: process.env.NODE_ENV,
+    NODE_ENV: process.env["NODE_ENV"],
     LOG_LEVEL: process.env["LOG_LEVEL"],
     SENTRY_DSN: process.env["SENTRY_DSN"],
   },
