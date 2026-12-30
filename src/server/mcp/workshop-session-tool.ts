@@ -1,11 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import {
-  EMPTY_WORKFLOW_DEFAULTS,
-  normalizeProjectWorkflowDefaults,
-} from "~/lib/production/workflow-defaults";
-import { productionRepository, projectRepository } from "~/lib/core/repository";
+import { EMPTY_WORKFLOW_DEFAULTS } from "~/lib/production/workflow-defaults";
+import { readProjectWorkflowDefaultsByProjectId } from "~/server/workshop/production-bridge";
 import * as orchestrator from "~/server/workshop/orchestrator";
+
 import { READ_ONLY_ANNOTATIONS } from "./mcp-tool-annotations";
 import {
   DEFAULT_SHOT_LIMIT,
@@ -59,16 +57,9 @@ export function registerGetSessionTool(
         shotOffset: args.shotOffset ?? args.offset ?? 0,
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
-      let workflowDefaults = { ...EMPTY_WORKFLOW_DEFAULTS };
-      if (projected.projectId) {
-        const project = await projectRepository.findById(projected.projectId);
-        if (project) {
-          const row = await productionRepository.getForUser(project.userId, projected.projectId);
-          workflowDefaults = row
-            ? normalizeProjectWorkflowDefaults(row.workflowDefaults)
-            : { ...EMPTY_WORKFLOW_DEFAULTS };
-        }
-      }
+      const workflowDefaults = projected.projectId
+        ? await readProjectWorkflowDefaultsByProjectId(projected.projectId)
+        : { ...EMPTY_WORKFLOW_DEFAULTS };
       return json({
         sessionId: args.sessionId,
         ...(typeof updatedAt === "string" ? { updatedAt } : {}),

@@ -23,19 +23,8 @@ const orchestrator = vi.hoisted(() => ({
   createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
-  getSession: vi.fn(
-    (): {
-      characters: Array<unknown>;
-      id: string;
-      projectId: string;
-      shots: Array<unknown>;
-    } | null => ({
-      id: "sess_1",
-      projectId: "proj_1",
-      characters: [],
-      shots: [],
-    }),
-  ),
+  // oxfmt-ignore
+  getSession: vi.fn((): { characters: Array<unknown>; id: string; projectId: string; shots: Array<unknown> } | null => ({ id: "sess_1", projectId: "proj_1", characters: [], shots: [] })),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
@@ -115,27 +104,10 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
-const repo = vi.hoisted(() => ({
-  projectRepository: { findById: vi.fn(() => ({ id: "proj_1", userId: "user_1" })) },
-  productionRepository: {
-    getForUser: vi.fn(() => null),
-    upsertForUser: vi.fn(() => ({ id: "proj_1" })),
-  },
-  workflowTemplateRepository: {
-    findByIdForUser: vi.fn(() => ({
-      id: "wf_img",
-      name: "图像工作流",
-      taskType: "IMG2IMG",
-      enabled: true,
-      modes: "[]",
-      defaultMode: null,
-      rawJson: null,
-    })),
-  },
-}));
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
-vi.mock("~/lib/core/repository", () => repo);
+// oxfmt-ignore
+vi.mock("~/server/workshop/production-bridge", () => ({ readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })), getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })), upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined) }));
 vi.mock("~/server/workshop/audio-settings", () => ({
   DEFAULT_BGM_DUCKING: true,
   DEFAULT_BGM_VOLUME: 0.35,

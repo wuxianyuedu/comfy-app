@@ -8,6 +8,7 @@ import { createId } from "@paralleldrive/cuid2";
 
 import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import {
+  EMPTY_WORKFLOW_DEFAULTS,
   normalizeProjectWorkflowDefaults,
   type ProjectWorkflowDefaults,
 } from "~/lib/production/workflow-defaults";
@@ -158,6 +159,56 @@ export async function readProductionWorkflowDefaults(
     .where(eq(production.id, projectId))
     .limit(1);
   return rows[0] ? normalizeProjectWorkflowDefaults(rows[0].workflowDefaults) : null;
+}
+
+export async function readProjectWorkflowDefaultsByProjectId(
+  projectId: string,
+): Promise<ProjectWorkflowDefaults> {
+  const rows = await workshopDb
+    .select({ workflowDefaults: production.workflowDefaults })
+    .from(production)
+    .where(eq(production.id, projectId))
+    .limit(1);
+  return rows[0]
+    ? normalizeProjectWorkflowDefaults(rows[0].workflowDefaults)
+    : { ...EMPTY_WORKFLOW_DEFAULTS };
+}
+
+export async function getProjectOwnerByProjectId(
+  projectId: string,
+): Promise<{ id: string; name: string; userId: string } | null> {
+  const rows = await workshopDb
+    .select({ id: project.id, name: project.name, userId: project.userId })
+    .from(project)
+    .where(eq(project.id, projectId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function upsertProjectWorkflowDefaultsByProjectId(args: {
+  defaults: ProjectWorkflowDefaults;
+  projectId: string;
+  projectName: string;
+  userId: string;
+}): Promise<void> {
+  const now = new Date();
+  const updated = await workshopDb
+    .update(production)
+    .set({ workflowDefaults: args.defaults, updatedAt: now })
+    .where(and(eq(production.id, args.projectId), eq(production.userId, args.userId)))
+    .returning({ id: production.id });
+  if (!updated[0]) {
+    await workshopDb.insert(production).values({
+      id: args.projectId,
+      userId: args.userId,
+      name: args.projectName,
+      type: "short-drama",
+      script: "",
+      workflowDefaults: args.defaults,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 }
 
 /** 在给定用户的工作流库里筛出「存在、启用且属于该用户」的模板 id。 */

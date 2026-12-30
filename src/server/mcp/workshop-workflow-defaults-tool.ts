@@ -1,20 +1,20 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  EMPTY_WORKFLOW_DEFAULTS,
-  mergeWorkflowDefaults,
-  normalizeProjectWorkflowDefaults,
-} from "~/lib/production/workflow-defaults";
+import { EMPTY_WORKFLOW_DEFAULTS, mergeWorkflowDefaults } from "~/lib/production/workflow-defaults";
 import {
   matchesWorkflowCatalogKind,
   type WorkflowCatalogKind,
 } from "~/lib/workflow/workflow-catalog";
-import {
-  productionRepository,
-  projectRepository,
-  workflowTemplateRepository,
-} from "~/lib/core/repository";
+import { workflowTemplate } from "~/server/db/schema";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { workshopDb } from "~/server/workshop/db";
+import {
+  getProjectOwnerByProjectId,
+  readProjectWorkflowDefaultsByProjectId,
+  upsertProjectWorkflowDefaultsByProjectId,
+} from "~/server/workshop/production-bridge";
+
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 
 const DEFAULT_FIELDS = [
@@ -25,13 +25,6 @@ const DEFAULT_FIELDS = [
 ] as const satisfies ReadonlyArray<readonly [string, WorkflowCatalogKind]>;
 
 type DefaultField = (typeof DEFAULT_FIELDS)[number][0];
-
-function fieldKind(field: DefaultField): WorkflowCatalogKind {
-  for (const [name, kind] of DEFAULT_FIELDS) {
-    if (name === field) return kind;
-  }
-  return "image";
-}
 
 function emptyToUndefined(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
@@ -76,11 +69,11 @@ export function registerSetWorkflowDefaultsTool(
         );
       }
 
-      const project = await projectRepository.findById(projectId);
-      if (!project) {
+      const proj = await getProjectOwnerByProjectId(projectId);
+      if (!proj) {
         throw new Error(`项目不存在：${projectId}`);
       }
-      const existing = await productionRepository.getForUser(project.userId, projectId);
+
       const patch: Partial<Record<DefaultField, string>> = {};
       for (const [field] of DEFAULT_FIELDS) {
         const value = emptyToUndefined(args[field]);
@@ -89,11 +82,15 @@ export function registerSetWorkflowDefaultsTool(
         }
       }
 
-      // 校验：id 存在于工作流库且类型匹配（空字符串表示清空，不校验）。
       for (const [field, kind] of DEFAULT_FIELDS) {
         const workflowId = patch[field];
         if (workflowId === undefined || workflowId === "") continue;
-        const row = await workflowTemplateRepository.findByIdForUser(project.userId, workflowId);
+        const rows = await workshopDb
+          .select()
+          .from(workflowTemplate)
+          .where(and(eq(workflowTemplate.id, workflowId), eq(workflowTemplate.userId, proj.userId)))
+          .limit(1);
+        const row = rows[0];
         if (!row) {
           throw new Error(
             `工作流不存在或无权使用：${field}=${workflowId}（请用 workshop_list_workflows 确认 id）`,
@@ -106,13 +103,13 @@ export function registerSetWorkflowDefaultsTool(
         }
       }
 
-      const current = existing
-        ? normalizeProjectWorkflowDefaults(existing.workflowDefaults)
-        : { ...EMPTY_WORKFLOW_DEFAULTS };
+      const current = await readProjectWorkflowDefaultsByProjectId(projectId);
       const defaults = mergeWorkflowDefaults(current, patch);
-      await productionRepository.upsertForUser(project.userId, {
-        id: projectId,
-        workflowDefaults: defaults,
+      await upsertProjectWorkflowDefaultsByProjectId({
+        defaults,
+        projectId,
+        projectName: proj.name,
+        userId: proj.userId,
       });
       return json({ projectId, defaults });
     },
