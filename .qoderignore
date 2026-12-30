@@ -47,8 +47,6 @@
 /db.sqlite-*
 
 # 生成物与工具缓存
-# TypeDoc 的生成物（几千份 .md；判据那一格会自己重新生成，不进 git）
-/docs/api/
 # 编辑文档的渲染态镜像（#3586 起不入库）：本地跑 pnpm doc:render 才存在，正文与源逐字重复，不必让检索命中两份
 /docs/generated/
 # Qoder 自己的缓存，不需要被索引

@@ -131,29 +131,30 @@ function readChecklistCommands() {
   );
 }
 
-describe("doc:check 在平台侧、不在钩子里（ISSUE #1371 立档 → ISSUE #1975 挪执行者）", () => {
+describe("doc:check 回到 pre-commit 的 D0 形态前置档（平台 GA master-gate 仍跑同一份）", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
 
-  /* 这一条守的动作**变过一次**，两半都要留着：ISSUE #1371 翻档是把它**接进**钩子；ISSUE #1975 又从钩子**挪到
-   * 平台侧**（§13.5.17：判的是文档面，挡不住代码回归；平台侧回来后有第二个执行者）。所以判两半：钩子里不再有
-   * 它、平台侧那一步在。只判一半的话「钩子撤掉 + 平台侧也忘了加」会全绿，失效形态正是「谁都没跑它」。 */
-  it("钩子 D 组**不再**执行这一步（它已在平台侧，见 §13.5.17）", () => {
+  /* 这一条守的动作**变过两次**：先接进钩子 → 再挪到平台侧 →
+   * 现在回到提交这一跳（`check-doc-references.cjs` 纯文本、零网络、0.3s，判的是「文档里
+   * 的裸值 / 路径 / 命令与权威源一致」，秒级且每次提交的文档改动都该当场发现）。
+   * 两半都要在：钩子 D0 里有它、平台侧 GA master-gate 也有它（第二层）。 */
+  it("钩子 D0 真的执行这一步（判据就是 scripts/gates/check-doc-references.cjs）", () => {
     const hit = steps.find((s) => s.cmd.includes("scripts/gates/check-doc-references.cjs"));
     expect(
       hit,
-      `门禁链 ${steps.length} 步里又有 doc:check 了 —— 它已随 ISSUE #1975 挪到平台侧 ` +
-        "（`.cnb.yml` 的「文档引用与权威源一致」）。要么把它从钩子里去掉，要么同步改本判据",
-    ).toBeUndefined();
+      `门禁链 ${steps.length} 步里没有 doc:check —— 它是秒级的纯文本判据，` +
+        "不进提交这一跳就会漂到没人当场看见（口径见 §13.5.17）",
+    ).toBeDefined();
+    expect(hit?.label).toBe("文档引用与权威源一致");
   });
 
-  it("平台侧真的在跑这一步（挪走 ≠ 没人跑）", () => {
+  it("平台侧那一步仍在（第二层）", () => {
     const executor = platformExecutor("文档引用与权威源一致");
     expect(
       executor,
       "平台侧（`.cnb.yml` 的 stage 清单与聚合档 `重档静态判据` 的条目表）都没有" +
-        "「文档引用与权威源一致」—— 钩子撤掉 + 平台侧没加 = 这条判据一个执行者都没有，" +
-        "而它正是本判据要拦的形态（§13.5.17）",
+        "「文档引用与权威源一致」—— 提交那一跳之外还得有第二层（§13.5.17）",
     ).not.toBeNull();
     expect(
       executor?.command,
@@ -267,95 +268,6 @@ describe("注释语言棘轮在钩子里（ISSUE #1451）", () => {
       script,
       "头部那句「供 .githooks/pre-commit …调用」是这次事故的判据，别让它消失",
     ).toContain("供 .githooks/pre-commit");
-  });
-});
-
-/**
- * API 文档生成与自检：已从 D 组挪到平台侧（#1329 收尾 → #1975），#2231 改了判据对象，
- * 2026-11-05 又从 push **降到每日档**（ISSUE #2537：最晚次日 01:37 暴露，窗口 ≤24h）。它带的
- * `--staged` 输入面是 typedoc 的解析根（几乎任何源码/脚本/用例改动）。
- * 判两半：钩子里不再有它、平台侧那一步在且**不带 `--staged`**；#2231 后也不带 `--autofix`
- * （产物不进 git，自动修+再判让陈旧隐形）。
- */
-const DOCS_API = join(REPO_ROOT, "scripts", "gates/check-docs-api.cjs");
-
-describe("API 文档生成与自检（#1329 收尾 → #1975 挪执行者 → #2231 改判据对象 → #2537 降每日档）", () => {
-  const hook = readFileSync(HOOK, "utf8");
-  const steps = hookGateSteps(hook);
-
-  it("钩子 D 组**不再**执行这一步（它已在平台侧，见 §13.5.17）", () => {
-    const hit = steps.find((s) => s.cmd.includes("scripts/gates/check-docs-api.cjs"));
-    expect(
-      hit,
-      `门禁链 ${steps.length} 步里又有 docs-api 同步了 —— 它已随 ISSUE #1975 挪到平台侧 ` +
-        "（`.cnb.yml` 每日档的「每日 API 文档生成与自检」）。要么把它从钩子里去掉，要么同步改本判据",
-    ).toBeUndefined();
-  });
-
-  it("平台侧那一步在，且是**全量档**（`--staged` 在平台侧恒跳过 = 白挂）", () => {
-    const executor = platformExecutor("每日 API 文档生成与自检");
-    expect(
-      executor,
-      "平台侧（`.cnb.yml` 的每日档 stage 清单与聚合档 `重档静态判据` 的条目表）都没有" +
-        "「每日 API 文档生成与自检」—— 钩子撤掉 + 每日档没加 = 这一格又回到" +
-        "「没人跑」的形态（§13.5.17 / ISSUE #2537）",
-    ).not.toBeNull();
-    expect(executor?.command, "平台侧那一步的原文块解析不出来（名字被改了？）").toBeTruthy();
-    expect(
-      executor?.command,
-      "平台侧那一步带了 `--staged`：平台侧的工作区就是这次要判的那份源码，" +
-        "`--staged` 在那里读的是「本次暂存」，恒为空 ⇒ 这一步恒跳过（挂了等于没挂）",
-    ).not.toContain("--staged");
-  });
-
-  it("平台侧那一步**不带 `--autofix`**（产物不再进 git，没有「自动修完再提交」的对象）", () => {
-    /* ISSUE #2231 现场：master 产物与源差 9 处而平台**报绿** —— 带 `--autofix` 就会就地重生成再判，第二次一致 ⇒ 退 0，
-     * 「修好了」与「本来就对」同形 ⇒ 漂移在 CI 隐形。产物搬出 git 后该格改判「本轮产物可不可用」，自动修旗标必须摘掉。
-     * ⚠️ #3504 起执行者是 GA daily.yml 的 `API 文档生成与自检` step —— 只核那一行的 `run:`（整块里注释出现旗标字面量不等于这一格带着它）。 */
-    const daily = readFileSync(join(REPO_ROOT, ".github/workflows/daily.yml"), "utf8");
-    const marker = `      - name: ${DAILY_GATE_EXECUTORS["每日 API 文档生成与自检"]}`;
-    const at = daily.indexOf(marker);
-    expect(at, "daily.yml 里解析不出「API 文档生成与自检」那一格").toBeGreaterThan(-1);
-    const next = daily.indexOf("\n      - name:", at + 1);
-    const step = daily.slice(at, next === -1 ? daily.length : next);
-    const script = step.split("\n").find((l) => /^\s*run:/.test(l));
-    expect(script, "GA 那一格解析不出 `run:` 行").toBeDefined();
-    expect(
-      script,
-      "平台侧那一步又带上了 `--autofix` —— 产物不再进 git，没有「自动修完再提交」的对象",
-    ).not.toContain("--autofix");
-  });
-
-  it("生成物**不再**提交进 git（判据对象换成了「这一轮生成的产物」）", () => {
-    /* 上一版在这里断言的是「产物仍然提交进 git（判据对象没被 .gitignore 摘掉）」——
-     * 判据的整个前提是「产物在仓库里」，而 ISSUE #2231 把那个前提撤了：产物进
-     * `.gitignore`，于是「提交进 git 的那份与源同不同步」这个问题**没有对象**了。
-     * 新的前提是「产物不在 git 里」—— 有人把它加回 git ⇒ 漂移那一族又活了。 */
-    const ignore = readFileSync(join(REPO_ROOT, ".gitignore"), "utf8");
-    expect(
-      ignore,
-      "`.gitignore` 里没有 `docs/api/` —— 产物又被搬回 git 了 ⇒ 「提交进 git 的那份与源同" +
-        "不同步」这个问题重新有对象，而那一格不再判它 ⇒ 漂移在 CI 上隐形（#2231 的现场）",
-    ).toContain("docs/api/");
-    /* 判据本身也不该再要求「产物目录事先存在」—— 它自己生成那一份。 */
-    const script = readFileSync(DOCS_API, "utf8");
-    expect(
-      script,
-      "判据里还留着「产物目录不存在 ⇒ 判红」那套 —— 产物不再进 git，判据自己生成一份",
-    ).not.toContain("生成物本应提交进 git");
-  });
-
-  it("脚本头写明它现在由**平台侧**调用（挪了执行者，承诺要跟着改）", () => {
-    /* 反向要求：这句话**现在**是真的（`.cnb.yml` 每日档里有那一步）。脚本头原先写的是
-     * 「供 .githooks/pre-commit 调用」—— 挪到平台侧之后那句就成了假承诺，而
-     * 「脚自称在哪跑」与「它真在哪跑」不一致正是本文件立案的那族形态（§13.5.12）。
-     * 判据只要求**指向平台侧那一份**，不钉具体措辞。 */
-    const script = readFileSync(DOCS_API, "utf8");
-    expect(
-      script,
-      "check-docs-api.cjs 的头部没写明它由平台侧 `.cnb.yml` 调用 —— " +
-        "脚本自称的执行者与实际不一致时，读的人（与下一个人）会被指到钩子里去找一步不存在的步骤",
-    ).toContain(".cnb.yml");
   });
 });
 
@@ -1086,6 +998,10 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是
    * 执行者），进了 D0 才是真阻断 —— 纯文本、零网络，只看本次暂存的新增行。 */
   ["仓库内容不留 tracker 号（新增行）", "node scripts/gates/check-issue-refs.mjs --staged"],
+  /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
+   * 0.3s；此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」
+   * 正是 D0 的入选口径。 */
+  ["文档引用与权威源一致", "node scripts/gates/check-doc-references.cjs"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
