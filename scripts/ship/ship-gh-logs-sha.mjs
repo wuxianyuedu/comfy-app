@@ -138,7 +138,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
   log(heading);
   const sections = String(text).split(/^== run /mu);
   /** @type {Array<{name:string, kind:"content"|"environment"|"unknown"}>} */
-  const readings = [];
+  const failureReadings = [];
   /** @type {string[]} */
   const archive = [
     scope === "all"
@@ -150,8 +150,11 @@ export function renderRelayLogs(text, meta, io, helpers) {
     if (!sec.trim()) {
       continue;
     }
-    const head = /^(?<id>[^\s]+)\s*\/\s*job「(?<name>[^」]*)」/u.exec(sec);
+    const head = /^(?<id>[^\s]+)\s*\/\s*job「(?<name>[^」]*)」(?:（(?<conclusion>[^）]+)）)?/u.exec(
+      sec,
+    );
     const label = head?.groups?.["name"] ?? "job";
+    const conclusion = head?.groups?.["conclusion"] ?? "";
     const clean = sec.replace(/^[^\n]*\n/u, "");
     const raw = extractFailureWindow(clean);
     if (raw.errors.length > 0) {
@@ -170,13 +173,21 @@ export function renderRelayLogs(text, meta, io, helpers) {
     for (const line of renderFailureWindow(`job「${label}」`, win)) {
       log(line);
     }
-    readings.push({ kind: classifyFailureName(label), name: label });
+    /* scope=all 是全量正文（含判绿 job）：只有真实结论判红的 job 才能喂给
+     * classifyFailureOrigin，否则绿跑的 heavy-gates/test-gates 会被念成「内容判据」。 */
+    if (scope !== "all" || RED_RUN_CONCLUSIONS.has(conclusion)) {
+      failureReadings.push({ kind: classifyFailureName(label), name: label });
+    }
     archive.push("", `== ${sec.split("\n")[0]}`, clean);
   }
   const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? helpers["GH_LOGS_DIR"]);
   log(`[ship] 全量日志已落盘：${absPath}（CNB 侧 relay 正文）`);
   log(`[ship] 清理提示：删掉 ${path.dirname(absPath)} 即可（系统临时目录，不进仓库）`);
-  log(`[ship] 结论：${classifyFailureOrigin(readings)}`);
+  if (scope === "all" && failureReadings.length === 0) {
+    log("[ship] 结论：这一跑判绿、没有失败 job");
+  } else {
+    log(`[ship] 结论：${classifyFailureOrigin(failureReadings)}`);
+  }
 }
 
 /**
