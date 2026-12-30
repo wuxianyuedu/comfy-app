@@ -1,72 +1,134 @@
 "use client";
 
-// 工作流 note 说明的翻译（ISSUE #4963）：网络调用只住在这层，组件保持纯展示（规范 17）。
-// 复用现有 /api/llm 链路（completeChat），不另起基础设施。按 note 的 id+text 缓存，
-// 切页签 / 重渲染不重译；同一段正文改了（text 变）才失效。
+// 工作流 note 说明的翻译：网络调用与持久化只住在这层，组件保持纯展示（规范 17）。
+// 译文按原文 hash 随工作流行持久化（服务端真源），刷新/换设备可直接切换查看；
+// 原文变了（hash 不匹配）就不展示旧译文，回到“翻译成中文”。
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { completeChat } from "~/lib/llm/browser";
+import { completeChatWithMeta } from "~/lib/llm/browser";
 import { buildWorkflowNoteTranslateMessages } from "~/lib/llm/prompts";
+import {
+  getWorkflowNoteTranslation,
+  hashWorkflowNoteText,
+  type WorkflowNoteTranslationEntry,
+  type WorkflowNoteTranslations,
+} from "~/lib/workflow/workflow-note-translations";
+import { useTRPC } from "~/trpc/react";
 
-export type NoteTranslationState = {
+export type NoteTranslationViewState = {
   /** 失败原因（可读），成功或空闲时为空串。 */
   error: string;
   /** 正在翻译中。 */
   loading: boolean;
-  /** 译文（已翻译成中文的正文），未翻译或不成功时为空串。 */
-  text: string;
+  /** 已有可展示的译文（来自持久化或本次刚翻译成功）。 */
+  saved: WorkflowNoteTranslationEntry | null;
 };
 
-const EMPTY_STATE: NoteTranslationState = { text: "", loading: false, error: "" };
-
-/** 缓存键：id + 正文 —— 同一 note 的正文没变就不重译。
- *  分隔符用可打印形式（noteId 是 ComfyUI 数字 id，不会含 `::`）。 */
 function noteKey(noteId: string, text: string): string {
-  return `${noteId}::${text}`;
+  return `${noteId}::${hashWorkflowNoteText(text)}`;
 }
 
-export function useWorkflowNoteTranslation() {
-  /* 缓存的是"已完成"的结果；in-flight 用另一个 ref 防同一 note 并发重复发请求。 */
-  const cacheRef = useRef<Map<string, NoteTranslationState>>(new Map());
+export type LlmModelInfo = {
+  configured: boolean;
+  model: string;
+  provider: "local" | "remote";
+};
+
+export function useWorkflowNoteTranslation(opts: {
+  noteTranslations: WorkflowNoteTranslations;
+  workflowId: string;
+}) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const configQuery = useQuery(trpc.llm.configGet.queryOptions());
+  const saveMutation = useMutation(trpc.workflow.setNoteTranslation.mutationOptions());
+
+  // 瞬态状态（loading / error）+ 本次会话刚保存的译文覆盖层（props 刷新前可见）。
+  const transientRef = useRef<Map<string, { error: string; loading: boolean }>>(new Map());
+  const localSavedRef = useRef<Map<string, WorkflowNoteTranslationEntry>>(new Map());
   const inflightRef = useRef<Set<string>>(new Set());
   const [, forceRender] = useState(0);
 
-  const translate = useCallback(async (noteId: string, text: string): Promise<void> => {
-    const key = noteKey(noteId, text);
-    if (cacheRef.current.has(key) || inflightRef.current.has(key)) {
-      return;
-    }
-    inflightRef.current.add(key);
-    cacheRef.current.set(key, { text: "", loading: true, error: "" });
-    forceRender((n) => n + 1);
-    try {
-      const result = await completeChat({
-        messages: buildWorkflowNoteTranslateMessages(text),
-        opts: { taskType: "chat" },
-      });
-      cacheRef.current.set(key, {
-        text: result.trim() === "" ? "（译文为空）" : result,
-        loading: false,
-        error: "",
-      });
-    } catch (error) {
-      cacheRef.current.set(key, {
-        text: "",
-        loading: false,
-        error: error instanceof Error ? error.message : "翻译失败",
-      });
-    } finally {
-      inflightRef.current.delete(key);
-      forceRender((n) => n + 1);
-    }
-  }, []);
+  const effectiveModel = useMemo((): LlmModelInfo => {
+    const cfg = configQuery.data?.config;
+    const model = typeof cfg?.model === "string" ? cfg.model.trim() : "";
+    const provider = cfg?.provider === "remote" ? "remote" : "local";
+    return { model, provider, configured: model !== "" };
+  }, [configQuery.data]);
 
-  const stateFor = useCallback(
-    (noteId: string, text: string): NoteTranslationState =>
-      cacheRef.current.get(noteKey(noteId, text)) ?? EMPTY_STATE,
-    [],
+  const translate = useCallback(
+    async (noteId: string, text: string): Promise<void> => {
+      const key = noteKey(noteId, text);
+      if (inflightRef.current.has(key)) {
+        return;
+      }
+      inflightRef.current.add(key);
+      transientRef.current.set(key, { loading: true, error: "" });
+      forceRender((n) => n + 1);
+      try {
+        const result = await completeChatWithMeta({
+          messages: buildWorkflowNoteTranslateMessages(text),
+          opts: { taskType: "chat" },
+        });
+        const trimmed = result.content.trim();
+        const translatedText = trimmed === "" ? "（译文为空）" : trimmed;
+        const saved = await saveMutation.mutateAsync({
+          id: opts.workflowId,
+          sourceText: text,
+          translatedText,
+          ...(result.model ? { model: result.model } : {}),
+          ...(result.provider ? { provider: result.provider } : {}),
+        });
+        const sourceHash = hashWorkflowNoteText(text);
+        const entry =
+          getWorkflowNoteTranslation(saved.noteTranslations, text) ??
+          ({
+            sourceHash,
+            lang: "zh-CN" as const,
+            text: translatedText,
+            ...(result.model ? { model: result.model } : {}),
+            ...(result.provider ? { provider: result.provider } : {}),
+            translatedAt: new Date().toISOString(),
+          } satisfies WorkflowNoteTranslationEntry);
+        localSavedRef.current.set(sourceHash, entry);
+        transientRef.current.set(key, { loading: false, error: "" });
+        // 刷新详情缓存，让 noteTranslations 真源更新（也会同步到其他视图）。
+        await queryClient.invalidateQueries(
+          trpc.workflow.detailFull.queryFilter({ id: opts.workflowId }),
+        );
+      } catch (error) {
+        /* catch-ignore: 翻译失败要回显到说明页签，错误文案已写入状态供 UI 展示 */
+        const message = error instanceof Error ? error.message : "翻译失败";
+        transientRef.current.set(key, { loading: false, error: message });
+      } finally {
+        inflightRef.current.delete(key);
+        forceRender((n) => n + 1);
+      }
+    },
+    [opts.workflowId, queryClient, saveMutation, trpc.workflow.detailFull],
   );
 
-  return useMemo(() => ({ stateFor, translate }), [stateFor, translate]);
+  const stateFor = useCallback(
+    (noteId: string, text: string): NoteTranslationViewState => {
+      const hash = hashWorkflowNoteText(text);
+      const saved =
+        getWorkflowNoteTranslation(opts.noteTranslations, text) ??
+        localSavedRef.current.get(hash) ??
+        null;
+      const transient = transientRef.current.get(noteKey(noteId, text));
+      return {
+        saved,
+        loading: transient?.loading ?? false,
+        error: transient?.error ?? "",
+      };
+    },
+    [opts.noteTranslations],
+  );
+
+  return useMemo(
+    () => ({ stateFor, translate, effectiveModel, configLoading: configQuery.isLoading }),
+    [stateFor, translate, effectiveModel, configQuery.isLoading],
+  );
 }

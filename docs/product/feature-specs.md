@@ -974,17 +974,21 @@
 - 状态：已上线
 - 需求：不打开工作流编辑器就能在工作流库详情查看工作流内 note 节点的说明正文
   （ISSUE #4963）。note 说明常含模型用法、参数含义等关键信息，且可能是英文，
-  需要在同一页签里翻译成中文。
+  需要在同一页签里翻译成中文，并可复用已翻译结果。
 - 行为与验收：详情新增「说明」页签（默认不选中），列出该工作流所有 note 节点，
-  每条展示「剥掉 `Note:` 前缀的标题 + 原文正文」；点「翻译成中文」用已配置的
-  LLM 把正文译成中文，节点名 / 参数名 / 模型名等技术标识符原样保留；
-  译文按 note 的 id+正文缓存（切页签不重译，正文变了才重译）；翻译中给 loading、
-  失败给可读原因与重试出口，不静默吞；没有 note 时给空态。note 数据来自
-  `workflow.detailFull` 富化的 `notes`，零新增详情请求；翻译复用现有 `/api/llm`
-  链路（`completeChat`），不另起基础设施。
+  每条展示「剥掉 `Note:` 前缀的标题 + 原文正文」；页签显示当前生效翻译模型
+  （模型名 + 本地/远程），未配置时就地给出“去设置”指引。点「翻译成中文」用已配置的
+  LLM 把正文译成中文，节点名 / 参数名 / 模型名等技术标识符原样保留；翻译成功后
+  译文按原文 hash 随工作流行持久化（`noteTranslations`），后续打开可直接切换
+  「原文 / 中文」查看，不再重复调 LLM。原文变更（hash 不匹配）时不展示旧译文，
+  需重新翻译；翻译中给 loading，失败给带模型名的可读原因与重试出口，不静默吞；
+  没有 note 时给空态。note 数据与已存译文来自 `workflow.detailFull`，翻译复用
+  现有 `/api/llm` 链路（非流式返回模型元信息），不另起基础设施。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowNotesTab.tsx`、
   `src/components/studio/workflow-library/hooks/use-workflow-note-translation.ts`、
+  `src/lib/workflow/workflow-note-translations.ts`（hash/解析/写回）、
   `src/lib/llm/prompts.ts`（翻译 system prompt）、
+  `src/lib/llm/browser.ts`、`src/app/api/llm/route.ts`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
 #### FR-WF-16 App Mode 作为 IO 主配置（自动判定来源）

@@ -13,6 +13,7 @@ import { asRecord, type ApiWorkflowNode } from "~/lib/comfyui/raw";
 import { isRecord } from "~/lib/is-record";
 import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
 import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
+import type { WorkflowNoteTranslations } from "~/lib/workflow/workflow-note-translations";
 import type {
   DetailNodeView,
   RawNodeMeta,
@@ -79,6 +80,8 @@ export type WorkflowDetailFull = {
   name: string;
   nodes: Array<DetailNodeView>;
   notes: Array<WorkflowDetailNote>;
+  /** 说明页签译文（按原文 hash）；旧缓存条目可能缺失。 */
+  noteTranslations?: WorkflowNoteTranslations;
   /** `paramMap` JSON 列。形状的唯一出处是 `WorkflowParamMap` —— 这里声明成
    *  「一层 key → string」曾与运行时不符（库里是按模式归拢的三层结构），且没有
    *  任何消费点按它读（`buildWorkflowDetailJson` 此前靠 `as` 洗白）。 */

@@ -181,7 +181,11 @@ const DetailTabsPane = (props: {
         {isLoading ? (
           <TabContentLoading label={DETAIL_LOADING_LABEL} />
         ) : (
-          <WorkflowNotesTab notes={controller.notes} />
+          <WorkflowNotesTab
+            notes={controller.notes}
+            noteTranslations={controller.noteTranslations}
+            workflowId={workflow.id}
+          />
         )}
       </TabsContent>
 

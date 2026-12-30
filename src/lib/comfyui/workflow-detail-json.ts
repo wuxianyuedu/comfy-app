@@ -27,6 +27,7 @@ import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { parseWorkflowParamMap } from "~/lib/workflow/workflow-param-map";
+import { parseWorkflowNoteTranslations } from "~/lib/workflow/workflow-note-translations";
 import {
   buildRawInputs,
   buildRawNodeMeta,
@@ -362,6 +363,7 @@ export async function buildWorkflowDetailJson(input: {
 
   const groups = buildDetailGroups(raw);
   const notes = buildDetailNotes(raw);
+  const noteTranslations = parseWorkflowNoteTranslations(tpl.noteTranslations);
 
   /* 执行载荷恒为 RAW 原件 —— comfy-cli 直接吃它（按节点类定义做权威 UI→API
    * 转换），所以可执行性就是「rawJson 列有没有内容」（判据的唯一出处
@@ -396,6 +398,7 @@ export async function buildWorkflowDetailJson(input: {
     positions,
     groups,
     notes,
+    noteTranslations,
     rawNodes: rawNodeMeta,
     format: "raw",
     hasRaw: detailHasRaw,
