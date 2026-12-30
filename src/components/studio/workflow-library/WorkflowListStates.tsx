@@ -11,18 +11,22 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { WorkflowListEmptyState } from "./WorkflowListEmptyState";
 
 export const WorkflowListStates = ({
+  hasActiveFilters = false,
   loadError = null,
   loading = false,
   localRootsHint = null,
+  onClearFilters,
   onImport,
   onRefresh,
   onSearchChange,
   search,
   stalled = false,
 }: {
+  hasActiveFilters?: boolean | undefined;
   loadError?: string | null;
   loading?: boolean;
   localRootsHint?: string | null;
+  onClearFilters?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onRefresh?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
@@ -96,7 +100,9 @@ export const WorkflowListStates = ({
   }
   return (
     <WorkflowListEmptyState
+      hasActiveFilters={hasActiveFilters}
       localRootsHint={localRootsHint}
+      onClearFilters={onClearFilters}
       onImport={onImport}
       onSearchChange={onSearchChange}
       search={search}

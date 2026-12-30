@@ -11,7 +11,8 @@ import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
-import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
+import { useWorkflowEncapsulationFromContracts } from "./hooks/use-workflow-encapsulation";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   deriveFormatFlags,
   deriveSyncFlags,
@@ -55,9 +56,11 @@ const WorkflowGridCard = ({
   onToggleBatch,
   onToggleFavorite,
   onTogglePin,
+  modeContracts,
 }: {
   batchSelected: boolean;
   favorite: boolean;
+  modeContracts: Array<ModeContract>;
   onClick: () => void;
   onToggleBatch: () => void;
   onToggleFavorite: () => void;
@@ -69,11 +72,14 @@ const WorkflowGridCard = ({
 }) => {
   const { usable } = deriveFormatFlags(workflow);
   const { missing, canResync } = deriveSyncFlags(workflow);
-  const { status: encapsulation } = useWorkflowEncapsulation({
-    io: workflow.workflowIO ?? null,
-    paramMap: workflow.paramMap ?? null,
-    mode: workflow.defaultMode ?? workflow.taskType,
-  });
+  const { status: encapsulation } = useWorkflowEncapsulationFromContracts(
+    {
+      io: workflow.workflowIO ?? null,
+      paramMap: workflow.paramMap ?? null,
+      mode: workflow.defaultMode ?? workflow.taskType,
+    },
+    modeContracts,
+  );
   /* 卡片与列表行同一份就绪口径：对外参数配好了**且**模型挂上了才给绿 ✓。 */
   const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
   return (
@@ -140,6 +146,7 @@ export const WorkflowGridView = ({
   batch,
   favorites,
   markRecent,
+  modeContracts,
   onSelect,
   pinned,
   selectedId,
@@ -151,6 +158,7 @@ export const WorkflowGridView = ({
   batch?: WorkflowBatchController | undefined;
   favorites: Record<string, true>;
   markRecent: (id: string) => void;
+  modeContracts: Array<ModeContract>;
   onSelect: (id: string) => void;
   pinned: Record<string, true>;
   selectedId?: string | null | undefined;
@@ -166,6 +174,7 @@ export const WorkflowGridView = ({
           batchSelected={batch?.selectedIds.has(workflow.id) ?? false}
           favorite={!!favorites[workflow.id]}
           key={workflow.id}
+          modeContracts={modeContracts}
           onClick={() => {
             markRecent(workflow.id);
             pickWorkflowItem(workflow.id, batch, selectionMode, onSelect);

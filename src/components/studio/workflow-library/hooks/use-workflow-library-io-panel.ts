@@ -170,13 +170,22 @@ function useWorkflowLibraryIoDraftState({
     return out;
   }, [draft, workflowIO]);
 
-  /* 「恢复默认」是否可用：当前模式落过覆盖就亮。 */
+  /* 「恢复默认」是否可用：当前模式有覆盖，或有自定义显示名/排序时可恢复。 */
   const hasModeOverrides = useMemo(
     () =>
-      effectiveMode !== null &&
-      effectiveMode !== "" &&
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      Object.values(draft).some((entry) => entry?.modeOverrides?.[effectiveMode] !== undefined),
+      Object.values(draft).some((entry) => {
+        if (entry.label !== undefined && entry.label !== "") {
+          return true;
+        }
+        if (typeof entry.displayOrder === "number") {
+          return true;
+        }
+        return (
+          effectiveMode !== null &&
+          effectiveMode !== "" &&
+          entry.modeOverrides?.[effectiveMode] !== undefined
+        );
+      }),
     [draft, effectiveMode],
   );
 
@@ -339,10 +348,24 @@ function useWorkflowLibraryIoHandlers({
   );
 
   const handleReset = useCallback(() => {
-    if (effectiveMode === null || effectiveMode === "") {
-      return;
+    const cleared =
+      effectiveMode !== null && effectiveMode !== ""
+        ? clearModeOverrides(draft, effectiveMode)
+        : draft;
+    let changed = cleared !== draft;
+    const next: WorkflowIOMap = {};
+    for (const [key, entry] of Object.entries(cleared)) {
+      if (entry.label === undefined && entry.displayOrder === undefined) {
+        next[key] = entry;
+        continue;
+      }
+      changed = true;
+      const rest = { ...entry };
+      delete (rest as { label?: unknown }).label;
+      delete (rest as { displayOrder?: unknown }).displayOrder;
+      next[key] = rest;
     }
-    commit(clearModeOverrides(draft, effectiveMode), { immediate: true });
+    commit(changed ? next : draft, { immediate: true });
   }, [commit, draft, effectiveMode]);
 
   /* 参数顺序可调（与编辑器内查看同能力）：拖到某一行的前 / 后即改原始列并重编

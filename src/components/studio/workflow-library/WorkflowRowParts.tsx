@@ -111,6 +111,7 @@ export const WorkflowRowControls = ({
   onTogglePin,
   favorite,
   onToggleFavorite,
+  selected = false,
 }: {
   batchSelected: boolean;
   favorite: boolean;
@@ -118,6 +119,7 @@ export const WorkflowRowControls = ({
   onToggleFavorite?: (() => void) | undefined;
   onTogglePin?: (() => void) | undefined;
   pinned: boolean;
+  selected?: boolean | undefined;
   selectionMode: boolean;
   workflowName: string;
 }) => (
@@ -130,14 +132,32 @@ export const WorkflowRowControls = ({
       />
     )}
     {onTogglePin && (
-      <WorkflowRowPinButton onToggle={onTogglePin} pinned={pinned} workflowName={workflowName} />
+      <span
+        className={cn(
+          "shrink-0 transition-opacity",
+          pinned || selected
+            ? "opacity-100"
+            : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+        )}
+      >
+        <WorkflowRowPinButton onToggle={onTogglePin} pinned={pinned} workflowName={workflowName} />
+      </span>
     )}
     {onToggleFavorite && (
-      <WorkflowRowFavoriteButton
-        favorite={favorite}
-        onToggle={onToggleFavorite}
-        workflowName={workflowName}
-      />
+      <span
+        className={cn(
+          "shrink-0 transition-opacity",
+          favorite || selected
+            ? "opacity-100"
+            : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+        )}
+      >
+        <WorkflowRowFavoriteButton
+          favorite={favorite}
+          onToggle={onToggleFavorite}
+          workflowName={workflowName}
+        />
+      </span>
     )}
   </>
 );
