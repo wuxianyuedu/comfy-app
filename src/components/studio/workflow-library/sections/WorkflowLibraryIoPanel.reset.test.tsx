@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkflowLibraryIoPanel } from "./WorkflowLibraryIoPanel";
-import type { WorkflowIOEntry, WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 
 describe("WorkflowLibraryIoPanel reset", () => {
   it("恢复默认会清除显示名、排序和当前模式覆盖", () => {
@@ -24,9 +24,9 @@ describe("WorkflowLibraryIoPanel reset", () => {
       },
     };
     const workflowIO: WorkflowIOMap = {
-      [stepsKey]: { ...base, label: "步数", type: "INT", defaultValue: 20 } as WorkflowIOEntry,
+      [stepsKey]: { ...base, label: "步数", type: "INT", defaultValue: 20 },
     };
-    const onPatchWorkflowIO = vi.fn().mockResolvedValue(undefined);
+    const onPatchWorkflowIO = vi.fn();
     render(
       <WorkflowLibraryIoPanel
         activeMode="t2i"

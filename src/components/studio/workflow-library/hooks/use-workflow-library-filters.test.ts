@@ -8,10 +8,11 @@ vi.mock("~/lib/browser-storage", () => ({
 vi.mock("~/lib/workflow/workflow-run-store", () => ({
   getWorkflowRunStoreSnapshot: vi.fn(() => 0),
   listWorkflowRuns: vi.fn(() => []),
-  subscribeWorkflowRunStore: vi.fn(() => () => {}),
+  subscribeWorkflowRunStore: vi.fn(() => () => undefined),
 }));
 
 import { useWorkflowLibraryFilters } from "./use-workflow-library-filters";
+import type { WorkflowRow } from "../workflow-library-config";
 
 const row = (id: string, name: string) =>
   ({
@@ -26,7 +27,7 @@ const row = (id: string, name: string) =>
     paramMap: null,
     enabled: true,
     updatedAt: "2026-01-01T00:00:00.000Z",
-  }) as never;
+  }) as unknown as WorkflowRow;
 
 describe("useWorkflowLibraryFilters", () => {
   it("清除筛选会重置搜索与筛选项，且可识别选中项被筛选隐藏", () => {
