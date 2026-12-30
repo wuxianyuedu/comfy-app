@@ -18,6 +18,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { copyGateDeps } from "./helpers/gate-repo";
+
 const SCRIPTS_DIR = path.resolve(__dirname, "../scripts");
 const SCRIPT = path.join(SCRIPTS_DIR, "gates/check-gate-repo-boilerplate.cjs");
 
@@ -45,12 +47,8 @@ function gate(
   roots.push(root);
   mkdirSync(path.join(root, "scripts", "gates"), { recursive: true });
   copyFileSync(SCRIPT, path.join(root, "scripts", "gates/check-gate-repo-boilerplate.cjs"));
-  /* 判据共用的扫描读取器（`gate-` 前缀，不是 `check-`）：少带时本判据在临时仓库里
-   * 直接 MODULE_NOT_FOUND，用例读到的是「门禁坏了」而不是「夹具缺一块」。 */
-  copyFileSync(
-    path.join(SCRIPTS_DIR, "gates/gate-scan-read.cjs"),
-    path.join(root, "scripts", "gates/gate-scan-read.cjs"),
-  );
+  /* 判据共用的扫描读取器及其传递依赖一起补齐，避免临时仓库缺模块误报。 */
+  copyGateDeps(path.join(root, "scripts", "gates/check-gate-repo-boilerplate.cjs"));
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(root, rel);
     mkdirSync(path.dirname(abs), { recursive: true });
