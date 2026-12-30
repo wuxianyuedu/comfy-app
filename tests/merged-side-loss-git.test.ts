@@ -72,7 +72,7 @@ describe("historyByFile —— 一次遍历换掉逐文件 git log", () => {
     "",
     `@${SHA_B}`,
     "src/deep/nested file.ts",
-    "docs/api/ignored.html",
+    "docs/generated/ignored.html",
     "",
     `@${SHA_C}`,
     "src/a.ts",

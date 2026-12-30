@@ -112,20 +112,20 @@ describe("check-merged-side-loss —— 整份退回的事后复算", () => {
     expect(output).toContain("--baseline");
   });
 
-  test("⑤ 生成物排除：docs/api 退回成旧版不报", ({ repo }) => {
-    repo.write("docs/api/modules/lib_x.html", "<html>v1</html>\n");
+  test("⑤ 生成物排除：docs/generated 退回成旧版不报", ({ repo }) => {
+    repo.write("docs/generated/modules/lib_x.html", "<html>v1</html>\n");
     repo.write("src/a.ts", "export const a = 1;\n");
     repo.git("add", "-A");
     repo.git("commit", "-q", "-m", "chore: 初始化");
     const good = out(repo.dir, "rev-parse", "HEAD");
 
-    repo.write("docs/api/modules/lib_x.html", "<html>v2</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v2</html>\n");
     repo.write("src/a.ts", "export const a = 2;\n");
     repo.git("add", "-A");
     repo.git("commit", "-q", "-m", "docs: 重生文档");
 
     // 结果把产物整份取回 v1（常态），但源文件正常前移 → 不该报。
-    repo.write("docs/api/modules/lib_x.html", "<html>v1</html>\n");
+    repo.write("docs/generated/modules/lib_x.html", "<html>v1</html>\n");
     repo.write("src/a.ts", "export const a = 3;\n");
     repo.git("add", "-A");
     repo.git("commit", "-q", "-m", "merge: 解冲突");

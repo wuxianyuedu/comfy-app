@@ -74,9 +74,8 @@ describe("randomToken", () => {
 });
 
 describe("randomToken 的补齐分支", () => {
-  it("请求长度超过单次随机段长度时继续拼（while 循环不是摆设）", () => {
-    /* `Math.random().toString(36).slice(2)` 的长度是**不定**的，
-     * 所以出口用 while 一直补到够长 —— 这一支不写用例就永远走不到。 */
+  it("请求长标记时逐字符补齐到指定长度（while 循环不是摆设）", () => {
+    /* CSPRNG 按字节拒绝采样、逐字符补到够长 —— 这一支不写用例就永远走不到。 */
     const token = randomToken(40);
     expect(token).toHaveLength(40);
   });
