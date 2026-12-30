@@ -63,7 +63,7 @@ export function handleWorkflowGridKeyDown(
   if (index === -1) {
     return;
   }
-  let nextIndex = index;
+  let nextIndex: number;
   if (isKeyIn(event.key, [KEY.ArrowDown, KEY.ArrowRight])) {
     nextIndex = Math.min(items.length - 1, index + 1);
   } else if (isKeyIn(event.key, [KEY.ArrowUp, KEY.ArrowLeft])) {
@@ -233,6 +233,7 @@ export const WorkflowGridView = ({
       }}
       ref={gridRef}
       role="listbox"
+      tabIndex={-1}
     >
       {workflows.map((workflow) => (
         <WorkflowGridCard
