@@ -369,7 +369,8 @@ async function main() {
   return 0;
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+const entry = process.argv[1];
+if (entry && resolve(entry) === import.meta.filename) {
   try {
     process.exitCode = await main();
   } catch (error) {
