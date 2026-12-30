@@ -197,7 +197,7 @@ function main() {
 module.exports = { judgeCoverage };
 
 /* 判据被 import（自证测试喂 `judgeCoverage`）时不许跑 main —— 那会把承载它的
- * vitest 进程一起 exit 掉。同 `check-docs-api.cjs` 的守卫。 */
+ * vitest 进程一起 exit 掉。 */
 if (require.main === module) {
   process.exit(main());
 }
