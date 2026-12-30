@@ -14,7 +14,6 @@ import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Spinner } from "~/components/ui/spinner";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
 import { isKeyIn } from "~/lib/keyboard";
 import { cn } from "~/lib/utils";
@@ -183,22 +182,22 @@ export const WorkflowTreeBranchRow = ({
   expanded: boolean;
   node: WorkflowTreeNode;
   onToggle: () => void;
-  /** 吸顶浮层里的只读副本：不参与键盘树顺序，仅承接鼠标折叠。 */
+  /** 吸顶浮层里的副本：不参与键盘树顺序（仍保留可读语义供读屏与点击折叠）。 */
   pinned?: boolean;
 }) => {
   /* 分组行是悬在内容卡片上方的分区标题，不是卡片本身：ghost 变体自带的
    * `aria-expanded:bg-muted` 会把展开态染成与叶子相同的 `bg-subtle`，
    * 因此显式覆盖回侧栏底 `bg-panel-deep`。两级计数保持同形、右内距同用
    * `px-2`；二级左缩进用 padding 表达（按钮 `w-full`，`ml-*` 会撑出横向滚动条）。
-   * 虚拟列表里的原始行保留 sticky 类只是历史形态；真正吸顶由外层独立浮层承担。 */
+   * 虚拟列表内的原始行不再自带 CSS sticky：吸顶只由外层独立浮层一套机制承担，
+   * 否则 TanStack Virtual 的绝对定位 + transform 行里 sticky 会与浮层重叠成双标题。 */
   const isTop = depth === 0;
   return (
     <Button
       aria-expanded={expanded}
-      aria-hidden={pinned ? true : undefined}
       aria-level={depth + 1}
       className={cn(
-        pinned ? "h-8" : cn(stickyTreeHeaderClass(depth, "bg-panel-deep"), "h-auto"),
+        pinned ? "h-8" : "h-auto",
         "aria-expanded:bg-panel-deep flex w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
         isTop
           ? "border-border-subtle text-ink-bright aria-expanded:text-ink-bright border text-xs font-semibold"
@@ -250,8 +249,11 @@ export const WorkflowTreePinnedHeaders = ({
     return null;
   }
   return (
-    <div className="z-base sticky top-0 h-0 w-full" data-slot="tree-pinned-headers">
-      <div className="bg-panel-deep border-border-subtle flex flex-col gap-0.5 rounded-md border shadow-sm">
+    <div className="z-canvas-max sticky top-0 h-0 w-full" data-slot="tree-pinned-headers">
+      <div
+        className="bg-panel-deep border-border-subtle flex w-full flex-col gap-0.5 rounded-md border shadow-sm"
+        data-slot="tree-pinned-panel"
+      >
         {rows.map((row) => (
           <WorkflowTreeBranchRow
             depth={row.depth}
