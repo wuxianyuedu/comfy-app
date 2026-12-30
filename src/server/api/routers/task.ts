@@ -1,4 +1,4 @@
-/* oxlint-disable max-lines -- 存量超限路由待拆分，本次只收门禁不扩范围 */ /* sequential-await: 顺序依赖：每条各自收口，串行避免与派发循环抢同一个槽 */
+/* oxlint-disable max-lines -- 存量超限路由待拆分，本次只收门禁不扩范围 sequential-await: 顺序依赖每条各自收口串行避免与派发循环抢同一个槽 */
 import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -429,7 +429,6 @@ export const taskRouter = createTRPCRouter({
     await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
     return { ok: true, newTaskId: created.id };
   }),
-
   /** 打开产物目录：返回 comfyapp:// 深链（协议未注册时的引导见 openTaskFolder）。 */
   openFolder: authedProcedure
     .input(z.object({ id: z.string() }))
