@@ -63,7 +63,8 @@ export type WorkspaceViewStackProps = {
   onConsumeModelTestRetry: () => void;
   onConsumeSettingsSection: () => void;
   /** 删除一个项目（项目页内左列表底部的危险入口；上层删本地+服务端并关页签）。 */
-  onDeleteProject: (projectId: string) => void;
+  // oxlint-disable-next-line typescript/no-invalid-void-type -- 兼容同步上层回调与异步删除结果
+  onDeleteProject: (projectId: string) => Promise<boolean> | void;
   /** 项目页签无活跃项目时，闸门的两个出口。 */
   onEnterProject: () => void;
   onExitProject: () => void;

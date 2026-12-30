@@ -34,7 +34,8 @@ import {
 
 export type ProjectWorkspaceProps = {
   /** 删除本项目（上层负责：删本地+服务端、关页签、刷新活跃项目）。 */
-  onDeleteProject: (projectId: string) => void;
+  // oxlint-disable-next-line typescript/no-invalid-void-type -- 兼容同步上层回调（返回 void）与异步删除结果
+  onDeleteProject: (projectId: string) => Promise<boolean> | void;
   /** 旧的视图级跳转入口（项目主页入口卡 / 状态卡「去工坊继续」）—— 上层翻译成分区。 */
   onNavigate: (view: WorkspaceView) => void;
   /** 当前项目 id —— 页签绑定的那一个（多项目页签同场时各渲染各的，不读全局活跃）。 */
@@ -56,7 +57,7 @@ export const ProjectWorkspace = ({
   const toast = useToast();
   /* 左列表的阶段状态与项目主页同一份 production 派生（概览分区自己也取一份，
    * 两处口径一致；取数失败各自静默回落空态，与主页既有行为相同）。 */
-  const { overview, loading, error } = useProjectHome();
+  const { overview, loading, error: homeError } = useProjectHome();
 
   /* 当前分区：挂载时先读「这个项目最近被请求过哪个分区」—— 导航事件可能早于
    * 本容器挂载（页签刚打开、懒加载分块未到）发出，广播不补发；之后靠
@@ -99,10 +100,26 @@ export const ProjectWorkspace = ({
   }, []);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const handleConfirmDelete = useCallback(() => {
-    setConfirmDeleteOpen(false);
-    onDeleteProject(projectId);
-    toast.success(`已删除项目「${projectName}」`);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const handleConfirmDelete = useCallback(async () => {
+    setDeleteError(null);
+    setDeletingProject(true);
+    try {
+      const result = onDeleteProject(projectId);
+      const ok = result instanceof Promise ? await result : true;
+      if (ok === false) {
+        setDeleteError("删除失败，请检查网络或稍后重试");
+        return;
+      }
+      setConfirmDeleteOpen(false);
+      toast.success(`已删除项目「${projectName}」`);
+    } catch (error) {
+      /* catch-ignore: 删除失败原因展示在确认框内供用户重试 */
+      setDeleteError(error instanceof Error ? error.message : "删除失败，请稍后重试");
+    } finally {
+      setDeletingProject(false);
+    }
   }, [onDeleteProject, projectId, projectName, toast]);
 
   const renderMounted = (key: string) => {
@@ -153,7 +170,7 @@ export const ProjectWorkspace = ({
           }}
           onSelect={setSection}
           overview={overview}
-          unavailable={loading || error !== ""}
+          unavailable={loading || homeError !== ""}
         />
       </aside>
       <div className="min-h-0 min-w-0 flex-1">
@@ -172,14 +189,19 @@ export const ProjectWorkspace = ({
         cancelLabel="取消"
         confirmLabel="删除项目"
         danger
-        description={
-          `即将永久删除「${projectName}」。\n` + `该操作不可撤销，画布内的节点与连线将一并丢失。`
-        }
+        description={`即将永久删除「${projectName}」。\n该操作不可撤销：画布内的节点与连线、生成任务、成片与工坊内容（含磁盘产物）、系列归属等将一并永久删除。${deleteError === null ? "" : `\n删除失败：${deleteError}`}`}
+        initialFocus="cancel"
         onClose={() => {
-          setConfirmDeleteOpen(false);
+          if (!deletingProject) {
+            setConfirmDeleteOpen(false);
+            setDeleteError(null);
+          }
         }}
-        onConfirm={handleConfirmDelete}
+        onConfirm={() => {
+          void handleConfirmDelete();
+        }}
         open={confirmDeleteOpen}
+        pending={deletingProject}
         title="删除此画布项目？"
       />
     </div>

@@ -148,7 +148,13 @@ test.afterAll(async ({ playwright }) => {
 
 /** tRPC 返回的列表：不是数组按空列表处理（原 `(listed ?? [])` 的读法）。 */
 function recordList(value: unknown): Array<Record<string, unknown>> {
-  return isUnknownArray(value) ? value.filter(isRecord) : [];
+  if (isUnknownArray(value)) {
+    return value.filter(isRecord);
+  }
+  if (isRecord(value) && isUnknownArray(value["items"])) {
+    return value["items"].filter(isRecord);
+  }
+  return [];
 }
 
 /** 读一个字符串字段；不是字符串时按「没读到」处理（原断言的 `?: string`）。 */

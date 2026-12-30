@@ -21,8 +21,7 @@ import {
 } from "./canvas-store-internal";
 import {
   deleteProject,
-  deleteProjectOnServer,
-  fetchServerProjects,
+  fetchServerProjectsPage,
   toCanvasProject,
   upsertProject,
 } from "./canvas-store-server";
@@ -187,7 +186,9 @@ export const EVENT_FETCH_COALESCE_TTL_MS = 2000;
 
 let eventFetchInFlight: Promise<{
   entries: Array<ProjectListEntry>;
+  hasMore: boolean;
   ok: boolean;
+  total: number;
 }> | null = null;
 let eventFetchStartedAt = 0;
 
@@ -201,7 +202,9 @@ let eventFetchStartedAt = 0;
  */
 export async function listProjectsWithServer(options?: { coalesce?: boolean }): Promise<{
   entries: Array<ProjectListEntry>;
+  hasMore: boolean;
   ok: boolean;
+  total: number;
 }> {
   if (options?.coalesce === true) {
     const now = Date.now();
@@ -228,7 +231,9 @@ export async function listProjectsWithServer(options?: { coalesce?: boolean }): 
  */
 async function listProjectsWithServerFresh(): Promise<{
   entries: Array<ProjectListEntry>;
+  hasMore: boolean;
   ok: boolean;
+  total: number;
 }> {
   const localAll = readIndex();
   const byId = new Map<string, ProjectListEntry>();
@@ -243,7 +248,8 @@ async function listProjectsWithServerFresh(): Promise<{
     });
   }
   try {
-    const serverProjects = await fetchServerProjects();
+    const page = await fetchServerProjectsPage();
+    const serverProjects = page.rows;
     for (const row of serverProjects) {
       const serverCopy = toCanvasProject(row);
       const local = byId.get(row.id);
@@ -254,51 +260,20 @@ async function listProjectsWithServerFresh(): Promise<{
       const newer = serverCopy.updatedAt >= local.updatedAt ? serverCopy : local;
       byId.set(row.id, { ...newer, origin: "both" });
     }
-    return { entries: sortByUpdated(byId), ok: true };
+    return {
+      entries: sortByUpdated(byId),
+      hasMore: page.hasMore,
+      ok: true,
+      total: page.total,
+    };
   } catch (error) {
     /* 「服务端那份没拉到」与「服务端确实没有这一行」是两件事，读侧要能分辨
      * （`ok: false` ⇒ 界面别把「看不到」说成「不存在」）。日志照旧走
      * `sync-notice` 那一条诊断口 —— 本文件不许自己写 console。 */
     logSyncIssue("读取服务端项目列表失败，本屏只列出本地项目", error);
-    return { entries: sortByUpdated(byId), ok: false };
+    const entries = sortByUpdated(byId);
+    return { entries, hasMore: false, ok: false, total: entries.length };
   }
-}
-
-/**
- * 删**任何一行**（含索引里没有、只在服务端的那一种）。
- *
- * 与 `deleteProject` 的分工是判据而不是便利：`deleteProject` 的名字要在
- * **索引里**找，找不到就只剩「本机无操作」—— 服务端那一行留在原地、界面上
- * 也没有别的入口（这正是 ISSUE #1522 问的那个口子）。这里反过来以 `id` 为准：
- * 本机有就一并清（连带 active-id），服务端那份则照旧走
- * `deleteProjectOnServer` 那一条出口（失败按「重试有没有用」分两档处置）。
- *
- * `name` 由调用方给：索引里有就取索引的，索引里没有的那一行只有服务端给的
- * 名字可作提示文案（`SyncNotice.projectName` 要的是用户认得出的那个词）。
- */
-export function deleteProjectEverywhere(id: string, name?: string): void {
-  const local = readIndex().find((project) => project.id === id);
-  if (local) {
-    /* 索引里有 → 交给原有出口：它已经实现「清索引 + 清 active-id + 删服务端」
-     * 这三件事，不在这里重抄一遍（§12.12）。 */
-    deleteProject(id);
-    return;
-  }
-  /* 索引里没有这行：本机无状态可清，只删服务端那一份。active-id 指向它的
-   * 概率极低（索引都没有它），但真指向了就得一起清 —— 否则上层以为「我有
-   * 一个项目」，六个项目页签点进去全落空（与 `reapAllEmptyDrafts` 尾部
-   * 那条悬空 active 的处理同一口径）。 */
-  if (getActiveId() === id) {
-    removeStorageItem(ACTIVE_KEY);
-  }
-  deleteProjectOnServer({
-    id,
-    name: name ?? "",
-    updatedAt: Date.now(),
-    nodes: [],
-    edges: [],
-  });
-  emitChanged("delete-remote", id);
 }
 
 /** 改项目名（侧栏「项目」行右键菜单，ISSUE #4808）。重名沿用新建那套
