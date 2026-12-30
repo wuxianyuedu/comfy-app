@@ -7,6 +7,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { Button } from "~/components/ui/button";
+import { Badge } from "~/components/ui/badge";
+import { PageHeader } from "~/components/ui/page-header";
+import { SelectMenu } from "~/components/ui/select-menu";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Icon } from "~/components/ui/icon";
 import { ReadErrorState } from "~/components/ui/read-error-state";
@@ -26,7 +29,6 @@ import { useProjectOutputs } from "../hooks/use-project-outputs";
 import {
   OutputsCoverBanner,
   OutputsLoadMore,
-  OutputsPageHeader,
   outputsCountLabel,
   OutputsNoProjectState,
   taskCover,
@@ -104,6 +106,54 @@ function useCanvasProjectsIndex(): {
   }, []);
   return { projectId, projects, setProjectId };
 }
+
+/** 产出屏头部：项目切换器、刷新、数量徽标。 */
+const OutputsPageHeader = ({
+  badge,
+  name,
+  onRefresh,
+  onSelectProject,
+  projectId,
+  projects,
+}: {
+  badge: string;
+  name: string;
+  onRefresh: () => void;
+  onSelectProject: (id: string) => void;
+  projectId: string;
+  projects: Array<{ id: string; name: string }>;
+}) => {
+  return (
+    <PageHeader
+      actions={
+        <>
+          <SelectMenu
+            labels={Object.fromEntries(projects.map((p) => [p.id, p.name]))}
+            onChange={onSelectProject}
+            options={projects.map((p) => p.id)}
+            value={projectId}
+          />
+          <Button
+            className="border-border-strong text-ink-muted hover:text-ink h-auto rounded-lg px-3 py-2"
+            onClick={onRefresh}
+            size="sm"
+            variant="outline"
+          >
+            <Icon data-icon="inline-start" name="refresh-cw" size={16} />
+            刷新
+          </Button>
+        </>
+      }
+      className="mb-5"
+      extra={
+        <Badge className="mt-1" size="pill-md" tone="primary">
+          {badge}
+        </Badge>
+      }
+      title={name}
+    />
+  );
+};
 
 export const ProjectOutputs = () => {
   const { projectId, projects, setProjectId } = useCanvasProjectsIndex();

@@ -7,9 +7,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useElementBox } from "~/components/ui/use-element-box";
 import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Badge } from "~/components/ui/badge";
-import { PageHeader } from "~/components/ui/page-header";
-import { SelectMenu } from "~/components/ui/select-menu";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -334,54 +331,6 @@ export const OutputsLoadMore = ({
         加载更多（共 {total} 条）
       </Button>
     </div>
-  );
-};
-
-/** 产出屏头部：项目切换器、刷新、数量徽标。 */
-export const OutputsPageHeader = ({
-  badge,
-  name,
-  onRefresh,
-  onSelectProject,
-  projectId,
-  projects,
-}: {
-  badge: string;
-  name: string;
-  onRefresh: () => void;
-  onSelectProject: (id: string) => void;
-  projectId: string;
-  projects: Array<{ id: string; name: string }>;
-}) => {
-  return (
-    <PageHeader
-      actions={
-        <>
-          <SelectMenu
-            labels={Object.fromEntries(projects.map((p) => [p.id, p.name]))}
-            onChange={onSelectProject}
-            options={projects.map((p) => p.id)}
-            value={projectId}
-          />
-          <Button
-            className="border-border-strong text-ink-muted hover:text-ink h-auto rounded-lg px-3 py-2"
-            onClick={onRefresh}
-            size="sm"
-            variant="outline"
-          >
-            <Icon data-icon="inline-start" name="refresh-cw" size={16} />
-            刷新
-          </Button>
-        </>
-      }
-      className="mb-5"
-      extra={
-        <Badge className="mt-1" size="pill-md" tone="primary">
-          {badge}
-        </Badge>
-      }
-      title={name}
-    />
   );
 };
 
