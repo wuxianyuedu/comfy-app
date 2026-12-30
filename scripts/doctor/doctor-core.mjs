@@ -2,7 +2,7 @@
  * doctor-core.mjs —— `pnpm doctor:env` 的**纯判定层**（ISSUE #5448）。
  *
  * 这一层只回答一个问题：**「这一次拿到的读数该报哪一态」** —— 它不碰任何 IO
- * （`scripts/doctor/doctor-checks.mjs` 负责把十项既有入口的读数喂进来，`.mjs` 的
+ * （`scripts/doctor/doctor-checks.mjs` 负责把十一项既有入口的读数喂进来，`.mjs` 的
  * `doctor.mjs` 负责打印与退码）。分开的理由是规范 §11.1 / §11.2：判定要能被逐支钉死，
  * 而「怎么取数」那一半才需要真进程 / 真文件。
  *
@@ -33,7 +33,7 @@
  * @typedef {"ok" | "missing" | "unknown"} DoctorState
  */
 
-/** 态 → 退码（与 `agent:index` 的 0/1/2 逐条对齐；CLI 取十项的最大值）。 */
+/** 态 → 退码（与 `agent:index` 的 0/1/2 逐条对齐；CLI 取十一项的最大值）。 */
 export const STATE_CODE = { ok: 0, missing: 1, unknown: 2 };
 
 /** 态 → 人读标签（`unknown` 不许读成「没问题」，也不许读成「坏了」）。 */
@@ -72,7 +72,7 @@ export function item({ id, title, state, detail = "", next = [] }) {
 }
 
 /**
- * 十项里**最坏的那一态** = 汇总退码。`unknown` 压过 `missing` 压过 `ok`。
+ * 十一项里**最坏的那一态** = 汇总退码。`unknown` 压过 `missing` 压过 `ok`。
  *
  * 为什么是 max 而不是「有缺就 1」：一份「`.env` 缺 + 检索 MCP 没量到」的读数，
  * 退 1 会让读的人以为「修完 .env 就好了」，而那一项连查都没查成。
@@ -110,7 +110,7 @@ export function countStates(items) {
 }
 
 /**
- * 「转调回来的退出码」→ 三态。**这是十项共用的唯一翻译表**。
+ * 「转调回来的退出码」→ 三态。**这是十一项共用的唯一翻译表**。
  *
  * 三个入口（`check:toolchain` / `agent:index` / `check:deps-freshness`）的退码语义
  * 本身就已经是 0/1/2 = ok/红/没跑起来，所以这一层只认这三个数：**别的一律 `unknown`**
@@ -445,4 +445,46 @@ export function firstLine(text) {
     .map((l) => l.trim())
     .find((l) => l !== "");
   return line ?? "";
+}
+
+/**
+ * 开发实例读数 → 一项读数（`pnpm dev:status` 同一份判据）。
+ *
+ * 三态的分法（与 `describeMcpServers` 同一条口径）：
+ *   · `ok`      —— 量到了，且没有孤儿实例（有活实例也仍然是 `ok`：那是正常开发态）；
+ *   · `missing` —— 量到了，存在孤儿实例（占内存 / 占端口却没人管）：出口 `pnpm dev:clean --apply`；
+ *   · `unknown` —— 进程表 / 监听表没量到（探测命令没跑起来）。
+ *
+ * @param {{ total: number, orphans: Array<{ root: string, rssBytes: number }>, unavailable: string | null }} probe
+ * @returns {{ state: DoctorState, detail: string, next: string[] }}
+ */
+export function describeDevInstances(probe) {
+  if (probe.unavailable !== null) {
+    return {
+      state: "unknown",
+      detail: `进程表 / 监听表没量到：${probe.unavailable}`,
+      next: [],
+    };
+  }
+  if (probe.orphans.length === 0) {
+    return {
+      state: "ok",
+      detail: `本机 ${probe.total} 个检出实例，无孤儿（${probe.total === 0 ? "当前没有开发实例在跑" : "都是活会话"}）`,
+      next: [],
+    };
+  }
+  const mb = (/** @type {number} */ bytes) => `${(bytes / 1024 / 1024).toFixed(0)} MB`;
+  const listed = probe.orphans
+    .slice(0, 3)
+    .map((o) => `${o.root}（${mb(o.rssBytes)}）`)
+    .join(" / ");
+  const more = probe.orphans.length > 3 ? ` 等 ${probe.orphans.length} 个` : "";
+  return {
+    state: "missing",
+    detail: `发现 ${probe.orphans.length} 个孤儿开发实例：${listed}${more}`,
+    next: [
+      "pnpm dev:status                      # 只读清单（端口 / 内存 / 连接数）",
+      "pnpm dev:clean --apply               # 收掉孤儿（动手前逐 PID 复核归属）",
+    ],
+  };
 }
