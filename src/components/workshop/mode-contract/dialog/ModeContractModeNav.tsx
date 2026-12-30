@@ -15,7 +15,6 @@ import { useExpansionSet } from "~/components/ui/expansion-set";
 
 import { contractModeTree, type ContractModeTreeGroup } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
-import { ModeContractDeleteConfirm } from "./ModeContractDeleteConfirm";
 import { ModeContractModeTree } from "./ModeContractModeTree";
 import {
   ModeContractNavBatchActions,
@@ -206,9 +205,29 @@ export const ModeContractModeNav = ({
       ) : (
         <ModeContractModeTree
           actions={{
-            onDelete: modeActions
-              ? (mode) => {
-                  setConfirmDelete(mode);
+            deleteControl: modeActions
+              ? {
+                  confirm: {
+                    busy: modeActions.busy,
+                    contracts,
+                    error: modeActions.error,
+                    mode: confirmDelete,
+                    onCancel: () => {
+                      setConfirmDelete(null);
+                      modeActions.clearError();
+                    },
+                    onConfirm: (mode) => {
+                      setConfirmDelete(null);
+                      const nextSelected = new Set(visibleSelected);
+                      nextSelected.delete(mode);
+                      setSelected(nextSelected);
+                      void modeActions.onDelete(mode);
+                    },
+                  },
+                  onStart: (mode) => {
+                    setConfirmDelete(mode);
+                    modeActions.clearError();
+                  },
                 }
               : undefined,
             onSelect: (code) => {
@@ -229,25 +248,6 @@ export const ModeContractModeNav = ({
             storedCustomized,
             unsavedMode,
             usage,
-          }}
-        />
-      )}
-      {confirmDelete !== null && modeActions && (
-        <ModeContractDeleteConfirm
-          busy={modeActions.busy}
-          contracts={contracts}
-          error={modeActions.error}
-          mode={confirmDelete}
-          onCancel={() => {
-            setConfirmDelete(null);
-            modeActions.clearError();
-          }}
-          onConfirm={(mode) => {
-            setConfirmDelete(null);
-            const nextSelected = new Set(visibleSelected);
-            nextSelected.delete(mode);
-            setSelected(nextSelected);
-            void modeActions.onDelete(mode);
           }}
         />
       )}
