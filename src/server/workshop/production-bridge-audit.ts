@@ -4,6 +4,7 @@ import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import type { production } from "~/server/db/schema";
 import { auditWith } from "~/server/lib/audit-core";
+import { bridgeActorId, currentBridgeActor } from "./bridge-actor";
 import type { SessionContent, WorkshopExecutor } from "./production-bridge-types";
 
 function isSceneArray(v: unknown): v is Array<Scene> {
@@ -76,14 +77,19 @@ export async function auditBridgeSave(params: {
     event = "record_updated";
     action = "update";
   }
+  const actor = currentBridgeActor();
   try {
     await auditWith(params.exec, {
       event,
       userId: null,
       ip: "workshop-bridge",
-      meta: { project: params.projectId, source: "workshop-bridge" },
+      meta: {
+        project: params.projectId,
+        source: "workshop-bridge",
+        ...(actor === null ? {} : { agent: actor }),
+      },
       details: {
-        actorId: "workshop-bridge",
+        actorId: bridgeActorId(actor),
         actorType: "ai",
         action,
         objectId: params.projectId,
