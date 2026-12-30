@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { isRecord } from "~/lib/is-record";
 import { lintArgvOf } from "../scripts/gates/recompute-lint.mjs";
 import {
   lintFlagsOf,
@@ -20,6 +21,13 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ENTRY = path.join(ROOT, "scripts", "devtools", "verify-changed.mjs");
+
+/** `package.json` 里的某条 script 原文（读不到就当空串，判据照旧会红）。 */
+function scriptOf(pkg: unknown, key: string): string {
+  const scripts = isRecord(pkg) && isRecord(pkg["scripts"]) ? pkg["scripts"] : {};
+  const value = scripts[key];
+  return typeof value === "string" ? value : "";
+}
 
 describe("参数面", () => {
   it("认识的旗标各归各位；--changed 收一串路径", () => {
@@ -60,10 +68,7 @@ describe("lint 旗标只取 package.json 那一份", () => {
 
   it("package.json 的 lint:oxlint 仍带 --deny-warnings（零警告门槛依赖它）", () => {
     const pkg: unknown = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const script =
-      typeof pkg === "object" && pkg !== null && "scripts" in pkg
-        ? (pkg as { scripts: Record<string, string> }).scripts["lint:oxlint"]
-        : "";
+    const script = scriptOf(pkg, "lint:oxlint");
     expect(script).toContain("--deny-warnings");
     expect(script).toContain("--type-aware");
   });
