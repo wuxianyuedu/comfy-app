@@ -167,6 +167,14 @@ describe("gates:roi —— 维护热度", () => {
 });
 
 describe("gates:roi —— 维护热度：一次 git 全取", () => {
+  it("读路径的 git 调用带 `-c core.quotePath=false`（中文名文档不会被转义成恒 0）", () => {
+    /* 本仓有 20+ 份中文名规范文档：默认 `core.quotePath=true` 会把它们的路径变成
+     * `"docs/standards/15-\351\231\204\345\275\225.md"`，与真路径对不上 ⇒ 维护热度那一栏
+     * 对那些文件恒数成 0。静态判据在 tests/git-path-quoting.test.ts，这里钉住本脚本带它。 */
+    const src = readFileSync(path.join(ROOT, "scripts", "gates", "gate-roi.mjs"), "utf8");
+    expect(src).toContain("core.quotePath=false");
+  });
+
   it("`churnMap()` 在这份检出里读得到（不是 null），且给的是「路径 → 提交数」", () => {
     const counts = churnMap(90);
     expect(counts).not.toBeNull();

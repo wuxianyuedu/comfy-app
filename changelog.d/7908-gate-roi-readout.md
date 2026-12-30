@@ -16,3 +16,10 @@
   `theme:selection:report`（`theme:selection --report` 那条读数口，全仓零引用 —— 盘点时改用
   `node scripts/gates/selection-tone-uses.cjs --report`）。同一次提交里不删别的命令：
   `ui:primitives:report` / `theme:brand-soft:report` / `design:audit:json` 等仍在文档与用例里被点名。
+
+## Fixed
+
+- `gate-roi.mjs` 读 git 路径的那次 `git log --name-only` 带 `-c core.quotePath=false`：本仓 20+ 份
+  中文名规范文档在默认 `core.quotePath=true` 下会被转义成 `"docs/.../15-\351\231\204\345\275\225.md"`，
+  与盘上真路径对不上 ⇒ 维护热度那一栏对它们恒数成 0（平台 CI 的
+  `tests/git-path-quoting.test.ts` 静态判据抓到的）。
