@@ -86,6 +86,8 @@ export const SCRIPT_GROUPS: Array<{
       { name: "agent:index", fallback: "本地代码索引就绪读数（--init 才建索引）" },
       { name: "status:checkout", fallback: "本检出状态（分支 / 脏文件 / 在跑实例）" },
       { name: "inspect:runtime", fallback: "运行期读数（进程 / 端口 / 库）" },
+      { name: "dev:status", fallback: "各检出开发实例总览（端口 / 内存 / 连接数，只读）" },
+      { name: "dev:clean", fallback: "收掉孤儿开发实例（默认只列计划，--apply 才真收）" },
       { name: "logs", fallback: "按分区看日志（launcher / nextjs / services / tools）" },
       { name: "fetch:daily-shell", fallback: "从 CNB 每日档取纯壳并补齐本地快捷方式" },
     ],
