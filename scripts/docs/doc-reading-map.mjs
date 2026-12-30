@@ -106,7 +106,7 @@ export const DOC_READING_MAP = [
     scope: "跨平台行为 / 端口与文档",
     paths: [
       "src/lib/process/kill-process-tree.ts",
-      "src/lib/process/launch-path.ts",
+      "src/lib/comfyui/launch-path.ts",
       "scripts/app-port.mjs",
       "src-tauri/**",
     ],

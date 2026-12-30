@@ -96,16 +96,8 @@ grep -n "u-title" src/app/globals.css
 ## 5.1 TypeScript：同一属性指定两次
 
 编辑器报 `ts(2783) 多次指定了 "x"`（**项目钉的 `typescript6` 对此不报** —— 同一处
-代码命令行全绿、编辑器标红），所以只能按语法形态扫：
-
-```bash
-node scripts/gates/check-ts-duplicate-keys.cjs              # 判定（有命中即退 1；默认不含 *.test.*）
-node scripts/gates/check-ts-duplicate-keys.cjs --report     # 只出清单，不判失败
-node scripts/gates/check-ts-duplicate-keys.cjs --with-tests # 连测试一起扫（不进钩子）
-node scripts/gates/check-ts-duplicate-keys.cjs --json       # 机器可读
-```
-
-它已接进 `.githooks/pre-commit` 的 D 组「TS 重复属性判定」（实测存量 0，硬闸）。
+代码命令行全绿、编辑器标红），现由 oxlint `no-dupe-keys` 在 `pnpm lint` 中判定；
+测试文件按夹具豁免。
 
 ## 6. 查看可用脚本
 

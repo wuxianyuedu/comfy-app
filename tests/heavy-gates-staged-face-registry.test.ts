@@ -27,7 +27,6 @@ const EXPECTED = new Map<string, { args: Array<string>; face: string }>([
   ["scripts/gates/check-inline-style.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-cn-lost-classes.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-code-duplication.cjs", { args: [], face: "full-tree" }],
-  ["scripts/gates/check-circular-deps.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/run-ast-gates.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-unreachable-imports.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-reformat-only.cjs", { args: [], face: "not-judged" }],

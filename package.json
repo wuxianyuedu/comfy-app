@@ -125,6 +125,7 @@
     "storybook": "node scripts/devtools/storybook.mjs dev",
     "storybook:build": "node scripts/devtools/storybook.mjs build",
     "doc:check": "node scripts/gates/check-doc-references.cjs",
+    "doc:reading-table": "node scripts/docs/doc-reading-table.mjs",
     "doc:stale-scan": "node scripts/docs/doc-stale-scan.mjs",
     "production:reachability": "node scripts/gates/check-production-reachability.mjs --report",
     "code:dup-candidates": "node scripts/gates/check-code-duplication.cjs --candidates",

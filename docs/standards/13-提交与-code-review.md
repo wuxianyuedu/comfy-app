@@ -9,7 +9,7 @@
 - [ ] **反模式速查表**（见 [14](14-反模式速查表.md)）逐条对照，无命中
 - [ ] 触碰**共享可变状态 / 终态状态列 / 轮询 / SSE 消费**的改动，已按 [8.9 有序性与并发写纪律](08-异步与副作用.md#89-有序性与并发写纪律) 逐条对照：终态写入条件更新、check-then-act 原子化或先占位、异步回调只读发起时快照、轮询带轮次令牌、SSE 消费全窗去重
 - [ ] 触碰**业务唯一键 / 幂等写入**的改动：唯一性落在库层唯一约束并登记进 `tests/schema-uniqueness.test.ts` 的 `REQUIRED_UNIQUE_KEYS`；写入走单语句 upsert 或「先查后写 + 唯一冲突转业务 409」，并发路径按 [8.9 ②](08-异步与副作用.md#89-有序性与并发写纪律) 原子化（见 [1.10](01-架构与状态管理.md#110-数据层规范drizzle-orm--sqlite对齐主规范-23)）
-- [ ] 工作区换行符为 **LF**（CRLF 文件在本次提交一并转 LF，禁止增量混用，见 [13.7](#137-换行符与提交噪声lf对齐主规范-112)）
+- [ ] 工作区换行符为 **LF**（CRLF 文件在本次提交一并转 LF，禁止增量混用，见 [13.7](#137-换行符与提交噪声lf唯一出处)）
 - [ ] `tsc --noEmit` 通过（类型检查零错误）- 跑门禁前先确认依赖在：`pnpm check:toolchain`；`node_modules` 缺失 = **先装**
       （`pnpm install --frozen-lockfile`，冷装约 8 分钟），**不是**「本机跑不了门禁」。
       禁止以此为由跳过本清单里任何一条，见 [13.6.3](#1363-环境里跑不到门禁不是结论--先-pnpm-installissue-1568)
@@ -31,14 +31,14 @@
 - [ ] 列表/日志有内存上限（见 [2.1](02-性能规范.md#21-列表日志必须有上限)）
 - [ ] 高频状态用 Zustand 而非 Context（见 [1.1](01-架构与状态管理.md#11-全局高频状态禁止用-react-context)）
 - [ ] 图标用 `lucide-react`，无新增内联 SVG（装饰性除外）
-- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 `node scripts/gates/check-click-keyboard.cjs` 在 pre-commit 强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物check-click-keyboardcjs)）
+- [ ] 可交互元素有 `aria-label`；模态/抽屉有焦点管理；**非原生元素（`div` / `li` / `span`）上的 `onClick` 有键等价物**（换原生可交互元素，或补 `simpleKeyHandler`；由 oxlint `jsx_a11y/click-events-have-key-events` + `jsx_a11y/no-static-element-interactions` 在 `pnpm lint` 中强制，见 [06 §6.11](06-无障碍访问-a11y.md#611-非原生元素上的点击必须有键等价物)）
 - [ ] `jsx-a11y` 的规则没有被**悄悄**关掉，也没有**没人决定过**的规则（关一条 / 官方两份配置谁都没提到的非废弃规则，都要在 `scripts/gates/.a11y-rule-ledger.json` 登记「为什么 + 谁在守它」，由 `node scripts/gates/check-a11y-rules.cjs` 双核，见 [06](06-无障碍访问-a11y.md#612-jsx-a11y-的规则开关官方-recommended-全开方言逐条登记check-a11y-rulescjs)）
 - [ ] 无 monkey-patch（`history.pushState` 等）→ 改用 `usePathname`（见 [8.4](08-异步与副作用.md#84-禁止-monkey-patch-全局-api)）
 - [ ] 代码行为变更已同步文档（文档与代码同提交，见主规范 §9）
 - [ ] 说「行为面跑过了」时，证据不是 `-t` 的那一屏绿 —— `-t` 没命中会**跑 0 条也退 0**，
       拿它当证据等于给「没测」发证书；先对「该看到几条」，对不上就换文件级那一档
       （见 [11.13.2](11-测试与可观测性.md#11132--t-的绿不是证据先分清跑了-0-条和跑过且绿了)）
-- [ ] Review 中发现的**可复用改进模式已归档**（见 [13.9](#139-优化点归档强制对齐主规范-64)）
+- [ ] Review 中发现的**可复用改进模式已归档**（见 [13.9](#139-优化点归档强制)）
 
 ### 13.2 Commit Message 规范
 
@@ -251,7 +251,6 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 命令行上限 —— 表现是「组 C 红、一条用例没跑、原因是一行 GBK 乱码」。
    # 面大时它还会在起 vitest **之前**打一段读数（这次多大 / 哪一刀最值 / 拆开估算剩多少），
    # 那是「把大改动拆小」那条建议的执行者；**纯提示、不改变退出码**（见下 13.5.8.2 第七笔账）
-✅ node scripts/gates/check-circular-deps.cjs --staged # 模块循环依赖硬闸（见 12 §12.7）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-unreachable-imports.cjs --staged # 断链 import 硬闸（见 12 §12.7.1，ISSUE #5441）
 ✅ node scripts/gates/check-barrel-heavy-deps.cjs   # 入口静态图上不许有重依赖（见 12 §12.19 / 02 §2.9）
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
@@ -409,7 +408,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 
 `format:check` 是**唯一长期没有纳入门禁**的既有质量命令。原因很实在：全库
 **576 个文件**未过 prettier，一次性 `--write` 会产生与本次改动无关的全文件 diff
-（违反 [13.7](#137-换行符与提交噪声lf对齐主规范-112)，评审无法从 diff 里看出改了什么）。
+（违反 [13.7](#137-换行符与提交噪声lf唯一出处)，评审无法从 diff 里看出改了什么）。
 但「等基线整改完再接入」的代价是**每个新文件都可以带着任意格式进来**，存量只增
 不减，那一天永远不会到。
 
@@ -2547,7 +2546,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 | `pnpm doc:check`（文档引用与权威源一致）                                        | **有**（2026-10-16 起：它从钩子挪到了这里，理由见 §13.5.17；2026-10-19 起跑在聚合档 `重档静态判据` 的条目里，仍是一次不落）                                                                                                                                                                                                                                                                                                                                                                                                                                                      | **已不在钩子里**（D 组那一步撤销）。ISSUE #1371 翻掉旧「手动档」签字的结论不撤回 —— 它只是换了个执行者。本地出口：`pnpm doc:check`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `docs/generated/**` 生成态文档与源同步（`render-doc-placeholders.cjs --check`） | **已退役（#3586）** —— `docs/generated/**` 退出入库产物（`.gitignore` 的 `/docs/generated/`）：平台侧这一格、GA `master-gate.yml` 的 `--check --autofix` step、两张收窄/自动修登记与本地 D0 配对判据一并撤掉（沿革见 §13.5.5）                                                                                                                                                                                                                                                                                                                                                   | **没有「提交进 git 的镜像」可比，也没有「同批带上」这个动作**。谁想看带真实值的原文，本地跑一次 `pnpm doc:render`（`--only <源>` 只生成点名那几份），产物只在本机；`--check` 保留给本地自检，不进任何提交门禁。编辑态引用仍由 `pnpm doc:check` 把关（上一行）                                                                                                                                                                                                                                                                                                                                                                      |
 | `tw4-canonical-report` / `tw4-spacing-canonical`（CSS 等价改写汇总）            | **不跑**（起 Tailwind 引擎 ~6s/次，代价判据见 13.5.4）；例外：`tw4-spacing-canonical --check --staged` 自 #5742 起在 **D0**（判暂存面那一行，见 03 §3.14）                                                                                                                                                                                                                                                                                                                                                                                                                       | **按需召唤 + 硬闸**：各带 `--check` 判定档（候选须为 0），并登记 `scripts/gates/.gate-executor-ledger.json`（详见 §13.5.12）。ISSUE #1811 的 tw4 项已把它们从「基线 `total: 0` 的棘轮」翻成硬闸                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `report-ts-duplicate-keys`（同一属性指定两次）                                  | **不跑**（同上）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **已收成判定档**：`check-ts-duplicate-keys.cjs` 接进 D 组「TS 重复属性判定」。落地时实测 0 处，按硬闸落、不走棘轮（ISSUE #1451）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 同一属性指定两次（重复键）                                                      | **跑**（`pnpm lint` 的 oxlint `no-dupe-keys`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **已收编到 oxlint**：规则在 `oxlint.parity.config.mjs` 的 TS 档判 `error`；测试文件按夹具豁免；不再维护独立脚本                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 > **平台侧那份清单不是这份的副本**（#1229 就是这么栽的）：平台侧跑的是「**钩子不跑的
 > 那几档 + 钩子的核心几档**」，而两台机器的语义不同 —— 钩子走 `--staged` 增量、
@@ -5725,42 +5724,14 @@ CI 往返，且红话指着那个人根本没碰过的文件 —— 与 §13.6.2
 同族第一处（`docs/generated/` 渲染态镜像）仍在：见上一节，命令是 `pnpm doc:check` 与
 `pnpm doc:render`。
 
-#### 13.5.6 src 非空断言 `!` 硬闸（`node scripts/gates/check-non-null-assertions.cjs`）
+#### 13.5.6 src 非空断言 `!` 硬闸（oxlint `typescript/no-non-null-assertion`）
 
-**须为 0**。判据走 TypeScript AST 的 `ts.isNonNullExpression`（不用正则——
-正则会把 `!==` / `!x` / 注释里的 `!` 全误伤），扫描 src 下的 .ts/.tsx
-非测试文件（测试里 `expect(x!.field)` 是常见形态，`.d.ts` 是类型声明，
-一并豁免）。
+**须为 0**。判据由 oxlint 的 `typescript/no-non-null-assertion` 在 `pnpm lint` 中强制
+（`oxlint.parity.config.mjs` 的「全规则档」规则本体 + 文件类例外），扫描 `src/**`
+生产代码；测试文件按既有口径豁免（`expect(x!.field)` 是常见形态，`.d.ts` 是类型声明）。
 
-**为什么不是 eslint `@typescript-eslint/no-non-null-assertion`**：lib 侧 102 处
-`!` 分两族——13 处「filter/map 不 narrow 病灶」与 ~89 处 `arr[i]!` /
-`match[N]!`（`noUncheckedIndexedAccess` 打开后的惯用法）。直接开规则一次报
-100+ 处，评审看下来全是"这里其实合理"的噪声；不开规则又挡不住下一轮病灶
-长出。**扫描范围是整个 src**：只挡 lib 等于给病灶留一条**漂移通道**——写视图
-侧的 `!` 门不会响（v1 的 102 只算 lib，v2 首跑落到 225 处 / 85 文件）。
-
-**为什么先棘轮、后翻硬闸**（ISSUE #1811）：160 处存量一次清不干净，所以先以
-基线棘轮（与 §12.12 / §12.13 同构）逐批治理；**归零之后翻成硬闸**——棘轮在
-0 上只剩坏处：`--update`（收紧）与 `--strict`（要求下降）两个动作都无事可做，
-留下的却是一条「手改那份 JSON 就能把新违规登记成已知存量」的通道，而硬闸类
-**本来没有**这个中间态（§13.6.2 的两类对照）。
-
-**合法例外走 `LEGIT_SITES`，逐条登记理由**——这是这条判据**唯一**的例外车道
-（与 `check-click-keyboard` 的 `EXEMPT_SITES` 同构）。登记的靶子是
-`RegExpExecArray` 的捕获组（`m[2]!`、`match[1]!`）与 drizzle 的判据构造
-（`or(...)!`）：它们的下标/返回值**在结构上必然存在**，`!` 不是省略判据，而是
-唯一准确的表达（写 `?? ""` 会把「匹配到了但组是空」也吞掉）。键是
-**「文件 + 所在函数名 + 变量名 + 组下标」而不是行号**——行号会随无关改动漂移，漂了就等于
-没登记；函数名锚点让同文件的同名变量在不同函数里不再一刀放行。
-
-新登记一条的门槛：必须能指着代码说出「这个下标/返回值在**结构上**必然存在」
-（正则组的定义、被调方的返回契约），而不是「跑起来没出过问题」。
-
-这条判据在 ISSUE #1811 里**翻了硬闸**：存量清零后删基线、删 `--update`，
-于是原先那个「判据口径变了才允许一次性重记」的 `RULE_VERSION` 常量（v1 → v2 =
-扫描范围从 lib 扩到 src；v2 → v3 = 存量清零）**连同基线一并删除** —— 没有基线
-就没有「两个口径时代」要拉平。今后扩展形态（`<T>x!` / `x?.y!`）直接扩判据即可，
-不需要版本号。判据排在 `.githooks/pre-commit` 的 D 组（AST 判据聚合档）。
+合法例外走 oxlint 行内禁用，并写明理由（例如 `repository-skill.ts` 的 drizzle `or(...)`
+构造）；不再维护自研脚本的 `LEGIT_SITES` 台账。
 
 #### 13.5.7 src/lib `void someFn(...)` 悬空棘轮（`node scripts/gates/check-void-floats.cjs`）
 
@@ -6458,10 +6429,7 @@ COMFY_PRECOMMIT_MAX_WORKERS=1 git commit …   # 机器被别的东西占着时
 | 判据                                                    | 扫描面                                              | 热跑（全库） |
 | ------------------------------------------------------- | --------------------------------------------------- | ------------ |
 | `check-a11y-rules.cjs`                                  | 读 eslint 配置（不进这一轮）                        | 1.85s        |
-| `check-ts-duplicate-keys.cjs`                           | `src/**`                                            | 1.23s        |
-| `check-non-null-assertions.cjs`                         | `src/**`                                            | 1.09s        |
 | `check-react-updater-purity.cjs`                        | `src/**`                                            | 1.02s        |
-| `check-click-keyboard.cjs`                              | `src/**`（`.tsx`）                                  | 0.78s        |
 | `check-code-duplication.cjs`                            | `src/**`                                            | 0.72s        |
 | `check-form-field-wiring.cjs`                           | `src/**`（`.tsx`）                                  | 0.71s        |
 | `check-dead-exports.cjs`                                | `src/lib` + `src/trpc` + 语料 `src`/`scripts`/`e2e` | 0.36s        |
@@ -6469,7 +6437,6 @@ COMFY_PRECOMMIT_MAX_WORKERS=1 git commit …   # 机器被别的东西占着时
 | `check-function-length.cjs`                             | `src/**`                                            | 0.35s        |
 | `check-overlay-z.cjs` / `check-title-bar-clearance.cjs` | `src/components` + `src/app`                        | 0.27 / 0.09s |
 | `check-import-alias.cjs`                                | `src` + `e2e`                                       | 0.17s        |
-| `check-circular-deps.cjs`                               | `src/**`                                            | 0.15s        |
 | `check-inline-style.cjs`                                | `src/**`                                            | 0.09s        |
 
 它们的扫描面**都只是全库的一个子集**（`git ls-files` 跟踪 5952 份、`src/**` 的
@@ -7346,12 +7313,7 @@ C 组的固定清单里、每次提交都执行 —— 那是真的执行者，�
 读者丢了、执行者从门禁链里被摘掉、或索引自己静默降级，都红。两节维度不同、**互不替代**
 （本节判「判据在场 ≠ 判据在跑」里的**脚本**那一半，§11.23 判**声明**那一半）。
 
-**还有一条**：`scripts/gates/check-ts-duplicate-keys.cjs` 此前是报告型
-（`scripts/report-ts-duplicate-keys.mjs`，0 处 `process.exit`）、**零判定档** ——
-而它判的正是「命令行全绿、编辑器标红」那一族（项目钉的 `typescript6` 对重复属性不报，
-editor 的 TS 服务报 `ts(2783)`），判据只能落在源码形态上。收成判定档的前提是
-**实测量产为 0**（落地时全仓 0 处；读数由它自己每次打印，见上），所以按**硬闸**落、不走棘轮，
-并接进 D 组「TS 重复属性判定」。`--with-tests` 不进判定档：测试里的重复多半是有意夹具。
+**还有一条**：同一属性指定两次（重复键）由 oxlint `no-dupe-keys` 在 `pnpm lint` 中判定（项目钉的 `typescript6` 对重复属性不报，editor 的 TS 服务报 `ts(2783)`）；测试夹具按文件类豁免。
 
 **第五个方向：⑤「不是判据」也要有名字**（ISSUE #5441）。前面四个方向判的都是「被判成判据的
 那些有没有主」，它们的盲区是**没被判成判据**的那一类 —— 而这条盲区的边界此前只由**散文**画：
@@ -7999,8 +7961,7 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 事实照旧列出，不因 `exit 2` 被吞。
 
 **为什么是条件触发（`--staged`）而不是每次提交都扫**：一次全树扫描实测 4.5s、零网络、
-零子进程，与 `check-non-null-assertions.cjs` / `check-ui-primitives.cjs` 同档（同为全树扫描
-那一类），而能让「带构建脚本的依赖」发生变化的输入**只有那三个文件** —— `package.json`
+零子进程，与 `check-ui-primitives.cjs` 同档（同为全树扫描那一类），而能让「带构建脚本的依赖」发生变化的输入**只有那三个文件** —— `package.json`
 （直接依赖）、`pnpm-lock.yaml`（解析结果；传递依赖的新版本可能新带一个 postinstall）、
 `pnpm-workspace.yaml`（名单自己）。只加碎片 / 只改文档 / 只动 `src/` 的那一类提交根本不在
 靶子里，扫多少遍结论都一样。这与 ISSUE #1747 给 D 组两步全库扫描定的口径同源，也是
@@ -12917,13 +12878,13 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 **判据**：`tests/ship-diffless.test.ts`（三态各一、文件头两行不算改动、base 读不到不许回空数组、
 一次写动作都不发）。
 
-### 13.7 换行符与提交噪声（LF，对齐主规范 §11.2）
+### 13.7 换行符与提交噪声（LF，唯一出处）
 
 - **仓库统一 LF**（2026-08-27 起）。历史 CRLF 文件随下次改动一并转 LF，禁止增量混用（同一文件部分行 CRLF、部分 LF）。
 - 本地提交用 `git -c core.autocrlf=false add`，避免 autocrlf 改写换行造成全文件 diff 噪声。
 - 提交前检查：`git diff --stat` 若出现与功能无关的全文件变更，先核对换行符。
 
-### 13.8 Windows git-lfs 提交（对齐主规范 §5.2）
+### 13.8 Windows git-lfs 提交（唯一出处）
 
 Windows 环境提交时 git-lfs 可能挂起（`filter.lfs` 卡住）。统一加绕过参数：
 
@@ -12934,11 +12895,26 @@ git -c filter.lfs.process= -c filter.lfs.required=false commit -m "type(scope): 
 
 无 lfs 文件时亦可使用；避免无谓超时重试。
 
-### 13.9 优化点归档（强制，对齐主规范 §6.4）
+### 13.9 优化点归档（强制）
 
-- Review/排查中发现**可复用的改进模式**（如某类性能瓶颈、某种错误处理套路）必须归档到本套文档或主规范，禁止只口头同步。
+- Review/排查中发现**可复用的改进模式**（如某类性能瓶颈、某种错误处理套路）必须归档到本套文档，禁止只口头同步。
 - 开发过程中沉淀的**工具、脚本、流程约定、规范缺口** likewise 必须归档（例如新的诊断脚本用法、换行符处理参数、CHANGELOG 维护方式），确保后续开发者能复用而不是重新踩坑。
 - 归档时机：PR 合入前随代码一起提交（`docs` 类提交），保证"代码 + 规范"原子更新。
+- 本节是**归档的唯一落点**（主规范 §6.4 只留指针，不再另存一份）。
+
+已沉淀的可复用模式：
+
+| 模式                       | 适用场景                                                                                                                                                                                        | 落地方案（范例）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 大组件拆分三件套           | 组件文件过大（>1000 行），混合编排、持久化、CRUD                                                                                                                                                | 持久化 effect 抽 `useProjectPersistence` hook；纯函数逻辑抽 `canvas-helpers.ts`；CRUD 状态与方法抽 `useProjectManager` hook；容器只保留编排与 JSX（范例：`ProjectCanvas.tsx` 拆分）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 多形态节点类型洞           | 节点 data 形态随 type 变化，遍历时需按类型分派                                                                                                                                                  | 必须用 discriminated union（`type` 字面量判别），禁止 `as unknown as` 双重断言；遍历先守卫窄化（`isCanvasNode`）再访问字段（范例：`canvas-types.ts` CanvasNodeType）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 节点 id 工厂               | 多处重复 `n_${Date.now()}_${random}` 生成节点 id                                                                                                                                                | 收敛为单一工厂 `makeNodeId()`，禁止散落内联生成（范例：`canvas-helpers.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| fitView 时序               | 依赖 setTimeout 魔法数字等待布局完成                                                                                                                                                            | 用 `onInit` / `requestAnimationFrame` 双保险，禁止裸 setTimeout（范例：`makeFitViewScheduler`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 渲染链路分组               | 调试标签平铺无层级，难以区分画布级/节点级模块                                                                                                                                                   | `RenderChainModule.scope` 字段区分 `canvas`（容器/编排/状态）与 `node`（节点渲染/工具），DebugChainFooter 按组分行渲染（范例：`DebugChainFooter.tsx` + 各 `*-render-chain.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 弱元数据回退推断           | 元数据由外部服务富化、该服务不可达时字段为空（ComfyUI 离线 → `workflowIO` 无 `type`），下游按类型分派的功能**静默退化**（控件变纯文本框、组合选择器整块消失），用户只看到「组件不见了」而不报错 | 分派函数对空类型做**分级回退**：先按 `defaultValue` 实际类型，再按名称/标签关键词推断；回退判据与 `inferDimensionGroup` 共用同一张名字表（中文标签 宽度/高度/比例/纵横 也认），避免「分组认得出、控件认不出」的错位（那条「DimensionControl 消失」回归的中文侧）。**关键约束**：回退出的数值控件**不许造默认值**——`defaultValue` 缺失时 `defaultInputValues` 不下发该键，否则 ComfyUI 离线时静默下发一个猜出的数字会污染出图结果（与在线状态得到不同 payload，即「结果不一致」）。根上把 `type`/`defaultValue` 在**保存 IO 映射时**用图内字面量固化进库（`persistEnrichedWorkflowIO`，离线可用、不依赖 object_info），GET 时把存档值当兜底基线，富化链路查不到该节点也不退化成 `*`。回退逻辑是纯函数，**必须有单测锁定**，否则极易在下一次类型重构中静默回归（范例：`workflow-io.ts` 的 `inferControlFromName` + `defaultInputValues` + `inferDimensionGroup`，测试见 `workflow-io.test.ts` / `workflow-detail-io.test.ts`） |
+| exhaustive-deps 三分类处置 | 清理 `react/exhaustive-deps` 时机械地照规则加减依赖，导致副作用被放大或功能回归                                                                                                                 | 先判定属于哪一类再动手：**真缺失**（补上，往往顺带修复潜在 bug——fitView effect 缺 `nodes.length` 会让异步填充的画布永不 fit）、**不必要依赖**（模块级导出 / setState 等恒定引用，直接移除）、**规则静态盲区**（「重算触发器」「按 id 触发」这类无法被静态推断的意图，逐处 `eslint-disable-next-line` 并写明理由，禁止文件级 disable）。补依赖前一律先判断「该依赖每次渲染是否为新引用」（范例：`WorkflowEditorInner.tsx` fitView effect、`GlobalStepLogPanel.tsx` cachedIds）                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 不稳引用自激循环           | `useQuery` / `useMutation` 的返回值放进 effect 依赖数组（含依赖它们的 `useCallback`），而该 effect 里又做写动作（mutation / refetch）                                                           | 「挂载时跑一次」的 effect 依赖数组收成 `[]`，最新一份实现收进 ref（赋值写在另一个 effect 里，不写渲染期）；effect 在**零交互下持续打请求**是这类缺陷的特征，单测不重渲染时看不见，回归测试须 `rerender()` 数轮断言请求计数不增长（范例：`use-model-library.ts` / `use-model-folder-config.ts` / `use-workflow-library.ts`，判据与实测见 [08 §8.5.1](08-异步与副作用.md#851-依赖写全的反面不稳引用会把跑一次变成每次渲染都跑issue-1803)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 规则关闭后的失效指令回收   | 为消除某类告警而在配置层关闭规则后，代码里原有的行内 `eslint-disable` 变成「未使用的 disable 指令」，在 `reportUnusedDisableDirectives` 下又是一批新告警                                        | 关闭规则与回收失效指令必须**成对进行**：改完配置立刻 `eslint --fix`，否则只是把告警从一类搬到另一类（范例：关闭 `@next/next/no-img-element` 后回收 8 处失效 disable）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### 13.10 CHANGELOG 记录规范
 
@@ -12984,7 +12960,7 @@ git -c filter.lfs.process= -c filter.lfs.required=false commit -m "type(scope): 
   `Added` / `Changed` / `Deprecated` / `Removed` / `Fixed` / `Security`；
   版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 - 未发布条目放 `## [Unreleased]`；发版时改为版本号 + 日期（`## [0.2.0] - 2026-09-15`）。
-- **维护时机**：PR 合入前随代码一起改（对齐 [13.9](#139-优化点归档强制对齐主规范-64) 的同提交原则）。
+- **维护时机**：PR 合入前随代码一起改（对齐 [13.9](#139-优化点归档强制) 的同提交原则）。
   **禁止发版前集中补写**——集中补写必然漏项且失真。
 
 #### 13.10.5 碎片化落地：改 `changelog.d/`，不改 `CHANGELOG.md`
@@ -13046,7 +13022,7 @@ node scripts/docs/merge-changelog-fragments.mjs --release 0.2.0    # 并入并�
 只把**文本冲突**改成**文件合并**。
 
 > **与「一个提交只做一件事」的关系**：碎片文件使「同一 PR 内多人协作同一份
-> 变更记录」成为 git 层面不可能冲突的操作，这是 [13.7](#137-换行符与提交噪声lf对齐主规范-112)
+> 变更记录」成为 git 层面不可能冲突的操作，这是 [13.7](#137-换行符与提交噪声lf唯一出处)
 > 「禁止无关全文件变更」在 changelog 上的自然延伸 —— 每次改动只碰属于它的那个文件。
 
 #### 13.10.6 段落锚：待发段落标来源、并入时对账
@@ -14092,7 +14068,7 @@ pnpm ship --gh-logs pr:<号> --brief
   - ❌ `// TODO: fix`（无原因、无方案）
   - ✅ `// TODO: 该循环 O(n²)，节点数 >500 时卡顿；建议改为 Map 索引`
 - **文档归档**：可复用的模式、工具链约定、规范缺口，归档到本套文档或主规范
-  （见 [13.9](#139-优化点归档强制对齐主规范-64)）。
+  （见 [13.9](#139-优化点归档强制)）。
 - **Issue / 任务单**：涉及跨模块、需要排期的，建 issue 并在 TODO 中引用编号。
 
 #### 13.11.2 Review 时的债务拦截
