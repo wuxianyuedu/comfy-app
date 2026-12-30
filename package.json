@@ -53,7 +53,6 @@
     "lint:oxlint": "oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests scripts e2e tools .storybook ./*.config.{js,mjs,cjs,ts}",
     "lint:fix": "pnpm run lint:oxlint -- --fix",
     "postinstall": "node scripts/install-git-hooks.mjs",
-    "preview": "node scripts/start.mjs",
     "start": "node scripts/start.mjs",
     "test": "vitest run",
     "test:file": "node scripts/affected-tests/run-tests.mjs",
@@ -142,6 +141,7 @@
     "report:session": "node scripts/platform/session-report.mjs",
     "coverage:patch": "node scripts/gates/check-patch-coverage.mjs",
     "gates:which": "node scripts/gates/gates-which.mjs",
+    "gates:roi": "node scripts/gates/gate-roi.mjs",
     "e2e:which": "node scripts/gates/e2e-which.mjs",
     "theme:scan": "node scripts/gates/check-theme-colors.cjs --report",
     "ui:primitives": "node scripts/gates/check-ui-primitives.cjs",
@@ -155,7 +155,6 @@
     "theme:brand-soft": "node scripts/gates/brand-soft-surface-uses.cjs",
     "theme:brand-soft:report": "node scripts/gates/brand-soft-surface-uses.cjs --report",
     "theme:selection": "node scripts/gates/selection-tone-uses.cjs",
-    "theme:selection:report": "node scripts/gates/selection-tone-uses.cjs --report",
     "doc:render": "node scripts/docs/render-doc-placeholders.cjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
     "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code"
