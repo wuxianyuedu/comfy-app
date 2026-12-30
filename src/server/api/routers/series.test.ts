@@ -207,13 +207,13 @@ describe("episode 列表 / 增改删", () => {
 });
 
 describe("episode.byProject / assignProject（项目挂载）", () => {
-  it("把项目挂到集后，byProject 能定位回来", async () => {
+  it("把项目挂到集后，byProject 能定位回来并带出所属系列", async () => {
     seedProject(tdb, { id: "p1", userId: "user-a", name: "项目1" });
-    const { se } = await makeHierarchy();
+    const { s, se } = await makeHierarchy();
     const ep = await addEpisode(se.id, userCaller());
     await userCaller().assignProject({ episodeId: ep.id, projectId: "p1" });
     const found = await userCaller().byProject({ projectId: "p1" });
-    expect(found?.id).toBe(ep.id);
+    expect(found).toMatchObject({ id: ep.id, seriesId: s.id });
   });
   it("未挂载的项目 → byProject 返回 null", async () => {
     seedProject(tdb, { id: "p2", userId: "user-a", name: "项目2" });

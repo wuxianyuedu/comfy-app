@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils";
 import { EpisodeMetaEditor } from "./EpisodeMetaEditor";
 import { InlineRenameInput } from "./InlineRenameInput";
 import { SeriesDeleteButton } from "./SeriesDeleteButton";
+import { SeriesQueryError } from "./SeriesQueryError";
 import type { useSeriesOrganizer } from "./hooks/use-series-organizer";
 
 /* 改名输入是行内裸 input（无边框），必须靠焦点环表达焦点（评审 / 03 §3.16.2 第 9 条）；
@@ -60,6 +61,7 @@ export const SeriesOrganizerSeriesSection = ({
             </div>
           ))}
         </div>
+        <SeriesQueryError state={c.queryStates.seriesList} />
         <div className="flex items-center gap-2">
           <input
             className={CREATE_INPUT_CLASS}
@@ -139,6 +141,7 @@ export const SeriesOrganizerSeasonSection = ({
               </div>
             ))}
           </div>
+          <SeriesQueryError state={c.queryStates.seasons} />
           <div className="flex items-center gap-2">
             <input
               className={CREATE_INPUT_CLASS}
@@ -255,6 +258,7 @@ export const SeriesOrganizerEpisodeSection = ({
               </div>
             ))}
           </div>
+          <SeriesQueryError state={c.queryStates.episodes} />
           {/* FR-SR-05 ①：导出本季剧集交付清单（逐集成片 / 时长 / 分辨率 / 大小 / 字幕） */}
           <Button
             className="h-8"
@@ -319,6 +323,7 @@ export const SeriesOrganizerEpisodeSection = ({
               <div className="flex items-center gap-2">
                 <NativeSelect
                   className="flex-1"
+                  disabled={c.queryStates.workflows.error !== null}
                   onChange={(e) => {
                     setGenWorkflow(e.target.value);
                   }}
@@ -344,6 +349,7 @@ export const SeriesOrganizerEpisodeSection = ({
                   {c.batchGenerating ? "提交中…" : "整季生成"}
                 </Button>
               </div>
+              <SeriesQueryError state={c.queryStates.workflows} />
               <span className="text-ink-faint text-xs">
                 一次提交本季所有未完成的镜；已完成的镜不会重排（断点续跑）。
               </span>
