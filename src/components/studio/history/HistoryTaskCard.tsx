@@ -1,10 +1,4 @@
-import {
-  memo,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from "react";
+import { memo, useState, type ReactNode } from "react";
 import { ChevronDown, Maximize2 } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
@@ -26,7 +20,6 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { SpriteCardCover } from "~/components/studio/effects/SpriteSheetPreview";
 
-import { isKeyIn } from "~/lib/keyboard";
 import { isVideo } from "~/lib/media/media";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { clampPct } from "~/lib/progress";
@@ -34,6 +27,7 @@ import { isRetryableTaskStatus, isTerminalTaskStatus } from "~/lib/task-state";
 import { cn } from "~/lib/utils";
 
 import { HistoryTaskMetaRow } from "./HistoryTaskMetaRow";
+import { useHoverRevealPin } from "./hooks/use-hover-reveal-pin";
 
 import type { TaskItem } from "./history-types";
 import { activityAtOf, modelLabelOf, modeLabelOf, taskDurationTextOf } from "./history-list-derive";
@@ -320,33 +314,6 @@ const HistoryTaskCardHoverPanel = ({
     {actionBar}
   </div>
 );
-
-/** 卡片正文里这些元素自己消费点击：点它们不切换悬停面板固定态。 */
-const CARD_INTERACTIVE_SELECTOR =
-  'button,a,input,textarea,select,label,[role="button"],[role="checkbox"],[role="menuitem"],[contenteditable="true"]';
-
-const isCardInteractiveTarget = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest(CARD_INTERACTIVE_SELECTOR) !== null;
-
-const isCardToggleKey = (event: ReactKeyboardEvent<HTMLDivElement>): boolean =>
-  event.target === event.currentTarget && isKeyIn(event.key, ["Space", "Enter"]);
-
-function useHoverRevealPin(hoverReveal: boolean) {
-  const [hoverPinned, setHoverPinned] = useState(false);
-  const onCardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (hoverReveal && !isCardInteractiveTarget(event.target)) {
-      setHoverPinned((prev) => !prev);
-    }
-  };
-  const onCardKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!hoverReveal || !isCardToggleKey(event)) {
-      return;
-    }
-    event.preventDefault();
-    setHoverPinned((prev) => !prev);
-  };
-  return { hoverPinned, onCardClick, onCardKeyDown };
-}
 
 function errorBarOf(task: TaskItem, failed: boolean, st: StatusStyle): ReactNode {
   const errorMessage = failed ? (task.error ?? "") : "";
