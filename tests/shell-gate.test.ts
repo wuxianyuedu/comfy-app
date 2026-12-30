@@ -45,6 +45,8 @@ const CARGO_MODULE = "scripts/gates/shell-gate-cargo.mjs";
 /* `shellStaleWarning` 的实现随编排器拆分搬到 `launcher-core/preflight.mjs`
  * （ISSUE #1811 拆 R5 超限文件）—— 这个常量只用来读它盯的 targets，直接指实现那份。 */
 const LAUNCHER = "scripts/launcher-core/preflight.mjs";
+/** 壳输入清单（`SHELL_INPUT_PATHS`）住在 `launcher-core/shell-inputs.mjs`。 */
+const LAUNCHER_INPUTS = "scripts/launcher-core/shell-inputs.mjs";
 const HOOK = ".githooks/pre-commit";
 
 function read(rel: string): string {
@@ -62,21 +64,17 @@ function dGroupSteps(hookText: string) {
   }));
 }
 
-/** 从 `shellStaleWarning` 的 `const targets = [...]` 里抠出它盯的文件/目录名。 */
+/**
+ * `shellStaleWarning` 盯的壳输入清单：现在定义在 `launcher-core/shell-inputs.mjs` 的
+ * `SHELL_INPUT_PATHS`（`preflight.mjs` 从那里取 targets）—— 从那一份里抠名字，
+ * 判断它是否与 `SHELL_INPUT_RE` 同集合。
+ */
 function launcherTargetNames(): Array<string> {
-  const body = read(LAUNCHER);
-  const fn = body.slice(body.indexOf("export function shellStaleWarning"));
-  const block = /const targets = \[(?<targets>[\s\S]*?)\];/.exec(fn)?.groups?.["targets"] ?? "";
-  // 条目形如 `path.join(root, "src-tauri", "tauri.conf.json")` —— 要的是**最后**那个
-  // 字面量（`root` 与 `"src-tauri"` 是前缀，不是判据对象）。
-  return [...block.matchAll(/path\.join\((?<args>[^)]*)\)/g)]
-    .map((m) => {
-      const parts = [...(m.groups?.["args"] ?? "").matchAll(/"(?<literal>[^"]+)"/g)].map(
-        (q) => q.groups?.["literal"] ?? "",
-      );
-      const last = parts.at(-1) ?? "";
-      return last.replace(/^src-tauri\//, "").replace(/\/$/, "");
-    })
+  const body = read(LAUNCHER_INPUTS);
+  const block =
+    /export const SHELL_INPUT_PATHS = \[(?<paths>[\s\S]*?)\];/.exec(body)?.groups?.["paths"] ?? "";
+  return [...block.matchAll(/"(?<literal>[^"]+)"/g)]
+    .map((m) => (m.groups?.["literal"] ?? "").replace(/^src-tauri\//, "").replace(/\/$/, ""))
     .filter(Boolean)
     .sort();
 }
@@ -129,8 +127,8 @@ describe("桌面壳提交门禁的触发面（§11.10.4 / 硬规则 5）", () =>
   });
 
   it("判据集合与 shellStaleWarning 的 targets 同源，不许各数一半", () => {
-    // 这一步比时间戳，而时间戳由 launcher 那侧定义；两份清单一旦漂移，就会出现
-    // 「launcher 说壳旧了，提交门禁却放行」这类两头都对不上的状态。
+    // 这一步的判据面由 launcher 那侧定义（`SHELL_INPUT_PATHS`）；两份清单一旦漂移，
+    // 就会出现「launcher 说壳旧了，提交门禁却放行」这类两头都对不上的状态。
     expect(launcherTargetNames()).toEqual(
       ["build.rs", "icons", "splash-assets", "src", "tauri.conf.json"].sort(),
     );
