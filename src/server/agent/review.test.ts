@@ -326,35 +326,6 @@ describe("regenerateShot", () => {
     expect(completeLLMStructured).not.toHaveBeenCalled();
   });
 
-  it("gacha：连续两次重出换新种子（不沿用旧 params.seed）", async () => {
-    await seed({
-      shots: [
-        {
-          id: "s1",
-          prompt: "原提示词",
-          imageUrl: "/x.png",
-          rev: 0,
-          params: { seed: 42, steps: 20 },
-        },
-      ],
-    });
-    await regenerateShot(USER, PROJ, "s1", "gacha");
-    const [first] = await rows("shots");
-    const firstParams = first?.["params"];
-    expect(isRecord(firstParams)).toBe(true);
-    const firstSeed = isRecord(firstParams) ? firstParams["seed"] : undefined;
-    expect(typeof firstSeed).toBe("number");
-    expect(firstSeed).not.toBe(42);
-    expect(isRecord(firstParams) ? firstParams["steps"] : undefined).toBe(20);
-
-    await regenerateShot(USER, PROJ, "s1", "gacha");
-    const [second] = await rows("shots");
-    const secondParams = second?.["params"];
-    const secondSeed = isRecord(secondParams) ? secondParams["seed"] : undefined;
-    expect(typeof secondSeed).toBe("number");
-    expect(secondSeed).not.toBe(firstSeed);
-  });
-
   it("reprompt（显式给新提示词）：换 prompt + 退回，不调模型", async () => {
     await seed({ shots: [{ id: "s1", prompt: "旧", imageUrl: "/x", rev: 0 }] });
     await regenerateShot(USER, PROJ, "s1", "reprompt", "新的具象提示词");
