@@ -41,7 +41,7 @@ import { COVERAGE_THRESHOLDS as COVERAGE_THRESHOLDS_UI } from "./scripts/gates/c
  * 直接写文件头（`scripts/gates/check-test-environment.cjs` 会核「目录档与文件头矛盾」）。
  * **不要为了省几行文件头去 `exclude` 少数派** —— 见上面 `projects` 的注释。
  */
-const DOM_TEST_GLOBS = [
+export const DOM_TEST_GLOBS = [
   String.raw`src/app/\(main\)/settings/components/**/*.test.{ts,tsx}`,
   String.raw`src/app/\(main\)/settings/hooks/**/*.test.{ts,tsx}`,
   "src/components/agent-run/**/*.test.{ts,tsx}",
