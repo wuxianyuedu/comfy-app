@@ -63,8 +63,9 @@ export type WorkflowLibraryCanvasProps = {
     onResetParam: (entryId: string) => void;
     onSelectOutput: (ioKey: string | null) => void;
     onSelectParam: (entryId: string | null) => void;
-    /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`）。只读消费方不传。 */
-    onSizeSourceChange?: (enabled: boolean) => void;
+    /** 切换尺寸来源（写入 `paramMap.sizeSource.mode:<模式>`；null = 关闭来源）。
+     *  只读消费方不传。 */
+    onSizeSourceChange?: (from: SizeSource | null) => void;
   };
   /** 数据面：模式契约、三列卡片派生、宿主卡片内容与 IO 表。 */
   data: {
@@ -91,8 +92,10 @@ export type WorkflowLibraryCanvasProps = {
     hideSideColumns?: boolean;
     selectedEntryId: string | null;
     selectedOutputId: string | null;
-    /** 生效的尺寸来源（编辑对外参数页签的开关；null = 尺寸由外部传入）。 */
+    /** 生效的尺寸来源（图片卡「作为视频 / 图片尺寸」开关写入；null = 尺寸由外部传入）。 */
     sizeSource?: SizeSource | null;
+    /** 图片卡上尺寸来源开关的措辞（视频类「作为视频尺寸」/ 生图类「作为图片尺寸」）。 */
+    sizeSourceToggleLabel?: string;
   };
 };
 
@@ -154,6 +157,7 @@ const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanv
     selectedEntryId,
     selectedOutputId,
     sizeSource = null,
+    sizeSourceToggleLabel,
   } = view;
   const {
     onConnect,
@@ -202,6 +206,7 @@ const WorkflowLibraryCanvasInner = ({ actions, data, view }: WorkflowLibraryCanv
     selectedEntryId,
     selectedOutputId,
     sizeSource,
+    sizeSourceToggleLabel,
   });
   const flow = useLibraryWireFlow({
     io,

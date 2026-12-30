@@ -9,6 +9,6 @@ import { GroupedControls as BaseGroupedControls } from "./GroupedControls";
 type Props = ComponentProps<typeof BaseGroupedControls>;
 
 export const GroupedControls = (props: LooseOptionalProps<Props>) => {
-  const cleaned = withoutUndefined(props) as Props;
+  const cleaned = withoutUndefined<Props>(props);
   return <BaseGroupedControls {...cleaned} />;
 };

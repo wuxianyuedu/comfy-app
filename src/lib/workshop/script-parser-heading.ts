@@ -47,7 +47,7 @@ function extractMarkerAndTail(rawTail: string): { marker: string; tail: string }
   if (!markerMatch) {
     return { marker: "", tail: trimmed };
   }
-  const marker = normalizeMarker(markerMatch.groups?.indoor);
+  const marker = normalizeMarker(markerMatch.groups?.["indoor"]);
   const tail = cleanTail(trimmed.slice(markerMatch[0].length));
   return { marker, tail };
 }
@@ -61,8 +61,8 @@ function stripMarkerParen(text: string): { parenTime?: string; text: string } {
   if (!paren?.groups) {
     return { text };
   }
-  const inner = cleanTail(paren.groups.inner ?? "");
-  const loc = cleanTail(paren.groups.loc ?? "");
+  const inner = cleanTail(paren.groups["inner"] ?? "");
+  const loc = cleanTail(paren.groups["loc"] ?? "");
   if (isIndoorOutdoorMarker(inner)) {
     return { text: loc };
   }
@@ -72,16 +72,16 @@ function stripMarkerParen(text: string): { parenTime?: string; text: string } {
 function parseSeparatedLocationTime(text: string): { location: string; time: string } | null {
   const sep = /^(?<loc>.+?)[-–—·|｜/](?<time>[^-–—·|｜/]+)$/.exec(text);
   if (sep?.groups) {
-    const location = cleanTail(sep.groups.loc ?? "");
-    const time = cleanTail(sep.groups.time ?? "");
+    const location = cleanTail(sep.groups["loc"] ?? "");
+    const time = cleanTail(sep.groups["time"] ?? "");
     if (location && time) {
       return { location, time };
     }
   }
   const space = /^(?<loc>.+?)\s+(?<time>[^\s]+)$/.exec(text);
   if (space?.groups) {
-    const location = cleanTail(space.groups.loc ?? "");
-    const time = cleanTail(space.groups.time ?? "");
+    const location = cleanTail(space.groups["loc"] ?? "");
+    const time = cleanTail(space.groups["time"] ?? "");
     if (location && TIME_WORD_RE.test(time)) {
       return { location, time };
     }
@@ -154,12 +154,12 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
     if (!m?.groups) {
       continue;
     }
-    const rawTail = (m.groups.tail ?? "").trim();
+    const rawTail = (m.groups["tail"] ?? "").trim();
     let { marker, tail } = extractMarkerAndTail(rawTail);
     // 兼容旧格式：“1-1 场景 外 地点(时间)”里 marker 在“场景”后
     if (!marker) {
       const afterScene = /^(?:场景|场|SCENE)\s+(?<rest>.*)$/i.exec(rawTail);
-      const rest = afterScene?.groups?.rest?.trim() ?? "";
+      const rest = afterScene?.groups?.["rest"]?.trim() ?? "";
       if (rest) {
         const nested = extractMarkerAndTail(rest);
         if (nested.marker) {
@@ -184,16 +184,16 @@ function extractMetaFromHeading(info: SceneHeadingInfo): { location: string; tim
 
 export function extractMeta(text: string): { location: string; time: string } {
   const loc =
-    /(?:地点|场景|位置)\s*[：:]\s*(?<loc>[^\n,，。；;]+)/.exec(text)?.groups?.loc?.trim() ??
+    /(?:地点|场景|位置)\s*[：:]\s*(?<loc>[^\n,，。；;]+)/.exec(text)?.groups?.["loc"]?.trim() ??
     /(?:在|于)(?<loc2>[^\n,，。；;]{1,12}?(?:教室|街道|医院|办公室|家|公园|咖啡馆|学校|屋顶|海边|车站))/u
       .exec(text)
-      ?.groups?.loc2?.trim() ??
+      ?.groups?.["loc2"]?.trim() ??
     "未指定";
   const time =
-    /(?:时间)\s*[：:]\s*(?<time>[^\n,，。；;]+)/.exec(text)?.groups?.time?.trim() ??
+    /(?:时间)\s*[：:]\s*(?<time>[^\n,，。；;]+)/.exec(text)?.groups?.["time"]?.trim() ??
     /(?<time2>(?:清晨|早晨|上午|中午|下午|黄昏|傍晚|夜晚|深夜|凌晨|雨夜|雪夜)[^\n,，。；;]{0,6})/u
       .exec(text)
-      ?.groups?.time2?.trim() ??
+      ?.groups?.["time2"]?.trim() ??
     "未指定";
   return { location: loc, time };
 }

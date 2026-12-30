@@ -125,12 +125,41 @@ describe("AssetRegenerateSection — 按参数重新生成", () => {
     expect(screen.getByRole("button", { name: "换种子再出一张" })).toBeDisabled();
   });
 
-  it("读取中给骨架、失败给行内 alert；没有可重生成参数时整区不渲染", () => {
+  it("读取中给骨架、失败给行内 alert 与重试；不可重生成给原因说明而非整区消失", () => {
+    const onRetry = vi.fn();
     const { rerender } = render(<AssetRegenerateSection loading />);
     expect(screen.getByRole("status")).toBeTruthy();
-    rerender(<AssetRegenerateSection error="网络不可用" />);
+    rerender(<AssetRegenerateSection error="网络不可用" onRetry={onRetry} />);
     expect(screen.getByRole("alert").textContent).toContain("网络不可用");
-    rerender(<AssetRegenerateSection plan={{ ...BASE_PLAN, canRegenerate: false }} />);
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AssetRegenerateSection
+        plan={{
+          ...BASE_PLAN,
+          canRegenerate: false,
+          unmatchedMessage: "以下设置本次未生效：种子。",
+          workflowMessage: "工作流缺少必要参数",
+        }}
+      />,
+    );
     expect(screen.queryByText("按参数重新生成")).toBeNull();
+    expect(screen.getByText("无法按参数直接重新生成")).toBeTruthy();
+    expect(screen.getByRole("note").textContent).toContain("以下设置本次未生效");
+    expect(screen.getByText("工作流缺少必要参数")).toBeTruthy();
+
+    /* 没有任何原因时给兜底说明与替代出口。 */
+    rerender(
+      <AssetRegenerateSection
+        plan={{
+          ...BASE_PLAN,
+          canRegenerate: false,
+          unmatchedMessage: null,
+          workflowMessage: null,
+        }}
+      />,
+    );
+    expect(screen.getByRole("note").textContent).toContain("无法直接 1:1 复现");
   });
 });

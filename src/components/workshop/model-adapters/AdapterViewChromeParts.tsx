@@ -10,7 +10,9 @@ type ImportDiff = {
   added: Array<string>;
   changed: Array<string>;
   fileName: string;
+  ignored: number;
   next: Array<RemoteModeAdapter>;
+  notice: string | null;
   removed: Array<string>;
 };
 
@@ -19,24 +21,28 @@ type PendingAction = { kind: "switch"; name: string } | { kind: "reset" } | null
 type ModelAdapterOverlaysProps = {
   activeModeSetter: (m: string | null) => void;
   availableModes: Array<{ code: string; label: string }>;
+  cachedDirtyModels: (models: Array<string>) => Array<string>;
   cancelPending: () => void;
-  candidates: Array<{ name: string }>;
+  candidates: Array<{ kind: string; name: string }>;
   copyBusy: boolean;
   copyOpen: boolean;
   copyReport: string | null;
   copyTargetModels: Array<string>;
   copyTargetModes: Array<string>;
   current: RemoteModeAdapter | null;
+  dirty: boolean;
   discardPending: () => void;
   draft: Array<RemoteModeAdapter>;
   importDiff: ImportDiff | null;
   importError: string | null;
   importOpen: boolean;
+  invalidateAdapters: (models: Array<string>) => Promise<void>;
   officialDiff: { added: Array<string>; changed: Array<string>; removed: Array<string> };
   officialSaving: boolean;
   pendingAction: PendingAction;
   pendingOfficial: boolean;
   pendingRemove: string | null;
+  savedBaseline: Array<RemoteModeAdapter>;
   saveOfficial: () => Promise<void>;
   savePending: () => Promise<void>;
   saving: boolean;
@@ -126,24 +132,24 @@ const SwitchModelConfirm = ({
 const ResetDraftConfirm = ({
   cancelPending,
   discardPending,
-  draft,
   pendingAction,
+  savedBaseline,
   selectedModel,
 }: {
   cancelPending: () => void;
   discardPending: () => void;
-  draft: Array<RemoteModeAdapter>;
   pendingAction: PendingAction;
+  savedBaseline: Array<RemoteModeAdapter>;
   selectedModel: string;
 }) => (
-  /* 相关记录：还原默认二次确认 */
+  /* 相关记录：放弃未保存改动二次确认 */
   <ConfirmDialog
     danger
-    description={`将丢弃「${selectedModel}」当前未保存的草稿，恢复为服务端当前存档（${draft.length} 个模式配置）。`}
+    description={`将丢弃「${selectedModel}」当前未保存的草稿，恢复到服务端当前生效存档（${savedBaseline.length} 个模式配置；可能是官方基线与本机云端覆盖的合并结果）。`}
     onClose={cancelPending}
     onConfirm={discardPending}
     open={pendingAction?.kind === "reset"}
-    title="还原默认？"
+    title="放弃未保存改动？"
   />
 );
 
@@ -222,6 +228,7 @@ const ImportDiffConfirm = ({
       ) : (
         <div className="flex flex-col gap-2 text-sm">
           <p>文件：{importDiff?.fileName}</p>
+          {importDiff?.notice && <p className="text-warning-strong text-xs">{importDiff.notice}</p>}
           <p>取消不写盘；确认后只更新当前草稿，仍需点“保存适配器”落库。</p>
           <div className="bg-surface-2 rounded-lg px-3 py-2 text-xs">
             <p>
@@ -279,8 +286,8 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
     <ResetDraftConfirm
       cancelPending={props.cancelPending}
       discardPending={props.discardPending}
-      draft={props.draft}
       pendingAction={props.pendingAction}
+      savedBaseline={props.savedBaseline}
       selectedModel={props.selectedModel}
     />
     <SaveOfficialConfirm
@@ -303,6 +310,7 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
     />
     <CopyAdapterDialog
       availableModes={props.availableModes}
+      cachedDirtyModels={props.cachedDirtyModels}
       candidates={props.candidates}
       copyBusy={props.copyBusy}
       copyOpen={props.copyOpen}
@@ -310,6 +318,8 @@ export const ModelAdapterOverlays = (props: ModelAdapterOverlaysProps) => (
       copyTargetModels={props.copyTargetModels}
       copyTargetModes={props.copyTargetModes}
       current={props.current}
+      dirty={props.dirty}
+      invalidateAdapters={props.invalidateAdapters}
       selectedModel={props.selectedModel}
       setCopyBusy={props.setCopyBusy}
       setCopyOpen={props.setCopyOpen}

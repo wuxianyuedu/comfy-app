@@ -10,7 +10,6 @@ const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
-
 /**
  * 「判据脚本」的识别口径 —— **两条来源取并集**，因为单靠名字认不出来。
  *
@@ -271,8 +270,9 @@ function readLedger() {
   const notGates = {};
   if (isRecord(parsed.notGates)) {
     for (const [script, entry] of Object.entries(parsed.notGates)) {
-      if (isRecord(entry) && typeof entry.what === "string" && typeof entry.why === "string") {
-        notGates[script] = { what: entry.what, why: entry.why };
+      const { what, why } = isRecord(entry) ? entry : {};
+      if (typeof what === "string" && typeof why === "string") {
+        notGates[script] = { what, why };
       }
     }
   }
@@ -656,7 +656,7 @@ function gateArgsScripts() {
       continue;
     }
     const args = /args:\s*\[(?<args>[^\]]*)\]/.exec(body);
-    for (const m of (args?.groups?.args ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
+    for (const m of (args?.groups?.["args"] ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
       out.add(m[0].split("/").pop() ?? "");
     }
   }

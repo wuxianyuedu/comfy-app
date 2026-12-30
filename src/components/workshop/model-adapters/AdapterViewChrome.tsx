@@ -40,7 +40,26 @@ export function useAdapterValidation(
   return { officialDiff, hasRowErrors, hasRequiredMissing };
 }
 
+function disabledWith(blocked: boolean, saving: boolean, extra: boolean): boolean {
+  return blocked || saving || extra;
+}
+
+function officialDisabled(blocked: boolean, officialSaving: boolean, saving: boolean): boolean {
+  return blocked || officialSaving || saving;
+}
+
+function saveDisabled(
+  blocked: boolean,
+  saving: boolean,
+  dirty: boolean,
+  hasRowErrors: boolean,
+  hasRequiredMissing: boolean,
+): boolean {
+  return blocked || saving || !dirty || hasRowErrors || hasRequiredMissing;
+}
+
 export const ModelAdapterActionBar = (props: {
+  blocked: boolean;
   current: RemoteModeAdapter | null;
   dirty: boolean;
   exportJson: (scope: "current" | "all") => void;
@@ -58,6 +77,7 @@ export const ModelAdapterActionBar = (props: {
   setPendingOfficial: (v: boolean) => void;
 }) => {
   const {
+    blocked,
     current,
     dirty,
     exportJson,
@@ -94,7 +114,7 @@ export const ModelAdapterActionBar = (props: {
       />
       <Button
         className="h-auto px-4 py-2"
-        disabled={!selectedModel}
+        disabled={disabledWith(blocked, false, !selectedModel)}
         onClick={() => {
           exportJson("current");
         }}
@@ -104,7 +124,7 @@ export const ModelAdapterActionBar = (props: {
       </Button>
       <Button
         className="h-auto px-4 py-2"
-        disabled={!selectedModel}
+        disabled={disabledWith(blocked, false, !selectedModel)}
         onClick={() => importInputRef.current?.click()}
         variant="outline"
       >
@@ -112,7 +132,7 @@ export const ModelAdapterActionBar = (props: {
       </Button>
       <Button
         className="h-auto px-4 py-2"
-        disabled={!current}
+        disabled={disabledWith(blocked, saving, !current)}
         onClick={() => {
           setCopyOpen(true);
         }}
@@ -127,7 +147,7 @@ export const ModelAdapterActionBar = (props: {
       {officialEditable && (
         <Button
           className="h-auto px-4 py-2"
-          disabled={officialSaving || saving}
+          disabled={officialDisabled(blocked, officialSaving, saving)}
           onClick={() => {
             setPendingOfficial(true);
           }}
@@ -138,17 +158,17 @@ export const ModelAdapterActionBar = (props: {
       )}
       <Button
         className="h-auto px-4 py-2"
-        disabled={saving || !dirty}
+        disabled={disabledWith(blocked, saving, !dirty)}
         onClick={() => {
           reset();
         }}
         variant="outline"
       >
-        还原默认
+        放弃未保存改动
       </Button>
       <Button
         className="h-auto px-4 py-2"
-        disabled={saving || !dirty || hasRowErrors || hasRequiredMissing}
+        disabled={saveDisabled(blocked, saving, dirty, hasRowErrors, hasRequiredMissing)}
         onClick={() => {
           void save();
         }}

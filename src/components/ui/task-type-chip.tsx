@@ -28,7 +28,7 @@ const OUTLINE_RESET = "border-transparent";
 export const TaskTypeChip = ({ taskType }: { taskType?: string | null }) => {
   const code = normalizeTaskType(taskType ?? "");
   const def = getWorkflowType(code);
-  const label = (def?.label ?? code) || "未选";
+  const label = def?.label ?? (code === "" ? "未配置模式" : code);
   const category = def?.category ?? "image";
   const styles = CATEGORY_STYLES[category];
 

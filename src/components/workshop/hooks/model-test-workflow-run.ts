@@ -28,6 +28,7 @@ export async function runWorkflowCandidateTest(args: {
   onResult: (res: WorkflowTestResult) => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
   referenceImages: Array<string>;
+  requiredInputKeys?: ReadonlyArray<string>;
   sessionKey: string;
   setCancelController: (key: string, controller: AbortController | null) => void;
   workflow: WorkshopWorkflowOption;
@@ -69,6 +70,9 @@ export async function runWorkflowCandidateTest(args: {
             args.patchSession(args.sessionKey, { workflowProgress: progress });
           },
           referenceImages: args.referenceImages,
+          ...(args.requiredInputKeys === undefined
+            ? {}
+            : { requiredInputKeys: args.requiredInputKeys }),
           signal: controller.signal,
           values: args.effective,
           workflow: args.workflow,

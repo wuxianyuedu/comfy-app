@@ -4,6 +4,9 @@
  * `AssetUploadDialog` — 资产库手工上传的归属确认弹窗（FR-AL-04）：
  * 选中文件后先选归属（公共 / 项目 → 所属项目）、分类与子目录，再提交上传。
  * 项目档上传在这里选项目（归属由弹窗选），公共档沿用公共资产归属。
+ * 上传结果结构化：全部成功才关窗；失败文件逐条列出文件名与原因，并保留
+ * 「重试失败项」入口；子目录按与服务端同一规则（`normalizeFolderPath`）
+ * 校验并在提交前显示错误。
  */
 import { useState } from "react";
 import { Check, Upload } from "lucide-react";
@@ -16,25 +19,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { FieldLabel } from "~/components/ui/field";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
-import { SelectChip } from "~/components/ui/select-chip";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
-import { cn } from "~/lib/utils";
+import { normalizeFolderPath } from "~/lib/media/asset-folders";
 
-import {
-  ASSET_CATEGORIES,
-  ASSET_SCOPES,
-  assetCategoryLabel,
-  isAssetScopeKey,
-  type AssetCategoryKey,
-  type AssetScopeKey,
-} from "./asset-categories";
-import type { AssetUploadOptions } from "./hooks/use-asset-library";
+import { AssetCategorySubdirField, AssetProjectField, AssetScopeField } from "./AssetDialogFields";
+import type { AssetCategoryKey, AssetScopeKey } from "./asset-categories";
+import type {
+  AssetUploadFailure,
+  AssetUploadOptions,
+  AssetUploadResult,
+} from "./hooks/use-asset-library";
 
 export type AssetUploadDialogProps = {
   category: AssetCategoryKey;
@@ -42,7 +37,8 @@ export type AssetUploadDialogProps = {
   onClose: () => void;
   onConfirm: (
     options: Required<Pick<AssetUploadOptions, "scope">> & AssetUploadOptions,
-  ) => Promise<void>;
+    files: Array<File>,
+  ) => Promise<AssetUploadResult>;
   scope: AssetScopeKey;
   subdir: string | null;
   uploading: boolean;
@@ -61,8 +57,9 @@ function canSubmitUpload(args: {
   hasProject: boolean;
   projectId: string;
   scope: AssetScopeKey;
+  subdirInvalid: boolean;
 }): boolean {
-  if (args.fileCount === 0) {
+  if (args.fileCount === 0 || args.subdirInvalid) {
     return false;
   }
   if (args.scope === "public") {
@@ -71,43 +68,92 @@ function canSubmitUpload(args: {
   return args.projectId !== "" && args.hasProject;
 }
 
-export const AssetUploadDialog = ({
-  category,
-  files,
-  onClose,
-  onConfirm,
-  scope,
-  subdir,
-  uploading,
-}: AssetUploadDialogProps) => {
+function nextUploadState(result: AssetUploadResult, pendingFiles: Array<File>) {
+  const failed = result.failed;
+  if (failed.length === 0) {
+    return { failed, remaining: [] as Array<File> };
+  }
+  const failedNames = new Set(failed.map((failure) => failure.name));
+  const remaining = pendingFiles.filter((file) => failedNames.has(file.name));
+  return { failed, remaining: remaining.length > 0 ? remaining : pendingFiles };
+}
+
+function submitLabel(busy: boolean, failCount: number, fileCount: number): string {
+  if (busy) {
+    return "上传中…";
+  }
+  if (failCount > 0) {
+    return `重试失败项（${String(fileCount)} 个）`;
+  }
+  return `上传 ${String(fileCount)} 个文件`;
+}
+
+const UploadFailures = ({ failures }: { failures: Array<AssetUploadFailure> }) => (
+  <div
+    className="border-destructive/30 bg-subtle flex flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs"
+    data-testid="asset-upload-failures"
+    role="alert"
+  >
+    <p className="text-destructive font-medium">
+      {String(failures.length)} 个文件上传失败（可重试失败项）：
+    </p>
+    <ul className="text-ink-muted flex flex-col gap-1">
+      {failures.map((failure, index) => (
+        <li className="break-all" key={`${failure.name}-${String(index)}`}>
+          {failure.name}：{failure.message}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+export const AssetUploadDialog = (props: AssetUploadDialogProps) => {
+  const { category, files, onClose, onConfirm, scope, subdir, uploading } = props;
   const projects = useSidebarProjects();
   const [scopeState, setScopeState] = useState<AssetScopeKey>(scope);
   const [projectId, setProjectId] = useState("");
   const [categoryState, setCategoryState] = useState<AssetCategoryKey>(category);
   const [subdirState, setSubdirState] = useState(subdir ?? "");
+  /* 待上传的文件清单：部分失败后收敛到失败的那几个，「重试失败项」只重发它们。 */
+  const [pendingFiles, setPendingFiles] = useState<Array<File>>(files);
+  const [failures, setFailures] = useState<Array<AssetUploadFailure>>([]);
   const { busy, run } = useBusyAction();
   const activeProject = projects.find((project) => project.id === projectId) ?? null;
+  const trimmedSubdir = subdirState.trim();
+  const normalizedSubdir = trimmedSubdir === "" ? null : normalizeFolderPath(trimmedSubdir);
+  const subdirInvalid = trimmedSubdir !== "" && normalizedSubdir === null;
   const canSubmit = canSubmitUpload({
-    fileCount: files.length,
+    fileCount: pendingFiles.length,
     hasProject: activeProject !== null,
     projectId,
     scope: scopeState,
+    subdirInvalid,
   });
   const isBusy = uploading || busy;
-  const summary = uploadDialogSummary(files);
+  const summary = uploadDialogSummary(pendingFiles);
 
   const submit = () => {
-    if (!canSubmit || uploading || busy) {
+    if (!canSubmit || isBusy) {
       return;
     }
-    void run(() =>
-      onConfirm({
-        category: categoryState,
-        ...(scopeState === "project" ? { projectId } : {}),
-        scope: scopeState,
-        subdir: subdirState.trim() === "" ? null : subdirState.trim(),
-      }),
-    );
+    void run(async () => {
+      const result = await onConfirm(
+        {
+          category: categoryState,
+          ...(scopeState === "project" ? { projectId } : {}),
+          scope: scopeState,
+          subdir: normalizedSubdir,
+        },
+        pendingFiles,
+      );
+      const next = nextUploadState(result, pendingFiles);
+      setFailures(next.failed);
+      if (next.failed.length === 0) {
+        onClose();
+        return;
+      }
+      setPendingFiles(next.remaining);
+    });
   };
 
   return (
@@ -117,7 +163,7 @@ export const AssetUploadDialog = ({
           onClose();
         }
       }}
-      open={files.length > 0}
+      open={pendingFiles.length > 0}
     >
       <DialogContent className="max-w-lg">
         <DialogHeader>
@@ -133,113 +179,28 @@ export const AssetUploadDialog = ({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <p className="text-ink-soft text-sm font-semibold">① 选择归属</p>
-            <RadioGroup
-              className="grid grid-cols-2 gap-3"
-              onValueChange={(value) => {
-                const next = String(value);
-                if (isAssetScopeKey(next)) {
-                  setScopeState(next);
-                }
-              }}
-              value={scopeState}
-            >
-              {ASSET_SCOPES.map((option) => {
-                const active = scopeState === option.key;
-                return (
-                  <Label
-                    className={cn(
-                      "flex cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors",
-                      active
-                        ? "border-selection-edge bg-selection-tone"
-                        : "border-border-subtle hover:bg-subtle",
-                    )}
-                    htmlFor={`asset-upload-scope-${option.key}`}
-                    key={option.key}
-                  >
-                    <span className="flex items-center gap-2">
-                      <RadioGroupItem id={`asset-upload-scope-${option.key}`} value={option.key} />
-                      <span className="text-ink-strong text-sm font-medium">{option.label}</span>
-                    </span>
-                    <span className="text-ink-fainter text-xs">{option.hint}</span>
-                  </Label>
-                );
-              })}
-            </RadioGroup>
-          </div>
-
+          <AssetScopeField idPrefix="asset-upload" onChange={setScopeState} value={scopeState} />
           {scopeState === "project" && (
-            <div className="flex flex-col gap-2">
-              <p className="text-ink-soft text-sm font-semibold">② 选择项目</p>
-              <NativeSelect
-                aria-label="选择所属项目"
-                className="w-full"
-                onChange={(event) => {
-                  setProjectId(event.target.value);
-                }}
-                value={projectId}
-              >
-                <NativeSelectOption value="">请选择项目…</NativeSelectOption>
-                {projects.map((project) => (
-                  <NativeSelectOption key={project.id} value={project.id}>
-                    {project.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {projects.length === 0 ? (
-                <div className="border-warning/30 bg-warning/10 text-warning-strong flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
-                  <span>当前没有可选项目；可先创建并推送项目，或改选「公共资产」。</span>
-                  <Button
-                    onClick={() => {
-                      setScopeState("public");
-                    }}
-                    size="xs"
-                    variant="outline"
-                  >
-                    改选公共资产
-                  </Button>
-                </div>
-              ) : (
-                projectId !== "" &&
-                activeProject !== null && (
-                  <p className="text-ink-fainter text-2xs">已选：{activeProject.name}</p>
-                )
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2">
-            <p className="text-ink-soft text-sm font-semibold">
-              {scopeState === "project" ? "③ 选择分类与子目录" : "② 选择分类与子目录"}
-            </p>
-            <div aria-label="选择分类" className="flex flex-wrap gap-2" role="radiogroup">
-              {ASSET_CATEGORIES.map((option) => (
-                <SelectChip
-                  key={option.key}
-                  onClick={() => {
-                    setCategoryState(option.key);
-                  }}
-                  selected={categoryState === option.key}
-                  shape="pill"
-                >
-                  <span>{assetCategoryLabel(option.key)}</span>
-                </SelectChip>
-              ))}
-            </div>
-            <FieldLabel className="text-ink-fainter text-2xs" htmlFor="asset-upload-subdir">
-              子目录（可选）
-            </FieldLabel>
-            <Input
-              id="asset-upload-subdir"
-              onChange={(event) => {
-                setSubdirState(event.target.value);
+            <AssetProjectField
+              activeProject={activeProject}
+              onChangeProject={setProjectId}
+              onUsePublic={() => {
+                setScopeState("public");
               }}
-              placeholder="例如：街景 / 雨夜（留空存入分类根目录）"
-              value={subdirState}
+              projectId={projectId}
+              projects={projects}
             />
-          </div>
-
+          )}
+          <AssetCategorySubdirField
+            category={categoryState}
+            idPrefix="asset-upload"
+            onCategoryChange={setCategoryState}
+            onSubdirChange={setSubdirState}
+            subdirInvalid={subdirInvalid}
+            subdirValue={subdirState}
+            title={scopeState === "project" ? "③ 选择分类与子目录" : "② 选择分类与子目录"}
+          />
+          {failures.length > 0 && <UploadFailures failures={failures} />}
           <p className="bg-success/15 text-ink-body flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs">
             <Check aria-hidden className="text-success-strong size-4 shrink-0" />
             手工上传的资产没有生成参数快照，可随时按名称 / 分类归档复用
@@ -263,7 +224,7 @@ export const AssetUploadDialog = ({
             size="xs"
           >
             <Upload aria-hidden className="size-4" data-icon="inline-start" />
-            {isBusy ? "上传中…" : `上传 ${String(files.length)} 个文件`}
+            {submitLabel(isBusy, failures.length, pendingFiles.length)}
           </Button>
         </div>
       </DialogContent>

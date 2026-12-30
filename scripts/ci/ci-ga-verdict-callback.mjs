@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 回调失败后按退避顺序重试，避免并发重复回传 */
 /**
  * `ci-ga-verdict-callback.mjs` —— GA 跑完把结论**主动送回 CNB** 的那一跳（ISSUE #3378）。
  *
@@ -406,48 +407,37 @@ export function startBuildRequest({ pr, sha, verdict, title = "" }) {
   };
 }
 
+// oxfmt-ignore
 /**
- * 发一次回调；只认应答 JSON 里的 `data.sn`（`dto.BuildResult`）。
- *
- * 平台信封上的 HTTP 200 与「这一跑真起来了」毫无关系，`cnb` CLI 认不出的子命令
- * 也会退 0 打 usage（§13.6）。所以 sn 是唯一的在场证明：取不到 ⇒ 没发出去。
- *
- * @param {{ctx: {endpoint: string, repo: string, token: string, sha: string, pr: string, verdict: string, title?: string | undefined}, fetchImpl?: FetchLike | undefined, log: (line: string) => void}} io
- * @returns {Promise<string | null>} 构建号；没发出去时 null
+ * 发回调（网络异常有限重试）；只认应答 JSON 里的 `data.sn`。
+ * @param {{ctx: {endpoint:string,repo:string,token:string,sha:string,pr:string,verdict:string,title?:string|undefined}, fetchImpl?:FetchLike|undefined, log:(line:string)=>void, retries?:number, sleepMs?:number[], sleep?:(ms:number)=>Promise<void>}} io
+ * @returns {Promise<string | null>}
  */
-export async function sendCallback({ ctx, fetchImpl = fetch, log }) {
+export async function sendCallback(/** @type {any} */ {
+  ctx, fetchImpl = fetch, log, retries = 2, sleepMs = [1000, 3000],
+  sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
   const { init, url } = startBuildRequest(ctx);
   const full = `${ctx.endpoint}/${ctx.repo}${url}`;
-  let response;
-  try {
-    response = await fetchImpl(full, {
-      ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${ctx.token}` },
-      /* 判决信使的墙钟预算（#4447）：对端不回话时不再挂到 undici 默认超时
-       * （约 5 分钟），挤占 GA 收尾 job 的墙钟。 */
-      signal: AbortSignal.timeout(30_000),
-    });
-  } catch (error) {
-    log(`[ga-callback] 请求没发出去：${String(error)}`);
-    return null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetchImpl(full, {
+        ...init, headers: { ...init.headers, Authorization: `Bearer ${ctx.token}` }, signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) { log(`[ga-callback] 平台回 ${response.status} ⇒ 没发出去`); return null; }
+      let json;
+      try { json = await response.json(); } catch { log("[ga-callback] 应答不是 JSON ⇒ 没发出去"); return null; }
+      const sn = json?.data?.sn ?? json?.sn;
+      if (typeof sn !== "string" || !sn.startsWith("cnb-")) { log("[ga-callback] 应答里没有合法构建号 sn ⇒ 没发出去"); return null; }
+      return sn;
+    } catch (error) {
+      if (attempt >= retries) { log(`[ga-callback] 请求没发出去：${String(error)}`); return null; }
+      const waitMs = sleepMs[Math.min(attempt, sleepMs.length - 1)] ?? 1000;
+      log(`[ga-callback] 请求没发出去：${String(error)} ⇒ ${String(waitMs)}ms 后重试（${String(attempt + 2)}/${String(retries + 1)}）`);
+      await sleep(waitMs);
+    }
   }
-  if (!response.ok) {
-    log(`[ga-callback] 平台回 ${response.status} ⇒ 没发出去`);
-    return null;
-  }
-  let json;
-  try {
-    json = await response.json();
-  } catch {
-    log("[ga-callback] 应答不是 JSON ⇒ 没发出去");
-    return null;
-  }
-  const sn = json?.data?.sn ?? json?.sn;
-  if (typeof sn !== "string" || !sn.startsWith("cnb-")) {
-    log("[ga-callback] 应答里没有合法构建号 sn ⇒ 没发出去");
-    return null;
-  }
-  return sn;
+  return (log("[ga-callback] 请求没发出去：没有响应"), null);
 }
 
 /**

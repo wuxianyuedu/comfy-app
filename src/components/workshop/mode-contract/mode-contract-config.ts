@@ -171,6 +171,9 @@ export function customInputKindLabel(kind: ModeContractCustomKind): string {
  *  不另抄一份规则）；自定义口的类型就是作者选的简单类型（kind 本身是英文词），
  *  描述取该类型的常驻说明。返回**结构**而不是拼好的一整句：分两行渲染由视图
  *  负责，这里只管内容。 */
+const LORA_NAME_DESCRIPTION = "角色 LoRA 名称";
+const LORA_STRENGTH_DESCRIPTION = "LoRA 强度（0~2）";
+
 export function contractInputTypeInfo(
   id: string,
   customInputs: ReadonlyArray<ModeContractCustomInput>,
@@ -184,10 +187,10 @@ export function contractInputTypeInfo(
     };
   }
   if (/^lora-name(?:-\d+)?$/.test(id)) {
-    return { description: "角色 LoRA 名称", type: "text" };
+    return { description: LORA_NAME_DESCRIPTION, type: "text" };
   }
   if (/^lora-strength(?:-\d+)?$/.test(id)) {
-    return { description: "LoRA 强度（0~2）", type: "number" };
+    return { description: LORA_STRENGTH_DESCRIPTION, type: "number" };
   }
   switch (id) {
     case "prompt": {
@@ -209,12 +212,6 @@ export function contractInputTypeInfo(
     }
     case "duration": {
       return { description: "视频时长（秒）", type: "number" };
-    }
-    case "lora-name": {
-      return { description: "角色 LoRA 名称", type: "text" };
-    }
-    case "lora-strength": {
-      return { description: "LoRA 强度（0~1）", type: "number" };
     }
     case "reference-image": {
       return { description: "参考图（可多个，按序号槽追加）", type: "image" };
@@ -238,12 +235,17 @@ export function contractInputTypeInfo(
  *  哪些口」——只看得见剩下的那几个，读起来像「这套系统只支持这些参数」。 */
 export function contractInputCatalog(
   inputs: ReadonlyArray<string>,
-): Array<{ added: boolean; label: string; type: ModeContractInputType }> {
-  return MODE_CONTRACT_INPUT_TYPES.map((item) => ({
-    type: item.type,
-    label: item.label,
-    added: inputs.some((id) =>
-      item.type === "reference-image" ? id.startsWith("reference-image") : id === item.type,
-    ),
-  }));
+): Array<{ added: boolean; count: number; label: string; type: ModeContractInputType }> {
+  return MODE_CONTRACT_INPUT_TYPES.map((item) => {
+    const count =
+      item.type === "reference-image"
+        ? inputs.filter((id) => id.startsWith("reference-image")).length
+        : inputs.filter((id) => id === item.type).length;
+    return {
+      type: item.type,
+      label: item.label,
+      added: count > 0,
+      count,
+    };
+  });
 }

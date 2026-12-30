@@ -45,7 +45,7 @@ type Props = {
   scriptMarkdown?: string;
   styles: Array<StyleRef>; // available Skill styles
   /** 视觉圣经（已知设定，含角色识别色）：提取角色时喂给模型。 */
-  visualBible?: string;
+  visualBible?: string | undefined;
 };
 
 /** 一句话生成区里的文本模型级联：候选解析与通道值换算收在调用处，

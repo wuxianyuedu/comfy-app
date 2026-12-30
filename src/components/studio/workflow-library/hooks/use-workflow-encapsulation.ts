@@ -17,12 +17,12 @@ import {
   requiredInputsFor,
   type ContractEntryDisplay,
 } from "~/lib/workshop/model-mode-contract";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   deriveEncapsulationStatus,
   type EncapsulationStatus,
 } from "~/lib/workshop/workshop-encapsulation-status";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
-import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 
 export type WorkflowEncapsulation = {
@@ -30,23 +30,23 @@ export type WorkflowEncapsulation = {
   contractEntries: Array<ContractEntryDisplay>;
   /** 契约口 id 清单（流程测试组载荷用）。 */
   contractIds: Array<string>;
-  /** 模式契约声明的尺寸来源（模式级默认；null = 没声明）。 */
-  contractSizeSource: SizeSource | null;
   /** 该模式的必备口（随模式契约配置）。 */
   requiredInputs: Array<string>;
   /** 封装状态派生（逐口落点 / 缺口 / ready）。 */
   status: EncapsulationStatus;
 };
 
-export function useWorkflowEncapsulation(args: {
-  io: WorkflowIOMap | null | undefined;
-  mode: string | null | undefined;
-  paramMap: Record<string, unknown> | null | undefined;
-}): WorkflowEncapsulation {
+export function useWorkflowEncapsulationFromContracts(
+  args: {
+    io: WorkflowIOMap | null | undefined;
+    mode: string | null | undefined;
+    paramMap: Record<string, unknown> | null | undefined;
+  },
+  contracts: Array<ModeContract>,
+): WorkflowEncapsulation {
   const { mode, io, paramMap } = args;
-  const { contracts } = useModeContracts();
   const contractEntries = useMemo(() => modeContractEntries(mode, contracts), [mode, contracts]);
-  /* 参考图上限（ISSUE #4537）：这条工作流实际最多使用 N 张参考图——契约口里
+  /* 参考图上限：这条工作流实际最多使用 N 张参考图——契约口里
    * 序号超出上限的参考图槽位不进封装视图（装载页签 / 详情卡片列一致）。
    * 未配置 = 不设限，跟随模式契约的槽位数。 */
   const referenceCap = referenceLoaderMax(paramMap);
@@ -68,28 +68,30 @@ export function useWorkflowEncapsulation(args: {
       }),
     [contractIds, mode, contracts],
   );
-  /* 模式契约声明的尺寸来源（模式级默认）：命令封装状态 / 尺寸卡据此把尺寸口当派生口。 */
-  const contractSizeSource = useMemo(
-    () => contracts.find((c) => c.mode === upperToken(mode))?.sizeSource,
-    [contracts, mode],
-  );
   const status = useMemo(
     () =>
       deriveEncapsulationStatus({
-        contractSizeSource,
         io,
         paramMap,
         mode,
         contractEntries: effectiveEntries,
         requiredInputs,
       }),
-    [contractSizeSource, io, paramMap, mode, effectiveEntries, requiredInputs],
+    [io, paramMap, mode, effectiveEntries, requiredInputs],
   );
   return {
     contractEntries: effectiveEntries,
     contractIds,
-    contractSizeSource: contractSizeSource ?? null,
     requiredInputs,
     status,
   };
+}
+
+export function useWorkflowEncapsulation(args: {
+  io: WorkflowIOMap | null | undefined;
+  mode: string | null | undefined;
+  paramMap: Record<string, unknown> | null | undefined;
+}): WorkflowEncapsulation {
+  const { contracts } = useModeContracts();
+  return useWorkflowEncapsulationFromContracts(args, contracts);
 }

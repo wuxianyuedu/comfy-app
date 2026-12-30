@@ -116,10 +116,8 @@ export function useWorkflowCanvasNodePreviewMapping({
     commitParamMap: wiring.commitParamMap,
   });
 
-  const { onSizeSourceChange, sizeSource } = useSizeSource({
+  const { onSizeSourceChange, sizeSource, toggleLabel } = useSizeSource({
     commitParamMap: wiring.commitParamMap,
-    contractInputs: encapsulation.contractIds,
-    contractSizeSource: encapsulation.contractSizeSource,
     effectiveMode,
     effectiveParamMap: wiring.effectiveParamMap,
   });
@@ -142,6 +140,7 @@ export function useWorkflowCanvasNodePreviewMapping({
     contractEntries,
     contractStatusById,
     effectiveParamMap: wiring.effectiveParamMap,
+    sizeSourceToggleLabel: toggleLabel,
     notice,
     onConnect,
     onConnectOutput: outputWiring.connect,

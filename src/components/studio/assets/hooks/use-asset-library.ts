@@ -20,7 +20,9 @@ export type {
   AssetBatchReport,
   AssetDetail,
   AssetLibraryController,
+  AssetUploadFailure,
   AssetUploadOptions,
+  AssetUploadResult,
 } from "./use-asset-library-parts";
 export { useAssetLibrary } from "./use-asset-library-parts";
 export type { AssetListItem };

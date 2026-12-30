@@ -370,23 +370,15 @@ describe("左右分栏：详情面板能窄于内容最小宽度", () => {
 
   it("分栏走 v4 字符串百分比（issue #981 回归），列表填满面板、详情可窄于内容", () => {
     const library = read("WorkflowLibrary.tsx");
-    /* react-resizable-panels v4：数值 = 像素、字符串 = 百分比。#981 的 bug 正是
-     * 写成数值（defaultSize={24} → 24px、maxSize={45} → 45px，列表被夹到 45px）。
-     * 这里钉死两件事：① 三处尺寸都是字符串百分比；② 不再残留任何数值形式。
-     * #5058：列表下限从 16% 提到 22%（16% 时列表 ~237px，名称截到读不了），
-     * 起步 24% → 30%，长名在截断前尽量展开。 */
+    const detailPane = read("WorkflowLibraryDetailPane.tsx");
     const listPanel = tagContaining(library, 'defaultSize="30"');
-    expect(listPanel.startsWith("<ResizablePanel")).toBe(true);
     expect(listPanel).toContain('minSize="22"');
     expect(listPanel).toContain('maxSize="45"');
-    const detailPanel = tagContaining(library, 'defaultSize="70"');
-    expect(detailPanel.startsWith("<ResizablePanel")).toBe(true);
+    const detailPanel = tagContaining(detailPane, 'defaultSize="70"');
     expect(detailPanel).toContain('minSize="40"');
-    expect(library).not.toMatch(/defaultSize=\{\d+\}/);
-    expect(library).not.toMatch(/(?:min|max)Size=\{\d+\}/);
-    /* 详情面板仍可窄于内容最小宽度（小屏不裁右侧）。 */
-    expect(library).toMatch(/min-w-0[^"]*overflow-hidden|overflow-hidden/);
-    /* 列表根填满所属面板（宽度交给 ResizablePanel，不再钉死 w-80）。 */
+    expect(library + detailPane).not.toMatch(/defaultSize=\{\d+\}/);
+    expect(library + detailPane).not.toMatch(/(?:min|max)Size=\{\d+\}/);
+    expect(detailPane).toMatch(/min-w-0[^"]*overflow-hidden|overflow-hidden/);
     expect(read("WorkflowLibraryList.tsx")).toMatch(/w-full min-w-0 flex-col/);
   });
 
@@ -440,11 +432,11 @@ describe("画布页签：画布铺到面板底部（ISSUE #596）", () => {
 describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动落点", () => {
   const ROOT = path.resolve(__dirname);
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
-
   it("第 1 条：不再显示「手动 / 自动」落点（相关字段也一并删了）", () => {
     /* 落点现在**只**来自作者画的线（没有第二条来源），「手动落点」这句话已经
      *  没有区分能力，留着只会让用户以为还有别的落点来源。 */
-    expect(read("WorkflowParamCardColumn.tsx")).not.toContain("手动落点");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
+    expect(column).not.toContain("手动落点");
     expect(read("LibraryHostCard.tsx")).not.toContain("手动落点");
     /* 状态派生的类型上也不再有这个字段（不是只把渲染删掉）。 */
     const status = readFileSync(
@@ -455,7 +447,7 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
   });
 
   it("第 2 条：每个口标出必填 / 可选（卡片头徽标，随模式契约）", () => {
-    const column = read("WorkflowParamCardColumn.tsx");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
     /* 必填 / 可选徽标走共享组件（ISSUE #4072）：模式契约编辑器与卡片列
        共用 `ContractRequiredBadge`，不各写一份胶囊类名。 */
     expect(column).toContain("<ContractRequiredBadge required={meta.required} />");
@@ -464,7 +456,7 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
   });
 
   it("第 2 条复审（ISSUE #720）：没落点的可选口不再多挂一个同义徽标", () => {
-    const column = read("WorkflowParamCardColumn.tsx");
+    const column = `${read("WorkflowParamCardColumn.tsx")}\n${read("WorkflowParamCardColumnCards.tsx")}`;
     /* 用户口径：「可选-未落地 有些重复了，前面已经显示了可选标签」。
        「必填 / 可选」读的正是「没落点会不会挡住运行」，再挂一个同义徽标就是把
        同一份事实换个说法说第二遍。判据先去掉注释 —— 把「为什么删掉它」写进
@@ -562,18 +554,19 @@ describe("局部加载不许用整列加载界面", () => {
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
   it("画布编辑器只在真的打开时才挂载（分块不再随工作流库一起下）", () => {
-    const library = read("WorkflowLibrary.tsx");
-    /* 按需形态：挂载点被 `c.editingId !== null && (` 收住（`<WorkflowCanvasEditor` 紧跟在
-     *  这个条件表达式之后）。 */
-    expect(library).toMatch(/\{c\.editingId !== null && \(\s*<WorkflowCanvasEditor/);
-    /* 常驻形态的回归：`<WorkflowCanvasEditor …>` 不出现在**任何**条件之外
-     *  —— 逐个匹配点都必须在 `editingId !== null &&` 里。取反的写法是把条件那一段剥掉
-     *  再看还剩不剩裸的 `<WorkflowCanvasEditor`。 */
+    const overlays = read("WorkflowLibraryOverlays.tsx");
+    /* 按需形态：挂载点被 editingId 判空收住（编辑器紧跟在条件表达式之后）。 */
+    expect(overlays).toMatch(
+      /\{c\.editingId (?:!== null && \(|=== null \? null : \()\s*<WorkflowCanvasEditor/,
+    );
+    /* 常驻形态的回归：<WorkflowCanvasEditor> 不出现在任何条件之外。 */
     expect(
-      library.replaceAll(/\{c\.editingId !== null && \(\s*<WorkflowCanvasEditor/g, "<GATED"),
-    ).not.toMatch(/<WorkflowCanvasEditor\s+workflowId=/);
+      overlays
+        .replaceAll(/\{c\.editingId !== null && \(\s*<WorkflowCanvasEditor/g, "<GATED")
+        .replaceAll(/\{c\.editingId === null \? null : \(\s*<WorkflowCanvasEditor/g, "<GATED"),
+    ).not.toMatch(/<WorkflowCanvasEditor\s+(?:workflowId|onClose|onSave|open)=/);
     /* 编辑器自身仍带 `open` 契约（组件 API 不变）。 */
-    expect(library).toMatch(/<WorkflowCanvasEditor[\s\S]{0,180}\bopen\b/);
+    expect(overlays).toMatch(/<WorkflowCanvasEditor[\s\S]{0,180}\bopen\b/);
   });
 
   it("详情面板的画布常驻实例首次访问画布页签之前不渲染", () => {
@@ -664,13 +657,13 @@ describe("加载态占位的可访问名可区分（ISSUE #4516）", () => {
    * 读屏会听到两遍「正在加载工作流」、或把两者当同一块区域。两处名必须可区分
    * （列表 = 「正在加载工作流列表」，右栏 = 「正在加载工作流详情」）。 */
   it("列表骨架与右栏详情骨架的 aria-label 不同名", () => {
-    /* 列表骨架随 #6471 抽到 WorkflowListStates.tsx，断言随之指向骨架真正所在处。 */
+    /* 列表骨架随拆分落在 WorkflowListStates.tsx；详情骨架随拆分落在 WorkflowLibraryDetailPane.tsx。 */
     expect(read("WorkflowListStates.tsx")).toContain('aria-label="正在加载工作流列表"');
-    expect(read("WorkflowLibrary.tsx")).toContain('aria-label="正在加载工作流详情"');
+    expect(read("WorkflowLibraryDetailPane.tsx")).toContain('aria-label="正在加载工作流详情"');
     /* 旧的共用名不许再以「整串 aria-label」的形态回来（新名是它的前缀扩展，
      * 这里按带收尾引号的整串比对，不会误伤新名）。 */
     expect(read("WorkflowListStates.tsx")).not.toContain('aria-label="正在加载工作流"');
-    expect(read("WorkflowLibrary.tsx")).not.toContain('aria-label="正在加载工作流"');
+    expect(read("WorkflowLibraryDetailPane.tsx")).not.toContain('aria-label="正在加载工作流"');
   });
 });
 

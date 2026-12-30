@@ -14,10 +14,12 @@ import { useState } from "react";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
+import { Button } from "~/components/ui/button";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { PageHeader } from "~/components/ui/page-header";
 import { Skeleton } from "~/components/ui/skeleton";
 
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { AssetBatchBar, AssetBatchReportBar } from "./AssetBatchBar";
 import { AssetCard } from "./AssetCard";
 import { AssetLibrarySidebar } from "./AssetLibrarySidebar";
@@ -30,7 +32,7 @@ import { useAssetFolders } from "./hooks/use-asset-folders";
 import { useAssetLibrary, assetGridStyle } from "./hooks/use-asset-library";
 import { useAssetLibraryViewState } from "./hooks/use-asset-library-view-state";
 import { useAssetSelection } from "./hooks/use-asset-selection";
-import { AssetListStates } from "./AssetLibraryParts";
+import { AssetListErrorBar, AssetListStates, AssetProjectRequiredState } from "./AssetLibraryParts";
 import type { AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
 import { useModelTestRetryPrefill } from "~/components/studio/ModelTestRetryContext";
 
@@ -41,20 +43,122 @@ export type AssetLibraryProps = {
   onRegenerateToModelTest?: (payload: AssetRegeneratePrefill) => void;
 };
 
+type AssetLibraryController = ReturnType<typeof useAssetLibrary>;
+type AssetSelectionState = ReturnType<typeof useAssetSelection>;
+type AssetBatchActionsState = ReturnType<typeof useAssetBatchActions>;
+type AssetViewState = ReturnType<typeof useAssetLibraryViewState>;
+
+const AssetGridArea = ({
+  batchActions,
+  controller,
+  onOpenHistory,
+  onUpload,
+  selection,
+  view,
+}: {
+  batchActions: AssetBatchActionsState;
+  controller: AssetLibraryController;
+  onOpenHistory?: (() => void) | undefined;
+  onUpload: () => void;
+  selection: AssetSelectionState;
+  view: AssetViewState;
+}) => (
+  <>
+    {selection.selectedCount > 0 && (
+      <AssetBatchBar
+        count={selection.selectedCount}
+        onClear={selection.clear}
+        onDelete={view.openBatchDelete}
+        onDownload={batchActions.download}
+        onMove={view.handleBatchMove}
+        outsideCount={selection.selectedOutsideCount}
+      />
+    )}
+
+    {/* 结果条：批量动作逐条点名失败 */}
+    {controller.batchReport !== null && <AssetBatchReportBar report={controller.batchReport} />}
+
+    {/* 刷新失败但旧数据仍在：非阻塞错误条 + 重试，不吞错误也不清空屏幕。 */}
+    {controller.listError !== null && controller.items.length > 0 && (
+      <AssetListErrorBar error={controller.listError} onRetry={controller.retryList} />
+    )}
+
+    {controller.projectRequired ? (
+      <AssetProjectRequiredState />
+    ) : controller.loading ? (
+      <div aria-label="加载中" className="grid grid-cols-2 gap-3.5 lg:grid-cols-4" role="status">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton className="aspect-square rounded-xl" key={i} />
+        ))}
+      </div>
+    ) : controller.items.length === 0 ? (
+      <AssetListStates
+        empty={controller.empty}
+        error={controller.listError}
+        onOpenHistory={onOpenHistory}
+        onRetry={controller.retryList}
+        onUpload={onUpload}
+      />
+    ) : (
+      <div className="grid gap-3.5" style={assetGridStyle(controller.size)}>
+        {controller.items.map((item) => (
+          <AssetCard
+            asset={item}
+            key={item.id}
+            onDragStart={batchActions.dragStart}
+            onMove={view.handleMove}
+            onOpenDetail={controller.openDetail}
+            onRemove={controller.openRemove}
+            onToggleSelect={selection.toggle}
+            selected={selection.isSelected(item.id)}
+          />
+        ))}
+      </div>
+    )}
+
+    {/* 分页：已加载 X / 共 N 份；还有未加载的行时给「加载更多」。 */}
+    {!controller.projectRequired && !controller.loading && controller.items.length > 0 && (
+      <div className="mt-4 flex items-center justify-center gap-3">
+        <span className="text-ink-fainter text-xs" data-testid="asset-pagination-status">
+          已加载 {controller.items.length} / 共 {controller.total} 份
+        </span>
+        {controller.hasMore && (
+          <Button
+            disabled={controller.loadingMore}
+            onClick={controller.loadMore}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            {controller.loadingMore ? "加载中…" : "加载更多"}
+          </Button>
+        )}
+      </div>
+    )}
+  </>
+);
 export const AssetLibrary = ({
   onOpenHistory,
   onRegenerateToModelTest,
 }: AssetLibraryProps = {}) => {
   const c = useAssetLibrary();
+  const toast = useToast();
   const workspaceRetry = useModelTestRetryPrefill();
   const regenerateToModelTest = onRegenerateToModelTest ?? workspaceRetry ?? undefined;
   const [uploadQueue, setUploadQueue] = useState<Array<File>>([]);
-  const folders = useAssetFolders({ category: c.category, q: c.q, scope: c.scope });
-  /* 选择集跨搜索保留；只有完整列表（无关键词 / 无子目录）才按现存行剔除失效 id。 */
+  /* 目录树与列表共用同一个防抖后的搜索词（：此前树用未防抖的 c.q，
+   * 每按一键就发一次 folderTree 请求）；项目档带项目维度。 */
+  const folders = useAssetFolders({
+    category: c.category,
+    projectId: c.projectId,
+    q: c.debouncedQ,
+    scope: c.scope,
+  });
+  /* 选择集跨搜索保留；只有完整列表（已防抖关键词为空 / 无子目录）才按现存行剔除失效 id。 */
   const selection = useAssetSelection(
     c.items,
-    `${c.scope}:${c.category}`,
-    c.q === "" && c.subdirPath === null && !c.loading,
+    `${c.scope}:${c.projectId ?? ""}:${c.category}`,
+    c.debouncedQ === "" && c.subdirPath === null && !c.loading,
   );
   const batchActions = useAssetBatchActions(selection);
   const view = useAssetLibraryViewState({ controller: c, folders, selection });
@@ -68,6 +172,17 @@ export const AssetLibrary = ({
       }
     },
   });
+  /* 拖拽只收图片：非图片文件明确点名拒绝，不静默塞进上传队列。 */
+  const acceptDroppedFiles = (files: Array<File>) => {
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    const rejected = files.length - images.length;
+    if (rejected > 0) {
+      toast.error(`只支持拖入图片文件，已忽略 ${String(rejected)} 个非图片文件`);
+    }
+    if (images.length > 0) {
+      setUploadQueue(images);
+    }
+  };
 
   return (
     <DocumentFrame
@@ -87,6 +202,7 @@ export const AssetLibrary = ({
           onClearSelection={selection.clear}
           onCreateFolder={view.openCreateFolder}
           onDeleteFolder={view.openDeleteFolder}
+          onRemoveFromSelection={selection.remove}
           onRenameFolder={view.openRenameFolder}
         />
 
@@ -100,7 +216,7 @@ export const AssetLibrary = ({
             event.preventDefault();
             const files = [...event.dataTransfer.files];
             if (files.length > 0) {
-              setUploadQueue(files);
+              acceptDroppedFiles(files);
             }
           }}
         >
@@ -111,55 +227,14 @@ export const AssetLibrary = ({
               selection.selectAll(c.items);
             }}
           />
-
-          {selection.selectedCount > 0 && (
-            <AssetBatchBar
-              count={selection.selectedCount}
-              onClear={selection.clear}
-              onDelete={view.openBatchDelete}
-              onDownload={batchActions.download}
-              onMove={view.handleBatchMove}
-              outsideCount={selection.selectedOutsideCount}
-            />
-          )}
-
-          {/* 结果条：批量动作逐条点名失败 */}
-          {c.batchReport !== null && <AssetBatchReportBar report={c.batchReport} />}
-
-          {c.loading ? (
-            <div
-              aria-label="加载中"
-              className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
-              role="status"
-            >
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton className="aspect-square rounded-xl" key={i} />
-              ))}
-            </div>
-          ) : c.items.length === 0 ? (
-            <AssetListStates
-              empty={c.empty}
-              error={c.listError}
-              onOpenHistory={onOpenHistory}
-              onRetry={c.refresh}
-              onUpload={uploadPicker.open}
-            />
-          ) : (
-            <div className="grid gap-3.5" style={assetGridStyle(c.size)}>
-              {c.items.map((item) => (
-                <AssetCard
-                  asset={item}
-                  key={item.id}
-                  onDragStart={batchActions.dragStart}
-                  onMove={view.handleMove}
-                  onOpenDetail={c.openDetail}
-                  onRemove={c.openRemove}
-                  onToggleSelect={selection.toggle}
-                  selected={selection.isSelected(item.id)}
-                />
-              ))}
-            </div>
-          )}
+          <AssetGridArea
+            batchActions={batchActions}
+            controller={c}
+            onOpenHistory={onOpenHistory}
+            onUpload={uploadPicker.open}
+            selection={selection}
+            view={view}
+          />{" "}
         </section>
       </div>
 
@@ -171,6 +246,7 @@ export const AssetLibrary = ({
         controller={c}
         onBatchDeleteClose={view.closeBatchDelete}
         onBatchDeleteConfirm={view.confirmBatchDelete}
+        onConfirmRemove={view.confirmRemove}
         onRegenerateToModelTest={(payload) => {
           c.closeDetail();
           regenerateToModelTest?.(payload);
@@ -187,9 +263,13 @@ export const AssetLibrary = ({
           onClose={() => {
             setUploadQueue([]);
           }}
-          onConfirm={async (options) => {
-            await c.uploadFiles(uploadQueue, options);
-            setUploadQueue([]);
+          onConfirm={async (options, targetFiles) => {
+            /* 结构化结果交回弹窗：全部成功才清队列关窗，有失败则由弹窗保留失败列表并支持重试。 */
+            const result = await c.uploadFiles(targetFiles, options);
+            if (result.failed.length === 0) {
+              setUploadQueue([]);
+            }
+            return result;
           }}
           scope={c.scope}
           subdir={c.subdirPath}

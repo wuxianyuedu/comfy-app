@@ -7,6 +7,7 @@ import {
   buildFolderTree,
   escapeLikePattern,
   flattenFolderTree,
+  folderDeclarationKey,
   folderPathAncestors,
   folderTreePaths,
   isPathInFolder,
@@ -15,6 +16,7 @@ import {
   likePrefixPattern,
   mergeFolderPaths,
   normalizeFolderPath,
+  parentFolderPath,
   readDeclaredPaths,
   removeDeclaredPath,
   rewriteDeclaredPrefix,
@@ -154,6 +156,22 @@ describe("buildFolderTree", () => {
 });
 
 describe("空目录声明（纯操作）", () => {
+  it("folderDeclarationKey：公共档保持旧键名，项目档按项目隔离", () => {
+    expect(folderDeclarationKey("public", "character")).toBe("public/character");
+    expect(folderDeclarationKey("public", "character", "proj-1")).toBe("public/character");
+    expect(folderDeclarationKey("project", "character", "proj-1")).toBe("project/proj-1/character");
+    expect(folderDeclarationKey("project", "character", "proj-2")).not.toBe(
+      folderDeclarationKey("project", "character", "proj-1"),
+    );
+  });
+
+  it("parentFolderPath：根级 null，子路径取父前缀", () => {
+    expect(parentFolderPath("少女")).toBeNull();
+    expect(parentFolderPath("少女/活泼")).toBe("少女");
+    expect(parentFolderPath("a/b/c")).toBe("a/b");
+    expect(parentFolderPath("")).toBeNull();
+  });
+
   it("readDeclaredPaths：缺项与形状不符回落空表", () => {
     expect(readDeclaredPaths(null, "public|character")).toEqual([]);
     expect(readDeclaredPaths(undefined, "public|character")).toEqual([]);

@@ -26,7 +26,7 @@ export function resolveWorkflowTimeoutMs(input: {
   paramMap?: unknown;
   workflowId?: unknown;
 }): number {
-  const dev = (input.nodeEnv ?? process.env.NODE_ENV) === "development";
+  const dev = (input.nodeEnv ?? process.env["NODE_ENV"]) === "development";
   const paramMap = isRecord(input.paramMap) ? input.paramMap : null;
   if (dev) {
     const inline = positiveTimeoutMs(paramMap?.["timeoutMs"], 0);

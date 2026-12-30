@@ -31,7 +31,9 @@ function envMs(name, fallback) {
 
 const TIMEOUT_MS = envMs("SHIP_COMMIT_TIMEOUT_MS", DEFAULT_TIMEOUT_MS);
 const KILL_GRACE_MS = envMs("SHIP_COMMIT_KILL_GRACE_MS", DEFAULT_KILL_GRACE_MS);
-const message = Buffer.from(process.env.SHIP_COMMIT_MESSAGE_B64 ?? "", "base64").toString("utf8");
+const message = Buffer.from(process.env["SHIP_COMMIT_MESSAGE_B64"] ?? "", "base64").toString(
+  "utf8",
+);
 
 /**
  * 透传 `git commit` 的其它旗标（ISSUE #6328）：`--rerun-ci` 的空提交必须带
@@ -41,7 +43,7 @@ const message = Buffer.from(process.env.SHIP_COMMIT_MESSAGE_B64 ?? "", "base64")
  * @returns {string[]}
  */
 function extraCommitArgs() {
-  const raw = process.env.SHIP_COMMIT_EXTRA_ARGS_B64;
+  const raw = process.env["SHIP_COMMIT_EXTRA_ARGS_B64"];
   if (!raw) {
     return [];
   }

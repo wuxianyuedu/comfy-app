@@ -86,7 +86,7 @@ function sameVersion(a, b) {
  */
 function describePnpmProbe() {
   const invocation = pnpmInvocation(["-v"]);
-  const raw = invocation ? invocation.pathRaw : String(process.env.PATH ?? "");
+  const raw = invocation ? invocation.pathRaw : String(process.env["PATH"] ?? "");
   const entries = invocation ? invocation.pathEntries : raw.split(path.delimiter).filter(Boolean);
   const onDisk = invocation ? invocation.onDisk : [];
   const host = invocation ? invocation.osHost : powershellHost({ platform: process.platform });
@@ -135,7 +135,7 @@ function describePnpmProbe() {
  */
 function corepackShippedDir(env = process.env) {
   const store = path.join(
-    String(env.LOCALAPPDATA ?? path.join(env.USERPROFILE ?? "", "AppData", "Local")),
+    String(env["LOCALAPPDATA"] ?? path.join(env["USERPROFILE"] ?? "", "AppData", "Local")),
     "node",
     "corepack",
     "v1",
@@ -276,7 +276,7 @@ if (result.expected && !sameVersion(result.probe.version, result.expected)) {
  * 指不出「该换 Node」。这一行把那句话正面说出来。
  * 退出码不因此改成非零：本入口的定位是「回答能不能跑、给动作」，
  * 拦截属启动器与钩子的事（与 pnpm 版本不一致只 WARN 同一立场）。 */
-const nodeVersion = process.env.COMFYAPP_NODE_VERSION ?? process.version;
+const nodeVersion = process.env["COMFYAPP_NODE_VERSION"] ?? process.version;
 const declaredFloor =
   JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))?.engines?.node ?? null;
 /* `collectDependencyFloors` 给的是一个**可分辨联合**（`{ok:true, floors}` 或

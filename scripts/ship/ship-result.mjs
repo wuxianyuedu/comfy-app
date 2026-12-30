@@ -63,6 +63,17 @@ const MAX_LINES = 500;
 const HEAD_LINES = 20;
 /** 事件条数上限：一次跑十几个阶段，200 条绰绰有余；超了丢最旧的并标记。 */
 const MAX_EVENTS = 200;
+/* 判红精简读数的上限（独立字段，不受 `lines` 500 行裁剪影响）：
+ * 自动回读的失败日志动辄几十 KB，`lines` 只留头 20 + 尾 480，中间的失败格名会被裁掉；
+ * 这里从原文边扫边收，失败注解封顶 8 条、单条 240 字符，够定位又不刷屏。 */
+const MAX_FAILURE_ERRORS = 8;
+const MAX_FAILURE_ERROR_LEN = 240;
+const FAILURE_JOB_RE = /^\[ship\] ✗ job「(?<job>[^」]+)」/;
+const FAILURE_STEP_RE = /^\[ship\] {3}失败 step #\S+「(?<step>[^」]+)」/;
+const FAILURE_ANNOTATION_RE = /##\[error\](?<text>.*)$/;
+const FAILURE_LOGFILE_RE = /^\[ship\] 全量日志已落盘：(?<path>[^\s（]+)/;
+/** `classifyFailureOrigin` 的四档抬头，与判红回读的结论行同形。 */
+const FAILURE_ORIGIN_PREFIXES = ["内容判据", "环境侧", "未判定", "混合"];
 
 /**
  * 一条带时间戳的事件。`facts` 只收 `key=value` 的原文拆分 —— 拆不出结构的就不硬拆。
@@ -74,6 +85,21 @@ const MAX_EVENTS = 200;
  *   facts?: Record<string, string>,
  *   text?: string,
  * }} ShipEvent
+ */
+
+/**
+ * 判红自动回读的精简失败读数：从屏幕原文认出失败格 / 失败 step / 失败注解 /
+ * 归因 / 全量日志路径，独立封顶、不受 `lines` 裁剪影响，供 `pnpm ship --result`
+ * 一次读到，免去二次 `pnpm ship --diagnose` / `--gh-logs --brief`。
+ * 只转述原文、不判定（与本文件「只转述，不判定」同一纪律）。
+ *
+ * @typedef {{
+ *   jobs: string[],
+ *   steps: string[],
+ *   errors: string[],
+ *   origin: string | null,
+ *   logFile: string | null,
+ * }} ShipFailure
  */
 
 /**
@@ -98,6 +124,7 @@ const MAX_EVENTS = 200;
  *   conclusion: string | null,
  *   events: ShipEvent[],
  *   eventsTruncated: boolean,
+ *   failure?: ShipFailure,
  * }} ShipResult
  */
 
@@ -216,6 +243,58 @@ export function createShipResultSink(io = {}) {
     pushEvent({ at: now(), kind: "stage", stage, facts });
   };
   let identitySeen = false;
+  /** 判红精简读数：只在认出失败行时才惰性建对象，绿跑不留空壳字段。 */
+  /** @type {ShipFailure | null} */
+  let failure = null;
+  const ensureFailure = () => {
+    if (failure === null) {
+      failure = { jobs: [], steps: [], errors: [], origin: null, logFile: null };
+      result.failure = failure;
+    }
+    return failure;
+  };
+  /** 从一行原文认出失败格 / step / 注解 / 归因 / 日志路径，只转述不判定。 */
+  const collectFailureLine = (/** @type {string} */ text) => {
+    const job = FAILURE_JOB_RE.exec(text)?.groups?.["job"];
+    const step = FAILURE_STEP_RE.exec(text)?.groups?.["step"];
+    const annotation = FAILURE_ANNOTATION_RE.exec(text)?.groups?.["text"];
+    const logFile = FAILURE_LOGFILE_RE.exec(text)?.groups?.["path"];
+    const origin = text.startsWith(CONCLUSION_PREFIX)
+      ? text.slice(CONCLUSION_PREFIX.length).trim()
+      : "";
+    if (
+      !job &&
+      !step &&
+      annotation === undefined &&
+      !logFile &&
+      !FAILURE_ORIGIN_PREFIXES.some((p) => origin.startsWith(p))
+    ) {
+      return;
+    }
+    const f = ensureFailure();
+    if (job && !f.jobs.includes(job)) {
+      f.jobs.push(job);
+    }
+    if (step && !f.steps.includes(step)) {
+      f.steps.push(step);
+    }
+    if (annotation !== undefined && f.errors.length < MAX_FAILURE_ERRORS) {
+      /* 注解原文带时间戳前缀（`2026-...Z ##[error]...`），取 `##[error]` 之后并去噪。 */
+      const clean = annotation
+        .trim()
+        .replace(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+/u, "")
+        .trim();
+      if (clean !== "" && !f.errors.includes(clean)) {
+        f.errors.push(clean.slice(0, MAX_FAILURE_ERROR_LEN));
+      }
+    }
+    if (logFile) {
+      f.logFile = logFile;
+    }
+    if (FAILURE_ORIGIN_PREFIXES.some((p) => origin.startsWith(p))) {
+      f.origin = origin;
+    }
+  };
   /** 一行一行收：relay 转述的子进程输出是整段文本，也要拆成单行读数。 */
   const append = (/** @type {string} */ chunk) => {
     for (const text of String(chunk).split(/\r?\n/)) {
@@ -250,6 +329,7 @@ export function createShipResultSink(io = {}) {
         result.conclusion = text;
         pushEvent({ at: now(), kind: "conclusion", text });
       }
+      collectFailureLine(text);
     }
     if (result.lines.length > MAX_LINES) {
       result.lines = [
@@ -317,6 +397,25 @@ function isShipResult(value) {
     Array.isArray(value.stages) &&
     "lines" in value &&
     Array.isArray(value.lines)
+  );
+}
+
+/**
+ * 判红精简读数是**可选**字段：旧版文件没有它、或被手工改过形状时按「没有」读，
+ * 不把整份落盘判成 unreadable，也不让 `join` 打崩回读。
+ * @param {unknown} value
+ * @returns {value is ShipFailure}
+ */
+function isShipFailure(value) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "jobs" in value &&
+    Array.isArray(value.jobs) &&
+    "steps" in value &&
+    Array.isArray(value.steps) &&
+    "errors" in value &&
+    Array.isArray(value.errors)
   );
 }
 
@@ -407,6 +506,27 @@ export function formatShipResult(reading) {
     );
   }
   lines.push(`[ship-result] 结论：${r.conclusion ?? "这一跑没念结论行"}`);
+  /* 判红精简读数（不受 lines 裁剪）：一次 --result 就给出失败格 / 失败行 / 归因，
+   * 免去二次 diagnose。旧版文件没有 failure 字段，按没有读，不报形状错。 */
+  const failure = isShipFailure(r.failure) ? r.failure : null;
+  if (failure) {
+    lines.push("[ship-result] 失败精简读数（判红回读）：");
+    if (failure.jobs.length > 0) {
+      lines.push(`  失败 job：${failure.jobs.join(" / ")}`);
+    }
+    if (failure.steps.length > 0) {
+      lines.push(`  失败 step：${failure.steps.join(" / ")}`);
+    }
+    for (const err of failure.errors) {
+      lines.push(`  失败行：${err}`);
+    }
+    if (failure.origin) {
+      lines.push(`  归因：${failure.origin}`);
+    }
+    if (failure.logFile) {
+      lines.push(`  全量日志：${failure.logFile}`);
+    }
+  }
   if (r.status === "running" || r.status === "interrupted") {
     lines.push(
       `[ship-result] ⚠ status=${r.status} ⇒ 这一跑**没给结论**，不许当成通过；` +

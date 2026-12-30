@@ -14,14 +14,12 @@ import type {
   ModeContractCustomKind,
   ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
-import type { SizeSource } from "~/lib/workflow/workflow-size-source";
 import { upperToken } from "~/lib/upper-token";
 import { useModeContractBatch } from "./use-mode-contract-batch";
 import { useModeContractDraftInputs } from "./use-mode-contract-draft-inputs";
 import { useModeContractDraftState } from "./use-mode-contract-draft-state";
 import type { ContractChangeSummary } from "./use-mode-contract-history";
 import { useModeContractModes, type NewModeArgs } from "./use-mode-contract-modes";
-import { useModeContractSizeSource } from "./use-mode-contract-size-source";
 import { useModeContracts } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
@@ -50,6 +48,8 @@ export type ModeContractEditorController = {
   dirty: boolean;
   /** 当前编辑的契约草稿（null = 未选模式）。 */
   draft: ModeContract | null;
+  /** 保存失败、仍留着草稿的模式码（左栏持久标记 + 身份条轻提示）。 */
+  failedModes: ReadonlyArray<string>;
   /** 曲线救国的兜底：契约里一个必备口都没勾时要不要提示（视图据此给提示）。 */
   hasAnyRequired: boolean;
   /** 导入注册表（#5749）：并入当前注册表后落盘。 */
@@ -102,8 +102,6 @@ export type ModeContractEditorController = {
   setDraft: (draft: ModeContract) => void;
   /** 批量设置必备 / 可选。 */
   setInputsRequired: (ids: ReadonlyArray<ModeContractInputId>, required: boolean) => void;
-  /** 设置尺寸来源（模式级默认；null = 清掉声明，尺寸口由外部传入）。 */
-  setSizeSource: (source: SizeSource | null) => void;
   /** 生效注册表（成品配置 + 本机覆盖，逐模式合并）。 */
   stored: Array<ModeContract>;
   /** 切换某个口的「必备」状态。 */
@@ -121,11 +119,11 @@ export function useModeContractEditor(): ModeContractEditorController {
     setSaved: draftState.setSavedRaw,
   });
   /* 批量 / 导入流程独立成子 hook（#5749 / #5751）。 */
-  const { setSizeSource } = useModeContractSizeSource({
-    setDraft: draftState.setDraftRaw,
-    setSaved: draftState.setSavedRaw,
-  });
-  const batch = useModeContractBatch(registry);
+  const batch = useModeContractBatch(
+    registry,
+    draftState.enqueueRegistryResult,
+    draftState.clearFailedModes,
+  );
   const { mode, draft } = draftState;
   const modeActions = useModeContractModes({
     activeMode: mode,
@@ -156,6 +154,7 @@ export function useModeContractEditor(): ModeContractEditorController {
   return {
     mode,
     draft,
+    failedModes: draftState.failedModes,
     addMode: modeActions.addMode,
     deleteMode: modeActions.deleteMode,
     modeBusy: modeActions.busy,
@@ -179,7 +178,6 @@ export function useModeContractEditor(): ModeContractEditorController {
     moveInputTo: inputs.moveInputTo,
     removeInputs: inputs.removeInputs,
     setInputsRequired: inputs.setInputsRequired,
-    setSizeSource,
     addCustomInput: inputs.addCustomInput,
     renameCustomInput: inputs.renameCustomInput,
     nextReferenceImageId: inputs.nextReferenceImageId,
@@ -195,8 +193,27 @@ export function useModeContractEditor(): ModeContractEditorController {
     lastChange: draftState.lastChange,
     applyToModes: (modes: ReadonlyArray<string>) =>
       draft ? batch.applyToModes(modes, draft) : Promise.resolve(),
-    resetModes: batch.resetModes,
+    resetModes: async (modes: ReadonlyArray<string>) => {
+      const includesCurrent = mode !== null && modes.some((target) => upperToken(target) === mode);
+      const previousDraft = draft;
+      /* 批量还原包含当前模式：先把草稿切到成品默认，避免等待落盘期间
+       * 800ms 自动保存把待保存的旧草稿又写回来。 */
+      if (includesCurrent) {
+        const fallback = registry.configured.find((contract) => contract.mode === mode);
+        if (fallback) {
+          draftState.restoreDraft(fallback);
+        }
+      }
+      try {
+        await batch.resetModes(modes);
+      } catch (error) {
+        if (includesCurrent && previousDraft) {
+          draftState.restoreDraft(previousDraft);
+        }
+        throw error;
+      }
+    },
     importContracts: (contracts: Array<ModeContract>) =>
-      batch.importContracts(contracts, mode, draftState.applyFromHistory),
+      batch.importContracts(contracts, mode, draftState.restoreDraft),
   };
 }

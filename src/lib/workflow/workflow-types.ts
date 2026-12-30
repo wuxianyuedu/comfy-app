@@ -69,7 +69,7 @@ export function normalizeTaskType(raw: string): string {
 export function resolveWorkflowMode(args: {
   defaultMode?: string | null | undefined;
   modes?: ReadonlyArray<string> | null | undefined;
-  taskType?: string | null;
+  taskType?: string | null | undefined;
 }): string | null {
   const modes = (args.modes ?? []).filter(
     (mode): mode is string => typeof mode === "string" && mode.length > 0,

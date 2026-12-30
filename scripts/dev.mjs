@@ -106,7 +106,7 @@ if (
  * 但 #3559 / 上游 #100267 的整页重载循环仍未确认修复，所以每次启动都要让人看见
  * 「这一档现在开着、出问题怎么回退 / 上报」——用户看到的是「界面自己在刷」而不是
  * 一条报错，没人会回头翻启动日志找开关。 */
-if (process.env.COMFY_TURBOPACK_DEV_CACHE !== "0") {
+if (process.env["COMFY_TURBOPACK_DEV_CACHE"] !== "0") {
   process.stderr.write(
     "[dev.mjs] Turbopack dev 持久缓存默认开启（#6309 观察期；16.5 自动磁盘缓存清理依赖它）：\n" +
       "[dev.mjs]   若界面开始整页反复重载（约每 2 秒一次、console 无报错）：\n" +

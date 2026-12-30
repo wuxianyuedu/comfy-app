@@ -15,10 +15,12 @@ import {
   assetMediaTypeOf,
   assetNameOf,
   categorySchema,
+  normalizeAssetSubdir,
   scopeSchema,
   sourceKeyOf,
   remoteImageExtension,
   REMOTE_IMAGE_MAX_BYTES,
+  requireProjectIdForScope,
   UPLOAD_DATA_URL_MAX_CHARS,
 } from "./asset-shared";
 
@@ -70,9 +72,9 @@ export const assetCreateProcedures = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (input.scope === "project" && (input.projectId === undefined || input.projectId === "")) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "项目资产必须指定所属项目" });
-      }
+      /* 项目档必须带 projectId；子目录统一规范化，非法路径拒绝。 */
+      const scopedProjectId = requireProjectIdForScope(input.scope, input.projectId);
+      const subdir = normalizeAssetSubdir(input.subdir);
       const task = await taskRepository.findByIdWithImages(input.taskId);
       if (task?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
@@ -91,7 +93,7 @@ export const assetCreateProcedures = {
           for (const [index, image] of task.images.entries()) {
             const id = createId();
             const name = assetNameOf(task.prompt, task.workflowName, index, total);
-            const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+            const projectId = scopedProjectId ?? null;
             /* 同一目录（分类 + 归属）里已收过这张产物时跳过（相关记录）：
                查重放在入库之前，重复加入不再产生多余的资产引用。 */
             const isDuplicate = await assetRepository.findDuplicate(
@@ -127,7 +129,7 @@ export const assetCreateProcedures = {
                   category: input.category,
                   scope: input.scope,
                   projectId,
-                  subdir: input.subdir ?? null,
+                  subdir,
                   localPath: storedUrl,
                   width: image.width,
                   height: image.height,
@@ -173,9 +175,8 @@ export const assetCreateProcedures = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (input.scope === "project" && (input.projectId === undefined || input.projectId === "")) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "项目资产必须指定所属项目" });
-      }
+      const scopedProjectId = requireProjectIdForScope(input.scope, input.projectId);
+      const subdir = normalizeAssetSubdir(input.subdir);
       const match = /^data:(?<mime>image\/[a-z0-9.+-]+);base64,(?<data>[A-Za-z0-9+/=\s]+)$/i.exec(
         input.dataUrl,
       );
@@ -193,7 +194,7 @@ export const assetCreateProcedures = {
       }
       /* 同一份上传重复点击：先查来源键，命中既有行就直接返回，不再落第二份文件（相关记录）。 */
       const sourceKey = sourceKeyOf(input.fileName, buffer);
-      const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+      const projectId = scopedProjectId ?? null;
       const duplicate = await assetRepository.findBySourceKey({
         category: input.category,
         projectId,
@@ -223,7 +224,7 @@ export const assetCreateProcedures = {
           prompt: null,
           scope: input.scope,
           sourceTaskId: null,
-          subdir: input.subdir ?? null,
+          subdir,
           userId: ctx.user.id,
           workflowName: null,
         },
@@ -253,13 +254,12 @@ export const assetCreateProcedures = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (input.scope === "project" && (input.projectId === undefined || input.projectId === "")) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "项目资产必须指定所属项目" });
-      }
+      const scopedProjectId = requireProjectIdForScope(input.scope, input.projectId);
+      const subdir = normalizeAssetSubdir(input.subdir);
       const { buffer, contentType } = await downloadRemoteImage(input.sourceUrl);
       /* 同一张远端图重复点击：按来源键查重，命中既有行就不再落第二份文件（相关记录）。 */
       const sourceKey = sourceKeyOf(input.sourceUrl, buffer);
-      const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+      const projectId = scopedProjectId ?? null;
       const duplicate = await assetRepository.findBySourceKey({
         category: input.category,
         projectId,
@@ -290,7 +290,7 @@ export const assetCreateProcedures = {
           prompt: input.prompt,
           scope: input.scope,
           sourceTaskId: null,
-          subdir: input.subdir ?? null,
+          subdir,
           userId: ctx.user.id,
           workflowName: input.workflowName ?? input.modelName ?? null,
         },

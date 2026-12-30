@@ -50,7 +50,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
           state: "open",
         };
         if (!opts.omitMergeableState) {
-          data.mergeable_state = opts.mergeableState ?? "mergeable";
+          data["mergeable_state"] = opts.mergeableState ?? "mergeable";
         }
         return ok(JSON.stringify({ status: 200, data }));
       }
@@ -136,7 +136,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
      * （2026-10-22 实测 `cnb-7d9-1k5h9edct`）。 */
     const f = io({
       statuses: [...Array<string>(11).fill("pending"), "success"],
-      progress: Array(12).fill("0-1"),
+      progress: Array.from({ length: 12 }, () => "0-1"),
       stageProgress: [
         "1/33",
         "4/33",
@@ -172,8 +172,8 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
      * 旧版本会在第 10 眼断流。 */
     const f = io({
       statuses: [...Array<string>(13).fill("pending"), "success"],
-      progress: Array(14).fill("0-1"),
-      stageProgress: Array(14).fill("32/33"),
+      progress: Array.from({ length: 14 }, () => "0-1"),
+      stageProgress: Array.from({ length: 14 }, () => "32/33"),
     });
     const out = await pollUntilTerminal({
       run: f.run,
@@ -195,8 +195,8 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
   it("负控制：所有格都已落定、签名还冻着 ⇒ 第 10 眼照旧断流（那一判不因为加了格数而失效）", async () => {
     const f = io({
       statuses: [...Array<string>(12).fill("pending"), "success"],
-      progress: Array(13).fill("0-1"),
-      stageProgress: Array(13).fill("33/33"),
+      progress: Array.from({ length: 13 }, () => "0-1"),
+      stageProgress: Array.from({ length: 13 }, () => "33/33"),
     });
     const out = await pollUntilTerminal({
       run: f.run,

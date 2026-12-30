@@ -1,10 +1,7 @@
 /**
- * 模式契约的 `sizeSource`（尺寸来源声明）与契约 → 适配器的派生。
- *
- * 口径：契约 `sizeSource` 是**模式级默认**（工作流级 `paramMap.sizeSource` 优先）；
- * 来源口必须在本契约 `inputs` 里且是图片口；解析 / 签名 / 校验 / 条目派生 / 适配器
- * 默认映射各一条判据。工作流级覆盖与生效来源优先级见
- * `~/lib/workflow/workflow-size-source.test` 与 `workshop-encapsulation-status.test`。
+ * 模式契约不再承载尺寸来源：尺寸来源只由工作流级 `paramMap.sizeSource` 指定。
+ * 这里钉住「契约侧不配置、不投影尺寸来源」这条口径——历史数据里若残留
+ * `sizeSource` 字段，归一化时剥掉，适配器与派生条目照常把 size 当普通口。
  */
 import { describe, expect, it } from "vitest";
 
@@ -24,8 +21,8 @@ const FLF2VA_INPUTS: Array<ModeContract["inputs"][number]> = [
   "size",
 ];
 
-describe("契约 sizeSource 的解析与归一化", () => {
-  it("parseModeContracts 保留合法的 sizeSource", () => {
+describe("模式契约不接受尺寸来源字段", () => {
+  it("parseModeContracts 剥掉历史数据里的 sizeSource", () => {
     const parsed = parseModeContracts([
       {
         mode: "FLF2VA",
@@ -34,75 +31,31 @@ describe("契约 sizeSource 的解析与归一化", () => {
         sizeSource: "first-frame",
       },
     ]);
-    expect(parsed[0]?.sizeSource).toBe("first-frame");
+    expect("sizeSource" in (parsed[0] ?? {})).toBe(false);
   });
 
-  it("来源口不在 inputs 里 / 不是图片口 / 词表外 → 丢弃该字段", () => {
-    const missing = parseModeContracts([
-      { mode: "T2I", inputs: ["prompt", "size"], sizeSource: "first-frame" },
-    ]);
-    expect(missing[0]?.sizeSource).toBeUndefined();
-    const notImage = parseModeContracts([
-      { mode: "T2I", inputs: ["prompt", "size"], sizeSource: "prompt" },
-    ]);
-    expect(notImage[0]?.sizeSource).toBeUndefined();
-    const bogus = parseModeContracts([
-      { mode: "T2I", inputs: ["prompt", "size"], sizeSource: "something-else" },
-    ]);
-    expect(bogus[0]?.sizeSource).toBeUndefined();
-  });
-
-  it("参考图系来源认带序号的槽（reference-image-2 也算）", () => {
-    const parsed = parseModeContracts([
-      {
-        mode: "I2I",
-        inputs: ["prompt", "reference-image-2", "size"],
-        sizeSource: "reference-image",
-      },
-    ]);
-    expect(parsed[0]?.sizeSource).toBe("reference-image");
-  });
-
-  it("modeContractSignature 纳入 sizeSource（改它 = 改过）", () => {
+  it("modeContractSignature 不受输入里的 sizeSource 影响", () => {
     const base: ModeContract = { mode: "FLF2VA", inputs: FLF2VA_INPUTS };
-    const withSource: ModeContract = { ...base, sizeSource: "first-frame" };
-    expect(modeContractSignature(base)).not.toBe(modeContractSignature(withSource));
-    expect(modeContractSignature(withSource)).toBe(
-      modeContractSignature({ ...withSource, inputs: [...withSource.inputs] }),
-    );
-  });
-});
-
-describe("sizeSource 在契约 → 派生条目 / 适配器上的投影", () => {
-  it("contractToStatusEntries 只在 size 口上带出 sizeSource", () => {
-    const entries = contractToStatusEntries({
-      inputs: FLF2VA_INPUTS,
-      mode: "FLF2VA",
-      sizeSource: "first-frame",
-    });
-    expect(entries.find((e) => e.id === "size")?.sizeSource).toBe("first-frame");
-    expect(entries.find((e) => e.id === "prompt")?.sizeSource).toBeUndefined();
+    const withStaleSource = { ...base, sizeSource: "first-frame" };
+    expect(modeContractSignature(base)).toBe(modeContractSignature(withStaleSource));
   });
 
-  it("声明了 sizeSource：适配器不再为 size 产出三行默认映射", () => {
-    const rows = adapterInputsFromContract({
-      mode: "FLF2VA",
-      inputs: ["prompt", "first-frame", "size"],
-      sizeSource: "first-frame",
-    });
-    expect(rows).toEqual([
-      { type: "prompt", field: "prompt" },
-      { type: "first-frame", field: "first_frame" },
-    ]);
+  it("contractToStatusEntries 的 size 口不带 sizeSource", () => {
+    const entries = contractToStatusEntries({ inputs: FLF2VA_INPUTS, mode: "FLF2VA" });
+    expect("sizeSource" in (entries.find((e) => e.id === "size") ?? {})).toBe(false);
   });
 
-  it("没声明 sizeSource：size 照旧展开成「比例 + 百万像素 + 倍数」三行", () => {
+  it("适配器照常为 size 产出三行默认映射", () => {
     const rows = adapterInputsFromContract({ mode: "T2I", inputs: ["prompt", "size"] });
     expect(rows.map((r) => r.type)).toEqual(["prompt", "aspect-ratio", "megapixels", "multiple"]);
   });
 
-  it("声明了 sizeSource：expandContractInputs 的 size 口没有可映射类型（派生口）", () => {
-    const rows = expandContractInputs({ inputs: ["prompt", "size"], sizeSource: "first-frame" });
-    expect(rows.find((r) => r.id === "size")?.types).toEqual([]);
+  it("expandContractInputs 的 size 口保留可映射类型", () => {
+    const rows = expandContractInputs({ inputs: ["prompt", "size"] });
+    expect(rows.find((r) => r.id === "size")?.types).toEqual([
+      "aspect-ratio",
+      "megapixels",
+      "multiple",
+    ]);
   });
 });

@@ -17,7 +17,7 @@ export function shortVersion(v) {
     return "(无)";
   }
   const m = /^(?<head>[^\s(]+)/.exec(v);
-  const head = m?.groups?.head ?? v;
+  const head = m?.groups?.["head"] ?? v;
   return head;
 }
 

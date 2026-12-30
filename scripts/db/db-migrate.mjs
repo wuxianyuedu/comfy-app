@@ -38,8 +38,8 @@ const dbPath = resolveSqlitePath(root);
 /** 迁移文件目录（与 `drizzle.config.ts` 的 `out` 同源，写死一处便于核对）。
  * `COMFY_DB_MIGRATIONS_DIR` 是**测试指路用**的覆盖口（ISSUE #4616）：指向别处时，
  * 前置判决按它数 `.sql`（相对路径按仓库根解析）；生产链路不设它，行为不变。 */
-const MIGRATIONS_DIR = process.env.COMFY_DB_MIGRATIONS_DIR
-  ? path.resolve(root, process.env.COMFY_DB_MIGRATIONS_DIR)
+const MIGRATIONS_DIR = process.env["COMFY_DB_MIGRATIONS_DIR"]
+  ? path.resolve(root, process.env["COMFY_DB_MIGRATIONS_DIR"])
   : path.join(root, "drizzle");
 /** drizzle 的迁移账本表名。 */
 const LEDGER_TABLE = "__drizzle_migrations";
@@ -73,7 +73,7 @@ function countUserTables() {
       if (!row) {
         return -1;
       }
-      return Number(row.c ?? 0);
+      return Number(row["c"] ?? 0);
     } finally {
       db.close();
     }
@@ -99,14 +99,14 @@ function appliedMigrations() {
       if (!exists) {
         return -1;
       }
-      if (Number(exists.c ?? 0) === 0) {
+      if (Number(exists["c"] ?? 0) === 0) {
         return 0;
       }
       const counted = db.prepare(`SELECT count(*) AS c FROM ${LEDGER_TABLE}`).get();
       if (!counted) {
         return -1;
       }
-      return Number(counted.c ?? 0);
+      return Number(counted["c"] ?? 0);
     } finally {
       db.close();
     }

@@ -98,10 +98,10 @@ describe("--list-projects --json", () => {
     });
     expect(run.code).toBe(1);
     const doc = oneJson(run.stdout);
-    expect(doc.ok).toBe(false);
-    expect(doc.outcome).toBe("failed");
-    expect(isRecord(doc.error) && doc.error.code).toBe("APP_UNREACHABLE");
-    expect(isRecord(doc.error) && String(doc.error.message)).toContain("应用未在");
+    expect(doc["ok"]).toBe(false);
+    expect(doc["outcome"]).toBe("failed");
+    expect(isRecord(doc["error"]) && doc["error"]["code"]).toBe("APP_UNREACHABLE");
+    expect(isRecord(doc["error"]) && String(doc["error"]["message"])).toContain("应用未在");
     expect(run.stderr).toBe("");
   });
 
@@ -138,10 +138,10 @@ describe("用法错误的 --json", () => {
     expect(run.sent).toEqual([]);
     expect(run.stderr).toBe("");
     const doc = oneJson(run.stdout);
-    expect(doc.ok).toBe(false);
-    expect(doc.outcome).toBe("usage");
-    expect(isRecord(doc.error) && doc.error.code).toBe("USAGE");
-    expect(doc.errors).toEqual([expect.stringContaining("auto|stage|shot")]);
+    expect(doc["ok"]).toBe(false);
+    expect(doc["outcome"]).toBe("usage");
+    expect(isRecord(doc["error"]) && doc["error"]["code"]).toBe("USAGE");
+    expect(doc["errors"]).toEqual([expect.stringContaining("auto|stage|shot")]);
   });
 
   it("文件读不到：error.code=FILE_UNREADABLE，同样退 2", async () => {
@@ -151,9 +151,9 @@ describe("用法错误的 --json", () => {
     );
     expect(run.code).toBe(2);
     const doc = oneJson(run.stdout);
-    expect(doc.outcome).toBe("usage");
-    expect(isRecord(doc.error) && doc.error.code).toBe("FILE_UNREADABLE");
-    expect(doc.errors).toEqual([expect.stringContaining("读不到剧本文件")]);
+    expect(doc["outcome"]).toBe("usage");
+    expect(isRecord(doc["error"]) && doc["error"]["code"]).toBe("FILE_UNREADABLE");
+    expect(doc["errors"]).toEqual([expect.stringContaining("读不到剧本文件")]);
   });
 });
 
@@ -236,8 +236,8 @@ describe("发起 / 观察 --json", () => {
     );
     expect(run.code).toBe(10);
     const doc = oneJson(run.stdout);
-    expect(doc.ok).toBe(true);
-    expect(doc.outcome).toBe("awaiting_approval");
+    expect(doc["ok"]).toBe(true);
+    expect(doc["outcome"]).toBe("awaiting_approval");
     expect(run.stdout).not.toContain("--approve");
   });
 
@@ -269,10 +269,10 @@ describe("发起 / 观察 --json", () => {
     );
     expect(run.code).toBe(0);
     const doc = oneJson(run.stdout);
-    expect(doc.createdProjectId).toBe("proj_new");
-    expect(doc.sessionId).toBe("sess_9");
-    expect(doc.ok).toBe(true);
-    expect(doc.outcome).toBe("done");
+    expect(doc["createdProjectId"]).toBe("proj_new");
+    expect(doc["sessionId"]).toBe("sess_9");
+    expect(doc["ok"]).toBe(true);
+    expect(doc["outcome"]).toBe("done");
     expect(run.stdout).not.toContain("已建项目");
     expect(run.stderr).toContain("已建项目 proj_new（会话 sess_9），开始成片：");
     const start = run.sent.find((call) => call.url.includes("run.start"));
@@ -294,8 +294,8 @@ describe("发起 / 观察 --json", () => {
       outcome: "failed",
       error: { code: "PROJECT_NOT_FOUND" },
     });
-    const error = isRecord(doc.error) ? doc.error : {};
-    expect(error.message).toEqual(expect.stringContaining("项目不存在：proj_does_not_exist"));
+    const error = isRecord(doc["error"]) ? doc["error"] : {};
+    expect(error["message"]).toEqual(expect.stringContaining("项目不存在：proj_does_not_exist"));
     expect(run.sent.map((call) => call.url.split("/api/trpc/")[1]?.split("?")[0])).toEqual([
       "run.start",
       "project.list",
@@ -337,8 +337,8 @@ describe("发起 / 观察 --json", () => {
     expect(run.code).toBe(1);
     const doc = oneJson(run.stdout);
     expect(doc).toMatchObject({ error: { code: "HTTP_412" } });
-    const error = isRecord(doc.error) ? doc.error : {};
-    expect(error.message).toEqual(expect.stringContaining("补查失败：HTTP 500: 列表也挂了"));
+    const error = isRecord(doc["error"]) ? doc["error"] : {};
+    expect(error["message"]).toEqual(expect.stringContaining("补查失败：HTTP 500: 列表也挂了"));
   });
 
   it("评审动作回 412 不补查：它不是 run.* 调用", async () => {
@@ -448,7 +448,7 @@ describe("--delete-project 输出", () => {
     expect(run.sent[0]?.method).toBe("POST");
     expect(run.sent[0]?.url).toBe(`${BASE}/api/mcp`);
     const body = run.sent[0]?.body;
-    expect(isRecord(body) && isRecord(body.params) && body.params.name).toBe(
+    expect(isRecord(body) && isRecord(body["params"]) && body["params"]["name"]).toBe(
       "workshop_delete_project",
     );
   });
@@ -481,8 +481,8 @@ describe("--help 与 --json", () => {
     const run = await runCli(["--json", "--help"], () => jsonBody(200, "{}"));
     expect(run.code).toBe(0);
     const doc = oneJson(run.stdout);
-    expect(doc.ok).toBe(true);
-    expect(String(doc.help)).toContain("用法:");
+    expect(doc["ok"]).toBe(true);
+    expect(String(doc["help"])).toContain("用法:");
     expect(run.sent).toEqual([]);
   });
 });

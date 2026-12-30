@@ -425,18 +425,18 @@ describe("工坊 MCP 工具面", () => {
     expect(result.isError).not.toBe(true);
     const firstCall = seen.characters.filter(isPlainRecord);
     expect(firstCall).toHaveLength(3);
-    expect(firstCall[0]?.id).toMatch(/^char_/);
-    expect(firstCall[1]?.id).toMatch(/^char_/);
-    expect(firstCall[0]?.id).not.toBe(firstCall[1]?.id);
-    expect(firstCall[2]?.id).toBe("char_keep");
+    expect(firstCall[0]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[1]?.["id"]).toMatch(/^char_/);
+    expect(firstCall[0]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(firstCall[2]?.["id"]).toBe("char_keep");
 
     /* 同一份省略 id 的参数再写一次：新条目必须拿到新 id，不能复用上一轮的 id。 */
     resetCalls();
     await client.callTool({ name: "workshop_set_characters", arguments: payload });
     const secondCall = seen.characters.filter(isPlainRecord);
-    expect(secondCall[0]?.id).not.toBe(firstCall[0]?.id);
-    expect(secondCall[1]?.id).not.toBe(firstCall[1]?.id);
-    expect(secondCall[2]?.id).toBe("char_keep");
+    expect(secondCall[0]?.["id"]).not.toBe(firstCall[0]?.["id"]);
+    expect(secondCall[1]?.["id"]).not.toBe(firstCall[1]?.["id"]);
+    expect(secondCall[2]?.["id"]).toBe("char_keep");
   });
 
   it("set_storyboard 省略 id / index 时自动补唯一 shot id 与 1..N 镜号，显式值保留", async () => {
@@ -455,11 +455,11 @@ describe("工坊 MCP 工具面", () => {
     expect(result.isError).not.toBe(true);
     const sent = seen.shots.filter(isPlainRecord);
     expect(sent).toHaveLength(3);
-    expect(sent[0]?.id).toMatch(/^shot_/);
-    expect(sent[1]?.id).toMatch(/^shot_/);
-    expect(sent[0]?.id).not.toBe(sent[1]?.id);
-    expect(sent[2]?.id).toBe("shot_keep");
-    expect(sent.map((shot) => shot.index)).toEqual([1, 2, 9]);
+    expect(sent[0]?.["id"]).toMatch(/^shot_/);
+    expect(sent[1]?.["id"]).toMatch(/^shot_/);
+    expect(sent[0]?.["id"]).not.toBe(sent[1]?.["id"]);
+    expect(sent[2]?.["id"]).toBe("shot_keep");
+    expect(sent.map((shot) => shot["index"])).toEqual([1, 2, 9]);
   });
 
   it("set_characters / set_storyboard 的 JSON Schema 写明 id / index 省略语义，描述带最小示例", async () => {
@@ -471,24 +471,24 @@ describe("工坊 MCP 工具面", () => {
     expect(shotTool?.description).toContain("最小可用示例");
 
     const itemsOf = (schema: unknown, listKey: string) => {
-      const properties = isPlainRecord(schema) ? schema.properties : undefined;
+      const properties = isPlainRecord(schema) ? schema["properties"] : undefined;
       const list = isPlainRecord(properties) ? properties[listKey] : undefined;
-      return isPlainRecord(list) ? list.items : undefined;
+      return isPlainRecord(list) ? list["items"] : undefined;
     };
     const charItems = itemsOf(charTool?.inputSchema, "characters");
     const shotItems = itemsOf(shotTool?.inputSchema, "shots");
-    const charProps = isPlainRecord(charItems) ? charItems.properties : undefined;
-    const shotProps = isPlainRecord(shotItems) ? shotItems.properties : undefined;
-    const charId = isPlainRecord(charProps) ? charProps.id : undefined;
-    const shotId = isPlainRecord(shotProps) ? shotProps.id : undefined;
-    const shotIndex = isPlainRecord(shotProps) ? shotProps.index : undefined;
-    expect(typeof (isPlainRecord(charId) ? charId.description : "")).toBe("string");
-    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("省略");
-    expect(String(isPlainRecord(charId) ? charId.description : "")).toContain("已有");
-    expect(String(isPlainRecord(shotId) ? shotId.description : "")).toContain("省略");
-    expect(String(isPlainRecord(shotIndex) ? shotIndex.description : "")).toContain("1..N");
-    const charRequired = isPlainRecord(charItems) ? charItems.required : undefined;
-    const shotRequired = isPlainRecord(shotItems) ? shotItems.required : undefined;
+    const charProps = isPlainRecord(charItems) ? charItems["properties"] : undefined;
+    const shotProps = isPlainRecord(shotItems) ? shotItems["properties"] : undefined;
+    const charId = isPlainRecord(charProps) ? charProps["id"] : undefined;
+    const shotId = isPlainRecord(shotProps) ? shotProps["id"] : undefined;
+    const shotIndex = isPlainRecord(shotProps) ? shotProps["index"] : undefined;
+    expect(typeof (isPlainRecord(charId) ? charId["description"] : "")).toBe("string");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(charId) ? charId["description"] : "")).toContain("已有");
+    expect(String(isPlainRecord(shotId) ? shotId["description"] : "")).toContain("省略");
+    expect(String(isPlainRecord(shotIndex) ? shotIndex["description"] : "")).toContain("1..N");
+    const charRequired = isPlainRecord(charItems) ? charItems["required"] : undefined;
+    const shotRequired = isPlainRecord(shotItems) ? shotItems["required"] : undefined;
     expect(Array.isArray(charRequired) ? charRequired : []).not.toContain("id");
     expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("id");
     expect(Array.isArray(shotRequired) ? shotRequired : []).not.toContain("index");
@@ -566,12 +566,12 @@ describe("工坊 MCP 工具面", () => {
       }
       expect(result.isError).toBe(true);
       expect(Object.keys(parsed).sort()).toEqual(["code", "error", "issues", "ok"]);
-      expect(parsed.ok).toBe(false);
-      expect(typeof parsed.error).toBe("string");
-      expect(parsed.error).not.toBe("");
-      expect(typeof parsed.code).toBe("string");
-      expect(parsed.code).not.toBe("");
-      expect(Array.isArray(parsed.issues)).toBe(true);
+      expect(parsed["ok"]).toBe(false);
+      expect(typeof parsed["error"]).toBe("string");
+      expect(parsed["error"]).not.toBe("");
+      expect(typeof parsed["code"]).toBe("string");
+      expect(parsed["code"]).not.toBe("");
+      expect(Array.isArray(parsed["issues"])).toBe(true);
     }
   });
 });

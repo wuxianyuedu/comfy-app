@@ -13,6 +13,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { subscribeAppEvent } from "~/lib/app-events";
 import { useSeriesOrganizer } from "./use-series-organizer";
 
 const backend = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ vi.mock("~/trpc/react", () => ({
                 }),
                 queryOptions: () => ({ queryKey: [domain, proc] }),
                 queryFilter: () => ({ queryKey: [domain, proc] }),
+                queryKey: () => [domain, proc],
               }),
             },
           ),
@@ -78,8 +80,7 @@ describe("useSeriesOrganizer 的失败反馈（#4233）", () => {
     const { result } = renderOrganizer();
 
     await act(async () => {
-      result.current.deleteSeries("s1");
-      await Promise.resolve();
+      await expect(result.current.deleteSeries("s1")).rejects.toThrow("db busy");
     });
 
     expect(toast.error).toHaveBeenCalledTimes(1);
@@ -104,14 +105,83 @@ describe("useSeriesOrganizer 的失败反馈（#4233）", () => {
     expect(String(toast.error.mock.calls[0]?.[0])).toContain("整季生成");
   });
 
+  it("写操作包装器成功返回且不产生失败提示", async () => {
+    const { result } = renderOrganizer();
+    await act(async () => {
+      await result.current.createSeries("系列");
+      await result.current.renameSeries("s1", "新系列");
+      await result.current.createSeason("s1", "季");
+      await result.current.renameSeason("se1", "新季");
+      await result.current.deleteSeason("se1");
+      await result.current.createEpisode("se1", "集");
+      await result.current.renameEpisode("ep1", "新集");
+      await result.current.updateEpisodeMeta("ep1", { synopsis: "简介" });
+      await result.current.deleteEpisode("ep1");
+      await result.current.createCharacter("s1", "角色");
+      await result.current.updateCharacter("ch1", { name: "新角色" });
+      await result.current.deleteCharacter("ch1");
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(result.current.createSeriesPending).toBe(false);
+    expect(result.current.createCharacterPending).toBe(false);
+  });
+
+  it("删除系列成功后清空集选择，不残留已删系列下的选中态", async () => {
+    const { result } = renderOrganizer();
+    act(() => {
+      result.current.selectEpisode("ep-1");
+    });
+    expect(result.current.episodeId).toBe("ep-1");
+
+    await act(async () => {
+      await result.current.deleteSeries("s1");
+    });
+
+    expect(result.current.episodeId).toBeNull();
+  });
+
+  it("写操作后失效对应缓存，注入项目后广播 production 变更", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const events: Array<{ projectId: string }> = [];
+    const unsubscribe = subscribeAppEvent("project:production-changed", (payload) => {
+      events.push(payload);
+    });
+    const { result } = renderOrganizer();
+    act(() => {
+      result.current.selectSeries("s1");
+      result.current.selectSeason("se1");
+      result.current.selectEpisode("ep1");
+    });
+
+    try {
+      await act(async () => {
+        await result.current.renameSeason("se1", "新季");
+        await result.current.renameEpisode("ep1", "新集");
+        await result.current.updateEpisodeMeta("ep1", { synopsis: "简介" });
+        await result.current.deleteEpisode("ep1");
+        await result.current.updateCharacter("ch1", { name: "新角色" });
+        await result.current.deleteCharacter("ch1");
+        await result.current.promoteFromProduction("proj-1");
+        await result.current.injectToProduction("proj-1");
+      });
+    } finally {
+      unsubscribe();
+    }
+
+    const keys = invalidate.mock.calls.map(([arg]) => JSON.stringify(arg?.queryKey));
+    expect(keys).toContain(JSON.stringify(["series", "byProject"]));
+    expect(keys).toContain(JSON.stringify(["series", "episodeCharacters"]));
+    expect(keys).toContain(JSON.stringify(["series", "characterEpisodes"]));
+    expect(events).toContainEqual({ projectId: "proj-1" });
+  });
+
   it("成功路径不说话（只走各自的 onSuccess 失效重拉）", async () => {
     const { result } = renderOrganizer();
 
     await act(async () => {
-      result.current.deleteSeries("s1");
-      result.current.createSeason("s1", "第一季");
-      result.current.createCharacter("s1", "角色");
-      await Promise.resolve();
+      await result.current.deleteSeries("s1");
+      await result.current.createSeason("s1", "第一季");
+      await result.current.createCharacter("s1", "角色");
     });
 
     expect(toast.error).not.toHaveBeenCalled();

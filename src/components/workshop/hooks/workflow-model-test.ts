@@ -100,35 +100,37 @@ export function applySeedModeOverride(
   ];
 }
 
+function isAborted(signal: AbortSignal): boolean {
+  return signal.aborted;
+}
+
 /** 参考图 / 首帧都是 data URL，本地通道的图片口吃**已上传文件名** —— 逐张经
  *  prepareLocalInputImage 传进 ComfyUI 输入目录（与定妆照参考图同一通道）。
  *  单张失败不拖垮整次生成：跳过并计数，由调用方决定是否提示（规范 10 §10.3.1）。 */
 async function uploadToLocalInputs(
   targets: ReadonlyArray<string>,
   signal: AbortSignal,
-): Promise<{ failedCount: number; files: Array<string> }> {
+): Promise<{ failedCount: number; failedIndexes: Array<number>; files: Array<string> }> {
   const files: Array<string> = [];
-  let failedCount = 0;
-  for (const url of targets) {
-    if (signal.aborted) {
+  const failedIndexes: Array<number> = [];
+  for (const [index, url] of targets.entries()) {
+    if (isAborted(signal)) {
       throw new Error("已取消生成");
     }
     try {
       const filename = await prepareLocalInputImage(url);
       files.push(filename);
     } catch {
-      failedCount += 1;
+      if (isAborted(signal)) {
+        throw new Error("已取消生成");
+      }
+      failedIndexes.push(index);
     }
   }
-  return { failedCount, files };
+  return { failedCount: failedIndexes.length, failedIndexes, files };
 }
 
-/** 跑一次「工作流提供能力的图片/视频模型」测试（工坊本地 ComfyUI 通道）。
- *
- *  失败一律抛错（由调用方 runAsyncAction 落到错误条）；取消经 `signal`
- *  传播到 SSE 订阅与任务本身（cancelLocalTask），与点生成那侧的
- *  cancelGenerate（#3949 需求 5）同一句柄。 */
-export async function runWorkflowModelTest(args: {
+type WorkflowModelTestArgs = {
   /** 当前模式**生效的契约口清单**（ModeContract.inputs）：作者自定义口要真的
    *  落下去必须传（见 buildLibraryWorkflowInput 的 contractIds）。 */
   contractIds?: ReadonlyArray<string>;
@@ -159,88 +161,140 @@ export async function runWorkflowModelTest(args: {
   onTaskId?: (taskId: string) => void;
   /** 参考图组（data URL，已按「多张参考图，否则单图行」归并）。 */
   referenceImages: ReadonlyArray<string>;
+  /** 契约上标了 required 的输入口（valueKey）：参考图口（image）上传失败时中止。 */
+  requiredInputKeys?: ReadonlyArray<string>;
   signal: AbortSignal;
   values: ModelTestValues;
   workflow: WorkshopWorkflowOption;
-}): Promise<WorkflowTestResult> {
-  const { kind, mode, signal, values, workflow } = args;
-  if (!workflowSupportsMode(workflow, mode)) {
-    throw new Error(
-      `该工作流不支持 ${mode} 模式（可跑：${
-        [...workflow.modes, workflow.taskType ?? ""]
-          .filter((m, i, arr) => m !== "" && arr.indexOf(m) === i)
-          .join("、") || "未声明"
-      }）`,
-    );
-  }
+};
 
-  let startInput: GenerateInput;
-  let submissionBody: Record<string, unknown>;
-  if (args.native) {
-    const native = args.native;
-    const missing = missingNativeRequiredLabels(native.io, native.values, mode);
-    if (missing.length > 0) {
-      throw new Error(`请填写必备输入：${missing.join("、")}`);
-    }
-    const workflowInputs = buildNativeWorkflowInputs(native.io, native.values, native.seedModes);
-    startInput = { workflow: workflow.id, workflowInputs };
-    submissionBody = {
+type WorkflowSubmission = {
+  startInput: GenerateInput;
+  submissionBody: Record<string, unknown>;
+};
+
+function failedReferenceIndexes(indexes: ReadonlyArray<number>): string {
+  return indexes.map((index) => `第 ${String(index + 1)} 张`).join("、");
+}
+
+function buildNativeSubmission(input: {
+  kind: "image" | "video";
+  mode: string;
+  native: NonNullable<WorkflowModelTestArgs["native"]>;
+  workflow: WorkshopWorkflowOption;
+}): WorkflowSubmission {
+  const { kind, mode, native, workflow } = input;
+  const missing = missingNativeRequiredLabels(native.io, native.values, mode);
+  if (missing.length > 0) {
+    throw new Error(`请填写必备输入：${missing.join("、")}`);
+  }
+  const workflowInputs = buildNativeWorkflowInputs(native.io, native.values, native.seedModes);
+  return {
+    startInput: { workflow: workflow.id, workflowInputs },
+    submissionBody: {
       kind,
       debug: true,
       workflow: workflow.name,
       mode,
       inputMode: "native",
       workflowInputs,
-    };
-  } else {
-    /* 未封装的工作流驱动不起来（提示词口没有落点）：入口就拦，别等任务失败。 */
-    if (!workflow.encapsulationReady) {
-      throw new Error(
-        "该工作流还没有完成工坊封装（对外参数未连线）—— 先到工作流库的「工坊封装」把提示词口连上，再回来测试",
-      );
-    }
+    },
+  };
+}
 
-    /* 统一输入 → 本地通道对外值。图片口吃文件名：参考图组与首帧先上传。
-     * 尺寸只在图片场景下发（视频工作流的尺寸口由工作流图内默认值承担，与
-     * VideoStudio 同口径）；时长按秒给（落在作者连的时长口上）。 */
-    const refs = args.referenceImages.map((s) => s.trim()).filter((s) => s !== "");
-    const firstFrame = args.firstFrameDataUrl?.trim() ?? "";
-    const uploadedRefs = await uploadToLocalInputs(refs, signal);
-    const uploadedFirstFrame =
-      firstFrame === ""
-        ? { failedCount: 0, files: [] as Array<string> }
-        : await uploadToLocalInputs([firstFrame], signal);
-    const uploadFailed = uploadedRefs.failedCount + uploadedFirstFrame.failedCount;
-    if (uploadFailed > 0) {
-      args.onNotice?.(`${String(uploadFailed)} 张参考图上传失败，本次生成未使用它们`);
-    }
-    const exposed: WorkshopExposedValues = pruneEmptyExposedValues({
-      prompt: values.prompt?.trim(),
-      negativePrompt: values.negative?.trim(),
-      ...(sceneFromMode(mode) === "image" ? { size: sizeValuesToSpec(values) } : {}),
-      ...(uploadedRefs.files.length > 0 ? { referenceImages: uploadedRefs.files } : {}),
-      ...(uploadedFirstFrame.files[0] === undefined
-        ? {}
-        : { firstFrame: uploadedFirstFrame.files[0] }),
-      ...(kind === "video" && numericValue(values.duration) !== undefined
-        ? { duration: numericValue(values.duration) }
-        : {}),
-      ...(seedValue(values.seed) === undefined ? {} : { seed: seedValue(values.seed) }),
-    });
+async function uploadUnifiedInputs(args: WorkflowModelTestArgs): Promise<{
+  uploadedFirstFrame: Awaited<ReturnType<typeof uploadToLocalInputs>>;
+  uploadedRefs: Awaited<ReturnType<typeof uploadToLocalInputs>>;
+}> {
+  const refs = args.referenceImages.map((s) => s.trim()).filter((s) => s !== "");
+  const firstFrame = args.firstFrameDataUrl?.trim() ?? "";
+  const uploadedRefs = await uploadToLocalInputs(refs, args.signal);
+  const uploadedFirstFrame =
+    firstFrame === ""
+      ? { failedCount: 0, failedIndexes: [] as Array<number>, files: [] as Array<string> }
+      : await uploadToLocalInputs([firstFrame], args.signal);
+  return { uploadedFirstFrame, uploadedRefs };
+}
 
-    const built = await buildLibraryWorkflowInput(workflow.id, exposed, mode, args.contractIds);
-    /* 用户在 seed 行选了「控件后行为」四态：把 buildLibraryWorkflowInput 已按
-     * 「条目 > 契约」落好的 control_after_generate 覆盖成用户选择（最高优先）。 */
-    built.input.workflowInputs = applySeedModeOverride(
-      built.input.workflowInputs,
-      values[SEED_MODE_VALUE_KEY],
+function assertUploadsUsable(
+  args: WorkflowModelTestArgs,
+  uploadedRefs: Awaited<ReturnType<typeof uploadToLocalInputs>>,
+  uploadedFirstFrame: Awaited<ReturnType<typeof uploadToLocalInputs>>,
+): void {
+  if (uploadedFirstFrame.failedCount > 0) {
+    throw new Error("首帧图上传失败，本次生成已中止 —— 请检查图片格式与 ComfyUI 输入目录后重试。");
+  }
+  if ((args.requiredInputKeys ?? []).includes("image") && uploadedRefs.failedCount > 0) {
+    const indexes = failedReferenceIndexes(uploadedRefs.failedIndexes);
+    throw new Error(`必填参考图上传失败（${indexes}），本次生成已中止 —— 请检查图片后重试。`);
+  }
+  if (uploadedRefs.failedCount > 0) {
+    const indexes = failedReferenceIndexes(uploadedRefs.failedIndexes);
+    args.onNotice?.(
+      `参考图上传失败：${indexes}未能上传，本次生成未使用它们，结果可能与预期不符；建议移除失败图片后重试。`,
     );
-    const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
-    if (unmatchedWarning !== null && unmatchedWarning !== "") {
-      args.onNotice?.(unmatchedWarning);
-    }
-    startInput = built.input;
-    submissionBody = {
+  }
+}
+
+function exposedUnifiedValues(input: {
+  kind: "image" | "video";
+  mode: string;
+  uploadedFirstFrame: Awaited<ReturnType<typeof uploadToLocalInputs>>;
+  uploadedRefs: Awaited<ReturnType<typeof uploadToLocalInputs>>;
+  values: ModelTestValues;
+}): WorkshopExposedValues {
+  const { kind, mode, uploadedFirstFrame, uploadedRefs, values } = input;
+  return pruneEmptyExposedValues({
+    prompt: values.prompt?.trim(),
+    negativePrompt: values.negative?.trim(),
+    ...(sceneFromMode(mode) === "image" ? { size: sizeValuesToSpec(values) } : {}),
+    ...(uploadedRefs.files.length > 0 ? { referenceImages: uploadedRefs.files } : {}),
+    ...(uploadedFirstFrame.files[0] === undefined
+      ? {}
+      : { firstFrame: uploadedFirstFrame.files[0] }),
+    ...(kind === "video" && numericValue(values.duration) !== undefined
+      ? { duration: numericValue(values.duration) }
+      : {}),
+    ...(seedValue(values.seed) === undefined ? {} : { seed: seedValue(values.seed) }),
+  });
+}
+
+async function prepareUnifiedSubmission(args: WorkflowModelTestArgs): Promise<WorkflowSubmission> {
+  const { kind, mode, values, workflow } = args;
+  /* 未封装的工作流驱动不起来（提示词口没有落点）：入口就拦，别等任务失败。 */
+  if (!workflow.encapsulationReady) {
+    throw new Error(
+      "该工作流还没有完成工坊封装（对外参数未连线）—— 先到工作流库的「工坊封装」把提示词口连上，再回来测试",
+    );
+  }
+
+  /* 统一输入 → 本地通道对外值。图片口吃文件名：参考图组与首帧先上传。
+   * 尺寸只在图片场景下发（视频工作流的尺寸口由工作流图内默认值承担，与
+   * VideoStudio 同口径）；时长按秒给（落在作者连的时长口上）。 */
+  const { uploadedFirstFrame, uploadedRefs } = await uploadUnifiedInputs(args);
+  assertUploadsUsable(args, uploadedRefs, uploadedFirstFrame);
+  const exposed = exposedUnifiedValues({
+    kind,
+    mode,
+    uploadedFirstFrame,
+    uploadedRefs,
+    values,
+  });
+
+  const built = await buildLibraryWorkflowInput(workflow.id, exposed, mode, args.contractIds);
+  /* 用户在 seed 行选了「控件后行为」四态：把 buildLibraryWorkflowInput 已按
+   * 「条目 > 契约」落好的 control_after_generate 覆盖成用户选择（最高优先）。 */
+  built.input.workflowInputs = applySeedModeOverride(
+    built.input.workflowInputs,
+    values[SEED_MODE_VALUE_KEY],
+  );
+  const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
+  if (unmatchedWarning !== null && unmatchedWarning !== "") {
+    args.onNotice?.(unmatchedWarning);
+  }
+  return {
+    startInput: built.input,
+    submissionBody: {
       kind,
       debug: true,
       workflow: workflow.name,
@@ -254,8 +308,32 @@ export async function runWorkflowModelTest(args: {
       ...(uploadedFirstFrame.files[0] === undefined
         ? {}
         : { firstFrame: uploadedFirstFrame.files[0] }),
-    };
+    },
+  };
+}
+
+/** 跑一次「工作流提供能力的图片/视频模型」测试（工坊本地 ComfyUI 通道）。
+ *
+ *  失败一律抛错（由调用方 runAsyncAction 落到错误条）；取消经 `signal`
+ *  传播到 SSE 订阅与任务本身（cancelLocalTask），与点生成那侧的
+ *  cancelGenerate 同一句柄。 */
+export async function runWorkflowModelTest(
+  args: WorkflowModelTestArgs,
+): Promise<WorkflowTestResult> {
+  const { kind, mode, signal, workflow } = args;
+  if (!workflowSupportsMode(workflow, mode)) {
+    throw new Error(
+      `该工作流不支持 ${mode} 模式（可跑：${
+        [...workflow.modes, workflow.taskType ?? ""]
+          .filter((m, i, arr) => m !== "" && arr.indexOf(m) === i)
+          .join("、") || "未声明"
+      }）`,
+    );
   }
+
+  const { startInput, submissionBody } = args.native
+    ? buildNativeSubmission({ kind, mode, native: args.native, workflow })
+    : await prepareUnifiedSubmission(args);
 
   const startedAt = Date.now();
   /* 本地提交行（与 relay 行同形）：发起前先上抛，请求详情的「本地提交」行
@@ -278,6 +356,7 @@ export async function runWorkflowModelTest(args: {
    * 与实际发到 ComfyUI 的那一格同源，不再另算一份（#6602）。 */
   const seedMode = readSentSeedMode(startInput.workflowInputs);
   let closer: () => void = () => undefined;
+  let detachAbort: () => void = () => undefined;
   let lastPct = -1;
   const result = await withTimeoutResult<WorkflowTestResult | null>(
     new Promise<WorkflowTestResult>((resolve, reject) => {
@@ -293,6 +372,7 @@ export async function runWorkflowModelTest(args: {
       const settle = (fn: () => void) => {
         if (!settled) {
           settled = true;
+          detachAbort();
           fn();
         }
       };
@@ -345,6 +425,9 @@ export async function runWorkflowModelTest(args: {
           reject(new Error("已取消生成"));
         });
       };
+      detachAbort = () => {
+        signal.removeEventListener("abort", onAbort);
+      };
       if (signal.aborted) {
         onAbort();
         return;
@@ -355,8 +438,10 @@ export async function runWorkflowModelTest(args: {
     null,
     {
       onTimeout: () => {
-        /* 安全阀：超时退订（放弃等待后流还挂着才是真问题）。 */
+        /* 安全阀：超时退订并取消服务端任务（与取消路径同一句），不留幽灵任务占队列。 */
+        detachAbort();
         closer();
+        void cancelLocalTask(taskId).catch(() => undefined);
       },
     },
   );

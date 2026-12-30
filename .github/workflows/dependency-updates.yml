@@ -53,7 +53,9 @@ jobs:
       - name: 检出
         uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          # pre-commit 的 changelog-versions 判据要解析 CHANGELOG 来源锚（git cat-file），
+          # 浅克隆会让锚对象缺席而误判红，这里取全量历史。
+          fetch-depth: 0
 
       - name: 装 pnpm（版本取 package.json 的 packageManager）
         uses: pnpm/action-setup@v6
@@ -69,8 +71,10 @@ jobs:
 
       - name: 算候选并在 CNB 开候选 PR
         env:
-          # 镜像令牌：推 refs / 开 PR 全在 CNB（`repo-code:rw` + `repo-pr:rw`）。
+          # 推 refs 令牌（`repo-code:rw`）；开 PR 另用 `CNB_PULL_REQUEST_TOKEN`（`repo-pr:rw`），
+          # 两枚令牌各管一条通道；若单枚镜像令牌同时具备两项权限，PR 令牌缺席时会自动回落。
           CNB_TOKEN: ${{ secrets.CNB_MIRROR_TOKEN }}
+          CNB_PULL_REQUEST_TOKEN: ${{ secrets.CNB_PULL_REQUEST_TOKEN }}
           # 内置 token 只用于「没配令牌」时建一条可见的单。
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

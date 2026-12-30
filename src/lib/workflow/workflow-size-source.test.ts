@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  preferredSizeSourceFor,
-  resolveSizeSource,
   SIZE_SOURCE_VALUES,
-  sizeSourceAvailableIn,
   sizeSourceForMode,
+  sizeSourceSwitchLabel,
+  sizeSourceToggleLabel,
   withSizeSource,
-  type SizeSource,
 } from "./workflow-size-source";
 
 describe("尺寸来源绑定", () => {
@@ -63,63 +61,15 @@ describe("尺寸来源绑定", () => {
   });
 });
 
-describe("resolveSizeSource：工作流级覆盖 > 模式契约默认 > 不声明", () => {
-  it("三层优先级", () => {
-    /* ① 都没声明 → null（尺寸由外部传入） */
-    expect(resolveSizeSource({ contractSizeSource: null, mode: "T2I", paramMap: {} })).toBeNull();
-    /* ② 只有契约声明 → 用契约的模式级默认 */
-    expect(
-      resolveSizeSource({ contractSizeSource: "first-frame", mode: "FLF2VA", paramMap: {} }),
-    ).toBe("first-frame");
-    /* ③ 工作流级个别覆盖压过契约 */
-    expect(
-      resolveSizeSource({
-        contractSizeSource: "reference-image",
-        mode: "I2I",
-        paramMap: withSizeSource({ paramMap: {}, mode: "I2I", from: "reference-image" }),
-      }),
-    ).toBe("reference-image");
-    expect(
-      resolveSizeSource({
-        contractSizeSource: "reference-image",
-        mode: "FLF2VA",
-        paramMap: withSizeSource({ paramMap: {}, mode: "FLF2VA", from: "first-frame" }),
-      }),
-    ).toBe("first-frame");
+describe("尺寸来源的用户口径文案", () => {
+  it("图片卡开关措辞随模式类别走：视频类「作为视频尺寸」、生图类「作为图片尺寸」", () => {
+    expect(sizeSourceToggleLabel(true)).toBe("作为视频尺寸");
+    expect(sizeSourceToggleLabel(false)).toBe("作为图片尺寸");
   });
 
-  it("别的模式的覆盖不串味", () => {
-    const paramMap = withSizeSource({ paramMap: {}, mode: "I2I", from: "reference-image" });
-    expect(resolveSizeSource({ contractSizeSource: "first-frame", mode: "FLF2VA", paramMap })).toBe(
-      "first-frame",
-    );
-  });
-
-  it("契约侧非法值按没声明处理", () => {
-    expect(
-      resolveSizeSource({
-        mode: "T2I",
-        paramMap: null,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 运行期数据越界用例：故意给词表外的值
-        contractSizeSource: "bad" as unknown as SizeSource,
-      }),
-    ).toBeNull();
-  });
-});
-
-describe("契约里的可用图片口", () => {
-  it("sizeSourceAvailableIn：来源口必须在本契约 inputs 里（参考图认带序号的槽）", () => {
-    expect(sizeSourceAvailableIn(["prompt", "first-frame", "size"], "first-frame")).toBe(true);
-    expect(sizeSourceAvailableIn(["prompt", "size"], "first-frame")).toBe(false);
-    expect(sizeSourceAvailableIn(["prompt", "last-frame"], "last-frame")).toBe(true);
-    expect(sizeSourceAvailableIn(["prompt", "reference-image-2"], "reference-image")).toBe(true);
-    expect(sizeSourceAvailableIn(["prompt"], "reference-image")).toBe(false);
-  });
-
-  it("preferredSizeSourceFor：按词表偏好顺序取第一个可用来源，没有则 null", () => {
-    expect(preferredSizeSourceFor(["prompt", "size"])).toBeNull();
-    expect(preferredSizeSourceFor(["prompt", "reference-image", "size"])).toBe("reference-image");
-    expect(preferredSizeSourceFor(["prompt", "last-frame", "first-frame"])).toBe("first-frame");
-    expect(preferredSizeSourceFor(["prompt", "last-frame"])).toBe("last-frame");
+  it("尺寸卡下方只读说明随来源走", () => {
+    expect(sizeSourceSwitchLabel("first-frame")).toBe("使用首帧图尺寸");
+    expect(sizeSourceSwitchLabel("last-frame")).toBe("使用尾帧图尺寸");
+    expect(sizeSourceSwitchLabel("reference-image")).toBe("使用第一张参考图尺寸");
   });
 });

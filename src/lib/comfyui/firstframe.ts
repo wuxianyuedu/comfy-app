@@ -36,7 +36,7 @@ export type SynthesizeFirstFrameResult = {
   warnings?: Array<string>;
 };
 
-type SynthesizeFirstFrameOpts = {
+export type SynthesizeFirstFrameOpts = {
   /** 本次参考图里身份参考（定妆照/三视图）的数量；用于封装层槽位不足时阻断。 */
   identityReferenceCount?: number;
   /** 角色 LoRA 绑定（按出场顺序收集；经封装层按工作流槽位下发 / 截断）。 */

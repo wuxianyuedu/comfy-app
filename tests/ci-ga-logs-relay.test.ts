@@ -982,9 +982,9 @@ describe("⑪ 身份读数：写者侧不再对「认不出哪一笔」沉默（
     expect(relayIdentitySha("A".repeat(40))).toBe("");
   });
 
-  it("relayIdentityReadout：有身份念短 sha，没有身份明说「本跑没有身份」并点名三处取值口", () => {
+  it("relayIdentityReadout：有身份念短 merge_sha，没有身份明说「本跑没有身份」并点名三处取值口", () => {
     expect(relayIdentityReadout({ runId: "4242", scope: RELAY_SCOPE.ALL, sha: SHA })).toContain(
-      "本跑身份：run 4242 · sha aaaaaaaa",
+      "本跑身份：run 4242 · merge_sha aaaaaaaa",
     );
     const noId = relayIdentityReadout({ runId: "4242", scope: RELAY_SCOPE.ALL, sha: "" });
     expect(noId).toContain("本跑没有身份");
