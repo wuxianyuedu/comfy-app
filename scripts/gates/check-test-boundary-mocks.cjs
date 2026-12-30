@@ -8,6 +8,7 @@
  */
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
+const { resolveBaseRef } = require("../lib/changed-scope.mjs");
 
 const ROOT = process.cwd();
 const TAG = "[test-boundary-mocks]";
@@ -53,7 +54,6 @@ function isTestFile(rel) {
 }
 
 /**
- * 从 `(` 之后读取静态字符串字面量（单/双引号；模板串按字面）。
  * @param {string} src
  * @param {number} afterParen
  * @returns {string | null}
@@ -179,7 +179,7 @@ function normalizeTargetPath(target) {
 }
 
 /**
- * 把 mock 说明符解析成仓库相对 src 路径（POSIX）；外部包/Node 内置/tests 不算业务模块，非业务返回 null。
+ * 把 mock 说明符解析成仓库相对 src 路径（POSIX）；外部包/内置/tests 不算业务模块，非业务返回 null。
  * @param {string} target
  * @param {string} testRel
  * @returns {string | null}
@@ -286,7 +286,6 @@ function readHeadFile(rel) {
 }
 
 /**
- * 解析 `git diff --name-status -M` 的 A/M/R 行，只留测试文件。
  * @param {string} stdout
  * @returns {Array<{baselineRel: string, rel: string}>}
  */
@@ -338,7 +337,6 @@ function stagedTestChanges() {
 }
 
 /**
- * 按同一口径比较改动测试的基线树与当前树。
  * @param {Array<{baselineRel: string, rel: string}>} changes
  * @param {(rel: string) => string | null} readBaseline
  * @param {(rel: string) => string | null} readAfter
@@ -393,9 +391,10 @@ function runStagedCheck(log) {
 /**
  * @param {string} ref
  * @param {(line: string) => void} log
+ * @param {string} [dots]
  * @returns {number}
  */
-function runBaseCheck(ref, log) {
+function runBaseCheck(ref, log, dots = "...") {
   const baseRef = ref.trim();
   if (baseRef === "") {
     log(`${TAG} --base 要一条基线（用法：--base <ref>）—— 拿不到基线就没有判决面`);
@@ -408,10 +407,10 @@ function runBaseCheck(ref, log) {
     "--name-status",
     "-M",
     "--diff-filter=AMR",
-    `${baseRef}...HEAD`,
+    `${baseRef}${dots}HEAD`,
   ]);
   if (changes === null) {
-    log(`${TAG} 读不到 ${baseRef}...HEAD 的改动清单（git diff 失败）`);
+    log(`${TAG} 读不到 ${baseRef}${dots}HEAD 的改动清单（git diff 失败）`);
     return 2;
   }
   /** @param {string} rel @returns {string | null} */
@@ -477,10 +476,12 @@ function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
   if (baseIdx !== -1) {
     return runBaseCheck(argv[baseIdx + 1] ?? "", log);
   }
-  log(
-    `${TAG} 用法：node scripts/gates/check-test-boundary-mocks.cjs --staged | --base <ref> | --report`,
-  );
-  return 2;
+  const base = resolveBaseRef({ cwd: ROOT });
+  if (!base.ok) {
+    log(`${TAG} 取不到基线（${base.reason}）—— 用法：--staged | --base <ref> | --report`);
+    return 2;
+  }
+  return runBaseCheck(base.ref, log, base.dots);
 }
 
 if (require.main === module) {

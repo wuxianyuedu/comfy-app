@@ -350,7 +350,6 @@ export function groupSteps(hookPath = HOOK) {
 export const CHANGED_SCOPED = [
   "scripts/gates/shell-gate.mjs",
   "scripts/gates/known-failed-selftest-gate.mjs",
-  "scripts/gates/check-test-boundary-mocks.cjs",
 ];
 
 /**
