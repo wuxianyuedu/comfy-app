@@ -161,4 +161,17 @@ describe("useHistoryList 刷新策略（#5700）", () => {
     expect(isRecord(arg) ? arg["refetchType"] : undefined).toBe("active");
     expect(resetQueries).not.toHaveBeenCalled();
   });
+
+  it("remove + confirmRemove 会调用删除并刷新列表（触发 onDeleted 回调）", async () => {
+    const { result } = renderHistory();
+    act(() => {
+      result.current.remove("t-1");
+    });
+    expect(result.current.removeTarget).toBe("t-1");
+    await act(async () => {
+      await result.current.confirmRemove();
+    });
+    expect(invalidateQueries).toHaveBeenCalled();
+    expect(result.current.removeTarget).toBeNull();
+  });
 });
