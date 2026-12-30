@@ -289,8 +289,8 @@
  */
 import fs from "node:fs";
 import process from "node:process";
-import path from "node:path";
-import { resolveGitDir } from "../lib/git-dir.mjs";
+import { isMainModule } from "../lib/cli.mjs";
+import { resolveGitDir } from "../lib/git.mjs";
 import { parseArgs, singleActionSettled } from "./ship-args.mjs";
 import { combineShipCodes } from "./ship-core.mjs";
 import { makeRunner } from "./ship-exec.mjs";
@@ -414,8 +414,7 @@ export async function main(deps = {}) {
  * @returns {Promise<number>} 进程退出码（三态）
  */
 
-const argv1 = process.argv[1];
-if (typeof argv1 === "string" && path.resolve(argv1) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   /* CLI 是唯一把真实落点交进来的入口；编排层被 import 调用时默认不落盘。 */
   main({ shipResultResolve: resolveGitDir }).then((code) => process.exit(code));
 }

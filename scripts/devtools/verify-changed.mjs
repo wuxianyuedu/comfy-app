@@ -44,12 +44,15 @@ import path from "node:path";
 import process from "node:process";
 
 import { gateFail, gatePass, gateSkip } from "../ci/ci-log.mjs";
-import { runGateStep, runPnpmSync } from "../launcher-core/shell.mjs";
+import { isMainModule, parseCliArgs } from "../lib/cli.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
+import { gateResult } from "../lib/gate.mjs";
+import { repoRoot } from "../lib/git.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
+import { runGateStep, runPnpmSync } from "../lib/proc.mjs";
 import { lintArgvOf } from "../gates/recompute-lint.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[verify:changed]";
 
 /** 可交给 oxlint 的源码扩展名（与 `affected-tests` 的增量面同一族）。 */
@@ -68,45 +71,29 @@ const FLAGS_WITH_VALUE = new Set(["--config", "--tsconfig", "--ignore-path", "-c
  * @returns {{help: boolean, json: boolean, noTests: boolean, changed: string[] | null, workers: number | null, unknown: string[]}}
  */
 export function parseArgs(argv) {
-  /** @type {{help: boolean, json: boolean, noTests: boolean, changed: string[] | null, workers: number | null, unknown: string[]}} */
-  const out = {
-    help: false,
-    json: false,
-    noTests: false,
-    changed: null,
-    workers: null,
-    unknown: [],
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i] ?? "";
-    if (a === "--help" || a === "-h") {
-      out.help = true;
-    } else if (a === "--json") {
-      out.json = true;
-    } else if (a === "--no-tests") {
-      out.noTests = true;
-    } else if (a === "--changed") {
-      /** @type {string[]} */
-      const list = [];
-      while (i + 1 < argv.length && !String(argv[i + 1]).startsWith("--")) {
-        i += 1;
-        list.push(String(argv[i]));
-      }
-      out.changed = list;
-    } else if (a === "--workers") {
-      const raw = argv[i + 1] ?? "";
-      const n = Number(raw);
-      if (raw === "" || !Number.isInteger(n) || n < 1) {
-        out.unknown.push("--workers");
-      } else {
-        out.workers = n;
-        i += 1;
-      }
+  const parsed = parseCliArgs(argv, {
+    boolean: ["--help", "-h", "--json", "--no-tests"],
+    value: ["--workers"],
+    multi: ["--changed"],
+  });
+  let workers = null;
+  const rawWorkers = parsed.values["--workers"];
+  if (rawWorkers !== undefined) {
+    const n = Number(rawWorkers);
+    if (rawWorkers === "" || !Number.isInteger(n) || n < 1) {
+      parsed.unknown.push("--workers");
     } else {
-      out.unknown.push(a);
+      workers = n;
     }
   }
-  return out;
+  return {
+    help: parsed.flags.has("--help") || parsed.flags.has("-h"),
+    json: parsed.flags.has("--json"),
+    noTests: parsed.flags.has("--no-tests"),
+    changed: parsed.lists["--changed"] ?? null,
+    workers,
+    unknown: parsed.unknown,
+  };
 }
 
 /**
@@ -398,8 +385,16 @@ function main(argv) {
 
   const code = mergeCodes(steps.map((s) => s.code));
   if (args.json) {
+    const problems = steps
+      .filter((step) => step.code !== 0)
+      .map((step) => `${step.name}: ${step.detail}`);
+    const gate = gateResult({
+      code,
+      problems,
+      details: { via, files: files.length, workers, steps },
+    });
     process.stdout.write(
-      `${JSON.stringify({ via, files: files.length, workers, steps, code }, null, 2)}\n`,
+      `${JSON.stringify({ ...gate, via, files: files.length, workers, steps }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(
@@ -410,6 +405,6 @@ function main(argv) {
   return code;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
