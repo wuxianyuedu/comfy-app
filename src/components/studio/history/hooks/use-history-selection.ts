@@ -127,7 +127,7 @@ async function copySelectedTasks(args: {
         const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
         payloads.push(
           buildReprintPayload({
-            contracts: contractsQ.contracts ?? null,
+            contracts: contractsQ.contracts,
             detail,
             mode: detail.type,
           }),

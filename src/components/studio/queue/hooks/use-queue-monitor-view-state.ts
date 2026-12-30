@@ -42,11 +42,20 @@ export function useQueueMonitorViewState({
   // 批量选择只作用于当前可见行：搜索/模型筛选变化后，隐藏项不应继续被批量操作。
   const { setVisibleIds } = c;
   useEffect(() => {
-    if (!setVisibleIds) return;
+    if (!setVisibleIds) {
+      return;
+    }
     const ids = new Set<string>();
-    for (const row of runningRows) ids.add(row.id);
-    for (const entry of queued) ids.add(entry.row.id);
-    for (const row of recent) ids.add(row.id);
+    for (const row of runningRows) {
+      ids.add(row.id);
+    }
+    for (const entry of queued) {
+      ids.add(entry.row.id);
+    }
+    for (const row of recent) {
+      ids.add(row.id);
+    }
+    // oxlint-disable-next-line react-doctor/no-pass-data-to-parent -- 视图层把筛选后的可见行 id 同步给批量选择状态，避免隐藏项被误操作
     setVisibleIds(ids);
   }, [queued, recent, runningRows, setVisibleIds]);
   /* 虚拟列表的项形状在这里定型，位次文案也只算一次。 */

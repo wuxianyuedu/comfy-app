@@ -39,7 +39,9 @@ export function useQueueBatchActions({
             break;
           }
         }
-        if (same) return prev;
+        if (same) {
+          return prev;
+        }
       }
       return ids;
     });
@@ -71,7 +73,9 @@ export function useQueueBatchActions({
       setSelectedIds((prev) => {
         const next = new Set(prev);
         for (const row of loadedRows) {
-          if (visible.has(row.id)) next.add(row.id);
+          if (visible.has(row.id)) {
+            next.add(row.id);
+          }
         }
         return next;
       });
