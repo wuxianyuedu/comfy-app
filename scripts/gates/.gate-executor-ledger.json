@@ -2340,6 +2340,38 @@
     "proc-inventory.mjs": {
       "what": "监听端口反向表与端口连接数的批量读数（listeningPortMap / establishedConnectionsOnPort），供 dev:status 的实例总览取数",
       "why": "模块件：被 dev-instances.mjs 静态 import；与 procs.mjs 同族的平台探测，不是判据（不判门禁红绿）。"
+    },
+    "cli.mjs": {
+      "what": "脚本公共运行时的参数解析与三态退出码模块（EXIT / hasFlag / getArgValue / parseCliArgs / isMainModule）",
+      "why": "模块件：被样板脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码；退出码由调用方决定。"
+    },
+    "fs.mjs": {
+      "what": "脚本公共运行时的文件系统 helper 模块（路径归一 / 读写 / 目录）",
+      "why": "模块件：被脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "gate.mjs": {
+      "what": "脚本公共运行时的三态判决与 --json 输出协议模块（gateResult / emitGateResult）",
+      "why": "模块件：只把调用方给出的判决整理成 { ok, code, problems, details } 并按 --json 输出，自身没有命令行入口、不独立判退出码。"
+    },
+    "git.mjs": {
+      "what": "脚本公共运行时的 git 仓库根 / 批量 git helper 模块（repoRoot / runGit / gitText）",
+      "why": "模块件：被样板脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "json.mjs": {
+      "what": "脚本公共运行时的 JSON 读写 helper 模块（safeJsonParse / readJsonFile / writeJsonFile）",
+      "why": "模块件：被脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "platform.mjs": {
+      "what": "脚本公共运行时的跨平台命令 / 可执行文件探测模块",
+      "why": "模块件：被 launcher-core 与脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "proc.mjs": {
+      "what": "脚本公共运行时的子进程 / 超时 / 整树回收模块（runGateStep / runPnpmSync / runCommand）",
+      "why": "模块件：被样板脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "retry.mjs": {
+      "what": "脚本公共运行时的同步 / 异步重试 helper 模块（retrySync / retryAsync）",
+      "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
     }
   }
 }

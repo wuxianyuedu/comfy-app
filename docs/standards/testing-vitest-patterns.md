@@ -963,3 +963,26 @@ git 注销登记。别手敲 `cmd /c rmdir` 再丢掉退出码 —— 那一形�
 **执行者**：`tests/probe-worktree.test.ts`（三条：脏的四种形状逐项进克隆、
 中途抛错不留登记、建不出来时不退回真实树）与消费方自己的那份用例
 （`tests/check-doc-references.test.ts` 的 `afterEach` 现在断言的是「真实树逐字未变」）。
+
+### 11.29 统一测试脚手架：`tests/harness`
+
+测试基建的公开入口收在 `tests/harness/index.ts`，新用例优先从这里按需导入，避免各文件重复拼
+临时目录、内存库、caller 与渲染样板：
+
+| 能力           | 入口                                                          | 职责边界                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 临时 SQLite    | `createTestDb()`                                              | 返回 `{ db, reset, dispose, seed }`；建表 / schema 与 `tests/helpers/test-db.ts` 同一份实现，`dispose()` 幂等释放连接，`seed.*` 绑定当前实例                              |
+| tRPC caller    | `createCaller(options)`                                       | 默认 `makeCtx` / `makeUser` 身份走服务端主路由；`options.user` / `headers` / `ctx` 可覆盖；路由模块首次调用时才加载                                                       |
+| 临时仓库       | `createTempRepo(options)`                                     | 预置文件树 / 目录、可选 `initGit`，git 子进程统一经 `gitSandboxEnv()` 隔离；`dispose()` 显式清理。`tests/helpers/gate-repo.ts` 的 `createGateRepo` 复用同一内核           |
+| 功能渲染       | `renderFeature(ui, options)`                                  | 复用 `renderWithProviders` 的真实 QueryClient + tRPC 管线，默认再包 `ToastProvider`（`toast: false` 可关）；`createFeatureServer(router)` 管理测试 router 的 MSW 生命周期 |
+| 边界 fake      | `createFakeComfy()` / `createFakeClock()` / `createFakeIds()` | 只替外部边界：ComfyUI HTTP（handler 或 `listen()` 临时端口）、时间（含 `install()` 冻全局 Date）、确定性 ID                                                               |
+| Vitest fixture | `test` / `expect`（`tests/harness/fixtures.ts`）              | 提供 `fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`；用例结束自动销毁临时仓库并卸载渲染结果，可继续 `.extend()`                                                      |
+
+三条边界：
+
+- **职责不重叠**：已有 `tests/helpers/**` 的专项夹具（`gate-repo`、`probe-worktree`、`wire-mock-boundary` 等）
+  继续留在原处；新脚手架只收「建库 / caller / 临时仓库 / 渲染 / 边界 fake」这层公共入口，不复制它们的实现。
+- **收尾显式或交给 fixture**：手写 `createTestDb` / `createTempRepo` 必须 `dispose()`；用例里优先用
+  `test.extend` fixture，让 vitest 在用例抛错时也执行收尾。
+- **复杂夹具自带自测**：`tests/harness/*.test.ts(x)` 覆盖 fake 的状态流转、临时仓库清理与 caller 走真实主路由；
+  改这些公共入口必须同批更新自测。
