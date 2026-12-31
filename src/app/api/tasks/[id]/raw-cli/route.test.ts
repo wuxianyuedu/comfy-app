@@ -14,9 +14,11 @@ const { requireRequestUser, findByIdForUser, findRawCli } = vi.hoisted(() => ({
   findRawCli: vi.fn<(taskId: string) => Promise<Array<string> | null>>(),
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 vi.mock("~/lib/core/repository-task", () => ({
   taskRepository: {
     findByIdForUser: (userId: string, id: string) => findByIdForUser(userId, id),

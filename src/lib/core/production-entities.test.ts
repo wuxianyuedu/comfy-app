@@ -5,10 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asc, eq } from "drizzle-orm";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 import {
   backfillProductionEntities,

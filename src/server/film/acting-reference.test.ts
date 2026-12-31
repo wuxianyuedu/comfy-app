@@ -19,7 +19,9 @@ const { createTask, extractMidFrame, taskRepo, cancelTask, resolveFirstFrame } =
 }));
 
 vi.mock("~/lib/core/repository-task", () => ({ taskRepository: taskRepo }));
-vi.mock("~/lib/workshop/workflow-run.server", () => ({ createWorkflowRunTask: createTask }));
+vi.mock("~/lib/workshop/workflow-run.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory16(createTask),
+);
 vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask }));
 vi.mock("./first-frame", () => ({ resolveFilmFirstFrame: resolveFirstFrame }));
 vi.mock("./tail-frame", () => ({ extractMidFrameUrl: extractMidFrame }));

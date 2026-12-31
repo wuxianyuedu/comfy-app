@@ -15,9 +15,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../core/repository", () => ({ taskRepository: {} }));
 vi.mock("./client", () => ({ getView: () => Buffer.from("") }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory47(),
+);
 
 const mod = await import("./executor-finalize");
 

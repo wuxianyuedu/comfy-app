@@ -1,13 +1,12 @@
 /* sequential-await: 三次落库须按时间顺序发生以验证只保留最近两版 */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { productionRepository } from "~/lib/core/repository-production";
 import { scriptRevisionRepository } from "~/lib/core/repository-script-revision";

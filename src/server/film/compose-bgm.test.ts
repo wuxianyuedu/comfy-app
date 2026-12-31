@@ -30,7 +30,9 @@ vi.mock("./compose-ffmpeg", () => ({
   isFFmpegAvailable: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("./bgm-procedural", () => ({ ensureProceduralBgmFile: ensurePreset }));
-vi.mock("./film-log", () => ({ appendFilmLog }));
+vi.mock("./film-log", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory37(appendFilmLog),
+);
 vi.mock("./film-quality", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   probeFilm: probeFilmMock,
@@ -39,11 +41,15 @@ vi.mock("./film-audit", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   runFilmAudit: runFilmAuditMock,
 }));
-vi.mock("~/lib/db", () => ({ db: {} }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: {} }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory28(),
+);
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory69(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory67(),
+);
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return {

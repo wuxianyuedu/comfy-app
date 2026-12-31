@@ -30,12 +30,9 @@ async function get(): Promise<{ blocks: Array<unknown>; running: unknown }> {
   return { blocks: raw["blocks"], running: raw["running"] };
 }
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/dev/loop-blocks", () => {
   it("没有任何记录：回空数组 + running 标记（观测未启动也是合法状态）", async () => {

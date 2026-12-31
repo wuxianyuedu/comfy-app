@@ -14,14 +14,12 @@ import { useWorkshopPipeline } from "~/components/workshop/hooks/use-workshop-pi
 import { createProject } from "~/lib/project-canvas/canvas-store";
 import { isPlainRecord } from "~/lib/is-record";
 
-vi.mock("~/lib/workshop/character-portrait-client", () => ({
-  generateWorkflowPortrait: vi.fn(),
-  generateRemotePortrait: vi.fn(),
-  importPortraitFile: vi.fn(),
-}));
-vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
-  useEpisodeTargetDuration: () => null,
-}));
+vi.mock("~/lib/workshop/character-portrait-client", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory41(),
+);
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory73(),
+);
 
 /** AI 侧写完之后的 production 行（6 场景 / 6 角色 / 19 镜的缩小版）。 */
 const AI_SCENES = [{ id: "sc1", heading: "场景1", shotCount: 1 }];

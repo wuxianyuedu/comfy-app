@@ -8,7 +8,9 @@ import { ModelLibrary } from "./ModelLibrary";
 
 /* #4236 起 hook 会读 ToastProvider（sync 失败 / 复制反馈 toast）：桩掉，断言不依赖浮层。 */
 const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }));
-vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 /* ModelLibrary 走 trpc.model.list / trpc.model.sync / trpc.model.configList 三条真实 tRPC 管线。
  * 用「可变 behavior」驱动测试 router 在 MSW 网络层提供可控数据/错误，

@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 /* 模式契约注册表打桩。 */
-vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
-  useModeContracts: () => ({ contracts: [], loading: false, save: vi.fn() }),
-}));
+vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory54(),
+);
 
 /* 模拟最近一次运行已完成并带结果图，用于验证恢复路径下的显隐规则。
  * `getWorkflowRunStoreSnapshot` 必须返回稳定引用，否则 `useSyncExternalStore`

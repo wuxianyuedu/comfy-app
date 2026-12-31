@@ -13,7 +13,9 @@ import type { WorkspaceView } from "../panels/NavItems";
 import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
 
 /* CommandPalette 用 useRouter：测试环境没有 App Router 上下文，按既有用例的同一约定 mock。 */
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory13(),
+);
 
 /* jsdom 没有 `matchMedia`，`ui/sidebar` 挂载时就读它（与既有测试同一份桩）。 */
 if (typeof window.matchMedia !== "function") {

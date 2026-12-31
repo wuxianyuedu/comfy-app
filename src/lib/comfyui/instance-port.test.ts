@@ -12,7 +12,9 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("./launch-path", () => ({ resolveComfyLaunchPlan: vi.fn() }));
+vi.mock("./launch-path", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory70(),
+);
 vi.mock("./instance-kind", () => ({
   classifyComfyInstall: vi.fn(() => ({
     kind: "portable",

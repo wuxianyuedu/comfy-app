@@ -23,7 +23,9 @@ vi.mock("../app-settings/app-settings.server", () => ({
   COMFYUI_DEFAULT_PORT: 8188,
   getSettingsSync: vi.fn(),
 }));
-vi.mock("./launch-path", () => ({ resolveComfyLaunchPlan: vi.fn() }));
+vi.mock("./launch-path", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory70(),
+);
 vi.mock("./instance-kind", () => ({ classifyComfyInstall: vi.fn() }));
 vi.mock("./proc-detect", () => ({
   findPidForMainPyDetailed: vi.fn(),
@@ -52,10 +54,9 @@ vi.mock("./client", () => ({
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
   resetComfyBase: vi.fn(),
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory30(),
+);
 import {
   getComfyRuntimeSnapshot,
   resetComfyRuntimeSnapshot,
@@ -117,7 +118,6 @@ beforeEach(() => {
   resetComfyRuntimeSnapshot();
   setBoundChildPidReader(() => null);
 });
-
 afterEach(() => {
   setBoundChildPidReader(() => null);
 });

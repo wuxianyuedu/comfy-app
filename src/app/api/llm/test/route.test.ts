@@ -31,9 +31,11 @@ const { requireRequestUser, getLLMConfig, findById, listModels } = vi.hoisted(()
   listModels: vi.fn<() => Promise<Array<ModelRow>>>(),
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 vi.mock("~/lib/llm/server", () => ({ getLLMConfig }));
 vi.mock("~/lib/core/repository", () => ({
   llmProviderRepository: { findById: (id: string) => findById(id) },

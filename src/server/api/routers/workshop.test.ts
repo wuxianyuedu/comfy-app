@@ -2,7 +2,6 @@
  * workshop.router 用例：媒体相关 procedure 走应用侧执行器（MCP/UI 共用同一入口）。
  */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
 const renderShotImage = vi.fn(() =>
   Promise.resolve({
@@ -85,15 +84,15 @@ const addToAssetLibrary = vi.fn(() => Promise.resolve({ id: "lib-1" }));
 const listWorkflows = vi.fn(() => Promise.resolve({ kind: "image", workflows: [] }));
 const listSkills = vi.fn(() => Promise.resolve({ skills: [] }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({ auth: { api: { getSession: vi.fn(() => null) } } }));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("~/server/api/workshop-media-executor", () => ({
   createAppMediaExecutor: () => ({
     renderShotImage,

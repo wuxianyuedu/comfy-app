@@ -39,7 +39,6 @@ type CreatedShot = {
   prompt: string;
   shotId?: string | null;
 };
-
 const shotRepo = vi.hoisted(() => ({
   createMany: vi.fn<(filmId: string, shots: Array<CreatedShot>) => Promise<void>>(() =>
     Promise.resolve(undefined),
@@ -135,7 +134,6 @@ vi.mock("./audio-task", () => ({
   prepareShotAudio: prepareAudioMock,
   syncShotAudio: vi.fn(() => Promise.resolve()),
 }));
-
 vi.mock("~/lib/core/repository", () => ({
   filmRepository: filmRepo,
   filmShotRepository: shotRepo,
@@ -219,7 +217,9 @@ const loggerMock = vi.hoisted(() => ({
   warn: vi.fn((_msg: string) => undefined),
   error: vi.fn((_msg: string) => undefined),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger: loggerMock }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory45(loggerMock),
+);
 
 /* ffmpeg：本模块**真的** spawn 子进程。编排判决不需要真 ffmpeg，因此把
  * `child_process.spawn` 桩成「立刻以 code 0 结束」的空进程。 */

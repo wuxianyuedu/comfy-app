@@ -2,7 +2,9 @@
 // 通过 mock ./db 避免测试触碰真实 db.sqlite；只验证 row/state 互转与阶段校验。
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", () => ({ workshopDb: {} }));
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory74(),
+);
 
 import type { WorkshopSession } from "../db/schema";
 import { isStage, rowToState, stateToRow } from "./repository";

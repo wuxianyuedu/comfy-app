@@ -16,16 +16,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/server/agent/run-engine", () => ({
-  advanceRunLoop: vi.fn(() => undefined),
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/server/agent/run-engine", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory26(),
+);
 import { createCallerFactory } from "~/server/api/trpc";
 import { db } from "~/server/db";
 import * as schema from "~/server/db/schema";

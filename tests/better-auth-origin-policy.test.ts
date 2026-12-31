@@ -17,7 +17,7 @@ vi.mock("~/env", () => ({
     DATABASE_URL: "file:test.sqlite",
   },
 }));
-vi.mock("~/server/db", () => ({ db: {} }));
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory28());
 
 import { getBaseUrl } from "~/trpc/base-url";
 import {

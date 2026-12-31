@@ -39,12 +39,16 @@ const {
 vi.mock("~/lib/core/repository", () => ({
   filmShotRepository: { markQueued, patchParams, markFailed },
 }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: {} }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory69(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask }));
-vi.mock("./film-log", () => ({ appendFilmLog }));
+vi.mock("./film-log", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory37(appendFilmLog),
+);
 vi.mock("./audio-task", () => ({ ensureShotAudio, prepareShotAudio }));
 vi.mock("./film-lip-sync", () => ({ resolveFilmLipSyncTemplate: resolveTemplate }));
 vi.mock("./film-shot", () => ({ generateVideoShot }));

@@ -5,9 +5,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 /* 模式契约注册表（工坊封装 / 画布节点共读的那一份）打桩。 */
-vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
-  useModeContracts: () => ({ contracts: [], loading: false, save: vi.fn() }),
-}));
+vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory54(),
+);
 vi.mock("~/lib/workshop/generation-client", () => ({
   startLocalGenerate: vi.fn().mockRejectedValue(new Error("工作流校验未通过")),
   watchTask: vi.fn(),

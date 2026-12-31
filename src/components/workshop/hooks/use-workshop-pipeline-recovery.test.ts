@@ -15,14 +15,12 @@ import {
 } from "~/lib/workshop/generation-client";
 import type { Shot } from "~/lib/workshop/types";
 
-vi.mock("~/lib/workshop/character-portrait-client", () => ({
-  generateWorkflowPortrait: vi.fn(),
-  generateRemotePortrait: vi.fn(),
-  importPortraitFile: vi.fn(),
-}));
-vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
-  useEpisodeTargetDuration: () => null,
-}));
+vi.mock("~/lib/workshop/character-portrait-client", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory41(),
+);
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory73(),
+);
 /* 生成链路整体部分 mock：保留真实导出（常量 / 类型），只换掉网络行为。
  * 组件自 #4597 起消费 observeTaskUntilSettled（内部持真 watchTask，mock 边界
  * 必须钉在组件实际消费的出口上，否则真 EventSource 会在 happy-dom 里炸）。 */

@@ -145,12 +145,9 @@ vi.mock("~/components/ui/use-busy-action", () => ({
   }),
 }));
 
-vi.mock("~/components/ui/use-external-action", () => ({
-  useExternalAction: () => ({
-    busy: false,
-    runWithTarget: async (target: string, run: (t: string) => Promise<unknown>) => run(target),
-  }),
-}));
+vi.mock("~/components/ui/use-external-action", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory53(),
+);
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof TanStackQuery>();

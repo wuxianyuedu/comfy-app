@@ -17,12 +17,9 @@ async function get(query = ""): Promise<Response> {
   return GET(new Request(`http://localhost/api/comfy/state${query}`));
 }
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/comfy/state", () => {
   it("since 之后有更新 → 200 + 那次变化的载荷", async () => {

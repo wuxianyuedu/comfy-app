@@ -6,7 +6,9 @@ import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
 import { formatClock } from "~/lib/time-format";
 
 const clockMock = vi.hoisted(() => vi.fn((value: number) => `T${String(value)}`));
-vi.mock("~/lib/time-format", () => ({ formatClock: clockMock }));
+vi.mock("~/lib/time-format", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory40(clockMock),
+);
 
 const line = (msg: string, t: number): TaskLogEntry => ({ level: "info", msg, t });
 

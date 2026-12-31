@@ -6,10 +6,12 @@ const { safeFetchMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/network/outbound-url-core", () => ({ safeFetch: safeFetchMock }));
-vi.mock("~/server/workshop/db", () => ({ workshopDb: {} }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/workshop/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory74(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 import { isRecord } from "~/lib/is-record";
 import { completeWorkshopLLM, completeWorkshopLLMWithUsage } from "./llm";

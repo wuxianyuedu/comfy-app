@@ -9,14 +9,12 @@ import { useWorkshopPipeline } from "~/components/workshop/hooks/use-workshop-pi
 import { createProject, getActiveId } from "~/lib/project-canvas/canvas-store";
 import { isPlainRecord } from "~/lib/is-record";
 
-vi.mock("~/lib/workshop/character-portrait-client", () => ({
-  generateWorkflowPortrait: vi.fn(),
-  generateRemotePortrait: vi.fn(),
-  importPortraitFile: vi.fn(),
-}));
-vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
-  useEpisodeTargetDuration: () => null,
-}));
+vi.mock("~/lib/workshop/character-portrait-client", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory41(),
+);
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory73(),
+);
 
 const SCRIPT = "# 我的剧本\n场景一 小满出门";
 

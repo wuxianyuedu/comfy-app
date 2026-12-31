@@ -13,14 +13,9 @@ const controllerRef = vi.hoisted<{ current: CodeFilmWorkspaceController | null }
   current: null,
 }));
 
-vi.mock("~/components/studio/codefilm/hooks/use-codefilm-workspace", () => ({
-  useCodeFilmWorkspace: () => {
-    if (controllerRef.current === null) {
-      throw new Error("测试未初始化 CodeFilmWorkspace controller");
-    }
-    return controllerRef.current;
-  },
-}));
+vi.mock("~/components/studio/codefilm/hooks/use-codefilm-workspace", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory72(controllerRef),
+);
 
 afterEach(cleanup);
 
