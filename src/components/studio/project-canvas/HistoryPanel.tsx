@@ -1,5 +1,7 @@
 "use client";
 
+import { emitAppEvent } from "~/lib/app-events";
+import { HistoryPanelFooter } from "./HistoryPanelFooter";
 import { useHistoryPanel } from "./hooks/use-history-panel";
 import {
   HistoryPanelContent,
@@ -30,11 +32,20 @@ export const HistoryPanel = ({ onClose, projectId, onUse }: HistoryPanelProps) =
     display,
     activeCount,
     globalCount,
+    canLoadMore,
+    hasMore,
+    loadingMore,
+    loadMore,
     setScope,
     setFilter,
     setDisplay,
     refresh,
   } = useHistoryPanel({ projectId });
+
+  const openHistory = () => {
+    onClose();
+    emitAppEvent("workspace:navigate", { view: "history" });
+  };
 
   return (
     <aside className="bg-panel border-border-strong flex h-full w-90 shrink-0 flex-col overflow-hidden border-l">
@@ -71,10 +82,15 @@ export const HistoryPanel = ({ onClose, projectId, onUse }: HistoryPanelProps) =
           scope={scope}
           tasks={tasks}
         />
-        {!loading && tasks.length >= 80 ? (
-          <p className="text-ink-fainter text-2xs px-2 pt-2 pb-1 text-center">
-            仅显示最近 80 条，更早记录请到「历史」页查看。
-          </p>
+        {!loading && tasks.length > 0 ? (
+          <HistoryPanelFooter
+            canLoadMore={canLoadMore}
+            hasMore={hasMore}
+            loadingMore={loadingMore}
+            onLoadMore={loadMore}
+            onOpenHistory={openHistory}
+            shownCount={tasks.length}
+          />
         ) : null}
       </div>
     </aside>

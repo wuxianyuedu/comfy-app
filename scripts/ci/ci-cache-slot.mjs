@@ -11,7 +11,7 @@
  * 留下来的是**四套根共用的一份推导**与执行档的锁文件名：
  *   · `resolveBuildCacheRoot` —— 构建缓存槽（`ci-build-cache-slot.mjs`，Turbopack 持久缓存）；
  *   · `resolveArtifactRoot` —— 成品目录（`publish-desktop-bundle.mjs`）；
- *   · `resolveToolRoot` —— 第三方构建工具镜像（`tauri-tools-cache.mjs` / `ci-actionlint.mjs`）；
+ *   · `resolveToolRoot` —— 第三方构建工具镜像（`tauri-tools-cache.mjs`）；
  *   · `SLOT_LOCK_FILE` —— 槽锁文件名（`ci-slot-apply.mjs` 的锁原语写它）。
  *
  * 为什么四套根共用一份推导：两处各问一次 `pnpm store path` 就会有两份「槽在哪」的答案，
@@ -122,7 +122,7 @@ export function resolveArtifactRoot(io) {
 }
 
 /**
- * **第三方构建工具镜像**的根（`scripts/build/tauri-tools-cache.mjs` / `ci-actionlint.mjs` 用它，
+ * **第三方构建工具镜像**的根（`scripts/build/tauri-tools-cache.mjs` 用它，
  * ISSUE #2525）。它**不是缓存**：缓存删了只是下一次慢，这一份删了那条流水线今天就打不出包。
  *
  * 显式出口 `COMFY_CI_TOOLS_ROOT` 优先（一个变量只管自己那一套根）。

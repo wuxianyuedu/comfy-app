@@ -49,6 +49,7 @@ describe("projectWorkshopSession", () => {
     expect(projected.shots?.[0]).toEqual({
       actionBeat: null,
       approved: false,
+      cameraAngle: null,
       cameraFocalLength: null,
       cameraMove: null,
       characterIds: [],

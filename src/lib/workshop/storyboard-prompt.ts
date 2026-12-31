@@ -12,12 +12,15 @@ import { ANCHOR_LABELS, CONTINUITY_ANCHORS, normalizeAnchors, type ShotAnchors }
 import { AXIS_SIDES, SCREEN_DIRECTIONS, type AxisSide, type ScreenDirection } from "./shot-axis";
 
 import {
+  CAMERA_ANGLES,
   CAMERA_MOVES,
   PROJECT_TYPE_LABELS,
   SHOT_TYPES,
   isProjectType,
   normalizeCameraMove,
   normalizeShotType,
+  resolveCameraAngle,
+  type CameraAngle,
   type CameraMove,
   type Scene,
   type ShotPromptHints,
@@ -70,6 +73,8 @@ export type StoryboardShotDraft = {
   anchors: ShotAnchors;
   /** 机位在轴线哪一侧；模型未给出合法枚举时为 undefined。 */
   axisSide: AxisSide | undefined;
+  /** 机位角度（平视 / 仰拍 / 俯拍…）；模型未给出合法枚举时为 undefined。 */
+  cameraAngle: CameraAngle | undefined;
   cameraMove: CameraMove;
   characterNames: Array<string>;
   description: string;
@@ -118,6 +123,7 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
     axisSide: enumValueOf(record["axisSide"], AXIS_SIDES),
     sceneHeading: textOf(record["sceneHeading"]),
     shotType: normalizeShotType(record["shotType"]),
+    cameraAngle: resolveCameraAngle(record["cameraAngle"], record["shotType"]),
     cameraMove: normalizeCameraMove(record["cameraMove"]),
     screenDirection: enumValueOf(record["screenDirection"], SCREEN_DIRECTIONS),
     description: textOf(record["description"]),
@@ -140,6 +146,7 @@ export const storyboardShotSchema = z
     anchors: z.unknown().nullish(),
     sceneHeading: z.string().nullish(),
     shotType: z.string().nullish(),
+    cameraAngle: z.string().nullish(),
     cameraMove: z.string().nullish(),
     screenDirection: z.string().nullish(),
     axisSide: z.string().nullish(),
@@ -169,7 +176,8 @@ export function animeStoryboardGuidance(): string {
   return `【动画类型专属指引】
 - 画面质感使用作画术语描述：${ANIME_DRAWING_LANGUAGE_GUIDANCE}；写入 promptHints.texture。
 - 动作按「预备—发力—缓冲」的关键帧描述法写清关键姿态与节奏，写入 description。
-- 运镜从 ${CAMERA_MOVES.join(" / ")} 中取值写入 cameraMove，并用 pan / tilt / dolly / zoom / handheld 等镜头语言描述运动方向与速度，景别与运镜都要有变化。`;
+- 运镜从 ${CAMERA_MOVES.join(" / ")} 中取值写入 cameraMove，并用 pan / tilt / dolly / zoom / handheld 等镜头语言描述运动方向与速度，景别与运镜都要有变化。
+- 机位角度按情绪取向从 ${CAMERA_ANGLES.join(" / ")} 中选（压迫 / 热血倾向 low_angle，俯视弱势倾向 high_angle），写入 cameraAngle。`;
 }
 
 /** 动画类型的剧本生成指引：把作画节奏与镜头意识前置到剧本阶段。 */
@@ -229,8 +237,9 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
   const lines = [
     "你是分镜师。把用户给出的剧本或场景拆解为按顺序排列的分镜镜头序列。",
     "只输出严格 JSON 数组，不要任何额外文字或代码围栏。每个元素必须包含：",
-    `{ "sceneHeading": "所属场景标题", "anchors": ${anchorExample}, "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "screenDirection": "画面视线/运动方向，取值之一：${SCREEN_DIRECTIONS.join(" / ")}", "axisSide": "机位在轴线哪一侧，取值之一：${AXIS_SIDES.join(" / ")}", "description": "画面描述（中文，具象，含主体动作与位置）", "descriptionEn": "英文画面描述（英文短语/短句：主体、动作、构图、光线、质感；不含画幅/声音/参考/避免/台词）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
+    `{ "sceneHeading": "所属场景标题", "anchors": ${anchorExample}, "shotType": "景别（拍多大），取值之一：${SHOT_TYPES.join(" / ")}", "cameraAngle": "机位角度（从哪儿拍），取值之一：${CAMERA_ANGLES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "screenDirection": "画面视线/运动方向，取值之一：${SCREEN_DIRECTIONS.join(" / ")}", "axisSide": "机位在轴线哪一侧，取值之一：${AXIS_SIDES.join(" / ")}", "description": "画面描述（中文，具象，含主体动作与位置）", "descriptionEn": "英文画面描述（英文短语/短句：主体、动作、构图、光线、质感；不含画幅/声音/参考/避免/台词）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
     `每镜按十段结构组织画面信息，顺序固定：${STORYBOARD_SECTION_LABELS.join(" / ")}。`,
+    `- 景别（shotType）与机位角度（cameraAngle）是两个独立字段：景别写拍多大（${SHOT_TYPES.join(" / ")}），角度写从哪儿拍（${CAMERA_ANGLES.join(" / ")}），可自由组合出「低角度特写」这类镜头；仰拍 / 俯拍写进 cameraAngle，不要塞进 shotType。`,
     `- 每镜必须填 screenDirection（${SCREEN_DIRECTIONS.join(" 或 ")}：主体视线 / 运动方向）与 axisSide（${AXIS_SIDES.join(" 或 ")}：机位在轴线哪一侧）；同一场景相邻镜 axisSide 必须保持一致，screenDirection 除有明确叙事动机外不得反转；两项不得留空。`,
     "- 画幅由成片层统一；参考写 @角色（只取外貌/服装）与 @场景（只取空间）；主体位置写明谁在画面哪一格、占多大；空间写前景/中景/背景与留白；动作写怎么动、多快、镜头怎么运动；光线/曝光/质感分别落到 promptHints；声音写环境音与对白；避免列 negativeHints。",
     "- 台词必须保留在 dialogue，不要塞进 description；出场角色名必须取自给定名单。",

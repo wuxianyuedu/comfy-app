@@ -166,9 +166,8 @@ pnpm db:backup
   目录结构），或至少把你关心的任务目录按地址末段搬过来；
 - 产物按 `mediaType / 模型名 / modeCode / taskId` 分目录，可以只挑某一模型、
   某一模式的子树搬，其它子树不受影响；
-- 旧版本（三级分类之前）的库里是平铺 `generated/<taskId>/`，先用
-  `pnpm exec tsx scripts/db/migrate-artifact-taxonomy.mts` 盘点，再 `--apply`
-  迁移（自动备份 DB + 留 `--rollback` 出口）。
+- 旧版本（三级分类之前）的库里是平铺 `generated/<taskId>/`：一次性迁移脚本已随迁移完成退役，
+  现存库与产物目录均已是三级分类；如需处理历史备份，按备份恢复流程先还原再对照当前布局。
 
 ---
 

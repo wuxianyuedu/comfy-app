@@ -1,0 +1,4 @@
+## Added
+
+- **动漫专属评审量表补齐到六个评审对象**：在 `shotImage-anime-v1` 之外新增 `script-anime-v1`（场次节奏 / 台词量 / 可拍的动作描述 / 关键姿态与作画张数感 / 重复度）、`shot-anime-v1`（关键姿态 / 景别与机位角度 / 景别轴线与视线 / 时长节奏 / 可出图）、`character-anime-v1`（动漫设定具象度 / 配色明确 / 服装与配饰 / 动漫角色辨识度 / 贴合项目）、`characterPortrait-anime-v1`（动漫脸部完整度 / 与角色卡一致 / 线条质量 / 赛璐璐着色 / 有无文字水印）、`characterThreeView-anime-v1`（三视图比例 / 发型与瞳色一致 / 服装一致 / 线条与着色统一 / 有无文字水印）；都带 `appliesTo: ["animation"]` 与硬维度阈值，项目 `type = animation` 时各阶段按 `appliesTo` 自动选用，剧本评审入口的维度名也按项目类型取表。
+- **景别与机位角度拆成两个字段**：新增 `cameraAngle`（`eye_level` / `low_angle` / `high_angle` / `bird_eye` / `dutch`），与 `shotType` 景别正交，可组合出「低角度特写」；`SHOT_TYPES` 移除混在其中的 `poi` / `pod`（老数据的这两个值由归一器拆进 `cameraAngle`，不丢原意）。字段贯通镜头 schema、分镜 LLM schema 与系统提示词、提示词拼装与模型提示词编译、评审判据文本、图像 / 视频视觉评审提示词、分镜导出（CSV / 合成清单）、MCP 摘要投影与 `shot` 表（新迁移 `0037_shot_camera_angle.sql`）、工坊镜头检查器的字段选择。

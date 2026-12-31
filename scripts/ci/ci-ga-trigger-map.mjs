@@ -120,6 +120,7 @@ export const DAILY_GATE_EXECUTORS = {
   每日同步数据库表结构: "同步数据库表结构（cnb 同款判据一字不改）",
   每日新鲜度账: "新鲜度账（cnb 同款判据一字不改）",
   每日生产构建: "生产构建（cnb 同款判据一字不改）",
+  每日许可证合规: "第三方许可证合规（license:check）",
   "每日 ESLint 零警告": "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）",
   每日浏览器安装: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）",
   每日全量E2E: "全量E2E（cnb 同款判据一字不改）",

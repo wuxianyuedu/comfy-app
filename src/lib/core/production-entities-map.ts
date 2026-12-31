@@ -122,6 +122,7 @@ export function shotEntityRows(
       sortIndex,
       sceneHeading: asString(item["sceneHeading"]),
       shotType: asString(item["shotType"], "medium") || "medium",
+      cameraAngle: asOptionalString(item["cameraAngle"]),
       cameraMove: asOptionalString(item["cameraMove"]),
       description: asString(item["description"]),
       promptHints: asObject(item["promptHints"]),
@@ -216,6 +217,7 @@ export function shotObjectFromRow(row: ShotEntity): JsonObject {
     params: row.params,
   };
   const optional: Array<[string, unknown]> = [
+    ["cameraAngle", row.cameraAngle],
     ["cameraMove", row.cameraMove],
     ["promptHints", row.promptHints],
     ["negativeHints", row.negativeHints],

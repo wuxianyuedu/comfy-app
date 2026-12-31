@@ -18,7 +18,7 @@ export function registerGetSessionTool(
     {
       title: "获取会话状态（按需投影）",
       description:
-        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，以及 description / sceneHeading / sceneId / shotType / cameraMove / dialogue / duration / characterIds / promptOverridden / motion / transition / lipSync / actionBeat / dialogueTiming / soundMood / notes / cameraFocalLength 等创作字段），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头（含提示词与服务端状态）。",
+        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，以及 description / sceneHeading / sceneId / shotType / cameraAngle / cameraMove / dialogue / duration / characterIds / promptOverridden / motion / transition / lipSync / actionBeat / dialogueTiming / soundMood / notes / cameraFocalLength 等创作字段），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头（含提示词与服务端状态）。",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),

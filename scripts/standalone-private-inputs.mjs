@@ -424,8 +424,8 @@ RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-s
  *     两处清单并写清「谁在运行期读它」。
  *   · `scripts/` —— 编排器与宿主的运行期脚本（清单见 `RUNTIME_SCRIPTS`）。
  *   · `splash.html` / `index.html` —— 启动页与根路径兜底页（壳与 sidecar 都读）。
- *   · `schema.sql` —— 首启建表的 DDL，由 `build-desktop.mjs` 的 §首启建表 现生成
- *     （载荷里没 drizzle-kit，桌包首启只能靠它；只含结构、不许含数据）。
+ *   · `schema.sql` / `THIRD-PARTY-NOTICES.txt` —— 装配步现生成的两件：首启建表 DDL（载荷里没
+ *     drizzle-kit，只能靠它；只含结构、不许含数据）与第三方许可证声明（`build-desktop.mjs` 的对应节）。
  *
  * 注意 `src` **不在**这份顶层名单里：桌包不需要整棵源码树（它主要是测试与开发期源码，
  * 出厂件一件都不读）。但运行期有一处真的会读 TS 源——`scripts/reap-process.mjs` 与
@@ -437,6 +437,7 @@ RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-s
  */
 export const STATIC_ALLOWED_TOPLEVEL = [
   ".next",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明（/build/third-party-notices.mjs 现生成）
   "index.html",
   "node_modules",
   "package.json",
@@ -521,10 +522,9 @@ export const PREBUNDLED_SRC_ROOTS = ["lib/comfyui/host-runtime.ts"];
  * 按名字列黑名单永远慢一步，而「多带一个目录」的表现与当年 `.env` 那次同类：
  * 静默、构建不报错、CI 全绿。默认拒绝把这件事变成「必然被看见」。
  *
- * 理由与 static 同源（逐项见 `STATIC_ALLOWED_TOPLEVEL`），只少**装配步才产出**的三项
- * （`schema.sql` / `splash.html` / `index.html`）。也没有 `generated/`：规范 §7.2 那句
- * 退役技术栈的运行时残留（数据层现在是 drizzle + `node:sqlite`，
- * 仓库根也不存在 `generated/`）。将来确需多放行一项时，**必须同批改这里与
+ * 理由与 static 同源（逐项见 `STATIC_ALLOWED_TOPLEVEL`），只少**装配步才产出**的三项与只随桌包分发的
+ * `THIRD-PARTY-NOTICES.txt`；也没有 `generated/`（规范 §7.2 那句退役技术栈运行时残留：数据层现在是
+ * drizzle + `node:sqlite`，仓库根也不存在它）。将来确需多放行一项时，**必须同批改这里与
  * `check-standalone-contents.cjs` 的那份**（两份逐字同源由用例核对），并写清谁在运行期读它。
  */
 export const STANDALONE_ALLOWED_TOPLEVEL = [

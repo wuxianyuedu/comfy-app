@@ -76,6 +76,16 @@ describe("prompt-compiler 模型提示词编译", () => {
     expect(prompt).not.toContain("extra fingers");
   });
 
+  it("景别与机位角度同时进模型提示词（低角度特写）", () => {
+    const prompt = compileShotModelPrompt({
+      dialect: "tag",
+      shot: { ...shot, cameraAngle: "low_angle" },
+      style,
+    });
+    expect(prompt).toContain("close-up shot");
+    expect(prompt).toContain("low angle shot, looking up");
+  });
+
   it("natural 方言：英文短句，不含 tag 质量前缀", () => {
     const prompt = compileShotModelPrompt({
       characters: [character],
