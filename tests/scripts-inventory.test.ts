@@ -23,6 +23,10 @@ import {
 
 const ROOT = process.cwd();
 const SCRIPT = path.join(ROOT, "scripts/devtools/scripts-inventory.mjs");
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 /** 盘点前的实测读数：文件数 / 代码行数 / gates 数 / package scripts 数。 */
 const BEFORE = { scriptFiles: 803, scriptLines: 298_625, gateFiles: 218, packageScripts: 162 };
 
@@ -176,12 +180,15 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     try {
       expect(main(["--report", rel])).toBe(0);
 
-      const data = JSON.parse(fs.readFileSync(target, "utf8")) as Record<string, unknown>;
-      const rowsValue = data["rows"];
+      const raw: unknown = JSON.parse(fs.readFileSync(target, "utf8"));
+      if (!isRecord(raw)) {
+        throw new TypeError("清单格式不对");
+      }
+      const rowsValue = raw["rows"];
       if (!Array.isArray(rowsValue)) {
         throw new TypeError("清单 rows 不是数组");
       }
-      const rows = rowsValue as Array<Record<string, unknown>>;
+      const rows = rowsValue.filter(isRecord);
 
       expect(rows.length).toBeGreaterThan(700);
 
