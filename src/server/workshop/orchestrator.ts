@@ -41,6 +41,13 @@ import {
   resolveOwnerUserId,
   writeProductionRun,
 } from "./production-bridge";
+
+export {
+  getOwnedWorkflowTemplateById,
+  getProjectOwnerByProjectId,
+  readProjectWorkflowDefaultsByProjectId,
+  upsertProjectWorkflowDefaultsByProjectId,
+} from "./production-bridge";
 import { prepareStartRunInput } from "./run-start-workflows";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import { runWorkshopScriptBatches } from "./orchestrator-script-batches";

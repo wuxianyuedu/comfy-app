@@ -1,6 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { EMPTY_WORKFLOW_DEFAULTS } from "~/lib/production/workflow-defaults";
 import * as orchestrator from "~/server/workshop/orchestrator";
+
 import { READ_ONLY_ANNOTATIONS } from "./mcp-tool-annotations";
 import {
   DEFAULT_SHOT_LIMIT,
@@ -11,14 +13,14 @@ import {
 
 export function registerGetSessionTool(
   server: McpServer,
-  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+  json: (value: Record<string, unknown>) => { content: Array<{ text: string; type: "text" }> },
 ): void {
   server.registerTool(
     "workshop_get_session",
     {
       title: "获取会话状态（按需投影）",
       description:
-        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，以及 description / sceneHeading / sceneId / shotType / cameraAngle / cameraMove / dialogue / duration / characterIds / promptOverridden / motion / transition / lipSync / actionBeat / dialogueTiming / soundMood / notes / cameraFocalLength 等创作字段），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头（含提示词与服务端状态）。",
+        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 有无音轨 / 评审结论，以及 description / sceneHeading / sceneId / shotType / cameraAngle / cameraMove / dialogue / duration / characterIds / promptOverridden / motion / transition / lipSync / actionBeat / dialogueTiming / soundMood / notes / cameraFocalLength 等创作字段），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头（含提示词与服务端状态）。回包还带 workflowDefaults（项目默认图/视频/对口型/TTS 工作流 id，空字符串表示未设置）。",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string().describe("会话 id"),
@@ -47,6 +49,7 @@ export function registerGetSessionTool(
       if (!state) {
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
+      /* SAFETY: getSession 返回值可能带 updatedAt（字符串时间戳）；缺失时不回传。 */
       const updatedAt = (state as { updatedAt?: unknown }).updatedAt;
       const projected = projectWorkshopSession(state, {
         include: args.include ?? ["shots"],
@@ -54,11 +57,19 @@ export function registerGetSessionTool(
         shotOffset: args.shotOffset ?? args.offset ?? 0,
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
-      return json({
+      const workflowDefaults =
+        projected.projectId !== null && projected.projectId !== ""
+          ? await orchestrator.readProjectWorkflowDefaultsByProjectId(projected.projectId)
+          : { ...EMPTY_WORKFLOW_DEFAULTS };
+      const result: Record<string, unknown> = {
         sessionId: args.sessionId,
-        ...(typeof updatedAt === "string" ? { updatedAt } : {}),
         ...projected,
-      });
+        workflowDefaults,
+      };
+      if (typeof updatedAt === "string") {
+        result["updatedAt"] = updatedAt;
+      }
+      return json(result);
     },
   );
 }
