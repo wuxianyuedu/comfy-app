@@ -196,10 +196,9 @@ function main(argv) {
     console.log(JSON.stringify({ budget: SOFT_BUDGET, rows, overBudget: over, remind }, null, 2));
     return 0;
   }
+  const allNote = argv.includes("--all") ? "（--all：含产品规格与指南）" : "";
   console.log(
-    `[doc:lines] 规范正文体量（软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，` +
-      `口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇` +
-      `${argv.includes("--all") ? "（--all：含产品规格与指南）" : ""}`,
+    `[doc:lines] 规范正文体量（软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇${allNote}`,
   );
   for (const r of rows) {
     const mark = r.state === "over" ? "✗ 超预算" : r.state === "remind" ? "· 提醒线" : "  ok";
