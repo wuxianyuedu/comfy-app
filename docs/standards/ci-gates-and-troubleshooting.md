@@ -48,16 +48,29 @@ pnpm check:premerge --full                          # 手动本地全套
 
 1. 在册 ≠ 出勤，出勤 ≠ 有收益；排序是候选，删前须逐条读代码确认。
 2. 耗时是本机读数，跨机绝对值不可比。
-3. 没有账本（`.tmp/timing/`）时耗时留空，不折成 0。
+3. 「未测量」与「无样本」是两个态，都不折成 0：前者是**没有任何来源**能给出这一档的读数，
+   后者是**有来源但这条标签从没出现**（那一轮没跑它）。表里 `态` 那一栏照实念。
 4. 维护热度只统计未并入的 changelog 碎片，老门禁天然偏低。
 
-它按「维护热度低 + 自己重」排序，表内四栏取自 `.githooks/pre-commit` 注册行、最近 N 次提交的步骤耗时中位数、脚本行数与被用例点名行数、近 90 天提交数与碎片数。命令：
+耗时样本有**三份来源**，按标签并成一份取中位数：
+
+| 来源            | 覆盖哪档                                                   | 从哪来                                                                            |
+| --------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| pre-commit 账本 | D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有 | `.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`                           |
+| premerge 逐格账 | 重档在 `pnpm check:premerge` 里被判过就有                  | `.tmp/timing/comfy-premerge-timing.jsonl` 的 `entries[]`（只取 `本检出:` 那一侧） |
+| 平台重档那一格  | 本机没跑过的重档步                                         | `--heavy-json <文件>`，即 `node scripts/ci/ci-heavy-gates.mjs --json` 的 `ms[]`   |
+
+默认按「维护热度低 + 自己重」排序（`--sort review`），`--sort ms` 按实测耗时降序排（重档候选
+按真实成本排，没样本的排最后）。同一份脚本在钩子里出现两次（`--staged` 增量 + 全量各一行）时，
+表里的 `参数面` 一栏抄的是脚本之后那几个旗标 —— 它们判的是不同的面，不是重复登记。命令：
 
 ```bash
-pnpm gates:roi                    # 全表
-pnpm gates:roi --json             # 机器读
-pnpm gates:roi --top 15           # 前 N 条
-pnpm gates:roi --last 30          # 耗时看最近 30 次提交
+pnpm gates:roi                       # 全表
+pnpm gates:roi --json                # 机器读（带 sources 三档在账份数）
+pnpm gates:roi --top 15              # 前 N 条
+pnpm gates:roi --last 30             # 耗时看最近 30 次跑
+pnpm gates:roi --sort ms             # 按实测耗时降序
+pnpm gates:roi --heavy-json h.json   # 补平台重档那一格的样本
 pnpm exec vitest run tests/gate-roi.test.ts
 ```
 
