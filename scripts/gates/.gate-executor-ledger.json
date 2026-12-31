@@ -509,6 +509,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-desktop-release.mjs": {
+      "what": "CNB Release 上传链的叶子模块（滚动 nightly 拿/建、预签名 PUT、上传确认与脱敏），由 ci-ga-desktop-relay.mjs 导入并 re-export",
+      "why": "模块件：只被 ci-ga-desktop-relay.mjs 导入并 re-export，本身没有顶层入口、不 process.exit，不占判据表那一格。"
+    },
     "ci-ga-dispatch.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
