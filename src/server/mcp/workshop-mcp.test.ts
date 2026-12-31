@@ -25,12 +25,8 @@ const orchestrator = vi.hoisted(() => ({
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   // oxfmt-ignore
   getSession: vi.fn((): { characters: Array<unknown>; id: string; projectId: string; shots: Array<unknown> } | null => ({ id: "sess_1", projectId: "proj_1", characters: [], shots: [] })),
-  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
-    imageWorkflowId: "",
-    videoWorkflowId: "",
-    lipSyncWorkflowId: "",
-    ttsWorkflowId: "",
-  })),
+  // oxfmt-ignore
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })),
   getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
   upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
