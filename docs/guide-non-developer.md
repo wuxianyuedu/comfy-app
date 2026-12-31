@@ -164,8 +164,9 @@
 
 桌面包由**开发人员**在一台 Windows 电脑上构建生成：
 
-- **推荐：产出安装包**——`pnpm tauri build`（`beforeBuildCommand` 会先跑
-  `node scripts/build-desktop.mjs` 组装 standalone 载荷），产物在
+- **推荐：产出安装包**——`pnpm tauri build --config src-tauri/tauri.updater-off.conf.json`
+  （本机没有更新签名私钥时必须带这把旗标，`tools\build\build-all.ps1` 会自动补；
+  `beforeBuildCommand` 会先跑 `node scripts/build-desktop.mjs` 组装 standalone 载荷），产物在
   `src-tauri\target\release\bundle\`：`nsis\ComfyAPP_<版本>_x64-setup.exe` 与
   `msi\ComfyAPP_<版本>_x64_en-US.msi`。安装位置是**每用户目录**
   `%LOCALAPPDATA%\ComfyAPP`（NSIS 默认 perUser，实测 `installer.nsi` 的 `INSTDIR` 分支），

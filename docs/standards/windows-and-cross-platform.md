@@ -445,7 +445,8 @@ pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 - ⚠️ **必须带 `--config src-tauri/tauri.updater-off.conf.json`**（或自备 `TAURI_SIGNING_PRIVATE_KEY`）：
   `tauri.conf.json` 的 `createUpdaterArtifacts: true` 让裸 `pnpm tauri build` 在**打出三份包之后**
   停在 `Error A public key has been found, but no private key` 退 1 —— 包是真的产出了，退码却是红的。
-  这把旗标只在 CI（`package-desktop.yml` 解析签名私钥那一步）里出现过，本地没有照抄出口。
+  本地的出口：裸 `pnpm tauri build` 照旧要带这把旗标（或自备私钥）；`tools\build\build-all.ps1`
+  按 `TAURI_SIGNING_PRIVATE_KEY` 是否置着自动补它（置着就裸跑、产 `.sig`）。
 
 **但「源码跨平台了」不等于「在哪都能编出来」**（的现场）。上面那张表修的是
 **Rust 源码层**的 Windows 独占；Linux 上编 Tauri 还要**系统库**这一层：GLib 系
