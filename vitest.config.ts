@@ -4,9 +4,7 @@ import path from "node:path";
 import { isCiEnvironment, resolveCiWorkers } from "./scripts/ci/ci-load.mjs";
 
 import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./scripts/gates/coverage/include.mjs";
-import { COVERAGE_THRESHOLDS as COVERAGE_THRESHOLDS_GLOBS } from "./scripts/gates/coverage/thresholds-globs.mjs";
-import { COVERAGE_THRESHOLDS as COVERAGE_THRESHOLDS_FILES } from "./scripts/gates/coverage/thresholds-files.mjs";
-import { COVERAGE_THRESHOLDS as COVERAGE_THRESHOLDS_UI } from "./scripts/gates/coverage/thresholds-ui.mjs";
+import { COVERAGE_THRESHOLDS as COVERAGE_THRESHOLDS_LAYERED } from "./scripts/gates/coverage/thresholds-layered.mjs";
 
 /**
  * `DOM_TEST_GLOBS` —— 进 **DOM 档**（`happy-dom`）的用例面（§11.17）。
@@ -177,7 +175,7 @@ if (WORKER_PLAN.note) {
 
 /* 覆盖率门槛的「登记处 ⇄ 判定开关」在**文件末尾**（ISSUE #2669）：这里先把整份配置
  * 收成一份具名对象，末尾再决定「传给 vitest 的那一份带不带 thresholds」。
- * 那 149 条门槛的**字面量一行都没动**，也没有搬家 —— 挪走的只是「谁来判」。 */
+ * 那批按实测登记的覆盖率门槛**字面量一行都没动**，也没有搬家 —— 挪走的只是「谁来判」。 */
 const BASE_CONFIG = defineConfig({
   resolve: {
     alias: {
@@ -421,9 +419,7 @@ const BASE_CONFIG = defineConfig({
       include: COVERAGE_INCLUDE,
       exclude: COVERAGE_EXCLUDE,
       thresholds: {
-        ...COVERAGE_THRESHOLDS_GLOBS,
-        ...COVERAGE_THRESHOLDS_FILES,
-        ...COVERAGE_THRESHOLDS_UI,
+        ...COVERAGE_THRESHOLDS_LAYERED,
       },
     },
   },
@@ -444,7 +440,7 @@ const BASE_CONFIG = defineConfig({
  * 改的代码里，且知道该给哪几行补测试）—— 那是另一种能力，另立单，不在这里顺手做。
  *
  * ⚠️ 「摘掉**判定**」与「摘掉**登记**」是两件事，这一层的形状就是为分清它们：
- *   · `COVERAGE_THRESHOLDS`（登记处）**永远原样在场** —— 那 149 条按实测登记的数
+ *   · `COVERAGE_THRESHOLDS`（登记处）**永远原样在场** —— 那批分层登记的实测门槛
  *     （规范 §11.7 / §18.6 的「只升不降 + 实测值向下取整到 5 的倍数」）。
  *     判「每一条门槛的键都要落到真实文件」的那条判据（`tests/coverage-targets-exist.test.ts`）
  *     **读的是这里**，不是默认导出里那份可能被摘空的东西 —— 否则默认档下那扇门

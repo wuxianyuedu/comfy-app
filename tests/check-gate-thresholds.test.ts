@@ -418,8 +418,8 @@ describe("扫描根：门禁链按名字调起的判定脚本也要进面（ISSU
 
   it("覆盖率门槛分片（thresholds-*.mjs）也进扫描根，数值由棘轮逐键比较", () => {
     const scanned = new Set(scanJudgeFiles());
-    expect(scanned.has("scripts/gates/coverage/thresholds-globs.mjs")).toBe(true);
-    expect(scanned.has("scripts/gates/coverage/thresholds-ui.mjs")).toBe(true);
-    expect(scanned.has("scripts/gates/coverage/thresholds-files-parts.mjs")).toBe(true);
+    expect(scanned.has("scripts/gates/coverage/thresholds-layer-global.mjs")).toBe(true);
+    expect(scanned.has("scripts/gates/coverage/thresholds-layer-lib.mjs")).toBe(true);
+    expect(scanned.has("scripts/gates/coverage/thresholds-layer-key-files.mjs")).toBe(true);
   });
 });
