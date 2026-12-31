@@ -66,6 +66,21 @@ pnpm ship --diagnose --dry-run           # 只打印它会读的那三条命令
 以及 那两组：签名与 `buildSignature` 逐字相等、没给 json 就少念那两行、
 `stallReadout` 的五条分支——含「有格在飞时**不许**念停滞」与「未到阈值时先不下判断」）。
 
+#### 13.10.13.1 统一聚合诊断：`--explain [目标]`
+
+判红现场先跑一次聚合入口，避免在 `--status` / `--diagnose` / `--gh-logs` 之间来回手抄：
+
+```bash
+pnpm ship --explain pr:7781   # 显式 PR
+pnpm ship --explain           # 按当前分支/HEAD 解析
+```
+
+- 先走 `--status` 的统一状态解析（PR、CNB 跑态、mergeable）；
+- **仅当判红（`CODE.RED`）**时才补调 `--diagnose <build-sn>` 与 `--gh-logs pr:<号> --brief`，绿跑 / 没结论不额外发请求；
+- 全部只读，退码沿用状态三态（0 绿 / 1 红 / 2 没结论）；与 `--diagnose` 同属只读动作，与 `--merge` 等写动作互斥；
+- 失败聚合评论（`scripts/ci/ci-ga-logs-comment.mjs`）在失败 job、日志 digest、附件链接之外固定附上
+  `复跑：\`pnpm ship --rerun-ci\` · 聚合诊断：\`pnpm ship --explain pr:<号>\``。
+
 **「有格在飞」有两种：长跑，和停摆**
 
 断流那一判（签名不变 + **没有一格在飞**）刻意不掐「有一格在跑」，因为组 C 单跑实测过 1411s

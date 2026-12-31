@@ -487,7 +487,7 @@ describe("环境前提：已随 CNB 主列瘦身退役（ISSUE #3378）", () => 
       "`环境前提` 又回到 PR 清单了 —— 它已随 #3378 退役，要加回请先给出它在这条 build 上的消费者",
     ).toBe(-1);
     expect(
-      order.indexOf("GA 回调结论回读"),
+      order.indexOf("GA 判决回读"),
       "承重回读格不在清单里 —— §13.6 的锚不能丢",
     ).toBeGreaterThan(-1);
     expect(read("scripts/ci/ci-env-probe.mjs").length, "脚本留盘").toBeGreaterThan(0);
@@ -535,7 +535,7 @@ describe("环境前提：浏览器那一格量的是「配置里那个根」（I
      * 对账对象随之换成它。**换格不换判**：判的还是「两份解析同口径」；带 `env:` 块与
      * `script: |` 多行体两种形状由上面的夹具对账与 `stageEnvValue` 组钉着，不在这里重复。 */
     const live = readPipelineConfig(ROOT) ?? "";
-    for (const name of ["GA 回调结论回读"]) {
+    for (const name of ["GA 判决回读"]) {
       const active = stageBlockIn(live, name);
       expect(active, `${name} 解析不出内容`).toBeTruthy();
       expect(active, `活的形态下两份解析漂了（${name}）`).toBe(stageBlockGate(live, name));
