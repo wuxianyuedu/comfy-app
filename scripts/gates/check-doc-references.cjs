@@ -52,9 +52,13 @@ const {
 const { checkClauseExecutors } = require("./doc-clause-executors.cjs");
 /* 「产物路径布局」与「相对链接存在性」两条（各一章 §3.9 / §3.10）：
  * 与上面那一半判的不是一件事，合住一份文件会越过 §12.6 R5 的 900 行硬闸。 */
+/* 三条同族判据（都是「文档侧的字面量 ⇄ 文件系统」）：产物路径布局、相对链接存在性、
+ * 以及 `scripts/README.md` 目录导航对磁盘现状的覆盖 —— 第三条也是「有人照着文档做事，
+ * 而文档早就不对了」那一族漂移。合住一份文件，判据拆件只在这两处 require。 */
 const {
   checkArtifactLayoutFacts,
   checkRelativeDocLinks,
+  checkScriptsReadmeCoverage,
 } = require("./check-doc-layout-and-links.cjs");
 const {
   AGENTS_MD_PATH,
@@ -381,6 +385,7 @@ function main() {
   checkClauseExecutors(problems);
   checkArtifactLayoutFacts(problems);
   checkRelativeDocLinks(problems);
+  checkScriptsReadmeCoverage(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {
