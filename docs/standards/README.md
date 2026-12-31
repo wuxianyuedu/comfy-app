@@ -15,7 +15,7 @@
 - **CHANGELOG 记什么 / 不记什么**（发版前对照）→ [13.10](changelog-and-issue-workflow.md#1310-changelog-记录规范)
 - **门禁脚本的结论行怎么写**（绿 / 跳过 / 红三态、一条判决一行）→ [CI 门禁与失败排查](ci-gates-and-troubleshooting.md)
 - **注释写什么**（只写当前 Why，历史归 git）→ [12.4](12-代码组织与文件结构.md#124-注释规范只写当前代码的-why)
-- **源码里别塞控制字节**（一个 NUL 就让整个文件变二进制、评审与检索全失效）→ [12.11](12-代码组织与文件结构.md#1211-源码里禁止内嵌控制字符nul-让整个文件变二进制机器强制)
+- **源码里别塞控制字节**（一个 NUL 就让整个文件变二进制、评审与检索全失效）→ [12.11](code-org-import-graph-and-hygiene.md#1211-源码里禁止内嵌控制字符nul-让整个文件变二进制机器强制)
 - **改 `src/lib/**` 之前**（它曾是四类门禁的盲区：分层、文件/函数长度、覆盖率、安全）→ [18](18-lib层规范.md)
 - **写新代码、加豁免、写 `catch` 之前**（新代码按目标值、存量只减不增、豁免一条是一条；数字 ⇄ 执行者 ⇄ 状态）→ [19](19-代码质量最严规范.md) §19.3
 - **新成员 10 分钟速读路径** → [15.5](15-附录.md#155-新成员-10-分钟速读路径)
@@ -48,7 +48,14 @@
 
 `13` / `16` / `11` / `launch-and-build` 四篇超大规范已按主题拆分；母章保留现行入口与导航，历史事故经过与逐次实测读数从规范正文剥离，需要追溯时查 git 历史。
 
-规范文档设**软预算**：单篇建议不超过 800–1000 行，超限时优先按主题继续拆分（评审提示，非硬门禁）。
+`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.31）。
+
+**软预算**：规范正文（`docs/standards/**`）单篇建议不超过 800–1000 行，超限时优先按主题继续拆分（评审提示，非硬门禁）。
+适用面只有规范正文 —— 产品规格（`docs/product/**`）与长期台账（`docs/guides/**`）按内容边界长，不在此列。
+
+**读数**：`pnpm doc:lines`（= `node scripts/docs/doc-lines.mjs`，只读、恒退 0）逐篇列出规范正文的行数与三态
+（`ok` / 提醒线 800 / 超预算 1000，超线的排前面）；`--json` 机器读、`--top N` 只看最长几篇、`--all` 连产品规格与指南一起读、
+`pnpm doc:lines 07 12` 看点的几篇（认前缀，与 `pnpm doc:toc` 同口径）。它是读数不是闸 —— 超预算照旧退 0，只有读不到输入面才退 2。
 
 - **13 章（提交与 Code Review）**
   - [CI 门禁与失败排查](ci-gates-and-troubleshooting.md)
@@ -61,10 +68,24 @@
 - **11 章（测试与可观测性）**
   - [E2E 与视觉回归](testing-e2e-visual.md)（§11.8–§11.9）
   - [Tauri 壳测试与本地门禁](testing-shell-and-local-gates.md)（§11.10–§11.12）
-  - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16、§11.29–§11.31）
+  - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16）
+  - [统一测试脚手架与测试预算](testing-harness-and-budgets.md)（§11.29–§11.31）
   - [测试环境与并发](testing-env-and-concurrency.md)（§11.17–§11.19）
   - [静态契约测试](testing-static-contracts.md)（§11.20–§11.24）
   - [棘轮与清单台账](testing-ratchets-inventory.md)（§11.25–§11.28）
+- **03 章（样式与 Tailwind）**
+  - [主题 token 与暗色模式](style-theme-and-dark-mode.md)（§3.6）
+  - [布局、渐变、模糊与源扫描面](style-layout-blur-and-surface.md)（§3.7–§3.13）
+  - [间距节奏、视觉主次与动效](style-rhythm-and-motion.md)（§3.14–§3.17）
+- **07 章（日志系统）**
+  - [应用运行日志与面板时间线](logs-runtime-and-panel-timeline.md)（§7.11–§7.17）
+  - [服务输出接入与面板排布](logs-service-output-and-panel-layout.md)（§7.18–§7.23）
+  - [面板复审：计数、分类与虚拟滚动](logs-panel-reviews.md)（§7.24–§7.28）
+  - [启动日志与隐私边界](logs-startup-and-privacy.md)（§7.29–§7.33）
+- **12 章（代码组织与文件结构）**
+  - [导入图与文件组织卫生](code-org-import-graph-and-hygiene.md)（§12.7–§12.11）
+  - [重复块、函数长度与出口纪律](code-org-duplication-and-dead-code.md)（§12.12–§12.17）
+  - [复用优先与手工流程收口](code-org-reuse-and-entrypoints.md)（§12.18–§12.20）
 - **launch-and-build（启动与构建流程）**
   - [启动预检与进程树管理](launch-preflight-and-process.md)（§2–§3）
   - [日志布局与排障手册](launch-logs-and-troubleshooting.md)（§4–§5）
