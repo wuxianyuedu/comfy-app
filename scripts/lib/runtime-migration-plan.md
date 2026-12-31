@@ -4,7 +4,7 @@
 > 判据 `check-scripts-runtime-ratchet.cjs` 的用例核它与现算读数一致 —— **别手改**。
 > 每迁完一批就重跑 `--update` 与 `--write-plan`（两份读数必须是同一份事实）。
 
-待迁移面：`scripts/` 下 662 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 663 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 三条形态的读数
 

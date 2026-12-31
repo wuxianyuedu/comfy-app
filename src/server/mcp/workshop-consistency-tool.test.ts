@@ -37,7 +37,6 @@ vi.mock("~/server/workshop/orchestrator", async () =>
 vi.mock("~/lib/media/size-preset-fs.server", async () =>
   (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
 );
-
 describe("workshop_check_consistency", () => {
   it("作为只读工具注册并经唯一读数生产者返回报告", async () => {
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
