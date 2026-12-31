@@ -32,6 +32,7 @@ describe("pathTokenOf", () => {
     expect(pathTokenOf("/api/health")).toBeNull();
     expect(pathTokenOf("~/")).toBeNull();
     expect(pathTokenOf("docs/x.md#slug")).toBeNull();
+    expect(pathTokenOf("public/api/generated/...")).toBeNull();
   });
 
   it("candidatesOf 的 path 档只留路径 token", () => {
@@ -84,6 +85,47 @@ describe("classifyPath", () => {
       expect(classifyPath("scripts/gates/nope.cjs", index)).toBe("stale");
     } finally {
       cleanup();
+    }
+  });
+
+  it("无扩展名源码路径可解析到真实文件时归 ok", () => {
+    const { root, cleanup } = fixture();
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("scripts/gates/check-format", index)).toBe("ok");
+      expect(classifyPath("src/components/ui/button", index)).toBe("ok");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("RPC 方法名、历史叙述、生成物语境降档为待人工判断", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "tools"), { recursive: true });
+    fs.mkdirSync(path.join(root, "resources/templates"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts/gates"), { recursive: true });
+    fs.writeFileSync(path.join(root, "tools/.keep"), "");
+    fs.writeFileSync(path.join(root, "resources/templates/.keep"), "");
+    fs.writeFileSync(path.join(root, "scripts/gates/check-format.cjs"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("tools/list", index)).toBe("pending");
+      expect(classifyPath("resources/templates/list", index)).toBe("pending");
+      expect(
+        classifyPath(
+          "scripts/executor-host.runtime.mjs",
+          index,
+          "构建产物根目录里的生成件（esbuild 输出）",
+        ),
+      ).toBe("pending");
+      expect(classifyPath("src/sentry.edge.config.ts", index, "已随「无 Edge 消费者」删除")).toBe(
+        "pending",
+      );
+      expect(classifyPath("scripts/gates/nope.cjs", index, "这是普通引用")).toBe("stale");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
