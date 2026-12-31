@@ -30,10 +30,9 @@ const mocks = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock("node:child_process", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  execFile: mocks.execFile,
-}));
+vi.mock("node:child_process", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory77(importOriginal, mocks),
+);
 
 /** 假 netstat：两条目标 LISTENING、一条邻位 LISTENING、一条非 LISTENING 状态。 */
 const NETSTAT_TEXT = [

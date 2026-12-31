@@ -31,15 +31,15 @@ const { spawnMock, openSyncMock, closeSyncMock, warnMock, spawned } = vi.hoisted
   /* SAFETY: 类型断言已复核 */
   spawned: [] as Array<EmitterChild>,
 }));
-
 type EmitterChild = EventEmitter & {
   pid: number;
   stderr: EventEmitter | null;
   stdout: EventEmitter | null;
   unref: () => void;
 };
-
-vi.mock("child_process", () => ({ spawn: spawnMock }));
+vi.mock("child_process", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory51(spawnMock),
+);
 vi.mock("fs", () => ({ openSync: openSyncMock, closeSync: closeSyncMock }));
 vi.mock("~/lib/core/logger", () => ({
   logger: { warn: warnMock, info: () => undefined },

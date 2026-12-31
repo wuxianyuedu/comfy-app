@@ -26,9 +26,9 @@ vi.mock("~/lib/log/app-runtime-log", () => ({
 }));
 
 let authed = true;
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => (authed ? { id: "u1", email: "t@example.com", name: null } : null),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory23(() => authed),
+);
 
 const { POST } = await import("./route");
 const { resetRateLimitBuckets } = await import("~/server/api/middleware/rate-limit");

@@ -8,7 +8,9 @@ const io = vi.hoisted(() => ({
   copyText: vi.fn(() => Promise.resolve(true)),
   downloadUrl: vi.fn(),
 }));
-vi.mock("~/lib/browser-io", () => io);
+vi.mock("~/lib/browser-io", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory75(io),
+);
 
 let controller: Record<string, unknown>;
 vi.mock("./hooks/use-reference-library", () => ({

@@ -51,10 +51,12 @@ const { spawnMock, userMock, settingsMock, fsState } = vi.hoisted(() => {
     fsState: { files, reads },
   };
 });
-vi.mock("node:child_process", () => ({ spawn: spawnMock }));
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("node:child_process", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory51(spawnMock),
+);
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 vi.mock("~/lib/app-settings/app-settings.server", () => ({
   getSettingsSync: settingsMock,
   deriveComfyuiSubdir: (root: string, sub: string) => (root ? `${root}/${sub}` : ""),
@@ -155,7 +157,6 @@ vi.mock("node:fs", async (importOriginal) => {
   };
   return { ...real, ...stub, default: stub };
 });
-
 import { GET, POST } from "./route";
 
 /** GET 的入参：路由要读 `req.signal`（子进程看门狗 #4004），测试里逐次造一个真请求。 */
@@ -175,7 +176,6 @@ function recordOf(v: unknown, label: string): Record<string, unknown> {
 function isUnknownArray(v: unknown): v is Array<unknown> {
   return Array.isArray(v);
 }
-
 function arrayOf(v: unknown, label: string): Array<unknown> {
   if (!isUnknownArray(v)) {
     throw new Error(`${label} 不是数组：${String(v)}`);

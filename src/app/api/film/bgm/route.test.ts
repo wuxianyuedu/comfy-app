@@ -34,9 +34,9 @@ vi.mock("fs", async (importOriginal) => {
     },
   };
 });
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 
 import { GET, POST } from "./route";
 import { filmBgmRoot, generatedRoot } from "~/lib/media/output-paths";

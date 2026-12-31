@@ -5,10 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
 vi.mock("~/lib/app-settings/app-settings.server", () => ({
   getSettingsSync: () => ({ blenderPath: "/fake/blender" }),
 }));

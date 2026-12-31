@@ -12,11 +12,12 @@ import { describe, expect, it, vi } from "vitest";
 import { refsInLine } from "../../../scripts/gates/check-issue-refs.mjs";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
-vi.mock("~/server/workshop/orchestrator", () => ({}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 /** 必需的媒体执行器占位出口：本用例只取 tools/list，不调用任何工具。 */
 function mediaStub(): WorkshopMediaExecutor {

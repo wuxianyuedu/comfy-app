@@ -18,7 +18,9 @@ vi.mock("~/lib/browser-storage", () => ({
     storage.set(key, value);
   },
 }));
-vi.mock("../../panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("../../panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 const trpcStub = {
   asset: {

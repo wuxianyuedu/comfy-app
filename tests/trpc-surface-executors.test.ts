@@ -13,20 +13,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
-import type * as LoggerModule from "~/lib/core/logger";
 import { stripComments } from "./helpers/strip-comments";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 
 import { appRouter } from "~/server/api/root";
 

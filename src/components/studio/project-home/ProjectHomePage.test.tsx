@@ -70,7 +70,9 @@ vi.mock("./ProjectPackageSection", () => ({
     return null;
   },
 }));
-vi.mock("./ProjectActivityPanel", () => ({ ProjectActivityPanel: () => null }));
+vi.mock("./ProjectActivityPanel", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory36(),
+);
 vi.mock("~/components/agent-run/RunControlBar", () => ({ RunControlBar: () => null }));
 
 function makeRunController(): AgentRunController {

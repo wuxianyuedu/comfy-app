@@ -29,16 +29,15 @@ vi.mock("~/lib/llm/server", () => ({
 vi.mock("~/lib/comfyui/firstframe", () => ({
   synthesizeFirstFrame: vi.fn(() => Promise.resolve({ imageUrl: "/x.png", taskId: "t" })),
 }));
-vi.mock("~/server/film/preview", () => ({
-  generateShotPreview: vi.fn(() => Promise.resolve(null)),
-}));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/film/preview", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory11(),
+);
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";

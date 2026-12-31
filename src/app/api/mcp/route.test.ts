@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 const logger = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("~/server/lib/logger", () => ({ logger }));
+vi.mock("~/server/lib/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 /* 每请求一份新的 server（与路由一致）：stateless transport 不许跨请求复用。
  * `throwOnBuild` 让「装配失败」这条失败路径可复现，判日志 + 不回显内部原因。 */

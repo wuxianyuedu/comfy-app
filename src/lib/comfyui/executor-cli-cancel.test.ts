@@ -11,7 +11,9 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ChildProcess } from "node:child_process";
 
-vi.mock("~/lib/db", () => ({ db: {} }));
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory28(),
+);
 
 vi.mock("../core/repository", () => ({
   taskRepository: {
@@ -23,12 +25,12 @@ vi.mock("./client", () => ({
   interrupt: vi.fn(() => undefined),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock("./lifecycle", () => ({
-  isComfyStarting: vi.fn().mockReturnValue(false),
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory47(),
+);
+vi.mock("./lifecycle", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory42(),
+);
 /* 取消路径的整树回收在测试里**真杀**：按 pid 找到 cliProcs 里的句柄 kill 掉，
  * 让 close 事件带着真实的非零退出码到达。句柄表由用例在子进程起来后填充。 */
 const killTargets = new Map<number, ChildProcess>();

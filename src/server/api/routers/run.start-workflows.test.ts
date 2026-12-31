@@ -1,16 +1,15 @@
 // run.start 启动前工作流校验与项目默认回落：缺类 / 失效 id 在写 run 之前拒绝。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/server/agent/run-engine", () => ({
-  advanceRunLoop: vi.fn(() => undefined),
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/server/agent/run-engine", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory26(),
+);
 vi.mock("~/server/agent/review", () => ({
   autoselectShotImage: vi.fn(),
   regenerateShot: vi.fn(),
