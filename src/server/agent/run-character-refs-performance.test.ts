@@ -33,7 +33,7 @@ import { isRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { execCharacterRefs } from "~/server/agent/run-character-refs";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

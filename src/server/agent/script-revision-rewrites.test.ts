@@ -25,7 +25,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { scriptRevisionRepository } from "~/lib/core/repository-script-revision";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { reviewScript, reviseScript } from "~/server/agent/review";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

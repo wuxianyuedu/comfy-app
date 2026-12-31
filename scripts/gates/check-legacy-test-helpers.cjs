@@ -22,7 +22,8 @@
  * `tests/helpers/test-trpc`。专项夹具（`gate-repo` / `wire-mock-boundary` 等）不在里面
  * —— 它们与 harness 职责不重叠，继续留在原处（§11.29 的三条边界）。
  *
- * 豁免面：`tests/harness/**`（它就是包这四份的实现）与这四份与它们的同目录实现。
+ * 豁免面：`tests/harness/**`（它就是包这四份的实现）与这四份与它们的同目录实现文件；
+ * `tests/helpers/**` 下的测试文件不豁免，同样要按引用只减不增判。
  *
  * ## 三种跑法（退码 0 绿 / 1 红 / 2 没跑起来）
  *
@@ -34,6 +35,7 @@
  * 只认静态字符串字面量的 import / 动态 import / require；注释与字符串内容先被掩码，
  * 夹具字符串里写的路径不会被误判。判据不动 `src/**` 的运行时源码，只数测试面的入口引用。
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const { resolveBaseRef } = require("../lib/changed-scope.mjs");
 const { runGit } = require("../lib/git.mjs");
@@ -50,8 +52,10 @@ const LEGACY_MODULES = [
   "tests/helpers/test-trpc",
 ];
 
-/** 豁免面：harness 自己（它就是包这四份的实现）与旧基建所在目录的实现文件。 */
-const EXEMPT_PREFIXES = ["tests/harness/", "tests/helpers/"];
+/** 豁免面：harness 自己（它就是包这四份的实现）与旧基建目录下的实现文件；测试文件不豁免。 */
+const EXEMPT_PREFIXES = ["tests/harness/"];
+const LEGACY_IMPL_PREFIX = "tests/helpers/";
+const TEST_FILE_RE = /\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/;
 
 /** 引用计数只算测试面（含 src 下的伙伴测试文件）。 */
 const SOURCE_EXT_RE = /\.(?:[cm]?[jt]sx?)$/;
@@ -181,27 +185,40 @@ function normalizeSpec(spec) {
 }
 
 /**
+ * 说明符 → 仓库相对模块路径（相对导入）；非相对导入返回 null。
+ * @param {string} spec
+ * @param {string} fileRel
+ * @returns {string | null}
+ */
+function resolveLocalModule(spec, fileRel) {
+  const normalized = normalizeSpec(spec);
+  if (!normalized.startsWith(".")) {
+    return null;
+  }
+  return path.posix.normalize(path.posix.join(path.posix.dirname(fileRel), normalized));
+}
+
+/**
  * 说明符 → 命中的旧入口（仓库相对尾段）；不是旧入口返回 null。
  * @param {string} spec
  * @param {string} fileRel
  * @returns {string | null}
  */
 function legacyModuleOf(spec, fileRel) {
-  const normalized = normalizeSpec(spec);
-  if (!normalized.startsWith(".")) {
+  const resolved = resolveLocalModule(spec, fileRel);
+  if (resolved === null) {
     return null;
   }
-  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(fileRel), normalized));
   return LEGACY_MODULES.find((m) => resolved === m || resolved.endsWith(`/${m}`)) ?? null;
 }
 
 /**
- * 列一份源码里引用旧入口的站点（行号 + 命中的模块）。
+ * 列一份源码里的相对导入站点（行号 + 解析后的仓库相对模块路径）。
  * @param {string} source
  * @param {string} fileRel
- * @returns {Array<{line: number, module: string}>}
+ * @returns {Array<{line: number, resolved: string}>}
  */
-function legacyRefsInSource(source, fileRel) {
+function localRefsInSource(source, fileRel) {
   const masked = maskNonCode(source);
   /* `\bfrom\b` 后面**不能**跟 `\s+`：掩码把字符串挖成空格后，`\s+` 会把那一整段一起
    * 吃掉，读字面量时定位就落到被掩码的空格之后（读回 null）。由 `readStringLiteral()`
@@ -214,16 +231,45 @@ function legacyRefsInSource(source, fileRel) {
     while (match !== null) {
       const spec = readStringLiteral(source, match.index + match[0].length);
       if (spec !== null) {
-        const legacy = legacyModuleOf(spec, fileRel);
-        if (legacy !== null) {
+        const resolved = resolveLocalModule(spec, fileRel);
+        if (resolved !== null) {
           const line = source.slice(0, match.index).split(/\r?\n/).length;
-          sites.push({ line, module: legacy });
+          sites.push({ line, resolved });
         }
       }
       match = re.exec(masked);
     }
   }
   return sites;
+}
+
+/**
+ * 列一份源码里引用旧入口的站点（行号 + 命中的模块）。
+ * @param {string} source
+ * @param {string} fileRel
+ * @returns {Array<{line: number, module: string}>}
+ */
+function legacyRefsInSource(source, fileRel) {
+  return localRefsInSource(source, fileRel).flatMap((site) => {
+    const legacy = LEGACY_MODULES.find(
+      (m) => site.resolved === m || site.resolved.endsWith(`/${m}`),
+    );
+    return legacy === undefined ? [] : [{ line: site.line, module: legacy }];
+  });
+}
+
+/**
+ * 列一份源码里引用 `tests/harness` 的站点（含其子路径）。
+ * @param {string} source
+ * @param {string} fileRel
+ * @returns {Array<{line: number, module: string}>}
+ */
+function harnessRefsInSource(source, fileRel) {
+  return localRefsInSource(source, fileRel)
+    .filter(
+      (site) => site.resolved === "tests/harness" || site.resolved.startsWith("tests/harness/"),
+    )
+    .map((site) => ({ line: site.line, module: "tests/harness" }));
 }
 
 /**
@@ -249,7 +295,10 @@ function git(args, input) {
 
 /** @param {string} rel @returns {boolean} */
 function isExempt(rel) {
-  return EXEMPT_PREFIXES.some((prefix) => rel.startsWith(prefix));
+  if (EXEMPT_PREFIXES.some((prefix) => rel.startsWith(prefix))) {
+    return true;
+  }
+  return rel.startsWith(LEGACY_IMPL_PREFIX) && !TEST_FILE_RE.test(rel);
 }
 
 /** @param {string} rel @returns {boolean} */
@@ -422,14 +471,21 @@ function runReport(log) {
   const totals = new Map();
   let files = 0;
   let sites = 0;
+  let harnessFiles = 0;
+  let harnessSites = 0;
   for (const rel of listed.stdout.split(/\r?\n/)) {
     if (rel === "" || !isCandidate(rel)) {
       continue;
     }
-    const res = git(["show", `:${rel}`]);
-    const source = res.ok ? res.stdout : null;
-    if (source === null) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) {
       continue;
+    }
+    const source = fs.readFileSync(abs, "utf8");
+    const harness = harnessRefsInSource(source, rel);
+    if (harness.length > 0) {
+      harnessFiles += 1;
+      harnessSites += harness.length;
     }
     const found = legacyRefsInSource(source, rel);
     if (found.length === 0) {
@@ -441,7 +497,10 @@ function runReport(log) {
       totals.set(site.module, (totals.get(site.module) ?? 0) + 1);
     }
   }
-  log(`${TAG} 存量读数：旧测试基建引用 ${sites} 处 / ${files} 份文件（只读趋势，不判红）`);
+  log(
+    `${TAG} 存量读数：旧测试基建引用 ${sites} 处 / ${files} 份文件；` +
+      `harness 采用量 ${harnessSites} 处 / ${harnessFiles} 份文件（只读趋势，不判红）`,
+  );
   for (const [legacy, count] of [...totals].sort((a, b) => b[1] - a[1])) {
     log(`  ${String(count).padStart(4)}  ${legacy}`);
   }
@@ -480,6 +539,7 @@ if (require.main === module) {
   process.exitCode = main(scriptArgs());
 }
 module.exports = {
+  harnessRefsInSource,
   LEGACY_MODULES,
   legacyModuleOf,
   legacyRefsInSource,

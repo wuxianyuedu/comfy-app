@@ -27,7 +27,7 @@ import {
   seedProduction,
   seedTask,
   seedUser,
-} from "../../../tests/helpers/test-db";
+} from "../../../tests/harness";
 import { deleteProject } from "./repository";
 
 const tdb = getTestDb();

@@ -25,7 +25,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { seedProductionWithWorkflows } from "../../../../tests/helpers/run-workflows";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 

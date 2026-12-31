@@ -10,7 +10,7 @@ import type { TRPCUser } from "~/server/api/trpc";
 
 import { isRecord } from "~/lib/is-record";
 
-import { getTestDb } from "./test-db";
+import { getTestDb } from "../harness/test-db";
 
 /** 与 `createTRPCContext` 返回形状一致的 db 类型（Drizzle sqlite-proxy 实例）。
  *  `$client` 是 `~/server/db` 为测试保留的句柄出口（原 libsql 驱动同名属性），

@@ -27,7 +27,7 @@ import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
-import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

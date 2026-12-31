@@ -2,7 +2,7 @@
  *  单独成文件：`repository-task-impl.test.ts` 已超文件长度基线与收缩上限，不得再增长。 */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createTestDb, seedUser, type TestDb } from "../../../tests/helpers/test-db";
+import { createTestDb, seedUser, type TestDb } from "../../../tests/harness/test-db";
 import { task } from "~/server/db/schema";
 import { isRecord } from "~/lib/is-record";
 import { createTaskRepoImpl, type TaskRepoImpl } from "./repository-task-impl";

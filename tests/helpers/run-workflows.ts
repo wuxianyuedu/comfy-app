@@ -1,6 +1,6 @@
 // run.start 用例共用夹具：种两条可用工作流 + 一条带项目默认工作流的生产数据行。
 import { productionRepository } from "~/lib/core/repository-production";
-import { seedWorkflowTemplate, type TestDb } from "./test-db";
+import { seedWorkflowTemplate, type TestDb } from "../harness";
 
 export const TEST_IMAGE_WORKFLOW_ID = "wf-test-image";
 export const TEST_IMAGE_WORKFLOW_ID_ALT = "wf-test-image-2";

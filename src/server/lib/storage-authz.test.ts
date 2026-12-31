@@ -16,7 +16,7 @@ import {
   enforceArtifactAccess,
   StorageAccessDeniedError,
 } from "~/server/lib/storage-authz";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const URL_A = `/api/generated/objects/sha256/aa/${"a".repeat(64)}`;

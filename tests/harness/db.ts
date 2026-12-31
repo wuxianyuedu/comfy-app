@@ -1,9 +1,9 @@
 /**
  * tests/harness/db.ts — 统一测试数据库脚手架入口。
  *
- * 包一层 `tests/helpers/test-db.ts` 的内存 SQLite + Drizzle 实例，提供显式的
- * `reset()` / `dispose()` 与绑定到当前实例的 `seed` 工厂，避免各用例重复拼
- * `createTestDb()` + 清理样板。迁移期旧的 `tests/helpers/test-db.ts` 仍可直接用。
+ * 在 `./test-db` 的内存 SQLite + Drizzle 实例上提供显式的 `reset()` / `dispose()`
+ * 与绑定到当前实例的 `seed` 工厂，避免各用例重复拼 `createTestDb()` + 清理样板。
+ * 旧的 `tests/helpers/test-db.ts` 只是这里的 @deprecated 转发层。
  */
 import {
   armStatementFailure,
@@ -18,7 +18,7 @@ import {
   seedUser,
   seedWorkflowTemplate,
   type TestDb,
-} from "../helpers/test-db";
+} from "./test-db";
 
 export type HarnessTestDb = TestDb;
 

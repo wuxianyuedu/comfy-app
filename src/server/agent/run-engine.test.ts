@@ -111,7 +111,7 @@ import {
 } from "~/lib/production/run-types";
 import { advanceRunLoop, gateStageFor, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { approvePendingChangesForProject, listChangeRequests } from "~/server/lib/change-request";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

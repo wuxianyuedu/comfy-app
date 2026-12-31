@@ -28,7 +28,7 @@ vi.mock("~/server/better-auth", async () =>
 
 import { productionRepository } from "~/lib/core/repository-production";
 import { reviewScript, reviseScript } from "~/server/agent/review";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-qa";

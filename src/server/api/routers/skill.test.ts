@@ -20,7 +20,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { skillRepository } from "~/lib/core/repository";
 import { BUILTIN_SKILLS } from "~/lib/skills/skills-seed";
 import { skillRouter } from "~/server/api/routers/skill";
-import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx, trpcErrorCode } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(skillRouter);

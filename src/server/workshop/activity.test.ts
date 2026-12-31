@@ -6,7 +6,7 @@ vi.mock("./db", async () =>
 );
 
 import { eq } from "drizzle-orm";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 import { auditLog } from "../db/schema-llm";
 import { workshopSession } from "../db/schema";
 import { getWorkshopActivity, summarizeAuditChanges } from "./activity";
