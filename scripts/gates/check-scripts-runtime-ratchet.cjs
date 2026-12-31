@@ -31,7 +31,7 @@
  *
  * 用法：
  *   node scripts/gates/check-scripts-runtime-ratchet.cjs                 # 判定档
- *   node scripts/gates/check-scripts-runtime-ratchet.cjs --report        # 只出读数与按域待迁移清单
+ *   node scripts/gates/check-scripts-runtime-ratchet.cjs --report        # 只出读数（进度 / 分批剩余 / 按域）
  *   node scripts/gates/check-scripts-runtime-ratchet.cjs --update        # 收紧基线（拒涨）
  *   node scripts/gates/check-scripts-runtime-ratchet.cjs --write-plan    # 刷新按域待迁移清单
  *   node scripts/gates/check-scripts-runtime-ratchet.cjs --init          # 首次落地：基线不存在时才写
@@ -43,6 +43,7 @@ const path = require("node:path");
 const { scriptArgs } = require("../lib/cli.mjs");
 const { gateResult, formatGateJson } = require("../lib/gate.mjs");
 const metrics = require("../lib/runtime-metrics.mjs");
+const batches = require("../lib/runtime-migration-batches.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const BASELINE_REL = "scripts/gates/.scripts-runtime-ratchet-baseline.json";
@@ -151,16 +152,42 @@ function driftProblems(measured, baseline) {
 
 /**
  * 现在该写回的那份基线（逐形态名单按文件名排序，保证 diff 稳定）。
+ *
+ * `previous` 记**收紧之前**的三条形态份数：它让 `--report` 能回答「较上批降了多少」，
+ * 而那个数不能由 `counts` 自己算（收紧之后 `counts` 就是现值，与现值比永远是 0）。
+ * 只增不收的读数字段，**不参与** `growthProblems` / `driftProblems` 的判决。
+ *
  * @param {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} measured
- * @returns {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}}
+ * @param {Record<string, number>} [previousCounts] 收紧前的份数；缺省沿用现有基线的 `previous`
+ * @returns {{files: number, counts: Record<string, number>, hits: Record<string, string[]>, previous: Record<string, number>}}
  */
-function buildBaseline(measured) {
+function buildBaseline(measured, previousCounts = {}) {
   /** @type {Record<string, string[]>} */
   const hits = {};
   for (const p of metrics.PATTERNS) {
     hits[p.id] = [...(measured.hits[p.id] ?? [])].sort();
   }
-  return { files: measured.files, counts: measured.counts, hits };
+  /** @type {Record<string, number>} */
+  const previous = {};
+  for (const p of metrics.PATTERNS) {
+    previous[p.id] = Number(previousCounts[p.id] ?? measured.counts[p.id] ?? 0);
+  }
+  return { files: measured.files, counts: measured.counts, hits, previous };
+}
+
+/**
+ * 「上一批」的份数：取基线记的 `previous`，缺（老台账 / 刚 --init）就退回 `counts`。
+ * 退回是**有意的**：没有上一批时「较上批」只能是 0，而不是拿现值跟现值比出一个假的下降。
+ *
+ * @param {{counts: Record<string, number>, previous?: Record<string, number>}} baseline
+ * @returns {Record<string, number>}
+ */
+function previousCountsOf(baseline) {
+  const previous = baseline.previous;
+  if (previous === undefined) {
+    return baseline.counts;
+  }
+  return previous;
 }
 
 /**
@@ -180,14 +207,20 @@ function readBaseline(root) {
   ) {
     throw new Error(`${BASELINE_REL} 形状不对（要有 counts 与 hits）`);
   }
-  return /** @type {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} */ (
+  return /** @type {{files: number, counts: Record<string, number>, hits: Record<string, string[]>, previous?: Record<string, number>}} */ (
     raw
   );
 }
 
 /**
- * 按域分组的待迁移清单（markdown）。**由现算读数生成**，不是手写的表：
- * 手写的表下一次有人迁移完就对不上，而「对不上」不会有任何东西报出来。
+ * 迁移清单（markdown）：**进度 + 分批计划 + 按域逐文件**。
+ * **由现算读数生成**，不是手写的表：手写的表下一次有人迁移完就对不上，
+ * 而「对不上」不会有任何东西报出来。
+ *
+ * 为什么正文里要有分批与验收：只有按域的逐文件名单时，读得出「谁还没迁」，
+ * 读不出「先迁谁、每批降多少、什么时候算这一批做完」—— 那样的名单会长期躺在
+ * 那里一动不动。批次与政策在 `scripts/lib/runtime-migration-batches.mjs`，份数
+ * 一律现算，这里不抄第二份。
  *
  * 不用 markdown 表格：表格会被 oxfmt 对齐成补齐空格的形态，而生成器写的是紧凑形态
  * ⇒ 「生成 ⇄ 落盘」的逐字比对当场红。列表在两种形态下逐字相同，没有这个问题。
@@ -198,18 +231,87 @@ function readBaseline(root) {
  */
 function renderPlan(measured, root = ROOT) {
   const domains = metrics.pendingByDomain(root);
+  const migrated = metrics.migratedScripts(root);
+  const baseline = readBaselineOrEmpty(root);
+  const progress = metrics.progressOf(measured, migrated, previousCountsOf(baseline));
+  const planned = batches.planBatches(domains);
   const lines = [
-    "# scripts 公共运行时迁移清单（按域分组）",
+    "# scripts 公共运行时迁移清单（进度 + 分批 + 按域逐文件）",
     "",
     "> 这份文件由 `node scripts/gates/check-scripts-runtime-ratchet.cjs --write-plan` 生成，",
     "> 判据 `check-scripts-runtime-ratchet.cjs` 的用例核它与现算读数一致 —— **别手改**。",
     "> 每迁完一批就重跑 `--update` 与 `--write-plan`（两份读数必须是同一份事实）。",
+    "> 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；",
+    "> 份数一律现算，别在政策里抄一份会过期的数。",
     "",
     `待迁移面：\`scripts/\` 下 ${measured.files} 份 \`.mjs\` / \`.cjs\`（不含 \`scripts/lib/**\`）。`,
     "",
-    "## 三条形态的读数",
+    "## 进度",
+    "",
+    `- 已 import 公共层的脚本：**${progress.migrated} / ${progress.face} 份**`,
+    `- 仍命中至少一条形态（真正还要迁的）：**${progress.pendingFiles} 份**`,
+    `- 一条形态都不占：${progress.cleanFiles} 份（= ${progress.face} − ${progress.pendingFiles}；与上一行口径不同，别互相减）`,
+    `- 三条形态命中合计：**${progress.pendingTotal} 份次**（较上一批 ${signed(progress.deltaTotal)}）`,
     "",
   ];
+  for (const f of progress.forms) {
+    lines.push(
+      `- \`${f.id}\`（${f.label}）：剩余 **${f.remaining} 份** · 上一批 ${f.previous} 份 · 较上批 ${signed(f.delta)} → \`${f.runtime}\``,
+    );
+  }
+  lines.push(
+    "",
+    "「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。",
+    "",
+    "## 分批计划（5 批）",
+    "",
+    "按域切（同一域共用一套调用约定与依赖），风险低的先做、判据本体与壳入口最后做。",
+    "每批的份数是现算的：迁完一批 → `--update` → 批次会自然缩到 0 份。",
+    "",
+  );
+  for (const b of planned.batches) {
+    const forms = Object.entries(b.forms)
+      .map(([id, n]) => `${id} ${n}`)
+      .join(" / ");
+    lines.push(
+      `### ${b.id} · ${b.title}（风险 ${b.risk} · 目标第 ${b.week} 周）`,
+      "",
+      `- 剩余：**${b.files} 份**${forms === "" ? "" : `（${forms}）`}`,
+      `- 域：${b.domains.map((d) => `\`${d.domain}\` ${d.files} 份`).join(" · ")}`,
+      `- 为什么这一批：${b.why}`,
+      "",
+    );
+  }
+  if (planned.uncovered.length > 0) {
+    lines.push(
+      `- ⚠️ 未归批的域（计划里没有它，必须补进 \`MIGRATION_BATCHES\`）：${planned.uncovered
+        .map((d) => `\`${d}\``)
+        .join("、")}`,
+      "",
+    );
+  }
+  lines.push(
+    "## 验收口径（每批的「完成定义」）",
+    "",
+    "一批**做完了**只认下面四条，少一条都不算：",
+    "",
+    "1. 该批域的剩余份数归零（`--report` 里那一批的份数为 0），三条形态的命中份数都降下来；",
+    "2. 跑 `--update` 收紧基线（拒涨方向的唯一落账动作）+ `--write-plan` 刷新本清单；",
+    "3. 该批域里被改的脚本仍过各自的用例与门禁（`pnpm exec vitest run --no-file-parallelism` 点名跑）；",
+    "4. 收尾的 `changelog.d/<单号>-*.md` 写清「迁了哪些域、三条形态各降多少份」。",
+    "",
+    "**净收益判据**（对应迁移账里 `after.totalLines` 高于 `before` 那一格）：",
+    "",
+    "- 迁移允许**脚本侧行数上升**：公共层把三态退出码、`--json` 协议、整树回收收成一份实现，",
+    "  代价是调用方要写 import 与参数对象；净收益**不看总行数**，看 `duplicateHelpers` 那六格",
+    "  （`argv` / `repoRootLiteral` / `mainGuardLiteral` / `spawnSync` / 两份 `launcherShellImport`）",
+    "  是否持续下降 —— 那六格才是「同一段逻辑被抄了几遍」的计数。",
+    "- 判据在 `tests/scripts-lib-runtime.test.ts`：`totalLines` 只与现算比对（不做收敛判据），",
+    "  `duplicateHelpers` 逐格要求比迁移前下降。",
+    "",
+    "## 三条形态的读数",
+    "",
+  );
   for (const p of metrics.PATTERNS) {
     lines.push(
       `- \`${p.id}\` — ${p.label}：**${measured.counts[p.id] ?? 0} 份** → \`${p.runtime}\``,
@@ -228,6 +330,34 @@ function renderPlan(measured, root = ROOT) {
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
+}
+
+/**
+ * 带符号的增减：`0` / `+3` / `−3`。
+ *
+ * @param {number} n
+ * @returns {string}
+ */
+function signed(n) {
+  if (n === 0) {
+    return "0";
+  }
+  return n > 0 ? `+${n}` : `−${Math.abs(n)}`;
+}
+
+/**
+ * 读基线；读不到 / 坏形状回一份空账（`counts: {}`）—— 只给**渲染与读数**用：
+ * 判决路径（`main` 的判定档）仍然严格要求基线可读，读不到退 2。
+ *
+ * @param {string} root
+ * @returns {{counts: Record<string, number>}}
+ */
+function readBaselineOrEmpty(root) {
+  try {
+    return readBaseline(root);
+  } catch {
+    return { counts: {} };
+  }
 }
 
 module.exports = {
@@ -275,7 +405,7 @@ function main(argv, deps = {}) {
       );
       return 2;
     }
-    const seeded = buildBaseline(measured);
+    const seeded = buildBaseline(measured, measured.counts);
     fs.writeFileSync(path.join(root, BASELINE_REL), `${JSON.stringify(seeded, null, 2)}\n`, "utf8");
     if (!flags.json) {
       console.log(
@@ -301,23 +431,74 @@ function main(argv, deps = {}) {
       );
       return 1;
     }
-    const next = buildBaseline(measured);
+    /* `previous` 只在**真降了**的时候换成旧的现值：没降就跑 `--update` 不该把
+     * 「较上批降了多少」这个读数抹成 0 —— 那一格记的是「上一批收尾之后的下降」。 */
+    const decreased = metrics.PATTERNS.some(
+      (p) => Number(measured.counts[p.id] ?? 0) < Number(baseline.counts[p.id] ?? 0),
+    );
+    const next = buildBaseline(measured, decreased ? baseline.counts : previousCountsOf(baseline));
     fs.writeFileSync(path.join(root, BASELINE_REL), `${JSON.stringify(next, null, 2)}\n`, "utf8");
     if (!flags.json) {
+      const drop = metrics.PATTERNS.map((p) => {
+        const before = Number(previousCountsOf(baseline)[p.id] ?? next.counts[p.id] ?? 0);
+        const now = Number(next.counts[p.id] ?? 0);
+        return `${p.id} ${before} → ${now}`;
+      }).join("、");
       console.log(`${TAG} 基线已收紧：${JSON.stringify(next.counts)}（待迁移面 ${next.files} 份）`);
+      console.log(`${TAG} 较上批收尾：${drop}`);
     }
     return 0;
   }
   if (flags.report) {
-    console.log(`${TAG} 待迁移面 ${measured.files} 份脚本：`);
-    for (const p of metrics.PATTERNS) {
+    const domains = metrics.pendingByDomain(root);
+    const progress = metrics.progressOf(
+      measured,
+      metrics.migratedScripts(root),
+      previousCountsOf(baseline),
+    );
+    if (flags.json) {
       console.log(
-        `  ${p.id.padEnd(12)} ${String(measured.counts[p.id] ?? 0).padStart(4)} 份（${p.label}）→ ${p.runtime}`,
+        formatGateJson(
+          gateResult({
+            code: 0,
+            details: {
+              files: measured.files,
+              counts: measured.counts,
+              baseline: baseline.counts,
+              progress,
+              batches: batches.planBatches(domains).batches.map((b) => ({
+                id: b.id,
+                title: b.title,
+                risk: b.risk,
+                week: b.week,
+                files: b.files,
+              })),
+            },
+          }),
+        ),
+      );
+      return 0;
+    }
+    console.log(`${TAG} 待迁移面 ${measured.files} 份脚本：`);
+    for (const f of progress.forms) {
+      console.log(
+        `  ${f.id.padEnd(12)} ${String(f.remaining).padStart(4)} 份（${f.label}）· 较上批 ${signed(f.delta)} → ${f.runtime}`,
       );
     }
-    console.log(`${TAG} 已 import 公共层的脚本 ${metrics.migratedScripts(root).length} 份`);
+    console.log(
+      `${TAG} 进度：已迁 ${progress.migrated} / ${progress.face} 份 · 仍待迁 ${progress.pendingFiles} 份` +
+        ` · 干净 ${progress.cleanFiles} 份 · 三条形态合计 ${progress.pendingTotal} 份次（较上批 ${signed(progress.deltaTotal)}）`,
+    );
+    const planned = batches.planBatches(domains);
+    console.log(`${TAG} 分批剩余（${planned.batches.length} 批）：`);
+    for (const b of planned.batches) {
+      console.log(`  ${b.id} ${b.title} · 风险 ${b.risk} · 第 ${b.week} 周 · ${b.files} 份`);
+    }
+    if (planned.uncovered.length > 0) {
+      console.log(`${TAG} ⚠️ 未归批的域：${planned.uncovered.join("、")}`);
+    }
     console.log(`${TAG} 按域（待迁移份数降序）：`);
-    for (const d of metrics.pendingByDomain(root)) {
+    for (const d of domains) {
       console.log(`  ${d.domain.padEnd(16)} ${String(d.files).padStart(4)} 份 · ${d.label}`);
     }
     return 0;
