@@ -311,9 +311,9 @@ describe("FACTS 的并行引用点（onlyDocs ∪ otherDocs）", () => {
 
 describe("07 章 splash 三份副本（启动页文件名直接写真实值）", () => {
   const doc = "docs/standards/07-日志系统.md";
-
+  const part = "docs/standards/logs-runtime-and-panel-timeline.md";
   it("启动页文件名直接写真实值（占位符收敛：普通说明不再依赖渲染）", () => {
-    const text = docText(doc);
+    const text = docText(part);
     expect(text).toContain("src-tauri/splash-assets/splash.html");
     expect(text).toContain("public/splash.html");
     expect(text).not.toContain("{{shell.splash}}");
@@ -328,9 +328,9 @@ describe("07 章 splash 三份副本（启动页文件名直接写真实值）",
   it("谁需要原文谁本地生成：doc:render 把剩余占位符还原成真实值供直接阅读", () => {
     /* #3586：镜像退出入库产物，测试不再读 `REPO_ROOT/docs/generated/`（干净检出上
      * 根本没有它），而是走读者那条路 —— 本地跑一遍渲染器，读自己刚生成的那份。 */
-    const mirror = renderLocalMirror([doc]);
+    const mirror = renderLocalMirror([part]);
     try {
-      const text = mirror.text("07-日志系统.md");
+      const text = mirror.text("logs-runtime-and-panel-timeline.md");
       expect(text).toContain("src-tauri/splash-assets/splash.html");
       expect(text).not.toContain("{{shell.splash}}");
     } finally {

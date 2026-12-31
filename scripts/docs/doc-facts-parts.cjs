@@ -29,6 +29,17 @@ const SCOPED_DOCS = [
   /* 代码质量最严规范：它点名的每个执行者（`scripts/gates/**` 的判据与读数入口）都是会失效的
    * 路径，漂了就会指着一个不存在的判据说「有人守」—— 与其余各章同族，纳入校验。 */
   "docs/standards/19-代码质量最严规范.md",
+  /* 03 / 07 / 12 三章按主题拆出的分篇（超单篇软预算）：与母章同样纳入值类/路径/命令引用校验。 */
+  "docs/standards/style-theme-and-dark-mode.md",
+  "docs/standards/style-layout-blur-and-surface.md",
+  "docs/standards/style-rhythm-and-motion.md",
+  "docs/standards/logs-runtime-and-panel-timeline.md",
+  "docs/standards/logs-service-output-and-panel-layout.md",
+  "docs/standards/logs-panel-reviews.md",
+  "docs/standards/logs-startup-and-privacy.md",
+  "docs/standards/code-org-import-graph-and-hygiene.md",
+  "docs/standards/code-org-duplication-and-dead-code.md",
+  "docs/standards/code-org-reuse-and-entrypoints.md",
   /* 超大章拆出的分篇：与母章同样纳入值类/路径/命令引用校验，避免拆出后变成静默盲区。 */
   "docs/standards/ci-gates-and-troubleshooting.md",
   "docs/standards/changelog-and-issue-workflow.md",
@@ -39,6 +50,8 @@ const SCOPED_DOCS = [
   "docs/standards/testing-e2e-visual.md",
   "docs/standards/testing-shell-and-local-gates.md",
   "docs/standards/testing-vitest-patterns.md",
+  /* 11 章超单篇软预算后二次拆出的分篇（§11.29–§11.31）。 */
+  "docs/standards/testing-harness-and-budgets.md",
   "docs/standards/testing-env-and-concurrency.md",
   "docs/standards/testing-static-contracts.md",
   "docs/standards/testing-ratchets-inventory.md",

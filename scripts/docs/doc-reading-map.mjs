@@ -124,8 +124,8 @@ export const DOC_READING_MAP = [
     scope: "复用/去重与常量收口",
     paths: [],
     when: "抽共享模块、加改默认地址与端口、写新的质量门禁、同一串手工命令敲到第二次时",
-    spec: "§12.18、§12.20、§12.12、§12.13、§12.14",
-    doc: "docs/standards/12-代码组织与文件结构.md",
+    spec: "§12.12、§12.13、§12.14、§12.18、§12.20",
+    doc: "docs/standards/code-org-duplication-and-dead-code.md",
   },
   {
     scope: "代码质量",

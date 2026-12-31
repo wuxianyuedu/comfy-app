@@ -134,23 +134,23 @@
 
 <!-- BEGIN:doc-reading-table -->
 
-| 范围                         | 路径 / 触发条件                                                                                                     | 规范章节                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 启动链路                     | `scripts/dev-launcher.mjs`、`scripts/dev-launcher.ps1`、`scripts/launcher-core/**`、`src-tauri/src/shell_launch.rs` | `docs/standards/launch-and-build.md` §1–§3（编排 §3.3 / 入口 §3.2）              |
-| Windows 双击入口             | `tools/**`、`scripts/entry-common.ps1`                                                                              | `docs/standards/launch-and-build.md` §8                                          |
-| Tauri 壳                     | `src-tauri/**`                                                                                                      | `docs/standards/launch-and-build.md` §2、§7                                      |
-| ComfyUI 生命周期             | `src/lib/comfyui/**`                                                                                                | `docs/standards/launch-and-build.md` §3、§5                                      |
-| 工坊管线                     | `src/components/workshop/**`、`src/lib/workshop/**`                                                                 | `docs/standards/launch-and-build.md` §5                                          |
-| UI/逻辑分离                  | （按动作）视图层新增 fetch / vanillaApi / tRPC hook 时                                                              | `docs/standards/17-UI与逻辑分离.md` §17                                          |
-| lib 层边界与门禁             | `src/lib/**`                                                                                                        | `docs/standards/18-lib层规范.md` §18                                             |
-| lib 子域归属                 | `src/lib/**`                                                                                                        | `docs/standards/12-代码组织与文件结构.md` §12.5.3 + §18.12                       |
-| 跨平台动作                   | `package.json`、`tools/**`、`scripts/*.ps1`、`scripts/*.mjs`                                                        | `docs/standards/launch-and-build.md` §9.5                                        |
-| 跨平台行为 / 端口与文档      | `src/lib/process/kill-process-tree.ts`、`src/lib/comfyui/launch-path.ts`、`scripts/app-port.mjs`、`src-tauri/**`    | `docs/standards/launch-and-build.md` §1.1、§3.1、§3.3、§9                        |
-| 构建与打包                   | `scripts/build-desktop.mjs`、`tools/**`                                                                             | `docs/standards/launch-and-build.md` §7、§8                                      |
-| 复用/去重与常量收口          | （按动作）抽共享模块、加改默认地址与端口、写新的质量门禁、同一串手工命令敲到第二次时                                | `docs/standards/12-代码组织与文件结构.md` §12.18、§12.20、§12.12、§12.13、§12.14 |
-| 代码质量                     | （按动作）新写源码 / 脚本 / 测试文件或函数、新增豁免（禁用指令 / @ts-nocheck / .skip / 台账条目）、写 catch 时      | `docs/standards/19-代码质量最严规范.md` §19                                      |
-| 提交 / PR / 合并这条流程本身 | `scripts/ship*.mjs`、`.cnb.yml`、`.qoder/skills/ship/SKILL.md`                                                      | `docs/standards/13-提交与-code-review.md` §13.6、§13.5.25、§13.10、§13.6.5       |
-| E2E 判据与执行链路           | `e2e/**`、`playwright.config.ts`、`src/lib/comfyui/**`、`scripts/build*`、`next.config.js`                          | `docs/standards/11-测试与可观测性.md` §11.3.1、§13.6                             |
+| 范围                         | 路径 / 触发条件                                                                                                     | 规范章节                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 启动链路                     | `scripts/dev-launcher.mjs`、`scripts/dev-launcher.ps1`、`scripts/launcher-core/**`、`src-tauri/src/shell_launch.rs` | `docs/standards/launch-and-build.md` §1–§3（编排 §3.3 / 入口 §3.2）                           |
+| Windows 双击入口             | `tools/**`、`scripts/entry-common.ps1`                                                                              | `docs/standards/launch-and-build.md` §8                                                       |
+| Tauri 壳                     | `src-tauri/**`                                                                                                      | `docs/standards/launch-and-build.md` §2、§7                                                   |
+| ComfyUI 生命周期             | `src/lib/comfyui/**`                                                                                                | `docs/standards/launch-and-build.md` §3、§5                                                   |
+| 工坊管线                     | `src/components/workshop/**`、`src/lib/workshop/**`                                                                 | `docs/standards/launch-and-build.md` §5                                                       |
+| UI/逻辑分离                  | （按动作）视图层新增 fetch / vanillaApi / tRPC hook 时                                                              | `docs/standards/17-UI与逻辑分离.md` §17                                                       |
+| lib 层边界与门禁             | `src/lib/**`                                                                                                        | `docs/standards/18-lib层规范.md` §18                                                          |
+| lib 子域归属                 | `src/lib/**`                                                                                                        | `docs/standards/12-代码组织与文件结构.md` §12.5.3 + §18.12                                    |
+| 跨平台动作                   | `package.json`、`tools/**`、`scripts/*.ps1`、`scripts/*.mjs`                                                        | `docs/standards/launch-and-build.md` §9.5                                                     |
+| 跨平台行为 / 端口与文档      | `src/lib/process/kill-process-tree.ts`、`src/lib/comfyui/launch-path.ts`、`scripts/app-port.mjs`、`src-tauri/**`    | `docs/standards/launch-and-build.md` §1.1、§3.1、§3.3、§9                                     |
+| 构建与打包                   | `scripts/build-desktop.mjs`、`tools/**`                                                                             | `docs/standards/launch-and-build.md` §7、§8                                                   |
+| 复用/去重与常量收口          | （按动作）抽共享模块、加改默认地址与端口、写新的质量门禁、同一串手工命令敲到第二次时                                | `docs/standards/code-org-duplication-and-dead-code.md` §12.12、§12.13、§12.14、§12.18、§12.20 |
+| 代码质量                     | （按动作）新写源码 / 脚本 / 测试文件或函数、新增豁免（禁用指令 / @ts-nocheck / .skip / 台账条目）、写 catch 时      | `docs/standards/19-代码质量最严规范.md` §19                                                   |
+| 提交 / PR / 合并这条流程本身 | `scripts/ship*.mjs`、`.cnb.yml`、`.qoder/skills/ship/SKILL.md`                                                      | `docs/standards/13-提交与-code-review.md` §13.6、§13.5.25、§13.10、§13.6.5                    |
+| E2E 判据与执行链路           | `e2e/**`、`playwright.config.ts`、`src/lib/comfyui/**`、`scripts/build*`、`next.config.js`                          | `docs/standards/11-测试与可观测性.md` §11.3.1、§13.6                                          |
 
 <!-- END:doc-reading-table -->
 
