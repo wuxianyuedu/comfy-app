@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-import { FILTER_TABS } from "~/lib/project-canvas/history-panel-types";
+import { subscribeAppEvent } from "~/lib/app-events";
+import { FILTER_TABS, type HistoryTaskRow } from "~/lib/project-canvas/history-panel-types";
 import type { HistoryPanelController } from "./hooks/use-history-panel";
 
 afterEach(() => {
@@ -20,7 +21,11 @@ const controllerMock = vi.hoisted(() =>
     filter: "all",
     display: "list",
     activeCount: 0,
+    canLoadMore: false,
     globalCount: null,
+    hasMore: false,
+    loadingMore: false,
+    loadMore: vi.fn(),
     setScope: vi.fn(),
     setFilter: vi.fn(),
     setDisplay: vi.fn(),
@@ -33,6 +38,42 @@ vi.mock("./hooks/use-history-panel", () => ({
 }));
 
 const { HistoryPanel } = await import("./HistoryPanel");
+
+function makeController(over: Partial<HistoryPanelController> = {}): HistoryPanelController {
+  return {
+    tasks: [],
+    loading: false,
+    error: null,
+    scope: "project",
+    filter: "all",
+    display: "list",
+    activeCount: 0,
+    canLoadMore: false,
+    globalCount: null,
+    hasMore: false,
+    loadingMore: false,
+    loadMore: vi.fn(),
+    setScope: vi.fn(),
+    setFilter: vi.fn(),
+    setDisplay: vi.fn(),
+    refresh: vi.fn(),
+    ...over,
+  };
+}
+
+const sampleTask: HistoryTaskRow = {
+  id: "t-1",
+  type: "image",
+  workflowName: "wf",
+  status: "SUCCEEDED",
+  prompt: "一只猫",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  cover: null,
+  mediaType: "image",
+  projectId: "p1",
+  progress: 100,
+  error: null,
+};
 
 /**
  * 画布历史面板两排「一排里选一个」的回归判据（ISSUE #1925 收口）。
@@ -120,5 +161,56 @@ describe("HistoryPanel 显示密度（ISSUE #1925）", () => {
     expect(list).toHaveAttribute("aria-checked", "true");
     expect(list.className).toContain("aria-checked:hover:text-ink");
     expect(list.className).toContain("aria-checked:hover:bg-ink/10");
+  });
+});
+
+describe("HistoryPanel 分页与查看全部入口（＃7815）", () => {
+  it("还有更早记录时显示已显示条数提示与加载更多按钮", () => {
+    const loadMore = vi.fn();
+    controllerMock.mockImplementationOnce(() =>
+      makeController({
+        tasks: [sampleTask],
+        hasMore: true,
+        canLoadMore: true,
+        loadMore,
+      }),
+    );
+    render(<HistoryPanel onClose={vi.fn()} projectId="p1" />);
+    expect(screen.getByText("已显示最近 1 条，还有更早记录")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("到达侧栏上限时明确标注仅显示最近 N 条，更早记录指到历史页", () => {
+    controllerMock.mockImplementationOnce(() =>
+      makeController({
+        tasks: [sampleTask],
+        hasMore: true,
+        canLoadMore: false,
+      }),
+    );
+    render(<HistoryPanel onClose={vi.fn()} projectId="p1" />);
+    expect(screen.getByText("仅显示最近 1 条，更早记录请到历史页查看")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "加载更多" })).toBeNull();
+    expect(screen.getByRole("button", { name: "到历史页查看全部" })).toBeTruthy();
+  });
+
+  it("点击到历史页查看全部：关闭面板并切到历史视图", () => {
+    const onClose = vi.fn();
+    controllerMock.mockImplementationOnce(() =>
+      makeController({
+        tasks: [sampleTask],
+        hasMore: false,
+      }),
+    );
+    const seen: Array<unknown> = [];
+    const off = subscribeAppEvent("workspace:navigate", (payload) => {
+      seen.push(payload);
+    });
+    render(<HistoryPanel onClose={onClose} projectId="p1" />);
+    fireEvent.click(screen.getByRole("button", { name: "到历史页查看全部" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(seen).toContainEqual({ view: "history" });
+    off();
   });
 });

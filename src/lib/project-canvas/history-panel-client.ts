@@ -53,16 +53,40 @@ function parseHistoryRows(raw: unknown): Array<HistoryTaskRow> {
 }
 
 export type HistoryListParams = {
+  cursor?: number;
   media?: "image" | "video" | "audio";
   projectId?: string;
   take?: number;
 };
 
-/** 拉取任务列表。响应行的 mediaType 由服务端 inferMediaType 给出，
- *  但任务表 JSON 列不可信，这里逐条收窄：缺 mediaType 的行按 image 兜底。 */
-export async function fetchHistoryTasks(params: HistoryListParams): Promise<Array<HistoryTaskRow>> {
+export type HistoryTaskPage = {
+  hasMore: boolean;
+  nextScanCursor: number;
+  tasks: Array<HistoryTaskRow>;
+  total: number;
+};
+
+/** 拉取一页任务列表。cursor 是服务端扫描前沿（不是命中数），原样透传；
+ *  hasMore / nextScanCursor 供侧栏「加载更多」推进，避免固定只取 80 条。
+ *  响应行的 mediaType 由服务端 inferMediaType 给出，但任务表 JSON 列不可信，
+ *  这里逐条收窄：缺 mediaType 的行按 image 兜底。 */
+export async function fetchHistoryTaskPage(params: HistoryListParams): Promise<HistoryTaskPage> {
   const data = await vanillaApi.task.list.query(params);
-  return parseHistoryRows(data.tasks);
+  const tasks = parseHistoryRows(data.tasks);
+  return {
+    hasMore: data.hasMore === true,
+    nextScanCursor:
+      typeof data.nextScanCursor === "number" && data.nextScanCursor > 0
+        ? data.nextScanCursor
+        : (params.cursor ?? 0) + tasks.length,
+    tasks,
+    total: typeof data.total === "number" ? data.total : tasks.length,
+  };
+}
+
+/** 兼容既有调用方：只要行数组。 */
+export async function fetchHistoryTasks(params: HistoryListParams): Promise<Array<HistoryTaskRow>> {
+  return (await fetchHistoryTaskPage(params)).tasks;
 }
 
 /** 「本项目为空」时探一次全局，用于决定要不要给「查看全部记录」引导。
