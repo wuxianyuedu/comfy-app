@@ -25,10 +25,9 @@ vi.mock("~/server/film/tail-frame", () => ({ extractMidFrameUrl: extractMidFrame
 vi.mock("~/server/agent/review", () => ({
   reviewCharacterAsset: vi.fn(),
 }));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 import { isRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";

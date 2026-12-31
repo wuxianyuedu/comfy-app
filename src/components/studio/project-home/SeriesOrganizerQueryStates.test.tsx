@@ -11,13 +11,17 @@ import { SeriesCharacterLibrary } from "./SeriesCharacterLibrary";
 import type { SeriesOrganizerController } from "./hooks/use-series-organizer";
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }));
-vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 const mockOrganizer = vi.hoisted(() => ({ controller: null as SeriesOrganizerController | null }));
 vi.mock("./hooks/use-series-organizer", () => ({
   useSeriesOrganizer: () => mockOrganizer.controller,
 }));
-vi.mock("./ProjectActivityPanel", () => ({ ProjectActivityPanel: () => null }));
+vi.mock("./ProjectActivityPanel", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory36(),
+);
 
 const state = (overrides: Partial<{ error: string | null; loading: boolean }> = {}) => ({
   error: overrides.error ?? null,

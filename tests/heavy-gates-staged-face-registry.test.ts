@@ -36,6 +36,7 @@ const EXPECTED = new Map<string, { args: Array<string>; face: string }>([
   ["scripts/gates/check-import-alias.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-issue-refs.mjs", { args: [], face: "base-changed-face" }],
   ["scripts/gates/check-test-boundary-mocks.cjs", { args: [], face: "base-changed-face" }],
+  ["scripts/gates/check-legacy-test-helpers.cjs", { args: [], face: "base-changed-face" }],
   ["scripts/devtools/storybook-check.mjs", { args: ["--all"], face: "all-stories" }],
 ]);
 

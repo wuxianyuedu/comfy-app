@@ -1,13 +1,12 @@
 // 评审文本的镜号展示：经 shotLabel 统一，历史 0 号数据不再打印「镜号 0」。
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 vi.mock("~/lib/llm/server", () => ({
   completeLLM: vi.fn(),
   completeLLMStructured: vi.fn(),

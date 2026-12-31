@@ -2,9 +2,11 @@
  * tests/harness/index.ts — 统一测试脚手架公开入口。
  *
  * 业务用例优先从这里导入：数据库（`createTestDb`）、tRPC caller
- * （`createCaller`）、临时仓库（`createTempRepo`）、前端渲染
- * （`renderFeature` / `createFeatureServer`）、边界 fake（`createFakeComfy` /
- * `createFakeClock` / `createFakeIds`）与 Vitest fixture（`test` / `expect`）。
+ * （`createCaller`）、临时仓库（`createTempRepo`）、前端渲染与 MSW 基建
+ * （`renderFeature` / `createFeatureServer` / `createTestQueryClient` /
+ * `setupTrpcServer` / `createTestTRPC` / `testTrpcEndpoint`）、边界 fake
+ * （`createFakeComfy` / `createFakeClock` / `createFakeIds`）与 Vitest fixture
+ * （`test` / `expect`）。
  */
 
 export { createCaller, type CreateCallerOptions } from "./caller";
@@ -32,7 +34,12 @@ export {
 export { expect, test, type HarnessFixtures } from "./fixtures";
 export {
   createFeatureServer,
+  createTestQueryClient,
+  createTestTRPC,
+  forwardForTest,
   renderFeature,
+  setupTrpcServer,
+  testTrpcEndpoint,
   type FeatureServer,
   type RenderFeatureOptions,
 } from "./render";

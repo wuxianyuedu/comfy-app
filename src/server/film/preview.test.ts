@@ -5,7 +5,9 @@ const synth = vi.hoisted(() =>
     Promise.resolve({ imageUrl: "/api/generated/preview.png" }),
   ),
 );
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: synth }));
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory33(synth),
+);
 
 import { generateShotPreview } from "./preview";
 

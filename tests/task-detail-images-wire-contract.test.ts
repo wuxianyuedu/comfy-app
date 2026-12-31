@@ -4,7 +4,6 @@
  * ① 镜像每列线上都有；② 线上列不全在镜像里（收窄，否则①可被「整行抄镜像」满足）；③ `fetchTaskImages` 经真 router/一次 JSON 且排序由服务端给（`isCover desc, sortIndex asc`）；④ 改名后红的是「相册空了 + 契约缺列」。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
 import {
   fetchTaskImages,
@@ -24,18 +23,13 @@ const { detailMock } = vi.hoisted(() => ({
 vi.mock("~/trpc/vanilla", () => ({
   vanillaApi: { task: { detail: { query: detailMock } } },
 }));
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => {
-  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return loggerMockBoundary(await importOriginal<typeof LoggerModule>());
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory25(importOriginal),
+);
 
 const tdb = getTestDb();
 const createCaller = createCallerFactory(taskRouter);

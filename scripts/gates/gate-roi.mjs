@@ -15,10 +15,19 @@
  *   · **门禁清单**：`readHookSteps()`（`.githooks/pre-commit` 的 `run "标签" …` 步骤行）
  *     与 `localTierLabels()`（D0 形态前置档成员）—— 与 `gates:which` / `base-check`
  *     同一份解析器，本文件不另写正则（§12.12）。
- *   · **耗时**：本机 pre-commit 账本（`precommit-timing.mjs` 的 `readRuns()`，落
- *     `.tmp/timing/`、不入库）。**没有账本就念「没有读数」**，不拿 0 冒充（0ms 与
- *     「没跑过」在排序里长得一样，会让最贵的那条排到最后）。每条步骤取最近 N 次
- *     读数的**中位数**（同 `median()` 的理由：单次受负载影响几倍，平均会被离群值拉走）。
+ *   · **耗时**：三份来源按标签并成一份（中位数 + 样本数，取最近 N 次）：
+ *       ① 本机 pre-commit 账本（`.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`）
+ *          —— D0 每笔提交都有样本，重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有；
+ *       ② 本机 premerge 逐格账（`comfy-premerge-timing.jsonl` 的 `entries[]`，只取
+ *          `本检出:` 那一侧）—— 重档在 `pnpm check:premerge` 里被判过就有样本；
+ *       ③ 平台重档那一格的 `--json` 输出（`--heavy-json <文件>`，`ms[]` 形状）——
+ *          本机没跑过的重档步，可以从平台跑批的读数里取。
+ *     **三条都没有的档念「未测量」，有来源但这条标签没出现过的念「无样本」** —— 两者
+ *     不许压成同一个 `—`：前者是「没人量过」，后者是「量过但这条没跑」（折成 0 会把
+ *     最贵的那条排到最后）。每条步骤取**中位数**（同 `median()` 的理由：单次受负载影响
+ *     几倍，平均会被离群值拉走）。
+ *   · **参数面**：同一条脚本可能在钩子里出现两次（`--staged` 增量和全量各一行），
+ *     报告带一栏 `参数面`（步骤命令里脚本之后的那些旗标），免得被读成重复登记。
  *   · **判据自己的行数**：读盘（步骤命令里那份 `scripts/**` 文件）。
  *   · **拖着多少行用例**：`tests/**`、`src/**` 里点名该脚本 basename 的 `.test.ts(x)`
  *     总行数 —— 「这条判据值不值」的一半成本在它的自测与契约用例上。
@@ -38,19 +47,36 @@
  *      `notGates`（读数器不是判据）。
  *
  * 用法：
- *   pnpm gates:roi                 # 全表（按「低收益候选」优先排）
- *   pnpm gates:roi --json          # 机器读
- *   pnpm gates:roi --top 15        # 只看排序后的前 N 条
- *   pnpm gates:roi --last 30       # 耗时取最近 N 次提交的账（缺省 10；账本为空则无读数）
+ *   pnpm gates:roi                     # 全表（按「低收益候选」优先排）
+ *   pnpm gates:roi --json              # 机器读
+ *   pnpm gates:roi --top 15            # 只看排序后的前 N 条
+ *   pnpm gates:roi --last 30           # 耗时取最近 N 次跑的账（缺省 10；账本为空则无读数）
+ *   pnpm gates:roi --sort ms           # 按实测耗时降序排（重档候选按真实成本排）
+ *   pnpm gates:roi --heavy-json f.json # 平台重档那一格的 `--json` 输出（补重档样本）
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { localTierLabels, readHookSteps } from "../base-check/hook-steps.mjs";
+import {
+  localTierLabels,
+  mayDecideOnCleanSnapshot,
+  readHookSteps,
+} from "../base-check/hook-steps.mjs";
 import { readRuns } from "./precommit-timing.mjs";
-import { median, stepsOf } from "./precommit-timing-parts.mjs";
+import { readTimingRuns } from "./premerge-timing.mjs";
+import {
+  mergeSamples,
+  platformSamples,
+  precommitSamples,
+  premergeSamples,
+  samplesToTimings,
+  timingNote,
+} from "./precommit-timing-parts.mjs";
+
+/* 这一条住在取样那份里（它读的是三份来源的份数，不是本入口的编排）。 */
+export { timingNote };
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const TAG = "[gates:roi]";
@@ -58,20 +84,44 @@ const TAG = "[gates:roi]";
 const WINDOW_DAYS = 90;
 const DEFAULT_LAST = 10;
 
+/** 排序口径：`review` = 维护热度低 + 自己重（默认）；`ms` = 实测耗时降序（重档候选按真实成本排）。 */
+export const SORTS = ["review", "ms"];
+
 /**
- * 解析参数：只认 `--json` / `--top N` / `--last N`。拼错的参数**退 2**，
- * 不静默回落到「全表」—— 那会让人以为读的是自己要的那一档。
+ * 解析参数：只认 `--json` / `--top N` / `--last N` / `--sort <review|ms>` /
+ * `--heavy-json <文件>`。拼错的参数**退 2**，不静默回落到「全表」——
+ * 那会让人以为读的是自己要的那一档。
  *
  * @param {string[]} argv
- * @returns {{json: boolean, top: number | null, last: number | null, unknown: string[]}}
+ * @returns {{json: boolean, top: number | null, last: number | null, sort: string, heavyJson: string | null, unknown: string[]}}
  */
 export function parseArgs(argv) {
-  /** @type {{json: boolean, top: number | null, last: number | null, unknown: string[]}} */
-  const out = { json: false, top: null, last: null, unknown: [] };
+  /** @type {{json: boolean, top: number | null, last: number | null, sort: string, heavyJson: string | null, unknown: string[]}} */
+  const out = { json: false, top: null, last: null, sort: "review", heavyJson: null, unknown: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] ?? "";
     if (a === "--json") {
       out.json = true;
+      continue;
+    }
+    if (a === "--sort") {
+      const raw = argv[i + 1] ?? "";
+      if (SORTS.includes(raw)) {
+        out.sort = raw;
+      } else {
+        out.unknown.push(`--sort 只认 ${SORTS.join(" / ")}`);
+      }
+      i += 1;
+      continue;
+    }
+    if (a === "--heavy-json") {
+      const raw = argv[i + 1] ?? "";
+      if (!raw || raw.startsWith("--")) {
+        out.unknown.push("--heavy-json 缺一个文件路径");
+      } else {
+        out.heavyJson = raw;
+      }
+      i += 1;
       continue;
     }
     if (a === "--top" || a === "--last") {
@@ -273,21 +323,7 @@ export function fragmentMentions(fragments, rel) {
  * @returns {Map<string, {medianMs: number, samples: number}>}
  */
 export function stepTimings(runs, last = DEFAULT_LAST) {
-  const recent = runs.slice(-last);
-  /** @type {Map<string, number[]>} */
-  const byLabel = new Map();
-  for (const run of recent) {
-    for (const s of stepsOf(run)) {
-      const prev = byLabel.get(s.name) ?? [];
-      byLabel.set(s.name, [...prev, s.ms]);
-    }
-  }
-  /** @type {Map<string, {medianMs: number, samples: number}>} */
-  const out = new Map();
-  for (const [name, list] of byLabel) {
-    out.set(name, { medianMs: median(list), samples: list.length });
-  }
-  return out;
+  return samplesToTimings(precommitSamples(runs, last));
 }
 
 /**
@@ -296,12 +332,20 @@ export function stepTimings(runs, last = DEFAULT_LAST) {
  * @param {{steps: Array<{label: string, argv: string[]}>, d0: Set<string>,
  *   timings: Map<string, {medianMs: number, samples: number}>,
  *   tests: Map<string, {loc: number, text: string}>, fragments: Map<string, string>,
- *   churn: Map<string, number> | null}} input
+ *   churn: Map<string, number> | null,
+ *   timingSources?: {precommit: number, premerge: number, platform: number}}} input
  * @returns {Array<Record<string, unknown>>}
  */
-export function buildRows({ steps, d0, timings, tests, fragments, churn }) {
+export function buildRows({ steps, d0, timings, tests, fragments, churn, timingSources }) {
   /** @type {Array<Record<string, unknown>>} */
   const rows = [];
+  /* 「这条有没有任何来源能给出样本」—— 缺它的按**未测量**念（没人量过），
+   * 有来源但这条标签从没出现过的按**无样本**念（量过但这轮没跑它）。两者不许合并。
+   * 判据用现成那份口径（`mayDecideOnCleanSnapshot`）：premerge / 平台那两份跑的是
+   * 「干净快照上判得动」的那一批，带 `--staged` 的步骤（`CHANGED_SCOPED` 那一族）
+   * 在那两份面里永不出现 ⇒ 它们的样本只可能来自 pre-commit 账本。 */
+  const precommitSource = Boolean(timingSources?.precommit);
+  const snapshotSource = Boolean(timingSources?.premerge || timingSources?.platform);
   for (const step of steps) {
     const rel = scriptOf(step.argv);
     if (rel === null) {
@@ -320,9 +364,18 @@ export function buildRows({ steps, d0, timings, tests, fragments, churn }) {
     rows.push({
       label: step.label,
       script: rel,
+      /* 参数面：同一份脚本在钩子里可以出现两次（`--staged` 增量 + 全量各一行），
+       * 不标出来就会被读成「重复登记」—— 它们判的是不同的面。 */
+      args: argsOf(step.argv),
       tier: d0.has(step.label) ? "D0" : "D",
       ms: t ? t.medianMs : null,
       samples: t ? t.samples : 0,
+      /* 「没有样本」与「未测量」是两件事，不许压成同一个 `—`（口径见 `timingNote`）。 */
+      timing: t
+        ? "measured"
+        : precommitSource || (snapshotSource && mayDecideOnCleanSnapshot(step.argv))
+          ? "no-sample"
+          : "unmeasured",
       loc,
       testFiles: weight.files,
       testLines: weight.lines,
@@ -331,6 +384,26 @@ export function buildRows({ steps, d0, timings, tests, fragments, churn }) {
     });
   }
   return rows;
+}
+
+/**
+ * 步骤命令里**脚本之后**那几个 token（旗标面）—— 报告用它标出「同一执行者的两个参数面」。
+ * 取不到脚本 ⇒ `null`；脚本后面没有旗标 ⇒ 空串（与「取不到」不同形）。
+ *
+ * @param {string[]} argv
+ * @returns {string | null}
+ */
+export function argsOf(argv) {
+  const at = argv.findIndex((a) =>
+    /(?:^|\/)scripts\/[A-Za-z0-9._/-]+\.(?:cjs|mjs)$/.test(String(a).replaceAll("\\", "/")),
+  );
+  if (at === -1) {
+    return null;
+  }
+  return argv
+    .slice(at + 1)
+    .map((a) => String(a))
+    .join(" ");
 }
 
 /**
@@ -350,52 +423,61 @@ export function sortForReview(rows) {
 }
 
 /**
- * 读出「没有读数」的形态：账本在不在、读了几次、每条的样本数。
- * 这一行必须打出来 —— 缺它时「耗时全是 0」会被读成「这条判据很便宜」。
+ * 排序：**实测耗时降序**（`--sort ms`）—— 重档候选按真实成本排，是本表另一个问句。
  *
- * @param {Record<string, unknown>[]} runs
- * @param {number} last
- * @returns {string}
+ * 没有样本的排最后（不是排最前）：`ms === null` 是「没量到」，不是「0ms」；
+ * 同耗时按 LOC 降序、再按 label 保证次序稳定（同一份读数两次跑结果一样）。
+ *
+ * @param {Array<Record<string, unknown>>} rows
+ * @returns {Array<Record<string, unknown>>}
  */
-export function timingNote(runs, last) {
-  if (runs.length === 0) {
-    return (
-      "本机没有 pre-commit 耗时账本（.tmp/timing/，不入库）⇒ **耗时那一栏是空的**。" +
-      "提交一次之后自动有账（钩子每次记一行），也可以先看「行数 / 用例行数 / 维护热度」那三栏。"
-    );
-  }
-  const used = Math.min(runs.length, last);
-  return `耗时取最近 ${used} 次提交读数的中位数（共 ${runs.length} 次在账）。`;
+export function sortByCost(rows) {
+  /** @type {(r: Record<string, unknown>) => number} */
+  const ms = (r) => (typeof r["ms"] === "number" ? r["ms"] : -1);
+  return [...rows].sort(
+    (a, b) =>
+      ms(b) - ms(a) ||
+      Number(b["loc"]) - Number(a["loc"]) ||
+      String(a["label"]).localeCompare(String(b["label"])),
+  );
 }
 
 /**
  * 把一张表渲染成人读的几行。
  *
  * @param {Array<Record<string, unknown>>} rows
- * @param {{runs: Record<string, unknown>[], last: number, top: number | null}} opts
+ * @param {{runs: Record<string, unknown>[], last: number, top: number | null,
+ *   sources?: {precommit: number, premerge: number, platform: number}}} opts
  * @returns {string[]}
  */
-export function render(rows, { runs, last, top }) {
+export function render(rows, { runs, last, top, sources }) {
   const shown = top === null ? rows : rows.slice(0, top);
+  const src = sources ?? { precommit: runs.length, premerge: 0, platform: 0 };
   const lines = [
     `${TAG} 门禁 ROI 盘点（只读读数，**不判该留该删**；排序是候选不是判决）`,
     `  · 门禁 ${rows.length} 步（D0 形态前置档 ${rows.filter((r) => r["tier"] === "D0").length} / 重档 ${
       rows.filter((r) => r["tier"] === "D").length
     }）；判据脚本合计 ${rows.reduce((a, r) => a + Number(r["loc"] ?? 0), 0)} 行、` +
       `拖着用例 ${rows.reduce((a, r) => a + Number(r["testLines"] ?? 0), 0)} 行`,
-    `  · ${timingNote(runs, last)}`,
+    `  · ${timingNote(src.precommit, last, src)}`,
     `  · 维护热度三栏：近 ${WINDOW_DAYS} 天该脚本的提交数 / 近 ${WINDOW_DAYS} 天点名它的**未并入**片段数；` +
       "碎片并入 CHANGELOG 就不再计数 ⇒ 老门禁这一栏天然偏低，别单独拿它当证据",
     "",
-    "  档  中位ms 样 脚本行 用例行 提交 碎片  脚本",
+    "  档  中位ms 样 态     脚本行 用例行 提交 碎片  参数面            脚本",
   ];
   for (const r of shown) {
+    /* 没有样本的那一格念**为什么**没有：`未测量` = 三份来源里一条都没有这一档；
+     * `无样本` = 有来源、但这条标签从没出现（这两件事折成同一个 `—` 就分不开了）。 */
+    const state =
+      r["timing"] === "measured" ? "已测" : r["timing"] === "no-sample" ? "无样本" : "未测量";
     lines.push(
       `  ${String(r["tier"]).padEnd(3)} ${String(r["ms"] ?? "—").padStart(6)} ${String(
         r["samples"] ?? 0,
-      ).padStart(2)} ${String(r["loc"]).padStart(6)} ${String(r["testLines"]).padStart(6)} ${String(
-        r["churn"] ?? "—",
-      ).padStart(4)} ${String(r["fragments"]).padStart(4)}  ${r["script"]}`,
+      ).padStart(2)} ${state.padEnd(6)} ${String(r["loc"]).padStart(6)} ${String(
+        r["testLines"],
+      ).padStart(6)} ${String(r["churn"] ?? "—").padStart(4)} ${String(r["fragments"]).padStart(
+        4,
+      )}  ${String(r["args"] ?? "").padEnd(18)} ${r["script"]}`,
     );
   }
   if (top !== null && shown.length < rows.length) {
@@ -417,7 +499,8 @@ export function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.unknown.length > 0) {
     process.stderr.write(
-      `${TAG} 不认识的参数：${args.unknown.join(" ")}\n用法：pnpm gates:roi [--json] [--top N] [--last N]\n`,
+      `${TAG} 不认识的参数：${args.unknown.join(" ")}\n` +
+        "用法：pnpm gates:roi [--json] [--top N] [--last N] [--sort review|ms] [--heavy-json <文件>]\n",
     );
     return 2;
   }
@@ -429,7 +512,38 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
   const runs = readRuns(ROOT);
+  const premergeRuns = readTimingRuns(ROOT);
   const last = args.last ?? DEFAULT_LAST;
+
+  /* 平台那份（`--heavy-json`）是人给的文件：读不到 / 形状不对 ⇒ 念一句然后当没给，
+   * 不静默当成「有读数」，也不因为一份附加读数而让整张表跑不起来。 */
+  let platform = new Map();
+  if (args.heavyJson !== null) {
+    /** @type {string} */
+    let note;
+    try {
+      const text = fs.readFileSync(path.resolve(ROOT, args.heavyJson), "utf8");
+      const read = platformSamples(text);
+      platform = read.samples;
+      note = read.error === null ? "" : `平台重档那份读数读不出（${read.error}）`;
+    } catch {
+      note = `平台重档那份读数读不到（${args.heavyJson}）`;
+    }
+    if (note) {
+      process.stderr.write(`${TAG} ${note}\n`);
+    }
+  }
+
+  const samples = mergeSamples(
+    precommitSamples(runs, last),
+    premergeSamples(premergeRuns, last),
+    platform,
+  );
+  const sources = {
+    precommit: runs.length,
+    premerge: premergeRuns.length,
+    platform: platform.size,
+  };
   const fragments = (() => {
     /** @type {Map<string, string>} */
     const out = new Map();
@@ -451,23 +565,27 @@ export function main(argv = process.argv.slice(2)) {
     }
     return out;
   })();
-  const rows = sortForReview(
-    buildRows({
-      steps,
-      d0: localTierLabels(),
-      timings: stepTimings(runs, last),
-      tests: collectTests(),
-      fragments,
-      churn: churnMap(),
-    }),
-  );
+  const rows = buildRows({
+    steps,
+    d0: localTierLabels(),
+    timings: samplesToTimings(samples),
+    tests: collectTests(),
+    fragments,
+    churn: churnMap(),
+    timingSources: sources,
+  });
+  const sorted = args.sort === "ms" ? sortByCost(rows) : sortForReview(rows);
   if (args.json) {
     process.stdout.write(
-      `${JSON.stringify({ runs: runs.length, windowDays: WINDOW_DAYS, rows }, null, 2)}\n`,
+      `${JSON.stringify(
+        { runs: runs.length, sources, windowDays: WINDOW_DAYS, sort: args.sort, rows: sorted },
+        null,
+        2,
+      )}\n`,
     );
     return 0;
   }
-  process.stdout.write(`${render(rows, { runs, last, top: args.top }).join("\n")}\n`);
+  process.stdout.write(`${render(sorted, { runs, last, top: args.top, sources }).join("\n")}\n`);
   return 0;
 }
 

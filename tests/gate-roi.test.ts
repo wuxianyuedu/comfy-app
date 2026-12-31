@@ -13,16 +13,25 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  argsOf,
   buildRows,
   churnMap,
   fragmentMentions,
   parseArgs,
   scriptOf,
+  sortByCost,
   sortForReview,
   stepTimings,
   testWeight,
   timingNote,
 } from "../scripts/gates/gate-roi.mjs";
+import {
+  mergeSamples,
+  platformSamples,
+  precommitSamples,
+  premergeSamples,
+  samplesToTimings,
+} from "../scripts/gates/precommit-timing-parts.mjs";
 
 const ROOT = process.cwd();
 const SCRIPT = path.join(ROOT, "scripts", "gates", "gate-roi.mjs");
@@ -51,6 +60,8 @@ describe("gates:roi —— 参数解析", () => {
       json: false,
       top: 5,
       last: 30,
+      sort: "review",
+      heavyJson: null,
       unknown: [],
     });
     expect(parseArgs(["--bogus"]).unknown).toEqual(["--bogus"]);
@@ -117,6 +128,137 @@ describe("gates:roi —— 耗时那一栏", () => {
 
   it("有账本时提示念出「取最近几次的中位数」", () => {
     expect(timingNote([{ steps: [] }, { steps: [] }], 10)).toContain("中位数");
+  });
+});
+
+describe("gates:roi —— 重档样本来源（premerge 逐格账 / 平台 --json）", () => {
+  it("premerge 逐格账只取「本检出:」那一侧，并剥掉前缀对齐钩子标签", () => {
+    const runs = [
+      {
+        entries: [
+          { label: "本检出:重档甲", ms: 800 },
+          { label: "快照:重档甲", ms: 9999 },
+        ],
+      },
+      { entries: [{ label: "本检出:重档甲", ms: 900 }] },
+    ];
+    const s = premergeSamples(runs, 10);
+    expect(s.get("重档甲")).toEqual([800, 900]);
+    expect(s.has("快照:重档甲")).toBe(false);
+  });
+
+  it("平台 `--json`（`{ms:[{label,ms}]}`）能读；形状不对 ⇒ 报原因回空表，不静默", () => {
+    const got = platformSamples(
+      JSON.stringify({
+        ms: [
+          { label: "重档甲", ms: 1234 },
+          { label: "", ms: 1 },
+        ],
+      }),
+    );
+    expect(got.error).toBeNull();
+    expect(got.samples.get("重档甲")).toEqual([1234]);
+    expect(got.samples.size).toBe(1);
+
+    expect(platformSamples("不是 JSON").error).toContain("JSON");
+    expect(platformSamples(JSON.stringify({ total: 1 })).error).toContain("ms[]");
+  });
+
+  it("三份来源按标签并起来再取中位数（样本跨来源算，不各算各的）", () => {
+    const merged = mergeSamples(
+      precommitSamples([{ steps: [{ name: "标签 A", ms: 10 }] }], 10),
+      premergeSamples([{ entries: [{ label: "本检出:标签 A", ms: 30 }] }], 10),
+      new Map([["标签 A", [20]]]),
+    );
+    expect(merged.get("标签 A")).toEqual([10, 30, 20]);
+    expect(samplesToTimings(merged).get("标签 A")).toEqual({ medianMs: 20, samples: 3 });
+  });
+
+  it("空列表不进表（空读数不是 0ms）", () => {
+    expect(samplesToTimings(new Map([["标签 A", []]])).size).toBe(0);
+  });
+
+  it("「无样本」与「未测量」是两个态：有来源但没这条标签 ⇒ no-sample；没来源 ⇒ unmeasured", () => {
+    const steps = [{ label: "重档甲", argv: ["node", "scripts/gates/x.cjs"] }];
+    const base = {
+      steps,
+      d0: new Set<string>(),
+      timings: new Map(),
+      tests: new Map(),
+      fragments: new Map(),
+      churn: new Map(),
+    };
+    const unmeasured = buildRows({
+      ...base,
+      timingSources: { precommit: 0, premerge: 0, platform: 0 },
+    });
+    expect(unmeasured[0]?.["timing"]).toBe("unmeasured");
+    const noSample = buildRows({
+      ...base,
+      timingSources: { precommit: 3, premerge: 2, platform: 0 },
+    });
+    expect(noSample[0]?.["timing"]).toBe("no-sample");
+    /* 带 `--staged` 的步骤只可能来自 pre-commit 账本：premerge / 平台那两面上它永不出现
+     * ⇒ 只有那两面的样本时按「未测量」念，不谎报「量过但这轮没跑」。 */
+    const staged = buildRows({
+      ...base,
+      steps: [{ label: "暂存面", argv: ["node", "scripts/gates/x.cjs", "--staged"] }],
+      timingSources: { precommit: 0, premerge: 2, platform: 0 },
+    });
+    expect(staged[0]?.["timing"]).toBe("unmeasured");
+    const measured = buildRows({
+      ...base,
+      timings: new Map([["重档甲", { medianMs: 42, samples: 1 }]]),
+      timingSources: { precommit: 3, premerge: 2, platform: 0 },
+    });
+    expect(measured[0]?.["timing"]).toBe("measured");
+  });
+
+  it("没有来源时提示念出「三份都没有」，缺重档来源时点名重档那批没样本", () => {
+    expect(timingNote(0, 10, { premerge: 0, platform: 0 })).toContain("三份耗时账都没有读数");
+    const note = timingNote(5, 10, { premerge: 0, platform: 0 });
+    expect(note).toContain("重档");
+    expect(note).toContain("premerge");
+  });
+});
+
+describe("gates:roi —— 参数面与按成本排序", () => {
+  it("`argsOf` 取脚本之后那几个 token：同一执行者的两个参数面不再像重复登记", () => {
+    expect(argsOf(["node", "scripts/gates/check-x.cjs", "--staged"])).toBe("--staged");
+    expect(argsOf(["node", "scripts/gates/check-x.cjs"])).toBe("");
+    expect(argsOf(["pnpm", "run", "lint"])).toBeNull();
+  });
+
+  it("同一份脚本的两条步骤在表里带各自的参数面", () => {
+    const rows = buildRows({
+      steps: [
+        { label: "暂存面", argv: ["node", "scripts/gates/check-x.cjs", "--staged"] },
+        { label: "全仓", argv: ["node", "scripts/gates/check-x.mjs"] },
+      ],
+      d0: new Set<string>(),
+      timings: new Map(),
+      tests: new Map(),
+      fragments: new Map(),
+      churn: new Map(),
+    });
+    expect(rows.map((r) => r["args"])).toEqual(["--staged", ""]);
+  });
+
+  it("`--sort ms` 按实测耗时降序，没样本的排最后（null 不是 0ms）", () => {
+    const rows = fakeRows([{ ms: null }, { ms: 12 }, { ms: 4000 }, { ms: null, loc: 999 }]);
+    expect(sortByCost(rows).map((r) => r["ms"])).toEqual([4000, 12, null, null]);
+  });
+
+  it("`--sort` 拼错 / `--heavy-json` 缺文件 ⇒ 进 unknown（不静默回落到 review）", () => {
+    expect(parseArgs(["--sort", "bogus"]).unknown[0]).toContain("--sort");
+    expect(parseArgs(["--heavy-json"]).unknown).toEqual(["--heavy-json 缺一个文件路径"]);
+    expect(parseArgs(["--sort", "ms"]).sort).toBe("ms");
+  });
+
+  it("`--sort ms` 与 `--heavy-json` 走通 CLI（读不到那份文件只念一句，不让整表崩）", () => {
+    const got = runCli(["--sort", "ms", "--heavy-json", ".tmp/不存在的一份读数.json"]);
+    expect(got.code).toBe(0);
+    expect(got.output).toContain("只读读数");
   });
 });
 

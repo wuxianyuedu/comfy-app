@@ -14,9 +14,9 @@ vi.mock("~/lib/core/repository", () => ({
 vi.mock("~/lib/core/repository-production", () => ({
   productionRepository: {},
 }));
-vi.mock("~/lib/db", () => ({
-  db: { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) },
-}));
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory27(),
+);
 
 /* spawn 桩：每次调用给一个「error 事件异步触发」的假进程（探测 → code -2 → 负结果）。 */
 const spawnMock = vi.hoisted(() => vi.fn());

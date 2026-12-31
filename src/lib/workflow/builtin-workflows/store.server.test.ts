@@ -8,9 +8,9 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 import {
   isOfficialFirmwareId,

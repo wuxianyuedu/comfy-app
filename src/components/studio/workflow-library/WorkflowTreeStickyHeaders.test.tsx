@@ -15,9 +15,9 @@ import {
 
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
 
-vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
-  useModeContracts: () => modeContractsStub,
-}));
+vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory34(modeContractsStub),
+);
 
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: () => ({

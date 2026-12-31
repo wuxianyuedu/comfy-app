@@ -53,7 +53,9 @@ vi.mock("~/lib/core/repository-task", () => ({
 vi.mock("~/lib/workshop/workflow-run.server", () => ({
   createWorkflowRunTask: mocks.createTask,
 }));
-vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: mocks.cancelTask }));
+vi.mock("~/lib/comfyui/enqueue", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory60(mocks),
+);
 vi.mock("./client", () => ({ uploadImage: mocks.upload }));
 vi.mock("fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();

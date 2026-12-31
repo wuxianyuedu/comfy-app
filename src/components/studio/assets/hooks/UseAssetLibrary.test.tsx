@@ -27,7 +27,9 @@ const trpcMocks = vi.hoisted(() => {
 const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
 
 vi.mock("~/trpc/react", () => ({ useTRPC: () => trpcMocks.trpcStub }));
-vi.mock("../../panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("../../panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 import { useAddToAssetLibrary } from "./use-asset-library";
 

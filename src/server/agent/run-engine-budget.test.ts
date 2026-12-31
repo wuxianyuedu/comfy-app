@@ -8,34 +8,36 @@ const { completeLLM, completeLLMStructured, getLLMConfig } = vi.hoisted(() => ({
   ),
   getLLMConfig: vi.fn(() => ({})),
 }));
-vi.mock("~/lib/llm/server", () => ({ getLLMConfig, completeLLM, completeLLMStructured }));
-vi.mock("~/lib/llm/prompts", () => ({
-  buildScriptMarkdownMessages: () => [{ role: "user", content: "x" }],
-}));
+vi.mock("~/lib/llm/server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory65(
+    getLLMConfig,
+    completeLLM,
+    completeLLMStructured,
+  ),
+);
+vi.mock("~/lib/llm/prompts", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory15(),
+);
 // oxfmt-ignore
 const synthesizeFirstFrame = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve({ imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" })));
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
-vi.mock("~/server/film/preview", () => ({
-  generateShotPreview: vi.fn(() => Promise.resolve(null)),
-}));
-vi.mock("~/server/film/orchestrator", () => ({
-  createFilmFromProject: vi.fn(() => ({ id: "film-1", shots: 1 })),
-  startFilm: vi.fn(() => undefined),
-}));
-vi.mock("~/server/agent/review", () => ({
-  reviewContent: vi.fn(),
-  reviewScript: vi.fn(),
-  reviseScript: vi.fn(),
-  reviewShotImage: vi.fn(),
-  regenerateShot: vi.fn(),
-}));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory12(synthesizeFirstFrame),
+);
+vi.mock("~/server/film/preview", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory11(),
+);
+vi.mock("~/server/film/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory22(),
+);
+vi.mock("~/server/agent/review", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory50(),
+);
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { productionRepository } from "~/lib/core/repository-production";
 import { runControlDecision } from "~/lib/production/run-control";

@@ -40,7 +40,9 @@ const orchestrator = vi.hoisted(() => ({
   estimateRun: vi.fn(),
   previewScriptImpact: vi.fn(),
 }));
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 
 const SESSION_STATE = {
   id: "sess_1",

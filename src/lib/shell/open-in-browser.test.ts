@@ -35,7 +35,9 @@ function spawnCallAt(index = 0): [string, Array<string>, SpawnOptions] {
   return call;
 }
 
-vi.mock("child_process", () => ({ spawn: spawnMock }));
+vi.mock("child_process", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory51(spawnMock),
+);
 
 import { openUrlInBrowser } from "./open-in-browser";
 

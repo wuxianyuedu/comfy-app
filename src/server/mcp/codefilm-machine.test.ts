@@ -4,46 +4,28 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
-import type * as LoggerModule from "~/lib/core/logger";
-import type * as AppRuntimeLogModule from "~/lib/log/app-runtime-log";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-vi.mock("~/lib/log/app-runtime-log", async (importOriginal) => ({
-  ...(await importOriginal<typeof AppRuntimeLogModule>()),
-  createAppRuntimeLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
-vi.mock("~/server/workshop/orchestrator", () => ({
-  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
-    imageWorkflowId: "",
-    videoWorkflowId: "",
-    lipSyncWorkflowId: "",
-    ttsWorkflowId: "",
-  })),
-  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
-  getOwnedWorkflowTemplateById: vi.fn(() => ({
-    id: "wf_img",
-    name: "出图流",
-    taskType: "T2I",
-  })),
-  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
-}));
-vi.mock("~/server/codefilm/mcp-compile", () => ({
-  mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
-}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
+vi.mock("~/lib/log/app-runtime-log", async (importOriginal) =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory78(importOriginal),
+);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/server/codefilm/mcp-compile", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory48(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 vi.mock("~/server/codefilm/render-runner", () => ({
   startShotRender: vi.fn(async (film: { id: string }, shotId: string) => {
     const { codeFilmRenderRepository } = await import("~/lib/core/repository-codefilm");

@@ -10,7 +10,9 @@ const io = vi.hoisted(() => ({
   copyText: vi.fn(() => Promise.resolve(true)),
   downloadText: vi.fn(),
 }));
-vi.mock("~/lib/browser-io", () => io);
+vi.mock("~/lib/browser-io", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory75(io),
+);
 
 import { ConsoleOutput } from "./ConsoleOutput";
 

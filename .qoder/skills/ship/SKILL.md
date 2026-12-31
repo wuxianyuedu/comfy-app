@@ -64,7 +64,7 @@ pnpm ship --result                  # 只读：本机 .git/ship-result.json 的�
 pnpm ship:wait                      # 确定性等待：轮询上一格那份读数直到 ship 出终态（短间隔 + 明确终止条件 + 总上限；坏消息立即返回，不等满上限；超上限退 4）。等的是 status=running 的那一跑（念出 startedAt / 阶段，ISSUE #4510）；期间别的跑的结论不冒充终态。能立即返回就绝不 sleep —— 命令之间禁止插无意义 sleep（ISSUE #4118 / AGENTS 硬规则 32）
 pnpm ship:cleanup [--dry-run] [--yes] # 合并后分支 / worktree 的三态收尾计划（ISSUE #5183）；默认只读，落地只认 PR 的 is_merged
 pnpm ci:attribute [sn] [--gate <标签>] [--file <文件>]  # CI 红归因编排（ISSUE #5182）：diagnose → base-check → 仅超时指纹时隔离复跑，不新增第六态
-pnpm doc:stale-scan [docs/**] [--kind path|symbol|command|anchor|count] [--json]  # 文档陈旧候选只读探针（ISSUE #5181），只出候选不自动改
+pnpm doc:stale-scan [docs/**] [--kind path|symbol|command|anchor|count] [--max N] [--json]  # 文档陈旧候选只读探针，只出候选不自动改；默认按文件聚合 Top N 并分三档，明细走 --json
 pnpm ship --screenshot-reply <号> --file <png> [--body-file <文案>]  # 截图上传 + Issue 回帖一步（ISSUE #5191）：自动取 asset_link 拼署名正文，写后逐字回读
 pnpm ship --fetch-issue 3965       # 只读：把一张 issue 的正文 / 评论 / 图片一次取到 .tmp/issues/<号>/（ISSUE #3965；gitignored、按号分目录、重跑即更新；图片走 get-imgs 官方通道，不手拼 URL 撞 404）
 pnpm ship --find-issues "工具 日志" [--state open|closed|all] [--label P2]

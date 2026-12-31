@@ -49,12 +49,13 @@ const orchestrator = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 /* 生效表换桩：判据不随本机 data/size-presets.json 漂移。 */
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 const SESSION = { sessionId: "sess_1" };
 

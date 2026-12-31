@@ -107,8 +107,12 @@ const orchestrator = vi.hoisted(() => ({
  * `text: undefined` 进结果信封，SDK 报的是「Invalid tools/call result」，
  * 那是桩的形状问题而不是被测代码的问题。 */
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
-vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
+vi.mock("~/server/workshop/comfyui", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory71(saveComfySettings),
+);
 vi.mock("~/server/workshop/audio-settings", () => ({
   DEFAULT_BGM_DUCKING: true,
   DEFAULT_BGM_VOLUME: 0.35,
@@ -134,15 +138,12 @@ vi.mock("~/server/codefilm/mcp-compile", () => ({
 
 /* 生效表换桩：老口径 "1024x1024" 反解像素档要查生效表 ——
  * 钉在项目默认那份上，判据不随本机 `data/size-presets.json` 的覆盖漂移。 */
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
-
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 vi.mock("~/server/workshop/consistency-check", () => ({
   checkSessionConsistency: vi.fn(() => Promise.resolve({})),
 }));
-
 const SESSION = { sessionId: "sess_1" };
 
 /** codefilm 校验 / 预览工具的最小合法合同（一镜一角色，时间轴自洽）。 */
@@ -299,7 +300,6 @@ const TOOL_TARGETS: Record<string, string> = {
   codefilm_get_film: "listSessions",
   workshop_get_image: "listSessions",
 };
-
 async function connect() {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
   const server = buildWorkshopMcpServer({ schemaGuard: () => undefined });

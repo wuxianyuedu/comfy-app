@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
   observeTaskUntilSettled: vi.fn(),
   startLocalGenerate: vi.fn(),
 }));
-vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: mocks.cancelTask }));
+vi.mock("~/lib/task-cancel-client", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory60(mocks),
+);
 vi.mock("~/lib/workshop/generation-client", () => ({
   buildLibraryWorkflowInput: mocks.buildLibraryWorkflowInput,
   startLocalGenerate: mocks.startLocalGenerate,

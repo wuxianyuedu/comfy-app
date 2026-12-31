@@ -11,9 +11,9 @@ import type { WorkflowRow } from "./workflow-library-config";
 
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
 
-vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
-  useModeContracts: () => modeContractsStub,
-}));
+vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory34(modeContractsStub),
+);
 
 beforeEach(() => {
   localStorage.clear();

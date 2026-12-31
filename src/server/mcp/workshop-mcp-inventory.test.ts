@@ -13,25 +13,12 @@ import { refsInLine } from "../../../scripts/gates/check-issue-refs.mjs";
 import { MCP_READ_ONLY_TOOL_NAMES } from "./mcp-rate-limit-policy";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
-vi.mock("~/server/workshop/orchestrator", () => ({
-  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
-    imageWorkflowId: "",
-    videoWorkflowId: "",
-    lipSyncWorkflowId: "",
-    ttsWorkflowId: "",
-  })),
-  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
-  getOwnedWorkflowTemplateById: vi.fn(() => ({
-    id: "wf_img",
-    name: "出图流",
-    taskType: "T2I",
-  })),
-  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
-}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 /** 必需的媒体执行器占位出口：本用例只取 tools/list，不调用任何工具。 */
 function mediaStub(): WorkshopMediaExecutor {

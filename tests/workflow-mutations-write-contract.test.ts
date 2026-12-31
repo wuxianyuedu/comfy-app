@@ -12,7 +12,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 
 const { getSettingsMock, readEnvVarMock } = vi.hoisted(() => ({
@@ -22,18 +21,13 @@ const { getSettingsMock, readEnvVarMock } = vi.hoisted(() => ({
 
 /* mock 边界的实现体在 ./helpers/wire-mock-boundary（与同族测试共用一份），
  * 这里只留 vi.mock 声明（vitest 会 hoist 到 import 之前）。 */
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => {
-  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return loggerMockBoundary(await importOriginal<typeof LoggerModule>());
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory25(importOriginal),
+);
 /* 设置只回本用例关心的那一格（comfyuiPath），故意不满型 —— 就地行级豁免
  * （B5 清账：文件级豁免收到行级）。 */
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {

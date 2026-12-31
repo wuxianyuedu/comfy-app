@@ -9,26 +9,23 @@ vi.mock("~/lib/llm/server", () => ({
   getLLMConfig: vi.fn(() => ({})),
 }));
 vi.mock("~/lib/llm/prompts", () => ({ buildScriptMarkdownMessages: () => [] }));
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: vi.fn() }));
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory52(),
+);
 vi.mock("~/server/film/preview", () => ({ generateShotPreview: vi.fn() }));
 vi.mock("~/server/film/orchestrator", () => ({
   createFilmFromProject: vi.fn(),
   startFilm: vi.fn(),
 }));
-vi.mock("~/server/agent/review", () => ({
-  reviewContent: vi.fn(),
-  reviewScript: vi.fn(),
-  reviseScript: vi.fn(),
-  reviewShotImage: vi.fn(),
-  regenerateShot: vi.fn(),
-}));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/agent/review", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory50(),
+);
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { productionRepository } from "~/lib/core/repository-production";
 import { createRunSpend } from "~/lib/production/run-spend";

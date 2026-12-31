@@ -25,16 +25,18 @@ vi.mock("../core/repository", () => ({
     finalizeFromReaper: vi.fn().mockResolvedValue(undefined),
   },
 }));
-vi.mock("./lifecycle", () => ({
-  isComfyStarting: vi.fn().mockReturnValue(false),
-}));
+vi.mock("./lifecycle", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory42(),
+);
 vi.mock("./client", () => ({
   resolveComfyBase: vi.fn().mockResolvedValue("http://127.0.0.1:8188"),
 }));
-vi.mock("./executor-cli", () => ({ cliProcs: new Map() }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("./executor-cli", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory61(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory30(),
+);
 
 /* #4607：对账判 SUCCEEDED 会委托 executor 的完成入口做产物恢复。
  * 这里把它换成本地 spy —— 下载管线本体不在判决矩阵的量程里，
@@ -44,7 +46,6 @@ vi.mock("./executor-finalize", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   complete: completeMock,
 }));
-
 import { taskRepository } from "../core/repository";
 import { isComfyStarting } from "./lifecycle";
 import { cliProcs } from "./executor-cli";
@@ -64,7 +65,6 @@ function repoMock(
 function persistTasks(): Array<string> {
   return [...state().logs.keys()];
 }
-
 function comfyStartingMock(): MockedFn {
   return vi.mocked({ isComfyStarting }).isComfyStarting;
 }

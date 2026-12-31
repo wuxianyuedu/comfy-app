@@ -15,7 +15,9 @@ const loggerMock = vi.hoisted(() => ({
   warn: vi.fn((_msg: string) => undefined),
   error: vi.fn((_msg: string) => undefined),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger: loggerMock }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory45(loggerMock),
+);
 
 type PersistedShot = {
   negative?: string | null;
@@ -46,10 +48,12 @@ vi.mock("~/lib/core/repository", () => ({
   skillRepository: { findBySlug: vi.fn(() => null) },
   workflowTemplateRepository: { listByUser: vi.fn(() => Promise.resolve([])) },
 }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: prodRepo }));
-vi.mock("~/lib/db", () => ({
-  db: { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) },
-}));
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory49(prodRepo),
+);
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory27(),
+);
 
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import { createFilm } from "./film-create";

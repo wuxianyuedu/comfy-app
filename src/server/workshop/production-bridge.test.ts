@@ -5,10 +5,10 @@
 // get 读到（这里用「直接改 production 行」模拟界面侧写入）。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
+
 import { eq } from "drizzle-orm";
 import { isRecord } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";

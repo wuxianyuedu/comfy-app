@@ -8,7 +8,9 @@ const orchestrator = vi.hoisted(() => ({
   ),
   startFilm: vi.fn((_id: string, _opts?: unknown) => Promise.resolve(undefined)),
 }));
-vi.mock("~/server/film/orchestrator", () => orchestrator);
+vi.mock("~/server/film/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 
 const filmRepo = vi.hoisted(() => ({
   findById: vi.fn<(id: string) => Promise<unknown>>(),
@@ -25,10 +27,9 @@ const shotRepo = vi.hoisted(() => ({
     ) => Promise<Array<{ id: string; shotId: string | null }>>
   >(() => Promise.resolve([])),
 }));
-vi.mock("~/lib/core/repository", () => ({
-  filmRepository: filmRepo,
-  filmShotRepository: shotRepo,
-}));
+vi.mock("~/lib/core/repository", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory63(filmRepo, shotRepo),
+);
 const sleepMock = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
 vi.mock("~/lib/with-timeout", () => ({ sleep: sleepMock }));
 const logger = vi.hoisted(() => ({
@@ -37,7 +38,9 @@ const logger = vi.hoisted(() => ({
   info: vi.fn(),
   warn: vi.fn(),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 import { execVideos } from "./run-videos";
 

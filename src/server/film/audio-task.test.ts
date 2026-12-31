@@ -10,7 +10,9 @@ const { createTask, patchParams, findProgress, appendLog } = vi.hoisted(() => ({
   appendLog: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("~/lib/workshop/workflow-run.server", () => ({ createWorkflowRunTask: createTask }));
+vi.mock("~/lib/workshop/workflow-run.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory16(createTask),
+);
 vi.mock("~/lib/core/repository", () => ({
   filmShotRepository: { patchParams },
   taskRepository: { findExecutionProgressMany: findProgress },

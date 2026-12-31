@@ -14,10 +14,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
 
 import { getServerUser, requireServerUser } from "~/lib/auth-server";
 import { getTestDb, seedUser } from "../../tests/helpers/test-db";
