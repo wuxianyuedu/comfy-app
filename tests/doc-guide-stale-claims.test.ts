@@ -68,6 +68,23 @@ const STALE_CLAIMS: ReadonlyArray<readonly [string, RegExp, string]> = [
     /check-doc-references[^\n]*\*\*已挪到平台侧\*\*|已挪到平台侧\*\*[^\n]*check-doc-references/,
     'D0 块里就执行着 `run "文档引用与权威源一致" node scripts/gates/check-doc-references.cjs`，注释说反了',
   ],
+  [
+    HOOK,
+    /prettier 格式硬闸[^\n]*\*\*已挪到平台侧\*\*|已挪到平台侧\*\*[^\n]*prettier 格式/,
+    "格式判据现名 oxfmt，D0 里就执行着 `node scripts/gates/check-format.cjs --staged`" +
+      "（标签「oxfmt 格式（…）」）；平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」" +
+      "（`--changed` + 全量档），`.cnb.yml` 里没有「prettier 格式」这一格",
+  ],
+  [
+    HOOK,
+    /\.cnb\.yml` 的「prettier 格式」/,
+    "那一格在 GA `pr-gate.yml`（旧名 prettier 起就抹掉了），不在 `.cnb.yml`；照旧名去翻会翻不到",
+  ],
+  [
+    HOOK,
+    /prettier 那一条判的只是|过一遍 prettier 就变成另一种/,
+    "现役格式化器是 oxfmt（prettier 已退役），措辞留旧名会让读者以为还有一条 prettier 判据",
+  ],
 ];
 
 describe("指南与钩子注释里的过期口径不许回来", () => {
@@ -104,5 +121,18 @@ describe("当前入口必须在场（只判「旧词不在」会退化成删空�
       '钩子里找不到 `run "文档引用与权威源一致" node scripts/gates/check-doc-references.cjs` —— ' +
         "判据说要回来却在执行面不见了",
     ).toBe(true);
+  });
+
+  it("钩子 D0 那两步 oxfmt 格式 / 格式化提交分离仍在（注释指向的执行面必须真在）", () => {
+    const hook = read(HOOK);
+    for (const token of [
+      "node scripts/gates/check-format.cjs --staged",
+      "node scripts/gates/check-reformat-only.cjs --staged",
+    ]) {
+      expect(
+        hook.includes(token),
+        `钩子里找不到 \`${token}\` —— 注释说这两步在 D0，执行面却不见了`,
+      ).toBe(true);
+    }
   });
 });
