@@ -186,6 +186,21 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
   `ai`）；工具失败回包 / 冲突提示同样带 `[agent:<名字>] ` 前缀。未声明身份时保持旧口径
   （`actorId: "workshop-bridge"`）。`SERVER_INSTRUCTIONS` 里也会提示客户端带上该头。
 
+### 应用内 MCP 限流（429 可续等）
+
+`POST /api/mcp` 每次都会新建 server / transport 并注册整套工具，属于贵端点，按请求体分三档 +
+各自独立滑动窗口（档位与预算的唯一出处在 `src/server/mcp/mcp-rate-limit-policy.ts`）：
+
+- `protocol`：`initialize` / `tools/list` 等协议方法；
+- `read`：只读工具（逐镜取图、轮询任务状态、列清单）；清单与 `registerTool` 的
+  `readOnlyHint: true` 精确对账（`workshop-mcp-inventory.test.ts`）；
+- `write`：写 / 生成类工具，以及无法解析的请求体（按最严档计）。
+
+桶键只由端点名与档位组成，不读 `x-forwarded-for` 之类客户端可伪造的请求头（换头换桶不再成立）；
+JSON-RPC 批量（数组）整批按最高档记一次，不按批内条数放大。超限回 HTTP 429 +
+`Retry-After`（秒）+ JSON-RPC 错误信封（`-32000`，`data.retryAfterSeconds` 与响应头同值），
+客户端按 `Retry-After` 续等即可，不必把端点当故障。
+
 ## 工具清单（以 `src/server/mcp/**` 的 `registerTool` 为权威源，下表逐条列全 —— 故意不写死数字）
 
 | 工具                                   | 作用                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
