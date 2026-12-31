@@ -917,6 +917,10 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "doc-check-face.mjs": {
+      "what": "`pnpm doc:check`（check-doc-references.cjs）的触发面：文档面 DOC_FACE / 权威源面 DOC_SOURCE_FACE / 改动范围表 READING_TABLE_FACE，供 verify:changed 的 docs 档与 doc-table 档按面判定",
+      "why": "模块件：只声明「哪些改动会让 doc:check / doc-reading-table 的结论变」并给 faceHits / docFaceHits 两个纯函数，本身不判成败（没有 process.exit）；执行者是 scripts/devtools/verify-changed.mjs（按面决定跑不跑）与 tests/verify-changed.test.ts（面判定 + 每条面命中在盘路径的断言）。面从原 verify-changed.mjs 搬出来，是为了让那份已超 R5 推荐规模的文件不再增长。"
+    },
     "doc-reading-map.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -2258,7 +2262,7 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 两档按文档面命中才跑）",
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
       "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
