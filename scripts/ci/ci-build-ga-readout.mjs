@@ -30,8 +30,8 @@
 /**
  * 回读格**按设计收工**时自己念的那一行（ISSUE #6515）。
  *
- * 逐字对的是 `ci-ga-verdict-readout.mjs` 的 `emitNoFact()` —— 那是这一格唯一一处
- * 「没判过」的统一出口（预算到顶与取证提前收工共用），所以只要那一行在正文里，
+ * 行首标记 `[ga-readout]` 与「没判过（fail-closed：没等到结论不许合）」那句话是
+ * 旧站内回读格（已随判决链收敛退役）唯一的「没判过」统一出口，所以只要那一行在正文里，
  * 这一格的退 2 就一定是判据的结论。形状对拍在 `tests/ci-build-readout.test.ts`。
  */
 const GA_READOUT_NO_FACT_LINE = /\[ga-readout\]\s*结论：exit 2\s*——\s*没判过/u;
@@ -83,8 +83,7 @@ export function gaReadoutExitLines({ kind, otherFailed }) {
            * 旧话术从这里推出「⇒ 没有代码红；下一动作是补读权（`repo-cnb-history:r`）或送
            * `GA_CALLBACK_SHA`」，两半都是错的方向：
            *   · 那枚读权在 PR 档**结构性拿不到**（#3491，且没有开关可改 #2551）⇒ 「补读权」
-           *     不是一个做得到的动作（同一句口径本仓已在 `ci-ga-verdict-hints.mjs` 的
-           *     `ownersDeniedLines` 写过：「所以「补读权」不是下一动作」——两处不许打架）；
+           *     不是一个做得到的动作（`tests/ci-token-scopes.test.ts` 钉着这条平台形态）；
            *   · 送 `GA_CALLBACK_SHA` 是**派发侧**的接线，读日志的人动不了它。
            * 可做的那一步是去取 GA 判红日志（附件挂在 PR 正文/评论，ISSUE #3454）。 */
           `${tag}   同一跑里没有别的失败格 —— 但门禁本体在 GA，CNB 侧只有这一格，` +
