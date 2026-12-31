@@ -31,7 +31,16 @@ const checkSessionConsistency = vi.hoisted(() =>
 );
 
 vi.mock("~/server/workshop/consistency-check", () => ({ checkSessionConsistency }));
-vi.mock("~/server/workshop/orchestrator", () => ({}));
+vi.mock("~/server/workshop/orchestrator", () => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+}));
 vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };

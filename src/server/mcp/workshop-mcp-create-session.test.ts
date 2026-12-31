@@ -10,6 +10,15 @@ import { describe, expect, it, vi } from "vitest";
 import { asRecord } from "~/lib/is-record";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   createSession: vi.fn(() => ({ projectId: "proj_new", sessionId: "sess_new" })),
   getSession: vi.fn(() => ({
     characters: [],

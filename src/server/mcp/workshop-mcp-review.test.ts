@@ -5,6 +5,15 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   generateImage: vi.fn(),
   submitVideo: vi.fn(),
   pollVideo: vi.fn(),

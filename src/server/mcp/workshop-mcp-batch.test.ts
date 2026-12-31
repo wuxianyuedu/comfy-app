@@ -7,6 +7,15 @@ import { normalizeProductionRun } from "~/lib/production/run-types";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   getRunStatus: vi.fn(() => ({
     action: { kind: "await_approval", stage: "storyboard" },
     projectId: "p1",

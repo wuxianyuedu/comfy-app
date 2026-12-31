@@ -6,6 +6,15 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   getSession: vi.fn(() => Promise.resolve({ id: "sess_1", projectId: "proj_1", shots: [] })),
 }));
 

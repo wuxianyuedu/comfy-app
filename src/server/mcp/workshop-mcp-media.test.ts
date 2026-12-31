@@ -11,6 +11,15 @@ import { normalizeProductionRun } from "~/lib/production/run-types";
 import type { RenderShotVideoResult, SubmitTaskResult } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   generateImage: vi.fn(() => ({ taskId: "t1" })),
   submitVideo: vi.fn(() => ({ clipTaskId: "ct1" })),
   pollVideo: vi.fn(() => ({ status: "done" })),

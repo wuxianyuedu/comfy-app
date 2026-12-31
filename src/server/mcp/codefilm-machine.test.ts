@@ -22,7 +22,16 @@ vi.mock("~/lib/log/app-runtime-log", async (importOriginal) => ({
   ...(await importOriginal<typeof AppRuntimeLogModule>()),
   createAppRuntimeLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
-vi.mock("~/server/workshop/orchestrator", () => ({}));
+vi.mock("~/server/workshop/orchestrator", () => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+}));
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));

@@ -26,6 +26,15 @@ const log = vi.hoisted(() => ({
 vi.mock("~/lib/core/logger", () => ({ logger: log }));
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   buildStoryboard: vi.fn(),
   generateScript: vi.fn(),
   getSession: vi.fn(),
