@@ -6,15 +6,19 @@
  *
  * 本地默认档只跑形态档 D0，`tsc` / `oxlint` / 受影响用例都在平台（规范 §13.5.25）；
  * 于是改完代码只能 `push → 等 CI → 看失败 → 再改`，一次类型 / lint / 用例问题
- * 要几十分钟才知道。本入口把「**这次改动面**」上的三档判据按成本从低到高串成一条，
+ * 要几十分钟才知道。本入口把「**这次改动面**」上的几档判据按成本从低到高串成一条，
  * 每一档都**调既有执行者**（这里不新造任何判据，也不改任何判据的参数）：
  *
  *   ① format    → `scripts/gates/check-format.cjs --changed`（改动面 ∩ 扫描面）
- *   ② lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
+ *   ② docs      → `scripts/gates/check-doc-references.cjs`（= `pnpm doc:check`）；改动面
+ *                 命中文档面（`docs/**` / `README.md` / `AGENTS.md` / `CHANGELOG.md` /
+ *                 `.githooks/pre-commit`）才跑，碰 `AGENTS.md` 那张改动范围表或它的
+ *                 数据源时按需加跑 `scripts/docs/doc-reading-table.mjs --check`
+ *   ③ lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
  *                 `--type-aware`、`--deny-warnings`），目标换成改动面里的源码文件
- *   ③ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
+ *   ④ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
  *                 增量缓存命中时数秒级）
- *   ④ tests     → `scripts/affected-tests/run-affected-tests.mjs --changed-stdin`
+ *   ⑤ tests     → `scripts/affected-tests/run-affected-tests.mjs --changed-stdin`
  *                 （`COMFY_AFFECTED_SEGMENT=affected`：只跑受影响面，固定结构清单归 CI 那格）
  *
  * ## 并发：本地默认单 worker（受控）
@@ -27,14 +31,14 @@
  *
  * ## 三态与边界
  *
- * 退出码 `0` = 四档全绿；`1` = 有档红；`2` = **没跑起来或改动面为空**（不冒充绿）。
+ * 退出码 `0` = 各档全绿；`1` = 有档红；`2` = **没跑起来或改动面为空**（不冒充绿）。
  * 每档都带自己的墙钟预算（默认 180s，`COMFY_VERIFY_BUDGET_MS` 可调）：到点按
  * 「没跑起来」收，不把超时读成通过（规范 §13.5.25.1）。
  *
  * 用法：
- *   pnpm verify:changed                       按相对基线的改动面（含工作区）跑四档
+ *   pnpm verify:changed                       按相对基线的改动面（含工作区）跑各档
  *   pnpm verify:changed --changed a.ts b.ts  显式点名改动面（改名旧侧自己给；此时 format 档跳过）
- *   pnpm verify:changed --no-tests           只跑 format / lint / typecheck
+ *   pnpm verify:changed --no-tests           只跑 format / docs / lint / typecheck
  *   pnpm verify:changed --workers 4          本地并发（缺省 1）
  *   pnpm verify:changed --json               机器可读（逐步读数 + 退码）
  *   pnpm verify:changed --help
@@ -50,6 +54,7 @@ import { gateResult } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep, runPnpmSync } from "../lib/proc.mjs";
+import { faceMatches } from "../gates/fixed-gate-input-faces.mjs";
 import { lintArgvOf } from "../gates/recompute-lint.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
@@ -105,6 +110,47 @@ export function parseArgs(argv) {
  */
 export function sourceTargetsOf(files, exists = (rel) => fs.existsSync(path.join(ROOT, rel))) {
   return files.filter((rel) => SOURCE_EXTENSIONS.has(path.extname(rel)) && exists(rel));
+}
+
+/**
+ * 「文档面」的触发面：`check-doc-references.cjs` 读的那几类文件 + 它自己的登记表。
+ *
+ * 为什么不是「改了 `docs/**` 就算」（口径见 `scripts/gates/check-doc-references.cjs`）：
+ * 它判的既有 `SCOPED_DOCS`（`docs/standards/**`、`docs/guides/**`、`docs/product/**`），
+ * 也有 `AGENTS.md` / `README.md` / `docs/README.md` / `docs/reference-facts.md` /
+ * `CHANGELOG.md` 那几份根级入口，还有 `package.json`（`checkLedgerCommands` 与
+ * 「哪条命令在哪跑」那几条对着它核）与 `.githooks/pre-commit`（§13.1 清单 ⇄ D 组
+ * 逐条一致）。改这几份会把它弄红，漏掉哪一条就等于留一个「本地绿、提交被拦」的口。
+ */
+const DOC_FACE = [
+  "docs/**",
+  "README.md",
+  "AGENTS.md",
+  "CHANGELOG.md",
+  "docs/reference-facts.md",
+  "package.json",
+  ".githooks/pre-commit",
+];
+
+/** `doc-reading-table.mjs --check` 的输入面：那张表本体 + 它的数据源（`AGENTS.md` 里那段是产物）。 */
+const READING_TABLE_FACE = [
+  "AGENTS.md",
+  "scripts/docs/doc-reading-map.mjs",
+  "scripts/docs/doc-reading-table.mjs",
+];
+
+/**
+ * 改动面有没有碰到这份「面」。
+ *
+ * 匹配语义不另写一份：复用 `scripts/gates/fixed-gate-input-faces.mjs` 的 `faceMatches`
+ * （与 `pnpm gates:which` / `doc-reading-map.mjs` 同一份 glob 口径）。
+ *
+ * @param {string[]} files 仓库相对路径
+ * @param {readonly string[]} patterns
+ * @returns {boolean}
+ */
+export function faceHits(files, patterns = DOC_FACE) {
+  return files.some((rel) => patterns.some((p) => faceMatches(rel, p)));
 }
 
 /**
@@ -207,6 +253,62 @@ function runFormat() {
   return {
     code: codeOf(r),
     detail: headOf(out) || "check-format.cjs --changed",
+    tail: tailOf(out),
+  };
+}
+
+/**
+ * 跑 docs 档（`check-doc-references.cjs` = `pnpm doc:check`）。
+ *
+ * 改动面没碰文档面时按面跳过（它判的是文档里的裸值 / 路径 / 命令与权威源一致，
+ * 与源码改动无关）；碰了就一定跑 —— 它在平台侧与 D0 里都会跑，本地漏掉这一档
+ * 的结果正是「四档全绿、提交时被拦」。
+ *
+ * @param {string[]} files
+ * @param {string} [root] 仓库根（判据按它算自己的根；用例在一次性克隆里跑它）
+ * @returns {{code: number, detail: string, tail: string}}
+ */
+export function runDocReferences(files, root = ROOT) {
+  if (!faceHits(files, DOC_FACE)) {
+    return { code: 0, detail: "改动面没碰文档面 —— 按面未触及跳过", tail: "" };
+  }
+  const r = runGateStep(process.execPath, ["scripts/gates/check-doc-references.cjs"], {
+    cwd: root,
+    timeoutMs: STEP_BUDGET_MS,
+    echo: false,
+  });
+  const out = `${r.stdout}\n${r.stderr}`;
+  return {
+    code: codeOf(r),
+    detail: headOf(out) || "check-doc-references.cjs（= pnpm doc:check）",
+    tail: tailOf(out),
+  };
+}
+
+/**
+ * 跑 doc-table 档（`doc-reading-table.mjs --check`）：AGENTS.md 那张「强制先读规范文档的
+ * 改动范围」表与它的数据源逐格一致。
+ *
+ * 面比 docs 档窄（只有这三份），按面跳过；`--check` 退 1 = 表与数据不一致、退 2 = 没跑成
+ * （围栏缺失），两态都不冒充绿。
+ *
+ * @param {string[]} files
+ * @param {string} [root] 仓库根
+ * @returns {{code: number, detail: string, tail: string}}
+ */
+export function runDocReadingTable(files, root = ROOT) {
+  if (!faceHits(files, READING_TABLE_FACE)) {
+    return { code: 0, detail: "改动面没碰改动范围表及其数据源 —— 按面未触及跳过", tail: "" };
+  }
+  const r = runGateStep(process.execPath, ["scripts/docs/doc-reading-table.mjs", "--check"], {
+    cwd: root,
+    timeoutMs: STEP_BUDGET_MS,
+    echo: false,
+  });
+  const out = `${r.stdout}\n${r.stderr}`;
+  return {
+    code: codeOf(r),
+    detail: headOf(out) || "doc-reading-table.mjs --check",
     tail: tailOf(out),
   };
 }
@@ -321,7 +423,7 @@ function main(argv) {
   if (args.help) {
     process.stdout.write(
       "用法：pnpm verify:changed [--changed <路径…>] [--no-tests] [--workers <n>] [--json]\n" +
-        "  按改动面串跑 format / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
+        "  按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
         "  退出码：0 全绿 / 1 有档红 / 2 没跑起来或改动面为空（不冒充绿）。\n",
     );
     return 0;
@@ -375,6 +477,8 @@ function main(argv) {
       tail: "",
     });
   }
+  push("docs", runDocReferences(files));
+  push("doc-table", runDocReadingTable(files));
   push("lint", runLint(sourceTargetsOf(files)));
   push("typecheck", runTypecheck());
   if (args.noTests) {
@@ -398,7 +502,7 @@ function main(argv) {
     );
   } else {
     process.stdout.write(
-      `${TAG} 改动面 ${files.length} 个文件（${via}）· 四档合计退码 ${code}` +
+      `${TAG} 改动面 ${files.length} 个文件（${via}）· 各档合计退码 ${code}` +
         `${code === 0 ? "（绿）" : code === 1 ? "（有档红）" : "（没跑起来，不是绿）"}\n`,
     );
   }
