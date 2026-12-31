@@ -16,12 +16,12 @@ export const mockFactory01 = () => ({
 });
 
 export const mockFactory02 = async () => {
-  const { createTestDb } = await import("./test-db");
+  const { createTestDb } = await import("../harness/test-db");
   return { db: createTestDb() };
 };
 
 export const mockFactory03 = async () => {
-  const { createTestDb } = await import("./test-db");
+  const { createTestDb } = await import("../harness/test-db");
   return { db: createTestDb() };
 };
 
@@ -46,7 +46,7 @@ export const mockFactory08 = (getToast: () => unknown) => ({ useToast: () => get
 export const mockFactory09 = () => ({});
 
 export const mockFactory10 = async () => {
-  const { createTestDb } = await import("./test-db");
+  const { createTestDb } = await import("../harness/test-db");
   return { db: createTestDb() };
 };
 
@@ -76,7 +76,7 @@ export const mockFactory18 = (requireRequestUser: () => unknown) => ({
 });
 
 export const mockFactory19 = async () => {
-  const { createTestDb } = await import("./test-db");
+  const { createTestDb } = await import("../harness/test-db");
   return { workshopDb: createTestDb() };
 };
 

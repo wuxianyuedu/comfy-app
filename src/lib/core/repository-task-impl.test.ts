@@ -21,7 +21,7 @@
  */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createTestDb, seedUser, type TestDb } from "../../../tests/helpers/test-db";
+import { createTestDb, seedUser, type TestDb } from "../../../tests/harness/test-db";
 import { task } from "~/server/db/schema";
 import { isRecord } from "~/lib/is-record";
 import { LOGS_MAX_LINES } from "../comfyui/runner-state";

@@ -43,7 +43,7 @@ import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-en
 import { execStoryboard } from "~/server/agent/run-engine-execs-script";
 import { db } from "~/server/db";
 import { episode } from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-qa-run";

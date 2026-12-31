@@ -13,7 +13,7 @@ vi.mock("~/lib/core/logger", async () =>
 import { createCallerFactory } from "~/server/api/trpc";
 import { farmRouter } from "~/server/api/routers/farm";
 import { createRenderFarmRepo } from "~/lib/core/repository-render-farm";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(farmRouter);

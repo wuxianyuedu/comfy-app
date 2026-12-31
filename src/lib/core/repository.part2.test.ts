@@ -26,7 +26,7 @@ vi.mock("~/server/db", async () =>
 import { workflowTemplateRepository } from "~/lib/core/repository-workflow-template";
 import { workflowModelTagRepository } from "~/lib/core/repository-model-tag";
 
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

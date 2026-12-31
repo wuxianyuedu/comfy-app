@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { createTaskRepoImpl } from "~/lib/core/repository-task-impl";
 import { task } from "~/server/db/schema";
-import { createTestDb, seedUser } from "./helpers/test-db";
+import { createTestDb, seedUser } from "./harness/test-db";
 
 const db = createTestDb();
 /* createTestDb 走 sqlite-proxy（ISSUE #2586），与 TaskRepoDb 的结构约束同源，

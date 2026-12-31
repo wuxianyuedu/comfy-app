@@ -62,7 +62,7 @@ import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
 import { approvePendingChangesForProject } from "~/server/lib/change-request";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

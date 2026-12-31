@@ -12,7 +12,7 @@ vi.mock("./db", async () =>
 import { eq } from "drizzle-orm";
 import { isRecord } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";
-import { getTestDb, seedProject, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedProject, seedUser } from "../../../tests/harness";
 import { production, project, workshopSession } from "../db/schema";
 import { auditLog } from "../db/schema-llm";
 import { workshopDb } from "./db";

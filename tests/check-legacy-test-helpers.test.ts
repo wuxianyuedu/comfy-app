@@ -14,6 +14,10 @@ const { test, expect } = defineGateRepo({
       "tests/sample.test.ts",
       [importLine("./helpers/test-db"), 'it("seed", () => {});', ""].join("\n"),
     );
+    repo.write(
+      "tests/harness-adopter.test.ts",
+      [importLine("./harness"), 'it("harness", () => {});', ""].join("\n"),
+    );
     repo.git("init", "-q");
     repo.git("add", "-A");
     repo.commit("seed");
@@ -87,9 +91,23 @@ test("注释与字符串里的旧入口文本不计数", ({ repo }) => {
   expect(r.code, r.output).toBe(0);
 });
 
-test("--report 输出例行读数且恒绿", ({ repo }) => {
+test("tests/helpers 下的测试文件不享受整目录豁免", ({ repo }) => {
+  repo.write(
+    "tests/helpers/fresh.test.ts",
+    [importLine("./test-db"), 'it("x", () => {});', ""].join("\n"),
+  );
+  repo.git("add", "tests/helpers/fresh.test.ts");
+  const r = repo.run(["--staged"]);
+  expectGateRan(r);
+  expect(r.code).toBe(1);
+  expect(r.output).toContain("tests/helpers/fresh.test.ts");
+});
+
+test("--report 输出存量与 harness 采用量读数且恒绿", ({ repo }) => {
   const r = repo.run(["--report"]);
   expectGateRan(r);
   expect(r.code, r.output).toBe(0);
   expect(r.output).toContain("存量读数");
+  expect(r.output).toContain("旧测试基建引用 1 处 / 1 份文件");
+  expect(r.output).toContain("harness 采用量 1 处 / 1 份文件");
 });

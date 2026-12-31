@@ -32,7 +32,7 @@ import {
 } from "~/lib/core/repository-user";
 import { decryptLlmKey } from "~/lib/llm/secrets";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { armStatementFailure, getTestDb, seedRemoteModel } from "../../../tests/helpers/test-db";
+import { armStatementFailure, getTestDb, seedRemoteModel } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

@@ -33,7 +33,7 @@ import { normalizeProductionRun, toRunView } from "~/lib/production/run-types";
 import { execImages } from "~/server/agent/run-images";
 import { db } from "~/server/db";
 import { episode } from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

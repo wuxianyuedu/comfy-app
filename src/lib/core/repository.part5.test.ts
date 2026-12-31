@@ -25,7 +25,7 @@ vi.mock("~/server/db", async () =>
  *  末尾「零消费导出」那一组断言。 */
 import { taskRepository } from "~/lib/core/repository-task";
 
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

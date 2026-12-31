@@ -27,7 +27,7 @@ import {
   seedUser,
   seedWorkflowTemplate,
   type TestDb,
-} from "../../../../tests/helpers/test-db";
+} from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(assetRouter);

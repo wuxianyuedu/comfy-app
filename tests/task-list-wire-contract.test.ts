@@ -10,7 +10,7 @@ import { historyTaskRowSchema } from "~/lib/project-canvas/history-panel-client"
 import { createCallerFactory } from "~/server/api/trpc";
 import { taskRouter } from "~/server/api/routers/task";
 import { missingFromWire } from "./helpers/wire-contract";
-import { getTestDb, seedTask, seedUser, type Row } from "./helpers/test-db";
+import { getTestDb, seedTask, seedUser, type Row } from "./harness";
 import { makeCtx } from "./helpers/trpc";
 import {
   fetchVideoTasks,

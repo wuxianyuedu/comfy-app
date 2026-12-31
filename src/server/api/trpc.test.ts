@@ -46,7 +46,7 @@ import {
 } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { checkRateLimit, resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
-import { getTestDb, seedUser, type Row } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type Row } from "../../../tests/harness";
 import { makeCtx } from "../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(

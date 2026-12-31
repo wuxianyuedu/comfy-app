@@ -30,7 +30,7 @@ vi.mock("~/lib/network/outbound-url-core", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { assetRouter } from "~/server/api/routers/asset";
-import { getTestDb, seedTask, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(assetRouter);

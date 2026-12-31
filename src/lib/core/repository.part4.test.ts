@@ -26,7 +26,7 @@ vi.mock("~/server/db", async () =>
 import { NotFoundError } from "~/lib/core/errors";
 import { taskRepository } from "~/lib/core/repository-task";
 
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

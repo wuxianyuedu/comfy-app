@@ -44,7 +44,7 @@ import { runControlDecision } from "~/lib/production/run-control";
 import { createRunSpend } from "~/lib/production/run-spend";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
-import { getTestDb, seedTask, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

@@ -20,7 +20,7 @@ vi.mock("~/server/db", async () =>
 
 import { workflowTemplateVersionRepository } from "~/lib/core/repository-workflow-template-version";
 import { workflowTemplateRepository } from "~/lib/core/repository-workflow-template";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/harness";
 import { WORKFLOW_VERSION_LIMIT } from "~/lib/workflow/workflow-version";
 
 const tdb = getTestDb();

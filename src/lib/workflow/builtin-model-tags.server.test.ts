@@ -23,12 +23,7 @@ import {
   removeBuiltinModelTag,
   renameBuiltinModelTag,
 } from "~/lib/workflow/builtin-model-tags.server";
-import {
-  getTestDb,
-  seedUser,
-  seedWorkflowTemplate,
-  type TestDb,
-} from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate, type TestDb } from "../../../tests/harness";
 
 const tdb: TestDb = getTestDb();
 const roots: Array<string> = [];

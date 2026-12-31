@@ -38,7 +38,7 @@ import {
   seedTask,
   seedUser,
   type TestDb,
-} from "../../../tests/helpers/test-db";
+} from "../../../tests/harness";
 
 const tdb: TestDb = getTestDb();
 

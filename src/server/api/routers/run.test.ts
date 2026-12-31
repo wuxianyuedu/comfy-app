@@ -68,7 +68,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { scriptDigestOf } from "~/lib/production/run-types";
 import { normalizeProductionRun } from "~/lib/production/run-normalize";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import {
   seedProductionWithWorkflows,
   TEST_IMAGE_WORKFLOW_ID,

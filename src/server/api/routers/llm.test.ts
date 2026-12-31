@@ -188,7 +188,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repository";
 import type { LlmConfig } from "~/server/db/schema";
 import { llmRouter } from "~/server/api/routers/llm";
-import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/harness";
 import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(llmRouter);

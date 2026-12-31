@@ -27,7 +27,7 @@ import { isRecord } from "~/lib/is-record";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository-film";
 import { userRepository } from "~/lib/core/repository-user";
 import { db } from "~/lib/db";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

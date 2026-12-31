@@ -1,6 +1,6 @@
 /* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
- * `tests/helpers/test-db.ts` 的内联 DDL 必须跟 `src/server/db/schema.ts` 同步：测试库用的是手写 `CREATE TABLE`，加列时
+ * `tests/harness/test-db-schema.ts` 的内联 DDL 必须跟 `src/server/db/schema.ts` 同步：测试库用的是手写 `CREATE TABLE`，加列时
  * 漏改 helper 报 `SqliteError: table task has no column named rawCli` 却指向 drizzle 栈（ADR §14 D1 4-B2 踩过）。只比列名
  * 集合；JSON `{ mode: "json" }` 盖不住；刻意精简/残缺的 DDL（`executor-host.test.ts` 等）不在范围内，扫进来会误报成漂移。
  */
@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 import * as schema from "~/server/db/schema";
-import { createTestDb, type TestDb } from "./helpers/test-db";
+import { createTestDb, type TestDb } from "./harness/test-db";
 
 let tdb: TestDb;
 
@@ -79,7 +79,7 @@ describe("测试库的表结构与 schema.ts 同步", () => {
       const extra = present.filter((column) => !columns.includes(column));
       if (missing.length) {
         offenders.push(
-          `${name}：DDL 缺列 ${missing.join(", ")}（改 tests/helpers/test-db.ts 的 CREATE TABLE）`,
+          `${name}：DDL 缺列 ${missing.join(", ")}（改 tests/harness/test-db-schema.ts 的 CREATE TABLE）`,
         );
       }
       if (extra.length) {

@@ -51,7 +51,7 @@ import {
   removeBuiltinModelTag,
 } from "~/lib/workflow/builtin-model-tags.server";
 import { workflowModelRouter } from "~/server/api/routers/workflow-model";
-import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx, makeUser, trpcErrorCode } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowModelRouter);

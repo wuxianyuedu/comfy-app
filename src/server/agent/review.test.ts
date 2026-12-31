@@ -41,7 +41,7 @@ import {
   reviewShotImage,
   reviseScript,
 } from "~/server/agent/review";
-import { getTestDb, seedTask, seedUser, type Row } from "../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser, type Row } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";
