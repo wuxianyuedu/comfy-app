@@ -1045,6 +1045,8 @@ git 注销登记。别手敲 `cmd /c rmdir` 再丢掉退出码 —— 那一形�
 - 默认套件 `pnpm test`（unit + integration）不启动长时间真实子进程、不扫全仓；门禁 / CI / 文档配置
   类用例归 `pnpm test:gates`（测试分层见 `scripts/affected-tests/test-layers.mjs`），真实外部进程能注入
   的注入、能缩成小夹具的就地缩，不把「机器快慢」带进默认反馈环。
+- **用例体无断言**走读数档：`pnpm test:budget` 额外列出「回调里未直接出现 expect/assert」的
+  `file:line :: 用例名` 候选（只出候选、不判红，含 `e2e`）；候选由人逐条确认，不把启发式候选当判决。
 
 **低收益测试的收口**：
 
