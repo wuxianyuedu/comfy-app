@@ -108,7 +108,7 @@ export async function verifyPushedRef(deps) {
     return {
       attempts: read.attempts,
       code: CODE.NO_FACT,
-      note: `回读没通（exit ${String(read.code)}）⇒ 远端到没到没结论`,
+      note: `回读没通（exit ${String(read.code)}）⇒ 远端到没到没结论（测量缺失，可重试；不是判据红）`,
       remoteSha: null,
     };
   }
@@ -391,4 +391,59 @@ export async function verifyLfsObjects(deps) {
     objects: parsed.objects.length,
     objectsText: `${String(parsed.objects.length)}/${String(parsed.objects.length)}`,
   };
+}
+
+/**
+ * 推送后回读失败的统一收尾（PR 档带派发留痕，master 档不传 leave）：
+ * exit 2 回读没通要明说「没结论、可重试、不是内容判据红」；exit 1 仍按事实红报。
+ *
+ * @param {{ lfs: {attempts:number, elapsedMs:number, objects:string|null}, push: {attempts:number}, refCheck: {code:number, note:string}, prefix: string, log: (line:string)=>void, summarize: (fields:any)=>void, leave?: ((ok:boolean, reason:string)=>void) | null }} io
+ * @returns {number} 原样交回 refCheck.code（三态不改）
+ */
+export function reportMirrorRefCheckFailure({
+  leave,
+  lfs,
+  log,
+  prefix,
+  push,
+  refCheck,
+  summarize,
+}) {
+  const noFact = refCheck.code === CODE.NO_FACT;
+  log(`[${prefix}] 结论：exit ${String(refCheck.code)} —— ${refCheck.note}`);
+  if (noFact) {
+    let action =
+      "下一动作：网络恢复后重跑（`pnpm ship --rerun-ci` 或重推空提交重派流水线），不必改这次改动";
+    if (prefix === "mirror") {
+      action =
+        "下一动作：网络恢复后直接重跑 `pnpm ship --rerun-ci`（或重推空提交重派流水线），不必改这次改动";
+    }
+    log(
+      `[${prefix}] 不是内容判据红：远端回读没拿到回话（超时 / egress 断流）⇒ 远端到没到还量不到；${action}`,
+    );
+  }
+  let wire = `推了但没到位（${refCheck.note}）`;
+  if (noFact) {
+    wire = `回读没通（没结论，可重试；${refCheck.note}）`;
+  }
+  const fields = {
+    elapsedMs: lfs.elapsedMs,
+    lfs: true,
+    objects: lfs.objects,
+    retries: lfs.attempts - 1 + (push.attempts - 1),
+    wire,
+  };
+  if (noFact) {
+    summarize({ ...fields, inconclusive: true });
+  } else {
+    summarize(fields);
+  }
+  if (leave) {
+    let kind = "回读不符";
+    if (noFact) {
+      kind = "回读没通";
+    }
+    leave(false, `refs 推送后${kind}（${refCheck.note}）⇒ 派发没发生`);
+  }
+  return refCheck.code;
 }

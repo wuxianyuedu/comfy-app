@@ -394,6 +394,7 @@ export function parseLfsObjectCount(text) {
  * @param {number} [v.elapsedMs] LFS 那一跳的墙钟（毫秒）
  * @param {number} [v.retries] LFS 那一跳消耗的重试次数
  * @param {string | null} [v.dispatch] 派发那一跳的结论（master 档没有这一跳 ⇒ `null`）
+ * @param {boolean} [v.inconclusive] 没拿到结论（例如推送后回读超时 ⇒ 按三态退 2，不是判据红）
  * @param {boolean} [v.readout] 读数档
  * @returns {string} 一行 Markdown/纯文本小结
  */
@@ -401,6 +402,7 @@ export function renderMirrorSummary({
   dispatch = null,
   elapsedMs = 0,
   failure = null,
+  inconclusive = false,
   lfs = null,
   objects = null,
   prefix,
@@ -408,7 +410,13 @@ export function renderMirrorSummary({
   retries = 0,
   wire,
 }) {
-  const label = readout ? "读数档：不影响流水线结论" : "判决";
+  let label = "判决";
+  if (inconclusive) {
+    label = "没结论（可重试；不是判据红）";
+  }
+  if (readout) {
+    label = "读数档：不影响流水线结论";
+  }
   const lfsText =
     lfs === null
       ? "没跑（LFS 先行，wire 还没到这一跳）"

@@ -65,7 +65,7 @@ flowchart TD
 | #   | 跳                                        | 执行者                                                          | 判据 / 读数                                                                                                                                                                            |
 | --- | ----------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | PR 事件起唯一质量门禁                     | `.cnb.yml`                                                      | 一把锁 `pr-$CNB_PULL_REQUEST_IID`，`cancel-in-progress` 换代旧跑                                                                                                                       |
-| 2   | 镜像同步：推 LFS 对象 → 推 refs → 派发 GA | `scripts/ci/ci-github-mirror-push.mjs`                          | 15m 外框；LFS 对象先于 refs 推；令牌缺席/被拒折红（GA 没跑起来 = 不许合）                                                                                                              |
+| 2   | 镜像同步：推 LFS 对象 → 推 refs → 派发 GA | `scripts/ci/ci-github-mirror-push.mjs`                          | 15m 外框；LFS 对象先于 refs 推；令牌缺席/被拒折红（GA 没跑起来 = 不许合）；推送后回读超时按三态退 2（没结论，不是判据红），`ship --diagnose` 点名可重试出口 `pnpm ship --rerun-ci`     |
 | 3   | GA 三格判据                               | `.github/workflows/pr-gate.yml`                                 | `static-gates`（含静态结构、类型检查、oxfmt、ESLint 零警告、lib Node-only 等，45m）/ `test-gates`（固定结构用例 + 受影响用例，90m）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁，60m） |
 | 4   | 失败日志 relay                            | 同文件 `pr-failure-comment`                                     | `needs` 三格 + `if: always()` + `continue-on-error` + 5m；只跑 `ci-ga-logs-relay.mjs`，**不再向 CNB 回送 verdict**                                                                     |
 | 5   | 直接回读 GA 判决                          | `scripts/ci/ci-github-verdict-read.mjs`                         | 站内轮询 GitHub Actions runs API（认领本跑 `display_title` 的 sha）；预算 70m，外框 75m；回读 `conclusion` 三态退码                                                                    |
@@ -91,7 +91,8 @@ flowchart TD
 3. 结构正证据表明不会产生 run（workflow 不存在 / 未监听 dispatch / 分支过滤）；
 4. 连续多轮认领不到目标 sha（`display_title` 没带本跑 sha）；
 5. 派发回执缺失 / 上游镜像失败导致 GA run 根本不存在；
-6. 镜像脚本自身前提不全（令牌 / sha 缺席）。
+6. 镜像脚本自身前提不全（令牌 / sha 缺席）；
+7. 镜像推送后回读超时（`git ls-remote` 没拿到回话）：脚本退 2，平台格记 error，但这是测量缺失不是判据红；不改代码，网络恢复后重跑 `pnpm ship --rerun-ci`。
 
 ---
 

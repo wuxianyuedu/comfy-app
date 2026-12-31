@@ -14,7 +14,11 @@ import {
   MANUAL_PR_MARKER,
   resolvePrTitle,
 } from "./ci-mirror-payload.mjs";
-import { verifyLfsObjects, verifyPushedRef } from "./ci-mirror-push-verify.mjs";
+import {
+  verifyLfsObjects,
+  verifyPushedRef,
+  reportMirrorRefCheckFailure,
+} from "./ci-mirror-push-verify.mjs";
 import {
   PUSH_MAX_ATTEMPTS,
   realRunGit,
@@ -388,15 +392,7 @@ export async function runMirror(io) {
     url,
   });
   if (refCheck.code !== CODE.OK) {
-    log(`[mirror] 结论：exit ${String(refCheck.code)} —— ${refCheck.note}`);
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      lfs: true,
-      objects: lfs.objects,
-      retries: lfs.attempts - 1 + (push.attempts - 1),
-      wire: `推了但没到位（${refCheck.note}）`,
-    });
-    leave(false, `refs 推送后回读不符（${refCheck.note}）⇒ 派发没发生`);
+    reportMirrorRefCheckFailure({ leave, lfs, log, prefix: "mirror", push, refCheck, summarize });
     return refCheck.code;
   }
   log(`[mirror] 推送后回读：${refCheck.note}`);

@@ -336,6 +336,15 @@ describe("纯函数" + " · 第 1 段", () => {
     });
     expect(readout).toContain("读数档：不影响流水线结论");
     expect(readout).toContain(`LFS=败（类别：${LFS_FAILURE_KINDS.AUTH}）`);
+    const inconclusive = renderMirrorSummary({
+      elapsedMs: 60_000,
+      inconclusive: true,
+      lfs: true,
+      objects: "2/2",
+      prefix: "mirror",
+      wire: "回读没通（没结论，可重试）",
+    });
+    expect(inconclusive.startsWith("[mirror] 小结（没结论（可重试；不是判据红））：")).toBe(true);
     /* 通那一档不给「下一步」编动作。 */
     const ok = renderMirrorSummary({
       elapsedMs: 300,
