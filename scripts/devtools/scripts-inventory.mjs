@@ -23,13 +23,18 @@
  *   pnpm scripts:inventory                 # 摘要 + 无引用候选
  *   pnpm scripts:inventory --json          # 结构化读数
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
- *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整
+ *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + 本次 diff 贡献（趋势读数）
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
+import {
+  collectDiffContribution,
+  formatDiffContribution,
+  hasDiffChanges,
+  resolveDiffBase,
+} from "./scripts-inventory-diff.mjs";
 import {
   checkInventory,
   registryProblems,
@@ -37,6 +42,11 @@ import {
   trendSummary,
 } from "./scripts-inventory-checks.mjs";
 
+export {
+  collectDiffContribution,
+  formatDiffContribution,
+  resolveDiffBase,
+} from "./scripts-inventory-diff.mjs";
 export { checkInventory, registryProblems, trendSummary } from "./scripts-inventory-checks.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -49,6 +59,8 @@ const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py
 /** @typedef {{trend: Record<string, number>, independent: Array<{path: string, kind: string, why: string}>}} Baseline */
 /** @typedef {{path: string, stage: string, status: string, why: string, lines: number, mtime: string, entrySources: Array<string>, callers: Array<string>, tests: Array<string>, docs: Array<string>}} Row */
 /** @typedef {{measured: Record<string, number>, trend: Record<string, number>, problems: Array<Row>, registryProblems: Array<string>, rows: Array<Row>}} Inventory */
+/** @typedef {{ref: string, sha: string}} DiffBase */
+/** @typedef {{filesAdded: number, filesModified: number, filesDeleted: number, linesAdded: number, linesDeleted: number, netLines: number, gatesAdded: number, addedPaths: Array<string>}} DiffContribution */
 
 /** 解析参数；拼错即退 2，不静默回落到全表。
  * @param {string[]} argv
@@ -419,12 +431,20 @@ export function main(argv = process.argv.slice(2)) {
     console.error(`${TAG} ${args.bad.join("；")}`);
     return 2;
   }
+  /** @type {Inventory} */
   let inv;
   try {
     inv = buildInventory(ROOT, readBaseline(ROOT));
   } catch (error) {
     console.error(`${TAG} 取不到事实：${error instanceof Error ? error.message : String(error)}`);
     return 2;
+  }
+  /** @type {{base: DiffBase | null, diff: DiffContribution | null}} */
+  let checkContext = { base: null, diff: null };
+  if (args.check) {
+    const base = resolveDiffBase(ROOT);
+    const diff = base ? collectDiffContribution(ROOT, base.sha) : null;
+    checkContext = { base, diff };
   }
   if (args.report) {
     const target = path.isAbsolute(args.report) ? args.report : path.join(ROOT, args.report);
@@ -433,6 +453,14 @@ export function main(argv = process.argv.slice(2)) {
     console.log(`${TAG} 全量清单已落盘：${target}`);
   }
   if (args.json) {
+    const diffContribution =
+      checkContext.diff && checkContext.base
+        ? {
+            base: checkContext.base.ref,
+            baseSha: checkContext.base.sha,
+            ...checkContext.diff,
+          }
+        : null;
     console.log(
       JSON.stringify(
         {
@@ -440,6 +468,7 @@ export function main(argv = process.argv.slice(2)) {
           trend: inv.trend,
           problems: inv.problems,
           registryProblems: inv.registryProblems,
+          diffContribution,
         },
         null,
         2,
@@ -453,6 +482,11 @@ export function main(argv = process.argv.slice(2)) {
     }
     for (const line of inv.registryProblems) {
       console.log(`  - ${line}`);
+    }
+    if (checkContext.base && checkContext.diff && hasDiffChanges(checkContext.diff)) {
+      for (const line of formatDiffContribution(checkContext.diff, checkContext.base)) {
+        console.log(line);
+      }
     }
   }
   return args.check ? checkInventory(inv) : 0;

@@ -35,7 +35,7 @@ vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
 
 import { buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
 import { reimportFromSource } from "~/lib/comfyui/import-source";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "./harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

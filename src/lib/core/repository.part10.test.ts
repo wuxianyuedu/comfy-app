@@ -33,7 +33,7 @@ import { decryptLlmKey } from "~/lib/llm/secrets";
 import type { DbExecutor } from "~/lib/core/repository-executor-types";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { postRepository } from "~/lib/core/repository-post";
-import { armStatementFailure, getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { armStatementFailure, getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

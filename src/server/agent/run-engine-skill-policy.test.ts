@@ -65,7 +65,7 @@ import { execCharacterRefs } from "~/server/agent/run-character-refs";
 import { filmOptionsFromRun } from "~/server/agent/run-film-options";
 import { execImages } from "~/server/agent/run-images";
 import { execScript, execStoryboard } from "~/server/agent/run-engine-execs-script";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-skill-run";

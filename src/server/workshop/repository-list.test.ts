@@ -8,7 +8,7 @@ vi.mock("./db", async () =>
   (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
 );
 
-import { getTestDb } from "../../../tests/helpers/test-db";
+import { getTestDb } from "../../../tests/harness";
 import { workshopSession } from "../db/schema";
 import { workshopDb } from "./db";
 import { listSessions } from "./repository";

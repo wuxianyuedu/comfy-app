@@ -95,7 +95,7 @@ describe("codefilm / compose-plan（纯）", () => {
 
 describe("codefilm / compose 执行器", () => {
   beforeEach(async () => {
-    const { getTestDb } = await import("./helpers/test-db");
+    const { getTestDb } = await import("./harness");
     getTestDb().$reset();
   });
 

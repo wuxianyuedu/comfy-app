@@ -12,7 +12,7 @@ import {
 } from "~/lib/media/task-images-client";
 import { createCallerFactory } from "~/server/api/trpc";
 import { taskRouter } from "~/server/api/routers/task";
-import { getTestDb, seedTask, seedUser, type Row } from "./helpers/test-db";
+import { getTestDb, seedTask, seedUser, type Row } from "./harness";
 import { makeCtx } from "./helpers/trpc";
 import { missingFromWire, throughJsonWire } from "./helpers/wire-contract";
 

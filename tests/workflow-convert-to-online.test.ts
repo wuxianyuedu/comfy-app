@@ -60,7 +60,7 @@ vi.mock("~/lib/workflow/builtin-workflows/store.server", async (importOriginal) 
 import { buildWorkflowTree } from "~/components/studio/workflow-library/workflow-tree";
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "./harness";
 import { errorEnvelope, makeCtx } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

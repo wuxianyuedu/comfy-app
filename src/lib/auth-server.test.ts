@@ -19,7 +19,7 @@ vi.mock("~/server/db", async () =>
 );
 
 import { getServerUser, requireServerUser } from "~/lib/auth-server";
-import { getTestDb, seedUser } from "../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../tests/harness";
 
 const tdb = getTestDb();
 const DEMO_EMAIL = process.env["DEMO_USER_EMAIL"] ?? "demo@comfy.app";

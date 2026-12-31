@@ -19,7 +19,7 @@ vi.mock("~/lib/core/logger", async () =>
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
-import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

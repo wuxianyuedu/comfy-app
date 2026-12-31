@@ -7,7 +7,7 @@ import { vi } from "vitest";
 
 /** 内存库替身：`~/server/db` 的 `db` 出口换成 `createTestDb()`。 */
 export async function dbMockBoundary() {
-  const { createTestDb } = await import("./test-db");
+  const { createTestDb } = await import("../harness/test-db");
   return { db: createTestDb() };
 }
 

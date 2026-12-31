@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createRenderFarmRepo } from "./repository-render-farm";
-import { createTestDb } from "../../../tests/helpers/test-db";
+import { createTestDb } from "../../../tests/harness/test-db";
 
 const db = createTestDb();
 const repo = createRenderFarmRepo(db);

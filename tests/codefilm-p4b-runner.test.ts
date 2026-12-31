@@ -68,7 +68,7 @@ async function makeFilm(): Promise<CodeFilm> {
 
 describe("codefilm / render-runner", () => {
   beforeEach(async () => {
-    const { getTestDb } = await import("./helpers/test-db");
+    const { getTestDb } = await import("./harness");
     getTestDb().$reset();
   });
   afterEach(async () => {

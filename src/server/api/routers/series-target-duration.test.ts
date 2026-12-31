@@ -21,7 +21,7 @@ vi.mock("~/lib/comfyui/executor-mode", async () =>
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { seriesRouter } from "./series";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(seriesRouter);

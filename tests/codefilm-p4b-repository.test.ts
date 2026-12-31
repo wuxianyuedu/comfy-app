@@ -14,7 +14,7 @@ const OTHER = "user-b";
 
 describe("codefilm / 仓储 P4-B", () => {
   beforeEach(async () => {
-    const { getTestDb } = await import("./helpers/test-db");
+    const { getTestDb } = await import("./harness");
     getTestDb().$reset();
   });
 

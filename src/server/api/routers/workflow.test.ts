@@ -54,7 +54,7 @@ import { createCallerFactory, createTRPCContext } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { importFromLocalPath, reimportFromSource } from "~/lib/comfyui/import-source";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/harness";
 import { makeCtx, errorEnvelope } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

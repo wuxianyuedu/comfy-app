@@ -29,7 +29,7 @@ import {
   llmProviderRepository,
   remoteModelRepository,
 } from "~/lib/core/repository-user";
-import { getTestDb, seedRemoteModel } from "../../../tests/helpers/test-db";
+import { getTestDb, seedRemoteModel } from "../../../tests/harness";
 
 const tdb = getTestDb();
 /** 把 catch 到的 `unknown` 收窄成「必有 message、cause 可选」的形态：drizzle 把

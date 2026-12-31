@@ -14,7 +14,7 @@ import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { SCRIPT_REVISION_LIMIT_ENV } from "~/lib/production/script-revision";
 import { listScriptRevisions, restoreScriptRevision } from "~/server/agent/script-revisions";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

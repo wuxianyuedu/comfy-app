@@ -2,7 +2,7 @@
  * tests/schema-uniqueness.test.ts — 唯一性契约（#3849「唯一性检测」的防复发闸）。
  *
  * 三层判据：
- *  ① schema.ts 声明的每一条唯一索引，在 tests/helpers/test-db.ts 的 CREATE_SQL 里
+ *  ① schema.ts 声明的每一条唯一索引，在 tests/harness/test-db-schema.ts 的 CREATE_SQL 里
  *     有同名字镜像（反向亦然）——两侧漂移时，仓储的 onConflictDoUpdate 会在测试里
  *     炸「ON CONFLICT does not match any UNIQUE constraint」、或测试库静默失去约束；
  *     这道契约让它当场红，而不是等某条并发用例偶发暴露。
@@ -20,7 +20,7 @@ import { is, Table } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import * as schema from "~/server/db/schema";
 import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
-import { createTestDb } from "./helpers/test-db";
+import { createTestDb } from "./harness/test-db";
 
 /** 断言这条写入撞了唯一约束 —— 用生产同一个判据（沿 cause 链认 SQLITE_CONSTRAINT），
  *  而不是拿正则去匹配 drizzle 包装层的 message（那层只有 Failed query，UNIQUE 在 cause 上）。 */
@@ -111,7 +111,7 @@ const sorted = (cols: Array<string>): string => [...cols].sort().join("+");
 
 describe("唯一性契约：schema ⇄ 测试库 DDL 同步", () => {
   const testDbSource = fs.readFileSync(
-    fileURLToPath(new URL("helpers/test-db.ts", import.meta.url)),
+    fileURLToPath(new URL("harness/test-db-schema.ts", import.meta.url)),
     "utf8",
   );
   const ddlIndexNames = new Set(

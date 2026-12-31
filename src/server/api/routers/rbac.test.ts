@@ -16,7 +16,7 @@ import { appRouter } from "~/server/api/root";
 import { rbacRouter } from "~/server/api/routers/rbac";
 import { createCallerFactory, createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import * as schema from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx, makeUser } from "../../../../tests/helpers/trpc";
 
 const createAppCaller = createCallerFactory(appRouter);
