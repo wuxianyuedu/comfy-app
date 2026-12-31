@@ -34,9 +34,10 @@
  * 只认静态字符串字面量的 import / 动态 import / require；注释与字符串内容先被掩码，
  * 夹具字符串里写的路径不会被误判。判据不动 `src/**` 的运行时源码，只数测试面的入口引用。
  */
-const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const { resolveBaseRef } = require("../lib/changed-scope.mjs");
+const { runGit } = require("../lib/git.mjs");
+const { hasFlag, scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = process.cwd();
 const TAG = "[legacy-test-helpers]";
@@ -231,12 +232,13 @@ function legacyRefsInSource(source, fileRel) {
  * @returns {{ok: boolean, stdout: string, stderr: string}}
  */
 function git(args, input) {
-  const res = spawnSync("git", args, {
+  const res = runGit(args, {
     cwd: ROOT,
-    encoding: "utf8",
-    input,
+    timeoutMs: 30_000,
+    echo: false,
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["pipe", "pipe", "pipe"],
+    ...(input === undefined ? {} : { input }),
   });
   return {
     ok: res.status === 0,
@@ -451,15 +453,15 @@ function runReport(log) {
  * @param {(line: string) => void} [log]
  * @returns {number}
  */
-function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
+function main(argv, log = console.log) {
   if (!git(["rev-parse", "--is-inside-work-tree"]).ok) {
     log(`${TAG} 不在 git 检出内，无法读取改动面`);
     return 2;
   }
-  if (argv.includes("--report")) {
+  if (hasFlag(argv, "--report")) {
     return runReport(log);
   }
-  if (argv.includes("--staged")) {
+  if (hasFlag(argv, "--staged")) {
     return runStagedCheck(log);
   }
   const baseIdx = argv.indexOf("--base");
@@ -475,7 +477,7 @@ function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
 }
 
 if (require.main === module) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }
 module.exports = {
   LEGACY_MODULES,

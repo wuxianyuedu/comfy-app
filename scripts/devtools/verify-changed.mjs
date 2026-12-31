@@ -48,7 +48,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { gateFail, gatePass, gateSkip } from "../ci/ci-log.mjs";
-import { isMainModule, parseCliArgs } from "../lib/cli.mjs";
+import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { gateResult } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
@@ -510,5 +510,5 @@ function main(argv) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

@@ -54,7 +54,7 @@ import path from "node:path";
 
 import repoContext from "../lib/repo-context.cjs";
 import { readStagedPaths, readForScan } from "./gate-scan-read.cjs";
-import { hasFlag, isMainModule } from "../lib/cli.mjs";
+import { hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { resolveBaseRef } from "../lib/changed-scope.mjs";
@@ -212,7 +212,7 @@ export function addedLinesFromDiff(run, diffArgs) {
  * @returns {{code: number, problems: Array<string>, hits: number, legacy: number, files: number}}
  */
 export function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const cwd = io.cwd ?? ROOT;
   const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
   const env = io.env ?? process.env;

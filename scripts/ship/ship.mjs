@@ -292,7 +292,7 @@
  */
 import fs from "node:fs";
 import process from "node:process";
-import { isMainModule } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { resolveGitDir } from "../lib/git.mjs";
 import { parseArgs, singleActionSettled } from "./ship-args.mjs";
 import { combineShipCodes } from "./ship-core.mjs";
@@ -343,7 +343,7 @@ export async function main(deps = {}) {
    * ：判定**只有一份**——`ship-args.mjs` 的 `singleActionSettled()`，与收尾那句
    * 「单件动作完成」共用。此前这里手抄了一份缺项的名单，漏了 `--find-issues` 等较新
    * 的动作，于是查重那一下就把正在跑的活快照覆盖掉；两份维护面必然漂移，收成一份。 */
-  const sinkArgs = deps.args ?? process.argv.slice(2);
+  const sinkArgs = deps.args ?? scriptArgs();
   const sinkOpt = parseArgs(sinkArgs);
   const sideAction = singleActionSettled(sinkOpt);
   const sink = createShipResultSink({
