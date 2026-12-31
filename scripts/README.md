@@ -32,7 +32,7 @@
 | `base-check/`       | 判决链拆件 + `merged-side-loss-*`                                                                           | `gates/base-check.mjs`（CI 红了先归因给谁）的模块与「合并另一侧损失」判定                                                                                               |
 | `launcher-core/`    | 启动编排的平台机制层（端口 / 进程组 / 日志 / 就绪等待 / 壳交接）                                            | 启动编排的机制与判据落点（§3.1–3.3）；`node-engines.mjs` 等平台件住这里                                                                                                 |
 | `renderer/`         | `renderer/blender/` 的 `driver.py`、`engine/`、`assets/`、`addons/` 与 `smoke-*.ts`                         | 成片渲染的 Blender 驱动、引擎与冒烟；载荷由 `build-desktop.mjs` 打包进产物                                                                                              |
-| `lib/`              | `cli` / `git` / `proc`（`proc/` 收实现）/ `gate` / `fs` / `json` / `platform` / `retry` / `repo-context` 等 | 跨脚本共享库件：公共运行时、仓库快照、oxlint 规则集拆件——多个域共用的纯 Node 模块                                                                                       |
+| `lib/`              | `cli` / `git` / `proc`（`proc/` 收实现）/ `gate` / `fs` / `json` / `platform` / `retry` / `repo-context` 等 | 跨脚本共享库件：公共运行时（见下节「公共运行时」）、仓库快照、oxlint 规则集拆件——多个域共用的纯 Node 模块                                                               |
 | `lockfile/`         | lockfile 守卫拆件                                                                                           | `deps:guard` 的 diff / 缓存 / 展示                                                                                                                                      |
 | `storybook-checks/` | storybook 判据拆件                                                                                          | `devtools/storybook-check.mjs` 的规则拆件                                                                                                                               |
 | `agent-hooks/`      | `sleep-guard.mjs`                                                                                           | 编码代理的 PreToolUse 钩子（拦 ≥60s 的 sleep，出口指向 `pnpm ship:wait`）；由代理宿主加载，仓内无调用者                                                                 |
@@ -71,6 +71,7 @@
   `.design-slop-baseline.json` · `.idempotency-baseline.json` · `.motion-contract.json` ·
   `.production-reachability-registry.json` · `.review-only-clauses.json` · `.rust-coverage-baseline.json` ·
   `.ts-nocheck-baseline.json` · `.visual-rhythm.json` · `.write-rate-limit-exempt.json` ·
+  `.scripts-runtime-ratchet-baseline.json`（公共运行时迁移棘轮：三条形态的命中份数与逐形态名单） ·
   `.coverage-thresholds-signed.json`（覆盖率门槛下降的签字账）。
 - **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`retired-baselines.json`（已退役基线名录，非点开头）。
 - **`freshness/`**：`.artifact-freshness.json` · `.e2e-freshness.json` · `.full-suite-freshness.json`。
@@ -95,3 +96,62 @@
   模块件，也在那份台账的 `notGates` 里逐条交代。
 - **新目录 / 新顶层入口 / 新隐藏台账都要同批写进本页**：`pnpm doc:check` 会按磁盘现算
   这份导航的覆盖面，漏登记即红。
+
+## 公共运行时（`lib/` 那 8 个模块）
+
+**新写的脚本一律从这里取，不再自己拼 `spawnSync` / `process.stdout.write` / `process.argv`。**
+
+| 模块               | 给什么                                                                                                                      | 什么时候用                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `lib/cli.mjs`      | `EXIT`（三态 0/1/2）· `scriptArgs()` · `hasFlag` · `getArgValue` · `positionalsAfterFlag` · `parseCliArgs` · `isMainModule` | 读命令行参数、判「是不是被直接执行」                  |
+| `lib/gate.mjs`     | `gateResult` · `formatGateJson` · `emitGateResult` · `gateExitCode`                                                         | 判据的统一输出协议：`{ ok, code, problems, details }` |
+| `lib/proc.mjs`     | `runCommand` · `runGateStep` · `runPnpmSync` · `runSync`（转出 `launcher-core/shell.mjs` 的三态 / 超时 / 整树回收）         | 起子进程（别再直接 `spawnSync` / `execFileSync`）     |
+| `lib/git.mjs`      | `repoRoot` / `findRepoRoot` · `runGit` · `gitText` · `resolveGitDir`                                                        | 找仓库根、读 git 输出                                 |
+| `lib/fs.mjs`       | `toPosixPath` · `ensureDir` · `readTextFile` · `writeTextFile` · `pathExists`                                               | 读写文件与路径归一                                    |
+| `lib/json.mjs`     | `safeJsonParse` · `readJsonFile` · `writeJsonFile`                                                                          | 读 JSON（坏 JSON 兜底）与落盘                         |
+| `lib/platform.mjs` | `isWindows` / `pnpmInvocation` / `whichCommand` 等（转出）+ `isCiEnvironment` · `currentPlatform`                           | 平台 / CI 判断，不另造第二套                          |
+| `lib/retry.mjs`    | `retrySync` · `retryAsync` · `sleepSync`                                                                                    | 按次数重试 / 退避（业务判据由调用方给 `shouldRetry`） |
+
+### 范例（一份判据脚本的最小骨架）
+
+```js
+#!/usr/bin/env node
+import { EXIT, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { emitGateResult, gateResult } from "../lib/gate.mjs";
+import { repoRoot } from "../lib/git.mjs";
+import { readTextFile } from "../lib/fs.mjs";
+
+const ROOT = repoRoot(import.meta.dirname);
+
+function main(argv) {
+  const json = hasFlag(argv, "--json");
+  const text = readTextFile(`${ROOT}/package.json`, "");
+  const problems = text === "" ? ["读不到 package.json"] : [];
+  return emitGateResult(gateResult({ code: problems.length > 0 ? EXIT.FAIL : EXIT.OK, problems }), {
+    json,
+  });
+}
+
+if (isMainModule(import.meta.url)) {
+  process.exit(main(scriptArgs()));
+}
+```
+
+### 三条约束（判据：`scripts/gates/check-scripts-runtime-ratchet.cjs`）
+
+1. **新脚本不许再自建这三层**：直连 `child_process`（`spawnSync` / `execFileSync`）、裸
+   `process.stdout.write`、自取 `process.argv.slice(2)`。命中即红，改走上面的表。
+2. **存量只减不增**：三条形态的命中份数记在
+   `scripts/gates/.scripts-runtime-ratchet-baseline.json`（棘轮，`--update` 只许收紧、拒涨）。
+3. **按域推进**：待迁移清单由现算生成 —— `scripts/lib/runtime-migration-plan.md`
+   （`--write-plan` 刷新，用例核它与现算一致）。迁移一批就重跑 `--update` 与 `--write-plan`。
+
+```bash
+node scripts/gates/check-scripts-runtime-ratchet.cjs                # 判定档（钩子里跑这一档）
+node scripts/gates/check-scripts-runtime-ratchet.cjs --report       # 只出读数与按域待迁移清单
+node scripts/gates/check-scripts-runtime-ratchet.cjs --update       # 收紧基线（拒涨）
+node scripts/gates/check-scripts-runtime-ratchet.cjs --write-plan   # 刷新按域待迁移清单
+```
+
+⚠️ 口径（三条形态的正则、哪些文件进面）只有一处出处：`scripts/lib/runtime-metrics.mjs`。
+在这里补一句正则就等于两份尺子。

@@ -88,7 +88,7 @@ import {
   PS_UNSAFE_ARG_RE,
   runPnpmSync,
 } from "../launcher-core/shell.mjs";
-import { isMainModule } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import {
   freshnessTrack,
@@ -740,5 +740,5 @@ async function main(argv) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(await main(process.argv.slice(2)));
+  process.exit(await main(scriptArgs()));
 }

@@ -31,6 +31,8 @@ import path from "node:path";
 import process from "node:process";
 import { createRequire } from "node:module";
 
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+
 const require = createRequire(import.meta.url);
 const { ROOT: FACT_ROOT, SCOPED_DOCS } = require("./doc-facts.cjs");
 
@@ -191,29 +193,27 @@ function main(argv) {
   const over = rows.filter((r) => r.state === "over");
   const remind = rows.filter((r) => r.state === "remind");
   if (argv.includes("--json")) {
-    process.stdout.write(
-      `${JSON.stringify({ budget: SOFT_BUDGET, rows, overBudget: over, remind }, null, 2)}\n`,
-    );
+    console.log(JSON.stringify({ budget: SOFT_BUDGET, rows, overBudget: over, remind }, null, 2));
     return 0;
   }
-  process.stdout.write(
+  console.log(
     `[doc:lines] 规范正文体量（软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，` +
       `口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇` +
-      `${argv.includes("--all") ? "（--all：含产品规格与指南）" : ""}\n`,
+      `${argv.includes("--all") ? "（--all：含产品规格与指南）" : ""}`,
   );
   for (const r of rows) {
     const mark = r.state === "over" ? "✗ 超预算" : r.state === "remind" ? "· 提醒线" : "  ok";
     const name = path.basename(r.rel, ".md");
-    process.stdout.write(`${String(r.lines).padStart(6)}  ${mark}  ${name}\n`);
+    console.log(`${String(r.lines).padStart(6)}  ${mark}  ${name}`);
   }
-  process.stdout.write(
+  console.log(
     `[doc:lines] 超预算 ${over.length} 篇、过提醒线 ${remind.length} 篇` +
-      "（只读读数，恒退 0；超限的按主题拆并保留主章导航）\n",
+      "（只读读数，恒退 0；超限的按主题拆并保留主章导航）",
   );
   return 0;
 }
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main(process.argv.slice(2)));
+if (isMainModule(import.meta.url)) {
+  process.exit(main(scriptArgs()));
 }

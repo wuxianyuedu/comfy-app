@@ -125,6 +125,12 @@ const AUDIT: Array<AuditEntry> = [
       "现算需跑 Rust 全量 instrumentation 编译（分钟级）；手改抬门槛不被自测拦，变更走评审 diff",
   },
   {
+    evidence:
+      "tests/scripts-runtime-ratchet.test.ts:143 真仓读数 ⇄ 基线逐条对账（涨了 / 名单漂了 / 名单外新命中都红）",
+    file: "scripts/gates/.scripts-runtime-ratchet-baseline.json",
+    kind: "self-test",
+  },
+  {
     evidence: "真仓自测核账本形状与逐格合计，未做 committed 逐格对真实现场 tsc",
     file: "scripts/gates/.scripts-typecheck-baseline.json",
     kind: "not-blocked",
