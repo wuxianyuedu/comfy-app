@@ -198,6 +198,26 @@ export function extractMeta(text: string): { location: string; time: string } {
   return { location: loc, time };
 }
 
+/** 生成剧本后把文档级 Markdown 标题统一成会话标题；场景标题与无标题正文不动。 */
+export function normalizeGeneratedScriptTitle(script: string, title: string): string {
+  const trimmedTitle = title.trim();
+  if (trimmedTitle === "") {
+    return script;
+  }
+  const lines = script.split("\n");
+  const index = lines.findIndex((line) => line.trim() !== "");
+  if (index === -1) {
+    return script;
+  }
+  const first = lines[index] ?? "";
+  const trimmed = first.trim();
+  if (!/^#\s+/.test(trimmed) || matchSceneHeading(trimmed) !== null) {
+    return script;
+  }
+  lines[index] = `# ${trimmedTitle}`;
+  return lines.join("\n");
+}
+
 function estimateShotCount(text: string): number {
   const len = text.trim().length;
   if (len <= 0) {

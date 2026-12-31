@@ -233,6 +233,36 @@ describe("分镜提示词结构与动画指引", () => {
     expect(user!.content).toContain("小满");
   });
 
+  it("视觉圣经与已有角色卡进入分镜三通道提示词，冲突时以圣经为准", () => {
+    const options = {
+      visualBible:
+        "人物识别色固定：炼=白底蓝纹道服+旧护具；九条=深蓝道服+三道旧磨痕。场景：道场。禁止：照片写实。",
+      negativeExtra: "文字水印",
+      characters: [
+        {
+          name: "炼",
+          ageGender: "男，18 岁",
+          appearance: "黑色短发",
+          costume: "白底蓝纹道服+旧护具",
+        },
+      ],
+    };
+    const [scriptSystem, scriptUser] = buildExtractShotsMessages("剧本正文", ["炼"], options);
+    const [sceneSystem, sceneUser] = buildStoryboardMessages(SCENE, ["炼"], "日系动漫", options);
+    for (const content of [
+      scriptSystem?.content,
+      scriptUser?.content,
+      sceneSystem?.content,
+      sceneUser?.content,
+    ]) {
+      expect(content).toContain("九条=深蓝道服+三道旧磨痕");
+      expect(content).toContain("已有角色卡");
+      expect(content).toContain("白底蓝纹道服");
+      expect(content).toContain("文字水印");
+      expect(content).toContain("以圣经为准");
+    }
+  });
+
   it("剧本提取消息也带统一字段、目标总时长、基调与动画指引", () => {
     const [system, user] = buildExtractShotsMessages("剧本正文", ["小满"], {
       projectType: "animation",
