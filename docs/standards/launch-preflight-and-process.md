@@ -227,7 +227,7 @@ throw，由 dev-launcher 把结论写进 `run/launch-status.json`（启动页显
 `scripts/gates/check-format.cjs` 里写着 `process.platform === "win32" ? "pnpm.cmd" : "pnpm"`，
 而那**正是** §2.1.1 早已判定「Node 起不来」的批处理形态（只有 cmd.exe 解释它，实测
 `EINVAL`）。它是提交门槛的格式棘轮入口、也是 `pnpm check:all` 的一环，于是 Windows 上
-`pnpm format:ratchet` 直接以 exit 2 崩掉；更糟的是同族脚本的失败形态是**静默**的
+`pnpm format:check` 直接以 exit 2 崩掉；更糟的是同族脚本的失败形态是**静默**的
 （`check-reformat-only.cjs` 每个文件都退回「无法判定」，门禁一声不吭地失效）。
 
 | 位置                                                                                             | 旧写法                                                                         | 现在的写法                                                                                   |
@@ -498,7 +498,7 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
 - 切换根用 `pnpm storage:migrate --root <新根> [--from <旧根>]`：copy → 逐文件 sha256/size
   校验 → 原子写 `data/storage.json`（把旧根记入 `previousRoots`）→ 保留旧根只读。
   中断时配置不切换，重跑按迁移记录继续/修复并最终校验通过；配置已经切过时为幂等空转。
-  新根初始化可用 `pnpm storage:init <目录>`（Windows 薄壳 `scripts/devtools/storage-root.ps1`）。
+  新根初始化可用 `pnpm storage:init <目录>`（两侧同形；薄壳入口已收敛到 pnpm 命令）。
 - SQLite 与 `data/` 仍留在本机，不随产物根迁到共享存储；不内置 NAS 协议客户端或云同步。
   启动预检与迁移目标校验都要求存储根与 `<appRoot>/data/`、`DATABASE_URL`（SQLite 文件）路径不相交，
   且 `DATABASE_URL` 不得是 UNC / 网络共享路径；迁移目标也不能与当前主根相互包含。
