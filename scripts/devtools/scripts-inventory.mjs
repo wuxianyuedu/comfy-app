@@ -450,7 +450,7 @@ export function main(argv = process.argv.slice(2)) {
     );
   } else if (!args.report) {
     console.log(
-      `${TAG} 规模：脚本 ${inv.measured.scriptFiles} 份 / ${inv.measured.scriptLines} 行 · gates ${inv.measured.gateFiles} 份 · package scripts ${inv.measured.packageScripts} 个`,
+      `${TAG} 规模：脚本 ${inv.measured["scriptFiles"]} 份 / ${inv.measured["scriptLines"]} 行 · gates ${inv.measured["gateFiles"]} 份 · package scripts ${inv.measured["packageScripts"]} 个`,
     );
     console.log(`${TAG} 无真实调用者（含仅自身用例）：${inv.problems.length} 份`);
     for (const r of inv.problems) {
