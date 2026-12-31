@@ -44,6 +44,19 @@ describe("应用更新通道配置", () => {
     expect(workflow).toContain("latest.json");
   });
 
+  it("本地也能关掉产签：一键发布构建按有没有私钥补覆盖旗标，本机命令写进文档", () => {
+    const ps1 = read("tools/scripts/build-all.ps1");
+    expect(ps1, "一键构建没按 TAURI_SIGNING_PRIVATE_KEY 决定要不要关产签").toContain(
+      "$env:TAURI_SIGNING_PRIVATE_KEY",
+    );
+    expect(ps1).toContain("pnpm tauri build --config src-tauri/tauri.updater-off.conf.json");
+    expect(ps1).toContain("Invoke-Logged $tauriBuild");
+    // 本机照着敲的那份命令表里也得有这条出口，否则「红退码 + 包其实在」还会再来一次。
+    for (const doc of ["README.md", "docs/standards/build-pipeline.md"]) {
+      expect(read(doc), doc).toContain("tauri.updater-off.conf.json");
+    }
+  });
+
   it("定期发布自动递增版本号并按 D7 同步三处", () => {
     const workflow = read(".github/workflows/package-desktop.yml");
     expect(workflow).toContain("scripts/build/release-version.mjs");
