@@ -3,6 +3,7 @@ import { z } from "zod";
 import { clamp } from "~/lib/clamp";
 import { asRecord } from "~/lib/is-record";
 import { toSizeSpec } from "~/lib/media/size-presets";
+import { REFERENCE_ROLES } from "~/lib/workshop/reference-roles";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import {
@@ -14,9 +15,25 @@ import * as ann from "./mcp-tool-annotations";
 import type { WorkshopMediaExecutor } from "./media-executor";
 import { runImageBatch } from "./workshop-media-batch-run";
 import { pollVideoBatch, waitVideoOne } from "./workshop-media-video-poll";
-import { promptDialectArg, sizeArgs, sizeSpecOf } from "./workshop-media-tool-args";
+import {
+  promptDialectArg,
+  sizeArgWarnings,
+  sizeArgs,
+  sizeSpecOf,
+} from "./workshop-media-tool-args";
 import { registerSubmitVideoTool } from "./workshop-submit-video-tool";
 import { assertShotImageAllowed } from "./workshop-storyboard-gate";
+
+/** 尺寸短标签/别名归一或回落时，把提示附到成功回包（模块级 helper，避免撑长注册函数）。 */
+function withWarn(
+  payload: unknown,
+  args: Parameters<typeof sizeArgWarnings>[0],
+  size: Parameters<typeof sizeArgWarnings>[1],
+): unknown {
+  const base = asRecord(payload);
+  const warnings = sizeArgWarnings(args, size);
+  return warnings.length > 0 && base !== null ? { ...base, warnings } : payload;
+}
 
 export function registerMediaTools(
   server: McpServer,
@@ -91,7 +108,7 @@ export function registerMediaTools(
           .optional()
           .describe("参考图 URL/数据地址列表（身份/场景/道具等）"),
         referenceRoles: z
-          .array(z.string())
+          .array(z.enum(REFERENCE_ROLES))
           .optional()
           .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop/performance）"),
         prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
@@ -113,11 +130,11 @@ export function registerMediaTools(
       const size = hasSizeArg
         ? toSizeSpec({ ratio: args.ratio, clarity: args.clarity, multiple: args.multiple })
         : args.characterId && !args.shotId
-          ? toSizeSpec({ ratio: "3:4", clarity: "2K" })
+          ? toSizeSpec({ ratio: "3:4", clarity: "2k" })
           : toSizeSpec({});
       if (args.shotIds !== undefined || args.only !== undefined) {
         const directSize = media ? undefined : sizeSpecOf(args, await loadSizePresetTable());
-        return json(await runImageBatch(args, media, size, directSize));
+        return json(withWarn(await runImageBatch(args, media, size, directSize), args, size));
       }
       await assertShotImageAllowed(args.sessionId, args.shotId);
       if (media) {
@@ -136,7 +153,7 @@ export function registerMediaTools(
             negative: args.negative,
             seed: args.seed,
           });
-          return resultWithImage(rendered, rendered.imageUrl);
+          return resultWithImage(withWarn(rendered, args, size), rendered.imageUrl);
         }
         const submitted = await media.submitShotImage({
           sessionId: args.sessionId,
@@ -153,7 +170,7 @@ export function registerMediaTools(
           seed: args.seed,
         });
         return json({
-          ...submitted,
+          ...asRecord(withWarn(submitted, args, size)),
           ...(submitted.taskId
             ? {
                 note: "任务已提交（不在本次调用内等出图）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果或查进度，超时不是失败；取消用 workshop_cancel_task",
@@ -173,11 +190,11 @@ export function registerMediaTools(
         force: args.force,
       });
       if (args.returnImage !== true) {
-        return json(generated);
+        return json(withWarn(generated, args, size));
       }
       const generatedUrl = asRecord(generated)?.["url"];
       return resultWithImage(
-        generated,
+        withWarn(generated, args, size),
         typeof generatedUrl === "string" ? generatedUrl : undefined,
       );
     },

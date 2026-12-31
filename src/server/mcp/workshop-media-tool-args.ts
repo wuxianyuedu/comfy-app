@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
+import {
+  isClarityLabel,
+  nearestRatioPreset,
+  parseRatioFromText,
+  shortRatio,
+  SIZE_CLARITY_PRESETS,
+  SIZE_RATIO_PRESETS,
+  sizeSpecFromText,
+  toSizeSpec,
+} from "~/lib/media/size-presets";
 import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import { PROMPT_DIALECTS } from "~/lib/workshop/prompt-dialect";
 
@@ -15,15 +24,68 @@ const multipleArg = z
   .optional()
   .describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用");
 
+/** 比例合法写法：预设完整 label（"16:9 横屏"）或短标签（"16:9"）。与 `normalizeRatioLabel`
+ *  的吸附口径一致——太离谱的自定义比例（"42:1"、"banana"）在入参校验层就报错，不静默回落。 */
+const RATIO_LABELS = SIZE_RATIO_PRESETS.map((preset) => preset.label);
+const RATIO_SHORT_LABELS = SIZE_RATIO_PRESETS.map((preset) => shortRatio(preset.label));
+
+/** 清晰度合法写法：尺寸表预设（1k/2k/4k/1M/2M/4M）、自由百万像素（2.5M）、以及视频交付别名
+ *  （1080p/720p/1440p/2160p/fhd，与 `~/lib/film/film-output` 的 `CLARITY_ALIASES` 同源）。
+ *  区分大小写：合法的是 "2k"，"2K" 不认 —— 此前角色定妆照默认档写错大小写静默落 1k。 */
+const CLARITY_ALIASES = ["1440p", "2160p", "4k", "720p", "fhd", "1080p"] as const;
+const CLARITY_LABELS = SIZE_CLARITY_PRESETS.map((preset) => preset.label);
+
+function isValidRatioLabel(text: string): boolean {
+  if (RATIO_LABELS.includes(text) || RATIO_SHORT_LABELS.includes(text)) {
+    return true;
+  }
+  const ratio = parseRatioFromText(text);
+  if (ratio === null) {
+    return false;
+  }
+  const preset = nearestRatioPreset(ratio);
+  return Math.abs(preset.ratio - ratio) / ratio <= 0.25;
+}
+
+function isValidClarityLabel(text: string): boolean {
+  return (
+    isClarityLabel(text) || (CLARITY_ALIASES as ReadonlyArray<string>).includes(text.toLowerCase())
+  );
+}
+
+const ratioArg = z
+  .string()
+  .optional()
+  .superRefine((value, ctx) => {
+    if (value !== undefined && !isValidRatioLabel(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `比例无效：${value}（合法取值：${RATIO_SHORT_LABELS.join(" / ")}，或预设全称 ${RATIO_LABELS.join(" / ")}，以及 2.39:1 这类邻近比例）`,
+      });
+    }
+  })
+  .describe(
+    '比例（16:9 / 3:4 / 1:1 …，或预设全称「16:9 横屏」），与 clarity 一起构成尺寸；如 "16:9"',
+  );
+
+const clarityArg = z
+  .string()
+  .optional()
+  .superRefine((value, ctx) => {
+    if (value !== undefined && !isValidClarityLabel(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `清晰度档无效：${value}（合法取值：${CLARITY_LABELS.join(" / ")} 区分大小写，或 ${CLARITY_ALIASES.join(" / ")}，或 2.5M 这类百万像素值）`,
+      });
+    }
+  })
+  .describe(
+    '像素档：分辨率 "1k"/"2k"/"4k"（区分大小写），百万像素 "1M"/"2M"/"4M"（或 2.5M），或视频别名 1080p/720p',
+  );
+
 export const sizeArgs = {
-  ratio: z
-    .string()
-    .optional()
-    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
-  clarity: z
-    .string()
-    .optional()
-    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
+  ratio: ratioArg,
+  clarity: clarityArg,
   multiple: multipleArg,
   size: z
     .string()
@@ -61,4 +123,29 @@ export function sizeSpecOf(
     return sizeSpecFromText(args.size, scene, table);
   }
   return undefined;
+}
+
+/** 尺寸短标签/别名的归一或回落提示，供工具回包 `warnings` 透出：
+ *  合法写法里「短标签 → 预设全称」或「别名/自由值回落到某档」不再静默发生，调用方看得见实际用的档。
+ *  入参已在 `ratioArg` / `clarityArg` 校验层拦住非法值，这里只覆盖合法但发生转换的情形。 */
+export function sizeArgWarnings(
+  args: {
+    clarity?: string | undefined;
+    multiple?: number | undefined;
+    ratio?: string | undefined;
+    size?: string | undefined;
+  },
+  size: SizeSpec | undefined,
+): Array<string> {
+  if (size === undefined) {
+    return [];
+  }
+  const warnings: Array<string> = [];
+  if (args.ratio !== undefined && args.ratio !== "" && args.ratio !== size.ratio) {
+    warnings.push(`比例 "${args.ratio}" 归一为 "${size.ratio}"`);
+  }
+  if (args.clarity !== undefined && args.clarity !== "" && args.clarity !== size.clarity) {
+    warnings.push(`清晰度 "${args.clarity}" 归一为 "${size.clarity}"`);
+  }
+  return warnings;
 }
