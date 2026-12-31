@@ -21,3 +21,8 @@
   notGates 条目并改 `verify-changed.mjs` 的描述；`README.md` 与
   `docs/guides/DEV-QUERIES.md` 的 `verify:changed` 一句改为「docs 档在文档面或权威源面
   命中时跑」。
+- **迁移账与按域待迁移清单随本次收行 / 合并刷新**：`scripts/lib/runtime-migration-metrics.json` 的
+  `after.totalLines` 6965 → 6926（`verify-changed.mjs` 把触发面搬进 `doc-check-face.mjs` 后少了
+  39 行，`countMigrated()` 现算比对当场红）；`scripts/lib/runtime-migration-plan.md` 由
+  `check-scripts-runtime-ratchet.cjs --write-plan` 重生成（待迁移面 663 → 664 份，新增的
+  `scripts/docs/doc-check-face.mjs` 进了面）。
