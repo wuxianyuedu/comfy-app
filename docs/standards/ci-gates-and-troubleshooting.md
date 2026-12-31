@@ -54,23 +54,29 @@ pnpm check:premerge --full                          # 手动本地全套
 
 耗时样本有**三份来源**，按标签并成一份取中位数：
 
-| 来源            | 覆盖哪档                                                   | 从哪来                                                                            |
-| --------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| pre-commit 账本 | D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有 | `.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`                           |
-| premerge 逐格账 | 重档在 `pnpm check:premerge` 里被判过就有                  | `.tmp/timing/comfy-premerge-timing.jsonl` 的 `entries[]`（只取 `本检出:` 那一侧） |
-| 平台重档那一格  | 本机没跑过的重档步                                         | `--heavy-json <文件>`，即 `node scripts/ci/ci-heavy-gates.mjs --json` 的 `ms[]`   |
+| 来源            | 覆盖哪档                                                   | 从哪来                                                                                                      |
+| --------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| pre-commit 账本 | D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有 | `.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`                                                     |
+| premerge 逐格账 | 重档在 `pnpm check:premerge` 里被判过就有                  | `.tmp/timing/comfy-premerge-timing.jsonl` 的 `entries[]`（只取 `本检出:` 那一侧）                           |
+| 平台重档那一格  | 本机没跑过的重档步                                         | 默认读 `.tmp/timing/comfy-platform-heavy-timing.json`（`pnpm gates:roi:refresh` 拉取）；也可 `--heavy-json` |
+
+平台样本的自动链路：GA 的 `heavy-gates` job 用 `ci-heavy-gates.mjs --json-out` 写出读数，随诊断产物
+`pr-gate-heavy-gates` 上传；`pnpm gates:roi:refresh` 通过 GitHub API 找最近一次未过期产物，
+`gh run download` 取回校验后写入 `.tmp/timing/comfy-platform-heavy-timing.json`。缺失或读不出时
+`gates:roi` 会在输出里给出刷新命令与缓存文件路径提示，不把缺样本折成 0。
 
 默认按「维护热度低 + 自己重」排序（`--sort review`），`--sort ms` 按实测耗时降序排（重档候选
 按真实成本排，没样本的排最后）。同一份脚本在钩子里出现两次（`--staged` 增量 + 全量各一行）时，
 表里的 `参数面` 一栏抄的是脚本之后那几个旗标 —— 它们判的是不同的面，不是重复登记。命令：
 
 ```bash
-pnpm gates:roi                       # 全表
-pnpm gates:roi --json                # 机器读（带 sources 三档在账份数）
-pnpm gates:roi --top 15              # 前 N 条
-pnpm gates:roi --last 30             # 耗时看最近 30 次跑
-pnpm gates:roi --sort ms             # 按实测耗时降序
-pnpm gates:roi --heavy-json h.json   # 补平台重档那一格的样本
+pnpm gates:roi                         # 全表
+pnpm gates:roi --json                  # 机器读（带 sources 三档在账份数）
+pnpm gates:roi --top 15                # 前 N 条
+pnpm gates:roi --last 30               # 耗时看最近 30 次跑
+pnpm gates:roi --sort ms               # 按实测耗时降序
+pnpm gates:roi --heavy-json h.json     # 指定平台重档那一格的样本
+pnpm gates:roi:refresh                 # 拉取最新平台重档样本并落盘缓存
 pnpm exec vitest run tests/gate-roi.test.ts
 ```
 
