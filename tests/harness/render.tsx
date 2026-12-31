@@ -1,9 +1,14 @@
 /**
- * tests/harness/render.tsx — 前端功能测试的统一渲染与 tRPC MSW 服务生命周期。
+ * tests/harness/render.tsx — 前端测试的统一渲染入口与 tRPC MSW 服务生命周期。
  *
  * `renderFeature` 在 `renderWithProviders` 的真实 QueryClient + tRPC 管线上再默认
  * 套一层 `ToastProvider`，可选 `toast: false` 关闭；`createFeatureServer` 把测试
  * 路由的 MSW server 起停 / 重置收成一个显式句柄。
+ *
+ * 同批转出 hook 级用例要用的四件基建（实现仍在 `tests/helpers/**`，公开入口只留这一处）：
+ * `createTestQueryClient`（隔离 QueryClient）、`setupTrpcServer` / `forwardForTest`
+ * （MSW server 与请求转发，要 `server.use()` 换路由时直接用）、`createTestTRPC` /
+ * `testTrpcEndpoint`（测试 router 与端点）。
  */
 import type { AnyRouter } from "@trpc/server";
 import type { RenderOptions, RenderResult } from "@testing-library/react";
@@ -11,8 +16,13 @@ import React from "react";
 
 import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 
-import { renderWithProviders, type ProvidersOptions } from "../helpers/render-with-providers";
-import { setupTrpcServer } from "../helpers/trpc-msw";
+import {
+  createTestQueryClient,
+  renderWithProviders,
+  type ProvidersOptions,
+} from "../helpers/render-with-providers";
+import { createTestTRPC, testTrpcEndpoint } from "../helpers/test-trpc";
+import { forwardForTest, setupTrpcServer } from "../helpers/trpc-msw";
 
 export type RenderFeatureOptions = Omit<RenderOptions, "wrapper"> &
   ProvidersOptions & {
@@ -65,3 +75,5 @@ export function createFeatureServer(router: AnyRouter): FeatureServer {
     },
   };
 }
+
+export { createTestQueryClient, createTestTRPC, forwardForTest, setupTrpcServer, testTrpcEndpoint };
