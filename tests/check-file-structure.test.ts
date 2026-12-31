@@ -1689,10 +1689,8 @@ describe("R5 棘轮：改超限文件不得增长（ISSUE #6511 / #6601）", () 
     git(["init", "-q"]);
     git(["config", "user.email", "gate@example.com"]);
     git(["config", "user.name", "gate"]);
-    // 宿主全局开了 commit.gpgsign 时临时仓裸 commit 会失败，显式关掉（同族夹具一致）。
-    git(["config", "commit.gpgsign", "false"]);
     git(["add", "-A"]);
-    git(["commit", "-q", "-m", "base"]);
+    git(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"]);
   }
 
   it("基线 > 推荐、本次改大 → 阻断并点名文件", () => {
