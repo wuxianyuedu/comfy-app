@@ -76,6 +76,7 @@
 - **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`retired-baselines.json`（已退役基线名录，非点开头）。
 - **`freshness/`**：`.artifact-freshness.json` · `.e2e-freshness.json` · `.full-suite-freshness.json`。
 - **`devtools/`**：`.scripts-inventory-baseline.json`（规模只降不增基线）· `.vrt-stories.json`。
+- `pnpm scripts:inventory --check` 会给出相对 `origin/master`（可用 `COMFY_INVENTORY_BASE` 指定比较 ref）的本次 diff 贡献（新增 / 修改 / 删除份数与行数、gates 新增份数）；超基线时同时打印当前实测值，有意新增 scripts 时按实测同批锁定 `.scripts-inventory-baseline.json` 的 `max`。
 - 另有一份**不在 `scripts/` 下**的消费方基线：仓库根 `e2e/.runtime-budget-baseline.json`
   （页面级运行时性能预算，消费方是 `e2e/runtime-budget.spec.ts`）。
 
