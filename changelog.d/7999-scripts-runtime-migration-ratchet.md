@@ -8,3 +8,4 @@
 ## Changed
 
 - **`lib/cli.mjs` 新增 `scriptArgs()`**：`process.argv.slice(2)` 这一句在脚本里各写一遍，就是 argc 读取口有多少份的计数。12 份已迁移脚本全部改用它 ⇒ 迁移账里的 `argv` 一格从 **10 归零**（首轮迁移时 `rust-coverage` 与 `check-deps-freshness` 各补写了一行，读数从 9 涨到 10；这就是那次「为什么涨」的答案，口径记在 `runtime-metrics.mjs`）。
+- **新基线进「手改抬数」归属审计表**：`scripts/gates/.scripts-runtime-ratchet-baseline.json` 补登记为 `self-test`（`tests/scripts-runtime-ratchet.test.ts` 的真仓读数 ⇄ 基线逐条对账就是它的执行者）—— `tests/baseline-tamper-audit.test.ts` 按磁盘现算核「点号 JSON 无漏无双」，新落一份账而不登记当场红。
