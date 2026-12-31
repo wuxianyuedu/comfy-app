@@ -6,16 +6,16 @@
 > 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；
 > 份数一律现算，别在政策里抄一份会过期的数。
 
-待迁移面：`scripts/` 下 667 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 672 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 进度
 
-- 已 import 公共层的脚本：**16 / 667 份**
+- 已 import 公共层的脚本：**18 / 672 份**
 - 仍命中至少一条形态（真正还要迁的）：**286 份**
-- 一条形态都不占：381 份（= 667 − 286；与上一行口径不同，别互相减）
-- 三条形态命中合计：**433 份次**（较上一批 0）
+- 一条形态都不占：386 份（= 672 − 286；与上一行口径不同，别互相减）
+- 三条形态命中合计：**432 份次**（较上一批 −1）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **82 份** · 上一批 82 份 · 较上批 0 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **81 份** · 上一批 82 份 · 较上批 −1 → `lib/proc.mjs 的 runCommand / runGateStep`
 - `stdoutWrite`（裸 process.stdout.write）：剩余 **148 份** · 上一批 148 份 · 较上批 0 → `lib/gate.mjs 的 emitGateResult / formatGateJson`
 - `argvSlice`（自取 process.argv.slice(2)）：剩余 **203 份** · 上一批 203 份 · 较上批 0 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
@@ -46,7 +46,7 @@
 
 ### B4 · 判据本体（gates）（风险 高 · 目标第 4 周）
 
-- 剩余：**115 份**（stdoutWrite 39 / argvSlice 93 / spawnDirect 28）
+- 剩余：**115 份**（stdoutWrite 39 / argvSlice 93 / spawnDirect 27）
 - 域：`gates` 115 份
 - 为什么这一批：最大的一片，且是各条门禁的判决口；它们的输出协议（三态退出码 / `--json` 形状）被钩子与平台格读，改动要逐条对拍既有用例。
 
@@ -76,7 +76,7 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**82 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**81 份** → `lib/proc.mjs 的 runCommand / runGateStep`
 - `stdoutWrite` — 裸 process.stdout.write：**148 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson`
 - `argvSlice` — 自取 process.argv.slice(2)：**203 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
@@ -200,7 +200,7 @@
 - `scripts/gates/format-files.mjs` — argvSlice / stdoutWrite
 - `scripts/gates/function-length-ratchet.cjs` — spawnDirect
 - `scripts/gates/gate-executors-parts.cjs` — argvSlice
-- `scripts/gates/gate-roi.mjs` — argvSlice / spawnDirect / stdoutWrite
+- `scripts/gates/gate-roi.mjs` — argvSlice / stdoutWrite
 - `scripts/gates/gate-root.cjs` — argvSlice
 - `scripts/gates/gate-run.mjs` — argvSlice / stdoutWrite
 - `scripts/gates/gate-scan-read.cjs` — spawnDirect
