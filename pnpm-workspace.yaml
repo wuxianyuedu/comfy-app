@@ -211,12 +211,17 @@ overrides:
   #       （`brace-expansion@1` / `@5` 双键就是为同一个形状写的）。
   #     验证面：`pnpm run lint` 真跑 eslint 10 的 config-array 匹配、`pnpm why` 对齐到
   #       新版本且旧 major 一支不动、`pnpm audit --json` 复算、受影响固定清单用例。
-  "minimatch@10": "11.0.10"
-  "minimatch@11": "11.0.10"
-  # `glob@13` → 14.0.2 → 14.0.6（GHSA-qxr8-q827-836c，ISSUE #5565）：`ignore` patterns
-  # 缺少 `braceExpandMax` 限制（medium，受影响 >=13.0.5 <=14.0.5）；取 registry 给的
-  # **最小可达修复版** `14.0.6`，不顺手升 major。
-  "glob@13": "14.0.6"
+  #     11.0.10 → 11.0.25：同一个包又出了三条（mergeRows 的 CPU DoS / defaults() 缓存投毒 /
+  #     null-NaN-Inf 同键投毒），最小可同时覆盖的修复版是 11.0.25（同 major 补丁）。
+  #     又一次被新 advisory 追上。
+  "minimatch@10": "11.0.25"
+  "minimatch@11": "11.0.25"
+  # `glob@13` → 14.0.2 → 14.0.6（GHSA-qxr8-q827-836c）：`ignore` patterns 缺少
+  # `braceExpandMax` 限制。14.0.6 → 15.0.5：后续三条（brace+windowsPathsNoEscape 仍绕过 ignore /
+  # root 含反斜杠时 ignore 静默失效 / includeChildMatches:false 泄露子项）的受影响范围一路覆盖到
+  # 15.0.4，最小可同时覆盖的修复版是 15.0.5（跨 major；glob 15.x 与 14.x 的 CLI/API 兼容，
+  # 消费方为 @sentry/bundler-plugin-core / @storybook/*）。
+  "glob@13": "15.0.5" 
   # 安全修复（跨两条 advisory，同一次 override 覆盖）：
   #   · GHSA-ghv9-86vm-4v8m（critical，ISSUE #5564）：派生 .bat/.cmd 时未转义参数，
   #     受影响 >=7.0.0 <7.1.0，首修版 7.1.0。

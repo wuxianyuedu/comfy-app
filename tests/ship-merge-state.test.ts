@@ -264,8 +264,17 @@ describe.skipIf(process.platform === "win32")("真合并态：绿要真绿、红
     encoding: "utf8",
   });
   const hasBase = base.status === 0 && base.stdout.trim() !== "";
+  /* 这一格的自证是「快照里叠加了本次改动过的文件」。**主干上（HEAD 与基线同一个
+   * 提交）根本不存在『本次改动』** —— 那份 diff 是空的，叠加面无从验起。此时它
+   * 没有对象，按本仓三态口径落「没有结论」（跳过 + 说明），而不是报一条「应有改动
+   * 文件」的红 —— 那条红指的是用例的输入面不成立，不是台账或阈值账有问题。 */
+  const branchDiff = spawnSync("git", ["diff", "--name-only", "origin/master", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  const hasBranchDiff = branchDiff.status === 0 && (branchDiff.stdout || "").trim() !== "";
 
-  it.skipIf(!hasBase)(
+  it.skipIf(!hasBase || !hasBranchDiff)(
     "真树全绿：台账与阈值账在 origin/master ⊕ HEAD 上成立",
     async () => {
       if (!ranThisCase()) {
