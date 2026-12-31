@@ -16,12 +16,21 @@
  *   pnpm scripts:inventory                 # 摘要 + 无引用候选
  *   pnpm scripts:inventory --json          # 结构化读数
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
- *   pnpm scripts:inventory --check         # 规模只降不增 + 无引用候选为零
+ *   pnpm scripts:inventory --check         # 规模只降不增 + 无引用候选为零 + 本次 diff 贡献（COMFY_INVENTORY_BASE 可指定比较 ref）
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import {
+  collectDiffContribution,
+  diffFailureLines,
+  formatDiffContribution,
+  hasDiffChanges,
+  resolveDiffBase,
+} from "./scripts-inventory-diff.mjs";
+
+export { collectDiffContribution, formatDiffContribution, resolveDiffBase };
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const BASELINE_REL = "scripts/devtools/.scripts-inventory-baseline.json";
@@ -34,6 +43,8 @@ const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py
 /** @typedef {{max: Record<string, number>, independent: Array<{path: string, kind: string, why: string}>}} Baseline */
 /** @typedef {{path: string, stage: string, status: string, why: string, lines: number, mtime: string, entrySources: Array<string>, callers: Array<string>, tests: Array<string>, docs: Array<string>}} Row */
 /** @typedef {{measured: Record<string, number>, max: Record<string, number>, problems: Array<Row>, rows: Array<Row>}} Inventory */
+/** @typedef {{ref: string, sha: string}} DiffBase */
+/** @typedef {{filesAdded: number, filesModified: number, filesDeleted: number, linesAdded: number, linesDeleted: number, netLines: number, gatesAdded: number, addedPaths: Array<string>}} DiffContribution */
 
 /** 解析参数；拼错即退 2，不静默回落到全表。
  * @param {string[]} argv
@@ -396,11 +407,13 @@ export function buildInventory(root, baseline) {
   };
 }
 
-/** 只降不增判据 + 无引用候选为零；返回退出码。
+/**
+ * 只降不增判据 + 无引用候选为零；返回退出码。超限时补报本次 diff 贡献与基线锁定值。
  * @param {Inventory} inv
+ * @param {{base?: DiffBase | null, diff?: DiffContribution | null}} [context]
  * @returns {number}
  */
-export function checkInventory(inv) {
+export function checkInventory(inv, context = {}) {
   const bad = [];
   for (const [key, limit] of Object.entries(inv.max)) {
     const now = inv.measured[key];
@@ -418,6 +431,9 @@ export function checkInventory(inv) {
     for (const line of bad) {
       console.error(`  - ${line}`);
     }
+    for (const line of diffFailureLines(inv.measured, bad, context)) {
+      console.error(line);
+    }
     return 1;
   }
   console.log(`${TAG} 规模未涨、无无引用脚本 ✓`);
@@ -431,12 +447,20 @@ export function main(argv = process.argv.slice(2)) {
     console.error(`${TAG} ${args.bad.join("；")}`);
     return 2;
   }
+  /** @type {Inventory} */
   let inv;
   try {
     inv = buildInventory(ROOT, readBaseline(ROOT));
   } catch (error) {
     console.error(`${TAG} 取不到事实：${error instanceof Error ? error.message : String(error)}`);
     return 2;
+  }
+  /** @type {{base: DiffBase | null, diff: DiffContribution | null}} */
+  let checkContext = { base: null, diff: null };
+  if (args.check) {
+    const base = resolveDiffBase(ROOT);
+    const diff = base ? collectDiffContribution(ROOT, base.sha) : null;
+    checkContext = { base, diff };
   }
   if (args.report) {
     const target = path.isAbsolute(args.report) ? args.report : path.join(ROOT, args.report);
@@ -445,8 +469,20 @@ export function main(argv = process.argv.slice(2)) {
     console.log(`${TAG} 全量清单已落盘：${target}`);
   }
   if (args.json) {
+    const diffContribution =
+      checkContext.diff && checkContext.base
+        ? {
+            base: checkContext.base.ref,
+            baseSha: checkContext.base.sha,
+            ...checkContext.diff,
+          }
+        : null;
     console.log(
-      JSON.stringify({ measured: inv.measured, max: inv.max, problems: inv.problems }, null, 2),
+      JSON.stringify(
+        { measured: inv.measured, max: inv.max, problems: inv.problems, diffContribution },
+        null,
+        2,
+      ),
     );
   } else if (!args.report) {
     console.log(
@@ -456,8 +492,13 @@ export function main(argv = process.argv.slice(2)) {
     for (const r of inv.problems) {
       console.log(`  - ${r.path}（${r.status}）`);
     }
+    if (checkContext.base && checkContext.diff && hasDiffChanges(checkContext.diff)) {
+      for (const line of formatDiffContribution(checkContext.diff, checkContext.base)) {
+        console.log(line);
+      }
+    }
   }
-  return args.check ? checkInventory(inv) : 0;
+  return args.check ? checkInventory(inv, checkContext) : 0;
 }
 
 if (
