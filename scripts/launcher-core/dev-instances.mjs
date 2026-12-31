@@ -42,6 +42,7 @@ import {
   touchInstanceRecord,
 } from "../dev-launcher-session.mjs";
 import { isAppDevServerCmdline } from "./port-collision.mjs";
+import { readGitHead } from "./run-parts.mjs";
 import { cmdlineBelongsToRoot, scanPorts } from "./port-reap.mjs";
 import { establishedConnectionsOnPort, listeningPortMap } from "./proc-inventory.mjs";
 import { processTable } from "./procs.mjs";
@@ -198,6 +199,8 @@ export function processesOfRoot(table, listening, root) {
  * @param {Map<number, number[]>} input.listening
  * @param {(root: string) => number} [input.resolvePort] 端口解析（默认 `resolveAppPort`）
  * @param {(pid: number) => boolean} [input.isAlive] 存活判据（默认 `isPidAlive`）
+ * @param {(root: string) => { branch: string | null, commit: string | null }} [input.readHead]
+ *   该检出自身的 git HEAD 读法（默认 `readGitHead`：与编排器写注册表记录时同一份）
  * @param {number} [input.now]
  * @param {number} [input.graceMs]
  * @returns {InstancesReading}
@@ -209,6 +212,7 @@ export function buildInstancesReading({
   listening,
   resolvePort = resolveAppPort,
   isAlive = isPidAlive,
+  readHead = readGitHead,
   now = Date.now(),
   graceMs = ORPHAN_GRACE_MS,
 }) {
@@ -229,6 +233,7 @@ export function buildInstancesReading({
     }
     seen.add(key);
     const record = recordByRoot.get(key) ?? null;
+    const head = headOf(record, r, readHead);
     const processes = processesOfRoot(table, listening, r);
     const fallbackPort = resolvePortSafe(resolvePort, r);
     const appPort =
@@ -237,8 +242,8 @@ export function buildInstancesReading({
     const stale = record ? now - record.updated_at > 0 : false;
     instances.push({
       root: record?.root ?? r,
-      branch: record?.branch ?? null,
-      commit: record?.commit ?? null,
+      branch: head.branch,
+      commit: head.commit,
       appPort,
       registered: record !== null,
       ownerAlive,
@@ -254,6 +259,45 @@ export function buildInstancesReading({
     });
   }
   return { instances, processes: attributeProcesses(table, roots).owned, generatedAt: now };
+}
+
+/**
+ * 一条实例的分支 / commit：注册表记录优先；**记录缺席时读该检出自身的 git HEAD**。
+ *
+ * 记录只有走过编排器启动的那一份才写 —— 未运行的本检出、手工 `pnpm dev` / 裸
+ * `next dev` 起的实例都没有记录，照旧只认记录就会把它们一律念成「游离/未知分支」，
+ * 而这张清单存在的意义恰恰是分辨并行检出（branch5 / branch6 谁占着几 GB）。
+ * 读 `HEAD` 的仍是编排器写记录时用的那一份（`readGitHead`，不另立第二套读法）。
+ *
+ * @param {import("../dev-launcher-session.mjs").InstanceRecord | null} record
+ * @param {string} root
+ * @param {(root: string) => { branch: string | null, commit: string | null }} readHead
+ * @returns {{ branch: string | null, commit: string | null }}
+ */
+function headOf(record, root, readHead) {
+  if (record && record.branch !== null) {
+    return { branch: record.branch, commit: record.commit };
+  }
+  const head = readHeadSafe(readHead, root);
+  return {
+    branch: record?.branch ?? head.branch ?? null,
+    commit: record?.commit ?? head.commit ?? null,
+  };
+}
+
+/**
+ * 读 HEAD 失败（不是 git 检出 / git 不可用 / 检出不在了）不带走整份读数，
+ * 回退成未知 —— 打印层据此念「游离/未知分支」。
+ * @param {(root: string) => { branch: string | null, commit: string | null }} readHead
+ * @param {string} root
+ * @returns {{ branch: string | null, commit: string | null }}
+ */
+function readHeadSafe(readHead, root) {
+  try {
+    return readHead(root);
+  } catch {
+    return { branch: null, commit: null };
+  }
 }
 
 /**
