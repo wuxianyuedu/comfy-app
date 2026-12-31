@@ -77,7 +77,7 @@ export const COVERAGE_THRESHOLDS = {
   it("真仓当前门槛表解析出全部桶且每桶有四个维度（解析失效会红）", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const loadedTable = loadCurrentCoverageThresholds(root);
-    expect(Object.keys(loadedTable.thresholds).length).toBeGreaterThan(100);
+    expect(Object.keys(loadedTable.thresholds).length).toBeGreaterThan(30);
     for (const [key, metrics] of Object.entries(loadedTable.thresholds)) {
       expect(Object.keys(metrics).sort(), key).toEqual([
         "branches",
@@ -180,6 +180,34 @@ describe("analyzeCoverageThresholds：只升不降 + 下降签字", () => {
     expect(analyzeCoverageThresholds({ current: withoutBranches, baseline }).problems).toHaveLength(
       1,
     );
+  });
+
+  it("收敛签字把旧桶并入仍然存在的锚点桶时放行；锚点缺失或单号非法仍红", () => {
+    const current = {
+      "src/**": { lines: 75, functions: 75, statements: 75, branches: 65 },
+    };
+    const signedDrops = [
+      {
+        consolidatedFrom: ["src/lib/foo/**"],
+        consolidatedTo: "src/**",
+        movedIssue: ISSUE,
+      },
+    ];
+    expect(analyzeCoverageThresholds({ current, baseline, signedDrops }).problems).toEqual([]);
+    expect(
+      analyzeCoverageThresholds({
+        current,
+        baseline,
+        signedDrops: [{ ...signedDrops[0], consolidatedTo: "src/missing/**" }],
+      }).problems,
+    ).toHaveLength(1);
+    expect(
+      analyzeCoverageThresholds({
+        current,
+        baseline,
+        signedDrops: [{ ...signedDrops[0], movedIssue: "7110" }],
+      }).problems,
+    ).toHaveLength(1);
   });
 
   it("没有主干基线时只念「无从比较」不冒充通过", () => {

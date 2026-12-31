@@ -534,7 +534,7 @@ pnpm exec vitest run tests/coverage-targets-exist.test.ts → LocalComputeCard.t
    git 的格式化层。
 3. **根级产物目录与源码目录同名**：`coverage/` 既是产物目录、又是本仓的源码目录
    （`scripts/gates/coverage/`）。按「任一层出现就跳过」会把这个目录整片漏掉 ——
-   实测过一版，`include.mjs` / `thresholds-ui.mjs` 两份真残余引用被静默跳过，读数照样绿。
+   实测过一版，`include.mjs` / `thresholds-layer-lib.mjs` 两份真残余引用被静默跳过，读数照样绿。
    跳过项按**根级**匹配。
 
 ##### 11.23.5.3 窗口里只许出现连接物（这是本判据唯一的口径，也是它能不能用的分界）
