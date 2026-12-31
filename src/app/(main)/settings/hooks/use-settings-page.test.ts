@@ -12,9 +12,12 @@ import { http, HttpResponse } from "msw/http";
 import SuperJSON from "superjson";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTestQueryClient } from "../../../../../tests/helpers/render-with-providers";
-import { createTestTRPC, testTrpcEndpoint } from "../../../../../tests/helpers/test-trpc";
-import { setupTrpcServer } from "../../../../../tests/helpers/trpc-msw";
+import {
+  createTestQueryClient,
+  createTestTRPC,
+  setupTrpcServer,
+  testTrpcEndpoint,
+} from "../../../../../tests/harness";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 import { resetComfyStateClientForTest } from "~/lib/comfy/comfy-state-client";
 import { getComfyStateChange, resetComfyStateWatchForTest } from "~/lib/comfyui/state-watch";

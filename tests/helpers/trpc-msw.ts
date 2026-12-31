@@ -32,6 +32,9 @@ async function forward(req: Request, router: AnyRouter): Promise<Response> {
  * （如让某个 procedure 卡到我们显式放行），不必重建 MSW server。
  * @param req 原始请求；@param router 承接它的 tRPC router
  */
+/**
+ * @deprecated 新用例从 `tests/harness` 取同名导出；本文件是它的实现层，引用只减不增。
+ */
 export async function forwardForTest(req: Request, router: AnyRouter): Promise<Response> {
   return forward(req, router);
 }
@@ -40,6 +43,10 @@ export async function forwardForTest(req: Request, router: AnyRouter): Promise<R
  * 建立一个把 `/api/trpc/*` 请求转发给 `router` 的 MSW server。每个测试文件的用法：
  * `setupTrpcServer(mockRouter)`；`beforeAll(() => server.listen({ onUnhandledFrame: "error" }))`；
  * `afterEach(() => server.resetHandlers())`；`afterAll(() => server.close())`。
+ */
+/**
+ * @deprecated 新用例从 `tests/harness` 取 `setupTrpcServer`（或更省事的
+ * `createFeatureServer(router)`，起停 / 重置收成一个句柄）；引用只减不增。
  */
 export function setupTrpcServer(router: AnyRouter) {
   return setupServer(

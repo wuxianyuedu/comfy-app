@@ -2,9 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { setupTrpcServer } from "../../../../tests/helpers/trpc-msw";
-import { createTestTRPC } from "../../../../tests/helpers/test-trpc";
-import { renderWithProviders } from "../../../../tests/helpers/render-with-providers";
+import { createTestTRPC, renderFeature, setupTrpcServer } from "../../../../tests/harness";
 import { pageHeaderTitle } from "../panels/NavItems";
 import { ModelLibrary } from "./ModelLibrary";
 
@@ -145,7 +143,7 @@ afterAll(() => {
 describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
   it("mount 后先 loading，list 回包后渲染出模型行（loading→data）", async () => {
     setBehavior({ models: [ONE_MODEL] });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     // loading 态：未回包前是首屏骨架（与真实行同形，不是一行「加载中…」），
     // 且它只等 list —— 后台 sync 的全目录扫描不再挡在首屏前面。
@@ -169,7 +167,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
    * 分区导航同一条契约；切换目录只是换右侧列表，不发新请求。 */
   it("左侧目录列：按目录分组、默认选中第一项，点另一目录切右侧列表", async () => {
     setBehavior({ models: [ONE_MODEL, LORA_MODEL] });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
@@ -191,7 +189,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
 
   it("搜索只在当前目录内命中；清空后恢复该目录全部行", async () => {
     setBehavior({ models: [ONE_MODEL, LORA_MODEL] });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
@@ -212,7 +210,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
    * ComfyUI 未配置的问题 —— 不再出现「没启用任何模型目录」这类配置引导。 */
   it("空库且没配 ComfyUI 路径：显示未配置空态并给出设置入口", async () => {
     setBehavior({ comfyuiPathConfigured: false });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     await waitFor(() => expect(screen.getByText("ComfyUI 还没有配置")).toBeInTheDocument(), {
       timeout: 3000,
@@ -223,7 +221,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
 
   it("空库但已配置路径：说明下一步，并给「重新扫描」出口（#5928）", async () => {
     setBehavior({ comfyuiPathConfigured: true });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     await waitFor(() => expect(screen.getByText("模型库里还没有模型")).toBeInTheDocument(), {
       timeout: 3000,
@@ -252,7 +250,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
 
   it("文件名重、大小轻：文件名 font-medium，大小 text-2xs + 等宽数字（#5928）", async () => {
     setBehavior({ models: [ONE_MODEL] });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
 
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
@@ -276,7 +274,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
         { ...LORA_MODEL, id: "a", name: "alpha", fileName: "alpha.safetensors" },
       ],
     });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
     await expect.poll(() => screen.getAllByRole("option").length).toBe(2);
     expect(screen.getAllByRole("option")[0]?.textContent).toContain("alpha.safetensors");
   });
@@ -286,7 +284,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       models: [ONE_MODEL],
       references: [{ id: "w1", name: "角色三视图" }],
     });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
       { timeout: 3000 },
@@ -311,7 +309,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
 
   it("无引用时删除入口可用，确认后调 delete（#5817）", async () => {
     setBehavior({ models: [ONE_MODEL], references: [] });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
       { timeout: 3000 },
@@ -334,7 +332,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       models: [ONE_MODEL],
       referencesError: "引用清单读取失败（模拟）",
     });
-    renderWithProviders(<ModelLibrary />);
+    renderFeature(<ModelLibrary />, { toast: false });
     await waitFor(
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
       { timeout: 3000 },

@@ -62,13 +62,40 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 新用例优先从 `tests/harness` 取公共夹具（完整职责边界见规范 §11.29）：
 
 - `createTestDb()`：临时内存 SQLite + `seed` 工厂 + `reset()` / `dispose()`；
+- `getTestDb()` / 各 `seed*`：旧 `tests/helpers/test-db` 那套的同一份实现，从 harness 转出；
 - `createCaller(options)`：统一 tRPC ctx / 身份，走真实主路由；
 - `createTempRepo(options)`：临时文件树 / 可选 git 仓库，结束 `dispose()`（`defineGateRepo` 复用同一内核）；
 - `renderFeature(ui, options)`：真实 QueryClient + tRPC 管线，默认包 `ToastProvider`；
+- `createFeatureServer(router)` / `setupTrpcServer(router)` / `forwardForTest(...)`：MSW 生命周期与请求转发；
+- `createTestQueryClient()` / `createTestTRPC()` / `testTrpcEndpoint()`：前端集成用例的 QueryClient 与测试 router 基建；
 - `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`：外部边界 fake；
 - `test` / `expect`：Vitest `test.extend` fixture（`fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`，自动收尾）。
 
 原有 `tests/helpers/**` 专项夹具继续保留；两者职责不重叠。
+
+#### 旧入口 → harness 对照表
+
+| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                    |
+| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据 |
+| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）            |
+| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（hook 级用例自建 wrapper 时用）                              |
+| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出；要起停 / 重置句柄用 `createFeatureServer(router)`           |
+| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出                                                              |
+
+#### 分批迁移清单（引用只减不增）
+
+| 批  | 面                                                                               | 状态                                                 |
+| --- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己   |
+| 2   | 新建 `tests/**` 用例的内存库引用                                                 | 进行中：新文件不得再引 `helpers/test-db`（准入已拦） |
+| 3   | `src/**` 伙伴测试的内存库引用                                                    | 待迁：存量最大的一批                                 |
+| 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 待做：目前 harness 的 `createTestDb` 仍包一层旧实现  |
+
+准入约束：`scripts/gates/check-legacy-test-helpers.cjs --staged` 挂在 pre-commit D0，
+逐份文件比暂存索引与 HEAD 里引用这四份旧入口的站点数 —— 任一文件计数变大、或新文件带引用进来即阻断；
+挪行 / 格式化 / 删存量不误报。`node scripts/gates/check-legacy-test-helpers.cjs --report` 看存量趋势。
 
 ### 测试替身边界
 
@@ -130,16 +157,16 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 ### 测试栈与配方
 
-| 层            | 工具                                                                    | 要点                                                                                                                                                                                                                                                                   |
-| ------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 纯函数        | vitest                                                                  | 正常路径 + 边界 + 非法输入；文件名中文描述行为                                                                                                                                                                                                                         |
-| Zustand store | vitest                                                                  | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
-| 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                  | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
-| hooks         | renderHook（@testing-library/react）                                    | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
-| 前端集成      | `tests/helpers/render-with-providers.tsx` + `tests/helpers/trpc-msw.ts` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
-| 数据访问层    | `tests/helpers/test-db.ts`                                              | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
-| API 路由      | vitest（node 环境）                                                     | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
-| Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟              | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
+| 层            | 工具                                                                           | 要点                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 纯函数        | vitest                                                                         | 正常路径 + 边界 + 非法输入；文件名中文描述行为                                                                                                                                                                                                                         |
+| Zustand store | vitest                                                                         | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
+| 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                         | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
+| hooks         | renderHook（@testing-library/react）                                           | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
+| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
+| 数据访问层    | `tests/harness` 的 `createTestDb()`（实现仍在 `tests/helpers/test-db.ts`）     | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
+| API 路由      | vitest（node 环境）                                                            | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
+| Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟                     | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
 
 ### 怎么数覆盖（不留会烂的清单）
 

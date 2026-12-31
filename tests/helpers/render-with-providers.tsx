@@ -12,7 +12,12 @@ import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 
 import { testTrpcEndpoint } from "./test-trpc";
 
-/** 建隔离 QueryClient：禁重试、即时 gc，保证错误/缓存可控。 */
+/**
+ * 建隔离 QueryClient：禁重试、即时 gc，保证错误/缓存可控。
+ *
+ * @deprecated 新用例从 `tests/harness` 取同名导出（公开入口只有一处）；本文件是
+ * 它的实现层，引用只减不增（`scripts/gates/check-legacy-test-helpers.cjs`）。
+ */
 export function createTestQueryClient(): QueryClient {
   const config: QueryClientConfig = {
     defaultOptions: {
@@ -31,6 +36,10 @@ export type ProvidersOptions = {
 
 type Options = Omit<RenderOptions, "wrapper"> & ProvidersOptions;
 
+/**
+ * @deprecated 新用例从 `tests/harness` 取 `renderFeature(ui, options)`（真实 QueryClient +
+ * tRPC 管线，默认包 `ToastProvider`）；本模块的导出仍供 harness 复用，用例侧不再直接引。
+ */
 export const renderWithProviders = (
   ui: React.ReactElement,
   options: Options = {},

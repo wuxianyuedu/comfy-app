@@ -895,6 +895,7 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 执行者），进了 D0 才是真阻断 —— 纯文本、零网络，只看本次暂存的新增行。 */
   ["仓库内容不留 tracker 号（新增行）", "node scripts/gates/check-issue-refs.mjs --staged"],
   ["测试业务模块 mock 边界（新增）", "node scripts/gates/check-test-boundary-mocks.cjs --staged"],
+  ["旧测试基建引用只减不增", "node scripts/gates/check-legacy-test-helpers.cjs --staged"],
   /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
    * 0.3s；此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」
    * 正是 D0 的入选口径。 */
