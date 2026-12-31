@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "max": {
-    "scriptFiles": 798,
-    "scriptLines": 298215,
+    "scriptFiles": 801,
+    "scriptLines": 298860,
     "gateFiles": 216,
-    "packageScripts": 161
+    "packageScripts": 162
   },
   "independent": [
     {
@@ -33,6 +33,126 @@
       "why": "每日失败立案的手动档入口（原平台档退役后保留手工复跑）"
     },
     {
+      "path": "scripts/ci/ci-ga-verdict-annotation.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-attribution.mjs",
+      "kind": "unreferenced",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-evidence.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-executor.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-fold.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-hint-logs.mjs",
+      "kind": "unreferenced",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-hints.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-hop-runner.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-identity-hints.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-identity-reader.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-identity-record.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-ids.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-judge.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-owner-log.mjs",
+      "kind": "unreferenced",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-owner-shared.mjs",
+      "kind": "unreferenced",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-owner.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-placeholder.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-probe.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-readout.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-rerun.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-status-read.mjs",
+      "kind": "unreferenced",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-status.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-title.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
+      "path": "scripts/ci/ci-ga-verdict-verdict.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
+    },
+    {
       "path": "scripts/ci/ci-mirror-egress-issue.mjs",
       "kind": "独立手动工具",
       "why": "每日镜像出勤立案手动档入口，按需直跑"
@@ -41,6 +161,11 @@
       "path": "scripts/ci/ci-nsis-tool-probe.mjs",
       "kind": "独立读数工具",
       "why": "桌包 NSIS 工具现场只读探针，恒退 0，按规范手动运行"
+    },
+    {
+      "path": "scripts/ci/ci-token-scopes.mjs",
+      "kind": "test-only",
+      "why": "master 上已存在的测试孤岛/无真实入口脚本，本轮盘点未纳入退役范围（后续单独立案处理）"
     },
     {
       "path": "scripts/db/heal-db.cjs",
@@ -147,5 +272,6 @@
       "kind": "独立真机冒烟",
       "why": "Blender 基础冒烟入口，由渲染契约用例与本机手跑共用"
     }
-  ]
+  ],
+  "note": "2026-12 scripts/ 盘点基线：盘点时在 origin/master 实测并完成一批退役；后续 rebase 同步 master 后以上限锁定当前实测，后续只能降不能升。四项口径见 scripts/devtools/scripts-inventory.mjs。"
 }

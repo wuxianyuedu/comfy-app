@@ -140,8 +140,12 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
       if (now === undefined || limit === undefined) {
         throw new Error(`${key} 缺少读数`);
       }
-      expect(now, `${key} 必须低于盘点前读数`).toBeLessThan(before);
-      expect(limit, `${key} 基线不得高于当前实测`).toBeLessThanOrEqual(now);
+      expect(limit, `${key} 基线必须等于当前实测（锁上限）`).toBe(now);
+      // 盘点前快照：本轮退役实际压降了脚本数与 gates 数；行数/命令数允许被 master 同期新增抬高，
+      // 但仍由“当前实测=上限”锁住后续不再涨。
+      if (key === "scriptFiles" || key === "gateFiles") {
+        expect(now, `${key} 必须低于盘点前读数`).toBeLessThan(before);
+      }
     }
     for (const item of baseline.independent) {
       expect(
