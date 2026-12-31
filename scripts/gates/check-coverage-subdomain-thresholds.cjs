@@ -58,11 +58,15 @@ async function loadModule(/** @type {string} */ absPath) {
   return import(pathToFileURL(absPath).href);
 }
 
-/** 门槛表的三份分片（纯数据，#4612 自 `vitest.config.ts` 抽出）。 */
-const THRESHOLD_FILES = ["thresholds-globs.mjs", "thresholds-files.mjs", "thresholds-ui.mjs"];
+/** 分层门槛表的核心领域 / 关键文件分片（全局 `src/**` 底线不参与子域判定）。 */
+const THRESHOLD_FILES = [
+  "thresholds-layer-server.mjs",
+  "thresholds-layer-lib.mjs",
+  "thresholds-layer-key-files.mjs",
+];
 
 /** 判据自己不许静默降级：解析失灵时最容易退化成「0 个桶、全绿」。 */
-const MIN_BUCKETS = 50;
+const MIN_BUCKETS = 30;
 const MIN_SUBDOMAINS = 10;
 
 const problems = /** @type {string[]} */ ([]);
