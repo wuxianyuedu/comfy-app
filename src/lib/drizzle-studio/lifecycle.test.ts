@@ -49,9 +49,9 @@ vi.mock("~/lib/log/runtime-log-pack.server", () => ({
   }),
   pruneRuntimeLogFiles: () => 0,
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 import {
   DRIZZLE_STUDIO_DEFAULT_PORT,

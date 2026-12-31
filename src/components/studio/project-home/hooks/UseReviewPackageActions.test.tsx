@@ -68,7 +68,9 @@ const toast = vi.hoisted(() => ({
 
 const events = vi.hoisted(() => ({ emit: vi.fn() }));
 
-vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 vi.mock("~/lib/browser-io", () => ({ downloadBlob: io.downloadBlob }));
 vi.mock("~/lib/file-io", () => ({ readFileAsDataUrl: io.readFileAsDataUrl }));
 vi.mock("~/lib/app-events", () => ({ emitAppEvent: events.emit }));

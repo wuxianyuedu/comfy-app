@@ -5,16 +5,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 /* 磁盘当前内容对比（#6314）走只读的 reimportFromSource；这里只覆盖它，其余导出原样转给真实模块。 */
 const reimportMock = vi.hoisted(() => vi.fn());

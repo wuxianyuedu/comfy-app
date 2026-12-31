@@ -28,9 +28,9 @@ const toast = {
   dismiss: vi.fn(),
 };
 
-vi.mock("../../panels/ToastProvider", () => ({
-  useToast: () => toast,
-}));
+vi.mock("../../panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory55(() => toast),
+);
 
 /** 可控的「服务端」行为。 */
 type Behavior = {

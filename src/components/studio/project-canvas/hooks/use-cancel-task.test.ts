@@ -11,7 +11,9 @@ import { cancelTask } from "~/lib/task-cancel-client";
 
 import { useCancelTask } from "./use-cancel-task";
 
-vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: vi.fn() }));
+vi.mock("~/lib/task-cancel-client", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory38(),
+);
 
 const mockedCancel = vi.mocked(cancelTask);
 

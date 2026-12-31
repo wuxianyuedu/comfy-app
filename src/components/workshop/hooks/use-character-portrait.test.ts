@@ -17,11 +17,9 @@ import type { Character } from "~/lib/workshop/types";
 
 import { useCharacterPortrait } from "./use-character-portrait";
 
-vi.mock("~/lib/workshop/character-portrait-client", () => ({
-  generateWorkflowPortrait: vi.fn(),
-  generateRemotePortrait: vi.fn(),
-  importPortraitFile: vi.fn(),
-}));
+vi.mock("~/lib/workshop/character-portrait-client", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory41(),
+);
 vi.mock("~/lib/workshop/generation-log-client", () => ({
   persistGenerationLogs: vi.fn(),
 }));

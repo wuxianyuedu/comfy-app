@@ -23,12 +23,9 @@ async function buildId(): Promise<string> {
   return id;
 }
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/dev/build-id", () => {
   it("同一进程内连续读取稳定（不会自己抖出假变化）", async () => {

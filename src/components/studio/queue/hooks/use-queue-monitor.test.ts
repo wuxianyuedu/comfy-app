@@ -225,9 +225,9 @@ vi.mock("~/components/studio/hooks/use-comfy-queue", async (importOriginal) => {
 
 vi.mock("~/lib/comfy/comfy-queue-store", () => ({ refreshComfyQueue: vi.fn() }));
 
-vi.mock("~/components/studio/panels/ToastProvider", () => ({
-  useToast: () => toast,
-}));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory55(() => toast),
+);
 vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: vi.fn(), cancelAllTasks: vi.fn() }));
 vi.mock("~/lib/history-detail-actions", () => ({ revealTaskFolder: vi.fn() }));
 vi.mock("~/components/ui/use-copy-feedback", () => ({

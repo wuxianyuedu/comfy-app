@@ -7,7 +7,9 @@ import { formatClock } from "~/lib/time-format";
 
 /* 计数桩：判「时刻走统一出口」+「同一组 props 重渲染不重复逐行格式化」。 */
 const clockMock = vi.hoisted(() => vi.fn((value: string | number) => `T${String(value)}`));
-vi.mock("~/lib/time-format", () => ({ formatClock: clockMock }));
+vi.mock("~/lib/time-format", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory40(clockMock),
+);
 
 const historyClient = vi.hoisted(() => ({
   fetch: vi.fn<(stage: string, limit: number) => Promise<{ entries: []; ok: boolean }>>(),

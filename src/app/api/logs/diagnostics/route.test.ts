@@ -28,9 +28,9 @@ vi.mock("~/lib/log/log-paths", async () => {
 });
 
 let authed = true;
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => (authed ? { id: "u1", email: "t@example.com", name: null } : null),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory23(() => authed),
+);
 
 const { POST } = await import("./route");
 

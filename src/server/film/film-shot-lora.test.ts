@@ -27,17 +27,24 @@ const { createTask, synth, lipSyncTemplate, shouldUseLipSync, createLipSyncTask 
   }),
 );
 
-vi.mock("~/lib/workshop/workflow-run.server", () => ({ createWorkflowRunTask: createTask }));
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: synth }));
-vi.mock("~/server/workshop/comfyui", () => ({
-  lipSyncFallbackNotice: () => null,
-  lipSyncWorkflowTemplate: lipSyncTemplate,
-  shouldUseLipSyncChannel: shouldUseLipSync,
-}));
-vi.mock("./first-frame", () => ({
-  resolveFilmFirstFrame: vi.fn((value: string) => Promise.resolve(value)),
-}));
-vi.mock("./lip-sync-task", () => ({ createLipSyncVideoTask: createLipSyncTask }));
+vi.mock("~/lib/workshop/workflow-run.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory16(createTask),
+);
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory33(synth),
+);
+vi.mock("~/server/workshop/comfyui", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory44(
+    lipSyncTemplate,
+    shouldUseLipSync,
+  ),
+);
+vi.mock("./first-frame", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory32(),
+);
+vi.mock("./lip-sync-task", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory39(createLipSyncTask),
+);
 vi.mock("./tail-frame", () => ({ extractTailFrameUrl: vi.fn(() => Promise.resolve(null)) }));
 
 import { isRecord } from "~/lib/is-record";

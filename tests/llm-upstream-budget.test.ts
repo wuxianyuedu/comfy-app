@@ -12,10 +12,7 @@ import {
 import type { LLMConfig, LLMMessage } from "~/lib/llm/types";
 
 // 被测模块沿 import 图会碰到真库（env 校验在 vitest 里必炸）：按本仓既有形状替成内存边界。
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
 
 const CFG: LLMConfig = {
   baseUrl: "http://127.0.0.1:11434/v1",

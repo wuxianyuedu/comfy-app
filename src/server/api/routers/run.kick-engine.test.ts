@@ -13,15 +13,16 @@ const loggerMock = vi.hoisted(() => ({
   error: vi.fn((_msg: string) => undefined),
   debug: vi.fn((_msg: string) => undefined),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger: loggerMock }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory45(loggerMock),
+);
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 /* 整个文件只测「引擎模块加载失败」这一条缝：工厂直接抛，动态 import 必 reject。 */
 vi.mock("~/server/agent/run-engine", () => {
   throw new Error("module load failed (test)");

@@ -48,9 +48,9 @@ vi.mock("fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return { ...actual, promises: { stat, open }, createReadStream };
 });
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 vi.mock("~/server/lib/storage-authz", () => ({
   auditPermissionDenied: auditDeniedMock,
   createStorageAuthzContext: () =>

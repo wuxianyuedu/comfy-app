@@ -32,7 +32,9 @@ const mocks = vi.hoisted(() => ({
   startLocalGenerate: vi.fn(),
 }));
 
-vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: mocks.cancelTask }));
+vi.mock("~/lib/task-cancel-client", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory60(mocks),
+);
 vi.mock("~/lib/browser-io", () => ({ downloadText: mocks.downloadText }));
 vi.mock("~/lib/file-io", () => ({ readFileAsText: mocks.readFileAsText }));
 vi.mock("~/lib/workshop/generation-client", () => ({

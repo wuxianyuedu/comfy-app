@@ -29,17 +29,18 @@ const generateVideoShotMock = vi.hoisted(() =>
   >(() => Promise.resolve({ taskId: "task-1", via: "i2v" })),
 );
 
-vi.mock("~/lib/core/repository", () => ({
-  filmRepository: filmRepo,
-  filmShotRepository: shotRepo,
-}));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: prodRepo }));
-vi.mock("~/lib/db", () => ({
-  db: { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("~/lib/core/repository", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory63(filmRepo, shotRepo),
+);
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory49(prodRepo),
+);
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory27(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory46(),
+);
 vi.mock("~/lib/comfyui/enqueue", () => ({
   cancelTask: vi.fn(() => Promise.resolve(undefined)),
   enqueue: vi.fn(),

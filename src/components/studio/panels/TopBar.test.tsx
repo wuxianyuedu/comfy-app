@@ -53,7 +53,9 @@ const themeMock = vi.hoisted(() => ({
   resolvedTheme: "dark",
   setTheme: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory13(),
+);
 vi.mock("next-themes", () => ({ useTheme: () => themeMock }));
 /* 「ComfyUI 视图内切换按钮」的真实实现自带 tRPC / Toast 依赖；本文件只判 TopBar 的
  * 装配契约（这颗在哪个视图挂、哪个视图不挂），故换成可见桩。按钮自身的行为在

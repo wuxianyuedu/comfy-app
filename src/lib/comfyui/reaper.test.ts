@@ -13,13 +13,15 @@ vi.mock("../core/repository", () => ({
     finalizeFromReaper: vi.fn(),
   },
 }));
-vi.mock("./lifecycle", () => ({
-  isComfyStarting: vi.fn().mockReturnValue(false),
-}));
+vi.mock("./lifecycle", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory42(),
+);
 vi.mock("./client", () => ({
   resolveComfyBase: vi.fn().mockResolvedValue("http://127.0.0.1:8188"),
 }));
-vi.mock("./executor-cli", () => ({ cliProcs: new Map() }));
+vi.mock("./executor-cli", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory61(),
+);
 vi.mock("~/lib/core/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn() },
 }));

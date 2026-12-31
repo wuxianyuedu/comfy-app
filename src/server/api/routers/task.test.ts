@@ -1,5 +1,4 @@
 /* sequential-await: 顺序依赖：后一页的 cursor 来自前一页 */
-import type * as LoggerModule from "~/lib/core/logger";
 import type * as FsPromises from "node:fs/promises";
 /**
  * task.router 集成测试。mock 边界：~/server/db（内存数据库替身）、~/server/better-auth、~/lib/core/logger（静音，同时给
@@ -16,17 +15,15 @@ const { statMock, rmMock } = vi.hoisted(() => ({
   rmMock: vi.fn<(path: string, opts?: unknown) => Promise<void>>(() => Promise.resolve(undefined)),
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof FsPromises>()),
   stat: statMock,

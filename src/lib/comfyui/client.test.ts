@@ -24,10 +24,12 @@ vi.mock("./proc-detect", () => ({
   findPidForMainPyDetailed: vi.fn(),
   findPidListeningPort: vi.fn(),
 }));
-vi.mock("./launch-path", () => ({ resolveComfyLaunchPlan: vi.fn() }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("./launch-path", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory70(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory30(),
+);
 
 import {
   ComfyViewError,

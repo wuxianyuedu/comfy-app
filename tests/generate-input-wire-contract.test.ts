@@ -4,7 +4,6 @@
  * 夹具；缺 `workflow` 时 router 与预检同拒；读回载荷再判仍过且能真建任务；旧形状报中文而非 zod 原文。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppRuntimeLogModule from "~/lib/log/app-runtime-log";
 
 import { buildCanvasGeneratePayload } from "~/components/studio/project-canvas/CanvasNode/generate-payload";
@@ -30,18 +29,13 @@ vi.mock("~/lib/log/app-runtime-log", async (importOriginal) => {
     "generate-input-contract",
   );
 });
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => {
-  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return loggerMockBoundary(await importOriginal<typeof LoggerModule>());
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory25(importOriginal),
+);
 vi.mock("~/lib/comfyui/executor-continuation", async () => {
   const { continuationMockBoundary } = await import("./helpers/wire-mock-boundary");
   return continuationMockBoundary(vi.fn());

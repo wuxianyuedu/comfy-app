@@ -8,10 +8,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 
 import { getTestDb } from "../../../tests/helpers/test-db";
 import { workshopDraft } from "~/server/db/schema";

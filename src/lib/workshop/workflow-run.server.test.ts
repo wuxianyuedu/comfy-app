@@ -19,10 +19,9 @@ const { kickMock, taskRepo } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 vi.mock("~/lib/comfyui/executor-continuation", () => ({
   kickQueue: kickMock,
 }));
