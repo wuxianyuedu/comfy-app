@@ -315,7 +315,7 @@ export const mockFactory77 = async (
   importOriginal: ImportOriginal,
   mocks: { execFile: unknown },
 ) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+  ...(await importOriginal()),
   execFile: mocks.execFile,
 });
 
