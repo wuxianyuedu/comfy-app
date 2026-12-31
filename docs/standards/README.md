@@ -61,7 +61,7 @@
 - **11 章（测试与可观测性）**
   - [E2E 与视觉回归](testing-e2e-visual.md)（§11.8–§11.9）
   - [Tauri 壳测试与本地门禁](testing-shell-and-local-gates.md)（§11.10–§11.12）
-  - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16、§11.29–§11.30）
+  - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16、§11.29–§11.31）
   - [测试环境与并发](testing-env-and-concurrency.md)（§11.17–§11.19）
   - [静态契约测试](testing-static-contracts.md)（§11.20–§11.24）
   - [棘轮与清单台账](testing-ratchets-inventory.md)（§11.25–§11.28）

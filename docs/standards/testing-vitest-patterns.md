@@ -1016,3 +1016,37 @@ git 注销登记。别手敲 `cmd /c rmdir` 再丢掉退出码 —— 那一形�
 本轮存量迁移示例：组件测试改用真实时间格式化 / 真实 UI 基础件；`missingModelsForGraph` 与
 `useMarkdownHtml` 把业务依赖改成可注入的加载适配器（默认实现延迟加载原模块），测试注入 fake 而不是
 `vi.mock` 业务模块。新用例若需要外部边界 fake，优先用 `tests/harness` 提供的 ComfyUI / 时钟 / ID fake。
+
+### 11.31 测试维护预算与 flaky 治理
+
+测试本身也要记成本账：单个用例文件过长、单条用例跑上几秒、默认套件里塞真实长跑子进程或全仓扫描，
+都会让反馈变慢、误红变多，最后逼出 `COMFY_TEST_TIMEOUT_SCALE` 或整档撤下的兜底。预算按**评审软约束**
+执行，硬闸仍只有文件结构 900 行硬上限与 500 行存量棘轮。
+
+**规模与耗时目标**：
+
+- 单元测试文件目标 **≤ 300 行**，超限按行为边界拆分；> 500 行的存量文件受 `file-size-ratchet` 约束
+  （改动时不许变大），> 900 行即硬闸阻断。
+- 单条用例目标 **< 1000ms**；超过 1 秒的慢用例必须在用例名或紧邻注释里写明「为什么必须慢」
+  （真子进程 / 真文件系统 / 真浏览器等），并优先改成分层执行或注入边界 fake，**不靠继续抬高
+  `testTimeout` 或 `COMFY_TEST_TIMEOUT_SCALE`**（口径见 §11.13）。
+- 默认套件 `pnpm test`（unit + integration）不启动长时间真实子进程、不扫全仓；门禁 / CI / 文档配置
+  类用例归 `pnpm test:gates`（测试分层见 `scripts/affected-tests/test-layers.mjs`），真实外部进程能注入
+  的注入、能缩成小夹具的就地缩，不把「机器快慢」带进默认反馈环。
+
+**低收益测试的收口**：
+
+- 能用「单一出处 / 删除重复源」消除的同步问题，不再写测试维持两份文本逐字一致。
+- 只断言注释、文档措辞、配置注释逐字写法的测试，改成行为断言或一条小型结构不变量；长期零失败又只
+  复述内部调用的测试合并或删除。
+- 巨型测试先按行为主题拆文件再删冗余，不把更多断言塞进同一个文件。
+
+**flaky 用例生命周期**：发现不稳定 → 用隔离复跑定性（`pnpm exec vitest run --no-file-parallelism <文件>`，
+口径见 §13.6.4）→ 限时定位修复（在用例名 / 注释里写清到期日与归属）→ 到期仍未修好就删除该用例并
+另立修复单。**不允许永久 `.skip`、不允许用不断放大的超时预算把抖动压成绿**；确有平台 / 产物条件依赖
+的跳过仍按 `tests/conditional-skip-registry.test.ts` 登记档位与理由。
+
+**现量入口**：`pnpm test:budget --top 20`（实现 `scripts/affected-tests/test-budget.mjs`，只读、恒退 0；
+`--json` 供机器读）；看单条耗时把 vitest JSON 报告喂给它：`pnpm exec vitest run --reporter=json
+--outputFile=<报告文件> <用例文件>` 后跑 `pnpm test:budget --slow <报告文件>`。自测在
+`tests/test-budget.test.ts`；数字与状态登记在 19 章 §19.3 的「测试文件维护预算」一行。

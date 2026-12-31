@@ -1671,32 +1671,6 @@ export function lockClassViolations(text: string, prIid = "1982"): Array<string>
   return bad;
 }
 
-/** 规范里必须留痕的口径；缺失 = 决策被悄悄推翻、而文件面判据还没跟着变。 */
-const DOC_ANCHORS: Array<{ file: string; mustContain: Array<string> }> = [
-  {
-    file: "docs/standards/13-提交与-code-review.md",
-    mustContain: [
-      "`.cnb.yml` 重新启用（跑在根组织自托管节点上，不参与核时计费）",
-      "为什么这次不被 160 核时约束卡住",
-    ],
-  },
-  {
-    file: "docs/standards/11-测试与可观测性.md",
-    mustContain: ["质量门禁（平台侧**已重新启用**）"],
-  },
-];
-
-/** 文档里缺哪些锚点句（跨行断句不算缺失，故整篇去换行后再比）。 */
-export function missingAnchors(
-  file: string,
-  needles: Array<string>,
-  root: string = ROOT,
-): Array<string> {
-  const text = readFileSync(path.join(root, file), "utf8");
-  const flat = text.replaceAll("\r\n", "\n").replaceAll("\n", "");
-  return needles.filter((needle) => !flat.includes(needle.replaceAll("\n", "")));
-}
-
 /**
  * `.cnb.yml` 的**顶层键**清单（缩进 0、非注释、非空行，取第一个 `:` 之前）。`master:` 出现两次时 YAML 不报错，后一处静默覆盖前一处。
  * 定时执行者已在 GA `daily.yml`；「新开一个 `master:` 加几条流水线」会影响 PR/push 或派发口，配置读起来却正常（#2114 同族失效形态）。
@@ -2201,17 +2175,6 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toEqual([]);
   });
 
-  it("规范正文确实写着这次的决策反转（反向锚点）", () => {
-    const drifted: Array<string> = [];
-    for (const { file, mustContain } of DOC_ANCHORS) {
-      const missing = missingAnchors(file, mustContain);
-      if (missing.length > 0) {
-        drifted.push(`${file} 缺：${missing.join(" / ")}`);
-      }
-    }
-    expect(drifted).toEqual([]);
-  });
-
   it("doc-facts **必须**把 .cnb.yml 登记成 path 类事实（它真的存在了）", () => {
     const facts = readFileSync(path.join(ROOT, "scripts/docs/doc-facts.cjs"), "utf8");
     /* `source:` 在文件里有两种排版（独占一行 / 跟在 `kind` 后面同一行），
@@ -2711,22 +2674,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     }
   });
 
-  it("`每日单元测试` 排在 GA 每日档全部前提格之后；Python 前提格的退役有原文", () => {
-    /* 这条原来是 PR 那份顺序判据（`单元测试` vs `Python 可用性`）；2026-10-19 两格挪到每日档。缺前提时单测照旧往下跑，而它要 2h24m 才可能被墙钟掐断（`cnb-jt3-1k5071kou`）——「要么看不到、要么在最贵的位置才看到」这个形态与挂哪条流水线无关。
-     * #3504 起判 **GA daily.yml 的事实顺序**（单 job 串行，与 CNB 每日档同一工作区语义）；
-     * `每日 Python 可用性` / `每日 Python 探针读数` 随自托管退役（GA runner 的 Python 由镜像钉死）——
-     * 退役是**写出来的决定**（daily.yml 头注「刻意不承接」段），不是顺手删两行，这里对着原文钉住。 */
-    const dailyYml = readFileAt(ROOT, DAILY_YML);
-    expect(
-      dailyYml,
-      "daily.yml 头注没有「刻意不承接」那段 —— Python 前提格的退役必须是写出来的决定，" +
-        "否则「没人跑」与「还没迁」分不开",
-    ).toContain("刻意不承接");
-    expect(
-      dailyYml,
-      "退役理由的原文丢了 —— 「GitHub runner 的工具链由镜像与 setup-* 钉死」是那七格退役的根据",
-    ).toContain("无需自证");
-
+  it("`每日单元测试` 排在 GA 每日档全部前提格之后", () => {
     const steps = gaDailyJobSteps();
     const testAt = steps.findIndex((n) => n.startsWith("单元测试"));
     /* 两个名字都必须取到：取不到就是**这一格被从清单里删了**，而顺序判据会退化成
@@ -4031,15 +3979,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       ]),
     ).toEqual([".cnb.yml"]);
     expect(ciConfigsAmong([".github/workflows"])).toEqual([".github/workflows"]);
-    // ② 反向锚点判据在缺文案时确实会红。
-    expect(missingAnchors("package.json", ["不可能出现的句子"])).toEqual(["不可能出现的句子"]);
-    // ③ 形态契约真的会拒绝坏形态（#1229 那种顶层写 stages: 的）。
+    // ② 形态契约真的会拒绝坏形态（旧口径那种顶层写 stages: 的）。
     const bad = "stages:\n  - name: x\n    script: echo hi\n";
     expect(CONFIG_SHAPE.filter((c) => c.mustMatch.test(bad)).length).toBe(0);
-    // ④ 扫描面清单本身不许被悄悄掏空 —— 掏空了上面几条用例就恒绿。
+    // ③ 扫描面清单本身不许被悄悄掏空 —— 掏空了上面几条用例就恒绿。
     expect(CI_CONFIG_FILES.length).toBeGreaterThanOrEqual(7);
     expect(CI_CONFIG_PATHS.length).toBeGreaterThanOrEqual(2);
-    expect(DOC_ANCHORS.length).toBeGreaterThanOrEqual(2);
     expect(CONFIG_SHAPE.length).toBeGreaterThanOrEqual(5);
     // ⑤ 锚点解析器在锚点被删时要答「解析不出」，而不是给一个空壳蒙混过关。
     expect(resolveAnchoredRunner("master:\n  push:\n    - x\n")).toEqual([]);
@@ -4486,10 +4431,5 @@ describe("单跑口：三档 + 桌包各自派发到 GA 对应 workflow，跨档
     /* 现役形状：四条判据一条都不许抓到东西（否则上面的「会变」是自证的假象）。 */
     expect(live).toEqual([dispatchStageName(e2e)]);
     expect(duplicatedStageNames(text)).toEqual([]);
-
-    /* ⑤ 决定必须在规范正文里有原文（只长在配置里的决定等于没有决定）。 */
-    expect(
-      missingAnchors("docs/standards/13-提交与-code-review.md", ["单跑那一跑不是每日档的出勤"]),
-    ).toEqual([]);
   });
 });
