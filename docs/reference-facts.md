@@ -430,6 +430,29 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 > 命中时按两种情形给话术：命中旧布局（`generated/projects/…`）说清「projectId 不进
 > 路径」；命中未登记的首段说清允许哪些值。
 
+## 3.11 Markdown 标题结构（`checkDocHeadingStructure()`）
+
+> 判据 = `scripts/gates/check-doc-heading-structure.cjs` 的 `checkDocHeadingStructure()`，
+> 由 `check-doc-references.cjs` 的 `main()` 调用（口径与其余几族同格：平台侧
+> `.cnb.yml` 的「文档引用与权威源一致」，本地出口 `pnpm doc:check`）。
+>
+> **判什么**（三条，都是纯结构、没有启发式）：
+>
+> 1. **单篇最多一个 H1** —— 扫 `SCOPED_DOCS` 与治理索引类文档（`README.md`、`AGENTS.md`、
+>    `docs/README.md`、`docs/standards/README.md`、`docs/product/README.md`）。同文本重复时
+>    两处行号都点出来：`docs/README.md` 首屏曾有两行逐字相同的总标题（改写保留了旧行又插入新行）。
+> 2. **同文不得重复标题**（同级别 + 同文本）—— 同名两节会让锚点撞车，`#anchor` 形态的引用
+>    指不到后一处。
+> 3. **标题层级不跳级**（**只判治理索引类文档**）—— H1 之后直接进 H3 会让大纲缺一层。
+>    **刻意不判 `SCOPED_DOCS`**：规范的分篇承接母章小节号（从 H1 直接进 H3 / H4 是既有形态），
+>    判它等于给正确的文档造假红。
+>
+> **不判什么**：setext 标题（`===` 下划线形）、围栏代码块里的 `# 注释`、缩进四格的代码块。
+> 标题解析复用 `scripts/docs/doc-toc.mjs` 的 `parseHeadings()` —— 那套口径只该有一份。
+>
+> **扫描面守卫**：扫描面上登记了却不在盘上的文档同样报错（登记面与仓库漂了要有人念出来）。
+> 回归测试见 `tests/check-doc-heading-structure.test.ts`（6 条，探针落一次性克隆）。
+
 ---
 
 ## 4. 维护规则
