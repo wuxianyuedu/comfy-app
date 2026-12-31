@@ -13,6 +13,7 @@ import {
   TEST_FILE_RATCHET_LINES,
   TEST_FILE_TARGET_LINES,
   countLines,
+  findAssertionlessCases,
   formatBudgetReport,
   measureTestFiles,
   parseVitestReport,
@@ -154,10 +155,31 @@ describe("formatBudgetReport", () => {
         },
       ],
     });
-    const text = formatBudgetReport(summary, slow);
+    const text = formatBudgetReport(summary, slow, [
+      { file: "tests/a.test.ts", line: 12, title: "没有断言的候选" },
+    ]);
     expect(text).toContain("超过 300 行建议拆分 1 份");
     expect(text).toContain("tests/a.test.ts");
     expect(text).toContain("2500ms");
+    expect(text).toContain("tests/a.test.ts:12 :: 没有断言的候选");
     expect(text).toContain("恒退 0");
+  });
+});
+
+describe("findAssertionlessCases", () => {
+  it("只把没有 expect/assert 调用的 it/test 回调列为候选", () => {
+    const root = makeTempRoot();
+    mkdirSync(path.join(root, "tests"), { recursive: true });
+    writeFileSync(
+      path.join(root, "tests", "sample.test.ts"),
+      [
+        'it("有 expect", () => { expect(1).toBe(1); });',
+        'it("走包装断言", () => { repoExpect(1).toBe(1); });',
+        'it("只有 throw", () => { if (false) throw new Error("bad"); });',
+      ].join("\n"),
+    );
+    expect(findAssertionlessCases(root)).toEqual([
+      { file: "tests/sample.test.ts", line: 3, title: "只有 throw" },
+    ]);
   });
 });
