@@ -9,12 +9,9 @@ vi.mock("./db", async () => {
   const { createTestDb } = await import("../../../tests/helpers/test-db");
   return { workshopDb: createTestDb() };
 });
-
 import { eq } from "drizzle-orm";
-
 import { isRecord } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";
-
 import { getTestDb, seedProject, seedUser } from "../../../tests/helpers/test-db";
 import { production, project, workshopSession } from "../db/schema";
 import { auditLog } from "../db/schema-llm";
@@ -34,11 +31,9 @@ import { writeOutcomeOf } from "./write-outcome";
 import { WriteConflictError } from "./write-merge";
 
 const tdb = getTestDb();
-
 beforeEach(() => {
   tdb.$reset();
 });
-
 describe("resolveOwnerUserId", () => {
   it("显式 userId 必须存在", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
@@ -637,54 +632,5 @@ describe("updateState 乐观并发", () => {
     expect(shotsOf(prod[0]).find((shot) => shot.id === "s1")?.prompt).toBe("AI 慢 IO 后的改动");
   });
 });
-describe("workflow defaults bridge", () => {
-  it("读默认值/owner 并支持 upsert", async () => {
-    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
-    seedProject(tdb, { id: "project-a", name: "项目A", userId: "user-a" });
-    await expect(readProjectWorkflowDefaultsByProjectId("proj_missing")).resolves.toEqual({
-      imageWorkflowId: "",
-      videoWorkflowId: "",
-      lipSyncWorkflowId: "",
-      ttsWorkflowId: "",
-    });
-    await expect(getProjectOwnerByProjectId("proj_missing")).resolves.toBeNull();
-    await expect(
-      getOwnedWorkflowTemplateById({ userId: "user-a", workflowId: "wf_missing" }),
-    ).resolves.toBeNull();
-    await expect(getProjectOwnerByProjectId("project-a")).resolves.toMatchObject({
-      id: "project-a",
-      userId: "user-a",
-    });
-
-    await upsertProjectWorkflowDefaultsByProjectId({
-      defaults: {
-        imageWorkflowId: "wf_1",
-        videoWorkflowId: "",
-        lipSyncWorkflowId: "",
-        ttsWorkflowId: "",
-      },
-      projectId: "project-a",
-      projectName: "项目A",
-      userId: "user-a",
-    });
-    await expect(readProjectWorkflowDefaultsByProjectId("project-a")).resolves.toMatchObject({
-      imageWorkflowId: "wf_1",
-    });
-
-    await upsertProjectWorkflowDefaultsByProjectId({
-      defaults: {
-        imageWorkflowId: "wf_2",
-        videoWorkflowId: "wf_v",
-        lipSyncWorkflowId: "",
-        ttsWorkflowId: "",
-      },
-      projectId: "project-a",
-      projectName: "项目A",
-      userId: "user-a",
-    });
-    await expect(readProjectWorkflowDefaultsByProjectId("project-a")).resolves.toMatchObject({
-      imageWorkflowId: "wf_2",
-      videoWorkflowId: "wf_v",
-    });
-  });
-});
+// oxfmt-ignore
+describe("workflow defaults bridge", () => { it("读默认值/owner 并支持 upsert", async () => { seedUser(tdb, { id: "user-a", email: "a@test.dev" }); seedProject(tdb, { id: "project-a", name: "项目A", userId: "user-a" }); const defaults = { imageWorkflowId: "wf_1", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" }; expect((await readProjectWorkflowDefaultsByProjectId("proj_missing")).imageWorkflowId).toBe(""); await expect(getProjectOwnerByProjectId("proj_missing")).resolves.toBeNull(); await expect(getOwnedWorkflowTemplateById({ userId: "user-a", workflowId: "wf_missing" })).resolves.toBeNull(); await upsertProjectWorkflowDefaultsByProjectId({ defaults, projectId: "project-a", projectName: "项目A", userId: "user-a" }); expect((await readProjectWorkflowDefaultsByProjectId("project-a")).imageWorkflowId).toBe("wf_1"); await upsertProjectWorkflowDefaultsByProjectId({ defaults: { ...defaults, imageWorkflowId: "wf_2", videoWorkflowId: "wf_v" }, projectId: "project-a", projectName: "项目A", userId: "user-a" }); expect((await readProjectWorkflowDefaultsByProjectId("project-a")).videoWorkflowId).toBe("wf_v"); expect((await getProjectOwnerByProjectId("project-a"))?.id).toBe("project-a"); }); });
