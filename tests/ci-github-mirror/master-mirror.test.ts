@@ -134,8 +134,12 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
     expect(code).toBe(CODE.NO_FACT);
     /* 前闸那一发（读不到 ⇒ 闸不可用照推）+ 推送后回读那一发（也没通）。 */
     expect(remoteCalls()).toBe(2);
-    expect(heard.join("\n")).toContain("[mirror-master] 结论：exit 2");
-    expect(heard.join("\n")).toContain("回读没通");
+    const all = heard.join("\n");
+    expect(all).toContain("[mirror-master] 结论：exit 2");
+    expect(all).toContain("回读没通");
+    expect(all).toContain("不是内容判据红");
+    expect(all).toContain("[mirror-master] 小结（没结论（可重试；不是判据红））");
+    expect(all).not.toContain("推了但没到位");
   });
 
   /* ── 那次改动：推送前的远端更新闸（只挂在 master 档） ─────────────────── */
