@@ -180,29 +180,3 @@ export function formatDiffContribution(diff, base) {
 export function hasDiffChanges(diff) {
   return diff.filesAdded + diff.filesModified + diff.filesDeleted > 0 || diff.netLines !== 0;
 }
-
-/** 超限时要在 stderr 补报的 diff 贡献与同批锁定提示。
- * @param {Record<string, number>} measured
- * @param {string[]} bad
- * @param {{base?: DiffBase | null, diff?: DiffContribution | null}} context
- * @returns {string[]}
- */
-export function diffFailureLines(measured, bad, context) {
-  const lines = [];
-  if (context.diff && context.base) {
-    lines.push(...formatDiffContribution(context.diff, context.base));
-  } else if (context.base) {
-    lines.push(`[scripts:inventory] 本次 diff 贡献：读取 diff 失败（基线 ${context.base.ref}）`);
-  } else {
-    lines.push(
-      "[scripts:inventory] 本次 diff 贡献：取不到比较基线（可设 COMFY_INVENTORY_BASE=<ref> 指定 ref）",
-    );
-  }
-  const hasOver = bad.some((line) => line.includes("涨过基线") || line.includes("读数不可比"));
-  if (hasOver) {
-    lines.push(
-      `[scripts:inventory] 若本次新增 scripts 属有意：把 scripts/devtools/.scripts-inventory-baseline.json 的 max 锁定为 ${JSON.stringify(measured)} 并同批提交。`,
-    );
-  }
-  return lines;
-}

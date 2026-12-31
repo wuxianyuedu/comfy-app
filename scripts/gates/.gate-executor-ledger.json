@@ -2334,11 +2334,15 @@
       "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
     },
     "scripts-inventory.mjs": {
-      "what": "scripts 全量入口调用图盘点与只降不增规模基线（pnpm scripts:inventory）",
-      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，并按基线检查规模只降不增与无引用候选为零；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
+      "what": "scripts 全量入口调用图盘点与规模趋势读数（pnpm scripts:inventory）",
+      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，硬判据只查无引用/仅自身用例候选为零与独立工具登记完整，规模数（文件/行/门禁/脚本命令）只打趋势读数不判红；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
     },
     "scripts-inventory-diff.mjs": {
       "what": "scripts 入口盘点模块：统计本次 diff 相对基线的 scripts 新增/修改/删除份数、行数增删与 gates 新增",
+      "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory-checks.mjs": {
+      "what": "scripts 入口盘点模块：硬判据（无引用候选为零、独立工具登记完整）与规模趋势摘要",
       "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
     },
     "ship-explain.mjs": {
