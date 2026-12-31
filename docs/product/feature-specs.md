@@ -2677,6 +2677,11 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
+- 三阶段创作上下文：`workshop_generate_script` / `workshop_extract_characters` /
+  `workshop_build_storyboard` 的 LLM 入参统一带视觉圣经（角色识别色、场景、时段、禁止项）、
+  额外负面清单与已有角色卡，冲突时以圣经为准；剧本标题统一为会话标题；回包带
+  `visualBibleConflicts` 列出剧本 / 角色卡 / 镜头提示词与圣经识别色不一致处；同一上下文也接入
+  自主 run 与界面剧本 / 角色 / 分镜提取通道。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-patch-tools.ts`、
   `src/server/mcp/mcp-tool-errors.ts`、
   `src/server/mcp/workshop-catalog-tools.ts`、`src/server/api/workshop-catalog-executor.ts`、

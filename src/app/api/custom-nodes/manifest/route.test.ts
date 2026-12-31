@@ -13,9 +13,9 @@ const { userMock, readMock, pathMock } = vi.hoisted(() => ({
   pathMock: vi.fn(() => String.raw`C:\repo\src\generated\customNodes.manifest.json`),
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 vi.mock("~/lib/comfyui/custom-nodes-manifest.server", () => ({
   readCustomNodesManifest: readMock,
   customNodesManifestPath: pathMock,

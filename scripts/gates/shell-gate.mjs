@@ -82,7 +82,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { defaultShellExe, shellStaleWarning } from "../dev-launcher.mjs";
-import { getArgValue, isMainModule, positionalsAfterFlag } from "../lib/cli.mjs";
+import { getArgValue, isMainModule, positionalsAfterFlag, scriptArgs } from "../lib/cli.mjs";
 import { findCargo, findCargoLookup } from "./shell-gate-cargo.mjs";
 import { runRustLint, rustLintSteps } from "./shell-gate-rust-lint.mjs";
 import { repoRoot as resolveRepoRoot, resolveGitDir } from "../lib/git.mjs";
@@ -692,7 +692,7 @@ export function runGate({ staged, root = ROOT, cargoRunner = runCargoTest, mode 
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const stagedIdx = argv.indexOf("--staged");
   const baseIdx = argv.indexOf("--base");
 

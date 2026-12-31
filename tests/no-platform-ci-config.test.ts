@@ -33,7 +33,7 @@ import {
 /* 预算这一格的判据要拿**脚本自己那份预算**当基准，而不是在测试里再抄一个常数：
  * 抄一份的话「改了脚本预算、忘了改配置」两种漂移里只会看见一种。 */
 import { FULL_SUITE_TIMEOUT_MS } from "../scripts/affected-tests/full-suite-run.mjs";
-import { DEFAULT_BUDGET_MS } from "../scripts/ci/ci-ga-verdict-readout.mjs";
+import { POLL_BUDGET_MS } from "../scripts/ci/ci-github-verdict-read.mjs";
 import { DAILY_LANE_PIPELINES } from "../scripts/gates/check-daily-attendance.mjs";
 import { FRESHNESS_TRACKS } from "../scripts/freshness/freshness-ledger.mjs";
 import { describe, expect, it } from "vitest";
@@ -796,7 +796,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   {
     name: "GitHub 判决回读",
     tier: "retired",
-    note: "ISSUE #3378 转正：出站轮询 api.github.com 的 conclusion 换成站内读 `GA 回调结论回读`（`ci-ga-verdict-readout.mjs` 读 commit-statuses）；出站轮询链仍留在盘上供 `pnpm ship --gh-logs` 按需复验与快速回退",
+    note: "转正（GA 判决链）：出站轮询 api.github.com 的 conclusion 换成站内读 `GA 回调结论回读`（读 commit-statuses）；出站轮询链仍留在盘上供 `pnpm ship --gh-logs` 按需复验与快速回退",
   },
   {
     name: "日志分块 1/3",
@@ -1780,7 +1780,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(gatesChunk, "镜像与回读缺 dev-sidecar 代理").toContain(
       "HTTPS_PROXY='http://127.0.0.1:31181'",
     );
-    expect(gatesChunk, "还挂着旧回调站内回读").not.toContain("ci-ga-verdict-readout.mjs");
+    expect(gatesChunk, "还挂着旧回调站内回读（那一族已退役删除）").not.toContain("ci-ga-verdict-");
     expect(chunk, "质量门禁丢了 endStages 立案格").toContain("- name: PR 失败立案");
     expect(chunk, "立案格 script 没包 cp936 外壳").toContain(
       "node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block",
@@ -2090,7 +2090,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const text = readRegisteredConfig();
     expect(text, "残留 api_trigger_ga_verdict 回调流水线").not.toContain("api_trigger_ga_verdict:");
     expect(text, "残留 GA 判决回调流水线").not.toContain("name: GA 判决回调");
-    expect(text, "残留站内 commit-status 回读").not.toContain("ci-ga-verdict-readout.mjs");
+    expect(text, "残留站内 commit-status 回读").not.toContain("ci-ga-verdict-");
     const gatesAt = text.indexOf(".gates: &gates");
     const gatesChunk = text.slice(gatesAt, nextAnchorAt(text, gatesAt));
     expect(gatesChunk, "主列没有直接轮询 GA run 的格").toContain(
@@ -2647,13 +2647,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       const unit = m.groups?.["unit"];
       const minutes =
         Number(m.groups?.["amount"] ?? 0) * (unit === "h" ? 60 : unit === "s" ? 1 / 60 : 1);
-      /* `GA 回调结论回读` 的本职是**等 GA 出结论**（#3593）：下限跟着脚本预算走
-       * （「脚本预算 ≥ GA 最坏路径」由 ci-ga-verdict-readout.test.ts 现算
-       * `pr-gate.yml` 钉住），这里只钉「stage 外框包得住脚本预算、且不贴平台
-       * 2h 上限」；其余 stage 仍是「卡死要早报」的 10~60m 量级窗。 */
+      /* `GA 判决回读` 的本职是**等 GA 出结论**：下限跟着脚本预算走（`POLL_BUDGET_MS` 就是
+       * 那一跑 `ci-github-verdict-read.mjs` 自己用的数），这里只钉「stage 外框包得住
+       * 脚本预算、且不贴平台 2h 上限」；其余 stage 仍是「卡死要早报」的 10~60m 量级窗。 */
       const isGaReadout = name === "GA 判决回读";
-      const floorMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) : 10;
-      const ceilMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) + 15 : 60;
+      const floorMin = isGaReadout ? Math.ceil(POLL_BUDGET_MS / 60_000) : 10;
+      const ceilMin = isGaReadout ? Math.ceil(POLL_BUDGET_MS / 60_000) + 15 : 60;
       const overReason = isGaReadout
         ? "外框要比脚本预算宽出进程开销，又不与平台默认的 2h 上限没有区别"
         : "那与平台默认的 2h 上限没有区别，起不到「卡死要早报」的作用";

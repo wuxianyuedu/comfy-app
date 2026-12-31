@@ -19,7 +19,9 @@ vi.mock("~/lib/llm/server", () => ({
   getVisionLLMConfig,
   getLLMConfig: vi.fn(() => Promise.resolve({})),
 }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: {} }));
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory69(),
+);
 
 import { isRecord } from "~/lib/is-record";
 import {

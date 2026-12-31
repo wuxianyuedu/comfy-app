@@ -17,22 +17,25 @@ import WebSocket from "ws";
 import { isRecord } from "~/lib/is-record";
 import type * as ExecutorCliModule from "./executor-cli";
 
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory68(),
+);
 vi.mock("./executor-cli", async (importOriginal) => {
   /* 保留真模块的纯函数（sanitizeOutputNodeIds 等），只替换会起子进程的提交口。 */
   const actual = await importOriginal<typeof ExecutorCliModule>();
   return { ...actual, executeViaComfyCli: vi.fn() };
 });
-vi.mock("./executor-ws", () => ({ connect: vi.fn() }));
+vi.mock("./executor-ws", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory62(),
+);
 vi.mock("./executor-finalize", () => ({ finalizeFailure: vi.fn(), failTimeout: vi.fn() }));
-vi.mock("./client", () => ({ getComfyQueue: vi.fn(() => Promise.resolve(null)) }));
+vi.mock("./client", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory64(),
+);
 /* Next 侧兜底会 dynamic import barrel；这里让它失败，用来验「未注入」那条路。 */
-vi.mock("../core/repository", () => {
-  throw new Error("server-only in tests");
-});
-
+vi.mock("../core/repository", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory76(),
+);
 const mod = await import("./executor-dispatch");
 const cli = await import("./executor-cli");
 const ws = await import("./executor-ws");
@@ -85,7 +88,6 @@ function fakeRepo(overrides: Record<string, unknown> = {}) {
 function isOpenWebSocket(v: unknown): v is WebSocket {
   return isRecord(v) && v["readyState"] === WebSocket.OPEN;
 }
-
 function openWsValue(): WebSocket {
   const candidate: unknown = { readyState: WebSocket.OPEN };
   if (!isOpenWebSocket(candidate)) {
@@ -93,7 +95,6 @@ function openWsValue(): WebSocket {
   }
   return candidate;
 }
-
 function openWs() {
   state().ws = openWsValue();
 }
@@ -113,7 +114,6 @@ function resetRunnerState() {
   s.lastLogPct.clear();
   s.taskTimeoutMs.clear();
 }
-
 function logsOf(taskId: string): Array<string> {
   return (state().logs.get(taskId) ?? []).map((e) => e.msg);
 }

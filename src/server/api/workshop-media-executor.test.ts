@@ -134,20 +134,22 @@ const coreRepo = vi.hoisted(() => ({
   filmRepository: { findById: vi.fn((): Promise<unknown> => Promise.resolve(null)) },
   filmShotRepository: { listByFilm: vi.fn((): Promise<Array<unknown>> => Promise.resolve([])) },
 }));
-
 vi.mock("~/lib/core/repository-task", () => ({ taskRepository: taskRepo }));
 vi.mock("~/server/workshop/repository", () => workflowRepo);
 vi.mock("~/lib/core/repository-production", () => ({ productionRepository: productionRepo }));
 vi.mock("~/lib/workshop/workflow-run.server", () => workflowRun);
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 vi.mock("~/server/workshop/orchestrator-activity", () => activity);
 vi.mock("~/server/film/orchestrator", () => film);
 vi.mock("~/server/film/workshop-compose", () => workshopCompose);
 vi.mock("~/lib/core/repository", () => coreRepo);
 vi.mock("~/server/workshop/production-bridge", () => prodBridge);
 vi.mock("~/lib/comfyui/enqueue", () => enqueue);
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: vi.fn() }));
-
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory52(),
+);
 import { createAppMediaExecutor } from "./workshop-media-executor";
 
 function sessionState() {
@@ -166,7 +168,6 @@ function sessionState() {
     shots: [{ id: "s1", description: "猫抬头", imageUrl: "", status: "todo" }],
   };
 }
-
 describe("app media executor：提交即回两段（ISSUE 7032）", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -208,7 +209,6 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       workflowName: "文生图",
     });
   });
-
   it("submitShotImage：建应用任务行后立刻回 taskId，不在调用内等出图", async () => {
     const media = createAppMediaExecutor();
     const t0 = Date.now();

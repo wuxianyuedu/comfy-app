@@ -21,7 +21,9 @@ const loggerMock = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
-vi.mock("~/lib/core/logger", () => ({ logger: loggerMock }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory45(loggerMock),
+);
 
 beforeEach(() => {
   loggerMock.error.mockClear();

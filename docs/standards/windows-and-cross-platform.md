@@ -427,6 +427,27 @@ sidecar」两种不同形态的失败。
 回归测试：`tests/cross-platform-launcher.test.ts`、
 `src/lib/process/kill-process-tree.windows.test.ts`。
 
+**整条出包链在 Linux 上已实测跑通**（本机 Debian 12 / x86_64 / 8 核 16GB）：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm env:init                                       # 缺 .env 时 next build 直接退 1
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
+```
+
+- **产出**：`src-tauri/target/release/bundle/` 下三份 —— `deb/ComfyAPP_0.2.0_amd64.deb` 130.5 MiB、
+  `rpm/ComfyAPP-0.2.0-1.x86_64.rpm` 130.7 MiB、`appimage/ComfyAPP_0.2.0_amd64.AppImage` 216.9 MiB。
+  解包 deb 数得到 `usr/bin/node` 146.6 MB（sidecar，即 `binaries/node-x86_64-unknown-linux-gnu`）、
+  `usr/bin/app` 22.2 MB、`usr/lib/ComfyAPP/static/` 载荷（2988 个文件 / 162.4 MB）。
+- **耗时**：冷 5m19s（其中 `cargo build --release` 2m23s、`pnpm build` 36s）；同机重跑暖 2m39s
+  （cargo 25.5s、`pnpm build` 25s）。AppImage 那一段另需联网下三件 bundler 工具。
+- **系统库是前提**（`apt-get` 那一批见 §11.10.4），缺了 `cargo` 退 101 —— 与「Rust 代码坏了」同一个退码。
+- ⚠️ **必须带 `--config src-tauri/tauri.updater-off.conf.json`**（或自备 `TAURI_SIGNING_PRIVATE_KEY`）：
+  `tauri.conf.json` 的 `createUpdaterArtifacts: true` 让裸 `pnpm tauri build` 在**打出三份包之后**
+  停在 `Error A public key has been found, but no private key` 退 1 —— 包是真的产出了，退码却是红的。
+  本地的出口：裸 `pnpm tauri build` 照旧要带这把旗标（或自备私钥）；`tools\build\build-all.ps1`
+  按 `TAURI_SIGNING_PRIVATE_KEY` 是否置着自动补它（置着就裸跑、产 `.sig`）。
+
 **但「源码跨平台了」不等于「在哪都能编出来」**（的现场）。上面那张表修的是
 **Rust 源码层**的 Windows 独占；Linux 上编 Tauri 还要**系统库**这一层：GLib 系
 （`glib-2.0` / `gobject-2.0` / `gio-2.0`）、GTK 系（`gtk+-3.0` / `gdk-3.0` /

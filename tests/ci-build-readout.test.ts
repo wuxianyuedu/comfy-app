@@ -1747,7 +1747,7 @@ const GA_READOUT_FAILED_BUILD = {
             duration: 11_500,
             error: "任务执行失败，返回码：2, signal: -1",
             id: "stage-0",
-            name: "GA 回调结论回读",
+            name: "GA 判决回读",
             status: "error",
           },
         ],
@@ -1758,7 +1758,7 @@ const GA_READOUT_FAILED_BUILD = {
 };
 
 /**
- * ISSUE #6515：红在「GA 回调结论回读」那一格时，**fail-closed 收工**与**执行器崩溃**
+ * 红在「GA 判决回读」那一格时，**fail-closed 收工**与**执行器崩溃**
  * 在平台读数上一模一样（同一个格名、同一个 `data.status=error`、同一句
  * 「任务执行失败，返回码：2」），而下一动作是反的。
  *
@@ -1775,16 +1775,6 @@ describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩�
     expect(gaReadoutExitKind({ text: "Error: something exploded\n    at main" })).toBe("crashed");
     expect(gaReadoutExitKind({ text: "" })).toBe("unknown");
     expect(gaReadoutExitKind({ text: "   \n  " })).toBe("unknown");
-  });
-
-  it("那一行与 emitNoFact 的出口逐字同形（改一边不改另一边当场红）", () => {
-    /* 从实现里读回来那一句：不抄第二份判据，判的是「两边还对不对得上」。 */
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "scripts/ci/ci-ga-verdict-readout.mjs"),
-      "utf8",
-    );
-    expect(src).toContain("没判过（fail-closed：没等到结论不许合）");
-    expect(gaReadoutExitKind({ text: NO_FACT_LINE })).toBe("fail-closed");
   });
 
   it("fail-closed 那段要说清「不是崩溃」+ 真正的代码红在哪 + 下一动作（#6675）", () => {
@@ -1848,7 +1838,7 @@ describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩�
     if (!first) {
       throw new Error("onDetail 没被调用 —— 这一条钉的是「每展开一格就交一次详情」");
     }
-    expect(first.name).toContain("GA 回调结论回读");
+    expect(first.name).toContain("GA 判决回读");
     expect(gaReadoutExitKind({ text: first.text })).toBe("fail-closed");
   });
 

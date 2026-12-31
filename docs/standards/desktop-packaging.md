@@ -525,7 +525,7 @@ tauri 判定工具缓存目录不完整时会**先删掉** `%LOCALAPPDATA%\tauri
 **自查入口**（不点按钮、不等定时）：
 
 ```bash
-pnpm tauri build                                  # 整条链（本机实测见上面那张表）
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json  # 整条链（本机无签名私钥时；实测见上面那张表）
 node scripts/build/publish-desktop-bundle.mjs --dry-run # 只打印会往哪儿落、会删谁
 node scripts/build/publish-desktop-bundle.mjs           # 真发布；发布根会打在第一行
 node scripts/build/publish-desktop-bundle.mjs --root dist/desktop  # 落到项目内（本地那条链）
@@ -576,7 +576,8 @@ ComfyAPP-portable.zip
 **发布那一格不改**：`publish-desktop-bundle.mjs` 仍只收安装包（它的
 `INSTALLER_EXTENSIONS` 不认 `.zip`），留 2 份的口径不变 —— 这次诉求是
 「GA 侧下载页分开」，发布面没有被要求改；本地落点是项目内 `dist\desktop`（见上面
-那一段）。本地想自查免安装版，先跑 `pnpm tauri build`，再 `pnpm package:portable`
+那一段）。本地想自查免安装版，先跑 `pnpm tauri build --config src-tauri/tauri.updater-off.conf.json`
+（无签名私钥时；`tools\build\build-all.ps1` 会自动补这把旗标），再 `pnpm package:portable`
 （`--dry-run` 只打印计划）。
 
 #### 7.7.1 无效 workflow 会伪造一条它没声明事件的空 run —— 别拿 `event` 反推触发面

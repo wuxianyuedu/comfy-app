@@ -12,8 +12,12 @@ const { createTask, createLipSync, relay, template } = vi.hoisted(() => ({
   template: vi.fn<() => unknown>(() => null),
 }));
 
-vi.mock("~/lib/workshop/workflow-run.server", () => ({ createWorkflowRunTask: createTask }));
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: vi.fn() }));
+vi.mock("~/lib/workshop/workflow-run.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory16(createTask),
+);
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory52(),
+);
 vi.mock("~/server/workshop/comfyui", async () => {
   const actual = await import("~/lib/film/lip-sync");
   return {
@@ -22,9 +26,9 @@ vi.mock("~/server/workshop/comfyui", async () => {
     lipSyncWorkflowTemplate: template,
   };
 });
-vi.mock("./first-frame", () => ({
-  resolveFilmFirstFrame: vi.fn((value: string) => Promise.resolve(value)),
-}));
+vi.mock("./first-frame", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory32(),
+);
 vi.mock("./tail-frame", () => ({
   extractTailFrameUrl: relay,
   resolveFilmTailFrameSource: vi.fn(() => Promise.resolve({})),

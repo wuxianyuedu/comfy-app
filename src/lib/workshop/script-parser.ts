@@ -10,7 +10,11 @@ import { DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
 import { nextId } from "~/lib/unique-id";
 import { clampText } from "~/lib/text-clamp";
 
-export { matchSceneHeading, splitSceneBlocks } from "./script-parser-heading";
+export {
+  matchSceneHeading,
+  normalizeGeneratedScriptTitle,
+  splitSceneBlocks,
+} from "./script-parser-heading";
 export type { SceneHeadingInfo } from "./script-parser-heading";
 
 /* 场景 / 分镜 id 走全库唯一出口（规范 16 §16.2.4.36）—— 收口前这里是

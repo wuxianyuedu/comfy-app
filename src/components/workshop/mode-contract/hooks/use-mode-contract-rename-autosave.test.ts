@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 
+import { useModeContractEditor } from "./use-mode-contract-editor";
+
 const store = vi.hoisted(() => ({
   configured: [
     { mode: "T2I", inputs: ["prompt"], required: ["prompt"] },
@@ -29,47 +31,43 @@ function setContracts(next: Array<ModeContract>) {
   });
 }
 
-vi.mock("./use-mode-contracts", () => ({
-  useModeContracts: () => {
-    const contracts = useSyncExternalStore(
-      (listener) => {
-        store.listeners.add(listener);
-        return () => {
-          store.listeners.delete(listener);
-        };
-      },
-      () => store.contracts,
-      () => store.contracts,
-    );
-    return {
-      contracts,
-      configured: store.configured,
-      devCheckout: true,
-      loading: false,
-      save: (next: Array<ModeContract>) => {
-        store.saves.push(next);
-        /* 模拟服务端读回：字段顺序与本地草稿不同，但内容一致。 */
-        setContracts(
-          next.map((contract) => ({
-            inputs: contract.inputs,
-            mode: contract.mode,
-            ...(contract.label ? { label: contract.label } : {}),
-            ...(contract.required ? { required: contract.required } : {}),
-          })),
-        );
-        return Promise.resolve();
-      },
-      resetToDefault: vi.fn((mode: string) =>
-        Promise.resolve({ mode, inputs: ["prompt"], required: ["prompt"] }),
-      ),
-      saving: false,
-      resetting: false,
-      refetch: vi.fn(),
-    };
-  },
-}));
-
-import { useModeContractEditor } from "./use-mode-contract-editor";
+function useModeContractsFake() {
+  const contracts = useSyncExternalStore(
+    (listener) => {
+      store.listeners.add(listener);
+      return () => {
+        store.listeners.delete(listener);
+      };
+    },
+    () => store.contracts,
+    () => store.contracts,
+  );
+  return {
+    contracts,
+    configured: store.configured,
+    devCheckout: true,
+    loading: false,
+    save: (next: Array<ModeContract>) => {
+      store.saves.push(next);
+      /* 模拟服务端读回：字段顺序与本地草稿不同，但内容一致。 */
+      setContracts(
+        next.map((contract) => ({
+          inputs: contract.inputs,
+          mode: contract.mode,
+          ...(contract.label ? { label: contract.label } : {}),
+          ...(contract.required ? { required: contract.required } : {}),
+        })),
+      );
+      return Promise.resolve();
+    },
+    resetToDefault: vi.fn((mode: string) =>
+      Promise.resolve({ mode, inputs: ["prompt"], required: ["prompt"] } as ModeContract),
+    ),
+    saving: false,
+    resetting: false,
+    refetch: vi.fn(),
+  };
+}
 
 beforeEach(() => {
   store.contracts = [
@@ -83,7 +81,9 @@ describe("改名自动保存", () => {
   it("改名后去抖自动保存，服务端读回后不再显示有修改待保存", async () => {
     vi.useFakeTimers();
     try {
-      const { result } = renderHook(() => useModeContractEditor());
+      const { result } = renderHook(() =>
+        useModeContractEditor({ useModeContracts: useModeContractsFake }),
+      );
       act(() => {
         result.current.selectMode("T2I");
       });

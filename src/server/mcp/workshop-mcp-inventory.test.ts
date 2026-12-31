@@ -10,13 +10,15 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { refsInLine } from "../../../scripts/gates/check-issue-refs.mjs";
+import { MCP_READ_ONLY_TOOL_NAMES } from "./mcp-rate-limit-policy";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
-vi.mock("~/server/workshop/orchestrator", () => ({}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 /** 必需的媒体执行器占位出口：本用例只取 tools/list，不调用任何工具。 */
 function mediaStub(): WorkshopMediaExecutor {
@@ -67,31 +69,6 @@ function documentedToolNames(): Array<string> {
     .map((match) => match.groups?.["name"] ?? "")
     .sort();
 }
-
-const READ_ONLY_TOOL_NAMES = [
-  "workshop_list_sessions",
-  "workshop_get_session",
-  "workshop_get_activity",
-  "workshop_get_queue",
-  "workshop_get_task_status",
-  "workshop_poll_task",
-  "workshop_get_image",
-  "workshop_list_voices",
-  "workshop_list_workflows",
-  "workshop_list_skills",
-  "workshop_check_consistency",
-  "workshop_preview_script_impact",
-  "workshop_estimate_run",
-  "workshop_get_run_status",
-  "workshop_list_series",
-  "workshop_list_episodes",
-  "workshop_list_series_assets",
-  "workshop_list_assets",
-  "codefilm_validate_contract",
-  "codefilm_preview_shots",
-  "codefilm_get_status",
-  "codefilm_get_film",
-] as const;
 
 const DESTRUCTIVE_TOOL_NAMES = [
   "workshop_delete_session",
@@ -165,7 +142,7 @@ describe("工坊 MCP 工具清单对账", () => {
       .map((tool) => tool.name)
       .sort();
 
-    expect(readOnly).toEqual([...READ_ONLY_TOOL_NAMES].sort());
+    expect(readOnly).toEqual([...MCP_READ_ONLY_TOOL_NAMES].sort());
     expect(destructive).toEqual([...DESTRUCTIVE_TOOL_NAMES].sort());
     const overlap = readOnly.filter((name) => destructive.includes(name));
     expect(overlap, "只读与破坏性不应重叠").toEqual([]);

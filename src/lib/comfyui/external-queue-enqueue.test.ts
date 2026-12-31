@@ -8,19 +8,23 @@ import WebSocket from "ws";
 import { isRecord } from "~/lib/is-record";
 import type * as ExecutorCliModule from "./executor-cli";
 
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory68(),
+);
 vi.mock("./executor-cli", async (importOriginal) => {
   const actual = await importOriginal<typeof ExecutorCliModule>();
   return { ...actual, executeViaComfyCli: vi.fn() };
 });
-vi.mock("./executor-ws", () => ({ connect: vi.fn() }));
+vi.mock("./executor-ws", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory62(),
+);
 vi.mock("./executor-finalize", () => ({ finalizeFailure: vi.fn() }));
-vi.mock("./client", () => ({ getComfyQueue: vi.fn(() => Promise.resolve(null)) }));
-vi.mock("../core/repository", () => {
-  throw new Error("server-only in tests");
-});
+vi.mock("./client", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory64(),
+);
+vi.mock("../core/repository", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory76(),
+);
 
 const mod = await import("./executor-dispatch");
 const cli = await import("./executor-cli");

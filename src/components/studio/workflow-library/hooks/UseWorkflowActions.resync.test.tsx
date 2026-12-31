@@ -22,7 +22,9 @@ const toast = {
   update: vi.fn(),
 };
 
-vi.mock("../../panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("../../panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 type QueryFiltersSentinel = { input?: { id?: string }; sentinel: string };
 

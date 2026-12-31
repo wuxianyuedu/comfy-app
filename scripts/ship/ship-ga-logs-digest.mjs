@@ -125,7 +125,6 @@ const GATE_FILE_LINE = new RegExp(
   "u",
 );
 
-/** 带文件但无行号的判据证据行：`  · <文件>（3 处）` / `  · 3 处  <文件>` / `  · <文件>: 3 处`。 */
 const GATE_FILE_COUNT = new RegExp(
   String.raw`^\s*[-·✗]\s+(?:(?<count>\d+)\s*处\s+(?<file>${FILE_TOKEN})|(?<file2>${FILE_TOKEN})(?:（(?<places>[^）]+)）|:\s*(?<detail>\d+\s*处)))\s*$`,
   "u",
@@ -212,7 +211,7 @@ function diagFields(g) {
  */
 function parsePoint(raw) {
   const line = cleanLine(raw);
-  if (line === "" || NOISE.some((re) => re.test(line))) {
+  if (line === "" || line.includes("[读数]") || NOISE.some((re) => re.test(line))) {
     return null;
   }
   if (line.includes("##[error]")) {

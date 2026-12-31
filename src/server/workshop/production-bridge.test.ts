@@ -5,24 +5,25 @@
 // get 读到（这里用「直接改 production 行」模拟界面侧写入）。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 
 import { eq } from "drizzle-orm";
-
 import { isRecord } from "~/lib/is-record";
 import type { Shot } from "~/lib/workshop/types";
-
 import { getTestDb, seedProject, seedUser } from "../../../tests/helpers/test-db";
 import { production, project, workshopSession } from "../db/schema";
 import { auditLog } from "../db/schema-llm";
 import { workshopDb } from "./db";
 import {
   ensureProductionProject,
+  getOwnedWorkflowTemplateById,
+  getProjectOwnerByProjectId,
   readProductionRunRow,
+  readProjectWorkflowDefaultsByProjectId,
   resolveOwnerUserId,
+  upsertProjectWorkflowDefaultsByProjectId,
   writeProductionRun,
 } from "./production-bridge";
 import * as repo from "./repository";
@@ -30,23 +31,19 @@ import { writeOutcomeOf } from "./write-outcome";
 import { WriteConflictError } from "./write-merge";
 
 const tdb = getTestDb();
-
 beforeEach(() => {
   tdb.$reset();
 });
-
 describe("resolveOwnerUserId", () => {
   it("显式 userId 必须存在", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     await expect(resolveOwnerUserId("user-a")).resolves.toBe("user-a");
     await expect(resolveOwnerUserId("user-missing")).rejects.toThrow(/userId 不存在/);
   });
-
   it("缺省落本机最早创建的用户（确定性兜底）", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     await expect(resolveOwnerUserId(null)).resolves.toBe("user-a");
   });
-
   it("一个用户都没有 → 可行动错误（指路应用内初始化）", async () => {
     await expect(resolveOwnerUserId(null)).rejects.toThrow(/先在应用内/);
   });
@@ -633,3 +630,5 @@ describe("updateState 乐观并发", () => {
     expect(shotsOf(prod[0]).find((shot) => shot.id === "s1")?.prompt).toBe("AI 慢 IO 后的改动");
   });
 });
+// oxfmt-ignore
+describe("workflow defaults bridge", () => { it("读默认值/owner 并支持 upsert", async () => { seedUser(tdb, { id: "user-a", email: "a@test.dev" }); seedProject(tdb, { id: "project-a", name: "项目A", userId: "user-a" }); const defaults = { imageWorkflowId: "wf_1", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" }; expect((await readProjectWorkflowDefaultsByProjectId("proj_missing")).imageWorkflowId).toBe(""); await expect(getProjectOwnerByProjectId("proj_missing")).resolves.toBeNull(); await expect(getOwnedWorkflowTemplateById({ userId: "user-a", workflowId: "wf_missing" })).resolves.toBeNull(); await upsertProjectWorkflowDefaultsByProjectId({ defaults, projectId: "project-a", projectName: "项目A", userId: "user-a" }); expect((await readProjectWorkflowDefaultsByProjectId("project-a")).imageWorkflowId).toBe("wf_1"); await upsertProjectWorkflowDefaultsByProjectId({ defaults: { ...defaults, imageWorkflowId: "wf_2", videoWorkflowId: "wf_v" }, projectId: "project-a", projectName: "项目A", userId: "user-a" }); expect((await readProjectWorkflowDefaultsByProjectId("project-a")).videoWorkflowId).toBe("wf_v"); expect((await getProjectOwnerByProjectId("project-a"))?.id).toBe("project-a"); }); });

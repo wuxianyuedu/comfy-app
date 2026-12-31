@@ -1,26 +1,63 @@
 /**
  * `pnpm verify:changed` 的契约判据（本地可信增量校验入口）。
  *
- * 判三件：① 参数面（认识的旗标 / 非法值退 2，不静默降级）；② lint 旗标取自
+ * 判五件：① 参数面（认识的旗标 / 非法值退 2，不静默降级）；② lint 旗标取自
  * `package.json` 的 `lint:oxlint`（不抄第二份判决配置）；③ 空改动面与未知旗标都退 2
- * —— 「没判」不许长得像「绿」。
+ * —— 「没判」不许长得像「绿」；④ 文档面那一档：改动面命中 `docs/**` / `AGENTS.md` /
+ * `README.md` 这几份时就真的跑 `doc:check`，它红了这一档就非 0（不许「源码档全绿、
+ * 文档档没跑」而合计退 0）；⑤ 权威源面：`doc:check` 从源码 / 配置现读的那几份
+ * （`scripts/docs/doc-check-face.mjs` 的 `DOC_SOURCE_FACE`）改了也要跑那一档 ——
+ * 只改 `src/server/db/schema-*.ts` 就能把 `doc:check` 判红，面里没有它等于留一个
+ * 「本地绿、提交被拦」的口。
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 import { lintArgvOf } from "../scripts/gates/recompute-lint.mjs";
+import { DOC_SOURCE_FACE } from "../scripts/docs/doc-check-face.mjs";
+import { faceMatches } from "../scripts/gates/fixed-gate-input-faces.mjs";
 import {
+  docFaceHits,
+  faceHits,
   lintFlagsOf,
   mergeCodes,
   parseArgs,
+  runDocReadingTable,
+  runDocReferences,
   sourceTargetsOf,
 } from "../scripts/devtools/verify-changed.mjs";
+import { createDocGateProbe } from "./helpers/probe-worktree.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ENTRY = path.join(ROOT, "scripts", "devtools", "verify-changed.mjs");
+
+/**
+ * 改文档的探针落在这棵一次性克隆里（`tests/helpers/probe-worktree.ts`）：判据要跑在
+ * 「文档被改红」的那棵树上，而真实工作树一次都不许被写（探针隔离的口径见 tests/helpers/probe-worktree.ts）。文件级一棵，跑完
+ * `afterAll` 注销。
+ */
+const PROBE = createDocGateProbe(ROOT);
+
+afterAll(() => {
+  PROBE.dispose();
+});
+
+/** 被跟踪路径的全集（`git ls-files`，本地事实、不走网络）—— 面模式的在盘断言用它。 */
+function trackedPaths(): Array<string> {
+  const r = spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+  return r.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** 某个面模式有没有命中仓库里的现存路径。 */
+function pathExistsByPattern(pattern: string, tracked: Array<string>): boolean {
+  return tracked.some((file) => faceMatches(file, pattern));
+}
 
 /** `package.json` 里的某条 script 原文（读不到就当空串，判据照旧会红）。 */
 function scriptOf(pkg: unknown, key: string): string {
@@ -111,5 +148,133 @@ describe("空改动面与未知旗标都退 2（不冒充绿）", () => {
     const r = spawnSync(process.execPath, [ENTRY, "--help"], { cwd: ROOT, encoding: "utf8" });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("verify:changed");
+  });
+});
+
+describe("文档档：改动面命中文档面就跑 doc:check", () => {
+  it("面判定：文档面命中、与判据无关的源码不命中", () => {
+    expect(faceHits(["docs/standards/13-提交与-code-review.md"])).toBe(true);
+    expect(faceHits(["README.md"])).toBe(true);
+    expect(faceHits(["AGENTS.md"])).toBe(true);
+    expect(faceHits(["docs/reference-facts.md"])).toBe(true);
+    expect(faceHits(["src/lib/foo.ts"])).toBe(false);
+    expect(faceHits(["scripts/devtools/verify-changed.mjs"])).toBe(false);
+  });
+
+  it("没碰文档面 ⇒ 按面跳过（不冒充判过）", () => {
+    const r = runDocReferences(["src/lib/foo.ts"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("文档面干净 ⇒ doc:check 退 0", () => {
+    const r = runDocReferences(["docs/guides/DEV-QUERIES.md"], PROBE.dir);
+    expect(r.code, r.tail).toBe(0);
+    expect(r.detail).toContain("doc:check");
+  });
+
+  it("新增一份未登记的规范文档（doc:check 必红）⇒ 这一档非 0、尾巴里点名该文件", () => {
+    /* 范围守卫（SCOPED_DOCS / 豁免名单）是 doc:check 自己的判据，写一份新规范文档
+     * 就会被它点名 —— 用它当「文档改动把判据弄红」的现场，比造一个裸值稳（裸值要
+     * 猜正则）。 */
+    const rel = "docs/standards/99-verify-changed-probe.md";
+    writeFileSync(path.join(PROBE.dir, rel), "# 探针文档\n", "utf8");
+    try {
+      const r = runDocReferences([rel], PROBE.dir);
+      expect(r.code).not.toBe(0);
+      expect(r.tail).toContain("99-verify-changed-probe.md");
+    } finally {
+      rmSync(path.join(PROBE.dir, rel), { force: true });
+    }
+  });
+
+  it("手改 AGENTS.md 那张改动范围表 ⇒ doc-table 档退 1", () => {
+    const agents = path.join(PROBE.dir, "AGENTS.md");
+    const original = readFileSync(agents, "utf8");
+    writeFileSync(agents, original.replace("| UI/逻辑分离", "| UI/逻辑分离 手改"), "utf8");
+    try {
+      const r = runDocReadingTable(["AGENTS.md"], PROBE.dir);
+      expect(r.code).toBe(1);
+      expect(r.tail).toContain("不一致");
+    } finally {
+      writeFileSync(agents, original, "utf8");
+    }
+  });
+
+  it("没碰那张表及其数据源 ⇒ doc-table 档按面跳过", () => {
+    const r = runDocReadingTable(["docs/guides/DEV-QUERIES.md"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("main 里两档都接上了（各自一条独立语句，不是注释里的字面量）", () => {
+    const src = readFileSync(ENTRY, "utf8");
+    expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files\)\);$/m);
+    expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files\)\);$/m);
+  });
+});
+
+describe("权威源面：改了 doc:check 现读的源码 / 配置也要跑那一档", () => {
+  it("权威源面登记了 doc:check 真正现读的那几份（清单是声明式的，名字对得上 FACTS）", () => {
+    for (const one of [
+      "src-tauri/tauri.conf.json",
+      "scripts/app-port.mjs",
+      "src/lib/endpoints.ts",
+      "tools/scripts/start-shadcn-registry.ps1",
+      ".env.example",
+      "docs/product/feature-catalog.md",
+      "src/lib/media/output-layout.ts",
+      "src/lib/media/output-paths.ts",
+      "src/server/db/schema*.ts",
+      ".gitignore",
+      "scripts/**",
+    ]) {
+      expect(DOC_SOURCE_FACE, `权威源面里缺 ${one}`).toContain(one);
+    }
+  });
+
+  it("权威源面每条都至少命中一个被跟踪路径（写错 / 改名后没跟着改的面当场暴露）", () => {
+    const tracked = trackedPaths();
+    const dead = DOC_SOURCE_FACE.filter((pattern) => !pathExistsByPattern(pattern, tracked));
+    expect(
+      dead,
+      "这些面在仓库里一个路径都不匹配 —— 它们永远不会命中，等于权威源那一侧从来没进过面",
+    ).toEqual([]);
+  });
+
+  it("面判定：权威源改动命中、与 doc:check 无关的源码不命中", () => {
+    expect(docFaceHits(["src/server/db/schema-workshop.ts"])).toBe(true);
+    expect(docFaceHits(["src-tauri/tauri.conf.json"])).toBe(true);
+    expect(docFaceHits([".gitignore"])).toBe(true);
+    expect(docFaceHits(["scripts/README.md"])).toBe(true);
+    expect(docFaceHits(["docs/standards/13-提交与-code-review.md"])).toBe(true);
+    expect(docFaceHits(["src/lib/foo.ts"])).toBe(false);
+    expect(docFaceHits(["src/components/studio/AgentPanel.tsx"])).toBe(false);
+  });
+
+  it("没碰权威源面 ⇒ 按面跳过（不冒充判过）", () => {
+    const r = runDocReferences(["src/lib/foo.ts"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("给 schema 加一张表（doc:check 必红）⇒ docs 档真的跑起来、非 0", () => {
+    /* 表计数（db.tables.count / db.tables.business.count）从 schema 现数，加一张表就让
+     * 文档里那两个数字对不上 —— 用它当「只改权威源就把判据弄红」的现场。 */
+    const rel = "src/server/db/schema-workshop.ts";
+    const abs = path.join(PROBE.dir, rel);
+    const original = readFileSync(abs, "utf8");
+    writeFileSync(
+      abs,
+      `${original}\nexport const verifyChangedProbe = sqliteTable("verifyChangedProbe", {});\n`,
+      "utf8",
+    );
+    try {
+      const r = runDocReferences([rel], PROBE.dir);
+      expect(r.code).not.toBe(0);
+      expect(r.tail).toContain("db.tables.count");
+    } finally {
+      writeFileSync(abs, original, "utf8");
+    }
   });
 });

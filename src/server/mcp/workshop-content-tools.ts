@@ -116,7 +116,7 @@ export function registerWriteContentTools(
     {
       title: "生成剧本",
       description:
-        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
+        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。生成入参带会话标题、视觉圣经、额外负面清单与已有角色卡（冲突时以圣经为准），输出标题统一为会话标题；回包带 visualBibleConflicts 列出剧本里与圣经不一致的描述。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -170,7 +170,7 @@ export function registerWriteContentTools(
     {
       title: "提取角色卡",
       description:
-        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
+        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。提取入参带视觉圣经与已有角色卡（冲突时以圣经为准），回包带 visualBibleConflicts 列出角色卡服装与圣经识别色不一致之处。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -224,7 +224,7 @@ export function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。拆镜入参带视觉圣经、额外负面清单与已有角色卡（冲突时以圣经为准），回包带 visualBibleConflicts 列出镜头描述 / 提示词与圣经识别色不一致之处。已有分镜时默认直接返回，force=true 才重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),

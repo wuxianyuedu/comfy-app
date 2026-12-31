@@ -19,7 +19,9 @@ import type { TaskWriteOutcome } from "../core/repository-task-impl";
 // 静态边（例如 `./client` 经 `../endpoints` 与 `../app-settings/app-settings.server`
 // 触到的路径）间接拽出，`src/env.js` 一旦跑就报 "Invalid environment variables"
 // 变成 unhandled rejection。mock `~/lib/db` 后 `src/env.js` 根本不进。
-vi.mock("~/lib/db", () => ({ db: {} }));
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory28(),
+);
 vi.mock("../core/repository", () => ({
   taskRepository: {
     findStatusAndPromptById: vi.fn(() => null),
@@ -30,13 +32,15 @@ vi.mock("./client", () => ({
   interrupt: vi.fn(() => undefined),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock("./lifecycle", () => ({
-  isComfyStarting: vi.fn().mockReturnValue(false),
-}));
-vi.mock("./executor-cli", () => ({ cliProcs: new Map() }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory47(),
+);
+vi.mock("./lifecycle", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory42(),
+);
+vi.mock("./executor-cli", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory61(),
+);
 vi.mock("~/lib/process/kill-process-tree", () => ({
   killProcessTree: vi.fn(() => Promise.resolve({ ok: true, via: "mock", pid: 0 })),
 }));

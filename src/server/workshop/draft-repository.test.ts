@@ -2,7 +2,9 @@
 // 通过 mock ./db 避免触碰真实 db.sqlite；只验证 row/dto 互转与内容判定。
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", () => ({ workshopDb: {} }));
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory74(),
+);
 
 import type { WorkshopDraft as WorkshopDraftRow } from "../db/schema";
 import { draftHasContent, parseDraftDto } from "../../lib/workshop/draft-sync-shared";

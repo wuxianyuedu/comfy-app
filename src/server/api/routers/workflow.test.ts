@@ -1,8 +1,4 @@
-import type * as LoggerModule from "~/lib/core/logger";
-import type * as EnvfileModule from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/import-source";
-import type * as RawModule from "~/lib/comfyui/raw";
 
 /**
  * workflow.router 集成测试。mock 只限：db（`tests/helpers/test-db.ts` 内存替身）、better-auth `getSession`、logger（静音）、
@@ -17,21 +13,18 @@ const { getSessionMock } = vi.hoisted(() => ({
     Promise.resolve(null),
   ),
 }));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: getSessionMock } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-vi.mock("~/lib/envfile", async (importOriginal) => ({
-  ...(await importOriginal<typeof EnvfileModule>()),
-  readEnvVar: vi.fn(() => null),
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory59(getSessionMock),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
+vi.mock("~/lib/envfile", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory35(importOriginal),
+);
 /* 本地工作流根目录由「设置里的 ComfyUI 路径」推导，而 data/app-settings.json 是
  * 每台机器各一份：不抹掉这层，判据就随开发机的真实安装目录而变（本机装了
  * ComfyUI 时 localRoots 非空，空库用例会假失败）。这里保留其余字段的真实取值，
@@ -48,18 +41,15 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     deriveComfyuiWorkflowsDir: vi.fn(() => (rootStub.allowed === "" ? null : rootStub.allowed)),
   };
 });
-vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
-  ...(await importOriginal<typeof ImportSourceModule>()),
-  importFromLocalPath: vi.fn(),
-  reimportFromSource: vi.fn(),
-}));
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory57(importOriginal),
+);
 /* COMBO 候选的唯一权威来源是运行中的 ComfyUI（/api/object_info）。详情与子图
  * 视图在拿不到它时优雅降级成文本控件 —— 判据要钉的是「降级发生在哪」，
  * 不是本机此刻有没有 ComfyUI。 */
-vi.mock("~/lib/comfyui/raw", async (importOriginal) => ({
-  ...(await importOriginal<typeof RawModule>()),
-  fetchObjectInfo: vi.fn(() => null),
-}));
+vi.mock("~/lib/comfyui/raw", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory58(importOriginal),
+);
 import { createCallerFactory, createTRPCContext } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { workflowRouter } from "~/server/api/routers/workflow";

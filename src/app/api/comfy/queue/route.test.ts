@@ -16,12 +16,9 @@ beforeEach(() => {
   collectComfyQueueStatus.mockReset();
 });
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/comfy/queue", () => {
   it("原样转发采集结果（全局排队数 + 本应用在跑的任务）", async () => {

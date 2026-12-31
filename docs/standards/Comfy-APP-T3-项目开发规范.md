@@ -164,7 +164,7 @@ lib（纯函数） ← 任意层
 搜一圈：有没有现成的、或比我们更优的方案、思路、库或数据。有值得采用或借鉴的（哪怕只是
 思路，如更优的生成视频流程、角色一致性控制、动作库组织方式），**先立单评估**（收益 / 代价 /
 怎么接，§13.10.9），再决定采用、借鉴或不采用及理由；不在代码里默默从零重造。
-这是 §12.18「复用优先」向外延伸的前一跳，细则见 [12.18.1](12-代码组织与文件结构.md#12181-先向外看一眼外部生态调研与提单评估issue-5151)。
+这是 §12.18「复用优先」向外延伸的前一跳，细则见 [12.18.1](code-org-reuse-and-entrypoints.md#12181-先向外看一眼外部生态调研与提单评估)。
 
 ---
 
@@ -303,7 +303,7 @@ pnpm build && pnpm start   # 生产预览
 
 ### 10.2 Tauri 桌面打包
 
-- 版本迭代：`pnpm tauri build`（首次需验证 WebView2 环境）。
+- 版本迭代：`pnpm tauri build --config src-tauri/tauri.updater-off.conf.json`（本机没有更新签名私钥时带这把旗标，否则打完包停在「Error A public key has been found, but no private key」退 1；首次需验证 WebView2 环境）。
 - 打包前必须：`tsc --noEmit` ✓ + `next build` ✓ + 版本号同步。
 - `src-tauri/static/scripts/` 是**构建产物**（`.gitignore` 忽略，只随装配生成）。启动编排器与它的运行期依赖由 `scripts/build-desktop.mjs`（第 2.1 步）**自动同步**进去，`tools/build/*.ps1` 与 `tools/scripts/rebuild-static.ps1` 都只是它的入口（清单与 `scripts/standalone-private-inputs.mjs` 的 `RUNTIME_SCRIPTS` 同源，缺一份在装配时直接失败）——**不需要手工拷贝**。旧口径「修改 `scripts/dev-launcher.ps1` 后必须手动同步」已随自动同步作废（那条纪律的失效形态是静默的：漏拷的表现只是桌包里「双击没反应」）。
 

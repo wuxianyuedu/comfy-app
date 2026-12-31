@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { checkRateLimit, resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
+import {
+  checkRateLimit,
+  rateLimitRetryAfterMs,
+  resetRateLimitBuckets,
+} from "~/server/api/middleware/rate-limit";
 
 describe("checkRateLimit（滑动窗口限流）", () => {
   beforeEach(() => {
@@ -49,5 +53,23 @@ describe("checkRateLimit（滑动窗口限流）", () => {
     }
     resetRateLimitBuckets();
     expect(checkRateLimit("u6", 3, 10_000)).toBe(true);
+  });
+
+  it("被拒后 rateLimitRetryAfterMs 给出距离最早记录滑出窗口的毫秒数", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      vi.setSystemTime(now);
+      for (let i = 0; i < 3; i++) {
+        checkRateLimit("u7", 3, 10_000);
+      }
+      expect(checkRateLimit("u7", 3, 10_000)).toBe(false);
+      expect(rateLimitRetryAfterMs("u7", 10_000)).toBe(10_000);
+      vi.setSystemTime(now + 4000);
+      expect(rateLimitRetryAfterMs("u7", 10_000)).toBe(6000);
+      expect(rateLimitRetryAfterMs("missing", 10_000)).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

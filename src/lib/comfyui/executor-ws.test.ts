@@ -17,9 +17,9 @@ import { trace as traceMock } from "./trace";
 // `./runner-state` 会带 EventEmitter + lazy persistLogs；`./client` 与
 // `../core/repository` 是 server-only 链的下游——三个都 mock 掉，避免加载本
 // 模块时经它们拽出真 pino / better-sqlite3 / ComfyUI HTTP。
-vi.mock("~/lib/core/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory47(),
+);
 vi.mock("../core/repository", () => ({
   taskRepository: {
     updateProgress: vi.fn(() => true),

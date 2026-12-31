@@ -27,6 +27,19 @@ const harness = vi.hoisted(() => {
     unavailable: false,
   };
   const orchestrator = {
+    readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+      imageWorkflowId: "",
+      videoWorkflowId: "",
+      lipSyncWorkflowId: "",
+      ttsWorkflowId: "",
+    })),
+    getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+    getOwnedWorkflowTemplateById: vi.fn(() => ({
+      id: "wf_img",
+      name: "出图流",
+      taskType: "T2I",
+    })),
+    upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
     startRun: vi.fn((_sessionId: string, input?: Record<string, unknown>) => {
       state.startInput = input ?? null;
       state.run = {
@@ -75,10 +88,9 @@ const harness = vi.hoisted(() => {
   return { orchestrator, state };
 });
 vi.mock("~/server/workshop/orchestrator", () => harness.orchestrator);
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 function textOf(result: unknown): string {
   const content = asRecord(result)?.["content"];

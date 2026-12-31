@@ -43,7 +43,9 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/server/db", () => ({ db: {} }));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory28(),
+);
 vi.mock("~/server/api/routers/asset", () => ({ assetRouter: {} }));
 vi.mock("~/server/api/routers/series", () => ({ seriesRouter: {} }));
 vi.mock("~/server/api/trpc", () => ({
@@ -64,10 +66,9 @@ vi.mock("~/lib/core/repository-task", () => ({
 vi.mock("~/server/workshop/production-bridge", () => ({
   resolveOwnerUserId: mocks.resolveOwnerUserId,
 }));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory56(importOriginal),
+);
 
 import { createCatalogMediaMethods } from "./workshop-catalog-executor";
 

@@ -14,8 +14,9 @@
 > 调用逻辑脚本、透传退出码——这些公共能力收敛在 `scripts/entry-common.ps1`。所有 `.ps1`
 > 以 UTF-8 with BOM 保存，避免中文乱码。
 >
-> **后续新增入口：放 `tools/<分类>/xxx.ps1`，不要放仓库根**。根目录只保留工程配置与文档，
-> 该约束由 `scripts/gates/check-file-structure.cjs` 的 R9 规则在 pre-commit 强制（ISSUE #29）。
+> **后续新增入口：登记到 `tools/tools.registry.json`，再 `pnpm tools:sync` 生成薄入口**（不要手改
+> 生成出来的 `tools/<分类>/xxx.ps1`，也不要把入口放仓库根）。根目录只保留工程配置与文档，
+> 该约束由 `scripts/gates/check-file-structure.cjs` 的 R9 规则在 pre-commit 强制。
 > 分类目录按用途划分，新增前先看现有目录能否容纳，不要按人名或临时用途建目录。
 >
 > **不再使用 `.bat`**：历史上入口是 `.bat`，但它走 cmd.exe（系统 ANSI/GBK 代码页），
@@ -46,10 +47,12 @@
 
 ## 新增入口前先读
 
-1. **放对目录**：`tools/<分类>/xxx.ps1`（分类按用途，不按人名或临时用途新建目录）；
-2. **入口只做三件事**：定位项目根 → 调用逻辑脚本 → 收尾，逻辑下沉到 `scripts/`
-   或 `tools/scripts/`，公共能力复用 `scripts/entry-common.ps1`；
-3. **UTF-8 with BOM** 保存（含中文的 `.ps1` 无 BOM 会被 PowerShell 5.1 按 GBK 解码）；
+1. **先改注册表**：`tools/tools.registry.json` 是入口元数据唯一来源；Windows 薄入口由
+   `scripts/devtools/tools-registry.mjs` 生成（文件头标“请勿手改”）。
+2. **同步与校验**：改完注册表 / `package.json` 脚本后运行 `pnpm tools:sync`，再运行
+   `pnpm tools:check`（校验注册表、薄入口与实际脚本一致）。
+3. **放对目录**：薄入口落在 `tools/<分类>/xxx.ps1`（分类按用途，不按人名或临时用途新建目录）；
+   逻辑下沉到 `scripts/` 或 `tools/scripts/`，公共能力复用 `scripts/entry-common.ps1`。
 4. **同时想清楚跨平台那侧**：这个动作在 Linux / macOS 上怎么跑？有 `.mjs` 逻辑就
    在 `package.json` 里挂一条脚本，并登记进规范 §9.5 的对照表（门禁会核对）。
 
@@ -73,9 +76,12 @@
 | `start/view-timing.ps1`                           | start/           | 耗时账               | 看钩子 / 复算耗时账的人读汇总：pre-commit D0 逐次逐步 + push 前合并前复算逐格中位数（逻辑 `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`，= `pnpm timing:view`；`-Target precommit\|premerge` 选一份，`--last N` / `--json` 原样透传，ISSUE #4766）                                                                                                   |
 | `start/doctor.ps1`                                | start/           | 开发环境             | 开发期环境健康的汇总读数：十一项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json` / 开发实例），缺的那一项附可执行下一步（逻辑 `scripts/doctor/doctor.mjs`，= `pnpm doctor:env [--fix] [--json]`；`-Fix` 只做三件幂等的事，一次也不跑 `pnpm install`）                                                                           |
 | `start/toolbox.ps1`                               | start/           | 独立工具台           | 双击启动独立工具台并**自动用系统默认浏览器打开**（转交 `pnpm toolbox`；服务端加 `--open`，仍只绑 `127.0.0.1`、运行请求只收工具 id；指南 `docs/guide-toolbox.md`，ISSUE #6293）                                                                                                                                                                                                    |
+| `start/perf-trace.ps1`                            | start/           | 取证                 | 录页面性能 trace（逻辑 `scripts/devtools/perf-trace.mjs`，= `pnpm perf:trace`；指南 `docs/guides/perf-trace.md`）                                                                                                                                                                                                                                                                 |
+| `start/storybook.ps1`                             | start/           | 组件工作台           | 启动 Storybook（逻辑 `scripts/devtools/storybook.mjs`，= `pnpm storybook`）                                                                                                                                                                                                                                                                                                       |
+| `start/take-screenshot.ps1`                       | start/           | 取证                 | 截改后真实运行截图（逻辑 `scripts/devtools/screenshot.mjs`，= `pnpm screenshot`；指南 `docs/guides/ui-screenshot.md`）                                                                                                                                                                                                                                                            |
 | `build/build-tauri-release.ps1`                   | build/           | 壳                   | 构建 `src-tauri/target/release/app.exe`（唯一入口；prebuilt / tauri dev 都用它）                                                                                                                                                                                                                                                                                                  |
 | `build/build-standalone.ps1`                      | build/           | 壳（standalone 用）  | 完整生产构建独立壳：`pnpm tauri build --no-bundle`，产出不连 dev server 的可分发壳                                                                                                                                                                                                                                                                                                |
-| `build/build-all.ps1`                             | build/           | 一键编排             | `pnpm tauri build`（app.exe + nsis/msi 安装包）→ 在仓库根生成 `Comfy APP.lnk` 双击入口 → 发布到项目内 `dist\desktop` 留 2 份（规范 §7.7）                                                                                                                                                                                                                                         |
+| `build/build-all.ps1`                             | build/           | 一键编排             | `pnpm tauri build`（无 `TAURI_SIGNING_PRIVATE_KEY` 时自动补 `--config src-tauri/tauri.updater-off.conf.json` 关掉更新产物签名；app.exe + nsis/msi 安装包）→ 在仓库根生成 `Comfy APP.lnk` 双击入口 → 发布到项目内 `dist\desktop` 留 2 份（规范 §7.7）                                                                                                                              |
 | `build/rebuild-static.ps1`                        | build/           | 资源                 | 清理并重建 `src-tauri/static`（standalone / 嵌入资源来源）                                                                                                                                                                                                                                                                                                                        |
 | `build/package-portable.ps1`                      | build/           | 免安装版             | 组装解压即用的 portable zip（逻辑 `scripts/build/package-desktop-portable.mjs`，跨平台 `pnpm package:portable`，规范 §7.7 / ISSUE #3345）                                                                                                                                                                                                                                         |
 | `build/clean-target.ps1`                          | build/           | 清理                 | 清理 Rust 构建产物 `src-tauri/target` 腾磁盘：默认只清 `incremental/`，`-Release` / `-All`（= `cargo clean`）加大档位，`-DryRun` 只列清单（逻辑 `scripts/clean-target.ps1`，跨平台 `pnpm target:prune`，规范 §5 排障 / ISSUE #4489 / #4988）                                                                                                                                      |
@@ -117,6 +123,9 @@
 | `start/view-timing.ps1`                     | `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
 | `start/doctor.ps1`                          | `scripts/doctor/doctor.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                                |
 | `start/toolbox.ps1`                         | `tools/toolbox/server.ts`（经 `pnpm toolbox` 转交；入口只做定位 → 转交 → 收尾，服务端逻辑不进 `.ps1`）                                     |
+| `start/perf-trace.ps1`                      | `scripts/devtools/perf-trace.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                          |
+| `start/storybook.ps1`                       | `scripts/devtools/storybook.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                           |
+| `start/take-screenshot.ps1`                 | `scripts/devtools/screenshot.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                          |
 | `start/start-desktop.ps1`                   | —（自检逻辑内联在入口里，不另起逻辑脚本）                                                                                                  |
 
 > **启动类入口原先平铺在仓库根**（`start-web.ps1` / `run-local.ps1` …），2026-09-04
@@ -301,7 +310,7 @@ cargo build --release --features custom-protocol
 
   ```powershell
   tools\build\build-standalone.ps1   # = pnpm tauri build --no-bundle（只产出裸壳 + 资源）
-  pnpm tauri build                     # 同时打 msi/nsis 安装包
+  pnpm tauri build --config src-tauri/tauri.updater-off.conf.json   # 同时打 msi/nsis 安装包（本机无签名私钥时）
   ```
 
   该路径会先 `pnpm build`（Next standalone 全量编译，较慢），再拷贝 `server.js` /

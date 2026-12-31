@@ -8,11 +8,13 @@ vi.mock("~/lib/core/repository", () => ({
   filmShotRepository: { listByFilm: vi.fn(), patchParams: vi.fn(), updateFromTask: vi.fn() },
   taskRepository: { findExecutionProgressMany: vi.fn() },
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory46(),
+);
 vi.mock("~/lib/db-schema-ready", () => ({ isSchemaReady: () => true }));
-vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: vi.fn() }));
+vi.mock("~/lib/comfyui/enqueue", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory38(),
+);
 vi.mock("~/lib/sqlite/sqlite-busy-retry", () => ({
   runWithSqliteBusyRetry: (fn: () => Promise<unknown>) => fn(),
 }));
