@@ -451,7 +451,7 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 > 标题解析复用 `scripts/docs/doc-toc.mjs` 的 `parseHeadings()` —— 那套口径只该有一份。
 >
 > **扫描面守卫**：扫描面上登记了却不在盘上的文档同样报错（登记面与仓库漂了要有人念出来）。
-> 回归测试见 `tests/check-doc-references.test.ts`「Markdown 标题结构」用例组。
+> 回归测试见 `tests/check-doc-heading-structure.test.ts`（6 条，探针落一次性克隆）。
 
 ---
 

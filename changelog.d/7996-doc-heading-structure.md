@@ -10,6 +10,7 @@
     `docs/product/README.md`），规范分篇从 H1 直接进 H3 是承接母章小节号的既有形态，判它等于造假红。
   - 标题解析复用 `scripts/docs/doc-toc.mjs` 的 `parseHeadings()`（围栏代码块里的 `# 注释`
     与缩进四格的代码块都不算标题），那套口径只保留一份。
-  - 文档口径记在 `docs/reference-facts.md` §3.11；回归用例 6 条在
-    `tests/check-doc-references.test.ts` 的「Markdown 标题结构」段（重复 H1 判红 / 同名标题判红 /
-    治理索引跳级判红且规范分篇放行 / 围栏内 `# 注释` 不误报 / 已接入 main / 基线绿且面内确有标题）。
+  - 文档口径记在 `docs/reference-facts.md` §3.11；回归用例 6 条落在新文件
+    `tests/check-doc-heading-structure.test.ts`（`check-doc-references.test.ts` 已顶 R5 行数棘轮，
+    新增用例不再往那一片塞）：重复 H1 判红 / 同名标题判红 / 治理索引跳级判红且规范分篇放行 /
+    围栏内 `# 注释` 不误报 / 已接入 main / 基线绿且面内确有标题。
