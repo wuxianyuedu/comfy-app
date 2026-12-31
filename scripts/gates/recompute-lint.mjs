@@ -67,8 +67,8 @@ const BASELINE_SLACK_MS = 5 * 60_000;
  * 把 `package.json` 里那条 lint 脚本取成 argv。
  *
  * 只剥一层 `pnpm run <下一跳>` 转发：`lint` 本身是转发（`"lint": "pnpm run lint:oxlint"`），
- * 带扫描面的是下一跳那条。**不做任何改写** —— 尤其是 `*.config.{js,mjs,cjs,ts}` 那个
- * glob，理由见文件头「`*.config.*` 那一项为什么原样不动」。
+ * 带扫描面的是下一跳那条。**不做任何改写** —— 扫描面按 `package.json` 原样交给 shell / 执行器
+ * （不要改写成别的 glob 形态，否则会把扫描面悄悄改掉；理由见文件头「`*.config.*` 那一项为什么原样不动」）。
  *
  * @param {string} [scriptName]
  * @param {string} [root]
