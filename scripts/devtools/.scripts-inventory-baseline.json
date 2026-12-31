@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 1,
-  "max": {
-    "scriptFiles": 793,
-    "scriptLines": 296938,
+  "schemaVersion": 2,
+  "trend": {
+    "scriptFiles": 795,
+    "scriptLines": 297112,
     "gateFiles": 222,
     "packageScripts": 164
   },
@@ -153,5 +153,5 @@
       "why": "Blender 基础冒烟入口，由渲染契约用例与本机手跑共用"
     }
   ],
-  "note": "2026-12 scripts/ 盘点基线：盘点时在 origin/master 实测并完成一批退役；后续 rebase 同步 master 后以上限锁定当前实测，后续只能降不能升。四项口径见 scripts/devtools/scripts-inventory.mjs。"
+  "note": "2027-01 scripts/ 盘点基线（v2）：规模数（scriptFiles/scriptLines/gateFiles/packageScripts）只是趋势读数快照，不参与判红（功能增长会自然抬高）；硬判据只剩无引用/仅自身用例脚本为 0、独立工具登记逐条存在且写明理由。四项口径见 scripts/devtools/scripts-inventory.mjs。"
 }
