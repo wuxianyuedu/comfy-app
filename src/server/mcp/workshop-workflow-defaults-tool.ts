@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { EMPTY_WORKFLOW_DEFAULTS, mergeWorkflowDefaults } from "~/lib/production/workflow-defaults";
+import { mergeWorkflowDefaults } from "~/lib/production/workflow-defaults";
 import {
   matchesWorkflowCatalogKind,
   type WorkflowCatalogKind,
@@ -9,11 +9,6 @@ import {
 import { workflowTemplate } from "~/server/db/schema";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { workshopDb } from "~/server/workshop/db";
-import {
-  getProjectOwnerByProjectId,
-  readProjectWorkflowDefaultsByProjectId,
-  upsertProjectWorkflowDefaultsByProjectId,
-} from "~/server/workshop/production-bridge";
 
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 
@@ -69,7 +64,7 @@ export function registerSetWorkflowDefaultsTool(
         );
       }
 
-      const proj = await getProjectOwnerByProjectId(projectId);
+      const proj = await orchestrator.getProjectOwnerByProjectId(projectId);
       if (!proj) {
         throw new Error(`项目不存在：${projectId}`);
       }
@@ -103,9 +98,9 @@ export function registerSetWorkflowDefaultsTool(
         }
       }
 
-      const current = await readProjectWorkflowDefaultsByProjectId(projectId);
+      const current = await orchestrator.readProjectWorkflowDefaultsByProjectId(projectId);
       const defaults = mergeWorkflowDefaults(current, patch);
-      await upsertProjectWorkflowDefaultsByProjectId({
+      await orchestrator.upsertProjectWorkflowDefaultsByProjectId({
         defaults,
         projectId,
         projectName: proj.name,

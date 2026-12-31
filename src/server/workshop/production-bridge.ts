@@ -201,9 +201,9 @@ export async function upsertProjectWorkflowDefaultsByProjectId(args: {
     await workshopDb.insert(production).values({
       id: args.projectId,
       userId: args.userId,
-      name: args.projectName,
+      title: args.projectName,
       type: "short-drama",
-      script: "",
+      scriptMarkdown: "",
       workflowDefaults: args.defaults,
       createdAt: now,
       updatedAt: now,

@@ -25,6 +25,14 @@ const orchestrator = vi.hoisted(() => ({
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   // oxfmt-ignore
   getSession: vi.fn((): { characters: Array<unknown>; id: string; projectId: string; shots: Array<unknown> } | null => ({ id: "sess_1", projectId: "proj_1", characters: [], shots: [] })),
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
@@ -106,8 +114,6 @@ const orchestrator = vi.hoisted(() => ({
 const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
-// oxfmt-ignore
-vi.mock("~/server/workshop/production-bridge", () => ({ readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })), getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })), upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined) }));
 vi.mock("~/server/workshop/audio-settings", () => ({
   DEFAULT_BGM_DUCKING: true,
   DEFAULT_BGM_VOLUME: 0.35,

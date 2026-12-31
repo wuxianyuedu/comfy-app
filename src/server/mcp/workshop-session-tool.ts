@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { EMPTY_WORKFLOW_DEFAULTS } from "~/lib/production/workflow-defaults";
-import { readProjectWorkflowDefaultsByProjectId } from "~/server/workshop/production-bridge";
 import * as orchestrator from "~/server/workshop/orchestrator";
 
 import { READ_ONLY_ANNOTATIONS } from "./mcp-tool-annotations";
@@ -58,7 +57,7 @@ export function registerGetSessionTool(
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
       const workflowDefaults = projected.projectId
-        ? await readProjectWorkflowDefaultsByProjectId(projected.projectId)
+        ? await orchestrator.readProjectWorkflowDefaultsByProjectId(projected.projectId)
         : { ...EMPTY_WORKFLOW_DEFAULTS };
       return json({
         sessionId: args.sessionId,
