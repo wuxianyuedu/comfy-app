@@ -252,7 +252,8 @@ export function resolveWebServerCommand(
  */
 export function resolveE2eWorkers(env: NodeJS.ProcessEnv, cpus = resolveLocalCpus(env)): number {
   /* 两档都收敛（见函数头注），所以 `CI` / `PNPM_START` 不再分流 —— 入参留着是为了
-   * 让「同一对键」这条口径在签名上仍然只有一处（调用点与跑法脚本共用；env 通过默认参数参与取核数）。 */
+   * 让「同一对键」这条口径在签名上仍然只有一处（调用点与跑法脚本共用）：它只进
+   * `cpus` 的缺省值那一处（`resolveLocalCpus(env)`），函数体里不再读。 */
   /* `cpus - 1` 是 Playwright 自己的默认算法（留一块给 `next start` 与替身两个服务），
    * 单核那档**不能**算成 0 —— `Math.max(1, …)` 兜住它，而不是让它退化成上界。 */
   const usable = Number.isInteger(cpus) && cpus >= 1 ? Math.max(1, cpus - 1) : null;
