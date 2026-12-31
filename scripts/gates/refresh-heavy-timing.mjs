@@ -221,7 +221,11 @@ function defaultRunGh(cmd, args, env) {
 export async function refreshHeavyTiming(options = {}) {
   const env = options.env ?? process.env;
   const root = options.root ?? ROOT;
-  const log = options.log ?? ((line) => console.log(line));
+  const log =
+    options.log ??
+    ((line) => {
+      console.log(line);
+    });
   const runGh = options.runGh ?? defaultRunGh;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const repo = options.repo || resolveGhRepo(env);
