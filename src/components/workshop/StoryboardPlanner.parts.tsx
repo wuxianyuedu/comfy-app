@@ -7,7 +7,12 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { FormField } from "~/components/ui/form-field";
 import type { Shot, Character, StyleRef } from "~/lib/workshop/types";
 import { shotLabel } from "~/lib/workshop/shot-label";
-import { SHOT_TYPES, SHOT_TYPE_LABELS } from "~/lib/workshop/types";
+import {
+  CAMERA_ANGLES,
+  CAMERA_ANGLE_LABELS,
+  SHOT_TYPES,
+  SHOT_TYPE_LABELS,
+} from "~/lib/workshop/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { StatusBadge } from "~/components/ui/status-badge";
@@ -67,7 +72,11 @@ export const ShotListRow = ({
           {shot.sceneHeading || `镜头 ${label}`}
         </span>
         <span className="text-ink-muted text-2xs block truncate">
-          {SHOT_TYPE_LABELS[shot.shotType]} · {shot.prompt.trim() ? "提示词已就绪" : "提示词待生成"}
+          {SHOT_TYPE_LABELS[shot.shotType]}
+          {shot.cameraAngle === undefined
+            ? ""
+            : ` · ${CAMERA_ANGLE_LABELS[shot.cameraAngle]}`} ·{" "}
+          {shot.prompt.trim() ? "提示词已就绪" : "提示词待生成"}
         </span>
       </span>
       <StatusBadge
@@ -203,6 +212,27 @@ export const ShotRow = ({
               options={SHOT_TYPES}
               placeholder="选择景别"
               value={shot.shotType}
+            />
+          )}
+        </FormField>
+
+        {/* 机位角度（与景别正交）：与景别可组合成「低角度特写」 */}
+        <FormField label="机位角度" labelClassName="text-ink-muted mb-1 text-xs">
+          {(field) => (
+            <SelectMenu
+              {...field}
+              className="bg-subtle! border-border! text-xs"
+              /* SAFETY: 类型断言已复核 */
+              labels={CAMERA_ANGLE_LABELS as Record<string, string>}
+              onChange={(value) => {
+                const cameraAngle = CAMERA_ANGLES.find((item) => item === value);
+                if (cameraAngle !== undefined) {
+                  onUpdate(shot.id, { cameraAngle });
+                }
+              }}
+              options={CAMERA_ANGLES}
+              placeholder="选择机位角度"
+              value={shot.cameraAngle ?? ""}
             />
           )}
         </FormField>

@@ -3,7 +3,11 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchHistoryTasks, probeGlobalTaskCount } from "./history-panel-client";
+import {
+  fetchHistoryTaskPage,
+  fetchHistoryTasks,
+  probeGlobalTaskCount,
+} from "./history-panel-client";
 import type { HistoryTaskRow } from "./history-panel-types";
 
 const taskListQuery = vi.fn();
@@ -123,5 +127,28 @@ describe("probeGlobalTaskCount", () => {
   it("探测失败返回 null（引导不显示，主流程不受影响）", async () => {
     taskListQuery.mockRejectedValue(new Error("网络错误"));
     expect(await probeGlobalTaskCount()).toBeNull();
+  });
+});
+
+describe("fetchHistoryTaskPage", () => {
+  it("返回 hasMore / nextScanCursor / total，cursor 原样透传给服务端", async () => {
+    taskListQuery.mockResolvedValue({
+      tasks: [row()],
+      hasMore: true,
+      nextScanCursor: 80,
+      total: 120,
+    });
+    const page = await fetchHistoryTaskPage({ take: 80, cursor: 80, projectId: "p-1" });
+    expect(taskListQuery).toHaveBeenCalledWith({ take: 80, cursor: 80, projectId: "p-1" });
+    expect(page).toMatchObject({ hasMore: true, nextScanCursor: 80, total: 120 });
+    expect(page.tasks).toEqual([row()]);
+  });
+
+  it("响应缺字段时按当前页行数兜底，不让分页卡死", async () => {
+    taskListQuery.mockResolvedValue({ tasks: [row()] });
+    const page = await fetchHistoryTaskPage({ take: 80 });
+    expect(page.hasMore).toBe(false);
+    expect(page.nextScanCursor).toBe(1);
+    expect(page.total).toBe(1);
   });
 });

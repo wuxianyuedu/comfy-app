@@ -3,9 +3,11 @@ import { STORYBOARD_SECTION_LABELS } from "./storyboard-prompt";
 import type { ShotAnchors } from "./segments";
 import { visualBibleForCharacter, visualBibleForShot, visualBibleForbidden } from "./visual-bible";
 import {
+  CAMERA_ANGLE_LABELS,
   CAMERA_MOVE_LABELS,
   PROJECT_TYPE_LABELS,
   normalizeCameraMove,
+  resolveCameraAngle,
   type Character,
   type ProjectMeta,
   type Scene,
@@ -122,8 +124,15 @@ export const SHOT_KEYWORDS: Record<string, string> = {
   medium: "medium shot, waist-up",
   close: "close-up shot",
   extreme_close: "extreme close-up, detailed face",
-  poi: "low angle shot, looking up",
-  pod: "high angle shot, looking down",
+};
+
+/** 机位角度词表（与景别正交，可组合成「低角度特写」这类表达）。 */
+export const CAMERA_ANGLE_KEYWORDS: Record<string, string> = {
+  eye_level: "eye level shot",
+  low_angle: "low angle shot, looking up",
+  high_angle: "high angle shot, looking down",
+  bird_eye: "bird's eye view, top-down shot",
+  dutch: "dutch angle, tilted horizon",
 };
 
 export const CAMERA_MOVE_KEYWORDS: Record<string, string> = {
@@ -151,7 +160,12 @@ const DEFAULT_SHOT_NEGATIVE = [
 /** `buildShotPrompt` 的入参形状：镜头必填两项，其余可缺。
  *  导出 —— 公开函数的签名引用它，文档面必须收得进（API 文档判据的「该导出的导出」档）。 */
 export type ShotPromptInput = Pick<Shot, "description" | "shotType"> &
-  Partial<Pick<Shot, "anchors" | "cameraMove" | "dialogue" | "negativeHints" | "promptHints">>;
+  Partial<
+    Pick<
+      Shot,
+      "anchors" | "cameraAngle" | "cameraMove" | "dialogue" | "negativeHints" | "promptHints"
+    >
+  >;
 
 function nonEmptyText(value: string | undefined, fallback: string): string {
   const trimmed = value?.trim() ?? "";
@@ -277,6 +291,21 @@ function shotGenrePrefix(meta?: PromptMeta): string {
   return bits.length === 0 ? "" : `风格基调 | ${bits.join("；")}`;
 }
 
+/** 景别与机位角度的英文关键词 + 机位角度中文标签（低角度特写 = 特写关键词 + 仰拍关键词）。 */
+function framingKeywordsOf(shot: ShotPromptInput): { angleLabel: string; keywords: string } {
+  const angle = resolveCameraAngle(shot.cameraAngle, shot.shotType);
+  const keywords = [
+    SHOT_KEYWORDS[shot.shotType] ?? "",
+    angle === undefined ? "" : (CAMERA_ANGLE_KEYWORDS[angle] ?? ""),
+  ]
+    .filter((bit) => bit !== "")
+    .join("，");
+  return {
+    angleLabel: angle === undefined ? "平视" : CAMERA_ANGLE_LABELS[angle],
+    keywords,
+  };
+}
+
 export function buildShotPrompt(
   shot: ShotPromptInput,
   scene: Scene | undefined,
@@ -284,7 +313,7 @@ export function buildShotPrompt(
   style?: StyleRef,
   meta?: PromptMeta,
 ): string {
-  const shotKw = SHOT_KEYWORDS[shot.shotType] ?? "";
+  const framing = framingKeywordsOf(shot);
   const move = normalizeCameraMove(shot.cameraMove);
   const moveLabel = CAMERA_MOVE_LABELS[move];
   const moveKw = CAMERA_MOVE_KEYWORDS[move] ?? "";
@@ -315,9 +344,9 @@ export function buildShotPrompt(
   const sections = [
     `${widthLabel} | 按成片画幅统一`,
     `${refLabel} | ${references}${briefs === "" ? "" : `｜角色设定：${briefs}`}${wardrobeBit}`,
-    `${positionLabel} | ${shotKw || "按画面主体居中构图"}`,
+    `${positionLabel} | ${framing.keywords || "按画面主体居中构图"}`,
     `${spaceLabel} | ${shotSpace(scene, anchors)}`,
-    `${actionLabel} | ${shot.description || "无"}；运镜：${moveLabel}（${moveKw}）`,
+    `${actionLabel} | ${shot.description || "无"}；景别与机位：${framing.angleLabel}；运镜：${moveLabel}（${moveKw}）`,
     `${lightLabel} | ${light}`,
     `${exposureLabel} | ${exposure}`,
     `${textureLabel} | ${shotTexture(shot, characters, style, meta)}`,

@@ -156,8 +156,9 @@ node scripts/gates/check-file-structure.cjs   # 超 900 行即退 1（pre-commit
 
 ### 18.6 覆盖率（按目录设门槛，只升不降）
 
-**唯一真源是覆盖率门槛表 `scripts/gates/coverage/thresholds-*.mjs`（纯数据，#4612 起自
-`vitest.config.ts` 抽出，config 只做装配）。本节不抄数字，只规定口径并给出复算入口。**
+**唯一手工清单是 `scripts/gates/coverage/layer-inventory.mjs`（三层策略），生成物是
+`scripts/gates/coverage/thresholds-layer-*.mjs`（纯数据，由 `sync-thresholds.mjs` 依据 CI
+覆盖率报告同步），`vitest.config.ts` 只做装配。本节不抄数字，只规定口径并给出复算入口。**
 
 为什么把那张表撤掉（ISSUE #1733）：它记的是**某一批的实测快照**，而抬门槛这个动作只改
 `vitest.config.ts` 就能通过全部判据 —— 没有任何执行者核对两处，所以「规范落后于判据」
@@ -172,23 +173,26 @@ node scripts/gates/check-file-structure.cjs   # 超 900 行即退 1（pre-commit
 - 旧表那句「数值 = 实测值向下取整到 5 的倍数」也已不成立 —— 98/97/96/90 里没有一个
   是 5 的倍数；后来的几次抬档都是**按实测整数**登记的。
 
-**复算入口**（仓库根跑，现读 config，不经过本文，也不会漂）：
+**复算入口**（仓库根跑，现读分层登记表，不经过本文，也不会漂）：
 
 ```bash
-node -e '
-const fs = require("node:fs");
-const cfg = fs.readFileSync("vitest.config.ts", "utf8");
-const rows = [...cfg.matchAll(/"(src\/[^"]+)":\s*\{\s*lines:\s*(\d+),\s*functions:\s*(\d+),\s*statements:\s*(\d+),\s*branches:\s*(\d+)/g)];
-console.log(`共 ${rows.length} 条门槛（目录 glob + 单文件）`);
-for (const [, k, l, f, s, b] of rows)
-  console.log(`  ${k.padEnd(50)} lines=${l} funcs=${f} stmts=${s} branches=${b}`);
+node --input-type=module -e '
+import { COVERAGE_THRESHOLDS } from "./scripts/gates/coverage/thresholds-layered.mjs";
+const rows = Object.entries(COVERAGE_THRESHOLDS);
+console.log(`共 ${rows.length} 条分层门槛`);
+for (const [k, v] of rows)
+  console.log(`  ${k.padEnd(50)} lines=${v.lines} funcs=${v.functions} stmts=${v.statements} branches=${v.branches}`);
 '
 ```
 
-只要某个域或只看目录级：把上面管道接 `grep "lib/core"` / `grep '/\*\*'`。
+同步门槛（只读预览 / 加 `--write` 收紧）：
+`pnpm coverage:layers --report <CI 产出的 coverage-summary.json>`。只有某个域或只看目录级：
+把上面管道接 `grep "lib/core"` / `grep '/\\*\\*'`。
 门槛的**当前实测值**与**还差多少**由 `pnpm check:all` 的 `test` 条目给（它显式带
 `COMFY_COVERAGE_ENFORCE=1`；裸 `pnpm test:coverage` 在默认档**不判**门槛，见 §11.7 末节，
 ISSUE #2669）；跑绿一次由 `node scripts/affected-tests/full-suite-run.mjs` 落账。
+迁移期保留现有 `COVERAGE_THRESHOLDS` 具名导出与读数入口；新策略不在本地强跑全量覆盖率，
+用 CI 报告对比实测值逐步收紧。
 
 **执行者在哪（ISSUE #5444，出勤结构写清，别再拿「`check:all` 会判」当答案）**：
 
@@ -203,19 +207,19 @@ ISSUE #2669）；跑绿一次由 `node scripts/affected-tests/full-suite-run.mjs
 `coverage.include` 的收集面里（只登记桶不进收集面 = 门槛在报告里没有对象，
 `ui/file-picker.tsx` 的前车之鉴）。两条反例都是它第一次跑时当场扫出来的存量：
 `src/lib/app-settings/**` 整个子域一个桶都没有、`src/lib/comfyui/**` 只有 7 条逐文件桶
-而 150 多份文件在面上无门槛 —— 那一批已按实测值补登（见 `thresholds-globs.mjs` 的注释）。
+而 150 多份文件在面上无门槛 —— 那一批后来收敛为分层策略，目录级桶在 `thresholds-layer-lib.mjs`。
 
 > ⚠️ 别把「两个档分别判什么」合并成一句「CI 会判」：登记那一半是**当次**，数据那一半是
 > **次日**。把次日可见的东西写成「PR 会红」，下一个人就会以为漏了登记也能当场抓到。
 
 落地口径：
 
-1. 先用 `pnpm test:coverage` 拿到子域**实测值**；
-2. 按实测值设门槛，**不设理想值**（设高了会让无关提交变红，设低了等于没设）；
-3. 之后只升不降（机器棘轮：`scripts/gates/check-gate-thresholds.cjs` 调 `scripts/gates/coverage-threshold-ratchet.cjs`，把全部 `thresholds-*.mjs` 当前表与 `origin/master` 表逐键逐维度比较；任一维度下降必须在 `scripts/gates/.coverage-thresholds-signed.json` 的 `drops` 里写匹配的 `key + metric + movedFrom + value + movedIssue`，否则阻断）；
-4. **抬门槛只改 `vitest.config.ts`，不在本文登记数字** —— 要留批次痕迹就写在 config
-   的注释里（那里已经有「台账 E7」「F13′」这类指针，与门槛同源、同批改），
-   本文只负责「口径 + 怎么复算」。把数字抄进本文的那一刻，它就成了第二本账。
+1. 从 CI 全量档拿到覆盖率报告（`coverage-summary.json`），不要在本地强跑全量；
+2. `pnpm coverage:layers --report <coverage-summary.json>` 只读对比实测值与登记值；
+3. 需要收紧时加 `--write` 写回 `thresholds-layer-*.mjs`；它只允许向上收紧，不自动下调；
+4. 之后仍只升不降（机器棘轮：`scripts/gates/check-gate-thresholds.cjs` 调 `scripts/gates/coverage-threshold-ratchet.cjs`，把全部 `thresholds-*.mjs` 当前表与 `origin/master` 表逐键逐维度比较；任一维度下降必须在 `scripts/gates/.coverage-thresholds-signed.json` 的 `drops` 里写匹配记录，否则阻断；收敛迁移可用 `consolidatedFrom` / `consolidatedTo` 签字）；
+5. **不再手写逐文件条目，也不在本文登记数字** —— UI 组件与脚本编排只上报不设逐文件门槛；
+   新增子域只改 `layer-inventory.mjs` 清单，再由同步器生成初始值。
 
 > 本条的落地与测试补充绑定（见 ISSUE #575 的登记项）：门槛值必须来自真实测试覆盖，
 > 不能先写数字再补测试。

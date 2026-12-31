@@ -103,8 +103,10 @@ export const shotSpecSchema = z
     sceneId: z.string().default(""),
     sceneHeading: z.string().default(""),
     shotType: z
-      .enum(["extreme_wide", "wide", "full", "medium", "close", "extreme_close", "poi", "pod"])
+      .enum(["extreme_wide", "wide", "full", "medium", "close", "extreme_close"])
       .default("medium"),
+    /** 机位角度（与景别正交）：程序化后端不看它，保留给提示词与评审。 */
+    cameraAngle: z.enum(["eye_level", "low_angle", "high_angle", "bird_eye", "dutch"]).optional(),
     description: z.string().default(""),
     characterIds: z.array(z.string()).default([]),
     duration: z.number().positive(),

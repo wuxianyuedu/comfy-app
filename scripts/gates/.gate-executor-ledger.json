@@ -1857,18 +1857,6 @@
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "thresholds-files.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "thresholds-globs.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "thresholds-ui.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "timeline.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -2060,14 +2048,6 @@
     "doc-facts-layout.cjs": {
       "what": "产物布局事实的提取件（doc-facts.cjs 静态 require）：读 output-layout.ts / output-paths.ts 得到布局首段与固定子层",
       "why": "拆件分片模块：由 doc-facts.cjs 静态 require，本身不判成败（判据在 check-doc-layout-and-links.cjs），拆出来只为 doc-facts.cjs 的 max-lines 400 行硬闸。"
-    },
-    "thresholds-files-parts-2.mjs": {
-      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
-      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
-    },
-    "thresholds-files-parts.mjs": {
-      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
-      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     },
     "precommit-timing-parts-2.mjs": {
       "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
@@ -2436,6 +2416,34 @@
     "ship-gh-token.mjs": {
       "what": "ship 读取本机 gh CLI keyring 令牌的回落助手",
       "why": "模块件：被 ship-explain / ship-standalone 等静态 import，环境没有 GitHub 令牌时回落 gh auth token，取不到就原样返回；不判红也不决定退出码。"
+    },
+    "layer-inventory.mjs": {
+      "what": "分层覆盖率门槛的唯一手工清单（纯数据）",
+      "why": "纯数据清单：只声明三层对象清单，不含判决、退出码或副作用。"
+    },
+    "sync-thresholds.mjs": {
+      "what": "分层覆盖率门槛同步器：按清单与 CI 覆盖率报告生成/收紧 thresholds-layer-*.mjs（默认只读预览，--write 才写回）",
+      "why": "同步器不是判据：不接入门禁链、没有判红语义；--write 是需要人主动执行的维护动作，不参与提交门禁。"
+    },
+    "thresholds-layer-global.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-server.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-lib.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-key-files.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layered.mjs": {
+      "what": "分层覆盖率门槛聚合出口（合并全局 / 服务端 / lib / 关键文件四层）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     }
   }
 }
