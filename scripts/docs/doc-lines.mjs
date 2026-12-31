@@ -45,6 +45,10 @@ export const SOFT_BUDGET = { remind: 800, limit: 1000 };
  * 产品规格（`docs/product/**`）与长期台账（`docs/guides/**`）不在这条预算里 ——
  * 它们的体量由各自的内容边界决定（需求一条条列、缺陷逐条登记），拆开只会把
  * 「一份台账」变成「十几份台账」。要读数看它们，走 `--all`。 */
+/**
+ * @param {string} rel 仓库相对路径
+ * @returns {boolean} true ⇒ 这条预算适用于它
+ */
 export function inBudgetScope(rel) {
   return rel.startsWith("docs/standards/");
 }
