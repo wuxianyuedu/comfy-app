@@ -1747,7 +1747,7 @@ const GA_READOUT_FAILED_BUILD = {
             duration: 11_500,
             error: "任务执行失败，返回码：2, signal: -1",
             id: "stage-0",
-            name: "GA 回调结论回读",
+            name: "GA 判决回读",
             status: "error",
           },
         ],
@@ -1758,7 +1758,7 @@ const GA_READOUT_FAILED_BUILD = {
 };
 
 /**
- * ISSUE #6515：红在「GA 回调结论回读」那一格时，**fail-closed 收工**与**执行器崩溃**
+ * 红在「GA 判决回读」那一格时，**fail-closed 收工**与**执行器崩溃**
  * 在平台读数上一模一样（同一个格名、同一个 `data.status=error`、同一句
  * 「任务执行失败，返回码：2」），而下一动作是反的。
  *
@@ -1838,7 +1838,7 @@ describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩�
     if (!first) {
       throw new Error("onDetail 没被调用 —— 这一条钉的是「每展开一格就交一次详情」");
     }
-    expect(first.name).toContain("GA 回调结论回读");
+    expect(first.name).toContain("GA 判决回读");
     expect(gaReadoutExitKind({ text: first.text })).toBe("fail-closed");
   });
 
