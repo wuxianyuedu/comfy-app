@@ -772,10 +772,10 @@ describe("产物顶层的默认拒绝（ISSUE #1217）", () => {
     // 比对退化最常见的形态是两边都拿到 []，那时上面三条断言全部无意义地绿。
     expect(mod.STANDALONE_ALLOWED_TOPLEVEL.length).toBeGreaterThan(3);
     expect(mod.STATIC_ALLOWED_TOPLEVEL.length).toBeGreaterThan(3);
-    // static 只比 standalone 多装配步产出的那三件（不许有人把源码树放进来）
+    // static 只比 standalone 多装配步产出的那四件（含随桌包分发的第三方许可证声明；不许有人把源码树放进来）
     expect(
       mod.STATIC_ALLOWED_TOPLEVEL.filter((n) => !mod.STANDALONE_ALLOWED_TOPLEVEL.includes(n)),
-    ).toEqual(["index.html", "schema.sql", "splash.html"]);
+    ).toEqual(["THIRD-PARTY-NOTICES.txt", "index.html", "schema.sql", "splash.html"]);
     expect(mod.STANDALONE_ALLOWED_TOPLEVEL).not.toContain("src");
     expect(mod.STANDALONE_ALLOWED_TOPLEVEL).not.toContain("next.config.js");
   });
