@@ -8,28 +8,26 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
-/** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
- *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
-/** 写侧两个出口把收到的实参留一份，断言直接读它 —— 比去索引 `mock.calls[0][1]`
- * （那条类型上是空元组）更好读，也更接近「服务端到底收到了什么」。 */
+/** orchestrator 桩：判翻译不是工坊逻辑；写侧实参存 seen 供断言。 */
 const seen = vi.hoisted(() => ({
   /* SAFETY: 类型断言已复核 */
   characters: [] as Array<unknown>,
   /* SAFETY: 类型断言已复核 */
   shots: [] as Array<unknown>,
 }));
-
 const orchestrator = vi.hoisted(() => ({
   createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
-  getSession: vi.fn(
-    (): { characters: Array<unknown>; id: string; shots: Array<unknown> } | null => ({
-      id: "sess_1",
-      characters: [],
-      shots: [],
-    }),
-  ),
+  // oxfmt-ignore
+  getSession: vi.fn((): { characters: Array<unknown>; id: string; projectId: string; shots: Array<unknown> } | null => ({ id: "sess_1", projectId: "proj_1", characters: [], shots: [] })),
+  // oxfmt-ignore
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })),
+  // oxfmt-ignore
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  // oxfmt-ignore
+  getOwnedWorkflowTemplateById: vi.fn(() => ({ id: "wf_img", name: "出图流", taskType: "T2I" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),
@@ -174,6 +172,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_create_session: { title: "测试片", idea: "一只猫" },
   workshop_list_sessions: {},
   workshop_get_session: SESSION,
+  workshop_set_workflow_defaults: { ...SESSION },
   workshop_delete_session: SESSION,
   workshop_delete_project: { projectId: "proj_1" },
   workshop_set_meta: { ...SESSION, title: "改名" },
@@ -246,6 +245,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_create_session: "createSession",
   workshop_list_sessions: "listSessions",
   workshop_get_session: "getSession",
+  workshop_set_workflow_defaults: "getSession",
   workshop_get_activity: "getWorkshopActivity",
   workshop_delete_session: "deleteSession",
   workshop_delete_project: "deleteProject",
@@ -354,7 +354,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(68);
+    expect(names.length).toBe(69);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
