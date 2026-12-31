@@ -48,7 +48,7 @@ const STEP_LOG_LEVELS: ReadonlyArray<StepLogEntry["level"]> = [
 const FAILURE_STATUSES: ReadonlySet<string> = new Set(["FAILED", "ERROR", "CANCELLED"]);
 
 function isStepLogLevel(v: unknown): v is StepLogEntry["level"] {
-  return STEP_LOG_LEVELS.some((level) => level === v);
+  return (STEP_LOG_LEVELS as ReadonlyArray<unknown>).includes(v);
 }
 
 /** `JSON.parse` 产出 `unknown`：是普通对象才按帧字段继续收窄。 */
@@ -61,11 +61,11 @@ function isStepLogEntry(v: unknown): v is StepLogEntry {
     return false;
   }
   return (
-    typeof v.t === "number" &&
-    typeof v.msg === "string" &&
-    isStepLogLevel(v.level) &&
-    (v.client === undefined || typeof v.client === "boolean") &&
-    (v.src === undefined || typeof v.src === "string")
+    typeof v["t"] === "number" &&
+    typeof v["msg"] === "string" &&
+    isStepLogLevel(v["level"]) &&
+    (v["client"] === undefined || typeof v["client"] === "boolean") &&
+    (v["src"] === undefined || typeof v["src"] === "string")
   );
 }
 
@@ -74,10 +74,10 @@ function isValidationError(v: unknown): v is ValidationError {
     return false;
   }
   return (
-    typeof v.nodeId === "string" &&
-    typeof v.classType === "string" &&
-    typeof v.field === "string" &&
-    typeof v.message === "string"
+    typeof v["nodeId"] === "string" &&
+    typeof v["classType"] === "string" &&
+    typeof v["field"] === "string" &&
+    typeof v["message"] === "string"
   );
 }
 
@@ -122,6 +122,106 @@ function appendFailureLogLine(
     client: true,
   });
   setLogs((prev) => withFailureLogLine(prev, reason, t));
+}
+
+function applyLogFrame(
+  tid: string,
+  entry: StepLogEntry,
+  setLogs: React.Dispatch<React.SetStateAction<Array<StepLogEntry>>>,
+): void {
+  appendStepLog(tid, entry);
+  setLogs((prev) => {
+    if (prev.some((dup) => dup.t === entry.t && dup.msg === entry.msg)) {
+      return prev;
+    }
+    return tailWindowAppend(prev, entry, MAX_LOGS_PER_TASK);
+  });
+}
+
+type StateFrameSetters = {
+  lastStatusRef: { current: string | null };
+  setError: React.Dispatch<React.SetStateAction<string | null>>;
+  setLogs: React.Dispatch<React.SetStateAction<Array<StepLogEntry>>>;
+  setProgress: React.Dispatch<React.SetStateAction<number>>;
+  setStatus: React.Dispatch<React.SetStateAction<string | null>>;
+  setValidationErrors: React.Dispatch<React.SetStateAction<Array<ValidationError> | null>>;
+};
+
+function patchMetaFromFrame(tid: string, msg: SseFrame): void {
+  if (!msg.workflowName && !msg.status) {
+    return;
+  }
+  patchStepLogMeta(tid, {
+    workflowName: typeof msg.workflowName === "string" ? msg.workflowName : undefined,
+    status: typeof msg.status === "string" ? msg.status : undefined,
+    nodeId: getNodeIdByTaskId(tid) ?? undefined,
+  });
+}
+
+function applyStatusFromFrame(tid: string, msg: SseFrame, setters: StateFrameSetters): void {
+  if (typeof msg.status !== "string" || !msg.status) {
+    return;
+  }
+  const st = String(msg.status);
+  const pct = Number(msg.progress ?? 0);
+  if (setters.lastStatusRef.current !== st) {
+    setters.lastStatusRef.current = st;
+  }
+  setters.setStatus(st);
+  if (Number.isFinite(pct)) {
+    setters.setProgress(pct);
+  }
+  if (typeof msg.error === "string") {
+    setters.setError(msg.error);
+  }
+  if (typeof msg.error === "string" && FAILURE_STATUSES.has(st)) {
+    appendFailureLogLine(tid, msg.error, setters.setLogs);
+  }
+}
+
+function applyStateFrame(tid: string, msg: SseFrame, setters: StateFrameSetters): void {
+  const rawValidationErrors = msg.validationErrors;
+  if (isValidationErrorList(rawValidationErrors)) {
+    const ves = rawValidationErrors;
+    setStepLogValidationErrors(tid, ves);
+    setters.setValidationErrors(ves);
+  }
+  applyStatusFromFrame(tid, msg, setters);
+  patchMetaFromFrame(tid, msg);
+}
+
+type TerminalFrameContext = {
+  fallback: string;
+  guard: ReturnType<typeof beginStaleRun>;
+  lastStatusRef: { current: string | null };
+  msg: SseFrame;
+  setError: React.Dispatch<React.SetStateAction<string | null>>;
+  setLogs: React.Dispatch<React.SetStateAction<Array<StepLogEntry>>>;
+  setStatus: React.Dispatch<React.SetStateAction<string | null>>;
+  tid: string;
+};
+
+async function resolveTerminalFrame(ctx: TerminalFrameContext): Promise<void> {
+  const { tid, msg, fallback, guard, lastStatusRef, setStatus, setError, setLogs } = ctx;
+  const snap = await fetchTaskStatus(tid);
+  if (guard.isStale()) {
+    return;
+  }
+  const finalStatus = snap.status;
+  const finalError = snap.error;
+  const st = finalStatus ?? fallback;
+  if (lastStatusRef.current !== st) {
+    lastStatusRef.current = st;
+  }
+  setStatus(st);
+  const reason = finalError ?? (typeof msg.error === "string" ? msg.error : null);
+  if (reason === null || reason === "") {
+    return;
+  }
+  setError(reason);
+  if (isTerminalFailureTaskStatus(st)) {
+    appendFailureLogLine(tid, reason, setLogs);
+  }
 }
 
 export type TaskStepLogStream = {
@@ -209,80 +309,34 @@ export function useTaskStepLogStream(taskId: string | null): TaskStepLogStream {
         lastActivityRef.current = Date.now();
         const entry = msg.entry;
         if (msg.type === "log" && isStepLogEntry(entry)) {
-          appendStepLog(tid, entry);
-          setLogs((prev) => {
-            if (prev.some((dup) => dup.t === entry.t && dup.msg === entry.msg)) {
-              return prev;
-            }
-            return tailWindowAppend(prev, entry, MAX_LOGS_PER_TASK);
-          });
+          applyLogFrame(tid, entry, setLogs);
         } else if (msg.type === "state") {
-          const rawValidationErrors = msg.validationErrors;
-          if (isValidationErrorList(rawValidationErrors)) {
-            const ves = rawValidationErrors;
-            setStepLogValidationErrors(tid, ves);
-            setValidationErrors(ves);
-          }
-          if (typeof msg.status === "string" && msg.status) {
-            const st = String(msg.status);
-            const pct = Number(msg.progress ?? 0);
-            if (lastStatusRef.current !== st) {
-              lastStatusRef.current = st;
-            }
-            setStatus(st);
-            if (Number.isFinite(pct)) {
-              setProgress(pct);
-            }
-            if (typeof msg.error === "string") {
-              setError(msg.error);
-            }
-            /* 失败原因同时补一条 error 日志行：横幅只在顶部显示，用户
-             * 按「错误 / 警告」筛选或回放时间线时看不到它（ISSUE #378）。
-             * 判据与外层 `error` 分开写：两层并成一个条件，少一层嵌套。 */
-            if (typeof msg.error === "string" && FAILURE_STATUSES.has(st)) {
-              appendFailureLogLine(tid, msg.error, setLogs);
-            }
-          }
-          if (Boolean(msg.workflowName) || Boolean(msg.status)) {
-            patchStepLogMeta(tid, {
-              workflowName: typeof msg.workflowName === "string" ? msg.workflowName : undefined,
-              status: typeof msg.status === "string" ? msg.status : undefined,
-              nodeId: getNodeIdByTaskId(tid) ?? undefined,
-            });
-          }
+          applyStateFrame(tid, msg, {
+            lastStatusRef,
+            setError,
+            setLogs,
+            setProgress,
+            setStatus,
+            setValidationErrors,
+          });
         } else if (msg.type === "done" || msg.type === "error") {
-          /* 终态帧**不能直接下结论**（ISSUE #733）：任务被后端判终态（如 CANCELLED）后，
-           * 迟到的「完成」帧仍可能到达，旧实现当权威直接显示成功；帧里没有 `status`
-           * 时旧实现还会落成 FAILED。因此这里只把终态帧当**触发器**，去向 DB 要权威
-           * 结论，DB 读不到时才退回帧内信息。 */
+          /* 终态帧只当触发器：向 DB 要权威结论，读不到时才退回帧内信息。 */
           const fallback = msg.type === "error" ? "FAILED" : "SUCCEEDED";
           if (typeof msg.error === "string") {
             setError(msg.error);
           }
           es.close();
           esRef.current = null;
-          void (async () => {
-            /* 网络层收在 `~/lib/task-cancel-client`（视图零 IO，规范 17）。 */
-            const snap = await fetchTaskStatus(tid);
-            if (guard.isStale()) {
-              /* 本轮已作废（切走了任务 / 卸载）：旧任务的结论不写进当前面板。 */
-              return;
-            }
-            const finalStatus = snap.status;
-            const finalError = snap.error;
-            const st = finalStatus ?? fallback;
-            if (lastStatusRef.current !== st) {
-              lastStatusRef.current = st;
-            }
-            setStatus(st);
-            const reason = finalError ?? (typeof msg.error === "string" ? msg.error : null);
-            if (reason !== null && reason !== "" && isTerminalFailureTaskStatus(st)) {
-              setError(reason);
-              appendFailureLogLine(tid, reason, setLogs);
-            } else if (reason !== null && reason !== "") {
-              setError(reason);
-            }
-          })();
+          void resolveTerminalFrame({
+            tid,
+            msg,
+            fallback,
+            guard,
+            lastStatusRef,
+            setStatus,
+            setError,
+            setLogs,
+          });
         }
       } catch {
         /* catch-ignore: SSE 帧格式错误 —— 忽略 */

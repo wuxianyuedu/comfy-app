@@ -103,6 +103,7 @@ const MARK_FILES = new Map(
     "src/components/settings/SettingsShell.tsx": "设置侧栏当前项",
     /* #6444 拆件：胶片的 class 常量随「项目分组」搬到侧栏一族那一份，登记跟着代码走。 */
     "src/components/studio/shell/AppShellSidebarProjects.tsx": "侧栏打开态胶片（图标托底）",
+    "src/components/studio/shell/sidebar-project-classes.ts": "侧栏打开态胶片（图标托底）",
     "src/components/studio/models/ModelLibrary.tsx": "模型库当前项",
     "src/components/studio/assets/AssetFolderTree.tsx": "资产目录树选中行",
     "src/components/studio/characters/CharacterDetailHistorySection.tsx": "立绘历史当前帧",
@@ -164,7 +165,6 @@ function main() {
   /** @type {string[]} */
   const items = [];
   let vanished = 0;
-  let alphaHits = 0;
 
   for (const abs of files) {
     const raw = readForScan(abs);
@@ -180,7 +180,6 @@ function main() {
     lines.forEach((line, index) => {
       /* ① 调淡的品牌浅底：任何文件都不许。 */
       for (const hit of line.match(ALPHA_USE_RE) ?? []) {
-        alphaHits += 1;
         items.push(`${rel}:${index + 1}  调淡的品牌浅底（当「面」用）→ ${hit}`);
       }
       /* ② 顶格的品牌浅底：只许出现在登记过的记号文件里。 */

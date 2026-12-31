@@ -62,11 +62,11 @@ describe("PR 正文：diffstat 是摘要而不是清单（下：正文写入与�
           return { status: 1, stdout: "boom", stderr: "list-pulls failed", error: null };
         }
         if (env.openPullsPages && key.includes("--state open")) {
-          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.page ?? "1");
+          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.["page"] ?? "1");
           return ok(env.openPullsPages[page - 1] ?? '{"status":200,"data":[]}');
         }
         if (env.closedPullsPages && key.includes("--state closed")) {
-          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.page ?? "1");
+          const page = Number(/--page (?<page>\d+)/.exec(key)?.groups?.["page"] ?? "1");
           return ok(env.closedPullsPages[page - 1] ?? '{"status":200,"data":[]}');
         }
         return ok('{"status":200,"data":[]}');

@@ -56,9 +56,10 @@ function messageOf(error) {
  * 把 `public/splash.html` 同步成副本目录下的**全部**副本。
  *
  * 判据与 `src-tauri/build.rs` 的同名步骤一致：**内容相同就不写盘**。这不是省事 ——
- * 写盘会推进 mtime，而 `dev-launcher.mjs` 的壳时效判据（`shellStaleWarning`）比的
- * 正是该目录下的最新 mtime：每次启动都无脑刷一遍，就会让「正在运行旧版桌面壳」
- * 的提醒**每次都报**，真正的源码改动反而被这层噪声盖掉。
+ * 写盘会推进 mtime，而 `shellStaleWarning` 在没有内容指纹戳记的壳上（手动
+ * `cargo build` / 从 nightly 取回）正是按该目录下的最新 mtime 判新旧：每次启动都
+ * 无脑刷一遍，就会让「正在运行旧版桌面壳」的提醒**每次都报**，真正的源码改动反而被
+ * 这层噪声盖掉。
  *
  * 不抛异常：它在启动链路上，同步失败应当由调用方记 WARN 后继续启动，而不是把
  * 用户挡在门外（`build.rs` 在下次编译时还会再同步一遍）。

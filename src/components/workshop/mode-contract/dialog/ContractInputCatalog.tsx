@@ -3,19 +3,16 @@
 import { X } from "lucide-react";
 // ── 「模式契约」编辑器的参数库（规范 17 §17.2 第③层：只渲染 + 上抛）────────
 // 两块：① 全部预制口的**完整**一张表（已加入的标出、没加入的点一下就加 —— 只列
-//「还剩哪几个」会让作者以为系统就支持这几样）；② 自定义口（起名 + 选简单类型，
-// 可增可删可改名）。本组件不持有契约状态：值从 props 来、动作往上抛。
-//（ISSUE #1423：chip 走 `ui/select-chip` compact 档，已加入的用选中态表达。）
+//「还剩哪几个」会让作者以为系统就支持这几样；参考图槽不设上限，常驻可点并显示
+// 已有数量）；② 自定义口（起名 + 选简单类型，可增可删可改名）。本组件不持有
+// 契约状态：值从 props 来、动作往上抛。
 
 import { useState } from "react";
-import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
-import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
-import { enterCommit } from "~/components/ui/use-enter-commit";
 import {
   isContractInputLabelTaken,
   type ModeContractCustomConfig,
@@ -24,11 +21,8 @@ import {
   type ModeContractInputType,
 } from "~/lib/workshop/model-mode-contract";
 
-import {
-  CUSTOM_INPUT_KINDS,
-  contractInputCatalog,
-  customInputKindLabel,
-} from "../mode-contract-config";
+import { contractInputCatalog, customInputKindLabel } from "../mode-contract-config";
+import { CustomInputForm } from "./CustomInputForm";
 
 type ContractInputCatalogProps = {
   /** 本契约的自定义口定义。 */
@@ -58,86 +52,48 @@ export const ContractInputCatalog = ({
   onRemoveCustom,
 }: ContractInputCatalogProps) => {
   const [adding, setAdding] = useState(false);
-  const [draftName, setDraftName] = useState("");
-  const [draftKind, setDraftKind] = useState<ModeContractCustomKind>("text");
-  const [draftDefault, setDraftDefault] = useState("");
-  const [draftHelp, setDraftHelp] = useState("");
-  const [draftMax, setDraftMax] = useState("");
-  const [draftMin, setDraftMin] = useState("");
-  const [draftOptions, setDraftOptions] = useState("");
   const catalog = contractInputCatalog(inputs);
-
-  const nameConflict = isContractInputLabelTaken(draftName, inputs, customInputs);
-  const numberOr = (raw: string): number | undefined => {
-    const value = Number(raw);
-    return raw.trim() !== "" && Number.isFinite(value) ? value : undefined;
-  };
-  const submitCustom = () => {
-    const name = draftName.trim();
-    if (!name || nameConflict) {
-      return;
-    }
-    const config: ModeContractCustomConfig = {};
-    if (draftDefault.trim()) {
-      config.defaultValue = draftDefault.trim();
-    }
-    if (draftHelp.trim()) {
-      config.help = draftHelp.trim();
-    }
-    const max = numberOr(draftMax);
-    if (max !== undefined) {
-      config.max = max;
-    }
-    const min = numberOr(draftMin);
-    if (min !== undefined) {
-      config.min = min;
-    }
-    const options = draftOptions
-      .split(/[,，]/u)
-      .map((option) => option.trim())
-      .filter(Boolean);
-    if (options.length > 0) {
-      config.options = [...new Set(options)];
-    }
-    onAddCustom(name, draftKind, Object.keys(config).length > 0 ? config : undefined);
-    setAdding(false);
-    setDraftDefault("");
-    setDraftHelp("");
-    setDraftMax("");
-    setDraftMin("");
-    setDraftName("");
-    setDraftOptions("");
-  };
 
   return (
     <div className="flex flex-col gap-4">
       <div>
         <p className="text-ink-soft mb-2 text-xs">全部可用参数（预制）—— 点未加入的即可添加</p>
         {/* 预制口是**可选的**一组：这里按 `role="group"` 给组名，
-            每一枚的选中态说的是「它在本契约里」（与上面输入口清单同一件事的
-            另一种入口）—— 同一份状态两个视图，`selected` 都从 `item.added` 来。 */}
+            每一枚的选中态说的是「它在本契约里」。参考图槽永远可点（追加下一槽）。 */}
         <div aria-label="预制参数" className="flex flex-wrap gap-1.5" role="group">
-          {catalog.map((item) => (
-            <Hint
-              key={item.type}
-              label={item.added ? "已在当前契约里" : `添加「${item.label}」到契约`}
-              wrap
-            >
-              <SelectChip
-                /* 已加入的保持选中态、**不置灰** —— 10px 灰字 + 40% 透明
-                   是改版前它读起来像「坏了」而不是「已经在里面了」的原因。 */
-                className="disabled:opacity-100"
-                disabled={item.added}
-                onClick={() => {
-                  onAddPredefined(item.type);
-                }}
-                selected={item.added}
-                shape="compact"
+          {catalog.map((item) => {
+            const reference = item.type === "reference-image";
+            return (
+              <Hint
+                key={item.type}
+                label={
+                  reference
+                    ? item.count > 0
+                      ? `已有 ${item.count} 个参考图槽，点击追加下一个`
+                      : "添加「参考图」到契约（可继续追加）"
+                    : item.added
+                      ? "已在当前契约里"
+                      : `添加「${item.label}」到契约`
+                }
+                wrap
               >
-                {item.added ? "✓" : "＋"} {item.label}
-              </SelectChip>
-            </Hint>
-          ))}
+                <SelectChip
+                  /* 已加入的保持选中态、**不置灰** —— 10px 灰字 + 40% 透明
+                     是改版前它读起来像「坏了」而不是「已经在里面了」的原因。 */
+                  className="disabled:opacity-100"
+                  disabled={!reference && item.added}
+                  onClick={() => {
+                    onAddPredefined(item.type);
+                  }}
+                  selected={item.added}
+                  shape="compact"
+                >
+                  {item.added ? "✓" : "＋"} {item.label}
+                  {reference && item.count > 0 ? `（已有 ${item.count} 个，点击追加）` : ""}
+                </SelectChip>
+              </Hint>
+            );
+          })}
         </div>
       </div>
 
@@ -203,116 +159,16 @@ export const ContractInputCatalog = ({
           ))}
 
           {adding ? (
-            <div className="border-primary/30 bg-primary/8 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2">
-              <Input
-                autoFocus
-                onChange={textHandler(setDraftName)}
-                value={draftName}
-                /* Enter 提交 / Esc 取消走唯一实现（§16.2.4.29）：自己判键会漏掉
-                 *`preventDefault` 与输入法组字态（中文拼音未上屏时的 Enter
-                 * 是「确认候选」，不是提交）。 */
-                {...enterCommit({
-                  onCommit: () => {
-                    submitCustom();
-                  },
-                  onCancel: () => {
-                    setAdding(false);
-                  },
-                })}
-                aria-describedby={nameConflict ? "custom-input-name-error" : undefined}
-                aria-invalid={nameConflict}
-                aria-label="自定义参数名称"
-                className="h-7 w-44 text-xs"
-                placeholder="参数名称，如：水彩风格"
-              />
-              <div aria-label="参数类型" className="flex items-center gap-1.5" role="group">
-                {CUSTOM_INPUT_KINDS.map((item) => (
-                  <Hint key={item.kind} label={item.hint}>
-                    <SelectChip
-                      onClick={() => {
-                        setDraftKind(item.kind);
-                      }}
-                      selected={draftKind === item.kind}
-                      shape="compact"
-                    >
-                      {item.label}
-                    </SelectChip>
-                  </Hint>
-                ))}
-              </div>
-              <Disclosure
-                className="text-ink-muted hover:text-ink text-xs"
-                marker="chevron"
-                panelClassName="mt-2 flex flex-wrap gap-2"
-                trigger={<>可选配置</>}
-              >
-                <Input
-                  aria-label="默认值"
-                  className="h-7 w-32 text-xs"
-                  onChange={textHandler(setDraftDefault)}
-                  placeholder="默认值"
-                  value={draftDefault}
-                />
-                <Input
-                  aria-label="最小值"
-                  className="h-7 w-24 text-xs"
-                  onChange={textHandler(setDraftMin)}
-                  placeholder="最小值"
-                  type="number"
-                  value={draftMin}
-                />
-                <Input
-                  aria-label="最大值"
-                  className="h-7 w-24 text-xs"
-                  onChange={textHandler(setDraftMax)}
-                  placeholder="最大值"
-                  type="number"
-                  value={draftMax}
-                />
-                <Input
-                  aria-label="枚举选项"
-                  className="h-7 w-44 text-xs"
-                  onChange={textHandler(setDraftOptions)}
-                  placeholder="枚举选项，逗号分隔"
-                  value={draftOptions}
-                />
-                <Input
-                  aria-label="帮助文案"
-                  className="h-7 w-44 text-xs"
-                  onChange={textHandler(setDraftHelp)}
-                  placeholder="帮助文案"
-                  value={draftHelp}
-                />
-              </Disclosure>
-              <Button
-                className="h-7 rounded-lg px-3 text-xs"
-                disabled={draftName.trim() === "" || nameConflict}
-                onClick={submitCustom}
-                size="xs"
-                variant="primary-solid"
-              >
-                添加
-              </Button>
-              {nameConflict && (
-                <span
-                  className="text-danger-strong text-2xs"
-                  id="custom-input-name-error"
-                  role="alert"
-                >
-                  名称已存在
-                </span>
-              )}
-              <Button
-                className="text-ink-muted h-7 rounded-lg px-2 text-xs"
-                onClick={() => {
-                  setAdding(false);
-                }}
-                size="xs"
-                variant="ghost"
-              >
-                取消
-              </Button>
-            </div>
+            <CustomInputForm
+              customInputs={customInputs}
+              inputs={inputs}
+              onAddCustom={onAddCustom}
+              /* 取消或添加成功后卸载表单：临时字段与所选类型随之归零，
+                 下次打开从「文本」开始。 */
+              onCancel={() => {
+                setAdding(false);
+              }}
+            />
           ) : (
             <SelectChip
               className="self-start px-2.5 py-1 text-xs"

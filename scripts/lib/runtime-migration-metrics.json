@@ -1,0 +1,39 @@
+{
+  "issue": "7918",
+  "migrated": [
+    "scripts/gates/quality-gate.mjs",
+    "scripts/gates/shell-gate.mjs",
+    "scripts/gates/rust-coverage.mjs",
+    "scripts/gates/check-deps-freshness.mjs",
+    "scripts/gates/check-issue-refs.mjs",
+    "scripts/ci/ci-heavy-gates.mjs",
+    "scripts/ci/ci-affected-tests.mjs",
+    "scripts/affected-tests/full-suite-run.mjs",
+    "scripts/ci/ci-env-probe.mjs",
+    "scripts/devtools/verify-changed.mjs",
+    "scripts/gates/check-oxlint-zero-rules.mjs",
+    "scripts/ship/ship.mjs"
+  ],
+  "before": {
+    "totalLines": 6889,
+    "duplicateHelpers": {
+      "argv": 9,
+      "repoRootLiteral": 5,
+      "mainGuardLiteral": 9,
+      "spawnSync": 3,
+      "runGateStepShellImport": 5,
+      "launcherShellImport": 7
+    }
+  },
+  "after": {
+    "totalLines": 6857,
+    "duplicateHelpers": {
+      "argv": 10,
+      "repoRootLiteral": 0,
+      "mainGuardLiteral": 0,
+      "spawnSync": 1,
+      "runGateStepShellImport": 0,
+      "launcherShellImport": 2
+    }
+  }
+}

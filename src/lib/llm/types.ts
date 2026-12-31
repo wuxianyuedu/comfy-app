@@ -463,26 +463,6 @@ export type LLMTool = {
   type: "function";
 };
 
-/** OpenAI 兼容响应中的 tool_call 条目。 */
-export type LLMToolCall = {
-  function: {
-    arguments: string;
-    name: string;
-  };
-  id: string;
-  type: "function";
-};
-
-/** 工坊阶段的 key —— 供按阶段挑选模型 / 提示各阶段能力 */
-/* SAFETY: 类型断言已复核 */
-export const WORKSHOP_STAGES = [
-  { id: "script", label: "剧本" },
-  { id: "character", label: "角色卡" },
-  { id: "storyboard", label: "分镜" },
-  { id: "prompt", label: "图片提示词" },
-] as const;
-
-export type WorkshopStage = (typeof WORKSHOP_STAGES)[number]["id"];
 export type LLMRequestOptions = {
   baseUrl?: string;
   maxTokens?: number;

@@ -78,6 +78,10 @@ export type DynamicWorkflowFormProps = {
   seedModes?: Record<string, string> | undefined;
   /** IO 编辑预览置 true：隐藏行不过滤、置灰呈现（作者靠 👁 恢复显示）。 */
   showHiddenInMode?: boolean;
+  /** 每个参数行在行右侧常驻显示来源节点名（`entry.nodeTitle`）。缺省 false：
+   *  画布节点 / CreatePanel 等复用同一行组件、但看不到节点名更清爽的场景保持原样。
+   *  工作流库「IO 预览」与「编辑对外参数」的宿主卡片传 true（同名参数要靠它分辨来源）。 */
+  showNodeTitle?: boolean;
   /** 在输入下方渲染「此工作流输出」条。 */
   showOutputs?: boolean;
   /** 当前取值，按 ioKey 索引。 */

@@ -30,7 +30,7 @@
  * 生成物前缀 —— 「退回成旧版」在它们身上是常态（1-1 实测 109 份命中里 23 份是产物）。
  * 留着会把真信号淹掉，所以它是**这一族的共用口径**，只在这里定义一次。
  */
-export const GENERATED_PREFIXES = ["docs/api/", "docs/generated/"];
+export const GENERATED_PREFIXES = ["docs/generated/"];
 
 /** 该路径是不是生成物（退回即常态，不判）。
  *

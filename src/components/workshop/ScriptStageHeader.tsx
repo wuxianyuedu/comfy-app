@@ -11,6 +11,8 @@ export type ScriptStageHeaderProps = {
   onOpenEditor: () => void;
   onScriptRevised: (markdown: string) => void;
   onTabChange: (tab: ScriptStageTab) => void;
+  /** 项目类型：传给评审入口，动画项目按动漫专属量表展示维度名。 */
+  projectType?: string | undefined;
   scenesCount: number;
   scriptChars: number;
   scriptTab: ScriptStageTab;
@@ -20,6 +22,7 @@ export const ScriptStageHeader = ({
   onOpenEditor,
   onScriptRevised,
   onTabChange,
+  projectType,
   scenesCount,
   scriptChars,
   scriptTab,
@@ -72,7 +75,7 @@ export const ScriptStageHeader = ({
           )}
           <div className="ml-auto flex items-center gap-2">
             {/* 剧本评审闭环入口（FR-QA-07 ④）：改写成功把新剧本喂回编辑器。 */}
-            <ScriptReviewButton onScriptRevised={onScriptRevised} />
+            <ScriptReviewButton onScriptRevised={onScriptRevised} projectType={projectType} />
             {/* 品牌渐变每屏只一处：与空态的「新建剧本」处在互斥分支上。 */}
             <Button className="px-4" onClick={onOpenEditor} type="button" variant="primary-solid">
               编辑剧本

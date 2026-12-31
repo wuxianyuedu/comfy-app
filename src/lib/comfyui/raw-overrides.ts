@@ -81,6 +81,41 @@ const CONTROL_AFTER_GENERATE = "control_after_generate";
  *  （与 raw 路径在「没有哨兵槽」时的做法一致），其余模式保持 seed 原值。
  *
  *  图本身不变（不修改入参对象），返回一份深拷贝。 */
+function applyControlAfterGenerate(inputs: JsonRecord, value: unknown): void {
+  Reflect.deleteProperty(inputs, CONTROL_AFTER_GENERATE);
+  if (value !== "randomize") {
+    return;
+  }
+  const seedKey = SEED_INPUT_NAMES.find((name) => name in inputs);
+  if (seedKey !== undefined) {
+    inputs[seedKey] = randomSeed();
+  }
+}
+
+function resolveApiNodeInputs(out: JsonRecord, nodeId: string): JsonRecord | undefined {
+  const nodeRaw = out[nodeId];
+  if (!isPlainRecord(nodeRaw)) {
+    return undefined;
+  }
+  const inputsRaw = nodeRaw["inputs"];
+  return isPlainRecord(inputsRaw) ? inputsRaw : undefined;
+}
+
+function applyApiOverride(out: JsonRecord, ov: RawWorkflowOverride): void {
+  if (!ov.nodeId || ov.value === undefined) {
+    return;
+  }
+  const inputs = resolveApiNodeInputs(out, ov.nodeId);
+  if (!inputs) {
+    return;
+  }
+  if (ov.name === CONTROL_AFTER_GENERATE) {
+    applyControlAfterGenerate(inputs, ov.value);
+    return;
+  }
+  inputs[ov.name] = coerceApiInputValue(inputs[ov.name], ov.value);
+}
+
 export function applyApiOverrides(
   graph: unknown,
   overrides?: Array<RawWorkflowOverride>,
@@ -95,32 +130,7 @@ export function applyApiOverrides(
   }
 
   for (const ov of overrides) {
-    if (!ov.nodeId || ov.value === undefined) {
-      continue;
-    }
-    const nodeRaw = out[ov.nodeId];
-    if (!isPlainRecord(nodeRaw)) {
-      continue;
-    }
-    const inputsRaw = nodeRaw.inputs;
-    if (!isPlainRecord(inputsRaw)) {
-      continue;
-    }
-    const inputs = inputsRaw;
-
-    if (ov.name === CONTROL_AFTER_GENERATE) {
-      Reflect.deleteProperty(inputs, CONTROL_AFTER_GENERATE);
-      if (ov.value !== "randomize") {
-        continue;
-      }
-      const seedKey = SEED_INPUT_NAMES.find((name) => name in inputs);
-      if (seedKey !== undefined) {
-        inputs[seedKey] = randomSeed();
-      }
-      continue;
-    }
-
-    inputs[ov.name] = coerceApiInputValue(inputs[ov.name], ov.value);
+    applyApiOverride(out, ov);
   }
   return out;
 }

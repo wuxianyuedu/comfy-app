@@ -22,7 +22,8 @@ import {
 } from "~/components/studio/logs/TaskLogModalShell";
 import { WorkflowRunRawCliModal } from "~/components/studio/workflow-library/WorkflowRunRawCliModal";
 import { useCancelTask } from "~/components/studio/project-canvas/hooks/use-cancel-task";
-import { taskStatusLabel } from "~/lib/task-state";
+import { useOptionalToast } from "~/components/studio/panels/ToastProvider";
+import { isTerminalTaskStatus, taskStatusLabel } from "~/lib/task-state";
 
 import { useTaskLogStream } from "./hooks/use-task-log-stream";
 
@@ -39,7 +40,10 @@ export type QueueTaskLogTarget = {
 /** 徽标状态：流内终态 > 流内进度帧 > 打开那一刻的行状态（排队中的任务开跑、被取消、
  *  跑完，都在弹窗里直接翻面，不用等列表那边的轮询）。 */
 function resolveStatus(
-  stream: { settled: { message?: string; ok: boolean } | null; started: boolean },
+  stream: {
+    settled: { message?: string | undefined; ok: boolean } | null;
+    started: boolean;
+  },
   fallback: string,
 ): string {
   if (stream.settled !== null) {
@@ -52,7 +56,7 @@ function resolveStatus(
 function deriveLogReadouts(
   stream: {
     logs: ReadonlyArray<unknown>;
-    settled: { message?: string; ok: boolean } | null;
+    settled: { message?: string | undefined; ok: boolean } | null;
     started: boolean;
   },
   task: QueueTaskLogTarget,
@@ -82,6 +86,7 @@ export const QueueTaskLogModal = ({
   onRequestCancel?: (task: QueueTaskLogTarget) => void;
   task: QueueTaskLogTarget | null;
 }) => {
+  const toast = useOptionalToast();
   const stream = useTaskLogStream(task?.id ?? null);
   /* 「查看完整输出」弹窗：comfy-cli 未经截断的完整原文。 */
   const [rawOpen, setRawOpen] = useState(false);
@@ -90,7 +95,9 @@ export const QueueTaskLogModal = ({
   /* 取消复用画布同款 hook（视图零 IO）。 */
   const { cancelling, cancel } = useCancelTask({
     taskId: task?.id ?? null,
-    onFailed: () => undefined,
+    onFailed: () => {
+      toast?.error("取消失败，请稍后重试");
+    },
   });
 
   if (!task) {
@@ -100,12 +107,13 @@ export const QueueTaskLogModal = ({
   const status = resolveStatus(stream, task.status);
   /* 还没落定才谈得上「在跑」：raw-cli 弹窗据此决定要不要保持 1.5s 轮询。 */
   const { bannerMessage, emptyMessage, running } = deriveLogReadouts(stream, task);
+  const canCancel = !isTerminalTaskStatus(status);
 
   return (
     <TaskLogModalShell
       actions={
         <>
-          {!stream.settled && (
+          {canCancel && (
             <Hint label="取消当前查看的任务" wrap>
               <Button
                 className="text-2xs h-auto rounded-md px-2 py-0.5"

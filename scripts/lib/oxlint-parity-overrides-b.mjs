@@ -33,6 +33,12 @@ export const parityOverridesB = [
     rules: { ...parityTsRulesA, ...parityTsRulesB },
   },
   {
+    /* 重复属性判定与测试夹具隔离：原 `check-ts-duplicate-keys.cjs` 默认不扫测试文件
+     * （重复键常是有意夹具）；生产源码由 `no-dupe-keys` 判，测试面保持豁免。 */
+    files: ["**/tests/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
+    rules: { "no-dupe-keys": "off" },
+  },
+  {
     files: ["src/server/api/routers/**/*.ts"],
     excludeFiles: ["src/server/api/routers/**/*.test.ts"],
     rules: {
@@ -99,7 +105,6 @@ export const parityOverridesB = [
   },
   {
     files: [
-      "scripts/gates/check-docs-api.cjs",
       "scripts/gates/check-theme-colors.cjs",
       "scripts/ci/ci-build-readout.mjs",
       "scripts/ci/ci-toolchain-pnpm.mjs",

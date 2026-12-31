@@ -235,12 +235,14 @@ describe("parseExtractedCharacters 解析 LLM 角色卡 JSON", () => {
 
 describe("parseExtractedShots 解析 LLM 分镜 JSON", () => {
   it("非法景别回退 medium,缺 sceneHeading/description 的条目跳过", () => {
-    const text = `[{"sceneHeading":"1-1 场景","shotType":"close","description":"甲抬头","characterNames":["小满"],"dialogue":"V1 台词"},
+    const text = `[{"sceneHeading":"1-1 场景","shotType":"close","screenDirection":"toward-left","axisSide":"right","description":"甲抬头","characterNames":["小满"],"dialogue":"V1 台词"},
       {"name":"小满","appearance":"角色卡混入"},
       {"sceneHeading":"","shotType":"wide","description":""}]`;
     const entries = parseExtractedShots(text);
     expect(entries).toHaveLength(1);
     expect(entries[0]?.shotType).toBe("close");
+    expect(entries[0]?.screenDirection).toBe("toward-left");
+    expect(entries[0]?.axisSide).toBe("right");
     expect(entries[0]?.characterNames).toEqual(["小满"]);
   });
 

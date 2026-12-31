@@ -575,7 +575,7 @@ describe("listProjectsWithServer 的事件短 TTL 合并（ISSUE #4678）", () =
 describe("deleteProjectEverywhere（索引里没有那一行也删得掉）", () => {
   it("只存在于服务端的行：删服务端那一份（这正是 #1522 缺的那个口子）", async () => {
     projectDeleteMutate.mockResolvedValue({ ok: true });
-    deleteProjectEverywhere("proj_orphan", "未命名");
+    void deleteProjectEverywhere("proj_orphan", "未命名");
     await settled();
     expect(projectDeleteMutate).toHaveBeenCalledWith({
       projectId: "proj_orphan",
@@ -585,7 +585,7 @@ describe("deleteProjectEverywhere（索引里没有那一行也删得掉）", ()
   it("索引里有这行时走既有出口：本地清掉 + 服务端也删", async () => {
     seed([{ id: "proj_has", name: "有的", updatedAt: 1, nodes: [], edges: [] }]);
     projectDeleteMutate.mockResolvedValue({ ok: true });
-    deleteProjectEverywhere("proj_has", "有的");
+    void deleteProjectEverywhere("proj_has", "有的");
     await settled();
     expect(listProjects()).toHaveLength(0);
     expect(projectDeleteMutate).toHaveBeenCalledWith({ projectId: "proj_has" });
@@ -594,7 +594,7 @@ describe("deleteProjectEverywhere（索引里没有那一行也删得掉）", ()
   it("删服务端独有行时，悬空的 active-id 一并清掉", () => {
     setActive("proj_orphan");
     projectDeleteMutate.mockResolvedValue({ ok: true });
-    deleteProjectEverywhere("proj_orphan", "未命名");
+    void deleteProjectEverywhere("proj_orphan", "未命名");
     expect(getActiveId()).toBeNull();
   });
 
@@ -602,7 +602,7 @@ describe("deleteProjectEverywhere（索引里没有那一行也删得掉）", ()
     projectDeleteMutate.mockImplementationOnce(() => {
       throw trpcError("FORBIDDEN", "不属于当前用户");
     });
-    deleteProjectEverywhere("proj_orphan", "未命名");
+    void deleteProjectEverywhere("proj_orphan", "未命名");
     await settled();
     expect(noticesFor("proj_orphan")[0]).toContain("没能从服务端删掉");
   });

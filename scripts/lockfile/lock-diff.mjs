@@ -124,7 +124,7 @@ export function splitTopSections(text) {
   for (const line of stripBundledSection(text).split(/\r?\n/)) {
     const m = SECTION_RE.exec(line);
     if (m) {
-      const name = m.groups?.section ?? "";
+      const name = m.groups?.["section"] ?? "";
       if (sections.has(name)) {
         if (!duplicates.includes(name)) {
           duplicates.push(name);
@@ -246,7 +246,7 @@ export function splitTopKeys(lines) {
     const ind = indentOf(line);
     if (ind === minIndent) {
       const m = KEY_RE.exec(line.trim());
-      const name = unquote(m ? (m.groups?.key ?? "") : line.trim());
+      const name = unquote(m ? (m.groups?.["key"] ?? "") : line.trim());
       if (!entries.has(name)) {
         entries.set(name, []);
       }
@@ -277,8 +277,8 @@ export function flatEntries(lines) {
     if (!m) {
       continue;
     }
-    const rawKey = m.groups?.key ?? "";
-    const rawVal = m.groups?.value ?? "";
+    const rawKey = m.groups?.["key"] ?? "";
+    const rawVal = m.groups?.["value"] ?? "";
     const key = unquote(rawKey.trim());
     if (!rawVal) {
       continue;
@@ -309,7 +309,7 @@ export function parseDependencyTable(lines) {
   let nameIndent = Infinity;
   for (const line of lines) {
     const body = line.trim();
-    if (!body || !body.endsWith(":")) {
+    if (!body.endsWith(":")) {
       continue;
     }
     nameIndent = Math.min(nameIndent, indentOf(line));
@@ -345,8 +345,8 @@ export function parseDependencyTable(lines) {
     if (!m || !entry) {
       continue;
     }
-    const field = m.groups?.field ?? "";
-    const value = m.groups?.value ?? "";
+    const field = m.groups?.["field"] ?? "";
+    const value = m.groups?.["value"] ?? "";
     /* 正则那两个分支就是键名的全部取值，这里显式收窄 —— 原来那句
      * `out.get(name)[m[1]] = …` 是拿一个 `string` 去索引 `{specifier, version}`，
      * 类型面收进来之后它报的正是「这一格本来就是错的」那一类（行为逐字不变）。 */

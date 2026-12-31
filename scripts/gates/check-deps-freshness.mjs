@@ -85,12 +85,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 
-import { runGateStep } from "../launcher-core/shell.mjs";
-
 import { diffLockfiles, isEmptyDiff } from "../lockfile/lock-diff.mjs";
 import { renderLockDiff } from "../lockfile/render-lock-diff.mjs";
 import { lockfileDrift, unresolvableDeclaredDeps } from "../launcher-core/worktree.mjs";
+import { getArgValue, hasFlag, isMainModule } from "../lib/cli.mjs";
 import { DEPENDENCY_FILES } from "../lib/dependency-face.mjs";
+import { gitText } from "../lib/git.mjs";
 import { resolveGitDir, hasInProgressMerge } from "../lib/git-dir.mjs";
 
 /**
@@ -139,10 +139,9 @@ export const REMOTE_REF_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * 暂存改动是否命中依赖面（`--staged` 的触发面）。
  *
- * 与 `check-docs-api.cjs --staged` 的 `INPUT_RES` **刻意不共用**：那份问的是
- * 「typedoc 产物的输入面变没变」（含 `src/lib|server|trpc/**`），本函数问的是
- * 「依赖声明变没变」——两者恰好都含 `package.json`，但集合与语义都不同，合并会
- * 让任意一侧的收窄静默改变另一侧的行为（§12.12 的反面：不是字面相同就该合并）。
+ * 与其它 `--staged` 判据的输入面（如 `check-format.cjs` 的改动面）**刻意不共用**：
+ * 本函数问的是「依赖声明与安装规则变没变」，与「源码改动面」集合与语义都不同，
+ * 合并会让任一侧的收窄静默改变另一侧的行为（§12.12 的反面：不是字面相同就该合并）。
  * @param {string[]} files 相对仓库根、正斜杠
  * @returns {string[]} 命中的文件（空数组 = 不触发）
  */
@@ -166,7 +165,7 @@ function stagedFiles(root) {
 export const DEFAULT_REMOTE_REV = "origin/master";
 
 /**
- * 要比对的那条远端引用 —— **不假定远端叫 `origin`**（审查台账 R12-01）。
+ * 要比对的那条远端引用 —— **不假定远端叫 `origin`**（远端名是每台克隆机自己的事实）。
  *
  * 本仓的远端实测叫 `cnb`，而此前这一格写死 `origin/master`：在本检出上恒「没有可用的远端
  * 引用」⇒ AGENTS 硬规则 25 的执行者在这份检出里**恒不判**（它降级得很诚实，报 `[未校验]`
@@ -186,7 +185,9 @@ export const DEFAULT_REMOTE_REV = "origin/master";
  * @returns {string | null} 形如 `cnb/master`；`null` = 没有任何可用的远端跟踪引用
  */
 export function resolveRemoteMasterRev(root, branch = "master") {
-  const res = git(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes/"], root);
+  const res = gitText(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes/"], {
+    cwd: root,
+  });
   if (!res.ok) {
     return null;
   }
@@ -203,35 +204,6 @@ export function resolveRemoteMasterRev(root, branch = "master") {
    * 与本文件「取不到就是取不到」那条口径同一形（这里不可能取不到，那一支走不到）。 */
   const [fallback = null] = [...names].sort();
   return preferred ?? fallback;
-}
-
-/**
- * 跑一次 git，返回 `{ ok, out }`（`ok=false` = 命令不可用或非零退出）。
- *
- * ⚠️ **不传 `cwd` 时不许退回本模块所在的检出**：那是「判据查哪个检出」的一处
- * 静默替换 —— 拿一个空目录来问「我的依赖装对了吗」，答案变成了「仓库根那份」，
- * 于是 `/tmp/xyz` 上的读数与 `/workspace` 上的读数长得一模一样，
- * 而"没跑起来"这件事一个字都不出现。**取不到 cwd 就是取不到**：
- * 回 `ok=false`，调用方据此把这一层判成「没跑起来」。
- * @param {string[]} args
- * @param {string} cwd
- * @returns {{ ok: boolean, out: string }}
- */
-function git(args, cwd) {
-  if (typeof cwd !== "string" || cwd === "") {
-    return { ok: false, out: "" };
-  }
-  const res = runGateStep("git", args, {
-    cwd,
-    timeoutMs: 30_000,
-    stdio: ["ignore", "pipe", "ignore"],
-    echo: false, // 新鲜度读数会被逐行解析，回显不得混进 stdout
-  });
-  if (res.error || res.status !== 0) {
-    return { ok: false, out: "" };
-  }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return { ok: true, out: res.stdout ?? "" };
 }
 
 /**
@@ -262,7 +234,7 @@ export function remoteRefTimestamp(root, rev = DEFAULT_REMOTE_REV) {
    * branch=`master`；`origin/release/1.2` → remote=`origin`、branch=`release/1.2`
    * （reflog 的落点就是 `logs/refs/remotes/<remote>/<branch>`，分支名带斜杠时是目录嵌套）。
    * 旧实现按「去掉 `origin/` 前缀」算 branch，于是 `cnb/master` 会被拼成
-   * `logs/refs/remotes/origin/cnb/master` —— 永远取不到，正是 R12-01 那一格。 */
+   * `logs/refs/remotes/origin/cnb/master` —— 永远取不到。 */
   const at = rev.lastIndexOf("/");
   const remote = at > 0 ? rev.slice(0, at) : "origin";
   const branch = at > 0 ? rev.slice(at + 1) : rev;
@@ -290,7 +262,7 @@ export function remoteRefTimestamp(root, rev = DEFAULT_REMOTE_REV) {
  * @returns {string | null}
  */
 export function readAtRev(rev, rel, cwd) {
-  const r = git(["show", `${rev}:${rel}`], cwd);
+  const r = gitText(["show", `${rev}:${rel}`], { cwd });
   return r.ok ? r.out : null;
 }
 
@@ -299,7 +271,7 @@ export function readAtRev(rev, rel, cwd) {
  *
  * 一个结论只写一份（硬规则 24）：`forkPoint()` 用它决定「② 没有可比的对象」，
  * `runFreshnessCheck()` 用同一句决定「这是**判过了、没有待同步对象**，不是没看」。
- * 台账 R12-01 的验收点名的正是后一种形态 —— 此前 `forkPoint()` 里已经有这条判断，
+ * 这里要的正是后一种形态 —— 此前 `forkPoint()` 里已经有这条判断，
  * 只是它把结论压进了 `null`，调用方分不出来，于是第二次写同一条 git 命令。
  *
  * @param {string} root
@@ -307,7 +279,7 @@ export function readAtRev(rev, rel, cwd) {
  * @returns {boolean} `true` = rev 是 HEAD 的祖先（或与 HEAD 同一个提交）
  */
 export function isRemoteAncestorOfHead(root, rev) {
-  return git(["merge-base", "--is-ancestor", rev, "HEAD"], root).ok;
+  return gitText(["merge-base", "--is-ancestor", rev, "HEAD"], { cwd: root }).ok;
 }
 
 /**
@@ -358,7 +330,7 @@ export function forkPoint(root, remoteRev = DEFAULT_REMOTE_REV) {
   if (hasInProgressMerge(root)) {
     return null;
   }
-  const r = git(["merge-base", "HEAD", remoteRev], root);
+  const r = gitText(["merge-base", "HEAD", remoteRev], { cwd: root });
   return r.ok && r.out.trim() ? r.out.trim() : null;
 }
 
@@ -536,7 +508,7 @@ function renderInstallDrift(drift) {
  * @returns {{ code: number, remoteChecked: boolean, remoteAgeMs: number | null, remoteDrifts: Drift[], installDrift: InstallDrift | null, lines: string[], remoteRev?: string, remoteAlreadyContained?: boolean, envBroken?: boolean }}
  */
 export function runFreshnessCheck(root, opts = {}) {
-  /* 不写死 `origin/master`（R12-01）：远端名是每台克隆机的属性，按引用现算。
+  /* 不写死 `origin/master`：远端名是每台克隆机的属性，按引用现算。
    * 显式传 `rev` 的调用方（钩子 / 用例）优先。 */
   const resolvedRev = resolveRemoteMasterRev(root);
   const rev = opts.rev ?? resolvedRev ?? DEFAULT_REMOTE_REV;
@@ -546,7 +518,8 @@ export function runFreshnessCheck(root, opts = {}) {
   /* 不是 git 仓库 / git 不可用：**环境故障，不是业务结论**，这一趟判 2。
    * 但它**不许**把 ③ 一起吞掉 —— 判据没跑起来，与「本地那一层是对的」是两件事，
    * 混成一句话的读数是「这里查不了」，而读者问的是「我的依赖装对了吗」。 */
-  const envBroken = !opts.offline && !git(["rev-parse", "--verify", "--quiet", "HEAD"], root).ok;
+  const envBroken =
+    !opts.offline && !gitText(["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root }).ok;
 
   let remoteChecked = false;
   let remoteAgeMs = null;
@@ -562,14 +535,14 @@ export function runFreshnessCheck(root, opts = {}) {
     !envBroken &&
     !opts.offline &&
     !merging &&
-    git(["rev-parse", "--verify", "--quiet", rev], root).ok
+    gitText(["rev-parse", "--verify", "--quiet", rev], { cwd: root }).ok
   ) {
     const stamp = remoteRefTimestamp(root, rev);
     remoteAgeMs = stamp === null ? null : Math.max(0, now - stamp);
     remoteChecked = remoteAgeMs !== null;
     const base = forkPoint(root, rev);
     /* `forkPoint()` 回 `null` 混着两种状态：真的算不出分叉点，与「这条远端引用已经在
-     * 本地历史里」。后者是**判过了、没有待同步对象**，不是没看 —— 台账 R12-01 的验收
+     * 本地历史里」。后者是**判过了、没有待同步对象**，不是没看 ——
      * 点名的就是这个形态（远端不领先时不许回落成「未校验」，否则「没看」与「看了且没有」
      * 在输出上同形，而那正是本判据存在的理由）。 */
     /* 到这里 `merging` 恒假（外层 if 的第三个条件已把它挡掉）—— 写 `!merging &&` 纯属
@@ -688,9 +661,10 @@ export function runFreshnessCheck(root, opts = {}) {
 /* ── CLI ─────────────────────────────────────────────────────── */
 
 function main() {
+  const argv = process.argv.slice(2);
   // `--root <path>`：给排障 / 契约自测用（默认就是本脚本所在的检出）。
   // 收在这里而不是让调用方 `cd`，因为「判据扫的是哪个检出」必须显式可见。
-  const rootArg = process.argv.indexOf("--root");
+  const rootArg = argv.indexOf("--root");
   /* 判的是**当前工作目录那个检出**，不是本脚本所在的检出。
    * 此前这里退回 `ROOT`（= 脚本所在仓库根）⇒ 在任何别的目录里跑，读数与仓库根
    * 一模一样、且**一个字都不说**：拿一个空目录问「我的依赖装对了吗」，答案变成了
@@ -699,12 +673,12 @@ function main() {
   /* 取到局部变量再判：`process.argv[i+1]` 在 noUncheckedIndexedAccess 下是
    * `string | undefined`，而真值判据已经把它收进「非空串」那一支 —— 让检查器也看见
    * 这一次（与 `tw4-canonical-report.mjs` 那批同一形，不写 cast、不抬严格度）。 */
-  const rootValue = rootArg === -1 ? undefined : process.argv[rootArg + 1];
+  const rootValue = rootArg === -1 ? undefined : getArgValue(argv, "--root");
   const root = rootValue ? path.resolve(rootValue) : process.cwd();
 
   // `--staged`：钩子那一档。未命中依赖面就**立刻退 0、零输出** —— 不给
   // 「只是改了别的文件」的提交加任何时间，也不增加一行噪声。
-  if (process.argv.includes("--staged")) {
+  if (hasFlag(argv, "--staged")) {
     const files = stagedFiles(root);
     const hit = files === null ? [] : matchedDependencyFiles(files);
     if (hit.length === 0) {
@@ -714,9 +688,9 @@ function main() {
   }
 
   const result = runFreshnessCheck(root, {
-    offline: process.argv.includes("--offline"),
+    offline: hasFlag(argv, "--offline"),
   });
-  if (process.argv.includes("--json")) {
+  if (hasFlag(argv, "--json")) {
     process.stdout.write(
       `${JSON.stringify(
         {
@@ -764,6 +738,6 @@ function main() {
 }
 
 // 只在被直接运行时执行 CLI（被 import 时不跑）。
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

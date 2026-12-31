@@ -22,7 +22,7 @@ export function extractMissingModule(outputLines: Array<string>): string | null 
       continue;
     }
     const m = /No module named '(?<module>[^']+)'/.exec(line);
-    const moduleName = m?.groups?.module;
+    const moduleName = m?.groups?.["module"];
     if (moduleName !== undefined && moduleName !== "") {
       return moduleName;
     }

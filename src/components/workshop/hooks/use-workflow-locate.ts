@@ -14,9 +14,13 @@ import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import { candidateValue, type TestCandidate } from "../model-test-config";
 import { modelTestModeForWorkflow } from "../model-test-open-target";
 
-/** 落位判据需要的目标工作流声明（模式缺失时给空数组，判据仍按 id / 标签 / 封装位定性）。 */
-export type WorkflowLocateDecl = Pick<WorkshopWorkflowOption, "id" | "modes" | "taskType"> & {
+/** 落位判据需要的目标工作流声明（模式缺失时给空数组；找不到时 found:false）。 */
+export type WorkflowLocateDecl = Pick<
+  WorkshopWorkflowOption,
+  "encapsulationReady" | "id" | "modelTags" | "modes" | "taskType"
+> & {
   defaultMode?: string;
+  found?: boolean;
 };
 
 /** 控制器上「工作流库「测试」直送」那一支的读数（#6358）：全部候选 + 就绪位
@@ -47,9 +51,19 @@ export function useWorkflowLocate(
         (candidate) => candidate.workflow?.id === workflowId,
       )?.workflow;
       if (workflow === undefined) {
-        return { id: workflowId, modes: [] };
+        return {
+          encapsulationReady: false,
+          id: workflowId,
+          modelTags: [],
+          modes: [],
+          found: false,
+        };
       }
-      return { ...workflow, defaultMode: workflow.taskType ?? workflow.modes[0] ?? "" };
+      return {
+        ...workflow,
+        defaultMode: workflow.taskType ?? workflow.modes[0] ?? "",
+        found: true,
+      };
     },
     [allCandidates],
   );
@@ -80,5 +94,9 @@ export function useWorkflowLocate(
 /** 工作流代表的用途（由它的默认模式码推出；推不出按 image — 与
  *  `applyReprintPrefill` 的 sceneFromMode 兜底同一口径）。 */
 function scenarioFromModeCode(workflow: WorkshopWorkflowOption): "image" | "video" | "chat" {
-  return workflow.category === "video" ? "video" : "image";
+  const category: string = workflow.category;
+  if (category === "video" || category === "chat") {
+    return category;
+  }
+  return "image";
 }

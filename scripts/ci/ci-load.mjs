@@ -197,6 +197,17 @@ export function platformCpusPerWorker(env = process.env) {
 }
 
 /**
+ * 本地「受影响用例」启动器的默认并发上限。
+ *
+ * 失效形态不是用例红，是 vitest 池起不来 worker：共享机 / Windows 上多 worker 时
+ * `Failed to start forks worker` / `Timeout waiting for worker to respond` 会把整批
+ * 读成「未校验」。本地把默认并发收敛到 1（受控、可重复），要更快给人留了显式出口
+ * `COMFY_CI_MAX_WORKERS=<n>`（同一枚旋钮，只调并发、不动任何判据）—— 显式给值就
+ * 不再被本档压回去（那是人的决定，不是默认档）。
+ */
+export const LOCAL_AFFECTED_WORKERS = 1;
+
+/**
  * 本档要用的 `--maxWorkers`，连「为什么是这个数」一起给出来。
  *
  * `override` 是给**人**的出口（`COMFY_CI_MAX_WORKERS`）：机器被别的东西占着时把并发
@@ -229,5 +240,29 @@ export function resolveCiWorkers({ env = process.env } = {}) {
     note:
       `COMFY_CI_MAX_WORKERS 覆盖：--maxWorkers=${override}` +
       `（按核数应是 ${derived}；这只调并发，不动任何判据）`,
+  };
+}
+
+/**
+ * 「受影响用例」启动器要用的并发：本地默认收敛到 `LOCAL_AFFECTED_WORKERS`，其余照
+ * `resolveCiWorkers()`（唯一出处）。显式给 `COMFY_CI_MAX_WORKERS` / `COMFY_PRECOMMIT_MAX_WORKERS`
+ * 的人不被压回去 —— 默认档收紧 ≠ 拿走人的出口。
+ *
+ * @param {{env?: Record<string, string | undefined>}} [options]
+ * @returns {{workers: number, cores: number, source: string, note: string | null}}
+ */
+export function resolveAffectedWorkers({ env = process.env } = {}) {
+  const base = resolveCiWorkers({ env });
+  const explicit = String(env["COMFY_CI_MAX_WORKERS"] ?? "").trim() !== "";
+  if (isCiEnvironment(env) || explicit || base.workers <= LOCAL_AFFECTED_WORKERS) {
+    return base;
+  }
+  return {
+    ...base,
+    workers: LOCAL_AFFECTED_WORKERS,
+    note:
+      `本地默认并发收敛到 ${LOCAL_AFFECTED_WORKERS}（原按核数应是 ${base.workers}）` +
+      "：共享机 / Windows 上多 worker 的失效形态是 forks worker 起不来，整批读成「未校验」；" +
+      "要更快：`COMFY_CI_MAX_WORKERS=<n>`（只调并发，不动任何判据）",
   };
 }

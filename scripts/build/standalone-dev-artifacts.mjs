@@ -23,7 +23,6 @@ export const DEV_ARTIFACTS = [
   "pnpm-workspace.yaml",
   "prettier.config.js",
   "tsconfig.json",
-  "typedoc.json",
   "vitest.config.ts",
   // TypeScript 增量编译缓存：构建期产物，不是运行时依赖
   "tsconfig.tsbuildinfo",

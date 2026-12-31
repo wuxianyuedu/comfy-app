@@ -25,16 +25,17 @@ import path from "node:path";
 
 import awesomeness from "oxlint-config-awesomeness";
 
+import { hasFlag, isMainModule } from "../lib/cli.mjs";
 import { fullRulesetScopeOverrides } from "../lib/oxlint-full-ruleset-stock.mjs";
 import { canonicalRule, exemptionReport, stepErrorOf } from "./lint-exemptions.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
-import { runGateStep } from "../launcher-core/shell.mjs";
-
+import { repoRoot } from "../lib/git.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { chunkPaths, filterStagedSourcePaths } from "./oxlint-zero-rules-inputs.mjs";
 
 export { chunkPaths, filterStagedSourcePaths };
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = repoRoot(import.meta.dirname);
 
 /**
  * 已清零 oxlint 规则清单（本闸唯一登记面；新增 = 清零一条就往这里加一行）。
@@ -498,7 +499,7 @@ export function needsTypeAware(staged, paths) {
 
 function main() {
   const argv = process.argv.slice(2);
-  const staged = argv.includes("--staged");
+  const staged = hasFlag(argv, "--staged");
   const paths = argv.filter((arg) => arg !== "--staged");
   if (staged && paths.length > 0) {
     console.error("[没跑起来] --staged 与显式路径参数互斥；快检的输入面只能是本次暂存区。");
@@ -627,7 +628,6 @@ function main() {
 }
 
 /* 被测试 import 时只取纯函数，不能在这里把整条探针跑起来（同 ci-heavy-gates.mjs 的口径）。 */
-const entryArg = process.argv.at(1);
-if (entryArg !== undefined && path.resolve(entryArg) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   main();
 }

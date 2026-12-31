@@ -1,30 +1,18 @@
-# CNB 云原生构建流水线 —— 现役形态：**11 条跑在平台池（Linux）+ 4 条（质量门禁、两条镜像出口、GA 判决回调）临时跑在自托管 win 节点**
+# CNB 云原生构建流水线 —— 现役形态：**11 条跑在平台池（Linux）+ 2 条（质量门禁、GitHub master 镜像）临时跑在自托管 win 节点**
 #
-# ⚠️ **质量门禁、两条镜像出口与 GA 判决回调是临时档**：只为省下 2026-12 剩余的核时免费额度，
-#   2027-01 初即按各流水线头上的「回退留档」段恢复平台池原形态（恢复动作已立案，标题
-#   「恢复质量门禁到平台池（撤销临时 win 档）」可搜）。2026-12-27 起镜像同步 ×2 与 GA 判决回调
-#   也因核时配额耗尽（平台池 Prepare 预冻结 600 核秒而余额只剩 588 核秒 → GA 派不出去 /
-#   回调 build 起不来）按同一条临时档一并迁到自托管 win。别把这几条读成对平台池形态的
-#   永久决定 —— 长期形态以 §13.5.36 为准。
+# PR 判决链已收敛：pull_request 只保留唯一一条 `质量门禁` 流水线，两格有序阶段
+# （`GitHub 镜像同步` → `GA 判决回读`）与一个「红也要跑」的失败立案 endStage；
+# 不再有独立镜像流水线，也不再经第三条 `api_trigger_ga_verdict` 回调流水线。
+# push 档只保留 `GitHub master 镜像（自托管临时）` 把 master 推到镜像仓。
 #
-# ✅ 现状（逐条判据可读，见 `tests/ci-container-plan.test.ts` 的「现役配置」那一档）：
-#   15 条流水线里 11 条 `runner.tags: [cnb:arch:amd64]`；4 条自身声明（质量门禁、两条镜像出口、
-#   GA 判决回调），11 条走 `.ga-dispatch: &ga_dispatch` 锚点展开。质量门禁于 2026-12-22 按业主
-#   指令**临时**迁回自托管 win 节点（`namespace: group` + `tags: [win]`）：核时配额（免费
-#   160 核时/月）的大头是回读格按 GA 时长占的 1 核，把它挪到不参与核时计费的自托管节点上。
-#   2026-12-27 两条镜像出口（`GitHub 镜像同步（自托管临时）` / `GitHub master 镜像（自托管临时）`）
-#   与 GA 判决回调也因平台池核时耗尽一并临时迁到自托管 win（后者用 Git Bash 跑原内联 sh）。
-#   其余 11 条
-#   **刻意**留在平台池：GA 派发触发口要出网 github.com（自托管出网间歇不通，
-#   实测读数记在规范 §13.5.33.2），逐笔理由与边界见规范 §13.5.40。
+# 临时档说明：自托管 win 节点不参与平台池核时计费；平台池核时恢复后按各流水线
+# 的「回退留档」段恢复平台池原形态。其余 11 条留在平台池，因为 GA 派发触发口要直连
+# github.com / GitHub API（自托管出网间歇不通，读数记在规范 §13.5.40）。
 #
-# ⚠️ 下面这一段（以及本文件里所有「自托管 Windows / PowerShell / cp936」的叙述）在
-#   2026-12-22 之前是**历史形态读法**：主列先迁平台池、触发口整批迁、判决回调最后迁
-#   （三次迁移的编号与理由记在规范里）—— 这是对该仓旧决定「门禁主列永远自托管」的
-#   **显式推翻**（理由与逐次迁移见规范 §13.5.33 那一族；`.cnb.yml` 里质量门禁那段的
-#   注释也写着这句）。质量门禁那一格的形态叙述随 §13.5.40 的迁回**重新现役**；其余
-#   叙述照旧是历史读法。留着它们的价值不变：那批形态差异是当年实测换来的，真回到
-#   自托管时不必再踩一遍 —— 而质量门禁正是第一条真的回来的。
+# 自托管 Windows 形态：stage shell 为 PowerShell，每格以 `$enc=` 钉 UTF-8 读码并包
+# `ci-cp936-exit.mjs` 按 CP936 写回；不写 `docker:` / `cpus:`，`cnb` CLI 由宿主机预装。
+#
+# 逐条配置判据见 `tests/no-platform-ci-config.test.ts` 与 `tests/ci-container-plan.test.ts`。
 #
 # 历史背景：这份配置曾跑在自托管 Runner 上 —— 它走宿主机、不参与核时计费，与计费相关的
 # 平台池约束对那条路径不成立。官方文档
@@ -168,10 +156,10 @@
   env:
     # PR 档**现役** stage 的有序清单（顺序 = 配置里的执行顺序）。
     COMFYAPP_CI_GATES: >-
-      GA 回调结论回读, 格式化提交分离, 零消费导出, schema⇄迁移等价
+      GitHub 镜像同步, GA 判决回读, 格式化提交分离, 零消费导出, schema⇄迁移等价
     # 临时停用：登记在这里而不是删掉 —— 删了就没人回来捞那一格。
     COMFYAPP_CI_DISABLED_GATES: >-
-      单元测试, ESLint 零警告, 新鲜度账, GitHub 镜像同步, GitHub 判决回读, 日志分块 1/3,
+      单元测试, ESLint 零警告, 新鲜度账, GitHub 判决回读, 日志分块 1/3,
       日志分块 2/3, 日志分块 3/3, GitHub 判决判定
     # 探测入口的路径。留在这里的理由与上面三张同类：它是**判据从文本读**的登记项
     # （`tests/no-platform-ci-config.test.ts` 取出这个值，再核它指向的文件真的在盘上 ——
@@ -214,10 +202,8 @@
 #     `GLOBS` 含 mjs/cjs、改动面不过 `IGNORE_GLOBS`）。它整格在 GA 上跑，没有
 #     `ifModify`（每次 PR 都判），收窄面由判据自己算 ——
 #     原先那两份表达（手写 glob ⇄ GLOBS）的对账随之取消，不再是配置面的风险。
-#   · 判据脚本**自己的触发面** —— `API 文档生成与自检` 已从 push 撤到每日档，
-#     它在那一档**不带 `ifModify`**（每跑必判）；`docsApiTriggerGlobs()`
-#     仍是触发面的唯一派生处（从 typedoc 的解析根派生），供判据自己的 `--staged` 档与
-#     元测试使用，不手抄第二份。
+#   · 判据脚本**自己的触发面** —— TypeDoc / `docs/api` 那一格已整体退役（脚本、配置与
+#     每日档步骤均已删除），配置面不再为它留触发面登记。
 #
 # ⚠️ **「哪几条被收窄了」只有一处出处**：`scripts/ci/ci-incremental-gates.mjs` 的
 # `INCREMENTAL_GATES`（每条都写着它守的是哪份脚本、为什么这条收窄安全）。
@@ -552,7 +538,7 @@
   #
   # egress 间歇断流不再致命：三跳 git 调用各自带超时并对 egress 类失败带退避重试
   # （脚本探活与内容推送共用 `PUSH_RETRY_BUDGET_MS 240s`、两跳各至多 10 次 /
-  # LFS `LFS_PUSH_RETRY_BUDGET_MS 60s`、至多 5 次），真实抖动下重试几次即通
+  # LFS `LFS_PUSH_RETRY_BUDGET_MS 300s`、至多 5 次），真实抖动下重试几次即通
   # （实测一次 8.5s 派发成功、重试 1 次）；只有**持续**不通 /
   # 令牌被拒才真正退非零。
   #
@@ -570,12 +556,12 @@
   #   # （HOSTED_AWAIT_BUDGET_MS 300s）到点没见才走下面的正常推送（兜底语义不变）。
   #   script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs --await-hosted
   #   # 三跳 git 调用各自带超时：内容推送与回读共用一份 240s 墙钟预算（不再探活，
-  #   # 预算从推送第一刀起算；至多 10 次、退避 5s→50s）、LFS 整档 60s（至多 5 次）——
+  #   # 预算从推送第一刀起算；至多 10 次、退避 5s→50s）、LFS 整档 300s（至多 5 次，首刀超时后仍可重试一次）——
   #   # 同一份阶梯、两档窗口，常量与理由在 `scripts/ci/ci-mirror-retry-policy.mjs` 与
   #   # `ci-mirror-wire-budget.mjs`。没有限时就得吃 git 自己那个 21s 的 connect 超时，
   #   # 而那一形过去只被念成「令牌活不活」。
   #   # 15m 是外框（外框从 10m 抬）：最坏账 300s（等托管机）+ 240s（推送）+ 60s（回读）
-  #   # + 60s（LFS）≈ 660s —— 抬的是外框，判据与预算一个字没动。
+  #   # + 300s（LFS 预算）= 900s，贴满外框；该档已无活调用点，重启前须重算。
   #   timeout: 15m
   #
   # ── 环境前提（**必须排在 `GitHub 判决回读` 之前**）──
@@ -878,112 +864,25 @@
   # script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-verdict-decide.mjs .comfy-ci/tmp/github-verdict-logs/decision.json
   # timeout: 2m
   #
-  # ── GA 回调结论回读：**承重**（§13.5.33）───────────────────
+  # ── 质量门禁两格有序阶段：镜像同步 → GA 判决回读（承重，§13.5.33）─────────────
   #
-  # 只认 `cnb/api_trigger_ga_verdict/*` 这条 context 的终态：GA `pr-gate.yml` 的收尾 job
-  # （`if: always()`）用 `CNB_TRIGGER_TOKEN` 把 conclusion 送回，平台写进本 PR 预合并 sha
-  # 的 commit-statuses。本格读 `GET /{repo}/-/pulls/{n}/commit-statuses`（api.cnb.cool，站内，
-  # 与镜像格 `get-pull` 回读同族、同一枚平台注入 `CNB_TOKEN`），**自托管机一台都不碰
-  # github.com**。三态 fail-closed：绿 0 / 红 1 / 没终态或超时 2；2 与 1 一样折成本 build
-  # 的退码 ⇒ 保护分支与 `ship` 仍认这条 `pull_request` build（§13.6 承重不换锚）。占位腿因此
-  # 不需要：主列这条 build 自己活到出结论，超时即红，单写者无竞态。
+  # stage 1 `GitHub 镜像同步`：推送 LFS 对象与 refs 到镜像仓，并派发 repository_dispatch
+  # 起 GA `pr-gate.yml`；15m 外框。推不出去 / 派发被拒 ⇒ 这一格红，后格不跑（整条拦合）。
   #
-  # ✅ **PR 节点读权已坐实**（真实 PR build 实测）：这一格
-  # 在真实 PR build 上 `success`，站内读到的正是 GA 回调写进 commit-statuses 的
-  # 结论 —— 端点、平台注入 `CNB_TOKEN`、聚合全链路端到端成立。首跑
-  # 红在 `GitHub 镜像同步` 的 15m 外框超时（egress 抖动，
-  # 与本格无关），后面几格整片 skipped，不是这一格的读数。若将来报「令牌缺席 /
-  # 平台没回」⇒ 直接在构建日志看这一行；快速回退按上面停用段的恢复动作，出站
-  # 轮询链完整保留在盘上。
-  # GA 侧判红的全量日志仍可 `pnpm ship --gh-logs <run-id|pr号>` 按需取（不走 PR 档）。
-  # 本格判红时日志里也直接给那条 `pnpm ship --gh-logs pr:<号>`（§13.5.33.7）：
-  # 回读格只有结论、没有失败 job 正文，看日志的人/AI 不用跳去翻 PR 评论才知道去哪取。
+  # stage 2 `GA 判决回读`：`ci-github-verdict-read.mjs` 直接轮询 GitHub Actions runs API，
+  # 按 display_title 里的本跑 sha 认领 run，用 conclusion 折三态：success / neutral /
+  # skipped ⇒ 0，failure / timed_out / cancelled 等 ⇒ 1，没认领到 / 未完成 / 权限或出网
+  # 前提不成立 ⇒ 2（fail-closed 拦合）；预算 70m，外框 75m。需要 `actions: read`
+  # 的 `GITHUB_MIRROR_TOKEN`（从密钥仓库 imports）。
   #
-  # **开跑前取证（ISSUE #5807）**：本格等的是「GA 那边的判据跑完、把结论送回来」，
-  # 而 GA 那一跑是镜像格推过去并派发的 —— 推送失败时它根本不存在，回调也永远不会来。
-  # 所以轮询之前先读一次**本 PR 自己的构建历史**（`ci-ga-verdict-evidence.mjs`）：
-  # 那条平台池流水线的镜像格若念得出失败形状 ⇒ 一秒不轮询、exit 2 并把上游原因念出来。
-  # 为什么不是 `.comfy-ci/mirror-dispatch.json`（ISSUE #3148 那套）：镜像格自 #3418 起
-  # 在**另一条流水线**上，工作区不共用，那个文件在本格这里永远不存在。
-  # 读数取不到（列表没答 / 那一跑还没起来 / 正文读不到）⇒ 什么都不改，照旧按预算等。
+  # 不再经 `api_trigger_ga_verdict` 回调与 commit-statuses：GA 侧 `pr-failure-comment`
+  # 只负责把失败 / 全量日志 relay 成 CNB 评论与附件，不再回送 verdict。
   #
-  # **归属归户（ISSUE #6240）**：`pulls/{n}/commit-statuses` 是按 sha 分会话的，
-  # 而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调（#6237 现场：`sha=3a9b4242`
-  # 那笔 `conclusion=failure` 属于更早的时刻，它自己那跑的 `pull_request` 事件被
-  # `cancel-in-progress` 换代掉了）。只按 context 前缀挑 + 「后写覆盖前写」，就会在
-  # 「本跑的回调还没到」那段窗口里把别人的红读成本 PR 的判决。所以本格显式把
-  # `CNB_PULL_REQUEST_MERGE_SHA` 递进去当归属主证据（脚本按「sha 相同」或
-  # 「target_url 里是同一个 PR 号」收下，两条证据都取到且都不指向本跑 ⇒ 不入账）。
-  # 不入账与「没有」在判决上是同一档（继续等 / 没判过），fail-closed 方向不变。
-  #
-  # **认不出归属也不许折红（ISSUE #6372 第三跑）**：归属链两环（定向查 `--sn`、
-  # 翻页 `--event`）在 PR 档令牌上都 403（缺 `repo-cnb-history:r`，#3491），于是本跑
-  # 那一笔的 sha **读不出来**。`#6240` 的安全边际把「认不出 ⇒ 照旧入账」写成了结论，
-  # 结果是**一笔来路不明的 status 直接判红** —— 而同一个进程下一行
-  # `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」。两句话打架，
-  # 判决站在激进那一边。现在这一档降回 `2`（没判过、fail-closed 拦合）并一眼收工：
-  # 「读不出来」不是「它是本跑的」，再等一眼也还是同一个空表。本跑 sha 也缺席、
-  # 或归属链这一眼压根没问 ⇒ 仍按从前的「照旧入账」，证据不全不作恶。
-  #
-  # **本格依赖构建历史读数（ISSUE #6461）**：开跑前取证与归属链三环都经
-  # `makeRunner()` 在 PATH 上找 `cnb`，而**装它的那一句只写在 `.cnb/ci-image/Dockerfile`**
-  # （平台池那几条流水线吃它）。现场（PR #6460 · `cnb-qi7-1k9fhn8aj` · 本格 success 1m10s）
-  # 那一形是 `ENOENT`：取证恒念「构建列表取不到」、归属链恒念「归户证据缺席」——
-  # 与「平台没答 / 读权被拒」在旧读数上长得一模一样，读者会去查令牌、查端点、查读权，
-  # 三条都不是病因。现在两种缺席在脚本里分得开（`executorAbsent()` / `ABSENT_MARK`），
-  # 日志会直接念「这一格没有 `cnb` CLI」并给出下一动作。判据没松：拿不到证据仍是 `2`。
-  #
-  # **终态不再走满预算（ISSUE #6477）**：本笔一旦**已报出终态**（`error` / `failure` /
-  # `success`），等下去的唯一指望就是「归属读数下一眼答出来」—— 而执行者缺席（`ENOENT`）
-  # 与读权被拒（403）都是**结构性**的，那一份到不了。现场（PR #6466 · `cnb-tvv-1k9fpk6im`）
-  # 那一笔从第一眼起就是 `state=error`，却被当成「未终态」读了 70m 才收工。
-  # 现在这一档一眼收工，退码照旧 `2`（fail-closed 拦合），话术念清成因与下一动作
-  # （派发侧送 `GA_CALLBACK_SHA` / 把 `cnb` 装上）。`pending` 那一档**一字未改**：
-  # 它还有得等，不拿「读不出来」替 GA 抢答。
-  #
-  # **终态读数不许被念成「还没判完」（ISSUE #6477 线上复核那一跑）**：现场
-  # （`cnb-3jn-1k9fuqqso` · 本格 · 2m27s）终局那一行念的是 `state=error ⇒ 还没判完
-  # （已等 2m / 预算 70m）` —— `error` 明明是终态。而成因比话术更实在：上一版那两条
-  # 收工口（`unverifiedUnreachable` / `unrecognizedTerminal`）都要求「归属表全空」，
-  # 现场那张表**非空**（环 1 / 环 3 先认出了一笔）⇒ 一条判据都没接上，预算照旧走满。
-  # 现在读数自带 `terminal`、收工口换成 `terminalUnreachable`（终态 + 执行者缺席 /
-  # 403，**不要求归属表全空**），`pending` 那档一字未改；取证侧也把 403 与「平台没答」
-  # 分开念了。判据与退码一个字没松：拿不到证据仍是 `2`。
-  #
-  # **「认出了归属、只是记录里没有 sha」另算一档（ISSUE #6472）**：现场（PR #6466 ·
-  # `cnb-9kj-1k9fvtout5`）`get-build-logs --sn` 回了一条记录、`title` 里自报 `(#6466)`
-  # ——归属已经认下，而那条记录**没有 sha 字段**。上一版把它算进「认不出归属」，
-  # 于是一笔本跑的 `state=error` 终态被直接判红（sha 一个都没读到）。现在这一档念
-  # 「认得出、缺 sha」并退 `2`（认不出不是判据，缺证据也不是红），下一动作是补那条
-  # 记录上的 sha（派发侧 `GA_CALLBACK_SHA`），不是补读权。
-  - name: GA 回调结论回读
-    # 自托管 Windows 宿主机（2026-12-22 迁回，§13.5.40）：stage shell 是 PowerShell、
-    # 子进程输出默认按 CP936 转发 —— 本格以 `$enc=` 前缀钉 UTF-8 读码，再包
-    # `ci-cp936-exit.mjs` 按 936 写回（形态与判据见头注第 6 条与
-    # no-platform-ci-config 的质量门禁段）。平台池时代（§13.5.36）「前缀与外壳都不许带」
-    # 的契约只对平台池格成立，随本格迁回同步反转。`cnb` CLI 由宿主机预装（缺席时
-    # 本格恒念「构建列表取不到」退 2 拦合 —— 读数与形态记在回读脚本头注）。
-    #
-    # ⚠️ **这段注释里别裸写别的门禁脚本的命令行**（ISSUE #6499 现场）：判据
-    # `scripts/gates/check-gate-executors.cjs` 有**两套**判据，「有没有执行者」按子串比
-    # （`hasExecutor()`）、入口台账那一层按**调用行**比（`isCallLine()`，只排除 `#` / `//` /
-    # `*` 开头的行）。散文里那串命令是 `node scripts/…` 开头的裸行时，前者认得出、后者认不出
-    # —— 于是它既不算「这一形有人跑」、又会让读账的人以为这里是一处执行者。两种口径都对，
-    # 所以这里补的不是判据，而是「别把两种读数混成一句」。
-    # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
-    # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
-    # ⚠️ **平台池回退原文**（2026-12-22 之前的 script，逐字保留供回退；回退步骤见
-    # 质量门禁流水线头上的「回退留档」段）：
-    # script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
-    script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
-    # 包住站内短轮询预算（脚本 DEFAULT_BUDGET_MS 70m = GA 最重 job 60m + 回调 5m +
-    # 余量，对齐见 #3593；不变式由 ci-ga-verdict-readout.test.ts 现算 pr-gate.yml 钉住）
-    # + 进程开销。旧 45m/60m 都会比 GA 的最坏路径先死 —— GA 正常跑满才回调时，
-    # 这里先判「没判过」，红的是「没等到」不是 GA 判了红。
-    # ⚠️ 「不陪着 GA 一直挂」不由预算长度解决（#5807 试过压到 30m，比 GA 自己的最坏
-    # 路径还短 = 用「没等到」替 GA 抢答）；治它的是**开跑前取证**：同一个 PR 的构建
-    # 历史里那条平台池流水线的镜像格若念得出失败形状（egress / 令牌 / LFS / 派发被拒），
-    # 本格一秒都不轮询、直接 exit 2 —— 派发没发生，GA 那一跑根本不存在。
+  - name: GitHub 镜像同步
+    script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs
+    timeout: 15m
+  - name: GA 判决回读
+    script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-verdict-read.mjs
     timeout: 75m
 
   # ── 构建与产物：**这一格 不在 PR 上跑了**（口径见 §13.5.23）──
@@ -1179,7 +1078,7 @@
   #     一天一条，与今天有没有人提交无关。
   #
   # 为什么后者是一件**独立**的事（不是同一条判据的重复）：
-  #   · `next build` 的结论不只由源码决定：锁文件与 typedoc 的对不上、上游 advisory、
+  #   · `next build` 的结论不只由源码决定：锁文件与上游 advisory、
   #     Playwright 的下载根、节点上的 Python 解释器都会在某个早上变掉。PR 上那些
   #     「今天没人推」的日子，这些一概看不见。
   #   · 空转的形态是**最贵**的那种：构建链坏了两周而没人推代码，谁都不知道。
@@ -1230,38 +1129,26 @@ master:
     # **2027-01 初按下方「回退留档」段恢复平台池原形态**（恢复动作已立案，标题
     # 「恢复质量门禁到平台池（撤销临时 win 档）」可搜）。长期形态以 §13.5.36 为准。
     #
-    # 主列的判据全部在 GA（`pr-gate.yml` 五个 job），CNB 这一侧只剩「站内回读 GA 送回
-    # 的结论」+「红了立案」两件纯 API 动作 —— 不吃 `node_modules`、只说话给
-    # api.cnb.cool。§13.5.36 那批迁移曾把这一条交平台池（当时的理由：判据走光后自托管
-    # 没有对象，PR 期间开发机零打扰）；2026-12-22 按业主指令迁回，动机只有一个且可量化：
-    # **核时配额**。CNB 社区版免费额度 = 160 核时/月（超出 0.125 元/核时，且额度耗尽
-    # 流水线会被预冻结终止），本条是全仓唯一按 GA 时长占核的流水线（回读格预算 75m，
-    # 实际占用 ≈ GA pr-gate 全程 ≈ 每条 PR 事件 0.3–1.2 核时）——把它挪到「不参与核时
-    # 计费」的自托管节点上（官方 build-node.md 原文），省的就是这一大头。
+    # 主列判据全部在 GA（`pr-gate.yml` 三个 gate job + 一个失败 relay job），CNB 这一侧
+    # 只剩「镜像推送 + 直接轮询 GA run 结论」与「红了立案」两件网络 IO 动作 —— 不吃
+    # `node_modules`。stage 之间串行：镜像红了后格不跑，整条流水线拦合。
     #
-    # **分流边界（同批决定，勿再扩大）**：镜像推送与 GA 派发要出网 github.com
-    # （自托管出网间歇不通，实测读数记在规范 §13.5.33.2 —— 留平台池）；GA 判决回调是
-    # 毫秒级、钉回自托管会复活「开发机睡着 = 全仓 PR 判红」的现场（§13.5.39 —— 留平台池）。
-    # 这是 §13.5.36 那次推翻（被推翻的原决定记在 §13.5.3.4.1.4）之后的**再反转**：理由与
-    # 逐笔对账记在规范 §13.5.40，§13.5.36 的结论自此只对「除质量门禁外」的流水线成立。
+    # 2026-12-22 按业主指令临时迁回自托管 win 节点，动机是省自计费平台池核时（回读格
+    # 预算 75m，实际占核约等于 GA 全程）。2026-12-27 起平台池核时耗尽，镜像推送也随即
+    # 并入本条流水线，不再保留独立「GitHub 镜像同步（自托管临时）」流水线。
     #
-    # **可用性代价写在明处**：本条 fail-closed（回读超时即判「没判过」⇒ 拦合），
-    # win 节点不在线 = 所有 PR 无法合并 —— 这台机要按服务器养（禁休眠、断电自启、
-    # 心跳可观测）。节点离线时的改派行为（排队 / 改派回平台池 / prepare 死）以探针
-    # 读数为准（三种说法分见官方 build-node.md / 头注第 5 条 / §13.5.39 的现场）。
+    # 可用性代价：本条 fail-closed（回读超时 → 没判过 → 拦合），win 节点不在线 = 所有
+    # PR 无法合并 —— 这台机按服务器养（禁休眠、断电自启、心跳可观测）。
     #
-    # ⚠️ 自托管形态三件事（历史读法即现役，头注第 1/3/6 条逐条生效）：
-    #   · 不写 `docker:` / `cpus:`（前者不生效只会骗人，后者无效）—— `cnb` CLI 由
-    #     **宿主机预装**（缺席时回读格恒念「构建列表取不到」退 2 拦合，读数记在回读
-    #     脚本头注）；
-    #   · stage shell 是 PowerShell（脚本写 PowerShell 原生语法）；
-    #   · 每格以 `$enc=` 前缀钉 UTF-8 读码 + 包 `ci-cp936-exit.mjs` 按 CP936 写回
-    #     （`[` 起头的纯量是流式序列，YAML 解析不过 —— 必须走 `$enc=` 变量形态）。
+    # 自托管形态：不写 `docker:` / `cpus:`；stage shell 是 PowerShell；每格以
+    # `$enc=` 前缀钉 UTF-8 读码 + 包 `ci-cp936-exit.mjs` 按 CP936 写回。
     #
     # ⚠️ 锁仍叫 `pr-$CNB_PULL_REQUEST_IID`：它是这把钥匙现在唯一的用户
     # （镜像出口用 `mirror-pr-$IID`，两把不共用 —— 同 key + cancel-in-progress 会把
     # 并行的另一条掐掉，#2114 同款）。
     - name: 质量门禁
+      imports:
+        - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
       # ── 回退留档（全平台池形态，2026-12-22 之前的原样）────────────────
       # 业主要求这一格**随时可整体退回平台池**。回退动作共三步（做完跑
       # `pnpm vitest run tests/no-platform-ci-config.test.ts tests/ci-container-plan.test.ts
@@ -1304,68 +1191,6 @@ master:
           # 构建列表被权限挡（`cnb_cli` 缺 `repo-cnb-history:r`，#3491）则回落环境变量
           # 认身份继续判，不在此收工 —— 口径见脚本头注与 `tests/ci-pr-failure-issue.test.ts`。
           timeout: 5m
-
-    # ── GitHub 镜像同步（自托管临时 · 正式出口）──────────
-    #
-    # 2026-12-27 业主指令：根组织月度核时配额耗尽（平台池 Prepare 预冻结失败、镜像同步
-    # 根本起不来 → GA 派不出去），**临时**把这条镜像出口也挪到不参与核时计费的自托管
-    # win 节点；与质量门禁同批临时档，2027-01 初按下方「回退留档」恢复平台池原形态。
-    #
-    # ⚠️ 出网风险仍在：自托管节点到 github.com:443 曾间歇不通（实测一次重试 6 次耗 203s
-    # 全败，读数记在规范 §13.5.33.2）；临时档驻留期间若持续不通，按 §13.5.40 回退或由
-    # 节点出网探针定夺。推送与派发仍由这一条整个承担（不装依赖、分钟级、单格）。
-    # ⚠️ 临时走本机 dev-sidecar 代理（127.0.0.1:31181 + 其 CA）：自托管服务以
-    # LocalSystem 跑，读不到开发机用户级 git 全局代理；直连 github.com:443 实测
-    # 间歇超时（三次构建分别在 LFS batch / LFS 核对 / LFS 推送上失败）。环境变量
-    # 同时喂给 Node fetch（NODE_USE_ENV_PROXY + NODE_EXTRA_CA_CERTS）、git/curl
-    # （HTTPS_PROXY + GIT_SSL_NO_VERIFY）与 git-lfs（SSL_CERT_FILE）。代理或 CA
-    # 路径随本机环境变；回退平台池时整段一并摘掉。
-    #
-    # 实验期的两个旗标随转正一起摘掉：
-    #   · `--once`（四跳各只试一次、不重试）⇒ 恢复缺省的重试档：egress 抖动下按
-    #     `PUSH_RETRY_BUDGET_MS` / `LFS_PUSH_RETRY_BUDGET_MS` 退避重试，只有持续不通才交账；
-    #   · `--readout`（退码恒 0）⇒ 退码生效：推不出去 / 派发失败即非零。
-    # ⚠️ 退码承重**不**等于「靠判断推送成功拦合」：这一条不在 `质量门禁`
-    # 的 `pull_request` build 里；后续流程走不通（GA 没跑起来 / 没送回结论）由 `质量门禁`
-    # 的 `GA 回调结论回读` 超时判红兜住（§13.6 承重锚不变）。
-    #
-    # ⚠️ 锁**不**共用 `pr-$CNB_PULL_REQUEST_IID`：锁是跨流水线的，同一把 key +
-    # cancel-in-progress 会把并行的「质量门禁」那条掐掉（同款死因）。
-    # 实验期的双派发竞态窗随自托管兜底推送一起消失：现在只有一个写者。
-    - name: GitHub 镜像同步（自托管临时）
-      # 流水线名带「（自托管临时）」后缀：与 `质量门禁` 里那条**停用的同名 stage**
-      # 区分开，也和平台池时代的名字划清。下面的 stage 仍叫 `GitHub 镜像同步` ——
-      # `check:mirror-attendance` / `每日镜像出勤立案` 按格名认出勤，换机器不换名，
-      # 出勤读数才不断档。
-      #
-      # ── 回退留档（平台池原形态，2026-12-27 之前的原样）────────────────
-      # runner:
-      #   tags:
-      #     - cnb:arch:amd64
-      #   cpus: 1
-      # docker:
-      #   build:
-      #     dockerfile: .cnb/ci-image/Dockerfile
-      #     versionBy: .cnb/ci-image/Dockerfile
-      # stage script 回退原文：`node scripts/ci/ci-github-mirror-push.mjs`
-      # （回退步骤：runner/docker 换回上面注释形态、script 摘 PowerShell 前缀与 cp936 外壳、
-      #  判据与规范 §13.5.40 同批恢复平台池口径）。
-      runner:
-        # 自托管节点 = 根组织「构建节点」里标签含 win 的那台；`namespace: group` 缺了会
-        # **静默回落计费平台池**（核时白花还没有报错）；tags 与节点标签是「与」关系。
-        namespace: group
-        tags:
-          - win
-      lock: *lock_mirror_pr
-      imports:
-        - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
-      stages:
-        - name: GitHub 镜像同步
-          script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs
-          # 15m 外框包住最坏账（推送预算 480s + 回读 + LFS 60s，ISSUE #3914 起
-          # 预算翻倍——首刀挂满 240s 仍要留一次完整重试）与冷启动余量；
-          # 与自托管主列那格同一份重试预算（常量在 `ci-mirror-retry-policy.mjs`）。
-          timeout: 15m
 
   # 合并后的 push：**不重跑全套**（全套是 PR 那条的事；「不引入新代码」的前提依旧 ——
   # 合并提交由平台按**已被门禁验过的源分支 SHA** 生成）。树级校验档已撤（文档链两格
@@ -1430,8 +1255,8 @@ master:
       stages:
         - name: GitHub master 镜像
           script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs --master
-          # 15m 外框包住最坏账（推送预算 480s + 回读 + LFS 60s，ISSUE #3914 起
-          # 预算翻倍）与冷启动余量；与 PR 出口同一份重试预算
+          # 15m 外框包住最坏账（推送预算 480s + 回读 60s + LFS 预算 300s = 840s）
+          # 与冷启动余量；与 PR 出口同一份重试预算
           # （常量在 `ci-mirror-retry-policy.mjs`）。
           timeout: 15m
 
@@ -1611,279 +1436,3 @@ master:
   # 平台那一格只判。要恢复回写能力，前提是先给 CI 配上带触发权限的单独令牌，
   # 并且记住：**委托发不出去之前，PR 那一格不许再挂 `--autofix`**（就地修 + 回不去
   # = 让陈旧隐形的那一格，同型事故）。
-
-  # ── GA 回调（已转正）────────────────────────────────
-  #
-  # 目标：把「CNB 出站轮询 GitHub conclusion」换成「GA 入站推送结论」。探针
-  # 验过两件：① 一条绑 `sha=PR 预合并 sha` 的 `api_trigger` build，
-  # 其终态会挂进 `GET /pulls/{n}/commit-statuses`（context 前缀
-  # `cnb/api_trigger_ga_verdict/...`）；② `--env` 注入生效。于是 GA 跑完用自己
-  # 的令牌调一次 `POST /{repo}/-/build/start` 即可，自托管机一台都不必碰
-  # github.com。
-  #
-  # **已转正**：`质量门禁` 的 `GA 回调结论回读`（§13.5.33 逐笔对账）站内读这条
-  # status，折成 `pull_request` build 的退码 —— 出站轮询 GitHub conclusion 的
-  # 老主列五格已停用，双写消失，§13.6「PR 跑绿才合并」的承重仍在这条 build
-  # 上（不换成「靠 api_trigger context 拦合」那条没坐实的路）。
-  #
-  # ⚠️ 流水线 `name` **不改名**：commit-status 的 context 含这段名字，改名会让
-  # 「同一条 context 后写覆盖前写」的读数与历史现场对不上。名字里「骨架·休眠」
-  # 是落地那一刻的称谓，只指「不接承重主列」；回调 build 本身一直由 GA 收尾
-  # job 自动起，不是「没人发它就不跑」。
-  #
-  # **单写者，不再需要占位腿**：`GA_ROLE=placeholder` 那一半与 `*lock_ga_verdict`
-  # 的 cancel 竞态设计随转正一起退役 —— fail-closed 改由 `GA 回调结论回读` 自己
-  # 承担：主列那条 `pull_request` build 活到 GA 出结论，超时 / status 缺席即判红。
-  # 那条锁仍留着：同一个 PR 连派发几次时，后一条 callback 掐掉前一条，避免
-  # 旧结论覆盖新结论（后写覆盖前写仍成立，只是不再分两个角色）。
-  #
-  # 判定**内联在下面的 stage script** 里，不引用 `scripts/` 下任何入口：
-  # `git.enable: false` 时工作区没有代码（绑预合并 sha 必须关检出 —— 不关的话
-  # clone 服务只 fetch master，`checkout` 直接 `fatal: reference is not a tree`，
-  # 探针实测过的死因）。配套脚本放在**发回调的 GA 侧**
-  # （`scripts/ci/ci-ga-verdict-callback.mjs`）与只读对账入口
-  # （`scripts/ci/ci-ga-verdict-placeholder.mjs`），不在这一档里跑。
-  #
-  # 三态（fail-closed）：同源（下段）且 `GA_VERDICT` 是绿词（success/neutral/skipped）
-  # ⇒ exit 0；同源、结论是红词或缺席 ⇒ exit 1；`GA_ROLE` 不是 callback、或**回调
-  # 不同源** ⇒ exit 2（没判过 ≠ 判过）。被后来的一跑**取代 / 取消**（`unknown` /
-  # `cancelled`，ISSUE #6546）同样 exit 2 —— 用例可能一条断言都没红，折成 1 会让
-  # 「没跑完」与「判据红」在 CNB 侧长得一样。
-  #
-  # **同源校验（ISSUE #6369 / #6365 现场）**：这一格的读数只对**本跑**有意义。
-  # `sha_check=mismatch`（`GA_CALLBACK_SHA` ≠ `CNB_COMMIT`）或 `pr_check=mismatch`
-  # （`GA_PR_NUMBER` ≠ `CNB_PULL_REQUEST_IID`）⇒ 退 `2`，并点名「收到的是哪一笔」。
-  # 折 `2` 而不是 `1` 是刻意的：别人的红折成本 PR 的红 = 拿别人的失败拦合，别人的绿
-  # 折成本 PR 的绿 = 更坏的放行。任一侧缺席 ⇒ 照旧折结论（这一档平台不注入
-  # `CNB_PULL_REQUEST_*`，把「比不了」判成「不同源」会让每一跑都退 2）。
-  # `sha_check` 单独分不开这一形 —— 回调绑的 sha 就是它自己那条 build 的 sha，
-  # 本来就 match；#6365 那次是 `pr=6367` 的 `failure` 被送进了 #6365 的回读格。
-  #
-  # **日志身份读数**：`env` 里除 `GA_VERDICT` / `GA_ROLE` / `GA_PR_NUMBER` 外，
-  # `scripts/ci/ci-ga-verdict-callback.mjs` 还带 `GA_CALLBACK_SHA=<预合并 sha>` ——
-  # 这条短 build 绑的是哪笔，CNB 侧日志自己念得出来，不必跳去 GA run 页面翻。
-  # 判定逻辑有两个执行者：**线上真正跑的是本段内联 sh**（`git.enable: false`，工作区
-  # 没有仓库代码），Node 侧那份是 `scripts/ci/ci-ga-verdict-judge.mjs`；两份同输入
-  # 同输出由 `tests/ci-ga-verdict-judge.test.ts` 逐行对拍，改一边不改另一边当场红。
-  #
-  # **`target_check` 为什么会是 `unbound`**（#6218 实测）：这一档跑在 `api_trigger*`
-  # 事件上，平台不注入 `CNB_PULL_REQUEST_*` 那一族（`CNB_PULL_REQUEST` 也缺席），
-  # 于是 `CNB_PULL_REQUEST_MERGE_SHA` 恒为空 —— 拿「环境变量里有没有它」去区分
-  # 「平台没给」与「派发没带」根本没有分辨力。能把这两件事分开的只有**本 build
-  # 自己的绑定 sha**（`GA_CALLBACK_SHA`，即派发请求体的 `sha`）：它非空而 merge
-  # 那一枚为空 ⇒ `merge-env-absent`（平台形态，不必再查）；它本身为空 ⇒ `unbound`
-  # （派发侧没带 sha，该去核 GA 收尾 job 的读数）；两边都空 ⇒ `no-sha`。
-  # 归属的正主始终是回读格那条「status → `target_url` 的 sn → 构建列表里的 sha」链
-  # （§13.5.33.2），这行日志只负责把「该查哪一侧」说清楚。
-  api_trigger_ga_verdict:
-    # ── 历史：这条曾为每条 PR 判决的必经链迁到平台池 ──────────────
-    # GA pr-gate 收尾 job 起这条 build，`GA 结论判定` 把 GA 送回的 verdict
-    # 折成三态退码，PR 主列的「GA 回调结论回读」读它的终态（fail-closed）。
-    # 钉在自托管上的唯一残余后果：**开发机睡着 / runner 连接掉 ⇒ 这条 build
-    # 死在 prepare，所有 PR 的判决变红**（#3528 现场：runner not connected，
-    # 与代码无关）。它是纯 env 折叠动作，不吃节点算力 —— 迁平台池后
-    # 「开发机睡着 = 全仓 PR 判红」这一族连根消失。
-    #
-    # ⚠️ 临时档（2026-12-27 核时配额耗尽）：平台池 Prepare 预冻结 10 分钟 × 1 核
-    #    需要 600 核秒，根组织余额只剩 588 核秒 ⇒ 这条回调 build 根本起不来，
-    #    GA 已算出的结论送不回 CNB，PR 主列一直 error（`cnb-559-1kaqiiq1r`
-    #    的 Prepare 日志实测：CPU core-hours are insufficient for pre-freezing）。
-    #    与质量门禁、两条镜像出口同批临时迁到自托管 win（不参与核时计费），
-    #    2027-01 初恢复平台池原形态：`runner: { tags: [cnb:arch:amd64], cpus: 1 }`
-    #    + 两段内联 POSIX sh。
-    #
-    # 自托管 win 的 stage shell 是 PowerShell：用 Git Bash 执行原 POSIX 内联脚本，
-    # 判定语义与 `scripts/ci/ci-ga-verdict-judge.mjs` 的同源逐行对拍一字不动
-    # （契约由 no-platform-ci-config 的判决回调段钉住）。
-    - name: GA 判决回调（骨架·休眠）
-      runner:
-        # 临时自托管 win：平台池核时余额不足时仍要能送结论。
-        namespace: group
-        tags:
-          - win
-      lock: *lock_ga_verdict
-      git:
-        enable: false
-      stages:
-        # ── 归属绑定：把本次派发的原始事实写进预合并 sha 的 commit 元数据 ──────────
-        # 为什么放判定格**之前**：判定格那段内联 sh 与 `ci-ga-verdict-judge.mjs` 有逐行对拍
-        # （`tests/ci-ga-verdict-judge.test.ts` 比的是两份执行者的输出行），在里面加任何一行
-        # 读数都会破对拍；而这里要交的只是**原始派发事实**（本 build 的 sn、派发时刻、GA 送来的
-        # 原始结论词），折叠后的判决仍由判定格算 —— 两件事分开，对拍一字不动。
-        # 为什么要这几枚：回读格拿到 status 行后，比「这行 target_url 里的 sn」与注解里的
-        # `ga-build` 就能**直接认定是不是本跑**，不必再靠自报身份行 / 标题 / 出现时机去猜。
-        # `ga-at` 是必需的：网页点「重新构建」不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑留下的
-        # 注解会冒充本跑（比没证据更坏 —— 假权威）。回读侧用它跟自己那跑的时间窗比。
-        # ⚠️ 两条实测来的硬条件：`accept: application/json` 不能省（否则拿 406，会被误读成没权限）；
-        # 鉴权前缀是 `token` 不是 `Bearer`。见规范 §13.5.33.15。
-        # 恒退 0：写不进去只是少一条主证据，回读侧照旧走旁证链 —— 这一格不许成为新的承重锚。
-        - name: 归属绑定写入（元数据·非承重）
-          script: |
-            $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc
-            $gitCmd = Get-Command git -ErrorAction SilentlyContinue
-            if (-not $gitCmd) { Write-Output "[ann-bind-sh] git not found"; exit 3 }
-            $dir = Split-Path $gitCmd.Source -Parent
-            $bash = $null
-            for ($i = 0; $i -lt 4 -and $dir; $i++) {
-              foreach ($rel in @('bin\bash.exe', 'usr\bin\sh.exe')) {
-                $cand = Join-Path $dir $rel
-                if (Test-Path $cand) { $bash = $cand; break }
-              }
-              if ($bash) { break }
-              $dir = Split-Path $dir -Parent
-            }
-            if (-not $bash) { Write-Output "[ann-bind-sh] bash not found"; exit 3 }
-            $sh = @'
-            # >>> ann-bind-sh
-            sha=${GA_CALLBACK_SHA:-}
-            tok=${CNB_TOKEN:-}
-            slug=${CNB_REPO_SLUG:-moon-read/comfy-app-t3}
-            bid=${CNB_BUILD_ID:-}
-            raw=$(printf '%s' "${GA_VERDICT:-}" | tr '[:upper:]' '[:lower:]')
-            prn=${GA_PR_NUMBER:-}
-            now=$(date +%s)
-            if [ -z "$sha" ] || [ -z "$tok" ] || [ -z "$bid" ]; then
-            echo "[ann-bind] skipped: sha_len=${#sha} token_len=${#tok} build_id_len=${#bid}"
-            exit 0
-            fi
-            url="https://api.cnb.cool/$slug/-/git/commit-annotations/$sha"
-            pc=$(curl -s -o /tmp/ann.out -w '%{http_code}' -X PUT -H "Authorization: token $tok" -H 'accept: application/json' -H 'content-type: application/json' -d "{\"annotations\":[{\"key\":\"ga-build\",\"value\":\"$bid\"},{\"key\":\"ga-at\",\"value\":\"$now\"},{\"key\":\"ga-raw\",\"value\":\"$raw\"},{\"key\":\"ga-pr\",\"value\":\"$prn\"}]}" "$url" 2>/dev/null || echo curl-fail)
-            if [ "$pc" = "200" ]; then
-            echo "[ann-bind] ok build=$bid at=$now raw=$raw pr=$prn"
-            else
-            echo "[ann-bind] not-written status=$pc body=$(cut -c1-140 /tmp/ann.out 2>/dev/null) ⇒ 回读侧仍走旁证链（这一格不承重）"
-            fi
-            exit 0
-            # <<< ann-bind-sh
-            '@
-            $tmp = [System.IO.Path]::GetTempFileName()
-            [System.IO.File]::WriteAllText($tmp, $sh.Replace("`r`n", "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
-            & $bash ($tmp.Replace('\', '/'))
-            $code = $LASTEXITCODE
-            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-            exit $code
-          timeout: 2m
-        - name: GA 结论判定
-          # 全 ASCII 日志：`git.enable: false` 时工作区没有代码，判定逻辑
-          # 必须内联（调不了 `scripts/` 下任何入口）。自托管 win 上用 Git Bash
-          # 执行这段 POSIX sh；no-platform-ci-config 与 ci-ga-verdict-judge 按
-          # `# >>> ga-verdict-sh` / `# <<< ga-verdict-sh` 取出内嵌 sh 做对拍。
-          script: |
-            $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc
-            $gitCmd = Get-Command git -ErrorAction SilentlyContinue
-            if (-not $gitCmd) { Write-Output "[ga-verdict-sh] git not found"; exit 3 }
-            $dir = Split-Path $gitCmd.Source -Parent
-            $bash = $null
-            for ($i = 0; $i -lt 4 -and $dir; $i++) {
-              foreach ($rel in @('bin\bash.exe', 'usr\bin\sh.exe')) {
-                $cand = Join-Path $dir $rel
-                if (Test-Path $cand) { $bash = $cand; break }
-              }
-              if ($bash) { break }
-              $dir = Split-Path $dir -Parent
-            }
-            if (-not $bash) { Write-Output "[ga-verdict-sh] bash not found"; exit 3 }
-            $sh = @'
-            # >>> ga-verdict-sh
-            role=${GA_ROLE:-}
-            sha=${GA_CALLBACK_SHA:-}
-            pr=${GA_PR_NUMBER:-}
-            cnb_sha=${CNB_COMMIT:-}
-            short=$(printf '%s' "$sha" | cut -c1-8)
-            cnb_short=$(printf '%s' "$cnb_sha" | cut -c1-8)
-            merge_sha=${CNB_PULL_REQUEST_MERGE_SHA:-}
-            merge_short=$(printf '%s' "$merge_sha" | cut -c1-8)
-            # 六态（#6218）：前三种「两边都有 sha、比得出来」，后三种「比不了」——
-            # 而「比不了」的三种指向不同的下一步，不能合成一个 unbound：
-            #   no-sha / unbound      ⇒ 派发侧没带 sha，去核 GA 收尾 job 的读数；
-            #   merge-env-absent      ⇒ 平台形态，这一档不注入 CNB_PULL_REQUEST_*；
-            #   other-sha / bound     ⇒ 两边都有值，比出来的结论（后者才是正主）。
-            if [ -z "$sha" ] && [ -z "$merge_sha" ]; then
-            target=no-sha
-            elif [ -z "$sha" ]; then
-            target=unbound
-            elif [ -z "$merge_sha" ]; then
-            target=merge-env-absent
-            elif [ "$sha" = "$merge_sha" ]; then
-            target=bound
-            else
-            target=other-sha
-            fi
-            match=match
-            if [ -n "$sha" ] && [ -n "$cnb_sha" ] && [ "$sha" != "$cnb_sha" ]; then
-            match=mismatch
-            fi
-            # 同源校验的另一半（#6369）：本 build 属于哪张 PR。`sha_check` 分不开
-            # 「#6365 的回调」与「#6365 接到 #6367 的回调」—— 回调绑的 sha 就是它
-            # 自己那条 build 的 sha，本来就 match；能分开的只有 PR 号。
-            cnb_pr=${CNB_PULL_REQUEST_IID:-}
-            pr_match=match
-            if [ -n "$pr" ] && [ -n "$cnb_pr" ] && [ "$pr" != "$cnb_pr" ]; then
-            pr_match=mismatch
-            fi
-            echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"
-            echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
-            echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
-            echo "[ga-verdict] callback cnb_pr=$cnb_pr pr_check=$pr_match"
-            # 回调自报的身份（ISSUE #6452）：这一行是回读格在「没有构建历史读权」
-            # 时唯一拿得到的归属证据。三环归属都要 `repo-cnb-history:r`，而 PR 档令牌
-            # 拿不到（#3491）、那枚读权在 PR 事件上也没有开关可改（#2551）—— 但**本
-            # build 自己的日志**走的是 `repo-cnb-trigger:r`（派发那一跳用的那枚）。
-            # 平台不许我们写 status 的 `description`（实测回读到的仍是本 build 自己的
-            # 终态摘要 `success [4.7s]`），所以身份只能从日志这一侧念出来。
-            # ⚠️ 自报行**一行一条、`sha=` 在前**（ISSUE #6480 现场）：`echo` 内建不解释
-            # `\n`，旧写法原样打出一行字面量（`[ga-verdict] <short>\npr=<号> sha=<sha>`），
-            # 而回读格那条正则要 `sha=<40位>` 与 `pr=` 在**同一行**且 `sha=` 在前 ⇒
-            # 自报身份恒认不出，PR 档（三环归属 403）下这一格恒退 2。
-            echo "[ga-verdict] callback self sha=$sha pr=$pr"
-            # `merge-env-absent` 的处置（ISSUE #6548）：只念状态名会停在「比不了」——
-            # 这一档是平台形态（`api_trigger*` 不注入 CNB_PULL_REQUEST_*），而本 build
-            # 的绑定 sha 就是派发时写进去的预合并 sha，本身就是权威归属键。
-            # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的同名分支逐行同形。
-            if [ "$target" = "merge-env-absent" ]; then
-            echo "[ga-verdict] target disposition: merge-env-absent -> bound sha is authoritative, readout enumerates callbacks by GA_CALLBACK_SHA (no action here)"
-            fi
-            if [ "$role" != "callback" ]; then
-            echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
-            exit 2
-            fi
-            # 不同源 ⇒ 没结论（2），不是红：那条结论不是本跑判了什么，折红等于拿
-            # 别人的失败拦本 PR 的合，折绿则是更坏的放行。点名「收到的是哪一笔」，
-            # 让「等下一个正确回调」成为可判的下一步。
-            other=""
-            if [ "$match" = "mismatch" ]; then
-            other="sha($short != $cnb_short)"
-            fi
-            if [ "$pr_match" = "mismatch" ]; then
-            other="${other:+$other }pr($pr != $cnb_pr)"
-            fi
-            if [ -n "$other" ]; then
-            echo "[ga-verdict] callback not of this run: $other -> inconclusive (not a pass), wait for this run's callback"
-            exit 2
-            fi
-            v=$(printf '%s' "${GA_VERDICT:-}" | tr '[:upper:]' '[:lower:]')
-            case "$v" in
-            success | neutral | skipped)
-            echo "[ga-verdict] callback conclusion=$v sha=$short -> success"
-            exit 0
-            ;;
-            # 被后来的一跑取代 / 取消：折 2（没判过），不冒充判据红。
-            # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的 `unknown | cancelled` 分支同形。
-            unknown | cancelled)
-            echo "[ga-verdict] callback conclusion=$v sha=$short -> inconclusive (superseded/cancelled, not a red assertion)"
-            exit 2
-            ;;
-            *)
-            echo "[ga-verdict] callback conclusion=$v sha=$short -> failure"
-            exit 1
-            ;;
-            esac
-            # <<< ga-verdict-sh
-            '@
-            $tmp = [System.IO.Path]::GetTempFileName()
-            [System.IO.File]::WriteAllText($tmp, $sh.Replace("`r`n", "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
-            & $bash ($tmp.Replace('\', '/'))
-            $code = $LASTEXITCODE
-            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-            exit $code
-          timeout: 5m

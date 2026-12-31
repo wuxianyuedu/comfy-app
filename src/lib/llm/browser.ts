@@ -15,6 +15,12 @@ export type ChatArgs = {
   signal?: AbortSignal;
 };
 
+export type ChatCompletionMeta = {
+  content: string;
+  model?: string;
+  provider?: "local" | "remote";
+};
+
 /* 经服务端代理（/api/llm）做流式对话。API 密钥由服务端藏住，
  * 浏览器永远看不到它。SSE 分片形如 `{ token }`，
  * 末尾以 `[DONE]` 标记结束整条流。
@@ -106,6 +112,20 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
 
 /* 非流式的一次性对话。 */
 export async function completeChat({ messages, opts, signal }: ChatArgs): Promise<string> {
+  const result = await completeChatWithMeta({
+    messages,
+    opts,
+    ...(signal === undefined ? {} : { signal }),
+  });
+  return result.content;
+}
+
+/** 非流式对话，并带回服务端实际使用的模型/提供方（用于说明页签展示）。 */
+export async function completeChatWithMeta({
+  messages,
+  opts,
+  signal,
+}: ChatArgs): Promise<ChatCompletionMeta> {
   const res = await fetch("/api/llm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -118,8 +138,16 @@ export async function completeChat({ messages, opts, signal }: ChatArgs): Promis
   if (!res.ok) {
     throw new Error(readApiError(body) ?? `LLM 请求失败 (${res.status})`);
   }
-  const content: unknown = isRecord(body) ? body["content"] : undefined;
-  return typeof content === "string" ? content : "";
+  const rec = isRecord(body) ? body : undefined;
+  const content: unknown = rec?.["content"];
+  const model = typeof rec?.["model"] === "string" ? rec["model"] : undefined;
+  const provider =
+    rec?.["provider"] === "local" || rec?.["provider"] === "remote" ? rec["provider"] : undefined;
+  return {
+    content: typeof content === "string" ? content : "",
+    ...(model ? { model } : {}),
+    ...(provider ? { provider } : {}),
+  };
 }
 
 export type RemoteProbeResult = {

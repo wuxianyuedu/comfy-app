@@ -104,8 +104,8 @@ function useWorkspaceNavigation() {
     navigateTo("home");
   }, [navigateTo]);
   const handleNavSelect = useCallback(
-    (id: WorkspaceView) => {
-      navigateTo(id);
+    (id: WorkspaceView, projectId?: string | null) => {
+      navigateTo(id, projectId);
     },
     [navigateTo],
   );
@@ -252,13 +252,17 @@ function useWorkspaceProjects(
   /* 删除项目（项目页内左列表底部的危险入口）：本地 + 服务端一并删，并关掉
    * 该项目名下的页签 —— 当前页被关则按规则落回首页（ISSUE #4765）。 */
   const handleDeleteProject = useCallback(
-    (id: string) => {
-      deleteProjectEverywhere(id, getProject(id)?.name);
+    async (id: string): Promise<boolean> => {
+      const ok = await deleteProjectEverywhere(id, getProject(id)?.name);
+      if (!ok) {
+        return false;
+      }
       /* 乐观摘除 + 重读：事件漏发时首页「最近项目」也不会继续挂着已删项目
        * （#6039）。 */
       dropProject(id);
       closeProjectTabs(id);
       refreshActiveProject();
+      return true;
     },
     [closeProjectTabs, dropProject, refreshActiveProject],
   );

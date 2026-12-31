@@ -6,11 +6,13 @@
 // IO 在 ~/lib/production/shot-writeback，本 hook 只做编排（视图/hook 不直接 fetch）。
 import { useEffect, useRef } from "react";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { nodeGenToShot } from "~/lib/production/sync";
 import { recordCanvasShotGeneration } from "~/lib/production/shot-writeback";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 
 export function useShotGenerationWriteback(d: CanvasNodeData): void {
+  const scopedProjectId = useScopedProjectId();
   const lastKeyRef = useRef("");
   const shotId = d.shotId;
   const status = d.status;
@@ -25,7 +27,7 @@ export function useShotGenerationWriteback(d: CanvasNodeData): void {
     if (status !== "done" && status !== "error") {
       return;
     }
-    const projectId = getActiveId();
+    const projectId = scopedProjectId ?? getActiveId();
     if (projectId === null || projectId === "") {
       return;
     }
@@ -39,5 +41,5 @@ export function useShotGenerationWriteback(d: CanvasNodeData): void {
       shotId,
       nodeGenToShot({ status, taskId, resultPath }),
     );
-  }, [shotId, status, resultPath, taskId]);
+  }, [scopedProjectId, shotId, status, resultPath, taskId]);
 }

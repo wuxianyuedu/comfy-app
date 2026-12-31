@@ -3,10 +3,10 @@ import { z } from "zod";
 import { characterPatchSchema, shotPatchSchema } from "~/lib/workshop/write-input";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
-import { storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { storyboardWriteQualityForSession } from "./workshop-storyboard-gate";
 import { expectedUpdatedAtSchema, writeMetaOf, writeOptionsFor } from "./workshop-write-options";
 
-type TextToolResult = { content: Array<{ text: string; type: "text" }> };
+export type TextToolResult = { content: Array<{ text: string; type: "text" }> };
 
 /** 单条 patch 工具：按 id 局部更新，只改显式给出的创作字段，不碰服务端状态。 */
 export function registerWorkshopPatchTools(
@@ -75,7 +75,7 @@ export function registerWorkshopPatchTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等 patch 落库，再回读会话状态算分镜质量，顺序不可交换
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(session?.shots) ? session.shots : [];
-      const quality = storyboardWriteQuality(session, shots);
+      const quality = await storyboardWriteQualityForSession(session, shots);
       const shot = shots.find((item) => item.id === args.shotId) ?? saved;
       const meta = writeMetaOf(saved);
       return json({ quality, shot, ...meta });

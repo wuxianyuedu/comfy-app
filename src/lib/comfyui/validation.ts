@@ -82,73 +82,123 @@ export type ValidationError = {
  *  `res` 既可能是承载者自身（一个列表），也可能是**含有** `node_errors`
  *  （字典或列表）的对象。此前的实现只处理了「对象里放字典」这一种，
  *  于是「信封里放列表」那种形状会返回 `[]`，那 6 条按字段的错误就永远渲染不出来。 */
+function isListCarrierEntry(r: unknown): boolean {
+  if (!isRecord(r)) {
+    return false;
+  }
+  // 这四个字段任意一个有内容即视为「条目承载者」；显式 Boolean 判真值，
+  // 不用 `||` 链（那需要两处逐行豁免，且字段可能为空串）。
+  const fields = [r["node_id"], r["class_type"], r["input_errors"], r["message"]];
+  return fields.some((value) => Boolean(value));
+}
+
+function hasCarrierContent(value: unknown): boolean {
+  if (!value) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (typeof value === "string") {
+    return value.length > 0;
+  }
+  if (typeof value === "object") {
+    return Object.keys(value).length > 0;
+  }
+  return false;
+}
+
+function collectValidationEntries(ne: unknown): Array<[string, unknown]> {
+  if (Array.isArray(ne)) {
+    return ne.map((item: unknown): [string, unknown] => [
+      toStringValue(asRecord(item)?.["node_id"] ?? "?"),
+      item,
+    ]);
+  }
+  return Object.entries(isRecord(ne) ? ne : {});
+}
+
+function entryClassType(
+  nid: string,
+  errRec: Record<string, unknown> | undefined,
+  graph: Record<string, unknown> | undefined,
+): string {
+  const graphNode = graph?.[nid];
+  const graphClass = asRecord(graphNode)?.["class_type"];
+  const errClass = errRec?.["class_type"];
+  if (typeof errClass === "string") {
+    return errClass;
+  }
+  if (typeof graphClass === "string") {
+    return graphClass;
+  }
+  return "";
+}
+
+function inputErrorMessage(v: unknown): string {
+  if (typeof v === "string") {
+    return v;
+  }
+  const vRec = asRecord(v);
+  const strMessage = typeof vRec?.["message"] === "string" ? vRec["message"] : undefined;
+  const strDetails = typeof vRec?.["details"] === "string" ? vRec["details"] : undefined;
+  return (strMessage ?? strDetails ?? JSON.stringify(v)) || "配置错误";
+}
+
+function entryValidationErrors(
+  nid: string,
+  classType: string,
+  err: unknown,
+): Array<ValidationError> {
+  const out: Array<ValidationError> = [];
+  const errRec = asRecord(err);
+  const inputErrors = errRec?.["input_errors"];
+  if (isRecord(inputErrors)) {
+    for (const [field, v] of Object.entries(inputErrors)) {
+      out.push({ nodeId: nid, classType, field, message: inputErrorMessage(v) });
+    }
+    return out;
+  }
+  if (typeof errRec?.["message"] === "string") {
+    out.push({ nodeId: nid, classType, field: "", message: errRec["message"] });
+    return out;
+  }
+  if (typeof err === "string") {
+    out.push({ nodeId: nid, classType, field: "", message: err });
+    return out;
+  }
+  if (err !== null && err !== undefined && typeof err === "object") {
+    // 未知的结构化形状 —— 尽力序列化出来，绝不把信息丢掉。
+    out.push({
+      nodeId: nid,
+      classType,
+      field: "",
+      message: JSON.stringify(err),
+    });
+  }
+  return out;
+}
+
 export function extractValidationErrors(
   res: unknown,
   graph?: Record<string, unknown>,
 ): Array<ValidationError> {
   // 外部输入一律 unknown + 收窄：res 可能是 carrier 对象 / 列表 / 任意 JSON。
   const resObj = asRecord(res) ?? undefined;
-  let ne: unknown = resObj?.node_errors;
+  let ne: unknown = resObj?.["node_errors"];
   // `res` 本身就是列表承载者（comfy-cli 信封这条路径）。
-  const isListCarrier =
-    Array.isArray(res) &&
-    res.some((r: unknown): boolean => {
-      if (!isRecord(r)) {
-        return false;
-      }
-      // 这四个字段任意一个有内容即视为「条目承载者」；显式 Boolean 判真值，
-      // 不用 `||` 链（那需要两处逐行豁免，且字段可能为空串）。
-      const fields = [r.node_id, r.class_type, r.input_errors, r.message];
-      return fields.some((value) => Boolean(value));
-    });
-  if (
-    (!ne || (Array.isArray(ne) ? ne.length === 0 : Object.keys(ne).length === 0)) &&
-    isListCarrier
-  ) {
+  const resIsListCarrier = Array.isArray(res) && res.some(isListCarrierEntry);
+  if (!hasCarrierContent(ne) && resIsListCarrier) {
     ne = res;
   }
   if (!ne) {
     return [];
   }
   const out: Array<ValidationError> = [];
-  const entries: Array<[string, unknown]> = Array.isArray(ne)
-    ? ne.map((item: unknown): [string, unknown] => [
-        toStringValue(asRecord(item)?.node_id ?? "?"),
-        item,
-      ])
-    : Object.entries(isRecord(ne) ? ne : {});
-  for (const [nid, err] of entries) {
-    const errRec = asRecord(err);
-    const graphNode = graph?.[nid];
-    const graphClass = asRecord(graphNode)?.class_type;
-    const errClass = errRec?.class_type;
-    const classType: string =
-      (typeof errClass === "string" ? errClass : undefined) ??
-      (typeof graphClass === "string" ? graphClass : undefined) ??
-      "";
-    const inputErrors = errRec?.input_errors;
-    if (isRecord(inputErrors)) {
-      for (const [field, v] of Object.entries(inputErrors)) {
-        const vRec = asRecord(v);
-        const strMessage = typeof vRec?.message === "string" ? vRec.message : undefined;
-        const strDetails = typeof vRec?.details === "string" ? vRec.details : undefined;
-        const fromObject = (strMessage ?? strDetails ?? JSON.stringify(v)) || "配置错误";
-        const message = typeof v === "string" ? v : fromObject;
-        out.push({ nodeId: nid, classType, field, message });
-      }
-    } else if (typeof errRec?.message === "string") {
-      out.push({ nodeId: nid, classType, field: "", message: errRec.message });
-    } else if (typeof err === "string") {
-      out.push({ nodeId: nid, classType, field: "", message: err });
-    } else if (err !== null && err !== undefined && typeof err === "object") {
-      // 未知的结构化形状 —— 尽力序列化出来，绝不把信息丢掉。
-      out.push({
-        nodeId: nid,
-        classType,
-        field: "",
-        message: JSON.stringify(err),
-      });
-    }
+  for (const [nid, err] of collectValidationEntries(ne)) {
+    const errRec = asRecord(err) ?? undefined;
+    const classType = entryClassType(nid, errRec, graph);
+    out.push(...entryValidationErrors(nid, classType, err));
   }
   return out;
 }
@@ -157,10 +207,10 @@ export function extractValidationErrors(
 function isValidationError(v: unknown): v is ValidationError {
   return (
     isRecord(v) &&
-    typeof v.nodeId === "string" &&
-    typeof v.classType === "string" &&
-    typeof v.field === "string" &&
-    typeof v.message === "string"
+    typeof v["nodeId"] === "string" &&
+    typeof v["classType"] === "string" &&
+    typeof v["field"] === "string" &&
+    typeof v["message"] === "string"
   );
 }
 

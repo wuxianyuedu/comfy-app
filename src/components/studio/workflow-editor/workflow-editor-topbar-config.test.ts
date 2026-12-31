@@ -198,17 +198,26 @@ describe("IO 编辑 / 预览开关必须走 store 动作（ISSUE #400）", () =>
   });
 });
 
-/* 画布侧（`WorkflowEditorInner.tsx`）的预览关闭按钮同样是「关面板」的入口，
- * 它若绕开动作，预览面板收起、勾选框照样留在画布上。 */
+/* 画布侧（预览面板的关闭钮）同样是「关面板」的入口，它若绕开动作，预览面板
+ * 收起、勾选框照样留在画布上。动作本体在 `useIoEditActions`（薄封装 store 动作
+ * `setIoPreviewOpen`），`WorkflowEditorInner` 只负责取出来递给视图、视图那边是
+ * 关闭回调 —— 两层的接线都要真的在，所以分两份钉。 */
 describe("画布侧关闭预览也走 store 动作（ISSUE #400）", () => {
-  const source = readFileSync(path.resolve(__dirname, "WorkflowEditorInner.tsx"), "utf8");
-  const code = stripComments(source, { trailing: true });
+  const innerSource = readFileSync(path.resolve(__dirname, "WorkflowEditorInner.tsx"), "utf8");
+  const innerCode = stripComments(innerSource, { trailing: true });
+  const viewSource = readFileSync(path.resolve(__dirname, "WorkflowEditorBodyView.tsx"), "utf8");
+  const viewCode = stripComments(viewSource, { trailing: true });
 
   it("不直接 setState 写 ioPreviewOpen", () => {
-    expect(code).not.toMatch(/setState\([\s\S]{0,120}?ioPreviewOpen/);
+    expect(innerCode).not.toMatch(/setState\([\s\S]{0,120}?ioPreviewOpen/);
+    expect(viewCode).not.toMatch(/setState\([\s\S]{0,120}?ioPreviewOpen/);
   });
 
   it("预览开关调到了 store 动作", () => {
-    expect(code).toContain("setIoPreviewOpen(");
+    /* 容器：动作从 useIoEditActions 取，再按 prop 递进视图。 */
+    expect(innerCode).toContain("useIoEditActions({ ioApi })");
+    expect(innerCode).toContain("setIoPreviewOpen={state.setIoPreviewOpen}");
+    /* 视图：关闭预览的出口就是那个动作（关它时 store 一并退编辑模式）。 */
+    expect(viewCode).toContain("setIoPreviewOpen(false)");
   });
 });

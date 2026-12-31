@@ -29,8 +29,8 @@ import { FilmStudioPropertyPanel } from "./FilmStudioPropertyPanel";
  * + lib/film/bgm-client.ts，常量与类型在 film-studio-config.ts。本文件只做渲染与上抛事件，对外导出名
  * 与组件签名保持不变（消费方 app/workspace/page.tsx 零改动）。视觉区域拆在同目录（本组件只持有时间轴本地状态与组合）。
  */
-export const FilmStudio = () => {
-  const c = useFilmStudio();
+export const FilmStudio = ({ projectId }: { projectId?: string | undefined } = {}) => {
+  const c = useFilmStudio(projectId);
   const readiness = useComfyReadiness();
 
   /* ── 时间轴编辑器状态：纯视觉、无网络副作用，故留在视图层 ── */
@@ -67,9 +67,9 @@ export const FilmStudio = () => {
 
   /* 空态出口：把项目页切到工坊的「镜头生图」分区（项目页容器订阅 project:section）。 */
   const handleGoToShots = useCallback(() => {
-    const projectId = c.activeProjectId;
-    if (projectId !== null && projectId !== "") {
-      requestProjectSection(projectId, "shots");
+    const targetProjectId = c.activeProjectId;
+    if (targetProjectId !== null && targetProjectId !== "") {
+      requestProjectSection(targetProjectId, "shots");
     }
   }, [c.activeProjectId]);
 

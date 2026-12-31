@@ -168,7 +168,7 @@ function pendingSections(lines) {
     const m = /^##\s+(?<title>.+?)\s*$/.exec(line);
     /* 解构 + 真值判据：`m.groups?.title` 是 `string | undefined`，而 `isPendingTitle(…)` 要的
      * 是 `string` —— 在这里收掉，比在下面两处（判据与 `out.push`）各写一遍强。 */
-    const title = m?.groups?.title;
+    const title = m?.groups?.["title"];
     if (!title || !isPendingTitle(title)) {
       return;
     }
@@ -179,8 +179,8 @@ function pendingSections(lines) {
     for (const probe of lines.slice(i + 1, i + 7)) {
       const a = ANCHOR_RE.exec(probe);
       if (a) {
-        rev = a.groups?.rev ?? null;
-        slug = a.groups?.slug ?? null;
+        rev = a.groups?.["rev"] ?? null;
+        slug = a.groups?.["slug"] ?? null;
         break;
       }
     }
@@ -270,7 +270,7 @@ function mergeInto(changelogText, fragments, version, anchorRev) {
   };
   let current = null;
   for (const line of lines.slice(start + 1, end)) {
-    const name = line.match(/^###\s+(?<name>.+)$/)?.groups?.name;
+    const name = line.match(/^###\s+(?<name>.+)$/)?.groups?.["name"];
     const section = name?.trim();
     if (section && SECTIONS.includes(section)) {
       current = section;

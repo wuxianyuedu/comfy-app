@@ -54,7 +54,7 @@ describe("findLandedPull：两档命中分开报 kind（sha 强证据 / ref 弱�
     const calls: Array<string> = [];
     const run = (_cmd: string, args: Array<string>): FakeResult => {
       calls.push(args.join(" "));
-      const page = Number(/--page (?<page>\d+)/.exec(args.join(" "))?.groups?.page ?? "1");
+      const page = Number(/--page (?<page>\d+)/.exec(args.join(" "))?.groups?.["page"] ?? "1");
       return okJson(pages[page - 1] ?? '{"status":200,"data":[]}');
     };
     return { run, calls };

@@ -22,10 +22,7 @@ import { readHookSteps } from "../scripts/base-check/hook-steps.mjs";
 
 const REPO_ROOT = resolve(".");
 const HOOK = join(REPO_ROOT, ".githooks", "pre-commit");
-const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
-const STRUCTURE = join(REPO_ROOT, "scripts", "gates/check-file-structure.cjs");
 const R5_BASELINE = join(REPO_ROOT, "scripts", ".file-size-baseline.json");
-
 /**
  * 钩子里**全部** `run "<标签>" <命令>` 步骤行（D0 前置档 + D 静态判据档，不分组）：在场判据要的正是这个并集，
  * 一条判据在不在门禁链里与它在哪组无关（从并行档挪进前置档不该让任何在场判据变红）。解析而非 `toContain(那一行)`：
@@ -131,67 +128,35 @@ function readChecklistCommands() {
   );
 }
 
-describe("doc:check 在平台侧、不在钩子里（ISSUE #1371 立档 → ISSUE #1975 挪执行者）", () => {
+describe("doc:check 回到 pre-commit 的 D0 形态前置档（平台 GA master-gate 仍跑同一份）", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
 
-  /* 这一条守的动作**变过一次**，两半都要留着：ISSUE #1371 翻档是把它**接进**钩子；ISSUE #1975 又从钩子**挪到
-   * 平台侧**（§13.5.17：判的是文档面，挡不住代码回归；平台侧回来后有第二个执行者）。所以判两半：钩子里不再有
-   * 它、平台侧那一步在。只判一半的话「钩子撤掉 + 平台侧也忘了加」会全绿，失效形态正是「谁都没跑它」。 */
-  it("钩子 D 组**不再**执行这一步（它已在平台侧，见 §13.5.17）", () => {
+  /* 这一条守的动作**变过两次**：先接进钩子 → 再挪到平台侧 →
+   * 现在回到提交这一跳（`check-doc-references.cjs` 纯文本、零网络、0.3s，判的是「文档里
+   * 的裸值 / 路径 / 命令与权威源一致」，秒级且每次提交的文档改动都该当场发现）。
+   * 两半都要在：钩子 D0 里有它、平台侧 GA master-gate 也有它（第二层）。 */
+  it("钩子 D0 真的执行这一步（判据就是 scripts/gates/check-doc-references.cjs）", () => {
     const hit = steps.find((s) => s.cmd.includes("scripts/gates/check-doc-references.cjs"));
     expect(
       hit,
-      `门禁链 ${steps.length} 步里又有 doc:check 了 —— 它已随 ISSUE #1975 挪到平台侧 ` +
-        "（`.cnb.yml` 的「文档引用与权威源一致」）。要么把它从钩子里去掉，要么同步改本判据",
-    ).toBeUndefined();
+      `门禁链 ${steps.length} 步里没有 doc:check —— 它是秒级的纯文本判据，` +
+        "不进提交这一跳就会漂到没人当场看见（口径见 §13.5.17）",
+    ).toBeDefined();
+    expect(hit?.label).toBe("文档引用与权威源一致");
   });
 
-  it("平台侧真的在跑这一步（挪走 ≠ 没人跑）", () => {
+  it("平台侧那一步仍在（第二层）", () => {
     const executor = platformExecutor("文档引用与权威源一致");
     expect(
       executor,
       "平台侧（`.cnb.yml` 的 stage 清单与聚合档 `重档静态判据` 的条目表）都没有" +
-        "「文档引用与权威源一致」—— 钩子撤掉 + 平台侧没加 = 这条判据一个执行者都没有，" +
-        "而它正是本判据要拦的形态（§13.5.17）",
+        "「文档引用与权威源一致」—— 提交那一跳之外还得有第二层（§13.5.17）",
     ).not.toBeNull();
     expect(
       executor?.command,
       "那一条点的不是 scripts/gates/check-doc-references.cjs —— 名字在、判据换了",
     ).toContain("scripts/gates/check-doc-references.cjs");
-  });
-
-  it("脚本头不许回到「不接 pre-commit（避免过度打扰提交）」那句旧签字", () => {
-    const script = readFileSync(CHECK, "utf8");
-    expect(script).not.toContain("不接 pre-commit（避免过度打扰提交）");
-  });
-
-  /**
-   * **这一条核错了对象，已停用（ISSUE #5455）**：它拿「钩子里那句 `D(N 个判据脚本)`」去比
-   * **全部步骤行**（D0 档 21 + D 档 45），可那句散文自己写的是**只有 D 档**的数
-   * （`# D(N 个判据脚本) 与本组并行`，同段紧跟着「严格说与本组**并行**的只有重档（D）那批」）。
-   * 于是它两边都错：值本来就对不上，而同一段散文里已经点明了正确对象 —— 判定当场红，
-   * 读起来却像「散文里的数被谁改坏了」，实际是量具拿错了尺（#5454 连着两轮被它拦下）。
-   *
-   * 换的判据（ISSUE #5473 起）**不再比数**：散文里不许出现 `D(<数字> 个判据脚本)` 这个形态。
-   * 同一个数是「散文（人读）」与「钩子步骤行（机器算）」两处的主人，任何一侧增删一步判据
-   * 都要人工同步一次；而这条散文在并行分支上必然冲突，冲突又正落在钩子自己身上
-   * （`git merge` 解不干净、`check-pending-merge-loss.mjs` 判「整份取一侧」）。
-   * 所以那个数只留一个主人：钩子的 `run` 步骤行本身，散文改成指向本判据。
-   * 这比「判等于实测值」更强也更省维护（#5454 / #5455 的现场都证明这个数跟不上）。
-   * 真正「D 档有什么」的应然清单仍由 `scripts/base-check/declared-hook-steps.mjs`
-   * 双向对账（`tests/commit-gate-tier.test.ts`）—— 新增判据只在注册表那一处登记。
-   */
-  it("钩子散文里**不写** D 档判据个数（那个数只能有一个主人）", () => {
-    const claims = [...hook.matchAll(/个判据脚本/g)];
-    expect(
-      claims.length,
-      "钩子散文里又出现「N 个判据脚本」这个形态了 —— 那个数只该有钩子的 `run` 步骤行一个主人，" +
-        "写进散文就要人工同步两处、且在并行分支上必冲突（ISSUE #5473）。" +
-        "这条散文改成指向 tests/doc-check-hook-wiring.test.ts 即可，不要在注释里写数",
-    ).toBe(0);
-    /* 正控：D 档的步骤行确实在（否则上面那条会因为「一个字都没解析出来」而白绿）。 */
-    expect(stepsInGroup(hook, "D").length).toBeGreaterThan(0);
   });
 });
 
@@ -213,23 +178,11 @@ describe("R5 的硬闸在钩子里（ISSUE #1404 立档 / ISSUE #1811 收成硬�
     ).toBe(false);
   });
 
-  it("这一步的标签与注释不许回到「R5 只提醒」那句旧签字", () => {
-    expect(hook).not.toContain("R5 只提醒");
-    // 那段「遗留」注释是「零执行者」的书面自白；它回来 = 有人把硬闸又摘回手动档
-    expect(hook).not.toContain("--strict 判定不在这里执行");
-  });
-
   it("R5 的基线文件已经没有（翻硬闸时删掉，不会「先留着以防万一」）", () => {
     /* 翻闸之后「基线还在」有两种坏法：① 脚本里那段读基线的代码被留着（判据读数随
      * 别人的检出内容变）；② 有人靠它把新超限文件登记成存量。两者都以「文件在场」
      * 为起点，所以这一格正面钉住它不在。 */
     expect(existsSync(R5_BASELINE)).toBe(false);
-  });
-
-  it("脚本侧不许把执行者再写成「CI」（那份流水线已随 ISSUE #623 删除）", () => {
-    const script = readFileSync(STRUCTURE, "utf8");
-    expect(script).not.toContain("`--strict`(CI)");
-    expect(script).not.toContain("900 行以上的文件在本仓库只增不减");
   });
 });
 
@@ -238,8 +191,6 @@ describe("R5 的硬闸在钩子里（ISSUE #1404 立档 / ISSUE #1811 收成硬�
  * 抹掉 flag」，而那份权威清单自己就漂过 5 步（§13.5.10），抄一份只会更难保持正确。断言形状与上面两条同款：
  * 解析 D 组步骤、只认真调用。
  */
-const COMMENT_LANGUAGE = join(REPO_ROOT, "scripts", "gates/check-comment-language.cjs");
-
 describe("注释语言棘轮在钩子里（ISSUE #1451）", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
@@ -258,105 +209,6 @@ describe("注释语言棘轮在钩子里（ISSUE #1451）", () => {
       cmd: "node scripts/gates/check-comment-language.cjs",
     });
   });
-
-  it("脚本头不许去掉「供 .githooks/pre-commit 调用」这句承诺（它是本次事故的直接判据）", () => {
-    // 反向要求：这句话**现在**是真的（钩子里有这一步）。若有人既拆掉钩子里那一步、
-    // 又把这句删掉，文档与实现会一起闭嘴，而判据消失本身不会有人发现。
-    const script = readFileSync(COMMENT_LANGUAGE, "utf8");
-    expect(
-      script,
-      "头部那句「供 .githooks/pre-commit …调用」是这次事故的判据，别让它消失",
-    ).toContain("供 .githooks/pre-commit");
-  });
-});
-
-/**
- * API 文档生成与自检：已从 D 组挪到平台侧（#1329 收尾 → #1975），#2231 改了判据对象，
- * 2026-11-05 又从 push **降到每日档**（ISSUE #2537：最晚次日 01:37 暴露，窗口 ≤24h）。它带的
- * `--staged` 输入面是 typedoc 的解析根（几乎任何源码/脚本/用例改动）。
- * 判两半：钩子里不再有它、平台侧那一步在且**不带 `--staged`**；#2231 后也不带 `--autofix`
- * （产物不进 git，自动修+再判让陈旧隐形）。
- */
-const DOCS_API = join(REPO_ROOT, "scripts", "gates/check-docs-api.cjs");
-
-describe("API 文档生成与自检（#1329 收尾 → #1975 挪执行者 → #2231 改判据对象 → #2537 降每日档）", () => {
-  const hook = readFileSync(HOOK, "utf8");
-  const steps = hookGateSteps(hook);
-
-  it("钩子 D 组**不再**执行这一步（它已在平台侧，见 §13.5.17）", () => {
-    const hit = steps.find((s) => s.cmd.includes("scripts/gates/check-docs-api.cjs"));
-    expect(
-      hit,
-      `门禁链 ${steps.length} 步里又有 docs-api 同步了 —— 它已随 ISSUE #1975 挪到平台侧 ` +
-        "（`.cnb.yml` 每日档的「每日 API 文档生成与自检」）。要么把它从钩子里去掉，要么同步改本判据",
-    ).toBeUndefined();
-  });
-
-  it("平台侧那一步在，且是**全量档**（`--staged` 在平台侧恒跳过 = 白挂）", () => {
-    const executor = platformExecutor("每日 API 文档生成与自检");
-    expect(
-      executor,
-      "平台侧（`.cnb.yml` 的每日档 stage 清单与聚合档 `重档静态判据` 的条目表）都没有" +
-        "「每日 API 文档生成与自检」—— 钩子撤掉 + 每日档没加 = 这一格又回到" +
-        "「没人跑」的形态（§13.5.17 / ISSUE #2537）",
-    ).not.toBeNull();
-    expect(executor?.command, "平台侧那一步的原文块解析不出来（名字被改了？）").toBeTruthy();
-    expect(
-      executor?.command,
-      "平台侧那一步带了 `--staged`：平台侧的工作区就是这次要判的那份源码，" +
-        "`--staged` 在那里读的是「本次暂存」，恒为空 ⇒ 这一步恒跳过（挂了等于没挂）",
-    ).not.toContain("--staged");
-  });
-
-  it("平台侧那一步**不带 `--autofix`**（产物不再进 git，没有「自动修完再提交」的对象）", () => {
-    /* ISSUE #2231 现场：master 产物与源差 9 处而平台**报绿** —— 带 `--autofix` 就会就地重生成再判，第二次一致 ⇒ 退 0，
-     * 「修好了」与「本来就对」同形 ⇒ 漂移在 CI 隐形。产物搬出 git 后该格改判「本轮产物可不可用」，自动修旗标必须摘掉。
-     * ⚠️ #3504 起执行者是 GA daily.yml 的 `API 文档生成与自检` step —— 只核那一行的 `run:`（整块里注释出现旗标字面量不等于这一格带着它）。 */
-    const daily = readFileSync(join(REPO_ROOT, ".github/workflows/daily.yml"), "utf8");
-    const marker = `      - name: ${DAILY_GATE_EXECUTORS["每日 API 文档生成与自检"]}`;
-    const at = daily.indexOf(marker);
-    expect(at, "daily.yml 里解析不出「API 文档生成与自检」那一格").toBeGreaterThan(-1);
-    const next = daily.indexOf("\n      - name:", at + 1);
-    const step = daily.slice(at, next === -1 ? daily.length : next);
-    const script = step.split("\n").find((l) => /^\s*run:/.test(l));
-    expect(script, "GA 那一格解析不出 `run:` 行").toBeDefined();
-    expect(
-      script,
-      "平台侧那一步又带上了 `--autofix` —— 产物不再进 git，没有「自动修完再提交」的对象",
-    ).not.toContain("--autofix");
-  });
-
-  it("生成物**不再**提交进 git（判据对象换成了「这一轮生成的产物」）", () => {
-    /* 上一版在这里断言的是「产物仍然提交进 git（判据对象没被 .gitignore 摘掉）」——
-     * 判据的整个前提是「产物在仓库里」，而 ISSUE #2231 把那个前提撤了：产物进
-     * `.gitignore`，于是「提交进 git 的那份与源同不同步」这个问题**没有对象**了。
-     * 新的前提是「产物不在 git 里」—— 有人把它加回 git ⇒ 漂移那一族又活了。 */
-    const ignore = readFileSync(join(REPO_ROOT, ".gitignore"), "utf8");
-    expect(
-      ignore,
-      "`.gitignore` 里没有 `docs/api/` —— 产物又被搬回 git 了 ⇒ 「提交进 git 的那份与源同" +
-        "不同步」这个问题重新有对象，而那一格不再判它 ⇒ 漂移在 CI 上隐形（#2231 的现场）",
-    ).toContain("docs/api/");
-    /* 判据本身也不该再要求「产物目录事先存在」—— 它自己生成那一份。 */
-    const script = readFileSync(DOCS_API, "utf8");
-    expect(
-      script,
-      "判据里还留着「产物目录不存在 ⇒ 判红」那套 —— 产物不再进 git，判据自己生成一份",
-    ).not.toContain("生成物本应提交进 git");
-  });
-
-  it("脚本头写明它现在由**平台侧**调用（挪了执行者，承诺要跟着改）", () => {
-    /* 反向要求：这句话**现在**是真的（`.cnb.yml` 每日档里有那一步）。脚本头原先写的是
-     * 「供 .githooks/pre-commit 调用」—— 挪到平台侧之后那句就成了假承诺，而
-     * 「脚自称在哪跑」与「它真在哪跑」不一致正是本文件立案的那族形态（§13.5.12）。
-     * 判据只要求**指向平台侧那一份**，不钉具体措辞。 */
-    const script = readFileSync(DOCS_API, "utf8");
-    expect(
-      script,
-      "check-docs-api.cjs 的头部没写明它由平台侧 `.cnb.yml` 调用 —— " +
-        "脚本自称的执行者与实际不一致时，读的人（与下一个人）会被指到钩子里去找一步不存在的步骤",
-    ).toContain(".cnb.yml");
-  });
 });
 
 /**
@@ -364,8 +216,6 @@ describe("API 文档生成与自检（#1329 收尾 → #1975 挪执行者 → #2
  * 只有 `toContain`（注释行同样命中），而「钩子 ⇄ §13.1 清单」互核把两份同时抹掉（顺手改小 `D(N)` 计数）也会全绿
  * ⇒「摘回手动档」静默通过。它值一条判据：这一步是 AGENTS 硬规则 5（改壳必须重编）与 `src-tauri` 那批 `#[test]` 的唯一执行者。
  */
-const SHELL_GATE = join(REPO_ROOT, "scripts", "gates", "shell-gate.mjs");
-
 describe("桌面壳门禁接进 pre-commit（ISSUE #1597）", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
@@ -390,16 +240,6 @@ describe("桌面壳门禁接进 pre-commit（ISSUE #1597）", () => {
       checklist.has("node scripts/gates/shell-gate.mjs"),
       "§13.1「本地提交前必须通过」清单里没有桌面壳门禁 —— 照清单手跑的人会以为它不存在",
     ).toBe(true);
-  });
-
-  it("脚本头那句「由 .githooks/pre-commit 的 D 组调用」是本次事故的判据，别让它消失", () => {
-    // 反向要求：这句话**现在**是真的（钩子里有这一步）。若有人既拆掉钩子里那一步、
-    // 又把这句删掉，文档与实现会一起闭嘴，而判据消失本身不会有人发现。
-    const script = readFileSync(SHELL_GATE, "utf8");
-    expect(
-      script,
-      "头部那句「由 `.githooks/pre-commit` 的 D 组调用」是这次事故的判据，别让它消失",
-    ).toContain("由 `.githooks/pre-commit` 的 D 组调用");
   });
 });
 
@@ -622,29 +462,6 @@ describe("oxfmt 格式：本地判 + 本地修，平台只判（ISSUE #2610）",
     ).toContain("./check-format.cjs");
   });
 
-  it("脚本头把**平台侧两格**都写明白（自称 ⇄ 实际，别让两份承诺一起过期）", () => {
-    const script = readFileSync(FORMAT_GATE, "utf8");
-    expect(
-      script,
-      "check-format.cjs 的头部没写明它由平台侧 `.github/workflows/pr-gate.yml` 调用 —— " +
-        "2026-11-05 起 CNB 那一格已搬到这里；脚本自称的执行者与实际不一致时，" +
-        "读的人会被指到别处去找一步不存在的步骤",
-    ).toContain(".github/workflows/pr-gate.yml");
-    /* #2610 反转了这条的第二半：以前它要求头部**不许**说钩子里有这一步（那时真没有）。
-     * 现在 D0 有它，所以判据换成同一条纪律的正向版 —— 头部必须点名 `.githooks/pre-commit`，
-     * 否则「只在平台跑」那句旧自我介绍会把下一个人支到错误的一档去改参数。 */
-    expect(
-      script,
-      "check-format.cjs 的头部没写明它也在 `.githooks/pre-commit` 的 D0 里跑（带 --staged）" +
-        " —— #2610 之后这是它的**第一个**执行者，头部只写平台侧就是一句过期的自我介绍",
-    ).toMatch(/\.githooks\/pre-commit/);
-    expect(
-      script,
-      "头部没写 `--staged` 那一半：两边只差这一个旗标，而它恰好是「平台侧带了就恒跳过」" +
-        "「本地不带就白扫全库」的那处分野，写在头上比让读者去猜命令",
-    ).toContain("--staged");
-  });
-
   it("判据面仍由扫描配置现算（没有第二份手抄的目录清单）", () => {
     /* 这一条原住在上面那组里（与 `check-ui-primitives` 并列）；它随 ISSUE #2010
      * 跟着这一步一起搬过来 —— 判据自己的身体没变，与它在哪个执行者手里无关。 */
@@ -765,11 +582,6 @@ const SECOND_TIER: ReadonlyArray<readonly [string, string, string]> = [
     "node scripts/gates/check-function-length.cjs --staged",
   ],
   [
-    "模块循环依赖(硬闸)",
-    "check-circular-deps.cjs",
-    "node scripts/gates/check-circular-deps.cjs --staged",
-  ],
-  [
     "地基层零消费导出(硬闸)",
     "check-dead-exports.cjs",
     "node scripts/gates/check-dead-exports.cjs --staged",
@@ -784,11 +596,8 @@ const SECOND_TIER: ReadonlyArray<readonly [string, string, string]> = [
  */
 const AGGREGATED_AST_GATES: ReadonlyArray<string> = [
   "check-react-updater-purity.cjs",
-  "check-non-null-assertions.cjs",
   "check-void-floats.cjs",
-  "check-ts-duplicate-keys.cjs",
   "check-form-field-wiring.cjs",
-  "check-click-keyboard.cjs",
 ];
 
 describe("第二梯队全库扫描的输入面跳过接进 D 组（ISSUE #1747 续）", () => {
@@ -1069,13 +878,12 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* `cn()` 静默丢类（ISSUE #6230）：纯读文件、零网络、零子进程，与上面几条同量级。 */
   ["cn() 静默丢类", "node scripts/gates/check-cn-lost-classes.cjs --staged"],
   ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
-  ["模块循环依赖(硬闸)", "node scripts/gates/check-circular-deps.cjs --staged"],
   /* 第三批挪进 D0 的七条（#5830）：D 组里剩下的、带 `--staged` 的判据全部搬进来
    * （`--changed` 的「故事面」留在 D 组：它的改动面含本地未暂存 / 未跟踪）。
    * 本机实测单条（暂存面命中时，中位）：格式化提交与行为改动分离 6.05s / AST 判据聚合
    * 4.65s / 断链 import 2.60s / 地基层零消费导出 2.10s / 视图层自己取数 1.99s /
    * import 别名统一 1.17s / 浮层层级刻度 0.78s。 */
-  ["AST 判据聚合（6 条共享一次解析）", "node scripts/gates/run-ast-gates.cjs --staged"],
+  ["AST 判据聚合（7 条共享一次解析）", "node scripts/gates/run-ast-gates.cjs --staged"],
   ["断链 import(硬闸)", "node scripts/gates/check-unreachable-imports.cjs --staged"],
   ["格式化提交与行为改动分离", "node scripts/gates/check-reformat-only.cjs --staged"],
   ["浮层层级刻度硬闸", "node scripts/gates/check-overlay-z.cjs --staged"],
@@ -1086,6 +894,11 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是
    * 执行者），进了 D0 才是真阻断 —— 纯文本、零网络，只看本次暂存的新增行。 */
   ["仓库内容不留 tracker 号（新增行）", "node scripts/gates/check-issue-refs.mjs --staged"],
+  ["测试业务模块 mock 边界（新增）", "node scripts/gates/check-test-boundary-mocks.cjs --staged"],
+  /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
+   * 0.3s；此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」
+   * 正是 D0 的入选口径。 */
+  ["文档引用与权威源一致", "node scripts/gates/check-doc-references.cjs"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。

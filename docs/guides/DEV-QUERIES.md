@@ -96,16 +96,8 @@ grep -n "u-title" src/app/globals.css
 ## 5.1 TypeScript：同一属性指定两次
 
 编辑器报 `ts(2783) 多次指定了 "x"`（**项目钉的 `typescript6` 对此不报** —— 同一处
-代码命令行全绿、编辑器标红），所以只能按语法形态扫：
-
-```bash
-node scripts/gates/check-ts-duplicate-keys.cjs              # 判定（有命中即退 1；默认不含 *.test.*）
-node scripts/gates/check-ts-duplicate-keys.cjs --report     # 只出清单，不判失败
-node scripts/gates/check-ts-duplicate-keys.cjs --with-tests # 连测试一起扫（不进钩子）
-node scripts/gates/check-ts-duplicate-keys.cjs --json       # 机器可读
-```
-
-它已接进 `.githooks/pre-commit` 的 D 组「TS 重复属性判定」（实测存量 0，硬闸）。
+代码命令行全绿、编辑器标红），现由 oxlint `no-dupe-keys` 在 `pnpm lint` 中判定；
+测试文件按夹具豁免。
 
 ## 6. 查看可用脚本
 
@@ -147,7 +139,11 @@ pnpm check
 
 ```bash
 pnpm status:checkout              # HEAD / 脏文件 / stash / worktree / 上次 ship 结论 / 本检出实例（缺省零网络，--fetch 只刷新引用）
+pnpm work:status                  # 开发状态一屏只读总览：领取中 / 高优待办 / CI 红单 / 开放 PR 与 CI 原值 / 可收分支 / 本检出实例（--json / --offline / --limit）
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
+pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
+pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）
+pnpm verify:changed              # 本地可信增量校验：改动面上的 format / lint / typecheck / 受影响用例四档一串（四档都调既有执行者）
 pnpm test:affected --report       # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
 pnpm ship --find-issues "关键词"  # 开工前查重单；取不满报「没取到」退 2，不读成「没有」

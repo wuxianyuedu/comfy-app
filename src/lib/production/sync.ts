@@ -3,7 +3,7 @@
 // 画布节点 ↔ 工坊镜头（Shot）的 shot 级双向映射。这是「工坊产出什么、画布就出现
 // 什么」的换算内核：两侧都经这里搬运，视图不各写一份（§12.12 去重、§17 逻辑收口）。
 //
-// 单一写入者（ADR §6.4）：
+// 单一写入者（画布与工坊共用同一批 Shot，只写自己那一面）：
 //   · 镜头「编辑面」（prompt / negative）—— 画布节点可改，回写进 Shot；
 //   · 镜头「生成态」（status / taskId / 产物 url）—— 由工坊/任务侧写，投影到节点；
 // 两侧写的是同一批 Shot 的不同字段，不互相覆盖。
@@ -11,6 +11,7 @@
 // 本文件只做「值怎么换算/合并」，不碰存储与渲染；接线（工坊写入、画布物化）在
 // Phase 3b/3c。
 
+import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isRecord } from "~/lib/is-record";
 import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { Shot } from "~/lib/workshop/types";
@@ -122,7 +123,7 @@ export function applyShotPatches<T extends ShotAnchoredNode>(
 /* ── 画布 → Shot 生成态回写（Phase 3c-2b）────────────────────────────────
  *  画布上对某镜头节点触发生图，产出的生成态（status / taskId / 结果 url）回写进
  *  对应 Shot，让工坊反映「画布上跑的镜头」。与 shotStatusToNodeStatus 对偶的反向
- *  映射收在一处。单一写入者（ADR §6.4）：这里只写生成态字段，绝不碰编辑面
+ *  映射收在一处。单一写入者：这里只写生成态字段，绝不碰编辑面
  *  （prompt/negative 是工坊写入面）。 */
 
 /** 画布节点生成态词表 → Shot.status 反向映射（与 shotStatusToNodeStatus 对偶）。
@@ -190,8 +191,9 @@ export function applyShotGeneration(
   return hit ? next : shots;
 }
 
-/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频、状态回落 idle、
+/** 单镜「退回让 AI 重做」（Phase 6 · P6-3b）：清空该镜已产出的图/视频/草图、状态回落 idle、
  *  并把 `rev` 自增，作为「用户改过」的显式信号 —— run 规划器据此把该镜重新纳入待办、只重做它。
+ *  同时写入新的随机 `params.seed`：重出必须换种子，且草图与正式图仍由该字段共享同一种子。
  *  作用于 production/draft 的 shots（unknown 记录）。无命中 → 原样返回入参引用。 */
 export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unknown> {
   let hit = false;
@@ -201,13 +203,16 @@ export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unkn
     }
     hit = true;
     const rev = typeof raw["rev"] === "number" && Number.isFinite(raw["rev"]) ? raw["rev"] : 0;
+    const params = isRecord(raw["params"]) ? raw["params"] : {};
     return {
       ...raw,
       imageUrl: undefined,
       clipUrl: undefined,
+      previewUrl: undefined,
       status: "idle",
       clipStatus: "idle",
       rev: rev + 1,
+      params: { ...params, seed: randomSeed() },
     };
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
@@ -236,8 +241,9 @@ export function applyShotLipSync(
 }
 
 /** 单镜「改提示词重新生成」（Phase 8 · P8-1a）：先把该镜 `prompt` 换成新值，再走 `applyShotRedo`
- *  的清产物 + rev 自增 —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、用新提示词重跑。
- *  复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。无命中 → 原样返回入参引用。 */
+ *  的清产物 + rev 自增 + 换新随机 seed —— 于是评审不合格时既改了文案、又让 run 规划器把它重新纳入待办、
+ *  用新提示词与新种子重跑。复用 `applyShotRedo` 这一原语做退回（§12.18 不在调用点重抄退回语义）。
+ *  无命中 → 原样返回入参引用。 */
 export function applyReprompt(
   shots: Array<unknown>,
   shotId: string,

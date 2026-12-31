@@ -59,7 +59,7 @@ export const CONTINUITY_ANCHORS = [
 ] as const;
 
 export type ContinuityAnchorKey = (typeof CONTINUITY_ANCHORS)[number];
-export type ShotAnchors = Partial<Record<ContinuityAnchorKey, string>>;
+export type ShotAnchors = Partial<Record<ContinuityAnchorKey, string | undefined>>;
 
 export const ANCHOR_LABELS: Record<ContinuityAnchorKey, string> = {
   ambience: "音床",

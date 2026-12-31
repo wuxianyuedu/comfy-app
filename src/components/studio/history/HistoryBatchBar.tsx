@@ -19,34 +19,28 @@ export const HistoryBatchBar = ({
   return (
     <>
       {/* 批量选择与操作（#5704）：选择集合按 id 跨页保持；动作只编排既有单条出口。 */}
-      {c.filteredCount > 0 && (
+      {(c.filteredCount > 0 || c.selection.count > 0) && (
         <div aria-label="批量选择与操作" className="mb-3 flex flex-wrap items-center gap-2">
-          <Button
-            className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-2.5"
-            onClick={c.selection.selectLoaded}
-            size="xs"
-            variant="outline"
-          >
-            选择已加载
-          </Button>
-          <Button
-            className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-2.5"
-            onClick={c.selection.selectFiltered}
-            size="xs"
-            variant="outline"
-          >
-            选择当前筛选结果
-          </Button>
+          {c.filteredCount > 0 && (
+            <Button
+              className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-2.5"
+              onClick={c.selection.selectLoaded}
+              size="xs"
+              variant="outline"
+            >
+              选择已加载（{c.filteredCount} 条）
+            </Button>
+          )}
           {c.selection.count > 0 && (
             <span className="text-ink-muted text-2xs tabular-nums">
-              已选 {c.selection.count} 条
+              已选 {c.selection.count} 条（当前已加载可操作 {c.selection.actionableCount} 条）
             </span>
           )}
           {c.selection.count > 0 && (
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <Button
                 className="rounded-lg px-2.5"
-                disabled={c.batch.busy}
+                disabled={c.batch.busy || c.selection.actionableCount === 0}
                 onClick={() => {
                   onAddToLibrary(c.tasks.filter((task) => c.selection.ids.has(task.id)));
                 }}
@@ -57,7 +51,7 @@ export const HistoryBatchBar = ({
               </Button>
               <Button
                 className="rounded-lg px-2.5"
-                disabled={c.batch.busy}
+                disabled={c.batch.busy || c.selection.actionableCount === 0}
                 onClick={() => {
                   void c.batch.copySelected();
                 }}
@@ -68,7 +62,7 @@ export const HistoryBatchBar = ({
               </Button>
               <Button
                 className="rounded-lg px-2.5"
-                disabled={c.batch.busy}
+                disabled={c.batch.busy || c.selection.actionableCount === 0}
                 onClick={() => {
                   void c.batch.openFolders();
                 }}
@@ -79,12 +73,12 @@ export const HistoryBatchBar = ({
               </Button>
               <Button
                 className="text-danger-strong rounded-lg px-2.5"
-                disabled={c.batch.busy}
+                disabled={c.batch.busy || c.selection.actionableCount === 0}
                 onClick={c.batch.removeSelected}
                 size="xs"
                 variant="ghost"
               >
-                删除记录
+                删除记录与产物
               </Button>
               <Button
                 className="rounded-lg px-2.5"

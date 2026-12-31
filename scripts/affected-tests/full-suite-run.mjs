@@ -88,6 +88,8 @@ import {
   PS_UNSAFE_ARG_RE,
   runPnpmSync,
 } from "../launcher-core/shell.mjs";
+import { isMainModule } from "../lib/cli.mjs";
+import { repoRoot } from "../lib/git.mjs";
 import {
   freshnessTrack,
   gitUser,
@@ -99,10 +101,8 @@ import { writeFreshness } from "../freshness/freshness-ledger-write.mjs";
 import { parseJunitPhaseCosts, planIsolatedRerun } from "./full-suite-run-parts.mjs";
 
 export { parseJunitPhaseCosts, planIsolatedRerun };
-
 const HERE = import.meta.dirname;
-const ROOT = path.resolve(HERE, "..", "..");
-
+const ROOT = repoRoot(HERE);
 /** 本档的登记（账文件 / 键 / 名字 / 「怎么跑」那条命令）。 */
 export const TRACK = freshnessTrack("full");
 
@@ -739,6 +739,6 @@ async function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(await main(process.argv.slice(2)));
 }

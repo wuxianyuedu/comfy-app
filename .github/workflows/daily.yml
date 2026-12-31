@@ -5,7 +5,7 @@
 # 用，拆成多 job 就要跨 job 传产物，那不是等价形态。唯一的例外是末尾那个 `daily-failure-issue`
 # job：它只读 jobs API、一个工作区产物都不碰，拆出去不损失等价性 —— 理由见下面那段）：
 #   安装依赖 → 同步数据库表结构 → 新鲜度账 → 生产构建 → ESLint 零警告 →
-#   浏览器安装 → 全量E2E → API 文档自检 → 单元测试（排最后，与 CNB「最容易出问题的放最后」同口径）
+#   浏览器安装 → 全量E2E → 单元测试（排最后，与 CNB「最容易出问题的放最后」同口径）
 #   → 失败时补一步环境证据（dmesg 的 OOM 行 + 内存读数；ISSUE #3333，`if: failure()`
 #   只花在红的那一跑 —— 重格死成「子进程被信号打死 / 没有读数」时，OOM 不再停在「最大嫌疑」）
 #   → 镜像漂移判据（CNB master vs GitHub master；ISSUE #3252 的每日兜底，放最末尾）。
@@ -157,6 +157,15 @@ jobs:
         if: always()
         run: node scripts/gates/check-bundle-budget.cjs --summary
 
+      # 第三方许可证合规（依赖许可白名单 / 禁入判据）：`pnpm license:check` 读
+      # `pnpm licenses list` 与 `Cargo.lock`，明确禁入（AGPL / GPL / SSPL / BSL /
+      # 非商业 / 专有）即红；unknown 只记账不阻断。此前它只在按需档（package.json 的
+      # `license:check`），没有任何定时执行者 —— 新增依赖带进一个 GPL 包时没人当场知道。
+      # 预算 5m 与同档读数步一致：纯本地读取，实测秒级。
+      - name: 第三方许可证合规（license:check）
+        timeout-minutes: 5
+        run: pnpm license:check
+
       - name: ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）
         env:
           # 全量 lint 在这一格 OOM 过（runner 7GB RAM，V8 默认老生代上限约 2GB 不够）。
@@ -201,13 +210,6 @@ jobs:
         env:
           COMFY_E2E_SERVER: "start"
         run: node scripts/e2e/e2e-run.mjs
-
-      - name: API 文档生成与自检（cnb 同款判据一字不改）
-        # 2026-11-05 从 CNB push 档撤到每日档（ISSUE #2537）：PR 侧不再即时判，
-        # 最晚次日 01:00 在这一跑暴露（窗口 ≤24h）。位置与 CNB 每日档同一处 ——
-        # 全量E2E 之后、单元测试之前（后者必须是最后一个会红的格）。
-        timeout-minutes: 30 # CNB `每日 API 文档生成与自检` 走平台默认 30m
-        run: node scripts/gates/check-docs-api.cjs
 
       - name: 仓库内容的 tracker 引用核对（新增行不留号）
         # 政策（AGENTS 第 34 条 / 规范 §13.13）：仓库内容不留 tracker 引用 —— 结论、取舍、修法

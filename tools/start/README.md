@@ -30,15 +30,14 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 `pnpm` 脚本，对照表见
 [launch-and-build.md §9.5](../../docs/standards/launch-and-build.md)：
 
-| 目的                              | Windows 双击                | Linux / macOS                                                                        |
-| --------------------------------- | --------------------------- | ------------------------------------------------------------------------------------ |
-| 启动开发环境                      | `start-web.ps1`             | `pnpm dev`                                                                           |
-| 质量门禁（三项）                  | `verify-quality.ps1`        | `pnpm check:all`                                                                     |
-| 只跑测试                          | `run-tests.ps1`             | `pnpm test:file` / `pnpm test:full`                                                  |
-| 生成原文文档                      | `../docs/generate-docs.ps1` | `pnpm doc:gen`                                                                       |
-| 初始化 `.env`                     | `run-local.ps1`             | `pnpm env:init`                                                                      |
-| 起组件工作台                      | `storybook.ps1`             | `pnpm storybook`                                                                     |
-| 探测开发盘红利并调优              | `tune-dev-drive.ps1`        | `pnpm dev:drive`                                                                     |
-| 体检开发环境（十项三态 + 下一步） | `doctor.ps1`                | `pnpm doctor:env`（`pnpm run doctor` 为兼容别名；裸 `pnpm doctor` 是 pnpm 内建诊断） |
-| 获取每日纯壳并补齐快捷方式        | `fetch-daily-shell.ps1`     | `pnpm fetch:daily-shell`                                                             |
-| 打开独立工具台（自动开浏览器）    | `toolbox.ps1`               | `pnpm toolbox -- --open`                                                             |
+| 目的                              | Windows 双击            | Linux / macOS                                                                        |
+| --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
+| 启动开发环境                      | `start-web.ps1`         | `pnpm dev`                                                                           |
+| 质量门禁（三项）                  | `verify-quality.ps1`    | `pnpm check:all`                                                                     |
+| 只跑测试                          | `run-tests.ps1`         | `pnpm test:file` / `pnpm test:full`                                                  |
+| 初始化 `.env`                     | `run-local.ps1`         | `pnpm env:init`                                                                      |
+| 起组件工作台                      | `storybook.ps1`         | `pnpm storybook`                                                                     |
+| 探测开发盘红利并调优              | `tune-dev-drive.ps1`    | `pnpm dev:drive`                                                                     |
+| 体检开发环境（十项三态 + 下一步） | `doctor.ps1`            | `pnpm doctor:env`（`pnpm run doctor` 为兼容别名；裸 `pnpm doctor` 是 pnpm 内建诊断） |
+| 获取每日纯壳并补齐快捷方式        | `fetch-daily-shell.ps1` | `pnpm fetch:daily-shell`                                                             |
+| 打开独立工具台（自动开浏览器）    | `toolbox.ps1`           | `pnpm toolbox -- --open`                                                             |

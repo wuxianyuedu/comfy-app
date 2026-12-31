@@ -49,8 +49,7 @@ export function useLazyChunkFallback(label: string): (error: Error | null) => Re
       isChunkLoadFailure(error) ? (
         <ChunkReloadFallback label={label} onReload={onReload} />
       ) : /* 不是分块失败 → `null` = 不接管，交回 `ErrorBoundary` 自己的降级 UI
-       * （业务错误不该被说成「文件没加载上」）。 */
-      null,
+       * （业务错误不该被说成「文件没加载上」）。 */ null,
     [label, onReload],
   );
 }

@@ -7,17 +7,21 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchHistoryTasks, probeGlobalTaskCount } from "~/lib/project-canvas/history-panel-client";
+import {
+  fetchHistoryTaskPage,
+  probeGlobalTaskCount,
+  type HistoryTaskPage,
+} from "~/lib/project-canvas/history-panel-client";
 import type { HistoryTaskRow } from "~/lib/project-canvas/history-panel-types";
 
 import { useHistoryPanel } from "./use-history-panel";
 
 vi.mock("~/lib/project-canvas/history-panel-client", () => ({
-  fetchHistoryTasks: vi.fn(),
+  fetchHistoryTaskPage: vi.fn(),
   probeGlobalTaskCount: vi.fn(),
 }));
 
-const mockedFetch = vi.mocked(fetchHistoryTasks);
+const mockedFetch = vi.mocked(fetchHistoryTaskPage);
 const mockedProbe = vi.mocked(probeGlobalTaskCount);
 
 function row(over: Partial<HistoryTaskRow> = {}): HistoryTaskRow {
@@ -37,6 +41,16 @@ function row(over: Partial<HistoryTaskRow> = {}): HistoryTaskRow {
   };
 }
 
+function page(tasks: Array<HistoryTaskRow>, over: Partial<HistoryTaskPage> = {}): HistoryTaskPage {
+  return {
+    tasks,
+    hasMore: false,
+    nextScanCursor: tasks.length,
+    total: tasks.length,
+    ...over,
+  };
+}
+
 /** `setInterval` spy 拿到的回调是运行时值：先确认可调用再调用。 */
 function isCallable(value: unknown): value is () => void {
   return typeof value === "function";
@@ -45,7 +59,7 @@ function isCallable(value: unknown): value is () => void {
 beforeEach(() => {
   mockedFetch.mockReset();
   mockedProbe.mockReset();
-  mockedFetch.mockResolvedValue([]);
+  mockedFetch.mockResolvedValue(page([]));
   mockedProbe.mockResolvedValue(0);
 });
 
@@ -112,12 +126,14 @@ describe("useHistoryPanel", () => {
   });
 
   it("activeCount 只数 RUNNING / QUEUED", async () => {
-    mockedFetch.mockResolvedValue([
-      row({ id: "a", status: "RUNNING" }),
-      row({ id: "b", status: "QUEUED" }),
-      row({ id: "c", status: "SUCCEEDED" }),
-      row({ id: "d", status: "FAILED" }),
-    ]);
+    mockedFetch.mockResolvedValue(
+      page([
+        row({ id: "a", status: "RUNNING" }),
+        row({ id: "b", status: "QUEUED" }),
+        row({ id: "c", status: "SUCCEEDED" }),
+        row({ id: "d", status: "FAILED" }),
+      ]),
+    );
     const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
     await expect.poll(() => result.current.tasks).toHaveLength(4);
     expect(result.current.activeCount).toBe(2);
@@ -138,7 +154,7 @@ describe("useHistoryPanel", () => {
   });
 
   it("本项目有记录时不探测全局（省一次请求）", async () => {
-    mockedFetch.mockResolvedValue([row()]);
+    mockedFetch.mockResolvedValue(page([row()]));
     const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
     await expect.poll(() => result.current.tasks).toHaveLength(1);
     expect(mockedProbe).not.toHaveBeenCalled();
@@ -148,7 +164,7 @@ describe("useHistoryPanel", () => {
     const clearSpy = vi.spyOn(globalThis, "clearInterval");
     const setSpy = vi.spyOn(globalThis, "setInterval");
 
-    mockedFetch.mockResolvedValue([row({ status: "RUNNING" })]);
+    mockedFetch.mockResolvedValue(page([row({ status: "RUNNING" })]));
     const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
     await expect.poll(() => result.current.activeCount).toBe(1);
 
@@ -156,7 +172,7 @@ describe("useHistoryPanel", () => {
     expect(started).toHaveLength(1);
 
     // 轮询推进 → 拉到「已完成」→ 定时器被清掉
-    mockedFetch.mockResolvedValue([row({ status: "SUCCEEDED" })]);
+    mockedFetch.mockResolvedValue(page([row({ status: "SUCCEEDED" })]));
     act(() => {
       const tick = started[0]?.[0];
       if (isCallable(tick)) {
@@ -175,7 +191,7 @@ describe("useHistoryPanel", () => {
     const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
     await expect.poll(() => result.current.error).toBe("读取历史记录失败");
 
-    mockedFetch.mockResolvedValue([row()]);
+    mockedFetch.mockResolvedValue(page([row()]));
     act(() => {
       result.current.refresh();
     });
@@ -187,7 +203,7 @@ describe("useHistoryPanel", () => {
 
   it("轮询拿到内容相同的行时沿用旧数组引用（#5124）", async () => {
     /* 4s 一拍回来的是新 JSON 对象；值没变就不该让 80 行全部重渲。 */
-    mockedFetch.mockResolvedValue([row()]);
+    mockedFetch.mockResolvedValue(page([row()]));
     const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
     await expect.poll(() => result.current.tasks).toHaveLength(1);
     const before = result.current.tasks;
@@ -197,6 +213,67 @@ describe("useHistoryPanel", () => {
     await expect.poll(() => mockedFetch.mock.calls.length).toBe(2);
     await expect.poll(() => result.current.loading).toBe(false);
     expect(result.current.tasks).toBe(before);
+  });
+
+  it("加载更多：按服务端 cursor 追加下一页，并更新 hasMore", async () => {
+    mockedFetch
+      .mockResolvedValueOnce(
+        page([row({ id: "a" })], { hasMore: true, nextScanCursor: 80, total: 120 }),
+      )
+      .mockResolvedValueOnce(
+        page([row({ id: "b" })], { hasMore: false, nextScanCursor: 120, total: 120 }),
+      );
+    const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
+    await expect.poll(() => result.current.tasks).toHaveLength(1);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.canLoadMore).toBe(true);
+
+    act(() => {
+      result.current.loadMore();
+    });
+    await expect.poll(() => result.current.tasks).toHaveLength(2);
+    expect(mockedFetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: 80, projectId: "p-1", take: 80 }),
+    );
+    expect(result.current.tasks.map((task) => task.id)).toEqual(["a", "b"]);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.canLoadMore).toBe(false);
+  });
+
+  it("加载更多失败：保留已有列表，只把错误写入状态", async () => {
+    mockedFetch
+      .mockResolvedValueOnce(page([row({ id: "a" })], { hasMore: true, nextScanCursor: 80 }))
+      .mockRejectedValueOnce(new Error("网络错误"));
+    const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
+    await expect.poll(() => result.current.tasks).toHaveLength(1);
+
+    act(() => {
+      result.current.loadMore();
+    });
+    await expect.poll(() => result.current.error).toBe("网络错误");
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.loadingMore).toBe(false);
+  });
+
+  it("加载更多后刷新：按已加载条数重取，不把已展开的行冲回 80 条", async () => {
+    mockedFetch
+      .mockResolvedValueOnce(page([row({ id: "a" })], { hasMore: true, nextScanCursor: 80 }))
+      .mockResolvedValueOnce(page([row({ id: "b" })], { hasMore: false, nextScanCursor: 2 }))
+      .mockResolvedValueOnce(page([row({ id: "a" }), row({ id: "b" })]));
+    const { result } = renderHook(() => useHistoryPanel({ projectId: "p-1" }));
+    await expect.poll(() => result.current.tasks).toHaveLength(1);
+    act(() => {
+      result.current.loadMore();
+    });
+    await expect.poll(() => result.current.tasks).toHaveLength(2);
+
+    act(() => {
+      result.current.refresh();
+    });
+    await expect.poll(() => mockedFetch.mock.calls.length).toBe(3);
+    expect(mockedFetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: 0, projectId: "p-1", take: 80 }),
+    );
   });
 
   it("显示密度是纯视觉偏好，切换不触发重新拉取", async () => {

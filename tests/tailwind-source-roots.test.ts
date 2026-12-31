@@ -137,7 +137,7 @@ describe("源扫描根是显式名单", () => {
     }
 
     const forbidden = declared.filter((rel) =>
-      FORBIDDEN_IN_ROOTS.some((dir) => rel.replace(/^[./]+/, "") === dir),
+      FORBIDDEN_IN_ROOTS.includes(rel.replace(/^[./]+/, "")),
     );
     expect(
       forbidden,

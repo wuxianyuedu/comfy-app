@@ -42,9 +42,8 @@
 #      「改你刚 stage 的东西」，不依赖其它组的结论，也不是「等测试告诉你为什么」；
 #   ② 落在**整组预算**里。这一档是串行的 ⇒ 它的墙钟就是全部入选判据之和（并行档不是），
 #      所以预算按**组**算而不是按条算：一次真实绿提交的读数是 **D0 组 16.1s（步之和 15.4s）**。
-#      按条筛会把「一条就吃掉整份预算」的判据放进来 —— 逐条的耗时基线见
-#      `docs/audits/2026-10-16-hook-baseline-map.md`（那份快照的中位与本钩子文件的账跨着
-#      不同的负载窗口，差几倍是常态）：`文件结构硬规则(R1-R12，R5 硬闸)` 9.4s、
+#      按条筛会把「一条就吃掉整份预算」的判据放进来 —— 逐条的耗时基线里（中位跨着不同的
+#      负载窗口，差几倍是常态）：`文件结构硬规则(R1-R12，R5 硬闸)` 9.4s、
 #      `jsx-a11y 规则开关⇄判据（§6.12）` **31.3s —— 单它一条就超过整份预算**。
 #      这两条**明知同属「形态」这一族**也刻意留在 D 里：贵的判据放在并行档里是**免费**的
 #      （反正墙钟由 C 决定），挪进串行前置档就是给每一次绿提交加税。
@@ -116,6 +115,11 @@ node scripts/gates/check-branch-guard.cjs || exit 1
 # 各组输出写到各自日志，跑完再按组归属打印（并行 stdout 交错的补救）。
 LOGD="$(mktemp -d "${TMPDIR:-/tmp}/comfy-precommit.XXXXXX")" || exit 1
 export LOGD
+# 本轮共享仓库上下文：全仓文件清单 / 暂存面 / 合并态只取一次，后续判据读快照。
+node scripts/lib/repo-context.cjs prepare --out "$LOGD/repo-context.json" >/dev/null 2>&1 || true
+COMFY_REPO_CONTEXT="$LOGD/repo-context.json"
+COMFY_PROC_LEDGER="$LOGD/proc.jsonl"
+export COMFY_REPO_CONTEXT COMFY_PROC_LEDGER
 
 # 总计时起点。记在 `$LOGD` 外面只有一处用途：**记账**（见 record_timing）。
 set_now_ms _T0_MS
@@ -421,7 +425,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 两边任一取不到都退 2（没有结论，不是「没有违规」）。纯读文件、零网络、零子进程。
   run "cn() 静默丢类" node scripts/gates/check-cn-lost-classes.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
-  run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
   # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
   # D 组里剩下的、带 `--staged` 的判据**全部**搬进来（`--changed` 的「故事面」留在
   # D 组：它的改动面语义不同 —— 含本地未暂存 / 未跟踪，提交那一刻判的不是「这次
@@ -434,7 +437,7 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 拆成 6 条各起一次进程反而更贵。
   # 代价：D0 组步之和 ≈47s（暂存面命中 src 时）、≈15s（只碰文档 / 碎片时）。
   # 换来的是这些形态红在**提交那一刻**就现形，不必等平台 CI 那一趟往返。
-  run "AST 判据聚合（6 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
+  run "AST 判据聚合（7 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
   run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
@@ -445,6 +448,14 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 为什么在 D0：纯文本、零网络、零子进程，只看本次暂存的**新增行**；硬规则 34 的判红形态
   # 此前没有任何自动执行者（「提交前人工跑」不是执行者），这一行补上它。
   run "仓库内容不留 tracker 号（新增行）" node scripts/gates/check-issue-refs.mjs --staged
+  # 测试只替外部边界（规范 §11.30）：对比暂存索引与 HEAD 里每份测试的业务模块 vi.mock 计数，
+  # 任一目标增长即阻断；挪行 / 格式化 / 删除存量不误报。纯文本 + git diff，毫秒级。
+  run "测试业务模块 mock 边界（新增）" node scripts/gates/check-test-boundary-mocks.cjs --staged
+  # 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
+  # 零子进程，实测 0.3s，判的是「文档里的裸值 / 路径 / 命令与权威源一致」—— 秒级且每次
+  # 提交的文档改动都该当场被发现，不该等到平台那一跑。它此前在平台侧（见 §13.5.17），
+  # 现在回到提交这一跳（D0 收窄成形态前置档之后，「秒级 + 判这次提交自身的形态」正是 D0 的入选口径）。
+  run "文档引用与权威源一致" node scripts/gates/check-doc-references.cjs
 '
 
 # 立刻等这一组 —— 它存在的全部意义就是「在 A/B/C 启动之前先拿到结论」；往下继续并行
@@ -658,7 +669,7 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 退出入库产物（与 #2231 对 `docs/api/` 的处置同族），没有「提交进 git 的镜像」
   # 可判，也没有「同批带上」这个动作。谁需要原文谁本地跑一次 `pnpm doc:render`，
   # 产物只在本机（`.gitignore` 的 `/docs/generated/`）。
-  # API 文档生成与自检（`check-docs-api.cjs --staged`，规范 §13.5.5.1）**已挪到
+  # （原 API 文档生成与自检已移除，#7897）
   # 平台侧**，2026-11-05 起进一步降到**每日档**（`.cnb.yml` 的「每日 API 文档生成与自检」，
   # 见 §13.5.23 / ISSUE #2537）：PR 侧不再即时判，最晚次日 01:00 暴露（窗口 ≤24h）。挪它的
   # 理由与上面那条同款，但这一条更硬：它的**输入面跳过是必要条件、不是优化** —— 重生成一次是

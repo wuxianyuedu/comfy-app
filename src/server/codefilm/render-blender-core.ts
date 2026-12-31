@@ -19,7 +19,6 @@ import { TRPCError } from "@trpc/server";
 
 import { createLogger } from "~/lib/core/logger";
 import { isRecord } from "~/lib/is-record";
-import { clampInt } from "~/lib/clamp";
 import { createStderrTailSink } from "~/server/film/compose-ffmpeg";
 import { artifactUrl, generatedRoot, filmsRoot } from "~/lib/media/output-paths";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
@@ -27,7 +26,11 @@ import { withTimeoutResult } from "~/lib/with-timeout";
 import { errorText } from "~/lib/error-message";
 import type { BlenderJob } from "~/lib/codefilm/blender-job";
 
+import { RenderCancelledError, videoFiltersForOutline } from "./render-blender-pure";
+
 const log = createLogger("codefilm:render-blender");
+
+export { RenderCancelledError, videoFiltersForOutline } from "./render-blender-pure";
 
 /** 渲染标识只允许安全字符（落盘名，不信调用方传路径）。 */
 function safeId(id: string): string {
@@ -79,7 +82,7 @@ export type RenderBlenderDeps = {
 
 /** 默认的载荷目录：`COMFYAPP_BLENDER_ENGINE` > `<cwd>/scripts/renderer/blender`。 */
 export function resolveBlenderEngineDir(cwd: string = process.cwd()): string {
-  const configured = (process.env.COMFYAPP_BLENDER_ENGINE ?? "").trim();
+  const configured = (process.env["COMFYAPP_BLENDER_ENGINE"] ?? "").trim();
   return configured === "" ? path.join(cwd, "scripts", "renderer", "blender") : configured;
 }
 
@@ -116,8 +119,8 @@ async function defaultProbe(
         return;
       }
       const parts = match.groups ?? {};
-      const major = Number(parts.major ?? 0);
-      const version = `${parts.major ?? "?"}.${parts.minor ?? "?"}.${parts.patch ?? "?"}`;
+      const major = Number(parts["major"] ?? 0);
+      const version = `${parts["major"] ?? "?"}.${parts["minor"] ?? "?"}.${parts["patch"] ?? "?"}`;
       if (major < 5) {
         resolve({ message: `Blender ${version} 低于引擎要求的主版本 5`, ok: false, version });
         return;
@@ -183,34 +186,6 @@ async function runWithTimeout(
   }
 }
 
-/** 帧序列编码的滤镜链：极轻暗角 + 可选纸面颗粒（dots 网点 / watercolor 水彩边缘）。
- *
- *  无纸面颗粒（旧合同 / 默认档）时返回与旧路径逐字相同的单一暗角，帧编码不变；
- *  颗粒强度按 `paperGrain` 0..1 映射到 ffmpeg `noise` 强度，固定种子保证同合同可复现。
- */
-export function videoFiltersForOutline(outline: {
-  paperGrain: number;
-  paperMode: "dots" | "watercolor";
-}): string {
-  const base = "vignette=angle=PI/5";
-  if (outline.paperGrain <= 0) {
-    return base;
-  }
-  const strength = clampInt(outline.paperGrain * 20, 1, 40);
-  if (outline.paperMode === "dots") {
-    return `${base},noise=alls=${strength}:allf=p:all_seed=7`;
-  }
-  return `${base},gblur=sigma=0.5,noise=alls=${strength}:allf=u:all_seed=7`;
-}
-
-/** 取消（`signal` 中止或驱动被整树回收）时抛这个：运行器据此写 `CANCELLED` 而不是 `FAILED`。 */
-export class RenderCancelledError extends Error {
-  constructor() {
-    super("渲染已取消");
-    this.name = "RenderCancelledError";
-  }
-}
-
 /** 读驱动写的 `progress.json`（每 5 帧一次）；文件不在 / 形状不对当没有。 */
 async function readDriverProgress(
   workDir: string,
@@ -221,8 +196,8 @@ async function readDriverProgress(
     if (!isRecord(parsed)) {
       return null;
     }
-    const done = parsed.done;
-    const total = parsed.total;
+    const done = parsed["done"];
+    const total = parsed["total"];
     if (typeof done !== "number" || typeof total !== "number" || total <= 0) {
       return null;
     }
@@ -233,15 +208,14 @@ async function readDriverProgress(
 }
 
 /** 真渲染：写作业 → 起驱动 → 核帧数 → ffmpeg 出 mp4。 */
-export async function renderBlender(
+function resolveRenderBlenderDeps(
   job: BlenderJob,
-  renderId: string,
-  overrides: Partial<RenderBlenderDeps> = {},
-): Promise<RenderBlenderResult> {
-  const deps: RenderBlenderDeps = {
+  overrides: Partial<RenderBlenderDeps>,
+): RenderBlenderDeps {
+  return {
     /* 默认只读环境变量：设置模块会把 `~/env` 拖进来（它要在 Next 里跑），
      * 而本执行器也要能被脚本/冒烟在纯 Node 下 import。设置项的值由调用方注入。 */
-    blenderBin: overrides.blenderBin ?? (() => process.env.COMFYAPP_BLENDER ?? ""),
+    blenderBin: overrides.blenderBin ?? (() => process.env["COMFYAPP_BLENDER"] ?? ""),
     engineDir: overrides.engineDir ?? (() => resolveBlenderEngineDir()),
     ffmpegAvailable: overrides.ffmpegAvailable ?? (() => Promise.resolve(true)),
     probe: overrides.probe ?? defaultProbe,
@@ -252,7 +226,15 @@ export async function renderBlender(
     signal: overrides.signal,
     timeoutMs: overrides.timeoutMs ?? Math.min(15 * 60_000, 60_000 + job.frames * 8000),
   };
+}
 
+type BlenderProbeResult = Awaited<ReturnType<RenderBlenderDeps["probe"]>>;
+
+async function preflightBlenderRender(deps: RenderBlenderDeps): Promise<{
+  bin: string;
+  driver: string;
+  probed: BlenderProbeResult;
+}> {
   const bin = deps.blenderBin().trim();
   if (bin === "") {
     throw new TRPCError({
@@ -275,7 +257,6 @@ export async function renderBlender(
       message: "未检测到 ffmpeg：帧序列要合成为 mp4，请安装并配置 FFMPEG_BIN 后重试",
     });
   }
-
   const engineDir = deps.engineDir();
   const driver = path.join(engineDir, "driver.py");
   if (!existsSync(driver) || !existsSync(path.join(engineDir, "engine", "__init__.py"))) {
@@ -284,31 +265,39 @@ export async function renderBlender(
       message: missingEngineMessage(engineDir, driver),
     });
   }
+  return { bin, driver, probed };
+}
 
-  const workDir = path.join(deps.root(), "renders", safeId(renderId));
-  const framesDir = path.join(workDir, "frames");
-  await fs.rm(workDir, { force: true, recursive: true });
-  await fs.mkdir(framesDir, { recursive: true });
-  const jobPath = path.join(workDir, "job.json");
-  await fs.writeFile(jobPath, JSON.stringify(job, null, 2), "utf8");
-
-  const started = Date.now();
-  const onProgress = deps.onProgress;
-  let progressTimer: ReturnType<typeof setInterval> | null = null;
-  if (onProgress !== undefined) {
-    progressTimer = setInterval(() => {
-      void readDriverProgress(workDir)
-        .then((progress) => {
-          if (progress !== null) {
-            onProgress(progress.done, progress.total);
-          }
-        })
-        .catch(() => undefined);
-    }, 1000);
+function startProgressTimer(
+  workDir: string,
+  onProgress: RenderBlenderDeps["onProgress"],
+): ReturnType<typeof setInterval> | null {
+  if (onProgress === undefined) {
+    return null;
   }
-  let run: { code: number; stderr: string };
+  return setInterval(() => {
+    void readDriverProgress(workDir)
+      .then((progress) => {
+        if (progress !== null) {
+          onProgress(progress.done, progress.total);
+        }
+      })
+      .catch(() => undefined);
+  }, 1000);
+}
+
+async function driveBlenderRender(input: {
+  bin: string;
+  deps: RenderBlenderDeps;
+  driver: string;
+  framesDir: string;
+  jobPath: string;
+  workDir: string;
+}): Promise<{ code: number; stderr: string }> {
+  const { bin, deps, driver, framesDir, jobPath, workDir } = input;
+  const progressTimer = startProgressTimer(workDir, deps.onProgress);
   try {
-    run = await deps.runDriver(
+    return await deps.runDriver(
       [
         bin,
         "--background",
@@ -329,18 +318,33 @@ export async function renderBlender(
       clearInterval(progressTimer);
     }
   }
-  const elapsed = Date.now() - started;
+}
+
+async function readBlenderFailure(workDir: string): Promise<string> {
+  try {
+    const raw = await fs.readFile(path.join(workDir, "failed.json"), "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (isRecord(parsed) && typeof parsed["error"] === "string") {
+      return parsed["error"];
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
+async function assertRenderRunSucceeded(input: {
+  deps: RenderBlenderDeps;
+  renderId: string;
+  run: { code: number; stderr: string };
+  workDir: string;
+}): Promise<void> {
+  const { deps, renderId, run, workDir } = input;
   if (run.code === -3 || deps.signal?.aborted === true) {
     throw new RenderCancelledError();
   }
   if (run.code !== 0) {
-    const failure = await fs
-      .readFile(path.join(workDir, "failed.json"), "utf8")
-      .then((raw) => {
-        const parsed: unknown = JSON.parse(raw);
-        return isRecord(parsed) && typeof parsed.error === "string" ? parsed.error : "";
-      })
-      .catch(() => "");
+    const failure = await readBlenderFailure(workDir);
     log.warn("Blender 渲染失败", { code: run.code, renderId, tail: run.stderr.slice(-400) });
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
@@ -350,21 +354,29 @@ export async function renderBlender(
       ),
     });
   }
+}
+
+async function verifyRenderedFrames(framesDir: string, expectedFrames: number): Promise<void> {
   const written = await countFrames(framesDir);
-  if (written !== job.frames) {
+  if (written !== expectedFrames) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: `渲染帧数不符：作业要求 ${job.frames} 帧，实际写出 ${written} 帧（目录 ${framesDir}）`,
+      message: `渲染帧数不符：作业要求 ${expectedFrames} 帧，实际写出 ${written} 帧（目录 ${framesDir}）`,
     });
   }
+}
 
-  const filmsDir = filmsRoot(deps.root());
-  await fs.mkdir(filmsDir, { recursive: true });
-  const fileName = `${safeId(renderId)}.mp4`;
-  const outputPath = path.join(filmsDir, fileName);
+async function encodeBlenderOutput(input: {
+  deps: RenderBlenderDeps;
+  framesDir: string;
+  job: BlenderJob;
+  outputPath: string;
+  renderId: string;
+}): Promise<void> {
+  const { deps, framesDir, job, outputPath, renderId } = input;
   const encoded = await deps.runFfmpeg(
     [
-      process.env.FFMPEG_BIN ?? "ffmpeg",
+      process.env["FFMPEG_BIN"] ?? "ffmpeg",
       "-y",
       "-framerate",
       String(job.fps),
@@ -396,6 +408,34 @@ export async function renderBlender(
       message: errorText(new Error(encoded.stderr), "帧序列编码失败"),
     });
   }
+}
+
+export async function renderBlender(
+  job: BlenderJob,
+  renderId: string,
+  overrides: Partial<RenderBlenderDeps> = {},
+): Promise<RenderBlenderResult> {
+  const deps = resolveRenderBlenderDeps(job, overrides);
+  const { bin, driver, probed } = await preflightBlenderRender(deps);
+
+  const workDir = path.join(deps.root(), "renders", safeId(renderId));
+  const framesDir = path.join(workDir, "frames");
+  await fs.rm(workDir, { force: true, recursive: true });
+  await fs.mkdir(framesDir, { recursive: true });
+  const jobPath = path.join(workDir, "job.json");
+  await fs.writeFile(jobPath, JSON.stringify(job, null, 2), "utf8");
+
+  const started = Date.now();
+  const run = await driveBlenderRender({ bin, deps, driver, framesDir, jobPath, workDir });
+  const elapsed = Date.now() - started;
+  await assertRenderRunSucceeded({ deps, renderId, run, workDir });
+  await verifyRenderedFrames(framesDir, job.frames);
+
+  const filmsDir = filmsRoot(deps.root());
+  await fs.mkdir(filmsDir, { recursive: true });
+  const fileName = `${safeId(renderId)}.mp4`;
+  const outputPath = path.join(filmsDir, fileName);
+  await encodeBlenderOutput({ deps, framesDir, job, outputPath, renderId });
   /* 成片已落盘：帧序列是中间产物（1080p 每镜上百 MB），成功即删。
    * 失败 / 取消路径保留帧便于排障（上面的错误出口不会走到这里）。 */
   await fs.rm(framesDir, { force: true, recursive: true });

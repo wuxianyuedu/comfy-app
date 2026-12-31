@@ -1,22 +1,19 @@
-import { Pin, Star } from "lucide-react";
-
-import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Hint } from "~/components/ui/hint";
-import { ListBadge } from "~/components/ui/list-badge";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { cn } from "~/lib/utils";
-import type { EncapsulationStatus } from "~/lib/workshop/workshop-encapsulation-status";
-import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
+import { useWorkflowEncapsulationFromContracts } from "./hooks/use-workflow-encapsulation";
+import type { ModeContract } from "~/lib/workshop/mode-contract-shape";
 import {
   deriveFormatFlags,
   deriveSyncFlags,
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
+import { workflowListReadiness } from "./workflow-list-readiness";
 import type { WorkflowTreeLayoutId } from "./workflow-tree";
+import { WorkflowRowControls, WorkflowRowStatusBadges } from "./WorkflowRowParts";
 
 function leafIndentClass(level: number): string {
   if (level >= 3) {
@@ -28,131 +25,6 @@ function leafIndentClass(level: number): string {
   return "";
 }
 
-/** 行首的批量选择 / 置顶 / 收藏控制区（拆出以压住列表行组件复杂度）。 */
-const WorkflowRowControls = ({
-  workflowName,
-  selectionMode,
-  batchSelected,
-  onToggleBatch,
-  pinned,
-  onTogglePin,
-  favorite,
-  onToggleFavorite,
-}: {
-  batchSelected: boolean;
-  favorite: boolean;
-  onToggleBatch?: (() => void) | undefined;
-  onToggleFavorite?: (() => void) | undefined;
-  onTogglePin?: (() => void) | undefined;
-  pinned: boolean;
-  selectionMode: boolean;
-  workflowName: string;
-}) => (
-  <>
-    {selectionMode && (
-      <Checkbox
-        aria-label={`选择工作流 ${workflowName}`}
-        checked={batchSelected}
-        className="shrink-0"
-        onCheckedChange={() => {
-          onToggleBatch?.();
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-        }}
-      />
-    )}
-    {onTogglePin && (
-      <Button
-        aria-label={pinned ? `取消置顶 ${workflowName}` : `置顶 ${workflowName}`}
-        className={cn(
-          "size-6 shrink-0 rounded p-0.5",
-          pinned ? "text-primary" : "text-ink-faint hover:text-ink",
-        )}
-        onClick={(e) => {
-          e.stopPropagation();
-          onTogglePin();
-        }}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        <Pin
-          aria-hidden="true"
-          className={pinned ? "fill-current" : ""}
-          data-icon="inline-start"
-          size={12}
-        />
-      </Button>
-    )}
-    {onToggleFavorite && (
-      <Button
-        aria-label={favorite ? `取消收藏 ${workflowName}` : `收藏 ${workflowName}`}
-        className={cn(
-          "size-6 shrink-0 rounded p-0.5",
-          favorite ? "text-warning" : "text-ink-faint hover:text-ink",
-        )}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFavorite();
-        }}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        <Star
-          aria-hidden="true"
-          className={favorite ? "fill-current" : ""}
-          data-icon="inline-start"
-          size={12}
-        />
-      </Button>
-    )}
-  </>
-);
-
-/** 可执行性 / 封装完备度 / 同步状态徽标组（拆出以压住列表行组件复杂度）。 */
-const WorkflowRowStatusBadges = ({
-  usable,
-  encapsulation,
-  canResync,
-  missing,
-}: {
-  canResync: boolean;
-  encapsulation: EncapsulationStatus;
-  missing: boolean;
-  usable: boolean;
-}) => (
-  <>
-    {!usable && (
-      <Hint label="没有工作流(RAW)原件 —— 没有可执行内容">
-        <ListBadge tone="danger">无可执行内容</ListBadge>
-      </Hint>
-    )}
-    {usable && (
-      <Hint
-        label={
-          encapsulation.ready
-            ? `对外参数已配置（${encapsulation.resolvedCount}/${encapsulation.entries.length}）`
-            : `对外参数未配置：${encapsulation.missingLabels.join("、") || "提示词口未落到端口"}`
-        }
-      >
-        <ListBadge
-          className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
-          tone={encapsulation.ready ? "success" : "warning"}
-        >
-          {encapsulation.ready ? "✓" : "！"}
-        </ListBadge>
-      </Hint>
-    )}
-    {canResync && (
-      <Hint label={missing ? "本地文件已丢失" : "本地文件有更新"}>
-        <ListBadge tone="warning">{missing ? "已丢失" : "有更新"}</ListBadge>
-      </Hint>
-    )}
-  </>
-);
-
 type WorkflowListItemProps = {
   batchSelected?: boolean;
   favorite?: boolean;
@@ -160,6 +32,7 @@ type WorkflowListItemProps = {
    *  缺省（快捷区平铺列表）= 不分组，两枚徽标都保留。 */
   layout?: WorkflowTreeLayoutId;
   level?: number;
+  modeContracts: Array<ModeContract>;
   onClick: () => void;
   onToggleBatch?: () => void;
   onToggleFavorite?: () => void;
@@ -190,16 +63,23 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
     pinned = false,
     onTogglePin,
     layout,
+    modeContracts,
   } = props;
   const { usable } = deriveFormatFlags(workflow);
   const { missing, canResync } = deriveSyncFlags(workflow);
   const isTech = isTechnicalName(workflow.name);
-  const { status: encapsulation } = useWorkflowEncapsulation({
-    io: workflow.workflowIO ?? null,
-    paramMap: workflow.paramMap ?? null,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    mode: workflow.defaultMode ?? workflow.taskType ?? null,
-  });
+  const { status: encapsulation } = useWorkflowEncapsulationFromContracts(
+    {
+      io: workflow.workflowIO ?? null,
+      paramMap: workflow.paramMap ?? null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      mode: workflow.defaultMode ?? workflow.taskType ?? null,
+    },
+    modeContracts,
+  );
+  /* 绿 ✓ 要两个条件同时成立：对外参数配好了**且**模型挂上了。
+   * 只判前者会让没挂模型的行也打对号，看起来可以直接用。 */
+  const readiness = workflowListReadiness({ encapsulation, modelTags: workflow.modelTags });
   /* 分组标题已经说过的维度，行内不再重复：
    * - 按来源：一级=来源、二级=用途，两枚都已在标题里 → 都不显；
    * - 按用途：一级=用途 → 类型徽标不显，来源徽标仍有信息量 → 留；
@@ -218,7 +98,7 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
       aria-level={level}
       aria-selected={selected}
       className={cn(
-        "flex h-auto min-w-0 cursor-pointer flex-col rounded-lg border px-2 py-1.5 text-left font-normal",
+        "group flex h-auto min-w-0 cursor-pointer flex-col rounded-lg border px-2 py-1.5 text-left font-normal",
         width,
         indent,
         selected
@@ -243,6 +123,7 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
             onToggleFavorite={onToggleFavorite}
             onTogglePin={onTogglePin}
             pinned={pinned}
+            selected={selected}
             selectionMode={selectionMode}
             workflowName={workflow.name}
           />
@@ -263,8 +144,8 @@ export const WorkflowListItem = (props: WorkflowListItemProps) => {
           )}
           <WorkflowRowStatusBadges
             canResync={canResync}
-            encapsulation={encapsulation}
             missing={missing}
+            readiness={readiness}
             usable={usable}
           />
           {!hideSourceTag && <SourceTag source={workflow.source} />}

@@ -16,7 +16,7 @@ body:
       label: 现象
       description: 什么在什么现场坏了，一句话可复述。写观察到的，不写猜测的原因。
       placeholder: |
-        例：每日档「API 文档生成与自检」连续两跑红，同一步；PR 门禁不受影响。
+        例：每日档「单元测试」连续两跑红，同一步；PR 门禁不受影响。
     validations:
       required: true
   - type: textarea
@@ -28,9 +28,8 @@ body:
         跑不出来也要贴：贴报错、贴没跑起来的那一句（规范 §13.6.4：取不到不等于够得着）。
       render: yaml
       placeholder: |
-        $ node scripts/gates/check-docs-api.cjs
-        [warning] Found 0 errors and 2 warnings
-        [红] API 文档生成与自检 …
+        $ node scripts/gates/check-doc-references.cjs
+        [doc:check] 发现文档引用一致性问题：…
         exit=1
     validations:
       required: true

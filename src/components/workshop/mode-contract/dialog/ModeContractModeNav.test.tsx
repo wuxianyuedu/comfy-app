@@ -3,7 +3,7 @@
  *（按 `CONTRACT_MODES` 的 code 集合与渲染行**双向比对**，失效模式正是静默漏项）；② 类别父行 + 模式子行两个层级；③ 单选语义（`radiogroup`/`radio`，
  * `aria-checked` 只落在当前模式）；④「已改」标记跟 `storedCustomized` 走；⑤ 每类可折叠（见下）。
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -331,6 +331,35 @@ describe("模式级增 / 删 / 改名（界面操作）", () => {
       label: "自定义图像",
       mode: "X2I",
     });
+    await expect.poll(() => screen.queryByLabelText("新模式码")).toBeNull();
+    expect(screen.getByRole("button", { name: "新增模式" })).toBeTruthy();
+  });
+
+  it("新增失败时创建表单保留，便于修正后重试", async () => {
+    const user = userEvent.setup();
+    const onCreateMode = vi.fn(() => Promise.resolve(false));
+    render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: "模式码已存在",
+          onCreate: onCreateMode,
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "新增模式" }));
+    await user.type(screen.getByLabelText("新模式码"), "X2I");
+    await user.type(screen.getByLabelText("新模式名称"), "自定义图像");
+    await user.selectOptions(screen.getByLabelText("新模式类别"), "image");
+    await user.click(screen.getByRole("button", { name: "确认新增模式" }));
+    expect(screen.getByLabelText("新模式码")).toBeTruthy();
   });
 
   it("删除模式先确认，再上抛模式码", async () => {
@@ -356,5 +385,127 @@ describe("模式级增 / 删 / 改名（界面操作）", () => {
     expect(onDeleteMode).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "确认删除模式" }));
     expect(onDeleteMode).toHaveBeenCalledWith("T2I");
+  });
+
+  it("删除确认块就在被点那一项的正下方（不沉到列表最底部）", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: vi.fn(() => Promise.resolve(true)),
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    const confirm = container.querySelector('[data-slot="mode-contract-delete-confirm"]');
+    expect(confirm).toBeTruthy();
+    const row = container.querySelector('[data-mode="T2I"]');
+    /* 确认块与模式行同一个条目容器：紧挨在被点的那一项下面，而不是树的末尾。 */
+    expect(confirm?.parentElement?.contains(row ?? null)).toBe(true);
+    expect(confirm?.parentElement?.parentElement?.lastElementChild).not.toBe(confirm);
+  });
+
+  it("删除确认块支持 Esc 与点击外部取消", async () => {
+    const user = userEvent.setup();
+    render(
+      <ModeContractModeNav
+        activeMode={null}
+        contracts={base}
+        modeActions={{
+          busy: false,
+          clearError: vi.fn(),
+          error: null,
+          onCreate: vi.fn(() => Promise.resolve(true)),
+          onDelete: vi.fn(() => Promise.resolve(true)),
+        }}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    expect(screen.getByRole("button", { name: "确认删除模式" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "确认删除模式" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /删除模式 文生图/ }));
+    expect(screen.getByRole("button", { name: "确认删除模式" })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("button", { name: "确认删除模式" })).toBeNull();
+  });
+});
+
+describe("批量管理入口、选中清理与反馈", () => {
+  it("显式「批量管理」开关露出复选框，勾选后可批量应用", async () => {
+    const user = userEvent.setup();
+    const onBatchApply = vi.fn(() => Promise.resolve());
+    render(<ModeContractModeNav {...navProps()} onBatchApply={onBatchApply} />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "批量管理" }));
+    const first = CONTRACT_MODES[0]!;
+    const second = CONTRACT_MODES[1]!;
+    await user.click(screen.getByRole("checkbox", { name: `批量选择 ${first.label}` }));
+    await user.click(screen.getByRole("checkbox", { name: `批量选择 ${second.label}` }));
+    expect(screen.getByText("已选 2 个")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "批量应用当前契约" }));
+    expect(onBatchApply).toHaveBeenCalledWith([first.code, second.code]);
+    await expect.poll(() => screen.queryByText(/已选/)).toBeNull();
+  });
+
+  it("搜索隐藏已选项后自动从选中集合剔除，不再参与批量操作", async () => {
+    const user = userEvent.setup();
+    const onBatchApply = vi.fn(() => Promise.resolve());
+    render(<ModeContractModeNav {...navProps()} onBatchApply={onBatchApply} />);
+    await user.click(screen.getByRole("button", { name: "批量管理" }));
+    const first = CONTRACT_MODES[0]!;
+    const last = CONTRACT_MODES.at(-1)!;
+    await user.click(screen.getByRole("checkbox", { name: `批量选择 ${first.label}` }));
+    expect(screen.getByText(/已选 1 个/)).toBeTruthy();
+    await user.type(screen.getByLabelText("搜索模式"), last.code);
+    await expect.poll(() => screen.queryByText(/已选/)).toBeNull();
+    await user.clear(screen.getByLabelText("搜索模式"));
+    expect(screen.queryByText(/已选/)).toBeNull();
+  });
+
+  it("搜索零结果给空态，并可一键清空搜索与筛选", async () => {
+    const user = userEvent.setup();
+    render(<ModeContractModeNav {...navProps()} />);
+    await user.type(screen.getByLabelText("搜索模式"), "不存在的模式zzzz");
+    expect(screen.getByText("没有匹配的模式")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "清空搜索与筛选" }));
+    expect(screen.getAllByRole("radio").length).toBe(CONTRACT_MODES.length);
+  });
+
+  it("批量操作期间按钮显示忙碌，失败给出可见原因且保留选择", async () => {
+    let rejectBatch: (error: Error) => void = () => undefined;
+    const onBatchReset = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectBatch = reject;
+        }),
+    );
+    render(<ModeContractModeNav {...navProps()} onBatchReset={onBatchReset} />);
+    const rows = screen.getAllByRole("radio");
+    fireEvent.click(rows[0]!, { ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "批量还原默认" }));
+    expect(screen.getAllByRole("button", { name: "处理中…" }).length).toBeGreaterThan(0);
+    await act(async () => {
+      rejectBatch(new Error("写入失败"));
+      await Promise.resolve();
+    });
+    await expect.poll(() => screen.getByRole("alert").textContent).toContain("写入失败");
+    expect(screen.getByText(/已选 1 个/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "批量还原默认" }).hasAttribute("disabled")).toBe(
+      false,
+    );
   });
 });

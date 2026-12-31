@@ -243,9 +243,30 @@ export type FolderDeclarations = Record<string, Array<string>>;
 /** 空目录声明的 localStorage 键（v1：结构变更时开新键）。 */
 export const FOLDER_DECLARATIONS_KEY = "comfyapp:asset-folders:v1";
 
-/** 声明存储的维度键。 */
-export function folderDeclarationKey(scope: string, category: string): string {
+/**
+ * 声明存储的维度键：公共档沿用 `scope/category`（已存于本机的声明不失效）；
+ * 项目档加 `projectId` 维度（`project/<projectId>/<category>`，未选项目
+ * `project//<category>`）——此前两档都只按 `scope/category` 存，不同项目的
+ * 空目录互相串。
+ */
+export function folderDeclarationKey(
+  scope: string,
+  category: string,
+  projectId?: string | null,
+): string {
+  if (scope === "project") {
+    return `project${FOLDER_SEPARATOR}${projectId ?? ""}${FOLDER_SEPARATOR}${category}`;
+  }
   return `${scope}${FOLDER_SEPARATOR}${category}`;
+}
+
+/** 一条路径的父路径（`a/b/c` → `a/b`；顶层目录 `a` → null）。 */
+export function parentFolderPath(path: string): string | null {
+  const segments = splitFolderPath(path);
+  if (segments.length <= 1) {
+    return null;
+  }
+  return segments.slice(0, -1).join(FOLDER_SEPARATOR);
 }
 
 /** 取某维度下的声明（存储缺项 / 形状不符时回落空表；localStorage 的脏数据按 unknown 收窄）。 */

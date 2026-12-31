@@ -22,35 +22,39 @@ import { ContractInputRow, ContractSection } from "./ModeContractEditorViewParts
  * 抽成局部组件只为让 `ModeContractEditorView` 那层只剩「布局」（规范 §12.13）。
  */
 export const ModeContractDraftPanel = ({
-  configured,
   controller,
   draft,
+  onRetryUsage,
   usage,
   usageError = null,
 }: {
-  configured: ReadonlyArray<ModeContract>;
   controller: ModeContractEditorController;
   draft: ModeContract;
+  onRetryUsage?: (() => void) | undefined;
   usage: ModeUsage | undefined;
   /** 使用量读数失败：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
   usageError?: string | null;
 }) => {
   const { nextReferenceImageId } = controller;
   const [selectedInputs, setSelectedInputs] = useState<Array<ModeContract["inputs"][number]>>([]);
+  /* 选中集合每次渲染按当前草稿的输入口过滤：批量移除 / 撤销 / 切换模式后
+   * 不存在的口不再算在「已选 N 个」里，也不会误伤新一版草稿。 */
+  const activeSelectedInputs = selectedInputs.filter((id) => draft.inputs.includes(id));
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
     setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <ContractIdentityCard
-        controller={controller}
-        draft={draft}
-        usage={usage}
-        usageError={usageError}
-      />
-
       <ContractSection>
+        {/* 标题/元信息与输入口同属一张卡：卡片头就是模式身份条，下面直接接输入口区。 */}
+        <ContractIdentityCard
+          controller={controller}
+          draft={draft}
+          onRetryUsage={onRetryUsage}
+          usage={usage}
+          usageError={usageError}
+        />
         <Disclosure
           className="text-ink-muted hover:text-ink text-xs"
           marker="chevron"
@@ -77,13 +81,15 @@ export const ModeContractDraftPanel = ({
               />
             ))}
           </div>
-          {selectedInputs.length > 0 && (
+          {activeSelectedInputs.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-ink-muted text-2xs">已选 {selectedInputs.length} 个输入口</span>
+              <span className="text-ink-muted text-2xs">
+                已选 {activeSelectedInputs.length} 个输入口
+              </span>
               <Button
-                aria-label={`批量设为必填 ${selectedInputs.length} 个输入口`}
+                aria-label={`批量设为必填 ${activeSelectedInputs.length} 个输入口`}
                 onClick={() => {
-                  controller.setInputsRequired(selectedInputs, true);
+                  controller.setInputsRequired(activeSelectedInputs, true);
                 }}
                 size="sm"
                 variant="outline"
@@ -91,9 +97,9 @@ export const ModeContractDraftPanel = ({
                 批量必填
               </Button>
               <Button
-                aria-label={`批量设为可选 ${selectedInputs.length} 个输入口`}
+                aria-label={`批量设为可选 ${activeSelectedInputs.length} 个输入口`}
                 onClick={() => {
-                  controller.setInputsRequired(selectedInputs, false);
+                  controller.setInputsRequired(activeSelectedInputs, false);
                 }}
                 size="sm"
                 variant="outline"
@@ -101,10 +107,10 @@ export const ModeContractDraftPanel = ({
                 批量可选
               </Button>
               <Button
-                aria-label={`批量移除 ${selectedInputs.length} 个输入口`}
-                disabled={draft.inputs.length <= selectedInputs.length}
+                aria-label={`批量移除 ${activeSelectedInputs.length} 个输入口`}
+                disabled={draft.inputs.length <= activeSelectedInputs.length}
                 onClick={() => {
-                  controller.removeInputs(selectedInputs);
+                  controller.removeInputs(activeSelectedInputs);
                   setSelectedInputs([]);
                 }}
                 size="sm"
@@ -133,13 +139,19 @@ export const ModeContractDraftPanel = ({
 
       {/* 保存前就能看到「改这一口会坏谁 / 这一口长什么样」（相关记录 / 相关记录）。 */}
       <ContractSection>
-        <ContractImpactPanel configured={configured} draft={draft} usage={usage} />
+        <ContractImpactPanel
+          draft={draft}
+          onRetryUsage={onRetryUsage}
+          stored={controller.stored}
+          usage={usage}
+          usageError={usageError}
+        />
         <ContractFormPreview draft={draft} />
       </ContractSection>
 
       <ContractSection>
-        <ContractHistoryControls controller={controller} />
-        <ContractCodebasePanel controller={controller} />
+        <ContractHistoryControls controller={controller} key={`history:${draft.mode}`} />
+        <ContractCodebasePanel controller={controller} key={`codebase:${draft.mode}`} />
       </ContractSection>
 
       <ContractSection>

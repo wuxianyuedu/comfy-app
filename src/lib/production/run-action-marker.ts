@@ -2,7 +2,7 @@
 import type { ProductionRun } from "./run-normalize";
 import type { RunAction, ShotRunView } from "./run-types-parts";
 
-type RunViewShots = { shots: ReadonlyArray<ShotRunView> };
+export type RunViewShots = { shots: ReadonlyArray<ShotRunView> };
 
 /**
  * 一个动作做完后，产出应写回的 run 更新（供引擎持久化）：把相关镜头的 rev 记进快照，表示

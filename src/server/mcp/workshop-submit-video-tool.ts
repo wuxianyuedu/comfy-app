@@ -8,19 +8,19 @@ import type { WorkshopMediaExecutor } from "./media-executor";
 import { runVideoBatch } from "./workshop-media-batch-run";
 import { promptDialectArg, sizeArgs, sizeSpecOf } from "./workshop-media-tool-args";
 
-type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
+export type JsonFn = (value: unknown) => { content: Array<{ text: string; type: "text" }> };
 
 function submittedVideoReply(value: unknown): unknown {
   const record = asRecord(value);
   if (
     record === null ||
-    record.status !== "submitted" ||
-    typeof record.taskId !== "string" ||
-    record.taskId === ""
+    record["status"] !== "submitted" ||
+    typeof record["taskId"] !== "string" ||
+    record["taskId"] === ""
   ) {
     return value;
   }
-  const note = typeof record.note === "string" ? record.note : "";
+  const note = typeof record["note"] === "string" ? record["note"] : "";
   return {
     ...record,
     pollWith: "workshop_poll_video",
@@ -70,7 +70,7 @@ export function registerSubmitVideoTool(
         channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
         prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
         promptDialect: promptDialectArg,
-        negative: z.string().optional(),
+        negative: z.string().optional().describe("负面提示词（不想出现的内容）"),
         duration: z
           .number()
           .int()
@@ -79,8 +79,18 @@ export function registerSubmitVideoTool(
           .describe(
             "片段时长（秒），两通道同语义：api 直接透传上游，comfyui 需模板含 {{duration}} 占位；成片阶段按叙事统一，逐镜时长只管生成",
           ),
-        frames: z.number().optional(),
-        fps: z.number().optional(),
+        frames: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("总帧数（正整数；api 透传，comfyui 需模板含 {{frames}} 占位）"),
+        fps: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("帧率 fps（正整数；api 透传，comfyui 需模板含 {{fps}} 占位）"),
         seed: z
           .number()
           .int()
@@ -155,8 +165,8 @@ export function registerSubmitVideoTool(
         force: args.force,
       });
       const submittedRecord = asRecord(submitted);
-      if (submittedRecord?.status === "failed") {
-        const error = submittedRecord.error;
+      if (submittedRecord?.["status"] === "failed") {
+        const error = submittedRecord["error"];
         throw new Error(typeof error === "string" && error !== "" ? error : "视频提交失败");
       }
       return json(submittedVideoReply(submitted));

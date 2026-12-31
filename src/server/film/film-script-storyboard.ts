@@ -167,6 +167,7 @@ function buildShotsFromDrafts(
       anchors: entry.anchors,
       shotType: entry.shotType,
       cameraMove: entry.cameraMove,
+      ...(entry.cameraAngle === undefined ? {} : { cameraAngle: entry.cameraAngle }),
       description: entry.description,
       descriptionEn: entry.descriptionEn,
       promptHints: entry.promptHints,
@@ -299,9 +300,12 @@ function offlineEntry(
 ): StoryboardShotDraft {
   return {
     anchors: {},
+    axisSide: undefined,
     sceneHeading: scene.heading,
     shotType: index === 0 ? "wide" : "medium",
+    cameraAngle: undefined,
     cameraMove: "static",
+    screenDirection: undefined,
     description: scene.action.trim() || scene.heading,
     descriptionEn: "",
     characterNames: namesInText(characterNames, scene.action),

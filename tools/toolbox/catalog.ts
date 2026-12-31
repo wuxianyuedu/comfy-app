@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { powershellHost } from "~/lib/process/executable-resolve";
+import { buildRegistryGroups, resolvePs1Command } from "./catalog-registry";
 import { SCRIPT_GROUPS, normalize, scriptDescription } from "./catalog-parts";
 
 export { firstCommentParagraph } from "./catalog-parts";
@@ -62,7 +63,7 @@ export type ToolCatalog = {
 const PS1_GROUPS: Record<string, { hint: string; label: string }> = {
   start: { label: "启动与体检（Windows 入口）", hint: "与 pnpm 脚本等价的 Windows 双击入口" },
   build: { label: "构建与打包（Windows 入口）", hint: "会写产物；先确认目标" },
-  docs: { label: "文档生成（Windows 入口）", hint: "生成原文 / API 文档" },
+  docs: { label: "文档生成（Windows 入口）", hint: "渲染原文（占位符替换成真实值）" },
   "shadcn-registry": { label: "组件 Registry（Windows 入口）", hint: "启动本地 shadcn registry" },
   "database-studio": { label: "数据库工具（Windows 入口）", hint: "启动 Drizzle Studio" },
 };
@@ -74,7 +75,6 @@ const DANGER_SCRIPTS = new Set([
   "db:migrate",
   "db:push",
   "diag:pack",
-  "doc:gen",
   "doc:render",
   "deps:prune",
   "fetch:daily-shell",
@@ -90,7 +90,6 @@ const LONG_SCRIPTS = new Set([
   "check:premerge",
   "design:audit:render",
   "diag:pack",
-  "doc:gen",
   "perf:trace",
   "sbom:generate",
   "screenshot",
@@ -146,7 +145,6 @@ const SCRIPT_TARGETS: Record<string, Array<string>> = {
   "db:migrate": ["db.sqlite（库文件；地址可由 DATABASE_URL 覆盖）"],
   "db:push": ["db.sqlite（表结构；地址可由 DATABASE_URL 覆盖）"],
   "diag:pack": ["log/diag/diag-pack-<时间>.md（只留最近几份）"],
-  "doc:gen": ["docs/generated/（本机生成，不入库）"],
   "doc:render": ["docs/generated/（本机生成，不入库）"],
   "deps:prune": ["node_modules/.pnpm/（只删不在依赖图的条目目录）"],
   "fetch:daily-shell": ["src-tauri/target/release/app.exe", "Comfy APP.lnk（缺时才补）"],
@@ -255,7 +253,7 @@ function listPs1(root: string): Array<string> {
   const stack = [base];
   while (stack.length > 0) {
     const dir = stack.pop();
-    if (!dir || !fs.existsSync(dir)) {
+    if (dir === undefined || !fs.existsSync(dir)) {
       continue;
     }
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -312,13 +310,17 @@ export function buildToolCatalog(
   const powershell =
     options.powershellPath === undefined ? powershellHost({ platform }) : options.powershellPath;
   const scripts = readPackageScripts(root);
+  const registryGroups = buildRegistryGroups(root, platform, powershell, scripts);
+  if (registryGroups) {
+    return { generatedAt: new Date().toISOString(), platform, groups: registryGroups };
+  }
   const groups: Array<ToolGroup> = [];
 
   for (const group of SCRIPT_GROUPS) {
     const items: Array<ToolEntry> = [];
     for (const spec of group.scripts) {
       const scriptCommand = scripts[spec.name];
-      if (!scriptCommand) {
+      if (scriptCommand === undefined) {
         continue;
       }
       const command = `pnpm run ${spec.name}`;
@@ -349,11 +351,7 @@ export function buildToolCatalog(
     const header = parsePs1Header(fs.readFileSync(path.join(root, rel), "utf8"), `${baseName}.ps1`);
     const alt = header.altCommand;
     const useAlt = platform !== "win32" && alt !== null;
-    const command = useAlt
-      ? alt
-      : platform === "win32" && powershell
-        ? `"${powershell}" -NoProfile -ExecutionPolicy Bypass -File "${rel}"`
-        : "";
+    const command = resolvePs1Command(platform, powershell, alt, rel);
     const entry: ToolEntry = {
       id: `ps1:${rel}`,
       label: `${baseName}.ps1`,

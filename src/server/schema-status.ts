@@ -36,7 +36,7 @@ export type SchemaStatusOptions = {
 };
 
 function isSchemaSyncPhase(value: unknown): value is SchemaSyncPhase {
-  return SCHEMA_SYNC_PHASES.some((phase) => phase === value);
+  return (SCHEMA_SYNC_PHASES as ReadonlyArray<unknown>).includes(value);
 }
 
 function unknownStatus(canPush: boolean): SchemaSyncStatus {
@@ -54,15 +54,15 @@ export function readSchemaStatus(options: SchemaStatusOptions = {}): SchemaSyncS
   const canPush = options.canPush ?? fs.existsSync(path.join(root, "scripts", "db", "db-sync.mjs"));
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(statusFile, "utf8"));
-    if (!isRecord(parsed) || !isSchemaSyncPhase(parsed.phase)) {
+    if (!isRecord(parsed) || !isSchemaSyncPhase(parsed["phase"])) {
       return unknownStatus(canPush);
     }
-    const status: SchemaSyncStatus = { ok: true, canPush, phase: parsed.phase };
-    if (parsed.detail === null || typeof parsed.detail === "string") {
-      status.detail = parsed.detail;
+    const status: SchemaSyncStatus = { ok: true, canPush, phase: parsed["phase"] };
+    if (parsed["detail"] === null || typeof parsed["detail"] === "string") {
+      status.detail = parsed["detail"];
     }
-    if (typeof parsed.at === "string") {
-      status.at = parsed.at;
+    if (typeof parsed["at"] === "string") {
+      status.at = parsed["at"];
     }
     return status;
   } catch {

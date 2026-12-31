@@ -92,12 +92,12 @@ describe("工坊 MCP 参数边界", () => {
     expect(result.isError).toBeFalsy();
     const shots = isUnknownArray(seen.shots) ? seen.shots.filter(isPlainRecord) : [];
     expect(shots).toHaveLength(1);
-    expect(shots[0]?.status).toBe("idle");
-    expect(shots[0]?.description).toBe("新描述");
-    expect(shots[0]?.imageUrl).toBeUndefined();
-    expect(shots[0]?.clipUrl).toBeUndefined();
-    expect(shots[0]?.review).toBeUndefined();
-    expect(shots[0]?.approved).toBeUndefined();
+    expect(shots[0]?.["status"]).toBe("idle");
+    expect(shots[0]?.["description"]).toBe("新描述");
+    expect(shots[0]?.["imageUrl"]).toBeUndefined();
+    expect(shots[0]?.["clipUrl"]).toBeUndefined();
+    expect(shots[0]?.["review"]).toBeUndefined();
+    expect(shots[0]?.["approved"]).toBeUndefined();
   });
 
   it("generate_image 的尺寸两种表达都归一成同一个 SizeSpec，一个都不给时传 undefined", async () => {

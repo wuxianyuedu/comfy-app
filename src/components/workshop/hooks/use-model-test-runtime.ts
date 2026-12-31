@@ -25,6 +25,7 @@ export function useModelTestRuntime(core: ModelTestCore, setup: ModelTestSetup) 
     activeKey,
     activeKeyRef,
     activeSession,
+    allCandidates,
     appendResponseRows,
     appendTaskLog,
     cancelControllersRef,
@@ -49,6 +50,7 @@ export function useModelTestRuntime(core: ModelTestCore, setup: ModelTestSetup) 
   const getPreviewRows = usePreviewRowsReader(sessions);
   /* 生成动作（对话 / 本地工作流 / 中继三条通道的编排）收在 useModelTestGenerate。 */
   const { generate: generateSession } = useModelTestGenerate({
+    allCandidates,
     buildBodies,
     chatTest,
     contract,
@@ -111,6 +113,12 @@ export function useModelTestRuntime(core: ModelTestCore, setup: ModelTestSetup) 
     },
     [activeKeyRef, patchSession],
   );
+  const reportPreviewError = useCallback(
+    (sessionKey: string, text: string) => {
+      patchSession(sessionKey, { notice: { kind: "err", text } });
+    },
+    [patchSession],
+  );
   /* 生成前的「准备请求」读数：子 hook 里走服务端 dry-run，现算实际上游请求
    * 并落在当前格；生成中不清空、不重算。工作流候选跳过 —— dry-run 是 API
    * 中继的预演，本地通道没有这一步。 */
@@ -118,7 +126,7 @@ export function useModelTestRuntime(core: ModelTestCore, setup: ModelTestSetup) 
     buildBodies,
     busy: activeSession.generating,
     kind,
-    onError: showPreviewError,
+    onError: reportPreviewError,
     selectedModel,
     sessionKey: activeKey,
     values,

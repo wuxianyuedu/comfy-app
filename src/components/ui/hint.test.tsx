@@ -1,11 +1,14 @@
 /* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 import { Button } from "./button";
-import { Hint } from "./hint";
+import { Hint, resolveContentsAnchor } from "./hint";
 import { TooltipProvider } from "./tooltip";
 
 afterEach(cleanup);
@@ -178,5 +181,31 @@ describe("Hint", () => {
     expect(screen.getByRole("button", { name: "提取" })).toBeDisabled();
     await user.hover(screen.getByRole("button", { name: "提取" }).parentElement!);
     await findHintPopup("先选一条素材");
+  });
+
+  it("wrap（contents 锚点）：定位锚点解析到壳内真实子元素，而非不生成盒子的 contents 壳", () => {
+    /* `display: contents` 的壳 getBoundingClientRect 恒为全 0；Base UI 若直接拿它当
+     * 锚点，气泡会被算到视口左上角（实测模式契约「必填 / 可选」悬浮说明落在 (-12, 4)）。
+     * 定位锚点须改指壳里有盒子的真实子元素（实测回到按钮上方）。 */
+    const shell = document.createElement("span");
+    shell.className = "contents";
+    const button = document.createElement("button");
+    shell.append(button);
+    expect(resolveContentsAnchor(shell)).toBe(button);
+    expect(resolveContentsAnchor(shell)).not.toBe(shell);
+    /* 壳无子元素 / 无壳时安全退化，不抛错。 */
+    const emptyShell = document.createElement("span");
+    expect(resolveContentsAnchor(emptyShell)).toBe(emptyShell);
+    expect(resolveContentsAnchor(null)).toBeNull();
+  });
+
+  it("wrap 档把定位锚点交给 TooltipContent，TooltipContent 透传给 Positioner（源级钉住）", () => {
+    /* happy-dom 不做布局，断言像素位置只会锁死实现（§16.2.3.16）；这里锁住「锚点
+     * 有没有真的传到定位层」这条结构链：Hint → TooltipContent(anchor) → Positioner。
+     * 四边是否落在视口内由真实浏览器按宽 / 窄两档验。 */
+    const hintSource = readFileSync(path.resolve(__dirname, "hint.tsx"), "utf8");
+    const tooltipSource = readFileSync(path.resolve(__dirname, "tooltip.tsx"), "utf8");
+    expect(hintSource).toContain("anchor={useContentsAnchor ? contentsAnchor : undefined}");
+    expect(tooltipSource).toContain("anchor={anchor}");
   });
 });

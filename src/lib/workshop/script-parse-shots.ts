@@ -163,6 +163,7 @@ export function draftToShotEntry(draft: ParsedShotDraft): ShotEntry {
   return {
     sceneHeading: draft.sceneHeading,
     shotType: draft.firstInScene ? "wide" : "medium",
+    cameraAngle: "eye_level",
     cameraMove: "static",
     description: draft.description,
     characterNames: draft.characterNames,

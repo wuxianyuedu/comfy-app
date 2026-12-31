@@ -12,7 +12,7 @@ import {
   DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
   WRITE_IDEMPOTENT_ANNOTATIONS,
 } from "./mcp-tool-annotations";
-import { fieldWarningsOfShots, storyboardWriteQuality } from "./workshop-storyboard-gate";
+import { fieldWarningsOfShots, storyboardWriteQualityForSession } from "./workshop-storyboard-gate";
 import {
   expectedUpdatedAtSchema,
   withWriteMeta,
@@ -20,7 +20,7 @@ import {
   writeOptionsFor,
 } from "./workshop-write-options";
 
-type TextToolResult = { content: Array<{ text: string; type: "text" }> };
+export type TextToolResult = { content: Array<{ text: string; type: "text" }> };
 
 /** 写内容工具统一前置守卫：未就绪时抛出可行动错误，MCP SDK 会转成 isError 结果。 */
 function withSchemaWriteGuard<Args>(
@@ -48,13 +48,13 @@ export function registerMetaTools(
       annotations: WRITE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
-        title: z.string().optional(),
+        title: z.string().optional().describe("项目标题"),
         type: z
           .string()
           .optional()
           .describe("项目类型：short_video/micro_film/animation/ad/comic/other（不在词表报错）"),
-        tone: z.string().optional(),
-        logline: z.string().optional(),
+        tone: z.string().optional().describe("基调/风格气质（如温馨、悬疑）"),
+        logline: z.string().optional().describe("一句话梗概（logline）"),
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
         negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
         expectedUpdatedAt: expectedUpdatedAtSchema,
@@ -241,7 +241,7 @@ export function registerWriteContentTools(
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
       const shots = Array.isArray(built.shots) ? built.shots : [];
-      const quality = storyboardWriteQuality(session, shots);
+      const quality = await storyboardWriteQualityForSession(session, shots);
       return json({ ...withWriteMeta(built), quality });
     }),
   );
@@ -261,7 +261,7 @@ export function registerStoryboardWriteTool(
         "写面只接受创作字段，服务端产出字段（status / taskId / imageUrl / audioUrl / approved / review / videoQC / previewUrl / clipStatus / clipUrl / videoVia / lipSyncNotice / reworkHistory / clipTaskId 等）不可写。" +
         "prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
         "写入前校验重复 id / 重复 index / 悬空 characterIds 或 sceneId，不通过回 VALIDATION 错误且不写入；其余质量判据与字段不自洽提示随回包 quality: { blocking, warnings } 返回（不阻断写入）。" +
-        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
+        "高级字段：cameraAngle 机位角度（eye_level/low_angle/high_angle/bird_eye/dutch，与 shotType 景别正交）；referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
         '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。只想改单个镜头请用 workshop_patch_shot。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {
@@ -286,7 +286,7 @@ export function registerStoryboardWriteTool(
       );
       // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先等分镜落库，再回读会话状态算质量
       const session = await orchestrator.getSession(args.sessionId);
-      const quality = storyboardWriteQuality(session, args.shots, fieldWarnings);
+      const quality = await storyboardWriteQualityForSession(session, args.shots, fieldWarnings);
       const meta = writeMetaOf(saved);
       return json({ shots: saved, ...meta, quality });
     },

@@ -13,6 +13,6 @@ type Props = ReactFlowProps;
 
 export const ReactFlow = (props: LooseOptionalProps<Props> & { children?: ReactNode }) => {
   const { children, ...rest } = props;
-  const cleaned = withoutUndefined(rest) as Props;
+  const cleaned = withoutUndefined<Props>(rest);
   return <BaseReactFlow {...cleaned}>{children}</BaseReactFlow>;
 };

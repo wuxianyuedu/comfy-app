@@ -45,7 +45,13 @@ export const WorkflowLibraryIoPanelHeader = ({
         </span>
       </div>
       {hasModeOverrides && (
-        <Hint label={`把模式「${modeLabel(effectiveMode ?? "")}」的全部参数恢复到通用默认值`}>
+        <Hint
+          label={
+            effectiveMode
+              ? `恢复模式「${modeLabel(effectiveMode)}」的默认参数，并清除自定义显示名与排序`
+              : "恢复默认参数，并清除自定义显示名与排序"
+          }
+        >
           <Button
             /* 与面板里其余小按钮同一刻度（24px）：`h-auto + py-0.5` 时这颗按
                11px 字撑出 18.5px，旁边 `/api` 徽标行里的 chip 一并变矮，整条
@@ -177,6 +183,8 @@ export const WorkflowLibraryIoPanelBody = ({
           onVisibilityChange={ioSource === "inApp" ? onVisibilityChange : undefined}
           seedModes={seedModes}
           showHiddenInMode
+          /* 同名参数（两行都叫 image）要靠来源节点名分辨：常驻显示，不只靠悬停。 */
+          showNodeTitle
           showOutputs
           values={defaultInputValues(previewIO, effectiveMode)}
           visibilityMode={effectiveMode}

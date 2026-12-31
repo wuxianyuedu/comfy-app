@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 
 import { FILTERS, HISTORY_TASK_STATUSES } from "./history-types";
@@ -110,6 +110,9 @@ beforeEach(() => {
   controllerStub.hasLoadedTasks = false;
   controllerStub.detailError = null;
   controllerStub.detailMissing = false;
+  controllerStub.removeTarget = null;
+  controllerStub.batch.pendingDelete = false;
+  controllerStub.selection.count = 0;
 });
 
 vi.mock("./hooks/use-history-list", () => ({
@@ -328,5 +331,45 @@ describe("HistoryList 关键词与多维筛选（#5706）", () => {
     expect(buttons.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(buttons[0]!);
     expect(historyFilterSetters.clearFilters).toHaveBeenCalled();
+  });
+});
+
+describe("HistoryList 删除确认", () => {
+  it("单条删除明确告知会移除磁盘产物，危险色确认且初始焦点落在取消", async () => {
+    controllerStub.removeTarget = "t-1";
+    render(renderList());
+
+    expect(screen.getByText("删除任务记录与产物")).toBeInTheDocument();
+    expect(screen.getByText(/已生成文件会从磁盘移除，不可恢复/)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "删除记录与产物" });
+    expect(confirm.className).toContain("bg-destructive");
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "取消" })).toHaveFocus();
+    });
+  });
+
+  it("批量删除按钮名称明确包含产物", () => {
+    controllerStub.filteredCount = 1;
+    controllerStub.selection.count = 1;
+    render(renderList());
+
+    expect(screen.getByRole("button", { name: "删除记录与产物" })).toBeInTheDocument();
+  });
+
+  it("批量删除确认弹窗同样明确会删除产物目录", async () => {
+    controllerStub.filteredCount = 1;
+    controllerStub.selection.count = 1;
+    controllerStub.batch.pendingDelete = true;
+    render(renderList());
+
+    expect(screen.getByText("删除 1 条任务记录与产物")).toBeInTheDocument();
+    expect(screen.getByText(/已生成文件会从磁盘移除，不可恢复/)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "删除记录与产物" });
+    expect(confirm.className).toContain("bg-destructive");
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "取消" })).toHaveFocus();
+    });
   });
 });

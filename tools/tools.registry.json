@@ -1,0 +1,1672 @@
+{
+  "schemaVersion": 1,
+  "description": "Windows 双击入口与工具台精选命令的唯一注册表；由 scripts/devtools/tools-registry.mjs 校验/生成薄入口。",
+  "groups": [
+    {
+      "id": "script:design",
+      "label": "设计审计",
+      "hint": "按屏 / 按渲染态量设计契约；只出候选，不进硬闸",
+      "kind": "script"
+    },
+    {
+      "id": "script:quality",
+      "label": "质量门禁",
+      "hint": "提交前 / 合并前的本仓判据；与钩子同一批执行者",
+      "kind": "script"
+    },
+    {
+      "id": "script:governance",
+      "label": "治理与取证",
+      "hint": "许可证 / 诊断包 / 盘点类入口；会写文件的会二次确认",
+      "kind": "script"
+    },
+    {
+      "id": "script:env",
+      "label": "环境与诊断",
+      "hint": "起不来、依赖对不上、开工前先跑",
+      "kind": "script"
+    },
+    {
+      "id": "script:docs",
+      "label": "规范与文档",
+      "hint": "文档引用、生成物与入口清单的同步判据",
+      "kind": "script"
+    },
+    {
+      "id": "script:test",
+      "label": "测试与取证",
+      "hint": "真浏览器 / 截图 / 性能 trace；多数是分钟级",
+      "kind": "script"
+    },
+    {
+      "id": "script:build",
+      "label": "构建与发布",
+      "hint": "Next standalone / 桌面包 / 产物清理；会改产物",
+      "kind": "script"
+    },
+    {
+      "id": "script:db",
+      "label": "数据库",
+      "hint": "改完 schema 之后；写库操作会二次确认",
+      "kind": "script"
+    },
+    {
+      "id": "ps1:build",
+      "label": "构建与打包（Windows 入口）",
+      "hint": "会写产物；先确认目标",
+      "kind": "ps1"
+    },
+    {
+      "id": "ps1:database-studio",
+      "label": "数据库工具（Windows 入口）",
+      "hint": "启动 Drizzle Studio",
+      "kind": "ps1"
+    },
+    {
+      "id": "ps1:shadcn-registry",
+      "label": "组件 Registry（Windows 入口）",
+      "hint": "启动本地 shadcn registry",
+      "kind": "ps1"
+    },
+    {
+      "id": "ps1:start",
+      "label": "启动与体检（Windows 入口）",
+      "hint": "与 pnpm 脚本等价的 Windows 双击入口",
+      "kind": "ps1"
+    }
+  ],
+  "tools": [
+    {
+      "id": "script:design:audit",
+      "groupId": "script:design",
+      "label": "design:audit",
+      "description": "逐界面设计审计 —— 把「按文件判的设计判据」重新归并成「**按屏**的读数」。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "design:audit"
+      }
+    },
+    {
+      "id": "script:design:audit:json",
+      "groupId": "script:design",
+      "label": "design:audit:json",
+      "description": "逐界面设计审计 —— 把「按文件判的设计判据」重新归并成「**按屏**的读数」。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "design:audit:json"
+      }
+    },
+    {
+      "id": "script:design:audit:render",
+      "groupId": "script:design",
+      "label": "design:audit:render",
+      "description": "sequential-await: 逐状态**串行**：并开两个浏览器会与 dev server 抢核",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "design:audit:render"
+      }
+    },
+    {
+      "id": "script:check:toolchain",
+      "groupId": "script:quality",
+      "label": "check:toolchain",
+      "description": "pnpm 可用性自检（跨平台，`pnpm check:toolchain`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:toolchain"
+      }
+    },
+    {
+      "id": "script:lint",
+      "groupId": "script:quality",
+      "label": "lint",
+      "description": "oxlint 零警告（唯一 lint 判决口）",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "lint"
+      }
+    },
+    {
+      "id": "script:typecheck",
+      "groupId": "script:quality",
+      "label": "typecheck",
+      "description": "全仓类型检查：先清 .next/types 旧生成物，再跑 tsc --noEmit。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "typecheck"
+      }
+    },
+    {
+      "id": "script:check",
+      "groupId": "script:quality",
+      "label": "check",
+      "description": "lint + 类型检查两条一起跑",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check"
+      }
+    },
+    {
+      "id": "script:test",
+      "groupId": "script:quality",
+      "label": "test",
+      "description": "vitest 全量单测",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 4,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "test"
+      }
+    },
+    {
+      "id": "script:check:all",
+      "groupId": "script:quality",
+      "label": "check:all",
+      "description": "quality-gate.mjs — 本地质量门禁的**跨平台**实现（规范 11.12 / 13.5）",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 5,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:all"
+      }
+    },
+    {
+      "id": "script:check:premerge",
+      "groupId": "script:quality",
+      "label": "check:premerge",
+      "description": "premerge-check.mjs — 「**合并前的固定动作**」的唯一入口。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 6,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:premerge"
+      }
+    },
+    {
+      "id": "script:format:check",
+      "groupId": "script:quality",
+      "label": "format:check",
+      "description": "oxfmt 格式判据（**硬闸**）—— 规范见 docs/standards/13-提交与-code-review.md §13.5.1。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 7,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "format:check"
+      }
+    },
+    {
+      "id": "script:check:standalone",
+      "groupId": "script:quality",
+      "label": "check:standalone",
+      "description": "check-standalone-cli.mjs —— `pnpm check:standalone` 的薄入口。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 8,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:standalone"
+      }
+    },
+    {
+      "id": "script:check:secrets",
+      "groupId": "script:quality",
+      "label": "check:secrets",
+      "description": "check-tracked-secrets.cjs —— 「被提交进仓库的文字里有没有凭据」",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 9,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:secrets"
+      }
+    },
+    {
+      "id": "script:check:daily-attendance",
+      "groupId": "script:quality",
+      "label": "check:daily-attendance",
+      "description": "每日那一跑的**出勤**判定档。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 10,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:daily-attendance"
+      }
+    },
+    {
+      "id": "script:check:scripts-types",
+      "groupId": "script:quality",
+      "label": "check:scripts-types",
+      "description": "`check-scripts-typecheck.cjs` —— **`scripts/**` 里那份「从没被 import 的脚本」的类型层执行者** 。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 11,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:scripts-types"
+      }
+    },
+    {
+      "id": "script:check:idempotency",
+      "groupId": "script:quality",
+      "label": "check:idempotency",
+      "description": "**幂等性 · 并发安全**的机器判据 —— 规范 08 §8.9。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 12,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:idempotency"
+      }
+    },
+    {
+      "id": "script:check:comment-headers",
+      "groupId": "script:quality",
+      "label": "check:comment-headers",
+      "description": "check-comment-headers.mjs — 「向平台写文字开头一行署名」这条约定的**只读审计**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 13,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:comment-headers"
+      }
+    },
+    {
+      "id": "script:check:merged-side-loss",
+      "groupId": "script:quality",
+      "label": "check:merged-side-loss",
+      "description": "check-merged-side-loss.mjs — 「合并取错一侧 / 整份退回」的事后复算执行者。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 14,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:merged-side-loss"
+      }
+    },
+    {
+      "id": "script:license:check",
+      "groupId": "script:governance",
+      "label": "license:check",
+      "description": "license-sbom.mjs — 依赖许可证清单 + CycloneDX SBOM 生成 / 门禁。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "license:check"
+      }
+    },
+    {
+      "id": "script:sbom:generate",
+      "groupId": "script:governance",
+      "label": "sbom:generate",
+      "description": "license-sbom.mjs — 依赖许可证清单 + CycloneDX SBOM 生成 / 门禁。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": true,
+      "targets": ["默认只打印到终端；给 --out <路径> 时写该文件"],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "sbom:generate"
+      }
+    },
+    {
+      "id": "script:diag:pack",
+      "groupId": "script:governance",
+      "label": "diag:pack",
+      "description": "diag-pack.mjs —— 一键诊断包导出。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": true,
+      "targets": ["log/diag/diag-pack-<时间>.md（只留最近几份）"],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "diag:pack"
+      }
+    },
+    {
+      "id": "script:deps:triage",
+      "groupId": "script:governance",
+      "label": "deps:triage",
+      "description": "deps-triage.mjs —— `pnpm outdated` 三档分诊。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "deps:triage"
+      }
+    },
+    {
+      "id": "script:version:set",
+      "groupId": "script:governance",
+      "label": "version:set",
+      "description": "version-set.mjs —— 三处版本号一次写入。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml"],
+      "order": 4,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "version:set"
+      }
+    },
+    {
+      "id": "script:tw4:scan",
+      "groupId": "script:governance",
+      "label": "tw4:scan",
+      "description": "tw4.mjs —— Tailwind 4 巡检四档的统一入口。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 5,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "tw4:scan"
+      }
+    },
+    {
+      "id": "script:theme:scan",
+      "groupId": "script:governance",
+      "label": "theme:scan",
+      "description": "主题色扫描 —— 规范见 docs/standards/03-样式与-tailwind.md §3.6 / §3.6.1。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 6,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "theme:scan"
+      }
+    },
+    {
+      "id": "script:ui:primitives:report",
+      "groupId": "script:governance",
+      "label": "ui:primitives:report",
+      "description": "UI 基元复用护栏 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.2.3。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 7,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "ui:primitives:report"
+      }
+    },
+    {
+      "id": "script:code:dup-candidates",
+      "groupId": "script:governance",
+      "label": "code:dup-candidates",
+      "description": "跨文件重复块扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.12。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 8,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "code:dup-candidates"
+      }
+    },
+    {
+      "id": "script:doc:toc",
+      "groupId": "script:governance",
+      "label": "doc:toc",
+      "description": "doc-toc.mjs — 规范文档的**按节定位**入口",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 9,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "doc:toc"
+      }
+    },
+    {
+      "id": "script:doctor:env",
+      "groupId": "script:env",
+      "label": "doctor:env",
+      "description": "doctor.mjs —— 开发期环境健康的**汇总读数**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "doctor:env"
+      }
+    },
+    {
+      "id": "script:env:init",
+      "groupId": "script:env",
+      "label": "env:init",
+      "description": "本地 `.env` 生成 / 补齐入口（跨平台，`pnpm env:init`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "env:init"
+      }
+    },
+    {
+      "id": "script:env:preflight",
+      "groupId": "script:env",
+      "label": "env:preflight",
+      "description": "env-preflight-cli.mjs —— `.env` 预检的 **pnpm 名字**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "env:preflight"
+      }
+    },
+    {
+      "id": "script:check:deps-freshness",
+      "groupId": "script:env",
+      "label": "check:deps-freshness",
+      "description": "check-deps-freshness.mjs —— 「远端改了库的版本，本地还在旧的上面干活」判据。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:deps-freshness"
+      }
+    },
+    {
+      "id": "script:deps:guard",
+      "groupId": "script:env",
+      "label": "deps:guard",
+      "description": "deps-install-guard.mjs —— 「现在能不能安全地跑 pnpm install」（AGENTS 硬规则 9）",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 4,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "deps:guard"
+      }
+    },
+    {
+      "id": "script:deps:unused",
+      "groupId": "script:env",
+      "label": "deps:unused",
+      "description": "`pnpm deps:unused` 的跨平台入口。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 5,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "deps:unused"
+      }
+    },
+    {
+      "id": "script:agent:index",
+      "groupId": "script:env",
+      "label": "agent:index",
+      "description": "agent-index.mjs —— 两个代码索引工具（codegraph / zvec-grep）的**就绪读数入口**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
+      "order": 6,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "agent:index"
+      }
+    },
+    {
+      "id": "script:status:checkout",
+      "groupId": "script:env",
+      "label": "status:checkout",
+      "description": "checkout-status.mjs —— 本检出状态的**一张屏**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 7,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "status:checkout"
+      }
+    },
+    {
+      "id": "script:work:status",
+      "groupId": "script:env",
+      "label": "work:status",
+      "description": "work-status.mjs —— 开发状态的**一张屏只读总览**（`pnpm work:status`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 8,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "work:status"
+      }
+    },
+    {
+      "id": "script:inspect:runtime",
+      "groupId": "script:env",
+      "label": "inspect:runtime",
+      "description": "inspect-runtime.mjs —— 运行时进程 / 端口 / 探活的**只读清单**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 9,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "inspect:runtime"
+      }
+    },
+    {
+      "id": "script:dev:status",
+      "groupId": "script:env",
+      "label": "dev:status",
+      "description": "sequential-await: 多检出实例逐个探活（先读进程表 / 端口表，再逐检试点探），顺序才是读数语义",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 10,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "dev:status"
+      }
+    },
+    {
+      "id": "script:dev:clean",
+      "groupId": "script:env",
+      "label": "dev:clean",
+      "description": "sequential-await: 进程回收按步串行（逐个 PID 验归属 → 派发回收 → 回读），并发会打乱回收顺序",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 11,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "dev:clean"
+      }
+    },
+    {
+      "id": "script:logs",
+      "groupId": "script:env",
+      "label": "logs",
+      "description": "logs.mjs — 从 log/current/<分区> 查看日志的统一入口（`pnpm logs`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 12,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "logs"
+      }
+    },
+    {
+      "id": "script:fetch:daily-shell",
+      "groupId": "script:env",
+      "label": "fetch:daily-shell",
+      "description": "sequential-await: 退避重试必须逐次等待，不能并行",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["src-tauri/target/release/app.exe", "Comfy APP.lnk（缺时才补）"],
+      "order": 13,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "fetch:daily-shell"
+      }
+    },
+    {
+      "id": "script:doc:check",
+      "groupId": "script:docs",
+      "label": "doc:check",
+      "description": "check-doc-references.cjs — 文档引用一致性校验（pnpm doc:check）",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "doc:check"
+      }
+    },
+    {
+      "id": "script:doc:render",
+      "groupId": "script:docs",
+      "label": "doc:render",
+      "description": "render-doc-placeholders.cjs — 生成「原文」文档（pnpm doc:render）",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["docs/generated/（本机生成，不入库）"],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "doc:render"
+      }
+    },
+    {
+      "id": "script:qoder:ignore:check",
+      "groupId": "script:docs",
+      "label": "qoder:ignore:check",
+      "description": "qoder-ignore.mjs — `.qoderignore`（Qoder 代码索引的排除表）的**唯一写出者**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "qoder:ignore:check"
+      }
+    },
+    {
+      "id": "script:test:coverage",
+      "groupId": "script:test",
+      "label": "test:coverage",
+      "description": "全量测试 + 覆盖率报告",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "test:coverage"
+      }
+    },
+    {
+      "id": "script:test:e2e:dry",
+      "groupId": "script:test",
+      "label": "test:e2e:dry",
+      "description": "sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "test:e2e:dry"
+      }
+    },
+    {
+      "id": "script:a11y:pages",
+      "groupId": "script:test",
+      "label": "a11y:pages",
+      "description": "sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "a11y:pages"
+      }
+    },
+    {
+      "id": "script:screenshot",
+      "groupId": "script:test",
+      "label": "screenshot",
+      "description": "sequential-await: 就绪探测与两态截图按轮次串行：并发只会读到同一刻状态或互抢编译核",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "screenshot"
+      }
+    },
+    {
+      "id": "script:perf:trace",
+      "groupId": "script:test",
+      "label": "perf:trace",
+      "description": "sequential-await: 就绪探测是「一次问一次等」的轮询，并发只会读到同一份答案",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 4,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "perf:trace"
+      }
+    },
+    {
+      "id": "script:perf:report",
+      "groupId": "script:test",
+      "label": "perf:report",
+      "description": "运行时性能采集的汇总入口（`pnpm perf:report`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 5,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "perf:report"
+      }
+    },
+    {
+      "id": "script:gates:which",
+      "groupId": "script:test",
+      "label": "gates:which",
+      "description": "gates-which.mjs —— 对着一批改动回答三件事：**该跑哪几条门禁、该跑哪份用例、该读哪一节规范**。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 6,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "gates:which"
+      }
+    },
+    {
+      "id": "script:gates:roi",
+      "groupId": "script:test",
+      "label": "gates:roi",
+      "description": "gate-roi.mjs —— 门禁 ROI 盘点（**只读读数，不是判据**）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 7,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "gates:roi"
+      }
+    },
+    {
+      "id": "script:e2e:which",
+      "groupId": "script:test",
+      "label": "e2e:which",
+      "description": "e2e-which.mjs —— 「这次改动要跑哪几条 E2E」的只读映射",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 8,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "e2e:which"
+      }
+    },
+    {
+      "id": "script:build",
+      "groupId": "script:build",
+      "label": "build",
+      "description": "standalone-link-repair.mjs — 把 standalone 产物里「穿不过去」的符号链接按原链接文本重建 ===========================================================================",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": true,
+      "targets": [".next/（Next 构建产物）"],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "build"
+      }
+    },
+    {
+      "id": "script:build:tracked:dry",
+      "groupId": "script:build",
+      "label": "build:tracked:dry",
+      "description": "artifact-run.mjs — 产物级护栏那一档的**记账通道**（规范 §13.5.4 / §13.5.12）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "build:tracked:dry"
+      }
+    },
+    {
+      "id": "script:package:portable",
+      "groupId": "script:build",
+      "label": "package:portable",
+      "description": "package-desktop-portable.mjs — 把 `pnpm tauri build` 打出的**同一份载荷**组装成 免安装版（portable）zip。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": [
+        "src-tauri/target/release/portable-stage/",
+        "src-tauri/target/release/bundle/ComfyAPP-portable.zip"
+      ],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "package:portable"
+      }
+    },
+    {
+      "id": "script:target:prune",
+      "groupId": "script:build",
+      "label": "target:prune",
+      "description": "target-prune.mjs — Rust 构建产物（`src-tauri/target`）的清理入口。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["src-tauri/target/（默认只清 */incremental/）"],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "target:prune"
+      }
+    },
+    {
+      "id": "script:deps:prune",
+      "groupId": "script:build",
+      "label": "deps:prune",
+      "description": "prune-virtual-store.mjs — 清掉 `node_modules/.pnpm` 里已不在当前依赖图的条目目录。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["node_modules/.pnpm/（只删不在依赖图的条目目录）"],
+      "order": 4,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "deps:prune"
+      }
+    },
+    {
+      "id": "script:check:app-version",
+      "groupId": "script:build",
+      "label": "check:app-version",
+      "description": "三处版本号同步守卫 —— 规范见 docs/standards/launch-and-build.md §7。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 5,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "check:app-version"
+      }
+    },
+    {
+      "id": "script:db:push",
+      "groupId": "script:db",
+      "label": "db:push",
+      "description": "数据库 schema 同步入口（`pnpm db:push`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["db.sqlite（表结构；地址可由 DATABASE_URL 覆盖）"],
+      "order": 0,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "db:push"
+      }
+    },
+    {
+      "id": "script:db:migrate",
+      "groupId": "script:db",
+      "label": "db:migrate",
+      "description": "数据库**版本化迁移**入口（`pnpm db:migrate`）。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["db.sqlite（库文件；地址可由 DATABASE_URL 覆盖）"],
+      "order": 1,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "db:migrate"
+      }
+    },
+    {
+      "id": "script:db:backup",
+      "groupId": "script:db",
+      "label": "db:backup",
+      "description": "手动做一份数据库备份（`pnpm db:backup`）—— D6 建议默认①里「另留手动档」的落点。",
+      "kind": "script",
+      "platform": "all",
+      "danger": true,
+      "longRunning": false,
+      "targets": ["db-backup-<时间>.sqlite（仓库根，按次命名）"],
+      "order": 2,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "db:backup"
+      }
+    },
+    {
+      "id": "script:db:inspect",
+      "groupId": "script:db",
+      "label": "db:inspect",
+      "description": "db-inspect.mjs —— 只读核对 db.sqlite。",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "db:inspect"
+      }
+    },
+    {
+      "id": "ps1:tools/build/build-all.ps1",
+      "groupId": "ps1:build",
+      "label": "build-all.ps1",
+      "description": "build-all.ps1 — 一键发布构建入口（原 tools\\build\\build-all.bat，逻辑在 tools\\scripts\\）\n\n编排两步（逻辑在 tools\\scripts\\build-all.ps1，口径见规范 launch-and-build.md §7.0 / §7.7）：\n  1) `pnpm tauri build` —— 整条桌包链：`build-desktop.mjs`（`pnpm build` → 装配 static\n     → sidecar）→ cargo 编译 → bundle，产出**安装包**（nsis / msi）\n  2) `node scripts/build/publish-desktop-bundle.mjs --root dist\\desktop` —— 把安装包发布到\n     **项目内** `dist\\desktop`：一份一个目录 +\n     `manifest.json`，`latest.txt` 只是指针文件，轮转留最近 2 份\n\n产物：`src-tauri\\target\\release\\app.exe`（启动入口）+ `src-tauri\\target\\release\\bundle\\**`\n（安装包）+ `dist\\desktop` 里那一份（构建结束后仍然取得到）。\n\n`app.exe` 仍是**唯一**的启动入口：编排（dev server / 端口 / 缓存 / 回收）由壳自己承担，\n安装包只是它的分发形态，不再打包第二层启动器 exe。\n\n用法：\n  双击 <项目根>\\tools\\build\\build-all.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\build-all.ps1\n\n详见 tools/README.md。",
+      "kind": "ps1",
+      "entry": "tools/build/build-all.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": [
+        "src-tauri/static/",
+        "src-tauri/target/release/",
+        "src-tauri/target/release/bundle/",
+        "dist/desktop/",
+        "Comfy APP.lnk（项目根）"
+      ],
+      "order": 0,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/build-all.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/build/build-standalone.ps1",
+      "groupId": "ps1:build",
+      "label": "build-standalone.ps1",
+      "description": "build-standalone.ps1 — 构建入口（原 tools\\build\\build-standalone.bat，逻辑在 tools\\scripts\\build-standalone.ps1）\n\n用法：\n  双击 <项目根>\\tools\\build\\build-standalone.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\build-standalone.ps1\n\n目的与前置条件见 tools\\README.md 与 docs\\standards\\launch-and-build.md §7。\n日志：log\\tools\\build-standalone.log",
+      "kind": "ps1",
+      "entry": "tools/build/build-standalone.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": ["src-tauri/static/", "src-tauri/target/release/"],
+      "order": 1,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/build-standalone.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/build/build-tauri-release.ps1",
+      "groupId": "ps1:build",
+      "label": "build-tauri-release.ps1",
+      "description": "build-tauri-release.ps1 — 构建入口（原 tools\\build\\build-tauri-release.bat，逻辑在 tools\\scripts\\build-tauri-release.ps1）\n\n用法：\n  双击 <项目根>\\tools\\build\\build-tauri-release.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\build-tauri-release.ps1\n\n目的与前置条件见 tools\\README.md 与 docs\\standards\\launch-and-build.md §7。\n日志：log\\tools\\build-tauri-release.log",
+      "kind": "ps1",
+      "entry": "tools/build/build-tauri-release.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": ["src-tauri/static/", "src-tauri/target/release/"],
+      "order": 2,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/build-tauri-release.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/build/clean-target.ps1",
+      "groupId": "ps1:build",
+      "label": "clean-target.ps1",
+      "description": "clean-target.ps1 — 清理 Rust 构建产物（src-tauri/target），腾出磁盘空间\n\n用法：\n  双击 <项目根>\\tools\\build\\clean-target.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\clean-target.ps1 [-All] [-Release] [-DryRun]\n\n档位（与 pnpm target:prune 同一套，逻辑只有一份，见规范 §9.5）：\n  默认      只清各 profile 的 incremental/（删了只影响下次编译速度）\n  -Release  连 release 产物整棵清（下次构建全量重编）\n  -All      整棵 target（= cargo clean，下次构建全量重编）\n  -DryRun   只列要删什么，不真删\n\n跨平台等价：pnpm target:prune [--release] [--all] [--dry-run]\n背景：debug + release 两份产物只增不减；cargo 撞「磁盘空间不足 os error 112」\n时先跑它腾地方，别照着红改代码。",
+      "kind": "ps1",
+      "entry": "tools/build/clean-target.ps1",
+      "altCommand": "pnpm target:prune",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["src-tauri/target/（默认只清 */incremental/）"],
+      "order": 3,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/clean-target.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/build/package-portable.ps1",
+      "groupId": "ps1:build",
+      "label": "package-portable.ps1",
+      "description": "package-portable.ps1 — 构建入口（组装免安装版 portable zip）\n\n用法：\n  双击 <项目根>\\tools\\build\\package-portable.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\package-portable.ps1\n\n前置：先跑 pnpm tauri build（或 tools\\build\\build-all.ps1）产出壳 / sidecar / static\n      三件产物；本入口只组装，不重新构建。逻辑是跨平台的 scripts/build/package-desktop-portable.mjs，\n      本文件只负责定位项目根 → 转交 → 透传退出码（规范 §8.4 / §9.5）。\n      跨平台等价：pnpm package:portable\n\n目的与下载说明见 docs\\standards\\launch-and-build.md §7.7。",
+      "kind": "ps1",
+      "entry": "tools/build/package-portable.ps1",
+      "altCommand": "pnpm package:portable",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": [
+        "src-tauri/target/release/portable-stage/",
+        "src-tauri/target/release/bundle/ComfyAPP-portable.zip"
+      ],
+      "order": 4,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/package-portable.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/build/rebuild-static.ps1",
+      "groupId": "ps1:build",
+      "label": "rebuild-static.ps1",
+      "description": "rebuild-static.ps1 — 构建入口（原 tools\\build\\rebuild-static.bat，逻辑在 tools\\scripts\\rebuild-static.ps1）\n\n用法：\n  双击 <项目根>\\tools\\build\\rebuild-static.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\build\\rebuild-static.ps1\n\n目的与前置条件见 tools\\README.md 与 docs\\standards\\launch-and-build.md §7。\n日志：log\\tools\\rebuild-static.log",
+      "kind": "ps1",
+      "entry": "tools/build/rebuild-static.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["src-tauri/static/"],
+      "order": 5,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/rebuild-static.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/database-studio/start-database-studio.ps1",
+      "groupId": "ps1:database-studio",
+      "label": "start-database-studio.ps1",
+      "description": "start-database-studio.ps1 — 启动 Drizzle Studio（原 tools\\studio\\start-studio.bat）\n\n先拉起 Studio 服务、等待端口就绪，再打开浏览器前端，避免页面卡在\n\"Connecting to the Drizzle Kit on localhost:4983\"。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\database-studio\\start-database-studio.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\database-studio\\start-database-studio.ps1\n\n依赖：已执行过 pnpm install（drizzle-kit 随 devDependencies 安装）。\n逻辑在 tools\\database-studio\\start-database-studio.logic.ps1（入口与逻辑同名会冲突，故加 .logic 后缀）。",
+      "kind": "ps1",
+      "entry": "tools/database-studio/start-database-studio.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/database-studio/start-database-studio.logic.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/shadcn-registry/start-shadcn-registry.ps1",
+      "groupId": "ps1:shadcn-registry",
+      "label": "start-shadcn-registry.ps1",
+      "description": "start-shadcn-registry.ps1 — 启动本地 shadcn 团队 Registry 服务（原 tools\\registry\\start-registry.bat）\n\nRegistry 内容位于 D:\\dev\\Comfy-APP-T3\\registry（与本项目仓库分开），\n启动后供 `pnpm dlx shadcn add @comfy-app-t3/*` 使用。\n服务地址：http://127.0.0.1:3874 （端口被占用时提示已在运行）。\n\n用法：\n  双击 <项目根>\\tools\\shadcn-registry\\start-shadcn-registry.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\shadcn-registry\\start-shadcn-registry.ps1\n\n详见 docs\\standards\\16-shadcn-ui与表单校验.md。",
+      "kind": "ps1",
+      "entry": "tools/shadcn-registry/start-shadcn-registry.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 0,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "tools/scripts/start-shadcn-registry.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/agent-index.ps1",
+      "groupId": "ps1:start",
+      "label": "agent-index.ps1",
+      "description": "agent-index.ps1 — 建立 / 体检本地代码索引（codegraph / zvec-grep），供 MCP 语义检索用\n\n用法：\n  双击 <项目根>\\tools\\start\\agent-index.ps1（无参默认即建缺失的索引，等价 --init）\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\agent-index.ps1 [--init]\n\n说明：\n  1. 逻辑在 scripts/platform/agent-index.mjs（跨平台唯一实现）；本入口只负责定位项目根、\n     调用 node、透传参数与退出码。跨平台等价：pnpm agent:index [--init]。\n  2. 双击场景没有传参入口，故无参时默认补 --init（就地建缺失索引后重报状态）；\n     只读体检（不写索引）请用 pnpm agent:index。\n  3. 索引目录 .codegraph\\ 与 .zvec-grep\\ 是本机缓存（已 gitignore），删除对源码零影响。\n  4. codegraph / zvec-grep 是每台开发机各自的全局工具，不在 package.json 里；\n     命令不在 PATH 时先装：pnpm add -g @colbymchenry/codegraph 或 pnpm add -g @zvec/zvec-grep。",
+      "kind": "ps1",
+      "entry": "tools/start/agent-index.ps1",
+      "altCommand": "pnpm agent:index",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
+      "order": 0,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/platform/agent-index.mjs",
+        "defaultArgs": ["--init"]
+      }
+    },
+    {
+      "id": "ps1:tools/start/Create-AppShortcut.ps1",
+      "groupId": "ps1:start",
+      "label": "Create-AppShortcut.ps1",
+      "description": "已构建好的壳可执行文件；缺省按 src-tauri/target/release/app.exe 推断。",
+      "kind": "ps1",
+      "entry": "tools/start/Create-AppShortcut.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["Comfy APP.lnk（项目根）"],
+      "order": 1,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/create-app-shortcut.mjs",
+        "switchMap": {
+          "-ExePath": "--exe-path",
+          "-ProjectRoot": "--project-root"
+        }
+      }
+    },
+    {
+      "id": "ps1:tools/start/doctor.ps1",
+      "groupId": "ps1:start",
+      "label": "doctor.ps1",
+      "description": "doctor.ps1 — 开发期环境健康的汇总读数\n\n作用：一次回答「我这个检出全不全、能不能直接开工」。十项检查全部转调既有入口\n（check:toolchain / env-preflight / agent:index / check:deps-freshness / db 那一族），\n每项给三态读数（ok / 缺 / 没量到），缺的那一项附可执行下一步。\n\n实际逻辑在 scripts\\doctor\\doctor.mjs（跨平台唯一实现，登记在\ndocs\\standards\\launch-and-build.md §9.5），本入口只负责「定位项目根 → 转交 node → 透传退出码」。\n\n用法：\n  双击 <项目根>\\tools\\start\\doctor.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\doctor.ps1 [-Fix] [--json]\n\n  选项（与 pnpm doctor:env 相同）：\n    -Fix     先把三件幂等的事做掉（接回 git hooks / env:init / comfy-cli venv），再体检\n    --json   出机器可读 JSON\n  跨平台等价：pnpm doctor:env [--fix] [--json]\n\n说明：\n  1. 它**不是门禁**，也不进 pre-commit：跑过不等于环境好了（同 pnpm agent:index 的口径）。\n  2. --fix 一次也不跑 pnpm install —— 应用服务在跑时安装会让原生模块被活进程锁死\n     （AGENTS 硬规则 9）。要不要装、什么时候装由人决定。\n  3. 退出码：0 = 十项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。",
+      "kind": "ps1",
+      "entry": "tools/start/doctor.ps1",
+      "altCommand": "pnpm doctor:env",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 2,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/doctor/doctor.mjs",
+        "switchMap": {
+          "-Fix": "--fix"
+        }
+      }
+    },
+    {
+      "id": "ps1:tools/start/fetch-daily-shell.ps1",
+      "groupId": "ps1:start",
+      "label": "fetch-daily-shell.ps1",
+      "description": "fetch-daily-shell.ps1 — 从 CNB 站内每日成品获取纯壳并补齐本地快捷方式\n\n用法：\n  双击 <项目根>\\tools\\start\\fetch-daily-shell.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\fetch-daily-shell.ps1\n\n作用：\n  1. 从 CNB 滚动 nightly Release 下载每日成品中的 ComfyAPP-shell.exe；\n  2. 保存为 src-tauri\\target\\release\\app.exe（正确位置与名称，父目录自动创建）；\n  3. 若项目根缺少 \"Comfy APP.lnk\"，则生成指向该壳的快捷方式。\n\n逻辑在 scripts/devtools/fetch-daily-shell.mjs（跨平台）；本入口只负责定位项目根、调用 node 脚本、\n透传参数与退出码。跨平台等价：pnpm fetch:daily-shell",
+      "kind": "ps1",
+      "entry": "tools/start/fetch-daily-shell.ps1",
+      "altCommand": "pnpm fetch:daily-shell",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["src-tauri/target/release/app.exe", "Comfy APP.lnk（缺时才补）"],
+      "order": 3,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/fetch-daily-shell.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/perf-trace.ps1",
+      "groupId": "ps1:start",
+      "label": "perf-trace.ps1",
+      "description": "perf-trace.ps1 — 给「定位性能 / 冻结类问题要一段主线程 trace」用（Windows 双击入口）\n\n作用：把当前运行中的应用（或自己起一个）按指定路由录一段 Chrome DevTools trace\n（含主线程任务与 CPU 采样），按次命名落 log\\profiles\\，并把本机路径与「怎么读」\n打印出来。\n\n实际逻辑在 scripts\\devtools\\perf-trace.mjs（跨平台唯一实现，见\ndocs\\standards\\launch-and-build.md §9.5），本入口只负责「定位项目根 → 转交 → 透传退出码」。\n\n用法：\n  双击 <项目根>\\tools\\start\\perf-trace.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\perf-trace.ps1 [路由] [选项]\n\n  选项与 pnpm perf:trace 相同（--settle / --click / --out / --no-server …），\n  详见 pnpm perf:trace --help 或 docs\\guides\\perf-trace.md。\n\n前置：\n  · 本机需先装好 Node + pnpm，并已在项目根执行过 pnpm install；\n  · 浏览器二进制需装过一次：pnpm exec playwright install chromium chromium-headless-shell\n    （缺件时本入口会把这条命令原样打出来）。\n\n边界：trace 有开销，会污染被测页面 —— 按需取证用，别挂在常驻轮询里，也不进 CI。",
+      "kind": "ps1",
+      "entry": "tools/start/perf-trace.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 4,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/perf-trace.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/register-comfyapp-protocol.ps1",
+      "groupId": "ps1:start",
+      "label": "register-comfyapp-protocol.ps1",
+      "description": "register-comfyapp-protocol.ps1 — 注册 comfyapp:// 自定义 URL 协议（原 register-comfyapp-protocol.bat）\n\n一次性操作：写入用户级 HKCU 注册表，**不需要管理员权限**。\n注册后在任务历史里点「打开文件夹」即可唤起资源管理器。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\register-comfyapp-protocol.ps1\n  或在终端执行：\n    powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\register-comfyapp-protocol.ps1\n\n实际逻辑在 scripts\\devtools\\install-comfyapp-helper.ps1。",
+      "kind": "ps1",
+      "entry": "tools/start/register-comfyapp-protocol.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["Windows 注册表 HKCU\\Software\\Classes\\comfyapp"],
+      "order": 5,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/devtools/install-comfyapp-helper.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/run-local.ps1",
+      "groupId": "ps1:start",
+      "label": "run-local.ps1",
+      "description": "run-local.ps1 — 非开发人员本地运行引导入口（原 run-local.bat）\n\n一键完成环境自检与初始化：检查 node/pnpm → 生成 .env（并跑 `pnpm env:init` 补齐缺失键）\n→ 补齐依赖 → 补齐 comfy-cli 运行环境，完成后提示双击 start-web.ps1 启动。实际逻辑在\nscripts\\devtools\\prepare-local-run.ps1。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\run-local.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\run-local.ps1\n\n详见 docs/guide-non-developer.md 第 4 节。",
+      "kind": "ps1",
+      "entry": "tools/start/run-local.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": [".env（只补缺键）", "node_modules/（pnpm install）"],
+      "order": 6,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/devtools/prepare-local-run.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/run-tests.ps1",
+      "groupId": "ps1:start",
+      "label": "run-tests.ps1",
+      "description": "run-tests.ps1 — 只想跑测试时的专用入口（原质量门禁只提供「三项一起跑」）\n\n底层是 `pnpm exec vitest run`。与 tools\\start\\verify-quality.ps1 的分工：\n  - verify-quality.ps1 = 一键门禁，typecheck / eslint / vitest 三项固定串联；\n  - 本入口 = 只跑测试，且能带参数：指定单个文件、透传 vitest 自己的开关。\n\n用法：\n  双击 <项目根>\\tools\\start\\run-tests.ps1                 全部测试（排除已知基线失败）\n  或在终端执行：\n    pwsh -File .\\tools\\start\\run-tests.ps1                    同上\n    pwsh -File .\\tools\\start\\run-tests.ps1 -Full             连已知基线失败文件一起跑\n    pwsh -File .\\tools\\start\\run-tests.ps1 src\\lib\\media.test.ts\n    pwsh -File .\\tools\\start\\run-tests.ps1 -- --reporter=verbose\n\n-Full 与「已知基线失败」的含义、\"新增校验怎么补\"见 scripts\\affected-tests\\run-tests.ps1 头部注释\n与 docs\\standards\\11-测试与可观测性.md 的 11.12。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n依赖：本机需先装好 Node + pnpm，并已在项目根执行过 `pnpm install`。",
+      "kind": "ps1",
+      "entry": "tools/start/run-tests.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 7,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/affected-tests/run-tests.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/start-desktop.ps1",
+      "groupId": "ps1:start",
+      "label": "start-desktop.ps1",
+      "description": "start-desktop.ps1 — 桌面版一键自检 + 启动入口（原 run-desktop.bat）\n\n===============================================================================\n面向拿到「即开即用桌面包」的普通用户：双击后会先自检桌面包是否完整，缺失时给出\n中文提示；完整则自动启动桌面窗口，免手工找 exe。\n\n此前这一步由 .bat 承担，而 cmd.exe 走系统 ANSI(GBK) 代码页，中文提示必然乱码，\n因此本仓库历史上所有 .bat 都被迫做成「不含中文、不含逻辑」的哑壳。2026-09-04 起\n入口统一为 .ps1（见 docs/standards/launch-and-build.md §8），中文提示与逻辑一并\n收敛到这里。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\start-desktop.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\start-desktop.ps1\n\n前置条件：\n  - 本入口需与桌面包在同一目录结构下（放项目根，壳在其 src-tauri\\target\\release\\ 下）。\n  - 桌面包由开发人员在 Windows 上运行 tools\\build\\build-standalone.ps1 产出\n    （见 docs/guide-non-developer.md 第 6 节）。\n\n退出码：0 已启动；1 自检未通过。",
+      "kind": "ps1",
+      "entry": "tools/start/start-desktop.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 8,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/start-desktop.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/start-tauri-dev.ps1",
+      "groupId": "ps1:start",
+      "label": "start-tauri-dev.ps1",
+      "description": "start-tauri-dev.ps1 — 无控制台窗口启动 Tauri 桌面壳（dev / tauri dev 模式，Rust 热重载）\n\n说明：\n  - 由本入口在隐藏窗口中调用 scripts\\dev-launcher.ps1 -Tauri，桌面窗口由 Tauri\n    自身弹出，不残留 CMD/PowerShell 控制台窗口。\n  - 走 pnpm tauri dev，Rust 壳现编译（debug，首次数分钟）；改 Rust 自动重载，\n    适合开发桌面壳本身逻辑（lib.rs / 窗口配置）。\n  - 关闭 Tauri 桌面窗口后，整棵进程树由编排器回收（Windows 走 taskkill /T /F、\n    POSIX 走进程组信号，判据收在 src/lib/process/kill-process-tree.ts）——\n    **入口与 dev-launcher.ps1 都不拼平台命令**，见 launch-and-build.md §3。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\start-tauri-dev.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\start-tauri-dev.ps1\n\n等价入口：pnpm tauri dev（POSIX / CI 直接用命令）。",
+      "kind": "ps1",
+      "entry": "tools/start/start-tauri-dev.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 9,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/start-tauri-dev.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/start-tauri.ps1",
+      "groupId": "ps1:start",
+      "label": "start-tauri.ps1",
+      "description": "start-tauri.ps1 — 桌面壳的**唯一**启动入口（双击即用）\n\n说明：\n  - 直接启动 <项目根>\\src-tauri\\target\\release\\app.exe，编排（起 dev server /\n    端口 / 缓存 / 回收）全部由壳自己承担（见 src-tauri/src/shell_launch.rs 与\n    docs/standards/launch-and-build.md §1.5）。\n  - **没有再包一层启动器 exe**：Python 启动器（start-tauri*.exe）与其打包链已移除，双击这一个 app.exe 就是完整形态。\n  - 需要 Rust 热重载（改 src-tauri 源码）时走 start-tauri-dev.ps1。\n\n前置：\n  1. 需先编译壳：双击 tools\\build\\build-tauri-release.ps1，或\n     cd src-tauri && cargo build --release --features custom-protocol，\n     产出 src-tauri\\target\\release\\app.exe。\n  2. Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n     scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\start-tauri.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\start-tauri.ps1",
+      "kind": "ps1",
+      "entry": "tools/start/start-tauri.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 10,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/start-tauri.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/start-web.ps1",
+      "groupId": "ps1:start",
+      "label": "start-web.ps1",
+      "description": "start-web.ps1 — 启动 Comfy-APP Web 开发模式（控制台显示日志，原 start-web.bat）\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\start-web.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\start-web.ps1\n  参数透传：pwsh -File .\\tools\\start\\start-web.ps1 -Args @()   （目前 dev-launcher 无必填参数）\n\n实际逻辑在 scripts\\dev-launcher.ps1（见 docs/standards/launch-and-build.md §1）。",
+      "kind": "ps1",
+      "entry": "tools/start/start-web.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 11,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/dev-launcher.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/storybook.ps1",
+      "groupId": "ps1:start",
+      "label": "storybook.ps1",
+      "description": "storybook.ps1 — 起组件工作台 Storybook（Windows 双击入口）\n\n给「改完 ui/ 组件想单独看一眼」的场景：双击即在本机起 Storybook，\n浏览器打开 http://127.0.0.1:6006（组件按 UI/* 分组，可切 dark / light、看 a11y 报告）。\n\n实际逻辑在 scripts\\devtools\\storybook.mjs（跨平台唯一实现，见\ndocs/standards/launch-and-build.md §9.5），本入口只负责「定位项目根 → 转交 → 透传退出码」。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\storybook.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\storybook.ps1\n\n依赖：本机需先装好 Node + pnpm，并已在项目根执行过 pnpm install。\n不需要 .env —— 启动器注入了 SKIP_ENV_VALIDATION（理由见 scripts\\devtools\\storybook.mjs 头部）。",
+      "kind": "ps1",
+      "entry": "tools/start/storybook.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 12,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/storybook.mjs",
+        "fixedArgs": ["dev"]
+      }
+    },
+    {
+      "id": "ps1:tools/start/sync-lint.ps1",
+      "groupId": "ps1:start",
+      "label": "sync-lint.ps1",
+      "description": "sync-lint.ps1 — 开发日常检查入口：先同步依赖再跑 ESLint（install && lint）\n\n给「拉取更新 / 改完代码后不确定要敲哪个命令」的场景：双击本脚本即自动\npnpm install（对齐 pnpm-lock.yaml）+ pnpm lint。完整的 typecheck / test\n质量门禁另见 verify-quality.ps1。\n\n实际逻辑在 scripts\\devtools\\sync-lint.ps1，本入口只负责定位项目根、调用逻辑、透传退出码。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\sync-lint.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\sync-lint.ps1\n\n依赖：本机需先装好 Node + pnpm。安装步骤细节见脚本内注释。",
+      "kind": "ps1",
+      "entry": "tools/start/sync-lint.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": true,
+      "targets": ["node_modules/（pnpm install）"],
+      "order": 13,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/devtools/sync-lint.ps1"
+      }
+    },
+    {
+      "id": "ps1:tools/start/take-screenshot.ps1",
+      "groupId": "ps1:start",
+      "label": "take-screenshot.ps1",
+      "description": "take-screenshot.ps1 — 给「改完 UI 要一张改后真实运行截图」用（Windows 双击入口）\n\n作用：把当前运行中的应用（或自己起一个）按指定路由截成 PNG，明暗两态各一张，\n并把本机路径打印出来（上传到诉求单走现成命令 cnb issues upload-image）。\n\n实际逻辑在 scripts\\devtools\\screenshot.mjs（跨平台唯一实现，见\ndocs\\standards\\launch-and-build.md §9.5），本入口只负责「定位项目根 → 转交 → 透传退出码」。\n\n用法：\n  双击 <项目根>\\tools\\start\\take-screenshot.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\take-screenshot.ps1 [路由] [选项]\n\n  选项与 pnpm screenshot 相同（--theme / --out / --full-page / --no-server …），\n  详见 pnpm screenshot --help 或 docs\\guides\\ui-screenshot.md。\n\n前置：\n  · 本机需先装好 Node + pnpm，并已在项目根执行过 pnpm install；\n  · 浏览器二进制需装过一次：pnpm exec playwright install chromium chromium-headless-shell\n    （缺件时本入口会把这条命令原样打出来）。",
+      "kind": "ps1",
+      "entry": "tools/start/take-screenshot.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 14,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/screenshot.mjs"
+      }
+    },
+    {
+      "id": "ps1:tools/start/toolbox.ps1",
+      "groupId": "ps1:start",
+      "label": "toolbox.ps1",
+      "description": "toolbox.ps1 — 独立工具台的 Windows 双击入口\n\n作用：双击即启动工具台（`pnpm toolbox`），并在监听成功后自动用系统默认浏览器\n打开它打印出来的地址 —— 不要求先开终端，也不用手动复制 URL。工具台本身是\n**不进主应用**的独立进程（见 docs\\guide-toolbox.md）。\n\n实际逻辑仍是 tools\\toolbox\\server.ts（跨平台入口 `pnpm toolbox`，登记在\ndocs\\standards\\launch-and-build.md §9.5）；本入口只负责「定位项目根 → 转交 → 透传退出码」，\n外加把 `--open` 交给服务端拉起浏览器。\n\n用法：\n  双击 <项目根>\\tools\\start\\toolbox.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\toolbox.ps1 [--port <n>]\n\n  跨平台等价：pnpm toolbox（要在浏览器里自动打开就加 `-- --open`）\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n依赖：Node + pnpm，且已在项目根执行过 pnpm install。停止：在本窗口按 Ctrl+C\n（服务端会先回收在跑的命令，再退出）。",
+      "kind": "ps1",
+      "entry": "tools/start/toolbox.ps1",
+      "altCommand": "pnpm toolbox",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 15,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "toolbox",
+        "fixedArgs": ["--open"]
+      }
+    },
+    {
+      "id": "ps1:tools/start/tune-dev-drive.ps1",
+      "groupId": "ps1:start",
+      "label": "tune-dev-drive.ps1",
+      "description": "tune-dev-drive.ps1 — 开发盘（ReFS / Dev Drive）红利探测与调优（双击用）\n\n===============================================================================\n给「仓库搬到开发盘之后，怎么把这块盘的红利吃满」这件事一个**可复跑的入口**：\n双击本脚本即调 `node scripts/dev-drive/dev-drive-tune.mjs`（= `pnpm dev:drive`），由后者\n实测这块卷的能力（硬链接 / 块克隆 / 稀疏文件），再给出一张动作矩阵。\n\n为什么要有这个入口（而不是把结论写进文档就完事）：\n  · 「卷是 ReFS」与「卷是 Dev Drive」是两件事 —— 块克隆自 Windows 11 24H2 起\n    只对**被指定为开发驱动器的卷**开放，普通 ReFS 卷探出来是「不支持」；\n    这条差别靠文档说不清，只能靠实测，而实测要能随时重跑。\n  · 开发盘上的落点（依赖缓存、临时目录、Defender 排除项）会随机器配置漂移，\n    写死的结论一漂就变成误导。\n\n逻辑不在本文件：跨平台实现是 `scripts/dev-drive/dev-drive-tune.mjs`（规范 §9.5），\n本入口只做「定位项目根 → 调它 → 透传退出码」。\n\n入口**不会**替你做需要管理员权限或会动数据的动作（Defender 排除项、\n把卷按 Dev Drive 格式化）：那些只会被打印成命令，判定权在人。\n\n用法：\n  双击 <项目根>\\tools\\start\\tune-dev-drive.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\tune-dev-drive.ps1\n  带参数：      pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\tune-dev-drive.ps1 -Apply\n  跑 I/O 实测： pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\tune-dev-drive.ps1 -Bench\n\n依赖：本机需先装好 Node（跨平台入口 `pnpm dev:drive` 同形）。",
+      "kind": "ps1",
+      "entry": "tools/start/tune-dev-drive.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": true,
+      "longRunning": false,
+      "targets": ["git 索引格式 / 提交图（仅 -Apply；双击默认只读）"],
+      "order": 16,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/dev-drive/dev-drive-tune.mjs",
+        "switchMap": {
+          "-Apply": "--apply",
+          "-Json": "--json",
+          "-Bench": "--bench"
+        }
+      }
+    },
+    {
+      "id": "ps1:tools/start/verify-quality.ps1",
+      "groupId": "ps1:start",
+      "label": "verify-quality.ps1",
+      "description": "verify-quality.ps1 — 一键质量门禁（原 verify-quality.bat）\n\n默认跑全部三项：typecheck / eslint（零警告） / vitest（排除已知基线失败）。\n实际逻辑在 scripts\\gates\\quality-gate.ps1，本入口只负责定位项目根、透传 -Mode 与退出码。\n\n前置（一次性）：Windows 默认双击 .ps1 是「用记事本打开」，需先右键\n  scripts\\devtools\\enable-ps1-double-click.ps1 选择「使用 PowerShell 运行」完成关联。\n\n用法：\n  双击 <项目根>\\tools\\start\\verify-quality.ps1                全部三项\n  或在终端执行：\n    pwsh -File .\\tools\\start\\verify-quality.ps1\n    pwsh -File .\\tools\\start\\verify-quality.ps1 -Mode typecheck\n    pwsh -File .\\tools\\start\\verify-quality.ps1 -Mode lint\n    pwsh -File .\\tools\\start\\verify-quality.ps1 -Mode test\n\n依赖：本机需先装好 Node + pnpm，并已在项目根执行过 `pnpm install`。\n失败定位与「新增校验怎么补」见 scripts\\gates\\quality-gate.ps1 头部注释与规范 11.12。",
+      "kind": "ps1",
+      "entry": "tools/start/verify-quality.ps1",
+      "altCommand": null,
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": true,
+      "targets": [],
+      "order": 17,
+      "dispatch": {
+        "kind": "powershell",
+        "script": "scripts/gates/quality-gate.ps1",
+        "defaultArgs": ["-Mode", "all"]
+      }
+    },
+    {
+      "id": "ps1:tools/start/view-timing.ps1",
+      "groupId": "ps1:start",
+      "label": "view-timing.ps1",
+      "description": "view-timing.ps1 — 看钩子 / 复算耗时账的人读版\n\n作用：把两份耗时账本（JSONL，机器逐次追加写、人直接读很难）渲染成汇总表：\n  · precommit —— 提交门槛（pre-commit D0）的逐次总耗时与逐步中位数；\n  · premerge  —— push 前合并前复算的逐次总墙钟与逐格中位数。\n\n实际逻辑在 scripts\\gates\\precommit-timing.mjs 与 scripts\\gates\\premerge-timing.mjs\n（跨平台唯一实现，登记在 docs\\standards\\launch-and-build.md §9.5），本入口只负责\n「定位项目根 → 转交 node → 透传退出码」。\n\n用法：\n  双击 <项目根>\\tools\\start\\view-timing.ps1\n  或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\\tools\\start\\view-timing.ps1\n                 [-Target both|precommit|premerge] [额外参数]\n\n  额外参数原样透传给底层脚本（与 node scripts\\gates\\<名>.mjs 的旗标相同）：\n    --last 5     只看最近 5 次\n    --json       出机器可读 JSON\n  跨平台等价：pnpm timing:view（两份账按顺序各出一张表）。",
+      "kind": "ps1",
+      "entry": "tools/start/view-timing.ps1",
+      "altCommand": "pnpm timing:view",
+      "platform": "win32",
+      "doubleClick": true,
+      "passthroughArgs": true,
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 18,
+      "dispatch": {
+        "kind": "node",
+        "script": "scripts/devtools/view-timing.mjs"
+      }
+    }
+  ]
+}

@@ -171,8 +171,8 @@ describe("completeWorkshopLLMWithUsage JSON 模式", () => {
     expect(res.finishReason).toBe("stop");
     const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls.at(-1)?.[1].body ?? "{}");
     const body = isRecord(rawBody) ? rawBody : {};
-    expect(body.response_format).toEqual({ type: "json_object" });
-    expect(body.format).toBe("json");
+    expect(body["response_format"]).toEqual({ type: "json_object" });
+    expect(body["format"]).toBe("json");
   });
 
   it("远端模型只带 response_format，不发送 Ollama 专属的 format", async () => {
@@ -190,7 +190,7 @@ describe("completeWorkshopLLMWithUsage JSON 模式", () => {
     );
     const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls.at(-1)?.[1].body ?? "{}");
     const body = isRecord(rawBody) ? rawBody : {};
-    expect(body.response_format).toEqual({ type: "json_object" });
-    expect(body.format).toBeUndefined();
+    expect(body["response_format"]).toEqual({ type: "json_object" });
+    expect(body["format"]).toBeUndefined();
   });
 });

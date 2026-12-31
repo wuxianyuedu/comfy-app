@@ -186,7 +186,7 @@ export function independentMissingTableCreates(statements, existingTables) {
       continue;
     }
     const match = /^CREATE TABLE (?:IF NOT EXISTS )?`(?<table>[^`]+)`[\s\S]*;$/.exec(statement);
-    const table = match?.groups?.table;
+    const table = match?.groups?.["table"];
     if (table === undefined) {
       continue;
     }

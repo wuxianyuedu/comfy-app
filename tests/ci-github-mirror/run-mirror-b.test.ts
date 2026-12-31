@@ -138,11 +138,10 @@ describe("runMirror（git 与 fetch 全假件）" + " · 第 2 段", () => {
     expect(heard.join("\n")).toContain(`类别=${LFS_FAILURE_KINDS.AUTH}`);
   });
 
-  it("LFS 重试窗口：单独一份 60s 预算，比 wire 小一档、但不再是 6s 就交账", () => {
-    /* 2026-11-05 第二批：LFS 是同一格里的第二跳，wire 预算 那次改动 起已抬到 480s，
-     * LFS 再领大预算会把 15m 外框顶穿；但也不能退回「2 次 + 5s」那个
-     * 瞬时失败 6s 收工的形态。 */
-    expect(LFS_PUSH_RETRY_BUDGET_MS).toBe(60_000);
+  it("LFS 重试窗口：单独一份 300s 预算，盖过一次 240s 超时并留出一次最小重试", () => {
+    /* LFS 先行、wire 另领 480s 预算；两者加回读 60s 合计 840s，仍在 15m 外框内。
+     * 预算必须大于单跳超时 240s + 首刀退避 + 最小尝试，否则首刀挂满超时后重试一次都发不出。 */
+    expect(LFS_PUSH_RETRY_BUDGET_MS).toBe(300_000);
     expect(LFS_PUSH_RETRY_BUDGET_MS).toBeLessThan(PUSH_RETRY_BUDGET_MS);
     const waits = RETRY_BACKOFF_MS.slice(0, LFS_PUSH_MAX_ATTEMPTS - 1);
     expect(LFS_PUSH_MAX_ATTEMPTS).toBe(waits.length + 1);
@@ -150,7 +149,10 @@ describe("runMirror（git 与 fetch 全假件）" + " · 第 2 段", () => {
     expect(total).toBeGreaterThanOrEqual(45_000);
     expect(total).toBeLessThanOrEqual(LFS_PUSH_RETRY_BUDGET_MS);
     expect(LFS_PUSH_RETRY_BUDGET_MS - total).toBeGreaterThanOrEqual(RETRY_MIN_ATTEMPT_MS);
-    /* 首刀不裁超时：60s 预算不许把一次「慢但正常」的 LFS 上传掐死。 */
+    expect(LFS_PUSH_RETRY_BUDGET_MS).toBeGreaterThanOrEqual(
+      PUSH_TIMEOUT_MS + RETRY_BACKOFF_MS[0]! + RETRY_MIN_ATTEMPT_MS,
+    );
+    /* 首刀不裁超时：300s 预算不许把一次「慢但正常」的 LFS 上传掐死。 */
     expect(gitTimeoutFor(lfsPushArgs(MIRROR_REMOTE_NAME))).toBe(PUSH_TIMEOUT_MS);
   });
 

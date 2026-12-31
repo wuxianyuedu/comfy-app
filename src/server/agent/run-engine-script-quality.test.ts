@@ -113,6 +113,7 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
     completeLLMStructured.mockResolvedValueOnce([
       {
         anchors: {},
+        axisSide: "right",
         cameraMove: "static",
         characterNames: [],
         description: "小满回头，雨夜霓虹映在脸上",
@@ -121,6 +122,7 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
         negativeHints: [],
         promptHints: { exposure: "", light: "", texture: "" },
         sceneHeading: "场景1 · 天台",
+        screenDirection: "toward-left",
         shotType: "close",
       },
     ]);
@@ -147,9 +149,11 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
     expect(String(shots[0]?.["prompt"])).toContain("风格基调 | 类型：动画；基调：悬疑");
+    expect(shots[0]?.["screenDirection"]).toBe("toward-left");
+    expect(shots[0]?.["axisSide"]).toBe("right");
   });
 
-  it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，run 摘要带时长偏差", async () => {
+  it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，偏差过大时暂停等待评审", async () => {
     completeLLMStructured.mockResolvedValueOnce([
       {
         anchors: {},
@@ -182,9 +186,183 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
       throw new Error("生产数据未写入");
     }
     const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(false);
     const promptText = JSON.stringify(completeLLMStructured.mock.calls[0]?.[1]);
     expect(promptText).toContain("目标总时长：180 秒");
-    expect(result.summary).toContain("分镜总时长 3s / 目标 180s（偏差 -177s，-98.3%）");
+    expect(result.error).toContain("分镜总时长偏离目标过大，已暂停等待评审");
+    expect(result.error).toContain("镜头总时长 3s 与目标 180s 不在同一量级");
+  });
+
+  function draftShot(overrides: Record<string, unknown>) {
+    return {
+      anchors: {},
+      axisSide: "left",
+      cameraMove: "static",
+      characterNames: ["小满"],
+      description: "小满望向雨夜",
+      dialogue: "",
+      durationSec: 3,
+      negativeHints: [],
+      promptHints: { exposure: "", light: "", texture: "" },
+      sceneHeading: "场景1 · 天台",
+      screenDirection: "toward-right",
+      shotType: "wide",
+      ...overrides,
+    };
+  }
+
+  it("autoReview 分镜质量评审不过 → 带问题意见定向重拆一次，修正后落库", async () => {
+    completeLLMStructured
+      .mockResolvedValueOnce([
+        draftShot({ axisSide: "left", screenDirection: "toward-right" }),
+        draftShot({ axisSide: "right", screenDirection: "toward-left", shotType: "close" }),
+      ])
+      .mockResolvedValueOnce([
+        draftShot({ axisSide: "left", screenDirection: "toward-right" }),
+        draftShot({ axisSide: "left", screenDirection: "toward-right", shotType: "close" }),
+      ]);
+    await seed(
+      {
+        characters: [{ id: "c1", name: "小满" }],
+        scriptMarkdown: "## 场景1 · 天台\nΔ 小满冲上天台，回头。\nΔ 小满握紧栏杆。",
+      },
+      { status: "running", approvalMode: "auto", autoReview: true },
+    );
+    const seeded = await productionRepository.getForUser(USER, PROJ);
+    if (!seeded) {
+      throw new Error("生产数据未写入");
+    }
+    const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
+    expect(result.ok).toBe(true);
+    expect(result.summary).toContain("已定向重拆 1 次");
+    expect(completeLLMStructured).toHaveBeenCalledTimes(2);
+    const retryPrompt = JSON.stringify(completeLLMStructured.mock.calls[1]?.[1]);
+    expect(retryPrompt).toContain("上一版分镜存在以下质量问题");
+    expect(retryPrompt).toContain("涉嫌越轴");
+    const row = await productionRepository.getForUser(USER, PROJ);
+    const shots = row?.shots;
+    assertRecordArray(shots, "shots");
+    expect(shots.map((shot) => shot["axisSide"])).toEqual(["left", "left"]);
+  });
+
+  it("定向重拆有界：二次仍越轴不再重试，摘要标出仍有阻断", async () => {
+    const bad = [
+      draftShot({ axisSide: "left", screenDirection: "toward-right" }),
+      draftShot({ axisSide: "right", screenDirection: "toward-left", shotType: "close" }),
+    ];
+    completeLLMStructured.mockResolvedValueOnce(bad).mockResolvedValueOnce(bad);
+    await seed(
+      {
+        characters: [{ id: "c1", name: "小满" }],
+        scriptMarkdown: "## 场景1 · 天台\nΔ 小满冲上天台，回头。\nΔ 小满握紧栏杆。",
+      },
+      { status: "running", approvalMode: "auto", autoReview: true },
+    );
+    const seeded = await productionRepository.getForUser(USER, PROJ);
+    if (!seeded) {
+      throw new Error("生产数据未写入");
+    }
+    const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
+    expect(result.ok).toBe(true);
+    expect(completeLLMStructured).toHaveBeenCalledTimes(2);
+    expect(result.summary).toContain("已定向重拆 1 次");
+    expect(result.summary).toContain("仍有阻断");
+  });
+
+  it("run 拆镜按标题匹配场景并写回 scenes：sceneId 非空率与标题可解析率均为 100%，提示词带入场景与五锚", async () => {
+    completeLLMStructured.mockResolvedValueOnce([
+      draftShot({
+        anchors: {
+          ambience: "雨声与霓虹电流声",
+          geography: "天台东北角",
+          light: "冷蓝霓虹顶光",
+          timeOfDay: "雨夜",
+          wardrobe: "小满：湿透的风衣",
+        },
+        sceneHeading: "场景1 · 天台（雨夜）",
+        shotType: "wide",
+      }),
+      draftShot({
+        anchors: {},
+        description: "小满在咖啡馆门口收伞",
+        sceneHeading: "街角咖啡馆（清晨）",
+        shotType: "medium",
+      }),
+    ]);
+    await seed(
+      {
+        characters: [
+          {
+            ageGender: "女，20 岁",
+            appearance: "短发",
+            costume: "深色风衣",
+            id: "c1",
+            name: "小满",
+          },
+        ],
+        scriptMarkdown:
+          "## 场景1 · 天台（雨夜）\nΔ 小满冲上天台，回头。\n## 场景2 · 街角咖啡馆（清晨）\nΔ 小满在门口收伞。",
+      },
+      { status: "running", approvalMode: "auto", autoReview: false },
+    );
+    const seeded = await productionRepository.getForUser(USER, PROJ);
+    if (!seeded) {
+      throw new Error("生产数据未写入");
+    }
+    const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
+    expect(result.ok).toBe(true);
+    const row = await productionRepository.getForUser(USER, PROJ);
+    const scenes = row?.scenes;
+    const shots = row?.shots;
+    assertRecordArray(scenes, "scenes");
+    assertRecordArray(shots, "shots");
+    expect(scenes).toHaveLength(2);
+    const sceneIds = new Set(scenes.map((scene) => String(scene["id"])));
+    const sceneHeadings = scenes.map((scene) => String(scene["heading"]));
+    const textField = (value: unknown): string => (typeof value === "string" ? value : "");
+    const nonEmptySceneIdRate =
+      shots.filter((shot) => textField(shot["sceneId"]) !== "").length / shots.length;
+    const resolvableHeadingRate =
+      shots.filter((shot) => {
+        const heading = textField(shot["sceneHeading"]);
+        return sceneHeadings.some(
+          (sceneHeading) =>
+            sceneHeading === heading ||
+            sceneHeading.includes(heading) ||
+            heading.includes(sceneHeading),
+        );
+      }).length / shots.length;
+    expect(nonEmptySceneIdRate).toBe(1);
+    expect(resolvableHeadingRate).toBe(1);
+    expect(shots.every((shot) => sceneIds.has(String(shot["sceneId"])))).toBe(true);
+    expect(shots[0]?.["sceneId"]).not.toBe(shots[1]?.["sceneId"]);
+    const firstPrompt = String(shots[0]?.["prompt"]);
+    expect(firstPrompt).toContain("@天台（只取空间）");
+    expect(firstPrompt).toContain("连续性锚｜地理锚：天台东北角；时段锚：雨夜");
+    expect(firstPrompt).toContain("光线 | 冷蓝霓虹顶光");
+    expect(firstPrompt).toContain("服装锚：小满：湿透的风衣");
+    expect(String(shots[1]?.["prompt"])).toContain("@街角咖啡馆（只取空间）");
+  });
+
+  it("非 autoReview 不做定向重拆，只生成一次", async () => {
+    completeLLMStructured.mockResolvedValueOnce([
+      draftShot({ axisSide: "left", screenDirection: "toward-right" }),
+      draftShot({ axisSide: "right", screenDirection: "toward-left", shotType: "close" }),
+    ]);
+    await seed(
+      {
+        characters: [{ id: "c1", name: "小满" }],
+        scriptMarkdown: "## 场景1 · 天台\nΔ 小满冲上天台，回头。\nΔ 小满握紧栏杆。",
+      },
+      { status: "running", approvalMode: "auto", autoReview: false },
+    );
+    const seeded = await productionRepository.getForUser(USER, PROJ);
+    if (!seeded) {
+      throw new Error("生产数据未写入");
+    }
+    const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
+    expect(result.ok).toBe(true);
+    expect(completeLLMStructured).toHaveBeenCalledTimes(1);
+    expect(result.summary).not.toContain("定向重拆");
   });
 });

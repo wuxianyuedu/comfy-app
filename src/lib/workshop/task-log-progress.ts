@@ -72,13 +72,13 @@ export type TaskProgressSnapshot = {
 
 /** 事件对象里节点 id 的取值位置：顶层 `node`，部分事件嵌在 `data.node`。 */
 function nodeIdOf(evt: Record<string, unknown>): string | null {
-  const direct: unknown = evt.node;
+  const direct: unknown = evt["node"];
   if (typeof direct === "string" && direct !== "") {
     return direct;
   }
-  const data: unknown = evt.data;
+  const data: unknown = evt["data"];
   if (isPlainRecord(data)) {
-    const nested: unknown = data.node;
+    const nested: unknown = data["node"];
     if (typeof nested === "string" && nested !== "") {
       return nested;
     }
@@ -121,6 +121,116 @@ function finishStage(stage: TaskProgressStage, at: number): TaskProgressStage {
  * 节点顺序 = 在日志里首次出现的顺序（与 ComfyUI 图的执行顺序一致）。
  * 时间取日志行的 `t`：首尾事件差 = 整轮已运行；阶段首尾差 = 该节点耗时。
  */
+function applyExecutingEvent(
+  byNode: Map<string, TaskProgressStage>,
+  nodeId: string,
+  evt: Record<string, unknown>,
+  at: number,
+): void {
+  for (const [id, stage] of byNode) {
+    if (id !== nodeId && stage.status === "running") {
+      byNode.set(id, finishStage(stage, at));
+    }
+  }
+  const stage = byNode.get(nodeId) ?? { nodeId, pct: null, status: "running" as const };
+  const title: unknown = evt["title"];
+  const classType: unknown = evt["class_type"];
+  byNode.set(nodeId, {
+    ...stage,
+    status: "running",
+    startedAt: stage.startedAt ?? at,
+    endedAt: undefined,
+    durationMs: undefined,
+    ...(typeof title === "string" && title !== "" ? { title } : {}),
+    ...(typeof classType === "string" && classType !== "" ? { classType } : {}),
+  });
+}
+
+function applyProgressEvent(
+  byNode: Map<string, TaskProgressStage>,
+  nodeId: string,
+  evt: Record<string, unknown>,
+  at: number,
+): void {
+  const completed: unknown = evt["completed"];
+  const total: unknown = evt["total"];
+  if (typeof completed !== "number" || typeof total !== "number" || total <= 0) {
+    return;
+  }
+  const stage = byNode.get(nodeId) ?? { nodeId, pct: null, status: "running" as const };
+  byNode.set(nodeId, {
+    ...stage,
+    status: stage.status === "done" ? "done" : "running",
+    startedAt: stage.startedAt ?? at,
+    completed,
+    total,
+    pct: toPct(completed, total),
+  });
+}
+
+function applyCachedEvent(
+  byNode: Map<string, TaskProgressStage>,
+  nodeId: string,
+  evt: Record<string, unknown>,
+  at: number,
+): void {
+  /* 缓存跳过的节点也要登记：此前只给已存在的阶段标 done，纯缓存
+   * 节点（只有 cached 事件）根本进不了快照，进度区就看不到这些步骤。 */
+  const stage = byNode.get(nodeId) ?? {
+    nodeId,
+    pct: null,
+    status: "done" as const,
+    startedAt: at,
+  };
+  const title: unknown = evt["title"];
+  const classType: unknown = evt["class_type"];
+  byNode.set(nodeId, {
+    ...finishStage(stage, at),
+    cached: true,
+    ...(typeof title === "string" && title !== "" ? { title } : {}),
+    ...(typeof classType === "string" && classType !== "" ? { classType } : {}),
+  });
+}
+
+function applyExecutedEvent(
+  byNode: Map<string, TaskProgressStage>,
+  nodeId: string,
+  at: number,
+): void {
+  const stage = byNode.get(nodeId);
+  if (stage !== undefined) {
+    byNode.set(nodeId, finishStage(stage, at));
+  }
+}
+
+function applyLogEvent(
+  byNode: Map<string, TaskProgressStage>,
+  evt: Record<string, unknown>,
+  nodeId: string | null,
+  at: number,
+): string | null {
+  const type: unknown = evt["type"];
+  if (nodeId === null) {
+    return null;
+  }
+  if (type === "executing") {
+    applyExecutingEvent(byNode, nodeId, evt, at);
+    return nodeId;
+  }
+  if (type === "progress") {
+    applyProgressEvent(byNode, nodeId, evt, at);
+    return null;
+  }
+  if (type === "execution_cached") {
+    applyCachedEvent(byNode, nodeId, evt, at);
+    return null;
+  }
+  if (type === "executed" || type === "execution_success") {
+    applyExecutedEvent(byNode, nodeId, at);
+  }
+  return null;
+}
+
 export function parseTaskLogProgress(logs: ReadonlyArray<TaskLogEntry>): TaskProgressSnapshot {
   const byNode = new Map<string, TaskProgressStage>();
   let currentNodeId: string | null = null;
@@ -136,70 +246,10 @@ export function parseTaskLogProgress(logs: ReadonlyArray<TaskLogEntry>): TaskPro
       firstAt = firstAt === null ? at : Math.min(firstAt, at);
       lastAt = lastAt === null ? at : Math.max(lastAt, at);
     }
-    const type: unknown = evt.type;
     const nodeId = nodeIdOf(evt);
-    if (type === "executing" && nodeId !== null) {
-      for (const [id, stage] of byNode) {
-        if (id !== nodeId && stage.status === "running") {
-          byNode.set(id, finishStage(stage, at));
-        }
-      }
-      currentNodeId = nodeId;
-      const stage = byNode.get(nodeId) ?? { nodeId, pct: null, status: "running" as const };
-      const title: unknown = evt.title;
-      const classType: unknown = evt.class_type;
-      byNode.set(nodeId, {
-        ...stage,
-        status: "running",
-        startedAt: stage.startedAt ?? at,
-        endedAt: undefined,
-        durationMs: undefined,
-        ...(typeof title === "string" && title !== "" ? { title } : {}),
-        ...(typeof classType === "string" && classType !== "" ? { classType } : {}),
-      });
-      continue;
-    }
-    if (type === "progress" && nodeId !== null) {
-      const completed: unknown = evt.completed;
-      const total: unknown = evt.total;
-      if (typeof completed !== "number" || typeof total !== "number" || total <= 0) {
-        continue;
-      }
-      const stage = byNode.get(nodeId) ?? { nodeId, pct: null, status: "running" as const };
-      byNode.set(nodeId, {
-        ...stage,
-        status: stage.status === "done" ? "done" : "running",
-        startedAt: stage.startedAt ?? at,
-        completed,
-        total,
-        pct: toPct(completed, total),
-      });
-      continue;
-    }
-    if (type === "execution_cached" && nodeId !== null) {
-      /* 缓存跳过的节点也要登记（#4757）：此前只给已存在的阶段标 done，纯缓存
-       * 节点（只有 cached 事件）根本进不了快照，进度区就看不到这些步骤。 */
-      const stage = byNode.get(nodeId) ?? {
-        nodeId,
-        pct: null,
-        status: "done" as const,
-        startedAt: at,
-      };
-      const title: unknown = evt.title;
-      const classType: unknown = evt.class_type;
-      byNode.set(nodeId, {
-        ...finishStage(stage, at),
-        cached: true,
-        ...(typeof title === "string" && title !== "" ? { title } : {}),
-        ...(typeof classType === "string" && classType !== "" ? { classType } : {}),
-      });
-      continue;
-    }
-    if ((type === "executed" || type === "execution_success") && nodeId !== null) {
-      const stage = byNode.get(nodeId);
-      if (stage !== undefined) {
-        byNode.set(nodeId, finishStage(stage, at));
-      }
+    const nextCurrent = applyLogEvent(byNode, evt, nodeId, at);
+    if (nextCurrent !== null) {
+      currentNodeId = nextCurrent;
     }
   }
   return { currentNodeId, firstAt, lastAt, stages: [...byNode.values()] };

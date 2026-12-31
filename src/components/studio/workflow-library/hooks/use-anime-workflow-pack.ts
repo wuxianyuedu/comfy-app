@@ -156,7 +156,7 @@ export function useAnimeWorkflowPack() {
     catalogLoading: catalogQuery.isLoading,
     defaultProjectId,
     setDefaultProjectId,
-    projects: projectsQuery.data ?? [],
+    projects: projectsQuery.data?.items ?? [],
     importPack,
     importRecommendedPack,
     isPackBusy,

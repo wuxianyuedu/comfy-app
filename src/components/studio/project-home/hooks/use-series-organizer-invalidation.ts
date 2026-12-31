@@ -33,6 +33,9 @@ export function useSeriesInvalidation(projectId?: string, seasonId?: string | nu
   const invalidateCharacterEpisodes = (cid: string) => {
     void qc.invalidateQueries(trpc.series.characterEpisodes.queryFilter({ characterId: cid }));
   };
+  const invalidateAllCharacterEpisodes = () => {
+    void qc.invalidateQueries({ queryKey: trpc.series.characterEpisodes.queryKey() });
+  };
   const invalidateSeasonProgress = () => {
     void qc.invalidateQueries(
       trpc.seriesGeneration.seasonGenerationProgress.queryFilter({ seasonId: seasonId ?? "" }),
@@ -47,6 +50,7 @@ export function useSeriesInvalidation(projectId?: string, seasonId?: string | nu
     invalidateCharacters,
     invalidateEpisodeChars,
     invalidateCharacterEpisodes,
+    invalidateAllCharacterEpisodes,
     invalidateSeasonProgress,
   };
 }

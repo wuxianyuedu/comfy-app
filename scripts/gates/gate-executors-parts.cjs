@@ -10,7 +10,6 @@ const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
-
 /**
  * 「判据脚本」的识别口径 —— **两条来源取并集**，因为单靠名字认不出来。
  *
@@ -151,7 +150,6 @@ function testFiles() {
  * @returns {{commandText: string, testSources: Array<{rel:string,text:string}>}}
  */
 function executorSources() {
-  let vanishedTests = 0;
   const commandParts = [];
   for (const rel of EXECUTOR_SOURCES) {
     const full = path.join(ROOT, rel);
@@ -167,7 +165,6 @@ function executorSources() {
     if (src === null) {
       /* 这一轮没读到那一份文件 —— 计数进结论行，不许静默（静默会让「某条判据的执行者
          只剩这一份文件」这种情况读成「没有执行者」，报出一条假红）。 */
-      vanishedTests += 1;
       continue;
     }
     if (/\b(?:execFileSync|execFile|spawnSync|spawn)\s*\(/.test(src)) {
@@ -271,8 +268,9 @@ function readLedger() {
   const notGates = {};
   if (isRecord(parsed.notGates)) {
     for (const [script, entry] of Object.entries(parsed.notGates)) {
-      if (isRecord(entry) && typeof entry.what === "string" && typeof entry.why === "string") {
-        notGates[script] = { what: entry.what, why: entry.why };
+      const { what, why } = isRecord(entry) ? entry : {};
+      if (typeof what === "string" && typeof why === "string") {
+        notGates[script] = { what, why };
       }
     }
   }
@@ -656,7 +654,7 @@ function gateArgsScripts() {
       continue;
     }
     const args = /args:\s*\[(?<args>[^\]]*)\]/.exec(body);
-    for (const m of (args?.groups?.args ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
+    for (const m of (args?.groups?.["args"] ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
       out.add(m[0].split("/").pop() ?? "");
     }
   }

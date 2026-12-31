@@ -9,6 +9,88 @@ import { safeFetch } from "~/lib/network/outbound-url.server";
 /** 探测超时：对端不可达时宁可早失败，前端有自己的降级展示。 */
 const PROBE_TIMEOUT_MS = 6000;
 
+function readModelsQuery(req: NextRequest): { model: string; provider: "local" | "remote" } {
+  const params = req.nextUrl.searchParams;
+  const provider = params.get("provider") === "remote" ? "remote" : "local";
+  const rawModel = params.get("model");
+  const model = rawModel !== null && rawModel.trim() !== "" ? rawModel.trim() : "";
+  return { model, provider };
+}
+
+function buildAuthHeaders(
+  provider: "local" | "remote",
+  apiKey: string | null | undefined,
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (provider === "remote" && apiKey !== null && apiKey !== "") {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
+
+function extractOllamaTagsModels(parsed: unknown): Array<string> {
+  const rawList = isRecord(parsed) ? parsed["models"] : undefined;
+  if (!Array.isArray(rawList)) {
+    return [];
+  }
+  return rawList
+    .map((m) => (isRecord(m) && typeof m["name"] === "string" ? m["name"].trim() : ""))
+    .filter((n) => n !== "");
+}
+
+function extractOpenAiCompatibleModels(parsed: unknown): Array<string> {
+  // OpenAI 兼容 /models → { data: [{ id }] }；Ollama /api/tags → { models: [{ name }] }
+  const rawList = isRecord(parsed) ? (parsed["data"] ?? parsed["models"]) : undefined;
+  if (!Array.isArray(rawList)) {
+    return [];
+  }
+  return rawList
+    .map((m) => {
+      if (typeof m === "string") {
+        return m.trim();
+      }
+      if (isRecord(m)) {
+        const id: unknown = m["id"] ?? m["name"];
+        return typeof id === "string" ? id.trim() : "";
+      }
+      return "";
+    })
+    .filter((n) => n !== "");
+}
+
+async function probeLocalOllamaTags(
+  provider: "local" | "remote",
+  baseUrl: string,
+): Promise<Array<string> | null> {
+  if (!(provider === "local" && /\/v1\/?$/.test(baseUrl))) {
+    return null;
+  }
+  // 本地端点优先试 Ollama 的 /api/tags（剥掉 OpenAI 兼容的 /v1 后缀）
+  const tagsUrl = `${baseUrl.replace(/\/v1\/?$/, "")}/api/tags`;
+  try {
+    const tagsRes = await safeFetch(tagsUrl, {
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      scenario: "llm-upstream",
+    });
+    if (!tagsRes.ok) {
+      return null;
+    }
+    const parsed: unknown = await tagsRes.json();
+    return extractOllamaTagsModels(parsed);
+  } catch {
+    /* catch-ignore: /api/tags 不存在或超时 → 继续走 OpenAI 兼容 /models */
+    return null;
+  }
+}
+
+async function probeModelsFetch(base: string, headers: Record<string, string>): Promise<Response> {
+  return safeFetch(`${base.replace(/\/$/, "")}/models`, {
+    headers,
+    signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    scenario: "llm-upstream",
+  });
+}
+
 /**
  * GET /api/llm/models?provider=local|remote[&model=<name>] —— 拉取候选模型清单：local 优先 `{base剥掉/v1}/api/tags`（Ollama），
  * 失败回落 `{base}/models`；remote 默认用已保存的全局 baseUrl/apiKey 探 `{base}/models`，带 model 且该条目配了独立连接参数时用它自己的，
@@ -19,9 +101,7 @@ export async function GET(req: NextRequest) {
     return unauthorizedResponse();
   }
 
-  const provider = req.nextUrl.searchParams.get("provider") === "remote" ? "remote" : "local";
-  const rawModel = req.nextUrl.searchParams.get("model");
-  const model = typeof rawModel === "string" && rawModel.trim() !== "" ? rawModel.trim() : "";
+  const { model, provider } = readModelsQuery(req);
   // 仅远端探测按所选模型解析独立连接参数；本地候选没有独立 baseUrl，传 model
   // 反而可能误命中同名的远端条目，故本地一律不带 model。
   const cfg = await getLLMConfig({
@@ -37,47 +117,19 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const headers: Record<string, string> = {};
-  if (provider === "remote" && cfg.apiKey !== null && cfg.apiKey !== "") {
-    headers.Authorization = `Bearer ${cfg.apiKey}`;
-  }
-  const probe = (base: string) =>
-    safeFetch(`${base.replace(/\/$/, "")}/models`, {
-      headers,
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      scenario: "llm-upstream",
-    });
+  const headers = buildAuthHeaders(provider, cfg.apiKey);
 
   try {
-    // 本地端点优先试 Ollama 的 /api/tags（剥掉 OpenAI 兼容的 /v1 后缀）
-    let res: Response | null = null;
-    if (provider === "local" && /\/v1\/?$/.test(cfg.baseUrl)) {
-      const tagsUrl = `${cfg.baseUrl.replace(/\/v1\/?$/, "")}/api/tags`;
-      try {
-        const tagsRes = await safeFetch(tagsUrl, {
-          signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-          scenario: "llm-upstream",
-        });
-        if (tagsRes.ok) {
-          const parsed: unknown = await tagsRes.json();
-          const rawList = isRecord(parsed) ? parsed.models : undefined;
-          const models = Array.isArray(rawList)
-            ? rawList
-                .map((m) => (isRecord(m) && typeof m.name === "string" ? m.name.trim() : ""))
-                .filter((n) => n !== "")
-            : [];
-          return NextResponse.json({
-            ok: true,
-            models,
-            detail: `共 ${models.length} 个本地模型`,
-          });
-        }
-      } catch {
-        /* catch-ignore: /api/tags 不存在或超时 → 继续走 OpenAI 兼容 /models */
-      }
+    const localModels = await probeLocalOllamaTags(provider, cfg.baseUrl);
+    if (localModels !== null) {
+      return NextResponse.json({
+        ok: true,
+        models: localModels,
+        detail: `共 ${localModels.length} 个本地模型`,
+      });
     }
 
-    res = await probe(cfg.baseUrl);
+    const res = await probeModelsFetch(cfg.baseUrl, headers);
     if (!res.ok) {
       return NextResponse.json({
         ok: false,
@@ -90,22 +142,7 @@ export async function GET(req: NextRequest) {
       });
     }
     const parsed: unknown = await res.json();
-    // OpenAI 兼容 /models → { data: [{ id }] }；Ollama /api/tags → { models: [{ name }] }
-    const rawList = isRecord(parsed) ? (parsed.data ?? parsed.models) : undefined;
-    const models = Array.isArray(rawList)
-      ? rawList
-          .map((m) => {
-            if (typeof m === "string") {
-              return m.trim();
-            }
-            if (isRecord(m)) {
-              const id: unknown = m.id ?? m.name;
-              return typeof id === "string" ? id.trim() : "";
-            }
-            return "";
-          })
-          .filter((n) => n !== "")
-      : [];
+    const models = extractOpenAiCompatibleModels(parsed);
     return NextResponse.json({
       ok: true,
       models,

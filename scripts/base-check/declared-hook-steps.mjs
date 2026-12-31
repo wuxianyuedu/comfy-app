@@ -107,7 +107,6 @@ export const DECLARED_D0_STEPS = [
    * 构建与类型都过。纯读文件、零网络、零子进程，与上面几条同量级。 */
   "cn() 静默丢类",
   "跨文件重复块",
-  "模块循环依赖(硬闸)",
   /* 第三批挪进 D0 的七条（#5830）：D 组里剩下的、带 `--staged` 的判据全部搬进来
    * （`--changed` 的「故事面」留在 D 组：它的改动面含本地未暂存 / 未跟踪，
    * 提交那一刻判的不是「这次提交」）。本机实测单条（暂存面命中时，中位）：
@@ -116,7 +115,7 @@ export const DECLARED_D0_STEPS = [
    * 浮层层级刻度 0.78s。两条最贵的也搬：前者判的是「这次提交有没有把真实改动埋进
    * 几百个文件的重排里」（blame 永久失真，squash 之后没有补救机会），后者一份
    * 解析判 6 条硬规则 —— 拆成 6 条各起一次进程反而更贵。 */
-  "AST 判据聚合（6 条共享一次解析）",
+  "AST 判据聚合（7 条共享一次解析）",
   "断链 import(硬闸)",
   "格式化提交与行为改动分离",
   "浮层层级刻度硬闸",
@@ -127,6 +126,12 @@ export const DECLARED_D0_STEPS = [
   /* 仓库内容不留 tracker 号（硬规则 34 / §13.13）：改动面只看本次暂存的**新增行**，纯文本、
    * 零网络、零子进程的取面；此前只有每日档的全仓读数档（`--all`），判红那一形没有自动执行者。 */
   "仓库内容不留 tracker 号（新增行）",
+  /* 测试只替外部边界（规范 §11.30）：纯文本 + git diff，只看本次暂存的新增业务模块 mock。 */
+  "测试业务模块 mock 边界（新增）",
+  /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
+   * 0.3s，此前挂在平台侧（§13.5.17）。「秒级 + 判这次提交自身的形态」正是 D0 的入选口径，
+   * 于是回到提交这一跳；它判的是文档面的引用一致，挡不住代码回归，所以不进重档。 */
+  "文档引用与权威源一致",
 ];
 
 /**
@@ -247,7 +252,7 @@ export function registryProblems(hookSteps, localTier) {
 
   /* 本地档两向核：成员与位置。位置那一件是语义 —— D0 在其余档之前串行跑完，
    * 「边界取错」的失效形态正是原测试点名的「本地档恰好少一条」那种静默漂移。 */
-  const tier = localTier instanceof Set ? localTier : new Set(localTier ?? []);
+  const tier = localTier instanceof Set ? localTier : new Set(localTier);
   for (const label of DECLARED_D0_STEPS) {
     if (!tier.has(label)) {
       problems.push(

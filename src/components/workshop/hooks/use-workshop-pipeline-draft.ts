@@ -6,6 +6,7 @@
  */
 import React from "react";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { useWorkshopModelSelections } from "./use-workshop-model-selections";
 import {
   DEFAULT_META,
@@ -22,32 +23,35 @@ import type { Character, ProjectMeta, Scene, Shot, StyleRef } from "~/lib/worksh
  *  草稿按 proj_* 各存一个键，服务端镜像 workshopDraft 也以 proj_* 为主键。
  *  项目的新建 / 切换 / 删除统一在首页（canvas-store）发生，工坊只跟随所在项目。 */
 
-/** 页面加载期间只读一次 localStorage（多个 state 惰性初始化器共用）。
- *  工坊当前项目 = 画布活跃 proj_*（getActiveId）；Phase 1 闸门保证进入工坊时
- *  已有活跃项目，异常无活跃项目时返回 null，state 落默认值。 */
-let workshopDraftCache: WorkshopDraft | null | undefined;
-function loadWorkshopDraftOnce(): WorkshopDraft | null {
-  /* invalidateDraftCache() 卸载时把缓存置 null 标记「需从 localStorage 重读」，
-   * 这里须用 ??=（null / undefined 都重读），否则重挂载读回旧缓存 → 切页签丢内容。 */
-  const pid = getActiveId();
-  if (pid === null || pid === "") {
+/** 页面加载期间只读一次 localStorage（按项目各缓存一份；多个项目页签同时挂载时
+ *  不能共用同一份缓存）。 */
+const workshopDraftCache = new Map<string, WorkshopDraft | null>();
+function loadWorkshopDraftOnce(pid: string): WorkshopDraft | null {
+  if (pid === "") {
     return null;
   }
-  workshopDraftCache ??= readDraft(pid);
-  return workshopDraftCache;
+  /* invalidateDraftCache() 卸载时移除缓存项标记「需从 localStorage 重读」，
+   * 重挂载读回最新内容 → 切页签丢内容。 */
+  if (workshopDraftCache.has(pid)) {
+    return workshopDraftCache.get(pid) ?? null;
+  }
+  const draft = readDraft(pid);
+  workshopDraftCache.set(pid, draft);
+  return draft;
 }
 
-export function useWorkshopDraftState() {
-  const [meta, setMeta] = React.useState<ProjectMeta>(
-    () => loadWorkshopDraftOnce()?.meta ?? DEFAULT_META,
+export function useWorkshopDraftState(projectIdOverride?: string) {
+  const scopedProjectId = useScopedProjectId();
+  const [activeProjectId] = React.useState<string>(
+    () => projectIdOverride ?? scopedProjectId ?? getActiveId() ?? "",
   );
-  const [scenes, setScenes] = React.useState<Array<Scene>>(
-    () => loadWorkshopDraftOnce()?.scenes ?? [],
-  );
+  const [initialDraft] = React.useState(() => loadWorkshopDraftOnce(activeProjectId));
+  const [meta, setMeta] = React.useState<ProjectMeta>(() => initialDraft?.meta ?? DEFAULT_META);
+  const [scenes, setScenes] = React.useState<Array<Scene>>(() => initialDraft?.scenes ?? []);
   const [characters, setCharacters] = React.useState<Array<Character>>(
-    () => loadWorkshopDraftOnce()?.characters ?? [],
+    () => initialDraft?.characters ?? [],
   );
-  const [shots, setShots] = React.useState<Array<Shot>>(() => loadWorkshopDraftOnce()?.shots ?? []);
+  const [shots, setShots] = React.useState<Array<Shot>>(() => initialDraft?.shots ?? []);
   const [styles, setStyles] = React.useState<Array<StyleRef>>([]);
   /* 各生成入口的模型选择：统一为测试模型级联的取值空间，随草稿持久化；
    * 状态与派生收在子 hook（§12.13）。旧草稿的 workflowId / videoWorkflowId 在
@@ -58,18 +62,12 @@ export function useWorkshopDraftState() {
     replaceAll: replaceModelSelections,
     workflowId,
     videoWorkflowId,
-  } = useWorkshopModelSelections(
-    draftModelSelections(loadWorkshopDraftOnce() ?? emptyWorkshopDraft()),
-  );
+  } = useWorkshopModelSelections(draftModelSelections(initialDraft ?? emptyWorkshopDraft()));
   // 剧本内容默认为空，全部内容经 localStorage 草稿持久化
   // （防抖自动保存，挂载时惰性恢复）。
   const [scriptMarkdown, setScriptMarkdown] = React.useState(
-    () => loadWorkshopDraftOnce()?.scriptMarkdown ?? "",
+    () => initialDraft?.scriptMarkdown ?? "",
   );
-
-  /* ── 所在项目：= 画布活跃 proj_*（Phase 2 并入统一项目）。工坊内不切项目，
-   *  切换在首页发生 → 重挂载时按新的 getActiveId 读对应草稿。 ── */
-  const [activeProjectId] = React.useState<string>(() => getActiveId() ?? "");
 
   /** 当前全部可持久化内容（落盘、切换前保存都用它）。workflowId / videoWorkflowId
    *  是模型选择的派生兼容读数（本地工作流候选才非空），照旧落盘供旧读数。 */
@@ -102,11 +100,13 @@ export function useWorkshopDraftState() {
 
   /** 卸载时让模块级草稿缓存失效，避免组件重挂载时读回旧的当前项目草稿。 */
   const invalidateDraftCache = (): void => {
-    workshopDraftCache = null;
+    workshopDraftCache.delete(activeProjectId);
   };
   /** 采纳 / 保存后把模块级缓存指向新内容（调用点保留每次渲染新建的形状）。 */
   const setDraftCache = (draft: WorkshopDraft | null): void => {
-    workshopDraftCache = draft;
+    if (activeProjectId !== "") {
+      workshopDraftCache.set(activeProjectId, draft);
+    }
   };
 
   return {

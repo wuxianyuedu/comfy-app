@@ -120,7 +120,7 @@ export function useModelTags({
     /* 行内错误条是这块唯一的反馈通道。两个「没做成」的来源都归到
      * `failureText`：服务端返回 `!tag`（静默的失败信封）与抛错
      *（走 `errorMessage`）——出口给的一半正是后者。 */
-    const result = await addBusy.run(() =>
+    await addBusy.run(() =>
       runAsyncAction(
         async () => {
           const d = await vanillaApi.workflowModel.create.mutate({ name });
@@ -138,9 +138,6 @@ export function useModelTags({
         },
       ),
     );
-    /* `addTag` 的签名是 `Promise<void>`：结果本身没有下游用途
-     *（失败已经落在 `error` 上），所以显式丢弃 —— 不留一个没人读的返回值。 */
-    void result;
   }, [draft, refresh, onChanged, errors, addBusy]);
 
   /* 开发版专用入口：同一份草稿，写到入库的内置注册表（#5695）。

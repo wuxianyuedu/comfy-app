@@ -51,22 +51,14 @@ export const ModelTestView = ({
    * 选中成功就只留一句来源提示；落不了位时把**原因**留在页面上（诉求原文：
    * 「如果不能跳转要说明原因」），读一次即消。 */
   const [openNotice, setOpenNotice] = useState<ModelTestOpenNotice | null>(null);
-  /* 选中的本地工作流声明「尺寸取自首图」时，尺寸口不可配置（工坊链路本就不下发
-   * 尺寸值），改为只读展示第一张参考图的实际像素。远端通道没有工作流声明，不受影响。 */
-  const sizeFromReference =
-    sizeSourceForMode(c.selectedWorkflow?.paramMap, c.mode) === "reference-image";
+  /* 生效的尺寸来源（工作流级 `paramMap.sizeSource.mode:<模式>`）：
+   *  非空时尺寸口不可配置（工坊链路本就不下发尺寸值），改为只读展示那张来源图的实际像素。 */
+  const sizeSource = sizeSourceForMode(c.selectedWorkflow?.paramMap, c.mode);
   /* 响应摘要的显示形态：默认格式化，可切回原始单行。 */
   const [excerptPretty, setExcerptPretty] = useState(true);
   /* 「大屏查看日志」弹窗目标：存打开那一刻的快照（与 HistoryList 同款），
    * 生成态变化不重挂弹窗、不重订 SSE（#4743）。 */
   const [logTarget, setLogTarget] = useState<QueueTaskLogTarget | null>(null);
-  /* 输入方式（ISSUE #4769）：统一输入表单 ⇄ JSON 粘贴，两栏内容双向同步
-   * （ISSUE #4922）：切到 JSON 把当前生效值（含默认档 / 工作流默认 / 重试
-   * 预填）序列化成 { mode, inputs } 预填进文本框；切回统一输入把 JSON 里
-   * 认得的键解析落回表单（解析失败留在 JSON 栏，错误落反馈位）。输入方式
-   * 本身由 controller 持有（另含仅本地工作流候选可用的「原生 IO」）；jsonText
-   * 是纯展示态，留在视图层；解析与应用在 controller（applyJsonValues）。 */
-  const [jsonText, setJsonText] = useState("");
   /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
   const [runScope, setRunScope] = useState<"all" | "current">("current");
   /* `c` 是 controller（每次渲染都是新对象），`onConsumeReprint` 是行内回调 —— 都不该
@@ -106,7 +98,11 @@ export const ModelTestView = ({
       mode: request.mode,
       workflow: latest.workflowForLocate(request.workflowId),
     });
-    latest.applyReprintPrefill({ workflowId: request.workflowId });
+    if (target.ok) {
+      latest.applyReprintPrefill({ workflowId: request.workflowId, mode: target.mode });
+    } else if (target.reason !== "workflow-unavailable") {
+      latest.applyReprintPrefill({ workflowId: request.workflowId });
+    }
     setOpenNotice(
       target.ok
         ? { kind: "selected", text: "已选中这条工作流，确认参数后点「生成」即可测试。" }
@@ -132,7 +128,8 @@ export const ModelTestView = ({
   const catalogHasError =
     c.catalogErrors.config !== null ||
     c.catalogErrors.contracts !== null ||
-    c.catalogErrors.workflows !== null;
+    c.catalogErrors.workflows !== null ||
+    c.catalogErrors.adapters !== null;
 
   return (
     <DocumentFrame className="flex flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5" width="full">
@@ -173,10 +170,11 @@ export const ModelTestView = ({
                     c={c}
                     cancelled={cancelled}
                     inputMode={c.inputMode}
-                    jsonText={jsonText}
+                    jsonText={c.jsonText}
+                    key={c.sessionKey}
                     setInputMode={c.setInputMode}
-                    setJsonText={setJsonText}
-                    sizeFromReference={sizeFromReference}
+                    setJsonText={c.setJsonText}
+                    sizeSource={sizeSource}
                   />
 
                   <ModelTestCenterSections

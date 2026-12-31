@@ -25,7 +25,7 @@ import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
  *
  *  ⚠️ **必须导出**：`WorkflowListRow` 是以交叉类型（`& DiskSyncFlags`）引用它的，
  *  而 typedoc 对「被引用却没进文档」的本地类型报 warning ——
- *  `pnpm docs:check` 那一格就判这个（ISSUE #2835）。改成不导出会让那一格红。 */
+ *  公开契约的导出面保持稳定。 */
 export type DiskSyncFlags = {
   /** `diskMtimeSec > sourceMtimeSec` —— 磁盘上的文件在上次导入之后被改过。 */
   diskDirty: boolean;

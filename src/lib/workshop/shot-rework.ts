@@ -65,7 +65,7 @@ export function workflowsForShotRework<T extends ShotReworkWorkflowLike>(
 }
 
 export function isShotUpscaleFactor(value: unknown): value is ShotUpscaleFactor {
-  return SHOT_UPSCALE_FACTORS.some((factor) => factor === value);
+  return (SHOT_UPSCALE_FACTORS as ReadonlyArray<unknown>).includes(value);
 }
 
 /** 区域框选是否足够大（过小的拖拽视为误触，不提交返修）。 */

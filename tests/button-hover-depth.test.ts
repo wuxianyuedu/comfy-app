@@ -54,6 +54,10 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, string]> = [
     "资产目录分类根节点选中态悬停钉住 primary-soft：ghost 自带的 hover 会把已选中那枚翻成未选中档（同 select-chip 文件头那条注释）",
   ],
   [
+    "components/studio/assets/AssetCard.tsx",
+    "资产卡两处同值钉法都是「悬停反馈不由底色承担」：铺满整卡的透明主按钮只接点击（反馈在卡片自身的抬升 + 阴影），勾选框悬停只翻描边为 primary。底色若跟着加深就会在卡面上叠出一块遮住缩略图的色块",
+  ],
+  [
     "components/studio/history/HistoryProductsSection.tsx",
     "产物卡片下载角标只在 group-hover / focus 时显形（opacity 0→100 承担反馈），底色 hover 保持同值，避免浮层随悬停翻层",
   ],

@@ -193,11 +193,10 @@ export function findMergedPullForHeadSha(json, headSha, sink = null) {
   }
   for (const p of cnbRecords(json)) {
     /* head 是平台给的（形状不在本仓手里），按信封收窄后取 sha。 */
-    const head =
-      /** @type {{sha?: unknown} | null} */ (
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
-      );
+    const head = /** @type {{sha?: unknown} | null} */ (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
+    );
     if (String(head?.sha ?? "") !== sha) {
       continue;
     }
@@ -233,11 +232,10 @@ export function findMergedPullForBranch(json, branch) {
     return null;
   }
   for (const p of cnbRecords(json)) {
-    const head =
-      /** @type {{ref?: unknown} | null} */ (
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-        typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
-      );
+    const head = /** @type {{ref?: unknown} | null} */ (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      typeof p?.["head"] === "object" && p["head"] !== null ? p["head"] : null
+    );
     const ref = typeof head?.ref === "string" ? head.ref : "";
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (ref === `refs/heads/${name}` && p?.["is_merged"] === true) {

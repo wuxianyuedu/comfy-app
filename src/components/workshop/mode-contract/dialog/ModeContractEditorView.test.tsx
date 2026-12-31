@@ -29,8 +29,15 @@ vi.mock("~/trpc/react", () => ({
   }),
 }));
 const testClient = new QueryClient();
-const render = (ui: React.ReactElement) =>
-  rtlRender(<QueryClientProvider client={testClient}>{ui}</QueryClientProvider>);
+const render = (ui: React.ReactElement) => {
+  const result = rtlRender(<QueryClientProvider client={testClient}>{ui}</QueryClientProvider>);
+  return {
+    ...result,
+    rerender: (next: React.ReactElement) => {
+      result.rerender(<QueryClientProvider client={testClient}>{next}</QueryClientProvider>);
+    },
+  };
+};
 
 afterEach(cleanup);
 
@@ -45,6 +52,7 @@ function stubController(
   return {
     mode,
     draft,
+    failedModes: [],
     configured: [],
     devCheckout: true,
     stored: [],
@@ -103,6 +111,13 @@ describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
   });
 });
 
+describe("模式契约不配置尺寸来源", () => {
+  it("编辑区不渲染「尺寸来源」选择器（尺寸来源只由工作流指定）", () => {
+    render(<ModeContractEditorView controller={stubController("FLF2VA")} usage={EMPTY_USAGE} />);
+    expect(screen.queryByRole("combobox", { name: "尺寸来源" })).toBeNull();
+  });
+});
+
 describe("模式中文展示名就地编辑", () => {
   it("改展示名失焦即交给 controller.renameMode，模式码不变", () => {
     const renameMode = vi.fn();
@@ -129,7 +144,7 @@ describe("自动保存实时播报与重试", () => {
       />,
     );
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
-    expect(screen.getByText("正在保存…")).toBeTruthy();
+    expect(screen.getByText("保存中…")).toBeTruthy();
   });
 
   it("保存失败 role=alert 且重试保存调用 save", () => {
@@ -152,7 +167,19 @@ describe("自动保存实时播报与重试", () => {
         usage={EMPTY_USAGE}
       />,
     );
-    expect(screen.getByRole("status").textContent).toContain("已自动保存");
+    expect(screen.getByRole("status").textContent).toContain("已保存");
+  });
+
+  it("保存状态在页头全局状态区，不在模式卡片内部", () => {
+    const { container } = render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saving: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status.closest('[data-slot="contract-section"]')).toBeNull();
+    expect(container.querySelector('[data-component="page-header"]')?.contains(status)).toBe(true);
   });
 });
 
@@ -273,6 +300,23 @@ describe("分区结构与「交回代码库」", () => {
     }
   });
 
+  it("模式标题与输入口区合并为同一张卡，标题卡不再单独成块", () => {
+    const { container } = renderView(null);
+    const sections = [...container.querySelectorAll('[data-slot="contract-section"]')];
+    const heading = screen.getByRole("heading", { level: 2, name: /的统一对外参数/ });
+    expect(heading.closest('[data-slot="contract-section"]')).toBe(sections[0]);
+    expect(sections[0]?.textContent).toContain("输入口");
+    expect(sections[0]?.textContent).toContain("口径说明");
+  });
+
+  it("全局「导出全部」在页头且点击后有可见反馈", () => {
+    renderView(null);
+    const button = screen.getByRole("button", { name: "导出全部" });
+    expect(button.closest('[data-component="page-header"]')).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.getByText(/已导出全部 \d+ 个模式/)).toBeTruthy();
+  });
+
   it("开发检出显示可直接操作的“保存到项目仓库”入口", () => {
     const dev = renderView({
       checkoutName: "comfy-app-t3",
@@ -280,7 +324,7 @@ describe("分区结构与「交回代码库」", () => {
       bootId: "dev-boot:1",
     });
     expect(screen.getByRole("button", { name: "保存到项目仓库" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制当前模式 T2I 的 JSON" })).toBeTruthy();
     dev.unmount();
   });
 
@@ -292,6 +336,59 @@ describe("分区结构与「交回代码库」", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "保存到项目仓库" })).toBeNull();
+  });
+
+  it("「待写回」只统计当前模式；其它模式的改动只在页头全局提示里出现", () => {
+    const baseT2I = derivedModeContract("T2I");
+    const baseI2I = derivedModeContract("I2I");
+    const dev = render(
+      <AppRuntimeProvider>
+        <ProbeReport
+          payload={{
+            checkoutName: "comfy-app-t3",
+            checkoutRoot: "/workspace",
+            bootId: "dev-boot:2",
+          }}
+        />
+        <ModeContractEditorView
+          controller={stubController("T2I", {
+            configured: [baseT2I, baseI2I],
+            stored: [baseT2I, { ...baseI2I, label: "改过的图生图" }],
+          })}
+          usage={EMPTY_USAGE}
+        />
+      </AppRuntimeProvider>,
+    );
+    expect(screen.getByText("当前模式与项目仓库基线一致。")).toBeTruthy();
+    expect(screen.queryByText(/改过的图生图.*待写回/)).toBeNull();
+    expect(screen.getByText("另有 1 个模式有未写回改动")).toBeTruthy();
+    dev.unmount();
+  });
+
+  it("当前模式有改动时，待写回提示与复制/下载入口都只指向当前模式", () => {
+    const baseT2I = derivedModeContract("T2I");
+    const baseI2I = derivedModeContract("I2I");
+    render(
+      <AppRuntimeProvider>
+        <ProbeReport
+          payload={{
+            checkoutName: "comfy-app-t3",
+            checkoutRoot: "/workspace",
+            bootId: "dev-boot:3",
+          }}
+        />
+        <ModeContractEditorView
+          controller={stubController("T2I", {
+            configured: [baseT2I, baseI2I],
+            stored: [{ ...baseT2I, label: "改过的文生图" }, baseI2I],
+          })}
+          usage={EMPTY_USAGE}
+        />
+      </AppRuntimeProvider>,
+    );
+    expect(screen.getByText(/当前模式「改过的文生图」有改动待写回项目基线/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制当前模式 T2I 的 JSON" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "下载 mode-contract-T2I.json" })).toBeTruthy();
   });
 });
 
@@ -348,5 +445,71 @@ describe("seed 口的四态编辑", () => {
       <ModeContractEditorView controller={stubController("T2I", { draft })} usage={EMPTY_USAGE} />,
     );
     expect(screen.queryByText(/控件后行为/)).toBeNull();
+  });
+});
+
+describe("切模式局部状态重置与失败隔离", () => {
+  it("切换模式后输入口选中 / 自定义表单 / 还原确认全部清空", () => {
+    const { rerender } = render(
+      <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "选择输入口 提示词" }));
+    expect(screen.getByText(/已选 1 个输入口/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "＋ 新增自定义参数" }));
+    expect(screen.getByLabelText("自定义参数名称")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "还原默认" }));
+    expect(screen.getByText(/把当前模式从本机覆盖移除/)).toBeTruthy();
+
+    rerender(<ModeContractEditorView controller={stubController("I2I")} usage={EMPTY_USAGE} />);
+    expect(screen.queryByText(/已选/)).toBeNull();
+    expect(screen.queryByLabelText("自定义参数名称")).toBeNull();
+    expect(screen.queryByText(/把当前模式从本机覆盖移除/)).toBeNull();
+  });
+
+  it("草稿输入口变化后选中集合按现有口过滤，不残留已删口的计数", () => {
+    const { rerender } = render(
+      <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "选择输入口 提示词" }));
+    expect(screen.getByText(/已选 1 个输入口/)).toBeTruthy();
+    const nextDraft: ModeContract = { mode: "T2I", inputs: ["negative"], required: ["negative"] };
+    rerender(
+      <ModeContractEditorView
+        controller={stubController("T2I", { draft: nextDraft })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    expect(screen.queryByText(/已选/)).toBeNull();
+  });
+
+  it("其它模式保存失败时当前模式不显示自动保存失败，可一键跳到失败模式", () => {
+    const stored = [derivedModeContract("T2I"), derivedModeContract("I2I")];
+    const controller = stubController("I2I", {
+      configured: stored,
+      dirty: false,
+      failedModes: ["T2I"],
+      saved: true,
+      saveError: null,
+      stored,
+    });
+    render(<ModeContractEditorView controller={controller} usage={EMPTY_USAGE} />);
+    expect(screen.getByText(/另有 1 个模式保存失败/)).toBeTruthy();
+    expect(screen.queryByText(/自动保存失败/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /转到保存失败的模式/ }));
+    expect(controller.selectMode).toHaveBeenCalledWith("T2I");
+  });
+
+  it("使用量失败的重试入口同时接线到身份条", () => {
+    const retry = vi.fn();
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I")}
+        onRetryUsage={retry}
+        usage={EMPTY_USAGE}
+        usageError="network"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "重试读取使用量" }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { authedProcedure } from "~/server/api/trpc";
 import { definedPropsOf } from "~/server/lib/defined-props";
 import { parseAdaptersDocJson, remoteModelRepository } from "~/lib/core/repository";
@@ -177,9 +178,23 @@ export const workshopProcedures = {
       }),
     )
     .mutation(async ({ input }) => {
-      const adapters = parseRemoteModeAdapters(
-        input.adapters.map((a) => ({ ...a, mode: a.mode.toUpperCase() })),
-      );
+      const normalized = input.adapters.map((a) => ({ ...a, mode: a.mode.toUpperCase() }));
+      const adapters = parseRemoteModeAdapters(normalized);
+      const requestedModes = new Set<string>();
+      for (const adapter of normalized) {
+        const mode = adapter.mode.trim();
+        if (mode) {
+          requestedModes.add(mode);
+        }
+      }
+      const savedModes = new Set(adapters.map((a) => a.mode));
+      const droppedModes = [...requestedModes].filter((mode) => !savedModes.has(mode));
+      if (droppedModes.length > 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `适配器保存失败：模式 ${droppedModes.join("、")} 缺少有效输入映射（每个模式至少保留一条）`,
+        });
+      }
       /* 读-改-写收进按模型名的互斥（ISSUE #3871）：与 modelSave 的 endpointPath
        * 合并同锁，互相不再覆盖。 */
       return workshopAdaptersMutex.run(input.name, async () => {

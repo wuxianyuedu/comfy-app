@@ -11,4 +11,3 @@ export const COMPOSITION_IDS = [
 ] as const;
 
 export const compositionIdSchema = z.enum(COMPOSITION_IDS);
-export type CompositionId = z.output<typeof compositionIdSchema>;

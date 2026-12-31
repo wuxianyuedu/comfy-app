@@ -87,7 +87,7 @@ export async function listVoicesForSession(
       }
     }
   } catch (error) {
-    const code = asRecord(error)?.code;
+    const code = asRecord(error)?.["code"];
     if (code !== "ENOENT") {
       throw new Error(errorText(error, "读取 BGM 目录失败"), { cause: error });
     }
@@ -373,7 +373,7 @@ async function readPathUpload(localPath: string): Promise<AudioUploadError | Aud
     return { error: "仅支持 MP3 / WAV / M4A / AAC / FLAC / OGG / OPUS / WEBM 音频" };
   }
   const stat = await fs.stat(resolved).catch(() => null);
-  if (stat === null || !stat.isFile()) {
+  if (!stat?.isFile()) {
     return { error: `音频文件不存在：${resolved}` };
   }
   if (stat.size > MAX_AUDIO_BYTES) {

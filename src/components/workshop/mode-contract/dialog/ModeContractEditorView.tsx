@@ -12,15 +12,19 @@ import { PageHeader } from "~/components/ui/page-header";
 import { SectionLabel } from "~/components/ui/section-label";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
+import { ModeContractHeaderActions } from "./ModeContractHeaderActions";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 import { ModeContractDraftPanel } from "./ModeContractEditorViewParts-2";
 
 export const ModeContractEditorView = ({
   controller,
+  onRetryUsage,
   usage,
   usageError = null,
 }: {
   controller: ModeContractEditorController;
+  /** 重试读取使用量（失败档共用同一个重试出口）。 */
+  onRetryUsage?: () => void;
   /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
   usage: ReadonlyMap<string, ModeUsage>;
   /** 使用量读数失败（#6096）：非 null 时那一行显示「读取失败」而非折算出的 0。 */
@@ -38,7 +42,11 @@ export const ModeContractEditorView = ({
           横向留白只在这一层（`px-4 sm:px-8`）；上内距收成 `pt-4 sm:pt-5`（ISSUE #1871：
           换 `WorkspaceFrame` 后外壳不再给内距，而页眉可见内容只有 sr-only 屏名）。 */}
       <div className="px-4 sm:px-8">
-        <PageHeader className="pt-4 pb-3 sm:pt-5" srTitle={pageHeaderTitle("mode-contract")} />
+        <PageHeader
+          actions={<ModeContractHeaderActions controller={controller} />}
+          className="pt-4 pb-3 sm:pt-5"
+          srTitle={pageHeaderTitle("mode-contract")}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
@@ -55,6 +63,7 @@ export const ModeContractEditorView = ({
           <ModeContractModeNav
             activeMode={mode}
             contracts={stored}
+            failedModes={controller.failedModes}
             modeActions={{
               busy: controller.modeBusy,
               clearError: controller.clearModeError,
@@ -62,12 +71,8 @@ export const ModeContractEditorView = ({
               onCreate: controller.addMode,
               onDelete: controller.deleteMode,
             }}
-            onBatchApply={(modes) => {
-              void controller.applyToModes(modes);
-            }}
-            onBatchReset={(modes) => {
-              void controller.resetModes(modes);
-            }}
+            onBatchApply={(modes) => controller.applyToModes(modes)}
+            onBatchReset={(modes) => controller.resetModes(modes)}
             onSelect={controller.selectMode}
             storedCustomized={(code) =>
               isModeContractCustomized(code, stored, controller.configured)
@@ -81,9 +86,10 @@ export const ModeContractEditorView = ({
         <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
           {draft ? (
             <ModeContractDraftPanel
-              configured={controller.configured}
               controller={controller}
               draft={draft}
+              key={draft.mode}
+              onRetryUsage={onRetryUsage}
               usage={usage.get(draft.mode)}
               usageError={usageError}
             />

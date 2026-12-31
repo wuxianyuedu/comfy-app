@@ -105,7 +105,8 @@ export async function prepareWorkflowRun(
     });
   }
   const contracts = await loadModeContracts();
-  const contractIds = contracts.find((c) => c.mode === upperToken(mode))?.inputs;
+  const contract = contracts.find((c) => c.mode === upperToken(mode));
+  const contractIds = contract?.inputs;
   const sizeTable = await loadSizePresetTable();
   return { contractIds, io, mode, sizeTable, tpl };
 }

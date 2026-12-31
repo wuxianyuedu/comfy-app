@@ -37,7 +37,7 @@ type AdapterTestResultState =
     };
 
 const PreviewEndpointHint = ({ previewResult }: { previewResult: AdapterPreviewState | null }) => {
-  if (previewResult === null || !previewResult.ok) {
+  if (!previewResult?.ok) {
     return null;
   }
   return (
@@ -99,10 +99,12 @@ const TestResultBody = ({ testResult }: { testResult: AdapterTestResultState | n
 };
 
 export const AdapterTestPanel = ({
+  dirty,
   modelName,
   onPreview,
   onTest,
 }: {
+  dirty: boolean;
   modelName: string;
   onPreview: () => Promise<
     | { ok: true; row: { body?: unknown; endpoint?: string; status?: number | null } }
@@ -139,9 +141,11 @@ export const AdapterTestPanel = ({
         联调测试 / 请求预览
       </SectionLabel>
       <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-soft text-2xs">基于已保存版本</span>
+        {dirty && <span className="text-warning-strong text-2xs">请先保存适配器再预览/测试</span>}
         <Button
           className="px-3 py-1.5 text-xs"
-          disabled={previewing || !modelName}
+          disabled={dirty || previewing || !modelName}
           onClick={() => {
             void (async () => {
               setPreviewing(true);
@@ -168,7 +172,7 @@ export const AdapterTestPanel = ({
         </Button>
         <Button
           className="px-3 py-1.5 text-xs"
-          disabled={testing || !modelName}
+          disabled={dirty || testing || !modelName}
           onClick={() => {
             void (async () => {
               setTesting(true);

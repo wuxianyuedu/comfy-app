@@ -12,13 +12,16 @@ import type {
 
 type MockShot = {
   approved?: boolean;
+  axisSide?: string;
   characterIds?: Array<string>;
   duration?: number;
   id: string;
   imageUrl?: string;
   index?: number;
   sceneId?: string;
+  screenDirection?: string;
   segments?: unknown;
+  shotType?: string;
   status?: string;
 };
 
@@ -40,6 +43,9 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock("~/server/workshop/orchestrator", () => mock.orchestrator);
+vi.mock("~/server/agent/review-script-target", () => ({
+  targetDurationSecOfProject: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));
@@ -49,11 +55,11 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 });
 
 function textOf(result: unknown): string {
-  const content = asRecord(result)?.content;
+  const content = asRecord(result)?.["content"];
   return Array.isArray(content)
     ? content
         .map((part) => {
-          const text = asRecord(part)?.text;
+          const text = asRecord(part)?.["text"];
           return typeof text === "string" ? text : "";
         })
         .join("\n")
@@ -134,15 +140,51 @@ describe("工坊 MCP 分镜质量闸", () => {
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
-    const quality = asRecord(data.quality) ?? {};
-    const blocking = Array.isArray(quality.blocking) ? quality.blocking.join("；") : "";
-    const warnings = Array.isArray(quality.warnings) ? quality.warnings.join("；") : "";
+    const quality = asRecord(data["quality"]) ?? {};
+    const blocking = Array.isArray(quality["blocking"]) ? quality["blocking"].join("；") : "";
+    const warnings = Array.isArray(quality["warnings"]) ? quality["warnings"].join("；") : "";
     expect(blocking).toContain("镜头 id 重复：s1");
     expect(blocking).toContain("镜号重复：1");
     expect(blocking).toContain("不存在的角色 ghost-char");
     expect(blocking).toContain("不存在的场景 ghost-scene");
     expect(warnings).toContain("segments 有 1 段被跳过");
-    expect(Array.isArray(data.shots)).toBe(true);
+    expect(Array.isArray(data["shots"])).toBe(true);
+  });
+
+  it("set_storyboard 回包把越轴判据列为 blocking，说明轴线字段已进入同一质量闸", async () => {
+    const client = await connect();
+    const shots: Array<MockShot> = [
+      {
+        axisSide: "left",
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s1",
+        index: 1,
+        sceneId: "sc1",
+        screenDirection: "toward-right",
+        shotType: "wide",
+      },
+      {
+        axisSide: "right",
+        characterIds: ["c1"],
+        duration: 3,
+        id: "s2",
+        index: 2,
+        sceneId: "sc1",
+        screenDirection: "toward-left",
+        shotType: "close",
+      },
+    ];
+    const result = await client.callTool({
+      name: "workshop_set_storyboard",
+      arguments: { sessionId: "sess_1", shots },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    const quality = asRecord(data["quality"]) ?? {};
+    const blocking = Array.isArray(quality["blocking"]) ? quality["blocking"].join("；") : "";
+    expect(blocking).toContain("画面方向相反");
+    expect(blocking).toContain("涉嫌越轴");
   });
 
   it("build_storyboard 回包同样带 quality，与 run 路径共用无角色阻断判据", async () => {
@@ -157,8 +199,8 @@ describe("工坊 MCP 分镜质量闸", () => {
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const data = jsonOf(result);
-    const quality = asRecord(data.quality) ?? {};
-    const blocking = Array.isArray(quality.blocking) ? quality.blocking.join("；") : "";
+    const quality = asRecord(data["quality"]) ?? {};
+    const blocking = Array.isArray(quality["blocking"]) ? quality["blocking"].join("；") : "";
     expect(blocking).toContain("全部镜头都没有关联角色");
   });
 
@@ -220,14 +262,14 @@ describe("工坊 MCP 分镜质量闸", () => {
     });
     expect(result.isError, textOf(result)).toBe(true);
     const data = jsonOf(result);
-    expect(data.code).toBe("EXECUTION_FAILED");
-    expect(String(data.error)).toContain("已被人工驳回");
+    expect(data["code"]).toBe("EXECUTION_FAILED");
+    expect(String(data["error"])).toContain("已被人工驳回");
     expect(submitShotImage).toHaveBeenCalledTimes(1);
     expect(submitShotImage).toHaveBeenCalledWith(expect.objectContaining({ shotId: "s2" }));
-    expect(Array.isArray(data.ok) ? data.ok : []).toEqual([
+    expect(Array.isArray(data["ok"]) ? data["ok"] : []).toEqual([
       expect.objectContaining({ shotId: "s2" }),
     ]);
-    const failed = Array.isArray(data.failed) ? JSON.stringify(data.failed) : "";
+    const failed = Array.isArray(data["failed"]) ? JSON.stringify(data["failed"]) : "";
     expect(failed).toContain("s1");
     expect(failed).toContain("已被人工驳回");
   });

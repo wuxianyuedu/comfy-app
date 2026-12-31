@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { useScopedProjectId } from "~/components/studio/project-workspace/ProjectScope";
 import { rubricFor } from "~/lib/production/review-rubrics";
 import type { HumanVerdict } from "~/lib/production/review-types";
 import { setScriptHumanVerdict } from "~/lib/production/run-client";
@@ -20,19 +21,23 @@ import { useScriptReview } from "./hooks/use-script-review";
 export type ScriptReviewButtonProps = {
   /** 定向改写成功后把新剧本交回编辑器 / 预览（人机接力：人可接着手改）。 */
   onScriptRevised: (markdown: string) => void;
+  /** 项目类型：`animation` 时维度名取动漫专属量表（与服务端选表同一条判据）。 */
+  projectType?: string | undefined;
 };
 
-export const ScriptReviewButton = ({ onScriptRevised }: ScriptReviewButtonProps) => {
-  const [projectId] = useState<string>(() => getActiveId() ?? "");
+export const ScriptReviewButton = ({ onScriptRevised, projectType }: ScriptReviewButtonProps) => {
+  const scopedProjectId = useScopedProjectId();
+  const [fallbackProjectId] = useState<string>(() => getActiveId() ?? "");
+  const projectId = scopedProjectId ?? fallbackProjectId;
   const review = useScriptReview(projectId, onScriptRevised);
   const toast = useToast();
   /** 本次会话内提交过的剧本人工裁决（落库返回值回显）。 */
   const [scriptVerdict, setScriptVerdict] = useState<HumanVerdict | null>(null);
-  /** 剧本 rubric 的维度 key → 人读名（分数条展示用）。 */
+  /** 剧本 rubric 的维度 key → 人读名（分数条展示用）；按项目类型取表，动画项目用动漫量表。 */
   const dimensionLabels = useMemo(() => {
-    const rubric = rubricFor("script");
+    const rubric = rubricFor("script", projectType);
     return new Map((rubric?.dimensions ?? []).map((d) => [d.key, d.label]));
-  }, []);
+  }, [projectType]);
 
   return (
     <ReviewVerdictDialogButton

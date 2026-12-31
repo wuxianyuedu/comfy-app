@@ -47,7 +47,7 @@ function isKnownView(
   value: unknown,
   knownViews: ReadonlyArray<WorkspaceView>,
 ): value is WorkspaceView {
-  return typeof value === "string" && knownViews.some((known) => known === value);
+  return typeof value === "string" && (knownViews as ReadonlyArray<unknown>).includes(value);
 }
 
 /** 页签身份的唯一编码处 —— 别在调用点各拼一遍分隔符。 */
@@ -203,9 +203,23 @@ export function dropProjectTabs(state: WorkspaceTabsState, projectId: string): W
     return state;
   }
   const activeStillThere = kept.some((tab) => tab.key === state.activeKey);
+  if (activeStillThere) {
+    return { tabs: withHomeFirst(kept), activeKey: state.activeKey };
+  }
+  /* 关掉的正是当前页：与手动关闭一致，落到原列表中最近的左邻；左边没有可落的
+   * 页面时回首页。 */
+  const activeIndex = state.tabs.findIndex((tab) => tab.key === state.activeKey);
+  let fallbackKey = homeTab().key;
+  for (let index = activeIndex - 1; index >= 0; index -= 1) {
+    const candidate = state.tabs[index];
+    if (candidate !== undefined && kept.some((tab) => tab.key === candidate.key)) {
+      fallbackKey = candidate.key;
+      break;
+    }
+  }
   return {
     tabs: withHomeFirst(kept),
-    activeKey: activeStillThere ? state.activeKey : tabKey(HOME_VIEW, null),
+    activeKey: fallbackKey,
   };
 }
 

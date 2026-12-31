@@ -66,7 +66,7 @@ function buildMultipleOptions(input: {
       ? multiple.options
       : ALIGN_MULTIPLE_OPTIONS.map((option) => String(option));
   const parsed = source.map((item) => Number(item)).filter((n) => Number.isFinite(n) && n > 0);
-  if (multiple && !parsed.some((n) => n === currentMultiple)) {
+  if (multiple && !parsed.includes(currentMultiple)) {
     parsed.push(currentMultiple);
     parsed.sort((a, b) => a - b);
   }

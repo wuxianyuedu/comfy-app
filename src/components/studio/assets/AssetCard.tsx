@@ -6,11 +6,10 @@
  * 「查看参数 / 移动目录 / 删除」三件（重生成走详情里的「用此参数生成」）。
  * 纯展示组件：数据与回调都由 AssetLibrary 注入（规范 17 §17.2 第③层）。
  */
-import { memo, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, type DragEvent } from "react";
 import { Check, FileText, FolderInput, Music, Settings2, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { ViewableVideo } from "~/components/ui/video-viewer";
 import { SpriteCardCover } from "~/components/studio/effects/SpriteSheetPreview";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -62,38 +61,14 @@ export const AssetCard = memo(
   }: AssetCardProps) => {
     const isVideo = asset.mediaType === "video";
     const selectable = onToggleSelect !== undefined;
-    /* 键盘动作走统一出口（键名归一 / preventDefault / repeat 都由它决定）；卡片里的
-     * 按钮自己处理按键时事件会冒泡上来，用 target 判定把它挡掉。 */
-    const selectionKeys = simpleKeyHandler(["Space", "Enter"], () => {
-      onToggleSelect?.(asset, false);
-    });
-    /* 可选中的卡片整体就是一个 checkbox（点击任意非按钮区域切换选择）；
-     * 不可选中时一个交互属性都不挂，避免静态容器带监听器 (#5811)。 */
-    const selectionProps = selectable
-      ? {
-          "aria-checked": selected,
-          "aria-label": `选择资产 ${asset.name}`,
-          onClick: (event: MouseEvent<HTMLDivElement>) => {
-            if (event.target instanceof HTMLElement && event.target.closest("button,a,input")) {
-              return;
-            }
-            onToggleSelect(asset, event.shiftKey);
-          },
-          onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-            if (event.target !== event.currentTarget) {
-              return;
-            }
-            selectionKeys.onKeyDown(event);
-          },
-          role: "checkbox" as const,
-          tabIndex: 0,
-        }
-      : {};
+    /* 卡片主点击 = 打开详情：多选改由左上角独立的勾选框按钮承担，
+     * 不再让「点卡片任意处」切选择。主点击面是一枚铺满卡片的真 `<button>`（与勾选框、
+     * 操作按钮并列而不是嵌套，避免「按钮里套按钮」丢语义与键盘可达性）；内容层不吃
+     * 指针事件，点击穿透到主按钮，操作按钮组与勾选框抬到它上面。 */
     return (
       <div
         className={cn(
           "group bg-card border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25",
-          "focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none",
           selected && "border-primary/60 ring-primary/30 ring-2",
         )}
         data-asset-id={asset.id}
@@ -102,24 +77,43 @@ export const AssetCard = memo(
         onDragStart={(event) => {
           onDragStart?.(event, asset.id);
         }}
-        {...selectionProps}
       >
+        <Button
+          aria-label={`查看 ${asset.name} 的详情`}
+          className="focus-visible:ring-ring/50 z-base absolute inset-0 h-auto w-auto cursor-pointer rounded-none border-0 bg-transparent p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:outline-none"
+          onClick={() => {
+            onOpenDetail(asset.id);
+          }}
+          size="default"
+          type="button"
+          variant="ghost"
+        />
+        {/* 多选勾选框是独立的真按钮（role=checkbox，）：触屏 / 键盘都能直接到达。 */}
+        {selectable && (
+          <Button
+            aria-checked={selected}
+            aria-label={`选择资产 ${asset.name}`}
+            className={cn(
+              "absolute top-1.5 left-1.5 z-canvas-ui flex size-5 items-center justify-center rounded-xs border shadow-sm transition-colors",
+              selected
+                ? "border-primary bg-primary text-primary-foreground hover:bg-primary"
+                : "border-ink/50 bg-panel/90 hover:border-primary hover:bg-panel/90 dark:border-ink/40",
+            )}
+            data-asset-checkbox
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleSelect(asset, event.shiftKey);
+            }}
+            role="checkbox"
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
+            {selected && <Check aria-hidden className="size-3" />}
+          </Button>
+        )}
         {/* ── 方形缩略图（设计稿定稿：图占主体、正方形）── */}
-        <div className="bg-panel-deep relative aspect-square w-full overflow-hidden">
-          {selectable && (
-            <span
-              aria-hidden
-              className={cn(
-                "absolute top-2 left-2 z-base flex size-4 items-center justify-center rounded-xs border shadow-sm transition-colors",
-                selected
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-ink/50 bg-panel/90 dark:border-ink/40",
-              )}
-              data-asset-checkbox
-            >
-              {selected && <Check className="size-3" />}
-            </span>
-          )}
+        <div className="bg-panel-deep pointer-events-none relative aspect-square w-full overflow-hidden">
           {asset.localPath === "" ? (
             <span className="text-ink-fainter flex size-full items-center justify-center text-xs">
               无预览
@@ -167,7 +161,7 @@ export const AssetCard = memo(
         </div>
 
         {/* ── 信息区：名称 + 分类 · 子目录 + 参数完整度 + 操作 ── */}
-        <div className="flex flex-col gap-1.5 p-3">
+        <div className="pointer-events-none flex flex-col gap-1.5 p-3">
           <TruncatedText className="text-ink-strong truncate text-sm font-medium">
             {asset.name}
           </TruncatedText>
@@ -182,7 +176,8 @@ export const AssetCard = memo(
             ) : (
               <span className="text-warning-strong text-2xs font-medium">● 缺生成参数</span>
             )}
-            <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            {/* 操作按钮在悬停 / 聚焦时露出；触屏与窄屏没有 hover，直接常驻可见。 */}
+            <div className="z-canvas-ui pointer-events-auto relative ml-auto flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100 [@media(hover:none)]:opacity-100">
               <Button
                 aria-label={`查看 ${asset.name} 的生成参数`}
                 className="text-ink-faint hover:text-primary-strong size-7 rounded-md"

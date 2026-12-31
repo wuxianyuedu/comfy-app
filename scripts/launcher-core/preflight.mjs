@@ -2,9 +2,9 @@
  * 启动前的预检层（ISSUE #1811 拆 R5 超限文件）。
  *
  * 三件事：**工具链门禁**（node / pnpm / node_modules 三样在弹壳之前必须先过）、
- * **pnpm 版本一致性**、**旧版桌面壳提醒**（`shellStaleWarning` 同时被提交门禁
- * `scripts/gates/shell-gate.mjs` 复用，见规范 §11.10.4）。外加把提醒补录进
- * app-runtime 通道的 `appendRuntimeWarning`。
+ * **pnpm 版本一致性**、**旧版桌面壳提醒**（`shellStaleWarning` 按壳输入的内容指纹判，
+ * 没有戳记时退回 mtime；同时被提交门禁 `scripts/gates/shell-gate.mjs` 复用，
+ * 见规范 §11.10.4）。外加把提醒补录进 app-runtime 通道的 `appendRuntimeWarning`。
  *
  * **依赖靠注入**：`ctx.log`（日志出口）、`ctx.stamp`（本次启动的 runtime 日志
  * 文件名后缀）、`ctx.setPnpmTip`（把修复提示交给启动页横幅 —— 门禁跑在弹壳之前，
@@ -15,6 +15,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { orchestratePnpm, packageManagerVersion, preparePnpm, probePnpm } from "./corepack.mjs";
+import { readShellInputsStamp, shellInputsHash, shellInputTargets } from "./shell-inputs.mjs";
 import { runStoragePreflight } from "./storage-preflight.mjs";
 import { checkNodeModules } from "./worktree.mjs";
 import { appRuntimeLogFileName, currentDirOf, localTimestamp } from "./log.mjs";
@@ -117,27 +118,48 @@ export function reconcilePnpmVersion(ctx, root = process.cwd()) {
   };
 }
 
-/** 旧版桌面壳提醒（比时间戳）。同一判据被提交门禁 `scripts/gates/shell-gate.mjs` 复用：
- *  暂存改动命中壳输入时，它从「启动时 WARN」升成「阻断未重编的提交」，见规范 §11.10.4。 */
-/** @param {string} shellExe @param {string} [root] @returns {string | null} */
+/** 旧版桌面壳提醒（按**内容指纹**判）。同一判据被提交门禁 `scripts/gates/shell-gate.mjs` 复用：
+ *  暂存改动命中壳输入时，它从「启动时 WARN」升成「阻断未重编的提交」，见规范 §11.10.4。
+ *
+ *  判据的比较对象是「壳输入当前的内容指纹」与「戳记里记着的、编出这只壳时的指纹」
+ *  （戳记由 `scripts/build/shell-input-stamp.mjs` 构建成功后写到壳旁）。内容没变就
+ *  不报——`touch`、`git checkout` 换回旧版本这类只改时间戳的动作不再误报，也就不会
+ *  漏报「换了内容但时间没走」的那一档。
+ *
+ *  没有戳记（手动 `cargo build` / 从 nightly 取回的壳）、或戳记描述的已不是这只 exe
+ *  （exe 的 mtime/size 与戳记对不上）时，退回按 mtime 比较 —— 降级而不是失效。
+ *  @param {string} shellExe @param {string} [root] @returns {string | null} */
 export function shellStaleWarning(shellExe, root = process.cwd()) {
-  let exeTime;
+  let exeStat;
   try {
-    exeTime = fs.statSync(shellExe).mtimeMs;
+    exeStat = fs.statSync(shellExe);
   } catch {
     return null;
   }
-  const targets = [
-    path.join(root, "src-tauri", "tauri.conf.json"),
-    path.join(root, "src-tauri", "build.rs"),
-    path.join(root, "src-tauri", "src"),
-    path.join(root, "src-tauri", "splash-assets"),
-    /* 图标同样是编译期内嵌输入（#5642）：应用图标由 tauri-build 嵌进 exe 的资源段，
-       只换图片不重编 = 跑旧二进制（还是旧图标）。这一项必须与提交门禁的
-       `SHELL_INPUT_RE` 同集合 —— 两份清单漂移就会出现「launcher 说壳旧了、
-       提交门禁却放行」这种两头对不上的状态。 */
-    path.join(root, "src-tauri", "icons"),
-  ];
+  const targets = shellInputTargets(root);
+  const stamp = readShellInputsStamp(shellExe);
+  const stale =
+    stamp && isStampOfExe(stamp, exeStat)
+      ? shellInputsHash(targets, root) !== stamp.inputsHash
+      : newestMtime(targets) > exeStat.mtimeMs;
+  if (!stale) {
+    return null;
+  }
+  return (
+    `正在运行旧版桌面壳（编译于 ${localTimestamp(new Date(exeStat.mtimeMs)).slice(5, 16)}，源码此后有改动），` +
+    "界面可能不是最新逻辑；建议重编：cd src-tauri && cargo build --release --features custom-protocol"
+  );
+}
+
+/** 戳记是这只 exe 的吗（exe 被换过 ⇒ 戳记失效，退回 mtime 判据）。 */
+/** @param {{exeMtimeMs: number, exeSize: number}} stamp @param {fs.Stats} exeStat @returns {boolean} */
+function isStampOfExe(stamp, exeStat) {
+  return Math.abs(stamp.exeMtimeMs - exeStat.mtimeMs) < 1 && stamp.exeSize === exeStat.size;
+}
+
+/** 壳输入里最新的 mtime（没有戳记时的降级判据）。 */
+/** @param {string[]} targets @returns {number} */
+function newestMtime(targets) {
   let newest = 0;
   for (const target of targets) {
     let stat;
@@ -158,16 +180,10 @@ export function shellStaleWarning(shellExe, root = process.cwd()) {
       newest = Math.max(newest, stat.mtimeMs);
     }
   }
-  if (newest <= exeTime) {
-    return null;
-  }
-  return (
-    `正在运行旧版桌面壳（编译于 ${localTimestamp(new Date(exeTime)).slice(5, 16)}，源码此后有改动），` +
-    "界面可能不是最新逻辑；建议重编：cd src-tauri && cargo build --release --features custom-protocol"
-  );
+  return newest;
 }
 
-/** 递归列出目录下的文件（用于壳时效判据）。 */
+/** 递归列出目录下的文件（mtime 降级判据用）。 */
 /** @param {string} dir @returns {string[]} */
 function walkFiles(dir) {
   /** @type {string[]} */

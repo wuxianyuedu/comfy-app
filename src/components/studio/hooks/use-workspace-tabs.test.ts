@@ -10,7 +10,7 @@ import { createElement, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { subscribeAppEvent } from "~/lib/app-events";
-import { setActive } from "~/lib/project-canvas/canvas-store";
+import { getActiveId, setActive } from "~/lib/project-canvas/canvas-store";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { NAV_ITEMS, PROJECTS_ENTRY } from "../panels/NavItems";
 import { WS_TABS_KEY, parseWorkspaceTabs } from "../canvas/workspace-tabs";
@@ -282,6 +282,112 @@ describe("一项目一页签：项目级视图折叠 + 分区广播（ISSUE #476
       latest?.selectTab("project:p2");
     });
     expect(localStorage.getItem("comfyapp.canvas.active.v1")).toBe("p2");
+  });
+});
+
+describe("多项目页签：关闭与删除后活跃项目跟随当前页签", () => {
+  it("切到 B 后关闭 B：落回 A 页签并把活跃项目同步为 A", async () => {
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      setActive("p2");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      latest?.selectTab("project:p2");
+    });
+    act(() => {
+      latest?.closeTab("project:p2");
+    });
+    expect(latest?.activeKey).toBe("project:p1");
+    expect(getActiveId()).toBe("p1");
+  });
+
+  it("关闭唯一项目页签落回首页时清空活跃项目", async () => {
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      latest?.closeTab("project:p1");
+    });
+    expect(latest?.activeKey).toBe("home:");
+    expect(getActiveId()).toBeNull();
+  });
+
+  it("删除当前项目 B 且左侧还有项目 A：落回 A 并把活跃项目同步为 A", async () => {
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      setActive("p2");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      latest?.closeProjectTabs("p2");
+    });
+    expect(latest?.activeKey).toBe("project:p1");
+    expect(getActiveId()).toBe("p1");
+  });
+
+  it("删除唯一项目页签后活跃项目为 null", async () => {
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      latest?.closeProjectTabs("p1");
+    });
+    expect(latest?.activeKey).toBe("home:");
+    expect(getActiveId()).toBeNull();
+  });
+
+  it("项目页内跳转显式传 projectId 时按该 id 广播分区，不依赖全局活跃项目", async () => {
+    const seen: Array<{ projectId?: string; section: string }> = [];
+    const off = subscribeAppEvent("project:section", (p) => seen.push(p));
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      setActive("p2");
+      latest?.navigateTo("project");
+    });
+    act(() => {
+      setActive("p1");
+      latest?.navigateTo("workshop", "p2");
+    });
+    expect(seen).toContainEqual({ projectId: "p2", section: "script" });
+    off();
+  });
+
+  it("恢复带项目页签的存储后，活跃项目同步为恢复出来的项目", async () => {
+    sessionStorage.setItem(
+      WS_TABS_KEY,
+      JSON.stringify({
+        activeKey: "project:p2",
+        tabs: [
+          ["home", null],
+          ["project", "p2"],
+        ],
+      }),
+    );
+    render(createElement(Probe));
+    await expect.poll(() => latest?.activeKey).toBe("project:p2");
+    await expect.poll(() => getActiveId()).toBe("p2");
   });
 });
 

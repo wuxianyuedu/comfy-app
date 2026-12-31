@@ -82,7 +82,9 @@ import {
   runGate,
   stripStagedFlag,
 } from "../base-check/hook-steps.mjs";
+import { getArgValue, hasFlag, isMainModule } from "../lib/cli.mjs";
 import { resolveBaseRef, resolveChangedFiles } from "../lib/changed-scope.mjs";
+import { repoRoot } from "../lib/git.mjs";
 import { syntheticMergeRange } from "../reformat/reformat-preview-range.mjs";
 import { faceTouched, narrowingEntryForScript } from "./ci-incremental-gates.mjs";
 import {
@@ -104,8 +106,7 @@ import {
 
 export { clipOutput, compact, heavyGateRegistryProblems, lastLine };
 export { HEAVY_GATES };
-
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = repoRoot(import.meta.dirname);
 
 /**
  * 条目表 —— 「这一格里到底跑哪些判据」的唯一出处。
@@ -481,7 +482,7 @@ export function main(io = {}) {
   const writeLine = io.log ?? ((line) => process.stdout.write(`${line}\n`));
   /* `--json` 那一档**整屏**都是机器可读的：前面那几行 `[重档]` 叙述与 JSON 走同一个
    * stdout，所以叙述行也不许多色号 —— 上色与这一档无关。 */
-  const paintOn = io.log === undefined && !argv.includes("--json") && colorEnabled({ env: io.env });
+  const paintOn = io.log === undefined && !hasFlag(argv, "--json") && colorEnabled({ env: io.env });
   /**
    * 屏幕上的一行（上色 + 色带）。
    * @param {string} line
@@ -490,8 +491,7 @@ export function main(io = {}) {
   const log = (line, color) => {
     writeLine(paintLine(line, { enabled: paintOn, color }));
   };
-  const onlyArg = argv.find((a) => a.startsWith("--only="));
-  const only = onlyArg ? onlyArg.slice("--only=".length) : null;
+  const only = getArgValue(argv, "--only") ?? null;
   const cwd = io.cwd ?? ROOT;
 
   /* **三态的次序**：读不出来 → 退 2；读出来了但表与它对不上 → 退 1；全绿 → 退 0。
@@ -525,7 +525,7 @@ export function main(io = {}) {
    * 拿不到改动面 ⇒ **一条都不跳过**（“不知道” ≠ “没改”），并把这件事念出来。 */
   let changedFiles = io.changedFiles;
   if (changedFiles === undefined) {
-    if (argv.includes("--no-narrow")) {
+    if (hasFlag(argv, "--no-narrow")) {
       /* 手工排查要**全量**：这一格默认按面收窄，而「手工复现一条红」
        * 时拿到一份收窄过的读数会让人误判（"它怎么是绿的"）。 */
       changedFiles = null;
@@ -583,7 +583,7 @@ export function main(io = {}) {
   const noJudgement = runs.filter((r) => r.noJudgement);
   const green = runs.filter((r) => r.code === 0 && !noJudgement.includes(r));
 
-  if (argv.includes("--json")) {
+  if (hasFlag(argv, "--json")) {
     /* 机器可读那一档走 `writeLine`：JSON 是要被 `JSON.parse` 回去的，
      * 上色与色带一个字节都不许多。 */
     writeLine(
@@ -716,6 +716,6 @@ export function main(io = {}) {
 /* 只在被直接执行时跑 main。被 import 时（`tests/ci-autofix-duties.test.ts` 要读
  * `HEAVY_GATES`）只暴露纯数据与函数 —— 否则 `process.exit()` 会当场把测试进程杀掉，
  * 而那件事的形态是「用例一条都没跑、套件却红了」，读起来与真红完全两样。 */
-if (import.meta.filename === path.resolve(process.argv.at(1) ?? "")) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

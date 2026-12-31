@@ -47,6 +47,7 @@ export const PRESERVED_CONSTRAINT_KEYS = [
   "references",
   "referenceImages",
   "reference",
+  "cameraAngle",
   "shotType",
   "size",
   "aspectRatio",

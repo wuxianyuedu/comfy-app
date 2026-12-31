@@ -23,7 +23,7 @@ const PX_LITERAL_CLASS = "h-" + "[22px]";
  * 「判定档退 1 且**点名是哪个文件**」这条断言的读法：工具打的是 `path.relative()` 结果，Windows 上是 `src\Dirty.tsx`，
  * 而这一格钉的是「有没有点名」、不是分隔符。从前写成 `toContain("src/Dirty.tsx")`，于是在 Windows 检出上恒红 ——
  * 本地钩子拦下每个提交，而 PR 是平台侧 squash 合并、不跑钩子，#623 之后也无 CI 兜底，这条红直接落进 master。
- * 与台账 R12-01 同族：判据不许假定读者的 git 配置，也不许假定分隔符。 */
+ * 判据不许假定读者的 git 配置，也不许假定分隔符。 */
 function namesFile(output: string, relPosix: string): boolean {
   return output.replaceAll("\\", "/").includes(relPosix);
 }

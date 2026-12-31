@@ -202,7 +202,7 @@
 - 落点：`scripts/launcher-core/timeline.mjs`（唯一实现）、
   `scripts/dev-launcher.mjs`（埋点与分解行）、
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
-  `{{shell.splash}}`（逐行耗时分解渲染）、
+  `splash.html`（逐行耗时分解渲染）、
   `src/components/studio/TopBar.tsx`（应用菜单入口）、
   `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
   `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、
@@ -541,13 +541,17 @@
   `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
   ③ 提取或新建角色后给出生成定妆照的引导；
   ④ 界面提取与自主 run 共用同一角色提取 schema 与提示词（字段含年龄 / 性别、外貌、服装、性格、气质、风格标签），
-  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色。
+  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色；
+  ⑤ 定妆照提示词带固定立绘约束（角色设定图、单人、全身站姿正面、纯色背景、无文字水印），
+  不把性格 / 气质写成 `mood:` 词；界面、自主 run、MCP 服务端角色生图统一默认竖版 `2:3`（可显式覆盖），
+  不跟成片画幅，与 `characterPortrait-v1` 的「单人主体 / 全身立绘构图」评审维度对齐。
 - 落点：`src/components/workshop/CharacterDesigner.tsx`、
   `src/components/workshop/CharacterCardEditor.tsx`、
   `src/components/workshop/CharacterPortraitStudio.tsx`、
-  `src/lib/workshop/character-extract-prompt.ts`；
+  `src/lib/workshop/character-extract-prompt.ts`、`src/lib/workshop/portrait-prompt.ts`；
   回归：`src/components/workshop/model-cascade-wiring.test.ts`、
-  `src/lib/workshop/character-extract-prompt.test.ts`
+  `src/lib/workshop/character-extract-prompt.test.ts`、`src/lib/workshop/portrait-prompt.test.ts`、
+  `src/lib/workshop/shot-media-plan.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 
@@ -625,8 +629,13 @@
   模型筛选激活时，待载入区块整块隐藏**（`filterPending`），列表与页签计数同一套约定。
   `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
   全勾 = 该维不筛（等价旧「全部」）。
+- 列表行就绪标记：绿 ✓ = **对外参数已配置**且**模型已配置**（已挂模型标签）两条件同时成立
+  （`workflowListReadiness`）；缺模型时回落黄 ！，悬停提示写明「模型未配置：未挂模型标签，
+  先在详情里挂一个模型标签」，两类都缺时一并列出；`usable` 为假仍是「无可执行内容」分支。
+- 树分组标题：模式值为空（`taskType` 空 / 只有空白）的分组显示「未配置模式」（按来源 / 按用途
+  两种布局同源，列表头用途分堆同一句文案），不再出现空标题的分组行。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/local-workflows.ts`
+  `src/lib/workflow/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -662,8 +671,17 @@
 - 行为与验收：默认页签 = 编辑对外参数（画布引擎按懒分块下载，首次打开付一次）；
   「编辑对外参数 / 画布」共用同一常驻实例，切页签只切视图模式，
   表单值与运行态不丢。
+- 头部「测试」：把这条工作流送到「测试模型」页并预选它（`wf::<id>`），按它声明的
+  模式摆放。**本地就判得出的两条原因就地提示、不跳转**：没挂模型标签、没完成工坊
+  封装 —— 这两种情况下测试页里选不到它，跳过去只是一次空跳；提示在详情页头部下方
+  （样式与测试页横幅同源），可关闭、换一条工作流即清，按钮本身不置灰。挂好标签 /
+  配完对外参数后再点照常跳转；「候选里没有它」仍是测试页判的第三条。
+  判据与文案收在一处（`modelTestPrecheckForWorkflow`），详情侧与测试页的落位判据
+  共用同一份，不各写一遍。
 - 落点：`src/components/studio/workflow-library/workflow-library-detail-config.ts`
-  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）
+  （`DETAIL_TABS` / `DEFAULT_DETAIL_TAB`）、
+  `src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx`、
+  `src/components/workshop/model-test-open-target.ts`
 
 #### FR-WF-09 详情 IO 预览页签
 
@@ -681,6 +699,11 @@
   random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
   `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
   编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
+  参数行右侧**常驻显示来源节点名**（`entry.nodeTitle`，弱化色、过长截断，截断后悬停看
+  全文）：「必填 / 可选」徽标左侧那一格，同名的参数（如两行 `image`）不必再靠悬停区分；
+  悬停提示仍是 `#节点ID · 节点标题 · 原始参数名`，节点标题为空时不留孤立的 `·`。
+  该展示只在工作流库这两处打开（「IO 预览」与「编辑对外参数」的宿主卡片），
+  画布节点 / CreatePanel 等复用同一行组件的场景保持原样。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -696,16 +719,30 @@
   给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用；
   此时「对外参数 / 对外输出参数」两列**不渲染**（#5658）—— 落点无处归属，
   两列只是不能连线的空壳，配置模式后自动恢复；中间的工作流表单与提示照常显示。
-  尺寸卡可显式声明「使用首张参考图尺寸」（按模式存在 `paramMap.sizeSource.mode:<模式>`）：
-  开启后尺寸卡不接受落点连线，工坊与测试界面不再提供尺寸选择器，尺寸区只读展示
-  第一张参考图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。
-  未声明时按原口径由外部尺寸值驱动 / 工作流图内默认值兜底，不做「有参考图线且没尺寸线
-  就自动推断」的猜测。
+  画布上三列节点**都不可拖动**（固定布局，拖了也不会有去处；不出现可拖动的指针
+  与位移反馈）；画布本身的拖动平移与滚轮缩放保留，节点内的输入框、按钮、
+  参数行改名 / 必填切换、端点拖线连接与点选删除不受影响。
+  **尺寸来源只由工作流指定**（`paramMap.sizeSource.mode:<模式>`，词表 `SizeSource` =
+  `first-frame` / `last-frame` / `reference-image`），模式契约不配置这一项：
+  编辑对外参数页签上，可当尺寸来源的图片类卡片（首帧图片 / 尾帧图片 / 参考图）
+  **卡片内部底部**各有一个尺寸来源开关：视频类模式措辞「作为视频尺寸」、生图类模式措辞
+  「作为图片尺寸」（`sizeSourceToggleLabel(isVideoMode(mode))`）；打开即把该图设为该模式
+  的尺寸来源（多图互斥，写 `from: "<图片口 id>"`），关闭则删除该模式声明。来源生效时**尺寸卡整卡置灰**（无效，不接受落点连线与恢复默认），
+  卡内底部只读显示「使用首帧图尺寸」/「使用尾帧图尺寸」/「使用第一张参考图尺寸」，
+  不再放开关；工坊与测试界面不再提供尺寸选择器，尺寸区只读
+  展示该图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。未声明时按
+  原口径由外部尺寸值驱动 / 工作流图内默认值兜底，不做「有参考图线且没尺寸线就自动推断」
+  的猜测。生效来源由 `sizeSourceForMode` 统一解析，封装状态派生、载荷组装、测试页只读
+  展示、编辑对外参数尺寸卡全部读它；测试模型的尺寸区按来源口取真实图片
+  （`reference-image` 取参考图首张、`first-frame` / `last-frame` 取对应输入值），只读
+  展示「W × H（取自首帧图）」/「上传首帧图后自动显示生成尺寸」。
   参考图是**数组形态的同一个对外参数**（#4973）：编辑页里 `reference-image` 及带序号槽
   合在一张卡里，每个槽一行一颗端点；连上一条线后同卡自动冒出下一个参考图端点（上限 16），
   不必去模式契约页手动加口。新槽会写回该模式的契约（本机覆盖，按项目默认落差集），
   使运行期按契约 id 落点、按 `referenceImages` 数组下发；写回失败给可读出口，
   不静默变成「画了线但运行时不生效」。一张卡的 ↺ 撤销整组槽位。
+  中间宿主卡片的参数行右侧常驻显示来源节点名（节点标题，弱化色、过长截断，排在类型
+  标签左侧）—— 同名参数（如两行 `image`）不必再靠悬停区分；悬停提示保留。
 - 落点（提示）：`src/components/studio/workflow-library/WorkflowCanvasNodePreview.tsx`。
 - 落点：`src/lib/workflow/workflow-param-mapping.ts`、
   `src/lib/workflow/workflow-size-source.ts`、
@@ -937,17 +974,21 @@
 - 状态：已上线
 - 需求：不打开工作流编辑器就能在工作流库详情查看工作流内 note 节点的说明正文
   （ISSUE #4963）。note 说明常含模型用法、参数含义等关键信息，且可能是英文，
-  需要在同一页签里翻译成中文。
+  需要在同一页签里翻译成中文，并可复用已翻译结果。
 - 行为与验收：详情新增「说明」页签（默认不选中），列出该工作流所有 note 节点，
-  每条展示「剥掉 `Note:` 前缀的标题 + 原文正文」；点「翻译成中文」用已配置的
-  LLM 把正文译成中文，节点名 / 参数名 / 模型名等技术标识符原样保留；
-  译文按 note 的 id+正文缓存（切页签不重译，正文变了才重译）；翻译中给 loading、
-  失败给可读原因与重试出口，不静默吞；没有 note 时给空态。note 数据来自
-  `workflow.detailFull` 富化的 `notes`，零新增详情请求；翻译复用现有 `/api/llm`
-  链路（`completeChat`），不另起基础设施。
+  每条展示「剥掉 `Note:` 前缀的标题 + 原文正文」；页签显示当前生效翻译模型
+  （模型名 + 本地/远程），未配置时就地给出“去设置”指引。点「翻译成中文」用已配置的
+  LLM 把正文译成中文，节点名 / 参数名 / 模型名等技术标识符原样保留；翻译成功后
+  译文按原文 hash 随工作流行持久化（`noteTranslations`），后续打开可直接切换
+  「原文 / 中文」查看，不再重复调 LLM。原文变更（hash 不匹配）时不展示旧译文，
+  需重新翻译；翻译中给 loading，失败给带模型名的可读原因与重试出口，不静默吞；
+  没有 note 时给空态。note 数据与已存译文来自 `workflow.detailFull`，翻译复用
+  现有 `/api/llm` 链路（非流式返回模型元信息），不另起基础设施。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowNotesTab.tsx`、
   `src/components/studio/workflow-library/hooks/use-workflow-note-translation.ts`、
+  `src/lib/workflow/workflow-note-translations.ts`（hash/解析/写回）、
   `src/lib/llm/prompts.ts`（翻译 system prompt）、
+  `src/lib/llm/browser.ts`、`src/app/api/llm/route.ts`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
 #### FR-WF-16 App Mode 作为 IO 主配置（自动判定来源）
@@ -1161,10 +1202,14 @@
 - 行为与验收：① 选择集在筛选 / 滚动后保持，全选只作用于当前筛选结果；
   ② 批量删除先二次确认，并明确只删库记录、不删磁盘原件；逐条汇总成功 / 失败，
   失败项不当作已删；③ 批量打标签为「并入」原标签，不覆盖；④ 下载 / 导出清单
-  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用。
+  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用；
+  ⑥ 网格视图与列表树同口径 —— 卡片渲染勾选框（批量模式点卡片 = 勾选）、收藏 / 置顶控件、
+  状态徽标（可执行 / 封装完备度 / 同步）与本地化标签（用途 / 来源中文名，不输出原始码）。
 - 落点：`src/components/studio/workflow-library/hooks/use-workflow-batch.ts`、
   `src/components/studio/workflow-library/WorkflowBatchBar.tsx`、
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
+  `src/components/studio/workflow-library/WorkflowGridView.tsx`、
+  `src/components/studio/workflow-library/WorkflowRowParts.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
 #### FR-WF-27 工作流历史版本与还原（ISSUE #6355）
@@ -1335,7 +1380,8 @@
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
   多选与批量（#5704）：卡片左上角原生勾选框；工具条提供「选择已加载 / 选择当前
-  筛选结果 / 清除选择」。批量动作删除记录（只删记录、不删磁盘文件）、加入资产库、
+  筛选结果 / 清除选择」。批量动作删除任务记录与对应产物目录（磁盘文件会移除；
+  确认弹窗明确告知不可恢复，默认焦点落在取消）、加入资产库、
   复制参数（一次写 JSON 数组到剪贴板）、打开输出目录；选择集合按任务 id 跨页保持，
   刷新不丢。结果条汇总成功数与失败项（逐条点名），失败项保持选中可直接重试；
   勾选框与批量按钮均为原生可聚焦控件，键盘可完成选择与操作。
@@ -1950,6 +1996,15 @@
   评审收敛（#5943）：自动保存状态常驻编辑卡顶部（正在保存 / 已保存 / 有修改待保存 /
   失败 + 重试），不再沉在长编辑器底部；「还原默认」只保留历史区那一个带内联确认的
   出口（编辑区底部不再重复）；输入口的选择 / 调序 / 删除图标走 lucide 16px。
+  编辑一致性收敛：参考图槽可连续追加并显示已有数量；自定义参数按类型展示可选配置并
+  校验数值范围，取消 / 添加后重置类型；预览控件明确只读 / 禁用并标注示例值与输入口顺序；
+  LoRA 强度说明统一为 0~2。保存失败只归到失败模式，其它模式仅给轻提示与左栏标记；
+  批量应用 / 还原 / 导入与自动保存共用串行整表基线，外部注册表变更会使旧基线失效，
+  批量还原包含当前模式时立即清掉未落盘草稿，批量操作给忙碌态与失败反馈；左栏提供
+  「批量管理」复选框入口、选中集合随搜索 / 删除自动清理、零结果给空态与清空入口；
+  切换模式重置局部选中 / 自定义表单 / 还原确认；新增成功后自动收起创建表单；非法 JSON
+  不带条目序号，导入成功 / 失败给可见反馈；影响面以当前生效契约为对比基准、区分新增
+  模式，使用量读取失败时显式报错并可重试。
 - 模式级增删改（两种保存形式共用同一份模式清单）：
   - **新增模式**：左栏「新增模式」就地表单填模式码（字母开头，只含字母 / 数字 /
     `_` / `-`，大写归一且不可重复）、中文展示名与类别（图像 / 视频 / 音频）；
@@ -2219,6 +2274,13 @@
     全部模型」间切换，跨模型对照同一份参数与结果。回归判据：
     `ModelTestComparePanel.test.tsx` 与 `model-test-runs.test.ts` 的
     `runsForScope`。
+    多格隔离与稳定性收口：
+    - 并排对比按各格 `sessionKey` 反解目标用途 / 模式 / 模型生成，请求体与运行记录归属都落在目标模型；用途或模式切换后对比面板的已选 / 已启动状态清空，失效候选不参与计数与触发。
+    - 输入方式、JSON 文本、表单值与异步读图结果按会话格保存与合并：切格不串状态，读图完成不覆盖等待期间的用户修改；查看历史记录不改当前格生成中状态，按参数重跑先清空旧结果再恢复参数。
+    - 工作流库「测试」直送按全量工作流候选落位，可跨用途切换并预选目标工作流；工作流不在清单时区分 `workflow-unavailable` 原因，不再误报没挂模型标签；候选目录把适配器查询失败纳入错误读数与重试，适配器索引未就绪时不放行远端候选。
+    - 本地工作流首帧 / 必填参考图上传失败立即中止，非必填参考图失败给出显眼提示后继续；30 分钟超时会退订并取消服务端任务。
+    - 运行记录持久化剥离 data URL 与截断长字段、按整段体积预算淘汰旧记录，写入失败 / 体积淘汰 / 大图省略都有面板提示；面板在当前范围无记录时保留并给出切换入口，清空需二次确认且按当前模型 / 全部模型范围删除。
+    - 预览 dry-run 失败只回写发起请求的会话格，旧请求迟到的结果不覆盖新一轮读数。
 - 按名解析的连接参数（#3778）：远端模型按名直连时，Base URL / 密钥按
   「条目自己的 → 所属供应商的」折算（#3501 起两者以供应商为单位，模型行
   两格为空是常态）—— 模型在但两处都没填地址时给**定向**报错（点名模型），
@@ -2603,7 +2665,10 @@
   `workshop-mcp.test.ts` 判默认读摘要（含 `description` 等创作字段）与写侧字段剥离。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
-  （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
+  （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。**调用方身份（同机多 AI 协同）**：HTTP 入口读
+  `x-comfy-agent` 请求头、stdio 入口读 `COMFYAPP_AGENT_ID` 环境变量，归一化后带入本次请求：
+  桥写审计 `actorId = agent:<名>` / `meta.agent = <名>`（不带时保持 `workshop-bridge`），
+  含控制字符的头被 400 拒收，工具失败回包 / 冲突提示带 `[agent:<名>]` 前缀。会话绑定界面项目
   （`workshop_create_session` 可带 `projectId` 绑既有项目，缺省新建一对
   project + production 行；新建时 `title` / `type` / `tone` / `logline` 一并落
   production，绑既有项目按 patch 语义只改显式给出的字段；`type` 不在词表时
@@ -2855,7 +2920,8 @@
   经标准契约口 `lora-name` / `lora-strength`（多槽依次 `-2`…）落到作者连线的 LoraLoader 端口——
   界面手动生图、自主 run 逐镜生图、成片逐镜视频共用同一份封装；工作流槽位不足时按序截断并回
   warnings，不静默丢；与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
-  ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
+  ④ 视觉一致性评审可用（生图 rubric 对照定妆照）；定妆照评审量表 `characterPortrait-v1` 的单人主体 /
+  全身立绘构图 / 无文字水印维度与生成端立绘约束（单人、全身站姿正面、纯色背景、角色设定图）同向对齐。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
@@ -2867,6 +2933,7 @@
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
+  `src/lib/workshop/portrait-prompt.ts`（定妆照立绘约束与默认竖版 2:3 口径）、
   `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
   `src/server/film/acting-reference.ts` + `src/server/film/tail-frame.ts`（表演参考视频与中段代表帧）、
   `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入整段表演参考）、
@@ -2895,9 +2962,9 @@
   两版结构化 diff（提示词 / 参考图 / seed / 模型 / 结果图等键路径）、回滚（复制目标快照为新版本，不抹历史）、
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
   ⑨ 自主链路的逐镜生图在昂贵出图前复核分镜质量，判据分 `blocking` 与 `warning`：无分镜、
-  全部镜头无角色、镜头引用不存在的角色、镜头时长之和为 0 属致命项 ⇒ 阻断本轮生图并把 run
-  落 failed，错误与日志逐条列出问题；提示词与描述相同、总时长与目标不同量级、台词超语速、
-  景别同档 / 越轴等仅记 warning、不阻断；界面手动路径仍只提示，不因质量口径被拦截。
+  全部镜头无角色、镜头引用不存在的角色、镜头时长之和为 0、越轴与总时长量级偏差（与目标差 5 倍以上或不足 0.2 倍）
+  属致命项 ⇒ 阻断本轮生图并把 run 落 failed，错误与日志逐条列出问题；提示词与描述相同、台词超语速、
+  景别同档等仅记 warning、不阻断；界面手动路径仍只提示，不因质量口径被拦截。
   ⑩ 提示词覆盖：AI 润色或手改写入的 `Shot.prompt` 置 `promptOverridden: true`，
   后续重算（描述 / 景别 / 角色等任何 patch）保留该 prompt、仍重算 negative / params；
   改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
@@ -2908,6 +2975,16 @@
   ⑫ 镜号统一 1 起：自主 run 拆镜与界面 planner / 剧本拆分共用同一序位（`Shot.index` 从 1 起），
   界面、评审文本、导出与 MCP 回包一律经 `shotLabel` 取展示镜号；历史 0 号旧数据兜底为第 1 镜，
   不再出现「镜号 0」。
+  ⑬ 分镜 schema 产出 `screenDirection` 与 `axisSide`（提示词要求逐镜填写；同场景相邻镜轴线侧保持一致、
+  除明确叙事动机外不反转视线方向），解析与落库透传两字段，使 180° 轴线与景别判据有真实输入；
+  `autoReview` 开启时，首版分镜若命中可修复问题（越轴、总时长量级偏差、相邻景别同档）带问题清单
+  有界定向重拆一次并保留修正版，重拆后仍有阻断在 run 摘要写明；MCP 写分镜回包的质量结论与 run
+  路径共用同一出口（含越轴与目标时长量级判据）。
+  ⑭ 自主 run 拆镜不再写死空 `sceneId`：按场景标题匹配并传入场景，`row.scenes` 为空时从剧本解析场景并随
+  分镜写回（生成 / 改写剧本同批写回 `scenes`）；先收口连续性五锚再拼提示词，`buildShotPrompt` 的
+  空间段并入地理 / 时段 / 氛围锚、光线段采用光照锚、参考段并入服装锚，相邻镜锚一致时这三段逐字一致；
+  回归用例断言 run 拆出镜头的 `sceneId` 非空率与场景标题可解析率均为 100%（`run-engine-script-quality.test.ts`
+  与 `prompt-builder.test.ts`）。
 
 #### FR-QA-04 生图质量口径
 
@@ -2997,7 +3074,8 @@
   ⑤ 视觉评审可用（#2479 · P8-2 已落）：生图后按生图 rubric 打分（与提示词对齐 /
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
-  `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  `reprompt`：重出统一经 `applyShotRedo` 写入新的随机 `params.seed` 并清掉旧草图（草图与正式图仍共享本轮种子），
+  连续抽卡不会再沿用旧种子复现同图；抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
   出图前文本评审前移：分镜拆完后、生图之前先跑 `review_storyboard`（文本评审）——
   通过记 `storyboardPassedRev` 后交给 `render_images`，出图后的 `review_shots` 对已通过
   的 rev 跳过重复文本评审、只做视觉评审；未通过先 `reprompt` 改写提示词并把新 rev 记入
@@ -3007,7 +3085,13 @@
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
   透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
-  `rubricVersion` 仍可回看；
+  `rubricVersion` 仍可回看；**六个评审对象各有动漫专属量表**（`script-anime-v1` / `shot-anime-v1` /
+  `character-anime-v1` / `characterPortrait-anime-v1` / `characterThreeView-anime-v1` / `shotImage-anime-v1`），
+  都带 `appliesTo: ["animation"]` 与硬维度（剧本：篇幅节奏 / 可拍性 / 关键姿态；分镜：关键姿态 / 景别与机位角度；
+  角色卡：设定具象度 / 配色；定妆照：脸部完整度 / 与角色卡一致；三视图：三视图比例 / 发型与瞳色），
+  项目 `type = animation` 时各阶段按 `appliesTo` 自动选中，剧本评审入口的维度名也按项目类型取表；
+  分镜的景别与机位角度**拆成两个字段**（`shotType` 景别 + `cameraAngle`：平视 / 仰拍 / 俯拍 / 顶拍 / 斜角），
+  「低角度特写」可表达、可评审（老数据的 `poi` / `pod` 由归一器拆进 `cameraAngle`）；
   ⑦ 视觉评审不再回落主文本模型：`getVisionLLMConfig` 只选显式声明图片输入的启用模型，没有可用多模态
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
@@ -3156,6 +3240,8 @@
   AI 能全自动执行，但**不能自己判定质量**。
 - 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发），
   分镜规划后、生图前先有零成本的 `review_storyboard` 文本评审（未通过先改写提示词再出图）；
+  `autoReview` 开启时对首版分镜的结构化质量问题（越轴 / 时长量级 / 相邻同景别）另做一次有界定向重拆，
+  问题清单随重拆提示词下发；
   ② 三个停点（生图后 / 生视频后 / 合成前）各自可停：分镜批准停点、视频片段逐镜审批
   （默认 pending，可批准 / 驳回并写驳回理由；全部通过才推进，有驳回只重出被驳回镜头并回到审批）、
   片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点，
@@ -3376,6 +3462,18 @@
   批量删除 `ConfirmDialog` 传 `pending`、在飞 `onConfirm` no-op；失败项不当作已删；
   未来若补服务端 `asset.batchUpdateSubdir` / `asset.batchDelete`（事务 + 逐条成败回报）
   再切换，但不破坏上述对外语义。
+  ⑨ 项目档隔离与必需项目：项目档的列表 / 目录树 / 重命名必须带
+  `projectId`，缺省即 `BAD_REQUEST`，不退化成跨项目全集；目录树查询、空目录声明键与
+  重命名都按项目隔离，未选项目时显示「请先选择所属项目」空态；项目下拉列出全部
+  非本地来源项目（不截断到侧栏 8 条，）；子目录路径统一规范化预校验（每段非空、
+  不能是 `.` / `..`、不含控制字符、单段 ≤60、总长 ≤120，）。
+  ⑩ 分页与刷新：列表每次取 120 条、累计上限 600 条，
+  工具栏显示已载数量、网格底部「加载更多」，切换筛选 / 项目 / 搜索词即重置分页；
+  列表搜索与树角标同用防抖后的关键词；刷新失败保留上一页数据并给可重试错误条，
+  不闪空态；切换归属 / 项目时清理已不在当前视图的选择。
+  ⑪ 卡片触屏可发现性：整卡是真实详情按钮，左上角独立勾选框只切选择不打开
+  详情；操作按钮与目录行尾操作在无 hover 设备 / 触屏常驻可见，目录选中区另有一行
+  「重命名」「删除空目录」文本入口。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-05）、
@@ -3412,9 +3510,15 @@
   ④ 无参数的资产（如手工上传）如实显示「缺生成参数」，不编造；
   ⑤ 详情左侧预览与资产卡同口径：图片点开进图片查看器，视频点开进应用内
   统一视频查看器（原生控件播放 / 进度 / 音量 / 全屏，可缩放 / 拖拽平移）。
+  ⑥ 参数快照里的内部键（如 `sourceKey`）不算生成参数：手工上传只有内部键时列表
+  `hasParams` 为 false、详情判「缺生成参数」。
+  ⑦ 当前工作流对不上或缺少必要参数时不承诺可复现：参数面板与详情徽标改为
+  「暂不可直接复现」，重生成区不再消失而给出不可重生成原因块（可复制参数 JSON 手动
+  重配或去「测试模型」页重选工作流）；读取重生成计划失败时错误态带「重试」。
 - 落点：`src/server/api/routers/asset.ts`（`asset.detail`）、
   `src/components/studio/assets/AssetDetailModal.tsx`、
-  `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）
+  `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）、
+  `src/lib/media/asset-params.ts`（内部键过滤与参数派生）
 
 #### FR-AL-04 按参数一键重生成与资产手工上传
 
@@ -3435,7 +3539,13 @@
   ⑤ 「用此参数生成」与「换种子再出一张」把服务端 `asset.regeneratePlan` 折好的预填载荷
   交给「测试模型」既有预填通道（同款工作流预选 + 统一输入预填），换种子只替换种子值；
   预填提醒（工作流缺失 / 未匹配字段）在测试模型页就地展示；新任务经该通道生成的参数
-  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）。
+  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）；
+  ⑥ 上传失败反馈：失败项不关闭弹窗，弹窗列出失败文件与原因（最多前三条）
+  并提供「重试失败项（N 个）」，成功项照常入库；子目录非法时就地报错并禁用提交；
+  拖拽区只接收图片，非图片给明确提示；
+  ⑦ 加入资产库弹窗只在带 `taskIds` 或 `candidates` 时也能打开，批量模式同样校验
+  项目与子目录、不豁免项目归属校验；
+  ⑧ 不可直接重生成时的原因说明、徽标与重试见 FR-AL-03 ⑦。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`、
   `src/components/studio/assets/AssetUploadDialog.tsx`、
   `src/components/studio/assets/AssetDetailModal.tsx` + `AssetRegenerateSection.tsx`、
@@ -3459,7 +3569,12 @@
   目录内资产的 `subdir` 前缀由服务端整体改写，公共 / 项目两棵树互不影响，
   目标路径已有资产时拒绝；④ 资产卡可「移动」到其他目录（含移回分类根）；
   ⑤ 空目录刷新后仍在（本地声明），有资产的目录以数据库为准，不丢数据；
-  ⑥ 目录名不能含 `/` 与控制字符、同层级不重名、路径总长 ≤120。
+  ⑥ 目录名不能含 `/` 与控制字符、同层级不重名、路径总长 ≤120；
+  ⑦ 新建目录按完整树路径（资产 subdir ∪ 隐式祖先 ∪ 已声明空目录）查重，命中自身或
+  已存在的子路径均拒；父目录不存在时提示「上级目录不存在，请先创建上级目录」，不造
+  悬空路径；
+  ⑧ 项目档目录树与重命名按 `projectId` 隔离：项目 A 重命名目录不改项目 B 同名目录，
+  目录树只返回所选项目的声明与计数。
 - 落点：`src/lib/media/asset-folders.ts`（路径 / 建树纯派生，两侧共用）、
   `src/server/api/routers/asset.ts`（`asset.folderTree` / `renameFolder` / `updateSubdir`、
   `list` 的 `subdirPrefix` 过滤）、`src/lib/core/repository-asset.ts`（前缀匹配与改写）、
@@ -3943,7 +4058,7 @@
   - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：`manifest.assets[]` 逐项记录 `sha256` / `size`，`manifest.files[]` 覆盖 `project.json` / `production.json` 等全部清单文件，完整性校验拒绝缺件、哈希 / 大小不符与未登记文件并逐条指出文件；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入的每个资产先经 `asset-store.ts` 入 CAS 再建引用，命中已有 blob 复用，不复制到项目目录、不覆盖原项目与原产物。
   - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制备份库中缺失的 blob，并写数据库快照、应用数据与带哈希清单的 `manifest.json`（记录每个 blob 的 `sha256` / `size`、快照时间与完整性摘要）；所有产物先写同目录临时文件再原子 rename，任一步失败回滚已发布产物、不留半成品快照，中断后重跑只补缺失部分。恢复前校验数据库完整性、清单与备份库 blob，现有且哈希一致的对象跳过、缺失或损坏的回填并校验哈希，失败保留当前库与明确原因；轮转只删旧快照的 DB / 应用数据 / 元数据，未被任何快照引用的 blob 延迟到显式清理释放。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
-  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`。
+  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。资产面同步加固：项目档列表 / 目录树 / 重命名缺 `projectId` 一律拒绝、查询与目录前缀改写按 `projectId` 收窄、子目录路径统一规范化校验；删除资产只删逻辑引用，弹窗文案按 CAS 口径说明，物理清理新增维护脚本 `scripts/db/cas-gc.mjs`（`pnpm db:cas-gc` 默认只读巡检全库引用，`--delete` 才删除无引用孤儿对象，删前重扫引用集，幂等）。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`、`src/server/api/routers/asset-scope.test.ts`、`tests/db-cas-gc.test.ts`。
   - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线或部分实现。
   - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
   - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。

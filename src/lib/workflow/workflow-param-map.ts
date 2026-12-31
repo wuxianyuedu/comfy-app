@@ -28,6 +28,7 @@ import { z } from "zod";
 import { isPlainRecord } from "~/lib/is-record";
 import { REFERENCE_LOADER_CAP_LIMIT } from "~/lib/workshop/reference-loader-binding";
 import { MODE_KEY_PREFIX } from "./workflow-param-mapping";
+import { SIZE_SOURCE_VALUES } from "./workflow-size-source";
 
 /** 一个命名空间内、某个模式下的覆盖表：`{ <键>: <落点> | null }`。
  *  有一个值不是 `string` / `null` 就整表不收（`z.record` 判的是整份值，
@@ -82,11 +83,12 @@ const referenceLoaderNamespaceSchema = z
     }
   });
 
-/** 尺寸来源声明：某个模式的尺寸由第一张参考图决定（不接收外部尺寸值）。
- *  读写执行者见 `~/lib/workflow/workflow-size-source`；形状不符的条目按「没声明」处理。 */
+/** 尺寸来源声明：某个模式的尺寸由某一张输入图决定（不接收外部尺寸值）。
+ *  取值词表见 `SIZE_SOURCE_VALUES`；读写执行者见 `~/lib/workflow/workflow-size-source`；
+ *  形状不符的条目按「没声明」处理。 */
 const sizeSourceNamespaceSchema = z.record(
   z.string(),
-  z.object({ from: z.literal("reference-image") }),
+  z.object({ from: z.enum(SIZE_SOURCE_VALUES) }),
 );
 
 export const workflowParamMapSchema = z.looseObject({
@@ -96,7 +98,9 @@ export const workflowParamMapSchema = z.looseObject({
   output: modeTableNamespaceSchema.optional(),
   /** 参考图装载绑定（#4376）：`mode:<模式>` → `{ <槽位id>: 绑定 }`。 */
   referenceLoaders: referenceLoaderNamespaceSchema.optional(),
-  /** 尺寸来源（由哪张图决定生成尺寸）：`mode:<模式>` → `{ from: "reference-image" }`。 */
+  /** 尺寸来源（由哪张图决定生成尺寸）：`mode:<模式>` → `{ from: SizeSource }`。
+   *  尺寸来源只由工作流指定（模式契约不配置）；读取执行者是
+   *  `sizeSourceForMode`。 */
   sizeSource: sizeSourceNamespaceSchema.optional(),
 });
 

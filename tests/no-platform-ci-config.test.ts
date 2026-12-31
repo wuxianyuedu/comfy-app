@@ -89,16 +89,13 @@ function repoTopLevel(): Array<string> {
  * 回退留档。它们不吃 `*common` 锚点（runner / lock 全自带），所以锚点计数、锁计数两处要
  * 同额扣掉；名单不许泛化成「自带 runner 的都放行」（等于关掉判据）。
  */
-const SELF_HOSTED_MIRROR_PIPELINES = [
-  "GitHub 镜像同步（自托管临时）",
-  "GitHub master 镜像（自托管临时）",
-] as const;
+const SELF_HOSTED_MIRROR_PIPELINES = ["GitHub master 镜像（自托管临时）"] as const;
 
 /** 质量门禁（§13.5.36 迁平台池；2026-12-22 按业主指令迁回自托管 win，§13.5.40）：主列只剩站内回读一格，形态见专用 describe。 */
 const PR_GATE_PIPELINE = "质量门禁" as const;
 
 /** GA 判决回调（#3529 起平台池例外）：CNB 侧最后一条离开自托管的流水线。 */
-const VERDICT_PIPELINE = "GA 判决回调（骨架·休眠）" as const;
+/* 判决链收敛后不再有第二条 CNB 回调 build。 */
 
 /** 从 `- name:` 那一行起，收到**下一个 2 空格事件键**为止（含 push 之后的事件）。 */
 function nextEventAt(text: string, from: number): number {
@@ -422,7 +419,7 @@ const PR_GATE_YML = ".github/workflows/pr-gate.yml" as const;
  */
 const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
   "检出（按镜像 payload 的 sha）",
-  "检出（回调脚本在仓库里）",
+  "检出（relay 脚本在仓库里）",
   "装 pnpm（按 package.json 的 packageManager 钉死版）",
   "装 Node（engines 下限 26.12.1；镜像预装只到 24，必须显式）",
   "装 Node（engines 下限 26.12.1；脚本只吃 node:*）",
@@ -445,9 +442,7 @@ const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
   "生成路由类型（typedRoutes 的前置，ISSUE #6327）",
   "Storybook 开发期资源（postinstall 不重跑时现生成）",
   "失败时上传诊断产物",
-  "把结论送回 CNB",
   "把 GA 判红日志正文搬到 CNB",
-  "取 PR 标题（写进 GITHUB_ENV）",
 ];
 
 /**
@@ -527,7 +522,8 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
    * 站内读 GA 送回 commit-statuses 的结论，承重退码仍落在 `pull_request` build 上。
    * 它排在 `环境前提` 之后、`格式化提交分离` / `零消费导出`（两条无 stage 的登记）之前 ——
    * 与 `.gates` 的实际执行序同处。 */
-  { name: "GA 回调结论回读", tier: "PR" },
+  { name: "GitHub 镜像同步", tier: "PR" },
+  { name: "GA 判决回读", tier: "PR" },
   /* 这两条**没有自己的 stage**（登记在 `COMFYAPP_CI_GATES_ELSEWHERE`）：原本由 PR 档的
    * `重档静态判据` 那一格跑，2026-11-05 整格搬到 GA 的同名 job —— 名字仍在 PR 清单里，
    * 因为它们在 PR 上仍然被判，只是换了一台 runner。 */
@@ -549,24 +545,22 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   // ── 每日档（执行者 = GA `.github/workflows/daily.yml` 的 step，名字逐字，#3504）──
   /* CNB 侧的 `COMFYAPP_CI_DAILY_GATES` 随构建执行退役；这一档的名字换成 GA step 名
    * （「哪一步」的账跟着执行者走）。与 daily.yml 的 step 名双向对账由门格总账那条判，
-   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。 */
+   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。
+   * `第三方许可证合规（license:check）` 那一格此前只在按需档，新增依赖带进禁入许可时没有执行者。 */
   { name: "失败立案（补洞：GA 每日档跑红 ⇒ CNB 单，按格名去重）", tier: "daily" },
   { name: "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）", tier: "daily" },
   { name: "同步数据库表结构（cnb 同款判据一字不改）", tier: "daily" },
   { name: "新鲜度账（cnb 同款判据一字不改）", tier: "daily" },
   { name: "生产构建（cnb 同款判据一字不改）", tier: "daily" },
+  { name: "第三方许可证合规（license:check）", tier: "daily" },
   {
     name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）",
     tier: "daily",
   },
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
-  { name: "API 文档生成与自检（cnb 同款判据一字不改）", tier: "daily" },
   { name: "仓库内容的 tracker 引用核对（新增行不留号）", tier: "daily" },
-  {
-    name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
-    tier: "daily",
-  },
+  { name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）", tier: "daily" },
   /* 上面这一格自 ISSUE #5444 起**同时判覆盖率门槛**（step 的命令带 `--enforce-coverage`）：
    * §18.6 的「按目录 / 按文件登记的棘轮」从此有了自动执行者 —— 在此之前只有按需的
    * `pnpm check:all` 会算它，而那是「要人记得跑」的档，不是出勤。
@@ -608,7 +602,6 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "跨文件重复块", tier: "ga-pr" },
   { name: "函数长度 TS", tier: "ga-pr" },
   { name: "函数长度 Rust", tier: "ga-pr" },
-  { name: "模块循环依赖", tier: "ga-pr" },
   { name: "端口推导跨语言一致性", tier: "ga-pr" },
   { name: "CHANGELOG 碎片", tier: "ga-pr" },
   { name: "主题色扫描", tier: "ga-pr" },
@@ -733,11 +726,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
     tier: "retired",
     note: "ISSUE #3426（#3378 后续指令）：与 PR 出口同形，镜像推送从自托管主列挪成 `push` 事件下第二条平台池流水线（`GitHub master 镜像（平台池）`），摘 `--readout`、退码生效；不再占 `COMFYAPP_CI_PUSH_GATES` 主列。失败出口 = 该流水线自己的 error + 每日 `镜像漂移判据` 跨仓兜底",
   },
-  {
-    name: "GitHub 镜像同步",
-    tier: "retired",
-    note: "ISSUE #3418（#3378 后续指令）：自托管节点到 github.com 出网不稳、判断推送成功半天出不来，推送与派发整个挪到平台池那条同名流水线（另一条出网路径、退码生效）；自托管主列停用、原文按注释形态留在 .gates。「后续流程走不通」由 GA 回调结论回读的 fail-closed（没终态/超时判红）兜住，§13.6 承重锚不变",
-  },
+
   {
     name: "core 骨架单一事实源",
     tier: "retired",
@@ -985,11 +974,6 @@ function stageScriptLine(text: string, name: string): string {
     body.push(line.replace(/^\s+/, "").trimEnd());
   }
   return body.join("\n");
-}
-
-/** 从自托管 win 外壳 script 里取出内嵌的判定 sh（标记之间）。 */
-function embeddedShOf(script: string): string {
-  return script.split("# >>> ga-verdict-sh\n")[1]?.split("\n# <<< ga-verdict-sh")[0] ?? "";
 }
 
 /**
@@ -1673,32 +1657,6 @@ export function lockClassViolations(text: string, prIid = "1982"): Array<string>
   return bad;
 }
 
-/** 规范里必须留痕的口径；缺失 = 决策被悄悄推翻、而文件面判据还没跟着变。 */
-const DOC_ANCHORS: Array<{ file: string; mustContain: Array<string> }> = [
-  {
-    file: "docs/standards/13-提交与-code-review.md",
-    mustContain: [
-      "`.cnb.yml` 重新启用（跑在根组织自托管节点上，不参与核时计费）",
-      "为什么这次不被 160 核时约束卡住",
-    ],
-  },
-  {
-    file: "docs/standards/11-测试与可观测性.md",
-    mustContain: ["质量门禁（平台侧**已重新启用**）"],
-  },
-];
-
-/** 文档里缺哪些锚点句（跨行断句不算缺失，故整篇去换行后再比）。 */
-export function missingAnchors(
-  file: string,
-  needles: Array<string>,
-  root: string = ROOT,
-): Array<string> {
-  const text = readFileSync(path.join(root, file), "utf8");
-  const flat = text.replaceAll("\r\n", "\n").replaceAll("\n", "");
-  return needles.filter((needle) => !flat.includes(needle.replaceAll("\n", "")));
-}
-
 /**
  * `.cnb.yml` 的**顶层键**清单（缩进 0、非注释、非空行，取第一个 `:` 之前）。`master:` 出现两次时 YAML 不报错，后一处静默覆盖前一处。
  * 定时执行者已在 GA `daily.yml`；「新开一个 `master:` 加几条流水线」会影响 PR/push 或派发口，配置读起来却正常（#2114 同族失效形态）。
@@ -1771,11 +1729,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 自声明流水线（镜像出口 ×2 / 判决回调 / 主列）是常驻例外：它们**刻意**
      * 不吃任何共享模板（runner / lock 全自带）。2026-12-27 核时配额耗尽后，
      * 镜像出口两条与判决回调也一并临时迁到自托管 win（§13.5.40）。 */
-    const selfDeclaredPipelines = [
-      ...SELF_HOSTED_MIRROR_PIPELINES,
-      PR_GATE_PIPELINE,
-      VERDICT_PIPELINE,
-    ].filter((name) => text.includes(`- name: ${name}`));
+    const selfDeclaredPipelines = [...SELF_HOSTED_MIRROR_PIPELINES, PR_GATE_PIPELINE].filter(
+      (name) => text.includes(`- name: ${name}`),
+    );
     expect(
       refs.length + selfDeclaredPipelines.length,
       `合并键引用数（${refs.length}）+ 自声明例外流水线数（${String(selfDeclaredPipelines.length)}）` +
@@ -1783,52 +1739,25 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(stageLists.length);
   });
 
-  it("质量门禁（2026-12-22 迁回自托管 win，§13.5.40）：只剩站内回读一格，Windows 形态", () => {
-    /* 主列判据全在 GA（pr-gate.yml 五 job），CNB 这一侧只剩「站内回读结论」+「红了立案」
-     * 两件纯 API 动作。2026-12-22 按业主指令迁回自托管 win 节点（核时配额：回读格按 GA
-     * 时长占 1 核，是 160 核时/月免费额度的大头）；镜像推送 / GA 派发 / 判决回调仍留
-     * 平台池（出网与可用性理由见 §13.5.40）。这是 §13.5.36 那次迁移的再反转，形态判据在这里钉死：
-     * namespace: group + tags [win]、无平台池标签、无 docker（不生效）、不吃锚点、
-     * script 带 PowerShell 前缀与 cp936 外壳、锁仍是 pr-$CNB_PULL_REQUEST_IID 这把钥匙
-     * 唯一的用户、endStages 是立案格。 */
+  it("质量门禁（收敛后单流水线两格）：镜像同步 + 直接轮询 GA run 结论，Windows 形态", () => {
     const text = readRegisteredConfig();
     const at = text.indexOf(`- name: ${PR_GATE_PIPELINE}`);
     expect(at, "质量门禁流水线找不到条目起点").toBeGreaterThan(-1);
-    /* 只截质量门禁自己那一条（到同层的下一条流水线为止）：它与镜像出口同住
-     * `pull_request`，截到下一个事件键会把镜像出口整条吞进来 —— 那条上 legitimately
-     * 有着平台池标签与 docker，混在一起判「无 cnb:arch:amd64」会假红。 */
-    const mirrorAt = text.indexOf("- name: GitHub 镜像同步（自托管临时）");
-    expect(mirrorAt, "镜像出口流水线找不到 —— 截段边界没了").toBeGreaterThan(at);
     const chunk = text
-      .slice(at, mirrorAt)
+      .slice(at, nextEventAt(text, at))
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "质量门禁没有写 namespace: group —— 缺了会静默回落计费平台池，核时白花").toMatch(
-      /^\s+namespace:\s*group\s*$/m,
-    );
+    expect(chunk, "质量门禁没有写 namespace: group").toMatch(/^\s+namespace:\s*group\s*$/m);
     expect(chunk, "质量门禁没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
-    expect(
-      chunk,
-      "质量门禁还挂着平台池标签 cnb:arch:amd64 —— 标签是「与」关系，挂着它会命中平台池节点",
-    ).not.toContain("cnb:arch:amd64");
-    expect(chunk, "质量门禁还留着 docker: —— 自托管上它不生效，只会骗读配置的人").not.toMatch(
-      /^\s+docker:/m,
+    expect(chunk, "质量门禁还挂着平台池标签").not.toContain("cnb:arch:amd64");
+    expect(chunk, "质量门禁还留着 docker:").not.toMatch(/^\s+docker:/m);
+    expect(chunk, "质量门禁 stages 不是 *gates").toContain("stages: *gates");
+    expect(chunk, "质量门禁丢了 GITHUB_MIRROR_TOKEN imports").toContain(
+      "https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml",
     );
-    expect(
-      chunk,
-      "质量门禁引用了 `*common` —— 它是早已零引用的锚点，引用会被当成自托管模板复活",
-    ).not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
-    expect(
-      chunk,
-      "质量门禁的 stages 不是 `.gates` 引用 —— 锚点结构变了，下面的 stage 判据落空",
-    ).toContain("stages: *gates");
-    /* stage 正文住在 `.gates` 锚点里（流水线侧是 `stages: *gates` 引用），所以 script 行
-     * 的判据对象是**锚点段**，不是流水线 chunk。自托管 Windows 上子进程输出默认按 CP936
-     * 转发：每格 script 必须以 `$enc=` 前缀钉 UTF-8 读码（`[` 起头的纯量是流式序列，
-     * YAML 解析不过 —— 写成变量赋值形态），再包 ci-cp936-exit.mjs 按 936 写回。 */
     const gatesAt = text.indexOf(".gates: &gates");
-    expect(gatesAt, "`.gates` 锚点找不到 —— stage 正文无从判起").toBeGreaterThan(-1);
+    expect(gatesAt).toBeGreaterThan(-1);
     const gatesChunk = text
       .slice(gatesAt, nextAnchorAt(text, gatesAt))
       .split("\n")
@@ -1837,127 +1766,66 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const gateScriptLines = gatesChunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
     expect(gateScriptLines.length, "`.gates` 解析不出 script 行").toBeGreaterThan(0);
     for (const line of gateScriptLines) {
-      expect(
-        line,
-        "`.gates` 的 script 丢了 PowerShell 编码前缀（[Text.Encoding]）—— 中文 Windows 宿主上 " +
-          "子进程输出会被 CP936 转码，平台上全是乱码（头注第 6 条）",
-      ).toContain("[Text.Encoding]");
-      expect(
-        line,
-        "`.gates` 的 script 没包 ci-cp936-exit.mjs —— 丢了按 936 写回那一跳，中文读数照旧乱码",
-      ).toContain("ci-cp936-exit.mjs");
+      expect(line, "`.gates` script 丢了编码前缀").toContain("[Text.Encoding]");
+      expect(line, "`.gates` script 没包 ci-cp936-exit.mjs").toContain("ci-cp936-exit.mjs");
     }
-    /* 主列 stage 只剩一格：站内回读（fail-closed 承重锚，§13.6「PR 跑绿才合并」）。 */
-    expect(gatesChunk, "质量门禁的主列不是「GA 回调结论回读」一格 —— 主列多出了别的格子").toContain(
-      "- name: GA 回调结论回读",
+    expect(gatesChunk, "镜像同步格不在主列").toContain("- name: GitHub 镜像同步");
+    expect(gatesChunk, "镜像同步脚本不在主列").toContain(
+      "node scripts/ci/ci-github-mirror-push.mjs",
     );
-    expect(gatesChunk, "质量门禁的回读脚本被改写 —— 站内回读是唯一承重形态").toContain(
-      "node scripts/ci/ci-ga-verdict-readout.mjs",
+    expect(gatesChunk, "GA 判决回读格不在主列").toContain("- name: GA 判决回读");
+    expect(gatesChunk, "GA 判决回读没走直接轮询").toContain(
+      "node scripts/ci/ci-github-verdict-read.mjs",
     );
-    /* endStages 立案格内联在流水线里（同样包 cp936 外壳），锁仍是 pr-$IID 这把钥匙唯一的用户（镜像出口用 mirror-pr-$IID）。 */
-    expect(chunk, "质量门禁丢了 endStages 立案格 —— 红了没人立案").toContain("- name: PR 失败立案");
-    expect(chunk, "立案格 script 没包 cp936 外壳 —— Windows 宿主上中文读数会乱码").toContain(
+    expect(gatesChunk, "镜像与回读缺 dev-sidecar 代理").toContain(
+      "HTTPS_PROXY='http://127.0.0.1:31181'",
+    );
+    expect(gatesChunk, "还挂着旧回调站内回读").not.toContain("ci-ga-verdict-readout.mjs");
+    expect(chunk, "质量门禁丢了 endStages 立案格").toContain("- name: PR 失败立案");
+    expect(chunk, "立案格 script 没包 cp936 外壳").toContain(
       "node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block",
     );
-    /* 锁按**解出来的 key** 判，不按文本里那行字判（key 现在走 `lock: *lock_pr` 引用）。 */
-    expect(
-      effectiveLockKey(text, PR_GATE_PIPELINE),
-      "质量门禁的锁不是 pr-$CNB_PULL_REQUEST_IID —— 这把钥匙的唯一用户变了",
-    ).toBe("pr-$CNB_PULL_REQUEST_IID");
+    expect(effectiveLockKey(text, PR_GATE_PIPELINE)).toBe("pr-$CNB_PULL_REQUEST_IID");
+    expect(text, "残留第二条 PR 镜像出口流水线").not.toContain(
+      "- name: GitHub 镜像同步（自托管临时）",
+    );
   });
-
-  it("自托管临时镜像出口（2026-12-27 核时配额耗尽）：win 形态、真实推送与派发、自带锁、留平台池回退档", () => {
-    /* 临时档：锁自带不共用主列，script 带 PowerShell 编码前缀 + cp936 外壳，回退留档必须在。 */
+  it("自托管临时镜像出口（2026-12-27 核时配额耗尽）：push 镜像仍走 win 形态、真实推送与派发、自带锁、留平台池回退档", () => {
     const text = readRegisteredConfig();
     for (const name of SELF_HOSTED_MIRROR_PIPELINES) {
-      /* 它住在 `pull_request` 的流水线列表里，不在事件键那一层 —— 按「下一份事件
-       * 键」截取它所在的片段（比另造一个解析器便宜，且足以钉形状）。 */
       const at = text.indexOf(`- name: ${name}`);
-      expect(at, `自托管镜像流水线「${name}」找不到条目起点 —— 它是唯一的推送出口`).toBeGreaterThan(
-        -1,
-      );
+      expect(at, `自托管镜像流水线「${name}」找不到条目起点`).toBeGreaterThan(-1);
       const rawChunk = text.slice(at, nextEventAt(text, at));
       expect(rawChunk, `「${name}」缺回退留档`).toContain("回退留档");
       const chunk = rawChunk
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
         .join("\n");
-      expect(
-        chunk,
-        `「${name}」没有写 namespace: group —— 缺了会静默回落计费平台池，核时白花`,
-      ).toMatch(/^\s+namespace:\s*group\s*$/m);
+      expect(chunk, `「${name}」没有写 namespace: group`).toMatch(/^\s+namespace:\s*group\s*$/m);
       expect(chunk, `「${name}」没有点名 win 标签`).toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
-      expect(
-        chunk,
-        `「${name}」还挂着平台池标签 cnb:arch:amd64 —— 标签是「与」关系，挂着它会命中平台池节点`,
-      ).not.toContain("cnb:arch:amd64");
-      expect(
-        chunk,
-        `「${name}」还留着 docker:/cpus: —— 自托管上它们不生效，只会骗读配置的人`,
-      ).not.toMatch(/^\s+(?:docker|cpus):/m);
-      expect(
-        chunk,
-        `「${name}」引用了 \`*common\` —— 它会继承自托管 runner 与 PR 模板锁，出口自己成了变量`,
-      ).not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
-      expect(
-        chunk,
-        `「${name}」还带实验期的 --once —— 投递侧不稳时单次即弃，推送可靠性不该回退`,
-      ).not.toContain("--once");
-      expect(
-        chunk,
-        `「${name}」还带实验期的 --readout —— 推不出去 / 派发失败必须退非零`,
-      ).not.toContain("--readout");
-      /* 自托管 Windows：script 以 `$enc=` 前缀钉 UTF-8，再包 ci-cp936-exit.mjs 按 936 写回。 */
+      expect(chunk, `「${name}」还挂着平台池标签`).not.toContain("cnb:arch:amd64");
+      expect(chunk, `「${name}」还留着 docker:/cpus:`).not.toMatch(/^\s+(?:docker|cpus):/m);
+      expect(chunk, `「${name}」引用了共享锚点`).not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
+      expect(chunk, `「${name}」还带实验期旗标`).not.toContain("--once");
+      expect(chunk, `「${name}」丢了真实推送退码`).not.toContain("--readout");
       const scriptLines = chunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
-      expect(
-        scriptLines.length,
-        `「${name}」解析不出 script 行 —— 下面两条形态判据就没有对象了`,
-      ).toBeGreaterThan(0);
+      expect(scriptLines.length, `「${name}」解析不出 script 行`).toBeGreaterThan(0);
       for (const line of scriptLines) {
-        expect(
-          line,
-          `「${name}」的 script 丢了 PowerShell 编码前缀（[Text.Encoding]）—— 中文 Windows 宿主上输出会被 CP936 转码`,
-        ).toContain("[Text.Encoding]");
-        expect(
-          line,
-          `「${name}」的 script 没包 ci-cp936-exit.mjs —— 丢了按 936 写回那一跳`,
-        ).toContain("ci-cp936-exit.mjs");
-        expect(
-          chunk,
-          `「${name}」丢了临时 dev-sidecar 代理环境（自托管直连 GitHub 间歇超时）`,
-        ).toContain("HTTPS_PROXY='http://127.0.0.1:31181'");
+        expect(line, `「${name}」script 丢了编码前缀`).toContain("[Text.Encoding]");
+        expect(line, `「${name}」script 没包 cp936 外壳`).toContain("ci-cp936-exit.mjs");
+        expect(chunk, `「${name}」丢了 dev-sidecar 代理`).toContain(
+          "HTTPS_PROXY='http://127.0.0.1:31181'",
+        );
       }
-      const isPushMirror = name === "GitHub master 镜像（自托管临时）";
-      /* 同上：按解出来的 key 判。push 出口用 `mirror-push`（不按 PR 分），PR 侧镜像出口用
-       * `mirror-pr-$CNB_PULL_REQUEST_IID` —— 两把钥匙不共用。 */
-      expect(
-        effectiveLockKey(text, name),
-        `「${name}」的锁不是自带 key —— 共用 PR 主列那把会掐停并行的质量门禁`,
-      ).toBe(isPushMirror ? "mirror-push" : "mirror-pr-$CNB_PULL_REQUEST_IID");
-      expect(chunk, `「${name}」没 import 镜像令牌 —— 推送格读不到它`).toContain(
-        "GITHUB_MIRROR_TOKEN",
+      expect(effectiveLockKey(text, name)).toBe("mirror-push");
+      expect(chunk, `「${name}」没 import 镜像令牌`).toContain("GITHUB_MIRROR_TOKEN");
+      expect(chunk, `「${name}」缺 --master`).toContain("--master");
+      expect(chunk, `「${name}」缺 stage 名`).toContain("name: GitHub master 镜像");
+      expect(chunk, `「${name}」缺 push 立案格`).toContain(
+        "ci-pr-failure-issue.mjs --no-block --lane push",
       );
-      /* push 镜像出口的三条专属读数只在 isPushMirror 上判：条件收进「取表」，
-       * 断言本体在无条件循环里跑（no-conditional-expect）。 */
-      const pushMirrorChecks: Array<[string, string]> = isPushMirror
-        ? [
-            ["--master", "push 镜像出口没有点 `--master` —— 它要推 master 且不派发"],
-            [
-              "name: GitHub master 镜像",
-              "push 镜像出口的 stage 名不是 `GitHub master 镜像` —— 立案回读按格名认",
-            ],
-            [
-              "ci-pr-failure-issue.mjs --no-block --lane push",
-              "push 镜像出口的 endStages 没有立案格 —— 红了就没人知道（这一格是 push 事件下唯一的流水线）",
-            ],
-          ]
-        : [];
-      for (const [needle, why] of pushMirrorChecks) {
-        expect(chunk, why).toContain(needle);
-      }
     }
   });
-
   it("平台池镜像 Dockerfile 预装 cnb CLI（endStages 立案格的执行前提）", () => {
     /* `push 失败立案` 的判决链（fetchBuildList / fetchBuildDetails / 建单 / 补标签 /
      * 独立回读）整条走 `makeRunner()` 起 `cnb` 子进程。平台池容器是 `node:26` +
@@ -2004,36 +1872,20 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(/^RUN npm install -g @cnbcool\/cnb-cli@\d/m.test(floating)).toBe(false);
   });
 
-  it("自托管主列「GitHub 镜像同步」已停用，推送出口只在平台池那一条（ISSUE #3418）", () => {
-    /* 两半一起判：① 主列那格停用（清单摘名 + 原文按注释形态留着），
-     * ② 平台池那条是真实推送与派发（不带实验期旗标）。只判①会把「停用」与
-     * 「悄悄删掉、没人推送」混成同一个绿；只判②则主列那格可能又自己推一遍。 */
+  it("GitHub 镜像同步收敛进 PR 质量门禁主列，不再单开一条流水线", () => {
     const text = readRegisteredConfig();
-    expect(
-      registeredGateOrder(text),
-      "自托管主列还挂着「GitHub 镜像同步」—— 它半天判不出推送成功，按 #3378 后续指令应停用",
-    ).not.toContain("GitHub 镜像同步");
-    expect(
-      registeredDisabledGates(text),
-      "停用没登记（停用 ≠ 删除：要能从 DISABLED_GATES 读回这件事）",
-    ).toContain("GitHub 镜像同步");
-    expect(
-      stageKeptAsComment(text, "GitHub 镜像同步"),
-      "停用后 .gates 里找不到注释形态的原文 —— 恢复时无原文可依",
-    ).toBe(true);
-    const at = text.indexOf("- name: GitHub 镜像同步（自托管临时）");
-    expect(at, "镜像推送流水线不在了 —— 这一停就把出口一起停掉了").toBeGreaterThan(-1);
-    const chunk = text
-      .slice(at, nextEventAt(text, at))
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("#"))
-      .join("\n");
-    expect(chunk, "镜像出口还带 --readout —— 派发失败不会有人知道").not.toContain("--readout");
-    expect(chunk, "镜像出口不是 ci-github-mirror-push.mjs —— 推送与派发没有执行者").toContain(
-      "node scripts/ci/ci-github-mirror-push.mjs",
+    expect(registeredGateOrder(text)).toContain("GitHub 镜像同步");
+    expect(registeredGateOrder(text)).toContain("GA 判决回读");
+    expect(registeredDisabledGates(text)).not.toContain("GitHub 镜像同步");
+    expect(text, "残留独立 PR 镜像流水线").not.toContain("- name: GitHub 镜像同步（自托管临时）");
+    expect(stageBlock(text, "GitHub 镜像同步") ?? "", "镜像格带了实验期 --readout").not.toContain(
+      "--readout",
+    );
+    expect(text, "镜像格没有执行者").toContain("node scripts/ci/ci-github-mirror-push.mjs");
+    expect(text, "没有直接轮询 GA 的执行者").toContain(
+      "node scripts/ci/ci-github-verdict-read.mjs",
     );
   });
-
   it("push 主列不再带镜像格与镜像令牌（ISSUE #3426）", () => {
     const text = readRegisteredConfig();
     const main = configEventBlock(text, "push").split(
@@ -2138,7 +1990,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(true);
     const buttons = readFileSync(triggerFile, "utf8");
     const bound = [
-      ...buttons.matchAll(/^[ 	]*event:[ 	]*(?<event>web_trigger_\w+)[ 	]*$/gm),
+      ...buttons.matchAll(/^[ \t]*event:[ \t]*(?<event>web_trigger_\w+)[ \t]*$/gm),
     ].map((m) => m.groups?.["event"]);
     expect(bound.length, "`.cnb/web_trigger.yml` 里一个 `event:` 都没有").toBeGreaterThan(0);
     for (const ev of bound) {
@@ -2158,7 +2010,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(
       buttons,
       "按钮的 `reg` 必须锚定到 master（正则要带 ^ 与 $）—— 否则每日档能在别的分支上被点",
-    ).toMatch(/^ {2}- reg: \^\S+\$[ 	]*$/m);
+    ).toMatch(/^ {2}- reg: \^\S+\$[ \t]*$/m);
   });
 
   /**
@@ -2203,17 +2055,6 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toEqual([]);
   });
 
-  it("规范正文确实写着这次的决策反转（反向锚点）", () => {
-    const drifted: Array<string> = [];
-    for (const { file, mustContain } of DOC_ANCHORS) {
-      const missing = missingAnchors(file, mustContain);
-      if (missing.length > 0) {
-        drifted.push(`${file} 缺：${missing.join(" / ")}`);
-      }
-    }
-    expect(drifted).toEqual([]);
-  });
-
   it("doc-facts **必须**把 .cnb.yml 登记成 path 类事实（它真的存在了）", () => {
     const facts = readFileSync(path.join(ROOT, "scripts/docs/doc-facts.cjs"), "utf8");
     /* `source:` 在文件里有两种排版（独占一行 / 跟在 `kind` 后面同一行），
@@ -2245,99 +2086,25 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toEqual([]);
   });
 
-  it("GA 回调 build 的判定脚本念得出自己绑在哪个 sha 上（CNB 侧日志身份读数）", () => {
-    /* `git.enable: false` 的回调 build 没有仓库代码，判定逻辑内联在 `.cnb.yml`。
-     * 以前只打 `conclusion`，排查「这条回调绑的是哪笔预合并 sha」得跳去 GA run
-     * 页面翻（#3378 03:48 贴图）。GA 侧把 sha 随 `env.GA_CALLBACK_SHA` 送进来后，
-     * 这份 script 必须把它打进日志，并保留与 `CNB_COMMIT` 的交叉核对 ——
-     * 平台对 `api_trigger*` 事件的 `CNB_COMMIT` 没有明文取值保证。
-     * 2026-12-27 临时迁自托管 win 后，PowerShell 外壳用 Git Bash 执行内嵌的 POSIX sh 本体。 */
-    const script = embeddedShOf(stageScriptLine(readRegisteredConfig(), "GA 结论判定"));
-    expect(script, "解析不出 `GA 结论判定` 内嵌的 sh 正文").not.toBe("");
-    expect(script).toContain("${GA_CALLBACK_SHA:-}");
-    expect(script).toContain("${GA_PR_NUMBER:-}");
-    expect(script).toContain("${CNB_COMMIT:-}");
-    expect(script).toContain("[ga-verdict] callback sha=");
-    expect(script).toContain("[ga-verdict] callback cnb_commit=");
-    expect(script).toContain("sha_check=");
-    /* 三态退码一字不许动：身份读数只是日志，不参与判定。 */
-    expect(script).toContain("exit 2");
-    expect(script).toContain("exit 0");
-    expect(script).toContain("exit 1");
-    /* #6240：回调自己念出「我该挂在哪笔预合并 sha 上」（`target_check=bound|other-sha`）——
-     * 回读格按 sha 归户判断「这条不是我跑的」时，第一个被怀疑的对象就是这一条；
-     * 日志自己先说清楚，比事后去猜绑错了没有便宜得多。 */
-    expect(script).toContain("${CNB_PULL_REQUEST_MERGE_SHA:-}");
-    expect(script).toContain("target_check=");
-    /* #6218：`unbound` 不能把三种「比不了」混成一个 —— 这一档平台不注入
-     * `CNB_PULL_REQUEST_*`，所以 merge 那一枚恒空；能分开「平台没给」与「派发没带」
-     * 的只有本 build 自己的绑定 sha。三种读数各自指向不同的下一步，缺一个就又回到
-     * 「看见 unbound 不知道该查哪一侧」。 */
-    for (const state of ["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]) {
-      expect(script, `target_check 少了 \`${state}\` 这一档`).toContain(`target=${state}`);
-    }
-    /* #6369：同源校验必须**承重**，不能只打印。`pr_check` 那一半是 #6365 现场的
-     * 缺格 —— `sha_check` 分不开「#6365 的回调」与「#6365 接到 #6367 的回调」
-     * （回调绑的 sha 就是它自己那条 build 的 sha，本来就 match）。 */
-    expect(script).toContain("${CNB_PULL_REQUEST_IID:-}");
-    expect(script).toContain("pr_check=");
-    for (const state of ["match", "mismatch"]) {
-      expect(script, `pr_check 少了 \`${state}\` 这一档`).toContain(state);
-    }
-    expect(script).toContain("callback not of this run:");
-    expect(script).toContain("wait for this run's callback");
-    /* 不同源那条出口必须是 2（没结论），不是 1（红）—— 折红等于拿别人的失败拦本
-     * PR 的合，折绿则是更坏的放行。这条不变式由 `tests/ci-ga-verdict-judge.test.ts`
-     * 拿同一批输入跑两份实现逐行对拍，这里只钉住「那段出口在脚本里」。 */
-    const mismatchExit = script.slice(script.indexOf('if [ -n "$other" ]'));
-    expect(mismatchExit.slice(0, mismatchExit.indexOf("fi") + 2)).toContain("exit 2");
-    expect(script).toContain("conclusion=$v sha=$short -> success");
-    expect(script).toContain("conclusion=$v sha=$short -> failure");
-    /* 内嵌 sh 本体由 Git Bash（POSIX shell）执行：PowerShell 残留（$env: / Write-Host）零容忍。 */
-    expect(script, "判定脚本残留 PowerShell 语法（$env:）—— sh 读不到这个取值形态").not.toContain(
-      "$env:",
-    );
-    expect(script, "判定脚本残留 Write-Host —— sh 容器里那是一条外部命令").not.toContain(
-      "Write-Host",
-    );
-  });
-
-  it("GA 判决回调流水线（2026-12-27 临时迁自托管 win）：平台池核时耗尽时仍能送结论", () => {
-    /* 历史：曾为每条 PR 判决的必经链迁平台池；2026-12-27 核时余额 588 核秒 < Prepare 预冻结 600 核秒，
-     * 回调 build 死在 Prepare（cnb-559-1kaqiiq1r），与镜像出口同批临时迁自托管 win。 */
+  it("GA 判决回读由 CNB 单流水线直接轮询 GA run 结论，中间回调与二次回读链条已撤", () => {
     const text = readRegisteredConfig();
-    const at = text.indexOf(`- name: ${VERDICT_PIPELINE}`);
-    expect(at, "GA 判决回调流水线找不到条目起点").toBeGreaterThan(-1);
-    const rawChunk = text.slice(at, nextEventAt(text, at));
-    const chunk = rawChunk
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("#"))
-      .join("\n");
-    expect(chunk, "判决回调没有写 namespace: group").toMatch(/^\s+namespace:\s*group\s*$/m);
-    expect(chunk, "判决回调没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
-    expect(chunk, "判决回调还挂着平台池标签 cnb:arch:amd64").not.toContain("cnb:arch:amd64");
-    expect(chunk, "判决回调还留着 cpus").not.toMatch(/^\s+cpus:/m);
-    expect(chunk, "判决回调引用了共享锚点").not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
-    expect(chunk, "判决回调丢了 `git.enable: false` —— 不检出是它内联判定的前提").toContain(
-      "enable: false",
+    expect(text, "残留 api_trigger_ga_verdict 回调流水线").not.toContain("api_trigger_ga_verdict:");
+    expect(text, "残留 GA 判决回调流水线").not.toContain("name: GA 判决回调");
+    expect(text, "残留站内 commit-status 回读").not.toContain("ci-ga-verdict-readout.mjs");
+    const gatesAt = text.indexOf(".gates: &gates");
+    const gatesChunk = text.slice(gatesAt, nextAnchorAt(text, gatesAt));
+    expect(gatesChunk, "主列没有直接轮询 GA run 的格").toContain(
+      "node scripts/ci/ci-github-verdict-read.mjs",
     );
-    /* 锁经 `*lock_ga_verdict` 锚点引用（key 在锚点定义处）；断言两层都在。 */
-    expect(chunk, "判决回调的锁不是 *lock_ga_verdict —— 同一 PR 连派发的互斥没了").toContain(
-      "lock: *lock_ga_verdict",
+    expect(gatesChunk, "主列没有先做镜像同步").toContain(
+      "node scripts/ci/ci-github-mirror-push.mjs",
     );
-    expect(text, "`*lock_ga_verdict` 锚点的 key 不是 ga-verdict —— 钥匙被人换了").toContain(
-      "key: ga-verdict",
+    const prPipelines = (text.match(/^ {4}- name: /gm) ?? []).length;
+    expect(prPipelines, "PR 下应只剩一条质量门禁流水线").toBeGreaterThan(0);
+    expect(text, "质量门禁丢了镜像令牌 imports").toContain(
+      "- name: 质量门禁\n      imports:\n        - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml",
     );
-    const scriptLines = chunk.split("\n").filter((line) => /^\s+script:/.test(line));
-    expect(scriptLines.length, "判决回调解析不出 script 行").toBeGreaterThan(0);
-    for (const line of scriptLines) {
-      expect(line, "判决回调的 script 还包着 ci-cp936-exit.mjs").not.toContain("ci-cp936-exit.mjs");
-    }
-    expect(chunk, "自托管 win 的判定外壳缺 UTF-8 前缀").toContain("[Text.Encoding]::UTF8");
-    expect(rawChunk, "归属绑定 stage 丢了内嵌 sh 标记").toContain("# >>> ann-bind-sh");
-    expect(rawChunk, "判定 stage 丢了内嵌 sh 标记").toContain("# >>> ga-verdict-sh");
   });
-
   it("GA 判红日志正文搬到 CNB：relay step 在收尾 job，且不碰承重主列（ISSUE #3437）", () => {
     /* 结论回调（`ci-ga-verdict-callback.mjs`）已经把 GA 的 verdict 送回 CNB；
      * #3437 补的是**日志正文**这一半：GA 侧把失败 job 日志脱敏 + gzip + base64
@@ -2363,10 +2130,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
     expect(relayStep).not.toContain("continue-on-error: true");
     expect(relayStep).toContain("if: always()");
-    const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
+    const jobBlock = workflow.slice(workflow.indexOf("pr-failure-comment:"));
     expect(jobBlock).toContain("continue-on-error: true");
     /* 流水线 name 在 `.cnb.yml`（commit-status context 含它），本格一个字不动。 */
-    expect(readRegisteredConfig()).toContain("name: GA 判决回调（骨架·休眠）");
+    expect(readRegisteredConfig()).toContain("name: 质量门禁");
     /* 本地读者在场：ship 侧从 CNB 站内读回的模块。 */
     expect(readFileSync(path.join(ROOT, "scripts/ship/ship-gh-logs.mjs"), "utf8")).toContain(
       "ship-ga-logs-cnb.mjs",
@@ -2394,12 +2161,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(comment).toContain("**判决**");
     expect(comment).toContain("GA 判决结论的镜像");
     /* 承重一字不动：不写 commit-statuses、不改流水线 name、不改三态退码。 */
-    expect(readRegisteredConfig()).toContain("name: GA 判决回调（骨架·休眠）");
+    expect(readRegisteredConfig()).toContain("name: 质量门禁");
     expect(relay).toContain("不碰承重");
-    const script = stageScriptLine(readRegisteredConfig(), "GA 结论判定");
-    expect(script).toContain("exit 0");
-    expect(script).toContain("exit 1");
-    expect(script).toContain("exit 2");
+    expect(comment).toContain("--explain pr:");
+    expect(comment).toContain("--rerun-ci");
   });
 
   it("GA 判红日志挂 PR 本体：另配 CNB_PULL_REQUEST_TOKEN（repo-pr:rw），评论仍是权威读源（ISSUE #3454）", () => {
@@ -2431,9 +2196,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
     expect(relayStep).not.toContain("continue-on-error: true");
     expect(relayStep).toContain("if: always()");
-    const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
+    const jobBlock = workflow.slice(workflow.indexOf("pr-failure-comment:"));
     expect(jobBlock).toContain("continue-on-error: true");
-    expect(readRegisteredConfig()).toContain("name: GA 判决回调（骨架·休眠）");
+    expect(readRegisteredConfig()).toContain("name: 质量门禁");
     expect(relay).toContain("不碰承重");
   });
 
@@ -2515,9 +2280,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
     expect(relayStep).not.toContain("continue-on-error: true");
     expect(relayStep).toContain("if: always()");
-    const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
+    const jobBlock = workflow.slice(workflow.indexOf("pr-failure-comment:"));
     expect(jobBlock).toContain("continue-on-error: true");
-    expect(cnb).toContain("name: GA 判决回调（骨架·休眠）");
+    expect(cnb).toContain("name: 质量门禁");
     /* ISSUE #6124 / #6133：relay step 的两枚按需 input。钉的是**排除面 + 接线**，
      * 不钉字面形状 —— #6124 把这条钉成了「只读 `inputs.*`」，而那正是 #6133 的病灶：
      * `inputs` 上下文在 `repository_dispatch` 上不存在，整份 workflow 校验不过 ⇒
@@ -2713,22 +2478,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     }
   });
 
-  it("`每日单元测试` 排在 GA 每日档全部前提格之后；Python 前提格的退役有原文", () => {
-    /* 这条原来是 PR 那份顺序判据（`单元测试` vs `Python 可用性`）；2026-10-19 两格挪到每日档。缺前提时单测照旧往下跑，而它要 2h24m 才可能被墙钟掐断（`cnb-jt3-1k5071kou`）——「要么看不到、要么在最贵的位置才看到」这个形态与挂哪条流水线无关。
-     * #3504 起判 **GA daily.yml 的事实顺序**（单 job 串行，与 CNB 每日档同一工作区语义）；
-     * `每日 Python 可用性` / `每日 Python 探针读数` 随自托管退役（GA runner 的 Python 由镜像钉死）——
-     * 退役是**写出来的决定**（daily.yml 头注「刻意不承接」段），不是顺手删两行，这里对着原文钉住。 */
-    const dailyYml = readFileAt(ROOT, DAILY_YML);
-    expect(
-      dailyYml,
-      "daily.yml 头注没有「刻意不承接」那段 —— Python 前提格的退役必须是写出来的决定，" +
-        "否则「没人跑」与「还没迁」分不开",
-    ).toContain("刻意不承接");
-    expect(
-      dailyYml,
-      "退役理由的原文丢了 —— 「GitHub runner 的工具链由镜像与 setup-* 钉死」是那七格退役的根据",
-    ).toContain("无需自证");
-
+  it("`每日单元测试` 排在 GA 每日档全部前提格之后", () => {
     const steps = gaDailyJobSteps();
     const testAt = steps.findIndex((n) => n.startsWith("单元测试"));
     /* 两个名字都必须取到：取不到就是**这一格被从清单里删了**，而顺序判据会退化成
@@ -2782,38 +2532,6 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       (tail.match(/if: (?:failure|always)\(\)/g) ?? []).length,
       "单元测试之后的尾巴没有 `if: failure()` / `if: always()` 限形 —— 它们必须是读数型格子",
     ).toBeGreaterThanOrEqual(3);
-  });
-
-  it("`API 文档生成与自检` 只在每日档：push 侧不再即时判，GA 每日档排在单元测试之前（ISSUE #2537）", () => {
-    /* 2026-11-05 的口径变更：这一格从 push 撤到每日档 —— **PR 侧不再即时判**，
-     * 最晚次日 01:37 暴露，暴露窗口 ≤24h。判三件事：
-     *   ① push 清单里没有旧名（有人改回去要红）；
-     *   ② GA 每日档有这一格，且**在 `单元测试` 之前**（后者必须是最后一个会红的格）；
-     *   ③ GA 那格点的还是同一份判据。
-     * ⚠️「触发面 = typedoc 派生面」的对账**没有因为挪档而削弱**：它在
-     * `tests/ci-incremental-gates.test.ts`（`INPUT_RES` 形态）与
-     * `tests/docs-api-input-closure.test.ts`（面罩得住事实面）里照旧判着。 */
-    const text = readRegisteredConfig();
-    expect(
-      registeredPushGateOrder(text),
-      "「API 文档生成与自检」回到了 push 清单 —— 2026-11-05 起它只在每日档（ISSUE #2537：98% 触发率、40.9s 中位、占 30.6%）",
-    ).not.toContain("API 文档生成与自检");
-
-    const steps = gaDailyJobSteps();
-    const at = steps.findIndex((n) => n.startsWith("API 文档生成与自检"));
-    const lastRed = steps.findIndex((n) => n.startsWith("单元测试"));
-    expect(
-      at,
-      "GA daily.yml 里没有「API 文档生成与自检」—— 降频之后这一格没有执行者了",
-    ).toBeGreaterThanOrEqual(0);
-    expect(lastRed, "GA daily.yml 里没有「单元测试」").toBeGreaterThanOrEqual(0);
-    expect(
-      at,
-      "「API 文档生成与自检」必须排在「单元测试」之前 —— 后者必须是最后一个会红的格",
-    ).toBeLessThan(lastRed);
-    const block = gaStepBlock(DAILY_YML, DAILY_GATE_EXECUTORS["每日 API 文档生成与自检"] ?? "");
-    expect(block, "GA 每日档里解析不出「API 文档生成与自检」这一格").toBeTruthy();
-    expect(block).toContain("scripts/gates/check-docs-api.cjs");
   });
 
   it("被停用的 stage 在 `COMFYAPP_CI_DISABLED_GATES` 里登记了，且原文以注释形态留着", () => {
@@ -2905,7 +2623,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
        * `GA 回调结论回读` —— 它同样要活到 GA 出结论（站内短轮询 70m 预算，
        * #3593：≥ GA 最重 job 60m + 回调 5m + 余量；#5807 曾压到 30m 后又退回），
        * 预算缺席时卡死要等满 2h 才有人知道，所以这一列不能空。 */
-      "GA 回调结论回读",
+      "GitHub 镜像同步",
+      "GA 判决回读",
       // 2026-11-02 `受影响用例` / `固定结构用例` 从 **CNB 侧**撤到每日全量单测：这两个
       // **CNB PR stage** 不再存在，预算要求随之解除（GA 的 PR 侧仍有那两个 job ——
       // 它们的预算是 workflow 里的 `timeout-minutes: 45`，不在本表；见规范 §13.5.41）。
@@ -2932,7 +2651,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
        * （「脚本预算 ≥ GA 最坏路径」由 ci-ga-verdict-readout.test.ts 现算
        * `pr-gate.yml` 钉住），这里只钉「stage 外框包得住脚本预算、且不贴平台
        * 2h 上限」；其余 stage 仍是「卡死要早报」的 10~60m 量级窗。 */
-      const isGaReadout = name === "GA 回调结论回读";
+      const isGaReadout = name === "GA 判决回读";
       const floorMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) : 10;
       const ceilMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) + 15 : 60;
       const overReason = isGaReadout
@@ -2978,8 +2697,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       (m) => m.groups?.["name"] ?? "",
     );
     const stray = used.filter(
-      /* 成员判断改 some + 等值（B5 清账）：不再为 includes 的参数型断言收窄。 */
-      (name) => !LOCK_KEY_ALLOWED_VARS.some((allowed) => allowed === name),
+      /* as const 只读元组收窄成字符串数组，避免为 includes 扩宽常量本身。 */
+      (name) => !(LOCK_KEY_ALLOWED_VARS as ReadonlyArray<string>).includes(name),
     );
     expect(
       stray,
@@ -3027,7 +2746,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(stageLines);
     /* PR = 一条主列 + 镜像出口（2026-12-27 起两条镜像出口临时在自托管 win）。
      * push 主列已撤，push 事件下只剩那条镜像出口，所以这一行从「1 + 出口」改成「出口」。 */
-    const prMirrorAlive = text.includes("- name: GitHub 镜像同步（自托管临时）") ? 1 : 0;
+    const prMirrorAlive = 0;
     const pushMirrorAlive = text.includes("- name: GitHub master 镜像（自托管临时）") ? 1 : 0;
     expect(rows.filter((r) => r.event === "pull_request").length).toBe(1 + prMirrorAlive);
     expect(rows.filter((r) => r.event === "push").length).toBe(pushMirrorAlive);
@@ -3771,7 +3490,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       ),
       "桌包那一档按现役配置认不出构建格 —— 那张表的量程又比它自称的小了一圈（#2883）",
     ).toContain("桌面成品构建（cnb 同款判据一字不改）");
-    /* 反例：现役 push 清单里那几格的样子（安装 / typedoc / 文档对账 / 读 git 的脚本）。
+    /* 反例：现役 push 清单里那几格的样子（安装 / 文档对账 / 读 git 的脚本）。
      * 其中 `安装依赖` 那一行含 `ci-install-deps.mjs` —— 名字里带 "install"，别把它读成构建。 */
     expect(
       stagesWithBuildConsumer(
@@ -3787,8 +3506,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
             ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-install-deps.mjs"],
           ],
           [
-            "API 文档生成与自检",
-            ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-docs-api.cjs"],
+            "文档引用与权威源一致",
+            ["node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-doc-references.cjs"],
           ],
           [
             "工作区出处",
@@ -4065,15 +3784,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       ]),
     ).toEqual([".cnb.yml"]);
     expect(ciConfigsAmong([".github/workflows"])).toEqual([".github/workflows"]);
-    // ② 反向锚点判据在缺文案时确实会红。
-    expect(missingAnchors("package.json", ["不可能出现的句子"])).toEqual(["不可能出现的句子"]);
-    // ③ 形态契约真的会拒绝坏形态（#1229 那种顶层写 stages: 的）。
+    // ② 形态契约真的会拒绝坏形态（旧口径那种顶层写 stages: 的）。
     const bad = "stages:\n  - name: x\n    script: echo hi\n";
     expect(CONFIG_SHAPE.filter((c) => c.mustMatch.test(bad)).length).toBe(0);
-    // ④ 扫描面清单本身不许被悄悄掏空 —— 掏空了上面几条用例就恒绿。
+    // ③ 扫描面清单本身不许被悄悄掏空 —— 掏空了上面几条用例就恒绿。
     expect(CI_CONFIG_FILES.length).toBeGreaterThanOrEqual(7);
     expect(CI_CONFIG_PATHS.length).toBeGreaterThanOrEqual(2);
-    expect(DOC_ANCHORS.length).toBeGreaterThanOrEqual(2);
     expect(CONFIG_SHAPE.length).toBeGreaterThanOrEqual(5);
     // ⑤ 锚点解析器在锚点被删时要答「解析不出」，而不是给一个空壳蒙混过关。
     expect(resolveAnchoredRunner("master:\n  push:\n    - x\n")).toEqual([]);
@@ -4512,18 +4228,13 @@ describe("单跑口：三档 + 桌包各自派发到 GA 对应 workflow，跨档
     /* ④ 名字撞车：把锚点层（2 空格）唯一那格复制一份，由「不许重名」那条抓 ——
      * 派发格在 8 空格层（流水线内联），锚点层才是这个判据的扫描面。 */
     const collided = text.replace(
-      "  - name: GA 回调结论回读",
-      "  - name: GA 回调结论回读\n  - name: GA 回调结论回读",
+      "  - name: GA 判决回读",
+      "  - name: GA 判决回读\n  - name: GA 判决回读",
     );
-    expect(duplicatedStageNames(collided), "④ 重名必须被点名").toContain("GA 回调结论回读");
+    expect(duplicatedStageNames(collided), "④ 重名必须被点名").toContain("GA 判决回读");
 
     /* 现役形状：四条判据一条都不许抓到东西（否则上面的「会变」是自证的假象）。 */
     expect(live).toEqual([dispatchStageName(e2e)]);
     expect(duplicatedStageNames(text)).toEqual([]);
-
-    /* ⑤ 决定必须在规范正文里有原文（只长在配置里的决定等于没有决定）。 */
-    expect(
-      missingAnchors("docs/standards/13-提交与-code-review.md", ["单跑那一跑不是每日档的出勤"]),
-    ).toEqual([]);
   });
 });

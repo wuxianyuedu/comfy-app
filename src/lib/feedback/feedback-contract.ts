@@ -5,6 +5,8 @@
  * src/app/api/feedback/export/route.ts（服务端落盘）。
  */
 
+import { z } from "zod";
+
 import { APP_VERSION } from "~/lib/app-version";
 import { asRecord } from "~/lib/is-record";
 
@@ -56,74 +58,41 @@ export function feedbackFileName(stamp: string): string {
   return `feedback-${stamp}`;
 }
 
-/** 校验一份反馈草稿；同时收窄类型（校验即守卫，服务端不必再作类型断言）。 */
-export function validateFeedbackDraft(draft: unknown): draft is FeedbackDraft {
-  if (typeof draft !== "object" || draft === null) {
-    return false;
-  }
-  const d = asRecord(draft);
-  if (d === null || typeof d.description !== "string" || d.description.trim() === "") {
-    return false;
-  }
-  if (d.description.length > MAX_DESCRIPTION_CHARS) {
-    return false;
-  }
-  if (!Array.isArray(d.images) || d.images.length > MAX_IMAGES) {
-    return false;
-  }
-  if (!isEnvironment(d.environment)) {
-    return false;
-  }
-  if (typeof d.includeDiagnostics !== "boolean") {
-    return false;
-  }
-  /* 元信息可缺省（老客户端不带），带了就四个字段都得是字符串。 */
-  if (d.meta !== undefined && !isFeedbackMeta(d.meta)) {
-    return false;
-  }
-  for (const image of d.images) {
-    if (typeof image !== "object" || image === null) {
-      return false;
-    }
-    const rec = asRecord(image);
-    if (rec === null || typeof rec.dataUrl !== "string" || !rec.dataUrl.startsWith("data:")) {
-      return false;
-    }
-    if (typeof rec.name !== "string") {
-      return false;
-    }
-  }
-  return true;
-}
+const feedbackImageSchema = z.object({
+  dataUrl: z.string().startsWith("data:"),
+  name: z.string(),
+});
 
 /** 环境信息只作展示，四个字段都要求字符串；缺一不收窄（不是错误，只是形状不符）。 */
-function isEnvironment(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const e = asRecord(value);
-  return (
-    e !== null &&
-    typeof e.appVersion === "string" &&
-    typeof e.platform === "string" &&
-    typeof e.userAgent === "string" &&
-    typeof e.when === "string"
-  );
-}
+const environmentSchema = z.object({
+  appVersion: z.string(),
+  platform: z.string(),
+  userAgent: z.string(),
+  when: z.string(),
+});
 
-/** 元信息四个字段都要求非空字符串；缺一个就不收窄（界面不会发出半份）。 */
-function isFeedbackMeta(value: unknown): value is FeedbackMeta {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const m = asRecord(value);
-  return (
-    m !== null &&
-    typeof m.area === "string" &&
-    typeof m.kind === "string" &&
-    typeof m.severity === "string" &&
-    typeof m.reproducibility === "string"
-  );
+/** 元信息四个字段都要求字符串；缺一个就不收窄（界面不会发出半份）。 */
+const feedbackMetaSchema = z.object({
+  area: z.string(),
+  kind: z.string(),
+  reproducibility: z.string(),
+  severity: z.string(),
+});
+
+const feedbackDraftSchema = z.object({
+  description: z
+    .string()
+    .refine((s) => s.trim() !== "")
+    .refine((s) => s.length <= MAX_DESCRIPTION_CHARS),
+  environment: environmentSchema,
+  images: z.array(feedbackImageSchema).max(MAX_IMAGES),
+  includeDiagnostics: z.boolean(),
+  meta: feedbackMetaSchema.optional(),
+});
+
+/** 校验一份反馈草稿；同时收窄类型（zod 收口，服务端不必再作类型断言）。 */
+export function validateFeedbackDraft(draft: unknown): draft is FeedbackDraft {
+  return feedbackDraftSchema.safeParse(draft).success;
 }
 
 /** 一句中文原因（守卫为假时给用户看）；与守卫同源，不另判一遍。 */
@@ -132,13 +101,13 @@ export function feedbackValidationReason(draft: unknown): string {
     return "反馈内容格式不正确";
   }
   const d = asRecord(draft);
-  if (d === null || typeof d.description !== "string" || d.description.trim() === "") {
+  if (d === null || typeof d["description"] !== "string" || d["description"].trim() === "") {
     return "请填写问题描述";
   }
-  if (typeof d.description === "string" && d.description.length > MAX_DESCRIPTION_CHARS) {
+  if (typeof d["description"] === "string" && d["description"].length > MAX_DESCRIPTION_CHARS) {
     return `问题描述不能超过 ${MAX_DESCRIPTION_CHARS} 字`;
   }
-  if (!Array.isArray(d.images) || d.images.length > MAX_IMAGES) {
+  if (!Array.isArray(d["images"]) || d["images"].length > MAX_IMAGES) {
     return `最多附加 ${MAX_IMAGES} 张截图`;
   }
   return "反馈内容格式不正确";

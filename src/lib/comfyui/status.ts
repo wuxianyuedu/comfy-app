@@ -51,10 +51,8 @@ import {
 } from "./status-types";
 import { emptySnapshot, snapshotOnce } from "./status-probe";
 
-let globalSt = (globalThis as typeof globalThis & { comfyRuntimeSnapshotV1?: SnapshotGlobal })
-  .comfyRuntimeSnapshotV1;
-globalSt ??= {};
-const st: SnapshotGlobal = globalSt;
+globalThis.comfyRuntimeSnapshotV1 ??= {};
+const st: SnapshotGlobal = globalThis.comfyRuntimeSnapshotV1;
 
 /** 该快照是否属于「正在启动」：进程在跑、但监听端口还没出现。
  *  这种结论到期极快（见 COMFY_UNBOUND_PORT_TTL_MS），否则会把状态行按在

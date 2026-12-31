@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { copyGateDeps } from "./helpers/gate-repo";
+
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, "scripts", "gates/check-gate-flag-claims.cjs");
 
@@ -24,10 +26,7 @@ function makeWorkspace(): { dir: string; dispose: () => void } {
   }
   mkdirSync(join(dir, "scripts", "gates"), { recursive: true });
   copyFileSync(SCRIPT, join(dir, "scripts", "gates/check-gate-flag-claims.cjs"));
-  copyFileSync(
-    join(ROOT, "scripts", "gates/gate-scan-read.cjs"),
-    join(dir, "scripts", "gates/gate-scan-read.cjs"),
-  );
+  copyGateDeps(join(dir, "scripts", "gates/check-gate-flag-claims.cjs"));
   /* 归类表：判据按 `const <表名>` + `\n};` 切块，所以夹具要写足那个形状。 */
   writeFileSync(join(dir, "tests", "ratchet-update-guards.test.ts"), "");
   writeFileSync(join(dir, ".githooks", "pre-commit"), "");

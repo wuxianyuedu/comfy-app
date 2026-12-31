@@ -564,7 +564,7 @@ describe("回读预算对齐 GA 的最坏路径（#3593；#5807 压到 30m 后�
   };
   const wf = readFileSync(WORKFLOW, "utf8");
   const heavy = jobTimeoutMinutes(wf, "heavy-gates");
-  const callback = jobTimeoutMinutes(wf, "ga-verdict-callback");
+  const callback = jobTimeoutMinutes(wf, "pr-failure-comment");
 
   it("workflow 里两个 job 的顶层预算都读得到（读不到 = 解析面漂了，不变式失效）", () => {
     expect(heavy).toBeGreaterThan(0);

@@ -103,8 +103,10 @@ export const shotSpecSchema = z
     sceneId: z.string().default(""),
     sceneHeading: z.string().default(""),
     shotType: z
-      .enum(["extreme_wide", "wide", "full", "medium", "close", "extreme_close", "poi", "pod"])
+      .enum(["extreme_wide", "wide", "full", "medium", "close", "extreme_close"])
       .default("medium"),
+    /** 机位角度（与景别正交）：程序化后端不看它，保留给提示词与评审。 */
+    cameraAngle: z.enum(["eye_level", "low_angle", "high_angle", "bird_eye", "dutch"]).optional(),
     description: z.string().default(""),
     characterIds: z.array(z.string()).default([]),
     duration: z.number().positive(),
@@ -240,14 +242,10 @@ export const codeFilmContractSchema = z
   })
   .strict();
 
-export type LayoutEntity = z.output<typeof layoutEntitySchema>;
 export type ActionBeat = z.output<typeof actionBeatSchema>;
 export type CameraSpec = z.output<typeof cameraSpecSchema>;
 export type ProceduralActionUse = z.output<typeof proceduralActionUseSchema>;
 export type Character = z.output<typeof characterSpecSchema>;
-export type PropSpec = z.output<typeof propSpecSchema>;
 export type RenderSpec = z.output<typeof renderSpecSchema>;
 export type ShotSpec = z.output<typeof shotSpecSchema>;
-export type TimelineSlice = z.output<typeof timelineSliceSchema>;
-export type QaRules = z.output<typeof qaRulesSchema>;
 export type CodeFilmContract = z.output<typeof codeFilmContractSchema>;

@@ -34,7 +34,7 @@ function dropDeletedTasks<T extends { id: string }>(
   return tasks.filter((task) => !deleted.has(task.id));
 }
 
-export function useHistorySelection(args: {
+type SelectionArgs = {
   copyText: (text: string) => Promise<boolean>;
   deleteTask: DeleteTaskMutation;
   detailId: string | null;
@@ -44,7 +44,139 @@ export function useHistorySelection(args: {
   setDetailId: (id: string | null) => void;
   tasks: Array<TaskItem>;
   trpc: ReturnType<typeof useTRPC>;
-}): {
+};
+
+function useSelectionSet(tasks: Array<TaskItem>, filtered: Array<TaskItem>) {
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const isSelected = useCallback((id: string) => selectedIds.has(id), [selectedIds]);
+  const toggle = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+  const selectLoaded = useCallback(() => {
+    setSelectedIds(new Set(tasks.map((t) => t.id)));
+  }, [tasks]);
+  const selectFiltered = useCallback(() => {
+    setSelectedIds(new Set(filtered.map((t) => t.id)));
+  }, [filtered]);
+  const clear = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+  const keepOnly = useCallback((ids: Array<string>) => {
+    setSelectedIds(new Set(ids));
+  }, []);
+  const deselect = useCallback((ids: Array<string>) => {
+    if (ids.length === 0) {
+      return;
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        next.delete(id);
+      }
+      return next.size === prev.size ? prev : next;
+    });
+  }, []);
+  return {
+    clear,
+    deselect,
+    isSelected,
+    keepOnly,
+    selectFiltered,
+    selectedIds,
+    selectLoaded,
+    setSelectedIds,
+    toggle,
+  };
+}
+
+function pushCopyFailures(
+  selectedTasks: Array<TaskItem>,
+  copiedIds: Array<string>,
+  failed: HistoryBatchReport["failed"],
+): void {
+  for (const task of selectedTasks) {
+    if (copiedIds.includes(task.id)) {
+      failed.push({ id: task.id, message: copyFailureText(), name: task.workflowName });
+    }
+  }
+}
+
+async function copySelectedTasks(args: {
+  copyText: (text: string) => Promise<boolean>;
+  queryClient: SelectionArgs["queryClient"];
+  selectedTasks: Array<TaskItem>;
+  trpc: SelectionArgs["trpc"];
+}): Promise<HistoryBatchReport> {
+  const { copyText, queryClient, selectedTasks, trpc } = args;
+  const failed: HistoryBatchReport["failed"] = [];
+  let ok = 0;
+  try {
+    const contractsQ = await queryClient.fetchQuery(trpc.llm.modeContractsGet.queryOptions());
+    const payloads: Array<unknown> = [];
+    const copiedIds: Array<string> = [];
+    for (const task of selectedTasks) {
+      try {
+        const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
+        payloads.push(
+          buildReprintPayload({
+            contracts: contractsQ.contracts,
+            detail,
+            mode: detail.type,
+          }),
+        );
+        copiedIds.push(task.id);
+      } catch (error) {
+        /* catch-ignore: 单条取参数失败要记入批量报告并继续处理其余项 */
+        failed.push({
+          id: task.id,
+          message: errorText(error, "取参数失败"),
+          name: task.workflowName,
+        });
+      }
+    }
+    if (payloads.length > 0) {
+      const copied = await copyText(JSON.stringify(payloads, null, 2));
+      if (copied) {
+        ok = copiedIds.length;
+      } else {
+        pushCopyFailures(selectedTasks, copiedIds, failed);
+      }
+    }
+    return { action: "复制参数", failed, ok };
+  } catch (error) {
+    return {
+      action: "复制参数",
+      failed: [
+        ...failed,
+        ...(() => {
+          const extra: HistoryBatchReport["failed"] = [];
+          for (const task of selectedTasks) {
+            if (failed.some((item) => item.id === task.id)) {
+              continue;
+            }
+            extra.push({
+              id: task.id,
+              message: errorText(error, "复制参数失败"),
+              name: task.workflowName,
+            });
+          }
+          return extra;
+        })(),
+      ],
+      ok,
+    };
+  }
+}
+
+export function useHistorySelection(args: SelectionArgs): {
   batch: {
     busy: boolean;
     cancelDelete: () => void;
@@ -57,8 +189,10 @@ export function useHistorySelection(args: {
     report: HistoryBatchReport | null;
   };
   selection: {
+    actionableCount: number;
     clear: () => void;
     count: number;
+    deselect: (ids: Array<string>) => void;
     ids: ReadonlySet<string>;
     isSelected: (id: string) => boolean;
     keepOnly: (ids: Array<string>) => void;
@@ -78,42 +212,21 @@ export function useHistorySelection(args: {
     tasks,
     trpc,
   } = args;
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const sel = useSelectionSet(tasks, filtered);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchReport, setBatchReport] = useState<HistoryBatchReport | null>(null);
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false);
-
-  const isSelected = useCallback((id: string) => selectedIds.has(id), [selectedIds]);
-  const toggle = useCallback((id: string) => {
-    setSelectedIds((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
-  const selectLoaded = useCallback(() => {
-    setSelectedIds(new Set(tasks.map((task) => task.id)));
-  }, [tasks]);
-  const selectFiltered = useCallback(() => {
-    setSelectedIds(new Set(filtered.map((task) => task.id)));
-  }, [filtered]);
-  const clear = useCallback(() => {
-    setSelectedIds(new Set());
-  }, []);
-  const keepOnly = useCallback((ids: Array<string>) => {
-    setSelectedIds(new Set(ids));
-  }, []);
-  const noteResult = useCallback((report: HistoryBatchReport) => {
-    setBatchReport(report);
-    setSelectedIds(new Set(report.failed.map((failure) => failure.id)));
-  }, []);
   const selectedTasks = useMemo(
-    () => tasks.filter((task) => selectedIds.has(task.id)),
-    [selectedIds, tasks],
+    () => tasks.filter((t) => sel.selectedIds.has(t.id)),
+    [sel.selectedIds, tasks],
+  );
+
+  const noteResult = useCallback(
+    (report: HistoryBatchReport) => {
+      setBatchReport(report);
+      sel.setSelectedIds(new Set(report.failed.map((failure) => failure.id)));
+    },
+    [sel],
   );
 
   const runBatchDelete = useCallback(
@@ -129,10 +242,11 @@ export function useHistorySelection(args: {
           await deleteTask.mutateAsync({ id });
           okIds.push(id);
         } catch (error) {
+          /* catch-ignore: 单条删除失败要记入批量报告并继续处理其余项 */
           failed.push({
             id,
             message: errorText(error, "删除失败"),
-            name: tasks.find((task) => task.id === id)?.workflowName ?? id,
+            name: tasks.find((t) => t.id === id)?.workflowName ?? id,
           });
         }
       }
@@ -153,19 +267,22 @@ export function useHistorySelection(args: {
         if (detailId !== null && deleted.has(detailId)) {
           setDetailId(null);
         }
+        // 删除后总数/状态计数与 skip 游标会漂移：重置列表查询保证计数与分页正确。
+        void queryClient.invalidateQueries({
+          queryKey: trpc.task.list.infiniteQueryKey(listInput),
+        });
       }
       setBatchBusy(false);
-      setBatchReport({ action: "删除记录", failed, ok: okIds.length });
-      setSelectedIds(new Set(failed.map((failure) => failure.id)));
+      setBatchReport({ action: "删除记录与产物", failed, ok: okIds.length });
+      sel.setSelectedIds(new Set(failed.map((failure) => failure.id)));
     },
-    [deleteTask, detailId, listInput, queryClient, setDetailId, tasks, trpc],
+    [deleteTask, detailId, listInput, queryClient, sel, setDetailId, tasks, trpc],
   );
 
   const removeSelected = useCallback(() => {
-    if (selectedTasks.length === 0) {
-      return;
+    if (selectedTasks.length > 0) {
+      setPendingBatchDelete(true);
     }
-    setPendingBatchDelete(true);
   }, [selectedTasks.length]);
   const cancelDelete = useCallback(() => {
     setPendingBatchDelete(false);
@@ -180,47 +297,11 @@ export function useHistorySelection(args: {
       return;
     }
     setBatchBusy(true);
-    const contractsQ = await queryClient.fetchQuery(trpc.llm.modeContractsGet.queryOptions());
-    const payloads: Array<unknown> = [];
-    const copiedIds: Array<string> = [];
-    const failed: HistoryBatchReport["failed"] = [];
-    for (const task of selectedTasks) {
-      try {
-        const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
-        payloads.push(
-          buildReprintPayload({
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-            contracts: contractsQ.contracts ?? null,
-            detail,
-            mode: detail.type,
-          }),
-        );
-        copiedIds.push(task.id);
-      } catch (error) {
-        failed.push({
-          id: task.id,
-          message: errorText(error, "取参数失败"),
-          name: task.workflowName,
-        });
-      }
-    }
-    let ok = 0;
-    if (payloads.length > 0) {
-      const copied = await copyText(JSON.stringify(payloads, null, 2));
-      if (copied) {
-        ok = copiedIds.length;
-      } else {
-        for (const task of selectedTasks) {
-          if (copiedIds.includes(task.id)) {
-            failed.push({ id: task.id, message: copyFailureText(), name: task.workflowName });
-          }
-        }
-      }
-    }
+    const report = await copySelectedTasks({ copyText, queryClient, selectedTasks, trpc });
+    setBatchReport(report);
+    sel.setSelectedIds(new Set(report.failed.map((failure) => failure.id)));
     setBatchBusy(false);
-    setBatchReport({ action: "复制参数", failed, ok });
-    setSelectedIds(new Set(failed.map((failure) => failure.id)));
-  }, [copyText, queryClient, selectedTasks, trpc]);
+  }, [copyText, queryClient, sel, selectedTasks, trpc]);
 
   const openFolders = useCallback(async () => {
     if (selectedTasks.length === 0) {
@@ -229,23 +310,25 @@ export function useHistorySelection(args: {
     setBatchBusy(true);
     let ok = 0;
     const failed: HistoryBatchReport["failed"] = [];
-    for (const task of selectedTasks) {
-      const result = await revealTaskFolder(task.id);
-      if (result.ok) {
-        ok += 1;
-      } else {
-        failed.push({
-          id: task.id,
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-          message: result.detail ?? "未能打开输出目录",
-          name: task.workflowName,
-        });
+    try {
+      for (const task of selectedTasks) {
+        const result = await revealTaskFolder(task.id);
+        if (result.ok) {
+          ok += 1;
+        } else {
+          failed.push({
+            id: task.id,
+            message: result.detail || "未能打开输出目录",
+            name: task.workflowName,
+          });
+        }
       }
+      setBatchReport({ action: "打开输出目录", failed, ok });
+      sel.setSelectedIds(new Set(failed.map((failure) => failure.id)));
+    } finally {
+      setBatchBusy(false);
     }
-    setBatchBusy(false);
-    setBatchReport({ action: "打开输出目录", failed, ok });
-    setSelectedIds(new Set(failed.map((failure) => failure.id)));
-  }, [selectedTasks]);
+  }, [sel, selectedTasks]);
 
   return {
     batch: {
@@ -260,14 +343,16 @@ export function useHistorySelection(args: {
       report: batchReport,
     },
     selection: {
-      clear,
-      count: selectedIds.size,
-      ids: selectedIds,
-      isSelected,
-      keepOnly,
-      selectFiltered,
-      selectLoaded,
-      toggle,
+      actionableCount: selectedTasks.length,
+      clear: sel.clear,
+      count: sel.selectedIds.size,
+      deselect: sel.deselect,
+      ids: sel.selectedIds,
+      isSelected: sel.isSelected,
+      keepOnly: sel.keepOnly,
+      selectFiltered: sel.selectFiltered,
+      selectLoaded: sel.selectLoaded,
+      toggle: sel.toggle,
     },
   };
 }

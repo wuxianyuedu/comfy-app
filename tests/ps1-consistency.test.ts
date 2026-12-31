@@ -17,7 +17,7 @@ import { isRecord } from "~/lib/is-record";
 import { parseMjsGates, parsePs1Gates } from "./helpers/quality-gate-gates";
 
 const GUARD = path.join(process.cwd(), "scripts", "gates/check-ps1-consistency.mjs");
-const SPEC = path.join("docs", "standards", "launch-and-build.md");
+const SPEC = path.join("docs", "standards", "windows-and-cross-platform.md");
 
 /** 入口清单的两份权威（判据 ③）：README 的入口表 + `tools/README.md` 的全目录视图。 */
 const README = "README.md";
@@ -104,8 +104,6 @@ function runGuard(overrides: Record<string, string | null>): string {
     "scripts/gates/quality-gate.mjs",
     "scripts/affected-tests/run-tests.ps1",
     "scripts/affected-tests/run-tests.mjs",
-    "scripts/docs/generate-docs.ps1",
-    "scripts/docs/generate-docs.mjs",
     "scripts/gates/check-app-port-vectors.ps1",
     "scripts/gates/check-app-port-vectors.cjs",
     "scripts/devtools/prepare-local-run.ps1",
@@ -158,7 +156,13 @@ describe("跨平台动作对照表（规范 §9.5）", () => {
 
   it("对照表里登记不存在的脚本 → 失败（登记漂移会被发现）", () => {
     const spec = fs.readFileSync(path.join(process.cwd(), SPEC), "utf8");
-    const broken = spec.replace("scripts/docs/generate-docs.mjs", "scripts/does-not-exist.mjs");
+    const lines = spec.split("\n");
+    const idx = lines.findIndex(
+      (l) => l.includes("启动开发环境（完整编排）") && l.includes("dev-launcher.mjs"),
+    );
+    expect(idx, "找不到启动开发环境那一行（对照表漂移了？）").toBeGreaterThanOrEqual(0);
+    lines[idx] = (lines[idx] ?? "").replace("dev-launcher.mjs", "does-not-exist.mjs");
+    const broken = lines.join("\n");
     expect(broken).not.toBe(spec);
     const out = runGuard({ [SPEC]: broken });
     expect(out).toContain("CODE=1");
@@ -240,11 +244,7 @@ describe("KNOWN_FAILED_FILES 的单点定义（规范 §9.5）", () => {
 
 describe("跨平台动作的实现契约", () => {
   it("Node 侧门禁只用 Node 内建与本仓库模块（不引第三方依赖）", () => {
-    for (const rel of [
-      "scripts/gates/quality-gate.mjs",
-      "scripts/affected-tests/run-tests.mjs",
-      "scripts/docs/generate-docs.mjs",
-    ]) {
+    for (const rel of ["scripts/gates/quality-gate.mjs", "scripts/affected-tests/run-tests.mjs"]) {
       const text = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
       // 只允许 node: 内建与相对路径（本仓库模块）—— 门禁要在「装好依赖之前」
       // 也能跑，引第三方包会让它在干净检出上直接失败。
@@ -370,11 +370,11 @@ describe("入口清单（README 的「双击入口速查」⇄ tools/README.md �
 
   it("跨平台表的 `pnpm` 命令不是真实脚本 → 失败（脚本改名后表里留着旧名）", () => {
     const readme = fs.readFileSync(path.join(process.cwd(), README), "utf8");
-    const broken = readme.replace("`pnpm doc:gen`", "`pnpm doc:generate`");
+    const broken = readme.replace("`pnpm doc:check`", "`pnpm doc:chek`");
     expect(broken).not.toBe(readme);
     const out = runGuard({ [README]: broken });
     expect(out).toContain("CODE=1");
-    expect(out).toContain("doc:generate");
+    expect(out).toContain("doc:chek");
     expect(out).toContain("package.json");
   });
 

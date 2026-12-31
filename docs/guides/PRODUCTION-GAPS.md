@@ -620,7 +620,7 @@
 - [ ] **B6 跨平台出包未验证** —— [承接单 7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170)：`src-tauri/binaries/` 已入 `.gitignore`（不再入库）、`build-desktop.mjs` 起构建时复制 `process.execPath`；**非 Windows 从未跑过 `tauri build`**。
 - [x] **B7 无 panic hook / 错误全 `String` 化（已修）** —— [承接单 7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171)：`panic::set_hook` 1 处（`lib.rs::install_panic_hook`，`run()` 开头装）：panic 摘要直接落 `shell.log` + `shell-launch.log`，并把 `run/launch-status.json` 写成 `error` / `shellLaunchFailed` / `panic` 状态（不经过 `log::`，避免 logger 锁重入）；Tauri command 的 `Result<_, String>` 17 处 → 0 处，统一为 `shell_error::ShellCommandError { code, message }`（稳定 `shell.*` 词表 9 条，TS 侧 `src/lib/shell/shell-command-error.ts` 与 Rust 词表双向核对，启动页 `get_server_activity` 按 `shell.task_failed` 分支继续轮询）；按取舍不引入 `thiserror` / `anyhow`。**边界**：非前端 IPC 的 3 处 `Result<_, String>` 保留（`lib.rs::build_tray` 内部构建、`detached_spawn::parse_request` / `take` 的 CLI 参数解析）；启动页内联脚本只做最小 `code` 解析，不共用 TS 模块；旧壳 / 无 `code` 的纯文本错误继续走原降级路径。
 - [x] **B8 退出无二次确认（已修）** —— [承接单 7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172)：结论是**只在有在跑任务时**才在退出前确认，没任务保持「关主窗即退 / 托盘退出直接退」。判据钉在 `CloseRequested`（未开 `closeKeepTray` 那支）与托盘 `"quit"` 两处，共用 `intercept_exit_for_running_tasks`：在跑任务数 > 0 时拦下退出并向主窗发 `shell:exit-confirm-requested`，前端 `ExitConfirmGuard` 回声后弹确认框（「继续运行」默认聚焦 /「仍然退出」），2 秒未回声壳自动放行退出；在跑任务数由前端按 `/api/comfy/queue` 快照上报（`report_active_tasks`）。口径见 `launch-and-build.md` §1.9；单测 `src-tauri/src/lib.rs` 的 `exit_guard_tests` + `tests/check-file-structure.test.ts` + `src/lib/shell/exit-guard*.test.ts` + `src/components/exit-confirm/ExitConfirmGuard.test.tsx`。
-- [ ] **C1 仍缺 license 挂 CI 与 third-party notices** —— [承接单 7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174)：`pnpm sbom:generate` / `pnpm license:check` 已在场（`scripts/devtools/license-sbom.mjs`，用例 `tests/license-sbom.test.ts`），但只按需跑、无定时执行者，桌包也不附 third-party notices。依赖漏洞扫描 / 自动提单 / 自动升级候选都已在场（`dependabot-triage.yml` / `code-scanning-triage.yml` / `dependency-updates.yml`）。
+- [x] **C1 license 合规已挂每日档、桌包已附 third-party notices** —— [承接单 7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174)：工具早就在场（`scripts/devtools/license-sbom.mjs`，`pnpm sbom:generate` / `pnpm license:check`，用例 `tests/license-sbom.test.ts`），缺的是两格「没接上」。① **CI 执行者**：GA `daily.yml` 新增「第三方许可证合规（license:check）」step（`pnpm license:check`，预算 5m，门格总账 daily 段同批登记）——明确禁入许可（AGPL / GPL / SSPL / BSL / 非商业 / 专有）即红，unknown 只记账不阻断；`sbom:generate` 仍按需（它在 CI 上只产一份可下载清单，无判定面）。② **随包 notices**：`scripts/build/third-party-notices.mjs` 从已装 npm 生产依赖的许可证正文 + `Cargo.lock` 的 registry 包渲染 `THIRD-PARTY-NOTICES.txt`，`build-desktop.mjs` 的 §第三方声明 写进 `src-tauri/static`；产物层判据 `REQUIRED_PAYLOAD_FILES` 核它在位、两层顶层白名单同批放行（`tests/dist-artifact-hygiene.test.ts` 钉两侧同源）。依赖漏洞扫描 / 自动提单 / 自动升级候选都已在场（`dependabot-triage.yml` / `code-scanning-triage.yml` / `dependency-updates.yml`）。
 - [x] **C2 `minimumReleaseAge: 0` 已取舍，决策记录在规范 §6.2** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：保持 `0`。理由是冻结锁文件安装的形态下，年龄门槛会连**锁定版本**一起拒装 ⇒ 升级候选 PR 的 CI 当天必红，换来的不是多一层安全而是不可控红灯。补位面与残余风险逐层写在 [launch-and-build §6.2](../standards/launch-and-build.md)：① 锁文件冻结（`--frozen-lockfile`）② 升级只经人工评审 PR（`dependency-updates.yml`，分组读 `renovate.json`、不开 automerge）③ 已知漏洞扫描（`pnpm dependencyAudit` 的「包 + advisory」棘轮、每日 Dependabot / code-scanning 巡检开单）④ 评审期可见性（`pnpm deps:diff` / `license:check` / `sbom:generate`）。**残余风险**：刚发布的投毒若正好被候选 PR 挑中且评审未识别，没有机械拦截。将来要收紧的最小路径（候选侧只挑 ≥ 门槛时长的版本 + 显式覆盖出口）也写在 §6.2。该键仍是 AGENTS 硬规则 2 的钉死项，改动前先读 §6，并在提交说明给理由。
 - [x] **C3 `.env.production` / `.env.development` 未被忽略（已修）**：`.gitignore:53-55` 现为 `.env` + `.env.*` + `!.env.example`。
 - [x] **C4 `Cargo.lock` 被忽略** → Rust 二进制依赖树不可复现。**已闭合（#4354，锁随 PR #4353 入库）**：`.gitignore` 摘掉忽略行、`src-tauri/Cargo.lock` 入库 —— shell-gate 的 `cargo test --locked`（#4317）在 fresh clone 上因此有锁可冻结；本机 cargo 1.98.0 / 1.99.1 双工具链 × 冷 `CARGO_HOME` × Linux target 实测 `--locked` 全过（#4356 为同一缺陷的重复单，已并入本条）。
@@ -1275,7 +1275,7 @@
   有 `每日全量E2E`，它跑的是**不带 `--grep` 的** `node scripts/e2e/e2e-run.mjs` ⇒ 81 条全档，
   且 `每日生产构建` / `每日浏览器安装` 必须排在它之前（两道前提各有顺序判据）。
   2026-10-21 那次每日跑实测到 `1 failed / 80 passed`、本格 100.0s（红在一条主题 token 断言，
-  三次 retry 同形 —— 见 `docs/audits/2026-10-21-timing-baseline-refs-volume.md` 的立案 5；
+  三次 retry 同形（读数记在 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`）；
   这一格此前**零执行记录**，是它前面的构建格一直红着把它挡住了）。
   本地那一档仍然只有人敲的 `pnpm test:e2e`，pre-commit 只有一步读文本的
   `freshness-gate.mjs`、不起 Playwright —— 这是刻意的分工（§13.5.21 那条「并发下的墙钟读数不可信」
@@ -1764,7 +1764,7 @@
       `src/lib/workshop/{draft-sync-shared.ts,draft-store.ts}`、`vitest.config.ts`。
 - [x] **P3-1 无 `.editorconfig`（已判：不做）** —— 格式判决面只有 `oxfmt` 一处（`.oxfmtrc.json` + `pnpm exec oxfmt`，门禁 `scripts/gates/check-format.cjs` 在提交钩子上强制）；`.editorconfig` 在本仓没有任何机器执行者，只是编辑器提示，且 `oxfmt` 本身会读 `.editorconfig`，再加一份等于立第二个格式出处、冲突时谁优先没有判据。
 - [ ] **P3-2 tsconfig 两条关闭的严格开关缺专项评估** —— [承接单 7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247)：`exactOptionalPropertyTypes` 关（实测 854 处存量，与 Zod / React 可选属性交互）、`noPropertyAccessFromIndexSignature` 关（实测 6683 处存量，`process.env` 风格访问），口径在 `docs/standards/05-类型安全.md` §5.0 编译器开关表（与 `tsconfig.json` 双向对账，`tests/tsconfig-switch-doc-parity.test.ts` 守着）；同表第三枚关着的 `isolatedDeclarations` 与 `allowJs` / `noEmit` 冲突、本仓不采用，不在评估面。
-- [x] **P3-3 `/api/update-check` 无鉴权回显变更指纹（已定性：不挂同源闸）** —— 只读 `GET`、无写副作用（首次请求只在本进程内存里定格基线，重启即重置）；跨站页面读不到响应（无 CORS 放行头），回显的也只有相对路径 + size / mtime 指纹，只对同源界面可见。全仓同源闸（`src/server/lib/same-origin.ts` 的 `rejectCrossOriginWrite` + `scripts/gates/check-write-origin-gate.cjs`）刻意只收写端点：单用户模式鉴权不构成边界，要拦的是跨站「简单请求」盲发写造成的**真实写副作用**；这条路由没有写副作用，故不挂闸，将来若长出写副作用再按写端点口径补。
+- [x] **P3-3 `/api/update-check` 无鉴权回显变更指纹（已定性：不挂同源闸）** —— 只读 `GET`、无写副作用（首次请求只在本进程内存里定格基线，重启即重置）；跨站页面读不到响应（无 CORS 放行头），回显的也只有相对路径 + 内容 sha256 指纹，只对同源界面可见。全仓同源闸（`src/server/lib/same-origin.ts` 的 `rejectCrossOriginWrite` + `scripts/gates/check-write-origin-gate.cjs`）刻意只收写端点：单用户模式鉴权不构成边界，要拦的是跨站「简单请求」盲发写造成的**真实写副作用**；这条路由没有写副作用，故不挂闸，将来若长出写副作用再按写端点口径补。
 - [x] **P3-4 `comfyapp://` helper 需单独审计（已划掉：已有测试配对）** —— `scripts/devtools/comfyapp-open-folder.ps1` 只认 `comfyapp://open?path=` 形态，`GetFullPath` 归一后只允许落在 `<root>\generated`（多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），越界即拒；该白名单根与 `generatedRoot()` 的配对由 `tests/artifact-layout-single-source.test.ts` 跨语言守着（OS 侧第二道闸）。
 - [x] **P3-5 双 TS 版本导致构建 / 门禁语义不一致（已记取舍）** —— `typescript` 是 TS6 别名包（`npm:@typescript/typescript6`），Next 内嵌类型检查认不出别名包，所以 `next.config.js` 显式 `typescript.ignoreBuildErrors: true` 并用 `experimental.useTypeScriptCli: true` 钉住（Next 16.4.6 起按 bin 元数据解析、`tsc<N>` 兜底）；类型正确性由独立的 `tsc --noEmit`（TS7 native，CI 门禁）保证，`useTypeScriptCli` 的取值与解析到的 TS 能力配对由 `tests/turbopack-tracing-excludes.test.ts` 守着（AGENTS 硬规则 2 的钉死项）。
 - 原「P3 卫生」一条里的另两件（`package.json` 无 `engines`、`cn` / `lucide-react` 版本偏宽）**已不成立**，随拆分删掉、不占条目：`engines.node: >=26.12.1` 已在，`cn` / `lucide-react` 现为 `^0.4.0` / `^1.61.0`。
@@ -1783,24 +1783,24 @@
 本台账每条仍开放的 `- [ ]` 项都挂着一张承接单（平台单是唯一状态源）。上面条目的链接指向这里列出的号；
 **单的状态以平台为准**，台账只留一句话 + 链接，不再承载细节（细节在单里）。
 
-| 条目 | 承接单                                                        | 一句话                                                                       |
-| ---- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报）   |
-| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）                |
-| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                              |
-| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                       |
-| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）      |
-| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限（已修）                |
-| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）              |
-| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                        |
-| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                               |
-| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices              |
-| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                     |
-| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                      |
-| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                       |
-| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                     |
-| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补最小回滚：备份 exe + 启动健康阈值回退；通道那半归 FR-MC-04） |
-| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                        |
+| 条目 | 承接单                                                        | 一句话                                                                            |
+| ---- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报）        |
+| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）                     |
+| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                                   |
+| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                            |
+| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）           |
+| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限（已修）                     |
+| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）                   |
+| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                             |
+| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                                    |
+| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | 已收：`license:check` 进每日档 + 桌包附 `THIRD-PARTY-NOTICES.txt`（产物层核在位） |
+| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                          |
+| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                           |
+| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                            |
+| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                          |
+| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补最小回滚：备份 exe + 启动健康阈值回退；通道那半归 FR-MC-04）      |
+| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                             |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
 平台当前 open 的工单；`pnpm ship --status` 是同一条读路径对单张单的状态回读。

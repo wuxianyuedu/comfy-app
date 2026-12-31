@@ -238,7 +238,6 @@ describe("glob 白名单判定（纯函数，不跑 prettier）", () => {
       ["tools/fixture.ts", false],
       ["tests/anything.test.ts", true],
       ["e2e/fixture.spec.ts", false],
-      ["docs/api/assets/main.js", true],
       ["fixture.config.js", true],
       ["fixture.config.ts", true],
       // 非源码产物（Rust 壳构建输出）豁免；glob 锚在 src-tauri 下，不是「任何 target 目录」

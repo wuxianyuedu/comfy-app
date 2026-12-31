@@ -19,7 +19,7 @@
 
 > ⚠️ **端口不是固定的，别照抄 3100**：`pnpm dev` 的端口由 `.env` 的
 > `COMFYAPP_PORT` → **按检出路径推导（3200~3999）** → 兜底 3100 三步决定
-> （见 [规范 §1.1](../docs/standards/launch-and-build.md#11-端口统一配置comfyapp_port)）。
+> （见 [规范 §1.1](standards/launch-and-build.md#11-端口统一配置comfyapp_port)）。
 > 缺省（没在 `.env` 里固定）时拿到的是**路径推导值**，同一台机器上不同目录可能
 > 是 3200~3999 里的任意一个，`3100` 只是异常兜底。**以启动窗口打印的
 > `[dev.mjs] COMFYAPP_PORT=<端口>` 为准**；照文档写死的 3100 去打开，
@@ -146,10 +146,10 @@
 | **即开即用桌面包**（完整构建好的成品目录） | 由开发人员产出、可直接双击的成品 | ✅ 解压后双击 `tools/start/start-desktop.ps1`（或对应 exe）即可 |
 
 > 判断口诀：桌面包目录里有没有 **`scripts\dev-launcher.mjs`**、以及能不能找到
-> `src-tauri\target\release\{{shell.app.exe}}`？
+> `src-tauri\target\release\app.exe`？
 > **有 = 成品，双击就能用**；没有 = 源码，只能走上面的浏览器模式。
 
-> ⚠️ 关于「免装环境」的一句话说清楚：桌包启动器就是 **`{{shell.app.exe}}` 本身**
+> ⚠️ 关于「免装环境」的一句话说清楚：桌包启动器就是 **`app.exe` 本身**
 > （不再有第二层 exe），它有两种形态，而**只有装出来的那一种真的免装环境**：
 >
 > - **独立版（standalone，推荐给非开发人员）**：壳自己经内置 Node 起应用，不连 dev

@@ -289,13 +289,12 @@ export const RUNTIME_SCRIPTS = [
   // worktree 解析同一份差异对象（lock-diff）—— 两者都是静态 import。
   "lockfile/render-lock-diff.mjs",
   "lockfile/lock-diff.mjs",
-  // 编排器的内部分件（procs / shell / log / worktree / orchestrator / corepack /
-  // splash-assets）：逐项登记而不是放行整个目录 —— 目录级放行会让**以后新增**的
-  // 脚本自动进产物，而「新增脚本默认不进产物」正是这条白名单的意义。
-  // corepack 负责工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页
-  // 资源，两者也都在 dev-launcher.mjs 的顶层静态 import 里。
+  // 编排器的内部分件（procs / shell / log / worktree / orchestrator / corepack / splash-assets）：
+  // 逐项登记而不是放行整个目录 —— 目录级放行会让以后新增的脚本自动进产物。corepack 负责
+  // 工具链探测与 corepack 对齐、splash-assets 在编排前同步启动页资源。
   "launcher-core/procs.mjs",
   "launcher-core/shell.mjs",
+  "launcher-core/shell-outcomes.mjs",
   // `COMFY_EXECUTOR` 判据的纯 Node 侧唯一定义（ADR §14 D5）：launcher 的门控与
   // host 脚本的运行时开关都静态 import 它，缺一份就是 host 静默跑成骨架。
   "launcher-core/executor-mode.mjs",
@@ -322,17 +321,16 @@ export const RUNTIME_SCRIPTS = [
   // 同样是整个编排器 ENOENT，而它的表现最难查：只在**服务已经出过事**的那一刻
   // 才被走到（`concludeDownstreamExit` 与常驻段的收尾），正常启动一切照旧。
   "launcher-core/downstream-exit.mjs",
-  // 基础设施层拆分带出来的五份内部分件（ISSUE #1811 第四刀，PR #1823）：
-  // `dev-launcher.mjs`（1540 → 953 行）把预检 / 端口回收 / 下游 / 壳产物名 /
-  // 杂项各自成模块，主文件顶层静态 import 它们。**这五份的登记是 PR #1823 漏了
-  // 的一步**，由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对
-  // import 闭包」当场照出来 —— 缺它们的表现正是这条白名单存在的理由：
-  // 桌包脱离仓库后重新编排一次，ESM 在加载期解析整张图 ⇒ `ERR_MODULE_NOT_FOUND`
-  // ⇒ 用户只看到「双击没反应」，而本地开发（源码树齐全）一切照旧。
+  // 基础设施层拆分带出来的五份内部分件（第四刀）：
+  // `dev-launcher.mjs`（1540 → 953 行）把预检 / 端口回收 / 下游 / 壳产物名 / 杂项各自成
+  // 模块，主文件顶层静态 import 它们。**这五份的登记是当时漏了的一步**，由
+  // `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来
+  // —— 缺它们的表现正是这条白名单存在的理由：桌包重编排时 ESM 加载期找不到就 ENOENT。
   "launcher-core/downstream.mjs",
   "launcher-core/preflight.mjs",
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
+  "launcher-core/shell-inputs.mjs", // 壳时效的指纹件（preflight 静态 import）
   "launcher-core/port-reap.mjs",
   "launcher-core/port-collision.mjs",
   // 主流程按阶段拆出来的四份（ISSUE #1811 第五刀）：预检桥段（孤儿回收 / 环境与
@@ -366,6 +364,7 @@ export const RUNTIME_SCRIPTS = [
   // 而本地源码树齐全、看不出任何异常。登记漏在 #2072 那一批（改了代码没改清单），
   // 由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来。
   "lib/git-dir.mjs",
+  "lib/proc/stats.cjs",
   // 桌包 standalone 形态的运行入口与它的环境装配（ISSUE #1216）：壳把
   // `node server.js` 换成 `node scripts/standalone-runtime.mjs`，缺这份就是
   // standalone 桌包回到「起不来且没人知道为什么」。
@@ -425,8 +424,8 @@ RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-s
  *     两处清单并写清「谁在运行期读它」。
  *   · `scripts/` —— 编排器与宿主的运行期脚本（清单见 `RUNTIME_SCRIPTS`）。
  *   · `splash.html` / `index.html` —— 启动页与根路径兜底页（壳与 sidecar 都读）。
- *   · `schema.sql` —— 首启建表的 DDL，由 `build-desktop.mjs` 的 §首启建表 现生成
- *     （载荷里没 drizzle-kit，桌包首启只能靠它；只含结构、不许含数据）。
+ *   · `schema.sql` / `THIRD-PARTY-NOTICES.txt` —— 装配步现生成的两件：首启建表 DDL（载荷里没
+ *     drizzle-kit，只能靠它；只含结构、不许含数据）与第三方许可证声明（`build-desktop.mjs` 的对应节）。
  *
  * 注意 `src` **不在**这份顶层名单里：桌包不需要整棵源码树（它主要是测试与开发期源码，
  * 出厂件一件都不读）。但运行期有一处真的会读 TS 源——`scripts/reap-process.mjs` 与
@@ -438,6 +437,7 @@ RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-s
  */
 export const STATIC_ALLOWED_TOPLEVEL = [
   ".next",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明（/build/third-party-notices.mjs 现生成）
   "index.html",
   "node_modules",
   "package.json",
@@ -522,10 +522,9 @@ export const PREBUNDLED_SRC_ROOTS = ["lib/comfyui/host-runtime.ts"];
  * 按名字列黑名单永远慢一步，而「多带一个目录」的表现与当年 `.env` 那次同类：
  * 静默、构建不报错、CI 全绿。默认拒绝把这件事变成「必然被看见」。
  *
- * 理由与 static 同源（逐项见 `STATIC_ALLOWED_TOPLEVEL`），只少**装配步才产出**的三项
- * （`schema.sql` / `splash.html` / `index.html`）。也没有 `generated/`：规范 §7.2 那句
- * 退役技术栈的运行时残留（数据层现在是 drizzle + `node:sqlite`，
- * 仓库根也不存在 `generated/`）。将来确需多放行一项时，**必须同批改这里与
+ * 理由与 static 同源（逐项见 `STATIC_ALLOWED_TOPLEVEL`），只少**装配步才产出**的三项与只随桌包分发的
+ * `THIRD-PARTY-NOTICES.txt`；也没有 `generated/`（规范 §7.2 那句退役技术栈运行时残留：数据层现在是
+ * drizzle + `node:sqlite`，仓库根也不存在它）。将来确需多放行一项时，**必须同批改这里与
  * `check-standalone-contents.cjs` 的那份**（两份逐字同源由用例核对），并写清谁在运行期读它。
  */
 export const STANDALONE_ALLOWED_TOPLEVEL = [

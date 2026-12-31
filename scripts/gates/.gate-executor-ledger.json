@@ -14,7 +14,11 @@
     },
     "deps-unused.mjs": {
       "why": "**只读盘点入口，不是判据**（ISSUE #6311 / #5423）：`pnpm deps:unused` 由它注入 `SKIP_ENV_VALIDATION=1` 后转起本地 knip，只把未使用依赖 / 未引用文件 / 幽灵依赖摆到台面上；knip 带 `--no-exit-code`，这一档不判红、不自动删除、不进 pre-commit / check:all（契约测试 `tests/deps-unused.test.ts` 钉住这些口径）。它有三态退码（起不来给非 0），所以按 §13.5.12 登记为按需召唤，不塞进 notGates。",
-      "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
+      "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
+    },
+    "dual-ts-parity.mjs": {
+      "why": "**两套编译器的诊断差集复算入口，不是提交钩子档**（规范 §13.5.14.3）：本仓 devDependencies 里 `@typescript/native`（TS7，`tsc --noEmit` 那条主面）与 `typescript`（typescript6 别名，oxlint 的 typescript 侧解析用）是两份不同的编译器，而「`tsc` 绿」这句话此前没写清是哪一套、也没人证明另一套同样绿。本入口把两套各跑一遍同一份 tsconfig、比 `(文件, 行, TS 码)` 的对称差集。不进 pre-commit / check:all：两套全量约 90s（主面 13s + 另一套 75s），而它判的是「两套编译器等价」这个不随每次改动变化的前提（改依赖版本 / 改严格度项 / 动 `@ts-expect-error` 之后复核一次即可）。登记见 quality-gate 的 dualTscParity `run: false` 与 .on-demand-duties.json 的 dual-ts-parity。它确是**判定型**（三态退码：0 差集为空 / 1 差集非空 / 2 没跑起来），所以按 §13.5.12 走「登记按需召唤」那一格，不是 notGates。",
+      "who": "复核两套 TypeScript 编译器（ts7 native ⇄ typescript6）的诊断差集：pnpm check:dual-ts-parity（= node scripts/gates/dual-ts-parity.mjs；--config tsconfig.scripts.json 换配置文件、--json 结构化结论）。跑它的现场：升 @typescript/native 或 typescript 别名版本、改 tsconfig.json 的严格度项、新增或清理 @ts-expect-error 一类位置、以及任何一次「tsc 绿了但某个执行者看到的却是红」的归因。"
     },
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
@@ -65,6 +69,86 @@
     ]
   },
   "notGates": {
+    "affected-tracked-paths.mjs": {
+      "what": "受影响用例链的 tracked 文件读取助手：优先复用共享仓库快照，否则回落 git ls-files",
+      "why": "模块件：被 affected-tests.mjs 静态 import，只提供巡检输入列表，不自行判红或决定退出码。"
+    },
+    "shell-outcomes.mjs": {
+      "what": "同步子进程收场判定（ran / aborted）与失败话术的纯函数模块",
+      "why": "模块件：被 launcher-core/shell.mjs re-export 并内部调用，只做结果归类与文案拼装，不判退出码。"
+    },
+    "process-runner.mjs": {
+      "what": "工具脚本异步子进程执行器、并发池与限流器",
+      "why": "模块件：为各门禁脚本提供统一子进程执行与整树回收能力，本身不定义判据也不决定退出码。"
+    },
+    "stats.cjs": {
+      "what": "子进程 spawn 与快照复用读数账本记录及聚合助手",
+      "why": "模块件：只累计与汇总 proc.jsonl 读数，被执行器与报表脚本调用，不判红。"
+    },
+    "index.mjs": {
+      "what": "scripts/lib/proc 子域的导出汇总入口",
+      "why": "模块件：仅 re-export 子进程执行器与读数接口，不含可执行入口或退出码判定。"
+    },
+    "repo-context.cjs": {
+      "what": "单轮仓库上下文快照生成、读取与查询助手（tracked 列表 / 暂存面 / MERGE_HEAD）",
+      "why": "模块件：提供共享只读快照供多个门禁脚本复用，不定义判据也不决定退码。"
+    },
+    "tracked-texts.cjs": {
+      "what": "全仓被跟踪文本读取助手（排除名单与二进制跳过）",
+      "why": "模块件：只负责按仓库根读取 tracked 文本，被 check-tracked-secrets 调用，不自行判红。"
+    },
+    "tool-dispatch.mjs": {
+      "what": "Windows 工具入口的统一调度器：按注册表把工具 id 与参数转成 Node / PowerShell / pnpm 子进程",
+      "why": "入口调度件：不判红也不定义门禁判据，只负责参数归一、启动子进程并透传退出码；一致性判据在 tools-registry 与 check-ps1-consistency。"
+    },
+    "tools-registry.mjs": {
+      "what": "入口注册表生成器与一致性校验器（pnpm tools:sync / pnpm tools:check）",
+      "why": "生成/校验工具件：生成薄入口并供 check-ps1-consistency 调用；判据执行者是 check-ps1-consistency，本文件自身不接管提交流程。"
+    },
+    "start-desktop.mjs": {
+      "what": "桌面版自检与启动入口的 Node 调度目标",
+      "why": "启动动作件：检查目录与壳产物后拉起 app.exe，不定义门禁判据，由 registry 的 start-desktop 入口调用。"
+    },
+    "start-tauri.mjs": {
+      "what": "桌面壳 release app.exe 启动入口的 Node 调度目标",
+      "why": "启动动作件：检查壳与依赖、触发壳自更新后拉起 app.exe，不判红。"
+    },
+    "start-tauri-dev.mjs": {
+      "what": "隐藏窗口启动 dev-launcher.ps1 -Tauri 的 Node 调度目标",
+      "why": "启动动作件：只负责拉起开发壳子进程并打印 PID，不定义判据。"
+    },
+    "create-app-shortcut.mjs": {
+      "what": "生成项目根 Comfy APP.lnk 快捷方式的 Node 调度目标",
+      "why": "一次性动作件：经 PowerShell COM 写快捷方式，不参与门禁判定。"
+    },
+    "view-timing.mjs": {
+      "what": "耗时账查看入口的 Node 调度目标：按 Target 依次调用 precommit / premerge 账本渲染",
+      "why": "读数展示件：只透传参数并汇总子进程退出码，不判红也不改账本。"
+    },
+    "tracked-tree.cjs": {
+      "what": "git 检出身份与「路径是否缺席于 tracked 树」的查询助手",
+      "why": "模块件：统一复用仓库快照或 git ls-files 查询，被多个门禁脚本 import，不定义判据。"
+    },
+    "test-layers.mjs": {
+      "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
+      "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"
+    },
+    "test-budget.mjs": {
+      "what": "测试维护预算的只读盘点入口（pnpm test:budget）：输出用例文件规模、分层、前 N 大文件与可选 vitest JSON 慢用例读数",
+      "why": "读数器：只出规模与耗时读数、恒退 0，不定义违规阈值也不接门禁链；文件 900 行硬闸与 500 行连锁由 check-file-structure / check-infra-file-size 执行，软约束与用法见规范 §11.31。"
+    },
+    "vitest-layer-config.mjs": {
+      "what": "把 test-layers 的分类结果转成 vitest projects（node / happy-dom 两档）的模块件",
+      "why": "模块件：只被四个 vitest.*.config.ts 静态 import，自身没有命令行入口、不判退出码；分层判据本体在 tests/test-layers.test.ts。"
+    },
+    "gate-roi.mjs": {
+      "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
+      "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
+    },
+    "third-party-notices.mjs": {
+      "what": "第三方许可证声明（THIRD-PARTY-NOTICES.txt）的生成器模块",
+      "why": "模块件：被 scripts/build-desktop.mjs 的 §第三方声明 调起，自身没有命令行入口、不判退出码（判据是产物层的 REQUIRED_PAYLOAD_FILES 在位检查）；采集口径与 scripts/devtools/license-sbom.mjs 同源。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
@@ -386,6 +470,14 @@
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-dependabot-triage.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-blocked-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-git.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
@@ -921,10 +1013,6 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "docs-api-input-closure.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "doctor-checks.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -936,6 +1024,14 @@
     "dev-next.mjs": {
       "what": "「接下来开发什么」的只读聚合读数入口（需求未做 / 生产缺口 / 路线阶段 / 开放工单），由 pnpm dev:next 跑（ISSUE #6429）",
       "why": "读数器不是闸：它运行时转调各出处原值、只归并呈现，不复制清单、不判「先做哪条」（排序归人）；恒退 0（仅未知旗标退 2），不进 pre-commit / check:all（同类先例 doctor.mjs / gates-which.mjs）。某源读不到点名「没读到」而非折成 0 条。口径见 docs/guides/dev-next.md 与 tests/dev-next.test.ts。"
+    },
+    "work-status-core.mjs": {
+      "what": "work-status 的取数与归并分件：六格的读数、「没读到」三态与本地归属判定都在这",
+      "why": "模块件：被 work-status.mjs 静态 import，自身没有命令行入口（`node` 直接跑它什么也不做）、不判退出码；拆出只为把入口压回 lint 的 max-lines 400 行硬口径内（取数与呈现两种变化方向各归一份）。口径见 docs/guides/work-status.md 与 tests/work-status.test.ts。"
+    },
+    "work-status.mjs": {
+      "what": "开发状态的一张屏只读总览入口（领取中 / 高优待办 / CI 红单 / 开放 PR 与 CI 原值 / 可收分支 / 本检出实例），由 pnpm work:status 跑",
+      "why": "读数器不是闸：它只转述既有出处的原值（list-issues / list-pulls / list-pull-commit-statuses 的原始字段、ship-branches 的 branchLandingRows、port-reap 的 runningAppInstances），不判红、不排序、不写平台；恒退 0（仅未知旗标 / 用法错退 2），不进 pre-commit / check:all（同类先例 dev-next.mjs / doctor.mjs）。某格读不到点名「没读到」而非折成 0 条。口径见 docs/guides/work-status.md 与 tests/work-status.test.ts。"
     },
     "doctor-deps.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
@@ -1099,14 +1195,6 @@
     },
     "gates-which.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-api-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "generate-docs.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "git-dir-literal-scan.mjs": {
@@ -1785,28 +1873,12 @@
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "thresholds-files.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "thresholds-globs.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "thresholds-ui.mjs": {
-      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "timeline.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "tw4.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "typedoc-run.mjs": {
-      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ui-primitives-engine.cjs": {
@@ -1875,7 +1947,7 @@
     },
     "vrt.mjs": {
       "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
-      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
+      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次；决策与边界见 docs/standards/11-测试与可观测性.md §11.8。"
     },
     "wait-for-ship.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
@@ -1992,14 +2064,6 @@
     "doc-facts-layout.cjs": {
       "what": "产物布局事实的提取件（doc-facts.cjs 静态 require）：读 output-layout.ts / output-paths.ts 得到布局首段与固定子层",
       "why": "拆件分片模块：由 doc-facts.cjs 静态 require，本身不判成败（判据在 check-doc-layout-and-links.cjs），拆出来只为 doc-facts.cjs 的 max-lines 400 行硬闸。"
-    },
-    "thresholds-files-parts-2.mjs": {
-      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
-      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
-    },
-    "thresholds-files-parts.mjs": {
-      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
-      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     },
     "precommit-timing-parts-2.mjs": {
       "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
@@ -2280,6 +2344,118 @@
     "storage-root-migrate.mjs": {
       "what": "存储根一次性迁移实现（copy → sha256/size 校验 → 原子切配置 → 旧根只读），由 `storage:migrate` CLI 调用",
       "why": "模块件：被 `scripts/devtools/storage-root.mjs` 静态 import，没有自己的命令行入口或门禁判决；迁移失败抛错由 CLI 转成非零退出。"
+    },
+    "cas-gc.mjs": {
+      "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
+      "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
+    },
+    "doc-reading-table.mjs": {
+      "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
+      "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
+    },
+    "shell-inputs.mjs": {
+      "what": "壳输入内容指纹（五类壳输入逐文件 sha256 再组合）与壳旁戳记的读写（`shellStaleWarning` 与构建收尾步共用的唯一实现）",
+      "why": "模块件：被 `scripts/launcher-core/preflight.mjs` 与 `scripts/build/shell-input-stamp.mjs` 静态 import，自身没有命令行入口、不判退出码；它是判据的输入层（指纹算法与戳记形态），不是判据。"
+    },
+    "shell-input-stamp.mjs": {
+      "what": "编壳成功后的收尾步：把当前壳输入内容指纹写到壳 exe 旁（`.comfy-shell-inputs.json`）",
+      "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
+    },
+    "verify-changed.mjs": {
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
+      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "dev-status.mjs": {
+      "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
+      "why": "读数器不是闸：归属与进程表全部转调 launcher-core/** 的既有判据（processTable / listeningPortMap / establishedConnectionsOnPort / cmdlineBelongsToRoot），本入口只归并打印；只读、一个进程都不碰，三态退码（探不到退 2）所以按 §13.5.12 与 inspect-runtime.mjs / checkout-status.mjs 同档登记。不进 pre-commit / check:all。"
+    },
+    "dev-clean.mjs": {
+      "what": "开发实例孤儿清理入口（默认只列计划，--apply 才真收；--all / --root 显式点名才动活会话），由 pnpm dev:clean 跑",
+      "why": "运维动作入口不是判据：判据（孤儿 / 归属）在 launcher-core/dev-instances-clean.mjs，回收只走 kill-process-tree（硬规则 3 的唯一出口）；本入口只做旗标解析与打印。默认只读、无 --apply 不碰任何进程，因此不进 pre-commit / check:all。"
+    },
+    "dev-instances.mjs": {
+      "what": "多检出 dev 实例总览的判定与归并层（进程表 / 监听表 / 注册表 → 每个检出读数），供 pnpm dev:status 与 doctor 的「开发实例」项转调",
+      "why": "模块件：被 dev-status.mjs / doctor-checks.mjs / dev-instances-clean.mjs 静态 import，本身没有命令行入口也没有门禁判决。"
+    },
+    "dev-instances-clean.mjs": {
+      "what": "孤儿清理的判据与动作（planInstanceClean 纯判定 / reapInstanceTargets 执行），供 pnpm dev:clean 共用",
+      "why": "模块件：被 dev-clean.mjs 静态 import；回收转交 kill-process-tree，自己不判门禁红绿。"
+    },
+    "doctor-instances.mjs": {
+      "what": "doctor 的「开发实例」项薄桥（转调 launcher-core/dev-instances.mjs 的 inspectInstances 并交 doctor-core 的 describeDevInstances）",
+      "why": "模块件：被 doctor-checks.mjs 静态 import，本身没有命令行入口也没有门禁判决；分文件只为守住 doctor-checks.mjs 的行数基线。"
+    },
+    "proc-inventory.mjs": {
+      "what": "监听端口反向表与端口连接数的批量读数（listeningPortMap / establishedConnectionsOnPort），供 dev:status 的实例总览取数",
+      "why": "模块件：被 dev-instances.mjs 静态 import；与 procs.mjs 同族的平台探测，不是判据（不判门禁红绿）。"
+    },
+    "cli.mjs": {
+      "what": "脚本公共运行时的参数解析与三态退出码模块（EXIT / hasFlag / getArgValue / parseCliArgs / isMainModule）",
+      "why": "模块件：被样板脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码；退出码由调用方决定。"
+    },
+    "fs.mjs": {
+      "what": "脚本公共运行时的文件系统 helper 模块（路径归一 / 读写 / 目录）",
+      "why": "模块件：被脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "gate.mjs": {
+      "what": "脚本公共运行时的三态判决与 --json 输出协议模块（gateResult / emitGateResult）",
+      "why": "模块件：只把调用方给出的判决整理成 { ok, code, problems, details } 并按 --json 输出，自身没有命令行入口、不独立判退出码。"
+    },
+    "git.mjs": {
+      "what": "脚本公共运行时的 git 仓库根 / 批量 git helper 模块（repoRoot / runGit / gitText）",
+      "why": "模块件：被样板脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "json.mjs": {
+      "what": "脚本公共运行时的 JSON 读写 helper 模块（safeJsonParse / readJsonFile / writeJsonFile）",
+      "why": "模块件：被脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "platform.mjs": {
+      "what": "脚本公共运行时的跨平台命令 / 可执行文件探测模块",
+      "why": "模块件：被 launcher-core 与脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "proc.mjs": {
+      "what": "脚本公共运行时的子进程 / 超时 / 整树回收模块（runGateStep / runPnpmSync / runCommand）",
+      "why": "模块件：被样板脚本静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "retry.mjs": {
+      "what": "脚本公共运行时的同步 / 异步重试 helper 模块（retrySync / retryAsync）",
+      "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "ship-explain.mjs": {
+      "what": "`ship --explain` 聚合只读诊断命令的实现模块",
+      "why": "命令模块：由 ship-standalone-parts 分派，先走 --status，仅在判红时汇总 --diagnose 与 --gh-logs --brief；本身不定义 CI 判据，也不作为门禁脚本被调用。"
+    },
+    "ship-gh-token.mjs": {
+      "what": "ship 读取本机 gh CLI keyring 令牌的回落助手",
+      "why": "模块件：被 ship-explain / ship-standalone 等静态 import，环境没有 GitHub 令牌时回落 gh auth token，取不到就原样返回；不判红也不决定退出码。"
+    },
+    "layer-inventory.mjs": {
+      "what": "分层覆盖率门槛的唯一手工清单（纯数据）",
+      "why": "纯数据清单：只声明三层对象清单，不含判决、退出码或副作用。"
+    },
+    "sync-thresholds.mjs": {
+      "what": "分层覆盖率门槛同步器：按清单与 CI 覆盖率报告生成/收紧 thresholds-layer-*.mjs（默认只读预览，--write 才写回）",
+      "why": "同步器不是判据：不接入门禁链、没有判红语义；--write 是需要人主动执行的维护动作，不参与提交门禁。"
+    },
+    "thresholds-layer-global.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-server.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-lib.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layer-key-files.mjs": {
+      "what": "分层覆盖率门槛生成分片（纯数据，COVERAGE_THRESHOLDS 对象字面量）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-layered.mjs": {
+      "what": "分层覆盖率门槛聚合出口（合并全局 / 服务端 / lib / 关键文件四层）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     }
   }
 }

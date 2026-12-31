@@ -17,13 +17,17 @@
  *   node scripts/gates/rust-coverage.mjs            # 与基线比对（基线缺失退 2）
  *   node scripts/gates/rust-coverage.mjs --update   # 首次记账 / 收紧（只许升）
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+import { hasFlag, isMainModule } from "../lib/cli.mjs";
+import { repoRoot } from "../lib/git.mjs";
+import { readJsonFile } from "../lib/json.mjs";
+import { runCommand } from "../lib/proc.mjs";
+
+const ROOT = repoRoot(import.meta.dirname);
 const SRC_TAURI = path.join(ROOT, "src-tauri");
 const BASELINE = path.join(ROOT, "scripts/gates/.rust-coverage-baseline.json");
 const TAG = "[rust-coverage]";
@@ -44,12 +48,11 @@ const KEYS = /** @type {const} */ (["lines", "functions"]);
  * }} Runner
  */
 
-/** @param {string} bin @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
+/** @param {string} bin @param {string[]} args @param {object} [options] */
 function defaultRun(bin, args, options = {}) {
-  return spawnSync(bin, args, {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 900_000,
+  return runCommand(bin, args, {
+    echo: false,
+    timeoutMs: 900_000,
     maxBuffer: 64 * 1024 * 1024,
     ...options,
   });
@@ -70,11 +73,11 @@ export function parseCoverageSummary(json) {
   if (!isRecord(json)) {
     return null;
   }
-  const data = json.data;
+  const data = json["data"];
   if (!Array.isArray(data) || data.length === 0 || !isRecord(data[0])) {
     return null;
   }
-  const totals = data[0].totals;
+  const totals = data[0]["totals"];
   if (!isRecord(totals)) {
     return null;
   }
@@ -84,7 +87,7 @@ export function parseCoverageSummary(json) {
     if (!isRecord(entry)) {
       return null;
     }
-    const value = entry.percent;
+    const value = entry["percent"];
     return typeof value === "number" ? Math.round(value * 100) / 100 : null;
   };
   const summary = {
@@ -189,12 +192,18 @@ export function runCoverage({ cargo = "cargo", root = SRC_TAURI, run = defaultRu
 
 /** @param {string} file @returns {Record<string, number> | null} */
 function readBaseline(file = BASELINE) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
+  const parsed = readJsonFile(file, null);
+  if (!parsed || typeof parsed !== "object") {
     return null;
   }
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value === "number") {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 /**
@@ -217,8 +226,8 @@ function formatLine(summary) {
 }
 
 function main() {
-  const argv = new Set(process.argv.slice(2));
-  if (argv.has("--help") || argv.has("-h")) {
+  const argv = process.argv.slice(2);
+  if (hasFlag(argv, "--help") || hasFlag(argv, "-h")) {
     process.stdout.write(
       "用法：node scripts/gates/rust-coverage.mjs [--update]\n" +
         "  需要 cargo-llvm-cov 与 llvm-tools-preview；基线在 scripts/gates/.rust-coverage-baseline.json\n",
@@ -233,7 +242,7 @@ function main() {
   const summary = result.summary;
   console.log(`${TAG} 实测：${formatLine(summary)}`);
   const baseline = readBaseline();
-  if (argv.has("--update")) {
+  if (hasFlag(argv, "--update")) {
     const verdict = updateVerdict(baseline, summary);
     if (!verdict.ok) {
       console.error(updateRefusalMessage(verdict.reason));
@@ -259,6 +268,6 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

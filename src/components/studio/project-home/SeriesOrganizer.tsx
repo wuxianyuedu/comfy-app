@@ -14,7 +14,7 @@ import {
   SeriesOrganizerSeriesSection,
 } from "./SeriesOrganizerSections";
 import { SeriesCharacterLibrary } from "./SeriesCharacterLibrary";
-import { ProjectActivityPanel } from "./ProjectActivityPanel";
+import { SeriesQueryError } from "./SeriesQueryError";
 
 type SeriesOrganizerProps = {
   /** 当前项目 id（来自 workspace 的活跃项目）。提供时展示「本项目归属」并支持一键归入某集。 */
@@ -36,16 +36,18 @@ export const SeriesOrganizer = ({ projectId }: SeriesOrganizerProps) => {
       {projectId !== undefined && projectId !== "" && (
         <div className="border-border bg-surface-1 flex items-center gap-3 rounded-xl border px-3 py-2 text-xs">
           <span className="text-ink-muted">本项目当前归属：</span>
-          <span className="font-medium">
-            {ep === undefined ? (
+          <div className="min-w-0 flex-1 font-medium">
+            {c.queryStates.currentEp.loading && ep === undefined ? (
               /* 骨架条（ISSUE #4749）：归属查询进行中的占位，不再是一行「加载中…」。 */
               <Skeleton className="inline-block h-4 w-44 align-middle" />
+            ) : c.queryStates.currentEp.error ? (
+              <SeriesQueryError state={c.queryStates.currentEp} />
             ) : ep ? (
               `第 ${ep.episodeNumber} 集「${ep.title || "未命名"}」`
             ) : (
               "未归入任何集"
             )}
-          </span>
+          </div>
         </div>
       )}
 
@@ -59,8 +61,6 @@ export const SeriesOrganizer = ({ projectId }: SeriesOrganizerProps) => {
           <SeriesCharacterLibrary c={c} projectId={projectId} />
         </div>
       )}
-
-      <ProjectActivityPanel projectId={projectId} />
     </section>
   );
 };

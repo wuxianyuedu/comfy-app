@@ -11,6 +11,18 @@ export type TreeStickyAncestors = {
   top?: number | undefined;
 };
 
+/**
+ * 吸顶浮层每一行占的高度（px）：分组按钮 `h-8`（32）+ 行间距 / 外框 2。
+ * 浮层容器是 `border` + `gap-0.5`，n 行时总高 32n + 2(n-1) + 2 = 34n，
+ * 与 {@link pinnedHeadersInset} 严格同源 —— 写死两份会在两级与一级间错位。
+ */
+const PINNED_HEADER_ROW_HEIGHT = 34;
+
+/** 吸顶浮层占住的顶部高度：虚拟行按这个值整体下移，第一条完整可见行不被盖住。 */
+export function pinnedHeadersInset(rowCount: number): number {
+  return rowCount > 0 ? rowCount * PINNED_HEADER_ROW_HEIGHT : 0;
+}
+
 /** 为每个扁平行预计算它所属的一级 / 二级分组下标（不含行自身）。 */
 export function buildTreeStickyAncestors(rows: ReadonlyArray<FlatRow>): Array<TreeStickyAncestors> {
   const branchIndexes: Array<number | undefined> = [];

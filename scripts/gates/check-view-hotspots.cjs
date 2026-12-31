@@ -2,6 +2,9 @@
 /**
  * check-view-hotspots.cjs —— 视图热点增量判据（改一处牵一片的机器信号）。
  *
+ * 自研只留 oxlint 未实现的维度：函数体行数（无 max-lines-per-function）、组件 props 解构数、
+ * import 条数。文件行数上限由 oxlint `max-lines` / R5 负责，不在本脚本重复。
+ *
  * 只在 `--staged`（钩子档）对本次触及的 src/components/** 与 src/** /use*.ts(x) 文件判三件事：
  *   · import 声明条数 ≤ 25
  *   · 自定义 hook / 组件函数（声明或赋值）本体 ≤ 200 行

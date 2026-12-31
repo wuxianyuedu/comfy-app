@@ -19,7 +19,7 @@ import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 const PROVIDER_TYPES: ReadonlyArray<LLMProviderType> = ["local", "remote"];
 
 function isLLMProviderType(v: unknown): v is LLMProviderType {
-  return typeof v === "string" && PROVIDER_TYPES.some((provider) => provider === v);
+  return typeof v === "string" && (PROVIDER_TYPES as ReadonlyArray<unknown>).includes(v);
 }
 
 function isTaskType(v: unknown): v is TaskType {
@@ -166,12 +166,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           content: result.content,
           tool_calls: result.toolCalls,
+          model: cfg.model,
+          provider: cfg.provider,
         });
       }
       const content = await completeLLM(cfg, parsed.messages, req.signal, {
         responseFormatJson: parsed.opts.responseFormatJson === true,
       });
-      return NextResponse.json({ content });
+      return NextResponse.json({ content, model: cfg.model, provider: cfg.provider });
     } catch (error) {
       return NextResponse.json(apiErrorBody(error, "LLM 调用失败"), {
         status: 502,

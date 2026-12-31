@@ -155,12 +155,14 @@ jobs:
   # 对应 `.cnb.yml` 的 分支守卫 / 提交声明核对 与 14 个 check-* 格。
   # 一格串行跑完（CNB 上每格各自付一次 job 开销的教训见 `.cnb.yml` 「重档静态判据」
   # 上方那段 —— 这里一开始就是合格形态）。
+  # 纯静态判据 + 依赖装好后的类型检查 / DB / 格式 / lint：PR 的代码静态面收敛成一个 job，
+  # 减少一个独立 status 与一次检出开销。
   static-gates:
     # 显式钉 `ubuntu-26.04`、不跟 `ubuntu-latest` 浮动标签：浮动标签的镜像随平台排期漂移，
     # 同一份代码两次跑可能落在不同镜像上。换镜像是单独一次决定（先在 26.04 上试跑验证），
     # 不交给浮动标签抖动。
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: 检出（按镜像 payload 的 sha）
         uses: actions/checkout@v7
@@ -192,10 +194,14 @@ jobs:
           MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
         run: node scripts/ci/ci-mirror-recipe.mjs
 
+      - name: 装 pnpm（按 package.json 的 packageManager 钉死版）
+        uses: pnpm/action-setup@v6
+
       - name: 装 Node（engines 下限 26.12.1；镜像预装只到 24，必须显式）
         uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: pnpm
 
       - name: 分支守卫（cnb 同款判据一字不改）
         # 手动派发形态（ISSUE #3102）：`workflow_dispatch` 检出的就是 master HEAD，
@@ -234,9 +240,6 @@ jobs:
       - name: 函数长度 Rust
         run: node scripts/gates/check-rust-function-length.cjs
 
-      - name: 模块循环依赖
-        run: node scripts/gates/check-circular-deps.cjs
-
       - name: 端口推导跨语言一致性
         run: node scripts/gates/check-app-port-vectors.cjs
 
@@ -251,59 +254,6 @@ jobs:
 
       - name: "`@ts-nocheck` 台账"
         run: node scripts/gates/check-ts-nocheck-ledger.cjs
-
-      - name: 失败时上传诊断产物
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pr-gate-static-gates
-          path: coverage/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # ── 安装 + 数据库表结构 + 类型检查 + oxfmt ─────────────────────────────
-  # 对应 `.cnb.yml` 的 Install dependencies / 同步数据库表结构 / 类型检查 / oxfmt 格式。
-  typecheck-db-format:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - name: 检出（按镜像 payload 的 sha）
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
-          # `--changed` 的基线是 payload 的 `CNB_PULL_REQUEST_TARGET_SHA`（PR 事件注入的
-          # 目标分支快照），**不等于**合成 merge 的 base 父：master 在 PR 存活期间继续前进时
-          # 它会比 base 父更老，这批历史落在 depth=2 之外 ⇒ 三点 diff 的 merge-base / 基线对象
-          # 取不到、判据 fail-closed 退 2（ISSUE #3375 的现场：老 PR 重跑 + master 已前进）。
-          # 全量档走 `git ls-files` 数当前树、不读历史，但两格共用同一次 checkout ⇒ 一起回到
-          # 全量历史，与 static / heavy 同形态（fixed 段不解析改动面，仍可浅检出）。基线缺席时
-          # `--changed` 自己退「没判」。
-          fetch-depth: 0
-
-      # 配方核对（ISSUE #4300）：打印 base/head/merge_tree 并核对检出树，语义见 static-gates 同名步骤。
-      - name: CI 配方核对（base/head/merge_tree）
-        env:
-          MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || '' }}
-          MIRROR_HEAD_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
-          MIRROR_MERGE_TREE: ${{ github.event.client_payload.merge_tree || '' }}
-          # ISSUE #5427：这三枚就是下面 `env` 顶层那段注释里说的「快照」，**必须显式传**。
-          # 后面每一格（`类型检查` 等）都经 `ci-run-tool.mjs` 打一行「读取的树」，它要拿
-          # 检出 HEAD 去对「PR 顶端 / 名义 sha」—— 三个值都从 payload / 上下文来，而
-          # GITHUB_ENV 与 process.env 不是同一层：顶层写的那几枚只有作为**步骤级 env**
-          # 出现时才真进得去（对照 `重档静态判据` 那格对 `CNB_COMMIT` 的写法）。
-          MIRROR_PR_HEAD_SHA: ${{ github.event.client_payload.cnb_commit || '' }}
-          MIRROR_RUN_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
-          MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
-        run: node scripts/ci/ci-mirror-recipe.mjs
-
-      - name: 装 pnpm（按 package.json 的 packageManager 钉死版）
-        uses: pnpm/action-setup@v6
-
-      - name: 装 Node（engines 下限 26.12.1；镜像预装只到 24，必须显式）
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
 
       - name: 安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）
         run: pnpm install --frozen-lockfile
@@ -391,7 +341,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: pr-gate-typecheck-db-format
+          name: pr-gate-static-gates
           path: coverage/
           if-no-files-found: ignore
           retention-days: 7
@@ -735,38 +685,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # ── GA 结论送回 CNB（ISSUE #3378 · 2026-11-08 转正）────────────────────────
+  # ── PR 失败聚合评论：把 GA 日志与摘要贴回 CNB PR ───────────────────────
   #
-  # 探针（#3374）验过：GA 侧用 `repo-cnb-trigger:rw` 的令牌调一次
-  # `POST /{repo}/-/build/start`，带 `event=api_trigger_ga_verdict`、
-  # `sha=<PR 预合并 sha>`、`env.GA_VERDICT=<结论>`、
-  # `env.GA_CALLBACK_SHA=<同一个预合并 sha>`，平台把那条短流水线的终态
-  # 自动写进该 sha 的 commit-statuses。后者让 CNB 回调 build 的日志也念得出
-  # 自己绑在哪笔上（平台 `CNB_COMMIT` 对 `api_trigger*` 无明文取值保证）。
-  #
-  # 这一跳是**转正后的唯一判决数据源**：CNB 侧 `质量门禁` 的
-  # `GA 回调结论回读`（§13.5.33 逐笔对账）站内读这条 status，折成
-  # `pull_request` build 的退码 —— 出站轮询 GitHub conclusion 的主列已停用，
-  # 自托管机一台都不必碰 github.com。`continue-on-error: true` 保留：这一格
-  # 是「送结论」，它自己发没发出去不该反过来改本 run 的 conclusion。
-  #
-  # `needs` 列全五个判据 job：`if: always()` 让任一格红/取消时本格照样跑，
-  # 把「红」也送回去（否则 GA 判红而 CNB 侧一直没有终态，PR 会一直挂着）。
-  # `GA_JOB_RESULTS` 把五个 result 交给脚本折成一个 conclusion —— 不用
-  # `${{ job.status }}`：它在本格里恒为 success，读不出上游的红。
-  ga-verdict-callback:
+  # 原 `ga-verdict-callback` job 已随判决链收敛退役：CNB 侧单一 PR 流水线直接
+  # 轮询 GA run 结论，不再由 GA 回首条 commit-status、也不再触发第三条 CNB build。
+  # 这里只保留日志 relay（判红/判绿都搬，scope=all），评论正文列失败 job、
+  # 失败文件/行、复跑与 `--explain` 命令。job 级 continue-on-error 保留：日志搬运
+  # 成败不反过来改 GA run conclusion。
+  pr-failure-comment:
     runs-on: ubuntu-26.04
     needs:
       - static-gates
-      - typecheck-db-format
       - test-gates
       - heavy-gates
     if: always()
-    # 这一跳是「送结论」，不该反过来改本 run 的 conclusion（自指面见上）。
     continue-on-error: true
     timeout-minutes: 5
     steps:
-      - name: 检出（回调脚本在仓库里）
+      - name: 检出（relay 脚本在仓库里）
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
@@ -777,102 +713,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-
-      # ISSUE #3981 / #3980：标题走 `GITHUB_ENV` 传给收尾那一跳（它只认文件）。
-      #
-      # 取值**只有一个入口**（`scripts/ci/ci-ga-verdict-title.mjs` 内三条路依次回落）：
-      #   ① `GA_PR_TITLE`（显式注入，手跑复验用）
-      #   ② `client_payload.pr_title`（镜像格送来的那枚，与 `run-name` 同源）
-      #   ③ 站内 `GET /{repo}/-/pulls/{n}`（按需档 #3667 没有 payload）
-      #
-      # 为什么不再分两步、也不再读 `github.event.pull_request.title`（#3980 现场）：
-      # 本 workflow 的触发面只有 `repository_dispatch` / `workflow_dispatch`，
-      # **没有 `pull_request`** ⇒ 那个表达式恒为空串 ⇒ 旧的两步里「自动档」那一步
-      # 从来没执行过，「按需档」那一步又因为 `pr_number` 缺失而空转，于是 100% 的
-      # 回调 build 都落回平台缺省 `API custom event`。payload 文件里本来就有标题，
-      # 直接读它即可 —— 这里不再写任何 `github.event.pull_request.*` 表达式。
-      #
-      # `continue-on-error`：标题只是那一列的显示，读不到不该让一条本可送达的
-      # 判决送不出去 —— 它的成败不进 `needs.*.result`（step 不是 job）。
-      - name: 取 PR 标题（写进 GITHUB_ENV）
-        if: always()
-        continue-on-error: true
-        env:
-          CNB_TRIGGER_TOKEN: ${{ secrets.CNB_TRIGGER_TOKEN }}
-          CNB_REPO_SLUG: moon-read/comfy-app-t3
-          CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-        run: node scripts/ci/ci-ga-verdict-title.mjs
-
-      - name: 把结论送回 CNB
-        env:
-          CNB_TRIGGER_TOKEN: ${{ secrets.CNB_TRIGGER_TOKEN }}
-          CNB_REPO_SLUG: moon-read/comfy-app-t3
-          # 两条触发形态都读（ISSUE #3710）：自动档（repository_dispatch）在
-          # client_payload，按需档（workflow_dispatch，#3667）在 inputs ——
-          # 只读后者会让按需档的结论回调恒 failure（0s 退出那一格的病灶）。
-          #
-          # ⚠️ 这里**必须先判 `github.event_name`**，不能写成
-          # `github.event.inputs.x || github.event.client_payload.x`（ISSUE #3998 现场）：
-          # GitHub 的 `||` 是表达式语法，`github.event.inputs` 这个键**恒存在**（自动档
-          # 展开成空串），而 `||` 只在左侧为 null / false 时短路 —— 空串不算，于是自动档
-          # 永远取到空串、回不到 client_payload。镜像格那一刻 `CNB_PULL_REQUEST_MERGE_SHA`
-          # 为空时，回调恒「前提不成立」退 2，CNB 侧读到的是 status 缺席（那跑白等 70m）。
-          # 先按事件分形态，`||` 两边才各是「这个形态下真的会空」的取值。
-          # 兜底还有一层：`ci-ga-verdict-callback.mjs` 自己读 `GITHUB_EVENT_PATH` 的
-          # payload（脚本里的顺序是 旗标 → payload → 环境变量），两处都指向同一份字段名。
-          CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-          # 按需档**不送结论**（ISSUE 7220，fail-closed）：按需跑判的是点名提交自身的
-          # 树（分支头），不是自动档承重的合并预览树——按需档的绿若经
-          # `inputs.merge_sha || inputs.head_sha` 兜底绑到源分支头 sha 的 commit-status，
-          # CNB 回读格的归属判据（`belongsToOtherRun` 第二层比本跑分支头）认不下它是
-          # 别人，假绿会直接翻掉承重红（PR 7205 现场：自动档红 14:00、按需绿 14:21，
-          # 只差时序没出事故）。所以判出面这里恒按自动档取值：按需档空串 ⇒ 回调前提
-          # 不成立退 2、不写 status。`inputs.merge_sha` 只保留给下面 relay 那一跳当
-          # **日志身份**（marker 的 `sha=`，6189 原意），不进判决面。
-          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || '' }}
-          # ISSUE 7220：按需档旗标，回调脚本据此把「前提不成立」念成设计语义
-          # （按需档不送结论），而不是一句泛泛的「sha 缺席」。
-          GA_ON_DEMAND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
-          # ISSUE #3981：CNB 构建历史里回调 build 的标题 —— 不送就一律落到平台缺省
-          # （历史现场全是 `API custom event`），认不出属于哪张 PR。取值来自上面
-          # 那一步写进 `GITHUB_ENV` 的 `GA_PR_TITLE`（三条路依次回落，见该脚本文件头）；
-          # 都取不到 ⇒ 脚本不送 `title` 键、回落缺省，不发明「无标题」这一形态。
-          GA_PR_TITLE: ${{ env.GA_PR_TITLE || '' }}
-          GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
-        run: node scripts/ci/ci-ga-verdict-callback.mjs
-
-      # ISSUE #3437：把**失败 job 的日志正文**搬到 CNB 侧（站内），本地 `pnpm ship
-      # --gh-logs` 优先从 CNB 读，判红时不必再出站 github.com —— 本单从头治的那一格。
-      # 与「结论回调」同一条「GA 入站推送 + CNB 站内读」分工，只是载荷从 conclusion
-      # 换成日志正文。`if: always()` + step 级 `continue-on-error`：日志搬不到绝不
-      # 反过来改本 run 的 conclusion（判红该拦的闸在 CNB 侧，与这一格无关）。
-      # 脚本按 scope 收 job 日志：自动档 scope=all ⇒ 判红判绿都发评论。
-      #
-      # 令牌分两枚，不互相扩权（ISSUE #3454 期望 3：另配写描述专用令牌）：
-      #   · `CNB_ISSUE_TOKEN`（`repo-notes:rw`，code-scanning-triage.yml 同一枚）：
-      #     上传附件 + 发 PR 评论。评论是权威读源，也是附件「发布」那一跳。
-      #   · `CNB_PULL_REQUEST_TOKEN`（`repo-pr:rw`，人已配）：**只**用于
-      #     `GET /-/pulls/{n}` → 读改写 → `PATCH /-/pulls/{n}`，把同一份附件链
-      #     镜像进 PR 描述（最新一份）。`CNB_ISSUE_TOKEN` 写不了描述（会 403），
-      #     也没给它扩权；这枚缺席/失败时脚本只发评论，不改三态、不拦合。
-      # `CNB_TRIGGER_TOKEN`（`repo-cnb-trigger:rw`）是结论回调起 build 用的，第三码事。
-      # `GITHUB_TOKEN` 走内置 `github.token`（顶层 `actions: read`），读本 run 的 job logs。
-      # ⚠️ 首跑复验出口：`actions: read` 能不能读到同 run 的 job logs、
-      # `CNB_ISSUE_TOKEN` 在 PR 事件上带不带 notes 写权、以及
-      # `CNB_PULL_REQUEST_TOKEN` 带不带 `repo-pr:rw`，看这一跑的 stage 读数
-      # （`[ga-logs-relay] 已搬到 CNB` / `PR 描述已镜像` / 「只发评论」那几行）。
-      #
-      # ISSUE #3452：评论里并列念「送达 / 判决」两件事。commit-status 那格叫
-      # 「GA 判决回调」、显示 `error [2.2s]`，读起来像回调腿挂了；它其实是
-      # **GA 判决结论的镜像**（红 = GA 判红生效）。平台这格 description 没有写入口
-      # （Swagger 三条 commit-status 路径全是 get），承重退码更一字不能动，
-      # 于是把解释念进这条本来就会发的 PR 评论。`GA_JOB_RESULTS` 与结论回调
-      # 那一跳同源，脚本复用同一份结论折叠，不另立判据。自动档 scope=all ⇒ 判绿也发评论。
-      # ISSUE #3710：这一步**不再带 step 级 continue-on-error** —— 前提不成立时
-      # （按需档最典型：inputs 没送达 / PR 号不是数字）脚本会 0s 退出，此前被
-      # 这枚旗标盖成绿色 ✓，与「跑过但没日志」在 run 列表里不可区分。摘掉后
-      # 失败在这格上可见（✗）；job 级的 continue-on-error 仍在，run 的结论
-      # （判红该拦的闸在 CNB 侧）不随日志搬运成败变化。
       - name: 把 GA 判红日志正文搬到 CNB
         if: always()
         env:

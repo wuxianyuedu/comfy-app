@@ -65,7 +65,6 @@ export function parseSuperjsonEnvelope(payload) {
   const data =
     typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tRPC superjson 回包边界，运行时值按快照读取
     return /** @type {RunSnapshot} */ (/** @type {unknown} */ (data.json));
   }
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
@@ -114,7 +113,7 @@ export function describeConnectionFailure(url, error) {
   if (connection === null) {
     return error instanceof Error ? error.message : String(error);
   }
-  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.port ?? "未知";
+  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.["port"] ?? "未知";
   return (
     `${connection}；应用未在 ${url} 监听（端口 ${port} 来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底）。` +
     `应用在别的端口时加 --url http://127.0.0.1:<端口>；先起应用 pnpm dev。`

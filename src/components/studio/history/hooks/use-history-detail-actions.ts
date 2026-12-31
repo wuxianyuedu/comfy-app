@@ -83,12 +83,12 @@ export function useHistoryDetailActions(deps: HistoryDetailActionsDeps): History
             const workflow = result?.workflow;
             const hasWorkflow = Boolean(workflow);
             if (!hasWorkflow) {
-              return false;
+              return { ok: false as const, detail: "该任务没有保存工作流快照" };
             }
             downloadJson(workflow, "workflow.json");
-            return true;
+            return { ok: true as const };
           },
-          { report, failureText: "下载失败" },
+          { report, failureText: "下载工作流失败" },
         ),
       );
     },

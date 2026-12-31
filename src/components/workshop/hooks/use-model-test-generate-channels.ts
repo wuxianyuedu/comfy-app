@@ -184,6 +184,7 @@ export async function runWorkflowGeneration(args: {
   outcome: ModelTestRunOutcome;
   patchSession: ModelTestGenerateArgs["patchSession"];
   referenceImages: Array<string>;
+  requiredInputKeys?: ReadonlyArray<string>;
   sessionKey: string;
   setCancelController: ModelTestGenerateArgs["setCancelController"];
   workflow: WorkshopWorkflowOption;
@@ -203,6 +204,7 @@ export async function runWorkflowGeneration(args: {
     },
     patchSession: args.patchSession,
     referenceImages: args.referenceImages,
+    ...(args.requiredInputKeys === undefined ? {} : { requiredInputKeys: args.requiredInputKeys }),
     sessionKey: args.sessionKey,
     setCancelController: args.setCancelController,
     workflow: args.workflow,

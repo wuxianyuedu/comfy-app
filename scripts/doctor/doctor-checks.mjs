@@ -1,10 +1,9 @@
-/* sequential-await: 十项顺序执行，读数的先后即报告的顺序 */
+/* sequential-await: 十一项顺序执行，读数的先后即报告的顺序 */
 /**
  * doctor-checks.mjs —— `pnpm doctor:env` 的**取数层**（ISSUE #5448）。
  *
- * 十项检查，**每一项都转调一个既有入口**（判据仍只有一份出处：`scripts/**` 与
- * `.githooks/pre-commit`）。本文件只做「跑一遍 + 把它的结论喂给 `doctor-core.mjs`
- * 的判定」—— 它**一个检查项都不新写**（硬规则 24 / §12.18）：
+ * 十一项检查，**每一项都转调一个既有入口**（判据只有一份出处）。本文件只做
+ * 「跑一遍 + 把结论喂给 `doctor-core.mjs` 的判定」——**一个检查项都不新写**（硬规则 24）：
  *
  * | # | 检查项          | 转调谁                                                          |
  * | - | --------------- | --------------------------------------------------------------- |
@@ -44,6 +43,7 @@ import { runGateStep, whichCommand } from "../launcher-core/shell.mjs";
 import { probeSchemaFresh, probeSchemaSync, resolveSqlitePath } from "../db/db-schema-state.mjs";
 import { appliedMigrations, migrationFiles } from "./doctor-migrations.mjs";
 import { orchestratePnpm } from "../launcher-core/corepack.mjs";
+import { DEV_INSTANCES_ID, DEV_INSTANCES_TITLE, checkDevInstances } from "./doctor-instances.mjs";
 import { probeCodegraph, probeZvec, combineVerdicts } from "../platform/agent-index.mjs";
 
 /** 态标签的再导出（打印层与用例共用同一份，别各写一张表）。 */
@@ -392,8 +392,8 @@ export function checkMcpServers(root, env) {
   const names = Object.keys(servers);
   /** @type {Array<{name: string, command: string, why: string, next: string}>} */
   const absent = [];
-  for (const name of names) {
-    const command = servers[name]?.command ?? "";
+  for (const [name, server] of Object.entries(servers)) {
+    const command = server.command ?? "";
     if (command === "") {
       absent.push({ name, command, why: "没写 command", next: "" });
       continue;
@@ -460,7 +460,7 @@ function isDoctorItem(v) {
 /**
  * 一项一项跑：某一项自己抛了，**不许**把整份读数带走 —— 落 `unknown` 并把它的话带上。
  *
- * 为什么这一档是必需的：十项里有一半会起子进程 / 读文件，任何一项在别的机器上炸掉
+ * 为什么这一档是必需的：十一项里有一半会起子进程 / 读文件，任何一项在别的机器上炸掉
  * （corepack 不在、库被锁、`.mcp.json` 半截）都不该让「另外八项查得怎么样」一并消失。
  *
  * @param {string} id
@@ -491,7 +491,7 @@ async function safely(id, title, thunk) {
 }
 
 /**
- * 跑齐十项（顺序固定：**便宜的在前**，人中途读得下去；`--json` 的键序也据此稳定）。
+ * 跑齐十一项（顺序固定：**便宜的在前**，人中途读得下去；`--json` 的键序也据此稳定）。
  *
  * @param {string} root
  * @param {{checks?: Partial<Record<string, () => unknown>>}} [overrides] 用例注入（按 id 换掉某一项）
@@ -521,17 +521,11 @@ export async function runChecks(root, overrides) {
       () =>
         over["deps-freshness"] ? Promise.resolve(over["deps-freshness"]()) : checkFreshness(root),
     ],
+    [DEV_INSTANCES_ID, DEV_INSTANCES_TITLE, () => checkDevInstances(root)],
   ];
-  /* 「迁移账本」与「库」是同一次读的两个出口，所以它们在同一个人手里，
-   * 但在报告里是两行（两个不同的下一步）。 */
-  /* 顺序执行是**故意的**：十项里有三份会起子进程 / 读库，并发跑会让「哪一项慢 /
-   * 哪一项卡住」在读数里含糊，而这条命令的整份意义就是读数可归因。用 `reduce` 串起来
-   * 而不是 `for` + `await`，是为了让「一行接一行」这件事在类型与写法上都显式。 */
-  /* 顺序执行是**故意的**（十项里有三份会起子进程 / 读库，并发会让「哪一项慢」
-   * 在读数里含糊），折叠的每一步都拿到上一项已跑完的结果 —— 一行接一行。 */
   for (const [id, title, thunk] of plan) {
-    /* 顺序执行是**故意的**（十项里有三份会起子进程 / 读库，并发会让「哪一项慢」
-     * 在读数里含糊）；`push` 而不是展开重建，是因为这一份最多十项、而读数要按
+    /* 顺序执行是**故意的**（十一项里有三份会起子进程 / 读库，并发会让「哪一项慢」
+     * 在读数里含糊）；`push` 而不是展开重建，是因为这一份最多十一项、而读数要按
      * `plan` 的先后排。这一条豁免只针对 lint 的「循环里 await」形状。 */
     out.push(...(await safely(id, title, thunk)));
   }

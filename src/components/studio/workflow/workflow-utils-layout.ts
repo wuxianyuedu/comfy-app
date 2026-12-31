@@ -9,18 +9,13 @@ import type { ComfyGraphNode, WorkflowGroup } from "./workflow-types";
  * （规范 16 §16.2.4.41：「把活着的 DOMRect 冻成可存对象」只在一处定义）。
  * 本文件不再导出它 —— 迁移时连带检查过：唯一调用方是 `WorkflowStores`。 */
 
-/* 最长路径（Kahn）拓扑布局。为**每一个**真实图节点都算出位置 ——
- * 不做截断，而 `buildWorkflowPreview` 为了卡片预览会截到 14 个。
- * 两条路径都用它：自动布局兜底（原件里没有保存位置），
- * 以及新的「API 布局」视图模式（不管导入的 rawJson 布局如何，
- * 强制按执行图拓扑排布）。 */
-export function computeKahnLayout(
+function buildLayoutAdjacency(
   realNodes: Array<ComfyGraphNode>,
   graph: Record<string, unknown>,
-  layout: { colW: number; padX: number; padY: number; rowH: number },
-): Record<string, { x: number; y: number }> {
-  const { colW, rowH, padX, padY } = layout;
-  const level: Record<string, number> = {};
+): {
+  incoming: Record<string, Set<string>>;
+  outAdj: Record<string, Set<string>>;
+} {
   const incoming: Record<string, Set<string>> = {};
   const outAdj: Record<string, Set<string>> = {};
   for (const node of realNodes) {
@@ -28,7 +23,7 @@ export function computeKahnLayout(
     outAdj[node.id] = new Set();
   }
   for (const [id, raw] of Object.entries(graph)) {
-    const inputs = asRecord(asRecord(raw)?.inputs);
+    const inputs = asRecord(asRecord(raw)?.["inputs"]);
     if (!inputs) {
       continue;
     }
@@ -46,6 +41,15 @@ export function computeKahnLayout(
       srcOut.add(id);
     }
   }
+  return { incoming, outAdj };
+}
+
+function assignTopologicalLevels(
+  realNodes: Array<ComfyGraphNode>,
+  incoming: Record<string, Set<string>>,
+  outAdj: Record<string, Set<string>>,
+): Record<string, number> {
+  const level: Record<string, number> = {};
   const remaining = new Map(Object.entries(incoming).map(([key, links]) => [key, links.size]));
   const queue: Array<string> = [];
   for (const [id, deg] of remaining) {
@@ -60,10 +64,12 @@ export function computeKahnLayout(
       break;
     }
     const ownLevel = level[id] ?? 0;
-    for (const nxt of outAdj[id] ?? []) {
+    const neighbors = outAdj[id] ?? new Set<string>();
+    for (const nxt of neighbors) {
       level[nxt] = Math.max(level[nxt] ?? 0, ownLevel + 1);
-      remaining.set(nxt, (remaining.get(nxt) ?? 0) - 1);
-      if ((remaining.get(nxt) ?? 0) === 0) {
+      const nextDegree = (remaining.get(nxt) ?? 0) - 1;
+      remaining.set(nxt, nextDegree);
+      if (nextDegree === 0) {
         queue.push(nxt);
       }
     }
@@ -73,10 +79,13 @@ export function computeKahnLayout(
       level[node.id] = 0;
     }
   }
+  return level;
+}
 
-  /* 按层收拢同层的节点 id：用 Map 而不是 `Record<number, …>` —— 后者索引读出来的
-   * 类型是「必有数组」，于是「没有就先建一个」这一步会被 `no-unnecessary-condition`
-   * 读成恒真（实际第一次读一定是 undefined）。 */
+function groupNodeIdsByLevel(
+  realNodes: Array<ComfyGraphNode>,
+  level: Record<string, number>,
+): Map<number, Array<string>> {
   const byLevel = new Map<number, Array<string>>();
   for (const node of realNodes) {
     const lv = level[node.id] ?? 0;
@@ -90,6 +99,26 @@ export function computeKahnLayout(
   for (const arr of byLevel.values()) {
     arr.sort();
   }
+  return byLevel;
+}
+
+/* 最长路径（Kahn）拓扑布局。为**每一个**真实图节点都算出位置 ——
+ * 不做截断，而 `buildWorkflowPreview` 为了卡片预览会截到 14 个。
+ * 两条路径都用它：自动布局兜底（原件里没有保存位置），
+ * 以及新的「API 布局」视图模式（不管导入的 rawJson 布局如何，
+ * 强制按执行图拓扑排布）。 */
+export function computeKahnLayout(
+  realNodes: Array<ComfyGraphNode>,
+  graph: Record<string, unknown>,
+  layout: { colW: number; padX: number; padY: number; rowH: number },
+): Record<string, { x: number; y: number }> {
+  const { colW, rowH, padX, padY } = layout;
+  const { incoming, outAdj } = buildLayoutAdjacency(realNodes, graph);
+  const level = assignTopologicalLevels(realNodes, incoming, outAdj);
+  /* 按层收拢同层的节点 id：用 Map 而不是 `Record<number, …>` —— 后者索引读出来的
+   * 类型是「必有数组」，于是「没有就先建一个」这一步会被 `no-unnecessary-condition`
+   * 读成恒真（实际第一次读一定是 undefined）。 */
+  const byLevel = groupNodeIdsByLevel(realNodes, level);
 
   const pos: Record<string, { x: number; y: number }> = {};
   for (const node of realNodes) {

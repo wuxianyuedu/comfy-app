@@ -58,6 +58,7 @@ describe("shotInputSchema 新字段 describe（ISSUE #5333）", () => {
       "referenceRoles",
       "segments",
       "anchors",
+      "cameraAngle",
       "coverageFromShotId",
       "coveragePreset",
       "screenDirection",

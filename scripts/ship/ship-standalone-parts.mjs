@@ -1,24 +1,9 @@
 import { CODE } from "./ship-core.mjs";
+import { runExplain } from "./ship-explain.mjs";
 import { runBranches } from "./ship-branches.mjs";
 import { runFindIssues } from "./ship-find-issues.mjs";
 
-/**
- * 环境变量里没有 GitHub 令牌时，回落本机 `gh` CLI 的 keyring（`gh auth token`；
- * `gh auth status` 已认证的开发机直接复用，免得为了一格只读工具再配一份 env）。
- * 取不到（gh 不在 / 未认证）就原样返回 —— 那一格自己念「跳过」。
- *
- * @param {Record<string, string | undefined>} env 进程环境
- * @param {(cmd: string, args: string[]) => {stdout: string, stderr: string, status: number, error: string | null}} run 执行者
- * @returns {Record<string, string | undefined>} 带令牌（或原样）的环境
- */
-export function withGhKeyringToken(env, run) {
-  try {
-    const token = run("gh", ["auth", "token"]).stdout.trim();
-    return token === "" ? env : { ...env, GITHUB_TOKEN: token };
-  } catch {
-    return env;
-  }
-}
+export { withGhKeyringToken } from "./ship-gh-token.mjs";
 
 /**
  * 「这一跑里人还点名了哪些动作」—— 只读动作的互斥守卫共用这一份清单（排掉自己那一条）。
@@ -67,6 +52,7 @@ export function namedActions(opt, self) {
     ["claims", opt.claims, "--claims"],
     ["branches", opt.branches, "--branches"],
     ["status", opt.status, "--status"],
+    ["explain", opt.explain, "--explain"],
     ["result", opt.result, "--result"],
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["fetchIssue", opt.fetchIssue !== null && opt.fetchIssue !== undefined, "--fetch-issue"],
@@ -161,6 +147,74 @@ export function handleBranchesAction({ opt, run, log, settle, slug, up }) {
       }),
     ]),
   };
+}
+
+/**
+ * `--explain [<PR号|分支名>]` 的统一只读出口分派。
+ *
+ * @param {{
+ *   opt: ReturnType<typeof import("./ship-args.mjs").parseArgs>,
+ *   run: (cmd: string, args: string[]) => import("./ship-exec.mjs").ExecResult,
+ *   log: (s: string) => void,
+ *   settle: (codes: number[]) => number,
+ *   slug: string | null,
+ *   cnbOk: boolean,
+ *   up: {remote: string | null, base: string | null, source: string},
+ *   localBranch: string,
+ *   root: string,
+ *   currentArgv?: string[] | undefined,
+ *   env?: Record<string, string | undefined> | undefined,
+ *   fetchImpl?: typeof fetch | undefined,
+ *   sleep?: ((ms: number) => void | Promise<void>) | undefined,
+ * }} io
+ * @returns {Promise<{handled: true, code: number}>}
+ */
+export async function handleExplainAction({
+  opt,
+  run,
+  log,
+  settle,
+  slug,
+  cnbOk,
+  up,
+  localBranch,
+  root,
+  currentArgv,
+  env,
+  fetchImpl,
+  sleep,
+}) {
+  const clashes = namedActions(opt, "explain");
+  if (clashes.length > 0) {
+    log(`[ship] [ERROR] --explain 只读、一次只做一件：不与 ${clashes.join(" / ")} 同跑。`);
+    return { handled: true, code: CODE.NOT_RUN };
+  }
+  if (opt.explainBad.length > 0) {
+    log(
+      `[ship] [ERROR] --explain 的值收不下来（${opt.explainBad.join(" / ")}）：` +
+        "目标给一个（PR 号或分支名，缺省 = 当前分支），例如 pnpm ship --explain 3804。",
+    );
+    return { handled: true, code: CODE.NOT_RUN };
+  }
+  const rawTrunk = String(up.base ?? "").trim();
+  const remote = up.remote ?? "origin";
+  const code = await runExplain({
+    run,
+    log,
+    slug,
+    cnbOk,
+    target: opt.explainRef,
+    dryRun: opt.dryRun,
+    localBranch,
+    trunkBranch: rawTrunk.startsWith(`${remote}/`) ? rawTrunk.slice(remote.length + 1) : rawTrunk,
+    root,
+    headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
+    ...(currentArgv ? { currentArgv } : {}),
+    ...(env ? { env } : {}),
+    ...(fetchImpl ? { fetchImpl } : {}),
+    ...(sleep ? { sleep } : {}),
+  });
+  return { handled: true, code: settle([code]) };
 }
 
 /**

@@ -25,14 +25,14 @@
       ],
       "ignore": [
         "docs/generated/**",
-        "docs/api/**",
         ".next/**",
         "src-tauri/target/**",
         "log/**",
         ".tmp/**",
         "src/lib/core/index.ts"
       ],
-      "ignoreDependencies": ["eslint-import-resolver-oxc", "eslint-plugin-jsx-a11y", "typedoc"]
+      "ignoreDependencies": ["eslint-import-resolver-oxc", "eslint-plugin-jsx-a11y"],
+      "ignoreExportsUsedInFile": true
     }
   }
 }

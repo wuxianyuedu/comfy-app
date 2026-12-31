@@ -9,13 +9,12 @@ import { useCallback } from "react";
 
 import type { ModelTestRun } from "../model-test-runs";
 import type { ModelTestSession } from "./use-model-test-generate";
-import type { ModelTestInputMode, ModelTestKind } from "../model-test-config";
+import type { ModelTestKind } from "../model-test-config";
 
 export function useModelTestRestoreRun(args: {
   dropReprintPrefill: () => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
   referenceGroup: { replaceAll: (urls: Array<string>) => void };
-  setInputMode: (mode: ModelTestInputMode) => void;
   setKindState: (kind: ModelTestKind) => void;
   setModeState: (mode: string) => void;
   setSelectedModel: (model: string) => void;
@@ -24,7 +23,6 @@ export function useModelTestRestoreRun(args: {
     dropReprintPrefill,
     patchSession,
     referenceGroup,
-    setInputMode,
     setKindState,
     setModeState,
     setSelectedModel,
@@ -37,16 +35,24 @@ export function useModelTestRestoreRun(args: {
       setKindState(run.kind);
       setSelectedModel(run.model);
       setModeState(run.mode);
-      setInputMode(run.inputMode === "native" ? "native" : "unified");
       referenceGroup.replaceAll(run.referenceImages);
       dropReprintPrefill();
       patchSession(run.sessionKey, {
         error: null,
+        inputMode: run.inputMode === "native" ? "native" : "unified",
         notice: {
           kind: "ok",
           text: "参数已恢复，参考图已一并带回；确认后点「生成 / 发送」才会真正重跑",
         },
+        previewRows: [],
+        responseRows: [],
+        result: null,
+        submissionRow: null,
+        taskId: null,
+        taskLogs: [],
+        usage: null,
         values: run.values,
+        workflowProgress: null,
         ...(run.inputMode === "native"
           ? {
               nativeSeedModes: run.nativeSeedModes ?? {},
@@ -62,7 +68,6 @@ export function useModelTestRestoreRun(args: {
       dropReprintPrefill,
       patchSession,
       referenceGroup,
-      setInputMode,
       setKindState,
       setModeState,
       setSelectedModel,
@@ -79,13 +84,11 @@ export function useModelTestRestoreRun(args: {
       setKindState(run.kind);
       setSelectedModel(run.model);
       setModeState(run.mode);
-      setInputMode(run.inputMode === "native" ? "native" : "unified");
       referenceGroup.replaceAll(run.referenceImages);
       dropReprintPrefill();
       patchSession(run.sessionKey, {
         error: run.status === "succeeded" ? null : run.error,
-        generating: false,
-        generatingSince: null,
+        inputMode: run.inputMode === "native" ? "native" : "unified",
         notice: {
           kind: "ok",
           text: "已载入该次运行的参数、参考图、产物、日志与请求/响应（查看，不会自动重新生成）",
@@ -112,7 +115,6 @@ export function useModelTestRestoreRun(args: {
       dropReprintPrefill,
       patchSession,
       referenceGroup,
-      setInputMode,
       setKindState,
       setModeState,
       setSelectedModel,

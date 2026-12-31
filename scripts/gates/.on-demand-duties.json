@@ -73,13 +73,13 @@
     },
     {
       "id": "deps-unused",
-      "name": "未使用依赖 / src 未引用文件 / 幽灵依赖（knip 只读清单）",
-      "notInHook": "全仓扫描；首阶段只出读数不判红，不进 pre-commit / check:all；与 check-dead-exports 互补",
+      "name": "未使用依赖 / src 未引用文件 / 幽灵依赖 / 未用导出与类型（knip 只读清单）",
+      "notInHook": "全仓扫描；首阶段只出读数不判红，不进 pre-commit / check:all；与 check-dead-exports 互补，待存量清零后收编硬闸",
       "fact": {
         "kind": "gate-not-in-all",
         "gate": "depsUnused"
       },
-      "executor": "按需召唤 `pnpm deps:unused` 或 `pnpm check:all --mode depsUnused`（quality-gate run:false；knip --include files,dependencies,unlisted --no-exit-code）；清单收窄到可信后再谈未使用依赖棘轮"
+      "executor": "按需召唤 `pnpm deps:unused` 或 `pnpm check:all --mode depsUnused`（quality-gate run:false；knip --include files,dependencies,unlisted,exports,types --no-exit-code）；清单收窄到可信后再谈未使用依赖棘轮"
     },
     {
       "id": "deps-unused-wrapper",
@@ -89,7 +89,7 @@
         "kind": "on-demand-ledger",
         "script": "deps-unused.mjs"
       },
-      "executor": "按需召唤 `pnpm deps:unused`（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）；与 gate-not-in-all 那一行是同一档的两个面 —— 这一行登记外壳本身，那一行登记按需档位，规范见 §12.16 / launch-and-build §9.5"
+      "executor": "按需召唤 `pnpm deps:unused`（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted,exports,types --no-exit-code）；与 gate-not-in-all 那一行是同一档的两个面 —— 这一行登记外壳本身，那一行登记按需档位，规范见 §12.16 / launch-and-build §9.5"
     },
     {
       "id": "commit-claims-vs-facts",
@@ -180,6 +180,16 @@
         "gate": "lintRecompute"
       },
       "executor": "按需召唤 `pnpm check:lint:recompute`（quality-gate run:false）。命令从 `package.json` 的 `lint` 现读、原样交 `base-check --json` 判归属；`--no-baseline` 只量本检出。它是读数不是闸：不 fix、不 fetch、不改判据"
+    },
+    {
+      "id": "dual-ts-parity",
+      "name": "两套类型编译器的诊断差集（ts7 native vs typescript6）",
+      "notInHook": "两套各跑一遍全量约 90s（主面 13s + 另一套 75s），而它判的是「两套编译器等价」这个不随每次改动变化的前提；改依赖版本 / 改严格度项 / 动 @ts-expect-error 之后复核一次即可",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "dual-ts-parity.mjs"
+      },
+      "executor": "按需召唤 `pnpm check:dual-ts-parity`（= node scripts/gates/dual-ts-parity.mjs；`--config` 换配置文件、`--json` 出结构化结论）。三态退码：0 差集为空 / 1 差集非空（逐条点名）/ 2 没跑起来不算绿"
     },
     {
       "id": "lint-recompute-ledger",
