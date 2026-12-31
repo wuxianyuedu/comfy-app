@@ -54,6 +54,22 @@ describe("角色提取 schema 与提示词单一出处", () => {
     expect(prompt).toContain("styleTags");
   });
 
+  it("已有角色卡与视觉圣经进入角色提取提示词，并要求冲突时以圣经为准", () => {
+    const [system, user] = buildExtractCharactersMessages("剧本内容", {
+      visualBible: "人物识别色固定：炼=白底蓝纹道服；九条=深蓝道服。",
+      characters: [
+        { name: "炼", ageGender: "男，18 岁", appearance: "黑色短发", costume: "白底蓝纹道服" },
+      ],
+    });
+    for (const content of [system?.content, user?.content]) {
+      expect(content).toContain("人物识别色固定");
+      expect(content).toContain("已有角色卡");
+      expect(content).toContain("炼");
+      expect(content).toContain("白底蓝纹道服");
+      expect(content).toContain("以圣经为准");
+    }
+  });
+
   it("动画项目追加外貌口径，要求写清发色 / 发型 / 瞳色 / 体型 / 标志性服饰", () => {
     const animation = buildCharacterExtractSystemPrompt({ projectType: "animation" });
     expect(animation).toContain("动画类型专属指引");

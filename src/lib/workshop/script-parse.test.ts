@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   matchSceneHeading,
+  normalizeGeneratedScriptTitle,
   parseCharacterEntries,
   parseShotDrafts,
   draftToShotEntry,
@@ -123,6 +124,24 @@ describe("parseCharacterEntries 从剧本提取角色卡", () => {
 });
 
 /* ── matchSceneHeading 场景标题识别 ───────────────────────── */
+
+describe("normalizeGeneratedScriptTitle 剧本标题统一到会话标题", () => {
+  it("把模型另起的 H1 文档标题替换为会话标题", () => {
+    const generated = "# 漫剧剧本：《雨刃》\n\n## 场景1 · 道场（黄昏）\nΔ 炼回头。";
+    const normalized = normalizeGeneratedScriptTitle(generated, "炼与九条");
+    expect(normalized.startsWith("# 炼与九条\n")).toBe(true);
+    expect(normalized).not.toContain("雨刃");
+    expect(normalized).toContain("## 场景1 · 道场（黄昏）");
+  });
+
+  it("场景标题行、无标题正文与空会话标题保持原样", () => {
+    const sceneHeading = "# 场景1 · 咖啡馆\nΔ 小满走进来。";
+    expect(normalizeGeneratedScriptTitle(sceneHeading, "新标题")).toBe(sceneHeading);
+    const noHeading = "## 场景1 · 咖啡馆\nΔ 小满走进来。";
+    expect(normalizeGeneratedScriptTitle(noHeading, "新标题")).toBe(noHeading);
+    expect(normalizeGeneratedScriptTitle("# 旧标题\n正文", "  ")).toBe("# 旧标题\n正文");
+  });
+});
 
 describe("matchSceneHeading 场景标题行识别", () => {
   it("识别「1-1 场景 外 地点(时间)」并列出标记与尾段", () => {

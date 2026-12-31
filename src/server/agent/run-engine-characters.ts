@@ -11,6 +11,7 @@ import {
   type ExtractedCharacter,
 } from "~/lib/workshop/character-extract-prompt";
 import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
+import { characterVisualBibleConflicts } from "~/lib/workshop/visual-bible-conflicts";
 import type { Character } from "~/lib/workshop/types";
 import type { ProductionRun } from "~/lib/production/run-types";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
@@ -32,6 +33,7 @@ export async function execCharacters(
   const policy = await resolveRunStagePolicy(run, "character", { projectId });
   const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
   const meta = projectMeta(row);
+  const existingCharacters = Array.isArray(row.characters) ? row.characters : [];
   let extracted: Array<ExtractedCharacter>;
   let planNotice: string;
   try {
@@ -45,6 +47,7 @@ export async function execCharacters(
               previousSummary: batch.previousSummary,
               projectType: meta.type,
               visualBible: run.visualBible || row.visualBible || "",
+              characters: existingCharacters,
               ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
               ...(feedback === undefined ? {} : { feedback }),
             }),
@@ -76,6 +79,12 @@ export async function execCharacters(
   if (created.length === 0) {
     return { ok: false, error: "未从剧本解析出角色" };
   }
+  const conflicts = characterVisualBibleConflicts(created, {
+    visualBible: run.visualBible || row.visualBible || "",
+  });
+  if (conflicts.length > 0) {
+    logger.warn(`[run] project=${projectId} 角色卡与视觉圣经不一致：${conflicts.join("；")}`);
+  }
   /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化。 */
   await withProductionContentLock(projectId, async () => {
     await writeAiContentPatch({
@@ -86,8 +95,9 @@ export async function execCharacters(
       reason: "run.extract_characters：AI 提取角色卡",
     });
   });
+  const conflictNote = conflicts.length > 0 ? `；视觉圣经提示：${conflicts.join("；")}` : "";
   return {
     ok: true,
-    summary: `已提取 ${created.length} 个角色${planNotice === "" ? "" : `；${planNotice}`}`,
+    summary: `已提取 ${created.length} 个角色${planNotice === "" ? "" : `；${planNotice}`}${conflictNote}`,
   };
 }

@@ -15,6 +15,7 @@ import {
   buildShotPrompt,
 } from "~/lib/workshop/prompt-builder";
 import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
+import { creationContextPrompt } from "~/lib/workshop/prompt-context";
 import { animeScriptGuidance } from "~/lib/workshop/storyboard-prompt";
 import { resolveShotPrompt } from "~/lib/workshop/prompt-override";
 /* 只用于 `Parameters<typeof …>`：核心叶子不直接调 LLM，消息形状取自它的签名。 */
@@ -24,15 +25,22 @@ import type { WorkshopSessionState } from "./types";
 
 const SCRIPT_SYSTEM = `你是漫剧编剧。把用户给出的灵感 / 梗概扩展成一份结构清晰、可直接用于分镜的剧本（Markdown）。
 要求：分场景书写，每场用「场景N · 标题」起头，含地点 / 时间；动作行以「Δ」开头，
-台词行以「V1 角色：台词」形式书写。中文，画面感强，节奏适合短视频。`;
+台词行以「V1 角色：台词」形式书写。中文，画面感强，节奏适合短视频。
+剧本标题必须使用会话标题（项目标题），不得另起标题或改写标题；项目标题缺省时可不写文档标题。
+视觉圣经与已有角色卡是硬约束：角色识别色、服装、场景、时段与禁止项必须严格沿用；剧本描述与圣经冲突时以圣经为准。`;
 
 export function buildScriptMessages(
   idea: string,
   meta: ProjectMeta,
+  characters: ReadonlyArray<unknown> = [],
 ): Parameters<typeof completeWorkshopLLM>[1] {
+  const creationContext = creationContextPrompt(meta, characters);
+  const title = meta.title.trim();
   const brief = [
+    `会话标题：${title === "" ? "未指定" : title}`,
     meta.tone ? `基调：${meta.tone}` : "",
     meta.logline ? `一句话梗概：${meta.logline}` : "",
+    creationContext,
     `灵感：${idea}`,
   ]
     .filter(Boolean)
