@@ -175,9 +175,9 @@ describe("纯函数", () => {
     expect(red.failing).toHaveLength(1);
   });
 
-  it("预算与节奏：间隔 × 轮数压在 45m 预算内，单次请求上限与镜像格探活同量级", () => {
+  it("预算与节奏：间隔 × 轮数压在 70m 预算内，单次请求上限与镜像格探活同量级", () => {
     expect(POLL_INTERVAL_MS).toBe(30_000);
-    expect(POLL_BUDGET_MS).toBe(45 * 60_000);
+    expect(POLL_BUDGET_MS).toBe(70 * 60_000);
     expect(CHECK_RUNS_TIMEOUT_MS).toBe(30_000);
     /* 最坏一轮（一条路径 3 次请求 + 退避）远在轮询间隔量级之内 ⇒ 节奏不会被重试自己打乱。 */
     const worstRound =

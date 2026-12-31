@@ -461,8 +461,8 @@ describe("契约：老轮询主列按停用形态留着，站内回读格在役�
     expect(yml).toContain("ci-github-verdict-decide.mjs");
     expect(yml).toContain("--decision-out");
     /* 承重换成站内回读格：活配置里它必须在，且点的是新入口。 */
-    expect(live).toContain("- name: GA 回调结论回读");
-    expect(live).toContain("scripts/ci/ci-ga-verdict-readout.mjs");
+    expect(live).toContain("- name: GA 判决回读");
+    expect(live).toContain("scripts/ci/ci-github-verdict-read.mjs");
     /* 分块格数必须与模块常量同源（多一格 / 少一格都红）—— 原文三格仍在。 */
     const chunkStages = ["1", "2", "3"].filter((i) => yml.includes(`日志分块 ${i}/3`));
     expect(chunkStages).toHaveLength(LOG_CHUNK_STATIC_STAGES);

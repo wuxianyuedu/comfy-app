@@ -193,7 +193,7 @@ describe("镜像身份：已随 CNB 主列瘦身退役（ISSUE #3378）", () => 
       "`镜像身份` 又回到 PR 清单了 —— 它已随 #3378 退役；要加回请先给出它在这条 build 上的消费者",
     ).toBe(-1);
     expect(
-      order.indexOf("GA 回调结论回读"),
+      order.indexOf("GA 判决回读"),
       "承重回读格不在清单里 —— §13.6 的锚不能丢",
     ).toBeGreaterThan(-1);
     expect(read("scripts/ci/ci-image-identity.mjs").length, "脚本留盘").toBeGreaterThan(0);
