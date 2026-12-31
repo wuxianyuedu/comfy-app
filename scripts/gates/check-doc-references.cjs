@@ -60,6 +60,9 @@ const {
   checkRelativeDocLinks,
   checkScriptsReadmeCoverage,
 } = require("./check-doc-layout-and-links.cjs");
+/* 「Markdown 标题结构」那一颗（§3.11）：单篇一个 H1 / 同文不重复标题 / 治理索引类不跳级。
+ * 同样只往 `problems` 里 push，接入点仍在 `main()`。 */
+const { checkDocHeadingStructure } = require("./check-doc-heading-structure.cjs");
 const {
   AGENTS_MD_PATH,
   checkCounts,
@@ -386,6 +389,7 @@ function main() {
   checkArtifactLayoutFacts(problems);
   checkRelativeDocLinks(problems);
   checkScriptsReadmeCoverage(problems);
+  checkDocHeadingStructure(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {
