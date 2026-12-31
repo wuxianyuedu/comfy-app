@@ -1527,3 +1527,64 @@ describe("相对 markdown 链接的存在性（checkRelativeDocLinks）", () => 
     expect(rel.length).toBeGreaterThan(3);
   });
 });
+
+/* ── Markdown 标题结构（`docs/reference-facts.md` §3.11）─────────────────────────
+ * 现场：`docs/README.md` 首屏两行逐字相同的 H1，而 `pnpm doc:check` 照旧退 0 ——
+ * 引用的判据只管「路径 / 锚点 / 值」，不管标题本身的形状。 */
+describe("Markdown 标题结构（checkDocHeadingStructure）", () => {
+  /** 把一段文本追加到文档末尾（在一次性克隆里），跑一次真脚本再还原。 */
+  function withDocProbe(doc: string, appended: string): { code: number; output: string } {
+    const target = join(REPO_ROOT, doc);
+    const original = readFileSync(target, "utf8");
+    writeText(target, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(target, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
+    const script = checkSource();
+    expect(script).toContain("checkDocHeadingStructure(problems)");
+    expect(isCalledInMain(script, "checkDocHeadingStructure(problems)")).toBe(true);
+  });
+
+  it("重复 H1（同文本两行）→ 红，并把两处行号都点出来", () => {
+    const { code, output } = withDocProbe("docs/README.md", "# 重复的总标题");
+    expect(code, "重复 H1 必须让 doc:check 红").not.toBe(0);
+    expect(output).toContain("单篇出现了");
+    expect(output).toContain("docs/README.md:L");
+  });
+
+  it("同级别同文本的第二个标题 → 红（锚点会撞车）", () => {
+    const { code, output } = withDocProbe("docs/product/README.md", "## 6. 维护规则");
+    expect(code).not.toBe(0);
+    expect(output).toContain("逐字相同");
+  });
+
+  it("治理索引类文档层级跳级 → 红；规范分篇的既有形态不判", () => {
+    const skipped = withDocProbe("docs/README.md", "#### 跳级探针");
+    expect(skipped.code, "治理索引类跳级必须红").not.toBe(0);
+    expect(skipped.output).toContain("层级跳级");
+    // 规范分篇承接母章小节号（H1 → H3 是既有形态），判它等于给正确的文档造假红
+    const standards = withDocProbe("docs/standards/09-路由与导航.md", "##### 9.99.9.9 跳级探针");
+    expect(standards.code, standards.output).toBe(0);
+  });
+
+  it("围栏代码块里的 `# 注释` 不算标题（不误报）", () => {
+    const { code, output } = withDocProbe(
+      "docs/README.md",
+      ["```bash", "# 这是注释不是标题", "```"].join("\n"),
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("当前仓库基线为绿，且面内确有多个标题（绿不是空转）", () => {
+    const { code, output } = runCheck();
+    expect(code, output).toBe(0);
+    const headings = docText("docs/README.md").match(/^#{1,6} /gm) ?? [];
+    expect(headings.length).toBeGreaterThan(2);
+  });
+});
