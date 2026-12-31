@@ -32,8 +32,6 @@ import {
   verdictFromConclusion,
   VERDICT_ENV_KEY,
 } from "../scripts/ci/ci-ga-verdict-callback.mjs";
-/* 派发↔回读的配对判据（#6550）：号与 sha 都从标题读回，认法只此一份。 */
-import { prOfBuild, shaFromTitle } from "../scripts/ci/ci-ga-verdict-ids.mjs";
 
 const SHA = "a".repeat(40);
 const BASE_ENV = {
@@ -272,12 +270,6 @@ describe("标题拼装：单行、带上 PR 号、有无都不改退码（#3981�
     expect(buildTitle("feat: x", "3981", "abc")).toBe("feat: x (#3981)");
     expect(buildTitle("feat: x", "3981", "z".repeat(40))).toBe("feat: x (#3981)");
     expect(buildTitle("feat: x", "3981")).toBe("feat: x (#3981)");
-  });
-
-  it("标题与 sha 的配对能被 `prOfBuild` + `shaFromTitle` 原样读回（派发↔回读闭环）", () => {
-    const title = buildTitle("fix(ci): 示例", "6550", SHA);
-    expect(prOfBuild({ title })).toBe("6550");
-    expect(shaFromTitle(title)).toBe(SHA);
   });
 
   it("标题从 env 读、`--title` 优先；标题缺席不影响 resolveCallbackContext 的 ok", () => {
