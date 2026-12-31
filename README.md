@@ -287,7 +287,9 @@ pnpm tauri dev
 node scripts/dev-launcher.mjs
 
 # 出安装包（先组装 standalone 资源 + 平台判据的 sidecar，再打包）
-pnpm tauri build
+# 本机没有更新签名私钥时带 --config 关掉产签，否则打完包会停在
+# 「Error A public key has been found, but no private key」退 1
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 ```
 
 > Linux 上编译壳需要系统 WebKitGTK 开发库（上表），
@@ -355,7 +357,9 @@ launch-and-build.md §7.7。
 ### 方式三：完整安装包与 standalone 资源
 
 ```bash
-pnpm tauri build              # 系统安装包（msi / nsis）
+# 系统安装包（msi / nsis）。本机没有签名私钥时带上 --config 关掉产签
+# （有 TAURI_SIGNING_PRIVATE_KEY 就裸跑，产出 .sig 供更新清单用）
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 tools\build\build-standalone.ps1   # 组装 standalone 资源（server.js + .next + sidecar）
 ```
 
@@ -394,17 +398,17 @@ tools\build\build-standalone.ps1   # 组装 standalone 资源（server.js + .nex
 
 ## 构建流程速查
 
-| 目标                              | 命令                                                         |
-| --------------------------------- | ------------------------------------------------------------ |
-| 浏览器开发                        | `pnpm dev`                                                   |
-| 桌面壳开发（热重载）              | `pnpm tauri dev` 或双击 `tools\start\start-tauri-dev.ps1`    |
-| 一键构建（安装包 + 发布到项目内） | `tools\build\build-all.ps1`                                  |
-| 仅 release 壳（不含安装包）       | `tools\build\build-tauri-release.ps1`                        |
-| 独立模式资源（standalone）        | `tools\build\build-standalone.ps1`                           |
-| 完整安装包（不发布）              | `pnpm tauri build`                                           |
-| 把打好的安装包发布到指定目录      | `node scripts/build/publish-desktop-bundle.mjs --root <dir>` |
-| 组装免安装版（解压即用 zip）      | `pnpm package:portable`                                      |
-| 清理重建前端资源                  | `tools\build\rebuild-static.ps1`                             |
+| 目标                              | 命令                                                              |
+| --------------------------------- | ----------------------------------------------------------------- |
+| 浏览器开发                        | `pnpm dev`                                                        |
+| 桌面壳开发（热重载）              | `pnpm tauri dev` 或双击 `tools\start\start-tauri-dev.ps1`         |
+| 一键构建（安装包 + 发布到项目内） | `tools\build\build-all.ps1`                                       |
+| 仅 release 壳（不含安装包）       | `tools\build\build-tauri-release.ps1`                             |
+| 独立模式资源（standalone）        | `tools\build\build-standalone.ps1`                                |
+| 完整安装包（不发布）              | `pnpm tauri build --config src-tauri/tauri.updater-off.conf.json` |
+| 把打好的安装包发布到指定目录      | `node scripts/build/publish-desktop-bundle.mjs --root <dir>`      |
+| 组装免安装版（解压即用 zip）      | `pnpm package:portable`                                           |
+| 清理重建前端资源                  | `tools\build\rebuild-static.ps1`                                  |
 
 更详细的脚本职责、启动入口对比（`start-tauri.ps1` / `start-tauri-dev.ps1` / 壳自身）、CSP 与 standalone 模式说明，
 见 [`tools/README.md`](./tools/README.md)。
