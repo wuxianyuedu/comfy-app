@@ -205,10 +205,6 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "affected-launch-junit.mjs": {
-      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "affected-launch-load-retry.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -359,10 +355,6 @@
     },
     "checkout-status.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-actionlint.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-affected-tests.mjs": {
@@ -1376,10 +1368,6 @@
     "premerge-timing.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "probe-cnb-annotations.mjs": {
-      "what": "CNB commit 元数据的实测探针（GET / PUT / DELETE 一轮，只打状态码与响应片段）",
-      "why": "**读数件不是判据**：任何结果都退 0（spike 不许把流水线弄红），不判定、不改基线、不产出可挂账的结论；从不输出令牌值，只报「有没有」。规范 §13.5.33.15 的四条读数由它取得，后续采用元数据做归属主证据时复测也用它。它不接任何流水线（回调档的配置取自 master，格子放分支上不会被加载；PR 档那一格随 spike 分支一起撤），所以要靠 `cnb build start-build --config` 内联触发或本地手跑。登记在此是为了「脚本在场却没有执行者」不被读成漏账。"
     },
     "procs.mjs": {
       "what": "scripts 下的实现件",
@@ -2420,6 +2408,10 @@
     "retry.mjs": {
       "what": "脚本公共运行时的同步 / 异步重试 helper 模块（retrySync / retryAsync）",
       "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory.mjs": {
+      "what": "scripts 全量入口调用图盘点与只降不增规模基线（pnpm scripts:inventory）",
+      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，并按基线检查规模只降不增与无引用候选为零；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
     },
     "ship-explain.mjs": {
       "what": "`ship --explain` 聚合只读诊断命令的实现模块",
