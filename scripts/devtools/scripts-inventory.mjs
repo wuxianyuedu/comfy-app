@@ -169,7 +169,7 @@ function resolveTokens(line, fullSet, baseIndex) {
   /** @type {Set<string>} */
   const found = new Set();
   for (const m of line.matchAll(TOKEN)) {
-    const tok = (m[0] ?? "").replaceAll("\\", "/");
+    const tok = m[0].replaceAll("\\", "/");
     if (fullSet.has(tok)) found.add(tok);
     const base = tok.slice(tok.lastIndexOf("/") + 1);
     for (const s of baseIndex.get(base) ?? []) found.add(s);

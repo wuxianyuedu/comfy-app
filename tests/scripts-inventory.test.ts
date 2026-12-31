@@ -136,8 +136,12 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     expect(inv.problems).toEqual([]);
     for (const [key, before] of Object.entries(BEFORE)) {
       const now = inv.measured[key];
+      const limit = inv.max[key];
+      if (now === undefined || limit === undefined) {
+        throw new Error(`${key} 缺少读数`);
+      }
       expect(now, `${key} 必须低于盘点前读数`).toBeLessThan(before);
-      expect(inv.max[key], `${key} 基线不得高于当前实测`).toBeLessThanOrEqual(now);
+      expect(limit, `${key} 基线不得高于当前实测`).toBeLessThanOrEqual(now);
     }
     for (const item of baseline.independent) {
       expect(
@@ -165,8 +169,18 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     try {
       expect(main(["--report", rel])).toBe(0);
       const data = JSON.parse(fs.readFileSync(target, "utf8"));
-      expect(data.rows.length).toBeGreaterThan(700);
-      const sample = data.rows.find((r) => r.path === "scripts/devtools/tools-registry.mjs");
+      const rows = data.rows as Array<{
+        callers: Array<string>;
+        entrySources: Array<string>;
+        mtime: string;
+        path: string;
+        stage: string;
+      }>;
+      expect(rows.length).toBeGreaterThan(700);
+      const sample = rows.find((r) => r.path === "scripts/devtools/tools-registry.mjs");
+      if (sample === undefined) {
+        throw new Error("清单缺少样本行");
+      }
       expect(sample).toBeDefined();
       expect(sample.stage).toBe("开发工具");
       expect(sample.mtime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
