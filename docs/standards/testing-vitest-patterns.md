@@ -957,8 +957,10 @@ C 只认「仓库根」这一档：扫 `src/`、`src-tauri/src`、`e2e` 的判�
 
 **手工收临时 worktree 走 `pnpm worktree:remove <路径>`**：它按链接形态摘
 （junction 与 symlink 两形走同一条 Node 原语路径），只认 `lstat` 确认链接本体没了才让
-git 注销登记。别手敲 `cmd /c rmdir` 再丢掉退出码 —— 那一形对 MSYS symlink 会退 145
-且链接仍在，随后被 `worktree remove --force` 穿进主检出，把依赖树删空。
+git 注销登记；`node_modules` 是真目录时先同盘隔离再注销，超时与 git 非零退出分开报，
+git 半途失败由 Node 删目录并 `git worktree prune` 兜底，不留 prunable 半状态。别手敲
+`cmd /c rmdir` 再丢掉退出码 —— 那一形对 MSYS symlink 会退 145 且链接仍在，随后被
+`worktree remove --force` 穿进主检出，把依赖树删空。
 
 **执行者**：`tests/probe-worktree.test.ts`（三条：脏的四种形状逐项进克隆、
 中途抛错不留登记、建不出来时不退回真实树）与消费方自己的那份用例
