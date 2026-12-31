@@ -15,7 +15,7 @@ import { remoteModelRepository } from "~/lib/core/repository";
 import type { RemoteModel } from "~/server/db/schema";
 import { createCallerFactory } from "~/server/api/trpc";
 import { llmRouter } from "~/server/api/routers/llm";
-import { getTestDb } from "./helpers/test-db";
+import { getTestDb } from "./harness";
 import { makeCtx } from "./helpers/trpc";
 import { throughJsonWire } from "./helpers/wire-contract";
 

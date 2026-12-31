@@ -28,7 +28,7 @@ import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { makeCtx } from "../../../../tests/helpers/trpc";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 
 const createCaller = createCallerFactory(runRouter);
 const caller = () => createCaller(makeCtx());

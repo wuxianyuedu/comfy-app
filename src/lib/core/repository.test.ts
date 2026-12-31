@@ -29,7 +29,7 @@ import { projectRepository } from "~/lib/core/repository-project";
 import { workflowModelTagRepository } from "~/lib/core/repository-model-tag";
 import { skillRepository } from "~/lib/core/repository-skill";
 
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

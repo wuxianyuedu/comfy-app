@@ -20,7 +20,7 @@ import { normalizeProductionRun } from "~/lib/production/run-types";
 import { threeViewRefsOf } from "~/lib/workshop/acting-reference";
 import { execCharacterRedo } from "~/server/agent/run-character-redo";
 import { approvePendingChangesForProject } from "~/server/lib/change-request";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

@@ -203,7 +203,7 @@ vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";
 import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
-import { getTestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(settingRouter);

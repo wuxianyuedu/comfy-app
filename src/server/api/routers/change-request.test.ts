@@ -22,7 +22,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import * as schema from "~/server/db/schema";
 import { writeAiContentPatch } from "~/server/lib/change-request";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx, makeUser } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(appRouter);

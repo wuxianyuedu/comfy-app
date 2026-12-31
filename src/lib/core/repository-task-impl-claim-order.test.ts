@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTaskRepoImpl } from "./repository-task-impl";
 import { createRenderFarmRepo } from "./repository-render-farm";
 import { task } from "~/server/db/schema";
-import { createTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { createTestDb, seedUser } from "../../../tests/harness/test-db";
 
 const db = createTestDb();
 

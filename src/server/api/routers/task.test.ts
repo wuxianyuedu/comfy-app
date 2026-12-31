@@ -40,7 +40,7 @@ import {
   seedTask,
   seedWorkflowTemplate,
   type Row,
-} from "../../../../tests/helpers/test-db";
+} from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(taskRouter);

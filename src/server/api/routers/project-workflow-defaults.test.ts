@@ -12,7 +12,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { projectRouter } from "~/server/api/routers/project";
 import { projectRepository } from "~/lib/core/repository";
 import * as schema from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(projectRouter);

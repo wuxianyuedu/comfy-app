@@ -23,7 +23,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { seriesRouter } from "~/server/api/routers/series";
 import { seriesGenerationRouter } from "~/server/api/routers/series-generation";
 import * as schema from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createSeriesCaller = createCallerFactory(seriesRouter);

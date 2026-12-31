@@ -32,13 +32,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { projectRouter } from "~/server/api/routers/project";
 import { logger } from "~/lib/core/logger";
 import * as schema from "~/server/db/schema";
-import {
-  getTestDb,
-  seedUser,
-  seedProject,
-  seedTask,
-  type Row,
-} from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedProject, seedTask, type Row } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(projectRouter);

@@ -31,7 +31,7 @@ import * as schema from "~/server/db/schema";
 import { createCallerFactory } from "~/server/api/trpc";
 import { shareRouter } from "~/server/api/routers/share";
 import { runFFmpeg as runFFmpegMock } from "~/server/film/compose-ffmpeg";
-import { getTestDb, seedFilm, seedProduction, seedUser } from "./helpers/test-db";
+import { getTestDb, seedFilm, seedProduction, seedUser } from "./harness";
 import { errorEnvelope, makeCtx, makeUser } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(shareRouter);

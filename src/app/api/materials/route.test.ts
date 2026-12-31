@@ -86,7 +86,7 @@ vi.mock("~/server/auth/request-user", async () =>
 
 import { DELETE, GET, POST } from "./route";
 import { materialsRoot, SHARED_SCOPE } from "~/lib/media/materials";
-import { getTestDb, seedProject, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedProject, seedUser } from "../../../../tests/harness";
 
 const tdb = getTestDb();
 const ROOT = materialsRoot();

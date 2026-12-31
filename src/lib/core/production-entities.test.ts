@@ -15,7 +15,7 @@ import {
 } from "~/lib/core/production-entities-backfill";
 import { productionRepository } from "~/lib/core/repository-production";
 import * as schema from "~/server/db/schema";
-import { getTestDb, seedProduction, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedProduction, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "u1";

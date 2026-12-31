@@ -48,7 +48,7 @@ import {
   getAllowedLocalWorkflowRoots,
   getLocalWorkflowRoots,
 } from "~/server/api/routers/workflow-local-roots";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "./harness";
 import { errorEnvelope, makeCtx } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

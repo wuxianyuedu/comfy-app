@@ -8,7 +8,7 @@ vi.mock("./db", async () =>
 
 import { isRecord } from "~/lib/is-record";
 
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 import { auditLog } from "../db/schema";
 import { workshopDb } from "./db";
 import type { WorkshopSessionState } from "./types";
