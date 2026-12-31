@@ -43,16 +43,12 @@ pnpm run toolbox -- --open
 
 ## 它从哪读工具
 
-| 来源                      | 说明                                                                                                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/**/*.ps1`          | 用户入口（`tools/start` / `tools/build` / `tools/docs` / `tools/shadcn-registry` / `tools/database-studio`）。说明取文件头 `<# … #>` 注释；`tools/scripts/**` 与 `*.logic.ps1` 是逻辑件，不进目录 |
-| `package.json` 的精选脚本 | 清单在 `tools/toolbox/catalog.ts` 的 `SCRIPT_GROUPS`（质量门禁 / 设计审计 / 环境诊断 / 文档 / 测试取证 / 构建 / 数据库）。说明优先取目标脚本文件头注释，取不到才用兜底短句                        |
-
-- **设计审计**：`design:audit` / `design:audit:json` / `design:audit:render` 都在「设计审计」组。
-- **`.ps1` 的跨平台等价**：文件头写了 `跨平台等价：pnpm …` 的（如 `doctor.ps1`），
-  非 Windows 上直接显示并运行等价命令；没写的标「仅 Windows」，运行按钮禁用。
-- **Windows 命令形态**：自动解析 `pwsh`（回退 `powershell`），构造
-  `pwsh -NoProfile -ExecutionPolicy Bypass -File tools/...ps1`，与双击语义一致。
+- **唯一入口元数据**：`tools/tools.registry.json`。`pnpm tools:sync` 按现有 `.ps1` 薄入口与 `package.json` 脚本刷新/生成注册表与薄入口；`pnpm tools:check` 校验注册表、薄入口与实际脚本一致（当前口径见命令输出，如 `92 条工具、27 个薄入口一致`）。
+- **工具台读取顺序**：`tools/toolbox/catalog.ts` 的 `buildToolCatalog()` 优先走 `catalog-registry.ts` 的 `buildRegistryGroups()` 读取注册表；只有在没有注册表时才回退到旧扫描（`catalog-parts.ts` 的 `SCRIPT_GROUPS` + `tools/**/*.ps1` 扫描）。
+- **注册表里有什么**：脚本项来自 `package.json` 脚本（分组 / 说明 / danger / longRunning / targets 等元数据）；Windows 薄入口来自 `tools/**/*.ps1`（排除 `tools/scripts/**` 与 `*.logic.ps1`）。说明优先用注册表里的 `description`，脚本项缺省时回退到脚本目标文件头注释。
+- **回退路径（不是日常登记位置）**：`catalog-parts.ts` 的 `SCRIPT_GROUPS` 只作“无注册表回退”的兜底清单；`catalog.ts` 里的 PS1 扫描与 danger/targets 表也属于回退路径。日常新增/修改入口不要只改它们。
+- **`.ps1` 跨平台等价**：文件头写了 `跨平台等价：pnpm …` 的（如 `doctor.ps1`），非 Windows 上直接显示并运行等价命令；没写的标「仅 Windows」，运行按钮禁用。
+- **Windows 命令形态**：自动解析 `pwsh`（回退 `powershell`），构造 `pwsh -NoProfile -ExecutionPolicy Bypass -File tools/...ps1`，与双击语义一致。
 
 ## 怎么用
 
@@ -91,17 +87,26 @@ pnpm run toolbox -- --open
 
 ## 加一个工具
 
-- **`.ps1`**：按 `tools/<分类>/` 约定加入口，文件头写 `<# 文件名 — 一句话作用 … #>`；
-  有跨平台等价就写 `跨平台等价：pnpm …`。下次启动自动出现，无需改代码。
-- **`package.json` 脚本**：在 `tools/toolbox/catalog.ts` 的 `SCRIPT_GROUPS` 加一行
-  `{ name, fallback }`；说明会自动从脚本目标文件头取。契约用例
-  `tests/toolbox-catalog.test.ts` 会核对真仓库里 `design:audit` / `doctor.ps1` /
-  `fetch-daily-shell.ps1` 等条目在场且说明非空。
+- **新增 / 修改 `.ps1` 薄入口**：Windows 双击入口由 `scripts/devtools/tools-registry.mjs` 根据
+  `tools/tools.registry.json` 生成（薄入口文件头会标注“请勿手改”）。新增时在注册表里登记条目
+  （`id` / `groupId` / `label` / `description` / `entry` / `kind=ps1` 等），再运行
+  `pnpm tools:sync` 生成/刷新 `tools/<分类>/xxx.ps1`，最后 `pnpm tools:check` 校验。不要手改
+  生成出来的薄入口，也不要只改 `catalog.ts` / `SCRIPT_GROUPS`。
+- **新增 / 修改 `package.json` 脚本入口**：先在 `package.json` 加/改脚本，再运行 `pnpm tools:sync`
+  更新 `tools/tools.registry.json`（补分组、说明、danger/longRunning/targets 等元数据），最后
+  `pnpm tools:check` 确认注册表与实际入口一致。`catalog-parts.ts` 的 `SCRIPT_GROUPS` 只作
+  无注册表回退，不是主登记表。
+- **校验**：`pnpm tools:check` 会检查薄入口与注册表一致；契约用例
+  `tests/toolbox-catalog.test.ts` 仍核对目录构建/回退路径等关键行为（含 `design:audit` /
+  `doctor.ps1` / `fetch-daily-shell.ps1` 等条目）。
 
 ## 相关文件
 
+- 入口注册表：`tools/tools.registry.json`（唯一入口元数据；`pnpm tools:sync` / `pnpm tools:check`）
 - 服务入口：`tools/toolbox/server.ts`（`pnpm toolbox`）
-- 目录解析：`tools/toolbox/catalog.ts`
+- 目录解析：`tools/toolbox/catalog.ts`（优先注册表；无注册表时回退扫描）
+- 注册表读取：`tools/toolbox/catalog-registry.ts`
+- 回退清单/解析：`tools/toolbox/catalog-parts.ts`（`SCRIPT_GROUPS` 仅回退）
 - 静态页面：`tools/toolbox/public/`（`index.html` / `app.js` / `app-ui.js` / `style.css`）
 - 执行器：`src/lib/console/console-run.ts`（与应用内控制台同一份）
 - 用例：`tests/toolbox-catalog.test.ts`

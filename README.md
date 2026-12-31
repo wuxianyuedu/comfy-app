@@ -424,7 +424,7 @@ pnpm dev          # 前端开发服务器
 pnpm agent:film   # 工坊 AI 自主成片 CLI（发起 / 控制 / 状态 / 评审；用法见 docs/guides/agent-film-cli.md）
 pnpm build        # Next.js 生产构建（standalone）
 pnpm check        # eslint + tsc --noEmit
-pnpm verify:changed # 本地可信增量校验：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（文档面命中才跑 docs 那两档；退出码 0 绿 / 1 红 / 2 没跑起来）
+pnpm verify:changed # 本地可信增量校验：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑；退出码 0 绿 / 1 红 / 2 没跑起来）
 pnpm ship         # 交出去：提交 → push → 开 PR → 等 CI（--mode auto 全托管 / --mode confirm 关键步确认 / 合并要显式）
 pnpm ship:wait    # 确定性等待后台 ship 出终态（短间隔 + 明确终止条件 + 总上限；坏消息立即返回，禁止命令间插无意义 sleep）
 pnpm report:session --range A..B  # 开发汇报骨架（第五节：本轮发现**已立案的号**，不是「要不要提单」的待办；§13.10.9 / §13.10.14）
