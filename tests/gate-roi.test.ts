@@ -313,7 +313,7 @@ describe("gates:roi —— 维护热度：一次 git 全取", () => {
     /* 本仓有 20+ 份中文名规范文档：默认 `core.quotePath=true` 会把它们的路径变成
      * `"docs/standards/15-\351\231\204\345\275\225.md"`，与真路径对不上 ⇒ 维护热度那一栏
      * 对那些文件恒数成 0。静态判据在 tests/git-path-quoting.test.ts，这里钉住本脚本带它。 */
-    const src = readFileSync(path.join(ROOT, "scripts", "gates", "gate-roi.mjs"), "utf8");
+    const src = readFileSync(path.join(ROOT, "scripts", "gates", "gate-roi-parts.mjs"), "utf8");
     expect(src).toContain("core.quotePath=false");
   });
 
@@ -379,11 +379,15 @@ describe("gates:roi —— CLI 三态", () => {
 });
 
 /** 起一次 CLI；失败形状用运行时守卫取字段，不走 `as` 断言。 */
-function runCli(args: Array<string>): { code: number; output: string } {
+function runCli(
+  args: Array<string>,
+  extraEnv: Record<string, string | undefined> = {},
+): { code: number; output: string } {
   try {
     const output = execFileSync(process.execPath, [SCRIPT, ...args], {
       cwd: ROOT,
       encoding: "utf8",
+      env: { ...process.env, ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 120_000,
       maxBuffer: 16 * 1024 * 1024,

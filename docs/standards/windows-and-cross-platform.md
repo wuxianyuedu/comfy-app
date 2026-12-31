@@ -573,6 +573,7 @@ pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 | 独立工具台（不进主应用：按分组列出 `tools、**、*.ps1` 与精选 `pnpm` 脚本、显示文件头注释、点选运行并实时看输出、 双击入口）                     | `tools/start/toolbox.ps1`（双击 → `pnpm toolbox --open`：启动服务并自动用系统默认浏览器打开）           | `tools/toolbox/entry.mjs`（`pnpm toolbox [--port <n>] [--open]` 的跨平台入口：装 tsx 钩子后加载 `tools/toolbox/server.ts`；参数解析 `tools/toolbox/args.ts`、目录解析 `tools/toolbox/catalog.ts`、静态页 `tools/toolbox/public/`；只绑回环地址、运行请求只收工具 id；指南 `docs/guide-toolbox.md`，契约测试 `tests/toolbox-catalog.test.ts`、`tests/toolbox-entry.test.ts`） |
 
 | Turbopack dev 持久缓存回滚循环的频率上报（观察期：本单评论即频率账，报告过多再回退默认值） | 暂无 Windows 双击入口：按需档，`pnpm dev:cache:report` 在两侧同形 | 采集平台 / Node / Next / 分支 / HEAD / 缓存档 / 最近 nextjs 日志尾部 → 默认落 `.tmp/dev-cache-report.md`，`--post` 经 `pnpm ship --comment` 评论到；契约测试 `tests/report-dev-cache.test.ts`；口径见 §1.8.2 |
+| 刷新平台重档耗时样本（门禁 ROI 盘点的第三份来源） | 暂无 Windows 双击入口：按需档，`pnpm gates:roi:refresh` 在两侧同形 | `scripts/gates/refresh-heavy-timing.mjs`（拉取 GA `pr-gate-heavy-gates` 产物并写入 `.tmp/timing/comfy-platform-heavy-timing.json`；契约测试 `tests/heavy-timing-refresh.test.ts`） |
 
 **为什么 `.mjs` 里不写中文**：门禁/构建期模块会经 Next 的 `next-code-frame` 渲染，
 而它按**字节**切串——高亮区间端点落在多字节字符内部时 Rust 侧直接 panic、整个
