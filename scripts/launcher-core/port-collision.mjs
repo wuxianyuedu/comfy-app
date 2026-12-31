@@ -74,6 +74,50 @@ export function isAppDevServerCmdline(cmdline, root = process.cwd()) {
   return false;
 }
 
+/**
+ * 命令行是否属于本检出的开发实例进程形态（总览归属与回收前复核共用）。
+ *
+ * 在 `isAppDevServerCmdline`（dev / start / next CLI）之上补上编排器
+ * `scripts/dev-launcher.mjs`：它本身不监听端口，但在 `dev:status` 里属于本检出的
+ * 开发实例并计入常驻内存。只有根路径、却既不是应用服务也不是编排器的进程
+ * （如命令行参数里带检出路径的 `rg.exe`、编辑器）不算实例，也不得进入回收面。
+ * @param {string} cmdline @param {string} root @returns {boolean}
+ */
+export function isAppInstanceCmdline(cmdline, root) {
+  const text = normPathText(cmdline);
+  const base = normPathText(root).replace(/\/+$/, "");
+  if (!text || !base || !hasRootBoundary(text, base)) {
+    return false;
+  }
+  if (isAppDevServerCmdline(cmdline, root)) {
+    return true;
+  }
+  const needle = `${base}/scripts/dev-launcher.mjs`;
+  let at = text.indexOf(needle);
+  while (at !== -1) {
+    const next = text.charAt(at + needle.length);
+    if (next === "" || next === '"' || next === "'" || /\s/.test(next)) {
+      return true;
+    }
+    at = text.indexOf(needle, at + 1);
+  }
+  return false;
+}
+
+/** 命令行文本里出现检出根且后一位是路径边界（前缀兄弟检出不算）。
+ * @param {string} text @param {string} base @returns {boolean} */
+function hasRootBoundary(text, base) {
+  let at = text.indexOf(base);
+  while (at !== -1) {
+    const next = text.charAt(at + base.length);
+    if (next === "" || next === "/") {
+      return true;
+    }
+    at = text.indexOf(base, at + 1);
+  }
+  return false;
+}
+
 /* 另一检出的启动脚本根：命令行里出现 `<别的根>/scripts/dev.mjs|start.mjs`。
  * Windows 盘符形态与 POSIX 形态分列（`/` 路径里含空格时不硬猜，落 otherAppServer）。 */
 const CHECKOUT_APP_WIN_RE = /(?<root>[a-z]:\/[^"]*?)\/scripts\/(?:dev|start)\.mjs(?=$|[\s"'])/;

@@ -63,12 +63,70 @@ describe("归属：命令行落在哪个检出根内", () => {
     const table = [
       { pid: 10, ppid: 1, rssBytes: 100, cmdline: `node ${ROOT_A}/scripts/dev.mjs` },
       { pid: 20, ppid: 10, rssBytes: 200, cmdline: `node ${ROOT_B}/scripts/dev.mjs` },
+      {
+        pid: 21,
+        ppid: 10,
+        rssBytes: 200,
+        cmdline: `node ${ROOT_B}/node_modules/next/dist/bin/next dev`,
+      },
       { pid: 30, ppid: 1, rssBytes: 300, cmdline: "node /usr/lib/other-tool.js" },
     ];
     const a = processesOfRoot(table, new Map([[10, [3311]]]), ROOT_A);
     expect(a.map((p) => p.pid)).toEqual([10]);
     expect(a[0]?.port).toBe(3311);
     expect(a.some((p) => p.pid === 20)).toBe(false);
+  });
+
+  it("processesOfRoot 只认应用进程形态：带检出路径的 rg.exe / 编辑器不算实例", () => {
+    const table = [
+      { pid: 10, ppid: 1, rssBytes: 100, cmdline: `node ${ROOT_A}/scripts/dev.mjs -p 3311` },
+      { pid: 11, ppid: 1, rssBytes: 200, cmdline: `node ${ROOT_A}/scripts/dev-launcher.mjs` },
+      {
+        pid: 12,
+        ppid: 1,
+        rssBytes: 300,
+        cmdline: `node ${ROOT_A}/node_modules/next/dist/bin/next dev --turbopack`,
+      },
+      {
+        pid: 40,
+        ppid: 1,
+        rssBytes: 32_768,
+        cmdline: `"C:\\Tools\\rg.exe" --no-follow ${ROOT_A}/src`,
+      },
+      { pid: 41, ppid: 1, rssBytes: 4096, cmdline: `"C:\\Tools\\Code.exe" ${ROOT_A}` },
+    ];
+    const got = processesOfRoot(table, new Map([[40, [3752]]]), ROOT_A);
+    expect(got.map((p) => p.pid)).toEqual([10, 11, 12]);
+    expect(got.some((p) => p.pid === 40 || p.pid === 41)).toBe(false);
+  });
+
+  it("只有带检出路径的 rg.exe 时：总览不把它算成实例进程，dev:clean 计划也不列候选", () => {
+    const table = [
+      {
+        pid: 40,
+        ppid: 1,
+        rssBytes: 32_768,
+        cmdline: `"C:\\Tools\\rg.exe" --no-follow ${ROOT_A}/src`,
+      },
+    ];
+    const reading = buildInstancesReading({
+      root: ROOT_A,
+      records: [],
+      table,
+      listening: new Map([[40, [3752]]]),
+      now: 5_000_000,
+    });
+    const inst = reading.instances.find((i) => i.root === ROOT_A);
+    expect(inst?.pids).toEqual([]);
+    expect(inst?.processes).toEqual([]);
+    expect(inst?.rssBytes).toBe(0);
+    expect(reading.processes).toEqual([]);
+
+    const plan = planInstanceClean(reading.instances, { all: true });
+    expect(plan.targets).toEqual([]);
+    expect(plan.skipped.some((s) => s.root === ROOT_A && s.reason.includes("没有命令行"))).toBe(
+      true,
+    );
   });
 
   it("rootFromCmdline 认得 dev.mjs 与 next bin 两种形态", () => {
@@ -372,6 +430,33 @@ describe("清理计划（planInstanceClean / planOrphanTargets）", () => {
 });
 
 describe("清理执行（reapInstanceTargets）：动手前逐 PID 复核归属", () => {
+  it("命令行含检出路径但不是应用进程（rg.exe / 编辑器）⇒ 跳过不杀", async () => {
+    const calls: Array<number> = [];
+    const result = await reapInstanceTargets(
+      [{ root: ROOT_A, reason: "孤儿", pids: [40, 41], live: false }],
+      {
+        readCommandLines: vi.fn(() =>
+          Promise.resolve(
+            new Map([
+              [40, `"C:\\Tools\\rg.exe" --no-follow ${ROOT_A}/src`],
+              [41, `"C:\\Tools\\Code.exe" ${ROOT_A}`],
+            ]),
+          ),
+        ),
+        reap: vi.fn(({ pid }: { pid: number }) => {
+          calls.push(pid);
+          return Promise.resolve({ ok: true, via: "taskkill" });
+        }),
+        readTable: vi.fn(() => Promise.resolve([])),
+        clearRecord: vi.fn(),
+      },
+    );
+    expect(calls).toEqual([]);
+    expect(result.reaped).toBe(0);
+    expect(result.skippedForeign).toBe(2);
+    expect(result.failed).toBe(0);
+  });
+
   it("命令行验不出归属（PID 复用）⇒ 跳过不杀", async () => {
     const calls: Array<number> = [];
     const result = await reapInstanceTargets(
