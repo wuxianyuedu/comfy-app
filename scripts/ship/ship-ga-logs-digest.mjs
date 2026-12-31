@@ -211,10 +211,9 @@ function diagFields(g) {
  */
 function parsePoint(raw) {
   const line = cleanLine(raw);
-  if (line === "" || NOISE.some((re) => re.test(line))) {
+  if (line === "" || line.includes("[读数]") || NOISE.some((re) => re.test(line))) {
     return null;
   }
-  if (line.includes("[读数]")) return null; // 棘轮读数行：只读数不阻断
   if (line.includes("##[error]")) {
     const body = line.split("##[error]").slice(1).join("##[error]").trim();
     if (NOISE.some((re) => re.test(body))) {
