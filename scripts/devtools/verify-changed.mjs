@@ -11,9 +11,9 @@
  *
  *   ① format    → `scripts/gates/check-format.cjs --changed`（改动面 ∩ 扫描面）
  *   ② docs      → `scripts/gates/check-doc-references.cjs`（= `pnpm doc:check`）；改动面
- *                 命中文档面（`docs/**` / `README.md` / `AGENTS.md` / `CHANGELOG.md` /
- *                 `.githooks/pre-commit`）才跑，碰 `AGENTS.md` 那张改动范围表或它的
- *                 数据源时按需加跑 `scripts/docs/doc-reading-table.mjs --check`
+ *                 命中文档面或**权威源面**（`scripts/docs/doc-check-face.mjs`：它从源码 /
+ *                 配置现读的那几份）才跑，碰 `AGENTS.md` 那张改动范围表或它的数据源时
+ *                 按需加跑 `scripts/docs/doc-reading-table.mjs --check`
  *   ③ lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
  *                 `--type-aware`、`--deny-warnings`），目标换成改动面里的源码文件
  *   ④ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
@@ -54,8 +54,10 @@ import { gateResult } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep, runPnpmSync } from "../lib/proc.mjs";
-import { faceMatches } from "../gates/fixed-gate-input-faces.mjs";
+import { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits } from "../docs/doc-check-face.mjs";
 import { lintArgvOf } from "../gates/recompute-lint.mjs";
+
+export { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits };
 
 const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[verify:changed]";
@@ -110,47 +112,6 @@ export function parseArgs(argv) {
  */
 export function sourceTargetsOf(files, exists = (rel) => fs.existsSync(path.join(ROOT, rel))) {
   return files.filter((rel) => SOURCE_EXTENSIONS.has(path.extname(rel)) && exists(rel));
-}
-
-/**
- * 「文档面」的触发面：`check-doc-references.cjs` 读的那几类文件 + 它自己的登记表。
- *
- * 为什么不是「改了 `docs/**` 就算」（口径见 `scripts/gates/check-doc-references.cjs`）：
- * 它判的既有 `SCOPED_DOCS`（`docs/standards/**`、`docs/guides/**`、`docs/product/**`），
- * 也有 `AGENTS.md` / `README.md` / `docs/README.md` / `docs/reference-facts.md` /
- * `CHANGELOG.md` 那几份根级入口，还有 `package.json`（`checkLedgerCommands` 与
- * 「哪条命令在哪跑」那几条对着它核）与 `.githooks/pre-commit`（§13.1 清单 ⇄ D 组
- * 逐条一致）。改这几份会把它弄红，漏掉哪一条就等于留一个「本地绿、提交被拦」的口。
- */
-const DOC_FACE = [
-  "docs/**",
-  "README.md",
-  "AGENTS.md",
-  "CHANGELOG.md",
-  "docs/reference-facts.md",
-  "package.json",
-  ".githooks/pre-commit",
-];
-
-/** `doc-reading-table.mjs --check` 的输入面：那张表本体 + 它的数据源（`AGENTS.md` 里那段是产物）。 */
-const READING_TABLE_FACE = [
-  "AGENTS.md",
-  "scripts/docs/doc-reading-map.mjs",
-  "scripts/docs/doc-reading-table.mjs",
-];
-
-/**
- * 改动面有没有碰到这份「面」。
- *
- * 匹配语义不另写一份：复用 `scripts/gates/fixed-gate-input-faces.mjs` 的 `faceMatches`
- * （与 `pnpm gates:which` / `doc-reading-map.mjs` 同一份 glob 口径）。
- *
- * @param {string[]} files 仓库相对路径
- * @param {readonly string[]} patterns
- * @returns {boolean}
- */
-export function faceHits(files, patterns = DOC_FACE) {
-  return files.some((rel) => patterns.some((p) => faceMatches(rel, p)));
 }
 
 /**
@@ -260,17 +221,17 @@ function runFormat() {
 /**
  * 跑 docs 档（`check-doc-references.cjs` = `pnpm doc:check`）。
  *
- * 改动面没碰文档面时按面跳过（它判的是文档里的裸值 / 路径 / 命令与权威源一致，
- * 与源码改动无关）；碰了就一定跑 —— 它在平台侧与 D0 里都会跑，本地漏掉这一档
- * 的结果正是「四档全绿、提交时被拦」。
+ * 改动面没碰文档面也没碰权威源面时按面跳过（两面都没动时它判的结论逐字相同）；
+ * 碰了就一定跑 —— 它在平台侧与 D0 里都会跑，本地漏掉这一档的结果正是
+ * 「四档全绿、提交时被拦」（面与「为什么是两面」见 `scripts/docs/doc-check-face.mjs`）。
  *
  * @param {string[]} files
  * @param {string} [root] 仓库根（判据按它算自己的根；用例在一次性克隆里跑它）
  * @returns {{code: number, detail: string, tail: string}}
  */
 export function runDocReferences(files, root = ROOT) {
-  if (!faceHits(files, DOC_FACE)) {
-    return { code: 0, detail: "改动面没碰文档面 —— 按面未触及跳过", tail: "" };
+  if (!docFaceHits(files)) {
+    return { code: 0, detail: "改动面没碰文档面与权威源面 —— 按面未触及跳过", tail: "" };
   }
   const r = runGateStep(process.execPath, ["scripts/gates/check-doc-references.cjs"], {
     cwd: root,
