@@ -1,15 +1,15 @@
 /** 编排器行为测试：合同落库、按镜顺序入队、失败补偿取消、QA 前置拒绝。 */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("~/lib/core/repository-production", () => ({
   productionRepository: { patchContent: vi.fn() },
 }));
-vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: vi.fn() }));
+vi.mock("~/lib/comfyui/enqueue", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory38(),
+);
 vi.mock("~/lib/workshop/workflow-run.server", () => ({ createWorkflowRunTask: vi.fn() }));
 
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";

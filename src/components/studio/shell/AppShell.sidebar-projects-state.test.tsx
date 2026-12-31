@@ -10,7 +10,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AppShell } from "./AppShell";
 import { ToastProvider } from "../panels/ToastProvider";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory13(),
+);
 
 if (typeof window.matchMedia !== "function") {
   window.matchMedia = (query: string): MediaQueryList => ({

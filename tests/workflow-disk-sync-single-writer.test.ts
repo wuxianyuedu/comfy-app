@@ -7,7 +7,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 
@@ -15,14 +14,10 @@ const { getSettingsMock } = vi.hoisted(() => ({
   getSettingsMock: vi.fn(() => ({ autoSyncLocalWorkflow: false })),
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();
   return {

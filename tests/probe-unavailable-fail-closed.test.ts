@@ -29,10 +29,9 @@ const mocks = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock("node:child_process", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  execFile: mocks.execFile,
-}));
+vi.mock("node:child_process", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory77(importOriginal, mocks),
+);
 
 const tmpDirs: Array<string> = [];
 /** 一个绝不会有会话锚点的空检出根。 */

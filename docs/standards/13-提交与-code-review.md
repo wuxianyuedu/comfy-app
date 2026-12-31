@@ -206,6 +206,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
 ✅ node scripts/gates/check-issue-refs.mjs --staged # 仓库内容不留 tracker 号（硬规则 34 / §13.13）：本次暂存的新增行里出现「`#` 紧跟数字」即红；全仓 `--all` 是每日档的读数档（不判红）
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
+✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 §13.5.17）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）

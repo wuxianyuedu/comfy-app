@@ -31,9 +31,11 @@ const {
   readAllLogs: vi.fn<(taskId: string) => Promise<Array<Record<string, unknown>>>>(),
   getLogs: vi.fn<(taskId: string) => Array<Record<string, unknown>>>(),
 }));
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 vi.mock("~/lib/core/repository", () => ({
   taskRepository: {
     findByIdForUser: (userId: string, id: string) => findByIdForUser(userId, id),

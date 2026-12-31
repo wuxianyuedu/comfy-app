@@ -46,9 +46,9 @@ const trpcMock = {
 };
 
 vi.mock("~/trpc/react", () => ({ useTRPC: () => trpcMock }));
-vi.mock("~/components/studio/panels/ToastProvider", () => ({
-  useToast: () => toast,
-}));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory55(() => toast),
+);
 vi.mock("~/lib/file-io", () => ({
   readFileAsDataUrl: () => Promise.resolve("data:image/png;base64,AAA"),
 }));

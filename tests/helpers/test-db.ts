@@ -519,7 +519,7 @@ function sqliteProxyHost(client: Database.Database) {
     }
   };
 }
-
+/** @deprecated 新用例从 `tests/harness` 取 `createTestDb()`（带 reset / dispose / seed 工厂，对照表见 docs/guides/TESTING.md §统一测试脚手架）。 */
 export function createTestDb(): TestDb {
   /* 与生产同一条注入路径：读侧 JSON 列校验器由数据层创建、驱动层调用。 */
   setJsonColumnRowValidator(createJsonColumnRowValidator());
@@ -633,7 +633,7 @@ export function createTestDb(): TestDb {
   return api;
 }
 
-/** 取当前测试文件已创建的内存 db（须先触发 ~/server/db 的 mock 工厂）。 */
+/** 取当前测试文件已创建的内存 db（须先触发 ~/server/db 的 mock 工厂）。 @deprecated 新用例从 `tests/harness` 取 `getTestDb()` / `createCaller()`；这条路径只服务已走旧建库形态的存量用例。 */
 export function getTestDb(): TestDb {
   if (!currentDb) {
     throw new Error('test db 未初始化：请先 vi.mock("~/server/db") 并导入被测 router');

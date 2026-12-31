@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Scene, Shot } from "~/lib/workshop/types";
 import { characterSchema } from "~/lib/workshop/types";
 
-vi.mock("./repository", () => ({}));
+vi.mock("./repository", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
 
 import { rebuildShotPrompts } from "./orchestrator-core";
 

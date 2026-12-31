@@ -17,11 +17,12 @@ const orchestrator = vi.hoisted(() => ({
   setMeta: vi.fn(() => ({ visualBible: "暖色胶片", negativeExtra: "lowres" })),
 }));
 
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 /** 必需的媒体执行器占位出口：目录工具用例只关心新增的可选目录方法。 */
 function requiredMediaStubs() {

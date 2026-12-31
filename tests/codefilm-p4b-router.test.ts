@@ -4,24 +4,17 @@
  *  仓储走真内存 SQLite（`vi.mock("~/server/db")`），验的是 router 接线与归属语义。
  */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
-import type * as AppRuntimeLogModule from "~/lib/log/app-runtime-log";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-vi.mock("~/lib/log/app-runtime-log", async (importOriginal) => ({
-  ...(await importOriginal<typeof AppRuntimeLogModule>()),
-  createAppRuntimeLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
+vi.mock("~/lib/log/app-runtime-log", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory78(importOriginal),
+);
 /* 与本单无关的既有 P1/P2/P3 出口：只验证接线，换成确定性假件。 */
 vi.mock("~/lib/codefilm/contract-compiler.server", () => ({
   compileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),

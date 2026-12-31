@@ -29,12 +29,9 @@ beforeEach(() => {
   getComfyRuntimeSnapshot.mockResolvedValue({ running: false });
 });
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/comfy/stats", () => {
   it("在线：转发采集结果并补 processAlive，且不覆盖采集器自己的字段", async () => {

@@ -24,9 +24,11 @@ const { requireRequestUser, probeComfyUi, ensureComfyUiReady, logger } = vi.hois
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 
 vi.mock("~/lib/comfyui/lifecycle", () => ({
   probeComfyUi: (ms: number) => probeComfyUi(ms),
@@ -34,7 +36,9 @@ vi.mock("~/lib/comfyui/lifecycle", () => ({
   COMFYUI_AUTOSTART_TIMEOUT_MS: 120_000,
 }));
 
-vi.mock("~/server/lib/logger", () => ({ logger }));
+vi.mock("~/server/lib/logger", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 beforeEach(() => {
   requireRequestUser.mockReset();

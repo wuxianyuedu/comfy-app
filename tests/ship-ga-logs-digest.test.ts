@@ -440,24 +440,24 @@ describe("⑩ 其他判据证据形状：P/Z/✗/计数/裸路径/[没跑起来]
   });
 
   /* 现场（一张 PR 的判红日志）：`--brief` 报「失败点 2 条」，其中一条是
-   * `· tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）`
+   * `· [读数] tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）`
    * —— 那是 `check-file-structure.cjs` 的 R5 **棘轮读数**（改过但没改大的收缩建议，
-   * 同格那一跑判绿），不是失败点。同族的 `· <文件>（3 处）` 照旧要收。 */
-  it("R5 棘轮读数行不是失败点，同族真红证据行（· <文件>（3 处））照旧是", () => {
+   * 同格那一跑判绿），不是失败点。判决者用 `[读数]` 标记声明语义，摘要不再靠「本次/当前」措辞反推。 */
+  it("R5 棘轮读数行（[读数] 标记）不是失败点，同族真红证据行照旧是", () => {
     const ratchet = [
       "[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦）：1 个",
-      "  · tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）",
+      "  · [读数] tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）",
     ];
     expect(isFailureEvidenceLine(ratchet[1] ?? "")).toBe(false);
     expect(extractFailureDigest(ratchet.join("\n")).total).toBe(0);
     expect(renderCommentDigest(extractFailureDigest(ratchet.join("\n")))).toBe("");
-    /* 同族另一形（基础设施档的 `棘轮读数 <文件>（…）`）同样不是失败点。 */
+    /* 同族另一形（基础设施档的棘轮读数）也带同一标记，同样不是失败点。 */
     expect(
       isFailureEvidenceLine(
-        "  · 棘轮读数 scripts/gates/big.mjs（基线 900 行 > 推荐 500，本次 890 行；建议收到 ≤ 870 行）",
+        "  · [读数] scripts/gates/big.mjs（基线 900 行 > 推荐 500，本次 890 行；建议收到 ≤ 870 行）",
       ),
     ).toBe(false);
-    /* 判红那一档括注写的是「当前」：那不是读数，收进失败点。 */
+    /* 判红那一档没有 [读数] 标记：那不是读数，收进失败点。 */
     expect(
       isFailureEvidenceLine(
         "  · scripts/gates/big.mjs（基线 900 行 > 推荐 500，当前 890 行；建议收到 ≤ 870 行）",

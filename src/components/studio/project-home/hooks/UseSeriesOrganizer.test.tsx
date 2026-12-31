@@ -24,7 +24,9 @@ const backend = vi.hoisted(() => ({
 
 const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
 
-vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 vi.mock("~/trpc/react", () => ({
   useTRPC: () =>

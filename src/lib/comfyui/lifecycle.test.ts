@@ -84,9 +84,9 @@ vi.mock("~/lib/log/log-paths", () => {
     SERVICES_LOG_DIR: dir,
   };
 });
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory30(),
+);
 /* win32 的 stopComfyUiProcess 经 taskkill 杀整棵进程树；不 mock 的话
  * vi.mocked(exec) 拿到的是真函数，「is not a spy」直接抛错（该断言只在 win32
  * 分支走到，Linux CI 察觉不到）。回调由桩同步调用，收口流程才能走完；spawn

@@ -5,21 +5,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory56(importOriginal),
+);
 vi.mock("~/lib/comfyui/executor-continuation", () => ({ kickQueue: vi.fn() }));
-vi.mock("~/lib/comfyui/executor-mode", () => ({
-  resolveExecutorClaim: vi.fn(() => "inline" as const),
-}));
+vi.mock("~/lib/comfyui/executor-mode", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory31(),
+);
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { productionRepository } from "~/lib/core/repository-production";

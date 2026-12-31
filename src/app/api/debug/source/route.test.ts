@@ -14,9 +14,11 @@ const { requireRequestUser, readFile, stat } = vi.hoisted(() => ({
   stat: vi.fn<(p: string) => Promise<{ mtime: Date; size: number }>>(),
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 
 vi.mock("fs", () => ({
   promises: {

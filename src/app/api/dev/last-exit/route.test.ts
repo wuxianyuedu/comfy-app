@@ -44,12 +44,9 @@ async function get(): Promise<{ currentRunId: unknown; record: unknown }> {
   return { currentRunId: raw["currentRunId"], record: raw["record"] };
 }
 
-vi.mock("next/server", async (importOriginal) => {
-  const actual = await importOriginal();
-  const { nextServerConnectionMockBoundary } =
-    await import("../../../../../tests/helpers/wire-mock-boundary");
-  return nextServerConnectionMockBoundary(actual);
-});
+vi.mock("next/server", async (importOriginal) =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory21(importOriginal),
+);
 
 describe("GET /api/dev/last-exit", () => {
   it("回记录原文与当前 runId（判「说的是不是上一次」由调用方做）", async () => {

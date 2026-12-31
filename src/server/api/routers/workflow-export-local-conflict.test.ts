@@ -2,8 +2,6 @@
  * 转本地同名冲突（ISSUE #5659）：`localConflicts` 查同名 + 差异；`exportForLocalEdit`
  * 的 `mode` 默认 block、overwrite 不落重复、rename 唯一改名。mock 同 app-mode 用例。
  */
-import type * as LoggerModule from "~/lib/core/logger";
-import type * as EnvfileModule from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,19 +14,16 @@ const { getSessionMock } = vi.hoisted(() => ({
     Promise.resolve(null),
   ),
 }));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
 vi.mock("~/server/better-auth", () => ({ auth: { api: { getSession: getSessionMock } } }));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-vi.mock("~/lib/envfile", async (importOriginal) => ({
-  ...(await importOriginal<typeof EnvfileModule>()),
-  readEnvVar: vi.fn(() => null),
-}));
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
+vi.mock("~/lib/envfile", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory35(importOriginal),
+);
 let workDir: string;
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();

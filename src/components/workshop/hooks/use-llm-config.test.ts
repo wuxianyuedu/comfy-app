@@ -6,9 +6,8 @@ import { httpBatchStreamLink } from "@trpc/client";
 import SuperJSON from "superjson";
 import { describe, expect, it, afterAll, afterEach, beforeAll } from "vitest";
 
-import { createTestQueryClient } from "../../../../tests/helpers/render-with-providers";
-import { createTestTRPC, testTrpcEndpoint } from "../../../../tests/helpers/test-trpc";
-import { setupTrpcServer } from "../../../../tests/helpers/trpc-msw";
+import { createTestQueryClient, createTestTRPC } from "../../../../tests/harness";
+import { setupTrpcServer, testTrpcEndpoint } from "../../../../tests/harness/render";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 
 import { useLLMConfig } from "./use-llm-config";

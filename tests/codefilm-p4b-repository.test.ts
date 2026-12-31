@@ -4,10 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
 
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
 import { twoShotBlenderContract } from "./helpers/codefilm-contract-fixture";

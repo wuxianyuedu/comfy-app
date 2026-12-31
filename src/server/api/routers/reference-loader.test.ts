@@ -13,16 +13,15 @@ import type { ReferenceLoaderPreset } from "~/lib/workshop/reference-loader-pres
 
 const { objectInfo } = vi.hoisted(() => ({ objectInfo: { fetchObjectInfo: vi.fn() } }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/comfyui/raw", async (importOriginal) => {
   const actual = await importOriginal<typeof RawModule>();
   return { ...actual, fetchObjectInfo: objectInfo.fetchObjectInfo };

@@ -6,11 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { schemaWriteBlockMessage, type SchemaSyncStatus } from "~/server/schema-status";
 
-vi.mock("~/server/workshop/orchestrator", () => ({}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 const STALE: SchemaSyncStatus = {
   ok: true,

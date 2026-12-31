@@ -1,4 +1,6 @@
 // ship 的取数判据（原 `tests/ship.test.ts` 第四批分片，用例体逐行搬移、不重排）：那次改动 绿是谁给的 + 合并验真回读。
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CODE } from "../../scripts/ship/ship-core.mjs";
 import type { FakeResult } from "../helpers/ship-fixtures";
@@ -8,6 +10,7 @@ import { gaReadoutStage, GA_READOUT_STAGE_NAME } from "../../scripts/ci/ci-build
 import { runDiagnose } from "../../scripts/ship/ship-diagnose.mjs";
 
 const H = "#";
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
 describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿是谁给的」", () => {
   const GA_SHA = "d02ec96364d5f3713b77c91b0d3fe789878f1747";
@@ -22,7 +25,7 @@ describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿
           status: "success",
           stages: [
             { id: "prepare", name: "Prepare", status: "success", duration: 4202 },
-            { id: "ga", name: "GA 回调结论回读", status: "success", duration: 201_265 },
+            { id: "ga", name: "GA 判决回读", status: "success", duration: 201_265 },
             { id: "end", name: "End", status: "success", duration: 1200 },
           ],
         },
@@ -32,13 +35,21 @@ describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿
 
   it("gaReadoutStage：按格名找到 GA 回读格，带出 status 与 duration（毫秒）", () => {
     expect(gaReadoutStage(GA_STATUS)).toEqual({
-      name: "GA 回调结论回读",
+      name: "GA 判决回读",
       status: "success",
       durationMs: 201_265,
     });
     expect(gaReadoutStage({ data: { status: "success", pipelinesStatus: {} } })).toBeNull();
     expect(gaReadoutStage(null)).toBeNull();
-    expect(GA_READOUT_STAGE_NAME).toBe("GA 回调结论回读");
+    expect(GA_READOUT_STAGE_NAME).toBe("GA 判决回读");
+  });
+
+  it("GA_READOUT_STAGE_NAME 与 .cnb.yml 现役格名逐字一致", () => {
+    const stageNames = readFileSync(path.join(ROOT, ".cnb.yml"), "utf8")
+      .split(/\r?\n/)
+      .map((line) => /^\s*-\s*name:\s*(?<name>.+?)\s*$/.exec(line)?.groups?.["name"])
+      .filter((name): name is string => name !== undefined);
+    expect(stageNames.filter((name) => name === GA_READOUT_STAGE_NAME)).toHaveLength(1);
   });
 
   it("轮询命中终态 ⇒ 念「门禁本体在 GA」+ 等了多久 + --gh-logs 出口", async () => {
@@ -107,7 +118,7 @@ describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿
             status: "running",
             stages: [
               { id: "prepare", name: "Prepare", status: "success", duration: 4202 },
-              { id: "ga", name: "GA 回调结论回读", status: "start", duration: 201_265 },
+              { id: "ga", name: "GA 判决回读", status: "start", duration: 201_265 },
             ],
           },
         },
@@ -130,7 +141,7 @@ describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿
     expect(log.join("\n")).toContain("GA 回读未取到终态");
   });
 
-  /* 那次改动：红在「GA 回调结论回读」那一格时，**判据 fail-closed 收工**与
+  /* 那次改动：红在「GA 判决回读」那一格时，**判据 fail-closed 收工**与
    * **执行器自己跑挂**在平台读数上一模一样（同一个格名、同一个 `return code 2`），
    * 而下一动作是反的。这一段钉的是「--diagnose 把它们分开念」的接线。 */
   const GA_STAGE_STATUS = {
@@ -147,7 +158,7 @@ describe("那次改动：门禁本体在 GA 的那一跑，读数要说明「绿
               duration: 11_500,
               error: "任务执行失败，返回码：2, signal: -1",
               id: "stage-0",
-              name: "GA 回调结论回读",
+              name: "GA 判决回读",
               status: "error",
             },
             { duration: 3000, id: "stage-1", name: "ESLint（零警告）", status: "error" },

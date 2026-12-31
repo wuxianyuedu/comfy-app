@@ -21,9 +21,11 @@ const { requireRequestUser, getDraft, findDraftOwner, listDraftsByUser, upsertDr
     deleteDraft: vi.fn<(id: string, userId: string) => Promise<boolean>>(),
   }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 vi.mock("~/server/workshop/draft-repository", () => ({
   getDraft: (id: string, userId: string) => getDraft(id, userId),
   findDraftOwner: (id: string) => findDraftOwner(id),

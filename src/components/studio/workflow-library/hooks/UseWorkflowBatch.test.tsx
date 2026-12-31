@@ -3,7 +3,9 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const io = vi.hoisted(() => ({ downloadJson: vi.fn(), downloadText: vi.fn() }));
-vi.mock("~/lib/browser-io", () => io);
+vi.mock("~/lib/browser-io", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory75(io),
+);
 
 import { useWorkflowBatch } from "./use-workflow-batch";
 import type { WorkflowRow } from "../workflow-library-config";

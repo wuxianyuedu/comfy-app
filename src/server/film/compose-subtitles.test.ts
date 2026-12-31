@@ -16,7 +16,9 @@ const appendFilmLog = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
 vi.mock("~/lib/core/repository", () => ({ filmRepository: repo }));
 vi.mock("./compose-ffmpeg", () => ({ runFFmpeg }));
-vi.mock("./film-log", () => ({ appendFilmLog }));
+vi.mock("./film-log", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory37(appendFilmLog),
+);
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return {

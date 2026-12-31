@@ -1,10 +1,9 @@
 // 工坊变更活动流（读 auditLog）：set_meta 后可读到条目、since / actor 过滤与分页。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 
 import { eq } from "drizzle-orm";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";

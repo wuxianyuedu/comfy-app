@@ -13,7 +13,9 @@ import { ToastProvider } from "../panels/ToastProvider";
 import { useSidebarLibraryGroupStore } from "../panels/sidebar-library-group-store";
 import type { WorkspaceView } from "../panels/NavItems";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory13(),
+);
 
 /* jsdom 没有 `matchMedia`，`ui/sidebar` 挂载时就读它（与既有测试同一份桩）。 */
 if (typeof window.matchMedia !== "function") {
