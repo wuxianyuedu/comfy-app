@@ -91,7 +91,7 @@ function readForeignKeys(file: string, table: string): Array<string> {
         if (typeof row !== "object" || row === null || !("table" in row)) {
           throw new Error(`PRAGMA foreign_key_list(${table}) 的行缺 table`);
         }
-        return String(row.table);
+        return String(row["table"]);
       });
   } finally {
     db.close();
@@ -111,7 +111,7 @@ function readIndexNames(file: string, table: string): Array<string> {
         if (typeof row !== "object" || row === null || !("name" in row)) {
           throw new Error("sqlite_master 的行缺 name");
         }
-        return String(row.name);
+        return String(row["name"]);
       });
   } finally {
     db.close();
@@ -179,7 +179,7 @@ describe("ensureSchemaCurrent force：重复索引的重建表计划必须收敛
     let forceCalled = false;
     const forwardLines: Array<string> = [];
     const push = (_root: string, opts?: Record<string, unknown>): PushResult => {
-      if (opts?.force === true) {
+      if (opts?.["force"] === true) {
         forceCalled = true;
         throw new Error("重复索引计划不该交给 drizzle-kit --force 直接跑");
       }
