@@ -9,14 +9,16 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { describeGitRemoveFailure } from "../scripts/devtools/worktree-remove.mjs";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 
 const SCRIPT = resolve("scripts/devtools/worktree-remove.mjs");
@@ -43,6 +45,7 @@ function makeFakeCheckout(name: string): string {
   dirs.push(dir);
   const ok = (args: Array<string>) => {
     const r = gitIn(dir, args);
+
     expect(r.status, `git ${args.join(" ")}: ${r.stderr}`).toBe(0);
   };
   ok(["init", "-q", "-b", "main", "."]);
@@ -62,7 +65,9 @@ function addWorktree(checkout: string, name: string): string {
   const wt = mkdtempSync(join(tmpdir(), `worktree-remove-${name}-wt-`));
   dirs.push(wt);
   const r = gitIn(checkout, ["worktree", "add", "--detach", wt, "HEAD"]);
+
   expect(r.status, `git worktree add: ${r.stderr}`).toBe(0);
+
   return wt;
 }
 
@@ -94,7 +99,9 @@ function runRemove(checkout: string, wt: string) {
 
 function registeredWorktree(checkout: string, wt: string): boolean {
   const r = gitIn(checkout, ["worktree", "list", "--porcelain"]);
+
   expect(r.status, `git worktree list: ${r.stderr}`).toBe(0);
+
   return r.stdout.split("\n").includes(`worktree ${wt}`);
 }
 
@@ -131,18 +138,27 @@ describe("worktree:remove —— 先摘链接、再注销登记（ISSUE #2997）
     30_000,
   );
 
-  it("③worktree 里是装着依赖的真目录：不摘、随 worktree 一起收，主树不受影响", () => {
+  it("③worktree 里是装着依赖的真目录：隔离后注销，主树不受影响", () => {
     const checkout = makeFakeCheckout("real");
     const wt = addWorktree(checkout, "real");
     mkdirSync(join(wt, "node_modules", ".bin"), { recursive: true });
     writeFileSync(join(wt, "node_modules", ".bin", "next"), "own\n");
 
     const r = runRemove(checkout, wt);
+
     expect(r.status, r.stdout).toBe(0);
     expect(r.stdout).toContain("是真目录，不是链接");
+    expect(r.stdout).toContain("隔离 node_modules");
+    expect(r.stdout).toContain("node_modules=已删");
     expect(readFileSync(shimOf(checkout), "utf8")).toBe("shim\n");
     expect(existsSync(wt)).toBe(false);
     expect(registeredWorktree(checkout, wt)).toBe(false);
+
+    const leftovers = readdirSync(dirname(wt)).filter((entry) =>
+      entry.startsWith(`${basename(wt)}.node_modules-trash-`),
+    );
+
+    expect(leftovers, "隔离的 node_modules 没删净").toEqual([]);
   }, 30_000);
 
   it("④目标不在 `git worktree list` 里 ⇒ 退 2，一个目录都不删", () => {
@@ -151,8 +167,30 @@ describe("worktree:remove —— 先摘链接、再注销登记（ISSUE #2997）
     dirs.push(stranger);
 
     const r = runRemove(checkout, stranger);
+
     expect(r.status, "这不是「事实为红」（1），是前置不成立（2）").toBe(2);
     expect(r.stderr).toContain("不在 `git worktree list` 里");
     expect(existsSync(stranger), "前置不成立时仍然删了目录").toBe(true);
   }, 30_000);
+
+  it("⑤git 失败形态分开报：超时 / 没跑起来 / 非零退出不再落成「退 未知」", () => {
+    const timeout = describeGitRemoveFailure({
+      timedOut: true,
+      timeoutMs: 300_000,
+      outcome: "aborted",
+      status: null,
+      errorCode: "ETIMEDOUT",
+      stderr: "",
+    });
+
+    expect(timeout).toContain("超时");
+    expect(timeout).toContain("300s");
+    expect(timeout).not.toContain("退 未知");
+    expect(
+      describeGitRemoveFailure({ outcome: "aborted", status: null, errorCode: "ENOENT" }),
+    ).toContain("没跑起来");
+    expect(describeGitRemoveFailure({ outcome: "ran", status: 128, stderr: "fatal: nope\n" })).toBe(
+      "git worktree remove --force 退 128：fatal: nope",
+    );
+  });
 });
