@@ -52,7 +52,7 @@
     "format:report": "node scripts/gates/check-format.cjs --report",
     "format:write": "oxfmt \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}\" \"**/*.md\" \"**/*.json\"",
     "lint": "pnpm run lint:oxlint",
-    "lint:oxlint": "oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests scripts e2e tools .storybook ./*.config.{js,mjs,cjs,ts}",
+    "lint:oxlint": "oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests scripts e2e tools .storybook drizzle.config.ts next.config.js oxlint.config.ts oxlint.parity.config.mjs playwright.config.ts postcss.config.js vitest.config.ts vitest.fast.config.ts vitest.gates.config.ts vitest.integration.config.ts vitest.unit.config.ts",
     "lint:fix": "pnpm run lint:oxlint -- --fix",
     "postinstall": "node scripts/install-git-hooks.mjs",
     "start": "node scripts/start.mjs",
