@@ -5,10 +5,16 @@
  */
 export type OverrideShot = { prompt: string; promptOverridden?: boolean | undefined };
 
-const PROMPT_INVALIDATING_FIELDS = ["description", "shotType", "characterIds"] as const;
+const PROMPT_INVALIDATING_FIELDS = [
+  "cameraAngle",
+  "description",
+  "shotType",
+  "characterIds",
+] as const;
 
 /** 覆盖写入的补丁形状；`nextPromptOverride`（公开函数）的入参引用它 ⇒ 导出。 */
 export type PromptPatch = Partial<{
+  cameraAngle: string | undefined;
   characterIds: Array<string>;
   description: string;
   prompt: string;

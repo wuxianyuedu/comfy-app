@@ -157,6 +157,7 @@ export const FinalComposer = ({
         shotId: entry.shot.id,
         scene: entry.shot.sceneHeading,
         shotType: entry.shot.shotType,
+        cameraAngle: entry.shot.cameraAngle ?? null,
         prompt: entry.shot.prompt,
         imageUrl: entry.shot.imageUrl ?? null,
         clipUrl: entry.shot.clipUrl ?? null,

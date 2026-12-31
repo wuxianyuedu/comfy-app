@@ -6,13 +6,13 @@ import { describe, expect, it } from "vitest";
 import { shotAxisFindings, shotAxisIssues, shotScaleOf } from "./shot-axis";
 
 describe("shotScaleOf", () => {
-  it("远/中/近分档，机位类不参与阶梯", () => {
+  it("远/中/近分档，缺省不参与阶梯", () => {
     expect(shotScaleOf("extreme_wide")).toBe("far");
     expect(shotScaleOf("wide")).toBe("far");
+    expect(shotScaleOf("full")).toBe("far");
     expect(shotScaleOf("medium")).toBe("mid");
     expect(shotScaleOf("close")).toBe("near");
     expect(shotScaleOf("extreme_close")).toBe("near");
-    expect(shotScaleOf("poi")).toBeNull();
     expect(shotScaleOf(undefined)).toBeNull();
   });
 });
@@ -22,11 +22,11 @@ describe("shotAxisIssues", () => {
     expect(shotAxisIssues([{ shotType: "wide" }, { shotType: "close" }])).toEqual([]);
   });
 
-  it("相邻同档给温和提示，机位类不误报", () => {
+  it("相邻同档给温和提示，缺景别不误报", () => {
     const same = shotAxisIssues([{ shotType: "medium" }, { shotType: "medium" }]);
     expect(same.join(" ")).toContain("景别同档");
     expect(same.join(" ")).toContain("跳帧");
-    expect(shotAxisIssues([{ shotType: "poi" }, { shotType: "poi" }])).toEqual([]);
+    expect(shotAxisIssues([{}, {}])).toEqual([]);
   });
 
   it("画面方向相反给越轴提示", () => {

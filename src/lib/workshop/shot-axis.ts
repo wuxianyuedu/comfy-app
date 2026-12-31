@@ -16,7 +16,7 @@ export type AxisSide = (typeof AXIS_SIDES)[number];
 /** 阶梯档的中文标签（提示文案用）。 */
 const SCALE_LABELS = { far: "远景", mid: "中景", near: "近景" } as const;
 
-/** 景别 → 阶梯档：远 / 中 / 近；机位类（poi/pod）不参与阶梯，返回 null。 */
+/** 景别 → 阶梯档：远 / 中 / 近；认不出的值（缺省 / 脏值）返回 null 不参与阶梯。 */
 export function shotScaleOf(shotType: ShotType | undefined): "far" | "mid" | "near" | null {
   if (shotType === "extreme_wide" || shotType === "wide" || shotType === "full") {
     return "far";

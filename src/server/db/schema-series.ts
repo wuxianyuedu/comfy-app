@@ -159,6 +159,8 @@ export const shot = sqliteTable(
     sortIndex: integer("sortIndex").notNull().default(0),
     sceneHeading: text("sceneHeading").notNull().default(""),
     shotType: text("shotType").notNull().default("medium"),
+    /** 机位角度（与景别正交）：eye_level / low_angle / high_angle / bird_eye / dutch；缺省 = 未指定。 */
+    cameraAngle: text("cameraAngle"),
     cameraMove: text("cameraMove"),
     description: text("description").notNull().default(""),
     promptHints: text("promptHints", { mode: "json" }).$type<JsonColumnType<"shot.promptHints">>(),

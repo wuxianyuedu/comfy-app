@@ -33,6 +33,14 @@ function userPromptText(messages: unknown): string {
 describe("shotReviewText 镜号", () => {
   it("1 起镜号原样打印；0 号旧数据兜底为 1，不出现镜号 0", () => {
     expect(shotReviewText({ index: 1, description: "日景", prompt: "海边" })).toContain("镜号 1");
+    const withAngle = shotReviewText({
+      index: 2,
+      shotType: "close",
+      cameraAngle: "low_angle",
+      description: "仰视",
+    });
+    expect(withAngle).toContain("景别：close");
+    expect(withAngle).toContain("机位角度：low_angle");
     const legacy = shotReviewText({ index: 0, description: "日景", prompt: "海边" });
     expect(legacy).not.toContain("镜号 0");
     expect(legacy).toContain("镜号 1");

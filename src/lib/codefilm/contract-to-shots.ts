@@ -20,6 +20,7 @@ export function contractToShots(
   /** 集首镜的跨集接力来源（上一集末镜 id）；只在首镜上挂，其余镜留空。 */
   continuityFromShotId?: string,
 ): Array<{
+  cameraAngle?: string;
   characterIds: Array<string>;
   continuityFromShotId?: string;
   description: string;
@@ -45,6 +46,7 @@ export function contractToShots(
     sceneId: shot.sceneId,
     sceneHeading: shot.sceneHeading,
     shotType: shot.shotType,
+    ...(shot.cameraAngle === undefined ? {} : { cameraAngle: shot.cameraAngle }),
     description: shot.description,
     characterIds: shot.characterIds,
     status: "idle",

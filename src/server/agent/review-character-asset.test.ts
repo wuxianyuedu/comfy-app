@@ -76,7 +76,8 @@ describe("reviewCharacterAsset", () => {
       scores: { descriptionMatch: { score: 4, note: "一致" } },
     });
     const verdict = await reviewCharacterAsset(USER, PROJ, "c1", "portrait");
-    expect(verdict.rubricVersion).toBe("characterPortrait-v1");
+    // 项目 type=animation ⇒ 定妆照自动选动漫专属量表
+    expect(verdict.rubricVersion).toBe("characterPortrait-anime-v1");
     const [character] = await characterRows();
     expect(character?.["portraitReview"]).toEqual(verdict);
     expect(character?.["review"]).toBeUndefined();
@@ -95,7 +96,7 @@ describe("reviewCharacterAsset", () => {
     completeLLMStructured.mockResolvedValueOnce({ pass: false, issues: ["比例不一致"] });
     const verdict = await reviewCharacterAsset(USER, PROJ, "c1", "threeView");
     expect(verdict.pass).toBe(false);
-    expect(verdict.rubricVersion).toBe("characterThreeView-v1");
+    expect(verdict.rubricVersion).toBe("characterThreeView-anime-v1");
     const [character] = await characterRows();
     expect(character?.["threeViewReview"]).toEqual(verdict);
     expect(character?.["portraitReview"]).toBeUndefined();

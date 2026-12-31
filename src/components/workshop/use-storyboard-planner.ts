@@ -128,6 +128,7 @@ function shotFromRaw(
     sceneId: scene.id,
     sceneHeading: scene.heading,
     shotType: raw.shotType,
+    ...(raw.cameraAngle === undefined ? {} : { cameraAngle: raw.cameraAngle }),
     cameraMove: raw.cameraMove,
     description: raw.description,
     promptHints: raw.promptHints,
