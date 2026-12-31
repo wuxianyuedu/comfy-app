@@ -44,7 +44,6 @@ describe("resolveOwnerUserId", () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     await expect(resolveOwnerUserId(null)).resolves.toBe("user-a");
   });
-
   it("一个用户都没有 → 可行动错误（指路应用内初始化）", async () => {
     await expect(resolveOwnerUserId(null)).rejects.toThrow(/先在应用内/);
   });
