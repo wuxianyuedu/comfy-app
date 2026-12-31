@@ -1623,8 +1623,7 @@
   - 删除 / 打开产物目录从库里的 `localPath` 反推，不与写侧各拼一遍；
     打开目录优先 `setting.revealPath`（闸门：存在 + 在检出目录内），
     `comfyapp://` 深链是老路（见 FR-MC-02）；读产物经 `/api/generated/...`。
-  - 历史平铺目录用 `scripts/db/migrate-artifact-taxonomy.mts` 一次性迁移
-    （先备份 db.sqlite，再搬目录 + 同事务改库；留 `--rollback` 出口）。
+  - 历史平铺目录的一次性迁移已完成，对应迁移脚本已退役；新库一律直接按三级分类写入。
   - **交付物识别**（`executor-outputs.ts`）：只认**编辑 IO / App Mode 勾选为
     output 的节点**（`workflowTemplate.workflowIO`，子图条目按 `hostNodeId`
     拼成 `host:inner`）；没勾选的节点整格不算产物——images / 视频 / 音频 /
