@@ -78,7 +78,10 @@ function inFace(rel) {
  * @returns {string[]}
  */
 export function runtimeFaceFiles(root) {
-  const listed = gitText(["ls-files", "scripts"], { cwd: root });
+  /* `-c core.quotePath=false`：git 默认把含非 ASCII 的路径 C 风格转义加引号
+   * ⇒ 拿回来的「路径」不是磁盘上那个。读路径的 git 调用一律带这一句
+   * （口径见 `docs/standards` 的路径引用那一节，用例 `tests/git-path-quoting.test.ts` 守着）。 */
+  const listed = gitText(["-c", "core.quotePath=false", "ls-files", "scripts"], { cwd: root });
   if (!listed.ok) {
     throw new Error("取不到 git 跟踪清单（git ls-files 失败）");
   }
