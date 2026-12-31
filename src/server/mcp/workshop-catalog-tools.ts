@@ -20,6 +20,12 @@ const CATEGORY_KEYS = [
   "music",
 ] as const;
 
+/** 资产库 category 入参（`workshop_list_assets`）：现成 8 值词表 + all，非法值校验层报错。 */
+const listAssetsCategoryArg = z
+  .enum(["all", ...CATEGORY_KEYS])
+  .optional()
+  .describe("分类键（或 all）");
+
 function requireMethod<K extends keyof WorkshopMediaExecutor>(
   media: WorkshopMediaExecutor | undefined,
   key: K,
@@ -209,7 +215,7 @@ export function registerCatalogTools(
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         scope: z.enum(["all", "public", "project"]).optional().describe("归属范围"),
-        category: z.string().optional().describe("分类键（或 all）"),
+        category: listAssetsCategoryArg,
         mediaType: z
           .enum(["all", "image", "video", "audio", "document"])
           .optional()
