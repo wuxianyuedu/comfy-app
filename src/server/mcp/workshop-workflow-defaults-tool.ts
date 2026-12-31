@@ -1,3 +1,4 @@
+/* sequential-await: 逐个校验工作流 id 归属与类型，固定 4 项且需按字段给出明确报错 */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -22,14 +23,16 @@ const DEFAULT_FIELDS = [
 type DefaultField = (typeof DEFAULT_FIELDS)[number][0];
 
 function emptyToUndefined(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   const trimmed = value.trim();
   return trimmed === "" ? "" : trimmed;
 }
 
 export function registerSetWorkflowDefaultsTool(
   server: McpServer,
-  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+  json: (value: Record<string, unknown>) => { content: Array<{ text: string; type: "text" }> },
 ): void {
   server.registerTool(
     "workshop_set_workflow_defaults",
@@ -58,7 +61,7 @@ export function registerSetWorkflowDefaultsTool(
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
       const projectId = state.projectId;
-      if (!projectId) {
+      if (projectId === null || projectId === "") {
         throw new Error(
           `会话 ${args.sessionId} 未绑定项目（projectId 为空），无法设置项目默认工作流；请先把会话绑定到项目`,
         );
@@ -79,7 +82,9 @@ export function registerSetWorkflowDefaultsTool(
 
       for (const [field, kind] of DEFAULT_FIELDS) {
         const workflowId = patch[field];
-        if (workflowId === undefined || workflowId === "") continue;
+        if (workflowId === undefined || workflowId === "") {
+          continue;
+        }
         const rows = await workshopDb
           .select()
           .from(workflowTemplate)

@@ -8,10 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
-/** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
- *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
-/** 写侧两个出口把收到的实参留一份，断言直接读它 —— 比去索引 `mock.calls[0][1]`
- * （那条类型上是空元组）更好读，也更接近「服务端到底收到了什么」。 */
+/** orchestrator 桩：判翻译不是工坊逻辑；写侧实参存 seen 供断言。 */
 const seen = vi.hoisted(() => ({
   /* SAFETY: 类型断言已复核 */
   characters: [] as Array<unknown>,
@@ -26,7 +23,9 @@ const orchestrator = vi.hoisted(() => ({
   // oxfmt-ignore
   getSession: vi.fn((): { characters: Array<unknown>; id: string; projectId: string; shots: Array<unknown> } | null => ({ id: "sess_1", projectId: "proj_1", characters: [], shots: [] })),
   // oxfmt-ignore
-  ...({ readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })), getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })), upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined) }),
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({ imageWorkflowId: "", videoWorkflowId: "", lipSyncWorkflowId: "", ttsWorkflowId: "" })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),
   deleteProject: vi.fn(() => true),

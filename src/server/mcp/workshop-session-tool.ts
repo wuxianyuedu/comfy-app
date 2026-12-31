@@ -13,7 +13,7 @@ import {
 
 export function registerGetSessionTool(
   server: McpServer,
-  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+  json: (value: Record<string, unknown>) => { content: Array<{ text: string; type: "text" }> },
 ): void {
   server.registerTool(
     "workshop_get_session",
@@ -49,6 +49,7 @@ export function registerGetSessionTool(
       if (!state) {
         throw new Error(`工坊会话不存在：${args.sessionId}`);
       }
+      /* SAFETY: getSession 返回值可能带 updatedAt（字符串时间戳）；缺失时不回传。 */
       const updatedAt = (state as { updatedAt?: unknown }).updatedAt;
       const projected = projectWorkshopSession(state, {
         include: args.include ?? ["shots"],
@@ -56,15 +57,19 @@ export function registerGetSessionTool(
         shotOffset: args.shotOffset ?? args.offset ?? 0,
         shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
       });
-      const workflowDefaults = projected.projectId
-        ? await orchestrator.readProjectWorkflowDefaultsByProjectId(projected.projectId)
-        : { ...EMPTY_WORKFLOW_DEFAULTS };
-      return json({
+      const workflowDefaults =
+        projected.projectId !== null && projected.projectId !== ""
+          ? await orchestrator.readProjectWorkflowDefaultsByProjectId(projected.projectId)
+          : { ...EMPTY_WORKFLOW_DEFAULTS };
+      const result: Record<string, unknown> = {
         sessionId: args.sessionId,
-        ...(typeof updatedAt === "string" ? { updatedAt } : {}),
         ...projected,
         workflowDefaults,
-      });
+      };
+      if (typeof updatedAt === "string") {
+        result["updatedAt"] = updatedAt;
+      }
+      return json(result);
     },
   );
 }
