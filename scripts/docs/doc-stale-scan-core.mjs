@@ -248,9 +248,13 @@ const HISTORICAL_CONTEXT =
   /已删除|已随.{0,40}删除|已移除|已废弃|历史|旧入口|曾经|原已|已迁移|已下线/u;
 const GENERATED_CONTEXT =
   /构建产物|运行时生成|生成件|预编译件|esbuild\s*输出|打包产物|dist\/|产物根/u;
+/** @param {string} token */
 const hasFileExt = (token) => /\.[A-Za-z][A-Za-z0-9]{0,5}$/.test(token.split("/").at(-1) ?? "");
 
-/** 无扩展名路径候选：尝试补常见源码扩展名或 index 文件。 */
+/** 无扩展名路径候选：尝试补常见源码扩展名或 index 文件。
+ * @param {string} token
+ * @param {ReturnType<typeof buildIndex>} index
+ */
 export function resolvesWithExtension(token, index) {
   if (hasFileExt(token)) {
     return false;
@@ -267,6 +271,7 @@ export function resolvesWithExtension(token, index) {
   }
   return false;
 }
+/** @param {string} token */
 function looksLikeRpcMethod(token) {
   const segs = token.split("/");
   return segs.length >= 2 && segs.length <= 4 && RPC_VERBS.has(segs.at(-1) ?? "");
