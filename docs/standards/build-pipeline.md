@@ -447,10 +447,10 @@ pnpm check:standalone   # [standalone] ✓ 产物干净
   只有它对最终产物负责）。
 - **顶层改成默认拒绝**（同一条 issue），两层各一张顶层白名单：
 
-  | 层                 | 允许的顶层条目                                                           | 清单                          |
-  | ------------------ | ------------------------------------------------------------------------ | ----------------------------- |
-  | `.next/standalone` | `.next` `node_modules` `package.json` `public` `scripts` `server.js`     | `STANDALONE_ALLOWED_TOPLEVEL` |
-  | `src-tauri/static` | 上面这些 + `schema.sql` `splash.html` `index.html`（装配步才产出的三件） | `STATIC_ALLOWED_TOPLEVEL`     |
+  | 层                 | 允许的顶层条目                                                                                     | 清单                          |
+  | ------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------- |
+  | `.next/standalone` | `.next` `node_modules` `package.json` `public` `scripts` `server.js`                               | `STANDALONE_ALLOWED_TOPLEVEL` |
+  | `src-tauri/static` | 上面这些 + `schema.sql` `splash.html` `index.html` `THIRD-PARTY-NOTICES.txt`（装配步才产出的四件） | `STATIC_ALLOWED_TOPLEVEL`     |
 
 > 仓库根曾有一层 `config/`（只装模式契约注册表）、并随包分发。PR 之后
 > **这一层不存在了**：模式契约的内置默认是入库的那份基线

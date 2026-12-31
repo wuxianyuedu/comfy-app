@@ -145,6 +145,10 @@
       "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
       "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
     },
+    "third-party-notices.mjs": {
+      "what": "第三方许可证声明（THIRD-PARTY-NOTICES.txt）的生成器模块",
+      "why": "模块件：被 scripts/build-desktop.mjs 的 §第三方声明 调起，自身没有命令行入口、不判退出码（判据是产物层的 REQUIRED_PAYLOAD_FILES 在位检查）；采集口径与 scripts/devtools/license-sbom.mjs 同源。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
