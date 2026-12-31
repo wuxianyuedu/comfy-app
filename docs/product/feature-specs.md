@@ -1623,8 +1623,7 @@
   - 删除 / 打开产物目录从库里的 `localPath` 反推，不与写侧各拼一遍；
     打开目录优先 `setting.revealPath`（闸门：存在 + 在检出目录内），
     `comfyapp://` 深链是老路（见 FR-MC-02）；读产物经 `/api/generated/...`。
-  - 历史平铺目录用 `scripts/db/migrate-artifact-taxonomy.mts` 一次性迁移
-    （先备份 db.sqlite，再搬目录 + 同事务改库；留 `--rollback` 出口）。
+  - 历史平铺目录的一次性迁移已完成，对应迁移脚本已退役；新库一律直接按三级分类写入。
   - **交付物识别**（`executor-outputs.ts`）：只认**编辑 IO / App Mode 勾选为
     output 的节点**（`workflowTemplate.workflowIO`，子图条目按 `hostNodeId`
     拼成 `host:inner`）；没勾选的节点整格不算产物——images / 视频 / 音频 /
@@ -2678,6 +2677,11 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
+- 三阶段创作上下文：`workshop_generate_script` / `workshop_extract_characters` /
+  `workshop_build_storyboard` 的 LLM 入参统一带视觉圣经（角色识别色、场景、时段、禁止项）、
+  额外负面清单与已有角色卡，冲突时以圣经为准；剧本标题统一为会话标题；回包带
+  `visualBibleConflicts` 列出剧本 / 角色卡 / 镜头提示词与圣经识别色不一致处；同一上下文也接入
+  自主 run 与界面剧本 / 角色 / 分镜提取通道。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-patch-tools.ts`、
   `src/server/mcp/mcp-tool-errors.ts`、
   `src/server/mcp/workshop-catalog-tools.ts`、`src/server/api/workshop-catalog-executor.ts`、
@@ -3085,7 +3089,13 @@
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
   透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
-  `rubricVersion` 仍可回看；
+  `rubricVersion` 仍可回看；**六个评审对象各有动漫专属量表**（`script-anime-v1` / `shot-anime-v1` /
+  `character-anime-v1` / `characterPortrait-anime-v1` / `characterThreeView-anime-v1` / `shotImage-anime-v1`），
+  都带 `appliesTo: ["animation"]` 与硬维度（剧本：篇幅节奏 / 可拍性 / 关键姿态；分镜：关键姿态 / 景别与机位角度；
+  角色卡：设定具象度 / 配色；定妆照：脸部完整度 / 与角色卡一致；三视图：三视图比例 / 发型与瞳色），
+  项目 `type = animation` 时各阶段按 `appliesTo` 自动选中，剧本评审入口的维度名也按项目类型取表；
+  分镜的景别与机位角度**拆成两个字段**（`shotType` 景别 + `cameraAngle`：平视 / 仰拍 / 俯拍 / 顶拍 / 斜角），
+  「低角度特写」可表达、可评审（老数据的 `poi` / `pod` 由归一器拆进 `cameraAngle`）；
   ⑦ 视觉评审不再回落主文本模型：`getVisionLLMConfig` 只选显式声明图片输入的启用模型，没有可用多模态
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），

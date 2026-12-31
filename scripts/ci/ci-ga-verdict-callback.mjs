@@ -12,8 +12,13 @@
  * `event=api_trigger_ga_verdict`、`sha=<PR 预合并 sha>`、`env.GA_VERDICT=<结论>`、
  * `env.GA_CALLBACK_SHA=<同一个预合并 sha>`，平台把这条短流水线的终态自动写进
  * 该 sha 的 commit-statuses。CNB 侧
- * `GA 回调结论回读`（`ci-ga-verdict-readout.mjs`）站内读这条 status 折退码，
+ * `GA 回调结论回读` 站内读这条 status 折退码，
  * 于是「读回」变成「送回」，CNB 机器不必再出网去读 GitHub。
+ *
+ * ⚠️ 这条回调流水线与它的站内回读格已随判决链收敛撤下（CNB PR 档改成
+ * `GA 判决回读` 直接轮询 GA run 结论）。本文件留盘的用途只剩一条：
+ * 它导出的 `conclusionFromJobResults` / `verdictFromConclusion` 是 GA 日志
+ * relay 评论（`ci-ga-logs-comment.mjs`）折「这一跑成没成」的唯一一处口径。
  *
  * ## 它跑在哪 / 不跑在哪
  *
@@ -34,8 +39,7 @@
  *    那一路展开成空串；而 GitHub 的 `||` 在**表达式语法**里短路、不是 shell 语义
  *    （${{ a || b }} 里 a 存在但为空串时**不会**回落到 b），于是「两条触发形态都读」
  *    这句话在自动档上是空转 —— 镜像格那一刻 `CNB_PULL_REQUEST_MERGE_SHA` 为空时，
- *    回调直接 premises 不成立、三态退 2，CNB 侧读到的是 status 缺席（那跑白等满回读预算，`#5807` 起 70m —— 派发前的
- *    取证会先把「派发没发生」这一形提前收掉，见 `ci-ga-verdict-evidence.mjs`）。
+ *    回调直接 premises 不成立、三态退 2，CNB 侧读到的是 status 缺席（那跑白等满回读预算）。
  *    所以 `GITHUB_EVENT_PATH` 那份 payload 是**唯一取值口**：`--sha` / `--pr` 仍是
  *    显式覆盖（手跑复验），环境变量保留给「payload 里没有这个键」的老形态。
  *    文件头第 3 条（payload 形状）与 `ci-mirror-payload.mjs` 的 `dispatchPayload` 同源。
@@ -103,7 +107,7 @@ const SHA_RE = /^[0-9a-f]{40}$/i;
  * 时读时骨架）与构建记录的 `sha` 字段（现场出现过「记录带 title 而 sha 为 null」）——
  * 标题是派发请求体里我们唯一写得出、且记录与列表档都原样带回的字段，把绑定的预合并
  * sha 写进去，身份就多了一条**不依赖日志正文、也不依赖平台填 sha 字段**的出处。
- * 读法在 `ci-ga-verdict-ids.mjs` 的 `shaFromTitle`；`prOfBuild` 的尾锚同步容忍这段尾缀。
+ * 号与 sha 在标题里各占一段（`(#N) · sha=<40hex>`）。
  *
  * 标题缺席 / 空白 ⇒ 回空串，调用方据此**不送** `title` 键（回落平台缺省，不发明
  * 「无标题」这种新形态）；标题里的换行 / 制表折成单空格 —— 列表那一列是单行。
@@ -201,8 +205,8 @@ export function conclusionFromJobResults(raw) {
  *   · 其余（`startup_failure` / 空串 / 未认得的词）⇒ `failure` —— 「GA 没给出可放行的
  *     结论」与「GA 判红」在保护分支上必须是同一种红，否则一次跑挂就会早放行。
  *
- * `unknown` 的处置在判定端（`ci-ga-verdict-judge.mjs` 与 `.cnb.yml` 内联那段的
- * `unknown | cancelled` 分支）：退 `2`（没判过 ≠ 判过），fail-closed 照旧拦合。
+ * `unknown` 的处置在判定端（原 `.cnb.yml` 内联那段的 `unknown | cancelled` 分支，
+ * 已随回调流水线撤下）：退 `2`（没判过 ≠ 判过），fail-closed 照旧拦合。
  *
  * @param {string} raw GA 的 conclusion 原值
  * @returns {"success" | "unknown" | "failure"} 回调 build 该带的结论

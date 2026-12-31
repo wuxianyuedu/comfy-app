@@ -157,6 +157,15 @@ jobs:
         if: always()
         run: node scripts/gates/check-bundle-budget.cjs --summary
 
+      # 第三方许可证合规（依赖许可白名单 / 禁入判据）：`pnpm license:check` 读
+      # `pnpm licenses list` 与 `Cargo.lock`，明确禁入（AGPL / GPL / SSPL / BSL /
+      # 非商业 / 专有）即红；unknown 只记账不阻断。此前它只在按需档（package.json 的
+      # `license:check`），没有任何定时执行者 —— 新增依赖带进一个 GPL 包时没人当场知道。
+      # 预算 5m 与同档读数步一致：纯本地读取，实测秒级。
+      - name: 第三方许可证合规（license:check）
+        timeout-minutes: 5
+        run: pnpm license:check
+
       - name: ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）
         env:
           # 全量 lint 在这一格 OOM 过（runner 7GB RAM，V8 默认老生代上限约 2GB 不够）。

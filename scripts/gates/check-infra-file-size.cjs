@@ -270,7 +270,7 @@ function main() {
   const newFileViolations = newFiles ?? [];
   for (const r of ratchet?.readings ?? []) {
     console.log(
-      `  · 棘轮读数 ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
+      `  · [读数] ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
     );
   }
   if (oversized.size === 0 && ratchetViolations.length === 0 && newFileViolations.length === 0) {

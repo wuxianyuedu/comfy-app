@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { isRecord } from "~/lib/is-record";
 import type { LLMMessage } from "~/lib/llm/types";
+import { existingCharactersPromptContext } from "./prompt-context";
 import { PROJECT_TYPE_LABELS, isProjectType } from "./types";
 
 // 用 `.catch` 而不是 `z.unknown().transform`：缺键 / 脏值在 zod 侧直接回落空值，
@@ -245,6 +246,8 @@ export async function runCharacterExtractionWithRetry<T>(input: {
 
 /** 角色提取的可选上下文。 */
 export type CharacterExtractPromptOptions = {
+  /** 已有角色卡（姓名 / 外貌 / 服装 / 气质）；提取时沿用，避免另创冲突设定。 */
+  characters?: ReadonlyArray<unknown> | undefined;
   /** 上一次提取未通过校验时的逐角色问题清单；有值时要求模型只修正这些问题后重试。 */
   feedback?: string | undefined;
   /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
@@ -305,8 +308,12 @@ export function buildCharacterExtractSystemPrompt(
   if (visualBible !== "") {
     lines.push(
       "",
-      `视觉圣经（已知设定，含各角色识别色；提取角色卡时须沿用，不得编造与圣经冲突的识别色）：${visualBible}`,
+      `视觉圣经（已知设定，含角色识别色；提取角色卡时须沿用角色识别色、服装、场景、时段与禁止项，与剧本冲突时以圣经为准，不得编造与圣经冲突的识别色）：${visualBible}`,
     );
+  }
+  const existingCharacters = existingCharactersPromptContext(options.characters);
+  if (existingCharacters !== "") {
+    lines.push("", existingCharacters);
   }
   const feedback = options.feedback?.trim() ?? "";
   if (feedback !== "") {
@@ -343,7 +350,11 @@ export function buildExtractCharactersMessages(
   }
   const visualBible = options.visualBible?.trim() ?? "";
   if (visualBible !== "") {
-    header.push(`视觉圣经（已知设定，含角色识别色）：${visualBible}`);
+    header.push(`视觉圣经（已知设定，含角色识别色；冲突时以圣经为准）：${visualBible}`);
+  }
+  const existingCharacters = existingCharactersPromptContext(options.characters);
+  if (existingCharacters !== "") {
+    header.push(existingCharacters);
   }
   const feedback = options.feedback?.trim() ?? "";
   if (feedback !== "") {

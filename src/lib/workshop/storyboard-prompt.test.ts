@@ -54,6 +54,7 @@ const DRAFT_PAYLOAD = JSON.stringify([
       wardrobe: "小满：红裙",
     },
     shotType: "close",
+    cameraAngle: "low_angle",
     cameraMove: "dolly",
     screenDirection: "toward-right",
     axisSide: "left",
@@ -110,6 +111,7 @@ describe("分镜三条通道共用同一套字段", () => {
     const expectedKeys = [
       "anchors",
       "axisSide",
+      "cameraAngle",
       "cameraMove",
       "characterNames",
       "description",
@@ -136,6 +138,7 @@ describe("分镜三条通道共用同一套字段", () => {
         timeOfDay: "黄昏",
         wardrobe: "小满：红裙",
       },
+      cameraAngle: "low_angle",
       cameraMove: "dolly",
       dialogue: "你来了",
       durationSec: 4.5,
@@ -156,6 +159,7 @@ describe("分镜三条通道共用同一套字段", () => {
     expect(draft).toMatchObject({
       anchors: {},
       axisSide: undefined,
+      cameraAngle: undefined,
       cameraMove: "static",
       description: "画面",
       durationSec: 3,
@@ -170,6 +174,24 @@ describe("分镜三条通道共用同一套字段", () => {
     });
     expect(parseStoryboardShots("[null]")).toHaveLength(1);
   });
+
+  it("机位角度独立成字段：可组合「低角度特写」，老的 poi / pod 拆回 cameraAngle", () => {
+    const combined = normalizeStoryboardShot({
+      cameraAngle: "low_angle",
+      description: "低角度特写",
+      shotType: "close",
+    });
+    expect(combined.shotType).toBe("close");
+    expect(combined.cameraAngle).toBe("low_angle");
+
+    const legacyLow = normalizeStoryboardShot({ shotType: "poi" });
+    expect(legacyLow.shotType).toBe("medium");
+    expect(legacyLow.cameraAngle).toBe("low_angle");
+    const legacyHigh = normalizeStoryboardShot({ shotType: "pod" });
+    expect(legacyHigh.cameraAngle).toBe("high_angle");
+
+    expect(normalizeStoryboardShot({ cameraAngle: "无人机视角" }).cameraAngle).toBeUndefined();
+  });
 });
 
 describe("分镜提示词结构与动画指引", () => {
@@ -182,6 +204,8 @@ describe("分镜提示词结构与动画指引", () => {
       expect(prompt).toContain(label);
     }
     expect(prompt).toContain("cameraMove");
+    expect(prompt).toContain("cameraAngle");
+    expect(prompt).toContain("low_angle");
     expect(prompt).toContain("durationSec");
     expect(prompt).toContain("screenDirection");
     expect(prompt).toContain("axisSide");
@@ -207,6 +231,36 @@ describe("分镜提示词结构与动画指引", () => {
     expect(user!.content).toContain("动画");
     expect(user!.content).toContain("日系动漫");
     expect(user!.content).toContain("小满");
+  });
+
+  it("视觉圣经与已有角色卡进入分镜三通道提示词，冲突时以圣经为准", () => {
+    const options = {
+      visualBible:
+        "人物识别色固定：炼=白底蓝纹道服+旧护具；九条=深蓝道服+三道旧磨痕。场景：道场。禁止：照片写实。",
+      negativeExtra: "文字水印",
+      characters: [
+        {
+          name: "炼",
+          ageGender: "男，18 岁",
+          appearance: "黑色短发",
+          costume: "白底蓝纹道服+旧护具",
+        },
+      ],
+    };
+    const [scriptSystem, scriptUser] = buildExtractShotsMessages("剧本正文", ["炼"], options);
+    const [sceneSystem, sceneUser] = buildStoryboardMessages(SCENE, ["炼"], "日系动漫", options);
+    for (const content of [
+      scriptSystem?.content,
+      scriptUser?.content,
+      sceneSystem?.content,
+      sceneUser?.content,
+    ]) {
+      expect(content).toContain("九条=深蓝道服+三道旧磨痕");
+      expect(content).toContain("已有角色卡");
+      expect(content).toContain("白底蓝纹道服");
+      expect(content).toContain("文字水印");
+      expect(content).toContain("以圣经为准");
+    }
   });
 
   it("剧本提取消息也带统一字段、目标总时长、基调与动画指引", () => {

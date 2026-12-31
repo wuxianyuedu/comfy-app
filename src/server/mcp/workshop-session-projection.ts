@@ -21,6 +21,7 @@ export type ProjectSessionOptions = {
 export type ShotSummary = {
   actionBeat: string | null;
   approved: boolean;
+  cameraAngle: string | null;
   cameraFocalLength: number | null;
   cameraMove: string | null;
   characterIds: Array<string>;
@@ -94,6 +95,7 @@ function summarizeShot(shot: Shot, fallbackIndex: number): ShotSummary {
     sceneHeading: nullableText(shot.sceneHeading),
     sceneId: nullableText(shot.sceneId),
     shotType: nullableText(shot.shotType),
+    cameraAngle: nullableText(shot.cameraAngle),
     cameraMove: nullableText(shot.cameraMove),
     dialogue: typeof shot.dialogue === "string" ? shot.dialogue : "",
     duration: typeof shot.duration === "number" ? shot.duration : null,

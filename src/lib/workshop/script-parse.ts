@@ -19,6 +19,8 @@ import { isRecord } from "~/lib/is-record";
 import { normalizeAnchors } from "./segments";
 import { parseStoryboardShots } from "./storyboard-prompt";
 
+export { normalizeGeneratedScriptTitle } from "./script-parser";
+
 export function parseExtractedCharactersWithIssues(text: string): {
   drafts: Array<ParsedCharacterDraft>;
   issues: Array<CharacterCardIssue>;
@@ -53,6 +55,7 @@ export function parseExtractedShots(text: string): Array<ShotEntry> {
       anchors: item.anchors,
       sceneHeading: item.sceneHeading,
       shotType: item.shotType,
+      ...(item.cameraAngle === undefined ? {} : { cameraAngle: item.cameraAngle }),
       cameraMove: item.cameraMove,
       ...(item.screenDirection === undefined ? {} : { screenDirection: item.screenDirection }),
       ...(item.axisSide === undefined ? {} : { axisSide: item.axisSide }),
@@ -134,6 +137,7 @@ export function mergeCharacterDrafts(
   existing: Array<Character>,
   drafts: Array<ParsedCharacterDraft>,
   styles: Array<StyleRef>,
+  meta?: PromptMeta,
 ): { added: number; list: Array<Character>; skipped: number } {
   const seen = new Set(existing.map((c) => c.name.trim()).filter(Boolean));
   const list = [...existing];
@@ -167,8 +171,8 @@ export function mergeCharacterDrafts(
       params: {},
     };
     const style = styles.find((st) => st.slug === character.skillSlug) ?? styles[0];
-    character.positivePrompt = buildCharacterPrompt(character, style);
-    character.negativePrompt = buildCharacterNegative(character, style);
+    character.positivePrompt = buildCharacterPrompt(character, style, meta);
+    character.negativePrompt = buildCharacterNegative(character, style, meta);
     if (style?.defaultParams) {
       character.params = { ...style.defaultParams };
     }
@@ -232,6 +236,7 @@ export function buildShotsFromEntries(
       sceneId: scene?.id ?? "",
       sceneHeading: heading,
       shotType: entry.shotType,
+      ...(entry.cameraAngle === undefined ? {} : { cameraAngle: entry.cameraAngle }),
       cameraMove: entry.cameraMove ?? "static",
       ...(entry.screenDirection === undefined ? {} : { screenDirection: entry.screenDirection }),
       ...(entry.axisSide === undefined ? {} : { axisSide: entry.axisSide }),

@@ -7,6 +7,7 @@ import {
   type StoryboardPromptOptions,
   type StoryboardShotDraft,
 } from "~/lib/workshop/storyboard-prompt";
+import { creationContextPrompt } from "~/lib/workshop/prompt-context";
 import type { ProjectMeta } from "~/lib/workshop/types";
 import type { ContentReviewContext } from "./prompt-context";
 import { scoringAddendum } from "./script-review-prompts";
@@ -44,23 +45,39 @@ function asText(v: unknown, fallback = ""): string {
 }
 
 /** 剧本工具「AI 生成剧本」系统提示:直接产出剧本 Markdown(不再是 JSON 场景数组)。 */
-export const SCRIPT_MD_SYSTEM = `你是一位专业影视编剧助手。用户会提供项目信息（类型、基调、梗概）和一段灵感或粗稿。请直接写出一份完整的剧本 Markdown。
+export const SCRIPT_MD_SYSTEM = `你是一位专业影视编剧助手。用户会提供项目信息（标题、类型、基调、梗概、视觉圣经、已有角色卡）和一段灵感或粗稿。请直接写出一份完整的剧本 Markdown。
 要求：
 - 只输出剧本 Markdown 正文，不要任何解释、前言或代码围栏。
 - 用「## 场景N · 地点（时间）」作为场景标题（内/外景可写在标题里）。
 - 动作/画面描述用「Δ 」开头逐条列出；台词/旁白用「V1 角色名: 台词」格式（V 后为镜内序号）。
 - 剧本篇幅与场景数量随素材合理展开（一般 2-6 个场景），开头-发展-高潮结构清晰。
+- 剧本标题必须使用项目标题（会话标题），不得另起标题或改写标题；项目标题缺省时可不写文档标题。
+- 视觉圣经与已有角色卡是硬约束：角色识别色、服装、场景、时段与禁止项必须严格沿用；剧本描述与圣经冲突时以圣经为准。
 - 全程使用中文，人物与动作要具体、可拍。`;
 
+export type ScriptMarkdownPromptOptions = {
+  /** 已有角色卡：写剧本时沿用其姓名、外貌与服装，避免另创设定。 */
+  characters?: ReadonlyArray<unknown> | undefined;
+};
+
 export function buildScriptMarkdownMessages(
-  meta: Pick<ProjectMeta, "type" | "tone" | "logline">,
+  meta: Pick<ProjectMeta, "type" | "tone" | "logline"> &
+    Partial<Pick<ProjectMeta, "title" | "visualBible" | "negativeExtra">>,
   idea: string,
+  options: ScriptMarkdownPromptOptions = {},
 ): Array<LLMMessage> {
-  const user = `项目类型：${meta.type}
-基调/情绪：${meta.tone || "未指定"}
-一句话梗概：${meta.logline || "无"}
-灵感/粗稿：
-${idea}`;
+  const creationContext = creationContextPrompt(meta, options.characters);
+  const title = typeof meta.title === "string" ? meta.title.trim() : "";
+  const user = [
+    `项目标题：${title === "" ? "未指定" : title}`,
+    `项目类型：${meta.type}`,
+    `基调/情绪：${meta.tone || "未指定"}`,
+    `一句话梗概：${meta.logline || "无"}`,
+    creationContext,
+    `灵感/粗稿：\n${idea}`,
+  ]
+    .filter((part) => part !== "")
+    .join("\n");
   const animationGuidance = animeScriptGuidance(meta.type);
   return [
     {
@@ -266,6 +283,8 @@ export const SHOT_IMAGE_REVIEW_SYSTEM = `你是严格的 AI 生图质检评审�
 
 /** 视觉评审输入：图（镜头图 + 角色定妆照）+ 该镜的文本上下文。 */
 export type ShotImageReviewInput = {
+  /** 机位角度（如「仰拍」「平视」）；缺省 = 不参与评审。 */
+  cameraAngle?: string | undefined;
   /** 出场角色名（用于角色一致性对照说明）。 */
   characterNames: Array<string>;
   /** 镜头产物图 URL（HTTP / data: base64）。 */
@@ -290,9 +309,10 @@ export function buildShotImageReviewMessages(
   const context = `【镜头设定】
 提示词：${input.prompt || "（无）"}
 景别：${input.shotType || "未指定"}
+机位角度：${input.cameraAngle ?? "未指定"}
 出场角色：${input.characterNames.join("、") || "（无）"}
 
-请对照上面的提示词与定妆照，评审这张图是否合格（重点看：对不对题、角色认不认得出、景别对不对、有没有崩）。`;
+请对照上面的提示词与定妆照，评审这张图是否合格（重点看：对不对题、角色认不认得出、景别与机位角度对不对、有没有崩）。`;
   const imageParts: Array<LLMContentPart> = [
     { type: "image_url", image_url: { url: input.imageUrl } },
     ...input.portraitUrls
@@ -326,6 +346,8 @@ export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检�
 全程使用中文，判断从严但务实：角色能认出、动作说到底连贯、没崩即可合格，不因风格偏好判不合格。`;
 
 export type ShotVideoReviewInput = {
+  /** 机位角度（如「仰拍」）；缺省 = 不参与评审。 */
+  cameraAngle?: string | undefined;
   characterNames: Array<string>;
   /** 视频抽帧图 URL（按时间顺序的首 / 25% / 中 / 75% / 末帧；缺帧时按实际可用列出）。 */
   frameUrls: Array<string>;
@@ -341,6 +363,7 @@ export function buildShotVideoReviewMessages(
   const context = `【镜头设定】
 提示词：${input.prompt || "（无）"}
 景别：${input.shotType || "未指定"}
+机位角度：${input.cameraAngle ?? "未指定"}
 出场角色：${input.characterNames.join("、") || "（无）"}
 视频抽帧（按时间顺序 0% / 25% / 50% / 75% / 末帧）：${input.frameUrls.length} 张。
 

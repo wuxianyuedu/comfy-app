@@ -51,9 +51,8 @@ function looksLikeJson(text: string): boolean {
 }
 
 /** 通道 → LLM provider(本地/远端复用既有 /api/llm 链路) */
-function channelProvider(channel: ExtractChannel): "local" | "remote" {
-  return channel === "local" ? "local" : "remote";
-}
+const channelProvider = (channel: ExtractChannel): "local" | "remote" =>
+  channel === "local" ? "local" : "remote";
 
 export function newCharacter(): Character {
   return {
@@ -225,6 +224,7 @@ export function useCharacterExtractFlow(input: {
                 previousSummary: batch.previousSummary,
                 projectType,
                 visualBible,
+                characters,
                 ...(feedback === undefined ? {} : { feedback }),
               });
               appendLog(

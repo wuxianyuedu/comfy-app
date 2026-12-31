@@ -9,8 +9,10 @@ import { useBusyAction } from "~/components/ui/use-busy-action";
 import { Textarea } from "~/components/ui/textarea";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { FormField } from "~/components/ui/form-field";
-import type { ProjectMeta, ProjectType } from "~/lib/workshop/types";
+import type { Character, ProjectMeta, ProjectType } from "~/lib/workshop/types";
 import { PROJECT_TYPE_LABELS } from "~/lib/workshop/types";
+import { normalizeGeneratedScriptTitle } from "~/lib/workshop/script-parser";
+import { scriptVisualBibleConflicts } from "~/lib/workshop/visual-bible-conflicts";
 import { useLLM } from "~/components/workshop/LLMContext";
 import { ModelCascadeSelect } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
@@ -27,6 +29,8 @@ import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { errorMessage } from "~/lib/error-message";
 
 type Props = {
+  /** 已有角色卡：生成剧本时沿用既有设定并纳入提示词。 */
+  characters?: Array<Character> | undefined;
   /** 左侧是否已有剧本：有内容时生成前先确认覆盖（#5949）。 */
   hasScript: boolean;
   meta: ProjectMeta;
@@ -92,15 +96,15 @@ const VisualBibleFields = ({
   );
 };
 
-/** 剧本工具：输入灵感/梗概 → 产出完整剧本 markdown，直接写入剧本内容。
- * 拆解与场景维护属于后续阶段（角色卡 / 场景分镜），这里只负责产出与修改剧本。 */
-export const ScriptGenerator = ({
+type ScriptGeneratorCoreProps = Pick<Props, "characters" | "hasScript" | "meta" | "onScriptChange">;
+
+/** 剧本生成的状态与动作：从视图组件抽出，避免组件函数超过视图热点行数上限。 */
+function useScriptGenerator({
+  characters,
   hasScript,
   meta,
-  onMetaChange,
-  onRevealScript,
   onScriptChange,
-}: Props) => {
+}: ScriptGeneratorCoreProps) {
   const [idea, setIdea] = React.useState("");
   /* 忙碌位走唯一出口（规范 16 §16.2.4.71）。 */
   const ai = useBusyAction();
@@ -108,7 +112,7 @@ export const ScriptGenerator = ({
   const [aiError, setAiError] = React.useState("");
   /** AI 生成成功提示（含本次实际使用的 本地/远端 模型） */
   const [aiStatus, setAiStatus] = React.useState("");
-  /** 已有剧本时，生成前先确认覆盖（#5949）。 */
+  /** 已有剧本时，生成前先确认覆盖。 */
   const [confirmRewrite, setConfirmRewrite] = React.useState(false);
   /** AI 生成独立选择的 本地/远端 模型（下拉值"local::<m>" /"remote::<m>"；
    * 空串 = 未手动选择，沿用全局 config 的 provider/model）。 */
@@ -118,7 +122,7 @@ export const ScriptGenerator = ({
   /** 本次生成实际生效的 provider/model 与下拉展示值（换算见 channel-options）。 */
   const genEffective = resolveChannelSelection(genSel, config);
   const genSelectValue = channelSelectionDisplayValue(genSel, config);
-  /* 文本模型级联（#4834 统一级联）：候选与测试模型页同一份；存储格式仍是
+  /* 文本模型级联：候选与测试模型页同一份；存储格式仍是
    * 通道值（local::<m> | remote::<m>，streamChat 的 provider/model 口径不变），
    * 这里做 candidateValue ⇄ 通道值的换算（未手选时展示全局生效模型）。 */
   const chatCatalog = useModelCatalog("chat", "");
@@ -133,7 +137,7 @@ export const ScriptGenerator = ({
     try {
       const full = await ai.run(() =>
         streamChat({
-          messages: buildScriptMarkdownMessages(meta, idea),
+          messages: buildScriptMarkdownMessages(meta, idea, { characters }),
           // 显式 provider+model：命中所选模型独立连接参数时改走该参数（与角色卡一致）
           opts: model ? { provider, model } : undefined,
           onToken: (token) => {
@@ -141,17 +145,21 @@ export const ScriptGenerator = ({
           },
         }),
       );
-      const markdown = full.trim();
-      if (!markdown) {
+      const rawMarkdown = full.trim();
+      if (!rawMarkdown) {
         throw new Error("AI 未返回有效内容");
       }
+      const markdown = normalizeGeneratedScriptTitle(rawMarkdown, meta.title);
+      const conflicts = scriptVisualBibleConflicts(markdown, meta);
       /* 流式回调可能没有覆盖到最后一段（或某些实现一次性回传全文）：
        * 成功时把完整稿再写一遍，供「本次生成全文」展开核对。 */
       setAiDraft(markdown);
       onScriptChange(markdown);
       setIdea("");
       setAiStatus(
-        `已用 ${channelProviderLabel(provider)} · ${model || "当前配置"} 生成剧本，已写入剧本内容。`,
+        `已用 ${channelProviderLabel(provider)} · ${model || "当前配置"} 生成剧本，已写入剧本内容。${
+          conflicts.length > 0 ? ` 视觉圣经提示：${conflicts.join("；")}` : ""
+        }`,
       );
     } catch (error: unknown) {
       setAiError(errorMessage(error, "生成剧本失败"));
@@ -166,13 +174,13 @@ export const ScriptGenerator = ({
       openSettings();
       return;
     }
-    /* 没有生效模型时不要带空 model 发请求（#5471）：就地给出可行动提示。 */
+    /* 没有生效模型时不要带空 model 发请求：就地给出可行动提示。 */
     const missing = effectiveModelError(genSel, config);
     if (missing !== null) {
       setAiError(missing);
       return;
     }
-    /* 已有剧本：生成会整份覆盖，先让人确认（#5949）。 */
+    /* 已有剧本：生成会整份覆盖，先让人确认。 */
     if (hasScript) {
       setConfirmRewrite(true);
       return;
@@ -180,6 +188,48 @@ export const ScriptGenerator = ({
     void runGenerate();
   }
 
+  return {
+    ai,
+    aiDraft,
+    aiError,
+    aiStatus,
+    chatCatalog,
+    confirmRewrite,
+    genSelection,
+    handleAI,
+    idea,
+    runGenerate,
+    setConfirmRewrite,
+    setGenSel,
+    setIdea,
+  };
+}
+
+/** 剧本工具：输入灵感/梗概 → 产出完整剧本 markdown，直接写入剧本内容。
+ * 拆解与场景维护属于后续阶段（角色卡 / 场景分镜），这里只负责产出与修改剧本。 */
+export const ScriptGenerator = ({
+  characters,
+  hasScript,
+  meta,
+  onMetaChange,
+  onRevealScript,
+  onScriptChange,
+}: Props) => {
+  const {
+    ai,
+    aiDraft,
+    aiError,
+    aiStatus,
+    chatCatalog,
+    confirmRewrite,
+    genSelection,
+    handleAI,
+    idea,
+    runGenerate,
+    setConfirmRewrite,
+    setGenSel,
+    setIdea,
+  } = useScriptGenerator({ characters, hasScript, meta, onScriptChange });
   return (
     <div className="flex flex-col gap-5">
       {/* ── 生成剧本（主操作先出场；项目信息是可选的生成参考）── */}

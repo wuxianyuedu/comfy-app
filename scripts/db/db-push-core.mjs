@@ -120,6 +120,46 @@ export function pendingStatements(output) {
   return out;
 }
 
+/** 从 `CREATE (UNIQUE) INDEX` 语句里取索引名（drizzle 用反引号包名）。 */
+const CREATE_INDEX_STATEMENT =
+  /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(?<name>[^`\s(]+)`?/i;
+
+/**
+ * 归一待执行计划：同名 `CREATE (UNIQUE) INDEX` 只保留第一次出现的那条。
+ *
+ * drizzle-kit 0.31.11 为「ALTER 加列之后又要补外键」的表生成重建表计划时，
+ * 会把该表的索引写两遍（重建一次、「新增索引」一次），第二批 `CREATE INDEX`
+ * 必然撞 `already exists` 并中断整批，库永远收敛不了。调用方按归一后的计划
+ * 落地，并把这些重复语句念出来（哪条重复、已安全跳过）。
+ *
+ * 索引名相同即视为重复：重建表里索引定义由同一份 schema 生成，保留先出现的
+ * 那条即可（若改名/换定义，名字不同、两条都会保留）。
+ *
+ * @param {string[]} statements `pendingStatements` 的结果
+ * @returns {{ statements: string[], duplicates: string[] }} 归一后的计划与跳过的重复语句
+ */
+export function normalizeCreateIndexes(statements) {
+  const seen = new Set();
+  /** @type {string[]} */
+  const kept = [];
+  /** @type {string[]} */
+  const duplicates = [];
+  for (const raw of statements) {
+    const statement = raw.trim();
+    const m = CREATE_INDEX_STATEMENT.exec(statement);
+    const name = m?.groups?.["name"];
+    if (name !== undefined) {
+      if (seen.has(name)) {
+        duplicates.push(statement);
+        continue;
+      }
+      seen.add(name);
+    }
+    kept.push(raw);
+  }
+  return { statements: kept, duplicates };
+}
+
 /** 从一批待执行语句里挑出「只建缺失表、绝不碰数据和重建临时表」的子集。
  *
  * 背景：`CREATE TABLE scene / shot` 与重建 `filmShot / task` 可能

@@ -116,7 +116,7 @@ export function registerWriteContentTools(
     {
       title: "生成剧本",
       description:
-        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
+        "调用 LLM 把 idea 扩写为 Markdown 剧本，并解析出场景列表。生成入参带会话标题、视觉圣经、额外负面清单与已有角色卡（冲突时以圣经为准），输出标题统一为会话标题；回包带 visualBibleConflicts 列出剧本里与圣经不一致的描述。已有剧本时默认直接返回既有剧本；force=true 会用新生成结果覆盖现有剧本正文与场景（原剧本不保留、会消耗 LLM 调用；不删除绑定项目）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -170,7 +170,7 @@ export function registerWriteContentTools(
     {
       title: "提取角色卡",
       description:
-        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
+        "调用 LLM 从剧本提取角色卡，重名跳过并自动重算提示词。提取入参带视觉圣经与已有角色卡（冲突时以圣经为准），回包带 visualBibleConflicts 列出角色卡服装与圣经识别色不一致之处。已有角色卡时默认直接返回；force=true 会重新调用 LLM 提取并合并进现有角色卡、重算提示词（可能改变已有角色卡内容；不删除绑定项目）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -224,7 +224,7 @@ export function registerWriteContentTools(
     {
       title: "拆分分镜",
       description:
-        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。已有分镜时默认直接返回，force=true 才重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
+        "调用 LLM 把剧本拆为镜头序列，自动匹配场景与角色并重算提示词。拆镜入参带视觉圣经、额外负面清单与已有角色卡（冲突时以圣经为准），回包带 visualBibleConflicts 列出镜头描述 / 提示词与圣经识别色不一致之处。已有分镜时默认直接返回，force=true 才重新拆分并整幅覆盖现有分镜（原镜头 id、图片/视频产物与评审不再被引用，不保留；不删除绑定项目）。回包带 quality: { blocking, warnings }（与自主 run 同一口径的分镜质量判据与字段不自洽提示）。",
       annotations: DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
         sessionId: z.string(),
@@ -261,7 +261,7 @@ export function registerStoryboardWriteTool(
         "写面只接受创作字段，服务端产出字段（status / taskId / imageUrl / audioUrl / approved / review / videoQC / previewUrl / clipStatus / clipUrl / videoVia / lipSyncNotice / reworkHistory / clipTaskId 等）不可写。" +
         "prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
         "写入前校验重复 id / 重复 index / 悬空 characterIds 或 sceneId，不通过回 VALIDATION 错误且不写入；其余质量判据与字段不自洽提示随回包 quality: { blocking, warnings } 返回（不阻断写入）。" +
-        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
+        "高级字段：cameraAngle 机位角度（eye_level/low_angle/high_angle/bird_eye/dutch，与 shotType 景别正交）；referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
         '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。只想改单个镜头请用 workshop_patch_shot。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {

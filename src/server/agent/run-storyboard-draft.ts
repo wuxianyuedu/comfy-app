@@ -3,7 +3,7 @@ import { logger } from "~/lib/core/logger";
 import { asRecord } from "~/lib/is-record";
 import { completeLLMStructured } from "~/lib/llm/server";
 import type { LLMConfig } from "~/lib/llm/types";
-import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
+import { buildShotNegative, buildShotPrompt } from "~/lib/workshop/prompt-builder";
 import {
   buildStoryboardScriptMessages,
   normalizeStoryboardShot,
@@ -102,6 +102,7 @@ function batchDurationPromptOptions(
 
 async function collectStoryboardDraftItems(opts: {
   cfg: LLMConfig;
+  characters: Array<Character>;
   knownNames: Array<string>;
   meta: ReturnType<typeof projectMeta>;
   revisionNotes: Array<string>;
@@ -124,6 +125,9 @@ async function collectStoryboardDraftItems(opts: {
         ...(partLabel === undefined ? {} : { partLabel }),
         previousSummary: batch.previousSummary,
         projectType: opts.meta.type,
+        visualBible: opts.meta.visualBible,
+        negativeExtra: opts.meta.negativeExtra,
+        characters: opts.characters,
         ...(opts.styleName === undefined ? {} : { styleName: opts.styleName }),
         tone: opts.meta.tone,
         ...(opts.stylePrompt === "" ? {} : { stylePrompt: opts.stylePrompt }),
@@ -159,15 +163,16 @@ export async function draftStoryboardFromScript(
   const styleName = [skillName, run.styleSlug].find(
     (value): value is string => typeof value === "string" && value !== "",
   );
-  const promptMeta: PromptMeta = {
+  const promptMeta = {
     ...meta,
     ...(run.visualBible ? { visualBible: run.visualBible } : {}),
     ...(run.negativeExtra ? { negativeExtra: run.negativeExtra } : {}),
   };
   const { items, plan } = await collectStoryboardDraftItems({
     cfg,
+    characters: fullCharacters,
     knownNames,
-    meta,
+    meta: promptMeta,
     revisionNotes,
     scriptMarkdown: row.scriptMarkdown,
     styleName,
@@ -210,6 +215,7 @@ export async function draftStoryboardFromScript(
       sceneHeading: heading,
       anchors: it.anchors,
       shotType: it.shotType,
+      cameraAngle: it.cameraAngle,
       cameraMove: it.cameraMove,
       ...(it.screenDirection === undefined ? {} : { screenDirection: it.screenDirection }),
       ...(it.axisSide === undefined ? {} : { axisSide: it.axisSide }),

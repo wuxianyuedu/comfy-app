@@ -54,6 +54,42 @@ describe("buildScriptMarkdownMessages", () => {
     expect(user!.content).toContain("未指定");
     expect(user!.content).toContain("无");
   });
+
+  it("项目标题 / 视觉圣经 / 负面清单 / 已有角色卡进入提示词，要求沿用标题与圣经", () => {
+    const [system, user] = buildScriptMarkdownMessages(
+      {
+        title: "炼与九条",
+        type: "animation",
+        tone: "热血",
+        logline: "道场对决",
+        visualBible:
+          "人物识别色固定：炼=白底蓝纹道服+旧护具；九条=深蓝道服+三道旧磨痕。场景：道场。禁止：照片写实。",
+        negativeExtra: "文字水印",
+      },
+      "一段灵感",
+      {
+        characters: [
+          {
+            name: "炼",
+            ageGender: "男，18 岁",
+            appearance: "黑色短发",
+            costume: "白底蓝纹道服+旧护具",
+          },
+        ],
+      },
+    );
+    expect(system!.content).toContain("项目标题（会话标题）");
+    expect(system!.content).toContain("不得另起标题");
+    expect(system!.content).toContain("以圣经为准");
+    expect(user!.content).toContain("项目标题：炼与九条");
+    expect(user!.content).toContain("炼=白底蓝纹道服+旧护具");
+    expect(user!.content).toContain("九条=深蓝道服+三道旧磨痕");
+    expect(user!.content).toContain("场景");
+    expect(user!.content).toContain("禁止项");
+    expect(user!.content).toContain("文字水印");
+    expect(user!.content).toContain("已有角色卡");
+    expect(user!.content).toContain("黑色短发");
+  });
 });
 
 describe("buildCharacterMessages", () => {

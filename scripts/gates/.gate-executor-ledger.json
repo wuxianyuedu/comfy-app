@@ -145,6 +145,10 @@
       "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
       "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
     },
+    "third-party-notices.mjs": {
+      "what": "第三方许可证声明（THIRD-PARTY-NOTICES.txt）的生成器模块",
+      "why": "模块件：被 scripts/build-desktop.mjs 的 §第三方声明 调起，自身没有命令行入口、不判退出码（判据是产物层的 REQUIRED_PAYLOAD_FILES 在位检查）；采集口径与 scripts/devtools/license-sbom.mjs 同源。"
+    },
     "playwright-core-assets.mjs": {
       "what": "playwright-core 包根 browsers.json 的产物层补齐与检查纯函数模块（resolve/restore/has/report）",
       "why": "模块件：被 scripts/build/standalone-link-repair.mjs 与 scripts/gates/check-standalone-contents.cjs 复用，自身没有命令行入口、不判退出码；缺该元数据会让服务端加载 playwright-core 时整条 tRPC 路由 500。"
@@ -198,10 +202,6 @@
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "affected-launch-junit-io.mjs": {
-      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "affected-launch-junit.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
@@ -357,10 +357,6 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "ci-actionlint.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "ci-affected-tests.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -513,6 +509,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-desktop-release.mjs": {
+      "what": "CNB Release 上传链的叶子模块（滚动 nightly 拿/建、预签名 PUT、上传确认与脱敏），由 ci-ga-desktop-relay.mjs 导入并 re-export",
+      "why": "模块件：只被 ci-ga-desktop-relay.mjs 导入并 re-export，本身没有顶层入口、不 process.exit，不占判据表那一格。"
+    },
     "ci-ga-dispatch.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -553,88 +553,8 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "ci-ga-verdict-attribution.mjs": {
-      "what": "GA 回调归属的人读面（把「这一笔是谁的」压成 attributionLines 那几行散文），由 ci-ga-verdict-readout.mjs 与 ci-ga-verdict-verdict.mjs 调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "ci-ga-verdict-callback.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-evidence.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-executor.mjs": {
-      "what": "GA 回调回读格开跑前的执行者取证（`cnb` 在不在、去哪找），由 ci-ga-verdict-readout.mjs 调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-fold.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-hint-logs.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-hints.mjs": {
-      "what": "GA 回调回读格收尾时的下一动作话术（补读权 / 立案 / 复跑各自怎么说），由 ci-ga-verdict-readout.mjs 调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-hop-runner.mjs": {
-      "what": "归属链每一跳的执行者那一层：`who`（`io.run` 注入优先 / 按检出根起 `cnb`）与 `how long`（`max(1, min(单跳上限, 剩余预算))`）收成一处判据，由 ci-ga-verdict-readout.mjs 装配后交给身份读取 / 归属链 / 回调时钟三处消费（ISSUE #6685）",
-      "why": "模块件：只导出两个装配函数（`makeBudgetedRunner` / `makeBudgetedExecutor`），被判据 import 后调用，本身没有判决（不判任何东西的成败、没有退码）—— 它治的是 `spawnSync` 的同步阻塞把 `--budget-ms` 变成摆设，判据仍在 ci-ga-verdict-readout.mjs，所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-identity-hints.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-identity-record.mjs": {
-      "what": "回读格「回调自报身份」的第二条通路：骨架之后从这一笔 build 的**记录**（`get-build-logs --sn` 的 sha / title / eventUrl）认身份，不读日志正文；由 ci-ga-verdict-owner.mjs 的 identityReadingOfCallbackLog 在拿到骨架时调用",
-      "why": "模块件：被 identityReadingOfCallbackLog import 后按需调用，本身不是判据 —— 它没有自己的判决（认出的只是原始读数，判「这笔是不是本跑的」仍是 owner 那一份的 belongsToOtherRun；认不出仍是 2），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-identity-reader.mjs": {
-      "what": "回读格「回调自报身份」那条证据的读取与缓存策略（什么才落缓存 / 哪一档不落 / 念哪一行），由 ci-ga-verdict-readout.mjs 造出读取器后每眼调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认法是 owner 那一份、认不出仍是 2），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-ids.mjs": {
-      "what": "GA 回调这一族的应答取值件（field / isRecord / 从 URL 认构建号 / 从 context 认流水线 id），被判据与入口共同 import",
-      "why": "共享实现件：被同族多份脚本 import，它自己不判任何东西（只从平台应答里取原值）"
-    },
-    "ci-ga-verdict-judge.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-owner.mjs": {
-      "what": "GA 回调归属的判据层（自报身份的认法 / belongsToOtherRun 两层判据），由 ci-ga-verdict-status.mjs 与 ci-ga-verdict-readout.mjs 调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-placeholder.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-probe.mjs": {
-      "what": "GA 回调归属链的单笔取证（定向查一笔回调 build 的读数 / 读权被拒的认法），由 ci-ga-verdict-status.mjs 调用（它 :41 还把这一枚转出），tests/ci-ga-verdict-readout.test.ts 亦直接 import callbackSnOf",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-readout.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-rerun.mjs": {
-      "what": "GA 回读格「同一笔回调 build 连续不动 ⇒ 请派发侧再送一次」那一枚读数与动作（签名 / 累计 / 准入 / 发请求的先后），由 ci-ga-verdict-readout.mjs 的轮询链调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认不出结论仍是 2，它只决定要不要重送），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-status.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-title.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-verdict.mjs": {
-      "what": "GA 回调回读格的终局话术（终局那一行怎么念、为什么收工那几段），由 ci-ga-verdict-readout.mjs 调用",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-gate-names.mjs": {
@@ -1373,10 +1293,6 @@
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "probe-cnb-annotations.mjs": {
-      "what": "CNB commit 元数据的实测探针（GET / PUT / DELETE 一轮，只打状态码与响应片段）",
-      "why": "**读数件不是判据**：任何结果都退 0（spike 不许把流水线弄红），不判定、不改基线、不产出可挂账的结论；从不输出令牌值，只报「有没有」。规范 §13.5.33.15 的四条读数由它取得，后续采用元数据做归属主证据时复测也用它。它不接任何流水线（回调档的配置取自 master，格子放分支上不会被加载；PR 档那一格随 spike 分支一起撤），所以要靠 `cnb build start-build --config` 内联触发或本地手跑。登记在此是为了「脚本在场却没有执行者」不被读成漏账。"
-    },
     "procs.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1965,10 +1881,6 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "ci-ga-verdict-annotation.mjs": {
-      "what": "回读格「归属绑定注解」那条升级出口的读法与判法：读预合并 sha 的 commit 元数据（ga-build / ga-at / ga-raw / ga-pr），按「同一笔回调 + 时刻不早于本跑开跑」两条同时成立才认下归属，话术与按 sn 的缓存也收在这里；由 ci-ga-verdict-readout.mjs 造出通道后只在认不出归属那一档调用",
-      "why": "模块件：被判据 import 后按需调用，本身不是判据 —— 它没有自己的退码（认下与否只交一个分类，折三态仍在 ci-ga-verdict-readout.mjs；读不到 / 读失败一律退回现状折 2），所以不占判据表那一格。写侧住在 .cnb.yml 的「归属绑定写入」格，机制与三条判据见规范 §13.5.33.15"
-    },
     "full-suite-run-parts.mjs": {
       "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
@@ -2285,10 +2197,6 @@
       "what": "重档门禁输出收口与注册表自证支撑（从 ci-heavy-gates.mjs 拆出）",
       "why": "被 ci-heavy-gates.mjs 复用；不是门禁入口。"
     },
-    "ci-ga-verdict-status-read.mjs": {
-      "what": "GA verdict status 读数支撑（从 ci-ga-verdict-status.mjs 拆出）",
-      "why": "被 ci-ga-verdict-status.mjs 复用；不是门禁入口。"
-    },
     "ui-primitives-rules-p67-p86a.cjs": {
       "what": "UI 基元规则 P67-P76 分片（从 ui-primitives-rules-p67-p86.cjs 拆出）",
       "why": "被 ui-primitives-rules-p67-p86.cjs 聚合导出；不是门禁入口。"
@@ -2304,14 +2212,6 @@
     "ui-primitives-rules-p48-p58.cjs": {
       "what": "UI 基元规则 P48-P58 分片（从 ui-primitives-rules-p38-p58.cjs 拆出）",
       "why": "被 ui-primitives-rules-p38-p58.cjs 聚合导出；不是门禁入口。"
-    },
-    "ci-ga-verdict-owner-shared.mjs": {
-      "what": "GA verdict owner 共用常量/判定（从 ci-ga-verdict-owner.mjs 拆出）",
-      "why": "被 ci-ga-verdict-owner.mjs 与 log 支撑复用；不是门禁入口。"
-    },
-    "ci-ga-verdict-owner-log.mjs": {
-      "what": "GA verdict owner 日志/身份/归属读数支撑（从 ci-ga-verdict-owner.mjs 拆出）",
-      "why": "被 ci-ga-verdict-owner.mjs 复用；不是门禁入口。"
     },
     "ci-toolchain-python-support.mjs": {
       "what": "CI toolchain Python 支撑实现（从 ci-toolchain-python.mjs 拆出）",
@@ -2358,8 +2258,8 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
-      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 两档按文档面命中才跑）",
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
@@ -2416,6 +2316,10 @@
     "retry.mjs": {
       "what": "脚本公共运行时的同步 / 异步重试 helper 模块（retrySync / retryAsync）",
       "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory.mjs": {
+      "what": "scripts 全量入口调用图盘点与只降不增规模基线（pnpm scripts:inventory）",
+      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，并按基线检查规模只降不增与无引用候选为零；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
     },
     "ship-explain.mjs": {
       "what": "`ship --explain` 聚合只读诊断命令的实现模块",

@@ -33,7 +33,7 @@ import {
 /* 预算这一格的判据要拿**脚本自己那份预算**当基准，而不是在测试里再抄一个常数：
  * 抄一份的话「改了脚本预算、忘了改配置」两种漂移里只会看见一种。 */
 import { FULL_SUITE_TIMEOUT_MS } from "../scripts/affected-tests/full-suite-run.mjs";
-import { DEFAULT_BUDGET_MS } from "../scripts/ci/ci-ga-verdict-readout.mjs";
+import { POLL_BUDGET_MS } from "../scripts/ci/ci-github-verdict-read.mjs";
 import { DAILY_LANE_PIPELINES } from "../scripts/gates/check-daily-attendance.mjs";
 import { FRESHNESS_TRACKS } from "../scripts/freshness/freshness-ledger.mjs";
 import { describe, expect, it } from "vitest";
@@ -545,12 +545,14 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   // ── 每日档（执行者 = GA `.github/workflows/daily.yml` 的 step，名字逐字，#3504）──
   /* CNB 侧的 `COMFYAPP_CI_DAILY_GATES` 随构建执行退役；这一档的名字换成 GA step 名
    * （「哪一步」的账跟着执行者走）。与 daily.yml 的 step 名双向对账由门格总账那条判，
-   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。 */
+   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。
+   * `第三方许可证合规（license:check）` 那一格此前只在按需档，新增依赖带进禁入许可时没有执行者。 */
   { name: "失败立案（补洞：GA 每日档跑红 ⇒ CNB 单，按格名去重）", tier: "daily" },
   { name: "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）", tier: "daily" },
   { name: "同步数据库表结构（cnb 同款判据一字不改）", tier: "daily" },
   { name: "新鲜度账（cnb 同款判据一字不改）", tier: "daily" },
   { name: "生产构建（cnb 同款判据一字不改）", tier: "daily" },
+  { name: "第三方许可证合规（license:check）", tier: "daily" },
   {
     name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）",
     tier: "daily",
@@ -558,10 +560,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
   { name: "仓库内容的 tracker 引用核对（新增行不留号）", tier: "daily" },
-  {
-    name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
-    tier: "daily",
-  },
+  { name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）", tier: "daily" },
   /* 上面这一格自 ISSUE #5444 起**同时判覆盖率门槛**（step 的命令带 `--enforce-coverage`）：
    * §18.6 的「按目录 / 按文件登记的棘轮」从此有了自动执行者 —— 在此之前只有按需的
    * `pnpm check:all` 会算它，而那是「要人记得跑」的档，不是出勤。
@@ -797,7 +796,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   {
     name: "GitHub 判决回读",
     tier: "retired",
-    note: "ISSUE #3378 转正：出站轮询 api.github.com 的 conclusion 换成站内读 `GA 回调结论回读`（`ci-ga-verdict-readout.mjs` 读 commit-statuses）；出站轮询链仍留在盘上供 `pnpm ship --gh-logs` 按需复验与快速回退",
+    note: "转正（GA 判决链）：出站轮询 api.github.com 的 conclusion 换成站内读 `GA 回调结论回读`（读 commit-statuses）；出站轮询链仍留在盘上供 `pnpm ship --gh-logs` 按需复验与快速回退",
   },
   {
     name: "日志分块 1/3",
@@ -1781,7 +1780,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(gatesChunk, "镜像与回读缺 dev-sidecar 代理").toContain(
       "HTTPS_PROXY='http://127.0.0.1:31181'",
     );
-    expect(gatesChunk, "还挂着旧回调站内回读").not.toContain("ci-ga-verdict-readout.mjs");
+    expect(gatesChunk, "还挂着旧回调站内回读（那一族已退役删除）").not.toContain("ci-ga-verdict-");
     expect(chunk, "质量门禁丢了 endStages 立案格").toContain("- name: PR 失败立案");
     expect(chunk, "立案格 script 没包 cp936 外壳").toContain(
       "node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block",
@@ -2091,7 +2090,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const text = readRegisteredConfig();
     expect(text, "残留 api_trigger_ga_verdict 回调流水线").not.toContain("api_trigger_ga_verdict:");
     expect(text, "残留 GA 判决回调流水线").not.toContain("name: GA 判决回调");
-    expect(text, "残留站内 commit-status 回读").not.toContain("ci-ga-verdict-readout.mjs");
+    expect(text, "残留站内 commit-status 回读").not.toContain("ci-ga-verdict-");
     const gatesAt = text.indexOf(".gates: &gates");
     const gatesChunk = text.slice(gatesAt, nextAnchorAt(text, gatesAt));
     expect(gatesChunk, "主列没有直接轮询 GA run 的格").toContain(
@@ -2648,13 +2647,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       const unit = m.groups?.["unit"];
       const minutes =
         Number(m.groups?.["amount"] ?? 0) * (unit === "h" ? 60 : unit === "s" ? 1 / 60 : 1);
-      /* `GA 回调结论回读` 的本职是**等 GA 出结论**（#3593）：下限跟着脚本预算走
-       * （「脚本预算 ≥ GA 最坏路径」由 ci-ga-verdict-readout.test.ts 现算
-       * `pr-gate.yml` 钉住），这里只钉「stage 外框包得住脚本预算、且不贴平台
-       * 2h 上限」；其余 stage 仍是「卡死要早报」的 10~60m 量级窗。 */
+      /* `GA 判决回读` 的本职是**等 GA 出结论**：下限跟着脚本预算走（`POLL_BUDGET_MS` 就是
+       * 那一跑 `ci-github-verdict-read.mjs` 自己用的数），这里只钉「stage 外框包得住
+       * 脚本预算、且不贴平台 2h 上限」；其余 stage 仍是「卡死要早报」的 10~60m 量级窗。 */
       const isGaReadout = name === "GA 判决回读";
-      const floorMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) : 10;
-      const ceilMin = isGaReadout ? Math.ceil(DEFAULT_BUDGET_MS / 60_000) + 15 : 60;
+      const floorMin = isGaReadout ? Math.ceil(POLL_BUDGET_MS / 60_000) : 10;
+      const ceilMin = isGaReadout ? Math.ceil(POLL_BUDGET_MS / 60_000) + 15 : 60;
       const overReason = isGaReadout
         ? "外框要比脚本预算宽出进程开销，又不与平台默认的 2h 上限没有区别"
         : "那与平台默认的 2h 上限没有区别，起不到「卡死要早报」的作用";

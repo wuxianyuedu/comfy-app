@@ -128,6 +128,7 @@ function shotFromRaw(
     sceneId: scene.id,
     sceneHeading: scene.heading,
     shotType: raw.shotType,
+    ...(raw.cameraAngle === undefined ? {} : { cameraAngle: raw.cameraAngle }),
     cameraMove: raw.cameraMove,
     description: raw.description,
     promptHints: raw.promptHints,
@@ -269,6 +270,9 @@ export function useStoryboardPlanner(props: Props) {
             messages: buildStoryboardMessages(scene, charNames, style?.name, {
               projectType: meta?.type,
               tone: meta?.tone,
+              visualBible: meta?.visualBible,
+              negativeExtra: meta?.negativeExtra,
+              characters,
             }),
             /* onToken 不传即「无需逐 token 处理」（streamChat 内部 onToken?.() 调用） */
           });

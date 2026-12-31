@@ -219,8 +219,7 @@ const RUNTIME_DIR = "node_modules/next/dist/compiled/next-server";
  * 搬到仓库根的 `generated/`，它是默认拒绝的一项，见下面清单里那条注释）；`scripts/`
  * 是编排器与宿主的运行期脚本（内部再按 `ALLOWED_SCRIPTS` 逐文件判，放行目录不等于
  * 放行整棵）；`src` 不在任何一层，只有 `RUNTIME_SRC` 逐文件放行的例外。
- * static 多出那三项是**装配步**才产出的（`schema.sql` 现生成 DDL、两份 HTML 是壳的
- * 启动页与根路径兜底）。
+ * static 多出那几项是**装配步**才产出的（`schema.sql` DDL、两份 HTML 启动页、第三方许可证声明）。
  */
 const STANDALONE_ALLOWED_TOPLEVEL = [
   ".next",
@@ -234,6 +233,7 @@ const STANDALONE_ALLOWED_TOPLEVEL = [
 /** 桌包载荷层（`src-tauri/static`）的顶层白名单。 */
 const STATIC_ALLOWED_TOPLEVEL = [
   ".next",
+  "THIRD-PARTY-NOTICES.txt",
   "index.html",
   "node_modules",
   "package.json",
@@ -270,9 +270,8 @@ const ALLOWED_SRC_FILES = [
 ];
 
 /** 该层允许的顶层条目。 */
-function allowedTopLevelFor(/** @type {string} */ label) {
-  return label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
-}
+const allowedTopLevelFor = (/** @type {string} */ label) =>
+  label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
 
 /**
  * 必须出现在产物里的运行时脚本（**逐个点名**，不用通配）。
@@ -318,6 +317,7 @@ const REQUIRED_PAYLOAD_FILES = [
   "scripts/launcher-core/standalone-runtime-env.mjs",
   // 首启建表的 DDL：载荷里没有 drizzle-kit，建表只能靠这份随包的 SQL。
   "schema.sql",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明：装配步现生成，宽松许可要求随包保留
 ];
 /**
  * 某条产物内相对路径在 `src/` 这一格里是否被允许（祖先放行、叶子逐文件判）。
@@ -391,9 +391,8 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
 }
 
 /** 外层入口：`followLinks=false` 数产物自己的真内容，`true` 数「运行时可达的」。 */
-function collectFiles(/** @type {string} */ dir, /** @type {boolean} */ followLinks) {
-  return listFiles(dir, "", [], followLinks, new Set([dir]));
-}
+const collectFiles = (/** @type {string} */ dir, /** @type {boolean} */ followLinks) =>
+  listFiles(dir, "", [], followLinks, new Set([dir]));
 
 /**
  * 「必须有的」Next 运行时脚本缺件清单（纯查询，本脚本与用例共用）。
@@ -435,13 +434,11 @@ function staleScriptPaths(artifactPaths) {
  * @returns {boolean} 是否发现违规
  */
 function checkDir(dir, label) {
-  // 判「不该有的」只数产物自己的真内容（不穿链接）；判「必须有的」按运行时可达算，
-  // 两处口径不同是刻意的，理由见 listFiles 的注释。
+  // 判「不该有的」只数产物真内容（不穿链接）；判「必须有的」按运行时可达算（理由见 listFiles）
   const files = collectFiles(dir, false);
   let failed = false;
-  // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，
-  // 逐项登记而不是放行整个目录 —— 目录级放行会让以后新增的脚本自动进产物）。
-  // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状。
+  // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，逐项登记而非放行整目录；
+  // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状）。
   const strayScripts = files.filter((f) => {
     const m = /^scripts\/(?<name>.+)$/.exec(f);
     const name = m?.groups?.["name"];

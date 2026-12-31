@@ -4,7 +4,14 @@
  * 全部在**真仓库**里起子进程，不搭临时夹具：临时仓库的 `src/` 是空的，7 条会全部报「0 处」，那种绿判不出任何东西。
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -84,12 +91,24 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
     const head = lines.findIndex((l) => l.includes("逐条复验"));
     expect(head, "失败收尾段不见了 —— 探针没让任何判据红？").toBeGreaterThanOrEqual(0);
     /* 收尾段 = 「逐条复验」那一行 + 紧随其后的复验命令行（形态固定：
-     * `  node scripts/<判据脚本>`）。**只认这一段**，不要拿 `node scripts/check-` 泛匹配 ——
-     * 判据自己的输出里也有「先跑 node scripts/check-*.cjs --update」这类提示行，
+     * `  node scripts/gates/<判据脚本>`）。**只认这一段**，不要拿 `node scripts/` 泛匹配 ——
+     * 判据自己的输出里也有「先跑 node scripts/gates/check-*.cjs --update」这类提示行，
      * 泛匹配会把它们一起圈进来（实测撞到过）。 */
     const tail = lines.slice(head).filter((l) => l.trim() !== "");
     const cmds = tail.filter((l) => /^\[ast-gates\]\s+node scripts\/\S+\.cjs$/.test(l));
     expect(cmds.length, "复验命令一行都没有").toBeGreaterThan(0);
+    const knownScripts = new Set(GATES.map((g) => `scripts/${g}`));
+    for (const line of cmds) {
+      const scriptPath = line.replace(/^\[ast-gates\]\s+node\s+/, "");
+      expect(
+        knownScripts.has(scriptPath),
+        `复验命令少了 gates/ 路径段或指向未知脚本：${scriptPath}`,
+      ).toBe(true);
+      expect(
+        existsSync(join(repo.root, scriptPath)),
+        `复验命令指向不存在的脚本：${scriptPath}`,
+      ).toBe(true);
+    }
     for (const line of tail) {
       expect(
         line.startsWith("[ast-gates]"),
@@ -195,6 +214,7 @@ function runInScratchGit(rel: Array<string>) {
  * `typescript` 靠 `NODE_PATH` 指回本仓库（与 `ratchet-update-guards` 的 `AST_ENV` 同一招）：这 7 条走 CJS `require`，`NODE_PATH` 对它们是有效的。
  */
 function probeRepo(): {
+  root: string;
   run: (argv: Array<string>) => { code: number; output: string };
 } {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-probe-"));
@@ -222,6 +242,7 @@ function probeRepo(): {
     writeFileSync(abs, content);
   }
   return {
+    root: dir,
     run: (argv) => {
       const r = spawnSync(process.execPath, [join(dir, argv[0]!), ...argv.slice(1)], {
         cwd: dir,

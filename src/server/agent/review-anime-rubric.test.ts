@@ -135,14 +135,14 @@ describe("多模态模型缺失", () => {
 });
 
 describe("scoreCharacterAssetImage · 定妆照 / 三视图", () => {
-  it("定妆照用 characterPortrait-v1，提示词含角色卡描述与四项维度", async () => {
+  it("非动漫项目定妆照用 characterPortrait-v1，提示词含角色卡描述与四项维度", async () => {
     completeLLMStructured.mockResolvedValueOnce({
       pass: true,
       issues: [],
       suggestion: "",
     });
     const verdict = await scoreCharacterAssetImage(
-      { type: "animation" },
+      { type: "short_video" },
       PORTRAIT_CHAR,
       "portrait",
     );
@@ -158,6 +158,26 @@ describe("scoreCharacterAssetImage · 定妆照 / 三视图", () => {
     expect(text).toContain("角色名：小满");
     expect(text).toContain("黑色短发、红色围巾");
     expect(imageUrlsOf(messages)).toEqual(["/portrait.png"]);
+  });
+
+  it("动漫项目定妆照改走 characterPortrait-anime-v1：提示词含脸部完整度 / 线条 / 赛璐璐", async () => {
+    completeLLMStructured.mockResolvedValueOnce({
+      pass: true,
+      issues: [],
+      suggestion: "",
+      scores: { faceIntegrity: { score: 4 }, descriptionMatch: { score: 4 } },
+    });
+    const verdict = await scoreCharacterAssetImage(
+      { type: "animation" },
+      PORTRAIT_CHAR,
+      "portrait",
+    );
+    expect(verdict.rubricVersion).toBe("characterPortrait-anime-v1");
+    const messages = completeLLMStructured.mock.calls[0]?.[1] ?? [];
+    const system = messages[0]?.content;
+    expect(typeof system === "string" ? system : "").toContain("脸部完整度");
+    expect(typeof system === "string" ? system : "").toContain("线条质量");
+    expect(typeof system === "string" ? system : "").toContain("赛璐璐着色");
   });
 
   it("三视图用 characterThreeView-v1，并附定妆照作参照图", async () => {

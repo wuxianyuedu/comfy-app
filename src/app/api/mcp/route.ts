@@ -5,7 +5,6 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 
 import { logger } from "~/server/lib/logger";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
-import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { mcpInternalErrorBody, mcpInvalidRequestErrorBody } from "~/server/mcp/mcp-json-rpc-error";
 import { buildWorkshopMcpServer } from "~/server/mcp/workshop-mcp";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
@@ -16,6 +15,7 @@ import {
   parseAgentName,
   runWithBridgeActor,
 } from "~/server/workshop/bridge-actor";
+import { rejectOverMcpRateLimit } from "./rate-limit";
 
 /**
  * stateless 的 MCP POST 端点：每个请求新建一对 server/transport，没有会话存储、
@@ -35,10 +35,11 @@ export async function POST(request: Request): Promise<Response> {
   }
   const actor = parsedAgent.agent;
   /* 限流收口（写端点限流覆盖硬闸的要求）：每个 POST 都新建一对 server/transport
-   * 并 connect，拉起一整套工坊工具注册面，属于「会拉进程面」的贵端点。默认预算
-   * （10s / 20 次）对单用户创作节奏足够宽，只拦连发滥用；GET/DELETE 是 405 桩，
-   * 没有可计费的动作，不挂。 */
-  const limited = rejectOverRateLimit(request, "workshop-mcp");
+   * 并 connect，拉起一整套工坊工具注册面，属于「会拉进程面」的贵端点。按请求体
+   * 分档（protocol / read / write）各自预算，只读工具按逐镜扇出的真实节奏放宽；
+   * 429 带 Retry-After 与 JSON-RPC 错误信封（见 ./rate-limit）。GET/DELETE 是
+   * 405 桩，没有可计费的动作，不挂。 */
+  const limited = await rejectOverMcpRateLimit(request);
   if (limited) {
     return limited;
   }

@@ -60,7 +60,11 @@ export function buildShotPrompt(
   includeBeats = true,
 ): string {
   const frames = expandKeyframes(contract);
-  const parts = [shot.description.trim(), `${shot.shotType} shot`];
+  const parts = [
+    shot.description.trim(),
+    `${shot.shotType} shot`,
+    shot.cameraAngle === undefined ? "" : `${shot.cameraAngle.replaceAll("_", " ")} shot`,
+  ];
   if (includeBeats && shot.actionBeats.length > 0) {
     const poses = frames.filter((frame) => frame.shotId === shot.id).map((frame) => frame.pose);
     const actions =

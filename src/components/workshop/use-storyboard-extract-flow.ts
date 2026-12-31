@@ -52,6 +52,7 @@ function channelProvider(channel: ExtractChannel): "local" | "remote" {
 /** 逐批调用模型提取分镜：每批带批次范围与上一场前情摘要，返回合并后的条目与截断提示。 */
 async function extractShotsByBatches(input: {
   appendLog: (entry: ExtractLogEntry) => void;
+  characters: Array<Character>;
   extractChannel: ExtractChannel;
   extractChannelValue: string;
   knownNames: Array<string>;
@@ -71,6 +72,9 @@ async function extractShotsByBatches(input: {
         previousSummary: batch.previousSummary,
         projectType: input.meta?.type,
         tone: input.meta?.tone,
+        visualBible: input.meta?.visualBible,
+        negativeExtra: input.meta?.negativeExtra,
+        characters: input.characters,
         styleName: input.styleName,
       });
       input.appendLog(
@@ -203,6 +207,7 @@ export function useStoryboardExtractFlow(input: {
           : styles[0];
       const { entries, notice } = await extractShotsByBatches({
         appendLog,
+        characters,
         extractChannel,
         extractChannelValue,
         knownNames,
@@ -258,7 +263,7 @@ export function useStoryboardExtractFlow(input: {
           if (!onCharactersChange) {
             throw new Error("这是角色卡文件,但当前页面未接入角色写入,请到「角色卡」阶段导入");
           }
-          const res = mergeCharacterDrafts(characters, cards, styles);
+          const res = mergeCharacterDrafts(characters, cards, styles, meta);
           if (res.added === 0) {
             throw new Error("角色卡均已存在或无有效内容,未新增");
           }

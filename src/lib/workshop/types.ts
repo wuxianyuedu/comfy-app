@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { isPlainRecord } from "~/lib/is-record";
 import type { FilmOutputSpec } from "~/lib/film/film-output";
-import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
+import { cameraAngleField, normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
 
 export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
@@ -93,8 +93,6 @@ export const SHOT_TYPES = [
   "medium", // 中景
   "close", // 近景
   "extreme_close", // 特写
-  "poi", // 仰拍
-  "pod", // 俯拍
 ] as const;
 export type ShotType = (typeof SHOT_TYPES)[number];
 
@@ -117,8 +115,6 @@ export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   medium: "中景",
   close: "近景",
   extreme_close: "特写",
-  poi: "仰拍",
-  pod: "俯拍",
 };
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   short_video: "短视频",
@@ -369,6 +365,8 @@ export const shotBaseSchema = z.object({
     .string()
     .transform((value) => normalizeCameraMove(value))
     .optional(),
+  /** 机位角度（与景别正交）：仰拍 / 俯拍等不再挤在 `shotType` 里，老数据的 `poi` / `pod` 由归一器拆出。 */
+  cameraAngle: cameraAngleField,
   description: z.string().default(""),
   descriptionEn: z.string().optional(), // 画面描述
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
