@@ -24,6 +24,20 @@ type SessionState = {
   shots: Array<{ id: string; imageUrl?: string }>;
 };
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   generateImage: vi.fn(
     (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
       Promise.resolve({ url: "data:image/png;base64,AA==" }),
