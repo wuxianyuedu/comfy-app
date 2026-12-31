@@ -35,7 +35,10 @@ describe("滚动条档位唯一出口（ISSUE #4517）", () => {
   });
 
   it("sidebar 内容列与命令面板列表由 scrollbar-none 档承接隐藏意图", () => {
-    const sidebar = readFileSync(path.join(SRC, "components/ui/sidebar.tsx"), "utf8");
+    /* 侧栏已按职责拆成六份：`sidebar.tsx` 只做转出，内容列（`SidebarContent`）住在
+     * `sidebar-group.tsx`。判据钉的是「内容列由 scrollbar-none 档承接」，所以读持
+     * 有那一行的那份文件，读转出壳只会读到一串 export。 */
+    const sidebar = readFileSync(path.join(SRC, "components/ui/sidebar-group.tsx"), "utf8");
     const command = readFileSync(path.join(SRC, "components/ui/command.tsx"), "utf8");
     expect(sidebar).toContain("scrollbar-none");
     expect(command).toContain("scrollbar-none");
