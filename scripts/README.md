@@ -137,20 +137,24 @@ if (isMainModule(import.meta.url)) {
 }
 ```
 
-### 三条约束（判据：`scripts/gates/check-scripts-runtime-ratchet.cjs`）
+### 四条约束（判据：`scripts/gates/check-scripts-runtime-ratchet.cjs`）
 
 1. **新脚本不许再自建这三层**：直连 `child_process`（`spawnSync` / `execFileSync`）、裸
    `process.stdout.write`、自取 `process.argv.slice(2)`。命中即红，改走上面的表。
 2. **存量只减不增**：三条形态的命中份数记在
    `scripts/gates/.scripts-runtime-ratchet-baseline.json`（棘轮，`--update` 只许收紧、拒涨）。
-3. **按域推进**：待迁移清单由现算生成 —— `scripts/lib/runtime-migration-plan.md`
-   （`--write-plan` 刷新，用例核它与现算一致）。迁移一批就重跑 `--update` 与 `--write-plan`。
+3. **按域分五批推进**：批次划分 / 风险 / 周节奏 / 验收口径是政策，住在
+   `scripts/lib/runtime-migration-batches.mjs`（**不抄份数**）；份数与按域逐文件清单由
+   `--write-plan` 现算生成到 `scripts/lib/runtime-migration-plan.md`（用例核它与现算一致）。
+   迁移一批就重跑 `--update` 与 `--write-plan`。
+4. **进度可复核**：`--report` 输出「已迁 / 仍待迁 / 干净」与三条形态的**较上批下降**
+   （上一批 = 基线的 `previous`，只在真降了的那次 `--update` 才换）；`--json` 给同一份读数。
 
 ```bash
 node scripts/gates/check-scripts-runtime-ratchet.cjs                # 判定档（钩子里跑这一档）
-node scripts/gates/check-scripts-runtime-ratchet.cjs --report       # 只出读数与按域待迁移清单
+node scripts/gates/check-scripts-runtime-ratchet.cjs --report       # 进度 / 分批剩余 / 按域待迁移清单
 node scripts/gates/check-scripts-runtime-ratchet.cjs --update       # 收紧基线（拒涨）
-node scripts/gates/check-scripts-runtime-ratchet.cjs --write-plan   # 刷新按域待迁移清单
+node scripts/gates/check-scripts-runtime-ratchet.cjs --write-plan   # 刷新清单（进度 + 分批 + 逐文件）
 ```
 
 ⚠️ 口径（三条形态的正则、哪些文件进面）只有一处出处：`scripts/lib/runtime-metrics.mjs`。
