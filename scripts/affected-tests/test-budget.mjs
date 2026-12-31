@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
 
 import { classifyTestFile, collectTestFiles } from "./test-layers.mjs";
 
@@ -62,6 +63,104 @@ export function measureTestFiles(root) {
     rows.push({ file: rel, lines: countLines(text), bytes, layer });
   }
   return rows.sort((a, b) => b.lines - a.lines || a.file.localeCompare(b.file));
+}
+
+/**
+ * 一条用例回调里是否直接出现 expect / assert 调用（含 `repoExpect` 这类包装）。
+ * @param {import("typescript").Node} body
+ */
+function hasAssertionCall(body) {
+  let found = false;
+  /** @param {import("typescript").Node} node */
+  const walk = (node) => {
+    if (found) {
+      return;
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const name = ts.isIdentifier(callee)
+        ? callee.text
+        : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+          ? callee.expression.text
+          : "";
+      if (/(?:expect|assert)/i.test(name)) {
+        found = true;
+        return;
+      }
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(body);
+  return found;
+}
+
+/**
+ * 枚举「用例体无断言」候选：只出候选、不判红（规范 §11.31）。
+ * 只检查回调是函数字面量的 it/test；helper 回调与未命中的包装调用不强行归类。
+ *
+ * @param {string} root 仓库根
+ * @returns {Array<{file: string, line: number, title: string}>}
+ */
+export function findAssertionlessCases(root) {
+  /** @type {string[]} */
+  const files = [...collectTestFiles(root)];
+  /** @param {string} dir */
+  const walkDir = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
+          walkDir(abs);
+        }
+      } else if (entry.isFile() && /\.(?:test|spec)\.tsx?$/.test(entry.name)) {
+        files.push(path.relative(root, abs).split(path.sep).join("/"));
+      }
+    }
+  };
+  walkDir(path.join(root, "e2e"));
+
+  /** @type {Array<{file: string, line: number, title: string}>} */
+  const out = [];
+  for (const rel of [...new Set(files)].sort((a, b) => a.localeCompare(b))) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, rel), "utf8");
+    } catch {
+      continue;
+    }
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    /** @param {import("typescript").Node} node */
+    const walk = (node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        (node.expression.text === "it" || node.expression.text === "test")
+      ) {
+        const callback = node.arguments.at(1);
+        if (
+          callback !== undefined &&
+          (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) &&
+          !hasAssertionCall(callback.body)
+        ) {
+          const titleArg = node.arguments.at(0);
+          out.push({
+            file: rel,
+            line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+            title: titleArg && ts.isStringLiteralLike(titleArg) ? titleArg.text : "(未命名用例)",
+          });
+        }
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(sf);
+  }
+  return out;
 }
 
 /**
@@ -178,9 +277,10 @@ export function relativizeSlowTests(rows, root) {
  * 人读输出。
  * @param {ReturnType<typeof summarizeBudget>} summary
  * @param {ReturnType<typeof parseVitestReport> | null} slow
+ * @param {ReturnType<typeof findAssertionlessCases> | null} assertionless
  * @returns {string}
  */
-export function formatBudgetReport(summary, slow = null) {
+export function formatBudgetReport(summary, slow = null, assertionless = null) {
   const lines = [
     `[test-budget] ${summary.totalFiles} 份用例 / ${summary.totalLines} 行；` +
       `超过 ${TEST_FILE_TARGET_LINES} 行建议拆分 ${summary.overTarget} 份` +
@@ -203,6 +303,17 @@ export function formatBudgetReport(summary, slow = null) {
       lines.push(
         `  ${String(index + 1).padStart(2)}. ${row.durationMs.toFixed(0).padStart(6)}ms ${row.file} :: ${row.fullName}`,
       );
+    }
+  }
+  if (assertionless) {
+    lines.push(
+      `断言读数：${assertionless.length} 条用例体未直接出现 expect/assert 候选（只出候选，不判红）：`,
+    );
+    for (const row of assertionless.slice(0, 20)) {
+      lines.push(`  - ${row.file}:${row.line} :: ${row.title}`);
+    }
+    if (assertionless.length > 20) {
+      lines.push(`  …其余 ${assertionless.length - 20} 条见 --json`);
     }
   }
   lines.push("（只读盘点，恒退 0；硬闸仍是文件结构 900 行与 500 行存量棘轮，规范 §11.31。）");
@@ -270,6 +381,7 @@ function main(argv) {
   }
   const entries = measureTestFiles(opts.root);
   const summary = summarizeBudget(entries, { top: opts.top });
+  const assertionless = findAssertionlessCases(opts.root);
   let slow = null;
   if (opts.slow) {
     try {
@@ -295,13 +407,14 @@ function main(argv) {
           },
           ...summary,
           slow,
+          assertionless,
         },
         null,
         2,
       )}\n`,
     );
   } else {
-    process.stdout.write(`${formatBudgetReport(summary, slow)}\n`);
+    process.stdout.write(`${formatBudgetReport(summary, slow, assertionless)}\n`);
   }
   return 0;
 }
