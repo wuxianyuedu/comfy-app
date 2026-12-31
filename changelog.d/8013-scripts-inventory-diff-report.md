@@ -5,7 +5,7 @@
   修改 / 删除份数、行数增删与净变化、gates 新增份数及新增文件列表；超基线时随红字打印
   当前实测值，提示按实测同批锁定 `scripts/devtools/.scripts-inventory-baseline.json` 的
   `max`，不再只是笼统报「涨过基线」；`--json` 同步给出 `diffContribution` 字段。
-- **规模基线对齐合并后实测**：`scriptFiles` 790→789、`scriptLines` 295746→295720
+- **规模基线按合并后实测锁定**：`scriptFiles` 790、`scriptLines` 295811
   （`gateFiles` 222 与 `packageScripts` 164 不变），仍保持只降不增上限；本次新增的
   `scripts/devtools/scripts-inventory-diff.mjs` 是同批锁进基线的唯一新增脚本，
   并在 `scripts/gates/.gate-executor-ledger.json` 登记为模块件（`notGates`）。

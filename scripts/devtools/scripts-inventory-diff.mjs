@@ -115,7 +115,15 @@ export function collectDiffContribution(root, base) {
       out.linesDeleted += Math.max(-delta, 0);
     }
   }
-  const untracked = tryGit(root, ["ls-files", "--others", "--exclude-standard", "--", "scripts"]);
+  const untracked = tryGit(root, [
+    "-c",
+    "core.quotePath=false",
+    "ls-files",
+    "--others",
+    "--exclude-standard",
+    "--",
+    "scripts",
+  ]);
   if (untracked !== null) {
     for (const rel of untracked.split(/\r?\n/)) {
       if (rel.startsWith("scripts/")) {
