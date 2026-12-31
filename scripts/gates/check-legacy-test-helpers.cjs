@@ -345,8 +345,9 @@ function compareChanges(changes, readBaseline, readAfter, log) {
     if (after.length > before) {
       const first = after[0];
       problems.push(
-        `${rel}:${first?.line ?? 1} 引用旧测试基建（原 ${before} 处 → 现 ${after.length} 处）：` +
-          `${after.map((s) => s.module).join("、")}`,
+        `${rel}:${first?.line ?? 1} 引用旧测试基建（原 ${before} 处 → 现 ${after.length} 处）：${after
+          .map((s) => s.module)
+          .join("、")}`,
       );
     }
   }

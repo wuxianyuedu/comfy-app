@@ -13,13 +13,12 @@ import { TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { createTestQueryClient, createTestTRPC } from "../../../../tests/harness";
 import {
-  createTestQueryClient,
-  createTestTRPC,
   forwardForTest,
   setupTrpcServer,
   testTrpcEndpoint,
-} from "../../../../tests/harness";
+} from "../../../../tests/harness/render";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 
 import { useModelLibrary, type ModelLibraryController } from "./use-model-library";

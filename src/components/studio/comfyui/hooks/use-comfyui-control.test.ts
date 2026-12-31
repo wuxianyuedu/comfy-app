@@ -12,12 +12,8 @@ import SuperJSON from "superjson";
 import { z } from "zod";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createTestQueryClient,
-  createTestTRPC,
-  setupTrpcServer,
-  testTrpcEndpoint,
-} from "../../../../../tests/harness";
+import { createTestQueryClient, createTestTRPC } from "../../../../../tests/harness";
+import { setupTrpcServer, testTrpcEndpoint } from "../../../../../tests/harness/render";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 import { useShellTabs, MAIN_TAB_ID } from "~/lib/shell/shell-tabs-store";
 import { resetComfyStateClientForTest } from "~/lib/comfy/comfy-state-client";

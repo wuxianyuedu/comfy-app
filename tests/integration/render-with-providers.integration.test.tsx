@@ -13,12 +13,8 @@ import userEvent from "@testing-library/user-event";
 import { TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
 import { z } from "zod";
-import {
-  createTestQueryClient,
-  createTestTRPC,
-  setupTrpcServer,
-  testTrpcEndpoint,
-} from "../harness";
+import { createTestQueryClient, createTestTRPC } from "../harness";
+import { setupTrpcServer, testTrpcEndpoint } from "../harness/render";
 
 /* ---------- 可控 behavior ---------- */
 type Behavior = {
