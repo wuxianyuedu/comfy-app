@@ -6,18 +6,18 @@
 > 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；
 > 份数一律现算，别在政策里抄一份会过期的数。
 
-待迁移面：`scripts/` 下 669 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 667 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 进度
 
-- 已 import 公共层的脚本：**16 / 669 份**
+- 已 import 公共层的脚本：**16 / 667 份**
 - 仍命中至少一条形态（真正还要迁的）：**286 份**
-- 一条形态都不占：383 份（= 669 − 286；与上一行口径不同，别互相减）
-- 三条形态命中合计：**437 份次**（较上一批 +4）
+- 一条形态都不占：381 份（= 667 − 286；与上一行口径不同，别互相减）
+- 三条形态命中合计：**433 份次**（较上一批 0）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **84 份** · 上一批 82 份 · 较上批 +2 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **82 份** · 上一批 82 份 · 较上批 0 → `lib/proc.mjs 的 runCommand / runGateStep`
 - `stdoutWrite`（裸 process.stdout.write）：剩余 **148 份** · 上一批 148 份 · 较上批 0 → `lib/gate.mjs 的 emitGateResult / formatGateJson`
-- `argvSlice`（自取 process.argv.slice(2)）：剩余 **205 份** · 上一批 203 份 · 较上批 +2 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `argvSlice`（自取 process.argv.slice(2)）：剩余 **203 份** · 上一批 203 份 · 较上批 0 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。
 
@@ -76,9 +76,9 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**84 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**82 份** → `lib/proc.mjs 的 runCommand / runGateStep`
 - `stdoutWrite` — 裸 process.stdout.write：**148 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson`
-- `argvSlice` — 自取 process.argv.slice(2)：**205 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `argvSlice` — 自取 process.argv.slice(2)：**203 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 ## 按域待迁移份数
 

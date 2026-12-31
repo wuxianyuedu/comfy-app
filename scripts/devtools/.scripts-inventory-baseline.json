@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "trend": {
-    "scriptFiles": 797,
-    "scriptLines": 297909,
+    "scriptFiles": 793,
+    "scriptLines": 296601,
     "gateFiles": 222,
     "packageScripts": 164
   },
