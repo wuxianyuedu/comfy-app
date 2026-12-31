@@ -325,8 +325,8 @@ export function ensureRootShortcut(opts) {
     { cwd: opts.root, encoding: "utf8", stdio: "pipe" },
   );
   if (res.status !== 0) {
-    const stderr = String(res.stderr ?? "").trim();
-    const stdout = String(res.stdout ?? "").trim();
+    const stderr = String(res.stderr).trim();
+    const stdout = String(res.stdout).trim();
     const err = stderr === "" ? stdout : stderr;
     return {
       ok: false,
@@ -401,7 +401,7 @@ export function findRunningProcessesByImage(imageName, io = {}) {
  */
 export function describeRenameFailure(err, outAbs, io = {}) {
   const tag = err.code ? `（${err.code}）` : "";
-  const lines = [`无法把下载的壳落位到 ${outAbs}${tag}：${err?.message ?? "未知错误"}。`];
+  const lines = [`无法把下载的壳落位到 ${outAbs}${tag}：${err.message}。`];
   const running = findRunningProcessesByImage(path.basename(outAbs), io);
   if (running.length > 0) {
     const pids = running.map((p) => `${p.name}(PID ${p.pid})`).join("、");
