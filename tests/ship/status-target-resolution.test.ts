@@ -44,7 +44,7 @@ describe("ship --status：只读状态口整链（那次改动，假执行者）
           id: "p-001",
           name: "质量门禁",
           status: "success",
-          stages: [{ status: "success", name: "GA 回调结论回读", id: "stage-0" }],
+          stages: [{ status: "success", name: "GA 判决回读", id: "stage-0" }],
         },
       },
     },
