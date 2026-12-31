@@ -1,10 +1,11 @@
 /**
  * test-budget.mjs —— 测试维护预算的只读盘点（规范 §11.31）。
  *
- * 盘两件事：① 用例文件规模（目标 ≤ 300 行，>500 为存量棘轮线，>900 为硬闸线）；
+ * 盘两件事：① 用例文件规模（目标 ≤ 300 行，>500 为改动收缩棘轮线，>900 为超大存量观察线）；
  * ② 可选的 vitest JSON 报告里单条用例的耗时（目标 < 1000ms）。
- * 本工具**只出读数、恒退 0**：预算是评审软约束，文件硬闸仍由
- * `check-file-structure.cjs` / `check-infra-file-size.cjs` 执行；只有参数 / 读数文件
+ * 本工具**只出读数、恒退 0**：测试文件不做 900 行硬闸阻断，只有 >500 行的存量文件
+ * 被改动时受 `check-file-structure.cjs` 的收缩棘轮约束（不得增长）；900 行硬闸只适用于
+ * `src/**` 与 `scripts/**` / `tools/**` 的非测试文件。只有参数 / 读数文件
  * 读不了时退 2（没量到不等于没有问题）。
  *
  * 用法：`pnpm test:budget [--top 20] [--slow <vitest-json>] [--json] [--root <dir>]`
@@ -19,7 +20,7 @@ import { classifyTestFile, collectTestFiles } from "./test-layers.mjs";
 
 export const TEST_FILE_TARGET_LINES = 300;
 export const TEST_FILE_RATCHET_LINES = 500;
-export const TEST_FILE_HARD_LINES = 900;
+export const TEST_FILE_LARGE_LINES = 900;
 export const TEST_CASE_TARGET_MS = 1000;
 
 /** @typedef {"gate" | "integration" | "unit"} TestLayer */
@@ -179,7 +180,7 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
   let totalLines = 0;
   let overTarget = 0;
   let overRatchet = 0;
-  let overHard = 0;
+  let overLarge = 0;
   for (const row of sorted) {
     const layer = row.layer === "gate" || row.layer === "integration" ? row.layer : "unit";
     totalLines += row.lines;
@@ -190,8 +191,8 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
     if (row.lines > TEST_FILE_RATCHET_LINES) {
       overRatchet += 1;
     }
-    if (row.lines > TEST_FILE_HARD_LINES) {
-      overHard += 1;
+    if (row.lines > TEST_FILE_LARGE_LINES) {
+      overLarge += 1;
     }
     byLayer[layer].files += 1;
     byLayer[layer].lines += row.lines;
@@ -201,7 +202,7 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
     totalLines,
     overTarget,
     overRatchet,
-    overHard,
+    overLarge,
     byLayer,
     top: sorted.slice(0, Math.max(0, top)),
   };
@@ -284,7 +285,7 @@ export function formatBudgetReport(summary, slow = null, assertionless = null) {
   const lines = [
     `[test-budget] ${summary.totalFiles} 份用例 / ${summary.totalLines} 行；` +
       `超过 ${TEST_FILE_TARGET_LINES} 行建议拆分 ${summary.overTarget} 份` +
-      `（>${TEST_FILE_RATCHET_LINES} 棘轮线 ${summary.overRatchet} 份，>${TEST_FILE_HARD_LINES} 硬闸线 ${summary.overHard} 份）。`,
+      `（>${TEST_FILE_RATCHET_LINES} 改动棘轮线 ${summary.overRatchet} 份，>${TEST_FILE_LARGE_LINES} 超大存量观察线 ${summary.overLarge} 份，仅盘点不阻断）。`,
     ...LAYERS.map((layer) => {
       const bucket = summary.byLayer[layer];
       return `  ${layer.padEnd(11)} ${String(bucket.files).padStart(4)} 份 / ${String(bucket.lines).padStart(7)} 行，超 ${TEST_FILE_TARGET_LINES} 行 ${bucket.overTarget} 份`;
@@ -316,7 +317,9 @@ export function formatBudgetReport(summary, slow = null, assertionless = null) {
       lines.push(`  …其余 ${assertionless.length - 20} 条见 --json`);
     }
   }
-  lines.push("（只读盘点，恒退 0；硬闸仍是文件结构 900 行与 500 行存量棘轮，规范 §11.31。）");
+  lines.push(
+    "（只读盘点，恒退 0；测试文件不做 900 行硬闸阻断，仅对 >500 行存量文件执行改动收缩棘轮，规范 §11.31。）",
+  );
   return lines.join("\n");
 }
 
@@ -402,7 +405,7 @@ function main(argv) {
           thresholds: {
             fileTargetLines: TEST_FILE_TARGET_LINES,
             fileRatchetLines: TEST_FILE_RATCHET_LINES,
-            fileHardLines: TEST_FILE_HARD_LINES,
+            fileLargeLines: TEST_FILE_LARGE_LINES,
             testTargetMs: TEST_CASE_TARGET_MS,
           },
           ...summary,
