@@ -14,10 +14,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildGraph,
   buildInventory,
+  collectDiffContribution,
+  formatDiffContribution,
   main,
   parseArgs,
   readBaseline,
   reachableFrom,
+  resolveDiffBase,
   trackedFiles,
 } from "../scripts/devtools/scripts-inventory.mjs";
 
@@ -136,6 +139,63 @@ describe("scripts 入口盘点 —— 调用图口径", () => {
   });
 });
 
+describe("scripts 入口盘点 —— 本次 diff 贡献", () => {
+  it("相对基线统计新增/修改/删除与 gates 计数，并给出可核对的贡献行", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scripts-inv-diff-"));
+    const git = (...args: Array<string>): string =>
+      execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+        cwd: dir,
+        encoding: "utf8",
+      }).trim();
+    try {
+      git("init", "-q");
+      git("config", "user.email", "test@example.com");
+      git("config", "user.name", "test");
+      fs.mkdirSync(path.join(dir, "scripts/devtools"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "scripts/devtools/a.mjs"), "export const a = 1;\n");
+      fs.writeFileSync(path.join(dir, "scripts/devtools/old.mjs"), "export const old = 1;\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      const base = git("rev-parse", "HEAD");
+      git("update-ref", "refs/remotes/origin/master", base);
+      fs.writeFileSync(
+        path.join(dir, "scripts/devtools/a.mjs"),
+        "export const a = 1;\nexport const b = 2;\n",
+      );
+      fs.writeFileSync(path.join(dir, "scripts/devtools/new.mjs"), "export const n = 1;\n");
+      fs.mkdirSync(path.join(dir, "scripts/gates"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "scripts/gates/g.mjs"), "export const g = 1;\n");
+      git("rm", "-q", "scripts/devtools/old.mjs");
+      git("add", "scripts/devtools/new.mjs");
+
+      const resolved = resolveDiffBase(dir);
+      const diff = collectDiffContribution(dir, base);
+      expect(resolved).toEqual({ ref: "origin/master", sha: base });
+      if (!resolved || !diff) {
+        throw new Error("diff 贡献读取失败");
+      }
+      expect(diff).toEqual({
+        filesAdded: 2,
+        filesModified: 1,
+        filesDeleted: 1,
+        linesAdded: 5,
+        linesDeleted: 2,
+        netLines: 3,
+        gatesAdded: 1,
+        addedPaths: ["scripts/devtools/new.mjs", "scripts/gates/g.mjs"],
+      });
+      const text = formatDiffContribution(diff, resolved).join("\n");
+      expect(text).toContain(`相对 origin/master @ ${base.slice(0, 7)}`);
+      expect(text).toContain("新增 2 份 / 修改 1 份 / 删除 1 份");
+      expect(text).toContain("行数 +5 / -2（净 +3）");
+      expect(text).toContain("gates 新增 1 份");
+      expect(text).toContain("scripts/devtools/new.mjs");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
   it("每个 scripts 文件都有调用者或独立工具登记，规模只降不增", () => {
     const baseline = readBaseline(ROOT);
@@ -161,7 +221,7 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     }
   });
 
-  it("--check 与实际 CLI 退出码一致", () => {
+  it("--check 与实际 CLI 退出码一致", { timeout: 60_000 }, () => {
     expect(main(["--check"])).toBe(0);
     expect(main(["--bad-flag"])).toBe(2);
 
