@@ -43,6 +43,7 @@ import {
 } from "./production-bridge";
 
 export {
+  getOwnedWorkflowTemplateById,
   getProjectOwnerByProjectId,
   readProjectWorkflowDefaultsByProjectId,
   upsertProjectWorkflowDefaultsByProjectId,

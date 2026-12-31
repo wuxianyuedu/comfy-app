@@ -14,6 +14,11 @@ const orchestrator = vi.hoisted(() => ({
     ttsWorkflowId: "",
   })),
   getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(async () => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
   upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
 
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {

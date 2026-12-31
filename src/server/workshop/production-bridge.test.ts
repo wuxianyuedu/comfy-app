@@ -21,8 +21,12 @@ import { auditLog } from "../db/schema-llm";
 import { workshopDb } from "./db";
 import {
   ensureProductionProject,
+  getOwnedWorkflowTemplateById,
+  getProjectOwnerByProjectId,
   readProductionRunRow,
+  readProjectWorkflowDefaultsByProjectId,
   resolveOwnerUserId,
+  upsertProjectWorkflowDefaultsByProjectId,
   writeProductionRun,
 } from "./production-bridge";
 import * as repo from "./repository";
@@ -631,5 +635,56 @@ describe("updateState 乐观并发", () => {
     const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
     expect(prod[0]?.scriptMarkdown).toBe("# 界面在慢 IO 期间改的剧本");
     expect(shotsOf(prod[0]).find((shot) => shot.id === "s1")?.prompt).toBe("AI 慢 IO 后的改动");
+  });
+});
+describe("workflow defaults bridge", () => {
+  it("读默认值/owner 并支持 upsert", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedProject(tdb, { id: "project-a", name: "项目A", userId: "user-a" });
+    await expect(readProjectWorkflowDefaultsByProjectId("proj_missing")).resolves.toEqual({
+      imageWorkflowId: "",
+      videoWorkflowId: "",
+      lipSyncWorkflowId: "",
+      ttsWorkflowId: "",
+    });
+    await expect(getProjectOwnerByProjectId("proj_missing")).resolves.toBeNull();
+    await expect(
+      getOwnedWorkflowTemplateById({ userId: "user-a", workflowId: "wf_missing" }),
+    ).resolves.toBeNull();
+    await expect(getProjectOwnerByProjectId("project-a")).resolves.toMatchObject({
+      id: "project-a",
+      userId: "user-a",
+    });
+
+    await upsertProjectWorkflowDefaultsByProjectId({
+      defaults: {
+        imageWorkflowId: "wf_1",
+        videoWorkflowId: "",
+        lipSyncWorkflowId: "",
+        ttsWorkflowId: "",
+      },
+      projectId: "project-a",
+      projectName: "项目A",
+      userId: "user-a",
+    });
+    await expect(readProjectWorkflowDefaultsByProjectId("project-a")).resolves.toMatchObject({
+      imageWorkflowId: "wf_1",
+    });
+
+    await upsertProjectWorkflowDefaultsByProjectId({
+      defaults: {
+        imageWorkflowId: "wf_2",
+        videoWorkflowId: "wf_v",
+        lipSyncWorkflowId: "",
+        ttsWorkflowId: "",
+      },
+      projectId: "project-a",
+      projectName: "项目A",
+      userId: "user-a",
+    });
+    await expect(readProjectWorkflowDefaultsByProjectId("project-a")).resolves.toMatchObject({
+      imageWorkflowId: "wf_2",
+      videoWorkflowId: "wf_v",
+    });
   });
 });

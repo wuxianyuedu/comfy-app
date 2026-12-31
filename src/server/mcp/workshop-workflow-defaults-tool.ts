@@ -1,15 +1,12 @@
 /* sequential-await: 逐个校验工作流 id 归属与类型，固定 4 项且需按字段给出明确报错 */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { mergeWorkflowDefaults } from "~/lib/production/workflow-defaults";
 import {
   matchesWorkflowCatalogKind,
   type WorkflowCatalogKind,
 } from "~/lib/workflow/workflow-catalog";
-import { workflowTemplate } from "~/server/db/schema";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { workshopDb } from "~/server/workshop/db";
 
 import { WRITE_IDEMPOTENT_ANNOTATIONS } from "./mcp-tool-annotations";
 
@@ -85,12 +82,10 @@ export function registerSetWorkflowDefaultsTool(
         if (workflowId === undefined || workflowId === "") {
           continue;
         }
-        const rows = await workshopDb
-          .select()
-          .from(workflowTemplate)
-          .where(and(eq(workflowTemplate.id, workflowId), eq(workflowTemplate.userId, proj.userId)))
-          .limit(1);
-        const row = rows[0];
+        const row = await orchestrator.getOwnedWorkflowTemplateById({
+          userId: proj.userId,
+          workflowId,
+        });
         if (!row) {
           throw new Error(
             `工作流不存在或无权使用：${field}=${workflowId}（请用 workshop_list_workflows 确认 id）`,
@@ -104,14 +99,14 @@ export function registerSetWorkflowDefaultsTool(
       }
 
       const current = await orchestrator.readProjectWorkflowDefaultsByProjectId(projectId);
-      const defaults = mergeWorkflowDefaults(current, patch);
+      const workflowDefaults = mergeWorkflowDefaults(current, patch);
       await orchestrator.upsertProjectWorkflowDefaultsByProjectId({
-        defaults,
+        defaults: workflowDefaults,
         projectId,
         projectName: proj.name,
         userId: proj.userId,
       });
-      return json({ projectId, defaults });
+      return json({ projectId, workflowDefaults });
     },
   );
 }

@@ -185,6 +185,22 @@ export async function getProjectOwnerByProjectId(
   return rows[0] ?? null;
 }
 
+export async function getOwnedWorkflowTemplateById(args: {
+  userId: string;
+  workflowId: string;
+}): Promise<{ id: string; name: string; taskType: string } | null> {
+  const rows = await workshopDb
+    .select({
+      id: workflowTemplate.id,
+      name: workflowTemplate.name,
+      taskType: workflowTemplate.taskType,
+    })
+    .from(workflowTemplate)
+    .where(and(eq(workflowTemplate.id, args.workflowId), eq(workflowTemplate.userId, args.userId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function upsertProjectWorkflowDefaultsByProjectId(args: {
   defaults: ProjectWorkflowDefaults;
   projectId: string;
