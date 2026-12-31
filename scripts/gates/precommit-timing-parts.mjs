@@ -473,7 +473,7 @@ export function samplesToTimings(samples) {
  * `sources` 三格各自是「在账几跑」的整数（缺省按旧签名只认 pre-commit 那一份）：
  *   · `precommit` —— D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有；
  *   · `premerge` —— `pnpm check:premerge` 的逐格账（`本检出:` 那一侧）；
- *   · `platform` —— `--heavy-json` 喂进来的平台重档 `--json` 读数。
+ *   · `platform` —— 平台重档 `--json` 读数：默认读 `.tmp/timing/` 自动缓存，也可 `--heavy-json` 指定。
  *
  * @param {number | Record<string, unknown>[]} runsOrSources
  * @param {number} last
@@ -488,7 +488,7 @@ export function timingNote(runsOrSources, last, extra = {}) {
   if (total === 0) {
     return (
       "三份耗时账都没有读数（pre-commit 账本 / premerge 逐格账都在 .tmp/timing/、不入库；" +
-      "平台那份要 `--heavy-json <文件>` 喂进来）⇒ **耗时那一栏是空的**。" +
+      "平台那份默认读 .tmp/timing/comfy-platform-heavy-timing.json，用 `pnpm gates:roi:refresh` 刷新或 `--heavy-json <文件>` 指定）⇒ **耗时那一栏是空的**。" +
       "提交一次之后 pre-commit 账就有（钩子每次记一行），重档跑一次 `pnpm check:premerge` 才有逐格账。"
     );
   }

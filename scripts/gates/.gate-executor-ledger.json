@@ -2388,6 +2388,22 @@
     "doc-lines.mjs": {
       "what": "规范文档体量的只读读数（pnpm doc:lines）：逐篇行数 + 相对软预算（800–1000 行）的判定",
       "why": "读数器：只出行数与「超预算 / 提醒线」标注、恒退 0，不定义违规阈值也不接门禁链；软预算按定义是评审提示。口径见 docs/standards/README.md「超大章拆分分篇」。"
+    },
+    "ci-heavy-gates-argv.mjs": {
+      "what": "重档门禁的命令面分片（剥改动旗标 / 换判决面 / 按面收窄），从 ci-heavy-gates.mjs 拆出",
+      "why": "模块件：被 ci-heavy-gates.mjs 静态 import 并原样再导出；不是独立判据，没有自己的退出码。"
+    },
+    "gate-roi-parts.mjs": {
+      "what": "门禁 ROI 盘点的读数装配分片（步骤 / 用例权重 / 维护热度 / 采样 / 排序 / 渲染），从 gate-roi.mjs 拆出",
+      "why": "模块件：被 gate-roi.mjs 静态 import 并原样再导出；不是独立判据，没有自己的命令行入口。"
+    },
+    "heavy-timing-cache.mjs": {
+      "what": "平台重档耗时样本缓存路径解析与读取/提示模块",
+      "why": "模块件：被 gate-roi.mjs 与 refresh-heavy-timing.mjs 复用；读取与提示不是判据，不判退出码。"
+    },
+    "refresh-heavy-timing.mjs": {
+      "what": "平台重档耗时样本刷新入口（pnpm gates:roi:refresh）：拉取 GA 产物并写入 .tmp/timing 缓存",
+      "why": "读数刷新工具不是门禁判据：不判代码对错、不接提交钩子；退码只反映有无成功拉到样本，口径同 gates:roi 的读数器一族。"
     }
   }
 }
