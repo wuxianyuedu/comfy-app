@@ -11,7 +11,6 @@
  * 用法：`pnpm gates:roi:refresh [--repo owner/name] [--run <runId>] [--out <文件>] [--dry-run]`
  * 退码：0 = 落盘成功；2 = 缺令牌 / 下载失败 / 没有可用产物 / 形状不对（不写缓存，不算成功）。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,6 +18,8 @@ import process from "node:process";
 
 import { redactSecrets } from "../ci/ci-github-verdict-logs.mjs";
 import { requestJson } from "../ci/ci-github-verdict-request.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { resolveGhRepo, resolveGhToken } from "../ship/ship-gh-logs.mjs";
 import { withGhKeyringToken } from "../ship/ship-gh-token.mjs";
 import {
@@ -185,11 +186,11 @@ function findTimingFile(dir) {
  * @returns {GhResult}
  */
 function defaultRunGh(cmd, args, env) {
-  const res = spawnSync(cmd, args, {
-    encoding: "utf8",
+  const res = runGateStep(cmd, args, {
     env: /** @type {NodeJS.ProcessEnv} */ (env),
-    timeout: 120_000,
+    timeoutMs: 120_000,
     maxBuffer: 4 << 20,
+    echo: false,
   });
   return {
     status: typeof res.status === "number" ? res.status : 1,
@@ -220,7 +221,7 @@ function defaultRunGh(cmd, args, env) {
 export async function refreshHeavyTiming(options = {}) {
   const env = options.env ?? process.env;
   const root = options.root ?? ROOT;
-  const log = options.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = options.log ?? ((line) => console.log(line));
   const runGh = options.runGh ?? defaultRunGh;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const repo = options.repo || resolveGhRepo(env);
@@ -346,10 +347,10 @@ export async function refreshHeavyTiming(options = {}) {
  * @param {string[]} argv
  * @returns {Promise<number>} 退码
  */
-export async function main(argv = process.argv.slice(2)) {
+export async function main(argv = scriptArgs()) {
   const args = parseRefreshArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    console.log(usage());
     return 0;
   }
   if (args.unknown.length > 0) {
@@ -374,6 +375,6 @@ async function runCli() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isMainModule(import.meta.url)) {
   void runCli();
 }

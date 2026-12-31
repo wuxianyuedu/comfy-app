@@ -1,7 +1,7 @@
 {
-  "files": 664,
+  "files": 672,
   "counts": {
-    "spawnDirect": 82,
+    "spawnDirect": 81,
     "stdoutWrite": 148,
     "argvSlice": 203
   },
@@ -69,7 +69,6 @@
       "scripts/gates/doc-clause-executors.cjs",
       "scripts/gates/file-size-ratchet.cjs",
       "scripts/gates/function-length-ratchet.cjs",
-      "scripts/gates/gate-roi.mjs",
       "scripts/gates/gate-scan-read.cjs",
       "scripts/gates/premerge-check.mjs",
       "scripts/gates/premerge-proof.mjs",

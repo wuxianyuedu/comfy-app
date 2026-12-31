@@ -3,11 +3,11 @@
  * 维护热度、耗时样本、排序与表格渲染。从 `gate-roi.mjs` 拆出，主入口保留参数解析、
  * 三份来源汇编与 CLI 输出。
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 import { mayDecideOnCleanSnapshot } from "../base-check/hook-steps.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { precommitSamples, samplesToTimings, timingNote } from "./precommit-timing-parts.mjs";
 
 export const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -119,28 +119,22 @@ export function collectTests() {
  * @returns {Map<string, number> | null}
  */
 export function churnMap(days = WINDOW_DAYS) {
-  let out;
-  try {
-    out = execFileSync(
-      "git",
-      [
-        "-c",
-        "core.quotePath=false",
-        "log",
-        `--since=${days} days ago`,
-        "--name-only",
-        "--format=%x1e",
-      ],
-      {
-        cwd: ROOT,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
-  } catch {
+  const res = runGateStep(
+    "git",
+    [
+      "-c",
+      "core.quotePath=false",
+      "log",
+      `--since=${days} days ago`,
+      "--name-only",
+      "--format=%x1e",
+    ],
+    { cwd: ROOT, echo: false, maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (!res.ok) {
     return null;
   }
+  const out = res.stdout;
   /** @type {Map<string, number>} */
   const counts = new Map();
   for (const record of out.split("\u001e")) {
