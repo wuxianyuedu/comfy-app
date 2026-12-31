@@ -41,9 +41,9 @@ import {
   registryDir,
   touchInstanceRecord,
 } from "../dev-launcher-session.mjs";
-import { isAppDevServerCmdline } from "./port-collision.mjs";
+import { isAppInstanceCmdline } from "./port-collision.mjs";
 import { readGitHead } from "./run-parts.mjs";
-import { cmdlineBelongsToRoot, scanPorts } from "./port-reap.mjs";
+import { scanPorts } from "./port-reap.mjs";
 import { establishedConnectionsOnPort, listeningPortMap } from "./proc-inventory.mjs";
 import { processTable } from "./procs.mjs";
 
@@ -80,8 +80,9 @@ export {
 /**
  * 把一份进程表按「命令行落在哪个检出根内」归到检出名下（纯函数，用例直接喂形状）。
  *
- * 归属判据复用 `cmdlineBelongsToRoot`（路径边界版：前缀兄弟检出不算），因此
- * `…-branch3-old` 的命令行不会被算成 `…-branch3` 的。
+ * 归属判据复用 `isAppInstanceCmdline`（路径边界 + 应用进程形态，编排器与
+ * dev / start / next 服务都算，纯查询或编辑类进程不算），因此
+ * `…-branch3-old` 的命令行不会被算成 `…-branch3` 的，带检出路径的 `rg.exe` 也不会。
  * @param {Array<{ pid: number, ppid: number, rssBytes: number, cmdline: string }>} table
  * @param {string[]} roots 参与归并的检出根（在册记录 + 当前检出 + 手工 dev 里反查到的根）
  * @returns {{ owned: ProcessReading[], leftover: ProcessReading[] }} leftover = 不属于任何在册检出的进程
@@ -93,7 +94,7 @@ export function attributeProcesses(table, roots) {
   /** @type {ProcessReading[]} */
   const leftover = [];
   for (const row of table) {
-    const hit = normalized.find(({ root }) => cmdlineBelongsToRoot(row.cmdline, root));
+    const hit = normalized.find(({ root }) => isAppInstanceCmdline(row.cmdline, root));
     if (!hit) {
       continue;
     }
@@ -153,7 +154,7 @@ export function discoverRoots(table, knownRoots) {
       continue;
     }
     // 只认「跑的是本仓库应用服务」的那一类 —— 裸 next bin 未必是本仓，用脚本自证更稳。
-    if (!isAppDevServerCmdline(row.cmdline, root)) {
+    if (!isAppInstanceCmdline(row.cmdline, root)) {
       continue;
     }
     seen.add(key);
@@ -163,7 +164,8 @@ export function discoverRoots(table, knownRoots) {
 }
 
 /**
- * 一条实例的进程归并：命令行落在该根内的进程 + 端口从监听表反查（可选注入）。
+ * 一条实例的进程归并：命令行落在该根内、且属于本检出应用进程形态的进程；端口只作
+ * 展示字段，不参与归属。
  * @param {Array<{ pid: number, ppid: number, rssBytes: number, cmdline: string }>} table
  * @param {Map<number, number[]>} listening 监听 PID → 端口表
  * @param {string} root
@@ -173,7 +175,7 @@ export function processesOfRoot(table, listening, root) {
   /** @type {ProcessReading[]} */
   const out = [];
   for (const row of table) {
-    if (!cmdlineBelongsToRoot(row.cmdline, root)) {
+    if (!isAppInstanceCmdline(row.cmdline, root)) {
       continue;
     }
     const ports = listening.get(row.pid) ?? [];
@@ -386,7 +388,7 @@ function toAppCheck(cmdline, root) {
   if (!root) {
     return false;
   }
-  return isAppDevServerCmdline(cmdline, root);
+  return isAppInstanceCmdline(cmdline, root);
 }
 
 /** 实例读数里「扫到的端口族」：主端口 + 顺延位（供 `--json` 的稳定形状）。
