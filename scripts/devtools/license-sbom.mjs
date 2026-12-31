@@ -120,8 +120,9 @@ export function readLicenseText(pkgDir) {
   } catch {
     return null;
   }
-  const hit = names.filter((name) => LICENSE_FILE_RE.test(name)).sort()[0];
-  if (hit === undefined) {
+  const candidates = names.filter((name) => LICENSE_FILE_RE.test(name)).sort();
+  const hit = candidates.length > 0 ? (candidates[0] ?? null) : null;
+  if (hit === null) {
     return null;
   }
   const abs = path.join(pkgDir, hit);
@@ -206,7 +207,7 @@ function withCachedCargoLicenses(rows, cargoHome) {
 
 /**
  * `pnpm licenses list --json` 的输出形状 → 扁平组件表。
- * @param {Record<string, Array<{ name: string, versions: Array<string>, license?: string }>>} raw
+ * @param {Record<string, Array<{ name: string, versions?: Array<string>, license?: string }>>} raw
  * @returns {Array<{ name: string, version: string, license: string, ecosystem: "npm" }>}
  */
 export function flattenNpmLicenses(raw) {
