@@ -99,16 +99,21 @@ export function readBaseline(root) {
  * @returns {string}
  */
 function roleOf(rel, isRegistry) {
-  if (isRegistry) return "entry";
+  if (isRegistry) {
+    return "entry";
+  }
   if (
     rel === "scripts/gates/.gate-executor-ledger.json" ||
     rel === "scripts/gates/.on-demand-duties.json"
   ) {
     return "meta";
   }
-  if (rel.startsWith("docs/") || rel.startsWith("changelog.d/") || rel.endsWith(".md"))
+  if (rel.startsWith("docs/") || rel.startsWith("changelog.d/") || rel.endsWith(".md")) {
     return "doc";
-  if (rel.startsWith("tests/") || rel.startsWith("e2e/") || rel.includes(".test.")) return "test";
+  }
+  if (rel.startsWith("tests/") || rel.startsWith("e2e/") || rel.includes(".test.")) {
+    return "test";
+  }
   if (
     rel === "package.json" ||
     rel === ".cnb.yml" ||
@@ -170,9 +175,13 @@ function resolveTokens(line, fullSet, baseIndex) {
   const found = new Set();
   for (const m of line.matchAll(TOKEN)) {
     const tok = m[0].replaceAll("\\", "/");
-    if (fullSet.has(tok)) found.add(tok);
+    if (fullSet.has(tok)) {
+      found.add(tok);
+    }
     const base = tok.slice(tok.lastIndexOf("/") + 1);
-    for (const s of baseIndex.get(base) ?? []) found.add(s);
+    for (const s of baseIndex.get(base) ?? []) {
+      found.add(s);
+    }
   }
   return [...found];
 }
@@ -195,10 +204,16 @@ function registryTargets(text, fullSet, baseIndex) {
   const tools = Array.isArray(data?.tools) ? data.tools : [];
   for (const t of tools) {
     const dispatch = t?.dispatch;
-    if (typeof dispatch !== "object" || dispatch === null) continue;
+    if (typeof dispatch !== "object" || dispatch === null) {
+      continue;
+    }
     for (const value of Object.values(dispatch)) {
-      if (typeof value !== "string") continue;
-      for (const s of resolveTokens(value, fullSet, baseIndex)) out.add(s);
+      if (typeof value !== "string") {
+        continue;
+      }
+      for (const s of resolveTokens(value, fullSet, baseIndex)) {
+        out.add(s);
+      }
     }
   }
   return [...out];
@@ -229,7 +244,9 @@ export function buildGraph(root, tracked) {
   const callers = new Map();
   const entrySeeds = new Set();
   for (const p of tracked) {
-    if (!fs.existsSync(path.join(root, p))) continue;
+    if (!fs.existsSync(path.join(root, p))) {
+      continue;
+    }
     let text;
     try {
       text = fs.readFileSync(path.join(root, p), "utf8");
@@ -238,7 +255,9 @@ export function buildGraph(root, tracked) {
     }
     const isRegistry = p === "tools/tools.registry.json";
     const role = roleOf(p, isRegistry);
-    if (role === "doc" || role === "meta") continue;
+    if (role === "doc" || role === "meta") {
+      continue;
+    }
     /** @param {string} target @param {string} source @param {number} line */
     const add = (target, source, line) => {
       const key = `${role}:${source}:${line}`;
@@ -247,18 +266,26 @@ export function buildGraph(root, tracked) {
         list.push({ role, source, line });
         callers.set(target, list);
       }
-      if (role === "entry") entrySeeds.add(target);
+      if (role === "entry") {
+        entrySeeds.add(target);
+      }
     };
     if (isRegistry) {
-      for (const t of registryTargets(text, fullSet, baseIndex)) add(t, p, 0);
+      for (const t of registryTargets(text, fullSet, baseIndex)) {
+        add(t, p, 0);
+      }
       continue;
     }
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? "";
-      if (role === "code" && isCommentLine(line)) continue;
+      if (role === "code" && isCommentLine(line)) {
+        continue;
+      }
       for (const t of resolveTokens(line, fullSet, baseIndex)) {
-        if (t !== p) add(t, p, i + 1);
+        if (t !== p) {
+          add(t, p, i + 1);
+        }
       }
     }
   }
@@ -274,7 +301,9 @@ export function reachableFrom(graph) {
   const rev = new Map();
   for (const [target, list] of graph.callers) {
     for (const c of list) {
-      if (c.role !== "code" && c.role !== "entry") continue;
+      if (c.role !== "code" && c.role !== "entry") {
+        continue;
+      }
       const arr = rev.get(c.source) ?? [];
       arr.push(target);
       rev.set(c.source, arr);
@@ -284,7 +313,9 @@ export function reachableFrom(graph) {
   const queue = [...seen];
   while (queue.length > 0) {
     const cur = queue.pop();
-    if (cur === undefined) break;
+    if (cur === undefined) {
+      break;
+    }
     for (const nxt of rev.get(cur) ?? []) {
       if (!seen.has(nxt)) {
         seen.add(nxt);
@@ -384,7 +415,9 @@ export function checkInventory(inv) {
   }
   if (bad.length > 0) {
     console.error(`${TAG} 未过（${bad.length} 条）：`);
-    for (const line of bad) console.error(`  - ${line}`);
+    for (const line of bad) {
+      console.error(`  - ${line}`);
+    }
     return 1;
   }
   console.log(`${TAG} 规模未涨、无无引用脚本 ✓`);
@@ -417,10 +450,12 @@ export function main(argv = process.argv.slice(2)) {
     );
   } else if (!args.report) {
     console.log(
-      `${TAG} 规模：脚本 ${inv.measured["scriptFiles"]} 份 / ${inv.measured["scriptLines"]} 行 · gates ${inv.measured["gateFiles"]} 份 · package scripts ${inv.measured["packageScripts"]} 个`,
+      `${TAG} 规模：脚本 ${inv.measured.scriptFiles} 份 / ${inv.measured.scriptLines} 行 · gates ${inv.measured.gateFiles} 份 · package scripts ${inv.measured.packageScripts} 个`,
     );
     console.log(`${TAG} 无真实调用者（含仅自身用例）：${inv.problems.length} 份`);
-    for (const r of inv.problems) console.log(`  - ${r.path}（${r.status}）`);
+    for (const r of inv.problems) {
+      console.log(`  - ${r.path}（${r.status}）`);
+    }
   }
   return args.check ? checkInventory(inv) : 0;
 }

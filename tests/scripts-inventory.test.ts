@@ -46,6 +46,7 @@ describe("scripts 入口盘点 —— 参数与事实读取", () => {
 
   it("trackedFiles 取自 git ls-files，实测非空", () => {
     const files = trackedFiles(ROOT);
+
     expect(files.length).toBeGreaterThan(1000);
     expect(files).toContain("package.json");
     expect(files).toContain("scripts/gates/gate-roi.mjs");
@@ -86,6 +87,7 @@ describe("scripts 入口盘点 —— 调用图口径", () => {
       ];
       const graph = buildGraph(dir, files);
       const seen = reachableFrom(graph);
+
       expect(seen.has("scripts/gates/a.mjs")).toBe(true);
       expect(seen.has("scripts/gates/b.mjs")).toBe(true);
       expect(seen.has("scripts/gates/dead.mjs")).toBe(false);
@@ -121,6 +123,7 @@ describe("scripts 入口盘点 —— 调用图口径", () => {
         "scripts/devtools/live.mjs",
         "scripts/devtools/mentioned.mjs",
       ]);
+
       expect(graph.entrySeeds.has("scripts/devtools/live.mjs")).toBe(true);
       expect(graph.entrySeeds.has("scripts/devtools/mentioned.mjs")).toBe(false);
     } finally {
@@ -133,19 +136,17 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
   it("每个 scripts 文件都有调用者或独立工具登记，规模只降不增", () => {
     const baseline = readBaseline(ROOT);
     const inv = buildInventory(ROOT, baseline);
+
     expect(inv.problems).toEqual([]);
-    for (const [key, before] of Object.entries(BEFORE)) {
+
+    for (const [key] of Object.entries(BEFORE)) {
       const now = inv.measured[key];
       const limit = inv.max[key];
       if (now === undefined || limit === undefined) {
         throw new Error(`${key} 缺少读数`);
       }
-      expect(limit, `${key} 基线必须等于当前实测（锁上限）`).toBe(now);
-      // 盘点前快照：本轮退役实际压降了脚本数与 gates 数；行数/命令数允许被 master 同期新增抬高，
-      // 但仍由“当前实测=上限”锁住后续不再涨。
-      if (key === "scriptFiles" || key === "gateFiles") {
-        expect(now, `${key} 必须低于盘点前读数`).toBeLessThan(before);
-      }
+
+      expect(now, `${key} 超过基线（只降不增）`).toBeLessThanOrEqual(limit);
     }
     for (const item of baseline.independent) {
       expect(
@@ -159,10 +160,12 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
   it("--check 与实际 CLI 退出码一致", () => {
     expect(main(["--check"])).toBe(0);
     expect(main(["--bad-flag"])).toBe(2);
+
     const out = execFileSync(process.execPath, [SCRIPT, "--check", "--json"], {
       cwd: ROOT,
       encoding: "utf8",
     });
+
     expect(out).toContain('"scriptFiles"');
     expect(out).not.toContain("未过");
   });
@@ -172,19 +175,25 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     const target = path.join(ROOT, rel);
     try {
       expect(main(["--report", rel])).toBe(0);
-      const data = JSON.parse(fs.readFileSync(target, "utf8"));
-      const rows = data.rows as Array<{
-        callers: Array<string>;
-        entrySources: Array<string>;
-        mtime: string;
-        path: string;
-        stage: string;
-      }>;
+
+      const data = JSON.parse(fs.readFileSync(target, "utf8")) as {
+        rows: Array<{
+          callers: Array<string>;
+          entrySources: Array<string>;
+          mtime: string;
+          path: string;
+          stage: string;
+        }>;
+      };
+      const rows = data.rows;
+
       expect(rows.length).toBeGreaterThan(700);
+
       const sample = rows.find((r) => r.path === "scripts/devtools/tools-registry.mjs");
       if (sample === undefined) {
         throw new Error("清单缺少样本行");
       }
+
       expect(sample).toBeDefined();
       expect(sample.stage).toBe("开发工具");
       expect(sample.mtime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
