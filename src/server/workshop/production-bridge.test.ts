@@ -40,7 +40,6 @@ describe("resolveOwnerUserId", () => {
     await expect(resolveOwnerUserId("user-a")).resolves.toBe("user-a");
     await expect(resolveOwnerUserId("user-missing")).rejects.toThrow(/userId 不存在/);
   });
-
   it("缺省落本机最早创建的用户（确定性兜底）", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     await expect(resolveOwnerUserId(null)).resolves.toBe("user-a");

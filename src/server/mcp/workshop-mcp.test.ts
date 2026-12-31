@@ -15,7 +15,6 @@ const seen = vi.hoisted(() => ({
   /* SAFETY: 类型断言已复核 */
   shots: [] as Array<unknown>,
 }));
-
 const orchestrator = vi.hoisted(() => ({
   createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
