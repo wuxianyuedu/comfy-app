@@ -10,6 +10,20 @@ import { describe, expect, it, vi } from "vitest";
 import { asRecord } from "~/lib/is-record";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   createSession: vi.fn(() => ({ projectId: "proj_new", sessionId: "sess_new" })),
   getSession: vi.fn(() => ({
     characters: [],
@@ -65,5 +79,21 @@ describe("workshop_create_session → CLI 的 projectId 交接", () => {
     expect(got.isError).toBeFalsy();
     expect(asRecord(JSON.parse(textOf(got)))?.["projectId"]).toBe(projectId);
     expect(projectId).toBeTruthy();
+  });
+
+  it("设置项目默认工作流并回读", async () => {
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer();
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "wd-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    const res = await client.callTool({
+      name: "workshop_set_workflow_defaults",
+      arguments: { sessionId: "sess_new", imageWorkflowId: "wf_img" },
+    });
+    expect(res.isError).toBeFalsy();
+    const payload = asRecord(JSON.parse(textOf(res)));
+    expect(payload?.["projectId"]).toBe("proj_new");
+    expect(asRecord(payload?.["workflowDefaults"])?.["imageWorkflowId"]).toBe("wf_img");
   });
 });

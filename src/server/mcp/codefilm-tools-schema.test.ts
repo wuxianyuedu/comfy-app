@@ -13,7 +13,6 @@ vi.mock("~/server/workshop/orchestrator", async () =>
 vi.mock("~/lib/media/size-preset-fs.server", async () =>
   (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
 );
-
 async function listTools() {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
   const server = buildWorkshopMcpServer();

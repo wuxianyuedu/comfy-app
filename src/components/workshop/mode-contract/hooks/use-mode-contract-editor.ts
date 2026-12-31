@@ -20,7 +20,7 @@ import { useModeContractDraftInputs } from "./use-mode-contract-draft-inputs";
 import { useModeContractDraftState } from "./use-mode-contract-draft-state";
 import type { ContractChangeSummary } from "./use-mode-contract-history";
 import { useModeContractModes, type NewModeArgs } from "./use-mode-contract-modes";
-import { useModeContracts } from "./use-mode-contracts";
+import { useModeContracts as useModeContractsDefault } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
   /** 新增一个自定义口（作者填名 + 选简单类型）。空名不生效。 */
@@ -110,8 +110,10 @@ export type ModeContractEditorController = {
   undo: () => void;
 };
 
-export function useModeContractEditor(): ModeContractEditorController {
-  const registry = useModeContracts();
+export function useModeContractEditor(deps?: {
+  useModeContracts?: typeof useModeContractsDefault;
+}): ModeContractEditorController {
+  const registry = (deps?.useModeContracts ?? useModeContractsDefault)();
   const draftState = useModeContractDraftState(registry);
   const inputs = useModeContractDraftInputs({
     draft: draftState.draft,

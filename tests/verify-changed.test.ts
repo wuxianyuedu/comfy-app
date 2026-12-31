@@ -1,11 +1,14 @@
 /**
  * `pnpm verify:changed` 的契约判据（本地可信增量校验入口）。
  *
- * 判四件：① 参数面（认识的旗标 / 非法值退 2，不静默降级）；② lint 旗标取自
+ * 判五件：① 参数面（认识的旗标 / 非法值退 2，不静默降级）；② lint 旗标取自
  * `package.json` 的 `lint:oxlint`（不抄第二份判决配置）；③ 空改动面与未知旗标都退 2
  * —— 「没判」不许长得像「绿」；④ 文档面那一档：改动面命中 `docs/**` / `AGENTS.md` /
  * `README.md` 这几份时就真的跑 `doc:check`，它红了这一档就非 0（不许「源码档全绿、
- * 文档档没跑」而合计退 0）。
+ * 文档档没跑」而合计退 0）；⑤ 权威源面：`doc:check` 从源码 / 配置现读的那几份
+ * （`scripts/docs/doc-check-face.mjs` 的 `DOC_SOURCE_FACE`）改了也要跑那一档 ——
+ * 只改 `src/server/db/schema-*.ts` 就能把 `doc:check` 判红，面里没有它等于留一个
+ * 「本地绿、提交被拦」的口。
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +17,10 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 import { lintArgvOf } from "../scripts/gates/recompute-lint.mjs";
+import { DOC_SOURCE_FACE } from "../scripts/docs/doc-check-face.mjs";
+import { faceMatches } from "../scripts/gates/fixed-gate-input-faces.mjs";
 import {
+  docFaceHits,
   faceHits,
   lintFlagsOf,
   mergeCodes,
@@ -38,6 +44,20 @@ const PROBE = createDocGateProbe(ROOT);
 afterAll(() => {
   PROBE.dispose();
 });
+
+/** 被跟踪路径的全集（`git ls-files`，本地事实、不走网络）—— 面模式的在盘断言用它。 */
+function trackedPaths(): Array<string> {
+  const r = spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+  return r.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** 某个面模式有没有命中仓库里的现存路径。 */
+function pathExistsByPattern(pattern: string, tracked: Array<string>): boolean {
+  return tracked.some((file) => faceMatches(file, pattern));
+}
 
 /** `package.json` 里的某条 script 原文（读不到就当空串，判据照旧会红）。 */
 function scriptOf(pkg: unknown, key: string): string {
@@ -132,7 +152,7 @@ describe("空改动面与未知旗标都退 2（不冒充绿）", () => {
 });
 
 describe("文档档：改动面命中文档面就跑 doc:check", () => {
-  it("面判定：文档面命中、源码改动不命中", () => {
+  it("面判定：文档面命中、与判据无关的源码不命中", () => {
     expect(faceHits(["docs/standards/13-提交与-code-review.md"])).toBe(true);
     expect(faceHits(["README.md"])).toBe(true);
     expect(faceHits(["AGENTS.md"])).toBe(true);
@@ -191,5 +211,70 @@ describe("文档档：改动面命中文档面就跑 doc:check", () => {
     const src = readFileSync(ENTRY, "utf8");
     expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files\)\);$/m);
     expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files\)\);$/m);
+  });
+});
+
+describe("权威源面：改了 doc:check 现读的源码 / 配置也要跑那一档", () => {
+  it("权威源面登记了 doc:check 真正现读的那几份（清单是声明式的，名字对得上 FACTS）", () => {
+    for (const one of [
+      "src-tauri/tauri.conf.json",
+      "scripts/app-port.mjs",
+      "src/lib/endpoints.ts",
+      "tools/scripts/start-shadcn-registry.ps1",
+      ".env.example",
+      "docs/product/feature-catalog.md",
+      "src/lib/media/output-layout.ts",
+      "src/lib/media/output-paths.ts",
+      "src/server/db/schema*.ts",
+      ".gitignore",
+      "scripts/**",
+    ]) {
+      expect(DOC_SOURCE_FACE, `权威源面里缺 ${one}`).toContain(one);
+    }
+  });
+
+  it("权威源面每条都至少命中一个被跟踪路径（写错 / 改名后没跟着改的面当场暴露）", () => {
+    const tracked = trackedPaths();
+    const dead = DOC_SOURCE_FACE.filter((pattern) => !pathExistsByPattern(pattern, tracked));
+    expect(
+      dead,
+      "这些面在仓库里一个路径都不匹配 —— 它们永远不会命中，等于权威源那一侧从来没进过面",
+    ).toEqual([]);
+  });
+
+  it("面判定：权威源改动命中、与 doc:check 无关的源码不命中", () => {
+    expect(docFaceHits(["src/server/db/schema-workshop.ts"])).toBe(true);
+    expect(docFaceHits(["src-tauri/tauri.conf.json"])).toBe(true);
+    expect(docFaceHits([".gitignore"])).toBe(true);
+    expect(docFaceHits(["scripts/README.md"])).toBe(true);
+    expect(docFaceHits(["docs/standards/13-提交与-code-review.md"])).toBe(true);
+    expect(docFaceHits(["src/lib/foo.ts"])).toBe(false);
+    expect(docFaceHits(["src/components/studio/AgentPanel.tsx"])).toBe(false);
+  });
+
+  it("没碰权威源面 ⇒ 按面跳过（不冒充判过）", () => {
+    const r = runDocReferences(["src/lib/foo.ts"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("给 schema 加一张表（doc:check 必红）⇒ docs 档真的跑起来、非 0", () => {
+    /* 表计数（db.tables.count / db.tables.business.count）从 schema 现数，加一张表就让
+     * 文档里那两个数字对不上 —— 用它当「只改权威源就把判据弄红」的现场。 */
+    const rel = "src/server/db/schema-workshop.ts";
+    const abs = path.join(PROBE.dir, rel);
+    const original = readFileSync(abs, "utf8");
+    writeFileSync(
+      abs,
+      `${original}\nexport const verifyChangedProbe = sqliteTable("verifyChangedProbe", {});\n`,
+      "utf8",
+    );
+    try {
+      const r = runDocReferences([rel], PROBE.dir);
+      expect(r.code).not.toBe(0);
+      expect(r.tail).toContain("db.tables.count");
+    } finally {
+      writeFileSync(abs, original, "utf8");
+    }
   });
 });

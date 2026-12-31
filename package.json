@@ -146,6 +146,7 @@
     "tw4:codemod": "node scripts/devtools/tw4.mjs codemod",
     "ship:cleanup": "node scripts/devtools/ship-cleanup.mjs",
     "doc:toc": "node scripts/docs/doc-toc.mjs",
+    "doc:lines": "node scripts/docs/doc-lines.mjs",
     "report:session": "node scripts/platform/session-report.mjs",
     "coverage:patch": "node scripts/gates/check-patch-coverage.mjs",
     "gates:which": "node scripts/gates/gates-which.mjs",

@@ -781,6 +781,22 @@
       }
     },
     {
+      "id": "script:doc:lines",
+      "groupId": "script:docs",
+      "label": "doc:lines",
+      "description": "doc-lines.mjs — 规范文档体量的只读读数（逐篇行数 + 相对软预算的判定）",
+      "kind": "script",
+      "platform": "all",
+      "danger": false,
+      "longRunning": false,
+      "targets": [],
+      "order": 3,
+      "dispatch": {
+        "kind": "pnpm",
+        "script": "doc:lines"
+      }
+    },
+    {
       "id": "script:qoder:ignore:check",
       "groupId": "script:docs",
       "label": "qoder:ignore:check",
