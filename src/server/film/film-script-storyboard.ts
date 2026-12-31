@@ -332,9 +332,12 @@ async function requestStoryboardDrafts(
   script: string,
   characterNames: Array<string>,
   options: {
+    characters?: ReadonlyArray<unknown> | undefined;
+    negativeExtra?: string | undefined;
     projectType: ProjectType;
     stylePrompt?: string | undefined;
     tone?: string | undefined;
+    visualBible?: string | undefined;
   },
 ): Promise<Array<StoryboardShotDraft>> {
   const cfg = await getLLMConfig();
@@ -344,6 +347,9 @@ async function requestStoryboardDrafts(
       projectType: options.projectType,
       tone: options.tone,
       styleName: options.stylePrompt,
+      visualBible: options.visualBible,
+      negativeExtra: options.negativeExtra,
+      characters: options.characters,
     }),
     storyboardShotListSchema,
   );
@@ -361,12 +367,14 @@ async function requestStoryboardDrafts(
 export async function planScriptStoryboard(
   script: string,
   input: {
+    negativeExtra?: string | undefined;
     relay?: RelayMode | undefined;
     styleNegative?: string | undefined;
     stylePrompt?: string | undefined;
     title: string;
     tone?: string | undefined;
     type?: string | undefined;
+    visualBible?: string | undefined;
   },
 ): Promise<ScriptStoryboardPlan> {
   const type = normalizeProjectType(input.type);
@@ -388,6 +396,9 @@ export async function planScriptStoryboard(
       projectType: type,
       stylePrompt: input.stylePrompt,
       tone: input.tone,
+      visualBible: input.visualBible,
+      negativeExtra: input.negativeExtra,
+      characters,
     });
     if (drafts.length === 0) {
       throw new Error("模型未返回有效分镜");

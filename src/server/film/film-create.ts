@@ -49,9 +49,7 @@ import { resolveCreateFilmStyle, resolveProjectPromptExtras } from "./film-creat
 
 // production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
 // 保证、读侧 draft-integrity 判（认不出就丢等于静默删数据）。
-function isShotArray(v: unknown): v is Array<Shot> {
-  return Array.isArray(v);
-}
+const isShotArray = (v: unknown): v is Array<Shot> => Array.isArray(v);
 
 // ── create ─────────────────────────────────────────────────
 /** 只在值存在时产出一个 params 键；`skipEmpty` 时空串也跳过（历史参数口径）。 */
@@ -232,6 +230,8 @@ export async function createFilm(input: CreateFilmInput) {
     stylePrompt,
     styleNegative,
     relay: input.relay,
+    visualBible: input.visualBible ?? undefined,
+    negativeExtra: input.negativeExtra ?? undefined,
   });
   const projectId = `proj_${createId()}`;
   const row: ProjectFilmRow = {

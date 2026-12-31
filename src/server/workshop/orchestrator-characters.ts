@@ -5,6 +5,7 @@ import {
   mergeCharacterDrafts,
   parseExtractedCharactersWithIssues,
 } from "~/lib/workshop/script-parse";
+import { characterVisualBibleConflicts } from "~/lib/workshop/visual-bible-conflicts";
 import { load } from "./orchestrator-core";
 import { persistState, withWriteOutcome, type WriteOptions } from "./orchestrator-persist";
 import { runWorkshopCharacterBatches } from "./orchestrator-script-batches";
@@ -22,6 +23,7 @@ export async function extractCharactersImpl(id: string, force = false, options?:
       skipped: state.characters.length,
       total: state.characters.length,
       characters: state.characters,
+      visualBibleConflicts: characterVisualBibleConflicts(state.characters, state.meta),
     };
   }
   const { items: drafts, notice } = await runWorkshopCharacterBatches({
@@ -33,13 +35,21 @@ export async function extractCharactersImpl(id: string, force = false, options?:
         previousSummary: batch.previousSummary,
         projectType: state.meta.type,
         visualBible: state.meta.visualBible,
+        characters: state.characters,
         ...(feedback === undefined ? {} : { feedback }),
       }),
     parse: parseExtractedCharactersWithIssues,
   });
-  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
+  const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, [], state.meta);
   state.characters = list;
   state.stage = advancePipelineStage(state.stage, "character");
   await persistState(id, state, baseline, options);
-  return withWriteOutcome(state, { added, skipped, total: list.length, characters: list, notice });
+  return withWriteOutcome(state, {
+    added,
+    skipped,
+    total: list.length,
+    characters: list,
+    notice,
+    visualBibleConflicts: characterVisualBibleConflicts(list, state.meta),
+  });
 }

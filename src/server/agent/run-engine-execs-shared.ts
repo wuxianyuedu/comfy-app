@@ -22,7 +22,7 @@ export type ExecResult = {
   waiting?: boolean;
 };
 
-/** 喂给提示词的项目元信息（标题 / 类型 / 基调 / 一句话梗概）。 */
+/** 喂给提示词的项目元信息（标题 / 类型 / 基调 / 一句话梗概 / 视觉圣经 / 负面清单）。 */
 export function projectMeta(row: Production) {
   return {
     /* type 列是外来值（DB 文本列）：不在词表回落 "other"（只喂 prompt 拼装，
@@ -31,6 +31,8 @@ export function projectMeta(row: Production) {
     tone: row.tone,
     logline: row.logline,
     title: row.title,
+    visualBible: row.visualBible,
+    negativeExtra: row.negativeExtra,
   };
 }
 

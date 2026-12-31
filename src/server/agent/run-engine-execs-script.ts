@@ -6,7 +6,11 @@ import { logger } from "~/lib/core/logger";
 import { completeLLM, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { validateScriptScenes } from "~/lib/workshop/script-quality";
-import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
+import {
+  normalizeGeneratedScriptTitle,
+  parseIdeaToScenesDetailed,
+} from "~/lib/workshop/script-parser";
+import { scriptVisualBibleConflicts } from "~/lib/workshop/visual-bible-conflicts";
 import type { Scene } from "~/lib/workshop/types";
 import {
   appendRunStep,
@@ -47,9 +51,25 @@ export async function execScript(
   const policy = await resolveRunStagePolicy(run, "script", { projectId });
   const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
   const idea = `${run.goal.trim() || row.title}${skillPromptBlock(policy)}`;
-  const md = (await completeLLM(cfg, buildScriptMarkdownMessages(projectMeta(row), idea))).trim();
+  const meta = {
+    ...projectMeta(row),
+    visualBible: run.visualBible || row.visualBible || "",
+    negativeExtra: run.negativeExtra || row.negativeExtra || "",
+  };
+  const existingCharacters = Array.isArray(row.characters) ? row.characters : [];
+  const raw = (
+    await completeLLM(
+      cfg,
+      buildScriptMarkdownMessages(meta, idea, { characters: existingCharacters }),
+    )
+  ).trim();
+  const md = normalizeGeneratedScriptTitle(raw, meta.title);
   if (!md) {
     return { ok: false, error: "模型未返回剧本内容" };
+  }
+  const conflicts = scriptVisualBibleConflicts(md, meta);
+  if (conflicts.length > 0) {
+    logger.warn(`[run] project=${projectId} 剧本与视觉圣经不一致：${conflicts.join("；")}`);
   }
   /* 慢 IO 在锁外；写回内容列在 per-project 锁内串行化（ISSUE #3850），避免与
    * 其他写者（工坊保存/评审/人工裁决/生图回写等）并发覆盖整列。 */
@@ -63,7 +83,8 @@ export async function execScript(
       reason: "run.generate_script：AI 生成剧本",
     });
   });
-  return { ok: true, summary: `已生成剧本（${md.length} 字）` };
+  const conflictNote = conflicts.length > 0 ? `；视觉圣经提示：${conflicts.join("；")}` : "";
+  return { ok: true, summary: `已生成剧本（${md.length} 字）${conflictNote}` };
 }
 
 export { execCharacters } from "./run-engine-characters";
