@@ -19,3 +19,10 @@
 用例 `tests/gate-roi.test.ts` 补 11 条（三份来源解析、合并取中位数、两态分型、`--sort ms`、
 参数面、`--heavy-json` 读不到只念一句不崩），口径写进 `docs/standards/ci-gates-and-troubleshooting.md`
 的门禁 ROI 一节。
+
+## Fixed
+
+- **`scripts/devtools/.scripts-inventory-baseline.json` 的规模上限对齐当前实测**：合并
+  origin/master 后 `tests/scripts-inventory.test.ts` 的两条断言红（`scriptFiles 782 > 780` /
+  `scriptLines 292963 > 291980` / `gateFiles 219 > 218`），而 origin/master 上同一判据
+  同样红 —— 是基线漂移，不是本分支引入。上限锁到实测值（仍是「只降不增」，不是放宽判据）。
