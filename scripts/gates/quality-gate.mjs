@@ -35,7 +35,7 @@ import {
   abortedAdvice,
   pnpmInvocation,
 } from "../launcher-core/shell.mjs";
-import { isMainModule, parseCliArgs } from "../lib/cli.mjs";
+import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { runGateStep } from "../lib/proc.mjs";
 import { KNOWN_FAILED_FILES } from "./quality-gate-shared.mjs";
@@ -567,7 +567,7 @@ function runGate(pnpm, key, gate) {
 }
 
 function main() {
-  const { mode, unknown } = parseArgs(process.argv.slice(2));
+  const { mode, unknown } = parseArgs(scriptArgs());
   /* 不认识的形式**先退**，一次档都不跑：这一格的代价是分钟级的（默认档含
    * `vitest --coverage`），把「拼错」读成「跑全套」是本入口能犯的最贵的那种误读。
    * 退码与「未知门禁」同形（2 = 这一步没有结论，不是「跑过了且绿」）。 */

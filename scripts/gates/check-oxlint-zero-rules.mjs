@@ -25,7 +25,7 @@ import path from "node:path";
 
 import awesomeness from "oxlint-config-awesomeness";
 
-import { hasFlag, isMainModule } from "../lib/cli.mjs";
+import { hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { fullRulesetScopeOverrides } from "../lib/oxlint-full-ruleset-stock.mjs";
 import { canonicalRule, exemptionReport, stepErrorOf } from "./lint-exemptions.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
@@ -498,7 +498,7 @@ export function needsTypeAware(staged, paths) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const staged = hasFlag(argv, "--staged");
   const paths = argv.filter((arg) => arg !== "--staged");
   if (staged && paths.length > 0) {
