@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Character, Scene } from "./types";
+import { resolveCameraAngle, type Character, type Scene } from "./types";
 import {
   appendPromptOnce,
   buildCharacterNegative,
@@ -79,6 +79,24 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
 
     expect(buildCharacterNegative(character(), undefined, meta)).toContain("extra limbs");
     expect(buildShotNegative([character()], undefined, meta)).toContain("extra limbs");
+  });
+
+  it("景别与机位角度正交：低角度特写同时带「特写」与「仰拍」", () => {
+    const prompt = buildShotPrompt(
+      { cameraAngle: "low_angle", description: "仰视小满", shotType: "close" },
+      scene,
+      [character()],
+    );
+    expect(prompt).toContain("close-up shot");
+    expect(prompt).toContain("low angle shot, looking up");
+    expect(prompt).toContain("景别与机位：仰拍");
+  });
+
+  it("老数据 poi / pod 拆回机位角度（不丢原意）", () => {
+    expect(resolveCameraAngle(undefined, "poi")).toBe("low_angle");
+    expect(resolveCameraAngle(undefined, "pod")).toBe("high_angle");
+    expect(resolveCameraAngle("dutch", "wide")).toBe("dutch");
+    expect(resolveCameraAngle("胡说", "wide")).toBeUndefined();
   });
 
   it("类型与基调作为固定前缀进镜头提示词：同剧本不同基调产出不同提示词", () => {
