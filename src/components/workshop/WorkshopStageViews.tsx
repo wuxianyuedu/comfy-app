@@ -169,6 +169,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
       {tab === "script" && (
         <StageShell>
           <ScriptStage
+            characters={characters}
             meta={meta}
             openScriptEditor={openScriptEditor}
             scenes={scenes}

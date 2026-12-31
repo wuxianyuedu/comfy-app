@@ -21,6 +21,7 @@ import type { WorkshopStageViewProps } from "./workshop-stage-view-types";
  * 剧本工具。空态与已有内容共用同一副骨架，切换时版面不跳。
  */
 export const ScriptStage = ({
+  characters,
   meta,
   setMeta,
   scriptMarkdown,
@@ -32,6 +33,7 @@ export const ScriptStage = ({
   openScriptEditor,
 }: Pick<
   WorkshopStageViewProps,
+  | "characters"
   | "meta"
   | "setMeta"
   | "scriptMarkdown"
@@ -185,6 +187,7 @@ export const ScriptStage = ({
         <aside aria-label="剧本工具" className="min-w-0">
           <StageBoundary label="剧本工具">
             <LazyScriptGenerator
+              characters={characters}
               hasScript={hasScript}
               meta={meta}
               onMetaChange={setMeta}

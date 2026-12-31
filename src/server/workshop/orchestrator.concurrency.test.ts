@@ -176,6 +176,12 @@ vi.mock("./final-compose", () => ({
 
 import * as orchestrator from "./orchestrator";
 import * as shotMedia from "~/server/workshop-media/shot-media.server";
+import { completeWorkshopLLM } from "./llm";
+
+const contentText = (message: { content?: unknown } | undefined): string => {
+  const content = message?.content;
+  return typeof content === "string" ? content : JSON.stringify(content ?? "");
+};
 
 /** 走完整管线到一个「有分镜」的会话（镜头数来自分镜师 mock 的两条）。 */
 async function setupSessionWithShots(idea: string): Promise<string> {
@@ -302,5 +308,122 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
     const { sessionId: rebuilt } = await orchestrator.createSession({ idea: "seq-dedup" });
     expect(rebuilt).not.toBe(first);
     expect(calls.createSession).toBe(2);
+  });
+
+  it("剧本 / 角色 / 分镜提示词都带视觉圣经与已有角色卡，剧本标题统一且回包提示冲突", async () => {
+    const original = vi.mocked(completeWorkshopLLM).getMockImplementation();
+    try {
+      const bible = `赛璐璐二分阴影。人物识别色固定：炼=白底蓝纹道服+旧护具+第四圈胶布；九条=深蓝道服+三道旧磨痕。场景：道场。时段：黄昏。禁止：照片写实、赛博霓虹。`;
+      const { sessionId: id } = await orchestrator.createSession({
+        idea: "道场对决",
+        title: "炼与九条",
+      });
+      await orchestrator.setIdea(id, "道场对决");
+      await orchestrator.setMeta(id, { visualBible: bible, negativeExtra: "文字水印" });
+      await orchestrator.setCharacters(id, [
+        {
+          id: "char_lian",
+          name: "炼",
+          rev: 0,
+          ageGender: "男，18 岁",
+          appearance: "黑色短发",
+          costume: "白底蓝纹道服+旧护具",
+          personality: "倔强",
+          temperament: "沉静",
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+      ]);
+      const sent: Array<Array<LLMMessage>> = [];
+      vi.mocked(completeWorkshopLLM).mockImplementation((_cfg, messages) => {
+        sent.push(messages);
+        const sys = typeof messages[0]?.content === "string" ? messages[0].content : "";
+        const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
+        if (sys.includes("编剧")) {
+          return Promise.resolve(
+            `# 漫剧剧本：《雨刃》\n## 场景1 · 道场（黄昏）\nΔ 炼（白衣剑士）单膝跪地。\nΔ 九条（黑衣剑士）立于对面。`,
+          );
+        }
+        if (sys.includes("剧本分析师")) {
+          return Promise.resolve(
+            JSON.stringify([
+              {
+                name: "九条",
+                ageGender: "男，20 岁",
+                appearance: "黑色长发",
+                costume: "深蓝道服+三道旧磨痕",
+                personality: "冷静",
+                temperament: "克制",
+                styleTags: [],
+              },
+            ]),
+          );
+        }
+        if (sys.includes("分镜师")) {
+          return Promise.resolve(
+            JSON.stringify([
+              {
+                sceneHeading: "场景1 · 道场（黄昏）",
+                shotType: "medium",
+                description: "九条（深蓝道服）回头看向炼",
+                descriptionEn: "Jiu Tiao in deep blue uniform turns toward Lian",
+                characterNames: ["九条"],
+                dialogue: "",
+                durationSec: 3,
+              },
+            ]),
+          );
+        }
+        return Promise.resolve(user ? "" : "");
+      });
+
+      const generated = await orchestrator.generateScript(id);
+      expect(generated.script.startsWith("# 炼与九条\n")).toBe(true);
+      expect(generated.script).not.toContain("雨刃");
+      expect(generated.visualBibleConflicts).toEqual(
+        expect.arrayContaining([expect.stringContaining("九条")]),
+      );
+      expect(generated.visualBibleConflicts.join("")).toContain("黑衣剑士");
+      const scriptMessages = sent.find((messages) => contentText(messages[0]).includes("编剧"));
+      expect(contentText(scriptMessages?.[0])).toContain("不得另起标题");
+      expect(contentText(scriptMessages?.[1])).toContain("会话标题：炼与九条");
+      expect(contentText(scriptMessages?.[1])).toContain("炼=白底蓝纹道服");
+      expect(contentText(scriptMessages?.[1])).toContain("已有角色卡");
+      expect(contentText(scriptMessages?.[1])).toContain("黑色短发");
+
+      const extracted = await orchestrator.extractCharacters(id, true);
+      expect(extracted.visualBibleConflicts).toEqual([]);
+      const characterMessages = sent.find((messages) =>
+        contentText(messages[0]).includes("剧本分析师"),
+      );
+      for (const message of characterMessages ?? []) {
+        expect(contentText(message)).toContain("九条=深蓝道服+三道旧磨痕");
+        expect(contentText(message)).toContain("已有角色卡");
+        expect(contentText(message)).toContain("以圣经为准");
+      }
+
+      const board = await orchestrator.buildStoryboard(id);
+      expect(board.visualBibleConflicts).toEqual([]);
+      const storyboardMessages = sent.find((messages) =>
+        contentText(messages[0]).includes("分镜师"),
+      );
+      for (const message of storyboardMessages ?? []) {
+        expect(contentText(message)).toContain("九条=深蓝道服+三道旧磨痕");
+        expect(contentText(message)).toContain("已有角色卡");
+        expect(contentText(message)).toContain("以圣经为准");
+      }
+
+      const after = await orchestrator.getSession(id);
+      const lian = after?.characters.find((character) => character.name === "炼");
+      const jiu = after?.characters.find((character) => character.name === "九条");
+      expect(lian?.positivePrompt).toContain("炼=白底蓝纹道服+旧护具+第四圈胶布");
+      expect(jiu?.positivePrompt).toContain("九条=深蓝道服+三道旧磨痕");
+      expect(after?.shots[0]?.prompt).toContain("九条=深蓝道服+三道旧磨痕");
+      expect(after?.shots[0]?.prompt).toContain("赛璐璐二分阴影");
+    } finally {
+      vi.mocked(completeWorkshopLLM).mockImplementation(original ?? (() => Promise.resolve("")));
+    }
   });
 });

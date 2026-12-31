@@ -50,7 +50,7 @@ const META: ProjectMeta = { logline: "", title: "测试项目", tone: "", type: 
 
 function renderGenerator(over: Partial<Parameters<typeof ScriptGenerator>[0]> = {}) {
   const onRevealScript = vi.fn();
-  const onScriptChange = vi.fn();
+  const onScriptChange = vi.fn<(value: string) => void>();
   render(
     <ScriptGenerator
       hasScript={false}
@@ -196,5 +196,24 @@ describe("ScriptGenerator 的生成结果与失败出口（#5949）", () => {
     fireEvent.click(screen.getByRole("button", { name: /AI 生成剧本/ }));
     await screen.findByText(/额度不足/);
     expect(screen.getByText(/修改灵感后，再点一次「AI 生成剧本」重试/)).toBeTruthy();
+  });
+
+  it("生成结果标题统一为项目标题，并提示剧本描述与视觉圣经不一致处", async () => {
+    stream.chat.mockResolvedValue("# 模型自创标题\n## 场景1 · 道场\nΔ 九条（黑衣剑士）回头。");
+    const { onScriptChange } = renderGenerator({
+      meta: {
+        ...META,
+        visualBible: "人物识别色固定：九条=深蓝道服+三道旧磨痕。禁止：照片写实。",
+      },
+    });
+    typeIdea("道场对决");
+
+    fireEvent.click(screen.getByRole("button", { name: /AI 生成剧本/ }));
+    const status = await screen.findByText(/视觉圣经提示/);
+    const written = onScriptChange.mock.calls[0]?.[0] ?? "";
+    expect(written.startsWith("# 测试项目\n")).toBe(true);
+    expect(written).not.toContain("模型自创标题");
+    expect(status.textContent).toContain("黑衣剑士");
+    expect(status.textContent).toContain("深蓝道服");
   });
 });
