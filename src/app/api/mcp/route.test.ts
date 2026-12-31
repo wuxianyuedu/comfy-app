@@ -8,6 +8,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isRecord, isUnknownArray } from "~/lib/is-record";
+import { checkRateLimit, resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
+import { MCP_RATE_LIMIT_POLICIES } from "~/server/mcp/mcp-rate-limit-policy";
 
 const logger = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("~/server/lib/logger", () => ({ logger }));
@@ -40,6 +42,7 @@ vi.mock("~/server/api/codefilm-mcp-executor", () => ({
 }));
 
 import { DELETE, GET, POST } from "./route";
+import { mcpRateLimitBucketKey } from "./rate-limit";
 
 const URL = "http://127.0.0.1:4321/api/mcp";
 
@@ -73,6 +76,7 @@ const LIST = frame(2, "tools/list");
 beforeEach(() => {
   logger.error.mockClear();
   buildState.throwOnBuild = false;
+  resetRateLimitBuckets();
 });
 
 describe("POST /api/mcp", () => {
@@ -168,6 +172,20 @@ describe("POST /api/mcp", () => {
     const res = await POST(post(frame(4, "tools/call", { name: "actorProbe", arguments: {} })));
     expect(res.status).toBe(200);
     expect(await actorProbeText(res)).toBe("null");
+  });
+
+  it("限流命中 → 429 + Retry-After + JSON-RPC 错误信封，且不进 MCP 处理", async () => {
+    const policy = MCP_RATE_LIMIT_POLICIES.write;
+    const key = mcpRateLimitBucketKey("write");
+    while (checkRateLimit(key, policy.max, policy.windowMs)) {
+      /* 预填写档到打满（与路由同一把桶） */
+    }
+    const res = await POST(post(frame(5, "tools/call", { name: "probe", arguments: {} })));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toMatch(/^[1-9]\d*$/);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({ jsonrpc: "2.0", id: null, error: { code: -32_000 } });
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });
 
