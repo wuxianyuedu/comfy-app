@@ -9,13 +9,7 @@
  * 「这一跳其实根本不往下走」的分支；而它们的变化方向也不在阶段顺序上 —— 加一个独立动作
  * 不动阶段表、改阶段顺序也不动它们。
  *
- * 搬出去的直接原因是 #2504 量的行数：`ship.mjs` 898 行（900 硬闸余量 2 行），
- * 而这一族本月的第五次「顶到闸上才发现」都落在同一个出口上 —— **拆，按职责拆**。
- *
- * ## 分派顺序就是语义
- *
- * 这一段的先后不是随意的，改动前先读每一格自己的注释：
- *
+ * 分派顺序就是语义，改动前先读每一格自己的注释：
  * 1. `--whoami` 排在最前，且**不 probe cnb**（它一次也不碰平台）；
  * 2. `--diagnose` / `--stage-log` / `--branches` 各自带着「不能和谁同行」的守卫
  *    （只读读数与写动作同屏，会让人以为「看过 = 做过」）；
@@ -40,6 +34,7 @@ import { runScreenshotReply } from "./ship-screenshot-reply.mjs";
 import { whoamiLines } from "./ship-ticket.mjs";
 import {
   handleBranchesAction,
+  handleExplainAction,
   handleFindIssuesAction,
   namedActions,
   withGhKeyringToken,
@@ -331,6 +326,10 @@ export async function runStandaloneAction(io) {
    * 判定本体全在 `ship-status.mjs`（复用轮询 / --diagnose 的分类器与 PR 读数），
    * 这里只做分派与互斥。主干上的目标回落（上一次跑的 PR）在本格里做：trunk
    * 分支名从 `up.base` 剥远端前缀得到（与 --branches 同一条剥法）。 */
+  if (opt.explain || opt.explainBad.length > 0) {
+    return handleExplainAction({ ...io, cnbOk });
+  }
+
   if (opt.status || opt.statusBad.length > 0) {
     const clashes = namedActions(opt, "status");
     if (clashes.length > 0) {

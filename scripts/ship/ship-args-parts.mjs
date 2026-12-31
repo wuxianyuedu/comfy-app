@@ -42,7 +42,30 @@ export function parseIssueNumberToken(token) {
  */
 export function consumeMidFlags(a, argv, index, out) {
   let i = index;
-  if (a === "--status" || a.startsWith("--status=")) {
+  if (a === "--explain" || a.startsWith("--explain=")) {
+    /* `--explain` 与 `--status` 同一条只读目标口径，区别只在判红时继续拼入
+     * 红格诊断与 GA 失败摘要。重复给值同样不静默收下。 */
+    out.explain = true;
+    let tok = "";
+    if (a.startsWith("--explain=")) {
+      tok = a.slice("--explain=".length);
+    } else if (i + 1 < argv.length) {
+      const next = String(argv[i + 1] ?? "");
+      if (next.startsWith("-") === false) {
+        tok = next;
+        i += 1;
+      }
+    }
+    if (tok.trim() !== "") {
+      if (out.explainRef === null) {
+        out.explainRef = tok.trim();
+      } else {
+        out.explainBad.push(`重复的 --explain（前一个 ${out.explainRef}）`);
+      }
+    }
+
+    return i;
+  } else if (a === "--status" || a.startsWith("--status=")) {
     /* 与 `--gh-logs` 同一档：只读、一次只做一件，值可选（缺省 = 当前分支，在主干上
      * 回落「上一次跑的 PR」，来源由执行层念出来）。目标收**一个** token —— 分支名
      * 与号都不带空格，不需要 `--stage-log` 那种自由文本；两种写法（空格 / 等号）
@@ -463,6 +486,7 @@ export function singleActionSettled(opt) {
   return Boolean(
     opt.result ||
     opt.status ||
+    opt.explain ||
     opt.whoami ||
     opt.branches ||
     opt.claims ||

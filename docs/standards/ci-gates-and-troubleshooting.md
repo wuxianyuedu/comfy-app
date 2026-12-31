@@ -4,14 +4,14 @@
 
 ## 现行分层
 
-| 层                   | 位置                                | 管什么                                                                                     |
-| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| 本地提交钩子         | `.githooks/pre-commit`              | 分支守卫 + D0 形态前置档；A/B/C/D 四组由 `COMFY_HEAVY_GATES=1` 决定执行                    |
-| 本地 pre-push / 手动 | `pnpm check:premerge`               | 轻档默认在 pre-push；手动 `--full` 跑全套重档                                              |
-| 平台 PR 流水线       | `.github/workflows/pr-gate.yml`     | 分支守卫、提交声明核对、类型检查、静态判据、受影响用例等                                   |
-| 平台 CNB 流水线      | 仓库根 `.cnb.yml`                   | 自托管 `win` 节点上的平台读数、GA 回调结论回读、合并形态复核；镜像推送与派发在平台池流水线 |
-| 平台 master 树级判据 | `.github/workflows/master-gate.yml` | `master` 每笔 push 的文档引用一致性与树级校验                                              |
-| 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                               |
+| 层                   | 位置                                | 管什么                                                                                                                |
+| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 本地提交钩子         | `.githooks/pre-commit`              | 分支守卫 + D0 形态前置档；A/B/C/D 四组由 `COMFY_HEAVY_GATES=1` 决定执行                                               |
+| 本地 pre-push / 手动 | `pnpm check:premerge`               | 轻档默认在 pre-push；手动 `--full` 跑全套重档                                                                         |
+| 平台 PR 门禁         | `.github/workflows/pr-gate.yml`     | `static-gates` / `test-gates` / `heavy-gates` 三格判据 + `pr-failure-comment` 失败日志 relay                          |
+| 平台 CNB 流水线      | 仓库根 `.cnb.yml`                   | 唯一 PR 流水线 `质量门禁`：`GitHub 镜像同步` → `GA 判决回读`（直接轮询 GA run 结论）+ 失败立案；push 档 `master` 镜像 |
+| 平台 master 树级判据 | `.github/workflows/master-gate.yml` | `master` 每笔 push 的文档引用一致性与树级校验                                                                         |
+| 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                                                          |
 
 - 本地默认档只跑 D0；`COMFY_HEAVY_GATES=1 git commit …` 或 `pnpm check:all` 才跑重档。
 - 降档时钩子逐组点名跳过的组，跳过不是通过；本地不要跑整档覆盖率、全量单测、E2E 或 `pnpm build`。

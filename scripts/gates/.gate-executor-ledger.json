@@ -133,6 +133,10 @@
       "what": "测试分层（unit / integration / gate）的唯一分类器：按路径与脚本引用把用例归到一层",
       "why": "模块件：被 vitest.{unit,integration,gates,fast}.config.ts 与 tests/test-layers.test.ts 静态 import，自身没有命令行入口、不判退出码；配置只在收集阶段读它的结果。"
     },
+    "test-budget.mjs": {
+      "what": "测试维护预算的只读盘点入口（pnpm test:budget）：输出用例文件规模、分层、前 N 大文件与可选 vitest JSON 慢用例读数",
+      "why": "读数器：只出规模与耗时读数、恒退 0，不定义违规阈值也不接门禁链；文件 900 行硬闸与 500 行连锁由 check-file-structure / check-infra-file-size 执行，软约束与用法见规范 §11.31。"
+    },
     "vitest-layer-config.mjs": {
       "what": "把 test-layers 的分类结果转成 vitest projects（node / happy-dom 两档）的模块件",
       "why": "模块件：只被四个 vitest.*.config.ts 静态 import，自身没有命令行入口、不判退出码；分层判据本体在 tests/test-layers.test.ts。"
@@ -2424,6 +2428,14 @@
     "scripts-inventory.mjs": {
       "what": "scripts 全量入口调用图盘点与只降不增规模基线（pnpm scripts:inventory）",
       "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，并按基线检查规模只降不增与无引用候选为零；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
+    },
+    "ship-explain.mjs": {
+      "what": "`ship --explain` 聚合只读诊断命令的实现模块",
+      "why": "命令模块：由 ship-standalone-parts 分派，先走 --status，仅在判红时汇总 --diagnose 与 --gh-logs --brief；本身不定义 CI 判据，也不作为门禁脚本被调用。"
+    },
+    "ship-gh-token.mjs": {
+      "what": "ship 读取本机 gh CLI keyring 令牌的回落助手",
+      "why": "模块件：被 ship-explain / ship-standalone 等静态 import，环境没有 GitHub 令牌时回落 gh auth token，取不到就原样返回；不判红也不决定退出码。"
     }
   }
 }

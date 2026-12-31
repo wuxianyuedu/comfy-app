@@ -241,6 +241,9 @@
  *                                              #   该次现场）：`closed-unmerged` 不读 CI、不念绿（退 2）——
  *                                              #   一条已关闭没合并的 PR 没有「下一跑」，它的历史绿读数
  *                                              #   不是交付证据（判据一份：`ship-pull-lifecycle.mjs`）
+ *   pnpm ship --explain [<PR号|分支名>]        # 只读聚合诊断：先走 --status 统一状态；仅判红时
+ *                                              #   追加 --diagnose 失败格与 --gh-logs pr:N --brief；
+ *                                              #   目标缺省 = 当前分支，退码沿用状态三态，与写动作同行退 2
  *   pnpm ship --result                         # 只读：本机 .git/ship-result.json 的状态快照 + 事件时间线
  *                                              #   。后台跑 ship 时
  *                                              #   轮询它取「走到哪了 / 结论」，不 sleep + grep 运行日志

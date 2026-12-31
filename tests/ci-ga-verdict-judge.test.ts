@@ -38,20 +38,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 从 `.cnb.yml` 的 `GA 结论判定` stage 抽出内嵌 POSIX sh（`ga-verdict-sh` 标记之间）。 */
+/**
+ * 回调流水线已随本批判决链收敛撤下；判定语义的 sh 原件留到 fixture 里，继续与
+ * Node 侧 `judgeVerdict` 做同输入同输出的回归对拍（离线判定脚本仍留盘供手工回退）。
+ */
 function inlineScript(): string {
-  const text = readFileSync(path.join(ROOT, ".cnb.yml"), "utf8");
-  const lines = text.split(/\r?\n/);
-  const at = lines.findIndex((line) => /^\s*- name: GA 结论判定\s*$/.test(line));
-  expect(at, "`.cnb.yml` 里找不到 `GA 结论判定` 这段 stage").toBeGreaterThan(-1);
-  const start = lines.findIndex((line, i) => i > at && line.trim() === "# >>> ga-verdict-sh");
-  expect(start, "`GA 结论判定` 里找不到内嵌 sh 起始标记").toBeGreaterThan(at);
-  const end = lines.findIndex((line, i) => i > start && line.trim() === "# <<< ga-verdict-sh");
-  expect(end, "`GA 结论判定` 里找不到内嵌 sh 结束标记").toBeGreaterThan(start);
-  return lines
-    .slice(start + 1, end)
-    .map((line) => line.replace(/^\s{12}/, ""))
-    .join("\n");
+  const script = readFileSync(
+    path.join(ROOT, "tests/fixtures/ga-verdict-callback-legacy.sh"),
+    "utf8",
+  ).trimEnd();
+  expect(script, "保存的旧判定 sh 为空").not.toBe("");
+  return script;
 }
 
 /**
