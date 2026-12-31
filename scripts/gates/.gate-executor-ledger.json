@@ -385,6 +385,10 @@
       "what": "回读格 red 的成因分型（正文里有没有 fail-closed 收工那一行 ⇒ 判据收工 / 执行器崩溃 / 读不到），由 ci-build-readout.mjs 转发、ship-diagnose.mjs 的 onDetail 接线消费",
       "why": "模块件：被判据 / 入口 import，本身不是判据 —— 它不改 classifyBuildOutcome 的 state、不改 --diagnose 的退码（红仍是红），只回答「该去修哪一半」，所以不占判据表那一格。"
     },
+    "ci-build-mirror-readout.mjs": {
+      "what": "GitHub 镜像同步那一格 red 的成因分型（正文结论行是 exit 2 回读没通 / exit 1 事实红 / 其它没结论 / 认不出），由 ship-diagnose.mjs 的 onDetail 接线消费",
+      "why": "模块件：只被 ship-diagnose.mjs import，本身不是判据 —— 它只改 --diagnose 的措辞与可重试出口提示，不改红格判决与退码，所以不占判据表那一格。"
+    },
     "ci-build-print.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
