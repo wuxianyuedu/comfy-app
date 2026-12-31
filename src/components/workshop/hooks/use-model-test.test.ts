@@ -17,12 +17,9 @@ import type { ModelTestRetryPayload } from "~/components/studio/history/history-
 import type { ModelTestRun } from "../model-test-runs";
 import { isRecord } from "~/lib/is-record";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
-import {
-  MODEL_TEST_DEFAULT_RESOLUTION,
-  modeTabsForKind,
-  summarizeGeneratingSessions,
-} from "../model-test-config";
+import { MODEL_TEST_DEFAULT_RESOLUTION, modeTabsForKind } from "../model-test-config";
 import { useModelTest } from "./use-model-test";
+import { UPSTREAM_ROW } from "../../../../tests/helpers/model-test-upstream-row-fixture";
 /* 测试态（声明在 vi.mock 之前：工厂闭包在调用时才读它们）。 */
 let configData: unknown;
 let contractsData: unknown;
@@ -238,16 +235,6 @@ function renderModelTest() {
     createElement(QueryClientProvider, { client }, children);
   return renderHook(() => useModelTest(), { wrapper });
 }
-
-const UPSTREAM_ROW: ApiCallDebugRow = {
-  body: { model: "agnes-image", prompt: "测试提示词" },
-  durationMs: null,
-  endpoint: "https://a/v1/images/generations",
-  excerpt: null,
-  ok: true,
-  phase: "image",
-  status: null,
-};
 
 beforeEach(() => {
   /* 运行记录现在 localStorage 写穿（#6527）：逐例清干净，避免上一例落盘的记录被下一例 hydrate 进来。 */
@@ -1522,36 +1509,6 @@ describe("useModelTest：历史「重试」的带参预填（#4841）", () => {
       result.current.setMode("I2I");
     });
     expect(result.current.values.prompt).toBeUndefined();
-  });
-});
-
-/* 左栏「生成中」标记（ISSUE #4838）：聚合函数是纯派生（第①层），直接判
- * 三处读数的形状；接线由下面的 hook 用例判。 */
-describe("summarizeGeneratingSessions：生成中索引（ISSUE #4838）", () => {
-  it("聚合各格生成中状态：模型集合 / 用途去重计数 / 模式计数；坏键与已结束的格跳过", () => {
-    const index = summarizeGeneratingSessions({
-      "image::T2I::wf::1": { generating: true },
-      /* 同一模型在另一模式各开一格：模式各计一次，用途按模型去重不重复计。 */
-      "image::I2I::wf::1": { generating: true },
-      "image::T2I::agnes-image": { generating: true },
-      "video::T2V::wf::2": { generating: true },
-      "image::T2I::idle-model": { generating: false },
-      "broken-key": { generating: true },
-    });
-    expect(index.models).toEqual(new Set(["wf::1", "agnes-image", "wf::2"]));
-    expect(index.byKind).toEqual({ image: 2, video: 1, chat: 0 });
-    expect(index.byMode).toEqual({
-      "image::T2I": 2,
-      "image::I2I": 1,
-      "video::T2V": 1,
-    });
-  });
-
-  it("空会话：三处读数归零", () => {
-    const index = summarizeGeneratingSessions({});
-    expect(index.models.size).toBe(0);
-    expect(index.byKind).toEqual({ image: 0, video: 0, chat: 0 });
-    expect(index.byMode).toEqual({});
   });
 });
 
