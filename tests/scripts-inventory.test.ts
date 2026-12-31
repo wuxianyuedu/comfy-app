@@ -176,7 +176,7 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     try {
       expect(main(["--report", rel])).toBe(0);
 
-      const data = JSON.parse(fs.readFileSync(target, "utf8")) as {
+      const data = JSON.parse(fs.readFileSync(target, "utf8")) as unknown as {
         rows: Array<{
           callers: Array<string>;
           entrySources: Array<string>;
