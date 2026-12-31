@@ -21,6 +21,27 @@ import {
   writeThirdPartyNotices,
 } from "../scripts/build/third-party-notices.mjs";
 
+type Checker = {
+  checkDir: (dir: string, label: string) => boolean;
+  REQUIRED_HOST_FILES: Array<string>;
+  REQUIRED_PAYLOAD_FILES: Array<string>;
+};
+
+/** 导出面守卫（与 tests/dist-artifact-hygiene.test.ts 同形）：形状变了就当场抛，不硬断言。 */
+function isChecker(value: unknown): value is Checker {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    "checkDir" in value &&
+    typeof value.checkDir === "function" &&
+    "REQUIRED_HOST_FILES" in value &&
+    Array.isArray(value.REQUIRED_HOST_FILES) &&
+    "REQUIRED_PAYLOAD_FILES" in value &&
+    Array.isArray(value.REQUIRED_PAYLOAD_FILES)
+  );
+}
+
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
@@ -132,13 +153,13 @@ describe("产物层接线", () => {
       lines.push(args.join(" "));
     });
     try {
-      const checker = createRequire(import.meta.url)(
+      const loaded: unknown = createRequire(import.meta.url)(
         "../scripts/gates/check-standalone-contents.cjs",
-      ) as {
-        checkDir: (dir: string, label: string) => boolean;
-        REQUIRED_HOST_FILES: Array<string>;
-        REQUIRED_PAYLOAD_FILES: Array<string>;
-      };
+      );
+      if (!isChecker(loaded)) {
+        throw new Error("check-standalone-contents.cjs 导出形状变了 —— 重读该脚本再改这份守卫");
+      }
+      const checker = loaded;
       writeFileSync(join(dir, "server.js"), "// entry");
       for (const rel of [...checker.REQUIRED_HOST_FILES, ...checker.REQUIRED_PAYLOAD_FILES]) {
         const abs = join(dir, rel);

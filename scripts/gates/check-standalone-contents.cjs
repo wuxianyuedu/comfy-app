@@ -270,9 +270,8 @@ const ALLOWED_SRC_FILES = [
 ];
 
 /** 该层允许的顶层条目。 */
-function allowedTopLevelFor(/** @type {string} */ label) {
-  return label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
-}
+const allowedTopLevelFor = (/** @type {string} */ label) =>
+  label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
 
 /**
  * 必须出现在产物里的运行时脚本（**逐个点名**，不用通配）。
@@ -318,8 +317,7 @@ const REQUIRED_PAYLOAD_FILES = [
   "scripts/launcher-core/standalone-runtime-env.mjs",
   // 首启建表的 DDL：载荷里没有 drizzle-kit，建表只能靠这份随包的 SQL。
   "schema.sql",
-  // 第三方许可证声明（装配步由 `scripts/build/third-party-notices.mjs` 现生成；宽松许可要求随包保留）
-  "THIRD-PARTY-NOTICES.txt",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明：装配步现生成，宽松许可要求随包保留
 ];
 /**
  * 某条产物内相对路径在 `src/` 这一格里是否被允许（祖先放行、叶子逐文件判）。
@@ -393,9 +391,8 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
 }
 
 /** 外层入口：`followLinks=false` 数产物自己的真内容，`true` 数「运行时可达的」。 */
-function collectFiles(/** @type {string} */ dir, /** @type {boolean} */ followLinks) {
-  return listFiles(dir, "", [], followLinks, new Set([dir]));
-}
+const collectFiles = (/** @type {string} */ dir, /** @type {boolean} */ followLinks) =>
+  listFiles(dir, "", [], followLinks, new Set([dir]));
 
 /**
  * 「必须有的」Next 运行时脚本缺件清单（纯查询，本脚本与用例共用）。

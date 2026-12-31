@@ -73,6 +73,8 @@ import { dirname, join, relative, sep } from "node:path";
 // `--diagnose` 曾把一次 15m30s 的格子念成 `930916s`（≈10.7 天，ISSUE #2442）。
 // 所以这里不在脚本里再写一份格式化（AGENTS 硬规则 24 / §12.18）。
 import { formatDurationMs } from "../src/lib/time-format.ts";
+// 量盘读数与 `deps:prune` / `target:prune` 同源（不各抄一份）
+import { dirSize } from "./lib/dir-size.mjs";
 
 // 进行中读数（ISSUE #3144）：本脚本每一跳都是阻塞式（`spawnSync` 起 pnpm /
 // drizzle-kit / 产物检查，`cpSync` 搬整树），进程内的定时器在那些时段整段不跳，
@@ -156,42 +158,6 @@ export { sidecarFileName };
 function fail(msg) {
   console.error(`[build-desktop] 错误：${msg}`);
   process.exit(1);
-}
-
-/** 递归计算目录字节数（用于体积护栏 / Top 目录定位）。
- * @param {string} dir @returns {number} */
-function dirSize(dir) {
-  let total = 0;
-  const stack = [dir];
-  while (stack.length) {
-    /* `stack.pop()` 在类型上是 `string | undefined`：`while (stack.length)` 已经保证它取得出，
-     * 但那是**我**知道的不是**类型**知道的（这一格是 `dirSize` 有了参数类型之后**新冒出来的**，
-     * 本仓「补类型不是纯减法」第五次现场）。`break` 与那句长度判据是同一件事的两种写法，
-     * 不是新增的容错分支。 */
-    const cur = stack.pop();
-    if (cur === undefined) {
-      break;
-    }
-    let ents;
-    try {
-      ents = readdirSync(cur, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const e of ents) {
-      const p = join(cur, e.name);
-      try {
-        if (e.isDirectory()) {
-          stack.push(p);
-        } else if (e.isFile()) {
-          total += statSync(p).size;
-        }
-      } catch {
-        /* 忽略无权限文件 */
-      }
-    }
-  }
-  return total;
 }
 
 // ── 1/4 next build（standalone）────────────────────────────
@@ -423,8 +389,10 @@ const schemaSqlPath = join(staticDir, "schema.sql");
 }
 
 progress.step("2.3b 第三方声明"); // §第三方声明：依赖许可证正文随桌包分发（口径与 license-sbom 同源）
-const notices = writeThirdPartyNotices(staticDir);
-console.log(`[build-desktop]   §第三方声明 → static/${NOTICES_FILE_NAME}（npm ${notices.npm}）`);
+console.log(
+  `[build-desktop]   §第三方声明 → static/${NOTICES_FILE_NAME}`,
+  writeThirdPartyNotices(staticDir),
+);
 
 // 剪枝之后**逐件断言载荷必备件还在**：`scripts/**` 走白名单剪枝，白名单登记与这里的
 // 断言是同一件事的两半——登记漏了会被剪掉，断言漏了则「桌包里设 host 起不来 /
