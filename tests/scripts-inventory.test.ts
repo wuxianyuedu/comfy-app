@@ -176,29 +176,25 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     try {
       expect(main(["--report", rel])).toBe(0);
 
-      const data = JSON.parse(fs.readFileSync(target, "utf8")) as unknown as {
-        rows: Array<{
-          callers: Array<string>;
-          entrySources: Array<string>;
-          mtime: string;
-          path: string;
-          stage: string;
-        }>;
-      };
-      const rows = data.rows;
+      const data = JSON.parse(fs.readFileSync(target, "utf8")) as Record<string, unknown>;
+      const rowsValue = data["rows"];
+      if (!Array.isArray(rowsValue)) {
+        throw new TypeError("清单 rows 不是数组");
+      }
+      const rows = rowsValue as Array<Record<string, unknown>>;
 
       expect(rows.length).toBeGreaterThan(700);
 
-      const sample = rows.find((r) => r.path === "scripts/devtools/tools-registry.mjs");
+      const sample = rows.find((r) => r["path"] === "scripts/devtools/tools-registry.mjs");
       if (sample === undefined) {
         throw new Error("清单缺少样本行");
       }
 
       expect(sample).toBeDefined();
-      expect(sample.stage).toBe("开发工具");
-      expect(sample.mtime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(Array.isArray(sample.entrySources)).toBe(true);
-      expect(Array.isArray(sample.callers)).toBe(true);
+      expect(sample["stage"]).toBe("开发工具");
+      expect(String(sample["mtime"])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Array.isArray(sample["entrySources"])).toBe(true);
+      expect(Array.isArray(sample["callers"])).toBe(true);
     } finally {
       fs.rmSync(target, { force: true });
     }
