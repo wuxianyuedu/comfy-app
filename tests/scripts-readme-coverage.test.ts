@@ -51,7 +51,11 @@ const README_OK = [
 describe("scripts/README 导航覆盖 —— 纯判定", () => {
   it("全覆盖 ⇒ 零问题（不该把「都有」判成缺）", () => {
     expect(
-      judgeScriptsReadmeCoverage({ readme: README_OK, entries: ENTRIES, tableDirs: ["gates", "work-status"] }),
+      judgeScriptsReadmeCoverage({
+        readme: README_OK,
+        entries: ENTRIES,
+        tableDirs: ["gates", "work-status"],
+      }),
     ).toEqual([]);
   });
 

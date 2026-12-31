@@ -220,6 +220,13 @@ function walkScriptsDir(dir, prefix, out) {
   for (const e of entries) {
     const rel = prefix === "" ? e.name : `${prefix}/${e.name}`;
     if (e.isDirectory()) {
+      /* 生成的缓存目录不是导航对象：`__pycache__`（Python 探针跑完留下的字节码缓存）
+       * 与点开头的本机作业目录（门禁探针 / 临时树）都不是脚本族的落点 —— 跳过它们，
+       * 否则「导航要登记每一个目录」会被机上一个临时目录变成误报。与
+       * `check-gate-executors.cjs` 枚举 `scripts/**` 时同一条口径。 */
+      if (e.name === "__pycache__" || e.name.startsWith(".") || e.name === "node_modules") {
+        continue;
+      }
       out.dirs.push(rel);
       walkScriptsDir(path.join(dir, e.name), rel, out);
     } else if (e.isFile()) {
@@ -318,19 +325,15 @@ function checkScriptsReadmeCoverage(problems, root = process.cwd()) {
   }
   const scriptsRoot = path.join(root, "scripts");
   if (!fs.existsSync(scriptsRoot)) {
-    problems.push(
-      `[${SCRIPTS_README}] 扫描根 \`scripts/\` 不存在 —— 判据没跑成不等于「覆盖完整」`,
-    );
+    problems.push(`[${SCRIPTS_README}] 扫描根 \`scripts/\` 不存在 —— 判据没跑成不等于「覆盖完整」`);
     return;
   }
   let entries;
   try {
     entries = scriptsTreeEntries(scriptsRoot);
   } catch (error) {
-    problems.push(
-      `[${SCRIPTS_README}] 读不到 scripts/ 目录与导航做比对：` +
-        `${error instanceof Error ? error.message : String(error)}`,
-    );
+    const reason = error instanceof Error ? error.message : String(error);
+    problems.push(`[${SCRIPTS_README}] 读不到 scripts/ 目录与导航做比对：${reason}`);
     return;
   }
   const readme = fs.readFileSync(readmeAbs, "utf8");
