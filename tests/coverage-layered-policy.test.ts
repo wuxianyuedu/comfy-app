@@ -2,6 +2,7 @@
  * 分层覆盖率策略的清单 / 生成器口径：
  * 三层清单不重复、覆盖所有 lib 子域、关键文件保持少量；生成器只按实测向上收紧。
  */
+// @affected-source src/
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
