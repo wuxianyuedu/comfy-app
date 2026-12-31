@@ -20,7 +20,6 @@ import { echoCommandLine } from "../launcher-core/command-echo.mjs";
 import {
   canAutoApply,
   describeRiskyChanges,
-  describeSpawnFailure,
   pendingStatements,
   preservingPlan,
   preservingSuggestions,
@@ -29,9 +28,11 @@ import {
 } from "./db-push-core.mjs";
 
 import {
-  applyIndependentMissingTableCreates,
+  applyDuplicateIndexPlan,
+  applyIndependentMissingTablesSafely,
   applyPreservingAlters,
   rowCountsForClearedTables,
+  schemaStaleReason,
 } from "./db-schema-state-parts.mjs";
 
 export { schemaNotice } from "./db-schema-state-parts.mjs";
@@ -380,6 +381,26 @@ export function ensureSchemaCurrent(root, options = {}) {
       }
     }
 
+    /* drizzle-kit 0.31.11 的重建表计划会把同名索引列两遍（重建一次、新增索引
+     * 一次），第二批 CREATE INDEX 必然 already exists、整批中断 —— 交给 drizzle
+     * 自己跑永远收敛不了。计划里有同名索引重复时，按去重后的同一份 DDL 在一个
+     * 事务里落地（内容与 drizzle 打印的一致），再 dry-run 复核收敛。 */
+    if (preserving === null) {
+      const normalized = applyDuplicateIndexPlan({ dbFile, pending, forward });
+      if (normalized !== null) {
+        if (!normalized.applied) return notSynced(normalized.detail);
+        const recheck = push(root, { databaseUrl, force: false, forward });
+        if (!recheck.converged) return notSynced(schemaStaleReason(recheck));
+        const afterNormalized = schemaDigest(root, databaseUrl);
+        if (afterNormalized === null || (existedBefore && afterNormalized === before)) {
+          return notSynced("归一计划执行后库结构没有变化");
+        }
+        const nextWant = want ?? schemaFingerprint(root);
+        if (nextWant !== null) writeSchemaFingerprint(root, databaseUrl, nextWant);
+        return { state: "synced" };
+      }
+    }
+
     const applied = push(root, {
       databaseUrl,
       force: true,
@@ -409,7 +430,7 @@ export function ensureSchemaCurrent(root, options = {}) {
       converged = push(root, { databaseUrl, force: false, forward }).converged;
     }
     if (!converged || after === null) {
-      return notSynced(staleReason(applied));
+      return notSynced(schemaStaleReason(applied));
     }
     if (want === null) {
       want = schemaFingerprint(root);
@@ -462,23 +483,11 @@ export function ensureSchemaCurrent(root, options = {}) {
      * （典型：scene / shot 缺表，重建 filmShot / task 需人工）。只执行严格
      * 白名单里的独立 CREATE TABLE（排除 __new_* 重建临时表），失败不影响
      * stale 判定，也绝不触碰其他语句。 */
-    let safeSuffix = "";
-    const dbFile = resolveSqlitePath(root, databaseUrl);
-    if (fs.existsSync(dbFile)) {
-      try {
-        const appliedTables = applyIndependentMissingTableCreates(dbFile, pending);
-        if (appliedTables.length > 0) {
-          forward(
-            `\n已先应用不丢数据的建表：${appliedTables.join("、")}；剩余变更仍需人工确认。\n`,
-          );
-          safeSuffix = `。已先应用不丢数据的建表：${appliedTables.join("、")}，剩余变更仍需人工确认`;
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        forward(`\n尝试先应用不丢数据的建表失败（未改动其他结构）：${message}\n`);
-        safeSuffix = `。尝试先应用不丢数据的建表失败（未改动其他结构）：${message}`;
-      }
-    }
+    const safeSuffix = applyIndependentMissingTablesSafely(
+      resolveSqlitePath(root, databaseUrl),
+      pending,
+      forward,
+    );
     const preserving = preservingSuggestions(pending);
     const preservingSuffix =
       preserving.length > 0
@@ -512,7 +521,9 @@ export function ensureSchemaCurrent(root, options = {}) {
   const after = schemaDigest(root, databaseUrl);
   if (!applied.converged || after === null || (existedBefore && after === before)) {
     return notSynced(
-      applied.converged ? "drizzle-kit 报「已应用」，但库的结构没有变化" : staleReason(applied),
+      applied.converged
+        ? "drizzle-kit 报「已应用」，但库的结构没有变化"
+        : schemaStaleReason(applied),
     );
   }
   /* 空库这一档进来时 `want` 还没取过（闸门被跳过）—— 现在库已经建好了，
@@ -524,20 +535,6 @@ export function ensureSchemaCurrent(root, options = {}) {
     writeSchemaFingerprint(root, databaseUrl, want);
   }
   return { state: "synced" };
-}
-
-/**
- * 自动同步没成功的原因（给人看的一句话）。
- *  @param {ReturnType<typeof pushSchema>} result
- *  @returns {string} */
-function staleReason(result) {
-  if (result.invocationFailed) {
-    return `起 pnpm 失败（${describeSpawnFailure(result.error)}）`;
-  }
-  if (result.blockedByTty) {
-    return "这次的变更里有「会丢数据」的语句（删列 / 重建表），drizzle-kit 要求人工确认";
-  }
-  return "drizzle-kit 没能把库改到与 schema 一致";
 }
 
 /** 后台同步的状态文件（相对项目根）。服务端 `GET /api/schema` 读它透出给页面。
