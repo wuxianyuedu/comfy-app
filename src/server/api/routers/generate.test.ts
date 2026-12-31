@@ -41,12 +41,7 @@ vi.mock("~/lib/comfyui/executor-continuation", async () => {
 import { createCallerFactory } from "~/server/api/trpc";
 import { asRecord } from "~/lib/is-record";
 import { generateRouter } from "~/server/api/routers/generate";
-import {
-  getTestDb,
-  seedTask,
-  seedUser,
-  seedWorkflowTemplate,
-} from "../../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser, seedWorkflowTemplate } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(generateRouter);

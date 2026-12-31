@@ -51,7 +51,7 @@ import {
 import { characterSchema } from "~/lib/workshop/types";
 import { VISION_MODEL_UNAVAILABLE_MESSAGE } from "~/server/agent/review-parts";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

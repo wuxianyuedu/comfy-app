@@ -35,7 +35,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { generatedRoot } from "~/lib/media/output-paths";
 import { parseReviewYaml, serializeReviewYaml } from "~/lib/review-package/review-yaml";
 import { createZip, readTextEntry, readZip } from "~/lib/review-package/zip";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(reviewPackageRouter);

@@ -24,7 +24,7 @@ vi.mock("~/server/db", async () =>
  *  （没有 re-export），`TaskWithCover` 也只经 `repository-task` 可用 —— 见本文件
  *  末尾「零消费导出」那一组断言。 */
 import { llmProviderRepository, remoteModelRepository } from "~/lib/core/repository-user";
-import { getTestDb } from "../../../tests/helpers/test-db";
+import { getTestDb } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

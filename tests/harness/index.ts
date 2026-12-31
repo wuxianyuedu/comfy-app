@@ -11,10 +11,7 @@
 
 export { createCaller, type CreateCallerOptions } from "./caller";
 export {
-  armStatementFailure,
   createTestDb,
-  getTestDb,
-  insertRawLlmConfigRow,
   type CreateTestDbOptions,
   type HarnessTestDb,
   type TestDbContext,
@@ -43,6 +40,24 @@ export {
   type FeatureServer,
   type RenderFeatureOptions,
 } from "./render";
+export {
+  armStatementFailure,
+  getTestDb,
+  insertRawLlmConfigRow,
+  seedFilm,
+  seedProduction,
+  seedProject,
+  seedRemoteModel,
+  seedTask,
+  seedUser,
+  seedWorkflowTemplate,
+  type Row,
+  type SeedRemoteModelInput,
+  type SeedTaskInput,
+  type SeedWorkflowTemplateInput,
+  type TestDb,
+  type TestTables,
+} from "./test-db";
 export {
   createTempRepo,
   DEFAULT_TEMP_REPO_PACKAGE_MARKER,

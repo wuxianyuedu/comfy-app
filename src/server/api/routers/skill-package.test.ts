@@ -16,7 +16,7 @@ import { skillRepository } from "~/lib/core/repository";
 import { parseSkillPackageMarkdown } from "~/lib/skills/skill-package";
 import { BUILTIN_SKILLS } from "~/lib/skills/skills-seed";
 import { skillRouter } from "~/server/api/routers/skill";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx, trpcErrorCode } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(skillRouter);

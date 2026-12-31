@@ -19,7 +19,7 @@ vi.mock("~/lib/core/logger", async () =>
 import { createCallerFactory } from "~/server/api/trpc";
 import { generationControlRouter } from "~/server/api/routers/generation-control";
 import { generationControl } from "~/server/db/schema-generation-control";
-import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type TestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(generationControlRouter);

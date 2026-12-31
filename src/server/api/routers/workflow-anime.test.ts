@@ -30,7 +30,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplateRepository, projectRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

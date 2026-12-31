@@ -39,7 +39,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { runControlDecision } from "~/lib/production/run-control";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

@@ -42,7 +42,7 @@ import {
   seedTask,
   seedUser,
   type TestDb,
-} from "../../../../tests/helpers/test-db";
+} from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 import { removeAssetStoreDir, writeBufferIntoAssetStore } from "~/lib/media/asset-store";
 

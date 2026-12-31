@@ -8,7 +8,7 @@ vi.mock("./db", async () =>
 
 import { eq } from "drizzle-orm";
 import type { Shot } from "~/lib/workshop/types";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 import { production, workshopSession } from "../db/schema";
 import { workshopDb } from "./db";
 import * as orchestrator from "./orchestrator";

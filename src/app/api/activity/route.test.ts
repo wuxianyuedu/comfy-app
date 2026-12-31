@@ -9,7 +9,7 @@ vi.mock("~/server/db", async () =>
 const auth = vi.hoisted((): { user: { id: string } | null } => ({ user: { id: "u1" } }));
 vi.mock("~/server/auth/request-user", () => ({ requireRequestUser: () => auth.user }));
 
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { GET } from "./route";
 
 const tdb = getTestDb();

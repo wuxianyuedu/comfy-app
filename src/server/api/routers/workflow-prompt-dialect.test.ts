@@ -33,7 +33,7 @@ vi.mock("~/lib/comfyui/raw", async (importOriginal) =>
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

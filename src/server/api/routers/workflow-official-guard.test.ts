@@ -47,7 +47,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { saveBuiltinWorkflow } from "~/lib/workflow/builtin-workflows/store.server";
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

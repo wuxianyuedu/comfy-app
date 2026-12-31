@@ -51,12 +51,7 @@ vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
 }));
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
-import {
-  getTestDb,
-  seedUser,
-  seedWorkflowTemplate,
-  type TestDb,
-} from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate, type TestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowRouter);

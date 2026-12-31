@@ -36,7 +36,7 @@ import {
   llmProviderRepository,
   remoteModelRepository,
 } from "~/lib/core/repository-user";
-import { getTestDb, insertRawLlmConfigRow, seedRemoteModel } from "../../../tests/helpers/test-db";
+import { getTestDb, insertRawLlmConfigRow, seedRemoteModel } from "../../../tests/harness";
 import { z } from "zod";
 
 const tdb = getTestDb();

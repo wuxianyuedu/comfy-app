@@ -62,7 +62,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 新用例优先从 `tests/harness` 取公共夹具（完整职责边界见规范 §11.29）：
 
 - `createTestDb()`：临时内存 SQLite + `seed` 工厂 + `reset()` / `dispose()`；
-- `getTestDb()` / 各 `seed*`：旧 `tests/helpers/test-db` 那套的同一份实现，从 harness 转出；
+- `getTestDb()` / 各 `seed*`：数据面实现已迁入 `tests/harness/test-db*.ts`，从 harness 转出；
 - `createCaller(options)`：统一 tRPC ctx / 身份，走真实主路由；
 - `createTempRepo(options)`：临时文件树 / 可选 git 仓库，结束 `dispose()`（`defineGateRepo` 复用同一内核）；
 - `renderFeature(ui, options)`：真实 QueryClient + tRPC 管线，默认包 `ToastProvider`；
@@ -86,16 +86,17 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 #### 分批迁移清单（引用只减不增）
 
-| 批  | 面                                                                               | 状态                                                 |
-| --- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己   |
-| 2   | 新建 `tests/**` 用例的内存库引用                                                 | 进行中：新文件不得再引 `helpers/test-db`（准入已拦） |
-| 3   | `src/**` 伙伴测试的内存库引用                                                    | 待迁：存量最大的一批                                 |
-| 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 待做：目前 harness 的 `createTestDb` 仍包一层旧实现  |
+| 批  | 面                                                                               | 状态                                                                                           |
+| --- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己                                             |
+| 2   | 新建 `tests/**` 用例的内存库引用                                                 | 已迁完：新文件不得再引 `helpers/test-db`（准入已拦）                                           |
+| 3   | `src/**` 伙伴测试与 `tests/**` 存量内存库引用                                    | 已迁完：业务用例 0 引用，统一从 `tests/harness` 取                                             |
+| 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 已完成：实现拆在 `tests/harness/test-db-{schema,state,seed}.ts`，旧文件只留 `@deprecated` 转发 |
 
 准入约束：`scripts/gates/check-legacy-test-helpers.cjs --staged` 挂在 pre-commit D0，
 逐份文件比暂存索引与 HEAD 里引用这四份旧入口的站点数 —— 任一文件计数变大、或新文件带引用进来即阻断；
-挪行 / 格式化 / 删存量不误报。`node scripts/gates/check-legacy-test-helpers.cjs --report` 看存量趋势。
+挪行 / 格式化 / 删存量不误报；豁免只覆盖 harness 与 `tests/helpers/**` 下的实现文件，测试文件不豁免。
+`node scripts/gates/check-legacy-test-helpers.cjs --report` 快速盘点存量与 `tests/harness` 采用量。
 
 ### 测试替身边界
 
@@ -164,7 +165,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 | 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                         | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
 | hooks         | renderHook（@testing-library/react）                                           | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
 | 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
-| 数据访问层    | `tests/harness` 的 `createTestDb()`（实现仍在 `tests/helpers/test-db.ts`）     | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
+| 数据访问层    | `tests/harness` 的 `createTestDb()`（实现位于 `tests/harness/test-db*.ts`）    | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
 | API 路由      | vitest（node 环境）                                                            | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
 | Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟                     | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
 

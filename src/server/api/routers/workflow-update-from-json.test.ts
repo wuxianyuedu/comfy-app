@@ -26,7 +26,7 @@ vi.mock("~/lib/core/logger", async () =>
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { workflowMutationProcedures } from "~/server/api/routers/workflow-mutations";
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/harness";
 import { makeCtx, errorEnvelope } from "../../../../tests/helpers/trpc";
 
 const router = createTRPCRouter({ ...workflowMutationProcedures });

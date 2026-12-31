@@ -13,7 +13,7 @@ import { defaultData } from "~/lib/project-canvas/canvas-types";
 import { generateInputSchema, parseGenerateInput } from "~/lib/workflow/workflow-generate-input";
 import { createCallerFactory } from "~/server/api/trpc";
 import { generateRouter } from "~/server/api/routers/generate";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "./harness";
 import { errorEnvelope, makeCtx } from "./helpers/trpc";
 import { throughJsonWire } from "./helpers/wire-contract";
 
