@@ -512,7 +512,7 @@ if (sizeBase !== null) {
     }
     for (const r of touched.readings) {
       ratchetReadings.push(
-        `  · ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
+        `  · [读数] ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
       );
     }
   }
