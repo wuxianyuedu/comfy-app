@@ -26,7 +26,6 @@ import {
   pushSchema,
   riskyStatements,
 } from "./db-push-core.mjs";
-
 import {
   applyDuplicateIndexPlan,
   applyIndependentMissingTablesSafely,
@@ -343,8 +342,7 @@ export function ensureSchemaCurrent(root, options = {}) {
    * （那是丢数据的决定，说法完全不同）。 */
   /** @param {string} detail @returns {{ state: "stale" | "missing", detail: string }} */
   const notSynced = (detail) => ({
-    /* 字面量联合必须显式钉住：不加注时 TS 会把它放宽成 `string`，与
-     * `ensureSchemaCurrent` 声明的返回类型对不上（`.mjs` 同样在 tsc 扫描范围内）。 */
+    /* 字面量联合必须显式钉住，否则 TS 放宽成 String，与返回类型对不上（.mjs 也在 tsc 扫描面）。 */
     state: /** @type {"stale" | "missing"} */ (tablesReady ? "stale" : "missing"),
     detail,
   });
@@ -355,7 +353,6 @@ export function ensureSchemaCurrent(root, options = {}) {
     const dbFile = resolveSqlitePath(root, databaseUrl);
     const existedBefore = fs.existsSync(dbFile);
     const before = schemaDigest(root, databaseUrl);
-
     /* 先拿一份**不写库**的清单（ISSUE #6156）：drizzle-kit 把 falsy-0 加列误判成
      * 「无默认值」时，计划里先清表再加列 —— 清表那一步是多余的。用户确认的是
      * 「执行同步」，不是「必须丢数据」；能保数据就保，保不了再按 --force 走。 */
@@ -388,15 +385,21 @@ export function ensureSchemaCurrent(root, options = {}) {
     if (preserving === null) {
       const normalized = applyDuplicateIndexPlan({ dbFile, pending, forward });
       if (normalized !== null) {
-        if (!normalized.applied) return notSynced(normalized.detail);
+        if (!normalized.applied) {
+          return notSynced(normalized.detail);
+        }
         const recheck = push(root, { databaseUrl, force: false, forward });
-        if (!recheck.converged) return notSynced(schemaStaleReason(recheck));
+        if (!recheck.converged) {
+          return notSynced(schemaStaleReason(recheck));
+        }
         const afterNormalized = schemaDigest(root, databaseUrl);
         if (afterNormalized === null || (existedBefore && afterNormalized === before)) {
           return notSynced("归一计划执行后库结构没有变化");
         }
         const nextWant = want ?? schemaFingerprint(root);
-        if (nextWant !== null) writeSchemaFingerprint(root, databaseUrl, nextWant);
+        if (nextWant !== null) {
+          writeSchemaFingerprint(root, databaseUrl, nextWant);
+        }
         return { state: "synced" };
       }
     }
