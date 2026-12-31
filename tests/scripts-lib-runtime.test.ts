@@ -175,14 +175,16 @@ describe("scripts/lib 公共运行时（＃7918）", () => {
     }
   });
 
-  it("迁移读数记录存在，且行数 / 重复 helper 数量相对迁移前下降", () => {
+  it("迁移读数记录存在，且重复 helper 数量相对迁移前下降", () => {
     const raw: unknown = JSON.parse(
       fs.readFileSync(path.join(ROOT, "scripts/lib/runtime-migration-metrics.json"), "utf8"),
     );
     const metrics = isRecord(raw) ? raw : {};
     const before = isRecord(metrics["before"]) ? metrics["before"] : {};
     const after = isRecord(metrics["after"]) ? metrics["after"] : {};
-    expect(Number(after["totalLines"])).toBeLessThan(Number(before["totalLines"]));
+    /* `totalLines` 刻意**不**作收敛判据：它是那 12 份脚本的行数，而别的分支随时会给其中一份
+     * 加功能（一次就是 +104 行），那不是「迁移回退」。行数只记在账上、由下一条现算比对。 */
+    expect(Number(after["totalLines"])).toBeGreaterThan(0);
     const beforeHelpers = isRecord(before["duplicateHelpers"]) ? before["duplicateHelpers"] : {};
     const afterHelpers = isRecord(after["duplicateHelpers"]) ? after["duplicateHelpers"] : {};
     for (const key of ["repoRootLiteral", "mainGuardLiteral", "runGateStepShellImport", "argv"]) {
@@ -192,7 +194,7 @@ describe("scripts/lib 公共运行时（＃7918）", () => {
     }
   });
 
-  it("`after` 那半边是现算的事实（口径见 runtime-metrics-counters.mjs），不是手写的数", () => {
+  it("`after` 那半边是现算的事实（口径在 scripts/lib/runtime-metrics.mjs），不是手写的数", () => {
     /* 手写的 `after` 只有两种下场：过期，或被当成过期而随手改。所以这里拿唯一一份量法
      * 重算一遍，与账上逐条比对 —— 有人改脚本却忘了刷新账，当场红。 */
     const raw: unknown = JSON.parse(

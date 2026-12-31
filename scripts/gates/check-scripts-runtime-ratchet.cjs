@@ -149,7 +149,11 @@ function driftProblems(measured, baseline) {
   return problems;
 }
 
-/** 现在该写回的那份基线（逐形态名单按文件名排序，保证 diff 稳定）。 */
+/**
+ * 现在该写回的那份基线（逐形态名单按文件名排序，保证 diff 稳定）。
+ * @param {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} measured
+ * @returns {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}}
+ */
 function buildBaseline(measured) {
   /** @type {Record<string, string[]>} */
   const hits = {};
@@ -159,7 +163,11 @@ function buildBaseline(measured) {
   return { files: measured.files, counts: measured.counts, hits };
 }
 
-/** 读基线；读不到 / 形状不对 ⇒ 抛（调用方按退 2 处理，不许退成「都干净」）。 */
+/**
+ * 读基线；读不到 / 形状不对 ⇒ 抛（调用方按退 2 处理，不许退成「都干净」）。
+ * @param {string} root 仓库根
+ * @returns {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}}
+ */
 function readBaseline(root) {
   const raw = JSON.parse(fs.readFileSync(path.join(root, BASELINE_REL), "utf8"));
   if (
@@ -172,7 +180,9 @@ function readBaseline(root) {
   ) {
     throw new Error(`${BASELINE_REL} 形状不对（要有 counts 与 hits）`);
   }
-  return raw;
+  return /** @type {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} */ (
+    raw
+  );
 }
 
 /**
@@ -182,7 +192,7 @@ function readBaseline(root) {
  * 不用 markdown 表格：表格会被 oxfmt 对齐成补齐空格的形态，而生成器写的是紧凑形态
  * ⇒ 「生成 ⇄ 落盘」的逐字比对当场红。列表在两种形态下逐字相同，没有这个问题。
  *
- * @param {ReturnType<typeof metrics.measureRuntimeMigration>} measured
+ * @param {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} measured
  * @param {string} [root] 仓库根；缺省取本模块算出来的 ROOT
  * @returns {string}
  */
