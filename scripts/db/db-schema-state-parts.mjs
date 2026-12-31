@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-import { independentMissingTableCreates } from "./db-push-core.mjs";
+import {
+  describeSpawnFailure,
+  independentMissingTableCreates,
+  normalizeCreateIndexes,
+} from "./db-push-core.mjs";
 
 /**
  * 执行「跳过清表」的等价 ADD：SQLite 支持带常量默认值的
@@ -18,6 +22,73 @@ export function applyPreservingAlters(dbFile, suggestions) {
   } finally {
     db.close();
   }
+}
+
+/** drizzle 计划里的 `PRAGMA foreign_keys = OFF/ON;`（由本执行器统一处理）。 */
+const PRAGMA_FOREIGN_KEYS = /^PRAGMA\s+foreign_keys\b/i;
+
+/**
+ * 按归一后的计划整批落地（单个事务，全有或全无）。
+ *
+ * 用于 drizzle-kit 自身执行会因重复 `CREATE INDEX` 中断的那类重建表计划：
+ * 计划内容就是 drizzle 自己打印的 DDL，调用方已完成同名索引去重。外键开关
+ * 由连接统一设置（事务内的 `PRAGMA foreign_keys` 是空操作，照原样执行等于
+ * 没关外键，重建父表时会被子表引用挡住）。
+ *
+ * @param {string} dbFile
+ * @param {string[]} statements 归一后的待执行语句
+ */
+export function applyNormalizedPlan(dbFile, statements) {
+  const db = new DatabaseSync(dbFile);
+  try {
+    db.exec("PRAGMA foreign_keys=OFF");
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const statement of statements) {
+        if (PRAGMA_FOREIGN_KEYS.test(statement.trim())) {
+          continue;
+        }
+        db.exec(statement);
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        /* 回滚失败时让原始错误继续上抛 */
+      }
+      throw error;
+    }
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 计划里有同名 `CREATE INDEX` 重复时（drizzle-kit 0.31.11 重建表计划），按去重
+ * 后的同一份 DDL 单事务落地；没有重复时返回 null，交原链路继续。
+ *
+ * @param {{ dbFile: string, pending: string[], forward: (chunk: string) => void }} options
+ * @returns {{ applied: true } | { applied: false, detail: string } | null}
+ */
+export function applyDuplicateIndexPlan({ dbFile, pending, forward }) {
+  const normalized = normalizeCreateIndexes(pending);
+  if (normalized.duplicates.length === 0) {
+    return null;
+  }
+  forward(
+    `\n检测到 drizzle-kit 重复生成同名索引语句 ${normalized.duplicates.length} 条（重建表计划把索引列了两遍），已去重并按归一计划执行：\n`,
+  );
+  for (const duplicate of normalized.duplicates) {
+    forward(`  跳过重复（已存在即跳过，安全）：${duplicate}\n`);
+  }
+  try {
+    applyNormalizedPlan(dbFile, normalized.statements);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { applied: false, detail: `归一后的同步计划执行失败：${message}` };
+  }
+  return { applied: true };
 }
 
 /**
@@ -53,6 +124,49 @@ export function applyIndependentMissingTableCreates(dbFile, pending) {
   } finally {
     db.close();
   }
+}
+
+/**
+ * 在会丢数据的混合批次里，先落地「缺失表的安全 CREATE TABLE」子集，返回给人看的
+ * 后缀读数（没有可建 / 失败都只念不抛，不影响 stale 判定）。
+ *
+ * @param {string} dbFile
+ * @param {string[]} pending
+ * @param {(chunk: string) => void} forward
+ * @returns {string}
+ */
+export function applyIndependentMissingTablesSafely(dbFile, pending, forward) {
+  if (!fs.existsSync(dbFile)) {
+    return "";
+  }
+  try {
+    const appliedTables = applyIndependentMissingTableCreates(dbFile, pending);
+    if (appliedTables.length === 0) {
+      return "";
+    }
+    forward(`\n已先应用不丢数据的建表：${appliedTables.join("、")}；剩余变更仍需人工确认。\n`);
+    return `。已先应用不丢数据的建表：${appliedTables.join("、")}，剩余变更仍需人工确认`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    forward(`\n尝试先应用不丢数据的建表失败（未改动其他结构）：${message}\n`);
+    return `。尝试先应用不丢数据的建表失败（未改动其他结构）：${message}`;
+  }
+}
+
+/**
+ * 自动同步没成功的原因（给人看的一句话）。
+ * @param {{ invocationFailed: boolean, blockedByTty: boolean,
+ *           error: NodeJS.ErrnoException | string | null }} result
+ * @returns {string}
+ */
+export function schemaStaleReason(result) {
+  if (result.invocationFailed) {
+    return `起 pnpm 失败（${describeSpawnFailure(result.error)}）`;
+  }
+  if (result.blockedByTty) {
+    return "这次的变更里有「会丢数据」的语句（删列 / 重建表），drizzle-kit 要求人工确认";
+  }
+  return "drizzle-kit 没能把库改到与 schema 一致";
 }
 
 /**
