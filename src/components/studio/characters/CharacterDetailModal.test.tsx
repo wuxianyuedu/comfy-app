@@ -10,12 +10,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+import { formatClock, formatDate } from "~/lib/time-format";
+
 import { CharacterDetailModal, type CharacterDetailModalProps } from "./CharacterDetailModal";
 import type { CharacterDetail } from "./hooks/use-character-library";
-
-const dateMock = vi.hoisted(() => vi.fn((value: number) => `D${String(value)}`));
-const clockMock = vi.hoisted(() => vi.fn((value: number) => `C${String(value)}`));
-vi.mock("~/lib/time-format", () => ({ formatDate: dateMock, formatClock: clockMock }));
 
 afterEach(cleanup);
 
@@ -78,17 +76,14 @@ function props(over: Partial<CharacterDetailModalProps> = {}): CharacterDetailMo
 }
 
 describe("CharacterDetailModal 历史时间统一出口（#5290）", () => {
-  it("时间经 formatDate + formatClock 输出，不再裸调 toLocaleString", () => {
-    dateMock.mockClear();
-    clockMock.mockClear();
+  it("时间经统一时间格式化输出，不再裸调 toLocaleString", () => {
     render(
       <CharacterDetailModal
         {...props({ character: { ...BASE_CHARACTER, portraitUrl: "img-1" } })}
       />,
     );
-    expect(dateMock).toHaveBeenCalledWith(1_700_000_000_000);
-    expect(clockMock).toHaveBeenCalledWith(1_700_000_000_000);
-    expect(screen.getAllByText(/D1700000000000 C1700000000000/).length).toBeGreaterThan(0);
+    const expected = `${formatDate(1_700_000_000_000)} ${formatClock(1_700_000_000_000)}`;
+    expect(screen.getAllByText(new RegExp(expected)).length).toBeGreaterThan(0);
   });
 });
 
