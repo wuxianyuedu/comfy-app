@@ -47,6 +47,18 @@ export function checkRateLimit(key: string, max = 20, windowMs = 10_000): boolea
   return true;
 }
 
+/**
+ * 被拒之后距离最早一条记录滑出窗口还有多少毫秒（供 429 的 `Retry-After` 换算）。
+ * 桶不存在 / 为空时回落 1ms：调用方已收到拒绝，返回 0 会让换算出的等待秒数失真。
+ */
+export function rateLimitRetryAfterMs(key: string, windowMs = 10_000): number {
+  const oldest = buckets.get(key)?.timestamps[0];
+  if (oldest === undefined) {
+    return 1;
+  }
+  return Math.max(1, oldest + windowMs - Date.now());
+}
+
 /** 测试辅助：清空所有限流桶。 */
 export function resetRateLimitBuckets(): void {
   buckets.clear();
