@@ -11,9 +11,8 @@ import { TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createTestQueryClient } from "../../../../../tests/helpers/render-with-providers";
-import { createTestTRPC, testTrpcEndpoint } from "../../../../../tests/helpers/test-trpc";
-import { setupTrpcServer } from "../../../../../tests/helpers/trpc-msw";
+import { createTestQueryClient, createTestTRPC } from "../../../../../tests/harness";
+import { setupTrpcServer, testTrpcEndpoint } from "../../../../../tests/harness/render";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 
 import type { PendingRow, WorkflowRow } from "../workflow-library-config";
@@ -29,9 +28,9 @@ const toast = {
   dismiss: vi.fn(),
 };
 
-vi.mock("../../panels/ToastProvider", () => ({
-  useToast: () => toast,
-}));
+vi.mock("../../panels/ToastProvider", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory55(() => toast),
+);
 
 /** 可控的「服务端」行为。 */
 type Behavior = {

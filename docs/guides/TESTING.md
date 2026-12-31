@@ -1,7 +1,7 @@
 # Comfy-APP-T3 测试与文档
 
-> 测试分层:纯函数/store 用 node 环境,组件渲染用 jsdom;断言基于实现语义,
-> 禁止为"让测试通过"而弱化断言。最后校准:2026-09-29。
+> 测试分层:纯函数/store 用 node 环境,组件渲染走 DOM 档的默认 happy-dom(jsdom 只是逐文件例外);断言基于实现语义,
+> 禁止为"让测试通过"而弱化断言。
 >
 > **本文件刻意不放「哪个文件有多少用例」那类清单** —— 它每次提交都会烂一行，而读者据此
 > 得出的结论比没有结论更糟。要数就现数（下面「怎么数覆盖」给的就是命令）。
@@ -15,7 +15,8 @@ pnpm test:integration   # 只跑 integration 层（tRPC / SQLite / 文件系统 
 pnpm test:gates         # 只跑 gate 层（scripts/ci、scripts/gates、ship、文档/配置校验）
 pnpm test:full          # 全量单测（含 gate 层；排除已知基线失败文件）
 pnpm test:coverage      # 全量 + v8 覆盖率与棘轮门槛
-pnpm check:all          # 一键完整门禁：typecheck / eslint 零警告 / 格式棘轮 / 全量+覆盖率
+pnpm check:all          # 一键完整门禁：typecheck / oxlint 零警告 / oxfmt 格式 / 全量+覆盖率
+pnpm verify:changed     # 本地可信增量入口：改动面上的 format / lint / typecheck / 受影响用例
 pnpm typecheck          # tsc --noEmit
 pnpm test:file <文件>   # 只跑指定文件（跨平台入口，见 tools/start/run-tests.ps1）
 pnpm test:budget        # 测试规模 / 慢用例盘点（只读，规范 §11.31）
@@ -31,10 +32,11 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   `每日单元测试` 那一跑——两跳与本地跑的是**同一份判据**，本机不必付整面墙钟。
   本地 `pnpm test` / `pnpm run test:coverage` 仍是合法入口（跑绿照记新鲜度账），
   常规用途收窄为改完代码的快速自检、与红的隔离复跑定性。
-- 提交时不必手动跑这些：`.githooks/pre-commit` 已覆盖提交自身的形态判据；**受影响用例**
-  （固定守护清单 + 沿静态 import 图解析出的那一层）2026-10-20 起由平台侧执行，
-  2026-11-02 起并入每日全量单测（ISSUE #3052：增量面是全量子集，规范 §13.5.8 / §13.5.25），
-  本地只剩 `pnpm test` / `pnpm check:all` 的全量入口。
+- 提交时不必手动跑这些：`.githooks/pre-commit` 默认只跑 **D0 形态前置档**（组 0 分支守卫 +
+  这次提交自身的形态判据），A(tsc) / B(oxlint) / D(静态判据) 要 `COMFY_HEAVY_GATES=1` 才在本地跑；
+  **受影响用例**（固定守护清单 + 沿静态 import 图解析出的那一层）由平台执行，并已并入每日全量单测
+  （增量面是全量子集，规范 §13.5.8 / §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
+  （format / lint / typecheck / 受影响用例四档），要全量才 `pnpm test` / `pnpm check:all`。
 
 ### 分层运行（＃7913）
 
@@ -60,13 +62,40 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 新用例优先从 `tests/harness` 取公共夹具（完整职责边界见规范 §11.29）：
 
 - `createTestDb()`：临时内存 SQLite + `seed` 工厂 + `reset()` / `dispose()`；
+- `getTestDb()` / 各 `seed*`：旧 `tests/helpers/test-db` 那套的同一份实现，从 harness 转出；
 - `createCaller(options)`：统一 tRPC ctx / 身份，走真实主路由；
 - `createTempRepo(options)`：临时文件树 / 可选 git 仓库，结束 `dispose()`（`defineGateRepo` 复用同一内核）；
 - `renderFeature(ui, options)`：真实 QueryClient + tRPC 管线，默认包 `ToastProvider`；
+- `createFeatureServer(router)` / `setupTrpcServer(router)` / `forwardForTest(...)`：MSW 生命周期与请求转发；
+- `createTestQueryClient()` / `createTestTRPC()` / `testTrpcEndpoint()`：前端集成用例的 QueryClient 与测试 router 基建；
 - `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`：外部边界 fake；
 - `test` / `expect`：Vitest `test.extend` fixture（`fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`，自动收尾）。
 
 原有 `tests/helpers/**` 专项夹具继续保留；两者职责不重叠。
+
+#### 旧入口 → harness 对照表
+
+| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                    |
+| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据 |
+| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）            |
+| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（hook 级用例自建 wrapper 时用）                              |
+| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出；要起停 / 重置句柄用 `createFeatureServer(router)`           |
+| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出                                                              |
+
+#### 分批迁移清单（引用只减不增）
+
+| 批  | 面                                                                               | 状态                                                 |
+| --- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己   |
+| 2   | 新建 `tests/**` 用例的内存库引用                                                 | 进行中：新文件不得再引 `helpers/test-db`（准入已拦） |
+| 3   | `src/**` 伙伴测试的内存库引用                                                    | 待迁：存量最大的一批                                 |
+| 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 待做：目前 harness 的 `createTestDb` 仍包一层旧实现  |
+
+准入约束：`scripts/gates/check-legacy-test-helpers.cjs --staged` 挂在 pre-commit D0，
+逐份文件比暂存索引与 HEAD 里引用这四份旧入口的站点数 —— 任一文件计数变大、或新文件带引用进来即阻断；
+挪行 / 格式化 / 删存量不误报。`node scripts/gates/check-legacy-test-helpers.cjs --report` 看存量趋势。
 
 ### 测试替身边界
 
@@ -103,8 +132,8 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   ⚠️ 「jsdom 例外」**不是随手加一行**：那意味着这份用例要付 jsdom 的钱，
   所以每份的头里都写明了具体是哪一条 API / 哪一个行为在 happy-dom 下不同
   （`Node.prototype.nodeName` 空串桩 / CSSOM 不认 `color-mix()` /
-  `clientWidth` 不可 spy / `getAnimations()` 不推进时钟）。现状 8 份，
-  清单跑 `node scripts/gates/check-test-environment.cjs` 会打出来。
+  `clientWidth` 不可 spy / `getAnimations()` 不推进时钟）。份数不抄在这里（抄一次就过时一次），
+  清单跑 `node scripts/gates/check-test-environment.cjs --report` 会打出来。
   ⚠️ 这里曾经写着「为什么不用 `projects` 分档 …… 维持」—— 那是**上一轮的结论，
   已被采纳的那次改动推翻**：分档做了，但**没有**按目录一刀切（那会把 260 份
   node 用例误升进 DOM 档，而 DOM 档下跑纯逻辑不报错、只是变慢，是静默的那一侧）。
@@ -128,16 +157,16 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 ### 测试栈与配方
 
-| 层            | 工具                                                                    | 要点                                                                                                                                                                                                                                                                   |
-| ------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 纯函数        | vitest                                                                  | 正常路径 + 边界 + 非法输入；文件名中文描述行为                                                                                                                                                                                                                         |
-| Zustand store | vitest                                                                  | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
-| 组件渲染      | @testing-library/react + jsdom                                          | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
-| hooks         | renderHook（@testing-library/react）                                    | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
-| 前端集成      | `tests/helpers/render-with-providers.tsx` + `tests/helpers/trpc-msw.ts` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
-| 数据访问层    | `tests/helpers/test-db.ts`                                              | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
-| API 路由      | vitest（node 环境）                                                     | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
-| Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟              | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
+| 层            | 工具                                                                           | 要点                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 纯函数        | vitest                                                                         | 正常路径 + 边界 + 非法输入；文件名中文描述行为                                                                                                                                                                                                                         |
+| Zustand store | vitest                                                                         | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
+| 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                         | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
+| hooks         | renderHook（@testing-library/react）                                           | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
+| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
+| 数据访问层    | `tests/harness` 的 `createTestDb()`（实现仍在 `tests/helpers/test-db.ts`）     | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
+| API 路由      | vitest（node 环境）                                                            | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
+| Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟                     | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
 
 ### 怎么数覆盖（不留会烂的清单）
 
@@ -146,7 +175,6 @@ find src tests -name "*.test.ts" -o -name "*.test.tsx" | wc -l   # 测试文件�
 pnpm test 2>&1 | tail -3                                          # Test Files / Tests 两行
 ```
 
-一次快照（`b7563fd`，本机带 `.next/standalone` 产物）：**468 个文件 / 5873 过 / 23 skip**。
 报数时必须说清是哪一种绿 —— 产物级探针只在存在 `.next/standalone` 的检出上执行，
 没构建过的检出上它整块自行跳过。每一处这种「条件性暗掉」的站点都登记在
 `tests/conditional-skip-registry.test.ts`（档位 `env` / `platform` / `artifact` / `manual`
@@ -176,8 +204,10 @@ procedure 有没有执行者**与**消费方（这两条已由 `tests/trpc-surfa
 
 ## 覆盖率策略（棘轮制）
 
-`pnpm test:coverage` 跑 v8 覆盖率，并对 `vitest.config.ts` 里**逐路径登记**的门槛判失败：
-当前是 `coverage.include` 62 项、`thresholds` 82 条（按目录或按出口文件两种粒度）。
+`pnpm test:coverage` 跑 v8 覆盖率，并对 `vitest.config.ts` 里**逐路径登记**的门槛判失败
+（收集面 `scripts/gates/coverage/include.mjs`、门槛表 `scripts/gates/coverage/thresholds-layered.mjs`，
+按目录或按出口文件两种粒度）。**条数不抄在这里** —— 抄一次就烂一次：要数就现数，两个模块各导出
+一份，`node --input-type=module` 直接读它们的长度即可。
 
 **口径三条**（规范 §18.6 / §11.7）：
 
@@ -236,7 +266,8 @@ procedure 有没有执行者**与**消费方（这两条已由 `tests/trpc-surfa
 
 Vitest `toMatchSnapshot` **禁止新增**用于断言整棵 DOM 结构（易碎且非像素退化）。
 存量那几份结构快照（`WorkflowSubgraphNode` / `WorkflowEditorInner` / `FilmStudio`）
-已按规范 §11.9 全部迁成行为断言并删除 `.snap`；视觉防退化统一走本节 Playwright 基线。
+已按规范 §11.9 全部迁成行为断言并删除 `.snap`；页面级像素基线已整档撤掉（见上面
+「视觉回归」那一节）—— 视觉有没有变形没有自动判据，靠 review 看图。
 
 **快照本身没被禁** —— 禁的是「拿快照当 DOM 结构基线」。大块且需要人工 review 的
 **真实产物**（生成物、结构清单）用 `toMatchFileSnapshot`（规范 §11.9「快照形态的选择」
@@ -291,8 +322,12 @@ TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费�
 
 ## 已知边界（当前真实状态）
 
-**已经有自动化**：提交前钩子（分支守卫 + tsc + eslint 零警告 + 20 多条静态判据 + 固定守护
-清单与受影响用例）；`pnpm check:all` 的全量 + 覆盖率棘轮；平台每日那一跑的 `每日全量E2E`
+**已经有自动化**：提交前钩子默认只串行跑 **D0 形态前置档**（组 0 分支守卫 + D0 那批
+「这次提交自身的形态」判据），A(tsc) / B(oxlint 零警告) / D(静态判据) 要
+`COMFY_HEAVY_GATES=1` 才在本地跑，重档在平台 PR 流水线与每日档（口径见
+[13 §13.5.25](../standards/13-提交与-code-review.md#13525-本地钩子档位与降档口径)）；
+本地可信增量入口是 `pnpm verify:changed`（format / lint / typecheck / 受影响用例四档）；
+`pnpm check:all` 跑全量 + 覆盖率棘轮；平台每日那一跑的 `每日全量E2E`
 （跑 e2e 全档、不带 `--grep`，条数以 `pnpm exec playwright test --list` 为准）。
 
 **没有自动化 / 仍开放**（细节与优先级见 `docs/guides/PRODUCTION-GAPS.md`）：
@@ -348,8 +383,8 @@ TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费�
       `db.select(select as never)` 把调用点的形状错误整个咽掉，见台账 F13）——
       没有执行者的地方烂掉的不只是判据，还有功能本身。
       ⑨第三刀清的是同一族的另一维：**错误码本身**（19 处裸 `throw new Error` = 业务分支在客户端
-      表现成 500，台账 E8）。防线落在 eslint 的 `no-restricted-syntax`（B 组每次提交都跑、直接指到
-      行号），并由 `tests/router-error-envelope.test.ts` 三层验全：存量为零、**扫描面非空**
+      表现成 500，台账 E8）。防线落在 oxlint 的 `no-restricted-syntax`（`pnpm lint` 判定、直接指到
+      行号；本地默认档不跑 B 组，判决在平台那一档），并由 `tests/router-error-envelope.test.ts` 三层验全：存量为零、**扫描面非空**
       （路径写错时「零命中」长得就像「都修好了」）、selector 真的会响（拿 `Linter` 跑两段片段）。
 - [ ] **`DynamicWorkflowForm` / `CanvasNode` 主组件的深度行为测试**（fetch/poll 生命周期）仍开放。
 - [x] 存量 `.snap` 结构快照已按行为断言迁移完并删除（见 §11.9）。

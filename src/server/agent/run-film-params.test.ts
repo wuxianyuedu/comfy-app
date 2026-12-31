@@ -7,12 +7,16 @@ const orchestrator = vi.hoisted(() => ({
   ),
   startFilm: vi.fn((_id: string, _opts?: unknown) => Promise.resolve(undefined)),
 }));
-vi.mock("~/server/film/orchestrator", () => orchestrator);
+vi.mock("~/server/film/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 const prodRepo = vi.hoisted(() => ({
   claimFilmStart: vi.fn(() => Promise.resolve(true)),
   clearFilmStart: vi.fn(() => Promise.resolve(true)),
 }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: prodRepo }));
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory49(prodRepo),
+);
 const filmRepo = vi.hoisted(() => ({ findById: vi.fn() }));
 const filmShotRepo = vi.hoisted(() => ({ listByFilm: vi.fn(() => Promise.resolve([])) }));
 vi.mock("~/lib/core/repository", () => ({
@@ -31,7 +35,9 @@ const logger = vi.hoisted(() => ({
   info: vi.fn(),
   warn: vi.fn(),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { execFilm } from "~/server/agent/run-engine-execs-shot";

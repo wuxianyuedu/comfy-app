@@ -1,17 +1,18 @@
 // 逐镜生图带上 run 的视觉圣经 / 负面尾巴，并优先用 run.size 作为画幅。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 const logger = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 const synthesizeFirstFrame = vi.hoisted(() =>
   vi.fn<
     (
@@ -19,7 +20,9 @@ const synthesizeFirstFrame = vi.hoisted(() =>
     ) => Promise<{ imageUrl: string; taskId: string; warnings?: Array<string> }>
   >(() => Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" })),
 );
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory12(synthesizeFirstFrame),
+);
 const generateShotPreview = vi.hoisted(() =>
   vi.fn<(opts: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(null)),
 );

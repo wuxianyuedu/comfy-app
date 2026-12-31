@@ -1,16 +1,15 @@
 // skill 路由的 Agent Skills 技能包导入 / 导出：不覆盖已有 slug，坏包给 BAD_REQUEST，导出可再次解析。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { skillRepository } from "~/lib/core/repository";

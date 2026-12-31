@@ -5,10 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /* render-three 顶层经 compose-film 带出 db → env 校验；本测试注入全部 IO，用测试库桩。 */
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
 
 import { buildThreePage, sampleFrames } from "~/lib/codefilm/three-page";
 import { renderThree, resolveBrowserExecutable } from "~/server/codefilm/render-three";

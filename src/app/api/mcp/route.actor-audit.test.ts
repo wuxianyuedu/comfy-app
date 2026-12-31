@@ -9,7 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as SchemaStatusModule from "~/server/schema-status";
 
 const logger = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("~/server/lib/logger", () => ({ logger }));
+vi.mock("~/server/lib/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 vi.mock("~/server/workshop/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");

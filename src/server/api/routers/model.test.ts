@@ -44,16 +44,15 @@ const { scan, comfy, settings, files, reveal } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/models", () => ({
   syncModels: scan.syncModels,
   modelCountsByFolder: scan.modelCountsByFolder,

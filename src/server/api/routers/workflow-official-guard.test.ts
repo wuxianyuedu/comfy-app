@@ -11,16 +11,15 @@ import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server"
 
 const devState = vi.hoisted(() => ({ dev: false }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => Promise.resolve(null)) } },
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/envfile", async (importOriginal) => {
   const mod = await importOriginal<typeof EnvfileModule>();
   return { ...mod, readEnvVar: vi.fn(() => null) };

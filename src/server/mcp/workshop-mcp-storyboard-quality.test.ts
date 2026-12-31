@@ -46,13 +46,12 @@ vi.mock("~/server/workshop/orchestrator", () => mock.orchestrator);
 vi.mock("~/server/agent/review-script-target", () => ({
   targetDurationSecOfProject: vi.fn(() => Promise.resolve(null)),
 }));
-vi.mock("~/server/codefilm/mcp-compile", () => ({
-  mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
-}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/codefilm/mcp-compile", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory48(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 function textOf(result: unknown): string {
   const content = asRecord(result)?.["content"];

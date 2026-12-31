@@ -2,10 +2,9 @@
 // 环境变量兜底，以及「桥写审计带 actorId」的落库行为（内存 SQLite + 真 Drizzle）。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 
 import { isRecord } from "~/lib/is-record";
 

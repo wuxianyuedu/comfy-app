@@ -16,14 +16,9 @@ const controllerRef = vi.hoisted<{ current: CodeFilmWorkspaceController | null }
 const client = vi.hoisted(() => ({ previewSeason: vi.fn(), renderSeason: vi.fn() }));
 const backend = vi.hoisted(() => ({ mutationCalls: [] as Array<unknown> }));
 
-vi.mock("~/components/studio/codefilm/hooks/use-codefilm-workspace", () => ({
-  useCodeFilmWorkspace: () => {
-    if (controllerRef.current === null) {
-      throw new Error("测试未初始化 CodeFilmWorkspace controller");
-    }
-    return controllerRef.current;
-  },
-}));
+vi.mock("~/components/studio/codefilm/hooks/use-codefilm-workspace", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory72(controllerRef),
+);
 
 vi.mock("~/lib/codefilm/codefilm-client", () => ({
   previewSeason: client.previewSeason,

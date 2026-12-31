@@ -3,7 +3,6 @@
  * 同时确认 procedure 经 router 可达并返回一致性读数形态。
  */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
 const { checkProductionConsistency } = vi.hoisted(() => ({
   checkProductionConsistency: vi.fn(() =>
@@ -29,22 +28,20 @@ const { checkProductionConsistency } = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("~/server/lib/rbac-enforce", () => ({
   enforceRbac: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("~/server/workshop/consistency-check", () => ({ checkProductionConsistency }));
-vi.mock("~/server/workshop/orchestrator", () => ({}));
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory09(),
+);
 vi.mock("~/server/workshop/production-bridge", () => ({ readProductionContent: vi.fn() }));
 
 import { createCallerFactory } from "~/server/api/trpc";

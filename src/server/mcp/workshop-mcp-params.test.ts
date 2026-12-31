@@ -15,14 +15,15 @@ const orchestrator = vi.hoisted(() => ({
   getSession: vi.fn(() => ({ characters: [], scenes: [], shots: [] })),
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: orchestrator.mcpCompileContract,
 }));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 const SESSION = { sessionId: "sess_1" };
 let client: Client;

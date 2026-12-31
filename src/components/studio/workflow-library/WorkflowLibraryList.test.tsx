@@ -14,9 +14,9 @@ import type { PendingRow, WorkflowRow } from "./workflow-library-config";
  * 这里用可变桩代替真查询，逐格写入要模拟的覆盖。 */
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
 
-vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
-  useModeContracts: () => modeContractsStub,
-}));
+vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory34(modeContractsStub),
+);
 
 afterEach(cleanup);
 

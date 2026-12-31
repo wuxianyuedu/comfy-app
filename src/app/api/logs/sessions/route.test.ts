@@ -36,9 +36,9 @@ vi.mock("~/lib/log/log-paths", async () => {
  * （本用例断言的是会话列表契约，不是鉴权，与 export / diagnostics 两份同口径）；
  * 「未登录 401」由专门的回归用例翻面验证（ISSUE #4051）。 */
 let authed = true;
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => (authed ? { id: "u1", email: "t@example.com", name: null } : null),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory23(() => authed),
+);
 
 const { GET } = await import("./route");
 

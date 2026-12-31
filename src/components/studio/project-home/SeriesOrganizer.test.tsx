@@ -53,7 +53,9 @@ vi.mock("./hooks/use-series-organizer", () => ({
 
 /* 同屏的两个子面板各有自己的取数与控件；本用例只判 SeriesOrganizer 的六个 input。 */
 vi.mock("./SeriesCharacterLibrary", () => ({ SeriesCharacterLibrary: () => null }));
-vi.mock("./ProjectActivityPanel", () => ({ ProjectActivityPanel: () => null }));
+vi.mock("./ProjectActivityPanel", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory36(),
+);
 
 afterEach(cleanup);
 
