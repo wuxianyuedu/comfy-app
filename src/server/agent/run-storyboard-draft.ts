@@ -210,6 +210,7 @@ export async function draftStoryboardFromScript(
       sceneHeading: heading,
       anchors: it.anchors,
       shotType: it.shotType,
+      cameraAngle: it.cameraAngle,
       cameraMove: it.cameraMove,
       ...(it.screenDirection === undefined ? {} : { screenDirection: it.screenDirection }),
       ...(it.axisSide === undefined ? {} : { axisSide: it.axisSide }),

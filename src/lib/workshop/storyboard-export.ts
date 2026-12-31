@@ -15,6 +15,7 @@ import { shotLabel, shotNumber } from "./shot-label";
 /** 可读导出行：从 Shot 归一后的字段子集（专业字段缺省即缺，不替填假值）。 */
 export type StoryboardExportRow = {
   actionBeat?: string;
+  cameraAngle?: string;
   cameraFocalLength?: number;
   characterIds: ReadonlyArray<string>;
   description: string;
@@ -49,6 +50,9 @@ export function storyboardExportRows(shots: ReadonlyArray<Shot>): Array<Storyboa
     if (shot.actionBeat !== undefined) {
       row.actionBeat = shot.actionBeat;
     }
+    if (shot.cameraAngle !== undefined) {
+      row.cameraAngle = shot.cameraAngle;
+    }
     if (shot.cameraFocalLength !== undefined) {
       row.cameraFocalLength = shot.cameraFocalLength;
     }
@@ -71,6 +75,7 @@ export function storyboardToCsv(shots: ReadonlyArray<Shot>): string {
     "index",
     "sceneHeading",
     "shotType",
+    "cameraAngle",
     "description",
     "characterIds",
     "prompt",
@@ -88,6 +93,7 @@ export function storyboardToCsv(shots: ReadonlyArray<Shot>): string {
         row.index,
         csvField(String(row.sceneHeading)),
         String(row.shotType),
+        csvField(row.cameraAngle ?? ""),
         csvField(row.description),
         csvField(row.characterIds.join(",")),
         csvField(row.prompt),

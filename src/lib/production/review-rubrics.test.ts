@@ -100,10 +100,42 @@ describe("量表数据化与动漫专属量表", () => {
     expect(passThresholdFor(anime ?? null)).toBe(3);
   });
 
-  it("其它项目类型沿用默认 shotImage-v1；量表由 JSON 加载", () => {
+  it("animation 的六个评审对象各有一张动漫专属量表（appliesTo 自动选中）", () => {
+    const expected: Record<string, string> = {
+      character: "character-anime-v1",
+      characterPortrait: "characterPortrait-anime-v1",
+      characterThreeView: "characterThreeView-anime-v1",
+      script: "script-anime-v1",
+      shot: "shot-anime-v1",
+      shotImage: "shotImage-anime-v1",
+    };
+    for (const [kind, version] of Object.entries(expected)) {
+      const rubric = rubricFor(kind, "animation");
+      expect(rubric?.version, kind).toBe(version);
+      expect(rubric?.appliesTo, kind).toContain("animation");
+    }
+    const script = rubricFor("script", "animation");
+    expect(script?.dimensions.map((dimension) => dimension.key)).toEqual(
+      expect.arrayContaining(["lengthPacing", "dialogueLoad", "filmability", "keyPose"]),
+    );
+    const shot = rubricFor("shot", "animation");
+    expect(shot?.dimensions.map((dimension) => dimension.key)).toEqual(
+      expect.arrayContaining(["keyPose", "framing", "axis", "durationPacing"]),
+    );
+    const character = rubricFor("character", "animation");
+    expect(character?.dimensions.map((dimension) => dimension.key)).toEqual(
+      expect.arrayContaining(["designDetail", "colorPalette", "animeAppeal"]),
+    );
+    const threeView = rubricFor("characterThreeView", "animation");
+    expect(threeView?.dimensions.map((dimension) => dimension.key)).toEqual(
+      expect.arrayContaining(["proportions", "hairstyle", "lineAndShading"]),
+    );
+  });
+
+  it("其它项目类型沿用默认量表；量表由 JSON 加载", () => {
     expect(rubricFor("shotImage", "short_video")?.version).toBe("shotImage-v1");
     expect(rubricFor("shotImage", "animation")?.version).not.toBe("shotImage-v1");
-    const script = rubricFor("script", "animation");
+    const script = rubricFor("script", "short_video");
     expect(script?.version).toBe("script-v2");
     expect(script?.dimensions.map((dimension) => dimension.key)).toEqual(
       expect.arrayContaining(["lengthPacing", "repetition", "filmability"]),

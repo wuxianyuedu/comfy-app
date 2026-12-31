@@ -102,6 +102,7 @@ export const ScriptStage = ({
                 onOpenEditor={openScriptEditor}
                 onScriptRevised={setScriptMarkdown}
                 onTabChange={setScriptTab}
+                projectType={meta.type}
                 scenesCount={scenes.length}
                 scriptChars={scriptChars}
                 scriptTab={scriptTab}
