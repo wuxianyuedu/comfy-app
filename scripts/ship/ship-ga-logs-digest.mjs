@@ -125,9 +125,8 @@ const GATE_FILE_LINE = new RegExp(
   "u",
 );
 
-/** 带文件但无行号的判据证据行：`  · <文件>（3 处）` / `  · 3 处  <文件>` / `  · <文件>: 3 处`（R5 棘轮读数那一形不算：括注写「基线 … 本次 …」）。 */
 const GATE_FILE_COUNT = new RegExp(
-  String.raw`^\s*[-·✗]\s+(?:(?<count>\d+)\s*处\s+(?<file>${FILE_TOKEN})|(?<file2>${FILE_TOKEN})(?:（(?!基线 \d+ 行 > 推荐 \d+，本次 )(?<places>[^）]+)）|:\s*(?<detail>\d+\s*处)))\s*$`,
+  String.raw`^\s*[-·✗]\s+(?:(?<count>\d+)\s*处\s+(?<file>${FILE_TOKEN})|(?<file2>${FILE_TOKEN})(?:（(?<places>[^）]+)）|:\s*(?<detail>\d+\s*处)))\s*$`,
   "u",
 );
 
@@ -215,6 +214,7 @@ function parsePoint(raw) {
   if (line === "" || NOISE.some((re) => re.test(line))) {
     return null;
   }
+  if (line.includes("[读数]")) return null; // 棘轮读数行：只读数不阻断
   if (line.includes("##[error]")) {
     const body = line.split("##[error]").slice(1).join("##[error]").trim();
     if (NOISE.some((re) => re.test(body))) {
