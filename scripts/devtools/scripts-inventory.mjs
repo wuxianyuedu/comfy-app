@@ -29,9 +29,18 @@ const TAG = "[scripts:inventory]";
 /** 路径与文件名 token：扩展名长的排前面，避免 .json 被 .js 截短。 */
 const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py|md|zip|vrm)/g;
 
-/** 解析参数；拼错即退 2，不静默回落到全表。 */
+/** @typedef {{role: string, source: string, line: number}} CallerHit */
+/** @typedef {{scripts: Array<string>, callers: Map<string, Array<CallerHit>>, entrySeeds: Set<string>, baseIndex: Map<string, Array<string>>}} Graph */
+/** @typedef {{max: Record<string, number>, independent: Array<{path: string, kind: string, why: string}>}} Baseline */
+/** @typedef {{path: string, stage: string, status: string, why: string, lines: number, mtime: string, entrySources: Array<string>, callers: Array<string>, tests: Array<string>, docs: Array<string>}} Row */
+/** @typedef {{measured: Record<string, number>, max: Record<string, number>, problems: Array<Row>, rows: Array<Row>}} Inventory */
+
+/** 解析参数；拼错即退 2，不静默回落到全表。
+ * @param {string[]} argv
+ * @returns {{json: boolean, check: boolean, report: string | null, bad: Array<string>}}
+ */
 export function parseArgs(argv) {
-  /** @type {{json: boolean, check: boolean, report: string | null, bad: string[]}} */
+  /** @type {{json: boolean, check: boolean, report: string | null, bad: Array<string>}} */
   const out = { json: false, check: false, report: null, bad: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] ?? "";
@@ -54,13 +63,22 @@ export function parseArgs(argv) {
   return out;
 }
 
-/** 取被跟踪文件；git 不可用即抛，不许拿空清单冒充「零脚本」。 */
+/** 取被跟踪文件；git 不可用即抛，不许拿空清单冒充「零脚本」。
+ * @param {string} root
+ * @returns {Array<string>}
+ */
 export function trackedFiles(root) {
-  const out = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" });
+  const out = execFileSync("git", ["-c", "core.quotePath=false", "ls-files"], {
+    cwd: root,
+    encoding: "utf8",
+  });
   return out.split(/\r?\n/).filter((s) => s !== "");
 }
 
-/** 读取基线（含规模上限与独立工具登记）；格式不对直接抛。 */
+/** 读取基线（含规模上限与独立工具登记）；格式不对直接抛。
+ * @param {string} root
+ * @returns {Baseline}
+ */
 export function readBaseline(root) {
   const raw = JSON.parse(fs.readFileSync(path.join(root, BASELINE_REL), "utf8"));
   if (
@@ -72,10 +90,14 @@ export function readBaseline(root) {
   ) {
     throw new Error("规模基线格式不对");
   }
-  return raw;
+  return /** @type {Baseline} */ (raw);
 }
 
-/** 按路径判文件在盘点里的角色：doc / test / meta / entry / code。 */
+/** 按路径判文件在盘点里的角色：doc / test / meta / entry / code。
+ * @param {string} rel
+ * @param {boolean} isRegistry
+ * @returns {string}
+ */
 function roleOf(rel, isRegistry) {
   if (isRegistry) return "entry";
   if (
@@ -101,9 +123,13 @@ function roleOf(rel, isRegistry) {
   return "code";
 }
 
-/** 阶段归属：从 scripts/ 子目录推导，供清单的人读列使用。 */
+/** 阶段归属：从 scripts/ 子目录推导，供清单的人读列使用。
+ * @param {string} rel
+ * @returns {string}
+ */
 function stageOf(rel) {
   const sub = rel.split("/")[1] ?? "";
+  /** @type {Record<string, string>} */
   const map = {
     ci: "CI 链",
     gates: "本地 / 平台门禁",
@@ -124,13 +150,21 @@ function stageOf(rel) {
   return map[sub] ?? (rel.includes("/") ? "其他子域" : "顶层入口");
 }
 
-/** 注释行不产生调用边；只跳过整行注释，不误伤字符串里的路径。 */
+/** 注释行不产生调用边；只跳过整行注释，不误伤字符串里的路径。
+ * @param {string} line
+ * @returns {boolean}
+ */
 function isCommentLine(line) {
   const s = line.trim();
   return s.startsWith("#") || s.startsWith("//") || s.startsWith("*") || s.startsWith("/*");
 }
 
-/** 从一行里抽出所有指向 scripts/ 文件的 token（全路径或 basename）。 */
+/** 从一行里抽出所有指向 scripts/ 文件的 token（全路径或 basename）。
+ * @param {string} line
+ * @param {Set<string>} fullSet
+ * @param {Map<string, Array<string>>} baseIndex
+ * @returns {Array<string>}
+ */
 function resolveTokens(line, fullSet, baseIndex) {
   /** @type {Set<string>} */
   const found = new Set();
@@ -143,7 +177,12 @@ function resolveTokens(line, fullSet, baseIndex) {
   return [...found];
 }
 
-/** tools.registry.json 只认 dispatch 目标，说明文字里的路径不算调用。 */
+/** tools.registry.json 只认 dispatch 目标，说明文字里的路径不算调用。
+ * @param {string} text
+ * @param {Set<string>} fullSet
+ * @param {Map<string, Array<string>>} baseIndex
+ * @returns {Array<string>}
+ */
 function registryTargets(text, fullSet, baseIndex) {
   /** @type {Set<string>} */
   const out = new Set();
@@ -169,6 +208,9 @@ function registryTargets(text, fullSet, baseIndex) {
  * 构建调用图：callers[目标] = 调用来源列表；entrySeeds = 真实入口直接点名的脚本。
  * 保守口径：任何非文档 / 非用例 / 非台账的被跟踪文件都算潜在调用者，
  * 宁可少报「无引用」，也不能把活的脚本误判成死代码。
+ * @param {string} root
+ * @param {Array<string>} tracked
+ * @returns {Graph}
  */
 export function buildGraph(root, tracked) {
   const scripts = tracked.filter(
@@ -183,7 +225,7 @@ export function buildGraph(root, tracked) {
     list.push(s);
     baseIndex.set(b, list);
   }
-  /** @type {Map<string, Array<{source: string, line: number}>>} */
+  /** @type {Map<string, Array<CallerHit>>} */
   const callers = new Map();
   const entrySeeds = new Set();
   for (const p of tracked) {
@@ -197,6 +239,7 @@ export function buildGraph(root, tracked) {
     const isRegistry = p === "tools/tools.registry.json";
     const role = roleOf(p, isRegistry);
     if (role === "doc" || role === "meta") continue;
+    /** @param {string} target @param {string} source @param {number} line */
     const add = (target, source, line) => {
       const key = `${role}:${source}:${line}`;
       const list = callers.get(target) ?? [];
@@ -222,8 +265,12 @@ export function buildGraph(root, tracked) {
   return { scripts, callers, entrySeeds, baseIndex };
 }
 
-/** 从真实入口沿调用边做传递闭包；测试与文档不算生产调用者。 */
+/** 从真实入口沿调用边做传递闭包；测试与文档不算生产调用者。
+ * @param {Graph} graph
+ * @returns {Set<string>}
+ */
 export function reachableFrom(graph) {
+  /** @type {Map<string, Array<string>>} */
   const rev = new Map();
   for (const [target, list] of graph.callers) {
     for (const c of list) {
@@ -237,6 +284,7 @@ export function reachableFrom(graph) {
   const queue = [...seen];
   while (queue.length > 0) {
     const cur = queue.pop();
+    if (cur === undefined) break;
     for (const nxt of rev.get(cur) ?? []) {
       if (!seen.has(nxt)) {
         seen.add(nxt);
@@ -247,14 +295,19 @@ export function reachableFrom(graph) {
   return seen;
 }
 
-/** 生成逐文件清单行与规模读数；独立工具白名单来自基线文件。 */
+/** 生成逐文件清单行与规模读数；独立工具白名单来自基线文件。
+ * @param {string} root
+ * @param {Baseline} baseline
+ * @returns {Inventory}
+ */
 export function buildInventory(root, baseline) {
   const tracked = trackedFiles(root);
   const graph = buildGraph(root, tracked);
   const reachable = reachableFrom(graph);
   const independent = new Map(baseline.independent.map((x) => [x.path, x]));
+  /** @param {string} rel */
   const linesOf = (rel) => fs.readFileSync(path.join(root, rel), "utf8").split(/\r?\n/).length;
-  /** @type {Array<object>} */
+  /** @type {Array<Row>} */
   const rows = [];
   for (const rel of graph.scripts) {
     const hits = graph.callers.get(rel) ?? [];
@@ -312,7 +365,10 @@ export function buildInventory(root, baseline) {
   };
 }
 
-/** 只降不增判据 + 无引用候选为零；返回退出码。 */
+/** 只降不增判据 + 无引用候选为零；返回退出码。
+ * @param {Inventory} inv
+ * @returns {number}
+ */
 export function checkInventory(inv) {
   const bad = [];
   for (const [key, limit] of Object.entries(inv.max)) {
@@ -335,6 +391,7 @@ export function checkInventory(inv) {
   return 0;
 }
 
+/** @param {string[]} argv @returns {number} */
 export function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.bad.length > 0) {
@@ -360,7 +417,7 @@ export function main(argv = process.argv.slice(2)) {
     );
   } else if (!args.report) {
     console.log(
-      `${TAG} 规模：脚本 ${inv.measured.scriptFiles} 份 / ${inv.measured.scriptLines} 行 · gates ${inv.measured.gateFiles} 份 · package scripts ${inv.measured.packageScripts} 个`,
+      `${TAG} 规模：脚本 ${inv.measured["scriptFiles"]} 份 / ${inv.measured["scriptLines"]} 行 · gates ${inv.measured["gateFiles"]} 份 · package scripts ${inv.measured["packageScripts"]} 个`,
     );
     console.log(`${TAG} 无真实调用者（含仅自身用例）：${inv.problems.length} 份`);
     for (const r of inv.problems) console.log(`  - ${r.path}（${r.status}）`);

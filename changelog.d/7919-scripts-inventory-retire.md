@@ -13,4 +13,4 @@
 
 ## Changed
 
-- 盘点前实测：`scripts/` 803 份 / 298625 行 / gates 218 份 / `package.json` scripts 162 个；盘点后：798 份 / 298158 行 / gates 216 份 / 161 个，四项均下降并写入只降不增基线。
+- 盘点前实测：`scripts/` 803 份 / 298625 行 / gates 218 份 / `package.json` scripts 162 个；盘点后：798 份 / 298215 行 / gates 216 份 / 161 个，四项均下降并写入只降不增基线。
