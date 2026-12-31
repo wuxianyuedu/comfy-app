@@ -2,27 +2,22 @@
 /**
  * check-ps1-consistency.mjs — 两个平台上的「同一件事」不得分叉（规范 §9）
  *
- * 背景：Windows 入口一律 `.ps1`（规范 §8），而 Linux / macOS 上跑不了 `.ps1`。
- * 于是同一个动作（跑门禁 / 只跑测试 / 校验端口推导 / 生成文档）在两侧各有一份
- * 实现 —— 这正是历史上启动编排踩过的坑（Windows 一条 `.ps1` 链、POSIX 一条
- * `.mjs` 链，各自演进，靠「记得同步另一侧」维持，而漏同步是静默的）。
+ * 背景：Windows 入口一律 `.ps1`（规范 §8），POSIX 侧各有 `.mjs` 实现；两条链历史上各自演进，漏同步是静默的。
  *
  * 本门禁把两条约定机器化：
  *
- *   ① **动作对** 一一对应：每条 `.mjs` 都必须在 `launch-and-build.md` §9.5 的
+ *   ① **动作对** 一一对应：每条 `.mjs` 都必须在 `windows-and-cross-platform.md` §9.5 的
  *      对照表里登记，且表中每一条的 `.ps1`/`.mjs` 两侧文件都真实存在。
  *      新增一个跨平台动作却忘了另一侧 → 这里失败（而不是等用户在另一个平台上
  *      发现「文档里那条命令不存在」）。
  *
  *   ② **会失效的标记不许各写一份**：`KNOWN_FAILED_FILES`（已知基线失败清单）
- *      只允许在 `scripts/gates/quality-gate-shared.mjs` 里定义一次；两侧的 `.ps1`
- *      只能是**读取**它。此前它定义在 `quality-gate.ps1` 里、由 `run-tests.ps1`
- *      正则解析 `.ps1` 源码 —— 那等于把另一门语言的源码当数据源，改一次写法
- *      就静默返回空数组，而「排除项悄悄为空」看起来就像「本来就没有基线失败」。
+ *      只允许在 `scripts/gates/quality-gate-shared.mjs` 里定义一次，两侧的 `.ps1` 只能读取它；
+ *      把它留在某份 `.ps1` 源码里当数据解析，改一次写法就静默返回空数组。
  *
- * 用法：node scripts/gates/check-ps1-consistency.mjs
- * 退出码：0 通过；1 违规。
+ * 用法：node scripts/gates/check-ps1-consistency.mjs；退出码：0 通过；1 违规。
  */
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -33,7 +28,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const problems = [];
 
 /** 跨平台动作对照表所在的规范文档（唯一登记处）。 */
-const SPEC_REL = "docs/standards/launch-and-build.md";
+const SPEC_REL = "docs/standards/windows-and-cross-platform.md";
 /** 清单类标记的单点定义处。 */
 const SHARED_REL = "scripts/gates/quality-gate-shared.mjs";
 /** 本门禁自身（它的正则里会出现被检标记的字面量，必须跳过自己）。 */
@@ -42,18 +37,8 @@ const SELF_REL = "scripts/gates/check-ps1-consistency.mjs";
 const PAIR_MARKER = "<!-- cross-platform-pairs -->";
 
 /**
- * README 里那两张「入口表」的标题（**唯一的入口清单**）。
- *
- * 为什么这里要解析它们：`tools/<分类>/` 的结构由 R9 守着（根目录不许散落 `.ps1`），
- * 而 R9 的注释把「入口的 discoverability」明确托付给了 README —— 也就是说
- * **README 那张表就是入口清单的权威**。但它此前一个字都没有判据：表里的路径写错了
- * （改名 / 搬目录 / 写了个从不存在的文件）、或新加了一个入口却忘了登记，两件事
- * 都不构成本地任何一层变红，只有用户双击时才发现「文档里那条命令不存在」。
- *
- * 两张表分工不同，所以判据也不同：
- *   ①「双击入口速查（Windows）」两列 —— 左列「我想…」、右列 `.ps1` 路径；
- *   ②「同一件事在 Linux / macOS / CI 上怎么写」三列 —— 中列 `pnpm` 命令、
- *      右列「对应 Windows 双击」。
+ * README 的「双击入口速查」与跨平台表是入口 discoverability 的权威：
+ * 路径必须存在、pnpm 脚本必须真实、磁盘入口必须至少登记在其中一处（或走豁免）。
  */
 const README_REL = "README.md";
 /** Windows 双击入口表的标题（从它开始、到下一个二级标题为止）。 */
@@ -482,9 +467,24 @@ function checkReadmeEntryList() {
   }
 }
 
+function checkToolsRegistry() {
+  const script = path.join(ROOT, "scripts/devtools/tools-registry.mjs");
+  if (!fs.existsSync(script)) {
+    return;
+  }
+  const result = spawnSync(process.execPath, [script, "--check"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    const out = `${result.stdout}${result.stderr}`.split("\n")[0];
+    problems.push(`入口注册表或生成薄入口不一致：${out}`);
+  }
+}
 checkPairs();
 checkSingleSource();
 checkReadmeEntryList();
+checkToolsRegistry();
 
 if (problems.length > 0) {
   console.error("[ps1-consistency] 违规：");
@@ -493,7 +493,7 @@ if (problems.length > 0) {
   }
   console.error("");
   console.error(
-    `  规范：docs/standards/launch-and-build.md §9（跨平台模式）与 §9.5（跨平台动作对照表）`,
+    `  规范：docs/standards/windows-and-cross-platform.md §9（跨平台模式）与 §9.5（跨平台动作对照表）`,
   );
   process.exit(1);
 }

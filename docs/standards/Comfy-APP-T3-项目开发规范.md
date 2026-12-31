@@ -226,7 +226,7 @@ git -c core.autocrlf=false -c filter.lfs.process= -c filter.lfs.clean= -c filter
 
 三层分工，三者不互相抄：注释写**当前代码的 Why**，commit message 写**这一次改了什么**，
 CHANGELOG 写**对外差异**。完整细则见
-[文档集 13.10](13-提交与-code-review.md#1310-changelog-记录规范)。
+[文档集 13.10](changelog-and-issue-workflow.md#1310-changelog-记录规范)。
 
 ---
 

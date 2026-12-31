@@ -161,7 +161,7 @@ describe("下游 job 拓扑（#3563）：红格在上游那个 job 里", () => {
     expect(seen.posted?.["title"] ?? "").toContain(titleKey(red));
     /* 反面锚：#3563 的失效形态是「读得到 jobs 却零写入」。这里必须真发过建单那一跳，
      * 且屏幕上不许出现那句「红格 0 个」—— 否则用例绿而事故重演。 */
-    expect(calls.some((c) => c === `CNB POST /${SLUG}/-/issues`)).toBe(true);
+    expect(calls.includes(`CNB POST /${SLUG}/-/issues`)).toBe(true);
     expect(lines.join("\n")).not.toContain("红格 0 个");
   });
 });

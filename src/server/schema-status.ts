@@ -36,7 +36,7 @@ export type SchemaStatusOptions = {
 };
 
 function isSchemaSyncPhase(value: unknown): value is SchemaSyncPhase {
-  return SCHEMA_SYNC_PHASES.some((phase) => phase === value);
+  return (SCHEMA_SYNC_PHASES as ReadonlyArray<unknown>).includes(value);
 }
 
 function unknownStatus(canPush: boolean): SchemaSyncStatus {

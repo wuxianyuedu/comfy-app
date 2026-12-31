@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { powershellHost } from "~/lib/process/executable-resolve";
+import { buildRegistryGroups, resolvePs1Command } from "./catalog-registry";
 import { SCRIPT_GROUPS, normalize, scriptDescription } from "./catalog-parts";
 
 export { firstCommentParagraph } from "./catalog-parts";
@@ -252,7 +253,7 @@ function listPs1(root: string): Array<string> {
   const stack = [base];
   while (stack.length > 0) {
     const dir = stack.pop();
-    if (!dir || !fs.existsSync(dir)) {
+    if (dir === undefined || !fs.existsSync(dir)) {
       continue;
     }
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -309,13 +310,17 @@ export function buildToolCatalog(
   const powershell =
     options.powershellPath === undefined ? powershellHost({ platform }) : options.powershellPath;
   const scripts = readPackageScripts(root);
+  const registryGroups = buildRegistryGroups(root, platform, powershell, scripts);
+  if (registryGroups) {
+    return { generatedAt: new Date().toISOString(), platform, groups: registryGroups };
+  }
   const groups: Array<ToolGroup> = [];
 
   for (const group of SCRIPT_GROUPS) {
     const items: Array<ToolEntry> = [];
     for (const spec of group.scripts) {
       const scriptCommand = scripts[spec.name];
-      if (!scriptCommand) {
+      if (scriptCommand === undefined) {
         continue;
       }
       const command = `pnpm run ${spec.name}`;
@@ -346,11 +351,7 @@ export function buildToolCatalog(
     const header = parsePs1Header(fs.readFileSync(path.join(root, rel), "utf8"), `${baseName}.ps1`);
     const alt = header.altCommand;
     const useAlt = platform !== "win32" && alt !== null;
-    const command = useAlt
-      ? alt
-      : platform === "win32" && powershell
-        ? `"${powershell}" -NoProfile -ExecutionPolicy Bypass -File "${rel}"`
-        : "";
+    const command = resolvePs1Command(platform, powershell, alt, rel);
     const entry: ToolEntry = {
       id: `ps1:${rel}`,
       label: `${baseName}.ps1`,

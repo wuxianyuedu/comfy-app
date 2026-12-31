@@ -27,7 +27,7 @@ export const WorkflowLibraryDetailUpdateJsonDialog = ({
       onGoToIO={onGoToIO}
       onSubmit={(raw) => {
         void updateJson.submit(workflow.id, raw).then((report) => {
-          if (report !== null && report.broken.length === 0 && report.droppedIOKeys.length === 0) {
+          if (report?.broken.length === 0 && report.droppedIOKeys.length === 0) {
             onClose();
           }
         });

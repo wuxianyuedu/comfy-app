@@ -34,13 +34,15 @@ import {
   GATE_STEP_DEFAULT_BUDGET_MS,
   abortedAdvice,
   pnpmInvocation,
-  runGateStep,
 } from "../launcher-core/shell.mjs";
+import { isMainModule, parseCliArgs } from "../lib/cli.mjs";
+import { repoRoot } from "../lib/git.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { KNOWN_FAILED_FILES } from "./quality-gate-shared.mjs";
 import { renderVerdict } from "../ci/ci-log.mjs";
 
 const HERE = import.meta.dirname;
-const ROOT = path.resolve(HERE, "..", "..");
+const ROOT = repoRoot(HERE);
 /**
  * 一条判决落在哪条流，**只在这一处决定**：红走 stderr、其余走 stdout。
  *
@@ -392,33 +394,8 @@ export const GATES = {
  * @param {string[]} argv
  * @returns {{mode: string, unknown: string[]}} */
 function parseArgs(argv) {
-  /** @type {{mode: string, unknown: string[]}} */
-  const out = { mode: "all", unknown: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] ?? "";
-    if (arg === "--mode") {
-      const next = argv[i + 1];
-      /* 提了旗标没给值 ⇒ 不算「没提要求」：原实现那句 `|| "all"` 正是本单要收的那一格
-       * （缺值 / 不认识的形式统统落回 `"all"`，而 `"all"` 在这份工具里是最重的一档）。 */
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-      if (next === undefined || next.startsWith("--")) {
-        out.unknown.push(arg);
-        continue;
-      }
-      i += 1;
-      out.mode = next;
-      continue;
-    }
-    if (arg.startsWith("--mode=")) {
-      out.mode = arg.slice("--mode=".length);
-      if (!out.mode) {
-        out.unknown.push(arg);
-      }
-      continue;
-    }
-    out.unknown.push(arg);
-  }
-  return out;
+  const parsed = parseCliArgs(argv, { value: ["--mode"] });
+  return { mode: parsed.values["--mode"] ?? "all", unknown: parsed.unknown };
 }
 /**
  * 这一档判决的打印**只有一处出处**：`scripts/ci/ci-log.mjs` 的三态出口（ISSUE #2506）。
@@ -683,7 +660,6 @@ function main() {
 /* 只在被直接执行时跑 main：`gates-which.mjs` 要 import 这张表当它唯一的口径来源，
  * import 一下就把整套门禁跑起来是另一种事故。判法取既有的 realpath 比较（ISSUE #1961：
  * `file://` 拼接在 Windows 上恒不相等）。 */
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

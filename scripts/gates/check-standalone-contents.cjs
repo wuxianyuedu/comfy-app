@@ -78,8 +78,8 @@ const ALLOWED_SCRIPTS = new Set([
   "dev-launcher-session.mjs",
   "app-port.mjs",
   // 随包分发的 AI 指挥 CLI：桌包里没有 pnpm / 检出，用户与外部 AI 直接
-  // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用。
-  // 它 import 的 app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用；它 import 的
+  // app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "platform/agent-film.mjs",
   "platform/agent-film-lib.mjs",
   "platform/schema-preflight-lib.mjs", // CLI 静态 import 的展示层与发起前 /api/schema 预检。
@@ -90,8 +90,8 @@ const ALLOWED_SCRIPTS = new Set([
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：dev-launcher.mjs 顶层静态 import
-  // 它（换文件必须排在起 Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 顶层静态 import 它（换文件必须排在起
+  // Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
@@ -115,16 +115,15 @@ const ALLOWED_SCRIPTS = new Set([
   "platform/dev-handle.mjs",
   "lockfile/render-lock-diff.mjs",
   "lockfile/lock-diff.mjs",
-  // 编排器的内部分件（逐项登记；与 RUNTIME_SCRIPTS 同源）
   "launcher-core/procs.mjs",
   "launcher-core/shell.mjs",
+  "launcher-core/shell-outcomes.mjs",
   // COMFY_EXECUTOR 判据的纯 Node 侧唯一定义（launcher 门控与 executor-host 都
   // 静态 import 它；ADR §14 D5）。缺它时 host 静默跑成骨架。
   "launcher-core/executor-mode.mjs",
   // 「按开关拉起执行器宿主」的同一份实现（ISSUE #1767）：编排 6.5 步与生产启动
   // 链路都经它，缺这份 = 编排器加载期 ERR_MODULE_NOT_FOUND。
   "launcher-core/executor-host-spawn.mjs",
-  // shell.mjs / procs.mjs 的命令行回显出口（少这份 = 运行期 ERR_MODULE_NOT_FOUND）
   "launcher-core/command-echo.mjs",
   "launcher-core/log.mjs",
   "launcher-core/run.mjs",
@@ -137,12 +136,13 @@ const ALLOWED_SCRIPTS = new Set([
   // 「收尾定性」这一族（ISSUE #1692 / 规范 §4.5.3）：四种成因的判决表与文案、
   // 以及运行期退出的写点判据。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/downstream-exit.mjs",
-  // 基础设施层拆分带出来的五份内部分件（ISSUE #1811 第四刀，PR #1823）：
-  // dev-launcher.mjs 顶层静态 import 它们，缺一份就是加载期 ERR_MODULE_NOT_FOUND
-  // ——「双击没反应」而本地开发一切照旧。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 基础设施层拆分带出来的五份内部分件（第四刀）：dev-launcher.mjs
+  // 顶层静态 import 它们，缺一份就是加载期 ERR_MODULE_NOT_FOUND ——「双击没反应」而本地
+  // 开发一切照旧。与 RUNTIME_SCRIPTS 同源，缺一份即红；shell-inputs.mjs 是壳时效的指纹件。
   "launcher-core/downstream.mjs",
   "launcher-core/preflight.mjs",
   "launcher-core/storage-preflight.mjs",
+  "launcher-core/shell-inputs.mjs",
   "launcher-core/storage-root.mjs",
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
@@ -170,6 +170,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
+  "lib/proc/stats.cjs",
   // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
@@ -218,8 +219,7 @@ const RUNTIME_DIR = "node_modules/next/dist/compiled/next-server";
  * 搬到仓库根的 `generated/`，它是默认拒绝的一项，见下面清单里那条注释）；`scripts/`
  * 是编排器与宿主的运行期脚本（内部再按 `ALLOWED_SCRIPTS` 逐文件判，放行目录不等于
  * 放行整棵）；`src` 不在任何一层，只有 `RUNTIME_SRC` 逐文件放行的例外。
- * static 多出那三项是**装配步**才产出的（`schema.sql` 现生成 DDL、两份 HTML 是壳的
- * 启动页与根路径兜底）。
+ * static 多出那几项是**装配步**才产出的（`schema.sql` DDL、两份 HTML 启动页、第三方许可证声明）。
  */
 const STANDALONE_ALLOWED_TOPLEVEL = [
   ".next",
@@ -233,6 +233,7 @@ const STANDALONE_ALLOWED_TOPLEVEL = [
 /** 桌包载荷层（`src-tauri/static`）的顶层白名单。 */
 const STATIC_ALLOWED_TOPLEVEL = [
   ".next",
+  "THIRD-PARTY-NOTICES.txt",
   "index.html",
   "node_modules",
   "package.json",
@@ -269,9 +270,8 @@ const ALLOWED_SRC_FILES = [
 ];
 
 /** 该层允许的顶层条目。 */
-function allowedTopLevelFor(/** @type {string} */ label) {
-  return label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
-}
+const allowedTopLevelFor = (/** @type {string} */ label) =>
+  label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
 
 /**
  * 必须出现在产物里的运行时脚本（**逐个点名**，不用通配）。
@@ -301,9 +301,7 @@ const REQUIRED_HOST_FILES = [
   "scripts/executor-host.runtime.mjs", // 预编译运行时图（缺它 = 退回 tsx 分支 → boot FAILED）
   "scripts/executor-host.build.json", // 构建清单：inputs/externals，供门禁复算
 ];
-/**
- * 桌包载荷必备件；缺件只在用户双击时表现为起不来（判据同 REQUIRED_HOST_FILES）。
- */
+/** 桌包载荷必备件；缺件只在用户双击时表现为起不来（判据同 REQUIRED_HOST_FILES）。 */
 const REQUIRED_PAYLOAD_FILES = [
   // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
   "scripts/renderer/blender/driver.py",
@@ -319,6 +317,7 @@ const REQUIRED_PAYLOAD_FILES = [
   "scripts/launcher-core/standalone-runtime-env.mjs",
   // 首启建表的 DDL：载荷里没有 drizzle-kit，建表只能靠这份随包的 SQL。
   "schema.sql",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明：装配步现生成，宽松许可要求随包保留
 ];
 /**
  * 某条产物内相对路径在 `src/` 这一格里是否被允许（祖先放行、叶子逐文件判）。
@@ -328,13 +327,10 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  for (const allowed of ALLOWED_SRC_FILES) {
+  return ALLOWED_SRC_FILES.some((allowed) => {
     const full = `src/${allowed}`;
-    if (rel === full || full.startsWith(`${rel}/`)) {
-      return true;
-    }
-  }
-  return false;
+    return rel === full || full.startsWith(`${rel}/`);
+  });
 }
 
 /**
@@ -395,9 +391,8 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
 }
 
 /** 外层入口：`followLinks=false` 数产物自己的真内容，`true` 数「运行时可达的」。 */
-function collectFiles(/** @type {string} */ dir, /** @type {boolean} */ followLinks) {
-  return listFiles(dir, "", [], followLinks, new Set([dir]));
-}
+const collectFiles = (/** @type {string} */ dir, /** @type {boolean} */ followLinks) =>
+  listFiles(dir, "", [], followLinks, new Set([dir]));
 
 /**
  * 「必须有的」Next 运行时脚本缺件清单（纯查询，本脚本与用例共用）。
@@ -439,13 +434,11 @@ function staleScriptPaths(artifactPaths) {
  * @returns {boolean} 是否发现违规
  */
 function checkDir(dir, label) {
-  // 判「不该有的」只数产物自己的真内容（不穿链接）；判「必须有的」按运行时可达算，
-  // 两处口径不同是刻意的，理由见 listFiles 的注释。
+  // 判「不该有的」只数产物真内容（不穿链接）；判「必须有的」按运行时可达算（理由见 listFiles）
   const files = collectFiles(dir, false);
   let failed = false;
-  // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，
-  // 逐项登记而不是放行整个目录 —— 目录级放行会让以后新增的脚本自动进产物）。
-  // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状。
+  // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，逐项登记而非放行整目录；
+  // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状）。
   const strayScripts = files.filter((f) => {
     const m = /^scripts\/(?<name>.+)$/.exec(f);
     const name = m?.groups?.["name"];

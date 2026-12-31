@@ -150,7 +150,7 @@ const SKIP_DIRS = ["node_modules/", ".git/", "log/", ".next/", "changelog.d/"];
 /**
  * 只按**根级**匹配的跳过项：`coverage/` 与 `dist/` 这类名字在源码树里也真实存在
  * （`scripts/gates/coverage/` 是本仓**源码**，覆盖率登记就在里面），一律按「任一层
- * 出现就跳过」会把它整目录漏掉 —— 实测过一版：`include.mjs` / `thresholds-ui.mjs`
+ * 出现就跳过」会把它整目录漏掉 —— 实测过一版：`include.mjs` / `thresholds-layer-lib.mjs`
  * 两份真残余引用被静默跳过，读数照样绿。
  */
 const SKIP_TOP_LEVEL = new Set(["coverage", "dist", "out", "build"]);

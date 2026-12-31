@@ -10,13 +10,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const loadMarkdownRenderer = vi.hoisted(() => vi.fn());
-
-vi.mock("~/lib/markdown", () => ({
-  loadMarkdownRenderer,
-}));
-
 import { useMarkdownHtml } from "./use-markdown-html";
+
+const loadMarkdownRenderer = vi.fn();
 
 beforeEach(() => {
   loadMarkdownRenderer.mockReset();
@@ -31,7 +27,7 @@ describe("useMarkdownHtml 的失败路径（#4238）", () => {
   it("渲染器加载失败：console 留痕、rejection 不冒出、预览不落地", async () => {
     loadMarkdownRenderer.mockRejectedValue(new TypeError("chunk load failed"));
 
-    const { result } = renderHook(() => useMarkdownHtml("第一段剧本"));
+    const { result } = renderHook(() => useMarkdownHtml("第一段剧本", loadMarkdownRenderer));
     await expect
       .poll(() => console.error, { message: "失败留痕应到达", timeout: 3000 })
       .toHaveBeenCalledWith(
@@ -47,7 +43,7 @@ describe("useMarkdownHtml 的失败路径（#4238）", () => {
     loadMarkdownRenderer.mockRejectedValueOnce(new TypeError("chunk load failed"));
     /* text 用闭包变量驱动：renderHook 的 rerender 传参对无参回调无效。 */
     let text = "第一版";
-    const { result, rerender } = renderHook(() => useMarkdownHtml(text));
+    const { result, rerender } = renderHook(() => useMarkdownHtml(text, loadMarkdownRenderer));
     await vi.waitFor(() => {
       expect(console.error).toHaveBeenCalled();
     });
@@ -73,10 +69,10 @@ describe("useMarkdownHtml 的解析防抖（#4610）", () => {
     loadMarkdownRenderer.mockResolvedValue({ markdownToHtml: parse });
 
     let text = "第一版";
-    const { result, rerender } = renderHook(() => useMarkdownHtml(text));
+    const { result, rerender } = renderHook(() => useMarkdownHtml(text, loadMarkdownRenderer));
     /* 首轮落定 —— 防抖管的是「变更后的再解析」，不挡首帧（挂载即解析一次）。 */
     await expect.poll(() => parse.mock.calls.length).toBe(1);
-    expect(result.current).toBe("<p>第一版</p>");
+    await expect.poll(() => result.current).toBe("<p>第一版</p>");
 
     /* 窗口内连敲三键（同步完成，未越过 250ms 窗口）。 */
     act(() => {
@@ -97,7 +93,7 @@ describe("useMarkdownHtml 的解析防抖（#4610）", () => {
       .poll(() => parse.mock.calls.length, { message: "窗口走完后只应再解析一次" })
       .toBe(2);
     expect(parse).toHaveBeenLastCalledWith("第四版");
-    expect(result.current).toBe("<p>第四版</p>");
+    await expect.poll(() => result.current).toBe("<p>第四版</p>");
   });
 
   it("空串输入闸不因防抖失效：debouncedText 归空后不解析、不加载渲染器", async () => {
@@ -105,7 +101,7 @@ describe("useMarkdownHtml 的解析防抖（#4610）", () => {
     loadMarkdownRenderer.mockResolvedValue({ markdownToHtml: parse });
 
     let text = "有内容";
-    const { rerender } = renderHook(() => useMarkdownHtml(text));
+    const { rerender } = renderHook(() => useMarkdownHtml(text, loadMarkdownRenderer));
     await expect.poll(() => parse.mock.calls.length).toBe(1);
     expect(loadMarkdownRenderer).toHaveBeenCalledTimes(1);
 

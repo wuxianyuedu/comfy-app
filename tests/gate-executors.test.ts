@@ -49,10 +49,7 @@ const { test, expect } = defineGateRepo({
   workdir: "gate-executors",
   setup: (repo) => {
     copyGateScripts(repo);
-    /* 台账原样带上（临时区里它就是「当前台账」）。共用扫描读取器 `gate-scan-read.cjs` 以 `gate-` 而非
-     * `check-` 开头，`copyGateScripts` 的前缀循环不会带它；缺了它本判据会以 `MODULE_NOT_FOUND` 崩在临时区
-     * 里，读起来像「台账判据坏了」，实际是夹具少一个文件。它由夹具的 `copyGateDeps` 自动补齐（沿脚本的
-     * `require("./x.cjs")` 递归），所以这里不必再抄一遍。 */
+    /* 台账原样带上；共用扫描读取器由夹具 copyGateDeps 沿 require 链自动补齐（缺件会 MODULE_NOT_FOUND）。 */
     copyFileSync(
       join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"),
       join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"),
@@ -211,10 +208,12 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
           "check-gate-executors.cjs": { why: "夹具里的被测判据", who: "探针" },
         },
         notGates: {
-          /* 夹具自动补齐的两份共享读取器也要登记 —— 它们是这个临时区里「不是判据」的全部。 */
+          /* 夹具自动补齐的共享读取器（含 gate-scan-read 的仓库上下文与 proc 账依赖）也要登记。 */
           "gate-chain-scripts.cjs": { what: "门禁链扫描口径", why: "共享实现件" },
           "gate-executors-parts.cjs": { what: "判据执行者台账实现分片", why: "共享实现件" },
           "gate-scan-read.cjs": { what: "暂存清单读取", why: "共享实现件" },
+          "repo-context.cjs": { what: "仓库上下文快照读取", why: "共享实现件" },
+          "stats.cjs": { what: "子进程读数账本", why: "共享实现件" },
           "repair-probe.cjs": { what: "探针", why: "一次性工具，不是判据" },
         },
       }),

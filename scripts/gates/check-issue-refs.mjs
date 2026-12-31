@@ -52,12 +52,15 @@
  */
 import path from "node:path";
 
+import repoContext from "../lib/repo-context.cjs";
 import { readStagedPaths, readForScan } from "./gate-scan-read.cjs";
+import { hasFlag, isMainModule } from "../lib/cli.mjs";
+import { repoRoot } from "../lib/git.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { resolveBaseRef } from "../lib/changed-scope.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[issue-refs]";
 
 /**
@@ -145,7 +148,14 @@ export function refsInLine(line) {
  * @param {(cmd: string, args: string[]) => any} run 与判据同源的执行者（cwd 已绑）
  * @returns {Array<string>}
  */
-export function stagedDiffArgs(run) {
+export function stagedDiffArgs(run, cwd = process.cwd()) {
+  const shared = repoContext.getMergeHead(cwd);
+  if (typeof shared === "string") {
+    return ["--cached", shared];
+  }
+  if (shared === null) {
+    return ["--cached"];
+  }
   const r = run("git", ["rev-parse", "--verify", "MERGE_HEAD"]);
   const sha = r?.status === 0 && typeof r.stdout === "string" ? r.stdout.trim() : "";
   return sha === "" ? ["--cached"] : ["--cached", sha];
@@ -212,7 +222,7 @@ export function main(io = {}) {
    * 会被读成「读不到行级差异」退 2）—— 这里只给 git diff 抬输出上限。 */
   const run =
     io.run ?? ((cmd, args, opts = {}) => baseRun(cmd, args, diffRunOpts(cmd, args, opts)));
-  const report = argv.includes("--all");
+  const report = hasFlag(argv, "--all");
 
   /**
    * 两种面：
@@ -228,12 +238,12 @@ export function main(io = {}) {
     scope = { mode: "files", files: io.files };
   } else if (report) {
     scope = { mode: "files", files: allTrackedTextFiles(cwd, run) };
-  } else if (argv.includes("--staged")) {
+  } else if (hasFlag(argv, "--staged")) {
     // 暂存清单读不到 ⇒ 输入缺失，不是「没有暂存改动」（两者在退码上必须分开）。
     if (readStagedPaths(cwd) === null) {
       scope = { mode: "files", files: [], reason: "读不到暂存清单（git diff --cached 失败）" };
     } else {
-      const rows = addedLinesFromDiff(run, stagedDiffArgs(run));
+      const rows = addedLinesFromDiff(run, stagedDiffArgs(run, cwd));
       scope =
         rows === null
           ? { mode: "files", files: [], reason: "读不到暂存改动的行级差异" }
@@ -371,6 +381,10 @@ export function main(io = {}) {
  * @param {string} cwd @param {(cmd: string, args: string[]) => any} run @returns {Array<string>}
  */
 function allTrackedTextFiles(cwd, run) {
+  const shared = repoContext.getTrackedFiles(cwd);
+  if (shared) {
+    return shared.filter((file) => SCAN_EXT_RE.test(file) && !SKIP_NAMES.has(path.basename(file)));
+  }
   // 检出子目录的路径判法只走 `scripts/lib/git-dir.mjs` 那一处出口（本仓有硬闸判字面拼接）：
   // 工作树的 `.git` 可能是指向别处的文件、`GIT_DIR` 也可能被改，拼路径会假报「不在检出里」。
   if (resolveGitDir(cwd) === null) {
@@ -388,7 +402,7 @@ function allTrackedTextFiles(cwd, run) {
 
 // 只有被直接调起才跑（被用例 import 时不碰 git、不碰 process.exit）——写法与
 // `check-commit-claims.mjs` 尾部同一条：真值判 + 与 `import.meta.filename` 直接比。
-if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
+if (isMainModule(import.meta.url)) {
   const result = main();
   if (result.code === 1) {
     process.stdout.write(

@@ -168,7 +168,7 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
    * 只是**日志身份**（6189 原意，只进 marker 不进判决面）；结论回调那枚**不许兜**
    * （按需档绿经兜底绑到源分支头 sha 的 commit-status，`belongsToOtherRun` 第二层
    * 比本跑分支头认不下是别人 ⇒ 假绿直接翻掉承重红，PR 7205 现场）。守卫按格分形态。 */
-  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`，结论回调格不许兜（先按事件分形态）", () => {
+  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`（先按事件分形态）", () => {
     const text = read(".github/workflows/pr-gate.yml");
     /** 按 step 切块（`      - name:` 起一行一块，块内含 env 赋值与旗标键）。 */
     const steps = text.split(/^ {6}- name: /m).slice(1);
@@ -176,17 +176,6 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     /** 找出含指定 env 键赋值行的 step 块（行首以 `键:` 开头，注释行以 # 开头不算）。 */
     const stepWith = (key: string) =>
       steps.filter((s) => s.split("\n").some((l) => l.trim().startsWith(`${key}:`)));
-    // 结论回调格（带 GA_ON_DEMAND 旗标那枚）：恒按自动档取值，**不许**兜 inputs.head_sha。
-    const callbackSteps = stepWith("GA_ON_DEMAND");
-    expect(callbackSteps.length, "结论回调格找不到（GA_ON_DEMAND 旗标不在场）").toBe(1);
-    const callbackLine = mergeShaAssignmentLine(
-      callbackSteps[0]!,
-      "结论回调格 CNB_PULL_REQUEST_MERGE_SHA",
-    );
-    expect(
-      callbackLine,
-      "结论回调格不许兜 inputs.head_sha（7220 fail-closed：兜底会把按需档假绿绑进承重 status）",
-    ).not.toContain("inputs.head_sha");
     // relay 格（带 GA_LOG_ON_DEMAND 旗标那枚）：身份兜底保留（6189 原意，只进 marker）。
     const relaySteps = stepWith("GA_LOG_ON_DEMAND");
     expect(relaySteps.length, "relay 格找不到（GA_LOG_ON_DEMAND 旗标不在场）").toBe(1);

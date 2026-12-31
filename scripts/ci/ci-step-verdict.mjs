@@ -41,6 +41,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { stripAnsiSgr } from "./ci-ansi.mjs";
 import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
 
 /** 本仓的「没判」退出码（与 `premerge-check.mjs` / `ci-heavy-gates.mjs` 同源口径）。 */
@@ -58,10 +59,6 @@ const TAIL_LINES = 200;
  * 多少行给人看。混用会让摘要里出现两百行终端噪声（那正是「摘要乱糟糟」之一）。
  * 15 行是按「够读到一段结论 + 一两行上文」定的。 */
 const TAIL_LINES_IN_SUMMARY = 15;
-
-/** ANSI 着色剥离（`ci-heavy-gates.mjs` 的 `log()` 带色）。用 `String.fromCharCode(27)`
- * 拼正则：源码里写不出那个控制字符（`no-control-regex` 连转义写法也拦）。 */
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 /**
  * 解析 CLI 参数（`--` 之后全是子命令，一个字都不动）。
@@ -156,7 +153,7 @@ export function pickReasonLines(lines) {
  */
 export function renderSummary({ label, code, rawCode, inconclusive, lines }) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const clean = (lines ?? []).map((line) => String(line ?? "").replaceAll(ANSI_ESCAPE, ""));
+  const clean = (lines ?? []).map((line) => stripAnsiSgr(line));
   const reasons = pickReasonLines(clean);
   const tone = inconclusive ? "没判" : code === 0 ? "通过" : "红";
   const head = `### ${stateIcon(tone)} ${label} — ${stateText(tone, rawCode)}`;
@@ -372,8 +369,8 @@ async function main() {
   return 0;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+const entry = process.argv[1];
+if (entry && resolve(entry) === import.meta.filename) {
   try {
     process.exitCode = await main();
   } catch (error) {

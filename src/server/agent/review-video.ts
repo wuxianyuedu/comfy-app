@@ -64,6 +64,7 @@ export async function scoreShotVideo(
         portraitUrls,
         prompt: str(rec, "prompt") || str(rec, "description"),
         shotType: str(rec, "shotType"),
+        cameraAngle: str(rec, "cameraAngle"),
       },
       rubric ? renderRubricForPrompt(rubric) : undefined,
     ),

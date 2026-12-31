@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asRecord } from "~/lib/is-record";
+import { toSizeSpec } from "~/lib/media/size-presets";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
@@ -14,8 +15,13 @@ const orchestrator = vi.hoisted(() => ({
     (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
       Promise.resolve({ url: "file://comfy/1.png" }),
   ),
-  getSession: vi.fn(() => null),
+  getSession: vi.fn(() => ({ shots: [], characters: [], scenes: [] })),
 }));
+const sizeCaseSubmitShotImage = vi.hoisted(() =>
+  vi.fn((_args: Record<string, unknown>): Promise<{ status: "submitted"; taskId: string }> =>
+    Promise.resolve({ status: "submitted", taskId: "t1" }),
+  ),
+);
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
@@ -30,11 +36,40 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 
 async function connect(media?: WorkshopMediaExecutor) {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-  const server = buildWorkshopMcpServer(media ? { media } : {});
+  const server = buildWorkshopMcpServer(media ? { media } : { schemaGuard: () => undefined });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "generate-image-test", version: "0.0.0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   return client;
+}
+
+function makeMedia(): WorkshopMediaExecutor {
+  return {
+    cancelTask: () => Promise.resolve({ cancelled: true }),
+    compose: () => Promise.resolve({ status: "succeeded" }),
+    getTaskStatus: () => Promise.resolve({ status: "failed", taskId: "t-0" }),
+    getVideoStatus: () => Promise.resolve({ status: "failed", taskId: "t-0" }),
+    renderShotImage: () => Promise.resolve({ status: "failed" }),
+    renderShotVideo: () => Promise.resolve({ status: "failed" }),
+    startRun: () =>
+      Promise.resolve({
+        action: { kind: "idle" },
+        engineKick: "unavailable",
+        projectId: "proj_1",
+        run: normalizeProductionRun(null),
+        wrote: true,
+      }),
+    submitCompose: () => Promise.resolve({ status: "submitted", taskId: "compose:1" }),
+    reviewScript: () => Promise.resolve({ verdict: { pass: true }, history: [] }),
+    reviseScript: () => Promise.resolve({ markdown: "" }),
+    reviewShot: () => Promise.resolve({ verdict: { pass: true } }),
+    reviewShotImageReview: () => Promise.resolve({ verdict: { pass: true } }),
+    reviewCharacter: () => Promise.resolve({ verdict: { pass: true } }),
+    autoselectShot: () =>
+      Promise.resolve({ winnerTaskId: "t1", winnerImageUrl: "", candidates: [] }),
+    regenerateShot: () => Promise.resolve({ ok: true }),
+    submitShotImage: sizeCaseSubmitShotImage,
+  };
 }
 
 function textOf(result: unknown): string {
@@ -159,5 +194,74 @@ describe("workshop_generate_image 的 seed 边界", () => {
         scheduler: "karras",
       }),
     );
+  });
+});
+
+describe("定妆照默认档与尺寸入参校验", () => {
+  it('角色定妆照默认档 "3:4" + "2k" 解析结果 clarity 必须是 "2k"', () => {
+    const spec = toSizeSpec({ ratio: "3:4", clarity: "2k" });
+    expect(spec.clarity).toBe("2k");
+    expect(spec.ratio).toBe("3:4");
+  });
+
+  it("generate_image 走角色定妆照默认分支时透传 2k", async () => {
+    sizeCaseSubmitShotImage.mockClear();
+    const client = await connect(makeMedia());
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", characterId: "char_1" },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const call = sizeCaseSubmitShotImage.mock.calls.at(-1)?.[0] ?? {};
+    expect(call["characterId"]).toBe("char_1");
+    expect(asRecord(call["size"])).toMatchObject({ clarity: "2k", ratio: "3:4" });
+    await client.close();
+  });
+
+  it("非法 clarity（大写 2K）在入参校验层报错并列出合法取值", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", shotId: "s1", clarity: "2K" },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("清晰度档无效");
+    expect(textOf(result)).toContain("2k");
+    await client.close();
+  });
+
+  it("非法 ratio（banana）在入参校验层报错并列出合法取值", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", shotId: "s1", ratio: "banana" },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("比例无效");
+    expect(textOf(result)).toContain("16:9");
+    await client.close();
+  });
+
+  it("合法短标签归一后把回落写进回包 warnings", async () => {
+    orchestrator.generateImage.mockClear();
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", shotId: "s1", ratio: "16:9", clarity: "1080p" },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(textOf(result)).toContain('"warnings"');
+    await client.close();
+  });
+
+  it("非法 referenceRoles 在入参校验层报错并列出合法取值", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", shotId: "s1", referenceRoles: ["banana"] },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("identity");
+    await client.close();
   });
 });

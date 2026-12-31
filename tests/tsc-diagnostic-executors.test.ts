@@ -374,8 +374,7 @@ test("①′ 空数组 / 重复名字 → 阻断（写了就要核，重复是�
     markers: [MARKER],
     baseline: { "scripts/gates/check-type-assertion-executor.cjs": 57 },
   };
-  const empty = repo.run();
-  void empty;
+  repo.run();
   writeBoth(repo, { entries: [{ ...base, verifiedSurfaces: [] }] });
   expect(repo.run().code).toBe(1);
   expect(repo.run().output).toContain("非空数组");

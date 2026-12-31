@@ -37,7 +37,7 @@ export const UsageVideoModeQuickPick = ({
     trimmedModeValue !== undefined &&
     trimmedModeValue !== "" &&
     !modeValueIsBroken &&
-    VIDEO_MODE_PRESETS.some((p) => p === trimmedModeValue)
+    (VIDEO_MODE_PRESETS as ReadonlyArray<string>).includes(trimmedModeValue)
       ? [trimmedModeValue]
       : [];
   return (

@@ -57,6 +57,9 @@ function makeShot(patch: Partial<Shot> = {}): Shot {
   if (patch.cameraFocalLength !== undefined) {
     shot.cameraFocalLength = patch.cameraFocalLength;
   }
+  if (patch.cameraAngle !== undefined) {
+    shot.cameraAngle = patch.cameraAngle;
+  }
   if (patch.dialogue !== undefined) {
     shot.dialogue = patch.dialogue;
   }
@@ -83,6 +86,14 @@ describe("storyboardExportRows", () => {
   it("专业字段给的值原样进入导出行", () => {
     const rows = storyboardExportRows([makeShot({ actionBeat: "推近镜头", soundMood: "压抑" })]);
     expect(rows[0]).toMatchObject({ actionBeat: "推近镜头", soundMood: "压抑" });
+  });
+
+  it("机位角度进入导出行与 CSV（与景别并列）", () => {
+    const rows = storyboardExportRows([makeShot({ cameraAngle: "low_angle" })]);
+    expect(rows[0]?.cameraAngle).toBe("low_angle");
+    const csv = storyboardToCsv([makeShot({ cameraAngle: "low_angle" })]);
+    expect(csv.split(/\r\n/)[0]).toContain("cameraAngle");
+    expect(csv).toContain("low_angle");
   });
 });
 

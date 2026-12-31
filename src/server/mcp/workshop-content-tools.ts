@@ -261,7 +261,7 @@ export function registerStoryboardWriteTool(
         "写面只接受创作字段，服务端产出字段（status / taskId / imageUrl / audioUrl / approved / review / videoQC / previewUrl / clipStatus / clipUrl / videoVia / lipSyncNotice / reworkHistory / clipTaskId 等）不可写。" +
         "prompt 默认由服务端按场景与角色重算，显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算。" +
         "写入前校验重复 id / 重复 index / 悬空 characterIds 或 sceneId，不通过回 VALIDATION 错误且不写入；其余质量判据与字段不自洽提示随回包 quality: { blocking, warnings } 返回（不阻断写入）。" +
-        "高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
+        "高级字段：cameraAngle 机位角度（eye_level/low_angle/high_angle/bird_eye/dutch，与 shotType 景别正交）；referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop/performance）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。" +
         '每镜 id / index 均可省略：id 省略 = 服务端分配唯一 shot_ 前缀 id（不要自编 id，复用旧 id 会让参考图与评审张冠李戴）；index 省略 = 按数组顺序补 1..N；给已有 id = 覆盖该镜头。只想改单个镜头请用 workshop_patch_shot。最小可用示例：{"sessionId":"<id>","shots":[{"sceneHeading":"场景1 · 清晨的咖啡馆","shotType":"wide","description":"镜头描述"}]}。',
       annotations: DESTRUCTIVE_IDEMPOTENT_ANNOTATIONS,
       inputSchema: {

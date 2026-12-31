@@ -165,7 +165,6 @@ function main() {
   /** @type {string[]} */
   const items = [];
   let vanished = 0;
-  let alphaHits = 0;
 
   for (const abs of files) {
     const raw = readForScan(abs);
@@ -181,7 +180,6 @@ function main() {
     lines.forEach((line, index) => {
       /* ① 调淡的品牌浅底：任何文件都不许。 */
       for (const hit of line.match(ALPHA_USE_RE) ?? []) {
-        alphaHits += 1;
         items.push(`${rel}:${index + 1}  调淡的品牌浅底（当「面」用）→ ${hit}`);
       }
       /* ② 顶格的品牌浅底：只许出现在登记过的记号文件里。 */

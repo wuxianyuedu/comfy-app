@@ -1380,7 +1380,8 @@
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
   多选与批量（#5704）：卡片左上角原生勾选框；工具条提供「选择已加载 / 选择当前
-  筛选结果 / 清除选择」。批量动作删除记录（只删记录、不删磁盘文件）、加入资产库、
+  筛选结果 / 清除选择」。批量动作删除任务记录与对应产物目录（磁盘文件会移除；
+  确认弹窗明确告知不可恢复，默认焦点落在取消）、加入资产库、
   复制参数（一次写 JSON 数组到剪贴板）、打开输出目录；选择集合按任务 id 跨页保持，
   刷新不丢。结果条汇总成功数与失败项（逐条点名），失败项保持选中可直接重试；
   勾选框与批量按钮均为原生可聚焦控件，键盘可完成选择与操作。
@@ -1622,8 +1623,7 @@
   - 删除 / 打开产物目录从库里的 `localPath` 反推，不与写侧各拼一遍；
     打开目录优先 `setting.revealPath`（闸门：存在 + 在检出目录内），
     `comfyapp://` 深链是老路（见 FR-MC-02）；读产物经 `/api/generated/...`。
-  - 历史平铺目录用 `scripts/db/migrate-artifact-taxonomy.mts` 一次性迁移
-    （先备份 db.sqlite，再搬目录 + 同事务改库；留 `--rollback` 出口）。
+  - 历史平铺目录的一次性迁移已完成，对应迁移脚本已退役；新库一律直接按三级分类写入。
   - **交付物识别**（`executor-outputs.ts`）：只认**编辑 IO / App Mode 勾选为
     output 的节点**（`workflowTemplate.workflowIO`，子图条目按 `hostNodeId`
     拼成 `host:inner`）；没勾选的节点整格不算产物——images / 视频 / 音频 /
@@ -3084,7 +3084,13 @@
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
   透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
-  `rubricVersion` 仍可回看；
+  `rubricVersion` 仍可回看；**六个评审对象各有动漫专属量表**（`script-anime-v1` / `shot-anime-v1` /
+  `character-anime-v1` / `characterPortrait-anime-v1` / `characterThreeView-anime-v1` / `shotImage-anime-v1`），
+  都带 `appliesTo: ["animation"]` 与硬维度（剧本：篇幅节奏 / 可拍性 / 关键姿态；分镜：关键姿态 / 景别与机位角度；
+  角色卡：设定具象度 / 配色；定妆照：脸部完整度 / 与角色卡一致；三视图：三视图比例 / 发型与瞳色），
+  项目 `type = animation` 时各阶段按 `appliesTo` 自动选中，剧本评审入口的维度名也按项目类型取表；
+  分镜的景别与机位角度**拆成两个字段**（`shotType` 景别 + `cameraAngle`：平视 / 仰拍 / 俯拍 / 顶拍 / 斜角），
+  「低角度特写」可表达、可评审（老数据的 `poi` / `pod` 由归一器拆进 `cameraAngle`）；
   ⑦ 视觉评审不再回落主文本模型：`getVisionLLMConfig` 只选显式声明图片输入的启用模型，没有可用多模态
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），

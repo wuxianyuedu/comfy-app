@@ -12,8 +12,8 @@
 
 - **反模式速查表**（Code Review 时逐条对照）→ [14](14-反模式速查表.md)
 - **提交前自查清单**（提交前扫一遍，拦住 80% 问题）→ [13.1](13-提交与-code-review.md#131-提交前自查清单)
-- **CHANGELOG 记什么 / 不记什么**（发版前对照）→ [13.10](13-提交与-code-review.md#1310-changelog-记录规范)
-- **门禁脚本的结论行怎么写**（绿 / 跳过 / 红三态、一条判决一行）→ [13.5.29](13-提交与-code-review.md#13529-判据之间说同一件事一条判决一行三态分明isssue-2506-2507)
+- **CHANGELOG 记什么 / 不记什么**（发版前对照）→ [13.10](changelog-and-issue-workflow.md#1310-changelog-记录规范)
+- **门禁脚本的结论行怎么写**（绿 / 跳过 / 红三态、一条判决一行）→ [CI 门禁与失败排查](ci-gates-and-troubleshooting.md)
 - **注释写什么**（只写当前 Why，历史归 git）→ [12.4](12-代码组织与文件结构.md#124-注释规范只写当前代码的-why)
 - **源码里别塞控制字节**（一个 NUL 就让整个文件变二进制、评审与检索全失效）→ [12.11](12-代码组织与文件结构.md#1211-源码里禁止内嵌控制字符nul-让整个文件变二进制机器强制)
 - **改 `src/lib/**` 之前**（它曾是四类门禁的盲区：分层、文件/函数长度、覆盖率、安全）→ [18](18-lib层规范.md)
@@ -43,6 +43,34 @@
 17. [UI 与逻辑分离（全库分批推进计划 + 棘轮护栏）](17-UI与逻辑分离.md)
 18. [lib 层规范（门禁与边界）](18-lib层规范.md)
 19. [代码质量最严规范（数字 ⇄ 执行者 ⇄ 存量）](19-代码质量最严规范.md)
+
+## 超大章拆分分篇
+
+`13` / `16` / `11` / `launch-and-build` 四篇超大规范已按主题拆分；母章保留现行入口与导航，历史事故经过与逐次实测读数从规范正文剥离，需要追溯时查 git 历史。
+
+规范文档设**软预算**：单篇建议不超过 800–1000 行，超限时优先按主题继续拆分（评审提示，非硬门禁）。
+
+- **13 章（提交与 Code Review）**
+  - [CI 门禁与失败排查](ci-gates-and-troubleshooting.md)
+  - [CHANGELOG 与诉求单工作流](changelog-and-issue-workflow.md)
+  - [上线诊断、CI 排障与回帖](ship-diagnosis-and-replies.md)
+- **16 章（shadcn/ui 与表单校验）**
+  - [UI 基元复用与治理](ui-primitive-reuse-rules.md)
+  - [UI 故事与注入层治理](ui-storybook-governance.md)
+  - [UI 浮层层级与 z-index 刻度](ui-overlay-z-index.md)
+- **11 章（测试与可观测性）**
+  - [E2E 与视觉回归](testing-e2e-visual.md)（§11.8–§11.9）
+  - [Tauri 壳测试与本地门禁](testing-shell-and-local-gates.md)（§11.10–§11.12）
+  - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16、§11.29–§11.31）
+  - [测试环境与并发](testing-env-and-concurrency.md)（§11.17–§11.19）
+  - [静态契约测试](testing-static-contracts.md)（§11.20–§11.24）
+  - [棘轮与清单台账](testing-ratchets-inventory.md)（§11.25–§11.28）
+- **launch-and-build（启动与构建流程）**
+  - [启动预检与进程树管理](launch-preflight-and-process.md)（§2–§3）
+  - [日志布局与排障手册](launch-logs-and-troubleshooting.md)（§4–§5）
+  - [构建流水线与产物](build-pipeline.md)（§7.0–§7.4）
+  - [桌包成品档与发布](desktop-packaging.md)（§7.5–§7.7）
+  - [Windows 与跨平台规范](windows-and-cross-platform.md)（§8–§9）
 
 ## 使用方式
 

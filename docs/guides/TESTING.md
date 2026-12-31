@@ -9,13 +9,17 @@
 ## 快速开始
 
 ```bash
-pnpm test               # 全量单测（vitest run；并发由 scripts/ci/ci-load.mjs 按平台档推导——本地 16 核 ⇒ 8 worker，约 10~16 分钟）
-pnpm test:coverage      # 同一套全量 + v8 覆盖率与棘轮门槛
+pnpm test               # 默认快速层：unit + integration（不含 gate/CI 测试；＃7913）
+pnpm test:unit          # 只跑 unit 层
+pnpm test:integration   # 只跑 integration 层（tRPC / SQLite / 文件系统 / API）
+pnpm test:gates         # 只跑 gate 层（scripts/ci、scripts/gates、ship、文档/配置校验）
+pnpm test:full          # 全量单测（含 gate 层；排除已知基线失败文件）
+pnpm test:coverage      # 全量 + v8 覆盖率与棘轮门槛
 pnpm check:all          # 一键完整门禁：typecheck / eslint 零警告 / 格式棘轮 / 全量+覆盖率
 pnpm typecheck          # tsc --noEmit
 pnpm test:file <文件>   # 只跑指定文件（跨平台入口，见 tools/start/run-tests.ps1）
+pnpm test:budget        # 测试规模 / 慢用例盘点（只读，规范 §11.31）
 pnpm test:e2e           # Playwright 全量 E2E，跑绿即记「每天首次」账
-pnpm run test:coverage  # 全量单测 + 覆盖率棘轮（走 full-suite-run.mjs，跑绿即记）
 pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 + 冒烟，跑绿即记）
 ```
 
@@ -31,6 +35,54 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   （固定守护清单 + 沿静态 import 图解析出的那一层）2026-10-20 起由平台侧执行，
   2026-11-02 起并入每日全量单测（ISSUE #3052：增量面是全量子集，规范 §13.5.8 / §13.5.25），
   本地只剩 `pnpm test` / `pnpm check:all` 的全量入口。
+
+### 分层运行（＃7913）
+
+测试按**成本与目的**拆成三层，默认 `pnpm test` 只跑 `unit + integration`，gate/CI 脚本测试
+不再挤占日常反馈环：
+
+| 命令                                    | 层                 | 范围                                                     |
+| --------------------------------------- | ------------------ | -------------------------------------------------------- |
+| `pnpm test`                             | unit + integration | 默认快速反馈（配置 `vitest.fast.config.ts`）             |
+| `pnpm test:unit`                        | unit               | 纯函数、hooks、组件行为                                  |
+| `pnpm test:integration`                 | integration        | tRPC router、临时 SQLite、文件系统、API 路由             |
+| `pnpm test:gates`                       | gate               | `scripts/ci`、`scripts/gates`、`ship`、文档/配置校验脚本 |
+| `pnpm test:e2e`                         | e2e                | Playwright 关键用户流程                                  |
+| `pnpm test:coverage` / `pnpm test:full` | 全量               | 含 gate 层的完整套件                                     |
+
+分层归属由 `scripts/affected-tests/test-layers.mjs` 统一判定（`tests/` 下引用 `scripts/**`
+或门禁/CI/ship 目录的用例归 gate；`tests/integration/**`、`*.integration.test.*`、
+`src/server/**`、`src/app/api/**` 等归 integration；其余归 unit），配置文件只负责把各层
+拆成 node / happy-dom 两档；判据见 `tests/test-layers.test.ts`。
+
+### 统一测试脚手架 `tests/harness`
+
+新用例优先从 `tests/harness` 取公共夹具（完整职责边界见规范 §11.29）：
+
+- `createTestDb()`：临时内存 SQLite + `seed` 工厂 + `reset()` / `dispose()`；
+- `createCaller(options)`：统一 tRPC ctx / 身份，走真实主路由；
+- `createTempRepo(options)`：临时文件树 / 可选 git 仓库，结束 `dispose()`（`defineGateRepo` 复用同一内核）；
+- `renderFeature(ui, options)`：真实 QueryClient + tRPC 管线，默认包 `ToastProvider`；
+- `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`：外部边界 fake；
+- `test` / `expect`：Vitest `test.extend` fixture（`fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`，自动收尾）。
+
+原有 `tests/helpers/**` 专项夹具继续保留；两者职责不重叠。
+
+### 测试替身边界
+
+测试只替外部边界（网络 / 时间 / 随机 / 文件 / 子进程 / 数据库 / 日志 / 鉴权等基础设施），
+不要新增业务模块整模块 `vi.mock`：用参数注入 / 工厂 / adapter 传 fake，真实数据层用 `createTestDb()`，
+前端数据态走 MSW + 真实 tRPC 管线。新增业务模块 mock 会被 pre-commit 的
+`scripts/gates/check-test-boundary-mocks.cjs --staged` 阻断（口径见规范 §11.30）；
+`node scripts/gates/check-test-boundary-mocks.cjs --report` 可看存量趋势。
+
+### 测试维护预算与 flaky 治理
+
+- 测试文件目标 ≤ 300 行（>500 行受存量棘轮约束、>900 行硬闸阻断）；把大文件按行为主题拆开，不要再塞新断言。
+- 单条用例目标 < 1 秒；慢用例必须写明慢的原因并优先注入边界 fake，不靠抬高 `testTimeout` / 临时乘数。
+- 默认 `pnpm test` 不跑长时间真实子进程 / 全仓扫描；脚本 / 门禁类用例归 `pnpm test:gates`。
+- flaky：隔离复跑定性 → 限时修复 → 到期删除，不允许永久 `.skip` 或无限放大超时；完整口径见规范 §11.31。
+- 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。
 
 ## 单元测试（Vitest）
 

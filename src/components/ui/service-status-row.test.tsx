@@ -71,7 +71,11 @@ describe("状态行视图：都接上了这套判据", () => {
   const llmLocalBody = readViewBody("../../app/(main)/settings/components/LlmLocalSection.tsx");
   const databaseBody = readViewBody("../../app/(main)/settings/components/DatabaseSection.tsx");
   const comfyBody = readViewBody("../studio/comfyui/ComfyuiControlView.tsx");
-  const viewBody = [llmLocalBody, databaseBody, comfyBody].join("\n");
+  /* 按钮组不按 Action 子块的模块边界散落：ComfyUI 页那一条已迁进
+   * `ComfyuiControlViewParts.tsx`（`ComfyuiStatusActions`），页面本体只留布局 ——
+   * 所以「STATUS_ACTIONS_CLASS 用了几处」要连那份一起数。 */
+  const comfyPartsBody = readViewBody("../studio/comfyui/ComfyuiControlViewParts.tsx");
+  const viewBody = [llmLocalBody, databaseBody, comfyBody, comfyPartsBody].join("\n");
   /* StatusButton 原语单独取：只留 `StatusButton` 的函数体，避免把文档注释里
    * 「这里此前是第二个 `<button>` 实现」这类**说明**当成实现（判据自身的
    * 注释剥离教训见 check-ui-primitives.cjs 的 stripComments）。 */

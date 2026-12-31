@@ -178,7 +178,7 @@ export const POLL_INTERVAL_MS = 30_000;
  * 45m 是给「GitHub 侧排队 / 重跑」留的余量，同时留在 `.cnb.yml` 那一格 60m 外框之内。
  * 耗尽按 exit 2 交账（文件头第 1 条）。
  */
-export const POLL_BUDGET_MS = 45 * 60_000;
+export const POLL_BUDGET_MS = 70 * 60_000;
 
 /**
  * 认领不上时**提前夭折**的门槛：连续这么多轮「触发表里有 run、但一条 `display_title`

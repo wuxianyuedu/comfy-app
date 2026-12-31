@@ -12,9 +12,10 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync, spawnSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
+const { absentFromTrackedTree } = require("../lib/tracked-tree.cjs");
 const {
   analyzeCoverageThresholds,
   loadBaselineCoverageThresholds,
@@ -25,7 +26,6 @@ const {
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
-const { resolveRepoRoot } = require("../lib/git-dir.mjs");
 
 const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
 const LEDGER_REL = "scripts/gates/.gate-thresholds.json";
@@ -297,48 +297,8 @@ function analyze({
  * @param {string} file 仓库根相对路径
  * @returns {boolean} true = 这份账目在这一轮的对象树上缺席（不是它陈旧）
  */
-/**
- * 这棵树**自带版控身份**吗（`git rev-parse --show-toplevel` 答得出来）。
- *
- * 不用 `fs.existsSync(path.join(root, ".git"))`：那是硬拼 `.git` 路径，而
- * `scripts/lib/git-dir.mjs` 是「`.git` 可能是文件、可能被 `GIT_DIR` 挪走」的唯一实现
- * （`check-git-dir-literal-scan` 就是用来拦这种硬拼的）。结果缓存一次 —— 这条判据
- * 每轮要给每条账目问一遍，而 `git rev-parse` 是子进程。
- *
- * @returns {boolean}
- */
-let gitCheckoutCache = /** @type {boolean | null} */ (null);
-function isGitCheckout() {
-  if (gitCheckoutCache === null) {
-    gitCheckoutCache = resolveRepoRoot(ROOT) !== null;
-  }
-  return gitCheckoutCache;
-}
-
-/* 一次 `git ls-files -z` 取全树集合，换掉逐条 `--error-unmatch`（判据语义不变）。 */
-let treeFilesCache = /** @type {Set<string> | false | null} */ (null);
-function treeFiles() {
-  if (treeFilesCache === null) {
-    const r = spawnSync("git", ["-c", "core.quotePath=false", "ls-files", "-z"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    treeFilesCache =
-      r.error || r.status !== 0 ? false : new Set(r.stdout.split("\0").filter((x) => x !== ""));
-  }
-  return treeFilesCache;
-}
-
 /** @param {string} file 仓库根相对路径 */
-function absentInTree(file) {
-  /* 夹具 / 非检出没有「另一棵树」，回落老口径（同 check-ts-nocheck-ledger.cjs）。 */
-  if (!isGitCheckout()) {
-    return false;
-  }
-  const files = treeFiles();
-  return files === false ? false : !files.has(file.replaceAll("\\", "/"));
-}
+const absentInTree = (file) => absentFromTrackedTree(ROOT, file);
 
 /**
  * 读一份判据源码；这一轮的对象树上没有它时返回 `null`。

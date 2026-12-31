@@ -139,6 +139,7 @@ pnpm check
 
 ```bash
 pnpm status:checkout              # HEAD / 脏文件 / stash / worktree / 上次 ship 结论 / 本检出实例（缺省零网络，--fetch 只刷新引用）
+pnpm work:status                  # 开发状态一屏只读总览：领取中 / 高优待办 / CI 红单 / 开放 PR 与 CI 原值 / 可收分支 / 本检出实例（--json / --offline / --limit）
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
 pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
 pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）

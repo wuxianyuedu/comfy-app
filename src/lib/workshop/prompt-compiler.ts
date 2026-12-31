@@ -8,11 +8,17 @@
  *（size / dialogue / referenceRoles / negativePrompt）。
  */
 import { asRecord } from "~/lib/is-record";
-import { appendPromptOnce, SHOT_KEYWORDS, CAMERA_MOVE_KEYWORDS } from "./prompt-builder";
+import {
+  appendPromptOnce,
+  CAMERA_ANGLE_KEYWORDS,
+  SHOT_KEYWORDS,
+  CAMERA_MOVE_KEYWORDS,
+} from "./prompt-builder";
 import type { PromptDialect } from "./prompt-dialect";
 import { linkedCharacterNames, visualBibleForCharacter, visualBibleForShot } from "./visual-bible";
 import {
   normalizeCameraMove,
+  resolveCameraAngle,
   type Character,
   type ProjectMeta,
   type Scene,
@@ -203,6 +209,7 @@ export type ShotModelPromptInput = {
       | "characterIds"
       | "description"
       | "shotType"
+      | "cameraAngle"
       | "cameraMove"
       | "descriptionEn"
       | "dialogue"
@@ -243,7 +250,11 @@ export function compileShotModelPrompt(input: ShotModelPromptInput): string {
   });
   const move = normalizeCameraMove(shot.cameraMove);
   const shotKeyword = SHOT_KEYWORDS[shot.shotType ?? ""] ?? "";
+  const angle = resolveCameraAngle(shot.cameraAngle, shot.shotType);
+  const angleKeyword = angle === undefined ? "" : (CAMERA_ANGLE_KEYWORDS[angle] ?? "");
   const moveKeyword = CAMERA_MOVE_KEYWORDS[move] ?? "";
+  /* 景别与机位角度正交：两个关键词都进提示词（「低角度特写」= close-up + low angle）。 */
+  const framingKeywords = [shotKeyword, angleKeyword].filter((piece) => piece !== "").join(", ");
   const light = lightHintOf(shot);
   const styleTrigger = styleTriggerOf(input.style, characters);
   const subjectTags = characterSubjectTags(characters);
@@ -256,7 +267,7 @@ export function compileShotModelPrompt(input: ShotModelPromptInput): string {
       styleTrigger,
       subjectTags,
       description.tags,
-      shotKeyword,
+      framingKeywords,
       moveKeyword,
       light,
       visualBible,
@@ -269,7 +280,7 @@ export function compileShotModelPrompt(input: ShotModelPromptInput): string {
     return joinSentence([
       description.text,
       subjectText,
-      shotKeyword,
+      framingKeywords,
       moveKeyword,
       light,
       styleTrigger,
@@ -282,7 +293,7 @@ export function compileShotModelPrompt(input: ShotModelPromptInput): string {
     styleTrigger,
     subjectText,
     description.text,
-    shotKeyword,
+    framingKeywords,
     moveKeyword,
     light,
     visualBible,

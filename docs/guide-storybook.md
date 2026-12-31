@@ -369,7 +369,7 @@ hook（`use-*.ts`）不算（它们没有可看的东西，判据是单测）。
 **业务目录（`studio/` / `workshop/`）不在那张棘轮里**：它的分母只看 `ui/`。
 那两棵树的铺法是**按「数据从哪来」分档**（纯 props / 结构化入参 / 运行期环境），
 口径与「哪一档刻意不写」见规范
-[16 §16.2.3.9](standards/16-shadcn-ui与表单校验.md#16239-业务目录studio--workshop的-story按有没有数据依赖逐件分档)。
+[16 §16.2.3.9](standards/ui-storybook-governance.md#16239-业务目录studio--workshop的-story按有没有数据依赖逐件分档)。
 无论哪一档，**派生量都不许在 story 里手抄**：百分比调 `stageProgressPct()`、
 尺寸摘要调 `shotSizeSummary()`、脏数据结论调 `auditDraftElements()` —— 手抄的数字
 在改了常量之后仍然「看着正常」，那是这一批最想消掉的假形态。
@@ -409,7 +409,7 @@ hook（没有 DOM 形态，判据是用例）、只有出错时才渲染的边�
   （pre-commit D 组就是这么调它的）。
 - 枚举来源的判据：`tests/storybook-cva-variant-source.test.ts` 与
   `scripts/devtools/storybook-check.mjs`（共用 `scripts/storybook-checks/cva-variant-source.mjs`
-  的纯函数，AST 判；详细口径见规范 [16 §16.2.3.4](standards/16-shadcn-ui与表单校验.md#16234-故事里的枚举清单从-props-派生不要从-cva-的返回值上取)）。
+  的纯函数，AST 判；详细口径见规范 [16 §16.2.3.4](standards/ui-storybook-governance.md#16234-故事里的枚举清单从-props-派生不要从-cva-的返回值上取)）。
   它与下面那条配置契约**守的不是同一件事**：这条管「故事文件自己怎么写」。
 - 配置契约的判据：`tests/storybook-config.test.ts`（进 `FIXED_STRUCTURAL_TESTS`）
   —— 它守的是那四种「**构建全都成功**」的错法：`stories` glob 写错（侧栏空着）、
@@ -446,4 +446,4 @@ hook（没有 DOM 形态，判据是用例）、只有出错时才渲染的边�
   落到 `import.meta.env`，落不到本仓读取面用的 `process.env`）；
   ② `next/navigation` 需要 `parameters.nextjs.appDirectory = true`
   （本仓只有 app 目录，按官方口径全局开）。
-- 跨平台形态登记在 [launch-and-build.md §9.5](standards/launch-and-build.md#95-跨平台动作对照表ps1-与-mjs-不许分叉机器强制)。
+- 跨平台形态登记在 [launch-and-build.md §9.5](standards/windows-and-cross-platform.md#95-跨平台动作对照表ps1-与-mjs-不许分叉机器强制)。

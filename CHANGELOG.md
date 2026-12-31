@@ -7,10 +7,10 @@
 > **本文件不要直接手改**：新条目先进 `changelog.d/<issue号>-<slug>.md` 碎片
 > （一件变更一个文件），由 `node scripts/docs/merge-changelog-fragments.mjs` 并入这里。
 > 这样并行分支不会在同一份文本上撞车，见
-> [前端工程规范 §13.10.5](docs/standards/13-提交与-code-review.md#13105-碎片化落地改-changelogd不改-changelogmd)。
+> [前端工程规范 §13.10.5](docs/standards/changelog-and-issue-workflow.md#13105-碎片化落地改-changelogd不改-changelogmd)。
 >
 > **什么该记 / 什么不该记**，见
-> [前端工程规范 §13.10](docs/standards/13-提交与-code-review.md#1310-changelog-记录规范)。
+> [前端工程规范 §13.10](docs/standards/changelog-and-issue-workflow.md#1310-changelog-记录规范)。
 > 简述：外部可见的功能、行为变更、破坏性变更、影响升级的修复才进本文件；
 > 内部重构、lint/类型清理、注释与文档修订一律归 `git log`。
 

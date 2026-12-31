@@ -63,11 +63,7 @@ export function useHistoryFilters(args: {
     },
     { immediate: false, ms: 60_000 },
   );
-  const dateFrom = useMemo(() => {
-    // dayKey 仅作午夜刷新触发器：dateRangeStart 内部读取当前时间。
-    void dayKey;
-    return dateRangeStart(dateRange);
-  }, [dateRange, dayKey]);
+  const dateFrom = useMemo(() => dateRangeStart(dateRange, new Date(dayKey)), [dateRange, dayKey]);
 
   /* 项目筛选候选：读服务端项目表（只取 id/name；5 分钟陈旧窗口）。 */
   const projectsQ = useQuery(

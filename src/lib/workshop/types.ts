@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { isPlainRecord } from "~/lib/is-record";
 import type { FilmOutputSpec } from "~/lib/film/film-output";
-import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
+import { cameraAngleField, normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
 
 export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
@@ -34,7 +34,7 @@ export const PROJECT_TYPES = [
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 /** `ProjectType` 运行期守卫：外来值收进 union，不在词表返回 false，由调用点按自己的口径回落。 */
 export function isProjectType(v: unknown): v is ProjectType {
-  return PROJECT_TYPES.some((candidate) => candidate === v);
+  return (PROJECT_TYPES as ReadonlyArray<unknown>).includes(v);
 }
 /* 剧本里的一个场景。 */
 export type Scene = {
@@ -93,8 +93,6 @@ export const SHOT_TYPES = [
   "medium", // 中景
   "close", // 近景
   "extreme_close", // 特写
-  "poi", // 仰拍
-  "pod", // 俯拍
 ] as const;
 export type ShotType = (typeof SHOT_TYPES)[number];
 
@@ -104,7 +102,7 @@ export const DEFAULT_SHOT_TYPE: ShotType = "medium";
  *  不在清单里的一律回落默认档 —— 不抛错（一条镜头的景别写错不该毁掉整批解析），
  *  但也不放它进类型系统。 */
 function isShotType(v: unknown): v is ShotType {
-  return typeof v === "string" && SHOT_TYPES.some((type) => type === v);
+  return typeof v === "string" && (SHOT_TYPES as ReadonlyArray<string>).includes(v);
 }
 
 export function normalizeShotType(raw: unknown): ShotType {
@@ -117,8 +115,6 @@ export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   medium: "中景",
   close: "近景",
   extreme_close: "特写",
-  poi: "仰拍",
-  pod: "俯拍",
 };
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   short_video: "短视频",
@@ -231,7 +227,7 @@ function includesEnumValue<const T extends ReadonlyArray<string>>(
   values: T,
   value: unknown,
 ): value is T[number] {
-  return typeof value === "string" && values.some((candidate) => candidate === value);
+  return typeof value === "string" && (values as ReadonlyArray<unknown>).includes(value);
 }
 
 function optionalEnum<const T extends ReadonlyArray<string>>(values: T) {
@@ -369,6 +365,8 @@ export const shotBaseSchema = z.object({
     .string()
     .transform((value) => normalizeCameraMove(value))
     .optional(),
+  /** 机位角度（与景别正交）：仰拍 / 俯拍等不再挤在 `shotType` 里，老数据的 `poi` / `pod` 由归一器拆出。 */
+  cameraAngle: cameraAngleField,
   description: z.string().default(""),
   descriptionEn: z.string().optional(), // 画面描述
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感

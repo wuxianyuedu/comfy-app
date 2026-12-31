@@ -85,6 +85,10 @@ export const SCRIPT_GROUPS: Array<{
       { name: "deps:unused", fallback: "未使用依赖 / 未引用文件 / 幽灵依赖只读盘点" },
       { name: "agent:index", fallback: "本地代码索引就绪读数（--init 才建索引）" },
       { name: "status:checkout", fallback: "本检出状态（分支 / 脏文件 / 在跑实例）" },
+      {
+        name: "work:status",
+        fallback: "开发状态一屏只读总览（领取中 / 高优待办 / 开放 PR 与 CI / 可收分支）",
+      },
       { name: "inspect:runtime", fallback: "运行期读数（进程 / 端口 / 库）" },
       { name: "dev:status", fallback: "各检出开发实例总览（端口 / 内存 / 连接数，只读）" },
       { name: "dev:clean", fallback: "收掉孤儿开发实例（默认只列计划，--apply 才真收）" },
