@@ -18,6 +18,7 @@ pnpm test:coverage      # 全量 + v8 覆盖率与棘轮门槛
 pnpm check:all          # 一键完整门禁：typecheck / eslint 零警告 / 格式棘轮 / 全量+覆盖率
 pnpm typecheck          # tsc --noEmit
 pnpm test:file <文件>   # 只跑指定文件（跨平台入口，见 tools/start/run-tests.ps1）
+pnpm test:budget        # 测试规模 / 慢用例盘点（只读，规范 §11.31）
 pnpm test:e2e           # Playwright 全量 E2E，跑绿即记「每天首次」账
 pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 + 冒烟，跑绿即记）
 ```
@@ -74,6 +75,14 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 前端数据态走 MSW + 真实 tRPC 管线。新增业务模块 mock 会被 pre-commit 的
 `scripts/gates/check-test-boundary-mocks.cjs --staged` 阻断（口径见规范 §11.30）；
 `node scripts/gates/check-test-boundary-mocks.cjs --report` 可看存量趋势。
+
+### 测试维护预算与 flaky 治理
+
+- 测试文件目标 ≤ 300 行（>500 行受存量棘轮约束、>900 行硬闸阻断）；把大文件按行为主题拆开，不要再塞新断言。
+- 单条用例目标 < 1 秒；慢用例必须写明慢的原因并优先注入边界 fake，不靠抬高 `testTimeout` / 临时乘数。
+- 默认 `pnpm test` 不跑长时间真实子进程 / 全仓扫描；脚本 / 门禁类用例归 `pnpm test:gates`。
+- flaky：隔离复跑定性 → 限时修复 → 到期删除，不允许永久 `.skip` 或无限放大超时；完整口径见规范 §11.31。
+- 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。
 
 ## 单元测试（Vitest）
 
