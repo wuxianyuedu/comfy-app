@@ -110,7 +110,7 @@ export function runCleanup({ confirmed, log = (s) => process.stdout.write(`${s}\
         ["scripts/devtools/worktree-remove.mjs", target.path],
         {
           cwd: ROOT,
-          timeoutMs: 120_000,
+          timeoutMs: 900_000, // 真 node_modules 目录的递归删除可能远超 2 分钟
           echo: true,
         },
       );

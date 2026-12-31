@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 /**
- * scripts-inventory.mjs —— scripts 全量入口调用图盘点与只降不增规模基线。
+ * scripts-inventory.mjs —— scripts 全量入口调用图盘点与规模趋势读数。
  *
  * 它回答什么：每个 scripts/ 文件「谁在调它、属于哪条链、拖着哪些用例、最近改动日期」，
- * 以及全量规模（文件数 / 行数 / gates 数 / package.json 脚本数）相对已登记基线的升降。
+ * 以及全量规模（文件数 / 行数 / gates 数 / package.json 脚本数）相对登记快照的升降。
  * 它不删文件、不改判据；发现「既无真实调用者又未登记为独立工具」时由 --check 报红，
  * 让人逐条读代码确认后再删（盘点不是判决，判据只回答机械事实）。
+ *
+ * 硬判据（--check 只拦这两类）：
+ *   · 无真实调用者 / 仅自身用例引用的脚本 = 0（独立工具必须逐条登记）；
+ *   · 独立工具登记指向的文件存在且写明理由（> 6 字符）。
+ * 规模数（scriptFiles / scriptLines / gateFiles / packageScripts）**只是趋势读数**：
+ * 功能增长会自然抬高它们，不作为只降不增门槛（否则每个新增脚本的 PR 都要靠上调
+ * 基线消红，形成与规则相反的固化动作）。
  *
  * 真实入口面（不抄第二份清单，全部现算）：
  *   package.json 的 scripts、.githooks/*、.cnb.yml、.github/workflows/*、tools/**，
@@ -16,24 +23,44 @@
  *   pnpm scripts:inventory                 # 摘要 + 无引用候选
  *   pnpm scripts:inventory --json          # 结构化读数
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
- *   pnpm scripts:inventory --check         # 规模只降不增 + 无引用候选为零
+ *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + 本次 diff 贡献（趋势读数）
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import {
+  collectDiffContribution,
+  formatDiffContribution,
+  hasDiffChanges,
+  resolveDiffBase,
+} from "./scripts-inventory-diff.mjs";
+import {
+  checkInventory,
+  registryProblems,
+  TAG,
+  trendSummary,
+} from "./scripts-inventory-checks.mjs";
+
+export {
+  collectDiffContribution,
+  formatDiffContribution,
+  resolveDiffBase,
+} from "./scripts-inventory-diff.mjs";
+export { checkInventory, registryProblems, trendSummary } from "./scripts-inventory-checks.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const BASELINE_REL = "scripts/devtools/.scripts-inventory-baseline.json";
-const TAG = "[scripts:inventory]";
 /** 路径与文件名 token：扩展名长的排前面，避免 .json 被 .js 截短。 */
 const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py|md|zip|vrm)/g;
 
 /** @typedef {{role: string, source: string, line: number}} CallerHit */
 /** @typedef {{scripts: Array<string>, callers: Map<string, Array<CallerHit>>, entrySeeds: Set<string>, baseIndex: Map<string, Array<string>>}} Graph */
-/** @typedef {{max: Record<string, number>, independent: Array<{path: string, kind: string, why: string}>}} Baseline */
+/** @typedef {{trend: Record<string, number>, independent: Array<{path: string, kind: string, why: string}>}} Baseline */
 /** @typedef {{path: string, stage: string, status: string, why: string, lines: number, mtime: string, entrySources: Array<string>, callers: Array<string>, tests: Array<string>, docs: Array<string>}} Row */
-/** @typedef {{measured: Record<string, number>, max: Record<string, number>, problems: Array<Row>, rows: Array<Row>}} Inventory */
+/** @typedef {{measured: Record<string, number>, trend: Record<string, number>, problems: Array<Row>, registryProblems: Array<string>, rows: Array<Row>}} Inventory */
+/** @typedef {{ref: string, sha: string}} DiffBase */
+/** @typedef {{filesAdded: number, filesModified: number, filesDeleted: number, linesAdded: number, linesDeleted: number, netLines: number, gatesAdded: number, addedPaths: Array<string>}} DiffContribution */
 
 /** 解析参数；拼错即退 2，不静默回落到全表。
  * @param {string[]} argv
@@ -75,7 +102,7 @@ export function trackedFiles(root) {
   return out.split(/\r?\n/).filter((s) => s !== "");
 }
 
-/** 读取基线（含规模上限与独立工具登记）；格式不对直接抛。
+/** 读取基线（含规模趋势快照与独立工具登记）；格式不对直接抛（旧版 max 键不再认）。
  * @param {string} root
  * @returns {Baseline}
  */
@@ -84,11 +111,11 @@ export function readBaseline(root) {
   if (
     typeof raw !== "object" ||
     raw === null ||
-    typeof raw.max !== "object" ||
-    raw.max === null ||
+    typeof raw.trend !== "object" ||
+    raw.trend === null ||
     !Array.isArray(raw.independent)
   ) {
-    throw new Error("规模基线格式不对");
+    throw new Error("盘点基线格式不对（需要 trend 与 independent）");
   }
   return /** @type {Baseline} */ (raw);
 }
@@ -390,38 +417,11 @@ export function buildInventory(root, baseline) {
       gateFiles: rows.filter((r) => r.path.startsWith("scripts/gates/")).length,
       packageScripts: Object.keys(pkg.scripts ?? {}).length,
     },
-    max: baseline.max,
+    trend: baseline.trend,
     problems: rows.filter((r) => r.status === "unreferenced" || r.status === "test-only"),
+    registryProblems: registryProblems(root, baseline),
     rows,
   };
-}
-
-/** 只降不增判据 + 无引用候选为零；返回退出码。
- * @param {Inventory} inv
- * @returns {number}
- */
-export function checkInventory(inv) {
-  const bad = [];
-  for (const [key, limit] of Object.entries(inv.max)) {
-    const now = inv.measured[key];
-    if (typeof now !== "number" || typeof limit !== "number") {
-      bad.push(`${key} 读数不可比`);
-    } else if (now > limit) {
-      bad.push(`${key} 涨过基线：当前 ${now} > 上限 ${limit}`);
-    }
-  }
-  for (const r of inv.problems) {
-    bad.push(`${r.path}：${r.why}`);
-  }
-  if (bad.length > 0) {
-    console.error(`${TAG} 未过（${bad.length} 条）：`);
-    for (const line of bad) {
-      console.error(`  - ${line}`);
-    }
-    return 1;
-  }
-  console.log(`${TAG} 规模未涨、无无引用脚本 ✓`);
-  return 0;
 }
 
 /** @param {string[]} argv @returns {number} */
@@ -431,12 +431,20 @@ export function main(argv = process.argv.slice(2)) {
     console.error(`${TAG} ${args.bad.join("；")}`);
     return 2;
   }
+  /** @type {Inventory} */
   let inv;
   try {
     inv = buildInventory(ROOT, readBaseline(ROOT));
   } catch (error) {
     console.error(`${TAG} 取不到事实：${error instanceof Error ? error.message : String(error)}`);
     return 2;
+  }
+  /** @type {{base: DiffBase | null, diff: DiffContribution | null}} */
+  let checkContext = { base: null, diff: null };
+  if (args.check) {
+    const base = resolveDiffBase(ROOT);
+    const diff = base ? collectDiffContribution(ROOT, base.sha) : null;
+    checkContext = { base, diff };
   }
   if (args.report) {
     const target = path.isAbsolute(args.report) ? args.report : path.join(ROOT, args.report);
@@ -445,16 +453,40 @@ export function main(argv = process.argv.slice(2)) {
     console.log(`${TAG} 全量清单已落盘：${target}`);
   }
   if (args.json) {
+    const diffContribution =
+      checkContext.diff && checkContext.base
+        ? {
+            base: checkContext.base.ref,
+            baseSha: checkContext.base.sha,
+            ...checkContext.diff,
+          }
+        : null;
     console.log(
-      JSON.stringify({ measured: inv.measured, max: inv.max, problems: inv.problems }, null, 2),
+      JSON.stringify(
+        {
+          measured: inv.measured,
+          trend: inv.trend,
+          problems: inv.problems,
+          registryProblems: inv.registryProblems,
+          diffContribution,
+        },
+        null,
+        2,
+      ),
     );
   } else if (!args.report) {
-    console.log(
-      `${TAG} 规模：脚本 ${inv.measured["scriptFiles"]} 份 / ${inv.measured["scriptLines"]} 行 · gates ${inv.measured["gateFiles"]} 份 · package scripts ${inv.measured["packageScripts"]} 个`,
-    );
+    console.log(`${TAG} 规模趋势（${trendSummary(inv)}）`);
     console.log(`${TAG} 无真实调用者（含仅自身用例）：${inv.problems.length} 份`);
     for (const r of inv.problems) {
       console.log(`  - ${r.path}（${r.status}）`);
+    }
+    for (const line of inv.registryProblems) {
+      console.log(`  - ${line}`);
+    }
+    if (checkContext.base && checkContext.diff && hasDiffChanges(checkContext.diff)) {
+      for (const line of formatDiffContribution(checkContext.diff, checkContext.base)) {
+        console.log(line);
+      }
     }
   }
   return args.check ? checkInventory(inv) : 0;

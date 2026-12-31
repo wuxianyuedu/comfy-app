@@ -1,10 +1,10 @@
 /**
- * scripts 全量入口盘点与只降不增基线的契约。
+ * scripts 全量入口盘点与规模趋势读数的契约。
  *
  * 这条用例不发明第二套调用图口径，直接读 `scripts/devtools/scripts-inventory.mjs`
  * 的导出函数，钉住三件事：① 真实入口 / 代码 / 用例 / 文档的边分类与传递闭包；
- * ② 盘点基线里的独立工具逐条真实存在、无引用候选为零；③ 规模相对盘点前的实测值确有下降，
- * 且基线只许收紧不许上调。
+ * ② 硬判据：无引用/仅自身用例候选为零、独立工具登记逐条真实存在且写明理由；
+ * ③ 规模数（文件 / 行 / gates / package scripts）只是趋势读数：增长不判红，也不靠上调基线消红。
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -14,10 +14,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildGraph,
   buildInventory,
+  collectDiffContribution,
+  formatDiffContribution,
   main,
   parseArgs,
   readBaseline,
   reachableFrom,
+  resolveDiffBase,
   trackedFiles,
 } from "../scripts/devtools/scripts-inventory.mjs";
 
@@ -27,8 +30,6 @@ const SCRIPT = path.join(ROOT, "scripts/devtools/scripts-inventory.mjs");
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
-/** 盘点前的实测读数：文件数 / 代码行数 / gates 数 / package scripts 数。 */
-const BEFORE = { scriptFiles: 803, scriptLines: 298_625, gateFiles: 218, packageScripts: 162 };
 
 describe("scripts 入口盘点 —— 参数与事实读取", () => {
   it("只认约定的旗标，拼错直接进 bad 由入口退 2", () => {
@@ -136,21 +137,74 @@ describe("scripts 入口盘点 —— 调用图口径", () => {
   });
 });
 
-describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
-  it("每个 scripts 文件都有调用者或独立工具登记，规模只降不增", () => {
+describe("scripts 入口盘点 —— 本次 diff 贡献", () => {
+  it("相对基线统计新增/修改/删除与 gates 计数，并给出可核对的贡献行", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scripts-inv-diff-"));
+    const git = (...args: Array<string>): string =>
+      execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+        cwd: dir,
+        encoding: "utf8",
+      }).trim();
+    try {
+      git("init", "-q");
+      git("config", "user.email", "test@example.com");
+      git("config", "user.name", "test");
+      fs.mkdirSync(path.join(dir, "scripts/devtools"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "scripts/devtools/a.mjs"), "export const a = 1;\n");
+      fs.writeFileSync(path.join(dir, "scripts/devtools/old.mjs"), "export const old = 1;\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      const base = git("rev-parse", "HEAD");
+      git("update-ref", "refs/remotes/origin/master", base);
+      fs.writeFileSync(
+        path.join(dir, "scripts/devtools/a.mjs"),
+        "export const a = 1;\nexport const b = 2;\n",
+      );
+      fs.writeFileSync(path.join(dir, "scripts/devtools/new.mjs"), "export const n = 1;\n");
+      fs.mkdirSync(path.join(dir, "scripts/gates"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "scripts/gates/g.mjs"), "export const g = 1;\n");
+      git("rm", "-q", "scripts/devtools/old.mjs");
+      git("add", "scripts/devtools/new.mjs");
+
+      const resolved = resolveDiffBase(dir);
+      const diff = collectDiffContribution(dir, base);
+      expect(resolved).toEqual({ ref: "origin/master", sha: base });
+      if (!resolved || !diff) {
+        throw new Error("diff 贡献读取失败");
+      }
+      expect(diff).toEqual({
+        filesAdded: 2,
+        filesModified: 1,
+        filesDeleted: 1,
+        linesAdded: 5,
+        linesDeleted: 2,
+        netLines: 3,
+        gatesAdded: 1,
+        addedPaths: ["scripts/devtools/new.mjs", "scripts/gates/g.mjs"],
+      });
+      const text = formatDiffContribution(diff, resolved).join("\n");
+      expect(text).toContain(`相对 origin/master @ ${base.slice(0, 7)}`);
+      expect(text).toContain("新增 2 份 / 修改 1 份 / 删除 1 份");
+      expect(text).toContain("行数 +5 / -2（净 +3）");
+      expect(text).toContain("gates 新增 1 份");
+      expect(text).toContain("scripts/devtools/new.mjs");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("scripts 入口盘点 —— 全仓硬判据与退出码", () => {
+  it("每个 scripts 文件都有调用者或独立工具登记；规模数只作趋势读数", () => {
     const baseline = readBaseline(ROOT);
     const inv = buildInventory(ROOT, baseline);
 
     expect(inv.problems).toEqual([]);
-
-    for (const [key] of Object.entries(BEFORE)) {
-      const now = inv.measured[key];
-      const limit = inv.max[key];
-      if (now === undefined || limit === undefined) {
-        throw new Error(`${key} 缺少读数`);
-      }
-
-      expect(now, `${key} 超过基线（只降不增）`).toBeLessThanOrEqual(limit);
+    expect(inv.registryProblems).toEqual([]);
+    expect("max" in baseline).toBe(false);
+    for (const key of ["scriptFiles", "scriptLines", "gateFiles", "packageScripts"]) {
+      expect(typeof inv.measured[key], `${key} 缺实测读数`).toBe("number");
+      expect(typeof inv.trend[key], `${key} 缺趋势快照`).toBe("number");
     }
     for (const item of baseline.independent) {
       expect(
@@ -161,7 +215,7 @@ describe("scripts 入口盘点 —— 全仓基线与退出码", () => {
     }
   });
 
-  it("--check 与实际 CLI 退出码一致", () => {
+  it("--check 与实际 CLI 退出码一致", { timeout: 60_000 }, () => {
     expect(main(["--check"])).toBe(0);
     expect(main(["--bad-flag"])).toBe(2);
 
