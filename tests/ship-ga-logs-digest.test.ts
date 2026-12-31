@@ -439,6 +439,36 @@ describe("⑩ 其他判据证据形状：P/Z/✗/计数/裸路径/[没跑起来]
     expect(body).toContain("src/lib/core/repo-copy.ts → 命中");
   });
 
+  /* 现场（一张 PR 的判红日志）：`--brief` 报「失败点 2 条」，其中一条是
+   * `· tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）`
+   * —— 那是 `check-file-structure.cjs` 的 R5 **棘轮读数**（改过但没改大的收缩建议，
+   * 同格那一跑判绿），不是失败点。同族的 `· <文件>（3 处）` 照旧要收。 */
+  it("R5 棘轮读数行不是失败点，同族真红证据行（· <文件>（3 处））照旧是", () => {
+    const ratchet = [
+      "[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦）：1 个",
+      "  · tests/shell-gate.test.ts（基线 1307 行 > 推荐 500，本次 1305 行；建议收到 ≤ 1277 行）",
+    ];
+    expect(isFailureEvidenceLine(ratchet[1] ?? "")).toBe(false);
+    expect(extractFailureDigest(ratchet.join("\n")).total).toBe(0);
+    expect(renderCommentDigest(extractFailureDigest(ratchet.join("\n")))).toBe("");
+    /* 同族另一形（基础设施档的 `棘轮读数 <文件>（…）`）同样不是失败点。 */
+    expect(
+      isFailureEvidenceLine(
+        "  · 棘轮读数 scripts/gates/big.mjs（基线 900 行 > 推荐 500，本次 890 行；建议收到 ≤ 870 行）",
+      ),
+    ).toBe(false);
+    /* 判红那一档括注写的是「当前」：那不是读数，收进失败点。 */
+    expect(
+      isFailureEvidenceLine(
+        "  · scripts/gates/big.mjs（基线 900 行 > 推荐 500，当前 890 行；建议收到 ≤ 870 行）",
+      ),
+    ).toBe(true);
+    /* 「· <文件>（N 处）」那一形一字不动，照旧是失败点。 */
+    const red = extractFailureDigest("  · src/components/studio/a.tsx（3 处）");
+    expect(red.total).toBe(1);
+    expect(renderCommentDigest(red)).toContain("src/components/studio/a.tsx → 3 处");
+  });
+
   it("[没跑起来] 标成没判（不是红证据、也不是噪声）", () => {
     const digest = extractFailureDigest("[没跑起来] cargo 不在 PATH");
     expect(digest.total).toBe(1);

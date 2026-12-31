@@ -1690,7 +1690,7 @@ describe("R5 棘轮：改超限文件不得增长（ISSUE #6511 / #6601）", () 
     git(["config", "user.email", "gate@example.com"]);
     git(["config", "user.name", "gate"]);
     git(["add", "-A"]);
-    git(["commit", "-q", "-m", "base"]);
+    git(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"]);
   }
 
   it("基线 > 推荐、本次改大 → 阻断并点名文件", () => {
