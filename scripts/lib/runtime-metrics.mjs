@@ -148,6 +148,62 @@ export function migratedScripts(root) {
   });
 }
 
+/**
+ * 迁移**进度**（一份读数，四个数 + 各形态的剩余与较上批变化）。
+ *
+ * 四个数各答一件事，少一个就有人会把它读成别的：
+ *
+ *   · `face`        —— 待迁移面（`scripts/` 下 `.mjs` / `.cjs`，不含公共层自己）；
+ *   · `migrated`    —— 真的 import 了公共层的脚本份数（「迁了几份」）；
+ *   · `pendingFiles`—— 仍命中至少一条形态的份数（「还要迁几份」）；
+ *   · `cleanFiles`  —— 一条形态都不占的份数（`face - pendingFiles`，不是 `face - migrated`：
+ *     两者口径不同，减出来的数会被读成「已经迁完的」，那正是最容易写错的一格）。
+ *
+ * 「较上批」= 与**上一次收紧前的读数**比：`--update` 是「一批做完」唯一的落账动作，它把
+ * 收紧前的 `counts` 记进基线的 `previous`，所以「当前 − previous」就是这一批降了多少。
+ * 缺 `previous` 时退回与基线自己比（差 0）：那是「还没有任何一批收过尾」的状态。
+ *
+ * @param {{files: number, counts: Record<string, number>, hits: Record<string, string[]>}} measured
+ * @param {string[]} migrated `migratedScripts()` 的结果
+ * @param {Record<string, number>} [previousCounts] 上一批收紧前的三条形态份数（缺省 = 没有上一批）
+ * @returns {{face: number, migrated: number, pendingFiles: number, cleanFiles: number,
+ *   forms: Array<{id: string, label: string, runtime: string, remaining: number, previous: number, delta: number}>,
+ *   pendingTotal: number, previousTotal: number, deltaTotal: number}}
+ */
+export function progressOf(measured, migrated, previousCounts = {}) {
+  /** @type {Set<string>} */
+  const pending = new Set();
+  for (const list of Object.values(measured.hits)) {
+    for (const rel of list) {
+      pending.add(rel);
+    }
+  }
+  const forms = PATTERNS.map((p) => {
+    const remaining = Number(measured.counts[p.id] ?? 0);
+    const previous = Number(previousCounts[p.id] ?? remaining);
+    return {
+      id: p.id,
+      label: p.label,
+      runtime: p.runtime,
+      remaining,
+      previous,
+      delta: remaining - previous,
+    };
+  });
+  const pendingTotal = forms.reduce((n, f) => n + f.remaining, 0);
+  const previousTotal = forms.reduce((n, f) => n + f.previous, 0);
+  return {
+    face: measured.files,
+    migrated: migrated.length,
+    pendingFiles: pending.size,
+    cleanFiles: measured.files - pending.size,
+    forms,
+    pendingTotal,
+    previousTotal,
+    deltaTotal: pendingTotal - previousTotal,
+  };
+}
+
 /** 域归属：`scripts/<域>/…` → `<域>`；顶层文件归 `<top>`。 */
 const DOMAIN_LABEL = /** @type {Record<string, string>} */ ({
   gates: "本地 / 平台门禁",
@@ -234,6 +290,24 @@ export const DUPLICATE_HELPER_PATTERNS = Object.freeze({
   runGateStepShellImport: /\brunGateStep\b[^\n]*from "\.\.\/launcher-core\/shell\.mjs"/g,
   launcherShellImport: /from "\.\.\/launcher-core\/shell\.mjs"/g,
 });
+
+/**
+ * **净收益判据**（对应迁移账 `after.totalLines` 高于 `before` 那一格）。
+ *
+ * 为什么不是 `totalLines`：那一格是「已迁的那 12 份脚本**今天**有多少行」。迁移那一提交
+ * 它是**净删**的，之后这 12 份里被后续功能提交改过三份（一份就 +104 行），数字又涨回并
+ * 超过了 `before` —— 那不是「迁移回退」，是「别的分支给其中一份加功能」。拿它做收敛判据，
+ * 方向从一开始就错：它会随正常开发上下跳。
+ *
+ * 真正衡量「同一段逻辑还被抄了几遍」的是 `duplicateHelpers` 那六格（即
+ * `DUPLICATE_HELPER_PATTERNS` 的键）—— 它们**逐格**要求比迁移前下降，由
+ * `tests/scripts-lib-runtime.test.ts` 判。迁移允许脚本侧行数上升：公共层把三态退出码、
+ * `--json` 协议、整树回收收成一份实现，代价是调用方要写 import 与参数对象。
+ *
+ * 键名从 `DUPLICATE_HELPER_PATTERNS` 现取（`Object.keys`）而不是另抄一份：抄一份就是
+ * 第二把尺子，「加了一条量法却没人判它下降」从此不会有人发现。
+ */
+export const NET_BENEFIT_HELPER_KEYS = Object.freeze(Object.keys(DUPLICATE_HELPER_PATTERNS));
 
 /**
  * 在给定的那几份脚本上量一次。
