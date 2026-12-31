@@ -203,6 +203,7 @@ export function applyShotPatch(existing: Shot, patch: ShotPatchInput): Shot {
     next.promptOverridden = clean["promptOverridden"] && existing.prompt.trim() !== "";
   } else {
     const promptFields: {
+      cameraAngle?: string;
       characterIds?: Array<string>;
       description?: string;
       shotType?: string;
@@ -212,6 +213,9 @@ export function applyShotPatch(existing: Shot, patch: ShotPatchInput): Shot {
     }
     if (typeof clean["shotType"] === "string") {
       promptFields.shotType = clean["shotType"];
+    }
+    if (typeof clean["cameraAngle"] === "string") {
+      promptFields.cameraAngle = clean["cameraAngle"];
     }
     if (Array.isArray(clean["characterIds"])) {
       promptFields.characterIds = clean["characterIds"].filter(

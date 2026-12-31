@@ -136,7 +136,7 @@ function shotSceneHeading(row: ReviewContextRow, rec: Record<string, unknown>): 
   return "";
 }
 
-/** 从镜头记录提炼可评审文本（景别 / 场景 / 画面 / 提示词）。 */
+/** 从镜头记录提炼可评审文本（景别 / 机位角度 / 场景 / 画面 / 提示词）。 */
 export function shotReviewText(rec: Record<string, unknown>): string {
   // 镜号是数字：只在它是 number/string 基元时拼进模板，避免对 unknown 做隐式字符串化。
   const indexText =
@@ -147,6 +147,7 @@ export function shotReviewText(rec: Record<string, unknown>): string {
     indexText,
     str(rec, "sceneHeading") ? `场景：${str(rec, "sceneHeading")}` : "",
     str(rec, "shotType") ? `景别：${str(rec, "shotType")}` : "",
+    str(rec, "cameraAngle") ? `机位角度：${str(rec, "cameraAngle")}` : "",
     str(rec, "description") ? `画面：${str(rec, "description")}` : "",
     str(rec, "prompt") ? `提示词：${str(rec, "prompt")}` : "",
   ];
@@ -294,6 +295,7 @@ export async function scoreShotImage(
         portraitUrls,
         prompt: str(rec, "prompt") || str(rec, "description"),
         shotType: str(rec, "shotType"),
+        cameraAngle: str(rec, "cameraAngle"),
         characterNames,
       },
       rubric ? renderRubricForPrompt(rubric) : undefined,

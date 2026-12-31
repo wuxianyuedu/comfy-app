@@ -237,11 +237,13 @@
     {
       "file": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
       "const": "MIN_BUCKETS",
-      "value": 50,
+      "value": 30,
       "unit": "个门槛桶",
       "kind": "floor",
       "strictness": "smaller-is-looser",
-      "why": "B 档地板（ISSUE #5444）：门槛表分片解析失灵时最容易退化成「0 个桶、每个子域都判红」，或退化成「读到空表就当没有要求」—— 两个方向都不构成结论。低于这个数按「没跑起来」退 2。"
+      "why": "B 档地板（收敛为三层策略后门槛桶由 161 收敛到 43）：门槛表分片解析失灵时最容易退化成「0 个桶、每个子域都判红」，或退化成「读到空表就当没有要求」—— 两个方向都不构成结论。低于这个数按「没跑起来」退 2。",
+      "movedFrom": 50,
+      "movedIssue": "\u00237917"
     },
     {
       "file": "scripts/gates/check-coverage-subdomain-thresholds.cjs",

@@ -138,12 +138,13 @@ const REGISTERED: Array<Registration> = [
   },
   {
     file: "tests/ship-merge-state.test.ts",
-    guard: "!hasBase",
+    guard: "!hasBase || !hasBranchDiff",
     count: 1,
     tier: "env",
     why:
-      "`origin/master` 取不到时没有合并态的两端可比（裸克隆 / 未 fetch 的检出）；" +
-      "这是「这台机器上量不出来」，不是「合并态没问题」—— 同文件那 6 条不分基线的仍在判",
+      "两端有一端缺就不成立：`origin/master` 取不到时没有可比对象（裸克隆 / 未 fetch 的检出），" +
+      "主干上与基线同一个提交时那份「本次改动」是空的（这条用例的自证要它非空）。" +
+      "两种都属「这台机器上量不出来」，不是「合并态没问题」—— 同文件那 6 条不分基线的仍在判",
   },
   {
     file: "tests/cross-platform-launcher.test.ts",

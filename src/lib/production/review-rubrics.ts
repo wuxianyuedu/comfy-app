@@ -8,10 +8,15 @@
 
 import { z } from "zod";
 
+import characterPortraitAnimeRubric from "./review-rubrics/characterPortrait-anime-v1.json";
 import characterPortraitRubric from "./review-rubrics/characterPortrait-v1.json";
+import characterAnimeRubric from "./review-rubrics/character-anime-v1.json";
 import characterRubric from "./review-rubrics/character-v1.json";
+import characterThreeViewAnimeRubric from "./review-rubrics/characterThreeView-anime-v1.json";
 import characterThreeViewRubric from "./review-rubrics/characterThreeView-v1.json";
+import scriptAnimeRubric from "./review-rubrics/script-anime-v1.json";
 import scriptRubric from "./review-rubrics/script-v2.json";
+import shotAnimeRubric from "./review-rubrics/shot-anime-v1.json";
 import shotRubric from "./review-rubrics/shot-v1.json";
 import shotImageAnimeRubric from "./review-rubrics/shotImage-anime-v1.json";
 import shotImageRubric from "./review-rubrics/shotImage-v1.json";
@@ -102,6 +107,13 @@ export const REVIEW_RUBRIC_VARIANTS: ReadonlyArray<ReviewRubric> = [
   loadRubric(characterThreeViewRubric, "characterThreeView-v1.json"),
   loadRubric(shotRubric, "shot-v1.json"),
   loadRubric(shotImageRubric, "shotImage-v1.json"),
+  // 动漫专属量表（`appliesTo: ["animation"]`）：六个评审对象各一张，
+  // 口径与共享的作画术语指引对齐（赛璐璐 / 线稿 / 关键姿态 / 轴线 / 张数节奏）。
+  loadRubric(scriptAnimeRubric, "script-anime-v1.json"),
+  loadRubric(characterAnimeRubric, "character-anime-v1.json"),
+  loadRubric(characterPortraitAnimeRubric, "characterPortrait-anime-v1.json"),
+  loadRubric(characterThreeViewAnimeRubric, "characterThreeView-anime-v1.json"),
+  loadRubric(shotAnimeRubric, "shot-anime-v1.json"),
   loadRubric(shotImageAnimeRubric, "shotImage-anime-v1.json"),
 ];
 
