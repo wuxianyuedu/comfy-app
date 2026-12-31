@@ -26,7 +26,7 @@ const orchestrator = vi.hoisted(() => ({
   // oxfmt-ignore
   getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
   // oxfmt-ignore
-  getOwnedWorkflowTemplateById: vi.fn(async () => ({ id: "wf_img", name: "出图流", taskType: "T2I" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({ id: "wf_img", name: "出图流", taskType: "T2I" })),
   upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
   getWorkshopActivity: vi.fn(() => ({ items: [] })),
   deleteSession: vi.fn(() => true),

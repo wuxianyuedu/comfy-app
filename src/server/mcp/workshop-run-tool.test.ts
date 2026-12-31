@@ -34,7 +34,7 @@ const harness = vi.hoisted(() => {
       ttsWorkflowId: "",
     })),
     getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
-    getOwnedWorkflowTemplateById: vi.fn(async () => ({
+    getOwnedWorkflowTemplateById: vi.fn(() => ({
       id: "wf_img",
       name: "出图流",
       taskType: "T2I",
