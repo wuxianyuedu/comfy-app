@@ -14,3 +14,4 @@
   `scripts/gates/gate-roi-parts.mjs`，`ci-heavy-gates.mjs` 的命令面（剥旗标 / 换判决面 / 按面收窄）
   拆到 `scripts/ci/ci-heavy-gates-argv.mjs`（主入口原样再导出，行为不变）。
 - 规范《CI 门禁与失败排查》的门禁 ROI 一节补充自动链路、刷新命令与缓存路径；跨平台动作对照表补 `pnpm gates:roi:refresh` 一行。
+- 同步刷新 `scripts/lib/runtime-migration-metrics.json` 的 `after.totalLines`（`ci-heavy-gates.mjs` 拆分后的现算值）。

@@ -193,8 +193,8 @@ function defaultRunGh(cmd, args, env) {
   });
   return {
     status: typeof res.status === "number" ? res.status : 1,
-    stdout: res.stdout ?? "",
-    stderr: res.stderr ?? "",
+    stdout: res.stdout,
+    stderr: res.stderr,
     error: res.error ? String(res.error) : null,
   };
 }
