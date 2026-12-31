@@ -347,17 +347,18 @@ function main() {
    * 所以这一格从没被走到过（ISSUE #1747「C 组第五笔账」把输入面换成探针后才暴露）。 */
   for (const line of [
     "[ast-gates] 逐条复验（单条脚本，语义与聚合档一致）：",
-    ...failed.map((r) => `[ast-gates]   node scripts/${scriptOf(r.tag)}`),
+    ...failed.map((r) => `[ast-gates]   node ${scriptPathOf(r.tag)}`),
   ]) {
     console.error(line);
   }
   return 1;
 }
 
-/** 按 tag 找脚本名（失败时的复验命令用）。 */
-function scriptOf(/** @type {string} */ tag) {
-  const g = GATES.find((x) => x.tag === tag);
-  return g ? g.script : "run-ast-gates.cjs";
+/** 按 tag 找脚本相对仓库根的路径（失败时的复验命令用）：目录从 GATES 脚本的真实位置推导。 */
+function scriptPathOf(/** @type {string} */ tag) {
+  const gate = GATES.find((x) => x.tag === tag);
+  const abs = path.join(__dirname, gate ? gate.script : path.basename(__filename));
+  return path.relative(ROOT, abs).split(path.sep).join("/");
 }
 
 /**
