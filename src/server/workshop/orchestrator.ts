@@ -22,7 +22,14 @@ import {
   type RunStartInput,
 } from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async/async-action";
-import { parseIdeaToScenesDetailed } from "~/lib/workshop/script-parser";
+import {
+  normalizeGeneratedScriptTitle,
+  parseIdeaToScenesDetailed,
+} from "~/lib/workshop/script-parser";
+import {
+  scriptVisualBibleConflicts,
+  shotVisualBibleConflicts,
+} from "~/lib/workshop/visual-bible-conflicts";
 import {
   buildExtractShotsMessages,
   buildShotsFromEntries,
@@ -308,16 +315,32 @@ export async function setIdea(id: string, idea: string, options?: WriteOptions) 
 async function generateScriptImpl(id: string, force = false, options?: WriteOptions) {
   const { state, baseline } = await load(id);
   if (!force && state.meta.scriptMarkdown !== undefined && state.meta.scriptMarkdown.trim() !== "") {
-    return withWriteOutcome(state, { script: state.meta.scriptMarkdown, sceneCount: state.scenes.length, scenes: state.scenes, skipped: true });
+    return withWriteOutcome(state, {
+      script: state.meta.scriptMarkdown,
+      sceneCount: state.scenes.length,
+      scenes: state.scenes,
+      skipped: true,
+      visualBibleConflicts: scriptVisualBibleConflicts(state.meta.scriptMarkdown, state.meta),
+    });
   }
   const cfg = await getWorkshopLLMConfig();
-  const script = await completeWorkshopLLM(cfg, buildScriptMessages(state.idea, state.meta));
+  const generated = await completeWorkshopLLM(
+    cfg,
+    buildScriptMessages(state.idea, state.meta, state.characters),
+  );
+  const script = normalizeGeneratedScriptTitle(generated, state.meta.title);
   const parsed = parseIdeaToScenesDetailed(script, { title: state.meta.title, type: state.meta.type, tone: state.meta.tone, logline: state.meta.logline });
   state.meta = { ...state.meta, scriptMarkdown: script };
   state.scenes = parsed.scenes;
   state.stage = advancePipelineStage(state.stage, "script");
   await persistState(id, state, baseline, options);
-  return withWriteOutcome(state, { script, sceneCount: parsed.scenes.length, scenes: parsed.scenes, parseWarnings: parsed.parseWarnings });
+  return withWriteOutcome(state, {
+    script,
+    sceneCount: parsed.scenes.length,
+    scenes: parsed.scenes,
+    parseWarnings: parsed.parseWarnings,
+    visualBibleConflicts: scriptVisualBibleConflicts(script, state.meta),
+  });
 }
 // oxfmt-ignore
 export async function generateScript(id: string, force = false, options?: WriteOptions) {
@@ -367,6 +390,7 @@ async function buildStoryboardImpl(id: string, force = false, options?: WriteOpt
       shotCount: state.shots.length,
       shots: state.shots,
       skipped: true,
+      visualBibleConflicts: shotVisualBibleConflicts(state.shots, state.characters, state.meta),
     });
   }
   const names = state.characters.map((c) => c.name);
@@ -380,6 +404,9 @@ async function buildStoryboardImpl(id: string, force = false, options?: WriteOpt
         previousSummary: batch.previousSummary,
         projectType: state.meta.type,
         tone: state.meta.tone,
+        visualBible: state.meta.visualBible,
+        negativeExtra: state.meta.negativeExtra,
+        characters: state.characters,
       }),
     parse: parseExtractedShots,
   });
@@ -392,7 +419,12 @@ async function buildStoryboardImpl(id: string, force = false, options?: WriteOpt
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
   await persistState(id, state, baseline, options);
-  return withWriteOutcome(state, { shotCount: shots.length, shots, notice });
+  return withWriteOutcome(state, {
+    shotCount: shots.length,
+    shots,
+    notice,
+    visualBibleConflicts: shotVisualBibleConflicts(shots, state.characters, state.meta),
+  });
 }
 
 export async function buildStoryboard(id: string, force = false, options?: WriteOptions) {

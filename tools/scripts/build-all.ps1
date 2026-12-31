@@ -51,7 +51,16 @@ Log "[2/4] pnpm tauri build（内含 build-desktop.mjs → pnpm build → cargo 
 # 这一格就是「打桌包」的唯一执行者：`beforeBuildCommand` 指向 build-desktop.mjs，
 # 而它那条 pnpm build 链带着产物级两道防线（数产物 / 体积护栏）。这里不重抄任何一步，
 # 也**不带 --no-bundle** —— 带上就回到「只有 app.exe、没有安装包」的原点（ISSUE #2503）。
-Invoke-Logged "pnpm tauri build"
+# 没有更新签名私钥时补上覆盖配置（与 CI 那一格同一个文件 tauri.updater-off.conf.json）：
+# tauri.conf.json 的 createUpdaterArtifacts: true 会让打包器在**产出安装包之后**才去签
+# .sig，签不出来就停在「Error A public key has been found, but no private key」退 1 ——
+# 包是真的打出来了、退码却是红的。有私钥（环境变量 TAURI_SIGNING_PRIVATE_KEY 非空）时按原样产签。
+$tauriBuild = "pnpm tauri build"
+if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+    $tauriBuild = "pnpm tauri build --config src-tauri/tauri.updater-off.conf.json"
+    Log "  未设置 TAURI_SIGNING_PRIVATE_KEY ⇒ 本次关闭更新产物签名（不产 .sig，安装包照打）"
+}
+Invoke-Logged $tauriBuild
 $buildErr = $script:LAST_INVOKE_CODE
 if ($buildErr -ne 0) {
     Log ""

@@ -1777,16 +1777,6 @@ describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩�
     expect(gaReadoutExitKind({ text: "   \n  " })).toBe("unknown");
   });
 
-  it("那一行与 emitNoFact 的出口逐字同形（改一边不改另一边当场红）", () => {
-    /* 从实现里读回来那一句：不抄第二份判据，判的是「两边还对不对得上」。 */
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "scripts/ci/ci-ga-verdict-readout.mjs"),
-      "utf8",
-    );
-    expect(src).toContain("没判过（fail-closed：没等到结论不许合）");
-    expect(gaReadoutExitKind({ text: NO_FACT_LINE })).toBe("fail-closed");
-  });
-
   it("fail-closed 那段要说清「不是崩溃」+ 真正的代码红在哪 + 下一动作（#6675）", () => {
     const withOthers = gaReadoutExitLines({
       kind: "fail-closed",

@@ -191,11 +191,11 @@ describe("advanceRunLoop", () => {
     const pending = await listChangeRequests({ userId: USER, projectId: PROJ });
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({ actorType: "ai", status: "pending" });
-    expect(JSON.parse(pending[0]!.after)).toMatchObject({ scriptMarkdown: "# 生成的剧本" });
+    expect(JSON.parse(pending[0]!.after)).toMatchObject({ scriptMarkdown: "# T" });
 
     await approveAll();
     const row = await readRow();
-    expect(row!.scriptMarkdown).toBe("# 生成的剧本");
+    expect(row!.scriptMarkdown).toBe("# T");
     // 执行日志：这一步追加了一条 generate_script 成功记录（含产出摘要）
     const steps = normalizeProductionRun(row!.run).log;
     expect(steps).toHaveLength(1);
@@ -483,7 +483,7 @@ describe("advanceRunLoop", () => {
     await Promise.all([first, second]);
     await approveAll();
     const row = await readRow();
-    expect(row!.scriptMarkdown).toBe("# 生成的剧本");
+    expect(row!.scriptMarkdown).toBe("# T");
     expect(
       normalizeProductionRun(row!.run).log.filter((s) => s.kind === "generate_script"),
     ).toHaveLength(1);

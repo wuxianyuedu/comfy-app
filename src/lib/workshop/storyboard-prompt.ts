@@ -8,6 +8,7 @@ import { isRecord } from "~/lib/is-record";
 import { extractJsonArray } from "~/lib/llm/parse";
 import type { LLMMessage } from "~/lib/llm/types";
 import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
+import { creationContextPrompt } from "./prompt-context";
 import { ANCHOR_LABELS, CONTINUITY_ANCHORS, normalizeAnchors, type ShotAnchors } from "./segments";
 import { AXIS_SIDES, SCREEN_DIRECTIONS, type AxisSide, type ScreenDirection } from "./shot-axis";
 
@@ -50,6 +51,10 @@ export type StoryboardPromptOptions = {
   batchShareLabel?: string;
   /** 分批时本批时长预算（秒）；提供时优先作为本批目标，避免把全片预算重复下发到每批。 */
   batchTargetDurationSec?: number;
+  /** 已有角色卡（姓名 / 外貌 / 服装 / 气质）；分镜沿用，不得另创冲突设定。 */
+  characters?: ReadonlyArray<unknown> | undefined;
+  /** 额外负面清单（不得出现在画面与设定中）。 */
+  negativeExtra?: string | undefined;
   /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
   partLabel?: string;
   /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
@@ -66,6 +71,8 @@ export type StoryboardPromptOptions = {
   tone?: string | undefined;
   /** 分批时全片目标总时长（秒），与 batchTargetDurationSec 一起用于说明占比。 */
   totalTargetDurationSec?: number;
+  /** 视觉圣经（角色识别色、场景、时段、禁止项）；与剧本描述冲突时以圣经为准。 */
+  visualBible?: string | undefined;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
@@ -206,31 +213,41 @@ function projectToneRule(options: StoryboardPromptOptions): string {
   return `- ${typeText}${toneText}。按该类型与基调选择镜头语言（景别、运镜、光线、节奏与动作幅度都要体现）：如热血用快切 / 强运动 / 低机位 / 高反差，日常用平稳中景 / 柔和自然光 / 缓节奏，悬疑用阴影压迫构图 / 缓推 / 停顿留白；不要只复述类型标签。`;
 }
 
+function targetDurationOf(options: StoryboardPromptOptions): number | undefined {
+  if (typeof options.totalTargetDurationSec === "number" && options.totalTargetDurationSec > 0) {
+    return options.totalTargetDurationSec;
+  }
+  return typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
+    ? options.targetDurationSec
+    : undefined;
+}
+
+function batchTargetDurationOf(options: StoryboardPromptOptions): number | undefined {
+  return typeof options.batchTargetDurationSec === "number" && options.batchTargetDurationSec > 0
+    ? options.batchTargetDurationSec
+    : undefined;
+}
+
+function durationRuleOf(options: StoryboardPromptOptions): string {
+  const totalTarget = targetDurationOf(options);
+  const batchTarget = batchTargetDurationOf(options);
+  if (batchTarget !== undefined) {
+    const totalLabel = totalTarget === undefined ? "" : `（全片目标总时长 ${totalTarget} 秒）`;
+    const shareLabel = options.batchShareLabel ? `，${options.batchShareLabel}` : "";
+    return `本批目标时长 ${batchTarget} 秒${totalLabel}${shareLabel}：本批各镜 durationSec 之和应接近 ${batchTarget} 秒；不要按全片总时长给本批分配时长。`;
+  }
+  if (totalTarget !== undefined) {
+    return `目标总时长 ${totalTarget} 秒：各镜 durationSec 之和应接近该目标。`;
+  }
+  return "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
+}
+
 /** 分镜系统提示词：统一字段、十段结构、时长约束与动画专属指引。 */
 export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {}): string {
   const sceneRule = options.singleScene
     ? "镜头数 2-5，景别与运镜要有变化。"
     : "按输入顺序拆出全部镜头，单场景镜头数 2-5，景别与运镜要有变化。";
-  const totalTarget =
-    typeof options.totalTargetDurationSec === "number" && options.totalTargetDurationSec > 0
-      ? options.totalTargetDurationSec
-      : typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
-        ? options.targetDurationSec
-        : undefined;
-  const batchTarget =
-    typeof options.batchTargetDurationSec === "number" && options.batchTargetDurationSec > 0
-      ? options.batchTargetDurationSec
-      : undefined;
-  const totalLabel = totalTarget === undefined ? "" : `（全片目标总时长 ${totalTarget} 秒）`;
-  const shareLabel = options.batchShareLabel ? `，${options.batchShareLabel}` : "";
-  let durationRule = "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
-  if (batchTarget === undefined) {
-    if (totalTarget !== undefined) {
-      durationRule = `目标总时长 ${totalTarget} 秒：各镜 durationSec 之和应接近该目标。`;
-    }
-  } else {
-    durationRule = `本批目标时长 ${batchTarget} 秒${totalLabel}${shareLabel}：本批各镜 durationSec 之和应接近 ${batchTarget} 秒；不要按全片总时长给本批分配时长。`;
-  }
+  const durationRule = durationRuleOf(options);
   const anchorExample = `{ ${CONTINUITY_ANCHORS.map(
     (key) => `"${key}": "${ANCHOR_LABELS[key]}"`,
   ).join(", ")} }`;
@@ -243,6 +260,7 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
     `- 每镜必须填 screenDirection（${SCREEN_DIRECTIONS.join(" 或 ")}：主体视线 / 运动方向）与 axisSide（${AXIS_SIDES.join(" 或 ")}：机位在轴线哪一侧）；同一场景相邻镜 axisSide 必须保持一致，screenDirection 除有明确叙事动机外不得反转；两项不得留空。`,
     "- 画幅由成片层统一；参考写 @角色（只取外貌/服装）与 @场景（只取空间）；主体位置写明谁在画面哪一格、占多大；空间写前景/中景/背景与留白；动作写怎么动、多快、镜头怎么运动；光线/曝光/质感分别落到 promptHints；声音写环境音与对白；避免列 negativeHints。",
     "- 台词必须保留在 dialogue，不要塞进 description；出场角色名必须取自给定名单。",
+    "- 视觉圣经与已有角色卡是硬约束：角色识别色、服装、场景、时段与禁止项必须与圣经一致；与剧本描述冲突时一律以圣经为准；已有角色卡中的姓名、外貌、服装必须沿用，不得另创冲突设定。",
     "- description 用中文给审阅；descriptionEn 用英文给模型：写成英文短语或短句，覆盖主体、动作、构图、光线与质感；不要写画幅、声音、参考、避免、台词，也不要写中文。",
     `- anchors 五锚（${CONTINUITY_ANCHORS.join(" / ")}）：同一场景内相邻镜逐字沿用上一镜的五项取值，场景切换时才给新值；每个键都写非空字符串。`,
     `- ${durationRule}`,
@@ -257,6 +275,10 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
   ];
   if (options.projectType === "animation") {
     lines.push("", animeStoryboardGuidance());
+  }
+  const creationContext = creationContextPrompt(options, options.characters);
+  if (creationContext !== "") {
+    lines.push("", creationContext);
   }
   return lines.join("\n");
 }
@@ -286,6 +308,10 @@ function contextLines(options: StoryboardPromptOptions): Array<string> {
     lines.push("注意：本批只负责本批场景的时长预算，不要按全片总时长分配。");
   } else if (totalTarget !== undefined) {
     lines.push(`目标总时长：${totalTarget} 秒（各镜 durationSec 之和控制在目标附近）`);
+  }
+  const creationContext = creationContextPrompt(options, options.characters);
+  if (creationContext !== "") {
+    lines.push(creationContext);
   }
   return lines;
 }
