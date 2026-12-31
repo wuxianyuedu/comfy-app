@@ -88,8 +88,11 @@ describe("接线形状：三处导航点都接了子界面日志（ISSUE #4580�
     const src = read("../workflow-library/WorkflowLibrary.tsx");
     expect(src).toContain("const handleSelect = (id: string | null) => {");
     expect(src).toContain("detailOpenedAtRef.current = markSubviewOpenStart()");
-    // 时刻只经 ref 递给详情，不走 controller（它不是详情的状态）。
-    expect(src).toContain("openedAtRef={detailOpenedAtRef}");
+    // 时刻只经 ref 递给详情，不走 controller（它不是详情的状态）。注入点已分两层：
+    // 组件把 ref 交给 DetailPane，Pane 再以 openedAtRef 递给详情视图 —— 两处都要真的在。
+    expect(src).toContain("detailOpenedAtRef={detailOpenedAtRef}");
+    const pane = read("../workflow-library/WorkflowLibraryDetailPane.tsx");
+    expect(pane).toContain("openedAtRef={detailOpenedAtRef}");
   });
 
   it("工作流详情：数据落定记「子界面打开」，页签提交后记「页签切换」", () => {

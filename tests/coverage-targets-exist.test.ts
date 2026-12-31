@@ -106,7 +106,7 @@ describe("覆盖率配置的每一条都要落到真实文件", () => {
      * 这一条不假红；而「开关没接上」（默认档仍带着门槛）会被那一支 `toBe(0)` 当场抓到。 */
     const enforce = process.env["COMFY_COVERAGE_ENFORCE"] === "1";
     const registered = Object.keys(COVERAGE_THRESHOLDS).length;
-    expect(registered, "登记处空了 —— 门槛被连账一起摘掉，本判据从此没有对象").toBeGreaterThan(100);
+    expect(registered, "登记处空了 —— 门槛被连账一起摘掉，本判据从此没有对象").toBeGreaterThan(30);
     const applied = Object.keys(coverageSection(vitestConfig)?.thresholds ?? {}).length;
     expect(
       applied,

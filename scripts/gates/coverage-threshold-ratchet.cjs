@@ -48,7 +48,7 @@ function parseBucket(ts, prop) {
 
 /**
  * 把一份门槛源码里的 `COVERAGE_THRESHOLDS` 对象读成 `{ key: { metric: number } }`。
- * 只认 `COVERAGE_THRESHOLDS` 的具名对象属性；`thresholds-files.mjs` 的 spread 自然跳过。
+ * 只认 `COVERAGE_THRESHOLDS` 的具名对象属性；聚合出口的 spread 自然跳过。
  * @param {string} text
  * @param {string} fileName
  * @returns {Record<string, Record<string, number>>}
@@ -214,6 +214,26 @@ function isSignedDrop(drop, key, metric, from, to) {
 }
 
 /**
+ * 一条收敛签字记录是否把旧桶收编到当前仍存在的锚点桶
+ * （`consolidatedFrom` 数组 + `consolidatedTo` + 合法单号）。
+ * @param {unknown} drop
+ * @param {string} key
+ * @param {Record<string, Record<string, number>>} current
+ */
+function isSignedConsolidation(drop, key, current) {
+  if (!isRecord(drop) || !Array.isArray(drop["consolidatedFrom"])) {
+    return false;
+  }
+  return (
+    drop["consolidatedFrom"].includes(key) &&
+    typeof drop["consolidatedTo"] === "string" &&
+    current[drop["consolidatedTo"]] !== undefined &&
+    typeof drop["movedIssue"] === "string" &&
+    SIGN_RE.test(drop["movedIssue"])
+  );
+}
+
+/**
  * 纯判决：当前门槛表相对主干表只许持平或上升；任何下降必须有匹配的签字记录。
  * @param {{
  *   current: Record<string, Record<string, number>>,
@@ -246,6 +266,9 @@ function analyzeCoverageThresholds({ current, baseline, signedDrops = [] }) {
           current[d["renamedTo"]] !== undefined,
       );
       if (renamed) {
+        continue;
+      }
+      if (signedDrops.some((drop) => isSignedConsolidation(drop, key, current))) {
         continue;
       }
       problems.push(
