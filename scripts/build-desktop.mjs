@@ -86,6 +86,7 @@ import { pnpmCli } from "./ci/ci-install-deps.mjs";
 // 启动页副本（`splash.html` + `index.html`）的清单与同步：与 dev-launcher 共用
 // 同一份实现，避免「少写一个副本名」这类静默失误在两处各自发生。
 import { syncSplashAssets } from "./launcher-core/splash-assets.mjs";
+import { NOTICES_FILE_NAME, writeThirdPartyNotices } from "./build/third-party-notices.mjs";
 
 // 开发机私有输入（.env / db.sqlite*）的剔除清单与实现：与 `pnpm build` 的
 // 收尾步骤共用同一份，避免两处清单各写一套后静默漂移。
@@ -118,10 +119,10 @@ function elapsedSince(since) {
   return formatDurationMs(performance.now() - since) ?? "取不到时长";
 }
 
-/* 进行中读数（ISSUE #3144）：一条跨进程进度线，段数 = 下面 12 个打点。
+/* 进行中读数：一条跨进程进度线，段数 = 下面 13 个打点。
  * 它只写 stderr，stdout 与退出码保持不变；`done()` 挂在文件末尾的正常收尾上，
  * 而中途 `fail()`/异常退出由 `startProgressSync` 注册的 exit 钩子负责收掉子进程。 */
-const progress = startProgressSync({ label: "build-desktop", total: 12 });
+const progress = startProgressSync({ label: "build-desktop", total: 13 });
 
 function targetTriple() {
   if (process.platform === "win32") {
@@ -378,19 +379,13 @@ stripDevArtifacts(staticDir, (name) => {
 });
 // ── 2.3 §首启建表：把 schema 的 DDL 随包带出去 ──
 progress.step("2.3 首启建表");
-// 为什么需要（ISSUE #1216 实测）：载荷里的 node_modules 只有生产依赖，**drizzle-kit 不在
-// 其中**，桌包首启因此没有任何办法建表。把载荷跑起来后的现场是 `/workspace` 200、
-// `/api/health` 503，而 hint 让人去「执行 pnpm db:push」——桌面用户既没有 pnpm 也没有
-// 检出，这就是「页面开着、接口全 500」那一类形态。
-//
-// 形态选择：构建期用 `drizzle-kit export --sql` 出一份 DDL 随包（运行期由
-// `scripts/standalone-runtime.mjs` 在**表为零**时执行）。**不**随包带一份「已经建好表的
-// 空库」：那正是硬规则 17 挡过的事故——`next build` 会把开发机的 `db.sqlite` 复制进
-// standalone，出厂库于是变成开发库（开发者本机数据变成用户的数据）。这里带出去的只有
-// DDL，下面那条「不许有 INSERT」的断言就是这条选择的机器判据。
-//
-// 单一事实源不变：DDL 每轮构建都从 `src/server/db/schema.ts` 现生成，不另存一份手工 SQL
-// （手工副本迟早与 schema 漂开，而漂开的表现是首启建出一张缺列的表）。
+// 为什么需要（实测）：载荷里的 node_modules 只有生产依赖，**drizzle-kit 不在其中**，
+// 桌包首启因此没有任何办法建表：现场是 `/workspace` 200、`/api/health` 503，hint 却让人去
+// 「执行 pnpm db:push」——桌面用户既没有 pnpm 也没有检出（「页面开着、接口全 500」那一类形态）。
+// 形态选择：构建期用 `drizzle-kit export --sql` 出一份 DDL 随包（运行期由 `standalone-runtime.mjs`
+// 在**表为零**时执行）。**不**随包带「已经建好表的空库」：硬规则 17 挡过的事故——`next build`
+// 会把开发机 `db.sqlite` 复制进 standalone，出厂库变成开发库。下面那条「不许有 INSERT」的断言就是这条选择的机器判据。
+// 单一事实源不变：DDL 每轮构建都从 `src/server/db/schema.ts` 现生成，不另存手工 SQL（副本会与 schema 漂开）。
 const schemaSqlPath = join(staticDir, "schema.sql");
 {
   const cli = pnpmCli();
@@ -427,6 +422,10 @@ const schemaSqlPath = join(staticDir, "schema.sql");
   );
 }
 
+progress.step("2.3b 第三方声明"); // §第三方声明：依赖许可证正文随桌包分发（口径与 license-sbom 同源）
+const notices = writeThirdPartyNotices(staticDir);
+console.log(`[build-desktop]   §第三方声明 → static/${NOTICES_FILE_NAME}（npm ${notices.npm}）`);
+
 // 剪枝之后**逐件断言载荷必备件还在**：`scripts/**` 走白名单剪枝，白名单登记与这里的
 // 断言是同一件事的两半——登记漏了会被剪掉，断言漏了则「桌包里设 host 起不来 /
 // standalone 起不来」要等到用户现场才发现（`.next/standalone` 那层的冒烟只跑得到自己那层）。
@@ -453,6 +452,7 @@ for (const payloadFile of [
   "scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
   // 首启建表的 DDL（上面 §首启建表 产出）：缺它 = 桌包首启建不出表，页面 200 接口全 500。
   "schema.sql",
+  "THIRD-PARTY-NOTICES.txt", // 第三方许可证声明（上面 §第三方声明 产出）：署名义务要求随包
 ]) {
   if (!existsSync(join(staticDir, payloadFile))) {
     fail(

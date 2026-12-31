@@ -101,6 +101,69 @@ export function parseCargoLock(text) {
 }
 
 /**
+ * 本地许可证正文的文件名形状（宽口径：`LICENSE` / `LICENCE` / `COPYING` / `NOTICE` 及其后缀变体）。
+ *
+ * 只读包根那一层的**文件**、不递归：正文就住在那儿，递归会把测试夹具里的同名文件也读进来。
+ */
+const LICENSE_FILE_RE = /^(?:licen[cs]e|copying|notice)(?:[.-][^/]*)?$/i;
+
+/**
+ * 读一份已安装包目录的许可证正文（离线；读不到返回 `null`，不猜、不编）。
+ *
+ * @param {string} pkgDir 包根目录的绝对路径
+ * @returns {string | null}
+ */
+export function readLicenseText(pkgDir) {
+  let names;
+  try {
+    names = fs.readdirSync(pkgDir);
+  } catch {
+    return null;
+  }
+  const hit = names.filter((name) => LICENSE_FILE_RE.test(name)).sort()[0];
+  if (hit === undefined) {
+    return null;
+  }
+  const abs = path.join(pkgDir, hit);
+  try {
+    if (!fs.statSync(abs).isFile()) {
+      return null;
+    }
+    const text = fs.readFileSync(abs, "utf8").trim();
+    return text === "" ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读一份已安装包的身份（`package.json` 的 `name` / `version` / `license`）。
+ *
+ * store 里的路径带着 peer 后缀与 `+` 转义，按路径反解版本不可靠 —— 就地问 package.json。
+ *
+ * @param {string} pkgDir
+ * @returns {{ name: string, version: string, license: string } | null}
+ */
+export function readPackageIdentity(pkgDir) {
+  try {
+    const parsed = /** @type {{ name?: unknown, version?: unknown, license?: unknown }} */ (
+      JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"))
+    );
+    const name = typeof parsed.name === "string" ? parsed.name : "";
+    const version = typeof parsed.version === "string" ? parsed.version : "";
+    const license =
+      typeof parsed.license === "string"
+        ? parsed.license
+        : typeof parsed.license === "object" && parsed.license !== null && "type" in parsed.license
+          ? String(/** @type {{ type?: unknown }} */ (parsed.license).type ?? "")
+          : "";
+    return name === "" || version === "" ? null : { name, version, license };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 从本地 cargo registry 缓存补许可证；读不到就 unknown（不联网、不猜）。
  * @param {Array<{ name: string, version: string, source: string }>} rows
  * @param {string} cargoHome
@@ -220,21 +283,44 @@ export function evaluateSbom(sbom) {
   return { denied, ok: denied.length === 0, unknown };
 }
 
-/** 收集两侧依赖 → 组件表。 */
-function collect() {
-  /* 由 Node 起 pnpm 一律走 shell.mjs 的唯一形态出口（硬规则 1 / #576）：
-   * Windows 上直接 spawn `pnpm` 会选中 Node 起不来的批处理形态。 */
-  const listed = runPnpmSync(["licenses", "list", "--json"], { cwd: ROOT });
+/**
+ * 取 `pnpm licenses list --json` 的原始结果（`prod` 时只收生产依赖）。
+ *
+ * 由 Node 起 pnpm 一律走 shell.mjs 的唯一形态出口（硬规则 1）：
+ * Windows 上直接 spawn `pnpm` 会选中 Node 起不来的批处理形态。
+ *
+ * @param {{ prod?: boolean }} [options]
+ * @returns {Record<string, Array<{ name: string, versions?: Array<string>, license?: string, paths?: Array<string> }>>}
+ */
+export function readPnpmLicenses({ prod = false } = {}) {
+  const args = ["licenses", "list", "--json", ...(prod ? ["--prod"] : [])];
+  const listed = runPnpmSync(args, { cwd: ROOT });
   if (!listed.ok) {
     throw new Error(`pnpm licenses 读取失败：${listed.stderr || listed.error?.message || ""}`);
   }
-  const npmRaw = JSON.parse(listed.stdout);
-  const npmRows = flattenNpmLicenses(npmRaw);
-  const cargoRows = withCachedCargoLicenses(
+  return JSON.parse(listed.stdout);
+}
+
+/**
+ * Rust 侧组件表（`Cargo.lock` 的 registry 来源 + 本地 cargo 缓存里读得到的许可证 id）。
+ * 读不到许可证就给 `unknown`（离线、不猜）。
+ *
+ * @param {string} [cargoHome]
+ * @returns {Array<{ ecosystem: "cargo", name: string, version: string, license: string }>}
+ */
+export function collectCargoLicenseRows(cargoHome) {
+  return withCachedCargoLicenses(
     parseCargoLock(fs.readFileSync(CARGO_LOCK, "utf8")),
-    process.env["CARGO_HOME"] ?? path.join(process.env["USERPROFILE"] ?? "~", ".cargo"),
+    cargoHome ??
+      process.env["CARGO_HOME"] ??
+      path.join(process.env["USERPROFILE"] ?? "~", ".cargo"),
   );
-  return [...npmRows, ...cargoRows];
+}
+
+/** 收集两侧依赖 → 组件表。 */
+function collect() {
+  const npmRows = flattenNpmLicenses(readPnpmLicenses());
+  return [...npmRows, ...collectCargoLicenseRows()];
 }
 
 const USAGE = `[license-sbom] 用法：
