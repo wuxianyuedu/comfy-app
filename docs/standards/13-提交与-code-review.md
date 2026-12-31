@@ -309,9 +309,12 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 三条形态（直连 child_process / 裸 process.stdout.write / 自取 `process.argv.slice(2)`）的命中份数
    # **只降不增**（账 `scripts/gates/.scripts-runtime-ratchet-baseline.json`，`--update` 只许收紧、拒涨），
    # 且**迁移账之外的新脚本**再出现这三条形态即红（棘轮挡不住「删旧添新」的对穿）。
-   # 口径只有一处出处（`scripts/lib/runtime-metrics.mjs`）；按域待迁移清单
-   # `scripts/lib/runtime-migration-plan.md` 由 `--write-plan` 生成；`--init` 只用于首次落地。
-   # 纯文本扫 660 份脚本、实测 0.1s ⇒ 与同族棘轮同档（重档），`--report` / `--json` 是读数档
+   # 口径只有一处出处（`scripts/lib/runtime-metrics.mjs`）；存量按域分**五批**推进，批次 / 风险 /
+   # 周节奏 / 验收口径是政策（`scripts/lib/runtime-migration-batches.mjs`，不抄份数），份数与
+   # 按域逐文件清单 `scripts/lib/runtime-migration-plan.md` 由 `--write-plan` 生成；
+   # `--init` 只用于首次落地。`--report` 出进度（已迁 / 仍待迁 / 干净 + 各形态「较上批」下降，
+   # 上一批 = 基线的 `previous`）、`--json` 是机读读数档。
+   # 纯文本扫 660 份脚本、实测 0.1s ⇒ 与同族棘轮同档（重档）
 ✅ node scripts/gates/check-scripts-typecheck.cjs  # 脚本档的类型层（见下 13.5.14.1）：主 tsconfig 的 include 里没有
    # `**/*.mjs`，于是**未被 import 的脚本**整个不在判决面上（实测 210 份里只在场 169 份）。
    # 这一档跑第二份配置（`tsconfig.scripts.json` = 全量 `**/*.mjs`）+ 判决面自证 + 按

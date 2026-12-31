@@ -2293,6 +2293,10 @@
       "what": "公共运行时迁移读数的现算口径（三条形态的正则、待迁移面、按域待迁移清单、迁移账的六条量法）",
       "why": "模块件：被 gates/check-scripts-runtime-ratchet.cjs 与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码（判决在执行者那一侧）。"
     },
+    "runtime-migration-batches.mjs": {
+      "what": "存量公共运行时迁移的分批计划政策（五批的域分组 / 风险档 / 周节奏 / 理由）与读数合并的纯函数",
+      "why": "模块件：被 gates/check-scripts-runtime-ratchet.cjs 的 --write-plan 与 tests/scripts-runtime-ratchet.test.ts 静态 import，只给政策与纯计算，不判红也不决定退出码。"
+    },
     "fs.mjs": {
       "what": "脚本公共运行时的文件系统 helper 模块（路径归一 / 读写 / 目录）",
       "why": "模块件：被脚本静态 import，自身没有命令行入口、不判退出码。"
