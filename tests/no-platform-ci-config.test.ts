@@ -545,12 +545,14 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   // ── 每日档（执行者 = GA `.github/workflows/daily.yml` 的 step，名字逐字，#3504）──
   /* CNB 侧的 `COMFYAPP_CI_DAILY_GATES` 随构建执行退役；这一档的名字换成 GA step 名
    * （「哪一步」的账跟着执行者走）。与 daily.yml 的 step 名双向对账由门格总账那条判，
-   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。 */
+   * 检出 / 装 pnpm / 装 Node / 环境证据四行前提设施豁免（见 GA_DAILY_INFRA_STEPS）。
+   * `第三方许可证合规（license:check）` 那一格此前只在按需档，新增依赖带进禁入许可时没有执行者。 */
   { name: "失败立案（补洞：GA 每日档跑红 ⇒ CNB 单，按格名去重）", tier: "daily" },
   { name: "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）", tier: "daily" },
   { name: "同步数据库表结构（cnb 同款判据一字不改）", tier: "daily" },
   { name: "新鲜度账（cnb 同款判据一字不改）", tier: "daily" },
   { name: "生产构建（cnb 同款判据一字不改）", tier: "daily" },
+  { name: "第三方许可证合规（license:check）", tier: "daily" },
   {
     name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）",
     tier: "daily",
@@ -558,10 +560,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
   { name: "仓库内容的 tracker 引用核对（新增行不留号）", tier: "daily" },
-  {
-    name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
-    tier: "daily",
-  },
+  { name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）", tier: "daily" },
   /* 上面这一格自 ISSUE #5444 起**同时判覆盖率门槛**（step 的命令带 `--enforce-coverage`）：
    * §18.6 的「按目录 / 按文件登记的棘轮」从此有了自动执行者 —— 在此之前只有按需的
    * `pnpm check:all` 会算它，而那是「要人记得跑」的档，不是出勤。

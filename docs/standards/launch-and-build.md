@@ -930,7 +930,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 | ① 锁文件冻结    | `pnpm-lock.yaml` + `--frozen-lockfile`（CI / 启动器补装 / `pnpm deps:sync`）                                                                                                                                    | 装进来的版本必须先在锁文件里出现过，不会被 `^` / `~` 范围里的新发布悄悄带进来 | 锁文件本身被评审放行的恶意版本               |
 | ② 升级走评审 PR | `.github/workflows/dependency-updates.yml`（每周一次；分组口径唯一出处是 `renovate.json`，本仓不开 `automerge`）                                                                                                | 从「包发布」到「进入本仓锁文件」之间至少隔一次人工评审与一次完整门禁          | 评审看不出来的投毒（残余风险的主体就在这里） |
 | ③ 已知漏洞扫描  | `pnpm dependencyAudit`（`check-dependency-audit.mjs`，按「包 + advisory」双向棘轮）、`.github/workflows/dependabot-triage.yml`（每日把 GitHub 告警聚合成 CNB 单）、`.github/workflows/code-scanning-triage.yml` | 已被收录的 CVE / 告警会变成红灯或一张单                                       | 刚发布、还没进任何 advisory 库的投毒         |
-| ④ 评审期可见性  | `pnpm deps:diff`（锁文件差异读数）、`pnpm license:check` / `pnpm sbom:generate`（按需）                                                                                                                         | 新增包与新许可证在评审时看得见                                                | 不自动判「这个包可不可信」                   |
+| ④ 评审期可见性  | `pnpm deps:diff`（锁文件差异读数）、`pnpm license:check`（每日档也有定时执行者）/ `pnpm sbom:generate`（按需）                                                                                                  | 新增包与新许可证在评审时看得见                                                | 不自动判「这个包可不可信」                   |
 
 **残余风险（已知且被接受）。** 升级候选 PR 若恰好挑中发布不足一小时的恶意版本、且评审没识别，本仓没有任何机械拦截会挡下它 —— 这扇窗是**敞开的**，承重的是第 ② 层的人。
 
