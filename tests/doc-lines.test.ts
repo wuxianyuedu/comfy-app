@@ -94,23 +94,32 @@ describe("doc-lines —— 现实仓库与入口", () => {
     expect(output).toContain("超预算 0 篇");
   });
 
+  /** 读数形状的运行时守卫：不把 `JSON.parse` 的结果按 `as` 断言成具体类型。 */
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+
   test("`--json` 有 budget / rows / overBudget 三段，机器可读", () => {
     const { code, output } = run(["--json"]);
     expect(code).toBe(0);
-    const parsed = JSON.parse(output) as {
-      budget: { limit: number; remind: number };
-      overBudget: Array<{ rel: string }>;
-      rows: Array<{ lines: number; rel: string; state: string }>;
-    };
-    expect(parsed.budget).toEqual({ remind: 800, limit: 1000 });
-    expect(parsed.rows.length).toBeGreaterThan(10);
-    expect(Array.isArray(parsed.overBudget)).toBe(true);
+    const parsed: unknown = JSON.parse(output);
+    if (!isRecord(parsed)) {
+      throw new TypeError("doc:lines --json 的输出不是对象");
+    }
+    expect(parsed["budget"]).toEqual({ remind: 800, limit: 1000 });
+    const rows: unknown = parsed["rows"];
+    expect(Array.isArray(rows)).toBe(true);
+    expect(Array.isArray(rows) ? rows.length : 0).toBeGreaterThan(10);
+    expect(Array.isArray(parsed["overBudget"])).toBe(true);
   });
 
   test("`--top` 截断读数", () => {
     const { code, output } = run(["--json", "--top", "3"]);
     expect(code).toBe(0);
-    expect(JSON.parse(output).rows).toHaveLength(3);
+    const parsed: unknown = JSON.parse(output);
+    if (!isRecord(parsed)) {
+      throw new TypeError("doc:lines --json 的输出不是对象");
+    }
+    expect(parsed["rows"]).toHaveLength(3);
   });
 
   test("点名单篇（前缀 / basename 都认），与 doc:toc 同一套解析", () => {
