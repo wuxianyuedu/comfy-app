@@ -19,7 +19,7 @@ import {
 describe("pathTokenOf", () => {
   it("收真路径形态，挡掉代码符号 / 数值 / 说明片段", () => {
     expect(pathTokenOf("src/lib/log/log-paths.ts")).toBe("src/lib/log/log-paths.ts");
-    expect(pathTokenOf("src\\lib\\log\\log-paths.ts")).toBe("src/lib/log/log-paths.ts");
+    expect(pathTokenOf(String.raw`src\lib\log\log-paths.ts`)).toBe("src/lib/log/log-paths.ts");
     expect(pathTokenOf("./docs/README.md")).toBe("docs/README.md");
     expect(pathTokenOf("package.json")).toBe("package.json");
     expect(pathTokenOf("src/components/ui/")).toBe("src/components/ui");
@@ -57,7 +57,12 @@ describe("classifyPath", () => {
       JSON.stringify({ dependencies: { zod: "1", "@scope/pkg": "1" } }),
     );
     fs.writeFileSync(path.join(root, ".gitignore"), "/node_modules\n/run/\n");
-    return { root, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+    return {
+      root,
+      cleanup: () => {
+        fs.rmSync(root, { recursive: true, force: true });
+      },
+    };
   }
 
   it("在树 / 待人工判断 / 确定过期候选三档", () => {

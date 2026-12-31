@@ -76,7 +76,7 @@ export function pathTokenOf(raw) {
   if (t.includes("://") || t.startsWith("/") || t.startsWith("~") || t.startsWith("-")) {
     return null;
   }
-  const norm = t.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  const norm = t.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
   if (norm === "" || norm.includes("//")) {
     return null;
   }
