@@ -22,7 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { hasFlag, isMainModule } from "../lib/cli.mjs";
+import { hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { readJsonFile } from "../lib/json.mjs";
 import { runCommand } from "../lib/proc.mjs";
@@ -226,7 +226,7 @@ function formatLine(summary) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   if (hasFlag(argv, "--help") || hasFlag(argv, "-h")) {
     process.stdout.write(
       "用法：node scripts/gates/rust-coverage.mjs [--update]\n" +

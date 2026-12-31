@@ -592,6 +592,12 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 代价：本档自己起一次 tsc（本机实测 12.5–17.9s，含读配置与对账），所以它在**重档**里
   # （`COMFY_HEAVY_GATES`）；默认那一次（D0 形态档）不跑它，与 A 组同档。
   run "脚本档类型检查(tsc 的 .mjs 全量面)" node scripts/gates/check-scripts-typecheck.cjs
+  # 公共运行时（`scripts/lib/` 那 8 个模块）的**迁移棘轮**：三条形态（直连 child_process /
+  # 裸 stdout.write / 自取 argv.slice(2)）的命中份数只许降不许涨，且这三个形态不再出现在
+  # 迁移账之外的新脚本里。纯文本扫 660 份脚本，实测 0.1s ⇒ 与同族棘轮同档（D 组）。
+  # 台账 `scripts/gates/.scripts-runtime-ratchet-baseline.json`；口径在
+  # `scripts/lib/runtime-metrics.mjs`；按域待迁移清单 `scripts/lib/runtime-migration-plan.md`。
+  run "脚本公共运行时迁移棘轮" node scripts/gates/check-scripts-runtime-ratchet.cjs
   # 标题行(页签栏)让位：页签搬到窗口标题行后，任何 `fixed inset-0` 的顶层浮层都会
   # 把页签和右上角窗口按钮一起盖住；首轮修复只改了全屏视图、弹窗类漏改。
   # UI 基元复用棘轮（规范 16 §16.2.3）：存量冻结在基线，只许降不许升。

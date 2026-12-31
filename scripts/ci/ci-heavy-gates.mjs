@@ -82,7 +82,7 @@ import {
   runGate,
   stripStagedFlag,
 } from "../base-check/hook-steps.mjs";
-import { getArgValue, hasFlag, isMainModule } from "../lib/cli.mjs";
+import { getArgValue, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { resolveBaseRef, resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { syntheticMergeRange } from "../reformat/reformat-preview-range.mjs";
@@ -468,7 +468,7 @@ export function runHeavyGates(io = {}) {
  * @returns {number}
  */
 export function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   /* 写盘与上色**分两层**：颜色只加在「真的往 stdout 写」的那一档。
    *
    * 这一格把每条判决转交给 `gatePass` / `gateSkip` / `gateFail` 时都带着自己的 `out`
