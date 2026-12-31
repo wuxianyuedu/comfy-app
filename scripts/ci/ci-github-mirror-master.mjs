@@ -35,7 +35,11 @@ import { PUSH_MAX_ATTEMPTS, VERIFY_MAX_ATTEMPTS } from "./ci-mirror-retry-policy
 import { createWireBudget } from "./ci-mirror-wire-budget.mjs";
 /* LFS 那一跳自 #3146 起单独一份（900 行闸）：它反过来要 import 主文件的判据，故主文件不转出它。 */
 import { pushLfsObjects } from "./ci-mirror-lfs-push.mjs";
-import { verifyLfsObjects, verifyPushedRef } from "./ci-mirror-push-verify.mjs";
+import {
+  reportMirrorRefCheckFailure,
+  verifyLfsObjects,
+  verifyPushedRef,
+} from "./ci-mirror-push-verify.mjs";
 /* 推送前的远端更新闸（ISSUE #3252）：单发读一次远端 ref，只在这一档挂（PR 档不加）。 */
 import { guardRemoteNotAhead } from "./ci-mirror-remote-guard.mjs";
 import { describeLfsCheckFailure, renderMirrorSummary } from "./ci-mirror-failure-report.mjs";
@@ -206,15 +210,14 @@ export async function runMasterMirror(io) {
     url,
   });
   if (refCheck.code !== CODE.OK) {
-    log(`[mirror-master] 结论：exit ${String(refCheck.code)} —— ${refCheck.note}`);
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      lfs: true,
-      objects: lfs.objects,
-      retries: lfs.attempts - 1 + (push.attempts - 1),
-      wire: `推了但没到位（${refCheck.note}）`,
+    return reportMirrorRefCheckFailure({
+      lfs,
+      log,
+      prefix: "mirror-master",
+      push,
+      refCheck,
+      summarize,
     });
-    return refCheck.code;
   }
   log(`[mirror-master] 推送后回读：${refCheck.note}`);
   const wireNote = `通（refs/heads/${ctx.ref} @ ${ctx.headSha.slice(0, 8)}）`;
