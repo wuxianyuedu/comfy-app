@@ -303,6 +303,9 @@ export function relayCommentBody(c) {
     headline,
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
+    ...(green
+      ? []
+      : [`复跑：\`pnpm ship --rerun-ci\` · 聚合诊断：\`pnpm ship --explain pr:${c.pr}\``]),
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整拉取（落盘）：\`pnpm ship --gh-logs pr:${c.pr}\` · 附件：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");
 }

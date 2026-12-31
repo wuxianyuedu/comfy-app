@@ -2436,6 +2436,14 @@
     "retry.mjs": {
       "what": "脚本公共运行时的同步 / 异步重试 helper 模块（retrySync / retryAsync）",
       "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
+    },
+    "ship-explain.mjs": {
+      "what": "`ship --explain` 聚合只读诊断命令的实现模块",
+      "why": "命令模块：由 ship-standalone-parts 分派，先走 --status，仅在判红时汇总 --diagnose 与 --gh-logs --brief；本身不定义 CI 判据，也不作为门禁脚本被调用。"
+    },
+    "ship-gh-token.mjs": {
+      "what": "ship 读取本机 gh CLI keyring 令牌的回落助手",
+      "why": "模块件：被 ship-explain / ship-standalone 等静态 import，环境没有 GitHub 令牌时回落 gh auth token，取不到就原样返回；不判红也不决定退出码。"
     }
   }
 }
