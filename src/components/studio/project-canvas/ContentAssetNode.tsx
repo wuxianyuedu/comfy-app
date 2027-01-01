@@ -37,7 +37,7 @@ export const ContentAssetBody = ({
   kind: "text" | "picture" | "movie";
   onPatch: (p: Partial<CanvasNodeData>) => void;
   onPickMedia: (k: "picture" | "movie") => void;
-  onUploadFile?: (file: File) => void | Promise<void>;
+  onUploadFile?: (file: File, kind: "picture" | "movie") => void | Promise<void>;
   progress?: number;
   progressDetail?: SampleProgressText | null;
   status?: CanvasNodeData["status"];
