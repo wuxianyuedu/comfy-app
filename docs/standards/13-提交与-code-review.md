@@ -159,13 +159,13 @@ Reviewer 按以下维度逐项检查，而非只"看能不能跑"：
 
 **现状（两层）**
 
-| 层                    | 位置                                                                                          | 拦什么                                                                                                                                                                                                                                                 | 能绕过吗                                  |
-| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| 本地                  | `.githooks/pre-commit`（D0 形态前置档串行，A/B/C/D 四组并行；**默认档只跑 D0**，见 §13.5.25） | 分支守卫 + 形态前置那几条；tsc / eslint / 受影响用例 / 其余静态判据仍逐字在注册表里，由 `COMFY_HEAVY_GATES` 决定谁执行                                                                                                                                 | 只能 `--no-verify`（进历史，Review 可见） |
-| 平台（push 保护）     | CNB **分支保护设置**                                                                          | `master` 的直接 push（放行 PR 合并）                                                                                                                                                                                                                   | 需管理员改设置                            |
-| 平台（代码判据）      | `.github/workflows/pr-gate.yml` → GitHub Actions                                              | 三格并行：`static-gates`（分支守卫 / 提交声明 / 库表结构 / 类型检查 / 静态判据 / `oxfmt` / `lib Node-only` / lint）/ `test-gates`（固定结构 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳）；失败 relay 由 `pr-failure-comment` 单 job 承担   | 无（PR 必跑）                             |
-| 平台（流水线）        | 仓库根 `.cnb.yml` → 质量门禁（自托管节点临时档）                                              | 唯一 PR 流水线 `质量门禁`：`stage 1 GitHub 镜像同步` → `stage 2 GA 判决回读`（直接轮询 GA run 结论，三态 fail-closed），`endStages` 失败立案；push 档只保留 `master` 镜像（临时自托管）。失败评论与 `pnpm ship --explain` 构成统一诊断入口（§13.5.33） | 源分支删入口（见 13.6.1 服务端那两条）    |
-| 平台（push 树级判据） | `.github/workflows/master-gate.yml` → GitHub Actions                                          | `文档引用与权威源一致`（2026-11-06 起与 CNB push 档**并行**判，同一入口，见 §13.5.34）；`生成态文档与源同步` 那一格已随 `docs/generated/**` 退出入库产物而退役                                                                                         | 无（镜像仓 master 每笔 push 必跑）        |
+| 层                    | 位置                                                                                          | 拦什么                                                                                                                                                                                                                                                                    | 能绕过吗                                  |
+| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 本地                  | `.githooks/pre-commit`（D0 形态前置档串行，A/B/C/D 四组并行；**默认档只跑 D0**，见 §13.5.25） | 分支守卫 + 形态前置那几条；tsc / eslint / 受影响用例 / 其余静态判据仍逐字在注册表里，由 `COMFY_HEAVY_GATES` 决定谁执行                                                                                                                                                    | 只能 `--no-verify`（进历史，Review 可见） |
+| 平台（push 保护）     | CNB **分支保护设置**                                                                          | `master` 的直接 push（放行 PR 合并）                                                                                                                                                                                                                                      | 需管理员改设置                            |
+| 平台（代码判据）      | `.github/workflows/pr-gate.yml` → GitHub Actions                                              | 三格并行：`static-gates`（分支守卫 / 提交声明 / 库表结构 / 类型检查 / 静态判据 / `oxfmt` / `lib Node-only` / lint）/ `test-gates`（固定结构 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳）；失败 relay 由 `pr-failure-comment` 单 job 承担                      | 无（PR 必跑）                             |
+| 平台（流水线）        | 仓库根 `.cnb.yml` → 质量门禁（自托管节点临时档）                                              | 唯一 PR 流水线 `质量门禁`：`stage 1 GitHub 镜像同步` → `stage 2 GA 判决回读`（直接轮询 GA run 结论，三态 fail-closed），`endStages` 失败立案；push 档只保留 `master` 镜像（临时自托管）。失败评论与 `pnpm ship --explain` 构成统一诊断入口（`docs/guides/ci-ga-flow.md`） | 源分支删入口（见 13.6.1 服务端那两条）    |
+| 平台（push 树级判据） | `.github/workflows/master-gate.yml` → GitHub Actions                                          | `文档引用与权威源一致`（2026-11-06 起与 CNB push 档**并行**判，同一入口，见 `.github/workflows/master-gate.yml`）；`生成态文档与源同步` 那一格已随 `docs/generated/**` 退出入库产物而退役                                                                                 | 无（镜像仓 master 每笔 push 必跑）        |
 
 > **服务端形态重新有了调用方**：`scripts/gates/check-branch-guard.cjs` 的
 > `--pr-check` / `--merge-commit` 由 `.github/workflows/pr-gate.yml`（前者）与
@@ -199,15 +199,15 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-server-bare-fetch.cjs   # 服务端出网收口硬闸：src/server、src/app/api 与声明服务端身份的 src/lib 模块内出现绕过 safeFetch 的裸 `fetch(` 即红（#4724；safeFetch 本体不在扫描面）
 ✅ node scripts/gates/check-changelog-fragments.cjs
 ✅ node scripts/gates/check-changelog-versions.cjs # 待发段落的**来源锚** ⇄ 条目归属：锚写歪了 / 解析不出提交 / 同一 ISSUE 号跨锚分裂（见 §13.10.6）
-✅ node scripts/gates/check-gate-thresholds.cjs # 判据自身的数值 ⇄ 账：把 R5 的 900、函数长度 300 这类阈值**调松而不同批改 `scripts/gates/.gate-thresholds.json`** 即红（方向逐条记，见下 §13.5.26）
+✅ node scripts/gates/check-gate-thresholds.cjs # 判据自身的数值 ⇄ 账：把 R5 的 900、函数长度 300 这类阈值**调松而不同批改 `scripts/gates/.gate-thresholds.json`** 即红（方向逐条记，见下 `scripts/gates/check-gate-thresholds.cjs` 文件头）
 ✅ node scripts/gates/check-coverage-subdomain-thresholds.cjs # 覆盖率门槛的**覆盖面**：`src/lib` 的每个子域都得有门槛桶、且整目录在 `coverage.include` 里；零覆盖率数据依赖，所以「新增子域该设门槛」不必等次日全量（ISSUE #5444，口径见 11 §11.7 末节 / 18 §18.6）
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
-✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
+✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（口径见 `scripts/gates/check-ts-nocheck-ledger.cjs` 文件头）；`--staged` 只收窄消息面，陈旧那一向仍全量判
 ✅ node scripts/gates/check-issue-refs.mjs --staged # 仓库内容不留 tracker 号（硬规则 34 / §13.13）：本次暂存的新增行里出现「`#` 紧跟数字」即红；全仓 `--all` 是每日档的读数档（不判红）
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
-✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 §13.5.17）
+✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 13 §13.5 的「文档引用与权威源一致」那一行）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）
@@ -234,13 +234,13 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 三档**同形**（`track.dirty` 都非空，钩子重构 4）：口径是「当天动过这一档的输入面就
    # 必须今天自证，没动过以 `graceMs`（7 天）为宽限」；而三档**现在都登记着 `ciStage`**
    # ⇒ 本地这一层只打读数、不拦（撤掉的是「必须跑」，不是让读数可以假；清空某档的
-   # `ciStage` 就回到拦截口径）。执行者在平台每日档，见 §13.5.4 那张表。
+   # `ciStage` 就回到拦截口径）。执行者在平台每日档，见 `scripts/gates/.on-demand-duties.json`。
    # e2e 那档吃的面 = `src/` / `e2e/` / `playwright.config.ts` / `next.config.js` / `pnpm-lock.yaml`；
    # 它以前按**本地日历日**判，于是只动 `.githooks/` 或文档的提交也欠一次全量 e2e（现场见 §11.8）。
    # 出路：跑一次（跑绿即记）/ `--skip "<理由>"`
    # （今天故意不跑）/ `--dirty "<理由>"`（这次改动不吃这一档）；账文件还没入库时只提醒、不阻断。
    # 判决面由 `FRESHNESS_TRACKS` **现算**（`trackScopes()`），不手抄档名清单。钩子里**不跑**这三档
-   # （起 webServer / 十分钟量级），记账走各自的跑法脚本（见 §13.5.4 那张「谁在什么时候跑它」表）。
+   # （起 webServer / 十分钟量级），记账走各自的跑法脚本（见 `scripts/gates/.on-demand-duties.json`）。
    # 动手前想知道「今天欠哪几档」：`pnpm check:freshness`（只读、不阻断，见 §11.8）。
 ✅ node scripts/affected-tests/run-affected-tests.mjs       # C 组登记的那一步：结构守护固定清单 + 本次改动
    # 牵扯到的用例，一次 vite。**这一档的本地执行者已撤下**，现在跑它的是 `.cnb.yml` 的
@@ -266,10 +266,10 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-comment-language.cjs   # 注释语言硬闸：注释一律中文，只有「纯 ASCII 模块」例外（见 12 §12.4.6；§12.4.6 早写着它在钩子里报红，而它一直不在，ISSUE #1451 补齐）
 ✅ node scripts/gates/check-design-slop.cjs   # 视觉反模式：渐变文字硬 0；Tailwind 默认色板裸类按文件计数棘轮、只许降（见 03 §3.16.1，ISSUE #5788）
 ✅ node scripts/gates/check-motion-contract.cjs   # 动效挡位：档外时长 / 一次性曲线须登记角色（反向也判）；回弹硬 0；transition-all 按文件棘轮只许降（见 03 §3.17，ISSUE #5827）
-✅ node scripts/gates/check-cp936-glyphs.cjs   # CP936 字形登记：会进 CI 日志的面里，没有 CP936 字形的字符必须已登记替代写法（否则它们在平台日志里各变成一个问号 —— 连「这一条过了」都认不出；见 13 §13.5.3.5）
+✅ node scripts/gates/check-cp936-glyphs.cjs   # CP936 字形登记：会进 CI 日志的面里，没有 CP936 字形的字符必须已登记替代写法（否则它们在平台日志里各变成一个问号 —— 连「这一条过了」都认不出；见 `docs/guides/ci-node-image.md`）
 ✅ node scripts/gates/check-gate-executors.cjs     # 判据 ⇄ 执行者双向判据：判定型脚本无执行者即红（除非登记按需召唤台账）、报告型自称供 pre-commit 调用即红、而登记成**入口**的每一形（台账 `entrypoints`：脚本 + 那串旗标 + 执行者）必须在写明的执行者里真找得到那行命令 —— 同一脚本的两档在账上不许塌成一个（见下 13.5.12）
 ✅ node scripts/gates/check-declaration-readers.cjs # 声明 ⇄ 读者索引：本仓库每一种「声明」（判据自称在跑 / 条件性 skip / 已知基线失败登记 / 环境归属 / 并发隔离 / 类型断言执行者 / 软断言语义 / 新鲜度档…）都必须答出「谁在读它 + 执行者在哪」——读者丢了、执行者从门禁链里被摘掉、索引自己静默降级，都红（见 11 §11.23）
-✅ node scripts/gates/check-affected-readdir.cjs --staged # readdir 自扫声明对账：用例运行期用 readdir 遍历真实仓库子树（src/scripts/docs/tests…）做全树断言时，必须写 `// @affected-source <目录>/` 把它登记进受影响用例图（静态 import 看不见运行期遍历；只扫沙盒与「数仓库根清单」那一形刻意不判，见 13 §13.5.8 / 台账 E1，ISSUE 7181）
+✅ node scripts/gates/check-affected-readdir.cjs --staged # readdir 自扫声明对账：用例运行期用 readdir 遍历真实仓库子树（src/scripts/docs/tests…）做全树断言时，必须写 `// @affected-source <目录>/` 把它登记进受影响用例图（静态 import 看不见运行期遍历；只扫沙盒与「数仓库根清单」那一形刻意不判，见 13 §13.5.25 / 台账 E1，ISSUE 7181）
 ✅ node scripts/gates/check-gate-name-executors.mjs # 「PR 上跑什么」那份清单里的每个名字 ⇄ 执行者：清单里那几个名字**以注释形态留在 `.gates` 里**（停用形态与「换了执行者」形态机器分不出两者），「换了执行者」在配置里机器可读地登记一次（`COMFYAPP_CI_GATES_ELSEWHERE`，登记的是入口路径），双向核对「清单里每个名字都有执行者 / 登记的每个入口都真在执行面里 / 既不是停用也不是在跑的注释残留当场点名」（见下 13.5.8）
 ✅ node scripts/gates/check-on-demand-duties.cjs   # 「不进钩子」的按需档 ⇄ 执行者索引：每一行的机器事实仍在（新鲜度档键 / 门禁 run:false / 按需召唤条目，全部现算）+ 每一个机器事实都被登记（新增一档忘了登记 ⇒ 那一档谁都不判）（见 13.5.4）
 ✅ node scripts/gates/check-test-environment.cjs   # 用例的环境档：环境早退（绿但一条断言没跑）+ 目录档与文件头矛盾 + 冗余文件头（见 11 §11.17）
@@ -338,7 +338,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 每一处不同都在 scripts/gates/.a11y-rule-ledger.json 登记（关掉一条 / 就地豁免一个文件，
    # 都要答出「为什么」+「谁在守它」）；**官方两份配置谁都没提到、又没被标记废弃的**
    # 规则也要有一笔裁决（开着、或登记为不开）—— 台账双向拦
-✅ node scripts/gates/check-eslint-exemptions.cjs  # eslint 的**文件级豁免台账** ⇄ 真违例（见本文 §13.5.31，ISSUE #2607 第 3 条）：
+✅ node scripts/gates/check-eslint-exemptions.cjs  # eslint 的**文件级豁免台账** ⇄ 真违例（见本文下面那一行注释）：
    # 只判「多登记」那一向 —— 台账里替某份文件关着一条规则，而那份文件现在**已经不含**该规则的
    # 命中，就是该从 `files` 里摘掉的陈旧豁免（那块台账自己的注释写着「何时可移除」，此前没有
    # 执行者）。「漏登记」（有命中而没登记）由 `pnpm run lint` 本体报，这里不立第二个执行者。
@@ -359,9 +359,9 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 >
 > **另有三条 2026-10-16 从钩子挪到平台侧**（`生成态文档与源同步` /
 > `API 文档生成与自检` / `文档引用与权威源一致`）：前两条已先后退役（镜像不入库 / TypeDoc 链整体
-> 删除，见 §13.5.5 与 §13.5.5.1），**只剩 `文档引用与权威源一致`**。它判的是文档面引用一致，
+> 删除，拆篇前的 13 §13.5 已把这些沿革剥离到 git 历史），**只剩 `文档引用与权威源一致`**。它判的是文档面引用一致，
 > 挡不住代码回归，但纯文本、零网络、实测 0.3s ⇒ 已回到 **pre-commit 的 D0 形态前置档**，
-> GA `master-gate.yml` 每笔 master push 再跑一份作第二层（见 §13.5.17）。
+> GA `master-gate.yml` 每笔 master push 再跑一份作第二层（见 13 §13.5 的「文档引用与权威源一致」那一行）。
 > 本地仍然是「按需召唤」那一层（由人 @ 评审 NPC 唤起，或改动命中对应范围时手动跑，
 > 逐条登记在 13.5.4）。**不要**把它们塞回每次 commit —— 那是本地提交速度的问题，
 > 与平台侧有没有执行者是两件事。
@@ -401,7 +401,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 - **E2E 用 `@critical` tag 圈定关键流程**：新增冒烟用例若属于「必须验证的主流程」，
   标题带上 `@critical`。⚠️ **这个 tag 现在不再决定平台侧跑什么**（2026-10-19）：
   PR 那一条流水线上的 `E2E 关键流程` 整格撤到了每日档（`每日全量E2E` 跑不带 `--grep` 的
-  **整档**，`@critical` 是它的子集），原因与那条实测红写在 §13.5.23 末节。
+  **整档**，`@critical` 是它的子集），原因与那条实测红见 `.github/workflows/daily.yml` 的每日档定义。
   tag 本身仍然有用：它圈的是「人本地要快跑一遍时跑哪几条」（`pnpm test:e2e -- --grep=@critical`），
   而它按 `isWholeTrackRun` **不构成整档凭证**、不记账。
 - **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见 13 §13.5 与 `scripts/gates/check-format.cjs` 文件头（执行者、判面与旗标都在那份头注里）。
@@ -593,11 +593,11 @@ UI 改动（明暗两态各一张 / 局部 + 上下文）的截图、回帖位�
 
 ### 替代写法（三选一，按内容性质）
 
-| 你想留的东西                       | 留法                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| 一个结论 / 一次取舍的理由          | **就地写清**：写在这段代码或这一节文档里，说得出"为什么不是另一种写法"   |
-| 一条更长的口径                     | 写进规范正文，引用时用**节号锚点**（如本节、§13.5.5.2），不用 tracker 号 |
-| 确需溯源（哪一次现场、哪一轮复核） | 写**日期 + 标题或文件名**（"2026-12-14 那次令牌面实测"），不写号         |
+| 你想留的东西                       | 留法                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| 一个结论 / 一次取舍的理由          | **就地写清**：写在这段代码或这一节文档里，说得出"为什么不是另一种写法" |
+| 一条更长的口径                     | 写进规范正文，引用时用**节号锚点**（如本节、§13.13），不用 tracker 号  |
+| 确需溯源（哪一次现场、哪一轮复核） | 写**日期 + 标题或文件名**（"2026-12-14 那次令牌面实测"），不写号       |
 
 ### 存量与历史面
 

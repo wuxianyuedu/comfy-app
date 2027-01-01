@@ -541,7 +541,7 @@ RSC 预取在这套「客户端拉取」形态里没有位置，「以后可能�
 两个位置的「注释与现状相反」被机器判据收口（pre-commit 的 **C 组固定清单**里的
 `tests/core-barrel-entry-discipline.test.ts`、`tests/repository-base-purity.test.ts` ——
 回归测试即此二者；原平台流水线同名的 `Core barrel & repository base discipline` 那一步
-已删除，见 §13.5.3）。
+已删除，见 13 §13.5）。
 
 **① `src/lib/core/index.ts` 不再 `export *`。**
 

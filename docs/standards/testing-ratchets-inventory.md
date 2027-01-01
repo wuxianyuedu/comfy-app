@@ -193,7 +193,7 @@
 不是全部不可判，是**可分的那一半此前没被分出来**：翻闸会删掉 `--update` / `--strict`，
 而「谁还在说跑那条命令」里有一半是**命令形态**（同一份文件里教人跑自己 / 归类表替它
 做的断言 / 命令清单与红话字面量里的 `node scripts/<已翻闸脚本> --update`），
-这一半有判据（`scripts/gates/check-gate-flag-claims.cjs`，见 13 §13.5.16）。
+这一半有判据（`scripts/gates/check-gate-flag-claims.cjs`，见 13 §13.5 的钩子清单）。
 剩下的才是真不可判的那一半（沿革叙述、跨行的「注释块描述了一个相邻调用没传的旗标」）。
 
 那次复审的现场就是这一段自己：`RETIRED_RATCHETS` 那一行曾把它写成「按判据整条升硬闸」
@@ -204,27 +204,27 @@
 **翻成硬闸的（`HARD_GATE_FLIPS`，19 条）** —— 共同形态是「存量清零 ⇒ 基线删掉、
 `--update` 删掉、命中即退 1」，各自的自测守形态与行为：
 
-| 判据                                    | 靶子                                         | 翻闸前存量                   |
-| --------------------------------------- | -------------------------------------------- | ---------------------------- |
-| `check-circular-deps.cjs`               | 模块循环依赖（§12.7）                        | 0 组环                       |
-| `check-dead-exports.cjs`                | 地基层零消费导出（§12.16）                   | 34 → 0                       |
-| `check-code-duplication.cjs`            | 跨文件孪生对（§12.12）                       | 0 对                         |
-| `check-function-length.cjs`             | TS/TSX 函数长度（§12.13）                    | 0 个                         |
-| `check-rust-function-length.cjs`        | Rust 函数长度（§12.13.1）                    | 0 个                         |
-| `check-non-null-assertions.cjs`         | 非空断言（§13.5.6）                          | 160 处 / 69 文件             |
-| `check-click-keyboard.cjs`              | 非原生元素上的鼠标专属点击（§6.11）          | 0 处                         |
-| `check-theme-colors.cjs`                | 未豁免的写死色值（§3.6.1）                   | 0 处                         |
-| `check-test-it-each.cjs`                | 参数化用例 `it.each`（§11.15）               | 0 处                         |
-| `check-infra-file-size.cjs`             | `scripts/**` / `tools/**` 超 900 行（§12.6） | 5 份 → 0                     |
-| `check-overlay-z.cjs`                   | Z3 刻度外的裸数字档（§16.2.5）               | 0 处                         |
-| `check-comment-language.cjs`            | 疑似英文注释（§12.4.6）                      | 0 行 / 0 文件                |
-| `check-test-sleep.cjs`                  | 测试层裸 sleep 站点（§11.14）                | 0 处（另有 17 处已声明豁免） |
-| `check-format.cjs`                      | 未过 oxfmt 的文件（§13.5.1）                 | 0 个                         |
-| `check-ui-logic-separation.cjs`         | S1/S2/S3 视图层 IO（§17）                    | 0 处 / 0 文件                |
-| `check-file-structure.cjs`（R5 那一半） | `src/**` 超 900 行（硬规则 22 / §18.5）      | 0 份                         |
-| `tw4-canonical-report.mjs`              | CSS 等价改写（§13.5.12）                     | 0 处                         |
-| `tw4-spacing-canonical.mjs`             | px ↔ spacing 倍数改写（§13.5.12）            | 0 处                         |
-| `check-gate-repo-boilerplate.cjs`       | 门禁自测手搓临时仓库样板（§11.16.1）         | 2 份 → 0                     |
+| 判据                                    | 靶子                                                                                         | 翻闸前存量                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------- |
+| `check-circular-deps.cjs`               | 模块循环依赖（§12.7）                                                                        | 0 组环                       |
+| `check-dead-exports.cjs`                | 地基层零消费导出（§12.16）                                                                   | 34 → 0                       |
+| `check-code-duplication.cjs`            | 跨文件孪生对（§12.12）                                                                       | 0 对                         |
+| `check-function-length.cjs`             | TS/TSX 函数长度（§12.13）                                                                    | 0 个                         |
+| `check-rust-function-length.cjs`        | Rust 函数长度（§12.13.1）                                                                    | 0 个                         |
+| `check-non-null-assertions.cjs`         | 非空断言（`oxlint.parity.config.mjs` 的 `typescript/no-non-null-assertion`）                 | 160 处 / 69 文件             |
+| `check-click-keyboard.cjs`              | 非原生元素上的鼠标专属点击（§6.11）                                                          | 0 处                         |
+| `check-theme-colors.cjs`                | 未豁免的写死色值（§3.6.1）                                                                   | 0 处                         |
+| `check-test-it-each.cjs`                | 参数化用例 `it.each`（§11.15）                                                               | 0 处                         |
+| `check-infra-file-size.cjs`             | `scripts/**` / `tools/**` 超 900 行（§12.6）                                                 | 5 份 → 0                     |
+| `check-overlay-z.cjs`                   | Z3 刻度外的裸数字档（§16.2.5）                                                               | 0 处                         |
+| `check-comment-language.cjs`            | 疑似英文注释（§12.4.6）                                                                      | 0 行 / 0 文件                |
+| `check-test-sleep.cjs`                  | 测试层裸 sleep 站点（§11.14）                                                                | 0 处（另有 17 处已声明豁免） |
+| `check-format.cjs`                      | 未过 oxfmt 的文件（判据 `scripts/gates/check-format.cjs`）                                   | 0 个                         |
+| `check-ui-logic-separation.cjs`         | S1/S2/S3 视图层 IO（§17）                                                                    | 0 处 / 0 文件                |
+| `check-file-structure.cjs`（R5 那一半） | `src/**` 超 900 行（硬规则 22 / §18.5）                                                      | 0 份                         |
+| `tw4-canonical-report.mjs`              | CSS 等价改写（按需档，判据执行者台账记在 `scripts/gates/check-gate-executors.cjs`）          | 0 处                         |
+| `tw4-spacing-canonical.mjs`             | px ↔ spacing 倍数改写（按需档，判据执行者台账记在 `scripts/gates/check-gate-executors.cjs`） | 0 处                         |
+| `check-gate-repo-boilerplate.cjs`       | 门禁自测手搓临时仓库样板（§11.16.1）                                                         | 2 份 → 0                     |
 
 **收尾时补上的一个缺口（这张表头 10 条此前不在册）**：`HARD_GATE_FLIPS` 是第六刀
 才建的，而它当时只登记了「从它自己那一刀起」的翻闸 —— 前五刀翻的那十条一直只靠各自的
@@ -249,7 +249,7 @@
 | `check-void-floats.cjs`（5 处）       | 那 5 处 `void someFn(...)` 的被调方**内部已 catch**，是刻意悬空。翻硬闸要么逼人加一个永不触发的 `onError`，要么把正当写法改坏                                                                                                                                                                                                                           |
 | `check-form-field-wiring.cjs`（4 处） | 「标签行只作小标题」的只读展示行 / 二选一按钮组，没有单个能被 `htmlFor` 指到的控件，**改不成 render-prop**                                                                                                                                                                                                                                              |
 | `check-ui-primitives.cjs`             | 棘轮车道已空置（`HARD_GATE_RULES` 覆盖全部 90 条 ⇒ `ratchetOnly()` 恒返回空、`--update` 写回去的永远是一份空账）⇒ 记进 `RETIRED_RATCHETS`。**注意它不等于「翻硬闸」**：基线文件与 `--update` / `--strict` 都还在，车道文件头明写「是给**新引入的判据**起步用的」—— 这两者是两种形态，别混（`HARD_GATE_FLIPS` 只收「基线已删 + `--update` 已删」的那种） |
-| `check-dependency-audit.mjs`          | 判定对象是 registry 漏洞清单：修不了的上游漏洞按 §13.5.9 进台账并写清原因，这就是它的正常用法                                                                                                                                                                                                                                                           |
+| `check-dependency-audit.mjs`          | 判定对象是 registry 漏洞清单：修不了的上游漏洞按 `scripts/gates/check-dependency-audit.mjs` 进台账并写清原因，这就是它的正常用法                                                                                                                                                                                                                        |
 | `check-bundle-budget.cjs`             | 测量对象是 `next build` 产物（半分钟级），判定看 gzip 与文件数两个总量，抬高要贴 before/after 两档读数 —— 例外流程本身是设计的一部分                                                                                                                                                                                                                    |
 | `check-tsc-diagnostic-executors.cjs`  | `--update` 是「收紧一份已有台账」，读不到台账时先判失败，套不进「干净沙箱从零写出基线」那五步                                                                                                                                                                                                                                                           |
 | `check-gate-executors.cjs`            | 登记表类：新增一条判据就该新增一个条目，这是正常用法（`NOT_A_RATCHET`）                                                                                                                                                                                                                                                                                 |
@@ -267,7 +267,7 @@
 收干净了。收尾复审里翻出的两类，都是**机器判据结构上看不见**的：
 
 - **已删的通道仍被文档 / 注释引用**（`--update` / `--strict` 连同基线一起删了，指向它们
-  的话却留着）—— 其中最重的一处出现在**用户可见的阻断输出**里。逐处清单见 §13.5.4 与
+  的话却留着）—— 其中最重的一处出现在**用户可见的阻断输出**里。逐处清单见 13 §13.5.25 与
   `changelog.d/1811-flip-leftover-flag-refs.md`；这里不新增判据（文本引用类判据会静默失效，
   §12.18），改按「翻闸时顺手 grep 一遍旧旗标」的**动作**留存。
 - **翻闸漏删的配套常量**：`check-non-null-assertions.cjs` 的 `RULE_VERSION` 是棘轮「口径变了

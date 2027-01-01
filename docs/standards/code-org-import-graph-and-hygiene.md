@@ -94,7 +94,7 @@ src/lib/comfyui/{client,instance-port,status}.ts
 `check-gate-executors.cjs` 多了一条：`scripts/` 下每份 `.cjs` / `.mjs` 只要**不在判据表里**，
 就必须在 `notGates` 里登记「它是什么 + 为什么不是判据」，孤儿条目（文件已删 / 已进判据表）同样红。
 它把「哪些文件不是判据」从散文举例变成可指出的位置 —— 散文推不出判据，一句登记推得出。
-口径与每条判据的四步见 §13.5.12。
+口径与每条判据的四步见 `scripts/gates/check-gate-executors.cjs` 文件头。
 
 ### 12.8 文件组织卫生（2026-08-29 审查新增）
 
@@ -210,7 +210,7 @@ src/lib/comfyui/{client,instance-port,status}.ts
     而它此前没有执行者）；
     D 组「AST 判据聚合（6 条共享一次解析）」跑 `scripts/gates/run-ast-gates.cjs`，由它带上
     `check-react-updater-purity.cjs`（React 函数式 updater 纯净性）等 6 条 AST 判据
-    —— 6 条判的是同一批文件，聚合档共享一次解析、各条判定照旧（见 §13.5.8.2「第四笔账」）；
+    —— 6 条判的是同一批文件，聚合档共享一次解析、各条判定照旧（见 13 §13.5.25「第四笔账」）；
     D 组「标题行让位硬规则」跑 `scripts/gates/check-title-bar-clearance.cjs`——顶层浮层（`fixed inset-0`）
     必须让出窗口标题行，见 §12.8.1。
     规则详情与本文件 §12.6/§12.8/§12.10/§12.11/§12.12/§12.13 对应，提交门槛流程见 §13.5。
@@ -220,7 +220,7 @@ src/lib/comfyui/{client,instance-port,status}.ts
     不带 `--strict`（理由是「要求拆分文件不适合每次提交都挡一次」，那一档当时挂着 11 个
     存量）， 在基线收到 `total: 0` 之后把它加上， 又把它收成
     「没有旗标可加」（留着一条 `--strict` 就还留着一条「不传它就不判」的通道）。
-    平台侧流水线已按额度约束删除（见 §13.5.3），所以这一步是它唯一的自动执行者。
+    平台侧流水线已按额度约束删除（见 13 §13.5），所以这一步是它唯一的自动执行者。
     目前没有服务端兜底：`--no-verify` 或未启用钩子的检出可以绕过这套规则。
 
 ### 12.8.0 import 别名只有一种：`~`（机器强制）
