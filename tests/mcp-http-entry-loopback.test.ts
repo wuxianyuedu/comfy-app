@@ -265,16 +265,14 @@ describe("监听地址注入（控制台准入的判据来源）", () => {
   });
 
   it("桌包（standalone）恒绑回环：装配出的 env 里真的带着这个键，值为回环地址", async () => {
-    const { mkdtempSync, rmSync } = await import("node:fs");
-    const os = await import("node:os");
     const { buildStandaloneRuntimeEnv } =
       await import("../scripts/launcher-core/standalone-runtime-env.mjs");
-    const appRoot = mkdtempSync(path.join(os.tmpdir(), "listen-host-env-"));
+    const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "listen-host-env-"));
     try {
       const env = buildStandaloneRuntimeEnv({ appRoot, port: 4123 });
       expect(env[LISTEN_HOST_ENV_KEY]).toBe(LOOPBACK_HOST);
     } finally {
-      rmSync(appRoot, { recursive: true, force: true });
+      fs.rmSync(appRoot, { recursive: true, force: true });
     }
   });
 
