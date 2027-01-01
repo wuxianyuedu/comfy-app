@@ -118,4 +118,49 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
     const result = runCasGc({ root, env: {} });
     expect(result).toMatchObject({ code: 2, ok: false });
   });
+
+  it("备份产物清单引用的对象不被当孤儿删除", () => {
+    const { blobA } = seed();
+    /* blobB 不在 DB CAS 引用里，但被备份快照的 artifacts 清单引用。 */
+    const backupRoot = path.join(root, "data", "backups");
+    const snapshotDir = path.join(backupRoot, "snapshots", "20260101-000000-000");
+    fs.mkdirSync(snapshotDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(snapshotDir, "manifest.json"),
+      JSON.stringify({
+        version: 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        appData: null,
+        database: {
+          file: "db-backup-20260101-000000-000.sqlite",
+          sha256: "f".repeat(64),
+          size: 1,
+          tables: 1,
+        },
+        blobs: [],
+        artifacts: [{ path: "image/m/m/task-1/img.png", sha256: HASH_B, size: 4 }],
+        integrity: {
+          algorithm: "sha256",
+          blobCount: 0,
+          totalBytes: 0,
+          artifactCount: 1,
+          artifactBytes: 4,
+        },
+      }),
+      "utf8",
+    );
+    const env = { COMFYAPP_GENERATED_ROOT: path.join(root, "generated") };
+
+    const result = runCasGc({ deleteOrphanFiles: true, env, root });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected gc result");
+    }
+    expect(result.orphanCount).toBe(0);
+    expect(result.deleted).toBe(0);
+    expect(fs.existsSync(blobA)).toBe(true);
+    expect(fs.existsSync(path.join(root, "generated", "objects", "sha256", "bb", HASH_B))).toBe(
+      true,
+    );
+  });
 });
