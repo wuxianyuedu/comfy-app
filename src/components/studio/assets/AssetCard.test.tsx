@@ -72,9 +72,7 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
       localPath: "/api/assets/cover.png",
       mediaType: "image",
     } satisfies AssetListItem & { createdAt: string };
-    render(
-      <AssetCard asset={imageAsset} onOpenDetail={vi.fn()} onRemove={vi.fn()} />,
-    );
+    render(<AssetCard asset={imageAsset} onOpenDetail={vi.fn()} onRemove={vi.fn()} />);
     const viewerButton = screen.getByRole("button", { name: `查看大图：${asset.name}` });
     const detailButton = screen.getByRole("button", { name: `查看 ${asset.name} 的详情` });
     expect(viewerButton.parentElement?.className).toContain("pointer-events-auto");
