@@ -122,12 +122,11 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           。本机应用数据（设置 / 模式契约 / 密钥等）随同一刻备份。
         </p>
         <p className="text-ink-soft mb-3 text-xs leading-relaxed">
-          自动备份只在
-          <strong className="text-ink/80">会丢结构的同步之前</strong>
-          发生一次（<code className="text-ink/80">pnpm db:push</code> 那条带{" "}
-          <code className="text-ink/80">--force</code> 的路，会跑删列 / 重建表）。日常启动不带{" "}
-          <code className="text-ink/80">--force</code>
-          ，只应用建表 / 建索引 / 加列，不会丢数据，因此不备份。
+          自动备份会在<strong className="text-ink/80">会改库的同步/迁移之前</strong>
+          发生：设置页“立即同步”（<code className="text-ink/80">--force</code>）、{" "}
+          <code className="text-ink/80">pnpm db:push</code> 应用待执行的 schema 变更、{" "}
+          <code className="text-ink/80">pnpm db:migrate</code> 应用迁移时，都会先留一份快照。
+          日常启动的安全同步不自动备份。
         </p>
         <div className="flex items-center gap-3">
           <StatusButton
