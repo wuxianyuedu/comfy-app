@@ -94,7 +94,13 @@ const nameOf = (id: string) => id.split("/").pop() ?? id;
 
 /** handler 只要 `req.url` 与 `formData()`，用真 Request 顶替 NextRequest。 */
 function reqOf(url: string, init?: ConstructorParameters<typeof NextRequest>[1]): NextRequest {
-  return new NextRequest(url, init);
+  /* 入口 Host 闸要求带合法的 `Host` 头（真实 HTTP 请求必带），夹具补上与应用同源的
+   * 本机形态；调用方自己给了 headers 时按它原样走（那几处判的就是闸本身）。 */
+  const headers = new Headers(init?.headers);
+  if (!headers.has("host")) {
+    headers.set("host", new URL(url).host);
+  }
+  return new NextRequest(url, { ...init, headers });
 }
 
 function put(scope: string, folder: string, name: string): void {
@@ -302,7 +308,10 @@ describe("POST /api/materials —— 上传", () => {
       folder: "docs",
       sizeOverMax: true,
     });
-    const req = new NextRequest(urlOf(""), { method: "POST" });
+    const req = new NextRequest(urlOf(""), {
+      method: "POST",
+      headers: { host: "127.0.0.1:3000" },
+    });
     req.formData = () => Promise.resolve(form);
     const res = await POST(req);
     expect(res.status).toBe(400);

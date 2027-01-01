@@ -19,6 +19,8 @@ import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs"
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
+  ALLOWED_HOSTS_ENV,
+  allowedHostsEnvValue,
   buildNextListenArgs,
   nextListenWarning,
   resolveNextListenHost,
@@ -44,6 +46,8 @@ const sourceLabel = fromPortEnv
 process.stdout.write(
   `[start.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`,
 );
+/* 显式非回环监听 ⇒ 把该 host 交给入口 Host 白名单（与 `dev.mjs` 同一口径）。 */
+const allowedHost = allowedHostsEnvValue(hostname);
 const hostWarning = nextListenWarning("[start.mjs]", hostname);
 if (hostWarning) {
   process.stderr.write(`${hostWarning}\n`);
@@ -146,7 +150,11 @@ echoCommandLine(process.execPath, [nextBin, ...nextArgs]);
 // 都会在到点时砍掉正在服务的 server。
 const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
   stdio: "inherit",
-  env: { ...process.env, PORT: String(port) },
+  env: {
+    ...process.env,
+    PORT: String(port),
+    ...(allowedHost === null ? {} : { [ALLOWED_HOSTS_ENV]: allowedHost }),
+  },
 });
 if (result.error) {
   const spawnError = /** @type {NodeJS.ErrnoException} */ (result.error);

@@ -45,16 +45,48 @@ describe("/api/trpc route 同源闸", () => {
     expect(fetchRequestHandler).toHaveBeenCalledOnce();
   });
 
-  it("GET 请求不经同源闸（查询不拦）", async () => {
+  it("GET 不因方法只读就跳过入口 Host 闸：跨站 Origin 仍放行（GET 读不到跨站响应），但攻击者 Host 一律 403", async () => {
     fetchRequestHandler.mockResolvedValue(new Response("ok"));
     const { GET } = await import("./route");
-    const res = await GET(
+    const sameOriginGet = await GET(
       new NextRequest("http://127.0.0.1:3000/api/trpc/foo?input={}", {
         method: "GET",
         headers: { origin: "https://evil.example", host: "127.0.0.1:3000" },
       }),
     );
-    expect(res.status).toBe(200);
+    expect(sameOriginGet.status).toBe(200);
     expect(fetchRequestHandler).toHaveBeenCalledOnce();
+
+    const rebound = await GET(
+      new NextRequest("http://127.0.0.1:3000/api/trpc/foo?input={}", {
+        method: "GET",
+        headers: { origin: "http://attacker.example:3000", host: "attacker.example:3000" },
+      }),
+    );
+    expect(rebound.status).toBe(403);
+    expect(fetchRequestHandler).toHaveBeenCalledOnce();
+  });
+
+  it("DNS 重绑定形状的 POST 同样 403（Host 与 Origin 都是攻击者域名）", async () => {
+    fetchRequestHandler.mockResolvedValue(new Response("ok"));
+    const { POST } = await import("./route");
+    const res = await POST(
+      new NextRequest("http://127.0.0.1:3000/api/trpc/foo", {
+        method: "POST",
+        headers: { origin: "http://attacker.example:3000", host: "attacker.example:3000" },
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(fetchRequestHandler).not.toHaveBeenCalled();
+  });
+
+  it("缺 Host 的请求被拒（fail-closed：拿不到判据时判否）", async () => {
+    fetchRequestHandler.mockResolvedValue(new Response("ok"));
+    const { GET } = await import("./route");
+    const res = await GET(
+      new NextRequest("http://127.0.0.1:3000/api/trpc/foo?input={}", { method: "GET" }),
+    );
+    expect(res.status).toBe(403);
+    expect(fetchRequestHandler).not.toHaveBeenCalled();
   });
 });

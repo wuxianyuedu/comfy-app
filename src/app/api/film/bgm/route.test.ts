@@ -59,6 +59,7 @@ afterEach(() => {
 function reqWith(form: FormData): NextRequest {
   return new NextRequest("http://localhost/api/film/bgm", {
     method: "POST",
+    headers: { host: "localhost" },
     body: form,
   });
 }
@@ -105,7 +106,7 @@ describe("POST /api/film/bgm", () => {
   it("请求体不是 multipart → 400「表单解析失败」", async () => {
     const req = new NextRequest("http://localhost/api/film/bgm", {
       method: "POST",
-      headers: { "content-type": "text/plain" },
+      headers: { "content-type": "text/plain", host: "localhost" },
       body: "not-a-form",
     });
     const res = await POST(req);

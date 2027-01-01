@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  allowedHostsEnvValue,
   buildNextListenArgs,
   LOOPBACK_HOST,
   nextListenWarning,
@@ -108,6 +109,34 @@ describe("pnpm dev / start 的默认监听地址", () => {
     expect(buildNextListenArgs({ mode: "dev", port: 3100, hostname: "0.0.0.0" }).slice(-2)).toEqual(
       ["-H", "0.0.0.0"],
     );
+  });
+
+  it("显式非回环监听把该 host 交给入口 Host 白名单；回环与通配地址都不写", () => {
+    /* 回环本来就在名单里；通配地址（0.0.0.0 / ::）不是任何请求会带的 Host 值 —— 这两种
+     * 都靠使用者自己在 .env 列真正会出现在 Host 里的地址。 */
+    expect(allowedHostsEnvValue("127.0.0.1")).toBeNull();
+    expect(allowedHostsEnvValue("localhost")).toBeNull();
+    expect(allowedHostsEnvValue("[::1]")).toBeNull();
+    expect(allowedHostsEnvValue("0.0.0.0")).toBeNull();
+    expect(allowedHostsEnvValue("::")).toBeNull();
+    expect(allowedHostsEnvValue("192.168.1.10")).toBe("192.168.1.10");
+    expect(allowedHostsEnvValue("Dev.Local")).toBe("dev.local");
+  });
+
+  it("风险提示说清「非回环 Host 的写端点已被入口闸阻断」与白名单怎么配", () => {
+    const wildcard = nextListenWarning("[dev.mjs]", "0.0.0.0");
+    expect(wildcard).toContain("COMFYAPP_ALLOWED_HOSTS");
+    expect(wildcard).toContain("403");
+    const specific = nextListenWarning("[dev.mjs]", "192.168.1.10");
+    expect(specific).toContain("COMFYAPP_ALLOWED_HOSTS=192.168.1.10");
+  });
+
+  it("两个启动脚本都把白名单变量透传给 Next 子进程", () => {
+    for (const rel of ["scripts/dev.mjs", "scripts/start.mjs"]) {
+      const src = stripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+      expect(src, `${rel} 应把 host 写进入口白名单`).toContain("allowedHostsEnvValue(");
+      expect(src, `${rel} 应把该变量交给 Next 子进程`).toContain("[ALLOWED_HOSTS_ENV]");
+    }
   });
 
   it("非回环显式监听时给出无鉴权写端点风险提示，回环默认不刷屏", () => {
