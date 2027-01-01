@@ -2161,6 +2161,10 @@
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
     },
+    "doc-product-status-consistency.cjs": {
+      "what": "产品需求状态的单一事实源判据（状态词表封闭 / 同编号同状态 / catalog §3 归组与 §2 状态列同源）",
+      "why": "模块件：由 scripts/gates/check-doc-references.cjs（pnpm doc:check）静态 require 并在 main() 里调用，本身没有命令行入口与退出码，判决归入口那一份。"
+    },
     "gate-executors-parts.cjs": {
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
