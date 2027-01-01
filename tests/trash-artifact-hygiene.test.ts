@@ -15,8 +15,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PRIVATE_INPUTS, stripPrivateInputs } from "../scripts/standalone-private-inputs.mjs";
 import { TRASH_DIR_NAME } from "~/lib/trash/trash-spec";
 
-const require_ = createRequire(import.meta.url);
-const { SCAN_EXCLUDED } = require_("../scripts/gates/file-structure-rules.cjs");
+const requireCjs = createRequire(import.meta.url);
+
+/** `.cjs` 判据没有类型：出口形状在这里做运行时守卫，不走 `as` 断言。 */
+function loadScanExcluded(value: unknown): Array<string> {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("file-structure-rules 出口不是对象");
+  }
+  const excluded = "SCAN_EXCLUDED" in value ? value.SCAN_EXCLUDED : null;
+  if (!Array.isArray(excluded)) {
+    throw new Error("file-structure-rules 缺 SCAN_EXCLUDED");
+  }
+  return excluded.filter((item): item is string => typeof item === "string");
+}
+
+const SCAN_EXCLUDED = loadScanExcluded(requireCjs("../scripts/gates/file-structure-rules.cjs"));
 
 const tempDirs: Array<string> = [];
 
