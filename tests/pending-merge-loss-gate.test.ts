@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { defineGateRepo, describe, type GateRepo } from "./helpers/gate-repo";
+import { copyGateDeps, defineGateRepo, describe, type GateRepo } from "./helpers/gate-repo";
 import { vi } from "vitest";
 
 /* 每条用例都要真跑 git（init / add / commit / merge / checkout），负载高的机器上
@@ -193,6 +193,7 @@ describe("check-pending-merge-loss —— 提交前档（整份取非 HEAD 侧�
         mkdirSync(dirname(join(bare, dest)), { recursive: true });
         copyFileSync(join(process.cwd(), src), join(bare, dest));
       }
+      copyGateDeps(join(bare, SCRIPT));
       const output = execFileSync(process.execPath, [join(bare, SCRIPT)], {
         cwd: bare,
         encoding: "utf8",
