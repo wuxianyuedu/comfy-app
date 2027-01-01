@@ -170,19 +170,22 @@ export function checkRunsUrl(repo, sha) {
 export const POLL_INTERVAL_MS = 30_000;
 
 /**
- * 轮询总预算：45 分钟。
+ * 轮询总预算：100 分钟。
  *
- * 取法：GitHub 侧最重的一格外框是 60m（heavy-gates），而本格排在 `.cnb.yml` 主列
- * **末尾** —— 镜像格在主列开头就派发，等轮到本格起跑时 GitHub 已经跑了 CNB 主列
- * 全程（实测整跑约 42 分钟），正常情形下本格第一读就该拿到完整或接近完整的结论；
- * 45m 是给「GitHub 侧排队 / 重跑」留的余量，同时留在 `.cnb.yml` 那一格 60m 外框之内。
- * 耗尽按 exit 2 交账（文件头第 1 条）。
+ * 取法：GitHub 侧最长 job 超时是 90m（`pr-gate.yml` 的 `test-gates`；`static-gates` 45m /
+ * `heavy-gates` 60m），而本格排在 `.cnb.yml` 主列**末尾** —— 镜像格在主列开头就派发，
+ * 等轮到本格起跑时 GitHub 已经跑了 CNB 主列全程（实测整跑约 42 分钟），正常情形下本格
+ * 第一读就该拿到完整或接近完整的结论；但 GA 侧 `test-gates` 允许跑到 90m，回读预算必须
+ * ≥ 最长 job + 10m 余量（100m），否则 GA 还在 70–90m 区间跑、CNB 已按预算耗尽退 2 拦合。
+ * 外框取 105m 包住脚本预算与进程开销；跨文件一致性由
+ * `tests/no-platform-ci-config-3.test.ts` 解析 `pr-gate.yml` 最大 `timeout-minutes` 与
+ * 本常量、`.cnb.yml` 外框对账，任一侧漂移即红。耗尽按 exit 2 交账（文件头第 1 条）。
  */
-export const POLL_BUDGET_MS = 70 * 60_000;
+export const POLL_BUDGET_MS = 100 * 60_000;
 
 /**
  * 认领不上时**提前夭折**的门槛：连续这么多轮「触发表里有 run、但一条 `display_title`
- * 都不含目标 sha」⇒ 判为「认不上了」，不再把 45m 预算花完（相关记录）。
+ * 都不含目标 sha」⇒ 判为「认不上了」，不再把 100m 预算花完（相关记录）。
  *
  * 取 4 轮（= 2 分钟）的理由：迟到的 dispatch 是**排队**造成的，而排队中的 run 一出现
  * 就带着 payload 的「pr_number / head_sha」渲染出的 `display_title`（`run-name` 是 run
@@ -190,7 +193,7 @@ export const POLL_BUDGET_MS = 70 * 60_000;
  * 4 轮只是给「GitHub 侧刚建 run、标题还没落」留一格余量；再多就只是把墙钟还给平台。
  *
  * ⚠️ 只有**读到过非空触发表**才累计：零条 run 的 `empty`（GitHub 侧压根没起跑）走
- * {@link NO_RUN_WINDOW_MS} 的短窗口，不吃满 45m（相关记录）。
+ * {@link NO_RUN_WINDOW_MS} 的短窗口，不吃满 100m（相关记录）。
  */
 export const CLAIM_MISS_STREAK_TO_ABORT = 4;
 

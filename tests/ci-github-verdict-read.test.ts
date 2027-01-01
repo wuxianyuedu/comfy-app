@@ -175,9 +175,9 @@ describe("纯函数", () => {
     expect(red.failing).toHaveLength(1);
   });
 
-  it("预算与节奏：间隔 × 轮数压在 70m 预算内，单次请求上限与镜像格探活同量级", () => {
+  it("预算与节奏：间隔 × 轮数压在 100m 预算内，单次请求上限与镜像格探活同量级", () => {
     expect(POLL_INTERVAL_MS).toBe(30_000);
-    expect(POLL_BUDGET_MS).toBe(70 * 60_000);
+    expect(POLL_BUDGET_MS).toBe(100 * 60_000);
     expect(CHECK_RUNS_TIMEOUT_MS).toBe(30_000);
     /* 最坏一轮（一条路径 3 次请求 + 退避）远在轮询间隔量级之内 ⇒ 节奏不会被重试自己打乱。 */
     const worstRound =
@@ -455,7 +455,7 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
   it("主路径拉到了别跑的 run（display_title 无本跑 sha）⇒ 认领不上连击到门槛就提前收工（#3148）", async () => {
     /* dispatch 触发表是共享的：别个 PR 的 run 也在里面。认领不上 = 本跑还没起，
      * 不是「有 run 就行」—— 这条用例钉住「按 display_title 认领，不是按表非空」，
-     * 且钉住「表里有 run 而认不上」不再吃满 45m（run-name 创建时就定死，等不出新事实）。 */
+     * 且钉住「表里有 run 而认不上」不再吃满 100m（run-name 创建时就定死，等不出新事实）。 */
     const { calls, heard, io, sleeps } = harness({
       runsFallback: () =>
         new Response(
@@ -568,11 +568,11 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
     expect(all).toContain("结论：exit 2");
     expect(all).not.toContain("moon-read/GITHUB_MIRROR_TOKEN");
     expect(all).not.toContain("两条路径的权限这枚令牌都没够上");
-    /* 它不许把「45m 预算耗尽」当成结论（那一档只给「读到本跑但没到终态」）。 */
+    /* 它不许把「100m 预算耗尽」当成结论（那一档只给「读到本跑但没到终态」）。 */
     expect(all).not.toContain(`${String(POLL_BUDGET_MS / 60_000)}m 轮询预算耗尽`);
   });
 
-  it("一直 pending ⇒ 45m 预算耗尽退 2（GitHub 侧卡住不许被读成红）", async () => {
+  it("一直 pending ⇒ 100m 预算耗尽退 2（GitHub 侧卡住不许被读成红）", async () => {
     const { heard, io } = harness({
       nowStep: POLL_BUDGET_MS,
       runsFallback: () => new Response(runsBodyOf([run("heavy-gates", "queued")]), { status: 200 }),
@@ -646,7 +646,7 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
   /* ── ISSUE #3136：`empty` 不许被兜底的 403 吞掉 ────────────────────────── */
   /* 现场：主路径 200 但读到 0 条（令牌够 —— 403 时日志会直接写「被拒」），同一轮兜底
    * checks 403（没有 checks: read）⇒ 旧实现把这两件拼成「两条路径的权限都没够上」，
-   * 3.8s 就退掉，45m 预算一秒没用。判据按行为写：不许提前退、不许催补权限。 */
+   * 3.8s 就退掉，100m 预算一秒没用。判据按行为写：不许提前退、不许催补权限。 */
 
   it("主路径读到 0 条 + 兜底 403 ⇒ 不退，按 POLL_INTERVAL 继续轮询主路径（ISSUE #3136）", async () => {
     const { calls, heard, io, sleeps } = harness({
@@ -669,7 +669,7 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
 
   it("上游派发格留下「派发没发生」⇒ 一秒不轮询、不退 2 成「还没起跑」，把上游原因念出来（#3148）", async () => {
     /* 用户现场（#3142）：镜像格的 LFS 那一跳失败 ⇒ 刻意不派发 ⇒ 本跑永远不会有 run。
-     * 上游自己知道这件事，回读格不该再拿 45m 去猜。 */
+     * 上游自己知道这件事，回读格不该再拿 100m 去猜。 */
     const { calls, heard, io, sleeps } = harness({
       dispatchState: {
         dispatched: false,
@@ -787,7 +787,7 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
     expect(calls.filter((u) => u === repoUrl(REPO))).toHaveLength(1);
     expect(calls.filter((u) => u === workflowsUrl(REPO))).toHaveLength(1);
     expect(calls.filter((u) => u === workflowFileUrl(REPO, "main"))).toHaveLength(1);
-    /* 5m / 30s = 10 次 sleep，后按短窗口收工（不吃满 45m）。 */
+    /* 5m / 30s = 10 次 sleep，后按短窗口收工（不吃满 100m）。 */
     expect(sleeps).toHaveLength(10);
     expect(all).not.toContain(`${String(POLL_BUDGET_MS / 60_000)}m 轮询预算耗尽`);
   });
@@ -888,7 +888,7 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
     expect(sleeps).toEqual([]);
   });
 
-  it("派发已确认 + 读到本跑但一直未到终态 ⇒ 仍按 45m 预算（短窗口只管零条那一形）（#3153）", async () => {
+  it("派发已确认 + 读到本跑但一直未到终态 ⇒ 仍按 100m 预算（短窗口只管零条那一形）", async () => {
     const { heard, io } = harness({
       dispatchState: { dispatched: true, reason: "镜像格已派发" },
       nowStep: POLL_BUDGET_MS,
