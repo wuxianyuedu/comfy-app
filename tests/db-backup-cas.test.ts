@@ -22,6 +22,8 @@ import {
 } from "../scripts/db/db-backup-core.mjs";
 import { importBackupFromDir } from "../scripts/db/app-data-backup.mjs";
 import { backupObjectsDir, snapshotKeyFromBackupName } from "../scripts/db/backup-cas.mjs";
+import { runStoragePreflight } from "../scripts/launcher-core/storage-preflight.mjs";
+import { readStorageConfig, writeStorageMarker } from "../scripts/launcher-core/storage-root.mjs";
 import { readBackupManifest } from "../scripts/db/backup-manifest.mjs";
 
 let root: string;
@@ -86,6 +88,16 @@ function snapshotMetaDirs(): Array<string> {
   return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 }
 
+/** 写一份 data/storage.json。 @param {string} appRoot @param {{ root: string }} payload */
+function writeStorageConfig(appRoot: string, payload: { root: string }): void {
+  fs.mkdirSync(path.join(appRoot, "data"), { recursive: true });
+  fs.writeFileSync(
+    path.join(appRoot, "data", "storage.json"),
+    `${JSON.stringify(payload)}\n`,
+    "utf8",
+  );
+}
+
 function appDataBackupDirs(): Array<string> {
   return fs.readdirSync(backupDir(root)).filter((name) => name.startsWith("app-data-backup-"));
 }
@@ -128,7 +140,7 @@ describe("CAS 增量备份与恢复", () => {
     if (!first.ok) {
       return;
     }
-    expect(first.blobs).toEqual({ count: 1, copied: 1, skipped: 0 });
+    expect(first.blobs).toMatchObject({ count: 1, copied: 1, skipped: 0 });
     expect(first.manifestFile).toBeTruthy();
     const manifest1 = manifestOf(first.name);
     expect(manifest1).not.toBeNull();
@@ -141,6 +153,8 @@ describe("CAS 增量备份与恢复", () => {
       algorithm: "sha256",
       blobCount: 1,
       totalBytes: firstBlob.size,
+      artifactCount: 0,
+      artifactBytes: 0,
     });
     expect(manifest1.database.file).toBe(first.name);
     expect(manifest1.database.tables).toBeGreaterThan(0);
@@ -163,7 +177,7 @@ describe("CAS 增量备份与恢复", () => {
     if (!second.ok) {
       return;
     }
-    expect(second.blobs).toEqual({ count: 2, copied: 1, skipped: 1 });
+    expect(second.blobs).toMatchObject({ count: 2, copied: 1, skipped: 1 });
     expect(fs.statSync(sharedFile).mtimeMs).toBe(mtimeBefore);
     expect(fs.existsSync(backupBlobPath(secondBlob.sha))).toBe(true);
     const manifest2 = manifestOf(second.name);
@@ -323,7 +337,7 @@ describe("CAS 增量备份与恢复", () => {
     if (!retry.ok) {
       return;
     }
-    expect(retry.blobs).toEqual({ count: 2, copied: 1, skipped: 1 });
+    expect(retry.blobs).toMatchObject({ count: 2, copied: 1, skipped: 1 });
     expect(listBackups(root)).toHaveLength(2);
     expect(snapshotMetaDirs()).toHaveLength(2);
     expect(appDataBackupDirs()).toHaveLength(2);
@@ -341,6 +355,7 @@ describe("CAS 增量备份与恢复", () => {
     const sharedRoot = path.join(root, "shared-generated");
     process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
     const blob = putLiveBlobIn(sharedRoot, "custom-storage-blob");
+    writeStorageMarker(sharedRoot);
     const sharedFile = path.join(sharedRoot, "objects", "sha256", blob.sha.slice(0, 2), blob.sha);
     expect(fs.existsSync(sharedFile)).toBe(true);
     seedDb([blob.sha]);
@@ -351,9 +366,218 @@ describe("CAS 增量备份与恢复", () => {
     }
     fs.rmSync(sharedRoot, { recursive: true, force: true });
     expect(requestRestore(root, made.name).ok).toBe(true);
+    /* 配置的存储根失联（挂载点没了）时恢复拒绝写入 —— 见「存储根失联」那一组。 */
+    const blocked = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(blocked.status, JSON.stringify(blocked)).toBe("failed");
+    expect(fs.existsSync(sharedRoot)).toBe(false);
+
+    /* 存储根恢复（空目录 + 合法初始化标记）后，再跑一次把对象补回去。 */
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    writeStorageMarker(sharedRoot);
     const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
     expect(result.status, JSON.stringify(result)).toBe("restored");
     expect(fs.readFileSync(sharedFile, "utf8")).toBe("custom-storage-blob");
+  });
+
+  it("配置的存储根缺失（未挂载）时备份失败：不返回 0 个素材的成功结果，也不轮转旧备份", () => {
+    /* 先把三份「完整备份」铺满保留量，再让存储根失联。 */
+    for (let i = 0; i < 3; i += 1) {
+      const blob = putLiveBlob(root, `filled-blob-${String(i)}`);
+      seedDb([blob.sha]);
+      const made = createBackup(root, {
+        databaseUrl: "file:./db.sqlite",
+        now: new Date(2026, 9, 10, 12, 0, i),
+        keep: 3,
+      });
+      expect(made.ok, JSON.stringify(made)).toBe(true);
+    }
+    const before = listBackups(root).map((entry) => entry.name);
+
+    /* 外置盘 / NAS 没挂载：data/storage.json 指着一个不存在的路径。 */
+    process.env["COMFYAPP_GENERATED_ROOT"] = path.join(root, "not-mounted-drive", "storage");
+    seedDb(["another-row"]);
+    const failed = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 9, 10, 12, 0, 9),
+      keep: 3,
+    });
+    expect(failed.ok, JSON.stringify(failed)).toBe(false);
+    const reason = failed.ok ? "" : failed.reason;
+    expect(reason).toContain("存储根不存在或挂载失联");
+    /* 旧的完整备份一份都不能被挤掉。 */
+    expect(listBackups(root).map((entry) => entry.name)).toEqual(before);
+    /* 失联路径没被 mkdirSync 建出来（否则下次会对着空壳目录「成功」）。 */
+    expect(fs.existsSync(path.join(root, "not-mounted-drive"))).toBe(false);
+  });
+
+  it("配置的存储根缺初始化标记 / 标记无效时备份失败，报出是哪个根", () => {
+    const sharedRoot = path.join(root, "shared-generated");
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
+    seedDb(["row"]);
+    const missing = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(missing.ok, JSON.stringify(missing)).toBe(false);
+    const missingReason = missing.ok ? "" : missing.reason;
+    expect(missingReason).toContain("存储根未初始化");
+    expect(missingReason).toContain(sharedRoot);
+
+    fs.writeFileSync(path.join(sharedRoot, ".comfyapp-storage.json"), '{"kind":"wrong"}', "utf8");
+    const invalid = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(invalid.ok, JSON.stringify(invalid)).toBe(false);
+    expect(invalid.ok ? "" : invalid.reason).toContain("存储根初始化标记无效");
+  });
+
+  it("默认根真的空（还没素材入库）才是 0 个 blob 的成功，并念出「不含素材」", () => {
+    seedDb(["row"]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok, JSON.stringify(made)).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    expect(made.blobs).toMatchObject({ count: 0, copied: 0, skipped: 0, casIncluded: true });
+    expect(made.blobs?.casDirPresent).toBe(false);
+    expect(made.blobs?.casEmpty?.level).toBe("info");
+    expect(made.blobs?.casEmpty?.text).toContain("CAS");
+  });
+
+  it("已配置的根可用但没有 CAS 对象目录：成功但告警（盘可能挂成空壳）", () => {
+    const sharedRoot = path.join(root, "shared-generated");
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    writeStorageMarker(sharedRoot);
+    process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
+    seedDb(["row"]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok, JSON.stringify(made)).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    expect(made.blobs).toMatchObject({ count: 0, copied: 0, skipped: 0 });
+    const empty = made.blobs?.casEmpty;
+    expect(empty?.level).toBe("warn");
+    expect(empty?.level === "warn" ? empty.text : "").toContain(sharedRoot);
+  });
+
+  it("恢复时存储根失联：拒绝写入、不创建挂载点目录、库与待恢复标记都不动", () => {
+    const sharedRoot = path.join(root, "shared-generated");
+    process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    writeStorageMarker(sharedRoot);
+    const blob = putLiveBlobIn(sharedRoot, "restore-guard-blob");
+    seedDb([blob.sha]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok, JSON.stringify(made)).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    seedDb(["changed-after-backup"]);
+    expect(requestRestore(root, made.name).ok).toBe(true);
+
+    /* 盘拔了：挂载点还在（目录存在），但存储根已经认不出来（空目录无标记）。 */
+    fs.rmSync(sharedRoot, { recursive: true, force: true });
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(result.status, JSON.stringify(result)).toBe("failed");
+    const reason = result.status === "failed" ? result.reason : "";
+    expect(reason).toContain("存储根未初始化");
+    /* 没有往挂载点目录里写任何东西，库也没被换掉，标记留着等下次启动。 */
+    expect(fs.readdirSync(sharedRoot)).toEqual([]);
+    expect(readDbValues()).toEqual(["changed-after-backup"]);
+    expect(readRestoreRequest(root)).not.toBeNull();
+  });
+
+  it("恢复时配置根整个不存在：绝不创建挂载点目录", () => {
+    const sharedRoot = path.join(root, "shared-generated");
+    process.env["COMFYAPP_GENERATED_ROOT"] = sharedRoot;
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    writeStorageMarker(sharedRoot);
+    const blob = putLiveBlobIn(sharedRoot, "restore-missing-root-blob");
+    seedDb([blob.sha]);
+    const made = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(made.ok, JSON.stringify(made)).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    fs.rmSync(sharedRoot, { recursive: true, force: true });
+    expect(requestRestore(root, made.name).ok).toBe(true);
+
+    const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+    expect(result.status, JSON.stringify(result)).toBe("failed");
+    expect(fs.existsSync(sharedRoot)).toBe(false);
+  });
+
+  it("跨机恢复保留目标机的存储根配置，CAS 素材落到目标根且预检通过", () => {
+    /* 备份那台机器：共享存储根 + 自己的 data/storage.json（路径在目标机上不存在） */
+    const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "db-backup-cas-oldmachine-"));
+    try {
+      const oldStorageRoot = path.join(sourceRoot, "old-machine-generated");
+      fs.mkdirSync(path.join(sourceRoot, "data"), { recursive: true });
+      writeStorageConfig(sourceRoot, { root: "old-machine-generated" });
+      const blob = putLiveBlobIn(oldStorageRoot, "cross-machine-blob");
+      /* 这台机器的共享存储根是初始化过的（备份要复核根可用，缺标记会被拒）。 */
+      writeStorageMarker(oldStorageRoot);
+      const sourceDb = new DatabaseSync(path.join(sourceRoot, "db.sqlite"));
+      try {
+        sourceDb.exec("PRAGMA journal_mode = WAL");
+        sourceDb.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+        sourceDb.prepare("INSERT INTO t (v) VALUES (?)").run(blob.sha);
+      } finally {
+        sourceDb.close();
+      }
+      const savedRoot = process.env["COMFYAPP_GENERATED_ROOT"];
+      delete process.env["COMFYAPP_GENERATED_ROOT"];
+      process.chdir(sourceRoot);
+      const made = createBackup(sourceRoot, { databaseUrl: "file:./db.sqlite" });
+      if (savedRoot !== undefined) {
+        process.env["COMFYAPP_GENERATED_ROOT"] = savedRoot;
+      }
+      expect(made.ok, JSON.stringify(made)).toBe(true);
+      if (!made.ok) {
+        return;
+      }
+      process.chdir(root);
+
+      /* 备份那台机器的旧存储根在目标机上不存在（删掉它 = 失联） */
+      fs.rmSync(oldStorageRoot, { recursive: true, force: true });
+
+      /* 目标机：自己的存储根（带初始化标记）与自己的 storage.json */
+      const targetStorageRoot = path.join(root, "target-generated");
+      fs.mkdirSync(targetStorageRoot, { recursive: true });
+      fs.writeFileSync(
+        path.join(targetStorageRoot, ".comfyapp-storage.json"),
+        JSON.stringify({ kind: "comfyapp-storage", version: 1 }),
+      );
+      const targetConfig = { root: "target-generated" };
+      writeStorageConfig(root, targetConfig);
+
+      /* 搬到目标机：备份件导入 → 请求恢复 */
+      const imported = importBackupFromDir(root, backupDir(sourceRoot), {
+        verify: verifyBackupFile,
+      });
+      expect(imported.ok, JSON.stringify(imported)).toBe(true);
+      expect(requestRestore(root, made.name).ok).toBe(true);
+      const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
+      expect(result.status, JSON.stringify(result)).toBe("restored");
+
+      /* 存储根配置仍是目标机自己的那份（没被换成 old-machine-generated） */
+      expect(readStorageConfig(root).config.root).toBe(targetConfig.root);
+      expect(fs.readFileSync(path.join(root, "data", "storage.json"), "utf8")).toContain(
+        "target-generated",
+      );
+
+      /* CAS 素材落在目标根、按哈希可读 */
+      expect(
+        fs.readFileSync(
+          path.join(targetStorageRoot, "objects", "sha256", blob.sha.slice(0, 2), blob.sha),
+          "utf8",
+        ),
+      ).toBe("cross-machine-blob");
+      /* 下次启动的存储根预检过（旧路径在目标机上不存在，也照样起得来） */
+      expect(fs.existsSync(oldStorageRoot)).toBe(false);
+      const preflight = runStoragePreflight({ appRoot: root, env: {} });
+      expect(preflight.ok, preflight.ok ? "" : preflight.message).toBe(true);
+    } finally {
+      fs.rmSync(sourceRoot, { recursive: true, force: true });
+    }
   });
 
   it("导入目录携带共享对象库与 manifest 后可在新机恢复", () => {

@@ -20,14 +20,17 @@ import "server-only";
 import { filmRepository } from "~/lib/core/repository-film";
 import { taskRepository } from "~/lib/core/repository";
 import { materialScopeOwnership } from "~/lib/media/materials";
+import { TASK_MEDIA_TYPES } from "~/lib/media/output-layout";
 
 /** 判不了归属的前缀 —— 不是「暂时没写」，是**这一类本来就没有主人**：
  *  `films/bgm` 是按标签从公开曲库拉下来的背景音乐，与用户身份无关。
  *  新增落点时先问「它属于某个用户吗」；属于却没出现在这里的，就是漏了一条判据。 */
 const UNSCOPED_PREFIXES = new Set(["films/bgm"]);
 
-/** 任务产物的三级分类前缀；四级正好是 taskId（见 output-layout 的 taskOutputSegments）。 */
-const MEDIA_TYPE_PREFIXES = new Set(["image", "video", "audio", "text", "other"]);
+/** 任务产物的三级分类前缀；四级正好是 taskId（见 output-layout 的 taskOutputSegments）。
+ *  清单本身只有一份、住在 `output-layout` 的 `TASK_MEDIA_TYPES` —— 这里只包成一个
+ *  Set 供 membership 判断，不再另抄一份字面量。 */
+const MEDIA_TYPE_PREFIXES = new Set<string>(TASK_MEDIA_TYPES);
 
 /** 从 `films/<id>.mp4` / `films/_tmp_<id>/…` 里取出成片 id。
  *  两处命名都带 id：收口写 `films/<id>.mp4`，合成前的中间目录写 `films/_tmp_<id>/`；
