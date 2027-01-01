@@ -223,9 +223,9 @@ function runInScratchGit(rel: Array<string>) {
  * `typescript` 靠 `NODE_PATH` 指回本仓库（与 `ratchet-update-guards` 的 `AST_ENV` 同一招）：这 7 条走 CJS `require`，`NODE_PATH` 对它们是有效的。
  */
 function probeRepo(): {
+  cleanup: () => void;
   root: string;
   run: (argv: Array<string>) => { code: number; output: string };
-  cleanup: () => void;
 } {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-probe-"));
   /* 布局镜像真实仓库（#3930）：聚合档在 scripts/、6 条判据在 scripts/gates/ ——
@@ -252,6 +252,9 @@ function probeRepo(): {
     writeFileSync(abs, content);
   }
   return {
+    cleanup: () => {
+      rmSync(dir, { recursive: true, force: true });
+    },
     root: dir,
     run: (argv) => {
       const r = spawnSync(process.execPath, [join(dir, argv[0]!), ...argv.slice(1)], {
@@ -265,9 +268,6 @@ function probeRepo(): {
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         output: `${r.stdout ?? ""}${r.stderr ?? ""}`,
       };
-    },
-    cleanup: () => {
-      rmSync(dir, { recursive: true, force: true });
     },
   };
 }
