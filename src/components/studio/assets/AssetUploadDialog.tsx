@@ -73,8 +73,8 @@ function nextUploadState(result: AssetUploadResult, pendingFiles: Array<File>) {
   if (failed.length === 0) {
     return { failed, remaining: [] as Array<File> };
   }
-  const failedNames = new Set(failed.map((failure) => failure.name));
-  const remaining = pendingFiles.filter((file) => failedNames.has(file.name));
+  const failedIndexes = new Set(failed.map((failure) => failure.index));
+  const remaining = pendingFiles.filter((_file, index) => failedIndexes.has(index));
   return { failed, remaining: remaining.length > 0 ? remaining : pendingFiles };
 }
 
