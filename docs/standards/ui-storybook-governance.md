@@ -240,7 +240,7 @@ node scripts/devtools/storybook-check.mjs   # 枚举来源 + 组件覆盖率，�
    要在里面用 hook，把它抽成真组件（`react/rules-of-hooks` 会当场拦下，
    那条报错是对的）。
 
-**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/helpers/trpc-msw.ts`），
+**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/harness/trpc-msw.ts`），
 但它转发给的是一个**测试 router**（预设数据）——那是测试的正当形态（断言的对象是
 管线，不是界面形态）。story 要的正好相反：「有后端 / 没后端分别长什么样」。所以
 注入层**不拦网络、不预置返回值**。

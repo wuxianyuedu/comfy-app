@@ -151,7 +151,7 @@ const meta = {
    注意 `render` **不是 React 组件**：要在里面用 hook，请把它抽成一个真组件
    （`react/rules-of-hooks` 会把这一条当场拦下，那条报错是对的）。
 
-**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/helpers/trpc-msw.ts`），
+**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/harness/trpc-msw.ts`），
 但那层的用途是「让 tRPC 的完整管线在无后端时可被断言」——它转发给一个**测试
 router**（预设数据）。那是测试的正当形态：断言的对象是管线，不是界面形态。
 story 要的正好相反 ——「有后端 / 没后端分别长什么样」。所以注入层**不拦网络、
