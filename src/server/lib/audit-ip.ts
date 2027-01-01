@@ -10,9 +10,9 @@ function normalizeIpCandidate(value: string): string | null {
   if (candidate.startsWith("[") && candidate.includes("]")) {
     candidate = candidate.slice(1, candidate.indexOf("]"));
   } else {
-    const ipv4WithPort = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/u.exec(candidate);
-    if (ipv4WithPort?.[1]) {
-      candidate = ipv4WithPort[1];
+    const ipv4WithPort = /^(?<ip>\d{1,3}(?:\.\d{1,3}){3}):\d+$/u.exec(candidate);
+    if (ipv4WithPort?.groups?.["ip"]) {
+      candidate = ipv4WithPort.groups["ip"];
     }
   }
   return isIP(candidate) === 0 ? null : candidate;
