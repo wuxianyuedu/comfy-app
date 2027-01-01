@@ -766,11 +766,11 @@
   #
   # 为什么排在**主列末尾**：镜像格一跑完 GitHub 那边才起跑，回读放得越靠后，
   # 留给 GitHub 完成的窗口越大；且本格只做 API 读数、零构建，挂在最后不会挡住
-  # 任何一格的墙钟。轮询总预算 45 分钟（`POLL_BUDGET_MS`，取法见脚本文件头）——
+  # 任何一格的墙钟。轮询总预算 100 分钟（`POLL_BUDGET_MS`，取法见脚本文件头）——
   # 正常情况第一读就接近完整；预算耗尽按「没跑起来」exit 2 交账 —— 翻承重后 exit 2 退非零、
   # 直接拦合（它不自己发明一红，只是如实报「判不了」，由承重链路拦下）。
   #
-  # ⚠️ **45m 是上限，不是每次都该花完**。两种「等下去没有意义」的形态
+  # ⚠️ **100m 是上限，不是每次都该花完**。两种「等下去没有意义」的形态
   # 各有自己的提前收工判据，都在 `scripts/ci/ci-github-verdict-read.mjs` 里：
   #   ① **上游派发没发生**：镜像格把结论落在工作区的 `.comfy-ci/mirror-dispatch.json`
   #      （`writeDispatchState`）。推送 / LFS / 派发任意一跳失败 ⇒ 本跑永远不会有 run，
@@ -872,7 +872,8 @@
   # stage 2 `GA 判决回读`：`ci-github-verdict-read.mjs` 直接轮询 GitHub Actions runs API，
   # 按 display_title 里的本跑 sha 认领 run，用 conclusion 折三态：success / neutral /
   # skipped ⇒ 0，failure / timed_out / cancelled 等 ⇒ 1，没认领到 / 未完成 / 权限或出网
-  # 前提不成立 ⇒ 2（fail-closed 拦合）；预算 70m，外框 75m。需要 `actions: read`
+  # 前提不成立 ⇒ 2（fail-closed 拦合）；预算 100m，外框 105m（`pr-gate.yml` 最长 job
+  # `test-gates` 90m + 10m 余量，跨文件对账见 `tests/no-platform-ci-config-3.test.ts`）。需要 `actions: read`
   # 的 `GITHUB_MIRROR_TOKEN`（从密钥仓库 imports）。
   #
   # 不再经 `api_trigger_ga_verdict` 回调与 commit-statuses：GA 侧 `pr-failure-comment`
@@ -883,7 +884,7 @@
     timeout: 15m
   - name: GA 判决回读
     script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-verdict-read.mjs
-    timeout: 75m
+    timeout: 105m
 
   # ── 构建与产物：**这一格 不在 PR 上跑了**（口径见 §13.5.23）──
   #
@@ -1134,7 +1135,7 @@ master:
     # `node_modules`。stage 之间串行：镜像红了后格不跑，整条流水线拦合。
     #
     # 2026-12-22 按业主指令临时迁回自托管 win 节点，动机是省自计费平台池核时（回读格
-    # 预算 75m，实际占核约等于 GA 全程）。2026-12-27 起平台池核时耗尽，镜像推送也随即
+    # 预算 105m，实际占核约等于 GA 全程）。2026-12-27 起平台池核时耗尽，镜像推送也随即
     # 并入本条流水线，不再保留独立「GitHub 镜像同步（自托管临时）」流水线。
     #
     # 可用性代价：本条 fail-closed（回读超时 → 没判过 → 拦合），win 节点不在线 = 所有
