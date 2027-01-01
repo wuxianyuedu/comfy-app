@@ -400,7 +400,6 @@ export const settingRouter = createTRPCRouter({
       pendingMarkerError: corrupt,
     };
   }),
-  /** 主动体检：扫描库里引用的产物在盘上是否缺失（只读）。 */
   backupArtifactsCheck: authedProcedure.mutation(() => runArtifactsCheck(process.cwd())),
   /** 立即做一份完整备份（手动档：数据库 + 应用数据 + 共享 CAS 素材 + manifest）。
    *  失败**如实返回**原因而不是抛 —— 备份失败是可预期的一档（磁盘满 / 库被独占），
