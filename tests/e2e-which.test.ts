@@ -15,6 +15,7 @@ import {
   E2E_COMMON_FACES,
   EXECUTION_FACES,
   e2eSection,
+  emptyFaceMessage,
   mapE2eSelection,
   parseArgs,
 } from "../scripts/gates/e2e-which.mjs";
@@ -43,6 +44,14 @@ function run(args: Array<string> = []) {
 }
 
 describe("e2e:which —— 参数解析", () => {
+  test("gates:which 空改动面话术给出可复制的计划面入口（ISSUE 8064）", () => {
+    const msg = emptyFaceMessage("origin/master 的分叉点");
+    expect(msg).toContain("改动面为空");
+    expect(msg).toContain("--changed <计划路径…>");
+    expect(msg).toContain("退 2");
+    expect(msg).toContain("没有结论");
+  });
+
   test("`--changed a b` 收成名单，`--json` 单列", () => {
     expect(parseArgs(["--changed", "e2e/a.spec.ts", "e2e/b.spec.ts"])).toEqual({
       changed: ["e2e/a.spec.ts", "e2e/b.spec.ts"],
