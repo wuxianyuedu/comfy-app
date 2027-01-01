@@ -18,7 +18,7 @@ function isActiveGeneratedContent(
   segments: Array<string>,
   contentType: string | undefined,
 ): boolean {
-  const name = segments[segments.length - 1] ?? "";
+  const name = segments.at(-1) ?? "";
   if (ACTIVE_CONTENT_EXT.test(name)) {
     return true;
   }

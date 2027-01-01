@@ -403,6 +403,18 @@ describe("CAS 逻辑地址 objects/sha256/<前两位>/<完整 sha256>", () => {
       expect(open).not.toHaveBeenCalled();
     }
   });
+
+  it("CAS 头读取失败时仍按安全默认返回（不抛 500）", async () => {
+    putFile(new Uint8Array([1, 2, 3]));
+    open.mockImplementationOnce(() => {
+      throw new Error("read fail");
+    });
+    const res = await get(["objects", "sha256", "ab", hash]);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+  });
 });
 
 describe("Range：三种结论翻成三个状态码", () => {

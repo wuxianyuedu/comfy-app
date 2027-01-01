@@ -153,6 +153,9 @@ async function validateUpload(form: FormData, userId: string): Promise<Validated
   if (!ALLOWED_MIME.has(file.type)) {
     return badRequest("不支持的文件类型（仅限图片 / 视频 / 音频 / 文档）");
   }
+  if (BLOCKED_UPLOAD_EXT.test(file.name)) {
+    return badRequest("不支持的文件类型（出于安全原因，SVG/HTML 等主动内容不可上传）");
+  }
   if (file.size > MAX_UPLOAD_BYTES) {
     return badRequest("文件大小不能超过 100MB");
   }
@@ -257,9 +260,6 @@ export async function POST(req: NextRequest) {
     const safeName = sanitizeFileName(file.name);
     if (safeName === null || safeName === "") {
       return badRequest("文件名不合法");
-    }
-    if (BLOCKED_UPLOAD_EXT.test(safeName)) {
-      return badRequest("不支持的文件类型（出于安全原因，SVG/HTML 等主动内容不可上传）");
     }
 
     const dir = folderDir(scope, folder);
