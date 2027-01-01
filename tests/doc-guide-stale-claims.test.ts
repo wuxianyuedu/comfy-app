@@ -20,6 +20,7 @@ const ROOT = process.cwd();
 const TESTING = "docs/guides/TESTING.md";
 const DEV_QUERIES = "docs/guides/DEV-QUERIES.md";
 const HOOK = ".githooks/pre-commit";
+const CROSS = "docs/standards/windows-and-cross-platform.md";
 
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
@@ -85,6 +86,21 @@ const STALE_CLAIMS: ReadonlyArray<readonly [string, RegExp, string]> = [
     /prettier 那一条判的只是|过一遍 prettier 就变成另一种/,
     "现役格式化器是 oxfmt（prettier 已退役），措辞留旧名会让读者以为还有一条 prettier 判据",
   ],
+  [
+    CROSS,
+    /oxfmt 格式棘轮/,
+    "格式判据早已翻成硬闸（无基线、无 --update），写成「棘轮」会让人去找那份不存在的基线",
+  ],
+  [
+    CROSS,
+    /执行者 2026-10 起在平台侧/,
+    "执行者是本地 D0 的 check-format.cjs --staged 加平台侧两层，不是只挂在平台侧",
+  ],
+  [
+    CROSS,
+    /\.cnb\.yml` 的「oxfmt 格式」/,
+    "那一格在 GA .github/workflows/pr-gate.yml（两格：--changed 与全量档），.cnb.yml 里没有它",
+  ],
 ];
 
 describe("指南与钩子注释里的过期口径不许回来", () => {
@@ -105,6 +121,8 @@ describe("当前入口必须在场（只判「旧词不在」会退化成删空�
     [DEV_QUERIES, "oxlint"],
     [DEV_QUERIES, "verify:changed"],
     [DEV_QUERIES, "check:all"],
+    [CROSS, "oxfmt 格式硬闸"],
+    [CROSS, "pr-gate.yml"],
   ];
 
   it.for(anchors)("%s 里仍写着 `%s`", ([file, token]) => {
