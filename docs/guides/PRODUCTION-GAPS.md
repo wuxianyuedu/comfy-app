@@ -145,7 +145,7 @@
       写入 minisign 公钥并开启 `requireSignedVersion`，`bundle.createUpdaterArtifacts` 开启；
       `scripts/build/update-manifest.mjs` 从 NSIS / MSI 及其 `.sig` 生成静态清单，`package-desktop.yml`
       在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产签名安装包并 `gh release upload nightly latest.json --clobber`，
-      缺 secret 时用 `tauri.updater-off.conf.json` 覆盖关闭产签保持桌包构建可绿；空端点时
+      缺 secret 时签名解析步骤直接失败（不以无签名产物覆盖 nightly 更新资产），上传 Release 前逐个校验安装包 `.sig`；空端点时
       `tauri-plugin-updater` 2.14.1 抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新」。
       **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
