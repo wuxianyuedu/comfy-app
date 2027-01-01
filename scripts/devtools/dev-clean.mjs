@@ -66,7 +66,16 @@ export function parseCleanArgs(argv) {
 
 /**
  * 跑一次清理。
- * @param {{ apply?: boolean, all?: boolean, json?: boolean, root?: string | null, log?: (s: string) => void }} [options]
+ * @param {{
+ *   apply?: boolean,
+ *   all?: boolean,
+ *   json?: boolean,
+ *   root?: string | null,
+ *   log?: (s: string) => void,
+ *   _inspectInstances?: typeof inspectInstances,
+ *   _planInstanceClean?: typeof planInstanceClean,
+ *   _reapInstanceTargets?: typeof reapInstanceTargets,
+ * }} [options]
  * @returns {Promise<number>}
  */
 export async function devClean({
@@ -123,7 +132,7 @@ export async function devClean({
     return 0;
   }
   const result = await _reapInstanceTargets(plan.targets, {
-    log: (line) => {
+    log: (/** @type {string} */ line) => {
       if (!json) {
         log(`${TAG}${line}`);
       }
