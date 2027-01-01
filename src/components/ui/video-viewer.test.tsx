@@ -243,16 +243,51 @@ describe("VideoViewer 缩放与平移（ISSUE #5616）", () => {
 });
 
 describe("ViewableVideo", () => {
-  it("默认只渲染视频缩略图（循环静音预览），点一下才出现查看器", () => {
+  it("默认只渲染视频缩略图（首帧静音预览，不自动播放循环），点一下才出现查看器", () => {
     const view = render(<ViewableVideo alt="结果视频" src={SRC} />);
     const thumb = view.container.querySelector("video");
     expect(thumb).not.toBeNull();
-    expect(thumb!.autoplay).toBe(true);
-    expect(thumb!.loop).toBe(true);
+    expect(thumb!.autoplay).toBe(false);
+    expect(thumb!.loop).toBe(false);
     expect(viewerSlot()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "查看视频：结果视频" }));
     expect(viewerSlot()).not.toBeNull();
+  });
+
+  it("显式开启自动预览时随视口进入 / 离开暂停与恢复", () => {
+    let observerCallback: IntersectionObserverCallback | null = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observerCallback = callback;
+        }
+        disconnect(): void {
+          return;
+        }
+        observe(): void {
+          return;
+        }
+        unobserve(): void {
+          return;
+        }
+      },
+    );
+    const play = vi
+      .spyOn(window.HTMLMediaElement.prototype, "play")
+      .mockResolvedValue(undefined);
+    const pause = vi.spyOn(window.HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+    const view = render(<ViewableVideo alt="结果视频" autoPlay src={SRC} />);
+    const thumb = view.container.querySelector("video")!;
+    const entry = (isIntersecting: boolean): IntersectionObserverEntry =>
+      ({ isIntersecting, target: thumb }) as IntersectionObserverEntry;
+    const noop = {} as IntersectionObserver;
+    observerCallback?.([entry(false)], noop);
+    expect(pause).toHaveBeenCalled();
+    observerCallback?.([entry(true)], noop);
+    expect(play).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it("关闭查看器后缩略图还在（查看器不吞掉触发布局）", () => {

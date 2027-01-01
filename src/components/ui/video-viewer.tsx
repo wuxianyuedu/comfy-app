@@ -8,7 +8,7 @@
  * 刻意不做剪辑、转码、逐帧步进与播放列表：那是编辑器，不是查看器（与 `ui/image-viewer` 同一取舍）。
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Film, Play } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -138,7 +138,8 @@ function firstText(...values: Array<string | undefined>): string | null {
 
 export type ViewableVideoProps = {
   alt?: string;
-  /** 缩略图是否自动循环播放；默认 true（列表里当封面用，与图片缩略图同区位）。 */
+  /** 缩略图是否自动播放；默认 false（网格 / 列表里显示首帧，避免多视频同时解码）。
+   *  需要自动预览的单个主预览显式传 true；自动播放时会随视口与页面可见性暂停。 */
   autoPlay?: boolean;
   /** 缩略图自身的 class（与 `MediaThumbnail` 同义）。 */
   className?: string;
@@ -146,7 +147,7 @@ export type ViewableVideoProps = {
   fallback?: MediaFallback;
   /** 查看器标题；缺省用 `alt`。 */
   label?: string;
-  /** 循环播放；默认 true。 */
+  /** 循环播放；默认 false。 */
   loop?: boolean;
   src?: string | null;
   /** 缩略图上的提示文案（鼠标悬停）。 */
@@ -160,14 +161,57 @@ export type ViewableVideoProps = {
 export const ViewableVideo = ({
   src,
   alt = "",
-  autoPlay = true,
+  autoPlay = false,
   className,
   fallback,
   label,
-  loop = true,
+  loop = false,
   title = "点击查看视频",
 }: ViewableVideoProps) => {
   const [open, setOpen] = useState(false);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!autoPlay) {
+      return;
+    }
+    const el = thumbRef.current;
+    if (!el) {
+      return;
+    }
+    let inView = true;
+    const sync = () => {
+      const video = el.querySelector("video");
+      if (!video) {
+        return;
+      }
+      if (inView && !document.hidden) {
+        void video.play().catch(() => {
+          /* catch-ignore: 自动播放被浏览器策略拒绝时保持静音首帧，不打断界面 */
+        });
+      } else {
+        video.pause();
+      }
+    };
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (entry) {
+                inView = entry.isIntersecting;
+                sync();
+              }
+            },
+            { threshold: 0.01 },
+          );
+    observer?.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [autoPlay, src]);
   if (src === undefined || src === null || src === "") {
     return null;
   }
@@ -183,17 +227,19 @@ export const ViewableVideo = ({
           }}
           variant="ghost"
         >
-          <MediaThumbnail
-            alt={alt}
-            as="video"
-            autoPlay={autoPlay}
-            className={className}
-            draggable={false}
-            fallback={fallback ?? VIDEO_FALLBACK}
-            loop={loop}
-            muted
-            src={src}
-          />
+          <span className="block h-full w-full" ref={thumbRef}>
+            <MediaThumbnail
+              alt={alt}
+              as="video"
+              autoPlay={autoPlay}
+              className={className}
+              draggable={false}
+              fallback={fallback ?? VIDEO_FALLBACK}
+              loop={loop}
+              muted
+              src={src}
+            />
+          </span>
           {/* 常驻的播放徽标：视频缩略图本身就在播，用户需要一眼看出「点开是查看器」而不是再播一次。 */}
           <span
             aria-hidden
