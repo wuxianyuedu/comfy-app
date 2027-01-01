@@ -51,10 +51,7 @@ const {
   /** 让「取检出根」那一次 `realpath` 抛错的开关（探针在每次调用开头读它）。 */
   fsState: { failRoot: false },
   probeMock: vi.fn<() => Promise<{ embeddable: boolean; reason: string }>>(() =>
-    Promise.resolve({
-      embeddable: true,
-      reason: "ok",
-    }),
+    Promise.resolve({ embeddable: true, reason: "ok" }),
   ),
   getSettingsMock: vi.fn<() => Promise<Record<string, unknown>>>(() =>
     Promise.resolve({
@@ -161,6 +158,7 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 vi.mock("~/lib/app-settings/app-settings.server", () => ({
   getSettings: getSettingsMock,
+  getSettingsCorruptNotice: () => null,
   getSettingsSync: getSettingsSyncMock,
   saveSettings: saveSettingsMock,
 }));

@@ -40,7 +40,7 @@ export function backupDir(root) {
 
 /**
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
- *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings?:string[]}
  *             | {ok:false,reason:string} | {ok:false,nothing:true},
  *   blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,
  *            casEmpty?:{level:"info"|"warn",text:string}|null},
@@ -336,7 +336,7 @@ export function listBackups(root) {
   } catch {
     return [];
   }
-  /** @type {BackupEntry[]} */
+  /** @type {(BackupEntry & { ordinal: number })[]} */
   const entries = [];
   for (const name of names) {
     const parsed = parseBackupFileName(name);
@@ -350,10 +350,22 @@ export function listBackups(root) {
     } catch {
       continue; // 恰好被轮转删掉 / 读不到：不算可选备份
     }
-    entries.push({ name, file, size, at: parsed.startedAt });
+    entries.push({ name, file, size, at: parsed.startedAt, ordinal: parsed.ordinal });
   }
-  entries.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  return entries;
+  /* 与 `selectBackupsToPrune` 同一套排序：时刻新→前、同秒 ordinal 大→前、
+   * 再同按名字倒序 —— 同秒 `-2` / `-3` 多份备份的顺序才有确定性。 */
+  entries.sort((a, b) => {
+    const at = a.at ?? 0;
+    const bt = b.at ?? 0;
+    if (at !== bt) {
+      return bt - at;
+    }
+    if (a.ordinal !== b.ordinal) {
+      return b.ordinal - a.ordinal;
+    }
+    return b.name.localeCompare(a.name);
+  });
+  return entries.map(({ ordinal: _ordinal, ...entry }) => entry);
 }
 
 /**

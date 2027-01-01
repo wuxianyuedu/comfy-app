@@ -297,3 +297,25 @@ describe("importBackupFromDir", () => {
     expect(result.reason).toContain("读不到这个目录");
   });
 });
+
+describe("归档前 JSON 可读性校验", () => {
+  it("坏的 JSON 文件仍被归档，但在结果里给出可读告警而不是静默通过", () => {
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), "{broken");
+    const result = createAppDataBackup(root);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.warnings.length).toBe(1);
+    expect(result.warnings[0]).toContain("app-settings.json 不是合法 JSON");
+  });
+
+  it("全部 JSON 合法时告警为空", () => {
+    const result = createAppDataBackup(root);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.warnings).toEqual([]);
+  });
+});
