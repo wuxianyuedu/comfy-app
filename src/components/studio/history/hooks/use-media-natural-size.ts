@@ -39,11 +39,21 @@ export function useSizeLabel(
   return sizeLabelOf(sizeText, known ?? probed);
 }
 
+function readingSizeForSrc(
+  reading: { size: NaturalSize | null; src: string } | null,
+  src: string | null | undefined,
+): NaturalSize | null {
+  if (reading === null || src === null || src === undefined || reading.src !== src) {
+    return null;
+  }
+  return reading.size;
+}
+
 /** 读一个媒体 URL 的实测宽高；读不到（加载失败 / 视频无画面流）保持 null。
  *  尺寸读数一律经 `readNaturalSize` 出口（0 / NaN / 负值压成 null 的语义在那边）。 */
 export function useNaturalSize(src: string | null | undefined, video: boolean): NaturalSize | null {
   const [reading, setReading] = useState<{ size: NaturalSize | null; src: string } | null>(null);
-  const size = reading?.src === src ? reading.size : null;
+  const size = readingSizeForSrc(reading, src);
   useEffect(() => {
     if (src === null || src === undefined || src === "") {
       return;
