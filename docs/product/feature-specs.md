@@ -2423,12 +2423,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十三个设置分区
+#### FR-ST-01 十四个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
-  object_info 缓存（见 FR-ST-09）。
+- 需求：设置十四分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 项目回收站（见 FR-ST-10）/
+  退出与后台服务 / 日志 / object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2595,6 +2595,32 @@
   `src/server/api/routers/setting.ts`（只读 procedure）、
   `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
   `tools/scripts/object-info-baseline-sync.mjs`
+
+#### FR-ST-10 项目回收站
+
+- 状态：已上线
+- 需求：应用受管的废弃文件不再默认逐条进系统回收站，而是收进项目内的
+  `.comfyui-trash/`：按批次聚合（一批一个目录 + 一份清单）、可恢复、可看占用、
+  可按批次清理。**严格分两类**：用户主动删的资产（素材）进回收站，可恢复；
+  派生文件（任务产物 / 预览缓存 / 临时渲染 / 任务日志）不进，走各自的上限清理。
+- 行为与验收：① 素材删除（`/api/materials` 的 `DELETE`）改为 `moveToTrash`：
+  一次删除 = 一批（`<时刻>-<原因>-<随机后缀>`），整批一份 `manifest.json`
+  （原路径 / 删除时刻 / 大小 / 文件数 / 原因 / 过期时刻），同卷 `rename`、
+  跨卷回退复制后删源；搬不成时逐条记 warn 并回落原地直删（删除必须做成）。
+  ② 恢复回原路径；目标被占时**不覆盖**，并列 `(恢复 N)` 并回 `conflict: true`。
+  ③ 配额三件同时生效（保留天数 / 容量上限 / 文件数上限，默认 7 天 / 2 GB / 2 万
+  文件）：启动时与本进程启动后每小时跑一次自动清理，过期优先、其后最旧优先，
+  并回可读日志；手动「按配额清理」同一条判据（`selectEvictions`）。
+  ④ 设置页「数据 → 项目回收站」显示占用、最近一次清理读数、批次与条目清单，
+  提供恢复 / 彻底删除整批 / 清空（两次确认弹窗）；配额三格改完即时落库。
+  ⑤ 废弃目录进 `.gitignore`、`next.config.js` 追踪排除与门禁扫描面排除，
+  分发产物层逐条点名删除（不随包出去）。
+- 落点：`src/lib/trash/trash-spec.ts`（批次命名 / 清单解析 / 配额淘汰 / 冲突命名）、
+  `src/lib/trash/trash-store.server.ts`（搬入 / 恢复 / 彻底删）、
+  `src/lib/trash/trash-clean.server.ts`（自动清理与读数）、
+  `src/server/api/routers/trash.ts`、`src/app/api/materials/route.ts`、
+  `src/app/(main)/settings/components/TrashSection.tsx`、
+  `src/instrumentation.ts`（`trash-clean` 启动分支）。
 
 ---
 

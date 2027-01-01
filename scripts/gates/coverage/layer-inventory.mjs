@@ -52,6 +52,7 @@ export const COVERAGE_LAYER_GROUPS = {
       "src/lib/shell/**",
       "src/lib/skills/**",
       "src/lib/sqlite/**",
+      "src/lib/trash/**",
       "src/lib/workflow/**",
       "src/lib/workshop/**",
     ],
