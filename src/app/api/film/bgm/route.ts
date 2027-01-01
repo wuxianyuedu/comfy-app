@@ -7,7 +7,8 @@ import { apiErrorBody } from "~/lib/api-error";
 import { contentLengthOverLimit } from "~/server/lib/upload-limit";
 import { uniqueStamp } from "~/lib/unique-id";
 import { safeDisplayName } from "~/lib/safe-name";
-import { extOfPath, stemOfPath } from "~/lib/media/mime-ext";
+import { stemOfPath } from "~/lib/media/mime-ext";
+import { validateUploadedFile } from "~/lib/media/upload-validation";
 import { filmBgmRoot } from "~/lib/media/output-paths";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 import { listBgmLibrary } from "~/server/film/bgm-library";
@@ -60,10 +61,18 @@ export async function POST(req: NextRequest) {
   }
 
   const buf = Buffer.from(await file.arrayBuffer());
+  const validation = validateUploadedFile({
+    allowedMime: ALLOWED_MIME,
+    bytes: buf,
+    declaredMime: file.type,
+    fileName: file.name,
+  });
+  if (!validation.ok) {
+    return NextResponse.json({ error: validation.reason }, { status: 400 });
+  }
   /* 扩展名与展示名各自走唯一出口（规范 16 §16.2.4.51/§16.2.4.53），展示名保留 CJK。
-   * 修掉后缀重复：`safe` 曾是含后缀整名，`${safe}${ext}` 会产出 `bgm.mp3.mp3`；现在后缀
-   * 只由 `ext` 一处给出，展示名先剥掉原名后缀。 */
-  const ext = extOfPath(file.name) || "mp3";
+   * 后缀只由已校验 MIME 推导（`validation.ext`），展示名先剥掉原名后缀。 */
+  const ext = validation.ext;
   const safe = safeDisplayName(stemOfPath(file.name)).slice(0, 60) || "audio";
   /* 落盘文件名走全库唯一出口（规范 16 §16.2.4.36）—— 收口前这里是手拼的
    * `${Date.now()}_${safe}${ext}`，与另两处上传路由各写一份「怎么保证不撞名」。 */
