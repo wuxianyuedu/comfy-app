@@ -4,7 +4,7 @@
 // 本机应用数据（`data/` 下的应用设置、模式契约本机覆盖、侧栏行为、密钥文件等）
 // 不在备份范围内——换机器 / 回滚时它们就丢了。本模块把这一块补上：
 //
-//   · **备份**：把 `data/` 顶层文件（排除 `backups/`）拷进
+//   · **备份**：把 `data/` 顶层文件（排除 `backups/` 与机器本地文件）拷进
 //     `data/backups/app-data-backup-<时刻>/`，与同刻的数据库快照配成一套；
 //   · **恢复**：沿用「两步制」——点按钮只写标记，真正覆盖发生在下次启动
 //     （应用没在跑）。覆盖前把当前的 `data/` 文件先存一份退路；
@@ -22,7 +22,18 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { readAppDataEntries, verifyAppDataBackupDir } from "./app-data-entries.mjs";
+import {
+  APP_SETTINGS_FILE,
+  MACHINE_LOCAL_APP_DATA_FILES,
+  MACHINE_LOCAL_SETTING_KEYS,
+  applyAppDataEntries,
+  readAppDataEntries,
+  readJsonObject,
+  rollbackAppData,
+  verifyAppDataBackupDir,
+} from "./app-data-entries.mjs";
+
+export { MACHINE_LOCAL_APP_DATA_FILES, MACHINE_LOCAL_SETTING_KEYS };
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
@@ -46,10 +57,13 @@ export function backupsDir(root) {
 }
 
 /**
- * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 排除）。
+ * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 与机器本地文件排除）。
  *
  * 刻意**只收顶层文件**、不递归子目录：`data/` 下目前没有需要整目录搬运的子树，
  * 而递归会把将来的缓存 / 日志目录也卷进备份。真出现那种子树时再在这里显式加。
+ *
+ * `MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）不进清单：那是本机路径，跨机恢复回去
+ * 就指向别人机器的根。
  *
  * @param {string} root 应用根
  * @returns {{ file: string, name: string }[]} 绝对路径 + 相对名
@@ -65,7 +79,7 @@ export function listAppDataFiles(root) {
   /** @type {{ file: string, name: string }[]} */
   const files = [];
   for (const entry of entries) {
-    if (!entry.isFile()) {
+    if (!entry.isFile() || MACHINE_LOCAL_APP_DATA_FILES.includes(entry.name)) {
       continue;
     }
     files.push({ file: path.join(dir, entry.name), name: entry.name });
@@ -312,11 +326,15 @@ export function pruneAppDataBackups(root, keep, protect = []) {
  *   · 复制中途失败**回滚已改的 data/**（不留半恢复），且把已建好的退路目录名如实返回
  *     （人得知道去哪儿取回旧数据）。
  *
+ * **机器本地文件不覆盖**：`MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）即使躺在老备份套里
+ * 也跳过，目标机自己的配置原样留着（否则恢复后指到别人的根，下次启动被预检阻断）；
+ * `app-settings.json` 里的机器本地键按目标机当前值合并（见 `mergeLocalSettingKeys`）。
+ *
  * @param {string} root 应用根
  * @param {string} dirName 备份套名（`app-data-backup-…`，必须是 listAppDataBackups 里那批之一）
  * @param {{ now?: Date | undefined, expected?: import("./app-data-entries.mjs").AppDataExpectation | null | undefined }} [options]
  *   `expected` = 快照清单里 `appData` 那一段（给了就按逐文件清单比，没给只按目录非空判）。
- * @returns {{ ok: true, files: number, safety: string }
+ * @returns {{ ok: true, files: number, safety: string, skipped: string[], note: string }
  *          | { ok: false, reason: string, safety: string | null }}
  */
 export function restoreAppDataBackup(root, dirName, options = {}) {
@@ -345,7 +363,10 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
   } catch (error) {
     return { ok: false, reason: `留退路失败：${messageOf(error)}`, safety: null };
   }
-  const applied = applyAppDataEntries(source, verified.entries, dataDir);
+  /* 机器本地文件不覆盖：老备份套里躺着 `storage.json` 也跳过（目标机自己的配置原样留着）；
+   * `app-settings.json` 里的本机安装路径按目标机当前值合并（见 `mergeLocalSettingKeys`）。 */
+  const currentSettings = readJsonObject(path.join(dataDir, APP_SETTINGS_FILE));
+  const applied = applyAppDataEntries(source, verified.entries, dataDir, currentSettings);
   if (!applied.ok) {
     const back = rollbackAppData(safety, dataDir, applied.written);
     return {
@@ -356,73 +377,17 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
       safety: safetyName,
     };
   }
-  return { ok: true, files: applied.files, safety: safetyName };
-}
-
-/**
- * 把已校验的那批文件从备份套拷进 `data/`。
- *
- * 逐份「同目录临时名 → rename」：中途失败时不会在 `data/` 落下半份文件
- * （回滚由调用方按退路目录做，见 `rollbackAppData`）。
- *
- * @param {string} source 备份套目录
- * @param {{ name: string }[]} entries 清单
- * @param {string} dataDir 目标 `data/`
- * @returns {{ ok: true, files: number } | { ok: false, reason: string, written: string[] }}
- */
-function applyAppDataEntries(source, entries, dataDir) {
-  try {
-    fs.mkdirSync(dataDir, { recursive: true });
-  } catch (error) {
-    return { ok: false, reason: `建不了 data/ 目录：${messageOf(error)}`, written: [] };
-  }
-  /** @type {string[]} */
-  const written = [];
-  for (const entry of entries) {
-    const target = path.join(dataDir, entry.name);
-    const temp = path.join(dataDir, `.${entry.name}.${process.pid}.${Date.now()}.partial`);
-    try {
-      fs.copyFileSync(path.join(source, entry.name), temp);
-      fs.renameSync(temp, target);
-      written.push(entry.name);
-    } catch (error) {
-      try {
-        fs.rmSync(temp, { force: true });
-      } catch {
-        /* catch-ignore: 临时件清理失败不覆盖原错误 */
-      }
-      return { ok: false, reason: `复制 ${entry.name} 失败：${messageOf(error)}`, written };
-    }
-  }
-  return { ok: true, files: entries.length };
-}
-
-/**
- * 恢复失败时把 `data/` 退回恢复前的样子。
- *
- * **只动这次真的写过的那几份**（`written`）：退路里有的一律拷回，退路里没有的
- * （= 备份里新多出来的那份）删掉。按名单收，不按 `readdirSync` 收 —— 那会把
- * `data/backups/` 这类与本次恢复无关的目录一起卷进来。
- *
- * @param {string} safety 退路目录（恢复前 `data/` 顶层文件的副本）
- * @param {string} dataDir 目标 `data/`
- * @param {string[]} written 这次已经落进 `data/` 的文件名
- * @returns {{ ok: true } | { ok: false, reason: string }}
- */
-function rollbackAppData(safety, dataDir, written) {
-  try {
-    const saved = new Set(fs.readdirSync(safety));
-    for (const name of written) {
-      if (saved.has(name)) {
-        fs.copyFileSync(path.join(safety, name), path.join(dataDir, name));
-      } else {
-        fs.rmSync(path.join(dataDir, name), { force: true });
-      }
-    }
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, reason: messageOf(error) };
-  }
+  const keptNote =
+    applied.skipped.length > 0
+      ? `（${applied.skipped.join("、")} 保留本机当前配置，未被备份覆盖）`
+      : "";
+  return {
+    ok: true,
+    files: applied.files,
+    safety: safetyName,
+    skipped: applied.skipped,
+    note: `本机应用数据已随同恢复（${dirName}）${keptNote}。`,
+  };
 }
 
 /**

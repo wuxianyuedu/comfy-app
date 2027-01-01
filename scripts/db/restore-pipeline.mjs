@@ -248,8 +248,10 @@ export function applyAppDataAfterSwap(root, input) {
     expected: input.expected,
   });
   if (restored.ok) {
+    /* 文案取 `app-data-backup.mjs` 的 `note`（它已把「机器本地文件保留本机当前配置」
+     * 这一句算进去）；件数只在这里补一句读数。 */
     return {
-      note: `本机应用数据已随同恢复（${dirName}，${String(restored.files)} 份文件）。`,
+      note: `${restored.note.replace(/。$/, "")}（${String(restored.files)} 份文件）。`,
       files: restored.files,
       reason: "",
       safety: restored.safety,

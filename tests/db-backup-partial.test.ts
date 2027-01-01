@@ -41,6 +41,8 @@ beforeEach(() => {
   databaseUrl = `file:${path.join(root, "db.sqlite")}`;
   fs.mkdirSync(path.join(root, "data"), { recursive: true });
   fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"light"}');
+  /* 第二份（非设置文件）：恢复时它走普通复制路径 —— mock 就拦在它身上。 */
+  fs.writeFileSync(path.join(root, "data", "llm-secret.key"), "secret-bytes");
 });
 
 afterEach(() => {

@@ -9,10 +9,93 @@
 // `backup-manifest.mjs` 校验清单），共享一份实现，且不制造互相 import 的环。
 import fs from "node:fs";
 import path from "node:path";
+import process from "node:process";
 
 import { messageOf, sha256FileSync } from "./backup-cas.mjs";
 
 const HASH_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * 机器本地文件（`data/` 顶层）：只属于**当前这台机器**，不能随备份跨机搬。
+ *
+ * `storage.json` 记的是本机存储根（`root` / `previousRoots` 是本机路径），
+ * 恢复成另一台机器的旧路径会让素材根与实物错位，下次启动还会被存储根预检直接阻断
+ * （根不存在 / 无初始化标记）。所以：备份不收它、恢复也跳过它（老备份套里躺着的那份
+ * 同样跳过），目标机自己的配置原样留着。
+ */
+export const MACHINE_LOCAL_APP_DATA_FILES = ["storage.json"];
+
+/** 应用设置文件名（`data/app-settings.json`）：备份照收，恢复时机器本地键取目标机当前值。 */
+export const APP_SETTINGS_FILE = "app-settings.json";
+
+/**
+ * `app-settings.json` 里只属于当前机器的键：指向本机安装路径的设置项。
+ *
+ * 键名来自 `src/lib/app-settings/index.ts` 的 `AppSettings`（纯 TS 模块，`.mjs` 引不到），
+ * 两边同名漂了就靠 `tests/app-data-backup.test.ts` 的那条对账用例拦下。
+ */
+export const MACHINE_LOCAL_SETTING_KEYS = ["blenderPath", "comfyCliPython", "comfyuiPath"];
+
+/** 读 JSON 对象文件（读不到 / 不是对象 ⇒ null）。 @param {string} file @returns {Record<string, unknown> | null} */
+export function readJsonObject(file) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
+  } catch {
+    /* catch-ignore: 读不到 / 不是合法 JSON ⇒ 当「没有可合并的当前设置」处理，恢复照常进行 */
+    return null;
+  }
+}
+
+/**
+ * 把备份里的 `app-settings.json` 正文按「目标机当前的机器本地键优先」合并后写回。
+ *
+ * 恢复回来的设置里 `comfyuiPath` / `comfyCliPython` / `blenderPath` 指向的是**备份那台机器**
+ * 的安装路径：照抄进去，目标机从此找不到 ComfyUI、出图必失败，而界面上看不出原因。
+ * 所以：先摘掉备份里的这几个键，再叠上目标机当前文件里的同名键（没有就留空，走默认值）。
+ * 备份正文不是合法对象时退回原样拷贝（此时没有可合并的字段，不猜）。
+ *
+ * @param {string} backupText 备份件正文
+ * @param {Record<string, unknown> | null} currentSettings 目标机当前的设置对象
+ * @returns {string}
+ */
+export function mergeLocalSettingKeys(backupText, currentSettings) {
+  let backup;
+  try {
+    backup = JSON.parse(backupText);
+  } catch {
+    /* catch-ignore: 备份件不是合法 JSON ⇒ 原样拷回，不猜它的形状 */
+    return backupText;
+  }
+  if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
+    return backupText;
+  }
+  const source = /** @type {Record<string, unknown>} */ (backup);
+  const localKeys = new Set(MACHINE_LOCAL_SETTING_KEYS);
+  /** @type {Record<string, unknown>} */
+  const merged = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!localKeys.has(key)) {
+      merged[key] = value;
+    }
+  }
+  let changed = MACHINE_LOCAL_SETTING_KEYS.some((key) => source[key] !== undefined);
+  for (const key of MACHINE_LOCAL_SETTING_KEYS) {
+    const target = currentSettings === null ? undefined : currentSettings[key];
+    if (target === undefined) {
+      continue;
+    }
+    merged[key] = target;
+    if (target !== source[key]) {
+      changed = true;
+    }
+  }
+  /* 没有任何机器本地键要换 ⇒ 原样拷回（不为了重排格式动这份文件）。 */
+  return changed ? `${JSON.stringify(merged, null, 2)}\n` : backupText;
+}
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -186,6 +269,89 @@ function compareEntries(actual, wanted) {
     };
   }
   return { ok: true, entries: actual };
+}
+
+/** 把已校验的那批文件从备份套拷进 `data/`（跳过机器本地文件、合并设置里的本机键）
+/**
+ * 把已校验的那批文件从备份套拷进 `data/`，**跳过机器本地文件**（`storage.json`），
+ * `app-settings.json` 走「本机当前值优先」的合并。
+ *
+ * 逐份「同目录临时名 → rename」：中途失败时不会在 `data/` 落下半份文件
+ * （回滚由调用方按退路目录做，见 `rollbackAppData`）。
+ *
+ * @param {string} source 备份套目录
+ * @param {{ name: string }[]} entries 清单
+ * @param {string} dataDir 目标 `data/`
+ * @param {Record<string, unknown> | null} currentSettings 目标机当前的设置对象
+ * @returns {{ ok: true, files: number, skipped: string[] }
+ *          | { ok: false, reason: string, written: string[] }}
+ */
+export function applyAppDataEntries(source, entries, dataDir, currentSettings) {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+  } catch (error) {
+    return { ok: false, reason: `建不了 data/ 目录：${messageOf(error)}`, written: [] };
+  }
+  /** @type {string[]} */
+  const written = [];
+  /** @type {string[]} */
+  const skipped = [];
+  let files = 0;
+  for (const entry of entries) {
+    if (MACHINE_LOCAL_APP_DATA_FILES.includes(entry.name)) {
+      skipped.push(entry.name);
+      continue;
+    }
+    const target = path.join(dataDir, entry.name);
+    const temp = path.join(dataDir, `.${entry.name}.${process.pid}.${Date.now()}.partial`);
+    try {
+      if (entry.name === APP_SETTINGS_FILE) {
+        const backupText = fs.readFileSync(path.join(source, entry.name), "utf8");
+        fs.writeFileSync(temp, mergeLocalSettingKeys(backupText, currentSettings), "utf8");
+      } else {
+        fs.copyFileSync(path.join(source, entry.name), temp);
+      }
+      fs.renameSync(temp, target);
+      written.push(entry.name);
+      files += 1;
+    } catch (error) {
+      try {
+        fs.rmSync(temp, { force: true });
+      } catch {
+        /* catch-ignore: 临时件清理失败不覆盖原错误 */
+      }
+      return { ok: false, reason: `复制 ${entry.name} 失败：${messageOf(error)}`, written };
+    }
+  }
+  return { ok: true, files, skipped };
+}
+
+/**
+ * 恢复失败时把 `data/` 退回恢复前的样子。
+ *
+ * **只动这次真的写过的那几份**（`written`）：退路里有的一律拷回，退路里没有的
+ * （= 备份里新多出来的那份）删掉。按名单收，不按 `readdirSync` 收 —— 那会把
+ * `data/backups/` 这类与本次恢复无关的目录一起卷进来。
+ *
+ * @param {string} safety 退路目录（恢复前 `data/` 顶层文件的副本）
+ * @param {string} dataDir 目标 `data/`
+ * @param {string[]} written 这次已经落进 `data/` 的文件名
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+export function rollbackAppData(safety, dataDir, written) {
+  try {
+    const saved = new Set(fs.readdirSync(safety));
+    for (const name of written) {
+      if (saved.has(name)) {
+        fs.copyFileSync(path.join(safety, name), path.join(dataDir, name));
+      } else {
+        fs.rmSync(path.join(dataDir, name), { force: true });
+      }
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: messageOf(error) };
+  }
 }
 
 /**

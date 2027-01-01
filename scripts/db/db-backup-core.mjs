@@ -455,7 +455,8 @@ export function applyPendingRestore(root, options = {}) {
     return { status: "failed", from, reason: `换文件失败：${messageOf(error)}` };
   }
 
-  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件覆盖回去。
+  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件覆盖回去
+   * （`data/storage.json` 与设置里的本机安装路径不覆盖，口径见 `app-data-backup.mjs`）。
    * 这一步失败**不许**再冒充「整件事成功」—— 库已经换好（回滚数据库会丢掉用户
    * 恢复后可能已经写入的东西），但应用数据那一半是半成品，必须如实标成
    * `partial` 并落盘（设置页读得到），而不是只留一行 stderr。 */
