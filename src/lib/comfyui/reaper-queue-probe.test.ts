@@ -44,26 +44,30 @@ describe("RUNNING 对账的 /queue 三态探测", () => {
     expect(verdict.reason).toContain("仍在排队");
   });
 
-  it.each([
-    ["非 200", () => respondWith({ error: "boom" }, 500)],
-    [
-      "超时",
-      () =>
-        safeFetchMock.mockRejectedValue(
-          new DOMException("The operation was aborted.", "TimeoutError"),
-        ),
-    ],
-    ["网络错误", () => safeFetchMock.mockRejectedValue(new Error("ECONNREFUSED"))],
-    [
-      "响应解析失败",
-      () => safeFetchMock.mockImplementation(() => Promise.resolve(new Response("not-json"))),
-    ],
-  ])("history 200 {} + /queue 探测%s → unknown，不得判 FAILED", async (_label, arrange) => {
-    arrange();
-
+  async function expectUnknownVerdict(): Promise<void> {
     expect(await promptStillQueued(BASE, PROMPT)).toBe("unknown");
     const verdict = await verdictWhenMissing(BASE, PROMPT);
     expect(verdict.verdict).toBe("unknown");
     expect(verdict.reason).toContain("下次重试");
+  }
+
+  it("history 200 {} + /queue 返回非 200 → unknown，不得判 FAILED", async () => {
+    respondWith({ error: "boom" }, 500);
+    await expectUnknownVerdict();
+  });
+
+  it("history 200 {} + /queue 超时 → unknown，不得判 FAILED", async () => {
+    safeFetchMock.mockRejectedValue(new DOMException("The operation was aborted.", "TimeoutError"));
+    await expectUnknownVerdict();
+  });
+
+  it("history 200 {} + /queue 网络错误 → unknown，不得判 FAILED", async () => {
+    safeFetchMock.mockRejectedValue(new Error("ECONNREFUSED"));
+    await expectUnknownVerdict();
+  });
+
+  it("history 200 {} + /queue 响应解析失败 → unknown，不得判 FAILED", async () => {
+    safeFetchMock.mockImplementation(() => Promise.resolve(new Response("not-json")));
+    await expectUnknownVerdict();
   });
 });
