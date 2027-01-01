@@ -59,12 +59,15 @@ export function repoTopLevel(): Array<string> {
  * 以文本核对（不引 YAML 解析器：本文件每次提交都跑，加依赖不划算；匹配面窄到不误伤注释措辞）。
  */
 /**
- * 自托管临时镜像出口（2026-12-27 起，核时配额耗尽驱动）：两条镜像流水线**临时**迁到
- * 自托管 win（`namespace: group` + `tags: [win]`，不参与核时计费），并保留平台池原形态的
- * 回退留档。它们不吃 `*common` 锚点（runner / lock 全自带），所以锚点计数、锁计数两处要
- * 同额扣掉；名单不许泛化成「自带 runner 的都放行」（等于关掉判据）。
+ * 平台池镜像出口（§13.5.36 定形，核时窗口结束后恢复）：两条镜像流水线**刻意留在平台池**
+ * —— 它要出网 github.com，平台池的腾讯云侧是另一条出网路径。它们不吃 `*common` 锚点
+ * （runner / lock 全自带），所以锚点计数、锁计数两处要同额扣掉；名单不许泛化成
+ * 「自带 runner 的都放行」（等于关掉判据）。
  */
-export const SELF_HOSTED_MIRROR_PIPELINES = ["GitHub master 镜像（自托管临时）"] as const;
+export const HOSTED_MIRROR_PIPELINES = [
+  "GitHub 镜像同步（平台池）",
+  "GitHub master 镜像（平台池）",
+] as const;
 
 /** 质量门禁（§13.5.36 迁平台池；2026-12-22 按业主指令迁回自托管 win，§13.5.40）：主列只剩站内回读一格，形态见专用 describe。 */
 export const PR_GATE_PIPELINE = "质量门禁" as const;
