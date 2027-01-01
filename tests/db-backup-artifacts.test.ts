@@ -17,6 +17,7 @@ import {
   auditReferencedArtifacts,
   backupArtifactFiles,
   resolveArtifactDiskPath,
+  runArtifactsCheck,
 } from "../scripts/db/backup-artifacts.mjs";
 import { backupObjectsDir, snapshotKeyFromBackupName } from "../scripts/db/backup-cas.mjs";
 import { readBackupManifest, validateBackupManifest } from "../scripts/db/backup-manifest.mjs";
@@ -28,7 +29,6 @@ import {
   requestRestore,
   restoreNotice,
 } from "../scripts/db/db-backup-core.mjs";
-import { runArtifactsCheck } from "../scripts/db/backup-artifacts.mjs";
 import { readArtifactsCheckReport } from "../scripts/db/db-backup-core-parts.mjs";
 
 let root: string;

@@ -203,17 +203,17 @@ export type SettingsPageController = {
   drafts: SettingsPageDrafts | null;
   /** 失败时给用户看的人话文案（原文见日志的 `raw` 字段）。 */
   errorText: string;
-  /* 提示条 */
-  flash: FlashMessage | null;
   /** 主动校验产物完整性中。 */
   artifactsCheckBusy: boolean;
+  /* 提示条 */
+  flash: FlashMessage | null;
   /** 加载失败**且**两份草稿都没就绪 —— 容器据此渲染错误降级视图。 */
   hasError: boolean;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
+  checkArtifactsNow: () => Promise<void>;
   importFromDir: (dir: string) => Promise<void>;
   installAppUpdate: () => Promise<void>;
-  checkArtifactsNow: () => Promise<void>;
   /* 加载 / 错误 */
   isInitialLoad: boolean;
   /** 最近一次产物完整性体检读数。 */
