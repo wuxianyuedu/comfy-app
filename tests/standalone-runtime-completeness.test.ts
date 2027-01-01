@@ -161,7 +161,10 @@ describe("随包 CLI：agent-film.mjs 必须进 standalone 产物", () => {
   const CLI_REL = "platform/agent-film.mjs";
   const CLI_FORMAT_REL = "platform/agent-film-lib.mjs";
   const stripSource = readCode("scripts/standalone-private-inputs.mjs");
-  const checkerSource = readCode("scripts/gates/check-standalone-contents.cjs");
+  const checkerSource =
+    readCode("scripts/gates/check-standalone-contents.cjs") +
+    "\n" +
+    readCode("scripts/gates/check-standalone-contents-parts.cjs");
   const buildSource = readCode("scripts/build-desktop.mjs");
 
   it("剔除侧 RUNTIME_SCRIPTS 登记了 CLI（与它 import 的 app-port.mjs 并列）", () => {

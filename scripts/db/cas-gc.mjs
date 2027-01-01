@@ -69,7 +69,6 @@ function collectRowHashes(row, out) {
   }
 }
 
-
 /**
  * 扫描整库，返回被引用的 CAS 哈希集合（全部表全部列，只读打开）。
  * @param {string} dbPath
@@ -171,7 +170,7 @@ export function usageReject(argv) {
 }
 
 /**
- * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[], manifestCount: number, storageCasDirPresent: boolean }} CasGcResult
+ * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[], storageCasDirPresent: boolean }} CasGcResult
  * @typedef {{ ok: false, code: number, reason: string }} CasGcFailure
  */
 
