@@ -75,6 +75,13 @@ function gate(fx: Fixture): { ok: boolean; output: string } {
   mkdirSync(path.join(root, ".githooks"), { recursive: true });
   mkdirSync(path.join(root, "tests"), { recursive: true });
   copyFileSync(SCRIPT, path.join(root, "scripts", "gates", path.basename(SCRIPT)));
+  mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
+  for (const name of ["cli.mjs", "gate.mjs"]) {
+    copyFileSync(
+      path.resolve(__dirname, "../scripts/lib", name),
+      path.join(root, "scripts", "lib", name),
+    );
+  }
 
   if (fx.ledger !== undefined) {
     const body = typeof fx.ledger === "string" ? fx.ledger : JSON.stringify(fx.ledger);

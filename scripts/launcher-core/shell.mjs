@@ -335,8 +335,9 @@ export function runGateStep(
       /* `encoding: "buffer"`（ISSUE #5560）：`git archive` 那一类**二进制** stdout 被按
        * utf8 解一次就再也回不去了（实测：解出来的 tar 连 `tar` 自己都认不出）。这一档
        * 缺省仍是 `"utf8"`，与从前逐字一致；`stdout` / `stderr` 在下面统一 `String(…)`，
-       * 缓冲区按 utf8 读回 —— 文本消费者看到的字节一字不变。 */
-      encoding: encoding === "buffer" ? "buffer" : "utf8",
+       * 缓冲区按 utf8 读回 —— 文本消费者看到的字节一字不变。
+       * `spawnSync` 的二进制档是 `encoding: null`（传 `"buffer"` 会抛 ERR_UNKNOWN_ENCODING）。 */
+      encoding: encoding === "buffer" ? null : "utf8",
       timeout: timeoutMs,
       windowsHide: true,
       shell: false,
@@ -376,10 +377,8 @@ export function runGateStep(
     errorCode,
     timedOut: errorCode === "ETIMEDOUT",
     timeoutMs,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: String(result.stdout ?? ""),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stderr: String(result.stderr ?? ""),
+    stdout: String(result.stdout),
+    stderr: String(result.stderr),
     outcome: classifyOutcome(result),
     command,
     args,

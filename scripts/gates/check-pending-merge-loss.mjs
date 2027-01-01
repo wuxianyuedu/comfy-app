@@ -45,13 +45,14 @@
  *   node scripts/gates/check-pending-merge-loss.mjs [source]   # 由 .githooks/prepare-commit-msg 调用
  *   node scripts/gates/check-pending-merge-loss.mjs --status   # 只体检，不阻断
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
 import process from "node:process";
 import { findEarlierVersion, isGenerated } from "../base-check/merged-side-loss-core.mjs";
 import { historyByFile, resolveBlobs } from "../base-check/merged-side-loss-git.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /** 仓库根：本条判据是本仓的钩子件，扫描面就是本检出（`scripts/` 的上一级）。 */
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -68,20 +69,17 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
  * @returns {string | null} 已 `trim` 的标准输出；跑不起来是 `null`
  */
 function git(args, input) {
-  try {
-    return execFileSync("git", ["-c", "core.quotepath=false", ...args], {
-      /* `cwd` 必须指仓库根：判据是从**别的目录**被起起来的（钩子里 git 把 cwd 放在
-       * 仓库根的上一级或子目录都发生过），而 `git diff` / `merge-base` 靠继承来的
-       * cwd 解析 —— 那会变成「在另一个路径上问同一个问题」，答出来的东西没法用。 */
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      stdio: input === undefined ? ["ignore", "pipe", "ignore"] : ["pipe", "pipe", "ignore"],
-      input,
-      maxBuffer: 1 << 28,
-    }).trim();
-  } catch {
-    return null;
-  }
+  const res = runCommand("git", ["-c", "core.quotepath=false", ...args], {
+    /* `cwd` 必须指仓库根：判据是从**别的目录**被起起来的（钩子里 git 把 cwd 放在
+     * 仓库根的上一级或子目录都发生过），而 `git diff` / `merge-base` 靠继承来的
+     * cwd 解析 —— 那会变成「在另一个路径上问同一个问题」，答出来的东西没法用。 */
+    cwd: REPO_ROOT,
+    stdio: input === undefined ? ["ignore", "pipe", "ignore"] : ["pipe", "pipe", "ignore"],
+    ...(input === undefined ? {} : { input }),
+    maxBuffer: 1 << 28,
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout.trim() : null;
 }
 
 /** 是不是 git 检出。 */
@@ -356,7 +354,7 @@ function printBlockedTip(lost) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const { values, positionals } = parseArgs({
     args: argv,
     options: { status: { type: "boolean", default: false } },
@@ -364,7 +362,7 @@ function main() {
   });
   const statusOnly = values.status;
   /* 位置参数 `$1` / `$2`（提交信息文件、source）都可以从**任意一侧**透传：
-   * 不加 `allowPositionals` 时 Node 把它们塞进 `process.argv.slice(2)`，加了之后才进
+   * 不加 `allowPositionals` 时 Node 把它们塞进 `scriptArgs()`，加了之后才进
    * `parseArgs` 的 `positionals` —— 而调用方（钩子 / 用例 / 人）按 git 的语义就只写
    * `… commit-msg.txt merge`。所以两处都收，按 git 的顺序（文件、source）认。
    * ⚠️ 这个入口已经因为「参数位置不对」静默失效过一次（`$2` 落到 `$1` 的位置、

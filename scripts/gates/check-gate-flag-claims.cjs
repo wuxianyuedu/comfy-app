@@ -2,7 +2,6 @@
 /**
  * 判据脚本的**散文承诺** ⇄ **真实旗标** —— 规范见
  * docs/standards/13-提交与-code-review.md §13.5.16。
- *
  * ── 立案现场（ISSUE #1811 收尾复审第三轮）────────────────────────────
  *
  * 翻硬闸这件事会在脚本里**删掉两个旗标**（`--update` / `--strict`）、删掉一份基线。
@@ -111,9 +110,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { entryOwnerOf } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /**

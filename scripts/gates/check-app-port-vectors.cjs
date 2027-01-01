@@ -18,7 +18,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { runCommand } = require("../lib/proc.mjs");
 
 const ROOT = process.cwd();
 const REL_VECTORS = "tests/fixtures/app-port-vectors.json";
@@ -125,20 +125,22 @@ function readIfExists(/** @type {string} */ rel) {
  * 真正要区分的只有「起来了但形态不对」这一格。
  */
 function probeCommand(/** @type {string} */ cmd, /** @type {string[]} */ args) {
-  try {
-    execFileSync(cmd, args, { stdio: "pipe", timeout: PROBE_TIMEOUT_MS });
+  const res = runCommand(cmd, args, {
+    stdio: "pipe",
+    timeoutMs: PROBE_TIMEOUT_MS,
+    echo: false,
+  });
+  if (res.status === 0) {
     return "ok";
-  } catch (error) {
-    const err = typeof error === "object" && error !== null ? error : undefined;
-    if (isTimeoutLike(err)) {
-      return "timeout";
-    }
-    const code = err && "code" in err && typeof err.code === "string" ? err.code : "";
-    if (code === NOT_FOUND || code === NO_EXEC) {
-      return "missing";
-    }
-    return "present-but-nonzero";
   }
+  if (res.timedOut) {
+    return "timeout";
+  }
+  const code = res.errorCode ?? "";
+  if (code === NOT_FOUND || code === NO_EXEC) {
+    return "missing";
+  }
+  return "present-but-nonzero";
 }
 
 /**
@@ -191,31 +193,27 @@ function measurePythonOnce(/** @type {string} */ pyChecker) {
     };
   }
   const python = found[0];
-  try {
-    const out = execFileSync(python, [pyChecker], {
-      cwd: ROOT,
-      encoding: "utf8",
-      timeout: PY_TIMEOUT_MS,
-    });
+  const res = runCommand(python, [pyChecker], {
+    cwd: ROOT,
+    timeoutMs: PY_TIMEOUT_MS,
+    echo: false,
+  });
+  if (res.status === 0) {
     return {
       state: "answered",
       python,
-      problems: out.includes("OK") ? [] : [`Python 侧自检未通过：${out.trim()}`],
-    };
-  } catch (error) {
-    if (isTimeoutLike(error)) {
-      return { state: "timeout", python, problems: [] };
-    }
-    const err = typeof error === "object" && error !== null ? error : undefined;
-    const stdout = err && "stdout" in err && typeof err.stdout === "string" ? err.stdout : "";
-    const message = err && "message" in err && typeof err.message === "string" ? err.message : "";
-    return {
-      state: "answered",
-      python,
-      // 这里刻意保留 ||：子进程失败时 stdout 可能是空串，空串要走 message 回退。
-      problems: [`Python 侧自检失败：${(stdout || message || String(error)).toString().trim()}`],
+      problems: res.stdout.includes("OK") ? [] : [`Python 侧自检未通过：${res.stdout.trim()}`],
     };
   }
+  if (res.timedOut) {
+    return { state: "timeout", python, problems: [] };
+  }
+  const detail = res.stdout || res.stderr || res.error?.message || "Python 侧自检失败";
+  return {
+    state: "answered",
+    python,
+    problems: [`Python 侧自检失败：${detail.trim()}`],
+  };
 }
 
 /**

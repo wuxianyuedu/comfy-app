@@ -34,6 +34,7 @@ import {
   readLogEvents,
   windowDates,
 } from "./executor-host-stability-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const DEFAULT_DAYS = 3;
 
@@ -102,7 +103,7 @@ function emitNoVerdict(headline, json, window = []) {
 /** @returns {ReturnType<typeof parseArgs>} */
 function readArgs() {
   try {
-    return parseArgs(process.argv.slice(2));
+    return parseArgs(scriptArgs());
   } catch (error) {
     return emitNoVerdict(
       `未校验 ? ${error instanceof Error ? error.message : String(error)}`,

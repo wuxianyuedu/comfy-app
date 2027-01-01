@@ -37,6 +37,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 /** 共享的模块图读取器（ESM）：`.cjs` 用动态 `import()` 拿，与本仓既有做法一致。 */
 let moduleGraph = null;
@@ -48,7 +49,7 @@ async function loadModuleGraph() {
 /* 扫描根取 cwd(与 check-circular-deps.cjs 同口径:门禁在仓库根被调用)。 */
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const STAGED = ARGS.has("--staged");
 const REPORT_ONLY = ARGS.has("--report");
 

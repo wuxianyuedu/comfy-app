@@ -39,12 +39,14 @@
  *   node scripts/gates/check-void-floats.cjs --update  # 重写基线(须伴随下降)
  *   node scripts/gates/check-void-floats.cjs --report  # 只出清单不判失败
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
 const BASELINE = path.join(__dirname, ".void-floats-baseline.json");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const UPDATE = ARGS.has("--update");
 const REPORT_ONLY = ARGS.has("--report");
 const STRICT = ARGS.has("--strict");

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * 零消费导出扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.16。
- *
  * 背景(ISSUE #573 第 9 项)：`core/result.ts` 的 89 行 `Result` 类型、零 `new`
  * 调用点的 7 个错误类、`core/events.ts` 的 `eventBus` —— 这批「为将来准备的
  * 抽象」在审查时全是**人工读出**的，没有任何判据。它们的代价是可数的：读代码
@@ -86,16 +85,17 @@ const {
 } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 const { parseImports, stripComments } = require("./scan/module-graph.mjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 /** `--verify <rel>#<Symbol>`:单条精确复核。清单归零后「为空」不再能证明
  *  扫描器在工作(一个永远返回空的扫描器会让断言全绿,§12.16),所以留一条
  *  可对**指定符号**当场复核的通道 —— 注入式反向验证用它。 */
-const verifyArg = process.argv.slice(2).find((a) => !a.startsWith("--") && a.includes("#")) ?? "";
+const verifyArg = scriptArgs().find((a) => !a.startsWith("--") && a.includes("#")) ?? "";
 
 /** 扫描范围:地基层(见头注)——lib 纯工具层 + trpc 客户端入口层。 */
 const SCAN_ROOTS = [path.join(SRC, "lib"), path.join(SRC, "trpc")];

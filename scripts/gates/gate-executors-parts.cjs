@@ -3,16 +3,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan } = require("./gate-scan-read.cjs");
 const { gateChainScripts } = require("./gate-chain-scripts.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
 /**
  * 「判据脚本」的识别口径 —— **两条来源取并集**，因为单靠名字认不出来。
- *
  * ① **被当判据调用的事实**（主口径）：`.githooks/pre-commit` 的 `run` 步骤、
  *    `quality-gate.mjs` 的 gate 表、`quality-gate.ps1` 的 `$Blocks` 里出现的
  *    `scripts/<x>` —— 一个脚本被门禁链按名字调起来，它就是判据，与它叫什么无关。

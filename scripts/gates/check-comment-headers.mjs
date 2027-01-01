@@ -39,6 +39,8 @@ import process from "node:process";
 import { CODE, parseSlug } from "../ship/ship-core.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { headerShape } from "../ship/ship-ticket.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const SHADES = ["正常", "缺", "重复", "不在首行", "读不到"];
 
@@ -143,7 +145,7 @@ export function collectShapes(ctx) {
  * @returns {number} 0 / 1 / 2
  */
 export function main(deps = {}) {
-  const log = deps.log ?? ((/** @type {string} */ s) => process.stdout.write(`${s}\n`));
+  const log = deps.log ?? ((/** @type {string} */ s) => writeStdout(`${s}\n`));
   const run = deps.run ?? makeRunner(process.cwd());
   const slug = deps.slug ?? parseSlug(run("git", ["remote", "get-url", "origin"]).stdout);
   if (!slug) {
@@ -188,7 +190,7 @@ export function main(deps = {}) {
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const pi = argv.indexOf("--pages");
   process.exit(
     main({

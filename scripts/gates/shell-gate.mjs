@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * shell-gate.mjs — 改了桌面壳才跑的提交门禁（规范 §11.10.4 / AGENTS 硬规则 5）
- *
  * 补的是两条一直「只有文档口径」的洞：
  *
  *   1. **壳里的 `#[test]` 从不自动跑。** `src-tauri/src/**` 里那批单测（端口推导、
@@ -90,6 +89,7 @@ import { abortedAdvice, runGateStep } from "../lib/proc.mjs";
 import { changedFilesForBaseRef, reconcileSyntheticMergeFace } from "../lib/changed-scope.mjs";
 import { hostTripleFromCargoVersion, sidecarFileName } from "../sidecar-name.mjs";
 import { linesFor } from "./shell-gate-parts.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { linesFor };
 /* cargo 的**寻址判据**（PATH 优先、安装位兜底、探针取证）整段在 `shell-gate-cargo.mjs`
@@ -512,7 +512,7 @@ export function runCargoTest({
   }
   const prep = materializeCargoTestInputs({ cargo });
   for (const line of prep.lines) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   if (!prep.ok) {
     return { code: 1 };

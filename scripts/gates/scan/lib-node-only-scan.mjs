@@ -42,6 +42,7 @@ import {
   resolveLocal as resolveLocalModule,
   stripComments,
 } from "./module-graph.mjs";
+import { writeStdout } from "../../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const SRC = path.join(ROOT, "src");
@@ -318,7 +319,7 @@ function analyze() {
 const report = analyze();
 const asJson = process.argv.includes("--json");
 if (asJson) {
-  process.stdout.write(JSON.stringify(report));
+  writeStdout(JSON.stringify(report));
 } else {
   const lines = [
     `扫描 ${report.counts.modules} 个模块：顶层 import Node 内建 ${report.counts.nodeImports} 个` +

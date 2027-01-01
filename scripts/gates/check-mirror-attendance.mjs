@@ -62,6 +62,7 @@ import {
   findStageMatches,
 } from "../ci/ci-build-readout.mjs";
 import { CODE, fetchBuildsCoveringWindow } from "./check-daily-attendance.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 被问的那一格的名字（`.cnb.yml` 主列，#3051 起）。认格名而不是认 id：id 会随位置漂。 */
 export const MIRROR_STAGE_NAME = "GitHub 镜像同步";
@@ -429,7 +430,7 @@ export function collectMirrorAttendance({ limit, now, run, slug, windowHours }) 
  * @returns {number} 三态退码
  */
 export function main(rawArgv, env = {}) {
-  const argv = rawArgv ?? process.argv.slice(2);
+  const argv = rawArgv ?? scriptArgs();
   const asJson = argv.includes("--json");
   const windowHours = Number(flagValue(argv, "--hours") || DEFAULT_WINDOW_HOURS);
   const limitFlag = Number(flagValue(argv, "--limit") || DEFAULT_DETAIL_LIMIT);

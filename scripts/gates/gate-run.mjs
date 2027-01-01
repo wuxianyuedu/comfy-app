@@ -16,6 +16,8 @@ import { pathToFileURL } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { GATES } from "./quality-gate.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -112,13 +114,13 @@ function main(argv) {
     echo: true,
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  process.stdout.write(String(res.stdout ?? ""));
+  writeStdout(String(res.stdout ?? ""));
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
-  process.stdout.write(`[gate run] ${hit.label} · 退码 ${String(res.status)}\n`);
+  writeStdout(`[gate run] ${hit.label} · 退码 ${String(res.status)}\n`);
   return res.status ?? 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

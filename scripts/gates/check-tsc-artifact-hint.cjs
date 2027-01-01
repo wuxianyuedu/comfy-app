@@ -27,6 +27,9 @@
  * 也支持 stdin 喂文本。任何情况下退出码都是 0（判决属于组 A 自己）。
  */
 
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 
 /** tsc 的一行报错：路径（可能带引号）+ (行,列) + error TS#### + 消息。 */
@@ -143,7 +146,7 @@ function buildHint(v) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const fileIdx = argv.indexOf("--file");
   let text;
   try {
@@ -155,7 +158,7 @@ function main() {
   }
   const verdict = classifyTscErrors(text);
   if (verdict.artifactOnly) {
-    process.stdout.write(`${buildHint(verdict)}\n`);
+    writeStdout(`${buildHint(verdict)}\n`);
   }
   return 0;
 }

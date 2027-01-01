@@ -43,6 +43,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { runPnpmSync } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "../..");
@@ -65,7 +66,7 @@ export const RULE_VERSION = 1;
  */
 export const BLOCKED_SEVERITIES = ["high", "critical"];
 
-const argv = process.argv.slice(2);
+const argv = scriptArgs();
 const UPDATE = argv.includes("--update");
 const AS_JSON = argv.includes("--json");
 /**

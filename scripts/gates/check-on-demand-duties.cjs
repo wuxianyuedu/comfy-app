@@ -47,11 +47,14 @@
  *
  * 退出码 0 = 通过，1 = 阻断。
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const LEDGER = path.join(__dirname, ".on-demand-duties.json");
 const GATE_EXECUTOR_LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
@@ -252,19 +255,17 @@ function factKey(fact) {
 
 function finish() {
   if (problems.length === 0) {
-    process.stdout.write(
+    writeStdout(
       `[on-demand-duties] ✓ 按需档 ⇄ 执行者索引在场（${report.length} 行，双向核对通过）\n`,
     );
     if (REPORT_ONLY) {
-      process.stdout.write(`${report.map((l) => `  ${l}`).join("\n")}\n`);
+      writeStdout(`${report.map((l) => `  ${l}`).join("\n")}\n`);
     }
     return 0;
   }
-  process.stdout.write(
-    `[on-demand-duties] 按需档索引有 ${problems.length} 处问题（规范 §13.5.4）：\n`,
-  );
+  writeStdout(`[on-demand-duties] 按需档索引有 ${problems.length} 处问题（规范 §13.5.4）：\n`);
   for (const p of problems) {
-    process.stdout.write(`  · ${p}\n`);
+    writeStdout(`  · ${p}\n`);
   }
   if (REPORT_ONLY) {
     return 0;

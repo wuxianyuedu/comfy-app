@@ -24,6 +24,8 @@
  * 用法:node scripts/gates/check-ui-customizations.cjs
  *      node scripts/gates/check-ui-customizations.cjs --report   # 只出清单不判失败(盘点用)
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -51,7 +53,7 @@ const MARKER_RE = /ui-customized\s*:/;
 /** 台账表格行的第一列:`| `button.tsx` | …`。 */
 const LEDGER_ROW_RE = /^\|\s*`(?<name>[^`]+)`/;
 
-const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
+const REPORT_ONLY = new Set(scriptArgs()).has("--report");
 
 /** 扫描范围内的 ui/ 文件(相对仓库根,正斜杠)。 */
 function listUiFiles() {

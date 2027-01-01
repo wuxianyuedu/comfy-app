@@ -40,6 +40,7 @@ import { HEAVY_GATES } from "../ci/ci-heavy-gates.mjs";
 import { gateNameExecutorProblems, gaWorkflowStepArgvs } from "../ci/ci-gate-names.mjs";
 import { parseStageScripts, readCnbConfig } from "../ci/ci-autofix-duties.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "../affected-tests/fixed-structural-tests.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -95,9 +96,7 @@ export function main(io = {}) {
     );
     return 1;
   }
-  process.stdout.write(
-    "[gate-name-executors] ✓ 清单里的每个名字都有执行者，且登记与执行面逐条对得上。\n",
-  );
+  writeStdout("[gate-name-executors] ✓ 清单里的每个名字都有执行者，且登记与执行面逐条对得上。\n");
   return 0;
 }
 

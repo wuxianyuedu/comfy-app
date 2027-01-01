@@ -37,6 +37,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 /** 扫描范围:应用源码与 e2e。`scripts/` 是 .mjs/.cjs 工具脚本区,不用 TS 别名。 */
 const SCAN_DIRS = ["src", "e2e"];
@@ -108,7 +109,7 @@ function scanFile(abs, rel) {
 
 /* ── 入口 ──────────────────────────────────────────────── */
 
-const args = process.argv.slice(2);
+const args = scriptArgs();
 let root = path.resolve(__dirname, "../..");
 const rootIdx = args.indexOf("--root");
 const rootArg = args[rootIdx + 1];

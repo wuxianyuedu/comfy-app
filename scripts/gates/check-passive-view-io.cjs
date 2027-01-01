@@ -40,11 +40,13 @@
  *
  * 退出码 0 = 通过，1 = 阻断。
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 

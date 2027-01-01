@@ -1,4 +1,4 @@
-import process from "node:process";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 一条「可机械核对的声明」。
@@ -43,12 +43,12 @@ export function printAudit(audit, jsonOut) {
   }
   const short = audit.commit.slice(0, 8);
   if (audit.rows.length === 0) {
-    process.stdout.write(`[commit-claims] ${short} 没有可机械核对的声明\n`);
+    writeStdout(`[commit-claims] ${short} 没有可机械核对的声明\n`);
     return;
   }
-  process.stdout.write(`[commit-claims] ${short} ${audit.subject}\n`);
+  writeStdout(`[commit-claims] ${short} ${audit.subject}\n`);
   for (const r of audit.rows) {
     const mark = r.verdict === "holds" ? "✔" : r.verdict === "contradicted" ? "✘" : "?";
-    process.stdout.write(`  ${mark} ${r.detail}\n`);
+    writeStdout(`  ${mark} ${r.detail}\n`);
   }
 }

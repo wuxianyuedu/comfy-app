@@ -9,7 +9,6 @@ const {
 
 /**
  * `cn()` 静默丢类 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.2.3.3。
- *
  * ── 它判什么（ISSUE #6230 的现状那一半）──────────────────────────────
  *
  * `~/lib/utils` 的 `cn()` 就是 `cn` 包（clsx + tailwind-merge 的替代件），它按
@@ -72,9 +71,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { registerHooks } = require("node:module");
 const { pathToFileURL } = require("node:url");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const AS_JSON = ARGS.has("--json");
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * 主题色扫描 —— 规范见 docs/standards/03-样式与-tailwind.md §3.6 / §3.6.1。
- *
  * 背景（ISSUE #75「取消暗色优先，全应用浅色主题彻底铺开」）：
  * 专项推进过程中反复出现同一件事 —— **每轮扫描都要重新判定一次「哪些写死色值
  * 是有意保留、哪些是漏改」**。判定口径虽然写在规范 §3.6.1 里，但规范是人读的、
@@ -71,6 +70,7 @@
 // 豁免声明层拆在同目录的 theme-color-exemptions.cjs(ISSUE #1811):
 // EXEMPT_TABLES 一张表就 232 行,与判定逻辑混在一份 901 行的文件里。
 const { EXEMPT_TABLES, EXEMPT_FIXED_DARK } = require("./theme-color-exemptions.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -89,7 +89,7 @@ const {
 } = require("./theme-colors-gate-parts.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /* ── 扫描范围 ────────────────────────────────────────────── */
