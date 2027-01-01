@@ -189,15 +189,15 @@ export function probeCommand(
       null,
     );
   }
-  const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;
+  const output = `${probe.stdout}${probe.stderr}`;
   const version = /(?<version>\d+\.\d+[\w.-]*)/.exec(output)?.groups?.["version"] ?? null;
   if (probe.status !== 0) {
     return failed(command, "exit-nonzero", firstLines(output), probe.status ?? null);
   }
   if (!version) {
-    return failed(command, "no-version", firstLines(output), probe.status ?? null);
+    return failed(command, "no-version", firstLines(output), probe.status);
   }
-  // 走到这里 `error` 已在上面那支被挡掉 ⇒ status 必有值；`?? 0` 是给类型看的（第③格）。
+  // 走到这里 `error` 已在上面那支被挡掉 ⇒ status 必为 0，直接回传。
   return {
     ok: true,
     command,
@@ -205,7 +205,7 @@ export function probeCommand(
     reason: "ok",
     reasonText: "可用",
     detail: version,
-    exitCode: probe.status ?? 0,
+    exitCode: probe.status,
   };
 }
 
@@ -295,7 +295,7 @@ export function preparePnpm({
     return { ran: true, ok: false, description: `corepack 起不来（${error.code}）` };
   }
   if (result.status !== 0) {
-    const tail = firstLines(`${result.stdout ?? ""}${result.stderr ?? ""}`);
+    const tail = firstLines(`${result.stdout}${result.stderr}`);
     return {
       ran: true,
       ok: false,
