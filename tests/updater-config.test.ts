@@ -32,16 +32,47 @@ describe("应用更新通道配置", () => {
     expect(confText).toContain('"requireSignedVersion": true');
   });
 
-  it("bundle.createUpdaterArtifacts 开启；无签名私钥时 workflow 用覆盖配置关闭产签", () => {
+  it("bundle.createUpdaterArtifacts 开启；workflow 缺签名私钥直接失败，不再关产签降级", () => {
     expect(confText).toContain('"createUpdaterArtifacts": true');
     expect(read("src-tauri/tauri.updater-off.conf.json")).toContain(
       '"createUpdaterArtifacts": false',
     );
     const workflow = read(".github/workflows/package-desktop.yml");
     expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY");
-    expect(workflow).toContain("tauri.updater-off.conf.json");
     expect(workflow).toContain("scripts/build/update-manifest.mjs");
     expect(workflow).toContain("latest.json");
+    expect(workflow).not.toContain("tauri.updater-off.conf.json");
+    expect(workflow).not.toContain("本次关闭更新产物签名");
+  });
+
+  it("缺签名私钥不会执行 nightly 发布：签名步骤硬失败，上传前逐个校验 .sig", () => {
+    const workflow = read(".github/workflows/package-desktop.yml");
+    const signingBlock = workflow.slice(
+      workflow.indexOf("id: updater-signing"),
+      workflow.indexOf("计算并写入本次发布版本"),
+    );
+    expect(signingBlock).toContain("::error::");
+    expect(signingBlock).toContain("exit 1");
+    expect(signingBlock).not.toContain("enabled=false");
+
+    const buildBlock = workflow.slice(
+      workflow.indexOf("桌面成品构建"),
+      workflow.indexOf("上传构建分析报告"),
+    );
+    expect(buildBlock).toContain("pnpm tauri build");
+    expect(buildBlock).not.toContain("updater-off");
+
+    const releaseBlock = workflow.slice(
+      workflow.indexOf("发布到滚动 Release"),
+      workflow.indexOf("生成并发布更新清单"),
+    );
+    const sigGuard = releaseBlock.indexOf('if [ ! -f "${installer}.sig" ]');
+    const upload = releaseBlock.indexOf("gh release upload nightly");
+    expect(sigGuard).toBeGreaterThan(-1);
+    expect(upload).toBeGreaterThan(sigGuard);
+    expect(workflow.indexOf("id: updater-signing")).toBeLessThan(
+      workflow.indexOf("- name: 发布到滚动 Release"),
+    );
   });
 
   it("本地也能关掉产签：一键发布构建按有没有私钥补覆盖旗标，本机命令写进文档", () => {
