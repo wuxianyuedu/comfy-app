@@ -54,6 +54,20 @@ describe("MediaCompare", () => {
     expect(screen.queryByRole("slider", { name: "拖动对比分隔线" })).toBeNull();
   });
 
+  it("分隔线 / 叠合档：原图与结果图叠在同一绝对定位层，不排队掉出容器", () => {
+    render(<MediaCompare after={AFTER} before={BEFORE} />);
+    for (const modeName of ["分隔线", "叠合"]) {
+      fireEvent.click(screen.getByRole("radio", { name: modeName }));
+      const before = screen.getByAltText("原图");
+      const after = screen.getByAltText("生成结果");
+      expect(before.className).toContain("absolute");
+      expect(after.className).toContain("absolute");
+      expect(before.className).toContain("inset-0");
+      expect(after.className).toContain("inset-0");
+      expect(before.parentElement).toBe(after.parentElement);
+    }
+  });
+
   it("两条原图候选 ⇒ 给下拉；切到第二条后「原图」那一侧换地址", () => {
     const { container } = render(<MediaCompare after={AFTER} before={BEFORE} />);
     const combo = screen.getByRole("combobox", { name: "选择原图" });
