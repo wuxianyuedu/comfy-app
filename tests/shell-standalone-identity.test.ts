@@ -2,17 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "./helpers/strip-comments";
+
 const ROOT = process.cwd();
 
 function read(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
-}
-
-function stripComments(source: string): string {
-  return source
-    .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-    .replaceAll(/^\s*<!--[\s\S]*?-->/gm, "")
-    .replaceAll(/^[ \t]*\/\/.*$/gm, "");
 }
 
 describe("安装态单实例身份锚点", () => {
