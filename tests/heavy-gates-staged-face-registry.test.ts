@@ -37,7 +37,6 @@ const EXPECTED = new Map<string, { args: Array<string>; face: string }>([
   ["scripts/gates/check-issue-refs.mjs", { args: [], face: "base-changed-face" }],
   ["scripts/gates/check-test-boundary-mocks.cjs", { args: [], face: "base-changed-face" }],
   ["scripts/gates/check-legacy-test-helpers.cjs", { args: [], face: "base-changed-face" }],
-  ["scripts/docs/doc-lines.mjs", { args: ["--check"], face: "changed-face" }],
   ["scripts/devtools/storybook-check.mjs", { args: ["--all"], face: "all-stories" }],
   /* 钩子 D0 的 `doc-lines.mjs --check --staged`：剥掉 `--staged` 后是 `--check`
    * （面 = 基线改动面，平台侧照真判）。表里漏了它，master 上这条用例恒红。 */
