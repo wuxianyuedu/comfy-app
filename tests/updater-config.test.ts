@@ -112,12 +112,8 @@ describe("应用更新通道配置", () => {
     }
     expect(buildPipeline).not.toContain("当前回滚出口是保留旧安装包");
 
-    expect(read("scripts/build/update-manifest.mjs")).toContain(
-      "官方发布与自动更新仅支持 Windows",
-    );
-    expect(read("docs/guides/PRODUCTION-GAPS.md")).toContain(
-      "官方发布与自动更新仅支持 Windows",
-    );
+    expect(read("scripts/build/update-manifest.mjs")).toContain("官方发布与自动更新仅支持 Windows");
+    expect(read("docs/guides/PRODUCTION-GAPS.md")).toContain("官方发布与自动更新仅支持 Windows");
     expect(read("docs/standards/windows-and-cross-platform.md")).toContain(
       "--bundles deb,rpm,appimage",
     );
@@ -126,9 +122,7 @@ describe("应用更新通道配置", () => {
     expect(catalog).toContain("仅支持 Windows");
     expect(catalog).toContain("缺签名私钥直接失败");
     expect(catalog).not.toContain("降级为不产签");
-    expect(read("docs/product/feature-specs.md")).toContain(
-      "官方发布与自动更新仅支持 Windows",
-    );
+    expect(read("docs/product/feature-specs.md")).toContain("官方发布与自动更新仅支持 Windows");
   });
 
   it("定期发布自动递增版本号并按 D7 同步三处", () => {

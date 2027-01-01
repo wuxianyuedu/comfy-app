@@ -1788,24 +1788,24 @@
 本台账每条仍开放的 `- [ ]` 项都挂着一张承接单（平台单是唯一状态源）。上面条目的链接指向这里列出的号；
 **单的状态以平台为准**，台账只留一句话 + 链接，不再承载细节（细节在单里）。
 
-| 条目 | 承接单                                                        | 一句话                                                                                  |
-| ---- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报）              |
-| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）                           |
-| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                                         |
-| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                                  |
-| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）                 |
-| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限（已修）                           |
-| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）                         |
-| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 已收：Linux 真跑 `tauri build` 出 deb / rpm / AppImage 三包                             |
-| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                                          |
-| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | 已收：`license:check` 进每日档 + 桌包附 `THIRD-PARTY-NOTICES.txt`（产物层核在位）       |
-| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                                |
-| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                                 |
-| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                                  |
-| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                                |
+| 条目 | 承接单                                                        | 一句话                                                                                                       |
+| ---- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报）                                   |
+| P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）                                                |
+| P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                                                              |
+| A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                                                       |
+| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）                                      |
+| B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限（已修）                                                |
+| B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）                                              |
+| B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 已收：Linux 真跑 `tauri build` 出 deb / rpm / AppImage 三包                                                  |
+| B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                                                               |
+| C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | 已收：`license:check` 进每日档 + 桌包附 `THIRD-PARTY-NOTICES.txt`（产物层核在位）                            |
+| D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                                                     |
+| D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                                                      |
+| E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                                                       |
+| F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                                                     |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补回滚：完整载荷备份 + 启动健康阈值回退 + 回执确认 + 健康确认后清理备份；通道那半归 FR-MC-04） |
-| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                                   |
+| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                                                        |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
 平台当前 open 的工单；`pnpm ship --status` 是同一条读路径对单张单的状态回读。

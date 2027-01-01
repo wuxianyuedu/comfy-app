@@ -99,7 +99,7 @@ beforeEach(() => {
    * 从工作区拉脚本），所以自己调 `copyGateDeps` 补齐同目录依赖 —— 与夹具内那一层同一件事。 */
   copyGateDeps(join(workdir, "scripts", "gates", "check-file-structure.cjs"));
   // 脚本无条件扫描 src/（R1-R6 规则），临时工作区必须存在该目录
-  mkdirSync(join(workdir, "src"));
+  mkdirSync(join(workdir, "src"), { recursive: true });
   mkdirSync(join(workdir, "tools", "build"), { recursive: true });
   /* R13 的默认前提：src/lib 存在（判据只看它的顶层条目）。临时工作区不带它时
    * R13 整块跳过 —— 那些 R5 棘轮用例要的是「无 R13 噪声」，所以这里把目录建出来，
