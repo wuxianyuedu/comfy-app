@@ -29,7 +29,7 @@ git config --show-origin --get-all user.email
 
 实测三条优先级，配的时候必须知道：
 
-1. `--local`（`.git/config`）压住一切，包括 `includeIf` 引进来的值 ——
+1. `--local`（仓库本地 Git config）压住一切，包括 `includeIf` 引进来的值 ——
    这种「被 local 悄悄盖住」的情况报错时不会给任何提示；
 2. 同一个文件里 `[user]` 段写在 `[includeIf]` **前面**也没关系，
    `includeIf` 引入的值仍然更靠后、因而生效（实测）；
@@ -128,7 +128,7 @@ git log --pretty=format:'%ae' | sort | uniq -c | sort -rn   # 当前分支的身
 
 ## 6. 自查清单
 
-- [ ] `git config --show-origin --get-all user.email` 里**没有**意外的 `.git/config` 那条；
+- [ ] `git config --show-origin --get-all user.email` 里**没有**意外的仓库本地 config 那条；
 - [ ] `git config --get user.email` 的生效值是这条仓库该有的那个；
 - [ ] `includeIf` 用的 URL 与 `git remote -v` **逐字一致**（含协议与 `.git` 后缀）；
 - [ ] 目录形态的 `gitdir:` 带尾斜杠（worktree 除外）；

@@ -290,7 +290,7 @@ className="
 @source "../../.storybook";
 ```
 
-路径**相对 CSS 文件所在目录**（`src/app`）解析 —— 写成 `docs` 会被解析成 `src/app/docs`，
+路径**相对 CSS 文件所在目录**（`src/app`）解析 —— 写成裸 `docs` 会被解析成 `src/app` 下的同名目录，
 表现不是报错而是**静默扫空**（`tests/tailwind-source-roots.test.ts` 的空跑挡板兜的就是这一格）。
 
 **三件事必须一起知道：**

@@ -94,7 +94,7 @@ Next 路由只有登录与三个历史挂载点（§4.3）。
 
 ### 4.1 工作区视图（28 个）
 
-注册表唯一出处：`src/components/studio/NavItems.tsx`（`NAV_ITEMS` /
+注册表唯一出处：`src/components/studio/panels/NavItems.tsx`（`NAV_ITEMS` /
 `WorkspaceView`）。三个分区：
 
 **全局项（21 个；侧栏列 19 个 —— 设置与 UI 控件总览撤出侧栏，入口在顶栏应用菜单 / 命令面板）**
