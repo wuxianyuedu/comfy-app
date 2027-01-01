@@ -341,10 +341,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       rows.length,
       `解析出的流水线数（${rows.length}）与带 stages: 的项（${stageLines}）对不上 —— 有一条被漏掉，它就没人判`,
     ).toBe(stageLines);
-    /* PR = 一条主列 + 镜像出口（2026-12-27 起两条镜像出口临时在自托管 win）。
+    /* PR = 一条主列（质量门禁）+ 平台池那条镜像出口流水线。
      * push 主列已撤，push 事件下只剩那条镜像出口，所以这一行从「1 + 出口」改成「出口」。 */
-    const prMirrorAlive = 0;
-    const pushMirrorAlive = text.includes("- name: GitHub master 镜像（自托管临时）") ? 1 : 0;
+    const prMirrorAlive = text.includes("- name: GitHub 镜像同步（平台池）") ? 1 : 0;
+    const pushMirrorAlive = text.includes("- name: GitHub master 镜像（平台池）") ? 1 : 0;
     expect(rows.filter((r) => r.event === "pull_request").length).toBe(1 + prMirrorAlive);
     expect(rows.filter((r) => r.event === "push").length).toBe(pushMirrorAlive);
     expect(rows.filter((r) => r.event !== "pull_request").length).toBeGreaterThanOrEqual(8);

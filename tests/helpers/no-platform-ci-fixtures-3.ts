@@ -17,7 +17,6 @@ export const GATE_TIER_LEDGER: Array<LedgerEntry> = [
    * 站内读 GA 送回 commit-statuses 的结论，承重退码仍落在 `pull_request` build 上。
    * 它排在 `环境前提` 之后、`格式化提交分离` / `零消费导出`（两条无 stage 的登记）之前 ——
    * 与 `.gates` 的实际执行序同处。 */
-  { name: "GitHub 镜像同步", tier: "PR" },
   { name: "GA 判决回读", tier: "PR" },
   /* 这两条**没有自己的 stage**（登记在 `COMFYAPP_CI_GATES_ELSEWHERE`）：原本由 PR 档的
    * `重档静态判据` 那一格跑，2026-11-05 整格搬到 GA 的同名 job —— 名字仍在 PR 清单里，
@@ -303,6 +302,11 @@ export const GATE_TIER_LEDGER: Array<LedgerEntry> = [
     name: "GitHub 判决判定",
     tier: "retired",
     note: "同上：`ci-github-verdict-decide.mjs` 读 decision.json 折退码那格停用，承重退码改由 `GA 回调结论回读` 直接给出（fail-closed 三态：绿 0 / 红 1 / 没判过 2）",
+  },
+  {
+    name: "GitHub 镜像同步",
+    tier: "retired",
+    note: "镜像推送恢复平台池执行后，它不再是 PR 主列的一格（主列只剩 `GA 判决回读`），执行者是 `pull_request` 下那条独立流水线 `GitHub 镜像同步（平台池）`；`.gates` 里的同名 stage 按停用形态留原文",
   },
 ];
 

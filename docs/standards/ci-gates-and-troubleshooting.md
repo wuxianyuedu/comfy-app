@@ -4,14 +4,14 @@
 
 ## 现行分层
 
-| 层                   | 位置                                | 管什么                                                                                                                |
-| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 本地提交钩子         | `.githooks/pre-commit`              | 分支守卫 + D0 形态前置档；A/B/C/D 四组由 `COMFY_HEAVY_GATES=1` 决定执行                                               |
-| 本地 pre-push / 手动 | `pnpm check:premerge`               | 轻档默认在 pre-push；手动 `--full` 跑全套重档                                                                         |
-| 平台 PR 门禁         | `.github/workflows/pr-gate.yml`     | `static-gates` / `test-gates` / `heavy-gates` 三格判据 + `pr-failure-comment` 失败日志 relay                          |
-| 平台 CNB 流水线      | 仓库根 `.cnb.yml`                   | 唯一 PR 流水线 `质量门禁`：`GitHub 镜像同步` → `GA 判决回读`（直接轮询 GA run 结论）+ 失败立案；push 档 `master` 镜像 |
-| 平台 master 树级判据 | `.github/workflows/master-gate.yml` | `master` 每笔 push 的文档引用一致性与树级校验                                                                         |
-| 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                                                          |
+| 层                   | 位置                                | 管什么                                                                                                                                                          |
+| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 本地提交钩子         | `.githooks/pre-commit`              | 分支守卫 + D0 形态前置档；A/B/C/D 四组由 `COMFY_HEAVY_GATES=1` 决定执行                                                                                         |
+| 本地 pre-push / 手动 | `pnpm check:premerge`               | 轻档默认在 pre-push；手动 `--full` 跑全套重档                                                                                                                   |
+| 平台 PR 门禁         | `.github/workflows/pr-gate.yml`     | `static-gates` / `test-gates` / `heavy-gates` 三格判据 + `pr-failure-comment` 失败日志 relay                                                                    |
+| 平台 CNB 流水线      | 仓库根 `.cnb.yml`                   | PR 档两条：`GitHub 镜像同步（平台池）`（推镜像并派发 GA）与 `质量门禁`（`GA 判决回读` 直接轮询 GA run 结论 + 失败立案）；push 档 `GitHub master 镜像（平台池）` |
+| 平台 master 树级判据 | `.github/workflows/master-gate.yml` | `master` 每笔 push 的文档引用一致性与树级校验                                                                                                                   |
+| 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                                                                                                    |
 
 - 本地默认档只跑 D0；`COMFY_HEAVY_GATES=1 git commit …` 或 `pnpm check:all` 才跑重档。
 - D0 总时长有预算（中位 ≤ 60s / 最高 ≤ 120s，最近 10 次带 D0 组的记录）：`node scripts/gates/precommit-timing.mjs --d0-budget`（0 在预算内 / 1 超预算 / 2 没读数），`--report` 与 `pnpm gates:roi` 同口径显示；最慢的七条步骤已移回 D 组，预算数字与钩子散文及 `.gate-thresholds.json` 同源。

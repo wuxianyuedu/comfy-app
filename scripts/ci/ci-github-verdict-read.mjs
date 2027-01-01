@@ -126,6 +126,8 @@ import {
   isRecord,
   workflowRunsUrl,
   isUnclaimedNonEmpty,
+  claimCandidates,
+  logClaimKeys,
   checkRunsUrl,
   POLL_INTERVAL_MS,
   POLL_BUDGET_MS,
@@ -138,6 +140,7 @@ export {
   readOption,
   workflowRunsUrl,
   isUnclaimedNonEmpty,
+  claimCandidates,
   checkRunsUrl,
   POLL_INTERVAL_MS,
   POLL_BUDGET_MS,
@@ -334,8 +337,10 @@ export function summarizeCheckRuns(runs) {
  * 认领本跑（{@link matchesTargetSha}）；本跑一条都认不出来时单独成 empty 态
  * （回落的信号之一）。
  *
+ * 认领键是一组候选（`ctx.claimShas`）：两条流水线各自合成的 merge 提交 sha 不同（树相同）。
+ *
  * @param {{fetchImpl: typeof fetch, log: (line: string) => void, sleep: (ms: number) => Promise<void>, token: string}} io
- * @param {{repo: string, headSha: string}} ctx
+ * @param {{repo: string, headSha: string, claimShas?: Array<string>}} ctx
  * @returns {Promise<PathRead>} 主路径读数状态
  */
 async function readMainPath(io, ctx) {
@@ -343,7 +348,8 @@ async function readMainPath(io, ctx) {
   if (res.ok) {
     const body = isRecord(res.body) ? res.body : undefined;
     const all = Array.isArray(body?.["workflow_runs"]) ? body["workflow_runs"] : [];
-    const runs = all.filter((r) => matchesTargetSha(r, ctx.headSha));
+    const claimShas = ctx.claimShas ?? [ctx.headSha];
+    const runs = all.filter((r) => claimShas.some((sha) => matchesTargetSha(r, sha)));
     /* 认不上时把**触发表原样**带出去（`items`，样本渲染与提前夭折判据都要它）：
      * 只念一句「没认出本跑」分不开「标题里没 sha」与「是别的 sha」两种形（#3142 的现场）。 */
     return runs.length > 0 ? { runs, state: "data" } : { items: all, state: "empty" };
@@ -456,16 +462,9 @@ export async function runVerdict(io) {
     );
     return CODE.NO_FACT;
   }
-  /* 认领键（ISSUE #3346）：回执里记着托管机格实际派发的那一笔 —— 与本格 HEAD 同树
-   * 不同 sha（两条流水线各自合成 merge 提交，实测 550f9e58 vs c415c6ef 并排两个 run）。
-   * 在就用它认领（display_title 里嵌的是它），缺席回落本格 HEAD。 */
-  if (upstream !== null && typeof upstream.sha === "string" && upstream.sha !== ctx.headSha) {
-    log(
-      `[verdict] 认领键：回执记录的派发 sha ${upstream.sha.slice(0, 8)} 与本格 HEAD ${ctx.headSha.slice(0, 8)} 不同` +
-        "（两条流水线各自合成 merge 提交，#3346）⇒ 按回执那笔认领",
-    );
-    ctx.headSha = upstream.sha;
-  }
+  /* 认领键是一组候选（回执那笔 → `CNB_COMMIT` → 本格 HEAD）：两条流水线各自合成 merge 提交。 */
+  const claimShas = logClaimKeys(log, ctx, upstream);
+  const vctx = { ...ctx, claimShas, headSha: claimShas[0] ?? ctx.headSha };
   if (upstream) {
     log(`[verdict] 上游派发格的读数：${upstream.reason}`);
   }
@@ -490,7 +489,7 @@ export async function runVerdict(io) {
   for (;;) {
     /** 主路径被拒的 HTTP 状态（0 = 没被拒）—— 决定「权限」这句有没有资格说。 */
     let mainAuthStatus = 0;
-    const main = await readMainPath(reqIo, ctx);
+    const main = await readMainPath(reqIo, vctx);
     /** @type {{completed: boolean, failing: string[], ok: string[], pending: string[], total: number} | null} */
     let summary = null;
     let pathLabel = "主路径（runs API）";
@@ -513,14 +512,14 @@ export async function runVerdict(io) {
           `[verdict] 主路径（runs API）认领不上本跑（第 ${String(missStreak)}/${String(CLAIM_MISS_STREAK_TO_ABORT)} 轮）：${renderTitleSamples(main.items ?? [])}`,
         );
         if (missStreak >= CLAIM_MISS_STREAK_TO_ABORT) {
-          return reportClaimMissed(log, ctx.headSha);
+          return reportClaimMissed(log, vctx.headSha);
         }
       } else {
         missStreak = 0;
         /* 零条 run：第一次先做一次结构判定（仓库身份 / workflow / 事件条件），
          * 任一证据明确「不会有 run」⇒ 当场收工；判不出就走 5m 短窗口（#3153）。 */
         if (chain === null) {
-          chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), ctx);
+          chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), vctx);
           log(`[verdict] 零条 run 的结构判定：${chain.note}`);
         }
         if (chain.structural !== "") {
@@ -536,7 +535,7 @@ export async function runVerdict(io) {
       return reportEgressDown(log, "主路径（runs API）", main.error);
     }
     if (summary === null) {
-      const fb = await readChecksPath(reqIo, ctx);
+      const fb = await readChecksPath(reqIo, vctx);
       if (fb.state === "data") {
         fbNote = "";
         /* 主路径**被拒**时兜底才是唯一读数 ⇒ 用它的条目；主路径读到 0 条时兜底读到
@@ -608,7 +607,7 @@ export async function runVerdict(io) {
         return reportPendingBudgetSpent(log, fbNote);
       }
       if (chain === null) {
-        chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), ctx);
+        chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), vctx);
         log(`[verdict] 零条 run 的结构判定：${chain.note}`);
         if (chain.structural !== "") {
           return reportNoRunStructural(log, chain);
@@ -616,7 +615,7 @@ export async function runVerdict(io) {
       }
       return upstream === null
         ? reportDispatchStateMissing(log, chain)
-        : reportNoRunFound(log, ctx.headSha, chain, upstream);
+        : reportNoRunFound(log, vctx.headSha, chain, upstream);
     }
     await sleep(POLL_INTERVAL_MS);
   }

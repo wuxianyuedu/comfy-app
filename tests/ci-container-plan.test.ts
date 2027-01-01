@@ -50,26 +50,24 @@ const fixture = (over: { namespace?: string; tags?: Array<string> } = {}) =>
 
 describe("runner 形态：逐条读，不给「全仓一份 runner」留字形", () => {
   /**
-   * 现役 `.cnb.yml` 的真实形态（2026-12-31 收敛后）：**11 条平台池 + 2 条自托管（质量门禁、push 镜像出口）**。
+   * 现役 `.cnb.yml` 的真实形态：**13 条平台池 + 1 条自托管（质量门禁）**。
    *
    * ⚠️ 这一档的读数来源只能是那一格自己声明的形态（旧实现只认文件里第一个 `runner:`，
-   * 被锚点遮出过假读数）。质量门禁按业主指令迁回自托管 win 节点（核时配额驱动，
-   * §13.5.40）；2026-12-27 两条镜像出口与 GA 判决回调也因平台池核时耗尽临时迁到自托管 win
-   * （不参与核时计费）。
-   * 其余 11 条留在平台池（GA 派发触发口要出网 github.com，§13.5.40）。
+   * 被锚点遮出过假读数）。两条镜像出口已恢复平台池（出网 github.com 的理由）；
+   * 自托管 win 只剩 `质量门禁` 一条（核时驱动的临时档，§13.5.40）。
    */
-  it("现役配置逐条读完：11 条平台池 + 2 条自托管（质量门禁、push 镜像出口），没有一条漏写", () => {
+  it("现役配置逐条读完：13 条平台池 + 1 条自托管（质量门禁），没有一条漏写", () => {
     const rows = pipelineRunnerShapes(CNB);
-    expect(rows.length).toBe(13);
-    /* 自托管的那两条必须逐条点名 —— 「有几条自托管」不能靠计数蒙对。 */
+    expect(rows.length).toBe(14);
+    /* 自托管的那一条必须点名 —— 「有几条自托管」不能靠计数蒙对。 */
     expect(
       rows.filter((r) => r.verdict === "self-hosted").map((r) => r.pipeline),
-      "自托管读数点名 —— 质量门禁与 push 镜像出口是这两条",
-    ).toEqual(["质量门禁", "GitHub master 镜像（自托管临时）"]);
-    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(11);
+      "自托管读数点名 —— 质量门禁是唯一的一条",
+    ).toEqual(["质量门禁"]);
+    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(13);
     /* 来源分两族，且必须读得出来 —— 「平台池」这个结论在两种形状上的修法不同：
      * 自身声明的改那一格，锚点展开的改锚点（一处改 11 条）。 */
-    expect(rows.filter((r) => r.declaredBy === "自身声明").length).toBe(2);
+    expect(rows.filter((r) => r.declaredBy === "自身声明").length).toBe(3);
     expect(rows.filter((r) => r.declaredBy === "锚点 &ga_dispatch").length).toBe(11);
   });
 
@@ -102,8 +100,8 @@ describe("runner 形态：逐条读，不给「全仓一份 runner」留字形",
     expect(mutated).not.toBe(CNB); // 夹具没对上就等于这条用例没跑
     const rows = pipelineRunnerShapes(mutated);
     expect(rows.find((r) => r.pipeline === "质量门禁")?.verdict).toBe("platform-pool");
-    expect(rows.filter((r) => r.verdict === "self-hosted").length).toBe(1);
-    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(12);
+    expect(rows.filter((r) => r.verdict === "self-hosted").length).toBe(0);
+    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(14);
   });
 
   it("漏写 `runner:` ⇒ 该条念 missing（「没写」与「写明平台池」是两件事）", () => {
