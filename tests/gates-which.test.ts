@@ -14,7 +14,6 @@ import { isRecord, isUnknownArray } from "~/lib/is-record";
 import {
   affectedTests,
   classifyHeavySteps,
-  emptyFaceMessage,
   gatesFor,
   parseArgs,
   resolveFace,
@@ -438,14 +437,6 @@ describe("gates:which —— AGENTS.md 的表与机器可读副本双向对账",
 });
 
 describe("gates:which —— 入口本身", () => {
-  test("空改动面的话术给出可复制的计划面入口（ISSUE 8064）", () => {
-    const msg = emptyFaceMessage("origin/master 的分叉点");
-    expect(msg).toContain("改动面为空");
-    expect(msg).toContain("--changed <计划路径…>");
-    expect(msg).toContain("退 2");
-    expect(msg).toContain("没有结论");
-  });
-
   test("缺省档调用点契约：resolveChangedFiles 必须带 includeWorkingTree: true（ISSUE #6066/#6067）", () => {
     /* #6066 的修复就在这一格调用点上；#6067 复核时发现「工作区有已跟踪但未提交的
      * 改动 ⇒ 报 0」那一半由 `workingTreeFiles()` 的 `git diff HEAD` 覆盖（库层用例在

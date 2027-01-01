@@ -9,4 +9,4 @@
 
 ## Added
 
-- `tests/gates-which.test.ts`：`emptyFaceMessage` 的计划面引导与「没有结论 / 退 2」口径用例。
+- `tests/e2e-which.test.ts`：`emptyFaceMessage` 的计划面引导与「没有结论 / 退 2」口径用例。
