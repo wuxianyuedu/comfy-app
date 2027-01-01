@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppUpdateCheckResult, AppUpdateInstallResult } from "~/lib/shell/app-update-client";
@@ -186,9 +186,9 @@ describe("useSettingsAppUpdate 回滚点确认与结果展示", () => {
     readWarningMock.mockReturnValue("上次更新未能记录回滚点，当前版本没有自动回滚保护。");
     const { result: hook } = renderHook(() => useSettingsAppUpdate());
 
-    await waitFor(() => {
-      expect(hook.current.appUpdate.rollbackWarning).toContain("上次更新未能记录回滚点");
-    });
+    await expect
+      .poll(() => hook.current.appUpdate.rollbackWarning)
+      .toContain("上次更新未能记录回滚点");
 
     act(() => {
       hook.current.dismissRollbackWarning();

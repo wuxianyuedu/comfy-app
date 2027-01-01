@@ -135,9 +135,9 @@ const RollbackConfirmDialog = ({
 }) => {
   return (
     <ConfirmDialog
-      danger
       cancelLabel="取消"
       confirmLabel="仍要继续"
+      danger
       description={
         <span>
           {warning ?? message ?? "回滚点准备失败，继续安装后将无法自动回滚到旧版本。"}
