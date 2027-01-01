@@ -239,18 +239,17 @@ function resolveDbFile(url) {
 /**
  * `bootRuntime` 成功之后填的运行时句柄。
  *
- * 这个形状只按**本文件用到的那四件**写（`hostRepo` / `cliProcs` / `interrupt` /
- * `claimAndDispatch`），而且后两件的类型取自这里的调用方式 —— 真正产生它们的
+ * 这个形状只按**本文件用到的那几件**写，类型取自这里的调用方式 —— 真正产生它们的
  * `src/lib/comfyui/host-runtime.ts` 是**动态 import** 进来的（构建期走预编译 bundle、
- * 开发期经 tsx），从这一侧拿不到它的导出类型；把它写成更细的声明就是编一份
- * （与批 4 那张假 `@returns` 是同一类缺陷，只是方向相反：那处是声明比实现少，
- * 这里如果写细就是声明比实现多）。
+ * 开发期经 tsx），从这一侧拿不到它的导出类型；写成更细的声明就是编一份（与批 4 那张
+ * 假 `@returns` 同一类缺陷，方向相反：那处是声明比实现少，这里写细就是比实现多）。
  * @typedef {Object} HostRuntime
  * @property {any} hostRepo
  * @property {any} cliProcs
  * @property {() => Promise<unknown>} interrupt
  * @property {(options?: any) => Promise<unknown>} claimAndDispatch
  * @property {(opts: { pid: number, detached: boolean, force: boolean }) => Promise<unknown>} killProcessTree
+ * @property {(deps: any) => Promise<string | null>} reapInFlightCliProcs
  */
 
 // 运行时句柄：bootRuntime 成功后填充，claim tick 与测试钩子共用。
@@ -431,6 +430,7 @@ async function bootRuntime() {
     interrupt: graph.interrupt,
     claimAndDispatch: graph.claimAndDispatchOnce,
     killProcessTree: graph.killProcessTree,
+    reapInFlightCliProcs: graph.reapInFlightCliProcs,
   };
   await registerRenderNode();
   writeLine(
@@ -534,7 +534,7 @@ if (runtimeMode) {
   }, CLAIM_TICK_MS);
 }
 
-/** 收尾：停心跳与领取循环、写一行 shutdown，然后退出。
+/** 收尾：停心跳与循环 → 回收在飞 comfy-cli（`cli-procs-shutdown.ts`，监督者重启不走入口）→ 退出。
  * @param {string} sig 触发它的信号名（两个注册点各给自己的那一个） */
 function shutdown(sig) {
   clearInterval(hb);
@@ -542,10 +542,9 @@ function shutdown(sig) {
     clearInterval(claimHandle);
   }
   writeLine(`shutdown sig=${sig}`);
-  /* 在飞 comfy-cli 子进程**不**在这里逐个 kill：launcher 回收走的是整树
-   * （POSIX 进程组 / Windows taskkill /T，见 2-C），行留在 RUNNING 由下次
-   * boot 的 Q2（host 片）对账收口——这是 ADR §8 定下的恢复语义。 */
-  process.exit(0);
+  void (hostRuntime?.reapInFlightCliProcs(hostRuntime) ?? Promise.resolve(null))
+    .then((/** @param {string | null} */ line) => line !== null && writeLine(line))
+    .finally(() => process.exit(0));
 }
 
 process.on("SIGTERM", () => {
