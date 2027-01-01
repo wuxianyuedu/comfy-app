@@ -10,8 +10,6 @@
 - 新增 `pnpm temp:sweep`（`scripts/devtools/temp-sweep.mjs`）：扫 `%TEMP%` 下本仓前缀
   （`comfy-ship-merge-state-*` / `ast-gates-probe-*` / `comfy-precommit.*` 等）的过龄 /
   超体积残留，默认只列计划，`--clean` 才删（同一份 chmod 重试出口，删不动逐条点名）。
-- `tests/ast-gates-aggregate.test.ts` 的 `probeRepo()` / `runInScratchGit()` 临时目录补
-  `afterAll` 清理（同一份 chmod 重试出口；夹具起过 `git add`，对象文件只读）。
 - `ship-preflight.mjs` 的合并态段整段抽成 `ship-merge-state.mjs` 的 `runMergeStateRecheck`
   （树 → 快照 → 判据 → 读数行 → 快照清理收在一处，快照清理在它的 finally 收口），
   preflight 只按三态压码，行数棘轮同步回落（560 → 511 行）。
