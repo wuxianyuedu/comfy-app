@@ -39,9 +39,10 @@
  * `--total-ms` / `--exit` / `--staged` 标量与成对的 `--group <id>=<ms>`、
  * `--step <标签>=<ms>`。
  *
- * 读账侧（人看）五种形态：裸跑打最近 10 次的表；`--last N` 看更多；
- * `--files [--last N] [--top N]` 打**某一次**的组 C 全量逐份排名（ISSUE #2769 ——
+ * 读账侧（人看）几种形态：裸跑打最近 10 次的表；`--last N` 看更多；
+ * `--files [--last N] [--top N]` 打**某一次**的组 C 全量逐份排名（
  * `--last` 在这一档里是「从末尾数的第 N 次」，`--top N` 显式砍线，默认全量）；
+ * `--d0-budget [--last N]` 按阈值核对 D0 总时长（0 在预算内 / 1 超预算 / 2 没读数）；
  * `--json` 给机器可读的原始记录；`--clear` 清空账本。
  */
 import fs from "node:fs";
@@ -52,7 +53,6 @@ import { resolveRepoRoot } from "../lib/git-dir.mjs";
 import {
   collect,
   parseTimings,
-  groupsOf,
   median,
   realFs,
   ledgerPath,
@@ -61,10 +61,16 @@ import {
   suiteTags,
   secs,
   flag,
-  LEDGER_NAME,
   DEFAULT_LAST,
 } from "./precommit-timing-parts.mjs";
-import { formatReport } from "./precommit-timing-parts-2.mjs";
+import {
+  formatReport,
+  formatFileTimings,
+  summarizeD0Budget,
+  formatD0Budget,
+  d0BudgetExit,
+  D0_BUDGET_WINDOW,
+} from "./precommit-timing-parts-2.mjs";
 
 export { formatReport };
 
@@ -314,92 +320,6 @@ export function collectFileTimings({ dir, fsLike = realFs }) {
 }
 
 /**
- * 「**这一次**的逐份耗时」—— `--files` 那一档的排版（ISSUE #2769）。
- *
- * `formatReport` 的组 C 段是**跨多次的中位数、封顶前 10**（一屏读不完的表等于没人读），
- * 而「我刚跑的这一次，哪几份最贵、各多久」是另一个问句 —— 这一格补的就是它的出口：
- * 打**指定的某一次**的**全量**逐份排名，自带分母与对账。三条边界与既有形态同源：
- *
- *   · **不新增判定**：取数仍走 `collectFileTimings` 落下的 `files[]`，排序就是降序，
- *     不另算一份；
- *   · **读不到就说读不到**：账本里那一次没有 `files[]`（钩子没递 `--junit-dir`、
- *     组 C 没跑、或账本被 `--clear` 过）⇒ 明写「没有逐份读数」，**不打一张空表
- *     冒充「每份都很快」**（§13.6.4.1 的口径）；
- *   · **不许被读成墙钟**：合计那句必须是「各份相加」（并发下它们在同时跑），
- *     与 §13.5.8.3 第九笔账那条口径一致。
- *
- * `--top N` 封顶时**必须念出省了多少行** —— 这一格的默认是全量，砍线是显式动作，
- * 与 `formatReport` 那种「默认封顶」方向相反。
- *
- * @param {Record<string, unknown>[]} runs 账本原文（新 → 旧以数组序为准，末条最新）
- * @param {{last?: number, top?: number}} [opts] `last` = 从末尾数的第几次（1 起，
- *   默认 1 = 最近一次）；`top` = 只打最贵前 N 名（0 / 缺省 = 全量）
- * @returns {string}
- */
-export function formatFileTimings(runs, opts = {}) {
-  const nth = Math.max(1, Math.round(Number(opts.last) || 1));
-  const top = Math.max(0, Math.round(Number(opts.top) || 0));
-  const run = runs.slice(-nth)[0];
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
-  if (!run) {
-    return (
-      `[precommit-timing] 账本里没有第 ${nth} 次记录（共 ${runs.length} 条）—— ` +
-      "先提交一次就会有。\n"
-    );
-  }
-  const at = String(run["at"] ?? "?")
-    .replace("T", " ")
-    .slice(0, 19);
-  const files = Array.isArray(run["files"]) ? run["files"] : [];
-  if (files.length === 0) {
-    return (
-      `[precommit-timing] 这一次（${at}）**没有逐份读数** —— 钩子没递 \`--junit-dir\`` +
-      "（组 C 没跑 / junit 没落盘）、组 C 清单为空，或账本被 `--clear` 过。\n" +
-      "  这**不是**「每份都很快」，是「这一次没有分文件的账」。\n"
-    );
-  }
-  const ranked = files
-    .filter((f) => f && typeof f.name === "string")
-    .map((f) => ({ name: String(f.name), ms: Number(f.ms) || 0 }))
-    .sort((a, b) => b.ms - a.ms);
-  const expected = Number(run["filesExpected"]) || 0;
-  const missing = Number(run["filesMissing"]) || 0;
-  const deduped = Number(run["filesDeduped"]) || 0;
-  const cGroup = groupsOf(run).find((g) => g.name === "C");
-  const sumMs = ranked.reduce((s, r) => s + r.ms, 0);
-  const shown = top > 0 ? ranked.slice(0, top) : ranked;
-  const lines = [
-    `[precommit-timing] 组 C 逐份耗时 —— 最近第 ${nth} 次（${at}；账本 .tmp/timing/${LEDGER_NAME}，本机、不入库）`,
-    `  共 ${ranked.length} 份有读数${
-      expected > 0 ? ` / 清单 ${expected} 份` : ""
-    }${missing > 0 ? `，缺 ${missing} 份**没有读数 —— 不是 0 秒**` : ""}${
-      deduped > 0 ? `；同名读数后写覆盖先写，去重 ${deduped} 份（复跑那遍赢，更隔离）` : ""
-    }`,
-    "",
-  ];
-  for (const f of shown) {
-    lines.push(`  ${secs(f.ms).padStart(7)}  ${f.name}`);
-  }
-  if (top > 0 && ranked.length > shown.length) {
-    lines.push(`  ……（--top ${top}：只打最贵 ${top} 名，省了 ${ranked.length - shown.length} 行）`);
-  }
-  if (cGroup) {
-    lines.push(
-      `  对账：各份相加 ${secs(sumMs)} ⇄ 组 C 墙钟 ${secs(cGroup.ms)} —— ` +
-        `差 ${secs(Math.max(0, cGroup.ms - sumMs))} 是 vitest 启动 + 收集/transform + ` +
-        "worker 拉起（junit 的 time 只算测试阶段，且并发下各份在同时跑）—— " +
-        "所以这一列用来**排序**，相加**不是**墙钟",
-    );
-  } else {
-    lines.push(
-      `  各份相加 ${secs(sumMs)}（那一次的记录里没有组 C 的墙钟可对账 —— ` +
-        "并发下各份在同时跑，相加**不是**墙钟）",
-    );
-  }
-  return `${lines.join("\n")}\n`;
-}
-
-/**
  * @param {string[]} argv
  * @param {string} name
  * @returns {string | undefined}
@@ -491,8 +411,15 @@ function viewRun(argv) {
     return 0;
   }
   const runs = readRuns(repoRoot);
+  if (flag(argv, "--d0-budget")) {
+    const summary = summarizeD0Budget(runs, {
+      last: Number(value(argv, "--last")) || D0_BUDGET_WINDOW,
+    });
+    process.stdout.write(formatD0Budget(summary));
+    return d0BudgetExit(summary);
+  }
   if (flag(argv, "--files")) {
-    /* `--files`（ISSUE #2769）：打某一次的**全量**逐份排名。`--last` 在这一档里
+    /* `--files`：打某一次的**全量**逐份排名。`--last` 在这一档里
      * 的语义从「看最近 N 次的汇总」变成「取从末尾数的第 N 次」—— 同一个旗标
      * 两档各说各的，读数那一行会点名是第几次。`--top N` 显式砍线（默认全量）。 */
     process.stdout.write(

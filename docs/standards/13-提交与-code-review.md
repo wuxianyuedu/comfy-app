@@ -208,6 +208,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 13 §13.5 的「文档引用与权威源一致」那一行）
+✅ node scripts/docs/doc-lines.mjs --check --staged # 规范正文体量软预算：已有过提醒线（>800 行）的文档不得增长、新增 / 未过线文档超过 1000 行即红；`--check` 判定档只看暂存面（8047）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）
@@ -222,7 +223,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
 ✅ node scripts/gates/check-infra-file-size.cjs --staged # 基础设施层文件长度**硬闸**：`scripts/**` 的 .cjs/.mjs 与 `tools/**` 的 .ps1，与 R5 同阈值同口径、另立一档（见 12 §12.8 R5 姊妹档）；`--staged` 见下 13.5.8.2
-✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：执行者有两层 —— 本地 D0 这一档带 `--staged`，平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」（`--changed` 改动面 ＋ 全量档）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；改动面两档的扫描面 = 改动面 ∩ `GLOBS`（含 `md`/`json`）、不过 `IGNORE_GLOBS`，判据口径见 `scripts/gates/check-format.cjs` 文件头
+✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：执行者有两层 —— 本地 D 组这一档带 `--staged`，平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」（`--changed` 改动面 ＋ 全量档）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；改动面两档的扫描面 = 改动面 ∩ `GLOBS`（含 `md`/`json`）、不过 `IGNORE_GLOBS`，判据口径见 `scripts/gates/check-format.cjs` 文件头
 ✅ node scripts/gates/shell-gate.mjs               # 桌面壳门禁：**只在暂存命中 src-tauri 四类壳输入时**
    # 才做事 —— 有 .rs 改动就跑 `cargo test`（壳内全部 #[test] 唯一的执行者；条数随源码
    # 变动，不在文档里记账），并复用
@@ -245,7 +246,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/affected-tests/run-affected-tests.mjs       # C 组登记的那一步：结构守护固定清单 + 本次改动
    # 牵扯到的用例，一次 vite。**这一档的本地执行者已撤下**，现在跑它的是 `.cnb.yml` 的
    # `受影响用例` 那一格（同一个 `run-affected-tests.mjs`、同一条判决链，见 §13.5.25）；
-   # 钩子里那一行留着不删，是因为入口形状由 `tests/hook-affected-launch.test.ts` 钉着，
+   # 钩子里那一行留着不删，是因为入口形状由 `tests/affected-launch/` 下的用例钉着，
    # 删掉就没有第二处说「受影响用例从哪起」。
    # （固定清单唯一出处是 `affected-tests.mjs` 里的
    # FIXED_STRUCTURAL_TESTS，见下 13.5.8）。**启动这一步单独有脚本**：清单是位置参数，
@@ -405,8 +406,9 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   tag 本身仍然有用：它圈的是「人本地要快跑一遍时跑哪几条」（`pnpm test:e2e -- --grep=@critical`），
   而它按 `isWholeTrackRun` **不构成整档凭证**、不记账。
 - **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见 13 §13.5 与 `scripts/gates/check-format.cjs` 文件头（执行者、判面与旗标都在那份头注里）。
-  它 2026-10-29 起回到 `.githooks/pre-commit` 的 D0（带 `--staged`，红了当场
-  `pnpm exec oxfmt <点名的文件>`），平台侧「oxfmt 格式」那一格判**改动面**（`--changed`）；
+  它此前回到 `.githooks/pre-commit`（带 `--staged`，红了当场
+  `pnpm exec oxfmt <点名的文件>`；因单条耗时膨胀已从串行 D0 移到 D 组，仍由 `COMFY_HEAVY_GATES=1`
+  与平台重档执行），平台侧「oxfmt 格式」那一格判**改动面**（`--changed`）；
   「棘轮 + 基线」那一版早已随 ISSUE #1811 收尾作废（无 `--update`、无基线文件）。
 - 新增含 postinstall 构建脚本的依赖，同步 `pnpm-workspace.yaml` 的 `allowBuilds`
   （AGENTS.md 硬规则 7），否则非交互 `pnpm install` 会 exit 1。
@@ -432,6 +434,9 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 #### 13.5.25 本地钩子档位与降档口径
 
 - 默认本地提交只串行跑 **D0 形态前置档**；A/B/C/D 四组由 `COMFY_HEAVY_GATES=1` 决定执行。
+- D0 整组有总时长预算（中位 ≤ 60s、单次最高 ≤ 120s，窗口最近 10 次带 D0 组的记录），阈值与钩子散文同源；
+  核对入口 `node scripts/gates/precommit-timing.mjs --d0-budget`（0 在预算内 / 1 超预算 / 2 没读数不算绿），
+  `--report` 与 `pnpm gates:roi` 也会显示该读数。超出预算时优先把慢步骤移回 D 组或做增量，不放宽预算。
 - pre-push 本地只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档在平台 PR 流水线与每日档；手动跑全套用 `pnpm check:premerge --full`，手动轻档用 `pnpm check:premerge --light`。
 - 降档必须被逐组念出来，跳过 ≠ 通过；本地全量单测、覆盖率、E2E、构建整档不作为本机凭证。
 

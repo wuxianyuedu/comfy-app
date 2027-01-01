@@ -169,6 +169,21 @@ describe("classifyPath", () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("glob 与 .git 路径按模式降档为待人工判断", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "src"), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/a.ts"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("src/features/**", index)).toBe("pending");
+      expect(classifyPath(".git/config", index)).toBe("pending");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("summarize", () => {

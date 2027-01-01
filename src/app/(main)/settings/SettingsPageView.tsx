@@ -30,6 +30,7 @@ import { LlmRemoteSection } from "./components/LlmRemoteSection";
 import { SidebarTabSection } from "./components/SidebarTabSection";
 import { SizePresetSection } from "./components/SizePresetSection";
 import { UpdateCheckSection } from "./components/UpdateCheckSection";
+import { TrashSection } from "./components/TrashSection";
 
 export const SettingsPageView = ({
   c,
@@ -74,6 +75,8 @@ export const SettingsPageView = ({
         logs: <LogCategorySection />,
         /* object_info 缓存查看：自取数，不进主 hook（首屏不额外发查询）。 */
         objectInfoCache: <ObjectInfoCacheSection />,
+        /* 项目回收站：自取数（状态 / 恢复 / 清理），配额三格在设置草稿里改完即时落库。 */
+        trash: <TrashSection page={c} />,
       }) satisfies Record<Section, React.ReactNode>,
     [c],
   );

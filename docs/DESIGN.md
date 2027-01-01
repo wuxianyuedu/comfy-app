@@ -508,7 +508,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
   就是「糊成一片」——读者看不出哪一行属于哪一块。
 - **一条左缘**：内距只在容器上写一次；文字列与控件列共用同一个 `grid`/`gap`，不用 `ml-*` 凑；
   卡片表头与行同 `px-*`；纯文字行 `items-baseline`、控件行 `items-center`。
-- 判据：`node scripts/gates/check-visual-rhythm.cjs`（pre-commit 的 D0）+
+- 判据：`node scripts/gates/check-visual-rhythm.cjs`（pre-commit 的 D 组）+
   `node scripts/tw4/tw4-spacing-canonical.mjs --check --staged`。
 
 #### 一屏一个主按钮（条文在 03 §3.15，机器强制）
@@ -905,7 +905,7 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 - **`.u-*` 扁平工具层全仓零消费者**（实测，量具自证：同一把 grep 在 `u-title` 上抓到 **53** 行、`u-title-page` **18** 行，所以那排 0 不是解析失效）：`u-card` / `u-card-hover` / `u-input` / `u-ghost` / `u-chip` / `u-surface` / `u-border` / `u-avatar` 各 **0** 处，只在 `globals.css` 的 `@layer components` 里有定义。三件后果要如实记下：① 上一版本文件把 `.u-input` 写成「与 `ui/input.tsx` 并存的第二种输入形态」——**错了**，实际输入框只有一种（`ui/input.tsx`：`bg-transparent` + `border-input` + `rounded-lg` + `px-2.5 py-1` + `h-8` + `text-base md:text-sm`）；② 「标题档」那节的论证依赖 `.u-title*` 在被用，那**一组确实有消费者**（按类名 token 精确计数：`u-title` **31** 处、`u-title-page` 18 处、`u-title-stage` 4 处），所以 §3.10 的判据不受影响。**两处数字之间差的是口径不是漏网**：上面那把 `\b` 界定的 grep 里连字符算词边界，所以 `u-title` 的 53 行把两枚兄弟名一起数了（31 + 18 + 4 = 53，逐 token 精确计数相加正好对上）⇒ 拿它当「`u-title` 单独的量」会虚高，拿逐 token 计数当「grep 跑出来的数」又对不上，两个都要写明。**这几枚数本身随新增屏漂移**，权威口径是本文「取证方法」第 8 条那段循环（跑一次就拿到当前的两个口径），别引用这里的 —— 这一族不变的是那条「逐 token 相加 = 宽松口径」的自证关系，它证明量具没坏，而不是证明某个数；③ §3.6.4 讲 T2 重名事故时举的证据是「`.u-chip` / `.u-ghost` 的小字在浅色下几乎看不见」——那两个类今天**不渲染**，该事故的另一半（`WorkflowNodeJsonPopover`）才是可见现场。**别把这几条类当活代码复用**：要用就照 `ui/` 基元的形状来，不要在视图里捡 `.u-*`。
 - **屏级页头的「新屏手搓」这一格此前没有执行者，现已补上**：`ui/page-header` 与 P86 那条硬闸落了之后，真正在守的是 `tests/page-name-single-source.test.ts`，而它的消费者清单是一份**具名文件表**（现列 10 屏，后补进「模型适配 / 模式契约」那两屏）—— 它拦的是「这几屏别退回手抄」，**拦不住第 8 个新屏自己拼 `h1` + 副说明 + 动作组**；P83 只判字阶档是不是 `.u-title-page`，手抄照样能过。更要紧的一条对不上：规范 16 的判据表里占着 **P86** 这一行（视图层手搓屏级页头 → 用 `PageHeader`，并标注「不进硬闸」），而 `scripts/gates/check-ui-primitives.cjs` 里的编号**最大到 P85**、全 `scripts/` 对 `\bP86\b` 命中 **0** —— 表里那一行既不是硬闸也不是棘轮，是**占了编号的未实现**（与 `scripts/gates/check-gate-executors.cjs` 立的案同族）。**出路选了「真做成一条按形态取锚的判据」**：P86 落地为硬闸，锚 `.u-title-page` 与 `mt-1 text-sm` 副说明在 8 行窗口内**同现**（色类不进锚 —— 见下），引入时的唯一存量 `src/app/(main)/models/page.tsx` 同批迁到 `PageHeader` 后清零。选它的理由不是措辞偏好：那份具名清单**当时就已经漏了第 8 屏** —— `models/page.tsx` 手抄的 `h1` 写的是「模型库」而注册表里这一项叫「模型」，一屏两名的原始形态、且「模型库」不在任何屏名集合里，所以 `page-name-single-source` 对它天然无感；形状这一半不收口，同一件事就会再发生一次。**两条口径记在这里**：① 色类不进锚 —— 那个样本的副说明色类是 `text-muted-foreground` 而基元里是 `text-ink-muted`，写进锚会恰好漏掉唯一的现成样本、落在 0 上永远绿；② 窗口按行不按整文件，否则一个屏里同时有页头与别的说明行时会误抓。判据的两半分工（名字口径 = 具名清单 + `pageHeaderTitle`；形状 = P86 全库形态锚）见规范 16 §16.2.3 的 P86。
   **还有一处同款现场（ISSUE #1673，上面那一刀的收尾）**：`/workspace` 链路的
-  `src/components/studio/ModelLibrary.tsx` 写着 `title="模型库"` —— 它**走了基元**，
+  `src/components/studio/models/ModelLibrary.tsx` 写着 `title="模型库"` —— 它**走了基元**，
   所以 P86（形态锚）放行；字面量又搬进了 prop，所以第 4 条（锚 `<h1 …>纯文本</h1>`）
   也看不见。两名并存（注册表「模型」/ 页头「模型库」）而无任何东西会红。
   本次把它接回 `pageHeaderTitle("models")`。**「prop 里的屏名字面量」这一类当前仍没有

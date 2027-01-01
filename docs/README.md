@@ -52,7 +52,7 @@ AIGC:
 React 组件 → 04；样式 → 03；UI 与逻辑分离 → 16 与 17；a11y → 06；日志 → 07；
 异步与副作用 → 08；路由 → 09；错误处理 → 10；测试与门禁 → 11；
 性能 → 02；提交与 Code Review → 13；代码质量与数字账 → 19；lib 层 → 18。
-按改动面查该读哪一节，直接跑 `pnpm gates:which`（机器可读映射 `scripts/docs/doc-reading-map.mjs`）。
+按改动面查该读哪一节：改动面确定后直接跑 `pnpm gates:which`（尚无改动时用 `pnpm gates:which --changed <计划路径…>` 按计划面先查；机器可读映射 `scripts/docs/doc-reading-map.mjs`）。
 
 ## 3. 文档集章节导航（standards，01~19 章）
 
@@ -61,7 +61,7 @@ React 组件 → 04；样式 → 03；UI 与逻辑分离 → 16 与 17；a11y �
 
 ## 4. 使用路径
 
-- **日常开发**：按改动面跑 `pnpm gates:which` → 读它点名的章节（`pnpm doc:toc <章> [关键词]` 打目录）。
+- **日常开发**：改动面确定后跑 `pnpm gates:which`（尚无改动时用 `--changed <计划路径…>` 按计划面查）→ 读它点名的章节（`pnpm doc:toc <章> [关键词]` 打目录）。
 - **产品功能**：先读 [product/README.md](product/README.md)（改用户可见行为同批更新它）。
 - **改 UI**：`pnpm design:audit --screen` 出候选不是判决，口径见 03 §3.16。
 - **术语**：先查 [glossary.md](glossary.md)。

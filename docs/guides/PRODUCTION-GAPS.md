@@ -621,7 +621,7 @@
 - [x] **B7 无 panic hook / 错误全 `String` 化（已修）** —— [承接单 7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171)：`panic::set_hook` 1 处（`lib.rs::install_panic_hook`，`run()` 开头装）：panic 摘要直接落 `shell.log` + `shell-launch.log`，并把 `run/launch-status.json` 写成 `error` / `shellLaunchFailed` / `panic` 状态（不经过 `log::`，避免 logger 锁重入）；Tauri command 的 `Result<_, String>` 17 处 → 0 处，统一为 `shell_error::ShellCommandError { code, message }`（稳定 `shell.*` 词表 9 条，TS 侧 `src/lib/shell/shell-command-error.ts` 与 Rust 词表双向核对，启动页 `get_server_activity` 按 `shell.task_failed` 分支继续轮询）；按取舍不引入 `thiserror` / `anyhow`。**边界**：非前端 IPC 的 3 处 `Result<_, String>` 保留（`lib.rs::build_tray` 内部构建、`detached_spawn::parse_request` / `take` 的 CLI 参数解析）；启动页内联脚本只做最小 `code` 解析，不共用 TS 模块；旧壳 / 无 `code` 的纯文本错误继续走原降级路径。
 - [x] **B8 退出无二次确认（已修）** —— [承接单 7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172)：结论是**只在有在跑任务时**才在退出前确认，没任务保持「关主窗即退 / 托盘退出直接退」。判据钉在 `CloseRequested`（未开 `closeKeepTray` 那支）与托盘 `"quit"` 两处，共用 `intercept_exit_for_running_tasks`：在跑任务数 > 0 时拦下退出并向主窗发 `shell:exit-confirm-requested`，前端 `ExitConfirmGuard` 回声后弹确认框（「继续运行」默认聚焦 /「仍然退出」），2 秒未回声壳自动放行退出；在跑任务数由前端按 `/api/comfy/queue` 快照上报（`report_active_tasks`）。口径见 `launch-and-build.md` §1.9；单测 `src-tauri/src/lib.rs` 的 `exit_guard_tests` + `tests/check-file-structure.test.ts` + `src/lib/shell/exit-guard*.test.ts` + `src/components/exit-confirm/ExitConfirmGuard.test.tsx`。
 - [x] **C1 license 合规已挂每日档、桌包已附 third-party notices** —— [承接单 7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174)：工具早就在场（`scripts/devtools/license-sbom.mjs`，`pnpm sbom:generate` / `pnpm license:check`，用例 `tests/license-sbom.test.ts`），缺的是两格「没接上」。① **CI 执行者**：GA `daily.yml` 新增「第三方许可证合规（license:check）」step（`pnpm license:check`，预算 5m，门格总账 daily 段同批登记）——明确禁入许可（AGPL / GPL / SSPL / BSL / 非商业 / 专有）即红，unknown 只记账不阻断；`sbom:generate` 仍按需（它在 CI 上只产一份可下载清单，无判定面）。② **随包 notices**：`scripts/build/third-party-notices.mjs` 从已装 npm 生产依赖的许可证正文 + `Cargo.lock` 的 registry 包渲染 `THIRD-PARTY-NOTICES.txt`，`build-desktop.mjs` 的 §第三方声明 写进 `src-tauri/static`；产物层判据 `REQUIRED_PAYLOAD_FILES` 核它在位、两层顶层白名单同批放行（`tests/dist-artifact-hygiene.test.ts` 钉两侧同源）。依赖漏洞扫描 / 自动提单 / 自动升级候选都已在场（`dependabot-triage.yml` / `code-scanning-triage.yml` / `dependency-updates.yml`）。
-- [x] **C2 `minimumReleaseAge: 0` 已取舍，决策记录在规范 §6.2** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：保持 `0`。理由是冻结锁文件安装的形态下，年龄门槛会连**锁定版本**一起拒装 ⇒ 升级候选 PR 的 CI 当天必红，换来的不是多一层安全而是不可控红灯。补位面与残余风险逐层写在 [launch-and-build §6.2](../standards/launch-and-build.md)：① 锁文件冻结（`--frozen-lockfile`）② 升级只经人工评审 PR（`dependency-updates.yml`，分组读 `renovate.json`、不开 automerge）③ 已知漏洞扫描（`pnpm dependencyAudit` 的「包 + advisory」棘轮、每日 Dependabot / code-scanning 巡检开单）④ 评审期可见性（`pnpm deps:diff` / `license:check` / `sbom:generate`）。**残余风险**：刚发布的投毒若正好被候选 PR 挑中且评审未识别，没有机械拦截。将来要收紧的最小路径（候选侧只挑 ≥ 门槛时长的版本 + 显式覆盖出口）也写在 §6.2。该键仍是 AGENTS 硬规则 2 的钉死项，改动前先读 §6，并在提交说明给理由。
+- [x] **C2 `minimumReleaseAge: 0` 已取舍，决策记录在规范 §6.2** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：保持 `0`。理由是冻结锁文件安装的形态下，年龄门槛会连**锁定版本**一起拒装 ⇒ 升级候选 PR 的 CI 当天必红，换来的不是多一层安全而是不可控红灯。补位面与残余风险逐层写在 [launch-and-build §6.2](../standards/launch-and-build.md)：① 锁文件冻结（`--frozen-lockfile`）② 升级只经人工评审 PR（`dependency-updates.yml`，分组读 `renovate.json`、不开 automerge）③ 已知漏洞扫描（`node scripts/gates/check-dependency-audit.mjs` 的「包 + advisory」棘轮、每日 Dependabot / code-scanning 巡检开单）④ 评审期可见性（`pnpm deps:diff` / `license:check` / `sbom:generate`）。**残余风险**：刚发布的投毒若正好被候选 PR 挑中且评审未识别，没有机械拦截。将来要收紧的最小路径（候选侧只挑 ≥ 门槛时长的版本 + 显式覆盖出口）也写在 §6.2。该键仍是 AGENTS 硬规则 2 的钉死项，改动前先读 §6，并在提交说明给理由。
 - [x] **C3 `.env.production` / `.env.development` 未被忽略（已修）**：`.gitignore:53-55` 现为 `.env` + `.env.*` + `!.env.example`。
 - [x] **C4 `Cargo.lock` 被忽略** → Rust 二进制依赖树不可复现。**已闭合（#4354，锁随 PR #4353 入库）**：`.gitignore` 摘掉忽略行、`src-tauri/Cargo.lock` 入库 —— shell-gate 的 `cargo test --locked`（#4317）在 fresh clone 上因此有锁可冻结；本机 cargo 1.98.0 / 1.99.1 双工具链 × 冷 `CARGO_HOME` × Linux target 实测 `--locked` 全过（#4356 为同一缺陷的重复单，已并入本条）。
 - [x] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段 —— 已闭合（判定：单包仓不需要）**：该文件自 pnpm 11 起同时承担项目级配置；缺 `packages:` 时 pnpm 12 把仓库根当唯一项目（`pnpm ls -r --depth -1` 实测只列根包，`pnpm install --frozen-lockfile` 与锁文件 `importers: .` 一致），不需要为了「补字段」去动这个钉死项文件。`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
@@ -927,7 +927,7 @@
       `/index.json` 全 200（后两个正是 wdm 从内存文件系统 serve 的），`pnpm why` 只剩 7.4.5 一个版本；
       收摊用 `scripts/reap-process.mjs` 杀整棵树。
       证据：`tests/helpers/symlink-dir.ts`、`pnpm-workspace.yaml`（overrides）、
-      `changelog.d/0-storybook-check-junction-and-wdm.md`。
+      当时对应的 changelog 碎片（已随归档清理）。
       **后续（ISSUE #3372）**：那条链本身没了 —— 组件工作台从 webpack 版框架
       （`@storybook/nextjs`）迁到 vite 版（`@storybook/nextjs-vite`），
       `@storybook/builder-webpack5` 与 `webpack-dev-middleware` 一起离开依赖图
@@ -1121,7 +1121,7 @@
   [vitest 的 ESM 入口, …])`，不经 cmd 层，上限回到 Win32 的 32767），按 24000 字符预算
       **分块**且「宁可多起一次也不丢用例」；入口走 `require.resolve("vitest/package.json")` +
       `bin.vitest`，不写死 `node_modules/vitest/…`（pnpm 布局下顶层只是链接）。
-      判据 `tests/affected-launch/launcher-chunking-and-load.test.ts`（原 `tests/hook-affected-launch.test.ts` 已拆分；固定清单 19 → 20）钉四件：分块后**并集等于输入
+      判据 `tests/affected-launch/launcher-chunking-and-load.test.ts`（由原单文件拆分；固定清单 19 → 20）钉四件：分块后**并集等于输入
       且顺序不变**、每块在预算内（单条就超预算时点名红，不许静默跳过）、启动器没有 `shell: true`
       也不出现 `pnpm exec vitest` / `npx vitest`、钩子里 C 组确实指向该入口（配合成旧写法反证）。
       两次变异各红各的：把钩子换回旧拼法 → 恰好那条钩子文本判据红；把最后一块丢掉 → 三条
@@ -1138,7 +1138,7 @@
       （`2026-09-22 并行化重排`）—— R10「注释禁止历史流水」只扫 `.ts/.tsx/.css`，shell 脚本
       在判据面之外；要把这类落点也管住，得先给 R10 加扫描面而不是逐处手改。
       证据：`.githooks/pre-commit`、`scripts/affected-tests/run-affected-tests.mjs`、
-      `tests/affected-launch/`（原 `tests/hook-affected-launch.test.ts` 已拆分）、规范 13 §13.5.25。
+      `tests/affected-launch/`（由原单文件拆分）、规范 13 §13.5.25。
 - [x] **E3 服务端集成覆盖收口：判据从「router 有没有测试文件」升到「每条 procedure 有没有执行者」（本批）**：
       台账从 13/16 走到这里，最后 3 个零执行者的口（`customNode` / `user` / `post`）
       **没有一条被补成测试** —— 给死口写用例等于把它焊死。逐条定性后删除：
@@ -1436,7 +1436,7 @@
   函数从 `parseStoredGenerateInput` 改名 —— 它现在有两个生产者，名字不能只说重试那一半），
   不合格就**不发**，红话点名那一列。顺带把视图那层的失败通道接上：草稿整批失败时
   出口带的是**第一条真实原因**，不再是万金油一句「请检查参数或 ComfyUI 连接」——
-  这一条有判据（`src/components/studio/VideoQueueModal.test.tsx`），打它一刀的读数是
+  这一条有判据（`src/components/studio/film/VideoQueueModal.test.tsx`），打它一刀的读数是
   `Unable to find an element with the text: /缺少要执行的工作流/`。
   · **照出另一格，且这一格不归我定**：`VideoQueueModal` 的草稿页签**没有工作流来源** ——
   全仓唯一的挂载点（`src/app/workspace/page.tsx`）不传 `draftItems`，而页签内手动加的那一行
@@ -1676,7 +1676,7 @@
       那一支已随 E3 收口成判据（`tests/trpc-surface-executors.test.ts`）。
       证据：`tests/f13-projection-shapes.test.ts`、`src/lib/core/repository-workflow-template.ts`、
       `src/lib/workshop/types.ts`（`SHOT_TYPES` / `normalizeShotType`）、
-      `changelog.d/0-router-gates-tranche2.md`。
+      对应的 changelog 碎片（已随归档清理）。
 - [x] **F13′ MCP 工具的写侧入参没有域内校验（本批修复；同族另一处另立 F13″）**：
       `src/server/mcp/workshop-mcp.ts` 的 `workshop_set_characters` / `workshop_set_storyboard`
       原本把 inputSchema 写成 `z.array(z.any())`，再 `as never` 压进 `Character[]` / `Shot[]`。

@@ -87,6 +87,9 @@ const SCOPED_DOCS = [
    * `scripts/ship/ship-branches.mjs`、`scripts/launcher-core/port-reap.mjs`）与
    * `pnpm work:status` / `pnpm dev:next` / `pnpm ship --claims` 等命令都是会失效的引用。 */
   "docs/guides/work-status.md",
+  /* AI 开发过程日志与周聚合报告指南：它点名的落点（`.tmp/agent-runs/`、`scripts/agent-runs/`、
+   * `scripts/agent-hooks/run-log.mjs`）、`pnpm dev:report` 命令与四态词表都是会失效的引用。 */
+  "docs/guides/dev-report.md",
   /* 代码成片使用与排期指南：它点名的实现落点（`src/lib/codefilm/render-budget.ts`
    * 等）、术语分组与需求编号都是会失效的引用，纳入校验才不会在文件搬走后继续成立。 */
   "docs/guides/codefilm-usage.md",

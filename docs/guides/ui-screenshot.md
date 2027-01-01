@@ -24,7 +24,7 @@ pnpm screenshot /settings      # 起应用 → 无头 chromium 打开 /settings 
 
 `pnpm screenshot works` 这类写法**不会静默拍一张 404**：脚本在起应用之前就拒绝
 （退 2），并把它认出的可复跑命令打出来。名字表与点击选择器只有一处出处：
-`scripts/screenshot-view-routes.mjs`（与 `src/components/studio/NavItems.tsx` 由
+`scripts/screenshot-view-routes.mjs`（与 `src/components/studio/panels/NavItems.tsx` 由
 `tests/screenshot-view-routes.test.ts` 对账）。
 
 拍完请**打开图看一眼**：404 空态不会让任何读数变红（这正是本单的现场）。

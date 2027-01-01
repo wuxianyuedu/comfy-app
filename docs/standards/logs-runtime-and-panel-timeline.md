@@ -381,7 +381,7 @@ ollama）都是**追加不轮转**的，历史运行的行会一直累积。此�
 折叠函数，轮询与降级在 `comfy-stats-store`，悬浮面板只渲染结果。行为测试：
 `src/components/studio/hooks/use-comfy-readiness.test.ts`（显隐/降级/CPU 独立）、
 `src/components/studio/queue/QueueFloatingPanel.test.tsx`（按钮与面板资源）、
-`src/components/studio/BrowserStatusBar.test.tsx`（状态栏不再承载资源）。
+`src/components/studio/panels/BrowserStatusBar.test.tsx`（状态栏不再承载资源）。
 
 **FPS 归属**：画布内的 `FpsMeter` 悬浮层已移除，全应用仅状态栏一处显示实时帧率
 （由 `useFps` 提供，`≥50` 流畅 / `30~49` 轻微掉帧 / `<30` 明显卡顿）。

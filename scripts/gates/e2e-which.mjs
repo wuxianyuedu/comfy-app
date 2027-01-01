@@ -152,6 +152,23 @@ export function e2eSection(changed, precomputed) {
   return lines;
 }
 
+/**
+ * `gates:which` 改动面为空时的结论话术（干净检出 / 尚未动手时最常见）。
+ *
+ * 空改动面是「没有对象可判」，不是「什么都不用跑」；这里给出可复制的计划面入口，
+ * 把「先有改动再跑」的时序矛盾在提示里解开（ISSUE 8064）。
+ *
+ * @param {string} via 改动面来源（`resolveChangedFiles` 的 `via`）
+ * @returns {string}
+ */
+export function emptyFaceMessage(via) {
+  return (
+    `[gates:which] 没有结论：改动面为空（${via}）—— 空清单不能被读成「什么都不用跑」。` +
+    "若尚未动手改文件（干净检出 / 只有计划），先跑 `pnpm gates:which --changed <计划路径…>` 按计划面查；" +
+    "已有改动仍为空时先确认基线取对了（退 2）\n"
+  );
+}
+
 /** @param {string[]} argv */
 export function parseArgs(argv) {
   /** @type {{changed: string[] | null, json: boolean, help: boolean, unknown: string[]}} */
