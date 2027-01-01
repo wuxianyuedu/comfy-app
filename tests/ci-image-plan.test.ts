@@ -492,13 +492,7 @@ describe("接线：入口在盘上、被直接执行时退非零会传出去", (
 
   it("本文件不在 `src/**` 里，只依赖 node: 与纯 Node 公共运行时（构建期第一步要能跑）", () => {
     const text = readFileSync(path.join(ROOT, "scripts", "ci/ci-image-plan.mjs"), "utf8");
-    const imports = [...text.matchAll(/^import .* from "(?<importPath>[^"]+)";$/gm)].map((m) =>
-      String(m.groups?.["importPath"] ?? ""),
-    );
-    const allowedRuntime = new Set(["../lib/cli.mjs", "../lib/gate.mjs"]);
-    expect(
-      imports.every((s) => s.startsWith("node:") || allowedRuntime.has(s)),
-      `只允许 node: 与纯 Node 公共运行时，实际 imports：${imports.join(" / ")}`,
-    ).toBe(true);
+    const forbidden = /^import .* from "(?!node:|\.\.\/lib\/(?:cli|gate)\.mjs")/m.test(text);
+    expect(forbidden).toBe(false);
   });
 });
