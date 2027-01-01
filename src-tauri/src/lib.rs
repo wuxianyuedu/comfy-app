@@ -330,11 +330,23 @@ fn default_dev_url(host: &str) -> String {
     format!("http://{}:{}/", host, single_instance::resolve_app_port())
 }
 
+/// 判断主机名是否为回环地址（本机来源）。允许 `localhost` / `127.0.0.1` / `::1`。
+fn is_loopback_host(host: &str) -> bool {
+    let normalized = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    matches!(normalized.as_str(), "localhost" | "127.0.0.1" | "::1")
+}
+
 /// 从实际要导航到的应用 URL 推导远程 capability 的精确来源模式。
 ///
 /// 只取 URL 的 origin（scheme + host + port），并补一个 `/` 让 Tauri 的
 /// `RemoteUrlPattern` 把 pathname 当作 `*`（同一 origin 下的任意路由都匹配），
 /// 但端口与主机名必须逐字一致 —— 不生成 `127.0.0.1:*` / `localhost:*` 通配。
+/// 同时强制回环主机：远程 capability 授予 updater/process/窗口控制等高权限，
+/// 只允许本机应用来源持有；非回环地址必须被拒绝（如需远程源，另走显式白名单能力）。
 fn remote_capability_url(app_url: &str) -> Result<String, String> {
     let parsed: tauri::Url = app_url
         .parse()
@@ -342,8 +354,14 @@ fn remote_capability_url(app_url: &str) -> Result<String, String> {
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(format!("应用 URL 仅支持 http/https：{app_url}"));
     }
-    if parsed.host_str().unwrap_or_default().is_empty() {
+    let host = parsed.host_str().unwrap_or_default();
+    if host.is_empty() {
         return Err(format!("应用 URL 缺少主机名：{app_url}"));
+    }
+    if !is_loopback_host(host) {
+        return Err(format!(
+            "应用 URL 必须是回环地址（localhost/127.0.0.1/::1），拒绝非本机来源：{app_url}"
+        ));
     }
     let origin = parsed.origin().ascii_serialization();
     if origin.contains('*') {
@@ -910,13 +928,8 @@ fn show_main_window_without_focus(app: &tauri::AppHandle, request_focus: bool) {
     // 不抢前台这一档不再请求任务栏闪烁（ISSUE #3562）：窗口安静地留在任务栏。
 }
 
-/// 桌面壳内打开 ComfyUI：把运行中的 ComfyUI 网页界面放进 Tauri 壳的独立
-/// 窗口（label="comfyui"）里打开，而不是拉起系统浏览器——相当于一个常驻的
-/// 「壳内子页签」。已有该窗口则聚焦，地址变化（重启后端口偏移）时重新导航；
-/// 否则新建。仅当检测到运行在 Tauri 壳内时前端才调用本命令；浏览器 / dev
-/// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
-#[tauri::command]
-fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, ShellCommandError> {
+/// 校验 ComfyUI 窗口目标地址：只允许回环 http(s) 地址，避免可信壳内打开任意外站。
+fn allowed_comfyui_url(url: &str) -> Result<tauri::Url, ShellCommandError> {
     let parsed: tauri::Url = url
         .parse()
         .map_err(|_| ShellCommandError::invalid_url(format!("非法 ComfyUI 地址：{}", url)))?;
@@ -926,14 +939,35 @@ fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, She
             url
         )));
     }
+    let host = parsed.host_str().unwrap_or_default();
+    if !is_loopback_host(host) {
+        return Err(ShellCommandError::invalid_url(format!(
+            "仅允许打开回环地址的 ComfyUI 页面：{}",
+            url
+        )));
+    }
+    Ok(parsed)
+}
+
+/// 桌面壳内打开 ComfyUI：把运行中的 ComfyUI 网页界面放进 Tauri 壳的独立
+/// 窗口（label="comfyui"）里打开，而不是拉起系统浏览器——相当于一个常驻的
+/// 「壳内子页签」。已有该窗口则聚焦，地址变化（重启后端口偏移）时重新导航；
+/// 否则新建。仅当检测到运行在 Tauri 壳内时前端才调用本命令；浏览器 / dev
+/// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
+#[tauri::command]
+fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, ShellCommandError> {
+    let parsed = allowed_comfyui_url(&url)?;
     // 已有窗口：聚焦；目标地址变化则重新导航（重启可能换端口）。
     if let Some(win) = app.get_webview_window("comfyui") {
         let current = win.url().map(|u| u.to_string()).unwrap_or_default();
         if current != url {
-            // 重新导航失败原先被 `let _` 吞掉：用户停在旧页且无任何提示（ISSUE #4348）。
-            if let Err(e) = win.navigate(parsed.clone()) {
-                log::warn!("[ComfyAPP] ComfyUI 窗口重新导航失败（仍停在旧页 {current}）：{e:?}");
-            }
+            // 导航失败必须返回错误，不能让前端/用户误以为已切到新地址。
+            win.navigate(parsed.clone()).map_err(|e| {
+                ShellCommandError::navigate_failed(format!(
+                    "ComfyUI 窗口导航失败（仍停在旧页 {}，目标 {}）：{:?}",
+                    current, url, e
+                ))
+            })?;
         }
         // 同主窗：最小化时 show() 不还原，先 unminimize 再显示/聚焦。
         if win.is_minimized().unwrap_or(false) {
@@ -5986,6 +6020,26 @@ mod remote_capability_tests {
         assert!(remote_capability_url("file:///tmp/index.html").is_err());
         assert!(remote_capability_url("http://127.0.0.1:*/").is_err());
         assert!(remote_capability_url("not-a-url").is_err());
+    }
+
+    #[test]
+    fn remote_capability_url_rejects_non_loopback_host() {
+        let err = remote_capability_url("https://example.com:3000/").unwrap_err();
+        assert!(err.contains("回环地址"));
+        assert!(remote_capability_url("http://192.168.1.2:3000/").is_err());
+        assert!(remote_capability_url("http://0.0.0.0:3000/").is_err());
+    }
+
+    #[test]
+    fn allowed_comfyui_url_allows_loopback_and_rejects_others() {
+        assert!(allowed_comfyui_url("http://127.0.0.1:8188/").is_ok());
+        assert!(allowed_comfyui_url("http://localhost:8188/?a=1").is_ok());
+        assert!(allowed_comfyui_url("http://[::1]:8188/").is_ok());
+
+        let err = allowed_comfyui_url("https://evil.example/").unwrap_err();
+        assert_eq!(err.code, shell_error::CODE_INVALID_URL);
+        assert!(err.message.contains("回环地址"));
+        assert!(allowed_comfyui_url("file:///tmp/index.html").is_err());
     }
 
     #[test]
