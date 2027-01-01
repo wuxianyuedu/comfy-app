@@ -9,7 +9,6 @@ import type { QueueModelTreeController } from "./hooks/use-queue-model-tree";
 import type { QueueMonitorController } from "./hooks/use-queue-monitor";
 import type { QueueRow } from "./queue-monitor-config";
 import type { TaskWatchHandlers } from "~/lib/workshop/generation-client";
-
 /* 桩替法沿用仓库既有写法（BrowserStatusBar.test 同族）：hoisted 出 mock 函数，
  * 再交给 vi.mock —— 顶层 await import 拿到的已经是被替换过的模块，形同巧合。 */
 const monitorMock = vi.hoisted(() => vi.fn());
@@ -31,7 +30,6 @@ const watchTaskMock = vi.hoisted(() =>
 vi.mock("~/lib/workshop/generation-client", () => ({
   watchTask: watchTaskMock,
 }));
-
 function row(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): QueueRow {
   return {
     type: "IMAGE",
