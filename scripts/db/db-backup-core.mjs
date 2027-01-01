@@ -574,17 +574,17 @@ export function applyPendingRestore(root, options = {}) {
     return { status: "failed", from, reason: `换文件失败：${messageOf(error)}` };
   }
 
-  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的
-   * `data/` 文件也覆盖回去。失败只折成一行读数 —— 库已经换好，应用数据这一半
-   * 的失败不该把「恢复成功」整个推翻；而且恢复前的 `data/` 已被存进
-   * pre-restore 退路目录，需要时手工取回。 */
+  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件也覆盖回去
+   * （`data/storage.json` 与设置里的本机安装路径不覆盖，口径见 `app-data-backup.mjs`）。
+   * 失败只折成一行读数 —— 库已经换好，应用数据这一半的失败不该把「恢复成功」整个推翻；
+   * 而且恢复前的 `data/` 已被存进 pre-restore 退路目录，需要时手工取回。 */
   let appDataNote = "";
   if (request.appDataDir) {
     const appData = restoreAppDataBackup(root, request.appDataDir, {
       now: options.now,
     });
     appDataNote = appData.ok
-      ? `本机应用数据已随同恢复（${request.appDataDir}）。`
+      ? appData.note
       : `本机应用数据没能恢复：${appData.reason}（恢复前的 data/ 已存进 ${appData.safety ?? "退路目录"}）。`;
   }
 
