@@ -99,6 +99,7 @@ const ALLOWED_SCRIPTS = new Set([
   "db/backup-cleanup.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
+  "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
   "reap-process.mjs",
   // ComfyUI 执行器独立宿主（P3 §5 第 2 期 · Phase 2-C）：由 dev-launcher.mjs
   // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。
@@ -327,10 +328,9 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  return ALLOWED_SRC_FILES.some((allowed) => {
-    const full = `src/${allowed}`;
-    return rel === full || full.startsWith(`${rel}/`);
-  });
+  return ALLOWED_SRC_FILES.some(
+    (allowed) => rel === `src/${allowed}` || `src/${allowed}`.startsWith(`${rel}/`),
+  );
 }
 
 /**

@@ -84,7 +84,7 @@ export function sha256FileSync(file) {
 }
 
 /** 对文件执行 fsync。 @param {string} file @returns {void} */
-function fsyncFileSync(file) {
+export function fsyncFileSync(file) {
   const fd = fs.openSync(file, "r+");
   try {
     fs.fsyncSync(fd);

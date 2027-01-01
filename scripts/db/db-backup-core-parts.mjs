@@ -132,7 +132,7 @@ export function readRestoreReport(root) {
  * @param {{ status: "nothing-to-do" }
  *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
- *         | { status: "failed", reason: string, from: string | null }} result
+ *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
  */
 export function restoreNotice(result) {
@@ -160,7 +160,9 @@ export function restoreNotice(result) {
       return {
         level: "warn",
         lines: [
-          `数据库恢复没能完成：${result.reason}。`,
+          result.databaseRestored
+            ? `数据库已换好，但恢复没能完全完成：${result.reason}。`
+            : `数据库恢复没能完成：${result.reason}。`,
           result.from
             ? `待恢复的那份（${result.from}）与标记都保留着 —— 下次启动会再试一次。`
             : "启动会继续使用当前数据库。",
