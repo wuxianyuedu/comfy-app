@@ -27,37 +27,61 @@ type Holder = { rows: ReadonlyArray<TaskRow>; tasks: Array<TaskItem> };
  *  这份清单是**手工白名单**：服务端 `task.list` 每加一列卡片元数据，都要在这里
  *  同批补上，否则那一列既不会进 `TaskItem`（卡片永远看不到），也不会参与判等
  *  （变了也不重建）。参考图 / 尺寸 / 时长三列曾因此在真实历史页上整列缺失
- *  （#5699）—— 加新列时先看这里。 */
+ *  —— 加新列时先看这里。 */
+const SIMPLE_ROW_FIELDS = [
+  "createdAt",
+  "id",
+  "prompt",
+  "status",
+  "type",
+  "workflowName",
+] as const satisfies ReadonlyArray<keyof TaskRow>;
+
+const NULLISH_ROW_FIELDS = [
+  "claimedAt",
+  "cover",
+  "coverHeight",
+  "coverWidth",
+  "durationText",
+  "error",
+  "finishedAt",
+  "mediaType",
+  "modelName",
+  "negativePrompt",
+  "retriedAt",
+  "retriedTaskId",
+  "sizeText",
+] as const satisfies ReadonlyArray<keyof TaskRow>;
+
+const JSON_ROW_FIELDS = [
+  "params",
+  "referenceImages",
+  "validationErrors",
+] as const satisfies ReadonlyArray<keyof TaskRow>;
+
 function sameTaskRow(a: TaskRow, b: TaskRow): boolean {
-  return (
-    a.id === b.id &&
-    a.status === b.status &&
-    a.createdAt === b.createdAt &&
-    (a.finishedAt ?? null) === (b.finishedAt ?? null) &&
-    (a.claimedAt ?? null) === (b.claimedAt ?? null) &&
-    a.prompt === b.prompt &&
-    (a.cover ?? null) === (b.cover ?? null) &&
-    (a.coverHeight ?? null) === (b.coverHeight ?? null) &&
-    (a.coverIsCover === true) === (b.coverIsCover === true) &&
-    (a.coverWidth ?? null) === (b.coverWidth ?? null) &&
-    (a.mediaType ?? null) === (b.mediaType ?? null) &&
-    (a.outputCount ?? 0) === (b.outputCount ?? 0) &&
-    (a.durationText ?? null) === (b.durationText ?? null) &&
-    (a.sizeText ?? null) === (b.sizeText ?? null) &&
-    jsonEquals(a.referenceImages, b.referenceImages) &&
-    (a.modelName ?? null) === (b.modelName ?? null) &&
-    a.workflowName === b.workflowName &&
-    a.type === b.type &&
-    (a.error ?? null) === (b.error ?? null) &&
-    (a.negativePrompt ?? null) === (b.negativePrompt ?? null) &&
-    /* 卡片元数据三列（#5699）：参考图是数组（服务端每次反序列化都给新对象 ⇒
-       内容判等），尺寸 / 时长是短标签（字符串判等）。 */
-    (a.sizeText ?? null) === (b.sizeText ?? null) &&
-    (a.durationText ?? null) === (b.durationText ?? null) &&
-    jsonEquals(a.referenceImages ?? null, b.referenceImages ?? null) &&
-    jsonEquals(a.params, b.params) &&
-    jsonEquals(a.validationErrors, b.validationErrors)
-  );
+  for (const field of SIMPLE_ROW_FIELDS) {
+    if (a[field] !== b[field]) {
+      return false;
+    }
+  }
+  for (const field of NULLISH_ROW_FIELDS) {
+    if ((a[field] ?? null) !== (b[field] ?? null)) {
+      return false;
+    }
+  }
+  if ((a.coverIsCover === true) !== (b.coverIsCover === true)) {
+    return false;
+  }
+  if ((a.outputCount ?? 0) !== (b.outputCount ?? 0)) {
+    return false;
+  }
+  for (const field of JSON_ROW_FIELDS) {
+    if (!jsonEquals(a[field], b[field])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function sameRows(prev: ReadonlyArray<TaskRow>, next: ReadonlyArray<TaskRow>): boolean {
@@ -90,6 +114,54 @@ function isoText(value: unknown): string | null {
   return null;
 }
 
+function orNull<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
+function flattenTaskPages(pages: HistoryTaskPages): Array<TaskRow> {
+  return (pages ?? []).flatMap((page) => page.tasks);
+}
+
+function toTaskItem(task: TaskRow): TaskItem {
+  return {
+    claimedAt: isoText(task.claimedAt),
+    cover: orNull(task.cover),
+    coverHeight: orNull(task.coverHeight),
+    coverIsCover: task.coverIsCover,
+    coverWidth: orNull(task.coverWidth),
+    createdAt: isoText(task.createdAt) ?? "",
+    /* 卡片元数据三列：参考图 / 尺寸 / 时长 —— 服务端 `task.list`
+       一直在下发，卡片也一直在渲染，此前只是**搬运层**漏了这三列，
+       于是真实历史页上它们整列不出现（纯组件测试直传 props 却是绿的）。 */
+    durationText: orNull(task.durationText),
+    error: orNull(task.error),
+    finishedAt: isoText(task.finishedAt),
+    id: task.id,
+    mediaType: task.mediaType,
+    modelName: orNull(task.modelName),
+    negativePrompt: orNull(task.negativePrompt),
+    outputCount: task.outputCount,
+    params: orNull(task.params),
+    prompt: task.prompt,
+    referenceImages: orNull(task.referenceImages),
+    retriedAt: orNull(task.retriedAt),
+    retriedTaskId: orNull(task.retriedTaskId),
+    sizeText: orNull(task.sizeText),
+    status: task.status,
+    type: task.type,
+    validationErrors: orNull(task.validationErrors),
+    workflowName: task.workflowName,
+  };
+}
+
+function toTaskList(rows: ReadonlyArray<TaskRow>): Array<TaskItem> {
+  const byId = new Map<string, TaskItem>();
+  for (const task of rows) {
+    byId.set(task.id, toTaskItem(task));
+  }
+  return [...byId.values()];
+}
+
 /**
  * 由各页行派生展示用的 TaskItem，并缓存引用：轮询回来内容一致时沿用旧数组。
  * 比较发生在映射之前，避免为「没变的数据」白做 100 次对象展开。
@@ -106,43 +178,11 @@ export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> 
   const [token] = useState(() => ({}));
   const derived = useMemo<Holder>(() => {
     const holder = derivedCache.get(token) ?? { rows: [], tasks: [] };
-    const rows = (pages ?? []).flatMap((page) => page.tasks);
+    const rows = flattenTaskPages(pages);
     if (sameRows(holder.rows, rows)) {
-      return { rows: holder.rows, tasks: holder.tasks };
+      return holder;
     }
-    const byId = new Map<string, TaskItem>();
-    for (const page of pages ?? []) {
-      for (const task of page.tasks) {
-        byId.set(task.id, {
-          claimedAt: isoText(task.claimedAt),
-          cover: task.cover ?? null,
-          coverHeight: task.coverHeight ?? null,
-          coverIsCover: task.coverIsCover,
-          coverWidth: task.coverWidth ?? null,
-          createdAt: isoText(task.createdAt) ?? "",
-          /* 卡片元数据三列（#5699）：参考图 / 尺寸 / 时长 —— 服务端 `task.list`
-             一直在下发，卡片也一直在渲染，此前只是**搬运层**漏了这三列，
-             于是真实历史页上它们整列不出现（纯组件测试直传 props 却是绿的）。 */
-          durationText: task.durationText ?? null,
-          error: task.error ?? null,
-          finishedAt: isoText(task.finishedAt),
-          id: task.id,
-          mediaType: task.mediaType,
-          modelName: task.modelName ?? null,
-          negativePrompt: task.negativePrompt ?? null,
-          outputCount: task.outputCount,
-          params: task.params ?? null,
-          prompt: task.prompt,
-          referenceImages: task.referenceImages ?? null,
-          sizeText: task.sizeText ?? null,
-          status: task.status,
-          type: task.type,
-          validationErrors: task.validationErrors ?? null,
-          workflowName: task.workflowName,
-        });
-      }
-    }
-    return { rows, tasks: [...byId.values()] };
+    return { rows, tasks: toTaskList(rows) };
   }, [token, pages]);
   /* 写入放在提交之后：判等用的是**上一次提交**的 rows，返回的仍是本次算出的那份；
    * 下一次渲染（数据内容相同）照样命中缓存、拿到同一个数组引用。 */

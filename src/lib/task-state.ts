@@ -46,6 +46,11 @@ export function isRetryableTaskStatus(status: string | null | undefined): boolea
   return status === "FAILED" || status === "TIMEOUT";
 }
 
+/** 任务是否已重试成新任务（列表投影把原任务 params 里的标记归一成顶层 retriedTaskId）。 */
+export function hasRetriedTask(retriedTaskId: string | null | undefined): boolean {
+  return typeof retriedTaskId === "string" && retriedTaskId !== "";
+}
+
 /* ── SSE state 帧的 status 判据（#4606）────────────────────────────────
  * `/api/tasks/[id]/stream` 的 state 帧除了回放 DB 行状态（QUEUED / RUNNING /
  * SUCCEEDED / FAILED / CANCELLED），还有两个**只在帧上出现**的值：

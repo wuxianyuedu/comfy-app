@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { useItemAction } from "~/components/ui/use-item-action";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { cancelTask } from "~/lib/task-cancel-client";
+import { hasRetriedTask } from "~/lib/task-state";
 
 import type { QueueRow } from "../queue-monitor-config";
 
@@ -96,7 +97,10 @@ export function useQueueBatchActions({
     () =>
       loadedRows
         .filter(
-          (row) => selectedSet.has(row.id) && (row.status === "FAILED" || row.status === "TIMEOUT"),
+          (row) =>
+            selectedSet.has(row.id) &&
+            (row.status === "FAILED" || row.status === "TIMEOUT") &&
+            !hasRetriedTask(row.retriedTaskId),
         )
         .map((row) => row.id),
     [loadedRows, selectedSet],
@@ -163,7 +167,7 @@ export function useQueueBatchActions({
   const batchRetryFailed = useCallback(async () => {
     const ids = selectedFailedIds;
     if (ids.length === 0) {
-      report("err", "没有可重试的失败任务（请勾选失败/超时任务）");
+      report("err", "没有可重试的失败任务（请勾选尚未重试过的失败/超时任务）");
       return;
     }
     await action.run(null, async () => {

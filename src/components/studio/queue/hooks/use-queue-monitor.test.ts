@@ -48,7 +48,6 @@ function queueView(
     ...over,
   };
 }
-
 /** 一行 `task.list` 的返回。类型标出来，别靠推导出 string 再在调用处报错。 */
 function queuedRow(id: string, workflowName: string): QueueRow {
   return {
@@ -75,9 +74,10 @@ function queuedRow(id: string, workflowName: string): QueueRow {
     projectId: null,
     progress: 0,
     error: null,
+    retriedAt: null,
+    retriedTaskId: null,
   };
 }
-
 const refetch = vi.fn();
 const fetchListFirstPage = vi.fn();
 const setListQueryData = vi.fn();
