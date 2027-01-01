@@ -403,17 +403,33 @@ export function runArtifactsCheck(root = process.cwd(), options = {}) {
   const at = now.toISOString();
   const dbPath = resolveSqlitePath(root, options.databaseUrl ?? process.env["DATABASE_URL"]);
   if (!fs.existsSync(dbPath)) {
-    const result = { ok: false, status: "failed", total: 0, missing: /** @type {string[]} */ ([]), reason: `库文件不存在：${dbPath}`, at };
+    /** @type {{ok:false,status:"failed",total:number,missing:string[],reason:string,at:string}} */
+    const result = {
+      ok: false,
+      status: "failed",
+      total: 0,
+      missing: [],
+      reason: `库文件不存在：${dbPath}`,
+      at,
+    };
     writeArtifactsCheckReport(root, result, now);
     return result;
   }
   const audit = auditReferencedArtifacts(root, dbPath);
   if (!audit.ok) {
-    const result = { ok: false, status: "failed", total: 0, missing: /** @type {string[]} */ ([]), reason: audit.reason, at };
+    /** @type {{ok:false,status:"failed",total:number,missing:string[],reason:string,at:string}} */
+    const result = { ok: false, status: "failed", total: 0, missing: [], reason: audit.reason, at };
     writeArtifactsCheckReport(root, result, now);
     return result;
   }
-  const result = { ok: true, status: audit.missing.length === 0 ? "ok" : "missing", total: audit.total, missing: audit.missing, at };
+  /** @type {{ok:true,status:"ok"|"missing",total:number,missing:string[],at:string}} */
+  const result = {
+    ok: true,
+    status: audit.missing.length === 0 ? "ok" : "missing",
+    total: audit.total,
+    missing: audit.missing,
+    at,
+  };
   writeArtifactsCheckReport(root, result, now);
   return result;
 }
