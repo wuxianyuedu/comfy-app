@@ -63,6 +63,9 @@ const {
 /* 「Markdown 标题结构」那一颗（§3.11）：单篇一个 H1 / 同文不重复标题 / 治理索引类不跳级。
  * 同样只往 `problems` 里 push，接入点仍在 `main()`。 */
 const { checkDocHeadingStructure } = require("./check-doc-heading-structure.cjs");
+/* 「需求状态的单一事实源」那一颗（产品文档的词表封闭 / 同编号同状态 / §3 与 §2 同源）。
+ * 与上面几颗同样只往 `problems` 里 push，接入点仍在 `main()`。 */
+const { checkProductStatusConsistency } = require("./doc-product-status-consistency.cjs");
 const {
   AGENTS_MD_PATH,
   checkCounts,
@@ -390,6 +393,7 @@ function main() {
   checkRelativeDocLinks(problems);
   checkScriptsReadmeCoverage(problems);
   checkDocHeadingStructure(problems);
+  checkProductStatusConsistency(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {
