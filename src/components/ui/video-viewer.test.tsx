@@ -295,6 +295,7 @@ describe("ViewableVideo", () => {
       observe: () => undefined,
       root: null,
       rootMargin: "0px",
+      scrollMargin: "0px",
       takeRecords: () => [],
       thresholds: [],
       unobserve: () => undefined,
