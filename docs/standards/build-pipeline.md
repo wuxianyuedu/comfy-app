@@ -184,8 +184,10 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   把 CI secret 与 `tauri.conf.json` 的 `pubkey` 切到新密钥，后续发布用新私钥签；④ 旧私钥在桥接包
   完全覆盖后退役。私钥丢失后旧客户端无法再自动更新，只能人工装新版。
 - **回滚能力边界**：锁定的 2.14.1 插件在 macOS / Linux 解包安装路径上会保留备份并在安装交换失败时恢复；
-  Windows 的 MSI / NSIS 被动安装器没有「新版本启动失败 N 次自动回退」的 API。当前回滚出口是 Release
-  保留按版本命名的旧安装包 + 手动重装；自动回滚缺口见 `docs/guides/PRODUCTION-GAPS.md` F9。
+  Windows 的 MSI / NSIS 被动安装器本身没有「新版本启动失败 N 次自动回退」的 API，壳侧在 Windows
+  补齐了应用层回滚：安装前备份主 exe + node sidecar + static/ 完整载荷与大小 / SHA-256 清单，
+  `run()` 早期（`Builder::build` 之前）计入启动失败，helper 逐文件校验恢复并写回执，确认后才清 pending；
+  仍可同时保留 Release 里按版本命名的旧安装包作为人工重装出口。
 
 ### 7.2 Turbopack「全项目追踪」告警：怎么读、怎么真修
 
