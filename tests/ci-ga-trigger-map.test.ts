@@ -20,6 +20,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { DEPENDENCY_FACE_FILES } from "../scripts/lib/dependency-face.mjs";
+
 import {
   DAILY_GATE_EXECUTORS,
   GA_TRIGGER_TARGETS,
@@ -287,14 +289,14 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     );
     /* paths 逐条点名：改了「壳、依赖、构建配置或装配链」的输入必须在触发面里，漏一条 =
      * 「改了它却不开桌包构建」，壳与内嵌载荷可能带旧内容出厂。刻意不收 `src/**`：
-     * 嵌入包里的前端由每日定时档兜底，别让每次前端合并都付一次全量构建；依赖与 Next
-     * 构建配置那几件同理会影响 standalone 载荷，由本档当次刷新。 */
+     * 嵌入包里的前端由每日定时档兜底，别让每次前端合并都付一次全量构建；依赖面那四件
+     * （声明三件 + 构建配置 `next.config.js`）同理会影响 standalone 载荷，由本档当次刷新。 */
+    /* 依赖那一类**从唯一出处派生**（`scripts/lib/dependency-face.mjs` 的整面四件），
+     * 不在这里手抄文件名：清单加第五件时这里跟着长，YAML 的 `paths` 漏了就当场红。
+     * YAML 抄不了 import 值，所以派生的是**断言**那一侧。 */
     const expectedPaths = [
       ".github/workflows/package-desktop.yml",
-      "package.json",
-      "pnpm-lock.yaml",
-      "pnpm-workspace.yaml",
-      "next.config.js",
+      ...DEPENDENCY_FACE_FILES,
       "src-tauri/**",
       "public/splash.html",
       "scripts/build-desktop.mjs",

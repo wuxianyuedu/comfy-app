@@ -417,6 +417,59 @@ describe("main 的退码与话术", () => {
     err.mockRestore();
   });
 
+  it("--limit=N 等号形生效且与 --limit N 等价；缺值 / 非整数退 2；拼错的等号旗标不退成静默忽略", async () => {
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const badCodes = await Promise.all(
+      [["--limit=abc"], ["--limit="], ["--limit=--json"], ["--limitfoo"]].map((argv) => main(argv)),
+    );
+    expect(badCodes).toEqual([2, 2, 2, 2]);
+    err.mockRestore();
+
+    const routes = {
+      "cnb issues list-issues": {
+        data: [
+          { number: "1", priority: "P1", title: "a", labels: [{ name: "处理人:me" }] },
+          { number: "2", priority: "P1", title: "b", labels: [] },
+        ],
+      },
+      "cnb pulls list-pulls": { data: [] },
+      "git for-each-ref": "",
+      "git remote get-url": { stdout: "https://cnb.cool/org/repo.git" },
+    };
+    /** @param {unknown} value @returns {value is Record<string, unknown>} */
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === "object" && value !== null;
+    /** @param {unknown} value @returns {Array<unknown>} */
+    const itemsOf = (value: unknown): Array<unknown> =>
+      isRecord(value) && Array.isArray(value["items"]) ? value["items"] : [];
+    /** @param {Array<string>} argv @returns {Promise<Record<string, unknown>>} */
+    const runJson = async (argv: Array<string>) => {
+      const chunks: Array<string> = [];
+      const out = vi.spyOn(process.stdout, "write").mockImplementation((c) => {
+        chunks.push(String(c));
+        return true;
+      });
+      const code = await main(argv, {
+        run: fakeRun(routes).run,
+        slug: SLUG,
+        handle: "me",
+        readInstances: () => Promise.resolve({ running: false, pids: [], via: null }),
+      });
+      out.mockRestore();
+      expect(code).toBe(0);
+      const parsed: unknown = JSON.parse(chunks.join(""));
+      if (!isRecord(parsed)) {
+        throw new Error("work:status --json 的 stdout 不是对象");
+      }
+      return parsed;
+    };
+    const eq = await runJson(["--json", "--limit=1"]);
+    const space = await runJson(["--json", "--limit", "1"]);
+    expect(eq).toEqual(space);
+    expect(itemsOf(eq["highPriority"])).toHaveLength(1);
+    expect(itemsOf(eq["claims"])).toHaveLength(1);
+  });
+
   it("--json --offline：stdout 只有可解析 JSON、code 0", async () => {
     const chunks: Array<string> = [];
     const out = vi.spyOn(process.stdout, "write").mockImplementation((c) => {
