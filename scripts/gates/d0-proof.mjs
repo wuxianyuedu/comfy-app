@@ -19,6 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+import { scriptArgs } from "../lib/cli.mjs";
+
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { parseD0RunLines } from "../ship/ship-preflight-d0.mjs";
 
@@ -206,9 +208,9 @@ export function applyD0LightProof(input) {
     commands.length > 0 &&
     commands.length === localTier.size &&
     commands.every((c) => localTier.has(c.label));
-  if (!proof.hit || !allD0) return false;
-  process.stdout.write(
-    `[premerge] D0 凭证命中（同一 HEAD 树 + 同一 D0 清单已全绿，${proof.proof.passedAt}）→ 跳过 ${commands.length} 条重复执行（读自缓存）。\n`,
+  if (!proof.hit || !proof.proof || !allD0) return false;
+  console.log(
+    `[premerge] D0 凭证命中（同一 HEAD 树 + 同一 D0 清单已全绿，${proof.proof.passedAt}）→ 跳过 ${commands.length} 条重复执行（读自缓存）。`,
   );
   results.push({
     key,
@@ -239,7 +241,7 @@ function parseCli(argv) {
 }
 
 async function main() {
-  const cli = parseCli(process.argv.slice(2));
+  const cli = parseCli(scriptArgs());
   const root = path.resolve(cli.root);
   const hookPath = cli.hook ? path.resolve(root, cli.hook) : path.join(root, DEFAULT_HOOK);
   const tree =
@@ -250,28 +252,28 @@ async function main() {
         : null;
   if (cli.mode.startsWith("--check-")) {
     const r = checkD0Proof({ root, tree, hookPath });
-    if (r.hit) {
-      process.stdout.write(
-        `[d0-proof] 命中：同一树 + 同一 D0 清单已全绿（${r.proof.passedAt}，${r.key.commandCount} 步）→ 跳过重复执行\n`,
+    if (r.hit && r.proof && r.key) {
+      console.log(
+        `[d0-proof] 命中：同一树 + 同一 D0 清单已全绿（${r.proof.passedAt}，${r.key.commandCount} 步）→ 跳过重复执行`,
       );
       process.exit(0);
     }
-    process.stdout.write(`[d0-proof] 未命中：${r.reason}\n`);
+    console.log(`[d0-proof] 未命中：${r.reason}\n`.trimEnd());
     process.exit(1);
   }
   if (cli.mode.startsWith("--mark-")) {
     const r = markD0Proof({ root, tree, hookPath });
-    if (r.ok) {
-      process.stdout.write(
-        `[d0-proof] 已记录 D0 凭证（${r.key.commandCount} 步，tree ${r.key.tree.slice(0, 12)}）\n`,
+    if (r.ok && r.key) {
+      console.log(
+        `[d0-proof] 已记录 D0 凭证（${r.key.commandCount} 步，tree ${r.key.tree.slice(0, 12)}）`,
       );
       process.exit(0);
     }
-    process.stderr.write(`[d0-proof] 未记录：${r.reason}\n`);
+    console.error(`[d0-proof] 未记录：${r.reason}`);
     process.exit(2);
   }
-  process.stderr.write(
-    "用法：node scripts/gates/d0-proof.mjs --check-staged|--check-head|--mark-staged|--mark-head [--root <dir>] [--hook <path>]\n",
+  console.error(
+    "用法：node scripts/gates/d0-proof.mjs --check-staged|--check-head|--mark-staged|--mark-head [--root <dir>] [--hook <path>]",
   );
   process.exit(2);
 }

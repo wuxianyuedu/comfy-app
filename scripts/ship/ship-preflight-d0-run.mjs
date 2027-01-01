@@ -19,7 +19,16 @@ import {
 import { checkD0Proof, currentIndexTree, markD0Proof } from "../gates/d0-proof.mjs";
 
 /**
- * @param {{opt:{preflightD0:boolean,dryRun:boolean,adds:string[]}, root:string, staged:string[], freshState:string, run:Function, relay:Function, log:Function, codes:number[]}} ctx
+ * @param {{
+ *   opt:{preflightD0:boolean,dryRun:boolean,adds:string[]},
+ *   root:string,
+ *   staged:string[],
+ *   freshState:string,
+ *   run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult,
+ *   relay:(r:{stdout:string, stderr?:string})=>void,
+ *   log:(s:string)=>void,
+ *   codes:number[],
+ * }} ctx
  * @returns {{done:boolean}} done=true 表示调用方应直接 finish(codes)
  */
 export function runD0PreflightStage(ctx) {
@@ -56,7 +65,7 @@ export function runD0PreflightStage(ctx) {
   }
   const indexTree = currentIndexTree(root);
   const proof = checkD0Proof({ root, tree: indexTree });
-  if (proof.hit) {
+  if (proof.hit && proof.proof) {
     log(
       `[ship] D0 预跑：命中本机凭证（同一 index 树 + 同一 D0 清单已全绿，${proof.proof.passedAt}）→ 跳过 ${parsed.steps.length} 步重复执行。`,
     );
