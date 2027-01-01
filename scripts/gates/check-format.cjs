@@ -113,6 +113,8 @@
  *                                           #   合并态(MERGE_HEAD 在场)下暂存面 = 相对第一父的
  *                                           #   全量差异,收窄:剔掉与 MERGE_HEAD 逐字相同的文件
  *                                           #   (ISSUE #2747 立;#4586 修掉收窄的漏判,见下)
+ *   node scripts/gates/check-format.cjs --files a.ts b.ts  # 判**点名面**：面就是点名的这批路径
+ *                                           #   （`pnpm verify:changed --changed a.ts b.ts` 的 format 档走这一条）
  *
  * ── `--staged` / `--changed` 的输入面：两份扫描面怎么分（ISSUE #2979）─────────
  *
@@ -157,6 +159,7 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 // runGateStep 不在本文件直接使用（由 support/staged 调用）
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
+const { positionalsAfterFlag } = require("../lib/cli.mjs");
 const support = require("./format-support.cjs");
 const staged = require("./format-staged.cjs");
 
@@ -186,6 +189,9 @@ function resolveOxfmtEntry() {
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 const CHANGED = ARGS.has("--changed");
+/** 点名面（`--files <路径…>`）：面就是旗标后面那几个仓库相对路径。 */
+const NAMED = ARGS.has("--files");
+const NAMED_FILES = positionalsAfterFlag(process.argv.slice(2), "--files");
 
 const {
   GLOBS,
@@ -216,6 +222,38 @@ function judge(current, scope) {
     process.exit(1);
   }
   gatePass("oxfmt 格式", `扫描完成：命中 0 个（${scope}）`);
+}
+
+/**
+ * 点名面档（`--files <路径…>`）：面不是从基线算来的，而是调用方点名的那一批
+ * （`pnpm verify:changed --changed a.ts b.ts` 的 format 档走这一条）。判决实现与
+ * `--changed` 逐字同一份（`isChangedFaceFile` ∩ `GLOBS` + `collectUnformattedFiles`
+ * 点名档），差别只在「面从哪来」。点名为空 ⇒ 退 2（没判 ≠ 绿），与 `--changed`
+ * 取不到改动面时同一口径。
+ */
+function runNamedFace() {
+  if (!REPORT_ONLY && NAMED_FILES.length === 0) {
+    console.error(
+      "[format] --files 后面没给任何路径 —— 按 fail-closed 判「没判」，以 exit 2 结束\n" +
+        "[format]   （不冒充「未触及扫描面」）。",
+    );
+    process.exit(2);
+  }
+  const hits = NAMED_FILES.map((rel) => rel.replace(/^\.\//, "").replaceAll("\\", "/")).filter(
+    isChangedFaceFile,
+  );
+  if (!hits.length) {
+    console.log(
+      `[format] ✓ 点名面未触及扫描面（${NAMED_FILES.length} 个点名文件中 0 个在 oxfmt 靶子内），跳过。`,
+    );
+    process.exit(0);
+  }
+  const entry = resolveOxfmtEntry();
+  if (!entry) {
+    entryMissing();
+    return;
+  }
+  judge(collectUnformattedFiles(entry, hits), "点名面");
 }
 
 function main() {
@@ -284,6 +322,11 @@ function main() {
       return;
     }
     judge(collectUnformattedFiles(entry, hits), "暂存面");
+    return;
+  }
+
+  if (NAMED) {
+    runNamedFace();
     return;
   }
 

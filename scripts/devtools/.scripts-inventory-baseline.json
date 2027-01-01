@@ -18,6 +18,11 @@
       "why": "编码代理的 PreToolUse 长 sleep 拦截器，由代理宿主加载，不在仓内调用"
     },
     {
+      "path": "scripts/agent-hooks/run-log.mjs",
+      "kind": "外部钩子",
+      "why": "编码代理的 PostToolUse 采集器（把每次工具调用记成一条开发过程事件，恒退 0），由代理宿主加载，不在仓内调用"
+    },
+    {
       "path": "scripts/ci/ci-daily-bundle-escalation.mjs",
       "kind": "手动档链零件",
       "why": "每日失败立案的预算账陈旧度模块，由同族用例锁定契约"
