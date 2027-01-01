@@ -31,6 +31,7 @@ import {
 } from "./runner-state";
 import type { LogEntry } from "./runner-state";
 import { cliProcs } from "./executor";
+import { forgetCliProc } from "./cli-procs-ledger";
 import { kickQueue } from "./executor-continuation";
 
 /* ── 依赖注入接缝（P3 §5 第 1 期·最后一步：让 reaper / enqueue 也能被纯
@@ -120,6 +121,11 @@ export async function cancelTask(taskId: string) {
         await killProcessTree({ pid, detached: false, force: true }).catch(() => undefined);
       }
       cliProcs.delete(taskId);
+      /* 跨进程账本同步摘掉这一行：留着它，宿主一旦在这之后崩溃，监督者会照单去
+       * 收一个**已经被取消收走**的 pid（回收死 pid 无害，但那是没用的读数，且
+       * pid 复用时会误伤无关进程）。`pid` 可能为 undefined（句柄刚起就失败的形态），
+       * 那时只按 taskId 摘。 */
+      forgetCliProc(pid === undefined ? { taskId } : { pid, taskId });
     }
 
     const task = await taskRepository.findStatusAndPromptById(taskId);

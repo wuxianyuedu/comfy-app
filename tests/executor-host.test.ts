@@ -251,6 +251,22 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
     );
   });
 
+  /* 正常信号收尾要把在飞 comfy-cli 收干净：旧口径是「不在这里逐个 kill，交给 launcher
+   * 整树」，而监督者重启那一跳不走 launcher —— 宿主一崩，comfy-cli 活着吃显存、
+   * 新宿主又领下一条（同机双跑）。判据落在两处：宿主 shutdown 走 `reapInFlightCliProcs`
+   * （判据本体在 `cli-procs-shutdown.ts`，用例 `cli-procs-shutdown.test.ts` 逐条喂形状），
+   * 且 `exit(0)` 排在它之后；崩溃路径由监督者照账本收，见
+   * `tests/executor-host-supervisor.test.ts`。 */
+  it("shutdown 走收尾回收（reapInFlightCliProcs），且 exit 排在回收之后", () => {
+    const src = fs.readFileSync(HOST_SCRIPT, "utf8");
+    const shutdown = /function shutdown\(sig\)[\s\S]*?\n}/.exec(src)?.[0] ?? "";
+    expect(shutdown, "找不到 shutdown 函数").not.toBe("");
+    expect(shutdown).toContain("reapInFlightCliProcs");
+    expect(shutdown).toMatch(/reapInFlightCliProcs[\s\S]*?process\.exit\(0\)/);
+    // 注入的是 host-runtime 再导出的那一份（入口不逐个 import src/lib 的 TS 源）
+    expect(src).toContain("reapInFlightCliProcs: graph.reapInFlightCliProcs");
+  });
+
   it("host boot 注册节点：--once 把节点 id / 能力 / 实测速率写入 renderNode", async () => {
     const tmp = mkTmp();
     const logPath = path.join(tmp, "node.log");
