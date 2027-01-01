@@ -34,6 +34,7 @@ import { CODE } from "./ship-codes.mjs";
 import { cleanupBranch, mergeAndVerify } from "./ship-platform.mjs";
 import { noCommitTitleFallback } from "./ship-title.mjs";
 import { closeIssues } from "./ship-close.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 模式词表（唯一出处；`ship-args.mjs` 与文档都从这里取）。 */
 export const SHIP_MODES = ["auto", "confirm"];
@@ -78,7 +79,7 @@ export function expandMode(opt) {
  * @returns {(label: string, detail?: string) => Promise<boolean>} 同意 ⇒ true
  */
 export function makeStdinConfirm(io = {}) {
-  const write = io.write ?? ((s) => process.stdout.write(s));
+  const write = io.write ?? ((s) => writeStdout(s));
   return async function confirmStep(label, detail) {
     const rl = readline.createInterface({
       input: io.input ?? process.stdin,

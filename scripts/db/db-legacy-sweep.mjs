@@ -21,6 +21,7 @@
 // 启动链路不做数据改写 —— 那是「替用户改数据」，与自动应用 DDL 不是一回事。
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 时间列一律 ISO 文本（见 `src/server/db/schema.ts` 的 `dateNotNull`）。 */
 const ISO_COLUMNS = ["createdAt", "updatedAt"];
@@ -57,7 +58,7 @@ export function epochMsToIso(value) {
  */
 export function sweepLegacyTimestamps(
   dbPath,
-  forward = (/** @type {string} */ l) => process.stdout.write(l),
+  forward = (/** @type {string} */ l) => writeStdout(l),
 ) {
   /** @type {{ rows: number, columns: number, skipped: string[] }} */
   const summary = { rows: 0, columns: 0, skipped: [] };

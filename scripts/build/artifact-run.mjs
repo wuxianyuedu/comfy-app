@@ -45,6 +45,8 @@ import {
   pushFreshnessLedger,
 } from "../freshness/freshness-ledger.mjs";
 import { writeFreshness } from "../freshness/freshness-ledger-write.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -109,9 +111,7 @@ export function main(argv) {
       return 2;
     }
     if (dryRun) {
-      process.stdout.write(
-        `[artifact-run] 本次不跑、只记一条（${parsed.mode}）：${parsed.reason}\n`,
-      );
+      writeStdout(`[artifact-run] 本次不跑、只记一条（${parsed.mode}）：${parsed.reason}\n`);
       return 0;
     }
     return writeLedgerNote({
@@ -124,8 +124,8 @@ export function main(argv) {
   const extra = argv.filter((a) => a !== "--dry-run");
   const run = planRun(extra);
   if (dryRun) {
-    process.stdout.write(`[artifact-run] ${run.label} → pnpm ${run.args.join(" ")}\n`);
-    process.stdout.write(
+    writeStdout(`[artifact-run] ${run.label} → pnpm ${run.args.join(" ")}\n`);
+    writeStdout(
       `[artifact-run] 记账文件：${TRACK.ledger}（键 \`${TRACK.key}\`，跑法 \`${TRACK.run}\`）\n`,
     );
     return 0;
@@ -185,19 +185,19 @@ export function main(argv) {
     kind: "artifact",
     who: gitUser(TRACK.key),
   });
-  process.stdout.write(`[artifact-run] ✓ 产物级护栏通过\n[artifact-run] ${note}\n`);
+  writeStdout(`[artifact-run] ✓ 产物级护栏通过\n[artifact-run] ${note}\n`);
   /* 把这一档的账回写到机器自有分支 `ci/freshness-ledger`（ISSUE #2247）。
    * 仅在 `.cnb.yml` 每日档置了 `FRESHNESS_LEDGER_PUSH=1` 时真正推，否则 no-op；
    * 回写失败只提示、不影响跑法结论。 */
   const freshPush = pushFreshnessLedger({ root: ROOT, kinds: ["artifact"] });
   if (freshPush.pushed) {
-    process.stdout.write("[artifact-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
+    writeStdout("[artifact-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
   } else if (freshPush.reason && freshPush.reason !== "opt-out") {
-    process.stdout.write(`[artifact-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
+    writeStdout(`[artifact-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
   }
   return 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

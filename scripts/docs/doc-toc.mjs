@@ -47,6 +47,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { createRequire } from "node:module";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -213,11 +215,9 @@ export function resolveDoc(name) {
  */
 function printOutline({ rel, rendered, headings, totalLines, keyword }) {
   const kind = rendered ? "生成态镜像" : "源";
-  process.stdout.write(
-    `[doc:toc] 文档：${rel}（${kind}） · ${totalLines} 行 · ${headings.length} 个标题\n`,
-  );
+  writeStdout(`[doc:toc] 文档：${rel}（${kind}） · ${totalLines} 行 · ${headings.length} 个标题\n`);
   if (rendered) {
-    process.stdout.write(
+    writeStdout(
       "[doc:toc] ⚠ 下面的行号属于**生成态镜像**（docs/generated/**，与源文档的行号不同）；" +
         "拿它去 Read 源会读到别的小节。要看源的行号就去掉 --rendered。\n",
     );
@@ -226,9 +226,7 @@ function printOutline({ rel, rendered, headings, totalLines, keyword }) {
   if (keyword === "") {
     for (const h of headings) {
       const indent = "  ".repeat(h.level - 1);
-      process.stdout.write(
-        `${String(h.line).padStart(6)}  ${indent}${"#".repeat(h.level)} ${h.title}\n`,
-      );
+      writeStdout(`${String(h.line).padStart(6)}  ${indent}${"#".repeat(h.level)} ${h.title}\n`);
     }
     return;
   }
@@ -238,18 +236,18 @@ function printOutline({ rel, rendered, headings, totalLines, keyword }) {
     .map((h, i) => ({ h, i }))
     .filter(({ h }) => h.title.toLowerCase().includes(needle));
   if (hits.length === 0) {
-    process.stdout.write(
+    writeStdout(
       `[doc:toc] 关键词「${keyword}」在 ${headings.length} 个标题里 0 命中` +
         "（文档读到了，只是没有这一节）\n",
     );
     return;
   }
-  process.stdout.write(
+  writeStdout(
     `[doc:toc] 关键词「${keyword}」命中 ${hits.length} 个小节（共 ${headings.length} 个标题）：\n`,
   );
   for (const { h, i } of hits) {
     const r = sectionRange(headings, i, totalLines);
-    process.stdout.write(
+    writeStdout(
       `${String(h.line).padStart(6)}  ${"#".repeat(h.level)} ${h.title}\n` +
         `        @ ${r.start}–${r.end}（${r.limit} 行） → Read(${rel}, offset=${r.start}, limit=${r.limit})\n`,
     );
@@ -271,11 +269,11 @@ function main(argv) {
     return 2;
   }
   if (argv.includes("--list")) {
-    process.stdout.write(
+    writeStdout(
       `[doc:toc] 可认的文档（SCOPED_DOCS，共 ${SCOPED_DOCS.length} 份；前缀唯一时只写前几位也行）：\n`,
     );
     for (const src of SCOPED_DOCS) {
-      process.stdout.write(`  ${path.basename(src, ".md")}  ${src}\n`);
+      writeStdout(`  ${path.basename(src, ".md")}  ${src}\n`);
     }
     return 0;
   }
@@ -338,5 +336,5 @@ function main(argv) {
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

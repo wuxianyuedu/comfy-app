@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { writeStdout } from "../lib/gate.mjs";
+
 /**
  * affected-launch-full-run.mjs — 显式全量档（`--full`）那一格（ISSUE #1393 的签字出口）。
  *
@@ -39,7 +41,7 @@ export async function runFullSuite({ dryRun, deps }) {
     runChunk,
     env = process.env,
     stderr = (text) => process.stderr.write(text),
-    stdout = (text) => process.stdout.write(text),
+    stdout = (text) => writeStdout(text),
   } = deps;
   stderr(
     "[affected-launch] --full：按名字要全量（**不经**暂存区解析、不拼位置参数，\n" +

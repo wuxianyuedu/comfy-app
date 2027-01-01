@@ -9,6 +9,7 @@
 import path from "node:path";
 
 import { BACKUP_KEEP, backupNotice, createBackup } from "./db-backup-core.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -25,16 +26,16 @@ const result = createBackup(root, {
 
 const notice = backupNotice(result);
 for (const line of notice?.lines ?? []) {
-  process.stdout.write(`${line}\n`);
+  writeStdout(`${line}\n`);
 }
 
 if (result.ok) {
-  process.stdout.write(
+  writeStdout(
     `[db:backup] 落点：${result.file}（保留最近 ${BACKUP_KEEP} 份，本机私有目录、不入版本控制）\n`,
   );
   process.exit(0);
 }
-process.stdout.write(
+writeStdout(
   "[db:backup] 没有产出备份。常见原因：库文件还没建（先跑 pnpm db:push）、磁盘满、\n" +
     "[db:backup] 或库文件被别的进程独占。修好之后重跑本命令即可。\n",
 );

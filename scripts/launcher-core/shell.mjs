@@ -295,7 +295,7 @@ export function gateStepBudgetMs(env = process.env) {
  * @param {{ cwd?: string, env?: NodeJS.ProcessEnv,
  *           timeoutMs?: number, stdio?: import("node:child_process").StdioOptions,
  *           maxBuffer?: number, echo?: boolean, encoding?: "utf8" | "buffer",
- *           input?: string }} [options] `echo` 缺省 true
+ *           input?: string | Buffer | undefined }} [options] `echo` 缺省 true
  *   （跑之前留一行命令行证据）；**聚合子进程输出做机器解析的调用点**（premerge
  *   的 --json、base-check 的逐段读数、ship 的 cnb JSON）给 `echo: false`——
  *   回显落在父进程自己的 stdout，混进读数就会破掉「输出必须是可解析 JSON」的契约。

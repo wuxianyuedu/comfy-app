@@ -13,6 +13,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 const ENTRY = path.join(ROOT, "scripts/affected-tests/run-affected-tests.mjs");
@@ -68,11 +70,11 @@ function main(argv) {
   }
   const note = `[test:affected] 改动面 ${files.length} 个文件 → run-affected-tests --changed-stdin（既有判据，不另算清单）`;
   if (json) {
-    process.stdout.write(`${JSON.stringify({ base, files, entry: ENTRY })}\n`);
+    writeStdout(`${JSON.stringify({ base, files, entry: ENTRY })}\n`);
   } else {
-    process.stdout.write(`${note}\n`);
+    writeStdout(`${note}\n`);
     for (const f of files.slice(0, 20)) {
-      process.stdout.write(`  ${f}\n`);
+      writeStdout(`  ${f}\n`);
     }
   }
   const child = runGateStep(
@@ -86,16 +88,16 @@ function main(argv) {
     },
   );
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  process.stdout.write(String(child.stdout ?? ""));
+  writeStdout(String(child.stdout ?? ""));
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(child.stderr ?? ""));
   const code = child.status ?? 2;
-  process.stdout.write(
+  writeStdout(
     `[test:affected] 退码 ${code}${code === 0 ? "（绿）" : code === 1 ? "（真红）" : "（没跑起来，不是绿）"}\n`,
   );
   return code;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

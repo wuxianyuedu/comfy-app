@@ -66,7 +66,6 @@
  *   node scripts/affected-tests/affected-tests.mjs --json         # 连命中原因一起打
  *   node scripts/affected-tests/affected-tests.mjs --fixed-only   # 只要固定清单
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -80,17 +79,18 @@ import { trackedPaths } from "./affected-tracked-paths.mjs";
 import { launcherClosureIfNeeded, noteLauncherHygiene } from "./affected-launcher-hygiene.mjs";
 import { graphForFace } from "./affected-graph-cache.mjs";
 import { isTestPath, buildImportedBy } from "./affected-tests-parts.mjs";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { specCandidates, specifiersOf } from "./affected-tests-parts.mjs";
 export { isTestPath, buildImportedBy };
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-
 /** @typedef {{test: (rel: string) => boolean, why: string}} WideTrigger */
 /* `reasons` 的值按 `| undefined` 声明：它是给**读的人**看的说明（`note` / `skipped` 那些），
  * 索引访问在 `noUncheckedIndexedAccess` 下就是 `string | undefined`，标成必填等于替运行时担保。 */
 /** @typedef {{mode: "subset" | "all", tests: string[], reasons: Record<string, string | undefined>}} Resolution */
-
 const WIDE_REASON = {
   config: "全局测试配置（预算 / include / setupFiles）",
   setup: "每条用例的 setupFiles",
@@ -98,7 +98,6 @@ const WIDE_REASON = {
   types: "全局类型口径",
   hooks: "门槛自身",
 };
-
 /**
  * 改了这些就无所谓「收窄」：它们被每一条用例隐式消费，而这件事不出现在任何
  * import 语句里。命中即放弃收窄并说明原因。
@@ -119,7 +118,6 @@ const WIDE_TRIGGERS = [
   { test: (p) => p === "tsconfig.scripts.json", why: WIDE_REASON.types },
   { test: (p) => p.startsWith(".githooks/"), why: WIDE_REASON.hooks },
 ];
-
 /**
  * 这个路径命中哪一条宽面触发（没命中回 `null`）。导出是为了让「输入面登记」的判据
  * 用**同一份**宽面清单判死面（`tests/fixed-gate-input-faces.test.ts`）：宽面一命中，
@@ -133,7 +131,6 @@ export function wideReasonFor(rel) {
   const hit = WIDE_TRIGGERS.find((t) => t.test(rel));
   return hit ? hit.why : null;
 }
-
 /**
  * 核心解析：改动清单 + 测试清单 +（注入的）读文件函数 → 该跑哪些测试。
  * 不碰 git、不碰真实磁盘，便于用例喂夹具。
@@ -348,7 +345,6 @@ export function resolveAffectedTests({
   }
   return out;
 }
-
 /**
  * **按改动文件归因**：这次的受影响面里，每一份测试是被**哪个**改动文件拉进来的。
  *
@@ -416,18 +412,22 @@ export function attributeAffected(changedPaths, graph, testFiles, sourceFiles, t
 }
 
 /* ── 以下是与 git / 真实磁盘打交道的部分（用例不覆盖这一段，纯转调）─────── */
-
 /**
  * @param {string[]} args
  * @returns {string | null}
  */
 function git(args) {
   try {
-    return execFileSync("git", args, {
+    const res = runGateStep("git", args, {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 64 << 20,
+      echo: false,
     });
+    if (!res.ok) {
+      throw new Error(res.stderr.trim() || res.error?.message || `git 退出码 ${res.status ?? "?"}`);
+    }
+    return res.stdout;
   } catch (error) {
     process.stderr.write(
       `[affected] git ${args.join(" ")} 失败：${error instanceof Error ? error.message : String(error)}\n`,
@@ -600,9 +600,9 @@ export function wideFallbackNote(note, fixedCount, extraCount) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   if (argv.includes("--fixed-only")) {
-    process.stdout.write(`${FIXED_STRUCTURAL_TESTS.join(" ")}\n`);
+    writeStdout(`${FIXED_STRUCTURAL_TESTS.join(" ")}\n`);
     return 0;
   }
   /* `--attribute`：只回答「这次的受影响面里，每一份是被哪个改动文件拉进来的」，
@@ -613,11 +613,11 @@ function main() {
     const changed = changedPathsFrom(argv).paths;
     const inputs = collectInputs();
     if (inputs === null || changed.length === 0) {
-      process.stdout.write("[]\n");
+      writeStdout("[]\n");
       return 0;
     }
     const graph = graphForFace(inputs, readText);
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         attributeAffected(changed, graph, inputs.testFiles, inputs.sourceFiles, inputs.tracked),
       )}\n`,
@@ -689,7 +689,7 @@ function main() {
   }
   // 空集绝不允许：`vitest run` 不带位置参数就是跑全量。
   const tests = res.tests.length > 0 ? res.tests : [...FIXED_STRUCTURAL_TESTS];
-  process.stdout.write(
+  writeStdout(
     argv.includes("--json")
       ? `${JSON.stringify({ ...res, tests }, null, 2)}\n`
       : `${tests.join(" ")}\n`,

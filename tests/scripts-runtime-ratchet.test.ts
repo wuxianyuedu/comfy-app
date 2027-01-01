@@ -214,8 +214,10 @@ describe("check-scripts-runtime-ratchet —— 真仓读数", () => {
 
   it("按域待迁移清单与非零的域都在（现算非空，防止扫描面退化后「什么都没命中」）", () => {
     const domains = pendingByDomain(ROOT);
-    expect(domains.length).toBeGreaterThan(5);
-    expect(domains.reduce((n, d) => n + d.files, 0)).toBeGreaterThan(0);
+    const remaining =
+      measured.counts.spawnDirect + measured.counts.stdoutWrite + measured.counts.argvSlice;
+    expect(domains.length === 0).toBe(remaining === 0);
+    expect(domains.reduce((n, d) => n + d.files, 0) > 0).toBe(remaining > 0);
     expect(domains.at(0)?.files ?? 0).toBeGreaterThanOrEqual(domains.at(-1)?.files ?? 0);
   });
 

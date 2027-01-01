@@ -22,6 +22,8 @@ import { runGhLogsOnRed } from "./ship-gh-logs.mjs";
 import { runStandaloneAction } from "./ship-standalone.mjs";
 import { mentionsCloses } from "./ship-pull-body.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ tmpFiles) {
   const root = deps.root ?? process.cwd();
@@ -39,7 +41,7 @@ export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ t
     return p;
   };
   const run = deps.run ?? makeRunner(root);
-  const opt0 = parseArgs(deps.args ?? process.argv.slice(2));
+  const opt0 = parseArgs(deps.args ?? scriptArgs());
   /** 模式展开（）：`--mode auto` / `confirm` 是打包旗标的显式别名，展开后与
    * 人亲手给了那三枚旗标完全同义。展开发生在解析层之后、所有阶段之前 ——
    * standalone 分派（只补关那一路认 `closeIssue && !merge`）与互斥清单读到的
@@ -49,7 +51,7 @@ export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ t
   /** cnb 在不在：**真起一次** `--version` 看退码。不按「PATH 里有没有那个名字」判 ——
    *  在 Windows 垫片上「找得到」与「起得来」是两件事（见 `ship-exec.mjs` 的 `cnbSpawn`）。 */
   const probeCnb = deps.probeCnb ?? (() => run("cnb", ["--version"]).status === 0);
-  const log = deps.log ?? ((/** @type {string} */ s) => process.stdout.write(`${s}\n`));
+  const log = deps.log ?? ((/** @type {string} */ s) => writeStdout(`${s}\n`));
   const sleep =
     deps.sleep ?? ((/** @type {number} */ ms) => new Promise((res) => setTimeout(res, ms)));
   const now = deps.now ?? (() => Date.now());
@@ -179,8 +181,8 @@ export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ t
     settle: (cs) => finish(cs),
     env,
     /* 落盘 sink 的 argv 记账与它是同一个表达式（`ship-result.mjs` 里 `deps.args ??
-     * process.argv.slice(2)`）—— `--status` 靠它把「本地上一次跑」里的本跑记录跳过。 */
-    currentArgv: deps.args ?? process.argv.slice(2),
+     * scriptArgs()`）—— `--status` 靠它把「本地上一次跑」里的本跑记录跳过。 */
+    currentArgv: deps.args ?? scriptArgs(),
     fetchImpl: deps.fetchImpl ?? globalThis.fetch,
     sleep,
   });

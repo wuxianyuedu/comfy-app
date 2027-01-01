@@ -620,7 +620,7 @@ export const FIXED_STRUCTURAL_TESTS = [
   // `This module cannot be imported from a Client Component module`，而
   // `esm-cross-host-imports` 与 `lib-node-only-declarations` **双双照绿** ——
   // 本仓好几位作者在头注释里专门解释过「这里加 server-only 会让启动编排直接崩」，
-  // 一句靠人记得的注释正是要变成机器判据的那类东西。它走 `spawnSync(process.execPath…)`
+  // 一句靠人记得的注释正是要变成机器判据的那类东西。它走 `spawnSync` 起 `process.execPath`
   // 起真 Node，因为本判据的立案前提就是「vitest 内的 `import()` 与真 Node 不是同一条路」。
   // 回潮形态住在 `src/lib/process/**` 与宿主文件上，改动的 import 图追不到，故进固定清单。
   "tests/host-ts-loads-in-node.test.ts",

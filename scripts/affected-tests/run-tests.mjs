@@ -31,6 +31,7 @@ import process from "node:process";
 import { formatCommandLine } from "../launcher-core/command-echo.mjs";
 import { runPnpmSync } from "../launcher-core/shell.mjs";
 import { KNOWN_FAILED_FILES } from "../gates/quality-gate-shared.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -99,7 +100,7 @@ export function junitExecutedCount(xml) {
 }
 
 function main() {
-  const { full, passthrough } = parseArgs(process.argv.slice(2));
+  const { full, passthrough } = parseArgs(scriptArgs());
 
   if (!fs.existsSync(path.join(ROOT, "node_modules", ".bin"))) {
     console.error("[ERROR] 未检测到 node_modules/.bin，说明依赖还没装。");

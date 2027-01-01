@@ -25,6 +25,7 @@ import path from "node:path";
 
 import { backupNotice, createBackup } from "./db-backup-core.mjs";
 import { ensureSchemaCurrent, writeSchemaSyncStatus } from "./db-schema-state.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -59,4 +60,4 @@ writeSchemaSyncStatus(root, {
   detail: result.detail ?? null,
 });
 
-process.stdout.write(`[db-sync] ${result.state}${result.detail ? `：${result.detail}` : ""}\n`);
+writeStdout(`[db-sync] ${result.state}${result.detail ? `：${result.detail}` : ""}\n`);
