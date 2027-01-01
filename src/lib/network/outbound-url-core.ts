@@ -236,7 +236,7 @@ async function checkHost(
 }
 
 /** 校验通过的目标：规范化 URL + 连接层要钉住的解析结果。 */
-type CheckedTarget = { url: string; resolution: PinnedResolution };
+type CheckedTarget = { resolution: PinnedResolution; url: string };
 
 async function checkOutboundUrl(
   rawUrl: string,

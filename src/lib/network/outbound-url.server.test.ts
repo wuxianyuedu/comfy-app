@@ -210,7 +210,7 @@ function portOf(server: Server): number {
 }
 
 /** 起一个只听 127.0.0.1 的本地 HTTP 服务，把收到的 Host 头记下来。 */
-async function startLocalServer(hosts: Array<string>): Promise<{ server: Server; port: number }> {
+async function startLocalServer(hosts: Array<string>): Promise<{ port: number; server: Server }> {
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     hosts.push(req.headers.host ?? "");
     res.writeHead(200, { "content-type": "text/plain" });
@@ -219,13 +219,15 @@ async function startLocalServer(hosts: Array<string>): Promise<{ server: Server;
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });
-  return { server, port: portOf(server) };
+  return { port: portOf(server), server };
 }
 
 async function stopLocalServer(server: Server): Promise<void> {
   server.closeAllConnections();
   await new Promise<void>((resolve) => {
-    server.close(() => resolve());
+    server.close(() => {
+      resolve();
+    });
   });
 }
 
@@ -270,7 +272,9 @@ describe("连接层钉住已校验的解析结果（DNS 重绑定 / TOCTOU）", 
     } finally {
       redirector.closeAllConnections();
       await new Promise<void>((resolve) => {
-        redirector.close(() => resolve());
+        redirector.close(() => {
+          resolve();
+        });
       });
       await stopLocalServer(server);
     }
