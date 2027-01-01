@@ -51,9 +51,13 @@ const AUDIO_EXT = /\.(?:wav|mp3|flac|ogg|m4a|aac)$/i;
 /**
  * 从文件名 / 路径 / URL 推导媒体种类。
  *
- * 只做**扩展名后缀匹配**，因此对 URL 查询串与 hash 天然不敏感（见测试）：
+ * 主要做**扩展名后缀匹配**，因此对 URL 查询串与 hash 天然不敏感（见测试）：
  * `clip.mp4?download=1` 不以 `.mp4` 结尾 → `doc`；这是刻意的保守行为
  * （宁可让调用方看到「未知」，也不要猜错后渲染成黑屏）。
+ *
+ * 例外：本应用代理地址 `/api/images?filename=clip.mp4&type=input` 的真实文件名
+ * 在 `filename` 查询参数里，整串不以扩展名结尾。这里只在查询串带 `filename`
+ * 参数时改按该参数的文件名判种类，其它带查询串的 URL 仍保守回落 `doc`。
  *
  * `ogg` 同时出现在 `VIDEO_EXT` 与 `AUDIO_EXT` 中，**判定顺序即优先级**：
  * 先图片、再视频、最后音频，故 `ogg` → `video`（与历史 `media.ts` 一致）。
@@ -62,16 +66,33 @@ export function kindOf(src?: string | null): MediaKind {
   if (src === undefined || src === null || src === "") {
     return "doc";
   }
-  if (IMAGE_EXT.test(src)) {
+  const candidate = mediaFilenameFromQuery(src) ?? src;
+  if (IMAGE_EXT.test(candidate)) {
     return "image";
   }
-  if (VIDEO_EXT.test(src)) {
+  if (VIDEO_EXT.test(candidate)) {
     return "video";
   }
-  if (AUDIO_EXT.test(src)) {
+  if (AUDIO_EXT.test(candidate)) {
     return "audio";
   }
   return "doc";
+}
+
+/** 代理媒体地址（如 `/api/images?filename=clip.mp4&type=input`）里 `filename`
+ *  查询参数携带真实文件名；其它地址返回 `null` 按原串判。 */
+function mediaFilenameFromQuery(src: string): string | null {
+  if (!src.includes("?")) {
+    return null;
+  }
+  let filename: string | null;
+  try {
+    filename = new URL(src, "http://local").searchParams.get("filename");
+  } catch {
+    /* catch-ignore: 非法 URL 不做查询参数解析，按原串保守判定 */
+    return null;
+  }
+  return filename === null || filename.trim() === "" ? null : filename;
 }
 
 /**
