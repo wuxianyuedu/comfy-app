@@ -33,7 +33,7 @@ function parseTrustedProxies(raw: string | undefined): Set<string> {
 }
 
 export function resolveAuditIp(headers: Headers, env: NodeJS.ProcessEnv = process.env): string {
-  const trusted = parseTrustedProxies(env.COMFY_TRUSTED_PROXIES);
+  const trusted = parseTrustedProxies(env["COMFY_TRUSTED_PROXIES"]);
   if (trusted.size === 0) {
     return "unknown";
   }
