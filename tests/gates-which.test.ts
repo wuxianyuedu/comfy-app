@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { DOC_READING_MAP, matchDocReading } from "../scripts/docs/doc-reading-map.mjs";
+import { isRecord, isUnknownArray } from "~/lib/is-record";
 import {
   affectedTests,
   classifyHeavySteps,
@@ -19,6 +20,7 @@ import {
   resolveFace,
   scriptOf,
 } from "../scripts/gates/gates-which.mjs";
+import { summarizeTestsByDir } from "../scripts/gates/gates-which-render.mjs";
 import { INCREMENTAL_GATES } from "../scripts/ci/ci-incremental-gates.mjs";
 
 const SCRIPT = join(process.cwd(), "scripts", "gates", "gates-which.mjs");
@@ -53,6 +55,8 @@ describe("gates:which —— 参数解析", () => {
       changed: ["a.ts", "b/c.ts"],
       help: false,
       unknown: [],
+      fullList: false,
+      json: false,
     });
   });
 
@@ -61,7 +65,17 @@ describe("gates:which —— 参数解析", () => {
       changed: ["a.ts"],
       help: true,
       unknown: [],
+      fullList: false,
+      json: false,
     });
+  });
+
+  test("输出形态旗标：`--full-list` / `--json` 各收成一枚开关，且不进未知参数", () => {
+    const got = parseArgs(["--changed", "a.ts", "--full-list", "--json"]);
+    expect(got.fullList).toBe(true);
+    expect(got.json).toBe(true);
+    expect(got.unknown).toEqual([]);
+    expect(got.changed).toEqual(["a.ts"]);
   });
 
   test("`--help` 与 `-h` 同义；不认识的参数单列", () => {
@@ -71,6 +85,39 @@ describe("gates:which —— 参数解析", () => {
 
   test("裸 `--changed` ⇒ 空名单（调用方据此退 2，不许读成「改动面为空」）", () => {
     expect(parseArgs(["--changed"]).changed).toEqual([]);
+  });
+});
+
+describe("gates:which —— 用例清单的目录聚合（默认摘要那一半）", () => {
+  test("按目录计数、降序排；`tests/` 归一个桶、其余取前三级目录", () => {
+    const got = summarizeTestsByDir(
+      [
+        "src/components/studio/a.test.tsx",
+        "src/components/studio/b.test.tsx",
+        "src/components/workshop/c.test.tsx",
+        "src/server/api/routers/x.test.ts",
+        "src/server/api/routers/y.test.ts",
+        "src/server/api/routers/z.test.ts",
+        "tests/foo.test.ts",
+        "tests/bar.test.ts",
+      ],
+      2,
+    );
+    expect(got.total).toBe(8);
+    expect(got.buckets).toEqual([
+      { dir: "src/server/api", count: 3 },
+      { dir: "src/components/studio", count: 2 },
+    ]);
+    /* Top N 之外的桶只报「还剩几个目录 / 共几份」，不逐条铺开。 */
+    expect(got.restDirs).toBe(2);
+    expect(got.rest).toBe(3);
+  });
+
+  test("空清单与单桶都不炸（total 0 / 无「其余」那一行）", () => {
+    expect(summarizeTestsByDir([])).toEqual({ buckets: [], rest: 0, restDirs: 0, total: 0 });
+    const single = summarizeTestsByDir(["tests/a.test.ts", "tests/b.test.ts"]);
+    expect(single.buckets).toEqual([{ dir: "tests", count: 2 }]);
+    expect(single.restDirs).toBe(0);
   });
 });
 
@@ -448,6 +495,59 @@ describe("gates:which —— 入口本身", () => {
     expect(output).toContain("--changed");
     expect(output).toContain("0 = 三问都有读数");
   });
+
+  test("`--help` 教人 `--full-list` / `--json` 两枚输出形态旗标", () => {
+    const { code, output } = run(["--help"]);
+    expect(code).toBe(0);
+    expect(output).toContain("--full-list");
+    expect(output).toContain("--json");
+  });
+
+  test("默认输出是摘要：不铺开整份名单，也不出现 `名单：` 那一整行", () => {
+    const { code, output } = run(["--changed", "src/lib/endpoints.ts"]);
+    expect(code).toBe(0);
+    expect(output).toContain("名单摘要（按目录聚合");
+    expect(output).toContain("--full-list");
+    /* 整份名单那一行（数百条路径）不该出现在默认档里 —— 判据是「输出里没有那颗头」。 */
+    expect(output).not.toContain("  · 名单：");
+    /* 摘要之外，原有的读数（份数 / 模式）照旧在。 */
+    expect(output).toContain("共 ");
+    expect(output).toContain("模式 subset");
+  }, 120_000);
+
+  test("`--full-list` ⇒ 把整份名单铺回来（同一份读数，只是呈现不同）", () => {
+    const full = run(["--changed", "src/lib/endpoints.ts", "--full-list"]);
+    expect(full.code).toBe(0);
+    expect(full.output).toContain("  · 名单（--full-list）：");
+    const line = full.output.split("\n").find((l) => l.startsWith("  · 名单（--full-list）："));
+    expect((line ?? "").split(" ").filter(Boolean).length).toBeGreaterThan(100);
+  }, 120_000);
+
+  test("`--json` ⇒ stdout 整份是 JSON，含完整名单与退出码语义（同一次判决）", () => {
+    const got = run(["--changed", "src/lib/endpoints.ts", "--json"]);
+    expect(got.code).toBe(0);
+    /* stdout 是纯 JSON：人读那一行「改动面：…」不许混进去（混进去调用方就 parse 不了）。 */
+    expect(got.output.trimStart().startsWith("{")).toBe(true);
+    const parsed: unknown = JSON.parse(got.output);
+    if (!isRecord(parsed)) {
+      throw new Error("`--json` 的 stdout 不是对象");
+    }
+    expect(parsed["exitCode"]).toBe(0);
+    expect(parsed["changed"]).toEqual(["src/lib/endpoints.ts"]);
+    const tests = parsed["tests"];
+    if (!isRecord(tests)) {
+      throw new Error("`--json` 的 tests 那一格不是对象");
+    }
+    expect(tests["mode"]).toBe("subset");
+    const list = tests["list"];
+    const count = tests["count"];
+    expect(isUnknownArray(list) && typeof count === "number").toBe(true);
+    if (!isUnknownArray(list) || typeof count !== "number") {
+      throw new Error("unreachable：list / count 已由上一行断言形状");
+    }
+    expect(list.length).toBe(count);
+    expect(count).toBeGreaterThan(100);
+  }, 120_000);
 
   test("不认识的旗标 ⇒ 退 2 并点名（拼错不静默生效）", () => {
     const { code, output } = run(["--changd", "src/lib/x.ts"]);

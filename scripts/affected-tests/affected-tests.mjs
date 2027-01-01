@@ -78,14 +78,13 @@ import { selectFixedByFace } from "../gates/fixed-gate-input-faces.mjs";
 import { changedPathsFromNameStatus, normalizeRel } from "../lib/git-name-status.mjs";
 import { trackedPaths } from "./affected-tracked-paths.mjs";
 import { launcherClosureIfNeeded, noteLauncherHygiene } from "./affected-launcher-hygiene.mjs";
+import { graphForFace } from "./affected-graph-cache.mjs";
 import { isTestPath, buildImportedBy } from "./affected-tests-parts.mjs";
 
 export { specCandidates, specifiersOf } from "./affected-tests-parts.mjs";
 export { isTestPath, buildImportedBy };
 
-const HERE = import.meta.dirname;
-const SELF = import.meta.filename;
-const ROOT = path.resolve(HERE, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
 /** @typedef {{test: (rel: string) => boolean, why: string}} WideTrigger */
 /* `reasons` 的值按 `| undefined` 声明：它是给**读的人**看的说明（`note` / `skipped` 那些），
@@ -617,7 +616,7 @@ function main() {
       process.stdout.write("[]\n");
       return 0;
     }
-    const graph = buildImportedBy(new Set([...inputs.sourceFiles, ...inputs.testFiles]), readText);
+    const graph = graphForFace(inputs, readText);
     process.stdout.write(
       `${JSON.stringify(
         attributeAffected(changed, graph, inputs.testFiles, inputs.sourceFiles, inputs.tracked),
@@ -641,6 +640,7 @@ function main() {
           sourceFiles: inputs.sourceFiles,
           readText,
           knownFailed: KNOWN_FAILED_FILES,
+          graph: graphForFace(inputs, readText),
           tracked: inputs.tracked,
           launcherClosure: launcherClosureIfNeeded(changed),
         });
@@ -697,6 +697,6 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }
