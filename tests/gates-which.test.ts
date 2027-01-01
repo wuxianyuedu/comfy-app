@@ -4,7 +4,7 @@
  * 空改动面 / 取不到基线 / 不认识的旗标 ⇒ 退 2（= 没有结论），不是「没有问题」；`AGENTS.md` 那张人读表与 `scripts/docs/doc-reading-map.mjs` 双向对账，改一边忘另一边当场红。
  * ISSUE #6066 追加：改动面按「基线 + 工作区」合并算（本仓常态是先改再开分支，HEAD==基线时工作区那半不能被抹掉）；「收窄面登记表为空」与「登记表有项、本次没碰到」在渲染层分开说，不再共用同一句话。
  */
-import { execFileSync, type spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -22,6 +22,20 @@ import { INCREMENTAL_GATES } from "../scripts/ci/ci-incremental-gates.mjs";
 
 const SCRIPT = join(process.cwd(), "scripts", "gates", "gates-which.mjs");
 const AGENTS = join(process.cwd(), "AGENTS.md");
+
+/** 拆开 stdout / stderr 的 CLI 读数（`--json` 契约只认 stdout 是单个 JSON 文档）。 */
+function runSplit(args: Array<string> = []) {
+  const child = spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  return {
+    code: child.status ?? 1,
+    stdout: String(child.stdout),
+    stderr: String(child.stderr),
+  };
+}
 
 /** 一次 CLI 的读数形状。 */
 function run(args: Array<string> = []) {
@@ -51,6 +65,7 @@ describe("gates:which —— 参数解析", () => {
     expect(parseArgs(["--changed", "a.ts", "b/c.ts"])).toEqual({
       changed: ["a.ts", "b/c.ts"],
       help: false,
+      json: false,
       unknown: [],
     });
   });
@@ -59,6 +74,16 @@ describe("gates:which —— 参数解析", () => {
     expect(parseArgs(["--changed", "a.ts", "--help"])).toEqual({
       changed: ["a.ts"],
       help: true,
+      json: false,
+      unknown: [],
+    });
+  });
+
+  test("`--json` 单独识别（与文本模式互不串台）", () => {
+    expect(parseArgs(["--changed", "a.ts", "--json"])).toEqual({
+      changed: ["a.ts"],
+      help: false,
+      json: true,
       unknown: [],
     });
   });
@@ -464,6 +489,41 @@ describe("gates:which —— 入口本身", () => {
     expect(output).toContain("静态 import 图");
     expect(output).toContain("§13.5.25");
   }, 120_000);
+
+  test("`--json` ⇒ stdout 是单个 JSON 文档，四问事实与下一步都在，stderr 不夹带散文", () => {
+    const { code, stdout, stderr } = runSplit(["--changed", "src/lib/endpoints.ts", "--json"]);
+    expect(code).toBe(0);
+    expect(stderr).toBe("");
+    const doc = JSON.parse(stdout);
+    expect(doc).toMatchObject({
+      ok: true,
+      code: 0,
+      stage: "gates:which",
+      nextAction: "run-verify-changed",
+    });
+    expect(doc.files).toContain("src/lib/endpoints.ts");
+    expect(typeof doc.via).toBe("string");
+    expect(doc.gates).toHaveProperty("qualityGate");
+    expect(doc.gates).toHaveProperty("incremental");
+    expect(doc.tests).toHaveProperty("mode");
+    expect(doc.tests.tests.length).toBeGreaterThan(0);
+    expect(doc.docs.matched.map((x: { scope: string }) => x.scope)).toContain("lib 层边界与门禁");
+    expect(doc.e2e).toHaveProperty("specs");
+  }, 120_000);
+
+  test("失败路径 `--json`：错误写 stderr，stdout 仍只有一个 JSON 文档且 ok=false", () => {
+    const { code, stdout, stderr } = runSplit(["--changd", "src/lib/x.ts", "--json"]);
+    expect(code).toBe(2);
+    expect(stderr).toContain("--changd");
+    const doc = JSON.parse(stdout);
+    expect(doc).toMatchObject({
+      ok: false,
+      code: 2,
+      stage: "gates:which",
+      nextAction: "fix-invocation-or-baseline",
+    });
+    expect(doc.problems.join("\n")).toContain("--changd");
+  });
 
   test("默认档（按 git 改动面）：退出码 ∈ {0,2}，说话与退出码一致", () => {
     /* 不钉具体结果：这台机器/这份检出上「基线取不取得到」不是这条用例的前提。钉的是
