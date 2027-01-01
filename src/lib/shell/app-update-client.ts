@@ -205,7 +205,7 @@ async function readPendingTargetVersion(): Promise<
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     const state: unknown = await invoke("get_app_update_rollback_state");
-    const raw = isRecord(state) ? state.pendingTargetVersion : undefined;
+    const raw = isRecord(state) ? state["pendingTargetVersion"] : undefined;
     const pending = typeof raw === "string" ? raw.trim() : "";
     return { ok: true, pending: pending === "" ? null : pending };
   } catch (error) {
@@ -233,7 +233,7 @@ async function probeCoreHealth(fetchImpl: typeof fetch, timeoutMs: number): Prom
       return false;
     }
     const payload: unknown = await response.json();
-    return isRecord(payload) && payload.status === "ok";
+    return isRecord(payload) && payload["status"] === "ok";
   } catch {
     /* catch-ignore: 核心服务未就绪或探测超时按不健康处理，继续下一轮等待 */
     return false;
