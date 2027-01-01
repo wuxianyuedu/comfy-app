@@ -74,6 +74,17 @@ const HELP = `用法：
 `;
 
 /** 认得的旗标（拼错一律退 2：一份会写盘的入口上，「以为在录其实没录」是最贵的那种误读）。 */
+/** 默认输出口（两条：`console.log` / `console.error` 的返回是 void，不能写成箭头简写）。 */
+/** @param {string} line @returns {void} */
+function defaultSay(line) {
+  console.log(line);
+}
+
+/** @param {string} line @returns {void} */
+function defaultErr(line) {
+  console.error(line);
+}
+
 const KNOWN_FLAGS = new Set([
   "--last",
   "--since",
@@ -172,8 +183,8 @@ export function readRunSummary(root, runId) {
  */
 export function recordCommand(argv, root = ROOT, io = {}) {
   const now = io.now ?? new Date();
-  const say = io.out ?? ((line) => console.log(line));
-  const err = io.err ?? ((line) => console.error(line));
+  const say = io.out ?? defaultSay;
+  const err = io.err ?? defaultErr;
   const phase = getArgValue(argv, "--phase") ?? "understand";
   const name = getArgValue(argv, "--name") ?? "";
   const result = getArgValue(argv, "--result");
@@ -247,10 +258,11 @@ export function recordCommand(argv, root = ROOT, io = {}) {
     err(`${TAG} 事件没记上：${res.reason ?? "未知原因"}`);
     return 2;
   }
+  const truncNote = res.truncated === true ? "（大输出已截断，只留 sha256 引用）" : "";
+  const redactNote = res.redactions > 0 ? `（脱敏 ${res.redactions} 处）` : "";
   say(
     `${TAG} 已记 ${phase}${name ? ` · ${name}` : ""}${result === undefined ? "" : ` · ${result}`}` +
-      `${res.truncated === true ? "（大输出已截断，只留 sha256 引用）" : ""}` +
-      `${res.redactions > 0 ? `（脱敏 ${res.redactions} 处）` : ""} → ${res.runId}`,
+      `${truncNote}${redactNote} → ${res.runId}`,
   );
   return 0;
 }
@@ -265,8 +277,8 @@ export function recordCommand(argv, root = ROOT, io = {}) {
 export function main(argv = scriptArgs(), io = {}) {
   const root = io.root ?? ROOT;
   const now = io.now ?? new Date();
-  const out = io.stdout ?? ((line) => console.log(line));
-  const err = io.stderr ?? ((line) => console.error(line));
+  const out = io.stdout ?? defaultSay;
+  const err = io.stderr ?? defaultErr;
   const sub = argv[0] === "record" ? "record" : "report";
   const rest = sub === "record" ? argv.slice(1) : argv;
   const bad = rest.filter((a) => a.startsWith("-") && !KNOWN_FLAGS.has(a));

@@ -402,11 +402,12 @@ export function renderReport(agg, meta) {
   }
   lines.push("[dev:report] ▍逐 run");
   for (const r of agg.items) {
+    const issueNote = r.issue ? ` · #${r.issue}` : " · 未关联工单";
+    const branchNote = r.branch ? ` · ${r.branch}` : " · 未关联分支";
+    const prNote = r.pr ? ` · PR #${r.pr}` : "";
     lines.push(
       `[dev:report]   ${r.runId} · ${r.status} · ${secs(r.durationMs)} · 门禁 ${r.results.green}/${r.results.red}（绿/红）` +
-        `${r.issue ? ` · #${r.issue}` : " · 未关联工单"}` +
-        `${r.branch ? ` · ${r.branch}` : " · 未关联分支"}` +
-        `${r.pr ? ` · PR #${r.pr}` : ""} · ${r.displayPath}`,
+        `${issueNote}${branchNote}${prNote} · ${r.displayPath}`,
     );
   }
   return lines;
