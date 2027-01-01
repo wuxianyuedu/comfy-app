@@ -131,6 +131,10 @@ export type SettingsPageController = {
     message: string | null;
     /** 下载进度（bytes，total 可能为空），installing 时非空。 */
     progress: { downloaded: number; total?: number | undefined } | null;
+    /** 无回滚点确认弹窗是否打开（回滚点准备失败，等待用户明确确认）。 */
+    rollbackConfirmationOpen: boolean;
+    /** 最近一次或上次启动遗留的无回滚点警告（null = 无警告）。 */
+    rollbackWarning: string | null;
     /** 可用的远端版本号（available 时非空）。 */
     version: string | null;
   };
@@ -185,6 +189,8 @@ export type SettingsPageController = {
   /** 提交一次偏好局部补丁并立即落库（离散控件：开关 / 单选 / CPU 档位等）。
    *  成功静默、失败报错；返回本次结果供调用方回滚/刷新。 */
   commitPrefs: (patch: Partial<Settings>) => Promise<{ error?: string; ok: boolean }>;
+  /** 用户确认在无回滚点的情况下继续安装。 */
+  confirmInstallWithoutRollback: () => Promise<void>;
   createBackupNow: () => Promise<void>;
   /* 启动日志（log/services/*-runtime.log）：共用同一套「按会话切分 + 跟随 +
      刷新」的状态，见 `~/components/studio/logs/use-runtime-log-source`
@@ -202,6 +208,10 @@ export type SettingsPageController = {
   dbStudioStatusError: string | null;
   dbStudioStopping: boolean;
   dismissFlash: () => void;
+  /** 关闭无回滚点确认弹窗（取消继续）。 */
+  dismissRollbackConfirmation: () => void;
+  /** 关闭并清除持久化的无回滚点警告。 */
+  dismissRollbackWarning: () => void;
   /** 手动关掉保存失败提示。 */
   dismissSaveError: () => void;
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
