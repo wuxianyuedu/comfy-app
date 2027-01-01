@@ -41,8 +41,9 @@ export function runD0PreflightStage(ctx) {
     depsState: freshState,
   });
   if (!d0.run) {
-    if (d0.why !== null)
+    if (d0.why !== null) {
       log(formatD0PreRunLine({ failures: 0, total: 0, ms: 0, skippedLine: d0.why }));
+    }
     return { done: false };
   }
   let hookText = null;
@@ -90,7 +91,9 @@ export function runD0PreflightStage(ctx) {
   }
   /* 全绿：记 D0 凭证（全量清单）；deps-freshness 已在阶段 0 单独判过为 clean。 */
   const marked = markD0Proof({ root, tree: indexTree });
-  if (!marked.ok) log(`[ship] D0 预跑：凭证未记录（${marked.reason}）—— 不影响本次结论。`);
+  if (!marked.ok) {
+    log(`[ship] D0 预跑：凭证未记录（${marked.reason}）—— 不影响本次结论。`);
+  }
   codes.push(CODE.GREEN);
   return { done: false };
 }

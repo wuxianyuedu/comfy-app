@@ -463,7 +463,7 @@ async function main(argv) {
       }
       ledgerRef = ref;
       // oxfmt-ignore
-      if (applyD0LightProof({ root: ROOT, lightRecompute, commands, localTier, key, label: seg.label, results })) continue;
+      if (applyD0LightProof({ root: ROOT, lightRecompute, commands, localTier, key, label: seg.label, results })) { continue; }
       const captured = captureStdout(() =>
         baseCheckMany({
           commands,

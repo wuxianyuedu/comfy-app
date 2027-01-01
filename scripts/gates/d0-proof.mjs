@@ -89,11 +89,19 @@ export function readD0Proof(root) {
   try {
     const raw = fs.readFileSync(proofPath(root), "utf8");
     const parsed = /** @type {unknown} */ (JSON.parse(raw));
-    if (!parsed || typeof parsed !== "object") return null;
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
     const p = /** @type {Record<string, unknown>} */ (parsed);
-    if (p["version"] !== PROOF_VERSION || p["kind"] !== "d0") return null;
-    if (typeof p["tree"] !== "string" || typeof p["commandsSha256"] !== "string") return null;
-    if (typeof p["scriptsSha256"] !== "string" || typeof p["hookSha256"] !== "string") return null;
+    if (p["version"] !== PROOF_VERSION || p["kind"] !== "d0") {
+      return null;
+    }
+    if (typeof p["tree"] !== "string" || typeof p["commandsSha256"] !== "string") {
+      return null;
+    }
+    if (typeof p["scriptsSha256"] !== "string" || typeof p["hookSha256"] !== "string") {
+      return null;
+    }
     return /** @type {{version:1,kind:"d0",tree:string,commandsSha256:string,scriptsSha256:string,hookSha256:string,commandCount:number,passedAt:string}} */ (
       p
     );
@@ -147,7 +155,7 @@ export function currentHeadTree(root) {
  * @param {string} hookPath
  */
 export function loadD0Steps(root, hookPath = path.join(root, DEFAULT_HOOK)) {
-  let hookText = "";
+  let hookText;
   try {
     hookText = fs.readFileSync(hookPath, "utf8");
   } catch {
@@ -169,16 +177,30 @@ export function loadD0Steps(root, hookPath = path.join(root, DEFAULT_HOOK)) {
 export function checkD0Proof(input) {
   const { root, tree } = input;
   const hookPath = input.hookPath ?? path.join(root, DEFAULT_HOOK);
-  if (!tree) return { hit: false, reason: "取不到树哈希" };
+  if (!tree) {
+    return { hit: false, reason: "取不到树哈希" };
+  }
   const loaded = loadD0Steps(root, hookPath);
-  if (!loaded.ok) return { hit: false, reason: loaded.error };
+  if (!loaded.ok) {
+    return { hit: false, reason: loaded.error };
+  }
   const key = computeD0ProofKey({ root, hookPath, steps: loaded.steps });
   const proof = readD0Proof(root);
-  if (!proof) return { hit: false, reason: "没有本机 D0 凭证" };
-  if (proof.tree !== tree) return { hit: false, reason: "树哈希不匹配" };
-  if (proof.commandsSha256 !== key.commandsSha256) return { hit: false, reason: "D0 命令清单变了" };
-  if (proof.scriptsSha256 !== key.scriptsSha256) return { hit: false, reason: "D0 脚本内容变了" };
-  if (proof.hookSha256 !== key.hookSha256) return { hit: false, reason: "pre-commit 钩子内容变了" };
+  if (!proof) {
+    return { hit: false, reason: "没有本机 D0 凭证" };
+  }
+  if (proof.tree !== tree) {
+    return { hit: false, reason: "树哈希不匹配" };
+  }
+  if (proof.commandsSha256 !== key.commandsSha256) {
+    return { hit: false, reason: "D0 命令清单变了" };
+  }
+  if (proof.scriptsSha256 !== key.scriptsSha256) {
+    return { hit: false, reason: "D0 脚本内容变了" };
+  }
+  if (proof.hookSha256 !== key.hookSha256) {
+    return { hit: false, reason: "pre-commit 钩子内容变了" };
+  }
   return { hit: true, reason: null, proof, key: { ...key, tree } };
 }
 
@@ -188,9 +210,13 @@ export function checkD0Proof(input) {
 export function markD0Proof(input) {
   const { root, tree } = input;
   const hookPath = input.hookPath ?? path.join(root, DEFAULT_HOOK);
-  if (!tree) return { ok: false, reason: "取不到树哈希" };
+  if (!tree) {
+    return { ok: false, reason: "取不到树哈希" };
+  }
   const loaded = loadD0Steps(root, hookPath);
-  if (!loaded.ok) return { ok: false, reason: loaded.error };
+  if (!loaded.ok) {
+    return { ok: false, reason: loaded.error };
+  }
   const key = { ...computeD0ProofKey({ root, hookPath, steps: loaded.steps }), tree };
   const file = writeD0Proof(root, key);
   return { ok: true, file, key };
@@ -202,13 +228,17 @@ export function markD0Proof(input) {
  */
 export function applyD0LightProof(input) {
   const { root, lightRecompute, commands, localTier, key, label, results } = input;
-  if (!lightRecompute) return false;
+  if (!lightRecompute) {
+    return false;
+  }
   const proof = checkD0Proof({ root, tree: currentHeadTree(root) });
   const allD0 =
     commands.length > 0 &&
     commands.length === localTier.size &&
     commands.every((c) => localTier.has(c.label));
-  if (!proof.hit || !allD0) return false;
+  if (!proof.hit || !allD0) {
+    return false;
+  }
   console.log(
     `[premerge] D0 凭证命中（同一 HEAD 树 + 同一 D0 清单已全绿，${proof.proof?.passedAt ?? "?"}）→ 跳过 ${commands.length} 条重复执行（读自缓存）。`,
   );
@@ -232,15 +262,18 @@ function parseCli(argv) {
       a === "--check-head" ||
       a === "--mark-staged" ||
       a === "--mark-head"
-    )
+    ) {
       out.mode = a;
-    else if (a === "--root") out.root = argv[++i] ?? out.root;
-    else if (a === "--hook") out.hook = argv[++i] ?? out.hook;
+    } else if (a === "--root") {
+      out.root = argv[++i] ?? out.root;
+    } else if (a === "--hook") {
+      out.hook = argv[++i] ?? out.hook;
+    }
   }
   return out;
 }
 
-async function main() {
+function main() {
   const cli = parseCli(scriptArgs());
   const root = path.resolve(cli.root);
   const hookPath = cli.hook ? path.resolve(root, cli.hook) : path.join(root, DEFAULT_HOOK);
@@ -280,5 +313,5 @@ async function main() {
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename;
 if (isDirectRun) {
-  void main();
+  main();
 }

@@ -390,7 +390,9 @@ export async function runPreflightStage(ctx) {
 
   /* ── D0 预跑：命中同树凭证则跳过，否则执行并写凭证 ───────── */
   const d0Stage = runD0PreflightStage({ opt, root, staged, freshState, run, relay, log, codes });
-  if (d0Stage.done) return { action: "finish", codes };
+  if (d0Stage.done) {
+    return { action: "finish", codes };
+  }
 
   /* ── 合并态复算（ISSUE #5560）：「一处登记、人人改同一行」的那份清单，过不过 ──
    * #5548 的现场：本地把基线并进分支得到的那棵树全绿，而平台合成的合并态红在
