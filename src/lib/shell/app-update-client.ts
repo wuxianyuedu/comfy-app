@@ -1,3 +1,4 @@
+/* sequential-await: 健康确认轮询串行依赖上一拍请求结果 */
 // 应用自更新能力封装：Tauri updater（检测/下载/安装）+ process（重启）。
 //
 // 归属：壳交互（桌面侧能力），放 src/lib/<domain>-client.ts（AGENTS.md 硬规则 9：
@@ -9,7 +10,9 @@
 // （"Updater does not have any endpoints set."），不是返回 null；本客户端把它折成
 // 明确的「更新通道未配置」，不冒充「已是最新」。
 
+import { clamp } from "~/lib/clamp";
 import { errorText } from "~/lib/error-message";
+import { isRecord } from "~/lib/is-record";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 
 /** 一次「检测更新」的结果：是否有可用更新及其元信息。 */
@@ -149,18 +152,167 @@ async function prepareAppUpdateRollback(
 
 /**
  * 应用启动健康后调用：清除更新回滚 pending 状态（避免下次误判为失败启动）。
- * 非桌面壳 / 命令不可用时静默忽略。
+ * 非桌面壳 / 命令不可用时返回可读原因，不抛出。
  */
-export async function markAppUpdateHealthy(): Promise<void> {
+export async function markAppUpdateHealthy(): Promise<{ detail: string; ok: boolean }> {
   if (!isDesktopShell()) {
-    return;
+    return { ok: false, detail: NOT_SHELL };
   }
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("mark_app_update_healthy");
-  } catch {
-    /* catch-ignore: 健康标记仅清理更新回滚状态，旧壳或开发态无该命令时不应阻断启动 */
+    return { ok: true, detail: "已确认更新健康" };
+  } catch (error) {
+    return { ok: false, detail: errorText(error, "标记更新健康失败") };
   }
+}
+
+export type AppUpdateHealthOptions = {
+  /** 健康探测请求实现（测试注入用）。 */
+  fetchImpl?: typeof fetch;
+  /** 两次探测之间的间隔。 */
+  intervalMs?: number;
+  /** 首次健康后继续观察的时长，观察期结束再次确认才清除 pending。 */
+  observationMs?: number;
+  /** 单次探测请求的超时上限。 */
+  probeTimeoutMs?: number;
+  /** 等待核心服务就绪的总超时。 */
+  timeoutMs?: number;
+};
+
+export type AppUpdateHealthResult = {
+  detail: string;
+  ok: boolean;
+  /** 本次确认是否清除了待确认的更新状态。 */
+  pendingCleared: boolean;
+};
+
+const APP_HEALTH_ENDPOINT = "/api/health";
+const DEFAULT_HEALTH_TIMEOUT_MS = 120_000;
+const DEFAULT_HEALTH_INTERVAL_MS = 1000;
+const DEFAULT_HEALTH_OBSERVATION_MS = 5000;
+const DEFAULT_HEALTH_PROBE_TIMEOUT_MS = 5000;
+
+async function delay(ms: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, Math.max(0, ms));
+  });
+}
+
+async function readPendingTargetVersion(): Promise<
+  { detail: string; ok: false } | { ok: true; pending: string | null }
+> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const state: unknown = await invoke("get_app_update_rollback_state");
+    const raw = isRecord(state) ? state["pendingTargetVersion"] : undefined;
+    const pending = typeof raw === "string" ? raw.trim() : "";
+    return { ok: true, pending: pending === "" ? null : pending };
+  } catch (error) {
+    return {
+      ok: false,
+      detail: errorText(error, "读取更新回滚状态失败"),
+    };
+  }
+}
+
+async function probeCoreHealth(fetchImpl: typeof fetch, timeoutMs: number): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => {
+      controller.abort();
+    },
+    Math.max(1, timeoutMs),
+  );
+  try {
+    const response = await fetchImpl(APP_HEALTH_ENDPOINT, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const payload: unknown = await response.json();
+    return isRecord(payload) && payload["status"] === "ok";
+  } catch {
+    /* catch-ignore: 核心服务未就绪或探测超时按不健康处理，继续下一轮等待 */
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function waitForCoreHealth(
+  fetchImpl: typeof fetch,
+  deadline: number,
+  intervalMs: number,
+  probeTimeoutMs: number,
+): Promise<boolean> {
+  while (Date.now() < deadline) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      break;
+    }
+    if (await probeCoreHealth(fetchImpl, Math.min(probeTimeoutMs, remaining))) {
+      return true;
+    }
+    await delay(clamp(deadline - Date.now(), 0, intervalMs));
+  }
+  return false;
+}
+
+/**
+ * 更新后健康确认：只有存在待确认的更新时才等待核心服务就绪（/api/health 200 且
+ * status=ok），并在观察期结束再次确认后清除 pending 与清理备份。页面壳挂载本身
+ * 不再视为健康；超时或探测失败保留 pending 供下次启动重试/回滚。
+ */
+export async function confirmAppUpdateHealthy(
+  options: AppUpdateHealthOptions = {},
+): Promise<AppUpdateHealthResult> {
+  if (!isDesktopShell()) {
+    return { ok: false, detail: NOT_SHELL, pendingCleared: false };
+  }
+  const state = await readPendingTargetVersion();
+  if (!state.ok) {
+    return { ok: false, detail: state.detail, pendingCleared: false };
+  }
+  if (state.pending === null) {
+    return { ok: true, detail: "无待确认的更新状态", pendingCleared: false };
+  }
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS;
+  const intervalMs = options.intervalMs ?? DEFAULT_HEALTH_INTERVAL_MS;
+  const observationMs = options.observationMs ?? DEFAULT_HEALTH_OBSERVATION_MS;
+  const probeTimeoutMs = options.probeTimeoutMs ?? DEFAULT_HEALTH_PROBE_TIMEOUT_MS;
+  const deadline = Date.now() + Math.max(0, timeoutMs);
+
+  const healthy = await waitForCoreHealth(fetchImpl, deadline, intervalMs, probeTimeoutMs);
+  if (!healthy) {
+    return {
+      ok: false,
+      detail: `核心服务在 ${timeoutMs}ms 内未就绪，保留更新回滚状态`,
+      pendingCleared: false,
+    };
+  }
+
+  await delay(observationMs);
+  const observed = await probeCoreHealth(fetchImpl, probeTimeoutMs);
+  if (!observed) {
+    return {
+      ok: false,
+      detail: "观察期内核心服务不健康，保留更新回滚状态",
+      pendingCleared: false,
+    };
+  }
+  const marked = await markAppUpdateHealthy();
+  if (!marked.ok) {
+    return { ok: false, detail: marked.detail, pendingCleared: false };
+  }
+  return {
+    ok: true,
+    detail: `更新 ${state.pending} 已确认健康`,
+    pendingCleared: true,
+  };
 }
 
 /**
