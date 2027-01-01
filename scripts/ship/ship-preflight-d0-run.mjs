@@ -65,9 +65,9 @@ export function runD0PreflightStage(ctx) {
   }
   const indexTree = currentIndexTree(root);
   const proof = checkD0Proof({ root, tree: indexTree });
-  if (proof.hit && proof.proof) {
+  if (proof.hit) {
     log(
-      `[ship] D0 预跑：命中本机凭证（同一 index 树 + 同一 D0 清单已全绿，${proof.proof.passedAt}）→ 跳过 ${parsed.steps.length} 步重复执行。`,
+      `[ship] D0 预跑：命中本机凭证（同一 index 树 + 同一 D0 清单已全绿，${proof.proof?.passedAt ?? "?"}）→ 跳过 ${parsed.steps.length} 步重复执行。`,
     );
     codes.push(CODE.GREEN);
     return { done: false };
