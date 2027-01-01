@@ -200,7 +200,7 @@ function syncSchema() {
   if (pending.length > 0 && fs.existsSync(dbPath)) {
     const backup = createBackup(root);
     const notice = backupNotice(backup);
-    for (const line of notice.lines) {
+    for (const line of notice?.lines ?? []) {
       process.stdout.write(`[db:push] ${line}\n`);
     }
   }
