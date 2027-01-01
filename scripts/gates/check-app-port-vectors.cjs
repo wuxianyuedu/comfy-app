@@ -44,7 +44,7 @@ const NO_EXEC = "EACCES";
  * 为什么要在这里**抄一份**：本文件是 `.cjs`、且这条判据要能「不装依赖也跑」
  * （pre-commit 里排在 tsc / lint 之前，见文件头）。`src/lib/process/python-candidates.ts`
  * 是 TS，Node 的类型擦除不覆盖 `require`。所以候选表是**两份文本、一条判据** ——
- * `tests/ci-toolchain-selfcheck.test.ts` 与 `tests/app-port-cross-language.test.ts`
+ * `tests/ci-toolchain/python-engines-and-rust.test.ts` 与 `tests/app-port-cross-language.test.ts`
  * 那侧逐项对账，任何一侧漂了当场红。
  *
  * 排在 `py` 前面的理由与那份 TS 逐字相同：Windows 官方安装器落 `python.exe`，
@@ -165,7 +165,7 @@ function measurePythonOnce(/** @type {string} */ pyChecker) {
    * 节点被各判一次「没有」，一边静默少判、另一边红得与「压根没装」逐字同形）。
    *
    * 本文件是 `.cjs`，`require` 不到那份 `.ts`（Node 的类型擦除不覆盖 `require`），
-   * 所以这里是**两份文本 + 一条判据**：候选表由 `tests/ci-toolchain-selfcheck.test.ts`
+   * 所以这里是**两份文本 + 一条判据**：候选表由 `tests/ci-toolchain/python-engines-and-rust.test.ts`
    * 与 `src/lib/process/python-candidates.ts` 逐项对账，任一侧漂了当场红。
    *
    * `py` 必须带 `-3`：裸 `py` 与 `py -0` 都是「列出已装版本」并退非零，不带 `-3`

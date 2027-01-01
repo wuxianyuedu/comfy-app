@@ -398,7 +398,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
 
       /* 光放宽预算不够：放宽到 120s 之后**照旧超时**（`cnb-gt1-1k513ill4`：`timed out after 120000ms`）⇒ 这台节点真到不了 `cdn.playwright.dev`，镜像那一行才是让下载**到得了**的那件。
        * 少了它，这一步会以「超时」一直红，而人只会不断调那个数字；而它**推不出来**：Playwright 三个内置镜像全是同一族，`retryCount = 5` 的回退等于没有（实测 5 次同域名后 `Download failure, code=1`）。
-       * 对应读数与判据见 `tests/ci-toolchain-selfcheck.test.ts` 的「下载根由外面给」那组。
+       * 对应读数与判据见 `tests/ci-toolchain/install-idempotency-and-download-root.test.ts` 的「下载根由外面给」那组。
        */
       expect(
         stage,

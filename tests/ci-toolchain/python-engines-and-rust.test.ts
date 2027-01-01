@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：Python 候选表 / engines.node / Rust 取证 / 失败取证。
 import path from "node:path";
 import { describe, expect, it } from "vitest";
