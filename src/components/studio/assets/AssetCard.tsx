@@ -61,10 +61,9 @@ export const AssetCard = memo(
   }: AssetCardProps) => {
     const isVideo = asset.mediaType === "video";
     const selectable = onToggleSelect !== undefined;
-    /* 卡片主点击 = 打开详情：多选改由左上角独立的勾选框按钮承担，
-     * 不再让「点卡片任意处」切选择。主点击面是一枚铺满卡片的真 `<button>`（与勾选框、
-     * 操作按钮并列而不是嵌套，避免「按钮里套按钮」丢语义与键盘可达性）；内容层不吃
-     * 指针事件，点击穿透到主按钮，操作按钮组与勾选框抬到它上面。 */
+    /* 信息区主点击 = 打开详情（铺满信息区的真 `<button>`），封面媒体区独立承接
+     * 看图 / 看视频（位于遮罩之外、可被鼠标命中），两者不再互相覆盖；多选由左上角
+     * 独立勾选框承担，操作按钮组按原布局抬在信息区主按钮之上。 */
     return (
       <div
         className={cn(
@@ -78,16 +77,6 @@ export const AssetCard = memo(
           onDragStart?.(event, asset.id);
         }}
       >
-        <Button
-          aria-label={`查看 ${asset.name} 的详情`}
-          className="focus-visible:ring-ring/50 z-base absolute inset-0 h-auto w-auto cursor-pointer rounded-none border-0 bg-transparent p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:outline-none"
-          onClick={() => {
-            onOpenDetail(asset.id);
-          }}
-          size="default"
-          type="button"
-          variant="ghost"
-        />
         {/* 多选勾选框是独立的真按钮（role=checkbox，）：触屏 / 键盘都能直接到达。 */}
         {selectable && (
           <Button
@@ -109,7 +98,7 @@ export const AssetCard = memo(
             type="button"
             variant="ghost"
           >
-            {selected && <Check aria-hidden className="size-3" />}
+            {selected && <Check aria-hidden className="size-3" data-icon="inline-start" />}
           </Button>
         )}
         {/* ── 方形缩略图（设计稿定稿：图占主体、正方形）── */}
@@ -119,21 +108,25 @@ export const AssetCard = memo(
               无预览
             </span>
           ) : isVideo ? (
-            <ViewableVideo
-              alt={asset.name}
-              className="h-full w-full object-cover"
-              label={asset.name}
-              src={asset.localPath}
-            />
+            <div className="pointer-events-auto relative size-full">
+              <ViewableVideo
+                alt={asset.name}
+                className="h-full w-full object-cover"
+                label={asset.name}
+                src={asset.localPath}
+              />
+            </div>
           ) : asset.mediaType === "image" ? (
             /* 封面走 `SpriteCardCover`（ISSUE #6623）：投影给得出 `spriteFrame` 就只露第 0 帧，
              * 给不出（旧资产 / 非序列）按普通图片铺满 —— 与历史卡同一件、同一口径。 */
-            <SpriteCardCover
-              alt={asset.name}
-              label={asset.name}
-              spriteFrame={asset.spriteFrame}
-              src={asset.localPath}
-            />
+            <div className="pointer-events-auto relative size-full">
+              <SpriteCardCover
+                alt={asset.name}
+                label={asset.name}
+                spriteFrame={asset.spriteFrame}
+                src={asset.localPath}
+              />
+            </div>
           ) : (
             /* 音频 / 文档：没有可预览的画面，给占位图形 */
             <span className="text-ink-fainter flex size-full items-center justify-center">
@@ -161,7 +154,18 @@ export const AssetCard = memo(
         </div>
 
         {/* ── 信息区：名称 + 分类 · 子目录 + 参数完整度 + 操作 ── */}
-        <div className="pointer-events-none flex flex-col gap-1.5 p-3">
+        <div className="pointer-events-none relative flex flex-col gap-1.5 p-3">
+          {/* 信息区主点击 = 打开详情：不再铺满整张卡，封面媒体按钮单独占据缩略图区域。 */}
+          <Button
+            aria-label={`查看 ${asset.name} 的详情`}
+            className="focus-visible:ring-ring/50 z-base pointer-events-auto absolute inset-0 h-auto w-auto cursor-pointer rounded-none border-0 bg-transparent p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:outline-none"
+            onClick={() => {
+              onOpenDetail(asset.id);
+            }}
+            size="default"
+            type="button"
+            variant="ghost"
+          />
           <TruncatedText className="text-ink-strong truncate text-sm font-medium">
             {asset.name}
           </TruncatedText>
