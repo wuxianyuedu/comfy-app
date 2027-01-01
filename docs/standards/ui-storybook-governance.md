@@ -110,7 +110,7 @@ P1~P3 这类判据的**源码侧**由 `check-ui-primitives.cjs` 数（手写 `<b
 `in-data-[slot=button-group]:…` 档（只在外层真挂了 `data-slot="button-group"` 时生效）。
 
 **取不到 `cn` 实现或读不到 `button.tsx` ⇒ 退 2**：没有对照面就没有结论，退 0 会把它读成
-「全库没有丢类」（§13.5.8.2 那条「读不到输入被读成没有问题」）。
+「全库没有丢类」（13 §13.5.25 那条「读不到输入被读成没有问题」）。
 
 **它不改基元的档位写法**：全仓 `<Button className="…">` 的调用点数以百计，逐个重排是在
 赌样式回归。基元那一侧的接缝只有一句，写在 `button.tsx` 的文件头与 §16.8 台账里 ——
@@ -240,7 +240,7 @@ node scripts/devtools/storybook-check.mjs   # 枚举来源 + 组件覆盖率，�
    要在里面用 hook，把它抽成真组件（`react/rules-of-hooks` 会当场拦下，
    那条报错是对的）。
 
-**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/helpers/trpc-msw.ts`），
+**为什么不用 `vi.mock` / MSW**：测试侧确实有 MSW（`tests/harness/trpc-msw.ts`），
 但它转发给的是一个**测试 router**（预设数据）——那是测试的正当形态（断言的对象是
 管线，不是界面形态）。story 要的正好相反：「有后端 / 没后端分别长什么样」。所以
 注入层**不拦网络、不预置返回值**。
@@ -540,7 +540,7 @@ module-level store 里，story 里要「先按真形状写进 store 再摆」，
 | `filledProject`   | **有内容**的项目：四张真节点 + 三条连线（`emptyProject` 只摆空态引导卡）         |
 
 **`filledProject` 的节点走 `placeCanvasNode()`，不手写。** 这是全库建节点的唯一
-出口（规范 16 §16.2.4.38）：手写 `{ id, position, data: { kind: "image" } }` 只填了
+出口（规范 16 §16.2.3 的 P35）：手写 `{ id, position, data: { kind: "image" } }` 只填了
 两个字段，而节点渲染器读的是 `defaultData(kind)` 的**整套**默认值 —— 少一项
 （比如 `status`）画布上就是另一种形态（状态徽标读出 `undefined`）。落点用
 `flowPosition`（本就是画布坐标），所以 `placeCanvasNode` 不做屏幕换算、场景里写的

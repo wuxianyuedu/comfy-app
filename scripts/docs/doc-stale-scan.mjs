@@ -32,6 +32,11 @@ export {
 const ROOT = process.cwd();
 const SKIP = new Set(["node_modules", ".git", ".next", "dist", "coverage", "log", "temp"]);
 
+/** @param {string} file */
+export function isHistoricalDoc(file) {
+  return file.startsWith("docs/superpowers/specs/") || file.startsWith("docs/superpowers/plans/");
+}
+
 /**
  * 递归收 md 文件。
  * @param {string} dir
@@ -115,12 +120,32 @@ function main(argv) {
     const files = fs.statSync(full).isDirectory() ? walk(full) : [full];
     for (const file of files) {
       const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      let heading = "";
       lines.forEach((line, i) => {
+        const headingMatch = /^(?<marks>#{1,6})\s+(?<title>.+)$/.exec(line.trim());
+        if (headingMatch?.groups) {
+          heading = headingMatch.groups["title"] ?? "";
+        }
+        const lookahead = [];
+        for (let j = i + 1; j < Math.min(lines.length, i + 6); j += 1) {
+          const next = lines[j] ?? "";
+          if (next.trim() === "") {
+            break;
+          }
+          lookahead.push(next);
+        }
+        const sectionContext = `${heading}\n${line}\n${lookahead.join("\n")}`;
         for (const token of candidatesOf({ text: line, kind })) {
           /** @type {"ok" | "pending" | "stale" | null} */
           let verdict = null;
           if (kind === "path" && index !== null) {
-            verdict = classifyPath(token, index, line);
+            verdict = classifyPath(token, index, sectionContext);
+            if (
+              verdict === "stale" &&
+              isHistoricalDoc(path.relative(ROOT, file).replaceAll("\\", "/"))
+            ) {
+              verdict = "pending";
+            }
           } else if (kind === "command") {
             const known = scripts.has(token) || PNPM_BUILTINS.includes(token);
             verdict = known ? "ok" : "pending";
