@@ -37,6 +37,7 @@ export const ContentAssetGalleryDialog = ({
       >
         <Hint accessibleName label="关闭">
           <Button
+            aria-label="关闭"
             className="bg-subtle text-ink-soft hover:bg-surface-2 absolute top-4 right-4 rounded-full hover:text-white"
             onClick={(event) => {
               event.stopPropagation();
@@ -64,6 +65,7 @@ export const ContentAssetGalleryDialog = ({
           <>
             <Hint accessibleName label="上一张" wrap>
               <Button
+                aria-label="上一张"
                 className="bg-subtle text-ink-soft hover:bg-surface-2 absolute top-1/2 left-4 -translate-y-1/2 rounded-full hover:text-white"
                 disabled={images.length <= 1}
                 onClick={(event) => {
@@ -78,6 +80,7 @@ export const ContentAssetGalleryDialog = ({
             </Hint>
             <Hint accessibleName label="下一张" wrap>
               <Button
+                aria-label="下一张"
                 className="bg-subtle text-ink-soft hover:bg-surface-2 absolute top-1/2 right-4 -translate-y-1/2 rounded-full hover:text-white"
                 disabled={images.length <= 1}
                 onClick={(event) => {
