@@ -534,17 +534,18 @@ if (runtimeMode) {
   }, CLAIM_TICK_MS);
 }
 
-/** 收尾：停心跳与循环 → 回收在飞 comfy-cli（`cli-procs-shutdown.ts`，监督者重启不走入口）→ 退出。
- * @param {string} sig 触发它的信号名（两个注册点各给自己的那一个） */
-function shutdown(sig) {
+/** 收尾：停心跳与循环 → 回收在飞 comfy-cli（`cli-procs-shutdown.ts`）→ 退出。@param {string} sig 信号名 */
+async function shutdown(sig) {
   clearInterval(hb);
   if (claimHandle !== null) {
     clearInterval(claimHandle);
   }
   writeLine(`shutdown sig=${sig}`);
-  void (hostRuntime?.reapInFlightCliProcs(hostRuntime) ?? Promise.resolve(null))
-    .then((/** @param {string | null} */ line) => line !== null && writeLine(line))
-    .finally(() => process.exit(0));
+  const line = await (hostRuntime?.reapInFlightCliProcs(hostRuntime) ?? Promise.resolve(null));
+  if (line !== null) {
+    writeLine(line);
+  }
+  process.exit(0);
 }
 
 process.on("SIGTERM", () => {

@@ -22,13 +22,19 @@ export type CliProcHandle = { pid: number | undefined };
 
 /** 收尾回收要用的那几件（宿主注入；形状即 `host-runtime` 再导出的那几个）。 */
 export type ReapInFlightDeps = {
+  // perfectionist(sort-object-types)：三个键按字母排。
   /** 本进程在飞的 comfy-cli 子进程表（taskId → 句柄）。 */
   cliProcs: Map<string, CliProcHandle>;
-  /** 整树回收（硬规则 3 的唯一出口 `killProcessTree`）。 */
-  killProcessTree: (opts: { pid: number; detached: boolean; force: boolean }) => Promise<unknown>;
   /** 让 ComfyUI 停掉还在跑的那一轮（只杀 cli，它提交的 prompt 仍在服务端）。 */
   interrupt: () => Promise<unknown>;
+  /** 整树回收（硬规则 3 的唯一出口 `killProcessTree`）。 */
+  killProcessTree: (opts: ReapKillOptions) => Promise<unknown>;
 };
+
+/** 整树回收的入参（字段顺序按字母排：perfectionist 的 `sort-object-types`）。
+ *  值与 `~/lib/process/kill-process-tree` 的 `KillProcessTreeOptions` 同形（那几格
+ *  的 subset），宿主注入的就是它，这里只把「本模块用到的三格」写实。 */
+export type ReapKillOptions = { detached: boolean; force: boolean; pid: number };
 
 /**
  * 回收本进程在飞的所有 comfy-cli 子进程，并让 ComfyUI 中断当前这一轮；返回要写的
