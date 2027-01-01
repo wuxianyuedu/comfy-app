@@ -40,11 +40,14 @@ describe("ResultCard", () => {
     expect(screen.getByText("待开始")).toBeInTheDocument();
   });
 
-  it("kind=video 渲染 <video> 且 src 加前缀", () => {
+  it("kind=video 渲染 <video> 且 src 加前缀，画布结果卡默认不自动循环播放", () => {
     const { container } = render(
       <ResultCard kind="video" onReplace={vi.fn()} path="out/video.mp4" status="running" />,
     );
-    expect(container.querySelector("video")).toHaveAttribute("src", "/out/video.mp4");
+    const video = container.querySelector("video");
+    expect(video).toHaveAttribute("src", "/out/video.mp4");
+    expect(video?.autoplay).toBe(false);
+    expect(video?.loop).toBe(false);
     expect(screen.getByText("生成中…")).toBeInTheDocument();
   });
 
