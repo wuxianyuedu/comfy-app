@@ -11,6 +11,7 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { clamp } from "~/lib/clamp";
+import { isRecord } from "~/lib/is-record";
 import { task, parseJsonColumn, parseOptionalJsonColumn, type Task } from "~/server/db/schema";
 
 import type { TaskRepoDb } from "./repository-task-impl-types";
@@ -152,6 +153,111 @@ function createTaskCreateSection(db: TaskRepoDb) {
             })
             .returning();
           return firstRowRequired(rows, "任务插入");
+        },
+        { behavior: "immediate" },
+      );
+    },
+
+    /**
+     * 重试入队：新 QUEUED 行与原任务 params 里的「已重试」标记在同一个 immediate
+     * 事务里完成；带项目 + 镜头时在同一事务内复用活动任务守卫，已有活动任务返回
+     * null，不允许留下半写状态。
+     */
+    async createRetryQueuedForUser(input: {
+      originalId: string;
+      userId: string;
+      type: string;
+      prompt: string;
+      negativePrompt?: string | null | undefined;
+      params: unknown;
+      workflowName: string;
+      workflowSnapshot?: unknown;
+      projectId?: string | null;
+      shotId?: string | null;
+      referenceImages?: unknown;
+      parentId?: string | null;
+      priority?: number;
+      claimedBy?: "inline" | "host" | null;
+      execPayload?: unknown;
+    }): Promise<Task | null> {
+      const projectId = input.projectId ?? null;
+      const shotId = input.shotId ?? null;
+      return db.transaction(
+        async (tx) => {
+          if (projectId !== null && shotId !== null) {
+            const occupied = await tx
+              .select({ id: task.id })
+              .from(task)
+              .where(
+                and(
+                  eq(task.userId, input.userId),
+                  eq(task.projectId, projectId),
+                  eq(task.shotId, shotId),
+                  inArray(task.status, ["QUEUED", "RUNNING"]),
+                ),
+              )
+              .limit(1);
+            if (occupied.length > 0) {
+              return null;
+            }
+          }
+          const rows = await tx
+            .insert(task)
+            .values({
+              userId: input.userId,
+              type: input.type,
+              prompt: input.prompt,
+              negativePrompt: input.negativePrompt ?? null,
+              params: parseJsonColumn("task.params", input.params, input.userId),
+              workflowName: input.workflowName,
+              projectId,
+              shotId,
+              referenceImages: parseOptionalJsonColumn(
+                "task.referenceImages",
+                input.referenceImages,
+                input.userId,
+              ),
+              workflowSnapshot: parseOptionalJsonColumn(
+                "task.workflowSnapshot",
+                input.workflowSnapshot,
+                input.userId,
+              ),
+              claimedBy: input.claimedBy ?? null,
+              execPayload: parseOptionalJsonColumn(
+                "task.execPayload",
+                input.execPayload ?? null,
+                input.userId,
+              ),
+              parentId: input.parentId ?? input.originalId,
+              priority: input.priority ?? 0,
+              status: "QUEUED",
+            })
+            .returning();
+          const created = firstRowRequired(rows, "任务插入");
+          const originalRows = await tx
+            .select({ params: task.params })
+            .from(task)
+            .where(and(eq(task.id, input.originalId), eq(task.userId, input.userId)))
+            .limit(1);
+          const original = originalRows[0];
+          if (!original) {
+            throw new Error(`任务不存在: ${input.originalId}`);
+          }
+          const base =
+            isRecord(original.params) && !Array.isArray(original.params)
+              ? { ...original.params }
+              : {};
+          await tx
+            .update(task)
+            .set({
+              params: parseJsonColumn(
+                "task.params",
+                { ...base, retriedAt: new Date().toISOString(), retriedTaskId: created.id },
+                input.originalId,
+              ),
+            })
+            .where(and(eq(task.id, input.originalId), eq(task.userId, input.userId)));
+          return created;
         },
         { behavior: "immediate" },
       );
