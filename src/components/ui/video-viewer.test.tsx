@@ -256,7 +256,7 @@ describe("ViewableVideo", () => {
   });
 
   it("显式开启自动预览时随视口进入 / 离开暂停与恢复", () => {
-    const callbacks: IntersectionObserverCallback[] = [];
+    const callbacks: Array<IntersectionObserverCallback> = [];
     vi.stubGlobal(
       "IntersectionObserver",
       class {
@@ -280,9 +280,25 @@ describe("ViewableVideo", () => {
       .mockImplementation(() => undefined);
     const view = render(<ViewableVideo alt="结果视频" autoPlay src={SRC} />);
     const thumb = view.container.querySelector("video")!;
-    const entry = (isIntersecting: boolean): IntersectionObserverEntry =>
-      ({ isIntersecting, target: thumb }) as unknown as IntersectionObserverEntry;
-    const noop = {} as IntersectionObserver;
+    const rect = thumb.getBoundingClientRect();
+    const entry = (isIntersecting: boolean): IntersectionObserverEntry => ({
+      boundingClientRect: rect,
+      intersectionRatio: isIntersecting ? 1 : 0,
+      intersectionRect: rect,
+      isIntersecting,
+      rootBounds: null,
+      target: thumb,
+      time: 0,
+    });
+    const noop: IntersectionObserver = {
+      disconnect: () => undefined,
+      observe: () => undefined,
+      root: null,
+      rootMargin: "0px",
+      takeRecords: () => [],
+      thresholds: [],
+      unobserve: () => undefined,
+    };
     const callback = callbacks.at(0);
     if (callback === undefined) {
       throw new Error("IntersectionObserver 未创建");
