@@ -50,7 +50,7 @@ export const PATTERNS = [
     id: "stdoutWrite",
     label: "裸 process.stdout.write",
     re: /process\.stdout\.write\(/,
-    runtime: "lib/gate.mjs 的 emitGateResult / formatGateJson",
+    runtime: "lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout",
   },
   {
     id: "argvSlice",

@@ -36,6 +36,19 @@ export function formatGateJson(result, options = {}) {
 }
 
 /**
+ * 原样写一段文本到 stdout（不追加换行，换行由调用方给）。
+ *
+ * 公共层统一托管 stdout 出口：脚本不再散落裸 `process.stdout.write`，流式分片、
+ * 不带换行的 `--json` 这类形态也能保持逐字语义。
+ *
+ * @param {string} text
+ * @returns {void}
+ */
+export function writeStdout(text) {
+  process.stdout.write(String(text));
+}
+
+/**
  * 按 `--json` 档输出标准结果并返回退出码；非 JSON 档由调用方自己打人读输出。
  *
  * @param {{ok?: boolean, code?: number, problems?: unknown[], details?: unknown}} result
