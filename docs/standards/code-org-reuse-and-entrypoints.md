@@ -262,8 +262,8 @@ D 组（钩子日志里 `── check: 入口重依赖静态可达性`）。
 
 - `pnpm tauri` / `pnpm playwright`：pnpm 直接解析 `node_modules/.bin` 里的**二进制名**，那本来就不在
   `scripts` 里。名字空间是**三层**（脚本 / 本地 bin / pnpm 内建动词），只比第一层必然误报；
-- `pnpm v12.4.1` / `pnpm ENOENT` / `pnpm to`：散文里提到「pnpm」这个词，不是命令；
-- `pnpm check:visual`：那是**历史叙述**——那条入口连同 `GATES.visual` 已被撤销（§11.8），
+- `v12.4.1` / `ENOENT` / `to` 这类词：散文里提到「pnpm」这个词，不是命令；
+- `check:visual`：那是**历史叙述**——那条入口连同 `GATES.visual` 已被撤销（§11.8），
   文档讲的是「撤掉了什么」。
 
 第三类尤其致命：**文档合法地会写已经不存在的入口**，那不是漂移，是记录。所以这一格的兜底用已有两条——
