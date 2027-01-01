@@ -9,16 +9,33 @@ import { uniqueStamp } from "~/lib/unique-id";
 import { errorMessage } from "~/lib/error-message";
 import { MAX_COMMAND_CHARS, MAX_RUN_MS } from "~/lib/console/console-limits";
 import { parseConsoleLine } from "~/lib/console/console-catalog";
-import { isLoopbackRequest } from "~/lib/console/console-guard";
+import {
+  consoleListenGate,
+  isLoopbackRequest,
+  LISTEN_HOST_ENV_KEY,
+} from "~/lib/console/console-guard";
 import { consoleSlot, recordConsoleHistory } from "~/lib/console/console-registry";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /**
  * 端点：POST /api/console/run —— 应用内控制台唯一执行入口（ISSUE #1327）：体 `{ command: string }`，回 SSE 流 `start`→`out`→`exit`，
- * 流结束即命令结束（一次性输出无需回放，代价是流中断即回收命令）。守卫三道缺一不可：回环 `isLoopbackRequest`（判据贴本层）
- * → 会话 `requireRequestUser` → `parseConsoleLine`（不经平台 shell）；**刻意不做**危险命令黑名单（拦不住 `node -e`，只会让人以为拦得住）。
+ * 流结束即命令结束（一次性输出无需回放，代价是流中断即回收命令）。守卫四道缺一不可：
+ * 监听地址 `consoleListenGate`（唯一可靠那道：`Host` / `Origin` 是客户端自报的，非浏览器客户端随手可伪造）
+ * → 请求头 `isLoopbackRequest`（只挡 DNS rebinding 与跨站脚本那族）→ 会话 `requireRequestUser`
+ * → `parseConsoleLine`（不经平台 shell）；**刻意不做**危险命令黑名单（拦不住 `node -e`，只会让人以为拦得住）。
  */
 export async function POST(req: NextRequest) {
+  /* 第一位是监听地址：非回环监听（`-H 0.0.0.0` / 端口转发 / 反代）直接整条路由关掉，
+   * 因为那时不存在任何能证明「对端是本机」的请求头判据（见 console-guard 文件头）。 */
+  const listenGate = consoleListenGate(process.env[LISTEN_HOST_ENV_KEY]);
+  if (!listenGate.ok) {
+    return NextResponse.json(
+      apiErrorBody(null, listenGate.reason, { reason: "non-loopback-listen" }),
+      {
+        status: 403,
+      },
+    );
+  }
   if (!isLoopbackRequest(req.headers)) {
     return NextResponse.json(
       apiErrorBody(null, "控制台只允许从本机访问", {
