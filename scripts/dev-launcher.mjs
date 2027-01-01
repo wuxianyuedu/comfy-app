@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // 启动编排器 —— **全平台唯一实现**（`pnpm dev` / 双击链路 / `pnpm tauri dev`
 // 都走这里，见 docs/standards/launch-and-build.md §3）。
-//
 // 为什么是唯一实现：
 //   · 同一件「启动一个能用的开发环境」此前有两套编排（Windows 的 .ps1 与
 //     POSIX 的 .mjs）。两套各自演进 → 平台间行为不一致，且只能靠「记得同步
@@ -10,7 +9,6 @@
 //     Windows 特有的只有**进程机制**（回收走 taskkill）与**入口形态**
 //     （双击 .ps1 / 启动器 exe）。前者收在 src/lib/process/kill-process-tree.ts，
 //     后者收在平台判据模块（scripts/launcher-core/*），本文件不再摸平台。
-//
 // 职责（与 .ps1 版逐项对齐，两侧同契约同产物）：
 //   预检（.env / 工具链 / node_modules / pnpm 版本）→ 端口（app-port.mjs 单一
 //   事实源）→ .next 缓存指纹 → 拉起 dev server（自建进程组）→ 可选拉起桌面壳
@@ -99,11 +97,13 @@ import {
 } from "./dev-launcher-facade.mjs";
 
 export * from "./dev-launcher-facade.mjs";
+import { scriptArgs } from "./lib/cli.mjs";
+import { writeStdout } from "./lib/gate.mjs";
 /**
  * 主流程：回收孤儿 → 预检 → 端口 → 缓存 → 起服务 →（可选）起壳 → 等就绪 → 常驻。
  * @param {string[]} [argv] @returns {Promise<number>} 退出码（0 正常，非 0 已打印可行动作）
  */
-export async function run(argv = process.argv.slice(2)) {
+export async function run(argv = scriptArgs()) {
   const args = parseArgs(argv);
   const startedAt = Date.now();
   /** 启动耗时时间线（ISSUE #4185）：与 startedAt 同一刻起算，偏移口径一致。 */
@@ -521,7 +521,7 @@ export async function run(argv = process.argv.slice(2)) {
 // 直跑（被 import 时不执行）：供测试复用上面这些纯函数。
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (process.env["COMFYAPP_LAUNCHER_DRY_RUN"] === "1") {
-    process.stdout.write("dry-run：未启动任何进程\n");
+    writeStdout("dry-run：未启动任何进程\n");
   } else {
     try {
       process.exit(await run());

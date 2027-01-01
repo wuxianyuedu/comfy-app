@@ -10,7 +10,7 @@
  * （`reapStaleRunningTasks` 对 host 片取消 60s 年龄门槛）。
  *
  * 为什么不把重启逻辑放进各个启动入口：四个入口里 `dev.mjs` / `start.mjs` 都阻塞在
- * `spawnSync(next)` 上，事件循环不转，子进程 `exit` 回调不会执行；而 `dev-launcher`
+ * 同步起 Next 的调用上，事件循环不转，子进程 `exit` 回调不会执行；而 `dev-launcher`
  * 与 `standalone-runtime` 的事件循环形态又各自不同。监督者作为独立进程由
  * `maybeSpawnExecutorHost` / `standalone-runtime` 统一起起，四条入口一次覆盖，
  * 且宿主与监督者在同一个进程组里（POSIX 组回收 / Windows `taskkill /T` 都能收整树）。
@@ -33,6 +33,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+
+import { writeStdout } from "../lib/gate.mjs";
 import { spawn } from "node:child_process";
 
 const ROOT = process.cwd();
@@ -104,7 +106,7 @@ function localStamp() {
  */
 function note(message) {
   const line = `[${localStamp()}] [INFO] [executor-host-supervisor] ${message}`;
-  process.stdout.write(`${line}\n`);
+  writeStdout(`${line}\n`);
   try {
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
     fs.appendFileSync(logPath, `${line}\n`, "utf8");

@@ -240,7 +240,8 @@ describe("check-scripts-runtime-ratchet —— 迁移进度与分批计划", () 
     expect(progress.migrated).toBeLessThanOrEqual(progress.face);
     /* `cleanFiles` = 一条形态都不占的面 − 与 `migrated` 口径不同，两条腿各自自洽 */
     expect(progress.cleanFiles).toBe(progress.face - progress.pendingFiles);
-    expect(progress.pendingFiles).toBeGreaterThan(0);
+    const pendingUnique = new Set(Object.values(measured.hits).flat());
+    expect(progress.pendingFiles).toBe(pendingUnique.size);
     /* 两个数**口径不同**：`migrated` 是「真的 import 了公共层」（可含仍命中形态的脚本，
      * 也可少算一条形态都不占但没 import 的脚本），所以两者不能互相换算。 */
     expect(migratedScripts(ROOT).length).toBeGreaterThan(0);

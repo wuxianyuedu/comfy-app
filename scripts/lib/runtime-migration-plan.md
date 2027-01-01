@@ -10,13 +10,13 @@
 
 ## 进度
 
-- 待迁移面：**701 份** = 仍待迁（命中至少一条形态）**16 份** + 干净（一条都不占）**685 份**
-- 其中已 import 公共层的脚本：**273 / 701 份**（与上一行的两类口径不同、可重叠，**不可相加**）
-- 三条形态命中合计：**24 份次**（较上一批 −159）
+- 待迁移面：**701 份** = 仍待迁（命中至少一条形态）**0 份** + 干净（一条都不占）**701 份**
+- 其中已 import 公共层的脚本：**280 / 701 份**（与上一行的两类口径不同、可重叠，**不可相加**）
+- 三条形态命中合计：**0 份次**（较上一批 −24）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **9 份** · 上一批 36 份 · 较上批 −27 → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite`（裸 process.stdout.write）：剩余 **10 份** · 上一批 49 份 · 较上批 −39 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice`（自取 process.argv.slice(2)）：剩余 **5 份** · 上一批 98 份 · 较上批 −93 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **0 份** · 上一批 9 份 · 较上批 −9 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite`（裸 process.stdout.write）：剩余 **0 份** · 上一批 10 份 · 较上批 −10 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice`（自取 process.argv.slice(2)）：剩余 **0 份** · 上一批 5 份 · 较上批 −5 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。
 
@@ -51,8 +51,8 @@
 
 ### B5 · 顶层单件与启动编排（<top> / launcher-core）（风险 高 · 目标第 5 周）
 
-- 剩余：**16 份**（argvSlice 5 / stdoutWrite 10 / spawnDirect 9）
-- 域：`<top>` 8 份 · `launcher-core` 8 份
+- 剩余：**0 份**
+- 域：
 - 为什么这一批：含壳运行期按路径引用的入口（dev-launcher / standalone-runtime / reap-process）与进程回收编排，路径与进程树语义都不能动；放最后，此时前四批已经给出可复制的做法。
 
 ## 验收口径（每批的「完成定义」）
@@ -75,35 +75,11 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**9 份** → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite` — 裸 process.stdout.write：**10 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice` — 自取 process.argv.slice(2)：**5 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**0 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite` — 裸 process.stdout.write：**0 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice` — 自取 process.argv.slice(2)：**0 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 ## 按域待迁移份数
 
-- `<top>`（顶层单件入口）：8 份
-- `launcher-core`（启动编排（壳 / 端口 / 进程））：8 份
 
 ## 逐文件（按域）
-
-### <top>（顶层单件入口）— 8 份
-
-- `scripts/dev-launcher-facade.mjs` — argvSlice
-- `scripts/dev-launcher.mjs` — argvSlice / stdoutWrite
-- `scripts/dev.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/executor-host.mjs` — argvSlice
-- `scripts/install-git-hooks.mjs` — spawnDirect / stdoutWrite
-- `scripts/reap-process.mjs` — stdoutWrite
-- `scripts/standalone-runtime.mjs` — spawnDirect / stdoutWrite
-- `scripts/start.mjs` — argvSlice / spawnDirect / stdoutWrite
-
-### launcher-core（启动编排（壳 / 端口 / 进程））— 8 份
-
-- `scripts/launcher-core/command-echo.mjs` — stdoutWrite
-- `scripts/launcher-core/corepack.mjs` — spawnDirect
-- `scripts/launcher-core/dev-shell-update.mjs` — stdoutWrite
-- `scripts/launcher-core/executor-host-supervisor.mjs` — spawnDirect / stdoutWrite
-- `scripts/launcher-core/log.mjs` — stdoutWrite
-- `scripts/launcher-core/node-runner.mjs` — spawnDirect
-- `scripts/launcher-core/runtime-heal.mjs` — spawnDirect
-- `scripts/launcher-core/shell.mjs` — spawnDirect

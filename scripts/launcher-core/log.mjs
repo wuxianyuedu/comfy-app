@@ -15,6 +15,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { writeStdout } from "../lib/gate.mjs";
+
 /** current/ 下的分区（与 §4 同一布局，禁止新目录）。 */
 export const LOG_DIRS = {
   launcher: "launcher",
@@ -196,7 +198,7 @@ export function createLogSink(
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const name = LEVELS[level] ?? LEVELS.INFO;
       const line = `[${localTimestamp()}] [${name}] ${formatPrefix(runId, tag)}${message}`;
-      process.stdout.write(`${line}\n`);
+      writeStdout(`${line}\n`);
       pending += `${line}\n`;
       if (pending.length >= 16 * 1024) {
         flush();

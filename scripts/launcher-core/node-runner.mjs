@@ -13,7 +13,7 @@
 //   ② 退出码：`status` 是数字才可信，`null` 一律当**失败**（不是 0）；
 //   ③ 「起不来」（`error`）与「跑完非零退出」分开报，前者要看 `error.code`。
 
-import { spawnSync } from "node:child_process";
+import { runCommand } from "../lib/proc.mjs";
 
 /** 起 node 脚本用的可执行文件：当前解释器自身。
  *
@@ -93,11 +93,10 @@ export function runNodeScript({ script, args = [], cwd, timeoutMs = 600_000, ver
   const command = [nodeExecutable(), script, ...args].join(" ");
   let result;
   try {
-    result = spawnSync(nodeExecutable(), [script, ...args], {
+    result = runCommand(nodeExecutable(), [script, ...args], {
       cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: timeoutMs,
+      timeoutMs,
+      echo: false,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
