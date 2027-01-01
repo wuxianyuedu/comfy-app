@@ -10,6 +10,79 @@ import { comfyImageUrl } from "~/lib/media/media-url";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import type { SampleProgressText } from "~/lib/progress";
 
+const MediaDropZone = ({
+  isPic,
+  onUploadFile,
+}: {
+  isPic: boolean;
+  onUploadFile?: ((file: File) => void | Promise<void>) | undefined;
+}) => {
+  const [isDropOver, setIsDropOver] = React.useState(false);
+  return (
+    /* oxlint-disable-next-line jsx_a11y/no-static-element-interactions -- DnD 落点，不是点击交互 */
+    <div
+      className={`nodrag nopan text-ink-soft flex h-65 w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed transition-colors ${
+        isDropOver
+          ? "text-ink-bright border-primary/70 bg-primary/10"
+          : "border-ink-fainter bg-canvas-deep hover:text-ink-bright hover:border-ink-soft"
+      }`}
+      onDragLeave={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsDropOver(false);
+      }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const types = [...event.dataTransfer.types];
+        if (types.includes("Files") && !isDropOver) {
+          setIsDropOver(true);
+        }
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsDropOver(false);
+        const f = event.dataTransfer.files[0];
+        if (f && onUploadFile) {
+          void onUploadFile(f);
+        }
+      }}
+      onMouseDown={(event) => {
+        event.stopPropagation();
+      }}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+    >
+      <Icon className="opacity-60" name={isPic ? "image" : "film"} size={38} />
+      <span className="text-xs">{isPic ? "拖入上传图片" : "拖入上传视频"}</span>
+    </div>
+  );
+};
+
+const GalleryCountBadge = ({
+  imageCount,
+  onOpenGallery,
+}: {
+  imageCount: number;
+  onOpenGallery: () => void;
+}) => {
+  return (
+    <Hint label={`查看全部 ${imageCount} 张图片`}>
+      <Button
+        className="hover:bg-primary/80 text-3xs absolute top-2.5 right-2.5 h-auto min-w-5 rounded-full bg-black/70 px-1.5 font-medium text-white/90 tabular-nums shadow-md ring-1 ring-white/10 hover:text-white"
+        onClick={onOpenGallery}
+        size="icon-xs"
+        variant="ghost"
+      >
+        {imageCount}
+      </Button>
+    </Hint>
+  );
+};
+
 export const ContentAssetMediaPreview = ({
   accent,
   data,
@@ -82,78 +155,5 @@ export const ContentAssetMediaPreview = ({
         <GalleryCountBadge imageCount={imageCount} onOpenGallery={onOpenGallery} />
       )}
     </>
-  );
-};
-
-const MediaDropZone = ({
-  isPic,
-  onUploadFile,
-}: {
-  isPic: boolean;
-  onUploadFile?: ((file: File) => void | Promise<void>) | undefined;
-}) => {
-  const [isDropOver, setIsDropOver] = React.useState(false);
-  return (
-    /* oxlint-disable-next-line jsx_a11y/no-static-element-interactions -- DnD 落点，不是点击交互 */
-    <div
-      className={`nodrag nopan text-ink-soft flex h-65 w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed transition-colors ${
-        isDropOver
-          ? "text-ink-bright border-primary/70 bg-primary/10"
-          : "border-ink-fainter bg-canvas-deep hover:text-ink-bright hover:border-ink-soft"
-      }`}
-      onDragLeave={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setIsDropOver(false);
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const types = [...event.dataTransfer.types];
-        if (types.includes("Files") && !isDropOver) {
-          setIsDropOver(true);
-        }
-        event.dataTransfer.dropEffect = "copy";
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setIsDropOver(false);
-        const f = event.dataTransfer.files[0];
-        if (f && onUploadFile) {
-          void onUploadFile(f);
-        }
-      }}
-      onMouseDown={(event) => {
-        event.stopPropagation();
-      }}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-      }}
-    >
-      <Icon className="opacity-60" name={isPic ? "image" : "film"} size={38} />
-      <span className="text-xs">{isPic ? "拖入上传图片" : "拖入上传视频"}</span>
-    </div>
-  );
-};
-
-const GalleryCountBadge = ({
-  imageCount,
-  onOpenGallery,
-}: {
-  imageCount: number;
-  onOpenGallery: () => void;
-}) => {
-  return (
-    <Hint label={`查看全部 ${imageCount} 张图片`}>
-      <Button
-        className="hover:bg-primary/80 text-3xs absolute top-2.5 right-2.5 h-auto min-w-5 rounded-full bg-black/70 px-1.5 font-medium text-white/90 tabular-nums shadow-md ring-1 ring-white/10 hover:text-white"
-        onClick={onOpenGallery}
-        size="icon-xs"
-        variant="ghost"
-      >
-        {imageCount}
-      </Button>
-    </Hint>
   );
 };
