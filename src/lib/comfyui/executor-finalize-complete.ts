@@ -18,7 +18,9 @@
 // PURE_NODE_HOSTS 是"标方向 + 消化 scanner unguarded"，**不是**「现在就能在纯
 // Node 里 import 本模块」的承诺。
 import { promises as fs } from "node:fs";
+import { errorText } from "~/lib/error-message";
 import { extractRuntimeParams } from "./executor-outputs";
+import { rollbackSavedArtifacts } from "./executor-finalize-rollback";
 import { taskOutputDir, taskOutputUrl } from "~/lib/media/output-paths";
 import { fetchHistoryEntry, type ComfyHistoryEntry } from "./executor-history";
 import { kickQueue } from "./executor-continuation";
@@ -42,6 +44,24 @@ import {
   logHistoryVerdict,
   resolveCompleteContext,
 } from "./executor-finalize-complete-parts";
+
+/**
+ * 收口未落库时回滚本次已下载的产物文件，失败项逐条写任务日志。
+ */
+async function cleanupSavedArtifacts(
+  taskId: string,
+  dir: string,
+  saved: Array<{ localPath: string }>,
+): Promise<void> {
+  const failures = await rollbackSavedArtifacts(dir, saved);
+  for (const failure of failures) {
+    log(
+      taskId,
+      "warn",
+      `成功收口回滚产物失败：${failure.file} — ${errorText(failure.error, "回滚产物")}`,
+    );
+  }
+}
 
 export async function completeInner(
   taskId: string,
@@ -137,6 +157,7 @@ export async function completeInner(
    *  这条任务判过终态，就不再覆盖，避免「执行日志说成功、应用日志说失败」
    *  这类矛盾（反之亦然）。 */
   if (!claimFinalize(taskId)) {
+    await cleanupSavedArtifacts(taskId, dir, saved);
     log(taskId, "warn", "跳过重复收口：终态已由其它路径落库（本次结果：成功）");
     releaseDispatchSlot(taskId);
     kickQueue();
@@ -146,28 +167,35 @@ export async function completeInner(
    * createImages 失败会留下「SUCCEEDED 但 0 行产物」的半态；两写同为同连接
    * 纯 DB 写，收进一个 immediate 事务，失败整体回滚（任务保持 RUNNING，
    * 回收器下一轮对账）。重试预算仍只罩这一整段（writeTerminal 的口径不变）。 */
-  const outcome = await writeTerminal(taskId, "成功收口", () =>
-    taskRepository.finalizeSuccessWithImages(
-      taskId,
-      {
-        resultImages: saved,
-        params: taskParamsPatched,
-        ...(workflowSnapshot ? { workflowSnapshot } : {}),
-      },
-      saved.map((s2, i) => ({
-        localPath: s2.localPath,
-        sortIndex: i,
-        isCover: i === 0,
-        mediaType: s2.mediaType,
-        seed: actualSeed === undefined ? (reqSeed ?? null) : String(actualSeed),
-        width: s2.mediaType === "image" ? (reqW ?? null) : null,
-        height: s2.mediaType === "image" ? (reqH ?? null) : null,
-      })),
-    ),
-  );
+  let outcome: string;
+  try {
+    outcome = await writeTerminal(taskId, "成功收口", () =>
+      taskRepository.finalizeSuccessWithImages(
+        taskId,
+        {
+          resultImages: saved,
+          params: taskParamsPatched,
+          ...(workflowSnapshot ? { workflowSnapshot } : {}),
+        },
+        saved.map((s2, i) => ({
+          localPath: s2.localPath,
+          sortIndex: i,
+          isCover: i === 0,
+          mediaType: s2.mediaType,
+          seed: actualSeed === undefined ? (reqSeed ?? null) : String(actualSeed),
+          width: s2.mediaType === "image" ? (reqW ?? null) : null,
+          height: s2.mediaType === "image" ? (reqH ?? null) : null,
+        })),
+      ),
+    );
+  } catch (error) {
+    await cleanupSavedArtifacts(taskId, dir, saved);
+    throw error;
+  }
   /* 只把「状态那一次写」纳入重试预算：下面的产物行与日志刷盘若失败，行已经是
    * SUCCEEDED（用户看得见终态），属于另一种坏法（少几行产物），不在 #1250 这条上。 */
   if (outcome !== "written") {
+    await cleanupSavedArtifacts(taskId, dir, saved);
     /* 进程内的 claimFinalize 挡得住同进程的重复收口，挡不住跨进程：这一行
      *  可能已被对侧宿主收口（或压根不归本宿主）。此时**不再补 TaskImage 行**——
      *  给一条不归自己、且终态已由别人落定的行挂产物，等于凭空多出两套结果。 */

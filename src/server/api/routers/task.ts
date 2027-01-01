@@ -20,6 +20,7 @@ import {
 import { taskDirFromLocalPath } from "~/lib/media/output-paths";
 import { cancelTask as cancelExecutorTask } from "~/lib/comfyui/enqueue";
 import { isVideo, kindOf } from "~/lib/media/media-kind";
+import { isTerminalTaskStatus } from "~/lib/task-state";
 
 /* 扩展名判据已收敛到 `media-kind.ts`（ISSUE #571）。此前这里自带一份清单，
  * 且与 `lib/media.ts` 的注释**直接矛盾**——那边明确写「gif 不是视频，`<video>`
@@ -494,6 +495,12 @@ export const taskRouter = createTRPCRouter({
       const task = await taskRepository.findByIdWithImages(input.id);
       if (task?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
+      }
+      if (!isTerminalTaskStatus(task.status)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "任务正在排队/执行中，请先取消",
+        });
       }
       const fsPromises = await import("node:fs/promises");
       /* 产物目录从库里的 `localPath` 反推，与落盘侧同源（旧写法两处各拼一遍，

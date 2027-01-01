@@ -1134,6 +1134,36 @@ describe("task.delete（rateLimitedProcedure）", () => {
     expect(tdb.$tables.tasks.find((t) => t["id"] === "task-1")).toBeUndefined();
   });
 
+  it("RUNNING 任务被拒（PRECONDITION_FAILED），不删库行也不删目录", async () => {
+    seedTask(tdb, {
+      id: "task-running",
+      userId: "user-a",
+      status: "RUNNING",
+      images: [coverOf("task-running")],
+    });
+    await expect(createCaller(makeCtx()).delete({ id: "task-running" })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "任务正在排队/执行中，请先取消",
+    });
+    expect(rmMock).not.toHaveBeenCalled();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "task-running")).toBeDefined();
+  });
+
+  it("QUEUED 任务同样被拒，不删库行也不删目录", async () => {
+    seedTask(tdb, {
+      id: "task-queued",
+      userId: "user-a",
+      status: "QUEUED",
+      images: [coverOf("task-queued")],
+    });
+    await expect(createCaller(makeCtx()).delete({ id: "task-queued" })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "任务正在排队/执行中，请先取消",
+    });
+    expect(rmMock).not.toHaveBeenCalled();
+    expect(tdb.$tables.tasks.find((t) => t["id"] === "task-queued")).toBeDefined();
+  });
+
   it("他人任务 → NOT_FOUND", async () => {
     seedTask(tdb, { id: "task-b", userId: "user-b" });
     await expect(createCaller(makeCtx()).delete({ id: "task-b" })).rejects.toMatchObject({
