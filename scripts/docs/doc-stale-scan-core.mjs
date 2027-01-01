@@ -11,12 +11,13 @@
  * 给 Top N，默认不打印万行原始候选；逐条明细与行号走 `--json`。
  *
  * `--kind path` 的候选只收**真路径形态**（代码符号 / 数值 / 说明片段不是候选），
- * 并且分三档：
- *   · `ok`（在树）：路径在仓库里查得到；
- *   · `pending`（待人工判断）：树里没有，但落点属于运行期 / 生成物目录（`.gitignore` 里的
- *     目录形态条目）、单段简写名、第三方包名，或仓库里另有一份同尾段的路径；
- *   · `stale`（确定过期候选）：入库目录里的完整路径，树里查无此物。
- * 三档都只是读数：`stale` 也可能是有意写的历史快照或占位名，定性仍归人读语境。
+ * 并且分档：
+ *   · `ok`（在树）：路径在仓库里查得到（含可解析的尾段 / 省略扩展名简写）；
+ *   · `skip`（免判）：非仓库路径（单段名、第三方包名、RPC 方法名、glob / `.git` 内部）、
+ *     运行期 / 生成物目录，或上下文已明示历史 / 生成物证据；
+ *   · `stale`（确定过期候选）：入库目录里的完整路径，树里查无此物且无历史 / 生成物语境。
+ * 读数不再产出「待人工判断」：能确定的一律归 `ok` / `skip` / `stale`，定性仍可读 `--json`
+ * 明细与上下文复核。
  *
  * 用法：`pnpm doc:stale-scan [docs/**] [--kind path|symbol|command|anchor|count] [--max N] [--json]`
  */
@@ -55,6 +56,7 @@ export const DEFAULT_MAX = 30;
 /** 三档 verdict 的显示名（唯一出处；`ok` 只进计数、不进正文列表）。 */
 export const VERDICT_LABEL = Object.freeze({
   ok: "在树",
+  skip: "免判",
   pending: "待人工判断",
   stale: "确定过期候选",
 });
@@ -112,9 +114,23 @@ export function candidatesOf({ text, kind }) {
   );
   if (kind === "command") {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    return [...String(text ?? "").matchAll(/\bpnpm\s+(?<name>[a-z][\w:-]*)/g)].map(
-      (m) => m.groups?.["name"] ?? "",
-    );
+    const s = String(text ?? "");
+    /** @type {string[]} */
+    const out = [];
+    for (const m of s.matchAll(/\bpnpm\s+(?<name>[a-z][\w:-]*)/g)) {
+      const name = m.groups?.["name"] ?? "";
+      const end = m.index + m[0].length;
+      const after = s.slice(end);
+      if (
+        /^\s+pnpm@/.test(after) ||
+        /^\s*(?:\.\.\.|…)/.test(after) ||
+        /^[,，。；：、]/.test(after)
+      ) {
+        continue;
+      }
+      out.push(name);
+    }
+    return out;
   }
   if (kind === "path") {
     /** @type {string[]} */
@@ -254,9 +270,9 @@ const RPC_VERBS = new Set([
   "initialized",
 ]);
 const HISTORICAL_CONTEXT =
-  /已删除|已随.{0,40}删除|已移除|已废弃|已撤掉|撤掉|全部删除|删掉|已不在树上|不在树上|已拆分|拆出|原路径|已去掉|现已删除|历史|旧入口|曾经|原已|已迁移|已下线/u;
+  /已删除|已整体删除|已整体退役|已随.{0,40}删除|随.{0,40}删除|删除了|已移除|已废弃|废弃删除|已撤掉|撤掉|全部删除|删掉|已不在树上|不在树上|已拆分|拆出|原路径|已去掉|现已删除|不再存在|曾在此列|已删|历史|旧入口|曾经|原已|已迁移|已下线|从来没有|从未有过|从未存在/u;
 const GENERATED_CONTEXT =
-  /构建产物|运行时生成|生成件|预编译|esbuild\s*输出|打包产物|dist\/|产物根/u;
+  /构建产物|运行时生成|生成件|预编译|esbuild\s*输出|打包产物|生成物|dist\/|产物根/u;
 const GENERATED_PATH = /(?:^|\/)executor-host\.(?:runtime\.mjs|build\.json)$|\.runtime\.mjs$/u;
 /** @param {string} token */
 const hasFileExt = (token) => /\.[A-Za-z][A-Za-z0-9]{0,5}$/.test(token.split("/").at(-1) ?? "");
@@ -281,13 +297,48 @@ export function resolvesWithExtension(token, index) {
   }
   return false;
 }
+/**
+ * 省略前缀 / 扩展名的简写路径：尾段能对上仓库里的真实文件或目录。
+ *
+ * @param {string} token
+ * @param {ReturnType<typeof buildIndex>} index
+ */
+export function resolvesSuffix(token, index) {
+  if (index.suffixes.has(token)) {
+    return true;
+  }
+  if (hasFileExt(token)) {
+    return false;
+  }
+  for (const ext of RESOLVE_EXTS) {
+    if (index.suffixes.has(`${token}${ext}`) || index.suffixes.has(`${token}/index${ext}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+/**
+ * `.gitignore` 里的目录条目：既认仓库相对前缀，也认无斜杠条目的任意层目录段
+ * （如 `__pycache__/` 会落在 `scripts/__pycache__`）。
+ *
+ * @param {string} token
+ * @param {string[]} ignored
+ */
+function isIgnoredPath(token, ignored) {
+  return ignored.some((root) => {
+    if (token === root || token.startsWith(`${root}/`)) {
+      return true;
+    }
+    return !root.includes("/") && token.split("/").includes(root);
+  });
+}
 /** @param {string} token */
 function looksLikeRpcMethod(token) {
   const segs = token.split("/");
   return segs.length >= 2 && segs.length <= 4 && RPC_VERBS.has(segs.at(-1) ?? "");
 }
 
-/** @param {string} token @param {ReturnType<typeof buildIndex>} index @param {string} [context] @returns {"ok" | "pending" | "stale"} */
+/** @param {string} token @param {ReturnType<typeof buildIndex>} index @param {string} [context] @returns {"ok" | "skip" | "stale"} */
 export function classifyPath(token, index, context = "") {
   if (index.paths.has(token)) {
     return "ok";
@@ -295,37 +346,37 @@ export function classifyPath(token, index, context = "") {
   if (resolvesWithExtension(token, index)) {
     return "ok";
   }
-  if (token.includes("*")) {
-    return "pending";
+  if (resolvesSuffix(token, index)) {
+    return "ok";
   }
   const segs = token.split("/");
-  if ((segs[0] ?? "") === ".git") {
-    return "pending";
+  if (token.includes("*")) {
+    return "skip";
   }
-  if (index.ignored.some((r) => token === r || token.startsWith(`${r}/`))) {
-    return "pending";
+  if ((segs[0] ?? "") === ".git") {
+    return "skip";
+  }
+  if (isIgnoredPath(token, index.ignored)) {
+    return "skip";
   }
   if (segs.length === 1) {
-    return "pending";
+    return "skip";
   }
   const [first = "", second = ""] = segs;
   if (first.startsWith("@") ? index.deps.has(`${first}/${second}`) : index.deps.has(first)) {
-    return "pending";
-  }
-  if (!index.topLevel.has(first)) {
-    return "pending";
-  }
-  if (index.suffixes.has(token)) {
-    return "pending";
+    return "skip";
   }
   if (looksLikeRpcMethod(token)) {
-    return "pending";
+    return "skip";
   }
   if (GENERATED_PATH.test(token)) {
-    return "pending";
+    return "skip";
   }
   if (HISTORICAL_CONTEXT.test(context) || GENERATED_CONTEXT.test(context)) {
-    return "pending";
+    return "skip";
+  }
+  if (!index.topLevel.has(first)) {
+    return "skip";
   }
   return "stale";
 }
@@ -368,15 +419,17 @@ function aggregateByToken(rows) {
  *
  * @param {Array<{file:string, line:number, token:string, verdict:string}>} rows
  * @param {{max?: number}} [opts]
- * @returns {{counts: {ok:number, pending:number, stale:number}, stale: Array<{file:string, tokens:Array<{token:string, count:number, lines:number[]}>}>, pending: Array<{file:string, tokens:number, count:number}>, left: {stale:number, pending:number}}}
+ * @returns {{counts: {ok:number, skip:number, pending:number, stale:number}, stale: Array<{file:string, tokens:Array<{token:string, count:number, lines:number[]}>}>, pending: Array<{file:string, tokens:number, count:number}>, left: {stale:number, pending:number}}}
  */
 export function summarize(rows, { max = DEFAULT_MAX } = {}) {
-  const counts = { ok: 0, pending: 0, stale: 0 };
+  const counts = { ok: 0, skip: 0, pending: 0, stale: 0 };
   for (const r of rows) {
     if (r.verdict === "ok") {
       counts.ok += 1;
     } else if (r.verdict === "stale") {
       counts.stale += 1;
+    } else if (r.verdict === "skip") {
+      counts.skip += 1;
     } else {
       counts.pending += 1;
     }

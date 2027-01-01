@@ -159,13 +159,13 @@ Reviewer 按以下维度逐项检查，而非只"看能不能跑"：
 
 **现状（两层）**
 
-| 层                    | 位置                                                                                          | 拦什么                                                                                                                                                                                                                                                                    | 能绕过吗                                  |
-| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| 本地                  | `.githooks/pre-commit`（D0 形态前置档串行，A/B/C/D 四组并行；**默认档只跑 D0**，见 §13.5.25） | 分支守卫 + 形态前置那几条；tsc / eslint / 受影响用例 / 其余静态判据仍逐字在注册表里，由 `COMFY_HEAVY_GATES` 决定谁执行                                                                                                                                                    | 只能 `--no-verify`（进历史，Review 可见） |
-| 平台（push 保护）     | CNB **分支保护设置**                                                                          | `master` 的直接 push（放行 PR 合并）                                                                                                                                                                                                                                      | 需管理员改设置                            |
-| 平台（代码判据）      | `.github/workflows/pr-gate.yml` → GitHub Actions                                              | 三格并行：`static-gates`（分支守卫 / 提交声明 / 库表结构 / 类型检查 / 静态判据 / `oxfmt` / `lib Node-only` / lint）/ `test-gates`（固定结构 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳）；失败 relay 由 `pr-failure-comment` 单 job 承担                      | 无（PR 必跑）                             |
-| 平台（流水线）        | 仓库根 `.cnb.yml` → 质量门禁（自托管节点临时档）                                              | 唯一 PR 流水线 `质量门禁`：`stage 1 GitHub 镜像同步` → `stage 2 GA 判决回读`（直接轮询 GA run 结论，三态 fail-closed），`endStages` 失败立案；push 档只保留 `master` 镜像（临时自托管）。失败评论与 `pnpm ship --explain` 构成统一诊断入口（`docs/guides/ci-ga-flow.md`） | 源分支删入口（见 13.6.1 服务端那两条）    |
-| 平台（push 树级判据） | `.github/workflows/master-gate.yml` → GitHub Actions                                          | `文档引用与权威源一致`（2026-11-06 起与 CNB push 档**并行**判，同一入口，见 `.github/workflows/master-gate.yml`）；`生成态文档与源同步` 那一格已随 `docs/generated/**` 退出入库产物而退役                                                                                 | 无（镜像仓 master 每笔 push 必跑）        |
+| 层                    | 位置                                                                                          | 拦什么                                                                                                                                                                                                                                                                | 能绕过吗                                  |
+| --------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 本地                  | `.githooks/pre-commit`（D0 形态前置档串行，A/B/C/D 四组并行；**默认档只跑 D0**，见 §13.5.25） | 分支守卫 + 形态前置那几条；tsc / eslint / 受影响用例 / 其余静态判据仍逐字在注册表里，由 `COMFY_HEAVY_GATES` 决定谁执行                                                                                                                                                | 只能 `--no-verify`（进历史，Review 可见） |
+| 平台（push 保护）     | CNB **分支保护设置**                                                                          | `master` 的直接 push（放行 PR 合并）                                                                                                                                                                                                                                  | 需管理员改设置                            |
+| 平台（代码判据）      | `.github/workflows/pr-gate.yml` → GitHub Actions                                              | 三格并行：`static-gates`（分支守卫 / 提交声明 / 库表结构 / 类型检查 / 静态判据 / `oxfmt` / `lib Node-only` / lint）/ `test-gates`（固定结构 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳）；失败 relay 由 `pr-failure-comment` 单 job 承担                  | 无（PR 必跑）                             |
+| 平台（流水线）        | 仓库根 `.cnb.yml` → 质量门禁（平台池）                                                        | 唯一 PR 流水线 `质量门禁`：`stage 1 GitHub 镜像同步` → `stage 2 GA 判决回读`（直接轮询 GA run 结论，三态 fail-closed），`endStages` 失败立案；push 档只保留 `master` 镜像（平台池）。失败评论与 `pnpm ship --explain` 构成统一诊断入口（`docs/guides/ci-ga-flow.md`） | 源分支删入口（见 13.6.1 服务端那两条）    |
+| 平台（push 树级判据） | `.github/workflows/master-gate.yml` → GitHub Actions                                          | `文档引用与权威源一致`（2026-11-06 起与 CNB push 档**并行**判，同一入口，见 `.github/workflows/master-gate.yml`）；`生成态文档与源同步` 那一格已随 `docs/generated/**` 退出入库产物而退役                                                                             | 无（镜像仓 master 每笔 push 必跑）        |
 
 > **服务端形态重新有了调用方**：`scripts/gates/check-branch-guard.cjs` 的
 > `--pr-check` / `--merge-commit` 由 `.github/workflows/pr-gate.yml`（前者）与
@@ -174,10 +174,11 @@ Reviewer 按以下维度逐项检查，而非只"看能不能跑"：
 > 其中 `--merge-commit` 必须认得 squash，理由见上面那段。
 >
 > **`.cnb.yml` 的形态本身有判据**（`tests/no-platform-ci-config.test.ts`，在
-> 提交门槛的固定清单里）：顶层必须是分支键 → 事件键（#1229 的根因）、必须有
-> `runner.namespace: group` 与非空 `tags`（漏掉会静默回落到计费的平台池）、
+> 提交门槛的固定清单里）：顶层必须是分支键 → 事件键、每条流水线声明
+> 平台池标签 `cnb:arch:amd64`（`runner.tags` 非空、不写 `namespace: group`）、
 > 必须挂 `pull_request` 与 `push` 两个事件。写错了都不会报错、只是静默不干该干的事，
-> 所以必须由判据守。
+> 所以必须由判据守。配置安全同在同一只读检查面（`pnpm check:ci-yaml` 与固定结构用例）：
+> `.cnb.yml` 活动内容里出现本机用户目录路径或 `GIT_SSL_NO_VERIFY=true` 即判红。
 
 ```
 本地提交前必须通过门槛的注册表（.githooks/pre-commit）。下面这份是「登记了什么、各自归
@@ -439,6 +440,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   `--report` 与 `pnpm gates:roi` 也会显示该读数。超出预算时优先把慢步骤移回 D 组或做增量，不放宽预算。
 - pre-push 本地只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档在平台 PR 流水线与每日档；手动跑全套用 `pnpm check:premerge --full`，手动轻档用 `pnpm check:premerge --light`。
 - 降档必须被逐组念出来，跳过 ≠ 通过；本地全量单测、覆盖率、E2E、构建整档不作为本机凭证。
+- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
 
 ### 13.6 分支与合并策略
 
@@ -447,6 +449,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 - 项目主分支为 **`master`**；禁止直接 push 或直接 commit 到 `master`；所有变更走 PR + Review。
 - 「分支 → 提交 → push → PR → 等 CI → 绿了合并」统一走 `pnpm ship`。四条红线：显式动作不许被推断（`--merge` / `--close-issue` / `--clean-branch` / `--reap`）；终态只认 build 的 `data.status` 与 PR 的 `is_merged`；不另立判定、不 `--no-verify` / `--force` / `git add -A`；CI 红了先 `pnpm ship --diagnose` 再归因。
 - 全托管 `pnpm ship --mode auto` 等价显式给出 `--merge --close-issue --clean-branch`；逐步确认用 `--mode confirm`；旗标与失败语义以 `scripts/ship/ship.mjs` 文件头及 `.qoder/skills/ship/SKILL.md` 为准。
+- `pnpm ship` 默认只在阶段 0 念一行 `verify:changed` 提示；显式 `--verify` 才把 `scripts/devtools/verify-changed.mjs` 接在提交前（红 / 没跑起来按阶段 0 口径落码停手，不与 D0 预跑叠加）。
 - 合并后验真以平台合并回执的 `mergeData.sha` 为准：对象没同步到本地（或回执没给 sha）落 `READOUT_MISSING`（退 5），不重复合并；平台 `is_merged=false` 或对象在而碎片不在仍判红。
 - 关单时在单子内回帖「改动情况」（根因、改了什么、落地 PR 号与合并 sha、用例）；内容由执行者写，`ship` 不代写。
 

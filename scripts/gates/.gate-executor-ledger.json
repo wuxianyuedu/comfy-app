@@ -1657,6 +1657,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-preflight-verify.mjs": {
+      "what": "阶段 0 的 verify:changed 可选接入（默认只念提示，--verify 时按原样命令跑 scripts/devtools/verify-changed.mjs），由 ship-preflight.mjs 静态 import",
+      "why": "实现件：它自己不判成败，结论只读 verify-changed.mjs 的退出码；拆出来是让阶段 0 的接线不把 ship-preflight.mjs 推长，也不在编排层另立判定。"
+    },
     "ship-preflight.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1925,6 +1929,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "worktree-prune-probes.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "worktree.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -2080,6 +2088,10 @@
     "affected-tests-parts.mjs": {
       "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "affected-fanout.mjs": {
+      "what": "受影响用例的扇出（fanout）读数与热点登记：全库热点现算、档位判读、mode=all/wide 触发账（pnpm test:affected 的默认摘要与 --report）",
+      "why": "模块件：被 test-affected.mjs 与 tests/affected-fanout-budget.test.ts 静态 import，本身不判退出码 —— 门槛（热点线 / 近全量线）的判决者是那条守卫用例，这里只出读数与双向对账的问题清单。口径见规范 §11.31。"
     },
     "fetch-daily-shell-parts.mjs": {
       "what": "稳定版壳包下载脚本的拆件分片（原入口静态 import 的内部实现）",
@@ -2306,8 +2318,12 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
-      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）；每档的墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 在入口解析一次（非法值退 2 并点名），再逐档传下去",
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。逐档执行器与预算解析在 `verify-changed-steps.mjs`。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "verify-changed-steps.mjs": {
+      "what": "`pnpm verify:changed` 的逐档执行器（format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各跑哪条命令、读数怎么收）与墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 的解析（`resolveStepBudgetMs`）",
+      "why": "模块件不是判据：每一档仍调既有执行者起子进程，本模块只决定起哪条命令、给多少墙钟预算（`timeoutMs = budgetMs`）并把子进程读数收成三态退码（超时 / 起不来落 2），自身不新增任何判据、没有独立入口；从 `verify-changed.mjs` 搬出来是因为那份已在 R5 推荐规模（500 行）之上，按 `check-infra-file-size.cjs` 的棘轮不得增长。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
@@ -2436,6 +2452,14 @@
     "refresh-heavy-timing.mjs": {
       "what": "平台重档耗时样本刷新入口（pnpm gates:roi:refresh）：拉取 GA 产物并写入 .tmp/timing 缓存",
       "why": "读数刷新工具不是门禁判据：不判代码对错、不接提交钩子；退码只反映有无成功拉到样本，口径同 gates:roi 的读数器一族。"
+    },
+    "d0-proof.mjs": {
+      "what": "D0 本机通过凭证的读写/检查模块（供 pre-commit、premerge-check、ship 预跑复用）",
+      "why": "模块件：被钩子与门禁/ship 入口按名字调起或 import，本身不做判决、不单独占门禁链一格；它只复用已通过的 D0 事实，失效条件由树/命令清单/脚本哈希决定。"
+    },
+    "ship-preflight-d0-run.mjs": {
+      "what": "pnpm ship 的实现件（D0 预跑接线：命中凭证跳过/执行并写凭证），由 ship-preflight.mjs 调用",
+      "why": "模块件：被 ship-preflight.mjs import，本身不是判据 —— 没有自己的独立判决口径，只负责接线与复用已通过的 D0 事实。"
     }
   }
 }

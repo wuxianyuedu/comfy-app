@@ -14,9 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
-
 import { pnpmInvocation } from "../launcher-core/shell.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 
 export const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -190,16 +189,16 @@ function decodeOutput(buffer) {
  * @returns {{ ok: boolean, stdout: string, stderr: string, status: number | null, error: string | null }}
  */
 function runCommand(command, args, options = {}) {
-  const result = spawnSync(command, args, {
+  const result = runGateStep(command, args, {
     encoding: "buffer",
-    cwd: options.cwd,
-    timeout: options.timeoutMs ?? 20_000,
-    windowsHide: true,
+    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    timeoutMs: options.timeoutMs ?? 20_000,
+    echo: false,
   });
   return {
     ok: !result.error && result.status === 0,
-    stdout: decodeOutput(result.stdout).trim(),
-    stderr: decodeOutput(result.stderr).trim(),
+    stdout: decodeOutput(result.stdoutBytes).trim(),
+    stderr: decodeOutput(result.stderrBytes).trim(),
     status: result.status,
     error: result.error ? result.error.message : null,
   };

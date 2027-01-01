@@ -1,6 +1,10 @@
 /**
  * `pnpm verify:changed` 的契约判据（本地可信增量校验入口）。
  *
+ * 另有⑦ 墙钟预算旋钮：文件头承诺 `COMFY_VERIFY_BUDGET_MS` 可调，实现此前从未读它、
+ * 每处 `timeoutMs` 硬编码 180s ⇒ 大改动面按注释设 600s 也无效。现在预算在入口解析一次
+ * 并逐档传入；非法值退 2 不静默按缺省办。
+ *
  * 判五件：① 参数面（认识的旗标 / 非法值退 2，不静默降级）；② lint 旗标取自
  * `package.json` 的 `lint:oxlint`（不抄第二份判决配置）；③ 空改动面与未知旗标都退 2
  * —— 「没判」不许长得像「绿」；④ 文档面那一档：改动面命中 `docs/**` / `AGENTS.md` /
@@ -35,7 +39,9 @@ import {
   runDocReadingTable,
   runDocReferences,
   runFormat,
+  resolveStepBudgetMs,
   sourceTargetsOf,
+  STEP_BUDGET_DEFAULT_MS,
 } from "../scripts/devtools/verify-changed.mjs";
 import { createDocGateProbe } from "./helpers/probe-worktree.ts";
 
@@ -248,9 +254,9 @@ describe("文档档：改动面命中文档面就跑 doc:check", () => {
 
   it("main 里两档都接上了（各自一条独立语句，不是注释里的字面量）", () => {
     const src = readFileSync(ENTRY, "utf8");
-    expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files\)\);$/m);
-    expect(src).toMatch(/^\s*push\("doc-lines", runDocLines\(files\)\);$/m);
-    expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files\)\);$/m);
+    expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files, ROOT, budgetMs\)\);$/m);
+    expect(src).toMatch(/^\s*push\("doc-lines", runDocLines\(files, ROOT, budgetMs\)\);$/m);
+    expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files, ROOT, budgetMs\)\);$/m);
   });
 });
 
@@ -364,7 +370,9 @@ describe("format 档的显式名单面（不再静默跳过）", () => {
   it("显式名单档不再「跳过」：main 里 format 那一档只有一处抛面，静默跳过的字面量已删", () => {
     const src = readFileSync(ENTRY, "utf8");
     expect(src).not.toContain("显式名单档不跑 format");
-    expect(src).toMatch(/^\s*push\("format", runFormat\(args\.changed \?\? undefined\)\);$/m);
+    expect(src).toMatch(
+      /^\s*push\("format", runFormat\(args\.changed \?\? undefined, ROOT, undefined, budgetMs\)\);$/m,
+    );
   });
 
   it("--help 说清显式名单的覆盖范围（format 档按点名面判，不再跳过）", () => {
@@ -372,5 +380,69 @@ describe("format 档的显式名单面（不再静默跳过）", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("--files");
     expect(r.stdout).toContain("不再跳过");
+  });
+});
+
+/**
+ * 墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS`：文件头承诺「每档都带自己的墙钟
+ * 预算（默认 180s，`COMFY_VERIFY_BUDGET_MS` 可调）」，而实现此前从未读过这个变量、
+ * 把 180s 硬编码进每一处 `timeoutMs` ⇒ 大改动面按注释设 600s 也无效，仍会在 180s
+ * 到点按「没跑起来」退 2。
+ *
+ * 这一组钉四件：解析口径、入口非法值退 2（不静默回落）、预算真的传到 `timeoutMs`、
+ * 每一处 `timeoutMs` 都接预算（不再有硬编码常量）。
+ */
+describe("墙钟预算旋钮 COMFY_VERIFY_BUDGET_MS 真的被读到", () => {
+  const STEPS = path.join(ROOT, "scripts", "devtools", "verify-changed-steps.mjs");
+
+  it("未设 / 空串 ⇒ 缺省 180s；正整数 ⇒ 原值；非法值 ⇒ null（不悄悄退回缺省）", () => {
+    expect(STEP_BUDGET_DEFAULT_MS).toBe(180_000);
+    expect(resolveStepBudgetMs(undefined)).toBe(180_000);
+    expect(resolveStepBudgetMs("")).toBe(180_000);
+    expect(resolveStepBudgetMs("   ")).toBe(180_000);
+    expect(resolveStepBudgetMs("600000")).toBe(600_000);
+    expect(resolveStepBudgetMs(" 1 ")).toBe(1);
+    for (const bad of ["0", "-1", "abc", "2.5", "300ms", "Infinity", "NaN"]) {
+      expect(resolveStepBudgetMs(bad), `COMFY_VERIFY_BUDGET_MS=${bad}`).toBeNull();
+    }
+  });
+
+  it("入口：非法预算 ⇒ 退 2 并点名该变量，一档都不跑（不按缺省 180s 悄悄办）", () => {
+    const r = spawnSync(process.execPath, [ENTRY, "--changed", "a.ts"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: { ...process.env, COMFY_VERIFY_BUDGET_MS: "300ms" },
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain("COMFY_VERIFY_BUDGET_MS");
+    expect(r.stderr).toContain("300ms");
+    expect(r.stdout).not.toContain("verify:changed · format");
+  });
+
+  it("预算真的传到 timeoutMs：1ms 的预算把一档判成「没跑起来」（退码 2，不是绿）", () => {
+    const r = runDocReferences(["docs/guides/DEV-QUERIES.md"], PROBE.dir, 1);
+    expect(r.code).toBe(2);
+  });
+
+  it("逐档执行器的每一处 timeoutMs 都接预算（不再硬编码 180s 常量）", () => {
+    const src = readFileSync(STEPS, "utf8");
+    const budgeted = src.match(/timeoutMs: budgetMs,/g) ?? [];
+    expect(budgeted.length, "接预算的 timeoutMs 处数").toBe(7);
+    expect(src).not.toMatch(/timeoutMs: STEP_BUDGET_DEFAULT_MS/);
+    expect(src).not.toMatch(/const STEP_BUDGET_MS/);
+  });
+
+  it("main 里七档都拿到同一个 budgetMs（入口解析一次，不在档内各读一次 env）", () => {
+    const src = readFileSync(ENTRY, "utf8");
+    for (const call of [
+      /\(args\.changed \?\? undefined, ROOT, undefined, budgetMs\)/,
+      /\(files, ROOT, budgetMs\)/,
+      /\(sourceTargetsOf\(files\), budgetMs\)/,
+      /\(budgetMs\)/,
+      /\(files, workers, budgetMs\)/,
+    ]) {
+      expect(src, `main 里少了 ${String(call)}`).toMatch(call);
+    }
+    expect(src.match(/process\.env\[BUDGET_ENV\]/g) ?? [], "env 只读一次").toHaveLength(1);
   });
 });

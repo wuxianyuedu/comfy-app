@@ -117,10 +117,22 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 - flaky：隔离复跑定性 → 限时修复 → 到期删除，不允许永久 `.skip` 或无限放大超时；完整口径见规范 §11.31。
 - 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。
 
+### 受影响面扇出预算（§11.32）
+
+- `pnpm test:affected` 每次先打一行扇出摘要（受影响 N 份 / 全量 M 份、`mode`、最大一刀是谁）；
+  `pnpm test:affected --report` 打全景：按文件归因、全库扇出热点 Top、`mode=all/wide` 触发记录、
+  本地止损出口。「为什么这次要跑七百份」从此有一处默认可见的答案（判据口径见规范 §11.32）。
+- 两条线随全量用例数现算：**热点线** = 全量 ≥ 33%、**近全量线** = 全量 ≥ 50%。上线的文件必须逐条
+  登记理由（`scripts/affected-tests/.affected-fanout-hotspots.json`，双向对账由
+  `tests/affected-fanout-budget.test.ts` 判）。
+- 改到热点文件（例如 `src/lib/is-record.ts` — 单独改它要跑全量的一半以上）时**本机别跑整格**：
+  只点名跑你要定向的那几份 `pnpm exec vitest run --no-file-parallelism <文件…>`；受影响格由平台 PR 跑。
+
 ## 单元测试（Vitest）
 
 > CI 配置文件（`.cnb.yml` / `.github/workflows`）有独立的真解析器校验：
-> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`）。
+> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`；同一次检查也会拒绝
+> `.cnb.yml` 活动配置里的本机用户目录路径与 `GIT_SSL_NO_VERIFY=true`）。
 
 ### 配置
 
