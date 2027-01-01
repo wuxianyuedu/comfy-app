@@ -137,7 +137,7 @@ describe("AssetUploadDialog — 失败反馈与重试", () => {
     const first = new File(["a"], "cover.png", { type: "image/png" });
     const second = new File(["b"], "cover.png", { type: "image/png" });
     const onConfirm = vi
-      .fn()
+      .fn<(_options: unknown, _files: Array<File>) => Promise<AssetUploadResult>>()
       .mockResolvedValueOnce({
         failed: [{ index: 1, message: "文件过大", name: "cover.png" }],
         ok: 1,
