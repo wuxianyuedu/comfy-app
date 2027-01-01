@@ -63,7 +63,7 @@ import {
   reportJson,
   testsSection as renderTestsSection,
 } from "./gates-which-render.mjs";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 export { emptyFaceMessage };
@@ -223,8 +223,8 @@ export function affectedTests(changed, deps = {}) {
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
-  const stdout = String(res.stdout ?? "");
-  const stderr = String(res.stderr ?? "");
+  const stdout = String(res.stdout);
+  const stderr = String(res.stderr);
   if (res.status !== 0 || stdout.trim() === "") {
     return {
       ok: false,
@@ -476,6 +476,6 @@ export function main(argv = scriptArgs()) {
   return exitCode;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

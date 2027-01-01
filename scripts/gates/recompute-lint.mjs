@@ -55,7 +55,7 @@ import process from "node:process";
 
 import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 import { gateStepBudgetMs } from "../launcher-core/shell.mjs";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const LINT_SCRIPT = "lint";
@@ -312,6 +312,6 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] !== undefined && process.argv[1] === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main(scriptArgs()));
 }

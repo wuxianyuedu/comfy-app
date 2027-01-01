@@ -25,7 +25,7 @@ import process from "node:process";
 
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { faceMatches } from "./fixed-gate-input-faces.mjs";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 /** 每条 e2e spec 判的是哪块行为（路径写全，不靠同名猜测）。 */
@@ -246,6 +246,6 @@ export function main(argv = scriptArgs()) {
   return 0;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

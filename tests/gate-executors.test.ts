@@ -1,8 +1,4 @@
-/**
- * 判据 ⇄ 执行者的双向判据（ISSUE #1451 要求 2 / 规范 §13.5.12）。三向缺一即摆设：①判定型脚本无执行者 ⇒ 红
- * （现场 `check-comment-language.cjs` 自称供钩子调用、文档也说它在报红，却一个执行者都没有）；②报告型脚本
- * 自称「供 pre-commit 调用」⇒ 红（报告档按定义恒 exit(0)，承诺必假；文档说谎而全绿比漏报更难发现）；③台账
- * 双向拦：登记了却其实有执行者 ⇒ 红（台账是负债，不是赦免名单）。用例在临时区拷真脚本跑（本仓临时文件会被并行 C 组 `vitest run` 看见）；临时区只放判据脚本，不放 `quality-gate.mjs` / `.githooks/` / `package.json`。 */
+/** 判据 ⇄ 执行者双向判据（§13.5.12）：判定型无执行者、报告型自称在跑、台账登记却有执行者都红；临时区只放判据脚本，不放 quality-gate / .githooks / package.json。 */
 // 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
 // 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
 // @affected-source scripts/
@@ -178,11 +174,7 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
     expect(output).toContain("check-already-deleted.cjs");
   });
 
-  /* ── ⑤ notGates（ISSUE #5441）：不是判据的脚本也要有名字 ──────────
-   * 立案现场：`scripts/devtools/repair-imports.cjs` 自称「一次性」、名字不叫 `check-`、
-   * 又不在门禁链上 —— 于是一份「跑 tsc + 解析 TS2307 + 改写 import」的东西在两张账上
-   * 都不存在。这组用例守的就是那个洞：全目录里**没进判据表**的每一份，都要在
-   * `notGates` 里有一句登记。 */
+  /* ⑤ notGates：没进判据表的每一份脚本（含夹具补齐的共享实现件）都必须在 notGates 有一句登记。 */
   test("⑤ 没进判据表、也没登记 notGates 的脚本 ⇒ 红并点名", ({ repo }) => {
     repo.write(
       "scripts/devtools/repair-probe.cjs",
