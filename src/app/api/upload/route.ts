@@ -7,7 +7,7 @@ import { apiErrorDetail } from "~/lib/api-error";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { contentLengthOverLimit } from "~/server/lib/upload-limit";
 import { uniqueStamp } from "~/lib/unique-id";
-import { extOfPath } from "~/lib/media/mime-ext";
+import { validateUploadedFile } from "~/lib/media/upload-validation";
 import { fixed } from "~/lib/number-format";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
@@ -60,13 +60,18 @@ export async function POST(req: NextRequest) {
   }
 
   const buf = Buffer.from(await file.arrayBuffer());
-  /* 扩展名取法走唯一出口（`lastIndexOf(".")` 手切会把「没有点」的整段文件名
-   * 当扩展名）。缺后缀时当 png —— 这是上传路径的域口径。 */
-  const ext = extOfPath(file.name) || "png";
-  /* 文件名走全库唯一出口（规范 16 §16.2.4.36）—— 收口前这里是
-   * `comfyapp_${Date.now()}_${Math.floor(Math.random() * 1e6)}`，与另两处
-   * 上传路由各写一份判据（其中一处用 36 进制随机段）。 */
-  const filename = `${uniqueStamp("comfyapp-")}.${ext}`;
+  const validation = validateUploadedFile({
+    allowedMime: ALLOWED_MIME,
+    bytes: buf,
+    declaredMime: file.type,
+    fileName: file.name,
+  });
+  if (!validation.ok) {
+    return NextResponse.json({ error: validation.reason }, { status: 400 });
+  }
+  /* 扩展名只由已校验的 MIME 经 `extForMime` 推导，客户端文件名后缀不参与。
+   * 文件名走全库唯一出口（规范 16 §16.2.4.36）。 */
+  const filename = `${uniqueStamp("comfyapp-")}.${validation.ext}`;
 
   try {
     const res = await uploadImage(buf, filename, "input");
