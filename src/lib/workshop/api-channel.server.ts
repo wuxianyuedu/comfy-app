@@ -3,35 +3,25 @@
 //（与 app-settings 同一套路：不动数据库、被 git 忽略、有环境变量兜底）。
 // apiKey 只存在服务端；浏览器拿到的是脱敏视图。
 //
-// 本文件只负责**三件 Next 特有的事**，协议实现全部在 `api-channel-core.ts`：
-//   ① `import "server-only"` —— 把配置与 apiKey 挡在浏览器包外；
-//   ② 落盘读写（含进程内缓存）;
-//   ③ 生图前查 `remoteModel` 表，决定走哪条上游（MCP 侧没有这张表）。
+// 本文件只负责 Next 特有的上游解析与脱敏视图：配置持久化（原子写 / 备份恢复 /
+// 只读保护）在 `api-channel-settings.server.ts`，协议实现全部在 `api-channel-core.ts`。
 // 其余（请求体字段、超时、错误文案、响应提取）与 MCP 入口逐字共用一份。
 import { isRecord } from "~/lib/is-record";
 import { upperToken } from "~/lib/upper-token";
 import "server-only";
 import { parseExtraBodyObject } from "~/lib/llm/extra-body";
-import { promises as fs, readFileSync } from "node:fs";
-import { hash } from "node:crypto";
-import path from "node:path";
 import type { RemoteModeAdapter, WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import {
   callImageGeneration,
   callVideoPoll,
   callVideoSubmit,
-  defaultChannelsFromEnv,
   defaultImageBody,
   endpointFor,
   maskChannels,
-  normalizeSettings,
-  sanitizeChannel,
-  WORKSHOP_API_SETTINGS_FILE,
   type ApiImageRequest,
   type ApiUpstreamTarget,
   type ApiVideoSubmitRequest,
   type ApiVideoSubmitResult,
-  type WorkshopApiSettings,
 } from "./api-channel-core";
 import { buildVideoPollUrls } from "~/lib/llm/usage-test-config";
 import { joinApiUrl } from "~/lib/llm/provider-types";
@@ -40,86 +30,18 @@ import {
   resolveImagesGenerationsEndpoint,
   resolveVideosGenerationsEndpoint,
   type ApiCallDebugRow,
-  type ApiChannelKind,
   type ApiChannelStored,
 } from "./api-channel-shared";
 import { readUpstreamJson, resolveMediaDataUrl } from "./media-source.server";
 import { resolveRemoteModelConnection } from "./api-channel.server-parts";
 import { videoBody } from "./api-channel-video-body";
+import {
+  getWorkshopApiSettingsStorageIssue,
+  getWorkshopApiSettingsSync,
+  saveWorkshopApiSettings,
+} from "./api-channel-settings.server";
 
-const FILE = path.join(process.cwd(), "data", WORKSHOP_API_SETTINGS_FILE);
-/** 两个通道的默认值来自环境变量（同一套变量名，MCP 入口共用）。 */
-const DEFAULTS = defaultChannelsFromEnv();
-
-let cache: WorkshopApiSettings | null = null;
-/** 缓存对应的文件指纹（ISSUE #3836）：与 `app-settings.server` 同一机制 ——
- * 原先缓存一旦建立就永不失效，另一进程（Workshop MCP）对同一份文件的写入
- * 本进程永远读不到。 */
-let cacheFingerprint = "";
-
-/* 读配置（进程内缓存，按文件指纹失效）。全新安装也能直接用（空配置 = 未配置）。 */
-export function getWorkshopApiSettingsSync(): WorkshopApiSettings {
-  let raw: string | null = null;
-  let fingerprint = "";
-  try {
-    raw = readFileSync(FILE, "utf8");
-    fingerprint = hash("sha1", raw, "hex");
-  } catch {
-    /* catch-ignore: 文件缺失 → 用默认值（指纹留空，必然与缓存不等）。 */
-  }
-  if (cache && fingerprint === cacheFingerprint) {
-    return cache;
-  }
-  let stored: Partial<WorkshopApiSettings> = {};
-  if (raw !== null) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (isRecord(parsed)) {
-        stored = {
-          image: sanitizeChannel(parsed["image"], DEFAULTS.image),
-          video: sanitizeChannel(parsed["video"], DEFAULTS.video),
-        };
-      }
-    } catch {
-      /* catch-ignore: 文件损坏 → 用默认值。 */
-    }
-  }
-  cache = normalizeSettings(stored, DEFAULTS);
-  cacheFingerprint = fingerprint;
-  return cache;
-}
-
-/* 保存串行化（ISSUE #3836）：与 app-settings 的 saveSettings 同一形状 ——
- * 两个并发保存从同一份旧基准合并各自的 patch，后写者整包覆盖、先写者丢字段。 */
-let saveChain: Promise<unknown> = Promise.resolve();
-
-/* 合并一次局部通道更新并落盘。合并基准改为**写前重读文件**：不走进程内缓存，
- * 另一进程的写入与并发保存都不会被旧快照顶掉。 */
-export async function saveWorkshopApiSettings(
-  patch: Partial<Record<ApiChannelKind, unknown>>,
-): Promise<WorkshopApiSettings> {
-  const run = saveChain.then(() => saveWorkshopApiSettingsUnlocked(patch));
-  saveChain = run.catch(() => undefined);
-  return run;
-}
-
-async function saveWorkshopApiSettingsUnlocked(
-  patch: Partial<Record<ApiChannelKind, unknown>>,
-): Promise<WorkshopApiSettings> {
-  const current = getWorkshopApiSettingsSync();
-  const next: WorkshopApiSettings = {
-    image: patch.image === undefined ? current.image : sanitizeChannel(patch.image, current.image),
-    video: patch.video === undefined ? current.video : sanitizeChannel(patch.video, current.video),
-  };
-  const written = JSON.stringify(next, null, 2);
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, written, "utf8");
-  /* **先写盘、后改缓存**（#4020，与 app-settings.server.ts 同一批）：写失败时
-   * 若已换缓存，指纹仍匹配磁盘旧内容，本进程会一直返回从未落盘的「新设置」。 */
-  cache = next;
-  cacheFingerprint = hash("sha1", written, "hex");
-  return next;
-}
+export { getWorkshopApiSettingsStorageIssue, getWorkshopApiSettingsSync, saveWorkshopApiSettings };
 
 /* 给浏览器的脱敏视图 —— apiKey 从不离开服务端。 */
 export function getMaskedChannels() {
