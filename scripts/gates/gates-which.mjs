@@ -56,13 +56,15 @@ import { resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { matchDocReading } from "../docs/doc-reading-map.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "../affected-tests/fixed-structural-tests.mjs";
 import { GATES } from "./quality-gate.mjs";
-import { e2eSection, mapE2eSelection } from "./e2e-which.mjs";
+import { e2eSection, emptyFaceMessage, mapE2eSelection } from "./e2e-which.mjs";
 import {
   TAG,
   docsSection as renderDocsSection,
   reportJson,
   testsSection as renderTestsSection,
 } from "./gates-which-render.mjs";
+
+export { emptyFaceMessage };
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 /* TAG 从 `gates-which-render.mjs` import（那一节与本文件共用同一枚，别在这里再写一份字面量）。 */
@@ -396,6 +398,7 @@ export function main(argv = process.argv.slice(2)) {
       "用法：\n" +
         "  pnpm gates:which                      按当前分支相对基线的改动面答三问\n" +
         "  pnpm gates:which --changed <路径>…    用显式名单（改名旧侧要自己一并给出）\n" +
+        "  pnpm gates:which --changed <计划路径>…  干净检出 / 尚未动手时按计划面先查\n" +
         "  pnpm gates:which --full-list          用例那一节铺开整份名单（默认只给按目录聚合的摘要）\n" +
         "  pnpm gates:which --json               机器可读：整份读数打在 stdout（含完整名单），退出码同上\n" +
         "  （输出含 E2E 那节；详细命令见 pnpm e2e:which）\n" +
@@ -430,10 +433,7 @@ export function main(argv = process.argv.slice(2)) {
     .map((f) => String(f).replaceAll("\\", "/"))
     .filter(Boolean);
   if (files.length === 0) {
-    process.stderr.write(
-      `${TAG} 没有结论：改动面为空（${face.via}）—— 空清单不能被读成「什么都不用跑」，` +
-        "先确认基线取对了（或用 `--changed` 给显式名单）（退 2）\n",
-    );
+    process.stderr.write(emptyFaceMessage(face.via));
     return 2;
   }
   /* 人读面先念一行「这份读数是按什么改动面算的」；机器面（`--json`）不许它混进

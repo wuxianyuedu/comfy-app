@@ -34,6 +34,7 @@ export const PNPM_BUILTINS = Object.freeze([
   "outdated",
   "ls",
   "playwright",
+  "profile",
   "exec",
   "run",
   "install",

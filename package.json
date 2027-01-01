@@ -35,6 +35,7 @@
     "db:inspect": "node scripts/db/db-inspect.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:log": "node scripts/devtools/dev-log.mjs",
+    "dev:report": "node scripts/agent-runs/dev-report.mjs",
     "dev:status": "node scripts/devtools/dev-status.mjs",
     "dev:clean": "node scripts/devtools/dev-clean.mjs",
     "dev:cache:report": "node scripts/devtools/report-dev-cache.mjs",

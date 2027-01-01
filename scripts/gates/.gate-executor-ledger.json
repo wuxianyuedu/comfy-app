@@ -69,6 +69,30 @@
     ]
   },
   "notGates": {
+    "agent-run-core.mjs": {
+      "what": "AI 开发过程日志的存储 / 脱敏 / 大输出截断 / 保留期清理内核（pnpm dev:report 与两条采集链路共用）",
+      "why": "模块件：被判据 / 入口 import，本身没有命令行入口、不判退出码。脱敏、截断与保留期只在这一份实现（写侧 record-commit / run-log 与读侧 dev-report 共用同一套），避免三处各写一遍漂成三种口径。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "agent-run-report.mjs": {
+      "what": "AI 开发过程日志的聚合读数与 Top 摩擦点归并（纯函数：不读盘、不写盘、不判红）",
+      "why": "模块件：被 dev-report.mjs 静态 import 与用例直接调用，没有自己的命令行入口。聚合只是派生视图 —— 门禁/测试的判决仍归 scripts/gates/** 那一批，这里把「没跑到」与「绿」分四态记账，不发明第二套判定。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "agent-run-store.mjs": {
+      "what": "AI 开发过程日志的写侧：开 run / 记事件 / 收尾落 summary（脱敏与截断转发 agent-run-core.mjs）",
+      "why": "模块件：被 dev-report.mjs / record-commit.mjs / scripts/agent-hooks/run-log.mjs 三处采集链路静态 import，没有自己的命令行入口、不判退出码。三处写的是同一份 JSONL、走同一个 appendEvent，读数因此只有一套。"
+    },
+    "dev-report.mjs": {
+      "what": "AI 开发过程日志的聚合报告与手工补录入口（--last / --run / --prune / record），由 pnpm dev:report 跑",
+      "why": "读数器不是闸：只记账与报数，不判红、不改任何门禁的判决、不写平台；恒退 0（仅未知旗标 / 窗口认不出退 2），不进 pre-commit / check:all（同类先例 dev-next.mjs / work-status.mjs / doctor.mjs）。「没跑到门禁」的 run 单列出来不算通过（没读到 ≠ 通过）。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "record-commit.mjs": {
+      "what": "提交钩子那一格的采集器：把一次 pre-commit 折成一条 commit + 每个步骤一条 gate 事件（恒退 0、不拦提交）",
+      "why": "采集器不是闸：它只记账、恒退 0、失败只往 stderr 打一行（记账线路不许变成提交的必经之路，口径与 precommit-timing.mjs 的记账侧同一条），不判任何成败。由 .githooks/pre-commit 的 record_timing 一格按名字调起（不是步骤行 ⇒ 不在判据表里，按 notGates 登记）。口径见 docs/guides/dev-report.md。"
+    },
+    "run-log.mjs": {
+      "what": "编码代理宿主的 PostToolUse 钩子：把每次工具调用（工具名 / 命令 / cwd / 退出码 / 耗时）记成一条开发过程事件，恒退 0（fail-open）",
+      "why": "采集器不是闸：它不拦任何工具调用（与同目录 sleep-guard.mjs 的拦截职责分得开），只把可观察行为落成本机 JSONL；由代理宿主加载，仓内无调用者（同 sleep-guard.mjs）。不记隐藏思维链、大输出只留截断 + sha256。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
     "affected-tracked-paths.mjs": {
       "what": "受影响用例链的 tracked 文件读取助手：优先复用共享仓库快照，否则回落 git ls-files",
       "why": "模块件：被 affected-tests.mjs 静态 import，只提供巡检输入列表，不自行判红或决定退出码。"
@@ -2283,7 +2307,7 @@
     },
     "verify-changed.mjs": {
       "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
-      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",

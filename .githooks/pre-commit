@@ -151,6 +151,15 @@ record_timing() {
   # 那份时钟只留一处的同一条理由）。这一格只补读数，判定一个字没动。
   [ -d "$LOGD" ] && set -- "$@" --junit-dir "$LOGD"
   node scripts/gates/precommit-timing.mjs record "$@" || true
+
+  # AI 开发过程日志（规范 §13.5.8.3 同族 / `pnpm dev:report`）：把这一次提交折成
+  # 一条 `commit` + 每个步骤一条 `gate` 事件，落本机 `.tmp/agent-runs/<日期>/<run>.jsonl`
+  # （`.tmp/` 已在 `.gitignore` 里 ⇒ 不进 Git 状态）。**只记账、不拦**：恒退 0，
+  # 失败只打一行 stderr —— 与上面那份耗时账同口径（记账线路不许变成提交的必经之路）。
+  # 逐步耗时复用 `$LOGD/steps.ms`（那里已经有标签与毫秒），这里不另测一遍。
+  node scripts/agent-runs/record-commit.mjs \
+    --total-ms "$_total" --exit "${rc:-0}" --staged "${_STAGED_N:-0}" \
+    --steps-file "$LOGD/steps.ms" || true
 }
 
 trap 'rc=$?; record_timing; rm -rf "$LOGD"' EXIT INT TERM
