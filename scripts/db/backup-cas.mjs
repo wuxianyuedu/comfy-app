@@ -165,7 +165,7 @@ export function listCasObjects(objectsRoot) {
  * 失联的挂载点不会被它建出来（那会把对象写进系统盘上的空壳目录）。
  *
  * @param {string} appRoot
- * @param {{ initializeDefault?: boolean }} [options] initializeDefault=true 时按启动预检
+ * @param {{ initializeDefault?: boolean, env?: NodeJS.ProcessEnv }} [options] initializeDefault=true 时按启动预检
  *   的口径初始化默认根（恢复要往默认根写回时用）；显式配置的根一律不创建。
  * @returns {{ ok: true, root: string, source: "env" | "config" | "default",
  *   objectsRoot: string, casDirPresent: boolean }

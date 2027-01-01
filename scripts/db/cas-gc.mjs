@@ -76,6 +76,11 @@ function collectRowHashes(row, out) {
 
 const HASH_RE = /^[0-9a-f]{64}$/u;
 
+/**
+ * @param {unknown} value
+ * @param {Set<string>} out
+ * @param {string} label
+ */
 function collectHashItems(value, out, label) {
   if (value === undefined) return;
   if (!Array.isArray(value)) {
@@ -228,7 +233,7 @@ export function usageReject(argv) {
 }
 
 /**
- * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[] }} CasGcResult
+ * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[], manifestCount: number, storageCasDirPresent: boolean }} CasGcResult
  * @typedef {{ ok: false, code: number, reason: string }} CasGcFailure
  */
 
