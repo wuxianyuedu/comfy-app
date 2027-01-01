@@ -110,21 +110,27 @@ PATH 上查无可用形态时，回的是**点名那句命令**、说清「已�
 
 ## 边界：它只在**本机**可用
 
-这条链能执行任意本机命令，所以有三道闸（顺序即成本，先便宜的后贵的）：
+这条链能执行任意本机命令，所以有四道闸（顺序即成本，先便宜的后贵的）：
 
-1. **回环检查**（`src/lib/console/console-guard.ts`）：`Host` 与 `Origin` 都必须是
-   回环地址，否则 403。挡住的是「别的机器用本机 IP 访问这个服务」。
-2. **会话**：与其余 REST 面同一条闸（`requireRequestUser`）。⚠️ 这道闸今天**恒通过**：
+1. **监听地址**（`consoleListenGate`，判据同一份文件）：本服务是不是**只绑在回环上**。
+   监听地址由启动链路（`dev.mjs` / `start.mjs` / 桌包装配）经 `COMFYAPP_LISTEN_HOST`
+   交给 Next，非回环监听（`-H 0.0.0.0`、端口转发、反代）或读不到这个值 → **整条控制台
+   路由 403**。这是唯一可靠的那道：`Host` / `Origin` 是客户端自报的，局域网里任何
+   客户端都能写成 `Host: 127.0.0.1:<port>` 且不带 `Origin`。
+2. **请求头回环**（`isLoopbackRequest`）：`Host` 与 `Origin` 都必须是回环地址，否则 403。
+   它只挡浏览器那一族（跨站脚本、DNS rebinding 把外域解析到 127.0.0.1），**不是**
+   「对端是本机」的证明。
+3. **会话**：与其余 REST 面同一条闸（`requireRequestUser`）。⚠️ 这道闸今天**恒通过**：
    登录页与登录开关已移除，无会话一律回落演示用户，不再有按设置返回 401 的判决
    （`src/lib/auth-server.ts` 的 `requireServerUser`）；当年的 `loginRequired` 字段已随之退役。
-3. **入参形态**：走上面的解析器，命令长度上限 512 字符。
+4. **入参形态**：走上面的解析器，命令长度上限 512 字符。
 
 **刻意不做「危险命令黑名单」**：那种清单拦不住 `node -e "…"`、`pnpm exec x`，
 却会让读到它的人以为拦得住。真正的边界是「本机」——会话闸在今天不构成第二层。
 
-> ⚠️ **已知边界**（不是漏洞，是取舍）：若有反代在本服务前面，`Host` / `Origin`
-> 都能被伪造成回环。本应用的分发形态是「桌面壳 + 本机 server」，不预置反代；
-> 真要在反代后面跑，鉴权请由反代那一层负责。
+> ⚠️ **要在局域网联调时**：控制台随之关闭（返回 403 并说明当前监听地址）。这是刻意的
+> —— 非回环监听下没有任何请求头判据能替代网络层的证明。联调结束去掉 `-H/--hostname`
+> 重启即恢复。
 
 ## 一条命令在跑时
 
@@ -155,6 +161,6 @@ PATH 上查无可用形态时，回的是**点名那句命令**、说清「已�
 - 命令目录与解析：`src/lib/console/console-catalog.ts`（纯）
 - 执行面：`src/lib/console/console-run.ts`（单槽 + 看门狗 + 整树回收）
 - 运行槽单例：`src/lib/console/console-registry.ts`
-- 回环闸：`src/lib/console/console-guard.ts`
+- 准入判据（监听地址 + 请求头）：`src/lib/console/console-guard.ts`
 - 路由：`src/app/api/console/run/route.ts`（SSE）
 - 界面：`src/components/console/ConsoleView.tsx` + `hooks/use-console.ts`
