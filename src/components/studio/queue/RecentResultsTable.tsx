@@ -2,6 +2,7 @@
 
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 
+import type { QueueTaskLogTarget } from "./QueueTaskLogModal";
 import type { QueueRow } from "./queue-monitor-config";
 import type { QueueTaskParamRow } from "./queue-task-params";
 import { RecentResultsRow } from "./RecentResultsRow";
@@ -14,7 +15,7 @@ type RecentResultsTableProps = {
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
-  onOpenLog: (row: QueueRow) => void;
+  onOpenLog: (task: QueueTaskLogTarget) => void;
   onRetry?: (row: QueueRow) => void;
   onSelect?: (id: string) => void;
   onToggleParams?: (id: string) => void;

@@ -13,17 +13,19 @@ import { TimeAgo } from "~/components/ui/time-ago";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { displayValue } from "~/lib/display-value";
 import { formatDurationMs } from "~/lib/progress";
-import { isRetryableTaskStatus, taskStatusLabel } from "~/lib/task-state";
+import { hasRetriedTask, isRetryableTaskStatus, taskStatusLabel } from "~/lib/task-state";
 
+import type { QueueTaskLogTarget } from "./QueueTaskLogModal";
 import type { QueueRow } from "./queue-monitor-config";
 import { promptSummary, queueTaskDurationMs, shortTaskId } from "./queue-monitor-config";
 import type { QueueTaskParamRow } from "./queue-task-params";
 import { QueueParamTable } from "./QueueMonitorParts";
+import { RetriedTaskLink } from "./RetriedTaskLink";
 
 export type RecentResultsRowCallbacks = {
   onCopy: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
-  onOpenLog: (row: QueueRow) => void;
+  onOpenLog: (task: QueueTaskLogTarget) => void;
   onRetry?: (row: QueueRow) => void;
   onSelect?: (id: string) => void;
   onToggleParams?: (id: string) => void;
@@ -39,81 +41,94 @@ const RecentResultsRowActions = ({
   busy: boolean;
   paramsExpanded: boolean;
   row: QueueRow;
-}) => (
-  <div className="flex flex-wrap items-center justify-end gap-1">
-    {actions.onToggleParams ? (
+}) => {
+  const retried = hasRetriedTask(row.retriedTaskId);
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      {actions.onToggleParams ? (
+        <Button
+          aria-expanded={paramsExpanded}
+          aria-label="查看这一条的输入参数"
+          className="text-ink-faint hover:text-primary-strong gap-1"
+          onClick={() => {
+            actions.onToggleParams?.(row.id);
+          }}
+          size="xs"
+          variant="ghost"
+        >
+          <ChevronDown
+            aria-hidden
+            className={`size-3 transition-transform ${paramsExpanded ? "rotate-180" : ""}`}
+            data-icon="inline-start"
+          />
+          参数
+        </Button>
+      ) : null}
       <Button
-        aria-expanded={paramsExpanded}
-        aria-label="查看这一条的输入参数"
+        aria-label="查看这一条的执行日志"
         className="text-ink-faint hover:text-primary-strong gap-1"
         onClick={() => {
-          actions.onToggleParams?.(row.id);
+          actions.onOpenLog(row);
         }}
         size="xs"
         variant="ghost"
       >
-        <ChevronDown
-          aria-hidden
-          className={`size-3 transition-transform ${paramsExpanded ? "rotate-180" : ""}`}
-          data-icon="inline-start"
-        />
-        参数
+        <FileText aria-hidden className="size-3" data-icon="inline-start" />
+        日志
       </Button>
-    ) : null}
-    <Button
-      aria-label="查看这一条的执行日志"
-      className="text-ink-faint hover:text-primary-strong gap-1"
-      onClick={() => {
-        actions.onOpenLog(row);
-      }}
-      size="xs"
-      variant="ghost"
-    >
-      <FileText aria-hidden className="size-3" data-icon="inline-start" />
-      日志
-    </Button>
-    {isRetryableTaskStatus(row.status) && actions.onRetry ? (
+      {isRetryableTaskStatus(row.status) && actions.onRetry ? (
+        <>
+          <RetriedTaskLink onOpen={actions.onOpenLog} row={row} />
+          <Hint
+            label={
+              retried ? "该任务已重试过，请查看新任务；确需再次生成请用「复制去重投」" : undefined
+            }
+            wrap={retried}
+          >
+            <Button
+              aria-label={retried ? "该任务已重试过" : "重试这一条失败任务"}
+              className="text-ink-faint hover:text-primary-strong gap-1"
+              disabled={busy || retried}
+              onClick={() => {
+                actions.onRetry?.(row);
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              重试
+            </Button>
+          </Hint>
+        </>
+      ) : null}
       <Button
-        aria-label="重试这一条失败任务"
+        aria-label="打开这一条的输出目录"
         className="text-ink-faint hover:text-primary-strong gap-1"
         disabled={busy}
         onClick={() => {
-          actions.onRetry?.(row);
+          actions.onOpenFolder(row);
         }}
         size="xs"
         variant="ghost"
       >
-        重试
+        <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
+        输出目录
       </Button>
-    ) : null}
-    <Button
-      aria-label="打开这一条的输出目录"
-      className="text-ink-faint hover:text-primary-strong gap-1"
-      disabled={busy}
-      onClick={() => {
-        actions.onOpenFolder(row);
-      }}
-      size="xs"
-      variant="ghost"
-    >
-      <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
-      输出目录
-    </Button>
-    <Button
-      aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
-      className="text-ink-faint hover:text-primary-strong gap-1"
-      disabled={busy}
-      onClick={() => {
-        actions.onCopy(row);
-      }}
-      size="xs"
-      variant="ghost"
-    >
-      <Copy aria-hidden className="size-3" data-icon="inline-start" />
-      复制去重投
-    </Button>
-  </div>
-);
+      <Button
+        aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
+        className="text-ink-faint hover:text-primary-strong gap-1"
+        disabled={busy}
+        onClick={() => {
+          actions.onCopy(row);
+        }}
+        size="xs"
+        variant="ghost"
+      >
+        <Copy aria-hidden className="size-3" data-icon="inline-start" />
+        复制去重投
+      </Button>
+    </div>
+  );
+};
 
 /** 产物缩略或「无产物」占位。 */
 const RecentResultsCover = ({ row }: { row: QueueRow }) =>
