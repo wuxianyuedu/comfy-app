@@ -3,7 +3,7 @@
  * Python 候选名与启动参数 —— 与 `src/lib/process/python-candidates.ts` 同口径。
  *
  * 这里**不 import 那个文件**（理由见文件头：这一步要在「Node 模块链还没被证明可用」
- * 的机器上跑）。两份文本由 `tests/ci-toolchain-selfcheck.test.ts` 逐项对账 ——
+ * 的机器上跑）。两份文本由 `tests/ci-toolchain/python-engines-and-rust.test.ts` 逐项对账 ——
  * 漂了那一侧就红，而不是等到下一次流水线跑出一次看不懂的红。
  */
 const PY_CANDIDATES =

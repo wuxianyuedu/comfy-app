@@ -10,7 +10,7 @@
  * 就会有两份答案；而那份配置**一条判据都测不到它**（`.cnb.yml` 只在平台上跑）。
  *
  * 收进本脚本之后：候选表来自 `src/lib/process/python-candidates.ts`（唯一一份），
- * 而本脚本**能被单测直接跑**（`tests/ci-toolchain-selfcheck.test.ts`）——
+ * 而本脚本**能被单测直接跑**（`tests/ci-toolchain/`）——
  * 平台侧那一步在合并前就有人验过，不再靠「推上去看看红不红」。
  *
  * ## 它判什么
@@ -440,7 +440,7 @@ export function main() {
  * 也就是说 `Python 可用性` / `浏览器安装` 这两步**从来不会红**，恰好是它们存在
  * 的全部意义。修法只有一处：把返回值交给 `process.exit()`。
  *
- * 判据见 `tests/ci-toolchain-selfcheck.test.ts` 的「退出码真的转出去了」那一条。 */
+ * 判据见 `tests/ci-toolchain/exit-code-and-download-failure.test.ts` 的「退出码真的转出去了」那一条。 */
 /* 浏览器那一层原样转出去，保持既有调用方与用例的导入路径不变（与
  * `launcher-core/shell.mjs` 转出 `executable-resolve.ts` 那几个同形）。 */
 /* node 那两件原样转出去，保持既有调用方与用例的导入路径不变（与浏览器那一层同形）。 */
