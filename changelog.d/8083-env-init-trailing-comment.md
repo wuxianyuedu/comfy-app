@@ -9,7 +9,12 @@
   成对引号，`KEY="abc" # 注释` 读出 `abc`；只有「前导空白 + `#`」起算，值里的 `#` 属于值。
   剥注释的判据只有一份（`splitTrailingComment`），补值那一侧也用它留住用户写的注释。
 
+## Changed
+
+- 夹具抽到 `tests/helpers/env-bootstrap.ts`（`copyScriptWithRelativeClosure` / `runEnvInitIn`）：
+  `tests/linux-env-bootstrap.test.ts` 已贴着 R5 收缩棘轮（基线 515 行），第二份用例不另抄一份。
+
 ## Added
 
-- `tests/linux-env-bootstrap.test.ts`：双引号值 + 行尾注释时退出 0 且 `.env` 逐字不变；
+- `tests/env-init-trailing-comment.test.ts`：双引号值 + 行尾注释时退出 0 且 `.env` 逐字不变；
   值确实为空时才补、行尾注释原样保留；解析器剥行尾注释（引号里的 `#` 属于值）。
