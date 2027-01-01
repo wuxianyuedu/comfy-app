@@ -13,12 +13,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { resolveGeneratedStorage } from "../launcher-core/storage-root.mjs";
 import {
   BACKUP_OBJECTS_SUBDIR,
   backupObjectsDir,
   copyFileAtomicSync,
   messageOf,
+  resolveCasStorageRoot,
   sha256FileSync,
   verifyBackupCasObject,
 } from "./backup-cas.mjs";
@@ -35,15 +35,6 @@ function isRecord(value) {
 
 /** 从数据库文本里抽产物地址（到引号 / 括号 / 空白为止）。 */
 const ARTIFACT_URL_RE = /\/api\/generated\/[^\s"'`<>()[\]{},]+/g;
-
-/** 解析当前主存储根；解析不出（配置损坏）返回 null。 @param {string} root @returns {string | null} */
-function activeStorageRoot(root) {
-  try {
-    return resolveGeneratedStorage(root, process.env).root;
-  } catch {
-    return null;
-  }
-}
 
 /** @typedef {{ path:string, sha256:string, size:number }} BackupArtifactItem */
 
@@ -202,10 +193,12 @@ function ensureBackupObject(file, dest, size) {
  *          | {ok:false, reason:string}}
  */
 export function backupArtifactFiles(root) {
-  const storageRoot = activeStorageRoot(root);
-  if (storageRoot === null) {
-    return { ok: false, reason: "无法解析当前存储根，不能备份任务产物" };
+  /* 与 CAS 同一份存储根校验：配置的根失联 / 未初始化直接失败，不按「0 个产物」成功返回。 */
+  const storage = resolveCasStorageRoot(root);
+  if (!storage.ok) {
+    return { ok: false, reason: `${storage.reason}，不能备份任务产物` };
   }
+  const storageRoot = storage.root;
   if (!fs.existsSync(storageRoot)) {
     return { ok: true, artifacts: [], copied: 0, skipped: 0 };
   }
@@ -259,10 +252,16 @@ function liveArtifactMatches(file, artifact) {
  * @returns {{ok:true, restored:number, skipped:number} | {ok:false, reason:string}}
  */
 export function restoreBackupArtifacts(root, artifacts) {
-  const storageRoot = activeStorageRoot(root);
-  if (storageRoot === null) {
-    return { ok: false, reason: "无法解析当前存储根，不能恢复任务产物" };
+  /* 清单里没有产物 ⇒ 这次恢复不写存储根，不该因为盘没挂而拦下数据库恢复。 */
+  if (artifacts.length === 0) {
+    return { ok: true, restored: 0, skipped: 0 };
   }
+  /* 只写回已确认可用的存储根（与 CAS 同一份校验），失联的挂载点不会被 mkdir 出来。 */
+  const storage = resolveCasStorageRoot(root, { initializeDefault: true });
+  if (!storage.ok) {
+    return { ok: false, reason: `${storage.reason}，不能恢复任务产物` };
+  }
+  const storageRoot = storage.root;
   let restored = 0;
   let skipped = 0;
   for (const artifact of artifacts) {
@@ -364,10 +363,11 @@ export function collectReferencedArtifactUrls(dbPath) {
  * @returns {{ok:true, total:number, missing:string[]} | {ok:false, reason:string}}
  */
 export function auditReferencedArtifacts(root, dbPath) {
-  const storageRoot = activeStorageRoot(root);
-  if (storageRoot === null) {
-    return { ok: false, reason: "无法解析当前存储根，不能校验库里引用的产物" };
+  const storage = resolveCasStorageRoot(root);
+  if (!storage.ok) {
+    return { ok: false, reason: `${storage.reason}，不能校验库里引用的产物` };
   }
+  const storageRoot = storage.root;
   let urls;
   try {
     urls = collectReferencedArtifactUrls(dbPath);

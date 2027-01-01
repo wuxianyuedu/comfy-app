@@ -69,7 +69,8 @@ function cleanupDirectory(dir) {
  * @param {string} root 应用根
  * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number}, now:Date, includeCas?:boolean }} input
  * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
- *              | {ok:false,reason:string} | {ok:false,nothing:true}, blobs:{count:number,copied:number,skipped:number},
+ *              | {ok:false,reason:string} | {ok:false,nothing:true},
+ *              blobs:{count:number,copied:number,skipped:number,casIncluded:boolean,casDirPresent:boolean,casEmpty:{level:"info"|"warn", text:string}|null},
  *              artifacts:{count:number,copied:number,skipped:number},
  *              manifest:unknown, manifestPath:string|null }
  *          | { ok:false, reason:string }}
@@ -80,8 +81,16 @@ export function publishBackupSnapshot(root, input) {
     cleanupFile(input.tmpFile);
     return { ok: false, reason: `无法从备份名推导快照键：${path.basename(input.targetFile)}` };
   }
-  /** @type {{ok:true, blobs:{sha256:string,size:number}[], copied:number, skipped:number} | {ok:false, reason:string}} */
-  let cas = { ok: true, blobs: [], copied: 0, skipped: 0 };
+  /** @type {{ok:true, blobs:{sha256:string,size:number}[], copied:number, skipped:number, casDirPresent?:boolean, casEmpty?:{level:"info"|"warn", text:string}|null, included:boolean} | {ok:false, reason:string}} */
+  let cas = {
+    ok: true,
+    blobs: [],
+    copied: 0,
+    skipped: 0,
+    casDirPresent: false,
+    casEmpty: null,
+    included: false,
+  };
   /** @type {{path:string, sha256:string, size:number}[]} */
   let artifacts = [];
   let artifactCopied = 0;
@@ -181,7 +190,17 @@ export function publishBackupSnapshot(root, input) {
   return {
     ok: true,
     appData,
-    blobs: { count: cas.blobs.length, copied: cas.copied, skipped: cas.skipped },
+    blobs: {
+      count: cas.blobs.length,
+      copied: cas.copied,
+      skipped: cas.skipped,
+      /* CAS 这一半的读数：这一份有没有去读共享存储根（退路备份跳过它）、根下有没有对象目录、
+       * 0 个素材时按什么档说明（默认根空 = info；已配置的根缺对象目录 = warn）。挂在 `blobs`
+       * 上是因为 `db-backup-core.mjs` 在 R5 收缩棘轮的「不得增长」里，透传由 `blobs` 那一句完成。 */
+      casIncluded: cas.included,
+      casDirPresent: cas.casDirPresent ?? false,
+      casEmpty: cas.casEmpty ?? null,
+    },
     artifacts: {
       count: artifacts.length,
       copied: artifactCopied,
