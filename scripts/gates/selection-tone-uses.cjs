@@ -104,7 +104,7 @@ const TONE_ALLOW = new Set([
   "src/components/studio/logs/TaskLogTimeline.tsx",
   "src/components/studio/logs/log-row-style.ts",
   "src/components/studio/project-canvas/CanvasNode/SelectedToolbar.tsx",
-  "src/components/studio/project-canvas/ContentAssetNode.tsx",
+  "src/components/studio/project-canvas/ContentAssetMediaPreview.tsx",
   "src/components/studio/project-canvas/StepLogRow.tsx",
   "src/components/studio/project-home/ProjectHomeStatus.tsx",
   "src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx",
