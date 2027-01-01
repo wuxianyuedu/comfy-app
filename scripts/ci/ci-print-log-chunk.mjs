@@ -28,6 +28,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { LOG_CHUNKS_DIR_REL, LOG_MANIFEST_FILE_NAME } from "./ci-github-verdict-logs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 本仓检出根（`scripts/` 的上一层）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -169,7 +171,7 @@ export function renderChunkFromDisk(index, io = {}) {
 /**
  * 参数收口：`<i>` 必须是正整数。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv `scriptArgs()`
  * @returns {{index: number, usage: string}} 块号（0 = 参数不对）
  */
 export function parseIndex(argv) {
@@ -185,12 +187,12 @@ export function parseIndex(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const { index, usage } = parseIndex(process.argv.slice(2));
+  const { index, usage } = parseIndex(scriptArgs());
   if (index === 0) {
-    process.stdout.write(`${usage}\n`);
+    writeStdout(`${usage}\n`);
     process.exit(2);
   }
   const { exitCode, text } = renderChunkFromDisk(index);
-  process.stdout.write(`${text}\n`);
+  writeStdout(`${text}\n`);
   process.exit(exitCode);
 }

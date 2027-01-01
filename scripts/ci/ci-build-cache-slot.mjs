@@ -60,6 +60,7 @@ import process from "node:process";
 import { resolveBuildCacheRoot } from "./ci-cache-slot.mjs";
 import { runPnpmSync } from "../launcher-core/shell.mjs";
 import { acquireSlotLock, hasRoomForSlot } from "./ci-slot-apply.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "../..");
@@ -250,7 +251,7 @@ export function linkBuildCache(io) {
 export function withBuildCacheSlot(run, io = {}) {
   const cwd = io.cwd ?? ROOT;
   const env = io.env ?? process.env;
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   const runStorePath =
     io.runStorePath ?? ((args, opts) => runPnpmSync(args, { ...opts, stdio: "pipe" }));
   /* 空间闸门的探针可注入：它答的是「卷上还够不够」，而用例不该因为某台机器当时盘满

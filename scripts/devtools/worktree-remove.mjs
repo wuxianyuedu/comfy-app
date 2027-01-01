@@ -29,6 +29,8 @@ import path from "node:path";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
 import { unlinkDependencies } from "../gates/base-check.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 const GIT_REMOVE_TIMEOUT_MS = 300_000;
@@ -101,7 +103,7 @@ function linkStillThere(link) {
  * @param {string} message
  */
 function log(message) {
-  process.stdout.write(`[worktree-remove] ${message}\n`);
+  writeStdout(`[worktree-remove] ${message}\n`);
 }
 
 /**
@@ -372,5 +374,5 @@ function main(argv) {
 
 // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

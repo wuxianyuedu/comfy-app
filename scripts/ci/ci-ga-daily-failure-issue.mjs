@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * `ci-ga-daily-failure-issue.mjs` —— GA 镜像仓 `Daily (mirror)` 跑红时，把它变成一张 CNB 单。
- *
  * ## 补的是哪一格：判据在场、执行者不在场
  *
  * GA 每日档（`.github/workflows/daily.yml`）承接了 `全量E2E` / `单元测试` —— PR 档不跑这两格，
@@ -97,6 +96,7 @@ import { judgeBundleEscalation, readBundleAccount } from "./ci-bundle-escalation
 import { fetchGaBundleRedStreak, stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
 import { uploadCnbTextFile } from "./ci-cnb-attachment.mjs";
 import { machineHandle } from "../platform/dev-handle.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export { composeBody };
 
@@ -318,7 +318,7 @@ function adaptFetchLike(f) {
  * @returns {Promise<number>} `CODE` 之一（带 `--no-block` 时非零都落 0，话术照打）
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??

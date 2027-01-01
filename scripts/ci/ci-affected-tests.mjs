@@ -57,6 +57,7 @@ import { runGateStep } from "../lib/proc.mjs";
 import { resolveCiWorkers } from "./ci-load.mjs";
 import { describeWorktreeDeps, worktreeDepsProblem } from "./ci-worktree-deps.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /* 「改动面怎么算」那一跳已经搬进 `scripts/lib/changed-scope.mjs` —— 桌面壳门禁
  * （`scripts/gates/shell-gate.mjs` 的 `--base` 形态）也要问同一个问题，两边各算一次
@@ -142,7 +143,7 @@ export function main(deps = {}) {
    * `node_modules/.modules.yaml`），不是「目录在不在」。 */
   const installed = deps.installed ?? existsSync(path.join(ROOT, "node_modules", ".modules.yaml"));
   /** 两件读数走可注入的通道 —— 平台截日志后要能在**尾部**读到它们（ISSUE #2317）。 */
-  const writeOut = deps.writeOut ?? ((t) => process.stdout.write(t));
+  const writeOut = deps.writeOut ?? ((t) => writeStdout(t));
   const writeErr = deps.writeErr ?? ((t) => process.stderr.write(t));
   /* 依赖面那两道体检的输出也走同一对通道：`main` 里**不许有第二个写 stdout 的出口**，
    * 否则「平台截日志后尾部还读得到什么」会因为注入面覆盖不到而少一半。 */

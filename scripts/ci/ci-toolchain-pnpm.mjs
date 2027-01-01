@@ -5,12 +5,13 @@
  * 「pnpm 在哪、探不到时现场长什么样」）。
  *
  * 与 `ci-toolchain-python.mjs` / `ci-toolchain-browser.mjs` 同一条约束：
- * **只用 `node:child_process` / `node:fs` / `node:path`，不 import 任何仓库内模块** ——
+ * 运行时只依赖 Node 内置模块与仓库内纯 Node 公共层（不依赖 npm 依赖）——
  * 工具链自证是流水线第一步，它必须在「什么都还没装好」的机器上也能给出可读输出。
  */
-import { spawnSync } from "node:child_process";
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import path from "node:path";
+
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * `env` 里那一串 `PATH` 的**原文**（ISSUE #2281）。
@@ -502,11 +503,9 @@ function viaHost(exe, prefix, probeRun) {
  * @returns {{command: string, args: string[], out: string} | null}
  */
 function runProbe(cmd, args) {
-  /* 预算（#4679）：pnpm 可用性探针（`-v` 级）给 60s。**保留裸 `spawnSync` 不迁
-   * `runGateStep`**：本文件头约束 —— 流水线第一步不 import 任何仓库内模块。 */
-  const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+  /* 预算：pnpm 可用性探针（`-v` 级）给 60s，统一走公共 `runCommand`。 */
+  const r = runCommand(cmd, args, { encoding: "utf8", timeoutMs: 60_000, echo: false });
+  const out = `${r.stdout}${r.stderr}`.trim();
   if (r.error || r.status !== 0) {
     return null;
   }

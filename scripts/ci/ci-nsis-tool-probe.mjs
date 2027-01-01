@@ -50,10 +50,11 @@
  *   · 本文件 —— 只读、只量、只打印；不补缓存、不删树、不改 `NSIS_PLAN`、不改
  *     `resolveTauriCacheRoot`。
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 import { NSIS_PLAN, resolveTauriCacheRoot } from "../build/tauri-tools-cache.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 /**
  * 一次 PowerShell 把全部现场读数取回（**单个子进程**，不为每一问各起一次）。
  *
@@ -137,22 +138,15 @@ try { $account = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name 
 }
 
 /**
- * `readProbe` 的默认执行者（顶层 import `spawnSync`，保持模块顶层零副作用）。
+ * `readProbe` 的默认执行者（经公共 `runCommand` 起子进程，保持模块顶层零副作用）。
  *
  * @param {string} cmd
  * @param {string[]} args
  * @returns {{status: number | null, stdout: string, stderr: string, error: Error | null}}
  */
 function defaultRun(cmd, args) {
-  const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 120_000 });
-  return {
-    status: r.status,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    stdout: r.stdout === null ? "" : String(r.stdout),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    stderr: r.stderr === null ? "" : String(r.stderr),
-    error: r.error ?? null,
-  };
+  const r = runCommand(cmd, args, { encoding: "utf8", timeoutMs: 120_000, echo: false });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error ?? null };
 }
 
 /**
@@ -254,7 +248,7 @@ export function formatTree(label, v) {
 export function nsisToolProbe(io = {}) {
   const env = io.env ?? process.env;
   const platform = io.platform ?? process.platform;
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
 
   /* `ensure` 那一侧：复用 `tauri-tools-cache.mjs` 的同一份推导（§12.18），
    * 不另写 `path.join(env.LOCALAPPDATA, "tauri", "NSIS")`。 */

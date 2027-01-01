@@ -16,11 +16,12 @@
  *
  * @module scripts/ci-mirror-drift — 每日镜像漂移核对
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
 import { parseRemoteRefSha } from "./ci-mirror-push-verify.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /** CNB 主仓（公开读）。 */
 export const CNB_REPO_URL = "https://cnb.cool/moon-read/comfy-app-t3.git";
@@ -67,7 +68,7 @@ export function judgeMirrorDrift({ cnbSha, githubSha }) {
  * @returns {Promise<number>} 退码
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??
@@ -78,13 +79,11 @@ export async function main(io = {}) {
   const runGit =
     io.runGit ??
     ((args) => {
-      const res = spawnSync("git", args, { encoding: "utf8", timeout: 60_000 });
+      const res = runCommand("git", args, { encoding: "utf8", timeoutMs: 60_000, echo: false });
       return {
         code: typeof res.status === "number" ? res.status : 1,
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-        stderr: res.stderr ?? "",
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-        stdout: res.stdout ?? "",
+        stderr: res.stderr,
+        stdout: res.stdout,
       };
     });
   const fileIssue = argv.includes("--file-issue");

@@ -1,11 +1,12 @@
 /**
  * create-app-shortcut.mjs — 在项目根生成 Comfy APP.lnk。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 import { powershellHost } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -20,7 +21,7 @@ function readArgValue(args, name) {
 }
 
 function main() {
-  const args = process.argv.slice(2);
+  const args = scriptArgs();
   const rootArg = readArgValue(args, "--project-root");
   const projectRoot = path.resolve(rootArg === "" ? ROOT : rootArg);
   const exeArg = readArgValue(args, "--exe-path");
@@ -43,9 +44,11 @@ function main() {
     "$shortcut.Save()",
   ].join("; ");
   const host = powershellHost({ platform: process.platform }) ?? "powershell.exe";
-  const result = spawnSync(host, ["-NoProfile", "-Command", script], {
+  const result = runCommand(host, ["-NoProfile", "-Command", script], {
     cwd: projectRoot,
     encoding: "utf8",
+    timeoutMs: 0,
+    echo: false,
     env: {
       ...process.env,
       COMFYAPP_LNK_PATH: shortcutPath,

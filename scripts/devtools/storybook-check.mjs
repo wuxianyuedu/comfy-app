@@ -18,7 +18,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
 
 import ts from "typescript";
 
@@ -32,6 +31,8 @@ import {
 } from "../storybook-checks/cva-variant-source.mjs";
 import { NO_STORY_REASON, uiCoverage } from "../storybook-checks/coverage-ledger.mjs";
 import { missingRequiredArgs, storySurfaces } from "../storybook-checks/story-surface.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const COMPONENTS = path.join(ROOT, "src", "components");
@@ -151,7 +152,7 @@ function coverageViolations() {
     );
   }
 
-  process.stdout.write(
+  writeStdout(
     `[storybook] 组件覆盖率 ${stat.covered.length}/${stat.total}（基线 ${baseline.covered}/${
       baseline.uiSurfaces
     }，理由表 ${NO_STORY_REASON.size} 条）\n`,
@@ -246,21 +247,20 @@ function changedStoryFiles() {
   if (!process.argv.includes("--changed")) {
     return [];
   }
-  // **保留裸 `spawnSync` 不迁 `runGateStep`（#4679）**：本脚本会被
-  // `tests/storybook-check-script.test.ts` 单独拷进沙箱临时目录真跑，不 import
-  // 仓库内模块 —— 预算在选项层显式给（30s 档，git 一次性读数同口径）。
-  const result = spawnSync(
+  // 走公共 `runCommand`；本脚本会被 `tests/storybook-check-script.test.ts` 拷进沙箱
+  // 临时目录真跑，夹具会一并链接 `scripts/lib` 公共运行时 —— 预算显式给 30s。
+  const result = runCommand(
     "git",
     ["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=ACM"],
-    { cwd: ROOT, encoding: "utf8", timeout: 30_000 },
+    { cwd: ROOT, encoding: "utf8", timeoutMs: 30_000, echo: false },
   );
-  if (result.error !== undefined || result.status !== 0) {
+  if (result.error !== null || result.status !== 0) {
     /* 拿不到清单时退回空：这一档是**增量**层，读不到就退成盘点 ——
        但要说出来，不能静默（静默的判据比没有判据更糟）。 */
     process.stderr.write("[storybook] 读不到暂存区清单，本次只盘点、不判必填 props 那一档\n");
     return [];
   }
-  return String(result.stdout)
+  return result.stdout
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.endsWith(".stories.tsx"));
@@ -395,7 +395,7 @@ function main() {
     : changedStoryFiles();
   const surface = surfaceViolations(surfaceFiles);
   violations.push(...surface.violations);
-  process.stdout.write(`[storybook] ${surface.summary}\n`);
+  writeStdout(`[storybook] ${surface.summary}\n`);
 
   if (violations.length > 0) {
     process.stderr.write(
@@ -411,7 +411,7 @@ function main() {
     return 1;
   }
 
-  process.stdout.write(
+  writeStdout(
     `[storybook] 故事枚举来源 OK（${stories.length} 份 story，${checkedPairs} 组逐轴比对）\n`,
   );
   return 0;

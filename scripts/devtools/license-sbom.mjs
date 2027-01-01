@@ -18,6 +18,8 @@ import process from "node:process";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { runPnpmSync } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CARGO_LOCK = path.join(ROOT, "src-tauri", "Cargo.lock");
@@ -338,7 +340,7 @@ const USAGE = `[license-sbom] 用法：
  * @returns {number} 退出码；不直接改 process.exitCode，便于 CLI 行为测试。
  */
 export function runLicenseSbomCli(argv, io = {}) {
-  const writeOut = io.writeOut ?? ((text) => process.stdout.write(text));
+  const writeOut = io.writeOut ?? ((text) => writeStdout(text));
   const writeErr = io.writeErr ?? ((text) => process.stderr.write(text));
   const first = argv[0];
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
@@ -443,7 +445,7 @@ export function runLicenseSbomCli(argv, io = {}) {
 }
 
 function main() {
-  process.exitCode = runLicenseSbomCli(process.argv.slice(2));
+  process.exitCode = runLicenseSbomCli(scriptArgs());
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

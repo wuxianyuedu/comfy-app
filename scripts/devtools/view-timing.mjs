@@ -1,11 +1,12 @@
 /**
  * view-timing.mjs — 钩子 / 合并前复算耗时账的人读版入口。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 import { echoCommandLine } from "../launcher-core/command-echo.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SCRIPTS = {
@@ -37,7 +38,7 @@ function parseArgs(rawArgs) {
 }
 
 function main() {
-  const { target, rest } = parseArgs(process.argv.slice(2));
+  const { target, rest } = parseArgs(scriptArgs());
   if (target !== "both" && target !== "precommit" && target !== "premerge") {
     console.log(`[ERROR] 非法 Target：${target}（可选 both / precommit / premerge）`);
     process.exitCode = 1;
@@ -55,10 +56,11 @@ function main() {
       continue;
     }
     echoCommandLine(process.execPath, [script, ...rest]);
-    const result = spawnSync(process.execPath, [script, ...rest], {
+    const result = runCommand(process.execPath, [script, ...rest], {
       cwd: ROOT,
       stdio: "inherit",
-      shell: false,
+      timeoutMs: 0,
+      echo: false,
     });
     if (result.status !== 0) {
       exitCode = result.status ?? 1;

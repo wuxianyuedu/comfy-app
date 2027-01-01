@@ -9,6 +9,8 @@
  */
 import dns from "node:dns";
 import { pathToFileURL } from "node:url";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 需要探的域名（与文档的排障出口同族）。 */
 export const REGISTRY_HOSTS = Object.freeze(["registry.npmmirror.com", "registry.npmjs.org"]);
@@ -36,10 +38,10 @@ export async function dnsCheck({ json = false } = {}) {
     ),
   );
   if (json) {
-    process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(rows, null, 2)}\n`);
   } else {
     for (const r of rows) {
-      process.stdout.write(
+      writeStdout(
         `[dns:check] ${r.host} · family ${r.families.join("/")} · ${r.addresses.join(", ")}\n`,
       );
     }
@@ -58,5 +60,5 @@ async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

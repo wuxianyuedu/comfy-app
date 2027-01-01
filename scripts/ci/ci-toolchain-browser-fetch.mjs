@@ -59,7 +59,6 @@
  * 子进程，接口就是「起一次、拿到它读了多少字节」—— 失败是一片的事，不是整包的事。
  * 子进程按 `fs.openSync(dest, "a")` **追加**写，所以前面已落盘的部分一个字都不用重下。
  */
-import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -73,6 +72,7 @@ import {
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { FETCH_CHUNK_SCRIPT } from "./ci-toolchain-browser-fetch-parts.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 export { FETCH_CHUNK_SCRIPT };
 
@@ -316,7 +316,7 @@ export function fetchUrlResumable(
 export function fetchRangeToFile(url, dest, opts) {
   const { offset, size, timeoutMs, probeOnly = false } = opts;
   const scratch = `${dest}.part`;
-  const r = spawnSync(
+  const r = runCommand(
     process.execPath,
     [
       "-e",
@@ -328,10 +328,9 @@ export function fetchRangeToFile(url, dest, opts) {
       String(timeoutMs),
       probeOnly ? "1" : "0",
     ],
-    { encoding: "utf8", windowsHide: true, timeout: timeoutMs + 5000 },
+    { encoding: "utf8", timeoutMs: timeoutMs + 5000, echo: false },
   );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+  const out = `${r.stdout}${r.stderr}`.trim();
   /* 子进程把结论打成一行 `OK <bytes> <total>` / `ERR <原因>` —— 解析在这里、
    * 取证在网上那一次。解析不到（被砍 / 崩了）当成「这一片没成」。 */
   const line = out.split("\n").find((l) => /^(?:OK|ERR)\b/.test(l.trim()));

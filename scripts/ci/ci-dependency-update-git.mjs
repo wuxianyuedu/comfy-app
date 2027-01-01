@@ -2,8 +2,9 @@
  * `ci-dependency-update-git.mjs` —— 依赖升级候选的 git 命令面：执行子进程、切基线分支、
  * 提交并推回 CNB 源库。拆出编排层是为了守住基础设施层文件长度棘轮（§12.6 R5）。
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
+
+import { runCommand } from "../lib/proc.mjs";
 
 /* 住在 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出，见那里的说明）；跨宿主叶子，`.ts` 必写。 */
 import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
@@ -40,15 +41,15 @@ export function run(command, args, cwd) {
     probeArgs: [],
     mjsBinRoot: ROOT,
   });
-  const done = spawnSync(invocation.command, invocation.args, {
+  const done = runCommand(invocation.command, invocation.args, {
     cwd,
     encoding: "utf8",
-    timeout: 10 * 60_000,
+    timeoutMs: 10 * 60_000,
+    echo: false,
   });
   return {
     status: done.status ?? -1,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    output: `${done.stdout ?? ""}${done.stderr ?? ""}`,
+    output: `${done.stdout}${done.stderr}`,
   };
 }
 

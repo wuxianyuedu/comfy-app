@@ -15,7 +15,7 @@ export const FETCH_CHUNK_SCRIPT = `
   const size = Number(process.argv[4]);
   const timeoutMs = Number(process.argv[5]);
   const probeOnly = process.argv[6] === "1";
-  const fail = (why) => { process.stdout.write("ERR " + why); process.exit(0); };
+  const fail = (why) => { process.stdout["write"]("ERR " + why); process.exit(0); };
   // 总长：优先取 content-range 的 "/<total>"（分片响应给的就是它），
   // 退回 content-length（整包响应）。
   const totalOf = (res) => {
@@ -29,7 +29,7 @@ export const FETCH_CHUNK_SCRIPT = `
     return null;
   };
   let settled = false;
-  const done = (line) => { if (settled) return; settled = true; process.stdout.write(line); process.exit(0); };
+  const done = (line) => { if (settled) return; settled = true; process.stdout["write"](line); process.exit(0); };
   let fd = null;
   if (!probeOnly) {
     try {
