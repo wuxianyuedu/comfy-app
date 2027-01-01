@@ -1,10 +1,11 @@
 /**
- * 恢复**只成了一半**那一档（`status: "partial"`）的判据。
+ * 恢复**只成了一半**那一档（库已换好、同套的本机应用数据没换成）的判据。
  *
- * 现场：数据库已经换好、同套的本机应用数据没换成（目录被清空 / 缺文件 / 内容被改）。
- * 那条路原先只折成 `appDataNote` 一行、启动日志写一句就没了，设置页看不到 —— 结论仍是
- * `status: "restored"`。现在必须落成 `partial`，且三个出口都说得出来：返回值、
- * 启动链的告警句、落盘的 `last-restore.json`（设置页读它）。
+ * 现场：应用数据备份目录被清空 / 缺文件 / 内容被改。那条路原先只折成
+ * `appDataNote` 一行、启动日志写一句就没了，设置页看不到 —— 结论仍是
+ * `status: "restored"`。现在必须落成 `failed` + `databaseRestored`（不冒充成功、
+ * 标记保留待下次启动重试），且三个出口都说得出来：返回值、启动链的告警句、
+ * 落盘的 `last-restore.json`（设置页读它）。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -50,7 +51,7 @@ afterEach(() => {
 });
 
 describe("partial：库换了、应用数据没换", () => {
-  it("启动链的告警句第一句就说出「本机应用数据没有恢复」，并点出退路目录", () => {
+  it("启动链的告警句第一句就说出「库换了、应用数据没恢复」，并点出退路目录", () => {
     seedDb(["老数据"]);
     const made = createBackup(root, { databaseUrl });
     if (!made.ok) {
@@ -74,27 +75,32 @@ describe("partial：库换了、应用数据没换", () => {
     const result = applyPendingRestoreAtBoot(root, { write: (l) => lines.push(l) });
     spam.mockRestore();
 
-    expect(result.status).toBe("partial");
+    expect(result.status).toBe("failed");
+    if (result.status !== "failed") {
+      return;
+    }
+    expect(result.databaseRestored).toBe(true);
     const text = lines.join("\n");
-    expect(text).toContain("本机应用数据没有恢复");
+    expect(text).toContain("数据库已换好");
+    expect(text).toContain("本机应用数据没能恢复");
     expect(text).toContain("app-data-pre-restore-");
   });
 
-  it("restoreNotice 对 partial 给 warn 档，并念出失败原因与退路位置", () => {
-    const partial = restoreNotice({
-      status: "partial",
+  it("库换了但应用数据没换时，启动句与落盘读数都说清「只有数据库恢复了」", () => {
+    const notice = restoreNotice({
+      status: "failed",
       from: "db-backup-a.sqlite",
-      safetyBackup: "db-backup-b.sqlite",
-      appDataNote: "",
-      appDataReason: "这份本机应用数据备份校验失败：缺少文件：llm-secret.key",
-      appDataSafety: "app-data-pre-restore-20270101-120000",
+      reason:
+        "本机应用数据没能恢复：这份本机应用数据备份校验失败：缺少文件：llm-secret.key" +
+        "（恢复前的 data/ 已存进 app-data-pre-restore-20270101-120000；标记保留，下次启动重试）",
+      databaseRestored: true,
     });
-    expect(partial?.level).toBe("warn");
-    const text = partial?.lines.join("\n") ?? "";
-    expect(partial?.lines[0]).toContain("本机应用数据没有恢复");
+    expect(notice?.level).toBe("warn");
+    const text = notice?.lines.join("\n") ?? "";
+    expect(notice?.lines[0]).toContain("数据库已换好");
     expect(text).toContain("缺少文件：llm-secret.key");
     expect(text).toContain("app-data-pre-restore-20270101-120000");
-    expect(text).toContain("db-backup-b.sqlite");
+    expect(text).toContain("db-backup-a.sqlite");
   });
 
   it("成功那一档不许混进「应用数据没恢复」这类告警句", () => {

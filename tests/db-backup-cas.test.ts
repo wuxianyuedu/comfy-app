@@ -337,7 +337,7 @@ describe("CAS 增量备份与恢复", () => {
     }
   });
 
-  it("库换好了但应用数据恢复失败 ⇒ status 是 partial（不是 restored），并落盘给设置页读", () => {
+  it("库换好了但应用数据恢复失败 ⇒ failed + databaseRestored（不是 restored），并落盘给设置页读", () => {
     /* 第二份（非设置文件）走普通复制路径 —— 下面的 mock 就拦在它身上。 */
     fs.writeFileSync(path.join(root, "data", "llm-secret.key"), "secret-bytes");
     const blob = putLiveBlob(root, "partial-blob");
@@ -364,18 +364,19 @@ describe("CAS 增量备份与恢复", () => {
     const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
     spam.mockRestore();
 
-    expect(result.status, JSON.stringify(result)).toBe("partial");
-    if (result.status !== "partial") {
+    expect(result.status, JSON.stringify(result)).toBe("failed");
+    if (result.status !== "failed") {
       return;
     }
-    /* 数据库那一半确实换好了 */
+    /* 数据库那一半确实换好了：不能念成「什么都没成」 */
+    expect(result.databaseRestored).toBe(true);
     expect(readDbValues()).toEqual([blob.sha]);
     expect(result.appDataReason).toContain("EACCES");
     /* 退路目录名不丢 */
     expect(result.appDataSafety ?? "").toContain("app-data-pre-restore-");
     /* 落盘：设置页读得到（不是只留一行 stderr） */
     const record = readRestoreReport(root);
-    expect(record).toMatchObject({ status: "partial", from: made.name });
+    expect(record).toMatchObject({ status: "failed", from: made.name, databaseRestored: true });
     expect(record?.appDataReason).toContain("EACCES");
     expect(record?.appDataFiles).toBeNull();
   });

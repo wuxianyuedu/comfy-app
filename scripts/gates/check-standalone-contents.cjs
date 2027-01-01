@@ -100,6 +100,7 @@ const ALLOWED_SCRIPTS = new Set([
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "db/restore-pipeline.mjs",
+  "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
   "reap-process.mjs",
   // ComfyUI 执行器独立宿主（Phase 2-C）：dev-launcher.mjs 在 COMFY_EXECUTOR=host
   // 灰度下起它；与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源，缺一份即红。
@@ -325,7 +326,9 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  return ALLOWED_SRC_FILES.some((a) => rel === `src/${a}` || `src/${a}`.startsWith(`${rel}/`));
+  return ALLOWED_SRC_FILES.some(
+    (allowed) => rel === `src/${allowed}` || `src/${allowed}`.startsWith(`${rel}/`),
+  );
 }
 
 /**

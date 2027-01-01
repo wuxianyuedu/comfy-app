@@ -72,11 +72,11 @@ const BackupRow = ({
 
 /**
  * 上一次恢复**只成了一半**（数据库换好了、本机应用数据没换）的那条告警。
- * `partial` 不许只留一行启动日志 —— 恢复完再登记新的一份时这一条仍留着：
- * 它说的是已经发生的事，不是待办。不是 `partial` 就什么都不渲染。
+ * 结论是 `failed` + `databaseRestored`：不许只留一行启动日志 —— 恢复完再登记新的
+ * 一份时这一条仍留着（它说的是已经发生的事，不是待办）；没走到这一档就什么都不渲染。
  */
 const PartialRestoreNotice = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  if (lastRestore?.status !== "partial") {
+  if (lastRestore?.databaseRestored !== true) {
     return null;
   }
   return (

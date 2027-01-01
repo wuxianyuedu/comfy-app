@@ -257,9 +257,8 @@ export const RUNTIME_SCRIPTS = [
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据 / 产物备份的实现：`db-backup-core.mjs` 顶层静态 import 它们 —— 缺
-  // 一份同样是加载即 ENOENT（表现只是「双击没反应」）。新增内部分件必须同批补上
-  // 这份清单与 `check-standalone-contents.cjs` 的 `ALLOWED_SCRIPTS`。
+  // 本机应用数据 / 产物备份的实现：`db-backup-core.mjs` 顶层静态 import 它们 —— 缺一份
+  // 同样是加载即 ENOENT。新增内部分件必须同批补上这份清单与 `check-standalone-contents.cjs` 的 `ALLOWED_SCRIPTS`。
   "db/app-data-backup.mjs",
   "db/backup-artifacts.mjs",
   "db/backup-cleanup.mjs",
@@ -394,7 +393,9 @@ export const RUNTIME_SCRIPTS = [
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
-// 应用数据逐文件清单 + 恢复链路（标记 / integrity_check / 两阶段 / 恢复读数）：
+// 恢复换主库那一步（db-backup-core.mjs 静态 import）。
+RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs");
+// 应用数据逐文件清单 + 恢复链路（标记 / integrity_check / 两阶段）：
 // db-backup-core.mjs 静态 import，缺一份即 ENOENT。
 RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**

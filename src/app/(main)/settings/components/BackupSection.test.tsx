@@ -145,12 +145,13 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.queryByText(/已恢复/)).toBeNull();
   });
 
-  it("上一次恢复是 partial 时，界面把「应用数据没恢复」念出来（不是只留启动日志）", () => {
+  it("上一次恢复只成了一半（库换了、应用数据没换）时，界面把它念出来（不是只留启动日志）", () => {
     render(
       <BackupSection
         c={controller({
           lastRestore: {
-            status: "partial",
+            status: "failed",
+            databaseRestored: true,
             at: new Date().toISOString(),
             from: "db-backup-20261010-120000.sqlite",
             safetyBackup: "db-backup-20261010-120100.sqlite",
@@ -180,6 +181,7 @@ describe("恢复是两步，界面必须说清", () => {
         c={controller({
           lastRestore: {
             status: "restored",
+            databaseRestored: false,
             at: new Date().toISOString(),
             from: "db-backup-20261010-120000.sqlite",
             safetyBackup: null,
@@ -216,6 +218,7 @@ describe("恢复是两步，界面必须说清", () => {
         c={controller({
           lastRestore: {
             status: "restored",
+            databaseRestored: false,
             at: new Date().toISOString(),
             from: "db-backup-20261101-000000.sqlite",
             safetyBackup: null,

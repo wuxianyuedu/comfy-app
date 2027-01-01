@@ -8,6 +8,8 @@
 - `restoreAppDataBackup` 返回真实的复制文件数（此前硬编码 `files: 0`），失败时如实
   返回已建好的退路目录名（此前丢成 `null`），并按「这次写过的那几份」把 `data/` 回滚
   到恢复前 —— 不留半恢复现场。
-- 数据库已换好但应用数据恢复失败时，结果不再是 `status: "restored"`：新增
-  `status: "partial"`（启动链念告警句、说明只有数据库恢复了），并把这半档记进
-  `data/backups/last-restore.json` 读数，设置页「备份与恢复」能看见这条告警。
+- 数据库已换好但应用数据恢复失败时，结果不再是 `status: "restored"`：落成
+  `failed` + `databaseRestored`（标记保留、下次启动只重试应用数据这一段），
+  启动链据此念出「库已换好、本机应用数据没有恢复」，并把 `databaseRestored` /
+  失败原因 / 退路目录记进 `data/backups/last-restore.json` 读数，设置页「备份与恢复」
+  能看见这条告警。

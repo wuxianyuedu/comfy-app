@@ -44,6 +44,7 @@ import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artif
 import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { backupTargetTaken, publishBackupSnapshot } from "./backup-snapshot.mjs";
+import { swapInDatabaseFile } from "./db-restore-swap.mjs";
 import {
   BACKUP_DIR,
   BACKUP_KEEP,
@@ -260,25 +261,29 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
  *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote: string,
  *             appDataDir?: string | null, appDataFiles?: number | null,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
- *         | { status: "partial", from: string, safetyBackup: string | null, appDataNote: string,
- *             appDataDir?: string | null, appDataFiles?: number | null,
- *             appDataReason: string, appDataSafety: string | null,
- *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
- *         | { status: "failed", reason: string, from: string | null }} RestoreResult
+ *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean,
+ *             appDataDir?: string | null, appDataReason?: string | null,
+ *             appDataSafety?: string | null,
+ *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }} RestoreResult
  */
 
 /**
  * **真正换文件的那一步** —— 只在启动链、Next 起来之前调用。
  *
- * 四步，每一步的失败方向都是「不动数据库」：
+ * 五步，每一步的失败方向都是「不动数据库」：
  *   1. 有标记吗（没有 = 空转，绝大多数启动都是这一支）；
  *   2. 标记指的那份备份**现在还能读通吗**（标记可能是几天前写的，用户后来把
  *      备份删了 / 盘坏了）；
  *   3. **先给当前库做一份备份** —— 恢复本身也是一次不可逆操作，「恢复回错了」
  *      时人得有退路。这一步失败就**不换**（宁可让用户重来，也不要把唯一的
  *      退路丢掉）；
- *   4. 删旧的 `-wal` / `-shm`，把备份文件拷过去（**拷贝而不是改名**：备份要
- *      留着 —— 恢复完也得能再恢复一次）。
+ *   4. **原子换文件**（`swapInDatabaseFile`）：备份库先复制到主库同目录的临时
+ *      文件并 fsync + 校验（大小 / 哈希 / integrity_check），再把旧的
+ *      `db.sqlite` / `-wal` / `-shm` 一起 rename 进回滚目录、把新文件 rename 上
+ *      位；任一步失败按反序挪回旧三件（**拷贝而不是改名**：备份要留着 —— 恢复
+ *      完也得能再恢复一次）。新库能原子接管之前**不删** WAL / SHM；
+ *   5. 本机应用数据随同恢复 + 删标记：应用数据那半失败时**不删标记**、
+ *      也不把结果写成 `restored`（下次启动重试）。
  *
  * @param {string} root 应用根
  * @param {{ databaseUrl?: string | undefined, now?: Date | undefined }} [options]
@@ -384,39 +389,37 @@ function restorePending(root, options = {}) {
     };
   }
 
-  try {
-    /* WAL / SHM 必须删掉：它们的 salt 与主库 header 绑定，换主库之后留着它们
-     * 会被 SQLite 判成不匹配 —— 轻则忽略，重则 `database disk image is
-     * malformed`（`guide-database-backup.md` §3.2 记录过这个现场）。 */
-    for (const side of [`${dbFile}-wal`, `${dbFile}-shm`]) {
-      try {
-        if (fs.existsSync(/* turbopackIgnore: true */ side)) {
-          fs.unlinkSync(side);
-        }
-      } catch (error) {
-        return {
-          status: "failed",
-          from,
-          reason: `删不掉 ${path.basename(side)}（${messageOf(error)}）—— 它还在被占用，说明应用没停干净`,
-        };
-      }
-    }
-    fs.copyFileSync(source, dbFile);
-  } catch (error) {
-    return { status: "failed", from, reason: `换文件失败：${messageOf(error)}` };
+  /* 换主库是原子的：新文件准备 + 校验完再挪旧三件、换上新文件，任一步失败都
+   * 回到换之前那份库（含 WAL / SHM）—— 见 `db-restore-swap.mjs`。 */
+  const swapped = swapInDatabaseFile(source, dbFile);
+  if (!swapped.ok) {
+    return { status: "failed", from, reason: swapped.reason };
   }
 
   /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件覆盖回去
    * （`data/storage.json` 与设置里的本机安装路径不覆盖，口径见 `app-data-backup.mjs`）。
-   * 这一步失败**不许**再冒充「整件事成功」—— 库已经换好（回滚数据库会丢掉用户
-   * 恢复后可能已经写入的东西），但应用数据那一半是半成品，必须如实标成
-   * `partial` 并落盘（设置页读得到），而不是只留一行 stderr。 */
-  const swapped = applyAppDataAfterSwap(root, {
+   * 这一半失败**不算恢复成功**：据实报失败、标记留着，下次启动只重试这一段 ——
+   * 库内容与这份备份一致，再换一次是幂等的。 */
+  const appDataSwap = applyAppDataAfterSwap(root, {
     appDataDir: request.appDataDir,
     expected: appDataExpected,
     now: options.now,
   });
-  const partial = swapped.reason !== "";
+  if (appDataSwap.reason !== "") {
+    /* 库已换好，但整件事不算 `restored`、也不删标记（下次启动重试这一段）。
+     * 落盘读数里同样带上「库已换好」与失败原因：设置页读得到，不只留一行 stderr。 */
+    return {
+      status: "failed",
+      from,
+      databaseRestored: true,
+      appDataDir: request.appDataDir,
+      appDataReason: appDataSwap.reason,
+      appDataSafety: appDataSwap.safety,
+      reason:
+        `本机应用数据没能恢复：${appDataSwap.reason}` +
+        `（恢复前的 data/ 已存进 ${appDataSwap.safety ?? "退路目录"}；标记保留，下次启动重试）`,
+    };
+  }
 
   /* 库换好之后回头点一遍：库里引用的产物在盘上是不是都在。备份没覆盖到的（旧快照 /
    * 用户清过产物目录 / 存储在另一个根）会在这里被数出来，而不是等用户翻历史页发现
@@ -444,26 +447,13 @@ function restorePending(root, options = {}) {
     artifactsRestored: artifactsRestore.restored,
     missingArtifacts: missing.ok ? missing.missing : [],
   };
-  if (partial) {
-    return {
-      status: "partial",
-      from,
-      safetyBackup: safety,
-      appDataDir: request.appDataDir,
-      appDataNote: swapped.note,
-      appDataFiles: swapped.files,
-      appDataReason: swapped.reason,
-      appDataSafety: swapped.safety,
-      ...artifactsReading,
-    };
-  }
   return {
     status: "restored",
     from,
     safetyBackup: safety,
     appDataDir: request.appDataDir,
-    appDataNote: swapped.note,
-    appDataFiles: swapped.files,
+    appDataNote: appDataSwap.note,
+    appDataFiles: appDataSwap.files,
     ...artifactsReading,
   };
 }

@@ -66,7 +66,8 @@ export function restoreReportPath(root) {
  *           reason?: string, appDataNote?: string, artifactsNote?: string,
  *           artifactsRestored?: number, missingArtifacts?: string[],
  *           appDataDir?: string | null, appDataFiles?: number | null,
- *           appDataReason?: string | null, appDataSafety?: string | null }} result
+ *           appDataReason?: string | null, appDataSafety?: string | null,
+ *           databaseRestored?: boolean }} result
  * @param {Date} [now]
  * @returns {void}
  */
@@ -79,6 +80,7 @@ export function writeRestoreReport(root, result, now = new Date()) {
     safetyBackup: result.safetyBackup ?? null,
     reason: result.reason ?? null,
     appDataNote: result.appDataNote ?? "",
+    databaseRestored: result.databaseRestored === true,
     appDataDir: result.appDataDir ?? null,
     appDataFiles: result.appDataFiles ?? null,
     appDataReason: result.appDataReason ?? null,
@@ -100,8 +102,9 @@ export function writeRestoreReport(root, result, now = new Date()) {
  * 读上一次恢复的读数；没有 / 读不通一律 null。
  * @param {string} root 应用根
  * @returns {{ status: string, at: string | null, from: string | null, safetyBackup: string | null,
- *   reason: string | null, appDataNote: string, appDataDir: string | null,
- *   appDataFiles: number | null, appDataReason: string | null, appDataSafety: string | null,
+ *   reason: string | null, appDataNote: string, databaseRestored: boolean,
+ *   appDataDir: string | null, appDataFiles: number | null,
+ *   appDataReason: string | null, appDataSafety: string | null,
  *   artifactsNote: string, artifactsRestored: number, missingArtifacts: string[] } | null}
  */
 export function readRestoreReport(root) {
@@ -131,6 +134,7 @@ export function readRestoreReport(root) {
     safetyBackup: textOrNull(record["safetyBackup"]),
     reason: textOrNull(record["reason"]),
     appDataNote: typeof record["appDataNote"] === "string" ? record["appDataNote"] : "",
+    databaseRestored: record["databaseRestored"] === true,
     appDataDir: textOrNull(record["appDataDir"]),
     // oxfmt-ignore
     appDataFiles: Number.isInteger(record["appDataFiles"]) ? Number(record["appDataFiles"]) : null,
@@ -149,9 +153,7 @@ export function readRestoreReport(root) {
  *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
  *             appDataFiles?: number | null,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
- *         | { status: "partial", from: string, safetyBackup: string | null, appDataNote: string,
- *             appDataReason: string, appDataSafety: string | null }
- *         | { status: "failed", reason: string, from: string | null }} result
+ *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
  */
 export function restoreNotice(result) {
@@ -175,25 +177,13 @@ export function restoreNotice(result) {
         ],
       };
     }
-    case "partial": {
-      /* 库换好了、应用数据没换 —— 不许念成「恢复成功」，也不许压成 warn 一行的
-       * stderr：warn 档的头一句必须说清「只有数据库恢复了」。 */
-      return {
-        level: "warn",
-        lines: [
-          `数据库已从备份恢复（${result.from}），但**本机应用数据没有恢复**：${result.appDataReason}。`,
-          `恢复前的 data/ 已另存为 ${result.appDataSafety ?? "退路目录"}，需要时可手工取回；设置页「备份与恢复」里也会显示这一条。`,
-          result.safetyBackup
-            ? `数据库恢复前的那一份已另存为 ${result.safetyBackup}，需要回退时可在设置页选它。`
-            : "",
-        ].filter((line) => line !== ""),
-      };
-    }
     default: {
       return {
         level: "warn",
         lines: [
-          `数据库恢复没能完成：${result.reason}。`,
+          result.databaseRestored
+            ? `数据库已换好，但恢复没能完全完成：${result.reason}。`
+            : `数据库恢复没能完成：${result.reason}。`,
           result.from
             ? `待恢复的那份（${result.from}）与标记都保留着 —— 下次启动会再试一次。`
             : "启动会继续使用当前数据库。",
