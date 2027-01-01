@@ -59,11 +59,11 @@ export type UseSettingsBackup = {
 /** 备份结果里的 CAS 素材读数 → 提示条上的那句话（0 个按「空的原因」分档，绝不冒充完整备份）。 */
 function casTextOf(result: {
   blobs?: {
+    casEmpty?: { level: "info" | "warn"; text: string } | null;
+    casIncluded?: boolean;
     copied: number;
     count: number;
     skipped: number;
-    casEmpty?: { level: "info" | "warn"; text: string } | null;
-    casIncluded?: boolean;
   };
 }): { level: "ok" | "err"; text: string } {
   if (result.blobs === undefined || result.blobs.casIncluded === false) {
