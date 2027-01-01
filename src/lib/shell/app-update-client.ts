@@ -189,9 +189,9 @@ export type AppUpdateHealthResult = {
 
 const APP_HEALTH_ENDPOINT = "/api/health";
 const DEFAULT_HEALTH_TIMEOUT_MS = 120_000;
-const DEFAULT_HEALTH_INTERVAL_MS = 1_000;
-const DEFAULT_HEALTH_OBSERVATION_MS = 5_000;
-const DEFAULT_HEALTH_PROBE_TIMEOUT_MS = 5_000;
+const DEFAULT_HEALTH_INTERVAL_MS = 1000;
+const DEFAULT_HEALTH_OBSERVATION_MS = 5000;
+const DEFAULT_HEALTH_PROBE_TIMEOUT_MS = 5000;
 
 async function delay(ms: number): Promise<void> {
   await new Promise<void>((resolve) => {
