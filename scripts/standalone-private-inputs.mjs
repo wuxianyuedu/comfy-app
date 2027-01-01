@@ -365,6 +365,7 @@ export const RUNTIME_SCRIPTS = [
   // 由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来。
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
+  "lib/gate.mjs", // db-schema-state.mjs 迁移后静态 import 它：缺这份即重新编排加载期 ERR_MODULE_NOT_FOUND。
   // 桌包 standalone 形态的运行入口与它的环境装配（ISSUE #1216）：壳把
   // `node server.js` 换成 `node scripts/standalone-runtime.mjs`，缺这份就是
   // standalone 桌包回到「起不来且没人知道为什么」。
@@ -447,7 +448,6 @@ export const STATIC_ALLOWED_TOPLEVEL = [
   "server.js",
   "splash.html",
 ];
-
 /**
  * 随桌包带出去的 `src/**` 运行期依赖（相对 `src/`，逐文件、不给目录级放行）。
  *

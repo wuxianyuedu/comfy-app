@@ -20,7 +20,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const playwrightMeta = require("../build/playwright-core-assets.mjs");
-
 const ROOT = path.resolve(__dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 /** build-desktop.mjs 的组装结果（最终被编译期内嵌进 exe）。 */
@@ -171,6 +170,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
+  "lib/gate.mjs", // db-schema-state.mjs 迁移后静态 import 它（与 RUNTIME_SCRIPTS 同源，缺一份即红）
   // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
