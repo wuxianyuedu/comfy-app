@@ -58,6 +58,14 @@
       "reason": "脚本公共运行时 `scripts/lib/proc.mjs` → `launcher-core/shell.mjs` 依赖的平台判定唯一出口；B3 把 87 份 ci/devtools 脚本迁到公共运行时后，脚本族用例经这条链把本文件扇出推到全量三分之一以上。躲不开：跨平台判定口径必须一份，否则 Windows 宿主的命令启动形态会分叉。下一步：评估把脚本侧 shell 依赖与业务侧进程平台模块解耦，减少纯脚本用例对其传递导入。"
     },
     {
+      "file": "src/lib/process/pnpm-resolve.ts",
+      "reason": "脚本公共运行时 `scripts/lib/proc.mjs` → `launcher-core/shell.mjs` 的 pnpm 启动解析依赖；B4 把 115 份 gates 判据迁到公共运行时后，判据自测经这条链把本文件扇出推到全量三分之一以上（与 platform.ts 同族）。躲不开：pnpm 可执行入口的跨平台解析口径必须一份。下一步：让纯脚本侧只经 shell.mjs 的窄入口消费 pnpm 解析，减少判据自测的传递闭包。"
+    },
+    {
+      "file": "src/lib/process/version-compare.ts",
+      "reason": "`pnpm-resolve.ts` 的版本比较叶子模块，随 shell.mjs 被脚本公共运行时整条闭包带入；B4 迁移判据存量后与 pnpm-resolve.ts 同批越过热点线。躲不开：版本比较口径与 pnpm 解析共用一份。下一步：与 pnpm-resolve 一并评估把脚本侧依赖收窄为 shell.mjs 内部懒加载。"
+    },
+    {
       "file": "src/lib/process/executable-resolve.ts",
       "reason": "进程可执行文件解析唯一出口（resolveExecutable），经启动/构建/门禁多条链路传递到近全量用例；躲不开：Windows/POSIX 解析口径必须一份。处置：改动按近全量对待，本机点名跑相关用例。"
     }
