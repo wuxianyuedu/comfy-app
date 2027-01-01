@@ -151,18 +151,18 @@ export function formatWorktreeCreated(target, { setup = false, init = null } = {
   let stderr = "";
   let code = 0;
   if (setup) {
-    if (init === null || !init.ok) {
+    if (init?.ok) {
+      lines.push(
+        "[worktree:add] ✓ 初始化完成：pnpm install --frozen-lockfile → pnpm env:init → pnpm db:push\n" +
+          `[worktree:add] 起 dev：cd "${resolvedTarget}" && pnpm dev\n`,
+      );
+    } else {
       const failed = init?.failed ?? { label: "初始化", args: [] };
       stderr =
         `[worktree:add] ✗ 初始化失败（${failed.label}：pnpm ${failed.args.join(" ")} 退 ${String(init?.status ?? null)}）` +
         `${init?.stderr ? `\n${init.stderr.trim()}` : ""}\n` +
         `[worktree:add] worktree 已建好，可在新树里手工重跑：cd "${resolvedTarget}" && ${setupCommandLine()}\n`;
       code = 1;
-    } else {
-      lines.push(
-        "[worktree:add] ✓ 初始化完成：pnpm install --frozen-lockfile → pnpm env:init → pnpm db:push\n" +
-          `[worktree:add] 起 dev：cd "${resolvedTarget}" && pnpm dev\n`,
-      );
     }
   } else {
     lines.push(
