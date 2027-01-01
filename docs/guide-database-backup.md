@@ -69,6 +69,13 @@ pnpm db:backup
 （内嵌 Next server、执行宿主、你可能开着的 Drizzle Studio），在别人握着句柄时覆盖
 `db.sqlite` 是不可逆的数据事故。
 
+换主库本身是**原子**的（`swapInDatabaseFile`）：备份库先复制到主库同目录的临时文件并
+fsync + 校验（大小 / 哈希 / `integrity_check`），再把旧的 `db.sqlite`、`-wal`、`-shm`
+一起 rename 进回滚目录、把新文件 rename 上位。任一步失败按反序挪回旧三件——**新库能
+原子接管之前绝不删 WAL/SHM**，失败之后当前库照旧可打开、WAL 里已提交的事务不丢。
+换库前那份退路备份（`VACUUM INTO` 的单文件快照）同样含 WAL 中未 checkpoint 的数据。
+本机应用数据那半没恢复成功时结果不写 `restored`、标记保留，下次启动重试。
+
 ### 2.2 为什么不是「在线 `backup()`」，也不是直接 `copy`
 
 - **在线 `backup()`**：那是 `better-sqlite3` 的 API，而本应用运行时用的是

@@ -263,8 +263,7 @@ export const RUNTIME_SCRIPTS = [
   // 本机应用数据备份 / 恢复的实现：`db-backup-core.mjs` 顶层静态 import 它的
   // `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即 ENOENT，而表现只是
   // 「双击没反应」。它当初漏登记过这一份清单，导致 `tests/dist-artifact-hygiene.test.ts`
-  // 长期红着（该测试核对清单覆盖编排器的相对 import 闭包）；新增内部分件必须同批
-  // 补这两份清单。
+  // 长期红着（该测试核对清单覆盖编排器的相对 import 闭包）；新增内部分件必须同批补这两份清单。
   "db/app-data-backup.mjs",
   // 统一的进程树回收入口：编排器收尾、Python 启动器的兜底补刀、Rust 壳的
   // `kill_sidecar` 补刀都调它（平台判据只此一份，见 AGENTS 硬规则 3），
@@ -397,6 +396,7 @@ export const RUNTIME_SCRIPTS = [
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
+RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs"); // 恢复换主库那一步（db-backup-core.mjs 静态 import）
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  *
