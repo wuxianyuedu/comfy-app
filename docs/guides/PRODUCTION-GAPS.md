@@ -131,7 +131,7 @@
 > 「等什么」与「给到之后我做什么」，拿到输入那天是**接线**、不是从零开始。
 > **进展（2026-12-26）**：P0-3（DSN）、P0-4（release / source map）与 D4（用户上下文补零 PII 的 `run_id` 关联；离线缓冲判为取舍、非缺口）均已收口，剩 P0-2 / P0-6 仍等外部输入。
 > 另两条不同类：**P0-1（CI）** 不是缺输入，是**额度与策略**（#623 已判：出路是
-> §13.5.4 的按需召唤 —— 不 `@` 就不花核时，且 `tests/no-platform-ci-config.test.ts`
+> 13 §13.5.25 的按需召唤 —— 不 `@` 就不花核时，且 `tests/no-platform-ci-config.test.ts`
 > 守着「不许悄悄补回一份自动触发的配置」）；**P0-5（版本化迁移）已收**（#1624）。
 > 这条分档同时纠正一处**台账漂移**：阶段计划（#1611）那张表把这 6 条记成了
 > 「更新 / 崩溃 / sourcemap / migrate / 签名 / 自动备份」，与本文档实际条目对不上
@@ -985,7 +985,7 @@
       同族两处**已核、形态本来就安全**（写在这里免得下批再找）：`check-reformat-only.cjs`
       用 `if (res.error || res.status !== 0) → 失败`，且批量失败时退回逐文件 stdin 兜底；
       `run-tests.mjs` 判 `result.error` 并透传退出码。
-      证据：`scripts/gates/check-format.cjs`、`tests/check-format.test.ts`、规范 §13.5.1。
+      证据：`scripts/gates/check-format.cjs`、`tests/check-format.test.ts` 与 13 §13.5 的「格式判据（现名 oxfmt）是硬闸」那条。
 - [x] **E8 router 层 19 处裸 `throw new Error` —— 业务分支在客户端表现成 500（本批清零 + 升成硬闸）**：
       tRPC 对**非 `TRPCError`** 的抛出按内部错误归码，所以「分类不合法」「项目没生产数据」
       「slug 重复」这些本来该是 4xx 的分支，到 caller 边界是 `INTERNAL_SERVER_ERROR`
@@ -1126,7 +1126,7 @@
       也不出现 `pnpm exec vitest` / `npx vitest`、钩子里 C 组确实指向该入口（配合成旧写法反证）。
       两次变异各红各的：把钩子换回旧拼法 → 恰好那条钩子文本判据红；把最后一块丢掉 → 三条
       「不丢用例」的判据一起红。
-      ⚠️ **与同批落地的 `tests/doc-check-hook-wiring.test.ts` 对齐过一次口径**（规范 §13.5.8：
+      ⚠️ **与同批落地的 `tests/doc-check-hook-wiring.test.ts` 对齐过一次口径**（规范 13 §13.5.25：
       「在场判据要解析、不要 `toContain`」——把钩子里那行前面加 `# ` 注掉，行内仍含同一段
       字面量，`toContain` 照样命中）：本判据原先正是 `hook.toContain("scripts/affected-tests/run-affected-tests.mjs")`，
       而本文件上方的机制说明里也写着这个文件名，**在注释上命中**是分不出「在执行」与「已静音」的。
@@ -1138,7 +1138,7 @@
       （`2026-09-22 并行化重排`）—— R10「注释禁止历史流水」只扫 `.ts/.tsx/.css`，shell 脚本
       在判据面之外；要把这类落点也管住，得先给 R10 加扫描面而不是逐处手改。
       证据：`.githooks/pre-commit`、`scripts/affected-tests/run-affected-tests.mjs`、
-      `tests/affected-launch/`（原 `tests/hook-affected-launch.test.ts` 已拆分）、规范 §13.5.8。
+      `tests/affected-launch/`（原 `tests/hook-affected-launch.test.ts` 已拆分）、规范 13 §13.5.25。
 - [x] **E3 服务端集成覆盖收口：判据从「router 有没有测试文件」升到「每条 procedure 有没有执行者」（本批）**：
       台账从 13/16 走到这里，最后 3 个零执行者的口（`customNode` / `user` / `post`）
       **没有一条被补成测试** —— 给死口写用例等于把它焊死。逐条定性后删除：
@@ -1278,7 +1278,7 @@
   三次 retry 同形（读数记在 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`）；
   这一格此前**零执行记录**，是它前面的构建格一直红着把它挡住了）。
   本地那一档仍然只有人敲的 `pnpm test:e2e`，pre-commit 只有一步读文本的
-  `freshness-gate.mjs`、不起 Playwright —— 这是刻意的分工（§13.5.21 那条「并发下的墙钟读数不可信」
+  `freshness-gate.mjs`、不起 Playwright —— 这是刻意的分工（`scripts/ci/ci-load.mjs` 那条「并发下的墙钟读数不可信」
   同样适用于端到端）。
   **本批把「每日自证」那一档的豁免通道修紧了**（`skippedReason` / `dirtyReason` 此前
   从不比日期，一条理由替未来每一天作证 —— 本机那条 2026-10-08 的豁免让这一档天天报绿而
