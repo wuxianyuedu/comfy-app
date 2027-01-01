@@ -5,7 +5,7 @@
 import "server-only";
 import { db } from "~/lib/db";
 import { isRecord } from "~/lib/is-record";
-import { task, taskImage, parseJsonColumn, type Task, type TaskImage } from "~/server/db/schema";
+import { task, taskImage, type Task, type TaskImage } from "~/server/db/schema";
 import { NotFoundError } from "./errors";
 import { DrizzleRepository, type TaskWithCover } from "./repository-base";
 import { eq, and, inArray, notInArray, desc, asc, sql } from "drizzle-orm";
@@ -178,6 +178,12 @@ export class TaskRepository extends DrizzleRepository<Task> {
     return this.writes.createQueuedForShotIfNoActive(...args);
   }
 
+  async createRetryQueuedForUser(
+    ...args: Parameters<TaskWrites["createRetryQueuedForUser"]>
+  ): ReturnType<TaskWrites["createRetryQueuedForUser"]> {
+    return this.writes.createRetryQueuedForUser(...args);
+  }
+
   async listByUser(
     userId: string,
     opts: {
@@ -339,26 +345,6 @@ export class TaskRepository extends DrizzleRepository<Task> {
     }
     const rows = await db.update(task).set(data).where(eq(task.id, id)).returning();
     return firstRowOfExisting(rows, `任务不存在: ${id}`);
-  }
-
-  /** #5780：标记原任务已重试（仅记录关联，不改变终态）。 */
-  async markRetriedForUser(userId: string, id: string, retryTaskId: string): Promise<void> {
-    const existing = await this.findByIdForUser(userId, id);
-    if (!existing) {
-      throw new NotFoundError(`任务不存在: ${id}`);
-    }
-    const base =
-      isRecord(existing.params) && !Array.isArray(existing.params) ? { ...existing.params } : {};
-    await db
-      .update(task)
-      .set({
-        params: parseJsonColumn(
-          "task.params",
-          { ...base, retriedAt: new Date().toISOString(), retriedTaskId: retryTaskId },
-          id,
-        ),
-      })
-      .where(and(eq(task.id, id), eq(task.userId, userId)));
   }
 
   async findByIdWithImages(id: string) {

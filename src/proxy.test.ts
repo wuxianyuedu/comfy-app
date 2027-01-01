@@ -75,23 +75,20 @@ describe("不该被折的都不能折", () => {
 });
 
 /**
- * `matcher` 的第一条（沿用自本文件原本的那份声明）把**带点的路径整个排除**了 ——
- * 那是为了不动静态资源，但它同时把 `/generated/<taskId>/img_0.png` 排除在外，
- * 而产物 URL 个个带扩展名。所以「proxy 里加了规则」与「规则真的跑到了」是两件事：
- * 漏掉产物前缀那两条时 `proxy()` 里的判据一次都不会执行，而且不报错。
- *
- * 与根搬迁之前不同的只有一点（别按旧文案理解这条红）：当年漏掉的表现是
- * 「静态口把原图 200 发出去」（实测过，删两条、`proxy()` 一行不动），
- * 现在根不在 `public/` 下了，漏掉的表现是「老形状的 URL 404」——
- * 仍然是**必须钉住的缺陷**（历史产物读不到），只是不再是泄漏。
+ * `matcher` 不能再用「带点路径一刀切排除」：产物 URL（含 `/api/generated/**`
+ * 与历史 `/generated/**`）本来就带扩展名，那样会让 SVG/HTML 等主动内容绕开逐请求
+ * CSP。matcher 仍要排除 Next 内部静态资源/监控，但不能把带扩展名的产物路径排掉。
  */
-describe("matcher 必须真的覆盖到产物前缀", () => {
-  it("产物前缀有显式条目（不能只指望那条通配 —— 它排除带点路径）", () => {
-    expect(config.matcher).toContain("/generated/:path*");
-    expect(config.matcher).toContain("/generated");
+describe("matcher 覆盖带扩展名的产物路径（CSP 不得被绕开）", () => {
+  it("不再用带点路径排除（否则 /api/generated/*.svg 会失去 CSP）", () => {
+    expect(config.matcher.some((p) => p.includes(".*[.].*"))).toBe(false);
   });
 
-  it("通配那条仍在（它匹配不到产物，但它是「将来哪些路径走代理」的声明）", () => {
-    expect(config.matcher.some((p) => p.startsWith("/((?!_next"))).toBe(true);
+  it("通配规则仍排除 Next 内部静态资源/监控", () => {
+    const pattern = config.matcher.find((p) => p.startsWith("/((?!_next")) ?? "";
+    expect(pattern).toContain("_next/static");
+    expect(pattern).toContain("_next/image");
+    expect(pattern).toContain("favicon.ico");
+    expect(pattern).toContain("monitoring");
   });
 });

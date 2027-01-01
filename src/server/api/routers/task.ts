@@ -21,6 +21,7 @@ import { taskDirFromLocalPath } from "~/lib/media/output-paths";
 import { cancelTask as cancelExecutorTask } from "~/lib/comfyui/enqueue";
 import { taskDeleteProcedures } from "./task-procedures-delete";
 import { isVideo, kindOf } from "~/lib/media/media-kind";
+import { retryTaskForUser } from "./task-retry";
 
 /* 扩展名判据已收敛到 `media-kind.ts`（ISSUE #571）。此前这里自带一份清单，
  * 且与 `lib/media.ts` 的注释**直接矛盾**——那边明确写「gif 不是视频，`<video>`
@@ -405,30 +406,7 @@ export const taskRouter = createTRPCRouter({
 
   /** #5780：失败任务重试 —— 复制原任务参数新建排队任务，并标记原任务已重试。 */
   retry: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    const task = await taskRepository.findByIdWithImages(input.id);
-    if (task?.userId !== ctx.user.id) {
-      throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
-    }
-    if (task.status !== "FAILED" && task.status !== "TIMEOUT") {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败或超时任务可以重试" });
-    }
-    const params = asRecord(task.params) ?? {};
-    const created = await taskRepository.createQueued({
-      userId: ctx.user.id,
-      type: task.type,
-      prompt: task.prompt,
-      negativePrompt: task.negativePrompt,
-      params,
-      workflowName: task.workflowName,
-      workflowSnapshot: task.workflowSnapshot ?? undefined,
-      projectId: task.projectId ?? null,
-      shotId: task.shotId ?? null,
-      referenceImages: task.referenceImages ?? undefined,
-      parentId: task.id,
-      priority: task.priority,
-    });
-    await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
-    return { ok: true, newTaskId: created.id };
+    return retryTaskForUser({ userId: ctx.user.id, id: input.id });
   }),
   /** 打开产物目录：返回 comfyapp:// 深链（协议未注册时的引导见 openTaskFolder）。 */
   openFolder: authedProcedure

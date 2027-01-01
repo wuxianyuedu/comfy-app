@@ -35,7 +35,6 @@ const ALLOWED_MIME = new Set([
   "image/gif",
   "image/bmp",
   "image/avif",
-  "image/svg+xml",
   "video/mp4",
   "video/webm",
   "video/quicktime",
@@ -62,6 +61,7 @@ const ALLOWED_MIME = new Set([
   "application/zip",
 ]);
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const BLOCKED_UPLOAD_EXT = /\.(?:svgz?|html?|xhtml|xml|js|mjs|cjs)$/i;
 
 /* 鉴权在每个 handler 里各一次 `requireRequestUser()`（要拿到 user.id 做归属判定）。
  * 归属判据不在本文件里写第二份 —— 吃 `~/lib/media/materials` 的
@@ -152,6 +152,9 @@ async function validateUpload(form: FormData, userId: string): Promise<Validated
   }
   if (!ALLOWED_MIME.has(file.type)) {
     return badRequest("不支持的文件类型（仅限图片 / 视频 / 音频 / 文档）");
+  }
+  if (BLOCKED_UPLOAD_EXT.test(file.name)) {
+    return badRequest("不支持的文件类型（出于安全原因，SVG/HTML 等主动内容不可上传）");
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return badRequest("文件大小不能超过 100MB");
