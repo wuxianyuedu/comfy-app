@@ -234,9 +234,9 @@ export type SettingsPageController = {
    * 后为 null。外壳据此在分区节铺好之后瞬时滚过去。
    */
   pendingJump: Section | null;
-  pendingRestore: PendingRestore | null;
   /** 上一次恢复的落盘读数（含 `partial`：库换了、应用数据没换 —— 界面要念出来）。 */
   lastRestore: LastRestore | null;
+  pendingRestore: PendingRestore | null;
   /** 对已提交但仍在生成的异步视频任务「继续等待」一轮：只查既有任务，不重复提交扣费 */
   queryUsageTask: (input: UsageTaskQueryInput) => Promise<UsageTestResult>;
   relaunchApp: () => Promise<void>;

@@ -33,12 +33,12 @@ export type PendingRestore = {
 export type LastRestore = {
   /** 同套的本机应用数据备份目录名（这份恢复没带应用数据时 null）。 */
   appDataDir: string | null;
+  /** 真的拷回了几份应用数据文件（没恢复这一半时 null）。 */
+  appDataFiles: number | null;
   /** 应用数据那一半失败的原因（`status: "restored"` 时 null）。 */
   appDataReason: string | null;
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
-  /** 真的拷回了几份应用数据文件（没恢复这一半时 null）。 */
-  appDataFiles: number | null;
   at: string;
   from: string;
   safetyBackup: string | null;

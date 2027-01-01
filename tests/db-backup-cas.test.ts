@@ -357,7 +357,7 @@ describe("CAS 增量备份与恢复", () => {
         (error as NodeJS.ErrnoException).code = "EACCES";
         throw error;
       }
-      return original(src, dest, mode);
+      original(src, dest, mode);
     });
     const result = applyPendingRestore(root, { databaseUrl: "file:./db.sqlite" });
     spam.mockRestore();

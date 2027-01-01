@@ -68,7 +68,7 @@ describe("partial：库换了、应用数据没换", () => {
         (error as NodeJS.ErrnoException).code = "EACCES";
         throw error;
       }
-      return original(src, dest, mode);
+      original(src, dest, mode);
     });
     const lines: Array<string> = [];
     const result = applyPendingRestoreAtBoot(root, { write: (l) => lines.push(l) });

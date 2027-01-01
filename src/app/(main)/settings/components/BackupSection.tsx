@@ -76,7 +76,7 @@ const BackupRow = ({
  * 它说的是已经发生的事，不是待办。不是 `partial` 就什么都不渲染。
  */
 const PartialRestoreNotice = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  if (lastRestore === null || lastRestore.status !== "partial") {
+  if (lastRestore?.status !== "partial") {
     return null;
   }
   return (

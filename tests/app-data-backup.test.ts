@@ -347,7 +347,7 @@ describe("restoreAppDataBackup", () => {
         (error as NodeJS.ErrnoException).code = "EACCES";
         throw error;
       }
-      return original(src, dest, mode);
+      original(src, dest, mode);
     });
     const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
     spam.mockRestore();
