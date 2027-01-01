@@ -90,7 +90,7 @@ const ArtifactsCheckBlock = ({ c }: { c: ReadySettingsPageController }) => {
         <Button
           disabled={c.artifactsCheckBusy}
           onClick={() => {
-            c.checkArtifactsNow();
+            c.checkArtifactsNow().catch(() => undefined);
           }}
           size="xs"
           type="button"
