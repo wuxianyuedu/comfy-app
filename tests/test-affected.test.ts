@@ -62,10 +62,17 @@ describe("CLI 参数解析与 --json 输出", () => {
       dryRun: false,
       json: true,
       ok: true,
+      report: false,
     });
     expect(parseAffectedArgs(["--base=origin/master", "--report"])).toMatchObject({
+      dryRun: false,
+      ok: true,
+      report: true,
+    });
+    expect(parseAffectedArgs(["--dry-run"])).toMatchObject({
       dryRun: true,
       ok: true,
+      report: false,
     });
     expect(parseAffectedArgs(["--base"]).ok).toBe(false);
     expect(parseAffectedArgs(["--base", "--json"]).ok).toBe(false);
@@ -76,7 +83,7 @@ describe("CLI 参数解析与 --json 输出", () => {
     expect(err).toContain("--base 缺值");
   });
 
-  it("--base 进入正常流程，--report 走 dry-run，--json 的 stdout 可被 JSON.parse", () => {
+  it("--base 进入正常流程，--report / --dry-run 契约清晰，--json 的 stdout 可被 JSON.parse", () => {
     const childCalls: Array<{
       args: Array<string>;
       cmd: string;
@@ -106,6 +113,7 @@ describe("CLI 参数解析与 --json 输出", () => {
     let out = "";
     let err = "";
     const code = main(["--base", "base", "--json", "--report"], {
+      collectFanout: () => null,
       entry: "/entry.mjs",
       root: process.cwd(),
       runGateStep,
@@ -118,11 +126,32 @@ describe("CLI 参数解析与 --json 输出", () => {
       base: "base",
       code: 0,
       entry: "/entry.mjs",
+      fanout: null,
       files: ["docs/new.md", "new.ts", "old.ts", "src/a.ts", "src/b.ts"],
     });
     expect(err).toContain("child-out");
     expect(childCalls).toHaveLength(1);
-    expect(childCalls[0]?.args).toContain("--dry-run");
+    expect(childCalls[0]?.args).not.toContain("--dry-run");
     expect(childCalls[0]?.opts?.input).toContain("old.ts");
+
+    let dryOut = "";
+    let dryErr = "";
+    const dryCalls: Array<Array<string>> = [];
+    const dryCode = main(["--base", "base", "--dry-run"], {
+      collectFanout: () => null,
+      entry: "/entry.mjs",
+      root: process.cwd(),
+      runGateStep: (_cmd, args = []) => {
+        dryCalls.push(args);
+        return { status: 0, stdout: "dry-out\n" };
+      },
+      runGit,
+      writeErr: (t) => (dryErr += t),
+      writeOut: (t) => (dryOut += t),
+    });
+    expect(dryCode).toBe(0);
+    expect(dryCalls[0]).toContain("--dry-run");
+    expect(dryOut).toContain("[fanout] 扇出读数没读到");
+    expect(dryOut).toContain("dry-out");
   });
 });
