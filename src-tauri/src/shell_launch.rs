@@ -184,7 +184,7 @@ pub fn can_self_launch(project_root: &str) -> bool {
 /// 窗口冒出来时把前台抢走就是当场打断（ISSUE #359 的教训）；双击场景下窗口进
 /// 任务栏 + 任务栏闪烁提醒。真正的「唤起」交给壳自己的第二个进程：用户再双击一次
 /// `app.exe`，那时 `single_instance::another_instance_running()` 会向右跑的实例
-/// 发信号，`spawn_focus_waiter` 收到后以 `request_focus = true` 把窗口带到前台
+/// 发焦点事件（Windows 具名事件 / POSIX Unix socket），`spawn_focus_waiter` 收到后以 `request_focus = true` 把窗口带到前台
 /// （用户显式意图，必须给）。
 ///
 /// `COMFYAPP_FOREGROUND` 仍可显式覆盖（脚本 / 终端调用场景，`read_foreground_env`），

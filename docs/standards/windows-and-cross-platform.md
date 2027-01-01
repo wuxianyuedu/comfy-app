@@ -411,11 +411,12 @@ basename」，打包器按目标三元组找 `node-<triple>[.exe]`，打进资�
 `.exe` 后缀 / 无后缀。只改一处会得到「编译期 panic」或「编过了但运行时找不到
 sidecar」两种不同形态的失败。
 
-**POSIX 单实例为什么不是 `flock`**：锁随**文件描述符**存活，而壳要在启动早期
-判定、之后长期持有——fd 被 fork 出的子进程继承或意外关闭时锁会静默失效。
-改成「`run/shell-<检出哈希>.pid` 写 PID + `kill(pid, 0)` 存活探测」后判据是
-**可读的**：崩了留下的锁文件被判定为陈旧并覆盖。二次启动经 `SIGUSR1` 请首实例
-把窗口带到前台（Windows 侧是 `SetEvent`，同一语义两条通道）。
+**POSIX 单实例为什么改为 `flock` + Unix socket**：旧实现「读锁文件 PID → `kill(pid, 0)`
+探测 → 发 `SIGUSR1`」既不原子（并发启动可同时判首实例），又会在 PID 被复用时向
+无关进程发 `SIGUSR1`（默认处置会终止它），且处理器在 setup 前未安装时二次启动会
+杀掉首实例。现在锁文件由 `flock(LOCK_EX | LOCK_NB)` 原子持有、随文件描述符生命周期
+由内核自动释放（崩溃 / SIGKILL 都会释放），文件内容只写诊断信息；唤起请求改走同身份
+哈希的 Unix domain socket，首实例在单实例判定阶段就开始监听，不依赖信号处理器。
 
 **安全边界**：shell 插件只在 Rust 侧使用，caps 里**不授**
 `shell:allow-execute` / `shell:allow-spawn` —— 前端窗口拿不到任意命令执行能力。
