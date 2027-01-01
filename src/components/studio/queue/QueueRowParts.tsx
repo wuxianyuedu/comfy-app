@@ -17,6 +17,7 @@ import { formatDurationMs } from "~/lib/progress";
 import { isTerminalTaskStatus, taskStatusLabel } from "~/lib/task-state";
 
 import { QueueRowActions } from "./QueueRowActions";
+import type { QueueTaskLogTarget } from "./QueueTaskLogModal";
 import type { QueueRow } from "./queue-monitor-config";
 import { promptSummary, queueTaskDurationMs, shortTaskId } from "./queue-monitor-config";
 import type { QueueTaskParamRow } from "./queue-task-params";
@@ -98,7 +99,7 @@ type QueueRowLineProps = {
   onMoveToPosition?: ((row: QueueRow, position: number) => void) | undefined;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
-  onOpenLog: (row: QueueRow) => void;
+  onOpenLog: (task: QueueTaskLogTarget) => void;
   onRetry?: ((row: QueueRow) => void) | undefined;
   onSelect?: ((id: string) => void) | undefined;
   onToggleParams?: (id: string) => void;

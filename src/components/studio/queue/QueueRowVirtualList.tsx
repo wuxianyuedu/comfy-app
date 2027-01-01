@@ -6,6 +6,7 @@ import { memo, useCallback, useRef, useState } from "react";
 import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
 
 import { QueueRowLine } from "./QueueMonitorParts";
+import type { QueueTaskLogTarget } from "./QueueTaskLogModal";
 import type { QueueRow } from "./queue-monitor-config";
 import type { QueueTaskParamRow } from "./queue-task-params";
 
@@ -32,7 +33,7 @@ type QueueRowVirtualListProps = {
   onMoveToPosition?: (row: QueueRow, position: number) => void;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
-  onOpenLog: (row: QueueRow) => void;
+  onOpenLog: (task: QueueTaskLogTarget) => void;
   onRetry?: (row: QueueRow) => void;
   onSelect?: (id: string) => void;
   onToggleParams: (id: string) => void;
