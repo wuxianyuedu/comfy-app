@@ -25,7 +25,7 @@ const path = require("node:path");
 const { createClient } = require("@libsql/client");
 
 // pnpm 可执行形态的唯一判据（scripts/launcher-core/shell.mjs 的 runPnpmSync）。
-// 这里曾写 `spawnSync("cmd", ["/c", "pnpm", ...])` —— 那不只是「Windows 专属」，
+// 这里曾写 `spawnSync` 起 `cmd /c pnpm` —— 那不只是「Windows 专属」，
 // 在 POSIX 上 `cmd` 根本不存在（整条自愈路径静默失效）；而 `/c` 又经 shell 语义，
 // 「命令没起来」与「push 报错退出」混在一起。判据模块是 ESM，.cjs 用动态 import()。
 /** @type {any} */

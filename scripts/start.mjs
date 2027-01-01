@@ -20,6 +20,7 @@ import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
   buildNextListenArgs,
+  LISTEN_HOST_ENV_KEY,
   nextListenWarning,
   resolveNextListenHost,
 } from "./launcher-core/next-listen-host.mjs";
@@ -146,7 +147,13 @@ echoCommandLine(process.execPath, [nextBin, ...nextArgs]);
 // 都会在到点时砍掉正在服务的 server。
 const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
   stdio: "inherit",
-  env: { ...process.env, PORT: String(port) },
+  env: {
+    ...process.env,
+    PORT: String(port),
+    /* 实际监听地址随进程环境交给 Next：应用内控制台的准入判据是「是不是只绑在回环上」，
+     * 而这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，可被伪造）。 */
+    [LISTEN_HOST_ENV_KEY]: hostname,
+  },
 });
 if (result.error) {
   const spawnError = /** @type {NodeJS.ErrnoException} */ (result.error);

@@ -26,6 +26,7 @@ import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
   buildNextListenArgs,
+  LISTEN_HOST_ENV_KEY,
   nextListenWarning,
   resolveNextListenHost,
 } from "./launcher-core/next-listen-host.mjs";
@@ -204,7 +205,13 @@ echoCommandLine(process.execPath, [nextBin, ...nextArgs]);
 // 本进程的生命周期 = 服务的生命周期；任何有限预算都会在到点时砍掉正在服务的 Next。
 const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
   stdio: "inherit",
-  env: { ...process.env, PORT: String(port) },
+  env: {
+    ...process.env,
+    PORT: String(port),
+    /* 实际监听地址随进程环境交给 Next：应用内控制台的准入判据是「是不是只绑在回环上」，
+     * 而这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，可被伪造）。 */
+    [LISTEN_HOST_ENV_KEY]: hostname,
+  },
 });
 // 命令**没起来**（EACCES / EINVAL / ENOENT）时 status 为 null，必须与「跑完但
 // 非零退出」分开报：前者 stderr 通常是空的，只给退出码等于没说原因。

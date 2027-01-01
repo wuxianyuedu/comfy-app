@@ -2,6 +2,10 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
+import type { Agent } from "undici";
+
+import { classifyIpLiteral, type IpClass } from "./ip-classify";
+import { createPinnedDispatcher, type PinnedResolution } from "./outbound-pin";
 import { applyRedirectPolicy } from "./redirect-credential-policy";
 
 /**
@@ -35,8 +39,14 @@ import { applyRedirectPolicy } from "./redirect-credential-policy";
  * Next 服务端（经 `./outbound-url.server` 的薄再导出）与**纯 Node 宿主**
  * （MCP/stdio 通道的 `api-channel.ts`，由 executor-host 加载）——server-only
  * 入口在纯 Node 宿主里直接 throw，会把宿主侧的 SSRF 约束逼成裸 fetch。本模块
- * 只依赖 node:dns / node:net / 全局 fetch，两类宿主都能加载；`.server.ts` 只剩
- * `import "server-only"` + 再导出，Next 侧既有 import 面不变。
+ * 只依赖 node:dns / node:net / 全局 fetch 与 `undici` 的连接层，两类宿主都能加载；
+ * `.server.ts` 只剩 `import "server-only"` + 再导出，Next 侧既有 import 面不变。
+ *
+ * **校验与连接绑定同一份解析结果**：`safeFetch` 把校验过的那批地址钉进
+ * undici Agent 的 `connect.lookup`（见 `./outbound-pin`），每跳单独一个 dispatcher。
+ * 于是「先校验、后连接」之间不再有第二次 DNS 解析 —— 否则攻击者域名第一次解析到
+ * 公网地址过校验、第二次解析到回环/元数据就绕过了整套约束（DNS 重绑定 TOCTOU）。
+ * `assertSafeOutboundUrl` 只做校验、不建立连接，供调用点在每一跳前自查。
  */
 
 /** 出网场景：决定「哪些目标算合法」。 */
@@ -66,174 +76,6 @@ function unbracket(hostname: string): string {
     return hostname.slice(1, -1);
   }
   return hostname;
-}
-
-function isIpv4InCidr(ip: string, baseA: number, baseB: number, maskBits: number): boolean {
-  const parts = ip.split(".");
-  if (parts.length !== 4) {
-    return false;
-  }
-  const nums = parts.map(Number);
-  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return false;
-  }
-  const a = nums[0] ?? 0;
-  const b = nums[1] ?? 0;
-  const c = nums[2] ?? 0;
-  const d = nums[3] ?? 0;
-  const value = (((a << 24) >>> 0) + (b << 16) + (c << 8) + d) >>> 0;
-  const base = (((baseA << 24) >>> 0) + (baseB << 16)) >>> 0;
-  const mask = maskBits === 0 ? 0 : (0xff_ff_ff_ff << (32 - maskBits)) >>> 0;
-  return (value & mask) === (base & mask);
-}
-
-function isLoopbackIpv4(ip: string): boolean {
-  return isIpv4InCidr(ip, 127, 0, 8);
-}
-
-function isPrivateIpv4(ip: string): boolean {
-  return (
-    isIpv4InCidr(ip, 10, 0, 8) || isIpv4InCidr(ip, 172, 16, 12) || isIpv4InCidr(ip, 192, 168, 16)
-  );
-}
-
-/** 链路本地：169.254.0.0/16（含云实例元数据 169.254.169.254）。 */
-function isLinkLocalIpv4(ip: string): boolean {
-  return isIpv4InCidr(ip, 169, 254, 16);
-}
-
-/** 100.64.0.0/10 运营商级 NAT（RFC 6598）——对外不可达的共享地址空间。 */
-function isCarrierGradeNatIpv4(ip: string): boolean {
-  return isIpv4InCidr(ip, 100, 64, 10);
-}
-
-function isUnspecifiedIpv4(ip: string): boolean {
-  return ip === "0.0.0.0";
-}
-
-function isMulticastOrReservedIpv4(ip: string): boolean {
-  const first = Number(ip.split(".")[0]);
-  if (!Number.isInteger(first)) {
-    return true;
-  }
-  // 224.0.0.0/4 组播，240.0.0.0/4 保留（含 255.255.255.255 广播）
-  return first >= 224;
-}
-
-function isBenchmarkIpv4(ip: string): boolean {
-  // 198.18.0.0/15 基准测试网段
-  return isIpv4InCidr(ip, 198, 18, 15);
-}
-
-function expandIpv6(raw: string): string | null {
-  const zoneStripped = raw.split("%", 1)[0] ?? "";
-  const lower = zoneStripped.toLowerCase();
-  const mapped = /^::ffff:(?<v4>\d+\.\d+\.\d+\.\d+)$/u.exec(lower);
-  if (mapped?.groups?.["v4"] !== undefined) {
-    return `::ffff:${mapped.groups["v4"]}`;
-  }
-  const parts = lower.split("::");
-  if (parts.length > 2) {
-    return null;
-  }
-  const headRaw = parts[0];
-  const tailRaw = parts[1];
-  const head = headRaw !== undefined && headRaw !== "" ? headRaw.split(":") : [];
-  const tail = tailRaw !== undefined && tailRaw !== "" ? tailRaw.split(":") : [];
-  const fill = 8 - head.length - tail.length;
-  if (fill < 0) {
-    return null;
-  }
-  const full =
-    parts.length === 2 ? [...head, ...Array.from({ length: fill }, () => "0"), ...tail] : head;
-  if (full.length !== 8) {
-    return null;
-  }
-  const padded = full.map((seg) => seg.padStart(4, "0"));
-  if (padded.some((seg) => !/^[0-9a-f]{4}$/u.test(seg))) {
-    return null;
-  }
-  return padded.join(":");
-}
-
-function ipv4FromMappedIpv6(expanded: string): string | null {
-  const m = /^0000:0000:0000:0000:0000:ffff:(?<v4>\d+\.\d+\.\d+\.\d+)$/u.exec(expanded);
-  if (m?.groups?.["v4"] !== undefined) {
-    return m.groups["v4"];
-  }
-  // ::ffff:wxyz 形式在 expand 前已部分处理；再处理 hex 形式 ::ffff:7f00:1
-  const hex = /^0000:0000:0000:0000:0000:ffff:(?<hi>[0-9a-f]{4}):(?<lo>[0-9a-f]{4})$/u.exec(
-    expanded,
-  );
-  const hiHex = hex?.groups?.["hi"];
-  const loHex = hex?.groups?.["lo"];
-  if (hiHex === undefined || loHex === undefined) {
-    return null;
-  }
-  const hi = Number.parseInt(hiHex, 16);
-  const lo = Number.parseInt(loHex, 16);
-  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-}
-
-function classifyIpv6(
-  expanded: string,
-): "blocked" | "link-local" | "loopback" | "private" | "public" {
-  if (expanded === "0000:0000:0000:0000:0000:0000:0000:0001") {
-    return "loopback";
-  }
-  if (expanded === "0000:0000:0000:0000:0000:0000:0000:0000") {
-    return "blocked"; // unspecified
-  }
-  const first = Number.parseInt(expanded.slice(0, 4), 16);
-  // fc00::/7 unique local
-  if ((first & 0xfe_00) === 0xfc_00) {
-    return "private";
-  }
-  // fe80::/10 link-local
-  if ((first & 0xff_c0) === 0xfe_80) {
-    return "link-local";
-  }
-  // ff00::/8 multicast
-  if ((first & 0xff_00) === 0xff_00) {
-    return "blocked";
-  }
-  return "public";
-}
-
-type IpClass = "blocked" | "link-local" | "loopback" | "private" | "public";
-
-function classifyIpLiteral(ip: string): IpClass {
-  const kind = isIP(ip);
-  if (kind === 4) {
-    if (isUnspecifiedIpv4(ip)) {
-      return "blocked";
-    }
-    if (isLoopbackIpv4(ip)) {
-      return "loopback";
-    }
-    if (isLinkLocalIpv4(ip)) {
-      return "link-local";
-    }
-    if (isPrivateIpv4(ip) || isCarrierGradeNatIpv4(ip) || isBenchmarkIpv4(ip)) {
-      return "private";
-    }
-    if (isMulticastOrReservedIpv4(ip)) {
-      return "blocked";
-    }
-    return "public";
-  }
-  if (kind === 6) {
-    const expanded = expandIpv6(ip);
-    if (expanded === null) {
-      return "blocked";
-    }
-    const mappedV4 = ipv4FromMappedIpv6(expanded);
-    if (mappedV4 !== null) {
-      return classifyIpLiteral(mappedV4);
-    }
-    return classifyIpv6(expanded);
-  }
-  return "blocked";
 }
 
 function rejectForClass(
@@ -281,49 +123,128 @@ function parseHttpUrl(raw: string): URL {
   return url;
 }
 
-async function resolveAndCheck(rawHostname: string, scenario: OutboundUrlScenario): Promise<void> {
-  const hostname = unbracket(rawHostname);
+/** 字面 IP / localhost 这类不需要（也不能）重解析的主机：直接钉住已知地址。 */
+function pinnedFromLiteral(hostname: string, family: 4 | 6): PinnedResolution {
+  return { addresses: [{ address: hostname, family }], failure: null };
+}
 
-  // 先查字面 IP（含 URL 主机名的 [::1] 形式）
-  if (isIP(hostname) !== 0) {
-    const cls = classifyIpLiteral(hostname);
-    const reason = rejectForClass(cls, scenario, hostname);
-    if (reason !== null) {
-      throw new UnsafeOutboundUrlError(reason);
-    }
-    return;
+/* `localhost` 的两个回环地址都给：它在有的机器上只解析到 ::1，只钉 127.0.0.1 会把
+ * 「本机 Ollama 只监听 IPv6 回环」的配置挡掉。 */
+const LOCALHOST_PINNED: PinnedResolution = {
+  addresses: [
+    { address: "127.0.0.1", family: 4 },
+    { address: "::1", family: 6 },
+  ],
+  failure: null,
+};
+
+/** 字面 IP 分支（含 URL 主机名的 `[::1]` 形式）：校验通过就钉住它自己；不是 IP 返回 null。 */
+function checkIpLiteralHost(
+  hostname: string,
+  scenario: OutboundUrlScenario,
+): PinnedResolution | null {
+  const literalKind = isIP(hostname);
+  if (literalKind === 0) {
+    return null;
   }
+  const cls = classifyIpLiteral(hostname) ?? "blocked";
+  const reason = rejectForClass(cls, scenario, hostname);
+  if (reason !== null) {
+    throw new UnsafeOutboundUrlError(reason);
+  }
+  return pinnedFromLiteral(hostname, literalKind === 4 ? 4 : 6);
+}
 
-  const normalized = normalizeHostname(hostname);
+/** 需要特殊对待的主机名（localhost 家族 / 元数据与内部域名）；两者都不是返回 null。 */
+function checkSpecialHostname(
+  normalized: string,
+  scenario: OutboundUrlScenario,
+): PinnedResolution | null {
   if (normalized === "localhost" || normalized.endsWith(".localhost")) {
     const reason = rejectForClass("loopback", scenario, normalized);
     if (reason !== null) {
       throw new UnsafeOutboundUrlError(reason);
     }
-    return;
+    return LOCALHOST_PINNED;
   }
   if (METADATA_HOSTS.has(normalized) || normalized.endsWith(".internal")) {
     throw new UnsafeOutboundUrlError(`不允许访问元数据/内部域名（${normalized}）`);
   }
+  return null;
+}
 
-  // 解析主机名并逐个校验解析结果，降低通过域名指向内网地址的绕过面
-  let records: Array<{ address: string }>;
-  try {
-    records = await lookup(hostname, { all: true, order: "verbatim" });
-  } catch {
-    // DNS 解析失败：不在这里判为 SSRF，交给后续 fetch 报连接错误（更可读）
-    return;
-  }
-  if (records.length === 0) {
-    return;
-  }
+/** 逐个校验解析结果：任一地址不过约束就抛（域名指向内网地址的绕过面就在这里）。 */
+function assertRecordsAllowed(
+  hostname: string,
+  records: Array<{ address: string; family: number }>,
+  scenario: OutboundUrlScenario,
+): void {
   for (const record of records) {
-    const cls = classifyIpLiteral(record.address);
+    const cls = classifyIpLiteral(record.address) ?? "blocked";
     const reason = rejectForClass(cls, scenario, `${hostname} -> ${record.address}`);
     if (reason !== null) {
       throw new UnsafeOutboundUrlError(reason);
     }
   }
+}
+
+/**
+ * 解析主机名并钉住结果（这批地址同时就是连接层要用的那一份，不再二次解析）。
+ * 解析失败也钉住：放行让 fetch 自己再解析一次，等于把重绑定的窗口重新打开。
+ */
+async function resolvePinnedRecords(
+  hostname: string,
+  scenario: OutboundUrlScenario,
+): Promise<PinnedResolution> {
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await lookup(hostname, { all: true, order: "verbatim" });
+  } catch (error) {
+    /* 不在这里判为 SSRF：钉住这次失败，让连接层给出可读的连接错误。 */
+    return {
+      addresses: [],
+      failure: error instanceof Error ? error : new Error(String(error)),
+    };
+  }
+  if (records.length === 0) {
+    return { addresses: [], failure: new Error(`主机名解析不到地址（${hostname}）`) };
+  }
+  assertRecordsAllowed(hostname, records, scenario);
+  return {
+    addresses: records.map((record) => ({
+      address: record.address,
+      family: record.family === 6 ? 6 : 4,
+    })),
+    failure: null,
+  };
+}
+
+async function checkHost(
+  rawHostname: string,
+  scenario: OutboundUrlScenario,
+): Promise<PinnedResolution> {
+  const hostname = unbracket(rawHostname);
+  const literal = checkIpLiteralHost(hostname, scenario);
+  if (literal !== null) {
+    return literal;
+  }
+  const special = checkSpecialHostname(normalizeHostname(hostname), scenario);
+  if (special !== null) {
+    return special;
+  }
+  return resolvePinnedRecords(hostname, scenario);
+}
+
+/** 校验通过的目标：规范化 URL + 连接层要钉住的解析结果。 */
+type CheckedTarget = { resolution: PinnedResolution; url: string };
+
+async function checkOutboundUrl(
+  rawUrl: string,
+  scenario: OutboundUrlScenario,
+): Promise<CheckedTarget> {
+  const url = parseHttpUrl(rawUrl);
+  const resolution = await checkHost(url.hostname, scenario);
+  return { url: url.toString(), resolution };
 }
 
 /**
@@ -334,9 +255,8 @@ export async function assertSafeOutboundUrl(
   rawUrl: string,
   scenario: OutboundUrlScenario,
 ): Promise<string> {
-  const url = parseHttpUrl(rawUrl);
-  await resolveAndCheck(url.hostname, scenario);
-  return url.toString();
+  const checked = await checkOutboundUrl(rawUrl, scenario);
+  return checked.url;
 }
 
 const MAX_REDIRECTS = 5;
@@ -389,16 +309,16 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
   /* 兜底超时只注入一次、随整条重定向链共用同一份预算；调用方显式给了
    * `signal`（含 `null`）就以它为准。 */
   const signal = requestInit.signal ?? AbortSignal.timeout(timeoutMs);
-  let currentUrl = await assertSafeOutboundUrl(String(input), scenario);
+  let current = await checkOutboundUrl(String(input), scenario);
   let remaining = maxRedirects;
 
   for (;;) {
-    const res = await fetch(currentUrl, { ...requestInit, signal, redirect: "manual" });
+    const res = await fetchPinned(current, requestInit, signal);
     if (!REDIRECT_STATUSES.has(res.status)) {
       return res;
     }
 
-    const location = redirectLocation(res, new URL(currentUrl));
+    const location = redirectLocation(res, new URL(current.url));
     // 丢弃重定向响应体，释放连接（不阻塞后续跳转）
     if (res.body !== null) {
       void res.body.cancel().catch(() => undefined);
@@ -412,17 +332,60 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
     }
     remaining -= 1;
 
-    const nextUrl = await assertSafeOutboundUrl(location, scenario);
+    const next = await checkOutboundUrl(location, scenario);
     const rejection = applyRedirectPolicy(
       res.status,
-      new URL(currentUrl),
-      new URL(nextUrl),
+      new URL(current.url),
+      new URL(next.url),
       requestInit,
     );
     if (rejection !== null) {
       throw new UnsafeOutboundUrlError(rejection);
     }
-    currentUrl = nextUrl;
+    current = next;
+  }
+}
+
+/** 带 `dispatcher` 的 fetch init：这个字段不在 DOM 的 `RequestInit` 里，走交叉类型传。 */
+type PinnedFetchInit = RequestInit & { dispatcher: Agent };
+
+/**
+ * 发一跳请求：连接层只认 `checked.resolution` 里那把已校验的地址。
+ *
+ * 每跳单独一个 dispatcher（重定向跨主机名，钉住的结果不能串用），并且不复用连接池
+ * —— 复用会把「这一次校验过的地址」贴现给下一次请求。代价是每跳一次 TCP/TLS 握手。
+ */
+async function fetchPinned(
+  checked: CheckedTarget,
+  requestInit: Omit<SafeFetchInit, "scenario" | "maxRedirects" | "timeoutMs">,
+  signal: AbortSignal,
+): Promise<Response> {
+  const dispatcher = createPinnedDispatcher(checked.resolution);
+  const hopInit: PinnedFetchInit = {
+    ...requestInit,
+    signal,
+    redirect: "manual",
+    dispatcher,
+  };
+  try {
+    const res = await fetch(checked.url, hopInit);
+    /* 不 await：`close()` 等的是这次请求结束（含响应体读完），等它会把流式读取
+     * 堵死；调用方拿到的 Response 体读完后连接自然回收。
+     * 兜底另挂在 `signal` 上：调用方拿到 Response 却不读体（例如 `if (!res.ok)` 直接
+     * 返回）时，请求一直不算结束，`close()` 也就一直等 —— 中止信号一到当场销毁。 */
+    void dispatcher.close().catch(() => undefined);
+    const destroyOnAbort = (): void => {
+      void dispatcher.destroy().catch(() => undefined);
+    };
+    if (signal.aborted) {
+      destroyOnAbort();
+    } else {
+      signal.addEventListener("abort", destroyOnAbort, { once: true });
+    }
+    return res;
+  } catch (error) {
+    await dispatcher.destroy().catch(() => undefined);
+    throw error;
   }
 }
 

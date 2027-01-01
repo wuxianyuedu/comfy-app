@@ -14,6 +14,7 @@ import { taskRepository } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { errorMessage } from "~/lib/error-message";
 import { taskDirFromLocalPath, taskOutputDirsByTaskId } from "~/lib/media/output-paths";
+import { isTerminalTaskStatus } from "~/lib/task-state";
 
 export const taskDeleteProcedures = {
   /* DELETE /api/tasks/[id] —— 删除：delete task + its generated files on disk */
@@ -23,6 +24,12 @@ export const taskDeleteProcedures = {
       const task = await taskRepository.findByIdWithImages(input.id);
       if (task?.userId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
+      }
+      if (!isTerminalTaskStatus(task.status)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "任务正在排队/执行中，请先取消",
+        });
       }
       const fsPromises = await import("node:fs/promises");
       /* 产物目录从库里的 `localPath` 反推，与落盘侧同源（旧写法两处各拼一遍，

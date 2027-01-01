@@ -306,6 +306,7 @@ import { makeRunner } from "./ship-exec.mjs";
 import { createShipResultSink } from "./ship-result.mjs";
 import { reapCheckoutInstances, readAppInstances } from "./ship-reap.mjs";
 import { runFlow } from "./ship-flow.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 对外入口：跑一遍编排，**无论走到哪个出口都清掉自己写的临时文件**。
@@ -357,7 +358,7 @@ export async function main(deps = {}) {
     args: sinkArgs,
     resolve: !sideAction && shipResultResolve ? shipResultResolve : () => null,
   });
-  const log = sink.wrapLog(deps.log ?? ((s) => process.stdout.write(`${s}\n`)));
+  const log = sink.wrapLog(deps.log ?? ((s) => writeStdout(`${s}\n`)));
   try {
     code = await runFlow({ ...flowDeps, log }, tmpFiles);
   } catch (error) {

@@ -69,9 +69,9 @@ describe("受影响用例的启动器", () => {
     expect(entry.replaceAll("\\", "/")).toContain("/vitest/");
   });
 
-  it("启动器不经 shell 层：spawn 的是 node 自己，且没有 shell:true", () => {
-    /* 两处都读且都剥注释（那次改动）：`spawnSync(` 真身已移到 `scripts/affected-tests/affected-launch-spawn.mjs:147`，主文件里
-     * 只剩机制说明；反向断言也读那份不 spawn 的文件 ⇒ 起进程层写 `shell: true` 也不会红。剥注释治「注释里提过也算」，
+  it("启动器不经 shell 层：起的是 node 自己，且没有 shell:true", () => {
+    /* 两处都读且都剥注释：真正起进程的代码已移到 `scripts/affected-tests/affected-launch-spawn.mjs`，主文件里
+     * 只剩机制说明；反向断言也读那份不直接起进程的文件 ⇒ 起进程层写 `shell: true` 也不会红。剥注释治「注释里提过也算」，
      * 读对文件治「扫错对象」，两样都要。 */
     const src = stripComments(readLauncherSource(), { trailing: true });
     const spawnLayer = stripComments(readFileSync(SPAWN_LAYER_PATH, "utf8"), { trailing: true });
@@ -80,8 +80,9 @@ describe("受影响用例的启动器", () => {
       "剥完注释的启动器不能是空文 —— 空串会让下面所有反向断言恒真（假绿的极型）",
     ).toBeGreaterThan(0);
     expect(spawnLayer.length, "起进程那一层不能读成空文（同上）").toBeGreaterThan(0);
-    /* 正向钉在**真起进程的那一层**：入口那一份只剩注释里提过，它不再是这件事的证据。 */
-    expect(spawnLayer).toContain("spawnSync(");
+    /* 正向钉在**真起进程的那一层**：走公共运行时执行器，入口那一份只剩机制注释，不再是这件事的证据。 */
+    expect(spawnLayer).toContain("runGateStep(");
+    expect(spawnLayer).not.toContain("spawnSync(");
     expect(spawnLayer).toContain("process.execPath");
     /* 反向两份都钉：入口与起进程层都不许出现这三种形态。 */
     for (const [label, text] of [

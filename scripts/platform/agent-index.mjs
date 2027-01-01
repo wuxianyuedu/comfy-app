@@ -38,6 +38,8 @@
 import path from "node:path";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const TAG = "[agent:index]";
@@ -65,7 +67,7 @@ const TOOLS = {
  * 跑一个外部命令，原样带回 stdout / stderr / 退出码。
  *
  * Windows 上全局安装的 pnpm 包是**无扩展名 shim + `.cmd` / `.ps1` 三件套**，
- * `spawnSync("codegraph", …)` 不带 shell 会 ENOENT；带 `{shell: true}` 又会打出
+ * `spawnSync` 起 `codegraph` 不带 shell 会 ENOENT；带 `{shell: true}` 又会打出
  * DEP0190。这里走 `cmd.exe /d /s /c`（参数都是简单词，不经过引号拼接）。
  *
  * @param {string} cmd
@@ -371,7 +373,7 @@ function report(probes, opts = {}) {
     out.push(`${TAG} 下一步：读上面各工具自己的原话；本入口不替你猜它挂在哪一步。`);
   }
   for (const line of out) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   return total;
 }
@@ -388,33 +390,33 @@ function initialize(before) {
   for (const p of before) {
     if (p.verdict !== "not-ready") {
       if (p.verdict === "unknown") {
-        process.stdout.write(
+        writeStdout(
           p.absence === "missing-tool"
             ? `${TAG} ${p.id}：工具不在 PATH 里，建索引这一跳走不到 —— 先装它（见下面那份诊断里的装法），再跑一次本入口\n`
             : `${TAG} ${p.id}：读不到它的状态，不试着建索引（先让它能回答 \`status\`，见下面那份诊断）\n`,
         );
       } else {
-        process.stdout.write(`${TAG} ${p.id}：已经报就绪，不再动它\n`);
+        writeStdout(`${TAG} ${p.id}：已经报就绪，不再动它\n`);
       }
       continue;
     }
     const [cmd, args] = p.id === "codegraph" ? ["codegraph", ["init", "--yes"]] : ["zg", ["index"]];
-    process.stdout.write(`${TAG} 跑 \`${cmd} ${args.join(" ")}\`：\n`);
+    writeStdout(`${TAG} 跑 \`${cmd} ${args.join(" ")}\`：\n`);
     const res = runTool(cmd, args);
     /** @type {string[]} */
     const lines = [];
     relay(lines, res);
     for (const line of lines) {
-      process.stdout.write(`${line}\n`);
+      writeStdout(`${line}\n`);
     }
     if (res.code !== 0) {
-      process.stdout.write(
+      writeStdout(
         `${TAG} 它没跑成（退出码 ${res.code ?? "null"}）—— 上面是它自己的原话；` +
           "建不出来这件事照实记，不在这里替它改名成「已就绪」\n",
       );
     }
     if (p.id === "zg") {
-      process.stdout.write(
+      writeStdout(
         `${TAG} 注：\`zg index\` 若报缺 embedding provider，那是**由人选**的形态（\`zg config\` / \`zg auth status\` 自查），本入口不替你选\n`,
       );
     }
@@ -425,9 +427,9 @@ function initialize(before) {
  * @param {string[]} [argv]
  * @returns {number} 退出码
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm agent:index          只读诊断（默认）\n" +
         "  pnpm agent:index --init   未建索引的就地建起来，随后重新取一遍状态\n" +
