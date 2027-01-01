@@ -927,7 +927,7 @@
       `/index.json` 全 200（后两个正是 wdm 从内存文件系统 serve 的），`pnpm why` 只剩 7.4.5 一个版本；
       收摊用 `scripts/reap-process.mjs` 杀整棵树。
       证据：`tests/helpers/symlink-dir.ts`、`pnpm-workspace.yaml`（overrides）、
-      `changelog.d/0-storybook-check-junction-and-wdm.md`。
+      当时对应的 changelog 碎片（已随归档清理）。
       **后续（ISSUE #3372）**：那条链本身没了 —— 组件工作台从 webpack 版框架
       （`@storybook/nextjs`）迁到 vite 版（`@storybook/nextjs-vite`），
       `@storybook/builder-webpack5` 与 `webpack-dev-middleware` 一起离开依赖图
@@ -1436,7 +1436,7 @@
   函数从 `parseStoredGenerateInput` 改名 —— 它现在有两个生产者，名字不能只说重试那一半），
   不合格就**不发**，红话点名那一列。顺带把视图那层的失败通道接上：草稿整批失败时
   出口带的是**第一条真实原因**，不再是万金油一句「请检查参数或 ComfyUI 连接」——
-  这一条有判据（`src/components/studio/VideoQueueModal.test.tsx`），打它一刀的读数是
+  这一条有判据（`src/components/studio/film/VideoQueueModal.test.tsx`），打它一刀的读数是
   `Unable to find an element with the text: /缺少要执行的工作流/`。
   · **照出另一格，且这一格不归我定**：`VideoQueueModal` 的草稿页签**没有工作流来源** ——
   全仓唯一的挂载点（`src/app/workspace/page.tsx`）不传 `draftItems`，而页签内手动加的那一行
@@ -1676,7 +1676,7 @@
       那一支已随 E3 收口成判据（`tests/trpc-surface-executors.test.ts`）。
       证据：`tests/f13-projection-shapes.test.ts`、`src/lib/core/repository-workflow-template.ts`、
       `src/lib/workshop/types.ts`（`SHOT_TYPES` / `normalizeShotType`）、
-      `changelog.d/0-router-gates-tranche2.md`。
+      对应的 changelog 碎片（已随归档清理）。
 - [x] **F13′ MCP 工具的写侧入参没有域内校验（本批修复；同族另一处另立 F13″）**：
       `src/server/mcp/workshop-mcp.ts` 的 `workshop_set_characters` / `workshop_set_storyboard`
       原本把 inputSchema 写成 `z.array(z.any())`，再 `as never` 压进 `Character[]` / `Shot[]`。

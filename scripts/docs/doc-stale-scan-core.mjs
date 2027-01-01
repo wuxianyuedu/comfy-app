@@ -286,7 +286,13 @@ export function classifyPath(token, index, context = "") {
   if (resolvesWithExtension(token, index)) {
     return "ok";
   }
+  if (token.includes("*")) {
+    return "pending";
+  }
   const segs = token.split("/");
+  if ((segs[0] ?? "") === ".git") {
+    return "pending";
+  }
   if (index.ignored.some((r) => token === r || token.startsWith(`${r}/`))) {
     return "pending";
   }

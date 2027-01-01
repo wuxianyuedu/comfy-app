@@ -437,7 +437,7 @@ review 是人、人会漏；而「存量」没有执行者在数。实测：同�
 删除，于是 review 是这句话唯一的执行者）。
 
 现在由 `scripts/gates/check-test-sleep.cjs` 在 pre-commit 的 D 组执行 —— 它**曾经**是
-计数棘轮（基线 `scripts/.test-sleep-baseline.json`，只许降），存量收口到 0 之后
+计数棘轮（基线文件，已随存量清零删除，只许降），存量收口到 0 之后
 按的收尾口径**翻成硬闸**：删基线、删 `--update`，命中即退 1。
 
 它**判的是「有没有非豁免站点」**，而不是「有没有 sleep」—— 下面几类都是正当形态，
@@ -613,13 +613,13 @@ it.each([["a", true]])("%s", (name, ok) => {});
 
 实测：`c9f349ca` 收口 63 处之后，`.each(` 又长出 **2 处**，且都是那句话之后的产物 ——
 `tests/tw4-canonical-ratchet.test.ts` 的 `describe.each`（收口那轮**只扫了 `it.each`**、
-把它漏在门外）与 `src/components/studio/ViewTabStrip.test.tsx` 的 `it.each`
+把它漏在门外）与 ViewTabStrip 测试里的 `it.each`
 （PR 新写，就在收口之后四天）。这与裸 `sleep`（20 → 38）、`waitFor`（206 → 211）
 是**同一种病**：口径写在规范里、数字漂在盘点里，中间没有执行者。
 
 现在由 `scripts/gates/check-test-it-each.cjs` 在 pre-commit 的 D 组执行，判**站点须为 0**
 （**硬闸**：命中即阻断，无基线、无 `--update`）。翻转前它是棘轮（基线
-`scripts/.test-it-each-baseline.json`，`total: 0`）—— 存量清零后棘轮只剩一条
+计数基线（`total: 0`，已随存量清零删除））—— 存量清零后棘轮只剩一条
 「手改那份 JSON 就能把新站点登记成已知存量」的通道，而硬闸类**本来没有**这个中间态；
 本判据的文件头当时已写着「基线归零之后，任何一个新增的 `.each(` 都会被拦下」，
 那正是硬闸语义。**没有「放宽基线」这个出口** —— 要么改成 `test.for`，要么就别写。
@@ -841,7 +841,7 @@ C 只认「仓库根」这一档：扫 `src/`、`src-tauri/src`、`e2e` 的判�
 （`check-file-structure` 大量直接 `writeFileSync` 造 Buffers；
 `check-reformat-only` 要 git init + 软链 `node_modules` + 工作区之外的探针配置；
 `gate-executors` 是把**全部**判据脚本过滤拷贝过去，与「单脚本」模型不同形），
-它们曾进 `scripts/.gate-repo-boilerplate-baseline.json`。三份都迁完之后棘轮只剩坏处：
+它们曾进仓库样板棘轮基线。三份都迁完之后棘轮只剩坏处：
 `--update` / `--allow-new` 两个动作都无事可做，留下的却是一条「手改那份 JSON 就能把新的
 手搓样板登记成已知存量」的通道 —— 硬闸类本来没有的中间态（§13.6.2 的两类对照）。
 所以基线文件已删、两条放宽旗标已删，**命中即退 1**。
@@ -944,13 +944,13 @@ C 只认「仓库根」这一档：扫 `src/`、`src-tauri/src`、`e2e` 的判�
 `PROBE_TREE_TIMEOUT_MS`（不是全局 30s）把「建树慢到超时」与断言红分开；
 `createProbeTree` 把在册探针登记进 `activeProbes`，`afterEach` 调
 `disposeActiveProbeTrees()`、进程退出再兜底清一遍，超时打断 `finally` 时也不会把
-`doc-probe-tree-*` 与 `.git/worktrees/` 登记留下。
+`doc-probe-tree-*` 与 worktree 登记残留。
 
 **两条边界**：① 本件不建 `node_modules` 的 junction（判据与被测件只要 `node:` 内建 +
 本地 `.cjs`，实测在裸工作树里跑得起来）；将来若真要在克隆里跑需要依赖的件，
 先读 `scripts/gates/base-check.mjs` 文件头那段「**必须先摘 junction 再删 worktree**」——
 少那一步，`worktree remove` 会顺着链接删进调用者的 `node_modules`。
-② 收尾顺序是「先 `worktree remove`（注销 `.git/worktrees/` 那条登记）再删临时目录」，
+② 收尾顺序是「先 `worktree remove`（注销 worktree 登记）再删临时目录」，
 反过来的话登记会留在**仓库**上指向一个不存在的路径，之后每个人 `git worktree list`
 都看得见 —— 本件第一版就因为一个 `sep` 写错在中途抛错时留下了这么一条（现场记在
 `tests/probe-worktree.test.ts` 的第二格里）。
