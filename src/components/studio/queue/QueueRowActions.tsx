@@ -26,6 +26,72 @@ export type QueueRowActionCallbacks = {
   onToggleParams?: ((id: string) => void) | undefined;
 };
 
+const TerminalQueueRowActions = ({
+  actions,
+  busy,
+  retried,
+  row,
+}: {
+  actions: QueueRowActionCallbacks;
+  busy: boolean;
+  retried: boolean;
+  row: QueueRow;
+}) => {
+  const { onCopy, onOpenFolder, onOpenLog, onRetry } = actions;
+  return (
+    <>
+      <RetriedTaskLink onOpen={onOpenLog} row={row} />
+      {isRetryableTaskStatus(row.status) && onRetry ? (
+        <Hint
+          label={
+            retried ? "该任务已重试过，请查看新任务；确需再次生成请用「复制去重投」" : undefined
+          }
+          wrap={retried}
+        >
+          <Button
+            aria-label={retried ? "该任务已重试过" : "重试这一条失败任务"}
+            className="text-ink-faint hover:text-primary-strong gap-1"
+            disabled={busy || retried}
+            onClick={() => {
+              onRetry(row);
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            重试
+          </Button>
+        </Hint>
+      ) : null}
+      <Button
+        aria-label="打开这一条的输出目录"
+        className="text-ink-faint hover:text-primary-strong gap-1"
+        disabled={busy}
+        onClick={() => {
+          onOpenFolder(row);
+        }}
+        size="xs"
+        variant="ghost"
+      >
+        <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
+        输出目录
+      </Button>
+      <Button
+        aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
+        className="text-ink-faint hover:text-primary-strong gap-1"
+        disabled={busy}
+        onClick={() => {
+          onCopy(row);
+        }}
+        size="xs"
+        variant="ghost"
+      >
+        <Copy aria-hidden className="size-3" data-icon="inline-start" />
+        复制去重投
+      </Button>
+    </>
+  );
+};
+
 export const QueueRowActions = ({
   actions,
   busy,
@@ -139,71 +205,5 @@ export const QueueRowActions = ({
         </Button>
       )}
     </span>
-  );
-};
-
-const TerminalQueueRowActions = ({
-  actions,
-  busy,
-  retried,
-  row,
-}: {
-  actions: QueueRowActionCallbacks;
-  busy: boolean;
-  retried: boolean;
-  row: QueueRow;
-}) => {
-  const { onCopy, onOpenFolder, onOpenLog, onRetry } = actions;
-  return (
-    <>
-      <RetriedTaskLink onOpen={onOpenLog} row={row} />
-      {isRetryableTaskStatus(row.status) && onRetry ? (
-        <Hint
-          label={
-            retried ? "该任务已重试过，请查看新任务；确需再次生成请用「复制去重投」" : undefined
-          }
-          wrap={retried}
-        >
-          <Button
-            aria-label={retried ? "该任务已重试过" : "重试这一条失败任务"}
-            className="text-ink-faint hover:text-primary-strong gap-1"
-            disabled={busy || retried}
-            onClick={() => {
-              onRetry(row);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            重试
-          </Button>
-        </Hint>
-      ) : null}
-      <Button
-        aria-label="打开这一条的输出目录"
-        className="text-ink-faint hover:text-primary-strong gap-1"
-        disabled={busy}
-        onClick={() => {
-          onOpenFolder(row);
-        }}
-        size="xs"
-        variant="ghost"
-      >
-        <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
-        输出目录
-      </Button>
-      <Button
-        aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
-        className="text-ink-faint hover:text-primary-strong gap-1"
-        disabled={busy}
-        onClick={() => {
-          onCopy(row);
-        }}
-        size="xs"
-        variant="ghost"
-      >
-        <Copy aria-hidden className="size-3" data-icon="inline-start" />
-        复制去重投
-      </Button>
-    </>
   );
 };
