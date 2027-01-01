@@ -56,6 +56,7 @@ import { pathToFileURL } from "node:url";
 
 import { parseEnvFile } from "./devtools/env-preflight.mjs";
 import { resolveExecutorMode } from "./launcher-core/executor-mode.mjs";
+import { writeHeartbeatFileAtomic } from "./launcher-core/executor-heartbeat.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
@@ -179,8 +180,7 @@ const heartbeatPath =
  */
 function writeHeartbeat(now) {
   try {
-    fs.mkdirSync(path.dirname(heartbeatPath), { recursive: true });
-    fs.writeFileSync(heartbeatPath, JSON.stringify({ t: now, bootId, nodeId }));
+    writeHeartbeatFileAtomic(heartbeatPath, { t: now, bootId, nodeId });
   } catch (error) {
     // 与日志写失败同待遇：不拖垮主循环，但只 warn 一条（不刷屏）。
     if (!heartbeatWarned) {
