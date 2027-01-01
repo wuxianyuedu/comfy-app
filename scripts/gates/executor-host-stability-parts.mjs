@@ -6,8 +6,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
+import { writeStdout } from "../lib/gate.mjs";
 
 export const CODE = { PRESENT: 0, ABSENT: 1, NO_VERDICT: 2 };
 
@@ -460,13 +460,13 @@ export function evaluate(snapshot, { now, days }) {
  */
 export function output(result, json) {
   if (json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }
-  process.stdout.write(`[executor-host-stability] ${result.headline}\n`);
+  writeStdout(`[executor-host-stability] ${result.headline}\n`);
   for (const day of result.days) {
     const t = day.tasks;
-    process.stdout.write(
+    writeStdout(
       `  ${day.date} boots=${day.boots} shutdowns=${day.shutdowns} ` +
         `bootFailures=${day.bootFailures} tasks=成功${t.succeeded}/失败${t.failed}/` +
         `取消${t.cancelled}/超时${t.timeout}\n`,

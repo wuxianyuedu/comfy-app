@@ -131,6 +131,8 @@ import {
 } from "../base-check/git-ref.mjs";
 import { resolveGateCommand, resolveMergeBatch } from "../base-check/hook-steps.mjs";
 import { baseCheck, baseCheckMany, fail } from "./base-check-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { removeTempDirQuietly } from "./base-check-parts.mjs";
 export { baseCheck, baseCheckMany };
@@ -274,7 +276,7 @@ function main(argv) {
     return 1;
   }
   if (attribution?.why) {
-    process.stdout.write(`[base-check] ${attribution.why}\n`);
+    writeStdout(`[base-check] ${attribution.why}\n`);
   }
   const base = isBatch ? resolveMergeBatch(args, undefined, ref) : null;
   if (base && !base.ok) {
@@ -306,5 +308,5 @@ function main(argv) {
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

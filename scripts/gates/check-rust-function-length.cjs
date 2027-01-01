@@ -27,11 +27,13 @@
  *   node scripts/gates/check-rust-function-length.cjs           # 检查(硬闸:命中即退 1)
  *   node scripts/gates/check-rust-function-length.cjs --report  # 只出清单不判失败(盘点用)
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /** 扫描范围: Rusta 壳源码。 */

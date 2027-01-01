@@ -17,6 +17,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { localTimestamp } from "../launcher-core/log.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 默认心跳间隔：够密（读得出第几秒停住），又不至于把 CI 日志撑爆。 */
 export const DEFAULT_INTERVAL_MS = 15_000;
@@ -460,7 +461,7 @@ async function runCli(argv) {
 
 /* 只在被直接执行时跑 CLI（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   if (argv[0] === "--heartbeat-child") {
     runHeartbeatChild(argv.slice(1));
   } else {

@@ -10,6 +10,8 @@
 import { pathToFileURL } from "node:url";
 
 import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** @param {string[]} argv */
 function main(argv) {
@@ -26,12 +28,12 @@ function main(argv) {
   }
   const res = runGateStep(inv.command, inv.args, { timeoutMs: 300_000, echo: true });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  process.stdout.write(String(res.stdout ?? ""));
+  writeStdout(String(res.stdout ?? ""));
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
   return res.status ?? 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

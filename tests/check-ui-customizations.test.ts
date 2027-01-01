@@ -47,7 +47,12 @@ function gate(files: Record<string, string>): { ok: boolean; output: string } {
   const root = mkdtempSync(path.join(tmpdir(), "ui-customizations-"));
   mkdirSync(path.join(root, "scripts"), { recursive: true });
   mkdirSync(path.join(root, "scripts", "gates"), { recursive: true });
+  mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
   copyFileSync(SCRIPT, path.join(root, "scripts", "gates", path.basename(SCRIPT)));
+  copyFileSync(
+    path.resolve(__dirname, "../scripts/lib/cli.mjs"),
+    path.join(root, "scripts", "lib", "cli.mjs"),
+  );
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(root, rel);
     mkdirSync(path.dirname(abs), { recursive: true });

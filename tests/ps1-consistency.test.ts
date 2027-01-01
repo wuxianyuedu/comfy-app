@@ -80,6 +80,9 @@ function runGuard(overrides: Record<string, string | null>): string {
   }
   fs.mkdirSync(path.join(dir, "scripts", "gates"), { recursive: true });
   fs.copyFileSync(GUARD, path.join(dir, "scripts", "gates/check-ps1-consistency.mjs"));
+  for (const rel of ["scripts/lib", "scripts/launcher-core", "src/lib/process"]) {
+    fs.cpSync(path.join(process.cwd(), rel), path.join(dir, rel), { recursive: true });
+  }
   // ── 入口清单那一段（判据 ③）要读的三份文件 ──────────────────────────
   // 真实文件整体拷过去：判据按「README 的入口表 ⇄ tools/README.md 的全目录视图
   // ⇄ 磁盘」三向核对，抽掉任何一份都会让那一段变成另一种失败（而不是被测的那一种）。

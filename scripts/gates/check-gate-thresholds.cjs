@@ -12,7 +12,6 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
 const { absentFromTrackedTree } = require("../lib/tracked-tree.cjs");
@@ -26,8 +25,11 @@ const {
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
-const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
+const ROOT = resolveGateRoot(scriptArgs(), path.resolve(__dirname, "../..")).root;
 const LEDGER_REL = "scripts/gates/.gate-thresholds.json";
 /** 自证的下限：账少于这个条数就是提取或账本身坏了，而不是「大家都对齐了」。 */
 const MIN_ENTRIES = 15;
@@ -377,13 +379,17 @@ function readLedger() {
  * @returns {Map<string, GateThreshold> | null}
  */
 function masterLedger() {
+  const res = runCommand("git", ["show", `origin/master:${LEDGER_REL}`], {
+    cwd: ROOT,
+    // stderr 不转发：主干上还没有这本账时 git 会打一行 fatal，那是实现细节不是结论。
+    stdio: ["ignore", "pipe", "ignore"],
+    echo: false,
+  });
+  if (res.status !== 0) {
+    return null;
+  }
   try {
-    const out = execFileSync("git", ["show", `origin/master:${LEDGER_REL}`], {
-      cwd: ROOT,
-      encoding: "utf8",
-      // stderr 不转发：主干上还没有这本账时 git 会打一行 fatal，那是实现细节不是结论。
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    const out = res.stdout;
     /** @type {GateThreshold[]} */
     const list = JSON.parse(out).entries ?? [];
     /** @type {Map<string, GateThreshold>} */
@@ -397,21 +403,19 @@ function masterLedger() {
   }
 }
 
-function main(argv = process.argv.slice(2)) {
+function main(argv = scriptArgs()) {
   const args = new Set(argv);
   const REPORT_ONLY = args.has("--report");
   const AS_JSON = args.has("--json");
   if (!fs.existsSync(path.join(ROOT, LEDGER_REL))) {
-    process.stdout.write(
-      `[gate-thresholds] 读不到账 ${LEDGER_REL} ⇒ 这一格没有结论（不是「一致」）\n`,
-    );
+    writeStdout(`[gate-thresholds] 读不到账 ${LEDGER_REL} ⇒ 这一格没有结论（不是「一致」）\n`);
     return 2;
   }
   let entries;
   try {
     entries = readLedger();
   } catch (error) {
-    process.stdout.write(
+    writeStdout(
       `[gate-thresholds] 账解析失败：${error instanceof Error ? error.message : String(error)} ⇒ 不构成结论\n`,
     );
     return 2;
@@ -437,37 +441,35 @@ function main(argv = process.argv.slice(2)) {
     problems.push(...coverage.problems);
     notes.push(...coverage.notes);
   } catch (error) {
-    process.stdout.write(
+    writeStdout(
       `[gate-thresholds] 覆盖率门槛读数失败：${error instanceof Error ? error.message : String(error)} ⇒ 不构成结论\n`,
     );
     return 2;
   }
   if (absent.length > 0) {
-    process.stdout.write(
+    writeStdout(
       `[gate-thresholds] ${absent.length} 条账目的源文件不在这棵树上（合并态快照 / 稀疏检出，不算陈旧）：` +
         `${absent.map((e) => e.file).join("、")}\n`,
     );
   }
   for (const n of notes) {
-    process.stdout.write(`[gate-thresholds] ⚠ ${n}\n`);
+    writeStdout(`[gate-thresholds] ⚠ ${n}\n`);
   }
   if (AS_JSON) {
-    process.stdout.write(
-      `${JSON.stringify({ entries: entries.length, problems, notes }, null, 2)}\n`,
-    );
+    writeStdout(`${JSON.stringify({ entries: entries.length, problems, notes }, null, 2)}\n`);
     return problems.length && !REPORT_ONLY ? 1 : 0;
   }
   if (problems.length === 0) {
-    process.stdout.write(
+    writeStdout(
       `[gate-thresholds] ✓ ${entries.length} 条承重数值与账一致（含组内同数与未入账检查）。\n`,
     );
     return 0;
   }
-  process.stdout.write(`[gate-thresholds] ✗ ${problems.length} 处判据自身的数值与账不一致：\n`);
+  writeStdout(`[gate-thresholds] ✗ ${problems.length} 处判据自身的数值与账不一致：\n`);
   for (const p of problems) {
-    process.stdout.write(`  · ${p}\n`);
+    writeStdout(`  · ${p}\n`);
   }
-  process.stdout.write(
+  writeStdout(
     `\n账：${LEDGER_REL}（方向逐条记 —— threshold 阻断阈值、floor 防静默失效的地板、report 只报不拦）\n`,
   );
   return REPORT_ONLY ? 0 : 1;

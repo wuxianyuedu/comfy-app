@@ -47,10 +47,12 @@
  *                                                     # 所以不带旗标是真实调用形态而不是操作失误（见 main 里那段）
  * 退出码：0 没命中；1 命中（只点名文件:行与形状）；2 输入面取不到（git 不可用 ⇒ 不构成结论）。
  */
-const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 
 const { readTrackedTexts } = require("../lib/tracked-texts.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -292,11 +294,15 @@ function toUnits(rows) {
  * @returns {Map<string, Array<{line: number, text: string}>>} 文件 → 新增行
  */
 function stagedAddedLines() {
-  const out = execFileSync("git", ["diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR"], {
+  const res = runCommand("git", ["diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR"], {
     cwd: ROOT,
-    encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
+    echo: false,
   });
+  if (res.status !== 0) {
+    throw new Error(res.stderr || "git diff --cached 失败");
+  }
+  const out = res.stdout;
   /** @type {Map<string, Array<{line: number, text: string}>>} */
   const byFile = new Map();
   let file = "";
@@ -389,10 +395,10 @@ const HOW_TO_FIX =
  *   用例要能喂进真 token 并验「出口里没有那串 token」，那才是这条判据的全部风险面。
  * @returns {number}
  */
-function main(argv = process.argv.slice(2), deps = {}) {
+function main(argv = scriptArgs(), deps = {}) {
   const readStaged = deps.stagedLines ?? stagedAddedLines;
   const readAll = deps.allTexts ?? trackedTexts;
-  const write = deps.write ?? ((s) => process.stdout.write(s));
+  const write = deps.write ?? ((s) => writeStdout(s));
   const args = new Set(argv);
   const STAGED = args.has("--staged");
   /* 缺省那一档**就是全量档** —— 注册表在平台上是剥掉 `--staged` 之后跑的

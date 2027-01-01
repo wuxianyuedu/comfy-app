@@ -159,14 +159,14 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 // runGateStep 不在本文件直接使用（由 support/staged 调用）
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
-const { positionalsAfterFlag } = require("../lib/cli.mjs");
+const { positionalsAfterFlag, scriptArgs } = require("../lib/cli.mjs");
 const support = require("./format-support.cjs");
 const staged = require("./format-staged.cjs");
 
 /* 扫描根取 cwd:门禁在仓库根被调用,而 oxfmt / git 都按 cwd 解析仓库
  * (与 check-circular-deps.cjs 同口径)。基线取 __dirname 旁,与脚本同目录。 */
 const ROOT = process.cwd();
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 
 function resolveOxfmtEntry() {
   const fromEnv = process.env["COMFYAPP_OXFMT_ENTRY"];
@@ -191,7 +191,7 @@ const STAGED = ARGS.has("--staged");
 const CHANGED = ARGS.has("--changed");
 /** 点名面（`--files <路径…>`）：面就是旗标后面那几个仓库相对路径。 */
 const NAMED = ARGS.has("--files");
-const NAMED_FILES = positionalsAfterFlag(process.argv.slice(2), "--files");
+const NAMED_FILES = positionalsAfterFlag(scriptArgs(), "--files");
 
 const {
   GLOBS,

@@ -59,6 +59,7 @@ import { repoRoot } from "../lib/git.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { resolveBaseRef } from "../lib/changed-scope.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[issue-refs]";
@@ -214,7 +215,7 @@ export function addedLinesFromDiff(run, diffArgs) {
 export function main(io = {}) {
   const argv = io.argv ?? scriptArgs();
   const cwd = io.cwd ?? ROOT;
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   const env = io.env ?? process.env;
   /** @type {((cmd: string, args: string[], opts?: { maxBuffer?: number }) => any) | null} */
   const baseRun = io.run ?? makeRunner(cwd);
@@ -405,7 +406,7 @@ function allTrackedTextFiles(cwd, run) {
 if (isMainModule(import.meta.url)) {
   const result = main();
   if (result.code === 1) {
-    process.stdout.write(
+    writeStdout(
       `${TAG} 判红了：仓库内容不留 tracker 引用 —— 把结论写进文档或就地写清（规范 §13.13）\n`,
     );
   }
