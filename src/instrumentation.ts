@@ -7,7 +7,7 @@
  *     都直接加在「首个请求被响应」之前 —— 这里只保留**有先后契约**的串行：
  *     进程级兜底（先于一切会抛异常的启动点）→ 产物根搬迁（先于一切读产物的启动点）
  *     → 流捕获（先于其余分支可能产生的输出）。
- *   · 其余五支（reaper / dispatch / film 恢复 / 事件循环观测 / Sentry）互不依赖、
+ *   · 其余六支（reaper / dispatch / film 恢复 / 事件循环观测 / 回收站清理 / Sentry）互不依赖、
  *     都是「起循环即返回」或纯后台核对，**并行踢出、不阻塞 register**：串行 await
  *     它们的模块图编译（每支都要拉起一大片 server 代码）曾占掉暖启动就绪时间的
  *     一半（ISSUE #4137 的实测读数）。
@@ -32,7 +32,7 @@ export async function register() {
      * 把根搬到 `generated/` 之后那条旁路**不存在**。搬这一动作必须排在所有会读产物的
      * 启动点**之前**（下面的成片监看恢复就会读镜头视频），所以它是这里串行等待的
      * 一步；dev 下本文件懒编译（`✓ Ready` 之后首个请求触发），这个编译窗口仍存在，
-     * 但它只覆盖下面几步串行，不再叠加五支后台分支。 */
+     * 但它只覆盖下面几步串行，不再叠加六支后台分支。 */
     await import("./lib/media/artifact-root-migration.server").then((m) =>
       m.migrateLegacyArtifactRoot(),
     );
@@ -144,6 +144,16 @@ export async function register() {
         () =>
           import("./lib/log/event-loop-watch.server").then((m) => {
             m.startEventLoopWatch();
+          }),
+      ],
+      /* 项目回收站的定期清理（过期 / 超额就淘汰最旧批次）：应用自己的删除链不再
+       * 把文件逐条扔进 OS 回收站，得有人按配额把它收干净；不起这一支就是「回收站
+       * 只涨不落」。起表即跑一次，之后每小时一拍。 */
+      [
+        "trash-clean",
+        () =>
+          import("./lib/trash/trash-clean.server").then((m) => {
+            m.startTrashAutoClean();
           }),
       ],
       ["sentry", () => import("./sentry.server.config")],

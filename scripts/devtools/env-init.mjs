@@ -27,7 +27,12 @@ import { newAuthSecret, OAUTH_PLACEHOLDER } from "../launcher-core/standalone-ru
 // `.env` 的解析也只有一份：`env-preflight.mjs` 那同一条最小子集（忽略 `#` 注释行、
 // 去成对引号与行尾注释）。在这里再写一个解析器就是第三份口径（第三份是 app-port 那份
 // 单键取值 —— 它只取一个键，形状不同，不并入）。
-import { REQUIRED_ENV_KEYS, missingEnvKeys, parseEnvFile } from "./env-preflight.mjs";
+import {
+  REQUIRED_ENV_KEYS,
+  missingEnvKeys,
+  parseEnvFile,
+  splitTrailingComment,
+} from "./env-preflight.mjs";
 // 留痕短名（`COMFYAPP_DEV_HANDLE`）的取值链也只有一处（`dev-handle.mjs`，ISSUE #2355）：
 // 这里写的值与 `ship` 念的值必须同源，否则「跑过 env:init」之后两边各说各的名字。
 import { DEV_HANDLE_ENV_KEY, devHandleForEnvFile } from "../platform/dev-handle.mjs";
@@ -36,14 +41,22 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const envPath = path.join(root, ".env");
 const examplePath = path.join(root, ".env.example");
 
+/* 补值时「只换值、不动注释」：`KEY="" # 我的注释` 补成 `KEY="<新值>" # 我的注释`
+ * 而不是把整行换掉 —— 注释是用户写的，不属于本脚本。拆分的判据走
+ * `splitTrailingComment`（与 `parseEnvFile` 同一条，不在这里另写一个 `\s+#`）。 */
+
 /** 只重写 `keys` 里点名的必填项（锚行首，兼容 example 未来新增注释/行）——与
  *  `scripts/devtools/prepare-local-run.ps1` 的 `(?m)^KEY=.*$` 口径一致。
  *
- *  只填点名键（ISSUE #3855）：原先三条 `^KEY=.*$` 无条件命中，三项必填缺其一时
- *  会把用户已填的另外两项也重写成随机值 / 占位符，违背「只补不覆盖」的契约。
+ *  只填点名键：原先三条 `^KEY=.*$` 无条件命中，三项必填缺其一时会把用户已填的
+ *  另外两项也重写成随机值 / 占位符，违背「只补不覆盖」的契约。
+ *
+ *  **一行都没命中 ⇒ 这一键在这里什么也不做**（整行缺失那一档由 `missingLines`
+ *  追加新行）：替换只发生在「行在但值空」的那一形，所以不会把不存在的键写成
+ *  空值行。行尾注释原样保留（见 `splitTrailingComment`）。
  *
  * @param {string} content 现有 `.env` 的全文
- * @param {string[]} keys 要补的必填键（调用方按 missingEnvKeys 的结果点名）
+ * @param {string[]} keys 要补值的必填键（调用方按 `parseEnvFile` 的读数点名）
  * @returns {string}
  */
 function fill(content, keys) {
@@ -51,20 +64,26 @@ function fill(content, keys) {
   let next = content;
   for (const key of keys) {
     const value = key === "BETTER_AUTH_SECRET" ? secret : OAUTH_PLACEHOLDER;
-    next = next.replace(new RegExp(`^${key}=.*$`, "m"), `${key}="${value}"`);
+    next = next.replace(new RegExp(`^${key}=(.*)$`, "m"), (_line, raw) => {
+      const { comment } = splitTrailingComment(raw);
+      return `${key}="${value}"${comment}`;
+    });
   }
   return next;
 }
 
 /** 三项必填值是否都拿到了非空内容（判据同 `src/env.js`：空串 == 未给）。
  *
+ *  **读数只认 `parseEnvFile`**：判空另写一条正则就会与预检那一侧分叉 ——
+ *  `KEY="abc" # 注释` 这条正则不匹配（引号后还有东西）⇒ 被当成「缺」，
+ *  而预检读出 `abc` 判通过。解析器只有一份，判空也走它（空串 / 纯空白才算缺）。
+ *
  * @param {string} content
  * @returns {boolean}
  */
 export function hasRequiredValues(content) {
-  return REQUIRED_ENV_KEYS.every((key) =>
-    new RegExp(`^${key}="?([^"\\r\\n]+)"?\\s*$`, "m").test(content),
-  );
+  const parsed = parseEnvFile(content);
+  return REQUIRED_ENV_KEYS.every((key) => (parsed.get(key) ?? "").trim().length > 0);
 }
 
 /**
@@ -133,11 +152,13 @@ if (!fs.existsSync(envPath)) {
 // 而 #2175 那格留痕全靠它）。现在改成「必填齐也照样补缺」，但「只补没有的键」这条
 // 承诺一字未改 —— 已有值不覆盖、不重排、不动注释。
 const current = fs.readFileSync(envPath, "utf8");
-// 只补「确实缺 / 空」的必填键（ISSUE #3855）：三项缺其一时，原先会把用户已填的
-// 另外两项也重写掉。判据与 hasRequiredValues 同一口径（空串 == 未给）逐键判——
+// 只补「确实缺 / 空」的必填键：三项缺其一时，原先会把用户已填的另外两项也重写掉。
+// 判据与 hasRequiredValues 同一口径（空串 == 未给）逐键判 —— 读数来自 parseEnvFile，
+// 不另写正则：`KEY="abc" # 注释` 那一形在自写正则下会被判成缺、整行被随机值顶掉。
 // missingEnvKeys 只答「整行缺席」，答不了「行在但值是空串」这一档。
+const parsedCurrent = parseEnvFile(current);
 const requiredMissing = REQUIRED_ENV_KEYS.filter(
-  (key) => !new RegExp(`^${key}="?[^"\\r\\n]+"?\\s*$`, "m").test(current),
+  (key) => (parsedCurrent.get(key) ?? "").trim().length === 0,
 );
 const filled = requiredMissing.length > 0 ? fill(current, requiredMissing) : current;
 const additions = missingLines({ example: exampleText, current: filled });

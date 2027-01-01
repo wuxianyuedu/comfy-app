@@ -33,10 +33,18 @@ export async function checkDevInstances(root, inspect = inspectInstances) {
     const orphans = reading.instances
       .filter((inst) => inst.registered && inst.orphan && inst.pids.length > 0)
       .map((inst) => ({ root: inst.root, rssBytes: inst.rssBytes }));
+    /* 「在跑」的判据是这条检出下有应用进程（`pids.length > 0`，与 `dev:status`
+     * 念「未在跑」那一支同一条）—— 检出的条目数不等于实例数。 */
+    const running = reading.instances.filter((inst) => inst.pids.length > 0).length;
     return item({
       id: DEV_INSTANCES_ID,
       title: DEV_INSTANCES_TITLE,
-      ...describeDevInstances({ total: reading.instances.length, orphans, unavailable: null }),
+      ...describeDevInstances({
+        total: reading.instances.length,
+        running,
+        orphans,
+        unavailable: null,
+      }),
     });
   } catch (error) {
     return item({
@@ -44,6 +52,7 @@ export async function checkDevInstances(root, inspect = inspectInstances) {
       title: DEV_INSTANCES_TITLE,
       ...describeDevInstances({
         total: 0,
+        running: 0,
         orphans: [],
         unavailable: error instanceof Error ? error.message : String(error),
       }),
