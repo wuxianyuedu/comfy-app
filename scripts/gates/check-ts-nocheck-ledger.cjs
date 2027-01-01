@@ -7,13 +7,14 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 
 const { readStagedPaths } = require("./gate-scan-read.cjs");
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条 —— #5548 的现场就是「本地这棵树绿、平台合并态红」）。解析只有一份实现。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
 const { absentFromTrackedTree, isGitCheckout } = require("../lib/tracked-tree.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 const {
   judge,
   narrowToStaged,
@@ -23,8 +24,8 @@ const {
 } = require("./ts-nocheck-ledger-policy.cjs");
 
 const TAG = "[ts-nocheck-ledger]";
-const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
-const ARGS = new Set(process.argv.slice(2));
+const ROOT = resolveGateRoot(scriptArgs(), path.resolve(__dirname, "../..")).root;
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const STAGED = ARGS.has("--staged");
@@ -166,12 +167,12 @@ function readBaselineLedger() {
   if (!isGitCheckout(ROOT)) {
     return null;
   }
-  const r = spawnSync("git", ["show", `origin/master:${LEDGER_REL}`], {
+  const r = runCommand("git", ["show", `origin/master:${LEDGER_REL}`], {
     cwd: ROOT,
-    encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
+    echo: false,
   });
-  if (r.error || r.status !== 0 || typeof r.stdout !== "string") {
+  if (r.status !== 0) {
     return null;
   }
   try {
@@ -199,7 +200,7 @@ function readBaselineLedger() {
  * @returns {number}
  */
 function update(found, ledger, baseline = null) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   /** @param {string} name */
   const flag = (name) => {
     const at = argv.indexOf(name);

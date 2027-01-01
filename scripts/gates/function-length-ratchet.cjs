@@ -5,7 +5,7 @@
  * 口径：新写的函数 ≤ 目标值（由调用方传入，当前 200 行）；合并基线里已经超过目标值的函数，
  * 被本次改动碰到时不得比基线更长。函数按「文件 + 名字 + 首次出现序号」对位，对不上的按新函数判。
  */
-const { spawnSync } = require("node:child_process");
+const { runCommand } = require("../lib/proc.mjs");
 
 /**
  * @typedef {{ line: number, name: string, lines: number, start: number, end: number, named: boolean }} FunctionInfo
@@ -113,15 +113,15 @@ function parseAddedLines(diffText) {
  * @returns {string | null}
  */
 function readBaseContent(baseRef, rel, root = process.cwd()) {
-  const res = spawnSync("git", ["show", `${baseRef}:${rel}`], {
+  const res = runCommand("git", ["show", `${baseRef}:${rel}`], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   if (res.status !== 0) {
     return null;
   }
-  return String(res.stdout);
+  return res.stdout;
 }
 
 /**
@@ -132,20 +132,20 @@ function readBaseContent(baseRef, rel, root = process.cwd()) {
  * @returns {Set<number> | null}
  */
 function addedLineNumbers(baseRef, rel, root = process.cwd()) {
-  const res = spawnSync(
+  const res = runCommand(
     "git",
     ["-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", baseRef, "--", rel],
     {
       cwd: root,
-      encoding: "utf8",
-      timeout: 15_000,
+      timeoutMs: 15_000,
       maxBuffer: 32 * 1024 * 1024,
+      echo: false,
     },
   );
   if (res.status !== 0) {
     return null;
   }
-  return parseAddedLines(String(res.stdout));
+  return parseAddedLines(res.stdout);
 }
 
 module.exports = { addedLineNumbers, judgeFunctionTargets, parseAddedLines, readBaseContent };

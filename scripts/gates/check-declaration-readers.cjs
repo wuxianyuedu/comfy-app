@@ -41,11 +41,14 @@
  *   node scripts/gates/check-declaration-readers.cjs            # 检查（进 pre-commit D 组）
  *   node scripts/gates/check-declaration-readers.cjs --report   # 只出清单不判失败（盘点用）
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const LEDGER = path.join(__dirname, ".declaration-readers.json");
 const HOOK = path.join(ROOT, ".githooks", "pre-commit");
@@ -267,7 +270,7 @@ if (carriers) {
 /* ── 输出 ────────────────────────────────────────────────────── */
 
 if (REPORT_ONLY) {
-  process.stdout.write(
+  writeStdout(
     `声明 ⇄ 读者索引（${carriers?.length ?? 0} 行）：\n${report.map((l) => `  ${l}`).join("\n")}\n`,
   );
   process.exit(0);
@@ -282,4 +285,4 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write(`声明 ⇄ 读者：${carriers?.length ?? 0} 种声明的读者与执行者都在场\n`);
+writeStdout(`声明 ⇄ 读者：${carriers?.length ?? 0} 种声明的读者与执行者都在场\n`);

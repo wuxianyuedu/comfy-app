@@ -35,6 +35,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const TAG = "[dual-tsc]";
@@ -346,5 +347,5 @@ function main(argv) {
  * 可以用 `?? ""` 把那一格收掉）。 */
 const entryArg = process.argv[1] ?? "";
 if (entryArg === import.meta.filename) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

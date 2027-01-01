@@ -14,8 +14,9 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { readStagedPaths, isUnderAny } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 /* 合并态两个读取手与 gate-scan-read 同理**保留裸 spawnSync、不引仓内模块**
  * （沙箱拷贝自测只带判据本体，见 gate-repo-boilerplate 那条的口径）。 */
@@ -217,10 +218,10 @@ function collectStagedFiles() {
  * @returns {string[]} 需要判热点（函数体 / props / imports 有实质变化）的文件
  */
 function substantiveFiles(files) {
-  const status = spawnSync(
+  const status = runCommand(
     "git",
     ["-c", "core.quotePath=false", "diff", "--cached", "--name-status", "-M", "-z"],
-    { cwd: ROOT, encoding: "utf8", timeout: 15_000, maxBuffer: 64 * 1024 * 1024 },
+    { cwd: ROOT, timeoutMs: 15_000, maxBuffer: 64 * 1024 * 1024, echo: false },
   );
   /** @type {Map<string, string>} */
   const renamedFrom = new Map();
@@ -269,11 +270,11 @@ function substantiveFiles(files) {
   };
   return files.filter((rel) => {
     const oldRel = renamedFrom.get(rel) ?? rel;
-    const old = spawnSync("git", ["show", `HEAD:${oldRel}`], {
+    const old = runCommand("git", ["show", `HEAD:${oldRel}`], {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 15_000,
+      timeoutMs: 15_000,
       maxBuffer: 64 * 1024 * 1024,
+      echo: false,
     });
     if (old.status !== 0) {
       return true;
@@ -302,7 +303,7 @@ function printIssue(i) {
  * @param {{staged?: boolean}} [opts]
  */
 function main(parsed, opts = {}) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const staged = argv.includes("--staged") || opts.staged === true;
 
   /** @type {string[]} */
@@ -433,23 +434,23 @@ if (require.main === module) {
 }
 
 function mergeInProgress() {
-  const r = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+  const r = runCommand("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
     cwd: ROOT,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
-  return r.status === 0 && typeof r.stdout === "string" && r.stdout.trim() !== "";
+  return r.status === 0 && r.stdout.trim() !== "";
 }
 
 /** @returns {Set<string> | null} 与 MERGE_HEAD 逐字不同的暂存路径；读不到 ⇒ null */
 function stagedDifferingFromMergeHead() {
-  const r = spawnSync(
+  const r = runCommand(
     "git",
     ["-c", "core.quotePath=false", "diff", "--cached", "MERGE_HEAD", "--name-only"],
     {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 30_000,
+      timeoutMs: 30_000,
+      echo: false,
     },
   );
   if (r.status !== 0) {

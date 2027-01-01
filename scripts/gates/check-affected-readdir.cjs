@@ -33,6 +33,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const TAG = "[affected-readdir]";
@@ -383,7 +384,7 @@ function judgeAll() {
 }
 
 function main() {
-  const staged = process.argv.slice(2).includes("--staged");
+  const staged = scriptArgs().includes("--staged");
   if (staged) {
     /* 未触及 tests/** ⇒ 内部 exit 0；fail-closed 读不到暂存清单 ⇒ 内部 exit 2；
      * 返回 false = 触及了，继续判（同 check-non-null-assertions 的调用形）。 */

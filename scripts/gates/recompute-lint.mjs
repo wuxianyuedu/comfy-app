@@ -55,6 +55,7 @@ import process from "node:process";
 
 import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 import { gateStepBudgetMs } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const LINT_SCRIPT = "lint";
@@ -311,7 +312,6 @@ function main(argv) {
   return 0;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && process.argv[1] === import.meta.filename) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { runGateStep } = require("../launcher-core/shell.mjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 const repoContext = require("../lib/repo-context.cjs");
 
 /**
@@ -30,7 +31,7 @@ const RULE_VERSION = 1;
 
 const TAG = "[scripts-typecheck]";
 
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 
 /* ── 判决面：两套独立枚举 ─────────────────────────────────────────── */
 

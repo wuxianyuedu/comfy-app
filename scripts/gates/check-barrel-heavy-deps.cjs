@@ -51,6 +51,9 @@
  *   node scripts/gates/check-barrel-heavy-deps.cjs --report   # 只出可达面与命中（盘点用）
  *   node scripts/gates/check-barrel-heavy-deps.cjs --json     # 机器读（供契约测试）
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -64,7 +67,7 @@ const CONFIG_PATH = [
   path.join(__dirname, ".barrel-heavy-deps.json"),
   path.join(process.cwd(), "scripts", "gates", ".barrel-heavy-deps.json"),
 ].find((p) => fs.existsSync(p));
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const AS_JSON = ARGS.has("--json");
 
@@ -301,7 +304,7 @@ function main() {
   }
 
   if (AS_JSON) {
-    process.stdout.write(`${JSON.stringify({ reports, findings }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ reports, findings }, null, 2)}\n`);
     process.exit(findings.length > 0 ? 1 : 0);
   }
 

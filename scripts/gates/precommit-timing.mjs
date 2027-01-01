@@ -71,6 +71,8 @@ import {
   d0BudgetExit,
   D0_BUDGET_WINDOW,
 } from "./precommit-timing-parts-2.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { formatReport };
 
@@ -373,7 +375,7 @@ export function recordRun(argv, cwd = process.cwd()) {
     process.stderr.write(`[precommit-timing] 本次耗时没能落盘（${reason}）—— 不影响提交。\n`);
     return 0;
   }
-  process.stdout.write(
+  writeStdout(
     `[precommit-timing] 已记录本次耗时：总 ${secs(record.totalMs)}（${groups.length} 组 / ${steps.length} 步${
       cRead.files.length > 0 ? ` / 组 C 分文件 ${cRead.files.length} 份` : ""
     }${formatProcSuffix(procRead)}）\n${
@@ -404,9 +406,9 @@ function viewRun(argv) {
     }
     try {
       fs.rmSync(file);
-      process.stdout.write(`[precommit-timing] 已清空 ${file}\n`);
+      writeStdout(`[precommit-timing] 已清空 ${file}\n`);
     } catch {
-      process.stdout.write("[precommit-timing] 账本本来就不存在，无需清空。\n");
+      writeStdout("[precommit-timing] 账本本来就不存在，无需清空。\n");
     }
     return 0;
   }
@@ -415,14 +417,14 @@ function viewRun(argv) {
     const summary = summarizeD0Budget(runs, {
       last: Number(value(argv, "--last")) || D0_BUDGET_WINDOW,
     });
-    process.stdout.write(formatD0Budget(summary));
+    writeStdout(formatD0Budget(summary));
     return d0BudgetExit(summary);
   }
   if (flag(argv, "--files")) {
     /* `--files`：打某一次的**全量**逐份排名。`--last` 在这一档里
      * 的语义从「看最近 N 次的汇总」变成「取从末尾数的第 N 次」—— 同一个旗标
      * 两档各说各的，读数那一行会点名是第几次。`--top N` 显式砍线（默认全量）。 */
-    process.stdout.write(
+    writeStdout(
       formatFileTimings(runs, {
         last: Number(value(argv, "--last")) || 1,
         top: Number(value(argv, "--top")) || 0,
@@ -431,11 +433,11 @@ function viewRun(argv) {
     return 0;
   }
   if (flag(argv, "--json")) {
-    process.stdout.write(`${JSON.stringify(runs, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(runs, null, 2)}\n`);
     return 0;
   }
   const last = Number(value(argv, "--last")) || DEFAULT_LAST;
-  process.stdout.write(formatReport(runs, { last }));
+  writeStdout(formatReport(runs, { last }));
   return 0;
 }
 
@@ -443,6 +445,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   /* `record` 是唯一的子命令，其余一切 argv 都是「看账」的参数 —— 所以**不能**把
    * 第一个位置参数一律当子命令剥掉：`--clear` / `--json` / `--last` 都是看账的开关，
    * 剥掉它们等于「敲了没反应」（第一版就是这么错的）。 */
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   process.exit(argv[0] === "record" ? recordRun(argv.slice(1)) : viewRun(argv));
 }

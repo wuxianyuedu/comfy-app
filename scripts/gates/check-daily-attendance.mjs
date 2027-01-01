@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * 每日那一跑的**出勤**判定档（ISSUE #2114 出路 1；规范 §13.5.23 末节）。
- *
  * ## 它补的是哪一格
  *
  * 三档重档（`全量单测` / `生产构建` / `全量E2E`）与 `ESLint 零警告` 的**唯一执行者**是
@@ -72,6 +71,7 @@ import {
   fetchBuildsCoveringWindow,
   fetchDailyDetails,
 } from "./check-daily-attendance-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export { fetchBuildDetails } from "./check-daily-attendance-parts.mjs";
 export {
@@ -499,7 +499,7 @@ export function readOffline(file) {
  * @returns {Promise<number>} 退出码
  */
 export async function main(rawArgv, env = {}) {
-  const argv = rawArgv ?? process.argv.slice(2);
+  const argv = rawArgv ?? scriptArgs();
   const asJson = argv.includes("--json");
   const windowHours = Number(flagValue(argv, "--hours") || DEFAULT_WINDOW_HOURS);
   /* 「现在」也要能钉住：夹具里的派发时刻是**绝对时刻**，而窗口比的是「距现在多久」

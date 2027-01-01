@@ -55,13 +55,14 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = process.cwd();
 /* 这里**没有** RULE_VERSION：它是棘轮「判据变了才允许一次性重记」的配套常数，
  * 而本判据已翻硬闸（无基线可重记、无 `--update`），那个常数一并消失了。
  * 口径沿革（`looksEnglish()` 的版本 3 补过第 ② 条「剩余部分须含虚词/动词」）记在
  * 规范 §12.4.6 与 `tests/comment-language.test.ts`，不再靠源码里的常数承载。 */
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /** 扫描范围:应用源码、门槛脚本、测试、e2e。 */

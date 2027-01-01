@@ -56,6 +56,7 @@
  */
 const path = require("node:path");
 const { readStagedPaths } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -275,7 +276,7 @@ function parseShared() {
  * @returns {number} 0 = 全绿；1 = 有判据红
  */
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const staged = argv.includes("--staged");
 
   if (argv.includes("--list")) {

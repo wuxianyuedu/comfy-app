@@ -71,12 +71,14 @@
  * 与事实矛盾的声明；`2` = 核对过程本身失败（不是 git 检出 / 取不到那个提交 / 句式解析
  * 失灵）—— 与「声明说反话」分开，因为后者是本脚本要**报告**的事实。
  */
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
 import { auditBatch } from "./claimed-file-retirement.mjs";
 import { printAudit } from "./check-commit-claims-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = process.cwd();
 
@@ -87,15 +89,12 @@ const ROOT = process.cwd();
  * @returns {string | null}
  */
 function git(args) {
-  try {
-    return execFileSync("git", args, {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  } catch {
-    return null;
-  }
+  const res = runCommand("git", args, {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout : null;
 }
 
 /* ── 句式：三种，都只认「能一次 grep / 一次名单查询答出来」的形状 ────── */
@@ -311,17 +310,16 @@ function pathExistsInTree(commit, target) {
 function gateLineCount(target) {
   const cmd = /\.(?:cjs|mjs|js)$/.test(target) ? "node" : target;
   const argv = cmd === target ? [target] : [cmd, target];
-  try {
-    const out = execFileSync(cmd, argv.slice(1), {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { count: out.split("\n").filter((l) => l.trim()).length };
-  } catch {
+  const res = runCommand(cmd, argv.slice(1), {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    echo: false,
+  });
+  if (res.status !== 0) {
     /* 读不出读数（脚本不存在 / 它自己红了）—— 交给调用点判成「无从复算」。 */
     return null;
   }
+  return { count: res.stdout.split("\n").filter((l) => l.trim()).length };
 }
 
 /* ── 抽取 + 核对 ─────────────────────────────────────────────────────── */
@@ -667,7 +665,7 @@ function main(argv) {
   /* 区间跑通了、里面一笔都没有 —— 那是「这批没带新的提交」，不是核对失败。
    * 报成 2 会让人以为判据坏了；报成「审过 N 笔且都一致」又是假绿。 */
   if (commits.length === 0) {
-    process.stdout.write(`[commit-claims] 「${commitArg}」里没有提交 —— 无可审，**不是判过**\n`);
+    writeStdout(`[commit-claims] 「${commitArg}」里没有提交 —— 无可审，**不是判过**\n`);
     return 0;
   }
 
@@ -703,7 +701,7 @@ function main(argv) {
     /* **`--json` 的输出是自足的一份**：结论（`contradicted` / `ok`）也在里面，
      * 消费方不必去把 stdout 与 stderr 合起来读 —— 那条路走不通（夹具与 shell 管道
      * 都会把两个流合并，于是「JSON 后面跟一段人话」变成解析失败；实测撞到过）。 */
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           commits: audits.length,
@@ -757,7 +755,7 @@ function main(argv) {
     return 1;
   }
   if (unverifiable.length > 0) {
-    process.stdout.write(
+    writeStdout(
       `[commit-claims] ${unverifiable.length} 处声明无从复算（脚本不在 / 取不到事实）—— 不构成「说反话」的证据\n`,
     );
   }
@@ -769,20 +767,18 @@ function main(argv) {
     return 1;
   }
   if (retirementMissed) {
-    process.stdout.write(
-      "[commit-claims] 「被删路径的残余引用」这一格没取到事实（不是「没有问题」）\n",
-    );
+    writeStdout("[commit-claims] 「被删路径的残余引用」这一格没取到事实（不是「没有问题」）\n");
   }
   if (retirement.rows.length === 0 && !retirementMissed) {
-    process.stdout.write(
+    writeStdout(
       `[commit-claims] ${audits.length} 次提交的声明都与事实一致；被删路径没有残余引用\n`,
     );
   } else {
-    process.stdout.write(`[commit-claims] ${audits.length} 次提交的声明都与事实一致\n`);
+    writeStdout(`[commit-claims] ${audits.length} 次提交的声明都与事实一致\n`);
   }
   return 0;
 }
 
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

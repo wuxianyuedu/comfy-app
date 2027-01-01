@@ -11,7 +11,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { runCommand } = require("../lib/proc.mjs");
 
 const COVERAGE_REL_DIR = "scripts/gates/coverage";
 const SIGNED_REL = "scripts/gates/.coverage-thresholds-signed.json";
@@ -120,25 +120,24 @@ function loadCurrentCoverageThresholds(root) {
  * @returns {{ files: string[], thresholds: Record<string, Record<string, number>> } | null}
  */
 function loadBaselineCoverageThresholds(root) {
-  let listing;
-  try {
-    listing = execFileSync(
-      "git",
-      [
-        "-c",
-        "core.quotePath=false",
-        "ls-tree",
-        "-r",
-        "--name-only",
-        "origin/master",
-        "--",
-        COVERAGE_REL_DIR,
-      ],
-      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-  } catch {
+  const listingRes = runCommand(
+    "git",
+    [
+      "-c",
+      "core.quotePath=false",
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "origin/master",
+      "--",
+      COVERAGE_REL_DIR,
+    ],
+    { cwd: root, stdio: ["ignore", "pipe", "ignore"], echo: false },
+  );
+  if (listingRes.status !== 0) {
     return null;
   }
+  const listing = listingRes.stdout;
   const files = listing
     .split(/\r?\n/)
     .filter((rel) => rel !== "" && THRESHOLD_FILE_RE.test(path.posix.basename(rel)))
@@ -149,12 +148,15 @@ function loadBaselineCoverageThresholds(root) {
   /** @type {Record<string, Record<string, number>>} */
   const thresholds = {};
   for (const file of files) {
-    const text = execFileSync("git", ["show", `origin/master:${file}`], {
+    const res = runCommand("git", ["show", `origin/master:${file}`], {
       cwd: root,
-      encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      echo: false,
     });
-    const parsed = extractCoverageThresholds(text, file);
+    if (res.status !== 0) {
+      throw new Error(res.stderr || `git show ${file} 失败`);
+    }
+    const parsed = extractCoverageThresholds(res.stdout, file);
     for (const [key, metrics] of Object.entries(parsed)) {
       thresholds[key] = metrics;
     }
