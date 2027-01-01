@@ -195,8 +195,7 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
       "scripts/gates/.gate-executor-ledger.json",
       JSON.stringify({
         onDemand: {
-          /* 夹具里的被测判据没有执行者来源（临时区不建钩子 / package.json / tests），
-           * 它登记成按需召唤是这套夹具的既有形状，与 ⑤ 无关。 */
+          /* 夹具里的被测判据没有执行者来源（临时区不建钩子 / package.json / tests），登记成按需召唤是既有形状。 */
           "check-gate-executors.cjs": { why: "夹具里的被测判据", who: "探针" },
         },
         notGates: {
