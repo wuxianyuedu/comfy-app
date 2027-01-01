@@ -19,6 +19,8 @@ import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs"
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
+  ALLOWED_HOSTS_ENV,
+  allowedHostsEnvValue,
   buildNextListenArgs,
   LISTEN_HOST_ENV_KEY,
   nextListenWarning,
@@ -45,6 +47,8 @@ const sourceLabel = fromPortEnv
 process.stdout.write(
   `[start.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`,
 );
+/* 显式非回环监听 ⇒ 把该 host 交给入口 Host 白名单（与 `dev.mjs` 同一口径）。 */
+const allowedHost = allowedHostsEnvValue(hostname);
 const hostWarning = nextListenWarning("[start.mjs]", hostname);
 if (hostWarning) {
   process.stderr.write(`${hostWarning}\n`);
@@ -153,6 +157,9 @@ const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
     /* 实际监听地址随进程环境交给 Next：应用内控制台的准入判据是「是不是只绑在回环上」，
      * 而这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，可被伪造）。 */
     [LISTEN_HOST_ENV_KEY]: hostname,
+    /* 显式非回环监听的 host 同时交给入口 Host 白名单（回环与通配地址不写，见
+     * `allowedHostsEnvValue`）：否则「自己指定的监听地址」会被自家入口闸 403。 */
+    ...(allowedHost === null ? {} : { [ALLOWED_HOSTS_ENV]: allowedHost }),
   },
 });
 if (result.error) {

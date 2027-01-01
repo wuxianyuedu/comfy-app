@@ -23,9 +23,14 @@ import { config, proxy } from "./proxy";
 
 /** Next 传进来的 `nextUrl` 是 `NextURL`（比标准 `URL` 多一个 `clone()`）；
  *  直接构造真的 `NextRequest` 即可，被测代码只用到 `pathname` 与 `clone()`。
- *  `NextURL` 会把回环地址 127.0.0.1 归一成 localhost，故落点期望值同此。 */
-function reqFor(pathnameWithQuery: string): NextRequest {
-  return new NextRequest(new URL(`http://127.0.0.1:3996${pathnameWithQuery}`));
+ *  `NextURL` 会把回环地址 127.0.0.1 归一成 localhost，故落点期望值同此。
+ *
+ *  `Host` 头必须显式给：`new NextRequest(url)` 在 Node 里不带 `Host`（那是连接层算的），
+ *  而代理层第一道就是入口 Host 闸 —— 夹具按真实请求的形状补上，第二个参数是「要判的那一格」。 */
+function reqFor(pathnameWithQuery: string, host = "127.0.0.1:3996"): NextRequest {
+  return new NextRequest(new URL(`http://127.0.0.1:3996${pathnameWithQuery}`), {
+    headers: { host },
+  });
 }
 
 /** rewrite 的落点（Next 把它写在 `x-middleware-rewrite` 上）；`next()` 时为空。 */
@@ -90,5 +95,48 @@ describe("matcher 覆盖带扩展名的产物路径（CSP 不得被绕开）", (
     expect(pattern).toContain("_next/image");
     expect(pattern).toContain("favicon.ico");
     expect(pattern).toContain("monitoring");
+  });
+});
+
+/**
+ * 入口 Host 闸：DNS 重绑定页面（`Host` 是攻击者域名）必须被拒，路由处理器不执行。
+ * 这一层是「无鉴权的本机服务」唯一可依赖的入口边界 —— 拿请求 Host 推导「自己的源」的
+ * 旧判据会把它判成同源（攻击页面的源与 Host 一致），于是写端点、MCP、tRPC 全放行。
+ */
+describe("入口 Host 闸（DNS 重绑定）", () => {
+  it("Host 是攻击者域名 → 403，且不产生 rewrite", () => {
+    const res = proxy(reqFor("/generated/t1/img_0.png", "attacker.example:3996"));
+    expect(res.status).toBe(403);
+    expect(rewrittenTo(res)).toBeNull();
+  });
+
+  it("攻击者域名的页面路径同样 403（页面/接口同一道门）", () => {
+    expect(proxy(reqFor("/settings", "attacker.example:3996")).status).toBe(403);
+    expect(proxy(reqFor("/api/health", "attacker.example:3996")).status).toBe(403);
+  });
+
+  it("局域网 IP 的 Host（不在允许名单）→ 403", () => {
+    expect(proxy(reqFor("/api/health", "192.168.1.10:3996")).status).toBe(403);
+  });
+
+  it("回环 Host 照常放行（127.0.0.1 / localhost / [::1]）", () => {
+    for (const host of ["127.0.0.1:3996", "localhost:3996", "[::1]:3996"]) {
+      expect(proxy(reqFor("/api/health", host)).status, host).not.toBe(403);
+    }
+  });
+
+  it("配置了 COMFYAPP_ALLOWED_HOSTS 的监听地址放行（非回环联调）", () => {
+    const previous = process.env["COMFYAPP_ALLOWED_HOSTS"];
+    process.env["COMFYAPP_ALLOWED_HOSTS"] = "dev.local";
+    try {
+      expect(proxy(reqFor("/api/health", "dev.local:3996")).status).not.toBe(403);
+      expect(proxy(reqFor("/api/health", "other.local:3996")).status).toBe(403);
+    } finally {
+      if (previous === undefined) {
+        delete process.env["COMFYAPP_ALLOWED_HOSTS"];
+      } else {
+        process.env["COMFYAPP_ALLOWED_HOSTS"] = previous;
+      }
+    }
   });
 });

@@ -28,11 +28,15 @@ import {
   BACKUP_KEEP,
   backupDir,
   cleanupUnreferencedBackupObjects,
+  clearRestoreRequest as clearRestoreRequestCore,
   createBackup,
   listBackups,
+  listBackupsWithAppData,
   pruneBackups,
+  readLastRestoreResult as readLastRestoreResultCore,
   readRestoreReport,
   readRestoreRequest,
+  readRestoreRequestState as readRestoreRequestStateCore,
   requestRestore,
   verifyBackupFile,
 } from "../../../scripts/db/db-backup-core.mjs";
@@ -55,21 +59,75 @@ export {
   verifyBackupFile,
 };
 
-/** 一份可选备份在**界面上**的形状（不含绝对路径 —— 视图层不需要、也不该有）。 */
+/** 待恢复标记（写入后到下次启动之间一直有效）。 */
+export type PendingRestore = {
+  appDataDir: string | null;
+  at: string | null;
+  file: string;
+};
+
+/** 待恢复标记的读取状态：显式区分「没有标记」与「标记损坏」。 */
+export type RestoreRequestState = {
+  corrupt: string | null;
+  request: PendingRestore | null;
+};
+
+/** 最近一次启动恢复的结果。 */
+export type LastRestoreResult = {
+  appDataNote?: string;
+  at: string | null;
+  from: string | null;
+  reason?: string;
+  safetyBackup?: string | null;
+  status: "restored" | "failed";
+};
+
+/** 读待恢复标记并显式报告损坏（与只读 `readRestoreRequest` 同源）。 */
+export function readRestoreRequestState(root: string): RestoreRequestState {
+  return readRestoreRequestStateCore(root);
+}
+
+/** 取消待恢复登记：删掉标记，下次启动不再恢复。 */
+export function clearRestoreRequest(root: string): { ok: true } | { ok: false; reason: string } {
+  return clearRestoreRequestCore(root);
+}
+
+/** 读最近一次启动恢复的结果（给设置页显示失败原因）。 */
+export function readLastRestoreResult(root: string): LastRestoreResult | null {
+  return readLastRestoreResultCore(root);
+}
+
+/** 一份可选备份在**界面上**的形状（不含绝对路径 —— 视图层不需要、也不该有）。
+ *  `hasAppData` / `pairedAppDataDir` 由服务端按快照键精确算出，视图层不再按
+ *  时刻子串猜配对。 */
 export type BackupEntry = {
   /** 文件名里的时刻（毫秒）；形态认不出时 null。 */
   at: number | null;
+  /** 是否有与之精确配套的本机应用数据备份。 */
+  hasAppData: boolean;
   name: string;
+  /** 配套的应用数据备份目录名（无则 null），恢复时原样传给 `backupRestore`。 */
+  pairedAppDataDir: string | null;
   size: number;
 };
 
-/** 备份目录里认得出的那批，新→旧。用户自己丢进来的文件不在其中。 */
+/** 备份目录里认得出的那批，新→旧（同秒按 ordinal 倒序）。用户自己丢进来的文件不在其中。 */
 export function listBackupEntries(root: string): Array<BackupEntry> {
-  return listBackups(root).map((entry: BackupEntry) => ({
-    name: entry.name,
-    size: entry.size,
-    at: entry.at,
-  }));
+  return listBackupsWithAppData(root).map(
+    (entry: {
+      at: number | null;
+      hasAppData: boolean;
+      name: string;
+      pairedAppDataDir: string | null;
+      size: number;
+    }) => ({
+      name: entry.name,
+      size: entry.size,
+      at: entry.at,
+      hasAppData: entry.hasAppData,
+      pairedAppDataDir: entry.pairedAppDataDir,
+    }),
+  );
 }
 
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；时刻与数据库快照同刻配对）。 */

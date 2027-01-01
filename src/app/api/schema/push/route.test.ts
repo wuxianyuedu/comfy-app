@@ -63,7 +63,12 @@ afterEach(() => {
 async function post(): Promise<Response> {
   const { POST } = await import("./route");
   /* 路由要读 Origin 做同源校验（#4040）：测试里给一个与应用同源的请求。 */
-  return POST(new NextRequest("http://localhost:3000/api/schema/push", { method: "POST" }));
+  return POST(
+    new NextRequest("http://localhost:3000/api/schema/push", {
+      method: "POST",
+      headers: { host: "localhost:3000" },
+    }),
+  );
 }
 
 describe("POST /api/schema/push", () => {
@@ -163,7 +168,7 @@ describe("鉴权与同源闸（#4040）", () => {
     const res = await POST(
       new NextRequest("http://localhost:3000/api/schema/push", {
         method: "POST",
-        headers: { origin: "https://evil.example" },
+        headers: { origin: "https://evil.example", host: "localhost:3000" },
       }),
     );
     expect(res.status).toBe(403);
@@ -177,7 +182,7 @@ describe("鉴权与同源闸（#4040）", () => {
     const res = await POST(
       new NextRequest("http://localhost:3000/api/schema/push", {
         method: "POST",
-        headers: { origin: "http://tauri.localhost" },
+        headers: { origin: "http://tauri.localhost", host: "localhost:3000" },
       }),
     );
     expect(res.status).toBe(200);

@@ -3751,6 +3751,11 @@ pub fn run() {
     if another_instance_owns_this_checkout() {
         return;
     }
+    // 更新回滚的启动计数与触发前移到 Builder::build 之前：新版本若在建窗前就失败
+    // （配置/WebView2/插件初始化等），同样会累计启动尝试并在达到阈值时回滚。
+    if run_early_boot_guard(&resolved_root) {
+        return;
+    }
     let LaunchContext {
         project_root,
         app_url,
@@ -3763,9 +3768,45 @@ pub fn run() {
     // 必须在 build_log_plugin 之前：该函数不依赖日志插件，直接写 shell-launch.log。
     shell_launch::log_session_start(&project_root);
 
-    let log_plugin = build_log_plugin(&project_root);
+    let app = match build_shell_app(
+        &project_root,
+        app_url,
+        foreground,
+        launch_mode,
+        expect_slow_first_paint,
+        self_launch,
+    ) {
+        Ok(app) => app,
+        Err(e) => {
+            let message = format!(
+                "Tauri 应用装配失败：{e}\n\
+             常见原因是 WebView2 运行时缺失/损坏或应用配置异常：请安装/修复 WebView2 Runtime \
+             （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
+             详见 log/current/shell/shell.log。"
+            );
+            eprintln!("[ComfyAPP] tauri build failed: {e}");
+            shell_launch::mark_launch_failed(&project_root, &message);
+            // 本次启动尝试已在 run() 开头计入；这里退出后下次启动继续累计并在
+            // 达到阈值时由早期守卫触发回滚，不再依赖进入 setup 才开始计数。
+            std::process::exit(1);
+        }
+    };
 
-    let app = tauri::Builder::default()
+    app.run(handle_run_event);
+}
+
+/// 装配 Tauri 应用（Builder 链与 setup 闭包）。抽成命名步骤是 `run()` 的
+/// 120 行硬闸要求；启动守卫仍在 `run()` 里、调用本函数之前。
+fn build_shell_app(
+    project_root: &str,
+    app_url: String,
+    foreground: bool,
+    launch_mode: String,
+    expect_slow_first_paint: bool,
+    self_launch: bool,
+) -> Result<tauri::App, tauri::Error> {
+    let log_plugin = build_log_plugin(project_root);
+    tauri::Builder::default()
         .plugin(build_window_state_plugin())
         .plugin(log_plugin)
         // 应用自更新：设置页「检测更新 / 更新并重启」入口（见 app-update-client.ts）。
@@ -3784,7 +3825,7 @@ pub fn run() {
         // 上面那条 `let LaunchContext { project_root, .. } = ...` 把所有权拆出来了，
         // 而 manage 会把它移进状态里，闭包再引用就是 use-after-move。
         .manage(AppState::new(
-            project_root.clone(),
+            project_root.to_string(),
             app_url,
             foreground,
             launch_mode == "standalone",
@@ -3819,7 +3860,7 @@ pub fn run() {
         // 所有权**（`move`），否则 `expect_slow_first_paint` 这类按值传入的局部量会在
         // 闭包借用检查时直接编译不过（`closure may outlive the current function`）。
         .setup({
-            let project_root = project_root.clone();
+            let project_root = project_root.to_string();
             move |app| {
                 startup_setup(
                     app,
@@ -3833,24 +3874,22 @@ pub fn run() {
                 Ok(())
             }
         })
-        .build(tauri::generate_context!());
+        .build(tauri::generate_context!())
+}
 
-    let app = match app {
-        Ok(app) => app,
-        Err(e) => {
-            let message = format!(
-                "Tauri 应用装配失败：{e}\n\
-             常见原因是 WebView2 运行时缺失/损坏或应用配置异常：请安装/修复 WebView2 Runtime \
-             （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
-             详见 log/current/shell/shell.log。"
-            );
-            eprintln!("[ComfyAPP] tauri build failed: {e}");
-            shell_launch::mark_launch_failed(&project_root, &message);
+/// 早期启动守卫：返回 true 表示本次进程应停止（回滚已触发或回滚失败已报出）。
+fn run_early_boot_guard(project_root: &str) -> bool {
+    match updater_rollback::early_boot_guard(project_root) {
+        updater_rollback::BootGuard::Continue => false,
+        updater_rollback::BootGuard::RollbackTriggered => {
+            log::warn!("[ComfyAPP] updater rollback triggered, exiting current process");
+            true
+        }
+        updater_rollback::BootGuard::RollbackFailed(message) => {
+            shell_launch::mark_launch_failed(project_root, &message);
             std::process::exit(1);
         }
-    };
-
-    app.run(handle_run_event);
+    }
 }
 
 /// setup 闭包捕获的运行期量（`move` 语义需要所有权，收成一个传递面）。
@@ -3870,23 +3909,6 @@ struct SetupParts {
 /// 线程（#4416）：setup 在事件循环线程上执行，同步重活期间启动页的 IPC
 /// 轮询被同一阻塞消耗。
 fn startup_setup(app: &mut tauri::App, parts: &SetupParts) {
-    // 更新回滚（F9/7188）：新版本连续启动失败 N 次时，恢复上一个可执行文件并退出。
-    let current_version = app.package_info().version.to_string();
-    let rollback_state = updater_rollback::mark_boot_started(app.handle(), &current_version);
-    if updater_rollback::should_rollback(&rollback_state, &current_version) {
-        match updater_rollback::try_rollback(app.handle(), &current_version) {
-            Ok(true) => {
-                log::warn!("[ComfyAPP] updater rollback triggered, exiting current process");
-                app.handle().exit(0);
-                return;
-            }
-            Ok(false) => {}
-            Err(e) => {
-                log::error!("[ComfyAPP] updater rollback failed: {e}");
-            }
-        }
-    }
-
     // 模式在 `run()` 里就定了（必须早于启动页存在），但那一刻 **log 插件还没装上**：
     // 插件是 Builder 链上 `.plugin(log_plugin)` 之后才生效的，`setup` 是最早的
     // 安全点。这一行是「本次启动按哪种形态跑」在日志里唯一的落点，别删。
@@ -4687,6 +4709,55 @@ mod panic_hook_tests {
             .nth(1)
             .expect("lib.rs 里应有 run()");
         assert!(run_body.contains("install_panic_hook(resolved_root.clone());"));
+    }
+}
+
+/// 更新回滚启动守卫的接线判据：启动计数必须在 `run()` 早期、`Builder::build`
+/// 之前发生，否则建窗前失败永远触发不了回滚。
+#[cfg(test)]
+mod updater_rollback_wiring_tests {
+    fn fn_body(marker: &str) -> String {
+        let src = include_str!("lib.rs");
+        let start = src
+            .find(marker)
+            .unwrap_or_else(|| panic!("找不到 {marker}"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    }
+
+    #[test]
+    fn boot_guard_runs_before_builder_build_and_setup_no_longer_counts() {
+        let run = fn_body("pub fn run()");
+        let single_instance = run
+            .find("another_instance_owns_this_checkout()")
+            .expect("run() 里应有单实例判定");
+        let guard = run
+            .find("run_early_boot_guard(&resolved_root)")
+            .expect("run() 里应调用早期启动守卫");
+        let build = run
+            .find("build_shell_app(")
+            .expect("run() 里应调用 build_shell_app");
+        assert!(
+            single_instance < guard && guard < build,
+            "启动守卫必须在单实例判定之后、装配 Builder 之前"
+        );
+        let build_body = fn_body("fn build_shell_app(");
+        assert!(
+            build_body.contains(".build(tauri::generate_context!())"),
+            "Builder::build 应在装配函数里：{build_body}"
+        );
+        let setup = fn_body("fn startup_setup(");
+        assert!(
+            !setup.contains("mark_boot_started"),
+            "启动计数只能在早期守卫里做一次，setup 不得重复计数：{setup}"
+        );
+        let guard_body = fn_body("fn run_early_boot_guard(");
+        assert!(
+            guard_body.contains("BootGuard::RollbackTriggered")
+                && guard_body.contains("BootGuard::RollbackFailed")
+                && guard_body.contains("mark_launch_failed"),
+            "早期守卫必须处理回滚已触发与回滚失败两种出口：{guard_body}"
+        );
     }
 }
 

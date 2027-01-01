@@ -168,9 +168,15 @@ describe("tRPC share.create / list / revoke", () => {
     expect(res.headers.get("location")).toBe(
       `http://localhost/api/share/${encodeURIComponent(created.token)}/preview`,
     );
+    // 入口只重定向，成功访问审计由终端路由记录一次（避免重复记账）
+    const beforePreview = (await auditRows()).filter((item) => item.event === "share_accessed");
+    expect(beforePreview).toHaveLength(0);
+
+    const preview = await previewRoute(created.token);
+    expect(preview.status).toBe(200);
     const accesses = (await auditRows()).filter((item) => item.event === "share_accessed");
     expect(accesses).toHaveLength(1);
-    expect(accesses[0]?.action).toBe("open");
+    expect(accesses[0]?.action).toBe("preview");
   });
 
   it("配置校验与对象归属：只看档禁关水印、TTL 越界、评审包不能只看、他人成片 404", async () => {

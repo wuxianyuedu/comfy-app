@@ -2017,6 +2017,18 @@
       "what": "备份库「显式清理未引用对象」的实现（从 backup-manifest.mjs 拆出的回收段）",
       "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup-cas.test.ts / tests/db-backup-artifacts.test.ts）。"
     },
+    "backup-listing.mjs": {
+      "what": "备份清单与「应用数据精确配对」的实现：按 manifest / 快照键算出每份备份配套的 appData 目录",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup.test.ts）。"
+    },
+    "restore-marker.mjs": {
+      "what": "待恢复标记与启动恢复结果文件的原子读写实现（临时文件 + fsync + rename）",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup.test.ts）。"
+    },
+    "app-data-merge-settings.mjs": {
+      "what": "恢复本机应用数据时 app-settings.json 的机器本地键合并与常量定义",
+      "why": "模块件：由 app-data-backup.mjs 静态 import 并再导出常量，没有独立命令行入口或门禁判决（判据在 tests/app-data-backup.test.ts）。"
+    },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
@@ -2484,6 +2496,10 @@
     "rm-tree.mjs": {
       "what": "Windows 整树删除重试（chmod 全树可写后重试、失败留声）的模块件",
       "why": "模块件：被 scripts/ship/ship-merge-state.mjs 与 scripts/devtools/temp-sweep.mjs import，本身没有命令行入口、不判退出码；删除失败的原因交回调用方在 stderr 留一行，不自行定义判据。"
+    },
+    "executor-heartbeat.mjs": {
+      "what": "执行宿主心跳文件的原子写入（临时文件 + rename，Windows 短暂占用重试）",
+      "why": "模块件：被 scripts/executor-host.mjs import，本身没有命令行入口、不判退出码；写失败的原因抛回宿主统一告警，不自行定义判据。"
     }
   }
 }

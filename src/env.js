@@ -68,6 +68,11 @@ export const env = createEnv({
     /* 运行时性能采集的服务端接收开关（ISSUE #5195）：默认关，生产置 "1" 才接收
      * 客户端批次；与客户端那枚 `NEXT_PUBLIC_PERF_COLLECT` 必须成对打开。 */
     COMFYAPP_PERF_COLLECT: z.enum(["0", "1"]).optional(),
+    /* 入口 Host 白名单（逗号分隔）：显式非回环监听时由启动链写入（`scripts/dev.mjs` /
+     * `scripts/start.mjs` 的 `allowedHostsEnvValue`），也可由使用者在 `.env` 里自己列。
+     * 回环一族永远放行，不必写在这里；不在名单里的 `Host` 一律 403
+     * （判据 `src/lib/network/request-host-allowlist.ts`）。 */
+    COMFYAPP_ALLOWED_HOSTS: z.string().optional(),
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     // 可观测性：日志级别（pino）；SENTRY_DSN 仅生产接入错误追踪时配置
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -107,6 +112,7 @@ export const env = createEnv({
     DATABASE_URL: process.env["DATABASE_URL"],
     COMFYAPP_ACTIVITY_SOURCE: process.env["COMFYAPP_ACTIVITY_SOURCE"],
     COMFYAPP_PERF_COLLECT: process.env["COMFYAPP_PERF_COLLECT"],
+    COMFYAPP_ALLOWED_HOSTS: process.env["COMFYAPP_ALLOWED_HOSTS"],
     NEXT_PUBLIC_PERF_COLLECT: process.env["NEXT_PUBLIC_PERF_COLLECT"],
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
       process.env["NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES"],

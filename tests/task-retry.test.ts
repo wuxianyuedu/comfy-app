@@ -131,6 +131,53 @@ describe("task.retry 并发与同镜头守卫", () => {
     expect(kickMock).not.toHaveBeenCalled();
   });
 
+  it("重试成功后再次调用 retry 被拒，并返回已重试冲突", async () => {
+    seedTask(tdb, {
+      id: "task-failed",
+      userId: "user-a",
+      type: "TXT2IMG",
+      status: "FAILED",
+      prompt: "retry once",
+      workflowName: "wf-retry",
+      execPayload: EXEC_PAYLOAD,
+    });
+    const caller = createCaller(makeCtx());
+
+    const first = await caller.retry({ id: "task-failed" });
+    const envelope = await errorEnvelope(caller.retry({ id: "task-failed" }));
+
+    expect(envelope.code).toBe("CONFLICT");
+    expect(envelope.message).toContain("该任务已重试过");
+    expect(envelope.message).toContain(first.newTaskId);
+    expect(tdb.$tables.tasks).toHaveLength(2);
+  });
+
+  it("task.list 卡片带出原任务的已重试关联字段", async () => {
+    seedTask(tdb, {
+      id: "task-failed",
+      userId: "user-a",
+      type: "TXT2IMG",
+      status: "FAILED",
+      prompt: "retry me",
+      workflowName: "wf-retry",
+      params: {
+        seed: 1,
+        retriedAt: "2027-01-01T00:00:00.000Z",
+        retriedTaskId: "task-new",
+      },
+      execPayload: EXEC_PAYLOAD,
+    });
+
+    const page = await createCaller(makeCtx()).list({ take: 10 });
+    const card = page.tasks.find((row) => row.id === "task-failed");
+
+    expect(card).toMatchObject({
+      id: "task-failed",
+      retriedAt: "2027-01-01T00:00:00.000Z",
+      retriedTaskId: "task-new",
+    });
+  });
+
   it("原任务已重试标记写入失败时事务回滚，不遗留新任务", async () => {
     seedTask(tdb, {
       id: "task-failed",

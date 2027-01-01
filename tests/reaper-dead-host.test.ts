@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configureReaper,
   reapDeadHostQueuedTasks,
+  resetDeadHostHeartbeatObservation,
   type TaskRepoForReaper,
 } from "~/lib/comfyui/reaper";
 import type { TaskWriteOutcome } from "~/lib/core/repository-task-impl";
@@ -76,7 +77,14 @@ beforeEach(() => {
   process.env["COMFYAPP_HOST_HEARTBEAT"] = hbPath();
   listStaleQueued.mockClear();
   finalizeHostQueuedFailure.mockClear();
+  resetDeadHostHeartbeatObservation();
 });
+
+/** 连着跑两轮 reaper 周期（判死需要连续两轮确认）。 */
+const reapConfirmedRounds = async (): Promise<void> => {
+  await reapDeadHostQueuedTasks();
+  await reapDeadHostQueuedTasks();
+};
 
 afterEach(() => {
   delete process.env["COMFYAPP_HOST_HEARTBEAT"];
@@ -92,10 +100,10 @@ describe("reapDeadHostQueuedTasks（#4604 死宿主兜底）", () => {
     expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
   });
 
-  it("心跳停止 → 代宿主落 FAILED，原因点名「执行宿主已退出」并指向宿主日志", async () => {
+  it("心跳过期连续两轮确认 → 代宿主落 FAILED，原因点名「执行宿主已退出」并指向宿主日志", async () => {
     writeHeartbeat(60_000);
     listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-dead")]));
-    await reapDeadHostQueuedTasks();
+    await reapConfirmedRounds();
     expect(finalizeHostQueuedFailure).toHaveBeenCalledTimes(1);
     const [taskId, reason] = finalizeHostQueuedFailure.mock.calls[0] ?? [];
     expect(taskId).toBe("t-dead");
@@ -103,12 +111,59 @@ describe("reapDeadHostQueuedTasks（#4604 死宿主兜底）", () => {
     expect(String(reason)).toContain("executor-host.log");
   });
 
-  it("心跳文件缺失（boot 失败 / 宿主没被拉起）= 没有活宿主，照样回收", async () => {
+  it("心跳文件缺失（boot 失败 / 宿主没被拉起）连续两轮确认 → 照样回收", async () => {
     expect(existsSync(hbPath())).toBe(false);
     listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-never")]));
-    await reapDeadHostQueuedTasks();
+    await reapConfirmedRounds();
     expect(finalizeHostQueuedFailure).toHaveBeenCalledTimes(1);
     expect(finalizeHostQueuedFailure.mock.calls[0]?.[0]).toBe("t-never");
+  });
+
+  it("第一轮读空/损坏、第二轮恢复新鲜 → 不得判死", async () => {
+    writeHeartbeat(0);
+    writeFileSync(hbPath(), "{");
+    listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-race")]));
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+    writeHeartbeat(0);
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+  });
+
+  it("单轮不可读只记日志跳过，不落 FAILED", async () => {
+    writeFileSync(hbPath(), "");
+    listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-once")]));
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+  });
+
+  it("中间恢复过新鲜心跳会清零连续计数：缺失→新鲜→缺失 仍不判死", async () => {
+    listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-flap")]));
+    await reapDeadHostQueuedTasks();
+    writeHeartbeat(0);
+    await reapDeadHostQueuedTasks();
+    rmSync(hbPath(), { force: true });
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+  });
+
+  it("过期心跳首轮只给宽限，第二轮仍过期才落 FAILED", async () => {
+    writeHeartbeat(60_000);
+    listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-stale")]));
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it("连续两轮损坏（半截 JSON）→ 才标 FAILED", async () => {
+    writeFileSync(hbPath(), '{"t":');
+    listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-corrupt")]));
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).not.toHaveBeenCalled();
+    writeFileSync(hbPath(), '{"t":');
+    await reapDeadHostQueuedTasks();
+    expect(finalizeHostQueuedFailure).toHaveBeenCalledTimes(1);
   });
 
   it("没有候选行时整轮空转（不读心跳、不写终态）", async () => {
@@ -121,7 +176,7 @@ describe("reapDeadHostQueuedTasks（#4604 死宿主兜底）", () => {
     writeHeartbeat(60_000);
     finalizeHostQueuedFailure.mockReturnValue(Promise.resolve("skipped-terminal"));
     listStaleQueued.mockReturnValue(Promise.resolve([hostQueuedRow("t-raced")]));
-    await expect(reapDeadHostQueuedTasks()).resolves.toBeUndefined();
+    await expect(reapConfirmedRounds()).resolves.toBeUndefined();
     expect(finalizeHostQueuedFailure).toHaveBeenCalledTimes(1);
   });
 });
@@ -145,5 +200,18 @@ describe("心跳文件的两端同形（#4604）", () => {
     expect(hb.defaultHostHeartbeatPath().replaceAll("\\", "/")).toContain(
       "log/current/services/executor-host-heartbeat.json",
     );
+  });
+
+  it("宿主写心跳走临时文件 + rename 原子替换，不直接覆盖目标文件", async () => {
+    const { readFileSync } = await import("node:fs");
+    const host = readFileSync(path.join(process.cwd(), "scripts", "executor-host.mjs"), "utf8");
+    const writer = readFileSync(
+      path.join(process.cwd(), "scripts", "launcher-core", "executor-heartbeat.mjs"),
+      "utf8",
+    );
+    expect(host).toContain("writeHeartbeatFileAtomic");
+    expect(host).not.toContain("fs.writeFileSync(heartbeatPath");
+    expect(writer).toContain("renameSync");
+    expect(writer).toContain("tmpPath");
   });
 });

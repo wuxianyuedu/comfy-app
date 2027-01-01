@@ -252,11 +252,9 @@ export const RUNTIME_SCRIPTS = [
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：`dev-launcher.mjs` 顶层静态
-  // import 它的 `applyPendingRestoreAtBoot`（换文件必须排在起 Next 之前）——
-  // 缺这份就是整个编排器 ENOENT，与「缺一份内部分件」表现完全一样。
-  // `db-backup.mjs`（`pnpm db:backup` 的手动档）**不在**这里：它是给人敲的
-  // 命令，桌包里没有它也不影响任何运行时路径。
+  // 备份 / 恢复的唯一实现（D6）：`dev-launcher.mjs` 顶层静态 import 它的
+  // `applyPendingRestoreAtBoot`（换文件排在起 Next 之前）—— 缺它就是整个编排器 ENOENT。
+  // `db-backup.mjs`（`pnpm db:backup` 手动档）是给人敲的命令，不在运行期路径里。
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
@@ -397,7 +395,8 @@ export const RUNTIME_SCRIPTS = [
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
-RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs"); // 恢复换主库那一步（db-backup-core.mjs 静态 import）
+RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs");
+RUNTIME_SCRIPTS.push("db/app-data-merge-settings.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  *

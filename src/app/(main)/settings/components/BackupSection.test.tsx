@@ -26,6 +26,7 @@ function isBackupSectionController(v: unknown): v is ReadySettingsPageController
     typeof v["retryBackupList"] === "function" &&
     typeof v["restoreBusy"] === "boolean" &&
     typeof v["createBackupNow"] === "function" &&
+    typeof v["cancelRestore"] === "function" &&
     typeof v["restoreFrom"] === "function" &&
     typeof v["artifactsCheckBusy"] === "boolean" &&
     typeof v["checkArtifactsNow"] === "function"
@@ -38,9 +39,12 @@ function controller(
   const stub: unknown = {
     backups: [],
     appDataBackups: [],
+    cancelRestore: vi.fn(() => Promise.resolve()),
+    lastRestoreResult: null,
     lastRestore: null,
     lastArtifactsCheck: null,
     pendingRestore: null,
+    pendingMarkerError: null,
     backupListLoading: false,
     backupListError: null,
     retryBackupList: vi.fn(),
@@ -60,7 +64,15 @@ function controller(
   return stub;
 }
 
-const oneBackup = [{ name: "db-backup-20261010-120000.sqlite", size: 8192, at: 0 }];
+const oneBackup = [
+  {
+    name: "db-backup-20261010-120000.sqlite",
+    size: 8192,
+    at: 0,
+    hasAppData: false,
+    pairedAppDataDir: null,
+  },
+];
 
 describe("备份清单", () => {
   it("还没有备份时给出「立即备份」这条路，而不是一片空白", () => {
@@ -89,6 +101,54 @@ describe("备份清单", () => {
   it("没有同刻应用数据备份时，不把每一行都标成「含应用数据」（#5966）", () => {
     render(<BackupSection c={controller({ backups: oneBackup, appDataBackups: [] })} />);
     expect(screen.queryByText(/· 含应用数据/)).toBeNull();
+  });
+
+  it("同秒 base 与 -2 两套备份各自按服务端配对标注，不串台", async () => {
+    const restoreFrom = vi.fn(() => Promise.resolve());
+    render(
+      <BackupSection
+        c={controller({
+          backups: [
+            {
+              name: "db-backup-20261010-120000-2.sqlite",
+              size: 8192,
+              at: 0,
+              hasAppData: true,
+              pairedAppDataDir: "app-data-backup-20261010-120000-2",
+            },
+            {
+              name: "db-backup-20261010-120000.sqlite",
+              size: 8192,
+              at: 0,
+              hasAppData: false,
+              pairedAppDataDir: null,
+            },
+          ],
+          appDataBackups: [
+            { name: "app-data-backup-20261010-120000", at: 0, files: 1, bytes: 10 },
+            { name: "app-data-backup-20261010-120000-2", at: 0, files: 1, bytes: 10 },
+          ],
+          restoreFrom,
+        })}
+      />,
+    );
+    const tagged = screen.getAllByText(/· 含应用数据/);
+    expect(tagged).toHaveLength(1);
+    expect(tagged[0]?.closest("div")?.textContent).toContain("db-backup-20261010-120000-2.sqlite");
+
+    /* 即使 c.appDataBackups 里同时有 base 与 -2 两套，也要用服务端给的精确配对。 */
+    const restores = screen.getAllByRole("button", { name: "用这一份恢复" });
+    const firstRestore = restores[0];
+    expect(firstRestore).toBeTruthy();
+    if (!firstRestore) {
+      return;
+    }
+    await userEvent.click(firstRestore);
+    await userEvent.click(screen.getByRole("button", { name: "确认登记" }));
+    expect(restoreFrom).toHaveBeenCalledWith(
+      "db-backup-20261010-120000-2.sqlite",
+      "app-data-backup-20261010-120000-2",
+    );
   });
 
   it("每份备份带名字与大小，各有一个恢复入口", () => {
@@ -130,11 +190,13 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.queryByText(/确认登记从/)).toBeNull();
   });
 
-  it("已登记时说的是「重启应用后生效」，按钮不再可点", () => {
+  it("已登记时说的是「重启应用后生效」，并给出「取消恢复登记」出口", async () => {
+    const cancelRestore = vi.fn(() => Promise.resolve());
     render(
       <BackupSection
         c={controller({
           backups: oneBackup,
+          cancelRestore,
           pendingRestore: {
             file: "db-backup-20261010-120000.sqlite",
             at: new Date().toISOString(),
@@ -148,6 +210,47 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.queryByRole("button", { name: "已登记" })).toBeNull();
     // 反例：界面上不该出现任何「已经恢复了」的说法
     expect(screen.queryByText(/已恢复/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "取消恢复登记" }));
+    expect(cancelRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it("上次启动恢复失败时显示失败原因与清除出口，不只显示「已登记」", async () => {
+    const cancelRestore = vi.fn(() => Promise.resolve());
+    render(
+      <BackupSection
+        c={controller({
+          backups: oneBackup,
+          cancelRestore,
+          pendingRestore: {
+            file: "db-backup-20261010-120000.sqlite",
+            at: new Date().toISOString(),
+            appDataDir: null,
+          },
+          lastRestoreResult: {
+            at: new Date().toISOString(),
+            status: "failed",
+            from: "db-backup-20261010-120000.sqlite",
+            reason: "待恢复的那份备份读不通",
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/上次启动恢复失败/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/待恢复的那份备份读不通/);
+    await userEvent.click(screen.getByRole("button", { name: "取消恢复登记" }));
+    expect(cancelRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it("待恢复标记损坏时给出可读原因与清除损坏标记出口", async () => {
+    const cancelRestore = vi.fn(() => Promise.resolve());
+    render(
+      <BackupSection
+        c={controller({ cancelRestore, pendingMarkerError: "待恢复标记不是合法 JSON" })}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/待恢复标记损坏：待恢复标记不是合法 JSON/);
+    await userEvent.click(screen.getByRole("button", { name: "清除损坏标记" }));
+    expect(cancelRestore).toHaveBeenCalledTimes(1);
   });
 
   it("分区文案里说明「换文件之前会再做一份退路备份」", () => {

@@ -150,6 +150,7 @@ export function useSettingsPage(options?: {
     errorText,
     retry,
     serveState,
+    settingsCorruptNotice: settingsQ.data?.settingsCorruptNotice ?? null,
     drafts,
     patchLlm,
     patchSettings,
