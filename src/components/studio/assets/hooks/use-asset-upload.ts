@@ -23,8 +23,8 @@ export type AssetUploadOptions = {
   subdir?: string | null;
 };
 
-/** 单个失败文件：文件名 + 可读原因（弹窗逐条列出并支持重试）。 */
-export type AssetUploadFailure = { message: string; name: string };
+/** 单个失败文件：本批下标 + 文件名 + 可读原因（弹窗逐条列出并按 index 重试）。 */
+export type AssetUploadFailure = { index: number; message: string; name: string };
 
 /** 一次上传的结构化结果：成功数 + 失败明细。 */
 export type AssetUploadResult = { failed: Array<AssetUploadFailure>; ok: number };
@@ -57,7 +57,11 @@ export function useAssetUpload(args: {
       if (uploadScope === "project" && uploadProjectId.trim() === "") {
         toast.error(NO_PROJECT_MESSAGE);
         return {
-          failed: files.map((file) => ({ message: NO_PROJECT_MESSAGE, name: file.name })),
+          failed: files.map((file, index) => ({
+            index,
+            message: NO_PROJECT_MESSAGE,
+            name: file.name,
+          })),
           ok: 0,
         };
       }
@@ -69,7 +73,7 @@ export function useAssetUpload(args: {
       };
       /* 各文件互不依赖：并行上传，失败逐条收集（顺序失败不挡其余文件）。 */
       const results = await Promise.all(
-        files.map(async (file) => {
+        files.map(async (file, index) => {
           try {
             const dataUrl = await readFileAsDataUrl(file);
             await uploadMutation.mutateAsync({
@@ -79,7 +83,7 @@ export function useAssetUpload(args: {
             });
             return null;
           } catch (error) {
-            return { message: errorText(error, "上传失败"), name: file.name };
+            return { index, message: errorText(error, "上传失败"), name: file.name };
           }
         }),
       );

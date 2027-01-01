@@ -102,7 +102,7 @@ describe("AssetUploadDialog — 失败反馈与重试", () => {
     const onConfirm = vi
       .fn()
       .mockResolvedValueOnce({
-        failed: [{ message: "文件过大", name: "a.png" }],
+        failed: [{ index: 0, message: "文件过大", name: "a.png" }],
         ok: 0,
       })
       .mockResolvedValueOnce(OK_RESULT);
@@ -131,6 +131,38 @@ describe("AssetUploadDialog — 失败反馈与重试", () => {
     await vi.waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("同名文件一个成功一个失败：重试只重发失败下标那一项，不重复上传已成功的同名文件", async () => {
+    const first = new File(["a"], "cover.png", { type: "image/png" });
+    const second = new File(["b"], "cover.png", { type: "image/png" });
+    const onConfirm = vi
+      .fn<(_options: unknown, _files: Array<File>) => Promise<AssetUploadResult>>()
+      .mockResolvedValueOnce({
+        failed: [{ index: 1, message: "文件过大", name: "cover.png" }],
+        ok: 1,
+      })
+      .mockResolvedValueOnce({ failed: [], ok: 1 });
+    render(
+      <AssetUploadDialog
+        category="reference"
+        files={[first, second]}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+        scope="public"
+        subdir={null}
+        uploading={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /上传 2 个文件/ }));
+    await screen.findByTestId("asset-upload-failures");
+    fireEvent.click(screen.getByRole("button", { name: "重试失败项（1 个）" }));
+    await vi.waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
+    const retried = onConfirm.mock.calls[1]?.[1];
+    expect(retried).toHaveLength(1);
+    expect(retried?.[0]).toBe(second);
   });
 
   it("非法子目录在提交前禁用按钮并给出错误提示", () => {
