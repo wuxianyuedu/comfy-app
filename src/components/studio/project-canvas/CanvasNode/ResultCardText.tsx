@@ -31,7 +31,7 @@ export const ResultCardText = ({
         <StatusBadge status={status} />
       </div>
       {/* 工具条：只保留真实可用的动作（复制文本），不再画无行为的占位按钮。 */}
-      <div className="border-border-strong bg-canvas-deep flex items-center justify-center gap-1 border-b px-2 py-1.5">
+      <div className="border-border-strong bg-canvas-deep flex items-center justify-center gap-1 border-b px-2 py-2">
         <Hint label="复制文本">
           <Button
             className="text-ink-soft hover:bg-subtle text-2xs h-auto rounded-md px-2 py-1 font-normal"
