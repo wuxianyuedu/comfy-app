@@ -89,7 +89,9 @@ const ArtifactsCheckBlock = ({ c }: { c: SettingsPageController }) => {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           disabled={c.artifactsCheckBusy}
-          onClick={() => void c.checkArtifactsNow()}
+          onClick={() => {
+            c.checkArtifactsNow();
+          }}
           size="xs"
           type="button"
           variant="outline"

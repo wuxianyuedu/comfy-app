@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * artifacts-check.mjs —— 产物完整性体检（主动入口，只读）。
  *
@@ -11,7 +10,9 @@
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { runArtifactsCheck } from "./db-backup-core.mjs";
+import { hasFlag, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runArtifactsCheck } from "./backup-artifacts.mjs";
 
 const USAGE_TEXT = "用法：pnpm db:artifacts-check [--json]\n";
 
@@ -26,8 +27,8 @@ export function usageReject(argv) {
 
 /** @param {string[]} argv */
 function main(argv) {
-  if (argv.includes("--help")) {
-    process.stdout.write(USAGE_TEXT);
+  if (hasFlag(argv, "--help")) {
+    writeStdout(USAGE_TEXT);
     return 0;
   }
   const reject = usageReject(argv);
@@ -35,22 +36,22 @@ function main(argv) {
     process.stderr.write(reject.message);
     return reject.code;
   }
-  const json = argv.includes("--json");
-  const result = runArtifactsCheck(process.cwd(), { databaseUrl: process.env["DATABASE_URL"] });
+  const json = hasFlag(argv, "--json");
+  const result = runArtifactsCheck(process.cwd());
   if (json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-  } else if (!result.ok) {
-    process.stderr.write(`[db:artifacts-check] ${result.reason}\n`);
-  } else {
-    process.stdout.write(
+    writeStdout(`${JSON.stringify(result, null, 2)}\n`);
+  } else if (result.ok) {
+    writeStdout(
       `[db:artifacts-check] 引用产物 ${result.total} 个 · 缺失 ${result.missing.length} 个\n`,
     );
     for (const item of result.missing.slice(0, 20)) {
-      process.stdout.write(`  缺失：${item}\n`);
+      writeStdout(`  缺失：${item}\n`);
     }
     if (result.missing.length > 20) {
-      process.stdout.write(`  ... 其余 ${result.missing.length - 20} 个省略\n`);
+      writeStdout(`  ... 其余 ${result.missing.length - 20} 个省略\n`);
     }
+  } else {
+    process.stderr.write(`[db:artifacts-check] ${result.reason}\n`);
   }
   if (!result.ok) {
     return 2;
@@ -59,5 +60,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

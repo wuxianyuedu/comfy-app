@@ -177,11 +177,16 @@ export function readArtifactsCheckReport(root) {
     return null;
   }
   const record = /** @type {Record<string, unknown>} */ (parsed);
-  const missing = Array.isArray(record["missing"]) ? record["missing"].filter((x) => typeof x === "string") : [];
+  const missing = Array.isArray(record["missing"])
+    ? record["missing"].filter((x) => typeof x === "string")
+    : [];
   const total = Number.isInteger(record["total"]) ? Number(record["total"]) : 0;
-  const missingCount = Number.isInteger(record["missingCount"]) ? Number(record["missingCount"]) : missing.length;
+  const missingCount = Number.isInteger(record["missingCount"])
+    ? Number(record["missingCount"])
+    : missing.length;
   const at = typeof record["at"] === "string" && record["at"] !== "" ? record["at"] : null;
-  const reason = typeof record["reason"] === "string" && record["reason"] !== "" ? record["reason"] : null;
+  const reason =
+    typeof record["reason"] === "string" && record["reason"] !== "" ? record["reason"] : null;
   return {
     status: typeof record["status"] === "string" ? record["status"] : "unknown",
     at,
