@@ -1073,6 +1073,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "fetch-daily-shell-verify.mjs": {
+      "what": "fetch-daily-shell 落盘前的构建信息严格校验纯函数（verifyBuildInfo），被 fetch-daily-shell.mjs import 与用例直接调用",
+      "why": "模块件：被取壳脚本 import，本身没有命令行入口、不判退出码；落盘成败由 fetch-daily-shell.mjs 决定。"
+    },
     "file-size-proximity.cjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

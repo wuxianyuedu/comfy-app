@@ -82,7 +82,7 @@ describe("verifyBuildInfo 严格校验", () => {
     });
   });
 
-  it.each([
+  it.for([
     ["非 JSON", "not-json", "不是合法 JSON"],
     ["JSON 数组", "[]", "不是 JSON 对象"],
     ["缺 sha256", JSON.stringify({ size: EXE.length }), "缺少有效的 sha256"],
@@ -94,7 +94,7 @@ describe("verifyBuildInfo 严格校验", () => {
     ["缺 size", JSON.stringify({ sha256: EXE_SHA }), "缺少有效的 size"],
     ["size 为负数", JSON.stringify({ sha256: EXE_SHA, size: -1 }), "缺少有效的 size"],
     ["size 非整数", JSON.stringify({ sha256: EXE_SHA, size: 1.5 }), "缺少有效的 size"],
-  ])("%s ⇒ 拒绝并给出原因", (_label, body, reason) => {
+  ] as const)("%s ⇒ 拒绝并给出原因", ([, body, reason]) => {
     const result = verifyBuildInfo(Buffer.from(body), actual);
     expect(result.ok).toBe(false);
     expect(result.reason).toContain(reason);
