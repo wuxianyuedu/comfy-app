@@ -222,7 +222,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
 ✅ node scripts/gates/check-infra-file-size.cjs --staged # 基础设施层文件长度**硬闸**：`scripts/**` 的 .cjs/.mjs 与 `tools/**` 的 .ps1，与 R5 同阈值同口径、另立一档（见 12 §12.8 R5 姊妹档）；`--staged` 见下 13.5.8.2
-✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：2026-10-29 起回到 D0（见 13.5.1.1，ISSUE #2610）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；平台侧「oxfmt 格式」那一格 2026-11-05 起由 GA `pr-gate.yml` 跑 `--changed`（改动面 ∩ `GLOBS`，ISSUE #2979 起 `GLOBS` 含 mjs/cjs、不过 `IGNORE_GLOBS`；ISSUE #6737 起再含 `md`/`json`，见 13.5.1.0）作第二层，`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：执行者有两层 —— 本地 D0 这一档带 `--staged`，平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」（`--changed` 改动面 ＋ 全量档）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；改动面两档的扫描面 = 改动面 ∩ `GLOBS`（含 `md`/`json`）、不过 `IGNORE_GLOBS`，判据口径见 `scripts/gates/check-format.cjs` 文件头
 ✅ node scripts/gates/shell-gate.mjs               # 桌面壳门禁：**只在暂存命中 src-tauri 四类壳输入时**
    # 才做事 —— 有 .rs 改动就跑 `cargo test`（壳内全部 #[test] 唯一的执行者；条数随源码
    # 变动，不在文档里记账），并复用
@@ -404,7 +404,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   **整档**，`@critical` 是它的子集），原因与那条实测红写在 §13.5.23 末节。
   tag 本身仍然有用：它圈的是「人本地要快跑一遍时跑哪几条」（`pnpm test:e2e -- --grep=@critical`），
   而它按 `isWholeTrackRun` **不构成整档凭证**、不记账。
-- **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见下面 13.5.1 / 13.5.1.1。
+- **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见 13 §13.5 与 `scripts/gates/check-format.cjs` 文件头（执行者、判面与旗标都在那份头注里）。
   它 2026-10-29 起回到 `.githooks/pre-commit` 的 D0（带 `--staged`，红了当场
   `pnpm exec oxfmt <点名的文件>`），平台侧「oxfmt 格式」那一格判**改动面**（`--changed`）；
   「棘轮 + 基线」那一版早已随 ISSUE #1811 收尾作废（无 `--update`、无基线文件）。
