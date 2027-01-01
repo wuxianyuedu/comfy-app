@@ -140,7 +140,7 @@ NODE_OPTIONS="--require ./scripts/devtools/force-ipv4-dns.cjs" pnpm add -D <包�
 # 改完代码后的最小验证组合
 pnpm exec tsc --noEmit 2>&1 | grep -i "你改的文件名"
 pnpm exec oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src/path/to/File.tsx
-pnpm verify:changed                # 改动面四档:format / lint / typecheck / 受影响用例
+pnpm verify:changed                # 改动面各档:format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例
 # 要跑全量完整验证(含全量单测 + 覆盖率棘轮)才用:
 pnpm check:all
 ```
@@ -155,7 +155,7 @@ pnpm work:status                  # 开发状态一屏只读总览：领取中 /
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
 pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
 pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）
-pnpm verify:changed              # 本地可信增量校验：改动面上的 format / docs / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑；每档都调既有执行者）
+pnpm verify:changed              # 本地可信增量校验：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑、doc-lines 档在规范正文命中时跑；每档都调既有执行者）
 pnpm test:affected --report       # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
 pnpm ship --find-issues "关键词"  # 开工前查重单；取不满报「没取到」退 2，不读成「没有」

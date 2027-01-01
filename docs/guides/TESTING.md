@@ -16,7 +16,7 @@ pnpm test:gates         # 只跑 gate 层（scripts/ci、scripts/gates、ship、
 pnpm test:full          # 全量单测（含 gate 层；排除已知基线失败文件）
 pnpm test:coverage      # 全量 + v8 覆盖率与棘轮门槛
 pnpm check:all          # 一键完整门禁：typecheck / oxlint 零警告 / oxfmt 格式 / 全量+覆盖率
-pnpm verify:changed     # 本地可信增量入口：改动面上的 format / lint / typecheck / 受影响用例
+pnpm verify:changed     # 本地可信增量入口：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例
 pnpm typecheck          # tsc --noEmit
 pnpm test:file <文件>   # 只跑指定文件（跨平台入口，见 tools/start/run-tests.ps1）
 pnpm test:budget        # 测试规模 / 慢用例盘点（只读，规范 §11.31）
@@ -36,7 +36,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   这次提交自身的形态判据），A(tsc) / B(oxlint) / D(静态判据) 要 `COMFY_HEAVY_GATES=1` 才在本地跑；
   **受影响用例**（固定守护清单 + 沿静态 import 图解析出的那一层）由平台执行，并已并入每日全量单测
   （增量面是全量子集，规范 13 §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
-  （format / lint / typecheck / 受影响用例四档），要全量才 `pnpm test` / `pnpm check:all`。
+  （format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档），要全量才 `pnpm test` / `pnpm check:all`。
 
 ### 分层运行（＃7913）
 
@@ -329,7 +329,7 @@ TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费�
 「这次提交自身的形态」判据），A(tsc) / B(oxlint 零警告) / D(静态判据) 要
 `COMFY_HEAVY_GATES=1` 才在本地跑，重档在平台 PR 流水线与每日档（口径见
 [13 §13.5.25](../standards/13-提交与-code-review.md#13525-本地钩子档位与降档口径)）；
-本地可信增量入口是 `pnpm verify:changed`（format / lint / typecheck / 受影响用例四档）；
+本地可信增量入口是 `pnpm verify:changed`（format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档）；
 `pnpm check:all` 跑全量 + 覆盖率棘轮；平台每日那一跑的 `每日全量E2E`
 （跑 e2e 全档、不带 `--grep`，条数以 `pnpm exec playwright test --list` 为准）。
 

@@ -20,11 +20,14 @@ import { lintArgvOf } from "../scripts/gates/recompute-lint.mjs";
 import { DOC_SOURCE_FACE } from "../scripts/docs/doc-check-face.mjs";
 import { faceMatches } from "../scripts/gates/fixed-gate-input-faces.mjs";
 import {
+  DOC_LINES_FACE,
+  docLinesFaceHits,
   docFaceHits,
   faceHits,
   lintFlagsOf,
   mergeCodes,
   parseArgs,
+  runDocLines,
   runDocReadingTable,
   runDocReferences,
   sourceTargetsOf,
@@ -207,9 +210,41 @@ describe("文档档：改动面命中文档面就跑 doc:check", () => {
     expect(r.detail).toContain("按面未触及");
   });
 
+  it("doc-lines 档：面只收规范正文（docs/standards/**）", () => {
+    expect(DOC_LINES_FACE).toContain("docs/standards/**");
+    expect(docLinesFaceHits(["docs/standards/README.md"])).toBe(true);
+    expect(docLinesFaceHits(["docs/guides/DEV-QUERIES.md"])).toBe(false);
+    expect(docLinesFaceHits(["src/lib/foo.ts"])).toBe(false);
+  });
+
+  it("没碰规范正文 ⇒ doc-lines 档按面跳过（不冒充判过）", () => {
+    const r = runDocLines(["src/lib/foo.ts"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("规范正文干净 ⇒ doc-lines --check 退 0", () => {
+    const r = runDocLines(["docs/standards/README.md"], PROBE.dir);
+    expect(r.code, r.tail).toBe(0);
+    expect(r.detail).toContain("doc:lines");
+  });
+
+  it("新增 1001 行规范文档（--check 必红）⇒ 这一档退 1、尾巴里点名该文件", () => {
+    const rel = "docs/standards/99-doc-lines-probe.md";
+    writeFileSync(path.join(PROBE.dir, rel), "y\n".repeat(1001), "utf8");
+    try {
+      const r = runDocLines([rel], PROBE.dir);
+      expect(r.code).toBe(1);
+      expect(r.tail).toContain("99-doc-lines-probe.md");
+    } finally {
+      rmSync(path.join(PROBE.dir, rel), { force: true });
+    }
+  });
+
   it("main 里两档都接上了（各自一条独立语句，不是注释里的字面量）", () => {
     const src = readFileSync(ENTRY, "utf8");
     expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files\)\);$/m);
+    expect(src).toMatch(/^\s*push\("doc-lines", runDocLines\(files\)\);$/m);
     expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files\)\);$/m);
   });
 });

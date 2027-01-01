@@ -1,9 +1,10 @@
 /**
  * `pnpm doc:lines` —— 规范文档体量的只读读数（软预算 800–1000 行，口径见 docs/standards/README.md）。
  *
- * 判四件：① 行数口径与 `wc -l` 同源（末尾换行不计）；② 三态（ok / 提醒线 / 超预算）按线分档；
- * ③ 认文档走 `SCOPED_DOCS`（前缀 / basename），认不出退 2 不猜；④ 读数语义是「不判红」——
- * 超预算照旧退 0（软预算是评审提示，不是硬闸），只有取不到输入面才退 2。
+ * 判五件：① 行数口径与 `wc -l` 同源（末尾换行不计）；② 三态（ok / 提醒线 / 超预算）按线分档；
+ * ③ 认文档走 `SCOPED_DOCS`（前缀 / basename），认不出退 2 不猜；④ 默认读数语义是「不判红」——
+ * 超预算照旧退 0（软预算是评审提示，不是硬闸），只有取不到输入面才退 2；
+ * ⑤ `--check` 判定档：已有过提醒线的文档不得增长、新增 / 未过线文档 >1000 行即红（8047）。
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -15,6 +16,8 @@ import {
   classify,
   collect,
   inBudgetScope,
+  judgeBudget,
+  linesFromText,
   resolveDoc,
   SOFT_BUDGET,
 } from "../scripts/docs/doc-lines.mjs";
@@ -42,6 +45,19 @@ function run(args: Array<string> = [], env: Record<string, string> = {}) {
   }
 }
 
+/** 建一个一次性 git 仓库（`docs/standards/a.md` 先按给定行数入库），用完删掉。 */
+function makeDocRepo(baselineLines: number): string {
+  const root = mkdtempSync(join(tmpdir(), "doc-lines-git-"));
+  mkdirSync(join(root, "docs/standards"), { recursive: true });
+  writeFileSync(join(root, "docs/standards/a.md"), "x\n".repeat(baselineLines), "utf8");
+  execFileSync("git", ["-C", root, "init", "-q", "-b", "master"]);
+  execFileSync("git", ["-C", root, "config", "user.email", "doc-lines@example.invalid"]);
+  execFileSync("git", ["-C", root, "config", "user.name", "doc-lines-test"]);
+  execFileSync("git", ["-C", root, "add", "."]);
+  execFileSync("git", ["-C", root, "commit", "-qm", "init"]);
+  return root;
+}
+
 describe("doc-lines —— 行数口径与软预算分档", () => {
   test("行数按 `\\n` 切、末尾换行不计（与 wc -l 同源）", () => {
     const root = mkdtempSync(join(tmpdir(), "doc-lines-"));
@@ -63,6 +79,25 @@ describe("doc-lines —— 行数口径与软预算分档", () => {
     expect(classify("x.md", 801).state).toBe("remind");
     expect(classify("x.md", 1000).state).toBe("remind");
     expect(classify("x.md", 1001).state).toBe("over");
+  });
+
+  test("文本行数口径与 linesOf 同源", () => {
+    expect(linesFromText("一\n二\n三\n")).toBe(3);
+    expect(linesFromText("一\n二")).toBe(2);
+    expect(linesFromText("")).toBe(0);
+  });
+
+  test("judgeBudget：存量过提醒线不得增长；新增 / 未过线以 1000 为上限", () => {
+    expect(judgeBudget("x.md", null, 1000).ok).toBe(true);
+    expect(judgeBudget("x.md", null, 1001)).toMatchObject({ ok: false });
+    expect(judgeBudget("x.md", 800, 1000).ok).toBe(true);
+    expect(judgeBudget("x.md", 800, 1001).ok).toBe(false);
+    expect(judgeBudget("x.md", 801, 801).ok).toBe(true);
+    expect(judgeBudget("x.md", 801, 802)).toMatchObject({ ok: false });
+    expect(judgeBudget("x.md", 1001, 1001).ok).toBe(true);
+    expect(judgeBudget("x.md", 1001, 900).ok).toBe(true);
+    expect(judgeBudget("x.md", 1001, 1002).ok).toBe(false);
+    expect(judgeBudget("x.md", 1200, null).ok).toBe(true);
   });
 
   test("读不到的文档进 missing，不折成 0 行", () => {
@@ -134,5 +169,71 @@ describe("doc-lines —— 现实仓库与入口", () => {
     expect(run(["__no_such_doc__"]).code).toBe(2);
     expect(run(["--bogus"]).code).toBe(2);
     expect(resolveDoc("testing").ok === false || resolveDoc("testing").ok === true).toBe(true);
+  });
+});
+
+describe("doc-lines --check —— 软预算的判定档（8047）", () => {
+  test("没碰规范正文 ⇒ 退 0 并明说未触及（不是静默跳过）", () => {
+    const root = makeDocRepo(10);
+    try {
+      const r = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(r.code).toBe(0);
+      expect(r.output).toContain("未触及");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("存量过提醒线（801 行）增长一行 ⇒ 退 1 并点名文档与原因", () => {
+    const root = makeDocRepo(801);
+    try {
+      writeFileSync(join(root, "docs/standards/a.md"), "x\n".repeat(802), "utf8");
+      execFileSync("git", ["-C", root, "add", "docs/standards/a.md"]);
+      const r = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(r.code).toBe(1);
+      expect(r.output).toContain("docs/standards/a.md");
+      expect(r.output).toContain("不得增长");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("新增文档 1001 行 ⇒ 退 1；1000 行 ⇒ 退 0（边界归绿）", () => {
+    const root = makeDocRepo(10);
+    try {
+      const rel = "docs/standards/new.md";
+      writeFileSync(join(root, rel), "y\n".repeat(1001), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const over = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(over.code).toBe(1);
+      expect(over.output).toContain("新增文档 1001 行");
+
+      writeFileSync(join(root, rel), "y\n".repeat(1000), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const ok = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(ok.code).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("不带 --staged 时按相对基线的改动面 + 工作区判", () => {
+    const root = makeDocRepo(801);
+    try {
+      writeFileSync(join(root, "docs/standards/a.md"), "x\n".repeat(802), "utf8");
+      const r = run(["--check"], { DOC_LINES_ROOT: root });
+      expect(r.code).toBe(1);
+      expect(r.output).toContain("docs/standards/a.md");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("--staged / --base 只与 --check 同用；--check 不接 --all / --top / 点名", () => {
+    expect(run(["--staged"]).code).toBe(2);
+    expect(run(["--base", "HEAD"]).code).toBe(2);
+    expect(run(["--check", "--all"]).code).toBe(2);
+    expect(run(["--check", "--top", "3"]).code).toBe(2);
+    expect(run(["--check", "07"]).code).toBe(2);
   });
 });
