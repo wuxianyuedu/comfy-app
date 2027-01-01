@@ -2089,6 +2089,10 @@
       "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     },
+    "affected-fanout.mjs": {
+      "what": "受影响用例的扇出（fanout）读数与热点登记：全库热点现算、档位判读、mode=all/wide 触发账（pnpm test:affected 的默认摘要与 --report）",
+      "why": "模块件：被 test-affected.mjs 与 tests/affected-fanout-budget.test.ts 静态 import，本身不判退出码 —— 门槛（热点线 / 近全量线）的判决者是那条守卫用例，这里只出读数与双向对账的问题清单。口径见规范 §11.31。"
+    },
     "fetch-daily-shell-parts.mjs": {
       "what": "稳定版壳包下载脚本的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
