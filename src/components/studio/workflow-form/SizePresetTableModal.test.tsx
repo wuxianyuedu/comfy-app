@@ -49,7 +49,9 @@ describe("SizePresetTableModal — 页脚不再有骗人的实心「完成」（
     const close = screen
       .getAllByRole("button", { name: "关闭" })
       .find((button) => !button.className.includes("absolute"));
-    expect(close).toBeTruthy();
+    if (close === undefined) {
+      throw new Error("页脚关闭按钮不存在");
+    }
     /* ghost：不带 primary-solid 的实心底色。 */
     expect(close.className).not.toContain("bg-primary-500");
     expect(screen.queryByRole("button", { name: "完成" })).toBeNull();
