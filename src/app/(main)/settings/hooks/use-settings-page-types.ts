@@ -198,12 +198,12 @@ export type SettingsPageController = {
   dismissFlash: () => void;
   /** 手动关掉保存失败提示。 */
   dismissSaveError: () => void;
-  /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
-   *  收窄后传给视图的 controller 里它就是非空的。 */
-  drafts: SettingsPageDrafts | null;
   /** 主动校验产物完整性中。 */
   artifactsCheckBusy: boolean;
   checkArtifactsNow: () => Promise<void>;
+  /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
+   *  收窄后传给视图的 controller 里它就是非空的。 */
+  drafts: SettingsPageDrafts | null;
   /** 失败时给用户看的人话文案（原文见日志的 `raw` 字段）。 */
   errorText: string;
   /* 提示条 */
