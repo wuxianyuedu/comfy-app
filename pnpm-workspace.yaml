@@ -221,7 +221,13 @@ overrides:
   # root 含反斜杠时 ignore 静默失效 / includeChildMatches:false 泄露子项）的受影响范围一路覆盖到
   # 15.0.4，最小可同时覆盖的修复版是 15.0.5（跨 major；glob 15.x 与 14.x 的 CLI/API 兼容，
   # 消费方为 @sentry/bundler-plugin-core / @storybook/*）。
-  "glob@13": "15.0.5" 
+  # 15.0.5 → 15.0.14：GHSA-w4g8-mp59-hhc3（GlobWalker / Processor 对字面量路径前缀的
+  # childrenIgnored 绕过，受影响 >=9.2.0 <15.0.14）+ GHSA-ph72-6qx5-m2gq（includeChildMatches:false
+  # 下未转义目录名生成的 ignore pattern 泄露子项并压制同级，受影响 >=10.4.0 <=15.0.4）——
+  # 最小可同时覆盖的修复版是 15.0.14。@sentry/bundler-plugins 这一支已自然解析到 glob@14，
+  # 因此 glob@13 / glob@14 两条键一起抬（glob@7 的 rimraf / flat-cache 仍不动）。
+  "glob@13": "15.0.14"
+  "glob@14": "15.0.14"
   # 安全修复（跨两条 advisory，同一次 override 覆盖）：
   #   · GHSA-ghv9-86vm-4v8m（critical，ISSUE #5564）：派生 .bat/.cmd 时未转义参数，
   #     受影响 >=7.0.0 <7.1.0，首修版 7.1.0。
