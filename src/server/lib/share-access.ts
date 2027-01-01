@@ -10,6 +10,52 @@ export type ShareLinkRow = typeof shareLink.$inferSelect;
 
 export type ShareAccessAction = "download" | "open" | "preview";
 
+/**
+ * 访问记账的节流窗口（毫秒）：同一个分享链接的同一种动作在窗口内只记一次
+ * `share_accessed`、只写一次 `lastAccessedAt`。
+ *
+ * 为什么需要：浏览器的媒体元素按 Range 连发多个请求（播放 / 拖进度条），一次访问会变成
+ * 十几次「授权 + 写库 + 审计」；窗口取 30s，够覆盖同一次访问的整串分段请求，又不至于把
+ * 两次独立访问并成一条。
+ */
+export const SHARE_ACCESS_THROTTLE_MS = 30_000;
+
+/** 节流表的容量上限：超过后按窗口清理已过期条目，避免长驻进程里无限增长。 */
+const MAX_ACCESS_MARKS = 1000;
+
+/* 节流表挂在 globalThis（dev 热重载后窗口仍连续，同 `trpcSlowQueryBucketsV1` 的手法）。 */
+declare global {
+  var shareAccessMarksV1: Map<string, number> | undefined;
+}
+
+function accessMarks(): Map<string, number> {
+  globalThis.shareAccessMarksV1 ??= new Map<string, number>();
+  return globalThis.shareAccessMarksV1;
+}
+
+/** 窗口判定并占位：返回 true = 本次落在窗口内、应被节流（不写库 / 不写审计）。 */
+function throttledInWindow(key: string, nowMs: number): boolean {
+  const marks = accessMarks();
+  const last = marks.get(key);
+  if (last !== undefined && nowMs - last < SHARE_ACCESS_THROTTLE_MS) {
+    return true;
+  }
+  marks.set(key, nowMs);
+  if (marks.size > MAX_ACCESS_MARKS) {
+    for (const [mark, at] of marks) {
+      if (nowMs - at >= SHARE_ACCESS_THROTTLE_MS) {
+        marks.delete(mark);
+      }
+    }
+  }
+  return false;
+}
+
+/** 测试辅助：清空访问节流表（跨用例共享 globalThis，必须显式重置）。 */
+export function resetShareAccessThrottle(): void {
+  accessMarks().clear();
+}
+
 export type ShareAccessResult =
   | {
       ok: true;
@@ -235,10 +281,13 @@ export async function authorizeShareRequest(input: {
       status: 409,
     });
   }
-  await db
-    .update(shareLink)
-    .set({ lastAccessedAt: new Date(nowMs) })
-    .where(eq(shareLink.id, record.id));
+  // 同一链接在窗口内只写一次：一次访问的 redirect + 分段请求不必各写一遍。
+  if (!throttledInWindow(`access:${record.id}`, nowMs)) {
+    await db
+      .update(shareLink)
+      .set({ lastAccessedAt: new Date(nowMs) })
+      .where(eq(shareLink.id, record.id));
+  }
   return { ok: true, payload: verified.payload, record, target };
 }
 
@@ -273,13 +322,20 @@ export async function recordShareFailure(input: {
   );
 }
 
-/** 成功访问（打开 / 预览 / 下载）写审计，分享侧权限档 / 水印 / 有效期与审计读数一致。 */
+/**
+ * 成功访问（打开 / 预览 / 下载）写审计，分享侧权限档 / 水印 / 有效期与审计读数一致。
+ * 按 `链接 + 动作` 在窗口内去重（`SHARE_ACCESS_THROTTLE_MS`）：一次访问只留首条，
+ * 播放器按 Range 连发的后续分段不重复记账；失败路径的 `share_denied` 不走这里，照记。
+ */
 export async function recordShareAccess(input: {
   action: ShareAccessAction;
   headers: Headers;
   result: Extract<ShareAccessResult, { ok: true }>;
 }): Promise<void> {
   const { record } = input.result;
+  if (throttledInWindow(`audit:${record.id}:${input.action}`, Date.now())) {
+    return;
+  }
   const after = {
     expiresAt: record.expiresAt.toISOString(),
     objectId: record.objectId,

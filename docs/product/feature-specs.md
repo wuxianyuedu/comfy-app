@@ -4068,7 +4068,9 @@
     `share-preview` / `share-download`）；签发、撤销、访问成功与拒绝分别写
     `share_created` / `share_revoked` / `share_accessed` / `share_denied`，
     审计配置快照（`permission` / `watermark` / `recipient` / `expiresAt` / `objectType` / `objectId`）
-    与分享侧读数一致。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
+    与分享侧读数一致。成功访问记账按「链接 + 动作」在 30s 窗口内节流：一次访问只写一条
+    `share_accessed`、只刷新一次 `lastAccessedAt`，播放器按 Range 连发的分段请求不重复记账；
+    失败拒绝审计不受节流影响。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
 - 落点：`src/server/db/schema-team.ts`、`drizzle/0032_share_link.sql`、`src/lib/share-token/token.ts`、
   `watermark.ts`、`src/server/lib/share-service.ts`、`share-access.ts`、`share-target.ts`、`share-http.ts`、
   `file-stream-response.ts`、`src/server/share/share-preview.ts`、
