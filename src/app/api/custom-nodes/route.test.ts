@@ -255,7 +255,7 @@ function emitClose(child: FakeChild, code: number) {
 async function post(body: unknown) {
   const req = new NextRequest("http://127.0.0.1:3000/api/custom-nodes", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", host: "127.0.0.1:3000" },
     // body 允许是「不是 JSON」的原文 —— 畸形体这一路也在测
     body: typeof body === "string" ? body : JSON.stringify(body),
   });

@@ -62,7 +62,7 @@ async function post(body: unknown) {
   return POST(
     new Request("http://localhost/api/feedback/export", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", host: "localhost" },
       body: JSON.stringify(body),
     }),
   );

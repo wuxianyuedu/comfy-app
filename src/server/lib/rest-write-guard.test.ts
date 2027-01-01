@@ -9,6 +9,8 @@ function requestFor(origin?: string, ip = "127.0.0.1"): NextRequest {
   if (origin !== undefined) {
     headers.set("origin", origin);
   }
+  /* 入口 Host 闸要求带合法 `Host` 头（真实 HTTP 请求必带，Node 的 Request 不自动补）。 */
+  headers.set("host", "127.0.0.1:3000");
   headers.set("x-forwarded-for", ip);
   return new NextRequest("http://127.0.0.1:3000/api/x", { headers, method: "POST" });
 }
