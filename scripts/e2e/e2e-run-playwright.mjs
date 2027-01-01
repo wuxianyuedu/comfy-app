@@ -67,7 +67,7 @@ export function resolvePlaywrightCli(cwd = ROOT) {
 /**
  * 起 Playwright 的**那一对**（怎么起 + 起什么），唯一出处。
  *
- * ## 为什么不是 `spawnSync(process.execPath, [entry, ...])`（ISSUE #1998 现场）
+ * ## 为什么不是直接同步起 `process.execPath`（历史现场）
  *
  * 那是本文件此前的形态，而它在平台侧有一个**看不见**的后果：`spawnSync` 的
  * `stdio: "inherit"` 只继承 fd，`spawnSync` 仍然把子进程的整段输出**攒在内存里**

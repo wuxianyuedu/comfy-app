@@ -13,7 +13,7 @@
  *
  * @module scripts/reformat-scan-core — 判据取数件（git 差分 / 配对 / 区间解析）
  */
-import { execFileSync } from "node:child_process";
+import { runGateStep } from "../lib/proc.mjs";
 
 /**
  * 造一套绑定到 `root` 的 git 取数件。
@@ -44,13 +44,17 @@ export function makeScanFns(root, sourceRe) {
    * @returns {string} stdout（trim 后）
    */
   function git(args) {
-    return execFileSync("git", args, {
+    const result = runGateStep("git", args, {
       cwd: root,
-      encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      // 「对象不存在」是可预期的跳过分支,git 的 `fatal:` 不该冒充门禁的失败输出。
-      stdio: ["ignore", "pipe", "ignore"],
+      echo: false,
     });
+    if (!result.ok) {
+      throw new Error(
+        `git 取数失败（status=${result.status}）：${result.stderr || result.error?.message || ""}`,
+      );
+    }
+    return result.stdout;
   }
   /**
    * 跑一条 git；取不到回**空串**。
@@ -179,7 +183,7 @@ export function parseRange(range) {
  * `format:reformat-guard` 不带旗标、钩子只传 `--staged`、`ci-heavy-gates.mjs` 换发
  * `--range <值>`），没有一处传未知旗标，所以这一档收紧不会误伤。
  *
- * @param {string[]} args `process.argv.slice(2)`
+ * @param {string[]} args 命令行参数（由调用方从公共层取）
  * @returns {{unknown: string[], rangeMissing: boolean, range: string | null, strict: boolean}}
  */
 export function parseFaceArgs(args) {

@@ -34,7 +34,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
@@ -43,7 +44,7 @@ import { rewriteLiterals } from "./tw4-scan-core.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SRC = path.join(ROOT, "src");
 
-const argv = process.argv.slice(2);
+const argv = scriptArgs();
 const shouldWrite = argv.includes("--write");
 const shouldCheck = argv.includes("--check");
 /** 只看暂存面（ISSUE #5742）：提交这一跳由 `.githooks/pre-commit` 的 D0 调起。 */
@@ -263,11 +264,15 @@ function* walk(dir) {
  * @returns {string[] | null}
  */
 function stagedSourceFiles() {
-  const res = spawnSync("git", ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    timeout: 30_000,
-  });
+  const res = runGateStep(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
+    {
+      cwd: ROOT,
+      timeoutMs: 30_000,
+      echo: false,
+    },
+  );
   if (res.status !== 0) {
     return null;
   }

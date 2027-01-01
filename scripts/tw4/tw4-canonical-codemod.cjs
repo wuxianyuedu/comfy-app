@@ -10,8 +10,9 @@
  * 只改字符串字面量里的类名模式,不解析 AST——模式足够特异,误伤风险低。
  */
 const fs = require("node:fs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
-for (const file of process.argv.slice(2)) {
+for (const file of scriptArgs()) {
   const before = fs.readFileSync(file, "utf8");
   let count = 0;
   const after = before

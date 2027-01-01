@@ -25,7 +25,7 @@
  *
  * @module scripts/reformat/reformat-per-commit.mjs — 判据机制层（取数 + 判定，无输出）
  */
-import { execFileSync } from "node:child_process";
+import { runGateStep } from "../lib/proc.mjs";
 
 /**
  * 指定工作区跑一条 git；取不到就回 `null`（**不折成空串**）。
@@ -39,17 +39,13 @@ import { execFileSync } from "node:child_process";
  * @returns {string | null}
  */
 export function runGit(root, args) {
-  try {
-    return execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      /* 「对象不存在」是可预期的跳过分支，git 的 `fatal:` 不该冒充门禁的失败输出。 */
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-  } catch {
-    return null;
-  }
+  const result = runGateStep("git", args, {
+    cwd: root,
+    maxBuffer: 64 * 1024 * 1024,
+    echo: false,
+  });
+  /* 「对象不存在」是可预期的跳过分支：非零退码即取不到，不把 stderr 透给门禁输出。 */
+  return result.ok ? result.stdout : null;
 }
 
 /**
