@@ -27,16 +27,28 @@ function fixture(
 } {
   const root = mkdtempSync(path.join(tmpdir(), "merge-changelog-"));
   tempDirs.push(root);
-  mkdirSync(path.join(root, "scripts", "docs"), { recursive: true });
-  mkdirSync(path.join(root, "scripts", "launcher-core"), { recursive: true });
+  /* 被测脚本及其传递依赖随夹具一起落进临时仓，否则临时检出里 ERR_MODULE_NOT_FOUND。 */
+  const deps = [
+    "scripts/docs/merge-changelog-fragments.mjs",
+    "scripts/launcher-core/log.mjs",
+    "scripts/launcher-core/shell.mjs",
+    "scripts/launcher-core/command-echo.mjs",
+    "scripts/launcher-core/shell-outcomes.mjs",
+    "scripts/lib/cli.mjs",
+    "scripts/lib/gate.mjs",
+    "scripts/lib/proc.mjs",
+    "scripts/lib/proc/stats.cjs",
+    "src/lib/process/executable-resolve.ts",
+    "src/lib/process/pnpm-resolve.ts",
+    "src/lib/process/platform.ts",
+    "src/lib/process/version-compare.ts",
+  ];
+  for (const rel of deps) {
+    const dest = path.join(root, rel);
+    mkdirSync(path.dirname(dest), { recursive: true });
+    copyFileSync(path.resolve(import.meta.dirname, "..", rel), dest);
+  }
   mkdirSync(path.join(root, "changelog.d"), { recursive: true });
-  copyFileSync(SCRIPT, path.join(root, "scripts", "docs", path.basename(SCRIPT)));
-  /* 被测脚本 import 的本地时间工具（#4654）随夹具一起落进临时仓，否则
-   * 临时检出里 ERR_MODULE_NOT_FOUND。 */
-  copyFileSync(
-    path.resolve(import.meta.dirname, "../scripts/launcher-core/log.mjs"),
-    path.join(root, "scripts", "launcher-core", "log.mjs"),
-  );
   writeFileSync(path.join(root, "CHANGELOG.md"), changelog);
   for (const [name, body] of Object.entries(fragments)) {
     writeFileSync(path.join(root, "changelog.d", name), body);

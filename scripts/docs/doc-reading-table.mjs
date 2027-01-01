@@ -15,11 +15,12 @@
  * 定位口是围栏标记 `<!-- BEGIN:doc-reading-table -->` / `<!-- END:doc-reading-table -->`；
  * 缺任一侧 ⇒ 退 2（没跑成，不静默当成「一致」）。
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { DOC_READING_MAP } from "./doc-reading-map.mjs";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export const TABLE_BEGIN = "<!-- BEGIN:doc-reading-table -->";
 export const TABLE_END = "<!-- END:doc-reading-table -->";
@@ -147,10 +148,14 @@ export function replaceDocReadingTable(text, entries = DOC_READING_MAP) {
 /** 写完交给格式器对齐列宽（对齐归 oxfmt，不在这里实现一套宽度算法）。 */
 function reformat() {
   try {
-    execFileSync(process.execPath, ["node_modules/oxfmt/bin/oxfmt", AGENTS_REL], {
+    const res = runGateStep(process.execPath, ["node_modules/oxfmt/bin/oxfmt", AGENTS_REL], {
       stdio: ["ignore", "ignore", "inherit"],
-      timeout: 60_000,
+      timeoutMs: 60_000,
+      echo: false,
     });
+    if (!res.ok) {
+      throw new Error(res.error?.message ?? `oxfmt 退出码 ${res.status ?? "?"}`);
+    }
   } catch (error) {
     console.error(
       `[doc-reading-table] 表已写入，但交给 oxfmt 对齐失败（${
@@ -191,5 +196,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

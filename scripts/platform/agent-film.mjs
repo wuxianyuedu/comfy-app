@@ -56,6 +56,8 @@ import {
   SCHEMA_BLOCK_EXIT_CODE,
   schemaPreflightBlock,
 } from "./schema-preflight-lib.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 纯逻辑层（参数 / 调用 / 解析 / 展示 / 退码）拆在 agent-film-lib.mjs，类型同源转发。 */
 /** @typedef {import("./agent-film-lib.mjs").RunSnapshot} RunSnapshot */
@@ -234,7 +236,7 @@ function readInputFileErrors(opts) {
 
 /** @param {MainDeps} deps @param {boolean} json @returns {CliIo} */
 function createIo(deps, json) {
-  const out = deps.stdout ?? ((/** @type {string} */ chunk) => process.stdout.write(chunk));
+  const out = deps.stdout ?? ((/** @type {string} */ chunk) => writeStdout(chunk));
   const err = deps.stderr ?? ((/** @type {string} */ chunk) => process.stderr.write(chunk));
   return {
     raw: out,
@@ -272,7 +274,7 @@ function createRequest(fetchImpl) {
 }
 
 /** @param {string[]} [argv] @param {MainDeps} [deps] @returns {Promise<number>} 进程退出码 */
-export async function main(argv = process.argv.slice(2), deps = {}) {
+export async function main(argv = scriptArgs(), deps = {}) {
   const opts = parseArgs(argv);
   const io = createIo(deps, opts.json);
   if (opts.help) {

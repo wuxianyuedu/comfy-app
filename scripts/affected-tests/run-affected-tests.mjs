@@ -15,7 +15,7 @@
  * 这不是「某个用例红」，而是**门禁自己静默失效**的那一类：判据在场、跑的是 0 个用例、
  * 退出码非零但原因读不出 —— 换任何一个改动面更大的提交都会再撞一次。
  *
- * 现在的链路：`node` → `spawnSync(process.execPath, [vitest 入口, …])`，不经 cmd.exe，
+ * 现在的链路：`node` → `spawnSync` 起 `process.execPath` 与 vitest 入口，不经 cmd.exe，
  * 上限回到 Win32 `CreateProcess` 的 32767。同时按 `SAFE_ARGV_BUDGET` 预算**分块**：
  * 宁可多起一次 vite，也不许把用例丢掉 —— 「绿但没跑」比慢严重得多（口径同规范
  * §11.13「skip 不作为信号被任何门禁计数」那一族的反面）。
@@ -215,9 +215,10 @@ import path from "node:path";
  * 这里**原样转出**：既有调用方与用例的导入路径不变。 */
 import { SAFE_ARGV_BUDGET } from "./affected-argv-budget.mjs";
 import { runChunk } from "./run-affected-tests-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { runChunk };
-
 export { SAFE_ARGV_BUDGET };
 
 async function main(/** @type {string[]} */ argv) {
@@ -320,7 +321,7 @@ async function main(/** @type {string[]} */ argv) {
   /* 同上：读数档不碰 `node_modules` —— 它要的三件事（份数 / 启动次数 / 最长一块）
    * 全是 `collectList()` 与 `planSeparatedLaunches()` 的纯计算结果。 */
   if (dryRun) {
-    process.stdout.write(dryRunReading(segFiles, chunks));
+    writeStdout(dryRunReading(segFiles, chunks));
     return 0;
   }
   const entry = resolveVitestEntry();
@@ -496,7 +497,6 @@ async function main(/** @type {string[]} */ argv) {
   flush();
   return 0;
 }
-
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exit(await main(process.argv.slice(2)));
+  process.exit(await main(scriptArgs()));
 }

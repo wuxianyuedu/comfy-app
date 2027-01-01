@@ -20,6 +20,8 @@ import { pathToFileURL } from "node:url";
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { changedFilesForBaseRef, changedFilesInWorkingTree } from "../lib/changed-scope.mjs";
 import { changedPathsFromNameStatus, changedPathsFromPorcelainZ } from "../lib/git-name-status.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 import {
   collectRepoFanout,
   fanoutBriefLine,
@@ -166,7 +168,7 @@ function buildFanoutLines({ files, fanout, modeRecords, report }) {
  * @returns {number}
  */
 export function main(argv, deps = {}) {
-  const writeOut = deps.writeOut ?? ((text) => process.stdout.write(text));
+  const writeOut = deps.writeOut ?? ((text) => writeStdout(text));
   const writeErr = deps.writeErr ?? ((text) => process.stderr.write(text));
   const parsed = parseAffectedArgs(argv);
   if (!parsed.ok) {
@@ -274,5 +276,5 @@ export function main(argv, deps = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }
