@@ -7,6 +7,7 @@ import type { RuntimeLogController } from "~/components/studio/logs/use-runtime-
 import type {
   AppDataBackupSet,
   BackupEntry,
+  LastArtifactsCheck,
   LastRestore,
   LastRestoreResult,
   PendingRestore,
@@ -133,6 +134,8 @@ export type SettingsPageController = {
     /** 可用的远端版本号（available 时非空）。 */
     version: string | null;
   };
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   backupBusy: boolean;
   /** 备份清单读取失败原因（null = 没有失败）。 */
   backupListError: string | null;
@@ -144,6 +147,7 @@ export type SettingsPageController = {
   /** 取消待恢复登记（含清除损坏标记）。 */
   cancelRestore: () => Promise<void>;
   checkAppUpdate: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   /** ComfyUI 默认端口（未配置端口时的兜底）：视图的 placeholder / 说明文案用它取值，
    *  避免把默认端口在文案里再写一遍（规范 §12.14：默认端口单点定义）。 */
   comfyDefaultPort: number;
@@ -215,6 +219,8 @@ export type SettingsPageController = {
   installAppUpdate: () => Promise<void>;
   /* 加载 / 错误 */
   isInitialLoad: boolean;
+  /** 最近一次产物完整性体检读数。 */
+  lastArtifactsCheck: LastArtifactsCheck | null;
   /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
   lastRestore: LastRestore | null;
   /** 最近一次启动恢复的结果（失败原因回到界面）。 */

@@ -27,7 +27,6 @@ import "server-only";
 import {
   BACKUP_KEEP,
   backupDir,
-  readRestoreReport,
   cleanupUnreferencedBackupObjects,
   clearRestoreRequest as clearRestoreRequestCore,
   createBackup,
@@ -35,11 +34,14 @@ import {
   listBackupsWithAppData,
   pruneBackups,
   readLastRestoreResult as readLastRestoreResultCore,
+  readRestoreReport,
   readRestoreRequest,
   readRestoreRequestState as readRestoreRequestStateCore,
   requestRestore,
   verifyBackupFile,
 } from "../../../scripts/db/db-backup-core.mjs";
+import { runArtifactsCheck } from "../../../scripts/db/backup-artifacts.mjs";
+import { readArtifactsCheckReport } from "../../../scripts/db/db-backup-core-parts.mjs";
 import {
   createAppDataBackup as createAppDataBackupCore,
   importBackupFromDir as importBackupFromDirCore,
@@ -48,7 +50,14 @@ import {
 
 export { BACKUP_KEEP, backupDir, createBackup, listBackups, pruneBackups };
 export { cleanupUnreferencedBackupObjects };
-export { readRestoreReport, readRestoreRequest, requestRestore, verifyBackupFile };
+export {
+  readArtifactsCheckReport,
+  readRestoreReport,
+  readRestoreRequest,
+  requestRestore,
+  runArtifactsCheck,
+  verifyBackupFile,
+};
 
 /** 待恢复标记（写入后到下次启动之间一直有效）。 */
 export type PendingRestore = {

@@ -7,8 +7,8 @@
  *   - 默认**只读**：只列出孤儿对象数 / 字节数与读数，不删任何文件；
  *   - `--delete` 才删除孤儿文件（删前再核一次仍未被引用，删空的前缀目录顺手清掉）；
  *   - 保守口径：扫描 db.sqlite 全部表全部文本列里出现的 CAS 逻辑地址
- *     （`/api/generated/objects/sha256/<2hex>/<64hex>`），命中即算「被引用」，
- *     拿不准的宁可漏删也不错删。
+ *     （`/api/generated/objects/sha256/<2hex>/<64hex>`），并纳入备份快照清单
+ *     （blobs + artifacts）引用的哈希；命中即算「被引用」，拿不准的宁可漏删也不错删。
  *
  * 用法：`pnpm db:cas-gc [--json] [--delete]`
  * 退码：0 = 读到（含删完）；1 = 扫库 / 扫盘 / 删除失败；2 = 用法错或库不存在。
@@ -19,13 +19,8 @@ import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
-import {
-  backupBaseDir,
-  BACKUP_MANIFEST_FILE,
-  BACKUP_SNAPSHOTS_SUBDIR,
-  listCasObjects,
-  resolveCasStorageRoot,
-} from "./backup-cas.mjs";
+import { listCasObjects, resolveCasStorageRoot } from "./backup-cas.mjs";
+import { collectBackupManifestHashes } from "./backup-cleanup.mjs";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
@@ -74,63 +69,6 @@ function collectRowHashes(row, out) {
   }
 }
 
-const HASH_RE = /^[0-9a-f]{64}$/u;
-
-/**
- * @param {unknown} value
- * @param {Set<string>} out
- * @param {string} label
- */
-function collectHashItems(value, out, label) {
-  if (value === undefined) return;
-  if (!Array.isArray(value)) {
-    throw new Error(`${label} 不是数组`);
-  }
-  for (const item of value) {
-    if (!item || typeof item !== "object") {
-      throw new Error(`${label} 条目不是对象`);
-    }
-    const sha256 = /** @type {{sha256?: unknown}} */ (item).sha256;
-    if (typeof sha256 !== "string" || !HASH_RE.test(sha256)) {
-      throw new Error(`${label} 条目缺少合法 sha256`);
-    }
-    out.add(sha256);
-  }
-}
-
-/**
- * 把备份快照清单里被引用的 CAS 哈希收进集合（blobs + artifacts）。
- * 保守口径：清单读不通 / 形状不可信时直接报错（宁可不删也不错删）。
- * @param {string} root
- * @param {Set<string>} referenced
- * @returns {{ manifests: number }}
- */
-export function collectReferencedHashesFromBackupManifests(root, referenced) {
-  const snapshotsDir = path.join(backupBaseDir(root), BACKUP_SNAPSHOTS_SUBDIR);
-  if (!fs.existsSync(snapshotsDir)) {
-    return { manifests: 0 };
-  }
-  let manifests = 0;
-  for (const entry of fs.readdirSync(snapshotsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const manifestFile = path.join(snapshotsDir, entry.name, BACKUP_MANIFEST_FILE);
-    let raw;
-    try {
-      raw = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      throw new Error(`读取快照清单失败（${manifestFile}）：${msg}`);
-    }
-    if (!raw || typeof raw !== "object") {
-      throw new Error(`快照清单不是对象（${manifestFile}）`);
-    }
-    const record = /** @type {Record<string, unknown>} */ (raw);
-    collectHashItems(record["blobs"], referenced, `快照清单 blobs（${manifestFile}）`);
-    collectHashItems(record["artifacts"], referenced, `快照清单 artifacts（${manifestFile}）`);
-    manifests += 1;
-  }
-  return { manifests };
-}
 
 /**
  * 扫描整库，返回被引用的 CAS 哈希集合（全部表全部列，只读打开）。
@@ -238,6 +176,33 @@ export function usageReject(argv) {
  */
 
 /**
+ * 收集 CAS GC 的引用面：DB 文本里的 CAS 逻辑地址 + 备份快照清单引用的哈希。
+ * 备份清单不可读时失败返回（保守：拿不准的宁可漏删也不错删）。
+ * @param {string} root
+ * @param {string} dbPath
+ * @returns {{ok:true, referenced:Set<string>} | {ok:false, reason:string}}
+ */
+export function collectGcReferencedHashes(root, dbPath) {
+  let referenced;
+  try {
+    referenced = collectReferencedHashes(dbPath);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `扫描数据库引用失败：${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  const manifestRefs = collectBackupManifestHashes(root);
+  if (!manifestRefs.ok) {
+    return { ok: false, reason: `扫描备份清单引用失败：${manifestRefs.reason}` };
+  }
+  for (const hash of manifestRefs.referenced) {
+    referenced.add(hash);
+  }
+  return { ok: true, referenced };
+}
+
+/**
  * 执行一次巡检 / 回收。失败返回 `{ok:false, reason, code}`。
  * @param {{root?: string, deleteOrphanFiles?: boolean, env?: Record<string, string | undefined>}} [options]
  * @returns {CasGcResult | CasGcFailure}
@@ -254,18 +219,11 @@ export function runCasGc(options = {}) {
     return { code: 1, ok: false, reason: storage.reason };
   }
   const objectsRoot = storage.objectsRoot;
-  let referenced;
-  let manifestCount = 0;
-  try {
-    referenced = collectReferencedHashes(dbPath);
-    manifestCount = collectReferencedHashesFromBackupManifests(root, referenced).manifests;
-  } catch (error) {
-    return {
-      code: 1,
-      ok: false,
-      reason: `扫描引用失败：${error instanceof Error ? error.message : String(error)}`,
-    };
+  const refs = collectGcReferencedHashes(root, dbPath);
+  if (!refs.ok) {
+    return { code: 1, ok: false, reason: refs.reason };
   }
+  const referenced = refs.referenced;
   const objects = listCasObjects(objectsRoot);
   const plan = planCasGc(objects, referenced);
   /** @type {CasGcResult} */
@@ -276,7 +234,6 @@ export function runCasGc(options = {}) {
     deleted: 0,
     failed: /** @type {{file:string,error:string}[]} */ ([]),
     freedBytes: 0,
-    manifestCount,
     objectsRoot,
     ok: true,
     orphanBytes: plan.orphanBytes,
@@ -289,23 +246,17 @@ export function runCasGc(options = {}) {
     total: plan.total,
   };
   if (options.deleteOrphanFiles === true && plan.orphans.length > 0) {
-    /* 删除前重扫一次引用面，避免扫描与删除之间新入库的资产/产物清单被误删。 */
-    try {
-      const latest = collectReferencedHashes(dbPath);
-      collectReferencedHashesFromBackupManifests(root, latest);
-      const deleted = deleteOrphans(plan.orphans, latest);
-      result.deleted = deleted.deleted;
-      result.failed = deleted.failed;
-      result.freedBytes = deleted.freedBytes;
-      result.skipped = deleted.skipped;
-      result.code = deleted.failed.length > 0 ? 1 : 0;
-    } catch (error) {
-      return {
-        code: 1,
-        ok: false,
-        reason: `删除前重扫引用失败（已中止删除）：${error instanceof Error ? error.message : String(error)}`,
-      };
+    /* 删除前重扫一次引用面，避免扫描与删除之间新入库的资产被误删。 */
+    const latest = collectGcReferencedHashes(root, dbPath);
+    if (!latest.ok) {
+      return { code: 1, ok: false, reason: latest.reason };
     }
+    const deleted = deleteOrphans(plan.orphans, latest.referenced);
+    result.deleted = deleted.deleted;
+    result.failed = deleted.failed;
+    result.freedBytes = deleted.freedBytes;
+    result.skipped = deleted.skipped;
+    result.code = deleted.failed.length > 0 ? 1 : 0;
   }
   return result;
 }
@@ -340,7 +291,7 @@ function main(argv) {
       : "";
   writeStdout(`[db:cas-gc] 对象库：${result.objectsRoot} · 库：${result.dbPath}\n`);
   writeStdout(
-    `[db:cas-gc] 磁盘对象 ${result.total} 个${emptyKind} · 被引用（在盘）${result.referenced} 个 · 库内/清单引用哈希 ${result.referencedTotalInDb} 个（备份清单 ${result.manifestCount} 份） · 孤儿 ${result.orphanCount} 个 / ${result.orphanBytes} 字节\n`,
+    `[db:cas-gc] 磁盘对象 ${result.total} 个${emptyKind} · 被引用（在盘）${result.referenced} 个 · 引用哈希 ${result.referencedTotalInDb} 个 · 孤儿 ${result.orphanCount} 个 / ${result.orphanBytes} 字节\n`,
   );
   if (result.deleteRequested) {
     writeStdout(

@@ -140,31 +140,48 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
     expect(result.reason).toContain(missingRoot);
   });
 
-  it("只被备份产物清单引用的对象在 --delete 时不被删", () => {
-    const { blobB } = seed();
-    // HASH_B 不在数据库里，但被快照 manifest 的 artifacts 引用
-    const snapshotsDir = path.join(root, "data", "backups", "snapshots", "20270101-000000");
-    fs.mkdirSync(snapshotsDir, { recursive: true });
+  it("备份产物清单引用的对象不被当孤儿删除", () => {
+    const { blobA } = seed();
+    /* blobB 不在 DB CAS 引用里，但被备份快照的 artifacts 清单引用。 */
+    const backupRoot = path.join(root, "data", "backups");
+    const snapshotDir = path.join(backupRoot, "snapshots", "20260101-000000-000");
+    fs.mkdirSync(snapshotDir, { recursive: true });
     fs.writeFileSync(
-      path.join(snapshotsDir, "manifest.json"),
+      path.join(snapshotDir, "manifest.json"),
       JSON.stringify({
         version: 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        appData: null,
+        database: {
+          file: "db-backup-20260101-000000-000.sqlite",
+          sha256: "f".repeat(64),
+          size: 1,
+          tables: 1,
+        },
         blobs: [],
-        artifacts: [{ path: "image/m1/t1/img_0.png", sha256: HASH_B, size: 4 }],
+        artifacts: [{ path: "image/m/m/task-1/img.png", sha256: HASH_B, size: 4 }],
+        integrity: {
+          algorithm: "sha256",
+          blobCount: 0,
+          totalBytes: 0,
+          artifactCount: 1,
+          artifactBytes: 4,
+        },
       }),
+      "utf8",
     );
+    const env = { COMFYAPP_GENERATED_ROOT: path.join(root, "generated") };
 
-    const result = runCasGc({
-      deleteOrphanFiles: true,
-      env: { COMFYAPP_GENERATED_ROOT: path.join(root, "generated") },
-      root,
-    });
-    expect(result.ok).toBe(true);
+    const result = runCasGc({ deleteOrphanFiles: true, env, root });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
     if (!result.ok) {
-      throw new Error("expected success");
+      throw new Error("expected gc result");
     }
     expect(result.orphanCount).toBe(0);
     expect(result.deleted).toBe(0);
-    expect(fs.existsSync(blobB)).toBe(true);
+    expect(fs.existsSync(blobA)).toBe(true);
+    expect(fs.existsSync(path.join(root, "generated", "objects", "sha256", "bb", HASH_B))).toBe(
+      true,
+    );
   });
 });

@@ -17,6 +17,7 @@ import {
   auditReferencedArtifacts,
   backupArtifactFiles,
   resolveArtifactDiskPath,
+  runArtifactsCheck,
 } from "../scripts/db/backup-artifacts.mjs";
 import { backupObjectsDir, snapshotKeyFromBackupName } from "../scripts/db/backup-cas.mjs";
 import { readBackupManifest, validateBackupManifest } from "../scripts/db/backup-manifest.mjs";
@@ -28,6 +29,7 @@ import {
   requestRestore,
   restoreNotice,
 } from "../scripts/db/db-backup-core.mjs";
+import { readArtifactsCheckReport } from "../scripts/db/db-backup-core-parts.mjs";
 
 let root: string;
 let realCwd: string;
@@ -331,5 +333,27 @@ describe("非 CAS 产物的备份 / 恢复", () => {
       return;
     }
     expect(backed.artifacts).toEqual([]);
+  });
+
+  it("主动体检：引用 N 个产物、删掉其中一个，报 1 个缺失并点名路径", () => {
+    const a = putArtifact("image/flux/dev/task-1/img_0.png", "keep-me");
+    const b = putArtifact("image/flux/dev/task-2/img_0.png", "delete-me");
+    seedDb([a.url, b.url]);
+    fs.rmSync(b.file, { force: true });
+
+    const result = runArtifactsCheck(root, { databaseUrl: "file:./db.sqlite" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.status).toBe("missing");
+    expect(result.total).toBe(2);
+    expect(result.missing).toEqual([b.url]);
+
+    const report = readArtifactsCheckReport(root);
+    expect(report).not.toBeNull();
+    expect(report?.status).toBe("missing");
+    expect(report?.missingCount).toBe(1);
+    expect(report?.missing).toEqual([b.url]);
   });
 });
