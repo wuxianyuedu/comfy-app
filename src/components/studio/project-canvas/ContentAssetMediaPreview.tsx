@@ -28,10 +28,10 @@ export const ContentAssetMediaPreview = ({
   kind: "picture" | "movie";
   onOpenGallery: () => void;
   onPickMedia: (k: "picture" | "movie") => void;
-  onUploadFile?: (file: File) => void | Promise<void>;
-  progress?: number;
-  progressDetail?: SampleProgressText | null;
-  status?: CanvasNodeData["status"];
+  onUploadFile?: ((file: File) => void | Promise<void>) | undefined;
+  progress?: number | undefined;
+  progressDetail?: SampleProgressText | null | undefined;
+  status?: CanvasNodeData["status"] | undefined;
 }) => {
   const isPic = kind === "picture";
   const [isDropOver, setIsDropOver] = React.useState(false);

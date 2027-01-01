@@ -1,10 +1,8 @@
 "use client";
 
-import React from "react";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
-import { Icon } from "~/components/ui/icon";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
