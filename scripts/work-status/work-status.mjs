@@ -42,6 +42,8 @@
  */
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 import {
   BRANCH_PULL_PAGES,
@@ -177,7 +179,7 @@ export function renderHuman(o) {
  * @param {object} [io]
  * @returns {Promise<number>} 退出码
  */
-export async function main(argv = process.argv.slice(2), io = {}) {
+export async function main(argv = scriptArgs(), io = {}) {
   const known = new Set(["--json", "--offline", "--limit", "--help", "-h"]);
   const bad = argv.filter((a) => a.startsWith("-") && !known.has(a) && !a.startsWith("--limit"));
   if (bad.length > 0) {
@@ -188,7 +190,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     return 2;
   }
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm work:status              人读一屏（领取中 / 高优待办 / 开放 PR / 可收分支 / 本检出实例）\n" +
         "  pnpm --silent work:status --json   机器读（claims / highPriority / pulls / branches / instances）\n" +
@@ -217,11 +219,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
   const overview = await buildOverview({ ...io, limit, offline: argv.includes("--offline") });
   if (json) {
-    process.stdout.write(`${JSON.stringify({ code: 0, ...overview }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ code: 0, ...overview }, null, 2)}\n`);
     return 0;
   }
   for (const line of renderHuman(overview)) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   return 0;
 }

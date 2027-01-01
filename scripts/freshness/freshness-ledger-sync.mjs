@@ -92,7 +92,7 @@ function gitTail(res) {
  * 账面却只红一条用例。撤回本身失败也要念出来：那说明索引仍然是脏的。
  *
  * @param {{root: string, kinds: string[], run?: (args: string[]) => {status: number | null, stdout?: string, stderr?: string, error?: unknown}}} args
- *        `run` 是 git 的执行者（默认 `spawnSync("git", …)` 于 `root`）—— 注入它是为了让
+ *        `run` 是 git 的执行者（默认在 `root` 同步起 git）—— 注入它是为了让
  *        「commit 被钩子拒掉」这一支有执行者，而不是要人再造一次现场（同 `runGate` 的取舍）。
  * @returns {{pushed: boolean, reason?: string}}
  */

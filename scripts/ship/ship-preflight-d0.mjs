@@ -31,9 +31,6 @@
  *
  * @module scripts/ship/ship-preflight-d0.mjs — 预跑机制层（解析 + 选择 + 执行，无退出码）
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { CODE } from "./ship-core.mjs";
 
 /**
  * 一条 D0 步骤行（钩子里的原样形状）。
@@ -185,70 +182,4 @@ export function formatD0PreRunLine({ failures, total, ms, skippedLine }) {
   return failures === 0
     ? `[ship] D0 预跑：${total} 步全绿（${sec}s）。`
     : `[ship] D0 预跑：${failures}/${total} 步红（${sec}s）⇒ 上面每一条都是提交钩子会拦下的事实，一次修完再 ship。`;
-}
-
-/**
- * 阶段 0 的实际接线：决定跑不跑、解析钩子清单、执行并落读数，返回要并入 `codes` 的码。
- *
- * 返回 `null` 表示这一格没跑或取不到清单（不压码，只念读数）；返回 `CODE.GREEN`
- * 继续后续段；红 / 没跑起来返回非绿码，由调用方停手。
- *
- * @param {{
- *   opt: {preflightD0?: boolean, dryRun?: boolean, adds?: string[]},
- *   depsState: string,
- *   stagedCount: number,
- *   root: string,
- *   run: (cmd: string, args: string[]) => import("./ship-exec.mjs").ExecResult,
- *   relay: (r: {stdout: string, stderr?: string}) => void,
- *   log: (s: string) => void,
- * }} ctx
- * @returns {number | null}
- */
-export function runD0PreRunStage({ opt, depsState, stagedCount, root, run, relay, log }) {
-  const d0 = decideD0PreRun({
-    enabled: opt.preflightD0 === true,
-    dryRun: opt.dryRun === true,
-    adds: opt.adds ?? [],
-    stagedCount,
-    depsState,
-  });
-  if (!d0.run) {
-    if (d0.why !== null) {
-      log(formatD0PreRunLine({ failures: 0, total: 0, ms: 0, skippedLine: d0.why }));
-    }
-    return null;
-  }
-  let hookText = null;
-  try {
-    hookText = readFileSync(join(root, ".githooks", "pre-commit"), "utf8");
-  } catch {
-    /* catch-ignore: 读不到钩子文件时按取不到清单处置，不冒充结论 */
-  }
-  const parsed = hookText === null ? { steps: [], closed: false } : parseD0RunLines(hookText);
-  if (!parsed.closed || parsed.steps.length === 0) {
-    log(
-      formatD0PreRunLine({
-        failures: 0,
-        total: 0,
-        ms: 0,
-        skippedLine: "取不到 .githooks/pre-commit 的 D0 清单 ⇒ 提交钩子照判",
-      }),
-    );
-    return null;
-  }
-  const steps = selectPreRunSteps(parsed.steps);
-  const pre = preRunD0Steps({ steps, run, relay, log });
-  log(
-    formatD0PreRunLine({
-      failures: pre.failures.length,
-      total: steps.length,
-      ms: pre.ms,
-      skippedLine: null,
-    }),
-  );
-  if (pre.failures.length > 0) {
-    const inconclusive = pre.failures.some((f) => f.status === null || f.status < 0);
-    return inconclusive ? CODE.NOT_RUN : CODE.RED;
-  }
-  return CODE.GREEN;
 }

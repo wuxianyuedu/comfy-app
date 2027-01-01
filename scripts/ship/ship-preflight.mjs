@@ -31,7 +31,7 @@ import process from "node:process";
 
 import { CODE, codeTag, decideCreateBranch, planCommands } from "./ship-core.mjs";
 import { freshnessDriftAdvice, readFreshnessState } from "./ship-freshness.mjs";
-import { runD0PreRunStage } from "./ship-preflight-d0.mjs";
+import { runD0PreflightStage } from "./ship-preflight-d0-run.mjs";
 import { runVerifyChangedStage } from "./ship-preflight-verify.mjs";
 import {
   MERGE_STATE_GATES,
@@ -389,21 +389,10 @@ export async function runPreflightStage(ctx) {
     codes.push(CODE.READOUT_MISSING);
   }
 
-  /* D0 预跑：提交之前把形态的红一次报齐；机制在 ship-preflight-d0.mjs。 */
-  const d0Code = runD0PreRunStage({
-    opt,
-    depsState: freshState,
-    stagedCount: staged.length,
-    root,
-    run,
-    relay,
-    log,
-  });
-  if (d0Code !== null) {
-    codes.push(d0Code);
-    if (d0Code !== CODE.GREEN) {
-      return { action: "finish", codes };
-    }
+  /* ── D0 预跑：命中同树凭证则跳过，否则执行并写凭证 ───────── */
+  const d0Stage = runD0PreflightStage({ opt, root, staged, freshState, run, relay, log, codes });
+  if (d0Stage.done) {
+    return { action: "finish", codes };
   }
 
   /* verify:changed 可选接入：默认只念提示不强制，--verify 时落码停手（与 D0 同权）。 */

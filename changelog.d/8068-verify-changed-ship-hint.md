@@ -11,10 +11,6 @@
   （format / docs / doc-table / lint / typecheck / 受影响用例），**不能替代平台全套**；
   并校正「只跑 D0 不等于 tsc / lint / 用例过了」的出口指引，给出手动 `pnpm verify:changed`、
   `pnpm ship --verify`、`COMFY_HEAVY_GATES=1 pnpm ship …` 与 `pnpm check:premerge --full` 的适用场景。
-- **阶段 0 的接线拆进机制层**：D0 预跑的解析 / 执行接线搬进
-  `scripts/ship/ship-preflight-d0.mjs` 的 `runD0PreRunStage`，`ship-preflight.mjs`
-  只留调用（否则触碰已超推荐规模的预检文件会被文件长度棘轮拦下，拆后收到 513 行）；
-  verify:changed 的接线同形放在 `ship-preflight-verify.mjs`。
 - 同步文档与台账：`docs/standards/13-提交与-code-review.md`（§13.5.25 / §13.6）、
   `scripts/ship/ship.mjs` 文件头用法、`scripts/ship/ship-args.mjs` 旗标说明、
   `scripts/gates/.gate-executor-ledger.json` 的 notGates 条目；用例见

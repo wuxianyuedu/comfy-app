@@ -74,6 +74,7 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 import { formatTimingSummary, recordTimingLedger } from "./premerge-timing.mjs";
 import { startProgressSync } from "./progress-heartbeat.mjs";
 import { performance } from "node:perf_hooks";
+import { applyD0LightProof } from "./d0-proof.mjs";
 import { openPremergeContext, parseArgs, lastSummary } from "./premerge-check-parts.mjs";
 
 export { lastSummary };
@@ -460,16 +461,9 @@ async function main(argv) {
             "（这一跳不构成全套凭证；行为面由平台那一跑兜底）\n",
         );
       }
-      /* `baseCheckMany` 自己把判决写进输出、**恒退 0**（「判据红了」是它要报告的事实）。
-       * 合并前这一跳要的却是「红没红」这个**闸门**语义 —— 所以这里按它返回的
-       * `summary` 折算：`current-green` = 0，`inconclusive` = 2，其余 = 1。
-       *
-       * `load-flake`（第五态，ISSUE #1641）落在「其余」里，**这是有意的**：它是
-       * 「这一次红了、但归属要隔离复跑才知道」，不是绿 —— 合并前这一跳要的正是
-       * 「干净」这个结论，把它折成 0 等于让一次超时假红**放行**一次合并。它的
-       * 归属与下一步由 `base-check` 自己的报告说清（本入口只拿退出码）。 */
-
       ledgerRef = ref;
+      // oxfmt-ignore
+      if (applyD0LightProof({ root: ROOT, lightRecompute, commands, localTier, key, label: seg.label, results })) { continue; }
       const captured = captureStdout(() =>
         baseCheckMany({
           commands,

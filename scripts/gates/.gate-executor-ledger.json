@@ -2444,6 +2444,14 @@
     "refresh-heavy-timing.mjs": {
       "what": "平台重档耗时样本刷新入口（pnpm gates:roi:refresh）：拉取 GA 产物并写入 .tmp/timing 缓存",
       "why": "读数刷新工具不是门禁判据：不判代码对错、不接提交钩子；退码只反映有无成功拉到样本，口径同 gates:roi 的读数器一族。"
+    },
+    "d0-proof.mjs": {
+      "what": "D0 本机通过凭证的读写/检查模块（供 pre-commit、premerge-check、ship 预跑复用）",
+      "why": "模块件：被钩子与门禁/ship 入口按名字调起或 import，本身不做判决、不单独占门禁链一格；它只复用已通过的 D0 事实，失效条件由树/命令清单/脚本哈希决定。"
+    },
+    "ship-preflight-d0-run.mjs": {
+      "what": "pnpm ship 的实现件（D0 预跑接线：命中凭证跳过/执行并写凭证），由 ship-preflight.mjs 调用",
+      "why": "模块件：被 ship-preflight.mjs import，本身不是判据 —— 没有自己的独立判决口径，只负责接线与复用已通过的 D0 事实。"
     }
   }
 }
