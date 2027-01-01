@@ -274,18 +274,22 @@ describe("ViewableVideo", () => {
         }
       },
     );
-    const play = vi
-      .spyOn(window.HTMLMediaElement.prototype, "play")
-      .mockResolvedValue(undefined);
-    const pause = vi.spyOn(window.HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi
+      .spyOn(window.HTMLMediaElement.prototype, "pause")
+      .mockImplementation(() => undefined);
     const view = render(<ViewableVideo alt="结果视频" autoPlay src={SRC} />);
     const thumb = view.container.querySelector("video")!;
     const entry = (isIntersecting: boolean): IntersectionObserverEntry =>
-      ({ isIntersecting, target: thumb }) as IntersectionObserverEntry;
+      ({ isIntersecting, target: thumb }) as unknown as IntersectionObserverEntry;
     const noop = {} as IntersectionObserver;
-    observerCallback?.([entry(false)], noop);
+    const callback = observerCallback;
+    if (callback === null) {
+      throw new Error("IntersectionObserver 未创建");
+    }
+    callback([entry(false)], noop);
     expect(pause).toHaveBeenCalled();
-    observerCallback?.([entry(true)], noop);
+    callback([entry(true)], noop);
     expect(play).toHaveBeenCalled();
     vi.restoreAllMocks();
   });
