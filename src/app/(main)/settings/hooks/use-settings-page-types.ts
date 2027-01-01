@@ -4,7 +4,12 @@
  * 本文件只有类型与常量、没有 React —— 不带 `"use client"`，服务端也能安全引它。
  */
 import type { RuntimeLogController } from "~/components/studio/logs/use-runtime-log-source";
-import type { AppDataBackupSet, BackupEntry, PendingRestore } from "./use-settings-page-backup";
+import type {
+  AppDataBackupSet,
+  BackupEntry,
+  LastRestore,
+  PendingRestore,
+} from "./use-settings-page-backup";
 import type { OllamaModel } from "~/lib/llm/ollama-client";
 import type { DesktopStoragePaths } from "~/lib/comfyui/desktop-storage-paths";
 import type {
@@ -229,6 +234,8 @@ export type SettingsPageController = {
    * 后为 null。外壳据此在分区节铺好之后瞬时滚过去。
    */
   pendingJump: Section | null;
+  /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
+  lastRestore: LastRestore | null;
   pendingRestore: PendingRestore | null;
   /** 对已提交但仍在生成的异步视频任务「继续等待」一轮：只查既有任务，不重复提交扣费 */
   queryUsageTask: (input: UsageTaskQueryInput) => Promise<UsageTestResult>;

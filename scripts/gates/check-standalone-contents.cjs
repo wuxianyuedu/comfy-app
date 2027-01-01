@@ -90,13 +90,13 @@ const ALLOWED_SCRIPTS = new Set([
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 顶层静态 import 它（换文件必须排在起
-  // Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 备份 / 恢复唯一实现（D6，dev-launcher 静态 import）。与 RUNTIME_SCRIPTS 同源。
   "db/db-backup-core.mjs",
-  // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
-  "db/db-backup-core-parts.mjs",
+  "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core 静态 import）
   "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
   "db/backup-cas.mjs",
+  "db/backup-artifacts.mjs",
+  "db/backup-cleanup.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "reap-process.mjs",
