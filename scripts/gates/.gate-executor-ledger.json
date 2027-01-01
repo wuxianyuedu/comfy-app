@@ -169,6 +169,14 @@
       "what": "受影响用例分块 spawn 的命令行长预算常量（SAFE_ARGV_BUDGET）与它的理由",
       "why": "纯数据：常量唯一出处。拆出来只为断 import/no-cycle（run-affected-tests → segments → spawn 回头要这个常量）；run-affected-tests 原样转出，导入路径不变。"
     },
+    "gates-which-render.mjs": {
+      "what": "gates-which 的渲染层分件：用例那一节（默认目录聚合摘要 / --full-list）、规范那一节与 --json 机器面",
+      "why": "模块件：被 gates-which.mjs 静态 import，只做读数怎么排给人看，取数仍走 affected-tests.mjs 判决链，不自行判红或决定退出码；拆出只为把入口压回 R5 推荐线内。"
+    },
+    "affected-graph-cache.mjs": {
+      "what": "受影响用例判决链的静态 import 图磁盘缓存（内容指纹失效、落 node_modules/.cache）",
+      "why": "模块件：被 affected-tests.mjs 静态 import，只做「图的存取与指纹」，不自行判红或决定退出码；缓存未命中就现建，写不进去只是不复用。"
+    },
     "affected-graph.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

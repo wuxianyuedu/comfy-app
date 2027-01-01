@@ -508,7 +508,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
   就是「糊成一片」——读者看不出哪一行属于哪一块。
 - **一条左缘**：内距只在容器上写一次；文字列与控件列共用同一个 `grid`/`gap`，不用 `ml-*` 凑；
   卡片表头与行同 `px-*`；纯文字行 `items-baseline`、控件行 `items-center`。
-- 判据：`node scripts/gates/check-visual-rhythm.cjs`（pre-commit 的 D0）+
+- 判据：`node scripts/gates/check-visual-rhythm.cjs`（pre-commit 的 D 组）+
   `node scripts/tw4/tw4-spacing-canonical.mjs --check --staged`。
 
 #### 一屏一个主按钮（条文在 03 §3.15，机器强制）

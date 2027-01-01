@@ -8,7 +8,8 @@ import path from "node:path";
 
 import { mayDecideOnCleanSnapshot } from "../base-check/hook-steps.mjs";
 import { runGateStep } from "../lib/proc.mjs";
-import { precommitSamples, samplesToTimings, timingNote } from "./precommit-timing-parts.mjs";
+import { precommitSamples, samplesToTimings, secs, timingNote } from "./precommit-timing-parts.mjs";
+import { summarizeD0Budget } from "./precommit-timing-parts-2.mjs";
 
 export const ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const TAG = "[gates:roi]";
@@ -317,6 +318,15 @@ export function sortByCost(rows) {
 export function render(rows, { runs, last, top, sources, platformHint = null }) {
   const shown = top === null ? rows : rows.slice(0, top);
   const src = sources ?? { precommit: runs.length, premerge: 0, platform: 0 };
+  const d0Budget = summarizeD0Budget(runs, { last });
+  const d0Line =
+    d0Budget.count > 0
+      ? `  · D0 总时长（最近 ${d0Budget.count} 次）：中位 ${secs(d0Budget.medianMs)} / p90 ${secs(
+          d0Budget.p90Ms,
+        )} / 最高 ${secs(d0Budget.maxMs)}；预算 ≤ ${secs(d0Budget.budgetMs)} 中位、≤ ${secs(
+          d0Budget.maxBudgetMs,
+        )} 最高 ⇒ ${d0Budget.ok ? "✓ 在预算内" : "✗ 超出预算"}（逐项：node scripts/gates/precommit-timing.mjs --d0-budget）`
+      : null;
   const lines = [
     `${TAG} 门禁 ROI 盘点（只读读数，**不判该留该删**；排序是候选不是判决）`,
     `  · 门禁 ${rows.length} 步（D0 形态前置档 ${rows.filter((r) => r["tier"] === "D0").length} / 重档 ${
@@ -324,6 +334,7 @@ export function render(rows, { runs, last, top, sources, platformHint = null }) 
     }）；判据脚本合计 ${rows.reduce((a, r) => a + Number(r["loc"] ?? 0), 0)} 行、` +
       `拖着用例 ${rows.reduce((a, r) => a + Number(r["testLines"] ?? 0), 0)} 行`,
     `  · ${timingNote(src.precommit, last, src)}`,
+    ...(d0Line ? [d0Line] : []),
     ...(platformHint ? [platformHint] : []),
     `  · 维护热度三栏：近 ${WINDOW_DAYS} 天该脚本的提交数 / 近 ${WINDOW_DAYS} 天点名它的**未并入**片段数；` +
       "碎片并入 CHANGELOG 就不再计数 ⇒ 老门禁这一栏天然偏低，别单独拿它当证据",

@@ -5,7 +5,7 @@
 ### 11.8 视觉回归：这一档**已撤掉**（像素基线不再进仓库）
 
 > **现状：仓库里没有像素回归层。** `e2e/visual/**`、`scripts/pixel-run.mjs`、
-> 基线 PNG（`*-snapshots/`）、`pnpm check:visual` / `test:visual` 与它的提交门禁
+> 基线 PNG（`*-snapshots/`）、`check:visual` / `test:visual` 与它的提交门禁
 > 全部删除。**这不是「暂时不跑」，是这一档不再存在** —— 留一份对不上现状的基线
 > 比没有基线更坏，把「不跑的档」留在仓库里只会让人以为界面有防线。
 >
