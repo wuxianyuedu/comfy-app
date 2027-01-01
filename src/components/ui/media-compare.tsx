@@ -148,10 +148,14 @@ export const MediaCompare = ({ after, before, className }: MediaCompareProps) =>
           }}
           ref={box}
         >
-          <MediaThumbnail alt="原图" className="size-full object-contain" src={original} />
+          <MediaThumbnail
+            alt="原图"
+            className="absolute inset-0 size-full object-contain"
+            src={original}
+          />
           <MediaThumbnail
             alt="生成结果"
-            className="size-full object-contain"
+            className="absolute inset-0 size-full object-contain"
             src={after}
             style={mode === "split" ? { clipPath: `inset(0 0 0 ${pct}%)` } : { opacity: pct / 100 }}
           />

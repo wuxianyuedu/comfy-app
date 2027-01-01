@@ -453,7 +453,27 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 > **扫描面守卫**：扫描面上登记了却不在盘上的文档同样报错（登记面与仓库漂了要有人念出来）。
 > 回归测试见 `tests/check-doc-heading-structure.test.ts`（6 条，探针落一次性克隆）。
 
-## 3.12 文档里代码落点是否还在树上（`checkDocStalePaths()`）
+## 3.12 产品需求状态的单一事实源（`checkProductStatusConsistency()`）
+
+> 判据 = `scripts/gates/doc-product-status-consistency.cjs` 的 `checkProductStatusConsistency()`，
+> 由 `check-doc-references.cjs` 的 `main()` 调用（口径与其余几族同格：平台侧 `.cnb.yml` 的
+> 「文档引用与权威源一致」，本地出口 `pnpm doc:check`）。
+>
+> **判什么**（三条，都是纯文本形态、没有启发式）：
+>
+> 1. **状态词表封闭**：词表只在 `docs/product/feature-catalog.md` §1 那张表定义一次
+>    （`已上线` / `灰度` / `部分实现` / `计划中` / `已退役`，判据从文档现读、不写死）。
+>    §2 状态列与 `docs/product/feature-specs.md` 每条 `- 状态：` 的首词都必须是这五个词之一。
+> 2. **同编号同状态**：`feature-catalog.md` §2 状态列 ⇄ `feature-specs.md` `- 状态：` 行；
+>    `team-architecture-roadmap.md` §4 登记表 ⇄ `feature-catalog.md` §2。
+> 3. **§3 与 §2 同源**：`feature-catalog.md` §3 的「灰度 / 部分实现 / 计划中」三组里点到的编号，
+>    其 §2 状态必须就是那个组；反过来 §2 里这三类的编号也必须都在 §3 出现。
+>
+> **不判什么**：散文措辞、状态括注里的内容、`已上线` / `已退役` 在 §3 的归组
+> （它们按定义不进缺口索引）。读不到三份文档一律报红（fail-closed）。
+> 回归测试见 `tests/check-doc-product-status.test.ts`（14 条，正控落一次性克隆）。
+
+## 3.13 文档里代码落点是否还在树上（`checkDocStalePaths()`）
 
 > 判据 = `scripts/gates/check-doc-stale-paths.cjs` 的 `checkDocStalePaths()`，由
 > `check-doc-references.cjs` 的 `main()` 调用（执行者与其余几族同格）。
@@ -465,7 +485,7 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 > 而它恒退 0、不进任何门禁，过期会一直攒。
 >
 > **判据面只有一份**：候选怎么抽、怎么分档（在树 / 免判 / 确定过期候选）都由
-> `scripts/docs/doc-stale-scan-core.mjs` 的 `scanDocRows` 算，本判据只回答
+> `scripts/docs/doc-stale-scan-rows.mjs` 的 `scanDocRows` 算，本判据只回答
 > 「`verdict=stale` 有没有」。只读巡检 `pnpm doc:stale-scan` 读同一份分档，
 > 两处不各写扫描循环。
 >

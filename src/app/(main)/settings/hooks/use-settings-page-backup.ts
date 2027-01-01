@@ -48,6 +48,16 @@ export type LastRestore = {
   status: string;
 };
 
+/** 最近一次产物完整性体检读数（`last-artifacts-check.json`）。 */
+export type LastArtifactsCheck = {
+  at: string | null;
+  missing: Array<string>;
+  missingCount: number;
+  reason: string | null;
+  status: string;
+  total: number;
+};
+
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
 export type AppDataBackupSet = {
   at: number | null;
@@ -69,16 +79,21 @@ export type LastRestoreResult = {
 export type UseSettingsBackup = {
   /** 本机应用数据的备份套（与数据库备份按同刻配对；#3732）。 */
   appDataBackups: Array<AppDataBackupSet>;
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   backupBusy: boolean;
   /** 读取备份清单失败的原因（null = 没有失败）。 */
   backupListError: string | null;
   backups: Array<BackupEntry>;
   /** 取消待恢复登记（含清除损坏标记）。 */
   cancelRestore: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   createBackupNow: () => Promise<void>;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 最近一次产物完整性体检读数（没有记录时为 null）。 */
+  lastArtifactsCheck: LastArtifactsCheck | null;
   /** 上一次恢复的读数（没有任何恢复记录时为 null）。 */
   lastRestore: LastRestore | null;
   /** 最近一次启动恢复的结果（失败原因回到界面）。 */
@@ -140,9 +155,11 @@ export function useSettingsBackup({
   const restoreM = useMutation(trpc.setting.backupRestore.mutationOptions());
   const cancelM = useMutation(trpc.setting.backupCancelRestore.mutationOptions());
   const importM = useMutation(trpc.setting.backupImportFromDir.mutationOptions());
+  const checkM = useMutation(trpc.setting.backupArtifactsCheck.mutationOptions());
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
+  const [artifactsCheckBusy, setArtifactsCheckBusy] = useState(false);
 
   /* 备份失败是**可预期的一档**（磁盘满 / 库被独占），服务端因此返回
    * `{ ok: false, reason }` 而不是抛；这里把它翻成一句带原因的提示，而不是笼统的
@@ -202,6 +219,25 @@ export function useSettingsBackup({
     },
     [importM, listQ, showFlash],
   );
+
+  const checkArtifactsNow = useCallback(async () => {
+    setArtifactsCheckBusy(true);
+    try {
+      const result = await checkM.mutateAsync();
+      await listQ.refetch();
+      if (!result.ok) {
+        showFlash("err", `产物体检没能完成：${result.reason}`);
+        return;
+      }
+      if (result.missing.length === 0) {
+        showFlash("ok", `产物体检完成：引用 ${result.total} 个，盘上都在`);
+      } else {
+        showFlash("err", `产物体检完成：引用 ${result.total} 个，缺失 ${result.missing.length} 个`);
+      }
+    } finally {
+      setArtifactsCheckBusy(false);
+    }
+  }, [checkM, listQ, showFlash]);
 
   /* 恢复只写标记：**不断言「已恢复」**，说的是「已登记，重启后生效」——
    * 换文件还没发生（见文件头）。`appDataDir` 是同套的本机应用数据备份
@@ -265,14 +301,17 @@ export function useSettingsBackup({
     cancelRestore,
     lastRestoreResult: listQ.data?.lastRestoreResult ?? null,
     pending: listQ.data?.pending ?? null,
+    lastArtifactsCheck: listQ.data?.lastArtifactsCheck ?? null,
     lastRestore: listQ.data?.lastRestore ?? null,
     pendingMarkerError: listQ.data?.pendingMarkerError ?? null,
     backupListError,
     retryBackupList,
     loading: listQ.isLoading,
+    artifactsCheckBusy,
     backupBusy,
     restoreBusy,
     importBusy,
+    checkArtifactsNow,
     createBackupNow,
     restoreFrom,
     importFromDir,
