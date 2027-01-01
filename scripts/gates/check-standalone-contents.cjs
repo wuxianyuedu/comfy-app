@@ -57,17 +57,14 @@ const FORBIDDEN = /** @type {[string, RegExp][]} */ ([
  * 判据是「运行时真的会读」——目前只有两处，且都在代码里能指到：
  *   · install-comfyapp-helper.ps1：src/app/api/helper/{install,status}/route.ts
  *     以 process.cwd() 拼路径把它当下载内容返回（installerAvailable 也靠它判）；
- *   · dev-launcher.mjs（+ 其相对 import 闭包里的 session / app-port / 两道预检 /
- *     lockfile 差异 / launcher-core/*）：
- *     启动编排的唯一实现，也是 src-tauri/src/lib.rs::looks_like_project_root()
- *     的项目根判据；dev-launcher.ps1 只是它的 Windows 调用入口。
- *     **清单必须与 scripts/standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源**
- *     （集合相同，由 tests/dist-artifact-hygiene.test.ts 核对）：两处漂移的表现是
- *     「剔除时保留、检查时判违规」或反过来（保留清单漏了 → 产物里缺件、启动即崩）。
+ *   · dev-launcher.mjs（+ 相对 import 闭包）：启动编排的唯一实现，也是
+ *     src-tauri/src/lib.rs::looks_like_project_root() 的项目根判据；
+ *     dev-launcher.ps1 只是它的 Windows 调用入口。
+ *     **清单须与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源**（由
+ *     tests/dist-artifact-hygiene.test.ts 核对）：漂移会让产物缺件、启动即崩。
  *
- * 为什么白名单而不是黑名单：黑名单欠完备，每加一个根级文件/脚本就要记得补一条，
- * 而漏掉是静默的（上一次 db.sqlite 就是这么漏的）。白名单下新增脚本默认不进产物，
- * 要留下必须显式登记并写清理由。
+ * 为什么白名单而不是黑名单：黑名单欠完备、漏掉是静默的（上次 db.sqlite 就这么漏的）；
+ * 白名单下新增脚本默认不进产物，要留下必须显式登记并写清理由。
  */
 const ALLOWED_SCRIPTS = new Set([
   "devtools/install-comfyapp-helper.ps1",
@@ -99,6 +96,9 @@ const ALLOWED_SCRIPTS = new Set([
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
+  "db/backup-listing.mjs",
+  "db/restore-marker.mjs",
+  "db/app-data-merge-settings.mjs",
   "reap-process.mjs",
   // ComfyUI 执行器独立宿主（P3 §5 第 2 期 · Phase 2-C）：由 dev-launcher.mjs
   // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。

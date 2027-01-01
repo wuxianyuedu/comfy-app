@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { isPlainRecord } from "~/lib/is-record";
+import fs, {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -115,5 +124,50 @@ describe("getSettingsSync 的跨进程失效", () => {
     expect(saved.comfyCliPython).toBe("D:/x/python.exe");
     expect(getSettingsSync().comfyCliPython).toBe("D:/x/python.exe");
     expect(readFileSync(settingsFile, "utf8")).toContain("D:/x/python.exe");
+  });
+});
+
+describe("原子写与损坏可见", () => {
+  it("写入中途 rename 失败时旧文件仍可解析，且不留下临时文件", async () => {
+    writeSettings({ comfyuiPath: "D:/old" });
+    const { saveSettings, getSettingsSync } = await loadSettingsServer();
+    expect(getSettingsSync().comfyuiPath).toBe("D:/old");
+    const spy = vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("disk full"));
+    try {
+      await expect(saveSettings({ comfyuiPath: "D:/new" })).rejects.toThrow("disk full");
+    } finally {
+      spy.mockRestore();
+    }
+    const parsed: unknown = JSON.parse(readFileSync(settingsFile, "utf8"));
+    expect(isPlainRecord(parsed) ? parsed["comfyuiPath"] : null).toBe("D:/old");
+    expect(readdirSync(join(sandbox, "data")).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("损坏 JSON 读取时保持旧值、留坏文件副本并暴露可见信号，不静默默认覆盖", async () => {
+    writeSettings({ comfyuiPath: "D:/valid" });
+    const { getSettingsSync, getSettingsCorruptNotice } = await loadSettingsServer();
+    expect(getSettingsSync().comfyuiPath).toBe("D:/valid");
+
+    writeFileSync(settingsFile, "{broken", "utf8");
+    expect(getSettingsSync().comfyuiPath).toBe("D:/valid");
+    const notice = getSettingsCorruptNotice();
+    expect(notice?.reason).toContain("设置文件损坏");
+    expect(notice?.backupFile).toContain(".corrupt-");
+    expect(readFileSync(notice?.backupFile ?? "", "utf8")).toBe("{broken");
+    expect(readFileSync(settingsFile, "utf8")).toBe("{broken");
+
+    /* 文件被修好后告警消失、读到新值。 */
+    writeSettings({ comfyuiPath: "D:/fixed" });
+    expect(getSettingsSync().comfyuiPath).toBe("D:/fixed");
+    expect(getSettingsCorruptNotice()).toBeNull();
+  });
+
+  it("首次读取就撞上损坏文件时退默认，但仍留副本与可见信号", async () => {
+    mkdirSync(join(sandbox, "data"), { recursive: true });
+    writeFileSync(settingsFile, "[1,2,3]", "utf8");
+    const { getSettingsSync, getSettingsCorruptNotice, DEFAULTS } = await loadSettingsServer();
+    expect(getSettingsSync().comfyuiPath).toBe(DEFAULTS.comfyuiPath);
+    expect(getSettingsCorruptNotice()?.reason).toContain("不是 JSON 对象");
+    expect(readdirSync(join(sandbox, "data")).some((n) => n.includes(".corrupt-"))).toBe(true);
   });
 });
