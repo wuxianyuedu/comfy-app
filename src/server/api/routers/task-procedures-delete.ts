@@ -32,7 +32,7 @@ export const taskDeleteProcedures = {
       const dir = taskDirFromLocalPath(task.images[0]?.localPath);
       /* 没有 TaskImage 行时按 taskId 反查兜底：任务在「产物已落盘、终态还没写进库」
        * 的窗口里被取消（或被对侧收口），目录留在盘上却没有任何行指向它。 */
-      const dirs = dir !== null ? [dir] : taskOutputDirsByTaskId(input.id);
+      const dirs = dir === null ? taskOutputDirsByTaskId(input.id) : [dir];
       /* 先删库行、后清磁盘：原先先 rm（fire-and-forget）再删行，一旦删行失败，
        * 行还指向已不存在的目录（封面/视频 404 且不可恢复）。先删行则失败即止、
        * 文件保留；行删掉之后磁盘清理失败最多留孤儿文件，可再清。 */
