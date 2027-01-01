@@ -27,8 +27,8 @@ let databaseUrl: string;
 
 /** 往现有库里追加一批只落在 WAL 里的已提交写入（不 checkpoint）。
  *  @param {string[]} rows 进 WAL 的增量行
- *  @returns {{wal: string, close: () => void}} */
-function seedWalDb(rows: Array<string>): { wal: string; close: () => void } {
+ *  @returns {{close: () => void, wal: string}} */
+function seedWalDb(rows: Array<string>): { close: () => void; wal: string } {
   const db = new DatabaseSync(dbFile);
   /* 一个只读读者握着快照：写者关库时 checkpoint 拿不到锁，WAL 里的增量留住。 */
   const reader = new DatabaseSync(dbFile, { readOnly: true, open: true });
@@ -38,7 +38,12 @@ function seedWalDb(rows: Array<string>): { wal: string; close: () => void } {
     db.prepare("INSERT INTO t (v) VALUES (?)").run(v);
   }
   db.close();
-  return { wal: `${dbFile}-wal`, close: () => reader.close() };
+  return {
+    wal: `${dbFile}-wal`,
+    close: () => {
+      reader.close();
+    },
+  };
 }
 
 /** 读出当前库的全部值（升序）。 @returns {string[]} */
