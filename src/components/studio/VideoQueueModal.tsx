@@ -61,7 +61,8 @@ const VideoQueueTaskRow = ({
       <div className="bg-canvas-deep flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg">
         {task.video !== null && task.video !== "" ? (
           <MediaThumbnail
-            alt={`V${String(index + 1).padStart(2, "0")}`}
+            alt={`视频：V${String(index + 1).padStart(2, "0")}`}
+            as="video"
             className="h-full w-full object-cover"
             src={task.video}
           />

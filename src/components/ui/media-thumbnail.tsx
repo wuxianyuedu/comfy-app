@@ -70,14 +70,14 @@ export type MediaThumbnailProps = {
  * 所以失败时**不会出现空洞、也不会跳布局** —— 这正是 `display: none`
  * 那两处做不到的（它们把格子抽走了）。
  */
-const FailurePlaceholder = ({ className }: { className?: string }) => {
+const FailurePlaceholder = ({ className, label }: { className?: string; label: string }) => {
   return (
     <span
-      aria-label="图片不可用"
+      aria-label={label}
       className={`text-ink-fainter bg-canvas-deep text-3xs flex items-center justify-center ${className ?? ""}`}
       role="img"
     >
-      图片不可用
+      {label}
     </span>
   );
 };
@@ -112,12 +112,18 @@ export const MediaThumbnail = React.memo((props: MediaThumbnailProps) => {
   if (src === undefined || src === null || src === "") {
     return null;
   }
+  const isVideoMedia = as === "video" || (as !== "image" && isVideo(src));
   if (failed) {
     if (fallback === "none") {
       return null;
     }
     if (fallback === "placeholder") {
-      return <FailurePlaceholder className={className} />;
+      return (
+        <FailurePlaceholder
+          className={className}
+          label={isVideoMedia ? "视频不可用" : "图片不可用"}
+        />
+      );
     }
     return <>{fallback}</>;
   }
@@ -127,7 +133,7 @@ export const MediaThumbnail = React.memo((props: MediaThumbnailProps) => {
     onLoadError?.(src);
   };
 
-  if (as === "video" || (as !== "image" && isVideo(src))) {
+  if (isVideoMedia) {
     return (
       /* `aria-label`：`<video>` 没有 `alt`，可访问名只能走 `aria-label`，不转写就等于没有可访问名。
        * ⚠️ `jsx-a11y/media-has-caption` 要求 `<track>`，本基元刻意不给：它承载缩略图 / 预览（`muted`、
