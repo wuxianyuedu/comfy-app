@@ -117,8 +117,6 @@ const NON_REQUEST_ADDRESS: Record<string, string> = {
     "tRPC 通道基址（`src/trpc/react.tsx` / `vanilla.ts` 的 httpBatchStreamLink 与 handler 自己的说明）。真实请求是 `/api/trpc/<ns.proc>`，实测那条 200；基址本身谁都不去 GET。",
   "/api/ws":
     "ComfyUI 自己的 WS 路径（`runner-state.ts` 的 `WS_PATHS`，拼在 `ws://<comfy host>` 上）。它是外部服务的地址，不进本应用的路由表。",
-  "/api/:path*":
-    "不是地址，是 `src/proxy.ts` 的 `config.matcher` 条目（Next 的匹配模式语法）：入口 Host 闸要覆盖带点路径（tRPC 过程名 `<ns>.<proc>`、带扩展名的产物），那条通配把它们排除了，所以另起这一条。它表达的是「所有 /api/** 都走代理」，没有任何调用方按这个字符串发请求。",
 };
 
 /** 上游服务**自己的**接口路径 → 它是谁的、地址从哪台机器拼出来。

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 import { apiErrorBody } from "~/lib/api-error";
 import { LOG_EXPORT_DIR } from "~/lib/log/log-paths";
@@ -19,6 +19,8 @@ import {
   uploadFeedbackAsset,
 } from "~/server/feedback/cnb-cli";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { rejectUnguardedSideEffectRead } from "~/server/lib/read-side-effect-guard";
+import { cacheJson } from "~/lib/server-cache";
 
 /**
  * `/api/feedback/publish` —— 把已生成的本机反馈包提交到 CNB 仓库（#3384）。
@@ -44,13 +46,28 @@ function failure(error: string): FeedbackPublishResult {
   return { ok: false, error, uploaded: 0, issueNumber: "", issueUrl: "" };
 }
 
-/** GET：探测环境里的 cnb cli 是否可用（只读，不建单）。 */
-export async function GET() {
+/** cli 探测结果的缓存窗口（毫秒）：`probeCnbCli` 每次 spawn 一个 `cnb status`
+ *  子进程并等最多 30s，而反馈弹窗每次打开都会问一次、连着开几次就是几次进程。
+ *  窗口内复用上一次结果；用户装完 / 登录完 cli 再打开弹窗（> 窗口）就能看到新状态。 */
+const CLI_PROBE_CACHE_MS = 30_000;
+
+/** GET：探测环境里的 cnb cli 是否可用（只读，不建单）。
+ *
+ *  道闸与前端的读法都在这一处：跨站 / 非回环 → 限流（10s / 10 次，弹窗一开一次），
+ *  再走缓存 + 单飞（并发未命中只 spawn 一次 `cnb status`）。 */
+export async function GET(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
   }
-  const status: FeedbackCliStatus = await probeCnbCli();
+  /* 重副作用读端点的闸：这次 GET 会 spawn `cnb status` 子进程（最长 30s）。 */
+  const blocked = rejectUnguardedSideEffectRead(req, "feedback-cli-probe", 10);
+  if (blocked !== null) {
+    return blocked;
+  }
+  const status = await cacheJson<FeedbackCliStatus>("feedback:cli-probe", CLI_PROBE_CACHE_MS, () =>
+    probeCnbCli(),
+  );
   return NextResponse.json(status);
 }
 

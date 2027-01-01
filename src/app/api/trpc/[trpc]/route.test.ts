@@ -80,13 +80,19 @@ describe("/api/trpc route 同源闸", () => {
     expect(fetchRequestHandler).not.toHaveBeenCalled();
   });
 
-  it("缺 Host 的请求被拒（fail-closed：拿不到判据时判否）", async () => {
+  it("缺 Host 时按 `request.url` 的主机判（与重副作用 GET 那把闸同一口径）", async () => {
     fetchRequestHandler.mockResolvedValue(new Response("ok"));
     const { GET } = await import("./route");
-    const res = await GET(
+    /* 真实 HTTP/1.1 请求必带 Host；缺头只出现在合成请求上。回环 URL 放行、非回环 URL 拒。 */
+    const loopback = await GET(
       new NextRequest("http://127.0.0.1:3000/api/trpc/foo?input={}", { method: "GET" }),
     );
-    expect(res.status).toBe(403);
+    expect(loopback.status).toBe(200);
+    fetchRequestHandler.mockClear();
+    const outside = await GET(
+      new NextRequest("http://attacker.example:3000/api/trpc/foo?input={}", { method: "GET" }),
+    );
+    expect(outside.status).toBe(403);
     expect(fetchRequestHandler).not.toHaveBeenCalled();
   });
 });

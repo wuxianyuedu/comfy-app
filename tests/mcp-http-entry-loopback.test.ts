@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   allowedHostsEnvValue,
   buildNextListenArgs,
+  LISTEN_HOST_ENV_KEY,
   LOOPBACK_HOST,
   nextListenWarning,
   parseListenHostArg,
@@ -278,4 +279,42 @@ describe("pnpm dev / start 的默认监听地址", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   }, 90_000);
+});
+
+describe("监听地址注入（控制台准入的判据来源）", () => {
+  it("dev / start 起 Next 时把实际 -H 值放进进程环境（控制台据此判有没有暴露到回环之外）", () => {
+    for (const rel of ["scripts/dev.mjs", "scripts/start.mjs"]) {
+      const src = stripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+      expect(src, `${rel} 应 import 共享的 env 键名`).toContain("LISTEN_HOST_ENV_KEY");
+      expect(
+        src,
+        `${rel} 起 Next 时没把监听地址交给子进程 —— 控制台会因读不到而一律 403（fail-closed）`,
+      ).toMatch(new RegExp(`\\[LISTEN_HOST_ENV_KEY\\]\\s*:\\s*hostname`));
+    }
+  });
+
+  it("桌包（standalone）恒绑回环：装配出的 env 里真的带着这个键，值为回环地址", async () => {
+    const { buildStandaloneRuntimeEnv } =
+      await import("../scripts/launcher-core/standalone-runtime-env.mjs");
+    const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "listen-host-env-"));
+    try {
+      const env = buildStandaloneRuntimeEnv({ appRoot, port: 4123 });
+      expect(env[LISTEN_HOST_ENV_KEY]).toBe(LOOPBACK_HOST);
+    } finally {
+      fs.rmSync(appRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("读侧（console-guard）的 env 键名与启动链路那一侧逐字相同", () => {
+    const guard = fs.readFileSync(path.join(ROOT, "src/lib/console/console-guard.ts"), "utf8");
+    const matched = /LISTEN_HOST_ENV_KEY\s*=\s*"(?<key>[A-Z0-9_]+)"/.exec(guard);
+    expect(matched?.groups?.["key"], "console-guard 里没找到 LISTEN_HOST_ENV_KEY 的字面量值").toBe(
+      LISTEN_HOST_ENV_KEY,
+    );
+  });
+
+  it("绑定地址的字面量只有 next-listen-host 一份（不许在别处再写一个 127.0.0.1 当监听配置）", () => {
+    expect(LISTEN_HOST_ENV_KEY).toBe("COMFYAPP_LISTEN_HOST");
+    expect(LOOPBACK_HOST).toBe("127.0.0.1");
+  });
 });

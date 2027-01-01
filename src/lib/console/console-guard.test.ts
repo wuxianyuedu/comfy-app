@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isLoopbackHost, isLoopbackOrigin, isLoopbackRequest } from "./console-guard";
+import {
+  consoleListenGate,
+  isLoopbackHost,
+  isLoopbackOrigin,
+  isLoopbackRequest,
+  LISTEN_HOST_ENV_KEY,
+} from "./console-guard";
 
 /** 用普通 map 拼一个 `headers.get` 形状（本模块只看这两个键）。 */
 function headers(init: Record<string, string | undefined>) {
@@ -91,5 +97,41 @@ describe("isLoopbackRequest", () => {
     expect(isLoopbackRequest(headers({ host: "127.0.0.1:3100", origin: "https://evil.com" }))).toBe(
       false,
     );
+  });
+});
+
+describe("consoleListenGate（准入第一位：本服务有没有暴露到回环之外）", () => {
+  it("回环监听（127.0.0.1 / ::1 / localhost）放行", () => {
+    for (const host of ["127.0.0.1", "::1", "localhost", " 127.0.0.2 ", "[::1]"]) {
+      expect(consoleListenGate(host), host).toEqual({ ok: true });
+    }
+  });
+
+  it("非回环监听一律拒，并把当前监听地址与恢复办法写进可读原因", () => {
+    for (const host of ["0.0.0.0", "::", "192.168.1.10", "10.0.0.5"]) {
+      const gate = consoleListenGate(host);
+      expect(gate.ok, host).toBe(false);
+      if (gate.ok) {
+        return;
+      }
+      expect(gate.reason).toContain(host.trim());
+      expect(gate.reason).toContain("-H/--hostname");
+      expect(gate.reason).toContain("127.0.0.1");
+    }
+  });
+
+  it("读不到监听地址（未注入 / 空串 / 只有空白）判否，不判放行", () => {
+    for (const value of [undefined, null, "", "   "]) {
+      const gate = consoleListenGate(value);
+      expect(gate.ok, String(value)).toBe(false);
+      if (gate.ok) {
+        return;
+      }
+      expect(gate.reason).toContain(LISTEN_HOST_ENV_KEY);
+    }
+  });
+
+  it("环境变量名今天就是这一个（改名要让启动链路那一侧同步，用例对账在 tests/ 里）", () => {
+    expect(LISTEN_HOST_ENV_KEY).toBe("COMFYAPP_LISTEN_HOST");
   });
 });

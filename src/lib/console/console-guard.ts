@@ -1,26 +1,31 @@
-// ── 应用内控制台的**回环闸门**（纯函数：只看请求头，不看框架、不碰 IO）───────
+// ── 应用内控制台的**准入判据**（纯函数：只看配置与请求头，不看框架、不碰 IO）───
 //
-// 控制台能执行任意本机命令，所以第一道闸是「这个请求是不是从本机来的」。
+// 控制台能执行任意本机命令，所以第一道闸是「这个服务有没有暴露给别的机器」。
 // 判据本身很小，但**它必须只有一处实现**：判反方向（把 `::ffff:127.0.0.1`
 // 判成非回环）的后果是「本机用不了」，而判宽的后果是「局域网能执行任意命令」
 // ——两个方向都不可接受，所以列的形态要在同一处一次列全。
 //
-// ## 为什么用请求头而不是 `request.socket.remoteAddress`
+// ## 真正的边界是**监听地址**，不是请求头
 //
-// Next 的 Route Handler 拿不到原始 socket 上的对端地址（`NextRequest` 没有这个
-// 字段，硬取要走 `(req as any)` 下的内部对象 —— 那会在 Next 升级时静默变成
-// `undefined`，而 `undefined` 在「是不是回环」这个判据里**必须**判否，于是判据
-// 无声地全拒或全放）。可用的、有稳定契约的是这两个头：
-//   · `Host`：浏览器发给本服务的域名/IP（可能是 `localhost:3100`）；
-//   · `Origin`：跨源请求的来源（无 Origin = 同源导航或非浏览器客户端）。
+// `Host` 与 `Origin` 是客户端自报的：浏览器跨站场景改不了它（那是第二层，见下），
+// 但任何**非浏览器客户端**（curl、脚本、同网段的另一台机器）都能随手写成
+// `Host: 127.0.0.1:<port>` 且不带 `Origin`。所以它们**不是**「对端是不是本机」的
+// 证明，只能拿来挡「浏览器里的跨站 / DNS rebinding 那一族」。
 //
-// ## 已知边界（写清楚，别当成漏洞来"修"）
+// 「这台 server 有没有可能被别的机器连到」由**启动链路的监听配置**回答：
+// 监听地址由 `scripts/launcher-core/next-listen-host.mjs` 解析并显式传 `-H`
+// 给 Next，同时经环境变量 `COMFYAPP_LISTEN_HOST` 注入本进程（不落盘、不写日志）。
+// 只有它是回环才放行控制台；非回环监听（`-H 0.0.0.0`、端口转发、反代）**整条
+// 控制台路由直接 403** —— 那时没有任何请求头判据能替代网络层的证明，宁可不给用。
+// 拿不到这个变量（裸 `next dev`、配置缺失、脏值）同样判否：判否的代价是控制台
+// 403 并说清怎么恢复，判宽的代价是在局域网上开放任意命令执行。
 //
-// 反代场景下 `Host` 由反代改写、`X-Forwarded-For` 由反代注入，**都能被伪造成
-// 回环**。所以这道闸的语义是「挡住从别的机器直接用 IP 访问本服务」，**不是**
-// 「在已成反代的后端上仍然安全」。那需要反代层自己配鉴权 —— 本应用的分发形态
-// 是「桌面壳 + 本机 server」，不预置反代，这条边界是刻意的取舍而不是遗漏。
-// 真正的第二道闸（会话）与第三道（入参形态）在路由里，三者叠加才是边界。
+// ## 第二层：请求头（只挡浏览器那一族）
+//
+//   · `Origin` 存在时它必须是回环：跨源脚本从别的站点打本机；
+//   · `Host` 必须是回环：DNS rebinding 把外域解析到 127.0.0.1 时 Host 仍是外域。
+//
+// 第三道闸（会话）与第四道（入参形态）在路由里。
 
 /** 判定一个 host 串（可能带端口）是不是回环地址。 */
 export function isLoopbackHost(value: string | null | undefined): boolean {
@@ -74,15 +79,16 @@ export type LoopbackHeadersLike = {
 };
 
 /**
- * 判一条请求是不是从本机发起的。
+ * 判一条请求的**请求头**像不像本机发起（只挡浏览器那一族，不是对端证明）。
+ *
+ * 准入的第一位是 {@link consoleListenGate}（监听地址），本函数是它之后的第二层。
  *
  * 两条**都**要满足，缺一判否：
  *   · `Origin` 存在（浏览器发起的跨源/同源 fetch 都会带）时它必须是回环；
  *     `Origin` 不存在（curl、同源导航、服务端调用）时略过这一条 —— 因为
  *     非浏览器客户端本来就不会带它，拿「缺 Origin」当拒绝理由会把 curl 与
  *     `fetch` 之外的正当调用一起挡掉，而它们带着合法会话（第二道闸）。
- *   · `Host` 必须是回环：这一条挡的是「别的机器用本机 IP 访问」——
- *     那种请求的 `Host` 是 `192.168.x.x:3100`，不是回环。
+ *   · `Host` 必须是回环：DNS rebinding 那一族（外域解析到 127.0.0.1）拿它挡。
  */
 export function isLoopbackRequest(headers: LoopbackHeadersLike): boolean {
   if (!isLoopbackHost(headers.get("host"))) {
@@ -103,4 +109,46 @@ export function isLoopbackOrigin(origin: string): boolean {
     /* 解析不了就不是一个合法来源 —— 判否（而不是「当作未知放行」）。 */
     return false;
   }
+}
+
+/** 本进程实际监听地址的环境变量名（启动链路注入；读不到即判否）。
+ *
+ * 与 `scripts/launcher-core/next-listen-host.mjs` 的 `LISTEN_HOST_ENV_KEY` 同形，
+ * 两侧由用例对账（`src/lib/console/console-guard.test.ts`）。
+ */
+export const LISTEN_HOST_ENV_KEY = "COMFYAPP_LISTEN_HOST";
+
+/** 控制台准入第一位的判决（`ok: false` 时带上给用户看的可读原因）。 */
+export type ConsoleListenGate = { ok: true } | { ok: false; reason: string };
+
+/**
+ * 控制台准入的第一道、也是唯一可靠的那道：**本服务是不是只绑在回环上**。
+ *
+ * 只看启动链路注入的监听地址（`COMFYAPP_LISTEN_HOST`），不看任何请求头 ——
+ * `Host` / `Origin` 是客户端自报的，非浏览器客户端随手就能伪造成回环；「这台
+ * server 有没有可能被别的机器连到」只有监听配置答得出来。
+ *
+ * 缺失 / 空 / 非回环一律判否（fail-closed）：判否的代价是控制台 403 并说明怎么
+ * 恢复（去掉 `-H/--hostname` 重启），判宽的代价是在局域网上开放任意命令执行。
+ */
+export function consoleListenGate(listenHost: string | null | undefined): ConsoleListenGate {
+  const raw = (listenHost ?? "").trim();
+  if (raw === "") {
+    return {
+      ok: false,
+      reason:
+        `控制台只在回环监听下可用，但本进程读不到监听地址（${LISTEN_HOST_ENV_KEY}）。` +
+        "请经 `pnpm dev` / `pnpm start` 启动应用（启动链路会注入它），然后重试。",
+    };
+  }
+  if (!isLoopbackHost(raw)) {
+    return {
+      ok: false,
+      reason:
+        `控制台只在回环监听下可用（当前监听地址 ${raw}）。` +
+        "去掉 `-H/--hostname` 重启应用、恢复默认 127.0.0.1 后再用；" +
+        "非回环监听下任何请求头判据都挡不住别的机器伪造回环地址。",
+    };
+  }
+  return { ok: true };
 }

@@ -24,11 +24,12 @@
 import { SAFE_ARGV_BUDGET } from "./affected-argv-budget.mjs";
 import { resolveAffectedWorkers } from "../ci/ci-load.mjs";
 
-import { spawnSync } from "node:child_process";
 import process from "node:process";
 
 /* vitest 的入口解析与 typedoc / storybook 共用一份实现（ISSUE #2453）。 */
 import { resolvePackageBinEntry } from "../lib/package-bin-entry.mjs";
+import { runGateStep } from "../lib/proc.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 从环境变量取一个**显式的**并发覆盖（`COMFY_PRECOMMIT_MAX_WORKERS`）。
@@ -176,17 +177,14 @@ export function spawnVitest(entry, args, options = {}) {
     /** @type {{timeoutMs?: number | undefined, filterLine?: ((line: string) => boolean) | undefined}} */ (
       options
     );
-  const res =
-    /** @type {{ status: number | null, signal?: string | null, stdout?: string,
-     *   stderr?: string, error?: NodeJS.ErrnoException }} */ (
-      spawnSync(process.execPath, [entry, ...args], {
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        ...(typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
-          ? { timeout: timeoutMs }
-          : {}),
-      })
-    );
+  const res = runGateStep(process.execPath, [entry, ...args], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    echo: false,
+    ...(typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? { timeoutMs }
+      : {}),
+  });
   /* 噪音屏蔽（CI）：`filterLine` 给的话，把 stdout / stderr 按行过滤后再回吐；不给时逐字回吐
    * （与改动前逐字一致）。注意：本函数体内**始终保留 `process.stdout.write` /
    * `process.stderr.write` 这两个字面 token** —— 那是「输出真被抓在手里、没有退化成
@@ -194,36 +192,29 @@ export function spawnVitest(entry, args, options = {}) {
    * 本函数体出现 stdio 加 inherit 的直通写法，注释里也不行），所以这里用
    * 内联分支而不是包一层闭包把它藏没。`output`（超时 / 装载指纹的取数面）同样用过滤后的版本，
    * 由 `filterSpawnOutput` 算（噪音清单里不含任何指纹，过滤不会吞掉判决文本）。 */
-  /* `res.stdout` / `res.stderr` 是 `spawnSync` 的出参：`@types/node` 按泛型声明成
-   * 非空，实测 ENOENT / 超时形态下就是 `undefined`（本文件正是为了给这些形态记读数），
-   * 所以下面两处 `?? ""` 是给运行时兜的（上述 JSDoc 已按实测把这两个字段声明成可缺）——
-   * 删了会 `String(undefined)` 得到 "undefined"。 */
   if (filterLine) {
-    for (const line of String(res.stdout ?? "").split("\n")) {
+    for (const line of res.stdout.split("\n")) {
       if (!filterLine(line)) {
-        process.stdout.write(`${line}\n`);
+        writeStdout(`${line}\n`);
       }
     }
-    for (const line of String(res.stderr ?? "").split("\n")) {
+    for (const line of res.stderr.split("\n")) {
       if (!filterLine(line)) {
         process.stderr.write(`${line}\n`);
       }
     }
   } else {
-    process.stdout.write(res.stdout ?? "");
-    process.stderr.write(res.stderr ?? "");
+    writeStdout(res.stdout);
+    process.stderr.write(res.stderr);
   }
-  const output = filterSpawnOutput(res.stdout ?? "", res.stderr ?? "", filterLine);
-  /* `ETIMEDOUT` 是 `spawnSync` 掐断自己子进程时给出的 `error.code` —— 它是**没跑完**的
-   * 证据，不是「跑起来失败」的证据，所以在这里标成 `timedOut` 而不是 `throw`
-   * （真起不来的是 `ENOENT` / `EACCES` 那一族，照旧抛）。 */
-  const timedOut = res.error?.code === "ETIMEDOUT";
+  const output = filterSpawnOutput(res.stdout, res.stderr, filterLine);
+  const timedOut = res.timedOut;
   if (res.error && !timedOut) {
     throw res.error;
   }
   return {
     status: timedOut ? null : res.status,
-    signal: res.signal ?? null,
+    signal: res.signal,
     ...(timedOut ? { timedOut: true } : {}),
     output,
   };

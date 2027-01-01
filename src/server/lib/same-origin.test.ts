@@ -28,10 +28,21 @@ describe("rejectDisallowedHost（入口 Host 闸）", () => {
     expect(res?.status).toBe(403);
   });
 
-  it("缺 Host / 空 Host → 403（拿不到判据时判否，不判放行）", () => {
-    expect(rejectDisallowedHost(req("http://127.0.0.1:3100/api/health", {}))?.status).toBe(403);
+  it("缺 Host 时回落 `request.url` 的主机判（与重副作用 GET 那把闸同一口径）", () => {
+    /* 真实 HTTP/1.1 请求必带 Host；缺头只出现在合成请求上。按 URL 的主机判：
+     * 回环放行、非回环拒绝 —— 重绑定页面的 Host 恒是攻击者域名，这里挡的是那一格。 */
+    expect(rejectDisallowedHost(req("http://127.0.0.1:3100/api/health", {}))).toBeNull();
+    expect(rejectDisallowedHost(req("http://attacker.example:3100/api/health", {}))?.status).toBe(
+      403,
+    );
+  });
+
+  it("Host 头为空串时同样回落到 URL 的主机（空串不算一个可判等的 Host）", () => {
     expect(
-      rejectDisallowedHost(req("http://127.0.0.1:3100/api/health", { host: "   " }))?.status,
+      rejectDisallowedHost(req("http://127.0.0.1:3100/api/health", { host: "   " })),
+    ).toBeNull();
+    expect(
+      rejectDisallowedHost(req("http://attacker.example:3100/api/health", { host: "   " }))?.status,
     ).toBe(403);
   });
 
@@ -180,10 +191,15 @@ describe("rejectCrossOriginWrite（写端点同源闸）", () => {
     expect(res?.status).toBe(403);
   });
 
-  it("带 Origin 但缺 Host：无从对齐，默认拒绝", () => {
-    const res = rejectCrossOriginWrite(
-      req("http://127.0.0.1:3100/api/materials", { origin: "http://127.0.0.1:3100" }),
+  it("缺 Host 时按 `request.url` 的端口对齐：同端口回环源放行，异端口仍拒", () => {
+    expect(
+      rejectCrossOriginWrite(
+        req("http://127.0.0.1:3100/api/materials", { origin: "http://127.0.0.1:3100" }),
+      ),
+    ).toBeNull();
+    const otherPort = rejectCrossOriginWrite(
+      req("http://127.0.0.1:3100/api/materials", { origin: "http://127.0.0.1:9999" }),
     );
-    expect(res?.status).toBe(403);
+    expect(otherPort?.status).toBe(403);
   });
 });

@@ -23,6 +23,18 @@
 export const LOOPBACK_HOST = "127.0.0.1";
 
 /**
+ * 把实际监听地址注入 Next 进程的环境变量名（**单一出处**）。
+ *
+ * 应用内控制台（`/api/console/run` 能执行任意本机命令）的准入判据是「本服务是不是
+ * 只绑在回环上」—— 这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，
+ * 非浏览器客户端随手就能伪造成回环）。所以监听地址由 `dev.mjs` / `start.mjs` /
+ * standalone 运行期装配随进程环境交给 Next，读侧见
+ * `src/lib/console/console-guard.ts` 的 `LISTEN_HOST_ENV_KEY`（两侧由用例对账）。
+ * 不落盘、不进日志：它只在一个进程的内存里活着。
+ */
+export const LISTEN_HOST_ENV_KEY = "COMFYAPP_LISTEN_HOST";
+
+/**
  * 从命令行参数解析 `-H/--hostname`（含 `--hostname=...`）；未显式给出时返回 null。
  * 只认带值的形态：`-H` 后紧跟另一个旗标或缺值时视作未提供，回落到默认回环。
  *
@@ -128,7 +140,8 @@ export function nextListenWarning(prefix, hostname) {
       : `${prefix}   本地址已加进入口 Host 白名单（${ALLOWED_HOSTS_ENV}=${allowed}）；其它 Host 一律 403。`;
   return [
     `${prefix} ⚠ 正在监听非回环地址 ${hostname}：/api/mcp 等写端点无鉴权，同网段设备都可能访问；`,
-    `${prefix}   非回环 Host 的写端点与 MCP 已被入口闸阻断（403），读面按白名单放行；`,
+    `${prefix}   应用内控制台（/api/console/run）在非回环监听下直接拒绝（403）；`,
+    `${prefix}   非回环 Host 的写端点与 MCP 也被入口闸阻断（403），读面按白名单放行；`,
     allowLine,
     `${prefix}   仅限可信网络临时联调，联调结束请去掉 -H/--hostname，恢复默认回环 ${LOOPBACK_HOST}。`,
   ].join("\n");

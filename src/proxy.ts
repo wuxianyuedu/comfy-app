@@ -73,20 +73,9 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  /* 第一条是原来的「除内部资源与带点路径」声明，保留 = 保留「哪些路径走代理」的落点。
-   *
-   * 后面几条是**带点路径**的显式条目：第一条把带 `.` 的路径整个排除（不动静态资源），
-   * 而入口 Host 闸就在 `proxy()` 里 —— 被排除的路径一次都不会执行那道闸，等于「判据写着
-   * 但从不跑」（与产物前缀漏条目是同一形态）。带点且必须过闸的有三族：
-   *   · 产物前缀 `/generated/**`（老形状的 URL 带扩展名）；
-   *   · `/api/**`（tRPC 的过程名 `<ns>.<proc>` 带点、`/api/generated/x.png` 带扩展名、
-   *     分享预览 `…/preview` 也在这一族下带 token 的点）；
-   *   · `/share/<token>`（令牌是 `<payload>.<sig>` 两段，必带点）。 */
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|monitoring|.*[.].*).*)",
-    "/generated",
-    "/generated/:path*",
-    "/api/:path*",
-    "/share/:path*",
-  ],
+  /* 排除 Next 内部静态资源与监控探针；其余路径（含带扩展名的 /api/generated/**
+   * 产物文件）都走代理，以便拿到逐请求 CSP 与入口 Host 闸。不能用「带点路径一刀切
+   * 排除」—— 产物 URL 本来就带扩展名，那样会让 SVG/HTML 之类主动内容同时失去 CSP
+   * 兜底与 Host 校验。 */
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|monitoring).*)"],
 };

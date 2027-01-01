@@ -54,15 +54,35 @@ function denied(error: string): Response {
 }
 
 /**
- * 入口闸：`Host` 必须是回环或配置里显式允许的 host；缺头 / 空串 / 名单外一律 403。
+ * 入口闸：`Host` 必须是回环或配置里显式允许的 host，否则 403。
  *
  * 每个请求都过（含 GET/HEAD）—— tRPC 查询与产物读取同样不该被重绑定页面读到。
+ *
+ * ## 缺 `Host` 时回落到 `request.url` 的主机（与 `read-side-effect-guard` 同一口径）
+ *
+ * 真实的 HTTP/1.1 请求必带 `Host`，缺头只出现在合成请求（用例、老 HTTP/1.0 客户端）。
+ * 这里按 URL 的主机判，而不是把缺头一律判成 403：`Host` 本来就由客户端自述，能伪造它
+ * 的客户端同样能伪造 `Origin` —— 换不到更高的权限；而重绑定页面的 `Host` 与 `Origin`
+ * 恒为攻击者域名，正是本闸要挡的那一格（浏览器写不了 `Host`）。
  */
-export function rejectDisallowedHost(request: Pick<Request, "headers">): Response | null {
-  if (!isAllowedHostHeader(request.headers.get("host"))) {
+export function rejectDisallowedHost(request: Pick<Request, "headers" | "url">): Response | null {
+  const headerHost = request.headers.get("host");
+  const host =
+    headerHost === null || headerHost.trim() === "" ? hostnameFromUrl(request.url) : headerHost;
+  if (!isAllowedHostHeader(host)) {
     return denied("Host 不在允许名单（只收回环与显式配置的监听地址）");
   }
   return null;
+}
+
+/** `request.url` 的 host 段（拿不到 / 解析不了回 `null` ⇒ 判否）。 */
+function hostnameFromUrl(url: string): string | null {
+  try {
+    return new URL(url).host;
+  } catch {
+    /* catch-ignore: URL 形状异常 ⇒ 无从判 Host，按拒绝处置（fail-closed） */
+    return null;
+  }
 }
 
 /**
@@ -71,7 +91,10 @@ export function rejectDisallowedHost(request: Pick<Request, "headers">): Respons
  * @returns 放行返回 `null`；跨站 / 非回环写 / 非法 Host 返回可直接透传的 403 响应。
  */
 export function rejectCrossOriginWrite(request: Pick<Request, "headers" | "url">): Response | null {
-  const host = request.headers.get("host");
+  /* 判据取 `Host` 头，缺头 / 空头回落 `request.url` 的 host（与 `rejectDisallowedHost` 同一口径）。 */
+  const headerHost = request.headers.get("host");
+  const host =
+    headerHost === null || headerHost.trim() === "" ? hostnameFromUrl(request.url) : headerHost;
   const hostGate = rejectDisallowedHost(request);
   if (hostGate !== null) {
     return hostGate;
