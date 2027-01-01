@@ -2310,8 +2310,12 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
-      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）；每档的墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 在入口解析一次（非法值退 2 并点名），再逐档传下去",
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。逐档执行器与预算解析在 `verify-changed-steps.mjs`。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "verify-changed-steps.mjs": {
+      "what": "`pnpm verify:changed` 的逐档执行器（format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各跑哪条命令、读数怎么收）与墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 的解析（`resolveStepBudgetMs`）",
+      "why": "模块件不是判据：每一档仍调既有执行者起子进程，本模块只决定起哪条命令、给多少墙钟预算（`timeoutMs = budgetMs`）并把子进程读数收成三态退码（超时 / 起不来落 2），自身不新增任何判据、没有独立入口；从 `verify-changed.mjs` 搬出来是因为那份已在 R5 推荐规模（500 行）之上，按 `check-infra-file-size.cjs` 的棘轮不得增长。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
