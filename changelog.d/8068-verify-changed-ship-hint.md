@@ -18,4 +18,6 @@
 - 同步文档与台账：`docs/standards/13-提交与-code-review.md`（§13.5.25 / §13.6）、
   `scripts/ship/ship.mjs` 文件头用法、`scripts/ship/ship-args.mjs` 旗标说明、
   `scripts/gates/.gate-executor-ledger.json` 的 notGates 条目；用例见
-  `tests/ship-preflight-verify.test.ts`。
+  `tests/ship-preflight-verify.test.ts`。运行时迁移账的 `after.totalLines` 与按域
+  待迁移清单随本次 `ship.mjs` 行数变化刷新（`scripts/lib/runtime-migration-metrics.json`
+  与 `scripts/lib/runtime-migration-plan.md`）。
