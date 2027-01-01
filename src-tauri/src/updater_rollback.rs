@@ -10,6 +10,7 @@ const STATE_FILE: &str = "updater-rollback.json";
 const BACKUP_DIR: &str = "updater-backup";
 const MANIFEST_FILE: &str = "manifest.json";
 const RECEIPT_FILE: &str = "updater-rollback-receipt.json";
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 const RESTORE_SCRIPT_FILE: &str = "updater-restore.ps1";
 const CORRUPT_STATE_PREFIX: &str = "updater-rollback.corrupt-";
 const DEFAULT_MAX_ATTEMPTS: u32 = 3;
@@ -17,6 +18,7 @@ const DEFAULT_MAX_ATTEMPTS: u32 = 3;
 /// Windows 回滚 helper：终止错误模式 + try/catch，恢复后逐文件校验大小与 SHA-256，
 /// 校验通过才写成功回执并启动恢复后的 exe；任何一步失败只写失败回执、绝不启动。
 /// 脚本保持纯 ASCII：PowerShell 5.1 读取无 BOM 的 UTF-8 会按 ANSI 解码，中文会乱码。
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 const RESTORE_SCRIPT: &str = r##"param(
   [Parameter(Mandatory=$true)][string]$BackupDir,
   [Parameter(Mandatory=$true)][string]$InstallRoot,
