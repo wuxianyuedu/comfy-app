@@ -26,7 +26,6 @@
  * 有的要把累积的 `codes` 交给 `finish` 收口、dry-run 又走自己那一条。把
  * 「哪个出口怎么收尾」留在装配层，本文件一次也不打印「结论」。
  */
-import { rmSync } from "node:fs";
 import process from "node:process";
 
 import { CODE, codeTag, decideCreateBranch, planCommands } from "./ship-core.mjs";
@@ -34,12 +33,9 @@ import { freshnessDriftAdvice, readFreshnessState } from "./ship-freshness.mjs";
 import { runD0PreflightStage } from "./ship-preflight-d0-run.mjs";
 import { runVerifyChangedStage } from "./ship-preflight-verify.mjs";
 import {
-  MERGE_STATE_GATES,
   decideMergeStateRecheck,
   formatMergeStateLine,
-  materializeMergeSnapshot,
-  mergeStateTree,
-  runMergeStateGates,
+  runMergeStateRecheck,
 } from "./ship-merge-state.mjs";
 import { HANDLE_SOURCES } from "../platform/dev-handle.mjs";
 import { DEV_HANDLE_ENV_KEY, issueAuthoring, ticketReading } from "./ship-ticket.mjs";
@@ -49,7 +45,7 @@ import {
   staleBaseReading,
 } from "./ship-local.mjs";
 import { envInitHint } from "../devtools/env-preflight.mjs";
-import { logInstancesSafe, mergeStateVerdict, readWorktreeState } from "./ship-preflight-parts.mjs";
+import { logInstancesSafe, readWorktreeState } from "./ship-preflight-parts.mjs";
 import { landedBranchStopAtPreflight } from "./ship-platform.mjs";
 
 /**
@@ -77,6 +73,7 @@ import { landedBranchStopAtPreflight } from "./ship-platform.mjs";
  *   explicitHandle?: string|null,
  *   readInstances: (root:string)=>Promise<InstanceReading>,
  *   platform?: string,
+ *   tar?: import("./ship-merge-state.mjs").TarInvocation,
  * }} ctx
  * @returns {Promise<
  *   | {action:"stop", codes:number[], code:number}
@@ -104,6 +101,7 @@ export async function runPreflightStage(ctx) {
     handleSource = null,
     readInstances,
     platform = process.platform,
+    tar = null,
   } = ctx;
   /** 本段累积的结论（与装配层同一个口径：只追加，由调用方合并）。 */
   const codes = /** @type {number[]} */ ([]);
@@ -426,58 +424,18 @@ export async function runPreflightStage(ctx) {
     );
   }
   if (mergeRecheck.run) {
-    const tree = mergeStateTree(run, { baseRef });
-    const snapshot = tree.ok
-      ? materializeMergeSnapshot(run, { baseRef, tree: tree.tree, gates: MERGE_STATE_GATES })
-      : { ok: /** @type {const} */ (false), why: tree.why };
-    if (snapshot.ok) {
-      try {
-        const merged = runMergeStateGates({
-          gates: MERGE_STATE_GATES,
-          dir: snapshot.dir,
-          run,
-          relay,
-          log,
-        });
-        log(
-          formatMergeStateLine({
-            failures: merged.failures.length,
-            total: MERGE_STATE_GATES.length,
-            ms: merged.ms,
-            skippedLine: null,
-            why: null,
-            base: baseRef,
-          }),
-        );
-        /* 判据自己退 1 = 它在合并态上**真的红了** ⇒ 落 RED 停手（这一格唯一的存在理由）。
-         * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）⇒ **不压码**，
-         * 与下面「不可测」同一条口径：量不出来不改变这一轮的结论。 */
-        const verdict = mergeStateVerdict(merged.failures);
-        if (verdict === "red") {
-          codes.push(CODE.RED);
-          return { action: "finish", codes };
-        }
-        if (verdict === "green") {
-          codes.push(CODE.GREEN);
-        }
-      } finally {
-        rmSync(snapshot.dir, { recursive: true, force: true });
-      }
-    } else {
-      /* ⚠️ 这一格**不压码**：它答的是「我量不出来」，而量不出来不该改变这一轮的结论 ——
-       * 把它压成 `NOT_RUN` 会让一次 push 从「全绿」变成「没跑起来」（甚至盖掉后面
-       * 真正红的那一格，§13.5.25 的「本地产出凭证」同理）。降档永远要被读出来，
-       * 所以读数行照念「没有结论」；**红**才压 `RED`（矩阵那半格是这一格唯一的存在理由）。 */
-      log(
-        formatMergeStateLine({
-          failures: 0,
-          total: 0,
-          ms: 0,
-          skippedLine: null,
-          why: snapshot.why,
-          base: baseRef,
-        }),
-      );
+    /* 树 → 快照 → 判据 → 读数行 → 快照清理整段收在 `ship-merge-state.mjs`（本文件
+     * 贴着行数棘轮，这一段的实现细节不该在这里长）；返回值只留三态：
+     * `red` ⇒ 落 RED 停手（判据在合并态上真的红了，这一格唯一的存在理由）；
+     * `green` ⇒ 记绿；`unmeasurable` ⇒ **不压码** —— 量不出来不改变这一轮的结论
+     * （压成 `NOT_RUN` 会把一次全绿的 push 变成「没跑起来」，甚至盖掉真正红的格）。 */
+    const merged = runMergeStateRecheck({ run, log, relay, baseRef, tar });
+    if (merged.action === "red") {
+      codes.push(CODE.RED);
+      return { action: "finish", codes };
+    }
+    if (merged.action === "green") {
+      codes.push(CODE.GREEN);
     }
   }
 

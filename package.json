@@ -122,6 +122,7 @@
     "ship:branch-clean": "node scripts/devtools/branch-clean.mjs",
     "ship:wait": "node scripts/ship/wait-for-ship.mjs",
     "test:coverage": "vitest run --coverage",
+    "temp:sweep": "node scripts/devtools/temp-sweep.mjs",
     "worktree:remove": "node scripts/devtools/worktree-remove.mjs",
     "worktree:prune-probes": "node scripts/devtools/worktree-prune-probes.mjs",
     "worktree:add": "node scripts/devtools/worktree-add.mjs",
