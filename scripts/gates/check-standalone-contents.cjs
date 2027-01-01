@@ -360,20 +360,15 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
         out.push(rel); // 链接本身算一项产物内容，但不进去数它背后的真文件
         continue;
       }
-      let realDir;
+      // 断链 / 指向文件的链接同样按「不能展开」处理。链接成环时（pnpm store 不会，
+      // 但产物被人手工拼过就不能保证）seen 集合是唯一的止环判据：同一个真实目录只展开一次
+      let realDir = null;
       try {
         realDir = fs.statSync(abs).isDirectory() ? fs.realpathSync(abs) : null;
       } catch {
-        out.push(rel);
-        continue;
+        // 读不到（断链）：realDir 留 null ⇒ 当「不能展开」处理
       }
-      if (!realDir) {
-        out.push(rel);
-        continue;
-      }
-      // 链接成环时（pnpm store 不会，但产物被人手工拼过就不能保证）seen 集合是
-      // 唯一的止环判据：同一个真实目录只展开一次
-      if (seen.has(realDir)) {
+      if (!realDir || seen.has(realDir)) {
         out.push(rel);
         continue;
       }

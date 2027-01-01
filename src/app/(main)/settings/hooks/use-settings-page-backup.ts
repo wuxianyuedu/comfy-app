@@ -30,14 +30,14 @@ export type PendingRestore = {
 
 /** 上一次恢复的读数（启动链落盘在 `data/backups/last-restore.json`）。 */
 export type LastRestore = {
-  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
-  missingArtifacts: Array<string>;
-  /** 库里引用的产物总数。 */
-  artifactsRestored: number;
   appDataNote: string;
   artifactsNote: string;
+  /** 库里引用的产物总数。 */
+  artifactsRestored: number;
   at: string | null;
   from: string | null;
+  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
+  missingArtifacts: Array<string>;
   reason: string | null;
   safetyBackup: string | null;
   status: string;

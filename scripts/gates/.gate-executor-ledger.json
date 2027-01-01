@@ -2005,6 +2005,14 @@
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
+    "backup-artifacts.mjs": {
+      "what": "generated/ 下非 CAS 任务产物的增量备份、清单校验与恢复实现（相对路径 → sha256 + 大小），由 backup-manifest.mjs / backup-snapshot.mjs / db-backup-core.mjs 静态 import",
+      "why": "模块件：被备份核心、快照发布与清单校验静态 import，只有纯函数与文件读写，没有自己的命令行入口、不判退出码、不参与任何门禁判决。"
+    },
+    "backup-cleanup.mjs": {
+      "what": "备份库「显式清理未引用对象」的实现（按全部快照清单算引用面），由 db-backup-core.mjs 静态 import",
+      "why": "模块件：被 db-backup-core.mjs 的显式清理命令按函数调起，本身没有命令行入口、不判退出码。从 backup-manifest.mjs 拆出只为守住 lint 的 max-lines 400 行硬闸。"
+    },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"

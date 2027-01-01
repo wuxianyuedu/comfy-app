@@ -53,7 +53,7 @@ function sha256(content: string): string {
 function putArtifact(
   relative: string,
   content: string,
-): { file: string; url: string; sha: string } {
+): { file: string; sha: string; url: string } {
   const file = path.join(root, "generated", ...relative.split("/"));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
@@ -275,7 +275,7 @@ describe("非 CAS 产物的备份 / 恢复", () => {
 
   it("清单里的产物路径不合法（穿越 / 反斜杠）一律拒绝", () => {
     expect(resolveArtifactDiskPath(root, "../evil.png")).toBeNull();
-    expect(resolveArtifactDiskPath(root, "image\\evil.png")).toBeNull();
+    expect(resolveArtifactDiskPath(root, String.raw`image\evil.png`)).toBeNull();
     expect(resolveArtifactDiskPath(root, "")).toBeNull();
     expect(resolveArtifactDiskPath(root, "image/flux/dev/t1/img_0.png")).toBe(
       path.join(root, "image", "flux", "dev", "t1", "img_0.png"),

@@ -302,7 +302,7 @@ export function extractArtifactUrls(text) {
 /** 产物地址 → 相对存储根的段；认不出（解码失败 / 空路径）返回 null。 @param {string} url @returns {string[] | null} */
 export function artifactUrlSegments(url) {
   const index = url.indexOf(ARTIFACT_URL_PATH_PREFIX);
-  if (index < 0) {
+  if (index === -1) {
     return null;
   }
   let decoded;
