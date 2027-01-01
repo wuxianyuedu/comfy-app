@@ -2250,7 +2250,6 @@
     展开**查看输入参数（`task.detail` 的 `workflowInputs` / 顶层参数派生，
     长值截断）；取消与执行日志大屏（同 FR-LM-08 那份弹窗）就地可用。排队 /
     最近各铺前 5 / 4 条，尾数指回「队列」页；队列详表的分页与全局统计见 FR-QE-01。
-    组件测试：`src/components/workshop/ModelTestQueuePanel.test.tsx`；参数派生
     纯函数测试：`src/components/studio/queue/queue-task-params.test.ts`。
     每次测试生成结束都留下**有界运行记录**（每个 sessionKey 各保留最近 30 次，
     其他模型的历史不得逐出当前格记录），记录成功 / 失败 / 取消、耗时、端点、错误分类、
