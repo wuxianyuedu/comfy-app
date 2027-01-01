@@ -32,6 +32,7 @@ import {
   listBackups,
   pruneBackups,
   readRestoreRequest,
+  readRestoreResult,
   requestRestore,
   verifyBackupFile,
 } from "../../../scripts/db/db-backup-core.mjs";
@@ -43,7 +44,7 @@ import {
 
 export { BACKUP_KEEP, backupDir, createBackup, listBackups, pruneBackups };
 export { cleanupUnreferencedBackupObjects };
-export { readRestoreRequest, requestRestore, verifyBackupFile };
+export { readRestoreRequest, readRestoreResult, requestRestore, verifyBackupFile };
 
 /** 一份可选备份在**界面上**的形状（不含绝对路径 —— 视图层不需要、也不该有）。 */
 export type BackupEntry = {

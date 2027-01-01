@@ -21,6 +21,12 @@ import {
   sha256FileSync,
   verifyBackupCasObject,
 } from "./backup-cas.mjs";
+import {
+  appDataOf,
+  appDataSectionOf,
+  validateAppDataEntries,
+  verifyManifestAppData,
+} from "./app-data-entries.mjs";
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 const APP_DATA_KEY_RE = /^app-data-backup-(?<key>\d{8}-\d{6}(?:-\d+)?)$/;
@@ -30,7 +36,8 @@ function isRecord(value) {
 }
 /**
  * @typedef {{ version:number, createdAt:string, database:{file:string,size:number,tables:number},
- *   appData:{dir:string,files:number,bytes:number}|null, blobs:{sha256:string,size:number}[],
+ *   appData:{dir:string,files:number,bytes:number,
+ *            entries:{name:string,bytes:number,sha256:string}[]|null}|null, blobs:{sha256:string,size:number}[],
  *   integrity:{algorithm:string,blobCount:number,totalBytes:number} }} BackupManifest
  */
 /** 对文件执行 fsync。 @param {string} file @returns {void} */
@@ -42,20 +49,16 @@ function fsyncFileSync(file) {
     fs.closeSync(fd);
   }
 }
-/**
- * 构造快照 manifest 对象。
- * @param {{dbName:string, dbSize:number, dbTables:number, appData:{name:string,files:number,bytes:number}|null, blobs:{sha256:string,size:number}[], now:Date}} input
- * @returns {BackupManifest}
- */
+/** 构造快照 manifest 对象。
+ *  @param {{dbName:string, dbSize:number, dbTables:number, appData:{name:string,files:number,bytes:number,entries:{name:string,bytes:number,sha256:string}[]}|null, blobs:{sha256:string,size:number}[], now:Date}} input
+ *  @returns {BackupManifest} */
 export function buildBackupManifest(input) {
   const blobs = input.blobs.map((blob) => ({ sha256: blob.sha256, size: blob.size }));
   return {
     version: 1,
     createdAt: input.now.toISOString(),
     database: { file: input.dbName, size: input.dbSize, tables: input.dbTables },
-    appData: input.appData
-      ? { dir: input.appData.name, files: input.appData.files, bytes: input.appData.bytes }
-      : null,
+    appData: appDataOf(input.appData),
     blobs,
     integrity: {
       algorithm: "sha256",
@@ -88,7 +91,9 @@ function validateDatabaseSection(value, dbName) {
     value: { file: dbName, size: database["size"], tables: Number(database["tables"]) },
   };
 }
-/** 校验 appData 段。 @param {unknown} value @returns {{ok:true,value:{dir:string,files:number,bytes:number}|null} | {ok:false,reason:string}} */
+/** 校验 appData 段（含逐文件清单，形状不对即拒）。 @param {unknown} value
+ *  @returns {{ok:true,value:{dir:string,files:number,bytes:number,
+ *   entries:{name:string,bytes:number,sha256:string}[]|null}|null} | {ok:false,reason:string}} */
 function validateAppDataSection(value) {
   if (value === null || value === undefined) {
     return { ok: true, value: null };
@@ -100,14 +105,11 @@ function validateAppDataSection(value) {
   if (typeof appData["dir"] !== "string" || !APP_DATA_KEY_RE.test(appData["dir"])) {
     return { ok: false, reason: `manifest.appData.dir 不合法：${String(appData["dir"])}` };
   }
-  return {
-    ok: true,
-    value: {
-      dir: appData["dir"],
-      files: Number.isInteger(appData["files"]) ? Number(appData["files"]) : 0,
-      bytes: Number.isInteger(appData["bytes"]) ? Number(appData["bytes"]) : 0,
-    },
-  };
+  const entries = validateAppDataEntries(appData["entries"]);
+  if (!entries.ok) {
+    return { ok: false, reason: entries.reason };
+  }
+  return { ok: true, value: appDataSectionOf(appData, entries.value) };
 }
 /** 校验单个 blob 项。 @param {unknown} value @returns {{ok:true,value:{sha256:string,size:number}} | {ok:false,reason:string}} */
 function validateBlobItem(value) {
@@ -143,7 +145,8 @@ function validateBlobsSection(value) {
   }
   return { ok: true, value: blobs };
 }
-/** 校验完整性摘要与 blobs 一致。 @param {unknown} value @param {{sha256:string,size:number}[]} blobs @returns {{ok:true,value:{algorithm:string,blobCount:number,totalBytes:number}} | {ok:false,reason:string}} */
+/** 校验完整性摘要与 blobs 一致。 @param {unknown} value @param {{sha256:string,size:number}[]} blobs
+ *  @returns {{ok:true,value:{algorithm:string,blobCount:number,totalBytes:number}} | {ok:false,reason:string}} */
 function validateIntegritySection(value, blobs) {
   if (!isRecord(value)) {
     return { ok: false, reason: "manifest.integrity 缺失" };
@@ -242,7 +245,13 @@ export function readBackupManifest(root, dbName, options = {}) {
   }
   return { ok: true, manifest: shape.manifest };
 }
-/** 校验 manifest 并校验备份库中每个 blob 的存在、大小和哈希。 @param {string} root @param {string} dbName @param {{allowMissing?:boolean}} [options] @returns {{ok:true,manifest:BackupManifest|null,blobs:{sha256:string,size:number}[]} | {ok:false,reason:string}} */
+/**
+ * 校验 manifest 并校验备份库里每一样实物：每个 blob 的存在 / 大小 / 哈希，以及
+ * `manifest.appData.dir` 那个目录的逐文件清单（名字 / 字节 / sha256）—— 应用数据那半
+ * 以前只判「目录在不在」，空目录 / 缺文件 / 同大小改过内容都照样放行。
+ *
+ * @param {string} root @param {string} dbName @param {{allowMissing?:boolean}} [options]
+ * @returns {{ok:true,manifest:BackupManifest|null,blobs:{sha256:string,size:number}[]} | {ok:false,reason:string}} */
 export function validateBackupManifest(root, dbName, options = {}) {
   const read = readBackupManifest(root, dbName, options);
   if (!read.ok) {
@@ -256,6 +265,10 @@ export function validateBackupManifest(root, dbName, options = {}) {
     if (!check.ok) {
       return check;
     }
+  }
+  const appData = verifyManifestAppData(root, read.manifest.appData);
+  if (!appData.ok) {
+    return appData;
   }
   return { ok: true, manifest: read.manifest, blobs: read.manifest.blobs };
 }
@@ -431,10 +444,8 @@ function importManifestsFromDir(root, fromDir, imported, skipped) {
 }
 /** 从导入目录复制缺失 CAS 对象与快照清单到本机备份目标。 @param {string} root @param {string} fromDir @returns {{imported:string[],skipped:string[]}} */
 export function importBackupCasFromDir(root, fromDir) {
-  /** @type {string[]} */
-  const imported = [];
-  /** @type {string[]} */
-  const skipped = [];
+  const imported = /** @type {string[]} */ ([]);
+  const skipped = /** @type {string[]} */ ([]);
   importObjectsFromDir(root, fromDir, imported, skipped);
   importManifestsFromDir(root, fromDir, imported, skipped);
   return { imported, skipped };

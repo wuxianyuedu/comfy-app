@@ -24,7 +24,10 @@ export const BACKUP_KEEP = 3;
  * 把恢复结果翻成给用户看的行（启动链三个入口共用一句话，别各写一份）。
  *
  * @param {{ status: "nothing-to-do" }
- *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string }
+ *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
+ *             appDataFiles?: number | null }
+ *         | { status: "partial", from: string, safetyBackup: string | null, appDataNote: string,
+ *             appDataReason: string, appDataSafety: string | null }
  *         | { status: "failed", reason: string, from: string | null }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
  */
@@ -43,6 +46,20 @@ export function restoreNotice(result) {
               : ""
           }${result.appDataNote ? ` ${result.appDataNote}` : ""}`,
         ],
+      };
+    }
+    case "partial": {
+      /* 库换好了、应用数据没换 —— 不许念成「恢复成功」，也不许压成 warn 一行的
+       * stderr：warn 档的头一句必须说清「只有数据库恢复了」。 */
+      return {
+        level: "warn",
+        lines: [
+          `数据库已从备份恢复（${result.from}），但**本机应用数据没有恢复**：${result.appDataReason}。`,
+          `恢复前的 data/ 已另存为 ${result.appDataSafety ?? "退路目录"}，需要时可手工取回；设置页「备份与恢复」里也会显示这一条。`,
+          result.safetyBackup
+            ? `数据库恢复前的那一份已另存为 ${result.safetyBackup}，需要回退时可在设置页选它。`
+            : "",
+        ].filter((line) => line !== ""),
       };
     }
     default: {

@@ -28,6 +28,23 @@ export type PendingRestore = {
   file: string;
 };
 
+/** 上一次恢复的落盘读数（由启动链写 `data/backups/restore-result.json`）。
+ *  `partial` = 数据库换好了、本机应用数据没换成 —— 界面要能看见这一条。 */
+export type LastRestore = {
+  /** 同套的本机应用数据备份目录名（这份恢复没带应用数据时 null）。 */
+  appDataDir: string | null;
+  /** 应用数据那一半失败的原因（`status: "restored"` 时 null）。 */
+  appDataReason: string | null;
+  /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
+  appDataSafety: string | null;
+  /** 真的拷回了几份应用数据文件（没恢复这一半时 null）。 */
+  appDataFiles: number | null;
+  at: string;
+  from: string;
+  safetyBackup: string | null;
+  status: "restored" | "partial";
+};
+
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
 export type AppDataBackupSet = {
   at: number | null;
@@ -47,6 +64,8 @@ export type UseSettingsBackup = {
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 上一次恢复的结果（没有恢复过 ⇒ null）。 */
+  lastRestore: LastRestore | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
   loading: boolean;
   pending: PendingRestore | null;
@@ -171,6 +190,7 @@ export function useSettingsBackup({
     backups: listQ.data?.backups ?? [],
     appDataBackups: listQ.data?.appDataBackups ?? [],
     pending: listQ.data?.pending ?? null,
+    lastRestore: listQ.data?.lastRestore ?? null,
     backupListError,
     retryBackupList,
     loading: listQ.isLoading,

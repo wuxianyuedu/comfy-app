@@ -166,6 +166,11 @@ export async function runStartupGates(ctx, target) {
   timeline?.end("db-restore");
   if (restore.status === "restored") {
     log(`数据库已从备份恢复（${restore.from}）`, "OK");
+  } else if (restore.status === "partial") {
+    log(
+      `数据库已从备份恢复（${restore.from}），但本机应用数据没有恢复：${restore.appDataReason}`,
+      "WARN",
+    );
   } else if (restore.status === "failed") {
     log(`数据库恢复没能完成：${restore.reason}`, "WARN");
   }

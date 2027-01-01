@@ -67,7 +67,8 @@ function cleanupDirectory(dir) {
  * 发布一份完整快照。
  * @param {string} root 应用根
  * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number}, now:Date, includeCas?:boolean }} input
- * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,
+ *                entries:{name:string,bytes:number,sha256:string}[],pruned:string[]}
  *              | {ok:false,reason:string} | {ok:false,nothing:true}, blobs:{count:number,copied:number,skipped:number},
  *              manifest:unknown, manifestPath:string|null }
  *          | { ok:false, reason:string }}
@@ -96,7 +97,12 @@ export function publishBackupSnapshot(root, input) {
     return { ok: false, reason: `应用数据备份失败：${stagedApp.reason}` };
   }
   const appDataInput = stagedApp.ok
-    ? { name: stagedApp.name, files: stagedApp.files, bytes: stagedApp.bytes }
+    ? {
+        name: stagedApp.name,
+        files: stagedApp.files,
+        bytes: stagedApp.bytes,
+        entries: stagedApp.entries,
+      }
     : null;
   const manifest = buildBackupManifest({
     dbName: path.basename(input.targetFile),
@@ -149,7 +155,8 @@ export function publishBackupSnapshot(root, input) {
     cleanupFile(input.tmpFile);
     return { ok: false, reason: `发布快照失败：${messageOf(error)}` };
   }
-  /** @type {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+  /** @type {{ok:true,name:string,dir:string,files:number,bytes:number,
+   *            entries:{name:string,bytes:number,sha256:string}[],pruned:string[]}
    *          | {ok:false,reason:string} | {ok:false,nothing:true}} */
   const appData = stagedApp.ok
     ? {
@@ -158,6 +165,7 @@ export function publishBackupSnapshot(root, input) {
         dir: stagedApp.targetDir,
         files: stagedApp.files,
         bytes: stagedApp.bytes,
+        entries: stagedApp.entries,
         pruned: [],
       }
     : { ok: false, nothing: true };

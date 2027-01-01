@@ -33,6 +33,7 @@ import {
   listAppDataBackupSets,
   listBackupEntries,
   readRestoreRequest,
+  readRestoreResult,
   requestRestore,
 } from "~/lib/db-backup/backup";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
@@ -381,6 +382,9 @@ export const settingRouter = createTRPCRouter({
        * 同刻成套，恢复时一起覆盖回 data/。 */
       appDataBackups: listAppDataBackupSets(process.cwd()),
       pending: readRestoreRequest(process.cwd()),
+      /* 上一次恢复的落盘读数（`restored` / `partial`）。`partial` = 数据库换好了、
+       * 本机应用数据没换成 —— 以前这件事只留一行 stderr，设置页看不见。 */
+      lastRestore: readRestoreResult(process.cwd()),
     };
   }),
 

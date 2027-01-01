@@ -252,19 +252,13 @@ export const RUNTIME_SCRIPTS = [
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：`dev-launcher.mjs` 顶层静态
-  // import 它的 `applyPendingRestoreAtBoot`（换文件必须排在起 Next 之前）——
-  // 缺这份就是整个编排器 ENOENT，与「缺一份内部分件」表现完全一样。
-  // `db-backup.mjs`（`pnpm db:backup` 的手动档）**不在**这里：它是给人敲的
-  // 命令，桌包里没有它也不影响任何运行时路径。
+  // 备份 / 恢复的唯一实现（D6）：`dev-launcher.mjs` 静态 import 它的 `applyPendingRestoreAtBoot`
+  // （换文件必须排在起 Next 之前）。`db-backup.mjs`（`pnpm db:backup` 手动档）不在桌包里。
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据备份 / 恢复的实现：`db-backup-core.mjs` 顶层静态 import 它的
-  // `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即 ENOENT，而表现只是
-  // 「双击没反应」。它当初漏登记过这一份清单，导致 `tests/dist-artifact-hygiene.test.ts`
-  // 长期红着（该测试核对清单覆盖编排器的相对 import 闭包）；新增内部分件必须同批
-  // 补这两份清单。
+  // 本机应用数据备份 / 恢复 + 逐文件清单：db-backup-core.mjs 静态 import 它们，缺一份即整个
+  // 编排器 ENOENT（表现只是「双击没反应」）；新增内部分件必须同批补这两份清单。
   "db/app-data-backup.mjs",
   // 统一的进程树回收入口：编排器收尾、Python 启动器的兜底补刀、Rust 壳的
   // `kill_sidecar` 补刀都调它（平台判据只此一份，见 AGENTS 硬规则 3），
@@ -397,9 +391,11 @@ export const RUNTIME_SCRIPTS = [
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
+// 应用数据逐文件清单 + 恢复链路（标记 / integrity_check / 两阶段 / 恢复读数）：
+// db-backup-core.mjs 静态 import，缺一份即 ENOENT。
+RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
- *
  * 为什么这里必须是白名单而不是再列一份黑名单：`bundle.resources` 从 ISSUE #1216
  * 起是真的会分发出去的东西（此前 `resources` 段是空的，`static/` 里多脏都没人看见），
  * 而 file tracing 每次升级都可能多带一个目录。**哪几样会在场，每台机、每一趟都不一样**：

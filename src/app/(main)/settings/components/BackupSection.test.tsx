@@ -37,6 +37,7 @@ function controller(
     backups: [],
     appDataBackups: [],
     pendingRestore: null,
+    lastRestore: null,
     backupListLoading: false,
     backupListError: null,
     retryBackupList: vi.fn(),
@@ -142,6 +143,51 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.queryByRole("button", { name: "已登记" })).toBeNull();
     // 反例：界面上不该出现任何「已经恢复了」的说法
     expect(screen.queryByText(/已恢复/)).toBeNull();
+  });
+
+  it("上一次恢复是 partial 时，界面把「应用数据没恢复」念出来（不是只留启动日志）", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "partial",
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: "db-backup-20261010-120100.sqlite",
+            appDataDir: "app-data-backup-20261010-120000",
+            appDataFiles: null,
+            appDataReason: "这份本机应用数据备份校验失败：缺少文件：llm-secret.key",
+            appDataSafety: "app-data-pre-restore-20261010-120100",
+          },
+        })}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/只完成了数据库那一半/);
+    expect(alert).toHaveTextContent(/缺少文件：llm-secret.key/);
+    expect(alert).toHaveTextContent(/app-data-pre-restore-20261010-120100/);
+    expect(alert).toHaveTextContent(/db-backup-20261010-120100\.sqlite/);
+  });
+
+  it("上一次恢复成功时不弹这条告警（不许把成功念成半成品）", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "restored",
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: null,
+            appDataDir: "app-data-backup-20261010-120000",
+            appDataFiles: 2,
+            appDataReason: null,
+            appDataSafety: null,
+          },
+        })}
+      />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/只完成了数据库那一半/)).toBeNull();
   });
 
   it("分区文案里说明「换文件之前会再做一份退路备份」", () => {

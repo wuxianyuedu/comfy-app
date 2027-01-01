@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+import { readAppDataEntries, verifyAppDataBackupDir } from "./app-data-entries.mjs";
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
@@ -93,7 +94,8 @@ function tempDirForName(backups, name) {
  * 把应用数据拷进临时目录（尚未发布为备份套）。调用方负责 commit 或 discard。
  * @param {string} root 应用根
  * @param {{ name?: string, now?: Date }} [options]
- * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number }
+ * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number,
+ *              entries: { name: string, bytes: number, sha256: string }[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -132,7 +134,21 @@ export function stageAppDataBackup(root, options = {}) {
       fs.copyFileSync(file.file, target);
       bytes += fs.statSync(target).size;
     }
-    return { ok: true, name, targetDir, tempDir, files: files.length, bytes };
+    /* 逐文件清单（名字 / 字节 / sha256）当场量：恢复前要拿它逐项比对目录实物，
+     * 否则「目录在但文件没了 / 被改了」判不出来。 */
+    const entries = readAppDataEntries(tempDir);
+    if (!entries.ok) {
+      throw new Error(`量应用数据清单失败：${entries.reason}`);
+    }
+    return {
+      ok: true,
+      name,
+      targetDir,
+      tempDir,
+      files: files.length,
+      bytes,
+      entries: entries.entries,
+    };
   } catch (error) {
     if (tempDir !== "") {
       discardStagedAppDataBackup(tempDir);
@@ -172,7 +188,8 @@ export function discardStagedAppDataBackup(tempDir) {
  *
  * @param {string} root 应用根
  * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
- * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[] }
+ * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number,
+ *              entries: { name: string, bytes: number, sha256: string }[], pruned: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -194,6 +211,7 @@ export function createAppDataBackup(root, options = {}) {
     dir: staged.targetDir,
     files: staged.files,
     bytes: staged.bytes,
+    entries: staged.entries,
     pruned,
   };
 }
@@ -287,12 +305,17 @@ export function pruneAppDataBackups(root, keep, protect = []) {
 /**
  * 恢复本机应用数据：把 `app-data-backup-*` 里的文件拷回 `data/`。
  *
- * 覆盖前先把当前 `data/` 顶层文件存一份退路（`app-data-pre-restore-<时刻>/`）——
- * 与数据库恢复的「先做退路备份」同一条纪律。
+ * 三条纪律（与数据库恢复同一档）：
+ *   · **先校验、后动手**：目录实物与清单（`expected`，逐文件名字 / 字节 / sha256）逐项
+ *     比对，不一致直接拒 —— 空目录 / 缺文件 / 同大小改过内容都不许算成功；
+ *   · 覆盖前先把当前 `data/` 顶层文件存一份退路（`app-data-pre-restore-<时刻>/`）；
+ *   · 复制中途失败**回滚已改的 data/**（不留半恢复），且把已建好的退路目录名如实返回
+ *     （人得知道去哪儿取回旧数据）。
  *
  * @param {string} root 应用根
  * @param {string} dirName 备份套名（`app-data-backup-…`，必须是 listAppDataBackups 里那批之一）
- * @param {{ now?: Date | undefined }} [options]
+ * @param {{ now?: Date | undefined, expected?: import("./app-data-entries.mjs").AppDataExpectation | null | undefined }} [options]
+ *   `expected` = 快照清单里 `appData` 那一段（给了就按逐文件清单比，没给只按目录非空判）。
  * @returns {{ ok: true, files: number, safety: string }
  *          | { ok: false, reason: string, safety: string | null }}
  */
@@ -302,21 +325,104 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
   if (!APP_DATA_DIR_RE.test(dirName) || !fs.existsSync(source)) {
     return { ok: false, reason: `找不到这份本机应用数据备份：${dirName}`, safety: null };
   }
+  /* 换文件之前先校验目录实物：这一步在碰 `data/` 之前做，失败就一点现场都不动。 */
+  const verified = verifyAppDataBackupDir(source, options.expected ?? null);
+  if (!verified.ok) {
+    return {
+      ok: false,
+      reason: `这份本机应用数据备份（${dirName}）校验失败：${verified.reason}`,
+      safety: null,
+    };
+  }
   const dataDir = path.join(root, APP_DATA_DIR);
   const safety = path.join(backupsDir(root), `${PRE_RESTORE_PREFIX}${stampOf(now)}`);
+  const safetyName = path.basename(safety);
   try {
     fs.mkdirSync(safety, { recursive: true });
     for (const file of listAppDataFiles(root)) {
       fs.copyFileSync(file.file, path.join(safety, file.name));
     }
-    fs.mkdirSync(dataDir, { recursive: true });
-    for (const item of fs.readdirSync(source)) {
-      fs.copyFileSync(path.join(source, item), path.join(dataDir, item));
-    }
   } catch (error) {
-    return { ok: false, reason: `恢复失败：${messageOf(error)}`, safety: null };
+    return { ok: false, reason: `留退路失败：${messageOf(error)}`, safety: null };
   }
-  return { ok: true, files: 0, safety: path.basename(safety) };
+  const applied = applyAppDataEntries(source, verified.entries, dataDir);
+  if (!applied.ok) {
+    const back = rollbackAppData(safety, dataDir, applied.written);
+    return {
+      ok: false,
+      reason:
+        `恢复失败：${applied.reason}（已把 data/ 回滚到恢复前；` +
+        `退路目录 ${safetyName}${back.ok ? "" : `，回滚也失败：${back.reason}`}）`,
+      safety: safetyName,
+    };
+  }
+  return { ok: true, files: applied.files, safety: safetyName };
+}
+
+/**
+ * 把已校验的那批文件从备份套拷进 `data/`。
+ *
+ * 逐份「同目录临时名 → rename」：中途失败时不会在 `data/` 落下半份文件
+ * （回滚由调用方按退路目录做，见 `rollbackAppData`）。
+ *
+ * @param {string} source 备份套目录
+ * @param {{ name: string }[]} entries 清单
+ * @param {string} dataDir 目标 `data/`
+ * @returns {{ ok: true, files: number } | { ok: false, reason: string, written: string[] }}
+ */
+function applyAppDataEntries(source, entries, dataDir) {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+  } catch (error) {
+    return { ok: false, reason: `建不了 data/ 目录：${messageOf(error)}`, written: [] };
+  }
+  /** @type {string[]} */
+  const written = [];
+  for (const entry of entries) {
+    const target = path.join(dataDir, entry.name);
+    const temp = path.join(dataDir, `.${entry.name}.${process.pid}.${Date.now()}.partial`);
+    try {
+      fs.copyFileSync(path.join(source, entry.name), temp);
+      fs.renameSync(temp, target);
+      written.push(entry.name);
+    } catch (error) {
+      try {
+        fs.rmSync(temp, { force: true });
+      } catch {
+        /* catch-ignore: 临时件清理失败不覆盖原错误 */
+      }
+      return { ok: false, reason: `复制 ${entry.name} 失败：${messageOf(error)}`, written };
+    }
+  }
+  return { ok: true, files: entries.length };
+}
+
+/**
+ * 恢复失败时把 `data/` 退回恢复前的样子。
+ *
+ * **只动这次真的写过的那几份**（`written`）：退路里有的一律拷回，退路里没有的
+ * （= 备份里新多出来的那份）删掉。按名单收，不按 `readdirSync` 收 —— 那会把
+ * `data/backups/` 这类与本次恢复无关的目录一起卷进来。
+ *
+ * @param {string} safety 退路目录（恢复前 `data/` 顶层文件的副本）
+ * @param {string} dataDir 目标 `data/`
+ * @param {string[]} written 这次已经落进 `data/` 的文件名
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+function rollbackAppData(safety, dataDir, written) {
+  try {
+    const saved = new Set(fs.readdirSync(safety));
+    for (const name of written) {
+      if (saved.has(name)) {
+        fs.copyFileSync(path.join(safety, name), path.join(dataDir, name));
+      } else {
+        fs.rmSync(path.join(dataDir, name), { force: true });
+      }
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: messageOf(error) };
+  }
 }
 
 /**

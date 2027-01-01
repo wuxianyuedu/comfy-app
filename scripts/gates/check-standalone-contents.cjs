@@ -87,27 +87,23 @@ const ALLOWED_SCRIPTS = new Set([
   "app-service-exit.mjs",
   "devtools/env-preflight.mjs",
   "db/db-schema-state.mjs",
-  // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
-  "db/db-schema-state-parts.mjs",
+  "db/db-schema-state-parts.mjs", // 拆件带出的 schema 提示文案分片
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 顶层静态 import 它（换文件必须排在起
-  // Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 静态 import 它（换文件必须排在起 Next 之前）。
   "db/db-backup-core.mjs",
-  // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
-  "db/db-backup-core-parts.mjs",
-  "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
+  "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core.mjs 静态 import）
+  "db/app-data-backup.mjs",
+  "db/app-data-entries.mjs",
   "db/backup-cas.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
+  "db/restore-pipeline.mjs",
   "reap-process.mjs",
-  // ComfyUI 执行器独立宿主（P3 §5 第 2 期 · Phase 2-C）：由 dev-launcher.mjs
-  // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。
-  // 与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // ComfyUI 执行器独立宿主（Phase 2-C）：dev-launcher.mjs 在 COMFY_EXECUTOR=host
+  // 灰度下起它；与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源，缺一份即红。
   "executor-host.mjs",
   "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（与 RUNTIME_SCRIPTS 同源）
-  // 宿主的预编译运行时图 + 构建清单（3-E1，ISSUE #1169）：构建期产出、不在仓库
-  // 源码里，与 RUNTIME_SCRIPTS 同源登记（漂移的两头都难查：剔除侧漏 = 产物缺件，
-  // 检查侧漏 = 把合法产物判成违规）。
+  // 宿主的预编译运行时图 + 构建清单（构建期产出、不在仓库源码里）。
   "executor-host.runtime.mjs",
   "executor-host.build.json",
   // 协作活动流来源（ISSUE #5251）：dev-launcher.mjs 顶层静态 import，缺它编排器
@@ -327,10 +323,7 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  return ALLOWED_SRC_FILES.some((allowed) => {
-    const full = `src/${allowed}`;
-    return rel === full || full.startsWith(`${rel}/`);
-  });
+  return ALLOWED_SRC_FILES.some((a) => rel === `src/${a}` || `src/${a}`.startsWith(`${rel}/`));
 }
 
 /**
@@ -666,8 +659,7 @@ function main() {
 
 /**
  * 只在「被当作脚本执行」时跑：被 `require` 时（`tests/dist-artifact-hygiene.test.ts`
- * 要把两份清单拿来**逐字比对**）绝不能顺手 `process.exit` —— 那会把测试进程带走，
- * 而「比对代码在、但一条都没真的比过」正是这类清单判据最难发现的失效形态。
+ * 要把两份清单拿来逐字比对）绝不能顺手 `process.exit` —— 那会把测试进程带走。
  */
 if (require.main === module) {
   process.exit(main());

@@ -19,7 +19,7 @@ import { fmtBytes } from "~/lib/format-bytes";
 import { formatLocalStamp } from "~/lib/time-format";
 
 import { StatusButton } from "~/components/ui/service-status-row";
-import type { BackupEntry } from "../hooks/use-settings-page-backup";
+import type { BackupEntry, LastRestore } from "../hooks/use-settings-page-backup";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 
 /** 一份备份的展示行：名字（= 认人用的那个标识）+ 时刻 + 大小。 */
@@ -70,6 +70,45 @@ const BackupRow = ({
   );
 };
 
+/**
+ * 上一次恢复**只成了一半**（数据库换好了、本机应用数据没换）的那条告警。
+ * `partial` 不许只留一行启动日志 —— 恢复完再登记新的一份时这一条仍留着：
+ * 它说的是已经发生的事，不是待办。不是 `partial` 就什么都不渲染。
+ */
+const PartialRestoreNotice = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
+  if (lastRestore === null || lastRestore.status !== "partial") {
+    return null;
+  }
+  return (
+    <div
+      className="border-destructive/30 bg-destructive/10 mb-3 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+      role="alert"
+    >
+      <p className="text-danger-strong">
+        上一次恢复（<code>{lastRestore.from}</code>）<strong>只完成了数据库那一半</strong>
+        ：本机应用数据没有恢复 —— {lastRestore.appDataReason ?? "原因未记录"}。
+      </p>
+      <p className="text-ink-soft mt-1">
+        恢复前的 <code>data/</code> 已另存为 <code>{lastRestore.appDataSafety ?? "退路目录"}</code>
+        ，需要时可手工取回
+        {lastRestore.safetyBackup ? `；数据库那一份的退路是 ${lastRestore.safetyBackup}` : ""}。
+      </p>
+    </div>
+  );
+};
+
+/** 数据库备份名 → 同刻的本机应用数据备份套名（同刻才配成一套；认不出时 null）。 */
+function pairedAppDataDir(
+  appDataBackups: ReadySettingsPageController["appDataBackups"],
+  dbName: string,
+): string | null {
+  const stamp = stampOfDbBackup(dbName);
+  if (stamp === null) {
+    return null;
+  }
+  return appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
+}
+
 /** 数据库备份名里的时刻段（`YYYYMMDD-HHmmss`）—— 与本机应用数据备份的目录名
  *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
 function stampOfDbBackup(name: string): string | null {
@@ -93,15 +132,6 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
   }, [confirming]);
   /* 「从指定目录导入」的路径输入（#3732）。 */
   const [importDir, setImportDir] = useState("");
-
-  /** 数据库备份名 → 同刻的本机应用数据备份套（#3732）。 */
-  const pairedAppDataDir = (dbName: string): string | null => {
-    const stamp = stampOfDbBackup(dbName);
-    if (stamp === null) {
-      return null;
-    }
-    return c.appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
-  };
 
   return (
     <>
@@ -171,6 +201,8 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           </div>
         )}
 
+        <PartialRestoreNotice lastRestore={c.lastRestore} />
+
         {c.backupListLoading ? (
           <div aria-live="polite" className="flex flex-col gap-2" role="status">
             <span className="text-ink-muted text-xs">正在读取备份清单…</span>
@@ -203,9 +235,12 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
                 <BackupRow
                   disabled={c.restoreBusy || c.backupBusy || c.importBusy}
                   entry={entry}
-                  hasAppData={pairedAppDataDir(entry.name) !== null}
+                  hasAppData={pairedAppDataDir(c.appDataBackups, entry.name) !== null}
                   onRestore={(name) => {
-                    setConfirming({ name, appDataDir: pairedAppDataDir(name) });
+                    setConfirming({
+                      name,
+                      appDataDir: pairedAppDataDir(c.appDataBackups, name),
+                    });
                   }}
                   pending={c.pendingRestore?.file === entry.name}
                 />
