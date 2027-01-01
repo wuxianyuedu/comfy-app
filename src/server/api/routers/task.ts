@@ -107,6 +107,10 @@ function buildTaskCard(
   const durationText = deriveDurationText(task.params);
   const checkpoint = typeof p["checkpoint"] === "string" ? p["checkpoint"] : null;
   const templateId = typeof p["workflow"] === "string" ? p["workflow"] : null;
+  const retriedTaskId =
+    typeof p["retriedTaskId"] === "string" && p["retriedTaskId"] !== "" ? p["retriedTaskId"] : null;
+  const retriedAt =
+    typeof p["retriedAt"] === "string" && p["retriedAt"] !== "" ? p["retriedAt"] : null;
   const media = resolveTaskCardMedia(task.images);
   return {
     id: task.id,
@@ -135,6 +139,8 @@ function buildTaskCard(
     projectId: task.projectId ?? null,
     progress: task.progress,
     error: task.error ?? null,
+    retriedTaskId,
+    retriedAt,
   };
 }
 

@@ -55,6 +55,8 @@ function row(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): QueueRo
     projectId: null,
     progress: 0,
     error: null,
+    retriedAt: null,
+    retriedTaskId: null,
     ...over,
   };
 }

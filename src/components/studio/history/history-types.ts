@@ -32,6 +32,8 @@ export type TaskItem = {
   prompt: string;
   /** 本次任务实际用到的参考图文件名（去重保序），与详情弹窗同一份派生。 */
   referenceImages?: Array<string> | null;
+  retriedAt?: string | null;
+  retriedTaskId?: string | null;
   /** 尺寸短标签（如 `1:1 · 1MP` / `1920×1080`），读不到为 null。 */
   sizeText?: string | null;
   status: string;

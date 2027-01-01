@@ -38,6 +38,8 @@ function row(index: number): QueueRow {
     projectId: null,
     progress: 100,
     error: null,
+    retriedAt: null,
+    retriedTaskId: null,
   };
 }
 

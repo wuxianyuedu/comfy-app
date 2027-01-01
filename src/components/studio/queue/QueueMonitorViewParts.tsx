@@ -15,6 +15,7 @@ import { displayValue } from "~/lib/display-value";
 import { taskStatusLabel } from "~/lib/task-state";
 
 import type { QueueMonitorController, RunningCardView } from "./hooks/use-queue-monitor";
+import type { QueueTaskLogTarget } from "./QueueTaskLogModal";
 import type { QueueRow } from "./queue-monitor-config";
 import { Field, RunningDetails, SectionHeading } from "./QueueMonitorParts";
 import { QueueRowVirtualList } from "./QueueRowVirtualList";
@@ -124,7 +125,7 @@ export const QueueListSections = ({
     moveToPosition: (row: QueueRow, position: number) => void;
     moveUp: (row: QueueRow) => void;
     openFolder: (row: QueueRow) => void;
-    openLog: (row: QueueRow) => void;
+    openLog: (task: QueueTaskLogTarget) => void;
     retry: (row: QueueRow) => void;
     toggleParams: (id: string) => void;
   };
