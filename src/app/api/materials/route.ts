@@ -22,6 +22,8 @@ import {
   visibleMaterialScopes,
   type MaterialItem,
 } from "~/lib/media/materials";
+import { stemOfPath } from "~/lib/media/mime-ext";
+import { validateUploadedFile } from "~/lib/media/upload-validation";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 import { moveToTrash } from "~/lib/trash/trash-store.server";
 
@@ -257,10 +259,22 @@ export async function POST(req: NextRequest) {
     }
     const { file, folder, scope } = validated;
 
-    const safeName = sanitizeFileName(file.name);
-    if (safeName === null || safeName === "") {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const validation = validateUploadedFile({
+      allowedMime: ALLOWED_MIME,
+      bytes: buf,
+      declaredMime: file.type,
+      fileName: file.name,
+    });
+    if (!validation.ok) {
+      return badRequest(validation.reason);
+    }
+    /* 落盘名只保留清理后的主文件名，后缀由已校验的 MIME 推导，不采用客户端后缀。 */
+    const safeStem = sanitizeFileName(stemOfPath(file.name));
+    if (safeStem === null || safeStem === "") {
       return badRequest("文件名不合法");
     }
+    const safeName = `${safeStem}.${validation.ext}`;
 
     const dir = folderDir(scope, folder);
     if (dir === null || dir === "") {
@@ -268,7 +282,6 @@ export async function POST(req: NextRequest) {
     }
     await fs.mkdir(dir, { recursive: true });
 
-    const buf = Buffer.from(await file.arrayBuffer());
     const finalName = await writeUniqueMaterial(dir, safeName, buf);
 
     return NextResponse.json({
