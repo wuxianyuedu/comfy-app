@@ -182,3 +182,19 @@ describe("落点", () => {
     expect(fs.existsSync(path.join(root, made.name))).toBe(false);
   });
 });
+
+describe("setting.backupArtifactsCheck", () => {
+  it("主动体检返回读数并写入最近一次结果", async () => {
+    const caller = createCaller(makeCtx());
+    const result = await caller.backupArtifactsCheck();
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.status).toBe("ok");
+    expect(result.total).toBe(0);
+
+    const listed = await caller.backupList();
+    expect(listed.lastArtifactsCheck?.status).toBe("ok");
+  });
+});
