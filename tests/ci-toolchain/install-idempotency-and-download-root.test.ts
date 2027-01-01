@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：装过就不装 / 下载根由外面给 / 量「到得了哪」。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

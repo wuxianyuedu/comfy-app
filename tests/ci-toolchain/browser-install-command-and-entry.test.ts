@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：浏览器安装命令行 / 执行入口 / 注入面 / JS 入口。
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

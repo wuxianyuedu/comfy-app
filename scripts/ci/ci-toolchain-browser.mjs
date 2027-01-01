@@ -342,7 +342,7 @@ function noopSection() {}
  * 本步在流水线上排在 `Install dependencies` **之后**，但那不是这里能赖的前提
  * （顺序会变）。而这一条只回答「文件落没落地」——「能不能真起来」那一层由
  * `e2e/support/preflight-browser.mjs`（`e2e-run.mjs` 起 Playwright 之前那一探，
- * 判据是**真 launch**）与这份文件的用例（`tests/ci-toolchain-selfcheck.test.ts`
+ * 判据是**真 launch**）与这份文件的用例（`tests/ci-toolchain/browser-install-command-and-entry.test.ts`
  * 的「装完必须复验」那一组）守着，不在这里重判。
  *
  * ## 为什么要问**两个**根
