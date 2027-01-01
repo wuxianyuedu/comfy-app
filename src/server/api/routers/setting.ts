@@ -32,8 +32,8 @@ import {
   importBackupFromDirectory,
   listAppDataBackupSets,
   listBackupEntries,
+  readRestoreReport,
   readRestoreRequest,
-  readRestoreResult,
   requestRestore,
 } from "~/lib/db-backup/backup";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
@@ -382,9 +382,10 @@ export const settingRouter = createTRPCRouter({
        * 同刻成套，恢复时一起覆盖回 data/。 */
       appDataBackups: listAppDataBackupSets(process.cwd()),
       pending: readRestoreRequest(process.cwd()),
-      /* 上一次恢复的落盘读数（`restored` / `partial`）。`partial` = 数据库换好了、
-       * 本机应用数据没换成 —— 以前这件事只留一行 stderr，设置页看不见。 */
-      lastRestore: readRestoreResult(process.cwd()),
+      /* 上一次恢复的读数（启动链落盘的那份 `last-restore.json`）：库里引用的产物
+       * 有没有缺、缺多少，以及 `partial`（库换了、本机应用数据没换成）那一档 ——
+       * 「恢复完了」不等于「东西都在」，也两件都让设置页说得出来。 */
+      lastRestore: readRestoreReport(process.cwd()),
     };
   }),
 

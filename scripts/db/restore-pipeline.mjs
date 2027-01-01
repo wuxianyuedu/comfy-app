@@ -18,9 +18,6 @@ import { validateBackupManifest } from "./backup-manifest.mjs";
 /** 待恢复标记的文件名（落在备份目录里，与备份同一处可见）。 */
 export const RESTORE_MARKER = "restore-request.json";
 
-/** 上一次恢复结果的文件名（设置页读它：「只有一半成了」这件事要持久可见）。 */
-const RESTORE_RESULT_FILE = "restore-result.json";
-
 /** 备份目录：`<应用根>/data/backups/`（与 `db-backup-core.mjs` 的 `backupDir` 同一落点）。
  *  @param {string} root 应用根 @returns {string} */
 function backupDirOf(root) {
@@ -31,12 +28,6 @@ function backupDirOf(root) {
  *  @param {string} root 应用根 @returns {string} */
 export function restoreMarkerPath(root) {
   return path.join(backupDirOf(root), RESTORE_MARKER);
-}
-
-/** 上一次恢复结果的路径。
- *  @param {string} root 应用根 @returns {string} */
-export function restoreResultPath(root) {
-  return path.join(backupDirOf(root), RESTORE_RESULT_FILE);
 }
 
 /**
@@ -265,63 +256,4 @@ export function applyAppDataAfterSwap(root, input) {
     reason: restored.reason,
     safety: restored.safety,
   };
-}
-
-/**
- * @typedef {{ status: "restored" | "partial", at: string, from: string,
- *   safetyBackup: string | null, appDataDir: string | null, appDataFiles: number | null,
- *   appDataReason: string | null, appDataSafety: string | null }} RestoreRecord
- */
-
-/**
- * 读上一次恢复的结果（没有 / 读不通 / 形状不对 ⇒ null）。
- * @param {string} root 应用根
- * @returns {RestoreRecord | null}
- */
-export function readRestoreResult(root) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(restoreResultPath(root), "utf8"));
-    if (!parsed || typeof parsed !== "object") {
-      return null;
-    }
-    const status = parsed["status"];
-    if (status !== "restored" && status !== "partial") {
-      return null;
-    }
-    if (typeof parsed["from"] !== "string" || typeof parsed["at"] !== "string") {
-      return null;
-    }
-    /** 取字符串格（缺省 / 非字符串 ⇒ null）。 @param {string} key @returns {string | null} */
-    const text = (key) => (typeof parsed[key] === "string" ? parsed[key] : null);
-    return {
-      status,
-      at: parsed["at"],
-      from: parsed["from"],
-      safetyBackup: text("safetyBackup"),
-      appDataDir: text("appDataDir"),
-      appDataFiles: Number.isInteger(parsed["appDataFiles"])
-        ? Number(parsed["appDataFiles"])
-        : null,
-      appDataReason: text("appDataReason"),
-      appDataSafety: text("appDataSafety"),
-    };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 写一次恢复结果。写不下去只是读数缺失 —— 恢复本身已经发生，不因读不出来推翻它。
- * @param {string} root 应用根
- * @param {RestoreRecord} record 这次恢复的读数
- * @returns {void}
- */
-export function writeRestoreResult(root, record) {
-  try {
-    const file = restoreResultPath(root);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(record)}\n`, "utf8");
-  } catch {
-    /* catch-ignore: 退路读数写不下去不改变恢复结论（结论已由返回值给出） */
-  }
 }

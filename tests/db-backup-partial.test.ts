@@ -4,7 +4,7 @@
  * 现场：数据库已经换好、同套的本机应用数据没换成（目录被清空 / 缺文件 / 内容被改）。
  * 那条路原先只折成 `appDataNote` 一行、启动日志写一句就没了，设置页看不到 —— 结论仍是
  * `status: "restored"`。现在必须落成 `partial`，且三个出口都说得出来：返回值、
- * 启动链的告警句、落盘的 `restore-result.json`（设置页读它）。
+ * 启动链的告警句、落盘的 `last-restore.json`（设置页读它）。
  */
 import fs from "node:fs";
 import os from "node:os";

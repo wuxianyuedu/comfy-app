@@ -9,5 +9,5 @@
   返回已建好的退路目录名（此前丢成 `null`），并按「这次写过的那几份」把 `data/` 回滚
   到恢复前 —— 不留半恢复现场。
 - 数据库已换好但应用数据恢复失败时，结果不再是 `status: "restored"`：新增
-  `status: "partial"`（启动链念告警句、说明只有数据库恢复了），并落一份
-  `data/backups/restore-result.json` 读数，设置页「备份与恢复」能看见这条告警。
+  `status: "partial"`（启动链念告警句、说明只有数据库恢复了），并把这半档记进
+  `data/backups/last-restore.json` 读数，设置页「备份与恢复」能看见这条告警。

@@ -257,9 +257,12 @@ export const RUNTIME_SCRIPTS = [
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据备份 / 恢复 + 逐文件清单：db-backup-core.mjs 静态 import 它们，缺一份即整个
-  // 编排器 ENOENT（表现只是「双击没反应」）；新增内部分件必须同批补这两份清单。
+  // 本机应用数据 / 产物备份的实现：`db-backup-core.mjs` 顶层静态 import 它们 —— 缺
+  // 一份同样是加载即 ENOENT（表现只是「双击没反应」）。新增内部分件必须同批补上
+  // 这份清单与 `check-standalone-contents.cjs` 的 `ALLOWED_SCRIPTS`。
   "db/app-data-backup.mjs",
+  "db/backup-artifacts.mjs",
+  "db/backup-cleanup.mjs",
   // 统一的进程树回收入口：编排器收尾、Python 启动器的兜底补刀、Rust 壳的
   // `kill_sidecar` 补刀都调它（平台判据只此一份，见 AGENTS 硬规则 3），
   // 连同它 import 的 kill-process-tree 一起缺不了。
@@ -347,11 +350,11 @@ export const RUNTIME_SCRIPTS = [
   // 与上面同款：整个编排器加载即 ERR_MODULE_NOT_FOUND。
   "launcher-core/server-timings.mjs",
   // 运行期「陈旧路由表」自愈与它的归因纯函数：`ready-wait.mjs` 与本模块都由
-  // `dev-launcher.mjs` 顶层静态 import（自愈只在这两份里，见
-  // `tests/dev-launcher-runtime-heal.test.ts` 的接线断言）—— 缺任一份同样是整个
-  // 编排器加载即 `ERR_MODULE_NOT_FOUND`，桌包重新编排一次的表现只是「双击没反应」。
+  // `dev-launcher.mjs` 顶层静态 import（接线断言见 tests/dev-launcher-runtime-heal.test.ts）
+  // 而它又静态 import 依赖面的唯一出处 —— 四份缺任一份都是加载期 `ERR_MODULE_NOT_FOUND`。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 收成一处，#2072 把 launcher 也接上）：
   // `launcher-core/run.mjs` 顶层静态 import 它 —— 少这份同样是整个编排器在加载期
   // `ERR_MODULE_NOT_FOUND`，桌包脱离仓库重新编排一次的表现只是「双击没反应」，

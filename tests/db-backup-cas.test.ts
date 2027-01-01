@@ -17,7 +17,7 @@ import {
   createBackup,
   listBackups,
   readRestoreRequest,
-  readRestoreResult,
+  readRestoreReport,
   requestRestore,
   verifyBackupFile,
 } from "../scripts/db/db-backup-core.mjs";
@@ -159,6 +159,8 @@ describe("CAS 增量备份与恢复", () => {
       algorithm: "sha256",
       blobCount: 1,
       totalBytes: firstBlob.size,
+      artifactCount: 0,
+      artifactBytes: 0,
     });
     expect(manifest1.database.file).toBe(first.name);
     expect(manifest1.database.tables).toBeGreaterThan(0);
@@ -248,7 +250,7 @@ describe("CAS 增量备份与恢复", () => {
     }
     /* data/ 只有一份 app-settings.json —— 读数得是 1，不是 0 */
     expect(result.appDataFiles).toBe(1);
-    const record = readRestoreResult(root);
+    const record = readRestoreReport(root);
     expect(record).toMatchObject({ status: "restored", from: made.name, appDataFiles: 1 });
     expect(record?.appDataReason).toBeNull();
   });
@@ -372,7 +374,7 @@ describe("CAS 增量备份与恢复", () => {
     /* 退路目录名不丢 */
     expect(result.appDataSafety ?? "").toContain("app-data-pre-restore-");
     /* 落盘：设置页读得到（不是只留一行 stderr） */
-    const record = readRestoreResult(root);
+    const record = readRestoreReport(root);
     expect(record).toMatchObject({ status: "partial", from: made.name });
     expect(record?.appDataReason).toContain("EACCES");
     expect(record?.appDataFiles).toBeNull();

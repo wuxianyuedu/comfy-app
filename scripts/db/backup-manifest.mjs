@@ -1,8 +1,10 @@
 // 快照 manifest 的读写、校验、显式 CAS 清理与跨目录导入（纯 Node 宿主，`.mjs`）。
 //
 // 每份快照在 `<backupRoot>/snapshots/<快照键>/manifest.json` 记录快照时间、
-// 数据库 / 应用数据引用、每个 blob 的 sha256 / size 与完整性摘要。恢复前逐项校验；
-// 轮转只删快照元数据，未引用的 CAS 对象须由显式清理释放。
+// 数据库 / 应用数据引用、每个 blob 的 sha256 / size 与完整性摘要，以及 `generated/`
+// 下非 CAS 产物（任务产物 / 成片 / 素材）的「相对路径 → sha256 + size」清单（`artifacts`）。
+// 恢复前逐项校验；轮转只删快照元数据，未引用的对象须由显式清理释放 —— 清理时
+// `artifacts` 引用的 blob 与 `blobs` 同等被认作「在用」。
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -27,6 +29,7 @@ import {
   validateAppDataEntries,
   verifyManifestAppData,
 } from "./app-data-entries.mjs";
+import { validateArtifactsSection } from "./backup-artifacts.mjs";
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 const APP_DATA_KEY_RE = /^app-data-backup-(?<key>\d{8}-\d{6}(?:-\d+)?)$/;
@@ -35,10 +38,14 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 /**
+ * @typedef {{ path:string, sha256:string, size:number }} BackupArtifactItem
+ */
+/**
  * @typedef {{ version:number, createdAt:string, database:{file:string,size:number,tables:number},
  *   appData:{dir:string,files:number,bytes:number,
  *            entries:{name:string,bytes:number,sha256:string}[]|null}|null, blobs:{sha256:string,size:number}[],
- *   integrity:{algorithm:string,blobCount:number,totalBytes:number} }} BackupManifest
+ *   artifacts:BackupArtifactItem[],
+ *   integrity:{algorithm:string,blobCount:number,totalBytes:number,artifactCount:number,artifactBytes:number} }} BackupManifest
  */
 /** 对文件执行 fsync。 @param {string} file @returns {void} */
 function fsyncFileSync(file) {
@@ -49,21 +56,31 @@ function fsyncFileSync(file) {
     fs.closeSync(fd);
   }
 }
-/** 构造快照 manifest 对象。
- *  @param {{dbName:string, dbSize:number, dbTables:number, appData:{name:string,files:number,bytes:number,entries:{name:string,bytes:number,sha256:string}[]}|null, blobs:{sha256:string,size:number}[], now:Date}} input
- *  @returns {BackupManifest} */
+/**
+ * 构造快照 manifest 对象。
+ * @param {{dbName:string, dbSize:number, dbTables:number, appData:{name:string,files:number,bytes:number,entries:{name:string,bytes:number,sha256:string}[]}|null, blobs:{sha256:string,size:number}[], artifacts?:BackupArtifactItem[], now:Date}} input
+ * @returns {BackupManifest}
+ */
 export function buildBackupManifest(input) {
   const blobs = input.blobs.map((blob) => ({ sha256: blob.sha256, size: blob.size }));
+  const artifacts = (input.artifacts ?? []).map((item) => ({
+    path: item.path,
+    sha256: item.sha256,
+    size: item.size,
+  }));
   return {
     version: 1,
     createdAt: input.now.toISOString(),
     database: { file: input.dbName, size: input.dbSize, tables: input.dbTables },
     appData: appDataOf(input.appData),
     blobs,
+    artifacts,
     integrity: {
       algorithm: "sha256",
       blobCount: blobs.length,
       totalBytes: blobs.reduce((sum, blob) => sum + blob.size, 0),
+      artifactCount: artifacts.length,
+      artifactBytes: artifacts.reduce((sum, item) => sum + item.size, 0),
     },
   };
 }
@@ -145,9 +162,8 @@ function validateBlobsSection(value) {
   }
   return { ok: true, value: blobs };
 }
-/** 校验完整性摘要与 blobs 一致。 @param {unknown} value @param {{sha256:string,size:number}[]} blobs
- *  @returns {{ok:true,value:{algorithm:string,blobCount:number,totalBytes:number}} | {ok:false,reason:string}} */
-function validateIntegritySection(value, blobs) {
+/** 校验完整性摘要与 blobs / artifacts 一致。 @param {unknown} value @param {{sha256:string,size:number}[]} blobs @param {BackupArtifactItem[]} artifacts @returns {{ok:true,value:{algorithm:string,blobCount:number,totalBytes:number,artifactCount:number,artifactBytes:number}} | {ok:false,reason:string}} */
+function validateIntegritySection(value, blobs, artifacts) {
   if (!isRecord(value)) {
     return { ok: false, reason: "manifest.integrity 缺失" };
   }
@@ -167,10 +183,34 @@ function validateIntegritySection(value, blobs) {
   if (!Number.isInteger(integrity["totalBytes"]) || Number(integrity["totalBytes"]) !== totalBytes) {
     return { ok: false, reason: "manifest.integrity.totalBytes 与 blobs 总大小不符" };
   }
-  return { ok: true, value: { algorithm: "sha256", blobCount: blobs.length, totalBytes } };
+  const artifactBytes = artifacts.reduce((sum, item) => sum + item.size, 0);
+  const artifactCount = integrity["artifactCount"];
+  const artifactTotal = integrity["artifactBytes"];
+  if (artifactCount !== undefined || artifactTotal !== undefined) {
+    // oxfmt-ignore
+    if (!Number.isInteger(artifactCount) || Number(artifactCount) !== artifacts.length) {
+      return { ok: false, reason: "manifest.integrity.artifactCount 与 artifacts 数量不符" };
+    }
+    // oxfmt-ignore
+    if (!Number.isInteger(artifactTotal) || Number(artifactTotal) !== artifactBytes) {
+      return { ok: false, reason: "manifest.integrity.artifactBytes 与 artifacts 总大小不符" };
+    }
+  } else if (artifacts.length > 0) {
+    return { ok: false, reason: "manifest.integrity 缺 artifactCount / artifactBytes" };
+  }
+  return {
+    ok: true,
+    value: {
+      algorithm: "sha256",
+      blobCount: blobs.length,
+      totalBytes,
+      artifactCount: artifacts.length,
+      artifactBytes,
+    },
+  };
 }
 /** 校验 manifest 形状（不访问 blob 文件）。 @param {unknown} value @param {string} dbName @returns {{ok:true,manifest:BackupManifest} | {ok:false,reason:string}} */
-function validateManifestShape(value, dbName) {
+export function validateManifestShape(value, dbName) {
   if (!isRecord(value)) {
     return { ok: false, reason: "manifest 不是 JSON 对象" };
   }
@@ -193,7 +233,11 @@ function validateManifestShape(value, dbName) {
   if (!blobs.ok) {
     return blobs;
   }
-  const integrity = validateIntegritySection(record["integrity"], blobs.value);
+  const artifacts = validateArtifactsSection(record["artifacts"]);
+  if (!artifacts.ok) {
+    return artifacts;
+  }
+  const integrity = validateIntegritySection(record["integrity"], blobs.value, artifacts.value);
   if (!integrity.ok) {
     return integrity;
   }
@@ -205,6 +249,7 @@ function validateManifestShape(value, dbName) {
       database: database.value,
       appData: appData.value,
       blobs: blobs.value,
+      artifacts: artifacts.value,
       integrity: integrity.value,
     },
   };
@@ -266,9 +311,22 @@ export function validateBackupManifest(root, dbName, options = {}) {
       return check;
     }
   }
+  /* 应用数据那半要看实物：目录被清空 / 少文件 / 同大小改过内容都在这里拦住。 */
   const appData = verifyManifestAppData(root, read.manifest.appData);
   if (!appData.ok) {
     return appData;
+  }
+  /* 产物清单引用的 blob 同样在共享对象库里：缺一个就恢复不出那个文件，校验得同一批过。 */
+  const checkedHashes = new Set(read.manifest.blobs.map((blob) => blob.sha256));
+  for (const artifact of read.manifest.artifacts) {
+    if (checkedHashes.has(artifact.sha256)) {
+      continue;
+    }
+    const check = verifyBackupCasObject(root, artifact);
+    if (!check.ok) {
+      return check;
+    }
+    checkedHashes.add(artifact.sha256);
   }
   return { ok: true, manifest: read.manifest, blobs: read.manifest.blobs };
 }
@@ -313,71 +371,6 @@ export function discardStagedBackupManifest(tempDir) {
   } catch {
     /* catch-ignore: 临时目录清理失败不覆盖原错误 */
   }
-}
-/** 读取一份快照清单并把引用哈希收进集合。 @param {string} snapshotsDir @param {string} key @param {Set<string>} referenced @returns {{ok:false,reason:string}|null} */
-function collectManifestReferences(snapshotsDir, key, referenced) {
-  const manifestFile = path.join(snapshotsDir, key, BACKUP_MANIFEST_FILE);
-  let raw;
-  try {
-    raw = fs.readFileSync(manifestFile, "utf8");
-  } catch {
-    return null;
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error) {
-    return { ok: false, reason: `快照清单损坏（${manifestFile}）：${messageOf(error)}，拒绝清理` };
-  }
-  const shape = validateManifestShape(parsed, `db-backup-${key}.sqlite`);
-  if (!shape.ok) {
-    return { ok: false, reason: `快照清单无效（${manifestFile}）：${shape.reason}，拒绝清理` };
-  }
-  for (const blob of shape.manifest.blobs) {
-    referenced.add(blob.sha256);
-  }
-  return null;
-}
-/** 删除未被引用的对象。 @param {string} root @param {Set<string>} referenced @returns {{ok:true,removed:string[],kept:number} | {ok:false,reason:string}} */
-function removeUnreferencedObjects(root, referenced) {
-  const objectsRoot = backupObjectsDir(root);
-  const removed = [];
-  let kept = 0;
-  for (const object of listCasObjects(objectsRoot)) {
-    if (referenced.has(object.sha256)) {
-      kept += 1;
-      continue;
-    }
-    try {
-      fs.rmSync(object.file, { force: true });
-      removed.push(
-        `${BACKUP_OBJECTS_SUBDIR}/${BACKUP_CAS_ALGORITHM}/${object.prefix}/${object.sha256}`,
-      );
-    } catch (error) {
-      return {
-        ok: false,
-        reason: `清理未引用 CAS 对象失败（${object.file}）：${messageOf(error)}`,
-      };
-    }
-  }
-  return { ok: true, removed, kept };
-}
-/** 显式清理备份库中未被任何快照 manifest 引用的 CAS 对象。 @param {string} root @returns {{ok:true,removed:string[],kept:number} | {ok:false,reason:string}} */
-export function cleanupUnreferencedBackupObjects(root) {
-  const snapshotsDir = path.join(backupBaseDir(root), BACKUP_SNAPSHOTS_SUBDIR);
-  const referenced = new Set();
-  if (fs.existsSync(snapshotsDir)) {
-    for (const entry of fs.readdirSync(snapshotsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) {
-        continue;
-      }
-      const problem = collectManifestReferences(snapshotsDir, entry.name, referenced);
-      if (problem !== null) {
-        return problem;
-      }
-    }
-  }
-  return removeUnreferencedObjects(root, referenced);
 }
 /** 导入共享对象库。 @param {string} root @param {string} fromDir @param {string[]} imported @param {string[]} skipped */
 function importObjectsFromDir(root, fromDir, imported, skipped) {

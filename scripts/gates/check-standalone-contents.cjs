@@ -89,12 +89,14 @@ const ALLOWED_SCRIPTS = new Set([
   "db/db-schema-state.mjs",
   "db/db-schema-state-parts.mjs", // 拆件带出的 schema 提示文案分片
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 静态 import 它（换文件必须排在起 Next 之前）。
+  // 备份 / 恢复唯一实现（D6，dev-launcher 静态 import）。与 RUNTIME_SCRIPTS 同源。
   "db/db-backup-core.mjs",
-  "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core.mjs 静态 import）
-  "db/app-data-backup.mjs",
-  "db/app-data-entries.mjs",
+  "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core 静态 import）
+  "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
+  "db/app-data-entries.mjs", // 应用数据的逐文件清单与实物比对（app-data-backup.mjs / backup-manifest.mjs 静态 import）
   "db/backup-cas.mjs",
+  "db/backup-artifacts.mjs",
+  "db/backup-cleanup.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "db/restore-pipeline.mjs",
@@ -157,11 +159,11 @@ const ALLOWED_SCRIPTS = new Set([
   // 服务端耗时细分（#4365）：dev-launcher.mjs 顶层静态 import，缺这份同样是
   // 加载期 ERR_MODULE_NOT_FOUND。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/server-timings.mjs",
-  // 运行期「陈旧路由表」自愈与它的归因纯函数：`dev-launcher.mjs` 顶层静态 import
-  // 两份 —— 缺任一份就是加载期 `ERR_MODULE_NOT_FOUND`（表同上）。与
-  // `RUNTIME_SCRIPTS` 同源，缺一份即红。
+  // 运行期「陈旧路由表」自愈与它的归因纯函数（`dev-launcher.mjs` 顶层静态 import）+
+  // 归因又静态 import 的依赖面唯一出处：三份与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 / #2072）：`launcher-core/run.mjs`
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
@@ -353,20 +355,15 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
         out.push(rel); // 链接本身算一项产物内容，但不进去数它背后的真文件
         continue;
       }
-      let realDir;
+      // 断链 / 指向文件的链接同样按「不能展开」处理。链接成环时（pnpm store 不会，
+      // 但产物被人手工拼过就不能保证）seen 集合是唯一的止环判据：同一个真实目录只展开一次
+      let realDir = null;
       try {
         realDir = fs.statSync(abs).isDirectory() ? fs.realpathSync(abs) : null;
       } catch {
-        out.push(rel);
-        continue;
+        // 读不到（断链）：realDir 留 null ⇒ 当「不能展开」处理
       }
-      if (!realDir) {
-        out.push(rel);
-        continue;
-      }
-      // 链接成环时（pnpm store 不会，但产物被人手工拼过就不能保证）seen 集合是
-      // 唯一的止环判据：同一个真实目录只展开一次
-      if (seen.has(realDir)) {
+      if (!realDir || seen.has(realDir)) {
         out.push(rel);
         continue;
       }
@@ -433,8 +430,7 @@ function checkDir(dir, label) {
   // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，逐项登记而非放行整目录；
   // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状）。
   const strayScripts = files.filter((f) => {
-    const m = /^scripts\/(?<name>.+)$/.exec(f);
-    const name = m?.groups?.["name"];
+    const name = /^scripts\/(?<name>.+)$/.exec(f)?.groups?.["name"];
     return name !== undefined && !ALLOWED_SCRIPTS.has(name);
   });
   // Next 自带运行时脚本**反向检查**：这里查的不是「不该有的」而是「必须有的」。

@@ -212,7 +212,8 @@ export type SettingsPageController = {
   installAppUpdate: () => Promise<void>;
   /* 加载 / 错误 */
   isInitialLoad: boolean;
-  /** 上一次恢复的落盘读数（含 `partial`：库换了、应用数据没换 —— 界面要念出来）。 */
+  /** 上一次恢复的落盘读数：恢复后库里引用的产物缺了几个，以及「只成了一半」
+   *  （库换了、应用数据没换）那一档 —— 界面两件都要念出来。 */
   lastRestore: LastRestore | null;
   /* LLM：API Key 是「留空不改」语义，故独立于草稿 */
   llmApiKey: string;

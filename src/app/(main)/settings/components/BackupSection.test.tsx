@@ -36,8 +36,8 @@ function controller(
   const stub: unknown = {
     backups: [],
     appDataBackups: [],
-    pendingRestore: null,
     lastRestore: null,
+    pendingRestore: null,
     backupListLoading: false,
     backupListError: null,
     retryBackupList: vi.fn(),
@@ -154,10 +154,15 @@ describe("恢复是两步，界面必须说清", () => {
             at: new Date().toISOString(),
             from: "db-backup-20261010-120000.sqlite",
             safetyBackup: "db-backup-20261010-120100.sqlite",
+            reason: null,
+            appDataNote: "",
             appDataDir: "app-data-backup-20261010-120000",
             appDataFiles: null,
             appDataReason: "这份本机应用数据备份校验失败：缺少文件：llm-secret.key",
             appDataSafety: "app-data-pre-restore-20261010-120100",
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
           },
         })}
       />,
@@ -178,10 +183,15 @@ describe("恢复是两步，界面必须说清", () => {
             at: new Date().toISOString(),
             from: "db-backup-20261010-120000.sqlite",
             safetyBackup: null,
+            reason: null,
+            appDataNote: "",
             appDataDir: "app-data-backup-20261010-120000",
             appDataFiles: 2,
             appDataReason: null,
             appDataSafety: null,
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
           },
         })}
       />,
@@ -193,5 +203,38 @@ describe("恢复是两步，界面必须说清", () => {
   it("分区文案里说明「换文件之前会再做一份退路备份」", () => {
     render(<BackupSection c={controller()} />);
     expect(screen.getAllByText(/退路/).length).toBeGreaterThan(0);
+  });
+
+  it("分区文案里说明备份覆盖到 generated/ 下的产物（不是只备库）", () => {
+    render(<BackupSection c={controller()} />);
+    expect(screen.getByText(/任务产物/)).toBeTruthy();
+  });
+
+  it("上一次恢复有产物缺失时把数量与路径念出来，不当作恢复干净", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "restored",
+            at: new Date().toISOString(),
+            from: "db-backup-20261101-000000.sqlite",
+            safetyBackup: null,
+            reason: null,
+            appDataNote: "",
+            appDataDir: null,
+            appDataFiles: null,
+            appDataReason: null,
+            appDataSafety: null,
+            artifactsNote: "库里引用的产物有 1 个在盘上缺失",
+            artifactsRestored: 0,
+            missingArtifacts: ["/api/generated/image/flux/dev/task-9/img_0.png"],
+          },
+        })}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/上一次恢复/);
+    expect(alert).toHaveTextContent(/在盘上缺失/);
+    expect(alert).toHaveTextContent(/task-9\/img_0\.png/);
   });
 });

@@ -28,8 +28,9 @@ export type PendingRestore = {
   file: string;
 };
 
-/** 上一次恢复的落盘读数（由启动链写 `data/backups/restore-result.json`）。
- *  `partial` = 数据库换好了、本机应用数据没换成 —— 界面要能看见这一条。 */
+/** 上一次恢复的读数（启动链落盘在 `data/backups/last-restore.json`）。
+ *  同一份读数里两件事：`partial` = 库换好了、本机应用数据没换（界面要念出来），
+ *  以及恢复后库里引用的产物缺了几个（「恢复完了」不等于「东西都在」）。 */
 export type LastRestore = {
   /** 同套的本机应用数据备份目录名（这份恢复没带应用数据时 null）。 */
   appDataDir: string | null;
@@ -39,10 +40,17 @@ export type LastRestore = {
   appDataReason: string | null;
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
-  at: string;
-  from: string;
+  appDataNote: string;
+  /** 库里引用的产物总数。 */
+  artifactsRestored: number;
+  artifactsNote: string;
+  at: string | null;
+  from: string | null;
+  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
+  missingArtifacts: Array<string>;
+  reason: string | null;
   safetyBackup: string | null;
-  status: "restored" | "partial";
+  status: string;
 };
 
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
@@ -64,7 +72,7 @@ export type UseSettingsBackup = {
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
-  /** 上一次恢复的结果（没有恢复过 ⇒ null）。 */
+  /** 上一次恢复的读数（没有任何恢复记录时为 null）。 */
   lastRestore: LastRestore | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
   loading: boolean;
