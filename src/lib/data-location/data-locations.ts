@@ -231,7 +231,7 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "backup",
     kindLabel: "数据库备份",
     migration:
-      "备份是库的快照，迁移时先在旧机器点「立即备份」，再把 data/backups/ 里的快照拷到新机器的同一目录，在新机器「恢复备份」并重启应用。",
+      "备份覆盖数据库、本机应用数据、资产库 CAS 与 generated/ 下的任务产物 / 成片 / 素材（manifest 记相对路径 + 哈希 + 大小）：迁移时先在旧机器点「立即备份」，再把 data/backups/ 整个目录（含 objects/ 共享对象库与 snapshots/ 清单）拷到新机器的同一目录，在新机器「恢复备份」并重启应用。",
     target: "<应用根>/data/backups/",
   },
   "canvas-browser": {
@@ -381,7 +381,7 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "task-artifacts",
     kindLabel: "任务与产物",
     migration:
-      "产物的字节在 generated/ 目录里，库里只存路径：迁移要单独把整个 generated/ 目录拷过去（否则记录还在、图没了）。",
+      "产物的字节在 generated/ 目录里，库里只存路径：迁移可以手工把整个 generated/ 目录拷过去，或者走设置页「立即备份」—— 备份已把 generated/ 下的任务产物 / 成片 / 素材一并入册（清单记相对路径与哈希），恢复时按清单写回。",
     target: "<应用根>/generated/",
   },
   "update-check": {
