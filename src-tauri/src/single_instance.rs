@@ -3,9 +3,10 @@
 //! 为什么不用 tauri-plugin-single-instance：它的互斥量 / 消息窗口名取自**编译期**
 //! identifier（com.comfyapp.desktop），是全机共享的——同一项目检出两份并行开发时，
 //! 后启动的壳会把「已有实例」信号发给**另一份检出**的壳然后自己退出，永远起不来。
-//! 这里把身份锚点换成「本检出」（COMFYAPP_PROJECT_ROOT，缺省 tauri dev 下的
-//! cwd 父目录）：互斥量与焦点事件名都带检出哈希，单实例语义按检出隔离——
-//! 同检出二次启动 → 唤起已有窗口；不同检出 → 各自独立运行。
+//! 这里把身份锚点换成「本检出」（开发态取 COMFYAPP_PROJECT_ROOT 或 exe 向上定位的
+//! 项目根；安装态固定取 exe 所在安装目录，绝不退回 cwd）：互斥量与焦点事件名都带
+//! 身份哈希，单实例语义按检出 / 安装目录隔离——同一实例二次启动 → 唤起已有窗口；
+//! 不同检出或不同安装目录 → 各自独立运行。
 //!
 //! 端口解析与本模块同源（同一身份锚点）：与 scripts/app-port.mjs（Node）、
 //! scripts/app-port.ps1（PowerShell）、scripts/app_port.py（Python）是同一
@@ -25,6 +26,9 @@
 //! 因此壳与 Node 侧读**同一处、同一优先级**，上游显式注入（`COMFYAPP_PORT`
 //! 环境变量）仍然最权威。
 
+use std::path::Path;
+#[cfg(not(windows))]
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use tauri::Manager;
@@ -51,17 +55,57 @@ use windows::Win32::System::Threading::{
 /// 改成「写 PID + 存活性探测」后，判据是**可读的**：崩了留下的锁文件会被
 /// `proc_alive()` 判定为陈旧并覆盖，用户也能一眼看懂锁里是谁。
 #[cfg(not(windows))]
-fn lock_file_path(project_root: &str) -> std::path::PathBuf {
-    let root = if project_root.trim().is_empty() {
-        std::env::temp_dir().join("comfyapp-shell")
-    } else {
-        std::path::PathBuf::from(project_root)
-    };
+fn lock_file_path(identity_root: &str) -> PathBuf {
     let name = format!(
         "shell-{:08x}.pid",
-        fnv1a32(normalize_root_for_port(&root.to_string_lossy()).as_bytes())
+        fnv1a32(normalize_root_for_port(identity_root).as_bytes())
     );
-    root.join("run").join(name)
+    // 开发检出仍把锁放在 `<检出>/run/`；安装态没有项目根，且安装目录可能只读，
+    // 锁文件统一落系统临时目录，文件名仍由稳定安装目录哈希派生（跨 cwd 一致）。
+    if crate::shell_launch::orchestrator_script(identity_root).is_some() {
+        PathBuf::from(identity_root).join("run").join(name)
+    } else {
+        std::env::temp_dir().join("comfyapp-shell").join(name)
+    }
+}
+
+/// 是否是「安装态 / 免安装版」的 standalone 载荷布局：exe 同目录带 `static/server.js`
+///（NSIS / MSI 安装目录与 portable zip 都按这份布局落盘）。
+pub(crate) fn installed_standalone_layout(exe_dir: &Path) -> bool {
+    exe_dir.join("static").join("server.js").is_file()
+}
+
+/// 当前进程是否运行在安装态 standalone 布局下（与项目根 / cwd 无关）。
+/* release-only 使用者：`ensure_launch_mode` 的 release 分支；debug 版本不引用它。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
+pub fn is_installed_standalone_layout() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(installed_standalone_layout))
+        .unwrap_or(false)
+}
+
+/// 单实例身份锚点的纯判据：安装态固定取 exe 所在目录（忽略外部注入的项目根与 cwd），
+/// 开发态优先外部注入的检出根，其次 exe 所在目录。
+fn identity_root_from(env_root: Option<&str>, exe_path: Option<&Path>) -> String {
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            if installed_standalone_layout(dir) {
+                return dir.to_string_lossy().to_string();
+            }
+        }
+    }
+    if let Some(root) = env_root {
+        if !root.trim().is_empty() {
+            return root.to_string();
+        }
+    }
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            return dir.to_string_lossy().to_string();
+        }
+    }
+    String::new()
 }
 
 /// HANDLE 是裸指针包装，非 Send/Sync；跨 OnceLock / 线程传递用 isize 中转
@@ -90,25 +134,21 @@ static FOCUS_EVENT: OnceLock<isize> = OnceLock::new();
 #[cfg(not(windows))]
 static FOCUS_REQUESTED: OnceLock<bool> = OnceLock::new();
 
-/// 单实例 / 端口推导共用的身份锚点：本检出的绝对路径。
-/// 优先 COMFYAPP_PROJECT_ROOT（启动器注入）；tauri dev 下壳的 cwd 是
-/// src-tauri，取其父目录；再取不到退回当前目录。
+/// 测试注入面：与 `identity_root_from` 同一判据，供 lib.rs 安装目录布局用例复核。
+#[cfg(test)]
+pub(crate) fn identity_root_from_for_tests(
+    env_root: Option<&str>,
+    exe_path: Option<&Path>,
+) -> String {
+    identity_root_from(env_root, exe_path)
+}
+
+/// 单实例 / 端口推导共用的身份锚点：开发态是本检出的绝对路径，安装态是稳定的
+/// 安装目录（exe 所在目录）。绝不依赖当前工作目录（不同启动方式 cwd 可能不同）。
 fn identity_root() -> String {
-    if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-        if !root.trim().is_empty() {
-            return root;
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        let cwd = cwd.to_string_lossy().to_string();
-        if cwd.to_ascii_lowercase().ends_with("\\src-tauri") {
-            if let Some(parent) = std::path::Path::new(&cwd).parent() {
-                return parent.to_string_lossy().to_string();
-            }
-        }
-        return cwd;
-    }
-    String::new()
+    let env_root = std::env::var("COMFYAPP_PROJECT_ROOT").ok();
+    let exe = std::env::current_exe().ok();
+    identity_root_from(env_root.as_deref(), exe.as_deref())
 }
 
 /// 从一段 `.env` 文本里取单个变量的值（本模块需要的**最小**子集，不引 dotenv）。
