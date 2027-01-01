@@ -34,6 +34,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   常规用途收窄为改完代码的快速自检、与红的隔离复跑定性。
 - 提交时不必手动跑这些：`.githooks/pre-commit` 默认只跑 **D0 形态前置档**（组 0 分支守卫 +
   这次提交自身的形态判据），A(tsc) / B(oxlint) / D(静态判据) 要 `COMFY_HEAVY_GATES=1` 才在本地跑；
+  D0 整组受总时长预算约束（`node scripts/gates/precommit-timing.mjs --d0-budget`，超出退 1 / 没读数退 2）；
   **受影响用例**（固定守护清单 + 沿静态 import 图解析出的那一层）由平台执行，并已并入每日全量单测
   （增量面是全量子集，规范 13 §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
   （format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档），要全量才 `pnpm test` / `pnpm check:all`。
@@ -231,7 +232,7 @@ procedure 有没有执行者**与**消费方（这两条已由 `tests/trpc-surfa
 ## 视觉回归（页面级像素基线）：**这一档已撤掉**
 
 > **仓库里没有像素基线了。** `e2e/visual/**`、`scripts/pixel-run.mjs`、基线 PNG、
-> `pnpm check:visual` / `test:visual` 与它的提交门禁全部删除。理由是收益比不成立：
+> `check:visual` / `test:visual` 与它的提交门禁全部删除。理由是收益比不成立：
 > 结论只在录过基线的那台机器上成立（基线名带平台，两档就得两套 PNG）、平台名担保不了
 > 字体栈（同一个 `-linux` 名下缺 CJK 字体的容器差 1767 像素）、每屏的录制输入面要显式登记、
 > 每次过期都要人逐张看图定性 —— 而覆盖的是一小撮代表屏。完整口径见规范

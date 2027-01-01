@@ -98,13 +98,27 @@ describe("档位：注册表与边界", () => {
     }
   });
 
-  it("搬回 D0 的三条增量判据：在本地档、在注册表、也在钩子里（#5830）", () => {
-    const back = ["地基层零消费导出(硬闸)", "视图层自己取数的硬闸", "import 别名统一(~ 前缀)"];
+  it("搬回 D0 的增量判据仍在本地档、在注册表、也在钩子里（其余慢步骤已按预算治理移回 D 组）", () => {
+    const back = ["视图层自己取数的硬闸", "import 别名统一(~ 前缀)"];
     const tier = localTierLabels();
     const all = new Set(DECLARED_STEPS);
     const hooks = new Set(readHookSteps().map((s) => s.label));
     for (const label of back) {
       expect(tier.has(label), `${label} 不在本地档`).toBe(true);
+      expect(all.has(label), `${label} 已从注册表消失`).toBe(true);
+      expect(hooks.has(label), `${label} 已从钩子消失`).toBe(true);
+    }
+    const budgetMoved = [
+      "判据自身的数值 ⇄ 账同批",
+      "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）",
+      "间距挡位与强调预算（§3.14 / §3.15）",
+      "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）",
+      "已清零 oxlint 规则集（暂存面快检）",
+      "地基层零消费导出(硬闸)",
+      "生产可达性(硬闸)",
+    ];
+    for (const label of budgetMoved) {
+      expect(tier.has(label), `${label} 仍在 D0 —— D0 总时长预算治理已把它移回 D 组`).toBe(false);
       expect(all.has(label), `${label} 已从注册表消失`).toBe(true);
       expect(hooks.has(label), `${label} 已从钩子消失`).toBe(true);
     }

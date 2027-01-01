@@ -14,6 +14,7 @@
 | 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                                                          |
 
 - 本地默认档只跑 D0；`COMFY_HEAVY_GATES=1 git commit …` 或 `pnpm check:all` 才跑重档。
+- D0 总时长有预算（中位 ≤ 60s / 最高 ≤ 120s，最近 10 次带 D0 组的记录）：`node scripts/gates/precommit-timing.mjs --d0-budget`（0 在预算内 / 1 超预算 / 2 没读数），`--report` 与 `pnpm gates:roi` 同口径显示；最慢的七条步骤已移回 D 组，预算数字与钩子散文及 `.gate-thresholds.json` 同源。
 - 降档时钩子逐组点名跳过的组，跳过不是通过；本地不要跑整档覆盖率、全量单测、E2E 或 `pnpm build`。
 - 受影响用例在本地不跑（pre-commit / pre-push 均已撤），交给平台 PR 流水线；本地定性用点名文件的单文件 vitest。
 - 本地 pre-push 只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档仍在平台 PR 与每日档；手动全套用 `pnpm check:premerge --full`。
@@ -28,6 +29,7 @@
 ## 常用排障命令
 
 ```bash
+node scripts/gates/precommit-timing.mjs --d0-budget  # D0 总时长预算：0 在预算内 / 1 超预算 / 2 没读数
 node scripts/gates/base-check.mjs <钩子标签|脚本名>    # 先复算基线，区分 baseline-red / yours / inconclusive
 node scripts/gates/base-check.mjs --merge-state <命令> # 合并态组合红
 pnpm ship --diagnose [sn]                           # 取失败格与失败行

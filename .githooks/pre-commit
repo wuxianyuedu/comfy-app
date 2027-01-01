@@ -41,32 +41,33 @@
 #   ① 判的是**这次提交自身的形态** —— 暂存的内容 / 提交元数据 / 登记台账；违例的修法是
 #      「改你刚 stage 的东西」，不依赖其它组的结论，也不是「等测试告诉你为什么」；
 #   ② 落在**整组预算**里。这一档是串行的 ⇒ 它的墙钟就是全部入选判据之和（并行档不是），
-#      所以预算按**组**算而不是按条算：一次真实绿提交的读数是 **D0 组 16.1s（步之和 15.4s）**。
-#      按条筛会把「一条就吃掉整份预算」的判据放进来 —— 逐条的耗时基线里（中位跨着不同的
-#      负载窗口，差几倍是常态）：`文件结构硬规则(R1-R12，R5 硬闸)` 9.4s、
-#      `jsx-a11y 规则开关⇄判据（§6.12）` **31.3s —— 单它一条就超过整份预算**。
-#      这两条**明知同属「形态」这一族**也刻意留在 D 里：贵的判据放在并行档里是**免费**的
-#      （反正墙钟由 C 决定），挪进串行前置档就是给每一次绿提交加税。
+#      所以预算按**组**算而不是按条算：预算的唯一出处是 `precommit-timing-parts-2.mjs` 的
+#      `D0_BUDGET_MEDIAN_MS` / `D0_BUDGET_MAX_MS`（中位 ≤ 60s、单次最高 ≤ 120s，窗口最近 10 次），
+#      读法与自检入口是 `node scripts/gates/precommit-timing.mjs --d0-budget`
+#      （在预算内退 0 / 超出退 1 / 没有读数退 2；`--report` 与 `gates:roi` 同口径显示）。
+#      这条约束不是注释里的一句话：预算由常量和逐次 D0 组读数计算，回归用例断言钩子散文
+#      与本文件的数值一致，数字漂了会红。逐条耗时跨负载窗口差几倍是常态：
+#      `文件结构硬规则(R1-R12，R5 硬闸)` 9.4s、`jsx-a11y 规则开关⇄判据（§6.12）` **31.3s —
+#      单它一条就超过整份预算**，所以两条明知同属「形态」也刻意留在 D 里：贵的判据放在
+#      并行档里是**免费**的（反正墙钟由 C 决定），挪进串行前置档就是给每一次绿提交加税。
 #
 #      ⚠️ **档位不是唯一的问题，「本地跑不跑」才是**（#5824 / #5830）：推送那一跳走的是
 #      **light 档**（只跑 D0 那几条）⇒ 留在 D 组的判据**本地一次都不跑**，红只能等平台
 #      CI 那一次往返才现形。所以「能不能增量跑」比「贵不贵」更要紧：带 `--staged` 的
-#      增量判据（标题行让位 / UI 基元复用 / 品牌浅底 / 选中态形状 / 内联样式注入 /
-#      跨文件重复块 / 模块循环依赖 / 断链 import / 格式化提交分离 / 浮层层级刻度 /
-#      地基层零消费导出 / 视图层自己取数 / import 别名统一 / AST 判据聚合）本机实测
-#      单条 **0.6~6.1s**（暂存面命中时；不命中面时只付起进程那份钱 ≈0.3s）⇒ 整组
-#      步之和从 15.4s 变 **≈28s**（暂存面命中 src 时）、**≈20s**（只碰文档 / 碎片时），
-#      七条最贵的面面都碰时最坏约 47s（本机实测 2026-12-03）。这是**拿绿档换红档**的
-#      取舍，数字写在这里是为了下一个人别把它当成免费午餐。
+#      增量判据单条不命中扫描面时只付起进程那份钱（≈0.3s），命中时才是秒级 --
+#      本机近期 D0 读数是中位 112.8s / 最高 279.0s（11 次记录），膨胀来自
+#      七条最贵的全库 / 带引擎步骤串行叠加。这七条已移到 D 组（地基层零消费导出 /
+#      生产可达性 / `@ts-nocheck` 台账 / 已清零 oxlint 快检 / 间距挡位 / oxfmt 格式 /
+#      判据数值），D0 只保留预算内的形态快档 —— 这是**拿绿档换红档**的取舍，
+#      预算与逐项读数看 `--d0-budget`，不要往文件头抄一个会过期的绝对秒数。
 #
 # 「墙钟其实由 C 组决定」这件事不是本档的新发现，那份基线快照已经用 9 个样本量过并写成
 # 结论（含「动 D 组省不了墙钟」那句推论）—— 本档新增的只有**红的那几次**那一格：
 # 并行档里迟到 87–233s 的形态错，仍然要付满 C 组的墙钟。
 #
-# 这一档的代价与收益都是实测的，不是「显然更快」：一次真实绿提交里 **D0 组 16.1s**
-# （步之和 15.4s）⇒ 绿提交的墙钟 141s 变 ≈157s（约 +11%），换来那 6/17 的形态红
-# 从 157–3630s 变 ≈16s。**这是拿绿档换红档的取舍**，写下它是因为它会被人当成免费午餐而
-# 继续往里加东西。
+# 这一档的代价与收益都是实测的，不是「显然更快」：D0 的耗时读数一律以
+# `.tmp/timing/comfy-precommit-timing.jsonl` 与 `--d0-budget` 为准；新增判据前先看
+# `--report` 的逐项读数与预算，拿整组读数说话而不是拿单条秒数或旧注释说话。
 # ⚠️ 这个数字原本有一多半是**取时钟的钱**（每步两次 `$(date +%s%3N)`，MSYS 上每次 fork 约
 # 467ms）—— 那是记账开销、不是判据成本，已按 `timing.sh` 新增的 `set_now_ms` 收掉。
 # 同一方法的对照（把本档正文抽出来单跑，落在负载更重的那个窗口）：修前整组 54.0s / 步之和
@@ -150,6 +151,15 @@ record_timing() {
   # 那份时钟只留一处的同一条理由）。这一格只补读数，判定一个字没动。
   [ -d "$LOGD" ] && set -- "$@" --junit-dir "$LOGD"
   node scripts/gates/precommit-timing.mjs record "$@" || true
+
+  # AI 开发过程日志（规范 §13.5.8.3 同族 / `pnpm dev:report`）：把这一次提交折成
+  # 一条 `commit` + 每个步骤一条 `gate` 事件，落本机 `.tmp/agent-runs/<日期>/<run>.jsonl`
+  # （`.tmp/` 已在 `.gitignore` 里 ⇒ 不进 Git 状态）。**只记账、不拦**：恒退 0，
+  # 失败只打一行 stderr —— 与上面那份耗时账同口径（记账线路不许变成提交的必经之路）。
+  # 逐步耗时复用 `$LOGD/steps.ms`（那里已经有标签与毫秒），这里不另测一遍。
+  node scripts/agent-runs/record-commit.mjs \
+    --total-ms "$_total" --exit "${rc:-0}" --staged "${_STAGED_N:-0}" \
+    --steps-file "$LOGD/steps.ms" || true
 }
 
 trap 'rc=$?; record_timing; rm -rf "$LOGD"' EXIT INT TERM
@@ -238,20 +248,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 「改了 `SCOPED_DOCS` 的文档源，就必须同批带上 `docs/generated/**` 的镜像」
   # （check-doc-mirror-pairing.cjs）已于 #3586 退役：镜像产物退出入库产物（见
   # `docs/README.md` 的「生成文档」行），没东西可配对了。
-  # 「判据自身的数值」也要有账（ISSUE #2156）。`scripts/check-*.cjs` 那几十份判据把
-  # 「什么算违规」钉在源码里的数值上，而**把这些数值调松没有任何一格会红** —— 一条只改
-  # 阈值的 PR 可以本地全绿、CI 全绿，落进 master 之后那道闸对所有人事后失效。
-  # 这一条不判代码，判「源码 ⇄ scripts/gates/.gate-thresholds.json」：
-  # 漂移即红（并说出是变松还是变严、方向逐条记 —— A 档阈值越大越松、B 档地板越小越危险），
-  # 同组两把尺子必须同数，未入账的顶层数值也红。为什么在 D0：纯读文本、零网络，
-  # 实测整步 0.28~0.31s（Node 起动与 `git show origin/master:` 占大头；「读文件 + 正则」
-  # 那一段从 20 份抬到 61 份、5~7ms → 约 14ms，见下条），而它必须在
-  # 「改阈值那一笔」上就拦（挪到平台侧 = 红落在下一个动判据的人身上）。
-  # 扫描根的口径换过一次（ISSUE #2188）：**第 3 判「未入账」的输入面是磁盘上的
-  # `scripts/check-*.cjs` 现算**，不是「账上点名的文件」—— 旧写法下整份没进账的新判据
-  # 根本不进循环，它那几个顶层数值一个字都不被判，而这条判据的本职正是「新建判据那一笔要显形」。
-  # 账里有多少条、扫描根有多少份都由脚本自己念，散文里不抄 —— 抄一份就会与判据文件漂移（ISSUE #1407 那一型）。
-  run "判据自身的数值 ⇄ 账同批" node scripts/gates/check-gate-thresholds.cjs
   # 覆盖率门槛的**覆盖面**（ISSUE #5444，规范 §18.6）：`src/lib` 的每个子域都必须有
   # 至少一个门槛桶、且整目录在 `coverage.include` 的收集面里。这条纪律此前的唯一
   # 执行者是会算覆盖率数字的那一档（`check:all` / 每日档的 `--enforce-coverage`），
@@ -278,14 +274,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 命中时只报 `文件:行 + 形状名`，**绝不回显内容**（把密钥抄进输出就是第二次泄漏，
   # 与 §7 那条「ERROR 镜像不许整包 `JSON.stringify`」同一条理由）。口径见规范 §7.3 末节。
   run "被跟踪文字里的凭据形状" node scripts/gates/check-tracked-secrets.cjs --staged
-  # `@ts-nocheck` 的台账（ISSUE #5445，规范 §13.5.14）：这是全仓唯一一条「新增即豁免」的
-  # 通道 —— 写一行，整份文件从类型判决面上消失，不红、不计数、不需要理由。别的判据都是
-  # 「新增 = 零容忍」，只有它由写它的人自己决定。本步双向对账：清单外新增 ⇒ 红、
-  # 台账里有而源码里没有 ⇒ 红（收紧一份却把条目留着，这张表就开始说假话）、
-  # 任一条目没有可读理由 ⇒ 红（「历史遗留」不是理由）。
-  # 为什么在 D0：纯读文件 + 正则，零网络、零子进程，实测 < 0.3s；而豁免要在
-  # **引入它的那一笔**上被拦 —— 挪到平台侧就是让下一个动那个文件的人替它付账。
-  run "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
@@ -314,9 +302,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # button/input/textarea/dialog 四个。这条把「改过的地方留痕」机器化:标记与
   # docs/standards/16 §16.8 的台账双向一致,零网络(不判断差异内容,只保证两边不脱节)。
   run "ui/ 定制标记与台账（§16.8）" node scripts/gates/check-ui-customizations.cjs
-  # 间距节奏（规范 03 §3.14 / §3.15，ISSUE #5743）：挡位之外的值必须登记角色、
-  # 一屏只留一个实心主按钮。纯正则、零子进程，实测 1257 份文件 < 0.5s。
-  run "间距挡位与强调预算（§3.14 / §3.15）" node scripts/gates/check-visual-rhythm.cjs
   # px 任意值 → spacing 倍数（ISSUE #5742）：这一条此前只在台账里「按需召唤」，
   # 于是漂了 6 处（`min-w-[220px]` 那批）没人发现。`--staged` 只判暂存面，
   # 成本从「起引擎扫全库 6s」降到 1~2s；没碰 src 的 .ts/.tsx 就明说跳过。
@@ -370,31 +355,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 成本实测：读 196 个文件、零网络、零子进程，与 check-app-version / check-a11y-rules 同档。
   # `--staged` 见下 13.5.8.2：暂存改动没碰扫描面时按输入面跳过。
   run "基础设施层文件长度硬闸(scripts+tools，§12.6 R5 姊妹档)" node scripts/gates/check-infra-file-size.cjs --staged
-  # 格式判据挪回**本地**（ISSUE #2610，业主口径 2026-10-29：本地判 + 本地修，CI 只判）。
-  # 它当年被挪走（ISSUE #2010 那一批）的理由是成本：命中扫描面时它得扫全库，`--staged`
-  # 只省掉「没命中」那 ~30ms。接回来不是因为成本变了（全量档实测约 2s，仍由脚本自己念），
-  # 而是**平台那一格修不了任何东西**：它当时走 `ci-format-fixup.mjs --check --autofix`，
-  # 红 ⇒ 就地写文件 ⇒ 复判全绿 ⇒ 把修复提交「委托」给 `api_trigger_formatfix` 回写；
-  # 而 PR 那一类事件的令牌只有 `repo-code:r`，`start-build` 当场被拒
-  # （`errcode 10023 · Missing required scopes: repo-cnb-trigger:rw`，2026-10-28 实测，
-  # build `cnb-tb0-1k61hpvhf` 的 `oxfmt 格式` 那格）。⇒ 那条委托路在**唯一会用它的事件类型**
-  # 上恒发不出去，实际流程退化成「本地全绿 → 白跑一次 CI 拿红 → 人回来补一次 oxfmt」，
-  # 那一次往返什么也没买到，而它买到的东西（自动回写）本来就不存在。
-  # 现在：提交那一刻就判（`--staged`：没动 `src/` `.storybook/` 就按输入面跳过并明说「跳过」），
-  # 红了唯一的出口是 `pnpm exec oxfmt <它点名的那几个文件>` —— **只点本次改的文件**，
-  # 全库 `--write` 会产出与本次改动无关的整文件重排（违 §13.7，且「格式化提交分离」那格
-  # 判的就是这个）。平台那一格**保留判定**（同一份 `check-format.cjs`、不带 `--staged`，
-  # 判据一字未改）：这条不是「从 CI 撤回来没人判」，是**多了一个执行者**（§13.5.12 的口径）。
-  # ⚠️ 紧邻的 `格式化提交分离` 不许跟着挪 —— 它判的是「这次提交有没有把真实改动埋进
-  # 几百个文件的重排里」，后果不可逆（blame 永久失真、squash 后没有拆分的机会），
-  # 必须留在提交那一刻，而且它本来就在这里。
-  run "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）" node scripts/gates/check-format.cjs --staged
-  # 已清零 oxlint 规则集（ISSUE #3016 / #3585）的提交前置快检：只扫本次暂存源码，
-  # 把「新文件带回清零规则」提前到提交时拦。#4884 起这一档**不挂 --type-aware** ——
-  # 类型感知探针在共享机上能到分钟级（实测同一对文件 >300s 撞预算、不带 15.1s），
-  # 而 D0 是串行前置档，一条吃穿整组预算。类型级规则的全量判定仍由下方 D 组全仓档
-  # （推送前复算）与平台 ci-heavy-gates.mjs 承担，覆盖面不丢。
-  run "已清零 oxlint 规则集（暂存面快检）" node scripts/gates/check-oxlint-zero-rules.mjs --staged
   # 函数长度(规范 12.13)：文件行数由 R5 管,函数没人管 —— 于是 2186 行的单函数一路
   # 合法存在。无名字的块体(IIFE / 回调 / 闭包)与跨行签名同受约束(§12.13.2)。
   # 为什么进 D0（#5795）：这条此前**只在 D 组**（本地重档）与平台 static-gates 那一格
@@ -425,24 +385,16 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 两边任一取不到都退 2（没有结论，不是「没有违规」）。纯读文件、零网络、零子进程。
   run "cn() 静默丢类" node scripts/gates/check-cn-lost-classes.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
-  # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
-  # D 组里剩下的、带 `--staged` 的判据**全部**搬进来（`--changed` 的「故事面」留在
-  # D 组：它的改动面语义不同 —— 含本地未暂存 / 未跟踪，提交那一刻判的不是「这次
-  # 提交」，且它要起 storybook）。
-  # 本机实测单条（暂存面命中时，中位）：格式化提交与行为改动分离 6.05s /
-  # AST 判据聚合 4.65s / 断链 import 2.60s / 地基层零消费导出 2.10s /
-  # 视图层自己取数 1.99s / import 别名统一 1.17s / 浮层层级刻度 0.78s。
-  # 两条最贵的也搬：前者判的是「这次提交有没有把真实改动埋进几百个文件的重排里」
-  # （blame 永久失真，squash 之后没有补救机会），后者一份解析判 6 条硬规则 ——
-  # 拆成 6 条各起一次进程反而更贵。
-  # 代价：D0 组步之和 ≈47s（暂存面命中 src 时）、≈15s（只碰文档 / 碎片时）。
-  # 换来的是这些形态红在**提交那一刻**就现形，不必等平台 CI 那一趟往返。
+  # 第三批的其余增量判据（`--staged`：暂存面命中时判）：
+  # 本机实测单条（暂存面命中时，中位）：AST 判据聚合 4.65s / 断链 import 2.60s /
+  # 格式化提交与行为改动分离 6.05s / 视图层自己取数 1.99s / import 别名统一 1.17s /
+  # 浮层层级刻度 0.78s。最贵且要扫全库的几条已移到 D 组（地基层零消费导出 / 生产可达性 /
+  # @ts-nocheck 台账 / 已清零 oxlint 快检 / 间距挡位 / oxfmt 格式 / 判据数值），不再给
+  # 每次提交加税；D0 总时长预算由 `node scripts/gates/precommit-timing.mjs --d0-budget` 核。
   run "AST 判据聚合（7 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
   run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
-  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
-  run "生产可达性(硬闸)" node scripts/gates/check-production-reachability.mjs
   run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
   run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
   # 为什么在 D0：纯文本、零网络、零子进程，只看本次暂存的**新增行**；硬规则 34 的判红形态
@@ -563,7 +515,7 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 两块的读数必须仍是同一个约定，否则两份账再也不能并排读。
   . "$COMFY_TIMING_SH"
   # 组 D 的逐步进度（ISSUE #3144）：只影响 stderr 上多一行「已跑多久」，
-  # 判定逻辑与失败文案一个字不动。D0 不导出它（16s 的快档不必付这层开销）。
+  # 判定逻辑与失败文案一个字不动。D0 不导出它（D0 是预算内的串行快档，不付这层开销）。
   export COMFY_STEP_PROGRESS=1
   # R5（超 900 行文件）已是**硬闸**：不带任何 flag，超限即阻断。沿革 = 「只提醒」→
   # ISSUE #1404 加 --strict 棘轮 → ISSUE #1811 基线归零后收成硬闸（`--strict` /
@@ -606,6 +558,17 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # `scripts/lib/runtime-metrics.mjs`；存量按域分五批（政策在
   # `scripts/lib/runtime-migration-batches.mjs`）；清单与进度 `scripts/lib/runtime-migration-plan.md`。
   run "脚本公共运行时迁移棘轮" node scripts/gates/check-scripts-runtime-ratchet.cjs
+  # ── 从串行 D0 移到 D 组的七条（预算治理）：它们曾是 D0 最贵的步骤，全库 / 全仓
+  # 扫描或带起引擎的单条中位 5~21s，留在提交前置档会把每次绿提交拖出预算。
+  # D 组默认由 COMFY_HEAVY_GATES=1 / premerge --full / 平台重档执行；命令一字未改，
+  # 平台重档跑同一份钩子注册表（--staged 由 fullTreeArgv 剥掉）。──
+  run "判据自身的数值 ⇄ 账同批" node scripts/gates/check-gate-thresholds.cjs
+  run "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
+  run "间距挡位与强调预算（§3.14 / §3.15）" node scripts/gates/check-visual-rhythm.cjs
+  run "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）" node scripts/gates/check-format.cjs --staged
+  run "已清零 oxlint 规则集（暂存面快检）" node scripts/gates/check-oxlint-zero-rules.mjs --staged
+  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
+  run "生产可达性(硬闸)" node scripts/gates/check-production-reachability.mjs
   # 标题行(页签栏)让位：页签搬到窗口标题行后，任何 `fixed inset-0` 的顶层浮层都会
   # 把页签和右上角窗口按钮一起盖住；首轮修复只改了全屏视图、弹窗类漏改。
   # UI 基元复用棘轮（规范 16 §16.2.3）：存量冻结在基线，只许降不许升。
@@ -646,9 +609,9 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 44 处牵着 `@xyflow/react`）。这条把「入口的静态图上不该有重依赖」机器化，并打印
   # 整条链（红得能直接改）。修法是把 barrel 那一跳换成深路径 + `dynamic()`。
   run "入口重依赖静态可达性" node scripts/gates/check-barrel-heavy-deps.cjs
-  # ── 口径说明：D0 里那两步「oxfmt 格式」与「格式化提交与行为改动分离」别混 ──
-  # 两步的执行面都在上面的 D0 块（`run "oxfmt 格式（…）"` 与
-  # `run "格式化提交与行为改动分离"`），这里只留二者口径的对照，不是执行位。
+  # ── 口径说明：D 组与 D0 里那两步「oxfmt 格式」与「格式化提交与行为改动分离」别混 ──
+  # 两步的执行面分别在 D 组（`run "oxfmt 格式（…）"`）与 D0 块
+  # （`run "格式化提交与行为改动分离"`），这里只留二者口径的对照，不是执行位。
   # 前者（`check-format.cjs --staged`）判的是「文件现在干不干净」—— 本地判 + 本地修，
   # 红了唯一的出口是 `pnpm exec oxfmt <它点名的文件>`（只点本次改的，全库 `--write`
   # 违 §13.7）；平台侧由 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」
@@ -657,7 +620,7 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 几百个文件的重排里」—— 后果不可逆（blame 永久失真、squash 合并后本地再没有拆分
   # 的机会），所以必须留在提交那一刻：一次提交里「过一遍 oxfmt 就变成另一种写法」的
   # 文件 ≥ 10 个就阻断，要求拆成两次提交。
-  # 格式判据在钩子里**只由 D0 那一步跑**，这里不再有第二个执行者。
+  # 格式判据在钩子里由 D 组的那一步跑（已从串行 D0 移出）；这里不再有第二个执行者。
   # `--staged` 是**输入面跳过**（ISSUE #1993）：它的面 = 仓库里真实存在的顶层目录与根级
   # 文件名（由 `gate-scan-read.cjs` 的 `discernRoots` 现算，不手抄一份会漂的名单）。
   # 面上真的一份源文件都没有时（典型的 `git commit --allow-empty` 一类「什么都没 staged」），
@@ -1007,7 +970,8 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 成本实测：oxlint type-aware 全仓档约 155s —— 远超 §13.5.4 的钩子预算，它在这里
   # 的唯一理由是「防回潮判据没有别的自动执行者」：本组整体只在重档那一跑
   # （`COMFY_HEAVY_GATES=1` / `pnpm check:all`）里付，默认提交档整组跳过。
-  # 提交时那一格由上方 D0 的 `--staged` 快检承担：只扫本次暂存源码，不是这里的全仓档。
+  # 提交时那一格不再由 D0 承担：`--staged` 快检已随其余慢步骤移到 D 组，
+  # 由重档（本地显式 / 平台）执行；全库档与暂存面档都在本组注册，命令一字未改。
   # ── 从 D0 挪出的全库扫描判据（ISSUE #5595）：命令一字未改，只换执行档位。
   # 它们判的仍是「这次提交自身的形态」，但慢机上单条几十秒，串行放进 D0 会让
   # 每次提交付满整组墙钟（本机实测 8 条合计 323s）；推送那一跳的 check:premerge
