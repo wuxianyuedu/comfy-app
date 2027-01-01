@@ -418,6 +418,7 @@ fn try_acquire_instance_lock(path: &Path) -> std::io::Result<std::fs::File> {
         .create(true)
         .read(true)
         .write(true)
+        .truncate(false)
         .open(path)?;
     loop {
         let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
