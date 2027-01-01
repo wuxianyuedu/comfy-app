@@ -255,7 +255,6 @@ export async function runPreflightReadings({ collect }) {
   }
   return { abort: null };
 }
-
 /**
  * 本次要跑的那一次调用 —— 抽成纯函数是为了让「跑的是什么」可被判据核。
  *
@@ -272,7 +271,6 @@ export function planRun(extra = []) {
     args: ["test", ...stripArgvSeparator(extra)],
   };
 }
-
 /**
  * 丢掉 `--` 这个**参数分隔符**本身 —— 它此前被原样透传，代价是一整档的判据静默失效。
  *
@@ -608,7 +606,9 @@ async function main(argv) {
   if (collectors.schemaVerdict?.verdict === "ensure") {
     const ensured = ensureSchemaBeforeRun({
       root: ROOT,
-      forward: (chunk) => writeStdout(`[e2e-run]   ${chunk}`),
+      forward: (chunk) => {
+        writeStdout(`[e2e-run]   ${chunk}`);
+      },
     });
     if (ensured.verdict === "abort") {
       process.stderr.write(`[e2e-run] ✗ ${ensured.reason}\n`);

@@ -191,7 +191,7 @@ function decodeOutput(buffer) {
 function runCommand(command, args, options = {}) {
   const result = runGateStep(command, args, {
     encoding: "buffer",
-    cwd: options.cwd,
+    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     timeoutMs: options.timeoutMs ?? 20_000,
     echo: false,
   });
