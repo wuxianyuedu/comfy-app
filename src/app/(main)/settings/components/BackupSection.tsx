@@ -78,7 +78,7 @@ function stampOfDbBackup(name: string): string | null {
 }
 
 /** 最近一次产物体检读数 + 主动校验入口。 */
-const ArtifactsCheckBlock = ({ c }: { c: SettingsPageController }) => {
+const ArtifactsCheckBlock = ({ c }: { c: ReadySettingsPageController }) => {
   const report = c.lastArtifactsCheck;
   const tone =
     report && (report.missingCount > 0 || report.status === "failed")
