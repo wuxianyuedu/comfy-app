@@ -32,6 +32,7 @@ export {
 const ROOT = process.cwd();
 const SKIP = new Set(["node_modules", ".git", ".next", "dist", "coverage", "log", "temp"]);
 
+/** @param {string} file */
 export function isHistoricalDoc(file) {
   return file.startsWith("docs/superpowers/specs/") || file.startsWith("docs/superpowers/plans/");
 }
