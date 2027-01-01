@@ -74,7 +74,13 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
     } finally {
       db.close();
     }
-    const objectsRoot = path.join(root, "generated", "objects", "sha256");
+    const storageRoot = path.join(root, "generated");
+    fs.mkdirSync(storageRoot, { recursive: true });
+    fs.writeFileSync(
+      path.join(storageRoot, ".comfyapp-storage.json"),
+      JSON.stringify({ kind: "comfyapp-storage", version: 1 }),
+    );
+    const objectsRoot = path.join(storageRoot, "objects", "sha256");
     const blobA = path.join(objectsRoot, "aa", HASH_A);
     const blobB = path.join(objectsRoot, "bb", HASH_B);
     fs.mkdirSync(path.dirname(blobA), { recursive: true });
@@ -117,5 +123,48 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
   it("库不存在时退 2 且不扫盘", () => {
     const result = runCasGc({ root, env: {} });
     expect(result).toMatchObject({ code: 2, ok: false });
+  });
+
+  it("配置的共享存储根失联时退 1 并带根路径（不误报 0 个孤儿）", () => {
+    seed();
+    const missingRoot = path.join(root, "missing-generated-root");
+    const result = runCasGc({
+      root,
+      env: { COMFYAPP_GENERATED_ROOT: missingRoot },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected failure");
+    }
+    expect(result.code).toBe(1);
+    expect(result.reason).toContain(missingRoot);
+  });
+
+  it("只被备份产物清单引用的对象在 --delete 时不被删", () => {
+    const { blobB } = seed();
+    // HASH_B 不在数据库里，但被快照 manifest 的 artifacts 引用
+    const snapshotsDir = path.join(root, "data", "backups", "snapshots", "20270101-000000");
+    fs.mkdirSync(snapshotsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(snapshotsDir, "manifest.json"),
+      JSON.stringify({
+        version: 1,
+        blobs: [],
+        artifacts: [{ path: "image/m1/t1/img_0.png", sha256: HASH_B, size: 4 }],
+      }),
+    );
+
+    const result = runCasGc({
+      deleteOrphanFiles: true,
+      env: { COMFYAPP_GENERATED_ROOT: path.join(root, "generated") },
+      root,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected success");
+    }
+    expect(result.orphanCount).toBe(0);
+    expect(result.deleted).toBe(0);
+    expect(fs.existsSync(blobB)).toBe(true);
   });
 });

@@ -174,7 +174,7 @@ export function listCasObjects(objectsRoot) {
 export function resolveCasStorageRoot(appRoot, options = {}) {
   let resolved;
   try {
-    resolved = resolveGeneratedStorage(appRoot, process.env);
+    resolved = resolveGeneratedStorage(appRoot, options.env ?? process.env);
   } catch (error) {
     return { ok: false, reason: `无法解析当前存储根：${messageOf(error)}` };
   }

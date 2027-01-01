@@ -38,16 +38,20 @@ const checker = readFileSync(
   join(process.cwd(), "scripts", "gates/check-standalone-contents.cjs"),
   "utf8",
 );
+const checkerParts = readFileSync(
+  join(process.cwd(), "scripts", "gates/check-standalone-contents-parts.cjs"),
+  "utf8",
+);
 const pkgParsed: unknown = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
 const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed["scripts"] : undefined;
 const pkg = { scripts: isStringRecord(pkgScripts) ? pkgScripts : {} };
 
 /* ── 白名单判据的两个取样器（供下面的用例共用）────────────────────────── */
 
-/** 从 `check-standalone-contents.cjs` 源码里取出 ALLOWED_SCRIPTS 的字面量集合。 */
+/** 从 `check-standalone-contents-parts.cjs` 源码里取出 ALLOWED_SCRIPTS 的字面量集合。 */
 function allowedScriptsFromChecker(source: string): Array<string> {
   const start = source.indexOf("const ALLOWED_SCRIPTS = new Set([");
-  expect(start, "check-standalone-contents.cjs 里找不到 ALLOWED_SCRIPTS").toBeGreaterThan(-1);
+  expect(start, "check-standalone-contents-parts.cjs 里找不到 ALLOWED_SCRIPTS").toBeGreaterThan(-1);
   const body = source.slice(start, source.indexOf("]);", start));
   return [...body.matchAll(/"(?<name>[^"]+)"/g)]
     .map((m) => m.groups?.["name"])
@@ -310,9 +314,9 @@ function forbiddenSourcesFor(tag: string): Array<string> {
 
 describe("check-standalone-contents：scripts/ 白名单与运行时缺件", () => {
   it("产物层检查持有与剔除清单一致的 scripts 白名单", () => {
-    expect(checker).toContain('"devtools/install-comfyapp-helper.ps1"');
-    expect(checker).toContain('"dev-launcher.mjs"');
-    expect(checker).toContain('"launcher-core/orchestrator.mjs"');
+    expect(checkerParts).toContain('"devtools/install-comfyapp-helper.ps1"');
+    expect(checkerParts).toContain('"dev-launcher.mjs"');
+    expect(checkerParts).toContain('"launcher-core/orchestrator.mjs"');
     expect(checker).toContain("ALLOWED_SCRIPTS");
   });
 
@@ -322,7 +326,7 @@ describe("check-standalone-contents：scripts/ 白名单与运行时缺件", () 
    * 明明保留的合法产物判成违规。
    */
   it("两份白名单集合相同（漏在一处 = 剔除与检查互相打架）", () => {
-    expect(new Set(allowedScriptsFromChecker(checker))).toEqual(new Set(RUNTIME_SCRIPTS));
+    expect(new Set(allowedScriptsFromChecker(checkerParts))).toEqual(new Set(RUNTIME_SCRIPTS));
   });
 
   /**
@@ -358,7 +362,7 @@ describe("check-standalone-contents：scripts/ 白名单与运行时缺件", () 
     // 这一条是**反向**检查（必须有的），与上面那些「不该有的」方向相反：
     // 缺 app-route-turbo 的表现是所有 API 路由 500，构建期却毫无提示。
     expect(checker).toContain("REQUIRED_RUNTIME_FILES");
-    expect(checker).toContain("app-route-turbo.runtime.prod.js");
+    expect(checkerParts).toContain("app-route-turbo.runtime.prod.js");
   });
 
   /**
