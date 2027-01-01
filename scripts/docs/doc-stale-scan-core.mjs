@@ -245,9 +245,10 @@ const RPC_VERBS = new Set([
   "initialized",
 ]);
 const HISTORICAL_CONTEXT =
-  /已删除|已随.{0,40}删除|已移除|已废弃|历史|旧入口|曾经|原已|已迁移|已下线/u;
+  /已删除|已随.{0,40}删除|已移除|已废弃|已撤掉|撤掉|全部删除|删掉|已不在树上|不在树上|已拆分|拆出|原路径|已去掉|现已删除|历史|旧入口|曾经|原已|已迁移|已下线/u;
 const GENERATED_CONTEXT =
-  /构建产物|运行时生成|生成件|预编译件|esbuild\s*输出|打包产物|dist\/|产物根/u;
+  /构建产物|运行时生成|生成件|预编译|esbuild\s*输出|打包产物|dist\/|产物根/u;
+const GENERATED_PATH = /(?:^|\/)executor-host\.(?:runtime\.mjs|build\.json)$|\.runtime\.mjs$/u;
 /** @param {string} token */
 const hasFileExt = (token) => /\.[A-Za-z][A-Za-z0-9]{0,5}$/.test(token.split("/").at(-1) ?? "");
 
@@ -303,6 +304,9 @@ export function classifyPath(token, index, context = "") {
     return "pending";
   }
   if (looksLikeRpcMethod(token)) {
+    return "pending";
+  }
+  if (GENERATED_PATH.test(token)) {
     return "pending";
   }
   if (HISTORICAL_CONTEXT.test(context) || GENERATED_CONTEXT.test(context)) {
