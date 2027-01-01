@@ -87,7 +87,7 @@ function withDocProbe(
   doc: string,
   from: string,
   to: string,
-): { code: number; output: string; changed: boolean } {
+): { changed: boolean; code: number; output: string } {
   const target = join(REPO_ROOT, doc);
   const original = readFileSync(target, "utf8");
   expect(original, `探针锚点不在文档里了：${doc} —— ${from}`).toContain(from);
@@ -240,7 +240,7 @@ describe("纯判定（夹具喂文档，不碰仓库）", () => {
     ).toContain("状态词表");
     expect(
       judgeProductStatusConsistency({
-        catalog: CATALOG_OK.replace(/^\| FR-.*$/gm, ""),
+        catalog: CATALOG_OK.replaceAll(/^\| FR-.*$/gm, ""),
         specs: SPECS_OK,
         roadmap: ROADMAP_OK,
       })[0],

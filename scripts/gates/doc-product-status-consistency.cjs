@@ -43,6 +43,7 @@ const GAP_GROUPS = ["灰度", "部分实现", "计划中"];
 const FR_ID_RE = /FR-[A-Z]+-\d+/g;
 
 /** 从 `feature-catalog.md` §1 的状态词表读词（单一事实：词表只定义一次）。 */
+/** @param {string} catalogText @returns {string[] | null} */
 function readVocab(catalogText) {
   const start = catalogText.indexOf("**状态词表**");
   if (start === -1) {
@@ -69,12 +70,14 @@ function readVocab(catalogText) {
 }
 
 /** 一段状态原文的首词（剥掉加粗与首尾空白；不是词表里的词就返回 null）。 */
+/** @param {string} raw @param {string[]} vocab @returns {string | null} */
 function statusWord(raw, vocab) {
-  const text = raw.replaceAll(/\*\*/g, "").trim();
+  const text = raw.replaceAll("**", "").trim();
   return vocab.find((word) => text.startsWith(word)) ?? null;
 }
 
 /** `feature-catalog.md` §2 总表：编号 → 状态列原文。 */
+/** @param {string} catalogText @returns {Map<string, string>} */
 function readCatalogStatuses(catalogText) {
   const out = new Map();
   for (const line of catalogText.split(/\r?\n/)) {
@@ -90,6 +93,7 @@ function readCatalogStatuses(catalogText) {
 }
 
 /** `feature-specs.md`：每条 `#### FR-…` 小节里的 `- 状态：` 原文。 */
+/** @param {string} specsText @returns {Map<string, string>} */
 function readSpecStatuses(specsText) {
   const out = new Map();
   for (const section of specsText.split(/^#### /m).slice(1)) {
@@ -104,6 +108,7 @@ function readSpecStatuses(specsText) {
 }
 
 /** `team-architecture-roadmap.md` §4 登记表：编号 → 状态列原文（没有这张表就返回空表）。 */
+/** @param {string} roadmapText @returns {Map<string, string>} */
 function readRoadmapStatuses(roadmapText) {
   const out = new Map();
   let inSection = false;
@@ -124,13 +129,16 @@ function readRoadmapStatuses(roadmapText) {
 }
 
 /** `feature-catalog.md` §3：三组归组里点到的 FR 编号。 */
+/** @param {string} catalogText @returns {Map<string, string[]>} */
 function readCatalogGaps(catalogText) {
+  /** @type {Map<string, string[]>} */
   const out = new Map(GAP_GROUPS.map((g) => [g, []]));
   const start = catalogText.indexOf("## 3.");
   if (start === -1) {
     return out;
   }
   const body = catalogText.slice(start + 3).split(/^## /m)[0] ?? "";
+  /** @type {string | null} */
   let group = null;
   for (const line of body.split(/\r?\n/)) {
     const head = /^-\s+\*\*(?<label>[^*]+)\*\*\s*[：:]/.exec(line);
@@ -144,8 +152,12 @@ function readCatalogGaps(catalogText) {
     if (group === null) {
       continue;
     }
+    const bucket = out.get(group);
+    if (bucket === undefined) {
+      continue;
+    }
     for (const m of line.matchAll(FR_ID_RE)) {
-      out.get(group).push(m[0]);
+      bucket.push(m[0]);
     }
   }
   return out;
@@ -170,6 +182,7 @@ function judgeProductStatusConsistency(docs) {
   }
   const specs = readSpecStatuses(docs.specs);
   const roadmap = readRoadmapStatuses(docs.roadmap);
+  /** @type {Map<string, string>} */
   const statusOf = new Map();
 
   for (const [id, raw] of catalog) {
@@ -255,13 +268,15 @@ function judgeProductStatusConsistency(docs) {
  * @param {string[]} problems @param {string} [root] 仓库根
  */
 function checkProductStatusConsistency(problems, root = process.cwd()) {
-  /** @type {Record<string, string>} */
+  /** @type {{ catalog?: string, specs?: string, roadmap?: string }} */
   const texts = {};
-  for (const [key, rel] of [
+  /** @type {Array<[keyof typeof texts, string]>} */
+  const faces = [
     ["catalog", CATALOG],
     ["specs", SPECS],
     ["roadmap", ROADMAP],
-  ]) {
+  ];
+  for (const [key, rel] of faces) {
     try {
       texts[key] = fs.readFileSync(path.join(root, rel), "utf8");
     } catch (error) {
@@ -272,9 +287,9 @@ function checkProductStatusConsistency(problems, root = process.cwd()) {
   }
   problems.push(
     ...judgeProductStatusConsistency({
-      catalog: texts["catalog"],
-      specs: texts["specs"],
-      roadmap: texts["roadmap"],
+      catalog: texts["catalog"] ?? "",
+      specs: texts["specs"] ?? "",
+      roadmap: texts["roadmap"] ?? "",
     }),
   );
 }
