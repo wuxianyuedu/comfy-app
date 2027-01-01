@@ -16,12 +16,20 @@ import process from "node:process";
  * 完整内容、要么读到这一份，不会撞到写了一半的 JSON。失败时清掉临时件并把
  * 原错误抛回（调用方负责把「写到了哪个文件」带进可读的报错文案）。
  */
-export async function atomicWriteText(file: string, text: string): Promise<void> {
+export async function atomicWriteText(
+  file: string,
+  text: string,
+  options: { mode?: number } = {},
+): Promise<void> {
   // 目录不存在时先建（测试桩与深路径都依赖这一步；recursive 对已存在目录是无操作）。
   await fs.mkdir(path.dirname(file), { recursive: true }).catch(() => undefined);
   const tmp = `${file}.${process.pid}.tmp`;
   try {
-    await fs.writeFile(tmp, text, "utf8");
+    await fs.writeFile(
+      tmp,
+      text,
+      options.mode === undefined ? "utf8" : { encoding: "utf8", mode: options.mode },
+    );
     /* fsync 再 rename：只做 tmp + rename 时，断电 / 系统崩溃仍可能让目标
      * 指向一个内容还没落盘的空壳文件（设置这种关键配置不能冒这个险）。 */
     const handle = await fs.open(tmp, "r+");

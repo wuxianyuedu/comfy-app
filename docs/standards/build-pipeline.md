@@ -155,9 +155,10 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   `~/.tauri/comfyapp.key`（私钥文件不入库、不进日志）。GitHub Actions 从仓库 secret
   `TAURI_SIGNING_PRIVATE_KEY` 注入（有密码时同时设 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）。
   `.env` 对 Tauri CLI 不生效，不要把私钥写进环境文件。
-- **发布构建**：没有 secret 的构建（fork / 本地无钥匙）由 `package-desktop.yml` 的「解析更新签名私钥」步骤
-  识别，并用 `src-tauri/tauri.updater-off.conf.json` 把 `createUpdaterArtifacts` 覆盖为 `false`，
-  仍产出安装版 / 免安装版但不产 `.sig`、不上传清单；有 secret 时构建产出安装包与 `.sig`。
+- **发布构建**：`package-desktop.yml` 是 nightly/更新发布通道，缺 `TAURI_SIGNING_PRIVATE_KEY` 时「解析更新签名私钥」
+  步骤直接失败，不以无签名配置降级为绿色任务；发布构建产出安装包与 `.sig`，上传 Release 前逐个校验
+  安装包的 `.sig` 存在，缺失即拒绝上传，避免未签名产物以 `--clobber` 覆盖 `latest.json` 引用的签名资产。
+  无签名本地构建仍可使用 `src-tauri/tauri.updater-off.conf.json` 或 `tools\build\build-all.ps1`，但不会进入 nightly 发布。
 - **本地构建也有同一条出口**：裸 `pnpm tauri build` 在**打完包之后**才发现签不出 `.sig`、
   停在 `Error A public key has been found, but no private key` 退 1（包在、退码红）。本机没有私钥时
   带 `--config src-tauri/tauri.updater-off.conf.json`（或走 `tools\build\build-all.ps1`，它按

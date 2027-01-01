@@ -223,7 +223,7 @@ jobs:
         shell: bash
         run: rm -f src-tauri/.cargo/config.toml
 
-      - name: 解析更新签名私钥
+      - name: 解析更新签名私钥（缺失直接失败，禁止未签名发布）
         id: updater-signing
         shell: bash
         env:
@@ -232,13 +232,13 @@ jobs:
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::未配置 TAURI_SIGNING_PRIVATE_KEY，本次关闭更新产物签名（仍打包安装版 / 免安装版）"
+            echo "::error::未配置 TAURI_SIGNING_PRIVATE_KEY，nightly 发布必须携带更新签名，已中止（不会上传未签名安装包）"
+            exit 1
           fi
 
-      # 更新签名私钥只从 GitHub Actions secret 注入，不落仓库 / 日志；缺失时用
-      # tauri.updater-off.conf.json 把 createUpdaterArtifacts 覆盖为 false，保持桌包链
-      # 绿色。配置了 secret 的发布跑会产出安装包 .sig，并在发布 nightly 后生成 latest.json。
+      # 更新签名私钥只从 GitHub Actions secret 注入，不落仓库 / 日志；缺失时本步直接失败，
+      # 不再以无签名配置降级为绿色任务 —— 否则未签名安装包会用 --clobber 覆盖 latest.json
+      # 同版本签名资产。发布跑必须产出安装包 .sig，再由后续步骤生成 latest.json。
       #
       # 定期发布也必须有新版本号——Tauri updater 只认更高的 SemVer，同版本覆盖资产不会触发
       # 客户端更新。每次有签名密钥的发布都读取上一次 nightly 的 latest.json（没有则是首版），
@@ -278,12 +278,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if ("${{ steps.updater-signing.outputs.enabled }}" -eq "true") {
-            pnpm tauri build
-          } else {
-            pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
-          }
+        run: pnpm tauri build
 
       # 构建期 bundle 报告（ISSUE #6251）：`pnpm build` 带 `--analyze`（Next 16.5 起
       # Turbopack 支持构建期出报告），落 `.next/diagnostics/analyze/`（index.html 是分析
@@ -347,6 +342,14 @@ jobs:
             echo "两类成品不齐（安装包 ${#installers[@]} 份 / 免安装版 $([ -f "$portable" ] && echo 有 || echo 无)），滚动 Release 不动"
             exit 1
           fi
+          # 每个安装包都必须带对应的 .sig：缺签名时拒绝上传，绝不用 --clobber 覆盖
+          # latest.json 正在引用的已签名资产。
+          for installer in "${installers[@]}"; do
+            if [ ! -f "${installer}.sig" ]; then
+              echo "::error::安装包缺少签名文件 ${installer}.sig，拒绝上传并覆盖 nightly 更新资产"
+              exit 1
+            fi
+          done
           gh release view nightly >/dev/null 2>&1 || \
             gh release create nightly --title "每日桌面成品" \
               --notes "定时任务滚动更新，保留最新一份。安装版 = setup.exe / msi；免安装版 = *-portable.zip（解压后双击 app.exe 即用）" --prerelease

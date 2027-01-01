@@ -58,10 +58,29 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
       localPath: "/api/assets/clip.mp4",
       mediaType: "video",
     } satisfies AssetListItem & { createdAt: string };
-    render(<AssetCard asset={videoAsset} onOpenDetail={() => undefined} onRemove={vi.fn()} />);
+    const onOpenDetail = vi.fn();
+    render(<AssetCard asset={videoAsset} onOpenDetail={onOpenDetail} onRemove={vi.fn()} />);
 
     await userEvent.click(screen.getByRole("button", { name: `查看视频：${asset.name}` }));
     expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+
+  it("封面媒体按钮可被鼠标命中且与信息区详情按钮不互相覆盖", () => {
+    const imageAsset = {
+      ...asset,
+      localPath: "/api/assets/cover.png",
+      mediaType: "image",
+    } satisfies AssetListItem & { createdAt: string };
+    render(<AssetCard asset={imageAsset} onOpenDetail={vi.fn()} onRemove={vi.fn()} />);
+    const viewerButton = screen.getByRole("button", { name: `查看大图：${asset.name}` });
+    const detailButton = screen.getByRole("button", { name: `查看 ${asset.name} 的详情` });
+    expect(viewerButton.parentElement?.className).toContain("pointer-events-auto");
+    expect(viewerButton.closest("[data-asset-id]")?.contains(detailButton)).toBe(true);
+    expect(detailButton.closest(".pointer-events-none")).not.toBeNull();
+    expect(detailButton.className).toContain("pointer-events-auto");
+    expect(viewerButton.contains(detailButton)).toBe(false);
+    expect(detailButton.contains(viewerButton)).toBe(false);
   });
 
   it("分类 · 子目录走看全文载体，行内图标统一 16px（#5929）", () => {

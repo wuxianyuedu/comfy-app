@@ -19,10 +19,9 @@ import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
-import { listCasObjects } from "./backup-cas.mjs";
+import { listCasObjects, resolveCasStorageRoot } from "./backup-cas.mjs";
 import { collectBackupManifestHashes } from "./backup-cleanup.mjs";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
-import { resolveGeneratedStorage } from "../launcher-core/storage-root.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
@@ -171,7 +170,7 @@ export function usageReject(argv) {
 }
 
 /**
- * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[] }} CasGcResult
+ * @typedef {{ ok: true, code: number, dbPath: string, objectsRoot: string, total: number, referenced: number, referencedTotalInDb: number, orphanCount: number, orphanBytes: number, orphans: {sha256:string,file:string,size:number}[], deleteRequested: boolean, deleted: number, freedBytes: number, skipped: number, failed: {file:string,error:string}[], storageCasDirPresent: boolean }} CasGcResult
  * @typedef {{ ok: false, code: number, reason: string }} CasGcFailure
  */
 
@@ -214,17 +213,11 @@ export function runCasGc(options = {}) {
   if (!fs.existsSync(dbPath)) {
     return { code: 2, ok: false, reason: `库文件不存在：${dbPath}` };
   }
-  let storageRoot;
-  try {
-    storageRoot = resolveGeneratedStorage(root, env).root;
-  } catch (error) {
-    return {
-      code: 1,
-      ok: false,
-      reason: `无法解析当前存储根：${error instanceof Error ? error.message : String(error)}`,
-    };
+  const storage = resolveCasStorageRoot(root, { env });
+  if (!storage.ok) {
+    return { code: 1, ok: false, reason: storage.reason };
   }
-  const objectsRoot = path.join(storageRoot, ...CAS_OBJECTS_SEGMENTS);
+  const objectsRoot = storage.objectsRoot;
   const refs = collectGcReferencedHashes(root, dbPath);
   if (!refs.ok) {
     return { code: 1, ok: false, reason: refs.reason };
@@ -248,6 +241,7 @@ export function runCasGc(options = {}) {
     referenced: plan.referenced,
     referencedTotalInDb: referenced.size,
     skipped: 0,
+    storageCasDirPresent: storage.casDirPresent,
     total: plan.total,
   };
   if (options.deleteOrphanFiles === true && plan.orphans.length > 0) {
@@ -288,9 +282,15 @@ function main(argv) {
     writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
     return result.code;
   }
+  const emptyKind =
+    result.total === 0
+      ? result.storageCasDirPresent
+        ? "（CAS 目录存在，但当前没有对象）"
+        : "（CAS 目录尚未建立，真空）"
+      : "";
   writeStdout(`[db:cas-gc] 对象库：${result.objectsRoot} · 库：${result.dbPath}\n`);
   writeStdout(
-    `[db:cas-gc] 磁盘对象 ${result.total} 个 · 被引用（在盘）${result.referenced} 个 · 库内引用哈希 ${result.referencedTotalInDb} 个 · 孤儿 ${result.orphanCount} 个 / ${result.orphanBytes} 字节\n`,
+    `[db:cas-gc] 磁盘对象 ${result.total} 个${emptyKind} · 被引用（在盘）${result.referenced} 个 · 引用哈希 ${result.referencedTotalInDb} 个 · 孤儿 ${result.orphanCount} 个 / ${result.orphanBytes} 字节\n`,
   );
   if (result.deleteRequested) {
     writeStdout(

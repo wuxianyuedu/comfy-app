@@ -74,7 +74,13 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
     } finally {
       db.close();
     }
-    const objectsRoot = path.join(root, "generated", "objects", "sha256");
+    const storageRoot = path.join(root, "generated");
+    fs.mkdirSync(storageRoot, { recursive: true });
+    fs.writeFileSync(
+      path.join(storageRoot, ".comfyapp-storage.json"),
+      JSON.stringify({ kind: "comfyapp-storage", version: 1 }),
+    );
+    const objectsRoot = path.join(storageRoot, "objects", "sha256");
     const blobA = path.join(objectsRoot, "aa", HASH_A);
     const blobB = path.join(objectsRoot, "bb", HASH_B);
     fs.mkdirSync(path.dirname(blobA), { recursive: true });
@@ -117,6 +123,21 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
   it("库不存在时退 2 且不扫盘", () => {
     const result = runCasGc({ root, env: {} });
     expect(result).toMatchObject({ code: 2, ok: false });
+  });
+
+  it("配置的共享存储根失联时退 1 并带根路径（不误报 0 个孤儿）", () => {
+    seed();
+    const missingRoot = path.join(root, "missing-generated-root");
+    const result = runCasGc({
+      root,
+      env: { COMFYAPP_GENERATED_ROOT: missingRoot },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected failure");
+    }
+    expect(result.code).toBe(1);
+    expect(result.reason).toContain(missingRoot);
   });
 
   it("备份产物清单引用的对象不被当孤儿删除", () => {
