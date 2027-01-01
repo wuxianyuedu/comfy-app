@@ -487,7 +487,7 @@
       两种 URL 形状逐档同答案）：无会话 → 401；有会话但那一行任务属于别人 → **404**；
       属于自己 → 200；库里查不到这一行 → 200（保守侧）。第四档就是「历史产物不误伤」这句
       话在真机上的形状，前三档是「挡得住」在真机上的形状。
-      另注：`src/middleware.ts` 与 `src/proxy.ts` **不能并存** —— 实测 Next 16.3.5 在
+      另注：已删除的 `src/middleware.ts` 与 `src/proxy.ts` **不能并存** —— 实测 Next 16.3.5 在
       `next dev` 期抛 `Both middleware file and proxy file are detected` 的
       unhandledRejection，新加的那条一个字都不生效。加规则一律改 `src/proxy.ts`。
       两处刻意留下的边界，写在这里而不是被 `return false` 吸收：
