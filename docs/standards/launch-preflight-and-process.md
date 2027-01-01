@@ -79,7 +79,7 @@ throw，由 dev-launcher 把结论写进 `run/launch-status.json`（启动页显
 > python 都是 `.exe`，裸名字能直接命中；pnpm 唯一可用的形态是那个最「绕」的 `.ps1`。
 > 于是工装自证里那一步也一并改成按 `PATH × 扩展名` 解析（`findPnpm()`，
 > 见 `scripts/ci/ci-toolchain-selfcheck.mjs`），不再裸起一个名字。
-> 回归：`tests/dev-launcher-toolchain-gate.test.ts` 与 `tests/ci-toolchain/`（原 `tests/ci-toolchain-selfcheck.test.ts` 已按 describe 组拆分）
+> 回归：`tests/dev-launcher-toolchain-gate.test.ts` 与 `tests/ci-toolchain/`（工具链自证按 describe 组拆分后的目录）
 > 各一组（修复前 9 条全红）。
 
 > **回退同胞名按「去掉自身扩展名再拼 `.ps1`」求**：无扩展名 shim 是 `pnpm` → `pnpm.ps1`，
@@ -358,7 +358,7 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
 自检（§2.1.4）与流水线第一步的工具链自证（`scripts/ci/ci-toolchain-pnpm.mjs` 的
 `findPnpm()`）都跟同一条顺序。后者刻意不 import 仓库内模块（它要能在「Node 模块链
 还没被证明可用」的机器上给出可读输出），所以这是**同一件事的两份实现** ——
-一致性由 `tests/ci-toolchain/browser-install-command-and-entry.test.ts`（原 `tests/ci-toolchain-selfcheck.test.ts` 拆分后落点）的一组对账用例钉着，两处都钉：
+一致性由 `tests/ci-toolchain/browser-install-command-and-entry.test.ts`（`findPnpm` 一致性对账落点）的一组对账用例钉着，两处都钉：
 垫片与包真身并存时选中前者，以及 `bin` 指向原生二进制时改用 `bin/pnpm.mjs`。
 
 > 现场代价的量级（同一台 Windows 开发机、同一份检出）：`pnpmInvocation()` 走 `.ps1`
