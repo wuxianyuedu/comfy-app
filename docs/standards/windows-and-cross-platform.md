@@ -433,8 +433,12 @@ sidecar」两种不同形态的失败。
 ```bash
 pnpm install --frozen-lockfile
 pnpm env:init                                       # 缺 .env 时 next build 直接退 1
-pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json --bundles deb,rpm,appimage
 ```
+
+> **平台边界**：官方发布与自动更新仅支持 Windows，`src-tauri/tauri.conf.json` 的
+> `bundle.targets` 收敛为 `nsis` + `msi`。Linux 本地构建必须显式传 `--bundles deb,rpm,appimage`
+> 才会产出下面三份包；它们仅用于本地自测，不属于官方发布或自动更新通道，也没有更新清单条目。
 
 - **产出**：`src-tauri/target/release/bundle/` 下三份 —— `deb/ComfyAPP_0.2.0_amd64.deb` 130.5 MiB、
   `rpm/ComfyAPP-0.2.0-1.x86_64.rpm` 130.7 MiB、`appimage/ComfyAPP_0.2.0_amd64.AppImage` 216.9 MiB。

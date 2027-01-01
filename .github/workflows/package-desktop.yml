@@ -110,7 +110,7 @@ env:
 
 jobs:
   package:
-    # 桌包的目标平台是 Windows（tauri.conf.json targets: nsis + msi）⇒ 只能 Windows runner。
+    # 官方发布与自动更新仅支持 Windows（tauri.conf.json bundle.targets: nsis + msi）⇒ 只能 Windows runner。
     # 钉 2022 不跟 `windows-latest` 浮动标签，理由同 pr-gate.yml 的镜像钉版口径。
     runs-on: windows-2022
     timeout-minutes: 90

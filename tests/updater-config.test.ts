@@ -7,6 +7,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { isRecord } from "~/lib/is-record";
+
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 function read(rel: string): string {
@@ -86,6 +88,47 @@ describe("应用更新通道配置", () => {
     for (const doc of ["README.md", "docs/standards/build-pipeline.md"]) {
       expect(read(doc), doc).toContain("tauri.updater-off.conf.json");
     }
+  });
+
+  it("bundle targets 收敛为 Windows 官方发布平台，workflow 与文档口径一致", () => {
+    const parsed: unknown = JSON.parse(confText);
+    const bundle = isRecord(parsed) ? parsed["bundle"] : undefined;
+    const targets = isRecord(bundle) ? bundle["targets"] : undefined;
+    expect(targets).toEqual(["nsis", "msi"]);
+
+    const workflow = read(".github/workflows/package-desktop.yml");
+    expect(workflow).toContain("tauri.conf.json bundle.targets: nsis + msi");
+    expect(workflow).toContain("runs-on: windows-2022");
+
+    const buildPipeline = read("docs/standards/build-pipeline.md");
+    for (const marker of [
+      "官方发布与自动更新仅支持 Windows",
+      "src-tauri/src/updater_rollback.rs",
+      "回滚点准备失败默认阻断安装",
+      "updater-backup/",
+      "/api/health",
+    ]) {
+      expect(buildPipeline, marker).toContain(marker);
+    }
+    expect(buildPipeline).not.toContain("当前回滚出口是保留旧安装包");
+
+    expect(read("scripts/build/update-manifest.mjs")).toContain(
+      "官方发布与自动更新仅支持 Windows",
+    );
+    expect(read("docs/guides/PRODUCTION-GAPS.md")).toContain(
+      "官方发布与自动更新仅支持 Windows",
+    );
+    expect(read("docs/standards/windows-and-cross-platform.md")).toContain(
+      "--bundles deb,rpm,appimage",
+    );
+
+    const catalog = read("docs/product/feature-catalog.md");
+    expect(catalog).toContain("仅支持 Windows");
+    expect(catalog).toContain("缺签名私钥直接失败");
+    expect(catalog).not.toContain("降级为不产签");
+    expect(read("docs/product/feature-specs.md")).toContain(
+      "官方发布与自动更新仅支持 Windows",
+    );
   });
 
   it("定期发布自动递增版本号并按 D7 同步三处", () => {
