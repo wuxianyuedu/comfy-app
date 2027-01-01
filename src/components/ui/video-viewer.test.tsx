@@ -256,12 +256,12 @@ describe("ViewableVideo", () => {
   });
 
   it("显式开启自动预览时随视口进入 / 离开暂停与恢复", () => {
-    let observerCallback: IntersectionObserverCallback | null = null;
+    const callbacks: IntersectionObserverCallback[] = [];
     vi.stubGlobal(
       "IntersectionObserver",
       class {
         constructor(callback: IntersectionObserverCallback) {
-          observerCallback = callback;
+          callbacks.push(callback);
         }
         disconnect(): void {
           return;
@@ -283,8 +283,8 @@ describe("ViewableVideo", () => {
     const entry = (isIntersecting: boolean): IntersectionObserverEntry =>
       ({ isIntersecting, target: thumb }) as unknown as IntersectionObserverEntry;
     const noop = {} as IntersectionObserver;
-    const callback = observerCallback;
-    if (callback === null) {
+    const callback = callbacks.at(0);
+    if (callback === undefined) {
       throw new Error("IntersectionObserver 未创建");
     }
     callback([entry(false)], noop);
