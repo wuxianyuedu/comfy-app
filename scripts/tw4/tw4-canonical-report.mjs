@@ -42,6 +42,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { scriptArgs } from "../lib/cli.mjs";
 
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
@@ -50,7 +51,7 @@ import { rewriteLiterals, stringLiterals } from "./tw4-scan-core.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SRC = path.join(ROOT, "src");
 
-const argv = process.argv.slice(2);
+const argv = scriptArgs();
 const asJson = argv.includes("--json");
 const shouldWrite = argv.includes("--write");
 const withTests = argv.includes("--with-tests");

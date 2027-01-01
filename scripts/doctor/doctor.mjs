@@ -54,6 +54,8 @@
  */
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 import { combineStates, countStates, STATE_LABEL } from "./doctor-core.mjs";
 import { runChecks } from "./doctor-checks.mjs";
@@ -211,7 +213,7 @@ export function renderItem(it) {
  * @param {{root?: string, checks?: (root: string) => Promise<import("./doctor-core.mjs").DoctorItem[]>, fix?: boolean}} [opts]
  * @returns {Promise<number>} 退出码
  */
-export async function main(argv = process.argv.slice(2), opts = {}) {
+export async function main(argv = scriptArgs(), opts = {}) {
   const known = new Set([
     "--json",
     "--fix",
@@ -230,7 +232,7 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
     return 2;
   }
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm doctor:env            只读体检（默认）\n" +
         "  pnpm doctor:env --json     机器读（code / counts / items）\n" +
@@ -266,16 +268,16 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
       }
       if (dryRun) {
         if (!json) {
-          process.stdout.write(`${TAG} --dry-run：跳过 ${action.title}（幂等动作，不执行）\n`);
+          writeStdout(`${TAG} --dry-run：跳过 ${action.title}（幂等动作，不执行）\n`);
         }
         continue;
       }
       if (!json) {
-        process.stdout.write(`${TAG} --fix：${action.title} …\n`);
+        writeStdout(`${TAG} --fix：${action.title} …\n`);
       }
       const result = action.run(root);
       if (!json) {
-        process.stdout.write(
+        writeStdout(
           `${TAG} --fix：${result.ok ? "已做" : "没做成"}（${action.id}）${result.note ? ` · ${result.note}` : ""}\n`,
         );
       }
@@ -284,23 +286,23 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
       if (dryRun) {
         if (!json) {
           const note = action.id === "db" ? ` · ${migrationFixState(root).note}` : "";
-          process.stdout.write(`${TAG} --dry-run：${action.command}${note}\n`);
+          writeStdout(`${TAG} --dry-run：${action.command}${note}\n`);
         }
         continue;
       }
       if (!json) {
-        process.stdout.write(`${TAG} --fix：${action.title} …\n`);
+        writeStdout(`${TAG} --fix：${action.title} …\n`);
       }
       const result = action.run(root);
       if (!json) {
-        process.stdout.write(
+        writeStdout(
           `${TAG} --fix：${result.ok ? "已做" : "没做成"}（${action.id}）${result.note ? ` · ${result.note}` : ""}\n`,
         );
       }
     }
     if (!json) {
       /* 这一行必须念：`--fix` 一次也不碰依赖，而「没装依赖」恰恰是最常见的那一缺。 */
-      process.stdout.write(
+      writeStdout(
         `${TAG} --fix 不碰依赖安装（硬规则 9：服务在跑时 install 会 EPERM 锁死）—— 要不要装见下面那一项\n`,
       );
     }
@@ -311,7 +313,7 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
   const counts = countStates(items);
 
   if (json) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           code,
@@ -331,19 +333,19 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
     return code;
   }
 
-  process.stdout.write(`${TAG} 只读体检（十一项全部转调既有入口；它不是门禁，跑过 ≠ 环境好了）\n`);
+  writeStdout(`${TAG} 只读体检（十一项全部转调既有入口；它不是门禁，跑过 ≠ 环境好了）\n`);
   for (const it of items) {
     for (const line of renderItem(it)) {
-      process.stdout.write(`${line}\n`);
+      writeStdout(`${line}\n`);
     }
   }
   const summary = summaryText(code, counts);
-  process.stdout.write(`${TAG} 结论：${summary}\n`);
-  process.stdout.write(
+  writeStdout(`${TAG} 结论：${summary}\n`);
+  writeStdout(
     `${TAG} 计数：ok ${counts.ok} / 缺 ${counts.missing} / 没量到 ${counts.unknown}（共 ${counts.total}）\n`,
   );
   if (code !== 0) {
-    process.stdout.write(
+    writeStdout(
       `${TAG} 下一步：能自动做的三件（接 hooks / env:init / comfy-cli venv）用 \`pnpm doctor:env --fix\`；` +
         "机器读用 `pnpm doctor:env --json`\n",
     );
