@@ -72,6 +72,7 @@ function makeFakeRepo(
   tmpDirs.push(root);
   fs.mkdirSync(path.join(root, "scripts", "lockfile"), { recursive: true });
   fs.mkdirSync(path.join(root, "scripts", "gates"), { recursive: true });
+  fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
   fs.mkdirSync(path.join(root, "node_modules", ".pnpm"), { recursive: true });
   fs.copyFileSync(GATE_PS1, path.join(root, "scripts", "gates", "quality-gate.ps1"));
   if (opts.patchGateText) {
@@ -86,6 +87,15 @@ function makeFakeRepo(
     fs.copyFileSync(
       path.join(ROOT, "scripts", "lockfile", name),
       path.join(root, "scripts", "lockfile", name),
+    );
+  }
+  /* `diff-cli.mjs` 还 import 了 `scripts/lib/cli.mjs`（argv 读取的唯一出处）—— 假检出是
+   * 手抄的文件清单，闭包一长就会漏：漏了那份，子进程一加载就 ERR_MODULE_NOT_FOUND，
+   * 而「找不到模块」与「判出差异」在退出码上是同一形（都非 0）⇒ 判据被读成「依赖陈旧」。 */
+  for (const name of ["cli.mjs"]) {
+    fs.copyFileSync(
+      path.join(ROOT, "scripts", "lib", name),
+      path.join(root, "scripts", "lib", name),
     );
   }
   const installedLock = path.join(root, "node_modules", ".pnpm", "lock.yaml");
