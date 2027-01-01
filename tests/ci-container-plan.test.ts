@@ -1,5 +1,5 @@
 /**
- * 【历史决定，主列/触发口/判决回调三次迁移后已显式推翻；2026-12-22 质量门禁又迁回自托管 win（§13.5.40）】
+ * 【历史决定，主列/触发口/判决回调三次迁移后已显式推翻】
  * 「永远不用平台池，只用自托管节点上的容器」曾是三件合取：`runner.namespace: group`（漏掉就
  * 静默回落计费平台池）、`runner.tags` 非空且不是平台池标签（节点离线会改派，`.cnb.yml` 头注第 5 条）、
  * 容器在 Job 级 `image:`（stage 级答 `Runner does not enable Docker.`）；每格须挂同一份浏览器落点，反向控制靠改坏夹具复算。
@@ -50,23 +50,20 @@ const fixture = (over: { namespace?: string; tags?: Array<string> } = {}) =>
 
 describe("runner 形态：逐条读，不给「全仓一份 runner」留字形", () => {
   /**
-   * 现役 `.cnb.yml` 的真实形态（2026-12-31 收敛后）：**11 条平台池 + 2 条自托管（质量门禁、push 镜像出口）**。
+   * 现役 `.cnb.yml` 的真实形态：**13 条流水线全部跑在平台池（Linux）**，没有自托管条目。
    *
    * ⚠️ 这一档的读数来源只能是那一格自己声明的形态（旧实现只认文件里第一个 `runner:`，
-   * 被锚点遮出过假读数）。质量门禁按业主指令迁回自托管 win 节点（核时配额驱动，
-   * §13.5.40）；2026-12-27 两条镜像出口与 GA 判决回调也因平台池核时耗尽临时迁到自托管 win
-   * （不参与核时计费）。
-   * 其余 11 条留在平台池（GA 派发触发口要出网 github.com，§13.5.40）。
+   * 被锚点遮出过假读数）。11 条走 `.ga-dispatch: &ga_dispatch` 锚点展开，质量门禁与
+   * push 镜像出口各自声明平台池 runner。
    */
-  it("现役配置逐条读完：11 条平台池 + 2 条自托管（质量门禁、push 镜像出口），没有一条漏写", () => {
+  it("现役配置逐条读完：13 条全是平台池，没有一条自托管、没有一条漏写", () => {
     const rows = pipelineRunnerShapes(CNB);
     expect(rows.length).toBe(13);
-    /* 自托管的那两条必须逐条点名 —— 「有几条自托管」不能靠计数蒙对。 */
     expect(
       rows.filter((r) => r.verdict === "self-hosted").map((r) => r.pipeline),
-      "自托管读数点名 —— 质量门禁与 push 镜像出口是这两条",
-    ).toEqual(["质量门禁", "GitHub master 镜像（自托管临时）"]);
-    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(11);
+      "现役不应再出现自托管流水线",
+    ).toEqual([]);
+    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(13);
     /* 来源分两族，且必须读得出来 —— 「平台池」这个结论在两种形状上的修法不同：
      * 自身声明的改那一格，锚点展开的改锚点（一处改 11 条）。 */
     expect(rows.filter((r) => r.declaredBy === "自身声明").length).toBe(2);
@@ -78,30 +75,28 @@ describe("runner 形态：逐条读，不给「全仓一份 runner」留字形",
     expect(gate).toMatchObject({
       declaredBy: "自身声明",
       event: "pull_request",
-      namespace: "group",
-      tags: ["win"],
-      verdict: "self-hosted",
+      namespace: null,
+      tags: ["cnb:arch:amd64"],
+      verdict: "platform-pool",
     });
   });
 
-  /* 反向复算：改坏真文件里那一格的形态，读数必须跟着翻 —— 否则「主列在自托管」这句
+  /* 反向复算：改坏真文件里那一格的形态，读数必须跟着翻 —— 否则「主列在平台池」这句
    * 可能只是硬编码或者解析器根本没读到 runner（两种都会一路绿）。 */
-  it("把主列改回平台池标签 ⇒ 只有那一条翻红，其余不动（逐条不是聚合）", () => {
-    /* 按段切再替换，不拿逐字邻接的整块去 match：`tags:` 与标签之间夹着解释性注释的话，
-     * 整块字面量一改注释就失效（第一版就是这么静默没换到，靠下面那句卫兵才被抓出来）。
-     * 只换标签就够：带上平台池标签 ⇒ 平台池（哪怕 namespace 还写着 group）。 */
+  it("把主列改成自托管标签与 namespace ⇒ 只有那一条翻成自托管，其余不动（逐条不是聚合）", () => {
+    /* 按段切再替换，不拿逐字邻接的整块去 match：注释字面量一改就失效（第一版就是这样
+     * 静默没换到，靠下面那句卫兵才被抓出来）。同时换 tags 与 namespace 才够切到自托管判定。 */
     const at = CNB.indexOf("    - name: 质量门禁");
     const next = CNB.indexOf("\n    - name: ", at + 1);
     expect(at !== -1 && next > at).toBe(true);
     const head = CNB.slice(0, at);
-    const seg = CNB.slice(at, next).replace(
-      /(?<tagsKey> {8}tags:\n)(?<tag> {10}- win\b)/u,
-      "$<tagsKey>          - cnb:arch:amd64",
-    );
+    const seg = CNB.slice(at, next)
+      .replace("      runner:\n", "      runner:\n        namespace: group\n")
+      .replace("        tags:\n          - cnb:arch:amd64", "        tags:\n          - win");
     const mutated = head + seg + CNB.slice(next);
     expect(mutated).not.toBe(CNB); // 夹具没对上就等于这条用例没跑
     const rows = pipelineRunnerShapes(mutated);
-    expect(rows.find((r) => r.pipeline === "质量门禁")?.verdict).toBe("platform-pool");
+    expect(rows.find((r) => r.pipeline === "质量门禁")?.verdict).toBe("self-hosted");
     expect(rows.filter((r) => r.verdict === "self-hosted").length).toBe(1);
     expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(12);
   });

@@ -22,6 +22,14 @@ export async function atomicWriteText(file: string, text: string): Promise<void>
   const tmp = `${file}.${process.pid}.tmp`;
   try {
     await fs.writeFile(tmp, text, "utf8");
+    /* fsync 再 rename：只做 tmp + rename 时，断电 / 系统崩溃仍可能让目标
+     * 指向一个内容还没落盘的空壳文件（设置这种关键配置不能冒这个险）。 */
+    const handle = await fs.open(tmp, "r+");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await fs.rename(tmp, file);
   } catch (error) {
     await fs.rm(tmp, { force: true }).catch(() => undefined);

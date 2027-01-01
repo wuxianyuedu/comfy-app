@@ -53,3 +53,39 @@ export function changedPathsFromNameStatus(output) {
     renamedFrom: [...new Set(renamedFrom)],
   };
 }
+
+/**
+ * `git status --porcelain=v1 -z` 的输出 → 改动面。
+ *
+ * porcelain v1 的 `-z` 形态里，改名 / 复制记录的第一段是 `XY new`，**第二段是
+ * 没有 `XY ` 前缀的旧路径**（`R  new.ts\0old.ts\0`）。旧实现把所有 NUL 分段都按
+ * `slice(3)` 处理，会把旧路径切坏（`old.ts` → `.ts`）并让按旧路径读文件的用例漏跑。
+ * 这里按记录形态消费：普通记录只取第一段；R/C 记录再把下一段旧路径一并收进改动面。
+ *
+ * @param {string | undefined} output
+ * @returns {string[]}
+ */
+export function changedPathsFromPorcelainZ(output) {
+  const parts = String(output ?? "").split("\0");
+  /** @type {string[]} */
+  const paths = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const entry = parts[i] ?? "";
+    if (entry.trim() === "") {
+      continue;
+    }
+    const status = entry.slice(0, 2);
+    const next = normalizeRel(entry.slice(3));
+    if (next) {
+      paths.push(next);
+    }
+    if (status.startsWith("R") || status.startsWith("C")) {
+      const old = normalizeRel(parts[i + 1] ?? "");
+      if (old) {
+        paths.push(old);
+      }
+      i += 1;
+    }
+  }
+  return [...new Set(paths)];
+}

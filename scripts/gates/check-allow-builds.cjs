@@ -117,7 +117,7 @@
  * **为什么「只在依赖面判」不是把判据松掉**：带构建脚本的包只能从那三个文件进来，
  * 所以触发条件与违规的可能来源**是同一批文件**；而存量实测为 0（1377 个安装条目里
  * 只有 3 个带构建脚本、全部已登记），没有历史欠账被留在跳过档里。日后若依赖面
- * 之外冒出了新站点，把这三个文件之外的输入加进 `DEPENDENCY_FILES` 即可 —— 那份清单
+ * 之外冒出了新站点，把输入加进 `DEPENDENCY_DECLARATION_FILES` 即可 —— 那份清单
  * 收在 `dependency-face.mjs` 一处，本脚本 import 它而不是抄第二份（§12.12）。
  *
  * 用法：
@@ -142,7 +142,7 @@ const {
    `check-deps-freshness.mjs`：那份判据的模块图带着 `lockfile/lock-diff.mjs`、
    `launcher-core/worktree.mjs` 一串下游，为一个常量拖进整条链，代价落在门禁自测的
    临时工作区上（少拷一个就是 `ERR_MODULE_NOT_FOUND`，读起来像被测判据坏了）。 */
-const { DEPENDENCY_FILES } = require("../lib/dependency-face.mjs");
+const { DEPENDENCY_DECLARATION_FILES } = require("../lib/dependency-face.mjs");
 /* 锁文件解析器：`scripts/lockfile/lock-diff.mjs` —— **本仓已有的那一份**，不是新写一个。
  * 为什么复用它（§12.18「写之前先查」）：① 它已经把 pnpm 12 的「两份 YAML 文档」形态处理好了
  * （仓库里的 `pnpm-lock.yaml` 头一份文档描述 pnpm 自身的二进制，`stripBundledSection()`
@@ -385,7 +385,7 @@ function readGraphPackageIds() {
    不会把「判据没跑成」冒充成「未触及」。 */
 if (process.argv.includes("--staged")) {
   skipUnlessStagedTouches({
-    roots: DEPENDENCY_FILES,
+    roots: [...DEPENDENCY_DECLARATION_FILES],
     tag: "[allow-builds]",
     root: ROOT,
     what: "依赖面",

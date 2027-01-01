@@ -204,7 +204,7 @@
 | `path.rebuild-static`       | 重建 static 入口             | `tools/build/rebuild-static.ps1`      | 入口薄壳（逻辑在 tools/scripts/）                                                                                                                            |
 | `path.build-tauri-release`  | 重编壳 + 打包                | `tools/build/build-tauri-release.ps1` | 重编壳入口                                                                                                                                                   |
 | `path.nvmrc`                | Node 版本                    | `.nvmrc`                              | Node LTS 约定                                                                                                                                                |
-| `path.cnb-yml`              | 平台侧流水线配置             | `.cnb.yml`                            | 跑在根组织自托管节点（标签 `win`）上的门禁；两次取向反转见规范 §13.5.3                                                                                       |
+| `path.cnb-yml`              | 平台侧流水线配置             | `.cnb.yml`                            | 跑在根组织自托管节点（标签 `win`）上的门禁；两次取向反转见规范 13 §13.5                                                                                      |
 
 ---
 
@@ -319,12 +319,12 @@
 由 `checkLedgerCommands()` 判，它的遍历集合是 `[AGENTS_MD_PATH, ...SCOPED_DOCS]` ——
 把 AGENTS.md 一起遍历，而 AGENTS.md **刻意不进** `SCOPED_DOCS`：进则被
 `render-doc-placeholders` 复制成 `docs/generated/AGENTS.md`，产物里没有 {{占位符}} 需要替换、
-只是同一份内容，反而误导读者去改产物（规范 §13.5.5「禁止手改生成物」）。那条判据已带
+只是同一份内容，反而误导读者去改产物（规范 拆篇前的 13 §13.5（查 git 历史）「禁止手改生成物」）。那条判据已带
 说明性引用豁免（同句出现「改为 / 修正 / pnpm / 禁止 / 违反」放行），无需为本节单开新判据。
 
 守卫的执行者现在在**平台侧**：`.cnb.yml` 的「文档引用与权威源一致」那一格（ISSUE #1975 把它
 从 pre-commit 挪走——它判的是读者面的一致性、挡不住任何一次代码回归，逐条实测与口径见
-规范 §13.5.17）。本地这一格**不再随每次提交自动跑**，所以改完 AGENTS.md 或调整
+规范 13 §13.5 的「文档引用与权威源一致」那一行）。本地这一格**不再随每次提交自动跑**，所以改完 AGENTS.md 或调整
 `docs/standards/**` 章节号后要自己跑一次 `pnpm doc:check`，别把它读成「提交时会顺带判」。
 回归测试见 `tests/check-doc-references.test.ts`「AGENTS.md ↔ standards 漂移守卫」段。
 
@@ -390,7 +390,7 @@
 测试基建 / 为什么」等纠正词，视为在说明而不是在下命令。
 
 执行者与其余几族同格：平台侧 `.cnb.yml` 的「文档引用与权威源一致」，本地出口
-`pnpm doc:check`（它不随每次提交自动跑，理由见 §3.6 末段与规范 §13.5.17）。
+`pnpm doc:check`（它不随每次提交自动跑，理由见 §3.6 末段与规范 13 §13.5 的「文档引用与权威源一致」那一行）。
 回归测试 `tests/check-doc-references.test.ts`「用户面文档不许教跑不通的驱动」那一段（5 条）：
 两形命令各判红、说明句放行、`main()` 里在场，以及**基线那条绿不许是空面** ——
 它先断言面内确有散文提及那个名字，再断言绿，否则有人删掉那两句说明之后，
@@ -452,6 +452,52 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 >
 > **扫描面守卫**：扫描面上登记了却不在盘上的文档同样报错（登记面与仓库漂了要有人念出来）。
 > 回归测试见 `tests/check-doc-heading-structure.test.ts`（6 条，探针落一次性克隆）。
+
+## 3.12 产品需求状态的单一事实源（`checkProductStatusConsistency()`）
+
+> 判据 = `scripts/gates/doc-product-status-consistency.cjs` 的 `checkProductStatusConsistency()`，
+> 由 `check-doc-references.cjs` 的 `main()` 调用（口径与其余几族同格：平台侧 `.cnb.yml` 的
+> 「文档引用与权威源一致」，本地出口 `pnpm doc:check`）。
+>
+> **判什么**（三条，都是纯文本形态、没有启发式）：
+>
+> 1. **状态词表封闭**：词表只在 `docs/product/feature-catalog.md` §1 那张表定义一次
+>    （`已上线` / `灰度` / `部分实现` / `计划中` / `已退役`，判据从文档现读、不写死）。
+>    §2 状态列与 `docs/product/feature-specs.md` 每条 `- 状态：` 的首词都必须是这五个词之一。
+> 2. **同编号同状态**：`feature-catalog.md` §2 状态列 ⇄ `feature-specs.md` `- 状态：` 行；
+>    `team-architecture-roadmap.md` §4 登记表 ⇄ `feature-catalog.md` §2。
+> 3. **§3 与 §2 同源**：`feature-catalog.md` §3 的「灰度 / 部分实现 / 计划中」三组里点到的编号，
+>    其 §2 状态必须就是那个组；反过来 §2 里这三类的编号也必须都在 §3 出现。
+>
+> **不判什么**：散文措辞、状态括注里的内容、`已上线` / `已退役` 在 §3 的归组
+> （它们按定义不进缺口索引）。读不到三份文档一律报红（fail-closed）。
+> 回归测试见 `tests/check-doc-product-status.test.ts`（14 条，正控落一次性克隆）。
+
+## 3.13 文档里代码落点是否还在树上（`checkDocStalePaths()`）
+
+> 判据 = `scripts/gates/check-doc-stale-paths.cjs` 的 `checkDocStalePaths()`，由
+> `check-doc-references.cjs` 的 `main()` 调用（执行者与其余几族同格）。
+>
+> **判什么**：`SCOPED_DOCS` 里每一份文档的**代码落点**（反引号里的仓库路径，如
+> `src/components/studio/panels/NavItems.tsx`）必须在仓库里查得到。`docs/product/**` 的
+> 需求条目把落点当作「代码在哪」的验收依据（`docs/product/README.md` 第 3 条），
+> 组件一重构那批路径就集体失效 —— 此前只有人工探针 `pnpm doc:stale-scan` 看得见，
+> 而它恒退 0、不进任何门禁，过期会一直攒。
+>
+> **判据面只有一份**：候选怎么抽、怎么分档（在树 / 免判 / 确定过期候选）都由
+> `scripts/docs/doc-stale-scan-rows.mjs` 的 `scanDocRows` 算，本判据只回答
+> 「`verdict=stale` 有没有」。只读巡检 `pnpm doc:stale-scan` 读同一份分档，
+> 两处不各写扫描循环。
+>
+> **只判 `verdict=stale`**：`ok`（在树，含可解析的尾段 / 省略扩展名简写）与 `skip`
+> （免判：单段名、第三方包、RPC 方法、glob、`.git` 内部、运行期生成物、历史语境）
+> 都不判。`symbol` / `anchor` / `count` 三档仍只出候选 —— 那三档零命中可能是框架名
+> 或历史自注，机器判不了（§12.18 末句）。
+>
+> **没有基线**：存量已清零，命中即红。修法三选一 —— 改成当前入口 / 删掉过时描述 /
+> 是历史叙述就在同一句写明「已删除」这类语境。
+>
+> 回归测试见 `tests/check-doc-stale-paths.test.ts`（4 条，探针落一次性克隆）。
 
 ---
 

@@ -50,6 +50,7 @@ import {
 import { pnpmCli, spawnSettled } from "../ci/ci-install-deps.mjs";
 import { rejectUnknownArgs } from "../lib/cli-arg-contract.mjs";
 import { sweepLegacyTimestamps } from "./db-legacy-sweep.mjs";
+import { backupNotice, createBackup } from "./db-backup-core.mjs";
 import { sweepDuplicateRowsForUniqueIndexes } from "./db-unique-sweep.mjs";
 import {
   probeSchemaFresh,
@@ -57,6 +58,7 @@ import {
   schemaFingerprint,
   writeSchemaFingerprint,
 } from "./db-schema-state.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -130,13 +132,13 @@ function fail(message) {
   process.exit(1);
 }
 
-process.stdout.write(`[db:push] 同步 schema → ${dbPath}\n`);
+writeStdout(`[db:push] 同步 schema → ${dbPath}\n`);
 
 /* 空转档（见文件头）：库就是这一版 schema 建的 ⇒ 那一趟 drizzle、那次表数复核、
  * 那次结构收敛复核都没有新信息。判据只读、毫秒级，且**判据失效时不跳**。 */
 const fresh = probeSchemaFresh(root);
 if (fresh.state === "synced") {
-  process.stdout.write(`[db:push] ✓ 跳过同步：${fresh.detail}\n`);
+  writeStdout(`[db:push] ✓ 跳过同步：${fresh.detail}\n`);
 } else {
   syncSchema();
 }
@@ -193,6 +195,16 @@ function syncSchema() {
   }
 
   const cli = pnpmCli();
+  /* 会改库的路径在动手前先留一份快照：db:push 走的是 --force
+   * apply（含会丢数据语句的自动批准口径），失败或误判时没有退路就不可逆。
+   * 备份失败不阻断本次同步（与 db-sync --force 同口径），但原因会打出来。 */
+  if (pending.length > 0 && fs.existsSync(dbPath)) {
+    const backup = createBackup(root);
+    const notice = backupNotice(backup);
+    for (const line of notice?.lines ?? []) {
+      writeStdout(`[db:push] ${line}\n`);
+    }
+  }
   /* 唯一索引上线前的存量重复清洗（#3849）：必须在 push **之前** —— 库里已有
    * 重复行时 `CREATE UNIQUE INDEX` 直接失败。空转档（指纹已同步）不进来：
    * 索引已在库里 ⇒ 重复行不可能存在，清洗本来就该空转。 */
@@ -250,7 +262,7 @@ function syncSchema() {
     );
   }
 
-  process.stdout.write(`[db:push] ✓ 用户表 ${tables} 张\n`);
+  writeStdout(`[db:push] ✓ 用户表 ${tables} 张\n`);
 
   /* ── 复核二：表**结构**是否真的与 schema 一致 ────────────────────────────
    *
@@ -284,7 +296,7 @@ function syncSchema() {
     );
   }
 
-  process.stdout.write(`[db:push] ✓ schema 已收敛（无待应用变更）\n`);
+  writeStdout(`[db:push] ✓ schema 已收敛（无待应用变更）\n`);
 
   /* ── 历史时间戳写法归一（幂等，见 db-legacy-sweep.mjs）─────────────────────
    *
@@ -309,12 +321,10 @@ function syncSchema() {
    * No changes detected），所以这里只提示不退出。 */
   const fingerprint = schemaFingerprint(root);
   if (fingerprint === null) {
-    process.stdout.write(
-      "[db:push] ⚠ 读不到 src/server/db/*.ts，跳过指纹登记（启动时会多跑一次 diff）\n",
-    );
+    writeStdout("[db:push] ⚠ 读不到 src/server/db/*.ts，跳过指纹登记（启动时会多跑一次 diff）\n");
   } else if (writeSchemaFingerprint(root, undefined, fingerprint)) {
-    process.stdout.write(`[db:push] ✓ 已登记 schema 指纹 ${fingerprint}\n`);
+    writeStdout(`[db:push] ✓ 已登记 schema 指纹 ${fingerprint}\n`);
   } else {
-    process.stdout.write("[db:push] ⚠ 指纹登记失败（库不可写 / 被占用）——启动时会多跑一次 diff\n");
+    writeStdout("[db:push] ⚠ 指纹登记失败（库不可写 / 被占用）——启动时会多跑一次 diff\n");
   }
 }

@@ -22,7 +22,9 @@
  */
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 import {
   ROOT,
@@ -190,10 +192,9 @@ function applyGitTuning(git) {
  * @returns {boolean}
  */
 function runGitConfig(key, value) {
-  const result = spawnSync("git", ["config", "--local", key, value], {
-    encoding: "utf8",
-    timeout: 20_000,
-    windowsHide: true,
+  const result = runGateStep("git", ["config", "--local", key, value], {
+    timeoutMs: 20_000,
+    echo: false,
   });
   return !result.error && result.status === 0;
 }
@@ -248,27 +249,27 @@ function collectReport(flags = {}, platform = process.platform) {
  * @param {string[]} argv
  * @returns {number} 退出码
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const flags = parseArgs(argv);
   const report = collectReport(flags);
 
   if (flags.apply) {
     const changed = applyGitTuning(report.git);
     if (changed.length > 0) {
-      process.stdout.write(`已落仓库级 git 调优：${changed.join("、")}\n`);
+      writeStdout(`已落仓库级 git 调优：${changed.join("、")}\n`);
       report.git = probeGitConfig();
       report.levers = buildLevers(report);
       report.summary = summarizeLevers(report.levers);
     } else {
-      process.stdout.write("仓库级 git 调优已经就位，无需改动。\n");
+      writeStdout("仓库级 git 调优已经就位，无需改动。\n");
     }
   }
 
   if (flags.json) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(report, null, 2)}\n`);
   } else {
-    process.stdout.write(`${renderReport(report)}\n`);
-    process.stdout.write(
+    writeStdout(`${renderReport(report)}\n`);
+    writeStdout(
       "\n本脚本只落仓库级配置；上面标「管理员」的动作需要你自己决定要不要做（脚本不代跑）。\n",
     );
   }
@@ -283,5 +284,5 @@ export function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

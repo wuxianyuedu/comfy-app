@@ -22,6 +22,7 @@ import {
 } from "../scripts/gates/check-scripts-runtime-ratchet.cjs";
 import {
   PATTERNS,
+  formatProgressLine,
   measureRuntimeMigration,
   migratedScripts,
   pendingByDomain,
@@ -166,6 +167,23 @@ describe("check-scripts-runtime-ratchet —— 纯判断", () => {
     expect(drift[0]).toContain("名单与现算不符");
   });
 
+  it("进度行把互斥二分类与可重叠的已迁数分开念，避免三数相加被误算", () => {
+    const line = formatProgressLine({
+      face: 672,
+      migrated: 18,
+      pendingFiles: 286,
+      cleanFiles: 386,
+      pendingTotal: 432,
+      deltaTotal: -1,
+    });
+    expect(line).toContain(
+      "待迁移面 672 份 = 仍待迁（命中至少一条形态）286 份 + 干净（一条都不占）386 份",
+    );
+    expect(line).toContain("其中已 import 公共层 18 份（与上述两类口径不同、可重叠，不可相加）");
+    expect(line).toContain("三条形态合计 432 份次（较上批 −1）");
+    expect(line).not.toContain("已迁 18 / 672 份 · 仍待迁");
+  });
+
   it("parseFlags：拼错进 bad（退 2 的依据），五个旗标各自独立", () => {
     expect(parseFlags(["--report", "--json"]).bad).toEqual([]);
     expect(parseFlags(["--report", "--json"]).report).toBe(true);
@@ -196,8 +214,12 @@ describe("check-scripts-runtime-ratchet —— 真仓读数", () => {
 
   it("按域待迁移清单与非零的域都在（现算非空，防止扫描面退化后「什么都没命中」）", () => {
     const domains = pendingByDomain(ROOT);
-    expect(domains.length).toBeGreaterThan(5);
-    expect(domains.reduce((n, d) => n + d.files, 0)).toBeGreaterThan(0);
+    const remaining =
+      (measured.counts["spawnDirect"] ?? 0) +
+      (measured.counts["stdoutWrite"] ?? 0) +
+      (measured.counts["argvSlice"] ?? 0);
+    expect(domains.length === 0).toBe(remaining === 0);
+    expect(domains.reduce((n, d) => n + d.files, 0) > 0).toBe(remaining > 0);
     expect(domains.at(0)?.files ?? 0).toBeGreaterThanOrEqual(domains.at(-1)?.files ?? 0);
   });
 
@@ -369,6 +391,30 @@ describe("check-scripts-runtime-ratchet —— --update 拒涨（沙箱）", () 
     const dir = makeRepo();
     main(["--init"], { root: dir });
     expect(main(["--wat"], { root: dir })).toBe(2);
+  });
+
+  it("--report 人读输出自带口径：已 import 公共层单列并标明可重叠", () => {
+    const dir = makeRepo();
+    writeFileSync(
+      path.join(dir, "scripts/gates/legacy.cjs"),
+      'import { emitGateResult } from "../lib/gate.mjs";\nprocess.stdout.write("x");\n',
+    );
+    expect(main(["--init"], { root: dir })).toBe(0);
+    const sink: Array<string> = [];
+    const log = console.log;
+    console.log = (...args: Array<unknown>) => {
+      sink.push(args.map(String).join(" "));
+    };
+    try {
+      expect(main(["--report"], { root: dir })).toBe(0);
+    } finally {
+      console.log = log;
+    }
+    const text = sink.join("\n");
+    expect(text).toContain(
+      "待迁移面 2 份 = 仍待迁（命中至少一条形态）1 份 + 干净（一条都不占）1 份",
+    );
+    expect(text).toContain("其中已 import 公共层 1 份（与上述两类口径不同、可重叠，不可相加）");
   });
 });
 

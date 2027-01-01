@@ -97,6 +97,18 @@ const MIME_TO_EXT: Record<string, string> = {
   "audio/opus": "opus",
   "audio/flac": "flac",
   "audio/aac": "aac",
+  /* 文档与归档（上传落盘扩展名也走这一份映射，不接受客户端文件名后缀） */
+  "application/pdf": "pdf",
+  "application/json": "json",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/zip": "zip",
 };
 
 /**

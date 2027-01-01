@@ -46,13 +46,10 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 追不到），而漂了的表现是「副本照着旧的判、配置里新写法一路放过」——正是 ISSUE #1959
   // 那一整族「两份答案各自漂移」的形态。列进固定清单：它对账的是**两处文本**。
   "tests/ci-env-probe.test.ts",
-  // 「`.mjs` 入口经 Node ESM 直接加载 `src/**`」这条路的说明符形态（ISSUE #1959 第七跑）：
-  // `e2e/support/preflight-python.mjs` 静态 import 两个 `.ts`，而它们内部的相对 import
-  // 缺了 `.ts` 后缀 —— `tsc` / eslint / **vitest** 三处走打包器解析、全都放过，于是
-  // 「用例全绿、`node scripts/e2e/e2e-run.mjs` 一跑就退 1」，红在 `E2E 关键流程` 那个
-  // 只有平台侧才会到的 stage 上（实测 897ms 崩在加载期）。这条判据按 **Node 的口径**
-  // 走一遍解析链，与既有三条不是同一条解析链 —— 列进固定清单是因为它守的是
-  // 「别的判据看不见的那条路」，只在受影响时才跑等于让它随下一次新增 `.mjs` 消费方过去。
+  // 「`.mjs` 入口经 Node ESM 直接加载 `src/**`」的说明符形态：`tsc` / eslint / **vitest**
+  // 三处都走打包器解析、全会放过后缀缺失，于是「用例全绿而 `node scripts/e2e/e2e-run.mjs`
+  // 一跑就退 1」（实测 897ms 崩在加载期）。它按 **Node 的口径**再走一遍解析链 —— 别的判据
+  // 看不见那条路，只在受影响时才跑等于让它随下一次新增 `.mjs` 消费方过去。
   "tests/mjs-node-esm-resolution.test.ts",
   // 脚本档类型检查的棘轮（ISSUE #2524 / 规范 §13.5.14.1）：它守的是「判决面有没有把
   // 未被 import 的 `.mjs` 收进来」+「存量账只降不升」。这两件事的回潮形态都**不在
@@ -63,6 +60,8 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 条件性 skip 的登记表：全绿里的 `N skipped` 不说明「绿的是哪一种」，尤其产物级探针
   // （没构建过的检出上整块不判）。这条守住「每个暗掉的站点都有人登记它为什么暗」。
   "tests/conditional-skip-registry.test.ts",
+  // 扇出热点登记守卫（规范 §11.32）：现算热点未登记即红。漂移不在任何改动面上，故进固定清单。
+  "tests/affected-fanout-budget.test.ts",
   // 本层自己的判据必须在**每一次**提交里跑：解析器一旦把「自己」算漏了，
   // 只有这一条能发现（它守的是「增量层还在增量」这件事本身）。
   "tests/affected-tests.test.ts",
@@ -620,7 +619,7 @@ export const FIXED_STRUCTURAL_TESTS = [
   // `This module cannot be imported from a Client Component module`，而
   // `esm-cross-host-imports` 与 `lib-node-only-declarations` **双双照绿** ——
   // 本仓好几位作者在头注释里专门解释过「这里加 server-only 会让启动编排直接崩」，
-  // 一句靠人记得的注释正是要变成机器判据的那类东西。它走 `spawnSync(process.execPath…)`
+  // 一句靠人记得的注释正是要变成机器判据的那类东西。它走 `spawnSync` 起 `process.execPath`
   // 起真 Node，因为本判据的立案前提就是「vitest 内的 `import()` 与真 Node 不是同一条路」。
   // 回潮形态住在 `src/lib/process/**` 与宿主文件上，改动的 import 图追不到，故进固定清单。
   "tests/host-ts-loads-in-node.test.ts",

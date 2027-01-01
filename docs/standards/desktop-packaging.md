@@ -188,7 +188,7 @@ Cannot find package 'promise-limit' imported from …\.next\standalone\…
 - **`NODE_ENV` 必须是 production，而且要显式给**。`src/lib/core/logger.ts` 只在 `NODE_ENV === "production"` 时走 JSON 直写，否则给 pino 挂 `pino-pretty` 的 worker transport——而 `pino-pretty` 是 devDependency，**两层产物里都没有**（实测 `.next/standalone` 与 `static` 的 `node_modules` 都只有 `pino`）。Next 的 `server.js` 自己会补这一项，宿主不会，于是桌包设了 host 之后的现场是 `host exited code=1` + stderr 一句 `unable to determine transport target for "pino-pretty"`。**为什么 `pnpm build` 收尾的冒烟没抓到**：它跑的是仓库里的 `.next/standalone`，Node 的模块上溯会撞到仓库的 dev 依赖——「在仓库里能跑、装到用户机器上就崩」正是这条形状的签名。落法：`buildStandaloneRuntimeEnv` 里显式给 `NODE_ENV: "production"`（写在 `...env` **之后**，因此也盖掉壳继承来的 development），用例既单测这一项、也让桩宿主把 `node=` 打回来看（子进程真拿到才算）。
 - **桌包真出图还差 comfy-cli 的解释器**（分发边界，不是本刀的缺陷）：执行链按 `<载荷根>/python-venv/comfy-cli/Scripts/python.exe` 找解释器，而载荷里没有 Python（那是百 MB 级的环境，不该随包）。找不到时任务被**大声判 FAILED**，行上给中文错误 + 「建议」+ 重试按钮（实测截图如此），不会卡在队列——这条正是硬规则 4 要的形态。本机已有 comfy-cli 时给壳进程设 `COMFY_CLI_PYTHON=<python.exe 绝对路径>` 即可跑完整轮（本刀验收就以此拿到桌包库里的 `SUCCEEDED` 与 1.27 MB 的 `img_0.png`，并由桌包 server 经 `/api/generated/...` 发出来）。「用户自备 + 设置页指路径」已按落地：新增设置项 `comfyCliPython`（默认值取 `COMFY_CLI_PYTHON`，与 `comfyuiPath` 同形），解释器落点与「找不到」的提示分叉收在纯叶子 `src/lib/comfyui/comfy-cli-python.ts`。
 - **宿主读的设置必须按文件指纹失效，不能只判「有没有缓存」**（端到端里现出来的）：桌包拓扑里 `data/app-settings.json` 由**内嵌 server 进程**写、由**执行宿主进程**读，两个进程各持一份模块级缓存。旧实现 `getSettingsSync()` 命中缓存就永不重读 ⇒ 宿主在第一次取值时把空值钉死，用户照「建议」在设置页填完解释器、点「重试」，看到的还是同一条 `未找到 comfy-cli Python 解释器`（实测：应用运行中把绝对路径写进载荷的 `data/app-settings.json`、把那行改回 QUEUED，宿主领走后再报一次**同一个空值路径**，指纹修法上线前后各跑一次即对比得出来）。修法在**唯一读取点**上：缓存的失效判据改成 `mtimeMs` + `size` 二元组（与 `comfyui/local-workflows.ts` 的校验和备忘同口径），指纹变了就重读。**顺序是判据的一部分**：先取指纹、后读内容——反过来会把「新指纹 + 旧内容」钉住、从此永远读旧值。回归由 `src/lib/app-settings/app-settings.server.test.ts` 钉（把守卫改回 `if (cache) return cache` 三条用例即红）；桌包端到端复跑过：在桌包设置页「创作后端 → comfy-cli 解释器」填路径 → 保存 → 把同一行改回 QUEUED 重试，宿主**没重启**跑出 1,265,859 字节的 PNG。**往后新增「由宿主取」的设置项都自动继承这条**，别再在调用点各自加一层缓存。
-- **终态写失败不再被 `fireAndForget` 吞掉**：桌包拓扑里内嵌 server 与执行宿主**同开一份 WAL 库**，两侧连接都没设 `busy_timeout` 时，一次瞬时写锁就直接抛回 `SQLITE_BUSY`；而旧实现把这次失败咽成一行 WARN ⇒ 行永久 `RUNNING` + 并发上限卡住整条队列。现在三层各自就位：① 原因取出来（`src/lib/sqlite-error.ts` 沿 `cause` 链取 `code` / `message`，drizzle 的 `Failed query` 只剩 SQL 与参数，看现场时必须能看到驱动码）；② 只重试**锁族**（`TERMINAL_DB_WRITE`：4 次、40/80/160ms 退避，累计只等 280ms —— 对手是几十毫秒就散的写锁，不是可能长时间不可用的服务，所以与 `WS_RECONNECT` 不同族），认不出原因判不可重试；③ 穷尽后**摘干净本进程的足迹**（`forgetTaskClaimEntirely` + `kickQueue`），让回收器那句「本进程没有足迹 ⇒ 真孤儿」判据接管 —— **接管信号不能靠再写一次库**，写库正是失败的那件事，而摘足迹是纯内存动作、顺序上还刻意排在留痕之前。那句判读的是**四样**，所以「只归还槽位」是错的收口：桌包实演先落地成只归还，结果那一行在 `RUNNING` 上停了 11 分钟、22 轮回收每轮只打一句 `checked`（`fail()` 在终态写抛出后再没机会清 `executedWorkflow`）。配套：`src/lib/sqlite-pragmas.ts` 只收**库级**那两条 PRAGMA（四处站点同源，启动器那侧是非 TS 宿主、引不到模块，照抄一份字面量并由 `tests/sqlite-pragma-sites.test.ts` 逐条核对）；等锁预算**不放进那份清单**，因为 `@libsql/client` 的 `file:` 客户端是连接池，开机 PRAGMA 只覆盖当时借到的那一条连接（实测另一种形状撞锁 11ms 就抛），改由 `createClient({ timeout })` 在**建立每条连接**时设好，且只给执行宿主（250ms；libsql 的语句执行是同步的，等锁的毫秒数就是本进程停摆的毫秒数，实测等锁 2.2s 期间 10ms 心跳一次都没跳 —— Next 侧因此不设，交给上面的退避重试）。
+- **终态写失败不再被 `fireAndForget` 吞掉**：桌包拓扑里内嵌 server 与执行宿主**同开一份 WAL 库**，两侧连接都没设 `busy_timeout` 时，一次瞬时写锁就直接抛回 `SQLITE_BUSY`；而旧实现把这次失败咽成一行 WARN ⇒ 行永久 `RUNNING` + 并发上限卡住整条队列。现在三层各自就位：① 原因取出来（`src/lib/sqlite/sqlite-error.ts` 沿 `cause` 链取 `code` / `message`，drizzle 的 `Failed query` 只剩 SQL 与参数，看现场时必须能看到驱动码）；② 只重试**锁族**（`TERMINAL_DB_WRITE`：4 次、40/80/160ms 退避，累计只等 280ms —— 对手是几十毫秒就散的写锁，不是可能长时间不可用的服务，所以与 `WS_RECONNECT` 不同族），认不出原因判不可重试；③ 穷尽后**摘干净本进程的足迹**（`forgetTaskClaimEntirely` + `kickQueue`），让回收器那句「本进程没有足迹 ⇒ 真孤儿」判据接管 —— **接管信号不能靠再写一次库**，写库正是失败的那件事，而摘足迹是纯内存动作、顺序上还刻意排在留痕之前。那句判读的是**四样**，所以「只归还槽位」是错的收口：桌包实演先落地成只归还，结果那一行在 `RUNNING` 上停了 11 分钟、22 轮回收每轮只打一句 `checked`（`fail()` 在终态写抛出后再没机会清 `executedWorkflow`）。配套：`src/lib/sqlite/sqlite-pragmas.ts` 只收**库级**那两条 PRAGMA（四处站点同源，启动器那侧是非 TS 宿主、引不到模块，照抄一份字面量并由 `tests/sqlite-pragma-sites.test.ts` 逐条核对）；等锁预算**不放进那份清单**，因为 `@libsql/client` 的 `file:` 客户端是连接池，开机 PRAGMA 只覆盖当时借到的那一条连接（实测另一种形状撞锁 11ms 就抛），改由 `createClient({ timeout })` 在**建立每条连接**时设好，且只给执行宿主（250ms；libsql 的语句执行是同步的，等锁的毫秒数就是本进程停摆的毫秒数，实测等锁 2.2s 期间 10ms 心跳一次都没跳 —— Next 侧因此不设，交给上面的退避重试）。
 
 **运行期数据的落位**（签字口径 = 每用户目录）：NSIS 默认装到 `%LOCALAPPDATA%\<产品名>`（实测 `installer.nsi` 的 `INSTDIR` 分支——perUser 走 `$LOCALAPPDATA`，perMachine 才去 `$PROGRAMFILES`），因此**载荷根本来就是每用户可写目录**：`db.sqlite` / `log/` / `data/` / `generated/`（产物根，曾在 `public/generated/`）这些按 `process.cwd()` 解析的运行期目录都落在那一层。注意 Next 的 standalone `server.js` 启动即 `process.chdir(__dirname)`，所以壳必须把 `current_dir` 显式对齐到载荷根（`spawn_sidecar` 的 `.current_dir(&app_root)`），否则「入口建的库」与「server 读的库」是两个文件。卸载删的是安装清单里的文件，运行期写出的库与日志留在原处（`RMDir` 不递归）。**把数据与代码彻底分家**要收口 10 余处 `process.cwd()` 锚点（`app-settings.server.ts` / `llm/secrets.ts` / `log/log-paths.ts` / `comfyui/executor-cli.ts` 等），不在本刀顺手做。
 
@@ -324,23 +324,46 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 > 那是镜像仓 commit），判据补「缺字段即 400」的反面与「首次创建走完整条上传链」两端。
 > 400 不是 403 ⇒ 令牌权限没问题，别去动 `CNB_RELEASE_TOKEN`。
 
-> ⚠️ **（2026-11-18）起触发面再补一口：GA 侧 `push`（master + paths）**：壳相关内容
-> （`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs` 等装配链脚本）合入
-> master 即自动构建一次，不等每晚 03:37 的定时档。镜像格把 CNB master 的 squash 合并以
-> `--force` 推到镜像仓默认分支（force push 必触发 push 事件，§7.7.1 已坐实），push 事件的
-> paths 按 before/after compare 取这一次合并的改动面；compare 解析不了 before（force-push
-> 边缘形态）时 GitHub 按「全部变更」处理 ⇒ 宁可多建不漏建，与「master 上永远有最新壳」
-> 同向。paths 刻意**不收 `src/**`**：嵌入包里的前端由定时档兜底刷新，别让每次前端合并都付
-> 一次 Windows 全量构建。定时档保留不动；push 触发与定时 / 手点口共用 `package` 并发锁
-> （cancel-in-progress），更新的一跑掐掉在跑的旧跑。触发面由 `tests/ci-ga-trigger-map.test.ts`
-> 钉住。
+> ⚠️ **（2026-11-18）起触发面再补一口：GA 侧 `push`（master + paths）**：改了「桌包内容或
+> 它的装配链」的输入、合入 master 即自动构建一次，不等每晚 03:37 的定时档。镜像格把 CNB
+> master 的 squash 合并以 `--force` 推到镜像仓默认分支（force push 必触发 push 事件，
+> §7.7.1 已坐实），push 事件的 paths 按 before/after compare 取这一次合并的改动面；
+> compare 解析不了 before（force-push 边缘形态）时 GitHub 按「全部变更」处理 ⇒ 宁可多建
+> 不漏建，与「master 上永远有最新壳」同向。
+>
+> paths 分四类（逐条钉在 `tests/ci-ga-trigger-map.test.ts`）：
+>
+> - **壳与装配链**：`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs`、
+>   `scripts/sidecar-name.mjs`、`scripts/standalone-private-inputs.mjs`、
+>   `scripts/launcher-core/splash-assets.mjs`、`scripts/build/**` —— 改了它们，壳本体或
+>   `src-tauri/static` 那份内嵌载荷就变了。
+> - **依赖与构建配置**：`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、
+>   `next.config.js` —— 这四件就是依赖面的**整面**（唯一出处在
+>   `scripts/lib/dependency-face.mjs` 的 `DEPENDENCY_FACE`，每件带「为什么在面里」；
+>   `scripts/ci/ci-deps-face.mjs` 的 `DEP_FILES` 是它的别名）。这四件决定 `pnpm build`
+>   产出的 standalone 载荷与内嵌 `node_modules`；用例从那一份派生断言，不手抄文件名。
+>   此前这四件不在面里，依赖升级或 Next 配置改动合入 master 不触发构建，只能等次日的定时档。
+> - **构建链判据**：`scripts/gates/check-standalone-contents.cjs`、
+>   `scripts/gates/check-bundle-budget.cjs`、`scripts/devtools/smoke-executor-host-standalone.mjs`
+>   —— `pnpm build` 的收尾三步（`package.json` 的 `build` 脚本里逐条点名），改它们等于改构建步。
+> - **本 workflow 自身**：`.github/workflows/package-desktop.yml`。
+>
+> 刻意**不收 `src/**`**：嵌入包里的前端由定时档兜底刷新，别让每次前端合并都付一次 Windows
+> 全量构建。依赖那一类是有代价的取舍，读数摆在这里：`git log --since=2026-12-02
+> --until=2027-01-01` 这 1,247 笔合并里，旧触发面命中 **49** 笔（21 天有触发，有触发的日子
+> 平均 2.3 笔、单日峰值 6 笔），补上上面三类后命中 **117** 笔（27 天有触发，平均 4.3 笔、
+> 单日峰值 16 笔）；同一把 `package` 并发锁是 `cancel-in-progress`，同一时刻只有最新一跑
+> 在跑。面是逐条点名的精确路径，**不往目录级通配符扩**：同一批读数里补一条 `scripts/lib/**`
+> 会变成 224 笔、`scripts/ci/**` 223 笔（间接依赖被一并算进来），所以这类扩面不做 —— 改间接
+> 依赖仍然由每日定时档刷新。定时档保留不动；push 触发与定时 / 手点口共用 `package` 并发锁，更新的一跑
+> 掐掉在跑的旧跑。
 
 **发布档的触发与「三平台」现状（2026-10-31）**：设计里曾写「`tag: v*` 触发发布档、
 三平台（ubuntu / windows / macOS）打包，20–40min」—— 那是**前瞻**，不是今天的形状，也**不**
 在仓内任何配置里落地（仓库里没有 `tag` 事件键，只有 `pull_request` / `push` / `crontab` /
 `web_trigger_package`，见 §7.7 那张表与 `.cnb.yml` 头注）。今天的发布档只有两条触发口
 （`crontab: 0 2 * * *` 定时 + `web_trigger_package` 手点按钮，见上），且**只打 Windows 桌包**：
-`.cnb.yml` 的 runner 是单台 16 核自托管 Windows 节点（§13.5.3 那张对照表），macOS / Linux
+`.cnb.yml` 的 runner 是单台 16 核自托管 Windows 节点（13 §13.5 那张对照表），macOS / Linux
 没有构建节点，也没有签名凭据（P0-6：`bundle` 的 `windows` / `macOS` 两个键压根不存在，等证书）。
 `scripts/build/publish-desktop-bundle.mjs` 的判据口径（「发布失败 ≠ 今天没有新包」、逐平台清掉旧库重发）
 已经只认 Windows 这一条路径。
@@ -358,7 +381,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 
 **为什么与 00:00 那一跑错开两小时**：这一档会把这台机压到满载（cargo 一段 + WiX `light`
 一段），而每日清单的最后那一格 `每日单元测试` 正是「唯一会因这台机器的负载而红的格子」。
-叠上去得到的不是两条结论，是一份不可信的读数 —— **并发在场时墙钟不可读**（§13.6.4.1），
+叠上去得到的不是两条结论，是一份不可信的读数 —— **并发在场时墙钟不可读**（13 §13.6.4），
 这条口径在这里同样成立，别拿这一档的耗时去校准别的档。
 
 **这一档不重抄任何判据**：清单是「装依赖 → 壳工具链自证 → 工具预置 → `pnpm tauri build` → 发布」，而
@@ -603,7 +626,7 @@ ComfyAPP-portable.zip
 
 **三个候选的裁决**：候选 A（无效文件为每个到达事件伪造一条没声明事件的空 run）**成立**——它同时解释
 「`event=push` 却 0 job」与「修好后同样 push 却零 run」；候选 B（镜像格 `git push --force HEAD:refs/heads/master`
-属 `push` 事件定义面，head_sha 与本仓逐字一致，见 §13.5.34）只是**push 事件的来源**；候选 C
+属 `push` 事件定义面，head_sha 与本仓逐字一致，见 `.github/workflows/master-gate.yml`）只是**push 事件的来源**；候选 C
 （#5 那批文件其实有效）可排除——#5 起文件已带顶层 `runner.temp`，是坏的。
 
 **可复做的判断口径**（下次再看到「workflow 长出它没声明的事件的 run」）：
@@ -617,7 +640,7 @@ ComfyAPP-portable.zip
    要验「push 到底有没有发生」，去看同一仓库里 `on: push` 的 workflow（本例 `master-gate.yml`）有没有
    对应 run，别拿这条坏 workflow 的 run 列表当事件流水。
 
-> 这条不进门禁：`event` 是平台侧事实、判据自身不做网络请求（§13.5.13 的口径），
+> 这条不进门禁：`event` 是平台侧事实、判据自身不做网络请求（`scripts/gates/check-deps-freshness.mjs` 的口径），
 > 且它只在「文件坏掉」这一形出现、有确定的注解形状可指到行，写进口径比再写一条扫描器合适
 > （硬规则 24 末句：怪癖的归宿是单子/口径，不是第二套判定）。
 

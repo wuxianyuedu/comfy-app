@@ -23,6 +23,7 @@ vi.mock("~/server/film/compose-ffmpeg", () => ({
   runFFmpeg: vi.fn(),
 }));
 
+import { resetShareAccessThrottle, SHARE_ACCESS_THROTTLE_MS } from "~/server/lib/share-access";
 import { GET as openShare } from "~/app/share/[token]/route";
 import { GET as downloadShare } from "~/app/api/share/[token]/download/route";
 import { GET as previewShare } from "~/app/api/share/[token]/preview/route";
@@ -32,6 +33,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { shareRouter } from "~/server/api/routers/share";
 import { runFFmpeg as runFFmpegMock } from "~/server/film/compose-ffmpeg";
 import { getTestDb, seedFilm, seedProduction, seedUser } from "./harness";
+import { createFakeClock } from "./harness/fakes";
 import { errorEnvelope, makeCtx, makeUser } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(shareRouter);
@@ -57,6 +59,13 @@ async function openRoute(token: string): Promise<Response> {
   return await openShare(new NextRequest(`http://localhost/share/${encodeURIComponent(token)}`), {
     params: Promise.resolve({ token }),
   });
+}
+
+async function openDownloadRoute(token: string): Promise<Response> {
+  return await openShare(
+    new NextRequest(`http://localhost/share/${encodeURIComponent(token)}?download=1`),
+    { params: Promise.resolve({ token }) },
+  );
 }
 
 async function previewRoute(
@@ -117,6 +126,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   tdb.$reset();
+  resetShareAccessThrottle();
   watermarkState.text = "";
   vi.mocked(runFFmpegMock).mockClear();
   seedUser(tdb, { email: "a@test.dev", id: "user-a" });
@@ -168,9 +178,15 @@ describe("tRPC share.create / list / revoke", () => {
     expect(res.headers.get("location")).toBe(
       `http://localhost/api/share/${encodeURIComponent(created.token)}/preview`,
     );
+    // 入口只重定向，成功访问审计由终端路由记录一次（避免重复记账）
+    const beforePreview = (await auditRows()).filter((item) => item.event === "share_accessed");
+    expect(beforePreview).toHaveLength(0);
+
+    const preview = await previewRoute(created.token);
+    expect(preview.status).toBe(200);
     const accesses = (await auditRows()).filter((item) => item.event === "share_accessed");
     expect(accesses).toHaveLength(1);
-    expect(accesses[0]?.action).toBe("open");
+    expect(accesses[0]?.action).toBe("preview");
   });
 
   it("配置校验与对象归属：只看档禁关水印、TTL 越界、评审包不能只看、他人成片 404", async () => {
@@ -358,6 +374,83 @@ describe("预览水印与下载权限", () => {
     expect(download.headers.get("content-disposition")).toContain("attachment");
     const bytes = new Uint8Array(await download.arrayBuffer());
     expect(String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 1)).toBe("PK");
+  });
+});
+
+describe("访问记账节流（一次访问只记一条）", () => {
+  it("open 后连续 Range 预览只写一条 share_accessed 与一次 lastAccessedAt", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+    });
+    const open = await openRoute(created.token);
+    expect(open.status).toBe(302);
+    const chunkA = await previewRoute(created.token, { range: "bytes=0-5" });
+    expect(chunkA.status).toBe(206);
+    const chunkB = await previewRoute(created.token, { range: "bytes=6-11" });
+    expect(chunkB.status).toBe(206);
+    const whole = await previewRoute(created.token);
+    expect(whole.status).toBe(200);
+
+    const accesses = (await auditRows()).filter((item) => item.event === "share_accessed");
+    expect(accesses).toHaveLength(1);
+    expect(accesses[0]?.action).toBe("preview");
+    const rows = await db
+      .select()
+      .from(schema.shareLink)
+      .where(eq(schema.shareLink.id, created.id));
+    expect(rows[0]?.lastAccessedAt).not.toBeNull();
+  });
+
+  it("?download=1 打开后下载只产生一条 action=download 的 share_accessed", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "download",
+      recipient: "李四",
+    });
+    const open = await openDownloadRoute(created.token);
+    expect(open.status).toBe(302);
+    expect(open.headers.get("location")).toBe(
+      `http://localhost/api/share/${encodeURIComponent(created.token)}/download`,
+    );
+    const download = await downloadRoute(created.token);
+    expect(download.status).toBe(200);
+
+    const accesses = (await auditRows()).filter((item) => item.event === "share_accessed");
+    expect(accesses).toHaveLength(1);
+    expect(accesses[0]?.action).toBe("download");
+  });
+
+  it("超出节流窗口后再次访问重新记账并刷新 lastAccessedAt", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+    });
+    const clock = createFakeClock("2026-01-01T00:00:00.000Z");
+    const restore = clock.install();
+    try {
+      expect((await previewRoute(created.token)).status).toBe(200);
+      expect((await previewRoute(created.token)).status).toBe(200);
+      const firstAt = (
+        await db.select().from(schema.shareLink).where(eq(schema.shareLink.id, created.id))
+      )[0]?.lastAccessedAt;
+      expect((await auditRows()).filter((item) => item.event === "share_accessed")).toHaveLength(1);
+
+      clock.advance(SHARE_ACCESS_THROTTLE_MS);
+      expect((await previewRoute(created.token)).status).toBe(200);
+      const secondAt = (
+        await db.select().from(schema.shareLink).where(eq(schema.shareLink.id, created.id))
+      )[0]?.lastAccessedAt;
+      expect(secondAt?.getTime()).toBeGreaterThan(firstAt?.getTime() ?? 0);
+      expect((await auditRows()).filter((item) => item.event === "share_accessed")).toHaveLength(2);
+    } finally {
+      restore();
+    }
   });
 });
 

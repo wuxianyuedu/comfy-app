@@ -21,6 +21,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const DEFAULT_TAURI_CONF = path.join("src-tauri", "tauri.conf.json");
@@ -132,8 +134,8 @@ export function parseReleaseVersionArgs(argv) {
  * @param {Array<string>} [argv] @param {{ log?: (line: string) => void, error?: (line: string) => void }} [io]
  * @returns {number}
  */
-export function main(argv = process.argv.slice(2), io = {}) {
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+export function main(argv = scriptArgs(), io = {}) {
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   const err = io.error ?? ((line) => process.stderr.write(`${line}\n`));
   try {
     const args = parseReleaseVersionArgs(argv);

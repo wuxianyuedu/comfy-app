@@ -226,7 +226,7 @@ className="
 不要在调用点写 `text-[ … ]`。
 
 **这两个类名不再手写**：上面那一组（`h1` + 副说明 + 右侧动作组）已收进
-`~/components/ui/page-header` 的 `PageHeader`（规范 16 §16.2.4.73）——
+`~/components/ui/page-header` 的 `PageHeader`（规范 16 §16.2.3；判据 P86）——
 标题从 `pageHeaderTitle(view)` 取，同一屏不出现第二个名字。文档屏直接用它；
 工具条形态的页头（标题与工具栏同处一条横杆）留各自的实现，但那里的字阶档照旧。
 
@@ -290,7 +290,7 @@ className="
 @source "../../.storybook";
 ```
 
-路径**相对 CSS 文件所在目录**（`src/app`）解析 —— 写成 `docs` 会被解析成 `src/app/docs`，
+路径**相对 CSS 文件所在目录**（`src/app`）解析 —— 写成裸 `docs` 会被解析成 `src/app` 下的同名目录，
 表现不是报错而是**静默扫空**（`tests/tailwind-source-roots.test.ts` 的空跑挡板兜的就是这一格）。
 
 **三件事必须一起知道：**

@@ -252,7 +252,8 @@ describe("parseVideoRows 的缺省口径", () => {
  */
 
 describe("task.retry", () => {
-  it("失败任务可重试为新的排队任务", async () => {
+  it("失败任务重试会复制 execPayload 并按当前执行模式写 claimedBy", async () => {
+    const execPayload = { "3": { class_type: "KSampler", inputs: { seed: 1 } } };
     seedTask(tdb, {
       id: "task-failed",
       userId: "user-a",
@@ -262,11 +263,39 @@ describe("task.retry", () => {
       workflowName: "wf-retry",
       error: "boom",
       createdAt: new Date(3000),
+      execPayload,
     });
     const caller = createCaller(makeCtx());
     const result = await caller.retry({ id: "task-failed" });
     expect(result.ok).toBe(true);
     expect(typeof result.newTaskId).toBe("string");
-    expect(result.newTaskId.length).toBeGreaterThan(0);
+
+    const created = await tdb.query.task.findFirst({
+      where: (t, { eq }) => eq(t.id, result.newTaskId),
+    });
+    expect(created?.execPayload).toEqual(execPayload);
+    expect(created?.claimedBy).toBe("inline");
+    expect(created?.parentId).toBe("task-failed");
+    expect(created?.status).toBe("QUEUED");
+  });
+
+  it("原任务缺少 execPayload 时拒绝重试且不新增行", async () => {
+    seedTask(tdb, {
+      id: "task-failed-no-payload",
+      userId: "user-a",
+      type: "TXT2IMG",
+      status: "FAILED",
+      prompt: "retry me",
+      workflowName: "wf-retry",
+      error: "boom",
+      createdAt: new Date(3001),
+    });
+    const before = await tdb.query.task.findMany();
+    const caller = createCaller(makeCtx());
+    await expect(caller.retry({ id: "task-failed-no-payload" })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    const after = await tdb.query.task.findMany();
+    expect(after).toHaveLength(before.length);
   });
 });

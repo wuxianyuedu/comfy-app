@@ -69,6 +69,30 @@
     ]
   },
   "notGates": {
+    "agent-run-core.mjs": {
+      "what": "AI 开发过程日志的存储 / 脱敏 / 大输出截断 / 保留期清理内核（pnpm dev:report 与两条采集链路共用）",
+      "why": "模块件：被判据 / 入口 import，本身没有命令行入口、不判退出码。脱敏、截断与保留期只在这一份实现（写侧 record-commit / run-log 与读侧 dev-report 共用同一套），避免三处各写一遍漂成三种口径。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "agent-run-report.mjs": {
+      "what": "AI 开发过程日志的聚合读数与 Top 摩擦点归并（纯函数：不读盘、不写盘、不判红）",
+      "why": "模块件：被 dev-report.mjs 静态 import 与用例直接调用，没有自己的命令行入口。聚合只是派生视图 —— 门禁/测试的判决仍归 scripts/gates/** 那一批，这里把「没跑到」与「绿」分四态记账，不发明第二套判定。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "agent-run-store.mjs": {
+      "what": "AI 开发过程日志的写侧：开 run / 记事件 / 收尾落 summary（脱敏与截断转发 agent-run-core.mjs）",
+      "why": "模块件：被 dev-report.mjs / record-commit.mjs / scripts/agent-hooks/run-log.mjs 三处采集链路静态 import，没有自己的命令行入口、不判退出码。三处写的是同一份 JSONL、走同一个 appendEvent，读数因此只有一套。"
+    },
+    "dev-report.mjs": {
+      "what": "AI 开发过程日志的聚合报告与手工补录入口（--last / --run / --prune / record），由 pnpm dev:report 跑",
+      "why": "读数器不是闸：只记账与报数，不判红、不改任何门禁的判决、不写平台；恒退 0（仅未知旗标 / 窗口认不出退 2），不进 pre-commit / check:all（同类先例 dev-next.mjs / work-status.mjs / doctor.mjs）。「没跑到门禁」的 run 单列出来不算通过（没读到 ≠ 通过）。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
+    "record-commit.mjs": {
+      "what": "提交钩子那一格的采集器：把一次 pre-commit 折成一条 commit + 每个步骤一条 gate 事件（恒退 0、不拦提交）",
+      "why": "采集器不是闸：它只记账、恒退 0、失败只往 stderr 打一行（记账线路不许变成提交的必经之路，口径与 precommit-timing.mjs 的记账侧同一条），不判任何成败。由 .githooks/pre-commit 的 record_timing 一格按名字调起（不是步骤行 ⇒ 不在判据表里，按 notGates 登记）。口径见 docs/guides/dev-report.md。"
+    },
+    "run-log.mjs": {
+      "what": "编码代理宿主的 PostToolUse 钩子：把每次工具调用（工具名 / 命令 / cwd / 退出码 / 耗时）记成一条开发过程事件，恒退 0（fail-open）",
+      "why": "采集器不是闸：它不拦任何工具调用（与同目录 sleep-guard.mjs 的拦截职责分得开），只把可观察行为落成本机 JSONL；由代理宿主加载，仓内无调用者（同 sleep-guard.mjs）。不记隐藏思维链、大输出只留截断 + sha256。口径见 docs/guides/dev-report.md 与 tests/agent-runs.test.ts。"
+    },
     "affected-tracked-paths.mjs": {
       "what": "受影响用例链的 tracked 文件读取助手：优先复用共享仓库快照，否则回落 git ls-files",
       "why": "模块件：被 affected-tests.mjs 静态 import，只提供巡检输入列表，不自行判红或决定退出码。"
@@ -168,6 +192,14 @@
     "affected-argv-budget.mjs": {
       "what": "受影响用例分块 spawn 的命令行长预算常量（SAFE_ARGV_BUDGET）与它的理由",
       "why": "纯数据：常量唯一出处。拆出来只为断 import/no-cycle（run-affected-tests → segments → spawn 回头要这个常量）；run-affected-tests 原样转出，导入路径不变。"
+    },
+    "gates-which-render.mjs": {
+      "what": "gates-which 的渲染层分件：用例那一节（默认目录聚合摘要 / --full-list）、规范那一节与 --json 机器面",
+      "why": "模块件：被 gates-which.mjs 静态 import，只做读数怎么排给人看，取数仍走 affected-tests.mjs 判决链，不自行判红或决定退出码；拆出只为把入口压回 R5 推荐线内。"
+    },
+    "affected-graph-cache.mjs": {
+      "what": "受影响用例判决链的静态 import 图磁盘缓存（内容指纹失效、落 node_modules/.cache）",
+      "why": "模块件：被 affected-tests.mjs 静态 import，只做「图的存取与指纹」，不自行判红或决定退出码；缓存未命中就现建，写不进去只是不复用。"
     },
     "affected-graph.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
@@ -733,6 +765,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-toolchain-node.mjs": {
+      "what": "工具链自证里 node 那一格的判定（engines.node 区间 / 版本解析 / 「这一格够不够用」）",
+      "why": "模块件：被 ci-toolchain-selfcheck.mjs 静态 import 并转出给用例，本身没有独立入口或退出码判决，所以不占判据表那一格。"
+    },
     "ci-toolchain-selfcheck.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -936,6 +972,10 @@
     "doc-stale-scan-core.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-stale-scan-rows.mjs": {
+      "what": "文档陈旧候选的扫描面（收 md / 逐行抽候选 / 给分档），`pnpm doc:stale-scan` 与 `doc:check` 的 `checkDocStalePaths` 共用",
+      "why": "模块件：被 CLI 与判据两处静态 import，本身没有判决（判决在 check-doc-stale-paths.cjs 与 doc-stale-scan.mjs）。分档口径只能有一份 —— 两处各写扫描循环会给出两种分档。"
     },
     "doc-toc.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
@@ -1621,6 +1661,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-preflight-verify.mjs": {
+      "what": "阶段 0 的 verify:changed 可选接入（默认只念提示，--verify 时按原样命令跑 scripts/devtools/verify-changed.mjs），由 ship-preflight.mjs 静态 import",
+      "why": "实现件：它自己不判成败，结论只读 verify-changed.mjs 的退出码；拆出来是让阶段 0 的接线不把 ship-preflight.mjs 推长，也不在编排层另立判定。"
+    },
     "ship-preflight.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1889,6 +1933,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "worktree-prune-probes.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "worktree.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1960,6 +2008,30 @@
     "backup-snapshot.mjs": {
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
+    },
+    "db-restore-swap.mjs": {
+      "what": "恢复时换主库的原子替换实现（临时文件 + fsync + 校验 → 旧三件挪进回滚目录 → 新文件 rename 上位，失败按反序回滚），由 db-backup-core.mjs 的 applyPendingRestore 调用",
+      "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
+    },
+    "backup-artifacts.mjs": {
+      "what": "generated/ 下非 CAS 产物（任务产物 / 成片 / 素材）的备份、恢复与缺失巡检实现，由 db-backup-core.mjs / backup-snapshot.mjs / backup-manifest.mjs 静态 import",
+      "why": "模块件：备份、恢复与缺失巡检的唯一实现在这里，被备份核心与清单模块静态 import，没有独立命令行入口或门禁判决（判据在 tests/db-backup-artifacts.test.ts）。"
+    },
+    "backup-cleanup.mjs": {
+      "what": "备份库「显式清理未引用对象」的实现（从 backup-manifest.mjs 拆出的回收段）",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup-cas.test.ts / tests/db-backup-artifacts.test.ts）。"
+    },
+    "backup-listing.mjs": {
+      "what": "备份清单与「应用数据精确配对」的实现：按 manifest / 快照键算出每份备份配套的 appData 目录",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup.test.ts）。"
+    },
+    "restore-marker.mjs": {
+      "what": "待恢复标记与启动恢复结果文件的原子读写实现（临时文件 + fsync + rename）",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup.test.ts）。"
+    },
+    "app-data-merge-settings.mjs": {
+      "what": "恢复本机应用数据时 app-settings.json 的机器本地键合并与常量定义",
+      "why": "模块件：由 app-data-backup.mjs 静态 import 并再导出常量，没有独立命令行入口或门禁判决（判据在 tests/app-data-backup.test.ts）。"
     },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
@@ -2045,6 +2117,10 @@
       "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     },
+    "affected-fanout.mjs": {
+      "what": "受影响用例的扇出（fanout）读数与热点登记：全库热点现算、档位判读、mode=all/wide 触发账（pnpm test:affected 的默认摘要与 --report）",
+      "why": "模块件：被 test-affected.mjs 与 tests/affected-fanout-budget.test.ts 静态 import，本身不判退出码 —— 门槛（热点线 / 近全量线）的判决者是那条守卫用例，这里只出读数与双向对账的问题清单。口径见规范 §11.31。"
+    },
     "fetch-daily-shell-parts.mjs": {
       "what": "稳定版壳包下载脚本的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
@@ -2088,6 +2164,10 @@
     "doc-references-gate-parts.cjs": {
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "doc-product-status-consistency.cjs": {
+      "what": "产品需求状态的单一事实源判据（状态词表封闭 / 同编号同状态 / catalog §3 归组与 §2 状态列同源）",
+      "why": "模块件：由 scripts/gates/check-doc-references.cjs（pnpm doc:check）静态 require 并在 main() 里调用，本身没有命令行入口与退出码，判决归入口那一份。"
     },
     "gate-executors-parts.cjs": {
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
@@ -2257,6 +2337,10 @@
       "what": "CAS 内容寻址对象库孤儿巡检与手动回收脚本（默认只读，--delete 才物理删孤儿 blob）",
       "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:cas-gc 手动触发，退出码只反映扫库/删除成败。"
     },
+    "artifacts-check.mjs": {
+      "what": "产物完整性体检脚本（扫描库里引用的 /api/generated 产物在盘上是否缺失，写 last-artifacts-check.json）",
+      "why": "运维工具不是判据（不判门禁红绿、不进 pre-commit / check:all）；由 package.json 的 db:artifacts-check 手动触发，退出码三态（全在/有缺/没跑起来）。"
+    },
     "doc-reading-table.mjs": {
       "what": "AGENTS.md「强制先读规范文档的改动范围」那张表的渲染器（doc-reading-map.mjs → Markdown）",
       "why": "模块件：被 tests/gates-which.test.ts 调起比对（`--check`），本身不判红（没有 process.exit，缺围栏退 2 判的是「没跑成」不是「文档错了」）；它与 doc-reading-map.mjs 同一族，是表的数据源渲染件。"
@@ -2270,8 +2354,12 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
-      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）；每档的墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 在入口解析一次（非法值退 2 并点名），再逐档传下去",
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。逐档执行器与预算解析在 `verify-changed-steps.mjs`。行为由 `tests/verify-changed.test.ts` 当执行者。"
+    },
+    "verify-changed-steps.mjs": {
+      "what": "`pnpm verify:changed` 的逐档执行器（format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各跑哪条命令、读数怎么收）与墙钟预算旋钮 `COMFY_VERIFY_BUDGET_MS` 的解析（`resolveStepBudgetMs`）",
+      "why": "模块件不是判据：每一档仍调既有执行者起子进程，本模块只决定起哪条命令、给多少墙钟预算（`timeoutMs = budgetMs`）并把子进程读数收成三态退码（超时 / 起不来落 2），自身不新增任何判据、没有独立入口；从 `verify-changed.mjs` 搬出来是因为那份已在 R5 推荐规模（500 行）之上，按 `check-infra-file-size.cjs` 的棘轮不得增长。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
@@ -2385,10 +2473,6 @@
       "what": "分层覆盖率门槛聚合出口（合并全局 / 服务端 / lib / 关键文件四层）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "doc-lines.mjs": {
-      "what": "规范文档体量的只读读数（pnpm doc:lines）：逐篇行数 + 相对软预算（800–1000 行）的判定",
-      "why": "读数器：只出行数与「超预算 / 提醒线」标注、恒退 0，不定义违规阈值也不接门禁链；软预算按定义是评审提示。口径见 docs/standards/README.md「超大章拆分分篇」。"
-    },
     "ci-heavy-gates-argv.mjs": {
       "what": "重档门禁的命令面分片（剥改动旗标 / 换判决面 / 按面收窄），从 ci-heavy-gates.mjs 拆出",
       "why": "模块件：被 ci-heavy-gates.mjs 静态 import 并原样再导出；不是独立判据，没有自己的退出码。"
@@ -2404,6 +2488,26 @@
     "refresh-heavy-timing.mjs": {
       "what": "平台重档耗时样本刷新入口（pnpm gates:roi:refresh）：拉取 GA 产物并写入 .tmp/timing 缓存",
       "why": "读数刷新工具不是门禁判据：不判代码对错、不接提交钩子；退码只反映有无成功拉到样本，口径同 gates:roi 的读数器一族。"
+    },
+    "d0-proof.mjs": {
+      "what": "D0 本机通过凭证的读写/检查模块（供 pre-commit、premerge-check、ship 预跑复用）",
+      "why": "模块件：被钩子与门禁/ship 入口按名字调起或 import，本身不做判决、不单独占门禁链一格；它只复用已通过的 D0 事实，失效条件由树/命令清单/脚本哈希决定。"
+    },
+    "ship-preflight-d0-run.mjs": {
+      "what": "pnpm ship 的实现件（D0 预跑接线：命中凭证跳过/执行并写凭证），由 ship-preflight.mjs 调用",
+      "why": "模块件：被 ship-preflight.mjs import，本身不是判据 —— 没有自己的独立判决口径，只负责接线与复用已通过的 D0 事实。"
+    },
+    "temp-sweep.mjs": {
+      "what": "本仓临时前缀的巡检 / 清扫入口（`pnpm temp:sweep`：默认只读列计划，`--clean` 才删）",
+      "why": "清扫工具不是提交判据：不判代码对错、不进 pre-commit / check:all，退码只说巡检本身成没成（0 巡检完成 / 1 有删不动的残留 / 2 用法不成立），删不动的逐条点名并指到 pnpm temp:sweep，口径同 dev-report.mjs 的读数器一族；SWEEP_PREFIXES 是各入口在 os.tmpdir() 落临时物的登记面。见 tests/temp-sweep.test.ts。"
+    },
+    "rm-tree.mjs": {
+      "what": "Windows 整树删除重试（chmod 全树可写后重试、失败留声）的模块件",
+      "why": "模块件：被 scripts/ship/ship-merge-state.mjs 与 scripts/devtools/temp-sweep.mjs import，本身没有命令行入口、不判退出码；删除失败的原因交回调用方在 stderr 留一行，不自行定义判据。"
+    },
+    "executor-heartbeat.mjs": {
+      "what": "执行宿主心跳文件的原子写入（临时文件 + rename，Windows 短暂占用重试）",
+      "why": "模块件：被 scripts/executor-host.mjs import，本身没有命令行入口、不判退出码；写失败的原因抛回宿主统一告警，不自行定义判据。"
     }
   }
 }

@@ -26,26 +26,16 @@
  * 有的要把累积的 `codes` 交给 `finish` 收口、dry-run 又走自己那一条。把
  * 「哪个出口怎么收尾」留在装配层，本文件一次也不打印「结论」。
  */
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import process from "node:process";
 
 import { CODE, codeTag, decideCreateBranch, planCommands } from "./ship-core.mjs";
 import { freshnessDriftAdvice, readFreshnessState } from "./ship-freshness.mjs";
+import { runD0PreflightStage } from "./ship-preflight-d0-run.mjs";
+import { runVerifyChangedStage } from "./ship-preflight-verify.mjs";
 import {
-  decideD0PreRun,
-  formatD0PreRunLine,
-  parseD0RunLines,
-  preRunD0Steps,
-  selectPreRunSteps,
-} from "./ship-preflight-d0.mjs";
-import {
-  MERGE_STATE_GATES,
   decideMergeStateRecheck,
   formatMergeStateLine,
-  materializeMergeSnapshot,
-  mergeStateTree,
-  runMergeStateGates,
+  runMergeStateRecheck,
 } from "./ship-merge-state.mjs";
 import { HANDLE_SOURCES } from "../platform/dev-handle.mjs";
 import { DEV_HANDLE_ENV_KEY, issueAuthoring, ticketReading } from "./ship-ticket.mjs";
@@ -55,7 +45,7 @@ import {
   staleBaseReading,
 } from "./ship-local.mjs";
 import { envInitHint } from "../devtools/env-preflight.mjs";
-import { logInstancesSafe, mergeStateVerdict, readWorktreeState } from "./ship-preflight-parts.mjs";
+import { logInstancesSafe, readWorktreeState } from "./ship-preflight-parts.mjs";
 import { landedBranchStopAtPreflight } from "./ship-platform.mjs";
 
 /**
@@ -83,6 +73,7 @@ import { landedBranchStopAtPreflight } from "./ship-platform.mjs";
  *   explicitHandle?: string|null,
  *   readInstances: (root:string)=>Promise<InstanceReading>,
  *   platform?: string,
+ *   tar?: import("./ship-merge-state.mjs").TarInvocation,
  * }} ctx
  * @returns {Promise<
  *   | {action:"stop", codes:number[], code:number}
@@ -110,6 +101,7 @@ export async function runPreflightStage(ctx) {
     handleSource = null,
     readInstances,
     platform = process.platform,
+    tar = null,
   } = ctx;
   /** 本段累积的结论（与装配层同一个口径：只追加，由调用方合并）。 */
   const codes = /** @type {number[]} */ ([]);
@@ -395,63 +387,19 @@ export async function runPreflightStage(ctx) {
     codes.push(CODE.READOUT_MISSING);
   }
 
-  /* ── D0 预跑（ISSUE #3200）：提交之前把形态的红一次报齐 ──────────────
-   * 清单不在这里抄第二份 —— 从 `.githooks/pre-commit` 的 D0 组里解析
-   * `run "<标签>" <命令>` 步骤行（与 `check-gate-executors.cjs` 认的是同一批行），
-   * 钩子里加一步，预跑自动跟上。每一步按**原样命令**起子进程，红不红只看各判据
-   * 自己的退出码（红线③：不另立判定）；预跑红 ⇒ 本格落 RED 停手，与「提交钩子
-   * 会拦下它」同权 —— 不是「提示一下照跑」，省的就是那次提交往返。
-   * 清单取不到（文件不在 / 组形状变了）⇒ 念一句跳过、不冒充结论：
-   * 提交时钩子照判，这一格只是不预付。跳过条件与耗时读数由机制层给
-   * （`ship-preflight-d0.mjs`），这里只接线。 */
-  const d0 = decideD0PreRun({
-    enabled: opt.preflightD0,
-    dryRun: opt.dryRun,
-    adds: opt.adds,
-    stagedCount: staged.length,
-    depsState: freshState,
-  });
-  if (d0.run) {
-    let hookText = null;
-    try {
-      hookText = readFileSync(join(root, ".githooks", "pre-commit"), "utf8");
-    } catch {
-      /* 读不到 ⇒ 下面统一按「取不到」处置，不在这里冒充结论。 */
+  /* ── D0 预跑：命中同树凭证则跳过，否则执行并写凭证 ───────── */
+  const d0Stage = runD0PreflightStage({ opt, root, staged, freshState, run, relay, log, codes });
+  if (d0Stage.done) {
+    return { action: "finish", codes };
+  }
+
+  /* verify:changed 可选接入：默认只念提示不强制，--verify 时落码停手（与 D0 同权）。 */
+  const verifyCode = runVerifyChangedStage({ opt, depsState: freshState, run, relay, log });
+  if (verifyCode !== null) {
+    codes.push(verifyCode);
+    if (verifyCode !== CODE.GREEN) {
+      return { action: "finish", codes };
     }
-    const parsed = hookText === null ? { steps: [], closed: false } : parseD0RunLines(hookText);
-    /* 零步同样算「取不到」：登记处里总有步骤（用例对真钩子钉着），
-     * 读出零只可能是步骤行的形状漂了 —— 不许把「0 步全绿」念成结论。 */
-    if (!parsed.closed || parsed.steps.length === 0) {
-      log(
-        formatD0PreRunLine({
-          failures: 0,
-          total: 0,
-          ms: 0,
-          skippedLine: "取不到 .githooks/pre-commit 的 D0 清单 ⇒ 提交钩子照判",
-        }),
-      );
-    } else {
-      const steps = selectPreRunSteps(parsed.steps);
-      const pre = preRunD0Steps({ steps, run, relay, log });
-      log(
-        formatD0PreRunLine({
-          failures: pre.failures.length,
-          total: steps.length,
-          ms: pre.ms,
-          skippedLine: null,
-        }),
-      );
-      if (pre.failures.length > 0) {
-        /* 有步骤没跑起来（退出码取不到）⇒ 落「没跑起来」家族，不念成
-         * 「有事实是红的」—— 与上面新鲜度那一格同口径。 */
-        const inconclusive = pre.failures.some((f) => f.status === null || f.status < 0);
-        codes.push(inconclusive ? CODE.NOT_RUN : CODE.RED);
-        return { action: "finish", codes };
-      }
-      codes.push(CODE.GREEN);
-    }
-  } else if (d0.why !== null) {
-    log(formatD0PreRunLine({ failures: 0, total: 0, ms: 0, skippedLine: d0.why }));
   }
 
   /* ── 合并态复算（ISSUE #5560）：「一处登记、人人改同一行」的那份清单，过不过 ──
@@ -476,58 +424,18 @@ export async function runPreflightStage(ctx) {
     );
   }
   if (mergeRecheck.run) {
-    const tree = mergeStateTree(run, { baseRef });
-    const snapshot = tree.ok
-      ? materializeMergeSnapshot(run, { baseRef, tree: tree.tree, gates: MERGE_STATE_GATES })
-      : { ok: /** @type {const} */ (false), why: tree.why };
-    if (snapshot.ok) {
-      try {
-        const merged = runMergeStateGates({
-          gates: MERGE_STATE_GATES,
-          dir: snapshot.dir,
-          run,
-          relay,
-          log,
-        });
-        log(
-          formatMergeStateLine({
-            failures: merged.failures.length,
-            total: MERGE_STATE_GATES.length,
-            ms: merged.ms,
-            skippedLine: null,
-            why: null,
-            base: baseRef,
-          }),
-        );
-        /* 判据自己退 1 = 它在合并态上**真的红了** ⇒ 落 RED 停手（这一格唯一的存在理由）。
-         * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）⇒ **不压码**，
-         * 与下面「不可测」同一条口径：量不出来不改变这一轮的结论。 */
-        const verdict = mergeStateVerdict(merged.failures);
-        if (verdict === "red") {
-          codes.push(CODE.RED);
-          return { action: "finish", codes };
-        }
-        if (verdict === "green") {
-          codes.push(CODE.GREEN);
-        }
-      } finally {
-        rmSync(snapshot.dir, { recursive: true, force: true });
-      }
-    } else {
-      /* ⚠️ 这一格**不压码**：它答的是「我量不出来」，而量不出来不该改变这一轮的结论 ——
-       * 把它压成 `NOT_RUN` 会让一次 push 从「全绿」变成「没跑起来」（甚至盖掉后面
-       * 真正红的那一格，§13.5.25 的「本地产出凭证」同理）。降档永远要被读出来，
-       * 所以读数行照念「没有结论」；**红**才压 `RED`（矩阵那半格是这一格唯一的存在理由）。 */
-      log(
-        formatMergeStateLine({
-          failures: 0,
-          total: 0,
-          ms: 0,
-          skippedLine: null,
-          why: snapshot.why,
-          base: baseRef,
-        }),
-      );
+    /* 树 → 快照 → 判据 → 读数行 → 快照清理整段收在 `ship-merge-state.mjs`（本文件
+     * 贴着行数棘轮，这一段的实现细节不该在这里长）；返回值只留三态：
+     * `red` ⇒ 落 RED 停手（判据在合并态上真的红了，这一格唯一的存在理由）；
+     * `green` ⇒ 记绿；`unmeasurable` ⇒ **不压码** —— 量不出来不改变这一轮的结论
+     * （压成 `NOT_RUN` 会把一次全绿的 push 变成「没跑起来」，甚至盖掉真正红的格）。 */
+    const merged = runMergeStateRecheck({ run, log, relay, baseRef, tar });
+    if (merged.action === "red") {
+      codes.push(CODE.RED);
+      return { action: "finish", codes };
+    }
+    if (merged.action === "green") {
+      codes.push(CODE.GREEN);
     }
   }
 

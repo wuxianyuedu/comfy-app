@@ -187,10 +187,13 @@ function capped(limit, items) {
  * 我领取中的单 —— `处理人:<我的短名>` 且在 open 清单里（与 `ship --claims` 同一条判据：
  * 认 `处理人:` 这一枚「当前状态」标签，不认 `参与人:`）。
  *
- * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string}, handle:string }} io
+ * 先在全量开放工单上筛出领取中的，再按 `limit` 截断 —— 顺序反过来会让排在截断线之外的
+ * 领取单从屏上消失（读出「我没有领取中的单」的假象）。
+ *
+ * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string}, handle:string, limit?:number }} io
  * @returns {Cell}
  */
-export function claimsCell({ issues, handle }) {
+export function claimsCell({ issues, handle, limit = DEFAULT_LIMIT }) {
   if (issues.state !== "ok") {
     return { state: issues.state, items: [], ...(issues.reason ? { reason: issues.reason } : {}) };
   }
@@ -204,7 +207,7 @@ export function claimsCell({ issues, handle }) {
   const rows = issues.items.filter((r) =>
     labelValues(r.labels, ISSUE_LABEL_ROLES.handler).includes(handle),
   );
-  return { state: "ok", items: rows, ...(issues.note ? { note: issues.note } : {}) };
+  return { state: "ok", items: capped(limit, rows), ...(issues.note ? { note: issues.note } : {}) };
 }
 
 /**
@@ -262,17 +265,17 @@ export function openIssues({ run, slug, maxPages = 5 }) {
  * 优先级走平台原生字段（`priority`，来源就是 `list-issues` 的原值），排序「先 P0、再 P1、
  * 同级按号倒序」与 `dev:next` 的开放工单同一个排法。
  *
- * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string} }} io
+ * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string}, limit?:number }} io
  * @returns {Cell}
  */
-export function highPriorityCell({ issues }) {
+export function highPriorityCell({ issues, limit = DEFAULT_LIMIT }) {
   if (issues.state !== "ok") {
     return { state: issues.state, items: [], ...(issues.reason ? { reason: issues.reason } : {}) };
   }
   const rows = issues.items
     .filter((r) => r.priority === "P0" || r.priority === "P1")
     .sort((a, b) => a.priority.localeCompare(b.priority) || b.number - a.number);
-  return { state: "ok", items: rows, ...(issues.note ? { note: issues.note } : {}) };
+  return { state: "ok", items: capped(limit, rows), ...(issues.note ? { note: issues.note } : {}) };
 }
 
 /**
@@ -281,17 +284,17 @@ export function highPriorityCell({ issues }) {
  * 判据只有标签的原值 —— 机器流水线建的单用 `machineHandle("ci-daily" | "ci-pr")` 署名
  * （`scripts/platform/dev-handle.mjs`），前缀都是 `ci-`；这里不猜标题、不看正文。
  *
- * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string} }} io
+ * @param {{ issues:{state:CellState, items:any[], reason?:string, note?:string}, limit?:number }} io
  * @returns {Cell}
  */
-export function ciRedCell({ issues }) {
+export function ciRedCell({ issues, limit = DEFAULT_LIMIT }) {
   if (issues.state !== "ok") {
     return { state: issues.state, items: [], ...(issues.reason ? { reason: issues.reason } : {}) };
   }
   const rows = issues.items.filter((r) =>
     labelValues(r.labels, ISSUE_LABEL_ROLES.author).some((v) => v.startsWith("ci-")),
   );
-  return { state: "ok", items: rows, ...(issues.note ? { note: issues.note } : {}) };
+  return { state: "ok", items: capped(limit, rows), ...(issues.note ? { note: issues.note } : {}) };
 }
 
 /**
@@ -450,9 +453,9 @@ export async function buildOverview(io = {}) {
   const issues = offline
     ? offlineCell
     : openIssues({ run, slug, maxPages: io.issuePages ?? ISSUE_PAGES });
-  const claims = offline ? offlineCell : claimsCell({ issues: withLimit(issues, limit), handle });
-  const highPriority = offline ? offlineCell : highPriorityCell({ issues });
-  const ciRed = offline ? offlineCell : ciRedCell({ issues });
+  const claims = offline ? offlineCell : claimsCell({ issues, handle, limit });
+  const highPriority = offline ? offlineCell : highPriorityCell({ issues, limit });
+  const ciRed = offline ? offlineCell : ciRedCell({ issues, limit });
   const pulls = offline ? offlineCell : pullsCell({ run, slug, limit });
   /** @type {Cell} */
   const branches = offline
@@ -474,12 +477,4 @@ export async function buildOverview(io = {}) {
     instances,
     anyUnreadable,
   };
-}
-
-/** 把一格按 `--limit` 截断（`0` = 不限）。 @param {any} cell @param {number} limit */
-function withLimit(cell, limit) {
-  if (cell.state !== "ok") {
-    return cell;
-  }
-  return { ...cell, items: capped(limit, cell.items) };
 }

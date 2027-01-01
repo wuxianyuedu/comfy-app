@@ -50,7 +50,7 @@ export const PATTERNS = [
     id: "stdoutWrite",
     label: "裸 process.stdout.write",
     re: /process\.stdout\.write\(/,
-    runtime: "lib/gate.mjs 的 emitGateResult / formatGateJson",
+    runtime: "lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout",
   },
   {
     id: "argvSlice",
@@ -202,6 +202,37 @@ export function progressOf(measured, migrated, previousCounts = {}) {
     previousTotal,
     deltaTotal: pendingTotal - previousTotal,
   };
+}
+
+/**
+ * 进度行：把「待迁移面」的互斥二分类与「已 import 公共层」的重叠口径分开念。
+ *
+ * `face = pendingFiles + cleanFiles` 是完整划分；`migrated` 是另一把尺子（import 了公共层
+ * 的份数），可以和这两类同时重叠，**不能**与前两类并排相加 —— 所以排在分号之后并明写
+ * 「可重叠，不可相加」。
+ *
+ * @param {{face: number, migrated: number, pendingFiles: number, cleanFiles: number, pendingTotal: number, deltaTotal: number}} progress
+ * @returns {string}
+ */
+export function formatProgressLine(progress) {
+  return (
+    `[scripts-runtime] 进度：待迁移面 ${progress.face} 份 = 仍待迁（命中至少一条形态）${progress.pendingFiles} 份` +
+    ` + 干净（一条都不占）${progress.cleanFiles} 份；其中已 import 公共层 ${progress.migrated} 份` +
+    `（与上述两类口径不同、可重叠，不可相加）· 三条形态合计 ${progress.pendingTotal} 份次（较上批 ${signed(progress.deltaTotal)}）`
+  );
+}
+
+/**
+ * 带符号的增减：`0` / `+3` / `−3`。
+ *
+ * @param {number} n
+ * @returns {string}
+ */
+export function signed(n) {
+  if (n === 0) {
+    return "0";
+  }
+  return n > 0 ? `+${n}` : `−${Math.abs(n)}`;
 }
 
 /** 域归属：`scripts/<域>/…` → `<域>`；顶层文件归 `<top>`。 */

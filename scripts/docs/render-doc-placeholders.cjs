@@ -34,6 +34,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const docFacts = require("./doc-facts.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 /* 夹具注入（tests/check-doc-references.test.ts 的 autofix 组在用，ISSUE #2415）：
  * 设了 DOC_RENDER_ROOT 时，源文档与生成态目录都落在那个临时夹具仓库里，
@@ -306,7 +307,7 @@ function checkOrAutofix() {
   return false;
 }
 
-const RAW_ARGS = process.argv.slice(2);
+const RAW_ARGS = scriptArgs();
 const ARGS = new Set(RAW_ARGS);
 const AUTOFIX = ARGS.has("--autofix");
 /**

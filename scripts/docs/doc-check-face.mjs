@@ -91,6 +91,12 @@ export const READING_TABLE_FACE = [
 ];
 
 /**
+ * `doc-lines.mjs --check` 的输入面：规范正文（`docs/standards/**`）。
+ * 只有改动面碰到这份面才需要判体量软预算（`verify:changed` 的 doc-lines 档）。
+ */
+export const DOC_LINES_FACE = ["docs/standards/**"];
+
+/**
  * 改动面有没有碰到这份「面」。
  *
  * 匹配语义不另写一份：复用 `scripts/gates/fixed-gate-input-faces.mjs` 的 `faceMatches`
@@ -114,4 +120,14 @@ export function faceHits(files, patterns = DOC_FACE) {
  */
 export function docFaceHits(files) {
   return faceHits(files, DOC_FACE) || faceHits(files, DOC_SOURCE_FACE);
+}
+
+/**
+ * 改动面有没有碰到规范正文（`doc-lines.mjs --check` 的输入面）。
+ *
+ * @param {string[]} files 仓库相对路径
+ * @returns {boolean}
+ */
+export function docLinesFaceHits(files) {
+  return faceHits(files, DOC_LINES_FACE);
 }

@@ -14,7 +14,7 @@
 - 状态：已上线
 - 需求：产品主体是一个全屏工作区容器；所有主界面以「视图」在其中切换，
   视图清单只有一份注册表（侧栏 / 页签 / 顶栏标题 / 命令面板都读它）。
-- 行为与验收：`src/components/studio/NavItems.tsx` 的 `NAV_ITEMS` + `PROJECTS_ENTRY`
+- 行为与验收：`src/components/studio/panels/NavItems.tsx` 的 `NAV_ITEMS` + `PROJECTS_ENTRY`
   是唯一注册表（`WorkspaceView` 共 28 个：全局项 21 + 项目页签 6 + 项目入口 1；
   侧栏列 19，配置面 20，见 `docs/product/overview.md` §4.1）；
   新增视图不同步登记它 = 该需求被破坏（入口会缺）。屏内页头标题
@@ -22,8 +22,8 @@
   （回归：`tests/page-name-single-source.test.ts`）。侧栏按 `NavItem.group`
   分「创作 / 运行 / 配置」三组（#5907）：组间只加分隔与间距，入口顺序与名称
   不变，配置类入口弱化一档字色。
-- 落点：`src/app/workspace/page.tsx`、`src/components/studio/NavItems.tsx`、
-  `src/components/studio/AppShell.tsx`、`WorkspaceViewStack.tsx`
+- 落点：`src/app/workspace/page.tsx`、`src/components/studio/panels/NavItems.tsx`、
+  `src/components/studio/shell/AppShell.tsx`、`WorkspaceViewStack.tsx`
 
 #### FR-WS-02 视图页签（多开 / 切走保留 / 瞬时页签 / 一项目一页签）
 
@@ -39,7 +39,7 @@
   出厂**不得**设为切走即关。项目页签的键是 `project:<id>`（`projectTabKey`），
   旧版「一项目多行页签」的存量数据解析时折叠为一条、不整份作废；切到某个项目
   页签时活跃项目跟着切（画布 / 工坊内部读写的是活跃项目）。
-- 落点：`src/lib/shell/shell-tabs-store.ts`、`src/components/studio/ShellTabs.tsx`、
+- 落点：`src/lib/shell/shell-tabs-store.ts`、`src/components/studio/shell/ShellTabs.tsx`、
   `workspace-tabs.ts`、`src/components/studio/project-workspace/project-sections.ts`
 
 #### FR-WS-03 命令面板（打开全局视图）
@@ -48,7 +48,7 @@
 - 需求：命令面板可搜索并打开全部全局视图，与侧栏、「+」菜单同一份数据源。
 - 行为与验收：面板列表由 `globalNavItems()` 派生（非第二份清单）；
   搜索命中项与侧栏可见项一致（设置不在侧栏但可被搜到）。
-- 落点：`src/components/studio/CommandPalette.tsx`
+- 落点：`src/components/studio/shell/CommandPalette.tsx`
 
 #### FR-WS-04 项目界面与项目视图入口（页内左侧列表切换）
 
@@ -70,8 +70,8 @@
   并 toast 回执。侧栏「项目」面板的行内悬停反馈只认本行
   （行级组 `group/row`，ISSUE #4812），悬停同面板其它行不点亮别的行。
 - 落点：`src/app/workspace/page.tsx`（「+」菜单清单）、`NavItems.tsx`、
-  `src/components/studio/AppShell.tsx`（项目行右键菜单 / 行级悬停组）、
-  `src/components/studio/RenameProjectDialog.tsx`、
+  `src/components/studio/shell/AppShell.tsx`（项目行右键菜单 / 行级悬停组）、
+  `src/components/studio/panels/RenameProjectDialog.tsx`、
   `src/lib/project-canvas/canvas-store.ts`（`renameProject`）、
   `src/components/studio/project-workspace/ProjectWorkspace.tsx`、
   `src/components/studio/project-workspace/ProjectSectionRail.tsx`
@@ -147,8 +147,8 @@
   （ISSUE #3798 —— 此前内容被外层 `overflow-hidden` 裁掉、看不全）。
   逐 prop 的形态矩阵归 Storybook。
 - 落点：`src/app/(main)/ui-kit/page.tsx`、
-  `src/components/ui/ui-kit-gallery*.tsx`、`src/components/studio/CommandPalette.tsx`、
-  `src/components/studio/WorkspaceViewStack.tsx`
+  `src/components/ui/ui-kit-gallery*.tsx`、`src/components/studio/shell/CommandPalette.tsx`、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx`
 
 #### FR-WS-10 界面页签行为（切走保留 / 切走即关，按项配置）
 
@@ -170,8 +170,8 @@
   时出现。项目默认那份入库 JSON 运行期只读不写（ISSUE #5001）—— 改它走改代码 /
   提 PR 那条路。
   项目默认那份 JSON 恰好覆盖配置面内的每一项（漏登记由用例拦下）。
-- 落点：`src/components/studio/NavItems.tsx`（配置面清单 + 判据）、
-  `src/components/studio/workspace-tabs.ts`（状态规则）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（配置面清单 + 判据）、
+  `src/components/studio/canvas/workspace-tabs.ts`（状态规则）、
   `src/lib/shell/sidebar-tab-behavior.ts`（纯函数层）、
   `src/lib/shell/sidebar-tab-defaults.json`（项目默认）、
   `src/lib/shell/sidebar-tab-behavior.server.ts`（落盘）、
@@ -203,8 +203,8 @@
   `scripts/dev-launcher.mjs`（埋点与分解行）、
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
   `splash.html`（逐行耗时分解渲染）、
-  `src/components/studio/TopBar.tsx`（应用菜单入口）、
-  `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
+  `src/components/studio/panels/TopBar.tsx`（应用菜单入口）、
+  `src/components/studio/panels/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口）、
   `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、
   `src/components/studio/logs/LaunchTimingsPanel.tsx`（应用内时间线面板）、
   `src/lib/shell/launch-timings.ts`（读数解析 + 前后端侧别归类）、
@@ -226,7 +226,7 @@
   「恢复默认」回到应用图标并清掉自定义。侧栏图随广播即时更新，但点击只回主页、
   不再打开文件选择框。首页是固定落点；当前视图停在该页时，首页导航项与其它视图一样显示
   选中态（`isActive` / `data-active`），切到别的视图后不亮（#5689）。图片不上传服务端、不入库。
-- 落点：`src/components/studio/SidebarBrand.tsx`、`src/components/studio/AppShell.tsx`、
+- 落点：`src/components/studio/panels/SidebarBrand.tsx`、`src/components/studio/shell/AppShell.tsx`、
   `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/app-icon.png`
 
 #### FR-WS-13 首页项目区（继续大卡 / 空态 / 加载 / 失败）
@@ -241,8 +241,8 @@
   **读取失败**显示可读原因与「重试」，失败不落成永久骨架。
 - 行为与验收：最近项目来自 `canvas-store`（localStorage），挂载后一 tick 落定；
   失败原因经 `errorText` 翻译，重试重新读取并在成功时恢复列表（`HomePage.projects.test.tsx`）。
-- 落点：`src/components/studio/HomePage.tsx`、`src/app/workspace/page.tsx`、
-  `src/components/studio/WorkspaceViewStack.tsx`
+- 落点：`src/components/studio/panels/HomePage.tsx`、`src/app/workspace/page.tsx`、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx`
 
 #### FR-WS-14 新手引导（分步开箱流程，#5862）
 
@@ -258,7 +258,7 @@
 - 历史验收中已撤下的部分（随自动弹窗下线）：无标记自动打开一次、完成/跳过写
   `comfyapp:onboarding:v1`。
 - 落点：`src/app/workspace/page.tsx`（挂载 + 打开状态）、
-  `src/components/studio/HomePage.tsx`（按钮入口）、
+  `src/components/studio/panels/HomePage.tsx`（按钮入口）、
   `src/components/studio/onboarding/`（弹窗与取数 hook）；
   回归：`OnboardingWizard.test.tsx`、`HomePage.projects.test.tsx`、
   e2e `critical-flows.spec.ts` 的「不自动弹 / 点按钮才打开」。
@@ -267,7 +267,7 @@
 
 #### FR-AU-01 邮箱注册 / 登录
 
-- 状态：已移除（ISSUE #3827）
+- 状态：已退役（登录页与邮箱注册 / 登录流程已按裁决移除，应用无需登录即可使用）
 - 需求：登录页与邮箱注册 / 登录流程已删除，应用无需登录即可使用。
 - 行为与验收：不存在 `/login` 路由与登录表单；访问应用直接进入工作区，
   不要求账号登录。
@@ -275,7 +275,7 @@
 
 #### FR-AU-02 GitHub OAuth（桌包内不可用）
 
-- 状态：已移除（ISSUE #3827）
+- 状态：已退役（无登录页与登录流程，GitHub OAuth 登录入口已按裁决移除）
 - 需求：无登录页与登录流程，不再提供 GitHub OAuth 登录入口。
 - 行为与验收：应用内无 OAuth 登录入口；无需第三方登录即可使用。
 - 落点：`src/server/better-auth/config.ts`（历史配置保留，界面入口已移除）
@@ -322,7 +322,7 @@
   与日志）及任务产物目录（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`）一并清理，不留孤儿行；
   他人 / 不存在的项目一行不动、仍回 ok。删除确认弹窗明示该范围。
 - 落点：`src/lib/project-canvas/canvas-store.ts`、
-  `src/components/studio/CreateProjectDialog.tsx`、
+  `src/components/studio/panels/CreateProjectDialog.tsx`、
   `src/server/api/routers/project.ts`、
   `src/server/project/delete-project-cascade.ts`
 
@@ -334,7 +334,7 @@
 - 行为与验收：节点 id 由 `makeNodeId()` 生成（`n_*`）；类型判别看
   `data.kind`（ glossary §3 字段级判别）；节点可连成创作流程。
 - 落点：`src/lib/project-canvas/canvas-types.ts`、
-  `src/components/studio/ProjectCanvas.tsx`、
+  `src/components/studio/canvas/ProjectCanvas.tsx`、
   `src/components/studio/project-canvas/`
 
 #### FR-CV-03 子工作流节点（折叠 / 展开下钻）
@@ -635,7 +635,7 @@
 - 树分组标题：模式值为空（`taskType` 空 / 只有空白）的分组显示「未配置模式」（按来源 / 按用途
   两种布局同源，列表头用途分堆同一句文案），不再出现空标题的分组行。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
+  `src/lib/comfyui/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -755,7 +755,7 @@
   内容变了提示同步；文件没了如实说。
 - 行为与验收：按内容校验和自动重链重命名文件；`diskDirty` → 「↻ 同步」入口；
   `diskMissing` → 「文件已不存在」；三种态都不静默。
-- 落点：`src/lib/workflow/local-workflows.ts`、
+- 落点：`src/lib/comfyui/local-workflows.ts`、
   `src/server/api/routers/workflow-mutations.ts`（`resync`）
 
 #### FR-WF-07 就地运行（画布页签，单一入口）
@@ -807,7 +807,7 @@
   `src/server/api/routers/workflow-model.ts`、
   `src/lib/workflow/builtin-model-tags.ts`、
   `src/lib/workflow/builtin-model-tags.server.ts`、
-  `src/components/studio/ModelTagManager.tsx`、
+  `src/components/studio/models/ModelTagManager.tsx`、
   `src/components/studio/workflow-library/sections/MetaEditor.tsx`
 - 工作流库左栏树（#5869）：「按来源」布局的**磁盘 / 官方 / 云端**三大类恒定
   渲染，某类无数据时该类下显示「暂无工作流」空态，不再整类消失；一级分组头
@@ -1535,7 +1535,7 @@
 - 需求：项目产出以网格汇总，大数量不卡。
 - 行为与验收：列表虚拟化（`@tanstack/react-virtual`）；产物行来自
   `taskImage`（含封面 / 排序）；空项目有空状态。
-- 落点：`src/components/studio/ProjectOutputs.tsx`
+- 落点：`src/components/studio/canvas/ProjectOutputs.tsx`
 
 #### FR-OP-02 视频队列弹窗（只读）
 
@@ -1567,7 +1567,7 @@
   项目来源且镜头数为 0 时左栏给空态（含去工坊「镜头生图」的出口）；剧本来源的
   样例逐行标「示例」、不出现真实状态徽标（#6100）。
 - 落点：`src/server/api/routers/film.ts`、
-  `src/components/studio/FilmStudio.tsx`
+  `src/components/studio/film/FilmStudio.tsx`
 
 #### FR-OP-04 成片合成（服务端 ffmpeg + BGM）
 
@@ -1659,7 +1659,7 @@
   两种空态各带一个可点出口：未配置给「去设置」，已配置给「重新扫描」（先跑一轮全目录
   sync 再回读，`retry` 只回读数据库不算扫描）；搜索无结果给「清空搜索」（#5928）。
 - 落点：`src/server/api/routers/model.ts`（`configList`）、`src/lib/models.ts`、
-  `src/components/studio/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`
+  `src/components/studio/models/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`
 
 #### FR-MD-03 模型收藏
 
@@ -1681,7 +1681,7 @@
   拒绝（前后端同一条判据），无引用时删除磁盘文件再删库行，文件已不存在时只删库行。
   「打开目录 / 定位文件」的白名单是解析出的模型根（不走设置页的检出目录白名单），
   越界路径默认拒绝。排序（名称升序 / 体积降序 / 可用在前）只作用于筛选后的列表。
-- 落点：`src/components/studio/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`、
+- 落点：`src/components/studio/models/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`、
   `src/lib/comfyui/model-files.server.ts`、`src/server/api/routers/model.ts`
 
 > 2026-10-26 #2424：`/models` 路由的**浏览版**实现（`src/components/model/**`）
@@ -1726,13 +1726,16 @@
   空态主图 20px（#5944）。
 - 落点：`src/app/api/console/run/route.ts`
 
-#### FR-CS-03 三道安全闸与执行边界
+#### FR-CS-03 四道安全闸与执行边界
 
 - 状态：已上线
-- 需求：执行前三道闸：回环请求 / 会话 / 入参形态（不经过平台 shell）；
+- 需求：执行前四道闸：监听地址（本服务是否只绑回环）/ 请求头回环 / 会话 /
+  入参形态（不经过平台 shell）；
   执行有边界：命令长度上限、时长上限（10 分钟）、忙时拒绝、
   断开即回收整棵进程树。
-- 行为与验收：三道闸缺一不可；**刻意不做**危险命令黑名单
+- 行为与验收：四道闸缺一不可；**非回环监听下整条控制台路由关闭**（403 并说明
+  当前监听地址与恢复办法）—— `Host` / `Origin` 是客户端自报的，局域网内任何
+  客户端都能伪造成回环，请求头判据只挡浏览器那一族；**刻意不做**危险命令黑名单
   （黑名单是会静默失效的清单）；进程回收走
   `killProcessTree()`（整树，不单杀 leader）。
 - 落点：`src/app/api/console/run/route.ts`、`src/lib/console/console-guard.ts`、
@@ -1800,7 +1803,7 @@
   出来（与「打开查看」同一份页签参数、同 id 不叠重复页签），后端未运行则该按钮
   禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态没有内嵌页签可切，按钮不渲染。
 - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
-  `src/components/studio/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
+  `src/components/studio/panels/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）、
   `src/components/studio/logs/RuntimeLogBox.tsx`、
   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
@@ -1860,7 +1863,7 @@
   后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
   后端在不在跑不影响「返回 ComfyUI 界面」这一档。浏览器 / dev 形态没有内嵌页签可切，
   按钮不渲染。
-- 落点：`src/components/studio/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
+- 落点：`src/components/studio/panels/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
   `active === "comfyui"` 条件挂载）、
   `src/components/studio/hooks/use-comfyui-view-switch.ts`（取数与动作）、
   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）
@@ -2250,7 +2253,6 @@
     展开**查看输入参数（`task.detail` 的 `workflowInputs` / 顶层参数派生，
     长值截断）；取消与执行日志大屏（同 FR-LM-08 那份弹窗）就地可用。排队 /
     最近各铺前 5 / 4 条，尾数指回「队列」页；队列详表的分页与全局统计见 FR-QE-01。
-    组件测试：`src/components/workshop/ModelTestQueuePanel.test.tsx`；参数派生
     纯函数测试：`src/components/studio/queue/queue-task-params.test.ts`。
     每次测试生成结束都留下**有界运行记录**（每个 sessionKey 各保留最近 30 次，
     其他模型的历史不得逐出当前格记录），记录成功 / 失败 / 取消、耗时、端点、错误分类、
@@ -2300,10 +2302,8 @@
   `src/components/workshop/hooks/use-model-test.ts`、
   `src/components/workshop/model-test-config.ts`、
   `src/components/workshop/ModelAdaptersView.tsx`（固定值编辑器）、
-  `src/components/workshop/ModelTestQueuePanel.tsx`（生成队列总览卡）、
   `src/components/workshop/ModelTestRunHistory.tsx`（运行记录与参数对比）、
   `src/components/workshop/model-test-runs.ts`（有界记录与错误分类）、
-  `src/components/workshop/hooks/use-model-test-queue.ts`、
   `src/components/studio/queue/queue-task-params.ts`（参数派生）、
   `src/lib/workshop/model-mode-contract.ts`（constants）
 
@@ -2425,12 +2425,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十三个设置分区
+#### FR-ST-01 十四个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
-  object_info 缓存（见 FR-ST-09）。
+- 需求：设置十四分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 项目回收站（见 FR-ST-10）/
+  退出与后台服务 / 日志 / object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2550,7 +2550,6 @@
   `src/lib/media/size-preset-fs.server.ts`（读侧：生效表，双宿主安全）、
   `src/lib/media/size-preset.server.ts`（写侧落盘）、
   `src/app/api/size-presets/route.ts`、
-  `src/app/api/size-presets/project-default/route.ts`、
   `src/app/(main)/settings/components/SizePresetSection.tsx`
 
 #### FR-ST-07 本地 Ollama 连接测试与模型发现（#5820）
@@ -2598,6 +2597,32 @@
   `src/server/api/routers/setting.ts`（只读 procedure）、
   `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
   `tools/scripts/object-info-baseline-sync.mjs`
+
+#### FR-ST-10 项目回收站
+
+- 状态：已上线
+- 需求：应用受管的废弃文件不再默认逐条进系统回收站，而是收进项目内的
+  `.comfyui-trash/`：按批次聚合（一批一个目录 + 一份清单）、可恢复、可看占用、
+  可按批次清理。**严格分两类**：用户主动删的资产（素材）进回收站，可恢复；
+  派生文件（任务产物 / 预览缓存 / 临时渲染 / 任务日志）不进，走各自的上限清理。
+- 行为与验收：① 素材删除（`/api/materials` 的 `DELETE`）改为 `moveToTrash`：
+  一次删除 = 一批（`<时刻>-<原因>-<随机后缀>`），整批一份 `manifest.json`
+  （原路径 / 删除时刻 / 大小 / 文件数 / 原因 / 过期时刻），同卷 `rename`、
+  跨卷回退复制后删源；搬不成时逐条记 warn 并回落原地直删（删除必须做成）。
+  ② 恢复回原路径；目标被占时**不覆盖**，并列 `(恢复 N)` 并回 `conflict: true`。
+  ③ 配额三件同时生效（保留天数 / 容量上限 / 文件数上限，默认 7 天 / 2 GB / 2 万
+  文件）：启动时与本进程启动后每小时跑一次自动清理，过期优先、其后最旧优先，
+  并回可读日志；手动「按配额清理」同一条判据（`selectEvictions`）。
+  ④ 设置页「数据 → 项目回收站」显示占用、最近一次清理读数、批次与条目清单，
+  提供恢复 / 彻底删除整批 / 清空（两次确认弹窗）；配额三格改完即时落库。
+  ⑤ 废弃目录进 `.gitignore`、`next.config.js` 追踪排除与门禁扫描面排除，
+  分发产物层逐条点名删除（不随包出去）。
+- 落点：`src/lib/trash/trash-spec.ts`（批次命名 / 清单解析 / 配额淘汰 / 冲突命名）、
+  `src/lib/trash/trash-store.server.ts`（搬入 / 恢复 / 彻底删）、
+  `src/lib/trash/trash-clean.server.ts`（自动清理与读数）、
+  `src/server/api/routers/trash.ts`、`src/app/api/materials/route.ts`、
+  `src/app/(main)/settings/components/TrashSection.tsx`、
+  `src/instrumentation.ts`（`trash-clean` 启动分支）。
 
 ---
 
@@ -2726,7 +2751,7 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending；
+  ⑥ 自动回滚：安装更新前备份完整安装载荷（主可执行文件 + node sidecar + static/）并写带文件大小 / SHA-256 的备份清单与 pending；新版本在 `run()` 早期（`Builder::build` 之前）计入启动尝试，连续启动达到失败阈值时由 Windows helper 恢复整份载荷并逐文件校验，回执确认恢复成功后才清除 pending，失败时保留 pending 供下次重试；状态文件原子写入，损坏文件隔离并留下诊断；安装失败清除 pending；
   ⑦ 定期发布版本：`scripts/build/release-version.mjs` 首次用当前版本、之后基于上次 `latest.json` 递增 patch（人工按 D7 升 minor / major 时直接用新版本），发布前同步写入三处版本号。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
   `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、`scripts/build/release-version.mjs`、
@@ -2742,7 +2767,7 @@
   哪类问题 / 严重度 / 能不能复现」（不选界面不能进第二步），第二步才是描述、
   截图与诊断包；元信息随草稿进正文的「## 问题定位」段（契约
   `FeedbackDraft.meta` 可缺省，带了就四字段齐全才收）。
-- 行为与验收：① 入口在 `src/components/studio/BrowserStatusBar.tsx` 第 4 区
+- 行为与验收：① 入口在 `src/components/studio/panels/BrowserStatusBar.tsx` 第 4 区
   （与消息中心 / 日志同栏，全局常驻）；② 落盘由
   `POST /api/feedback/export` 负责，文件名服务端按时刻自造、绝不采用客户端
   文件名，图片走 PNG / JPG / WebP / GIF 白名单（svg 拒收），落点在
@@ -2811,7 +2836,7 @@
 
 #### FR-SR-03 跨集资产复用（角色库 / 风格锚 / 场景库）
 
-- 状态：角色库已实现（实体化 + 引用提示 / 反向查询）；风格锚 / 场景 /
+- 状态：已上线（角色库实体化 + 引用提示 / 反向查询；风格锚 / 场景 /
   镜头模板实体表与集引用已上线；项目内场景与镜头已迁移为 `scene` / `shot`
   独立表（双写期 + 存量回填脚本 + 镜头模板直接引用 `shot` 行）
 - 需求：角色、风格、场景成为**可被多集引用**的实体（引用，不是拷贝）。
@@ -2881,7 +2906,7 @@
 
 #### FR-SR-05 剧集元数据与导出（交付清单）
 
-- 状态：集级 `delivery` 列 + 只读 JSON/SRT 导出已上线（ISSUE #5217）；同源 SRT 的多语派生与语版清单已上线（#5280）；剧集级交付清单 `series.exportDeliveryManifest` + 界面导出按钮 + 集级简介 / 封面编辑已上线（#2821）。
+- 状态：已上线（集级 `delivery` 列 + 只读 JSON/SRT 导出；同源 SRT 的多语派生与语版清单；剧集级交付清单 `series.exportDeliveryManifest` + 界面导出按钮 + 集级简介 / 封面编辑）。
 - 需求：每集有标题 / 简介 / 封面 / 字幕，并能导出一份**交付清单**。
 - 行为与验收：① 导出清单逐集列出：成片路径、镜头版本、字幕 stem、封面与简介；
   `series.exportDeliveryManifest({ seasonId })` 逐集（`episodeNumber` 升序，取 `projectId` → `filmRepository.findByProjectId` 成片）聚合 `{ title, synopsis, coverUrl, filmPath, resolution(film.size), durationSec(best-effort：sum shot.duration / framesPerShot÷fps), fileSizeBytes(fs.stat，不需 ffprobe), subtitleFile(同源 SRT) }`，**缺的字段 null 不臆造**，`seasonId` 归属校验；界面「导出交付清单」下载 JSON；
@@ -2951,7 +2976,7 @@
 
 #### FR-QA-03 分镜质量口径
 
-- 状态：三条只读检查 + 低草图预览 + 审批停点已上线（ISSUE #5216）；镜头级审批 UI 按钮已落地（ISSUE #5491：分镜阶段「批准/驳回」写回 `Shot.approved`，不触发提示词重算）。
+- 状态：已上线（三条只读检查 + 低草图预览 + 审批停点；镜头级审批 UI 按钮：分镜阶段「批准/驳回」写回 `Shot.approved`，不触发提示词重算）。
 - 提示词覆盖口径：「润色 / 手改」写入的 `shot.prompt` 带 `promptOverridden` 保留，改描述 / 景别 / 出场角色后恢复模板派生。
 - 需求：镜头表可执行：指向存在的角色、提示词随输入变化、时长可用；正式生图前有廉价试错层与镜头级批准停点。
 - 行为与验收：① 每镜的 `characterIds` 都指向存在的 `Character`（指向不存在 = 红）；
@@ -3036,7 +3061,7 @@
 
 #### FR-QA-06 合成质量口径
 
-- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、项目默认 TTS / 角色 voiceId 贯通自主 run 建片、BGM 曲库与音量 / 淡入淡出 / 循环、统一 loudnorm 响度读数、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
+- 状态：已上线（ffprobe 产物闸、逐镜配音混音、TTS 任务回写、项目默认 TTS / 角色 voiceId 贯通自主 run 建片、BGM 曲库与音量 / 淡入淡出 / 循环、统一 loudnorm 响度读数、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化）。
 - 需求：成片可交付：能播、时长对、缺镜不可合成、有黑帧 / 静音校验；有配音的镜头对白轨按起点对齐、与 BGM 分开混，静音镜可缺席。
 - 行为与验收：① 产出文件能播，时长按同一条转场时间线计算——默认每镜硬切，仅成片首镜淡入、末镜淡出各 0.5 秒（整片级，不是逐镜）；
   逐镜 `transition` 真正生效：`cut` 直接拼接、`dissolve` 相邻两镜 0.5 秒叠化（`xfade`，占下一镜开头）、`fade` 镜间插 0.4 秒黑场；
@@ -3185,7 +3210,7 @@
   `src/lib/film/film-output.ts` 与 `src/components/studio/project-canvas/ProjectFilmOutputSection.tsx`
   （成片交付前放大）、`src/server/film/compose-film-prepare.ts`（lanczos 合成）、
   `src/server/db/schema.ts`（`task.parentId`）与
-  `src/components/studio/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
+  `src/components/studio/canvas/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
 
@@ -3481,8 +3506,8 @@
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-05）、
-  `src/components/studio/NavItems.tsx`（导航转正）、
-  `src/components/studio/WorkspaceViewStack.tsx` + `LazyViews.tsx`（渲染分支）
+  `src/components/studio/panels/NavItems.tsx`（导航转正）、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx` + `LazyViews.tsx`（渲染分支）
 
 #### FR-AL-02 历史「加入资产库」
 
@@ -3609,7 +3634,7 @@
   编辑角色没有第一步，直接给全字段（#6107）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
-  `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
+  `src/components/studio/panels/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
 
 #### FR-CL-02 角色档案与特征标签自动提取
 
@@ -3723,8 +3748,8 @@
   1 条作画术语与镜头语言 + 7 条原有风格模板），不在本页再抄一份数据；
   ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
   搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
-- 落点：`src/components/studio/NavItems.tsx`（入口）、
-  `src/components/studio/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（入口）、
+  `src/components/studio/shell/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
   `src/components/studio/styles/StyleLibrary.tsx`（视图）、
   `src/server/api/routers/skill.ts`（`skill.list` 搜索）。
 
@@ -3771,8 +3796,8 @@
   ③ 每条显示名字、中文说明与标签，选中态可见，可勾选多条；
   ④ 数据来自内置预设数组，不在本页再抄一份脸部词表；
   ⑤ 默认选中第一张脸，勾选态走与风格库、角色库同一份共享 hook。
-- 落点：`src/components/studio/NavItems.tsx`（入口）、
-  `src/components/studio/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（入口）、
+  `src/components/studio/shell/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
   `src/components/studio/faces/FaceLibrary.tsx`（视图）、`face-presets.ts`（数据与纯函数）。
 
 #### FR-FL-02 数据驱动提示词拼接
@@ -3816,7 +3841,7 @@
   ⑥ 侧栏按六个内置分类（中式 / 日韩 / 西式 / 现代 / 职业 / 奇幻）筛选，「全部」回看全量、
   「全选」只选当前分类（#5934）；预设 tags[0] 的细类（日式 / 韩式 / 科幻）先归一到这六类，
   避免产生分类之外的孤儿档。
-- 落点：`src/components/studio/NavItems.tsx`、`LazyViews.tsx`、`WorkspaceViewStack.tsx`、
+- 落点：`src/components/studio/panels/NavItems.tsx`、`LazyViews.tsx`、`WorkspaceViewStack.tsx`、
   `src/components/studio/costumes/CostumeLibrary.tsx`（视图与配置）。
 
 #### FR-CO-02 数据驱动服饰提示词拼接
@@ -3977,7 +4002,7 @@
 
 #### FR-TM-03 RBAC 六角色与对象级权限
 
-- 状态：部分上线（服务端 RBAC 矩阵与对象级强制已上线；身份入口 / 角色管理界面待接）
+- 状态：部分实现（服务端 RBAC 矩阵与对象级强制已落地；身份入口 / 角色管理界面待接）
 - 需求：导演 / 编剧 / 美术 / 后期 / 制片 / 观察者六角色，对项目 / 集（含系列与剧本）/ 镜头（含成片与生成）/
   资产 / 设置五类对象有「看 / 改 / 批 / 删」矩阵，且在一处强制。
 - 行为与验收：
@@ -3998,7 +4023,7 @@
 
 #### FR-TM-04 审批权限、操作审计日志、AI 改动变更单同通道
 
-- 状态：部分上线（服务端审计中间件、变更单内核、AI 内容写入拦截与只读查询已上线；界面、回滚与高风险写全量强制待接）
+- 状态：部分实现（服务端审计中间件、变更单内核、AI 内容写入拦截与只读查询已落地；界面、回滚与高风险写全量强制待接）
 - 需求：审批权限与操作留痕可追溯；AI 改动变更单写进既有审计 / 历史通道，不另建日志体系。
 - 行为与验收：
   - 统一审计：`auditLog` 增结构化列（`actorType` / `actorId` / `runId` / `action` /
@@ -4013,7 +4038,7 @@
     驳回不改内容。`auto` 策略自动审批，同样保留 `change_requested` + `change_approved` 两条审计。
   - 只读与审批面：`audit.list` 可按项目 / 对象 / actor / runId / 事件筛选；`changeRequest.list /
     requestContent / approve / reject` 提供人工提案、查询与审批入口。
-  - 尚未完成（保持部分上线）：变更单回滚接口、界面入口、删除项目 / 覆盖定稿等高风险人工写强制走
+  - 尚未完成（保持部分实现）：变更单回滚接口、界面入口、删除项目 / 覆盖定稿等高风险人工写强制走
     变更单；工坊 MCP 直接写内容目前记入审计但未经变更单审批。
 - 落点：`src/server/db/schema-llm.ts`、`schema-team.ts`、`drizzle/0031_audit_change_request.sql`、
   `src/server/lib/audit-core.ts`、`change-request-core.ts`、`change-request.ts`、`trpc-audit.ts`、
@@ -4023,7 +4048,7 @@
 
 #### FR-TM-05 分享链接有效期 / 水印 / 下载权限
 
-- 状态：部分上线（服务端分享签发 / 列表 / 撤销、公开预览水印与干净母版下载已上线；界面入口待接）
+- 状态：部分实现（服务端分享签发 / 列表 / 撤销、公开预览水印与干净母版下载已落地；界面入口待接）
 - 需求：分享链接可设有效期、水印与是否允许下载；能发一条带有效期与权限范围的链接，
   预览带水印，只有被授权的人能下载干净母版。
 - 行为与验收：
@@ -4043,7 +4068,9 @@
     `share-preview` / `share-download`）；签发、撤销、访问成功与拒绝分别写
     `share_created` / `share_revoked` / `share_accessed` / `share_denied`，
     审计配置快照（`permission` / `watermark` / `recipient` / `expiresAt` / `objectType` / `objectId`）
-    与分享侧读数一致。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
+    与分享侧读数一致。成功访问记账按「链接 + 动作」在 30s 窗口内节流：一次访问只写一条
+    `share_accessed`、只刷新一次 `lastAccessedAt`，播放器按 Range 连发的分段请求不重复记账；
+    失败拒绝审计不受节流影响。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
 - 落点：`src/server/db/schema-team.ts`、`drizzle/0032_share_link.sql`、`src/lib/share-token/token.ts`、
   `watermark.ts`、`src/server/lib/share-service.ts`、`share-access.ts`、`share-target.ts`、`share-http.ts`、
   `file-stream-response.ts`、`src/server/share/share-preview.ts`、
@@ -4053,19 +4080,19 @@
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中（存储根可配置、初始化标记、`previousRoots` 只读回退、一次性迁移与启动预检已落地；CAS 资产库与项目包 v2 去重已落地；共享素材增量备份与恢复已落地；系列级权限隔离代码与对象级用例已落地；身份入口 / 角色管理界面、host 档与两台真实机器验收读数仍缺，状态保持计划中）
+- 状态：部分实现（存储根可配置、初始化标记、`previousRoots` 只读回退、一次性迁移与启动预检已落地；CAS 资产库与项目包 v2 去重已落地；共享素材增量备份与恢复已落地；系列级权限隔离代码与对象级用例已落地；身份入口 / 角色管理界面、host 档与两台真实机器验收读数仍缺，不转已上线）
 - 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
 - 行为与验收：
   - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
   - **根校验与迁移**：新根需有初始化标记文件，拒绝直接写入任意非空未标记目录；写入采用同目录临时文件 + 原子 rename；新产物只写主根，`artifactDiskPath` 在主根缺失时按 `previousRoots` 只读回退，旧产物仍可读；切换根通过 copy → 校验 → 原子切换配置 → 旧根保留只读，中断不切主根、重跑幂等。启动预检（launcher 起服务前）必须验证挂载存在、目录可读可写、支持原子 rename 与剩余空间，失败即阻断启动并给出配置回退出口，不静默回落本机；预检项同批登记 `docs/standards/launch-and-build.md`。
   - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，逻辑地址为 `/api/generated/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用（已有对象不覆盖，校验不符明确报错）；删除资产只删逻辑引用、不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
   - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：`manifest.assets[]` 逐项记录 `sha256` / `size`，`manifest.files[]` 覆盖 `project.json` / `production.json` 等全部清单文件，完整性校验拒绝缺件、哈希 / 大小不符与未登记文件并逐条指出文件；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入的每个资产先经 `asset-store.ts` 入 CAS 再建引用，命中已有 blob 复用，不复制到项目目录、不覆盖原项目与原产物。
-  - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制备份库中缺失的 blob，并写数据库快照、应用数据与带哈希清单的 `manifest.json`（记录每个 blob 的 `sha256` / `size`、快照时间与完整性摘要）；所有产物先写同目录临时文件再原子 rename，任一步失败回滚已发布产物、不留半成品快照，中断后重跑只补缺失部分。恢复前校验数据库完整性、清单与备份库 blob，现有且哈希一致的对象跳过、缺失或损坏的回填并校验哈希，失败保留当前库与明确原因；轮转只删旧快照的 DB / 应用数据 / 元数据，未被任何快照引用的 blob 延迟到显式清理释放。
+  - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制备份库中缺失的 blob，并写数据库快照、应用数据与带哈希清单的 `manifest.json`（记录每个 blob 的 `sha256` / `size`、快照时间与完整性摘要）；所有产物先写同目录临时文件再原子 rename，任一步失败回滚已发布产物、不留半成品快照，中断后重跑只补缺失部分。同时把 `generated/` 下非 CAS 的任务产物 / 成片 / 素材按内容哈希纳入同一个对象库，`manifest.artifacts` 记「相对存储根的路径 → `sha256` + `size`」，恢复时按清单写回存储根。恢复前校验数据库完整性、清单与备份库 blob，现有且哈希一致的对象跳过、缺失或损坏的回填并校验哈希，失败保留当前库与明确原因；恢复完成后回扫库里引用的产物，缺失的数量写进启动日志与恢复读数（设置页「恢复备份」区），不当作恢复成功；轮转只删旧快照的 DB / 应用数据 / 元数据，未被任何快照引用的 blob（含只被 `artifacts` 引用的）延迟到显式清理释放。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
   - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。资产面同步加固：项目档列表 / 目录树 / 重命名缺 `projectId` 一律拒绝、查询与目录前缀改写按 `projectId` 收窄、子目录路径统一规范化校验；删除资产只删逻辑引用，弹窗文案按 CAS 口径说明，物理清理新增维护脚本 `scripts/db/cas-gc.mjs`（`pnpm db:cas-gc` 默认只读巡检全库引用，`--delete` 才删除无引用孤儿对象，删前重扫引用集，幂等）。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`、`src/server/api/routers/asset-scope.test.ts`、`tests/db-cas-gc.test.ts`。
-  - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线或部分实现。
+  - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线（整体仍是部分实现）。
   - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
-  - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
+  - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后才升级为已上线，单机模拟不算完成。
 - 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系

@@ -4,7 +4,7 @@
 // 本机应用数据（`data/` 下的应用设置、模式契约本机覆盖、侧栏行为、密钥文件等）
 // 不在备份范围内——换机器 / 回滚时它们就丢了。本模块把这一块补上：
 //
-//   · **备份**：把 `data/` 顶层文件（排除 `backups/`）拷进
+//   · **备份**：把 `data/` 顶层文件（排除 `backups/` 与机器本地文件）拷进
 //     `data/backups/app-data-backup-<时刻>/`，与同刻的数据库快照配成一套；
 //   · **恢复**：沿用「两步制」——点按钮只写标记，真正覆盖发生在下次启动
 //     （应用没在跑）。覆盖前把当前的 `data/` 文件先存一份退路；
@@ -23,6 +23,9 @@ import path from "node:path";
 import process from "node:process";
 
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
+import { MACHINE_LOCAL_SETTING_KEYS, mergeLocalSettingKeys } from "./app-data-merge-settings.mjs";
+
+export { MACHINE_LOCAL_SETTING_KEYS };
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
 export const APP_DATA_DIR = "data";
@@ -37,6 +40,19 @@ const APP_DATA_DIR_RE =
 /** 恢复前退路目录的前缀：`app-data-pre-restore-<时刻>`。 */
 const PRE_RESTORE_PREFIX = "app-data-pre-restore-";
 
+/**
+ * 机器本地文件（`data/` 顶层）：只属于**当前这台机器**，不能随备份跨机搬。
+ *
+ * `storage.json` 记的是本机存储根（`root` / `previousRoots` 是本机路径），
+ * 恢复成另一台机器的旧路径会让素材根与实物错位，下次启动还会被存储根预检直接阻断
+ * （根不存在 / 无初始化标记）。所以：备份不收它、恢复也跳过它（老备份套里躺着的那份
+ * 同样跳过），目标机自己的配置原样留着。
+ */
+export const MACHINE_LOCAL_APP_DATA_FILES = ["storage.json"];
+
+/** 应用设置文件名（`data/app-settings.json`）：备份照收，恢复时机器本地键取目标机当前值。 */
+const APP_SETTINGS_FILE = "app-settings.json";
+
 /** 备份目录的绝对路径（与 `db-backup-core.mjs` 的 `backupDir` 同一落点）。
  *  @param {string} root 应用根
  *  @returns {string} */
@@ -45,10 +61,13 @@ export function backupsDir(root) {
 }
 
 /**
- * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 排除）。
+ * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 与机器本地文件排除）。
  *
  * 刻意**只收顶层文件**、不递归子目录：`data/` 下目前没有需要整目录搬运的子树，
  * 而递归会把将来的缓存 / 日志目录也卷进备份。真出现那种子树时再在这里显式加。
+ *
+ * `MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）不进清单：那是本机路径，跨机恢复回去
+ * 就指向别人机器的根。
  *
  * @param {string} root 应用根
  * @returns {{ file: string, name: string }[]} 绝对路径 + 相对名
@@ -64,7 +83,7 @@ export function listAppDataFiles(root) {
   /** @type {{ file: string, name: string }[]} */
   const files = [];
   for (const entry of entries) {
-    if (!entry.isFile()) {
+    if (!entry.isFile() || MACHINE_LOCAL_APP_DATA_FILES.includes(entry.name)) {
       continue;
     }
     files.push({ file: path.join(dir, entry.name), name: entry.name });
@@ -93,7 +112,7 @@ function tempDirForName(backups, name) {
  * 把应用数据拷进临时目录（尚未发布为备份套）。调用方负责 commit 或 discard。
  * @param {string} root 应用根
  * @param {{ name?: string, now?: Date }} [options]
- * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number }
+ * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number, warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -126,13 +145,24 @@ export function stageAppDataBackup(root, options = {}) {
     }
     tempDir = tempDirForName(backups, name);
     fs.mkdirSync(tempDir, { recursive: true });
+    /** @type {string[]} */
+    const warnings = [];
     let bytes = 0;
     for (const file of files) {
+      /* 归档前对可解析的 JSON 做一次可读性校验：写坏的 app-settings.json
+       * 不该被静默打进备份套 —— 如实带出告警，让人知道这份备份里哪一格坏了。 */
+      if (file.name.endsWith(".json")) {
+        try {
+          JSON.parse(fs.readFileSync(file.file, "utf8"));
+        } catch (error) {
+          warnings.push(`${file.name} 不是合法 JSON（${messageOf(error)}）`);
+        }
+      }
       const target = path.join(tempDir, file.name);
       fs.copyFileSync(file.file, target);
       bytes += fs.statSync(target).size;
     }
-    return { ok: true, name, targetDir, tempDir, files: files.length, bytes };
+    return { ok: true, name, targetDir, tempDir, files: files.length, bytes, warnings };
   } catch (error) {
     if (tempDir !== "") {
       discardStagedAppDataBackup(tempDir);
@@ -172,7 +202,7 @@ export function discardStagedAppDataBackup(tempDir) {
  *
  * @param {string} root 应用根
  * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
- * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[] }
+ * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[], warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -195,6 +225,7 @@ export function createAppDataBackup(root, options = {}) {
     files: staged.files,
     bytes: staged.bytes,
     pruned,
+    warnings: staged.warnings,
   };
 }
 
@@ -284,16 +315,34 @@ export function pruneAppDataBackups(root, keep, protect = []) {
   return removed;
 }
 
+/** 读 JSON 对象文件（读不到 / 不是对象 ⇒ null）。 @param {string} file @returns {Record<string, unknown> | null} */
+function readJsonObject(file) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
+  } catch {
+    /* catch-ignore: 读不到 / 不是合法 JSON ⇒ 当「没有可合并的当前设置」处理，恢复照常进行 */
+    return null;
+  }
+}
+
 /**
  * 恢复本机应用数据：把 `app-data-backup-*` 里的文件拷回 `data/`。
  *
  * 覆盖前先把当前 `data/` 顶层文件存一份退路（`app-data-pre-restore-<时刻>/`）——
  * 与数据库恢复的「先做退路备份」同一条纪律。
  *
+ * **机器本地文件不覆盖**：`MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）即使躺在老备份套里
+ * 也跳过，目标机自己的配置原样留着（否则恢复后指到别人的根，下次启动被预检阻断）；
+ * `app-settings.json` 里的机器本地键按目标机当前值合并（见 `mergeLocalSettingKeys`）。
+ *
  * @param {string} root 应用根
  * @param {string} dirName 备份套名（`app-data-backup-…`，必须是 listAppDataBackups 里那批之一）
  * @param {{ now?: Date | undefined }} [options]
- * @returns {{ ok: true, files: number, safety: string }
+ * @returns {{ ok: true, files: number, safety: string, skipped: string[], note: string }
  *          | { ok: false, reason: string, safety: string | null }}
  */
 export function restoreAppDataBackup(root, dirName, options = {}) {
@@ -304,19 +353,46 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
   }
   const dataDir = path.join(root, APP_DATA_DIR);
   const safety = path.join(backupsDir(root), `${PRE_RESTORE_PREFIX}${stampOf(now)}`);
+  let files = 0;
+  /** @type {string[]} */
+  const skipped = [];
   try {
     fs.mkdirSync(safety, { recursive: true });
     for (const file of listAppDataFiles(root)) {
       fs.copyFileSync(file.file, path.join(safety, file.name));
     }
     fs.mkdirSync(dataDir, { recursive: true });
-    for (const item of fs.readdirSync(source)) {
-      fs.copyFileSync(path.join(source, item), path.join(dataDir, item));
+    const currentSettings = readJsonObject(path.join(dataDir, APP_SETTINGS_FILE));
+    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      const item = entry.name;
+      if (MACHINE_LOCAL_APP_DATA_FILES.includes(item)) {
+        skipped.push(item);
+        continue;
+      }
+      const target = path.join(dataDir, item);
+      if (item === APP_SETTINGS_FILE) {
+        const backupText = fs.readFileSync(path.join(source, item), "utf8");
+        fs.writeFileSync(target, mergeLocalSettingKeys(backupText, currentSettings), "utf8");
+      } else {
+        fs.copyFileSync(path.join(source, item), target);
+      }
+      files += 1;
     }
   } catch (error) {
     return { ok: false, reason: `恢复失败：${messageOf(error)}`, safety: null };
   }
-  return { ok: true, files: 0, safety: path.basename(safety) };
+  const keptNote =
+    skipped.length > 0 ? `（${skipped.join("、")} 保留本机当前配置，未被备份覆盖）` : "";
+  return {
+    ok: true,
+    files,
+    safety: path.basename(safety),
+    skipped,
+    note: `本机应用数据已随同恢复（${dirName}）${keptNote}。`,
+  };
 }
 
 /**

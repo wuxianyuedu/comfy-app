@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { formatDurationMs } from "~/lib/progress";
 import type { QueueModelTreeController } from "./use-queue-model-tree";
 import type { QueueMonitorController } from "./use-queue-monitor";
+import type { QueueTaskLogTarget } from "../QueueTaskLogModal";
 import type { QueueRow } from "../queue-monitor-config";
 import {
   averageTerminalDurationMs,
@@ -159,8 +160,8 @@ export function useQueueMonitorViewState({
     [openFolder],
   );
   const handleOpenLog = useCallback(
-    (row: QueueRow) => {
-      openLog(row);
+    (task: QueueTaskLogTarget) => {
+      openLog(task);
     },
     [openLog],
   );

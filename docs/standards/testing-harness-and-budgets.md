@@ -1,6 +1,6 @@
 # 测试与可观测性规范（分篇：统一测试脚手架与测试预算）
 
-> 本分篇承接 [11-测试与可观测性.md](11-测试与可观测性.md) 与 [testing-vitest-patterns.md](testing-vitest-patterns.md) 的 §11.29–§11.31：测试脚手架、边界 fake 与测试维护预算。
+> 本分篇承接 [11-测试与可观测性.md](11-测试与可观测性.md) 与 [testing-vitest-patterns.md](testing-vitest-patterns.md) 的 §11.29–§11.32：测试脚手架、边界 fake、测试维护预算与受影响面扇出预算。
 
 ### 11.29 统一测试脚手架：`tests/harness`
 
@@ -13,7 +13,7 @@
 | tRPC caller    | `createCaller(options)`                                                                                                   | 默认 `makeCtx` / `makeUser` 身份走服务端主路由；`options.user` / `headers` / `ctx` 可覆盖；路由模块首次调用时才加载                                                       |
 | 临时仓库       | `createTempRepo(options)`                                                                                                 | 预置文件树 / 目录、可选 `initGit`，git 子进程统一经 `gitSandboxEnv()` 隔离；`dispose()` 显式清理。`tests/helpers/gate-repo.ts` 的 `createGateRepo` 复用同一内核           |
 | 功能渲染       | `renderFeature(ui, options)`                                                                                              | 复用 `renderWithProviders` 的真实 QueryClient + tRPC 管线，默认再包 `ToastProvider`（`toast: false` 可关）；`createFeatureServer(router)` 管理测试 router 的 MSW 生命周期 |
-| 前端基建       | `createTestQueryClient()` / `setupTrpcServer(router)` / `forwardForTest(...)` / `createTestTRPC()` / `testTrpcEndpoint()` | hook 级用例自建 wrapper 时要的隔离 QueryClient、MSW server 与测试 router；实现仍在 `tests/helpers/**`，公开入口只留 harness                                               |
+| 前端基建       | `createTestQueryClient()` / `setupTrpcServer(router)` / `forwardForTest(...)` / `createTestTRPC()` / `testTrpcEndpoint()` | hook 级用例自建 wrapper 时要的隔离 QueryClient、MSW server 与测试 router；实现在 `tests/harness/{render-with-providers,trpc-msw,test-trpc}.ts`，公开入口只留 harness      |
 | 边界 fake      | `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`                                                             | 只替外部边界：ComfyUI HTTP（handler 或 `listen()` 临时端口）、时间（含 `install()` 冻全局 Date）、确定性 ID                                                               |
 | Vitest fixture | `test` / `expect`（`tests/harness/fixtures.ts`）                                                                          | 提供 `fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`；用例结束自动销毁临时仓库并卸载渲染结果，可继续 `.extend()`                                                      |
 
@@ -25,17 +25,21 @@
   `test.extend` fixture，让 vitest 在用例抛错时也执行收尾。
 - **复杂夹具自带自测**：`tests/harness/*.test.ts(x)` 覆盖 fake 的状态流转、临时仓库清理与 caller 走真实主路由；
   改这些公共入口必须同批更新自测。
-- **旧入口只减不增**：`tests/helpers` 的四份公共基建（`test-db` / `render-with-providers` / `trpc-msw` /
-  `test-trpc`）已标 `@deprecated` 并指向 harness 的同名入口；引用按文件计数**只许减不许增**，
-  执行者是 `scripts/gates/check-legacy-test-helpers.cjs --staged`（pre-commit D0），
+- **旧入口只剩转发层**：`tests/helpers` 的四份公共基建（`test-db` / `render-with-providers` / `trpc-msw` /
+  `test-trpc`）实现都住在 `tests/harness` 里，旧文件只是 `@deprecated` 转发；引用按文件计数
+  **只许减不许增**，执行者是 `scripts/gates/check-legacy-test-helpers.cjs --staged`（pre-commit D0），
   `--report` 出存量趋势。对照表与分批迁移清单见 `docs/guides/TESTING.md` §统一测试脚手架。
+- **harness 不反向依赖 `tests/helpers`**：结构用例 `tests/harness/dependency-direction.test.ts` 钉住
+  两件事 —— 四份已迁走的旧入口不得再被 harness import，且 harness 对 `tests/helpers/**` 的依赖只有
+  登记在册的共享专项夹具（`trpc` 的 ctx 构造、`git-sandbox-env` 的 git 隔离）。
 
 四批迁移（每批都是「改引用 → 这一格自然下降」，不新增判据）：
 
-1. 前端渲染 / MSW / 测试 router 面 —— 业务用例已 0 引用；
+1. 前端渲染 / MSW / 测试 router 面 —— 实现迁入 `tests/harness/{render-with-providers,trpc-msw,test-trpc}.ts`，
+   业务用例 0 引用，旧文件只剩转发层；
 2. 新建 `tests/**` 用例的内存库引用 —— 新文件带引用即被准入拦下；
-3. `src/**` 伙伴测试的内存库引用 —— 存量最大的一批；
-4. `tests/helpers/test-db` 的数据面并入 harness —— 目前 harness 的 `createTestDb()` 仍包一层旧实现。
+3. `src/**` 伙伴测试的内存库引用 —— 已清零，统一从 `tests/harness` 取；
+4. `tests/helpers/test-db` 的数据面并入 harness —— 已完成：实现拆在 `tests/harness/test-db-{schema,state,seed}.ts`。
 
 ### 11.30 测试只替外部边界，业务模块禁止新增 `vi.mock`
 
@@ -103,3 +107,39 @@
 `--json` 供机器读）；看单条耗时把 vitest JSON 报告喂给它：`pnpm exec vitest run --reporter=json
 --outputFile=<报告文件> <用例文件>` 后跑 `pnpm test:budget --slow <报告文件>`。自测在
 `tests/test-budget.test.ts`；数字与状态登记在 19 章 §19.3 的「测试文件维护预算」一行。
+
+### 11.32 受影响面扇出预算（哪些公共件一改就接近全量）
+
+**判据一句话**：单文件单独改动会拉动全量用例的 1/3 以上即「扇出热点」，必须逐条登记在
+`scripts/affected-tests/.affected-fanout-hotspots.json` 里（写清「为什么躲不开 / 下一步怎么收」）；
+登记了却已降到阈值以下的也要摘掉。执行者 `tests/affected-fanout-budget.test.ts`
+（固定清单成员 —— 热点漂移不在任何改动面上，只在碰到它时才跑等于它永远不被拦）。
+
+「受影响用例」的唯一判据是传递反向 import 闭包（§13.5.8），对高扇出公共件没有成本模型 ⇒
+改一行就等于跑半个库，而开发者只知道「这次要跑七百份」不知道为什么。本节把这件事变成
+**可读账 + 有门槛**：
+
+- **两条线**（`scripts/affected-tests/affected-fanout.mjs`，随全量用例数**现算**，不抄会过期的份数）：
+  热点线 = 全量 ≥ 33%（`FANOUT_HOT_RATIO`）、近全量线 = 全量 ≥ 50%（`FANOUT_NEAR_ALL_RATIO`）。
+  压线即进档；`affected` 是「单独改这一个文件会跑多少份（不含固定清单）」。
+- **默认就能看到**：`pnpm test:affected` 每次先打一行扇出摘要（受影响 N 份 / 全量 M 份、
+  `mode=subset|all`、最大一刀是谁）；`--report` 再打全景：按文件归因、全库热点 Top、
+  `mode=all/wide` 触发记录、本地止损出口。数走**同一条判决链**（`resolveAffectedTests`），
+  不另写第二份筛法。
+- **触发账**：`mode=all`（放弃收窄）那几跑记到本机 `.tmp/affected-tests/fanout-ledger.jsonl`
+  （一次一行，带时刻 / 改动面条数 / 受影响份数 / 放弃收窄的原因）—— 不入库（它记的是这台
+  检出的事，与 §13.5.8.3 的钩子耗时账同一条理由）。
+- **近全量不等于更难的改动**：扇出是**代价**，不是判据。判据能说的只有「这次的面有多大、
+  是哪几个文件撑起来的」；不许拿它阻断提交，也不许为了好看而静默收窄面。
+- **本地止损出口**（§11.28 同一口径）：改到热点文件时本机别跑整格，只点名跑要定向的那几份
+  `pnpm exec vitest run --no-file-parallelism <文件…>`；受影响格由平台 PR 跑；按名字跑全量
+  是显式档 `pnpm test:full`。
+
+**闸门与治理方向**：新增热点不登记 ⇒ 守卫用例红（判据的面是现算的，不是一张手写表）；
+登记表里留一条已降到线下的 ⇒ 也红（表记的是**现在**的热点）。治理的三条路按代价从低到高：
+① 拆 **barrel 放大**（`export *` 转发让根与叶子扇出相同 —— 现有实例：`src/lib/media/size-presets.ts`
+与它转发的三份）；② 把纯工具的**语义分区**（按用途拆导出面，让只用一个格式的消费方不必拉整份）；
+③ 认账（登记理由写清「为什么躲不开」，改动按近全量对待）。
+
+**现量入口**：`pnpm test:affected --report`（要改动面）与 `tests/affected-fanout-budget.test.ts`
+的现算（无改动面也能量）。读数与档位登记在 19 章 §19.3 的「受影响面扇出」一行。

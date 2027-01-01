@@ -19,6 +19,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { parseEnvScalarValue, splitTrailingComment } from "../app-port.mjs";
+
+export { splitTrailingComment };
+
 /** 必填项：空串/纯空白视为缺失（同 `emptyStringAsUndefined`）。 */
 export const REQUIRED_ENV_KEYS = [
   "BETTER_AUTH_SECRET",
@@ -26,9 +30,14 @@ export const REQUIRED_ENV_KEYS = [
   "BETTER_AUTH_GITHUB_CLIENT_SECRET",
 ];
 
-/**
- * 读 `.env` 的 KEY=VALUE（去掉成对引号与行尾注释），忽略 `#` 注释行。
- * 只实现本判据需要的最小子集 —— 不引入 dotenv 依赖，也不去追求完整语义。
+/** 读 `.env` 的 KEY=VALUE（去掉成对引号与行尾注释），忽略 `#` 注释行。
+ *
+ *  「行尾注释」这一格必须真剥：注释里写着剥、实现却只 trim + 去引号时，
+ *  `KEY="abc" # 注释` 读出来是 `abc" # 注释` —— 判空的分支因此把它读成**有值**
+ *  （非空串），而在别处又被当成另一种形状，两边口径分叉。剥注释与去引号的
+ *  顺序不能颠倒（先剥注释，`"abc"` 才是成对引号）。
+ *  「剥行尾注释 + 去成对引号」与 `app-port.mjs` 共用 `parseEnvScalarValue` /
+ *  `splitTrailingComment`（四语言向量口径的唯一实现）。
  * @param {string} content
  * @returns {Map<string, string>}
  */
@@ -44,14 +53,7 @@ export function parseEnvFile(content) {
       continue;
     }
     const key = m.groups?.["key"] ?? "";
-    let value = (m.groups?.["value"] ?? "").trim();
-    // 去掉成对引号（.env.example / prepare-local-run.ps1 都写成 KEY="..."）。
-    if (
-      (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
-      (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
-    ) {
-      value = value.slice(1, -1);
-    }
+    const value = parseEnvScalarValue(m.groups?.["value"] ?? "");
     out.set(key, value);
   }
   return out;

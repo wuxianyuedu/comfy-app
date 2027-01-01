@@ -10,7 +10,6 @@
  * ⚠️ 实测口径（别再把 `outputFileTracingExcludes` 当防线）：整目录条目对「全项目 tracing」带进来的文件一条不减
  * （changelog.d 747 / src 测试 406 / src-tauri 4553），只有单文件条目（`./db.sqlite`）有效。
  * **减法在 `scripts/standalone-private-inputs.mjs`**，本脚本负责证明减法真的发生了（规范 §7.2 第三/第六件事）。
- *
  * 本脚本在**构建之后**真去数 `.next/standalone`：测试文件 / 变更碎片 / 文档绝不能出现在产物里。
  *
  * 用法：node scripts/gates/check-standalone-contents.cjs
@@ -58,17 +57,14 @@ const FORBIDDEN = /** @type {[string, RegExp][]} */ ([
  * 判据是「运行时真的会读」——目前只有两处，且都在代码里能指到：
  *   · install-comfyapp-helper.ps1：src/app/api/helper/{install,status}/route.ts
  *     以 process.cwd() 拼路径把它当下载内容返回（installerAvailable 也靠它判）；
- *   · dev-launcher.mjs（+ 其相对 import 闭包里的 session / app-port / 两道预检 /
- *     lockfile 差异 / launcher-core/*）：
- *     启动编排的唯一实现，也是 src-tauri/src/lib.rs::looks_like_project_root()
- *     的项目根判据；dev-launcher.ps1 只是它的 Windows 调用入口。
- *     **清单必须与 scripts/standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源**
- *     （集合相同，由 tests/dist-artifact-hygiene.test.ts 核对）：两处漂移的表现是
- *     「剔除时保留、检查时判违规」或反过来（保留清单漏了 → 产物里缺件、启动即崩）。
+ *   · dev-launcher.mjs（+ 相对 import 闭包）：启动编排的唯一实现，也是
+ *     src-tauri/src/lib.rs::looks_like_project_root() 的项目根判据；
+ *     dev-launcher.ps1 只是它的 Windows 调用入口。
+ *     **清单须与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源**（由
+ *     tests/dist-artifact-hygiene.test.ts 核对）：漂移会让产物缺件、启动即崩。
  *
- * 为什么白名单而不是黑名单：黑名单欠完备，每加一个根级文件/脚本就要记得补一条，
- * 而漏掉是静默的（上一次 db.sqlite 就是这么漏的）。白名单下新增脚本默认不进产物，
- * 要留下必须显式登记并写清理由。
+ * 为什么白名单而不是黑名单：黑名单欠完备、漏掉是静默的（上次 db.sqlite 就这么漏的）；
+ * 白名单下新增脚本默认不进产物，要留下必须显式登记并写清理由。
  */
 const ALLOWED_SCRIPTS = new Set([
   "devtools/install-comfyapp-helper.ps1",
@@ -90,15 +86,19 @@ const ALLOWED_SCRIPTS = new Set([
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6）：dev-launcher.mjs 顶层静态 import 它（换文件必须排在起
-  // Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
+  // 备份 / 恢复唯一实现（D6，dev-launcher 静态 import）。与 RUNTIME_SCRIPTS 同源。
   "db/db-backup-core.mjs",
-  // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
-  "db/db-backup-core-parts.mjs",
+  "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core 静态 import）
   "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
   "db/backup-cas.mjs",
+  "db/backup-artifacts.mjs",
+  "db/backup-cleanup.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
+  "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
+  "db/backup-listing.mjs",
+  "db/restore-marker.mjs",
+  "db/app-data-merge-settings.mjs",
   "reap-process.mjs",
   // ComfyUI 执行器独立宿主（P3 §5 第 2 期 · Phase 2-C）：由 dev-launcher.mjs
   // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。
@@ -161,16 +161,17 @@ const ALLOWED_SCRIPTS = new Set([
   // 服务端耗时细分（#4365）：dev-launcher.mjs 顶层静态 import，缺这份同样是
   // 加载期 ERR_MODULE_NOT_FOUND。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/server-timings.mjs",
-  // 运行期「陈旧路由表」自愈与它的归因纯函数：`dev-launcher.mjs` 顶层静态 import
-  // 两份 —— 缺任一份就是加载期 `ERR_MODULE_NOT_FOUND`（表同上）。与
-  // `RUNTIME_SCRIPTS` 同源，缺一份即红。
+  // 运行期「陈旧路由表」自愈与它的归因纯函数（`dev-launcher.mjs` 顶层静态 import）+
+  // 归因又静态 import 的依赖面唯一出处：三份与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 / #2072）：`launcher-core/run.mjs`
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
+  "lib/gate.mjs", // gate.mjs: db-schema-state.mjs 迁移后静态 import 它
   // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
@@ -327,10 +328,9 @@ function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
-  return ALLOWED_SRC_FILES.some((allowed) => {
-    const full = `src/${allowed}`;
-    return rel === full || full.startsWith(`${rel}/`);
-  });
+  return ALLOWED_SRC_FILES.some(
+    (allowed) => rel === `src/${allowed}` || `src/${allowed}`.startsWith(`${rel}/`),
+  );
 }
 
 /**
@@ -360,20 +360,15 @@ function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** 
         out.push(rel); // 链接本身算一项产物内容，但不进去数它背后的真文件
         continue;
       }
-      let realDir;
+      // 断链 / 指向文件的链接同样按「不能展开」处理。链接成环时（pnpm store 不会，
+      // 但产物被人手工拼过就不能保证）seen 集合是唯一的止环判据：同一个真实目录只展开一次
+      let realDir = null;
       try {
         realDir = fs.statSync(abs).isDirectory() ? fs.realpathSync(abs) : null;
       } catch {
-        out.push(rel);
-        continue;
+        // 读不到（断链）：realDir 留 null ⇒ 当「不能展开」处理
       }
-      if (!realDir) {
-        out.push(rel);
-        continue;
-      }
-      // 链接成环时（pnpm store 不会，但产物被人手工拼过就不能保证）seen 集合是
-      // 唯一的止环判据：同一个真实目录只展开一次
-      if (seen.has(realDir)) {
+      if (!realDir || seen.has(realDir)) {
         out.push(rel);
         continue;
       }
@@ -440,8 +435,7 @@ function checkDir(dir, label) {
   // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，逐项登记而非放行整目录；
   // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状）。
   const strayScripts = files.filter((f) => {
-    const m = /^scripts\/(?<name>.+)$/.exec(f);
-    const name = m?.groups?.["name"];
+    const name = /^scripts\/(?<name>.+)$/.exec(f)?.groups?.["name"];
     return name !== undefined && !ALLOWED_SCRIPTS.has(name);
   });
   // Next 自带运行时脚本**反向检查**：这里查的不是「不该有的」而是「必须有的」。

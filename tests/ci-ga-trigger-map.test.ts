@@ -20,6 +20,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { DEPENDENCY_FACE_FILES } from "../scripts/lib/dependency-face.mjs";
+
 import {
   DAILY_GATE_EXECUTORS,
   GA_TRIGGER_TARGETS,
@@ -274,7 +276,7 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
-  it("桌包档带 push 触发：master + 壳相关路径（#4326）—— 相关内容合入即构建，不等每日定时档", () => {
+  it("桌包档带 push 触发：master + 壳 / 依赖 / 构建配置路径 —— 相关内容合入即构建，不等每日定时档", () => {
     const on = topLevelBlock(read(".github/workflows/package-desktop.yml"), "on") ?? "";
     expect(on, "push 触发不在场 —— 壳相关内容合入 master 后仍要等每日定时档才出新壳").toMatch(
       /^ {2}push:$/m,
@@ -285,11 +287,16 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     expect(on, "paths 名单不在场 —— 没有它每次合并都要付一次 Windows 全量构建").toMatch(
       /^ {4}paths:$/m,
     );
-    /* paths 逐条点名：改了「壳或它的装配链」的输入必须在触发面里，漏一条 =
-     * 「改了它却不开桌包构建」，壳可能带旧内容出厂。刻意不收 `src/**`：
-     * 嵌入包里的前端由每日定时档兜底，别让每次前端合并都付一次全量构建。 */
+    /* paths 逐条点名：改了「壳、依赖、构建配置或装配链」的输入必须在触发面里，漏一条 =
+     * 「改了它却不开桌包构建」，壳与内嵌载荷可能带旧内容出厂。刻意不收 `src/**`：
+     * 嵌入包里的前端由每日定时档兜底，别让每次前端合并都付一次全量构建；依赖面那四件
+     * （声明三件 + 构建配置 `next.config.js`）同理会影响 standalone 载荷，由本档当次刷新。 */
+    /* 依赖那一类**从唯一出处派生**（`scripts/lib/dependency-face.mjs` 的整面四件），
+     * 不在这里手抄文件名：清单加第五件时这里跟着长，YAML 的 `paths` 漏了就当场红。
+     * YAML 抄不了 import 值，所以派生的是**断言**那一侧。 */
     const expectedPaths = [
       ".github/workflows/package-desktop.yml",
+      ...DEPENDENCY_FACE_FILES,
       "src-tauri/**",
       "public/splash.html",
       "scripts/build-desktop.mjs",
@@ -297,12 +304,20 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
       "scripts/standalone-private-inputs.mjs",
       "scripts/launcher-core/splash-assets.mjs",
       "scripts/build/**",
+      "scripts/gates/check-standalone-contents.cjs",
+      "scripts/gates/check-bundle-budget.cjs",
+      "scripts/devtools/smoke-executor-host-standalone.mjs",
     ];
     for (const p of expectedPaths) {
       expect(on, `paths 缺 \`${p}\` —— 改了它却不开桌包构建，壳可能带旧内容出厂`).toMatch(
         new RegExp(`^ {6}- ${p.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}$`, "m"),
       );
     }
+    /* 反面：`src/**` 不许进触发面（每次前端合并都付一次 Windows 全量构建）——
+     * 前端与依赖两类怎么取舍写在本文件头与规范 §7.7。 */
+    expect(on, "paths 不该收 `src/**` —— 前端改动由每日定时档兜底").not.toMatch(
+      /^ {6}- src\/\*\*$/m,
+    );
   });
 
   it("单跑档不许带定时（「单跑」名不副实的那一形态在这里当场红）", () => {

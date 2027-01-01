@@ -99,11 +99,11 @@ export const PRIVATE_INPUTS = [
   // 它们装不进「逐文件」那一层，只能按**目录**点名 —— 所以 `stripPrivateInputs`
   // 的删除动作必须能删目录（见下面那个函数）。
   //
-  // 为什么它们也必须点名：备份快照里躺着**这台机器的整库**（用户的数据），产物目录里
-  // 躺着**这台机器生成的图**；随包出去就等于把造包者的数据发给每个用户。
+  // 必须点名：它们装着这台机器的整库快照与产物（用户数据），随包即外泄。
   "data/backups",
   "data/workshop-outputs",
   "data/workshop-compositions",
+  ".comfyui-trash", // 项目回收站：造包这台机器上删过的素材原件（与 data/backups 同条）
 ];
 /**
  * 这条路径**穿过**符号链接了吗（逐段判父段，不跟进去）。
@@ -252,20 +252,17 @@ export const RUNTIME_SCRIPTS = [
   // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
   "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
-  // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：`dev-launcher.mjs` 顶层静态
-  // import 它的 `applyPendingRestoreAtBoot`（换文件必须排在起 Next 之前）——
-  // 缺这份就是整个编排器 ENOENT，与「缺一份内部分件」表现完全一样。
-  // `db-backup.mjs`（`pnpm db:backup` 的手动档）**不在**这里：它是给人敲的
-  // 命令，桌包里没有它也不影响任何运行时路径。
+  // 备份 / 恢复的唯一实现（D6）：`dev-launcher.mjs` 顶层静态 import 它的
+  // `applyPendingRestoreAtBoot`（换文件排在起 Next 之前）—— 缺它就是整个编排器 ENOENT。
+  // `db-backup.mjs`（`pnpm db:backup` 手动档）是给人敲的命令，不在运行期路径里。
   "db/db-backup-core.mjs",
   // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
   "db/db-backup-core-parts.mjs",
-  // 本机应用数据备份 / 恢复的实现：`db-backup-core.mjs` 顶层静态 import 它的
-  // `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即 ENOENT，而表现只是
-  // 「双击没反应」。它当初漏登记过这一份清单，导致 `tests/dist-artifact-hygiene.test.ts`
-  // 长期红着（该测试核对清单覆盖编排器的相对 import 闭包）；新增内部分件必须同批
-  // 补这两份清单。
+  // 本机应用数据 / 产物备份的实现：`db-backup-core.mjs` 顶层静态 import 它们 —— 缺一份
+  // 同样是加载即 ENOENT。新增内部分件必须同批补上这份清单与 `check-standalone-contents.cjs` 的 `ALLOWED_SCRIPTS`。
   "db/app-data-backup.mjs",
+  "db/backup-artifacts.mjs",
+  "db/backup-cleanup.mjs",
   // 统一的进程树回收入口：编排器收尾、Python 启动器的兜底补刀、Rust 壳的
   // `kill_sidecar` 补刀都调它（平台判据只此一份，见 AGENTS 硬规则 3），
   // 连同它 import 的 kill-process-tree 一起缺不了。
@@ -353,11 +350,11 @@ export const RUNTIME_SCRIPTS = [
   // 与上面同款：整个编排器加载即 ERR_MODULE_NOT_FOUND。
   "launcher-core/server-timings.mjs",
   // 运行期「陈旧路由表」自愈与它的归因纯函数：`ready-wait.mjs` 与本模块都由
-  // `dev-launcher.mjs` 顶层静态 import（自愈只在这两份里，见
-  // `tests/dev-launcher-runtime-heal.test.ts` 的接线断言）—— 缺任一份同样是整个
-  // 编排器加载即 `ERR_MODULE_NOT_FOUND`，桌包重新编排一次的表现只是「双击没反应」。
+  // `dev-launcher.mjs` 顶层静态 import（接线断言见 tests/dev-launcher-runtime-heal.test.ts）
+  // 而它又静态 import 依赖面的唯一出处 —— 四份缺任一份都是加载期 `ERR_MODULE_NOT_FOUND`。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 收成一处，#2072 把 launcher 也接上）：
   // `launcher-core/run.mjs` 顶层静态 import 它 —— 少这份同样是整个编排器在加载期
   // `ERR_MODULE_NOT_FOUND`，桌包脱离仓库重新编排一次的表现只是「双击没反应」，
@@ -365,6 +362,7 @@ export const RUNTIME_SCRIPTS = [
   // 由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来。
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
+  "lib/gate.mjs", // db-schema-state.mjs 迁移后静态 import 它：缺这份即重新编排加载期 ERR_MODULE_NOT_FOUND。
   // 桌包 standalone 形态的运行入口与它的环境装配（ISSUE #1216）：壳把
   // `node server.js` 换成 `node scripts/standalone-runtime.mjs`，缺这份就是
   // standalone 桌包回到「起不来且没人知道为什么」。
@@ -397,6 +395,8 @@ export const RUNTIME_SCRIPTS = [
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
 RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
+RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs");
+RUNTIME_SCRIPTS.push("db/app-data-merge-settings.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  *
@@ -447,7 +447,6 @@ export const STATIC_ALLOWED_TOPLEVEL = [
   "server.js",
   "splash.html",
 ];
-
 /**
  * 随桌包带出去的 `src/**` 运行期依赖（相对 `src/`，逐文件、不给目录级放行）。
  *

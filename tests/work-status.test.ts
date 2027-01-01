@@ -176,6 +176,38 @@ describe("claimsCell / highPriorityCell / ciRedCell：按标签与优先级分�
     expect(got.items.map((r) => r.number)).toEqual([9, 8]);
   });
 
+  it("limit 截断发生在筛选之后：领取单排在 limit 之外仍要列出来", () => {
+    /* 开放工单前 2 条与「我」无关，领取中的那一条排在第 3 —— 先截断再筛会把它丢掉。 */
+    const busy: Cell = {
+      state: "ok",
+      items: [
+        { number: 101, priority: "P2", title: "别人的单 1", labels: ["处理人:other"] },
+        { number: 102, priority: "P2", title: "别人的单 2", labels: ["参与人:me"] },
+        { number: 103, priority: "P2", title: "我领取中的", labels: ["处理人:me"] },
+      ],
+    };
+    const got = claimsCell({ issues: busy, handle: "me", limit: 1 });
+    expect(got.items.map((r) => r.number)).toEqual([103]);
+    /* 0 = 不限 */
+    expect(claimsCell({ issues: busy, handle: "me", limit: 0 }).items).toHaveLength(1);
+  });
+
+  it("高优与 CI 红单在 --limit 1 下只列 1 条（先筛选再截断）", () => {
+    const many: Cell = {
+      state: "ok",
+      items: [
+        { number: 1, priority: "P2", title: "a", labels: ["提单人:other"] },
+        { number: 2, priority: "P1", title: "b", labels: ["提单人:ci-daily"] },
+        { number: 3, priority: "P0", title: "c", labels: ["提单人:ci-pr"] },
+        { number: 4, priority: "P1", title: "d", labels: [] },
+      ],
+    };
+    expect(highPriorityCell({ issues: many, limit: 1 }).items.map((r) => r.number)).toEqual([3]);
+    expect(ciRedCell({ issues: many, limit: 1 }).items.map((r) => r.number)).toEqual([2]);
+    expect(highPriorityCell({ issues: many, limit: 0 }).items).toHaveLength(3);
+    expect(ciRedCell({ issues: many, limit: 0 }).items).toHaveLength(2);
+  });
+
   it("上游状态是 unreadable 时三格原样透传（不各自折成 ok）", () => {
     const lost: Cell = { state: "unreadable", items: [], reason: "x" };
     expect(claimsCell({ issues: lost, handle: "me" }).state).toBe("unreadable");
@@ -285,6 +317,33 @@ describe("buildOverview / renderHuman：一格没读到要念出来", () => {
     expect(renderHuman(o).join("\n")).toContain("work:status");
   });
 
+  it("buildOverview 的 --limit 先筛选后截断：开放工单多于 limit 时我的领取单不丢", async () => {
+    const { run } = fakeRun({
+      "git remote get-url": { stdout: "https://cnb.cool/org/repo.git\n" },
+      "git for-each-ref": "master\tdeadbeef\n",
+      "git rev-parse": { stdout: "master\n" },
+      "git symbolic-ref": { stdout: "origin/master\n" },
+      "cnb issues list-issues": {
+        data: [
+          { number: 11, priority: "P2", title: "别人的 1", labels: [{ name: "处理人:other" }] },
+          { number: 12, priority: "P1", title: "高优 1", labels: [{ name: "提单人:ci-pr" }] },
+          { number: 13, priority: "P0", title: "高优 2", labels: [{ name: "处理人:me" }] },
+        ],
+      },
+      "cnb pulls list-pulls": { data: [] },
+    });
+    const o = await buildOverview({
+      run,
+      slug: SLUG,
+      handle: "me",
+      limit: 1,
+      readInstances: () => Promise.resolve({ running: false, pids: [], via: null }),
+    });
+    expect(o.claims.items.map((r) => r.number)).toEqual([13]);
+    expect(o.highPriority.items.map((r) => r.number)).toEqual([13]);
+    expect(o.ciRed.items.map((r) => r.number)).toEqual([12]);
+  });
+
   it("cnb 全没答 ⇒ 联网那三格 unreadable、anyUnreadable=true，屏幕上点名「没读到」", async () => {
     const { run } = fakeRun({ "git remote get-url": { stdout: "https://cnb.cool/org/repo.git" } });
     const o = await buildOverview({
@@ -356,6 +415,59 @@ describe("main 的退码与话术", () => {
     const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     expect(await main(["--limit", "abc"])).toBe(2);
     err.mockRestore();
+  });
+
+  it("--limit=N 等号形生效且与 --limit N 等价；缺值 / 非整数退 2；拼错的等号旗标不退成静默忽略", async () => {
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const badCodes = await Promise.all(
+      [["--limit=abc"], ["--limit="], ["--limit=--json"], ["--limitfoo"]].map((argv) => main(argv)),
+    );
+    expect(badCodes).toEqual([2, 2, 2, 2]);
+    err.mockRestore();
+
+    const routes = {
+      "cnb issues list-issues": {
+        data: [
+          { number: "1", priority: "P1", title: "a", labels: [{ name: "处理人:me" }] },
+          { number: "2", priority: "P1", title: "b", labels: [] },
+        ],
+      },
+      "cnb pulls list-pulls": { data: [] },
+      "git for-each-ref": "",
+      "git remote get-url": { stdout: "https://cnb.cool/org/repo.git" },
+    };
+    /** @param {unknown} value @returns {value is Record<string, unknown>} */
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === "object" && value !== null;
+    /** @param {unknown} value @returns {Array<unknown>} */
+    const itemsOf = (value: unknown): Array<unknown> =>
+      isRecord(value) && Array.isArray(value["items"]) ? value["items"] : [];
+    /** @param {Array<string>} argv @returns {Promise<Record<string, unknown>>} */
+    const runJson = async (argv: Array<string>) => {
+      const chunks: Array<string> = [];
+      const out = vi.spyOn(process.stdout, "write").mockImplementation((c) => {
+        chunks.push(String(c));
+        return true;
+      });
+      const code = await main(argv, {
+        run: fakeRun(routes).run,
+        slug: SLUG,
+        handle: "me",
+        readInstances: () => Promise.resolve({ running: false, pids: [], via: null }),
+      });
+      out.mockRestore();
+      expect(code).toBe(0);
+      const parsed: unknown = JSON.parse(chunks.join(""));
+      if (!isRecord(parsed)) {
+        throw new Error("work:status --json 的 stdout 不是对象");
+      }
+      return parsed;
+    };
+    const eq = await runJson(["--json", "--limit=1"]);
+    const space = await runJson(["--json", "--limit", "1"]);
+    expect(eq).toEqual(space);
+    expect(itemsOf(eq["highPriority"])).toHaveLength(1);
+    expect(itemsOf(eq["claims"])).toHaveLength(1);
   });
 
   it("--json --offline：stdout 只有可解析 JSON、code 0", async () => {

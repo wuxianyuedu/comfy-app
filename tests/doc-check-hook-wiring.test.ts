@@ -297,42 +297,42 @@ describe("全库扫描的输入面跳过接进 D 组（ISSUE #1747）", () => {
 });
 
 /**
- * oxfmt 格式（#2010 → #2610）：格式漂移无运行时症状、挡不住代码回归（§13.5.17），却要每次提交付冷缓存 ~21s / 热 ~4.5s。
- * 判五件、每件都是「没有别的判据会看见」的静默形态：① 钩子里有它、在 D0、带 `--staged`；② 平台侧仍有它（`--no-verify` / squash 只有这层在判）。
- * ③ 平台侧不带 `--staged` / `--autofix`（#2610 摘委托：实测 403，缺 `repo-cnb-trigger:rw`）；④ 本地出口 `pnpm check:all` 的 `format` 仍在；⑤ 脚本头自称指向两边。
+ * oxfmt 格式：格式漂移无运行时症状、挡不住代码回归（§13.5.17），却要每次提交付冷缓存 ~21s / 热 ~4.5s。
+ * 判五件、每件都是「没有别的判据会看见」的静默形态：① 钩子里有它、在 D 组、带 `--staged`；② 平台侧仍有它（`--no-verify` / squash 只有这层在判）。
+ * ③ 平台侧不带 `--staged` / `--autofix`；④ 本地出口 `pnpm check:all` 的 `format` 仍在；⑤ 脚本头自称指向两边。
  */
-describe("oxfmt 格式：本地判 + 本地修，平台只判（ISSUE #2610）", () => {
+describe("oxfmt 格式：本地判 + 本地修，平台只判", () => {
   const hook = readFileSync(HOOK, "utf8");
   const steps = hookGateSteps(hook);
   const config = readFileSync(join(REPO_ROOT, ".cnb.yml"), "utf8");
 
-  it("钩子 D0 里有它、带 `--staged`，且**只在这一档**", () => {
-    const d0Body = groupShBody(hook, "D0");
+  it("钩子 D 组里有它、带 `--staged`，且**只在这一档**", () => {
+    const dBody = groupShBody(hook, "D");
     expect(
-      d0Body,
-      "解析不出 D0 的 sh 正文 —— 判空是必须的：「读不到」当成「里面没步骤」" +
+      dBody,
+      "解析不出 D 的 sh 正文 —— 判空是必须的：「读不到」当成「里面没步骤」" +
         "会让这一条永远绿（§13.5.12 那一族的静默降级）",
     ).not.toBe("");
-    const hit = stepsInGroup(hook, "D0").find((s) =>
+    const hit = stepsInGroup(hook, "D").find((s) =>
       s.cmd.includes("scripts/gates/check-format.cjs"),
     );
     expect(
       hit,
-      "D0 里找不到 `node scripts/gates/check-format.cjs` —— #2610 的口径是「本地判 + 本地修」，" +
-        "这一格是它唯一的本地执行者；不在 D0，格式红就又要白跑一次 CI",
+      "D 组里找不到 `node scripts/gates/check-format.cjs` —— 「本地判 + 本地修」的口径要求" +
+        "它在钩子里有本地执行者；不在钩子的任何组里，格式红就又要白跑一次 CI",
     ).toBeTruthy();
     expect(
       hit?.cmd,
       "钩子那一步没带 `--staged`：只改文档 / 只动 `scripts/` 的提交会白扫一遍全库",
     ).toContain("--staged");
-    /* 反向也钉：它不许在别的组里再出现一次（D0 已经付过 2s，D 组再跑一遍是纯重复，
+    /* 反向也钉：它不许在别的组里再出现一次（D 组已经付过扫描，另一个组再跑一遍是纯重复，
      * 而「同一判据两个执行者各写一份参数」正是漂移的起点）。 */
     const elsewhere = steps.filter(
-      (s) => s.cmd.includes("scripts/gates/check-format.cjs") && !d0Body.includes(s.cmd),
+      (s) => s.cmd.includes("scripts/gates/check-format.cjs") && !dBody.includes(s.cmd),
     );
     expect(
       elsewhere.map((s) => s.cmd),
-      "check-format 在 D0 之外还有一步 —— 同一档两个执行者，改参数时必漏一处",
+      "check-format 在 D 组之外还有一步 —— 同一档两个执行者，改参数时必漏一处",
     ).toEqual([]);
   });
 
@@ -790,10 +790,6 @@ describe("新鲜度账：平台侧的第二个执行者（ISSUE #1979）", () =>
  */
 const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["待发段落的来源锚 ⇄ 条目归属", "node scripts/gates/check-changelog-versions.cjs"],
-  /* 「把判据自己的阈值调松」此前没有任何一格会红（ISSUE #2156）：它不读代码、只把
-   * 源码里的具名常量与 scripts/gates/.gate-thresholds.json 对账，毫秒级，而它必须落在
-   * 「改阈值那一笔」上 —— 挪去平台侧等于把红推给下一个动判据的人（同上一条的理由）。 */
-  ["判据自身的数值 ⇄ 账同批", "node scripts/gates/check-gate-thresholds.cjs"],
   /* 覆盖率门槛的**覆盖面**（ISSUE #5444）：`src/lib` 的每个子域都必须有门槛桶、且整目录
    * 在 `coverage.include` 的收集面里。此前「有没有登记」这一步零执行者（判达没达到那档在
    * 全量上，而全量不在 PR 档）。纯目录遍历 + 读三份纯数据表，毫秒级、零网络，
@@ -806,30 +802,15 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 都在产物层与日志层，而 `docs/**` / `.cnb.yml` / 夹具里落一个真 token 本地与平台都不红。
    * 存量实测 0 命中 ⇒ 直接做成硬闸，没有基线、没有 `--allow`；命中只点名位置与形状，不回显内容。 */
   ["被跟踪文字里的凭据形状", "node scripts/gates/check-tracked-secrets.cjs --staged"],
-  /* `@ts-nocheck` 是全仓唯一一条「新增即豁免」的通道（ISSUE #5445 / 规范 §13.5.14）：
-   * 写一行，整份文件从类型判决面上消失，不红、不计数、不需要理由。本步双向对账
-   * （清单外新增 / 台账里有而源码里没有 / 理由不可读），纯读文件 + 正则、零网络、
-   * 零子进程；豁免要在**引入它的那一笔**上被拦。
-   * ⚠️ 标签里**不许有反引号**：D0 整块是 `sh -c '…'` 送的，反引号会被 shell 当成
-   * 命令替换先执行掉（实测标签变成「 台账（…）」外加一条 `@ts-nocheck: command
-   * not found`）—— 名单里写反引号 = 名单与钩子永远对不上。 */
-  [
-    "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）",
-    "node scripts/gates/check-ts-nocheck-ledger.cjs --staged",
-  ],
   /* 写端点同源闸 / 服务端出网收口（#4723 / #4724，#3904 子项）：均为硬闸、全量扫、
    * 毫秒级；进 D0 让每一次提交都过这两道安全闸。 */
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],
-  /* 写端点限流覆盖（安全收口族子项）：与同源闸同一档 —— 硬闸、全量扫、毫秒级；
-   * 豁免走 scripts/gates/.write-rate-limit-exempt.json，台账双向对账。 */
+  /* 写端点限流覆盖 + 重副作用 GET 闸门覆盖：同档同形（写端点那两条按 HTTP 方法归类，GET 是盲区）。 */
   ["写端点限流覆盖", "node scripts/gates/check-write-rate-limit.cjs"],
+  ["重副作用 GET 闸门覆盖", "node scripts/gates/check-read-side-effect-guard.cjs"],
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
   ["产品版本号三处同步(D7)", "node scripts/gates/check-app-version.cjs"],
   ["ui/ 定制标记与台账（§16.8）", "node scripts/gates/check-ui-customizations.cjs"],
-  /* 间距节奏（规范 03 §3.14 / §3.15，ISSUE #5743）：两条都是「这次提交自身形态」——
-   * 改到的那几行间距值离档 / 强调预算超了，只有看暂存面才判得准；全量扫面照旧在
-   * `--report` 盘点档（PR / 体检），不是被这两条替代。 */
-  ["间距挡位与强调预算（§3.14 / §3.15）", "node scripts/gates/check-visual-rhythm.cjs"],
   [
     "间距等价改写（暂存面 px → spacing 倍数）",
     "node scripts/tw4/tw4-spacing-canonical.mjs --check --staged",
@@ -848,16 +829,6 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
     "基础设施层文件长度硬闸(scripts+tools，§12.6 R5 姊妹档)",
     "node scripts/gates/check-infra-file-size.cjs --staged",
   ],
-  /* 格式判据回到本地（ISSUE #2610，业主口径 2026-10-29「本地判 + 本地修，平台只判」）。
-   * 排最后是有意的：它命中时要扫全库（实测 ~2s），是本档最贵的一条，而这一档串行 ——
-   * 前面那些毫秒级的先给结论，它殿后。红的出口是 `pnpm exec oxfmt <点名的文件>`。 */
-  [
-    "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）",
-    "node scripts/gates/check-format.cjs --staged",
-  ],
-  /* 已清零规则集的提交前置快检（ISSUE #3585）：同一份 ZERO_RULES 探针，输入面换成
-   * 本次暂存源码；全仓 155s 档仍留在 D 组。放在格式之后，维持「毫秒级先出、贵者殿后」。 */
-  ["已清零 oxlint 规则集（暂存面快检）", "node scripts/gates/check-oxlint-zero-rules.mjs --staged"],
   /* 函数长度判据进 D0（#5821）：此前只在 D 组与平台 static-gates 那一格跑 —— 本地默认档
    * 一次提交都不判它，于是「把某个函数写长」第一次被看见是在平台 CI（#5697 的现场）。
    * 它判的是**这次提交自身的形态**（暂存面里那些文件里的函数有多长），合 D0 第①条口径；
@@ -878,17 +849,16 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* `cn()` 静默丢类（ISSUE #6230）：纯读文件、零网络、零子进程，与上面几条同量级。 */
   ["cn() 静默丢类", "node scripts/gates/check-cn-lost-classes.cjs --staged"],
   ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
-  /* 第三批挪进 D0 的七条（#5830）：D 组里剩下的、带 `--staged` 的判据全部搬进来
+  /* 第三批挪进 D0 的判据：D 组里剩下的、带 `--staged` 的判据全部搬进来
    * （`--changed` 的「故事面」留在 D 组：它的改动面含本地未暂存 / 未跟踪）。
    * 本机实测单条（暂存面命中时，中位）：格式化提交与行为改动分离 6.05s / AST 判据聚合
-   * 4.65s / 断链 import 2.60s / 地基层零消费导出 2.10s / 视图层自己取数 1.99s /
-   * import 别名统一 1.17s / 浮层层级刻度 0.78s。 */
+   * 4.65s / 断链 import 2.60s / 视图层自己取数 1.99s / import 别名统一 1.17s /
+   * 浮层层级刻度 0.78s。地基层零消费导出 / 生产可达性 / 台账 / oxlint 快检 / 间距挡位 /
+   * oxfmt 格式 / 判据数值七条最贵的后来移到 D 组（D0 总时长预算治理）。 */
   ["AST 判据聚合（7 条共享一次解析）", "node scripts/gates/run-ast-gates.cjs --staged"],
   ["断链 import(硬闸)", "node scripts/gates/check-unreachable-imports.cjs --staged"],
   ["格式化提交与行为改动分离", "node scripts/gates/check-reformat-only.cjs --staged"],
   ["浮层层级刻度硬闸", "node scripts/gates/check-overlay-z.cjs --staged"],
-  ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
-  ["生产可达性(硬闸)", "node scripts/gates/check-production-reachability.mjs"],
   ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
   ["import 别名统一(~ 前缀)", "node scripts/gates/check-import-alias.cjs --staged"],
   /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是
@@ -899,8 +869,8 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、0.3s；
    * 此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」正是 D0 的入选口径。 */
   ["文档引用与权威源一致", "node scripts/gates/check-doc-references.cjs"],
+  ["规范正文体量软预算", "node scripts/docs/doc-lines.mjs --check --staged"],
 ];
-
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
  * 慢机实测合计 323s，留在 D0 等于每一次提交都付满整组墙钟；推送/CI 仍执行。 */
 const MOVED_TO_D: ReadonlyArray<readonly [string, string]> = [
@@ -918,6 +888,20 @@ const MOVED_TO_D: ReadonlyArray<readonly [string, string]> = [
     "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
     "node scripts/devtools/storybook-check.mjs --changed",
   ],
+  /* D0 总时长预算治理：七条最贵的 D0 步骤移到 D 组，命令逐字不变。 */
+  ["判据自身的数值 ⇄ 账同批", "node scripts/gates/check-gate-thresholds.cjs"],
+  [
+    "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）",
+    "node scripts/gates/check-ts-nocheck-ledger.cjs --staged",
+  ],
+  ["间距挡位与强调预算（§3.14 / §3.15）", "node scripts/gates/check-visual-rhythm.cjs"],
+  [
+    "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）",
+    "node scripts/gates/check-format.cjs --staged",
+  ],
+  ["已清零 oxlint 规则集（暂存面快检）", "node scripts/gates/check-oxlint-zero-rules.mjs --staged"],
+  ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
+  ["生产可达性(硬闸)", "node scripts/gates/check-production-reachability.mjs"],
 ];
 
 describe("D0 形态前置档：串行的那一条线（钩子重构 1）", () => {

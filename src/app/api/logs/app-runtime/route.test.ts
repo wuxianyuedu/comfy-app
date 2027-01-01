@@ -38,7 +38,7 @@ async function post(body: unknown): Promise<Response> {
   return POST(
     new Request("http://localhost/api/logs/app-runtime", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", host: "localhost" },
       body: JSON.stringify(body),
     }),
   );

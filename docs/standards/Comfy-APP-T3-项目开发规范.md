@@ -128,7 +128,7 @@ lib（纯函数） ← 任意层
 
 - 优先 Tailwind 原子类；复杂组件用 `cn()` 合并。
 - 颜色/圆角/阴影从设计 tokens 取值，禁止散落魔法值（画布节点色表收敛为模块级 Map）。
-- 全局样式只在 `src/styles` 与 `globals.css` 中维护。
+- 全局样式只在样式目录（`src/` 下的 `styles`）与 `globals.css` 中维护。
 
 ### 4.4 UI/UX 生产级规范
 

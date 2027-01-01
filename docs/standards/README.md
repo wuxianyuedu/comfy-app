@@ -48,14 +48,17 @@
 
 `13` / `16` / `11` / `launch-and-build` 四篇超大规范已按主题拆分；母章保留现行入口与导航，历史事故经过与逐次实测读数从规范正文剥离，需要追溯时查 git 历史。
 
-`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.31）。
+`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.32）。
 
-**软预算**：规范正文（`docs/standards/**`）单篇建议不超过 800–1000 行，超限时优先按主题继续拆分（评审提示，非硬门禁）。
+**软预算**：规范正文（`docs/standards/**`）单篇建议不超过 800–1000 行，超限时优先按主题继续拆分。
+软预算仍是评审提示，但已有可执行的拦口（8047）：提交钩子 D0 与 `pnpm verify:changed` 都会对改动面跑
+`doc:lines --check` —— 已有过提醒线（>800 行）的文档不得继续增长，新增 / 未过线文档超过 1000 行即红。
 适用面只有规范正文 —— 产品规格（`docs/product/**`）与长期台账（`docs/guides/**`）按内容边界长，不在此列。
 
-**读数**：`pnpm doc:lines`（= `node scripts/docs/doc-lines.mjs`，只读、恒退 0）逐篇列出规范正文的行数与三态
+**读数**：`pnpm doc:lines`（= `node scripts/docs/doc-lines.mjs`，默认档只读、恒退 0）逐篇列出规范正文的行数与三态
 （`ok` / 提醒线 800 / 超预算 1000，超线的排前面）；`--json` 机器读、`--top N` 只看最长几篇、`--all` 连产品规格与指南一起读、
-`pnpm doc:lines 07 12` 看点的几篇（认前缀，与 `pnpm doc:toc` 同口径）。它是读数不是闸 —— 超预算照旧退 0，只有读不到输入面才退 2。
+`pnpm doc:lines 07 12` 看点的几篇（认前缀，与 `pnpm doc:toc` 同口径）。默认档仍是读数不是闸 —— 超预算照旧退 0，只有读不到输入面才退 2；
+判定档是 `pnpm doc:lines --check`（提交钩子加 `--staged`），退 0 绿 / 1 越线 / 2 没跑成。
 
 - **13 章（提交与 Code Review）**
   - [CI 门禁与失败排查](ci-gates-and-troubleshooting.md)
@@ -69,7 +72,7 @@
   - [E2E 与视觉回归](testing-e2e-visual.md)（§11.8–§11.9）
   - [Tauri 壳测试与本地门禁](testing-shell-and-local-gates.md)（§11.10–§11.12）
   - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16）
-  - [统一测试脚手架与测试预算](testing-harness-and-budgets.md)（§11.29–§11.31）
+  - [统一测试脚手架与测试预算](testing-harness-and-budgets.md)（§11.29–§11.32）
   - [测试环境与并发](testing-env-and-concurrency.md)（§11.17–§11.19）
   - [静态契约测试](testing-static-contracts.md)（§11.20–§11.24）
   - [棘轮与清单台账](testing-ratchets-inventory.md)（§11.25–§11.28）

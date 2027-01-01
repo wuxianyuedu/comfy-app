@@ -3,6 +3,7 @@ import "server-only";
 import { db } from "~/server/db";
 import { logger } from "~/server/lib/logger";
 import { auditWith, type AuditDetails, type AuditEvent } from "./audit-core";
+import { resolveAuditIp } from "./audit-ip";
 
 export type { AuditActorType, AuditDetails, AuditEvent } from "./audit-core";
 
@@ -20,7 +21,7 @@ export async function audit(
   meta: Record<string, unknown> = {},
   details: AuditDetails = {},
 ): Promise<void> {
-  const ip = ctx.headers.get("x-forwarded-for") ?? "unknown";
+  const ip = resolveAuditIp(ctx.headers);
   const userId = ctx.session?.user?.id ?? null;
   try {
     await auditWith(db, { event, userId, ip, meta, details });

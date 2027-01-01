@@ -221,7 +221,14 @@ dev 入口默认仍是 inline，需显式开启 host。
   所以那一格空、但现场不缺（读数与判据见 ADR §27）。「主模型」= 从 `execPayload` 现认（库里只有它是
   执行侧一定会写的，`workflowSnapshot` 要到成功收口才落）。comfy-cli 完整原文由执行侧
   在收口时整包写一次进 `rawCli` 列，所以 host 的任务也点得开。
-- **崩溃恢复**：host 被杀 → 监督者（`executor-host-supervisor.mjs`）退出即重启，新宿主
+- **崩溃恢复**：host 被杀 → 监督者（`executor-host-supervisor.mjs`）**先照账本把旧宿主
+  的在飞 comfy-cli 整树回收**（`log/current/services/executor-host-cli-procs.json`：宿主
+  每起一个子进程就记一笔；宿主崩溃后那批子进程已被 POSIX 的 init 收养 / Windows 上父
+  进程终止后存活，「按旧宿主 pid 收整棵树」抓不到它们），收完再拉新宿主，日志
+  `reap stale cli pid=…` / `stale cli procs reaped=N/M`——不收就同机双跑（旧的一轮仍在
+  吃显存，新宿主又领下一条，还会把旧任务判成 `FAILED`）。宿主自己收到 SIGTERM/SIGINT
+  也一样：先 `killProcessTree` 收自己的在飞子进程并发 `interrupt()`，再 `exit(0)`
+  （日志 `shutdown-reaped inFlight=… interrupt=…`）。随后新宿主
   拿到 `-rN` 的 boot id；旧宿主遗留的 `RUNNING` 行由 host 片 reaper **取消 60s 年龄门槛**
   （`runningStaleMs: 0`）立刻按 promptId 向 ComfyUI 对账：成功走 `complete()` 恢复产物，
   报错 / 查不到落 `FAILED`，仍在 `/queue` 则保持 `RUNNING` 逐拍复核；无 promptId 的行由
@@ -283,7 +290,7 @@ dev 入口默认仍是 inline，需显式开启 host。
   搬过去买不到「Next 死了还能出片」；宿主自身退出虽会由监督者重启，但 server 退出时整棵树一起被收走，
   影片监看跟着停摆。这一格已在 ADR §23 判为不搬并写清重开条件。
 
-- **任务跑完了却一直显示「生成中」、队列从此不往前走**（#1250）：终态那次库写失败以前只留一行 WARN，既不重试也没人接管 —— 那一行永久停在 `RUNNING`，而它还占着并发槽位（上限 1），后面的排队行就再也领不到。桌包里这族失败最常见的原因是**另一个进程的写锁**（内嵌 server 与执行宿主同开一份 WAL 库）。现在的三层就位各自都可核对：宿主 stdout 里会出现「终态…写库撞锁，按预算重试」（4 次、累计只等 280ms，只认 `SQLITE_BUSY` 那一族），穷尽时出现「本进程不再认领这一行」并紧跟一次 kick —— **归还槽位是纯内存动作，接管不依赖再写一次库**（写库正是失败的那件事），随后回收器按「本进程没有足迹 ⇒ 真孤儿」判掉这一行 —— 那句判据读的是**四样**（槽位 / comfy-cli 子进程 / `executedWorkflow` / `settled`），所以穷尽时是一次摘干净四样而不是只归还槽位；只归还槽位的版本实测过，那一行在 `RUNNING` 上停了 11 分钟、22 轮回收全打 `checked` 空转。日志里现在也能看到驱动错误码（以前只有 drizzle 的 `Failed query`，分不清是锁还是没表）—— 而且不只终态那一条：**领取、等待提示、两条回收器 sweeper、续跑 kick、七处「收口异常」**都走同一份出口（`sqliteAwareErrorText`），取不到码时明写「原因未取到」，不会给出一条看不出原因的日志（ISSUE #1262）。等锁预算的形状也订正过一次：`src/lib/sqlite-pragmas.ts` 那份四处同源的清单里只留**库级**两条，预算改由 `createClient({ timeout: 250 })` 在宿主那一侧给（开机 PRAGMA 覆盖不到池里后开的连接，实测撞锁 11ms 就抛；而 `timeout` 会等到并写成功），Next 侧刻意不设 —— 等锁是同步的，Next 还要响应界面。两处都由 `tests/sqlite-pragma-sites.test.ts` 盯着（含把这两种形状当场量出来的那两条用例）。
+- **任务跑完了却一直显示「生成中」、队列从此不往前走**：终态那次库写失败以前只留一行 WARN，既不重试也没人接管 —— 那一行永久停在 `RUNNING`，而它还占着并发槽位（上限 1），后面的排队行就再也领不到。桌包里这族失败最常见的原因是**另一个进程的写锁**（内嵌 server 与执行宿主同开一份 WAL 库）。现在的三层就位各自都可核对：宿主 stdout 里会出现「终态…写库撞锁，按预算重试」（4 次、累计只等 280ms，只认 `SQLITE_BUSY` 那一族），穷尽时出现「本进程不再认领这一行」并紧跟一次 kick —— **归还槽位是纯内存动作，接管不依赖再写一次库**（写库正是失败的那件事），随后回收器按「本进程没有足迹 ⇒ 真孤儿」判掉这一行 —— 那句判据读的是**四样**（槽位 / comfy-cli 子进程 / `executedWorkflow` / `settled`），所以穷尽时是一次摘干净四样而不是只归还槽位；只归还槽位的版本实测过，那一行在 `RUNNING` 上停了 11 分钟、22 轮回收全打 `checked` 空转。日志里现在也能看到驱动错误码（以前只有 drizzle 的 `Failed query`，分不清是锁还是没表）—— 而且不只终态那一条：**领取、等待提示、两条回收器 sweeper、续跑 kick、七处「收口异常」**都走同一份出口（`sqliteAwareErrorText`），取不到码时明写「原因未取到」，不会给出一条看不出原因的日志。等锁预算的形状也订正过一次：`src/lib/sqlite/sqlite-pragmas.ts` 那份四处同源的清单里只留**库级**两条，预算改由 `createClient({ timeout: 250 })` 在宿主那一侧给（开机 PRAGMA 覆盖不到池里后开的连接，实测撞锁 11ms 就抛；而 `timeout` 会等到并写成功），Next 侧刻意不设 —— 等锁是同步的，Next 还要响应界面。两处都由 `tests/sqlite-pragma-sites.test.ts` 盯着（含把这两种形状当场量出来的那两条用例）。
 
 ## 稳定性读数（连续 N 天出勤）
 

@@ -4,7 +4,8 @@
  * 静默退回真实树；不建 node_modules junction，带依赖件先读 base-check.mjs 的「先摘 junction 再删 worktree」。
  *
  * 文档引用判据的探针只需要读文档、断言点名脚本/用例在盘，不必把 8 千多份文件全检到临时盘：
- * `DOC_GATE_PROBE_SPARSE` 只物化与判据有关的目录与源文件（约 1.7 千份），显著降低单棵树成本。
+ * `DOC_GATE_PROBE_SPARSE` 只物化与判据有关的目录（`src` 与 `changelog.d` 整目录：文档落点判据要读整棵
+ * `src` 树），省掉与文档链无关的那几棵。
  * 探针同时登记在进程级兜底清单里：超时打断 `finally` 时 `afterEach` 可调 `disposeActiveProbeTrees()`，
  * 进程退出也会再清一遍，避免 `%TEMP%` 留下 `doc-probe-tree-*` 与 `git worktree list` 幽灵条目。
  */
@@ -40,34 +41,19 @@ export type ProbeTreeSparse = {
 };
 
 /**
- * 文档引用判据探针的检出面：docs 读正文、scripts/tests/tools/src-tauri 供执行与路径存在性，
- * 再加 `doc-facts` / 布局判据点名的 src 源文件。`src` 其余与 `changelog.d` 只留一份占位
- * 文件满足目录存在性，不整目录检出（重目录）。
+ * 文档引用判据探针的检出面：docs 读正文、scripts/tests/tools/src-tauri 供执行与路径存在性。
+ *
+ * `src` 与 `changelog.d` **整目录检出**：`doc:check` 的「文档里的代码落点还在树上吗」那一族
+ * （`checkDocStalePaths`）判的是文档点名的落点与磁盘整棵 `src` 树的差集 —— 只物化点名文件时，
+ * 文档里正当的落点会被读成「查不到」而造出一片假红（实测 1137 条）。探针要复现的正是
+ * 「照这份文档做会不会走错」，所以判据读哪棵树，探针就得物化哪棵树。
+ *
+ * 仍然不检出的只有与文档链无关的那几棵（e2e / drizzle / .storybook / public / .github 等）：
+ * 那不是省成本的主力（省下来已经有限），而是「判据不读的东西不物化」这条边界。
  */
 export const DOC_GATE_PROBE_SPARSE: ProbeTreeSparse = {
-  dirs: ["docs", "scripts", "tests", "tools", "src-tauri", ".githooks"],
-  files: [
-    "src/env.js",
-    "src/lib/comfyui/reaper.ts",
-    "src/lib/comfyui/launch-path.ts",
-    "src/lib/db-schema-ready.ts",
-    "src/lib/endpoints.ts",
-    "src/lib/media/output-layout.ts",
-    "src/lib/media/output-paths.ts",
-    "src/lib/process/kill-process-tree.ts",
-    "src/lib/process/kill-process-tree.windows.test.ts",
-    "src/lib/retry-policy.ts",
-    "src/lib/workflow/workflow-io-types.ts",
-    "src/server/db/schema-character.ts",
-    "src/server/db/schema-common.ts",
-    "src/server/db/schema-generation-control.ts",
-    "src/server/db/schema-llm.ts",
-    "src/server/db/schema-series.ts",
-    "src/server/db/schema-workflow.ts",
-    "src/server/db/schema-workshop.ts",
-    "src/server/db/schema.ts",
-  ],
-  ensureDirs: ["changelog.d", "src/components", "src/trpc"],
+  dirs: ["docs", "scripts", "tests", "tools", "src-tauri", ".githooks", "src", "changelog.d"],
+  ensureDirs: [],
 };
 
 /** 文档引用类判据专用探针：稀疏检出只物化判据点名的目录与文件。 */

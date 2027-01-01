@@ -12,7 +12,10 @@
  *   ② **锚点 / 别名引用合法**——`toJS()` 解析时未知别名、断掉的锚点直接抛错，
  *      这恰是 `.cnb.yml` 大量用 `&gates` / `*gates` 的结构风险点；
  *   ③ 基本形态：每处 `stages:` 数组里每格都有非空的 `name` 与非空 `script`
- *      （GitHub workflows 的 `steps` 不做这层要求，只要求可解析）。
+ *      （GitHub workflows 的 `steps` 不做这层要求，只要求可解析）；
+ *   ④ 配置安全：`.cnb.yml` 的**活动行**（忽略 YAML 注释）里不得出现本机用户目录
+ *      路径，也不得用 `GIT_SSL_NO_VERIFY` 关闭 TLS 校验 —— 平台池配置不该依赖
+ *      某台开发机的路径或代理环境，更不该跳过证书校验。
  *
  * 跑法：`pnpm check:ci-yaml`（或 `node scripts/gates/check-ci-yaml-parse.mjs`）。
  * 判据测试在 `tests/ci-yaml-parse.test.ts`。
@@ -22,6 +25,8 @@ import path from "node:path";
 import process from "node:process";
 
 import { parseDocument } from "yaml";
+
+import { stripYamlComments } from "../ci/ci-container-plan.mjs";
 
 /**
  * 纳入校验的 YAML 文件清单（仓库相对路径）。
@@ -42,6 +47,47 @@ export function collectYamlFiles(root) {
     // 没有 workflows 目录不算错误 —— 只校验存在的。
   }
   return files;
+}
+
+/**
+ * 扫 `.cnb.yml` 活动行里的本机用户目录路径与 TLS 校验关闭。
+ *
+ * 判定的对象是**去掉注释后的行**：历史说明里可能提到旧形态，注释不是执行配置。
+ * 命中只报行号与形状名，不回显整行内容（避免把私有路径抄进日志）。
+ *
+ * @param {string} text `.cnb.yml` 原文
+ * @param {string} [rel] 报错里显示的仓库相对路径
+ * @returns {Array<string>}
+ */
+export function localEnvProblems(text, rel = ".cnb.yml") {
+  /** @type {Array<string>} */
+  const problems = [];
+  const localPathPatterns = [
+    /[A-Za-z]:[\\/]+Users[\\/]+/i,
+    /(?:^|[^A-Za-z0-9])\/Users\/[^/\s]+/,
+    /(?:^|[^A-Za-z0-9])\/home\/[^/\s]+/,
+    /%(?:USERPROFILE|LOCALAPPDATA|APPDATA)%/i,
+  ];
+  const tlsNoVerifyPattern = /GIT_SSL_NO_VERIFY\s*(?:=|:)\s*["']?(?<value>[A-Za-z0-9]+)["']?/gi;
+  const truthy = new Set(["true", "1", "yes", "on"]);
+  const lines = stripYamlComments(text);
+  lines.forEach((line, index) => {
+    if (line.trim() === "") {
+      return;
+    }
+    if (localPathPatterns.some((pattern) => pattern.test(line))) {
+      problems.push(`${rel}:${index + 1}: 出现本机用户目录路径，平台配置不得依赖开发机私有路径`);
+    }
+    tlsNoVerifyPattern.lastIndex = 0;
+    for (const match of line.matchAll(tlsNoVerifyPattern)) {
+      if (truthy.has((match.groups?.["value"] ?? "").toLowerCase())) {
+        problems.push(
+          `${rel}:${index + 1}: 出现 GIT_SSL_NO_VERIFY=true，禁止在配置里关闭 TLS 校验`,
+        );
+      }
+    }
+  });
+  return problems;
 }
 
 /**
@@ -88,6 +134,9 @@ function* findStagesArrays(node) {
 export function checkYamlFile(root, rel) {
   const problems = [];
   const text = readFileSync(path.join(root, rel), "utf8");
+  if (rel === ".cnb.yml") {
+    problems.push(...localEnvProblems(text, rel));
+  }
   const doc = parseDocument(text, { uniqueKeys: true });
   for (const err of doc.errors) {
     problems.push(`${rel}: 解析失败 —— ${err.message.split("\n")[0]}`);
@@ -153,6 +202,6 @@ if (
     process.exit(1);
   }
   console.log(
-    `[check:ci-yaml] ✓ ${collectYamlFiles(process.cwd()).length} 份 YAML 全部可解析、锚点合法、stage 形态完整。`,
+    `[check:ci-yaml] ✓ ${collectYamlFiles(process.cwd()).length} 份 YAML 全部可解析、锚点合法、stage 形态完整、无本机用户路径或关闭 TLS 校验。`,
   );
 }

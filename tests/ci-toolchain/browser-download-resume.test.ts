@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：自取浏览器能续传。
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -16,7 +16,7 @@ pnpm test:gates         # 只跑 gate 层（scripts/ci、scripts/gates、ship、
 pnpm test:full          # 全量单测（含 gate 层；排除已知基线失败文件）
 pnpm test:coverage      # 全量 + v8 覆盖率与棘轮门槛
 pnpm check:all          # 一键完整门禁：typecheck / oxlint 零警告 / oxfmt 格式 / 全量+覆盖率
-pnpm verify:changed     # 本地可信增量入口：改动面上的 format / lint / typecheck / 受影响用例
+pnpm verify:changed     # 本地可信增量入口：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例
 pnpm typecheck          # tsc --noEmit
 pnpm test:file <文件>   # 只跑指定文件（跨平台入口，见 tools/start/run-tests.ps1）
 pnpm test:budget        # 测试规模 / 慢用例盘点（只读，规范 §11.31）
@@ -26,7 +26,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 - **别默认用 `--no-file-parallelism` 跑全量**：串行要 2~3 小时。它的正确用途是给一条红
   **定性**（串行也红才是真红，见规范 §11.13）。
-- **要跑一次全量，优先派 GA**（ISSUE #4644 / 规范 §13.5.23）：
+- **要跑一次全量，优先派 GA**（每日档 `.github/workflows/daily.yml`）：
   `node scripts/ci/ci-ga-dispatch.mjs --preset unit [--sha <sha>]` 落到 GA 的
   `oneshot-unit.yml`（`--sha` 可指某张 PR 的 head），或不赶时间就等定时的
   `每日单元测试` 那一跑——两跳与本地跑的是**同一份判据**，本机不必付整面墙钟。
@@ -34,9 +34,10 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   常规用途收窄为改完代码的快速自检、与红的隔离复跑定性。
 - 提交时不必手动跑这些：`.githooks/pre-commit` 默认只跑 **D0 形态前置档**（组 0 分支守卫 +
   这次提交自身的形态判据），A(tsc) / B(oxlint) / D(静态判据) 要 `COMFY_HEAVY_GATES=1` 才在本地跑；
+  D0 整组受总时长预算约束（`node scripts/gates/precommit-timing.mjs --d0-budget`，超出退 1 / 没读数退 2）；
   **受影响用例**（固定守护清单 + 沿静态 import 图解析出的那一层）由平台执行，并已并入每日全量单测
-  （增量面是全量子集，规范 §13.5.8 / §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
-  （format / lint / typecheck / 受影响用例四档），要全量才 `pnpm test` / `pnpm check:all`。
+  （增量面是全量子集，规范 13 §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
+  （format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档），要全量才 `pnpm test` / `pnpm check:all`。
 
 ### 分层运行（＃7913）
 
@@ -75,20 +76,20 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 #### 旧入口 → harness 对照表
 
-| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                    |
-| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据 |
-| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）            |
-| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（hook 级用例自建 wrapper 时用）                              |
-| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出；要起停 / 重置句柄用 `createFeatureServer(router)`           |
-| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出                                                              |
+| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                                              |
+| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据                           |
+| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）                                      |
+| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（实现 `tests/harness/render-with-providers.tsx`）                                      |
+| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出（实现 `tests/harness/trpc-msw.ts`）；要起停 / 重置句柄用 `createFeatureServer(router)` |
+| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出（实现 `tests/harness/test-trpc.ts`）                                                   |
 
 #### 分批迁移清单（引用只减不增）
 
 | 批  | 面                                                                               | 状态                                                                                           |
 | --- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己                                             |
+| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已完成：实现迁入 `tests/harness`，旧文件只剩 `@deprecated` 转发；业务用例 0 引用               |
 | 2   | 新建 `tests/**` 用例的内存库引用                                                 | 已迁完：新文件不得再引 `helpers/test-db`（准入已拦）                                           |
 | 3   | `src/**` 伙伴测试与 `tests/**` 存量内存库引用                                    | 已迁完：业务用例 0 引用，统一从 `tests/harness` 取                                             |
 | 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 已完成：实现拆在 `tests/harness/test-db-{schema,state,seed}.ts`，旧文件只留 `@deprecated` 转发 |
@@ -97,6 +98,8 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 逐份文件比暂存索引与 HEAD 里引用这四份旧入口的站点数 —— 任一文件计数变大、或新文件带引用进来即阻断；
 挪行 / 格式化 / 删存量不误报；豁免只覆盖 harness 与 `tests/helpers/**` 下的实现文件，测试文件不豁免。
 `node scripts/gates/check-legacy-test-helpers.cjs --report` 快速盘点存量与 `tests/harness` 采用量。
+`tests/harness/dependency-direction.test.ts` 是同一件事的结构面：harness 不得 import 已迁走的那四份旧入口，
+且对 `tests/helpers/**` 的依赖只能落在登记在册的共享专项夹具（`trpc`、`git-sandbox-env`）上。
 
 ### 测试替身边界
 
@@ -114,10 +117,22 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 - flaky：隔离复跑定性 → 限时修复 → 到期删除，不允许永久 `.skip` 或无限放大超时；完整口径见规范 §11.31。
 - 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。
 
+### 受影响面扇出预算（§11.32）
+
+- `pnpm test:affected` 每次先打一行扇出摘要（受影响 N 份 / 全量 M 份、`mode`、最大一刀是谁）；
+  `pnpm test:affected --report` 打全景：按文件归因、全库扇出热点 Top、`mode=all/wide` 触发记录、
+  本地止损出口。「为什么这次要跑七百份」从此有一处默认可见的答案（判据口径见规范 §11.32）。
+- 两条线随全量用例数现算：**热点线** = 全量 ≥ 33%、**近全量线** = 全量 ≥ 50%。上线的文件必须逐条
+  登记理由（`scripts/affected-tests/.affected-fanout-hotspots.json`，双向对账由
+  `tests/affected-fanout-budget.test.ts` 判）。
+- 改到热点文件（例如 `src/lib/is-record.ts` — 单独改它要跑全量的一半以上）时**本机别跑整格**：
+  只点名跑你要定向的那几份 `pnpm exec vitest run --no-file-parallelism <文件…>`；受影响格由平台 PR 跑。
+
 ## 单元测试（Vitest）
 
 > CI 配置文件（`.cnb.yml` / `.github/workflows`）有独立的真解析器校验：
-> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`）。
+> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`；同一次检查也会拒绝
+> `.cnb.yml` 活动配置里的本机用户目录路径与 `GIT_SSL_NO_VERIFY=true`）。
 
 ### 配置
 
@@ -164,7 +179,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 | Zustand store | vitest                                                                         | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
 | 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                         | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
 | hooks         | renderHook（@testing-library/react）                                           | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
-| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
+| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/harness/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
 | 数据访问层    | `tests/harness` 的 `createTestDb()`（实现位于 `tests/harness/test-db*.ts`）    | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
 | API 路由      | vitest（node 环境）                                                            | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
 | Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟                     | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |
@@ -229,7 +244,7 @@ procedure 有没有执行者**与**消费方（这两条已由 `tests/trpc-surfa
 ## 视觉回归（页面级像素基线）：**这一档已撤掉**
 
 > **仓库里没有像素基线了。** `e2e/visual/**`、`scripts/pixel-run.mjs`、基线 PNG、
-> `pnpm check:visual` / `test:visual` 与它的提交门禁全部删除。理由是收益比不成立：
+> `check:visual` / `test:visual` 与它的提交门禁全部删除。理由是收益比不成立：
 > 结论只在录过基线的那台机器上成立（基线名带平台，两档就得两套 PNG）、平台名担保不了
 > 字体栈（同一个 `-linux` 名下缺 CJK 字体的容器差 1767 像素）、每屏的录制输入面要显式登记、
 > 每次过期都要人逐张看图定性 —— 而覆盖的是一小撮代表屏。完整口径见规范
@@ -327,7 +342,7 @@ TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费�
 「这次提交自身的形态」判据），A(tsc) / B(oxlint 零警告) / D(静态判据) 要
 `COMFY_HEAVY_GATES=1` 才在本地跑，重档在平台 PR 流水线与每日档（口径见
 [13 §13.5.25](../standards/13-提交与-code-review.md#13525-本地钩子档位与降档口径)）；
-本地可信增量入口是 `pnpm verify:changed`（format / lint / typecheck / 受影响用例四档）；
+本地可信增量入口是 `pnpm verify:changed`（format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档）；
 `pnpm check:all` 跑全量 + 覆盖率棘轮；平台每日那一跑的 `每日全量E2E`
 （跑 e2e 全档、不带 `--grep`，条数以 `pnpm exec playwright test --list` 为准）。
 
@@ -336,9 +351,9 @@ TypeDoc 与 `docs/api` 那一族已整体删除：产物不进 git、零消费�
 - [x] **平台侧兜底已在 ISSUE #1959 补上**：`.cnb.yml` 跑在根组织自托管节点上
       （不参与核时计费，所以 #623 那条「额度用不起」的前提不再成立）。
       判据是**形态**而不是「文件在不在」（#1229 那份顶层写 `stages:` 的配置从不触发），
-      见 `tests/no-platform-ci-config.test.ts` 与规范 §13.5.3。
+      见 `tests/no-platform-ci-config.test.ts` 与规范 13 §13.5。
       **仍然要保留**的：本地钩子那一层（平台侧取自源分支、且跑另一份清单），
-      以及 §13.5.4 的按需召唤（机器判据答不了的定性）。
+      以及 13 §13.5.25 的按需召唤（机器判据答不了的定性）。
 - [ ] **E2E 没有**「每次提交都跑」的**执行者**：在本地手动档（`pnpm test:e2e`）；
       全量 e2e 那条「每天首次自证」（上面 §「仍然在跑的：三档『每天首次自证』」那一节）
       只保证「一天至少有人跑过一次」，不等于每次提交都跑。

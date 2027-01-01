@@ -2,7 +2,7 @@
  * `tests/ci-toolchain/*` 的共享夹具。
  *
  * 这些路径常量、三个动态模块绑定与几个纯函数 helper 原先住在单个
- * `ci-toolchain-selfcheck.test.ts`（2600+ 行）里；按 describe 组拆文件时抽到这里，
+ * 原工具链自证单测（2600+ 行）里；按 describe 组拆文件时抽到这里，
  * 避免同一段夹具在 8 份里各留一份（规范 §12.12）。
  *
  * 注意 `ROOT` 的层级：本文件在 `tests/helpers/`，仓库根要上溯两级。

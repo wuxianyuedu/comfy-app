@@ -6,15 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  buildIndex,
-  candidatesOf,
-  classifyPath,
-  DEFAULT_MAX,
-  PNPM_BUILTINS,
-  summarize,
-  VERDICT_LABEL,
-} from "./doc-stale-scan-core.mjs";
+import { buildIndex, DEFAULT_MAX, summarize, VERDICT_LABEL } from "./doc-stale-scan-core.mjs";
+import { scanDocRows, walkMarkdown } from "./doc-stale-scan-rows.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export {
   buildIndex,
@@ -25,33 +20,13 @@ export {
   pathTokenOf,
   PNPM_BUILTINS,
   resolvesWithExtension,
+  resolvesSuffix,
   summarize,
   VERDICT_LABEL,
 } from "./doc-stale-scan-core.mjs";
+export { isHistoricalDoc, scanDocRows, walkMarkdown } from "./doc-stale-scan-rows.mjs";
 
 const ROOT = process.cwd();
-const SKIP = new Set(["node_modules", ".git", ".next", "dist", "coverage", "log", "temp"]);
-
-/**
- * 递归收 md 文件。
- * @param {string} dir
- * @param {string[]} [out]
- */
-function walk(dir, out = []) {
-  for (const name of fs.readdirSync(dir)) {
-    if (SKIP.has(name)) {
-      continue;
-    }
-    const full = path.join(dir, name);
-    const st = fs.statSync(full);
-    if (st.isDirectory()) {
-      walk(full, out);
-    } else if (name.endsWith(".md")) {
-      out.push(full);
-    }
-  }
-  return out;
-}
 
 /**
  * 取某个取值型旗标的实参（`--kind` / `--max` 各一次）。
@@ -104,40 +79,26 @@ function main(argv) {
     Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts ?? {}),
   );
   const index = kind === "path" ? buildIndex(ROOT) : null;
-  /** @type {any[]} */
-  const rows = [];
+  /** @type {Array<{rel:string, text:string}>} */
+  const docs = [];
   for (const target of roots) {
     const full = path.resolve(ROOT, target);
     if (!fs.existsSync(full)) {
       process.stderr.write(`[doc:stale-scan] ${target} 不存在 ⇒ 输入面取不到（退 2）。\n`);
       return 2;
     }
-    const files = fs.statSync(full).isDirectory() ? walk(full) : [full];
+    const files = fs.statSync(full).isDirectory() ? walkMarkdown(full) : [full];
     for (const file of files) {
-      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-      lines.forEach((line, i) => {
-        for (const token of candidatesOf({ text: line, kind })) {
-          /** @type {"ok" | "pending" | "stale" | null} */
-          let verdict = null;
-          if (kind === "path" && index !== null) {
-            verdict = classifyPath(token, index, line);
-          } else if (kind === "command") {
-            const known = scripts.has(token) || PNPM_BUILTINS.includes(token);
-            verdict = known ? "ok" : "pending";
-          }
-          rows.push({
-            file: path.relative(ROOT, file),
-            line: i + 1,
-            kind,
-            token,
-            verified: verdict === null ? null : verdict === "ok",
-            verdict,
-            context: line.trim().slice(0, 160),
-          });
-        }
+      docs.push({
+        rel: path.relative(ROOT, file).split(path.sep).join("/"),
+        text: fs.readFileSync(file, "utf8"),
       });
     }
   }
+  const rows = scanDocRows(docs, { kind, scripts, index }).map((r) => ({
+    ...r,
+    verified: r.verdict === null ? null : r.verdict === "ok",
+  }));
   const { counts, stale, pending, left } = summarize(
     rows.map((r) => ({
       file: r.file,
@@ -148,44 +109,43 @@ function main(argv) {
     { max },
   );
   if (json) {
-    process.stdout.write(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
   } else {
-    process.stdout.write(
-      `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale}）` +
-        "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷，定性归人读语境；逐条明细与行号用 --json。\n",
+    writeStdout(
+      `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale} · 免判 ${counts.skip}）` +
+        "\n[doc:stale-scan] 只读探针：不自动改；免判 = 非仓库路径 / 运行期生成物 / 第三方依赖 / 历史语境；逐条明细与行号用 --json。" +
+        "\n[doc:stale-scan] `--kind path` 的确定过期档已接进 `pnpm doc:check` 的硬门槛（遍历面 SCOPED_DOCS，存量清零 ⇒ 命中即红）；其余 kind 仍只出候选。\n",
     );
     if (stale.length > 0) {
-      process.stdout.write(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
+      writeStdout(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
       for (const g of stale) {
-        process.stdout.write(`  ${g.file}\n`);
+        writeStdout(`  ${g.file}\n`);
         for (const t of g.tokens) {
           const shown = t.lines.slice(0, 3).join(",");
           const more = t.lines.length > 3 ? `+${t.lines.length - 3}` : "";
-          process.stdout.write(`    ${t.token} ×${t.count} · L${shown}${more}\n`);
+          writeStdout(`    ${t.token} ×${t.count} · L${shown}${more}\n`);
         }
       }
       if (left.stale > 0) {
-        process.stdout.write(
-          `  ……另有 ${left.stale} 条未列出（--max 调大上限，或 --json 取全）。\n`,
-        );
+        writeStdout(`  ……另有 ${left.stale} 条未列出（--max 调大上限，或 --json 取全）。\n`);
       }
     }
     if (pending.length > 0) {
-      process.stdout.write(`▼ ${VERDICT_LABEL.pending}（只到文件级计数，逐条用 --json）\n`);
+      writeStdout(`▼ ${VERDICT_LABEL.pending}（只到文件级计数，逐条用 --json）\n`);
       for (const p of pending) {
-        process.stdout.write(`  ${p.file} · ${p.count} 条 / ${p.tokens} 个不同 token\n`);
+        writeStdout(`  ${p.file} · ${p.count} 条 / ${p.tokens} 个不同 token\n`);
       }
       if (left.pending > 0) {
-        process.stdout.write(`  ……另有 ${left.pending} 份文件未列出（--max 调大上限）。\n`);
+        writeStdout(`  ……另有 ${left.pending} 份文件未列出（--max 调大上限）。\n`);
       }
     }
     if (counts.stale === 0 && counts.pending === 0) {
-      process.stdout.write("  ✓ 没有被判为过期或待判断的候选。\n");
+      writeStdout("  ✓ 没有被判为过期或待判断的候选。\n");
     }
   }
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

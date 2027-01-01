@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：退出码转出、下载失败的读数。
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

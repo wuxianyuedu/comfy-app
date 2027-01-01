@@ -30,6 +30,7 @@ import { LlmRemoteSection } from "./components/LlmRemoteSection";
 import { SidebarTabSection } from "./components/SidebarTabSection";
 import { SizePresetSection } from "./components/SizePresetSection";
 import { UpdateCheckSection } from "./components/UpdateCheckSection";
+import { TrashSection } from "./components/TrashSection";
 
 export const SettingsPageView = ({
   c,
@@ -74,6 +75,8 @@ export const SettingsPageView = ({
         logs: <LogCategorySection />,
         /* object_info 缓存查看：自取数，不进主 hook（首屏不额外发查询）。 */
         objectInfoCache: <ObjectInfoCacheSection />,
+        /* 项目回收站：自取数（状态 / 恢复 / 清理），配额三格在设置草稿里改完即时落库。 */
+        trash: <TrashSection page={c} />,
       }) satisfies Record<Section, React.ReactNode>,
     [c],
   );
@@ -159,6 +162,19 @@ export const SettingsPageView = ({
                   重新读取
                 </Button>
               </AlertAction>
+            </Alert>
+          )}
+
+          {/* 设置文件损坏：不静默回退默认，明确说出原因与坏文件副本。 */}
+          {c.settingsCorruptNotice && (
+            <Alert className="mb-4 flex items-start gap-3 px-4 py-2 text-sm" variant="danger">
+              <AlertDescription className="min-w-0 flex-1 text-sm wrap-break-word">
+                设置文件 data/app-settings.json 损坏：{c.settingsCorruptNotice.reason}。
+                {c.settingsCorruptNotice.backupFile
+                  ? `原件已另存为 ${c.settingsCorruptNotice.backupFile}。`
+                  : ""}
+                当前使用上次有效设置；重新保存会写回一份完整文件。
+              </AlertDescription>
             </Alert>
           )}
         </>

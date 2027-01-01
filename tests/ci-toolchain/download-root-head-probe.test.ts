@@ -1,4 +1,4 @@
-// 工具链自证的判据（原 `tests/ci-toolchain-selfcheck.test.ts` 按 describe 组拆分，
+// 工具链自证的判据（原单文件按 describe 组拆分，
 // 用例体逐行搬移、不重排）：下载根探测：HEAD 答不了就真取字节。
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";

@@ -35,13 +35,15 @@
  *   pnpm work:status              人读一屏（领取中 / 高优待办 / 开放 PR / 可收分支 / 本检出实例）
  *   pnpm --silent work:status --json   机器读（stdout 只有 JSON）
  *   pnpm work:status --offline    不联网：只读本地（分支清单 / 本检出实例）
- *   pnpm work:status --limit N    每格最多列 N 条（默认 20，0 = 不限）
+ *   pnpm work:status --limit N    每格最多列 N 条（默认 20，0 = 不限；也认 --limit=N）
  *   pnpm work:status --help
  *
  * 退码：正常读数恒 0；未知旗标 / 用法错退 2（退 2 表示这一格什么都没读，不是「没有待办」）。
  */
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 import {
   BRANCH_PULL_PAGES,
@@ -89,9 +91,11 @@ export {
 
 /** 一格 → 若干行。 */
 /**
+ * 截断已由 `work-status-core.mjs` 在建格时按 `--limit` 做完，这里只渲染拿到的条目。
+ *
  * @param {string} title
  * @param {Cell} cell
- * @param {{ limit: number, line: (it:any)=>string }} opts
+ * @param {{ line: (it:any)=>string }} opts
  * @returns {string[]}
  */
 function renderCell(title, cell, opts) {
@@ -129,31 +133,26 @@ export function renderHuman(o) {
   ];
   lines.push(
     ...renderCell(`我领取中的单（处理人:${o.handle} · state=open）`, o.claims, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("待处理高优（state=open · P0 / P1）", o.highPriority, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("CI 红单（机器自起且仍 open：提单人:ci-*）", o.ciRed, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("开放 PR 及 CI 原值（pulls list-pull-commit-statuses）", o.pulls, {
-      limit: 0,
       line: (it) =>
         `#${it.number} · ${it.branch || "(无分支)"} · mergeable=${it.mergeable} · CI=${it.ci ?? "没取到"}（${it.cells} 格）· ${it.title.slice(0, 60)}`,
     }),
   );
   const branchLines = renderCell("可清理分支（判据只有 PR 的 is_merged）", o.branches, {
-    limit: 0,
     line: (it) =>
       `${it.verdict} · ${it.name}${it.pr ? ` · PR #${it.pr}` : " · 无 PR"} · 远端=${it.remote ? "在" : "无"}${it.current ? " · ← 当前分支" : ""}`,
   });
@@ -180,36 +179,43 @@ export function renderHuman(o) {
  * @param {object} [io]
  * @returns {Promise<number>} 退出码
  */
-export async function main(argv = process.argv.slice(2), io = {}) {
+export async function main(argv = scriptArgs(), io = {}) {
   const known = new Set(["--json", "--offline", "--limit", "--help", "-h"]);
-  const bad = argv.filter((a) => a.startsWith("-") && !known.has(a) && !a.startsWith("--limit"));
+  const bad = argv.filter((a) => a.startsWith("-") && !known.has(a) && !a.startsWith("--limit="));
   if (bad.length > 0) {
     process.stderr.write(
-      `${TAG} 不认识的参数：${bad.join(" / ")} —— 本入口只认 --json / --offline / --limit N / --help；` +
+      `${TAG} 不认识的参数：${bad.join(" / ")} —— 本入口只认 --json / --offline / --limit N（或 --limit=N） / --help；` +
         "拼错的旗标不会生效，退 2 表示这一格什么都没读（不是「没有待办」）\n",
     );
     return 2;
   }
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm work:status              人读一屏（领取中 / 高优待办 / 开放 PR / 可收分支 / 本检出实例）\n" +
         "  pnpm --silent work:status --json   机器读（claims / highPriority / pulls / branches / instances）\n" +
         "  pnpm work:status --offline    不联网：只读本地（分支清单 / 本检出实例）\n" +
-        "  pnpm work:status --limit N    每格最多列 N 条（默认 20，0 = 不限）\n" +
+        "  pnpm work:status --limit N    每格最多列 N 条（默认 20，0 = 不限；也认 --limit=N）\n" +
         "  pnpm work:status --help\n" +
         "退码：正常读数恒 0；未知旗标 / 用法错退 2。\n",
     );
     return 0;
   }
   let limit = DEFAULT_LIMIT;
-  const li = argv.indexOf("--limit");
-  if (li !== -1) {
-    const n = Number(argv[li + 1]);
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] ?? "";
+    let raw;
+    if (arg === "--limit") {
+      raw = String(argv[i + 1]);
+      i += 1;
+    } else if (arg.startsWith("--limit=")) {
+      raw = arg.slice("--limit=".length);
+    } else {
+      continue;
+    }
+    const n = raw.trim() === "" ? Number.NaN : Number(raw);
     if (!Number.isInteger(n) || n < 0) {
-      process.stderr.write(
-        `${TAG} --limit 要一个 ≥0 的整数（0 = 不限），收到「${argv[li + 1]}」\n`,
-      );
+      process.stderr.write(`${TAG} --limit 要一个 ≥0 的整数（0 = 不限），收到「${raw}」\n`);
       return 2;
     }
     limit = n;
@@ -220,11 +226,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
   const overview = await buildOverview({ ...io, limit, offline: argv.includes("--offline") });
   if (json) {
-    process.stdout.write(`${JSON.stringify({ code: 0, ...overview }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ code: 0, ...overview }, null, 2)}\n`);
     return 0;
   }
   for (const line of renderHuman(overview)) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   return 0;
 }

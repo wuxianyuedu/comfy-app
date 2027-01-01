@@ -35,7 +35,8 @@
 | `lib/`              | `cli` / `git` / `proc`（`proc/` 收实现）/ `gate` / `fs` / `json` / `platform` / `retry` / `repo-context` 等 | 跨脚本共享库件：公共运行时（见下节「公共运行时」）、仓库快照、oxlint 规则集拆件——多个域共用的纯 Node 模块                                                               |
 | `lockfile/`         | lockfile 守卫拆件                                                                                           | `deps:guard` 的 diff / 缓存 / 展示                                                                                                                                      |
 | `storybook-checks/` | storybook 判据拆件                                                                                          | `devtools/storybook-check.mjs` 的规则拆件                                                                                                                               |
-| `agent-hooks/`      | `sleep-guard.mjs`                                                                                           | 编码代理的 PreToolUse 钩子（拦 ≥60s 的 sleep，出口指向 `pnpm ship:wait`）；由代理宿主加载，仓内无调用者                                                                 |
+| `agent-hooks/`      | `sleep-guard.mjs`、`run-log.mjs`                                                                            | 编码代理的宿主钩子：`sleep-guard` 拦 ≥60s 的 sleep；`run-log` 是 PostToolUse 采集器（记工具调用，恒退 0）；由代理宿主加载，仓内无调用者                                 |
+| `agent-runs/`       | `dev-report.mjs`、`agent-run-*.mjs`、`record-commit.mjs`                                                    | AI 开发过程日志（本机 append-only JSONL + summary）与聚合报告入口 `pnpm dev:report`：脱敏 / 截断 / 保留期清理 / Top 摩擦点                                              |
 | `doctor/`           | `doctor.mjs` + `doctor-*` 拆件                                                                              | 环境体检的取数与三态归一（`pnpm doctor:env`）：只转调既有入口，不做第二套判定                                                                                           |
 | `dev-next/`         | `dev-next.mjs`                                                                                              | 「接下来开发什么」的只读聚合读数（`pnpm dev:next`）                                                                                                                     |
 | `work-status/`      | `work-status.mjs` + `work-status-core.mjs`                                                                  | 开发状态的一张屏只读总览（`pnpm work:status`）：领取中的单 / 开放工单 / PR 状态 / 本检出实例                                                                            |
@@ -73,7 +74,7 @@
   `.ts-nocheck-baseline.json` · `.visual-rhythm.json` · `.write-rate-limit-exempt.json` ·
   `.scripts-runtime-ratchet-baseline.json`（公共运行时迁移棘轮：三条形态的命中份数与逐形态名单） ·
   `.coverage-thresholds-signed.json`（覆盖率门槛下降的签字账）。
-- **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`retired-baselines.json`（已退役基线名录，非点开头）。
+- **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`.affected-fanout-hotspots.json`（受影响面「扇出热点」登记表，双向对账由 `tests/affected-fanout-budget.test.ts` 判）；`retired-baselines.json`（已退役基线名录，非点开头）。
 - **`freshness/`**：`.artifact-freshness.json` · `.e2e-freshness.json` · `.full-suite-freshness.json`。
 - **`devtools/`**：`.scripts-inventory-baseline.json`（规模只降不增基线）· `.vrt-stories.json`。
 - `pnpm scripts:inventory --check` 会给出相对 `origin/master`（可用 `COMFY_INVENTORY_BASE` 指定比较 ref）的本次 diff 贡献（新增 / 修改 / 删除份数与行数、gates 新增份数）；超基线时同时打印当前实测值，有意新增 scripts 时按实测同批锁定 `.scripts-inventory-baseline.json` 的 `max`。
@@ -102,16 +103,16 @@
 
 **新写的脚本一律从这里取，不再自己拼 `spawnSync` / `process.stdout.write` / `process.argv`。**
 
-| 模块               | 给什么                                                                                                                      | 什么时候用                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `lib/cli.mjs`      | `EXIT`（三态 0/1/2）· `scriptArgs()` · `hasFlag` · `getArgValue` · `positionalsAfterFlag` · `parseCliArgs` · `isMainModule` | 读命令行参数、判「是不是被直接执行」                  |
-| `lib/gate.mjs`     | `gateResult` · `formatGateJson` · `emitGateResult` · `gateExitCode`                                                         | 判据的统一输出协议：`{ ok, code, problems, details }` |
-| `lib/proc.mjs`     | `runCommand` · `runGateStep` · `runPnpmSync` · `runSync`（转出 `launcher-core/shell.mjs` 的三态 / 超时 / 整树回收）         | 起子进程（别再直接 `spawnSync` / `execFileSync`）     |
-| `lib/git.mjs`      | `repoRoot` / `findRepoRoot` · `runGit` · `gitText` · `resolveGitDir`                                                        | 找仓库根、读 git 输出                                 |
-| `lib/fs.mjs`       | `toPosixPath` · `ensureDir` · `readTextFile` · `writeTextFile` · `pathExists`                                               | 读写文件与路径归一                                    |
-| `lib/json.mjs`     | `safeJsonParse` · `readJsonFile` · `writeJsonFile`                                                                          | 读 JSON（坏 JSON 兜底）与落盘                         |
-| `lib/platform.mjs` | `isWindows` / `pnpmInvocation` / `whichCommand` 等（转出）+ `isCiEnvironment` · `currentPlatform`                           | 平台 / CI 判断，不另造第二套                          |
-| `lib/retry.mjs`    | `retrySync` · `retryAsync` · `sleepSync`                                                                                    | 按次数重试 / 退避（业务判据由调用方给 `shouldRetry`） |
+| 模块               | 给什么                                                                                                                      | 什么时候用                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `lib/cli.mjs`      | `EXIT`（三态 0/1/2）· `scriptArgs()` · `hasFlag` · `getArgValue` · `positionalsAfterFlag` · `parseCliArgs` · `isMainModule` | 读命令行参数、判「是不是被直接执行」                                                    |
+| `lib/gate.mjs`     | `gateResult` · `formatGateJson` · `emitGateResult` · `gateExitCode` · `writeStdout`                                         | 判据的统一输出协议：`{ ok, code, problems, details }`；`writeStdout` 管原样 stdout 文本 |
+| `lib/proc.mjs`     | `runCommand` · `runGateStep` · `runPnpmSync` · `runSync`（转出 `launcher-core/shell.mjs` 的三态 / 超时 / 整树回收）         | 起子进程（别再直接 `spawnSync` / `execFileSync`）                                       |
+| `lib/git.mjs`      | `repoRoot` / `findRepoRoot` · `runGit` · `gitText` · `resolveGitDir`                                                        | 找仓库根、读 git 输出                                                                   |
+| `lib/fs.mjs`       | `toPosixPath` · `ensureDir` · `readTextFile` · `writeTextFile` · `pathExists`                                               | 读写文件与路径归一                                                                      |
+| `lib/json.mjs`     | `safeJsonParse` · `readJsonFile` · `writeJsonFile`                                                                          | 读 JSON（坏 JSON 兜底）与落盘                                                           |
+| `lib/platform.mjs` | `isWindows` / `pnpmInvocation` / `whichCommand` 等（转出）+ `isCiEnvironment` · `currentPlatform`                           | 平台 / CI 判断，不另造第二套                                                            |
+| `lib/retry.mjs`    | `retrySync` · `retryAsync` · `sleepSync`                                                                                    | 按次数重试 / 退避（业务判据由调用方给 `shouldRetry`）                                   |
 
 ### 范例（一份判据脚本的最小骨架）
 
@@ -148,7 +149,8 @@ if (isMainModule(import.meta.url)) {
    `scripts/lib/runtime-migration-batches.mjs`（**不抄份数**）；份数与按域逐文件清单由
    `--write-plan` 现算生成到 `scripts/lib/runtime-migration-plan.md`（用例核它与现算一致）。
    迁移一批就重跑 `--update` 与 `--write-plan`。
-4. **进度可复核**：`--report` 输出「已迁 / 仍待迁 / 干净」与三条形态的**较上批下降**
+4. **进度可复核**：`--report` 把「待迁移面 = 仍待迁（命中至少一条形态）+ 干净（一条都不占）」的互斥二分类，与
+   「已 import 公共层（与两类可重叠，不可相加）」分开念，并给出三条形态的**较上批下降**
    （上一批 = 基线的 `previous`，只在真降了的那次 `--update` 才换）；`--json` 给同一份读数。
 
 ```bash

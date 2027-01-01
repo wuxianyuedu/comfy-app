@@ -22,7 +22,10 @@ import {
   visibleMaterialScopes,
   type MaterialItem,
 } from "~/lib/media/materials";
+import { stemOfPath } from "~/lib/media/mime-ext";
+import { validateUploadedFile } from "~/lib/media/upload-validation";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { moveToTrash } from "~/lib/trash/trash-store.server";
 
 /* ── 上传白名单：素材库覆盖 image/video/audio/doc 四类 ──
  * 与 src/lib/materials.ts 的 MaterialKind 推断保持一致；
@@ -34,7 +37,6 @@ const ALLOWED_MIME = new Set([
   "image/gif",
   "image/bmp",
   "image/avif",
-  "image/svg+xml",
   "video/mp4",
   "video/webm",
   "video/quicktime",
@@ -61,6 +63,7 @@ const ALLOWED_MIME = new Set([
   "application/zip",
 ]);
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const BLOCKED_UPLOAD_EXT = /\.(?:svgz?|html?|xhtml|xml|js|mjs|cjs)$/i;
 
 /* 鉴权在每个 handler 里各一次 `requireRequestUser()`（要拿到 user.id 做归属判定）。
  * 归属判据不在本文件里写第二份 —— 吃 `~/lib/media/materials` 的
@@ -151,6 +154,9 @@ async function validateUpload(form: FormData, userId: string): Promise<Validated
   }
   if (!ALLOWED_MIME.has(file.type)) {
     return badRequest("不支持的文件类型（仅限图片 / 视频 / 音频 / 文档）");
+  }
+  if (BLOCKED_UPLOAD_EXT.test(file.name)) {
+    return badRequest("不支持的文件类型（出于安全原因，SVG/HTML 等主动内容不可上传）");
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return badRequest("文件大小不能超过 100MB");
@@ -253,10 +259,22 @@ export async function POST(req: NextRequest) {
     }
     const { file, folder, scope } = validated;
 
-    const safeName = sanitizeFileName(file.name);
-    if (safeName === null || safeName === "") {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const validation = validateUploadedFile({
+      allowedMime: ALLOWED_MIME,
+      bytes: buf,
+      declaredMime: file.type,
+      fileName: file.name,
+    });
+    if (!validation.ok) {
+      return badRequest(validation.reason);
+    }
+    /* 落盘名只保留清理后的主文件名，后缀由已校验的 MIME 推导，不采用客户端后缀。 */
+    const safeStem = sanitizeFileName(stemOfPath(file.name));
+    if (safeStem === null || safeStem === "") {
       return badRequest("文件名不合法");
     }
+    const safeName = `${safeStem}.${validation.ext}`;
 
     const dir = folderDir(scope, folder);
     if (dir === null || dir === "") {
@@ -264,7 +282,6 @@ export async function POST(req: NextRequest) {
     }
     await fs.mkdir(dir, { recursive: true });
 
-    const buf = Buffer.from(await file.arrayBuffer());
     const finalName = await writeUniqueMaterial(dir, safeName, buf);
 
     return NextResponse.json({
@@ -321,7 +338,14 @@ function isMissingFileError(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
-/** 删除素材。?id=scope/folder/name（GET 返回的 item.id 原样回传）。 */
+/**
+ * 删除素材。?id=scope/folder/name（GET 返回的 item.id 原样回传）。
+ *
+ * **删除走项目回收站**（不进 OS 回收站）：素材是用户自己的资产，删错了要能恢复。
+ * 搬不走（被占用 / 权限）时回落为原地的直删 —— 用户点了删除，那件事必须做成；
+ * 但两条路都各留一行日志，且先在推进回收站**之前**判「目标在不在」（幂等删除的
+ * 语义不变：已经不在了就回 `alreadyGone`，不留空批次）。
+ */
 export async function DELETE(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
@@ -340,10 +364,26 @@ export async function DELETE(req: NextRequest) {
     }
     const target = path.join(resolved.dir, resolved.ref.name);
     try {
-      await fs.unlink(target);
+      await fs.stat(target);
     } catch (error) {
       if (isMissingFileError(error)) {
         // 已经不在了，视作成功（幂等删除）
+        return NextResponse.json({ alreadyGone: true, ok: true });
+      }
+      throw error;
+    }
+    const moved = await moveToTrash({ paths: [target], reason: "material-delete" });
+    if (moved.entryCount > 0) {
+      return NextResponse.json({ ok: true, trashBatchId: moved.batchId });
+    }
+    /* 回收站没搬成（失败逐条进 failures 且已记 warn）：回落原地直删 —— 删除必须做成。 */
+    logger.warn(
+      `[materials] 进回收站失败，回落直删：${target} — ${moved.failures.map((one) => one.message).join("; ")}`,
+    );
+    try {
+      await fs.unlink(target);
+    } catch (error) {
+      if (isMissingFileError(error)) {
         return NextResponse.json({ alreadyGone: true, ok: true });
       }
       throw error;

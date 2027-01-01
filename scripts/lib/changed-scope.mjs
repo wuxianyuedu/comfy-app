@@ -456,7 +456,7 @@ export function confirmEmptyChangeFace(deps = {}) {
  * @param {{cwd?: string | undefined, runGit?: ((args: string[], cwd: string) => {ok: boolean, stdout: string}) | undefined}} [deps]
  * @returns {{ok: true, files: string[], renamedFrom: string[]} | {ok: false, reason: string}}
  */
-function workingTreeFiles(deps = {}) {
+export function changedFilesInWorkingTree(deps = {}) {
   /** @type {Set<string>} */
   const paths = new Set();
   /** @type {Set<string>} */
@@ -529,7 +529,7 @@ export function resolveChangedFiles(deps = {}) {
   let via = base.via;
   let workingTreeCount;
   if (deps.includeWorkingTree === true) {
-    const local = workingTreeFiles(deps);
+    const local = changedFilesInWorkingTree(deps);
     if (!local.ok) {
       return { ok: false, reason: local.reason };
     }

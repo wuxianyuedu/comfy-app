@@ -2,7 +2,7 @@
 
 > **这张图解决什么问题**：回答「这个 PR 为什么红 / 红在哪一格 / 日志在哪 / 我该看哪一行」。
 >
-> **细则不在本文**：唯一出处是规范 [§13.5.33](../standards/13-提交与-code-review.md)（那一族十几小节逐笔记着事故与结论）。
+> **细则不在本文**：唯一出处是规范 [13 §13.5](../standards/13-提交与-code-review.md) 与 [CI 门禁与失败排查](../standards/ci-gates-and-troubleshooting.md)。
 > 本文只做地图 —— 每个节点都标「谁执行 / 写在哪个文件」，改流程时先照图确认边界，再进规范读那一节的现场。
 >
 > **一句话现状**：PR 判决链已收敛为**一条 CNB 质量门禁流水线 + GA 三格判据与一个失败 relay job**：
@@ -12,13 +12,13 @@
 
 ## 1. 三个执行面
 
-| 面                           | 跑在哪                          | 干什么                                                            | 不干什么                                                                    |
-| ---------------------------- | ------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **CNB 自托管 win（临时档）** | `.cnb.yml` 的 `质量门禁`        | 镜像推送并派发 GA、直接轮询 GA 结论、失败立案                     | 不跑门禁判据（判据全在 GA）；不在 PR 路径保留独立镜像流水线或 GA 回调流水线 |
-| **GA 托管 runner**           | `.github/workflows/pr-gate.yml` | 三格门禁判据 + 判红日志 relay                                     | 不写 CNB 判决：只搬运日志与评论，结论由 CNB 直接轮询                        |
-| **本地（你的检出）**         | `scripts/ship/**`               | `--status` / `--diagnose` / `--gh-logs` / `--explain`、重派、合并 | 不判红也不判绿：只报「读到什么」与「没读到」                                |
+| 面                      | 跑在哪                          | 干什么                                                            | 不干什么                                                                    |
+| ----------------------- | ------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **CNB 平台池（Linux）** | `.cnb.yml` 的 `质量门禁`        | 镜像推送并派发 GA、直接轮询 GA 结论、失败立案                     | 不跑门禁判据（判据全在 GA）；不在 PR 路径保留独立镜像流水线或 GA 回调流水线 |
+| **GA 托管 runner**      | `.github/workflows/pr-gate.yml` | 三格门禁判据 + 判红日志 relay                                     | 不写 CNB 判决：只搬运日志与评论，结论由 CNB 直接轮询                        |
+| **本地（你的检出）**    | `scripts/ship/**`               | `--status` / `--diagnose` / `--gh-logs` / `--explain`、重派、合并 | 不判红也不判绿：只报「读到什么」与「没读到」                                |
 
-> 2026-12-27 起，平台池核时耗尽期间 `质量门禁` 整条（含镜像同步与 GA 判决回读）与 push 档的 `GitHub master 镜像（自托管临时）` 临时跑在自托管 win 节点（§13.5.40）。
+> 全部 CNB 流水线（含 `pull_request` 的 `质量门禁` 与 push 档的 `GitHub master 镜像（平台池）`）跑在平台池 Linux 节点，不依赖任何开发机专属代理 / CA 环境。
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
   DEV["推送 PR 源分支"] --> EV["CNB 事件 pull_request"]
   EV --> P1
 
-  subgraph CNB["CNB 自托管 win（临时档 · §13.5.40）· 唯一一条 PR 流水线"]
+  subgraph CNB["CNB 平台池（Linux）· 唯一一条 PR 流水线"]
     P1["质量门禁<br/>stage 1: GitHub 镜像同步<br/>stage 2: GA 判决回读<br/>endStage: PR 失败立案"]
   end
 
@@ -42,7 +42,7 @@ flowchart TD
     GA --> RELAY
   end
 
-  P1 -->|"stage 2: 直接轮询 GitHub Actions run<br/>ci-github-verdict-read.mjs · 预算 70m"| GAV["GA run 结论"]
+  P1 -->|"stage 2: 直接轮询 GitHub Actions run<br/>ci-github-verdict-read.mjs · 预算 100m"| GAV["GA run 结论"]
   RELAY -->|"gzip+base64 附件 + 评论 marker<br/>+ PR 描述镜像"| CNBASSET["CNB 附件与 PR 评论"]
 
   GAV -->|"exit 0 · success/neutral/skipped"| GREEN["放行合并"]
@@ -68,7 +68,7 @@ flowchart TD
 | 2   | 镜像同步：推 LFS 对象 → 推 refs → 派发 GA | `scripts/ci/ci-github-mirror-push.mjs`                          | 15m 外框；LFS 对象先于 refs 推；令牌缺席/被拒折红（GA 没跑起来 = 不许合）；推送后回读超时按三态退 2（没结论，不是判据红），`ship --diagnose` 点名可重试出口 `pnpm ship --rerun-ci`     |
 | 3   | GA 三格判据                               | `.github/workflows/pr-gate.yml`                                 | `static-gates`（含静态结构、类型检查、oxfmt、ESLint 零警告、lib Node-only 等，45m）/ `test-gates`（固定结构用例 + 受影响用例，90m）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁，60m） |
 | 4   | 失败日志 relay                            | 同文件 `pr-failure-comment`                                     | `needs` 三格 + `if: always()` + `continue-on-error` + 5m；只跑 `ci-ga-logs-relay.mjs`，**不再向 CNB 回送 verdict**                                                                     |
-| 5   | 直接回读 GA 判决                          | `scripts/ci/ci-github-verdict-read.mjs`                         | 站内轮询 GitHub Actions runs API（认领本跑 `display_title` 的 sha）；预算 70m，外框 75m；回读 `conclusion` 三态退码                                                                    |
+| 5   | 直接回读 GA 判决                          | `scripts/ci/ci-github-verdict-read.mjs`                         | 站内轮询 GitHub Actions runs API（认领本跑 `display_title` 的 sha）；预算 100m，外框 105m（≥ GA 最长 job `test-gates` 90m + 余量）；回读 `conclusion` 三态退码                         |
 | 6   | 派发回执与认领                            | `.comfy-ci/mirror-dispatch.json` + `ci-github-verdict-read.mjs` | 回执缺失或长期认领不到目标 sha 走 5m 短窗口；不会把「还没起跑」读成判红                                                                                                                |
 | 7   | 失败聚合评论                              | `scripts/ci/ci-ga-logs-comment.mjs`                             | 判红评论附全量日志 digest + 附件链接，并给出 `pnpm ship --rerun-ci` 与 `pnpm ship --explain pr:N`                                                                                      |
 | 8   | 本地聚合诊断                              | `scripts/ship/ship-explain.mjs`                                 | `pnpm ship --explain pr:N`：先走 `--status` 统一状态；仅判红时自动调 `--diagnose` 与 `--gh-logs pr:N --brief`                                                                          |
