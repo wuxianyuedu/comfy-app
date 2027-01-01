@@ -91,9 +91,11 @@ export {
 
 /** 一格 → 若干行。 */
 /**
+ * 截断已由 `work-status-core.mjs` 在建格时按 `--limit` 做完，这里只渲染拿到的条目。
+ *
  * @param {string} title
  * @param {Cell} cell
- * @param {{ limit: number, line: (it:any)=>string }} opts
+ * @param {{ line: (it:any)=>string }} opts
  * @returns {string[]}
  */
 function renderCell(title, cell, opts) {
@@ -131,31 +133,26 @@ export function renderHuman(o) {
   ];
   lines.push(
     ...renderCell(`我领取中的单（处理人:${o.handle} · state=open）`, o.claims, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("待处理高优（state=open · P0 / P1）", o.highPriority, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("CI 红单（机器自起且仍 open：提单人:ci-*）", o.ciRed, {
-      limit: 0,
       line: (it) => `#${it.number} · ${it.priority} · ${it.title}`,
     }),
   );
   lines.push(
     ...renderCell("开放 PR 及 CI 原值（pulls list-pull-commit-statuses）", o.pulls, {
-      limit: 0,
       line: (it) =>
         `#${it.number} · ${it.branch || "(无分支)"} · mergeable=${it.mergeable} · CI=${it.ci ?? "没取到"}（${it.cells} 格）· ${it.title.slice(0, 60)}`,
     }),
   );
   const branchLines = renderCell("可清理分支（判据只有 PR 的 is_merged）", o.branches, {
-    limit: 0,
     line: (it) =>
       `${it.verdict} · ${it.name}${it.pr ? ` · PR #${it.pr}` : " · 无 PR"} · 远端=${it.remote ? "在" : "无"}${it.current ? " · ← 当前分支" : ""}`,
   });
