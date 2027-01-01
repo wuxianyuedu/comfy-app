@@ -19,6 +19,7 @@ import {
 } from "~/lib/history/task-card-meta";
 import { taskDirFromLocalPath } from "~/lib/media/output-paths";
 import { cancelTask as cancelExecutorTask } from "~/lib/comfyui/enqueue";
+import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
 import { taskDeleteProcedures } from "./task-procedures-delete";
 import { isVideo, kindOf } from "~/lib/media/media-kind";
 
@@ -412,21 +413,14 @@ export const taskRouter = createTRPCRouter({
     if (task.status !== "FAILED" && task.status !== "TIMEOUT") {
       throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败或超时任务可以重试" });
     }
-    const params = asRecord(task.params) ?? {};
-    const created = await taskRepository.createQueued({
-      userId: ctx.user.id,
-      type: task.type,
-      prompt: task.prompt,
-      negativePrompt: task.negativePrompt,
-      params,
-      workflowName: task.workflowName,
-      workflowSnapshot: task.workflowSnapshot ?? undefined,
-      projectId: task.projectId ?? null,
-      shotId: task.shotId ?? null,
-      referenceImages: task.referenceImages ?? undefined,
-      parentId: task.id,
-      priority: task.priority,
-    });
+    if (!task.execPayload) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "原任务缺少执行载荷（execPayload），无法重试；请重新发起生成",
+      });
+    }
+    // oxfmt-ignore
+    const created = await taskRepository.createQueued({ userId: ctx.user.id, type: task.type, prompt: task.prompt, negativePrompt: task.negativePrompt, params: asRecord(task.params) ?? {}, workflowName: task.workflowName, workflowSnapshot: task.workflowSnapshot ?? undefined, projectId: task.projectId ?? null, shotId: task.shotId ?? null, referenceImages: task.referenceImages ?? undefined, parentId: task.id, priority: task.priority, claimedBy: resolveExecutorClaim(), execPayload: task.execPayload });
     await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
     return { ok: true, newTaskId: created.id };
   }),
