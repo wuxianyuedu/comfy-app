@@ -133,6 +133,8 @@ export type SettingsPageController = {
     /** 可用的远端版本号（available 时非空）。 */
     version: string | null;
   };
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   backupBusy: boolean;
   /** 备份清单读取失败原因（null = 没有失败）。 */
   backupListError: string | null;
@@ -142,6 +144,7 @@ export type SettingsPageController = {
    * 所以有 `pendingRestore` 这一格要被视图讲出来（见 `use-settings-page-backup`）。 */
   backups: Array<BackupEntry>;
   checkAppUpdate: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   /** ComfyUI 默认端口（未配置端口时的兜底）：视图的 placeholder / 说明文案用它取值，
    *  避免把默认端口在文案里再写一遍（规范 §12.14：默认端口单点定义）。 */
   comfyDefaultPort: number;
@@ -198,9 +201,6 @@ export type SettingsPageController = {
   dismissFlash: () => void;
   /** 手动关掉保存失败提示。 */
   dismissSaveError: () => void;
-  /** 主动校验产物完整性中。 */
-  artifactsCheckBusy: boolean;
-  checkArtifactsNow: () => Promise<void>;
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
    *  收窄后传给视图的 controller 里它就是非空的。 */
   drafts: SettingsPageDrafts | null;
