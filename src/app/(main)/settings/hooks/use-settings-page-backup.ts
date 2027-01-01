@@ -33,6 +33,21 @@ export type PendingRestore = {
   file: string;
 };
 
+/** 上一次恢复的读数（启动链落盘在 `data/backups/last-restore.json`）。 */
+export type LastRestore = {
+  appDataNote: string;
+  artifactsNote: string;
+  /** 库里引用的产物总数。 */
+  artifactsRestored: number;
+  at: string | null;
+  from: string | null;
+  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
+  missingArtifacts: Array<string>;
+  reason: string | null;
+  safetyBackup: string | null;
+  status: string;
+};
+
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
 export type AppDataBackupSet = {
   at: number | null;
@@ -64,6 +79,8 @@ export type UseSettingsBackup = {
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 上一次恢复的读数（没有任何恢复记录时为 null）。 */
+  lastRestore: LastRestore | null;
   /** 最近一次启动恢复的结果（失败原因回到界面）。 */
   lastRestoreResult: LastRestoreResult | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
@@ -76,6 +93,33 @@ export type UseSettingsBackup = {
   /** 重新读取备份清单。 */
   retryBackupList: () => void;
 };
+
+/** 备份结果里的 CAS 素材读数 → 提示条上的那句话（0 个按「空的原因」分档，绝不冒充完整备份）。 */
+function casTextOf(result: {
+  blobs?: {
+    casEmpty?: { level: "info" | "warn"; text: string } | null;
+    casIncluded?: boolean;
+    copied: number;
+    count: number;
+    skipped: number;
+  };
+}): { level: "ok" | "err"; text: string } {
+  if (result.blobs === undefined || result.blobs.casIncluded === false) {
+    return { level: "ok", text: "本次不涉及共享存储根的 CAS 素材" };
+  }
+  const { count, copied, skipped, casEmpty } = result.blobs;
+  if (count === 0) {
+    const empty = casEmpty ?? null;
+    return {
+      level: empty?.level === "warn" ? "err" : "ok",
+      text: `⚠ 这一份备份不含 CAS 素材（0 个）：${empty?.text ?? "存储根里没有 CAS 素材"}`,
+    };
+  }
+  return {
+    level: "ok",
+    text: `已备份共享素材：${String(count)} 个 CAS 素材（复用 ${String(skipped)} / 复制 ${String(copied)}）`,
+  };
+}
 
 export function useSettingsBackup({
   statusQueriesEnabled,
@@ -108,15 +152,18 @@ export function useSettingsBackup({
     try {
       const result = await createM.mutateAsync();
       await listQ.refetch();
+      const appData = result.appData;
       if (result.ok) {
-        showFlash("ok", `已备份数据库：${result.name}`);
+        /* 一条提示讲清三件事（数据库 / 本机应用数据 / CAS 素材份数）——
+         * 提示条是单槽的，分两三次 showFlash 只有最后一句留在眼前。 */
+        const cas = casTextOf(result);
+        const appNote = appData.ok ? `；本机应用数据 ${appData.name}` : "";
+        showFlash(cas.level, `已备份数据库：${result.name}${appNote}；${cas.text}`);
       } else {
         showFlash("err", `备份没能完成：${result.reason}`);
       }
-      /* 本机应用数据随同一刻备份（#3732）：两份独立，成败各自念清。 */
-      const appData = result.appData;
+      /* 本机应用数据的坏 JSON 告警：成功已并入上面那条，这里只补告警与失败。 */
       if (appData.ok) {
-        showFlash("ok", `已备份本机应用数据：${appData.name}`);
         const rawWarnings = "warnings" in appData ? appData.warnings : null;
         const warnings = isUnknownArray(rawWarnings) ? rawWarnings : [];
         if (warnings.length > 0) {
@@ -218,6 +265,7 @@ export function useSettingsBackup({
     cancelRestore,
     lastRestoreResult: listQ.data?.lastRestoreResult ?? null,
     pending: listQ.data?.pending ?? null,
+    lastRestore: listQ.data?.lastRestore ?? null,
     pendingMarkerError: listQ.data?.pendingMarkerError ?? null,
     backupListError,
     retryBackupList,

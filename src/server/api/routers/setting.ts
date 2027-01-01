@@ -39,6 +39,7 @@ import {
   listAppDataBackupSets,
   listBackupEntries,
   readLastRestoreResult,
+  readRestoreReport,
   readRestoreRequestState,
   requestRestore,
 } from "~/lib/db-backup/backup";
@@ -394,7 +395,9 @@ export const settingRouter = createTRPCRouter({
       appDataBackups: listAppDataBackupSets(root),
       pending: request,
       pendingMarkerError: corrupt,
+      /* 上一次启动恢复尝试的结果与恢复后产物缺失读数。 */
       lastRestoreResult: readLastRestoreResult(root),
+      lastRestore: readRestoreReport(process.cwd()),
     };
   }),
 

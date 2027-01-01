@@ -1,7 +1,8 @@
 /**
  * `scripts/db/app-data-backup.mjs`（本机应用数据的备份 / 恢复 / 导入，ISSUE #3732）的判据。
  * 全部对着「真动了哪个文件」：备份把 `data/` 顶层文件拷进
- * `data/backups/app-data-backup-<时刻>/`；恢复把它们拷回 `data/` 且先存退路；
+ * `data/backups/app-data-backup-<时刻>/`（机器本地文件 `data/storage.json` 不进清单，
+ * 恢复也跳过它、`app-settings.json` 的机器本地键取目标机当前值）；恢复把它们拷回 `data/` 且先存退路；
  * 导入从指定目录认 `db-backup-*.sqlite` 与 `app-data-backup-` 目录，坏的跳过、
  * 同名不覆盖。`process.cwd()` 指到临时目录（与 setting-backup.test.ts 同一口径）。
  */
@@ -12,6 +13,8 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  MACHINE_LOCAL_APP_DATA_FILES,
+  MACHINE_LOCAL_SETTING_KEYS,
   createAppDataBackup,
   importBackupFromDir,
   listAppDataBackups,
@@ -19,6 +22,7 @@ import {
   pruneAppDataBackups,
   restoreAppDataBackup,
 } from "../scripts/db/app-data-backup.mjs";
+import { DEFAULTS } from "~/lib/app-settings/index";
 import { verifyBackupFile } from "../scripts/db/db-backup-core.mjs";
 
 let root: string;
@@ -67,6 +71,18 @@ describe("listAppDataFiles", () => {
     expect(files).toContain("llm-secret.key");
     expect(files).not.toContain("db-backup-1.sqlite");
     expect(files).not.toContain("nested.txt");
+  });
+
+  it("机器本地的存储根配置 data/storage.json 不进清单（备份不收它）", () => {
+    fs.writeFileSync(
+      path.join(root, "data", "storage.json"),
+      JSON.stringify({ root: "D:/old-machine-generated" }),
+    );
+
+    const names = listAppDataFiles(root).map((f) => f.name);
+    expect(names).not.toContain("storage.json");
+    expect(names).toContain("app-settings.json");
+    expect(MACHINE_LOCAL_APP_DATA_FILES).toContain("storage.json");
   });
 
   it("data/ 不存在时给空清单（全新安装的合法状态）", () => {
@@ -146,6 +162,76 @@ describe("restoreAppDataBackup", () => {
       .readdirSync(path.join(root, "data", "backups"))
       .filter((name) => name.startsWith("app-data-pre-restore-"));
     expect(safetyDirs.length).toBeGreaterThan(0);
+  });
+
+  it("老备份套里躺着 storage.json 时恢复跳过它：目标机自己的存储根配置不动", () => {
+    /* 模拟一份「老版本备份」：套里带着备份那台机器的 storage.json */
+    const setName = "app-data-backup-20260101-010101";
+    const setDir = path.join(root, "data", "backups", setName);
+    fs.mkdirSync(setDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(setDir, "storage.json"),
+      JSON.stringify({ root: "E:/another-machine/generated" }),
+    );
+    fs.writeFileSync(path.join(setDir, "app-settings.json"), '{"theme":"light"}');
+
+    /* 目标机自己的存储根配置 */
+    const targetConfig = JSON.stringify({ root: "shared/primary", previousRoots: ["old-root"] });
+    fs.writeFileSync(path.join(root, "data", "storage.json"), targetConfig);
+
+    const result = restoreAppDataBackup(root, setName, {});
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.skipped).toEqual(["storage.json"]);
+    expect(result.files).toBe(1);
+    /* 目标机的存储根配置逐字节没变 */
+    expect(fs.readFileSync(path.join(root, "data", "storage.json"), "utf8")).toBe(targetConfig);
+    expect(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")).toBe(
+      '{"theme":"light"}',
+    );
+  });
+
+  it("恢复不把 app-settings 里的本机安装路径换成备份那台机器的值", () => {
+    const setName = "app-data-backup-20260202-020202";
+    const setDir = path.join(root, "data", "backups", setName);
+    fs.mkdirSync(setDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(setDir, "app-settings.json"),
+      JSON.stringify({
+        theme: "light",
+        comfyuiPath: "D:/old-machine/ComfyUI",
+        comfyCliPython: "D:/old-machine/python.exe",
+        blenderPath: "D:/old-machine/blender.exe",
+      }),
+    );
+
+    /* 目标机当前设置：本机安装路径是另一套 */
+    fs.writeFileSync(
+      path.join(root, "data", "app-settings.json"),
+      JSON.stringify({
+        comfyuiPath: "/opt/this-machine/ComfyUI",
+        blenderPath: "/opt/this-machine/blender",
+      }),
+    );
+
+    const result = restoreAppDataBackup(root, setName, {});
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    /* 非机器本地键随备份回来；机器本地键取目标机当前值，目标机没有的那一格不抄备份路径 */
+    expect(
+      JSON.parse(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")),
+    ).toEqual({
+      theme: "light",
+      comfyuiPath: "/opt/this-machine/ComfyUI",
+      blenderPath: "/opt/this-machine/blender",
+    });
+  });
+
+  it("机器本地键名单与 AppSettings 默认值同名（两边漂了要在这里红）", () => {
+    for (const key of MACHINE_LOCAL_SETTING_KEYS) {
+      expect(Object.keys(DEFAULTS)).toContain(key);
+    }
   });
 
   it("名字不是备份套 / 目录不存在 ⇒ 拒绝", () => {

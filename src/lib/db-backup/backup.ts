@@ -27,6 +27,7 @@ import "server-only";
 import {
   BACKUP_KEEP,
   backupDir,
+  readRestoreReport,
   cleanupUnreferencedBackupObjects,
   clearRestoreRequest as clearRestoreRequestCore,
   createBackup,
@@ -47,7 +48,7 @@ import {
 
 export { BACKUP_KEEP, backupDir, createBackup, listBackups, pruneBackups };
 export { cleanupUnreferencedBackupObjects };
-export { readRestoreRequest, requestRestore, verifyBackupFile };
+export { readRestoreReport, readRestoreRequest, requestRestore, verifyBackupFile };
 
 /** 待恢复标记（写入后到下次启动之间一直有效）。 */
 export type PendingRestore = {

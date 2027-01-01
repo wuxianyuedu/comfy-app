@@ -28,8 +28,10 @@ import { resolveTaxonomy } from "./executor-finalize-manifest";
 import {
   buildTaskParamsPatched,
   buildWorkflowSnapshot,
+  discardSavedArtifacts,
   downloadArtifacts,
   finishSuccess,
+  type SavedArtifact,
 } from "./executor-finalize-complete-helpers";
 import {
   collectDeliverables,
@@ -109,17 +111,26 @@ export async function completeInner(
     throw new Error(`产物目录越界，已拒绝落盘：taskId=${taskId} projectId=${projectId ?? "(无)"}`);
   }
   await fs.mkdir(dir, { recursive: true });
-  const saved = await downloadArtifacts({
-    audios: collected.audios,
-    dir,
-    getView,
-    images: collected.images,
-    others: collected.others,
-    publicBase,
-    taskId,
-    texts: collected.texts,
-    videos: collected.videos,
-  });
+  /* `saved` 由这里持有、由下载侧逐条填：下载半途抛错时仍看得见已经写下去哪几条，
+   * 从而能把它们清掉（否则那几条没有库行指向，成了永久孤儿）。 */
+  const saved: Array<SavedArtifact> = [];
+  try {
+    await downloadArtifacts({
+      audios: collected.audios,
+      dir,
+      getView,
+      images: collected.images,
+      others: collected.others,
+      publicBase,
+      saved,
+      taskId,
+      texts: collected.texts,
+      videos: collected.videos,
+    });
+  } catch (error) {
+    await discardSavedArtifacts({ dir, saved, taskId });
+    throw error;
+  }
 
   // 把真 seed + 采样器元数据一起回写 Task。
   // priority：actualSeed (history) > reqSeed (用户填) > null。`runtime` 块独立于
@@ -138,6 +149,9 @@ export async function completeInner(
    *  这类矛盾（反之亦然）。 */
   if (!claimFinalize(taskId)) {
     log(taskId, "warn", "跳过重复收口：终态已由其它路径落库（本次结果：成功）");
+    /* 产物是本次刚下载的，但终态归别人 ⇒ 不会有 TaskImage 行指向它们，留在盘上
+     * 就是永久孤儿（删除链从 `localPath` 反推目录，那些行压根不存在）。 */
+    await discardSavedArtifacts({ dir, saved, taskId });
     releaseDispatchSlot(taskId);
     kickQueue();
     return;
@@ -146,25 +160,32 @@ export async function completeInner(
    * createImages 失败会留下「SUCCEEDED 但 0 行产物」的半态；两写同为同连接
    * 纯 DB 写，收进一个 immediate 事务，失败整体回滚（任务保持 RUNNING，
    * 回收器下一轮对账）。重试预算仍只罩这一整段（writeTerminal 的口径不变）。 */
-  const outcome = await writeTerminal(taskId, "成功收口", () =>
-    taskRepository.finalizeSuccessWithImages(
-      taskId,
-      {
-        resultImages: saved,
-        params: taskParamsPatched,
-        ...(workflowSnapshot ? { workflowSnapshot } : {}),
-      },
-      saved.map((s2, i) => ({
-        localPath: s2.localPath,
-        sortIndex: i,
-        isCover: i === 0,
-        mediaType: s2.mediaType,
-        seed: actualSeed === undefined ? (reqSeed ?? null) : String(actualSeed),
-        width: s2.mediaType === "image" ? (reqW ?? null) : null,
-        height: s2.mediaType === "image" ? (reqH ?? null) : null,
-      })),
-    ),
-  );
+  let outcome: Awaited<ReturnType<typeof taskRepository.finalizeSuccessWithImages>>;
+  try {
+    outcome = await writeTerminal(taskId, "成功收口", () =>
+      taskRepository.finalizeSuccessWithImages(
+        taskId,
+        {
+          resultImages: saved,
+          params: taskParamsPatched,
+          ...(workflowSnapshot ? { workflowSnapshot } : {}),
+        },
+        saved.map((s2, i) => ({
+          localPath: s2.localPath,
+          sortIndex: i,
+          isCover: i === 0,
+          mediaType: s2.mediaType,
+          seed: actualSeed === undefined ? (reqSeed ?? null) : String(actualSeed),
+          width: s2.mediaType === "image" ? (reqW ?? null) : null,
+          height: s2.mediaType === "image" ? (reqH ?? null) : null,
+        })),
+      ),
+    );
+  } catch (error) {
+    /* 写库没成（重试穷尽 / 不可重试）：产物行一行都没落，这批文件同样没有引用。 */
+    await discardSavedArtifacts({ dir, saved, taskId });
+    throw error;
+  }
   /* 只把「状态那一次写」纳入重试预算：下面的产物行与日志刷盘若失败，行已经是
    * SUCCEEDED（用户看得见终态），属于另一种坏法（少几行产物），不在 #1250 这条上。 */
   if (outcome !== "written") {
@@ -176,6 +197,7 @@ export async function completeInner(
       "warn",
       `成功收口未落库（${outcome}）：终态已由别处落定或归属不属于本进程，产物行不补写`,
     );
+    await discardSavedArtifacts({ dir, saved, taskId });
     releaseDispatchSlot(taskId);
     kickQueue();
     return;

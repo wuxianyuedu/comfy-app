@@ -21,14 +21,14 @@
 pnpm work:status                 # 人读一屏
 pnpm --silent work:status --json # 机器读（claims / highPriority / ciRed / pulls / branches / instances）
 pnpm work:status --offline       # 不联网：只读本地（分支清单 / 本检出实例）
-pnpm work:status --limit N       # 每格最多列 N 条（默认 20，0 = 不限）
+pnpm work:status --limit N       # 每格最多列 N 条（默认 20，0 = 不限；也认 --limit=N）
 pnpm work:status --help
 ```
 
 `--json` 想要干净的 JSON，用 `pnpm --silent …`（避开 pnpm 自己的 `$ node …` banner），
 或直接 `node scripts/work-status/work-status.mjs --json`。
 
-`--limit N` 的截断发生在**分组之后**：三格（领取中 / 待处理高优 / CI 红单）都先在全部开放工单上
+`--limit N`（或等号形 `--limit=N`）的截断发生在**分组之后**：三格（领取中 / 待处理高优 / CI 红单）都先在全部开放工单上
 按各自的判据筛选，再各自按 `--limit` 截断。顺序反过来会让排在截断线之外的领取单从屏上消失 ——
 读出「我没有领取中的单」的假象。
 
