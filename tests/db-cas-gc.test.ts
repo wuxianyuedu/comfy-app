@@ -135,6 +135,7 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
           file: "db-backup-20260101-000000-000.sqlite",
           sha256: "f".repeat(64),
           size: 1,
+          tables: 1,
         },
         blobs: [],
         artifacts: [{ path: "image/m/m/task-1/img.png", sha256: HASH_B, size: 4 }],
