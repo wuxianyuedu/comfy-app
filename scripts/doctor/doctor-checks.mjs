@@ -137,7 +137,7 @@ export async function checkDependencies(root, load = loadNativeModule) {
     id: "deps",
     title: "依赖（node_modules + 原生件）",
     state: "ok",
-    detail: `node_modules 完整，${NATIVE_MODULES.join(" / ")} 都能加载`,
+    detail: `node_modules 存在且原生件可加载（${NATIVE_MODULES.join(" / ")}）`,
   });
 }
 

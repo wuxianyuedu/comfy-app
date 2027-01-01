@@ -17,6 +17,7 @@ import {
   describeAgentIndex,
   describeDatabase,
   describeDepsFreshness,
+  describeDevInstances,
   describeEnvPreflight,
   describeHooksPath,
   describeMcpServers,
@@ -36,8 +37,38 @@ import {
   checkToolchain,
   runChecks,
 } from "../scripts/doctor/doctor-checks.mjs";
+import {
+  DEV_INSTANCES_ID,
+  DEV_INSTANCES_TITLE,
+  checkDevInstances,
+} from "../scripts/doctor/doctor-instances.mjs";
 import { EXTRA_FIX_ACTIONS, main, migrationFixState } from "../scripts/doctor/doctor.mjs";
 import { runPnpmSync } from "../scripts/launcher-core/shell.mjs";
+
+/**
+ * 一条检出读数的完整形状（开发实例项只看 `pids` 有没有值 = 在不在跑，别的字段照实填齐）。
+ * @param {string} root @param {number[]} pids
+ * @returns {import("../scripts/launcher-core/dev-instances.mjs").InstanceReading}
+ */
+function devInstance(root: string, pids: Array<number>) {
+  return {
+    root,
+    branch: null,
+    commit: null,
+    appPort: null,
+    registered: true,
+    ownerAlive: pids.length > 0,
+    orphan: false,
+    stale: false,
+    startedAt: "",
+    heartbeatAgeMs: null,
+    pids,
+    processes: [],
+    rssBytes: 0,
+    connections: null,
+    notes: [],
+  };
+}
 
 /** `JSON.parse` 返回 any；先落 unknown 再用守卫收窄，避免 no-unsafe-* 一片。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -335,6 +366,48 @@ describe("python-venv 与 .mcp.json", () => {
     expect(it.detail).toContain("comfy-mcp");
     /* pnpm 在 ⇒ context7 不算缺席。 */
     expect(it.detail).not.toContain("context7");
+  });
+});
+
+describe("开发实例：检出数 ⇄ 在跑实例数分开念", () => {
+  test("有检出但没有实例在跑 ⇒ 不许念成「都是活会话」", () => {
+    const it = describeDevInstances({ total: 1, running: 0, orphans: [], unavailable: null });
+    expect(it.state).toBe("ok");
+    expect(it.detail).toContain("本机 1 个检出");
+    expect(it.detail).toContain("没有实例在跑");
+    expect(it.detail).not.toContain("都是活会话");
+  });
+
+  test("有实例在跑 ⇒ 念出在跑的那个数，而不是检出数", () => {
+    const it = describeDevInstances({ total: 3, running: 2, orphans: [], unavailable: null });
+    expect(it.state).toBe("ok");
+    expect(it.detail).toContain("本机 3 个检出");
+    expect(it.detail).toContain("2 个实例在跑");
+    expect(it.detail).toContain("无孤儿");
+  });
+
+  test("取数层把「在跑」按进程数判（pids 为空的检出不算在跑）", async () => {
+    const it = await checkDevInstances("/repo", () =>
+      Promise.resolve({
+        instances: [devInstance("/a", []), devInstance("/b", [4242])],
+        processes: [],
+        generatedAt: 1,
+      }),
+    );
+    expect(it.id).toBe(DEV_INSTANCES_ID);
+    expect(it.title).toBe(DEV_INSTANCES_TITLE);
+    expect(it.state).toBe("ok");
+    expect(it.detail).toContain("本机 2 个检出");
+    expect(it.detail).toContain("1 个实例在跑");
+  });
+
+  test("一个检出都没有 ⇒ 念「0 个检出」且不出现「都是活会话」", async () => {
+    const it = await checkDevInstances("/repo", () =>
+      Promise.resolve({ instances: [], processes: [], generatedAt: 1 }),
+    );
+    expect(it.state).toBe("ok");
+    expect(it.detail).toContain("本机 0 个检出");
+    expect(it.detail).not.toContain("都是活会话");
   });
 });
 

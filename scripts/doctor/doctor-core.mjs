@@ -455,7 +455,11 @@ export function firstLine(text) {
  *   · `missing` —— 量到了，存在孤儿实例（占内存 / 占端口却没人管）：出口 `pnpm dev:clean --apply`；
  *   · `unknown` —— 进程表 / 监听表没量到（探测命令没跑起来）。
  *
- * @param {{ total: number, orphans: Array<{ root: string, rssBytes: number }>, unavailable: string | null }} probe
+ * `total` 是**扫到的检出数**（含未在跑的那一份），`running` 才是**真在跑的实例数**
+ * （有应用进程的那些检出）。两个数分开念：只报检出数会把「一个实例都没跑」说成
+ * 「都是活会话」，这正是这张读数要治的那种自相矛盾。
+ *
+ * @param {{ total: number, running: number, orphans: Array<{ root: string, rssBytes: number }>, unavailable: string | null }} probe
  * @returns {{ state: DoctorState, detail: string, next: string[] }}
  */
 export function describeDevInstances(probe) {
@@ -467,9 +471,10 @@ export function describeDevInstances(probe) {
     };
   }
   if (probe.orphans.length === 0) {
+    const running = `${probe.running} 个实例在跑`;
     return {
       state: "ok",
-      detail: `本机 ${probe.total} 个检出实例，无孤儿（${probe.total === 0 ? "当前没有开发实例在跑" : "都是活会话"}）`,
+      detail: `本机 ${probe.total} 个检出、${probe.running === 0 ? "没有实例在跑" : running}、无孤儿`,
       next: [],
     };
   }

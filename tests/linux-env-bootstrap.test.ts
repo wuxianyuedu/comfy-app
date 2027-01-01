@@ -23,6 +23,7 @@ import {
   parseEnvFile,
 } from "../scripts/devtools/env-preflight.mjs";
 import { runStartupGates } from "../scripts/launcher-core/startup-gates.mjs";
+import { copyScriptWithRelativeClosure, runEnvInitIn } from "./helpers/env-bootstrap";
 
 const ROOT = process.cwd();
 const EXAMPLE = path.join(ROOT, ".env.example");
@@ -37,86 +38,6 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-/**
- * 取一个脚本里的**相对** import 说明符（`./x` / `../x`）。后缀面要比 `\.mjs` 宽（ISSUE #2562）：`shell.mjs`
- * 静态 import `.../executable-resolve.ts`（Node 的类型擦除允许），那 `.ts` 又 import 兄弟模块；只收 `.mjs`
- * 时副本在**加载阶段**报 `ERR_MODULE_NOT_FOUND`。
- */
-function relativeImportsOf(entryFile: string): Array<string> {
-  const src = fs.readFileSync(entryFile, "utf8");
-  const found = new Set<string>();
-  for (const match of src.matchAll(/from\s+"(?<spec>\.{1,2}\/[^"]+\.(?:mjs|cjs|ts|tsx))"/g)) {
-    const spec = match.groups?.["spec"];
-    if (spec !== undefined) {
-      found.add(spec);
-    }
-  }
-  return [...found];
-}
-
-/**
- * 把 `scripts/<entryRel>` 连同**逐层的相对依赖**一起复制进临时检出（保持相对路径形状）。不只拷入口：
- * 依赖闭包会长。曾经只拷 `env-init.mjs` 就够，后来它 import 了 `launcher-core/standalone-runtime-env.mjs`，
- * 子进程便报 `ERR_MODULE_NOT_FOUND` 调用栈 —— 既不是预检结论也指不到业务原因，而用例只是「exit 1」。
- */
-function copyScriptWithRelativeClosure(entryRel: string): string {
-  /* 落点按**仓库根**相对计算，不是按 `scripts/` 相对（ISSUE #2562 的现场）：这条闭包
-   * 从 `scripts/**` 走进了 `src/lib/process/**`（`shell.mjs` 静态 import 那份 `.ts`），
-   * 而按 `scripts/` 算相对会得到 `../src/…` —— 拷到的是 `tmp/src/…` 没问题，但
-   * 再往下一层 `src/lib/process/platform.ts` 这样的兄弟依赖就按**它自己那份**相对名
-   * 解析，落进一个没被建出来的目录里。按仓库根算，临时检出与真检出同形。 */
-  const entrySrc = path.join(ROOT, "scripts", entryRel);
-  const pending = [entrySrc];
-  const seen = new Set<string>();
-  while (pending.length > 0) {
-    const file = pending.shift();
-    if (file === undefined || seen.has(file)) {
-      continue;
-    }
-    seen.add(file);
-    if (!fs.existsSync(file)) {
-      continue;
-    }
-    const rel = path.relative(ROOT, file);
-    if (rel.startsWith("..")) {
-      continue;
-    } // 仓外依赖（node_modules 之类）不拷
-    const dest = path.join(tmp, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(file, dest);
-    for (const spec of relativeImportsOf(file)) {
-      pending.push(path.resolve(path.dirname(file), spec));
-    }
-  }
-  return path.join(tmp, "scripts", entryRel);
-}
-
-/** 真跑 `scripts/devtools/env-init.mjs`（把项目根换成临时目录的等价形态不成立——
- *  脚本按自身位置定位项目根，所以这里用一个同名的最小检出副本）。 */
-function runEnvInitIn(files: Record<string, string>): {
-  scriptPath: string;
-  status: number | null;
-  stderr: string;
-  stdout: string;
-} {
-  const scriptPath = copyScriptWithRelativeClosure("devtools/env-init.mjs");
-  for (const [rel, content] of Object.entries(files)) {
-    fs.writeFileSync(path.join(tmp, rel), content, "utf8");
-  }
-  const r = spawnSync(process.execPath, [scriptPath], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  return {
-    status: r.status,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: r.stdout ?? "",
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stderr: r.stderr ?? "",
-    scriptPath,
-  };
-}
-
 describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
   it("package.json 提供 env:init 入口（Windows 的 prepare-local-run.ps1 在 Linux 上不可用）", () => {
     const pkgParsed: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -127,7 +48,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
   });
 
   it("从 .env.example 生成后，三个必填项都非空且能过预检", () => {
-    const r = runEnvInitIn({
+    const r = runEnvInitIn(tmp, {
       ".env.example": fs.readFileSync(EXAMPLE, "utf8"),
     });
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
@@ -151,7 +72,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
     // .env.example 里的 COMFYAPP_PORT 是注释行，这里按「用户已启用固定端口」的
     // 真实形态改成未注释的赋值，验证补齐时不会把它连同空值一起重写掉。
     const custom = example.replace(/^# COMFYAPP_PORT=.*$/m, 'COMFYAPP_PORT="3456"');
-    const first = runEnvInitIn({ ".env.example": example, ".env": custom });
+    const first = runEnvInitIn(tmp, { ".env.example": example, ".env": custom });
     expect(first.status).toBe(0);
     const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
     expect(after).toMatch(/^COMFYAPP_PORT="3456"$/m);
@@ -165,7 +86,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_ID=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_ID="mine"')
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_SECRET="mine"');
     const before = filled;
-    const r = runEnvInitIn({ ".env.example": example, ".env": filled });
+    const r = runEnvInitIn(tmp, { ".env.example": example, ".env": filled });
     expect(r.status).toBe(0);
     expect(fs.readFileSync(path.join(tmp, ".env"), "utf8")).toBe(before);
     expect(r.stdout).toContain("跳过");
@@ -180,9 +101,8 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_SECRET="mine"')
       .replace(/^COMFYAPP_DEV_HANDLE=.*$/m, "")
       .replace(/^LOG_LEVEL=.*$/m, 'LOG_LEVEL="debug"');
-    const r = runEnvInitIn({ ".env.example": example, ".env": mine });
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(0);
+    const r = runEnvInitIn(tmp, { ".env.example": example, ".env": mine });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
     const parsed = parseEnvFile(after);
     expect(parsed.has("COMFYAPP_DEV_HANDLE"), "缺的可选键要被补上").toBe(true);
@@ -208,9 +128,8 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_ID=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_ID="mine"')
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_SECRET="mine"')
       .replace(/^COMFYAPP_DEV_HANDLE=.*$/m, "");
-    const r = runEnvInitIn({ ".env.example": example, ".env": mine });
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(0);
+    const r = runEnvInitIn(tmp, { ".env.example": example, ".env": mine });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
     const parsed = parseEnvFile(after);
     expect(
@@ -227,7 +146,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_ID=.*$/m, "")
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m, "")
       .replace(/^COMFYAPP_DEV_HANDLE=.*$/m, "");
-    const r = runEnvInitIn({ ".env.example": example, ".env": stripped });
+    const r = runEnvInitIn(tmp, { ".env.example": example, ".env": stripped });
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(0);
     const parsed = parseEnvFile(fs.readFileSync(path.join(tmp, ".env"), "utf8"));
@@ -244,12 +163,12 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
     const broken = fs
       .readFileSync(EXAMPLE, "utf8")
       .replace(/^BETTER_AUTH_SECRET=.*$/m, "# BETTER_AUTH_SECRET 被改名了");
-    const r = runEnvInitIn({ ".env.example": broken });
+    const r = runEnvInitIn(tmp, { ".env.example": broken });
     expect(r.status, "生成不出必填项时必须非零退出").not.toBe(0);
   });
 
   it("找不到 .env.example 时非零退出", () => {
-    const r = runEnvInitIn({});
+    const r = runEnvInitIn(tmp, {});
     expect(r.status).not.toBe(0);
   });
 });
@@ -320,6 +239,20 @@ describe("预检判据与 src/env.js 同口径", () => {
     );
     expect(parsed.get("BETTER_AUTH_SECRET")).toBe("abc");
     expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_ID")).toBe("plain");
+  });
+
+  it("解析器真剥行尾注释（先剥注释再去成对引号），值里的 `#` 不算注释", () => {
+    const parsed = parseEnvFile(
+      [
+        'BETTER_AUTH_SECRET="abc" # 我的注释',
+        "BETTER_AUTH_GITHUB_CLIENT_ID=plain # 行尾注释",
+        'BETTER_AUTH_GITHUB_CLIENT_SECRET="p#ss" # 值里的 # 属于值（只有前导空白后的 # 才算注释）',
+      ].join("\n"),
+    );
+    // 注释里写着「去行尾注释」，实现却只 trim + 去引号时，这一格读到的是 `abc" # 我的注释`。
+    expect(parsed.get("BETTER_AUTH_SECRET")).toBe("abc");
+    expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_ID")).toBe("plain");
+    expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_SECRET")).toBe("p#ss");
   });
 });
 
@@ -480,7 +413,7 @@ describe("dev/start 在起 Next 之前预检", () => {
     // 真跑入口脚本，指向一个没有 .env 的目录（脚本按自身位置定位项目根，
     // 所以按相对 import 闭包把入口与全部依赖复制到最小检出副本里 —— 逐份手抄会随
     // 模块图增长漂移，漏一份就断在模块加载而不是预检结论）。
-    const scriptPath = copyScriptWithRelativeClosure("dev.mjs");
+    const scriptPath = copyScriptWithRelativeClosure("dev.mjs", tmp);
     const r = spawnSync(process.execPath, [scriptPath], {
       encoding: "utf8",
       cwd: tmp,
