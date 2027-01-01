@@ -87,6 +87,39 @@ export function derivePortFromPath(root) {
 }
 
 /**
+ * 把一行赋值的「值」与「行尾注释」拆开（`"abc" # 我的注释` ⇒ `"abc"` + ` # 我的注释`）。
+ *
+ * 只有「前导空白 + `#`」才算注释 —— `abc#def` 里的 `#` 是值的一部分（同
+ * `app-port.mjs` 的单值解析口径，§1.1 四语言约定的同一形）。
+ *
+ * @param {string} value @returns {{ value: string, comment: string }}
+ */
+export function splitTrailingComment(value) {
+  const at = /\s+#/.exec(value);
+  return at === null
+    ? { value, comment: "" }
+    : { value: value.slice(0, at.index), comment: value.slice(at.index) };
+}
+
+/**
+ * `.env` 单个赋值的值归一化：先剥行尾注释，再去成对引号（`readEnvFileValue` /
+ * `parseEnvFile` 共用这一份，别处不再各写一份）。
+ *
+ * @param {string} rawValue @returns {string}
+ */
+export function parseEnvScalarValue(rawValue) {
+  const raw = splitTrailingComment(String(rawValue)).value;
+  const value = raw.trim();
+  if (value.length >= 2) {
+    const first = value[0];
+    if ((first === '"' || first === "'") && value.endsWith(first)) {
+      return value.slice(1, -1);
+    }
+  }
+  return value;
+}
+
+/**
  * 从一段 `.env` 文本里取单个变量的值（本文件需要的**最小**子集，不引 dotenv）。
  *
  * 形态与另三侧实现严格对齐（Rust / PowerShell / Python 各有同型拷贝）：
@@ -102,16 +135,7 @@ export function readEnvFileValue(content, key) {
   if (!line) {
     return null;
   }
-  // 去掉行尾注释：只有前导 `#`（前面有空白）才算注释，`abc#def` 里的 `#` 是值的一部分。
-  const raw = (line.split("=", 2)[1] ?? "").split(/\s+#/)[0] ?? "";
-  const value = raw.trim();
-  if (value.length >= 2) {
-    const first = value[0];
-    if ((first === '"' || first === "'") && value.endsWith(first)) {
-      return value.slice(1, -1);
-    }
-  }
-  return value;
+  return parseEnvScalarValue(line.split("=", 2)[1] ?? "");
 }
 
 /**

@@ -67,6 +67,11 @@ export function casSha256FromSegments(segments: ReadonlyArray<string>): string |
 
 import type { ArtifactTaxonomy } from "./artifact-taxonomy";
 
+/** 任务产物三级分类的**媒体类型段**取值（`taskOutputSegments()` 的第一段）。
+ *  这是唯一一份清单：读侧判归属（`output-access`）与「按 taskId 找产物目录」的
+ *  反查都要认它 —— 两处各抄一遍就会像此前那两份布局实现一样分叉。 */
+export const TASK_MEDIA_TYPES = ["image", "video", "audio", "text", "other"] as const;
+
 /** 任务产物的唯一形状：`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`。
  *
  *  三级分类在前、taskId 收尾，磁盘与 URL 两条出口都由它派生。projectId 不再进
