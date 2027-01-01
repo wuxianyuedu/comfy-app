@@ -89,5 +89,5 @@ const NEXT_CONFIG_STEM = (
   DEPENDENCY_FACE.find((entry) => entry.kind === "build-config")?.file ?? ""
 )
   .replace(/\.\w+$/, "")
-  .replaceAll(".", "\\.");
+  .replaceAll(".", String.raw`\.`);
 export const NEXT_CONFIG_FILE_RE = new RegExp(`(?:^|/)${NEXT_CONFIG_STEM}\\.(?:js|ts|mjs|cjs)$`);
