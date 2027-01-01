@@ -8,8 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { BACKUP_DIR } from "./db-backup-core-parts.mjs";
-import { messageOf, parseBackupFileName } from "./db-backup-core-parts.mjs";
+import { BACKUP_DIR, messageOf, parseBackupFileName } from "./db-backup-core-parts.mjs";
 
 /** 待恢复标记的文件名（落在备份目录里，与备份同一处可见）。 */
 export const RESTORE_MARKER = "restore-request.json";

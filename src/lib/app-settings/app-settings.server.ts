@@ -117,10 +117,10 @@ let cacheFingerprint = "";
 
 /** 设置文件「存在但损坏」的可见信号（正常读取后清空）。 */
 export type SettingsCorruptNotice = {
-  /** 可读的损坏原因（解析失败 / 不是对象 / 读不到）。 */
-  reason: string;
   /** 坏文件另存的副本路径（副本也没写成时为 null）。 */
   backupFile: string | null;
+  /** 可读的损坏原因（解析失败 / 不是对象 / 读不到）。 */
+  reason: string;
 };
 let lastCorruptNotice: SettingsCorruptNotice | null = null;
 let lastCorruptFingerprint = "";
@@ -142,10 +142,10 @@ function preserveCorruptSettingsFile(raw: string | null): string | null {
  *  `raw` 为 null。一次读盘同时得到三者，摘要就是那一次的字节算出来的，中间没有
  *  可被插进来的窗口。 */
 function readSettingsFile(): {
-  fingerprint: string;
-  raw: string | null;
-  parsed: Record<string, unknown> | null;
   error: string | null;
+  fingerprint: string;
+  parsed: Record<string, unknown> | null;
+  raw: string | null;
 } {
   let buffer: Buffer;
   try {

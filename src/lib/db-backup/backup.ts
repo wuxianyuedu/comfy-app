@@ -59,18 +59,18 @@ export type PendingRestore = {
 
 /** 待恢复标记的读取状态：显式区分「没有标记」与「标记损坏」。 */
 export type RestoreRequestState = {
-  request: PendingRestore | null;
   corrupt: string | null;
+  request: PendingRestore | null;
 };
 
 /** 最近一次启动恢复的结果。 */
 export type LastRestoreResult = {
+  appDataNote?: string;
   at: string | null;
-  status: "restored" | "failed";
   from: string | null;
   reason?: string;
   safetyBackup?: string | null;
-  appDataNote?: string;
+  status: "restored" | "failed";
 };
 
 /** 读待恢复标记并显式报告损坏（与只读 `readRestoreRequest` 同源）。 */

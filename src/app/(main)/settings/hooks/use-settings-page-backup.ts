@@ -58,12 +58,12 @@ export type AppDataBackupSet = {
 
 /** 最近一次启动恢复的结果（启动链持久化到 restore-result.json）。 */
 export type LastRestoreResult = {
+  appDataNote?: string;
   at: string | null;
-  status: "restored" | "failed";
   from: string | null;
   reason?: string;
   safetyBackup?: string | null;
-  appDataNote?: string;
+  status: "restored" | "failed";
 };
 
 export type UseSettingsBackup = {

@@ -209,8 +209,6 @@ export type SettingsPageController = {
   flash: FlashMessage | null;
   /** 加载失败**且**两份草稿都没就绪 —— 容器据此渲染错误降级视图。 */
   hasError: boolean;
-  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
-  lastRestoreResult: LastRestoreResult | null;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
@@ -219,6 +217,8 @@ export type SettingsPageController = {
   isInitialLoad: boolean;
   /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
   lastRestore: LastRestore | null;
+  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
+  lastRestoreResult: LastRestoreResult | null;
   /* LLM：API Key 是「留空不改」语义，故独立于草稿 */
   llmApiKey: string;
   /** 加载未失败、也没在加载，但草稿仍未就绪（理论上不可达，视图兜底用）。 */
@@ -241,9 +241,9 @@ export type SettingsPageController = {
    * 后为 null。外壳据此在分区节铺好之后瞬时滚过去。
    */
   pendingJump: Section | null;
-  pendingRestore: PendingRestore | null;
   /** 待恢复标记损坏时的可读原因（null = 标记正常或不存在）。 */
   pendingMarkerError: string | null;
+  pendingRestore: PendingRestore | null;
   /** 对已提交但仍在生成的异步视频任务「继续等待」一轮：只查既有任务，不重复提交扣费 */
   queryUsageTask: (input: UsageTaskQueryInput) => Promise<UsageTestResult>;
   relaunchApp: () => Promise<void>;
@@ -274,13 +274,13 @@ export type SettingsPageController = {
    * `hasError` = 连兜底草稿都没有，`serveState` = 有兜底的降级可用。
    */
   serveState: { errorText: string } | null;
-  /** `data/app-settings.json` 存在但损坏时的可见告警（含坏文件副本路径）。 */
-  settingsCorruptNotice: { reason: string; backupFile: string | null } | null;
   setLlmApiKey: (value: string) => void;
   setSection: (section: Section) => void;
   /** 输入框清空 → 删掉该任务的覆盖值（恢复该任务的推荐默认温度）；有值 → 写入覆盖。 */
   setTaskTemperature: (task: TaskType, raw: string) => void;
   setTheme: (theme: "light" | "dark") => void;
+  /** `data/app-settings.json` 存在但损坏时的可见告警（含坏文件副本路径）。 */
+  settingsCorruptNotice: { backupFile: string | null; reason: string } | null;
   startDbStudio: () => Promise<void>;
   startOllama: () => Promise<void>;
   stopDbStudio: () => Promise<void>;
