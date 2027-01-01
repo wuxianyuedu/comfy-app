@@ -442,7 +442,11 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   `--report` 与 `pnpm gates:roi` 也会显示该读数。超出预算时优先把慢步骤移回 D 组或做增量，不放宽预算。
 - pre-push 本地只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档在平台 PR 流水线与每日档；手动跑全套用 `pnpm check:premerge --full`，手动轻档用 `pnpm check:premerge --light`。
 - 降档必须被逐组念出来，跳过 ≠ 通过；本地全量单测、覆盖率、E2E、构建整档不作为本机凭证。
-- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
+- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
+
+##### 13.5.25.1 verify:changed 预算超时口径
+
+- `pnpm verify:changed` 每档有墙钟预算（默认 180s，`COMFY_VERIFY_BUDGET_MS` 可调）；到点按「没跑起来」（退 2）收，不把超时读成通过。预算值非法同样退 2 并点名。
 
 ### 13.6 分支与合并策略
 

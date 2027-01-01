@@ -35,7 +35,7 @@ pnpm exec oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs 
 # 自动修复
 pnpm lint:fix
 
-# 改动面上的可信增量校验:format / lint / typecheck / 受影响用例四档一串(本地首选入口)
+# 改动面上的可信增量校验：format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例（本地首选入口）
 pnpm verify:changed
 ```
 
