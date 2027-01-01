@@ -979,6 +979,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "windows")]
     fn write_new_version(root: &Path) {
         fs::write(root.join("app.exe"), b"new-exe").unwrap();
         fs::write(root.join(sidecar_name()), b"new-node").unwrap();
