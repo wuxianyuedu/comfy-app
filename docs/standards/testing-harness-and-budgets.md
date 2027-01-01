@@ -1,6 +1,6 @@
 # 测试与可观测性规范（分篇：统一测试脚手架与测试预算）
 
-> 本分篇承接 [11-测试与可观测性.md](11-测试与可观测性.md) 与 [testing-vitest-patterns.md](testing-vitest-patterns.md) 的 §11.29–§11.31：测试脚手架、边界 fake 与测试维护预算。
+> 本分篇承接 [11-测试与可观测性.md](11-测试与可观测性.md) 与 [testing-vitest-patterns.md](testing-vitest-patterns.md) 的 §11.29–§11.32：测试脚手架、边界 fake、测试维护预算与受影响面扇出预算。
 
 ### 11.29 统一测试脚手架：`tests/harness`
 
@@ -107,3 +107,39 @@
 `--json` 供机器读）；看单条耗时把 vitest JSON 报告喂给它：`pnpm exec vitest run --reporter=json
 --outputFile=<报告文件> <用例文件>` 后跑 `pnpm test:budget --slow <报告文件>`。自测在
 `tests/test-budget.test.ts`；数字与状态登记在 19 章 §19.3 的「测试文件维护预算」一行。
+
+### 11.32 受影响面扇出预算（哪些公共件一改就接近全量）
+
+**判据一句话**：单文件单独改动会拉动全量用例的 1/3 以上即「扇出热点」，必须逐条登记在
+`scripts/affected-tests/.affected-fanout-hotspots.json` 里（写清「为什么躲不开 / 下一步怎么收」）；
+登记了却已降到阈值以下的也要摘掉。执行者 `tests/affected-fanout-budget.test.ts`
+（固定清单成员 —— 热点漂移不在任何改动面上，只在碰到它时才跑等于它永远不被拦）。
+
+「受影响用例」的唯一判据是传递反向 import 闭包（§13.5.8），对高扇出公共件没有成本模型 ⇒
+改一行就等于跑半个库，而开发者只知道「这次要跑七百份」不知道为什么。本节把这件事变成
+**可读账 + 有门槛**：
+
+- **两条线**（`scripts/affected-tests/affected-fanout.mjs`，随全量用例数**现算**，不抄会过期的份数）：
+  热点线 = 全量 ≥ 33%（`FANOUT_HOT_RATIO`）、近全量线 = 全量 ≥ 50%（`FANOUT_NEAR_ALL_RATIO`）。
+  压线即进档；`affected` 是「单独改这一个文件会跑多少份（不含固定清单）」。
+- **默认就能看到**：`pnpm test:affected` 每次先打一行扇出摘要（受影响 N 份 / 全量 M 份、
+  `mode=subset|all`、最大一刀是谁）；`--report` 再打全景：按文件归因、全库热点 Top、
+  `mode=all/wide` 触发记录、本地止损出口。数走**同一条判决链**（`resolveAffectedTests`），
+  不另写第二份筛法。
+- **触发账**：`mode=all`（放弃收窄）那几跑记到本机 `.tmp/affected-tests/fanout-ledger.jsonl`
+  （一次一行，带时刻 / 改动面条数 / 受影响份数 / 放弃收窄的原因）—— 不入库（它记的是这台
+  检出的事，与 §13.5.8.3 的钩子耗时账同一条理由）。
+- **近全量不等于更难的改动**：扇出是**代价**，不是判据。判据能说的只有「这次的面有多大、
+  是哪几个文件撑起来的」；不许拿它阻断提交，也不许为了好看而静默收窄面。
+- **本地止损出口**（§11.28 同一口径）：改到热点文件时本机别跑整格，只点名跑要定向的那几份
+  `pnpm exec vitest run --no-file-parallelism <文件…>`；受影响格由平台 PR 跑；按名字跑全量
+  是显式档 `pnpm test:full`。
+
+**闸门与治理方向**：新增热点不登记 ⇒ 守卫用例红（判据的面是现算的，不是一张手写表）；
+登记表里留一条已降到线下的 ⇒ 也红（表记的是**现在**的热点）。治理的三条路按代价从低到高：
+① 拆 **barrel 放大**（`export *` 转发让根与叶子扇出相同 —— 现有实例：`src/lib/media/size-presets.ts`
+与它转发的三份）；② 把纯工具的**语义分区**（按用途拆导出面，让只用一个格式的消费方不必拉整份）；
+③ 认账（登记理由写清「为什么躲不开」，改动按近全量对待）。
+
+**现量入口**：`pnpm test:affected --report`（要改动面）与 `tests/affected-fanout-budget.test.ts`
+的现算（无改动面也能量）。读数与档位登记在 19 章 §19.3 的「受影响面扇出」一行。
