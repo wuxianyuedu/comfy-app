@@ -44,6 +44,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
+import { writeStdout } from "../lib/gate.mjs";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
 
@@ -399,7 +400,7 @@ function main() {
           : `        这一档现在**欠**一次自证（判据若跑在钩子里，这一次会被拦下）：\n${result.problems
               .map((p) => `      · ${p}\n`)
               .join("")}`;
-      process.stdout.write(
+      writeStdout(
         `[freshness] ${track.label}：${reading}\n${result.records
           .map((r) => `            ${r.key}：who=${r.who || "(未写)"}；how=${r.how || "(未写)"}\n`)
           .join("")}${owed}`,
@@ -414,7 +415,7 @@ function main() {
      * 与「账还没入库」是两件事 —— 此前把两者写在一起，于是新加的非 daily 档
      * 在账文件缺席时会直接走 `runGate` 报「没有记录」并阻断本人做不到的事）。 */
     if (!fs.existsSync(path.join(ROOT, track.ledger))) {
-      process.stdout.write(
+      writeStdout(
         `  [warn] ${track.label}：还没有账文件（${track.ledger}）—— 宽限期只提醒、不阻断。` +
           `跑一次 \`${track.run}\` 会留下第一条凭证。\n`,
       );
@@ -434,7 +435,7 @@ function main() {
       );
       continue;
     }
-    process.stdout.write(
+    writeStdout(
       `  [ok] ${track.label}：每档都有主（${reading}）${
         result.ciStage
           ? ` —— **执行者在平台侧**：每日档 \`${result.ciStage}\`，本地这一档不拦、只留读数\n`

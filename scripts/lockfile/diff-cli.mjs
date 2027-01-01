@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { diffLockfiles, isEmptyDiff } from "./lock-diff.mjs";
 import { renderDriftReport } from "./render-lock-diff.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** `--installed` / `--root` / `--max-per-section` 三个旗标（缺省即上面那三格）。
  *
@@ -39,7 +40,7 @@ function parseArgs(argv) {
 }
 
 function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseArgs(scriptArgs());
   const rootLock = path.join(args.root, "pnpm-lock.yaml");
   if (!args.installed || !fs.existsSync(args.installed)) {
     console.error(

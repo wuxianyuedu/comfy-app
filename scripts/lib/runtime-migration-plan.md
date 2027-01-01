@@ -6,17 +6,17 @@
 > 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；
 > 份数一律现算，别在政策里抄一份会过期的数。
 
-待迁移面：`scripts/` 下 673 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 685 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 进度
 
-- 待迁移面：**673 份** = 仍待迁（命中至少一条形态）**286 份** + 干净（一条都不占）**387 份**
-- 其中已 import 公共层的脚本：**18 / 673 份**（与上一行的两类口径不同、可重叠，**不可相加**）
-- 三条形态命中合计：**432 份次**（较上一批 −1）
+- 待迁移面：**685 份** = 仍待迁（命中至少一条形态）**268 份** + 干净（一条都不占）**417 份**
+- 其中已 import 公共层的脚本：**39 / 685 份**（与上一行的两类口径不同、可重叠，**不可相加**）
+- 三条形态命中合计：**405 份次**（较上一批 −27）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **81 份** · 上一批 82 份 · 较上批 −1 → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite`（裸 process.stdout.write）：剩余 **148 份** · 上一批 148 份 · 较上批 0 → `lib/gate.mjs 的 emitGateResult / formatGateJson`
-- `argvSlice`（自取 process.argv.slice(2)）：剩余 **203 份** · 上一批 203 份 · 较上批 0 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **73 份** · 上一批 81 份 · 较上批 −8 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite`（裸 process.stdout.write）：剩余 **140 份** · 上一批 148 份 · 较上批 −8 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice`（自取 process.argv.slice(2)）：剩余 **192 份** · 上一批 203 份 · 较上批 −11 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。
 
@@ -27,8 +27,8 @@
 
 ### B1 · 小域（1~3 份）（风险 低 · 目标第 1 周）
 
-- 剩余：**18 份**（argvSlice 11 / spawnDirect 8 / stdoutWrite 8）
-- 域：`tw4` 3 份 · `base-check` 2 份 · `dev-drive` 2 份 · `e2e` 2 份 · `freshness` 2 份 · `lockfile` 2 份 · `reformat` 2 份 · `dev-next` 1 份 · `doctor` 1 份 · `work-status` 1 份
+- 剩余：**0 份**
+- 域：
 - 为什么这一批：域小、调用面窄，改坏了代价最小；先用这批把批次流程跑通（迁 → --update → --write-plan）。
 
 ### B2 · 中件域（运维 / 产物 / 交付 / 文档）（风险 中 · 目标第 2 周）
@@ -75,9 +75,9 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**81 份** → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite` — 裸 process.stdout.write：**148 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson`
-- `argvSlice` — 自取 process.argv.slice(2)：**203 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**73 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite` — 裸 process.stdout.write：**140 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice` — 自取 process.argv.slice(2)：**192 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 ## 按域待迁移份数
 
@@ -92,16 +92,6 @@
 - `launcher-core`（启动编排（壳 / 端口 / 进程））：8 份
 - `docs`（文档与 changelog 工具）：7 份
 - `platform`（CNB 平台协作）：4 份
-- `tw4`（Tailwind v4 扫描）：3 份
-- `base-check`（被拦下时的基线复算）：2 份
-- `dev-drive`（开发盘探测）：2 份
-- `e2e`（端到端编排）：2 份
-- `freshness`（新鲜度账）：2 份
-- `lockfile`（lockfile 守卫）：2 份
-- `reformat`（格式化提交分离）：2 份
-- `dev-next`（开发下一步聚合）：1 份
-- `doctor`（环境体检）：1 份
-- `work-status`（开发状态总览）：1 份
 
 ## 逐文件（按域）
 
@@ -405,51 +395,3 @@
 - `scripts/platform/agent-film.mjs` — argvSlice / stdoutWrite
 - `scripts/platform/agent-index.mjs` — argvSlice / spawnDirect / stdoutWrite
 - `scripts/platform/session-report.mjs` — argvSlice / stdoutWrite
-
-### tw4（Tailwind v4 扫描）— 3 份
-
-- `scripts/tw4/tw4-canonical-codemod.cjs` — argvSlice
-- `scripts/tw4/tw4-canonical-report.mjs` — argvSlice
-- `scripts/tw4/tw4-spacing-canonical.mjs` — argvSlice / spawnDirect
-
-### base-check（被拦下时的基线复算）— 2 份
-
-- `scripts/base-check/hook-steps.mjs` — spawnDirect
-- `scripts/base-check/merge-state-report.mjs` — stdoutWrite
-
-### dev-drive（开发盘探测）— 2 份
-
-- `scripts/dev-drive/dev-drive-probe.mjs` — spawnDirect
-- `scripts/dev-drive/dev-drive-tune.mjs` — argvSlice / spawnDirect / stdoutWrite
-
-### e2e（端到端编排）— 2 份
-
-- `scripts/e2e/e2e-run-playwright.mjs` — spawnDirect
-- `scripts/e2e/e2e-run.mjs` — argvSlice / stdoutWrite
-
-### freshness（新鲜度账）— 2 份
-
-- `scripts/freshness/freshness-gate.mjs` — stdoutWrite
-- `scripts/freshness/freshness-ledger-sync.mjs` — spawnDirect
-
-### lockfile（lockfile 守卫）— 2 份
-
-- `scripts/lockfile/deps-diff.mjs` — argvSlice / stdoutWrite
-- `scripts/lockfile/diff-cli.mjs` — argvSlice
-
-### reformat（格式化提交分离）— 2 份
-
-- `scripts/reformat/reformat-per-commit.mjs` — spawnDirect
-- `scripts/reformat/reformat-scan-core.mjs` — argvSlice / spawnDirect
-
-### dev-next（开发下一步聚合）— 1 份
-
-- `scripts/dev-next/dev-next.mjs` — argvSlice / stdoutWrite
-
-### doctor（环境体检）— 1 份
-
-- `scripts/doctor/doctor.mjs` — argvSlice / stdoutWrite
-
-### work-status（开发状态总览）— 1 份
-
-- `scripts/work-status/work-status.mjs` — argvSlice / stdoutWrite

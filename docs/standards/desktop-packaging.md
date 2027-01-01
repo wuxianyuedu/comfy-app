@@ -324,16 +324,37 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 > 那是镜像仓 commit），判据补「缺字段即 400」的反面与「首次创建走完整条上传链」两端。
 > 400 不是 403 ⇒ 令牌权限没问题，别去动 `CNB_RELEASE_TOKEN`。
 
-> ⚠️ **（2026-11-18）起触发面再补一口：GA 侧 `push`（master + paths）**：壳相关内容
-> （`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs` 等装配链脚本）合入
-> master 即自动构建一次，不等每晚 03:37 的定时档。镜像格把 CNB master 的 squash 合并以
-> `--force` 推到镜像仓默认分支（force push 必触发 push 事件，§7.7.1 已坐实），push 事件的
-> paths 按 before/after compare 取这一次合并的改动面；compare 解析不了 before（force-push
-> 边缘形态）时 GitHub 按「全部变更」处理 ⇒ 宁可多建不漏建，与「master 上永远有最新壳」
-> 同向。paths 刻意**不收 `src/**`**：嵌入包里的前端由定时档兜底刷新，别让每次前端合并都付
-> 一次 Windows 全量构建。定时档保留不动；push 触发与定时 / 手点口共用 `package` 并发锁
-> （cancel-in-progress），更新的一跑掐掉在跑的旧跑。触发面由 `tests/ci-ga-trigger-map.test.ts`
-> 钉住。
+> ⚠️ **（2026-11-18）起触发面再补一口：GA 侧 `push`（master + paths）**：改了「桌包内容或
+> 它的装配链」的输入、合入 master 即自动构建一次，不等每晚 03:37 的定时档。镜像格把 CNB
+> master 的 squash 合并以 `--force` 推到镜像仓默认分支（force push 必触发 push 事件，
+> §7.7.1 已坐实），push 事件的 paths 按 before/after compare 取这一次合并的改动面；
+> compare 解析不了 before（force-push 边缘形态）时 GitHub 按「全部变更」处理 ⇒ 宁可多建
+> 不漏建，与「master 上永远有最新壳」同向。
+>
+> paths 分四类（逐条钉在 `tests/ci-ga-trigger-map.test.ts`）：
+>
+> - **壳与装配链**：`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs`、
+>   `scripts/sidecar-name.mjs`、`scripts/standalone-private-inputs.mjs`、
+>   `scripts/launcher-core/splash-assets.mjs`、`scripts/build/**` —— 改了它们，壳本体或
+>   `src-tauri/static` 那份内嵌载荷就变了。
+> - **依赖与构建配置**：`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、
+>   `next.config.js` —— 这四件决定 `pnpm build` 产出的 standalone 载荷与内嵌 `node_modules`
+>   （与 `scripts/ci/ci-deps-face.mjs` 的 `DEP_FILES` 同一份）。此前这四件不在面里，依赖升级
+>   或 Next 配置改动合入 master 不触发构建，只能等次日的定时档。
+> - **构建链判据**：`scripts/gates/check-standalone-contents.cjs`、
+>   `scripts/gates/check-bundle-budget.cjs`、`scripts/devtools/smoke-executor-host-standalone.mjs`
+>   —— `pnpm build` 的收尾三步（`package.json` 的 `build` 脚本里逐条点名），改它们等于改构建步。
+> - **本 workflow 自身**：`.github/workflows/package-desktop.yml`。
+>
+> 刻意**不收 `src/**`**：嵌入包里的前端由定时档兜底刷新，别让每次前端合并都付一次 Windows
+> 全量构建。依赖那一类是有代价的取舍，读数摆在这里：`git log --since=2026-12-02
+> --until=2027-01-01` 这 1,247 笔合并里，旧触发面命中 **49** 笔（21 天有触发，有触发的日子
+> 平均 2.3 笔、单日峰值 6 笔），补上上面三类后命中 **117** 笔（27 天有触发，平均 4.3 笔、
+> 单日峰值 16 笔）；同一把 `package` 并发锁是 `cancel-in-progress`，同一时刻只有最新一跑
+> 在跑。面是逐条点名的精确路径，**不往目录级通配符扩**：同一批读数里补一条 `scripts/lib/**`
+> 会变成 224 笔、`scripts/ci/**` 223 笔（间接依赖被一并算进来），所以这类扩面不做 —— 改间接
+> 依赖仍然由每日定时档刷新。定时档保留不动；push 触发与定时 / 手点口共用 `package` 并发锁，更新的一跑
+> 掐掉在跑的旧跑。
 
 **发布档的触发与「三平台」现状（2026-10-31）**：设计里曾写「`tag: v*` 触发发布档、
 三平台（ubuntu / windows / macOS）打包，20–40min」—— 那是**前瞻**，不是今天的形状，也**不**

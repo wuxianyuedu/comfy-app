@@ -10,26 +10,15 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { removeTreeWithRetry } from "../scripts/lib/rm-tree.mjs";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import { copyGateDeps } from "./helpers/gate-repo";
-
-/** 本文件造出来的临时目录（probeRepo / runInScratchGit）；用例结束统一收尾。 */
-const tempDirs: Array<string> = [];
-
-afterAll(() => {
-  for (const dir of tempDirs.splice(0)) {
-    /* 夹具里起过 `git init` / `git add`（对象文件只读），Windows 上裸 rmSync 会
-     * EPERM 半途而废 ⇒ 走 chmod 重试的同一份出口。 */
-    removeTreeWithRetry(dir);
-  }
-});
 
 const REPO_ROOT = resolve(".");
 const AGG = join(REPO_ROOT, "scripts", "gates", "run-ast-gates.cjs");
@@ -80,52 +69,56 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
      * 等式本身（同一份输入 ⇒ 两边逐字节相同）没有改变，改变的是**喂什么输入**；判据的扫描根由脚本自己的 `__dirname/..` 决定，所以把脚本与探针
      * 一起放进临时仓库就够（与 `tests/form-field-wiring-gate.test.ts` 同一个样板）。 */
     const repo = probeRepo();
-    const agg = repo.run(["scripts/gates/run-ast-gates.cjs"]);
-    const fromAgg = gateLines(agg.output);
+    try {
+      const agg = repo.run(["scripts/gates/run-ast-gates.cjs"]);
+      const fromAgg = gateLines(agg.output);
 
-    const fromSingles: Array<string> = [];
-    for (const g of GATES) {
-      const { output } = repo.run([`scripts/${g}`]);
-      fromSingles.push(...output.split("\n").filter((l) => l.length > 0));
-    }
+      const fromSingles: Array<string> = [];
+      for (const g of GATES) {
+        const { output } = repo.run([`scripts/${g}`]);
+        fromSingles.push(...output.split("\n").filter((l) => l.length > 0));
+      }
 
-    expect(fromAgg).toEqual(fromSingles);
-    /* 对拍**不许在两边都空转**：全空也「逐字节相同」。至少要有一条真走了违规分支
-     * （探针就是为它准备的），否则这条等式会退化成「两个空输出相等」。 */
-    expect(fromAgg.join("\n")).toContain("违规");
+      expect(fromAgg).toEqual(fromSingles);
+      /* 对拍**不许在两边都空转**：全空也「逐字节相同」。至少要有一条真走了违规分支
+       * （探针就是为它准备的），否则这条等式会退化成「两个空输出相等」。 */
+      expect(fromAgg.join("\n")).toContain("违规");
 
-    /* 上面那次的输入让 5 条红 ⇒ 聚合档会打**失败收尾段**（`逐条复验` + 每条的复验命令）。
-     * 这一段是聚合档自己的输出，所以每一行都必须带 `[ast-gates]` 前缀 —— 否则
-     * `gateLines()` 会把它们算进「判定代码的输出」而对拍失败。早期形态正是
-     * 「首行带前缀 + 续行缩进」，而老输入面（真仓库全量、永远全绿）走不到这一段，
-     * 于是一个只在**失败档**才出现的对拍差异**从未被发现**。 */
-    const lines = agg.output.split("\n");
-    const head = lines.findIndex((l) => l.includes("逐条复验"));
-    expect(head, "失败收尾段不见了 —— 探针没让任何判据红？").toBeGreaterThanOrEqual(0);
-    /* 收尾段 = 「逐条复验」那一行 + 紧随其后的复验命令行（形态固定：
-     * `  node scripts/gates/<判据脚本>`）。**只认这一段**，不要拿 `node scripts/` 泛匹配 ——
-     * 判据自己的输出里也有「先跑 node scripts/gates/check-*.cjs --update」这类提示行，
-     * 泛匹配会把它们一起圈进来（实测撞到过）。 */
-    const tail = lines.slice(head).filter((l) => l.trim() !== "");
-    const cmds = tail.filter((l) => /^\[ast-gates\]\s+node scripts\/\S+\.cjs$/.test(l));
-    expect(cmds.length, "复验命令一行都没有").toBeGreaterThan(0);
-    const knownScripts = new Set(GATES.map((g) => `scripts/${g}`));
-    for (const line of cmds) {
-      const scriptPath = line.replace(/^\[ast-gates\]\s+node\s+/, "");
-      expect(
-        knownScripts.has(scriptPath),
-        `复验命令少了 gates/ 路径段或指向未知脚本：${scriptPath}`,
-      ).toBe(true);
-      expect(
-        existsSync(join(repo.root, scriptPath)),
-        `复验命令指向不存在的脚本：${scriptPath}`,
-      ).toBe(true);
-    }
-    for (const line of tail) {
-      expect(
-        line.startsWith("[ast-gates]"),
-        `聚合档的收尾行没有 [ast-gates] 前缀，会被对拍当成判据自己的输出：${line}`,
-      ).toBe(true);
+      /* 上面那次的输入让 5 条红 ⇒ 聚合档会打**失败收尾段**（`逐条复验` + 每条的复验命令）。
+       * 这一段是聚合档自己的输出，所以每一行都必须带 `[ast-gates]` 前缀 —— 否则
+       * `gateLines()` 会把它们算进「判定代码的输出」而对拍失败。早期形态正是
+       * 「首行带前缀 + 续行缩进」，而老输入面（真仓库全量、永远全绿）走不到这一段，
+       * 于是一个只在**失败档**才出现的对拍差异**从未被发现**。 */
+      const lines = agg.output.split("\n");
+      const head = lines.findIndex((l) => l.includes("逐条复验"));
+      expect(head, "失败收尾段不见了 —— 探针没让任何判据红？").toBeGreaterThanOrEqual(0);
+      /* 收尾段 = 「逐条复验」那一行 + 紧随其后的复验命令行（形态固定：
+       * `  node scripts/gates/<判据脚本>`）。**只认这一段**，不要拿 `node scripts/` 泛匹配 ——
+       * 判据自己的输出里也有「先跑 node scripts/gates/check-*.cjs --update」这类提示行，
+       * 泛匹配会把它们一起圈进来（实测撞到过）。 */
+      const tail = lines.slice(head).filter((l) => l.trim() !== "");
+      const cmds = tail.filter((l) => /^\[ast-gates\]\s+node scripts\/\S+\.cjs$/.test(l));
+      expect(cmds.length, "复验命令一行都没有").toBeGreaterThan(0);
+      const knownScripts = new Set(GATES.map((g) => `scripts/${g}`));
+      for (const line of cmds) {
+        const scriptPath = line.replace(/^\[ast-gates\]\s+node\s+/, "");
+        expect(
+          knownScripts.has(scriptPath),
+          `复验命令少了 gates/ 路径段或指向未知脚本：${scriptPath}`,
+        ).toBe(true);
+        expect(
+          existsSync(join(repo.root, scriptPath)),
+          `复验命令指向不存在的脚本：${scriptPath}`,
+        ).toBe(true);
+      }
+      for (const line of tail) {
+        expect(
+          line.startsWith("[ast-gates]"),
+          `聚合档的收尾行没有 [ast-gates] 前缀，会被对拍当成判据自己的输出：${line}`,
+        ).toBe(true);
+      }
+    } finally {
+      repo.cleanup();
     }
   });
   it("7 条判据**每条都真跑**：每条自己的 OK/盘点行都在聚合档输出里逐条出现", () => {
@@ -197,28 +190,31 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
 /** 在临时 git 仓库里跑聚合档（只有给定的暂存文件），返回 `{code, output}`。 */
 function runInScratchGit(rel: Array<string>) {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-scratch-"));
-  tempDirs.push(dir);
-  const git = (...args: Array<string>) =>
-    spawnSync("git", args, {
-      cwd: dir,
-      encoding: "utf8",
-      env: gitSandboxEnv(),
-    });
-  git("init");
-  git("config", "user.email", "t@t.t");
-  git("config", "user.name", "t");
-  /* 宿主可能全局开着 `commit.gpgsign` 而没有可用密钥 —— 夹具不许假定读者的
-   * git 配置，就地关掉签名。 */
-  git("config", "commit.gpgsign", "false");
-  git("config", "tag.gpgsign", "false");
-  for (const r of rel) {
-    const abs = join(dir, r);
-    mkdirSync(join(abs, ".."), { recursive: true });
-    writeFileSync(abs, "## Added\n");
+  try {
+    const git = (...args: Array<string>) =>
+      spawnSync("git", args, {
+        cwd: dir,
+        encoding: "utf8",
+        env: gitSandboxEnv(),
+      });
+    git("init");
+    git("config", "user.email", "t@t.t");
+    git("config", "user.name", "t");
+    /* 宿主可能全局开着 `commit.gpgsign` 而没有可用密钥 —— 夹具不许假定读者的
+     * git 配置，就地关掉签名。 */
+    git("config", "commit.gpgsign", "false");
+    git("config", "tag.gpgsign", "false");
+    for (const r of rel) {
+      const abs = join(dir, r);
+      mkdirSync(join(abs, ".."), { recursive: true });
+      writeFileSync(abs, "## Added\n");
+    }
+    git("add", "-A");
+    git("commit", "-m", "x");
+    return run(AGG, ["--staged"], dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  git("add", "-A");
-  git("commit", "-m", "x");
-  return run(AGG, ["--staged"], dir);
 }
 
 /**
@@ -227,11 +223,11 @@ function runInScratchGit(rel: Array<string>) {
  * `typescript` 靠 `NODE_PATH` 指回本仓库（与 `ratchet-update-guards` 的 `AST_ENV` 同一招）：这 7 条走 CJS `require`，`NODE_PATH` 对它们是有效的。
  */
 function probeRepo(): {
+  cleanup: () => void;
   root: string;
   run: (argv: Array<string>) => { code: number; output: string };
 } {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-probe-"));
-  tempDirs.push(dir);
   /* 布局镜像真实仓库（#3930）：聚合档在 scripts/、6 条判据在 scripts/gates/ ——
    * 聚合档按 join(__dirname, gate.script) 引判据、判据按 __dirname 上两级找扫描根，平铺会两头落空。 */
   const scriptsDir = join(dir, "scripts");
@@ -256,6 +252,9 @@ function probeRepo(): {
     writeFileSync(abs, content);
   }
   return {
+    cleanup: () => {
+      rmSync(dir, { recursive: true, force: true });
+    },
     root: dir,
     run: (argv) => {
       const r = spawnSync(process.execPath, [join(dir, argv[0]!), ...argv.slice(1)], {

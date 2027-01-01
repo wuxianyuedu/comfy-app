@@ -646,26 +646,19 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
 - **三条门槛（确定性 / 快 / 本地可复现）逐条读数**：
   1. **确定性 ✓** —— 结论由这份树决定：两条路各起一次 drizzle 建两个临时库再比结构，
      不随节点负载 / 并发条数 / 网络抖动变。它**起子进程**（drizzle-kit ×2 + 幂等复核 ×1），
-     <<<<<<< Updated upstream
-     但读数**不是墙钟**而是结构差异 ⇒ 与 13 §13.6.4 那族（「读数在并发下不可信」）不同族。
-     原先的并发敏感点（真 `drizzle/` 的跨进程独占锁 `tests/helpers/repo-drizzle-lock.ts`）
-     \=======
      但读数**不是墙钟**而是结构差异 ⇒ 与 §13.5.21 那族（「读数在并发下不可信」）不同族。
-     原先的并发敏感点（真 `drizzle/` 的跨进程独占锁 helper，已移除）
-
-> > > > > > > Stashed changes
-> > > > > > > 已随 退役：挪真目录的旧夹具改为沙箱指路（`COMFY_DB_MIGRATIONS_DIR`，仓库根相对解析），
-> > > > > > > 本文件对真 `drizzle/` 只读，不再有「等不到锁退成没判过」的那一档。
-
-2. **快 ✓（带读数）** —— 本机实跑（Node 26.12.1 / vitest 5.0.5）：**7 条全绿**；
-   墙钟 **87s（首跑，drizzle-kit 冷）/ 53s（暖态）**，用例本身 51.4s / 48.7s。
-   对照门禁级别那条「全仓 ESLint（121s）那一量级属 L2」：
-   87s 在它**之下**，且这一格**不落在 PR 的关键路径上** —— 它进的是 GA `pr-gate.yml` 的
-   `typecheck-db-format` job（那一格**已经装好依赖**），**不新增一次 `pnpm install`、
-   不新增一个 job** ⇒ PR 的墙钟只在那一个 job 上多 ~1~1.5 min，而那一格本来就不是最长的一格。
-   ⚠️ 这条读数是**本机**的（Linux GA runner 上 drizzle-kit 起手更慢，估 2~3 min），
-   而那一格的 job 预算是 30 min —— 余量够，但**真实读数以平台那一跑为准**。
-3. **本地可复现 ✓** —— 一条命令：`pnpm exec vitest run tests/db-migrate-equivalence.test.ts`。
+     原先的并发敏感点（真 `drizzle/` 的跨进程独占锁 helper）已移除：挪真目录的旧夹具改为沙箱指路
+     （`COMFY_DB_MIGRATIONS_DIR`，仓库根相对解析），本文件对真 `drizzle/` 只读，不再有
+     「等不到锁退成没判过」的那一档。
+  2. **快 ✓（带读数）** —— 本机实跑（Node 26.12.1 / vitest 5.0.5）：**7 条全绿**；
+     墙钟 **87s（首跑，drizzle-kit 冷）/ 53s（暖态）**，用例本身 51.4s / 48.7s。
+     对照门禁级别那条「全仓 ESLint（121s）那一量级属 L2」：
+     87s 在它**之下**，且这一格**不落在 PR 的关键路径上** —— 它进的是 GA `pr-gate.yml` 的
+     `typecheck-db-format` job（那一格**已经装好依赖**），**不新增一次 `pnpm install`、
+     不新增一个 job** ⇒ PR 的墙钟只在那一个 job 上多 ~1~1.5 min，而那一格本来就不是最长的一格。
+     ⚠️ 这条读数是**本机**的（Linux GA runner 上 drizzle-kit 起手更慢，估 2~3 min），
+     而那一格的 job 预算是 30 min —— 余量够，但**真实读数以平台那一跑为准**。
+  3. **本地可复现 ✓** —— 一条命令：`pnpm exec vitest run tests/db-migrate-equivalence.test.ts`。
 
 - **落档的形状**（三处同批，缺一处就红）：
   - **执行者**：GA `.github/workflows/pr-gate.yml` 的 `typecheck-db-format` job 里那一步
@@ -747,7 +740,7 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
   .storybook` 等）**不区分文件是否被 git 跟踪**。探针几乎总要 `console.log`，顺手贴的
   disable 指令没压住东西时，再被 `reportUnusedDisableDirectives = "warn"`（起）
   按「死豁免」报一条 ⇒ `Found N warnings` + exit 1；`check:premerge` 继承 `lint`，
-  **推送那一跳跟着被拦**。现场：`tests/__tmp-parse-perf.test.ts`（文件头自述
+  **推送那一跳跟着被拦**。现场：一份 `tests/__tmp-*.test.ts` 临时探针（文件头自述
   「跑完即删」的上一个会话残留），按文件头自述删掉即绿。
 - **口径（按探针形态二选一）**：
   1. **默认落点是 `.workbuddy/`**（既有的本地临时目录：已入 `.gitignore`，不在 lint

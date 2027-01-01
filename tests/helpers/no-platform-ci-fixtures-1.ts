@@ -59,14 +59,13 @@ export function repoTopLevel(): Array<string> {
  * 以文本核对（不引 YAML 解析器：本文件每次提交都跑，加依赖不划算；匹配面窄到不误伤注释措辞）。
  */
 /**
- * 自托管临时镜像出口（2026-12-27 起，核时配额耗尽驱动）：两条镜像流水线**临时**迁到
- * 自托管 win（`namespace: group` + `tags: [win]`，不参与核时计费），并保留平台池原形态的
- * 回退留档。它们不吃 `*common` 锚点（runner / lock 全自带），所以锚点计数、锁计数两处要
- * 同额扣掉；名单不许泛化成「自带 runner 的都放行」（等于关掉判据）。
+ * 平台池镜像出口：push 镜像与 PR 档质量门禁里的镜像格同形，刻意上平台池跑（推送与派发
+ * 要出网 github.com，平台池出网更稳）。它们不吃 `*common` 锚点（runner / docker / lock
+ * 全自带），所以锚点计数、锁计数两处要同额扣掉；名单不许泛化成「自带 runner 的都放行」。
  */
-export const SELF_HOSTED_MIRROR_PIPELINES = ["GitHub master 镜像（自托管临时）"] as const;
+export const PLATFORM_POOL_MIRROR_PIPELINES = ["GitHub master 镜像（平台池）"] as const;
 
-/** 质量门禁（§13.5.36 迁平台池；2026-12-22 按业主指令迁回自托管 win，§13.5.40）：主列只剩站内回读一格，形态见专用 describe。 */
+/** 质量门禁（平台池）：主列只剩站内回读一格，形态见专用 describe。 */
 export const PR_GATE_PIPELINE = "质量门禁" as const;
 
 /* 判决链收敛后不再有第二条 CNB 回调 build。 */
@@ -117,8 +116,8 @@ export const CONFIG_SHAPE: Array<{ mustMatch: RegExp; why: string }> = [
     why: "顶层必须是「分支: { 事件: [流水线] }」形态（\u00231229 的根因是顶层直接写 stages:/jobs:，匹配不到任何事件）",
   },
   {
-    mustMatch: /namespace:\s*group\b/,
-    why: "必须声明 runner.namespace: group，否则会静默回落到计费的平台公共池",
+    mustMatch: /^\s*tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m,
+    why: "必须声明平台池标签 cnb:arch:amd64，流水线不能落到未声明的 runner 形态",
   },
   {
     mustMatch: /^\s*tags:\s*\n\s+-\s*\S+/m,
