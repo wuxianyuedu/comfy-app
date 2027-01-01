@@ -251,28 +251,7 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             ))}
           </div>
         </section>
-      ) : !serverOk ? (
-        <section>
-          <EmptyState
-            action={
-              <Button onClick={refresh} size="sm" variant="outline">
-                刷新
-              </Button>
-            }
-            className="bg-card"
-            description="服务端列表这一轮拉取失败，当前没有可显示的项目，请稍后刷新重试。"
-            icon={
-              <span
-                className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
-              >
-                <CanvasGlyph size={24} />
-              </span>
-            }
-            minHeightClass="min-h-90"
-            title="暂时无法加载项目"
-          />
-        </section>
-      ) : (
+      ) : serverOk ? (
         <section>
           <EmptyState
             action={
@@ -299,6 +278,27 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             }
             minHeightClass="min-h-90"
             title="还没有项目"
+          />
+        </section>
+      ) : (
+        <section>
+          <EmptyState
+            action={
+              <Button onClick={refresh} size="sm" variant="outline">
+                刷新
+              </Button>
+            }
+            className="bg-card"
+            description="服务端列表这一轮拉取失败，当前没有可显示的项目，请稍后刷新重试。"
+            icon={
+              <span
+                className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
+              >
+                <CanvasGlyph size={24} />
+              </span>
+            }
+            minHeightClass="min-h-90"
+            title="暂时无法加载项目"
           />
         </section>
       )}
