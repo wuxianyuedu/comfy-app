@@ -20,6 +20,7 @@ vi.mock("~/lib/core/logger", async (importOriginal) =>
 );
 const tdb = getTestDb();
 const createCaller = createCallerFactory(taskRouter);
+const EXEC_PAYLOAD = { "1": { class_type: "KSampler", inputs: { seed: 7 } } };
 
 beforeEach(() => {
   tdb.$reset();
@@ -39,6 +40,7 @@ describe("task.retry 并发与同镜头守卫", () => {
       workflowName: "wf-retry",
       params: { seed: 7 },
       error: "boom",
+      execPayload: EXEC_PAYLOAD,
     });
 
     const result = await createCaller(makeCtx()).retry({ id: "task-failed" });
@@ -54,6 +56,8 @@ describe("task.retry 并发与同镜头守卫", () => {
       userId: "user-a",
       projectId: null,
       shotId: null,
+      claimedBy: "inline",
+      execPayload: EXEC_PAYLOAD,
     });
     const original = tasks.find((row) => row["id"] === "task-failed");
     expect(original?.["params"]).toMatchObject({
@@ -75,6 +79,7 @@ describe("task.retry 并发与同镜头守卫", () => {
       status: "FAILED",
       prompt: "retry me",
       workflowName: "wf-retry",
+      execPayload: EXEC_PAYLOAD,
     });
     const caller = createCaller(makeCtx());
 
@@ -105,6 +110,7 @@ describe("task.retry 并发与同镜头守卫", () => {
       status: "FAILED",
       projectId: "project-1",
       shotId: "shot-1",
+      execPayload: EXEC_PAYLOAD,
     });
     seedTask(tdb, {
       id: "task-running",
@@ -130,6 +136,7 @@ describe("task.retry 并发与同镜头守卫", () => {
       id: "task-failed",
       userId: "user-a",
       status: "FAILED",
+      execPayload: EXEC_PAYLOAD,
     });
     const injected = armStatementFailure(
       (sql, method) => method === "run" && /update\s+"?task"?/i.test(sql) && /"params"/i.test(sql),

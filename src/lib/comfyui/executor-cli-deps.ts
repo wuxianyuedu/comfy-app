@@ -10,6 +10,7 @@ import type { ChildProcess } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { applyRawOverrides } from "./raw-overrides";
+import { forgetCliProc, recordCliProc } from "./cli-procs-ledger";
 
 /* 进度落库失败已留痕的任务（ISSUE #4268）：进度事件高频，每个任务只记第一次
  * 失败防刷屏；集合带上限（超限清空重来），不随任务数无界增长。 */
@@ -158,3 +159,28 @@ export const cliProcs: Map<string, ChildProcess> = (globalThis.comfyCliProcsV1 ?
   string,
   ChildProcess
 >());
+
+/** 登记一个在飞 comfy-cli 子进程：进进程内表 + 落跨进程账本（`cli-procs-ledger.ts`）。
+ *
+ *  账本是给**监督者**的：宿主崩溃后它那几个子进程已经不在宿主下面（POSIX 被 init
+ *  收养 / Windows 父进程终止后存活），「按宿主 pid 整树回收」抓不到它们，得照这份
+ *  账逐个收。**只由宿主进程写**（判据 `COMFYAPP_HOST_CLI_PROCS` 由宿主自己设；
+ *  Next 侧（inline）不设 ⇒ 写的是同一个默认路径，而 inline 的回收走 launcher
+ *  整树，不读这份账，两者互不干扰）。 */
+export function registerCliProc(taskId: string, child: ChildProcess): void {
+  cliProcs.set(taskId, child);
+  if (child.pid !== undefined) {
+    recordCliProc({ pid: child.pid, taskId });
+  }
+}
+
+/** 摘掉一个 comfy-cli 的登记（进程内表 + 跨进程账本），任务收口时调。 */
+export function unregisterCliProc(taskId: string): void {
+  const child = cliProcs.get(taskId);
+  cliProcs.delete(taskId);
+  if (child?.pid !== undefined) {
+    forgetCliProc({ pid: child.pid, taskId });
+    return;
+  }
+  forgetCliProc({ taskId });
+}

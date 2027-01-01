@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 
 import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
 import { kickQueue } from "~/lib/comfyui/executor-continuation";
+import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
 import { taskRepository } from "~/lib/core/repository";
 import { asRecord } from "~/lib/is-record";
 
@@ -30,6 +31,12 @@ export async function retryTaskForUser(input: {
         message: `该任务已重试过（新任务 ${retriedTaskId}），请到新任务查看；如需再次生成请复制为新任务`,
       });
     }
+    if (!original.execPayload) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "原任务缺少执行载荷（execPayload），无法重试；请重新发起生成",
+      });
+    }
     const created = await taskRepository.createRetryQueuedForUser({
       originalId: original.id,
       userId: input.userId,
@@ -44,6 +51,8 @@ export async function retryTaskForUser(input: {
       referenceImages: original.referenceImages ?? undefined,
       parentId: original.id,
       priority: original.priority,
+      claimedBy: resolveExecutorClaim(),
+      execPayload: original.execPayload,
     });
     if (created === null) {
       throw new TRPCError({

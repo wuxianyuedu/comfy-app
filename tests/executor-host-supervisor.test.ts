@@ -65,6 +65,34 @@ const HOST_STUB =
   "if (process.env.COMFYAPP_SUPERVISOR_TEST_EXIT_FIRST === '1' && lines === 1) process.exit(7);\n" +
   "setInterval(() => {}, 500);\n";
 
+/** 会拉起一个「长跑子进程模拟 comfy-cli」并把它记进跨进程账本的假宿主。
+ *
+ *  第一轮：起一个 `setInterval` 不停的长跑子进程（真正模拟在飞的 comfy-cli），把它的
+ *  pid 写进 `COMFYAPP_HOST_CLI_PROCS` 指的那份账本，然后**以非零码退出**（模拟宿主
+ *  崩溃：来不及清理自己的子进程）。第二轮：只记录启动，然后自己退出（不在本用例的
+ *  判据里）。
+ *
+ *  判据是：监督者重启**之前**必须把那个长跑子进程回收掉 —— 那时它已经不在旧宿主下面
+ *  （POSIX 被 init 收养），「按旧宿主 pid 整树回收」抓不到，只有账本认得出它。 */
+const HOST_STUB_WITH_LONG_CHILD =
+  "import fs from 'node:fs';\n" +
+  "import { spawn } from 'node:child_process';\n" +
+  "import path from 'node:path';\n" +
+  "const starts = process.env.COMFYAPP_SUPERVISOR_TEST_FILE;\n" +
+  "const ledger = process.env.COMFYAPP_HOST_CLI_PROCS;\n" +
+  "fs.appendFileSync(starts, JSON.stringify({ pid: process.pid, bootId: process.env.COMFYAPP_HOST_BOOT_ID }) + '\\n');\n" +
+  "const rounds = fs.readFileSync(starts, 'utf8').trim().split('\\n').length;\n" +
+  "if (rounds > 1) { setInterval(() => {}, 500); }\n" +
+  "else {\n" +
+  "  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 500);'], { stdio: 'ignore' });\n" +
+  "  fs.writeFileSync(process.env.COMFYAPP_SUPERVISOR_TEST_CHILD_PID, String(child.pid), 'utf8');\n" +
+  "  fs.mkdirSync(path.dirname(ledger), { recursive: true });\n" +
+  "  fs.writeFileSync(ledger, JSON.stringify([{ pid: child.pid, taskId: 't-crash' }]), 'utf8');\n" +
+  "  // 宿主崩溃：自己不清理那个子进程（真实形态：OOM / SIGKILL 走不到清理代码）\n" +
+  "  process.exit(7);\n" +
+  "}\n" +
+  "setInterval(() => {}, 500);\n";
+
 afterEach(() => {
   while (children.length > 0) {
     const child = children.pop();
@@ -119,6 +147,53 @@ describe("executor-host-supervisor", () => {
     expect(log).toContain("starting host attempt=2");
     expect(log).toContain("nextDelayMs=30");
   }, 30_000);
+
+  it("宿主崩溃遗留的长跑子进程（模拟 comfy-cli）→ 监督者重启前已整树回收", async () => {
+    const root = mkRoot(HOST_STUB_WITH_LONG_CHILD);
+    const starts = path.join(root, "starts.jsonl");
+    const childPidFile = path.join(root, "cli-child.pid");
+    const child = spawn(process.execPath, [SUPERVISOR], {
+      cwd: root,
+      env: {
+        ...process.env,
+        COMFY_EXECUTOR: "host",
+        COMFYAPP_HOST_BOOT_ID: "reap-stamp",
+        COMFYAPP_HOST_LOG: path.join(root, "log", "current", "services", "executor-host.log"),
+        COMFYAPP_HOST_CLI_PROCS: path.join(root, "cli-procs.json"),
+        COMFYAPP_HOST_RESTART_DELAY_MS: "30",
+        COMFYAPP_SUPERVISOR_TEST_FILE: starts,
+        COMFYAPP_SUPERVISOR_TEST_CHILD_PID: childPidFile,
+      },
+      stdio: "ignore",
+    });
+    children.push(child);
+
+    /* 等到第二轮宿主起来 —— 此刻监督者已经跑完「回收旧宿主遗留子进程」那一跳。 */
+    await expect
+      .poll(() => readJsonLines(starts).length, { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(2);
+    const longChildPid = Number.parseInt(fs.readFileSync(childPidFile, "utf8").trim(), 10);
+    expect(Number.isInteger(longChildPid) && longChildPid > 0).toBe(true);
+    /* 那个子进程此刻必须已经不在（被监督者按账本整树回收过）。 */
+    await expect
+      .poll(
+        () => {
+          try {
+            process.kill(longChildPid, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 5000 },
+      )
+      .toBe(false);
+    const log = fs.readFileSync(
+      path.join(root, "log", "current", "services", "executor-host.log"),
+      "utf8",
+    );
+    expect(log).toContain(`reap stale cli pid=${longChildPid}`);
+  }, 40_000);
 
   it("宿主被 SIGKILL → 监督者拉起新进程（人为杀掉宿主后可恢复）", async () => {
     const root = mkRoot(HOST_STUB);

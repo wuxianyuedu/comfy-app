@@ -28,6 +28,7 @@ import {
 } from "../sqlite/sqlite-pragmas";
 import { configureDispatch, claimAndDispatchOnce } from "./executor-dispatch";
 import { configureExecutorCli, cliProcs } from "./executor-cli";
+import { reapInFlightCliProcs } from "./cli-procs-shutdown";
 import { configureExecutorFinalize } from "./executor-finalize";
 import { configureExecutorWs } from "./executor-ws";
 import { getView, interrupt, resolveComfyBase } from "./client";
@@ -83,6 +84,7 @@ export {
   isSchemaReady,
   killProcessTree,
   logger,
+  reapInFlightCliProcs,
   resolveComfyBase,
   startReaper,
 };
