@@ -6,6 +6,7 @@ import { pythonForensics } from "../../scripts/ci/ci-toolchain-python.mjs";
 import {
   cargoForensics,
   nodeAllowed,
+  nodeVerdict,
   parseVersion,
 } from "../../scripts/ci/ci-toolchain-selfcheck.mjs";
 import { pythonCandidates, pythonProbeArgs } from "../../src/lib/process/python-candidates";
@@ -86,11 +87,23 @@ describe("工具链自证：engines.node 的区间", () => {
     expect(parseVersion("(node 不可用)")).toBeNull();
   });
 
-  it("读不到版本时 nodeAllowed 不假装通过", () => {
-    const v = parseVersion("(node 不可用)");
-    if (v) {
-      throw new Error("这一格应当读不出版本");
-    }
+  it("读不到版本时判「node 不可用」，不把 `null` 交给 nodeAllowed", () => {
+    /* 「这一格的 node 够不够用」只有一份判定（`nodeVerdict`），它答的是**两件不同的事**：
+     * 「没探到 node」（退出码非 0 / 输出里没有 `x.y.z`）与「版本不在范围内」。
+     * 前者绝不能把 `null` 交给 `nodeAllowed`（它按 `v.major` 取字段，会抛 TypeError），
+     * 也不能被读成「放行」。 */
+    expect(nodeVerdict({ ok: false, out: "" })).toBe("node 不可用");
+    expect(nodeVerdict({ ok: true, out: "(node 不可用)" })).toBe("node 不可用");
+  });
+
+  it("读得到版本时只答够不够用：够用回 null，不够用带上实际版本", () => {
+    expect(nodeVerdict({ ok: true, out: "v26.15.1" })).toBeNull();
+    const bad = nodeVerdict({ ok: true, out: "v26.12.0" });
+    expect(bad, "下界之下的版本必须被判出来").toContain("不在 engines.node 范围内");
+    /* 判红那一行带上的是**声明的下界**，且不另抄一份字面量：与 `package.json` 的
+     * `engines.node` 对不上就是那一行又在说假话（声明收紧过的那一次现场）。 */
+    expect(bad).toContain("v26.12.0");
+    expect(bad).toContain(`（${readEnginesNode(JSON.parse(read("package.json")))}）`);
   });
 });
 /**
