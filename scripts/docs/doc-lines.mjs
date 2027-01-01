@@ -45,7 +45,6 @@ const { ROOT: FACT_ROOT, SCOPED_DOCS } = require("./doc-facts.cjs");
 
 /** 夹具注入（用例）：只换「读哪棵树」，认文档仍用同一份 `SCOPED_DOCS`。 */
 const ROOT = process.env["DOC_LINES_ROOT"] || FACT_ROOT;
-const GIT_PATH = ["-c", "core.quotePath=false"];
 
 /**
  * 读一次 git（同步、不回显、超时按失败收）。
@@ -61,10 +60,7 @@ function gitText(args, root) {
     echo: false,
     stdio: ["ignore", "pipe", "ignore"],
   });
-  if (r.error || r.status !== 0) {
-    return { ok: false, out: "" };
-  }
-  return { ok: true, out: r.stdout };
+  return r.error || r.status !== 0 ? { ok: false, out: "" } : { ok: true, out: r.stdout };
 }
 
 /** 软预算线（行）—— 与 `docs/standards/README.md`「超大章拆分分篇」那条口径同一处。 */
@@ -138,39 +134,18 @@ export function linesOf(rel, root = ROOT) {
  * @returns {{rel: string, before: number | null, after: number | null, ok: true, reason: ""} | {rel: string, before: number | null, after: number | null, ok: false, reason: string}}
  */
 export function judgeBudget(rel, before, after) {
-  if (after === null) {
-    return { rel, before, after, ok: true, reason: "" };
-  }
   const ceiling =
     before === null ? SOFT_BUDGET.limit : before > SOFT_BUDGET.remind ? before : SOFT_BUDGET.limit;
-  if (after <= ceiling) {
+  if (after === null || after <= ceiling) {
     return { rel, before, after, ok: true, reason: "" };
   }
+  let reason = `${before} → ${after} 行，超过上限 ${SOFT_BUDGET.limit} 行`;
   if (before === null) {
-    return {
-      rel,
-      before,
-      after,
-      ok: false,
-      reason: `新增文档 ${after} 行 > 上限 ${SOFT_BUDGET.limit} 行`,
-    };
+    reason = `新增文档 ${after} 行 > 上限 ${SOFT_BUDGET.limit} 行`;
+  } else if (before > SOFT_BUDGET.remind) {
+    reason = `${before} 行已过提醒线 ${SOFT_BUDGET.remind}，不得增长（现 ${after} 行）`;
   }
-  if (before > SOFT_BUDGET.remind) {
-    return {
-      rel,
-      before,
-      after,
-      ok: false,
-      reason: `${before} 行已过提醒线 ${SOFT_BUDGET.remind}，不得增长（现 ${after} 行）`,
-    };
-  }
-  return {
-    rel,
-    before,
-    after,
-    ok: false,
-    reason: `${before} → ${after} 行，超过上限 ${SOFT_BUDGET.limit} 行`,
-  };
+  return { rel, before, after, ok: false, reason };
 }
 
 /**
@@ -181,7 +156,8 @@ export function judgeBudget(rel, before, after) {
 function stagedChangedDocs(root) {
   const r = gitText(
     [
-      ...GIT_PATH,
+      "-c",
+      "core.quotePath=false",
       "diff",
       "--cached",
       "--name-only",
@@ -216,10 +192,9 @@ function baselineLines(ref, rel, root) {
     return { ok: true, lines: null };
   }
   const shown = gitText(["show", `${ref}:${rel}`], root);
-  if (!shown.ok) {
-    return { ok: false, reason: `读不到基线版本 ${ref}:${rel}` };
-  }
-  return { ok: true, lines: linesFromText(shown.out) };
+  return shown.ok
+    ? { ok: true, lines: linesFromText(shown.out) }
+    : { ok: false, reason: `读不到基线版本 ${ref}:${rel}` };
 }
 
 /**
@@ -285,14 +260,31 @@ export function checkBudget(options = {}) {
     via = `${candidate} 的分叉点`;
   }
   const diff = gitText(
-    [...GIT_PATH, "diff", "--name-only", "--no-renames", ref, "--", "docs/standards"],
+    [
+      "-c",
+      "core.quotePath=false",
+      "diff",
+      "--name-only",
+      "--no-renames",
+      ref,
+      "--",
+      "docs/standards",
+    ],
     root,
   );
   if (!diff.ok) {
     return { ok: false, reason: `读不到相对 ${ref} 的改动面（git diff 失败）` };
   }
   const untracked = gitText(
-    [...GIT_PATH, "ls-files", "--others", "--exclude-standard", "--", "docs/standards"],
+    [
+      "-c",
+      "core.quotePath=false",
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "docs/standards",
+    ],
     root,
   );
   if (!untracked.ok) {
