@@ -358,6 +358,16 @@ describe("整份读（没有 Range）", () => {
     // 断开信号传到真正干活的流：未读的 body 也被释放，不靠 GC 兜底。
     expect(createdStreams[0]?.destroyed).toBe(true);
   });
+
+  it("SVG/HTML 等主动内容强制下载并带 CSP sandbox（防同源脚本执行）", async () => {
+    putFile("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>");
+    const res = await get(["materials", "s1", "images", "x.svg"]);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(res.headers.get("Content-Disposition")).toBe("attachment");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+  });
 });
 
 describe("CAS 逻辑地址 objects/sha256/<前两位>/<完整 sha256>", () => {

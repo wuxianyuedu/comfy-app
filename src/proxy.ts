@@ -61,12 +61,8 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  /* 第一条是原来的「除内部资源与带点路径」声明，保留 = 保留「哪些路径走代理」的落点。
-   * 第二、三条是产物前缀：第一条把带 `.` 的路径排除（不动静态资源），而产物 URL
-   * 带扩展名，所以必须单独列出。 */
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|monitoring|.*[.].*).*)",
-    "/generated",
-    "/generated/:path*",
-  ],
+  /* 排除 Next 内部静态资源与监控探针；其余路径（含带扩展名的 /api/generated/**
+   * 产物文件）都走代理，以便拿到逐请求 CSP。不能用「带点路径一刀切排除」——
+   * 产物 URL 本来就带扩展名，那样会让 SVG/HTML 之类主动内容失去 CSP 兜底。 */
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|monitoring).*)"],
 };
