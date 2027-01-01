@@ -233,6 +233,36 @@ fn backup_dir(dir: &Path) -> PathBuf {
     dir.join(BACKUP_DIR)
 }
 
+/// 清理更新备份目录与崩溃残留的临时备份目录（仅在状态已确认健康后调用）。
+fn cleanup_backup_artifacts(dir: &Path) {
+    let backup = backup_dir(dir);
+    if backup.exists() {
+        if let Err(e) = fs::remove_dir_all(&backup) {
+            log::warn!(
+                "[ComfyAPP] 清理更新备份目录失败（{}）：{e}",
+                backup.display()
+            );
+        }
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let prefix = format!("{BACKUP_DIR}.staging-");
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.starts_with(&prefix) {
+            continue;
+        }
+        let path = entry.path();
+        if let Err(e) = fs::remove_dir_all(&path) {
+            log::warn!(
+                "[ComfyAPP] 清理更新备份临时目录失败（{}）：{e}",
+                path.display()
+            );
+        }
+    }
+}
+
 fn receipt_path(dir: &Path) -> PathBuf {
     dir.join(RECEIPT_FILE)
 }
@@ -708,10 +738,10 @@ fn verify_rollback_confirmation(
     Ok(())
 }
 
-/// 前端确认应用已健康启动后调用：清除 pending 状态。
+/// 前端确认核心服务已健康启动后调用：清除 pending 状态并清理备份产物的磁盘占用。
 ///
 /// 版本不匹配（回滚后运行的是旧版本）时，必须拿到 helper 成功回执且主程序哈希与
-/// 备份清单一致才清除；否则保留 pending 供下次重试或人工恢复。
+/// 备份清单一致才清除；否则保留 pending 与备份供下次重试或人工恢复。
 pub fn mark_healthy_at(
     dir: &Path,
     current_version: &str,
@@ -723,10 +753,20 @@ pub fn mark_healthy_at(
         && state.boot_attempts == 0
         && state.backup_exe_path.is_none()
     {
+        if loaded.diagnostic.is_none() {
+            cleanup_backup_artifacts(dir);
+        }
         return Ok(());
     }
     if let Some(target) = state.pending_target_version.as_deref() {
         if target != current_version {
+            if let Some(previous) = state.previous_version.as_deref() {
+                if previous != current_version {
+                    return Err(format!(
+                        "当前版本 {current_version} 既不等于待确认目标版本 {target}，也不等于回滚前版本 {previous}，保留 pending"
+                    ));
+                }
+            }
             verify_rollback_confirmation(dir, &state, current_exe)?;
         }
     }
@@ -740,6 +780,7 @@ pub fn mark_healthy_at(
     state.last_rollback_error = None;
     save_state_at(dir, &state)?;
     let _ = fs::remove_file(receipt_path(dir));
+    cleanup_backup_artifacts(dir);
     Ok(())
 }
 
@@ -1301,6 +1342,81 @@ mod tests {
         assert_eq!(loaded.state.pending_target_version, None);
         assert_eq!(loaded.state.boot_attempts, 0);
         assert!(!receipt_path(fx.state.path()).exists());
+        assert!(
+            !backup_dir(fx.state.path()).exists(),
+            "回滚确认清除 pending 后必须删除备份目录"
+        );
+    }
+
+    #[test]
+    fn mark_healthy_for_target_version_cleans_backup_and_staging() {
+        let fx = fixture("healthy-cleanup");
+        prepare_update_at(
+            fx.state.path(),
+            fx.install.path(),
+            &fx.exe,
+            "2.0.0".to_string(),
+            "1.0.0".to_string(),
+        )
+        .unwrap();
+        let staging = fx
+            .state
+            .path()
+            .join(format!("{BACKUP_DIR}.staging-leftover"));
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(staging.join("app.exe"), b"stale").unwrap();
+        assert!(backup_dir(fx.state.path()).is_dir());
+        assert!(staging.is_dir());
+
+        mark_healthy_at(fx.state.path(), "2.0.0", &fx.exe).unwrap();
+
+        let loaded = load_state_at(fx.state.path());
+        assert_eq!(loaded.state.pending_target_version, None);
+        assert_eq!(loaded.state.backup_exe_path, None);
+        assert_eq!(loaded.state.backup_manifest_path, None);
+        assert!(!backup_dir(fx.state.path()).exists());
+        assert!(!staging.exists());
+    }
+
+    #[test]
+    fn mark_healthy_rejects_unrelated_version_and_keeps_backup() {
+        let fx = fixture("healthy-version-mismatch");
+        let state = prepare_update_at(
+            fx.state.path(),
+            fx.install.path(),
+            &fx.exe,
+            "2.0.0".to_string(),
+            "1.0.0".to_string(),
+        )
+        .unwrap();
+        let manifest_path = PathBuf::from(state.backup_manifest_path.clone().unwrap());
+        let total = u32::try_from(load_manifest_at(&manifest_path).unwrap().files.len()).unwrap();
+        write_receipt(fx.state.path(), true, total, None);
+
+        let err = mark_healthy_at(fx.state.path(), "3.0.0", &fx.exe).unwrap_err();
+        assert!(err.contains("当前版本 3.0.0"), "{err}");
+        let loaded = load_state_at(fx.state.path());
+        assert_eq!(
+            loaded.state.pending_target_version.as_deref(),
+            Some("2.0.0")
+        );
+        assert!(backup_dir(fx.state.path()).exists());
+        assert!(receipt_path(fx.state.path()).exists());
+    }
+
+    #[test]
+    fn mark_healthy_without_pending_cleans_stale_backup_artifacts() {
+        let dir = TestDir::new("healthy-stale");
+        let backup = backup_dir(dir.path());
+        fs::create_dir_all(backup.join("static")).unwrap();
+        fs::write(backup.join("app.exe"), b"stale").unwrap();
+        let staging = dir.path().join(format!("{BACKUP_DIR}.staging-stale"));
+        fs::create_dir_all(&staging).unwrap();
+
+        mark_healthy_at(dir.path(), "1.0.0", Path::new("unused.exe")).unwrap();
+
+        assert!(!backup.exists());
+        assert!(!staging.exists());
     }
 
     #[test]
