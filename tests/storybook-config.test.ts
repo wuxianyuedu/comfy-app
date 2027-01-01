@@ -103,8 +103,10 @@ describe("Storybook 配置契约（ISSUE #1381）", () => {
 
   it("启动器注入 SKIP_ENV_VALIDATION（否则缺 .env 的检出直接崩在 env.js）", () => {
     expect(launcher).toContain("SKIP_ENV_VALIDATION");
-    // 跨平台：命令与参数都得经 Node 起，不能是 `VAR=x cmd` 那种 cmd.exe 接不住的写法
-    expect(launcher).toContain("spawnSync");
+    // 跨平台：命令与参数都得经 Node 起，不能是 `VAR=x cmd` 那种 cmd.exe 接不住的写法；
+    // 起子进程统一走公共运行时 `lib/proc.mjs`，不再直连 child_process。
+    expect(launcher).toContain("runCommand");
+    expect(launcher).not.toMatch(/child_process|spawnSync\(/);
     expect(launcher).not.toMatch(/^\s*(?:storybook|pnpm)\s/m);
   });
 
