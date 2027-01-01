@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { ResultCard } from "./ResultCard";
 
 // vitest globals: false 下 RTL 不会自动 cleanup,需手动注册
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 beforeAll(() => {
   // jsdom 不实现媒体播放,屏蔽 <video autoPlay> 触发的 notImplemented 噪音
@@ -79,7 +82,9 @@ describe("ResultCard", () => {
     expect(screen.getByText("生图")).toBeInTheDocument();
   });
 
-  it("script 卡片:渲染文本内容、编辑工具栏与替换按钮(name 回退类型标签)", async () => {
+  it("script 卡片:渲染文本内容与替换按钮,工具条只留可用的复制文本", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
     const onReplace = vi.fn();
     render(
       <ResultCard
@@ -92,10 +97,12 @@ describe("ResultCard", () => {
     expect(screen.getByText("第一幕:夜。内心独白。")).toBeInTheDocument();
     expect(screen.getByText("生成中…")).toBeInTheDocument();
     expect(screen.getByText("生成剧本")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "A-" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "A+" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "编辑" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "下载" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "A-" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "A+" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "编辑" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "下载" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "复制文本" }));
+    expect(writeText).toHaveBeenCalledWith("第一幕:夜。内心独白。");
     await userEvent.click(screen.getByRole("button", { name: "替换" }));
     expect(onReplace).toHaveBeenCalledOnce();
   });
@@ -109,12 +116,12 @@ describe("ResultCard", () => {
     render(<ResultCard kind="agent" onReplace={vi.fn()} status="error" text="回复内容" />);
     expect(screen.getByText("回复内容")).toBeInTheDocument();
     expect(screen.getByText("生成失败")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "编辑" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "复制文本" })).toBeInTheDocument();
   });
 
   it("非 script/agent 类型但携带文本(且无 src)时也走文本分支", () => {
     render(<ResultCard kind="text" onReplace={vi.fn()} status="done" text="参考文案" />);
     expect(screen.getByText("参考文案")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "A-" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "复制文本" })).toBeInTheDocument();
   });
 });
