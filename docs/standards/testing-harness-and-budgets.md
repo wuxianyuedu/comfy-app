@@ -13,7 +13,7 @@
 | tRPC caller    | `createCaller(options)`                                                                                                   | 默认 `makeCtx` / `makeUser` 身份走服务端主路由；`options.user` / `headers` / `ctx` 可覆盖；路由模块首次调用时才加载                                                       |
 | 临时仓库       | `createTempRepo(options)`                                                                                                 | 预置文件树 / 目录、可选 `initGit`，git 子进程统一经 `gitSandboxEnv()` 隔离；`dispose()` 显式清理。`tests/helpers/gate-repo.ts` 的 `createGateRepo` 复用同一内核           |
 | 功能渲染       | `renderFeature(ui, options)`                                                                                              | 复用 `renderWithProviders` 的真实 QueryClient + tRPC 管线，默认再包 `ToastProvider`（`toast: false` 可关）；`createFeatureServer(router)` 管理测试 router 的 MSW 生命周期 |
-| 前端基建       | `createTestQueryClient()` / `setupTrpcServer(router)` / `forwardForTest(...)` / `createTestTRPC()` / `testTrpcEndpoint()` | hook 级用例自建 wrapper 时要的隔离 QueryClient、MSW server 与测试 router；实现仍在 `tests/helpers/**`，公开入口只留 harness                                               |
+| 前端基建       | `createTestQueryClient()` / `setupTrpcServer(router)` / `forwardForTest(...)` / `createTestTRPC()` / `testTrpcEndpoint()` | hook 级用例自建 wrapper 时要的隔离 QueryClient、MSW server 与测试 router；实现在 `tests/harness/{render-with-providers,trpc-msw,test-trpc}.ts`，公开入口只留 harness      |
 | 边界 fake      | `createFakeComfy()` / `createFakeClock()` / `createFakeIds()`                                                             | 只替外部边界：ComfyUI HTTP（handler 或 `listen()` 临时端口）、时间（含 `install()` 冻全局 Date）、确定性 ID                                                               |
 | Vitest fixture | `test` / `expect`（`tests/harness/fixtures.ts`）                                                                          | 提供 `fakeClock`、`fakeIds`、`tempRepo`、`renderFeature`；用例结束自动销毁临时仓库并卸载渲染结果，可继续 `.extend()`                                                      |
 
@@ -25,17 +25,21 @@
   `test.extend` fixture，让 vitest 在用例抛错时也执行收尾。
 - **复杂夹具自带自测**：`tests/harness/*.test.ts(x)` 覆盖 fake 的状态流转、临时仓库清理与 caller 走真实主路由；
   改这些公共入口必须同批更新自测。
-- **旧入口只减不增**：`tests/helpers` 的四份公共基建（`test-db` / `render-with-providers` / `trpc-msw` /
-  `test-trpc`）已标 `@deprecated` 并指向 harness 的同名入口；引用按文件计数**只许减不许增**，
-  执行者是 `scripts/gates/check-legacy-test-helpers.cjs --staged`（pre-commit D0），
+- **旧入口只剩转发层**：`tests/helpers` 的四份公共基建（`test-db` / `render-with-providers` / `trpc-msw` /
+  `test-trpc`）实现都住在 `tests/harness` 里，旧文件只是 `@deprecated` 转发；引用按文件计数
+  **只许减不许增**，执行者是 `scripts/gates/check-legacy-test-helpers.cjs --staged`（pre-commit D0），
   `--report` 出存量趋势。对照表与分批迁移清单见 `docs/guides/TESTING.md` §统一测试脚手架。
+- **harness 不反向依赖 `tests/helpers`**：结构用例 `tests/harness/dependency-direction.test.ts` 钉住
+  两件事 —— 四份已迁走的旧入口不得再被 harness import，且 harness 对 `tests/helpers/**` 的依赖只有
+  登记在册的共享专项夹具（`trpc` 的 ctx 构造、`git-sandbox-env` 的 git 隔离）。
 
 四批迁移（每批都是「改引用 → 这一格自然下降」，不新增判据）：
 
-1. 前端渲染 / MSW / 测试 router 面 —— 业务用例已 0 引用；
+1. 前端渲染 / MSW / 测试 router 面 —— 实现迁入 `tests/harness/{render-with-providers,trpc-msw,test-trpc}.ts`，
+   业务用例 0 引用，旧文件只剩转发层；
 2. 新建 `tests/**` 用例的内存库引用 —— 新文件带引用即被准入拦下；
-3. `src/**` 伙伴测试的内存库引用 —— 存量最大的一批；
-4. `tests/helpers/test-db` 的数据面并入 harness —— 目前 harness 的 `createTestDb()` 仍包一层旧实现。
+3. `src/**` 伙伴测试的内存库引用 —— 已清零，统一从 `tests/harness` 取；
+4. `tests/helpers/test-db` 的数据面并入 harness —— 已完成：实现拆在 `tests/harness/test-db-{schema,state,seed}.ts`。
 
 ### 11.30 测试只替外部边界，业务模块禁止新增 `vi.mock`
 

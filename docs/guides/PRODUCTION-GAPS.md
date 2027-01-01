@@ -1121,7 +1121,7 @@
   [vitest 的 ESM 入口, …])`，不经 cmd 层，上限回到 Win32 的 32767），按 24000 字符预算
       **分块**且「宁可多起一次也不丢用例」；入口走 `require.resolve("vitest/package.json")` +
       `bin.vitest`，不写死 `node_modules/vitest/…`（pnpm 布局下顶层只是链接）。
-      判据 `tests/hook-affected-launch.test.ts`（固定清单 19 → 20）钉四件：分块后**并集等于输入
+      判据 `tests/affected-launch/launcher-chunking-and-load.test.ts`（原 `tests/hook-affected-launch.test.ts` 已拆分；固定清单 19 → 20）钉四件：分块后**并集等于输入
       且顺序不变**、每块在预算内（单条就超预算时点名红，不许静默跳过）、启动器没有 `shell: true`
       也不出现 `pnpm exec vitest` / `npx vitest`、钩子里 C 组确实指向该入口（配合成旧写法反证）。
       两次变异各红各的：把钩子换回旧拼法 → 恰好那条钩子文本判据红；把最后一块丢掉 → 三条
@@ -1138,7 +1138,7 @@
       （`2026-09-22 并行化重排`）—— R10「注释禁止历史流水」只扫 `.ts/.tsx/.css`，shell 脚本
       在判据面之外；要把这类落点也管住，得先给 R10 加扫描面而不是逐处手改。
       证据：`.githooks/pre-commit`、`scripts/affected-tests/run-affected-tests.mjs`、
-      `tests/hook-affected-launch.test.ts`、规范 13 §13.5.25。
+      `tests/affected-launch/`（原 `tests/hook-affected-launch.test.ts` 已拆分）、规范 13 §13.5.25。
 - [x] **E3 服务端集成覆盖收口：判据从「router 有没有测试文件」升到「每条 procedure 有没有执行者」（本批）**：
       台账从 13/16 走到这里，最后 3 个零执行者的口（`customNode` / `user` / `post`）
       **没有一条被补成测试** —— 给死口写用例等于把它焊死。逐条定性后删除：

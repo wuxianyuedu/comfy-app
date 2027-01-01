@@ -75,20 +75,20 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 
 #### 旧入口 → harness 对照表
 
-| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                    |
-| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据 |
-| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）            |
-| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（hook 级用例自建 wrapper 时用）                              |
-| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出；要起停 / 重置句柄用 `createFeatureServer(router)`           |
-| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出                                                              |
+| 旧入口（`tests/helpers/**`，已 `@deprecated`）               | harness 入口（`tests/harness`）                                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `helpers/test-db` 的 `createTestDb()`                        | `createTestDb()`（返回 `{ db, reset, dispose, seed }`，收尾显式）                                              |
+| `helpers/test-db` 的 `getTestDb()` / `seed*` / `Row`         | 同名导出由 harness 转出；新用例优先 `createCaller()` 拿 caller + `ctx.seed.*` 造数据                           |
+| `helpers/render-with-providers` 的 `renderWithProviders`     | `renderFeature(ui, options)`（默认包 `ToastProvider`，`toast: false` 关）                                      |
+| `helpers/render-with-providers` 的 `createTestQueryClient`   | 同名导出由 harness 转出（实现 `tests/harness/render-with-providers.tsx`）                                      |
+| `helpers/trpc-msw` 的 `setupTrpcServer` / `forwardForTest`   | 同名导出由 harness 转出（实现 `tests/harness/trpc-msw.ts`）；要起停 / 重置句柄用 `createFeatureServer(router)` |
+| `helpers/test-trpc` 的 `createTestTRPC` / `testTrpcEndpoint` | 同名导出由 harness 转出（实现 `tests/harness/test-trpc.ts`）                                                   |
 
 #### 分批迁移清单（引用只减不增）
 
 | 批  | 面                                                                               | 状态                                                                                           |
 | --- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已迁完：业务用例 0 引用，只剩实现层与 harness 自己                                             |
+| 1   | 前端渲染 / MSW / 测试 router（`render-with-providers`、`trpc-msw`、`test-trpc`） | 已完成：实现迁入 `tests/harness`，旧文件只剩 `@deprecated` 转发；业务用例 0 引用               |
 | 2   | 新建 `tests/**` 用例的内存库引用                                                 | 已迁完：新文件不得再引 `helpers/test-db`（准入已拦）                                           |
 | 3   | `src/**` 伙伴测试与 `tests/**` 存量内存库引用                                    | 已迁完：业务用例 0 引用，统一从 `tests/harness` 取                                             |
 | 4   | `tests/helpers/test-db` 的数据面并入 harness                                     | 已完成：实现拆在 `tests/harness/test-db-{schema,state,seed}.ts`，旧文件只留 `@deprecated` 转发 |
@@ -97,6 +97,8 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 逐份文件比暂存索引与 HEAD 里引用这四份旧入口的站点数 —— 任一文件计数变大、或新文件带引用进来即阻断；
 挪行 / 格式化 / 删存量不误报；豁免只覆盖 harness 与 `tests/helpers/**` 下的实现文件，测试文件不豁免。
 `node scripts/gates/check-legacy-test-helpers.cjs --report` 快速盘点存量与 `tests/harness` 采用量。
+`tests/harness/dependency-direction.test.ts` 是同一件事的结构面：harness 不得 import 已迁走的那四份旧入口，
+且对 `tests/helpers/**` 的依赖只能落在登记在册的共享专项夹具（`trpc`、`git-sandbox-env`）上。
 
 ### 测试替身边界
 
@@ -164,7 +166,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 | Zustand store | vitest                                                                         | 每用例前重置状态（`setState` 初始值或 reset）；派生字段必须通过 action 触发（直接 setState 不会重算）                                                                                                                                                                  |
 | 组件渲染      | @testing-library/react + happy-dom（jsdom 逐文件例外）                         | `getByRole`/`getByText` 优先；交互用 `userEvent`；jest-dom 匹配器已在 `tests/setup.ts` 全局注册                                                                                                                                                                        |
 | hooks         | renderHook（@testing-library/react）                                           | ReactFlow 等有 Provider 依赖的包对应 Provider（`tests/helpers/react-flow.tsx`），否则跳过该分支并注明                                                                                                                                                                  |
-| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/helpers/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
+| 前端集成      | `tests/harness` 的 `renderFeature` / `createFeatureServer` / `setupTrpcServer` | useQuery/useMutation 走**真实 tRPC 管线**（MSW 在网络层拦并转发到 `tests/harness/test-trpc.ts` 现造的 router），必测 loading / error / 缓存失效 / 乐观更新（规范 §11.3）                                                                                               |
 | 数据访问层    | `tests/harness` 的 `createTestDb()`（实现位于 `tests/harness/test-db*.ts`）    | 内存 SQLite + **真 Drizzle**，不 mock —— 这层的正确性全在「SQL 怎么写」上                                                                                                                                                                                              |
 | API 路由      | vitest（node 环境）                                                            | `vi.mock` 掉依赖（鉴权 / lifecycle / fs / db）后 `await import("./route")` 取 `GET`/`POST`，断**状态码 + 信封形状**；闸门类（路径包含、NUL、扩展名白名单、三态契约）逐条反向验 —— 只测正常路径等于没测。给这些文件设覆盖率门槛时 `[...path]` 这类动态段要转义（§11.7） |
 | Tauri 壳冒烟  | tauri-driver / Playwright WebView（Windows），或脚本层冒烟                     | 只测壳级能力：启动、custom-protocol、崩溃兜底/进程树清理、日志出口；业务/画布/数据流去 Web 层测（见规范 §11.10）。改动 src-tauri 需 `cargo build --release --features custom-protocol` 重编后跑                                                                        |

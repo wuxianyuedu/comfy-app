@@ -77,7 +77,7 @@ pnpm run toolbox -- --open
 
 ## 边界与安全
 
-- **只绑 `127.0.0.1`**（`scripts/lib/endpoints` 的 `LOOPBACK_HOST`），没有鉴权；
+- **只绑 `127.0.0.1`**（`src/lib/endpoints.ts` 的 `LOOPBACK_HOST`），没有鉴权；
   **谁能连上谁就能跑目录里的工具**。别把它暴露到局域网 / 反代后面。
 - 运行请求只收**工具 id**；执行「下一步命令」只收 `{ toolId, index }`。命令行由服务端从
   目录 / 上次输出里取，建议命令还要过「真实脚本 / `pnpm install` / `scripts/**.mjs`」白名单，
