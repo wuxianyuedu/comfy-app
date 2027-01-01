@@ -2,7 +2,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
-import { upperTokenOr } from "~/lib/upper-token";
+import { applyRedirectPolicy } from "./redirect-credential-policy";
 
 /**
  * 服务端出网 URL 的统一约束入口（单一实现，#3904/#4052）。
@@ -23,6 +23,11 @@ import { upperTokenOr } from "~/lib/upper-token";
  * 重定向：`fetch` 默认跟随，目标地址若不再过同一套约束即等于绕过。本模块提供
  * `safeFetch` 以 `redirect: "manual"` 逐跳校验；`assertSafeOutboundUrl` 只校验
  * 单个 URL（供「先拼地址再自己发请求」的调用点在每一跳前复用）。
+ *
+ * 重定向的凭据边界（与浏览器 / RFC 一致）：源（scheme + host + port）变了就不许把
+ * 凭据带过去 —— `Authorization` / `Cookie` / `Proxy-Authorization` 等头一律摘掉；
+ * `https → http` 的降级跳转直接拒绝；跨源跳转只允许无凭据的 GET / HEAD，带请求体
+ * 的方法（307/308 的原样转发）直接拒绝，不把请求体与凭据发给别的主机。
  *
  * @module lib/outbound-url-core
  *
@@ -370,6 +375,9 @@ const SAFE_FETCH_DEFAULT_TIMEOUT_MS = 60_000;
  *
  * 适用于需要跟随重定向且要拦截「跳转到内网/元数据」的场景（如远程媒体拉取）。
  * 对于需要流式读取响应体的调用方同样可用：返回的是最终 Response。
+ *
+ * 跨源跳转不会把凭据带过去（策略在 `./redirect-credential-policy`）；要跟随带凭据的
+ * 跨源跳转，调用方得自己显式向目标地址发请求。
  */
 export async function safeFetch(input: string | URL, init: SafeFetchInit): Promise<Response> {
   const {
@@ -404,24 +412,17 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
     }
     remaining -= 1;
 
-    // 303 / 301(POST->GET 语义由 fetch 实现差异处理，这里按安全保守：POST/非GET在跨跳时改GET)
-    const method = upperTokenOr(requestInit.method, "GET");
-    if (
-      (res.status === 303 || res.status === 301 || res.status === 302) &&
-      method !== "GET" &&
-      method !== "HEAD"
-    ) {
-      requestInit.method = "GET";
-      delete requestInit.body;
-      if (requestInit.headers !== undefined) {
-        const h = new Headers(requestInit.headers);
-        h.delete("content-length");
-        h.delete("content-type");
-        requestInit.headers = h;
-      }
+    const nextUrl = await assertSafeOutboundUrl(location, scenario);
+    const rejection = applyRedirectPolicy(
+      res.status,
+      new URL(currentUrl),
+      new URL(nextUrl),
+      requestInit,
+    );
+    if (rejection !== null) {
+      throw new UnsafeOutboundUrlError(rejection);
     }
-
-    currentUrl = await assertSafeOutboundUrl(location, scenario);
+    currentUrl = nextUrl;
   }
 }
 
