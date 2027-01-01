@@ -338,9 +338,11 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 >   `scripts/launcher-core/splash-assets.mjs`、`scripts/build/**` —— 改了它们，壳本体或
 >   `src-tauri/static` 那份内嵌载荷就变了。
 > - **依赖与构建配置**：`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、
->   `next.config.js` —— 这四件决定 `pnpm build` 产出的 standalone 载荷与内嵌 `node_modules`
->   （与 `scripts/ci/ci-deps-face.mjs` 的 `DEP_FILES` 同一份）。此前这四件不在面里，依赖升级
->   或 Next 配置改动合入 master 不触发构建，只能等次日的定时档。
+>   `next.config.js` —— 这四件就是依赖面的**整面**（唯一出处在
+>   `scripts/lib/dependency-face.mjs` 的 `DEPENDENCY_FACE`，每件带「为什么在面里」；
+>   `scripts/ci/ci-deps-face.mjs` 的 `DEP_FILES` 是它的别名）。这四件决定 `pnpm build`
+>   产出的 standalone 载荷与内嵌 `node_modules`；用例从那一份派生断言，不手抄文件名。
+>   此前这四件不在面里，依赖升级或 Next 配置改动合入 master 不触发构建，只能等次日的定时档。
 > - **构建链判据**：`scripts/gates/check-standalone-contents.cjs`、
 >   `scripts/gates/check-bundle-budget.cjs`、`scripts/devtools/smoke-executor-host-standalone.mjs`
 >   —— `pnpm build` 的收尾三步（`package.json` 的 `build` 脚本里逐条点名），改它们等于改构建步。

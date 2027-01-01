@@ -132,6 +132,8 @@ fsync + 校验（大小 / 哈希 / `integrity_check`），再把旧的 `db.sqlit
 
 5. **把对方的 `data/llm-secret.key` 一并复制到同一检出的 `data/` 目录**（与 `db.sqlite` 成对迁移）。库里存的是加密后的 API Key，解密钥匙只在这个 git-ignored 文件里；只搬库不搬钥匙时解密静默失败，远端模型调用一律 401「Token not provided」，设置页会提示「未读到生效密钥」。官方备份（`pnpm db:backup`）已把 `data/` 顶层文件一起归档，按它恢复即可。
 
+   ⚠️ **不要手工跨机复制 `data/storage.json`**：它记的是**那台机器**的存储根（`root` / `previousRoots`），拷过来就指向别人的目录，素材读不到、下次启动还会被存储根预检阻断。应用数据备份/恢复已经把它排除在外，`data/app-settings.json` 里的 `comfyuiPath` / `comfyCliPython` / `blenderPath` 同样只保留目标机当前值。
+
 6. **启动应用**。SQLite 会自动创建新的 WAL/SHM，schema 版本由
    启动器的 `heal-db.cjs`（drizzle-kit push）保证兼容。
 

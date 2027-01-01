@@ -13,14 +13,19 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { DEPENDENCY_FACE_FILES } from "../lib/dependency-face.mjs";
 
-/** 依赖面：碰了任一项就必须真装（判据口径见 `ci-install-deps.mjs` 头注「判据」那一段）。 */
-export const DEP_FILES = [
-  "pnpm-lock.yaml",
-  "package.json",
-  "pnpm-workspace.yaml",
-  "next.config.js",
-];
+/**
+ * 依赖面：碰了任一项就必须真装。
+ *
+ * ⚠️ 清单本身**不在这里抄** —— 唯一出处是 `scripts/lib/dependency-face.mjs` 的
+ * `DEPENDENCY_FACE`（四件，每件带「为什么在面里」）。这里取的是**整面**
+ * `DEPENDENCY_FACE_FILES`，不是那三件的子集：这一问的是「已装好的 `node_modules`
+ * 还作不作数」，而 `next.config.js` 里钉着的 `experimental.useTypeScriptCli` 一变，
+ * 同一份 lockfile 装出来能跑起来的东西就不同（判宽只是少省几秒，判窄是拿一套旧依赖
+ * 去跑门禁）。三件子集的名字是 `DEPENDENCY_DECLARATION_FILES`，别在这里再手写一份。
+ */
+export const DEP_FILES = DEPENDENCY_FACE_FILES;
 
 /**
  * 「这一套依赖是照这一次装出来的」—— 装之前算出的指纹落盘处。
@@ -76,7 +81,7 @@ export function normalizePackageJson(raw) {
 }
 
 /**
- * 依赖面的**内容**指纹：锁文件 + 三份配置 + 补丁目录。
+ * 依赖面的**内容**指纹：面里那四件（见 `DEP_FILES`）+ 补丁目录。
  *
  * 为什么不直接复用 `DEP_FILES` 的 mtime / 存在性：全新 clone 上它们全都「存在且
  * 是刚写的」，那种判据在那里恒真。这里要的是「装的那一次」与「现在」同一份输入。

@@ -162,11 +162,11 @@ const ALLOWED_SCRIPTS = new Set([
   // 服务端耗时细分（#4365）：dev-launcher.mjs 顶层静态 import，缺这份同样是
   // 加载期 ERR_MODULE_NOT_FOUND。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/server-timings.mjs",
-  // 运行期「陈旧路由表」自愈与它的归因纯函数：`dev-launcher.mjs` 顶层静态 import
-  // 两份 —— 缺任一份就是加载期 `ERR_MODULE_NOT_FOUND`（表同上）。与
-  // `RUNTIME_SCRIPTS` 同源，缺一份即红。
+  // 运行期「陈旧路由表」自愈与它的归因纯函数（`dev-launcher.mjs` 顶层静态 import）+
+  // 归因又静态 import 的依赖面唯一出处：三份与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 / #2072）：`launcher-core/run.mjs`
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
@@ -440,8 +440,7 @@ function checkDir(dir, label) {
   // scripts/ 白名单：产物里的每个文件都必须是登记过的（支持嵌套路径，逐项登记而非放行整目录；
   // 这条比正则表更严：新脚本进来即命中，不需要有人先想到去正则里补形状）。
   const strayScripts = files.filter((f) => {
-    const m = /^scripts\/(?<name>.+)$/.exec(f);
-    const name = m?.groups?.["name"];
+    const name = /^scripts\/(?<name>.+)$/.exec(f)?.groups?.["name"];
     return name !== undefined && !ALLOWED_SCRIPTS.has(name);
   });
   // Next 自带运行时脚本**反向检查**：这里查的不是「不该有的」而是「必须有的」。

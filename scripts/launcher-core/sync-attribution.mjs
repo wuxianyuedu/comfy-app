@@ -11,6 +11,8 @@
 // 「一段 diff 文本 → 类目集合 → 一句话」。这样它可以逐分支单测，而 IO 侧另有
 // 其用例。
 
+import { DEPENDENCY_DECLARATION_FILES, NEXT_CONFIG_FILE_RE } from "../lib/dependency-face.mjs";
+
 /** `git diff --name-status -M` 的一行。 */
 /**
  * @typedef {object} DiffEntry
@@ -24,7 +26,7 @@
  * @typedef {object} ClassifiedChanges
  * @property {{ added: number, removed: number, renamed: number, examples: string[] }} routes
  * @property {boolean} middleware 是否改了 `proxy.ts` / `middleware.ts`
- * @property {boolean} nextConfig 是否改了 `next.config.*`
+ * @property {boolean} nextConfig 是否改了 `next.config.*`（依赖面里的构建配置那一件）
  * @property {boolean} deps 是否改了依赖面（package.json / pnpm-lock.yaml / pnpm-workspace.yaml）
  * @property {boolean} shell 是否改了桌面壳（src-tauri）
  * @property {number} other 其余文件的改动条数
@@ -37,14 +39,21 @@ const ROUTE_FILE_RE =
 /** 只有这几种状态码改变「路由表结构」；`M`（内容改动）不改结构。 */
 const STRUCTURAL_STATUS = new Set(["A", "D", "R", "C"]);
 
-/** 改变依赖面的文件名（与仓库里真正影响安装的三个文件同名）。 */
-const DEP_FILES = new Set(["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]);
+/**
+ * 归因里「改了依赖面」那一类取的是**声明子集**（`DEPENDENCY_DECLARATION_FILES`：
+ * `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml`），不含构建配置 —— 这一问的是
+ * 「往用户机器上拉下来的东西里，装的那一套变没变」；`next.config.*` 变没变由旁边那条
+ * `NEXT_CONFIG_FILE_RE` 单独说（文案里是另一句话）。
+ *
+ * 两份都不在这里手抄：清单与它的逐件理由住在 `scripts/lib/dependency-face.mjs` 一处
+ * （`deps` 取声明子集、`nextConfig` 取构建配置那一件派生的正则）。这里跟着 import 它，
+ * 于是它自己也得在桌包白名单里（`standalone-private-inputs.mjs` 的 `RUNTIME_SCRIPTS`
+ * 覆盖编排器的相对 import 闭包）。
+ */
+const DEP_FILES = new Set(DEPENDENCY_DECLARATION_FILES);
 
 /** 中间件约定文件名：改了它们会改变所有请求的转发语义。 */
 const MIDDLEWARE_FILES = new Set(["proxy.ts", "proxy.js", "middleware.ts", "middleware.js"]);
-
-/** `next.config.*` 的判定（改了它可能改变输出 / 追踪 / 实验开关）。 */
-const NEXT_CONFIG_RE = /(?:^|\/)next\.config\.(?:js|ts|mjs|cjs)$/;
 
 /**
  * 解析 `git diff --name-status -M` 的输出。
@@ -126,7 +135,7 @@ export function classifyChanges(entries) {
       deps = true;
       continue;
     }
-    if (NEXT_CONFIG_RE.test(path)) {
+    if (NEXT_CONFIG_FILE_RE.test(path)) {
       nextConfig = true;
       continue;
     }

@@ -565,9 +565,10 @@ export function applyPendingRestore(root, options = {}) {
     return { status: "failed", from, reason: swapped.reason };
   }
 
-  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的
-   * `data/` 文件也覆盖回去。这一半失败**不算恢复成功**（见下）：据实报失败、
-   * 标记留着，下次启动只重试这一段 —— 库内容与这份备份一致，再换一次是幂等的。 */
+  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件也覆盖回去
+   * （`data/storage.json` 与设置里的本机安装路径不覆盖，口径见 `app-data-backup.mjs`）。
+   * 这一半失败**不算恢复成功**：据实报失败、标记留着，下次启动只重试这一段 ——
+   * 库内容与这份备份一致，再换一次是幂等的。 */
   let appDataNote = "";
   if (request.appDataDir) {
     const appData = restoreAppDataBackup(root, request.appDataDir, {
@@ -584,7 +585,7 @@ export function applyPendingRestore(root, options = {}) {
           `（恢复前的 data/ 已存进 ${appData.safety ?? "退路目录"}；标记保留，下次启动重试）`,
       };
     }
-    appDataNote = `本机应用数据已随同恢复（${request.appDataDir}）。`;
+    appDataNote = appData.note;
   }
 
   /* 标记用完即销：换完还留着它，下一次启动会把同一份备份再覆盖一遍 —— 而那时
