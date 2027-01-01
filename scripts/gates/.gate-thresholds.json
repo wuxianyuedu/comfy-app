@@ -243,7 +243,7 @@
       "strictness": "smaller-is-looser",
       "why": "B 档地板（收敛为三层策略后门槛桶由 161 收敛到 43）：门槛表分片解析失灵时最容易退化成「0 个桶、每个子域都判红」，或退化成「读到空表就当没有要求」—— 两个方向都不构成结论。低于这个数按「没跑起来」退 2。",
       "movedFrom": 50,
-      "movedIssue": "\u00237917"
+      "movedIssue": "\\u00237917"
     },
     {
       "file": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
@@ -703,6 +703,33 @@
       "kind": "report",
       "strictness": "n/a",
       "why": "宿主稳定性读数的默认观察窗口（天）：只决定 check:executor-host-stability 的默认扫描窗口，不参与退码判定（0/1/2 由日志覆盖与每日 boots 判），按 report 入账；--days 可覆盖。"
+    },
+    {
+      "file": "scripts/gates/precommit-timing-parts-2.mjs",
+      "const": "D0_BUDGET_MEDIAN_MS",
+      "value": 60000,
+      "unit": "ms",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "提交前置 D0 组总时长预算的中位数上限：最近窗口内 D0 中位耗时超过它即判超出预算（precommit-timing --d0-budget 退 1，--report 与 gates:roi 同口径显示）。调大等于放宽预算，须同步改钩子散文与回归用例。"
+    },
+    {
+      "file": "scripts/gates/precommit-timing-parts-2.mjs",
+      "const": "D0_BUDGET_MAX_MS",
+      "value": 120000,
+      "unit": "ms",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "提交前置 D0 组总时长预算的单次最高上限：最近窗口内任一次 D0 耗时超过它即判超出预算（precommit-timing --d0-budget 退 1）。调大等于放宽预算，须同步改钩子散文与回归用例。"
+    },
+    {
+      "file": "scripts/gates/precommit-timing-parts-2.mjs",
+      "const": "D0_BUDGET_WINDOW",
+      "value": 10,
+      "unit": "次",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "D0 总时长预算的观察窗口：取最近多少次带 D0 组读数的记录参与中位 / 最高判定（只决定统计窗口，不单独构成阈值）。"
     }
   ],
   "$notCovered": {
