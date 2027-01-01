@@ -16,6 +16,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 const DIR = path.join(ROOT, "changelog.d");
@@ -84,7 +86,7 @@ function main(argv) {
       return 2;
     }
     fs.writeFileSync(file, `## ${section}\n- \n`, "utf8");
-    process.stdout.write(`[changelog:new] ${path.relative(ROOT, file)}（首行 ## ${section}）\n`);
+    writeStdout(`[changelog:new] ${path.relative(ROOT, file)}（首行 ## ${section}）\n`);
     const gate = runGateStep("node", ["scripts/gates/check-changelog-fragments.cjs"], {
       cwd: ROOT,
       timeoutMs: 60_000,
@@ -99,9 +101,9 @@ function main(argv) {
   if (cmd === "list") {
     const rows = listFragments();
     for (const r of rows) {
-      process.stdout.write(`${r.file} · ${r.section || "(段落缺失)"}\n`);
+      writeStdout(`${r.file} · ${r.section || "(段落缺失)"}\n`);
     }
-    process.stdout.write(`[changelog:list] 未并入 ${rows.length} 份\n`);
+    writeStdout(`[changelog:list] 未并入 ${rows.length} 份\n`);
     return 0;
   }
   if (cmd === "merge") {
@@ -112,7 +114,7 @@ function main(argv) {
       { cwd: ROOT, timeoutMs: 60_000, echo: true },
     );
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    process.stdout.write(String(res.stdout ?? ""));
+    writeStdout(String(res.stdout ?? ""));
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     process.stderr.write(String(res.stderr ?? ""));
     return res.status ?? 2;
@@ -122,5 +124,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

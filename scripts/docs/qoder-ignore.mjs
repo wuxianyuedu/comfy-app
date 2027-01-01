@@ -34,6 +34,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const HERE = path.join(ROOT, ".qoderignore");
@@ -172,10 +174,10 @@ export function diffIgnore(current, wanted) {
  * @param {string[]} [argv]
  * @returns {number} 退出码
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const wanted = renderIgnore();
   if (argv.includes("--print")) {
-    process.stdout.write(wanted);
+    writeStdout(wanted);
     return 0;
   }
   let current = "";
@@ -187,7 +189,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   const delta = diffIgnore(missing ? "" : current, wanted);
   if (delta.same) {
-    process.stdout.write(`${TAG} ✓ .qoderignore 已是工具会写的那一份，没动任何字节\n`);
+    writeStdout(`${TAG} ✓ .qoderignore 已是工具会写的那一份，没动任何字节\n`);
     return 0;
   }
   if (argv.includes("--check")) {
@@ -212,7 +214,7 @@ export function main(argv = process.argv.slice(2)) {
     process.stderr.write(`${TAG} 写不进去（${code}）：${HERE} —— 这是「没跑成」，不是「已装好」\n`);
     return 2;
   }
-  process.stdout.write(
+  writeStdout(
     `${TAG} ${missing ? "已生成" : "已刷新"} .qoderignore（+${delta.added.length} / -${delta.removed.length} 行）\n` +
       `${TAG} ⚠️ 要重启 Qoder CN 进程才生效。\n`,
   );

@@ -20,12 +20,14 @@ import process from "node:process";
 
 import { defaultShellExe } from "../launcher-core/shell-ops.mjs";
 import { recordShellInputsStamp } from "../launcher-core/shell-inputs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * @param {string[]} argv
  * @returns {{exe: string, root: string}}
  */
-export function parseArgs(argv = process.argv.slice(2)) {
+export function parseArgs(argv = scriptArgs()) {
   /** @param {string} flag */
   const get = (flag) => {
     const i = argv.indexOf(flag);
@@ -39,7 +41,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
 }
 
 /** @param {string[]} [argv] @returns {number} */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const { exe, root } = parseArgs(argv);
   if (!exe) {
     process.stderr.write(
@@ -56,7 +58,7 @@ export function main(argv = process.argv.slice(2)) {
     process.stderr.write(`[shell-input-stamp] 戳记写不进去：${exe} 旁（不影响壳本体）。\n`);
     return 1;
   }
-  process.stdout.write(
+  writeStdout(
     `[shell-input-stamp] 已记下壳输入指纹 ${recorded.inputsHash.slice(0, 12)} → ${recorded.stampPath}\n`,
   );
   return 0;

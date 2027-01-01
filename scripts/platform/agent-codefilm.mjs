@@ -37,6 +37,8 @@ import {
   SCHEMA_BLOCK_EXIT_CODE,
   schemaPreflightBlock,
 } from "./schema-preflight-lib.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export const HELP = `用法:
   pnpm agent:codefilm start --contract-file <合同.json> [--title "标题"] [--project <proj_..>]
@@ -100,7 +102,7 @@ function emitFailure(jsonMode, command, error, trpcCode) {
     if (trpcCode) {
       payload.trpcCode = trpcCode;
     }
-    process.stdout.write(`${JSON.stringify(payload)}\n`);
+    writeStdout(`${JSON.stringify(payload)}\n`);
     return;
   }
   const codeSuffix = trpcCode ? ` [${trpcCode}]` : "";
@@ -109,17 +111,17 @@ function emitFailure(jsonMode, command, error, trpcCode) {
   );
 }
 
-export async function main(argv = process.argv.slice(2)) {
+export async function main(argv = scriptArgs()) {
   const opts = parseCodeFilmArgs(argv);
   if (opts.help) {
-    process.stdout.write(HELP);
+    writeStdout(HELP);
     return 0;
   }
   const errors = validateCodeFilmArgs(opts);
   if (errors.length > 0) {
     const message = errors.join("；");
     if (opts.json) {
-      process.stdout.write(`${JSON.stringify({ ok: false, code: "BAD_ARGS", error: message })}\n`);
+      writeStdout(`${JSON.stringify({ ok: false, code: "BAD_ARGS", error: message })}\n`);
     } else {
       process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
     }
@@ -160,7 +162,7 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const call = buildCodeFilmStartCall(opts, contract);
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        writeStdout(`${JSON.stringify(call, null, 2)}\n`);
         return 0;
       }
       /* 发起前预检：只读 GET /api/schema。库结构 stale / missing / syncing 时立即以
@@ -169,20 +171,20 @@ export async function main(argv = process.argv.slice(2)) {
       const blocked = schemaPreflightBlock(schemaStatus);
       if (blocked) {
         if (opts.json) {
-          process.stdout.write(formatSchemaBlockJson(schemaStatus));
+          writeStdout(formatSchemaBlockJson(schemaStatus));
         }
         process.stderr.write(`${blocked}\n`);
         return SCHEMA_BLOCK_EXIT_CODE;
       }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
       const out = result.ok === true ? result : ensureFailureCode(result, "start");
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmStart(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmStart(out)}\n`);
       return result.ok === true ? 0 : 1;
     }
 
     if (opts.command === "status") {
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(buildCodeFilmStatusCall(opts), null, 2)}\n`);
+        writeStdout(`${JSON.stringify(buildCodeFilmStatusCall(opts), null, 2)}\n`);
         return 0;
       }
       const deadline = Date.now() + opts.timeoutMs;
@@ -206,7 +208,7 @@ export async function main(argv = process.argv.slice(2)) {
         result = { ...result, outcome: "pending", timedOut: true };
       }
       const out = result.ok === false ? ensureFailureCode(result, "status") : result;
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmStatus(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmStatus(out)}\n`);
       return codeFilmExitCode(out);
     }
 
@@ -224,12 +226,12 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const call = buildCodeFilmValidateCall(opts, contract);
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        writeStdout(`${JSON.stringify(call, null, 2)}\n`);
         return 0;
       }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
       const out = result.ok === true ? result : ensureFailureCode(result, "validate");
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmValidate(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmValidate(out)}\n`);
       return result.ok === true ? 0 : 1;
     }
 
@@ -247,37 +249,37 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const call = buildCodeFilmGenerateCall(opts, scriptMarkdown);
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        writeStdout(`${JSON.stringify(call, null, 2)}\n`);
         return 0;
       }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
       const ok = result.ok !== false && result.error === undefined;
       const out = ok ? result : ensureFailureCode({ ...result, ok: false }, "generate");
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmGenerate(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmGenerate(out)}\n`);
       return ok ? 0 : 1;
     }
 
     if (opts.command === "cancel") {
       const call = buildCodeFilmCancelCall(opts);
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        writeStdout(`${JSON.stringify(call, null, 2)}\n`);
         return 0;
       }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
       const out = result.ok === true ? result : ensureFailureCode(result, "cancel");
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmCancel(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmCancel(out)}\n`);
       return result.ok === true ? 0 : 1;
     }
 
     if (opts.command === "result") {
       const call = buildCodeFilmResultCall(opts);
       if (opts.dryRun) {
-        process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+        writeStdout(`${JSON.stringify(call, null, 2)}\n`);
         return 0;
       }
       const result = parseCodeFilmPayload(parseSuperjsonEnvelope(await request(call)));
       const out = result.ok === true ? result : ensureFailureCode(result, "result");
-      process.stdout.write(`${opts.json ? JSON.stringify(out) : formatCodeFilmResult(out)}\n`);
+      writeStdout(`${opts.json ? JSON.stringify(out) : formatCodeFilmResult(out)}\n`);
       return result.ok === true ? 0 : 1;
     }
 

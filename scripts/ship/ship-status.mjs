@@ -213,7 +213,7 @@ function readoutDiffless(run, log, slug, pr) {
  *
  * @param {(line:string)=>void} log 输出通道
  * @param {string} root 检出根
- * @param {string[]} currentArgv 这一次进程的参数（`process.argv.slice(2)`，对齐 sink 的记账）
+ * @param {string[]} currentArgv 这一次进程的参数（本进程收到的脚本参数，对齐 sink 的记账）
  * @param {(() => import("./ship-result.mjs").ShipResultReading)} [read] 注入口（测试用）
  * @returns {void}
  */

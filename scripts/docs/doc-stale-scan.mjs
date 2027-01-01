@@ -15,6 +15,8 @@ import {
   summarize,
   VERDICT_LABEL,
 } from "./doc-stale-scan-core.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export {
   buildIndex,
@@ -174,44 +176,42 @@ function main(argv) {
     { max },
   );
   if (json) {
-    process.stdout.write(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
   } else {
-    process.stdout.write(
+    writeStdout(
       `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale} · 免判 ${counts.skip}）` +
         "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷；免判 = 非仓库路径 / 运行期生成物 / 第三方依赖 / 历史语境；逐条明细与行号用 --json。\n",
     );
     if (stale.length > 0) {
-      process.stdout.write(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
+      writeStdout(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
       for (const g of stale) {
-        process.stdout.write(`  ${g.file}\n`);
+        writeStdout(`  ${g.file}\n`);
         for (const t of g.tokens) {
           const shown = t.lines.slice(0, 3).join(",");
           const more = t.lines.length > 3 ? `+${t.lines.length - 3}` : "";
-          process.stdout.write(`    ${t.token} ×${t.count} · L${shown}${more}\n`);
+          writeStdout(`    ${t.token} ×${t.count} · L${shown}${more}\n`);
         }
       }
       if (left.stale > 0) {
-        process.stdout.write(
-          `  ……另有 ${left.stale} 条未列出（--max 调大上限，或 --json 取全）。\n`,
-        );
+        writeStdout(`  ……另有 ${left.stale} 条未列出（--max 调大上限，或 --json 取全）。\n`);
       }
     }
     if (pending.length > 0) {
-      process.stdout.write(`▼ ${VERDICT_LABEL.pending}（只到文件级计数，逐条用 --json）\n`);
+      writeStdout(`▼ ${VERDICT_LABEL.pending}（只到文件级计数，逐条用 --json）\n`);
       for (const p of pending) {
-        process.stdout.write(`  ${p.file} · ${p.count} 条 / ${p.tokens} 个不同 token\n`);
+        writeStdout(`  ${p.file} · ${p.count} 条 / ${p.tokens} 个不同 token\n`);
       }
       if (left.pending > 0) {
-        process.stdout.write(`  ……另有 ${left.pending} 份文件未列出（--max 调大上限）。\n`);
+        writeStdout(`  ……另有 ${left.pending} 份文件未列出（--max 调大上限）。\n`);
       }
     }
     if (counts.stale === 0 && counts.pending === 0) {
-      process.stdout.write("  ✓ 没有被判为过期或待判断的候选。\n");
+      writeStdout("  ✓ 没有被判为过期或待判断的候选。\n");
     }
   }
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

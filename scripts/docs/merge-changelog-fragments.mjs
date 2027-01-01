@@ -32,9 +32,11 @@ import { localStampOf } from "../launcher-core/log.mjs";
  *                                                        并入后把待发段落定版为
  *                                                        [0.2.0] - <今天>
  */
-import childProcess from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const FRAGMENT_DIR = path.join(ROOT, "changelog.d");
@@ -43,7 +45,7 @@ const CHANGELOG = path.join(ROOT, "CHANGELOG.md");
 const SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
 const IGNORED_FILES = new Set(["README.md"]);
 
-const args = process.argv.slice(2);
+const args = scriptArgs();
 const checkOnly = args.includes("--check");
 /** 机器可读输出(`--json`):给用例与别的脚本读「并到哪一段、锚刷成了什么」。 */
 const asJson = args.includes("--json");
@@ -198,20 +200,16 @@ function pendingSections(lines) {
  * @returns {boolean | null}
  */
 function anchorIsCommit(rev) {
-  try {
-    childProcess.execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], {
-      cwd: ROOT,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
+  const exists = runGateStep("git", ["cat-file", "-e", `${rev}^{commit}`], {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "ignore"],
+    echo: false,
+  });
+  if (exists.ok) {
     return true;
-  } catch {
-    try {
-      childProcess.execFileSync("git", ["--version"], { stdio: "ignore" });
-      return false;
-    } catch {
-      return null;
-    }
   }
+  const version = runGateStep("git", ["--version"], { stdio: "ignore", echo: false });
+  return version.ok ? false : null;
 }
 
 /**
@@ -329,12 +327,15 @@ function mergeInto(changelogText, fragments, version, anchorRev) {
 
 /** 本地 HEAD 的短哈希 —— 缺省锚(`--anchor` 可覆盖)。 */
 function headRev() {
-  return childProcess
-    .execFileSync("git", ["rev-parse", "--short", "HEAD"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    })
-    .trim();
+  const res = runGateStep("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    echo: false,
+  });
+  if (!res.ok) {
+    throw new Error(res.stderr.trim() || res.error?.message || "git rev-parse 失败");
+  }
+  return res.stdout.trim();
 }
 
 const fragments = readFragments();
@@ -409,7 +410,7 @@ if (checkOnly) {
       `${merged.refreshed ? "(变了)" : "(未变)"};未改动任何文件。`,
   );
   if (asJson) {
-    process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(summary, null, 2)}\n`);
   }
   process.exit(0);
 }
@@ -429,5 +430,5 @@ console.log(
     `删除 ${fragments.length} 个碎片。`,
 );
 if (asJson) {
-  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+  writeStdout(`${JSON.stringify(summary, null, 2)}\n`);
 }

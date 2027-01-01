@@ -17,6 +17,8 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 import { classifyTestFile, collectTestFiles } from "./test-layers.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export const TEST_FILE_TARGET_LINES = 300;
 export const TEST_FILE_RATCHET_LINES = 500;
@@ -399,7 +401,7 @@ function main(argv) {
     }
   }
   if (opts.json) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           thresholds: {
@@ -417,11 +419,11 @@ function main(argv) {
       )}\n`,
     );
   } else {
-    process.stdout.write(`${formatBudgetReport(summary, slow, assertionless)}\n`);
+    writeStdout(`${formatBudgetReport(summary, slow, assertionless)}\n`);
   }
   return 0;
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }
