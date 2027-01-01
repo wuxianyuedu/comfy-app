@@ -70,44 +70,11 @@ import {
  * 拆出去的边界与 `ci-toolchain-python.mjs` 相同：本文件回答「这台机器够不够跑门禁链」，
  * 那份回答「pnpm 在哪、探不到时现场长什么样」。拆的边界按职责不按长度（§12.6 R5）。 */
 import { findPnpm, isFileOnDisk, pnpmForensics, pnpmPathValue } from "./ci-toolchain-pnpm.mjs";
-
-/**
- * `engines.node` 的区间 —— `package.json` 里今天写的是 **`>=26.12.1`**
- * （2026-10-27 由 `#2531` / `#2532` 从 `^22.22.2 || ^24.15.0 || >=26.0.0` 收紧过来的一档）。
- *
- * 抄成**闭区间**而不是「只记下界」：caret 的上界是要紧的，`24.14.9` 不在范围里而
- * `24.15.0` 在 —— 只比下界的话这一格会被读成「过」，而 Node 版本的 gate 恰好是
- * 那种**不报错、只让某几条用例以奇怪的方式红**的东西（`useTypeScriptCli` 的配对
- * 判据就见 `tests/turbopack-tracing-excludes.test.ts`）。
- *
- * `min` 含、`max` 不含；`max: null` = 无上界。
- *
- * ⚠️ 这一份必须与 `package.json` 的 `engines.node` **两侧同时改**：`ISSUE #2552` 的现场就是
- * 声明收紧之后这一份没跟着动 —— 那一格的读数是「Node 26.12.0 / 24.20.0 都被判过」，
- * 与声明逐字冲突。与 `package.json` 对账的那一处判据是
- * `tests/ci-toolchain-selfcheck.test.ts` 的「与 package.json 的 engines.node 对账」
- * （改了一侧另一侧会红，别把用例改成「反正过」）。
- */
-const NODE_ENGINES = /** @type {Array<{min: number[], max: number[] | null}>} */ ([
-  { min: [26, 12, 1], max: null },
-]);
-
-/**
- * 版本三元组比大小（`a < b` 为负）。
- *
- * @param {number[]} a
- * @param {number[]} b
- */
-function cmpVersion(a, b) {
-  for (let i = 0; i < 3; i += 1) {
-    const x = a[i] ?? 0;
-    const y = b[i] ?? 0;
-    if (x !== y) {
-      return x - y;
-    }
-  }
-  return 0;
-}
+/* node 那一层（区间 / 版本解析 / 「这一格够不够用」的判定）在
+ * `./ci-toolchain-node.mjs` —— 拆的边界与上面几份相同：本文件回答「这台机器够不够跑
+ * 门禁链」，那份回答「这一格的 node 够不够用、不够用时念什么」。本文件只调
+ * `nodeVerdict`，不再自己写一遍 `if (!node.ok || !v)` 守卫（同一判据两份写法 = 两份读数）。 */
+import { nodeVerdict } from "./ci-toolchain-node.mjs";
 
 /** @type {string[]} */
 const problems = [];
@@ -156,40 +123,6 @@ function run(cmd, args, downloadHost) {
  */
 function section(title) {
   console.log(`== ${title} ==`);
-}
-
-/**
- * 版本号比大小（`v24.20.0` / `24.20.0` 都认）。
- *
- * @param {string} text
- * @returns {{major: number, minor: number, patch: number} | null}
- */
-export function parseVersion(text) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const m = /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/.exec(text ?? "");
-  if (!m) {
-    return null;
-  }
-  return {
-    major: Number(m.groups?.["major"] ?? 0),
-    minor: Number(m.groups?.["minor"] ?? 0),
-    patch: Number(m.groups?.["patch"] ?? 0),
-  };
-}
-
-/**
- * 这个版本落不落在 `engines.node` 的任何一个区间里。
- *
- * `v` 取自 {@link parseVersion}（形如 `{major, minor, patch}`）。
- *
- * @param {{major: number, minor: number, patch: number}} v
- * @returns {boolean}
- */
-export function nodeAllowed(v) {
-  const trip = [v.major, v.minor, v.patch];
-  return NODE_ENGINES.some(
-    ({ min, max }) => cmpVersion(trip, min) >= 0 && (max === null || cmpVersion(trip, max) < 0),
-  );
 }
 
 /**
@@ -403,11 +336,11 @@ export function main() {
   section("node");
   const node = run("node", ["-v"]);
   console.log(node.out || "(node 不可用)");
-  const v = parseVersion(node.out);
-  if (!node.ok || !v) {
-    problems.push("node 不可用");
-  } else if (!nodeAllowed(v)) {
-    problems.push(`node ${node.out} 不在 engines.node 范围内（^22.22.2 || ^24.15.0 || >=26.0.0）`);
+  /* 判定只有一份（`nodeVerdict`）：它也是单测唯一打得到的那一层 —— 之前那段判定
+   * 整段埋在 `main()` 里，用例只能绕去重复测 `parseVersion`。 */
+  const nodeProblem = nodeVerdict(node);
+  if (nodeProblem !== null) {
+    problems.push(nodeProblem);
   }
 
   section("pnpm");
@@ -510,6 +443,8 @@ export function main() {
  * 判据见 `tests/ci-toolchain-selfcheck.test.ts` 的「退出码真的转出去了」那一条。 */
 /* 浏览器那一层原样转出去，保持既有调用方与用例的导入路径不变（与
  * `launcher-core/shell.mjs` 转出 `executable-resolve.ts` 那几个同形）。 */
+/* node 那两件原样转出去，保持既有调用方与用例的导入路径不变（与浏览器那一层同形）。 */
+export { nodeAllowed, nodeVerdict, parseVersion } from "./ci-toolchain-node.mjs";
 export {
   browserExecutableExists,
   playwrightBrowsersRoot,
