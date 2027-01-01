@@ -21,6 +21,8 @@ import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 import { removeTreeWithRetry } from "../lib/rm-tree.mjs";
 
 /** 本仓临时物的前缀登记面（`os.tmpdir()` 下按名字前缀命中）。 */
@@ -222,29 +224,29 @@ function main(argv) {
   }
   const candidates = scanTempSweepCandidates({ olderHours, minSizeMb });
   if (json) {
-    process.stdout.write(`${JSON.stringify(candidates, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(candidates, null, 2)}\n`);
     return 0;
   }
   if (candidates.length === 0) {
-    process.stdout.write(
+    writeStdout(
       `[temp:sweep] 没有命中的残留（前缀 ${SWEEP_PREFIXES.join(" / ")}；阈值 ≥${String(olderHours)}h 或 ≥${String(minSizeMb)}MB）\n`,
     );
     return 0;
   }
   for (const line of renderLines(candidates, clean)) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   if (!clean) {
-    process.stdout.write(
+    writeStdout(
       `[temp:sweep] 共 ${String(candidates.length)} 项候选 —— 默认只列计划；确认后加 --clean 执行删除\n`,
     );
     return 0;
   }
   const { removed, failed } = cleanTempSweepCandidates(candidates);
-  process.stdout.write(`[temp:sweep] 清理完成：删 ${String(removed)} · 失败 ${String(failed)}\n`);
+  writeStdout(`[temp:sweep] 清理完成：删 ${String(removed)} · 失败 ${String(failed)}\n`);
   return failed > 0 ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }
