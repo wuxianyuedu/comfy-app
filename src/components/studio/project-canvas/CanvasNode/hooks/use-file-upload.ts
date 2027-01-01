@@ -10,6 +10,11 @@ import { useFilePicker } from "~/components/ui/file-picker";
 import type { CanvasNodePatch } from "./use-node-patch";
 import { errorMessage } from "~/lib/error-message";
 import { uploadImageFile, uploadMediaFile } from "~/lib/project-canvas/canvas-api";
+import {
+  matchesUploadMediaKind,
+  uploadMediaKindError,
+  type UploadMediaKind,
+} from "~/lib/project-canvas/media-file-kind";
 
 export type UseFileUploadArgs = {
   patch: (p: CanvasNodePatch) => void;
@@ -51,6 +56,11 @@ export function useFileUpload({ patch }: UseFileUploadArgs) {
   const mediaPicker = useFilePicker({
     accept: "image/*,video/*",
     onPick: (f) => {
+      const kind = mediaKindRef.current;
+      if (!matchesUploadMediaKind(f, kind)) {
+        patch({ error: uploadMediaKindError(kind), status: "error" });
+        return;
+      }
       void uploadMediaFile(f)
         .then(({ name }) => {
           patch({ mediaPath: name, mediaName: f.name });
@@ -71,7 +81,11 @@ export function useFileUpload({ patch }: UseFileUploadArgs) {
    *  事件 —— ContentAssetBody 把用户丢下的东西直接
    *  传到这里。隐藏 input + pickMedia + FAB 都保留，
    *  好让右下角「+」仍是唯一的点击上传路径。 */
-  const onUploadFile = async (f: File) => {
+  const onUploadFile = async (f: File, kind: UploadMediaKind) => {
+    if (!matchesUploadMediaKind(f, kind)) {
+      patch({ error: uploadMediaKindError(kind), status: "error" });
+      return;
+    }
     try {
       const { name } = await uploadMediaFile(f);
       patch({ mediaPath: name, mediaName: f.name });
