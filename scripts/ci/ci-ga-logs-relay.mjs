@@ -2,7 +2,6 @@
 /* sequential-await: 逐个 job 串行取日志：并行会打乱正文顺序 */
 /**
  * `ci-ga-logs-relay.mjs` —— GA 收尾 job 把**失败 job 的日志正文**搬到 CNB 侧（ISSUE #3437）。
- *
  * ## 为什么有这一格
  *
  * #3378 演进线把 GA 的**结论**改成「GA 入站送回 + CNB 站内读」，但**日志正文**一直
@@ -118,6 +117,7 @@ import {
   relayIdentitySha,
   renderRelayDescriptionBlock,
 } from "./ci-ga-logs-comment.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export {
   mergeRelayDescription,
@@ -460,7 +460,7 @@ export async function relayLogs(io, collected) {
  * @returns {Promise<number>} 0 送达 / 2 没判过
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??

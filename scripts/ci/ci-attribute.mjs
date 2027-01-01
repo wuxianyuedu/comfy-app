@@ -11,6 +11,8 @@
 import { pathToFileURL } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 const TIMEOUT_RE = /timed out|timeout|超时|worker.*(?:fail|起不来)/i;
@@ -69,7 +71,7 @@ function main(argv) {
     runGateStep(cmd, args, { cwd: ROOT, timeoutMs: 10 * 60_000, echo: true }),
   );
   for (const line of lines) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   if (plan.rerun && file) {
     const res = runGateStep(
@@ -77,12 +79,12 @@ function main(argv) {
       ["scripts/affected-tests/run-tests.mjs", file, "--", "--no-file-parallelism"],
       { cwd: ROOT, timeoutMs: 30 * 60_000, echo: true },
     );
-    process.stdout.write(`[ci:attribute] 隔离复跑退 ${String(res.status)}（原值透传）\n`);
+    writeStdout(`[ci:attribute] 隔离复跑退 ${String(res.status)}（原值透传）\n`);
     return res.status ?? 2;
   }
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

@@ -58,6 +58,8 @@ import {
   writeFileAtomic,
 } from "./fetch-daily-shell-parts.mjs";
 import { writeShellInputsStamp } from "../launcher-core/shell-inputs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { readTokenFromConfigFiles, describeBuiltAt } from "./fetch-daily-shell-parts.mjs";
 export {
@@ -94,7 +96,7 @@ export const BUILD_INFO_ASSET = "ComfyAPP-shell-build-info.json";
  * @param {string[]} argv
  * @returns {{dryRun: boolean, repo: string, tag: string, asset: string, out: string, token: string, config: string | null, configOnly: boolean, forceShortcut: boolean, help: boolean}}
  */
-export function parseArgs(argv = process.argv.slice(2)) {
+export function parseArgs(argv = scriptArgs()) {
   /** @param {string} flag */
   const get = (flag) => {
     const i = argv.indexOf(flag);
@@ -223,10 +225,10 @@ export function buildDownloadUrl(ctx) {
  * @param {{argv?: string[] | undefined, env?: NodeJS.ProcessEnv | undefined, cwd?: string | undefined, fetchImpl?: typeof fetch | undefined, platform?: NodeJS.Platform | undefined, spawn?: typeof spawnSync | undefined, configPaths?: string[] | undefined, writeFile?: typeof writeFileAtomic | undefined}} io
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    writeStdout(`${usage()}\n`);
     return 0;
   }
 
@@ -262,8 +264,8 @@ export async function main(io = {}) {
     }
     const abs = path.isAbsolute(target) ? target : path.join(root, target);
     const saved = writeTokenConfigFile({ token: written, target: abs });
-    process.stdout.write(`[fetch-daily-shell] ✓ 令牌已写入：${saved}\n`);
-    process.stdout.write(
+    writeStdout(`[fetch-daily-shell] ✓ 令牌已写入：${saved}\n`);
+    writeStdout(
       "[fetch-daily-shell] 提示：该文件在项目检出之外，勿复制进仓库/`.env`；Windows 上建议 icacls 收成仅当前用户可读。\n",
     );
     return 0;
@@ -275,21 +277,21 @@ export async function main(io = {}) {
     configPaths: io.configPaths ?? configPaths,
   });
 
-  process.stdout.write(`[fetch-daily-shell] 来源：${url}\n`);
-  process.stdout.write(`[fetch-daily-shell] 保存到：${outAbs}\n`);
-  process.stdout.write(`[fetch-daily-shell] 鉴权：${from || "无（直连）"}\n`);
+  writeStdout(`[fetch-daily-shell] 来源：${url}\n`);
+  writeStdout(`[fetch-daily-shell] 保存到：${outAbs}\n`);
+  writeStdout(`[fetch-daily-shell] 鉴权：${from || "无（直连）"}\n`);
   if (!from) {
     /* 「本地没有这个路径」是这一族最常见的卡点：路径不存在本来就是正常态，问题在于
      * 没人告诉你它在找哪儿、以及怎么建。所以无令牌时把候选清单连同存在状态一起念
      * 出来（只念路径与有无，绝不回显令牌内容）。 */
-    process.stdout.write(describeTokenCandidates(configPaths));
-    process.stdout.write(`[fetch-daily-shell] 缺令牌，先执行：${MISSING_TOKEN_HINT}\n`);
+    writeStdout(describeTokenCandidates(configPaths));
+    writeStdout(`[fetch-daily-shell] 缺令牌，先执行：${MISSING_TOKEN_HINT}\n`);
   }
 
   if (args.dryRun) {
     const shortcut = path.join(root, SHORTCUT_NAME);
     const exists = fs.existsSync(shortcut);
-    process.stdout.write(
+    writeStdout(
       `[fetch-daily-shell] dry-run：将下载并写入 ${outAbs}${process.platform === "win32" ? `；快捷方式${exists && !args.forceShortcut ? "已存在将跳过" : "将补齐"}` : ""}。\n`,
     );
     if (!from) {
@@ -369,7 +371,7 @@ export async function main(io = {}) {
     }
     return 1;
   }
-  process.stdout.write(
+  writeStdout(
     `[fetch-daily-shell] ✓ 已下载 ${downloaded.bytes.length} 字节 -> ${outAbs}${downloaded.auth ? "（已鉴权）" : ""}\n`,
   );
 
@@ -392,7 +394,7 @@ export async function main(io = {}) {
       exeBytes: downloaded.bytes.length,
       exeSha256,
     });
-    process.stdout.write(shown.info);
+    writeStdout(shown.info);
     if (shown.warn) {
       process.stderr.write(shown.warn);
     }
@@ -417,11 +419,11 @@ export async function main(io = {}) {
       }
     }
   } else if (info.status === 404) {
-    process.stdout.write(
+    writeStdout(
       `[fetch-daily-shell] 该 nightly 没带构建信息附件（${BUILD_INFO_ASSET}，功能上线前的旧包）—— 构建时间与来源以 Release 页为准。\n`,
     );
   } else {
-    process.stdout.write(
+    writeStdout(
       `[fetch-daily-shell] 构建信息读不到（HTTP ${String(info.status)}）—— 不影响已下载的壳；构建时间与来源以 Release 页为准。\n`,
     );
   }

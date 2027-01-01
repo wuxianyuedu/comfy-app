@@ -61,6 +61,7 @@ import process from "node:process";
 
 import { imageIdentity } from "./ci-image-identity.mjs";
 import { main as artifactMain } from "../build/artifact-run.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /**
  * 这一次是不是「定时那一跑」—— 只看平台给的事件变量（官方 `build-in-env.md`）。
@@ -102,7 +103,7 @@ export function announce({ env = process.env, log = console.log } = {}) {
  * @returns {number}
  */
 export function main({
-  argv = process.argv.slice(2),
+  argv = scriptArgs(),
   log = console.log,
   runBuild = artifactMain,
   identity = imageIdentity,

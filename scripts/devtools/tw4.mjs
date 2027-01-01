@@ -15,6 +15,8 @@
 import { pathToFileURL } from "node:url";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 /** @type {Record<string,string>} */
@@ -54,7 +56,7 @@ function main(argv) {
     return 2;
   }
   if (args.includes("--write")) {
-    process.stdout.write(`[tw4] 写档：${inv.script} 将改动点名面\n`);
+    writeStdout(`[tw4] 写档：${inv.script} 将改动点名面\n`);
   }
   const res = runGateStep(process.execPath, [inv.script, ...inv.args], {
     cwd: ROOT,
@@ -62,12 +64,12 @@ function main(argv) {
     echo: true,
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  process.stdout.write(String(res.stdout ?? ""));
+  writeStdout(String(res.stdout ?? ""));
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
   return res.status ?? 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

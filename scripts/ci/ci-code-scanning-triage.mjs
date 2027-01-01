@@ -74,6 +74,7 @@ import {
   listOpenIssues,
   updateBody,
 } from "./ci-code-scanning-triage-platform.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** @typedef {import("./ci-code-scanning-triage-model.mjs").FetchLike} FetchLike */
 /** @typedef {import("./ci-code-scanning-triage-model.mjs").Analysis} Analysis */
@@ -204,7 +205,7 @@ async function runActions(ctx, actions, index, io) {
  * @returns {Promise<number>} `CODE` 之一
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??

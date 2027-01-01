@@ -10,6 +10,8 @@ import { createReadStream, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const LOG_ROOT = path.join(ROOT, "log", "current");
@@ -127,9 +129,9 @@ function helpText() {
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const opts = parseArgs(scriptArgs());
   if (opts.help) {
-    process.stdout.write(`${helpText()}\n`);
+    writeStdout(`${helpText()}\n`);
     return;
   }
   const partitions = opts.partition === null ? PARTITIONS : [opts.partition];
@@ -141,21 +143,21 @@ async function main() {
     entry.file === null ? [] : [{ partition: entry.partition, file: entry.file }],
   );
   if (found.length === 0) {
-    process.stdout.write("没有找到日志（先跑 pnpm dev:log）。\n");
+    writeStdout("没有找到日志（先跑 pnpm dev:log）。\n");
     return;
   }
   /* 各分区互不依赖，并行读完再按分区顺序输出（不在循环里 await）。 */
   const bodies = await Promise.all(found.map((entry) => tailLines(entry.file, opts.tail)));
   found.forEach(({ partition, file }, index) => {
     if (opts.partition === null) {
-      process.stdout.write(`=== ${partition}: ${path.relative(ROOT, file)} ===\n`);
+      writeStdout(`=== ${partition}: ${path.relative(ROOT, file)} ===\n`);
     }
-    process.stdout.write(`${bodies[index] ?? ""}\n`);
+    writeStdout(`${bodies[index] ?? ""}\n`);
   });
   if (opts.follow) {
     /* 跟随交给系统 tail -f 的语义：这里只打印路径与提示，不自己轮询文件，
      * 避免与 §11.14 的测试裸 sleep 纪律冲突。 */
-    process.stdout.write(`[logs] 跟随请用：tail -f ${found[0]?.file ?? ""}\n`);
+    writeStdout(`[logs] 跟随请用：tail -f ${found[0]?.file ?? ""}\n`);
   }
 }
 

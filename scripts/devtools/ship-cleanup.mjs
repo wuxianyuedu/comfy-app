@@ -14,6 +14,8 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 import { branchLandingRows, fetchPullsForBranches, readLocalRefs } from "../ship/ship-branches.mjs";
 import { CODE, parseSlug } from "../ship/ship-core.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -60,7 +62,7 @@ export function worktreeBranches(stdout) {
 /**
  * @param {{confirmed:boolean, log?:(s:string)=>void}} ctx
  */
-export function runCleanup({ confirmed, log = (s) => process.stdout.write(`${s}\n`) }) {
+export function runCleanup({ confirmed, log = (s) => writeStdout(`${s}\n`) }) {
   const run = makeRunner(ROOT);
   const slug = parseSlug(run("git", ["remote", "get-url", "origin"]).stdout);
   if (!slug) {
@@ -147,5 +149,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

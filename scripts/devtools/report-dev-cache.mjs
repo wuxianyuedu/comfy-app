@@ -21,6 +21,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runGateStep, runPnpmSync } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ISSUE_NUMBER = 6309;
 const TAG = "[dev-cache-report]";
@@ -154,7 +156,7 @@ function parseArgs(argv) {
 function main(argv) {
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(
+    writeStdout(
       "用法：pnpm dev:cache:report [--note <现象>] [--post]\n" +
         "  收集平台 / Node / Next / 分支 / HEAD / 缓存档 / 最近 nextjs 日志；\n" +
         "  --post 直接评论到 ISSUE #6309，否则只写 .tmp/dev-cache-report.md。\n",
@@ -178,9 +180,9 @@ function main(argv) {
   const out = path.join(ROOT, ".tmp", "dev-cache-report.md");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${report}\n`, "utf8");
-  process.stdout.write(`${TAG} 报告已落 ${out}\n`);
+  writeStdout(`${TAG} 报告已落 ${out}\n`);
   if (!args.post) {
-    process.stdout.write(
+    writeStdout(
       `${TAG} 确认内容后评论：pnpm ship --comment ${String(ISSUE_NUMBER)} --body-file ${out}\n` +
         `${TAG} 或加 --post 让本工具代发。\n`,
     );
@@ -190,16 +192,16 @@ function main(argv) {
     cwd: ROOT,
     timeoutMs: 120_000,
   });
-  process.stdout.write(sent.stdout);
+  writeStdout(sent.stdout);
   process.stderr.write(sent.stderr);
   if (!sent.ok) {
     process.stderr.write(`${TAG} 评论没送出去（见上面 ship 的原话），报告仍在 ${out}\n`);
     return 1;
   }
-  process.stdout.write(`${TAG} 已评论到 ISSUE #${String(ISSUE_NUMBER)}\n`);
+  writeStdout(`${TAG} 已评论到 ISSUE #${String(ISSUE_NUMBER)}\n`);
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

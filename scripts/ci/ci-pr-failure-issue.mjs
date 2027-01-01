@@ -2,7 +2,6 @@
 /**
  * `ci-pr-failure-issue.mjs` —— PR 那一跑红了、而**没人正在等它**时，把红变成看得见的东西
  * （ISSUE #2332）。
- *
  * ## 补的是哪一格：「PR 红了没人知道」
  *
  * PR 流水线（`.cnb.yml` 的 `质量门禁`）跑红之后，今天知道这件事的只有两种人：
@@ -83,6 +82,7 @@ import { makeRunner, writeScratch } from "../ship/ship-exec.mjs";
 import { runAppendIssueComment, runNewIssue } from "../ship/ship-issue-new.mjs";
 import { machineHandle } from "../platform/dev-handle.mjs";
 import { composeBody, openIssues } from "./ci-pr-failure-issue-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export { composeBody, openIssues };
 
@@ -321,7 +321,7 @@ export function pickSelf(list, sn) {
  * @returns {number} `CODE` 之一（带 `--no-block` 时非零都落 0，话术照打）
  */
 export function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??

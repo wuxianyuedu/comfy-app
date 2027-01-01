@@ -119,6 +119,7 @@ import {
   stalledStages,
   stallReadout,
 } from "./ci-build-classify.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /* 判断全在 `ci-build-classify.mjs`、念文本全在 `ci-build-print.mjs`，这里只是**转发**给既有
  * 调用点（`ship-poll` / `ship-diagnose` / `ship-stage-log` / 两个失败立案脚本 / 独立 CLI 都按
@@ -596,11 +597,7 @@ export function usage() {
  * @param {(line: string) => void} [deps.log] 输出通道
  * @returns {number} 三态退出码之一
  */
-export function main({
-  argv = process.argv.slice(2),
-  run = makeRunner(ROOT),
-  log = console.log,
-} = {}) {
+export function main({ argv = scriptArgs(), run = makeRunner(ROOT), log = console.log } = {}) {
   const parsed = parseArgs(argv);
   if (parsed.help) {
     log(usage());

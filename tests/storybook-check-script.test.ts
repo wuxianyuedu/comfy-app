@@ -43,6 +43,9 @@ function makeRepo() {
   cpSync(path.join(ROOT, CHECK_DIR_REL), path.join(root, CHECK_DIR_REL), {
     recursive: true,
   });
+  /* 迁到公共运行时后，脚本还 import `../lib/{gate,proc}.mjs`；把整份 `scripts/lib`
+   * 链进临时仓库即可，依赖闭包仍指向本仓库源码。 */
+  symlinkDir(path.join(ROOT, "scripts", "lib"), path.join(root, "scripts", "lib"));
   /* 目录链接必须走免特权的形态，否则 Windows 上七条用例全死在夹具里。
    * 理由与「为什么收成一处」写在 `./helpers/symlink-dir`。 */
   symlinkDir(path.join(ROOT, "node_modules"), path.join(root, "node_modules"));

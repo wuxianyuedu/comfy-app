@@ -48,6 +48,7 @@ import {
   DEFAULT_WINDOW_HOURS,
   fetchBuildsCoveringWindow,
 } from "../gates/check-daily-attendance.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 被观察的事件名，与 `.cnb.yml` / `ci-ga-verdict-callback.mjs` 逐字配对。 */
 export const CALLBACK_EVENT = "api_trigger_ga_verdict";
@@ -113,7 +114,7 @@ export function readAttendance(io = {}) {
  * @param {{run?: (cmd: string, args: string[]) => any, now?: number, slug?: string}} [io]
  * @returns {number} 三态退码
  */
-export function main(argv = process.argv.slice(2), io = {}) {
+export function main(argv = scriptArgs(), io = {}) {
   const hoursAt = argv.indexOf("--hours");
   const hoursRaw = hoursAt === -1 ? "" : (argv[hoursAt + 1] ?? "");
   const windowHours = /^\d+$/.test(hoursRaw) ? Number(hoursRaw) : 24;

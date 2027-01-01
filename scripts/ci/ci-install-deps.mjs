@@ -57,13 +57,15 @@
  * 全部收在这个文件里，`tests/ci-install-deps.test.ts` 用注入的「变更清单 + 盘上有没有
  * node_modules」直接跑它，不碰真网络、不碰真安装。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
+import { pnpmInvocation } from "../launcher-core/shell.mjs";
+import { isMainModule } from "../lib/cli.mjs";
+import { runGateStep } from "../lib/proc.mjs";
 import { installBudgetMs, runInstallWithBudget } from "./ci-install-deadline.mjs";
 import { DEP_FILES, FINGERPRINT_FILE, pnpmInstallFingerprint } from "./ci-deps-face.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "../..");
@@ -251,7 +253,7 @@ export function decideInstall({
  *   的结论）。给了就直接起它；不给才交给形态判据。
  *
  * 形态判据仍然**只有一处出口**（`pnpmInvocation()` / `runPnpmSync` 那一族，见
- * `scripts/launcher-core/shell.mjs`）：自己拼 `spawnSync("pnpm", …, { shell: true })` 是
+ * `scripts/launcher-core/shell.mjs`）：自己用 `spawnSync` 起 pnpm 并带 `shell: true` 是
  * 错的形态 —— Windows 上批处理形态在 Node 下起不来（§2.1.1），而这条流水线**只跑在
  * Windows 自托管节点上**。本函数换掉的只是**生命周期**，不是那条解析链。
  *
@@ -274,7 +276,7 @@ async function runInstall(explicit = null) {
     return 1;
   }
   const budgetMs = installBudgetMs();
-  process.stdout.write(
+  writeStdout(
     `[ci-install-deps] 起 pnpm install（budget ${Math.round(budgetMs / 1000)}s，` +
       "每 30s 一行心跳 —— 挂住时读得出第几秒停的）\n",
   );
@@ -338,7 +340,7 @@ async function runInstall(explicit = null) {
  * @returns {{command: string, prefixArgs: string[], resolved: boolean}}
  */
 export function pnpmCli(deps = {}) {
-  const write = deps.write ?? ((s) => process.stdout.write(s));
+  const write = deps.write ?? ((s) => writeStdout(s));
   const boot = ensurePnpmOnPath({ ...deps, write });
   if (boot.probing === null) {
     /* 逐条把「问过哪几处、各自什么结论」念出来：桌包档这一族最贵的形状是「补 PATH
@@ -370,25 +372,22 @@ export function pnpmCli(deps = {}) {
  *   与 `runPnpmSync` 同形：`error` 非空 = **命令没起来**（不是「跑完但非零」）。
  */
 export function spawnSettled(command, args, options) {
-  const res = spawnSync(command, args, {
-    ...options,
+  const res = runGateStep(command, args, {
+    ...(typeof options.cwd === "string" ? { cwd: options.cwd } : {}),
+    ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.stdio === undefined ? {} : { stdio: options.stdio }),
+    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     /* 预算（#4679）：本出口兜 600s 墙钟（装机是分钟级动作），调用方给了
-     * `timeout` 就以调用方为准 —— 与 premerge-proof.mjs 的 runQuiet 同一形态：
-     * wrapper 保留 spawnSync 契约，预算在选项层显式给。 */
-    timeout: options.timeout ?? 600_000,
+     * `timeout` 就以调用方为准 —— 与 premerge-proof.mjs 的 runQuiet 同一形态。 */
+    timeoutMs: options.timeout ?? 600_000,
+    echo: false,
   });
   /* 这里刻意保留 ||：`error.code` 在个别实现里是空串，那时要念 `message` 那一半。 */
-  const err = res.error
-    ? /** @type {Error & {code?:string}} */ (res.error).code ||
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      String(res.error.message ?? res.error)
-    : null;
+  const err = res.error ? res.errorCode || res.error.message : null;
   return {
-    status: res.status ?? null,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: String(res.stdout ?? ""),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stderr: String(res.stderr ?? ""),
+    status: res.status,
+    stdout: res.stdout,
+    stderr: res.stderr,
     error: err,
   };
 }
@@ -529,7 +528,7 @@ export function ensurePnpmOnPath({
   exists = (p) => fs.existsSync(p),
   readDir = (p) => fs.readdirSync(p, { withFileTypes: true }),
   spawn = spawnSettled,
-  write = (s) => process.stdout.write(s),
+  write = (s) => writeStdout(s),
   publish = (dir) => shimPnpm(dir, { platform }),
 } = {}) {
   const sep = platform === "win32" ? ";" : ":";
@@ -714,24 +713,21 @@ export async function main(deps = {}) {
   });
 
   if (!verdict.install) {
-    process.stdout.write(`[ci-install-deps] ✓ 跳过安装：${verdict.why}\n`);
+    writeStdout(`[ci-install-deps] ✓ 跳过安装：${verdict.why}\n`);
     return 0;
   }
-  process.stdout.write(`[ci-install-deps] 安装：${verdict.why}\n`);
+  writeStdout(`[ci-install-deps] 安装：${verdict.why}\n`);
   const code = await install(expected);
   /* 只有装成功才落指纹：非零退出时那一套是半成品，**不许**被下一次判成已验证。 */
   if (code === 0 && expected !== null) {
     if (!writeInstallFingerprint(root, expected)) {
-      process.stdout.write(
-        "[ci-install-deps] ⚠ 指纹没能落盘（下一次仍会真装）—— 不影响这一次的结果\n",
-      );
+      writeStdout("[ci-install-deps] ⚠ 指纹没能落盘（下一次仍会真装）—— 不影响这一次的结果\n");
     }
   }
   return code;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   /* 装之前先把 pnpm 放回 PATH（ISSUE #2281）：平台节点是服务账号会话，它的 PATH
    * 与开发者会话不是同一份 —— 实测同一台机上一边 `pnpm -v` 一直正常、另一边十几格
    * 齐刷刷写「pnpm 不可用」。那两句话都对，所以真相只能来自「这个账号看得见什么」。 */

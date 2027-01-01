@@ -22,6 +22,8 @@ import { pathToFileURL } from "node:url";
 
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { runGateStep, runPnpmSync } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -220,7 +222,7 @@ function main(argv) {
   }
   const init = setup ? runWorktreeSetup(target) : null;
   const notice = formatWorktreeCreated(target, { setup, init });
-  process.stdout.write(notice.stdout);
+  writeStdout(notice.stdout);
   if (notice.stderr) {
     process.stderr.write(notice.stderr);
   }
@@ -288,5 +290,5 @@ export function runWorktreeSetup(target, { run } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

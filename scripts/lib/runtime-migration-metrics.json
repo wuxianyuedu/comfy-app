@@ -26,7 +26,7 @@
     }
   },
   "after": {
-    "totalLines": 6520,
+    "totalLines": 6521,
     "duplicateHelpers": {
       "argv": 0,
       "repoRootLiteral": 0,
@@ -37,5 +37,5 @@
     }
   },
   "note": "after 那半边由 scripts/lib/runtime-metrics.mjs 的 countMigrated() 现算（tests/scripts-lib-runtime.test.ts 逐条比对）。argv 从 9 涨到 10 是迁移时两份脚本补写了 process.argv.slice(2)，收进 cli.mjs 的 scriptArgs() 之后归零",
-  "totalLinesNote": "复核 after.totalLines(6520) 与 before(6889) 的差异：迁移那一提交是净删的（6889 → 6846，省 43 行），之后这 12 份里被后续功能提交改过（verify-changed 因 doc-lines 档增加约 42 行等），当前仍低于迁移前；行数不能当收敛判据。净收益只看 duplicateHelpers 六格（逐格比迁移前下降，判据在 tests/scripts-lib-runtime.test.ts，键名取自 runtime-metrics.mjs 的 NET_BENEFIT_HELPER_KEYS）；公共层把三态退出码 / --json 协议 / 整树回收收成一份实现，脚本侧行数因此上升是预期代价。"
+  "totalLinesNote": "复核 after.totalLines(6521) 与 before(6889) 的差异：迁移那一提交是净删的（6889 → 6846，省 43 行），之后这 12 份里被后续功能提交改过（verify-changed 因 doc-lines 档增加约 42 行等），当前仍低于迁移前；行数不能当收敛判据。净收益只看 duplicateHelpers 六格（逐格比迁移前下降，判据在 tests/scripts-lib-runtime.test.ts，键名取自 runtime-metrics.mjs 的 NET_BENEFIT_HELPER_KEYS）；公共层把三态退出码 / --json 协议 / 整树回收收成一份实现，脚本侧行数因此上升是预期代价。"
 }

@@ -77,6 +77,7 @@ import path from "node:path";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 import { CODE } from "./ci-github-mirror-push.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 /** 回调的 API 触发事件名，与 `.cnb.yml` 的 `api_trigger_ga_verdict` 逐字配对。 */
 export const CALLBACK_EVENT = "api_trigger_ga_verdict";
 /** 回调 build 读的那枚环境变量名（与 `.cnb.yml` 内联判定同源）。 */
@@ -451,7 +452,7 @@ export async function sendCallback(/** @type {any} */ {
  * @returns {Promise<number>} 0 送达成功（判决内容见 GA_VERDICT）/ 2 没判过
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const env = io.env ?? process.env;
   const log =
     io.log ??
