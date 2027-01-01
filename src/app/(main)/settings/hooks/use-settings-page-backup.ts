@@ -36,11 +36,11 @@ export type LastRestore = {
   appDataDir: string | null;
   /** 真的拷回了几份应用数据文件（没恢复这一半时 null）。 */
   appDataFiles: number | null;
+  appDataNote: string;
   /** 应用数据那一半失败的原因（`status: "restored"` 时 null）。 */
   appDataReason: string | null;
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
-  appDataNote: string;
   artifactsNote: string;
   /** 库里引用的产物总数。 */
   artifactsRestored: number;

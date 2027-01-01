@@ -288,7 +288,9 @@ describe("应用数据那半失败：不算 restored，标记保留", () => {
     const pending = readRestoreRequest(root);
     expect(pending?.appDataDir).toBeTruthy();
     /* 备份套被清空：校验在换库之前就拦下，库不能已经被换掉。 */
-    for (const name of fs.readdirSync(path.join(backupDir(root), pending?.appDataDir ?? "missing"))) {
+    for (const name of fs.readdirSync(
+      path.join(backupDir(root), pending?.appDataDir ?? "missing"),
+    )) {
       fs.rmSync(path.join(backupDir(root), pending?.appDataDir ?? "missing", name), {
         recursive: true,
         force: true,
