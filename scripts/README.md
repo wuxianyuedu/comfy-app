@@ -148,7 +148,8 @@ if (isMainModule(import.meta.url)) {
    `scripts/lib/runtime-migration-batches.mjs`（**不抄份数**）；份数与按域逐文件清单由
    `--write-plan` 现算生成到 `scripts/lib/runtime-migration-plan.md`（用例核它与现算一致）。
    迁移一批就重跑 `--update` 与 `--write-plan`。
-4. **进度可复核**：`--report` 输出「已迁 / 仍待迁 / 干净」与三条形态的**较上批下降**
+4. **进度可复核**：`--report` 把「待迁移面 = 仍待迁（命中至少一条形态）+ 干净（一条都不占）」的互斥二分类，与
+   「已 import 公共层（与两类可重叠，不可相加）」分开念，并给出三条形态的**较上批下降**
    （上一批 = 基线的 `previous`，只在真降了的那次 `--update` 才换）；`--json` 给同一份读数。
 
 ```bash
