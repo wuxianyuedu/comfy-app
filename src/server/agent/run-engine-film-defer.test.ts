@@ -17,9 +17,9 @@ vi.mock("~/server/agent/review", () => ({
   reviewShotImage: vi.fn(),
 }));
 vi.mock("~/server/agent/run-film-recovery", () => ({ recoverFilmStart: vi.fn() }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory46(),
+);
 
 import { DEFAULT_PRODUCTION_RUN } from "~/lib/production/run-types";
 import { execFilm } from "./run-engine-execs-shot";

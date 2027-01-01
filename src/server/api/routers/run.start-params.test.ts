@@ -1,16 +1,15 @@
 // run.start 成片参数集成测试：新字段落库、剧本直写跳过 generate_script、episodeId 绑定。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/server/agent/run-engine", () => ({
-  advanceRunLoop: vi.fn(() => undefined),
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/server/agent/run-engine", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory26(),
+);
 vi.mock("~/server/agent/review", () => ({
   autoselectShotImage: vi.fn(),
   regenerateShot: vi.fn(),
@@ -26,7 +25,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { seedProductionWithWorkflows } from "../../../../tests/helpers/run-workflows";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 

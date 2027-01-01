@@ -9,8 +9,9 @@
  *     心跳还新鲜的活会话要 `--all` 显式点名，默认不碰 —— 停在别人正在用的实例上
  *     等于把人正在跑的编译打断。
  *   · **动手前复核归属**：记录里的 PID 只说明「上次是它」，不说明「现在这个号还是它」
- *     （PID 复用）。逐个读回命令行并核 `cmdlineBelongsToRoot`（路径边界版）才回收 ——
- *     与 `reapStaleSession` 同一条归属口径，跨分支不误杀。
+ *     （PID 复用）。逐个读回命令行并核 `isAppInstanceCmdline`（命令行归属本检出 +
+ *     应用进程形态：编排器 / dev / start / next）才回收 —— 与总览同一套严格判据，
+ *     跨分支不误杀，带检出路径的 `rg.exe`、编辑器等非应用进程也不误杀。
  *   · **回收只走 `kill-process-tree`**（`port-reap.mjs` 的 `reapProcessTree`，硬规则 3
  *     的唯一出口）；这里不出现 `taskkill` / `process.kill` / 按进程名泛匹配。
  */
@@ -19,7 +20,8 @@ import {
   clearInstanceRecord,
   planOrphanTargets,
 } from "../dev-launcher-session.mjs";
-import { cmdlineBelongsToRoot, reapProcessTree } from "./port-reap.mjs";
+import { isAppInstanceCmdline } from "./port-collision.mjs";
+import { reapProcessTree } from "./port-reap.mjs";
 import { isWindows, processCommandLines, processTable } from "./procs.mjs";
 
 /** 一条可清理的目标。
@@ -86,9 +88,11 @@ export async function reapInstanceTargets(
     /** @type {number[]} */
     const owned = [];
     for (const pid of target.pids) {
-      if (!cmdlineBelongsToRoot(commandLines.get(pid) ?? "", target.root)) {
+      if (!isAppInstanceCmdline(commandLines.get(pid) ?? "", target.root)) {
         skippedForeign += 1;
-        log(`  ${target.root}：PID ${pid} 的命令行验不出本检出归属（PID 复用？）⇒ 跳过不杀`);
+        log(
+          `  ${target.root}：PID ${pid} 的命令行验不出本检出应用进程归属（PID 复用？）⇒ 跳过不杀`,
+        );
         continue;
       }
       owned.push(pid);

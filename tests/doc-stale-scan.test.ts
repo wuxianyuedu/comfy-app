@@ -1,0 +1,158 @@
+/**
+ * `pnpm doc:stale-scan` 的降噪契约：路径候选只收真路径形态、分三档、按文件聚合且带上限。
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  buildIndex,
+  candidatesOf,
+  classifyPath,
+  ignoredRoots,
+  pathTokenOf,
+  summarize,
+} from "../scripts/docs/doc-stale-scan.mjs";
+
+describe("pathTokenOf", () => {
+  it("收真路径形态，挡掉代码符号 / 数值 / 说明片段", () => {
+    expect(pathTokenOf("src/lib/log/log-paths.ts")).toBe("src/lib/log/log-paths.ts");
+    expect(pathTokenOf(String.raw`src\lib\log\log-paths.ts`)).toBe("src/lib/log/log-paths.ts");
+    expect(pathTokenOf("./docs/README.md")).toBe("docs/README.md");
+    expect(pathTokenOf("package.json")).toBe("package.json");
+    expect(pathTokenOf("src/components/ui/")).toBe("src/components/ui");
+
+    expect(pathTokenOf(".ps1")).toBeNull();
+    expect(pathTokenOf("eslint/no-use-before-define（functions:false）")).toBeNull();
+    expect(pathTokenOf("loadEventEnd 740.1ms / FCP 372.0ms")).toBeNull();
+    expect(pathTokenOf("bg-primary/15")).toBeNull();
+    expect(pathTokenOf("src/**")).toBeNull();
+    expect(pathTokenOf("/api/health")).toBeNull();
+    expect(pathTokenOf("~/")).toBeNull();
+    expect(pathTokenOf("docs/x.md#slug")).toBeNull();
+    expect(pathTokenOf("public/api/generated/...")).toBeNull();
+  });
+
+  it("candidatesOf 的 path 档只留路径 token", () => {
+    expect(
+      candidatesOf({
+        text: "见 `docs/guides/x.md` 与 `useEffect` 和 `1 条`",
+        kind: "path",
+      }),
+    ).toEqual(["docs/guides/x.md"]);
+  });
+});
+
+describe("classifyPath", () => {
+  /** @returns {{root: string, cleanup: () => void}} */
+  function fixture() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "src/components/ui"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts/gates"), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/components/ui/button.tsx"), "");
+    fs.writeFileSync(path.join(root, "scripts/gates/check-format.cjs"), "");
+    fs.writeFileSync(
+      path.join(root, "package.json"),
+      JSON.stringify({ dependencies: { zod: "1", "@scope/pkg": "1" } }),
+    );
+    fs.writeFileSync(path.join(root, ".gitignore"), "/node_modules\n/run/\n");
+    return {
+      root,
+      cleanup: () => {
+        fs.rmSync(root, { recursive: true, force: true });
+      },
+    };
+  }
+
+  it("在树 / 待人工判断 / 确定过期候选三档", () => {
+    const { root, cleanup } = fixture();
+    try {
+      const index = buildIndex(root);
+      expect(ignoredRoots(root)).toContain("run");
+      expect(classifyPath("src/components/ui/button.tsx", index)).toBe("ok");
+      expect(classifyPath("src/components/ui", index)).toBe("ok");
+      expect(classifyPath("run/launch-status.json", index)).toBe("pending");
+      expect(classifyPath("package.json", index)).toBe("ok");
+      expect(classifyPath("zod/lib/index.js", index)).toBe("pending");
+      expect(classifyPath("@scope/pkg/dist/a.js", index)).toBe("pending");
+      expect(classifyPath("manifest.json", index)).toBe("pending");
+      expect(classifyPath("button.tsx", index)).toBe("pending");
+      expect(classifyPath("check-format.cjs", index)).toBe("pending");
+      expect(classifyPath("typescript/require-await", index)).toBe("pending");
+      expect(classifyPath("src/components/studio/gone.tsx", index)).toBe("stale");
+      expect(classifyPath("scripts/gates/nope.cjs", index)).toBe("stale");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("无扩展名源码路径可解析到真实文件时归 ok", () => {
+    const { root, cleanup } = fixture();
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("scripts/gates/check-format", index)).toBe("ok");
+      expect(classifyPath("src/components/ui/button", index)).toBe("ok");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("RPC 方法名、历史叙述、生成物语境降档为待人工判断", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "tools"), { recursive: true });
+    fs.mkdirSync(path.join(root, "resources/templates"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts/gates"), { recursive: true });
+    fs.writeFileSync(path.join(root, "tools/.keep"), "");
+    fs.writeFileSync(path.join(root, "resources/templates/.keep"), "");
+    fs.writeFileSync(path.join(root, "scripts/gates/check-format.cjs"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("tools/list", index)).toBe("pending");
+      expect(classifyPath("resources/templates/list", index)).toBe("pending");
+      expect(
+        classifyPath(
+          "scripts/executor-host.runtime.mjs",
+          index,
+          "构建产物根目录里的生成件（esbuild 输出）",
+        ),
+      ).toBe("pending");
+      expect(classifyPath("src/sentry.edge.config.ts", index, "已随「无 Edge 消费者」删除")).toBe(
+        "pending",
+      );
+      expect(classifyPath("scripts/gates/nope.cjs", index, "这是普通引用")).toBe("stale");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("summarize", () => {
+  it("按文件聚合、同类合并、max 是条目上限", () => {
+    const rows = [
+      { file: "a.md", line: 1, token: "src/x.ts", verdict: "stale" },
+      { file: "a.md", line: 4, token: "src/x.ts", verdict: "stale" },
+      { file: "a.md", line: 9, token: "src/y.ts", verdict: "stale" },
+      { file: "b.md", line: 2, token: "src/y.ts", verdict: "stale" },
+      { file: "a.md", line: 3, token: "run/x.json", verdict: "pending" },
+      { file: "a.md", line: 8, token: "run/y.json", verdict: "pending" },
+      { file: "c.md", line: 5, token: "src/components/ui", verdict: "ok" },
+    ];
+    const full = summarize(rows, { max: 10 });
+    expect(full.counts).toEqual({ ok: 1, pending: 2, stale: 4 });
+    expect(full.stale.map((g) => g.file)).toEqual(["a.md", "b.md"]);
+    expect(full.stale[0]?.tokens[0]).toMatchObject({ token: "src/x.ts", count: 2, lines: [1, 4] });
+    expect(full.pending).toEqual([{ file: "a.md", tokens: 2, count: 2 }]);
+    expect(full.left).toEqual({ stale: 0, pending: 0 });
+
+    const capped = summarize(rows, { max: 1 });
+    expect(capped.stale).toHaveLength(1);
+    expect(capped.stale[0]?.tokens.map((t) => t.token)).toEqual(["src/x.ts"]);
+    expect(capped.left.stale).toBe(2);
+    expect(capped.pending).toHaveLength(1);
+    expect(capped.left.pending).toBe(0);
+  });
+});

@@ -1,16 +1,11 @@
 /** 整季编排行为测试：按集号落库、跨集接力、缺项目跳过、QA 前置拒绝。 */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 /* 顶层 import 链会带出 ~/server/db → env 校验；测试注入了全部依赖，这里用测试库桩。 */
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
 
 import { seasonContractSchema } from "~/lib/codefilm/season-contract";
 import { renderSeason } from "~/server/codefilm/season-orchestrator";

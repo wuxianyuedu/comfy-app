@@ -8,6 +8,20 @@ import { WriteConflictError } from "~/server/workshop/write-merge";
 import { recordValueWriteOutcome } from "~/server/workshop/write-outcome";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   getSession: vi.fn(),
   getRunStatus: vi.fn(),
   controlRun: vi.fn(),
@@ -26,7 +40,9 @@ const orchestrator = vi.hoisted(() => ({
   estimateRun: vi.fn(),
   previewScriptImpact: vi.fn(),
 }));
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 
 const SESSION_STATE = {
   id: "sess_1",

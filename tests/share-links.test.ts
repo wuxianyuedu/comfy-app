@@ -10,14 +10,10 @@ import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
 vi.mock("~/lib/core/logger", async (importOriginal) => {
   const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
   return loggerMockBoundary(await importOriginal<Record<string, unknown>>());
@@ -35,7 +31,7 @@ import * as schema from "~/server/db/schema";
 import { createCallerFactory } from "~/server/api/trpc";
 import { shareRouter } from "~/server/api/routers/share";
 import { runFFmpeg as runFFmpegMock } from "~/server/film/compose-ffmpeg";
-import { getTestDb, seedFilm, seedProduction, seedUser } from "./helpers/test-db";
+import { getTestDb, seedFilm, seedProduction, seedUser } from "./harness";
 import { errorEnvelope, makeCtx, makeUser } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(shareRouter);

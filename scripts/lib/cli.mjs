@@ -13,6 +13,25 @@ import { fileURLToPath } from "node:url";
 export const EXIT = Object.freeze({ OK: 0, FAIL: 1, UNRUN: 2 });
 
 /**
+ * 本进程收到的脚本参数（**不含** `node` 与脚本路径）。
+ *
+ * 存在的理由与 `hasFlag` / `getArgValue` 同一条：`process.argv.slice(2)` 这一句
+ * 在每个脚本里各写一遍，就成了「argv 有多少份读取入口」的计数 —— 多一份就多一处
+ * 与 CLI 契约脱钩的地方。要 argv（含「测试可注入」那一层）就调这一个函数：
+ *
+ * ```js
+ * const argv = scriptArgs();                       // 直接跑 main 的入口
+ * const argv = injected ?? scriptArgs();            // 参数可注入的脚本
+ * ```
+ *
+ * @param {string[]} [raw] 缺省 `process.argv`；用例注入时传自己的数组
+ * @returns {string[]}
+ */
+export function scriptArgs(raw = process.argv) {
+  return raw.slice(2);
+}
+
+/**
  * @param {string[]} argv
  * @param {string} flag
  * @returns {boolean}

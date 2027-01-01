@@ -61,6 +61,11 @@ import {
      （ISSUE #2901），所以进来就改名，免得两件事在同一个文件里读成一件事。 */
   stallReadout as stalledStageReadout,
 } from "../ci/ci-build-readout.mjs";
+import {
+  MIRROR_STAGE_NAME,
+  mirrorReadbackKind,
+  mirrorReadbackLines,
+} from "../ci/ci-build-mirror-readout.mjs";
 import { formatDurationMs } from "../../src/lib/time-format.ts";
 import { currentBranchAndRemote, logParallelSessionAdvice } from "./ship-local.mjs";
 
@@ -224,6 +229,40 @@ export function gaReadoutExitReadout({ detail, stage }, { outcome, log }) {
     .map((s) => String(s.name ?? s.id))
     .filter((other) => !other.includes(GA_READOUT_STAGE_NAME));
   for (const line of gaReadoutExitLines({ kind, otherFailed: others })) {
+    log(line.replace("[build-readout]", "[ship]"));
+  }
+}
+
+/**
+ * 「红在 `GitHub 镜像同步` 那一格」时，把脚本三态退码里的**没结论（exit 2）**与
+ * **事实红（exit 1）**分开念，并给回读超时的可重试出口。
+ *
+ * 平台只看非零退出码，两个三态都会把格记成 error；`--diagnose` 不额外下判断，只读
+ * 那一格自己写过的结论行（`mirrorReadbackKind`），红格与退码一个字都不改。
+ *
+ * @param {{detail: {text: string} | null, stage: any}} got 那一格的详情（`null` = 没取到）
+ * @param {{log: (line: string) => void}} io
+ * @returns {void}
+ */
+export function mirrorReadbackExitReadout({ detail, stage }, { log }) {
+  const name = String(stage?.name ?? stage?.id ?? "");
+  if (!name.includes(MIRROR_STAGE_NAME)) {
+    return;
+  }
+  if (!detail) {
+    log(
+      `[ship]   「${name}」这一格的正文取不到 ⇒ 分不出它是回读没通（没结论）还是判据红（不猜）。`,
+    );
+    return;
+  }
+  const kind = mirrorReadbackKind({ text: detail.text });
+  if (kind === "unknown") {
+    log(
+      `[ship]   「${name}」这一格的正文里没有可辨认的结论行 ⇒ 分不出它是回读没通还是判据红（不猜）。`,
+    );
+    return;
+  }
+  for (const line of mirrorReadbackLines({ kind })) {
     log(line.replace("[build-readout]", "[ship]"));
   }
 }
@@ -434,6 +473,7 @@ export function runDiagnose({
        * 下一动作是反的，而平台读数一模一样。只念、不改判 —— 红仍是红、退码仍看 `state`。 */
       onDetail: (got) => {
         gaReadoutExitReadout(got, { log, outcome });
+        mirrorReadbackExitReadout(got, { log });
       },
       prefix: "[ship]",
     });

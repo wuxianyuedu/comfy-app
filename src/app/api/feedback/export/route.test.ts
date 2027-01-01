@@ -26,9 +26,9 @@ vi.mock("~/lib/log/log-paths", async () => {
 });
 
 let authed = true;
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => (authed ? { id: "u1", email: "t@example.com", name: null } : null),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../tests/helpers/vi-mock-factories")).mockFactory23(() => authed),
+);
 
 /* 诊断 zip 不真打：造一个占位文件当 exportDiagnostics 的产物，验「复制进包」
  * 这条接线就够（zip 内容由 /api/logs/diagnostics 自己的用例钉）。 */

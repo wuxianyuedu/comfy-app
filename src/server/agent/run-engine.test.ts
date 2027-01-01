@@ -12,27 +12,30 @@ const { completeLLM, completeLLMStructured, getLLMConfig } = vi.hoisted(() => ({
   ),
   getLLMConfig: vi.fn(() => ({})),
 }));
-vi.mock("~/lib/llm/server", () => ({
-  getLLMConfig,
-  completeLLM,
-  completeLLMStructured,
-}));
-vi.mock("~/lib/llm/prompts", () => ({
-  buildScriptMarkdownMessages: () => [{ role: "user", content: "x" }],
-}));
+vi.mock("~/lib/llm/server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory29(
+    getLLMConfig,
+    completeLLM,
+    completeLLMStructured,
+  ),
+);
+vi.mock("~/lib/llm/prompts", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory15(),
+);
 // oxfmt-ignore
 const synthesizeFirstFrame = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve({ imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" })));
-vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
+vi.mock("~/lib/comfyui/firstframe", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory12(synthesizeFirstFrame),
+);
 /* 草图预览（ISSUE #5216）是额外一条生图调用：默认返回「没出成」，保持既有「每镜一次正式生图」
  * 的断言口径；草图本身的产出与回写另由 storyboard-quality 的用例判。 */
-vi.mock("~/server/film/preview", () => ({
-  generateShotPreview: vi.fn(() => Promise.resolve(null)),
-}));
+vi.mock("~/server/film/preview", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory11(),
+);
 // 引擎经服务端成片编排起片（createFilmFromProject + startFilm），mock 掉避免真跑管线。
-vi.mock("~/server/film/orchestrator", () => ({
-  createFilmFromProject: vi.fn(() => ({ id: "film-1", shots: 1 })),
-  startFilm: vi.fn(() => undefined),
-}));
+vi.mock("~/server/film/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory22(),
+);
 // 自动评审执行器调 reviewContent / reviewScript / reviseScript / reviewShotImage（LLM 判定与改写）——
 // mock 掉，按用例返回。默认文本与视觉都通过，只测「循环控制」本身；双裁判语义见下方专用用例。
 const reviewContent = vi.hoisted(() =>
@@ -93,15 +96,12 @@ vi.mock("~/server/agent/review", () => ({
   reviewShotImage,
   regenerateShot,
 }));
-
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
 import {
@@ -111,7 +111,7 @@ import {
 } from "~/lib/production/run-types";
 import { advanceRunLoop, gateStageFor, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { approvePendingChangesForProject, listChangeRequests } from "~/server/lib/change-request";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

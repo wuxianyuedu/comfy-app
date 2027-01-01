@@ -143,7 +143,7 @@
     },
     "gate-roi.mjs": {
       "what": "门禁 ROI 盘点入口（pnpm gates:roi）：把每条常驻判据的成本栏（自己行数 / 拖着多少用例行 / 中位耗时 / 维护热度）摆成一张表",
-      "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范 §13.5.46；同 gates-which.mjs / e2e-which.mjs 这一族。"
+      "why": "读数器不是判据：只量成本与维护热度，量不出「拦过几次真问题」，也不判「该不该删」（那是收益判断）—— 排序是待人逐条读代码的候选，不是砍单。口径见规范「门禁 ROI 盘点」一节；同 gates-which.mjs / e2e-which.mjs 这一族。"
     },
     "third-party-notices.mjs": {
       "what": "第三方许可证声明（THIRD-PARTY-NOTICES.txt）的生成器模块",
@@ -385,6 +385,10 @@
       "what": "回读格 red 的成因分型（正文里有没有 fail-closed 收工那一行 ⇒ 判据收工 / 执行器崩溃 / 读不到），由 ci-build-readout.mjs 转发、ship-diagnose.mjs 的 onDetail 接线消费",
       "why": "模块件：被判据 / 入口 import，本身不是判据 —— 它不改 classifyBuildOutcome 的 state、不改 --diagnose 的退码（红仍是红），只回答「该去修哪一半」，所以不占判据表那一格。"
     },
+    "ci-build-mirror-readout.mjs": {
+      "what": "GitHub 镜像同步那一格 red 的成因分型（正文结论行是 exit 2 回读没通 / exit 1 事实红 / 其它没结论 / 认不出），由 ship-diagnose.mjs 的 onDetail 接线消费",
+      "why": "模块件：只被 ship-diagnose.mjs import，本身不是判据 —— 它只改 --diagnose 的措辞与可重试出口提示，不改红格判决与退码，所以不占判据表那一格。"
+    },
     "ci-build-print.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -508,6 +512,10 @@
     "ci-ga-desktop-relay.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-desktop-release.mjs": {
+      "what": "CNB Release 上传链的叶子模块（滚动 nightly 拿/建、预签名 PUT、上传确认与脱敏），由 ci-ga-desktop-relay.mjs 导入并 re-export",
+      "why": "模块件：只被 ci-ga-desktop-relay.mjs 导入并 re-export，本身没有顶层入口、不 process.exit，不占判据表那一格。"
     },
     "ci-ga-dispatch.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
@@ -913,11 +921,19 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "doc-check-face.mjs": {
+      "what": "`pnpm doc:check`（check-doc-references.cjs）的触发面：文档面 DOC_FACE / 权威源面 DOC_SOURCE_FACE / 改动范围表 READING_TABLE_FACE，供 verify:changed 的 docs 档与 doc-table 档按面判定",
+      "why": "模块件：只声明「哪些改动会让 doc:check / doc-reading-table 的结论变」并给 faceHits / docFaceHits 两个纯函数，本身不判成败（没有 process.exit）；执行者是 scripts/devtools/verify-changed.mjs（按面决定跑不跑）与 tests/verify-changed.test.ts（面判定 + 每条面命中在盘路径的断言）。面从原 verify-changed.mjs 搬出来，是为了让那份已超 R5 推荐规模的文件不再增长。"
+    },
     "doc-reading-map.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "doc-stale-scan.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-stale-scan-core.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
@@ -2254,8 +2270,8 @@
       "why": "不是判据：只写戳记（壳不存在退 1 也只念一句、不拦构建）；由 `build-tauri-release.ps1` / `build-standalone.ps1` / `build-all.ps1` 三处收尾步按需调起。"
     },
     "verify-changed.mjs": {
-      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / lint / typecheck / 受影响用例四档",
-      "why": "编排器不是判据：四档都调既有执行者（`check-format.cjs --changed`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
@@ -2284,6 +2300,14 @@
     "cli.mjs": {
       "what": "脚本公共运行时的参数解析与三态退出码模块（EXIT / hasFlag / getArgValue / parseCliArgs / isMainModule）",
       "why": "模块件：被样板脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码；退出码由调用方决定。"
+    },
+    "runtime-metrics.mjs": {
+      "what": "公共运行时迁移读数的现算口径（三条形态的正则、待迁移面、按域待迁移清单、迁移账的六条量法）",
+      "why": "模块件：被 gates/check-scripts-runtime-ratchet.cjs 与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码（判决在执行者那一侧）。"
+    },
+    "runtime-migration-batches.mjs": {
+      "what": "存量公共运行时迁移的分批计划政策（五批的域分组 / 风险档 / 周节奏 / 理由）与读数合并的纯函数",
+      "why": "模块件：被 gates/check-scripts-runtime-ratchet.cjs 的 --write-plan 与 tests/scripts-runtime-ratchet.test.ts 静态 import，只给政策与纯计算，不判红也不决定退出码。"
     },
     "fs.mjs": {
       "what": "脚本公共运行时的文件系统 helper 模块（路径归一 / 读写 / 目录）",
@@ -2314,8 +2338,16 @@
       "why": "模块件：被脚本与 tests/scripts-lib-runtime.test.ts 静态 import，自身没有命令行入口、不判退出码。"
     },
     "scripts-inventory.mjs": {
-      "what": "scripts 全量入口调用图盘点与只降不增规模基线（pnpm scripts:inventory）",
-      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，并按基线检查规模只降不增与无引用候选为零；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
+      "what": "scripts 全量入口调用图盘点与规模趋势读数（pnpm scripts:inventory）",
+      "why": "读数器不是门禁判据：它现算每个 scripts 文件的入口来源、调用者、所属链、用例与最近改动日期，硬判据只查无引用/仅自身用例候选为零与独立工具登记完整，规模数（文件/行/门禁/脚本命令）只打趋势读数不判红；--check 由契约用例与人工盘点调用，不进 pre-commit，也不判某条业务规则。口径与 gates:roi.mjs 同族。"
+    },
+    "scripts-inventory-diff.mjs": {
+      "what": "scripts 入口盘点模块：统计本次 diff 相对基线的 scripts 新增/修改/删除份数、行数增删与 gates 新增",
+      "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory-checks.mjs": {
+      "what": "scripts 入口盘点模块：硬判据（无引用候选为零、独立工具登记完整）与规模趋势摘要",
+      "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
     },
     "ship-explain.mjs": {
       "what": "`ship --explain` 聚合只读诊断命令的实现模块",
@@ -2352,6 +2384,26 @@
     "thresholds-layered.mjs": {
       "what": "分层覆盖率门槛聚合出口（合并全局 / 服务端 / lib / 关键文件四层）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-lines.mjs": {
+      "what": "规范文档体量的只读读数（pnpm doc:lines）：逐篇行数 + 相对软预算（800–1000 行）的判定",
+      "why": "读数器：只出行数与「超预算 / 提醒线」标注、恒退 0，不定义违规阈值也不接门禁链；软预算按定义是评审提示。口径见 docs/standards/README.md「超大章拆分分篇」。"
+    },
+    "ci-heavy-gates-argv.mjs": {
+      "what": "重档门禁的命令面分片（剥改动旗标 / 换判决面 / 按面收窄），从 ci-heavy-gates.mjs 拆出",
+      "why": "模块件：被 ci-heavy-gates.mjs 静态 import 并原样再导出；不是独立判据，没有自己的退出码。"
+    },
+    "gate-roi-parts.mjs": {
+      "what": "门禁 ROI 盘点的读数装配分片（步骤 / 用例权重 / 维护热度 / 采样 / 排序 / 渲染），从 gate-roi.mjs 拆出",
+      "why": "模块件：被 gate-roi.mjs 静态 import 并原样再导出；不是独立判据，没有自己的命令行入口。"
+    },
+    "heavy-timing-cache.mjs": {
+      "what": "平台重档耗时样本缓存路径解析与读取/提示模块",
+      "why": "模块件：被 gate-roi.mjs 与 refresh-heavy-timing.mjs 复用；读取与提示不是判据，不判退出码。"
+    },
+    "refresh-heavy-timing.mjs": {
+      "what": "平台重档耗时样本刷新入口（pnpm gates:roi:refresh）：拉取 GA 产物并写入 .tmp/timing 缓存",
+      "why": "读数刷新工具不是门禁判据：不判代码对错、不接提交钩子；退码只反映有无成功拉到样本，口径同 gates:roi 的读数器一族。"
     }
   }
 }

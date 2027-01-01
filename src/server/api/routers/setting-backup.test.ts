@@ -13,13 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /* 这两个替身与 `setting.test.ts` 同口径（该文件头解释了为什么必须：tRPC 的
  * context 构造会连带加载 better-auth，而它的 env 校验要求一份 `.env`）。
  * 本文件要验的是备份那三条 procedure，与认证 / 数据库无关。 */
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";

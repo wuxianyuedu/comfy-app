@@ -38,16 +38,20 @@ vi.mock("~/lib/core/repository", () => ({
   },
   taskRepository: { findExecutionProgressMany: findProgress },
 }));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory30(),
+);
 vi.mock("~/lib/db-schema-ready", () => ({ isSchemaReady: () => true }));
-vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: vi.fn() }));
+vi.mock("~/lib/comfyui/enqueue", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory38(),
+);
 vi.mock("~/lib/with-timeout", () => ({ sleep: vi.fn(() => Promise.resolve()) }));
 vi.mock("~/lib/sqlite/sqlite-busy-retry", () => ({
   runWithSqliteBusyRetry: (fn: () => Promise<unknown>) => fn(),
 }));
-vi.mock("./film-log", () => ({ appendFilmLog }));
+vi.mock("./film-log", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory37(appendFilmLog),
+);
 vi.mock("./audio-task", () => ({ syncShotAudio: vi.fn(() => Promise.resolve()) }));
 vi.mock("./compose-film", () => ({ composeFilm: vi.fn(() => Promise.resolve()) }));
 

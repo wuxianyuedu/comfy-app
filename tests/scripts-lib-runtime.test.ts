@@ -14,6 +14,7 @@ import {
   isMainModule,
   parseCliArgs,
   positionalsAfterFlag,
+  scriptArgs,
 } from "../scripts/lib/cli.mjs";
 import {
   ensureDir,
@@ -25,6 +26,7 @@ import {
 import { emitGateResult, formatGateJson, gateExitCode, gateResult } from "../scripts/lib/gate.mjs";
 import { findRepoRoot, gitText, repoRoot } from "../scripts/lib/git.mjs";
 import { readJsonFile, safeJsonParse, writeJsonFile } from "../scripts/lib/json.mjs";
+import { NET_BENEFIT_HELPER_KEYS, countMigrated } from "../scripts/lib/runtime-metrics.mjs";
 import { currentPlatform, isCiEnvironment } from "../scripts/lib/platform.mjs";
 import { retryAsync, retrySync } from "../scripts/lib/retry.mjs";
 import { isRecord } from "~/lib/is-record";
@@ -173,24 +175,86 @@ describe("scripts/lib 公共运行时（＃7918）", () => {
     }
   });
 
-  it("迁移读数记录存在，且行数 / 重复 helper 数量相对迁移前下降", () => {
+  it("迁移读数记录存在，且重复 helper 数量相对迁移前下降", () => {
     const raw: unknown = JSON.parse(
       fs.readFileSync(path.join(ROOT, "scripts/lib/runtime-migration-metrics.json"), "utf8"),
     );
     const metrics = isRecord(raw) ? raw : {};
     const before = isRecord(metrics["before"]) ? metrics["before"] : {};
     const after = isRecord(metrics["after"]) ? metrics["after"] : {};
-    expect(Number(after["totalLines"])).toBeLessThan(Number(before["totalLines"]));
+    /* `totalLines` 刻意**不**作收敛判据：它是那 12 份脚本的行数，而别的分支随时会给其中一份
+     * 加功能（一次就是 +104 行），那不是「迁移回退」。行数只记在账上、由下一条现算比对。
+     * 净收益判据是 `duplicateHelpers` 那六格 —— 逐格比迁移前下降（键名从量法现取，
+     * 加一条量法却没人判它下降这件事不会发生）。 */
+    expect(Number(after["totalLines"])).toBeGreaterThan(0);
     const beforeHelpers = isRecord(before["duplicateHelpers"]) ? before["duplicateHelpers"] : {};
     const afterHelpers = isRecord(after["duplicateHelpers"]) ? after["duplicateHelpers"] : {};
-    expect(Number(afterHelpers["repoRootLiteral"])).toBeLessThan(
-      Number(beforeHelpers["repoRootLiteral"]),
+    expect(NET_BENEFIT_HELPER_KEYS.length).toBeGreaterThan(0);
+    for (const key of NET_BENEFIT_HELPER_KEYS) {
+      expect(Number(afterHelpers[key]), `${key} 没有比迁移前下降`).toBeLessThan(
+        Number(beforeHelpers[key]),
+      );
+    }
+  });
+
+  it("迁移账带一份 totalLines 归因说明（「为什么迁移后行数反涨」不能只留在人的记忆里）", () => {
+    const raw: unknown = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "scripts/lib/runtime-migration-metrics.json"), "utf8"),
     );
-    expect(Number(afterHelpers["mainGuardLiteral"])).toBeLessThan(
-      Number(beforeHelpers["mainGuardLiteral"]),
+    const metrics = isRecord(raw) ? raw : {};
+    const note = metrics["totalLinesNote"];
+    expect(typeof note, "缺 totalLinesNote：after.totalLines 高于 before 的原因必须写在账上").toBe(
+      "string",
     );
-    expect(Number(afterHelpers["runGateStepShellImport"])).toBeLessThan(
-      Number(beforeHelpers["runGateStepShellImport"]),
+    const text = typeof note === "string" ? note : "";
+    /* 说明必须同时点到「净收益看哪几格」与「行数为什么不能当判据」——只写一句「已复核」等于没答。 */
+    expect(text).toContain("duplicateHelpers");
+    expect(text).toMatch(/并非?|不是|不能当|不做/);
+    const after = isRecord(metrics["after"]) ? metrics["after"] : {};
+    const afterHelpers = isRecord(after["duplicateHelpers"]) ? after["duplicateHelpers"] : {};
+    expect(Object.keys(afterHelpers).sort(), "账上的格与净收益判据读的格不是同一批").toEqual(
+      [...NET_BENEFIT_HELPER_KEYS].sort(),
     );
+  });
+
+  it("`after` 那半边是现算的事实（口径在 scripts/lib/runtime-metrics.mjs），不是手写的数", () => {
+    /* 手写的 `after` 只有两种下场：过期，或被当成过期而随手改。所以这里拿唯一一份量法
+     * 重算一遍，与账上逐条比对 —— 有人改脚本却忘了刷新账，当场红。 */
+    const raw: unknown = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "scripts/lib/runtime-migration-metrics.json"), "utf8"),
+    );
+    const metrics = isRecord(raw) ? raw : {};
+    const after = isRecord(metrics["after"]) ? metrics["after"] : {};
+    const afterHelpers = isRecord(after["duplicateHelpers"]) ? after["duplicateHelpers"] : {};
+    const migrated = Array.isArray(metrics["migrated"]) ? metrics["migrated"] : [];
+    expect(migrated.length, "migrated 清单读不出来").toBeGreaterThan(0);
+
+    const measured = countMigrated(
+      ROOT,
+      migrated.filter((rel): rel is string => typeof rel === "string"),
+    );
+    expect(measured.totalLines, "after.totalLines 与现算不符").toBe(Number(after["totalLines"]));
+    expect(measured.duplicateHelpers, "after.duplicateHelpers 与现算不符").toEqual(afterHelpers);
+  });
+
+  it("`argv` 那一格为什么从 9 涨到 10，这一条把它钉成事实（口径记在 counters 文件头）", () => {
+    /* 迁移时 `rust-coverage` 与 `check-deps-freshness` 各**补写**了一行 `process.argv.slice(2)`
+     * ⇒ 读数从 9 涨到 10。收进 `scriptArgs()` 之后归零：这一格从「反常」变成了「收口证明」。 */
+    const raw: unknown = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "scripts/lib/runtime-migration-metrics.json"), "utf8"),
+    );
+    const metrics = isRecord(raw) ? raw : {};
+    const after = isRecord(metrics["after"]) ? metrics["after"] : {};
+    const afterHelpers = isRecord(after["duplicateHelpers"]) ? after["duplicateHelpers"] : {};
+    expect(Number(afterHelpers["argv"])).toBe(0);
+  });
+
+  it("scriptArgs：argv 只有一处读取入口（12 份迁移脚本都不再自取）", () => {
+    expect(scriptArgs(["node", "x.mjs", "--json", "a"])).toEqual(["--json", "a"]);
+    expect(scriptArgs(["node", "x.mjs"])).toEqual([]);
+    for (const rel of MIGRATED) {
+      const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      expect(text, `${rel} 又自己写 process.argv.slice(2)`).not.toContain("process.argv.slice(2)");
+    }
   });
 });

@@ -55,7 +55,9 @@ const controller = {
 
 vi.mock("./hooks/use-series-organizer", () => ({ useSeriesOrganizer: () => controller }));
 vi.mock("./SeriesCharacterLibrary", () => ({ SeriesCharacterLibrary: () => null }));
-vi.mock("./ProjectActivityPanel", () => ({ ProjectActivityPanel: () => null }));
+vi.mock("./ProjectActivityPanel", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory36(),
+);
 
 afterEach(() => {
   cleanup();

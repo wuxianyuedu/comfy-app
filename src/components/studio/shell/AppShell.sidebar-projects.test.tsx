@@ -12,7 +12,9 @@ import { renameProject } from "~/lib/project-canvas/canvas-store";
 
 /* CommandPalette 新增的「其他」组用 useRouter 导航：测试环境没有 App Router 上下文，按
  * BrowserStatusBar 用例的同一约定在渲染入口 mock 掉（真实链路在 workspace 页里）。 */
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory13(),
+);
 
 /* 改名动作走 store（真实链路在 canvas-store → 服务端）：组件用例只判接线 ——
  * 菜单 → 对话框 → `renameProject(id, 新名)` 的参数与收起时机。importOriginal

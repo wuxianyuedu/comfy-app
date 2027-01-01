@@ -7,6 +7,20 @@ import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 
 const seen = vi.hoisted(() => ({ shots: [] as Array<unknown> }));
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {
     seen.shots = list;
     return [{ id: "s1" }];
@@ -15,14 +29,15 @@ const orchestrator = vi.hoisted(() => ({
   getSession: vi.fn(() => ({ characters: [], scenes: [], shots: [] })),
   mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
 }));
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: orchestrator.mcpCompileContract,
 }));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 const SESSION = { sessionId: "sess_1" };
 let client: Client;

@@ -1,15 +1,13 @@
 /** 编译器行为测试：LLM 产出合同 → 校验 → QA 不通过时带路径重试（有界）。 */
 import { describe, expect, it, vi } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
 const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   getConfig: vi.fn(() => Promise.resolve({ model: "test" })),
 }));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 vi.mock("~/lib/llm/server", () => ({
   completeLLMStructured: mocks.complete,
   getLLMConfig: mocks.getConfig,

@@ -20,12 +20,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 import { taskRepository } from "~/lib/core/repository-task";
-import { getTestDb, seedTask, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

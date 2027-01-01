@@ -16,10 +16,9 @@
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 import { isRecord } from "~/lib/is-record";
 import type { RemoteModelAdaptersDoc } from "~/lib/workshop/remote-model-adapter";
 
@@ -33,7 +32,7 @@ import {
 } from "~/lib/core/repository-user";
 import { decryptLlmKey } from "~/lib/llm/secrets";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { armStatementFailure, getTestDb, seedRemoteModel } from "../../../tests/helpers/test-db";
+import { armStatementFailure, getTestDb, seedRemoteModel } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

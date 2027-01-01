@@ -1,8 +1,8 @@
 # 开发诊断命令速查(DEV QUERIES)
 
-> 环境注意:以下命令在 Windows + Git Bash 下实测可用(shell 用 Git Bash,不要用 cmd/PowerShell 语法)。
+> 环境注意:以下命令用 POSIX shell 语法(sh / Git Bash 都能跑),不要用 cmd/PowerShell 语法。
 > 配套规范:[提交与 Code Review](../standards/13-提交与-code-review.md)、[样式与 Tailwind](../standards/03-样式与-tailwind.md)。
-> 最后实测:2026-08-29。
+> 本文不写「最后实测」日期 —— 会过期的读数一律现读(命令本身就给出读数)。
 
 ## 1. TypeScript 检查
 
@@ -19,18 +19,28 @@ pnpm exec tsc --noEmit 2>&1 | grep -i "AgentPanel"
 rm -rf .next/dev/types
 ```
 
-## 2. ESLint
+## 2. Lint(oxlint 唯一判决)
+
+lint 的唯一执行器是 **oxlint**(`pnpm lint` = `oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs`),
+判决配置 `oxlint.parity.config.mjs`(IDE 面 `oxlint.config.ts` 与它同源);eslint 已不是 lint 执行器,
+包保留只作 jsPlugin 的运行时宿主。平台格名 `ESLint 零警告` 是稳定标识,不改名。
 
 ```bash
-# 单文件 lint(项目里 no-unused-vars 是 warn 级,不会让 eslint 本身失败,但 tsc 会拦)
-pnpm exec eslint src/components/studio/AgentPanel.tsx
+# 全量 lint(唯一判决口,零警告语义由 --deny-warnings 承担)
+pnpm lint
 
-# 提交门槛 = lint + typecheck
-pnpm check
+# 单文件 lint(与全量同一份配置,只把目标换成那一个文件)
+pnpm exec oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src/components/studio/AgentPanel.tsx
 
-# 自动修复(导入排序等)
-pnpm exec eslint src --fix
+# 自动修复
+pnpm lint:fix
+
+# 改动面上的可信增量校验:format / lint / typecheck / 受影响用例四档一串(本地首选入口)
+pnpm verify:changed
 ```
+
+`pnpm check` 只是 lint + typecheck,不是提交门槛也不含格式与用例 —— 改完代码的本地入口是
+`pnpm verify:changed`(口径见 `scripts/devtools/verify-changed.mjs` 文件头)。
 
 ## 3. 判断一段代码是不是死代码(有没有使用方)
 
@@ -43,7 +53,7 @@ grep -rn "AgentPanel" src --include="*.tsx" --include="*.ts" | grep -v "AgentPan
 
 ## 4. 内联 SVG → lucide-react 迁移
 
-2026-08-29 已完成主体迁移(127 处替换)。剩余 ~20 个文件的内联 `<svg>` 是规范豁免项(03 §3.4:非 24×24 viewBox、渐变/图表/特效、实心填充无对应变体、品牌图形),不要盲目替换。
+主体迁移早已完成;盘上剩下的内联 `<svg>` 是规范豁免项(03 §3.4:非 24×24 viewBox、渐变/图表/特效、实心填充无对应变体、品牌图形),不要盲目替换。剩多少份现数(`grep -rln "<svg" src --include="*.tsx" | wc -l`),别在文档里抄一个会烂的数。
 
 静态图标直接 import lucide;数据驱动/可序列化的 key 走中央组件 `<Icon name>`(`src/components/ui/icon.tsx`,新图标先加 ICON_MAP)。
 
@@ -127,10 +137,12 @@ NODE_OPTIONS="--require ./scripts/devtools/force-ipv4-dns.cjs" pnpm add -D <包�
 ## 8. 验证改动后的标准收尾流程
 
 ```bash
-# 改完代码后的最小验证组合(先看目标文件,再跑全量门槛)
+# 改完代码后的最小验证组合
 pnpm exec tsc --noEmit 2>&1 | grep -i "你改的文件名"
-pnpm exec eslint src/path/to/File.tsx
-pnpm check
+pnpm exec oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src/path/to/File.tsx
+pnpm verify:changed                # 改动面四档:format / lint / typecheck / 受影响用例
+# 要跑全量完整验证(含全量单测 + 覆盖率棘轮)才用:
+pnpm check:all
 ```
 
 ## 9. 统一只读入口（ISSUE #5168 / #5169 / #5170 / #5171）
@@ -143,7 +155,7 @@ pnpm work:status                  # 开发状态一屏只读总览：领取中 /
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
 pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
 pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）
-pnpm verify:changed              # 本地可信增量校验：改动面上的 format / lint / typecheck / 受影响用例四档一串（四档都调既有执行者）
+pnpm verify:changed              # 本地可信增量校验：改动面上的 format / docs / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑；每档都调既有执行者）
 pnpm test:affected --report       # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
 pnpm ship --find-issues "关键词"  # 开工前查重单；取不满报「没取到」退 2，不读成「没有」

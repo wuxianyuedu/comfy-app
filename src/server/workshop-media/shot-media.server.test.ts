@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { shotSchema, type Shot } from "~/lib/workshop/types";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
-import type { TestDb } from "../../../tests/helpers/test-db";
+import type { TestDb } from "../../../tests/harness";
 
 type FilmState = {
   film: null | { error?: null | string; id: string; status: string };
@@ -53,7 +53,7 @@ const {
 }));
 
 vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
+  const { createTestDb } = await import("../../../tests/harness/test-db");
   dbHolder.db = createTestDb();
   return { db: dbHolder.db };
 });

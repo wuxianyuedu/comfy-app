@@ -13,21 +13,21 @@ const { completeLLM, completeLLMStructured, getLLMConfig, getVisionLLMConfig } =
   getLLMConfig: vi.fn(() => ({})),
   getVisionLLMConfig: vi.fn(() => ({ model: "vision" })),
 }));
-vi.mock("~/lib/llm/server", () => ({
-  getLLMConfig,
-  completeLLMStructured,
-  completeLLM,
-  getVisionLLMConfig,
-}));
+vi.mock("~/lib/llm/server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory66(
+    getLLMConfig,
+    completeLLMStructured,
+    completeLLM,
+    getVisionLLMConfig,
+  ),
+);
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 import { productionRepository } from "~/lib/core/repository-production";
 import { scriptRevisionRepository } from "~/lib/core/repository-script-revision";
 import { isRecord } from "~/lib/is-record";
@@ -41,7 +41,7 @@ import {
   reviewShotImage,
   reviseScript,
 } from "~/server/agent/review";
-import { getTestDb, seedTask, seedUser, type Row } from "../../../tests/helpers/test-db";
+import { getTestDb, seedTask, seedUser, type Row } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

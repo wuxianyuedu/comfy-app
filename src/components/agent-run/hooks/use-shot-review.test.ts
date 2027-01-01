@@ -14,7 +14,9 @@ const toast = vi.hoisted(() => ({
   error: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory08(() => toast),
+);
 
 import { useShotReview } from "./use-shot-review";
 

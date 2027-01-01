@@ -5,13 +5,12 @@ const { listOptions } = vi.hoisted(() => ({
   listOptions: vi.fn(() => Promise.resolve([{ id: "wf-lip", name: "口型工作流" }])),
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 vi.mock("~/server/film/film-lip-sync", () => ({
   listLipSyncWorkflowOptions: listOptions,
 }));

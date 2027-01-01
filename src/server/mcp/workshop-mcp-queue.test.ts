@@ -6,14 +6,29 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   getSession: vi.fn(() => Promise.resolve({ id: "sess_1", projectId: "proj_1", shots: [] })),
 }));
 
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 function bodyOf(result: unknown): Record<string, unknown> {
   const parsed: unknown = JSON.parse(textOf(result));

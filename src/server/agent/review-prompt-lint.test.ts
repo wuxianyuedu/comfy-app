@@ -15,17 +15,16 @@ vi.mock("~/lib/llm/server", () => ({
   completeLLM: vi.fn(),
   getVisionLLMConfig: vi.fn(),
 }));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 
 import { productionRepository } from "~/lib/core/repository-production";
 import { production } from "~/server/db/schema";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 import { reviewContent } from "./review-parts";
 
 const tdb = getTestDb();

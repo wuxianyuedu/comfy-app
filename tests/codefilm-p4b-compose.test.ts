@@ -10,10 +10,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("./helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory10());
 
 import { planCodeFilmCompose } from "~/lib/codefilm/compose-plan";
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
@@ -98,7 +95,7 @@ describe("codefilm / compose-plan（纯）", () => {
 
 describe("codefilm / compose 执行器", () => {
   beforeEach(async () => {
-    const { getTestDb } = await import("./helpers/test-db");
+    const { getTestDb } = await import("./harness");
     getTestDb().$reset();
   });
 

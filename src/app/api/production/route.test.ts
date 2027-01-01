@@ -8,10 +8,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { isPlainRecord } from "~/lib/is-record";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
 
 const auth = vi.hoisted((): { user: { id: string } | null } => ({
   user: { id: "u1" },
@@ -22,7 +21,7 @@ vi.mock("~/server/auth/request-user", () => ({
 /* 活动流来源标签由 env 注入（ISSUE #5251），测试里给固定值，不读真实环境。 */
 vi.mock("~/env", () => ({ env: { COMFYAPP_ACTIVITY_SOURCE: "test-handle" } }));
 
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { productionRepository } from "~/lib/core/repository-production";
 import { GET, PUT } from "./route";
 

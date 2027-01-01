@@ -31,12 +31,12 @@ const checkSessionConsistency = vi.hoisted(() =>
 );
 
 vi.mock("~/server/workshop/consistency-check", () => ({ checkSessionConsistency }));
-vi.mock("~/server/workshop/orchestrator", () => ({}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
-
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory09(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 describe("workshop_check_consistency", () => {
   it("作为只读工具注册并经唯一读数生产者返回报告", async () => {
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");

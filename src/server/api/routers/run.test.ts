@@ -5,17 +5,16 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 // start/approve/resume 会 fire-and-forget 拉起执行引擎；端点测试只验状态回显，mock 掉引擎避免真跑。
-vi.mock("~/server/agent/run-engine", () => ({
-  advanceRunLoop: vi.fn(() => undefined),
-}));
+vi.mock("~/server/agent/run-engine", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory26(),
+);
 // 评审 / 重生成的落库逻辑在 review.test.ts 覆盖；此处只验端点的入参校验 + 委派 seam。
 const { reviewContent, regenerateShot, reviewScript, reviewShotImage, reviseScript } = vi.hoisted(
   () => ({
@@ -69,7 +68,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { scriptDigestOf } from "~/lib/production/run-types";
 import { normalizeProductionRun } from "~/lib/production/run-normalize";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import {
   seedProductionWithWorkflows,
   TEST_IMAGE_WORKFLOW_ID,

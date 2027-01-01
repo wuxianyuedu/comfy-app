@@ -1,6 +1,7 @@
 // ci-github-mirror-push 的判据（原 `tests/ci-github-mirror-push.test.ts` 按 describe 组拆分，
 // 用例体逐行搬移、不重排）：runMirror（下）：回读一致性、派发失败、重试与预算。
 import { describe, expect, it } from "vitest";
+import { mirrorReadbackKind } from "../../scripts/ci/ci-build-mirror-readout.mjs";
 import { CODE, exitCodeFor, runMirror } from "../../scripts/ci/ci-github-mirror-push.mjs";
 import {
   PUSH_MAX_ATTEMPTS,
@@ -62,6 +63,10 @@ describe("runMirror（git 与 fetch 全假件）" + " · 第 3 段", () => {
     expect(all).toContain("回读不符");
     expect(all).toContain(`remote=${other} local=${SHA}`);
     expect(all).toContain("结论：exit 1");
+    expect(all).toContain("小结（判决）");
+    expect(all).toContain("推了但没到位");
+    expect(all).not.toContain("不是内容判据红");
+    expect(mirrorReadbackKind({ text: all })).toBe("fact-red");
   });
 
   it("推送成功但远端没有该 ref ⇒ 退 1（推了但没到位），不拿别的 ref 冒充", async () => {
@@ -85,8 +90,15 @@ describe("runMirror（git 与 fetch 全假件）" + " · 第 3 段", () => {
     expect(code).toBe(CODE.NO_FACT);
     expect(remoteCalls()).toBe(1);
     expect(calls).toHaveLength(0);
-    expect(heard.join("\n")).toContain("回读没通");
-    expect(heard.join("\n")).toContain("结论：exit 2");
+    const all = heard.join("\n");
+    expect(all).toContain("回读没通");
+    expect(all).toContain("结论：exit 2");
+    expect(all).toContain("不是内容判据红");
+    expect(all).toContain("小结（没结论（可重试；不是判据红））");
+    expect(all).toContain("wire=回读没通（没结论，可重试");
+    expect(all).toContain("pnpm ship --rerun-ci");
+    expect(all).not.toContain("推了但没到位");
+    expect(mirrorReadbackKind({ text: all })).toBe("readback-no-fact");
   });
 
   it("推送那一跳的回话也不许出现令牌原值（硬规则 17）", async () => {

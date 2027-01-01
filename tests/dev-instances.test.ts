@@ -1,16 +1,21 @@
 /**
  * 跨检出开发实例总览与孤儿清理（`pnpm dev:status` / `pnpm dev:clean`）。
  *
- * 这份用例钉四件事：
+ * 这份用例钉五件事：
  *   ① **归属**：按命令行落在哪个检出根内归并（路径边界版，前缀兄弟检出不算）；
  *   ② **孤儿判据**：编排器 PID 已死 / 心跳陈旧超过宽限才叫孤儿，活会话默认不碰；
  *   ③ **动手前复核**：PID 复用（命令行不再属于该检出）时跳过不杀；
- *   ④ **注册表阈值与会话锚点同数**：两个数必须相等，否则换个数就静默漂。
+ *   ④ **注册表阈值与会话锚点同数**：两个数必须相等，否则换个数就静默漂；
+ *   ⑤ **分支 / commit 不靠注册表独一份**：记录缺席（未运行的检出 / 手工启动）时补读检出自身的
+ *      git HEAD，读不出才回退成未知 —— 否则这张清单分不清并行检出（branch5 / branch6）。
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 
 import {
   buildInstancesReading,
@@ -186,6 +191,7 @@ describe("总览归并（buildInstancesReading）", () => {
       listening: new Map([[112, [3311]]]),
       now,
       isAlive: (pid) => pid === 111,
+      readHead: () => ({ branch: null, commit: null }),
     });
     const a = reading.instances.find((i) => i.root === ROOT_A);
     expect(a?.registered).toBe(true);
@@ -197,6 +203,113 @@ describe("总览归并（buildInstancesReading）", () => {
     const b = reading.instances.find((i) => i.root === ROOT_B);
     expect(b?.registered).toBe(false);
     expect(b?.pids).toEqual([220]);
+  });
+});
+
+describe("总览归并：无注册表记录时补读检出自身的 git HEAD", () => {
+  /** 真建一个 git 检出（分支名 + 提交）；未运行 / 手工启动的实例都靠它的 HEAD 认自己。 */
+  function makeGitCheckout(branch: string): { commit: string; root: string } {
+    const root = makeTmp();
+    execFileSync("git", ["init", "--quiet", "-b", branch, "."], {
+      cwd: root,
+      env: gitSandboxEnv(),
+    });
+    writeFileSync(path.join(root, "a.txt"), "x\n");
+    execFileSync("git", ["add", "a.txt"], { cwd: root, env: gitSandboxEnv() });
+    execFileSync("git", ["commit", "--quiet", "-m", "init"], { cwd: root, env: gitSandboxEnv() });
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      env: gitSandboxEnv(),
+      encoding: "utf8",
+    }).trim();
+    return { root, commit };
+  }
+
+  it("未运行的检出（无记录、无进程）也能认出自己的分支与 commit，界面不再念「游离/未知分支」", () => {
+    const { root, commit } = makeGitCheckout("master");
+    const reading = buildInstancesReading({
+      root,
+      records: [],
+      table: [],
+      listening: new Map(),
+      now: 5_000_000,
+    });
+    const inst = reading.instances.find((i) => i.root === root);
+    expect(inst?.registered).toBe(false);
+    expect(inst?.pids).toEqual([]);
+    expect(inst?.branch).toBe("master");
+    expect(inst?.commit).toBe(commit);
+    expect(describeInstance(inst!)).toContain("master");
+    expect(describeInstance(inst!)).not.toContain("游离/未知分支");
+  });
+
+  it("手工启动（未登记）的进程同样拿到分支与 commit", () => {
+    const { root, commit } = makeGitCheckout("feat/manual-dev");
+    const table = [
+      { pid: 321, ppid: 1, rssBytes: 4096, cmdline: `node ${root}/scripts/dev.mjs -p 3311` },
+    ];
+    const reading = buildInstancesReading({
+      root,
+      records: [],
+      table,
+      listening: new Map([[321, [3311]]]),
+      now: 5_000_000,
+    });
+    const inst = reading.instances.find((i) => i.root === root);
+    expect(inst?.registered).toBe(false);
+    expect(inst?.pids).toEqual([321]);
+    expect(inst?.branch).toBe("feat/manual-dev");
+    expect(inst?.commit).toBe(commit);
+    expect(describeInstance(inst!)).toContain("未登记（手工启动）");
+  });
+
+  it("注册表记录自带分支时以记录为准，不被眼下检出状态覆盖", () => {
+    const { root } = makeGitCheckout("master");
+    const record = buildInstanceRecord(
+      root,
+      { launcher_pid: 111, child_pids: [], app_port: 3311, mode: "web", started_at: "t0" },
+      { now: 5_000_000, head: { branch: "feat/started-from", commit: "abc" } },
+    );
+    const reading = buildInstancesReading({
+      root,
+      records: [{ record }],
+      table: [],
+      listening: new Map(),
+      now: 5_000_000,
+      isAlive: () => false,
+    });
+    const inst = reading.instances.find((i) => i.root === root);
+    expect(inst?.branch).toBe("feat/started-from");
+    expect(inst?.commit).toBe("abc");
+  });
+
+  it("读不出 git HEAD（非检出 / 读法抛错）才回退成 null（打印层念「游离/未知分支」）", () => {
+    const notGit = makeTmp();
+    const reading = buildInstancesReading({
+      root: notGit,
+      records: [],
+      table: [],
+      listening: new Map(),
+      now: 5_000_000,
+    });
+    const inst = reading.instances.find((i) => i.root === notGit);
+    expect(inst?.branch).toBeNull();
+    expect(inst?.commit).toBeNull();
+    expect(describeInstance(inst!)).toContain("(游离/未知分支)");
+
+    const throwing = buildInstancesReading({
+      root: ROOT_A,
+      records: [],
+      table: [],
+      listening: new Map(),
+      now: 5_000_000,
+      readHead: () => {
+        throw new Error("git 不可用");
+      },
+    });
+    const a = throwing.instances.find((i) => i.root === ROOT_A);
+    expect(a?.branch).toBeNull();
+    expect(a?.commit).toBeNull();
   });
 });
 

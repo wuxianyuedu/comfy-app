@@ -4,16 +4,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/media/asset-store", () => ({
   copyIntoAssetStore: vi.fn(() => `/api/generated/objects/sha256/aa/${"a".repeat(64)}`),
   removeAssetStoreDir: vi.fn(() => Promise.resolve(undefined)),
@@ -28,7 +27,7 @@ import {
   seedUser,
   seedWorkflowTemplate,
   type TestDb,
-} from "../../../../tests/helpers/test-db";
+} from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(assetRouter);

@@ -7,10 +7,9 @@ import type * as FsPromises from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 const { rmMock } = vi.hoisted(() => ({
   rmMock: vi.fn<(path: string, opts?: unknown) => Promise<void>>(() => Promise.resolve(undefined)),
 }));
@@ -28,7 +27,7 @@ import {
   seedProduction,
   seedTask,
   seedUser,
-} from "../../../tests/helpers/test-db";
+} from "../../../tests/harness";
 import { deleteProject } from "./repository";
 
 const tdb = getTestDb();

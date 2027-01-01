@@ -79,7 +79,7 @@ throw，由 dev-launcher 把结论写进 `run/launch-status.json`（启动页显
 > python 都是 `.exe`，裸名字能直接命中；pnpm 唯一可用的形态是那个最「绕」的 `.ps1`。
 > 于是工装自证里那一步也一并改成按 `PATH × 扩展名` 解析（`findPnpm()`，
 > 见 `scripts/ci/ci-toolchain-selfcheck.mjs`），不再裸起一个名字。
-> 回归：`tests/dev-launcher-toolchain-gate.test.ts` 与 `tests/ci-toolchain-selfcheck.test.ts`
+> 回归：`tests/dev-launcher-toolchain-gate.test.ts` 与 `tests/ci-toolchain/`（原 `tests/ci-toolchain-selfcheck.test.ts` 已按 describe 组拆分）
 > 各一组（修复前 9 条全红）。
 
 > **回退同胞名按「去掉自身扩展名再拼 `.ps1`」求**：无扩展名 shim 是 `pnpm` → `pnpm.ps1`，
@@ -358,7 +358,7 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
 自检（§2.1.4）与流水线第一步的工具链自证（`scripts/ci/ci-toolchain-pnpm.mjs` 的
 `findPnpm()`）都跟同一条顺序。后者刻意不 import 仓库内模块（它要能在「Node 模块链
 还没被证明可用」的机器上给出可读输出），所以这是**同一件事的两份实现** ——
-一致性由 `tests/ci-toolchain-selfcheck.test.ts` 的一组对账用例钉着，两处都钉：
+一致性由 `tests/ci-toolchain/browser-install-command-and-entry.test.ts`（原 `tests/ci-toolchain-selfcheck.test.ts` 拆分后落点）的一组对账用例钉着，两处都钉：
 垫片与包真身并存时选中前者，以及 `bin` 指向原生二进制时改用 `bin/pnpm.mjs`。
 
 > 现场代价的量级（同一台 Windows 开发机、同一份检出）：`pnpmInvocation()` 走 `.ps1`
@@ -449,8 +449,9 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
    WARN 提醒重编（`cd src-tauri; cargo build --release --features custom-protocol`）。
    指纹戳记（`.comfy-shell-inputs.json`，与 exe 同目录、`target/` 下不入库）由
    `scripts/build/shell-input-stamp.mjs` 在编壳成功后写入（`build-tauri-release.ps1`
-   / `build-standalone.ps1` / `build-all.ps1` 三处收尾步）。**没有戳记**（手动
-   `cargo build`、从 nightly 取回的壳）或**戳记描述的已不是这只 exe**（exe 的
+   / `build-standalone.ps1` / `build-all.ps1` 三处收尾步）；从 nightly 取回的壳由
+   `fetch-daily-shell.mjs` 按构建信息附件里的 `inputs_hash` 写入。**没有戳记**（手动
+   `cargo build`、功能上线前的旧 nightly 包）或**戳记描述的已不是这只 exe**（exe 的
    mtime/size 对不上）时退回 mtime 比较 —— 降级而不是失效。
    为什么不用 mtime 做判据：`touch` 一个没改过的文件、`git checkout` 换回旧版本、
    同一秒内的等长改写，时间戳都会给出与事实相反的结论；判据只认内容摘要。

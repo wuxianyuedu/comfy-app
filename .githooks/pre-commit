@@ -451,6 +451,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 测试只替外部边界（规范 §11.30）：对比暂存索引与 HEAD 里每份测试的业务模块 vi.mock 计数，
   # 任一目标增长即阻断；挪行 / 格式化 / 删除存量不误报。纯文本 + git diff，毫秒级。
   run "测试业务模块 mock 边界（新增）" node scripts/gates/check-test-boundary-mocks.cjs --staged
+  # 旧测试基建入口（tests/helpers 的 db / render / trpc-msw / test-trpc）引用只减不增（规范 11 §11.29）：
+  # 计数棘轮，比暂存索引与 HEAD 的每份文件引用数；挪行 / 删存量不误报。纯文本 + git diff，毫秒级。
+  run "旧测试基建引用只减不增" node scripts/gates/check-legacy-test-helpers.cjs --staged
   # 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、
   # 零子进程，实测 0.3s，判的是「文档里的裸值 / 路径 / 命令与权威源一致」—— 秒级且每次
   # 提交的文档改动都该当场被发现，不该等到平台那一跑。它此前在平台侧（见 §13.5.17），
@@ -592,6 +595,13 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 代价：本档自己起一次 tsc（本机实测 12.5–17.9s，含读配置与对账），所以它在**重档**里
   # （`COMFY_HEAVY_GATES`）；默认那一次（D0 形态档）不跑它，与 A 组同档。
   run "脚本档类型检查(tsc 的 .mjs 全量面)" node scripts/gates/check-scripts-typecheck.cjs
+  # 公共运行时（`scripts/lib/` 那 8 个模块）的**迁移棘轮**：三条形态（直连 child_process /
+  # 裸 stdout.write / 自取 argv.slice(2)）的命中份数只许降不许涨，且这三个形态不再出现在
+  # 迁移账之外的新脚本里。纯文本扫 660 份脚本，实测 0.1s ⇒ 与同族棘轮同档（D 组）。
+  # 台账 `scripts/gates/.scripts-runtime-ratchet-baseline.json`；口径在
+  # `scripts/lib/runtime-metrics.mjs`；存量按域分五批（政策在
+  # `scripts/lib/runtime-migration-batches.mjs`）；清单与进度 `scripts/lib/runtime-migration-plan.md`。
+  run "脚本公共运行时迁移棘轮" node scripts/gates/check-scripts-runtime-ratchet.cjs
   # 标题行(页签栏)让位：页签搬到窗口标题行后，任何 `fixed inset-0` 的顶层浮层都会
   # 把页签和右上角窗口按钮一起盖住；首轮修复只改了全屏视图、弹窗类漏改。
   # UI 基元复用棘轮（规范 16 §16.2.3）：存量冻结在基线，只许降不许升。
@@ -632,19 +642,18 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 44 处牵着 `@xyflow/react`）。这条把「入口的静态图上不该有重依赖」机器化，并打印
   # 整条链（红得能直接改）。修法是把 barrel 那一跳换成深路径 + `dynamic()`。
   run "入口重依赖静态可达性" node scripts/gates/check-barrel-heavy-deps.cjs
-  # ── prettier 格式硬闸**已挪到平台侧**（`.cnb.yml` 的「prettier 格式」，ISSUE #2010）──
-  # 判据一个字没改（`check-format.cjs`），挪的只是执行者。理由与 §13.5.17 那三条文档面
-  # 判据同一条口径：**它的结论挡不住任何一次代码回归** —— prettier 只格式化，格式漂了
-  # 没有任何运行时症状，最坏后果是下一次 `--write` 产出一份与本次改动无关的全文件
-  # diff（§13.7，评审一眼可见、改回来也只是再跑一次格式化）。而它留在**每一次提交**里
-  # 的成本是实测的：冷缓存 ~21s、热缓存 ~4.5s（`--staged` 只在「没碰到扫描面」时跳过，
-  # 而 `src/**` 是最高频的提交类别，命中即扫全库）。
-  # 本地出口照旧在：`pnpm check:all`（`scripts/gates/quality-gate.mjs` 的 `format` 项，全量档）。
-  # ⚠️ 紧邻的这一步（`check-reformat-only.cjs`）**必须留着**，两件事别混：那条判的是
-  # 「这次提交有没有把真实改动埋进几百个文件的重排里」，后果不可逆（blame 永久失真、
-  # squash 合并后本地再没有拆分的机会），而 prettier 那一条判的只是「文件现在干不干净」。
-  # 格式化提交与行为改动分离（规范 13.7）：一次提交里「过一遍 prettier 就变成另一种
-  # 写法」的文件 ≥ 10 个就阻断，要求拆成两次提交。
+  # ── 口径说明：D0 里那两步「oxfmt 格式」与「格式化提交与行为改动分离」别混 ──
+  # 两步的执行面都在上面的 D0 块（`run "oxfmt 格式（…）"` 与
+  # `run "格式化提交与行为改动分离"`），这里只留二者口径的对照，不是执行位。
+  # 前者（`check-format.cjs --staged`）判的是「文件现在干不干净」—— 本地判 + 本地修，
+  # 红了唯一的出口是 `pnpm exec oxfmt <它点名的文件>`（只点本次改的，全库 `--write`
+  # 违 §13.7）；平台侧由 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」
+  # （`--changed` + 全量档）作第二层。
+  # 后者（`check-reformat-only.cjs`，规范 13.7）判的是「这次提交有没有把真实改动埋进
+  # 几百个文件的重排里」—— 后果不可逆（blame 永久失真、squash 合并后本地再没有拆分
+  # 的机会），所以必须留在提交那一刻：一次提交里「过一遍 oxfmt 就变成另一种写法」的
+  # 文件 ≥ 10 个就阻断，要求拆成两次提交。
+  # 格式判据在钩子里**只由 D0 那一步跑**，这里不再有第二个执行者。
   # `--staged` 是**输入面跳过**（ISSUE #1993）：它的面 = 仓库里真实存在的顶层目录与根级
   # 文件名（由 `gate-scan-read.cjs` 的 `discernRoots` 现算，不手抄一份会漂的名单）。
   # 面上真的一份源文件都没有时（典型的 `git commit --allow-empty` 一类「什么都没 staged」），
@@ -690,18 +699,10 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # src/lib `void someFn(...)` 悬空棘轮：只认「整条语句就是 `void 一个函数调用`」这一
   # 形态;`void someFn().catch(...)` 链尾显式接管 rejection 的跳过。修法:改用
   # `fireAndForget(someFn(), onError)`,或 `--update` 时说明「被调方内部已 catch」。
-  # ⚠️ 「文档引用与权威源一致」（`check-doc-references.cjs`）**已挪到平台侧**
-  # （`.cnb.yml` 的「文档引用与权威源一致」，见 §13.5.17）。判据本身一字未改，
-  # 挪的只是**执行者**：它判的是「文档里的裸值 / 路径 / 命令与权威源一致」，
-  # 而这类漂移的代价只有「读者照着一份错的文档去做」—— 它挡不住任何一次**代码**回归，
-  # 因此不必占用「提交那一刻」这份最贵的预算。本地出口照旧是 `pnpm doc:check`。
-  #
-  # 它接进钩子的那段沿革（ISSUE #1371）仍然成立、只是换了个执行者：脚本头与 §13
-  # 曾写着「不接 pre-commit，避免过度打扰提交」，而那个理由记的是**网络与耗时** ——
-  # 实测 0.64s、零网络、纯本地文本，撑不住；真正的空档是 AGENTS 规定的必跑口令
-  # `pnpm doc:render` 只做「源 → 生成物」、不跑这条校验，按规范走的人一路绿灯。
-  # 这半句现在由平台侧那一步接着守（原先「⚠️ 追加在末尾」那句同理作废：
-  # 它讲的是钩子内部的序号错位，而不是「把它留在钩子里」的理由）。
+  # （「文档引用与权威源一致」那一步在 D0 块里执行，见上面 `run "文档引用与权威源一致"`；
+  # 它判的是「文档里的裸值 / 路径 / 命令与权威源一致」—— 纯文本、零网络、实测 0.3s，
+  # 秒级且判的是这次提交自身的形态，所以进了串行前置档，本地出口照旧是 `pnpm doc:check`。
+  # 平台侧 `.github/workflows/master-gate.yml` 仍跑同一份作第二层（§13.5.17）。）
   # 注释语言硬闸（规范 §12.4.6）：注释一律中文，只有「会被 next-code-frame 渲染到」
   # 的构建期模块例外（Next 的 code frame 按字节切串，命中多字节字符内部时 Rust 侧
   # 直接 panic 把 `next build` 打死，偏移敏感、报错指不出业务原因）。判据本身一直是对的，

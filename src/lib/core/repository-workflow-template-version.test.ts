@@ -14,14 +14,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 import { workflowTemplateVersionRepository } from "~/lib/core/repository-workflow-template-version";
 import { workflowTemplateRepository } from "~/lib/core/repository-workflow-template";
-import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/harness";
 import { WORKFLOW_VERSION_LIMIT } from "~/lib/workflow/workflow-version";
 
 const tdb = getTestDb();

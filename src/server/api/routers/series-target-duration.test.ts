@@ -3,27 +3,25 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-vi.mock("~/lib/comfyui/executor-continuation", () => ({
-  kickQueue: vi.fn(),
-}));
-vi.mock("~/lib/comfyui/executor-mode", () => ({
-  resolveExecutorClaim: vi.fn(() => "inline" as const),
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory56(importOriginal),
+);
+vi.mock("~/lib/comfyui/executor-continuation", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory43(),
+);
+vi.mock("~/lib/comfyui/executor-mode", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory31(),
+);
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { seriesRouter } from "./series";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(seriesRouter);

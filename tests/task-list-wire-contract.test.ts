@@ -3,7 +3,6 @@
  * 镜像声明线上从不发的列（交叉类型 `RouterOutputs[...] & { images?: … }` 只**加**列）⇒ 产物路径恒 undefined、`video` 恒 `null`，
  * 表现只是占位图标/下载按钮从不出现而各静态门槛全绿。故钉：① 镜像每列都在真实行里；② `video` 经真 router+superjson 往返成立；③ 少发一列整行判掉。mock 只换传输层/db/会话/logger。
  */
-import type * as LoggerModule from "~/lib/core/logger";
 import SuperJSON from "superjson";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +10,7 @@ import { historyTaskRowSchema } from "~/lib/project-canvas/history-panel-client"
 import { createCallerFactory } from "~/server/api/trpc";
 import { taskRouter } from "~/server/api/routers/task";
 import { missingFromWire } from "./helpers/wire-contract";
-import { getTestDb, seedTask, seedUser, type Row } from "./helpers/test-db";
+import { getTestDb, seedTask, seedUser, type Row } from "./harness";
 import { makeCtx } from "./helpers/trpc";
 import {
   fetchVideoTasks,
@@ -37,18 +36,13 @@ vi.mock("~/trpc/vanilla", () => ({
   },
 }));
 
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => {
-  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return loggerMockBoundary(await importOriginal<typeof LoggerModule>());
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory25(importOriginal),
+);
 
 const tdb = getTestDb();
 const createCaller = createCallerFactory(taskRouter);

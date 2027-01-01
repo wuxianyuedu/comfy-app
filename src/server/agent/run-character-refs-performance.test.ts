@@ -25,16 +25,15 @@ vi.mock("~/server/film/tail-frame", () => ({ extractMidFrameUrl: extractMidFrame
 vi.mock("~/server/agent/review", () => ({
   reviewCharacterAsset: vi.fn(),
 }));
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 import { isRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { execCharacterRefs } from "~/server/agent/run-character-refs";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "user-a";

@@ -50,7 +50,9 @@ vi.mock("../src/server/film/orchestrator", () => ({
 vi.mock("../src/lib/log/event-loop-watch.server", () => ({
   startEventLoopWatch: branchFns.startEventLoopWatch,
 }));
-vi.mock("../src/sentry.server.config", () => ({}));
+vi.mock("../src/sentry.server.config", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory09(),
+);
 
 beforeEach(() => {
   process.env["NEXT_RUNTIME"] = "nodejs";

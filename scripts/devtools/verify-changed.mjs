@@ -6,15 +6,19 @@
  *
  * 本地默认档只跑形态档 D0，`tsc` / `oxlint` / 受影响用例都在平台（规范 §13.5.25）；
  * 于是改完代码只能 `push → 等 CI → 看失败 → 再改`，一次类型 / lint / 用例问题
- * 要几十分钟才知道。本入口把「**这次改动面**」上的三档判据按成本从低到高串成一条，
+ * 要几十分钟才知道。本入口把「**这次改动面**」上的几档判据按成本从低到高串成一条，
  * 每一档都**调既有执行者**（这里不新造任何判据，也不改任何判据的参数）：
  *
  *   ① format    → `scripts/gates/check-format.cjs --changed`（改动面 ∩ 扫描面）
- *   ② lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
+ *   ② docs      → `scripts/gates/check-doc-references.cjs`（= `pnpm doc:check`）；改动面
+ *                 命中文档面或**权威源面**（`scripts/docs/doc-check-face.mjs`：它从源码 /
+ *                 配置现读的那几份）才跑，碰 `AGENTS.md` 那张改动范围表或它的数据源时
+ *                 按需加跑 `scripts/docs/doc-reading-table.mjs --check`
+ *   ③ lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
  *                 `--type-aware`、`--deny-warnings`），目标换成改动面里的源码文件
- *   ③ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
+ *   ④ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
  *                 增量缓存命中时数秒级）
- *   ④ tests     → `scripts/affected-tests/run-affected-tests.mjs --changed-stdin`
+ *   ⑤ tests     → `scripts/affected-tests/run-affected-tests.mjs --changed-stdin`
  *                 （`COMFY_AFFECTED_SEGMENT=affected`：只跑受影响面，固定结构清单归 CI 那格）
  *
  * ## 并发：本地默认单 worker（受控）
@@ -27,14 +31,14 @@
  *
  * ## 三态与边界
  *
- * 退出码 `0` = 四档全绿；`1` = 有档红；`2` = **没跑起来或改动面为空**（不冒充绿）。
+ * 退出码 `0` = 各档全绿；`1` = 有档红；`2` = **没跑起来或改动面为空**（不冒充绿）。
  * 每档都带自己的墙钟预算（默认 180s，`COMFY_VERIFY_BUDGET_MS` 可调）：到点按
  * 「没跑起来」收，不把超时读成通过（规范 §13.5.25.1）。
  *
  * 用法：
- *   pnpm verify:changed                       按相对基线的改动面（含工作区）跑四档
+ *   pnpm verify:changed                       按相对基线的改动面（含工作区）跑各档
  *   pnpm verify:changed --changed a.ts b.ts  显式点名改动面（改名旧侧自己给；此时 format 档跳过）
- *   pnpm verify:changed --no-tests           只跑 format / lint / typecheck
+ *   pnpm verify:changed --no-tests           只跑 format / docs / lint / typecheck
  *   pnpm verify:changed --workers 4          本地并发（缺省 1）
  *   pnpm verify:changed --json               机器可读（逐步读数 + 退码）
  *   pnpm verify:changed --help
@@ -44,13 +48,16 @@ import path from "node:path";
 import process from "node:process";
 
 import { gateFail, gatePass, gateSkip } from "../ci/ci-log.mjs";
-import { isMainModule, parseCliArgs } from "../lib/cli.mjs";
+import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { gateResult } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep, runPnpmSync } from "../lib/proc.mjs";
+import { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits } from "../docs/doc-check-face.mjs";
 import { lintArgvOf } from "../gates/recompute-lint.mjs";
+
+export { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits };
 
 const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[verify:changed]";
@@ -212,6 +219,62 @@ function runFormat() {
 }
 
 /**
+ * 跑 docs 档（`check-doc-references.cjs` = `pnpm doc:check`）。
+ *
+ * 改动面没碰文档面也没碰权威源面时按面跳过（两面都没动时它判的结论逐字相同）；
+ * 碰了就一定跑 —— 它在平台侧与 D0 里都会跑，本地漏掉这一档的结果正是
+ * 「四档全绿、提交时被拦」（面与「为什么是两面」见 `scripts/docs/doc-check-face.mjs`）。
+ *
+ * @param {string[]} files
+ * @param {string} [root] 仓库根（判据按它算自己的根；用例在一次性克隆里跑它）
+ * @returns {{code: number, detail: string, tail: string}}
+ */
+export function runDocReferences(files, root = ROOT) {
+  if (!docFaceHits(files)) {
+    return { code: 0, detail: "改动面没碰文档面与权威源面 —— 按面未触及跳过", tail: "" };
+  }
+  const r = runGateStep(process.execPath, ["scripts/gates/check-doc-references.cjs"], {
+    cwd: root,
+    timeoutMs: STEP_BUDGET_MS,
+    echo: false,
+  });
+  const out = `${r.stdout}\n${r.stderr}`;
+  return {
+    code: codeOf(r),
+    detail: headOf(out) || "check-doc-references.cjs（= pnpm doc:check）",
+    tail: tailOf(out),
+  };
+}
+
+/**
+ * 跑 doc-table 档（`doc-reading-table.mjs --check`）：AGENTS.md 那张「强制先读规范文档的
+ * 改动范围」表与它的数据源逐格一致。
+ *
+ * 面比 docs 档窄（只有这三份），按面跳过；`--check` 退 1 = 表与数据不一致、退 2 = 没跑成
+ * （围栏缺失），两态都不冒充绿。
+ *
+ * @param {string[]} files
+ * @param {string} [root] 仓库根
+ * @returns {{code: number, detail: string, tail: string}}
+ */
+export function runDocReadingTable(files, root = ROOT) {
+  if (!faceHits(files, READING_TABLE_FACE)) {
+    return { code: 0, detail: "改动面没碰改动范围表及其数据源 —— 按面未触及跳过", tail: "" };
+  }
+  const r = runGateStep(process.execPath, ["scripts/docs/doc-reading-table.mjs", "--check"], {
+    cwd: root,
+    timeoutMs: STEP_BUDGET_MS,
+    echo: false,
+  });
+  const out = `${r.stdout}\n${r.stderr}`;
+  return {
+    code: codeOf(r),
+    detail: headOf(out) || "doc-reading-table.mjs --check",
+    tail: tailOf(out),
+  };
+}
+
+/**
  * 跑 lint 档（oxlint，目标 = 改动面里的源码）。
  *
  * @param {string[]} targets
@@ -321,7 +384,7 @@ function main(argv) {
   if (args.help) {
     process.stdout.write(
       "用法：pnpm verify:changed [--changed <路径…>] [--no-tests] [--workers <n>] [--json]\n" +
-        "  按改动面串跑 format / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
+        "  按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
         "  退出码：0 全绿 / 1 有档红 / 2 没跑起来或改动面为空（不冒充绿）。\n",
     );
     return 0;
@@ -375,6 +438,8 @@ function main(argv) {
       tail: "",
     });
   }
+  push("docs", runDocReferences(files));
+  push("doc-table", runDocReadingTable(files));
   push("lint", runLint(sourceTargetsOf(files)));
   push("typecheck", runTypecheck());
   if (args.noTests) {
@@ -398,7 +463,7 @@ function main(argv) {
     );
   } else {
     process.stdout.write(
-      `${TAG} 改动面 ${files.length} 个文件（${via}）· 四档合计退码 ${code}` +
+      `${TAG} 改动面 ${files.length} 个文件（${via}）· 各档合计退码 ${code}` +
         `${code === 0 ? "（绿）" : code === 1 ? "（有档红）" : "（没跑起来，不是绿）"}\n`,
     );
   }
@@ -406,5 +471,5 @@ function main(argv) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

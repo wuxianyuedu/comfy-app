@@ -11,6 +11,20 @@ import { normalizeProductionRun } from "~/lib/production/run-types";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
+  readProjectWorkflowDefaultsByProjectId: vi.fn(() => ({
+    imageWorkflowId: "",
+    videoWorkflowId: "",
+    lipSyncWorkflowId: "",
+    ttsWorkflowId: "",
+  })),
+  getProjectOwnerByProjectId: vi.fn(() => ({ id: "proj_1", name: "P", userId: "u1" })),
+  getOwnedWorkflowTemplateById: vi.fn(() => ({
+    id: "wf_img",
+    name: "出图流",
+    taskType: "T2I",
+  })),
+  upsertProjectWorkflowDefaultsByProjectId: vi.fn(() => undefined),
+
   generateImage: vi.fn(
     (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
       Promise.resolve({ url: "file://comfy/1.png" }),
@@ -24,15 +38,18 @@ const sizeCaseSubmitShotImage = vi.hoisted(() =>
 );
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
 
-vi.mock("~/server/workshop/orchestrator", () => orchestrator);
-vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
-vi.mock("~/server/codefilm/mcp-compile", () => ({
-  mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
-}));
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
-  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
-});
+vi.mock("~/server/workshop/orchestrator", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory07(orchestrator),
+);
+vi.mock("~/server/workshop/comfyui", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory71(saveComfySettings),
+);
+vi.mock("~/server/codefilm/mcp-compile", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory48(),
+);
+vi.mock("~/lib/media/size-preset-fs.server", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory05(),
+);
 
 async function connect(media?: WorkshopMediaExecutor) {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");

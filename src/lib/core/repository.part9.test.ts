@@ -16,16 +16,15 @@
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 /** `NotFoundError` 从**定义处**导入而不是 `repository-base`：基类只是 import 它
  *  （没有 re-export），`TaskWithCover` 也只经 `repository-task` 可用 —— 见本文件
  *  末尾「零消费导出」那一组断言。 */
 import { llmProviderRepository, remoteModelRepository } from "~/lib/core/repository-user";
-import { getTestDb } from "../../../tests/helpers/test-db";
+import { getTestDb } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

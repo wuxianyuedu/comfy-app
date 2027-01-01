@@ -142,16 +142,15 @@ const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets 
     },
   }),
 );
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 vi.mock("~/lib/llm/server", () => ({
   getConfigForClient: llmServer.getConfigForClient,
   resolveRemoteModelConnection: llmServer.resolveRemoteModelConnection,
@@ -189,7 +188,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repository";
 import type { LlmConfig } from "~/server/db/schema";
 import { llmRouter } from "~/server/api/routers/llm";
-import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/harness";
 import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(llmRouter);

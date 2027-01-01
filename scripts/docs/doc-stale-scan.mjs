@@ -1,67 +1,36 @@
+#!/usr/bin/env node
 /**
- * doc-stale-scan.mjs —— 文档陈旧候选的只读探针（ISSUE #5181）。
- *
- * 文档里的路径 / 反引号标识符 / `pnpm <名字>` / `path#slug` 锚点过期，过去每批
- * 都临时写一份探针（`changelog.d/0-docs-stale-*` 共 14 批）。本入口只出「候选 +
- * 行号 + 上下文 + 命中数」，**不自动改、不判缺陷** —— 零命中可能是框架名或历史自注，
- * 机器判不了，定性仍由人读语境（§12.18 末句：不新写启发式判缺陷）。
- *
- * 用法：`pnpm doc:stale-scan [docs/**] [--kind path|symbol|command|anchor|count] [--json]`
+ * doc-stale-scan.mjs —— CLI 入口（实现见 doc-stale-scan-core.mjs）。
  */
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import {
+  buildIndex,
+  candidatesOf,
+  classifyPath,
+  DEFAULT_MAX,
+  PNPM_BUILTINS,
+  summarize,
+  VERDICT_LABEL,
+} from "./doc-stale-scan-core.mjs";
+
+export {
+  buildIndex,
+  candidatesOf,
+  classifyPath,
+  DEFAULT_MAX,
+  ignoredRoots,
+  pathTokenOf,
+  PNPM_BUILTINS,
+  resolvesWithExtension,
+  summarize,
+  VERDICT_LABEL,
+} from "./doc-stale-scan-core.mjs";
+
 const ROOT = process.cwd();
 const SKIP = new Set(["node_modules", ".git", ".next", "dist", "coverage", "log", "temp"]);
-/* pnpm 内建动词不是 package.json 脚本，不能记成「陈旧」。 */
-export const PNPM_BUILTINS = Object.freeze([
-  "exec",
-  "run",
-  "install",
-  "add",
-  "remove",
-  "update",
-  "docs",
-  "link",
-  "unlink",
-  "dlx",
-  "create",
-  "init",
-]);
-
-/**
- * 从一行正文里抽候选。纯函数，便于用例钉住形状。
- *
- * @param {{text:string, kind:string}} input
- * @returns {string[]}
- */
-export function candidatesOf({ text, kind }) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const ticks = [...String(text ?? "").matchAll(/`(?<token>[^`]+)`/g)].map(
-    (m) => m.groups?.["token"] ?? "",
-  );
-  if (kind === "command") {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    return [...String(text ?? "").matchAll(/\bpnpm\s+(?<name>[a-z][\w:-]*)/g)].map(
-      (m) => m.groups?.["name"] ?? "",
-    );
-  }
-  if (kind === "path") {
-    return ticks.filter((t) => t.includes("/") || /\.(?:md|ts|tsx|mjs|cjs|json|toml|ps1)$/.test(t));
-  }
-  if (kind === "symbol") {
-    return ticks.filter((t) => /^[A-Za-z_][\w.-]*$/.test(t));
-  }
-  if (kind === "anchor") {
-    return ticks.filter((t) => /^.+#[\w-]+$/.test(t));
-  }
-  /* count：数字读数，只给候选不做比较。 */
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return [...String(text ?? "").matchAll(/\b(?<count>\d[\d,]*\s*(?:份|个|条|行))\b/g)].map(
-    (m) => m.groups?.["count"] ?? "",
-  );
-}
 
 /**
  * 递归收 md 文件。
@@ -84,23 +53,60 @@ function walk(dir, out = []) {
   return out;
 }
 
+/**
+ * 取某个取值型旗标的实参（`--kind` / `--max` 各一次）。
+ *
+ * @param {string[]} argv
+ * @param {string} flag
+ * @returns {string | null}
+ */
+function flagValue(argv, flag) {
+  const at = argv.indexOf(flag);
+  if (at === -1) {
+    return null;
+  }
+  const value = argv.slice(at + 1).at(0);
+  if (value === undefined || value.startsWith("--")) {
+    return null;
+  }
+  return value;
+}
+
 /** @param {string[]} argv */
 function main(argv) {
   const json = argv.includes("--json");
-  const kindAt = argv.indexOf("--kind");
-  const kind = kindAt === -1 ? "path" : String(argv[kindAt + 1] ?? "path");
-  const paths = argv.filter((a, i) => !a.startsWith("--") && i !== kindAt + 1);
-  if (!["path", "symbol", "command", "anchor", "count"].includes(kind)) {
-    process.stderr.write("[doc:stale-scan] --kind 只认 path|symbol|command|anchor|count。\n");
+  const kinds = ["path", "symbol", "command", "anchor", "count"];
+  const kind = flagValue(argv, "--kind") ?? "path";
+  if (!kinds.includes(kind)) {
+    process.stderr.write("[doc-stale-scan] --kind 只认 path|symbol|command|anchor|count。\n");
     return 2;
   }
-  const targets = paths.length > 0 ? paths : ["docs"];
+  const maxRaw = flagValue(argv, "--max");
+  const max = maxRaw === null ? DEFAULT_MAX : Number(maxRaw);
+  if (!Number.isInteger(max) || max < 1) {
+    process.stderr.write("[doc-stale-scan] --max 只认正整数（列出的候选条数上限）。\n");
+    return 2;
+  }
+  /** @type {string[]} */
+  const targets = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i] ?? "";
+    if (a === "--kind" || a === "--max") {
+      i += 1;
+      continue;
+    }
+    if (!a.startsWith("--")) {
+      targets.push(a);
+    }
+  }
+  const roots = targets.length > 0 ? targets : ["docs"];
   const scripts = new Set(
     Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts ?? {}),
   );
+  const index = kind === "path" ? buildIndex(ROOT) : null;
   /** @type {any[]} */
   const rows = [];
-  for (const target of targets) {
+  for (const target of roots) {
     const full = path.resolve(ROOT, target);
     if (!fs.existsSync(full)) {
       process.stderr.write(`[doc:stale-scan] ${target} 不存在 ⇒ 输入面取不到（退 2）。\n`);
@@ -111,37 +117,70 @@ function main(argv) {
       const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
       lines.forEach((line, i) => {
         for (const token of candidatesOf({ text: line, kind })) {
-          const verified =
-            kind === "path"
-              ? fs.existsSync(path.resolve(ROOT, token))
-              : kind === "command"
-                ? scripts.has(token) || PNPM_BUILTINS.includes(token)
-                : null;
+          /** @type {"ok" | "pending" | "stale" | null} */
+          let verdict = null;
+          if (kind === "path" && index !== null) {
+            verdict = classifyPath(token, index, line);
+          } else if (kind === "command") {
+            const known = scripts.has(token) || PNPM_BUILTINS.includes(token);
+            verdict = known ? "ok" : "pending";
+          }
           rows.push({
             file: path.relative(ROOT, file),
             line: i + 1,
             kind,
             token,
-            verified,
+            verified: verdict === null ? null : verdict === "ok",
+            verdict,
             context: line.trim().slice(0, 160),
           });
         }
       });
     }
   }
+  const { counts, stale, pending, left } = summarize(
+    rows.map((r) => ({
+      file: r.file,
+      line: r.line,
+      token: r.token,
+      verdict: r.verdict ?? "pending",
+    })),
+    { max },
+  );
   if (json) {
-    process.stdout.write(`${JSON.stringify({ kind, rows }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
   } else {
     process.stdout.write(
-      `[doc:stale-scan] ${kind}：${rows.length} 条候选（只读，不判缺陷、不自动改）\n`,
+      `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale}）` +
+        "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷，定性归人读语境；逐条明细与行号用 --json。\n",
     );
-    for (const r of rows.slice(0, 200)) {
-      process.stdout.write(
-        `  ${r.file}:${r.line} · ${r.token}${r.verified === false ? " · 不在树" : ""} · ${r.context}\n`,
-      );
+    if (stale.length > 0) {
+      process.stdout.write(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
+      for (const g of stale) {
+        process.stdout.write(`  ${g.file}\n`);
+        for (const t of g.tokens) {
+          const shown = t.lines.slice(0, 3).join(",");
+          const more = t.lines.length > 3 ? `+${t.lines.length - 3}` : "";
+          process.stdout.write(`    ${t.token} ×${t.count} · L${shown}${more}\n`);
+        }
+      }
+      if (left.stale > 0) {
+        process.stdout.write(
+          `  ……另有 ${left.stale} 条未列出（--max 调大上限，或 --json 取全）。\n`,
+        );
+      }
     }
-    if (rows.length > 200) {
-      process.stdout.write(`  ……其余 ${rows.length - 200} 条用 --json 取全。\n`);
+    if (pending.length > 0) {
+      process.stdout.write(`▼ ${VERDICT_LABEL.pending}（只到文件级计数，逐条用 --json）\n`);
+      for (const p of pending) {
+        process.stdout.write(`  ${p.file} · ${p.count} 条 / ${p.tokens} 个不同 token\n`);
+      }
+      if (left.pending > 0) {
+        process.stdout.write(`  ……另有 ${left.pending} 份文件未列出（--max 调大上限）。\n`);
+      }
+    }
+    if (counts.stale === 0 && counts.pending === 0) {
+      process.stdout.write("  ✓ 没有被判为过期或待判断的候选。\n");
     }
   }
   return 0;

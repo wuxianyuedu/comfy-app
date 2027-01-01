@@ -27,9 +27,9 @@ const { userMock, getView, FakeViewError } = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 vi.mock("~/lib/comfyui/client", () => ({
   getView,
   // 路由里 `e instanceof ComfyViewError` 判的就是这个构造器（与真实现同形状）

@@ -16,10 +16,9 @@
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 import { isRecord } from "~/lib/is-record";
 
 /** `NotFoundError` 从**定义处**导入而不是 `repository-base`：基类只是 import 它
@@ -34,7 +33,7 @@ import { decryptLlmKey } from "~/lib/llm/secrets";
 import type { DbExecutor } from "~/lib/core/repository-executor-types";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { postRepository } from "~/lib/core/repository-post";
-import { armStatementFailure, getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { armStatementFailure, getTestDb, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 

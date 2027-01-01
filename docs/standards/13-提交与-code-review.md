@@ -20,11 +20,11 @@
 - [ ] 无 `eslint-disable` 新增（确需禁用须单行 + 原因注释）
 - [ ] 无 `any` / `as Record<string, any>` 新增（确需用 `unknown` + 类型守卫）
 - [ ] 无单字母变量新增（循环索引 i/j/k、catch 参数 e、占位 _ 除外）
-- [ ] 新写的逻辑确认过全库无等价实现；属通用能力的已落到地基（`src/lib/<domain>` / `core`）而非埋在 feature 目录，也没为「这次不一样」复制粘贴（见 [12.18](12-代码组织与文件结构.md#1218-复用优先写之前先查缺能力补地基不造第二轮子)）
-- [ ] 同一串手工命令已经被敲过**第二次** ⇒ 已收成有名字的入口（`pnpm <动词>` / `scripts/*.mjs` / `tools/<分类>/*.ps1`），且入口只编排既有判定、不另立第二套结论，降档会被念出来（见 [12.20](12-代码组织与文件结构.md#1220-重复的手工流程收成有名字的入口能做成工具的就做成工具)）
-- [ ] 这一轮里**换过判断方式**（原先那个命令/量具被实测推翻过）⇒ 正确的口径已写进规范可引用的那一节、「每次都要重做的判断」收成只读入口、错法本身当场立案 —— **不许只留在会话或代理的私有笔记里**（那是私有状态，下一个读者读不到；见 [12.20 第五种登记物](12-代码组织与文件结构.md#第五种要登记的东西方法型教训我刚换了一种判断方式)）
+- [ ] 新写的逻辑确认过全库无等价实现；属通用能力的已落到地基（`src/lib/<domain>` / `core`）而非埋在 feature 目录，也没为「这次不一样」复制粘贴（见 [12.18](code-org-reuse-and-entrypoints.md#1218-复用优先写之前先查缺能力补地基不造第二轮子)）
+- [ ] 同一串手工命令已经被敲过**第二次** ⇒ 已收成有名字的入口（`pnpm <动词>` / `scripts/*.mjs` / `tools/<分类>/*.ps1`），且入口只编排既有判定、不另立第二套结论，降档会被念出来（见 [12.20](code-org-reuse-and-entrypoints.md#1220-重复的手工流程收成有名字的入口能做成工具的就做成工具)）
+- [ ] 这一轮里**换过判断方式**（原先那个命令/量具被实测推翻过）⇒ 正确的口径已写进规范可引用的那一节、「每次都要重做的判断」收成只读入口、错法本身当场立案 —— **不许只留在会话或代理的私有笔记里**（那是私有状态，下一个读者读不到；见 [12.20 第五种登记物](code-org-reuse-and-entrypoints.md#第五种要登记的东西方法型教训我刚换了一种判断方式)）
 - [ ] 注释无作者 / 日期 / 版本流水，只写「当前代码的 Why」（见 [12.4](12-代码组织与文件结构.md#124-注释规范只写当前代码的-why)）
-- [ ] 新增 / 改动的注释是**中文**（只有 `reference-facts` 登记的「纯 ASCII 模块」写英文；由 `node scripts/gates/check-comment-language.cjs` 在 pre-commit 的「注释语言硬闸」一步强制，见 [12.4.6](12-代码组织与文件结构.md#1246-注释语言一律中文只有纯-ascii-模块例外issue-678机器强制)）
+- [ ] 新增 / 改动的注释是**中文**（只有 `reference-facts` 登记的「纯 ASCII 模块」写英文；由 `node scripts/gates/check-comment-language.cjs` 在 pre-commit 的「注释语言硬闸」一步强制，见 [12.4.6](12-代码组织与文件结构.md#1246-注释语言一律中文只有纯-ascii-模块例外机器强制)）
 - [ ] 用户可感知的变更已写入 `changelog.d/<日期>-<slug>.md` 碎片（内部重构/文档修订除外）——**不直接改 `CHANGELOG.md`**，见 [13.10.5](changelog-and-issue-workflow.md#13105-碎片化落地改-changelogd不改-changelogmd)
 - [ ] 碎片名 / commit message 里那个 **ISSUE 号确实对应本次改动的诉求**（动手前读过那张单的正文）——号不对等于把改动挂到别人的账上，查那张单的人只会读到无关内容；**没有对应单时走 `0-<slug>.md`**，不许拿一个「看起来相关」的号凑，见 [13.10.8](changelog-and-issue-workflow.md#13108-issue-号是改动--诉求之间的唯一接线写错比不写更贵)
 - [ ] 新组件 200 行以内；超过则已拆分（见 [4.1](04-组件设计.md#41-单一职责一个组件干一件事)）
@@ -206,6 +206,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
 ✅ node scripts/gates/check-issue-refs.mjs --staged # 仓库内容不留 tracker 号（硬规则 34 / §13.13）：本次暂存的新增行里出现「`#` 紧跟数字」即红；全仓 `--all` 是每日档的读数档（不判红）
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
+✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 §13.5.17）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
@@ -221,7 +222,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
 ✅ node scripts/gates/check-infra-file-size.cjs --staged # 基础设施层文件长度**硬闸**：`scripts/**` 的 .cjs/.mjs 与 `tools/**` 的 .ps1，与 R5 同阈值同口径、另立一档（见 12 §12.8 R5 姊妹档）；`--staged` 见下 13.5.8.2
-✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：2026-10-29 起回到 D0（见 13.5.1.1，ISSUE #2610）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；平台侧「oxfmt 格式」那一格 2026-11-05 起由 GA `pr-gate.yml` 跑 `--changed`（改动面 ∩ `GLOBS`，ISSUE #2979 起 `GLOBS` 含 mjs/cjs、不过 `IGNORE_GLOBS`；ISSUE #6737 起再含 `md`/`json`，见 13.5.1.0）作第二层，`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：执行者有两层 —— 本地 D0 这一档带 `--staged`，平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」（`--changed` 改动面 ＋ 全量档）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；改动面两档的扫描面 = 改动面 ∩ `GLOBS`（含 `md`/`json`）、不过 `IGNORE_GLOBS`，判据口径见 `scripts/gates/check-format.cjs` 文件头
 ✅ node scripts/gates/shell-gate.mjs               # 桌面壳门禁：**只在暂存命中 src-tauri 四类壳输入时**
    # 才做事 —— 有 .rs 改动就跑 `cargo test`（壳内全部 #[test] 唯一的执行者；条数随源码
    # 变动，不在文档里记账），并复用
@@ -304,6 +305,16 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 「什么时候被敲」。本步不跑第二遍 tsc（合并前那一跳归 §13.6.2 的 check:base:batch），
    # 判的是那条判据自己的执行者：每条登记项的执行者在场 + 与声明 ⇄ 读者索引逐行同源 +
    # **声明行计数零增量**（新写一处就红，直到你回答「它谁在执行」）
+✅ node scripts/gates/check-scripts-runtime-ratchet.cjs  # 公共运行时（`scripts/lib/` 那 8 个模块）的迁移棘轮：
+   # 三条形态（直连 child_process / 裸 process.stdout.write / 自取 `process.argv.slice(2)`）的命中份数
+   # **只降不增**（账 `scripts/gates/.scripts-runtime-ratchet-baseline.json`，`--update` 只许收紧、拒涨），
+   # 且**迁移账之外的新脚本**再出现这三条形态即红（棘轮挡不住「删旧添新」的对穿）。
+   # 口径只有一处出处（`scripts/lib/runtime-metrics.mjs`）；存量按域分**五批**推进，批次 / 风险 /
+   # 周节奏 / 验收口径是政策（`scripts/lib/runtime-migration-batches.mjs`，不抄份数），份数与
+   # 按域逐文件清单 `scripts/lib/runtime-migration-plan.md` 由 `--write-plan` 生成；
+   # `--init` 只用于首次落地。`--report` 出进度（已迁 / 仍待迁 / 干净 + 各形态「较上批」下降，
+   # 上一批 = 基线的 `previous`）、`--json` 是机读读数档。
+   # 纯文本扫 660 份脚本、实测 0.1s ⇒ 与同族棘轮同档（重档）
 ✅ node scripts/gates/check-scripts-typecheck.cjs  # 脚本档的类型层（见下 13.5.14.1）：主 tsconfig 的 include 里没有
    # `**/*.mjs`，于是**未被 import 的脚本**整个不在判决面上（实测 210 份里只在场 169 份）。
    # 这一档跑第二份配置（`tsconfig.scripts.json` = 全量 `**/*.mjs`）+ 判决面自证 + 按
@@ -393,7 +404,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   **整档**，`@critical` 是它的子集），原因与那条实测红写在 §13.5.23 末节。
   tag 本身仍然有用：它圈的是「人本地要快跑一遍时跑哪几条」（`pnpm test:e2e -- --grep=@critical`），
   而它按 `isWholeTrackRun` **不构成整档凭证**、不记账。
-- **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见下面 13.5.1 / 13.5.1.1。
+- **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见 13 §13.5 与 `scripts/gates/check-format.cjs` 文件头（执行者、判面与旗标都在那份头注里）。
   它 2026-10-29 起回到 `.githooks/pre-commit` 的 D0（带 `--staged`，红了当场
   `pnpm exec oxfmt <点名的文件>`），平台侧「oxfmt 格式」那一格判**改动面**（`--changed`）；
   「棘轮 + 基线」那一版早已随 ISSUE #1811 收尾作废（无 `--update`、无基线文件）。

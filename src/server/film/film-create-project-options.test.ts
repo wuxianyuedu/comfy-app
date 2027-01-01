@@ -29,17 +29,21 @@ vi.mock("~/lib/core/repository", () => ({
 const prodRepo = vi.hoisted(() => ({
   getForUser: vi.fn(),
 }));
-vi.mock("~/lib/core/repository-production", () => ({ productionRepository: prodRepo }));
-vi.mock("~/lib/db", () => ({
-  db: { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) },
-}));
+vi.mock("~/lib/core/repository-production", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory49(prodRepo),
+);
+vi.mock("~/lib/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory27(),
+);
 const logger = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),
 }));
-vi.mock("~/lib/core/logger", () => ({ logger }));
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 import { createFilmFromProject } from "~/server/film/film-create";
 

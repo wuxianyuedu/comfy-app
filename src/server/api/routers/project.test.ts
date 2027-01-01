@@ -1,4 +1,3 @@
-import type * as LoggerModule from "~/lib/core/logger";
 /**
  * project.router 集成测试（台账 A3 越权判据）：id 全由客户端生成（localStorage `proj_*`），读/写/删都得证明越不过去。
  * `upsert` update 分支曾只按 id 定位 → 抄 id 即可覆盖他人画布（本批修复）；`delete` 走 `deleteForUser`，越界须「什么都没删」
@@ -10,17 +9,15 @@ import type * as FsPromises from "node:fs/promises";
 
 import { generatedRoot } from "~/lib/media/output-paths";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
-vi.mock("~/lib/core/logger", async (importOriginal) => ({
-  ...(await importOriginal<typeof LoggerModule>()),
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory06(importOriginal),
+);
 /* 级联删除（#4737）会清磁盘产物：mock 掉 fs/promises 的 rm，断言「删了哪些路径」
  * 而不是真动仓库里的 generated/（与 task.test.ts 同一手法）。 */
 const { rmMock } = vi.hoisted(() => ({
@@ -35,13 +32,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { projectRouter } from "~/server/api/routers/project";
 import { logger } from "~/lib/core/logger";
 import * as schema from "~/server/db/schema";
-import {
-  getTestDb,
-  seedUser,
-  seedProject,
-  seedTask,
-  type Row,
-} from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedProject, seedTask, type Row } from "../../../../tests/harness";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(projectRouter);

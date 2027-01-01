@@ -77,17 +77,16 @@ vi.mock("fs", async (importOriginal) => {
     },
   };
 });
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: userMock,
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory24(userMock),
+);
 
 import { DELETE, GET, POST } from "./route";
 import { materialsRoot, SHARED_SCOPE } from "~/lib/media/materials";
-import { getTestDb, seedProject, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedProject, seedUser } from "../../../../tests/harness";
 
 const tdb = getTestDb();
 const ROOT = materialsRoot();

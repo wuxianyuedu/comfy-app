@@ -133,13 +133,12 @@ const {
   ),
 }));
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: vi.fn(() => null) } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory02(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory01(),
+);
 vi.mock("child_process", () => ({ spawn: spawnMock, execFile: execFileMock }));
 /**
  * `realpathSync` 换成「可指挥的代理」：默认原样转给真实实现，只在打开 `fsState.failRoot` 时让
@@ -204,7 +203,7 @@ vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";
 import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
-import { getTestDb } from "../../../../tests/helpers/test-db";
+import { getTestDb } from "../../../../tests/harness";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(settingRouter);

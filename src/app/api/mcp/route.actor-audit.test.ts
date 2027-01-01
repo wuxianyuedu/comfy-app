@@ -9,10 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as SchemaStatusModule from "~/server/schema-status";
 
 const logger = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("~/server/lib/logger", () => ({ logger }));
+vi.mock("~/server/lib/logger", async () =>
+  (await import("../../../../tests/helpers/vi-mock-factories")).mockFactory17(logger),
+);
 
 vi.mock("~/server/workshop/db", async () => {
-  const { createTestDb } = await import("../../../../tests/helpers/test-db");
+  const { createTestDb } = await import("../../../../tests/harness/test-db");
   return { workshopDb: createTestDb() };
 });
 vi.mock("~/server/api/workshop-media-executor", () => ({
@@ -28,7 +30,7 @@ vi.mock("~/server/schema-status", async (importOriginal) => ({
 }));
 
 import { isRecord } from "~/lib/is-record";
-import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../../tests/harness";
 import { auditLog } from "~/server/db/schema";
 import { workshopDb } from "~/server/workshop/db";
 import * as repo from "~/server/workshop/repository";

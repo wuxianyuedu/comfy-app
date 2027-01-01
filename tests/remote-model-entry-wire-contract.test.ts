@@ -4,7 +4,6 @@
  * ③ 键名漂移（写 `model` 不写 `name`）被拒且库里一行不落（静默丢与报错是两种故障）；④ `hasApiKey` 是只读视图字段，客户端回写带它不许凭空宣布存过密钥。mock 只替内存库、会话与日志，router/仓储/schema/`getConfigForClient` 全真实跑。
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import type * as LoggerModule from "~/lib/core/logger";
 
 import {
   remoteModelEntryFromDraft,
@@ -16,22 +15,17 @@ import { remoteModelRepository } from "~/lib/core/repository";
 import type { RemoteModel } from "~/server/db/schema";
 import { createCallerFactory } from "~/server/api/trpc";
 import { llmRouter } from "~/server/api/routers/llm";
-import { getTestDb } from "./helpers/test-db";
+import { getTestDb } from "./harness";
 import { makeCtx } from "./helpers/trpc";
 import { throughJsonWire } from "./helpers/wire-contract";
 
-vi.mock("~/server/db", async () => {
-  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return dbMockBoundary();
-});
-vi.mock("~/server/better-auth", async () => {
-  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return sessionMockBoundary();
-});
-vi.mock("~/lib/core/logger", async (importOriginal) => {
-  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
-  return loggerMockBoundary(await importOriginal<typeof LoggerModule>());
-});
+vi.mock("~/server/db", async () => (await import("./helpers/vi-mock-factories")).mockFactory14());
+vi.mock("~/server/better-auth", async () =>
+  (await import("./helpers/vi-mock-factories")).mockFactory20(),
+);
+vi.mock("~/lib/core/logger", async (importOriginal) =>
+  (await import("./helpers/vi-mock-factories")).mockFactory25(importOriginal),
+);
 
 const createCaller = createCallerFactory(llmRouter);
 const tdb = getTestDb();

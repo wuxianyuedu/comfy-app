@@ -5,10 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asc, eq } from "drizzle-orm";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
 
 import {
   backfillProductionEntities,
@@ -16,7 +15,7 @@ import {
 } from "~/lib/core/production-entities-backfill";
 import { productionRepository } from "~/lib/core/repository-production";
 import * as schema from "~/server/db/schema";
-import { getTestDb, seedProduction, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedProduction, seedUser } from "../../../tests/harness";
 
 const tdb = getTestDb();
 const USER = "u1";

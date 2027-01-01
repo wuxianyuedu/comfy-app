@@ -8,13 +8,12 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/lib/core/logger", () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/lib/core/logger", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory04(),
+);
 
 import { workflowModelTagRepository } from "~/lib/core/repository";
 import {
@@ -24,12 +23,7 @@ import {
   removeBuiltinModelTag,
   renameBuiltinModelTag,
 } from "~/lib/workflow/builtin-model-tags.server";
-import {
-  getTestDb,
-  seedUser,
-  seedWorkflowTemplate,
-  type TestDb,
-} from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate, type TestDb } from "../../../tests/harness";
 
 const tdb: TestDb = getTestDb();
 const roots: Array<string> = [];

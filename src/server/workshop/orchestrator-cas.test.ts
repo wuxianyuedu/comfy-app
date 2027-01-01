@@ -2,14 +2,13 @@
 // 透传、返回值上的 stale / updatedAt 读数与同镜头冲突拒绝。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { workshopDb: createTestDb() };
-});
+vi.mock("./db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory19(),
+);
 
 import { eq } from "drizzle-orm";
 import type { Shot } from "~/lib/workshop/types";
-import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser } from "../../../tests/harness";
 import { production, workshopSession } from "../db/schema";
 import { workshopDb } from "./db";
 import * as orchestrator from "./orchestrator";

@@ -13,9 +13,11 @@ const { requireRequestUser, findByIdForUser } = vi.hoisted(() => ({
   findByIdForUser: vi.fn<(userId: string, id: string) => Promise<Record<string, unknown> | null>>(),
 }));
 
-vi.mock("~/server/auth/request-user", () => ({
-  requireRequestUser: () => requireRequestUser(),
-}));
+vi.mock("~/server/auth/request-user", async () =>
+  (await import("../../../../../../../tests/helpers/vi-mock-factories")).mockFactory18(
+    requireRequestUser,
+  ),
+);
 vi.mock("~/lib/core/repository-codefilm", () => ({
   codeFilmRenderRepository: {
     findByIdForUser: (userId: string, id: string) => findByIdForUser(userId, id),

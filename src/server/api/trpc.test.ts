@@ -14,13 +14,12 @@ const { getSessionMock, loggerMocks } = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/server/db", async () => {
-  const { createTestDb } = await import("../../../tests/helpers/test-db");
-  return { db: createTestDb() };
-});
-vi.mock("~/server/better-auth", () => ({
-  auth: { api: { getSession: getSessionMock } },
-}));
+vi.mock("~/server/db", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory03(),
+);
+vi.mock("~/server/better-auth", async () =>
+  (await import("../../../tests/helpers/vi-mock-factories")).mockFactory59(getSessionMock),
+);
 /* 静音服务端日志。
  *
  * 用 `importOriginal` 部分 mock：日志实现只有一份（`lib/core/logger`），
@@ -47,7 +46,7 @@ import {
 } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { checkRateLimit, resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
-import { getTestDb, seedUser, type Row } from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, type Row } from "../../../tests/harness";
 import { makeCtx } from "../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(

@@ -88,7 +88,7 @@ import process from "node:process";
 import { diffLockfiles, isEmptyDiff } from "../lockfile/lock-diff.mjs";
 import { renderLockDiff } from "../lockfile/render-lock-diff.mjs";
 import { lockfileDrift, unresolvableDeclaredDeps } from "../launcher-core/worktree.mjs";
-import { getArgValue, hasFlag, isMainModule } from "../lib/cli.mjs";
+import { getArgValue, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { DEPENDENCY_FILES } from "../lib/dependency-face.mjs";
 import { gitText } from "../lib/git.mjs";
 import { resolveGitDir, hasInProgressMerge } from "../lib/git-dir.mjs";
@@ -661,7 +661,7 @@ export function runFreshnessCheck(root, opts = {}) {
 /* ── CLI ─────────────────────────────────────────────────────── */
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   // `--root <path>`：给排障 / 契约自测用（默认就是本脚本所在的检出）。
   // 收在这里而不是让调用方 `cd`，因为「判据扫的是哪个检出」必须显式可见。
   const rootArg = argv.indexOf("--root");
