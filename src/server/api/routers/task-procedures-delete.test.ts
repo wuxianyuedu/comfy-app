@@ -50,6 +50,38 @@ beforeEach(() => {
   vi.stubEnv("COMFYAPP_GENERATED_ROOT", root);
 });
 
+describe("task.delete 拒绝活动任务", () => {
+  it("RUNNING 任务被拒（PRECONDITION_FAILED），不删库行也不删目录", async () => {
+    seedTask(tdb, { id: "task-running", userId: "user-a", status: "RUNNING" });
+    try {
+      await expect(createCaller(makeCtx()).delete({ id: "task-running" })).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+        message: "任务正在排队/执行中，请先取消",
+      });
+      expect(rmMock).not.toHaveBeenCalled();
+      expect(tdb.$tables.tasks.find((t) => t["id"] === "task-running")).toBeDefined();
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("QUEUED 任务同样被拒，不删库行也不删目录", async () => {
+    seedTask(tdb, { id: "task-queued", userId: "user-a", status: "QUEUED" });
+    try {
+      await expect(createCaller(makeCtx()).delete({ id: "task-queued" })).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+        message: "任务正在排队/执行中，请先取消",
+      });
+      expect(rmMock).not.toHaveBeenCalled();
+      expect(tdb.$tables.tasks.find((t) => t["id"] === "task-queued")).toBeDefined();
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("task.delete 的 taskId 兜底反查", () => {
   it("没有 TaskImage 行（取消后遗留产物）→ 按 taskId 找回目录并交给 fs.rm", async () => {
     const orphanDir = path.join(root, "image", "TestModel", "T2I", "task-orphan");
