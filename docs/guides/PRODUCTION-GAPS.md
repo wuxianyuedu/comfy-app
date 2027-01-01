@@ -151,7 +151,7 @@
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
       `docs/standards/launch-and-build.md` §7.1「应用自更新」。`package-desktop.yml` 在签名发布前
       通过 `scripts/build/release-version.mjs` 基于上次 `latest.json` 自动递增 patch 并同步三处版本号，
-      定期发布即可被客户端识别为更新。自动回滚已由 F9/7188 补上（Windows：安装前备份可执行文件 + 启动健康阈值回退）。
+      定期发布即可被客户端识别为更新。自动回滚已由 F9/7188 补上（Windows：安装前备份主 exe + node sidecar + static 完整载荷并带哈希清单，`Builder::build` 之前计入启动失败，helper 校验恢复并写回执后才清 pending）。
 - [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN（代码已接线，只差 DSN 值）**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
       **服务端与客户端都已接线**：服务端 `src/sentry.server.config.ts`（含 `beforeSend` 脱掉
@@ -1633,7 +1633,7 @@
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
 - [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
-- [x] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单补了回滚——安装前备份可执行文件并记录 pending，前端健康确认后清除；新版本连续启动未达健康阈值时自动回退到备份版本（Windows），安装失败清除 pending。
+- [x] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单补了回滚——安装前备份完整安装载荷（主 exe + node sidecar + static/）与大小 / SHA-256 清单并记录 pending；新版本在 `run()` 早期计入启动尝试，连续启动未达健康阈值时由 helper 恢复整份载荷、校验通过并写回执后才清除 pending（Windows），安装失败清除 pending；状态文件原子写入，损坏文件隔离并留诊断。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
       `src` 那一面 33 条 `jsx_a11y/*` 规则生效（`scripts/lib/oxlint-parity-ts-rules-a.mjs`）；
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
@@ -1799,7 +1799,7 @@
 | D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                           |
 | E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                            |
 | F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                          |
-| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补最小回滚：备份 exe + 启动健康阈值回退；通道那半归 FR-MC-04）      |
+| F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（已补回滚：完整载荷备份 + 启动健康阈值回退 + 回执确认；通道那半归 FR-MC-04） |
 | P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                             |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是

@@ -75,10 +75,12 @@ name = "app"
 version = "0.2.0"
 dependencies = [
  "chrono",
+ "dirs",
  "libc",
  "log",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
