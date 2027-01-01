@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { devClean } from "../scripts/devtools/dev-clean.mjs";
+import type { InstancesReading } from "../scripts/launcher-core/dev-instances.mjs";
+
+const emptyReading: InstancesReading = { instances: [], processes: [], generatedAt: 0 };
 
 describe("dev:clean --json 语义", () => {
   it("json 且不 apply 时只读输出计划，不调用回收", async () => {
@@ -11,8 +14,8 @@ describe("dev:clean --json 语义", () => {
     const code = await devClean({
       json: true,
       apply: false,
-      log: (s: string) => lines.push(s),
-      _inspectInstances: () => Promise.resolve({ instances: [] }),
+      log: (line: string) => lines.push(line),
+      _inspectInstances: () => Promise.resolve(emptyReading),
       _planInstanceClean: () => ({
         targets: [{ root: "/r", reason: "orphan", pids: [1], live: false }],
         skipped: [],
@@ -35,8 +38,8 @@ describe("dev:clean --json 语义", () => {
     const code = await devClean({
       json: true,
       apply: true,
-      log: (s: string) => lines.push(s),
-      _inspectInstances: () => Promise.resolve({ instances: [{ root: "/r" }] }),
+      log: (line: string) => lines.push(line),
+      _inspectInstances: () => Promise.resolve(emptyReading),
       _planInstanceClean: () => ({
         targets: [{ root: "/r", reason: "orphan", pids: [11], live: false }],
         skipped: [],
