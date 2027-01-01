@@ -48,7 +48,8 @@
  */
 import path from "node:path";
 import process from "node:process";
-
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 /* 「怎么起 Playwright」那一族在 `e2e-run-playwright.mjs`（拆件理由见它的文件头：
  * 本文件受 900 行硬闸约束，而那一族本来就自成一体）。这里**再导出**一过，
@@ -208,7 +209,6 @@ export function makePreflightCollectors({
   };
   return collectors;
 }
-
 /**
  * 开跑前那几条读数，**一次交出去**（ISSUE #1998）。
  *
@@ -247,7 +247,7 @@ export async function runPreflightReadings({ collect }) {
       continue;
     }
     if (result.say) {
-      process.stdout.write(result.say);
+      writeStdout(result.say);
     }
     if (result.abort) {
       return { abort: result.abort };
@@ -255,7 +255,6 @@ export async function runPreflightReadings({ collect }) {
   }
   return { abort: null };
 }
-
 /**
  * 本次要跑的那一次调用 —— 抽成纯函数是为了让「跑的是什么」可被判据核。
  *
@@ -272,7 +271,6 @@ export function planRun(extra = []) {
     args: ["test", ...stripArgvSeparator(extra)],
   };
 }
-
 /**
  * 丢掉 `--` 这个**参数分隔符**本身 —— 它此前被原样透传，代价是一整档的判据静默失效。
  *
@@ -455,7 +453,7 @@ async function main(argv) {
       return 2;
     }
     if (dryRun) {
-      process.stdout.write(`[e2e-run] 本次不跑、只记一条（${exit.mode}）：${exit.reason}\n`);
+      writeStdout(`[e2e-run] 本次不跑、只记一条（${exit.mode}）：${exit.reason}\n`);
       return 0;
     }
     return writeLedgerNote({
@@ -472,8 +470,8 @@ async function main(argv) {
   const extra = [...argv.filter((a) => a !== "--dry-run"), ...(envSpec === "" ? [] : [envSpec])];
   const run = planRun(extra);
   if (dryRun) {
-    process.stdout.write(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
-    process.stdout.write(
+    writeStdout(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
+    writeStdout(
       "[e2e-run] 说明：跑绿之后会把这一档的**新鲜度**记进账里\n" +
         `[e2e-run] 记账文件：${TRACK.ledger}（键 \`${TRACK.key}\`，跑法 \`${TRACK.run}\`）\n`,
     );
@@ -499,7 +497,7 @@ async function main(argv) {
   const appPort = resolveAppPort(ROOT);
   const fakePort = resolveFakeComfyuiPort(env);
   let preflight = await runPreflight({ appPort, fakePort });
-  process.stdout.write(
+  writeStdout(
     `[e2e-run] 起 Playwright 前：应用端口 ${preflight.appOccupied ? "有人" : "空"} / ` +
       `替身端口 ${preflight.fakeOccupied ? "有人" : "空"}\n`,
   );
@@ -521,7 +519,7 @@ async function main(argv) {
   if (env["CI"] && preflight.fakeOccupied) {
     const reclaimed = await reclaimOwnFakePort(fakePort);
     if (reclaimed.reclaimed.length > 0) {
-      process.stdout.write(
+      writeStdout(
         `[e2e-run] 替身端口 ${fakePort} 上坐着本检出上一跑漏下的替身` +
           `（PID ${reclaimed.reclaimed.join(", ")}），已回收整棵树\n`,
       );
@@ -530,7 +528,7 @@ async function main(argv) {
       preflight = await runPreflight({ appPort, fakePort });
     }
     if (reclaimed.reclaimed.length === 0 && !reclaimed.free) {
-      process.stdout.write(
+      writeStdout(
         `[e2e-run] 替身端口 ${fakePort} 上坐着**别的东西**（PID ${reclaimed.foreign.join(", ")}）` +
           "—— 按多检出 / 别人的进程处理，不回收（出口见下面的话术）\n",
       );
@@ -546,14 +544,14 @@ async function main(argv) {
   if (env["CI"] && preflight.appOccupied) {
     const reclaimed = await reclaimOwnAppPort(appPort, ROOT);
     if (reclaimed.reclaimed.length > 0) {
-      process.stdout.write(
+      writeStdout(
         `[e2e-run] 应用端口 ${appPort} 上坐着本检出上一跑漏下的应用服务` +
           `（PID ${reclaimed.reclaimed.join(", ")}），已回收整棵树\n`,
       );
       preflight = await runPreflight({ appPort, fakePort });
     }
     if (reclaimed.reclaimed.length === 0 && !reclaimed.free) {
-      process.stdout.write(
+      writeStdout(
         `[e2e-run] 应用端口 ${appPort} 上坐着**别的东西**（PID ${reclaimed.foreign.join(", ")}）` +
           "—— 按多检出 / 别人的进程处理，不回收（Playwright 会用它自己那句话报出来）\n",
       );
@@ -565,7 +563,7 @@ async function main(argv) {
   const e2eDatabaseUrl = prepareE2EDatabase(ROOT);
   env["DATABASE_URL"] = e2eDatabaseUrl;
   process.env["DATABASE_URL"] = e2eDatabaseUrl;
-  process.stdout.write(
+  writeStdout(
     `[e2e-run] 数据库：E2E 专用空库（${e2eDatabaseUrl}）—— 不使用开发库的暂停 / 队列状态\n`,
   );
   env[E2E_PREFLIGHT_ENV_KEY] = encodePreflight(preflight);
@@ -575,9 +573,9 @@ async function main(argv) {
   const pnpm = pnpmCli();
   env["COMFY_E2E_PNPM"] = pnpm.command;
 
-  process.stdout.write(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
+  writeStdout(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
   const mode = resolveServerMode(env);
-  process.stdout.write(
+  writeStdout(
     `[e2e-run] webServer：${mode.start ? "pnpm start（生产构建，首屏零编译）" : "pnpm dev（Turbopack，首帧现场编译）"}` +
       ` / 并发：${mode.workers ?? "Playwright 默认"}\n`,
   );
@@ -608,7 +606,9 @@ async function main(argv) {
   if (collectors.schemaVerdict?.verdict === "ensure") {
     const ensured = ensureSchemaBeforeRun({
       root: ROOT,
-      forward: (chunk) => process.stdout.write(`[e2e-run]   ${chunk}`),
+      forward: (chunk) => {
+        writeStdout(`[e2e-run]   ${chunk}`);
+      },
     });
     if (ensured.verdict === "abort") {
       process.stderr.write(`[e2e-run] ✗ ${ensured.reason}\n`);
@@ -668,18 +668,18 @@ async function main(argv) {
      * （`writeFreshness` 的 `how` 那一栏就是为此存在的）。 */
     how: mode.start ? "PNPM_START=1 pnpm test:e2e" : TRACK.run,
   });
-  process.stdout.write(`[e2e-run] ✓ 全量 e2e 通过\n[e2e-run] ${note}\n`);
+  writeStdout(`[e2e-run] ✓ 全量 e2e 通过\n[e2e-run] ${note}\n`);
   /* 回写机器自有分支 `ci/freshness-ledger`（ISSUE #2247）；仅每日档置
    * `FRESHNESS_LEDGER_PUSH=1` 时真正推，否则 no-op。 */
   const freshPush = pushFreshnessLedger({ root: ROOT, kinds: ["e2e"] });
   if (freshPush.pushed) {
-    process.stdout.write("[e2e-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
+    writeStdout("[e2e-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
   } else if (freshPush.reason && freshPush.reason !== "opt-out") {
-    process.stdout.write(`[e2e-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
+    writeStdout(`[e2e-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
   }
   return 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exit(await main(process.argv.slice(2)));
+  process.exit(await main(scriptArgs()));
 }

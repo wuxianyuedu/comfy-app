@@ -43,7 +43,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -63,7 +64,6 @@ const CATALOG_ROW =
 const GAP_UNCHECKED = /^\s*-\s*\[[ \s]\]\s+(?<body>.*\S)\s*$/;
 /** 台账里的优先级分节标题：`## P0 …` 或 `### P1 …`。 */
 const GAP_PRIORITY = /^#{2,3}\s+(?:\d+\.\d+\s+)?(?<priority>P[0-3])\b/;
-
 /** 一个来源的三态：读到（哪怕 0 条）/ 读不到 / 显式跳过。 */
 /** @typedef {"ok" | "unreadable" | "skipped"} SourceState */
 
@@ -444,7 +444,7 @@ export function renderHuman(reading, opts) {
  * @param {object} [io] 透传给 `buildReading`
  * @returns {number} 退出码
  */
-export function main(argv = process.argv.slice(2), io = {}) {
+export function main(argv = scriptArgs(), io = {}) {
   const known = new Set(["--json", "--no-issues", "--limit", "--help", "-h"]);
   const bad = argv.filter((a) => a.startsWith("--") && !known.has(a) && !a.startsWith("--limit"));
   if (bad.length > 0) {
@@ -455,7 +455,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
     return 2;
   }
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm dev:next               人读的一屏（工单在前；需求 / 缺口 / 路线是背景口径）\n" +
         "  pnpm --silent dev:next --json  机器读（code / sources / counts）\n" +
@@ -485,11 +485,11 @@ export function main(argv = process.argv.slice(2), io = {}) {
 
   const reading = buildReading({ ...io, includeIssues: !argv.includes("--no-issues") });
   if (json) {
-    process.stdout.write(`${JSON.stringify({ code: 0, ...reading }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ code: 0, ...reading }, null, 2)}\n`);
     return 0;
   }
   for (const line of renderHuman(reading, { limit })) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   return 0;
 }

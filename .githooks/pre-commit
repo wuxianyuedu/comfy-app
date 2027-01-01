@@ -233,6 +233,13 @@ run_group() {
 # 这种 `sh -c` 块，抄两份 `run()` 的漂移形态与那份文件头里「两份时钟必然漂成两个刻度」
 # 同款（例如后来有人给其中一处加「跳过时不打标签」，两组的账就再也不能并排读）。
 # 本组同样是 `sh -c` 起的新 shell ⇒ 必须自己 source 时钟，否则逐步读数静默消失。
+D0_SKIPPED_BY_PROOF=0
+if node scripts/gates/d0-proof.mjs --check-staged --root "$PWD" >/dev/null 2>&1; then
+  echo "[pre-commit] D0：命中本机凭证（同一 index 树 + 同一 D0 清单已全绿，读自缓存）→ 跳过重复执行。"
+  echo "[pre-commit]   （失效条件：树/命令清单/钩子或 D0 脚本内容变化；删 .tmp/gates/d0-proof.json 可强制重跑）"
+  D0_pid=""
+  D0_SKIPPED_BY_PROOF=1
+else
 run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   set -e
   . "$COMFY_TIMING_SH"
@@ -416,9 +423,13 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 文档不得增长，新增 / 未过线文档超过 1000 行即红；纯读 git 暂存内容，毫秒级。
   run "规范正文体量软预算" node scripts/docs/doc-lines.mjs --check --staged
 '
+fi
 
 # 立刻等这一组 —— 它存在的全部意义就是「在 A/B/C 启动之前先拿到结论」；往下继续并行
 # 等于把这一档白拆成第六个后台组（结论照样迟到，只是早几十秒写进一个没人看的日志）。
+if [ "$D0_SKIPPED_BY_PROOF" = "1" ]; then
+  :
+else
 wait "$D0_pid"
 if [ ! -f "$LOGD/D0.rc" ]; then
   # 读不到退出码 ⇒ **拦下**而不是放行：这一档是后面四组的唯一前置，
@@ -437,6 +448,9 @@ if [ "$_d0_rc" != 0 ]; then
 fi
 # 过了只打一行摘要，与收尾那四组同款（失败才展开整段日志）。
 grep -E '^── ' "$LOGD/D0.log" | sed 's/^/  [ok] /'
+# D0 全绿：记本机凭证，供同一树的后续 pre-push/ship 预跑复用（不改变判据语义）。
+node scripts/gates/d0-proof.mjs --mark-staged --root "$PWD" >/dev/null 2>&1 || true
+fi
 
 # ── A/B：类型 + lint（判据独立，并行；沿用 package.json 的 lint 白名单与零警告口径）──
 # ⚠️ **默认档下组 A 与组 B 都是 skipped**（ISSUE #5569）：下面那两行 `run_group` 与跑过的

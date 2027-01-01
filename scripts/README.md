@@ -103,16 +103,16 @@
 
 **新写的脚本一律从这里取，不再自己拼 `spawnSync` / `process.stdout.write` / `process.argv`。**
 
-| 模块               | 给什么                                                                                                                      | 什么时候用                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `lib/cli.mjs`      | `EXIT`（三态 0/1/2）· `scriptArgs()` · `hasFlag` · `getArgValue` · `positionalsAfterFlag` · `parseCliArgs` · `isMainModule` | 读命令行参数、判「是不是被直接执行」                  |
-| `lib/gate.mjs`     | `gateResult` · `formatGateJson` · `emitGateResult` · `gateExitCode`                                                         | 判据的统一输出协议：`{ ok, code, problems, details }` |
-| `lib/proc.mjs`     | `runCommand` · `runGateStep` · `runPnpmSync` · `runSync`（转出 `launcher-core/shell.mjs` 的三态 / 超时 / 整树回收）         | 起子进程（别再直接 `spawnSync` / `execFileSync`）     |
-| `lib/git.mjs`      | `repoRoot` / `findRepoRoot` · `runGit` · `gitText` · `resolveGitDir`                                                        | 找仓库根、读 git 输出                                 |
-| `lib/fs.mjs`       | `toPosixPath` · `ensureDir` · `readTextFile` · `writeTextFile` · `pathExists`                                               | 读写文件与路径归一                                    |
-| `lib/json.mjs`     | `safeJsonParse` · `readJsonFile` · `writeJsonFile`                                                                          | 读 JSON（坏 JSON 兜底）与落盘                         |
-| `lib/platform.mjs` | `isWindows` / `pnpmInvocation` / `whichCommand` 等（转出）+ `isCiEnvironment` · `currentPlatform`                           | 平台 / CI 判断，不另造第二套                          |
-| `lib/retry.mjs`    | `retrySync` · `retryAsync` · `sleepSync`                                                                                    | 按次数重试 / 退避（业务判据由调用方给 `shouldRetry`） |
+| 模块               | 给什么                                                                                                                      | 什么时候用                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `lib/cli.mjs`      | `EXIT`（三态 0/1/2）· `scriptArgs()` · `hasFlag` · `getArgValue` · `positionalsAfterFlag` · `parseCliArgs` · `isMainModule` | 读命令行参数、判「是不是被直接执行」                                                    |
+| `lib/gate.mjs`     | `gateResult` · `formatGateJson` · `emitGateResult` · `gateExitCode` · `writeStdout`                                         | 判据的统一输出协议：`{ ok, code, problems, details }`；`writeStdout` 管原样 stdout 文本 |
+| `lib/proc.mjs`     | `runCommand` · `runGateStep` · `runPnpmSync` · `runSync`（转出 `launcher-core/shell.mjs` 的三态 / 超时 / 整树回收）         | 起子进程（别再直接 `spawnSync` / `execFileSync`）                                       |
+| `lib/git.mjs`      | `repoRoot` / `findRepoRoot` · `runGit` · `gitText` · `resolveGitDir`                                                        | 找仓库根、读 git 输出                                                                   |
+| `lib/fs.mjs`       | `toPosixPath` · `ensureDir` · `readTextFile` · `writeTextFile` · `pathExists`                                               | 读写文件与路径归一                                                                      |
+| `lib/json.mjs`     | `safeJsonParse` · `readJsonFile` · `writeJsonFile`                                                                          | 读 JSON（坏 JSON 兜底）与落盘                                                           |
+| `lib/platform.mjs` | `isWindows` / `pnpmInvocation` / `whichCommand` 等（转出）+ `isCiEnvironment` · `currentPlatform`                           | 平台 / CI 判断，不另造第二套                                                            |
+| `lib/retry.mjs`    | `retrySync` · `retryAsync` · `sleepSync`                                                                                    | 按次数重试 / 退避（业务判据由调用方给 `shouldRetry`）                                   |
 
 ### 范例（一份判据脚本的最小骨架）
 

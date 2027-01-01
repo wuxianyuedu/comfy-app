@@ -1,9 +1,9 @@
 {
-  "files": 672,
+  "files": 673,
   "counts": {
-    "spawnDirect": 81,
-    "stdoutWrite": 148,
-    "argvSlice": 203
+    "spawnDirect": 73,
+    "stdoutWrite": 140,
+    "argvSlice": 192
   },
   "hits": {
     "spawnDirect": [
@@ -11,7 +11,6 @@
       "scripts/affected-tests/affected-tests.mjs",
       "scripts/affected-tests/fixed-structural-tests.mjs",
       "scripts/affected-tests/run-affected-tests.mjs",
-      "scripts/base-check/hook-steps.mjs",
       "scripts/build/tauri-tools-cache.mjs",
       "scripts/ci/ci-console-encoding.mjs",
       "scripts/ci/ci-cp936-exit-support.mjs",
@@ -28,8 +27,6 @@
       "scripts/ci/ci-toolchain-python-support.mjs",
       "scripts/ci/ci-toolchain-selfcheck.mjs",
       "scripts/db/heal-db.cjs",
-      "scripts/dev-drive/dev-drive-probe.mjs",
-      "scripts/dev-drive/dev-drive-tune.mjs",
       "scripts/dev.mjs",
       "scripts/devtools/create-app-shortcut.mjs",
       "scripts/devtools/deps-unused.mjs",
@@ -44,8 +41,6 @@
       "scripts/devtools/view-timing.mjs",
       "scripts/docs/doc-reading-table.mjs",
       "scripts/docs/merge-changelog-fragments.mjs",
-      "scripts/e2e/e2e-run-playwright.mjs",
-      "scripts/freshness/freshness-ledger-sync.mjs",
       "scripts/gates/check-app-port-vectors.cjs",
       "scripts/gates/check-branch-guard.cjs",
       "scripts/gates/check-changelog-versions.cjs",
@@ -80,14 +75,11 @@
       "scripts/launcher-core/runtime-heal.mjs",
       "scripts/launcher-core/shell.mjs",
       "scripts/platform/agent-index.mjs",
-      "scripts/reformat/reformat-per-commit.mjs",
-      "scripts/reformat/reformat-scan-core.mjs",
       "scripts/ship/run-commit.mjs",
       "scripts/ship/ship-exec.mjs",
       "scripts/ship/ship-merge-state.mjs",
       "scripts/standalone-runtime.mjs",
-      "scripts/start.mjs",
-      "scripts/tw4/tw4-spacing-canonical.mjs"
+      "scripts/start.mjs"
     ],
     "stdoutWrite": [
       "scripts/affected-tests/affected-launch-full-run.mjs",
@@ -98,7 +90,6 @@
       "scripts/affected-tests/run-affected-tests.mjs",
       "scripts/affected-tests/test-affected.mjs",
       "scripts/affected-tests/test-budget.mjs",
-      "scripts/base-check/merge-state-report.mjs",
       "scripts/build/artifact-run.mjs",
       "scripts/build/package-desktop-portable.mjs",
       "scripts/build/publish-bundle-cli.mjs",
@@ -134,9 +125,7 @@
       "scripts/db/db-schema-state.mjs",
       "scripts/db/db-sync.mjs",
       "scripts/db/db-unique-sweep.mjs",
-      "scripts/dev-drive/dev-drive-tune.mjs",
       "scripts/dev-launcher.mjs",
-      "scripts/dev-next/dev-next.mjs",
       "scripts/dev.mjs",
       "scripts/devtools/branch-clean.mjs",
       "scripts/devtools/checkout-status.mjs",
@@ -176,9 +165,6 @@
       "scripts/docs/doc-toc.mjs",
       "scripts/docs/merge-changelog-fragments.mjs",
       "scripts/docs/qoder-ignore.mjs",
-      "scripts/doctor/doctor.mjs",
-      "scripts/e2e/e2e-run.mjs",
-      "scripts/freshness/freshness-gate.mjs",
       "scripts/gates/base-check-parts.mjs",
       "scripts/gates/base-check.mjs",
       "scripts/gates/check-app-version.cjs",
@@ -223,7 +209,6 @@
       "scripts/launcher-core/dev-shell-update.mjs",
       "scripts/launcher-core/executor-host-supervisor.mjs",
       "scripts/launcher-core/log.mjs",
-      "scripts/lockfile/deps-diff.mjs",
       "scripts/platform/agent-codefilm.mjs",
       "scripts/platform/agent-film.mjs",
       "scripts/platform/agent-index.mjs",
@@ -236,8 +221,7 @@
       "scripts/ship/ship.mjs",
       "scripts/ship/wait-for-ship.mjs",
       "scripts/standalone-runtime.mjs",
-      "scripts/start.mjs",
-      "scripts/work-status/work-status.mjs"
+      "scripts/start.mjs"
     ],
     "argvSlice": [
       "scripts/affected-tests/affected-tests.mjs",
@@ -282,10 +266,8 @@
       "scripts/ci/ci-token-scopes.mjs",
       "scripts/db/cas-gc.mjs",
       "scripts/db/db-inspect.mjs",
-      "scripts/dev-drive/dev-drive-tune.mjs",
       "scripts/dev-launcher-facade.mjs",
       "scripts/dev-launcher.mjs",
-      "scripts/dev-next/dev-next.mjs",
       "scripts/dev.mjs",
       "scripts/devtools/branch-clean.mjs",
       "scripts/devtools/checkout-status.mjs",
@@ -330,8 +312,6 @@
       "scripts/docs/merge-changelog-fragments.mjs",
       "scripts/docs/qoder-ignore.mjs",
       "scripts/docs/render-doc-placeholders.cjs",
-      "scripts/doctor/doctor.mjs",
-      "scripts/e2e/e2e-run.mjs",
       "scripts/executor-host.mjs",
       "scripts/gates/base-check.mjs",
       "scripts/gates/brand-soft-surface-uses.cjs",
@@ -426,27 +406,20 @@
       "scripts/gates/scripts-typecheck-gate-parts.cjs",
       "scripts/gates/selection-tone-uses.cjs",
       "scripts/gates/ui-primitives-gate-parts.cjs",
-      "scripts/lockfile/deps-diff.mjs",
-      "scripts/lockfile/diff-cli.mjs",
       "scripts/platform/agent-codefilm.mjs",
       "scripts/platform/agent-film.mjs",
       "scripts/platform/agent-index.mjs",
       "scripts/platform/session-report.mjs",
-      "scripts/reformat/reformat-scan-core.mjs",
       "scripts/ship/ship-flow.mjs",
       "scripts/ship/ship-merge-state.mjs",
       "scripts/ship/ship-result.mjs",
       "scripts/ship/ship-status.mjs",
       "scripts/ship/wait-for-ship.mjs",
-      "scripts/start.mjs",
-      "scripts/tw4/tw4-canonical-codemod.cjs",
-      "scripts/tw4/tw4-canonical-report.mjs",
-      "scripts/tw4/tw4-spacing-canonical.mjs",
-      "scripts/work-status/work-status.mjs"
+      "scripts/start.mjs"
     ]
   },
   "previous": {
-    "spawnDirect": 82,
+    "spawnDirect": 81,
     "stdoutWrite": 148,
     "argvSlice": 203
   }

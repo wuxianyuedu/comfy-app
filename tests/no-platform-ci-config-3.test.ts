@@ -21,6 +21,36 @@ import {
 } from "./helpers/no-platform-ci-fixtures";
 import { describe, expect, it } from "vitest";
 
+/** 解析 workflow 的 job 级 `timeout-minutes`（4 空格缩进；step 级 8 空格不算），按 job 聚成读数。 */
+function workflowJobTimeouts(text: string): Array<{ job: string; minutes: number }> {
+  const out: Array<{ job: string; minutes: number }> = [];
+  let inJobs = false;
+  let job = "";
+  for (const line of text.split(/\r?\n/)) {
+    if (line === "jobs:") {
+      inJobs = true;
+      continue;
+    }
+    if (!inJobs) {
+      continue;
+    }
+    if (/^\S/.test(line)) {
+      inJobs = false;
+      continue;
+    }
+    const jobName = /^ {2}(?<name>[A-Za-z0-9_-]+):\s*$/.exec(line)?.groups?.["name"] ?? "";
+    if (jobName !== "") {
+      job = jobName;
+      continue;
+    }
+    const minutes = /^ {4}timeout-minutes:\s*(?<minutes>\d+)\b/.exec(line)?.groups?.["minutes"];
+    if (minutes !== undefined && job !== "") {
+      out.push({ job, minutes: Number(minutes) });
+    }
+  }
+  return out;
+}
+
 describe("平台侧流水线配置：形态必须是「自托管 + 已登记」（§13.5.3 / §13.5.4） · 第 3 部分", () => {
   it("`每日单元测试` 排在 GA 每日档全部前提格之后", () => {
     const steps = gaDailyJobSteps();
@@ -164,8 +194,8 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       "ESLint 零警告",
       "单元测试",
       /* 2026-11-08 转正（ISSUE ＃3378）：`GitHub 判决回读` 随老轮询主列停用，换成
-       * `GA 回调结论回读` —— 它同样要活到 GA 出结论（站内短轮询 70m 预算，
-       * ＃3593：≥ GA 最重 job 60m + 回调 5m + 余量；＃5807 曾压到 30m 后又退回），
+       * `GA 回调结论回读` —— 它同样要活到 GA 出结论（站内短轮询 100m 预算，
+       * 取法：≥ GA 最长 job `test-gates` 90m + 10m 余量；跨文件对账见下方预算一致性用例），
        * 预算缺席时卡死要等满 2h 才有人知道，所以这一列不能空。 */
       "GitHub 镜像同步",
       "GA 判决回读",
@@ -209,6 +239,30 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         `${name} 的 timeout=${raw} 太紧（真跑得完的形态会被误杀；下限 ${String(floorMin)}m）`,
       ).toBeGreaterThanOrEqual(floorMin);
     }
+  });
+
+  it("CNB 回读预算与外框盖得住 GA 最长 job 超时（跨文件一致性，漂移即红）", () => {
+    const workflowPath = path.join(ROOT, ".github", "workflows", "pr-gate.yml");
+    const jobTimeouts = workflowJobTimeouts(readFileSync(workflowPath, "utf8"));
+    expect(jobTimeouts.length, "pr-gate.yml 解析不出 job 级 timeout-minutes").toBeGreaterThan(0);
+    const longest = jobTimeouts.reduce((max, cur) => (cur.minutes > max.minutes ? cur : max));
+    const budgetMin = POLL_BUDGET_MS / 60_000;
+    const minMarginMin = 10;
+    expect(
+      budgetMin,
+      `POLL_BUDGET_MS=${String(budgetMin)}m 必须 ≥ GA 最长 job「${longest.job}」的 timeout-minutes（${String(longest.minutes)}m）+ ${String(minMarginMin)}m 余量 —— 否则 GA 还在跑、CNB 已按预算耗尽退 2 拦合`,
+    ).toBeGreaterThanOrEqual(longest.minutes + minMarginMin);
+    const outerRaw = stageTimeouts(readRegisteredConfig()).get("GA 判决回读") ?? "";
+    const outerMatch = /^(?<amount>\d+)m$/.exec(outerRaw);
+    expect(outerMatch, `GA 判决回读 的外框 timeout 写法认不出：${outerRaw}`).not.toBeNull();
+    const outerMin = Number(outerMatch?.groups?.["amount"] ?? 0);
+    expect(
+      outerMin,
+      `CNB 外框 timeout=${outerRaw} 必须 ≥ GA 最长 job（${String(longest.minutes)}m）+ 余量`,
+    ).toBeGreaterThanOrEqual(longest.minutes + minMarginMin);
+    expect(outerMin, `CNB 外框 timeout=${outerRaw} 必须宽于脚本轮询预算`).toBeGreaterThan(
+      budgetMin,
+    );
   });
 
   it("流水线级 `lock` 声明了 `cancel-in-progress`（一台节点上别堆几条全量流水线）", () => {

@@ -8,6 +8,7 @@
  * `tests/base-check.test.ts` 与各调用点的名字不变。
  */
 import { judge, nextSteps } from "./verdict.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 合并态那一跑的报告打印（`--merge-state` 的可见出口）。
  *
@@ -16,28 +17,28 @@ import { judge, nextSteps } from "./verdict.mjs";
 export function printMergeStateReport({ json, summary, into, intoSha, headSha, rows }) {
   const tree = `${into}@${intoSha.slice(0, 8)} ⊕ HEAD ${headSha.slice(0, 8)}`;
   if (json) {
-    process.stdout.write(`${JSON.stringify({ summary, tree, rows }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ summary, tree, rows }, null, 2)}\n`);
     return;
   }
   for (const r of rows) {
-    process.stdout.write(
+    writeStdout(
       `  · ${r.mergeCode === 0 ? "绿" : r.verdict}  ${r.label}` +
         `（本检出 ${r.currentCode} / 合并态 ${r.mergeCode ?? "未跑"}）\n`,
     );
     if (r.didNotRun) {
-      process.stdout.write(`      ↳ 没跑出结论：${r.didNotRun}\n`);
+      writeStdout(`      ↳ 没跑出结论：${r.didNotRun}\n`);
     }
   }
-  process.stdout.write(`[base-check] 结论：${summary}（树：${tree}）\n`);
+  writeStdout(`[base-check] 结论：${summary}（树：${tree}）\n`);
   for (const line of nextSteps(summary, { ref: into })) {
-    process.stdout.write(`[base-check] ${line}\n`);
+    writeStdout(`[base-check] ${line}\n`);
   }
   for (const r of rows) {
     if (!r.mergeOutputTail) {
       continue;
     }
-    process.stdout.write(`[base-check] 「${r.label}」合并态输出末尾：\n`);
-    process.stdout.write(
+    writeStdout(`[base-check] 「${r.label}」合并态输出末尾：\n`);
+    writeStdout(
       `${r.mergeOutputTail
         .split("\n")
         .map((l) => `    ${l}`)

@@ -26,9 +26,28 @@ export const REQUIRED_ENV_KEYS = [
   "BETTER_AUTH_GITHUB_CLIENT_SECRET",
 ];
 
-/**
- * 读 `.env` 的 KEY=VALUE（去掉成对引号与行尾注释），忽略 `#` 注释行。
- * 只实现本判据需要的最小子集 —— 不引入 dotenv 依赖，也不去追求完整语义。
+/** 把一行赋值的「值」与「行尾注释」拆开（`"abc" # 我的注释` ⇒ `"abc"` + ` # 我的注释`）。
+ *
+ *  只有「前导空白 + `#`」才算注释 —— `abc#def` 里的 `#` 是值的一部分（同
+ *  `app-port.mjs` 的单值解析口径，§1.1 四语言约定的同一形）。
+ *
+ *  判据只有这一份：`parseEnvFile` 用它剥注释，`env-init.mjs` 补值时用它留住
+ *  用户写的注释（两边各写一个 `\s+#` 就是两份口径，改一处另一处不会跟着变）。
+ *
+ *  @param {string} value @returns {{ value: string, comment: string }} */
+export function splitTrailingComment(value) {
+  const at = /\s+#/.exec(value);
+  return at === null
+    ? { value, comment: "" }
+    : { value: value.slice(0, at.index), comment: value.slice(at.index) };
+}
+
+/** 读 `.env` 的 KEY=VALUE（去掉成对引号与行尾注释），忽略 `#` 注释行。
+ *
+ *  「行尾注释」这一格必须真剥：注释里写着剥、实现却只 trim + 去引号时，
+ *  `KEY="abc" # 注释` 读出来是 `abc" # 注释` —— 判空的分支因此把它读成**有值**
+ *  （非空串），而在别处又被当成另一种形状，两边口径分叉。剥注释与去引号的
+ *  顺序不能颠倒（先剥注释，`"abc"` 才是成对引号）。
  * @param {string} content
  * @returns {Map<string, string>}
  */
@@ -44,7 +63,7 @@ export function parseEnvFile(content) {
       continue;
     }
     const key = m.groups?.["key"] ?? "";
-    let value = (m.groups?.["value"] ?? "").trim();
+    let value = splitTrailingComment((m.groups?.["value"] ?? "").trim()).value.trim();
     // 去掉成对引号（.env.example / prepare-local-run.ps1 都写成 KEY="..."）。
     if (
       (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||

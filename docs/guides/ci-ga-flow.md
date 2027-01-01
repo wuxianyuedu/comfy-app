@@ -51,7 +51,7 @@ flowchart TD
     GA --> RELAY
   end
 
-  P1 -->|"直接轮询 GitHub Actions run<br/>ci-github-verdict-read.mjs · 预算 70m"| GAV["GA run 结论"]
+  P1 -->|"直接轮询 GitHub Actions run<br/>ci-github-verdict-read.mjs · 预算 100m"| GAV["GA run 结论"]
   RELAY -->|"gzip+base64 附件 + 评论 marker<br/>+ PR 描述镜像"| CNBASSET["CNB 附件与 PR 评论"]
 
   GAV -->|"exit 0 · success/neutral/skipped"| GREEN["放行合并"]
@@ -77,7 +77,7 @@ flowchart TD
 | 2   | 镜像同步：推 LFS 对象 → 推 refs → 派发 GA | `scripts/ci/ci-github-mirror-push.mjs`                          | 15m 外框；LFS 对象先于 refs 推；令牌缺席/被拒折红（GA 没跑起来 = 不许合）；推送后回读超时按三态退 2（没结论，不是判据红），`ship --diagnose` 点名可重试出口 `pnpm ship --rerun-ci`                 |
 | 3   | GA 三格判据                               | `.github/workflows/pr-gate.yml`                                 | `static-gates`（含静态结构、类型检查、oxfmt、ESLint 零警告、lib Node-only 等，45m）/ `test-gates`（固定结构用例 + 受影响用例，90m）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁，60m）             |
 | 4   | 失败日志 relay                            | 同文件 `pr-failure-comment`                                     | `needs` 三格 + `if: always()` + `continue-on-error` + 5m；只跑 `ci-ga-logs-relay.mjs`，**不再向 CNB 回送 verdict**                                                                                 |
-| 5   | 直接回读 GA 判决                          | `scripts/ci/ci-github-verdict-read.mjs`                         | 站内轮询 GitHub Actions runs API（认领本跑 `display_title` 的 sha）；预算 70m，外框 75m；回读 `conclusion` 三态退码                                                                                |
+| 5   | 直接回读 GA 判决                          | `scripts/ci/ci-github-verdict-read.mjs`                         | 站内轮询 GitHub Actions runs API（认领本跑 `display_title` 的 sha）；预算 100m，外框 105m（≥ GA 最长 job `test-gates` 90m + 余量）；回读 `conclusion` 三态退码                                     |
 | 6   | 派发回执与认领                            | `.comfy-ci/mirror-dispatch.json` + `ci-github-verdict-read.mjs` | 回执缺失或长期认领不到目标 sha 走 5m 短窗口；不会把「还没起跑」读成判红                                                                                                                            |
 | 7   | 失败聚合评论                              | `scripts/ci/ci-ga-logs-comment.mjs`                             | 判红评论附全量日志 digest + 附件链接，并给出 `pnpm ship --rerun-ci` 与 `pnpm ship --explain pr:N`                                                                                                  |
 | 8   | 本地聚合诊断                              | `scripts/ship/ship-explain.mjs`                                 | `pnpm ship --explain pr:N`：先走 `--status` 统一状态；仅判红时自动调 `--diagnose` 与 `--gh-logs pr:N --brief`                                                                                      |

@@ -549,7 +549,7 @@ export function commandTargetState(argv, cwd) {
  *     并给出可读的「路径上找不到」出口（AGENTS 硬规则 24 / §12.18）。
  *     此前本文件自己写 `needsShell(cmd) → shell: true`：那是**第二份**形态判据，
  *     而且与正确判据不一致 —— 「开一层 shell 让 cmd.exe 猜」不等于「经宿主起
- *     `.ps1`」，`.cmd` 在 `spawnSync("pnpm", …, {shell:true})` 下能跑，可
+ *     `.ps1`」，`.cmd` 在带 `shell: true` 的同步直起下能跑，可
  *     `pnpmInvocation` 明确判定它是**不可用形态**（只有 cmd.exe 解释批处理，
  *     而那条路带引号规则与注入面）。判据只能有一份，所以这里复用。
  *   · `node` —— 用 `process.execPath`，避免复核环境里 PATH 上是另一套 Node。
