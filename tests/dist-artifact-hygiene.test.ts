@@ -34,10 +34,10 @@ const devArtifactsModule = readFileSync(
   join(process.cwd(), "scripts", "build", "standalone-dev-artifacts.mjs"),
   "utf8",
 );
-const [checker, checkerParts] = [
+const [checker = "", checkerParts = ""] = [
   "check-standalone-contents.cjs",
   "check-standalone-contents-parts.cjs",
-].map((f) => readFileSync(join(process.cwd(), "scripts", "gates", f), "utf8")) as [string, string];
+].map((f) => readFileSync(join(process.cwd(), "scripts", "gates", f), "utf8"));
 const pkgParsed: unknown = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
 const pkgScripts: unknown = isRecord(pkgParsed) ? pkgParsed["scripts"] : undefined;
 const pkg = { scripts: isStringRecord(pkgScripts) ? pkgScripts : {} };
