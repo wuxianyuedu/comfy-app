@@ -72,7 +72,7 @@ const STALE_CLAIMS: ReadonlyArray<readonly [string, RegExp, string]> = [
   [
     HOOK,
     /prettier 格式硬闸[^\n]*\*\*已挪到平台侧\*\*|已挪到平台侧\*\*[^\n]*prettier 格式/,
-    "格式判据现名 oxfmt，D0 里就执行着 `node scripts/gates/check-format.cjs --staged`" +
+    "格式判据现名 oxfmt，钩子 D 组里就执行着 `node scripts/gates/check-format.cjs --staged`" +
       "（标签「oxfmt 格式（…）」）；平台侧第二层是 GA `.github/workflows/pr-gate.yml` 的两格「oxfmt 格式」" +
       "（`--changed` + 全量档），`.cnb.yml` 里没有「prettier 格式」这一格",
   ],
@@ -94,7 +94,7 @@ const STALE_CLAIMS: ReadonlyArray<readonly [string, RegExp, string]> = [
   [
     CROSS,
     /执行者 2026-10 起在平台侧/,
-    "执行者是本地 D0 的 check-format.cjs --staged 加平台侧两层，不是只挂在平台侧",
+    "执行者是钩子本地 D 组的 check-format.cjs --staged 加平台侧两层，不是只挂在平台侧",
   ],
   [
     CROSS,
@@ -149,7 +149,7 @@ describe("当前入口必须在场（只判「旧词不在」会退化成删空�
     ]) {
       expect(
         hook.includes(token),
-        `钩子里找不到 \`${token}\` —— 注释说这两步在 D0，执行面却不见了`,
+        `钩子里找不到 \`${token}\` —— 注释要求的格式判据执行面却不见了`,
       ).toBe(true);
     }
   });
