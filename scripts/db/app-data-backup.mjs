@@ -4,7 +4,7 @@
 // 本机应用数据（`data/` 下的应用设置、模式契约本机覆盖、侧栏行为、密钥文件等）
 // 不在备份范围内——换机器 / 回滚时它们就丢了。本模块把这一块补上：
 //
-//   · **备份**：把 `data/` 顶层文件（排除 `backups/`）拷进
+//   · **备份**：把 `data/` 顶层文件（排除 `backups/` 与机器本地文件）拷进
 //     `data/backups/app-data-backup-<时刻>/`，与同刻的数据库快照配成一套；
 //   · **恢复**：沿用「两步制」——点按钮只写标记，真正覆盖发生在下次启动
 //     （应用没在跑）。覆盖前把当前的 `data/` 文件先存一份退路；
@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+import { readJsonFile, safeJsonParse } from "../lib/json.mjs";
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
@@ -37,6 +38,27 @@ const APP_DATA_DIR_RE =
 /** 恢复前退路目录的前缀：`app-data-pre-restore-<时刻>`。 */
 const PRE_RESTORE_PREFIX = "app-data-pre-restore-";
 
+/**
+ * 机器本地文件（`data/` 顶层）：只属于**当前这台机器**，不能随备份跨机搬。
+ *
+ * `storage.json` 记的是本机存储根（`root` / `previousRoots` 是本机路径），
+ * 恢复成另一台机器的旧路径会让素材根与实物错位，下次启动还会被存储根预检直接阻断
+ * （根不存在 / 无初始化标记）。所以：备份不收它、恢复也跳过它（老备份套里躺着的那份
+ * 同样跳过），目标机自己的配置原样留着。
+ */
+export const MACHINE_LOCAL_APP_DATA_FILES = ["storage.json"];
+
+/** 应用设置文件名（`data/app-settings.json`）：备份照收，恢复时机器本地键取目标机当前值。 */
+const APP_SETTINGS_FILE = "app-settings.json";
+
+/**
+ * `app-settings.json` 里只属于当前机器的键：指向本机安装路径的设置项。
+ *
+ * 键名来自 `src/lib/app-settings/index.ts` 的 `AppSettings`（纯 TS 模块，`.mjs` 引不到），
+ * 两边同名漂了就靠 `tests/app-data-backup.test.ts` 的那条对账用例拦下。
+ */
+export const MACHINE_LOCAL_SETTING_KEYS = ["blenderPath", "comfyCliPython", "comfyuiPath"];
+
 /** 备份目录的绝对路径（与 `db-backup-core.mjs` 的 `backupDir` 同一落点）。
  *  @param {string} root 应用根
  *  @returns {string} */
@@ -45,10 +67,13 @@ export function backupsDir(root) {
 }
 
 /**
- * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 排除）。
+ * 要备份的本机应用数据文件清单（`data/` 顶层文件；`backups/` 与机器本地文件排除）。
  *
  * 刻意**只收顶层文件**、不递归子目录：`data/` 下目前没有需要整目录搬运的子树，
  * 而递归会把将来的缓存 / 日志目录也卷进备份。真出现那种子树时再在这里显式加。
+ *
+ * `MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）不进清单：那是本机路径，跨机恢复回去
+ * 就指向别人机器的根。
  *
  * @param {string} root 应用根
  * @returns {{ file: string, name: string }[]} 绝对路径 + 相对名
@@ -64,7 +89,7 @@ export function listAppDataFiles(root) {
   /** @type {{ file: string, name: string }[]} */
   const files = [];
   for (const entry of entries) {
-    if (!entry.isFile()) {
+    if (!entry.isFile() || MACHINE_LOCAL_APP_DATA_FILES.includes(entry.name)) {
       continue;
     }
     files.push({ file: path.join(dir, entry.name), name: entry.name });
@@ -284,16 +309,74 @@ export function pruneAppDataBackups(root, keep, protect = []) {
   return removed;
 }
 
+/** 读 JSON 对象文件（读不到 / 不是对象 ⇒ null）。 @param {string} file @returns {Record<string, unknown> | null} */
+function readJsonObject(file) {
+  const parsed = readJsonFile(file, null);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
+  return /** @type {Record<string, unknown>} */ (parsed);
+}
+
+/**
+ * 把备份里的 `app-settings.json` 正文按「目标机当前的机器本地键优先」合并后写回。
+ *
+ * 恢复回来的设置里 `comfyuiPath` / `comfyCliPython` / `blenderPath` 指向的是**备份那台机器**
+ * 的安装路径：照抄进去，目标机从此找不到 ComfyUI、出图必失败，而界面上看不出原因。
+ * 所以：先摘掉备份里的这几个键，再叠上目标机当前文件里的同名键（没有就留空，走默认值）。
+ * 备份正文不是合法对象时退回原样拷贝（此时没有可合并的字段，不猜）。
+ *
+ * @param {string} backupText 备份件正文
+ * @param {Record<string, unknown> | null} currentSettings 目标机当前的设置对象
+ * @returns {string}
+ */
+function mergeLocalSettingKeys(backupText, currentSettings) {
+  const parsed = safeJsonParse(backupText);
+  if (!parsed.ok) {
+    return backupText;
+  }
+  const backup = parsed.value;
+  if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
+    return backupText;
+  }
+  const source = /** @type {Record<string, unknown>} */ (backup);
+  const localKeys = new Set(MACHINE_LOCAL_SETTING_KEYS);
+  /** @type {Record<string, unknown>} */
+  const merged = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!localKeys.has(key)) {
+      merged[key] = value;
+    }
+  }
+  let changed = MACHINE_LOCAL_SETTING_KEYS.some((key) => source[key] !== undefined);
+  for (const key of MACHINE_LOCAL_SETTING_KEYS) {
+    const target = currentSettings === null ? undefined : currentSettings[key];
+    if (target === undefined) {
+      continue;
+    }
+    merged[key] = target;
+    if (target !== source[key]) {
+      changed = true;
+    }
+  }
+  /* 没有任何机器本地键要换 ⇒ 原样拷回（不为了重排格式动这份文件）。 */
+  return changed ? `${JSON.stringify(merged, null, 2)}\n` : backupText;
+}
+
 /**
  * 恢复本机应用数据：把 `app-data-backup-*` 里的文件拷回 `data/`。
  *
  * 覆盖前先把当前 `data/` 顶层文件存一份退路（`app-data-pre-restore-<时刻>/`）——
  * 与数据库恢复的「先做退路备份」同一条纪律。
  *
+ * **机器本地文件不覆盖**：`MACHINE_LOCAL_APP_DATA_FILES`（存储根配置）即使躺在老备份套里
+ * 也跳过，目标机自己的配置原样留着（否则恢复后指到别人的根，下次启动被预检阻断）；
+ * `app-settings.json` 里的机器本地键按目标机当前值合并（见 `mergeLocalSettingKeys`）。
+ *
  * @param {string} root 应用根
  * @param {string} dirName 备份套名（`app-data-backup-…`，必须是 listAppDataBackups 里那批之一）
  * @param {{ now?: Date | undefined }} [options]
- * @returns {{ ok: true, files: number, safety: string }
+ * @returns {{ ok: true, files: number, safety: string, skipped: string[], note: string }
  *          | { ok: false, reason: string, safety: string | null }}
  */
 export function restoreAppDataBackup(root, dirName, options = {}) {
@@ -304,19 +387,46 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
   }
   const dataDir = path.join(root, APP_DATA_DIR);
   const safety = path.join(backupsDir(root), `${PRE_RESTORE_PREFIX}${stampOf(now)}`);
+  let files = 0;
+  /** @type {string[]} */
+  const skipped = [];
   try {
     fs.mkdirSync(safety, { recursive: true });
     for (const file of listAppDataFiles(root)) {
       fs.copyFileSync(file.file, path.join(safety, file.name));
     }
     fs.mkdirSync(dataDir, { recursive: true });
-    for (const item of fs.readdirSync(source)) {
-      fs.copyFileSync(path.join(source, item), path.join(dataDir, item));
+    const currentSettings = readJsonObject(path.join(dataDir, APP_SETTINGS_FILE));
+    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      const item = entry.name;
+      if (MACHINE_LOCAL_APP_DATA_FILES.includes(item)) {
+        skipped.push(item);
+        continue;
+      }
+      const target = path.join(dataDir, item);
+      if (item === APP_SETTINGS_FILE) {
+        const backupText = fs.readFileSync(path.join(source, item), "utf8");
+        fs.writeFileSync(target, mergeLocalSettingKeys(backupText, currentSettings), "utf8");
+      } else {
+        fs.copyFileSync(path.join(source, item), target);
+      }
+      files += 1;
     }
   } catch (error) {
     return { ok: false, reason: `恢复失败：${messageOf(error)}`, safety: null };
   }
-  return { ok: true, files: 0, safety: path.basename(safety) };
+  const keptNote =
+    skipped.length > 0 ? `（${skipped.join("、")} 保留本机当前配置，未被备份覆盖）` : "";
+  return {
+    ok: true,
+    files,
+    safety: path.basename(safety),
+    skipped,
+    note: `本机应用数据已随同恢复（${dirName}）${keptNote}。`,
+  };
 }
 
 /**
