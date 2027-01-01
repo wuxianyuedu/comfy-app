@@ -2460,6 +2460,14 @@
     "ship-preflight-d0-run.mjs": {
       "what": "pnpm ship 的实现件（D0 预跑接线：命中凭证跳过/执行并写凭证），由 ship-preflight.mjs 调用",
       "why": "模块件：被 ship-preflight.mjs import，本身不是判据 —— 没有自己的独立判决口径，只负责接线与复用已通过的 D0 事实。"
+    },
+    "temp-sweep.mjs": {
+      "what": "本仓临时前缀的巡检 / 清扫入口（`pnpm temp:sweep`：默认只读列计划，`--clean` 才删）",
+      "why": "清扫工具不是提交判据：不判代码对错、不进 pre-commit / check:all，退码只说巡检本身成没成（0 巡检完成 / 1 有删不动的残留 / 2 用法不成立），删不动的逐条点名并指到 pnpm temp:sweep，口径同 dev-report.mjs 的读数器一族；SWEEP_PREFIXES 是各入口在 os.tmpdir() 落临时物的登记面。见 tests/temp-sweep.test.ts。"
+    },
+    "rm-tree.mjs": {
+      "what": "Windows 整树删除重试（chmod 全树可写后重试、失败留声）的模块件",
+      "why": "模块件：被 scripts/ship/ship-merge-state.mjs 与 scripts/devtools/temp-sweep.mjs import，本身没有命令行入口、不判退出码；删除失败的原因交回调用方在 stderr 留一行，不自行定义判据。"
     }
   }
 }
