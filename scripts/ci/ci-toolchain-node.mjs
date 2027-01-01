@@ -92,7 +92,7 @@ export function nodeAllowed(v) {
  */
 export function enginesRangeText() {
   return NODE_ENGINES.map(({ min, max }) => {
-    const lo = `${min.join(".")}`;
+    const lo = min.join(".");
     return max === null ? `>=${lo}` : `>=${lo} <${max.join(".")}`;
   }).join(" || ");
 }
