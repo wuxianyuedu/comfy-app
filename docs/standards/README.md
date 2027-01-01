@@ -48,7 +48,7 @@
 
 `13` / `16` / `11` / `launch-and-build` 四篇超大规范已按主题拆分；母章保留现行入口与导航，历史事故经过与逐次实测读数从规范正文剥离，需要追溯时查 git 历史。
 
-`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.31）。
+`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.32）。
 
 **软预算**：规范正文（`docs/standards/**`）单篇建议不超过 800–1000 行，超限时优先按主题继续拆分。
 软预算仍是评审提示，但已有可执行的拦口（8047）：提交钩子 D0 与 `pnpm verify:changed` 都会对改动面跑
@@ -72,7 +72,7 @@
   - [E2E 与视觉回归](testing-e2e-visual.md)（§11.8–§11.9）
   - [Tauri 壳测试与本地门禁](testing-shell-and-local-gates.md)（§11.10–§11.12）
   - [Vitest 用例模式](testing-vitest-patterns.md)（§11.13–§11.16）
-  - [统一测试脚手架与测试预算](testing-harness-and-budgets.md)（§11.29–§11.31）
+  - [统一测试脚手架与测试预算](testing-harness-and-budgets.md)（§11.29–§11.32）
   - [测试环境与并发](testing-env-and-concurrency.md)（§11.17–§11.19）
   - [静态契约测试](testing-static-contracts.md)（§11.20–§11.24）
   - [棘轮与清单台账](testing-ratchets-inventory.md)（§11.25–§11.28）

@@ -27,6 +27,7 @@ import "server-only";
 import {
   BACKUP_KEEP,
   backupDir,
+  readRestoreReport,
   cleanupUnreferencedBackupObjects,
   createBackup,
   listBackups,
@@ -43,7 +44,7 @@ import {
 
 export { BACKUP_KEEP, backupDir, createBackup, listBackups, pruneBackups };
 export { cleanupUnreferencedBackupObjects };
-export { readRestoreRequest, requestRestore, verifyBackupFile };
+export { readRestoreReport, readRestoreRequest, requestRestore, verifyBackupFile };
 
 /** 一份可选备份在**界面上**的形状（不含绝对路径 —— 视图层不需要、也不该有）。 */
 export type BackupEntry = {

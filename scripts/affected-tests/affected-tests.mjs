@@ -75,6 +75,7 @@ import { KNOWN_FAILED_FILES } from "../gates/quality-gate-shared.mjs";
 import { declaredSourceHits, reachFrom } from "./affected-graph.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "./fixed-structural-tests.mjs";
 import { selectFixedByFace } from "../gates/fixed-gate-input-faces.mjs";
+import { DEPENDENCY_DECLARATION_FILES } from "../lib/dependency-face.mjs";
 import { changedPathsFromNameStatus, normalizeRel } from "../lib/git-name-status.mjs";
 import { trackedPaths } from "./affected-tracked-paths.mjs";
 import { launcherClosureIfNeeded, noteLauncherHygiene } from "./affected-launcher-hygiene.mjs";
@@ -94,7 +95,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const WIDE_REASON = {
   config: "全局测试配置（预算 / include / setupFiles）",
   setup: "每条用例的 setupFiles",
-  deps: "依赖与脚本面，任何用例都可能受影响",
+  deps: "依赖声明面（dependency-face.mjs 的声明子集），任何用例都可能受影响",
   types: "全局类型口径",
   hooks: "门槛自身",
 };
@@ -107,10 +108,7 @@ const WIDE_REASON = {
 const WIDE_TRIGGERS = [
   { test: (p) => p === "vitest.config.ts", why: WIDE_REASON.config },
   { test: (p) => p === "tests/setup.ts", why: WIDE_REASON.setup },
-  {
-    test: (p) => p === "package.json" || p === "pnpm-lock.yaml" || p === "pnpm-workspace.yaml",
-    why: WIDE_REASON.deps,
-  },
+  { test: (p) => DEPENDENCY_DECLARATION_FILES.includes(p), why: WIDE_REASON.deps },
   { test: (p) => p === "tsconfig.json", why: WIDE_REASON.types },
   /* 脚本档那份配置与主配置是**同一把尺**（`extends` 过去），它一改，`**\/*.mjs` 那整片
    * 判决面就跟着变（ISSUE #2524）—— 与 `tsconfig.json` 同一格理由，不另立新话术。
@@ -354,8 +352,8 @@ export function resolveAffectedTests({
  *
  * 存在的理由是一条没有任何执行者的建议：「把大改动拆小」（规范 §13.5.8.1 末尾）。
  * 那句话说了两年，却从来没人知道**该从哪一刀切** —— 改动面不是一个数，它是一组
- * 贡献极不均衡的数：实测 5 个文件拉出 304 份（几乎全量），其中改 `src/lib/endpoints.ts`
- * 一个就贡献了大半，而另外四个加起来不到一半。不知道这件事，拆小就是盲拆。
+ * 贡献极不均衡的数：改 `src/lib/endpoints.ts` 一个就能拉出六百多份，而改一个只有
+ * 几处消费的组件不到十份。全库视角归 `affected-fanout.mjs` 的扇出热点（规范 §11.32）。
  *
  * 算法：**逐文件走同一条判定链**（`resolveAffectedTests`），每次只留一个改动文件，
  * 得出「单独改它一个会跑多少份」。`importedBy` 图通过参数注入、只建一次 ——

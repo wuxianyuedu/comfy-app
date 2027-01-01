@@ -300,7 +300,8 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # `allowBuilds` 里有一条显式条目 —— `true`（批准）与 `false`（显式拒绝）都算回答过，
    # 漏答才红。反向（名单里有无脚本的条目）刻意不判。读不到扫描面判红、不静默放行。
    # `--staged` = 只在本次提交动了**依赖面**（`package.json` / `pnpm-lock.yaml` /
-   # `pnpm-workspace.yaml`，清单 import 自 `dependency-face.mjs` 的导出）时才扫全树，
+   # `pnpm-workspace.yaml`，取的是唯一出处 `scripts/lib/dependency-face.mjs` 的**声明子集**
+   # `DEPENDENCY_DECLARATION_FILES`；整面含 `next.config.js` 的那份是 `DEPENDENCY_FACE_FILES`）时才扫全树，
    # 未命中打印「未触及依赖面」而不是冒充结论（见下 13.5.15）
 ✅ node scripts/gates/check-tsc-diagnostic-executors.cjs # 类型层声明 ⇄ 执行者（见下 13.5.14）：19 条 tsc 错
    # 落进 master 的共同根因是「声明（JSDoc / 类型注解）落后于实现」，而 tsc 那条判据缺的是

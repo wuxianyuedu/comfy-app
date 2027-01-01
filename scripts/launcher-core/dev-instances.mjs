@@ -241,7 +241,7 @@ export function buildInstancesReading({
     const appPort =
       record?.app_port ?? processes.find((p) => p.port !== null)?.port ?? fallbackPort;
     const ownerAlive = record ? isAlive(record.launcher_pid) : false;
-    const stale = record ? now - record.updated_at > 0 : false;
+    const stale = record ? now - record.updated_at > HEARTBEAT_STALE_MS : false;
     instances.push({
       root: record?.root ?? r,
       branch: head.branch,
