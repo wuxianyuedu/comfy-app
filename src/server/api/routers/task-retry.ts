@@ -10,9 +10,9 @@ import { asRecord } from "~/lib/is-record";
 const retryMutex = new KeyedAsyncMutex();
 
 export async function retryTaskForUser(input: {
-  userId: string;
   id: string;
-}): Promise<{ ok: true; newTaskId: string }> {
+  userId: string;
+}): Promise<{ newTaskId: string; ok: true }> {
   return retryMutex.run(input.id, async () => {
     /* 等锁期间状态可能已被并发的另一次重试改变，进锁后必须重读再判。 */
     const original = await taskRepository.findByIdForUser(input.userId, input.id);
@@ -52,6 +52,6 @@ export async function retryTaskForUser(input: {
       });
     }
     kickQueue();
-    return { ok: true, newTaskId: created.id };
+    return { newTaskId: created.id, ok: true };
   });
 }

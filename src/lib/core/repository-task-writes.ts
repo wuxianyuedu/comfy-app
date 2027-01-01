@@ -164,21 +164,21 @@ function createTaskCreateSection(db: TaskRepoDb) {
      * null，不允许留下半写状态。
      */
     async createRetryQueuedForUser(input: {
-      originalId: string;
-      userId: string;
-      type: string;
-      prompt: string;
-      negativePrompt?: string | null | undefined;
-      params: unknown;
-      workflowName: string;
-      workflowSnapshot?: unknown;
-      projectId?: string | null;
-      shotId?: string | null;
-      referenceImages?: unknown;
-      parentId?: string | null;
-      priority?: number;
       claimedBy?: "inline" | "host" | null;
       execPayload?: unknown;
+      negativePrompt?: string | null | undefined;
+      originalId: string;
+      params: unknown;
+      parentId?: string | null;
+      priority?: number;
+      projectId?: string | null;
+      prompt: string;
+      referenceImages?: unknown;
+      shotId?: string | null;
+      type: string;
+      userId: string;
+      workflowName: string;
+      workflowSnapshot?: unknown;
     }): Promise<Task | null> {
       const projectId = input.projectId ?? null;
       const shotId = input.shotId ?? null;

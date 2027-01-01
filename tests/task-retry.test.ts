@@ -84,7 +84,7 @@ describe("task.retry 并发与同镜头守卫", () => {
     ]);
 
     const fulfilled = settled.filter(
-      (item): item is PromiseFulfilledResult<{ ok: true; newTaskId: string }> =>
+      (item): item is PromiseFulfilledResult<{ newTaskId: string; ok: true }> =>
         item.status === "fulfilled",
     );
     const rejected = settled.filter(
