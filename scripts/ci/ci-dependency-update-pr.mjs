@@ -65,7 +65,7 @@ import { fileBlockedIssue } from "./ci-dependency-update-blocked-issue.mjs";
 import { checkoutBranch, pushBranch, run } from "./ci-dependency-update-git.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
 import { findPullForBranch } from "../ship/ship-core.mjs";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 该写的没写成 / `2` 没拿到读数）。 */
@@ -427,9 +427,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-const invokedDirectly =
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+const invokedDirectly = isMainModule();
 
 if (invokedDirectly) {
   const code = await main({

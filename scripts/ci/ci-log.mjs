@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { writeStdout } from "../lib/gate.mjs";
+
 /**
  * `ci-log.mjs` — 门禁脚本与 CI 跑批**唯一的一行判决出口**（ISSUE #2506）。
  * ## 它治的形态
@@ -76,9 +78,7 @@
  *     一件都没变 —— 这一层改的是「读得出来」，不是「判得对」；
  *   · **不写 `log/`**：这是一层 stdout 排版，落盘是日志系统（`src/lib/log/**`）的事。
  */
-
 /** 前缀：三态共用一列，宽度固定到 6 格（`[skip]` 最长）。 */
-import { writeStdout } from "../lib/gate.mjs";
 export const TAGS = {
   ok: "[ok]",
   skip: "[skip]",

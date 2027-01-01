@@ -19,7 +19,7 @@
 // 退出码：0 有读数 / 3 没找到采集文件（= 采集器没跑过，不是「没有慢点」）。
 import fs from "node:fs";
 import path from "node:path";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
@@ -289,18 +289,6 @@ function printHuman(summary) {
     line(
       `\n── 堆：${summary.heap.firstUsedMb}MB → ${summary.heap.lastUsedMb}MB（首末采样，涨=可能泄漏）──`,
     );
-  }
-}
-
-/** 是否作为脚本直接运行（被测试 import 时不执行 CLI —— 汇总器要能被单测喂数据）。 */
-function isMainModule() {
-  if (process.argv[1] === undefined) {
-    return false;
-  }
-  try {
-    return path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
-  } catch {
-    return false;
   }
 }
 

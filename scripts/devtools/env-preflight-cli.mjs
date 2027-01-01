@@ -31,7 +31,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { checkEnvFile, envInitHint, REQUIRED_ENV_KEYS } from "./env-preflight.mjs";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 const TAG = "[env:preflight]";
@@ -123,6 +123,6 @@ export function main(argv = scriptArgs()) {
   return result.code;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule()) {
   process.exit(main());
 }

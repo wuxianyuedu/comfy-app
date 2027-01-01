@@ -42,13 +42,13 @@ import {
 } from "./scripts-inventory-checks.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { gitText } from "../lib/git.mjs";
+
 export {
   collectDiffContribution,
   formatDiffContribution,
   resolveDiffBase,
 } from "./scripts-inventory-diff.mjs";
 export { checkInventory, registryProblems, trendSummary } from "./scripts-inventory-checks.mjs";
-
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const BASELINE_REL = "scripts/devtools/.scripts-inventory-baseline.json";
 /** 路径与文件名 token：扩展名长的排前面，避免 .json 被 .js 截短。 */

@@ -61,6 +61,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pnpmInvocation } from "../launcher-core/shell.mjs";
+import { isMainModule } from "../lib/cli.mjs";
 import { runGateStep } from "../lib/proc.mjs";
 import { installBudgetMs, runInstallWithBudget } from "./ci-install-deadline.mjs";
 import { DEP_FILES, FINGERPRINT_FILE, pnpmInstallFingerprint } from "./ci-deps-face.mjs";
@@ -370,13 +371,12 @@ export function pnpmCli(deps = {}) {
  * @returns {{status: number | null, stdout: string, stderr: string, error: string | null}}
  *   与 `runPnpmSync` 同形：`error` 非空 = **命令没起来**（不是「跑完但非零」）。
  */
-export function spawnSettled(command, args, options = {}) {
+export function spawnSettled(command, args, options) {
   const res = runGateStep(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    stdio: options.stdio,
-    encoding: options.encoding,
-    maxBuffer: options.maxBuffer,
+    ...(typeof options.cwd === "string" ? { cwd: options.cwd } : {}),
+    ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.stdio === undefined ? {} : { stdio: options.stdio }),
+    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     /* 预算（#4679）：本出口兜 600s 墙钟（装机是分钟级动作），调用方给了
      * `timeout` 就以调用方为准 —— 与 premerge-proof.mjs 的 runQuiet 同一形态。 */
     timeoutMs: options.timeout ?? 600_000,
@@ -727,7 +727,7 @@ export async function main(deps = {}) {
   return code;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule()) {
   /* 装之前先把 pnpm 放回 PATH（ISSUE #2281）：平台节点是服务账号会话，它的 PATH
    * 与开发者会话不是同一份 —— 实测同一台机上一边 `pnpm -v` 一直正常、另一边十几格
    * 齐刷刷写「pnpm 不可用」。那两句话都对，所以真相只能来自「这个账号看得见什么」。 */

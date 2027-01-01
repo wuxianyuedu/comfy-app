@@ -312,7 +312,7 @@ async function runChild(cmd) {
      * @param {string | Buffer} chunk
      */
     const forward = (chunk) => {
-      writeStdout(chunk);
+      writeStdout(String(chunk));
       for (const line of String(chunk).split("\n")) {
         if (line.trim() === "") {
           continue;
