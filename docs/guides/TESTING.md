@@ -34,6 +34,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
   常规用途收窄为改完代码的快速自检、与红的隔离复跑定性。
 - 提交时不必手动跑这些：`.githooks/pre-commit` 默认只跑 **D0 形态前置档**（组 0 分支守卫 +
   这次提交自身的形态判据），A(tsc) / B(oxlint) / D(静态判据) 要 `COMFY_HEAVY_GATES=1` 才在本地跑；
+  D0 整组受总时长预算约束（`node scripts/gates/precommit-timing.mjs --d0-budget`，超出退 1 / 没读数退 2）；
   **受影响用例**（固定守护清单 + 沿静态 import 图解析出的那一层）由平台执行，并已并入每日全量单测
   （增量面是全量子集，规范 13 §13.5.25）。本地要一个可信结论就 `pnpm verify:changed`
   （format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档），要全量才 `pnpm test` / `pnpm check:all`。
