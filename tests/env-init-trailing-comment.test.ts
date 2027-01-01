@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { checkEnvFile, parseEnvFile } from "../scripts/devtools/env-preflight.mjs";
+import { readEnvFileValue } from "../scripts/app-port.mjs";
 import { runEnvInitIn } from "./helpers/env-bootstrap";
 
 const ROOT = process.cwd();
@@ -29,6 +30,22 @@ afterEach(() => {
 });
 
 describe("pnpm env:init 与行尾注释", () => {
+  it(".env 单值解析两侧共用一份口径：引号 + 行尾注释 / 值里含 # 读数逐字相同", () => {
+    const cases: Array<[string, string]> = [
+      ['COMFYAPP_PORT="3100" # 固定端口', "3100"],
+      ["COMFYAPP_PORT='3100' # 固定端口", "3100"],
+      ["COMFYAPP_PORT=3100   # 固定端口", "3100"],
+      ["COMFYAPP_PORT=abc#def", "abc#def"],
+      ['COMFYAPP_PORT="a#b"', "a#b"],
+      ['COMFYAPP_PORT="3100"', "3100"],
+    ];
+    for (const [line, expected] of cases) {
+      const text = `${line}\n`;
+      expect(readEnvFileValue(text, "COMFYAPP_PORT"), line).toBe(expected);
+      expect(parseEnvFile(text).get("COMFYAPP_PORT"), line).toBe(expected);
+    }
+  });
+
   it("双引号必填值带行尾注释 ⇒ 判为已有值，.env 逐字不变（不再被随机值顶掉）", () => {
     const example = fs.readFileSync(EXAMPLE, "utf8");
     // 用户把注释写在同一行是很常见的形态（`KEY="值" # 我的注释`）。判空若另写正则
