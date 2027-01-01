@@ -27,7 +27,7 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const isCas = segments[0] === "objects";
+  const isCas = segments.at(0) === "objects";
   const sha256 = isCas ? casSha256FromSegments(segments) : null;
   const abs = artifactDiskPath(artifactUrl(segments.map(encodeURIComponent)));
   if (abs === null) {
