@@ -48,4 +48,13 @@ describe("ModelTestMediaPreview", () => {
     // 5.2s 经 formatDurationMs 折成可读时长（5s），跟在尺寸后面。
     expect(line.textContent).toBe("1280 × 720 · 5s");
   });
+
+  it("切换 src 后不再展示上一条产物的旧尺寸 / 时长", () => {
+    const { rerender } = render(
+      <ModelTestMediaPreview alt="r" kind="video" src="/generated/a.mp4" />,
+    );
+    expect(screen.getByText(/1280 × 720/)).toBeTruthy();
+    rerender(<ModelTestMediaPreview alt="r" kind="video" src="/generated/b.mp4" />);
+    expect(screen.queryByText(/1280 × 720/)).toBeNull();
+  });
 });

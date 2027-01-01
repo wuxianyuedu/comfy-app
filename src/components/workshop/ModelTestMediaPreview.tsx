@@ -43,12 +43,10 @@ export const ModelTestMediaPreview = ({
   src: string;
   zoomable?: boolean;
 }) => {
-  const [meta, setMeta] = useState<MediaMeta | null>(null);
+  const [reading, setReading] = useState<{ meta: MediaMeta; src: string } | null>(null);
+  const meta = reading?.src === src ? reading.meta : null;
   const capture = (media: HTMLImageElement | HTMLVideoElement) => {
-    const next = readMediaMeta(media);
-    if (next.size !== null || next.durationMs !== null) {
-      setMeta(next);
-    }
+    setReading({ meta: readMediaMeta(media), src });
   };
   const size = meta?.size ?? null;
   const durationText = kind === "video" ? formatDurationMs(meta?.durationMs ?? null) : null;
