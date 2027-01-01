@@ -31,7 +31,7 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "targets": ["nsis", "msi", "app", "dmg", "deb", "rpm", "appimage"],
+    "targets": ["nsis", "msi"],
     "externalBin": ["binaries/node"],
     "resources": ["static/"],
     "icon": [
