@@ -121,17 +121,26 @@ describe("WorksGallery 说明文案", () => {
     expect(text).not.toContain("列表以 服务端");
   });
 
-  it("服务端那一轮没拉到：明说这一屏此刻只列本机项目（不把「看不到」说成「不存在」）", () => {
+  it("服务端那一轮没拉到：说明按实际口径只显示此前已同步项目，不误称列本机项目", () => {
     renderWith({ serverOk: false });
     expect(
-      screen.getByText(/服务端列表这一轮没拉到/),
+      screen.getByText(/服务端列表拉取失败；当前只显示此前已同步的项目/),
       "降级那一句不在，用户会以为服务端本来就没有这些项目",
     ).toBeInTheDocument();
   });
 
+  it("服务端失败且仅有本地草稿（列表为空）→ 失败空态与刷新入口，而不是「还没有项目」", async () => {
+    const refresh = vi.fn();
+    renderWith({ projects: [], refresh, serverOk: false });
+    expect(screen.getByText("暂时无法加载项目")).toBeInTheDocument();
+    expect(screen.queryByText("还没有项目")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "刷新" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("拉到了就不出现降级那一句（它对正常态是噪声）", () => {
     renderWith({ serverOk: true });
-    expect(screen.queryByText(/服务端列表这一轮没拉到/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/服务端列表拉取失败/)).not.toBeInTheDocument();
   });
 });
 
