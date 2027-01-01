@@ -161,11 +161,11 @@ const ALLOWED_SCRIPTS = new Set([
   // 服务端耗时细分（#4365）：dev-launcher.mjs 顶层静态 import，缺这份同样是
   // 加载期 ERR_MODULE_NOT_FOUND。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/server-timings.mjs",
-  // 运行期「陈旧路由表」自愈与它的归因纯函数：`dev-launcher.mjs` 顶层静态 import
-  // 两份 —— 缺任一份就是加载期 `ERR_MODULE_NOT_FOUND`（表同上）。与
-  // `RUNTIME_SCRIPTS` 同源，缺一份即红。
+  // 运行期「陈旧路由表」自愈与它的归因纯函数（`dev-launcher.mjs` 顶层静态 import）+
+  // 归因又静态 import 的依赖面唯一出处：三份与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
+  "lib/dependency-face.mjs",
   // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 / #2072）：`launcher-core/run.mjs`
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
