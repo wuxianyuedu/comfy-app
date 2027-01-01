@@ -14,10 +14,22 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
+import { removeTreeWithRetry } from "../scripts/lib/rm-tree.mjs";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import { copyGateDeps } from "./helpers/gate-repo";
+
+/** 本文件造出来的临时目录（probeRepo / runInScratchGit）；用例结束统一收尾。 */
+const tempDirs: Array<string> = [];
+
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) {
+    /* 夹具里起过 `git init` / `git add`（对象文件只读），Windows 上裸 rmSync 会
+     * EPERM 半途而废 ⇒ 走 chmod 重试的同一份出口。 */
+    removeTreeWithRetry(dir);
+  }
+});
 
 const REPO_ROOT = resolve(".");
 const AGG = join(REPO_ROOT, "scripts", "gates", "run-ast-gates.cjs");
@@ -185,6 +197,7 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
 /** 在临时 git 仓库里跑聚合档（只有给定的暂存文件），返回 `{code, output}`。 */
 function runInScratchGit(rel: Array<string>) {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-scratch-"));
+  tempDirs.push(dir);
   const git = (...args: Array<string>) =>
     spawnSync("git", args, {
       cwd: dir,
@@ -218,6 +231,7 @@ function probeRepo(): {
   run: (argv: Array<string>) => { code: number; output: string };
 } {
   const dir = mkdtempSync(join(tmpdir(), "ast-gates-probe-"));
+  tempDirs.push(dir);
   /* 布局镜像真实仓库（#3930）：聚合档在 scripts/、6 条判据在 scripts/gates/ ——
    * 聚合档按 join(__dirname, gate.script) 引判据、判据按 __dirname 上两级找扫描根，平铺会两头落空。 */
   const scriptsDir = join(dir, "scripts");
