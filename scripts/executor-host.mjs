@@ -534,12 +534,11 @@ if (runtimeMode) {
   }, CLAIM_TICK_MS);
 }
 
-/** 收尾：停心跳与循环 → 回收在飞 comfy-cli（`cli-procs-shutdown.ts`）→ 退出。@param {string} sig 信号名 */
+/** 收尾：停心跳与循环 → 回收在飞 comfy-cli（`cli-procs-shutdown.ts`）→ 退出。
+ * @param {string} sig 触发它的信号名 */
 async function shutdown(sig) {
   clearInterval(hb);
-  if (claimHandle !== null) {
-    clearInterval(claimHandle);
-  }
+  clearInterval(claimHandle ?? undefined);
   writeLine(`shutdown sig=${sig}`);
   const line = await (hostRuntime?.reapInFlightCliProcs(hostRuntime) ?? Promise.resolve(null));
   if (line !== null) {
