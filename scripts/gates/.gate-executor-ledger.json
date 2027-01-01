@@ -2006,12 +2006,12 @@
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
     "backup-artifacts.mjs": {
-      "what": "generated/ 下非 CAS 任务产物的增量备份、清单校验与恢复实现（相对路径 → sha256 + 大小），由 backup-manifest.mjs / backup-snapshot.mjs / db-backup-core.mjs 静态 import",
-      "why": "模块件：被备份核心、快照发布与清单校验静态 import，只有纯函数与文件读写，没有自己的命令行入口、不判退出码、不参与任何门禁判决。"
+      "what": "generated/ 下非 CAS 产物（任务产物 / 成片 / 素材）的备份、恢复与缺失巡检实现，由 db-backup-core.mjs / backup-snapshot.mjs / backup-manifest.mjs 静态 import",
+      "why": "模块件：备份、恢复与缺失巡检的唯一实现在这里，被备份核心与清单模块静态 import，没有独立命令行入口或门禁判决（判据在 tests/db-backup-artifacts.test.ts）。"
     },
     "backup-cleanup.mjs": {
-      "what": "备份库「显式清理未引用对象」的实现（按全部快照清单算引用面），由 db-backup-core.mjs 静态 import",
-      "why": "模块件：被 db-backup-core.mjs 的显式清理命令按函数调起，本身没有命令行入口、不判退出码。从 backup-manifest.mjs 拆出只为守住 lint 的 max-lines 400 行硬闸。"
+      "what": "备份库「显式清理未引用对象」的实现（从 backup-manifest.mjs 拆出的回收段）",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup-cas.test.ts / tests/db-backup-artifacts.test.ts）。"
     },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
@@ -2468,6 +2468,14 @@
     "ship-preflight-d0-run.mjs": {
       "what": "pnpm ship 的实现件（D0 预跑接线：命中凭证跳过/执行并写凭证），由 ship-preflight.mjs 调用",
       "why": "模块件：被 ship-preflight.mjs import，本身不是判据 —— 没有自己的独立判决口径，只负责接线与复用已通过的 D0 事实。"
+    },
+    "temp-sweep.mjs": {
+      "what": "本仓临时前缀的巡检 / 清扫入口（`pnpm temp:sweep`：默认只读列计划，`--clean` 才删）",
+      "why": "清扫工具不是提交判据：不判代码对错、不进 pre-commit / check:all，退码只说巡检本身成没成（0 巡检完成 / 1 有删不动的残留 / 2 用法不成立），删不动的逐条点名并指到 pnpm temp:sweep，口径同 dev-report.mjs 的读数器一族；SWEEP_PREFIXES 是各入口在 os.tmpdir() 落临时物的登记面。见 tests/temp-sweep.test.ts。"
+    },
+    "rm-tree.mjs": {
+      "what": "Windows 整树删除重试（chmod 全树可写后重试、失败留声）的模块件",
+      "why": "模块件：被 scripts/ship/ship-merge-state.mjs 与 scripts/devtools/temp-sweep.mjs import，本身没有命令行入口、不判退出码；删除失败的原因交回调用方在 stderr 留一行，不自行定义判据。"
     }
   }
 }
