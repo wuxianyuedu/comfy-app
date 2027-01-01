@@ -66,7 +66,16 @@ export function parseCleanArgs(argv) {
 
 /**
  * 跑一次清理。
- * @param {{ apply?: boolean, all?: boolean, json?: boolean, root?: string | null, log?: (s: string) => void }} [options]
+ * @param {{
+ *   apply?: boolean,
+ *   all?: boolean,
+ *   json?: boolean,
+ *   root?: string | null,
+ *   log?: (s: string) => void,
+ *   _inspectInstances?: typeof inspectInstances,
+ *   _planInstanceClean?: typeof planInstanceClean,
+ *   _reapInstanceTargets?: typeof reapInstanceTargets,
+ * }} [options]
  * @returns {Promise<number>}
  */
 export async function devClean({
@@ -75,43 +84,64 @@ export async function devClean({
   json = false,
   root = null,
   log = (s) => process.stdout.write(`${s}\n`),
+  _inspectInstances = inspectInstances,
+  _planInstanceClean = planInstanceClean,
+  _reapInstanceTargets = reapInstanceTargets,
 } = {}) {
   const selfRoot = resolveRepoRoot();
   /** @type {import("../launcher-core/dev-instances.mjs").InstancesReading} */
   let reading;
   try {
-    reading = await inspectInstances({ root: selfRoot });
+    reading = await _inspectInstances({ root: selfRoot });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     log(`${TAG} 探测没跑起来（${reason}）⇒ 没量到，既不判「没有孤儿」也不判「有孤儿」。`);
     return 2;
   }
-  const plan = planInstanceClean(reading.instances, { ...(root === null ? {} : { root }), all });
-  if (json) {
+  const plan = _planInstanceClean(reading.instances, { ...(root === null ? {} : { root }), all });
+  if (json && !apply) {
     log(JSON.stringify({ plan, apply }, null, 2));
     return 0;
   }
   if (plan.targets.length === 0) {
+    if (json) {
+      log(
+        JSON.stringify(
+          { plan, apply, result: { reaped: 0, skippedForeign: 0, failed: 0, targets: 0 } },
+          null,
+          2,
+        ),
+      );
+      return 0;
+    }
     log(`${TAG} 没有可收的实例（跳过 ${plan.skipped.length} 个）。`);
     for (const item of plan.skipped) {
       log(`  跳过 ${item.root}：${item.reason}`);
     }
     return 0;
   }
-  for (const target of plan.targets) {
-    log(
-      `  ${apply ? "将收" : "候选"} ${target.root}：${target.reason} · PID ${target.pids.join(", ")}`,
-    );
+  if (!json) {
+    for (const target of plan.targets) {
+      log(
+        `  ${apply ? "将收" : "候选"} ${target.root}：${target.reason} · PID ${target.pids.join(", ")}`,
+      );
+    }
   }
   if (!apply) {
     log(`${TAG} 以上是计划（只读）。真收请加 --apply。`);
     return 0;
   }
-  const result = await reapInstanceTargets(plan.targets, {
-    log: (line) => {
-      log(`${TAG}${line}`);
+  const result = await _reapInstanceTargets(plan.targets, {
+    log: (/** @type {string} */ line) => {
+      if (!json) {
+        log(`${TAG}${line}`);
+      }
     },
   });
+  if (json) {
+    log(JSON.stringify({ plan, apply, result }, null, 2));
+    return result.failed > 0 ? 1 : 0;
+  }
   log(
     `${TAG} 结果：回收 ${result.reaped} 个 PID · 跳过 ${result.skippedForeign} 个（归属不符）· ` +
       `失败/残留 ${result.failed} 个 · 涉及 ${result.targets} 个检出`,

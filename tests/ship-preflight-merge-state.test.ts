@@ -9,18 +9,19 @@
  *   · 快照目录用完即删；
  *   · `--dry-run` ⇒ 念一句跳过，一条 git 命令都不发。
  *
- * 造树那一步在**本仓之外**放一个仓内占位 `tar`（`PATH` 的第一位）：`git archive`
- * 走适配层（假执行者，给空字节流），`spawnSync("tar")` 走真 `tar` —— 但解出来的是
- * 一棵空树，于是每条判据都会按自己的「扫描面 0 份」退 2。要让「真绿 / 真红」
- * 可判，占位 `tar` 直接把一份最小夹具树解出来（见 `tarStub`）。
+ * 造树那一步的 `tar` 由夹具**注入**（`materializeMergeSnapshot` 的 `tar` 形态 =
+ * `node <stub>`；Windows 上 `spawnSync` 按 PATHEXT 解析不到无扩展名的 sh shim，
+ * 注入面才是跨平台的）：`git archive` 走适配层（假执行者，给空字节流），stub
+ * 把一份最小夹具树解出来（见 `TAR_STUB`），「真绿 / 真红 / 用完即删」三条接线都可判。
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { describe, expect, it, TestRunner } from "vitest";
 
 import { parseArgs } from "../scripts/ship/ship-args.mjs";
+import type { TarInvocation } from "../scripts/ship/ship-merge-state.mjs";
 import { runPreflightStage } from "../scripts/ship/ship-preflight.mjs";
 import { CODE } from "../scripts/ship/ship-core.mjs";
 
@@ -68,21 +69,21 @@ const TREE = "b".repeat(40);
  * （台账 + 判据的扫描面 + 账），判据本体仍是被测的真脚本（`--root` 指过来），
  * 所以「红不红只认判据自己的退出码」这条口径一字未动。
  */
-const TAR_STUB = `#!/usr/bin/env node
-const fs = require("node:fs");
-const path = require("node:path");
+const TAR_STUB = `import fs from "node:fs";
+import path from "node:path";
 const argv = process.argv.slice(2);
 const i = argv.indexOf("-C");
-const dir = i === -1 ? process.cwd() : argv[i + 1];
-const files = JSON.parse(fs.readFileSync(process.env.SHIP_MERGE_STATE_FIXTURE, "utf8"));
+const dir = i === -1 ? process.cwd() : (argv[i + 1] ?? process.cwd());
+const fixturePath = process.env.SHIP_MERGE_STATE_FIXTURE ?? "";
+const blobsPath = process.env.SHIP_MERGE_STATE_BLOBS ?? "";
+const files = fixturePath === "" ? {} : JSON.parse(fs.readFileSync(fixturePath, "utf8"));
 // 清单（台账 / 阈值账）按合并态的版本落（cat-file 那一跳给的内容），其余是夹具的源码。
-const blobs = fs.existsSync(process.env.SHIP_MERGE_STATE_BLOBS)
-  ? JSON.parse(fs.readFileSync(process.env.SHIP_MERGE_STATE_BLOBS, "utf8"))
-  : {};
-for (const [rel, body] of Object.entries({ ...files, ...blobs })) {
-  const target = path.join(dir, rel);
+const blobs =
+  blobsPath !== "" && fs.existsSync(blobsPath) ? JSON.parse(fs.readFileSync(blobsPath, "utf8")) : {};
+for (const entry of Object.entries({ ...files, ...blobs })) {
+  const target = path.join(dir, entry[0]);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, body);
+  fs.writeFileSync(target, entry[1]);
 }
 `;
 
@@ -121,69 +122,6 @@ function defaultBlobs(): Record<string, string> {
   };
 }
 
-/** `PATH` 的 `tar` 垫片（只建一次）：把参数原样转给 `$SHIP_MERGE_STATE_TAR` 那个夹具。 */
-let shimDirCache: string | null = null;
-function tarShim(): string {
-  if (shimDirCache !== null && existsSync(shimDirCache)) {
-    return shimDirCache;
-  }
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ship-merge-tarshim-"));
-  writeFileSync(path.join(dir, "tar"), '#!/bin/sh\nexec node "$SHIP_MERGE_STATE_TAR" "$@"\n', {
-    mode: 0o755,
-  });
-  shimDirCache = dir;
-  return dir;
-}
-
-async function withTarStub<T>(
-  run: () => Promise<T>,
-  files: Record<string, string>,
-  blobs: Record<string, string>,
-): Promise<T> {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ship-merge-tar-"));
-  const fixture = path.join(dir, "fixture.json");
-  writeFileSync(fixture, JSON.stringify(files), "utf8");
-  const blobsFile = path.join(dir, "blobs.json");
-  writeFileSync(blobsFile, JSON.stringify(blobs), "utf8");
-  const stub = path.join(dir, "tar");
-  writeFileSync(stub, TAR_STUB, { mode: 0o755 });
-
-  /* ⚠️ `process.env` 的直接赋值在 vitest 里**可能落在副本上**（实测：给 `PATH`
-   * 前插目录之后 `spawnSync` 读到的 `PATH` 里没有它 ⇒ 真 `tar` 解一棵空树 ⇒ 两条
-   * 判据都按「扫描面 0 份」退 2、整格念成「不可测」）。所以真正切换是**环境变量**
-   * `SHIP_MERGE_STATE_TAR`（`PATH` 的 shim 只负责转交），它换成真 `tar` 也无害 ——
-   * 变量在那一刻指向的正是夹具。 */
-  const prevPath = process.env["PATH"];
-  const prevFixture = process.env["SHIP_MERGE_STATE_FIXTURE"];
-  const prevBlobs = process.env["SHIP_MERGE_STATE_BLOBS"];
-  const prevTar = process.env["SHIP_MERGE_STATE_TAR"];
-  process.env["PATH"] = `${tarShim()}${path.delimiter}${prevPath ?? ""}`;
-  process.env["SHIP_MERGE_STATE_FIXTURE"] = fixture;
-  process.env["SHIP_MERGE_STATE_BLOBS"] = blobsFile;
-  process.env["SHIP_MERGE_STATE_TAR"] = stub;
-  process.env["SHIP_MERGE_STATE_BLOBS"] = blobsFile;
-  /* ⚠️ 快照目录在 `spawnSync("tar")` 那一刻必须在盘上 —— 它由 `materializeMergeSnapshot`
-   * 先 `mkdtempSync` 再解包，「用完即删」在判据跑完之后 —— 这就是为什么这里不能在
-   * `run()` 之外提前删。 */
-  /* ⚠️ `git` 的垫片会 reroute `git init`（`tests/setup.ts` 的口径），但更关键的是：
-   * 临时目录在**用例结束时**才删，而 `spawnSync` 起 `tar` 的时刻它还在 —— 这一点由
-   * 「快照目录用完即删」那条用例与本文件的绿/红两条共同守。 */
-  return run().finally(() => {
-    process.env["PATH"] = prevPath ?? "";
-    const restore = (key: string, value: string | undefined) => {
-      if (value === undefined) {
-        Reflect.deleteProperty(process.env, key);
-      } else {
-        process.env[key] = value;
-      }
-    };
-    restore("SHIP_MERGE_STATE_FIXTURE", prevFixture);
-    restore("SHIP_MERGE_STATE_BLOBS", prevBlobs);
-    restore("SHIP_MERGE_STATE_TAR", prevTar);
-    rmSync(dir, { recursive: true, force: true });
-  });
-}
-
 async function stage(
   opts: {
     args?: Array<string>;
@@ -197,9 +135,24 @@ async function stage(
   const rootDir = mkdtempSync(path.join(os.tmpdir(), "ship-merge-"));
   mkdirSync(path.join(rootDir, ".githooks"), { recursive: true });
   writeFileSync(path.join(rootDir, ".githooks", "pre-commit"), HOOK, "utf8");
+  /* tar 替身与本夹具同目录（用例结束连目录一起删）：`materializeMergeSnapshot` 的
+   * `tar` 形态注入 `node <stub>` —— Windows 上不依赖 PATH/PATHEXT 解析无扩展名脚本。 */
+  const stub = path.join(rootDir, "tar-stub.mjs");
+  writeFileSync(stub, TAR_STUB, "utf8");
+  const fixture = path.join(rootDir, "fixture.json");
+  writeFileSync(fixture, JSON.stringify(opts.files ?? fixtureFiles()), "utf8");
+  const blobsFile = path.join(rootDir, "blobs.json");
+  writeFileSync(blobsFile, JSON.stringify(opts.blobs ?? {}), "utf8");
   const calls: Array<string> = [];
   const logs: Array<string> = [];
   const snapshotDirs: Array<string> = [];
+  /* ⚠️ 快照目录在 `spawnSync` 起 tar 替身的那一刻必须在盘上 —— 它由
+   * `materializeMergeSnapshot` 先 `mkdtempSync` 再解包，「用完即删」在判据跑完之后；
+   * 环境变量在 stage 期间挂着（tar 替身从进程环境读夹具位置），用例结束恢复。 */
+  const prevFixture = process.env["SHIP_MERGE_STATE_FIXTURE"];
+  const prevBlobs = process.env["SHIP_MERGE_STATE_BLOBS"];
+  process.env["SHIP_MERGE_STATE_FIXTURE"] = fixture;
+  process.env["SHIP_MERGE_STATE_BLOBS"] = blobsFile;
   const run = (cmd: string, args: Array<string>): FakeResult => {
     const key = [cmd, ...args].join(" ");
     calls.push(key);
@@ -260,7 +213,7 @@ async function stage(
     return ok("");
   };
   try {
-    const task = () =>
+    const task = (tar: TarInvocation) =>
       runPreflightStage({
         run,
         log: (l) => logs.push(l),
@@ -275,70 +228,67 @@ async function stage(
         handle: null,
         readInstances: () => Promise.resolve({ running: false }),
         platform: "linux",
+        tar,
       });
     const res =
       opts.files === null
-        ? await task()
-        : await withTarStub(
-            async () => await task(),
-            opts.files ?? fixtureFiles(),
-            opts.blobs ?? {},
-          );
+        ? await task(null)
+        : await task({ command: process.execPath, prefixArgs: [stub] });
     return { res, text: logs.join("\n"), calls, snapshotDirs };
   } finally {
+    const restore = (key: string, value: string | undefined) => {
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, key);
+      } else {
+        process.env[key] = value;
+      }
+    };
+    restore("SHIP_MERGE_STATE_FIXTURE", prevFixture);
+    restore("SHIP_MERGE_STATE_BLOBS", prevBlobs);
     rmSync(rootDir, { recursive: true, force: true });
   }
 }
 
 describe("阶段 0 接线：合并态复算（ISSUE #5560）", () => {
-  /* ISSUE #5611：依赖 tar 解包的三条在 Windows 上必红 —— `withTarStub()` 写的是
-   * **无扩展名** sh shim，`spawnSync("tar")` 按 PATHEXT 解析不到它、落到系统
-   * tar.exe 解出空树（快照「没结论」）。只跳这三条；其余接线用例在 Windows 照跑，
-   * Linux/macOS 与 CI 仍覆盖全部。 */
-  it.skipIf(process.platform === "win32")(
-    "接线本身：判据在合并态那棵树上跑，红就落 1 停手、并转发判据自己的原话",
-    async () => {
-      if (!ranThisCase()) {
-        return;
-      }
-      /* 这一格钉的是**接线**（真绿 / 真红两条判据各自成立的形态由
-       * `ship-merge-state.test.ts` 的真树那一组量）。这里只看：树造了、判据按
-       * `--root <快照>` 在合并态那棵树上跑了、红的那条原话被转发了。 */
-      const { text, calls } = await stage();
-      expect(text).toContain("合并态复算红");
-      expect(calls.some((c) => c.includes("merge-tree --write-tree origin/master HEAD"))).toBe(
-        true,
-      );
-    },
-  );
+  /* tar 替身已改为 `materializeMergeSnapshot` 的 `tar` 注入面（`node <stub>`），
+   * 不再依赖 PATH/PATHEXT 解析无扩展名脚本 —— 原先在 Windows 上跳过的三条接线
+   * 与「用完即删」，现在全平台都在判。 */
+  it("接线本身：判据在合并态那棵树上跑，红就落 1 停手、并转发判据自己的原话", async () => {
+    if (!ranThisCase()) {
+      return;
+    }
+    /* 这一格钉的是**接线**（真绿 / 真红两条判据各自成立的形态由
+     * `ship-merge-state.test.ts` 的真树那一组量）。这里只看：树造了、判据按
+     * `--root <快照>` 在合并态那棵树上跑了、红的那条原话被转发了。 */
+    const { text, calls } = await stage();
+    expect(text).toContain("合并态复算红");
+    expect(calls.some((c) => c.includes("merge-tree --write-tree origin/master HEAD"))).toBe(true);
+  }, 120_000);
 
-  it.skipIf(process.platform === "win32")(
-    "真红：把合并态里的台账换成一版陈旧豁免 ⇒ 落 1 停手并给出「先 merge 再修」",
-    async () => {
-      if (!ranThisCase()) {
-        return;
-      }
-      /* 合并态里那份台账换成一版「陈旧豁免」：判据自己会为它退 1（夹具脚本在 /
-       * 台账里没有它）。台账由 `git cat-file` 那一跳交出，夹具树按它铺。 */
-      const staleLedger = `${JSON.stringify(
-        {
-          why: "负控夹具",
-          whyNotCount: "负控夹具",
-          files: [{ path: "scripts/gates/check-format.cjs", reason: "这条豁免早就不在了" }],
-        },
-        null,
-        2,
-      )}\n`;
-      const { res, text } = await stage({
-        blobs: { "scripts/gates/.ts-nocheck-baseline.json": staleLedger },
-      });
-      expect(res.action).toBe("finish");
-      expect(res.codes).toContain(CODE.RED);
-      /* 判据在合并态那棵树上退 1 ⇒ 阶段 0 落红停手，并给出「先 merge 再修」的出口。 */
-      expect(text).toContain("条红");
-      expect(text).toContain("git merge origin/master");
-    },
-  );
+  it("真红：把合并态里的台账换成一版陈旧豁免 ⇒ 落 1 停手并给出「先 merge 再修」", async () => {
+    if (!ranThisCase()) {
+      return;
+    }
+    /* 合并态里那份台账换成一版「陈旧豁免」：判据自己会为它退 1（夹具脚本在 /
+     * 台账里没有它）。台账由 `git cat-file` 那一跳交出，夹具树按它铺。 */
+    const staleLedger = `${JSON.stringify(
+      {
+        why: "负控夹具",
+        whyNotCount: "负控夹具",
+        files: [{ path: "scripts/gates/check-format.cjs", reason: "这条豁免早就不在了" }],
+      },
+      null,
+      2,
+    )}\n`;
+    const { res, text } = await stage({
+      blobs: { "scripts/gates/.ts-nocheck-baseline.json": staleLedger },
+    });
+    expect(res.action).toBe("finish");
+    expect(res.codes).toContain(CODE.RED);
+    /* 判据在合并态那棵树上退 1 ⇒ 阶段 0 落红停手，并给出「先 merge 再修」的出口。 */
+    expect(text).toContain("条红");
+    expect(text).toContain("git merge origin/master");
+  }, 120_000);
 
   it("树造不出来（老 git / 取到 129）⇒ 念「不可测 / 没有结论」，**且不改这一轮的结论**", async () => {
     if (!ranThisCase()) {
@@ -368,20 +318,17 @@ describe("阶段 0 接线：合并态复算（ISSUE #5560）", () => {
     expect(res.codes).not.toContain(CODE.RED);
   });
 
-  it.skipIf(process.platform === "win32")(
-    "快照目录用完即删：每抛一次 ship 不留一个临时目录",
-    async () => {
-      if (!ranThisCase()) {
-        return;
-      }
-      const { snapshotDirs } = await stage();
-      expect(snapshotDirs.length).toBeGreaterThan(0);
-      for (const dir of snapshotDirs) {
-        expect(dir).toContain("comfy-ship-merge-state-");
-        expect(existsSync(dir)).toBe(false);
-      }
-    },
-  );
+  it("快照目录用完即删：每抛一次 ship 不留一个临时目录（Windows 的只读 .git 也删得动）", async () => {
+    if (!ranThisCase()) {
+      return;
+    }
+    const { snapshotDirs } = await stage();
+    expect(snapshotDirs.length).toBeGreaterThan(0);
+    for (const dir of snapshotDirs) {
+      expect(dir).toContain("comfy-ship-merge-state-");
+      expect(existsSync(dir)).toBe(false);
+    }
+  }, 120_000);
 
   it("--dry-run ⇒ 只念计划：一条 merge-tree 都不发", async () => {
     if (!ranThisCase()) {
