@@ -24,7 +24,7 @@
  *
  * 1. **等 sha 在镜像仓可见**：触发口取的是按下那一刻的 CNB master HEAD
  *    （`CNB_COMMIT`），而 GA 的 workflow 跑在**镜像仓**上 —— master 是由 push
- *    事件的「GitHub master 镜像（自托管临时）」流水线跟住的。刚合完就按按钮时，
+ *    事件的「GitHub master 镜像（平台池）」流水线跟住的。刚合完就按按钮时，
  *    镜像那一跳可能还没跑完；直接派发一个 GA 检出不到的 sha，红会长在 GA 侧、
  *    CNB 这条触发口看着是绿的。所以先轮询 `GET /repos/{repo}/commits/{sha}`
  *    直到 200（预算内没出现 ⇒ 退 1，话术指到 push 镜像流水线 —— 那是三态里
@@ -318,7 +318,7 @@ export async function main(options = {}) {
   if (seenAt === null) {
     log(
       "[ga-dispatch] 结论：exit 1 —— sha 在镜像仓不可见 ⇒ 派发没发生。" +
-        "最可能的病灶是「GitHub master 镜像（自托管临时）」那条流水线没跟住这次 push；先看它红没红。",
+        "最可能的病灶是「GitHub master 镜像（平台池）」那条流水线没跟住这次 push；先看它红没红。",
     );
     return CODE.FAIL;
   }

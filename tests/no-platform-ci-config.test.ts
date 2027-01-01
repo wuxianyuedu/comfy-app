@@ -3,13 +3,14 @@ import path from "node:path";
 import { pipelineRunnerShapes } from "../scripts/ci/ci-container-plan.mjs";
 import { GA_TRIGGER_TARGETS, dispatchStageName } from "../scripts/ci/ci-ga-trigger-map.mjs";
 import { DAILY_LANE_PIPELINES } from "../scripts/gates/check-daily-attendance.mjs";
+import { localEnvProblems } from "../scripts/gates/check-ci-yaml-parse.mjs";
 import {
   CI_CONFIG_FILES,
   CONFIG_SHAPE,
+  PLATFORM_POOL_MIRROR_PIPELINES,
   PR_GATE_PIPELINE,
   REGISTERED_CI_CONFIGS,
   ROOT,
-  SELF_HOSTED_MIRROR_PIPELINES,
   ciConfigsAmong,
   configEventBlock,
   effectiveLockKey,
@@ -28,7 +29,7 @@ import {
 } from "./helpers/no-platform-ci-fixtures";
 import { describe, expect, it } from "vitest";
 
-describe("平台侧流水线配置：形态必须是「自托管 + 已登记」（§13.5.3 / §13.5.4）", () => {
+describe("平台侧流水线配置：形态必须是「平台池 + 已登记」（§13.5.3 / §13.5.4）", () => {
   it("仓库根只允许出现登记在册的那一份，别的 CI 形态一律不许", () => {
     const present = ciConfigsAmong(repoTopLevel());
     expect(present.filter((rel) => !REGISTERED_CI_CONFIGS.includes(rel))).toEqual([]);
@@ -38,6 +39,19 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const text = readRegisteredConfig();
     const missing = CONFIG_SHAPE.filter((c) => !c.mustMatch.test(text));
     expect(missing.map((c) => c.why)).toEqual([]);
+  });
+
+  it("配置安全：活动行不得出现本机用户目录路径或关闭 TLS 校验", () => {
+    const text = readRegisteredConfig();
+    expect(localEnvProblems(text), "现役 .cnb.yml 含本机用户路径或 GIT_SSL_NO_VERIFY").toEqual([]);
+    expect(
+      localEnvProblems(`${text}\n      script: echo C:\\Users\\dev\\ca.crt\n`).join("\n"),
+      "正控失效：本机用户目录路径应被判红",
+    ).toContain("本机用户目录路径");
+    expect(
+      localEnvProblems(`${text}\n      script: GIT_SSL_NO_VERIFY='true' node x\n`).join("\n"),
+      "正控失效：GIT_SSL_NO_VERIFY=true 应被判红",
+    ).toContain("GIT_SSL_NO_VERIFY=true");
   });
 
   it("runner 是**逐条解析得到**的（文本里有 ≠ 读得到，而「读得到」不等于「有人在用」）", () => {
@@ -62,10 +76,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(runners.every((row) => row.declaredBy !== "没写")).toBe(true);
     // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；`<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
     const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
-    /* 自声明流水线（镜像出口 ×2 / 判决回调 / 主列）是常驻例外：它们**刻意**
-     * 不吃任何共享模板（runner / lock 全自带）。2026-12-27 核时配额耗尽后，
-     * 镜像出口两条与判决回调也一并临时迁到自托管 win（§13.5.40）。 */
-    const selfDeclaredPipelines = [...SELF_HOSTED_MIRROR_PIPELINES, PR_GATE_PIPELINE].filter(
+    /* 自声明流水线（平台池镜像出口 / PR 质量门禁）是常驻例外：它们**刻意**
+     * 不吃任何共享模板（runner / lock 全自带）。 */
+    const selfDeclaredPipelines = [...PLATFORM_POOL_MIRROR_PIPELINES, PR_GATE_PIPELINE].filter(
       (name) => text.includes(`- name: ${name}`),
     );
     expect(
@@ -75,7 +88,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(stageLists.length);
   });
 
-  it("质量门禁（收敛后单流水线两格）：镜像同步 + 直接轮询 GA run 结论，Windows 形态", () => {
+  it("质量门禁（收敛后单流水线两格）：镜像同步 + 直接轮询 GA run 结论，平台池形态", () => {
     const text = readRegisteredConfig();
     const at = text.indexOf(`- name: ${PR_GATE_PIPELINE}`);
     expect(at, "质量门禁流水线找不到条目起点").toBeGreaterThan(-1);
@@ -84,10 +97,15 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "质量门禁没有写 namespace: group").toMatch(/^\s+namespace:\s*group\s*$/m);
-    expect(chunk, "质量门禁没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
-    expect(chunk, "质量门禁还挂着平台池标签").not.toContain("cnb:arch:amd64");
-    expect(chunk, "质量门禁还留着 docker:").not.toMatch(/^\s+docker:/m);
+    expect(chunk, "质量门禁没有声明平台池标签").toMatch(/^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m);
+    expect(chunk, "质量门禁还留着自托管 namespace: group").not.toMatch(
+      /^\s+namespace:\s*group\s*$/m,
+    );
+    expect(chunk, "质量门禁还点名自托管 win 标签").not.toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
+    expect(chunk, "质量门禁丢了平台池 cpus: 1").toMatch(/^\s+cpus:\s*1\s*$/m);
+    expect(chunk, "质量门禁丢了平台池 docker.build").toContain(
+      "dockerfile: .cnb/ci-image/Dockerfile",
+    );
     expect(chunk, "质量门禁 stages 不是 *gates").toContain("stages: *gates");
     expect(chunk, "质量门禁丢了 GITHUB_MIRROR_TOKEN imports").toContain(
       "https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml",
@@ -102,8 +120,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const gateScriptLines = gatesChunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
     expect(gateScriptLines.length, "`.gates` 解析不出 script 行").toBeGreaterThan(0);
     for (const line of gateScriptLines) {
-      expect(line, "`.gates` script 丢了编码前缀").toContain("[Text.Encoding]");
-      expect(line, "`.gates` script 没包 ci-cp936-exit.mjs").toContain("ci-cp936-exit.mjs");
+      expect(line, "`.gates` script 带上了 PowerShell 编码前缀").not.toContain("[Text.Encoding]");
+      expect(line, "`.gates` script 带上了 cp936 外壳").not.toContain("ci-cp936-exit.mjs");
+      expect(line, "`.gates` script 应为平台池直接 node 命令").toMatch(
+        /^\s+script:\s+node\s+scripts\/ci\//,
+      );
     }
     expect(gatesChunk, "镜像同步格不在主列").toContain("- name: GitHub 镜像同步");
     expect(gatesChunk, "镜像同步脚本不在主列").toContain(
@@ -113,47 +134,57 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(gatesChunk, "GA 判决回读没走直接轮询").toContain(
       "node scripts/ci/ci-github-verdict-read.mjs",
     );
-    expect(gatesChunk, "镜像与回读缺 dev-sidecar 代理").toContain(
-      "HTTPS_PROXY='http://127.0.0.1:31181'",
-    );
+    expect(gatesChunk, "镜像与回读含开发机代理").not.toContain("HTTPS_PROXY");
     expect(gatesChunk, "还挂着旧回调站内回读（那一族已退役删除）").not.toContain("ci-ga-verdict-");
     expect(chunk, "质量门禁丢了 endStages 立案格").toContain("- name: PR 失败立案");
-    expect(chunk, "立案格 script 没包 cp936 外壳").toContain(
-      "node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block",
+    expect(chunk, "立案格 script 应走平台池原命令").toContain(
+      "node scripts/ci/ci-pr-failure-issue.mjs --no-block",
     );
+    expect(chunk, "立案格 script 带上了 cp936 外壳").not.toContain("ci-cp936-exit.mjs");
     expect(effectiveLockKey(text, PR_GATE_PIPELINE)).toBe("pr-$CNB_PULL_REQUEST_IID");
-    expect(text, "残留第二条 PR 镜像出口流水线").not.toContain(
-      "- name: GitHub 镜像同步（自托管临时）",
-    );
+    expect(text, "残留第二条 PR 镜像出口流水线").not.toContain("- name: GitHub 镜像同步（平台池）");
   });
 
-  it("自托管临时镜像出口（2026-12-27 核时配额耗尽）：push 镜像仍走 win 形态、真实推送与派发、自带锁、留平台池回退档", () => {
+  it("平台池镜像出口：push 镜像走平台池形态、真实推送与派发、自带锁、不含开发机代理/CA", () => {
     const text = readRegisteredConfig();
-    for (const name of SELF_HOSTED_MIRROR_PIPELINES) {
+    for (const name of PLATFORM_POOL_MIRROR_PIPELINES) {
       const at = text.indexOf(`- name: ${name}`);
-      expect(at, `自托管镜像流水线「${name}」找不到条目起点`).toBeGreaterThan(-1);
-      const rawChunk = text.slice(at, nextEventAt(text, at));
-      expect(rawChunk, `「${name}」缺回退留档`).toContain("回退留档");
-      const chunk = rawChunk
+      expect(at, `平台池镜像流水线「${name}」找不到条目起点`).toBeGreaterThan(-1);
+      const chunk = text
+        .slice(at, nextEventAt(text, at))
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
         .join("\n");
-      expect(chunk, `「${name}」没有写 namespace: group`).toMatch(/^\s+namespace:\s*group\s*$/m);
-      expect(chunk, `「${name}」没有点名 win 标签`).toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
-      expect(chunk, `「${name}」还挂着平台池标签`).not.toContain("cnb:arch:amd64");
-      expect(chunk, `「${name}」还留着 docker:/cpus:`).not.toMatch(/^\s+(?:docker|cpus):/m);
+      expect(chunk, `「${name}」没有声明平台池标签`).toMatch(
+        /^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m,
+      );
+      expect(chunk, `「${name}」还留着自托管 namespace: group`).not.toMatch(
+        /^\s+namespace:\s*group\s*$/m,
+      );
+      expect(chunk, `「${name}」还点名自托管 win 标签`).not.toMatch(
+        /^\s+tags:\s*\n\s+-\s*win\s*$/m,
+      );
+      expect(chunk, `「${name}」丢了平台池 cpus: 1`).toMatch(/^\s+cpus:\s*1\s*$/m);
+      expect(chunk, `「${name}」丢了平台池 docker.build`).toContain(
+        "dockerfile: .cnb/ci-image/Dockerfile",
+      );
       expect(chunk, `「${name}」引用了共享锚点`).not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
       expect(chunk, `「${name}」还带实验期旗标`).not.toContain("--once");
       expect(chunk, `「${name}」丢了真实推送退码`).not.toContain("--readout");
       const scriptLines = chunk.split("\n").filter((line) => /^\s+script:\s/.test(line));
       expect(scriptLines.length, `「${name}」解析不出 script 行`).toBeGreaterThan(0);
       for (const line of scriptLines) {
-        expect(line, `「${name}」script 丢了编码前缀`).toContain("[Text.Encoding]");
-        expect(line, `「${name}」script 没包 cp936 外壳`).toContain("ci-cp936-exit.mjs");
-        expect(chunk, `「${name}」丢了 dev-sidecar 代理`).toContain(
-          "HTTPS_PROXY='http://127.0.0.1:31181'",
+        expect(line, `「${name}」script 带上了 PowerShell 编码前缀`).not.toContain(
+          "[Text.Encoding]",
+        );
+        expect(line, `「${name}」script 带上了 cp936 外壳`).not.toContain("ci-cp936-exit.mjs");
+        expect(line, `「${name}」script 应为平台池直接 node 命令`).toMatch(
+          /^\s+script:\s+node\s+scripts\/ci\//,
         );
       }
+      expect(chunk, `「${name}」含开发机代理`).not.toContain("HTTPS_PROXY");
+      expect(chunk, `「${name}」含本机 CA 路径变量`).not.toContain("NODE_EXTRA_CA_CERTS");
+      expect(chunk, `「${name}」含 GIT_SSL_NO_VERIFY`).not.toContain("GIT_SSL_NO_VERIFY");
       expect(effectiveLockKey(text, name)).toBe("mirror-push");
       expect(chunk, `「${name}」没 import 镜像令牌`).toContain("GITHUB_MIRROR_TOKEN");
       expect(chunk, `「${name}」缺 --master`).toContain("--master");
@@ -215,7 +246,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(registeredGateOrder(text)).toContain("GitHub 镜像同步");
     expect(registeredGateOrder(text)).toContain("GA 判决回读");
     expect(registeredDisabledGates(text)).not.toContain("GitHub 镜像同步");
-    expect(text, "残留独立 PR 镜像流水线").not.toContain("- name: GitHub 镜像同步（自托管临时）");
+    expect(text, "残留独立 PR 镜像流水线").not.toContain("- name: GitHub 镜像同步（平台池）");
     expect(stageBlock(text, "GitHub 镜像同步") ?? "", "镜像格带了实验期 --readout").not.toContain(
       "--readout",
     );
@@ -228,7 +259,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
   it("push 主列不再带镜像格与镜像令牌（ISSUE ＃3426）", () => {
     const text = readRegisteredConfig();
     const main = configEventBlock(text, "push").split(
-      "    - name: GitHub master 镜像（自托管临时）",
+      "    - name: GitHub master 镜像（平台池）",
     )[0];
     expect(
       main,
@@ -259,7 +290,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 反向钉住出口仍在：push 事件下的镜像流水线一条都不能少（它是 GA 侧
      * daily / master-gate / package-desktop 的树来源，删了那边判的是旧树）。 */
     const push = configEventBlock(text, "push");
-    expect(push, "push 事件下没有镜像出口了").toContain("- name: GitHub master 镜像（自托管临时）");
+    expect(push, "push 事件下没有镜像出口了").toContain("- name: GitHub master 镜像（平台池）");
     expect(push, "镜像出口没点名推送脚本").toContain(
       "node scripts/ci/ci-github-mirror-push.mjs --master",
     );
