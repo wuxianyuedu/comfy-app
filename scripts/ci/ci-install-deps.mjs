@@ -727,7 +727,7 @@ export async function main(deps = {}) {
   return code;
 }
 
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   /* 装之前先把 pnpm 放回 PATH（ISSUE #2281）：平台节点是服务账号会话，它的 PATH
    * 与开发者会话不是同一份 —— 实测同一台机上一边 `pnpm -v` 一直正常、另一边十几格
    * 齐刷刷写「pnpm 不可用」。那两句话都对，所以真相只能来自「这个账号看得见什么」。 */

@@ -123,6 +123,6 @@ export function main(argv = scriptArgs()) {
   return result.code;
 }
 
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

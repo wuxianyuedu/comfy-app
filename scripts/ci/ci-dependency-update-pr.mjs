@@ -427,7 +427,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-const invokedDirectly = isMainModule();
+const invokedDirectly = isMainModule(import.meta.url);
 
 if (invokedDirectly) {
   const code = await main({

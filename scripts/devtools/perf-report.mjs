@@ -334,6 +334,6 @@ function main() {
   process.exit(0);
 }
 
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   main();
 }
