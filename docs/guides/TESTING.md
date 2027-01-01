@@ -120,7 +120,8 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 ## 单元测试（Vitest）
 
 > CI 配置文件（`.cnb.yml` / `.github/workflows`）有独立的真解析器校验：
-> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`）。
+> 改了它们后跑 `pnpm check:ci-yaml`（判据在 `tests/ci-yaml-parse.test.ts`；同一次检查也会拒绝
+> `.cnb.yml` 活动配置里的本机用户目录路径与 `GIT_SSL_NO_VERIFY=true`）。
 
 ### 配置
 

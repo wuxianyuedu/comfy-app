@@ -1,16 +1,19 @@
-# CNB 云原生构建流水线 —— 现役形态：**11 条跑在平台池（Linux）+ 2 条（质量门禁、GitHub master 镜像）临时跑在自托管 win 节点**
+# CNB 云原生构建流水线 —— 现役形态：**全部流水线跑在平台池（Linux）**，自托管节点已无用户
 #
 # PR 判决链已收敛：pull_request 只保留唯一一条 `质量门禁` 流水线，两格有序阶段
 # （`GitHub 镜像同步` → `GA 判决回读`）与一个「红也要跑」的失败立案 endStage；
 # 不再有独立镜像流水线，也不再经第三条 `api_trigger_ga_verdict` 回调流水线。
-# push 档只保留 `GitHub master 镜像（自托管临时）` 把 master 推到镜像仓。
+# push 档只保留 `GitHub master 镜像（平台池）` 把 master 推到镜像仓。
 #
-# 临时档说明：自托管 win 节点不参与平台池核时计费；平台池核时恢复后按各流水线
-# 的「回退留档」段恢复平台池原形态。其余 11 条留在平台池，因为 GA 派发触发口要直连
-# github.com / GitHub API（自托管出网间歇不通，读数记在规范 §13.5.40）。
+# ✅ 现状（逐条判据可读，见 `tests/ci-container-plan.test.ts` 的「现役配置」那一档）：
+#   13 条流水线全部 `runner.tags: [cnb:arch:amd64]`；2 条自身声明（质量门禁、push 镜像出口），
+#   11 条走 `.ga-dispatch: &ga_dispatch` 锚点展开。**没有任何一条**写 `namespace: group`。
+#   平台配置里不得写入本机用户目录路径，也不得关闭 TLS 校验（只读检查见 `pnpm check:ci-yaml`）。
 #
-# 自托管 Windows 形态：stage shell 为 PowerShell，每格以 `$enc=` 钉 UTF-8 读码并包
-# `ci-cp936-exit.mjs` 按 CP936 写回；不写 `docker:` / `cpus:`，`cnb` CLI 由宿主机预装。
+# ⚠️ 下面这一段（以及本文件里所有「自托管 Windows / PowerShell / cp936」的叙述）是
+#   **历史形态读法**，不是现形态：主列先迁平台池、触发口整批迁、判决回调最后迁（三次迁移
+#   的编号与理由记在规范里）—— 这是对该仓旧决定「门禁主列永远自托管」的显式推翻。留着它
+#   的价值只有一个：那批形态差异是当年实测换来的，万一某条真回到自托管，不必再踩一遍。
 #
 # 逐条配置判据见 `tests/no-platform-ci-config.test.ts` 与 `tests/ci-container-plan.test.ts`。
 #
@@ -880,10 +883,10 @@
   # 只负责把失败 / 全量日志 relay 成 CNB 评论与附件，不再回送 verdict。
   #
   - name: GitHub 镜像同步
-    script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs
+    script: node scripts/ci/ci-github-mirror-push.mjs
     timeout: 15m
   - name: GA 判决回读
-    script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-verdict-read.mjs
+    script: node scripts/ci/ci-github-verdict-read.mjs
     timeout: 105m
 
   # ── 构建与产物：**这一格 不在 PR 上跑了**（口径见 §13.5.23）──
@@ -1124,72 +1127,41 @@
 master:
   # PR 端的全套门禁：PR 不合并就不该结束，这里一步不省。
   pull_request:
-    # ── 质量门禁（自托管 win 节点 · 2026-12-22 起临时驻留）────────────────────
-    #
-    # ⚠️ **临时档**：本条只为省下 2026-12 剩余的核时免费额度而驻留 win 节点，
-    # **2027-01 初按下方「回退留档」段恢复平台池原形态**（恢复动作已立案，标题
-    # 「恢复质量门禁到平台池（撤销临时 win 档）」可搜）。长期形态以 §13.5.36 为准。
+    # ── 质量门禁（平台池）─────────────────────────────
     #
     # 主列判据全部在 GA（`pr-gate.yml` 三个 gate job + 一个失败 relay job），CNB 这一侧
     # 只剩「镜像推送 + 直接轮询 GA run 结论」与「红了立案」两件网络 IO 动作 —— 不吃
     # `node_modules`。stage 之间串行：镜像红了后格不跑，整条流水线拦合。
     #
-    # 2026-12-22 按业主指令临时迁回自托管 win 节点，动机是省自计费平台池核时（回读格
-    # 预算 105m，实际占核约等于 GA 全程）。2026-12-27 起平台池核时耗尽，镜像推送也随即
-    # 并入本条流水线，不再保留独立「GitHub 镜像同步（自托管临时）」流水线。
-    #
-    # 可用性代价：本条 fail-closed（回读超时 → 没判过 → 拦合），win 节点不在线 = 所有
-    # PR 无法合并 —— 这台机按服务器养（禁休眠、断电自启、心跳可观测）。
-    #
-    # 自托管形态：不写 `docker:` / `cpus:`；stage shell 是 PowerShell；每格以
-    # `$enc=` 前缀钉 UTF-8 读码 + 包 `ci-cp936-exit.mjs` 按 CP936 写回。
+    # 形态与两条镜像出口同族（平台池标签、自带 runner / docker / lock、不吃 `*common`、
+    # 无 PowerShell 前缀与 cp936 外壳）—— 由 `tests/no-platform-ci-config.test.ts`
+    # 的质量门禁段逐条钉住；`cnb` 通道（立案格要的）由这份 Dockerfile 预装。
     #
     # ⚠️ 锁仍叫 `pr-$CNB_PULL_REQUEST_IID`：它是这把钥匙现在唯一的用户
     # （镜像出口用 `mirror-pr-$IID`，两把不共用 —— 同 key + cancel-in-progress 会把
-    # 并行的另一条掐掉，#2114 同款）。
+    # 并行的另一条掐掉）。
     - name: 质量门禁
       imports:
         - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
-      # ── 回退留档（全平台池形态，2026-12-22 之前的原样）────────────────
-      # 业主要求这一格**随时可整体退回平台池**。回退动作共三步（做完跑
-      # `pnpm vitest run tests/no-platform-ci-config.test.ts tests/ci-container-plan.test.ts
-      #  tests/ci-console-encoding.test.ts` 复核）：
-      #   ① runner 换回下面注释里的平台池形态（含 docker.build —— 它把 `cnb` CLI 预装回镜像）；
-      #   ② 两处 script 摘掉 PowerShell 前缀与 cp936 外壳：`.gates` 的回读格换回注释里那条
-      #      原文、`endStages` 立案格换回 `node scripts/ci/ci-pr-failure-issue.mjs --no-block`；
-      #   ③ 三个判据文件恢复到本批之前的版本（git 恢复最快）：`no-platform-ci-config`
-      #      的质量门禁段、`ci-container-plan` 的现役档、`ci-console-encoding` 的平台池那条。
-      #      规范 §13.5.40 的「回退」段同步改回 §13.5.36 口径。
-      # runner:
-      #   # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）。
-      #   tags:
-      #     - cnb:arch:amd64
-      #   # 站内轮询 + 立案都是网络 IO 动作，CPU 密集部分只有 node 启动；
-      #   # 与镜像出口同一份四档实测结论（读数记在规范 §13.5.36）⇒ 取核时最小的 1 核。
-      #   cpus: 1
-      # docker:
-      #   build:
-      #     dockerfile: .cnb/ci-image/Dockerfile
-      #     versionBy: .cnb/ci-image/Dockerfile
       runner:
-        # 自托管节点 = 根组织「构建节点」里标签含 win 的那台。`namespace: group`
-        # 缺了会**静默回落计费平台池**（核时白花还没有报错）；tags 与节点标签是
-        # 「与」关系，列出的每个 tag 都要出现在节点标签上（官方 build-node.md）。
-        namespace: group
+        # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）。
         tags:
-          - win
+          - cnb:arch:amd64
+        # 站内轮询 + 立案都是网络 IO 动作，CPU 密集部分只有 node 启动；
+        # 与镜像出口同一份四档实测结论 ⇒ 取核时最小的 1 核。
+        cpus: 1
+      docker:
+        build:
+          dockerfile: .cnb/ci-image/Dockerfile
+          versionBy: .cnb/ci-image/Dockerfile
       lock: *lock_pr
       stages: *gates
       endStages:
         - name: PR 失败立案
-          # 平台池回退原文：`node scripts/ci/ci-pr-failure-issue.mjs --no-block`
-          # （回退步骤见质量门禁流水线头上的「回退留档」段）。
-          # 自托管 Windows：PowerShell 前缀钉 UTF-8 读码 + cp936 外壳按 936 写回
-          # （形态与头注第 6 条同源；`node` 与 `cnb` CLI 都要宿主机预装）。
-          script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block
+          script: node scripts/ci/ci-pr-failure-issue.mjs --no-block
           # 5m：三次读命令（列表 / 逐格详情 / 逐格日志，后者最多三格）+ 一次写 + 一次回读。
           # 取不到读数（连身份都认不出）时它**不重试也不写**，退 2 由话术说出来；
-          # 构建列表被权限挡（`cnb_cli` 缺 `repo-cnb-history:r`，#3491）则回落环境变量
+          # 构建列表被权限挡（`cnb_cli` 缺 `repo-cnb-history:r`）则回落环境变量
           # 认身份继续判，不在此收工 —— 口径见脚本头注与 `tests/ci-pr-failure-issue.test.ts`。
           timeout: 5m
 
@@ -1197,20 +1169,12 @@ master:
   # 合并提交由平台按**已被门禁验过的源分支 SHA** 生成）。树级校验档已撤（文档链两格
   # 挪 GA `master-gate.yml` 同名 step），合并形态复核的真正防线仍是平台分支保护。
   #
-  # 镜像出口（自托管临时）是 push 事件下唯一的流水线：它不是树级校验、不吃
+  # 镜像出口（平台池）是 push 事件下唯一的流水线：它不是树级校验、不吃
   # `node_modules`，只把合并后的 HEAD 推成镜像仓的 master。镜像令牌只被它读取。
   push:
-    - name: GitHub master 镜像（自托管临时）
-      # 与 PR 档的「GitHub 镜像同步（自托管临时）」同一形态：2026-12-27 起因平台池核时配额
-      # 耗尽（Prepare 预冻结失败）临时挪到不参与核时计费的自托管 win 节点；自托管出网历史风险
-      # 仍在，2027-01 初按下方「回退留档」恢复平台池原形态。
-      #
-      # ⚠️ 临时走本机 dev-sidecar 代理（127.0.0.1:31181 + 其 CA）：自托管服务以
-      # LocalSystem 跑，读不到开发机用户级 git 全局代理；直连 github.com:443 实测
-      # 间歇超时（三次构建分别在 LFS batch / LFS 核对 / LFS 推送上失败）。环境变量
-      # 同时喂给 Node fetch（NODE_USE_ENV_PROXY + NODE_EXTRA_CA_CERTS）、git/curl
-      # （HTTPS_PROXY + GIT_SSL_NO_VERIFY）与 git-lfs（SSL_CERT_FILE）。代理或 CA
-      # 路径随本机环境变；回退平台池时整段一并摘掉。
+    - name: GitHub master 镜像（平台池）
+      # 与 PR 档的「GitHub 镜像同步」同一形态：平台池（腾讯云侧另一条出网路径）承载
+      # 推送与 LFS，避免自托管节点出网不稳影响镜像跟住。
       # 这一条不是门禁主列，是**出口动作**：把合并后的 HEAD 推成镜像仓的
       # `refs/heads/master`（`--force`，镜像语义是「跟住」），供那边 daily /
       # package-desktop 的 schedule 与 master-gate 的 push 判同一棵树。
@@ -1226,36 +1190,27 @@ master:
       # 承重 / 兜底：push 不拦合并。失败出口 = 本流水线自己的 error 落进 push build
       # （`push 失败立案` 读逐格读数；它挂在**本条**的 endStages，与本格同跑），
       # 加上每日 `镜像漂移判据`（跨仓匿名 ls-remote、`always()`）兜「之后没人再推」。
-      #
-      # ── 回退留档（平台池原形态，2026-12-27 之前的原样）────────────────
-      # runner:
-      #   tags:
-      #     - cnb:arch:amd64
-      #   cpus: 1
-      # docker:
-      #   build:
-      #     dockerfile: .cnb/ci-image/Dockerfile
-      #     versionBy: .cnb/ci-image/Dockerfile
-      # stage script 回退原文：`node scripts/ci/ci-github-mirror-push.mjs --master`
-      # endStages 立案格回退原文：`node scripts/ci/ci-pr-failure-issue.mjs --no-block --lane push`
       runner:
-        namespace: group
+        # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）。
         tags:
-          - win
+          - cnb:arch:amd64
+        cpus: 1
+      docker:
+        build:
+          dockerfile: .cnb/ci-image/Dockerfile
+          versionBy: .cnb/ci-image/Dockerfile
       lock: *lock_push_mirror
       imports:
         - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
-      # 立案格与镜像出口同跑（#3378 起内联在这一条的 endStages）。`--lane push`
+      # 立案格与镜像出口同跑（内联在这一条的 endStages）。`--lane push`
       # 显式声明「我就是这一档的立案口」，红也要跑的语义由平台 endStages 保证。
-      # 自托管 Windows：PowerShell 前缀钉 UTF-8 读码 + cp936 外壳按 936 写回
-      # （形态与头注第 6 条同源；`node` 与 `cnb` CLI 都要宿主机预装）。
       endStages:
         - name: push 失败立案
-          script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block --lane push
+          script: node scripts/ci/ci-pr-failure-issue.mjs --no-block --lane push
           timeout: 5m
       stages:
         - name: GitHub master 镜像
-          script: $env:HTTPS_PROXY='http://127.0.0.1:31181'; $env:HTTP_PROXY=$env:HTTPS_PROXY; $env:https_proxy=$env:HTTPS_PROXY; $env:http_proxy=$env:HTTPS_PROXY; $env:NODE_USE_ENV_PROXY='1'; $env:NODE_EXTRA_CA_CERTS='C:\Users\yuedu\.dev-sidecar\dev-sidecar.ca.crt'; $env:SSL_CERT_FILE=$env:NODE_EXTRA_CA_CERTS; $env:GIT_SSL_NO_VERIFY='true'; $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-github-mirror-push.mjs --master
+          script: node scripts/ci/ci-github-mirror-push.mjs --master
           # 15m 外框包住最坏账（推送预算 480s + 回读 60s + LFS 预算 300s = 840s）
           # 与冷启动余量；与 PR 出口同一份重试预算
           # （常量在 `ci-mirror-retry-policy.mjs`）。
