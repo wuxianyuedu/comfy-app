@@ -23,6 +23,9 @@ import path from "node:path";
 import process from "node:process";
 
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
+import { MACHINE_LOCAL_SETTING_KEYS, mergeLocalSettingKeys } from "./app-data-merge-settings.mjs";
+
+export { MACHINE_LOCAL_SETTING_KEYS };
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
 export const APP_DATA_DIR = "data";
@@ -49,14 +52,6 @@ export const MACHINE_LOCAL_APP_DATA_FILES = ["storage.json"];
 
 /** 应用设置文件名（`data/app-settings.json`）：备份照收，恢复时机器本地键取目标机当前值。 */
 const APP_SETTINGS_FILE = "app-settings.json";
-
-/**
- * `app-settings.json` 里只属于当前机器的键：指向本机安装路径的设置项。
- *
- * 键名来自 `src/lib/app-settings/index.ts` 的 `AppSettings`（纯 TS 模块，`.mjs` 引不到），
- * 两边同名漂了就靠 `tests/app-data-backup.test.ts` 的那条对账用例拦下。
- */
-export const MACHINE_LOCAL_SETTING_KEYS = ["blenderPath", "comfyCliPython", "comfyuiPath"];
 
 /** 备份目录的绝对路径（与 `db-backup-core.mjs` 的 `backupDir` 同一落点）。
  *  @param {string} root 应用根
@@ -117,7 +112,7 @@ function tempDirForName(backups, name) {
  * 把应用数据拷进临时目录（尚未发布为备份套）。调用方负责 commit 或 discard。
  * @param {string} root 应用根
  * @param {{ name?: string, now?: Date }} [options]
- * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number }
+ * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number, warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -150,13 +145,24 @@ export function stageAppDataBackup(root, options = {}) {
     }
     tempDir = tempDirForName(backups, name);
     fs.mkdirSync(tempDir, { recursive: true });
+    /** @type {string[]} */
+    const warnings = [];
     let bytes = 0;
     for (const file of files) {
+      /* 归档前对可解析的 JSON 做一次可读性校验：写坏的 app-settings.json
+       * 不该被静默打进备份套 —— 如实带出告警，让人知道这份备份里哪一格坏了。 */
+      if (file.name.endsWith(".json")) {
+        try {
+          JSON.parse(fs.readFileSync(file.file, "utf8"));
+        } catch (error) {
+          warnings.push(`${file.name} 不是合法 JSON（${messageOf(error)}）`);
+        }
+      }
       const target = path.join(tempDir, file.name);
       fs.copyFileSync(file.file, target);
       bytes += fs.statSync(target).size;
     }
-    return { ok: true, name, targetDir, tempDir, files: files.length, bytes };
+    return { ok: true, name, targetDir, tempDir, files: files.length, bytes, warnings };
   } catch (error) {
     if (tempDir !== "") {
       discardStagedAppDataBackup(tempDir);
@@ -196,7 +202,7 @@ export function discardStagedAppDataBackup(tempDir) {
  *
  * @param {string} root 应用根
  * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
- * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[] }
+ * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[], warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -219,6 +225,7 @@ export function createAppDataBackup(root, options = {}) {
     files: staged.files,
     bytes: staged.bytes,
     pruned,
+    warnings: staged.warnings,
   };
 }
 
@@ -320,53 +327,6 @@ function readJsonObject(file) {
     /* catch-ignore: 读不到 / 不是合法 JSON ⇒ 当「没有可合并的当前设置」处理，恢复照常进行 */
     return null;
   }
-}
-
-/**
- * 把备份里的 `app-settings.json` 正文按「目标机当前的机器本地键优先」合并后写回。
- *
- * 恢复回来的设置里 `comfyuiPath` / `comfyCliPython` / `blenderPath` 指向的是**备份那台机器**
- * 的安装路径：照抄进去，目标机从此找不到 ComfyUI、出图必失败，而界面上看不出原因。
- * 所以：先摘掉备份里的这几个键，再叠上目标机当前文件里的同名键（没有就留空，走默认值）。
- * 备份正文不是合法对象时退回原样拷贝（此时没有可合并的字段，不猜）。
- *
- * @param {string} backupText 备份件正文
- * @param {Record<string, unknown> | null} currentSettings 目标机当前的设置对象
- * @returns {string}
- */
-function mergeLocalSettingKeys(backupText, currentSettings) {
-  let backup;
-  try {
-    backup = JSON.parse(backupText);
-  } catch {
-    /* catch-ignore: 备份件不是合法 JSON ⇒ 原样拷回，不猜它的形状 */
-    return backupText;
-  }
-  if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
-    return backupText;
-  }
-  const source = /** @type {Record<string, unknown>} */ (backup);
-  const localKeys = new Set(MACHINE_LOCAL_SETTING_KEYS);
-  /** @type {Record<string, unknown>} */
-  const merged = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (!localKeys.has(key)) {
-      merged[key] = value;
-    }
-  }
-  let changed = MACHINE_LOCAL_SETTING_KEYS.some((key) => source[key] !== undefined);
-  for (const key of MACHINE_LOCAL_SETTING_KEYS) {
-    const target = currentSettings === null ? undefined : currentSettings[key];
-    if (target === undefined) {
-      continue;
-    }
-    merged[key] = target;
-    if (target !== source[key]) {
-      changed = true;
-    }
-  }
-  /* 没有任何机器本地键要换 ⇒ 原样拷回（不为了重排格式动这份文件）。 */
-  return changed ? `${JSON.stringify(merged, null, 2)}\n` : backupText;
 }
 
 /**
