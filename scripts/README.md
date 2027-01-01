@@ -74,7 +74,7 @@
   `.ts-nocheck-baseline.json` · `.visual-rhythm.json` · `.write-rate-limit-exempt.json` ·
   `.scripts-runtime-ratchet-baseline.json`（公共运行时迁移棘轮：三条形态的命中份数与逐形态名单） ·
   `.coverage-thresholds-signed.json`（覆盖率门槛下降的签字账）。
-- **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`retired-baselines.json`（已退役基线名录，非点开头）。
+- **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`.affected-fanout-hotspots.json`（受影响面「扇出热点」登记表，双向对账由 `tests/affected-fanout-budget.test.ts` 判）；`retired-baselines.json`（已退役基线名录，非点开头）。
 - **`freshness/`**：`.artifact-freshness.json` · `.e2e-freshness.json` · `.full-suite-freshness.json`。
 - **`devtools/`**：`.scripts-inventory-baseline.json`（规模只降不增基线）· `.vrt-stories.json`。
 - `pnpm scripts:inventory --check` 会给出相对 `origin/master`（可用 `COMFY_INVENTORY_BASE` 指定比较 ref）的本次 diff 贡献（新增 / 修改 / 删除份数与行数、gates 新增份数）；超基线时同时打印当前实测值，有意新增 scripts 时按实测同批锁定 `.scripts-inventory-baseline.json` 的 `max`。
