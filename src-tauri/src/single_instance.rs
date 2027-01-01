@@ -826,7 +826,7 @@ mod tests {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(test, not(windows)))]
 mod posix_lock_tests {
     use super::*;
     use std::path::PathBuf;
