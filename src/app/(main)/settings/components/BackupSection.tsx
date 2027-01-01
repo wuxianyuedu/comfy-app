@@ -70,12 +70,117 @@ const BackupRow = ({
   );
 };
 
-/** 数据库备份名里的时刻段（`YYYYMMDD-HHmmss`）—— 与本机应用数据备份的目录名
- *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
-function stampOfDbBackup(name: string): string | null {
-  const m = /^db-backup-(?<stamp>\d{8}-\d{6})/.exec(name);
-  return m?.groups?.["stamp"] ?? null;
-}
+/** 待恢复登记 / 上次启动恢复结果 / 损坏标记那一组状态提示。 */
+const RestoreNotices = ({ c }: { c: ReadySettingsPageController }) => {
+  const busy = c.restoreBusy || c.backupBusy || c.importBusy;
+  return (
+    <>
+      {c.pendingMarkerError && (
+        <div
+          className="bg-destructive/10 text-danger-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">
+            待恢复标记损坏：{c.pendingMarkerError}。清除后本次启动不会恢复任何备份。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            清除损坏标记
+          </Button>
+        </div>
+      )}
+
+      {c.lastRestoreResult?.status === "failed" && (
+        <div
+          className="bg-destructive/10 text-danger-strong mb-3 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <p className="mb-1">
+            上次启动恢复失败（{c.lastRestoreResult.from ?? "未知备份"}）：
+            {c.lastRestoreResult.reason ?? "原因未知"}
+          </p>
+          <p>标记仍保留，下次启动会再试一次；不打算恢复可点下方「取消恢复登记」清除它。</p>
+        </div>
+      )}
+
+      {c.lastRestoreResult?.status === "restored" && c.pendingRestore === null && (
+        <div
+          aria-live="polite"
+          className="border-success/30 bg-success/10 text-success-strong mb-3 rounded-lg border px-3 py-2 text-xs"
+        >
+          上次启动已从 <code>{c.lastRestoreResult.from ?? "备份"}</code> 恢复。
+          {c.lastRestoreResult.appDataNote ? ` ${c.lastRestoreResult.appDataNote}` : ""}
+        </div>
+      )}
+
+      {c.pendingRestore && (
+        <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            已登记从 <code>{c.pendingRestore.file}</code> 恢复
+            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
+            <strong>关闭并重新启动应用后生效</strong>。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            取消恢复登记
+          </Button>
+        </div>
+      )}
+    </>
+  );
+};
+
+/** 最近一次产物体检读数 + 主动校验入口。 */
+const ArtifactsCheckBlock = ({ c }: { c: ReadySettingsPageController }) => {
+  const report = c.lastArtifactsCheck;
+  const tone =
+    report && (report.missingCount > 0 || report.status === "failed")
+      ? "border-warning/30 bg-warning/10 text-warning-strong"
+      : "border-border-subtle bg-canvas text-ink-soft";
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          disabled={c.artifactsCheckBusy}
+          onClick={() => {
+            c.checkArtifactsNow().catch(() => undefined);
+          }}
+          size="xs"
+          type="button"
+          variant="outline"
+        >
+          {c.artifactsCheckBusy ? "校验中…" : "校验产物"}
+        </Button>
+        <span className="text-ink-soft text-xs">
+          扫描库里引用的产物在盘上是否缺失（只读，不改文件）。
+        </span>
+      </div>
+      {report ? (
+        <div className={`rounded-lg border px-3 py-2 text-xs ${tone}`} role="status">
+          {report.status === "failed"
+            ? `最近一次产物体检失败：${report.reason ?? "未知原因"}`
+            : report.missingCount === 0
+              ? `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，盘上都在。`
+              : `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，缺失 ${report.missingCount} 个：${report.missing.slice(0, 3).join("、")}${report.missing.length > 3 ? "…" : ""}`}
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 /** 上一次恢复之后库里引用的产物有缺时的那一段提示。
  *
@@ -205,15 +310,6 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
       confirmButtonRef.current?.focus();
     }
   }, [confirming]);
-  /** 数据库备份名 → 同刻的本机应用数据备份套（#3732）。 */
-  const pairedAppDataDir = (dbName: string): string | null => {
-    const stamp = stampOfDbBackup(dbName);
-    if (stamp === null) {
-      return null;
-    }
-    return c.appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
-  };
-
   return (
     <>
       <CreateBackupCard c={c} />
@@ -235,16 +331,9 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           <code className="text-ink/80">data/</code>。
         </p>
 
+        <RestoreNotices c={c} />
+        <ArtifactsCheckBlock c={c} />
         <LastRestoreAlert lastRestore={c.lastRestore} />
-
-        {c.pendingRestore && (
-          <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-sm">
-            已登记从 <code>{c.pendingRestore.file}</code> 恢复
-            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
-            <strong>关闭并重新启动应用后生效</strong>
-            。重启前不打算恢复的话，选任意一份再登记一次即可覆盖这条登记。
-          </div>
-        )}
 
         {c.backupListLoading ? (
           <div aria-live="polite" className="flex flex-col gap-2" role="status">
@@ -278,9 +367,9 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
                 <BackupRow
                   disabled={c.restoreBusy || c.backupBusy || c.importBusy}
                   entry={entry}
-                  hasAppData={pairedAppDataDir(entry.name) !== null}
+                  hasAppData={entry.hasAppData}
                   onRestore={(name) => {
-                    setConfirming({ name, appDataDir: pairedAppDataDir(name) });
+                    setConfirming({ name, appDataDir: entry.pairedAppDataDir });
                   }}
                   pending={c.pendingRestore?.file === entry.name}
                 />

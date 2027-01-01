@@ -7,7 +7,9 @@ import type { RuntimeLogController } from "~/components/studio/logs/use-runtime-
 import type {
   AppDataBackupSet,
   BackupEntry,
+  LastArtifactsCheck,
   LastRestore,
+  LastRestoreResult,
   PendingRestore,
 } from "./use-settings-page-backup";
 import type { OllamaModel } from "~/lib/llm/ollama-client";
@@ -132,6 +134,8 @@ export type SettingsPageController = {
     /** 可用的远端版本号（available 时非空）。 */
     version: string | null;
   };
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   backupBusy: boolean;
   /** 备份清单读取失败原因（null = 没有失败）。 */
   backupListError: string | null;
@@ -140,7 +144,10 @@ export type SettingsPageController = {
    * 「恢复」是两步 —— `restoreFrom` 只写待恢复标记，换文件在下次启动，
    * 所以有 `pendingRestore` 这一格要被视图讲出来（见 `use-settings-page-backup`）。 */
   backups: Array<BackupEntry>;
+  /** 取消待恢复登记（含清除损坏标记）。 */
+  cancelRestore: () => Promise<void>;
   checkAppUpdate: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   /** ComfyUI 默认端口（未配置端口时的兜底）：视图的 placeholder / 说明文案用它取值，
    *  避免把默认端口在文案里再写一遍（规范 §12.14：默认端口单点定义）。 */
   comfyDefaultPort: number;
@@ -212,8 +219,12 @@ export type SettingsPageController = {
   installAppUpdate: () => Promise<void>;
   /* 加载 / 错误 */
   isInitialLoad: boolean;
+  /** 最近一次产物完整性体检读数。 */
+  lastArtifactsCheck: LastArtifactsCheck | null;
   /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
   lastRestore: LastRestore | null;
+  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
+  lastRestoreResult: LastRestoreResult | null;
   /* LLM：API Key 是「留空不改」语义，故独立于草稿 */
   llmApiKey: string;
   /** 加载未失败、也没在加载，但草稿仍未就绪（理论上不可达，视图兜底用）。 */
@@ -236,6 +247,8 @@ export type SettingsPageController = {
    * 后为 null。外壳据此在分区节铺好之后瞬时滚过去。
    */
   pendingJump: Section | null;
+  /** 待恢复标记损坏时的可读原因（null = 标记正常或不存在）。 */
+  pendingMarkerError: string | null;
   pendingRestore: PendingRestore | null;
   /** 对已提交但仍在生成的异步视频任务「继续等待」一轮：只查既有任务，不重复提交扣费 */
   queryUsageTask: (input: UsageTaskQueryInput) => Promise<UsageTestResult>;
@@ -272,6 +285,8 @@ export type SettingsPageController = {
   /** 输入框清空 → 删掉该任务的覆盖值（恢复该任务的推荐默认温度）；有值 → 写入覆盖。 */
   setTaskTemperature: (task: TaskType, raw: string) => void;
   setTheme: (theme: "light" | "dark") => void;
+  /** `data/app-settings.json` 存在但损坏时的可见告警（含坏文件副本路径）。 */
+  settingsCorruptNotice: { backupFile: string | null; reason: string } | null;
   startDbStudio: () => Promise<void>;
   startOllama: () => Promise<void>;
   stopDbStudio: () => Promise<void>;

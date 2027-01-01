@@ -31,6 +31,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
+import { listBackupsWithAppData } from "./backup-listing.mjs";
 import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
 import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artifacts.mjs";
 import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
@@ -52,6 +53,15 @@ import {
   selectBackupsToPrune,
   writeRestoreReport,
 } from "./db-backup-core-parts.mjs";
+import {
+  clearRestoreRequest,
+  persistRestoreResult,
+  readLastRestoreResult,
+  readRestoreRequest,
+  readRestoreRequestState,
+  restoreMarkerPath,
+  writeJsonAtomicSync,
+} from "./restore-marker.mjs";
 
 export {
   BACKUP_DIR,
@@ -60,10 +70,15 @@ export {
   backupFileName,
   backupNotice,
   listBackups,
+  listBackupsWithAppData,
   parseBackupFileName,
   readRestoreReport,
   selectBackupsToPrune,
   cleanupUnreferencedBackupObjects,
+  clearRestoreRequest,
+  readLastRestoreResult,
+  readRestoreRequest,
+  readRestoreRequestState,
   restoreNotice,
 };
 
@@ -74,7 +89,7 @@ export {
  */
 
 /**
- * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings?:string[]}
  *         | {ok:false,reason:string} | {ok:false,nothing:true}} AppDataBackupResult
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,casEmpty?:{level:"info"|"warn",text:string}|null},
@@ -289,16 +304,6 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
  * —— 那个时刻天然满足「应用没在跑」，不用另造一把锁。
  */
 
-/** 待恢复标记的文件名（落在备份目录里，与备份同一处可见）。 */
-export const RESTORE_MARKER = "restore-request.json";
-
-/** 待恢复标记的绝对路径。
- *  @param {string} root 应用根
- *  @returns {string} */
-export function restoreMarkerPath(root) {
-  return path.join(backupDir(root), RESTORE_MARKER);
-}
-
 /**
  * 写待恢复标记。**不检查应用在不在跑** —— 换文件不在这里发生（见上）。
  *
@@ -353,43 +358,14 @@ export function requestRestore(root, name, options = {}) {
   }
   const marker = restoreMarkerPath(root);
   try {
-    fs.mkdirSync(path.dirname(marker), { recursive: true });
-    fs.writeFileSync(
-      marker,
-      `${JSON.stringify({
-        file: name,
-        at: (options.now ?? new Date()).toISOString(),
-        ...(appDataDir === null ? {} : { appDataDir }),
-      })}\n`,
-      "utf8",
-    );
+    writeJsonAtomicSync(marker, {
+      file: name,
+      at: (options.now ?? new Date()).toISOString(),
+      ...(appDataDir === null ? {} : { appDataDir }),
+    });
     return { ok: true, marker };
   } catch (error) {
     return { ok: false, reason: `写不了待恢复标记：${messageOf(error)}` };
-  }
-}
-
-/** 有没有待恢复的请求（读取侧只回答「哪一份」，不碰数据库）。
- *  @param {string} root 应用根
- *  @returns {{ file: string, at: string | null, appDataDir: string | null } | null} */
-export function readRestoreRequest(root) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(restoreMarkerPath(root), "utf8"));
-    const name = parsed && typeof parsed.file === "string" ? parsed.file : null;
-    if (name === null || parseBackupFileName(name) === null) {
-      return null;
-    }
-    return {
-      file: name,
-      at: typeof parsed.at === "string" ? parsed.at : null,
-      /* 同套的本机应用数据备份目录；旧标记没有这一格 ⇒ null（只恢复数据库）。 */
-      appDataDir:
-        typeof parsed.appDataDir === "string" && parsed.appDataDir.startsWith("app-data-backup-")
-          ? parsed.appDataDir
-          : null,
-    };
-  } catch {
-    return null;
   }
 }
 
@@ -602,6 +578,17 @@ export function applyPendingRestoreAtBoot(root, options = {}) {
   const notice = restoreNotice(result);
   for (const line of notice?.lines ?? []) {
     write(`[db-backup] ${line}\n`);
+  }
+  /* 把这一次的恢复结果持久化到 `data/backups/restore-result.json`，设置页据此
+   * 显示失败原因与「清除标记」出口 —— 此前失败只打一行 WARN，界面一直显示
+   * 「已登记，重启后生效」，用户看不到原因、陷入每次重启循环重试。空转不写，
+   * 免得覆盖上一次真正尝试的结果。 */
+  if (result.status !== "nothing-to-do") {
+    try {
+      persistRestoreResult(root, result);
+    } catch (error) {
+      write(`[db-backup] 写恢复结果记录失败：${messageOf(error)}\n`);
+    }
   }
   return result;
 }

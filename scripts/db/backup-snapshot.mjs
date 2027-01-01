@@ -68,7 +68,7 @@ function cleanupDirectory(dir) {
  * 发布一份完整快照。
  * @param {string} root 应用根
  * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number}, now:Date, includeCas?:boolean }} input
- * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings:string[]}
  *              | {ok:false,reason:string} | {ok:false,nothing:true},
  *              blobs:{count:number,copied:number,skipped:number,casIncluded:boolean,casDirPresent:boolean,casEmpty:{level:"info"|"warn", text:string}|null},
  *              artifacts:{count:number,copied:number,skipped:number},
@@ -175,7 +175,7 @@ export function publishBackupSnapshot(root, input) {
     cleanupFile(input.tmpFile);
     return { ok: false, reason: `发布快照失败：${messageOf(error)}` };
   }
-  /** @type {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+  /** @type {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings:string[]}
    *          | {ok:false,reason:string} | {ok:false,nothing:true}} */
   const appData = stagedApp.ok
     ? {
@@ -185,6 +185,7 @@ export function publishBackupSnapshot(root, input) {
         files: stagedApp.files,
         bytes: stagedApp.bytes,
         pruned: [],
+        warnings: stagedApp.warnings,
       }
     : { ok: false, nothing: true };
   return {

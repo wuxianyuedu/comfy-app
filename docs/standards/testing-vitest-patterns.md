@@ -937,10 +937,10 @@ C 只认「仓库根」这一档：扫 `src/`、`src-tauri/src`、`e2e` 的判�
 在同一时刻读同一份文档，所以文件级一棵 + `afterAll` 注销刚好对上那个粒度。
 
 **稀疏检出与预算**：文档引用判据的探针（`tests/product-doc-counts.test.ts`、
-`tests/check-doc-references.test.ts`）传 `DOC_GATE_PROBE_SPARSE`，只物化 `docs` / `scripts` /
-`tests` / `tools` / `src-tauri` / `.githooks`、根级配置文件与 `doc-facts` / 布局判据点名的
-`src` 源文件（约 1.7 千份，而非全仓 8 千多份）；`src` 其余与 `changelog.d` 不整目录检出，
-只靠存在性判据用到的目录用 `ensureDirs` 留一份占位文件 / 补空目录。探针用例用显式
+`tests/check-doc-references.test.ts`）传 `DOC_GATE_PROBE_SPARSE`，物化 `docs` / `scripts` /
+`tests` / `tools` / `src-tauri` / `.githooks` 与 `src` / `changelog.d` 两棵整目录树（`src` 须整棵：
+代码落点判据判的是文档点名落点与整棵 `src` 树的差集，只物化点名文件会造出一片假红）；
+与文档链无关的那几棵（`e2e` / `drizzle` / `public` 等）不物化。探针用例用显式
 `PROBE_TREE_TIMEOUT_MS`（不是全局 30s）把「建树慢到超时」与断言红分开；
 `createProbeTree` 把在册探针登记进 `activeProbes`，`afterEach` 调
 `disposeActiveProbeTrees()`、进程退出再兜底清一遍，超时打断 `finally` 时也不会把

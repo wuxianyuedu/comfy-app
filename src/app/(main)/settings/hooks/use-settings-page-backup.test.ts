@@ -12,6 +12,8 @@ const mutateResult: { value: unknown } = { value: {} };
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     setting: {
+      backupArtifactsCheck: { mutationOptions: () => ({ mutationKey: ["backupArtifactsCheck"] }) },
+      backupCancelRestore: { mutationOptions: () => ({ mutationKey: ["backupCancelRestore"] }) },
       backupCreate: { mutationOptions: () => ({ mutationKey: ["backupCreate"] }) },
       backupImportFromDir: { mutationOptions: () => ({ mutationKey: ["backupImportFromDir"] }) },
       backupList: {
