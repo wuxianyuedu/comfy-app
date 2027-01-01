@@ -10,6 +10,7 @@
 // （"Updater does not have any endpoints set."），不是返回 null；本客户端把它折成
 // 明确的「更新通道未配置」，不冒充「已是最新」。
 
+import { readStorageJson, removeStorageItem, writeStorageJson } from "~/lib/browser-storage";
 import { clamp } from "~/lib/clamp";
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
@@ -39,14 +40,66 @@ export type AppUpdateCheckResult = {
 export type AppUpdateInstallResult = {
   detail: string;
   ok: boolean;
+  /** 回滚点准备失败需要用户明确确认后才能继续安装。 */
+  requiresRollbackConfirmation?: boolean;
+  /** 本次安装缺少回滚点时的警告文案。 */
+  rollbackWarning?: string | null;
   /** 是否已触发安装/重启（Windows 端 install 后应用即退出）。 */
   triggered: boolean;
+};
+
+export type AppUpdateInstallOptions = {
+  /** 用户已确认在回滚点准备失败时仍继续安装（默认阻断）。 */
+  allowWithoutRollback?: boolean;
+};
+
+export type AppUpdateRollbackWarning = {
+  detail: string;
+  previousVersion: string;
+  targetVersion: string;
 };
 
 /** 下载进度回调：已下载字节 / 总字节（contentLength 可能为空）。 */
 export type AppUpdateProgress = (downloaded: number, total?: number) => void;
 
 const NOT_SHELL = "当前不在桌面壳内，无法检测应用更新";
+const ROLLBACK_WARNING_STORAGE_KEY = "comfyapp.update.rollbackMissing";
+
+function formatRollbackWarning(warning: AppUpdateRollbackWarning): string {
+  return `更新 ${warning.previousVersion} → ${warning.targetVersion} 未能记录回滚点：${warning.detail}。当前版本没有自动回滚保护。`;
+}
+
+function persistRollbackWarning(warning: AppUpdateRollbackWarning): string {
+  writeStorageJson(ROLLBACK_WARNING_STORAGE_KEY, warning);
+  return formatRollbackWarning(warning);
+}
+
+/** 读取上次「无回滚点」更新留下的持久警告；没有或数据不完整时返回 null。 */
+export function readAppUpdateRollbackWarning(): string | null {
+  const raw = readStorageJson<unknown>(ROLLBACK_WARNING_STORAGE_KEY, null);
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const detail = raw["detail"];
+  const previousVersion = raw["previousVersion"];
+  const targetVersion = raw["targetVersion"];
+  if (
+    typeof detail !== "string" ||
+    detail.trim() === "" ||
+    typeof previousVersion !== "string" ||
+    previousVersion.trim() === "" ||
+    typeof targetVersion !== "string" ||
+    targetVersion.trim() === ""
+  ) {
+    return null;
+  }
+  return formatRollbackWarning({ detail, previousVersion, targetVersion });
+}
+
+/** 清除持久化的「无回滚点」警告（用户确认已读，或后续成功记录回滚点）。 */
+export function clearAppUpdateRollbackWarning(): void {
+  removeStorageItem(ROLLBACK_WARNING_STORAGE_KEY);
+}
 
 /** 读取本机应用版本；失败不阻断检测，交由调用方展示「尚未读取」。 */
 async function readCurrentVersion(): Promise<string | null> {
@@ -132,7 +185,7 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
 
 /**
  * 安装更新前记录回滚点（备份当前可执行文件 + 写 pending 状态）。
- * 失败不阻断更新，但返回可读原因供调用方记录。
+ * 返回准备结果，由调用方决定是否继续（默认阻断，用户确认才可跳过）。
  */
 async function prepareAppUpdateRollback(
   targetVersion: string,
@@ -315,25 +368,64 @@ export async function confirmAppUpdateHealthy(
   };
 }
 
+function blockedByRollbackResult(warningText: string): AppUpdateInstallResult {
+  return {
+    ok: false,
+    triggered: false,
+    requiresRollbackConfirmation: true,
+    rollbackWarning: warningText,
+    detail: `回滚点准备失败，已阻止安装：${warningText}请确认后决定是否仍要继续。`,
+  };
+}
+
+async function clearPendingIfStillOldVersion(previousVersion: string): Promise<void> {
+  // 安装失败：仅当当前仍是旧版本在运行时才说明更新未落地，可以清除 pending；
+  // 版本已变化（部分生效）时保留回滚状态，交给下次启动守卫处理。
+  if (previousVersion === "") {
+    return;
+  }
+  const currentVersion = await readCurrentVersion();
+  if (currentVersion === previousVersion) {
+    await markAppUpdateHealthy();
+    clearAppUpdateRollbackWarning();
+  }
+}
+
 /**
- * 下载并安装应用更新，成功后重启应用使新版本生效。
- * reportProgress 用于视图层展示进度条。Windows 端 install 完成后应用会自行退出，
- * 因而本方法返回即表示已触发安装（不再等待应用事实退出）。
+ * 下载并安装应用更新。回滚点准备失败时默认阻断并要求调用方取得用户明确确认；
+ * 用户确认继续后在重启前展示警告并持久化「无回滚点」状态。安装成功后由用户
+ * 点击「重启应用」完成重启（Windows 端安装器通常会自行退出当前进程）。
  */
 export async function downloadAndInstallUpdate(
   reportProgress?: AppUpdateProgress,
+  options: AppUpdateInstallOptions = {},
 ): Promise<AppUpdateInstallResult> {
   if (!isDesktopShell()) {
     return { ok: false, triggered: false, detail: NOT_SHELL };
   }
+  let previousVersion = "";
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const update = await check();
     if (!update) {
       return { ok: false, triggered: false, detail: "未发现可用更新" };
     }
-    // 安装前先记录回滚点（备份当前可执行文件）。失败不阻断安装，但会在 detail 里暴露。
-    const rollback = await prepareAppUpdateRollback(update.version, update.currentVersion);
+    previousVersion = typeof update.currentVersion === "string" ? update.currentVersion.trim() : "";
+    const targetVersion = typeof update.version === "string" ? update.version.trim() : "";
+    const rollback = await prepareAppUpdateRollback(targetVersion, previousVersion);
+    let rollbackWarning: string | null = null;
+    if (!rollback.ok) {
+      const warning: AppUpdateRollbackWarning = {
+        detail: rollback.detail,
+        previousVersion: previousVersion === "" ? "未知版本" : previousVersion,
+        targetVersion: targetVersion === "" ? "未知版本" : targetVersion,
+      };
+      const warningText = formatRollbackWarning(warning);
+      if (options.allowWithoutRollback !== true) {
+        return blockedByRollbackResult(warningText);
+      }
+      rollbackWarning = persistRollbackWarning(warning);
+    }
     let downloaded = 0;
     let total: number | undefined;
     await update.downloadAndInstall(
@@ -348,16 +440,21 @@ export async function downloadAndInstallUpdate(
       },
       { restartAfterInstall: true },
     );
-    // Windows 下 install 成功后会退出应用；走到这里说明未自动重启（非 Windows），
-    // 成功安装后交由调用方决定是否显式 relaunch。
-    const suffix = rollback.ok ? "" : `（回滚点未记录：${rollback.detail}）`;
-    return { ok: true, triggered: true, detail: `更新已安装并重启${suffix}` };
+    if (rollback.ok) {
+      clearAppUpdateRollbackWarning();
+    }
+    const suffix = rollbackWarning === null ? "" : `（警告：${rollbackWarning}）`;
+    return {
+      ok: true,
+      triggered: true,
+      rollbackWarning,
+      detail: `更新已安装，请点击「重启应用」完成重启${suffix}`,
+    };
   } catch (error) {
     if (isUpdateChannelUnconfiguredError(error)) {
       return { ok: false, triggered: false, detail: UPDATE_CHANNEL_UNCONFIGURED };
     }
-    // 安装失败：旧版本仍在，清除 pending 回滚状态（best-effort）。
-    await markAppUpdateHealthy();
+    await clearPendingIfStillOldVersion(previousVersion);
     return {
       ok: false,
       triggered: false,
