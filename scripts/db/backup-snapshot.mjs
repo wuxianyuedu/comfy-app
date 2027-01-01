@@ -70,8 +70,7 @@ function cleanupDirectory(dir) {
  * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number}, now:Date, includeCas?:boolean }} input
  * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
  *              | {ok:false,reason:string} | {ok:false,nothing:true},
- *              blobs:{count:number,copied:number,skipped:number,casIncluded:boolean,
- *                     casDirPresent:boolean,casEmpty:{level:"info"|"warn", text:string}|null},
+ *              blobs:{count:number,copied:number,skipped:number,casIncluded:boolean,casDirPresent:boolean,casEmpty:{level:"info"|"warn", text:string}|null},
  *              artifacts:{count:number,copied:number,skipped:number},
  *              manifest:unknown, manifestPath:string|null }
  *          | { ok:false, reason:string }}
@@ -195,10 +194,9 @@ export function publishBackupSnapshot(root, input) {
       count: cas.blobs.length,
       copied: cas.copied,
       skipped: cas.skipped,
-      /* CAS 这一半的读数：这一份有没有去读共享存储根（退路备份跳过它）、根下有没有对象
-       * 目录、0 个素材时按什么档说明（默认根空 = info；已配置的根缺对象目录 = warn）。
-       * 挂在 `blobs` 上是因为 `db-backup-core.mjs` 已在 R5 收缩棘轮的 500 行上限之外，
-       * 不许多一行 —— 透传由 `blobs: published.blobs` 那一句天然完成。 */
+      /* CAS 这一半的读数：这一份有没有去读共享存储根（退路备份跳过它）、根下有没有对象目录、
+       * 0 个素材时按什么档说明（默认根空 = info；已配置的根缺对象目录 = warn）。挂在 `blobs`
+       * 上是因为 `db-backup-core.mjs` 在 R5 收缩棘轮的「不得增长」里，透传由 `blobs` 那一句完成。 */
       casIncluded: cas.included,
       casDirPresent: cas.casDirPresent ?? false,
       casEmpty: cas.casEmpty ?? null,

@@ -171,7 +171,7 @@ export function listCasObjects(objectsRoot) {
  *   objectsRoot: string, casDirPresent: boolean }
  *   | { ok: false, reason: string }}
  */
-function resolveCasStorageRoot(appRoot, options = {}) {
+export function resolveCasStorageRoot(appRoot, options = {}) {
   let resolved;
   try {
     resolved = resolveGeneratedStorage(appRoot, process.env);

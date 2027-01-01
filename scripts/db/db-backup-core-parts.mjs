@@ -42,8 +42,9 @@ export function backupDir(root) {
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
  *             | {ok:false,reason:string} | {ok:false,nothing:true},
- *   blobs?: {count:number,copied:number,skipped:number, casIncluded?: boolean,
- *            casDirPresent?: boolean, casEmpty?: {level:"info"|"warn", text:string} | null} }
+ *   blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,
+ *            casEmpty?:{level:"info"|"warn",text:string}|null},
+ *   artifacts?: {count:number,copied:number,skipped:number} }
  *   | { ok: false, reason: string }} BackupResult
  */
 
@@ -125,34 +126,6 @@ export function readRestoreReport(root) {
     artifactsNote: typeof record["artifactsNote"] === "string" ? record["artifactsNote"] : "",
     artifactsRestored,
     missingArtifacts: missing,
-  };
-}
-
-/**
- * 一份备份的 CAS 素材读数行（0 个 / 正常分别怎么说）。
- *
- * 0 个素材时按「空的原因」分档：默认根还没素材入库是正常的（info，但仍把读数讲出来）；
- * 已配置的共享存储根里找不到对象目录是可疑的（warn：盘可能挂成空壳或 root 指错）。
- * @param {BackupResult} result
- * @returns {{ level: "info" | "warn", line: string } | null}
- */
-function casReadout(result) {
-  if (!result.ok || result.blobs === undefined || result.blobs.casIncluded === false) {
-    return null;
-  }
-  const { count, copied, skipped, casEmpty } = result.blobs;
-  if (count === 0) {
-    const empty = casEmpty ?? null;
-    const level = empty?.level ?? "warn";
-    const text = empty?.text ?? "存储根里没有 CAS 素材";
-    return {
-      level,
-      line: `${level === "warn" ? "⚠ " : ""}这一份备份不含 CAS 素材（0 个）：${text}`,
-    };
-  }
-  return {
-    level: "info",
-    line: `已备份共享素材：${String(count)} 个 CAS 素材（复用 ${String(skipped)} / 复制 ${String(copied)}）`,
   };
 }
 
@@ -285,6 +258,34 @@ export function messageOf(error) {
     return `${String(error.code)}${"message" in error ? ` ${String(error.message)}` : ""}`;
   }
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 一份备份的 CAS 素材读数行（0 个 / 正常分别怎么说）。
+ *
+ * 0 个素材时按「空的原因」分档：默认根还没素材入库是正常的（info，但仍把读数讲出来）；
+ * 已配置的共享存储根里找不到对象目录是可疑的（warn：盘可能挂成空壳或 root 指错）。
+ * @param {BackupResult} result
+ * @returns {{ level: "info" | "warn", line: string } | null}
+ */
+function casReadout(result) {
+  if (!result.ok || result.blobs === undefined || result.blobs.casIncluded === false) {
+    return null;
+  }
+  const { count, copied, skipped, casEmpty } = result.blobs;
+  if (count === 0) {
+    const empty = casEmpty ?? null;
+    const level = empty?.level ?? "warn";
+    const text = empty?.text ?? "存储根里没有 CAS 素材";
+    return {
+      level,
+      line: `${level === "warn" ? "⚠ " : ""}这一份备份不含 CAS 素材（0 个）：${text}`,
+    };
+  }
+  return {
+    level: "info",
+    line: `已备份共享素材：${String(count)} 个 CAS 素材（复用 ${String(skipped)} / 复制 ${String(copied)}）`,
+  };
 }
 
 /**

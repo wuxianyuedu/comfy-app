@@ -17,3 +17,6 @@
 - 用例：`tests/db-backup-cas.test.ts` 补「存储根缺失不轮转旧备份 / 不建失联目录」「标记缺失或
   无效」「默认根真空 vs 配置根缺对象目录」「恢复拒绝写入失联根 / 整个不存在的根」；
   `tests/db-backup-notice.test.ts` 与 `use-settings-page-backup.test.ts` 钉提示文案。
+- **generated 产物备份 / 恢复 / 巡检复用同一份存储根校验**：`backup-artifacts.mjs` 原先自建
+  `activeStorageRoot`（只解析路径、不校验根），现改走 `resolveCasStorageRoot` —— 共享存储根失联时
+  备份失败（不按「0 个产物」成功）、恢复拒绝写入不创建挂载点目录、巡检报出根不可用。
