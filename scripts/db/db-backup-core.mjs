@@ -32,131 +32,53 @@ import { DatabaseSync } from "node:sqlite";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
 import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
-import { cleanupUnreferencedBackupObjects, validateBackupManifest } from "./backup-manifest.mjs";
+import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artifacts.mjs";
+import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
+import { validateBackupManifest } from "./backup-manifest.mjs";
 import { backupTargetTaken, publishBackupSnapshot } from "./backup-snapshot.mjs";
 import { swapInDatabaseFile } from "./db-restore-swap.mjs";
 import {
+  BACKUP_DIR,
   BACKUP_KEEP,
+  backupDir,
   backupFileName,
   backupNotice,
   cleanup,
+  listBackups,
   messageOf,
   parseBackupFileName,
+  readRestoreReport,
   restoreNotice,
+  selectBackupsToPrune,
+  writeRestoreReport,
 } from "./db-backup-core-parts.mjs";
 
 export {
+  BACKUP_DIR,
   BACKUP_KEEP,
+  backupDir,
   backupFileName,
   backupNotice,
+  listBackups,
   parseBackupFileName,
+  readRestoreReport,
+  selectBackupsToPrune,
   cleanupUnreferencedBackupObjects,
   restoreNotice,
 };
 
 /** @typedef {import("./db-backup-core-parts.mjs").ParsedBackupName} ParsedBackupName */
 
-/** 备份落点（相对应用根）：`<应用根>/data/backups/`。
- *
- *  为什么是 `data/`：它**已经就是**本机私有状态的既定落点（`data/app-settings.json`、
- *  `data/llm-secret.key`、`data/runtime-secret.json` 都在这层），`.gitignore` 收
- *  `/data/`，`standalone-private-inputs.mjs` 的 `PRIVATE_INPUTS` 还会把它从分发
- *  产物里剥掉。
- *
- *  **为什么不放「项目根旁边」**：生产里 `process.cwd()` 就是**安装目录**
- *  （NSIS per-user 装到 `%LOCALAPPDATA%\<产品名>`），而下一次安装 / 更新会覆盖
- *  安装清单里的文件 —— 备份放那儿会被一次升级带走。 */
-export const BACKUP_DIR = path.join("data", "backups");
-
-/** 一次备份落点的绝对目录。
- *  @param {string} root 应用根
- *  @returns {string} */
-export function backupDir(root) {
-  return path.join(root, BACKUP_DIR);
-}
-
-/**
- * 按保留份数挑出「该删的那批」（纯函数，不碰磁盘）。
- *
- * 排序三级：时刻新→前；同秒按 ordinal 大→前；再同则按名字倒序（保证确定性）。
- * 只收认得出的备份名 —— 别的文件一律不动（用户丢进来的东西不许被程序删）。
- *
- * @param {string[]} names 目录里的文件名
- * @param {number} [keep]
- * @param {readonly string[]} [protect] **绝不删**的名字（恢复换文件时用：
- *   那份正在被恢复的备份不能被紧接着做退路备份的轮转删掉 —— 否则
- *   「先备份、再复制」这个顺序会在中间把源文件弄丢）
- * @returns {string[]} 该删的文件名（新→旧之外的那批）
- */
-export function selectBackupsToPrune(names, keep = BACKUP_KEEP, protect = []) {
-  /** @type {{ name: string, parsed: ParsedBackupName }[]} */
-  const known = [];
-  for (const name of names) {
-    const parsed = parseBackupFileName(name);
-    if (parsed !== null) {
-      known.push({ name, parsed });
-    }
-  }
-  known.sort((a, b) => {
-    const at = a.parsed.startedAt ?? 0;
-    const bt = b.parsed.startedAt ?? 0;
-    if (at !== bt) {
-      return bt - at;
-    }
-    if (a.parsed.ordinal !== b.parsed.ordinal) {
-      return b.parsed.ordinal - a.parsed.ordinal;
-    }
-    return b.name.localeCompare(a.name);
-  });
-  /** 被保护的名字**不占保留份数**：它不是「最近 N 份」里的一份，是必须留着的。 */
-  const protectedSet = new Set(protect);
-  const candidates = known.filter((e) => !protectedSet.has(e.name));
-  return candidates.slice(Math.max(0, keep)).map((e) => e.name);
-}
-
 /**
  * @typedef {{ name: string, file: string, size: number, at: number | null }} BackupEntry
  */
-
-/**
- * 列出现有备份（新→旧），只含认得出的名字。
- *
- * @param {string} root 应用根
- * @returns {BackupEntry[]}
- */
-export function listBackups(root) {
-  const dir = backupDir(root);
-  let names;
-  try {
-    names = fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
-  /** @type {BackupEntry[]} */
-  const entries = [];
-  for (const name of names) {
-    const parsed = parseBackupFileName(name);
-    if (parsed === null) {
-      continue;
-    }
-    const file = path.join(dir, name);
-    let size;
-    try {
-      size = fs.statSync(file).size;
-    } catch {
-      continue; // 恰好被轮转删掉 / 读不到：不算可选备份
-    }
-    entries.push({ name, file, size, at: parsed.startedAt });
-  }
-  entries.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  return entries;
-}
 
 /**
  * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
  *         | {ok:false,reason:string} | {ok:false,nothing:true}} AppDataBackupResult
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number},
+ *              artifacts?: {count:number,copied:number,skipped:number},
  *              copied?: number, skipped?: number, manifest?: unknown, manifestFile?: string|null }
  *         | { ok: false, reason: string }} BackupResult
  */
@@ -269,6 +191,7 @@ export function createBackup(root, options = {}) {
     blobs: published.blobs,
     copied: published.blobs.copied,
     skipped: published.blobs.skipped,
+    artifacts: published.artifacts,
     manifest: published.manifest,
     manifestFile: published.manifestPath,
   };
@@ -472,7 +395,8 @@ export function readRestoreRequest(root) {
 
 /**
  * @typedef {{ status: "nothing-to-do" }
- *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string }
+ *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
+ *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
  *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean }} RestoreResult
  */
 
@@ -499,6 +423,22 @@ export function readRestoreRequest(root) {
  * @returns {RestoreResult}
  */
 export function applyPendingRestore(root, options = {}) {
+  const result = restorePending(root, options);
+  /* 恢复的结论落盘一份：换文件发生在启动链（那时还没有界面），设置页只能读这份读数
+   * 才知道「上一次恢复把什么缺了」。空转（绝大多数启动）不写，免得每次启动都刷一遍。 */
+  if (result.status !== "nothing-to-do") {
+    writeRestoreReport(root, result, options.now);
+  }
+  return result;
+}
+
+/**
+ * `applyPendingRestore` 的本体（不含「落盘恢复结论」那一步），别名只给本文件用。
+ * @param {string} root 应用根
+ * @param {{ databaseUrl?: string | undefined, now?: Date | undefined }} options
+ * @returns {RestoreResult}
+ */
+function restorePending(root, options = {}) {
   const request = readRestoreRequest(root);
   if (request === null) {
     return { status: "nothing-to-do" };
@@ -558,6 +498,18 @@ export function applyPendingRestore(root, options = {}) {
     };
   }
 
+  /* `generated/` 下非 CAS 的产物（任务产物 / 成片 / 素材）按清单写回存储根。
+   * 与 CAS 同档：失败就别换库 —— 换了库而产物没回来，用户看到的是「记录都在、图没了」，
+   * 那正是这份备份要修的东西。清单缺席（旧快照）= 空数组，行为与以前一致。 */
+  const artifactsRestore = restoreBackupArtifacts(root, manifestCheck.manifest?.artifacts ?? []);
+  if (!artifactsRestore.ok) {
+    return {
+      status: "failed",
+      from,
+      reason: `恢复任务产物失败（${artifactsRestore.reason}），数据库未改动`,
+    };
+  }
+
   /* 换主库是原子的：新文件准备 + 校验完再挪旧三件、换上新文件，任一步失败都
    * 回到换之前那份库（含 WAL / SHM）—— 见 `db-restore-swap.mjs`。 */
   const swapped = swapInDatabaseFile(source, dbFile);
@@ -588,6 +540,18 @@ export function applyPendingRestore(root, options = {}) {
     appDataNote = appData.note;
   }
 
+  /* 库换好之后回头点一遍：库里引用的产物在盘上是不是都在。备份没覆盖到的（旧快照 /
+   * 用户清过产物目录 / 存储在另一个根）会在这里被数出来，而不是等用户翻历史页发现
+   * 一堆「图片不可用」。这一步只出读数，不改「恢复成功」这个结论。 */
+  const missing = auditReferencedArtifacts(root, dbFile);
+  const artifactsNote = missing.ok
+    ? missing.missing.length === 0
+      ? ""
+      : `库里引用的产物有 ${String(missing.missing.length)} 个在盘上缺失（共 ${String(missing.total)} 个引用）：` +
+        `${missing.missing.slice(0, 3).join("、")}${missing.missing.length > 3 ? " …" : ""}。` +
+        "这些文件没进这份备份或已被清理 —— 重新做一份备份前请先确认产物目录（generated/）完整。"
+    : `校验库里引用的产物失败：${missing.reason}`;
+
   /* 标记用完即销：换完还留着它，下一次启动会把同一份备份再覆盖一遍 —— 而那时
    * 用户已经在新库上干了一天的活。 */
   try {
@@ -597,7 +561,15 @@ export function applyPendingRestore(root, options = {}) {
      * 当时的库备份下来 —— 数据不丢，只是多一步。 */
   }
 
-  return { status: "restored", from, safetyBackup: safety, appDataNote };
+  return {
+    status: "restored",
+    from,
+    safetyBackup: safety,
+    appDataNote,
+    artifactsNote,
+    artifactsRestored: artifactsRestore.restored,
+    missingArtifacts: missing.ok ? missing.missing : [],
+  };
 }
 
 /**

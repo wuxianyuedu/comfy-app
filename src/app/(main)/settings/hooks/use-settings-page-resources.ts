@@ -79,6 +79,7 @@ export function useSettingsPageResources(input: SettingsPageResourcesInput) {
     backups: backup.backups,
     appDataBackups: backup.appDataBackups,
     pendingRestore: backup.pending,
+    lastRestore: backup.lastRestore,
     backupListLoading: backup.loading,
     backupListError: backup.backupListError,
     retryBackupList: backup.retryBackupList,
