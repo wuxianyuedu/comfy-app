@@ -11,13 +11,13 @@ import { UnsafeOutboundUrlError, safeFetch } from "~/lib/network/outbound-url.se
 
 /** 一次被替身服务收到的请求（只记与凭据边界有关的字段）。 */
 type Seen = {
+  accept: string | undefined;
+  apiKey: string | undefined;
+  auth: string | undefined;
+  body: string;
+  cookie: string | undefined;
   method: string;
   url: string;
-  auth: string | undefined;
-  cookie: string | undefined;
-  apiKey: string | undefined;
-  accept: string | undefined;
-  body: string;
 };
 
 const servers: Array<Server> = [];
@@ -27,7 +27,9 @@ afterEach(async () => {
     servers.map(
       (server) =>
         new Promise<void>((resolve) => {
-          server.close(() => resolve());
+          server.close(() => {
+            resolve();
+          });
         }),
     ),
   );

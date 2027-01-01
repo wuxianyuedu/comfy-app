@@ -43,13 +43,13 @@ export function isCredentialHeaderName(name: string): boolean {
 /** 摘掉凭据头，保留调用方给的 headers 形状（`Headers` / 元组数组 / 普通对象）。 */
 export function stripCredentialHeaders(headers: HeadersInit): HeadersInit {
   if (headers instanceof Headers) {
-    const copy = new Headers(headers);
-    // 先收名单再删：一边遍历 Headers 迭代器一边 delete 的行为依赖实现
-    for (const name of Array.from(copy.keys())) {
-      if (isCredentialHeaderName(name)) {
-        copy.delete(name);
+    // 重建一份：一边遍历 Headers 迭代器一边 delete 的行为依赖实现
+    const copy = new Headers();
+    headers.forEach((value, name) => {
+      if (!isCredentialHeaderName(name)) {
+        copy.set(name, value);
       }
-    }
+    });
     return copy;
   }
   if (Array.isArray(headers)) {
