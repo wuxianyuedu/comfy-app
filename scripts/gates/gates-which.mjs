@@ -57,23 +57,42 @@ import { matchDocReading } from "../docs/doc-reading-map.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "../affected-tests/fixed-structural-tests.mjs";
 import { GATES } from "./quality-gate.mjs";
 import { e2eSection, mapE2eSelection } from "./e2e-which.mjs";
+import {
+  TAG,
+  docsSection as renderDocsSection,
+  reportJson,
+  testsSection as renderTestsSection,
+} from "./gates-which-render.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
-const TAG = "[gates:which]";
+/* TAG 从 `gates-which-render.mjs` import（那一节与本文件共用同一枚，别在这里再写一份字面量）。 */
 
 /**
- * 解析参数。只认 `--changed <路径…>`。
+ * 解析参数：`--changed <路径…>`，加上三枚**输出形态**旗标（都不改判据）。
+ *
+ *   · `--full-list` 把用例那一整份名单铺开（默认只给按目录聚合的摘要 —— 一个文件
+ *     的改动能拉出几百份用例，整行铺开会把终端淹掉）；
+ *   · `--json` 机器可读：整份 JSON（含完整名单）打在 stdout，退出码语义不变；
+ *   · `--json` 与 `--full-list` 可以同给（`--json` 本来就带全量名单，另一枚被忽略）。
  *
  * @param {string[]} argv
- * @returns {{changed: string[] | null, help: boolean, unknown: string[]}}
+ * @returns {{changed: string[] | null, help: boolean, unknown: string[], fullList: boolean, json: boolean}}
  */
 export function parseArgs(argv) {
-  /** @type {{changed: string[] | null, help: boolean, unknown: string[]}} */
-  const out = { changed: null, help: false, unknown: [] };
+  /** @type {{changed: string[] | null, help: boolean, unknown: string[], fullList: boolean, json: boolean}} */
+  const out = { changed: null, help: false, unknown: [], fullList: false, json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
     if (a === "--help" || a === "-h") {
       out.help = true;
+      continue;
+    }
+    if (a === "--full-list") {
+      out.fullList = true;
+      continue;
+    }
+    if (a === "--json") {
+      out.json = true;
       continue;
     }
     if (a === "--changed") {
@@ -324,43 +343,6 @@ function gatesSection(changed) {
 }
 
 /**
- * 用例那一节。
- *
- * @param {string[]} changed
- * @returns {{lines: string[], ok: boolean}}
- */
-function testsSection(changed) {
-  const got = affectedTests(changed);
-  if (!got.ok) {
-    const lines = [
-      `${TAG} 用例（来自 scripts/affected-tests/affected-tests.mjs 的判决链）：⚠ 没取到读数（${got.reason}）—— 这不是「不用跑」`,
-    ];
-    for (const line of `${got.stdout}${got.stderr}`.trim().split("\n").filter(Boolean)) {
-      lines.push(`  │ ${line}`);
-    }
-    return { lines, ok: false };
-  }
-  const { mode, tests, reasons } = got.result;
-  const extra = tests.filter((t) => !FIXED_STRUCTURAL_TESTS.includes(t)).length;
-  const lines = [
-    `${TAG} 用例（来自 scripts/affected-tests/affected-tests.mjs 的判决链）`,
-    `  · 模式 ${mode}${mode === "all" ? "（放弃收窄：固定清单全跑 + 本次变更命中，不是全量）" : "（增量面）"}` +
-      ` · 共 ${tests.length} 份（固定清单 ${tests.length - extra} + 受影响 ${extra}）`,
-  ];
-  if (typeof reasons["note"] === "string") {
-    lines.push(`  · 说明：${reasons["note"]}`);
-  }
-  if (typeof reasons["faceSkipped"] === "string") {
-    lines.push(`  · 固定清单按输入面跳过：${reasons["faceSkipped"].split(" ").join(" / ")}`);
-  }
-  if (typeof reasons["skipped"] === "string") {
-    lines.push(`  · 已知基线红剔除：${reasons["skipped"].split(" ").join(" / ")}`);
-  }
-  lines.push(`  · 名单：${tests.join(" ")}`);
-  return { lines, ok: true };
-}
-
-/**
  * E2E 那一节（ISSUE #4876）：按改动面给出相关 spec 与可复跑命令。
  *
  * 只转述 `e2e:which` 的映射，不在这一层另立判定；它是「建议跑」，不是「已跑」。
@@ -369,37 +351,6 @@ function testsSection(changed) {
  */
 function e2eForGates(changed) {
   return e2eSection(changed, mapE2eSelection(changed));
-}
-
-/**
- * 规范那一节。
- *
- * @param {string[]} changed
- * @returns {string[]}
- */
-function docsSection(changed) {
-  const { matched, actionOnly } = matchDocReading(changed);
-  const lines = [
-    `${TAG} 规范（AGENTS.md「强制先读规范文档的改动范围」的机器可读副本：scripts/docs/doc-reading-map.mjs）`,
-  ];
-  if (matched.length === 0) {
-    lines.push(
-      "  · 按路径一行都没命中 —— 表里没有为这批文件登记必读章节（不等于没有约定，下面那两条仍要对照）",
-    );
-  }
-  for (const entry of matched) {
-    lines.push(
-      `  · ${entry.scope} → ${entry.doc} ${entry.spec}${entry.when ? `（${entry.when}）` : ""}`,
-    );
-  }
-  if (actionOnly.length > 0) {
-    lines.push(
-      `  · 按**动作**判断、路径匹配不出来的（自己对照）：${actionOnly
-        .map((e) => `${e.scope}（${e.when}）→ ${e.doc} ${e.spec}`)
-        .join("；")}`,
-    );
-  }
-  return lines;
 }
 
 /**
@@ -439,12 +390,14 @@ export function resolveFace(changed, deps = {}) {
  * @returns {number} 退出码
  */
 export function main(argv = process.argv.slice(2)) {
-  const { changed, help, unknown } = parseArgs(argv);
+  const { changed, help, unknown, fullList, json } = parseArgs(argv);
   if (help) {
     process.stdout.write(
       "用法：\n" +
         "  pnpm gates:which                      按当前分支相对基线的改动面答三问\n" +
         "  pnpm gates:which --changed <路径>…    用显式名单（改名旧侧要自己一并给出）\n" +
+        "  pnpm gates:which --full-list          用例那一节铺开整份名单（默认只给按目录聚合的摘要）\n" +
+        "  pnpm gates:which --json               机器可读：整份读数打在 stdout（含完整名单），退出码同上\n" +
         "  （输出含 E2E 那节；详细命令见 pnpm e2e:which）\n" +
         "退出码：0 = 三问都有读数；2 = 没有结论（改动面为空 / 取不到基线 / 用例链读不到 / 不认识的参数）\n",
     );
@@ -452,7 +405,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   if (unknown.length > 0) {
     process.stderr.write(
-      `${TAG} 不认识的参数：${unknown.join(" / ")} —— 本入口只认 --changed <路径…>；` +
+      `${TAG} 不认识的参数：${unknown.join(" / ")} —— 本入口只认 --changed <路径…> / --full-list / --json；` +
         "拼错的旗标不会生效，退 2 表示这次什么都没查（不是「没有问题」）\n",
     );
     return 2;
@@ -483,12 +436,34 @@ export function main(argv = process.argv.slice(2)) {
     );
     return 2;
   }
-  process.stdout.write(`${TAG} 改动面：${files.length} 个路径（${face.via}）\n`);
+  /* 人读面先念一行「这份读数是按什么改动面算的」；机器面（`--json`）不许它混进
+   * stdout —— 那会让 `JSON.parse` 在任何调用方那里当场炸。 */
+  if (!json) {
+    process.stdout.write(`${TAG} 改动面：${files.length} 个路径（${face.via}）\n`);
+  }
 
   const gates = gatesSection(files);
-  const tests = testsSection(files);
-  const docs = docsSection(files);
+  /* 用例那一节住在 `gates-which-render.mjs`（默认摘要 / `--full-list` / `--json` 的排版
+   * 都在那边）；取数仍走这里这条判决链，本文件不另算一遍。 */
+  const tests = renderTestsSection(affectedTests(files), {
+    fullList,
+    fixedStructural: FIXED_STRUCTURAL_TESTS,
+  });
+  const docs = renderDocsSection(matchDocReading(files));
   const e2e = e2eForGates(files);
+  const exitCode = gates.ok && tests.ok ? 0 : 2;
+  /* 机器面：整份结构化读数（含完整用例名单）打在 stdout，退出码语义一字不变。
+   * 人读面在默认档只给摘要 —— 两种形态共用上面这几节，不另算一遍。 */
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify(
+        reportJson({ changed: files, via: face.via, gates, tests, docs, e2e, exitCode }),
+        null,
+        2,
+      )}\n`,
+    );
+    return exitCode;
+  }
   for (const line of [...gates.lines, ...tests.lines, ...docs, ...e2e]) {
     process.stdout.write(`${line}\n`);
   }
@@ -498,7 +473,7 @@ export function main(argv = process.argv.slice(2)) {
       `${TAG} 边界：用例那一半判的是**静态 import 图**，运行时拼出来的路径抓不到（§13.5.8）` +
       "⇒ 给的是增量面，不是全量凭证（全量 = `pnpm test` / `pnpm check:all`）。\n",
   );
-  return gates.ok && tests.ok ? 0 : 2;
+  return exitCode;
 }
 
 // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
