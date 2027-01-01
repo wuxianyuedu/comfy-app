@@ -32,8 +32,6 @@ export type PendingRestore = {
  *  同一份读数里两件事：`databaseRestored` = 库换好了、本机应用数据没换（界面要念出来），
  *  以及恢复后库里引用的产物缺了几个（「恢复完了」不等于「东西都在」）。 */
 export type LastRestore = {
-  /** 库已换好（`status: "failed"` 时靠它区分「只成了一半」与「什么都没成」）。 */
-  databaseRestored: boolean;
   /** 同套的本机应用数据备份目录名（这份恢复没带应用数据时 null）。 */
   appDataDir: string | null;
   /** 真的拷回了几份应用数据文件（没恢复这一半时 null）。 */
@@ -43,10 +41,12 @@ export type LastRestore = {
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
   appDataNote: string;
+  artifactsNote: string;
   /** 库里引用的产物总数。 */
   artifactsRestored: number;
-  artifactsNote: string;
   at: string | null;
+  /** 库已换好（`status: "failed"` 时靠它区分「只成了一半」与「什么都没成」）。 */
+  databaseRestored: boolean;
   from: string | null;
   /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
   missingArtifacts: Array<string>;
