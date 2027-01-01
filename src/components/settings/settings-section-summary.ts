@@ -15,7 +15,7 @@ export const TREE_GROUPS: Array<{
 }> = [
   { label: "模型", sections: ["llmLocal", "llmRemote"] },
   { label: "后端", sections: ["comfyui"] },
-  { label: "数据", sections: ["database", "backup", "dataLocation", "sizePresets"] },
+  { label: "数据", sections: ["database", "backup", "dataLocation", "sizePresets", "trash"] },
   { label: "应用", sections: ["appearance", "sidebar", "appUpdate", "exit", "agent"] },
   { label: "诊断", sections: ["logs", "objectInfoCache"] },
 ];
@@ -43,6 +43,7 @@ const SECTION_SUMMARY: Record<Section, string> = {
   agent: "应用内 MCP 地址与随包 CLI 路径、示例命令（一键复制）",
   logs: "日志面板里显示哪几类来源",
   objectInfoCache: "COMBO 候选的三层缓存、版本与来源，排查候选缺失",
+  trash: "项目回收站：保留期与配额、批次清单、恢复与清空",
 };
 
 /** 取一个分区的说明。查不到时给通用兜底（新增分区忘了补文案不该让标题行空着）。 */

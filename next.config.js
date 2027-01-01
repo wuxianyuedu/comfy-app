@@ -215,6 +215,7 @@ const config = {
       "./log/**",
       "./temp/**",
       "./run/**",
+      "./.comfyui-trash/**",
       "./dist/**",
       "./build-launcher*/**",
       "./start-tauri*/**",

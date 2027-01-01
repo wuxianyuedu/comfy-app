@@ -25,6 +25,7 @@ import { auditRouter } from "~/server/api/routers/audit";
 import { changeRequestRouter } from "~/server/api/routers/change-request";
 import { shareRouter } from "~/server/api/routers/share";
 import { farmRouter } from "~/server/api/routers/farm";
+import { trashRouter } from "~/server/api/routers/trash";
 
 /**
  * 服务端主路由：`/api/routers` 新增路由须在此手工登记，登记即欠「执行者」（测试能真调用，E3 照出
@@ -58,6 +59,7 @@ export const appRouter = createTRPCRouter({
   changeRequest: changeRequestRouter,
   share: shareRouter,
   farm: farmRouter,
+  trash: trashRouter,
 });
 
 // 对外导出 API 的类型定义
