@@ -153,6 +153,8 @@ describe("CAS 增量备份与恢复", () => {
       algorithm: "sha256",
       blobCount: 1,
       totalBytes: firstBlob.size,
+      artifactCount: 0,
+      artifactBytes: 0,
     });
     expect(manifest1.database.file).toBe(first.name);
     expect(manifest1.database.tables).toBeGreaterThan(0);

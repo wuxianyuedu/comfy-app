@@ -1,9 +1,34 @@
 import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+
+/** 上一次恢复的结果落盘文件（`data/backups/last-restore.json`）：设置页据此说出
+ *  「上次恢复把什么缺了」—— 换文件发生在启动链（那时还没有界面），读数只能落盘。 */
+export const RESTORE_REPORT_FILE = "last-restore.json";
 
 /** 保留份数（建议默认②：最近 3 份）。
  *
  *  迁移不常有，3 份足够覆盖「连着两次迁移都出事」，又不会让 `data/` 长成第二个库。 */
 export const BACKUP_KEEP = 3;
+
+/** 备份落点（相对应用根）：`<应用根>/data/backups/`。
+ *
+ *  为什么是 `data/`：它**已经就是**本机私有状态的既定落点（`data/app-settings.json`、
+ *  `data/llm-secret.key`、`data/runtime-secret.json` 都在这层），`.gitignore` 收
+ *  `/data/`，`standalone-private-inputs.mjs` 的 `PRIVATE_INPUTS` 还会把它从分发
+ *  产物里剥掉。
+ *
+ *  **为什么不放「项目根旁边」**：生产里 `process.cwd()` 就是**安装目录**
+ *  （NSIS per-user 装到 `%LOCALAPPDATA%\<产品名>`），而下一次安装 / 更新会覆盖
+ *  安装清单里的文件 —— 备份放那儿会被一次升级带走。 */
+export const BACKUP_DIR = path.join("data", "backups");
+
+/** 一次备份落点的绝对目录。
+ *  @param {string} root 应用根
+ *  @returns {string} */
+export function backupDir(root) {
+  return path.join(root, BACKUP_DIR);
+}
 
 /**
  * @typedef {{ startedAt: number | null, ordinal: number }} ParsedBackupName
@@ -21,6 +46,87 @@ export const BACKUP_KEEP = 3;
  *            casDirPresent?: boolean, casEmpty?: {level:"info"|"warn", text:string} | null} }
  *   | { ok: false, reason: string }} BackupResult
  */
+
+/**
+ * 上一次恢复结果的落盘路径。
+ * @param {string} root 应用根
+ * @returns {string}
+ */
+export function restoreReportPath(root) {
+  return path.join(backupDir(root), RESTORE_REPORT_FILE);
+}
+
+/**
+ * 把恢复结果落成一份可被设置页读到的读数（只留判断用得上的那几格，不落绝对路径）。
+ * 写失败不覆盖恢复结论：这里是「说明」而不是「动作」，启动日志那一行同样在场。
+ * @param {string} root 应用根
+ * @param {{ status: string, from?: string | null, safetyBackup?: string | null,
+ *           reason?: string, appDataNote?: string, artifactsNote?: string,
+ *           artifactsRestored?: number, missingArtifacts?: string[] }} result
+ * @param {Date} [now]
+ * @returns {void}
+ */
+export function writeRestoreReport(root, result, now = new Date()) {
+  const file = restoreReportPath(root);
+  const report = {
+    status: result.status,
+    at: now.toISOString(),
+    from: result.from ?? null,
+    safetyBackup: result.safetyBackup ?? null,
+    reason: result.reason ?? null,
+    appDataNote: result.appDataNote ?? "",
+    artifactsNote: result.artifactsNote ?? "",
+    artifactsRestored: result.artifactsRestored ?? 0,
+    missingArtifacts: result.missingArtifacts ?? [],
+  };
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  } catch (error) {
+    /* 落盘失败不改变恢复结论（硬规则 4：失败路径仍要留下原因），这里把它念到 stderr。 */
+    process.stderr.write(`[db-backup] 恢复读数没能落盘（${file}）：${messageOf(error)}\n`);
+  }
+}
+
+/**
+ * 读上一次恢复的读数；没有 / 读不通一律 null。
+ * @param {string} root 应用根
+ * @returns {{ status: string, at: string | null, from: string | null, safetyBackup: string | null,
+ *   reason: string | null, appDataNote: string, artifactsNote: string,
+ *   artifactsRestored: number, missingArtifacts: string[] } | null}
+ */
+export function readRestoreReport(root) {
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(restoreReportPath(root), "utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
+  const record = /** @type {Record<string, unknown>} */ (parsed);
+  /** @param {unknown} value @returns {string | null} */
+  const textOrNull = (value) => (typeof value === "string" && value !== "" ? value : null);
+  const missing = Array.isArray(record["missingArtifacts"])
+    ? record["missingArtifacts"].filter((item) => typeof item === "string")
+    : [];
+  // oxfmt-ignore
+  const artifactsRestored = Number.isInteger(record["artifactsRestored"])
+    ? Number(record["artifactsRestored"])
+    : 0;
+  return {
+    status: typeof record["status"] === "string" ? record["status"] : "unknown",
+    at: textOrNull(record["at"]),
+    from: textOrNull(record["from"]),
+    safetyBackup: textOrNull(record["safetyBackup"]),
+    reason: textOrNull(record["reason"]),
+    appDataNote: typeof record["appDataNote"] === "string" ? record["appDataNote"] : "",
+    artifactsNote: typeof record["artifactsNote"] === "string" ? record["artifactsNote"] : "",
+    artifactsRestored,
+    missingArtifacts: missing,
+  };
+}
 
 /**
  * 一份备份的 CAS 素材读数行（0 个 / 正常分别怎么说）。
@@ -54,7 +160,8 @@ function casReadout(result) {
  * 把恢复结果翻成给用户看的行（启动链三个入口共用一句话，别各写一份）。
  *
  * @param {{ status: "nothing-to-do" }
- *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string }
+ *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
+ *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
  *         | { status: "failed", reason: string, from: string | null }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
  */
@@ -64,14 +171,18 @@ export function restoreNotice(result) {
       return null;
     }
     case "restored": {
+      const missing = result.missingArtifacts ?? [];
+      /* 库里引用的产物有缺时，这一句的档位从 info 升到 warn：恢复出来的是「记录都在、
+       * 图没了」的半个应用，不该在日志里长得像一次干净的恢复。 */
       return {
-        level: "info",
+        level: missing.length > 0 ? "warn" : "info",
         lines: [
           `数据库已从备份恢复（${result.from}）。${
             result.safetyBackup
               ? `恢复前的那一份已另存为 ${result.safetyBackup}，需要回退时可在设置页选它。`
               : ""
           }${result.appDataNote ? ` ${result.appDataNote}` : ""}`,
+          ...(result.artifactsNote ? [result.artifactsNote] : []),
         ],
       };
     }
@@ -206,4 +317,77 @@ export function backupNotice(result, context = {}) {
       "这次同步照常继续 —— 但请知悉：万一这次变更丢了数据，目前没有这一份可以回退。",
     ],
   };
+}
+
+/**
+ * 列出现有备份（新→旧），只含认得出的名字。
+ *
+ * @param {string} root 应用根
+ * @returns {BackupEntry[]}
+ */
+export function listBackups(root) {
+  const dir = backupDir(root);
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  /** @type {BackupEntry[]} */
+  const entries = [];
+  for (const name of names) {
+    const parsed = parseBackupFileName(name);
+    if (parsed === null) {
+      continue;
+    }
+    const file = path.join(dir, name);
+    let size;
+    try {
+      size = fs.statSync(file).size;
+    } catch {
+      continue; // 恰好被轮转删掉 / 读不到：不算可选备份
+    }
+    entries.push({ name, file, size, at: parsed.startedAt });
+  }
+  entries.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  return entries;
+}
+
+/**
+ * 按保留份数挑出「该删的那批」（纯函数，不碰磁盘）。
+ *
+ * 排序三级：时刻新→前；同秒按 ordinal 大→前；再同则按名字倒序（保证确定性）。
+ * 只收认得出的备份名 —— 别的文件一律不动（用户丢进来的东西不许被程序删）。
+ *
+ * @param {string[]} names 目录里的文件名
+ * @param {number} [keep]
+ * @param {readonly string[]} [protect] **绝不删**的名字（恢复换文件时用：
+ *   那份正在被恢复的备份不能被紧接着做退路备份的轮转删掉 —— 否则
+ *   「先备份、再复制」这个顺序会在中间把源文件弄丢）
+ * @returns {string[]} 该删的文件名（新→旧之外的那批）
+ */
+export function selectBackupsToPrune(names, keep = BACKUP_KEEP, protect = []) {
+  /** @type {{ name: string, parsed: ParsedBackupName }[]} */
+  const known = [];
+  for (const name of names) {
+    const parsed = parseBackupFileName(name);
+    if (parsed !== null) {
+      known.push({ name, parsed });
+    }
+  }
+  known.sort((a, b) => {
+    const at = a.parsed.startedAt ?? 0;
+    const bt = b.parsed.startedAt ?? 0;
+    if (at !== bt) {
+      return bt - at;
+    }
+    if (a.parsed.ordinal !== b.parsed.ordinal) {
+      return b.parsed.ordinal - a.parsed.ordinal;
+    }
+    return b.name.localeCompare(a.name);
+  });
+  /** 被保护的名字**不占保留份数**：它不是「最近 N 份」里的一份，是必须留着的。 */
+  const protectedSet = new Set(protect);
+  const candidates = known.filter((e) => !protectedSet.has(e.name));
+  return candidates.slice(Math.max(0, keep)).map((e) => e.name);
 }

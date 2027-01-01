@@ -89,7 +89,7 @@ import { diffLockfiles, isEmptyDiff } from "../lockfile/lock-diff.mjs";
 import { renderLockDiff } from "../lockfile/render-lock-diff.mjs";
 import { lockfileDrift, unresolvableDeclaredDeps } from "../launcher-core/worktree.mjs";
 import { getArgValue, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
-import { DEPENDENCY_FILES } from "../lib/dependency-face.mjs";
+import { DEPENDENCY_DECLARATION_FILES } from "../lib/dependency-face.mjs";
 import { gitText } from "../lib/git.mjs";
 import { resolveGitDir, hasInProgressMerge } from "../lib/git-dir.mjs";
 
@@ -146,7 +146,7 @@ export const REMOTE_REF_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
  * @returns {string[]} 命中的文件（空数组 = 不触发）
  */
 export function matchedDependencyFiles(files) {
-  const set = new Set(DEPENDENCY_FILES);
+  const set = new Set(DEPENDENCY_DECLARATION_FILES);
   return files.filter((f) => set.has(f));
 }
 
@@ -364,7 +364,7 @@ export function forkPoint(root, remoteRev = DEFAULT_REMOTE_REV) {
 export function detectRemoteDrift(root, baseRev, remoteRev = DEFAULT_REMOTE_REV) {
   /** @type {Drift[]} */
   const drifts = [];
-  for (const rel of DEPENDENCY_FILES) {
+  for (const rel of DEPENDENCY_DECLARATION_FILES) {
     const baseText = readAtRev(baseRev, rel, root);
     const remoteText = readAtRev(remoteRev, rel, root);
     if (baseText === null && remoteText === null) {
