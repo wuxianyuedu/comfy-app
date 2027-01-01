@@ -4,7 +4,12 @@ import { resolve as resolvePath, relative as relativePath } from "node:path";
 import { z } from "zod";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { definedPropsOf } from "~/server/lib/defined-props";
-import { getSettings, getSettingsSync, saveSettings } from "~/lib/app-settings/app-settings.server";
+import {
+  getSettings,
+  getSettingsCorruptNotice,
+  getSettingsSync,
+  saveSettings,
+} from "~/lib/app-settings/app-settings.server";
 import {
   clearComfyAutoStartFailure,
   clearComfyManualStop,
@@ -28,11 +33,13 @@ import {
   DRIZZLE_STUDIO_DEFAULT_PORT,
 } from "~/lib/drizzle-studio/lifecycle";
 import {
+  clearRestoreRequest,
   createBackup,
   importBackupFromDirectory,
   listAppDataBackupSets,
   listBackupEntries,
-  readRestoreRequest,
+  readLastRestoreResult,
+  readRestoreRequestState,
   requestRestore,
 } from "~/lib/db-backup/backup";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
@@ -64,7 +71,7 @@ export const settingRouter = createTRPCRouter({
   /* GET /api/settings —— 读 */
   get: authedProcedure.query(async () => {
     const settings = await getSettings();
-    return { settings };
+    return { settings, settingsCorruptNotice: getSettingsCorruptNotice() };
   }),
 
   /**
@@ -373,14 +380,21 @@ export const settingRouter = createTRPCRouter({
    * `applyPendingRestoreAtBoot`（那时天然满足「应用没在跑」）。刻意不提供「就地换文件」mutation：运行期多个进程
    * 持有此库（内嵌 Next server、执行宿主、Drizzle Studio），在别人握句柄时覆盖 `db.sqlite` 是不可逆数据事故。 */
 
-  /** 备份清单（可选份 + 有没有待恢复的请求），供设置页那一区渲染。 */
+  /** 备份清单（可选份 + 待恢复登记 + 最近一次启动恢复结果），供设置页渲染。
+   *  `hasAppData` / `pairedAppDataDir` 由服务端按快照键精确算出，视图不再猜；
+   *  `pendingMarkerError` 显式报出损坏的待恢复标记，`lastRestoreResult` 把启动链
+   *  的恢复失败原因带回界面。 */
   backupList: authedProcedure.query(() => {
+    const root = process.cwd();
+    const { request, corrupt } = readRestoreRequestState(root);
     return {
       backups: listBackupEntries(process.cwd()),
       /* 本机应用数据的备份套（app-data-backup-<时刻>/，#3732）：与数据库快照
        * 同刻成套，恢复时一起覆盖回 data/。 */
-      appDataBackups: listAppDataBackupSets(process.cwd()),
-      pending: readRestoreRequest(process.cwd()),
+      appDataBackups: listAppDataBackupSets(root),
+      pending: request,
+      pendingMarkerError: corrupt,
+      lastRestoreResult: readLastRestoreResult(root),
     };
   }),
 
@@ -411,6 +425,12 @@ export const settingRouter = createTRPCRouter({
         appDataDir: input.appDataDir ?? null,
       });
     }),
+
+  /** 取消待恢复登记：删掉 `restore-request.json`，下次启动不再恢复。
+   *  标记损坏（半截 JSON / 非法备份名）时也能清除，给用户一个可见出口。 */
+  backupCancelRestore: authedProcedure.mutation(() => {
+    return clearRestoreRequest(process.cwd());
+  }),
 
   /** 从**用户指定的目录**导入备份件（ISSUE #3732）：另一台机器 / 移动盘上的
    *  备份拷回 `data/backups/`，之后照常出现在清单里、可恢复。目录里认不出

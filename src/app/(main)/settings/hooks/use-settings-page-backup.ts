@@ -9,6 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
+import { isUnknownArray } from "~/lib/is-record";
 import { useTRPC } from "~/trpc/react";
 import type { ActionReport } from "~/lib/async/async-action";
 
@@ -16,7 +17,11 @@ import type { ActionReport } from "~/lib/async/async-action";
 export type BackupEntry = {
   /** 文件名里的时刻（毫秒）；形态认不出时 null。 */
   at: number | null;
+  /** 服务端按快照键精确算出的「是否有配套应用数据」。 */
+  hasAppData: boolean;
   name: string;
+  /** 配套的应用数据备份目录名（无则 null），恢复时原样传给服务端。 */
+  pairedAppDataDir: string | null;
   size: number;
 };
 
@@ -36,6 +41,16 @@ export type AppDataBackupSet = {
   name: string;
 };
 
+/** 最近一次启动恢复的结果（启动链持久化到 restore-result.json）。 */
+export type LastRestoreResult = {
+  at: string | null;
+  status: "restored" | "failed";
+  from: string | null;
+  reason?: string;
+  safetyBackup?: string | null;
+  appDataNote?: string;
+};
+
 export type UseSettingsBackup = {
   /** 本机应用数据的备份套（与数据库备份按同刻配对；#3732）。 */
   appDataBackups: Array<AppDataBackupSet>;
@@ -43,13 +58,19 @@ export type UseSettingsBackup = {
   /** 读取备份清单失败的原因（null = 没有失败）。 */
   backupListError: string | null;
   backups: Array<BackupEntry>;
+  /** 取消待恢复登记（含清除损坏标记）。 */
+  cancelRestore: () => Promise<void>;
   createBackupNow: () => Promise<void>;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
+  lastRestoreResult: LastRestoreResult | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
   loading: boolean;
   pending: PendingRestore | null;
+  /** 待恢复标记损坏时的可读原因（null = 标记正常或不存在）。 */
+  pendingMarkerError: string | null;
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
   /** 重新读取备份清单。 */
@@ -73,6 +94,7 @@ export function useSettingsBackup({
   );
   const createM = useMutation(trpc.setting.backupCreate.mutationOptions());
   const restoreM = useMutation(trpc.setting.backupRestore.mutationOptions());
+  const cancelM = useMutation(trpc.setting.backupCancelRestore.mutationOptions());
   const importM = useMutation(trpc.setting.backupImportFromDir.mutationOptions());
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
@@ -95,6 +117,11 @@ export function useSettingsBackup({
       const appData = result.appData;
       if (appData.ok) {
         showFlash("ok", `已备份本机应用数据：${appData.name}`);
+        const rawWarnings = "warnings" in appData ? appData.warnings : null;
+        const warnings = isUnknownArray(rawWarnings) ? rawWarnings : [];
+        if (warnings.length > 0) {
+          showFlash("err", `归档的本机应用数据里有损坏的 JSON：${warnings.join("；")}`);
+        }
       } else if (!("nothing" in appData)) {
         showFlash("err", `本机应用数据备份没能完成：${appData.reason}`);
       }
@@ -161,6 +188,24 @@ export function useSettingsBackup({
     [restoreM, listQ, showFlash],
   );
 
+  /* 取消恢复登记：删掉待恢复标记（也用于清除损坏的标记），下次启动不再恢复。 */
+  const cancelRestore = useCallback(async () => {
+    await runAsyncAction(
+      async () => {
+        const result = await cancelM.mutateAsync();
+        if (!result.ok) {
+          throw new Error(result.reason);
+        }
+        return {
+          ok: true as const,
+          text: "已取消恢复登记 —— 下次启动不会恢复任何备份",
+        };
+      },
+      { report: showFlash, failureText: "取消恢复登记失败" },
+    );
+    await listQ.refetch();
+  }, [cancelM, listQ, showFlash]);
+
   const backupListError = listQ.error === null ? null : errorText(listQ.error, "读取备份清单失败");
   const { refetch: refetchList } = listQ;
   const retryBackupList = useCallback(() => {
@@ -170,7 +215,10 @@ export function useSettingsBackup({
   return {
     backups: listQ.data?.backups ?? [],
     appDataBackups: listQ.data?.appDataBackups ?? [],
+    cancelRestore,
+    lastRestoreResult: listQ.data?.lastRestoreResult ?? null,
     pending: listQ.data?.pending ?? null,
+    pendingMarkerError: listQ.data?.pendingMarkerError ?? null,
     backupListError,
     retryBackupList,
     loading: listQ.isLoading,

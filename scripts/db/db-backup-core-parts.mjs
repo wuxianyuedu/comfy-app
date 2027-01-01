@@ -1,4 +1,17 @@
 import fs from "node:fs";
+import path from "node:path";
+
+/** 备份落点（相对应用根）：`<应用根>/data/backups/`。
+ *  为什么是 `data/`：它**已经就是**本机私有状态的既定落点（`data/app-settings.json`、
+ *  `data/llm-secret.key`、`data/runtime-secret.json` 都在这层），`.gitignore` 收
+ *  `/data/`，`standalone-private-inputs.mjs` 的 `PRIVATE_INPUTS` 还会把它从分发
+ *  产物里剥掉。放项目根旁边会被下一次安装 / 升级覆盖。 */
+export const BACKUP_DIR = path.join("data", "backups");
+
+/** 一次备份落点的绝对目录。 @param {string} root 应用根 @returns {string} */
+export function backupDir(root) {
+  return path.join(root, BACKUP_DIR);
+}
 
 /** 保留份数（建议默认②：最近 3 份）。
  *
@@ -15,7 +28,7 @@ export const BACKUP_KEEP = 3;
 
 /**
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
- *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings?:string[]}
  *             | {ok:false,reason:string} | {ok:false,nothing:true} }
  *   | { ok: false, reason: string }} BackupResult
  */

@@ -161,6 +161,7 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 vi.mock("~/lib/app-settings/app-settings.server", () => ({
   getSettings: getSettingsMock,
+  getSettingsCorruptNotice: () => null,
   getSettingsSync: getSettingsSyncMock,
   saveSettings: saveSettingsMock,
 }));

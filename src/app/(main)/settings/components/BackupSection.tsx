@@ -70,14 +70,84 @@ const BackupRow = ({
   );
 };
 
-/** 数据库备份名里的时刻段（`YYYYMMDD-HHmmss`）—— 与本机应用数据备份的目录名
- *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
-function stampOfDbBackup(name: string): string | null {
-  const m = /^db-backup-(?<stamp>\d{8}-\d{6})/.exec(name);
-  return m?.groups?.["stamp"] ?? null;
-}
+/** 待恢复登记 / 上次启动结果 / 损坏标记那一组状态提示。 */
+const RestoreNotices = ({ c }: { c: ReadySettingsPageController }) => {
+  const busy = c.restoreBusy || c.backupBusy || c.importBusy;
+  return (
+    <>
+      {c.pendingMarkerError && (
+        <div
+          className="bg-destructive/10 text-danger-strong flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">
+            待恢复标记损坏：{c.pendingMarkerError}。清除后本次启动不会恢复任何备份。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            清除损坏标记
+          </Button>
+        </div>
+      )}
 
-export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
+      {c.lastRestoreResult?.status === "failed" && (
+        <div
+          className="bg-destructive/10 text-danger-strong rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <p className="mb-1">
+            上次启动恢复失败（{c.lastRestoreResult.from ?? "未知备份"}）：
+            {c.lastRestoreResult.reason ?? "原因未知"}
+          </p>
+          <p className="mb-2">
+            标记仍保留，下次启动会再试一次；不打算恢复可点下方「取消恢复登记」清除它。
+          </p>
+        </div>
+      )}
+
+      {c.lastRestoreResult?.status === "restored" && c.pendingRestore === null && (
+        <div
+          aria-live="polite"
+          className="border-success/30 bg-success/10 text-success-strong mb-3 rounded-lg border px-3 py-2 text-xs"
+        >
+          上次启动已从 <code>{c.lastRestoreResult.from ?? "备份"}</code> 恢复。
+          {c.lastRestoreResult.appDataNote ? ` ${c.lastRestoreResult.appDataNote}` : ""}
+        </div>
+      )}
+
+      {c.pendingRestore && (
+        <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            已登记从 <code>{c.pendingRestore.file}</code> 恢复
+            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
+            <strong>关闭并重新启动应用后生效</strong>。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            取消恢复登记
+          </Button>
+        </div>
+      )}
+    </>
+  );
+};
+
+/** 备份清单与「确认恢复」内联区。 */
+const BackupList = ({ c }: { c: ReadySettingsPageController }) => {
   /* 「接下来要不要重启」的本地确认态：换文件还没发生，按钮点下去之后要有一句
    * 明确的话让人知道**下一步做什么**，而不是弹个 toast 就完事。 */
   const [confirming, setConfirming] = useState<{
@@ -91,17 +161,102 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
       confirmButtonRef.current?.focus();
     }
   }, [confirming]);
+
+  if (c.backupListLoading) {
+    return (
+      <div aria-live="polite" className="flex flex-col gap-2" role="status">
+        <span className="text-ink-muted text-xs">正在读取备份清单…</span>
+        {Array.from({ length: 3 }, (_unused, index) => (
+          <div className={`${SETTINGS_ROW_CLASS} flex items-center gap-3`} key={index}>
+            <Skeleton className="h-4 min-w-0 flex-1" />
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-6 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (c.backupListError) {
+    return (
+      <div
+        className="bg-destructive/10 text-danger-strong flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+        role="alert"
+      >
+        <span className="min-w-0 flex-1">
+          读取备份清单失败：{c.backupListError}。重试仍失败请检查 data/backups 权限。
+        </span>
+        <Button onClick={c.retryBackupList} size="xs" type="button" variant="outline">
+          重新读取
+        </Button>
+      </div>
+    );
+  }
+  if (c.backups.length === 0) {
+    return <p className="text-ink-soft text-xs">还没有备份。点上面的「立即备份」做第一份。</p>;
+  }
+  const busy = c.restoreBusy || c.backupBusy || c.importBusy;
+  return (
+    <div className="flex flex-col gap-2">
+      {c.backups.map((entry) => (
+        <div className="flex flex-col gap-2" key={entry.name}>
+          <BackupRow
+            disabled={busy}
+            entry={entry}
+            hasAppData={entry.hasAppData}
+            onRestore={(name) => {
+              setConfirming({ name, appDataDir: entry.pairedAppDataDir });
+            }}
+            pending={c.pendingRestore?.file === entry.name}
+          />
+          {/* 确认区跟在这一行下方：列表再长也不会把反馈推出视口，焦点也直接落到确认键。 */}
+          {confirming !== null && confirming.name === entry.name && (
+            <div
+              aria-label={`确认恢复 ${entry.name}`}
+              aria-live="polite"
+              className="border-destructive/30 bg-destructive/10 rounded-lg border px-3 py-2 text-sm"
+              role="alertdialog"
+            >
+              <p className="text-danger-strong mb-2">
+                确认登记从 <code>{confirming.name}</code> 恢复
+                {confirming.appDataDir ? "（含本机应用数据）" : ""}
+                ？下次启动时它会覆盖当前数据库。
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  className="rounded"
+                  onClick={() => {
+                    const target = confirming;
+                    setConfirming(null);
+                    void c.restoreFrom(target.name, target.appDataDir);
+                  }}
+                  ref={confirmButtonRef}
+                  size="xs"
+                  variant="destructive"
+                >
+                  确认登记
+                </Button>
+                <Button
+                  className="rounded"
+                  onClick={() => {
+                    setConfirming(null);
+                  }}
+                  size="xs"
+                  variant="outline"
+                >
+                  取消
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
   /* 「从指定目录导入」的路径输入（#3732）。 */
   const [importDir, setImportDir] = useState("");
-
-  /** 数据库备份名 → 同刻的本机应用数据备份套（#3732）。 */
-  const pairedAppDataDir = (dbName: string): string | null => {
-    const stamp = stampOfDbBackup(dbName);
-    if (stamp === null) {
-      return null;
-    }
-    return c.appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
-  };
 
   return (
     <>
@@ -162,97 +317,8 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           <code className="text-ink/80">data/</code>。
         </p>
 
-        {c.pendingRestore && (
-          <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-sm">
-            已登记从 <code>{c.pendingRestore.file}</code> 恢复
-            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
-            <strong>关闭并重新启动应用后生效</strong>
-            。重启前不打算恢复的话，选任意一份再登记一次即可覆盖这条登记。
-          </div>
-        )}
-
-        {c.backupListLoading ? (
-          <div aria-live="polite" className="flex flex-col gap-2" role="status">
-            <span className="text-ink-muted text-xs">正在读取备份清单…</span>
-            {Array.from({ length: 3 }, (_unused, index) => (
-              <div className={`${SETTINGS_ROW_CLASS} flex items-center gap-3`} key={index}>
-                <Skeleton className="h-4 min-w-0 flex-1" />
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-6 w-24 rounded" />
-              </div>
-            ))}
-          </div>
-        ) : c.backupListError ? (
-          <div
-            className="bg-destructive/10 text-danger-strong flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
-            role="alert"
-          >
-            <span className="min-w-0 flex-1">
-              读取备份清单失败：{c.backupListError}。重试仍失败请检查 data/backups 权限。
-            </span>
-            <Button onClick={c.retryBackupList} size="xs" type="button" variant="outline">
-              重新读取
-            </Button>
-          </div>
-        ) : c.backups.length === 0 ? (
-          <p className="text-ink-soft text-xs">还没有备份。点上面的「立即备份」做第一份。</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {c.backups.map((entry) => (
-              <div className="flex flex-col gap-2" key={entry.name}>
-                <BackupRow
-                  disabled={c.restoreBusy || c.backupBusy || c.importBusy}
-                  entry={entry}
-                  hasAppData={pairedAppDataDir(entry.name) !== null}
-                  onRestore={(name) => {
-                    setConfirming({ name, appDataDir: pairedAppDataDir(name) });
-                  }}
-                  pending={c.pendingRestore?.file === entry.name}
-                />
-                {/* 确认区跟在这一行下方：列表再长也不会把反馈推出视口，焦点也直接落到确认键。 */}
-                {confirming !== null && confirming.name === entry.name && (
-                  <div
-                    aria-label={`确认恢复 ${entry.name}`}
-                    aria-live="polite"
-                    className="border-destructive/30 bg-destructive/10 rounded-lg border px-3 py-2 text-sm"
-                    role="alertdialog"
-                  >
-                    <p className="text-danger-strong mb-2">
-                      确认登记从 <code>{confirming.name}</code> 恢复
-                      {confirming.appDataDir ? "（含本机应用数据）" : ""}
-                      ？下次启动时它会覆盖当前数据库。
-                    </p>
-                    <div className="flex gap-2">
-                      <Button
-                        className="rounded"
-                        onClick={() => {
-                          const target = confirming;
-                          setConfirming(null);
-                          void c.restoreFrom(target.name, target.appDataDir);
-                        }}
-                        ref={confirmButtonRef}
-                        size="xs"
-                        variant="destructive"
-                      >
-                        确认登记
-                      </Button>
-                      <Button
-                        className="rounded"
-                        onClick={() => {
-                          setConfirming(null);
-                        }}
-                        size="xs"
-                        variant="outline"
-                      >
-                        取消
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <RestoreNotices c={c} />
+        <BackupList c={c} />
       </SettingsCard>
 
       <SettingsCard title="从指定目录导入">

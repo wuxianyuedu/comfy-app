@@ -13,7 +13,8 @@ import { hash } from "node:crypto";
 import path from "node:path";
 
 import { DEFAULTS, migrateExitDefaults, type AppSettings, type ExitPolicy } from "./index";
-import { isRecord } from "~/lib/is-record";
+import { isPlainRecord } from "~/lib/is-record";
+import { atomicWriteText } from "~/lib/workshop/atomic-write.server";
 
 /* `export *` 已经把 `index` 的类型一并带出来；再写一遍 `export type { AppSettings, ExitPolicy }`
  * 就是同名二次导出（`import/export` 判它「Multiple exports of name」）。 */
@@ -114,38 +115,101 @@ let cache: AppSettings | null = null;
  * 那边 `mtime+size` 只是「跳过重算」的加速键，结论始终取自内容，这里早先只取了加速键。 */
 let cacheFingerprint = "";
 
-/** 读盘并给出「内容摘要 + 原文」；读不到时给 `{fingerprint:"", raw:null}` ——
- *  「文件缺失 / 不可读」本身也只需触发一次重读。
- *
- *  一次读盘同时得到两者：早先实现是「先 `statSync` 取指纹、再 `readFileSync` 取内容」
- *  两趟，于是必须靠「指纹先取」的次序去躲「新指纹 + 旧内容」那一格；现在摘要就是
- *  那一次的字节算出来的，中间没有可被插进来的窗口，那条次序约定连同它的注释一起撤掉了。 */
-function readSettingsFile(): { fingerprint: string; raw: string | null } {
+/** 设置文件「存在但损坏」的可见信号（正常读取后清空）。 */
+export type SettingsCorruptNotice = {
+  /** 可读的损坏原因（解析失败 / 不是对象 / 读不到）。 */
+  reason: string;
+  /** 坏文件另存的副本路径（副本也没写成时为 null）。 */
+  backupFile: string | null;
+};
+let lastCorruptNotice: SettingsCorruptNotice | null = null;
+let lastCorruptFingerprint = "";
+
+/** 把损坏的设置文件原件另存为 `.corrupt-<时刻>`，避免下次保存直接覆盖掉现场。 */
+function preserveCorruptSettingsFile(raw: string | null): string | null {
+  const stamp = new Date().toISOString().replaceAll(":", "-").replaceAll(".", "-");
+  const backup = `${SETTINGS_FILE}.corrupt-${stamp}`;
   try {
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ SETTINGS_FILE);
-    return {
-      fingerprint: hash("sha1", raw, "hex"),
-      raw: raw.toString("utf8"),
-    };
+    fs.writeFileSync(backup, raw ?? "", { encoding: "utf8", flag: "wx" });
+    return backup;
   } catch {
-    return { fingerprint: "", raw: null };
+    /* catch-ignore: 副本写成失败不阻断读取，损坏原因仍经 notice 暴露 */
+    return null;
   }
+}
+
+/** 读盘并给出「内容摘要 + 原文 + 损坏原因」；文件确实不存在时 `error` 为 null、
+ *  `raw` 为 null。一次读盘同时得到三者，摘要就是那一次的字节算出来的，中间没有
+ *  可被插进来的窗口。 */
+function readSettingsFile(): {
+  fingerprint: string;
+  raw: string | null;
+  parsed: Record<string, unknown> | null;
+  error: string | null;
+} {
+  let buffer: Buffer;
+  try {
+    buffer = fs.readFileSync(/*turbopackIgnore: true*/ SETTINGS_FILE);
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return { fingerprint: "", raw: null, parsed: null, error: null };
+    }
+    return {
+      fingerprint: "",
+      raw: null,
+      parsed: null,
+      error: `设置文件读不到：${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  const raw = buffer.toString("utf8");
+  const fingerprint = hash("sha1", buffer, "hex");
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainRecord(parsed)) {
+      throw new Error("不是 JSON 对象");
+    }
+    return { fingerprint, raw, parsed, error: null };
+  } catch (error) {
+    return {
+      fingerprint,
+      raw,
+      parsed: null,
+      error: `设置文件损坏（${error instanceof Error ? error.message : String(error)}）`,
+    };
+  }
+}
+
+/** 设置文件是否处于损坏态（先取一次设置以触发读盘，再返回可见信号）。 */
+export function getSettingsCorruptNotice(): SettingsCorruptNotice | null {
+  getSettingsSync();
+  return lastCorruptNotice;
 }
 
 /* 同步读取，带进程内缓存（磁盘上的设置一变就重读）。从请求处理器里调用是安全的。 */
 export function getSettingsSync(): AppSettings {
-  const { fingerprint, raw } = readSettingsFile();
+  const { fingerprint, raw, parsed, error } = readSettingsFile();
   if (cache && fingerprint === cacheFingerprint) {
     return cache;
   }
-  try {
-    if (raw === null) {
-      throw new Error("设置文件读不到");
+  if (error !== null) {
+    /* 文件存在但损坏 / 不可读：不静默当默认。先留坏文件副本、记下可见原因；
+     * 已有旧值时保持旧值不覆盖内存，否则才退到默认（并在副本里留住现场）。 */
+    if (fingerprint !== lastCorruptFingerprint) {
+      lastCorruptNotice = { reason: error, backupFile: preserveCorruptSettingsFile(raw) };
+      lastCorruptFingerprint = fingerprint;
     }
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) {
-      throw new Error("设置文件不是对象");
+    if (cache !== null) {
+      return cache;
     }
+    cache = migrateExitDefaults({ ...DEFAULTS });
+    cacheFingerprint = fingerprint;
+    return cache;
+  }
+  lastCorruptNotice = null;
+  lastCorruptFingerprint = "";
+  if (parsed === null) {
+    cache = migrateExitDefaults({ ...DEFAULTS });
+  } else {
     /* 只取 DEFAULTS 认识的字段（顺带剥掉已废弃的 comfyuiUrl）：
      * 值仍按原样透传 —— 与从前的整份合并等价，但不再需要断言对象形状。 */
     const known: Partial<AppSettings> = {};
@@ -155,8 +219,6 @@ export function getSettingsSync(): AppSettings {
       }
     }
     cache = migrateExitDefaults({ ...DEFAULTS, ...known });
-  } catch {
-    cache = migrateExitDefaults({ ...DEFAULTS });
   }
   cacheFingerprint = fingerprint;
   return cache;
@@ -182,8 +244,11 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<AppSe
 async function saveSettingsUnlocked(partial: Partial<AppSettings>): Promise<AppSettings> {
   const next: AppSettings = { ...getSettingsSync(), ...partial };
   const written = JSON.stringify(next, null, 2);
-  await fs.promises.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
-  await fs.promises.writeFile(SETTINGS_FILE, written, "utf8");
+  /* 同目录临时文件 + fsync + 原子 rename：中途断电 / 被杀 / 磁盘满时目标
+   * 仍是上一份完整 JSON，不会留半截文件让下次读取静默回退默认。 */
+  await atomicWriteText(SETTINGS_FILE, written);
+  lastCorruptNotice = null;
+  lastCorruptFingerprint = "";
   /* **先写盘、后改缓存**（#4020）：写盘失败（磁盘满 / 权限）时若已把 `cache`
    * 换成 `next`，而指纹仍匹配磁盘上的旧内容，本进程后续的 `getSettingsSync()`
    * 会指纹命中、一直返回这份从未落盘的「新设置」，另一进程按指纹重读磁盘拿到

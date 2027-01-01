@@ -93,7 +93,7 @@ function tempDirForName(backups, name) {
  * 把应用数据拷进临时目录（尚未发布为备份套）。调用方负责 commit 或 discard。
  * @param {string} root 应用根
  * @param {{ name?: string, now?: Date }} [options]
- * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number }
+ * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number, warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -126,13 +126,24 @@ export function stageAppDataBackup(root, options = {}) {
     }
     tempDir = tempDirForName(backups, name);
     fs.mkdirSync(tempDir, { recursive: true });
+    /** @type {string[]} */
+    const warnings = [];
     let bytes = 0;
     for (const file of files) {
+      /* 归档前对可解析的 JSON 做一次可读性校验：写坏的 app-settings.json
+       * 不该被静默打进备份套 —— 如实带出告警，让人知道这份备份里哪一格坏了。 */
+      if (file.name.endsWith(".json")) {
+        try {
+          JSON.parse(fs.readFileSync(file.file, "utf8"));
+        } catch (error) {
+          warnings.push(`${file.name} 不是合法 JSON（${messageOf(error)}）`);
+        }
+      }
       const target = path.join(tempDir, file.name);
       fs.copyFileSync(file.file, target);
       bytes += fs.statSync(target).size;
     }
-    return { ok: true, name, targetDir, tempDir, files: files.length, bytes };
+    return { ok: true, name, targetDir, tempDir, files: files.length, bytes, warnings };
   } catch (error) {
     if (tempDir !== "") {
       discardStagedAppDataBackup(tempDir);
@@ -172,7 +183,7 @@ export function discardStagedAppDataBackup(tempDir) {
  *
  * @param {string} root 应用根
  * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
- * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[] }
+ * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number, pruned: string[], warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -195,6 +206,7 @@ export function createAppDataBackup(root, options = {}) {
     files: staged.files,
     bytes: staged.bytes,
     pruned,
+    warnings: staged.warnings,
   };
 }
 

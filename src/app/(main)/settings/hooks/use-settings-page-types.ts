@@ -4,7 +4,12 @@
  * 本文件只有类型与常量、没有 React —— 不带 `"use client"`，服务端也能安全引它。
  */
 import type { RuntimeLogController } from "~/components/studio/logs/use-runtime-log-source";
-import type { AppDataBackupSet, BackupEntry, PendingRestore } from "./use-settings-page-backup";
+import type {
+  AppDataBackupSet,
+  BackupEntry,
+  LastRestoreResult,
+  PendingRestore,
+} from "./use-settings-page-backup";
 import type { OllamaModel } from "~/lib/llm/ollama-client";
 import type { DesktopStoragePaths } from "~/lib/comfyui/desktop-storage-paths";
 import type {
@@ -135,6 +140,8 @@ export type SettingsPageController = {
    * 「恢复」是两步 —— `restoreFrom` 只写待恢复标记，换文件在下次启动，
    * 所以有 `pendingRestore` 这一格要被视图讲出来（见 `use-settings-page-backup`）。 */
   backups: Array<BackupEntry>;
+  /** 取消待恢复登记（含清除损坏标记）。 */
+  cancelRestore: () => Promise<void>;
   checkAppUpdate: () => Promise<void>;
   /** ComfyUI 默认端口（未配置端口时的兜底）：视图的 placeholder / 说明文案用它取值，
    *  避免把默认端口在文案里再写一遍（规范 §12.14：默认端口单点定义）。 */
@@ -201,6 +208,8 @@ export type SettingsPageController = {
   flash: FlashMessage | null;
   /** 加载失败**且**两份草稿都没就绪 —— 容器据此渲染错误降级视图。 */
   hasError: boolean;
+  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
+  lastRestoreResult: LastRestoreResult | null;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
@@ -230,6 +239,8 @@ export type SettingsPageController = {
    */
   pendingJump: Section | null;
   pendingRestore: PendingRestore | null;
+  /** 待恢复标记损坏时的可读原因（null = 标记正常或不存在）。 */
+  pendingMarkerError: string | null;
   /** 对已提交但仍在生成的异步视频任务「继续等待」一轮：只查既有任务，不重复提交扣费 */
   queryUsageTask: (input: UsageTaskQueryInput) => Promise<UsageTestResult>;
   relaunchApp: () => Promise<void>;
@@ -260,6 +271,8 @@ export type SettingsPageController = {
    * `hasError` = 连兜底草稿都没有，`serveState` = 有兜底的降级可用。
    */
   serveState: { errorText: string } | null;
+  /** `data/app-settings.json` 存在但损坏时的可见告警（含坏文件副本路径）。 */
+  settingsCorruptNotice: { reason: string; backupFile: string | null } | null;
   setLlmApiKey: (value: string) => void;
   setSection: (section: Section) => void;
   /** 输入框清空 → 删掉该任务的覆盖值（恢复该任务的推荐默认温度）；有值 → 写入覆盖。 */
