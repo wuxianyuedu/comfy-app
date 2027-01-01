@@ -56,6 +56,8 @@ import process from "node:process";
 import { gitScratchPath, resolveGitDir } from "../lib/git-dir.mjs";
 import { localStampOf } from "../launcher-core/log.mjs";
 import { CODE } from "./ship-codes.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const SHIP_RESULT_FILE = "ship-result.json";
 /** 读数行上限：超了保留开头 20 行（身份）与末尾 480 行（停在何处）。 */
@@ -74,7 +76,6 @@ const FAILURE_ANNOTATION_RE = /##\[error\](?<text>.*)$/;
 const FAILURE_LOGFILE_RE = /^\[ship\] 全量日志已落盘：(?<path>[^\s（]+)/;
 /** `classifyFailureOrigin` 的四档抬头，与判红回读的结论行同形。 */
 const FAILURE_ORIGIN_PREFIXES = ["内容判据", "环境侧", "未判定", "混合"];
-
 /**
  * 一条带时间戳的事件。`facts` 只收 `key=value` 的原文拆分 —— 拆不出结构的就不硬拆。
  *
@@ -86,7 +87,6 @@ const FAILURE_ORIGIN_PREFIXES = ["内容判据", "环境侧", "未判定", "混�
  *   text?: string,
  * }} ShipEvent
  */
-
 /**
  * 判红自动回读的精简失败读数：从屏幕原文认出失败格 / 失败 step / 失败注解 /
  * 归因 / 全量日志路径，独立封顶、不受 `lines` 裁剪影响，供 `pnpm ship --result`
@@ -177,7 +177,7 @@ export function createShipResultSink(io = {}) {
     interruptedBy: null,
     pid: io.pid ?? process.pid,
     cwd: root,
-    argv: io.args ?? process.argv.slice(2),
+    argv: io.args ?? scriptArgs(),
     branch: null,
     headSha: null,
     repo: null,
@@ -551,7 +551,7 @@ export function formatShipResult(reading) {
  * @returns {number} `CODE.GREEN` | `CODE.NOT_RUN`
  */
 export function runResultQuery(io = {}) {
-  const log = io.log ?? ((s) => process.stdout.write(`${s}\n`));
+  const log = io.log ?? ((s) => writeStdout(`${s}\n`));
   const reading = readShipResult(io.root ?? process.cwd(), io.resolve ?? resolveGitDir);
   if (io.json) {
     log(JSON.stringify(reading, null, 2));
@@ -585,6 +585,6 @@ export function runResultQuery(io = {}) {
 
 // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
-  const json = process.argv.slice(2).includes("--json");
+  const json = scriptArgs().includes("--json");
   process.exit(runResultQuery({ json }));
 }

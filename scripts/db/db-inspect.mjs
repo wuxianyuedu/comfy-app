@@ -15,6 +15,8 @@ import { pathToFileURL } from "node:url";
 
 import { resolveSqlitePath, schemaDigest } from "./db-schema-state.mjs";
 import { verifyBackupFile } from "./db-backup-core.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -99,7 +101,7 @@ export function usageReject(argv) {
 function main(argv) {
   /* 用法契约（ISSUE #6378）：--help 打印用法退 0；未知参数退 2、不执行检查。 */
   if (argv.includes("--help")) {
-    process.stdout.write(USAGE_TEXT);
+    writeStdout(USAGE_TEXT);
     return 0;
   }
   const reject = usageReject(argv);
@@ -157,22 +159,22 @@ function main(argv) {
     out.table = { name: table, total: Number(got.total ?? 0), rows: got.rows ?? [] };
   }
   if (json) {
-    process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(out, null, 2)}\n`);
   } else {
-    process.stdout.write(
+    writeStdout(
       `[db:inspect] 库：${out.file} · integrity ok · ${out.tables} 张表 · ${out.size} 字节\n`,
     );
-    process.stdout.write(`[db:inspect] schema：${JSON.stringify(out.schema)}\n`);
+    writeStdout(`[db:inspect] schema：${JSON.stringify(out.schema)}\n`);
     if (out.table) {
-      process.stdout.write(`  表 ${out.table.name}：${out.table.total} 行\n`);
+      writeStdout(`  表 ${out.table.name}：${out.table.total} 行\n`);
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       for (const r of out.table.rows ?? []) {
-        process.stdout.write(`    ${JSON.stringify(r)}\n`);
+        writeStdout(`    ${JSON.stringify(r)}\n`);
       }
     }
     if (out.query) {
       for (const r of out.query) {
-        process.stdout.write(`    ${JSON.stringify(r)}\n`);
+        writeStdout(`    ${JSON.stringify(r)}\n`);
       }
     }
   }
@@ -180,5 +182,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

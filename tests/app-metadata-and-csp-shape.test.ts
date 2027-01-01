@@ -176,6 +176,13 @@ describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () 
   /* 两处 CSP 各管一半（壳内是 `tauri://` 启动页、主窗走 Next/proxy 的头），硬化指令
    * 必须同口径：只改一处 = 另一半静默回退。壳侧启动页保留固定内联脚本，用 sha256
    * hash 放行（无 nonce 注入机制）；主窗用 proxy nonce。两边都不放行 unsafe-inline。 */
+  it("proxy matcher 不再用带点路径一刀切排除（/api/generated/*.svg 必须进代理拿 CSP）", () => {
+    expect(proxySource).not.toContain("|.*[.].*).*)");
+    expect(proxySource).toContain(
+      'matcher: ["/((?!_next/static|_next/image|favicon.ico|monitoring).*)"]',
+    );
+  });
+
   it("壳内 CSP 与 Next 侧同口径（硬化指令 + 脚本不放行 unsafe-inline）", () => {
     const raw: unknown = JSON.parse(
       readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),

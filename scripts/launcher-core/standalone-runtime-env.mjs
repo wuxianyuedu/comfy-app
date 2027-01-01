@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { resolveAppDataDir } from "./app-data-dir.mjs";
-import { LOOPBACK_HOST } from "./next-listen-host.mjs";
+import { LISTEN_HOST_ENV_KEY, LOOPBACK_HOST } from "./next-listen-host.mjs";
 
 export { LOOPBACK_HOST };
 
@@ -189,6 +189,10 @@ export function buildStandaloneRuntimeEnv({ appRoot, port, env = process.env, da
     SKIP_ENV_VALIDATION: "1",
     PORT: String(port),
     HOSTNAME: LOOPBACK_HOST,
+    /* 实际监听地址：桌包的内嵌 server 恒绑回环（README 那条分发形态），这里把同一个值
+     * 交给 Next —— 应用内控制台靠它判「本服务有没有暴露给别的机器」（见
+     * `src/lib/console/console-guard.ts` 的 `consoleListenGate`）。 */
+    [LISTEN_HOST_ENV_KEY]: LOOPBACK_HOST,
     // 绝对路径：Next 的 standalone server.js 启动即 `process.chdir(__dirname)`
     // （实测 .next/standalone/server.js:12），运行期锚点因此是应用根而不是壳给的
     // cwd——写相对路径等于赌两侧锚点一致，所以这里给绝对值。

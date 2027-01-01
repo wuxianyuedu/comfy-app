@@ -31,6 +31,7 @@ import { existsSync, rmSync, statfsSync } from "node:fs";
 import path from "node:path";
 
 import { dirSize, humanSize, unknownDetail as detail } from "../lib/dir-size.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const TARGET_DIR = path.join(ROOT, "src-tauri", "target");
@@ -205,5 +206,5 @@ function main(argv) {
 
 const invoked = process.argv[1];
 if (invoked && path.resolve(invoked) === import.meta.filename) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

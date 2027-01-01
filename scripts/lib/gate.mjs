@@ -42,10 +42,11 @@ export function formatGateJson(result, options = {}) {
  * 不带换行的 `--json` 这类形态也能保持逐字语义。
  *
  * @param {string} text
- * @returns {void}
+ * @param {() => void} [onFlushed] 写完后回调（需要等流冲出去再退出的入口用）
+ * @returns {boolean} 底层流的写入受理结果（与 `process.stdout.write` 同形）
  */
-export function writeStdout(text) {
-  process.stdout.write(String(text));
+export function writeStdout(text, onFlushed) {
+  return process.stdout.write(String(text), onFlushed);
 }
 
 /**

@@ -15,6 +15,7 @@ import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { apiErrorDetail } from "~/lib/api-error";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { rejectUnguardedSideEffectRead } from "~/server/lib/read-side-effect-guard";
 
 import { buildPathMap, REPORT, getLocalWorkflowPaths, getPaths } from "./custom-nodes-paths";
 import { discoverCache, runDiscover, runDiscoverStreaming } from "./custom-nodes-discover";
@@ -25,6 +26,14 @@ export async function GET(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
+  }
+  /* 重副作用读端点的闸（跨站 / 非回环 → 限流）：这条 GET 在缓存冷或超过 5s 时会
+   * 流式分支对每个扫描根起 Python 子进程扫 AST（`runDiscoverStreaming`）。无 Origin 的
+   * `<img>` / 导航形态绕得过写端点那套同源判据，所以这里另走一份闸（10s / 10 次：
+   * 界面一次打开 1~2 个请求，预算只挡压测）。 */
+  const blocked = rejectUnguardedSideEffectRead(req, "custom-nodes-get", 10);
+  if (blocked !== null) {
+    return blocked;
   }
 
   /* 整个只读探测包进 try/catch：此前任何一处抛错（如目录状态读取失败）会让

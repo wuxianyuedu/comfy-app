@@ -33,9 +33,9 @@ import {
   rowCountsForClearedTables,
   schemaStaleReason,
 } from "./db-schema-state-parts.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { schemaNotice } from "./db-schema-state-parts.mjs";
-
 export const SENTINEL_TABLE = "task";
 
 /** schema 源所在目录（相对项目根）；目录下的 `*.ts` 全部参与指纹。 */
@@ -310,7 +310,7 @@ export function ensureSchemaCurrent(root, options = {}) {
   const {
     databaseUrl,
     push = pushSchema,
-    forward = (chunk) => process.stdout.write(chunk),
+    forward = (chunk) => writeStdout(chunk),
     force = false,
   } = options;
 
