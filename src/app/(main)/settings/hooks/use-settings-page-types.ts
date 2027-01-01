@@ -201,17 +201,17 @@ export type SettingsPageController = {
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
    *  收窄后传给视图的 controller 里它就是非空的。 */
   drafts: SettingsPageDrafts | null;
-  /** 失败时给用户看的人话文案（原文见日志的 `raw` 字段）。 */
-  errorText: string;
   /** 主动校验产物完整性中。 */
   artifactsCheckBusy: boolean;
+  checkArtifactsNow: () => Promise<void>;
+  /** 失败时给用户看的人话文案（原文见日志的 `raw` 字段）。 */
+  errorText: string;
   /* 提示条 */
   flash: FlashMessage | null;
   /** 加载失败**且**两份草稿都没就绪 —— 容器据此渲染错误降级视图。 */
   hasError: boolean;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
-  checkArtifactsNow: () => Promise<void>;
   importFromDir: (dir: string) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   /* 加载 / 错误 */
