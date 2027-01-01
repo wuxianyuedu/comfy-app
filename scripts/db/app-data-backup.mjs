@@ -22,7 +22,6 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { readJsonFile, safeJsonParse } from "../lib/json.mjs";
 import { importBackupCasFromDir } from "./backup-manifest.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
@@ -311,11 +310,16 @@ export function pruneAppDataBackups(root, keep, protect = []) {
 
 /** 读 JSON 对象文件（读不到 / 不是对象 ⇒ null）。 @param {string} file @returns {Record<string, unknown> | null} */
 function readJsonObject(file) {
-  const parsed = readJsonFile(file, null);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
+  } catch {
+    /* catch-ignore: 读不到 / 不是合法 JSON ⇒ 当「没有可合并的当前设置」处理，恢复照常进行 */
     return null;
   }
-  return /** @type {Record<string, unknown>} */ (parsed);
 }
 
 /**
@@ -331,11 +335,13 @@ function readJsonObject(file) {
  * @returns {string}
  */
 function mergeLocalSettingKeys(backupText, currentSettings) {
-  const parsed = safeJsonParse(backupText);
-  if (!parsed.ok) {
+  let backup;
+  try {
+    backup = JSON.parse(backupText);
+  } catch {
+    /* catch-ignore: 备份件不是合法 JSON ⇒ 原样拷回，不猜它的形状 */
     return backupText;
   }
-  const backup = parsed.value;
   if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
     return backupText;
   }
