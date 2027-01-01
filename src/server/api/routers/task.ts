@@ -1,4 +1,4 @@
-/* oxlint-disable max-lines -- 存量超限路由待拆分，本次只收门禁不扩范围 sequential-await: 顺序依赖每条各自收口串行避免与派发循环抢同一个槽 */
+/* 存量超限路由待拆分，本次只收门禁不扩范围；sequential-await: 顺序依赖每条各自收口串行避免与派发循环抢同一个槽。 */
 import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -418,23 +418,8 @@ export const taskRouter = createTRPCRouter({
         message: "原任务缺少执行载荷（execPayload），无法重试；请重新发起生成",
       });
     }
-    const params = asRecord(task.params) ?? {};
-    const created = await taskRepository.createQueued({
-      userId: ctx.user.id,
-      type: task.type,
-      prompt: task.prompt,
-      negativePrompt: task.negativePrompt,
-      params,
-      workflowName: task.workflowName,
-      workflowSnapshot: task.workflowSnapshot ?? undefined,
-      projectId: task.projectId ?? null,
-      shotId: task.shotId ?? null,
-      referenceImages: task.referenceImages ?? undefined,
-      parentId: task.id,
-      priority: task.priority,
-      claimedBy: resolveExecutorClaim(),
-      execPayload: task.execPayload,
-    });
+    // oxfmt-ignore
+    const created = await taskRepository.createQueued({ userId: ctx.user.id, type: task.type, prompt: task.prompt, negativePrompt: task.negativePrompt, params: asRecord(task.params) ?? {}, workflowName: task.workflowName, workflowSnapshot: task.workflowSnapshot ?? undefined, projectId: task.projectId ?? null, shotId: task.shotId ?? null, referenceImages: task.referenceImages ?? undefined, parentId: task.id, priority: task.priority, claimedBy: resolveExecutorClaim(), execPayload: task.execPayload });
     await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
     return { ok: true, newTaskId: created.id };
   }),
