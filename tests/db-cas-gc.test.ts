@@ -130,6 +130,7 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
       JSON.stringify({
         version: 1,
         createdAt: "2026-01-01T00:00:00.000Z",
+        appData: null,
         database: {
           file: "db-backup-20260101-000000-000.sqlite",
           sha256: "f".repeat(64),
@@ -150,7 +151,7 @@ describe("runCasGc —— 默认只读巡检、--delete 才删孤儿", () => {
     const env = { COMFYAPP_GENERATED_ROOT: path.join(root, "generated") };
 
     const result = runCasGc({ deleteOrphanFiles: true, env, root });
-    expect(result.ok).toBe(true);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
     if (!result.ok) {
       throw new Error("expected gc result");
     }
