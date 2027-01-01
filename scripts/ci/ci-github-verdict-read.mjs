@@ -43,10 +43,10 @@
  *    **`empty` 不是权限问题**：主路径读到 0 条 = 令牌够、只是 GitHub 侧还没起跑（或
  *    display_title 还没认领本跑），这一形**继续按 30s 轮询到预算耗尽**，不因同一轮兜底
  *    403 提前交账 —— 那一形曾经被读成「两条路径的权限都没够上」（ISSUE #3136 的现场：
- *    3.8s 退掉，45m 预算一秒没用）。预算耗尽仍 0 条时原因写「读到 0 条（GitHub 侧没起跑）」，
+ *    3.8s 退掉，100m 预算一秒没用）。预算耗尽仍 0 条时原因写「读到 0 条（GitHub 侧没起跑）」，
  *    兜底的 403 只作降级事实记录（「兜底不可用（无 checks: read，仅降级）」），不催办。
  * 1b. **「认不上」提前夭折**（ISSUE #3148）：`empty` 有两种，此前被混成一种、一起吃满
- *    45m —— 一种是真的零条 run（GitHub 侧还没起跑，会随时起跑，就该等）；另一种是
+ *    100m —— 一种是真的零条 run（GitHub 侧还没起跑，会随时起跑，就该等）；另一种是
  *    **触发表里有 run、但没有一条的 `display_title` 含目标 sha**（`run-name` 没渲染出
  *    payload 的 sha / 不是同一笔 sha，#3142 的现场）。后者再等也等不出新事实：`run-name`
  *    是 run **创建时**定死的，不是跑完才写。所以连续 {@link CLAIM_MISS_STREAK_TO_ABORT} 轮
@@ -55,11 +55,11 @@
  *    另一条同形的等待也归这里：上游镜像格失败 ⇒ 派发没发生 ⇒ 本跑永远不会有 run；
  *    那一形要缩的是 `.cnb.yml` 侧（把镜像格的失败读数交给本格判，属 #3148 期望第 1 条的另一半）。
  * 1c. **零条 run 的短窗口 + 结构正证据**（ISSUE #3153）：`empty` 里**零条 run** 那一形不再
- *    一律吃满 45m。第一次读到零条时先做一次结构判定（仓库身份可查 / `pr-gate.yml` 存在且
+ *    一律吃满 100m。第一次读到零条时先做一次结构判定（仓库身份可查 / `pr-gate.yml` 存在且
  *    workflow 为 active / 该 workflow 仍监听 `repository_dispatch` / 分支过滤现状），任一证据
  *    明确「结构上不会有 run」⇒ 当场 exit 2 并明念是哪一条。判不出（读不到 / 都在）⇒
  *    按 {@link NO_RUN_WINDOW_MS}（5 分钟）短窗口继续轮询；到点仍零条 ⇒ exit 2，读数写
- *    「没找到对应 run（不是 run 未到终态）」并附判定依据。45m 预算**只留给**「确实读到本跑
+ *    「没找到对应 run（不是 run 未到终态）」并附判定依据。100m 预算**只留给**「确实读到本跑
  *    （`data` 态）、但 `status` 还没 completed」那一形 —— 迟到 4 分钟的 run 仍在短窗口内被认领
  *    （用例钉着）。上游 `mirror-dispatch.json` 缺失是**独立一形**：单独读数、同样 5m 短界，
  *    不并入「零条 run」，也不冒充「没找到对应 run」（缺「派发已发生」这条正证据）。
@@ -368,7 +368,7 @@ async function readChecksPath(io, ctx) {
 }
 
 /**
- * 「认不上」提前夭折的交账：exit 2，**不把 45m 预算花完**（ISSUE #3148）。
+ * 「认不上」提前夭折的交账：exit 2，**不把 100m 预算花完**。
  *
  * 这一形的事实是：`dispatch` 触发表里有 run，但它们**一条都不是本跑**。两种候选原因
  * （#3142 正文列的那两条）在这一眼里就已经可分，下一动作不同 —— 所以样本必须念出来，
@@ -394,7 +394,7 @@ function reportClaimMissed(log, headSha) {
 }
 
 /**
- * **45m 预算**耗尽的交账：exit 2。这一档只服务「确实读到本跑、但 `status` 还没
+ * **100m 预算**耗尽的交账：exit 2。这一档只服务「确实读到本跑、但 `status` 还没
  * completed」那一形（ISSUE #3153）—— 零条 run / 派发读数缺失各有自己的短窗口与话术。
  *
  * @param {(line: string) => void} log 日志出口
@@ -443,7 +443,7 @@ export async function runVerdict(io) {
     return CODE.OK;
   }
   /* 上游自己知道「本跑派发了没有」（镜像格落的 `mirror-dispatch.json`）。派发没发生 ⇒
-   * 本跑永远不会有 run，再等 45m 也只是等一个不存在的东西（#3148 的现场）。 */
+   * 本跑永远不会有 run，再等 100m 也只是等一个不存在的东西。 */
   const upstream = readDispatchState(io.readFile ?? realReadFile, io.root ?? ROOT);
   if (upstream && !upstream.dispatched) {
     log(`[verdict] 上游派发格留下的读数：派发没发生 —— ${upstream.reason}`);
@@ -471,7 +471,7 @@ export async function runVerdict(io) {
   }
   const reqIo = { fetchImpl, log, sleep, token: ctx.token };
   /* 两档窗口从同一时刻起算（只读一次钟面，避免假时钟把两档 deadline 错拍）：
-   * 45m 只给「读到本跑、但没到终态」；5m 给零条 run / 派发读数缺失（ISSUE #3153）。 */
+   * 100m 只给「读到本跑、但没到终态」；5m 给零条 run / 派发读数缺失。 */
   const startedAt = now();
   const pendingDeadline = startedAt + POLL_BUDGET_MS;
   const noRunDeadline = startedAt + NO_RUN_WINDOW_MS;
@@ -480,9 +480,9 @@ export async function runVerdict(io) {
   let fbNote = "";
   /** 连续「触发表里有 run、一条都认不上」的轮数（`CLAIM_MISS_STREAK_TO_ABORT` 的计数）。 */
   let missStreak = 0;
-  /** 读到过本跑（`data` 态，含主路径被拒时兜底读到的条目）⇒ 45m 预算。 */
+  /** 读到过本跑（`data` 态，含主路径被拒时兜底读到的条目）⇒ 100m 预算。 */
   let sawRun = false;
-  /** 主路径被拒（没给 `actions: read`）：主路径读不到，退回老的 45m 行为。 */
+  /** 主路径被拒（没给 `actions: read`）：主路径读不到，退回老的 100m 行为。 */
   let mainUnreadable = false;
   /** 零条 run 的结构判定（只探一次；`null` = 还没探）。 */
   /** @type {Awaited<ReturnType<typeof probeDispatchChain>> | null} */
@@ -601,7 +601,7 @@ export async function runVerdict(io) {
       );
     }
     /* 窗口按**已读到的形状**分档（ISSUE #3153）：读到本跑（或主路径本身读不到）才配
-     * 45m；零条 run / 派发读数缺失各走 5m，到点按那一形自己的话术交账。 */
+     * 100m；零条 run / 派发读数缺失各走 5m，到点按那一形自己的话术交账。 */
     const deadline = sawRun || mainUnreadable ? pendingDeadline : noRunDeadline;
     if (now() >= deadline) {
       if (sawRun || mainUnreadable) {
