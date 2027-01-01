@@ -10,6 +10,7 @@ import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { logger } from "~/lib/core/logger";
 import { safeFetch } from "~/lib/network/outbound-url-core";
 import { resolveComfyBase } from "./client";
+import { verdictWhenMissing } from "./reaper-queue-probe";
 import { cliProcs } from "./executor-cli";
 import { complete } from "./executor-finalize";
 import {
@@ -24,7 +25,6 @@ import {
 import {
   claimTerminal,
   isTaskClaimedInProcess,
-  queueEntries,
   reaperOwner,
   reaperRunningStaleMs,
   reaperState,
@@ -322,43 +322,4 @@ async function verdictFromHistory(
     reason: `已完成 · 输出见 ComfyUI /history/${promptId}（dev server 重启后由 reaper 对账恢复）`,
     verdict: "succeeded",
   };
-}
-
-/**
- * 200 + 没有条目：ComfyUI 对未知 prompt **不会**回 404（它返回 `{}`）。
- *
- * 可能是 (a) prompt 还在处理（稍后会出现），也可能是 (b) ComfyUI 从没见过它（孤儿）。
- * 与 /queue 交叉核对：两个队列都没有它，等于丢了 → FAILED。
- */
-async function verdictWhenMissing(
-  base: string,
-  promptId: string,
-): Promise<{ reason: string; verdict: "failed" | "unknown" }> {
-  const inQueue = await promptStillQueued(base, promptId);
-  if (inQueue) {
-    return { reason: `ComfyUI /history 无条目但 /queue 仍在排队 — 下次重试`, verdict: "unknown" };
-  }
-  return {
-    reason: `dev server 重启后无人在监控，ComfyUI /history 与 /queue 均无此 prompt (${promptId}) — 请重新执行`,
-    verdict: "failed",
-  };
-}
-
-/** 这个 prompt 此刻是否还在 ComfyUI 的队列里（探测失败按「不在」处理，与拆分前一致）。 */
-async function promptStillQueued(base: string, promptId: string): Promise<boolean> {
-  try {
-    const q = await safeFetch(`${base}/queue`, {
-      signal: AbortSignal.timeout(3000),
-      scenario: "llm-upstream",
-    });
-    if (!q.ok) {
-      return false;
-    }
-    const qd: unknown = await q.json();
-    const all = [...queueEntries(qd, "queue_running"), ...queueEntries(qd, "queue_pending")];
-    return all.some((row) => row["prompt_id"] === promptId);
-  } catch {
-    /* 队列探测失败 —— 落到「未知」分支 */
-    return false;
-  }
 }
