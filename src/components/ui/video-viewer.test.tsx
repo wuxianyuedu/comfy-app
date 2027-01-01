@@ -170,6 +170,48 @@ describe("VideoViewer 缩放与平移（ISSUE #5616）", () => {
     expect(percent()).toBe("100%");
   });
 
+  it("放大后在原生视频控件上按下不启动拖拽，控件点击不被捕获吞掉", () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    emitMetadata(viewerSlot()!, { width: 1280, height: 720 });
+    fireEvent.click(screen.getByLabelText("放大"));
+    const canvas = videoCanvas();
+    const video = viewerSlot()!.querySelector("video")!;
+    const content = screen.getByTestId("video-viewer-content");
+    canvas.scrollLeft = 100;
+    canvas.scrollTop = 50;
+
+    fireEvent.pointerDown(video, { button: 0, pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 180, clientY: 190 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+
+    expect(content.style.transform).toBe("");
+    expect(canvas.scrollLeft).toBe(100);
+    expect(canvas.scrollTop).toBe(50);
+  });
+
+  it("元数据未就绪时在视频上按下也不启动拖拽", () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const canvas = videoCanvas();
+    const video = viewerSlot()!.querySelector("video")!;
+    const content = screen.getByTestId("video-viewer-content");
+
+    fireEvent.pointerDown(video, { button: 0, pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 180, clientY: 190 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+
+    expect(content.style.transform).toBe("");
+  });
+
   it("放大后拖拽平移：拖动期只改 transform，松手才落到滚动偏移", () => {
     const frames: Array<FrameRequestCallback> = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
