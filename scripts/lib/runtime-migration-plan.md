@@ -6,13 +6,12 @@
 > 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；
 > 份数一律现算，别在政策里抄一份会过期的数。
 
-待迁移面：`scripts/` 下 667 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 668 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 进度
 
-- 已 import 公共层的脚本：**16 / 667 份**
-- 仍命中至少一条形态（真正还要迁的）：**286 份**
-- 一条形态都不占：381 份（= 667 − 286；与上一行口径不同，别互相减）
+- 待迁移面：**668 份** = 仍待迁（命中至少一条形态）**286 份** + 干净（一条都不占）**382 份**
+- 其中已 import 公共层的脚本：**16 / 668 份**（与上一行的两类口径不同、可重叠，**不可相加**）
 - 三条形态命中合计：**433 份次**（较上一批 0）
 
 - `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **82 份** · 上一批 82 份 · 较上批 0 → `lib/proc.mjs 的 runCommand / runGateStep`
