@@ -77,7 +77,7 @@ export {
  * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
  *         | {ok:false,reason:string} | {ok:false,nothing:true}} AppDataBackupResult
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
- *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number},
+ *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,casEmpty?:{level:"info"|"warn",text:string}|null},
  *              artifacts?: {count:number,copied:number,skipped:number},
  *              copied?: number, skipped?: number, manifest?: unknown, manifestFile?: string|null }
  *         | { ok: false, reason: string }} BackupResult
