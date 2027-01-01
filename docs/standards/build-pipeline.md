@@ -541,7 +541,7 @@ pnpm check:standalone   # [standalone] ✓ 产物干净
 tracking 还会带上仓库根的 `AGENTS.md`（内部协作规范全文）、`CHANGELOG.md`、
 `README.md`、各 `*.config.*`（`eslint` / `playwright` / `vitest` / `drizzle` /
 `prettier`）与 **整套 `scripts/`（46 个文件 / 544K，含 16 个 `*.cjs` 门禁脚本）**
-外加 `scripts/__pycache__/`。这些随 static 被编译期内嵌进 exe，**解包即得**。
+外加 `scripts/__pycache__/`（运行时生成）。这些随 static 被编译期内嵌进 exe，**解包即得**。
 判断标准不是体积，而是**它们不可能是任何 server code 的运行时依赖**
 （路由跑的是 `.next/server/**` 的编译产物）。
 

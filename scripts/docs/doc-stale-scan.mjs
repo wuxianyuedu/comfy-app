@@ -25,6 +25,7 @@ export {
   pathTokenOf,
   PNPM_BUILTINS,
   resolvesWithExtension,
+  resolvesSuffix,
   summarize,
   VERDICT_LABEL,
 } from "./doc-stale-scan-core.mjs";
@@ -136,7 +137,7 @@ function main(argv) {
         }
         const sectionContext = `${heading}\n${line}\n${lookahead.join("\n")}`;
         for (const token of candidatesOf({ text: line, kind })) {
-          /** @type {"ok" | "pending" | "stale" | null} */
+          /** @type {"ok" | "skip" | "pending" | "stale" | null} */
           let verdict = null;
           if (kind === "path" && index !== null) {
             verdict = classifyPath(token, index, sectionContext);
@@ -144,11 +145,11 @@ function main(argv) {
               verdict === "stale" &&
               isHistoricalDoc(path.relative(ROOT, file).replaceAll("\\", "/"))
             ) {
-              verdict = "pending";
+              verdict = "skip";
             }
           } else if (kind === "command") {
             const known = scripts.has(token) || PNPM_BUILTINS.includes(token);
-            verdict = known ? "ok" : "pending";
+            verdict = known ? "ok" : "stale";
           }
           rows.push({
             file: path.relative(ROOT, file),
@@ -176,8 +177,8 @@ function main(argv) {
     process.stdout.write(`${JSON.stringify({ kind, counts, rows }, null, 2)}\n`);
   } else {
     process.stdout.write(
-      `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale}）` +
-        "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷，定性归人读语境；逐条明细与行号用 --json。\n",
+      `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale} · 免判 ${counts.skip}）` +
+        "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷；免判 = 非仓库路径 / 运行期生成物 / 第三方依赖 / 历史语境；逐条明细与行号用 --json。\n",
     );
     if (stale.length > 0) {
       process.stdout.write(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);
