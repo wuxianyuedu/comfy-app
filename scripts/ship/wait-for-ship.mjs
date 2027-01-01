@@ -32,6 +32,8 @@ import process from "node:process";
 
 import { CODE } from "./ship-codes.mjs";
 import { formatShipResult, readShipResult } from "./ship-result.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 缺省轮询间隔（毫秒）：10s 一眼，够密又不刷屏。 */
 export const DEFAULT_INTERVAL_MS = 10_000;
@@ -168,8 +170,8 @@ export async function waitForShip(io = {}) {
  * @returns {Promise<number>}
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
-  const log = io.log ?? ((s) => process.stdout.write(`${s}\n`));
+  const argv = io.argv ?? scriptArgs();
+  const log = io.log ?? ((s) => writeStdout(`${s}\n`));
   const parsed = parseArgs(argv);
   if (parsed.error) {
     log(`[wait-for-ship] ${parsed.error} ⇒ 用法错，退 2。`);

@@ -33,16 +33,30 @@ const code = stripComments(source, { trailing: true });
 /** 某个片段的出现位置；-1 = 没出现。 */
 const at = (needle: string) => code.indexOf(needle);
 
-describe("/api/console/run 的三道闸", () => {
-  it("① 回环闸在最前：非本机的请求**先**被挡下，连会话都不查", () => {
+describe("/api/console/run 的准入闸", () => {
+  it("① 监听地址闸在最前：非回环监听整条路由关掉，连请求头与会话都不看", () => {
+    const listen = at("consoleListenGate(process.env[LISTEN_HOST_ENV_KEY])");
     const loopback = at("isLoopbackRequest(req.headers)");
     const auth = at("requireRequestUser()");
-    expect(loopback, "回环闸不见了 —— 这条路由会对着局域网敞开任意命令执行").toBeGreaterThan(-1);
+    expect(
+      listen,
+      "监听地址闸不见了 —— 非回环监听下 Host 头可被任意客户端伪造，回环闸拦不住远程执行",
+    ).toBeGreaterThan(-1);
+    expect(loopback).toBeGreaterThan(-1);
     expect(auth).toBeGreaterThan(-1);
+    // 顺序即成本：先判「这个服务有没有暴露出去」，再判请求头，最后才查会话。
+    expect(listen).toBeLessThan(loopback);
     expect(loopback).toBeLessThan(auth);
     // 挡下时回 403（不是 401 —— 「不是本机」与「没登录」是两件事，
     // 混成一个状态码会让用户去查错方向）。
     expect(code).toContain("status: 403");
+  });
+
+  it("① 的第二层：请求头回环闸（DNS rebinding / 跨站那族）也在会话之前", () => {
+    const loopback = at("isLoopbackRequest(req.headers)");
+    const auth = at("requireRequestUser()");
+    expect(loopback).toBeGreaterThan(-1);
+    expect(loopback).toBeLessThan(auth);
   });
 
   it("② 会话闸在解析命令之前：未登录不进入命令解析", () => {

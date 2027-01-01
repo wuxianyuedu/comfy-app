@@ -20,6 +20,7 @@ import process from "node:process";
 
 import { freshnessTrack, isUsableSkipReason, gitUser } from "../freshness/freshness-ledger.mjs";
 import { writeSkipRecord } from "../freshness/freshness-ledger-write.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 从 argv 里读出「这次是不是记一条豁免 / 一条『不吃这一档』」—— 抽成纯入口，
@@ -69,8 +70,8 @@ export function writeLedgerNote({ root, kind, mode, reason, platform }) {
        * `dirtyReason` 那一栏 —— 与「今天故意不跑」分开，否则账面上两者长得一样。 */
       field: mode === "dirty" ? "dirtyReason" : "skippedReason",
     });
-    process.stdout.write(`[daily-run] ✓ 已记一条${mode === "dirty" ? "「不吃这一档」" : "豁免"}\n`);
-    process.stdout.write(`[daily-run] ${note}\n`);
+    writeStdout(`[daily-run] ✓ 已记一条${mode === "dirty" ? "「不吃这一档」" : "豁免"}\n`);
+    writeStdout(`[daily-run] ${note}\n`);
     return 0;
   } catch (error) {
     process.stderr.write(

@@ -36,11 +36,11 @@
  *
  * @module scripts/ship/ship-merge-state — 合并态复算（取清单 + 跑判据 + 读数排版）
  */
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { runGateStep } from "../lib/proc.mjs";
 import { removeTreeWithRetry } from "../lib/rm-tree.mjs";
 import { mergeStateVerdict } from "./ship-preflight-parts.mjs";
 
@@ -170,9 +170,10 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates, tar = null
       why: `取不出基线树 \`git archive ${baseRef}\`（exit ${archive.status ?? "?"}）`,
     };
   }
-  const untar = spawnSync(tar?.command ?? "tar", [...(tar?.prefixArgs ?? []), "-x", "-C", dir], {
+  const untar = runGateStep(tar?.command ?? "tar", [...(tar?.prefixArgs ?? []), "-x", "-C", dir], {
     input: archive.stdoutBytes,
     maxBuffer: 256 * 1024 * 1024,
+    echo: false,
   });
   if (untar.status !== 0) {
     removeSnapshotDir(dir);
@@ -230,11 +231,19 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates, tar = null
    * 文件 `git add` 进去：之后 `git ls-files` 回答的就是「快照里此刻有什么」。
    * 只写索引、不提交（无用户身份要求，`git add` 也不需要）。 */
   try {
-    const init = spawnSync("git", ["init", "--quiet"], { cwd: dir, encoding: "utf8" });
+    const init = runGateStep("git", ["init", "--quiet"], {
+      cwd: dir,
+      encoding: "utf8",
+      echo: false,
+    });
     if (init.status !== 0) {
       throw new Error(init.stderr.trim().split("\n")[0] || "git init 失败");
     }
-    const addAll = spawnSync("git", ["add", "--all"], { cwd: dir, encoding: "utf8" });
+    const addAll = runGateStep("git", ["add", "--all"], {
+      cwd: dir,
+      encoding: "utf8",
+      echo: false,
+    });
     if (addAll.status !== 0) {
       throw new Error(addAll.stderr.trim().split("\n")[0] || "git add 失败");
     }
@@ -418,7 +427,7 @@ export function formatMergeStateLine({ failures, total, ms, skippedLine, why, ba
  * 而路径解析散在七八份脚本里必然漂。`undefined` = 没给，判据按本检出跑（钩子 / CI
  * 那一跑逐字不变）。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv 本进程收到的脚本参数
  * @returns {string | null} 显式点名的仓库根；没给 ⇒ `null`
  */
 export function parseRootArg(argv) {

@@ -32,6 +32,7 @@ import { rejectUnknownArgs } from "../lib/cli-arg-contract.mjs";
 import { probeSchemaFresh, resolveSqlitePath } from "./db-schema-state.mjs";
 import { backupNotice, createBackup } from "./db-backup-core.mjs";
 import { sweepDuplicateRowsForUniqueIndexes } from "./db-unique-sweep.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const dbPath = resolveSqlitePath(root);
@@ -181,7 +182,7 @@ if (files.length === 0) {
 
 const beforeTables = countUserTables();
 const beforeApplied = appliedMigrations();
-process.stdout.write(
+writeStdout(
   `[db:migrate] 应用 ${files.length} 份迁移 → ${dbPath}${
     beforeTables > 0 ? `（当前 ${beforeTables} 张用户表）` : "（库还不存在 / 是空的）"
   }\n`,
@@ -194,7 +195,7 @@ if (fs.existsSync(dbPath)) {
   const backup = createBackup(root);
   const notice = backupNotice(backup);
   for (const line of notice?.lines ?? []) {
-    process.stdout.write(`[db:migrate] ${line}\n`);
+    writeStdout(`[db:migrate] ${line}\n`);
   }
 }
 
@@ -216,7 +217,7 @@ const run = runPnpmSync(["exec", "drizzle-kit", "migrate"], {
   timeoutMs: 600_000,
 });
 const output = `${run.stdout}\n${run.stderr}`;
-process.stdout.write(run.stdout);
+writeStdout(run.stdout);
 
 /* ── ③ 复核（**不看退出码**）────────────────────────────────────────────
  *
@@ -233,8 +234,7 @@ const started = /applying migrations/i.test(output) || /migrations applied/i.tes
 
 if (afterTables <= 0) {
   const hint = run.error
-    ? // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      `起 pnpm 失败（${run.error.code ?? "UNKNOWN"}）：${run.error.message ?? ""}`
+    ? `起 pnpm 失败（${run.error.code}）：${run.error.message}`
     : started
       ? "drizzle-kit 说它在应用迁移，但库里一张用户表都没有 —— 语句没落地（写锁 / 库不可写 / 路径不一致）。"
       : "drizzle-kit 没走到应用迁移那一步（输出见上），且库里一张用户表都没有。";
@@ -268,7 +268,7 @@ if (afterApplied !== files.length) {
   if (afterApplied === 0) {
     const fresh = probeSchemaFresh(root);
     if (fresh.state === "synced") {
-      process.stdout.write(
+      writeStdout(
         [
           `[db:migrate] 本检出的库由 \`pnpm db:push\` 管理（迁移账本为空、结构已收敛，可直接起应用）。`,
           "[db:migrate] 迁移账本只对生产 / 崭新库有意义：这里不会把它当成「迁移没应用全」。",
@@ -318,7 +318,7 @@ if (afterApplied !== files.length) {
   );
 }
 
-process.stdout.write(
+writeStdout(
   `[db:migrate] ✓ 用户表 ${afterTables} 张，账本已记 ${afterApplied}/${files.length} 份迁移\n`,
 );
 
@@ -329,7 +329,7 @@ process.stdout.write(
  * 任何"要能说清这个库是怎么变成现在这样"的场合）。不在这里自动二选一 ——
  * 那等于替用户决定他的库要不要留账（同 db-push.mjs 不替用户决定丢不丢数据）。 */
 if (beforeApplied === 0 && afterApplied === files.length) {
-  process.stdout.write(
+  writeStdout(
     "[db:migrate] 这是这个库的第一次迁移（账本从空到满）—— 后续 schema 变更走\n" +
       "             `pnpm db:generate` 生成新迁移 + 本命令应用；只要快、不要账的可继续用 db:push。\n",
   );

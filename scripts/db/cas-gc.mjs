@@ -22,6 +22,8 @@ import { pathToFileURL } from "node:url";
 import { listCasObjects } from "./backup-cas.mjs";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { resolveGeneratedStorage } from "../launcher-core/storage-root.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -241,7 +243,7 @@ export function runCasGc(options = {}) {
 /** @param {string[]} argv */
 function main(argv) {
   if (argv.includes("--help")) {
-    process.stdout.write(USAGE_TEXT);
+    writeStdout(USAGE_TEXT);
     return 0;
   }
   const reject = usageReject(argv);
@@ -257,32 +259,32 @@ function main(argv) {
   }
   if (json) {
     const { ok: _ok, code: _code, ...payload } = result;
-    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
     return result.code;
   }
-  process.stdout.write(`[db:cas-gc] 对象库：${result.objectsRoot} · 库：${result.dbPath}\n`);
-  process.stdout.write(
+  writeStdout(`[db:cas-gc] 对象库：${result.objectsRoot} · 库：${result.dbPath}\n`);
+  writeStdout(
     `[db:cas-gc] 磁盘对象 ${result.total} 个 · 被引用（在盘）${result.referenced} 个 · 库内引用哈希 ${result.referencedTotalInDb} 个 · 孤儿 ${result.orphanCount} 个 / ${result.orphanBytes} 字节\n`,
   );
   if (result.deleteRequested) {
-    process.stdout.write(
+    writeStdout(
       `[db:cas-gc] 已删除 ${result.deleted} 个（释放 ${result.freedBytes} 字节）· 跳过 ${result.skipped} 个 · 失败 ${result.failed.length} 个\n`,
     );
     for (const item of result.failed) {
       process.stderr.write(`  失败：${item.file}（${item.error}）\n`);
     }
   } else if (result.orphanCount > 0) {
-    process.stdout.write("[db:cas-gc] 当前为只读巡检；确认后加 --delete 才删除上述孤儿文件。\n");
+    writeStdout("[db:cas-gc] 当前为只读巡检；确认后加 --delete 才删除上述孤儿文件。\n");
   }
   for (const orphan of result.orphans.slice(0, 20)) {
-    process.stdout.write(`  孤儿：${orphan.sha256} · ${orphan.size} 字节\n`);
+    writeStdout(`  孤儿：${orphan.sha256} · ${orphan.size} 字节\n`);
   }
   if (result.orphans.length > 20) {
-    process.stdout.write(`  …另有 ${result.orphans.length - 20} 个孤儿\n`);
+    writeStdout(`  …另有 ${result.orphans.length - 20} 个孤儿\n`);
   }
   return result.code;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

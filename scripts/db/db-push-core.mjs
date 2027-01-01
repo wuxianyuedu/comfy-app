@@ -19,6 +19,7 @@
 // 输出一律走 `pipe` 再转发，而不是 `inherit`：既让调用方能看到进度，又必须
 // 拿到文本作判据 —— `inherit` 下 stdout 是空的，判据会静默失效（比不判更糟）。
 import { runPnpmSync } from "../launcher-core/shell.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 「这次跑完之后，库结构与 schema 一致」的判据（见文件头）。
  *  @param {string} output drizzle-kit 的输出（stdout 与 stderr 拼在一起）
@@ -33,7 +34,6 @@ export function pushSettled(output) {
 export function pushConverged(output) {
   return /No changes detected/i.test(output);
 }
-
 /** 交互提示被挡下时的原话（用于把「为什么没同步」讲成人话）。
  *  @param {string} output 同上
  *  @returns {boolean} */
@@ -427,7 +427,7 @@ export function pushSchema(root, options = {}) {
     verifyConvergence = true,
     timeoutMs = 600_000,
     run = runPnpmSync,
-    forward = (chunk) => process.stdout.write(chunk),
+    forward = (chunk) => writeStdout(chunk),
   } = options;
 
   const args = ["exec", "drizzle-kit", "push"];
