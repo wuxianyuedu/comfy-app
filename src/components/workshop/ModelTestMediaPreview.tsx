@@ -44,7 +44,7 @@ export const ModelTestMediaPreview = ({
   zoomable?: boolean;
 }) => {
   const [reading, setReading] = useState<{ meta: MediaMeta; src: string } | null>(null);
-  const meta = reading !== null && reading.src === src ? reading.meta : null;
+  const meta = reading?.src === src ? (reading?.meta ?? null) : null;
   const capture = (media: HTMLImageElement | HTMLVideoElement) => {
     setReading({ meta: readMediaMeta(media), src });
   };
