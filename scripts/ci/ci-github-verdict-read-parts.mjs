@@ -199,3 +199,54 @@ export const CLAIM_MISS_STREAK_TO_ABORT = 4;
 
 /** 触发表样本里最多念几条（只进日志，不进判据）。 */
 export const SAMPLE_TITLES_LIMIT = 5;
+
+/**
+ * 认领键候选（按可信度排）：回执记的派发 sha → `CNB_COMMIT`（源分支头）→ 本格 HEAD。
+ *
+ * 平台给**每条** `pull_request` 流水线各自合成 merge 提交（同两父同树、sha 不同）——
+ * 镜像推送与判决回读是两条流水线时，只按本格 HEAD 认领必然认不上（实测镜像那条推
+ * 源分支头、回读这条的 HEAD 是另一个 sha）；`CNB_COMMIT` 在两条同值，是跨流水线的对齐键。
+ * 首位同时用作兜底 checks 的查询 sha：本格 HEAD（合成的 merge 提交）在镜像仓里未必存在。
+ *
+ * @param {{cnbCommit?: string, headSha: string}} ctx 上下文（`cnbCommit` 可空）
+ * @param {{sha?: string} | null} upstream 上游回执（缺回执给 null）
+ * @returns {Array<string>} 去重后的 40 位 sha 候选；至少一件（本格 HEAD）
+ */
+export function claimCandidates(ctx, upstream) {
+  /** @type {Array<string>} */
+  const out = [];
+  for (const sha of [upstream?.sha, ctx.cnbCommit, ctx.headSha]) {
+    if (typeof sha === "string" && /^[0-9a-f]{40}$/i.test(sha) && !out.includes(sha)) {
+      out.push(sha);
+    }
+  }
+  return out;
+}
+
+/**
+ * 把认领键那一族读数念出来（回执 sha 不同 / 候选清单），回候选清单给调用方用。
+ *
+ * 两条流水线各自合成 merge 提交时，「回执 sha ≠ 本格 HEAD」与「候选有多个」这两句是分诊的
+ * 第一眼读数（认不上本跑时先看它，再去翻触发表样本）；话术里带号是为了让人查得到出处。
+ *
+ * @param {(line: string) => void} log 日志出口
+ * @param {{headSha: string}} ctx 上下文
+ * @param {{sha?: string} | null} upstream 上游回执
+ * @returns {Array<string>} 认领键候选（{@link claimCandidates} 同一份）
+ */
+export function logClaimKeys(log, ctx, upstream) {
+  const claimShas = claimCandidates(ctx, upstream);
+  if (typeof upstream?.sha === "string" && upstream.sha !== ctx.headSha) {
+    log(
+      `[verdict] 认领键：回执记录的派发 sha ${upstream.sha.slice(0, 8)} 与本格 HEAD ${ctx.headSha.slice(0, 8)} 不同` +
+        "（两条流水线各自合成 merge 提交）⇒ 按回执那笔认领",
+    );
+  }
+  if (claimShas.length > 1) {
+    log(
+      `[verdict] 认领键候选：${claimShas.map((sha) => sha.slice(0, 8)).join(" / ")}` +
+        "（回执那笔 → CNB_COMMIT（源分支头）→ 本格 HEAD；两条流水线各自合成 merge 提交，sha 不同而树相同）",
+    );
+  }
+  return claimShas;
+}

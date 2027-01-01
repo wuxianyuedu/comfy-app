@@ -14,6 +14,7 @@ import {
 import {
   CHECK_RUNS_TIMEOUT_MS,
   CLAIM_MISS_STREAK_TO_ABORT,
+  claimCandidates,
   POLL_BUDGET_MS,
   POLL_INTERVAL_MS,
   REQUEST_MAX_ATTEMPTS,
@@ -114,6 +115,22 @@ describe("纯函数", () => {
     expect(matchesTargetSha({ display_title: "manual" }, SHA)).toBe(false);
     expect(matchesTargetSha({}, SHA)).toBe(false);
     expect(matchesTargetSha(null, SHA)).toBe(false);
+  });
+
+  it("claimCandidates：回执 sha → CNB_COMMIT → 本格 HEAD 去重排序（跨流水线的 merge sha 不同）", () => {
+    const head = "a".repeat(40);
+    const source = "b".repeat(40);
+    const reported = "c".repeat(40);
+    expect(claimCandidates({ cnbCommit: source, headSha: head }, { sha: reported })).toEqual([
+      reported,
+      source,
+      head,
+    ]);
+    expect(claimCandidates({ cnbCommit: source, headSha: head }, null)).toEqual([source, head]);
+    /* 没有回执、没有 CNB_COMMIT ⇒ 本格 HEAD 兜底（至少一件）。 */
+    expect(claimCandidates({ headSha: head }, null)).toEqual([head]);
+    /* 非 40 位十六进制的值一律不收（`CNB_COMMIT` 缺席时是空串）。 */
+    expect(claimCandidates({ cnbCommit: "abc", headSha: head }, { sha: "x" })).toEqual([head]);
   });
 
   it("checkRunsUrl：兜底路径按同一笔 sha 读 check-runs，单页 100 条", () => {
@@ -734,6 +751,52 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
     expect(all).toContain("认领键：回执记录的派发 sha 55555555 与本格 HEAD");
     expect(all).toContain("按回执那笔认领");
     expect(all).toContain("结论：exit 0");
+  });
+
+  it("两条流水线各自合成 merge 提交（无回执）⇒ 认领键带上 CNB_COMMIT，照样认到 GA 那一跑", async () => {
+    /* 镜像推送拆回独立平台池流水线后：镜像那条推的是源分支头（`CNB_COMMIT`），回读这条的
+     * HEAD 是平台合成的 merge 提交（同两父同树、sha 不同）—— 两条流水线的工作区也不共用，
+     * 回执读不到。认领键只剩本格 HEAD 就会永远认不上（实测 0/4 轮后 exit 2），所以候选里
+     * 必须带上 `CNB_COMMIT`（它在两条流水线同值）。 */
+    const sourceSha = "7".repeat(40);
+    const { calls, heard, io } = harness({
+      env: { ...okEnv, CNB_COMMIT: sourceSha },
+      runsFallback: new Response(
+        runsBodyOf([
+          {
+            conclusion: "success",
+            display_title: `PR 2649 · 源分支头那笔 · ${sourceSha}`,
+            name: "static-gates",
+            status: "completed",
+          },
+        ]),
+        { status: 200 },
+      ),
+    });
+    const code = await runVerdict(io);
+    expect(code).toBe(CODE.OK);
+    expect(calls).toEqual([workflowRunsUrl(REPO)]);
+    const all = heard.join("\n");
+    expect(all).toContain("认领键候选");
+    expect(all).toContain(sourceSha.slice(0, 8));
+    expect(all).toContain("结论：exit 0");
+  });
+
+  it("兜底按主认领键（CNB_COMMIT）查、不按本格合成的 merge sha（那条在镜像仓里不存在 ⇒ 422）", async () => {
+    /* 主路径 403（无 actions: read）时兜底是唯一读数；它按 `ctx.headSha` 查 check-runs。
+     * 本格 HEAD 是平台合成的 merge 提交，镜像仓里没有那一笔 ⇒ 422 ⇒ 直接 exit 2 —— 那正是
+     * 拆成两条流水线后的现场（`No commit found for SHA: d36d035f…`）。主认领键必须是
+     * 跨流水线同值的那笔（`CNB_COMMIT` / 回执 sha）。 */
+    const sourceSha = "7".repeat(40);
+    const { calls, heard, io } = harness({
+      checksFallback: new Response(checksBodyOf(ALL_GREEN), { status: 200 }),
+      env: { ...okEnv, CNB_COMMIT: sourceSha },
+      runsFallback: new Response("no", { status: 403 }),
+    });
+    const code = await runVerdict(io);
+    expect(code).toBe(CODE.OK);
+    expect(calls).toEqual([workflowRunsUrl(REPO), checkRunsUrl(REPO, sourceSha)]);
+    expect(heard.join("\n")).not.toContain(SHA);
   });
 
   it("读到 0 条、派发已确认、短窗口到点 ⇒ exit 2 念「没找到对应 run（不是 run 未到终态）」，不是权限（#3153）", async () => {
