@@ -104,6 +104,10 @@ export const settingRouter = createTRPCRouter({
         closeKeepTray: z.boolean().optional(),
         /** 绑定到本地文件的工作流：进详情是否自动把磁盘最新内容同步回库。 */
         autoSyncLocalWorkflow: z.boolean().optional(),
+        /** 项目回收站：容量上限（字节）/ 文件数上限（0 = 不限）/ 保留天数。 */
+        trashMaxBytes: z.number().int().min(0).optional(),
+        trashMaxFiles: z.number().int().min(0).optional(),
+        trashRetentionDays: z.number().int().min(0).optional(),
       }),
     )
     .mutation(async ({ input }) => {
@@ -120,6 +124,9 @@ export const settingRouter = createTRPCRouter({
           exitKillOllama: input.exitKillOllama,
           closeKeepTray: input.closeKeepTray,
           autoSyncLocalWorkflow: input.autoSyncLocalWorkflow,
+          trashMaxBytes: input.trashMaxBytes,
+          trashMaxFiles: input.trashMaxFiles,
+          trashRetentionDays: input.trashRetentionDays,
         }),
       );
       // 用户显式（重新）开启自动启动 = 授权自动拉起：清掉上次「手动关闭

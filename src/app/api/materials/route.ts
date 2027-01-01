@@ -23,6 +23,7 @@ import {
   type MaterialItem,
 } from "~/lib/media/materials";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { moveToTrash } from "~/lib/trash/trash-store.server";
 
 /* ── 上传白名单：素材库覆盖 image/video/audio/doc 四类 ──
  * 与 src/lib/materials.ts 的 MaterialKind 推断保持一致；
@@ -321,7 +322,14 @@ function isMissingFileError(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
-/** 删除素材。?id=scope/folder/name（GET 返回的 item.id 原样回传）。 */
+/**
+ * 删除素材。?id=scope/folder/name（GET 返回的 item.id 原样回传）。
+ *
+ * **删除走项目回收站**（不进 OS 回收站）：素材是用户自己的资产，删错了要能恢复。
+ * 搬不走（被占用 / 权限）时回落为原地的直删 —— 用户点了删除，那件事必须做成；
+ * 但两条路都各留一行日志，且先在推进回收站**之前**判「目标在不在」（幂等删除的
+ * 语义不变：已经不在了就回 `alreadyGone`，不留空批次）。
+ */
 export async function DELETE(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
@@ -340,10 +348,26 @@ export async function DELETE(req: NextRequest) {
     }
     const target = path.join(resolved.dir, resolved.ref.name);
     try {
-      await fs.unlink(target);
+      await fs.stat(target);
     } catch (error) {
       if (isMissingFileError(error)) {
         // 已经不在了，视作成功（幂等删除）
+        return NextResponse.json({ alreadyGone: true, ok: true });
+      }
+      throw error;
+    }
+    const moved = await moveToTrash({ paths: [target], reason: "material-delete" });
+    if (moved.entryCount > 0) {
+      return NextResponse.json({ ok: true, trashBatchId: moved.batchId });
+    }
+    /* 回收站没搬成（失败逐条进 failures 且已记 warn）：回落原地直删 —— 删除必须做成。 */
+    logger.warn(
+      `[materials] 进回收站失败，回落直删：${target} — ${moved.failures.map((one) => one.message).join("; ")}`,
+    );
+    try {
+      await fs.unlink(target);
+    } catch (error) {
+      if (isMissingFileError(error)) {
         return NextResponse.json({ alreadyGone: true, ok: true });
       }
       throw error;

@@ -12,6 +12,7 @@ import {
   candidatesOf,
   classifyPath,
   ignoredRoots,
+  isHistoricalDoc,
   pathTokenOf,
   summarize,
 } from "../scripts/docs/doc-stale-scan.mjs";
@@ -124,6 +125,61 @@ describe("classifyPath", () => {
         "pending",
       );
       expect(classifyPath("scripts/gates/nope.cjs", index, "这是普通引用")).toBe("stale");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("已撤掉/已不在树上/生成物路径与小节语境降档为待人工判断", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "src/lib"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts/build"), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/lib/keep.ts"), "");
+    fs.writeFileSync(path.join(root, "scripts/build/build-executor-host.mjs"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    try {
+      const index = buildIndex(root);
+      expect(
+        classifyPath(
+          "scripts/pixel-run.mjs",
+          index,
+          "视觉回归：这一档已撤掉（像素基线不再进仓库）\n> `e2e/visual/**`、`scripts/pixel-run.mjs` 全部删除。",
+        ),
+      ).toBe("pending");
+      expect(
+        classifyPath(
+          "src/trpc/server.ts",
+          index,
+          "那条死链路当场被删，`src/trpc/server.ts` 已不在树上",
+        ),
+      ).toBe("pending");
+      expect(
+        classifyPath(
+          "scripts/executor-host.runtime.mjs",
+          index,
+          "`scripts/executor-host.runtime.mjs` 在不在——在就用预编译件，不在（dev 检出）就装 tsx",
+        ),
+      ).toBe("pending");
+      expect(
+        isHistoricalDoc("docs/superpowers/specs/2026-09-26-p3-phase2-executor-host-design.md"),
+      ).toBe(true);
+      expect(isHistoricalDoc("docs/guides/PRODUCTION-GAPS.md")).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("glob 与 .git 路径按模式降档为待人工判断", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-"));
+    fs.mkdirSync(path.join(root, "src"), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/a.ts"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    try {
+      const index = buildIndex(root);
+      expect(classifyPath("src/features/**", index)).toBe("pending");
+      expect(classifyPath(".git/config", index)).toBe("pending");
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

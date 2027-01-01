@@ -35,7 +35,8 @@
 | `lib/`              | `cli` / `git` / `proc`（`proc/` 收实现）/ `gate` / `fs` / `json` / `platform` / `retry` / `repo-context` 等 | 跨脚本共享库件：公共运行时（见下节「公共运行时」）、仓库快照、oxlint 规则集拆件——多个域共用的纯 Node 模块                                                               |
 | `lockfile/`         | lockfile 守卫拆件                                                                                           | `deps:guard` 的 diff / 缓存 / 展示                                                                                                                                      |
 | `storybook-checks/` | storybook 判据拆件                                                                                          | `devtools/storybook-check.mjs` 的规则拆件                                                                                                                               |
-| `agent-hooks/`      | `sleep-guard.mjs`                                                                                           | 编码代理的 PreToolUse 钩子（拦 ≥60s 的 sleep，出口指向 `pnpm ship:wait`）；由代理宿主加载，仓内无调用者                                                                 |
+| `agent-hooks/`      | `sleep-guard.mjs`、`run-log.mjs`                                                                            | 编码代理的宿主钩子：`sleep-guard` 拦 ≥60s 的 sleep；`run-log` 是 PostToolUse 采集器（记工具调用，恒退 0）；由代理宿主加载，仓内无调用者                                 |
+| `agent-runs/`       | `dev-report.mjs`、`agent-run-*.mjs`、`record-commit.mjs`                                                    | AI 开发过程日志（本机 append-only JSONL + summary）与聚合报告入口 `pnpm dev:report`：脱敏 / 截断 / 保留期清理 / Top 摩擦点                                              |
 | `doctor/`           | `doctor.mjs` + `doctor-*` 拆件                                                                              | 环境体检的取数与三态归一（`pnpm doctor:env`）：只转调既有入口，不做第二套判定                                                                                           |
 | `dev-next/`         | `dev-next.mjs`                                                                                              | 「接下来开发什么」的只读聚合读数（`pnpm dev:next`）                                                                                                                     |
 | `work-status/`      | `work-status.mjs` + `work-status-core.mjs`                                                                  | 开发状态的一张屏只读总览（`pnpm work:status`）：领取中的单 / 开放工单 / PR 状态 / 本检出实例                                                                            |
@@ -148,7 +149,8 @@ if (isMainModule(import.meta.url)) {
    `scripts/lib/runtime-migration-batches.mjs`（**不抄份数**）；份数与按域逐文件清单由
    `--write-plan` 现算生成到 `scripts/lib/runtime-migration-plan.md`（用例核它与现算一致）。
    迁移一批就重跑 `--update` 与 `--write-plan`。
-4. **进度可复核**：`--report` 输出「已迁 / 仍待迁 / 干净」与三条形态的**较上批下降**
+4. **进度可复核**：`--report` 把「待迁移面 = 仍待迁（命中至少一条形态）+ 干净（一条都不占）」的互斥二分类，与
+   「已 import 公共层（与两类可重叠，不可相加）」分开念，并给出三条形态的**较上批下降**
    （上一批 = 基线的 `previous`，只在真降了的那次 `--update` 才换）；`--json` 给同一份读数。
 
 ```bash

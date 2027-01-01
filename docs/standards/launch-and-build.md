@@ -728,7 +728,7 @@ dev 档的首屏编译此前每次都要重来，是因为 `next.config.js` 把 
 - `src/**` 里 `"use client"` 指令、`server-only` 哨兵、`src/lib/**` 的
   `.server.ts` 边界（§18.4）都依赖 Next 的编译期语义，先转成 JS 再把它们交给 Turbopack
   ＝ 让 **Turbopack 再编译一次**，省不下那一步，只是多了一次转换；
-- 多出来的编译产物会撞上产物层那两道判据：`scripts/check-standalone-contents.cjs`
+- 多出来的编译产物会撞上产物层那两道判据：`scripts/gates/check-standalone-contents.cjs`
   的顶层**默认拒绝**（新增顶层条目必然红）与 `check-infra-file-size.cjs`。
 
 结论：**要「不编译」就用预编译档（1.8.1），要「改了立刻生效」就用开发档。**
@@ -878,7 +878,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 3. **等锁预算只能落在重试层**：`BEGIN IMMEDIATE` 撞上并发写事务时是**立刻**抛 `SQLITE_BUSY`
    （Next 侧刻意不给 `createClient({ timeout })`，理由见 §7.6：libsql 的语句执行是同步的，
    等锁多少毫秒就是本进程停摆多少毫秒）。这一族的具名预算是 `SETTINGS_DB_WRITE`
-   （3 次、基数 40ms、封顶 200ms），循环体的唯一实现是 `src/lib/sqlite-busy-retry.ts`
+   （3 次、基数 40ms、封顶 200ms），循环体的唯一实现是 `src/lib/sqlite/sqlite-busy-retry.ts`
    —— 同一段八行循环此前在 `sqlite-pragmas.ts` 与 `comfyui/executor-write-retry.ts` 各写一遍，
    第三处不再写（§12.18）。它抽的只是三处逐字相同的那一半，**不是** `retryAsync`
    那种把域逻辑塞进回调的通用件（`retry-policy.ts` 文件头反对的正是后者）。
@@ -890,7 +890,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 所以「能不能用」从来不是问题；问题是**把运行时主驱动换成它**能不能删掉载荷里那 8.5 MB 原生件、
 并顺手解掉 §7.3 那批「非本平台 `@libsql/*` 变体」的拷贝告警。那一格另立 **ISSUE #2579** 跟踪，它必须重验的语义
 清单写在那张单里（`file:` 客户端是连接池 ⇒ 开机 PRAGMA 只覆盖当时借到的那条连接、
-`createClient({ timeout })` 的等锁预算与 250ms 那格实测、`src/lib/sqlite-pragmas.ts` 的四处站点、
+`createClient({ timeout })` 的等锁预算与 250ms 那格实测、`src/lib/sqlite/sqlite-pragmas.ts` 的四处站点、
 宿主 external 三件的清单，以及 drizzle 无官方驱动 ⇒ 同样要 `sqlite-proxy` 适配 + 事务语义显式实现）。
 
 **#2579 的评估结论（2026-11-05，探针与本仓真构建实测）：换，按下面四件条件落地。**
@@ -925,12 +925,12 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 
 **谁在别处补位（四层，各自能做什么、不能做什么）。**
 
-| 层              | 在哪                                                                                                                                                                                                            | 能挡住什么                                                                    | 挡不住什么                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
-| ① 锁文件冻结    | `pnpm-lock.yaml` + `--frozen-lockfile`（CI / 启动器补装 / `pnpm deps:sync`）                                                                                                                                    | 装进来的版本必须先在锁文件里出现过，不会被 `^` / `~` 范围里的新发布悄悄带进来 | 锁文件本身被评审放行的恶意版本               |
-| ② 升级走评审 PR | `.github/workflows/dependency-updates.yml`（每周一次；分组口径唯一出处是 `renovate.json`，本仓不开 `automerge`）                                                                                                | 从「包发布」到「进入本仓锁文件」之间至少隔一次人工评审与一次完整门禁          | 评审看不出来的投毒（残余风险的主体就在这里） |
-| ③ 已知漏洞扫描  | `pnpm dependencyAudit`（`check-dependency-audit.mjs`，按「包 + advisory」双向棘轮）、`.github/workflows/dependabot-triage.yml`（每日把 GitHub 告警聚合成 CNB 单）、`.github/workflows/code-scanning-triage.yml` | 已被收录的 CVE / 告警会变成红灯或一张单                                       | 刚发布、还没进任何 advisory 库的投毒         |
-| ④ 评审期可见性  | `pnpm deps:diff`（锁文件差异读数）、`pnpm license:check`（每日档也有定时执行者）/ `pnpm sbom:generate`（按需）                                                                                                  | 新增包与新许可证在评审时看得见                                                | 不自动判「这个包可不可信」                   |
+| 层              | 在哪                                                                                                                                                                                                       | 能挡住什么                                                                    | 挡不住什么                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
+| ① 锁文件冻结    | `pnpm-lock.yaml` + `--frozen-lockfile`（CI / 启动器补装 / `pnpm deps:sync`）                                                                                                                               | 装进来的版本必须先在锁文件里出现过，不会被 `^` / `~` 范围里的新发布悄悄带进来 | 锁文件本身被评审放行的恶意版本               |
+| ② 升级走评审 PR | `.github/workflows/dependency-updates.yml`（每周一次；分组口径唯一出处是 `renovate.json`，本仓不开 `automerge`）                                                                                           | 从「包发布」到「进入本仓锁文件」之间至少隔一次人工评审与一次完整门禁          | 评审看不出来的投毒（残余风险的主体就在这里） |
+| ③ 已知漏洞扫描  | `node scripts/gates/check-dependency-audit.mjs`（按「包 + advisory」双向棘轮）、`.github/workflows/dependabot-triage.yml`（每日把 GitHub 告警聚合成 CNB 单）、`.github/workflows/code-scanning-triage.yml` | 已被收录的 CVE / 告警会变成红灯或一张单                                       | 刚发布、还没进任何 advisory 库的投毒         |
+| ④ 评审期可见性  | `pnpm deps:diff`（锁文件差异读数）、`pnpm license:check`（每日档也有定时执行者）/ `pnpm sbom:generate`（按需）                                                                                             | 新增包与新许可证在评审时看得见                                                | 不自动判「这个包可不可信」                   |
 
 **残余风险（已知且被接受）。** 升级候选 PR 若恰好挑中发布不足一小时的恶意版本、且评审没识别，本仓没有任何机械拦截会挡下它 —— 这扇窗是**敞开的**，承重的是第 ② 层的人。
 

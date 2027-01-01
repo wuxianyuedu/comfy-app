@@ -322,7 +322,7 @@ export function playwrightHostsToTry(env) {
  * ## 「给上了就只用它」是一条判据，不是一句注释
  *
  * `PLAYWRIGHT_DOWNLOAD_HOST` 写进 `.cnb.yml` 的语义是「人已经知道该走哪儿」
- * （见 `tests/ci-toolchain-selfcheck.test.ts` 的「下载根由外面给」那组）。
+ * （见 `tests/ci-toolchain/install-idempotency-and-download-root.test.ts` 的「下载根由外面给」那组）。
  * 给上了还去试它替不掉的那一族，等于把那条判据降级成「多试一个根」。
  *
  * @param {Record<string, string | undefined>} env

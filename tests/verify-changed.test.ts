@@ -8,25 +8,33 @@
  * 文档档没跑」而合计退 0）；⑤ 权威源面：`doc:check` 从源码 / 配置现读的那几份
  * （`scripts/docs/doc-check-face.mjs` 的 `DOC_SOURCE_FACE`）改了也要跑那一档 ——
  * 只改 `src/server/db/schema-*.ts` 就能把 `doc:check` 判红，面里没有它等于留一个
- * 「本地绿、提交被拦」的口。
+ * 「本地绿、提交被拦」的口；⑥ ⑥ format 档的显式名单面：`--changed <名单>` 时
+ * format 档**不跳过**，按点名面真判（`check-format.cjs --files <名单…>`）——
+ * 早先那一档被静默记成 `code: 0`，脏文件本地绿、到平台才红。
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { createRequire } from "node:module";
+
 import { isRecord } from "~/lib/is-record";
 import { lintArgvOf } from "../scripts/gates/recompute-lint.mjs";
 import { DOC_SOURCE_FACE } from "../scripts/docs/doc-check-face.mjs";
 import { faceMatches } from "../scripts/gates/fixed-gate-input-faces.mjs";
 import {
+  DOC_LINES_FACE,
+  docLinesFaceHits,
   docFaceHits,
   faceHits,
   lintFlagsOf,
   mergeCodes,
   parseArgs,
+  runDocLines,
   runDocReadingTable,
   runDocReferences,
+  runFormat,
   sourceTargetsOf,
 } from "../scripts/devtools/verify-changed.mjs";
 import { createDocGateProbe } from "./helpers/probe-worktree.ts";
@@ -207,9 +215,41 @@ describe("文档档：改动面命中文档面就跑 doc:check", () => {
     expect(r.detail).toContain("按面未触及");
   });
 
+  it("doc-lines 档：面只收规范正文（docs/standards/**）", () => {
+    expect(DOC_LINES_FACE).toContain("docs/standards/**");
+    expect(docLinesFaceHits(["docs/standards/README.md"])).toBe(true);
+    expect(docLinesFaceHits(["docs/guides/DEV-QUERIES.md"])).toBe(false);
+    expect(docLinesFaceHits(["src/lib/foo.ts"])).toBe(false);
+  });
+
+  it("没碰规范正文 ⇒ doc-lines 档按面跳过（不冒充判过）", () => {
+    const r = runDocLines(["src/lib/foo.ts"], PROBE.dir);
+    expect(r.code).toBe(0);
+    expect(r.detail).toContain("按面未触及");
+  });
+
+  it("规范正文干净 ⇒ doc-lines --check 退 0", () => {
+    const r = runDocLines(["docs/standards/README.md"], PROBE.dir);
+    expect(r.code, r.tail).toBe(0);
+    expect(r.detail).toContain("doc:lines");
+  });
+
+  it("新增 1001 行规范文档（--check 必红）⇒ 这一档退 1、尾巴里点名该文件", () => {
+    const rel = "docs/standards/99-doc-lines-probe.md";
+    writeFileSync(path.join(PROBE.dir, rel), "y\n".repeat(1001), "utf8");
+    try {
+      const r = runDocLines([rel], PROBE.dir);
+      expect(r.code).toBe(1);
+      expect(r.tail).toContain("99-doc-lines-probe.md");
+    } finally {
+      rmSync(path.join(PROBE.dir, rel), { force: true });
+    }
+  });
+
   it("main 里两档都接上了（各自一条独立语句，不是注释里的字面量）", () => {
     const src = readFileSync(ENTRY, "utf8");
     expect(src).toMatch(/^\s*push\("docs", runDocReferences\(files\)\);$/m);
+    expect(src).toMatch(/^\s*push\("doc-lines", runDocLines\(files\)\);$/m);
     expect(src).toMatch(/^\s*push\("doc-table", runDocReadingTable\(files\)\);$/m);
   });
 });
@@ -276,5 +316,61 @@ describe("权威源面：改了 doc:check 现读的源码 / 配置也要跑那�
     } finally {
       writeFileSync(abs, original, "utf8");
     }
+  });
+});
+
+/**
+ * format 档的显式名单面（`--changed <名单>`）：面就是那份名单，**不再静默跳过**。
+ *
+ * 现场（ISSUE 8078）：早先 `--changed <名单>` 时 format 档推入
+ * `{ code: 0, detail: "…不跑 format… —— 跳过" }`，仍以 0 计入合计、整体退 0，
+ * 读起来像「format 过了」；脏文件本地绿、到平台 `oxfmt` 才红 —— 与三态纪律
+ * 「没跑 ≠ 绿」相悖。现在这一档换发 `check-format.cjs --files <名单…>`。
+ */
+describe("format 档的显式名单面（不再静默跳过）", () => {
+  /** 探针克隆里 oxfmt 的入口（克隆里没有 node_modules，借真实仓那一份）。 */
+  const OXFMT_ENTRY = path.join(
+    path.dirname(createRequire(path.join(ROOT, "noop.js")).resolve("oxfmt/package.json")),
+    "bin",
+    "oxfmt",
+  );
+  const FORMAT_ENV = { ...process.env, COMFYAPP_OXFMT_ENTRY: OXFMT_ENTRY };
+
+  it("点名面里有未过格式的文件 ⇒ format 档非 0 且点名该文件（不读成绿）", () => {
+    const rel = "src/lib/verify-changed-format-probe.ts";
+    const abs = path.join(PROBE.dir, rel);
+    writeFileSync(abs, "export const PROBE={a:1,\n\n\n  b:2};\n", "utf8");
+    try {
+      const r = runFormat([rel], PROBE.dir, FORMAT_ENV);
+      expect(r.code, r.tail).toBe(1);
+      expect(r.tail).toContain("verify-changed-format-probe.ts");
+    } finally {
+      rmSync(abs, { force: true });
+    }
+  });
+
+  it("点名面干净 ⇒ format 档退 0（负控：不是「点名就红」）", () => {
+    const rel = "src/lib/verify-changed-format-ok.ts";
+    const abs = path.join(PROBE.dir, rel);
+    writeFileSync(abs, "export const PROBE = { a: 1, b: 2 };\n", "utf8");
+    try {
+      const r = runFormat([rel], PROBE.dir, FORMAT_ENV);
+      expect(r.code, r.tail).toBe(0);
+    } finally {
+      rmSync(abs, { force: true });
+    }
+  });
+
+  it("显式名单档不再「跳过」：main 里 format 那一档只有一处抛面，静默跳过的字面量已删", () => {
+    const src = readFileSync(ENTRY, "utf8");
+    expect(src).not.toContain("显式名单档不跑 format");
+    expect(src).toMatch(/^\s*push\("format", runFormat\(args\.changed \?\? undefined\)\);$/m);
+  });
+
+  it("--help 说清显式名单的覆盖范围（format 档按点名面判，不再跳过）", () => {
+    const r = spawnSync(process.execPath, [ENTRY, "--help"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("--files");
+    expect(r.stdout).toContain("不再跳过");
   });
 });

@@ -14,7 +14,7 @@
 - 状态：已上线
 - 需求：产品主体是一个全屏工作区容器；所有主界面以「视图」在其中切换，
   视图清单只有一份注册表（侧栏 / 页签 / 顶栏标题 / 命令面板都读它）。
-- 行为与验收：`src/components/studio/NavItems.tsx` 的 `NAV_ITEMS` + `PROJECTS_ENTRY`
+- 行为与验收：`src/components/studio/panels/NavItems.tsx` 的 `NAV_ITEMS` + `PROJECTS_ENTRY`
   是唯一注册表（`WorkspaceView` 共 28 个：全局项 21 + 项目页签 6 + 项目入口 1；
   侧栏列 19，配置面 20，见 `docs/product/overview.md` §4.1）；
   新增视图不同步登记它 = 该需求被破坏（入口会缺）。屏内页头标题
@@ -22,8 +22,8 @@
   （回归：`tests/page-name-single-source.test.ts`）。侧栏按 `NavItem.group`
   分「创作 / 运行 / 配置」三组（#5907）：组间只加分隔与间距，入口顺序与名称
   不变，配置类入口弱化一档字色。
-- 落点：`src/app/workspace/page.tsx`、`src/components/studio/NavItems.tsx`、
-  `src/components/studio/AppShell.tsx`、`WorkspaceViewStack.tsx`
+- 落点：`src/app/workspace/page.tsx`、`src/components/studio/panels/NavItems.tsx`、
+  `src/components/studio/shell/AppShell.tsx`、`WorkspaceViewStack.tsx`
 
 #### FR-WS-02 视图页签（多开 / 切走保留 / 瞬时页签 / 一项目一页签）
 
@@ -39,7 +39,7 @@
   出厂**不得**设为切走即关。项目页签的键是 `project:<id>`（`projectTabKey`），
   旧版「一项目多行页签」的存量数据解析时折叠为一条、不整份作废；切到某个项目
   页签时活跃项目跟着切（画布 / 工坊内部读写的是活跃项目）。
-- 落点：`src/lib/shell/shell-tabs-store.ts`、`src/components/studio/ShellTabs.tsx`、
+- 落点：`src/lib/shell/shell-tabs-store.ts`、`src/components/studio/shell/ShellTabs.tsx`、
   `workspace-tabs.ts`、`src/components/studio/project-workspace/project-sections.ts`
 
 #### FR-WS-03 命令面板（打开全局视图）
@@ -48,7 +48,7 @@
 - 需求：命令面板可搜索并打开全部全局视图，与侧栏、「+」菜单同一份数据源。
 - 行为与验收：面板列表由 `globalNavItems()` 派生（非第二份清单）；
   搜索命中项与侧栏可见项一致（设置不在侧栏但可被搜到）。
-- 落点：`src/components/studio/CommandPalette.tsx`
+- 落点：`src/components/studio/shell/CommandPalette.tsx`
 
 #### FR-WS-04 项目界面与项目视图入口（页内左侧列表切换）
 
@@ -70,8 +70,8 @@
   并 toast 回执。侧栏「项目」面板的行内悬停反馈只认本行
   （行级组 `group/row`，ISSUE #4812），悬停同面板其它行不点亮别的行。
 - 落点：`src/app/workspace/page.tsx`（「+」菜单清单）、`NavItems.tsx`、
-  `src/components/studio/AppShell.tsx`（项目行右键菜单 / 行级悬停组）、
-  `src/components/studio/RenameProjectDialog.tsx`、
+  `src/components/studio/shell/AppShell.tsx`（项目行右键菜单 / 行级悬停组）、
+  `src/components/studio/panels/RenameProjectDialog.tsx`、
   `src/lib/project-canvas/canvas-store.ts`（`renameProject`）、
   `src/components/studio/project-workspace/ProjectWorkspace.tsx`、
   `src/components/studio/project-workspace/ProjectSectionRail.tsx`
@@ -147,8 +147,8 @@
   （ISSUE #3798 —— 此前内容被外层 `overflow-hidden` 裁掉、看不全）。
   逐 prop 的形态矩阵归 Storybook。
 - 落点：`src/app/(main)/ui-kit/page.tsx`、
-  `src/components/ui/ui-kit-gallery*.tsx`、`src/components/studio/CommandPalette.tsx`、
-  `src/components/studio/WorkspaceViewStack.tsx`
+  `src/components/ui/ui-kit-gallery*.tsx`、`src/components/studio/shell/CommandPalette.tsx`、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx`
 
 #### FR-WS-10 界面页签行为（切走保留 / 切走即关，按项配置）
 
@@ -170,8 +170,8 @@
   时出现。项目默认那份入库 JSON 运行期只读不写（ISSUE #5001）—— 改它走改代码 /
   提 PR 那条路。
   项目默认那份 JSON 恰好覆盖配置面内的每一项（漏登记由用例拦下）。
-- 落点：`src/components/studio/NavItems.tsx`（配置面清单 + 判据）、
-  `src/components/studio/workspace-tabs.ts`（状态规则）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（配置面清单 + 判据）、
+  `src/components/studio/canvas/workspace-tabs.ts`（状态规则）、
   `src/lib/shell/sidebar-tab-behavior.ts`（纯函数层）、
   `src/lib/shell/sidebar-tab-defaults.json`（项目默认）、
   `src/lib/shell/sidebar-tab-behavior.server.ts`（落盘）、
@@ -203,8 +203,8 @@
   `scripts/dev-launcher.mjs`（埋点与分解行）、
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
   `splash.html`（逐行耗时分解渲染）、
-  `src/components/studio/TopBar.tsx`（应用菜单入口）、
-  `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
+  `src/components/studio/panels/TopBar.tsx`（应用菜单入口）、
+  `src/components/studio/panels/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口）、
   `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、
   `src/components/studio/logs/LaunchTimingsPanel.tsx`（应用内时间线面板）、
   `src/lib/shell/launch-timings.ts`（读数解析 + 前后端侧别归类）、
@@ -226,7 +226,7 @@
   「恢复默认」回到应用图标并清掉自定义。侧栏图随广播即时更新，但点击只回主页、
   不再打开文件选择框。首页是固定落点；当前视图停在该页时，首页导航项与其它视图一样显示
   选中态（`isActive` / `data-active`），切到别的视图后不亮（#5689）。图片不上传服务端、不入库。
-- 落点：`src/components/studio/SidebarBrand.tsx`、`src/components/studio/AppShell.tsx`、
+- 落点：`src/components/studio/panels/SidebarBrand.tsx`、`src/components/studio/shell/AppShell.tsx`、
   `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/app-icon.png`
 
 #### FR-WS-13 首页项目区（继续大卡 / 空态 / 加载 / 失败）
@@ -241,8 +241,8 @@
   **读取失败**显示可读原因与「重试」，失败不落成永久骨架。
 - 行为与验收：最近项目来自 `canvas-store`（localStorage），挂载后一 tick 落定；
   失败原因经 `errorText` 翻译，重试重新读取并在成功时恢复列表（`HomePage.projects.test.tsx`）。
-- 落点：`src/components/studio/HomePage.tsx`、`src/app/workspace/page.tsx`、
-  `src/components/studio/WorkspaceViewStack.tsx`
+- 落点：`src/components/studio/panels/HomePage.tsx`、`src/app/workspace/page.tsx`、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx`
 
 #### FR-WS-14 新手引导（分步开箱流程，#5862）
 
@@ -258,7 +258,7 @@
 - 历史验收中已撤下的部分（随自动弹窗下线）：无标记自动打开一次、完成/跳过写
   `comfyapp:onboarding:v1`。
 - 落点：`src/app/workspace/page.tsx`（挂载 + 打开状态）、
-  `src/components/studio/HomePage.tsx`（按钮入口）、
+  `src/components/studio/panels/HomePage.tsx`（按钮入口）、
   `src/components/studio/onboarding/`（弹窗与取数 hook）；
   回归：`OnboardingWizard.test.tsx`、`HomePage.projects.test.tsx`、
   e2e `critical-flows.spec.ts` 的「不自动弹 / 点按钮才打开」。
@@ -322,7 +322,7 @@
   与日志）及任务产物目录（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`）一并清理，不留孤儿行；
   他人 / 不存在的项目一行不动、仍回 ok。删除确认弹窗明示该范围。
 - 落点：`src/lib/project-canvas/canvas-store.ts`、
-  `src/components/studio/CreateProjectDialog.tsx`、
+  `src/components/studio/panels/CreateProjectDialog.tsx`、
   `src/server/api/routers/project.ts`、
   `src/server/project/delete-project-cascade.ts`
 
@@ -334,7 +334,7 @@
 - 行为与验收：节点 id 由 `makeNodeId()` 生成（`n_*`）；类型判别看
   `data.kind`（ glossary §3 字段级判别）；节点可连成创作流程。
 - 落点：`src/lib/project-canvas/canvas-types.ts`、
-  `src/components/studio/ProjectCanvas.tsx`、
+  `src/components/studio/canvas/ProjectCanvas.tsx`、
   `src/components/studio/project-canvas/`
 
 #### FR-CV-03 子工作流节点（折叠 / 展开下钻）
@@ -635,7 +635,7 @@
 - 树分组标题：模式值为空（`taskType` 空 / 只有空白）的分组显示「未配置模式」（按来源 / 按用途
   两种布局同源，列表头用途分堆同一句文案），不再出现空标题的分组行。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
+  `src/lib/comfyui/local-workflows.ts`、`src/components/studio/workflow-library/workflow-list-readiness.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -755,7 +755,7 @@
   内容变了提示同步；文件没了如实说。
 - 行为与验收：按内容校验和自动重链重命名文件；`diskDirty` → 「↻ 同步」入口；
   `diskMissing` → 「文件已不存在」；三种态都不静默。
-- 落点：`src/lib/workflow/local-workflows.ts`、
+- 落点：`src/lib/comfyui/local-workflows.ts`、
   `src/server/api/routers/workflow-mutations.ts`（`resync`）
 
 #### FR-WF-07 就地运行（画布页签，单一入口）
@@ -807,7 +807,7 @@
   `src/server/api/routers/workflow-model.ts`、
   `src/lib/workflow/builtin-model-tags.ts`、
   `src/lib/workflow/builtin-model-tags.server.ts`、
-  `src/components/studio/ModelTagManager.tsx`、
+  `src/components/studio/models/ModelTagManager.tsx`、
   `src/components/studio/workflow-library/sections/MetaEditor.tsx`
 - 工作流库左栏树（#5869）：「按来源」布局的**磁盘 / 官方 / 云端**三大类恒定
   渲染，某类无数据时该类下显示「暂无工作流」空态，不再整类消失；一级分组头
@@ -1535,7 +1535,7 @@
 - 需求：项目产出以网格汇总，大数量不卡。
 - 行为与验收：列表虚拟化（`@tanstack/react-virtual`）；产物行来自
   `taskImage`（含封面 / 排序）；空项目有空状态。
-- 落点：`src/components/studio/ProjectOutputs.tsx`
+- 落点：`src/components/studio/canvas/ProjectOutputs.tsx`
 
 #### FR-OP-02 视频队列弹窗（只读）
 
@@ -1567,7 +1567,7 @@
   项目来源且镜头数为 0 时左栏给空态（含去工坊「镜头生图」的出口）；剧本来源的
   样例逐行标「示例」、不出现真实状态徽标（#6100）。
 - 落点：`src/server/api/routers/film.ts`、
-  `src/components/studio/FilmStudio.tsx`
+  `src/components/studio/film/FilmStudio.tsx`
 
 #### FR-OP-04 成片合成（服务端 ffmpeg + BGM）
 
@@ -1659,7 +1659,7 @@
   两种空态各带一个可点出口：未配置给「去设置」，已配置给「重新扫描」（先跑一轮全目录
   sync 再回读，`retry` 只回读数据库不算扫描）；搜索无结果给「清空搜索」（#5928）。
 - 落点：`src/server/api/routers/model.ts`（`configList`）、`src/lib/models.ts`、
-  `src/components/studio/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`
+  `src/components/studio/models/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`
 
 #### FR-MD-03 模型收藏
 
@@ -1681,7 +1681,7 @@
   拒绝（前后端同一条判据），无引用时删除磁盘文件再删库行，文件已不存在时只删库行。
   「打开目录 / 定位文件」的白名单是解析出的模型根（不走设置页的检出目录白名单），
   越界路径默认拒绝。排序（名称升序 / 体积降序 / 可用在前）只作用于筛选后的列表。
-- 落点：`src/components/studio/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`、
+- 落点：`src/components/studio/models/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`、
   `src/lib/comfyui/model-files.server.ts`、`src/server/api/routers/model.ts`
 
 > 2026-10-26 #2424：`/models` 路由的**浏览版**实现（`src/components/model/**`）
@@ -1800,7 +1800,7 @@
   出来（与「打开查看」同一份页签参数、同 id 不叠重复页签），后端未运行则该按钮
   禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态没有内嵌页签可切，按钮不渲染。
 - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
-  `src/components/studio/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
+  `src/components/studio/panels/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）、
   `src/components/studio/logs/RuntimeLogBox.tsx`、
   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
@@ -1860,7 +1860,7 @@
   后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
   后端在不在跑不影响「返回 ComfyUI 界面」这一档。浏览器 / dev 形态没有内嵌页签可切，
   按钮不渲染。
-- 落点：`src/components/studio/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
+- 落点：`src/components/studio/panels/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
   `active === "comfyui"` 条件挂载）、
   `src/components/studio/hooks/use-comfyui-view-switch.ts`（取数与动作）、
   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）
@@ -2250,7 +2250,6 @@
     展开**查看输入参数（`task.detail` 的 `workflowInputs` / 顶层参数派生，
     长值截断）；取消与执行日志大屏（同 FR-LM-08 那份弹窗）就地可用。排队 /
     最近各铺前 5 / 4 条，尾数指回「队列」页；队列详表的分页与全局统计见 FR-QE-01。
-    组件测试：`src/components/workshop/ModelTestQueuePanel.test.tsx`；参数派生
     纯函数测试：`src/components/studio/queue/queue-task-params.test.ts`。
     每次测试生成结束都留下**有界运行记录**（每个 sessionKey 各保留最近 30 次，
     其他模型的历史不得逐出当前格记录），记录成功 / 失败 / 取消、耗时、端点、错误分类、
@@ -2300,10 +2299,8 @@
   `src/components/workshop/hooks/use-model-test.ts`、
   `src/components/workshop/model-test-config.ts`、
   `src/components/workshop/ModelAdaptersView.tsx`（固定值编辑器）、
-  `src/components/workshop/ModelTestQueuePanel.tsx`（生成队列总览卡）、
   `src/components/workshop/ModelTestRunHistory.tsx`（运行记录与参数对比）、
   `src/components/workshop/model-test-runs.ts`（有界记录与错误分类）、
-  `src/components/workshop/hooks/use-model-test-queue.ts`、
   `src/components/studio/queue/queue-task-params.ts`（参数派生）、
   `src/lib/workshop/model-mode-contract.ts`（constants）
 
@@ -2425,12 +2422,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十三个设置分区
+#### FR-ST-01 十四个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
-  object_info 缓存（见 FR-ST-09）。
+- 需求：设置十四分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 项目回收站（见 FR-ST-10）/
+  退出与后台服务 / 日志 / object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2550,7 +2547,6 @@
   `src/lib/media/size-preset-fs.server.ts`（读侧：生效表，双宿主安全）、
   `src/lib/media/size-preset.server.ts`（写侧落盘）、
   `src/app/api/size-presets/route.ts`、
-  `src/app/api/size-presets/project-default/route.ts`、
   `src/app/(main)/settings/components/SizePresetSection.tsx`
 
 #### FR-ST-07 本地 Ollama 连接测试与模型发现（#5820）
@@ -2598,6 +2594,32 @@
   `src/server/api/routers/setting.ts`（只读 procedure）、
   `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
   `tools/scripts/object-info-baseline-sync.mjs`
+
+#### FR-ST-10 项目回收站
+
+- 状态：已上线
+- 需求：应用受管的废弃文件不再默认逐条进系统回收站，而是收进项目内的
+  `.comfyui-trash/`：按批次聚合（一批一个目录 + 一份清单）、可恢复、可看占用、
+  可按批次清理。**严格分两类**：用户主动删的资产（素材）进回收站，可恢复；
+  派生文件（任务产物 / 预览缓存 / 临时渲染 / 任务日志）不进，走各自的上限清理。
+- 行为与验收：① 素材删除（`/api/materials` 的 `DELETE`）改为 `moveToTrash`：
+  一次删除 = 一批（`<时刻>-<原因>-<随机后缀>`），整批一份 `manifest.json`
+  （原路径 / 删除时刻 / 大小 / 文件数 / 原因 / 过期时刻），同卷 `rename`、
+  跨卷回退复制后删源；搬不成时逐条记 warn 并回落原地直删（删除必须做成）。
+  ② 恢复回原路径；目标被占时**不覆盖**，并列 `(恢复 N)` 并回 `conflict: true`。
+  ③ 配额三件同时生效（保留天数 / 容量上限 / 文件数上限，默认 7 天 / 2 GB / 2 万
+  文件）：启动时与本进程启动后每小时跑一次自动清理，过期优先、其后最旧优先，
+  并回可读日志；手动「按配额清理」同一条判据（`selectEvictions`）。
+  ④ 设置页「数据 → 项目回收站」显示占用、最近一次清理读数、批次与条目清单，
+  提供恢复 / 彻底删除整批 / 清空（两次确认弹窗）；配额三格改完即时落库。
+  ⑤ 废弃目录进 `.gitignore`、`next.config.js` 追踪排除与门禁扫描面排除，
+  分发产物层逐条点名删除（不随包出去）。
+- 落点：`src/lib/trash/trash-spec.ts`（批次命名 / 清单解析 / 配额淘汰 / 冲突命名）、
+  `src/lib/trash/trash-store.server.ts`（搬入 / 恢复 / 彻底删）、
+  `src/lib/trash/trash-clean.server.ts`（自动清理与读数）、
+  `src/server/api/routers/trash.ts`、`src/app/api/materials/route.ts`、
+  `src/app/(main)/settings/components/TrashSection.tsx`、
+  `src/instrumentation.ts`（`trash-clean` 启动分支）。
 
 ---
 
@@ -2742,7 +2764,7 @@
   哪类问题 / 严重度 / 能不能复现」（不选界面不能进第二步），第二步才是描述、
   截图与诊断包；元信息随草稿进正文的「## 问题定位」段（契约
   `FeedbackDraft.meta` 可缺省，带了就四字段齐全才收）。
-- 行为与验收：① 入口在 `src/components/studio/BrowserStatusBar.tsx` 第 4 区
+- 行为与验收：① 入口在 `src/components/studio/panels/BrowserStatusBar.tsx` 第 4 区
   （与消息中心 / 日志同栏，全局常驻）；② 落盘由
   `POST /api/feedback/export` 负责，文件名服务端按时刻自造、绝不采用客户端
   文件名，图片走 PNG / JPG / WebP / GIF 白名单（svg 拒收），落点在
@@ -3185,7 +3207,7 @@
   `src/lib/film/film-output.ts` 与 `src/components/studio/project-canvas/ProjectFilmOutputSection.tsx`
   （成片交付前放大）、`src/server/film/compose-film-prepare.ts`（lanczos 合成）、
   `src/server/db/schema.ts`（`task.parentId`）与
-  `src/components/studio/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
+  `src/components/studio/canvas/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
 
@@ -3481,8 +3503,8 @@
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-05）、
-  `src/components/studio/NavItems.tsx`（导航转正）、
-  `src/components/studio/WorkspaceViewStack.tsx` + `LazyViews.tsx`（渲染分支）
+  `src/components/studio/panels/NavItems.tsx`（导航转正）、
+  `src/components/studio/canvas/WorkspaceViewStack.tsx` + `LazyViews.tsx`（渲染分支）
 
 #### FR-AL-02 历史「加入资产库」
 
@@ -3609,7 +3631,7 @@
   编辑角色没有第一步，直接给全字段（#6107）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
-  `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
+  `src/components/studio/panels/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
 
 #### FR-CL-02 角色档案与特征标签自动提取
 
@@ -3723,8 +3745,8 @@
   1 条作画术语与镜头语言 + 7 条原有风格模板），不在本页再抄一份数据；
   ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
   搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
-- 落点：`src/components/studio/NavItems.tsx`（入口）、
-  `src/components/studio/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（入口）、
+  `src/components/studio/shell/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
   `src/components/studio/styles/StyleLibrary.tsx`（视图）、
   `src/server/api/routers/skill.ts`（`skill.list` 搜索）。
 
@@ -3771,8 +3793,8 @@
   ③ 每条显示名字、中文说明与标签，选中态可见，可勾选多条；
   ④ 数据来自内置预设数组，不在本页再抄一份脸部词表；
   ⑤ 默认选中第一张脸，勾选态走与风格库、角色库同一份共享 hook。
-- 落点：`src/components/studio/NavItems.tsx`（入口）、
-  `src/components/studio/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
+- 落点：`src/components/studio/panels/NavItems.tsx`（入口）、
+  `src/components/studio/shell/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
   `src/components/studio/faces/FaceLibrary.tsx`（视图）、`face-presets.ts`（数据与纯函数）。
 
 #### FR-FL-02 数据驱动提示词拼接
@@ -3816,7 +3838,7 @@
   ⑥ 侧栏按六个内置分类（中式 / 日韩 / 西式 / 现代 / 职业 / 奇幻）筛选，「全部」回看全量、
   「全选」只选当前分类（#5934）；预设 tags[0] 的细类（日式 / 韩式 / 科幻）先归一到这六类，
   避免产生分类之外的孤儿档。
-- 落点：`src/components/studio/NavItems.tsx`、`LazyViews.tsx`、`WorkspaceViewStack.tsx`、
+- 落点：`src/components/studio/panels/NavItems.tsx`、`LazyViews.tsx`、`WorkspaceViewStack.tsx`、
   `src/components/studio/costumes/CostumeLibrary.tsx`（视图与配置）。
 
 #### FR-CO-02 数据驱动服饰提示词拼接

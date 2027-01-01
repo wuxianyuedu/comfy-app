@@ -14,7 +14,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 
-import { checkWorktreeLocation, worktreeAddArgs } from "../scripts/devtools/worktree-add.mjs";
+import {
+  checkWorktreeLocation,
+  formatWorktreeCreated,
+  parseWorktreeAddArgs,
+  runWorktreeSetup,
+  worktreeAddArgs,
+  worktreeSetupPlan,
+} from "../scripts/devtools/worktree-add.mjs";
 
 const SCRIPT = path.resolve("scripts/devtools/worktree-add.mjs");
 
@@ -151,4 +158,129 @@ describe("worktree:add 真进程接线（ISSUE #6407 的现场）", () => {
     expect(r.stderr).toContain("--branch 少了分支名");
     expect(r.stdout, "前置不成立时仍然起了 git").not.toContain("worktree add");
   }, 120_000);
+
+  it("不加 --setup 时打印完整的初始化提示（env:init / .env 后果 / install / db:push / --setup）", () => {
+    const checkout = makeFakeCheckout("hint");
+    const target = path.join(checkout, ".worktrees", "hint");
+
+    const r = runAdd(checkout, [target]);
+    expect(r.status, `stdout:${r.stdout}\nstderr:${r.stderr}`).toBe(0);
+    expect(r.stdout).toContain("pnpm env:init");
+    expect(r.stdout).toContain("Invalid environment variables");
+    expect(r.stdout).toContain("pnpm install --frozen-lockfile");
+    expect(r.stdout).toContain("pnpm db:push");
+    expect(r.stdout).toContain("--setup");
+    expect(r.stdout).toContain("pnpm worktree:remove");
+  }, 120_000);
+});
+
+describe("parseWorktreeAddArgs / formatWorktreeCreated", () => {
+  it("解析 --setup（本工具旗标，不进 git argv）；用法错误仍按原话拒绝", () => {
+    expect(parseWorktreeAddArgs([".worktrees/x", "--branch", "feat/x", "--setup"])).toEqual({
+      ok: true,
+      target: ".worktrees/x",
+      branch: "feat/x",
+      detach: null,
+      setup: true,
+    });
+    expect(parseWorktreeAddArgs([".worktrees/x"])).toEqual({
+      ok: true,
+      target: ".worktrees/x",
+      branch: null,
+      detach: null,
+      setup: false,
+    });
+    expect(
+      parseWorktreeAddArgs([".worktrees/x", "--branch", "a", "--detach", "HEAD"]),
+    ).toMatchObject({
+      ok: false,
+    });
+    expect(parseWorktreeAddArgs([".worktrees/x", "--branch"])).toMatchObject({ ok: false });
+    expect(parseWorktreeAddArgs(["--setup"])).toMatchObject({ ok: false });
+  });
+
+  it("未给 --setup：提示三步初始化、缺 .env 的后果与 --setup 快捷方式", () => {
+    const notice = formatWorktreeCreated("fake/wt", { setup: false });
+    expect(notice.code).toBe(0);
+    expect(notice.stderr).toBe("");
+    expect(notice.stdout).toContain("pnpm install --frozen-lockfile");
+    expect(notice.stdout).toContain("pnpm env:init");
+    expect(notice.stdout).toContain("pnpm db:push");
+    expect(notice.stdout).toContain("Invalid environment variables");
+    expect(notice.stdout).toContain("--setup");
+    expect(notice.stdout).toContain("pnpm worktree:remove");
+  });
+
+  it("--setup 成功：退 0，提示初始化完成与起 dev 命令", () => {
+    const notice = formatWorktreeCreated("fake/wt", {
+      setup: true,
+      init: { ok: true, failed: null, status: 0, stderr: "" },
+    });
+    expect(notice.code).toBe(0);
+    expect(notice.stderr).toBe("");
+    expect(notice.stdout).toContain("初始化完成");
+    expect(notice.stdout).toContain("pnpm dev");
+    expect(notice.stdout).toContain("pnpm worktree:remove");
+  });
+
+  it("--setup 失败：退 1，stderr 点名失败步骤 + 手工重跑命令，不打印完成", () => {
+    const notice = formatWorktreeCreated("fake/wt", {
+      setup: true,
+      init: {
+        ok: false,
+        failed: { label: "生成/补齐 .env", args: ["env:init"] },
+        status: 1,
+        stderr: "env:init boom",
+      },
+    });
+    expect(notice.code).toBe(1);
+    expect(notice.stderr).toContain("初始化失败");
+    expect(notice.stderr).toContain("pnpm env:init");
+    expect(notice.stderr).toContain("env:init boom");
+    expect(notice.stderr).toContain("手工重跑");
+    expect(notice.stdout).not.toContain("初始化完成");
+    expect(notice.stdout).not.toContain("worktree:remove");
+  });
+});
+
+describe("worktreeSetupPlan / runWorktreeSetup", () => {
+  it("初始化顺序：install --frozen-lockfile → env:init → db:push；命令串由同一份清单拼出", () => {
+    expect(worktreeSetupPlan().map((step) => step.args)).toEqual([
+      ["install", "--frozen-lockfile"],
+      ["env:init"],
+      ["db:push"],
+    ]);
+  });
+
+  it("按序在同一个新树 cwd 里执行；任一步失败立即停并回报失败步骤", () => {
+    const target = path.resolve("fake-worktree-target");
+    const calls: Array<{ args: Array<string>; cwd: string }> = [];
+    const ok = runWorktreeSetup(target, {
+      run: (args, cwd) => {
+        calls.push({ args, cwd });
+        return { ok: true, status: 0 };
+      },
+    });
+    expect(ok).toEqual({ ok: true, failed: null, status: 0, stderr: "" });
+    expect(calls).toEqual([
+      { args: ["install", "--frozen-lockfile"], cwd: target },
+      { args: ["env:init"], cwd: target },
+      { args: ["db:push"], cwd: target },
+    ]);
+
+    const seen: Array<string> = [];
+    const failed = runWorktreeSetup(target, {
+      run: (args) => {
+        seen.push(args.join(" "));
+        return args[0] === "env:init"
+          ? { ok: false, status: 1, stderr: "env:init boom" }
+          : { ok: true, status: 0 };
+      },
+    });
+    expect(seen).toEqual(["install --frozen-lockfile", "env:init"]);
+    expect(failed.ok).toBe(false);
+    expect(failed.failed?.args).toEqual(["env:init"]);
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toBe("env:init boom");
+  });
 });

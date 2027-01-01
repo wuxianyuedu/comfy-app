@@ -210,7 +210,7 @@ describe("落点推导：装与判同源，且「装了却探不到」说得出�
   it("生效落点空、而平台默认下有那一件 ⇒ 仍然判过不了，但读数点名「装了却探不到」", () => {
     /* 现场：生效落点 = 一个空目录；平台默认落点 = 真放了一份 headless shell。⚠️ 平台默认根**用被测的
      * 那份推导来布置**（`platformDefaultBrowsersRoot`）：这条判的是**诊断行为**，推导本身由
-     * `tests/ci-toolchain-selfcheck.test.ts` 的「落点根按平台推」单独钉着；断言没有一处依赖「默认根
+     * `tests/ci-toolchain/install-idempotency-and-download-root.test.ts` 的「落点根按平台推」单独钉着；断言没有一处依赖「默认根
      * 算得对不对」，所以拿被测实现布置现场是安全的。 */
     const tmp = mkdtempSync(path.join(tmpdir(), "ci-pwroot-"));
     try {

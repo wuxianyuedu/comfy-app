@@ -322,11 +322,11 @@ node <vitest入口> run --maxWorkers=4 <files…>
 
 第二种是本条口径的全部理由。它有三种常见入口，本仓库三个都踩到过：
 
-| 入口                         | 声明写在哪                                          | 读者本该在哪           | 现场                                                                                             |
-| ---------------------------- | --------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
-| **判据自称在跑**             | 脚本头注释「供 `.githooks/pre-commit` 调用」        | 钩子里的一行 `run`     | `check-comment-language.cjs`：自称在跑、§12.4.6 也写着在报红，`grep -c` 一直是 **0**（§13.5.12） |
-| **判据本体的结论挂在配置上** | 用例文件里的 `expectTypeOf` / `@vitest-environment` | 构建配置 / project 档  | 收窄 `tsconfig.include` 之后全仓断言**同时变成装饰品**，tsc 与 vitest 双双报绿（§11.20.3）       |
-| **声明载体自己不带消费者**   | `ctx.annotate(...)` / `ctx.task.meta.x = …`         | 真的会读那份报告的东西 | 门禁链跑 vitest **不带** `--reporter=json`，数据落进空气（§11.21.3 / §11.22.3）                  |
+| 入口                         | 声明写在哪                                          | 读者本该在哪           | 现场                                                                                                                             |
+| ---------------------------- | --------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **判据自称在跑**             | 脚本头注释「供 `.githooks/pre-commit` 调用」        | 钩子里的一行 `run`     | `check-comment-language.cjs`：自称在跑、§12.4.6 也写着在报红，`grep -c` 一直是 **0**（`scripts/gates/check-gate-executors.cjs`） |
+| **判据本体的结论挂在配置上** | 用例文件里的 `expectTypeOf` / `@vitest-environment` | 构建配置 / project 档  | 收窄 `tsconfig.include` 之后全仓断言**同时变成装饰品**，tsc 与 vitest 双双报绿（§11.20.3）                                       |
+| **声明载体自己不带消费者**   | `ctx.annotate(...)` / `ctx.task.meta.x = …`         | 真的会读那份报告的东西 | 门禁链跑 vitest **不带** `--reporter=json`，数据落进空气（§11.21.3 / §11.22.3）                                                  |
 
 三者形状不同，病根是**同一句话**：**声明的「可见性」不等于声明的「被读」**。
 写成一行注释、一个文件头、一个 task 字段，都是「可见」；**不构成读者**。
@@ -346,7 +346,7 @@ node <vitest入口> run --maxWorkers=4 <files…>
 
 **不合格的读者**（都实测过）：文档里的一句话、脚本头的一句自述、一条**当前是绿的**
 用例上的 annotation、写进 task 但不带 reporter 参数的字段、`--report` 档（它恒 `exit(0)`，
-接进钩子等于接了个寂寞 —— §13.5.12 的「报告档」一栏）。
+接进钩子等于接了个寂寞 —— `scripts/gates/check-gate-executors.cjs` 的「报告档」一栏）。
 
 #### 11.23.3 索引：声明载体 ⇄ 它的读者 ⇄ 它的执行者
 
@@ -360,7 +360,7 @@ node <vitest入口> run --maxWorkers=4 <files…>
 | **本索引自己**（声明 ⇄ 读者）在位                                                   | `scripts/gates/.declaration-readers.json` 与本节这张表                                                                                                                                                              | `scripts/gates/check-declaration-readers.cjs`                                                                                      | 钩子 D 组「声明 ⇄ 读者索引」                                                                                                                                                                                                     |
 | 提交信息里的机械可核声明（章节保留 / 路径没动 / 计数归零 / **被删路径的残余引用**） | 提交信息正文（那次提交的 `%B`，如「master 新增的 §13.5.13 / §13.6.3 两节…照旧保留」「覆盖率收集项与门槛同批退役」）—— 判的是**本次带进来的那一批提交**（`<分叉点>..HEAD`），不是「最近一笔」（§11.23.5.5）          | `scripts/gates/check-commit-claims.mjs`（第四格由 `scripts/gates/claimed-file-retirement.mjs` 在同一批提交上顺带判，§11.23.5.2.2） | 三个执行者：`base` 段的 chained 第二步（`--range`）、`premerge-check.mjs` 的 `claims` 段（覆盖 `--light` / `--skip-base` 那条路）、平台 PR 的 `提交声明核对` 一格；另有 `package.json` 入口 `check:claims`（按需召唤，§11.23.5） |
 | 合并里「整份取一侧」（退回成基线之前的版本）                                        | 某次合并 / squash 提交的树（如 `ad81a912` 退回 `bfeb33f0` 之前的版本）                                                                                                                                              | `scripts/gates/check-merged-side-loss.mjs`                                                                                         | `package.json` 入口 `check:merged-side-loss`（按需召唤，§11.23.5）                                                                                                                                                               |
-| 判据自称在跑 / 按需召唤台账                                                         | 脚本头注释、`scripts/gates/.gate-executor-ledger.json`                                                                                                                                                              | `scripts/gates/check-gate-executors.cjs`                                                                                           | 钩子 D 组「判据执行者台账」（§13.5.12）                                                                                                                                                                                          |
+| 判据自称在跑 / 按需召唤台账                                                         | 脚本头注释、`scripts/gates/.gate-executor-ledger.json`                                                                                                                                                              | `scripts/gates/check-gate-executors.cjs`                                                                                           | 钩子 D 组「判据执行者台账」（`scripts/gates/check-gate-executors.cjs`）                                                                                                                                                          |
 | 条件性 skip 登记                                                                    | `tests/conditional-skip-registry.test.ts` 的 `REGISTERED`                                                                                                                                                           | 该用例自身                                                                                                                         | C 组固定清单                                                                                                                                                                                                                     |
 | 已知基线失败登记                                                                    | `KNOWN_FAILED_FILES`（`scripts/gates/quality-gate-shared.mjs`）                                                                                                                                                     | `scripts/gates/check-known-failed-stale.mjs`                                                                                       | 钩子 D 组「已知基线失败登记过期」                                                                                                                                                                                                |
 | 已知基线失败登记机制的自证                                                          | `check-known-failed-stale.mjs --self-test`                                                                                                                                                                          | `scripts/gates/known-failed-selftest-gate.mjs`                                                                                     | 钩子 D 组「已知基线失败登记·自证」                                                                                                                                                                                               |
@@ -375,10 +375,10 @@ node <vitest入口> run --maxWorkers=4 <files…>
 | 门禁自测的临时仓库样板（共享件在场）                                                | `tests/helpers/gate-repo.ts`（存量已清零，判据为硬闸；基线文件已删）                                                                                                                                                | `scripts/gates/check-gate-repo-boilerplate.cjs`                                                                                    | 钩子 D 组「门禁自测临时仓库样板（§11.16.1）」                                                                                                                                                                                    |
 | 扫描面「读不到时怎么办」（枚举工作区的判据共用一份读取）                            | `scripts/gates/gate-scan-read.cjs`（`readForScan` / `readBytesForScan` / `walkForScan` / `dirExists` / `vanishedNote`；15 份枚举 `tests/` 的判据是调用方，`check-file-structure` 是「从仓库根递归」那一档的调用方） | `tests/gate-scan-read.test.ts`                                                                                                     | C 组固定清单（`tests/gate-scan-read.test.ts`）                                                                                                                                                                                   |
 | 「被门禁拦下先复算 master 基线」的执行者（§13.6.2 第 1 步）                         | §13.6.2 的处置口径 + `scripts/gates/base-check.mjs`（命令入口，不做网络请求）                                                                                                                                       | `tests/base-check.test.ts`                                                                                                         | C 组固定清单（`tests/base-check.test.ts`）                                                                                                                                                                                       |
-| 「不进钩子」的按需档 ⇄ 执行者（§13.5.4）                                            | `scripts/gates/.on-demand-duties.json`（事实从 `FRESHNESS_TRACKS` / `quality-gate.mjs` 的 `run:false` / 按需召唤台账**现算**，不抄第二份清单）                                                                      | `scripts/gates/check-on-demand-duties.cjs`                                                                                         | 钩子 D 组「按需档 ⇄ 执行者索引」（§13.5.4）                                                                                                                                                                                      |
+| 「不进钩子」的按需档 ⇄ 执行者（13 §13.5.25）                                        | `scripts/gates/.on-demand-duties.json`（事实从 `FRESHNESS_TRACKS` / `quality-gate.mjs` 的 `run:false` / 按需召唤台账**现算**，不抄第二份清单）                                                                      | `scripts/gates/check-on-demand-duties.cjs`                                                                                         | 钩子 D 组「按需档 ⇄ 执行者索引」（13 §13.5.25）                                                                                                                                                                                  |
 | 「合并前的固定动作」这个人的动作（§13.6.2.1）                                       | `docs/standards/13-提交与-code-review.md` §13.6.2 的「合并前跑一遍」+ `scripts/gates/.on-demand-duties.json` 的 `premerge-fixed-action` 行                                                                          | `scripts/gates/premerge-check.mjs`                                                                                                 | `package.json` 入口 `check:premerge`（按需召唤，§13.6.2.1）                                                                                                                                                                      |
-| 类型层声明（JSDoc / 类型注解）⇄ 它的执行者（tsc 判决面）                            | `scripts/gates/.tsc-diagnostic-executors.json`（声明行计数基线 + 每条的执行者）                                                                                                                                     | `scripts/gates/check-tsc-diagnostic-executors.cjs`                                                                                 | 钩子 D 组「类型层声明 ⇄ 执行者（tsc 判决面，§13.5.14）」                                                                                                                                                                         |
-| 本判据自己（类型层声明 ⇄ 执行者）的台账形状与地板                                   | `scripts/gates/.tsc-diagnostic-executors.json` 与规范 §13.5.14 那张表                                                                                                                                               | `tests/tsc-diagnostic-executors.test.ts`                                                                                           | C 组固定清单                                                                                                                                                                                                                     |
+| 类型层声明（JSDoc / 类型注解）⇄ 它的执行者（tsc 判决面）                            | `scripts/gates/.tsc-diagnostic-executors.json`（声明行计数基线 + 每条的执行者）                                                                                                                                     | `scripts/gates/check-tsc-diagnostic-executors.cjs`                                                                                 | 钩子 D 组「类型层声明 ⇄ 执行者（tsc 判决面，`scripts/gates/check-tsc-diagnostic-executors.cjs`）」                                                                                                                               |
+| 本判据自己（类型层声明 ⇄ 执行者）的台账形状与地板                                   | `scripts/gates/.tsc-diagnostic-executors.json` 与 `scripts/gates/check-tsc-diagnostic-executors.cjs` 文件头那张表                                                                                                   | `tests/tsc-diagnostic-executors.test.ts`                                                                                           | C 组固定清单                                                                                                                                                                                                                     |
 
 **这张表与 `scripts/gates/.declaration-readers.json` 逐行同源**（表格是它的渲染，别在这里
 手改一个字段 —— 那是「一处声明两个来源」）。判据每跑一次就把行数与两栏的点名核一遍。
@@ -418,7 +418,7 @@ node <vitest入口> run --maxWorkers=4 <files…>
   （§12.18 复用优先 / §12.12 孳生对）。
 - **不静态判「谁在读」**：跨模块的消费关系静态判会误报一片，而误报的判据活不过
   一次评审（§11.18.4）。所以判的是「登记的读者在不在、执行者在不在」这个**形状**。
-- **不给报告档要执行者**：报告档恒 `exit(0)`，按定义不该有判定者（§13.5.12）。
+- **不给报告档要执行者**：报告档恒 `exit(0)`，按定义不该有判定者（`scripts/gates/check-gate-executors.cjs`）。
   这一档只要求它**别自称在跑**。
 
 #### 11.23.5 新载体：**提交信息里的声明** ⇄ 那次提交的事实
@@ -440,7 +440,7 @@ git show ad81a912:docs/standards/13-提交与-code-review.md | grep -c '13\.5\.1
 ```
 
 62 份文件被退回。这句话从写下到进 `master`，**经过的每一道关都不看它**：
-平台侧是 squash 合并、不跑本地钩子；平台侧那条流水线（`` 起重新启用，§13.5.3）
+平台侧是 squash 合并、不跑本地钩子；平台侧那条流水线（`` 起重新启用，13 §13.5）
 取自**源分支**、跑的是另一份清单，不能替代本地这一层（§13.6.2）。
 
 它**不是**「判据在场、没人敲它」（§11.23.1 第一种入口），是**声明本身没有读者** ——
@@ -510,7 +510,7 @@ pnpm exec vitest run tests/coverage-targets-exist.test.ts → LocalComputeCard.t
 - **路径字面量** —— 整条路径（覆盖率登记、门禁名单）与它的**后两段 / 末段**
   （注释与文档里点名一份文件时几乎都只写这两级）。
 - **注释行不算** —— 判的是「谁还**用**着它」，不是「谁在**说**它」。这一条有实测：
-  不收的话，判据自己的文件头（它必须举 `src/a/b.ts` 这样的例子）会被报成那几份文件的引用方。
+  不收的话，判据自己的文件头（它必须举 `src/a/<示例>.ts` 这样的例子）会被报成那几份文件的引用方。
 - **`changelog.d/` 与 `CHANGELOG*.md` 不算** —— 碎片本身就是「这次删了什么」的**记录**，
   逐字点名被删路径是**应该的**；把它读成残余引用，等于让判据罚掉合规的碎片。
 
@@ -585,7 +585,7 @@ pnpm exec vitest run tests/coverage-targets-exist.test.ts → LocalComputeCard.t
 由 `base-check.mjs` 的 `resolveMergeBatch` 收进那一批）：合并前 / 事后盘点，
 人点一次就跑一次，要判「某句声明 ⇄ 那次提交的树」时手上本来就有那份事实。
 它单独成模块有一条具体的理由：`scripts/gates/.tsc-diagnostic-executors.json` 把
-`base-check.mjs` 的**声明行数**当零增量棘轮管（§13.5.14），而这一族的答案在
+`base-check.mjs` 的**声明行数**当零增量棘轮管（`scripts/gates/check-tsc-diagnostic-executors.cjs`），而这一族的答案在
 `--base` 那条链上 —— 写在同目录那份模块里，棘轮的对象与答案才落在同一个地方。
 
 扫描面与执行者（查实的形态，别按「只审最近一笔」理解这一族）：

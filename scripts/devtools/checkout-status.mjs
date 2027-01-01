@@ -13,6 +13,7 @@
 import { pathToFileURL } from "node:url";
 
 import { runningAppInstances } from "../launcher-core/port-reap.mjs";
+import { classifyWorktrees, parseWorktreeList } from "./worktree-prune-probes.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { parsePorcelain } from "../ship/ship-local.mjs";
 import { formatShipResult, readShipResult } from "../ship/ship-result.mjs";
@@ -49,6 +50,17 @@ export function worktreePaths(stdout) {
     .split(/\r?\n/)
     .filter((l) => l.startsWith("worktree "))
     .map((l) => l.slice("worktree ".length).trim());
+}
+
+/**
+ * 可疑临时 worktree 的条数（判据复用 `worktree-prune-probes` 那一份，不另写一套）。
+ *
+ * @param {string} stdout `git worktree list --porcelain` 的原文
+ * @param {number | undefined} [now] 注入点（用例用）
+ */
+export function worktreeSuspects(stdout, now) {
+  const entries = parseWorktreeList(stdout);
+  return classifyWorktrees(entries, { mainPath: entries[0]?.path, now });
 }
 
 /**
@@ -126,12 +138,24 @@ export async function checkoutStatus({
   for (const l of stashLines.slice(0, 10)) {
     log(`    ${l}`);
   }
-  const wts = worktreePaths(
-    git(["-c", "core.quotePath=false", "worktree", "list", "--porcelain"]).stdout,
-  );
+  const worktreeList = git([
+    "-c",
+    "core.quotePath=false",
+    "worktree",
+    "list",
+    "--porcelain",
+  ]).stdout;
+  const wts = worktreePaths(worktreeList);
   log(`  worktree：${wts.length} 棵`);
   for (const w of wts) {
     log(`    ${w}`);
+  }
+  const suspects = worktreeSuspects(worktreeList);
+  if (suspects.length > 0) {
+    log(
+      `    ⚠ 其中 ${suspects.length} 棵是没人认领的残留（探测树 / 目录已不在 / 超龄 detached）⇒ ` +
+        "先 `pnpm worktree:prune-probes` 看计划，加 `--yes` 才收",
+    );
   }
   const result = readShipResult(ROOT);
   log(`  上次 ship：${result.found ? formatShipResult(result).join(" / ") : "没有落盘结论"}`);

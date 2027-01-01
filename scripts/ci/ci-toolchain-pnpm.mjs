@@ -80,7 +80,7 @@ export function pnpmPathEntries(options = {}) {
  * **真的能起**的；`.CMD` 这类批处理在 Windows 上直接跳过，改用它旁边的 `.ps1`
  * 经宿主起）。这与 `src/lib/process/executable-resolve.ts` 是**两份实现**，
  * 理由与 Python 那边逐字相同（本脚本要能在「Node 模块链还没被证明可用」的机器上
- * 加载）；一致性由 `tests/ci-toolchain-selfcheck.test.ts` 对账。
+ * 加载）；一致性由 `tests/ci-toolchain/browser-install-command-and-entry.test.ts` 与 `tests/ci-toolchain/missing-binary-install-paths.test.ts` 对账。
  *
  * @param {{
  *   platform?: NodeJS.Platform,
@@ -126,7 +126,7 @@ export function findPnpm({
   /* ① **包真身的 JS 入口优先**（ISSUE #2562）：`process.execPath` + 入口，全平台同一条路、
    * 不要宿主。这一格与本仓 `src/lib/process/executable-resolve.ts` 的 `pnpmJsEntry()`
    * 是同一件事的两份实现（本脚本刻意不 import 仓库内模块，理由见文件头），一致性由
-   * `tests/ci-toolchain-selfcheck.test.ts` 对账。少了它，Windows 节点上每一条 `pnpm …`
+   * `tests/ci-toolchain/browser-install-command-and-entry.test.ts` 对账。少了它，Windows 节点上每一条 `pnpm …`
    * 都要付一次 PowerShell 冷启动 —— 而包真身就摆在 corepack 的落点旁边。 */
   for (const dir of pnpmPathEntries({ platform, env })) {
     const entry = pnpmJsEntryIn(dir, { isFile });
@@ -475,7 +475,7 @@ function viaSiblingPs1(candidate, { host, probeRun, isFile }) {
  *
  * `probeRun` **必须从调用方透传**，不许在这里直取模块级的 `runProbe`：那个口是
  * 单测「在 POSIX 上判 Windows 形态」的唯一接缝，绕过去等于让结论取决于跑判据那台
- * 机器上碰巧有什么（`tests/ci-toolchain-selfcheck.test.ts` 有一条结构判据盯着这件事）。
+ * 机器上碰巧有什么（`tests/ci-toolchain/missing-binary-install-paths.test.ts` 有一条结构判据盯着这件事）。
  *
  * @param {string} exe 宿主可执行文件
  * @param {string[]} prefix 宿主前缀（`-NoProfile … -File <shim>`）

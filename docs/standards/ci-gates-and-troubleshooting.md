@@ -14,6 +14,7 @@
 | 每日档               | `.github/workflows/daily.yml`       | 每日全量单测、覆盖率、E2E 与工具链自证等重档                                                                          |
 
 - 本地默认档只跑 D0；`COMFY_HEAVY_GATES=1 git commit …` 或 `pnpm check:all` 才跑重档。
+- D0 总时长有预算（中位 ≤ 60s / 最高 ≤ 120s，最近 10 次带 D0 组的记录）：`node scripts/gates/precommit-timing.mjs --d0-budget`（0 在预算内 / 1 超预算 / 2 没读数），`--report` 与 `pnpm gates:roi` 同口径显示；最慢的七条步骤已移回 D 组，预算数字与钩子散文及 `.gate-thresholds.json` 同源。
 - 降档时钩子逐组点名跳过的组，跳过不是通过；本地不要跑整档覆盖率、全量单测、E2E 或 `pnpm build`。
 - 受影响用例在本地不跑（pre-commit / pre-push 均已撤），交给平台 PR 流水线；本地定性用点名文件的单文件 vitest。
 - 本地 pre-push 只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档仍在平台 PR 与每日档；手动全套用 `pnpm check:premerge --full`。
@@ -28,6 +29,7 @@
 ## 常用排障命令
 
 ```bash
+node scripts/gates/precommit-timing.mjs --d0-budget  # D0 总时长预算：0 在预算内 / 1 超预算 / 2 没读数
 node scripts/gates/base-check.mjs <钩子标签|脚本名>    # 先复算基线，区分 baseline-red / yours / inconclusive
 node scripts/gates/base-check.mjs --merge-state <命令> # 合并态组合红
 pnpm ship --diagnose [sn]                           # 取失败格与失败行
@@ -54,23 +56,34 @@ pnpm check:premerge --full                          # 手动本地全套
 
 耗时样本有**三份来源**，按标签并成一份取中位数：
 
-| 来源            | 覆盖哪档                                                   | 从哪来                                                                            |
-| --------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| pre-commit 账本 | D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有 | `.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`                           |
-| premerge 逐格账 | 重档在 `pnpm check:premerge` 里被判过就有                  | `.tmp/timing/comfy-premerge-timing.jsonl` 的 `entries[]`（只取 `本检出:` 那一侧） |
-| 平台重档那一格  | 本机没跑过的重档步                                         | `--heavy-json <文件>`，即 `node scripts/ci/ci-heavy-gates.mjs --json` 的 `ms[]`   |
+| 来源            | 覆盖哪档                                                   | 从哪来                                                                                                                                         |
+| --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| pre-commit 账本 | D0 每笔提交都有；重档只有 `COMFY_HEAVY_GATES=1` 那一跑才有 | `.tmp/timing/comfy-precommit-timing.jsonl` 的 `steps[]`                                                                                        |
+| premerge 逐格账 | 重档在 `pnpm check:premerge` 里被判过就有                  | `.tmp/timing/comfy-premerge-timing.jsonl` 的 `entries[]`（只取 `本检出:` 那一侧）                                                              |
+| 平台重档那一格  | 本机没跑过的重档步                                         | 默认读 `.tmp/timing/comfy-platform-heavy-timing.json`，缺缓存时自动拉取最近未过期 GA 产物落盘（`--no-auto-refresh` 可关）；也可 `--heavy-json` |
+
+平台样本的自动链路：GA 的 `heavy-gates` job 用 `ci-heavy-gates.mjs --json-out` 写出读数，随诊断产物
+`pr-gate-heavy-gates` 上传；`pnpm gates:roi` 默认在本地缓存缺失时自动调用
+`refreshHeavyTiming()`（`pnpm gates:roi:refresh` 同一实现）通过 GitHub API 找最近一次未过期产物，
+`gh run download` 取回校验后写入 `.tmp/timing/comfy-platform-heavy-timing.json`，再读回并合并三份来源。
+自动刷新的过程日志写 stderr，`--json` 的 stdout 仍是一份纯 JSON；离线或要做确定性测试时可用
+`--no-auto-refresh` 或环境变量 `COMFY_ROI_NO_AUTO_REFRESH=1` 关掉。自动刷新失败（缺令牌 / 没有可用产物 /
+网络失败等）仍按缺样本处理：输出保留 `pnpm gates:roi:refresh` 提示并附失败原因，不把缺样本折成 0ms；
+手工执行 `pnpm gates:roi:refresh` 仍可单独刷新缓存。
 
 默认按「维护热度低 + 自己重」排序（`--sort review`），`--sort ms` 按实测耗时降序排（重档候选
 按真实成本排，没样本的排最后）。同一份脚本在钩子里出现两次（`--staged` 增量 + 全量各一行）时，
 表里的 `参数面` 一栏抄的是脚本之后那几个旗标 —— 它们判的是不同的面，不是重复登记。命令：
 
 ```bash
-pnpm gates:roi                       # 全表
-pnpm gates:roi --json                # 机器读（带 sources 三档在账份数）
-pnpm gates:roi --top 15              # 前 N 条
-pnpm gates:roi --last 30             # 耗时看最近 30 次跑
-pnpm gates:roi --sort ms             # 按实测耗时降序
-pnpm gates:roi --heavy-json h.json   # 补平台重档那一格的样本
+pnpm gates:roi                         # 全表（缺平台缓存时自动拉取样本）
+pnpm gates:roi --json                  # 机器读（带 sources 三档在账份数）
+pnpm gates:roi --top 15                # 前 N 条
+pnpm gates:roi --last 30               # 耗时看最近 30 次跑
+pnpm gates:roi --sort ms               # 按实测耗时降序
+pnpm gates:roi --no-auto-refresh       # 缺缓存时不自动拉取（离线 / 确定性测试）
+pnpm gates:roi --heavy-json h.json     # 指定平台重档那一格的样本
+pnpm gates:roi:refresh                 # 手工拉取最新平台重档样本并落盘缓存
 pnpm exec vitest run tests/gate-roi.test.ts
 ```
 

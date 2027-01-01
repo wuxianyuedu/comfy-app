@@ -298,13 +298,10 @@ export function createFakeComfy(options: FakeComfyOptions = {}): FakeComfy {
           try {
             const response = await handle(await toWebRequest(req));
             await sendWebResponse(res, response);
-          } catch (error) {
+          } catch {
+            /* 异常对象（message / stack）不回给 HTTP 调用方：只回固定文案，避免堆栈信息外泄。 */
             res.statusCode = 500;
-            res.end(
-              JSON.stringify({
-                error: error instanceof Error ? error.message : String(error),
-              }),
-            );
+            res.end(JSON.stringify({ error: "fake comfy 处理请求失败" }));
           }
         })();
       });

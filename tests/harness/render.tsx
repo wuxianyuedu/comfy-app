@@ -5,10 +5,10 @@
  * 套一层 `ToastProvider`，可选 `toast: false` 关闭；`createFeatureServer` 把测试
  * 路由的 MSW server 起停 / 重置收成一个显式句柄。
  *
- * 同批转出 hook 级用例要用的四件基建（实现仍在 `tests/helpers/**`，公开入口只留这一处）：
- * `createTestQueryClient`（隔离 QueryClient）、`setupTrpcServer` / `forwardForTest`
- * （MSW server 与请求转发，要 `server.use()` 换路由时直接用）、`createTestTRPC` /
- * `testTrpcEndpoint`（测试 router 与端点）。
+ * 同批转出 hook 级用例要用的四件基建（实现在 `./render-with-providers` / `./trpc-msw` /
+ * `./test-trpc`，公开入口只留这一处）：`createTestQueryClient`（隔离 QueryClient）、
+ * `setupTrpcServer` / `forwardForTest`（MSW server 与请求转发，要 `server.use()` 换路由时
+ * 直接用）、`createTestTRPC` / `testTrpcEndpoint`（测试 router 与端点）。
  */
 import type { AnyRouter } from "@trpc/server";
 import type { RenderOptions, RenderResult } from "@testing-library/react";
@@ -20,9 +20,9 @@ import {
   createTestQueryClient,
   renderWithProviders,
   type ProvidersOptions,
-} from "../helpers/render-with-providers";
-import { createTestTRPC, testTrpcEndpoint } from "../helpers/test-trpc";
-import { forwardForTest, setupTrpcServer } from "../helpers/trpc-msw";
+} from "./render-with-providers";
+import { createTestTRPC, testTrpcEndpoint } from "./test-trpc";
+import { forwardForTest, setupTrpcServer } from "./trpc-msw";
 
 export type RenderFeatureOptions = Omit<RenderOptions, "wrapper"> &
   ProvidersOptions & {

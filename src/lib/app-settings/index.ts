@@ -22,6 +22,11 @@
  */
 
 import type { CpuLimitMode } from "~/lib/comfyui/cpu-limit";
+import {
+  TRASH_DEFAULT_MAX_BYTES,
+  TRASH_DEFAULT_MAX_FILES,
+  TRASH_DEFAULT_RETENTION_DAYS,
+} from "~/lib/trash/trash-spec";
 
 export type AppSettings = {
   /**
@@ -119,6 +124,16 @@ export type AppSettings = {
   exitKillComfyuiDefaultMigrated?: boolean;
   /** 同 exitKillComfyui，作用于应用拉起的 Ollama serve 进程。 */
   exitKillOllama: boolean;
+  /**
+   * 项目回收站的**容量上限**（字节）。与保留天数、文件数三件同时生效：
+   * 任一超限就从最旧的批次开始淘汰（判据在 `~/lib/trash/trash-spec` 的 `selectEvictions`）。
+   * 缺键按 `TRASH_DEFAULT_MAX_BYTES` 兜（老设置文件里没有这几项）。
+   */
+  trashMaxBytes?: number | undefined;
+  /** 项目回收站的**文件数上限**（0 = 不限制文件数）。 */
+  trashMaxFiles?: number | undefined;
+  /** 项目回收站的**保留天数**（超过即自动清理）。 */
+  trashRetentionDays?: number | undefined;
 };
 
 export const DEFAULTS: AppSettings = {
@@ -135,6 +150,12 @@ export const DEFAULTS: AppSettings = {
   autoSyncLocalWorkflow: false,
   /** 关闭主窗 = 退出（默认）；true = 关窗后隐藏主窗、托盘保留、后台继续运行（#4680）。 */
   closeKeepTray: false,
+  /* 项目回收站的三格（默认 7 天 / 2GB / 2 万文件）：默认值只在
+   * `~/lib/trash/trash-spec` 定义一次，这里引过来（抄第二份就会漂）。
+   * 数值也不在这里夹取 —— 读侧 `toTrashPolicy` 那一处夹。 */
+  trashMaxBytes: TRASH_DEFAULT_MAX_BYTES,
+  trashMaxFiles: TRASH_DEFAULT_MAX_FILES,
+  trashRetentionDays: TRASH_DEFAULT_RETENTION_DAYS,
 };
 
 /** 退出策略默认值变更的一次性迁移（判据见 exitKillComfyuiDefaultMigrated）。

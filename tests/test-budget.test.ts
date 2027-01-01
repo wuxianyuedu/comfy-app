@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   TEST_CASE_TARGET_MS,
-  TEST_FILE_HARD_LINES,
+  TEST_FILE_LARGE_LINES,
   TEST_FILE_RATCHET_LINES,
   TEST_FILE_TARGET_LINES,
   countLines,
@@ -50,13 +50,13 @@ describe("summarizeBudget", () => {
     return { file, lines, bytes: lines * 10, layer };
   }
 
-  it("按 300 / 500 / 900 三线计数并按层汇总", () => {
+  it("按 300 / 500 及 900 观察线计数并按层汇总", () => {
     const summary = summarizeBudget(
       [
         row("tests/a.test.ts", TEST_FILE_TARGET_LINES, "gate"),
         row("tests/b.test.ts", TEST_FILE_TARGET_LINES + 1, "gate"),
         row("src/c.test.ts", TEST_FILE_RATCHET_LINES + 1, "unit"),
-        row("tests/d.test.ts", TEST_FILE_HARD_LINES + 1, "gate"),
+        row("tests/d.test.ts", TEST_FILE_LARGE_LINES + 1, "gate"),
       ],
       { top: 2 },
     );
@@ -64,7 +64,7 @@ describe("summarizeBudget", () => {
     expect(summary.totalLines).toBe(300 + 301 + 501 + 901);
     expect(summary.overTarget).toBe(3);
     expect(summary.overRatchet).toBe(2);
-    expect(summary.overHard).toBe(1);
+    expect(summary.overLarge).toBe(1);
     expect(summary.byLayer["gate"]).toEqual({ files: 3, lines: 300 + 301 + 901, overTarget: 2 });
     expect(summary.byLayer["unit"]).toEqual({ files: 1, lines: 501, overTarget: 1 });
     expect(summary.byLayer["integration"]).toEqual({ files: 0, lines: 0, overTarget: 0 });
@@ -75,7 +75,7 @@ describe("summarizeBudget", () => {
     const summary = summarizeBudget([row("tests/a.test.ts", 300, "gate")]);
     expect(summary.overTarget).toBe(0);
     expect(summary.overRatchet).toBe(0);
-    expect(summary.overHard).toBe(0);
+    expect(summary.overLarge).toBe(0);
   });
 });
 
@@ -162,6 +162,8 @@ describe("formatBudgetReport", () => {
     expect(text).toContain("tests/a.test.ts");
     expect(text).toContain("2500ms");
     expect(text).toContain("tests/a.test.ts:12 :: 没有断言的候选");
+    expect(text).toContain("仅盘点不阻断");
+    expect(text).toContain("不做 900 行硬闸阻断");
     expect(text).toContain("恒退 0");
   });
 });
