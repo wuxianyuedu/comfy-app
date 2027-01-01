@@ -26,6 +26,14 @@ import path from "node:path";
 const ROOT = process.cwd();
 /* pnpm 内建动词不是 package.json 脚本，不能记成「陈旧」。 */
 export const PNPM_BUILTINS = Object.freeze([
+  "tauri",
+  "store",
+  "why",
+  "config",
+  "audit",
+  "outdated",
+  "ls",
+  "playwright",
   "exec",
   "run",
   "install",

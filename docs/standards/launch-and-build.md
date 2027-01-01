@@ -728,7 +728,7 @@ dev 档的首屏编译此前每次都要重来，是因为 `next.config.js` 把 
 - `src/**` 里 `"use client"` 指令、`server-only` 哨兵、`src/lib/**` 的
   `.server.ts` 边界（§18.4）都依赖 Next 的编译期语义，先转成 JS 再把它们交给 Turbopack
   ＝ 让 **Turbopack 再编译一次**，省不下那一步，只是多了一次转换；
-- 多出来的编译产物会撞上产物层那两道判据：`scripts/check-standalone-contents.cjs`
+- 多出来的编译产物会撞上产物层那两道判据：`scripts/gates/check-standalone-contents.cjs`
   的顶层**默认拒绝**（新增顶层条目必然红）与 `check-infra-file-size.cjs`。
 
 结论：**要「不编译」就用预编译档（1.8.1），要「改了立刻生效」就用开发档。**
